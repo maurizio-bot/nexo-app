@@ -532,12 +532,12 @@ export const bleStartup = {
       jobs.push(e2eAckKey(c.publicKey).then(function(k) { if (k) keys.push(smDe(c) ? { nx: nx, key: k, d: smDe(c) } : { nx: nx, key: k }); }).catch(function() {}));
     });
     // Las de los miembros de mis grupos que no son contactos, aparte y solo para comprobar los sellos de lo del grupo (SobreOculto.kt)
-    var mios = [];
+    var mios = [], gl = !!(self.groups && self.groups.loaded); // sin leer aún los grupos no se dicen: se quedan las guardadas
     self._miembrosSello().forEach(function(m) { jobs.push(e2eAckKey(m.pk).then(function(k) { if (k) mios.push({ nx: m.nx, key: k, g: m.g }); }).catch(function() {})); });
     return Promise.all(jobs).then(function() {
       // 14-12 (diag. 3323, hermano de «no probó»): sin contactos con clave también se avisa si antes se dio alguna. PORQUÉ: al borrar el
       // ÚLTIMO contacto el nativo se quedaba con su llave para siempre (seguía firmando y aceptando su prueba de vida).
-      if (keys.length || mios.length || self._ackKeysPushed) return _safeNativeCall(pl, 'setAckKeys', { keys: keys, miembros: mios }).then(function() { self._ackKeysPushed = sig; }).catch(function() {});
+      if (keys.length || mios.length || self._ackKeysPushed) return _safeNativeCall(pl, 'setAckKeys', gl ? { keys: keys, miembros: mios } : { keys: keys }).then(function() { self._ackKeysPushed = sig; }).catch(function() {});
       self._ackKeysPushed = sig;
     }).catch(function() {});
   },
@@ -553,6 +553,7 @@ export const bleStartup = {
       var nx = _normId(c.nexoId || c.deviceUUID);
       if (/^nx[0-9a-z]{8}$/.test(nx) && c.publicKey) out.push(nx + ':' + c.publicKey + (smDe(c) ? ':' + smDe(c) : '')); // 01-12: también con clave pendiente (firma con la aceptada)
     });
+    if (this.groups && this.groups.loaded) out.push('m:');
     this._miembrosSello().forEach(function(m) { out.push('m:' + m.nx + ':' + m.pk + ':' + m.g.join()); });
     return out.sort().join('|');
   },

@@ -430,7 +430,7 @@ class NetBg(
     // 3190: también sin contactos por internet (alguien nuevo que espera solicitudes): con mi ID ya se escucha mi buzón de solicitudes
     fun configured() = me.isNotEmpty() && relays.isNotEmpty()
     // Nombre de un contacto (para la notificación de lo que llega por Bluetooth con la app cerrada)
-    fun nameOf(nx: String): String? = contacts.firstOrNull { it.nx == nx.lowercase() }?.name?.takeIf { it.isNotEmpty() }
+    fun nameOf(nx: String): String? = contacts.firstOrNull { it.nx == nx.lowercase() }?.name?.takeIf { it.isNotEmpty() } ?: known[nx.lowercase()]?.takeIf { it.isNotEmpty() } // o un contacto sin clave o sin internet
     // La app nos pasa, por contacto, la clave con la que firmar la confirmación de entrega del modo cerrado (igual que
     // al plugin). Se reemplaza el conjunto entero en cada llamada.
     fun setAckKeys(m: Map<String, ByteArray>) { ackKeys = m }

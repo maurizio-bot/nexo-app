@@ -252,11 +252,14 @@ class MsgNotifier(private val ctx: Context) {
 
     // 3008: dedupe = true en los avisos que da el NATIVO con la app cerrada (internet/Bluetooth): si el mensaje ya estaba en el
     // teléfono (SeenMsgs), es un reenvío de algo que ya llegó → sin aviso. Los que pide la app (notifyMessage) ya vienen filtrados.
-    fun message(chatId: String, name: String, msgId: String, text: String, dedupe: Boolean = false, from: String = "", dudoso: Boolean = false): Int {
-        if (dedupe && SeenMsgs.has(ctx, msgId, from)) { Log.i(TAG, "Sin aviso: el mensaje ya estaba en el teléfono (reenvío)"); return book.get(chatId)?.count ?: 0 }
+    // En el aviso común, lo que dice ser de alguien se cuenta con quién lo dice: con el id de un mensaje de otro no toca el aviso de ese otro
+    fun message(chatId: String, name: String, msgId: String, text: String, dedupe: Boolean = false, from: String = "", dudoso: Boolean = false): Int =
+        mensaje(chatId, name, msgId, if (chatId == "nexo_jump" && from.isNotEmpty()) "${from.lowercase()}|$msgId" else msgId, text, dedupe, from, dudoso)
+    private fun mensaje(chatId: String, name: String, idReal: String, msgId: String, text: String, dedupe: Boolean, from: String, dudoso: Boolean): Int {
+        if (dedupe && SeenMsgs.has(ctx, idReal, from)) { Log.i(TAG, "Sin aviso: el mensaje ya estaba en el teléfono (reenvío)"); return book.get(chatId)?.count ?: 0 }
         // SEG-M5b: con quien lo manda; un aviso de la app para un grupo no lo trae (la app ya lo anotó: markMsgsSeen)
         val de = from.ifEmpty { if (chatId == "nexo_jump") "" else chatId }
-        if (from.isNotEmpty() || !chatId.startsWith("gr", true)) try { SeenMsgs.add(ctx, listOf(SeenMsgs.clave(de, msgId))) } catch (e: Exception) { }
+        if (from.isNotEmpty() || !chatId.startsWith("gr", true)) try { SeenMsgs.add(ctx, listOf(SeenMsgs.clave(de, idReal))) } catch (e: Exception) { }
         // Ronda 2760: si ya se avisó en otro chat (el nativo, con quien lo manda), pasa a este (el grupo)
         book.takeFromOthers(chatId, msgId).forEach { other ->
             if (book.get(other) == null) try { NotificationManagerCompat.from(ctx).cancel(notifId(other)) } catch (e: Exception) { }
@@ -266,7 +269,7 @@ class MsgNotifier(private val ctx: Context) {
             if (book.refreshText(chatId, msgId, text)) post(chatId.lowercase(), alert = false)
             return book.get(chatId)?.count ?: 0
         }
-        val suena = (chatId != "nexo_jump" && !dudoso) || SobreOculto.avisos.pasa(if (de.isEmpty()) msgId else "$de|$msgId") // sin saber de quién es: no suena una y otra vez
+        val suena = (chatId != "nexo_jump" && !dudoso) || SobreOculto.avisos.pasa(if (de.isEmpty()) idReal else "$de|$idReal") // sin saber de quién es: no suena una y otra vez
         post(chatId.lowercase(), alert = suena, callado = !suena)
         return book.get(chatId)?.count ?: 0
     }

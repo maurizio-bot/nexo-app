@@ -147,9 +147,14 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   r.L8b = [await manda(false, { quien: 'nxaaaaaaa5' }), await manda(false, { directo: 1, falso: 'nxaaaaaaa6' })];
   ok.L8_un_solo_aviso = r.L8.concat(r.L8b).every((c) => c.avisos === 1 && c.de === 'nexo_jump');
 
+  // L8c: con el id de un mensaje de B, no toca el aviso de B
+  const m8 = 'msg' + Date.now() + 'rep', pone = (de) => nA._closedReceive(enlace(), JSON.stringify({ v: 1, type: 'chat', from: de, to: '', msgId: m8, payload: { text: 'E2:x' } }));
+  const antes8 = nA.ackKeys; nA._postNotif(idB, 'B', m8, 'de B', { closed: true, from: idB }); pone('nxaaaaaaa8');
+  ok.L8_no_toca_el_de_otro = !!nA.notifications.get(idB) && nA.notifications.get(idB).ids.has(m8) && antes8 === nA.ackKeys;
+
   // L10: contacto que la parte nativa conoce sin tener aún su clave
-  const claves = nA.ackKeys; nA.ackKeys = new Map(Array.from(claves).filter(([k]) => k !== idB)); nA._frenoOculto = null;
-  r.L10 = [await manda(true, { directo: 1 }), await manda(true, { directo: 1 }), await manda(false, { directo: 1 })]; nA.ackKeys = claves;
+  const claves = nA.ackKeys; nA.ackKeys = new Map(Array.from(claves).filter(([k]) => k !== idB)); nA._frenoOculto = null; const cs0 = nA.netBg.contacts; nA.netBg.contacts = [];
+  r.L10 = [await manda(true, { directo: 1 }), await manda(true, { directo: 1 }), await manda(false, { directo: 1 })]; nA.ackKeys = claves; nA.netBg.contacts = cs0;
   ok.L10_recien_agregado_suena = r.L10[0].suena === 1 && r.L10[0].de === idB && r.L10[0].nombre === 'B'; ok.L10_con_freno = r.L10[1].llego && !r.L10[1].suena;
   ok.L10_aviso_en_su_chat = r.L10[2].avisos === 1 && r.L10[2].de === idB;
 

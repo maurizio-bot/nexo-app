@@ -67,6 +67,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
     if (!appInBackground || closedMode) return
     val ctx = appCtx ?: return
     MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) }) // bloqueo (24-11): classify ignora lo de un bloqueado
+    NetBgHome.loadAck(ctx)
     val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
     val trozo = TrozosBt.parece(json)
     if (info.kind == BgInbox.Kind.IGNORE) (deviceId ?: lanNx?.let { "lan:$it" })?.let { evidLlega(it, json) } // F-91
@@ -184,8 +185,9 @@ private fun NexoBlePlugin.sealGood(json: String, info: BgInbox.Info): Boolean {
 // Lo que llega con la app cerrada: al buzón, confirmación de entrega y notificación (ver BgInbox)
 internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
     MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) }) // bloqueo (24-11): classify ignora lo de un bloqueado
-    val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
     val ctx = appCtx ?: return
+    NetBgHome.loadAck(ctx)
+    val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
     if (!sealOk(json, info)) { nlog()?.add("WARN", "BT_CERRADA", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return } // 2A (23-11)
     val lan = porLan(deviceId) // F-69: por Wi-Fi, las respuestas solo al mismo contacto de esa conexión
     val trozo = trozoCerrada(deviceId, json, info, sealGood(json, info) && lan?.equals(info.from, true) != false) // F-37: guardado y confirmado sin la app
@@ -663,19 +665,19 @@ internal fun NexoBlePlugin.setAckKeysImpl(call: PluginCall) {
         val arr = call.getArray("keys")
         val claves = HashMap<String, ByteArray>() // el mapa vivo no se vacía: lo que llega mientras tanto también se comprueba
         val desde = HashMap<String, Long>()
-        val miembros = NetBgSaved.miembrosFrom(call.data) { Base64.decode(it, Base64.NO_WRAP) } // las de los grupos: aparte, solo para comprobar sellos
+        val miembros = if (call.data.has("miembros")) NetBgSaved.miembrosFrom(call.data) { Base64.decode(it, Base64.NO_WRAP) } else null // las de los grupos: aparte, solo para comprobar sellos
         if (arr != null) for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             val nx = o.getString("nx").lowercase()
             val key = Base64.decode(o.getString("key"), Base64.NO_WRAP)
             if (Regex("^nx[0-9a-z]{8}$").matches(nx) && key.isNotEmpty()) { o.optLong("d").let { if (it > 0L) { desde[nx] = it; SelloMarcas.desde[nx] = it } }; claves[nx] = key }
         }
-        ackKeys.putAll(claves); ackKeys.keys.retainAll(claves.keys)
+        if (miembros == null) NetBgHome.loadAck(appCtx ?: context) // las guardadas no se pierden
+        SobreOculto.pon(claves, miembros)
         SelloMarcas.desde.keys.retainAll(desde.keys)
-        SobreOculto.miembros = miembros
         netBgShared?.setAckKeys(HashMap(ackKeys))   // #87: que el modo cerrado por internet también pueda firmar el ✓✓
         // 3192 (#87, dueño 17-11 «Ok»): y cifradas en el teléfono (solo si cambiaron), para el ✓✓ de la escucha sin la app
-        if (!moveFrozen) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys), desde, miembros)
+        if (!moveFrozen) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys), desde, SobreOculto.miembros)
         // paso 2: con claves nuevas, lo que falló la prueba de identidad se vuelve a probar y lo verificado sin clave se pregunta ya firmado
         if (!retired) try { LinkHost.keys(linkNow()) } catch (e: Throwable) { }
         call.resolve(JSObject().put("keys", ackKeys.size))

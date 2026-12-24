@@ -55,7 +55,7 @@ object SobreOculto {
         while (oidas.size > 500) oidas.remove(oidas.keys.first())
         return now - t >= MISMO_MS
     }
-    fun olvida() { claves.clear(); miembros = emptyMap(); llamadas.clear(); avisos.clear(); synchronized(this) { oidas.clear() } }
+    fun olvida() { claves.clear(); miembros = emptyMap(); leidas = false; llamadas.clear(); avisos.clear(); synchronized(this) { oidas.clear() } }
 
     /** Lo que se hace con algo sin sello: una llamada solo suena si aún puede ser de un contacto con la versión anterior y el freno deja. */
     fun sinSello(info: BgInbox.Info): BgInbox.Info =
@@ -65,6 +65,16 @@ object SobreOculto {
     /** Un miembro de grupos míos que no es contacto: su clave (solo para comprobar sus sellos) y en cuáles está. Lo da la app con las de los contactos. */
     class Miembro(val clave: ByteArray, val grupos: Set<String>)
     @Volatile var miembros: Map<String, Miembro> = emptyMap()
+    @Volatile private var leidas = false
+    /** Las que da la app (mio = null: no cambian; aún no leyó sus grupos). */
+    @Synchronized fun pon(c: Map<String, ByteArray>, mio: Map<String, Miembro>?) { claves.putAll(c); claves.keys.retainAll(c.keys); mio?.let { miembros = it }; leidas = true }
+    /** En un proceso nuevo, las guardadas, ANTES de mirar lo primero que llega: sin ellas, lo de un contacto parecería de alguien sin clave. */
+    @Synchronized fun asegura(lee: () -> String?) {
+        if (leidas) return
+        val t = lee() // si no se puede leer ahora, lanza: se vuelve a intentar con lo siguiente
+        if (t != null) { if (claves.isEmpty()) { SelloMarcas.desde.putAll(NetBgSaved.desdeFrom(t)); claves.putAll(NetBgSaved.ackFrom(t)) }; if (miembros.isEmpty()) miembros = NetBgSaved.miembrosFrom(t) }
+        leidas = true
+    }
     private val GCALL = Regex("^gcs[0-9a-f]{12}$") // la señal de una llamada de grupo (group_call.js)
 
     // Lo del grupo, con sus dos sellos (el segundo ata el grupo y la marca de llamada)

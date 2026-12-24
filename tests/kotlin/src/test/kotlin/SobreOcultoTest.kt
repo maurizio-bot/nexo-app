@@ -109,4 +109,12 @@ class SobreOcultoTest {
         val m = NetBgSaved.miembrosFrom(j); assertEquals(setOf(gr), m[inv]?.grupos); assertTrue(k.contentEquals(m[inv]!!.clave))
         assertTrue(NetBgSaved.miembrosFrom("""{"v":1,"keys":[]}""").isEmpty()); assertTrue(NetBgSaved.miembrosFrom("").isEmpty())
     }
+
+    @Test fun lasGuardadasEnUnProcesoNuevo() {
+        val k = ByteArray(32) { 3 }; val j = NetBgSaved.ackJson(mapOf(el to clave), mapOf(el to 5L), mapOf(inv to SobreOculto.Miembro(k, setOf(gr)))); SobreOculto.olvida()
+        assertFails { SobreOculto.asegura { throw java.io.IOException("ahora no") } }
+        SobreOculto.asegura { j }; assertEquals(setOf(el), SobreOculto.claves.keys.toSet()); assertEquals(setOf(inv), SobreOculto.miembros.keys); assertFalse(ve(chat("m1", el)).dudoso)
+        SobreOculto.pon(mapOf("nxotro0000" to clave), null); assertEquals(setOf("nxotro0000"), SobreOculto.claves.keys.toSet()); assertEquals(setOf(inv), SobreOculto.miembros.keys, "sin decirlos, siguen")
+        SobreOculto.asegura { fail("ya las tiene") }; SobreOculto.pon(emptyMap(), emptyMap()); assertTrue(SobreOculto.miembros.isEmpty()); SelloMarcas.desde.clear()
+    }
 }

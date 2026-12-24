@@ -1014,14 +1014,14 @@ class NativePhone {
   _esNx(c) { return String(c).length === 10 && String(c).startsWith('nx'); }
   _esDe(mid, from) { const c = this.msgChat && this.msgChat.get(String(mid)); return !!c && (!from || !this._esNx(c) || c === String(from || '').toLowerCase()); } // UnreadBook.esDe
   _postNotif(chatId, name, msgId, text, flags) {
-    const id = String(chatId || '').toLowerCase(), mid = String(msgId);
+    const id = String(chatId || '').toLowerCase(), real = String(msgId), mid = id === 'nexo_jump' && flags && flags.from ? String(flags.from).toLowerCase() + '|' + real : real; // Kotlin MsgNotifier.message
     // Kotlin 3008 (SeenMsgs + MsgNotifier.message dedupe): los avisos que da el NATIVO (app cerrada o en segundo plano) no avisan
     // de un mensaje que el teléfono ya tiene (reenvío); todos los ids avisados quedan apuntados
     if (!this.seenMsgs) this.seenMsgs = new Set();
     // SEG-M5b (Kotlin SeenMsgs.clave): por remitente; lo anotado sin él (de antes) sigue valiendo
     const de = String((flags && flags.from) || (/^gr|^nexo_jump$/.test(id) ? '' : id)).toLowerCase(), sinDe = /^gr/.test(id) && !(flags && flags.from);
-    if (flags && (flags.bg || flags.closed) && this._esta(this.seenMsgs, mid, de) && !this.opts.noSeenMsgs) { this.seenSkips = (this.seenSkips || 0) + 1; const o = this.notifications.get(id); return o ? o.base + o.ids.size : 0; }
-    if (!this.opts.noSeenMsgs && !sinDe) this.seenMsgs.add(de ? de + '|' + mid : mid);
+    if (flags && (flags.bg || flags.closed) && this._esta(this.seenMsgs, real, de) && !this.opts.noSeenMsgs) { this.seenSkips = (this.seenSkips || 0) + 1; const o = this.notifications.get(id); return o ? o.base + o.ids.size : 0; }
+    if (!this.opts.noSeenMsgs && !sinDe) this.seenMsgs.add(de ? de + '|' + real : real);
     if (!this.msgChat) this.msgChat = new Map();
     const prev = this.msgChat.get(mid);
     if (prev && prev !== id && !(this._esNx(prev) && this._esNx(id))) { // UnreadBook: dos contactos con el mismo id son dos mensajes
@@ -1037,7 +1037,7 @@ class NativePhone {
     if (this.wakeOnMsg !== false) this._wake(); // Kotlin 2765: MsgNotifier.post enciende la pantalla (si se deja en Perfil)
     this.notifications.set(id, n); this.msgChat.set(mid, id);
     n.photo = !!(this.notifAvatars && this.notifAvatars.get(id)); // 3094: MsgNotifier.post pone la foto del contacto si la tiene
-    this.notifLog.push(Object.assign({ t: Date.now(), chatId: id, name: n.name, text: text || '', count: n.base + n.ids.size, msgId: mid, photo: n.photo }, flags || {}));
+    this.notifLog.push(Object.assign({ t: Date.now(), chatId: id, name: n.name, text: text || '', count: n.base + n.ids.size, msgId: real, photo: n.photo }, flags || {}));
     return n.base + n.ids.size;
   }
   // Kotlin 2763 MsgNotifier.incomingCall; ronda 2768 (CallDedupe): un aviso por oferta (mismo remitente y mismo id de la
@@ -1158,7 +1158,7 @@ class NativePhone {
     if (on) this.mutedSkips = (this.mutedSkips || 0) + 1;
     return on;
   }
-  _notifName(nx) { const c = this.netBg && (this.netBg.contacts || []).find((x) => String(x.nx || '').toLowerCase() === nx); return (c && c.name) || 'Nexbeat'; }
+  _notifName(nx) { const c = this.netBg && (this.netBg.contacts || []).concat(this.netBg.known || []).find((x) => String(x.nx || '').toLowerCase() === nx && x.name); return (c && c.name) || 'Nexbeat'; }
   // F-72 (Kotlin AvisoTexto.oculto en notifyOnly): con el texto oculto (del chat o por el bloqueo de la app) el aviso no dice qué adjunto
   // es. Se lee del Kotlin: sin eso, el gemelo probaría un nativo que no existe. Sin saber el ajuste: oculto.
   _what(info) {
@@ -2866,7 +2866,7 @@ class NativePhone {
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
       // diag. 3232 (Kotlin setAddKeysImpl): claves de los agregados de cerca en curso; solo firman/comprueban la prueba de vida del enlace
       setAddKeys: wrap('setAddKeys', (c, a) => { self.addKeys = new Map(); (a.keys || []).forEach((k) => { try { self.addKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } c.resolve({ keys: self.addKeys.size }); }),
-      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackDesde = new Map((a.keys || []).filter((k) => k.d > 0).map((k) => [String(k.nx).toLowerCase(), k.d])); self.miembros = new Map(); (a.miembros || []).forEach((k) => self.miembros.set(String(k.nx).toLowerCase(), { k: Buffer.from(k.key, 'base64'), g: new Set(k.g) })); self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
+      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackDesde = new Map((a.keys || []).filter((k) => k.d > 0).map((k) => [String(k.nx).toLowerCase(), k.d])); if (a.miembros) self.miembros = new Map(); (a.miembros || []).forEach((k) => self.miembros.set(String(k.nx).toLowerCase(), { k: Buffer.from(k.key, 'base64'), g: new Set(k.g) })); self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
       ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; self.notifPermAskedAt = self.notifPermAskedAt || Date.now(); if (!self.opts.noNotifPerm) self.alertFix = Object.assign({}, self.alertFix, { notifications: true }); c.resolve({ granted: !self.opts.noNotifPerm }); }),
       // Kotlin 06-12 MsgNotifier.drop + UnreadBook.drop: el sobre de ese msgId era de control (ya descifrado): SeenMsgs (el aviso de
       // respaldo de los 4 s ya no sale) y fuera de su chat; sin nada más, el aviso se quita
