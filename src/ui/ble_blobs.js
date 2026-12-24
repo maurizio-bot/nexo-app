@@ -3,7 +3,7 @@ import { rxTrasGuardar, rxTandaEspera } from './rx_disco.js'; import { ptrGuarda
 import { _normId, _vaultLoadMessages, _vaultAppendMessage, _safeDispatchEvent, _netNx, BLE_STATES, BT_FILE_MAX_CHARS, _isPathDev, _hasNativeMethod, _safeNativeCall } from './ble_helpers.js';
 import { pointerReusable, blobMailboxEligible, validatePointer, loadBlobSeen, _b64Bytes as _blobB64Bytes, saveBlobSeen, MAX_CONCURRENT as BLOB_MAX_CONCURRENT, fetchBlob, _fetchRetryDelay, loadCitaOut, loadCitaIn, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES, saveCitaOut, validateCita, saveCitaIn } from '../net/blob_mailbox.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
-import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
+import { puedeSalir, sinSalida } from './bloqueo.js'; import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
 // Métodos de BLE_MESSAGE_METHODS: ARCHIVOS: buzón de archivos en relés, citas para bajarlos y el envío de archivos.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_messages.js, que los une en BLE_MESSAGE_METHODS.
 export const BLE_BLOB_METHODS = {
@@ -263,6 +263,7 @@ export const BLE_BLOB_METHODS = {
         var uuid = _normId(deviceUUID);
         if (!uuid) { reject(new Error('deviceUUID vacio')); return; }
         if (!base64Data) { reject(new Error('base64Data vacio')); return; }
+        if (!puedeSalir(uuid, fileId) && !/^(fenix|gavbig)$/.test((meta && meta.type) || '')) { sinSalida().catch(reject); return; } // F-90
         if (typeof self._outboxFile === 'function') self._outboxFile(uuid, base64Data);
         // 3197: al buzón de archivos, si aplica; desde que lo toma lo marca su subida (_blobOutRunning)
         var toBlob = function(online) { var v = self._fileToBlobMailbox(uuid, fileId, base64Data, meta, online); if (v) held(); return v; };

@@ -48,6 +48,7 @@ var GW_RECENT_MS = 30 * 60000;
 var GW_SEEK_IDLE_MS = 10 * 60000;   // … si no, solo cada 10 min (para «recoge lo mío»): no gastar radio en un apagón general
 var GW_NEED_MS = 3 * 60000;         // «algo mío esperando» = Jump buscó camino para un mensaje propio hace menos de 3 min
 var GW_SEEK_TRY_MS = 60000;        // 01-12: a un cercano ya intentado en la búsqueda no se le vuelve a llamar en 1 min (que pase el siguiente)
+var GW_ANON_SE_VE_MS = 8000;      // … un anónimo que no se ve desde este rato antes que el último visto va después (pudo cambiar de dirección)
 var GW_SEEK_N = 2;                  // … con 2 a la vez (los de mejor señal)
 // 3072 (dueño 13-11: «si el vivo no sirve o otro teléfono no sirve, se tiene que buscar otro, y así sucesivamente hasta encontrar
 // un puente válido»): BÚSQUEDA EN CADENA. Al preguntar, si en GW_ANSWER_MS nadie ofreció (dormido, sin internet), se prueba en el
@@ -452,8 +453,12 @@ export class GwLink {
     });
     known.sort(byRssi).slice(0, GW_SEEK_N).forEach(function(c) { if (rel._connect(c.nx, c.dev)) { tried++; seekTry.set(c.nx, now + GW_SEEK_TRY_MS); } });
     if (tried < GW_SEEK_N && rel.anon && typeof rel._connectAnon === 'function') {
-      var an = []; rel.anon.forEach(function(a) { if (fresh(a)) an.push(a); });
-      an.sort(byRssi).slice(0, GW_SEEK_N - tried).forEach(function(a) { if (rel._connectAnon(a.deviceId, true)) tried++; });
+      var an = []; rel.anon.forEach(function(a) { if (fresh(a) && rel._passOk(a.deviceId, a.rssi)) an.push(a); });
+      // 24-12 (borradocerca.js, rojo de rev/58ae51e y antes inestable): si un teléfono cambió de dirección, las que ya no se ven (cada una, 12 s en
+      // el aire) se llevaban los huecos y la suya de ahora esperaba. Primero las que se siguen viendo; las otras, cuando a esas ya se les probó y les toca esperar
+      var ult = an.reduce(function(m, a) { return Math.max(m, a.ts || 0); }, 0);
+      var seVe = an.filter(function(a) { return ult - (a.ts || 0) <= GW_ANON_SE_VE_MS; });
+      (seVe.length ? seVe : an).sort(function(a, b) { return byRssi(a, b) || (b.ts || 0) - (a.ts || 0); }).slice(0, GW_SEEK_N - tried).forEach(function(a) { if (rel._connectAnon(a.deviceId, true)) tried++; });
     }
     // 01-12 (puente5.js tras el escalón 3: 52 s en vez de ~22): un contacto «cercano» al que no se llega (se fue) ocupaba la ronda y
     // hasta la siguiente (30 s) no se probaba a nadie más. Ahora el intentado no se repite en GW_SEEK_TRY_MS y, si en GW_ANSWER_MS

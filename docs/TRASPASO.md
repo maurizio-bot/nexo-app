@@ -1,18 +1,19 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-v, 23-12 ~23:45 UTC, tope de contexto) · sucesora: S-23dic-w (la abre coordinación)
-- EN CI: claude/f90, rev/ade9d9e (run 51463918769): F-90 a y b. Publica coordinación. Roja → raíz primero, commit nuevo en esa rama
-- LISTA: claude/f90c (F-90 c, bloqueo), ya junta con a y b; bloqueomudo.js, bloqueo.js, Kotlin y --cambio verdes; lectura en frío hecha. Sube cuando a y b se publiquen
-- ANTES de subir la c: merge de NEXOCHAT; en NOVEDADES, el bloque de a y b al historial con su número y bloque nuevo de la c en los 5 idiomas (sin explicar fallos); --cambio; `subir.js revisar`
-- Sin prueba propia en la c: cortar lo que ya se enviaba al bloquear y vaciar la bandeja del teléfono (colaDeBloqueado, ble_borrado.js)
-- La c por dentro: puedeSalir, trozoMudo y periodos en bloqueo.js; MutedChats.deEntonces en Kotlin. Qué no se puede esconder: nexo-private diagnosticos/ELIMINAR_BLOQUEAR_23-12.md
-- DESPUÉS: F-91 (captura a coordinación antes de publicar) → F-97 + F-94 + F-95 → SEG-R 8, 5 y 6. SEG-M2 parte 3, guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
-- Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g; Maven da 429 a ratos: repetir. Una sola zona.js a la vez en toda la máquina
-## F = B y C en TANDAS (F51-23dic, 23-12 23:52 UTC, tope de contexto) · sucesora: F52-23dic
-- PUBLICADA la 3748 (F-120, F-121, F-122)
-- LISTA PARA SUBIR: claude/f100-respaldo (F-100): --cambio verde 23:51 (35 pruebas; por el tope quedaron 606 para el CI, wakebt.js entre ellas), NOVEDADES escritas. El turno lo tiene A (rev/ade9d9e, F-90): al quedar libre, juntar NEXOCHAT, pasar su bloque de NOVEDADES al historial con su número, --cambio y subir
-- EN ESPERA: claude/f130-buscar (F-130) @ d4864d9fa, con NEXOCHAT junto y el número 3748. Coordinación la mide en ciudad/caminata-7 y avisa; sin su aviso no se sube. Choca con F-100 solo en NOVEDADES
-- DESPUÉS (coordinación: primero mensajes, seguridad y EDC): F-124 (leer su fila: falta decidir qué ve un desconocido), F-113 (toca ble_receive, que tiene A: avisarle), F-112, F-5. F-126 espera dato del dueño
-- Segundo servicio del toque: decisión del dueño, en nexo-private; no se programa
-- zona.js: una a la vez en toda la máquina; un --cambio con Kotlin tarda ~15 min: en segundo plano. Una prueba nueva solo corre si está en ci.js. Kotlin suelto: gradle test --tests X en tests/kotlin
-- Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g; si Gradle no baja algo, repetir
-- Coordinación (session_011rdCWXNfNnmCzEfKCNEEkD): solo si hay bloqueo, decisión, captura o relevo. A: S-23dic-v
+## S = A en TANDAS (S-24dic-z, 24-12 ~03:35 UTC, tope de contexto) · sucesora: S-24dic-aa
+- EN CI: rev/f4ca609 = claude/junta-f135-f97 (F-135 + F-97), run 51502327025, encima de rev/5a7b474 (F-133, de B). La publica coordinación. Roja: raíz y commit nuevo en esa rama
+- EN MANO: F-94 + F-95, claude/f94-f95 (la punta; sale de claude/junta-f135-f97): programadas, esperaacepte.js y vacia360.js rojas → verdes. ESPERAN el visto bueno de coordinación a las capturas (nexo-private diagnosticos/capturas/F-94_* y F-95_*_24-12.png). Con él: juntar NEXOCHAT, rev/f4ca609 y F-132 (de B, claude/f132-llamada: toca primeros.js, chat_nav.js y los idiomas; ella quita la tarjeta de avisos), NOVEDADES (la de F-135 + F-97 al historial con su número), --cambio y `subir.js revisar`. Si F-132 no ha entrado, se sube sin ella y se avisa a B
+- Al publicarse F-95: copiar web/i.html a la rama gh-pages (solo cambia una frase)
+- DESPUÉS: SEG-R 8, 5 y 6 (fila en COLA_S; detalle solo en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, último bloque). SEG-M2 parte 3, guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
+- Contenedor nuevo: npm ci en la raíz y en tests/sim; ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. --cambio, ~13 min en segundo plano, ya reparte 3 a la vez; mientras corre, programar en un git worktree y no lanzar otra zona.js. B: antes de tocar un archivo de su rama viva, avisarle
+## F = B y C en TANDAS (F56-24dic, 24-12 04:10 UTC, tope de contexto) · sucesora: F57-24dic
+- Última APK publicada: 3763 (F-135 + F-97, de A). F-133 salió en la 3762
+- EN CI: F-136, rev/c3e8fa9 (run 51506973947); la publica coordinación. Será la 3765 si no se cuela otra: así está puesto en el historial de F-132
+- EN MANO (ALTA, dueño): F-132, claude/f132-llamada @ 0f5b0fd, ya con rev/c3e8fa9 dentro. ESPERA el visto bueno de coordinación a las capturas (nexo-private diagnosticos/capturas/F-132_*_24-12.png). Con él: merge de NEXOCHAT y del rev/* en marcha, `--cambio` (pasó verde ANTES de juntar lo de A: repetirlo), `subir.js revisar` y el run a coordinación. Sin probar en teléfono
+- F-124, claude/f124-prestado: los 7 puntos y la 2.ª lectura en frío programados, con rev/f4ca609 dentro; gwpaso.js verde. prestadopaso.js: ROJA solo en D8_se_rehace (rama @ 2ea2b9c): tras un corte breve, A tarda más de 120 s en volver a pedirle internet a B, un desconocido que ya le dijo quién es (una corrida de tres lo hizo en 32 s). El enlace vuelve, A no le pregunta y a los 12 s se cae («Conexión de paso con bb02 sin éxito»). Sospecha, sin comprobar: pasoMarca devuelve null si ya se sabe el dueño (ble_relay_paso.js) y _computeNeighbors lo deja fuera si no probó quién es (_linkIdFail). Registro: tests/sim/last_logs_prestadopaso.txt al correrla. Luego: NOVEDADES (5 idiomas), merge, `--cambio` y subir. Lo abierto y el porqué, al final de nexo-private auditorias/F-124_internet_prestado_de_paso_24-12.md
+- LUEGO: F-112, claude/f112-insiste @ 38bf1c5 (roja escrita), F-113 (avisar a A), F-5. claude/f130-buscar no se sube
+- A es S-24dic-aa (session_011rdCWWU2ZzNWhSBYgkNuhm): lleva F-94/F-95 (primeros.js, chat_nav.js, ble_ui.js e idiomas; sube después de F-132 y junta con ella) y SEG-R 8 (main_chats.js, _handleIncomingMessage)
+- Caben DOS revisiones a la vez si la segunda lleva dentro la primera. No juntar más de 3 tareas. Al juntar chocan siempre NOVEDADES.md y tests/kotlin/build.gradle.kts: mirar que no queden marcas de conflicto antes del commit
+- El número de APK es el del run: la revisión gasta uno y publicarla, el siguiente libre
+- zona.js: una a la vez en toda la máquina, y no editar mientras corre (para lo otro, git worktree). Un «ZONA EN VERDE» es solo de la prueba nombrada: mirar cuál. Contenedor nuevo: npm ci en la raíz y en tests/sim de cada worktree; ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g
+- La cola se empuja en dos órdenes: commit y git fetch, luego `git -C <ruta escrita entera> push`
+- Coordinación (session_011rdCWXNfNnmCzEfKCNEEkD): solo si hay bloqueo, decisión, captura, subida o relevo

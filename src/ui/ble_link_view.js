@@ -44,6 +44,7 @@ var LOST_NOTE_MS = 5000;  // cuánto vale el motivo de una pérdida para el repa
 var WANT_GROUP_MS = 300;       // los cambios de deseos se juntan este rato antes de cruzar al nativo
 var WANT_REFRESH_MS = 120000;  // sin cambios se repite la lista cada 2 min (el nativo olvida los deseos de una app que lleva 10 min callada)
 var WANT_EXTRA_MS = 120000;    // un deseo suelto (solicitud a quien aún no es contacto) vale este rato
+var PASS_SIN_VER_MS = 8000;    // sin verse desde este rato antes que otra pedida: va detrás
 var PASS_WANT_MS = 10000;      // una conexión de paso se pide este rato (menos que lo que tarda un intento en darse por fallido): UN intento por petición
 var SEEN_TELL_MS = 1000;       // «lo vi» al nativo, como mucho una vez por segundo y dirección
 var ALIVE_TELL_MS = 30000;     // «se le oyó por otro camino», como mucho cada 30 s por contacto
@@ -464,11 +465,17 @@ export var BLE_LINK_VIEW_METHODS = {
     // (3024: el puente decide cada cuánto reintenta un NEXO que no conecta —1, 2, 4… min—; cada petición suya vale UN intento del
     // nativo: pasado el rato sin enlace, el deseo se retira y no hay reintentos por la memoria del nativo)
     var macs = self._linkMacs();
+    // 24-12 (borradocerca.js, inestable desde antes): el nativo llama de una en una (12 s) y primero a quien más lleva esperando, y la petición dura
+    // 10 s: con un teléfono que cambia de dirección, las que ya no se ven dejaban caducar la suya de ahora (y a esa, 30 s de espera). Mientras
+    // haya pedida una que se sigue viendo, la que lleva rato sin verse no va delante; se le vuelve a probar en otra ronda.
+    var vista = function(mac) { var a = self.relay && self.relay.anon && self.relay.anon.get(mac); return a ? a.ts || 0 : 0; }, ult = 0;
+    self._linkPass.forEach(function(since, mac) { if (!macs.has(mac) && now - since <= PASS_WANT_MS) ult = Math.max(ult, vista(mac)); });
     self._linkPass.forEach(function(since, mac) {
       // 30-11 (passfar.js en la batería del paso 3): un intento que sigue CONECTANDO no es un enlace: antes contaba, el deseo no se
       // retiraba nunca y el nativo volvía a llamar al instante tras cada intento fallido (3 llamadas seguidas a quien no conecta)
       var e = macs.get(mac);
       if (now - since > PASS_WANT_MS && (!e || e.state === 'CONECTANDO')) { self._linkPass.delete(mac); return; }
+      if (!e && vista(mac) && ult - vista(mac) > PASS_SIN_VER_MS) return;
       out.push(self._linkWantOf('a:' + mac, LINK_PRIO.PASO, 'paso'));
     });
     return out;

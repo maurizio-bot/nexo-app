@@ -58,7 +58,7 @@ object NetBgHome {
     private fun host(): NexoBlePlugin? = NexoBlePlugin.live ?: NexoBlePlugin.orphan
 
     private val largos = AvisoTrozos() // D-8b: textos que llegan en trozos por internet, para su aviso
-    private fun create(app: Context): NetBg = loadTor(app).also { medida(app) }.let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
+    private fun create(app: Context): NetBg = loadTor(app).also { loadMuted(app) }.also { medida(app) }.let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
         // 3087: el que llama colgó (sobre con ce, por internet) → deja de sonar ya
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },
@@ -151,7 +151,7 @@ object NetBgHome {
     }
 
     // El «toque» que despierta al otro teléfono tras subir un mensaje de la bandeja: lo MISMO que hace la app (wake_post.js): un POST
-    // con solo el token del otro (nunca el contenido) al enviador. En un hilo aparte (no se frena la escucha) y sin reintentos.
+    // con solo el token del otro (nunca el contenido) al enviador. En un hilo aparte (no se frena la escucha); si no sale, lo repite ToqueRepite.
     // Auditoría 23-11 (S-D5): solo a NUESTRO enviador (host fijo, TorRoute.WAKE_HOST) y sin seguir redirecciones (antes cualquier
     // https y HttpURLConnection seguía las redirecciones). Decisión 13A: con «Usar Tor siempre», por Tor; si Tor aún no está, espera
     // (como mucho 2 min) y si no llega, el toque no sale: nunca directo.
@@ -160,11 +160,12 @@ object NetBgHome {
         Thread({
             try {
                 if (TorRoute.always) torEnsureForBg(ctx) { log(ctx, it) }
-                val via = TorRoute.awaitRoute(120000).getOrElse { log(ctx, "Bandeja de salida: el toque espera a Tor (Usar Tor siempre) y Tor no llegó: no sale", "WARN"); return@Thread }
+                val via = TorRoute.awaitRoute(120000).getOrElse { log(ctx, "Bandeja de salida: el toque espera a Tor (Usar Tor siempre) y Tor no llegó: no sale", "WARN"); shared?.toqueFin(token, 0); return@Thread }
                 val code = TorRoute.post(url, org.json.JSONObject().put("to", token).toString(), 10000 + (if (via != null) 20000 else 0), via)
                 log(ctx, "Bandeja de salida: toque al otro teléfono" + (if (via != null) " (por Tor)" else "") + ": el enviador contestó $code")
+                shared?.toqueFin(token, code)
             } catch (e: Throwable) {
-                log(ctx, "Bandeja de salida: el toque no salió (${e.javaClass.simpleName})", "WARN")
+                log(ctx, "Bandeja de salida: el toque no salió (${e.javaClass.simpleName}); se repite", "WARN"); shared?.toqueFin(token, 0)
             }
         }, "nexo-toque").apply { isDaemon = true }.start()
     }
@@ -247,7 +248,7 @@ object NetBgHome {
         }
         // Bloqueo (dueño 24-11): de un contacto bloqueado, fuera de un grupo, ni aviso ni llamada (la app tampoco lo guarda)
         MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) })
-        if (MutedChats.ignores(nx, group.isNotEmpty())) { log(ctx, "sobre de $nx (msgId $msgId): contacto bloqueado o eliminado: sin aviso"); return }
+        if (MutedChats.ignores(nx, group.isNotEmpty()) || (group.isEmpty() && MutedChats.deEntonces(nx, msgId))) { log(ctx, "sobre de $nx (msgId $msgId): contacto bloqueado o eliminado: sin aviso"); return }
         val seen = !isCall && SeenMsgs.has(ctx, msgId, nx)
         val gname = if (isCall || seen || silent) null else groupName(group)
         // 3219: chat o grupo silenciado (la lista la da la app; sin la app, la de lo guardado)

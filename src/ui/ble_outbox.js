@@ -27,7 +27,7 @@ import { ridKey, ridEpochSeconds } from './ble_rid.js';
 import { _hydrateAttachments } from './ble_helpers.js';
 import { _showToast } from './ble_helpers.js';
 import { t } from './i18n.js';
-import { isBlocked } from './bloqueo.js';
+import { isBlocked, puedeSalir } from './bloqueo.js';
 import { vencido } from '../core/late_ts.js'; // F-GRANDE
 import { outboxLargo, outboxBtPut } from './ble_outbox_bt.js'; // F-70
 import { PTR_ONE_MAX } from './ble_ack_shared.js';
@@ -435,6 +435,7 @@ export const BLE_OUTBOX_METHODS = {
           (list || []).forEach(function(m) {
             var id = m && (m.msgId || m.messageId || m.id);
             if (mb[nx] && !gs.vaA(outboxGrpOf(m), nx)) return; // F-84b
+            if (!puedeSalir(nx, id)) return; // F-90
             // esperas eternas, puntos 1 y 2 (diag. 04-12: 3 archivos al S23 en su buzón, ✓ sin ✓✓, 3 h; el Bluetooth solo lo encontró al
             // abrir la app): algo mío aún sin ✓✓ de hace menos de un día (en su buzón, o que no cabe en la bandeja) → que el nativo lo busque
             if (m && m._own === true && m.hidden !== true && (m.status === 'sent' || m.status === 'pending' || m.status === 'sending') && tNow - (Number(m.timestamp) || 0) < OUT_SEEK_MS) seek[nx] = 1;
