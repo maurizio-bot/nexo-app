@@ -127,7 +127,8 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
    (bottom:80 + 56 de alto) y su ⋮ no quede tapado/difícil de tocar. */
 #main-contacts-list { padding: 6px 10px 150px !important; }
 /* F-95: sin chats, ese hueco (el del «+») va al final de la pantalla, no entre la guía y «Invitar con un enlace» (a 360x640 quedaba debajo del «+») */
-#main-contacts-list.nx-vacia { padding-bottom: 0 !important; }
+#main-contacts-list.nx-vacia { padding-bottom: 0 !important; flex: 0 0 auto; }
+#main-contacts-list.nx-vacia + #main-contacts-empty-msg.visible { padding: 4px 12px 120px; align-items: flex-start; min-height: 0; overflow-y: auto; }
 .ble-contact-row { border-radius: var(--nx-radius); padding: 10px 10px !important; margin: 2px 0; transition: background 0.15s, transform 0.12s; }
 .ble-contact-row.is-pressed { background: var(--nx-surface) !important; }
 /* dueño 23-11: el «hover» solo con ratón (en el teléfono se quedaba pegado en la última fila tocada) */
