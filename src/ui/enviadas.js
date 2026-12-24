@@ -1,0 +1,53 @@
+/**
+ * enviadas.js — F-94 (dueño 23-12): la solicitud que mandé y aún no me aceptan SE VE en la lista de chats («Ana · Esperando que acepte»).
+ * Antes la lista decía «Eres de los primeros en Nexbeat», como si no hubiera salido nada. Al aceptar, la fila deja paso al chat normal y,
+ * si la solicitud fue por la invitación de un amigo, ese chat se abre con el saludo sugerido, una sola vez (primeros.js).
+ * Los datos son los de siempre (nexo_req_out, ble_links.js): aquí solo se dibujan. El nombre es el que traía el enlace: sin comprobar.
+ */
+import { t } from './i18n.js';
+import { personAvatar } from './person_avatar.js';
+import { _showInfoToast } from './ui_bits.js';
+import { isBlocked } from './bloqueo.js';
+
+var DIAS = 30, MAX = 3; // la misma caducidad que la bandeja de entrada; las 3 más recientes: no empujan los chats fuera de la pantalla
+var K_SALUDO = 'nexbeat_saludo';
+
+/** Las que siguen esperando: ni contactos, ni bloqueados, ni de hace más de 30 días. */
+export function enviadasVivas(out, esContacto, ahora) {
+  return (out || []).filter(function(o) { return o && /^nx[0-9a-z]{8}$/.test(o.id) && !esContacto(o.id) && !isBlocked(o.id) && ahora - (o.at || 0) < DIAS * 86400000; });
+}
+
+/** Las filas, debajo de la guía y encima de los chats. Con la lista vacía, quita «Eres de los primeros» (invitar sigue). */
+export function enviadasFilas(self, list, contactos, norm) {
+  var ids = {};
+  contactos.forEach(function(c) { ids[norm(c.nexoId || c.deviceUUID)] = 1; });
+  var vivas = enviadasVivas(self._reqStore('nexo_req_out'), function(id) { return !!ids[id]; }, Date.now());
+  document.querySelectorAll('#main-contacts-empty-msg .eh, #main-contacts-empty-msg .eb').forEach(function(e) { e.style.display = vivas.length ? 'none' : ''; });
+  if (!list) return;
+  vivas.slice(0, MAX).forEach(function(o) {
+    var quien = o.name || o.id.toUpperCase();
+    var row = document.createElement('div');
+    row.className = 'nx-enviada'; row.setAttribute('role', 'button');
+    row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px 16px;cursor:pointer;opacity:.85;';
+    var info = document.createElement('div'); info.style.cssText = 'flex:1;min-width:0;';
+    var nm = document.createElement('div'); nm.className = 'ble-contact-name'; nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+    nm.textContent = quien;
+    var sub = document.createElement('div'); sub.style.cssText = 'font-size:13px;color:var(--nx-muted);margin-top:2px;';
+    sub.textContent = t('env_espera', 'Esperando que acepte');
+    info.append(nm, sub);
+    row.append(personAvatar(o.id, quien), info);
+    row.onclick = function() { _showInfoToast(t('env_nota', 'Cuando {name} acepte tu solicitud, su chat aparece aquí.').replace('{name}', function() { return quien; })); };
+    list.appendChild(row);
+  });
+}
+
+function _ids() { try { var a = JSON.parse(localStorage.getItem(K_SALUDO) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function _guarda(a) { try { if (a.length) localStorage.setItem(K_SALUDO, JSON.stringify(a.slice(0, 20))); else localStorage.removeItem(K_SALUDO); } catch (e) {} }
+/** Salió la solicitud por la invitación de un amigo: su chat, la primera vez que se abra, lleva el saludo listo. */
+export function saludoPendiente(id) { _guarda([id].concat(_ids().filter(function(x) { return x !== id; }))); }
+/** ¿Le toca el saludo a este chat que se abre? Solo la primera vez. */
+export function saludoToca(id) {
+  var a = _ids(); if (a.indexOf(id) < 0) return false;
+  _guarda(a.filter(function(x) { return x !== id; }));
+  return true;
+}
