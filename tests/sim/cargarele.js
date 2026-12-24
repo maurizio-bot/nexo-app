@@ -51,6 +51,7 @@ async function hijoClientes() {
   });
   process.send({ op: 'listo' });
 }
+if (arg('hijo')) process.on('disconnect', () => process.exit(0)); // sin padre, fuera
 if (arg('hijo') === 'reles') { hijoReles(); return; }
 if (arg('hijo') === 'clientes') { hijoClientes(); return; }
 
@@ -147,6 +148,6 @@ const una = (h, op, msg) => new Promise((ok) => { const f = (m) => { if (m.op ==
   r.repetidos = enB.length - new Set(enB).size; r.faltan = sale.size - new Set(enB).size;
   r.resultado = r.todo_a_los_s !== null && !r.repetidos && !r.faltan ? 'OK' : 'FALLO';
   console.log('CARGARELE ' + JSON.stringify(r));
-  if (r.resultado !== 'OK') fs.writeFileSync(path.join(__dirname, 'cargarele.log'), logs.join('\n'));
+  if (r.resultado !== 'OK') fs.writeFileSync(path.join(__dirname, 'last_logs_cargarele.txt'), logs.join('\n'));
   acaba(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('CARGARELE ' + JSON.stringify({ prueba: 'cargarele', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });
