@@ -1,11 +1,22 @@
 # Novedades de NEXO
 
-> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->` = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
-
-Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
-que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
-
-- El bloque entre `<!-- APK -->` y `<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->
+<es-419>
+- Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
+</es-419>
+<it-IT>
+- Cerca in tutte le chat e i gruppi insieme: scrivi nella barra delle Chat e tocca un messaggio per aprirlo.
+</it-IT>
+<en-US>
+- Search all your chats and groups at once: type in the Chats bar and tap a message to jump straight to it.
+</en-US>
+<pt-BR>
+- Busque em todas as conversas e grupos de uma vez: escreva na barra de Conversas e toque numa mensagem para ir até ela.
+</pt-BR>
+<fr-FR>
+- Cherchez dans toutes vos discussions et groupes à la fois : écrivez dans la barre des discussions et touchez un message pour y aller.
+</fr-FR>
+<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
   la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
@@ -31,6 +42,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- /APK -->
 
 ## Historial
+
+### APK 3809 (F-162 y F-163; 24-12-2026)
+- Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
 
 ### APK 3807 (junta-b10, rev/5e983eb: F-99, F-160 y F-161; 24-12-2026)
 - Si escribes sin conexión, el mensaje te lo dice en una línea: «Sin conexión. Se enviará solo.»
