@@ -48,7 +48,7 @@ const { importSrc } = require('./srcmod');
   const inn = Object.keys(JSON.parse(files.get('nexo_bigx_in.json'))).filter((k) => /^fxs/.test(k)); r.T7 = inn.length === 5 && inn.includes('fxs_b_1');
   // T8: el guardián solo da por entregado un respaldo repetido si el de ESE envío quedó guardado
   const F = (await importSrc('fenix/fenix.js')).Fenix.prototype, g = { store: { segs: { [A]: { s1: { blob: 'x', f: 'fxs_s1_ab' } } } } }; r.T8 = F.tieneEnvio.call(g, A, 'fxs_s1_ab') && !F.tieneEnvio.call(g, A, 'fxs_s1_cd') && !F.tieneEnvio.call(g, B, 'fxs_s1_ab');
-  const sale = [], s = { outgoingStreams: new Map(), _resolveNexoId: (d) => String(d).replace('net:', ''), ble: { _resolveDeviceIdForNexoId: (n) => 'net:' + n }, _preparingFor: (id, p) => p, _sendFileBest: (d, id, c) => { sale.push(d + ' ' + c); return Promise.resolve(); }, _sealFile: (d, id, b, m) => Promise.resolve(['nuevo', m || {}]), _withSealedFrom: (m) => Promise.resolve(m) };
+  const sale = [], s = { _sinMyNx: P._sinMyNx, outgoingStreams: new Map(), _resolveNexoId: (d) => String(d).replace('net:', ''), ble: { _resolveDeviceIdForNexoId: (n) => 'net:' + n }, _preparingFor: (id, p) => p, _sendFileBest: (d, id, c) => { sale.push(d + ' ' + c); return Promise.resolve(); }, _sealFile: (d, id, b, m) => Promise.resolve(['nuevo', m || {}]), _withSealedFrom: (m) => Promise.resolve(m) };
   s.sendFile = P.sendFile.bind(s);
   await s.sendFile('net:' + B, 'msg5_hd', 'E2:claro', {}).catch(() => {}); await s.sendFile('net:' + A, 'msg5_hd', 'E2:claro', {}).catch(() => {});
   r.T5 = sale[0] === 'net:' + B + ' sellado-msg5_hd' && !sale.some((x) => x === 'net:' + A + ' sellado-msg5_hd');

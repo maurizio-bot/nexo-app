@@ -4,6 +4,7 @@
 //  D3  B no gana contactos ni lee nada;  D4  por ese enlace no sale el NEXO ID, la clave ni el nombre de A, ni los de B;
 //  D5  lo que A le pide al relé por B no lleva nada que salga de su NEXO ID, ni toques;
 //  D6  una solicitud de A a otro no sale por B (su buzón sale del NEXO ID del otro) y A se entera de que no salió;
+//  D9  la primera llamada de vuelta cae: se le vuelve a llamar enseguida, no al minuto
 //  D7  B pregunta por radio quién es A con el puente en marcha: A no lo dice;  D8 el enlace se corta un momento: sigue sin decirse y se rehace.
 // Uso: node prestadopaso.js <dir_build>
 'use strict';
@@ -117,6 +118,13 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.rehace_s = await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'SECRETO-corte'), 120000);
   // El enlace sirvió: que se corte no es un intento fallido, y no hay que esperar el minuto de castigo para volver a llamarlo
   ok('D8_se_rehace', r.rehace_s !== null && r.rehace_s < 45, r.rehace_s); ok('D8_sin_castigo', !logs.some((l) => /\[A\].*Conexión de paso con bb[08]2 sin éxito/.test(l)));
+  // D9 (inestable en el CI, rev/86a589c: 77 s): la PRIMERA llamada de vuelta a quien acababa de prestar cae de verdad: el nativo la marcó y la soltó sin
+  // conectar. Solo entonces vuelve a estar cerca (si no, esa misma llamada acaba conectando y no se prueba nada). Se le llama enseguida, no al minuto
+  { const b = ble('A'), rel = b.relay, dev = nat.B.address, sirvio = rel._isReady(dev); radio.block(nat.A, nat.B); await sleep(1500);
+    const t0 = Date.now(); r.d9_pedida = rel._connectAnon(dev, true);
+    const marco = await waitFor(() => b.linkPassMarcado(dev, t0), 15000), solto = marco === null ? null : await waitFor(() => Date.now() - t0 > 15200 && !b.linkPassVivo(dev), 40000);
+    r.D9_info = { sirvio, marco, solto, cuenta: [...(rel._passFail || new Map())].map(([k, f]) => [k.slice(-4), f.n, !!f.last]) }; ok('D9_cayo_la_primera', sirvio && marco !== null && solto !== null, r.D9_info); radio.unblock(nat.A, nat.B); await sendText(P.A, 'SECRETO-otravez'); }
+  r.otra_vez_s = await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'SECRETO-otravez'), 120000); ok('D9_vuelve_enseguida', r.otra_vez_s !== null && r.otra_vez_s < 35, r.otra_vez_s);
   const pk = (n) => { const o = P[{ A: 'C', B: 'D' }[n]].win.vaultLoadContacts().find((c) => c.name === n); return (o && o.publicKey) || ''; };
   const dice = (en, de) => { const l = lee[en].filter((t, i) => i < corte[en] || /"type":"ig"/.test(t)).concat(airAntes[en].map((x) => x.t).join('')); return l.filter((t) => [id(de), pk(de).slice(0, 24)].some((q) => q && t.toLowerCase().includes(q.toLowerCase()))).map((t) => t.slice(0, 160)).slice(0, 3); };
   const ig = lee.B.filter((t) => /"type":"ig"/.test(t)); r.pedidos = ig.length;

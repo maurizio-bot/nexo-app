@@ -14,35 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En llamadas de grupo, al acercar el teléfono al oído el sonido pasa al auricular.
-- Si borras un mensaje escrito nada más abrir la app antes de que salga, ya no se manda.
+- Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
 </es-419>
 <it-IT>
-- Nelle chiamate di gruppo, avvicinando il telefono all'orecchio l'audio passa all'auricolare.
-- Se elimini un messaggio scritto appena aperta l'app prima che parta, non viene più inviato.
+- Se invii un file con la rete molto carica, i tuoi messaggi aspettano meno dietro di lui.
 </it-IT>
 <en-US>
-- In group calls, holding the phone to your ear moves the sound to the earpiece.
-- If you delete a message written right after opening the app before it leaves, it is no longer sent.
+- If you send a file while the network is very busy, your messages wait less behind it.
 </en-US>
 <pt-BR>
-- Nas chamadas em grupo, ao aproximar o celular do ouvido o som passa para o alto-falante de ouvido.
-- Se você apagar uma mensagem escrita logo ao abrir o app antes de ela sair, ela não é mais enviada.
+- Se você envia um arquivo com a rede muito cheia, suas mensagens esperam menos atrás dele.
 </pt-BR>
 <fr-FR>
-- Dans les appels de groupe, quand vous approchez le téléphone de l'oreille, le son passe dans l'écouteur.
-- Si vous supprimez un message écrit dès l'ouverture de l'app avant son départ, il n'est plus envoyé.
+- Si vous envoyez un fichier quand le réseau est très chargé, vos messages attendent moins derrière lui.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK de rev/86a589c (F-ROTID2, F-84c, F-84d, F-7c y F-1; 24-12-2026)
+### APK 3807 (junta-b10, rev/5e983eb: F-99, F-160 y F-161; 24-12-2026)
+- Si escribes sin conexión, el mensaje te lo dice en una línea: «Sin conexión. Se enviará solo.»
+- Si alguien cerca te presta su internet y se corta un momento, vuelve en segundos y no al minuto.
+
+### APK 3804 y 3805 (junta-s6, rev/40cfe15; junta-b9, rev/7bd18a4; 24-12-2026)
 - Lo que escribes nada más abrir la app sale a la primera, también en grupos.
 - En grupos, el video en alta calidad llega siempre a su video y los archivos grandes se comprueban al recibirlos.
 - Si la conexión se corta justo al salir un mensaje, sale en cuanto vuelve, sin esperar de más.
+- En llamadas de grupo, al acercar el teléfono al oído el sonido pasa al auricular.
+- La guía de bienvenida cabe entera en la pantalla en los 18 idiomas, sin deslizar.
 
-### APK de junta-b6 (F-88 y F-17b; 24-12-2026)
+### APK de junta-b6 (F-88, F-17b y F-101; 24-12-2026)
 - Al pasar de datos móviles a Wi-Fi, Nexbeat espera a que el Wi-Fi esté estable y abre lo nuevo antes de soltar lo de antes: sin cortes al entrar y salir de casa.
 - Al volver a la app, el camino por Wi-Fi ya no se da por malo con una medida vieja.
 - Un mensaje que esperaba a poder ir por internet sale en cuanto se puede.

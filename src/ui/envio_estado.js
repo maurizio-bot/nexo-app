@@ -91,6 +91,45 @@ export function waitText(cid, msgId) {
     : t('envio_wait', 'Esperando a que {name} esté cerca o tenga internet; se intenta solo').replace('{name}', _name(cid));
 }
 
+// ---------- F-99: un texto que sale SIN NINGÚN camino lo dice, sin tocarlo ----------
+// Una sola frase corta para todos los casos (dueño 24-12: ni nombre ni motivo), bajo el ÚLTIMO mensaje propio que espera (no en todos), a los POR_MS; se quita en cuanto sale o hay camino.
+var POR_MS = 4000, _porT = null;
+/** La frase, o '' = hay algún camino (o no se sabe: mejor callar que decir algo falso). Solo chats de dos. */
+export function fraseEspera(cid) {
+  var bi = typeof window !== 'undefined' && window.bleInterface;
+  if (!bi || !cid || isGroupId(cid)) return '';
+  try {
+    if (typeof bi._resendCamino !== 'function' || bi._resendCamino(cid) !== 'sin') return '';
+    if (bi.relay && typeof bi.relay.relayHop === 'function' && bi.relay.relayHop(cid)) return '';
+    var net = bi.net, red = !!(net && typeof net.online === 'function' && net.online());
+    if (red && typeof net.mailboxOk === 'function' && net.mailboxOk(cid)) return '';
+    var v = bi.relay && bi.relay.nearby && bi.relay.nearby.get(cid), va = v && v.ts; if (va && Date.now() - va < 30000) return ''; // se le ve por Bluetooth: está conectando
+    return t('envio_por', 'Sin conexión. Se enviará solo.');
+  } catch (e) { return ''; }
+}
+function _porQuita(div) { var o = div && div.querySelector(':scope > .nx-env-por'); if (o) { o.remove(); _layout(); } }
+function _porMira() {
+  _porT = null;
+  var mc = document.getElementById('messages-container'), l = mc ? mc.querySelectorAll('.message.own[data-msg-id]') : [], ult = null, espera = false;
+  for (var i = l.length - 1; i >= 0; i--) {
+    var st = _domStatus(l[i]);
+    if (!st || OK[st] || l[i].classList.contains('nx-env-dead') || l[i].classList.contains('nx-rej')) { _porQuita(l[i]); continue; }
+    espera = true;
+    if (!ult && Date.now() - (l[i]._nxPorAt || Date.now()) >= Math.round(POR_MS * _scale())) ult = l[i]; else if (ult || l[i].querySelector(':scope > .nx-env-por')) _porQuita(l[i]);
+  }
+  // con la explicación larga abierta (tocada) o un motivo propio ya a la vista, sobra
+  var tx = ult && !ult.querySelector(':scope > .nx-env-info') ? fraseEspera(ult._nxPorCid) : '';
+  if (ult && !tx) _porQuita(ult);
+  if (tx) {
+    var d = ult.querySelector(':scope > .nx-env-por');
+    if (!d) { d = document.createElement('div'); d.className = 'nx-env-por'; d.setAttribute('role', 'status'); ult.appendChild(d); _layout(); }
+    tx = tx.replace(/ (\S+)$/, '\u00a0$1'); // la última palabra no se queda sola en otra línea
+    if (d.textContent !== tx) d.textContent = tx;
+  }
+  if (espera) _porArma();
+}
+function _porArma() { if (!_porT) _porT = setTimeout(_porMira, Math.max(300, Math.round(2000 * _scale()))); }
+
 // La línea que explica, bajo la burbuja (tocar otra vez la quita). retry = null: sin «Intentar ya» (grupos)
 export function toggleInfo(div, text, retry, cls) {
   var old = div.querySelector(':scope > .nx-env-info');
@@ -162,7 +201,8 @@ export function armEnvio(div, cid, msgId, status) {
   if (!div || !cid || !msgId) return;
   if (div.classList.contains('nx-rej')) { _clearVisual(div); _stop(msgId); return; }   // «No se entregó» (grupo de administradores): no saldría
   if (status === 'sent' && !isGroupId(cid) && Date.now() - idTs(msgId) > VENCE_MS && idTs(msgId) > 0) { _sinAcuse(div, cid, msgId); return; }
-  if (OK[status]) { _clearVisual(div); _stop(msgId); try { if (window.NEXO_esperaPor) window.NEXO_esperaPor.delete(String(msgId)); } catch (e) {} return; }
+  if (!OK[status] && !isGroupId(cid)) { if (!div._nxPorAt) div._nxPorAt = Date.now(); div._nxPorCid = cid; _porArma(); }
+  if (OK[status]) { _porQuita(div); _clearVisual(div); _stop(msgId); try { if (window.NEXO_esperaPor) window.NEXO_esperaPor.delete(String(msgId)); } catch (e) {} return; }
   var job = _jobs.get(msgId);
   if (job && job.dead) { _paintDead(div, cid, msgId, job.dead); return; }
   // F-11c: escrito hace más de su plazo (hora del msgId) y sin cuenta en marcha (p. ej. tras reiniciar): se mira ya, sin esperar los ~30 s

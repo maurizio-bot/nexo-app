@@ -14,7 +14,7 @@ export const FIRMAS = [
   { id: 'enlace_repetido_bucle', re: /Dedup: cierro enlace repetido/, min: 3, que: 'enlace Bluetooth repetido que se abre y se cierra (3019: por el escaneo; 3027: cada lado cerraba uno distinto)', arreglo: 3027 },
   // 3076: si se ve la pausa («pauso Bluetooth»), la protección funciona: es el otro teléfono el que no muestra el servicio
   // (Motorola con el servidor Bluetooth muerto, arreglado en el nativo de la APK 3048), no el bucle de antes
-  { id: 'no_service_bucle', re: /desconectado: no_service/, min: 8, que: 'reconexión Bluetooth sin servicio NEXO en bucle (3025: la pausa no saltaba, el corte-eco la reiniciaba; 3033: el escaneo y Jump se la saltaban)', arreglo: 3033,
+  { id: 'no_service_bucle', re: /desconectado: no_service/, min: 8, que: 'reconexión Bluetooth sin servicio NEXO en bucle (3025: la pausa no saltaba, el corte-eco la reiniciaba; 3033: el escaneo y Jump se la saltaban; volvió por la dirección vieja con el contacto ya enlazado: F-81, 3704)', arreglo: 3704,
     frenoVisto: /sin servicio GATT \d+ veces: pauso Bluetooth/, conFreno: 'la pausa funciona: el otro teléfono no muestra el servicio NEXO (su Bluetooth; Motorola: arreglado en el nativo de la APK 3048)' },
   { id: 'repeticion_no_descifra', re: /No se pudo descifrar (el archivo|el mensaje) .*protocolo 2/, min: 3, que: 'algo ya recibido que vuelve a llegar mucho después no se reconocía como repetido (no se confirmaba y el otro lo reenviaba)', arreglo: 3029 },
   { id: 'fenix_duplicado', re: /sendFile EN COLA .*fileId=fxs_/, min: 2, que: 'respaldo Fénix repetido al mismo contacto (el reintento guardado se sumaba al de Fénix)', arreglo: 3026 },

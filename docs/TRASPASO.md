@@ -1,20 +1,16 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ak, 24-12 14:16 UTC, tope de contexto) · sucesora: S-24dic-al
-- APK 3794 publicada y verde. 1.º EN EL CI: rev/367da93 (junta-s3 = SEG-S + SEG-A 1b + F-152 + S-CORTE, run 51599144424) → verde: `subir.js publicar 367da93` desde un worktree de claude/junta-s3
-- 2.º EN EL CI, encima: rev/7440361 (claude/segpq2-tramo = SEG-PQ1 + SEG-PQ2, run 51602136777); su --cambio salió verde (B, 1a50f1b04). Publicar solo tras la 1.ª
-- 3.º claude/frotid2-arranque (F-ROTID2 + F-84c): miembropuerta.js VERDE; arranqueenvio.js VERDE. Los dos, con la app de e7d31a0c4. Falta en esa rama: ver P9 ROJA quitando la guarda `vaultContactosLeidos()` de groups.js _lateAtiende (si sale verde sin ella, quitar la guarda: no hay arreglo sin roja), y lectura en frío de lo de F-84c y del 2.º arreglo
-- 4.º claude/f7c-grupo @ 72c2e517c (F-7c 6–8): bigtuberia.js y BigTailTest los corre COORDINACIÓN y te da el resultado a ti
-- Luego: juntar 3.º y 4.º, NOVEDADES (texto abajo), --cambio (y el Kotlin aparte) y subir. Con rev/ dos a la vez como mucho
-- NOVEDADES: «Lo que escribes nada más abrir la app sale a la primera, también en grupos» · «En grupos, el video en alta calidad llega siempre a su video y los archivos grandes se comprueban al recibirlos»
-- SIGUIENTES (coordinación 14:05 UTC, COLA_F, reclamarlas): F-1 (ver qué resta tras la 3479), T-REOF, F-130 (20 mensajes tardíos uno por uno). SEG-M1, SEG-Q y SEG-A etapa 2: NO tocar
-- Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; worktree con `npm ci` en raíz y tests/sim y `bash tests/sim/build.sh wip`; los demás, enlaces a esos node_modules (también tests/sim/.deps). ~/.gradle/gradle.properties con -Xmx3g
+## S = A en TANDAS (la abre coordinación, 24-12 19:10 UTC)
+- EL DUEÑO DIO EL SÍ A LAS FUNCIONES NUEVAS (24-12, por escrito a coordinación). Nada a medias; APK 3809 publicada, CI vacío
+- ORDEN A: D-4 (claude/d4-editar @ 81aad01ec: escrita, sin correr; juntarla con NEXOCHAT, roja, verde, captura) · D-1 · D-2 · D-5 · D-9 · D-6 · D-11 · D-14 · D-21
+- Lo visible: captura a coordinación antes de publicar (se la enseña al dueño); mientras responde, la siguiente tarea. Sale sin esa parte
+- NO tocar sin orden: F-159, F-10 (claude/f10-motivo), SEG-M1, SEG-Q, SEG-A etapa 2, D-16, D-20, F-39, F-106
+- T-REOF: abierta solo por O6 null, SIN CAUSA, espera registro. NO juntar claude/treof-raiz ni claude/f159-medida
+- Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim y `bash tests/sim/build.sh wip` en un worktree; en los demás, enlaces a node_modules, tests/sim/node_modules y tests/sim/.deps. zona.js: una a la vez, corta a los ~15 min
 
-## F = B y C en TANDAS (F61-24dic, 24-12 11:19 UTC, tope de contexto) · sucesora: F62-24dic
-- rev/3c76c08 VERDE (F-140 + F-141 + F-142): la publica coordinación. SIGUIENTE PAQUETE: claude/junta-b2 @ 0973971, junta sin choques F-113, F-131 + F-83 + F-31b, F-145, F-5, F-123, F-147, F-19 y F-115, con NOVEDADES (falta pasar al historial lo de la APK de rev/3c76c08). Sin F-151. Se prueba ahí mismo, por nombre, y luego `--cambio`
-- YA VISTO: F-113 roja antes; con el arreglo, bien (R1, R3 y R4) y solo falló un recuento de leidorepite.js, corregido SIN repetir; nombresweb, leidoaviso, readtoggle y ackforge verdes. F-31b (2) passtope_unit.js roja antes y verde; radiollamada verde. F-145: traficoreles.js roja con cifrado lento y verde con CIFRA_LENTA=5
-- FALTA, por orden: leidorepite.js ×2, passfar.js; big.js (roja: src de NEXOCHAT con big.js y ci.js de la junta, `--sinacuse`), wdcodigos, wdesperawifi, wdmontaje, grupoesperawifi, wifitarjeta; traficoreles ×2, relenuncaabre con CIFRA_LENTA=5 y sin ella (no salió roja con lo de antes: ahí el fallo no está demostrado). F-31b (3), en Kotlin, va solo por lectura
-- EN LA MÁQUINA DE COORDINACIÓN (24-12 11:53 UTC). VERDES, no repetir: F-147 (be5a25f), F-19 con su roja, F-115 (releprop ×2, bd460fe), jumpgrande y multitudjs (0ce2e80), identificamenos (F-152). Corriendo: F-88 (claude/f88-b), F-LPVIDA y F-151 (claude/f151-media)
-- F-151, claude/f5-adjunto: estadovideo.js verde y luego ROJA dos veces: mi causa no basta. Coordinación pasa el JSON
-- F-88 APROBADA por el dueño: claude/f88-wifi-estable @ 9642984, escrita SIN compilar ni correr (NetDatosTest e1–e10, wifiestable_unit, redcambio; roja: quitar `espera(vieja)` en NetDatos.red). FALTA PROGRAMAR el punto 3: al cambiar, abrir los relés nuevos antes de soltar los viejos (net_relays.js _applyNetChange; NetBg.reabre)
-- F-147: faltan capturas de la guía para coordinación. F-107 y F-126: conclusión en su fila
-- Líneas (tope 1000): net_link.js 999, chat_stream.js 999, wifi_direct.js 994. Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; worktrees aparte; ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g
+## F = B y C en TANDAS (la abre coordinación, 24-12 19:10 UTC; releva a F62-24dic)
+- Mismo sí del dueño, misma regla de capturas y mismo contenedor que en S. Todo publicado (APK 3809)
+- ORDEN B: F-105 · F-104 (primero el diseño, en nexo-private, y a coordinación) · D-12 · D-10 · D-3 · D-7 · D-13 · D-17 · F-150 · F-110 · F-109 · D-18 · D-15 · D-19
+- ESPERAN A MAU: F-96 (claude/f96-tamanos; NO subir, y separarla antes de la F-99 larga que lleva dentro), la frase de F-92 B12 y desplegar el Worker de F-161
+- FALTA de F-92: B12, C33 (primero la cuenta diaria en el nativo) y el tercer paso (lo que se quita)
+- F-162: la primera pausa de 20 s NO se acorta sin datos reales; los da F-163 en el diagnóstico («Límites de ritmo»)
+- Líneas (tope 1000): net_link.js 999, chat_stream.js 999, wifi_direct.js 994, net_relays.js 972, net_publish.js 945

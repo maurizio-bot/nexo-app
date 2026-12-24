@@ -110,6 +110,10 @@ const RF = process.env.PREPUSH_SOLO ? { elegidas: [] } : ZM.respaldoFuera({ scen
 for (const [f, r] of RF.elegidas) add(f, r);
 if (RF.aviso) console.log(RF.aviso);
 
+// --cambio (24-12, coordinación): las de 1 s o menos en el CI van SIEMPRE y no gastan el tope: lo que tardan se le suma (rapidas.js)
+const RAP = process.env.ZONA_CAMBIO === '1' && !process.env.PREPUSH_SOLO ? require('./rapidas').elige(files, (f) => text[f], require('./rapidas').tabla()) : { archivos: [], suma: 0 };
+for (const f of RAP.archivos) add(f, 'dura 1 s o menos (siempre)');
+if (RAP.archivos.length) console.log('Rápidas, siempre: ' + RAP.archivos.length + ' pruebas, ' + RAP.suma + ' s en el CI');
 // PREPUSH_SOLO=a.js|b.js: solo para probar el propio prepush (que retome tras un reinicio) sin correr cientos de pruebas
 let sel = process.env.PREPUSH_SOLO ? process.env.PREPUSH_SOLO.split('|') : files.filter((f) => why.has(f));
 // ZONA P2 — contraprueba (fugas): 4 no elegidas al azar en cada zona y, una vez al día, 10 más; roja ahí = la regla se quedó corta
@@ -178,7 +182,7 @@ if (ud.status !== 0) { console.log('✗ prepush: hay nombres sin definir en el c
 const b = spawnSync('bash', [path.join(SIM, 'build.sh'), 'wip'], { cwd: ROOT, stdio: 'inherit' });
 if (b.status !== 0) { console.error('✗ NO COMPILA: no subir.'); process.exit(1); }
 // ci.js con su salida al momento en la pantalla Y en el registro que sobrevive al reinicio (de ahí se retoma)
-const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: process.env.PREPUSH_SIGUE === '1' ? '0' : '1', CI_TOPE_EXENTAS: sel.filter(exentaTope).join('|') }, retoma ? { CI_RESUME: logPath } : {});
+const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: process.env.PREPUSH_SIGUE === '1' ? '0' : '1', CI_TOPE_EXENTAS: sel.filter(exentaTope).join('|') }, RAP.suma && process.env.CI_TOPE_HASTA ? { CI_TOPE_HASTA: String(Number(process.env.CI_TOPE_HASTA) + RAP.suma * 1000) } : {}, retoma ? { CI_RESUME: logPath } : {});
 const status = await new Promise((res) => {
   const ch = require('child_process').spawn('node', ['ci.js', 'builds/wip'], { cwd: SIM, env, stdio: ['ignore', 'pipe', 'pipe'] });
   // 11-12: cada resultado entra en la caché al momento (una zona cortada o relanzada con otro código no repite lo ya verde)

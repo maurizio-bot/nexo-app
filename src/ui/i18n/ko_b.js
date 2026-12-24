@@ -681,6 +681,7 @@ export default {
   envio_aria: "보내는 중; 탭하여 보기",
   envio_wait: "{name}님이 가까이 오거나 인터넷에 연결되기를 기다리는 중; 자동으로 다시 시도합니다",
   envio_wait_grp: "그룹 멤버가 가까이 오거나 인터넷에 연결되기를 기다리는 중; 자동으로 다시 시도합니다",
+  envio_por: "연결 없음. 자동으로 전송됩니다.",
   envio_wait_big: "큰 파일: {name}님과 직접 Tor 또는 같은 Wi-Fi로 연결되기를 기다리는 중(릴레이에는 너무 큼). 자동으로 전송됩니다",
   envio_wait_big_tor_off: "큰 파일: {name}님과 같은 Wi-Fi에 있을 때 전송됩니다(설정에서 Tor가 꺼져 있고 릴레이에는 너무 큼)",
   envio_now: "지금 시도",

@@ -140,7 +140,7 @@ export async function statsOp(store, op, now) {
   }
   if (!STAT_TIPOS.includes(op.stats)) return { ok: false };
   const k = 'd:' + dia(now), v = (await store.get(k)) || {};
-  v[op.stats] = (v[op.stats] || 0) + 1; await store.put(k, v);
+  v[op.stats] = (v[op.stats] || 0) + (Number.isInteger(op.n) && op.n > 0 ? op.n : 1); await store.put(k, v);
   return { ok: true };
 }
 const memStats = new Map();
@@ -152,6 +152,23 @@ async function cuenta(env, op) {
     }
     return await statsOp({ get: async (k) => memStats.get(k), put: async (k, v) => { memStats.set(k, v); } }, op);
   } catch (e) { return { ok: false }; } // contar nunca frena un toque
+}
+// F-161: las cuentas que no deciden nada (boletos, sellos, retiros) se juntan unos segundos y se escriben de una vez. crudo y s1 NO: con
+// ellas a cero se activa ONLY_TICKETS, y perder una cortaría el despertar de un teléfono viejo. Solo se comparten números entre
+// peticiones: Cloudflare no deja esperar una promesa de otra petición. Si la que espera se corta, la siguiente toma el relevo.
+const JUNTA_MS = 10000, JUNTA_MUERTA_MS = 25000, JUNTAN = ['s2', 'seal', 'revoke'];
+const junto = new Map(); let juntaDesde = 0;
+async function vaciaJunto(env) {
+  await new Promise((r) => setTimeout(r, JUNTA_MS));
+  const va = [...junto]; junto.clear(); juntaDesde = 0;
+  for (const [tipo, n] of va) { if (!(await cuenta(env, { stats: tipo, n })).ok) junto.set(tipo, (junto.get(tipo) || 0) + n); }
+}
+function anotaToque(env, ctx, tipo) {
+  const luego = ctx && typeof ctx.waitUntil === 'function';
+  if (!luego || !JUNTAN.includes(tipo)) { const p = cuenta(env, { stats: tipo }); if (luego) ctx.waitUntil(p); return; }
+  junto.set(tipo, (junto.get(tipo) || 0) + 1);
+  const t = Date.now(); if (juntaDesde && t - juntaDesde < JUNTA_MUERTA_MS) return;
+  juntaDesde = t; ctx.waitUntil(vaciaJunto(env));
 }
 async function guard(env, tok, op) {
   if (env && env.WAKE_GUARD) {
@@ -332,7 +349,11 @@ export async function buildSignedJwt(sa, now) {
   return signingInput + '.' + b64urlFromBytes(sig);
 }
 
+// F-161: la llave de Google vale una hora; se guarda en memoria (nunca en disco ni en el registro) hasta 5 min antes de caducar.
+const LLAVE_MARGEN_MS = 5 * 60000; let llave = null; // { sa: de qué cuenta es, tok, hasta }
 async function getAccessToken(sa) {
+  const de = sa.client_email + '|' + sa.private_key;
+  if (llave && llave.sa === de && Date.now() < llave.hasta) return llave.tok;
   const jwt = await buildSignedJwt(sa);
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
@@ -341,6 +362,8 @@ async function getAccessToken(sa) {
   });
   const data = await res.json();
   if (!data.access_token) throw new Error('oauth sin access_token: ' + JSON.stringify(data));
+  const hasta = Date.now() + Math.min(Number(data.expires_in) || 0, 3600) * 1000 - LLAVE_MARGEN_MS;
+  llave = hasta > Date.now() ? { sa: de, tok: data.access_token, hasta } : null;
   return data.access_token;
 }
 
@@ -352,8 +375,10 @@ function reply(body, init) { init = init || {}; init.headers = Object.assign({},
 
 async function fcmSend(env, message) {
   const sa = loadServiceAccount(env);
+  const manda = (token) => fetch(FCM_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ message }) });
   const token = await getAccessToken(sa);
-  const r = await fetch(FCM_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ message }) });
+  let r = await manda(token);
+  if (r.status === 401) { if (llave && llave.tok === token) llave = null; r = await manda(await getAccessToken(sa)); } // llave anulada: una nueva, una sola vez
   if (r.ok) { const d = await r.json(); return reply({ ok: true, id: d.name || '' }); }
   const errTxt = await r.text();
   const gone = r.status === 404 || /UNREGISTERED|registration-token-not-registered|NOT_FOUND|invalid-argument/i.test(errTxt);
@@ -371,7 +396,7 @@ export default {
     // S11 CAMBIOS (revisora 05:05): se cuenta solo lo que pasó la validación y la guarda de frecuencia (si no, cualquiera inflaría las
     // cuentas que deciden ONLY_TICKETS), y sin esperar: ctx.waitUntil no retrasa el toque. {stats:1} va sin autenticación a propósito:
     // solo da cuentas por tipo y día, sin tokens ni ids.
-    const anota = (tipo) => { const p = cuenta(env, { stats: tipo }); if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p); };
+    const anota = (tipo) => anotaToque(env, ctx, tipo);
     try {
       // 14A: pedir el sello → va SOLO al teléfono dueño del token (nunca en la respuesta). SEG-1: con su llave de boletos (k).
       if (body.stats !== undefined) return reply(await cuenta(env, { statsGet: 1 }));

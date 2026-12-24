@@ -850,7 +850,7 @@ export const netRelays = {
       var okD = !!m[2] || /^duplicate:/i.test(String(m[3] || ''));
       if (okD) r._sinOkN = 0; // (b)9: confirma: se acaba la racha «sin OK»
       // F-76: el que dice que no a todo, en pausa; un OK (también el de identificarse) quita la racha
-      if (typeof this._relayNoSeguido === 'function') { if (okD) this._relayNoFin(r); else if (!limA && !(r.authIds && r.authIds.has(m[1]))) this._relayNoSeguido(url, r, m[3], m[1]); }
+      if (typeof this._relayNoSeguido === 'function') { if (okD) { this._relayNoFin(r); this._sondaOk(r, m[1]); } else if (!limA && !(r.authIds && r.authIds.has(m[1]))) this._relayNoSeguido(url, r, m[3], m[1]); }
       var tardio = !!(r._sinOkIds && r._sinOkIds.delete(m[1])); // (b)9: ya contado como «sin OK» (no se cuenta dos veces)
       if (!tardio && !limA && !(r.authIds && r.authIds.has(m[1])) && typeof this._relayScore === 'function') this._relayScore(url, r, okD, m[3]); // fase 1 B.5.3: puntuar
       if (typeof this._relayResult === 'function') this._relayResult(r.realUrl || url, m[1], okD, m[3]); // dueño 06-12: conteo real para el diagnóstico

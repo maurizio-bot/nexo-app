@@ -91,15 +91,19 @@ var DIAG_KEY_RE = /\[CC\]|\[CAMINO\]|\[CALIDAD\] (?!resumen)|congelado|Congelado
 })();
 
 function _diagSessionText(hourOnly) {
-  var key = _diagKey, lines = _diagLines;
+  var key = _diagKey, lines = _diagLines, kt = _diagKeyTimes, lt = _diagTimes;
   if (hourOnly) {
     // Ronda 2784 / 28-10 (pedido del dueño): solo los últimos 30 min, para que el diagnóstico quepa al pegarlo
     var cut = Date.now() - DIAG_WINDOW_MS;
-    key = _diagKey.filter(function(l, i) { return _diagKeyTimes[i] >= cut; });
-    lines = _diagLines.filter(function(l, i) { return _diagTimes[i] >= cut; });
+    var rec = function(ts) { return function(l, i) { return ts[i] >= cut; }; };
+    key = _diagKey.filter(rec(_diagKeyTimes)); lines = _diagLines.filter(rec(_diagTimes));
+    kt = _diagKeyTimes.filter(rec(_diagKeyTimes)); lt = _diagTimes.filter(rec(_diagTimes));
   }
+  // F-92 (C40): lo clave que ya va en «últimas líneas» no se repite arriba: salía dos veces y las cuentas (y los mínimos de las firmas) se doblaban
+  var ult = lines.slice(-400), t0 = lt.length ? lt[Math.max(0, lt.length - 400)] : Infinity;
+  key = key.filter(function(l, i) { return kt[i] < t0 || (kt[i] === t0 && ult.indexOf(l) < 0); });
   // 3020: las líneas seguidas iguales (salvo hora y números) se compactan: un bucle se ve como bucle y no se come el resto
-  return '--- eventos clave ---\n' + diagCompactLines(key.slice(-DIAG_KEY_MAX)).join('\n') + '\n--- últimas líneas ---\n' + diagCompactLines(lines.slice(-400)).join('\n');
+  return '--- eventos clave ---\n' + diagCompactLines(key.slice(-DIAG_KEY_MAX)).join('\n') + '\n--- últimas líneas ---\n' + diagCompactLines(ult).join('\n');
 }
 
 // Ronda 2812 / 28-10 (pedido del dueño: «solo 30 minutos»): recorta un texto ya guardado (la sesión anterior) a la

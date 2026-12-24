@@ -87,7 +87,8 @@ export function armarDiag(full, o) {
   var alm = lines.filter(function(l) { return /^Almacén en sombra/.test(l); }).slice(0, 1), med = [], rel = [], cie = [], libre = [], en = null;
   var im = lines.findIndex(function(l) { return /^Medida de relés/.test(l); });
   if (im >= 0) { med.push(lines[im]); for (var q = im + 1; q < lines.length && lines[q] && !/^=====/.test(lines[q]); q++) med.push(lines[q]); }
-  estL.forEach(function(l) { if (!/^ /.test(l)) en = /^Relés \(/.test(l) ? rel : /^(Cierres de la app|Fallos guardados)/.test(l) ? cie : libre; en.push(l); });
+  var yaVa = {}; ficha.forEach(function(l) { yaVa[l] = 1; }); // F-92 (B18): lo que ya va en la ficha no se repite aquí (hasta 1,5 KB que quitaban sitio a lo demás)
+  estL.forEach(function(l) { if (l && yaVa[l]) return; if (!/^ /.test(l)) en = /^Relés \(/.test(l) ? rel : /^(Cierres de la app|Fallos guardados)/.test(l) ? cie : libre; en.push(l); });
   var fijo = hasta(alm.concat(hasta(rel, 1200), hasta(cie, 1300), med), TOPE_FIJO), fijoTxt = fijo.join('\n');
   var ev = ultimas(lines.reduce(function(a, l) { var m = tipos.exec(l); if (m) a.push(l.substring(m.index)); return a; }, []), Math.min(TOPE_EVENTOS, TOPE_NORMAL - head.length - ficha.join('\n').length - crTxt.length - fijoTxt.length - 400));
   var out = head + ficha.join('\n') + '\n===== EVENTOS v2 (' + ev.length + ') =====\n' + ev.join('\n');

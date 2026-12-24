@@ -841,7 +841,7 @@ ChatStream.prototype._onWindowTimeout = function() {
       if (self._netFileAutoRetryNow()) { self.windowRetryCount = 0; try { self.ackSystem._dispatchStatus(self.msgId, 'pending'); } catch (e) {} self._retransmitWindow(); return; }
       console.warn('[ChatStream] Max window retries alcanzado para', self.msgId);
       self._etapa('reintentos');
-      try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'reintentos', info: self.type + ' ' + self.msgId } })); } catch (e) {} // 2974: síntoma → diagnóstico automático
+      try { var nxR = self.ackSystem && self.ackSystem._resolveNexoId ? self.ackSystem._resolveNexoId(self.deviceId) : ''; window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'reintentos', info: (nxR ? nxR + ' ' : '') + self.type + ' ' + self.msgId } })); } catch (e) {} // 2974: síntoma → diagnóstico automático
       self.abort();
       if (self._windowReject) {
         self._windowReject(new Error('Max window retries'));

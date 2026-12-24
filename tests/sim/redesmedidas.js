@@ -4,7 +4,7 @@
 //  R1  una ✓✓ en 0,4 s por Bluetooth y otra en 40 s por internet quedan en su cubeta y con su media; lo que sigue sin ✓✓ se cuenta aparte
 //  R2  la ✓✓ con la app dormida no cuenta como tiempo de la red (solo «con la app dormida»)
 //  R3  de punta a punta: diag_state anota «salió» al ver el primer estado y «llegó» con la primera ✓✓ (la repetida no suma otra vez)
-//  R4  los síntomas del día se cuentan por tipo (nexo:diag:symptom)
+//  R4  los síntomas del día se cuentan por tipo (nexo:diag:reporte: autoDiagReport, por donde pasan todos; F-92, el camino real en autodiag.js)
 //  R5  basura: vía desconocida o tiempo raro no rompe ni suma
 //  R7–R9 (resumen S23 05-12): la ✓✓ que llega tras reabrir la app o tras 40 mensajes cuenta en su camino (una vez); la ajena no
 // Uso: node redesmedidas.js [dir_build]
@@ -40,7 +40,7 @@ const { importSrc } = require('./srcmod');
     // R4
     ['zombi', 'zombi', 'enlace_abre_cierra'].forEach((k) => us.usageNoteSymptom(k));
     // el listener real
-    us.usageInit(); (listeners['nexo:diag:symptom'] || []).forEach((fn) => fn({ detail: { kind: 'entrega_lenta' } }));
+    us.usageInit(); (listeners['nexo:diag:reporte'] || []).forEach((fn) => fn({ detail: { kind: 'entrega_lenta' } }));
     L = lines();
     r.R4 = /síntomas de hoy: zombi ×2, enlace_abre_cierra ×1, entrega_lenta ×1/.test(L);
     // R3: diag_state de punta a punta

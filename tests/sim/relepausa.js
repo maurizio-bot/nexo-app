@@ -108,8 +108,12 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const D = await importSrc('ui/diag_state.js');
   r.senal = [D._signalTxt({ net: 'Wi-Fi', sig: -75, down: 43000, up: 12000 }), D._signalTxt({ net: 'datos móviles', cell: 1, down: 800 }), D._signalTxt({ net: 'Wi-Fi' })];
   r.P8 = r.senal[0] === ' (señal -75 dBm DÉBIL, ≈43 Mbps de bajada, 12 Mbps de subida)' && r.senal[1] === ' (señal 1/4 DÉBIL, ≈800 kbps de bajada)' && r.senal[2] === '';
+  // P10 (F-102): qué red de datos es (2G/3G/4G/5G; nada si el teléfono no lo dice, y nunca con Wi-Fi) y la gama del teléfono
+  r.gen = [D._signalTxt({ net: 'datos móviles', gen: '3G', cell: 2 }), D._signalTxt({ net: 'datos móviles', gen: '' }), D._signalTxt({ net: 'Wi-Fi', gen: '4G' })];
+  r.gama = [D._gamaTxt({ gama: 'baja', ram: 2800000000, cpu: 8 }), D._gamaTxt({}), D._gamaTxt(null)];
+  r.P10 = r.gen[0] === ' (3G, señal 2/4)' && r.gen[1] === '' && r.gen[2] === '' && r.gama[0] === 'gama baja (memoria 2,8 GB, 8 núcleos)' && r.gama[1] === '' && r.gama[2] === '';
 
-  r.resultado = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('RELEPAUSA ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('RELEPAUSA {"resultado":"FALLO","error":' + JSON.stringify(String(e && e.stack)) + '}'); process.exit(1); });

@@ -83,7 +83,9 @@ export var PASO = {
   // El que conecta y no contesta nada sigue contando.
   pasoSirvio(deviceId) {
     var self = this, nx = this._duenoReal(deviceId);
-    if (!this._passFail || !this._isReady(deviceId)) return;
+    if (!this._isReady(deviceId)) return;
+    _pon(this._pasoSi = this._pasoSi || new Map(), _mac(deviceId), Date.now(), 200); // F-160: sirvió ahora (passTry)
+    if (!this._passFail) return;
     passDone(this, deviceId, nx);
     if (nx) this._passFail.forEach(function(f, k) { if (f.dev && self._duenoReal(f.dev) === nx) self._passFail.delete(k); }); // la misma persona por su otra dirección
   },

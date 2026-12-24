@@ -77,11 +77,14 @@ const SCENARIOS = [
   { name: 'F13a-2: archivo grande por tubería (oferta sellada, tope 2048, par viejo en serie, falta h = incompleto, h por bh)', args: ['bigtuberia.js'], tag: 'BIGTUBERIA', logs: 'last_logs_bigtuberia.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'FCM «despertador» Fase 2: se intercambia el token en el saludo y al mandar se pide el toque (solo el token, sin contenido)', args: ['fcmwake.js'], tag: 'FCMWAKE', logs: 'last_logs_fcmwake.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F-76b: el Worker da credenciales cortas del servidor de paso solo a un teléfono de la app, con tope por teléfono y del mes', args: ['turnpaso.js'], tag: 'TURN', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'F-161: el servicio de toques reutiliza la llave de Google hasta poco antes de caducar y junta la cuenta de boletos; crudo y s1 se escriben en el acto', args: ['toquellave.js'], tag: 'TEST_LLAVE', checks: { resultado: (v) => v === 'OK' } },
   { name: 'entrega con ahorro de batería (#dueño, como WhatsApp): B dormido/congelado → A dispara el FCM de alta prioridad con el token de B (solo el token) y el mensaje queda recuperable → entregado al despertar', args: ['wakebt.js'], tag: 'WAKEBT', logs: 'last_logs_wakebt.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'cobros (pagos Fase 1): mensaje de cobro con importe/concepto/método, tarjeta en los dos, sin inyección', args: ['cobro.js', '--io-delay=25'], tag: 'COBRO', checks: { resultado: (v) => v === 'OK' } },
   { name: 'GASTO regla 21 (dueño 20-12 22:16 UTC): el gancho PreToolUse recorta a 100 líneas zona/gradle/logs de CI sin tubo propio, conserva el código de salida y no toca comandos ajenos', args: ['gancho_recorte.test.js'], tag: 'RECORTE', checks: { resultado: (v) => v === 'OK' } },
   { name: 'PUSH SOLO POR subir.js (revisora 20-12): gancho PreToolUse niega push a rev/* y CI lanzado a mano (gh workflow run, dispatches, rerun); a NEXOCHAT directo solo lo que no es app y con [skip ci] si el CI lo correría', args: ['gancho_push.test.js'], tag: 'GANCHOPUSH', checks: { resultado: (v) => v === 'OK' } },
   { name: 'ZONA COMPLETA SOLO EN CI (dueño 21-12): fuera del CI zona.js sin argumentos o con varias pruebas se niega al momento; en local solo la prueba de la tarea (zona.js <prueba>.js)', args: ['zona_local.test.js'], tag: 'ZONALOCAL', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'zona.js --cambio lleva siempre las pruebas de 1 s o menos y no gastan su tope (coordinación 24-12: dos rojas del CI en e6b.js, que dura 0 s)', args: ['rapidas.test.js'], tag: 'RAPIDAS', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'Una roja que pasa al repetirla deja su registro aparte (last_logs_<prueba>.roja.txt, con su resultado): la repetición ya no lo pisa (24-12, T-REOF)', args: ['rojaguarda.js'], tag: 'ROJAGUARDA', checks: { resultado: (v) => v === 'OK' } },
   { name: 'RELEVO CON TODO SUBIDO (dueño 21-12): el gancho PreToolUse niega abrir sucesora o archivarse con git status sucio, commits sin empujar o sin docs/TRASPASO.md reescrito en el turno (≤ 20 líneas, sección S y F)', args: ['gancho_relevo.test.js'], tag: 'GANCHORELEVO', checks: { resultado: (v) => v === 'OK' } },
   { name: 'CI QUE NO ARRANCA (revisora 20-12): el filtro de rutas de build-apk.yml salta solo docs/ y *.md sueltos; nada de src/, plugins/, tests/, android/ o ios/ (ni sus .md) queda sin CI', args: ['ci_docs.js'], tag: 'CIDOCS', checks: { resultado: (v) => v === 'OK' } },
   { name: 'PUBLICAR TRAS HERRAMIENTAS (dueño 21-12): un verde se publica tal cual si NEXOCHAT solo avanzó con pruebas, herramientas, docs o .claude; se niega si cambió la app o NOVEDADES', args: ['publicar_herramientas.js'], tag: 'PUBHERR', checks: { resultado: (v) => v === 'OK' } },
@@ -306,6 +309,7 @@ const SCENARIOS = [
   { name: 'AVISO DE NOTIFICACIONES DENEGADAS (3153, diagnóstico Honor 3073: notificaciones bloqueadas y la app solo lo apuntaba; una llamada nunca sonó): aviso arriba de Contactos con «Activar» (pide el permiso o abre sus ajustes) y «✕» (24 h); se quita solo al concederlo; con permiso no sale (contraprueba 3151: sin aviso)', args: ['avisonotif.js'], tag: 'AVISONOTIF', checks: { resultado: (v) => v === 'OK' } },
   { name: 'RELÉ PROPIO (3151, dueño 16-11: servidor de relé de NEXO, de pago; los públicos de respaldo): el mismo escenario sin propio (contraprueba: lo de siempre, 4 públicos suscritos) y con él; con él se ven en línea antes, el texto llega antes, un archivo de 2 MB llega en ≤ la mitad de tiempo (una sola copia, en el propio y primero en el puntero) y se baja ≤ la mitad de eventos repetidos (se lee del propio y de UN público); lo pesado va solo al propio; si el propio cae, en segundos se lee de todos los públicos y los textos siguen llegando; al volver, se vuelve a él solo', args: ['releprop.js'], tag: 'RELEPROP', logs: 'last_logs_releprop.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'CARGA de relés (F-101, 24-12): con muchos clientes que entran de golpe, publican hasta el tope de los relés y vuelven todos a la vez tras caer uno, todos los textos entre dos teléfonos llegan una vez y con su ✓✓', args: ['cargarele.js'], tag: 'CARGARELE', logs: 'last_logs_cargarele.txt', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'F-162: mandar un archivo con los relés al tope no retrasa los textos: el «no» de ritmo a un trozo deja pasar un mensaje de prueba por relé; si lo aceptan, los textos siguen y lo pesado espera; si no, pausa entera', args: ['textoarchivo.js'], tag: 'TEXTOARCHIVO', logs: 'last_logs_textoarchivo.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'SINCRONÍA QUE SÍ REPARA (02-12, dueño: «me faltan 1 suyo» siete veces y nadie se lo mandaba): lo que el otro sigue sin tener se reenvía al minuto (luego 2, 4… hasta 30 min; antes nada en 6 h); un texto «ya guardado en un relé» que el otro demuestra no tener se vuelve a publicar; se compara una vez por apertura, no cada 15 s con el chat abierto (F-80b), y nada con un relé limitando', args: ['syncreenvio.js'], tag: 'SYNCREENVIO', checks: { resultado: (v) => v === 'OK' } },
   { name: 'RELÉ → BLUETOOTH (13-12, diag. 13:46: un texto con solo el ✓ del relé 46 h sin ✓✓ con Bluetooth listo): al quedar listo un enlace directo, lo propio en ✓ sin ✓✓ sale una vez por él (hueco de seq y sin S1), el otro devuelve ✓✓ aunque ya lo tuviera, una sola copia, nada a relés; con ✓✓ no sale', args: ['relebt.js'], tag: 'RELEBT', checks: { resultado: (v) => v === 'OK' } },
   { name: 'A MEDIAS QUE NO LO ESTÁN (13-12, diag. 13:46: 9 archivos «A MEDIAS» de 8–64 h): la fila de archivo del cuadre se cuadra con el almacén (entregado tras reiniciar, borrado, ✓ del buzón de ayer, open podado); el pendiente real sigue visible y dice que espera', args: ['amedias.js'], tag: 'AMEDIAS', checks: { resultado: (v) => v === 'OK' } },
@@ -463,6 +467,7 @@ const SCENARIOS = [
   { name: 'avisos con la pantalla apagada (encender, ajustes, llamada sobre el bloqueo)', args: ['alerts.js'], tag: 'ALERTS', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F-132 (dueño 23-12): los permisos se piden UNA sola vez y en fila, al instalar o al abrir la versión nueva, y solo lo que falte de verdad; no se repiten, siguen por donde iban y no van en Ajustes', args: ['permisosfila.js'], tag: 'PERMISOSFILA', logs: 'last_logs_permisosfila.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'guía de bienvenida la primera vez (#dueño 05-11): un teléfono nuevo ve la guía (portada con la imagen + 10 pasos con escena animada y consejos, «Atrás» off y «Saltar» en la 1ª, flechas/deslizar) ANTES del aviso de batería; al recorrerla hasta «¡Empezar!» (o al «Saltar») sale la tarjeta de dónde volver a verla (Ajustes → Diagnóstico y ayuda) y con «Entendido» se cierra y marca nexo_welcome_done; sin contactos, el aviso de batería ESPERA al primer contacto agregado (26-11); si ya se vio no sale sola, pero «Ver la guía otra vez» (force) la reabre', args: ['welcome.js'], tag: 'WELCOME', logs: 'last_logs_welcome.txt', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'F-147: la guía corta cabe entera, sin deslizar, a 360×740 y 393×851 en los 18 idiomas (Chromium)', args: ['guiacabe.js'], tag: 'GUIACABE', checks: { resultado: (v) => v === 'OK' } },
   { name: '«Más sobre Nexbeat» (dueño 28-11): en Ajustes → Seguridad y privacidad, tarjeta con la web, la política y la hoja de AGRADECIMIENTOS con los 21 nombres de quienes probaron la app en orden alfabético; se cierra', args: ['masnexbeat.js'], tag: 'MASNEXBEAT', checks: { resultado: (v) => v === 'OK' } },
   { name: 'diagnóstico sin copias de Fénix en «Archivos de hoy» (03-12, diag. Roberto 09:16: «fea_56cd → ? por ?»); un archivo normal sí sale', args: ['diagfenix.js'], tag: 'DIAGFENIX', checks: { resultado: (v) => v === 'OK' } },
   { name: 'diagnóstico a 1 hora (#dueño): la «sesión anterior» también se recorta a la última hora (una línea de hace 2 h se quita, la de hace 10 min se queda); cabeceras intactas', args: ['diaghora.js'], tag: 'DIAGHORA', logs: 'last_logs_diaghora.txt', checks: { resultado: (v) => v === 'OK' } },
@@ -975,7 +980,18 @@ const cobEnv = (sc) => COB ? {
   NODE_OPTIONS: ((process.env.NODE_OPTIONS || '') + ' --require ' + JSON.stringify(path.join(__dirname, 'cobertura_hook.js'))).trim(),
   NX_COB_DIR: COB_DIR, NX_COB_PRUEBA: sc.args[0],
 } : {};
-function runOne(sc) {
+// El registro de una roja, aparte y antes de repetirla: la repetición escribe el mismo archivo y la causa se perdía (24-12, T-REOF, dos veces).
+// Con su resultado entero y lo que falló. El registro solo si es de esta corrida. (last_logs_*.txt no se sube a git.)
+const logDe = (sc) => path.join(__dirname, sc.logs || ('last_logs_' + sc.args[0].replace('.js', '') + '.txt'));
+function guardaRoja(sc, t0, fails, out) {
+  try {
+    const fs = require('fs'), f = logDe(sc), a = f.replace(/\.txt$/, '') + '.roja.txt';
+    const suyo = fs.existsSync(f) && fs.statSync(f).mtimeMs >= t0 - 2000;
+    fs.writeFileSync(a, sc.name + '\n' + new Date(t0).toISOString() + ' · ' + fails.join('; ') + '\n\n--- salida ---\n' + out.slice(-20000) + '\n--- registro ---\n' + (suyo ? fs.readFileSync(f, 'utf8') : '(esta corrida no lo escribió)\n'));
+    return path.basename(a);
+  } catch (e) { return ''; }
+}
+function runOne(sc, repe) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     const args = /^ratchet(_desync|_pq)?\.js$/.test(sc.args[0]) ? sc.args : [sc.args[0], buildDir, ...sc.args.slice(1)];
@@ -1023,7 +1039,8 @@ function runOne(sc) {
           }
         }
       }
-      resolve({ sc, secs, fails, tail: out.split('\n').slice(-25).join('\n') });
+      const roja = fails.length && !repe ? guardaRoja(sc, t0, fails, out) : '';
+      resolve({ sc, secs, fails, roja, tail: out.split('\n').slice(-25).join('\n') });
     });
   });
 }
@@ -1088,7 +1105,7 @@ function runOne(sc) {
     // B13 (10-12): el reintento evita rojos falsos, pero ninguna inestable queda escondida: salen nombradas en el resumen final
     const still = [];
     for (const r0 of bad) {
-      const r1 = await runOne(r0.sc);
+      const r1 = await runOne(r0.sc, true);
       if (r1.fails.length) { console.log('✗✗ ' + r0.sc.name + ': falla también sola'); still.push(r1); }
       else {
         inestables.push(r0.sc.tag || r0.sc.args[0]);
@@ -1096,6 +1113,7 @@ function runOne(sc) {
         // H2: el resultado del primer intento, para ver QUÉ medida cayó (tests/sim/inestables.js las cuenta)
         const linea = r0.sc.tag && r0.tail.split('\n').reverse().find((l) => l.startsWith(r0.sc.tag + ' {'));
         if (linea) console.log('   primer intento: ' + linea.slice(0, 1500));
+        if (r0.roja) console.log('   su registro: tests/sim/' + r0.roja);
       }
     }
     bad = still;
@@ -1113,7 +1131,7 @@ function runOne(sc) {
   // Registros de la app de las pruebas que fallaron (en GitHub no se pueden descargar desde todas partes)
   const fs = require('fs');
   for (const r of bad) {
-    const f = path.join(__dirname, r.sc.logs || ('last_logs_' + r.sc.args[0].replace('.js', '') + '.txt'));
+    const f = logDe(r.sc);
     if (!fs.existsSync(f)) continue;
     const lines = fs.readFileSync(f, 'utf8').split('\n').filter((l) => !/DIAG|Splash|JSDOMERROR/.test(l));
     console.log('\n--- ' + r.sc.name + ': registros (' + lines.length + ' líneas, las últimas 400) ---\n' + lines.slice(-400).map((l) => l.substring(0, 260)).join('\n'));

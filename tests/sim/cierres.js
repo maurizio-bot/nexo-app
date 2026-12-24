@@ -84,7 +84,7 @@ const fresh = (rel, tag) => import(pathToFileURL(path.join(buildDir, 'src', rel)
   const { analizar } = require(path.join(__dirname, '../../tools/diag_analyze.cjs'));
   const txt = '===== ESTADO (15:00:00 hora local) =====\n' + L.join('\n') + '\n';
   let an = ''; try { const a = analizar({ text: txt, sym: 'cierre_fallo', build: 3120 }); an = typeof a === 'string' ? a : JSON.stringify(a); } catch (e) { an = 'ERROR ' + e.message; }
-  r.C6_firma = /cierre_con_problema ×2/.test(an);
+  r.C6_firma = /cierre_con_problema ×1\b/.test(an); // F-92: solo el de hace 2 h; el de hace 3 días sigue en la lista, pero no pone la firma a todos los diagnósticos de la semana
   const ok = r.C1_cabecera && r.C1_sin_isolated && r.C1_marca && r.C1_orden && r.C1_congelada && r.C1_fallos && r.C2_uno && r.C3_no_repite && r.C3_nuevo && r.C4_viejo && r.C5_datos && r.C6_firma;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CIERRES ' + JSON.stringify(r));
