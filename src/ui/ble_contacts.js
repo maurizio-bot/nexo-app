@@ -330,6 +330,7 @@ export const BLE_CONTACT_METHODS = {
       _saveBLEContacts(all);
     }
     [self._lostPeers, self._pendingWake, self._resendBackoff, self._nexoIdToMac].forEach(function(m) { try { if (m && typeof m.delete === 'function') m.delete(oldNx); } catch (e) {} });
+    _safeDispatchEvent('nexo:contacto:unido', { de: oldNx, a: nx }); // D-5: sus mensajes programados pasan al nuevo
     self.removeContact(oldNx, 'unido a su NEXO ID nuevo (teléfono reinstalado)', { unido: true });
     var last = _lastVisible(merged); // 3183: el último que se VE
     if (last && typeof self.noteContactMessage === 'function') self.noteContactMessage(nx, _messagePreview(last.content || last.text, last.attachmentType), last.timestamp);

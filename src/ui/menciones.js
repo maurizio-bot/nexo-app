@@ -32,9 +32,9 @@ function _suNombre(nx, g) {
 }
 
 /** Lo que se manda a un grupo: el texto suelto, o envuelto si responde a algo o menciona a alguien. */
-export function textoDeGrupo(cid, texto, rp) {
+export function textoDeGrupo(cid, texto, rp, soloMira) { // soloMira (D-5): lo escrito sigue en la caja
   var b = buscaMenciones(texto, _miembros(cid), _de === _normId(cid) ? _elegidos : []), mn = b.mn;
-  _elegidos = []; _cierra();
+  if (!soloMira) { _elegidos = []; _cierra(); }
   if (!rp && !mn.length) return texto;
   var o = { type: 'nexo_txt', t: b.t };
   if (rp) o.rp = rp;
@@ -71,7 +71,14 @@ export function pintaMenciones(el, content) {
 
 function _cierra() { var l = document.getElementById('nx-mn-lista'); if (l) l.remove(); }
 
+var _tras = 0; // dónde quedó el cursor tras poner un nombre: si lo siguiente es un signo (al final del texto), el espacio que puse sobra («@Beto, …»)
 function _alEscribir(input, editando) {
+  var p = input.selectionStart || 0;
+  if (_tras && p === _tras + 1 && p === input.value.length && /[,.;:!?…)،؟、。，！？]/.test(input.value.charAt(p - 1)) && input.value.charAt(p - 2) === ' ') {
+    input.value = input.value.slice(0, p - 2) + input.value.slice(p - 1);
+    try { input.setSelectionRange(p - 1, p - 1); } catch (x) {}
+  }
+  if (p !== _tras) _tras = 0;
   var cid = _normId(_getCurrentContactId());
   if (cid !== _de) { _de = cid; _elegidos = []; }
   var en = !editando() && _grupo(cid) ? enCurso(input.value, input.selectionStart == null ? input.value.length : input.selectionStart) : null;
@@ -97,7 +104,7 @@ function _alEscribir(input, editando) {
       input.value = antes + v.slice(hasta).replace(/^ /, '');
       _elegidos.push(m[0]);
       try { input.setSelectionRange(antes.length, antes.length); } catch (x) {}
-      input.focus();
+      _tras = antes.length; input.focus();
       input.dispatchEvent(new Event('input', { bubbles: true }));
       _cierra();
     });
