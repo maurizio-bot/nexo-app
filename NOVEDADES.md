@@ -14,40 +14,41 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al bloquear a alguien que te estaba buscando en el modo concierto, tu ubicación deja de enviársele al momento.
-- Con Nexbeat cerrada, tus mensajes de los grupos que comparten también le salen, y los suyos del grupo te llegan completos aunque sean largos.
-- Con Nexbeat cerrada, lo que te escriba a ti solo sigue sin llegar.
-- Al empezar a hablar con alguien nuevo ya no se queda el aviso falso de que usa una versión vieja.
+- En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.
+- Nadie puede colar en un mensaje de grupo cambios en su foto o su estado, tampoco alguien a quien bloqueaste.
+- Al reenviar una foto o un archivo que te llegó, siempre sale el mismo que ves.
 </es-419>
 <it-IT>
-- Quando blocchi qualcuno che ti stava cercando in modalità concerto, la tua posizione smette subito di essergli inviata.
-- Con Nexbeat chiusa, i tuoi messaggi nei gruppi in comune partono anche verso di lui, e i suoi del gruppo ti arrivano completi anche se lunghi.
-- Con Nexbeat chiusa, ciò che scrive solo a te continua a non arrivare.
-- Quando inizi a parlare con qualcuno di nuovo non resta più il falso avviso di versione vecchia.
+- In un gruppo, l'avviso di un messaggio di chi non è tuo contatto mostra il suo ID Nexbeat, non il nome che si dà.
+- Nessuno può infilare in un messaggio di gruppo modifiche alla sua foto o al suo stato, nemmeno chi hai bloccato.
+- Quando inoltri una foto o un file ricevuto, parte sempre quello che vedi.
 </it-IT>
 <en-US>
-- When you block someone who was looking for you in concert mode, your location stops being sent to them right away.
-- With Nexbeat closed, your messages in groups you share go out to them too, and theirs in the group reach you complete even when long.
-- With Nexbeat closed, what they write only to you still does not arrive.
-- When you start talking to someone new, the false “old version” notice no longer stays.
+- In a group, the notification for a message from someone who is not your contact shows their Nexbeat ID, not the name they choose.
+- Nobody can slip changes to their photo or status into a group message, not even someone you blocked.
+- When you forward a photo or file you received, the one you see is always the one sent.
 </en-US>
 <pt-BR>
-- Ao bloquear alguém que estava procurando você no modo show, sua localização deixa de ser enviada na hora.
-- Com o Nexbeat fechado, suas mensagens nos grupos em comum também saem para essa pessoa, e as dela no grupo chegam completas mesmo quando longas.
-- Com o Nexbeat fechado, o que ela escrever só para você continua sem chegar.
-- Ao começar a falar com alguém novo, o aviso falso de versão antiga não fica mais na tela.
+- Em um grupo, o aviso de mensagem de quem não é seu contato mostra o ID do Nexbeat, não o nome que a pessoa escolher.
+- Ninguém consegue incluir em uma mensagem de grupo mudanças na própria foto ou status, nem quem você bloqueou.
+- Ao encaminhar uma foto ou arquivo recebido, vai sempre o mesmo que você vê.
 </pt-BR>
 <fr-FR>
-- Quand tu bloques quelqu'un qui te cherchait en mode concert, ta position cesse aussitôt de lui être envoyée.
-- Nexbeat fermée, tes messages dans vos groupes en commun partent aussi vers lui, et les siens dans le groupe t'arrivent complets même s'ils sont longs.
-- Nexbeat fermée, ce qu'il écrit à toi seul n'arrive toujours pas.
-- Avec un nouveau contact, le faux avis « ancienne version » ne reste plus affiché.
+- Dans un groupe, la notification d'un message de quelqu'un qui n'est pas ton contact montre son ID Nexbeat, pas le nom qu'il se donne.
+- Personne ne peut glisser dans un message de groupe un changement de photo ou de statut, pas même quelqu'un que tu as bloqué.
+- Quand tu transfères une photo ou un fichier reçu, c'est toujours celui que tu vois qui part.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK siguiente a la 3760 (F-133; rev/5a7b474, 24-12-2026)
+### APK 3763 (24-12-2026)
+- Al bloquear a alguien que te estaba buscando en el modo concierto, tu ubicación deja de enviársele al momento.
+- Con Nexbeat cerrada, tus mensajes de los grupos que comparten también le salen, y los suyos del grupo te llegan completos aunque sean largos.
+- Con Nexbeat cerrada, lo que te escriba a ti solo sigue sin llegar.
+- Al empezar a hablar con alguien nuevo ya no se queda el aviso falso de que usa una versión vieja.
+
+### APK 3762 (24-12-2026)
 - Cuando un contacto cercano cierra la app y vuelve, tu teléfono insiste hasta oírlo si el Bluetooth estaba ocupado. Antes podía cortarse esa conexión.
 
 ### APK 3760 (23-12-2026)
