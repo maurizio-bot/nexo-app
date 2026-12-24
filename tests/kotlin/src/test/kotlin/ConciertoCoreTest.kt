@@ -1,4 +1,5 @@
 import com.nexo.ble.ConciertoCore
+import com.nexo.ble.MutedChats
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -70,6 +71,21 @@ class ConciertoCoreTest {
         t[0] = u + 1
         assertTrue(c.active().isEmpty(), "a los 20 min se acaba sola")
         assertTrue(c.locFor(19.0, -99.0, 8.0, t[0]).isEmpty())
+    }
+
+    /** F-135: aunque la app no haya vuelto a dar los modos, a un bloqueado no le sale la ubicación ni enciende el GPS. */
+    @Test fun aUnBloqueadoNoLeSaleLaUbicacion() {
+        val t = longArrayOf(u - 60000L)
+        try {
+            val c = coreB(t)
+            assertEquals("seek", c.onMark(a, v.getString("markAB")))
+            MutedChats.set(emptyMap(), setOf(a)) // lo bloqueo a media búsqueda
+            assertTrue(c.locFor(19.0, -99.0, 8.0, t[0]).isEmpty(), "bloqueado: no sale la ubicación")
+            assertTrue(c.active().isEmpty(), "bloqueado: se apaga el GPS")
+            assertNull(c.onMark(a, v.getString("markAB")), "bloqueado: su búsqueda no vale")
+            MutedChats.set(emptyMap(), emptySet())
+            assertEquals("seek", c.onMark(a, v.getString("markAB")), "desbloqueado: como siempre")
+        } finally { MutedChats.clear() }
     }
 
     @Test fun sinModosNoHaceNada() {

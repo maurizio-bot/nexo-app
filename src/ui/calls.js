@@ -26,7 +26,7 @@ var RECONNECT_MS = 15000;
 var WEAK_MS = 4000;
 // Ronda 2768: solo para ofertas muy viejas; si una reciente sigue viva lo dice el que llama al recibir 'ring' (antes, con
 // el reloj del otro más de 60 s adelantado, nunca sonaba)
-var OFFER_MAX_AGE_MS = 600000;
+export var OFFER_MAX_AGE_MS = 600000;
 var DEAD_MS = 180000;
 var P2P_RETRY_MS = 60000;   // conexión directa que no se pudo / se cortó: se vuelve a probar al minuto (la red pudo cambiar)
 // 3156 (diagnóstico S24/S23 3073 16-11 11:12: videollamada directa por internet; el S23 pasó de Wi-Fi a datos, la conexión directa

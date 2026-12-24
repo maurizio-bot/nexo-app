@@ -28,10 +28,12 @@ export const TABLA = [
   ["gavb", /^nexo_gavb_gr[0-9a-z]{8}\.json$/],
   ["grpav", /^nexo_grpav_gr[0-9a-z]{8}\.json$/],
   ["grpw", /^nexo_grpw_[0-9A-Za-z_.-]{0,80}\.json$/],
+  ["evid", /^nexo_evid(_nx[0-9a-z]{8})?(\.roto\.[0-9]{1,16})?\.json$/],
+  ["evida", /^nexo_evida_nx[0-9a-z]{8}_[0-9a-f]{16}\.b64$/],
 ];
 
 // Archivos y carpetas que solo toca el código nativo; ganan sobre la tabla (p. ej. nexo_netbg_cfg.json encaja en la regex de fijos).
-export const NATIVO_EXACTOS = ["nexo_native_log.txt", "nexo_netbg_forapp.jsonl", "nexo_bg_inbox.jsonl", "nexo_last_crash.txt", "nexo_tor_key.json", "nexo_nxid_mac_map.json", "nexo_ble_sinapp.json", "nexo_big", "nexo_netbg_chunks"];
+export const NATIVO_EXACTOS = ["nexo_native_log.txt", "nexo_netbg_forapp.jsonl", "nexo_bg_inbox.jsonl", "nexo_bg_inbox_evid.jsonl", "nexo_last_crash.txt", "nexo_tor_key.json", "nexo_nxid_mac_map.json", "nexo_ble_sinapp.json", "nexo_big", "nexo_netbg_chunks"];
 export const NATIVO_PREFIJOS = ["nexo_netbg_", "nexo_big/", "nexo_netbg_chunks/"];
 
 function listaNegra(n) {

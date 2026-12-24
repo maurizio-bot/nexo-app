@@ -18,7 +18,7 @@
  * nunca se queda sin mandar por culpa de este atajo.
  * El contenido ya va cifrado de punta a punta; el canal no añade ni quita seguridad (como el de los archivos grandes).
  */
-import { _deQuien } from '../core/id_autor.js';
+import { _deQuien } from '../core/id_autor.js'; import { puedeSalir } from './bloqueo.js';
 import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { elegir, l2BeatsWd, L2_WD_MARGIN } from '../core/ruta/elegir.js'; // 07-12 (C1): canal rápido o Wi-Fi Direct lo decide el mando único
 
@@ -173,6 +173,7 @@ export class L2Fast {
     var self = this, ack = self.ble && self.ble.ackSystem, o;
     while (!self.busy && !self.incoming.size && (o = self.cola.find(function(x) { return !(x.desde > Date.now()); }))) {
       if (ack && typeof ack.isDone === 'function' && ack.isDone(o.id)) { self._quita(o); o.ok(true); continue; }
+      if (!puedeSalir(o.nx, o.id)) { self._fuera(o, 'no disponible'); continue; } // F-90: se bloqueó esperando turno
       if (o.espero && self.ble._bleReadyFor) o.dev = self.ble._bleReadyFor(o.nx) || '';
       if (!o.dev || !self.eligible(o.dev, o.chars)) { self._fuera(o, 'canal no apto'); continue; }
       self.busy = true; self._quita(o); o.ok(false);

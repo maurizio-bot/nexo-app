@@ -604,8 +604,9 @@ export class NetLink {
     var cs = this._netContacts(true), list = [];
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
-      if (isBlocked(nx) || fxRevHas(nx)) continue; // bloqueo (24-11); Fénix fase 3: «No fue él» → internet en pausa con él: sin su clave la escucha nativa no abre sus sobres (ni aviso, ni llamada, ni ✓✓)
-      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || (cs[i].miembro ? nx.toUpperCase() : ''), kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repToV(nx) ? 1 : 0, rf: this._repFromV(nx) ? 1 : 0, gm: cs[i].miembro ? 1 : 0 }); } catch (e) {} // SEG-3: rep (le publico repartido) y rf (me publica repartido); (b)7: salvo «no llego»
+      var blq = isBlocked(nx), gs = this.ble && this.ble.groups; // F-135: de un bloqueado, solo lo del grupo que compartimos (gm, como un miembro que no es contacto); sin grupo, nada
+      if (fxRevHas(nx) || (blq && !(gs && typeof gs._comparte === 'function' && gs._comparte(nx)))) continue; // bloqueo (24-11); Fénix fase 3: «No fue él» → internet en pausa con él: sin su clave la escucha nativa no abre sus sobres (ni aviso, ni llamada, ni ✓✓)
+      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || (cs[i].miembro ? nx.toUpperCase() : ''), kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repToV(nx) ? 1 : 0, rf: this._repFromV(nx) ? 1 : 0, gm: cs[i].miembro || blq ? 1 : 0 }); } catch (e) {} // SEG-3: rep (le publico repartido) y rf (me publica repartido); (b)7: salvo «no llego»
     }
     // 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): la parte nativa también escucha mi
     // buzón de solicitudes en segundo plano y avisa. Para eso: todos mis contactos (NEXO ID y nombre: «ya es contacto» y el aviso de

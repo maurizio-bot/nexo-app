@@ -14,23 +14,52 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En la lista de chats, cuando lo último es un contacto compartido dice «👤 Contacto». Antes se veía una línea de código.
+- Al bloquear a alguien que te estaba buscando en el modo concierto, tu ubicación deja de enviársele al momento.
+- Con Nexbeat cerrada, tus mensajes de los grupos que comparten también le salen, y los suyos del grupo te llegan completos aunque sean largos.
+- Con Nexbeat cerrada, lo que te escriba a ti solo sigue sin llegar.
+- Al empezar a hablar con alguien nuevo ya no se queda el aviso falso de que usa una versión vieja.
 </es-419>
 <it-IT>
-- Nella lista delle chat, quando l'ultima cosa è un contatto condiviso si legge «👤 Contatto». Prima si vedeva una riga di codice.
+- Quando blocchi qualcuno che ti stava cercando in modalità concerto, la tua posizione smette subito di essergli inviata.
+- Con Nexbeat chiusa, i tuoi messaggi nei gruppi in comune partono anche verso di lui, e i suoi del gruppo ti arrivano completi anche se lunghi.
+- Con Nexbeat chiusa, ciò che scrive solo a te continua a non arrivare.
+- Quando inizi a parlare con qualcuno di nuovo non resta più il falso avviso di versione vecchia.
 </it-IT>
 <en-US>
-- In the chat list, when the last item is a shared contact it now says “👤 Contact”. It used to show a line of code.
+- When you block someone who was looking for you in concert mode, your location stops being sent to them right away.
+- With Nexbeat closed, your messages in groups you share go out to them too, and theirs in the group reach you complete even when long.
+- With Nexbeat closed, what they write only to you still does not arrive.
+- When you start talking to someone new, the false “old version” notice no longer stays.
 </en-US>
 <pt-BR>
-- Na lista de conversas, quando o último item é um contato compartilhado aparece «👤 Contato». Antes aparecia uma linha de código.
+- Ao bloquear alguém que estava procurando você no modo show, sua localização deixa de ser enviada na hora.
+- Com o Nexbeat fechado, suas mensagens nos grupos em comum também saem para essa pessoa, e as dela no grupo chegam completas mesmo quando longas.
+- Com o Nexbeat fechado, o que ela escrever só para você continua sem chegar.
+- Ao começar a falar com alguém novo, o aviso falso de versão antiga não fica mais na tela.
 </pt-BR>
 <fr-FR>
-- Dans la liste des discussions, quand le dernier élément est un contact partagé, on lit « 👤 Contact ». Avant, une ligne de code s'affichait.
+- Quand tu bloques quelqu'un qui te cherchait en mode concert, ta position cesse aussitôt de lui être envoyée.
+- Nexbeat fermée, tes messages dans vos groupes en commun partent aussi vers lui, et les siens dans le groupe t'arrivent complets même s'ils sont longs.
+- Nexbeat fermée, ce qu'il écrit à toi seul n'arrive toujours pas.
+- Avec un nouveau contact, le faux avis « ancienne version » ne reste plus affiché.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK siguiente a la 3760 (F-133; rev/5a7b474, 24-12-2026)
+- Cuando un contacto cercano cierra la app y vuelve, tu teléfono insiste hasta oírlo si el Bluetooth estaba ocupado. Antes podía cortarse esa conexión.
+
+### APK 3760 (23-12-2026)
+- Dentro del chat, el símbolo de Bluetooth tiene el mismo azul que el aro de la foto en la lista. Sigue poniéndose amarillo o rojo si la señal baja.
+
+### APK 3758 (23-12-2026)
+- Al bloquear a alguien, lo que le tenías pendiente deja de salir y lo que te escriba no llega. No se le avisa. Al desbloquearlo, lo tuyo sale solo.
+- En los grupos que comparten todo sigue igual.
+- Al bloquear puedes activar «Guardar como evidencia»: lo que te mande se guarda aparte en tu teléfono, sin avisarte. Para verlo se pide tu huella, cara o PIN, y puedes exportarlo o borrarlo.
+
+### APK 3755 (23-12-2026)
+- En la lista de chats, cuando lo último es un contacto compartido dice «👤 Contacto». Antes se veía una línea de código.
 
 ### APK 3754 (23-12-2026)
 - Si el servicio que avisa a un teléfono dormido falla un rato, tus mensajes vuelven a intentarlo a los pocos minutos de que se recupere, no horas después.

@@ -88,8 +88,12 @@ function cadenas(linea, v) {
       }
     });
   }
+  // Con varias partes variables, cada una puede ser de otro tipo (nexo_evida_<nx>_<hash de 16>.b64): se prueban todas las combinaciones
+  const mezcla = (tpl, l) => { const i = tpl.indexOf('$'); return i < 0 ? N.motivo(tpl) === null : l.some((v) => mezcla(tpl.slice(0, i) + v + tpl.slice(i + 1), l)); };
+  const varias = (tpl) => (tpl.match(/\$/g) || []).length > 1 && mezcla(tpl, MUESTRAS.concat('0123456789abcdef'));
+  if (varias('nexo_inventado_$_$.b64') || varias('nexo_evida_$_$.json')) fallo('mezcla_acepta_de_mas', {});
   let comprobados = 0;
-  for (const [clave, e] of vistos) { comprobados++; if (!e.ok) fallo('nombre_sin_plantilla', { donde: clave.slice(0, 140), ejemplo: e.ej }); }
+  for (const [clave, e] of vistos) { comprobados++; if (!e.ok && !varias(clave.slice(clave.indexOf(' ') + 1))) fallo('nombre_sin_plantilla', { donde: clave.slice(0, 140), ejemplo: e.ej }); }
   if (comprobados < 60) fallo('escaneo_flojo', { comprobados }); // si el escáner dejara de ver nombres, no pasa en silencio
 
   // 3. gid raro: no se toca el almacenamiento

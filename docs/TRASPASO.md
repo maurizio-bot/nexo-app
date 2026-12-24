@@ -1,11 +1,10 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-x, 24-12 ~01:15 UTC, tope de contexto) · sucesora: S-24dic-y (abierta 01:16 UTC; S-24dic-x archivada, todo subido)
-- ESPERA: claude/f90c (F-90 c) lista. No subir hasta que coordinación avise de que B publicó el arreglo de Navidad; entonces merge de NEXOCHAT (NOVEDADES: queda solo su bloque), --cambio y `subir.js revisar`
-- F-91: claude/f91-evidencia @ 02b63c8d3, pantallas APROBADAS por el dueño (24-12). evidenciapant.js y Kotlin verdes; evidencia.js da OK pero la zona la marca roja solo por #nx-navidad: repetirla con ese arreglo, NOVEDADES, --cambio. Orden de coordinación: Navidad → F-90 c → F-91; si las dos están listas a la vez, juntas
-- AHORA: F-135 (reclamada, nada programado), rama desde claude/f90c; plan en nexo-private diagnosticos/ELIMINAR_BLOQUEAR_23-12.md, final. Primero la parte 1
-- DESPUÉS: F-97 + F-94 + F-95 (capturas) → SEG-R 8, 5 y 6. SEG-M2 parte 3, guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
-- B (F54) toca native_mock.js, main.js y ci.js en claude/f132-llamada: sin choque de fondo; junta quien suba después
-- Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. Una prueba nueva corre solo si está en la lista de ci.js. CI_RETRY_MAX=-1 al depurar
+## S = A en TANDAS (S-24dic-y, 24-12 ~03:10 UTC, tope de contexto) · sucesora: S-24dic-z
+- EN CI: rev/a2cbc8e = claude/junta-f90c-f91 (F-90 c + F-91), run 51494664682. La publica coordinación. Roja: raíz y commit nuevo en esa rama
+- AHORA: subir F-135 encima (claude/f135 @ 9c28bfa7a, hecha y leída en frío): junta origin/NEXOCHAT y origin/rev/a2cbc8e, NOVEDADES (solo su bloque; el de F-90 c + F-91 al historial con su número), zona.js concierto.js (daba roja solo por #nx-navidad, ya arreglado) y --cambio en segundo plano (~13 min), `subir.js revisar`. Caben dos revisiones si la segunda lleva dentro la primera
+- DESPUÉS: F-97 + F-94 + F-95 (capturas a coordinación) → SEG-R 8, 5 y 6. SEG-M2 parte 3, guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
+- Lo que quedó sin hacer de F-135 (dos restos que ya pasaban antes): nexo-private diagnosticos/ELIMINAR_BLOQUEAR_23-12.md, final
+- Contenedor nuevo: npm ci en la raíz y en tests/sim; ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. Gradle con 429 de Maven: repetir. B: antes de tocar un archivo de su rama viva, avisarle
 ## F = B y C en TANDAS (F55-24dic, 24-12 02:42 UTC, tope de contexto) · sucesora: F56-24dic
 - Última APK publicada: 3755 (F-137, de A)
 - EN MANO (ALTA, dueño): F-132, claude/f132-llamada (punta de la rama), ya con NEXOCHAT y la 3755 al historial. `--cambio` verde en 132e2f32c, ANTES de juntar F-137: repetirlo. ESPERA el visto bueno de coordinación a las capturas (nexo-private diagnosticos/capturas/F-132_*_24-12.png); con él, `subir.js revisar` y el run a coordinación. Sin probar en teléfono: bloqueado y desde otra app

@@ -110,7 +110,7 @@ class ConciertoCore(private val now: () -> Long = { System.currentTimeMillis() }
     fun onMark(from: String, cs: String): String? = synchronized(lock) {
         val nx = from.lowercase().trim()
         val parts = cs.split('.')
-        if (parts.size != 3 || !NXID.matches(nx) || me.isEmpty()) return null
+        if (parts.size != 3 || !NXID.matches(nx) || me.isEmpty() || MutedChats.isBlocked(nx)) return null // F-135: un bloqueado no me busca
         val g = parts[0]; val u = parts[1].toLongOrNull() ?: return null
         val t = now()
         val mode = modes[g] ?: return null
@@ -138,7 +138,7 @@ class ConciertoCore(private val now: () -> Long = { System.currentTimeMillis() }
         while (it.hasNext()) {
             val s = it.next().value
             val mode = modes[s.g]
-            if (s.until <= t || mode == null || mode.until <= t || (mode.mem[s.nx]?.until ?: 0L) <= t) { it.remove(); locAt.remove(s.nx) }
+            if (s.until <= t || MutedChats.isBlocked(s.nx) || mode == null || mode.until <= t || (mode.mem[s.nx]?.until ?: 0L) <= t) { it.remove(); locAt.remove(s.nx) }
         }
     }
 

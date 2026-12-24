@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Build
 import com.getcapacitor.JSObject
@@ -126,34 +127,46 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
             if (asked) mainHandler.postDelayed({ startNotifications(gatt, address) }, 2000) else startNotifications(gatt, address)
         }
 
-        // Activar las notificaciones del otro (una sola vez por conexión) y avisar de que está listo
+        // Activar las notificaciones del otro (una sola vez por conexión) y avisar de que está listo. F-133: si Android la rechaza por
+        // ocupado se repite (ClientSetup), y lo que espera para escribirse no sale hasta que la acepta. Hilo principal.
+        private var setup: ClientSetup? = null
         private fun startNotifications(gatt: BluetoothGatt, address: String) {
             if (setupDone) return
             setupDone = true
-            clientSetupDone[macNorm] = true // 3059: ya se puede escribir por este enlace (lo que esperaba sale ahora)
-            outboxDialed(macNorm) // 3271: si este enlace lo abrió la bandeja de salida, lo pendiente de su contacto sale ya
-            val txChar = clientTxCharacteristics[macNorm]
-            txChar?.let { characteristic ->
-                try {
-                    gatt.setCharacteristicNotification(characteristic, true)
-                    val descriptor = characteristic.getDescriptor(NexoBleSpec.CCCD_UUID)
-                    if (descriptor != null) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
-                        } else {
-                            @Suppress("DEPRECATION")
-                            descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                            @Suppress("DEPRECATION")
-                            gatt.writeDescriptor(descriptor)
-                        }
-                    }
-                } catch (e: SecurityException) {
-                    remLog("ERROR", "GATT_CLIENT_CB", "SecurityException notifications: ${e.message}")
+            setup = ClientSetup(
+                ask = { askNotifications(gatt) },
+                later = { ms, f -> mainHandler.postDelayed({ f() }, ms) },
+                alive = { next == null && gattClients[macNorm] === gatt && clientConnectionStates[macNorm] == BluetoothProfile.STATE_CONNECTED },
+                open = {
+                    clientSetupDone[macNorm] = true // 3059: ya se puede escribir por este enlace (lo que esperaba sale ahora)
+                    outboxDialed(macNorm) // 3271: si este enlace lo abrió la bandeja de salida, lo pendiente de su contacto sale ya
+                    notifyListeners("onServicesReady", JSObject().put("deviceId", address).put("servicesReady", true))
+                    processPendingMessages(macNorm)
+                    mainHandler.post { processWriteQueue(macNorm) }
+                },
+            ).also { it.start() }
+        }
+
+        /** true = Android la aceptó, false = ocupado o rechazada (se repite), null = no hay a qué suscribirse o no hay permiso. */
+        private fun askNotifications(gatt: BluetoothGatt): Boolean? {
+            val characteristic = clientTxCharacteristics[macNorm] ?: return null
+            return try {
+                gatt.setCharacteristicNotification(characteristic, true)
+                val descriptor = characteristic.getDescriptor(NexoBleSpec.CCCD_UUID) ?: return null
+                val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    gatt.writeDescriptor(descriptor, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
+                } else {
+                    @Suppress("DEPRECATION")
+                    descriptor.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                    @Suppress("DEPRECATION")
+                    gatt.writeDescriptor(descriptor)
                 }
+                if (!ok) remLog("INFO", "GATT_CLIENT_CB", "Suscripción a $macNorm: Android ocupado, se repite")
+                ok
+            } catch (e: SecurityException) {
+                remLog("ERROR", "GATT_CLIENT_CB", "SecurityException notifications: ${e.message}")
+                null
             }
-            notifyListeners("onServicesReady", JSObject().put("deviceId", address).put("servicesReady", true))
-            processPendingMessages(macNorm)
-            mainHandler.post { processWriteQueue(macNorm) }
         }
 
         // E1 cambio de caminos (CAMBIO_CAMINOS_PLAN §1): la señal que el keep-alive lee cada 10 s, antes tirada → media y pendiente
@@ -182,6 +195,10 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
             next?.let { it.onDescriptorWrite(gatt, descriptor, status); return }
             val address = gatt.device?.address ?: ""
+            if (status != BluetoothGatt.GATT_SUCCESS && descriptor.uuid == NexoBleSpec.CCCD_UUID) {
+                remLog("WARN", "GATT_CLIENT_CB", "Suscripción a $macNorm rechazada (estado $status)")
+                mainHandler.post { setup?.answered(false) }
+            }
             if (status == BluetoothGatt.GATT_SUCCESS && descriptor.uuid == NexoBleSpec.CCCD_UUID) {
                 clientNotifOn[macNorm] = true // paso 1: NUESTRA suscripción confirmada = enlace de cliente listo (linkSyncNow)
                 notifyListeners("onNotificationsEnabled", JSObject().put("deviceId", address).put("notificationsEnabled", true))
