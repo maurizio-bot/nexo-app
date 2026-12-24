@@ -11,6 +11,7 @@ import kotlin.test.assertTrue
 
 // 3254 (Bluetooth en el servicio, fase 1): lo que hace el servicio con lo que llega por Bluetooth SIN la app (SinAppCore.kt)
 class SinAppCoreTest {
+    @kotlin.test.BeforeTest fun sinFreno() = com.nexo.ble.SobreOculto.olvida()
     private val chat = """{"v":1,"type":"chat","from":"NX12345678","to":"","ts":1,"seq":3,"msgId":"msg_1","payload":{"text":"E2:abc"},"ss":1,"nt":1,"sl":"firma(msg|msg_1|nx12345678|nx00000001)"}"""
 
     private class Sink : SinAppCore.Sink {

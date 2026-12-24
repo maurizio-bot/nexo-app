@@ -61,6 +61,7 @@ class MutedChatsTest {
         assertTrue(llamada.call); assertFalse(calla(llamada, false), "la LLAMADA de A suena aunque esté silenciado")
         val trozo = BgInbox.classify("""{"v":2,"t":"f","m":"f1","i":0,"n":9,"d":"x","fr":"NXAAAAAAAA","tp":"image","k":"a"}""")
         assertEquals(BgInbox.Kind.NOTIFY_ONLY, trozo.kind); assertTrue(calla(trozo, false), "una foto de A (primer trozo): sin aviso")
+        com.nexo.ble.SobreOculto.llamadas.clear() // A no tiene clave aquí: sin el freno de la llamada anterior
         val trozoLlamada = BgInbox.classify("""{"v":2,"t":"c","m":"cs1","i":0,"n":3,"d":"x","fr":"NXAAAAAAAA","cl":1,"k":"a"}""")
         assertEquals("call", trozoLlamada.what); assertFalse(calla(trozoLlamada, false), "oferta de llamada troceada: suena")
         assertFalse(calla(msg, false, now + h8), "vencido: vuelve a avisar")

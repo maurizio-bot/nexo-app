@@ -50,3 +50,18 @@ export function destinosReparto(tag, u, lee) {
   if (r.some(function(url) { return lee.indexOf(url) < 0; })) return lee;
   return lee.filter(function(url) { return r.indexOf(url) >= 0 || uu.indexOf(url) < 0; });
 }
+
+// F-143: ¿hay que decirles YA a mis contactos dónde leo ahora? dicho = lo último que les dije; leo = donde leo; pares = por contacto, el par de
+// relés donde me publica (vacío si no reparte). Solo si alguno se queda sin ninguno donde yo lea: el que reparte, sin los de su par; el que no
+// (sube dos copias a los que elige de mi lista), si faltan dos o más. Lo demás espera a que se asiente. Gemelo: RelayPolicy.urgeDecirlo.
+export function urgeDecirlo(dicho, leo, pares) {
+  var fuera = dicho.filter(function(u) { return leo.indexOf(u) < 0; });
+  if (fuera.length === dicho.length) return true;
+  // vuelve uno de su par: yo escucharé solo en el par y él, sin saberlo entero, publica en cualquiera de los dichos
+  if (pares.some(function(p) { return p.length && p.some(function(u) { return dicho.indexOf(u) < 0; }) && p.every(function(u) { return leo.indexOf(u) >= 0; }); })) return true;
+  if (!fuera.length) return false;
+  return pares.some(function(p) {
+    var suyos = p.filter(function(u) { return dicho.indexOf(u) >= 0; });
+    return suyos.length ? !suyos.some(function(u) { return leo.indexOf(u) >= 0; }) : fuera.length >= REPARTO_K;
+  });
+}

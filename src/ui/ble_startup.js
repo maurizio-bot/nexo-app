@@ -4,6 +4,7 @@ import { retVuelve } from './rx_retenidos.js';
 import { e2eAckKey } from '../vault/e2e_crypto.js';
 import { nexoIdNotice, nexoIdNoticeDone, _vaultLoadMessages, _isResendable } from './ble_helpers.js';
 import { _showInfoToast } from './toast.js';
+import { isBlocked } from './bloqueo.js';
 import { pushAvisosSiCambio } from './chat_hide_preview.js';
 import { t } from './i18n.js';
 import { elegir, internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
@@ -530,10 +531,13 @@ export const bleStartup = {
       if (!/^nx[0-9a-z]{8}$/.test(nx) || !c.publicKey) return;
       jobs.push(e2eAckKey(c.publicKey).then(function(k) { if (k) keys.push(smDe(c) ? { nx: nx, key: k, d: smDe(c) } : { nx: nx, key: k }); }).catch(function() {}));
     });
+    // Las de los miembros de mis grupos que no son contactos, aparte y solo para comprobar los sellos de lo del grupo (SobreOculto.kt)
+    var mios = [], gl = !!(self.groups && self.groups.loaded); // sin leer aún los grupos no se dicen: se quedan las guardadas
+    self._miembrosSello().forEach(function(m) { jobs.push(e2eAckKey(m.pk).then(function(k) { if (k) mios.push({ nx: m.nx, key: k, g: m.g }); }).catch(function() {})); });
     return Promise.all(jobs).then(function() {
       // 14-12 (diag. 3323, hermano de «no probó»): sin contactos con clave también se avisa si antes se dio alguna. PORQUÉ: al borrar el
       // ÚLTIMO contacto el nativo se quedaba con su llave para siempre (seguía firmando y aceptando su prueba de vida).
-      if (keys.length || self._ackKeysPushed) return _safeNativeCall(pl, 'setAckKeys', { keys: keys }).then(function() { self._ackKeysPushed = sig; }).catch(function() {});
+      if (keys.length || mios.length || self._ackKeysPushed) return _safeNativeCall(pl, 'setAckKeys', gl ? { keys: keys, miembros: mios } : { keys: keys }).then(function() { self._ackKeysPushed = sig; }).catch(function() {});
       self._ackKeysPushed = sig;
     }).catch(function() {});
   },
@@ -549,7 +553,15 @@ export const bleStartup = {
       var nx = _normId(c.nexoId || c.deviceUUID);
       if (/^nx[0-9a-z]{8}$/.test(nx) && c.publicKey) out.push(nx + ':' + c.publicKey + (smDe(c) ? ':' + smDe(c) : '')); // 01-12: también con clave pendiente (firma con la aceptada)
     });
+    if (this.groups && this.groups.loaded) out.push('m:');
+    this._miembrosSello().forEach(function(m) { out.push('m:' + m.nx + ':' + m.pk + ':' + m.g.join()); });
     return out.sort().join('|');
+  },
+  // Miembros de mis grupos que no son contactos ni están bloqueados, con su clave y los grupos en que estamos los dos
+  _miembrosSello() {
+    var gs = this.groups;
+    if (!gs || typeof gs.miembros !== 'function') return [];
+    return gs.miembros().map(function(m) { var nx = _normId(m.nexoId); return { nx: nx, pk: m.publicKey, g: gs._enComun(nx) }; }).filter(function(m) { return /^nx[0-9a-z]{8}$/.test(m.nx) && !isBlocked(m.nx); });
   },
   // 14-12 (diag. 3323, S24 ↔ Vivo: volver a agregar dejaba el enlace «no probó ser de ese contacto»): las llaves llegaban al nativo en el
   // repaso (≤ 6 s) y en ese hueco el nativo contestaba la prueba de vida sin firma. Ahora van POR EL HECHO: cada vez que se guardan los

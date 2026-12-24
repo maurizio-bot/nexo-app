@@ -958,6 +958,7 @@ class NativePhone {
     const x = [this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast, this.comun];
     const info = NativePhone.classifyClosed(json, ...x);
     if (NativePhone._oculto === undefined) NativePhone._oculto = /SobreOculto\.quien\(o, me\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/BgInbox.kt'), 'utf8'));
+    if (info.from && (info.kind === 'MESSAGE' || info.kind === 'NOTIFY_ONLY')) return this._sinClave(info, json);
     if (!NativePhone._oculto || info.kind !== 'NOTIFY_ONLY' || info.from) return info;
     const o = JSON.parse(json), me = String(this.advertisingId || '').toLowerCase();
     if (o.type !== 'sx') {
@@ -972,6 +973,19 @@ class NativePhone {
     if (info.what !== 'call' || (this.sinSello !== false && this._freno(info.msgId))) return info;
     return Object.assign(info, { what: 'text' });
   }
+  // Kotlin SobreOculto.sinClave (solo si está en el Kotlin): el ID de alguien que no es un contacto con clave lo puede poner cualquiera
+  _sinClave(info, json) {
+    if (NativePhone._sinClaveK === undefined) NativePhone._sinClaveK = /SobreOculto\.sinClave\(info, json, me\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/BgInbox.kt'), 'utf8'));
+    if (!NativePhone._sinClaveK || (this.ackKeys && this.ackKeys.has(info.from))) return info;
+    const o = JSON.parse(json), me = String(this.advertisingId || '').toLowerCase(), m = this.miembros && this.miembros.get(info.from);
+    if (m && (info.group ? m.g.has(info.group) : /^gcs[0-9a-f]{12}$/.test(String(info.msgId))) && o.s2 &&
+      o.sl === nodeCrypto.createHmac('sha256', m.k).update('nexo-ack|msg|' + info.msgId + '|' + info.from + '|' + me).digest().subarray(0, 12).toString('base64') && this._selloMarcas(o, info.from, me, m.k)) return info;
+    const llama = info.call || info.what === 'call';
+    if (llama && /^nexo_/.test(o.type || '')) return info;
+    const suena = !llama || (info.quiet && info.kind === 'NOTIFY_ONLY') || this._freno(info.from + '|' + info.msgId);
+    return Object.assign(info, { dudoso: true }, suena ? {} : { call: false, what: 'text' });
+  }
+  _chatDe(info) { return !info.from || (info.dudoso && this._notifName(info.from) === 'Nexbeat') ? 'nexo_jump' : info.from; } // SobreOculto.chat
   _freno(id) { // SobreOculto.Freno
     const f = this._frenoOculto = this._frenoOculto || { v: [], d: new Map() }, t = Date.now(); if (f.d.has(id)) return f.d.get(id);
     f.v = f.v.filter((x) => t - x < 3600000); const si = f.v.length < 3 && (!f.v.length || t - f.v[f.v.length - 1] >= 60000);
@@ -1000,14 +1014,14 @@ class NativePhone {
   _esNx(c) { return String(c).length === 10 && String(c).startsWith('nx'); }
   _esDe(mid, from) { const c = this.msgChat && this.msgChat.get(String(mid)); return !!c && (!from || !this._esNx(c) || c === String(from || '').toLowerCase()); } // UnreadBook.esDe
   _postNotif(chatId, name, msgId, text, flags) {
-    const id = String(chatId || '').toLowerCase(), mid = String(msgId);
+    const id = String(chatId || '').toLowerCase(), real = String(msgId), mid = id === 'nexo_jump' && flags && flags.from ? String(flags.from).toLowerCase() + '|' + real : real; // Kotlin MsgNotifier.message
     // Kotlin 3008 (SeenMsgs + MsgNotifier.message dedupe): los avisos que da el NATIVO (app cerrada o en segundo plano) no avisan
     // de un mensaje que el teléfono ya tiene (reenvío); todos los ids avisados quedan apuntados
     if (!this.seenMsgs) this.seenMsgs = new Set();
     // SEG-M5b (Kotlin SeenMsgs.clave): por remitente; lo anotado sin él (de antes) sigue valiendo
     const de = String((flags && flags.from) || (/^gr|^nexo_jump$/.test(id) ? '' : id)).toLowerCase(), sinDe = /^gr/.test(id) && !(flags && flags.from);
-    if (flags && (flags.bg || flags.closed) && this._esta(this.seenMsgs, mid, de) && !this.opts.noSeenMsgs) { this.seenSkips = (this.seenSkips || 0) + 1; const o = this.notifications.get(id); return o ? o.base + o.ids.size : 0; }
-    if (!this.opts.noSeenMsgs && !sinDe) this.seenMsgs.add(de ? de + '|' + mid : mid);
+    if (flags && (flags.bg || flags.closed) && this._esta(this.seenMsgs, real, de) && !this.opts.noSeenMsgs) { this.seenSkips = (this.seenSkips || 0) + 1; const o = this.notifications.get(id); return o ? o.base + o.ids.size : 0; }
+    if (!this.opts.noSeenMsgs && !sinDe) this.seenMsgs.add(de ? de + '|' + real : real);
     if (!this.msgChat) this.msgChat = new Map();
     const prev = this.msgChat.get(mid);
     if (prev && prev !== id && !(this._esNx(prev) && this._esNx(id))) { // UnreadBook: dos contactos con el mismo id son dos mensajes
@@ -1023,7 +1037,7 @@ class NativePhone {
     if (this.wakeOnMsg !== false) this._wake(); // Kotlin 2765: MsgNotifier.post enciende la pantalla (si se deja en Perfil)
     this.notifications.set(id, n); this.msgChat.set(mid, id);
     n.photo = !!(this.notifAvatars && this.notifAvatars.get(id)); // 3094: MsgNotifier.post pone la foto del contacto si la tiene
-    this.notifLog.push(Object.assign({ t: Date.now(), chatId: id, name: n.name, text: text || '', count: n.base + n.ids.size, msgId: mid, photo: n.photo }, flags || {}));
+    this.notifLog.push(Object.assign({ t: Date.now(), chatId: id, name: n.name, text: text || '', count: n.base + n.ids.size, msgId: real, photo: n.photo }, flags || {}));
     return n.base + n.ids.size;
   }
   // Kotlin 2763 MsgNotifier.incomingCall; ronda 2768 (CallDedupe): un aviso por oferta (mismo remitente y mismo id de la
@@ -1107,7 +1121,7 @@ class NativePhone {
     if (this._mutedInfo(info)) return; // Kotlin 3219 (MutedChats.silences): chat o grupo silenciado → sin aviso
     const gname = this._groupName(info.group), who = this._notifName(info.from);
     if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'Nexbeat' ? who + ': ' + (this._textoAviso(info) || 'Mensaje nuevo') : '', Object.assign({}, flags, { from: info.from }));
-    else this._postNotif(info.from, who, info.msgId, this._textoAviso(info), Object.assign({}, flags, { from: info.from }));
+    else this._postNotif(this._chatDe(info), who, info.msgId, this._textoAviso(info), Object.assign({}, flags, { from: info.from }));
   }
   // D-8 (Kotlin AvisoLector en notifyMessage): el texto del mensaje, si se puede abrir y su chat no lo oculta. Se lee del Kotlin, como _what
   _textoAviso(info) {
@@ -1144,7 +1158,7 @@ class NativePhone {
     if (on) this.mutedSkips = (this.mutedSkips || 0) + 1;
     return on;
   }
-  _notifName(nx) { const c = this.netBg && (this.netBg.contacts || []).find((x) => String(x.nx || '').toLowerCase() === nx); return (c && c.name) || 'Nexbeat'; }
+  _notifName(nx) { const c = this.netBg && (this.netBg.contacts || []).concat(this.netBg.known || []).find((x) => String(x.nx || '').toLowerCase() === nx && x.name); return (c && c.name) || 'Nexbeat'; }
   // F-72 (Kotlin AvisoTexto.oculto en notifyOnly): con el texto oculto (del chat o por el bloqueo de la app) el aviso no dice qué adjunto
   // es. Se lee del Kotlin: sin eso, el gemelo probaría un nativo que no existe. Sin saber el ajuste: oculto.
   _what(info) {
@@ -1310,7 +1324,7 @@ class NativePhone {
       else if (silent) { /* 3086: chat abierto en un parpadeo: sin aviso */ }
       else if (this._mutedInfo(info)) { /* 3219: chat silenciado: sin aviso */ }
       else if (this._groupName(info.group)) { const who = this._notifName(info.from), w = this._what(info); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { bg: true, from: info.from }); }
-      else this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, this._what(info), { bg: true, from: info.from });
+      else this._postNotif(this._chatDe(info), info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, this._what(info), { bg: true, from: info.from });
       if (info.kind !== 'MESSAGE' && !silent && !this._mutedInfo(info)) { (this.bgOnlyIds = this.bgOnlyIds || new Set()).add(cl); this._avisoLargo(info, { bg: true }); }
     }, 4000);
   }
@@ -1587,7 +1601,7 @@ class NativePhone {
     if (!this.bgInbox) this.bgInbox = [];
     const notify = (text) => {
       if (info.quiet) return;
-      this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, text, { closed: true, from: info.from });
+      this._postNotif(this._chatDe(info), info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, text, { closed: true, from: info.from });
     };
     if (info.kind === 'MESSAGE') {
       this.bgInbox.push({ d: fromAddress, c: json, t: Date.now() });
@@ -2852,7 +2866,7 @@ class NativePhone {
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
       // diag. 3232 (Kotlin setAddKeysImpl): claves de los agregados de cerca en curso; solo firman/comprueban la prueba de vida del enlace
       setAddKeys: wrap('setAddKeys', (c, a) => { self.addKeys = new Map(); (a.keys || []).forEach((k) => { try { self.addKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } c.resolve({ keys: self.addKeys.size }); }),
-      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackDesde = new Map((a.keys || []).filter((k) => k.d > 0).map((k) => [String(k.nx).toLowerCase(), k.d])); self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
+      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackDesde = new Map((a.keys || []).filter((k) => k.d > 0).map((k) => [String(k.nx).toLowerCase(), k.d])); if (a.miembros) self.miembros = new Map(); (a.miembros || []).forEach((k) => self.miembros.set(String(k.nx).toLowerCase(), { k: Buffer.from(k.key, 'base64'), g: new Set(k.g) })); self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
       ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; self.notifPermAskedAt = self.notifPermAskedAt || Date.now(); if (!self.opts.noNotifPerm) self.alertFix = Object.assign({}, self.alertFix, { notifications: true }); c.resolve({ granted: !self.opts.noNotifPerm }); }),
       // Kotlin 06-12 MsgNotifier.drop + UnreadBook.drop: el sobre de ese msgId era de control (ya descifrado): SeenMsgs (el aviso de
       // respaldo de los 4 s ya no sale) y fuera de su chat; sin nada más, el aviso se quita
