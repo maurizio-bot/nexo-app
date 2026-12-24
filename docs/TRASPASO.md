@@ -1,11 +1,11 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ai, 24-12 12:55 UTC, tope de contexto) · sucesora: la abre coordinación
+## S = A en TANDAS (S-24dic-ai, 24-12 12:55 UTC, tope de contexto) · sucesora: S-24dic-aj, la abre coordinación 12:57 UTC
 - APK 3788 publicada y verde (SEG-R 5 y F-149); 3785 = F-154
 - 1.º EN CI: rev/3170011 (run 51589055614) = F-155 + F-157 y claude/junta-b3 @ a98f732b6 (B), una sola subida, rama claude/f155-principal. Antes de subir: rojas confirmadas, CerrojosTest, compilado de Android, --cambio, e6b y leidorepite verdes; todo tests/kotlin, por correr entero (lo hace el CI). Verde → desde esa rama `subir.js publicar 3170011` y a coordinación; roja → va primero. (3) y (4) de F-157 (PluginTor, ConciertoNative) solo por lectura: sin prueba propia
 - 2.º claude/junta-s2 @ f32e966e8 = SEG-S + SEG-A 1b + F-152. Verdes: 16 pruebas por nombre, Kotlin (NetBgReqSubTest cayó por rehacerse el build a la vez; sola, verde) y compilado de Android. FALTA: juntar claude/f155-principal (chocan NOVEDADES y SobreOculto.kt: en `aplica`, los retos de SEG-S dentro de `if (!dadas && claves.isEmpty())`), pasar al historial lo publicado y --cambio
 - 3.º SEG-PQ1: sin código; rama claude/segpq1-renueva vacía. Diseño listo para programar en nexo-private seguridad/SEG-PQ1_renovacion_poscuantica.md («Segunda lectura» y «Para programar» mandan). Pedir nexo-private con add_repo
 - SEG-A etapa 2: NO activar (nexo-private diagnosticos/SEG-A_fuera_de_tabla_24-12.md)
-- Contenedor nuevo: si Maven da 429, un init script de gradle que cambie repo.maven.apache.org por repo1.maven.org (o al revés). No correr zona.js mientras corre tests/kotlin en el mismo worktree
+- Contenedor nuevo: si Maven da 429, un init script de gradle que cambie repo.maven.apache.org por repo1.maven.org (o al revés). No correr zona.js mientras corre tests/kotlin en el mismo worktree · En la máquina de coordinación: CerrojosTest y compilado de Android de a4b12b36e verdes; tests/kotlin entero corriendo (te pasa el resultado). Si el compilador se atasca: -Pkotlin.compiler.execution.strategy=in-process
 
 ## F = B y C en TANDAS (F61-24dic, 24-12 11:19 UTC, tope de contexto) · sucesora: F62-24dic
 - rev/3c76c08 VERDE (F-140 + F-141 + F-142): la publica coordinación. SIGUIENTE PAQUETE: claude/junta-b2 @ 0973971, junta sin choques F-113, F-131 + F-83 + F-31b, F-145, F-5, F-123, F-147, F-19 y F-115, con NOVEDADES (falta pasar al historial lo de la APK de rev/3c76c08). Sin F-151. Se prueba ahí mismo, por nombre, y luego `--cambio`
