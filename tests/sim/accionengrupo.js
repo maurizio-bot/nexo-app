@@ -1,6 +1,7 @@
 // SEG-R 8: lo que un miembro mete en un mensaje de GRUPO solo vale como mensaje del grupo. Dos teléfonos con un grupo en común:
 //  N1  una acción del chat 1 a 1 (cambiar su foto) dentro de un mensaje de grupo no se aplica, corta ni larga, y no queda como mensaje;
 //      directa y sin bloquear sí se aplica (la prueba mira donde debe); N2 tampoco si lo tengo bloqueado;
+//  N5  nada 1 a 1 de alguien bloqueado entra por decir «nexo_grp» en cualquier parte: ni una acción (corta o larga) ni un texto;
 //  N3  el aviso de un mensaje de grupo de quien no es mi contacto lleva su NEXO ID, como la lista y el chat, no el nombre que él diga;
 //  N4  los mensajes normales del grupo siguen llegando.
 //  R1  SEG-R 6: un adjunto que trae dentro referencias que son de cada teléfono (al buzón de otro archivo, a un archivo guardado) se guarda sin
@@ -128,6 +129,11 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   A.win.__nexoBlock.set(idB, true); await sleep(500);
   r.N2_corta = await enGrupo('bloqueadoCorta', false);
   r.N2_larga = await enGrupo('bloqueadoLarga', true);
+  // N5: directas, con la palabra dentro
+  const conPalabra = (h, largo) => JSON.stringify(Object.assign(JSON.parse(accion(h, largo)), { z: 'nexo_grp' }));
+  for (const [i, w] of [conPalabra('palabraCorta', false), conPalabra('palabraLarga', true), 'texto con "nexo_grp" dentro'].entries()) { B.win.bleInterface.sendChatMessage(idA, w, 'msg' + Date.now() + 'palab' + i, 0).catch(() => {}); await sleep(5000); }
+  r.N5 = { foto: foto(), textos: (await A.win.vaultLoadMessages(idB)).filter((m) => String(m.content).indexOf('nexo_grp') >= 0).length };
+  r.N5_ok = r.N5.foto === 'directa' && r.N5.textos === 0;
   A.win.__nexoBlock.set(idB, false); await sleep(500);
   r.N1_ok = r.N1_directa_s !== null && r.N1_corta.confirmado_s !== null && r.N1_larga.confirmado_s !== null && !/enGrupo/.test(r.N1_corta.foto + r.N1_larga.foto);
   r.N2_ok = r.N2_corta.confirmado_s !== null && r.N2_larga.confirmado_s !== null && r.N2_corta.foto === 'directa' && r.N2_larga.foto === 'directa';
@@ -142,12 +148,15 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   G.sendText(gid, adj('glarga.png', 6000)); r.R1_grupo_largo = await visto(gid, 'glarga.png');
   B.win.bleInterface.sendChatMessage(idA, adj('ucorta.png', 60), 'msg' + Date.now() + 'ucorta', 0).catch(() => {}); r.R1_uno_corto = await visto(idB, 'ucorta.png');
   B.win.bleInterface.sendChatMessage(idA, adj('ularga.png', 6000), 'msg' + Date.now() + 'ularga', 0).catch(() => {}); r.R1_uno_largo = await visto(idB, 'ularga.png');
+  B.win.bleInterface.sendChatMessage(idA, ' ' + adj('uespacio.png', 60), 'msg' + Date.now() + 'uespac', 0).catch(() => {}); r.R1_uno_espacio = await visto(idB, 'uespacio.png');
+  const idG = 'gm' + (Date.now() - 1000) + 'sinc'; // lo que me faltaba de un grupo, por la sincronía
+  B.win.bleInterface.sendChatMessage(idA, JSON.stringify({ type: 'nexo_act', act: 'gsy', g: gid, it: [{ i: idG, f: idB, ts: Date.now(), c: adj('gsinc.png', 60) }] }), 'msg' + Date.now() + 'gsinc', 0).catch(() => {}); r.R1_sincronia = await visto(gid, 'gsinc.png');
   r.internet_s = await waitFor(() => [A, B].every((p) => p.win.bleInterface.net.online()), 60000);
   const pt = await B.win.bleInterface.ackSystem.stageBlobFor('gm' + Date.now() + 'buzon', Buffer.alloc(9000, 8).toString('base64'), { type: 'image', name: 'buzon.png' }, [idA]);
   G.sendText(gid, adj('buzon.png', 60, { payload: 'ptr', ptr: pt })); r.R1_buzon = await visto(gid, 'buzon.png');
   r.R1_buzon_la_suya = !!(r.R1_buzon.meta && r.R1_buzon.meta.blobPtr && r.R1_buzon.meta.blobPtr.hash === pt.hash);
-  r.R1_ok = r.R1_buzon_la_suya && [r.R1_grupo_corto, r.R1_grupo_largo, r.R1_uno_corto, r.R1_uno_largo, r.R1_buzon].every((x) => x.limpio);
-  [r.R1_grupo_corto, r.R1_grupo_largo, r.R1_uno_corto, r.R1_uno_largo, r.R1_buzon].forEach((x) => { delete x.meta; if (x.limpio) delete x.donde; });
+  r.R1_ok = r.R1_buzon_la_suya && [r.R1_grupo_corto, r.R1_grupo_largo, r.R1_uno_corto, r.R1_uno_largo, r.R1_uno_espacio, r.R1_sincronia, r.R1_buzon].every((x) => x.limpio);
+  [r.R1_grupo_corto, r.R1_grupo_largo, r.R1_uno_corto, r.R1_uno_largo, r.R1_uno_espacio, r.R1_sincronia, r.R1_buzon].forEach((x) => { delete x.meta; if (x.limpio) delete x.donde; });
 
   bi.removeContact(idB); await sleep(1500);
   B.win.bleInterface.localDeviceName = 'Soporte Nexbeat';
@@ -160,7 +169,7 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   r.N3_ok = r.N3_avisos.length >= 2 && r.N3_avisos.every((t) => t.indexOf(idB.toUpperCase() + ': ') === 0);
   r.N4_ok = r.normal_s !== null && r.N3_llega_s !== null && r.N3_largo_s !== null;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.N1_ok && r.N2_ok && r.sin_burbuja && r.N3_ok && r.N4_ok && r.R1_ok && !r.errores.length;
+  const ok = r.N1_ok && r.N2_ok && r.N5_ok && r.sin_burbuja && r.N3_ok && r.N4_ok && r.R1_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   fin(ok ? 0 : 1);
 })().catch((e) => { console.log('ACCIONENGRUPO ' + JSON.stringify({ prueba: 'accionengrupo', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); console.error(e && e.stack); save(); process.exit(1); });
