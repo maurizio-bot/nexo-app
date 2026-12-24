@@ -17,32 +17,40 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Al bloquear a alguien que te estaba buscando en el modo concierto, tu ubicación deja de enviársele al momento.
 - Con Nexbeat cerrada, tus mensajes de los grupos que comparten también le salen, y los suyos del grupo te llegan completos aunque sean largos.
 - Con Nexbeat cerrada, lo que te escriba a ti solo sigue sin llegar.
+- Al empezar a hablar con alguien nuevo ya no se queda el aviso falso de que usa una versión vieja.
 </es-419>
 <it-IT>
 - Quando blocchi qualcuno che ti stava cercando in modalità concerto, la tua posizione smette subito di essergli inviata.
 - Con Nexbeat chiusa, i tuoi messaggi nei gruppi in comune partono anche verso di lui, e i suoi del gruppo ti arrivano completi anche se lunghi.
 - Con Nexbeat chiusa, ciò che scrive solo a te continua a non arrivare.
+- Quando inizi a parlare con qualcuno di nuovo non resta più il falso avviso di versione vecchia.
 </it-IT>
 <en-US>
 - When you block someone who was looking for you in concert mode, your location stops being sent to them right away.
 - With Nexbeat closed, your messages in groups you share go out to them too, and theirs in the group reach you complete even when long.
 - With Nexbeat closed, what they write only to you still does not arrive.
+- When you start talking to someone new, the false “old version” notice no longer stays.
 </en-US>
 <pt-BR>
 - Ao bloquear alguém que estava procurando você no modo show, sua localização deixa de ser enviada na hora.
 - Com o Nexbeat fechado, suas mensagens nos grupos em comum também saem para essa pessoa, e as dela no grupo chegam completas mesmo quando longas.
 - Com o Nexbeat fechado, o que ela escrever só para você continua sem chegar.
+- Ao começar a falar com alguém novo, o aviso falso de versão antiga não fica mais na tela.
 </pt-BR>
 <fr-FR>
 - Quand tu bloques quelqu'un qui te cherchait en mode concert, ta position cesse aussitôt de lui être envoyée.
 - Nexbeat fermée, tes messages dans vos groupes en commun partent aussi vers lui, et les siens dans le groupe t'arrivent complets même s'ils sont longs.
 - Nexbeat fermée, ce qu'il écrit à toi seul n'arrive toujours pas.
+- Avec un nouveau contact, le faux avis « ancienne version » ne reste plus affiché.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK siguiente a la 3755 (F-90 c y F-91; rev/a2cbc8e, 24-12-2026)
+### APK siguiente a la 3758 (F-138; rev/3caac9e, 24-12-2026)
+- Dentro del chat, el símbolo de Bluetooth tiene el mismo azul que el aro de la foto en la lista. Sigue poniéndose amarillo o rojo si la señal baja.
+
+### APK 3758 (23-12-2026)
 - Al bloquear a alguien, lo que le tenías pendiente deja de salir y lo que te escriba no llega. No se le avisa. Al desbloquearlo, lo tuyo sale solo.
 - En los grupos que comparten todo sigue igual.
 - Al bloquear puedes activar «Guardar como evidencia»: lo que te mande se guarda aparte en tu teléfono, sin avisarte. Para verlo se pide tu huella, cara o PIN, y puedes exportarlo o borrarlo.
