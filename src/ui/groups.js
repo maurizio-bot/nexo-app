@@ -36,7 +36,7 @@ function _lateIds() { try { var a = JSON.parse(localStorage.getItem(LATE_KEY) ||
 function _lateSet(a) { try { if (a.length) localStorage.setItem(LATE_KEY, JSON.stringify(a.slice(-LATE_MAX))); else localStorage.removeItem(LATE_KEY); } catch (e) {} }
 // F-84: lo de quien NO es contacto espera con su autor, su id y la clave que lo abrió: otro que diga ser él, con el mismo id, no ocupa su sitio
 export function claveEspera(de, id, key) { return rxClave(de, id) + '|' + String(key || '').replace(/[^0-9A-Za-z]/g, '').slice(-24); }
-function _lateFile(id) {
+export function _lateFile(id) {
   var p = /^([^|]*\|.*)\|([0-9A-Za-z]{0,24})$/.exec(String(id)), x = p ? p[1] : String(id);
   return 'nexo_grpw_' + (p ? p[2] + '_' : '') + x.replace(/[^0-9A-Za-z_.-]/g, '').substring(0, 100) + '.json';
 }

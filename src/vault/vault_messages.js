@@ -118,7 +118,7 @@ function _msgFileName(contactNexoId) {
 // (vault_shared MSG_CACHE_MAX_MSGS). Nada se borra por antigüedad ni por número.
 var SEG_KEEP = 20, SEG_N = 100, SEG_MERGE = 5;
 var TAIL_N = 80; // lo que pide de golpe la interfaz al abrir (HISTORY_PAGE 60 + margen)
-function _tailFileName(contactNexoId) { // cola del formato viejo (hasta 2000 en un archivo): solo se LEE en historiales aún sin pasar
+export function _tailFileName(contactNexoId) { // cola del formato viejo (hasta 2000 en un archivo): solo se LEE en historiales aún sin pasar
   return VAULT_MESSAGES_PREFIX + _normId(contactNexoId) + '.tail.json';
 }
 function _idxFileName(cid) { return VAULT_MESSAGES_PREFIX + cid + '.idx.json'; }
