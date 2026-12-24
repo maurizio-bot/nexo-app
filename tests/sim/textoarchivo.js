@@ -6,6 +6,7 @@
 //  R3  también rechaza el mensaje: UN rechazo más por relé y por pausa, y nada más hasta que acabe; la pausa no se alarga
 //  R4  si el relé dice cuánto esperar, se respeta para todo: ningún mensaje de prueba
 //  R5  el «no» fue a un mensaje: pausa entera, sin prueba (como antes)     R6  con otro relé libre, el mensaje va por ese; el que limita no recibe nada
+//  R7  (F-163) el diagnóstico dice a qué clase de sobre fue cada «no» de ritmo, cómo salió la prueba y cuánto se frenaron los mensajes
 // Uso: node textoarchivo.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -90,6 +91,9 @@ const esPesado = (ev) => ev.kind === 1064 || String(ev.content || '').length >= 
     r.R4_info = { texto: x, pausa_s: Math.round((m.rel(0).coolUntil - Date.now()) / 1000), ligeros: m.vistos.filter((q) => !q[1]).length }; r.R4 = x !== true && r.R4_info.ligeros === 0 && r.R4_info.pausa_s >= 43 && r.R4_info.pausa_s <= 45; await m.fin(); }
   { let corta = true; const m = await mundo(() => (corta ? OCUPADO : null)); await m.pub(40); await sleep(200); corta = false; const v = m.vistos.length, x = await m.pub(40); r.R5 = x !== true && m.vistos.length === v; await m.fin(); }
   { const m = await mundo((i, ev) => (i === 0 && esPesado(ev) ? OCUPADO : null)); await m.pub(5000); await sleep(200); const v = m.vistos.length, x = await m.pub(40); await sleep(200); r.R6 = x === true && m.vistos.slice(v).every((q) => q[0] === 1); await m.fin(); }
+  { let corta = true; const m = await mundo((i, ev) => (corta ? OCUPADO : null)); await m.pub(40); await sleep(200); await m.pub(40); corta = false; // frenado: todos en pausa
+    [0, 1].forEach((i) => { m.rel(i).coolUntil = Date.now() - 1; }); await sleep(1200); await m.pub(40); await sleep(200); corta = true; await m.pub(5000); await sleep(200); corta = false; await m.pub(40); await sleep(200);
+    r.R7_info = (m.net.pubLine().split('\n').find((l) => /ritmo/.test(l)) || '').trim(); r.R7 = /^Límites de ritmo desde que abrió la app: otro 4 \(prueba con un mensaje: 2 sí, 0 no\) · mensajes frenados 1 vez: mediana 1 s, peor 1 s$/.test(r.R7_info); await m.fin(); }
   delete global.window;
   // ---- la app ----
   let lleno = false; const no = { pesado: 0, ligero: 0 }, rs = [0, 1, 2].map(() => new NostrRelay({ connectDelayMs: 200, latencyMs: 100, refuse: (ev) => { if (!lleno || !esPesado(ev)) return null; no.pesado++; return OCUPADO; } }));
@@ -107,7 +111,7 @@ const esPesado = (ev) => ev.kind === 1064 || String(ev.content || '').length >= 
   r.R1_palomitas_s = await waitFor(async () => (await A.win.vaultLoadMessages(idB)).filter((m) => sale.has(m.content) && /delivered|read/.test(m.status)).length === 4, 20000);
   lleno = false; r.R1_archivo_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.attachmentType && JSON.stringify(m.attachmentMeta || {}).includes('grande.bin') && (m.attachmentPayload || nB.files.get(m.attachmentRef))), 120000, 500);
   r.R1 = r.rechazan_trozos_s !== null && llega.size === 4 && Math.max(...r.R1_tarda_ms) < 5000 && r.R1_palomitas_s !== null && r.R1_archivo_s !== null;
-  r.resultado = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('TEXTOARCHIVO ' + JSON.stringify(r)); if (r.resultado !== 'OK') fs.writeFileSync(path.join(__dirname, 'last_logs_textoarchivo.txt'), logs.join('\n'));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('TEXTOARCHIVO ' + JSON.stringify({ resultado: 'FALLO', error: String((e && e.stack) || e) })); process.exit(1); });
