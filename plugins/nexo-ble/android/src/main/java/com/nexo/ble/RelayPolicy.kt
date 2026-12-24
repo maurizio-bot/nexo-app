@@ -15,7 +15,7 @@ object RelayPolicy {
     const val LIMIT_BURST_MS = 5_000L // los «no» de una misma ráfaga cuentan como UNO (diag. 28-11: «37.ª vez» por ×35 sobres en camino)
     const val LECTURAS_VIGENCIA_MS = 24 * 3_600_000L
     const val LECTURAS_MAX = 12
-    const val LEE_CAIDO_MS = 30_000L; const val LEE_FIRME_MS = 15_000L
+    const val LEE_CAIDO_MS = 30_000L; const val LEE_FIRME_MS = 15_000L; const val LEE_ASIENTA_MS = 300_000L
     /** SEG-3 (07-12, = net_publish.myReads/_readsChanged): dónde digo que leo SIN los relés que llevan > 30 s caídos (con otro abierto; sin
      *  ninguno abierto no cambia nada: es falta de internet), y cuándo decírselo a todos: el mismo conjunto ≥ 15 s (que no baile al abrir). */
     class LeeVigia {
@@ -24,14 +24,19 @@ object RelayPolicy {
             if (open.isEmpty()) { down.clear(); return base }
             return base.filter { u -> if (u in open) { down.remove(u); true } else now - down.getOrPut(u) { now } <= LEE_CAIDO_MS }.ifEmpty { base }
         }
-        /** true = cambió dónde leo y siguió igual ≥ 15 s: hay que anunciarlo a todos los contactos. La primera vez solo se apunta. */
-        @Synchronized fun changed(k: String, online: Boolean, now: Long): Boolean {
-            if (!online) return false
-            if (said == null) { said = k; return false }
-            if (k.isEmpty() || k == said) { cand = null; return false }
-            if (cand != k) { cand = k; candAt = now; return false }
-            if (now - candAt < LEE_FIRME_MS) return false
-            said = k; cand = null; return true
+        /** true = cambió dónde leo y siguió igual ≥ 15 s: hay que anunciarlo a todos los contactos. La primera vez solo se apunta. F-143: si no
+         *  urge(dicho, ahora) (urgeDecirlo), a los 5 min igual: un relé que va y viene no es una noticia. */
+        fun changed(k: String, online: Boolean, now: Long, urge: (List<String>, List<String>) -> Boolean = { _, _ -> true }): Boolean {
+            val (dicho, asentado) = firme(k, online, now) ?: return false
+            if (!asentado && !urge(dicho.split(","), k.split(","))) return false // fuera del cerrojo: urge toma el de NetBg, y ese pide reads
+            synchronized(this) { said = k; cand = null }; return true
+        }
+        @Synchronized private fun firme(k: String, online: Boolean, now: Long): Pair<String, Boolean>? {
+            if (!online) return null
+            val d = said ?: run { said = k; return null }
+            if (k.isEmpty() || k == d) { cand = null; return null }
+            if (cand != k) { cand = k; candAt = now; return null }
+            return if (now - candAt < LEE_FIRME_MS) null else Pair(d, now - candAt >= LEE_ASIENTA_MS)
         }
     }
 
@@ -45,6 +50,15 @@ object RelayPolicy {
         return l.map { it to sha256Hex("nexo-rep1|$tag|$it") }
             .sortedWith(Comparator { a, b -> if (a.second != b.second) b.second.compareTo(a.second) else a.first.compareTo(b.first) })
             .take(REPARTO_K).map { it.first }
+    }
+    /** F-143, como urgeDecirlo de src/core/ruta/reparto.js: ¿algún contacto se queda sin ningún relé donde yo lea? */
+    fun urgeDecirlo(dicho: List<String>, leo: List<String>, pares: List<List<String>>): Boolean {
+        val fuera = dicho.filter { it !in leo }
+        if (fuera.size == dicho.size) return true
+        // vuelve uno de su par: yo escucharé solo en el par y él, sin saberlo entero, publica en cualquiera de los dichos
+        if (pares.any { p -> p.isNotEmpty() && p.any { it !in dicho } && p.all { it in leo } }) return true
+        if (fuera.isEmpty()) return false
+        return pares.any { p -> val suyos = p.filter { it in dicho }; if (suyos.isNotEmpty()) suyos.none { it in leo } else fuera.size >= REPARTO_K }
     }
     /** Huella de la lista común (8 hex), la misma que anuncia la app (ts / tk). */
     fun huellaUniverso(u: List<String>): String = sha256Hex("nexo-rep1|" + u.joinToString(",")).take(8)

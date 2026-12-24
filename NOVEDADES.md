@@ -14,30 +14,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con Nexbeat cerrada, las llamadas y los mensajes que te llegan a través de otro teléfono dicen de quién son.
-- El bloqueo de contactos también vale para ellos.
+- Al abrir Nexbeat, salir y volver, la conexión por internet se mantiene mejor y gasta menos.
 </es-419>
 <it-IT>
-- Con Nexbeat chiusa, le chiamate e i messaggi che ti arrivano tramite un altro telefono dicono di chi sono.
-- Il blocco dei contatti vale anche per loro.
+- Quando apri Nexbeat, esci e torni, la connessione a internet resta più stabile e consuma meno.
 </it-IT>
 <en-US>
-- With Nexbeat closed, calls and messages that reach you through another phone say who they are from.
-- Blocking a contact applies to them too.
+- When you open Nexbeat, leave and come back, the internet connection stays steadier and uses less.
 </en-US>
 <pt-BR>
-- Com o Nexbeat fechado, as chamadas e mensagens que chegam por outro telefone dizem de quem são.
-- O bloqueio de contatos também vale para elas.
+- Ao abrir o Nexbeat, sair e voltar, a conexão pela internet fica mais estável e gasta menos.
 </pt-BR>
 <fr-FR>
-- Avec Nexbeat fermée, les appels et messages qui arrivent par un autre téléphone indiquent de qui ils viennent.
-- Le blocage d'un contact s'applique aussi à eux.
+- Quand vous ouvrez Nexbeat, en sortez et revenez, la connexion internet reste plus stable et consomme moins.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK de SEG-R 10 (rev/31bb8c4, 24-12-2026)
+### APK 3774 (24-12-2026)
+- Con Nexbeat cerrada, las llamadas y los mensajes que te llegan a través de otro teléfono dicen de quién son, y el bloqueo de contactos también vale para ellos.
+
+### APK 3772 (24-12-2026)
 - El bloqueo de contactos es más firme, también con Nexbeat cerrada.
 
 ### APK que sigue a la 3767 (F-132, F-94, F-95 y D-23; rev/e276f41, 24-12-2026)
