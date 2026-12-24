@@ -1,14 +1,14 @@
 /**
- * D-21: LABERINTO VERSUS (duelo.js). Cada uno corre en SU laberinto comiendo puntos y huyendo de los fantasmas; con la pastilla grande se los puede
- * comer, y cada fantasma comido se le aparece al rival. Gana el que aguanta más: quien pierde sus 3 vidas pierde. Como en el Tetris versus,
- * solo viajan los efectos:   fan   te mando un fantasma;   over {s}   perdí, con mis puntos;   fin {s}   gané, con los míos.
+ * D-21: LABERINTO VERSUS (duelo.js). Cada uno corre en SU laberinto es un pulpito que come burbujas y huye de las medusas; con la perla las
+ * aturde y las puede cazar, y cada medusa cazada se le aparece al rival. Gana el que aguanta más: quien pierde sus 3 vidas pierde. Como en el Tetris versus,
+ * solo viajan los efectos:   fan   te mando una medusa;   over {s}   perdí, con mis puntos;   fin {s}   gané, con los míos.
  * Si los dos pierden a la vez, decide el puntaje. El resultado se apunta cuando llega la respuesta del otro.
  */
 import { abreDuelo, muestra, dueloLlega, manda, acaba, enPantalla, pintaMarcador, lienzo } from './duelo.js';
 import { haptic } from './haptics.js';
 import { t } from './i18n.js';
 
-// # pared · . punto · o pastilla · = casa de los fantasmas (ellos salen, yo no entro) · espacio = pasillo sin punto
+// # roca · . burbuja · o perla · = casa de las medusas (ellas salen, yo no entro) · espacio = pasillo sin punto
 export var PLANO = [
   '###############',
   '#o.....#.....o#',
@@ -29,7 +29,7 @@ export var PLANO = [
   '###############',
 ];
 var AN = PLANO[0].length, AL = PLANO.length, DIR = [[1, 0], [0, 1], [-1, 0], [0, -1]], CASA = [7, 7], SALIDA = [7, 10];
-var PASO = 165, PASO_F = 215, SUSTO = 6000, MAX_EXTRA = 3, EXTRA_MS = 15000, MAX_FAN = 200, COL = ['#ff4d6d', '#ffb703', '#4cc9f0', '#c77dff'];
+var PASO = 165, PASO_F = 215, SUSTO = 6000, MAX_EXTRA = 3, EXTRA_MS = 15000, MAX_FAN = 200, COL = ['#ff7ab6', '#ffd166', '#9bf6c3', '#d0a2ff'];
 
 export function nuevoLab(azar) {
   var G = { azar: azar || Math.random, puntos: 0, vidas: 3, ronda: 1, susto: 0, y: null, fan: [], quedan: 0, celdas: null, sale: 0, muerto: false };
@@ -113,7 +113,7 @@ function llega(g, ev) {
 }
 function monta(g, campo) {
   var s = g.st, v = lienzo(campo, AL / AN, function(c, w, h) { _dibuja(g, c, w, h); }), vivo = true, antes = 0, ini = null;
-  var ay = document.createElement('div'); ay.className = 'duelo-ayuda'; ay.textContent = t('game_lab_a', 'Desliza para moverte. Cómete un fantasma y le aparece a {n}').replace('{n}', g.oppName); campo.appendChild(ay);
+  var ay = document.createElement('div'); ay.className = 'duelo-ayuda'; ay.textContent = t('game_lab_a', 'Desliza para moverte. Caza una medusa y le aparece a {n}').replace('{n}', g.oppName); campo.appendChild(ay);
   var hacia = function(dx, dy) { if (Math.max(Math.abs(dx), Math.abs(dy)) < 14) return false; s.G.y.q = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3); return true; };
   campo.style.touchAction = 'none';
   campo.ontouchstart = function(e) { var q = e.touches[0]; ini = [q.clientX, q.clientY]; };
@@ -124,30 +124,52 @@ function monta(g, campo) {
   g.quita = function() { vivo = false; window.removeEventListener('keydown', tecla); campo.ontouchstart = campo.ontouchmove = null; };
 }
 function desmonta(g) { if (g.quita) { g.quita(); g.quita = null; } }
+// Fondo del mar: yo soy el pulpito de Nexbeat; me persiguen medusas; se comen burbujas y la perla grande las deja aturdidas
 function _dibuja(g, c, w, h) {
-  var s = g.st, G = s.G, u = w / AN, x, y;
-  c.fillStyle = '#070b18'; c.fillRect(0, 0, w, h);
+  var s = g.st, G = s.G, u = w / AN, x, y, tt = Date.now() / 1000;
+  var mar = c.createLinearGradient(0, 0, 0, h); mar.addColorStop(0, '#06303d'); mar.addColorStop(1, '#03131f'); c.fillStyle = mar; c.fillRect(0, 0, w, h);
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  // arrecife: rocas redondas unidas entre sí, no bloques
+  var roca = function(gr, col) {
+    c.strokeStyle = col; c.lineWidth = u * gr; c.beginPath();
+    for (y = 0; y < AL; y++) for (x = 0; x < AN; x++) if (PLANO[y][x] === '#') {
+      var cx = (x + .5) * u, cy = (y + .5) * u; c.moveTo(cx, cy); c.lineTo(cx + .01, cy);
+      if (PLANO[y][x + 1] === '#') { c.moveTo(cx, cy); c.lineTo(cx + u, cy); }
+      if (y + 1 < AL && PLANO[y + 1][x] === '#') { c.moveTo(cx, cy); c.lineTo(cx, cy + u); }
+    }
+    c.stroke();
+  };
+  roca(.66, '#2f8f83'); roca(.5, '#0f4f52');
   for (y = 0; y < AL; y++) for (x = 0; x < AN; x++) {
-    var m = PLANO[y][x];
-    if (m === '#') { c.fillStyle = '#17306b'; c.fillRect(x * u + 1, y * u + 1, u - 2, u - 2); }
-    else if (m === '=') { c.fillStyle = 'rgba(168,85,247,.18)'; c.fillRect(x * u, y * u, u, u); }
-    if (G.celdas[y][x]) { c.fillStyle = G.celdas[y][x] === 2 ? '#fbbf24' : '#e2e8f0'; c.beginPath(); c.arc((x + .5) * u, (y + .5) * u, G.celdas[y][x] === 2 ? u * .3 : u * .1, 0, 7); c.fill(); }
+    var ce = G.celdas[y][x]; if (!ce) continue;
+    var px = (x + .5) * u, py = (y + .5) * u + Math.sin(tt * 2 + x + y) * u * .05;
+    if (ce === 2) { var pe = c.createRadialGradient(px - u * .1, py - u * .1, u * .04, px, py, u * .32); pe.addColorStop(0, '#fff'); pe.addColorStop(1, '#ff9ecb'); c.fillStyle = pe; c.beginPath(); c.arc(px, py, u * (.28 + .04 * Math.sin(tt * 4)), 0, 7); c.fill(); }
+    else { c.strokeStyle = 'rgba(165,243,252,.85)'; c.lineWidth = 1.3; c.beginPath(); c.arc(px, py, u * .11, 0, 7); c.stroke(); }
   }
   var en = function(o) { var k = Math.min(1, Math.max(0, o.k)); return [(o.px + (o.x - o.px) * k + .5) * u, (o.py + (o.y - o.py) * k + .5) * u]; };
+  // hilos que ondean: los de la medusa (finos) y los brazos del pulpito (gordos)
+  var hilos = function(cx, cy, n, ancho, largo, gordo) {
+    c.lineWidth = gordo;
+    for (var i = 0; i < n; i++) { var hx = cx + (i / (n - 1) - .5) * ancho, on = Math.sin(tt * 7 + i * 1.7) * u * .09; c.beginPath(); c.moveTo(hx, cy); c.quadraticCurveTo(hx + on, cy + largo * .5, hx - on, cy + largo); c.stroke(); }
+  };
   G.fan.forEach(function(f) {
-    var q = en(f), r = u * .42; c.fillStyle = f.asusta ? (G.susto < 1600 && Math.floor(G.susto / 200) % 2 ? '#fff' : '#3b5bff') : COL[f.col];
-    c.beginPath(); c.arc(q[0], q[1], r, Math.PI, 0); c.lineTo(q[0] + r, q[1] + r); c.lineTo(q[0] + r / 2, q[1] + r * .7); c.lineTo(q[0], q[1] + r); c.lineTo(q[0] - r / 2, q[1] + r * .7); c.lineTo(q[0] - r, q[1] + r); c.fill();
-    c.fillStyle = '#fff'; [-.38, .38].forEach(function(o) { c.beginPath(); c.arc(q[0] + o * r, q[1] - r * .1, r * .24, 0, 7); c.fill(); });
+    var q = en(f), r = u * .4, col = f.asusta ? (G.susto < 1600 && Math.floor(G.susto / 200) % 2 ? '#ffffff' : '#64748b') : COL[f.col], la = 1 + Math.sin(tt * 6 + f.col) * .08;
+    c.strokeStyle = col; c.globalAlpha = .8; hilos(q[0], q[1], 5, r * 1.4, r * 1.05, 1.6); c.globalAlpha = .92;
+    c.fillStyle = col; c.beginPath(); c.ellipse(q[0], q[1], r * la, r * .95, 0, Math.PI, 0); c.quadraticCurveTo(q[0], q[1] + r * .35, q[0] - r * la, q[1]); c.fill();
+    c.globalAlpha = .45; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(q[0] - r * .3, q[1] - r * .5, r * .26, r * .16, -.5, 0, 7); c.fill(); c.globalAlpha = 1;
   });
-  // yo: un círculo con el degradado de Nexbeat y dos ojos hacia donde voy
-  var p = en(G.y), R = u * .44, gr = c.createLinearGradient(p[0] - R, p[1] - R, p[0] + R, p[1] + R); gr.addColorStop(0, '#00c8ff'); gr.addColorStop(1, '#a855f7');
-  c.fillStyle = gr; c.beginPath(); c.arc(p[0], p[1], R, 0, 7); c.fill();
-  var d = G.y.d >= 0 ? DIR[G.y.d] : [0, 0]; c.fillStyle = '#fff';
-  [-.32, .32].forEach(function(o) { c.beginPath(); c.arc(p[0] + o * R + d[0] * R * .25, p[1] - R * .1 + d[1] * R * .25, R * .2, 0, 7); c.fill(); });
+  var p = en(G.y), R = u * .4, gr = c.createLinearGradient(p[0] - R, p[1] - R, p[0] + R, p[1] + R); gr.addColorStop(0, '#00c8ff'); gr.addColorStop(1, '#a855f7');
+  c.strokeStyle = gr; hilos(p[0], p[1] + R * .25, 4, R * 1.5, R * .85, u * .15);
+  c.fillStyle = gr; c.beginPath(); c.ellipse(p[0], p[1] - R * .15, R * .95, R * .9, 0, 0, 7); c.fill();
+  var d = G.y.d >= 0 ? DIR[G.y.d] : [0, 0];
+  [-.36, .36].forEach(function(o) {
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(p[0] + o * R, p[1] - R * .2, R * .27, 0, 7); c.fill();
+    c.fillStyle = '#0b1020'; c.beginPath(); c.arc(p[0] + o * R + d[0] * R * .1, p[1] - R * .2 + d[1] * R * .1, R * .14, 0, 7); c.fill();
+  });
   if (s.yo) { c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '600 18px sans-serif'; c.fillText(t('chat_ttt_lost', 'perdiste'), w / 2, h / 2); }
 }
-var J = { id: 'lab', emoji: '👻', nombre: function() { return t('game_lab_t', 'Laberinto versus'); }, arranca: arranca, llega: llega, monta: monta, desmonta: desmonta,
-  marcador: function(g) { var G = g.st.G; return G ? '♥'.repeat(Math.max(0, G.vidas)) + ' · ★ ' + G.puntos + ' · 👻 ' + g.st.mandados + '/' + g.st.recibidos : ''; } };
+var J = { id: 'lab', emoji: '🐙', nombre: function() { return t('game_lab_t', 'Laberinto versus'); }, arranca: arranca, llega: llega, monta: monta, desmonta: desmonta,
+  marcador: function(g) { var G = g.st.G; return G ? '♥'.repeat(Math.max(0, G.vidas)) + ' · ★ ' + G.puntos + ' · ↑' + g.st.mandados + ' ↓' + g.st.recibidos : ''; } };
 export function openLaberinto(cid) { return muestra(abreDuelo(J, cid)); }
 export function laberintoLlega(de, act) { dueloLlega(J, de, act); }
 try { if (typeof window !== 'undefined') window.__nexoLab = { pasa: pasa, plano: PLANO }; } catch (e) {} // pruebas

@@ -944,7 +944,7 @@ export default {
   game_ten_t: "Tenis",
   game_ten_a: "Geser untuk menggerakkan raket",
   game_lab_t: "Labirin versus",
-  game_lab_a: "Usap untuk bergerak. Makan hantu dan ia muncul di {n}",
+  game_lab_a: "Usap untuk bergerak. Tangkap ubur-ubur dan ia muncul di {n}",
   duelo_inv: "{n} menantangmu: {j}",
   duelo_acepta: "{n} menerima: {j}",
   duelo_espera: "Menunggu {n}…",

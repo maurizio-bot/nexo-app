@@ -944,7 +944,7 @@ export default {
   game_ten_t: "网球",
   game_ten_a: "拖动来移动球拍",
   game_lab_t: "迷宫对战",
-  game_lab_a: "滑动来移动。吃掉幽灵，它就会出现在{n}那边",
+  game_lab_a: "滑动来移动。抓住水母，它就会出现在{n}那边",
   duelo_inv: "{n}向你挑战：{j}",
   duelo_acepta: "{n}接受了：{j}",
   duelo_espera: "正在等待{n}…",

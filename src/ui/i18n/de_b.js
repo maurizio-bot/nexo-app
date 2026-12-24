@@ -944,7 +944,7 @@ export default {
   game_ten_t: "Tennis",
   game_ten_a: "Ziehen, um den Schläger zu bewegen",
   game_lab_t: "Labyrinth Versus",
-  game_lab_a: "Wische, um dich zu bewegen. Friss einen Geist und er erscheint bei {n}",
+  game_lab_a: "Wische, um dich zu bewegen. Fang eine Qualle und sie erscheint bei {n}",
   duelo_inv: "{n} fordert dich heraus: {j}",
   duelo_acepta: "{n} hat angenommen: {j}",
   duelo_espera: "Warten auf {n}…",

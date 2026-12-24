@@ -944,7 +944,7 @@ export default {
   game_ten_t: "テニス",
   game_ten_a: "ドラッグでラケットを動かす",
   game_lab_t: "迷路対戦",
-  game_lab_a: "スワイプで移動。ゴーストを食べると{n}の画面に現れます",
+  game_lab_a: "スワイプで移動。クラゲを捕まえると{n}の画面に現れます",
   duelo_inv: "{n}からの挑戦：{j}",
   duelo_acepta: "{n}が受けました：{j}",
   duelo_espera: "{n}を待っています…",

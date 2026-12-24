@@ -944,7 +944,7 @@ export default {
   game_ten_t: "테니스",
   game_ten_a: "드래그해서 라켓을 움직이세요",
   game_lab_t: "미로 대전",
-  game_lab_a: "밀어서 이동하세요. 유령을 먹으면 {n}에게 나타나요",
+  game_lab_a: "밀어서 이동하세요. 해파리를 잡으면 {n}에게 나타나요",
   duelo_inv: "{n}님의 도전: {j}",
   duelo_acepta: "{n}님이 수락함: {j}",
   duelo_espera: "{n}님을 기다리는 중…",

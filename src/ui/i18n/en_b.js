@@ -943,7 +943,7 @@ export default {
   game_ten_t: "Tennis",
   game_ten_a: "Drag to move your racket",
   game_lab_t: "Maze versus",
-  game_lab_a: "Swipe to move. Eat a ghost and it shows up for {n}",
+  game_lab_a: "Swipe to move. Catch a jellyfish and it shows up for {n}",
   duelo_inv: "{n} challenges you: {j}",
   duelo_acepta: "{n} accepted: {j}",
   duelo_espera: "Waiting for {n}…",

@@ -944,7 +944,7 @@ export default {
   game_ten_t: "تنس",
   game_ten_a: "اسحب لتحريك المضرب",
   game_lab_t: "متاهة ضد",
-  game_lab_a: "مرّر للتحرك. كُل شبحًا فيظهر عند {n}",
+  game_lab_a: "مرّر للتحرك. اصطد قنديل بحر فيظهر عند {n}",
   duelo_inv: "{n} يتحداك: {j}",
   duelo_acepta: "{n} قبِل: {j}",
   duelo_espera: "في انتظار {n}…",

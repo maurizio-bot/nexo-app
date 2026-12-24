@@ -944,7 +944,7 @@ export default {
   game_ten_t: "Quần vợt",
   game_ten_a: "Kéo để di chuyển vợt",
   game_lab_t: "Mê cung đối kháng",
-  game_lab_a: "Vuốt để di chuyển. Ăn một con ma và nó sẽ hiện ra ở chỗ {n}",
+  game_lab_a: "Vuốt để di chuyển. Bắt một con sứa và nó sẽ hiện ra ở chỗ {n}",
   duelo_inv: "{n} thách đấu bạn: {j}",
   duelo_acepta: "{n} đã nhận lời: {j}",
   duelo_espera: "Đang chờ {n}…",

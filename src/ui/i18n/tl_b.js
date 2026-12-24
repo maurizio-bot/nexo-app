@@ -944,7 +944,7 @@ export default {
   game_ten_t: "Tennis",
   game_ten_a: "I-drag para igalaw ang raketa",
   game_lab_t: "Maze versus",
-  game_lab_a: "Mag-swipe para gumalaw. Kainin ang multo at lilitaw ito kay {n}",
+  game_lab_a: "Mag-swipe para gumalaw. Hulihin ang dikya at lilitaw ito kay {n}",
   duelo_inv: "Hinahamon ka ni {n}: {j}",
   duelo_acepta: "Tinanggap ni {n}: {j}",
   duelo_espera: "Hinihintay si {n}…",

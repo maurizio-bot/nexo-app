@@ -944,7 +944,7 @@ export default {
   game_ten_t: "Tenis",
   game_ten_a: "Raketi oynatmak için sürükle",
   game_lab_t: "Labirent düello",
-  game_lab_a: "Hareket için kaydır. Bir hayalet ye, {n} karşısında belirsin",
+  game_lab_a: "Hareket için kaydır. Bir denizanası yakala, {n} karşısında belirsin",
   duelo_inv: "{n} sana meydan okuyor: {j}",
   duelo_acepta: "{n} kabul etti: {j}",
   duelo_espera: "{n} bekleniyor…",

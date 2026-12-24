@@ -944,7 +944,7 @@ export default {
   game_ten_t: "Tennis",
   game_ten_a: "Trascina per muovere la racchetta",
   game_lab_t: "Labirinto versus",
-  game_lab_a: "Scorri per muoverti. Mangia un fantasma e apparirà a {n}",
+  game_lab_a: "Scorri per muoverti. Cattura una medusa e apparirà a {n}",
   duelo_inv: "{n} ti sfida: {j}",
   duelo_acepta: "{n} ha accettato: {j}",
   duelo_espera: "In attesa di {n}…",

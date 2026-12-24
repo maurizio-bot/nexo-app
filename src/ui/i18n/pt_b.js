@@ -944,7 +944,7 @@ export default {
   game_ten_t: "Tênis",
   game_ten_a: "Arraste para mover a raquete",
   game_lab_t: "Labirinto versus",
-  game_lab_a: "Deslize para se mover. Coma um fantasma e ele aparece para {n}",
+  game_lab_a: "Deslize para se mover. Cace uma água-viva e ela aparece para {n}",
   duelo_inv: "{n} desafia você: {j}",
   duelo_acepta: "{n} aceitou: {j}",
   duelo_espera: "Esperando {n}…",
