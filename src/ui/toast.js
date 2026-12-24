@@ -3,13 +3,14 @@
 
 // F-144 (dueño 24-12: «el usuario necesita tiempo para leer»): lo menos que dura cualquier letrero corto
 export var LETRERO_MS = 7000;
-var LETREROS = '#perm-error-toast, .nx-aviso, #nexo-call-aviso, #nexo-est-toast, #nx-pri-toast';
+var _puesto = null; // el que se ve ahora
 // Pone un letrero corto: quita el que hubiera (de cualquier tipo: no se enciman), dura ms (LETRERO_MS como mínimo) y se quita al tocarlo.
 // fin = cómo se quita al acabarse el tiempo (si no, sin más)
 export function ponLetrero(el, ms, fin) {
-  Array.prototype.forEach.call(document.querySelectorAll(LETREROS), function(x) { x.remove(); });
+  if (_puesto && _puesto.parentNode) _puesto.remove();
+  _puesto = el;
   el.style.pointerEvents = 'auto';
-  el.addEventListener('click', function() { el.remove(); });
+  el.onclick = function() { el.remove(); };
   (document.body || document.documentElement).appendChild(el);
   setTimeout(function() { if (el.parentNode) { if (fin) fin(); else el.remove(); } }, Math.max(LETRERO_MS, ms || 0));
 }
