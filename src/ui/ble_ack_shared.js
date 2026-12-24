@@ -301,6 +301,22 @@ function _chunkCheck(o) {
   for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36);
 }
+// F-149: `k` no cubre el resto de la cabecera del primer trozo (opciones, sellos, nombre): un pedazo perdido ahí pasaba y la foto llegaba como «ver
+// una vez». `kc` suma todos sus campos menos los que ya van en `k` y los que cambian al volver a partirlo. Quien no lo manda, como siempre.
+// Gemelo exacto: TrozosBt.sumaCab
+var KC_NO = ['k', 'kc', 'i', 'n', 'd', 'a', 'hp', 'ro', 'ra'];
+function _headCheck(o) {
+  var s = Object.keys(o).filter(function(k) { return o[k] !== undefined && KC_NO.indexOf(k) < 0; }).sort().map(function(k) {
+    var v = o[k];
+    return k + '=' + (typeof v === 'string' ? 's' + v.length + ':' + v : typeof v === 'boolean' || Number.isSafeInteger(v) ? 'v' + v : 'o');
+  }).join('|'), h = 0x811c9dc5;
+  for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
+// ¿Llegó dañado este trozo?
+function _chunkBad(o) {
+  return (o.k !== undefined && o.k !== _chunkCheck(o)) || (o.i === 0 && o.kc !== undefined && o.kc !== _headCheck(o));
+}
 function _normId(id) {
   return (id || '').toString().toLowerCase().trim();
 }
@@ -398,4 +414,4 @@ export function _notaCamb(ack, o) {
   } catch (e) {}
 }
 
-export { _grandeCorteTor, _netArchivo, _torDirecto, _umbralGrandeNet, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torEsperaMs, PROTOCOL_VERSION, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, CHAT_PACING_DELAY_MS, FILE_CHUNK_SIZE, SMALL_MTU_MIN_CHUNK, FILE_WINDOW_SIZE, ACK_EVERY, ACK_DEBOUNCE_MS, NACK_INTERVAL_MS, FILE_WINDOW_TIMEOUT_MS, FILE_PACING_DELAY_MS, MAX_WINDOW_RETRIES, BRIDGE_STALL_RETRIES, FENIX_SILENT_RETRIES, BT_RECHUNK_WRITES, BRIDGE_STALL_MS, XFER_STUCK_MS, INTERACTIVE_MAX_CHARS, BULK_YIELD_STEP_MS, BULK_YIELD_MAX_MS, BULK_PRIO, _isBulkFileData, BUSY_MAX_WAITS, _isFenixTx, _noResumeTx, NET_FILE_AUTORETRY_BUDGET_MS, LONG_TEXT_TINY_BLE, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _isStatusTx, RESUME_FAIL_BASE_MS, RESUME_FAIL_MAX_MS, RESUME_SCAN_GAP_MS, MAX_RESUME_CONCURRENT, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, LAN_PSEUDO_MTU, _isNetDevice, NET_FILE_CHUNK, NET_TOR_PREFER_BYTES, NET_TOR_PREFER_CHUNKS, TEXT_BUSY_GRACE_MS, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, PEER_SAFE_MAX_MS, NET_CHAT_CHUNK, NET_TEXT_ONE, PTR_ONE_MAX, _isLanDevice, UPGRADE_MIN_LEFT, UPGRADE_MEASURE_MS, UPGRADE_NET_RATE, UPGRADE_COOLDOWN_MS, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, ASSEMBLY_TIMEOUT_MS, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _bigxBlk, _bigxMinChars, _bigxMinChunks, COMPLETED_TTL_MS, GLOBAL_TIMEOUT_MS, FILE_GLOBAL_TIMEOUT_MS, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, SHORT_MSG_BACKOFF_DELAYS, _normMac, _B64_RE, _binOk, _b64BodyStart, _newMsgId, _chunkCheck, _normId, _ackRe, _ctEq, _nxOf, _maxSeqFromPeer, _compressRanges, _decompressRanges };
+export { _grandeCorteTor, _netArchivo, _torDirecto, _umbralGrandeNet, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torEsperaMs, PROTOCOL_VERSION, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, CHAT_PACING_DELAY_MS, FILE_CHUNK_SIZE, SMALL_MTU_MIN_CHUNK, FILE_WINDOW_SIZE, ACK_EVERY, ACK_DEBOUNCE_MS, NACK_INTERVAL_MS, FILE_WINDOW_TIMEOUT_MS, FILE_PACING_DELAY_MS, MAX_WINDOW_RETRIES, BRIDGE_STALL_RETRIES, FENIX_SILENT_RETRIES, BT_RECHUNK_WRITES, BRIDGE_STALL_MS, XFER_STUCK_MS, INTERACTIVE_MAX_CHARS, BULK_YIELD_STEP_MS, BULK_YIELD_MAX_MS, BULK_PRIO, _isBulkFileData, BUSY_MAX_WAITS, _isFenixTx, _noResumeTx, NET_FILE_AUTORETRY_BUDGET_MS, LONG_TEXT_TINY_BLE, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _isStatusTx, RESUME_FAIL_BASE_MS, RESUME_FAIL_MAX_MS, RESUME_SCAN_GAP_MS, MAX_RESUME_CONCURRENT, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, LAN_PSEUDO_MTU, _isNetDevice, NET_FILE_CHUNK, NET_TOR_PREFER_BYTES, NET_TOR_PREFER_CHUNKS, TEXT_BUSY_GRACE_MS, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, PEER_SAFE_MAX_MS, NET_CHAT_CHUNK, NET_TEXT_ONE, PTR_ONE_MAX, _isLanDevice, UPGRADE_MIN_LEFT, UPGRADE_MEASURE_MS, UPGRADE_NET_RATE, UPGRADE_COOLDOWN_MS, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, ASSEMBLY_TIMEOUT_MS, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _bigxBlk, _bigxMinChars, _bigxMinChunks, COMPLETED_TTL_MS, GLOBAL_TIMEOUT_MS, FILE_GLOBAL_TIMEOUT_MS, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, SHORT_MSG_BACKOFF_DELAYS, _normMac, _B64_RE, _binOk, _b64BodyStart, _newMsgId, _chunkCheck, _headCheck, _chunkBad, _normId, _ackRe, _ctEq, _nxOf, _maxSeqFromPeer, _compressRanges, _decompressRanges };

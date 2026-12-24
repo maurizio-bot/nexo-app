@@ -39,7 +39,9 @@ class TrozosSalida(private val link: OutboxBle.Link, private val now: () -> Long
         var hay = BitSet(); var at = LongArray(0); var visto = false; var avanceAt = 0L
         fun parte(t: Int) { tam = t; n = (d.length + t - 1) / t; hay = BitSet(n) }
         fun trozo(i: Int): String {
-            val o = if (i == 0) JSONObject(h.toString()) else JSONObject().put("v", h.optInt("v", 2)).put("t", h.optString("t")).put("m", id)
+            val o = JSONObject().put("v", h.optInt("v", 2))
+            if (i == 0) { o.put("kc", ""); for (k in h.keys()) if (k != "v" && k != "kc") o.put(k, h.get(k)); o.put("kc", TrozosBt.sumaCab(o)) } // delante (F-149)
+            else o.put("t", h.optString("t")).put("m", id)
             // otro tamaño de trozo = otro intento: el que recibe no mezcla los de uno y otro
             o.put("i", i).put("n", n).put("d", d.substring(i * tam, minOf(d.length, (i + 1) * tam))).put("a", h.optString("a") + "n" + tam.toString(36))
             return o.put("k", TrozosBt.suma(o)).toString()
