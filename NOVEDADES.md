@@ -42,7 +42,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK de junta-s13 (rev/a9780c9: D-1, D-2 y D-5; 24-12-2026)
+### APK 3818 (24-12-2026)
 
 <es-419>
 - En un grupo, escribe @ para mencionar a alguien: su nombre sale resaltado y le avisa aunque tenga el grupo silenciado (se puede apagar).
