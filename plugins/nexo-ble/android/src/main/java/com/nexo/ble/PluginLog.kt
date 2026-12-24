@@ -137,6 +137,17 @@ internal fun NexoBlePlugin.getPowerStatusImpl(call: PluginCall) {
                 if (lv != null) out.put("cell", lv)
             }
         } catch (e: Throwable) {}
+        // F-102: 2G/3G/4G/5G (solo con datos móviles) y la gama del teléfono, sin permisos nuevos
+        try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            @Suppress("DEPRECATION") val ni = cm.activeNetworkInfo
+            @Suppress("DEPRECATION") if (ni != null && ni.type == android.net.ConnectivityManager.TYPE_MOBILE) { val g = TelInfo.gen(ni.subtype); if (g.isNotEmpty()) out.put("gen", g) }
+        } catch (e: Throwable) {}
+        try {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val mi = ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
+            out.put("gama", TelInfo.gama(am.isLowRamDevice, mi.totalMem)).put("ram", mi.totalMem).put("cpu", Runtime.getRuntime().availableProcessors())
+        } catch (e: Throwable) {}
         // 3120: bytes que NEXO recibió y mandó desde que se encendió el teléfono (cuenta de Android de la propia app; el JS
         // resta entre muestras para los datos del día). -1 = el teléfono no lo da.
         try {

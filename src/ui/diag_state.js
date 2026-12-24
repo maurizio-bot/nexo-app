@@ -215,10 +215,17 @@ function _tz() {
 
 export function _signalTxt(pw) {
   var x = [];
+  if (pw && pw.net === 'datos móviles' && pw.gen) x.push(String(pw.gen)); // F-102: 2G/3G/4G/5G
   if (pw && pw.net === 'Wi-Fi' && typeof pw.sig === 'number' && pw.sig < 0 && pw.sig > -127) x.push('señal ' + pw.sig + ' dBm' + (pw.sig >= -60 ? ' buena' : pw.sig >= -72 ? ' regular' : ' DÉBIL'));
   if (pw && pw.net === 'datos móviles' && typeof pw.cell === 'number' && pw.cell >= 0 && pw.cell <= 4) x.push('señal ' + pw.cell + '/4' + (pw.cell <= 1 ? ' DÉBIL' : ''));
   if (pw && typeof pw.down === 'number' && pw.down > 0) x.push('≈' + (pw.down >= 1000 ? Math.round(pw.down / 100) / 10 + ' Mbps' : pw.down + ' kbps') + ' de bajada' + (typeof pw.up === 'number' && pw.up > 0 ? ', ' + (pw.up >= 1000 ? Math.round(pw.up / 100) / 10 + ' Mbps' : pw.up + ' kbps') + ' de subida' : ''));
   return x.length ? ' (' + x.join(', ') + ')' : '';
+}
+
+// F-102: gama del teléfono, con la memoria y los núcleos que ve Android
+export function _gamaTxt(pw) {
+  if (!pw || !pw.gama) return '';
+  return 'gama ' + pw.gama + ' (memoria ' + (Math.round(pw.ram / 1e8) / 10).toFixed(1).replace('.', ',') + ' GB, ' + pw.cpu + ' núcleos)'; // i18n-ok: texto del diagnóstico
 }
 
 function _phoneLine(bi) {
@@ -235,6 +242,7 @@ function _phoneLine(bi) {
     if (_power.ignoringOpt === false) parts.push('optimización de batería ACTIVA para NEXO'); // i18n-ok: texto del diagnóstico
     // 29-11 (dueño: diagnóstico completo, «tipo de red e intensidad de señal»): Wi-Fi en dBm, datos en barras 0–4, y lo que Android estima de bajada/subida
     if (_power.net) parts.push('red ' + _power.net + _signalTxt(_power));
+    if (_gamaTxt(_power)) parts.push(_gamaTxt(_power));
     if (_power.hotspot) parts.push('comparte datos (punto de acceso)');
   }
   var net = bi && bi.net;
