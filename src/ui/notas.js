@@ -19,7 +19,7 @@ export function notasNombre() { return t('notas_t', 'Notas para ti'); }
 export function notasFila() {
   return _ult ? { nexoId: _myNexoId(), name: notasNombre(), lastMessage: _ult.txt, lastMessageAt: _ult.at, addedAt: 0, unreadCount: 0, isNotas: true } : null;
 }
-export function notasAvatar(el) { el.textContent = ''; el.style.backgroundImage = ''; el.innerHTML = ICONO; }
+export function notasAvatar(el) { el.textContent = ''; el.removeAttribute('data-ini'); el.style.backgroundImage = ''; el.innerHTML = ICONO; }
 
 function _repinta() { var bi = window.bleInterface; if (bi && typeof bi.renderContactsList === 'function') bi.renderContactsList(); }
 export function notasAnota(txt, at) { _ult = { at: at || Date.now(), txt: String(txt || '') }; _repinta(); }
