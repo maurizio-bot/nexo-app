@@ -1,10 +1,11 @@
 /**
  * pqr_envia.js — SEG-PQ1: lleva los paquetes de la renovación poscuántica (e2e_ratchet.js, evento nexo:e2e:pqr) como una acción oculta
- * del chat. El cifrado decide cuándo y por qué sesión; aquí solo se decide si conviene mandarlo AHORA: la oferta (~2,3 KB) sale por
- * Wi-Fi o internet, y por Bluetooth solo si lleva 7 días sin otra renovación. Si no sale, el cifrado la vuelve a pedir en una hora.
+ * del chat. El cifrado decide cuándo y por qué sesión; aquí solo se decide si conviene mandarlo AHORA: la oferta (~2,5 KB) sale por
+ * Wi-Fi o internet, y por Bluetooth solo si lleva 7 días sin otra renovación. NO se guarda en el chat ni la reenvía la app: si no sale o se
+ * pierde, el cifrado la vuelve a pedir (la oferta, cada hora; la respuesta, al repetirse la oferta; «lo entiendo», cada día).
  */
 import { _getBLEContacts, _normId } from './ble_helpers.js';
-import { _sendTextTo } from './send.js';
+import { rndId } from '../core/rnd_id.js';
 import { ratchetPqrInfo } from '../vault/e2e_ratchet.js';
 
 var SOLO_BT_MS = 7 * 86400000;
@@ -15,14 +16,17 @@ function _esContacto(nx) {
 }
 function _caminoAncho(nx) {
   var bi = window.bleInterface;
-  try { return !!(bi && ((bi.lan && bi.lan.canReach(nx)) || (bi.net && bi.net.canReach(nx)))); } catch (e) { return false; }
+  try { return !!(bi && ((bi.lan && bi.lan.canReach(nx)) || (bi.net && bi.net.canReach(nx) && !bi._bleReadyFor(nx)))); } catch (e) { return false; }
 }
 function _alPedir(e) {
   var d = (e && e.detail) || {}, nx = _normId(d.nexoId), m = d.msg;
   if (!m || !/^nx[0-9a-z]{8}$/.test(nx) || !_esContacto(nx)) return;
   if (m.s === 1 && !_caminoAncho(nx) && Date.now() - (Number(d.desde) || 0) < SOLO_BT_MS) return;
-  var id = _sendTextTo(nx, JSON.stringify(m), '', true);
-  if (m.s) console.log('[E2E] Renovación poscuántica con ' + nx + ': ' + ['', 'oferta', 'respuesta', 'hecha'][m.s] + (m.e ? ' de la época ' + m.e : '') + (id ? '' : ' (no salió)')); // i18n-ok (diagnóstico)
+  var bi = window.bleInterface; if (!bi || typeof bi.sendChatMessage !== 'function') return;
+  var mid = 'msg' + Date.now() + rndId(9), que = 'Renovación poscuántica con ' + nx + ': ' + ['«lo entiendo»', 'oferta', 'respuesta', 'hecha'][m.s] + (m.e ? ' de la época ' + m.e : ''); // i18n-ok (diagnóstico)
+  bi._quietOut = bi._quietOut || new Set(); bi._quietOut.add(mid);
+  console.log('[E2E] ' + que);
+  bi.sendChatMessage(nx, JSON.stringify(m), mid).catch(function(e) { console.log('[E2E] ' + que + ': no salió (' + ((e && (e.code || e.message)) || '?') + ')'); });
 }
 // Para el diagnóstico: época y hace cuánto (sin claves)
 export function pqrLinea(nx) {

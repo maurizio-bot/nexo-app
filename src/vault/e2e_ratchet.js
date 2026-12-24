@@ -516,7 +516,7 @@ async function _skip(s, until) {
 
 // ---------- renovación poscuántica (SEG-PQ1) ----------
 // s.q = { di, e, at (oferta), f (última época hecha), n, av, sem | m, h | S }. Ofrece solo quien abrió la sesión (id «i…»); el otro («r…») contesta.
-//   0 «lo entiendo» (r → i, una vez por sesión: quien tiene una versión anterior nunca recibe una oferta ni una cabecera con época)
+//   0 «lo entiendo» (r → i, una vez al día hasta la primera oferta: quien tiene una versión anterior nunca recibe una oferta ni una cabecera con época)
 //   1 oferta { e, ek }: quien ofrece guarda solo la semilla · 2 respuesta { e, ct, ok }: quien contesta guarda S (y la moneda m, para
 //   repetir la MISMA respuesta si la misma oferta llega otra vez) · 3 aviso vacío: que el otro dé el paso ya y borre S.
 // Quien ofreció mezcla S en su siguiente paso de ENVÍO y pone la época en la cabecera de toda esa cadena; el otro, al recibirla. S,
@@ -571,7 +571,7 @@ function _pqrToca(s) {
   var q = s.q || (s.q = {});
   if (s.retired || s.stale || !s.cks) return null;
   if (!_abrio(s)) {
-    if (q.di || !_pasado(q.av, 60000)) return null;
+    if (q.e || !_pasado(q.av, q.di ? PQR_MS : PQR_REPITE_MS)) return null; // sin ofertas, cada día: quien abrió pudo actualizarse después de oírlo
     q.av = Date.now(); return { s: 0 };
   }
   if (!q.di || q.S) return null; // S en mano: entra en el próximo paso, no se ofrece otra
@@ -581,6 +581,8 @@ function _pqrToca(s) {
   q.av = Date.now();
   return { s: 1, e: q.e, ek: _b64(ml_kem768.keygen(_unb64(q.sem)).publicKey) };
 }
+// Sesión retirada: ya no se renueva; fuera semilla y moneda (el secreto de quien contestó, no: puede venir una cadena que lo lleva)
+function _pqrFuera(s) { var q = s.q; if (q) { delete q.sem; delete q.m; if (_abrio(s)) delete q.S; } }
 // Después de guardar: la app lo manda oculto y por ESA sesión (k)
 function _pqrEvento(nx, s, l) {
   l.forEach(function(x) {
@@ -746,7 +748,7 @@ function _retire(nx, sid, why) {
   if (s.retired) { if (now - (_nudgeAt[nx] || 0) > 60000) { _nudgeAt[nx] = now; _resyncEvent(nx, { why: 'recordatorio' }); } return false; }
   if (now - (_rekeyAt[nx] || 0) < REKEY_EVERY_MS) return false;
   var lastOk = 0;
-  list.forEach(function(x) { if (x.rik === s.rik) { lastOk = Math.max(lastOk, Number(x.rxAt) || 0); if (!x.retired) x.retired = now; } });
+  list.forEach(function(x) { if (x.rik === s.rik) { lastOk = Math.max(lastOk, Number(x.rxAt) || 0); if (!x.retired) x.retired = now; _pqrFuera(x); } });
   _rekeyAt[nx] = _nudgeAt[nx] = now;
   console.warn('[E2E] Desfase de cifrado con ' + nx + ': ' + why + '. Se abre una sesión nueva con él (lo suyo vuelve a llegar cuando la lea)');
   _resyncEvent(nx, { since: lastOk, why: 'desfase' });
@@ -771,7 +773,7 @@ async function _selfRollback() {
   var nxs = [];
   Object.keys(_store.sessions || {}).forEach(function(nx) {
     var peer = _store.peers && _store.peers[nx], any = false;
-    (_store.sessions[nx] || []).forEach(function(x) { if (peer && x.rik === peer.ik && !x.retired) { x.retired = now; any = true; } });
+    (_store.sessions[nx] || []).forEach(function(x) { if (peer && x.rik === peer.ik && !x.retired) { x.retired = now; _pqrFuera(x); any = true; } });
     if (any) { nxs.push(nx); _rekeyAt[nx] = _nudgeAt[nx] = now; }
   });
   _rollback = { lost: Number(hw.sv) - sv, since: Number(hw.at) || 0, at: now, nxs: nxs };

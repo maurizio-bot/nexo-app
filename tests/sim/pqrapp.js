@@ -93,10 +93,11 @@ const has = async (p, cid, txt) => (await msgsOf(p, cid)).some((m) => !m.hidden 
   r.T = []; for (const [de, t] of T) r.T.push(await copias(A, idB, t), await copias(B, idA, t));
   r.T_visibles = [(await msgsOf(A, idB)).filter((m) => !m.hidden).length, (await msgsOf(B, idA)).filter((m) => !m.hidden).length];
   r.T_pqr_a_la_vista = (await msgsOf(A, idB)).concat(await msgsOf(B, idA)).filter((m) => !m.hidden && /"act":"pqr"/.test(String(m.content))).length;
+  r.T_guardados = (await msgsOf(A, idB)).concat(await msgsOf(B, idA)).filter((m) => m._own && /"act":"pqr"/.test(String(m.content))).length; // lo mío no se queda en el chat (si no, se reenviaría y crecería)
   r.T_desatascos = visto(/Desatasco con|Desfase de cifrado|Renovación poscuántica no válida/);
   r.D_ok = r.D_s !== null; r.N_ok = r.N_ofertas === 0 && r.N_epoca === 0;
   r.E_ok = r.E_s !== null && r.E_e[0] >= 1 && r.E_e[0] === r.E_e[1] && !/sem|S|m\b|h/.test(r.E.join().replace(/av|at/g, '')) && r.E_log.every((n) => n >= 1);
-  r.T_ok = r.T.every((n) => n === 1) && r.T_visibles[0] === r.T_visibles[1] && !r.T_pqr_a_la_vista && !r.T_desatascos;
+  r.T_ok = r.T.every((n) => n === 1) && r.T_visibles[0] === r.T_visibles[1] && !r.T_pqr_a_la_vista && !r.T_guardados && !r.T_desatascos;
   r.resultado = r.D_ok && r.N_ok && r.E_ok && r.T_ok ? 'OK' : 'FALLO';
   console.log('PQRAPP ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_pqrapp.txt'), logs.join('\n'));

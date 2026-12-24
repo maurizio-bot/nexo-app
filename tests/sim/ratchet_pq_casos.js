@@ -90,6 +90,23 @@ module.exports = async (T) => {
     check('4 versión anterior ' + (viejo ? 'en quien contesta' : 'en quien abrió') + (T.ANTES ? ' (de verdad)' : '') + ': nada nuevo y todo sigue', !cuatro && !ofertas && !mal, 'cabeceras ' + cuatro + ', ofertas ' + ofertas + ', mal ' + mal);
   }
 
+  // 4c. Quien abrió la sesión se actualiza DESPUÉS de oír «lo entiendo»: la sesión que ya tenían también se renueva
+  {
+    let [A, B] = await pareja('VIEJOc', 'N'); const oye = async () => { for (const d of pide(B)) await enc(B, A, texto(d), 'n' + Math.random()); };
+    for (let i = 0; i < 4; i++) { await una(i % 2 ? B : A, i % 2 ? A : B, 'n', 'na' + i); await oye(); pide(A); } // se cifró y se mandó; el viejo no hizo nada
+    const callado = !(ses(A, B).q || {}).di; stores.O = stores.VIEJOc; A = Object.assign(await phone('O'), { nx: A.nx });
+    let veces = 0; for (let i = 0; i < 6; i++) { await una(i % 2 ? B : A, i % 2 ? A : B, 'n', 'nb' + i); veces += eventos.N.length; }
+    adelanta(DIA + 1); await charla(A, B, 4);
+    check('4c el que se actualiza después también renueva; el aviso no se repite en cada mensaje', callado && veces === 0 && (ses(A, B).q || {}).e >= 1 && ses(B, A).q.e === ses(A, B).q.e, JSON.stringify([callado, veces, ses(A, B).q]).slice(0, 160));
+  }
+
+  // 4d. Sesión retirada (desatasco): sin semilla ni moneda guardadas
+  {
+    const [A, B] = await pareja('P', 'Q'), of = await hastaOferta(A, B); await manda(A, B, of, 'q1'); pide(B);
+    const antes = !!ses(A, B).q.sem && !!ses(B, A).q.m; await A.run((m) => m.ratchetResync(B.nx, 'x')); await B.run((m) => m.ratchetResync(A.nx, 'x'));
+    check('4d al retirar la sesión se borran semilla y moneda', antes && !ses(A, B).q.sem && !ses(B, A).q.m);
+  }
+
   // 5. Sin respuesta: la misma como mucho cada hora; a las 24 h otra época con otra clave
   {
     const [A, B] = await pareja('J', 'K'), of = await hastaOferta(A, B);
