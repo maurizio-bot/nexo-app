@@ -252,7 +252,7 @@ class MsgNotifier(private val ctx: Context) {
 
     // 3008: dedupe = true en los avisos que da el NATIVO con la app cerrada (internet/Bluetooth): si el mensaje ya estaba en el
     // teléfono (SeenMsgs), es un reenvío de algo que ya llegó → sin aviso. Los que pide la app (notifyMessage) ya vienen filtrados.
-    fun message(chatId: String, name: String, msgId: String, text: String, dedupe: Boolean = false, from: String = ""): Int {
+    fun message(chatId: String, name: String, msgId: String, text: String, dedupe: Boolean = false, from: String = "", dudoso: Boolean = false): Int {
         if (dedupe && SeenMsgs.has(ctx, msgId, from)) { Log.i(TAG, "Sin aviso: el mensaje ya estaba en el teléfono (reenvío)"); return book.get(chatId)?.count ?: 0 }
         // SEG-M5b: con quien lo manda; un aviso de la app para un grupo no lo trae (la app ya lo anotó: markMsgsSeen)
         val de = from.ifEmpty { if (chatId == "nexo_jump") "" else chatId }
@@ -266,7 +266,7 @@ class MsgNotifier(private val ctx: Context) {
             if (book.refreshText(chatId, msgId, text)) post(chatId.lowercase(), alert = false)
             return book.get(chatId)?.count ?: 0
         }
-        val suena = chatId != "nexo_jump" || SobreOculto.avisos.pasa(msgId) // sin saber de quién es: no suena una y otra vez
+        val suena = (chatId != "nexo_jump" && !dudoso) || SobreOculto.avisos.pasa(if (de.isEmpty()) msgId else "$de|$msgId") // sin saber de quién es: no suena una y otra vez
         post(chatId.lowercase(), alert = suena, callado = !suena)
         return book.get(chatId)?.count ?: 0
     }

@@ -206,7 +206,7 @@ export const BLE_SEND_METHODS = {
     var self = this, nx = _normId(to), me = _normId(self.localNexoId);
     if (!msgId || !/^nx[0-9a-z]{8}$/.test(nx) || !/^nx[0-9a-z]{8}$/.test(me)) return Promise.resolve('');
     var cache = self._sealCache || (self._sealCache = new Map());
-    var c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    var c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }) || self.miembroDe(nx); // (a un miembro de un grupo que no es contacto, también: su teléfono comprueba lo del grupo)
     if (!c || !c.publicKey) return Promise.resolve(''); // 5A: con la clave aceptada
     // El sello guardado es de esa clave: borrado el contacto (o con otra clave) no vale. Antes seguía saliendo, el segundo ya no se podía hacer y el
     // mensaje quedaba a medias para siempre: frenaba la bandeja de salida entera
@@ -226,7 +226,7 @@ export const BLE_SEND_METHODS = {
     return self._pairSeal(msgId, to).then(function(sl) {
       if (!sl) return o;
       o.sl = sl; smDesde();
-      var c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(to); });
+      var c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(to); }) || self.miembroDe(to);
       return smHuella(o).then(function(h) { return e2eAckTag(c && c.publicKey, smCampos(o, self.localNexoId, to, h)); }).then(function(s2) {
         if (s2) o.s2 = s2;
         return smEntero(o, self.localNexoId, to, texto).then(function(f) { return f ? e2eAckTag(c && c.publicKey, f) : ''; }).then(function(s3) { if (s3) o.s3 = s3; return o; });

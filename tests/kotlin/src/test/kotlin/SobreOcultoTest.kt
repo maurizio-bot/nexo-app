@@ -63,4 +63,50 @@ class SobreOcultoTest {
         MutedChats.ensureLoaded({ j }); assertFalse(MutedChats.sinSello)
         MutedChats.clear(); MutedChats.ensureLoaded({ """{"v":1,"chats":[]}""" }); assertTrue(MutedChats.sinSello)
     }
+
+    // ----- El ID de alguien que no es un contacto con clave -----
+    private val inv = "nxaaaaaaaa"; private val gr = "gr12345678"
+    private fun chat(id: String, de: String, cl: Int = 0, g: String = "", k: ByteArray? = null) = JSONObject().put("v", 1).put("type", "chat").put("from", de).put("to", "").put("msgId", id).put("payload", JSONObject().put("text", "E2:x")).apply {
+        if (cl == 1) put("cl", 1)
+        if (g.isNotEmpty()) put("g", g)
+        if (k != null) { put("sl", NetBg.ackMac(k, "msg|$id|$de|$me")); put("s2", NetBg.ackMac(k, SelloMarcas.campos(this, de, me))) }
+    }
+
+    @Test fun inventadoConFreno() {
+        assertEquals("call", ve(trozo("cs1", inv, 1)).what, "puede ser un contacto recién agregado: suena")
+        for (n in 1..4) { val b = ve(trozo("cs1", "nxaaaaaaa$n", 1)); assertEquals("text", b.what, "otro ID con el mismo id"); assertFalse(b.call); assertTrue(b.dudoso) }
+        val c = ve(chat("cs2", "nxaaaaaaa9", 1)); assertFalse(c.call); assertEquals(BgInbox.Kind.MESSAGE, c.kind, "se guarda igual"); assertEquals("nxaaaaaaa9", c.from)
+        assertFalse(ve(chat("cs3", "nxaaaaaaa8", 1).put("q", 1)).call, "ni marcada como callada")
+        assertEquals("text", ve(trozo("cs4", cl = 1)).what, "el freno es el mismo que el de lo que llega sin sello")
+        val d = ve(chat("cs5", el, 1)); assertTrue(d.call); assertFalse(d.dudoso, "un contacto con clave: lo mira su sello")
+    }
+
+    @Test fun sueltaNoGastaElFreno() {
+        ve(JSONObject().put("type", "nexo_call").put("op", "offer").put("id", "cl1").put("msgId", "cl1").put("from", inv))
+        assertTrue(ve(chat("cs1", inv, 1)).call)
+    }
+
+    @Test fun suChat() {
+        val i = ve(chat("m1", inv)); assertEquals("nexo_jump", SobreOculto.chat(i, false)); assertEquals(inv, SobreOculto.chat(i, true))
+        assertEquals(el, SobreOculto.chat(ve(chat("m2", el)), false))
+    }
+
+    @Test fun miembroDeUnGrupo() {
+        val k = ByteArray(32) { 3 }; SobreOculto.miembros = mapOf(inv to SobreOculto.Miembro(k, setOf(gr)))
+        for (n in 0..3) { val i = ve(chat("gcs00000000000$n", inv, 1, k = k)); assertTrue(i.call, "su llamada de grupo suena siempre"); assertFalse(i.dudoso) }
+        assertFalse(ve(chat("gm1", inv, g = gr, k = k)).dudoso)
+        assertTrue(ve(chat("gm2", inv, g = "gr99999999", k = k)).dudoso, "un grupo en el que no está")
+        assertTrue(ve(chat("gm3", inv, g = gr)).dudoso, "sin sello"); assertTrue(ve(chat("gm4", inv, g = gr, k = clave)).dudoso, "con otra clave")
+        assertTrue(ve(chat("gm5", inv, k = k)).dudoso, "uno a uno: no")
+        assertTrue(ve(chat("gm6", inv, g = gr, k = k).put("cl", 1)).dudoso, "la marca de llamada va atada")
+        val s = chat("gm7", inv, g = gr, k = k); s.remove("s2"); assertTrue(ve(s).dudoso, "sin el segundo sello")
+        MutedChats.set(emptyMap(), setOf(inv)); assertEquals(BgInbox.Kind.IGNORE, ve(chat("gcs000000000009", inv, 1, k = k)).kind, "bloqueado: nada")
+    }
+
+    @Test fun miembrosSeGuardan() {
+        val k = ByteArray(32) { 3 }; val j = NetBgSaved.ackJson(mapOf(el to clave), emptyMap(), mapOf(inv to SobreOculto.Miembro(k, setOf(gr))))
+        assertEquals(setOf(el), NetBgSaved.ackFrom(j).keys, "no cuenta como contacto")
+        val m = NetBgSaved.miembrosFrom(j); assertEquals(setOf(gr), m[inv]?.grupos); assertTrue(k.contentEquals(m[inv]!!.clave))
+        assertTrue(NetBgSaved.miembrosFrom("""{"v":1,"keys":[]}""").isEmpty()); assertTrue(NetBgSaved.miembrosFrom("").isEmpty())
+    }
 }
