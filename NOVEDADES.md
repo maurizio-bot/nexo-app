@@ -37,7 +37,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK que sigue a la 3781 (F-140, F-141 y F-142; rev/3c76c08, 24-12-2026)
+### APK 3783 (F-140, F-141 y F-142; 24-12-2026)
 - Al mandar un archivo, si el Wi-Fi hace falta y no se puede usar, el chat te dice por qué: enciéndelo o pídeselo a tu contacto con un toque, y sale solo.
 - Las videollamadas por internet gastan menos datos.
 
