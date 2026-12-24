@@ -3,7 +3,8 @@
 - 1.º SUBIR claude/junta-s3 @ e12ed7fac = SEG-S + SEG-A 1b + F-152 + S-CORTE, encima de rev/6323941 y con NEXOCHAT f53cb13e7. Kotlin entero 1093 verdes y estadovideo.js verde. FALTA solo el --cambio, que corre coordinación en su máquina sobre 0958d80e4 (mismo código): verde → `subir.js revisar`; roja → va primero
 - 2.º claude/segpq2-tramo = SEG-PQ1 + SEG-PQ2, con junta-s3 y NOVEDADES dentro. Verdes: ratchet_pq.js, pqrapp.js, callclave.js, gctramo2.js y 12 gc*. Falta su --cambio (lo lleva B; empezó con la rama SIN junta-s3: preguntar con qué punta). Sube encima de junta-s3 si no está roja
 - SEG-PQ1, dos leves anotados: sin tope de ritmo a quien contesta ofertas; solo se renueva con contactos
-- SEG-M1 y SEG-Q: plan y rojas en nexo-private seguridad/PLAN_SEG-M1_y_SEG-Q.md. Las dos esperan a Mau. SEG-A etapa 2: NO activar
+- 3.º (coordinación 13:42 UTC) de COLA_F, por este orden: F-ROTID2, F-84c (detalle en nexo-private) y F-7c. Sin reclamar aún. Mientras la máquina esté ocupada: causa y roja por escrito
+- SEG-M1 y SEG-Q: plan y rojas en nexo-private seguridad/PLAN_SEG-M1_y_SEG-Q.md. Las dos esperan a Mau: NO tocarlas. SEG-A etapa 2: NO activar
 - Contenedor nuevo: Maven da 429 a ratos en los dos nombres (repo.maven.apache.org y repo1.maven.org): init script que cambie uno por otro y reintentar cada 45 s. Un worktree nuevo necesita node_modules, tests/sim/node_modules, tests/sim/.deps/node_modules y `bash tests/sim/build.sh wip`: sin eso NetBg* y NetDatos* salen rojas en falso. --cambio NO corre el Kotlin si todo está en commits: correrlo aparte
 
 ## F = B y C en TANDAS (F61-24dic, 24-12 11:19 UTC, tope de contexto) · sucesora: F62-24dic
