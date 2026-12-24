@@ -381,7 +381,7 @@ export function autoDiagInit() {
   });
   var scanMs = _knob('NEXO_AUTODIAG_SCAN_MS', SCAN_MS);
   setTimeout(function() { autoDiagScanPending(); setInterval(autoDiagScanPending, scanMs); }, Math.min(scanMs, 60000));
-  window.__nexoAutoDiag = { ask: autoDiagAskOnce, needsAsk: autoDiagNeedsAsk, report: autoDiagReport, inbox: autoDiagInbox, text: autoDiagInboxText, state: _state, enabled: autoDiagEnabled, setEnabled: setAutoDiagEnabled, clear: autoDiagClearInbox, markSeen: autoDiagMarkSeen, scan: autoDiagScanPending, newCount: autoDiagNewCount, dev: autoDiagDevNx, pedirCrudo: autoDiagPedirCrudo };
+  window.__nexoAutoDiag = { ask: autoDiagAskOnce, needsAsk: autoDiagNeedsAsk, report: autoDiagReport, inbox: autoDiagInbox, text: autoDiagInboxText, state: _state, enabled: autoDiagEnabled, setEnabled: setAutoDiagEnabled, clear: autoDiagClearInbox, markSeen: autoDiagMarkSeen, scan: autoDiagScanPending, newCount: autoDiagNewCount, dev: autoDiagDevNx };
   console.log('[AUTODIAG] activo (' + (autoDiagEnabled() ? 'encendido' : 'apagado') + '); desarrollador ' + autoDiagDevNx() + '; build ' + autoDiagBuild());
 }
 

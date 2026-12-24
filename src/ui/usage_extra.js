@@ -1,13 +1,12 @@
 /**
- * NEXO — Medidas extra del resumen diario (docs/REDES.md «Siguiente en medir»; COLA 7, 9 y 10): fallas por camino con causa, pico de enlaces
- * Bluetooth y de transferencias de Wi-Fi Direct a la vez, y cronómetro de actividades (foto/archivo de principio a fin). Solo números.
+ * NEXO — Medidas extra del resumen diario (docs/REDES.md «Siguiente en medir»; COLA 7 y 10): fallas por camino con causa
+ * y cronómetro de actividades (foto/archivo de principio a fin). Solo números.
  * Opera sobre el «día» que le pasa usage_stats.js (que es dueño del almacenamiento): sin estado propio ni imports de la app.
  * Se mide para ARREGLAR cada camino, nunca para cerrar ninguno (principio del dueño).
  */
 import { distPush, distStats } from './usage_dist.js';
 
 function _n1(x) { return (Math.round(x * 10) / 10).toString().replace('.', ','); }
-function _hhmm(ts) { var d = new Date(ts), p = function(n) { return (n < 10 ? '0' : '') + n; }; return p(d.getHours()) + ':' + p(d.getMinutes()); }
 
 // ---- COLA 10: fallas por camino con causa y conteo ----
 var PF_VIAS = { wifi: 'Wi-Fi local', internet: 'internet', jump: 'puente (Jump)', tor: 'Tor', bluetooth: 'Bluetooth' }; // i18n-ok: texto para el desarrollador
