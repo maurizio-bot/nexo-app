@@ -7,11 +7,10 @@
 - T-REOF: abierta solo por O6 null, SIN CAUSA, espera registro. NO juntar claude/treof-raiz ni claude/f159-medida
 - Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim y `bash tests/sim/build.sh wip` en un worktree; en los demás, enlaces a node_modules, tests/sim/node_modules y tests/sim/.deps. zona.js: una a la vez, corta a los ~15 min
 
-## F = B y C en TANDAS (releva a F63-24dic, 24-12 19:45 UTC; F63 pasó de 400k: medir freno_ctx al cerrar CADA tarea)
-- CI: ninguna rev/* de F en vuelo. Cuatro ramas subidas y SIN enviar a CI, con prueba propia verde en local: F-105 claude/f105-buscar @ 4aef6a383 · D-12 claude/d12-nombre @ fc7dc2fe0 · D-10 claude/d10-presencia @ 3b1269dce · D-3 claude/d3-teclado @ 11c7390c5. Lo que falta de cada una, en su fila de COLA_F
-- ESPERAN AL DUEÑO (vía coordinación, ya avisada): capturas de las cuatro (nexo-private diagnosticos/capturas); D-10, si va encendido de entrada; F-104 (docs/F-104_REPORTAR_24-12.md), a dónde llegan los reportes y quién los lee
-- SIGUIENTE: 1) lectura en frío de D-10 (el envío «pv» se rehízo después de la primera) y de D-3 · 2) sus pruebas vecinas · 3) juntar 2 o 3 ramas (chocan en i18n/*_b.js, ci.js, profile.js y main_chats.js), NOVEDADES y --cambio · 4) al llegar el sí, subir.js revisar. Hay más de dos tareas sin subir: no abrir otra hasta mandar alguna
-- DESPUÉS: D-7 · D-13 · D-17 · F-150 · F-110 · F-109 · D-18 · D-15 · D-19
-- ESPERAN ORDEN, no tocar: F-96, la frase de F-92 B12, el Worker de F-161, F-159, F-10, D-16, D-20, F-39, F-106
-- Kotlin en local: Maven responde 429 a ratos y el compilador se quedó sin memoria; en ~/.gradle/gradle.properties poner kotlin.daemon.jvmargs=-Xmx3g (sin confirmar que baste)
-- Líneas (tope 1000): net_link.js 999, vault_messages.js 999, chat_stream.js 999, NexoBlePlugin.kt 999 (con D-3), render.js 992 (con F-105)
+## F = B y C en TANDAS (releva a F64-24dic, 24-12 20:29 UTC)
+- ORDEN DEL DUEÑO (24-12 20:20 UTC, vía coordinación): no empezar ninguna función nueva. Se termina lo aprobado y luego pendientes de antes
+- EN CI: rev/cc756ed (run 51661729510) = D-12 + D-3, rama claude/junta-f3. Verde → `subir.js publicar cc756ed` SOLO si coordinación confirmó el sí del dueño (preguntado); luego la APK al historial de NOVEDADES y a la cola
+- D-10 lista en claude/d10-d3 @ 9f0451ce5: espera el SVG del pulpito que manda coordinación. Al llegar: ponerlo, prueba, captura, juntar NEXOCHAT (choca en i18n/*_b.js, main_chats.js, profile.js, NombresWeb), correr net, lan, simbolobt, malasenal y nombrecabecera, --cambio y revisar
+- SIGUIENTE: F-92 C33 (la cuenta diaria en el nativo) y su tercer paso (quitar; lista en su fila; la tabla, en nexo-private diagnosticos/REVISION_DIAGNOSTICO_23-12.md) · después F-32 parte 2 (necesita un resumen diario del dueño con «Nexbeat en segundo plano»; preguntado a coordinación)
+- ESPERAN ORDEN, no tocar: D-7 (parada; diseño en nexo-private docs), F-104, F-96, F-92 B12, el Worker de F-161, F-159, F-10, D-16, D-20, F-39, F-106 y las demás funciones nuevas
+- El vigilante de paros y su candado no los toca nadie (CLAUDE.md). zona.js: una a la vez; no cambiar archivos del worktree mientras corre. Kotlin en local compila si se reintenta (Maven da 429)
