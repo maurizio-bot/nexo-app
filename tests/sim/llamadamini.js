@@ -50,17 +50,23 @@ const SHOTS = process.env.AV_SHOTS || '';
     r.v_pip_activo = nat.A.pipVideo === true;
   });
 
+  // F-141 (3): lado largo de la imagen que MANDA cada uno, y sus imágenes completas
+  const manda = (p) => p.evaluate(() => { const v = window.bleInterface.calls.call.media.stats().video; return { largo: Math.max(...String(v.size || '0x0').split('x').map(Number)), completas: v.keys, enviadas: v.sent }; });
   // ── p: la videollamada en la ventanita (sigue la de v)
   await fase('p', async () => {
     await P.A.evaluate(() => document.getElementById('nexo-call-screen').classList.add('nc-hide')); // 29b: los botones ya se habían ocultado solos (5 s) antes de ir a la ventanita
     await P.A.setViewportSize({ width: 132, height: 236 }); await sleep(900); // 29b: la ventanita real (~132×236); sin el aviso del sistema: solo la ventana pequeña
     r.p_sin_aviso = await pipLook(P.A);
+    r.ch_chica_s = await waitFor(async () => (await manda(P.B)).largo <= 240, 8000); r.ch_chica = await manda(P.B); r.ch_A_entera = await manda(P.A); // B manda menos: A lo ve en miniatura (A, a quien se ve grande, no)
     await P.A.evaluate(() => window.__nexoPipChanged && window.__nexoPipChanged(true)); await sleep(600);
     r.p_con_aviso = await pipLook(P.A);
     if (SHOTS) await shotOf(P.A, path.join(SHOTS, 'pip_1a1.png'));
     await P.A.setViewportSize({ width: 384, height: 830 }); await P.A.evaluate(() => window.__nexoPipChanged && window.__nexoPipChanged(false)); await sleep(900);
     r.p_al_volver_mini = await pipLook(P.A); // la llamada queda como mini flotante encima de la app (lo de siempre)
+    r.ch_mini_sigue = await manda(P.B); // la mini flotante también es miniatura
+    const kAntes = r.ch_mini_sigue.completas;
     await click(P.A, '#nexo-call-screen'); await sleep(600);
+    r.ch_entera_s = await waitFor(async () => { const m = await manda(P.B); return m.largo > 300 && m.completas > kAntes; }, 8000);
     r.p_al_tocar = await pipLook(P.A); // 29b: aunque los botones se hubieran ocultado solos en la ventanita, al tocar la mini vuelven (botones > 0)
   });
 
@@ -130,6 +136,7 @@ const SHOTS = process.env.AV_SHOTS || '';
     r.v_B.video && r.v_B.misma_llamada && r.v_B.su_camara === 'off' && r.v_B.boton_camara === 'Cámara no' && num(r.v_A_ve_a_B_s) && !r.v_terminadas.A.length && !r.v_terminadas.B.length);
   v.p = chk(() => r.v_pip_activo && r.p_sin_aviso.botones === 0 && r.p_sin_aviso.textos === 0 && r.p_sin_aviso.mi_imagen === 0 && llena(r.p_sin_aviso) &&
     r.p_con_aviso.botones === 0 && r.p_con_aviso.textos === 0 && r.p_con_aviso.mi_imagen === 0 && llena(r.p_con_aviso) && r.p_al_volver_mini.botones === 0 && r.p_al_tocar.botones >= 7);
+  v.ch = chk(() => num(r.ch_chica_s) && r.ch_A_entera.largo > 300 && r.ch_mini_sigue.largo <= 240 && num(r.ch_entera_s) && r.ch_entera_s <= 3);
   v.bv = chk(() => r.bv_atras === true && r.bv_barra.barra && r.bv_barra.arriba && /^B · \d+:\d\d$/.test(r.bv_barra.texto) && !r.bv_barra.pantalla_llamada && r.bv_barra.app_debajo && r.bv_barra.app_baja &&
     r.bv_imagen_sigue >= 10 && !r.bv_vuelve.barra && r.bv_vuelve.pantalla_llamada);
   v.b = chk(() => num(r.b_activa_s) && r.b_atras === true && r.b_barra.barra && r.b_barra.arriba && /^B · \d+:\d\d$/.test(r.b_barra.texto) && r.b_barra.silenciar && r.b_barra.colgar && r.b_barra.app_debajo &&
