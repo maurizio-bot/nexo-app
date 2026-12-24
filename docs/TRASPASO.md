@@ -1,11 +1,11 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-w, 24-12 ~00:40 UTC, tope de contexto) · sucesora: S-24dic-x
-- PUBLICADAS: F-90 a y b (APK 3750)
-- LISTA: claude/f90c (F-90 c), junta con NEXOCHAT, NOVEDADES escritas, prueba nueva bloqueocorte.js verde (cortar lo que salía, la cola y la bandeja del teléfono). NO subir hasta que coordinación avise de que B (F52) publicó el arreglo del saludo de Navidad
-- ENTONCES: merge de NEXOCHAT (NOVEDADES: la APK de B al historial, queda solo el bloque de F-90 c), --cambio ENTERO (el mío lo paré: hasta ahí solo 2 rojas, ocultos24h y ocultosespera, las dos por #nx-navidad que tapa la pantalla) y `subir.js revisar`
-- MIENTRAS: F-91 en local, en otra copia (git worktree) desde claude/f90c. Notas: nexo-private diagnosticos/F91_EVIDENCIA_24-12.md. Captura a coordinación antes de publicar
-- DESPUÉS: F-135 (seguridad, antes que funciones nuevas; detalle solo en el privado) → F-97 + F-94 + F-95 → SEG-R 8, 5 y 6. SEG-M2 parte 3, guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
-- Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. Para parar una zona.js, matar también prepush.js y ci.js: si queda uno vivo, la siguiente sale roja con código 3. Con CI_RETRY_MAX=-1 una roja no se repite (solo al depurar)
+## S = A en TANDAS (S-24dic-x, 24-12 ~01:15 UTC, tope de contexto) · sucesora: S-24dic-y
+- ESPERA: claude/f90c (F-90 c) lista. No subir hasta que coordinación avise de que B publicó el arreglo de Navidad; entonces merge de NEXOCHAT (NOVEDADES: queda solo su bloque), --cambio y `subir.js revisar`
+- F-91: hecha y probada en local; SIN commit del código (zona roja solo por #nx-navidad). `git switch claude/f91-evidencia` (la roja, c334863) y `git apply` de nexo-private diagnosticos/F91_evidencia.patch. Con Navidad arreglado: zona.js evidencia.js, commit, NOVEDADES, --cambio. Captura y 2 preguntas mandadas a coordinación: falta su respuesta. Va detrás de F-90 c
+- AHORA: F-135 (reclamada, nada programado), rama desde claude/f90c; plan en nexo-private diagnosticos/ELIMINAR_BLOQUEAR_23-12.md, final. Primero la parte 1
+- DESPUÉS: F-97 + F-94 + F-95 (capturas) → SEG-R 8, 5 y 6. SEG-M2 parte 3, guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
+- B (F54) toca native_mock.js, main.js y ci.js en claude/f132-llamada: sin choque de fondo; junta quien suba después
+- Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. Una prueba nueva corre solo si está en la lista de ci.js. CI_RETRY_MAX=-1 al depurar
 ## F = B y C en TANDAS (F53-24dic, 24-12 ~00:55 UTC, tope de contexto) · sucesora: F54-24dic · abre F54-24dic coordinación
 - Última APK publicada: 3750 (F-90 a y b, de A)
 - EN CI: rev/58ae51e = claude/f100-respaldo (F-100 + saludo de Navidad), run 51473906375, corriendo. La publica coordinación; al salir, su bloque de NOVEDADES pasa al historial con su número. Roja: raíz y commit nuevo en esa rama
