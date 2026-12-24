@@ -9,7 +9,7 @@
 //  (4) C apaga; A le reenvía la misma foto al chat 1-a-1 (puntero guardado en su propio mensaje del grupo): 0 subidas; C vuelve
 //      y la tiene (sin bajar: ya la tenía); A ve ✓✓.
 //  (5) Nada legible en los relés; sin errores.
-//  (6) F-136: A manda otro archivo solo a C, apagado: el puntero queda guardado en el mensaje de A.
+//  (6) F-136: A manda otro archivo solo a C, apagado: el puntero queda guardado en el mensaje de A, y reenviárselo a B no lo sube otra vez.
 // Uso: node blobfan.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -180,6 +180,9 @@ async function findMsg(p, chat, b64, own) {
   r.solo_en_su_buzon_s = await waitFor(async () => { m6 = await findMsg(A, idC, b6, true); return !!m6 && m6.status === 'sent'; }, 60000);
   r.solo_guarda_puntero_s = await waitFor(async () => { m6 = await findMsg(A, idC, b6, true); return !!(m6 && m6.attachmentMeta && m6.attachmentMeta.blobPtr && m6.attachmentMeta.blobPtr.hash); }, 10000);
   await closeChat(A);
+  const ev6 = count1064(); if (m6) A.win.NEXO_sendAttachment('file', b6, Object.assign({}, m6.attachmentMeta || {}), { contactId: idB });
+  r.solo_reenviado_a_B_s = await waitFor(async () => !!(await findMsg(B, idA, b6, false)), 60000);
+  r.solo_reenvio_sin_subir = ev6 > 0 && count1064() === ev6;
 
   // ===== (5) relés y errores =====
   const all = relays.map((x) => x.events.map((e) => JSON.stringify(e)).join('\n')).join('\n').toLowerCase();
@@ -187,7 +190,7 @@ async function findMsg(p, chat, b64, own) {
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar|\[BLOB\].*( descartado:|rechazado \(|no se pudo bajar|caducó|no pudo subirse)/.test(l)).slice(0, 3);
   r.contenido_en_registros = logs.filter((l) => l.indexOf(b64.substring(0, 24)) >= 0).length;
 
-  const numeric = ['grupo_en_B_y_C', 'solo_en_su_buzon_s', 'solo_guarda_puntero_s', 'todos_por_internet_s', 'grupo_registrado_s', 'A_tick_grupo_s', 'B_recibe_en_grupo_s', 'C_recibe_en_grupo_s', 'A_doble_tick_grupo_s', 'B_y_C_en_linea_s', 'C_recibe_reenvio_s', 'A_reenvio_registrado_s', 'C_recibe_reenvio_de_A_s', 'A_reenvio_doble_tick_s'];
+  const numeric = ['grupo_en_B_y_C', 'solo_en_su_buzon_s', 'solo_guarda_puntero_s', 'solo_reenviado_a_B_s', 'todos_por_internet_s', 'grupo_registrado_s', 'A_tick_grupo_s', 'B_recibe_en_grupo_s', 'C_recibe_en_grupo_s', 'A_doble_tick_grupo_s', 'B_y_C_en_linea_s', 'C_recibe_reenvio_s', 'A_reenvio_registrado_s', 'C_recibe_reenvio_de_A_s', 'A_reenvio_doble_tick_s'];
   const info = { prueba: 1, build: 1, resultado: 1, trozos_por_rele: 1 };
   const ok = numeric.every((k) => typeof r[k] === 'number') && r.reles_ven_algo.length === 0 && r.errores.length === 0 && r.contenido_en_registros === 0 &&
     Object.keys(r).every((k) => info[k] || typeof r[k] !== 'boolean' || r[k] === true);
