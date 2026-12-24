@@ -52,10 +52,10 @@ function vuelve(g) {
 function _tras(g) { g.st.toques = 0; pintaMarcador(g); if (g.st.yo >= META || g.st.el >= META) { clearTimeout(g.st.timer); acaba(g, g.st.yo > g.st.el, g.st.yo * 100 + g.st.golYo * 10, g.st.el * 100 + g.st.golEl * 10); } }
 
 function monta(g, campo) {
-  var s = g.st, v = lienzo(campo, 1.45, function(c, w, h) { _dibuja(g, c, w, h); }), vivo = true;
-  var ay = document.createElement('div'); ay.className = 'duelo-ayuda'; ay.textContent = t('game_ten_a', 'Arrastra para mover la raqueta'); campo.appendChild(ay);
+  var s = g.st, v = lienzo(campo, 1.45, function(c, w, h) { _dibuja(g, c, w, h); }, 222), vivo = true;
+  var ay = document.createElement('div'); ay.className = 'duelo-ayuda duelo-mando'; ay.textContent = t('game_ten_a', 'Arrastra para mover la raqueta'); campo.appendChild(ay);
   var mueve = function(e) { e.preventDefault(); var q = e.touches ? e.touches[0] : e; if (!q) return; var r = v.lienzo.getBoundingClientRect(); s.r = Math.max(0, Math.min(1000, (q.clientX - r.left) / (r.width || 1) * 1000)); };
-  ['touchstart', 'touchmove'].forEach(function(n) { v.lienzo.addEventListener(n, mueve, { passive: false }); }); v.lienzo.addEventListener('mousemove', mueve);
+  [v.lienzo, ay].forEach(function(z) { ['touchstart', 'touchmove'].forEach(function(n) { z.addEventListener(n, mueve, { passive: false }); }); z.addEventListener('mousemove', mueve); }); // debajo de la cancha está el pulgar: ahí también se mueve
   var tecla = function(e) { if (e.key === 'ArrowLeft') s.r = Math.max(0, s.r - 60); else if (e.key === 'ArrowRight') s.r = Math.min(1000, s.r + 60); };
   window.addEventListener('keydown', tecla);
   (function cuadro() { if (!vivo) return; v.pinta(); window.requestAnimationFrame(cuadro); })();

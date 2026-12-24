@@ -152,6 +152,7 @@ function _pinta(g) {
   var ov = document.getElementById('duelo-overlay'); if (!ov || _abierta !== g) return;
   var campo = ov.querySelector('.duelo-campo'), pie = ov.querySelector('.tetris-foot'), aviso = null;
   pie.textContent = '';
+  var x = ov.querySelector('.duelo-x'); if (x) x.remove();
   if (g.fase === 'juego') { campo.textContent = ''; g.J.desmonta(g); g.J.monta(g, campo); if (g.J.vuelve) g.J.vuelve(g); _cambio(); }
   else if (g.fase === 'espera') aviso = _con('duelo_espera', 'Esperando a {n}…', g.oppName);
   else if (g.fase === 'invitado') {
@@ -162,7 +163,9 @@ function _pinta(g) {
     pie.appendChild(_boton('tetris-again', t('chat_ttt_new_game', 'Nueva partida'), function() { abreDuelo(g.J, g.opp); }));
   }
   if (aviso !== null) { if (g.rechazada || !campo.querySelector('canvas')) campo.textContent = ''; var v = campo.querySelector('.duelo-aviso') || campo.appendChild(_el('div', 'duelo-aviso')); v.textContent = aviso; }
-  pie.appendChild(_boton('tetris-close', g.fase === 'invitado' ? t('duelo_ahora_no', 'Ahora no') : t('chat_close', 'Cerrar'), function() { cierraDuelo(); }));
+  // Jugando, cerrar va ARRIBA (dueño 24-12): abajo está el pulgar, y un toque sin querer era perder la partida
+  if (g.fase === 'juego') { x = _boton('duelo-x', '✕', function() { cierraDuelo(); }); x.setAttribute('aria-label', t('chat_close', 'Cerrar')); ov.querySelector('.tetris-head').appendChild(x); }
+  else pie.appendChild(_boton('tetris-close', g.fase === 'invitado' ? t('duelo_ahora_no', 'Ahora no') : t('chat_close', 'Cerrar'), function() { cierraDuelo(); }));
   pintaMarcador(g);
 }
 /** Cerrar la pantalla (también con «atrás»): si no había acabado, es irse, y al otro se le dice. */
@@ -173,10 +176,10 @@ export function cierraDuelo() {
   try { g.J.desmonta(g); } catch (e) {}
   if (g.fase !== 'fin') { manda(g, { e: 'no' }); _corta(g); }
 }
-/** Un lienzo que llena el ancho del panel. fn(ctx, w, h) dibuja; devuelve { lienzo, pinta }. */
-export function lienzo(campo, prop, fn) {
+/** Un lienzo que llena el ancho del panel. fn(ctx, w, h) dibuja; resto = alto que ocupa lo demás; devuelve { lienzo, pinta }. */
+export function lienzo(campo, prop, fn, resto) {
   var c = _el('canvas', 'tetris-canvas'), vw = window.innerWidth || 360, vh = window.innerHeight || 720, dpr = Math.min(window.devicePixelRatio || 1, 2);
-  var w = Math.min(campo.clientWidth > 40 ? campo.clientWidth : vw - 28, 460), h = Math.min(w * prop, Math.max(240, vh - 210)); w = Math.floor(h / prop); h = Math.floor(h);
+  var w = Math.min(campo.clientWidth > 40 ? campo.clientWidth : vw - 28, 460), h = Math.min(w * prop, Math.max(240, vh - (resto || 210))); w = Math.floor(h / prop); h = Math.floor(h);
   c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.touchAction = 'none';
   campo.appendChild(c);
   return { lienzo: c, w: w, h: h, pinta: function() { var x = null; try { x = c.getContext('2d'); } catch (e) {} if (!x) return; x.save(); x.scale(dpr, dpr); fn(x, w, h); x.restore(); } };
@@ -185,6 +188,7 @@ export function lienzo(campo, prop, fn) {
 try { if (typeof window !== 'undefined') {
   window.__nexoCloseDuelo = cierraDuelo; window.__nexoDueloPartidas = _part; // pruebas
   window.__nexoDuelo = function(cid) { var r = null; Object.keys(_part).forEach(function(k) { if (_part[k].opp === _normId(cid)) r = _part[k]; }); return r; }; // pruebas
+  window.__nexoDueloPinta = function(cid) { var g = window.__nexoDuelo(cid); if (g) _pinta(g); }; // pruebas
   window.addEventListener('nexo:ble:ackStatus', function(e) {
     var d = e && e.detail, nx = d && _mios.get(d.msgId);
     if (nx && (d.status === 'delivered' || d.status === 'read')) { _mios.delete(d.msgId); vaultDeleteMessage(nx, d.msgId).catch(function() {}); }
