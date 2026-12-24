@@ -25,5 +25,5 @@ Al publicar una APK se quita de aquí lo que salió y se corrige la cuenta; lo n
 14. **F-110 Botón tipo radio:** pulsar y hablar; llega como nota corta cuando no hay camino para llamar.
 15. **F-150 Internet prestado recíproco:** quien nunca presta su internet recibe menos del de los demás (reglas ya acordadas con el dueño).
 16. **F-159 Guardar y llevar mensajes de otros:** los teléfonos que se cruzan llevan copias cerradas, sin poder leerlas, hasta el destinatario.
-17. **F-165 Buscar por correo:** encontrar a alguien por su correo, comprobado con Google; solo si esa persona quiso aparecer.
+17. **F-165 Buscar por correo:** encontrar a alguien por su correo, comprobado con Google; va implícito, no se pregunta.
 18. **F-166 Buscar por número:** igual, con el número que trae su SIM, unido a su correo.
