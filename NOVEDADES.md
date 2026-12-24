@@ -15,23 +15,18 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Arreglado: a veces, sobre todo después de actualizar, Nexbeat se quedaba en la pantalla negra con el pulpo y no abría.
-- Si te pasa al instalar esta versión, reinicia el teléfono una vez: no se pierde nada.
 </es-419>
 <it-IT>
 - Risolto: a volte, soprattutto dopo un aggiornamento, Nexbeat restava sulla schermata nera con il polpo e non si apriva.
-- Se ti succede installando questa versione, riavvia il telefono una volta: non si perde nulla.
 </it-IT>
 <en-US>
 - Fixed: sometimes, mostly after an update, Nexbeat got stuck on the black screen with the octopus and did not open.
-- If it happens while installing this version, restart your phone once: nothing is lost.
 </en-US>
 <pt-BR>
 - Corrigido: às vezes, principalmente depois de atualizar, o Nexbeat ficava na tela preta com o polvo e não abria.
-- Se acontecer ao instalar esta versão, reinicie o telefone uma vez: nada se perde.
 </pt-BR>
 <fr-FR>
 - Corrigé : parfois, surtout après une mise à jour, Nexbeat restait sur l'écran noir avec le poulpe et ne s'ouvrait pas.
-- Si cela arrive en installant cette version, redémarre ton téléphone une fois : rien n'est perdu.
 </fr-FR>
 <!-- /APK -->
 
