@@ -32,7 +32,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK que sigue a la 3778 (SEG-R 12, F-85, F-143, F-144, F-146 y F-148; rev/2a3a89d, 24-12-2026)
+### APK 3781 (24-12-2026)
 - Los avisos cortos se quedan 7 segundos para que te dé tiempo de leerlos; tócalos y se quitan.
 - Con Nexbeat cerrada, quien no es de tus contactos no puede hacer sonar tu teléfono una y otra vez.
 - La conexión por internet se mantiene mejor al salir y volver, y gasta menos.
