@@ -5,6 +5,9 @@
 // (4) 3062 (dueño 13-11: «me comentan que los estados no se están cargando de forma robusta»): A publica una foto SIN internet
 // (en el teléfono: al volver de la galería los relés aún se están conectando) y lejos de B; luego los dos tienen internet pero no
 // Bluetooth: B tiene que poder verla (antes: sin puntero y sin enlace directo, «No se pudo bajar todavía» para siempre).
+// (5) F-151 (24-12): con Bluetooth e internet, A publica un video de 4,7 MB y, MIENTRAS sube al buzón, un texto: con el texto salía ya el video
+// sin su puntero, contaba como mandado y el puntero no salía nunca. B lo abre: lo pide directo, A no puede (no cabe por Bluetooth) y no contestaba
+// nada: «Cargando…» sin fin. Ahora el puntero sale al acabar la subida y, si se pide antes, A contesta con él.
 // Uso: node estadosbig.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -174,8 +177,29 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   const d4 = it4 ? await Promise.race([B.win.NEXO_statusMedia(idA, it4), sleep(150000).then(() => null)]) : null;
   r.B_ve_foto_publicada_sin_internet = d4 === FOTO4;
   r.B_ve_foto_4_s = Math.round((Date.now() - t4) / 1000);
+  // ===== 5. (F-151) Video de 4,7 MB y un texto mientras sube =====
+  radio.unblock(nA, nB); await openChatWith(A, 'B'); sendText(A, 'cerca otra vez');
+  r.T5_bt = await waitFor(() => !!A.win.bleInterface._bleReadyFor(idB) && !!B.win.bleInterface._bleReadyFor(idA), 90000) !== null;
+  A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:closeChat', { detail: {} }));
+  const lat = relays.map((x) => x.opts.latencyMs); relays.forEach((x) => { x.opts.latencyMs = 4000; }); // la subida tarda
+  const VID5 = mk('video/mp4', 4720, 13), log5 = logs.length;
+  const s5 = A.win.NEXO_addMyStatus('', '', '', '', '', VID5, 'video/mp4'); A.win.NEXO_addMyStatus('y un texto');
+  const it5B = () => (B.win.NEXO_statusesOf(idA) || []).find((x) => x.sid === s5);
+  await waitFor(it5B, 60000);
+  const it5 = it5B(); r.T5_llega_sin_puntero = !!it5 && !it5.ptr;
+  const t5 = Date.now(), p5 = it5 ? B.win.NEXO_statusMedia(idA, it5) : Promise.resolve(null); // B lo abre ya, con lo que tiene
+  await sleep(1000); relays.forEach((x, i) => { x.opts.latencyMs = lat[i]; });
+  r.T5_B_recibe_puntero = await waitFor(() => { const x = it5B(); return !!(x && x.ptr); }, 90000) !== null;
+  r.T5_se_ve = (await Promise.race([p5, sleep(120000).then(() => null)])) === VID5; r.T5_s = Math.round((Date.now() - t5) / 1000);
+  r.T5_directo_no_puede = logs.slice(log5).some((l) => /\[A\].*por Bluetooth no cabe/.test(l));
+  // el caso exacto del registro: B se quedó con la ficha sin puntero (lo último que oyó) y A ya lo tiene en el buzón
+  const s6 = A.win.NEXO_addMyStatus('', '', '', '', '', mk('video/mp4', 4720, 17), 'video/mp4');
+  await waitFor(() => { const x = (B.win.NEXO_statusesOf(idA) || []).find((y) => y.sid === s6); return !!(x && x.ptr); }, 90000);
+  const it6 = (B.win.NEXO_statusesOf(idA) || []).find((x) => x.sid === s6); if (it6) it6.ptr = null;
+  r.T6_se_ve = !!it6 && !!(await Promise.race([B.win.NEXO_statusMedia(idA, it6), sleep(60000).then(() => null)]));
+  const t56 = r.T5_bt && r.T5_llega_sin_puntero && r.T5_B_recibe_puntero && r.T5_se_ve && r.T6_se_ve;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.por_internet && r.publicada && r.subida_una_vez && r.trozos_en_reles > 0 && r.B_recibe_puntero && r.B_estado_sin_foto_en_linea && r.B_baja_y_ve_la_foto && r.B_avance_ok && r.B_la_guarda && r.B_sin_adjunto_en_chat &&
+  const ok = t56 && r.por_internet && r.publicada && r.subida_una_vez && r.trozos_en_reles > 0 && r.B_recibe_puntero && r.B_estado_sin_foto_en_linea && r.B_baja_y_ve_la_foto && r.B_avance_ok && r.B_la_guarda && r.B_sin_adjunto_en_chat &&
     r.bt_de_nuevo && r.B_recibe_video_sin_puntero && r.B_pide_y_ve_el_video && r.pedido_log && r.B_sin_adjunto_en_chat_2 && r.visor_muestra_video && r.mediana_llega_sin_foto_en_linea && r.mediana_sin_cientos_de_trozos && r.mediana_se_ve_al_pedirla &&
     r.A_sin_internet && r.sin_internet_sin_puntero && r.vuelve_internet && r.B_recibe_estado_4 && r.B_ve_foto_publicada_sin_internet && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
