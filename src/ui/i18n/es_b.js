@@ -868,6 +868,15 @@ export default {
   evid_del_fail: "No se pudo borrar. Inténtalo otra vez.",
   evid_export_ask: "El archivo se guarda en Descargas y no va cifrado: cualquiera que lo abra podrá leerlo. ¿Exportar?",
   evid_export_fail: "No se pudo exportar.",
+  carp_t: "Carpetas", // D-6: carpetas
+  carp_todos: "Todos",
+  carp_nueva: "Nueva carpeta",
+  carp_ph: "Nombre de la carpeta",
+  carp_hecha: "Carpeta «{n}» creada",
+  carp_nombre: "Cambiar el nombre",
+  carp_borra: "Borrar la carpeta",
+  carp_nota: "Los chats no se borran: siguen en «Todos».",
+  carp_vacia: "Aún no hay chats aquí. En «Todos», toca la foto de un chat y elige «Carpetas».",
   evid_exported: "Guardado en Descargas/Nexbeat.",
   lat_t: "Látigo", // D-9: látigo
   lat_txt: "🐙 ¡Latigazo!",

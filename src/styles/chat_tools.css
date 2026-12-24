@@ -255,3 +255,12 @@ body.nx-notas .attach-menu-item[data-type="latigo"], body.nx-notas .attach-menu-
 @keyframes nx-latigo { 0%, 100% { transform: none; } 12% { transform: translateX(-14px) rotate(-1.2deg); } 26% { transform: translateX(12px) rotate(1deg); } 42% { transform: translateX(-9px) rotate(-.7deg); } 58% { transform: translateX(6px) rotate(.4deg); } 76% { transform: translateX(-3px); } }
 #messages-container.nx-latigo { animation: nx-latigo .8s cubic-bezier(.3, .6, .4, 1) 1; }
 @media (prefers-reduced-motion: reduce) { #messages-container.nx-latigo { animation: none; } }
+/* D-6: carpetas de chats (carpetas_ui.js) */
+#nx-carpetas { display: flex; gap: 8px; padding: 2px 16px 10px; overflow-x: auto; scrollbar-width: none; }
+#nx-carpetas::-webkit-scrollbar { display: none; }
+.nx-carp { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--nx-line); background: transparent; color: var(--nx-muted); font-size: 14px; }
+.nx-carp.on { background: var(--nx-surface-2, rgba(255, 255, 255, 0.12)); color: var(--nx-text); font-weight: 600; }
+.nx-carp-num { min-width: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: var(--nx-cyan, #00c8ff); color: #00131a; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.nx-carp-vacia { padding: 40px 24px; text-align: center; color: var(--nx-muted); font-size: 15px; line-height: 1.5; }
+.nx-chat-sheet .carp-nombre { display: block; width: calc(100% - 28px); margin: 6px 14px 10px; box-sizing: border-box; }
+.nx-chat-sheet .carp-fila { padding: 12px 16px; }

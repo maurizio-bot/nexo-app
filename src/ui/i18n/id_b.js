@@ -868,6 +868,15 @@ export default {
   evid_del_fail: "Tidak dapat menghapus. Coba lagi.",
   evid_export_ask: "File disimpan di Download dan tidak dienkripsi: siapa pun yang membukanya bisa membacanya. Ekspor?",
   evid_export_fail: "Tidak dapat mengekspor.",
+  carp_t: "Folder", // D-6: carpetas
+  carp_todos: "Semua",
+  carp_nueva: "Folder baru",
+  carp_ph: "Nama folder",
+  carp_hecha: "Folder “{n}” dibuat",
+  carp_nombre: "Ganti nama",
+  carp_borra: "Hapus folder",
+  carp_nota: "Chat tidak dihapus: tetap ada di “Semua”.",
+  carp_vacia: "Belum ada chat di sini. Di “Semua”, ketuk foto sebuah chat lalu pilih “Folder”.",
   evid_exported: "Disimpan di Download/Nexbeat.",
   lat_t: "Cambuk", // D-9: látigo
   lat_txt: "🐙 Cetar!",

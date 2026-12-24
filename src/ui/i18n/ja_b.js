@@ -868,6 +868,15 @@ export default {
   evid_del_fail: "削除できませんでした。もう一度お試しください。",
   evid_export_ask: "ファイルはダウンロードに保存され、暗号化されません。開いた人は誰でも読めます。書き出しますか？",
   evid_export_fail: "書き出せませんでした。",
+  carp_t: "フォルダ", // D-6: carpetas
+  carp_todos: "すべて",
+  carp_nueva: "新しいフォルダ",
+  carp_ph: "フォルダ名",
+  carp_hecha: "フォルダ「{n}」を作成しました",
+  carp_nombre: "名前を変更",
+  carp_borra: "フォルダを削除",
+  carp_nota: "チャットは削除されません。「すべて」に残ります。",
+  carp_vacia: "まだチャットがありません。「すべて」でチャットの写真をタップし、「フォルダ」を選んでください。",
   evid_exported: "ダウンロード/Nexbeat に保存しました。",
   lat_t: "ムチ", // D-9: látigo
   lat_txt: "🐙 ピシッ！",

@@ -27,7 +27,8 @@ import { groupInviteRow } from './group_invite_row.js'; // invitación a grupo (
 import { requestRow, prependReqCards } from './req_cards.js'; // 28-11: solicitudes arriba de la lista
 import { pintaBusca } from './buscar_todo.js'; // F-105
 import { contactSearchQuery, _csMatch, installContactSearch, paintArchiveBox } from './contacts_search.js';
-import { listViewFilter, archivedUnread, attachRowSwipe, isArchived, archiveWithUndo, archivedView } from './contacts_listview.js'; // dueño 01-12: quitar y archivar // 3196: lupa de Contactos
+import { pintaCarpetas, openCarpetasDe } from './carpetas_ui.js'; // D-6
+import { filtraCarpeta, carpetaSel, listViewFilter, archivedUnread, attachRowSwipe, isArchived, archiveWithUndo, archivedView } from './contacts_listview.js'; // dueño 01-12: quitar y archivar // 3196: lupa de Contactos
 import { arranquePaso } from './arranque_red.js'; // F-156
 import { BLE_STATES, _formatTime, _niceName, _getBLEContacts, _getGradientForUUID, _getInitials, _getPinnedContacts, _hasNativeMethod, _isPinned, _normId, _rssiToBars, _safeDispatchEvent, _safeNativeCall, _showToast, _togglePinnedContact } from './ble_helpers.js';
 import { scanPedir, scanSoltar } from '../core/scan_usuario.js'; import { agAbrir, agEtapa, agResumen } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
@@ -654,6 +655,10 @@ export const BLE_UI_METHODS = {
     var _lvId = function(c) { return _normId(c.nexoId || c.deviceUUID); }, _lvv = archivedView();
     paintArchiveBox(archivedUnread(contacts, _lvId)); var _lvAll = contacts.length;
     contacts = listViewFilter(contacts, _lvId, !!csq);
+    // D-6: las pestañas de carpetas, y solo los chats de la que se está viendo
+    var _todos = contacts, _enCarp = !!carpetaSel() && !csq && !_lvv; contacts = filtraCarpeta(contacts, _lvId, !!csq);
+    var _pestanas = function() { if (!csq && !_lvv) pintaCarpetas(list, function(ids) { return _todos.reduce(function(n, c) { return n + (ids.indexOf(_lvId(c)) >= 0 ? (c.unreadCount || 0) : 0); }, 0); }); };
+    if (_enCarp && !contacts.length) { list.innerHTML = ''; if (this.elements.mainEmptyMsg) this.elements.mainEmptyMsg.classList.remove('visible'); self._prependReqBanner(list); _pestanas(); var cv = document.createElement('div'); cv.className = 'nx-carp-vacia'; cv.textContent = t('carp_vacia', 'Aún no hay chats aquí. En «Todos», toca la foto de un chat y elige «Carpetas».'); list.appendChild(cv); return; }
     if (_lvv) { var lvh = document.createElement('div'); lvh.id = 'nx-lv-head'; lvh.textContent = t('lv_box_title', 'Archivados · no avisan. Toca la caja para volver'); list.innerHTML = ''; list.appendChild(lvh); }
     if (contacts.length === 0) {
       list.innerHTML = '';
@@ -663,7 +668,7 @@ export const BLE_UI_METHODS = {
       return;
     }
     if (this.elements.mainEmptyMsg) this.elements.mainEmptyMsg.classList.remove('visible');
-    if (!csq && !_lvv) { guiaFila(list); enviadasFilas(self, list, _getBLEContacts(), _normId); } // dueño 05-12: el chat «Nexbeat» (guía interactiva) fijo arriba, antes de los chats; F-94: y lo que espera respuesta
+    _pestanas(); if (!csq && !_lvv && !_enCarp) { guiaFila(list); enviadasFilas(self, list, _getBLEContacts(), _normId); } // dueño 05-12: el chat «Nexbeat» (guía interactiva) fijo arriba, antes de los chats; F-94: y lo que espera respuesta
     // 3196: por nombre sin acentos ni mayúsculas, o por un trozo del NEXO ID (con o sin «NX»); los grupos, por su nombre. Se filtra
     // antes de ordenar: lo que queda sale en el mismo orden que en la lista completa (fijados, nuevo, el más reciente arriba).
     if (csq) {
@@ -766,7 +771,7 @@ export const BLE_UI_METHODS = {
       (typeof window.NEXO_newGroupWith === 'function' ? _mi('newgroup', _P.group, t('prof_group_create', 'Crear grupo')) : '') +
       _mi('hidetext', hidden ? _P.show : _P.hide, hidden ? t('chat_show_preview', 'Mostrar el texto en los avisos') : t('chat_hide_preview', 'Ocultar el texto en los avisos')) +
       _mi('mute', SHEET_ICONS[muted ? 'chat-unmute' : 'chat-mute'], muteMenuLabel(uuid)) + _mi('archive', SHEET_ICONS['nx-archive'], isArchived(uuid) ? t('lv_unarchive', 'Desarchivar') : t('lv_archive', 'Archivar')) + _mi('profile', _P.profile, 'Perfil') +
-      _mi('block', SHEET_ICONS['chat-block'], blockMenuLabel(uuid)) + _mi('delete', _P.del, 'Eliminar', 'ble-menu-delete');
+      _mi('folders', SHEET_ICONS['nx-folder'], t('carp_t', 'Carpetas')) + _mi('block', SHEET_ICONS['chat-block'], blockMenuLabel(uuid)) + _mi('delete', _P.del, 'Eliminar', 'ble-menu-delete');
     var rect = btn.getBoundingClientRect();
     // dueño 08-12: se abre desde la foto (a la izquierda): el menú sale alineado a ella; desde la derecha, como antes
     if (rect.left < (window.innerWidth || 360) / 2) menu.style.left = Math.max(4, rect.left) + 'px'; else menu.style.right = (window.innerWidth - rect.right) + 'px';
@@ -794,6 +799,7 @@ export const BLE_UI_METHODS = {
       else if (action === 'newgroup') { window.NEXO_newGroupWith(uuid); }
       else if (action === 'mute') { openMuteSheet(uuid); } // 3219
       else if (action === 'archive') { archiveWithUndo(uuid); } // dueño 01-12
+      else if (action === 'folders') { openCarpetasDe(_normId(uuid)); } // D-6
       else if (action === 'block') { var bc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); }); openBlockSheet(uuid, bc && bc.name); } // bloqueo (24-11)
       else if (action === 'delete') { // 01-12: borrar un contacto es irreversible (se pierde su clave): antes se borraba al primer toque, sin preguntar
         var dc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); });
