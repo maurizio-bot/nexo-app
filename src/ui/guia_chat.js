@@ -175,7 +175,7 @@ function _siguiente(delay) {
   _luego(function() {
     var p = guiaPendiente();
     if (!p) {
-      _burbuja(t('guia_fin', '¡Listo! Ya sabes lo básico 🙌 Cuando quieras, vuelve a «Agregar» para sumar a más gente.'), false);
+      _burbuja(t('guia_fin', '¡Listo! Ya sabes lo básico 🙌 Cuando quieras, toca el botón + para sumar a más gente.'), false);
       console.log('[GUIA] Guía completa');
       return;
     }

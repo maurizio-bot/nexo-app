@@ -179,7 +179,7 @@ function _injectStyles() {
     O + '.is-cover .wel-cv{display:flex;}',
     O + ' .wel-cv-name{font-size:44px;font-weight:900;letter-spacing:-1px;line-height:1;background:linear-gradient(90deg,#fff 10%,#9db8ff 60%,#c4a5ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(138,61,255,.55));opacity:0;animation:welUp .7s .15s ease forwards;}',
     O + ' .wel-cv-phrase{align-self:flex-end;text-align:right;font-size:24px;font-weight:800;line-height:1.15;max-width:240px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.8);opacity:0;animation:welUp .7s .6s ease forwards;}',
-    O + ' .wel-cv-phrase b{color:#ff5a2b;text-shadow:0 0 14px rgba(255,35,1,.7);}',
+    O + ' .wel-cv-phrase b{background:linear-gradient(90deg,#5fd8ff,#c58bff);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;}',
     '@media (prefers-reduced-motion: reduce){' + O + ' *,' + O + ' *::after{animation:none !important;transition:none !important;} ' + O + ' .wel-tip,' + O + ' .bub,' + O + ' .typing,' + O + ' .wel-path span,' + O + ' .wel-path i,' + O + ' .ppl{opacity:1 !important;transform:none !important;}}'
   ].join('\n');
   document.head.appendChild(s);
@@ -286,14 +286,15 @@ function _slides() {
     { c: ['#f59e0b', '#ec4899'], sc: 'status', k: t('welcome_k3', 'Trucos'),
       title: t('welcome_se_title', 'Estados'),
       tag: t('welcome_se_tag', 'Comparte tu día con quien tú elijas.'),
-      tips: [['➡️', t('welcome_se_t1', 'Toca la <b>flecha →</b> de arriba (junto a la lupa) o desliza hacia la <b>izquierda</b>.')],
+      tips: [['👈', t('welcome_se_t1', 'Desliza la lista de chats hacia la <b>izquierda</b>.')],
         ['⭕', t('welcome_se_t2', 'Toca un círculo para ver sus estados; un <b>puntito</b> te avisa de los nuevos.')],
         ['📝', t('welcome_se_t3', 'En <b>«Mi estado»</b> publicas texto, foto, audio o vídeo.')],
         ['👀', t('welcome_se_t4', 'En <b>«Mis estados»</b> eliges <b>quién los ve</b>.')]] },
     { c: ['#06b6d4', '#22c55e'], sc: 'offline', k: t('welcome_k4', 'El superpoder'),
       title: t('welcome_sc_title', 'Sin internet, también'),
       tag: t('welcome_sc_tag', 'Aquí es donde Nexbeat brilla: <b>tu mensaje encuentra cómo llegar</b>.'),
-      tips: [['📍', t('welcome_sc_t1', 'Toca el <b>símbolo junto al nombre</b> del chat: te dice por dónde va.')],
+      tips: [['🔵', t('welcome_sc_t0', 'El <b>aro</b> de su foto dice cómo le llegas ahora: <b>azul</b>, Bluetooth; <b>cian</b>, Wi-Fi o internet; <b>gris</b>, sin conexión.')],
+        ['📍', t('welcome_sc_t1', 'Toca el <b>símbolo junto al nombre</b> del chat: te dice por dónde va.')],
         ['🦘', t('welcome_sc_t2', '<b>Salto</b> por otro Nexbeat o <b>internet prestado</b> de un Nexbeat cercano.')],
         ['📦', t('welcome_sc_t3', 'Los archivos grandes van por <b>Wi-Fi Direct</b>, rapidísimo y sin datos.')],
         ['🎯', t('welcome_sc_t4', 'Entre mucha gente: en el menú del chat (toca su foto) puedes <b>buscar a la persona</b>.')]] },
@@ -302,7 +303,8 @@ function _slides() {
       tag: t('welcome_sp_tag', 'Privada de verdad, y recuperable si pierdes el teléfono.'),
       tips: [['🔒', t('welcome_sp_t1', 'Toca el <b>🔒</b> del inicio de un chat para verificar con <b>QR</b>.')],
         ['👆', t('welcome_sp_t2', '<b>Ajustes → {sec}</b>: bloqueo con huella o PIN.').replace('{sec}', S('sec', 'Seguridad y privacidad'))],
-        ['🔥', t('welcome_sp_t3', '<b>Ajustes → {bk}</b>: <b>Fénix</b> recupera tu cuenta si pierdes el teléfono, y «Pasar mi cuenta» la lleva a uno nuevo.').replace('{bk}', S('backup', 'Protección de tu cuenta'))]] },
+        ['🔥', t('welcome_sp_t3', '<b>Ajustes → {bk}</b>: <b>Fénix</b> recupera tu cuenta si pierdes el teléfono, y «Pasar mi cuenta» la lleva a uno nuevo.').replace('{bk}', S('backup', 'Protección de tu cuenta'))],
+        ['🚫', t('welcome_sp_t4', 'Puedes <b>bloquear</b> a alguien desde su chat o su perfil: no se le avisa. Si quieres, lo que te mande se guarda como <b>evidencia</b>.')]] },
     { c: ['#ec4899', '#8b5cf6'], sc: 'yours', k: t('welcome_k6', 'Tu estilo'),
       title: t('welcome_sa_title', 'Hazla tuya'),
       tag: t('welcome_sa_tag', 'Colores, fondos y letra: como a ti te guste.'),
@@ -311,9 +313,10 @@ function _slides() {
         ['⚙️', t('welcome_sa_t3', 'La <b>ruedita</b> de arriba abre Ajustes.')]] },
     { c: ['#3b82f6', '#0ea5e9'], sc: 'bg', k: t('welcome_k7', 'Último paso'),
       title: t('welcome_s4_title', 'Que funcione siempre'),
-      tag: t('welcome_s4_tag', 'Un permiso y listo: Nexbeat queda atento aunque no lo veas.'),
-      tips: [['🔋', t('welcome_s4_t1', 'Cuando agregues a tu primer contacto te pediremos dejar que Nexbeat funcione en <b>segundo plano</b>.')],
-        ['🌙', t('welcome_s4_t2', 'Así recibes mensajes y llamadas con la <b>app cerrada</b> o la <b>pantalla apagada</b>.')]] }
+      tag: t('welcome_s4_tag', 'Con sus permisos, Nexbeat queda atento aunque no lo veas.'),
+      tips: [['🔋', t('welcome_s4_t1', 'Al empezar te pedimos los permisos para funcionar en <b>segundo plano</b>. Si dejaste alguno para después, está en <b>Ajustes → {notif}</b>.').replace('{notif}', S('notif', 'Notificaciones'))],
+        ['🌙', t('welcome_s4_t2', 'Así recibes mensajes y llamadas con la <b>app cerrada</b> o la <b>pantalla apagada</b>.')],
+        ['📞', t('welcome_s4_t3', 'Las llamadas que te llegan ocupan <b>toda la pantalla</b>, también con el teléfono bloqueado.')]] }
   ];
 }
 
