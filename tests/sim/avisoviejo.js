@@ -13,7 +13,7 @@ const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const { NostrRelay } = require('./nostr_relay');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
-const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onInviteLink'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true, alerts: { battery: false }, vendor: 'google' };
+const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onInviteLink'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true, vendor: 'google' };
 let RELAYS = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DistLoader extends ResourceLoader {

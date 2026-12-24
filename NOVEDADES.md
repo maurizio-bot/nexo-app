@@ -14,28 +14,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- El icono lleva gorro por Navidad.
 - El bloqueo de contactos es más firme, también con Nexbeat cerrada.
 </es-419>
 <it-IT>
-- L'icona ha il cappello di Natale.
 - Il blocco dei contatti è più solido, anche con Nexbeat chiusa.
 </it-IT>
 <en-US>
-- The icon wears a Christmas hat.
 - Blocking a contact is stronger, also with Nexbeat closed.
 </en-US>
 <pt-BR>
-- O ícone está com gorro de Natal.
 - O bloqueio de contatos está mais firme, também com o Nexbeat fechado.
 </pt-BR>
 <fr-FR>
-- L'icône porte un bonnet de Noël.
 - Le blocage d'un contact est plus solide, même avec Nexbeat fermée.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK que sigue a la 3767 (F-132, F-94, F-95 y D-23; rev/e276f41, 24-12-2026)
+- Las llamadas y videollamadas que te llegan ocupan toda la pantalla: con el teléfono bloqueado, en otra aplicación o dentro de Nexbeat. Los permisos se piden una sola vez, al abrir.
+- La solicitud que mandas se ve en tu lista: «Esperando que acepte».
+- El botón «+» ya no tapa textos y «atrás» ya no te saca de la bienvenida.
+- El icono lleva gorro por Navidad.
 
 ### APK 3767 (24-12-2026)
 - En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.

@@ -341,7 +341,8 @@ export const BLE_LINK_METHODS = {
   // { cerca: 'falta' } = hay que acercarse (F-79)
   // Seguridad 07-12 (punto 2): x = «cifras de su clave.cifras del secreto» de un enlace nuevo (parseInvite): la solicitud va SELLADA con su
   // clave, lleva el secreto y queda apuntado que solo vale su «sí» con ESA clave (_onNetRequest)
-  addByNexoId(id, inviteCode, x) {
+  // F-94: nombre = el que se conoce de esa persona (el de su enlace, la ficha del grupo): solo para la fila «esperando que acepte»
+  addByNexoId(id, inviteCode, x, nombre) {
     var self = this, nx = _normId(id);
     if (!/^nx[0-9a-z]{8}$/.test(nx)) return Promise.reject(new Error(t('add_err_badid', 'Ese no parece un Nexbeat ID (empieza por NX y 8 más)')));
     if (nx === _normId(self.localNexoId)) return Promise.reject(new Error(t('add_err_self', 'Ese es tu propio ID')));
@@ -356,6 +357,7 @@ export const BLE_LINK_METHODS = {
     var antes = self._reqStore('nexo_req_out').find(function(o) { return o.id === nx; });
     var out = self._reqStore('nexo_req_out').filter(function(o) { return o.id !== nx; });
     var ent = extra.ic ? { id: nx, at: Date.now(), ic: extra.ic } : { id: nx, at: Date.now() }; // DOC2 #3: con su código (su «sí» viene con él)
+    if (nombre) ent.name = String(nombre).replace(/[<>]/g, '').slice(0, 30);
     if (xs) { ent.k = xs.pk; } // seguridad 07-12: la clave de su enlace (solo vale su «sí» con esta)
     out.unshift(ent);
     self._reqSave('nexo_req_out', out);

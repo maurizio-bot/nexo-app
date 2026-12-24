@@ -42,10 +42,10 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
 
 (async () => {
   const radio = new Radio();
-  const nN = new NativePhone('N', 'NN:NN:NN:NN:NN:01', Object.assign({}, opts, { alerts: { battery: false }, vendor: 'google' }));
-  const nS = new NativePhone('S', 'SS:SS:SS:SS:SS:02', Object.assign({}, opts, { alerts: { battery: false }, vendor: 'google' }));
-  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:03', Object.assign({}, opts, { alerts: { battery: true }, vendor: 'google' }));
-  const nG = new NativePhone('G', 'GG:GG:GG:GG:GG:04', Object.assign({}, opts, { alerts: { battery: false }, vendor: 'google', sinNombre: true }));  // 05-12: teléfono nuevo, sin nombre (native_mock)
+  const nN = new NativePhone('N', 'NN:NN:NN:NN:NN:01', Object.assign({}, opts, { vendor: 'google' }));
+  const nS = new NativePhone('S', 'SS:SS:SS:SS:SS:02', Object.assign({}, opts, { vendor: 'google' }));
+  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:03', Object.assign({}, opts, { vendor: 'google' }));
+  const nG = new NativePhone('G', 'GG:GG:GG:GG:GG:04', Object.assign({}, opts, { vendor: 'google', sinNombre: true }));  // 05-12: teléfono nuevo, sin nombre (native_mock)
   [nN, nS, nA, nG].forEach((n) => { radio.add(n); n.load(); });
   // N/S/A ya tienen el nombre fijado (nexo_display_name) → la pantalla de nombre NO sale, prueban la guía en aislado (como
   // antes). G es un teléfono NUEVO del todo (sin nombre): 05-12, sin pantalla del nombre al arrancar; se pone en Perfil.
@@ -57,7 +57,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   ]);
   const r = { build: path.basename(buildDir) };
 
-  // N: nuevo — sale la guía; se recorre entera y al «Empezar» se cierra, marca el flag y sale el aviso de batería
+  // N: nuevo — sale la guía; se recorre entera y al «Empezar» se cierra y marca el flag
   // 05-12 (bienvenida ≤ 40 s): la guía larga ya NO sale sola; se abre desde Ajustes (force) y se prueba igual
   r.N_sin_guia_sola = !(await wait(() => !!$(N, 'nexo-welcome-overlay'), 9)) && N.win.localStorage.getItem('nexo_welcome_done') === '1';
   try { N.win.NEXO_welcome({ force: true }); } catch (e) {}
@@ -70,7 +70,6 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const tap = (W, x) => { const o = $(W, 'nexo-welcome-overlay'); o && o.dispatchEvent(new W.win.MouseEvent('click', { bubbles: true, clientX: x, clientY: 300 })); };
   const anchoN = N.win.innerWidth || 1024;
   r.N_boton_oculto_antes_de_la_ultima = (() => { const b = $(N, 'nexo-welcome-start'); return !!b && b.parentNode.style.visibility === 'hidden'; })();
-  r.N_aviso_bateria_aun_no = !$(N, 'nexo-bat-allow'); // la guía va ANTES del aviso de batería
   tap(N, anchoN / 2); await sleep(120);                         // centro de la portada → paso 2
   r.N_toque_centro_avanza = /^2 \//.test(kick(N));
   tap(N, anchoN - 20); await sleep(120);                        // derecha → paso 3
@@ -89,16 +88,11 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   click(N.win, $(N, 'nexo-welcome-start')); // ¡Empezar! → ANTES de cerrarse, la tarjeta de dónde volver a verla (dueño 28-11)
   r.N_tarjeta_donde_verla = await wait(() => !!$(N, 'nexo-welcome-outro'), 5) &&
     /Diagnóstico y ayuda/.test(txt(N, 'nexo-welcome-outro')) && /Guía de bienvenida/.test(txt(N, 'nexo-welcome-outro')) && !!$(N, 'nexo-welcome-overlay');
-  r.N_bateria_no_antes_de_entendido = !$(N, 'nexo-bat-allow');
   click(N.win, $(N, 'nexo-welcome-outro-ok')); // Entendido → cierra
   r.N_cierra = await wait(() => !$(N, 'nexo-welcome-overlay'), 10);
   r.N_marca_vista = (() => { try { return N.win.localStorage.getItem('nexo_welcome_done') === '1'; } catch (e) { return false; } })();
-  // 26-11 (dueño): instalación nueva y sin contactos → la batería ESPERA al primer contacto agregado; entonces sale
-  r.N_bateria_espera = !(await wait(() => !!$(N, 'nexo-bat-allow'), 6));
-  N.win.dispatchEvent(new N.win.CustomEvent('nexo:ble:contactAdded', { detail: {} }));
-  r.N_luego_aviso_bateria = r.N_bateria_espera && await wait(() => !!$(N, 'nexo-bat-allow'), 15);
 
-  // S: saltar — «Saltar» cierra la guía de una, marca el flag y también enlaza con el aviso de batería
+  // S: saltar — «Saltar» cierra la guía de una y marca el flag
   try { S.win.NEXO_welcome({ force: true }); } catch (e) {}
   r.S_sale_guia = await wait(() => !!$(S, 'nexo-welcome-overlay'), 5);
   // 28-11: flechas del teclado (como deslizar) avanzan y vuelven
@@ -109,9 +103,6 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   click(S.win, $(S, 'nexo-welcome-outro-ok'));
   r.S_cierra = await wait(() => !$(S, 'nexo-welcome-overlay'), 10);
   r.S_marca_vista = (() => { try { return S.win.localStorage.getItem('nexo_welcome_done') === '1'; } catch (e) { return false; } })();
-  r.S_bateria_espera = !(await wait(() => !!$(S, 'nexo-bat-allow'), 6));
-  S.win.dispatchEvent(new S.win.CustomEvent('nexo:ble:contactAdded', { detail: {} }));
-  r.S_luego_aviso_bateria = r.S_bateria_espera && await wait(() => !!$(S, 'nexo-bat-allow'), 15);
 
   // A: ya vista — NO sale sola; «Ver la guía otra vez» (force) la reabre aunque el flag esté puesto
   r.A_sin_guia = !(await wait(() => !!$(A, 'nexo-welcome-overlay'), 10));
@@ -149,8 +140,8 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ok = r.N_sin_guia_sola && r.N_sale_guia && r.N_once_pasos && r.N_primera_es_bienvenida && r.N_sin_atras_ni_siguiente && r.N_boton_oculto_antes_de_la_ultima && r.N_toque_centro_avanza && r.N_toque_derecha_avanza && r.N_toque_izquierda_regresa && r.N_destello_del_toque && r.N_punto_no_es_toque &&
-    r.N_aviso_bateria_aun_no && r.N_ultima_es_empezar && r.N_escena_y_consejos && r.N_saltar_oculto_en_ultima && r.N_tarjeta_donde_verla && r.N_bateria_no_antes_de_entendido && r.N_cierra && r.N_marca_vista && r.N_luego_aviso_bateria &&
-    r.S_sale_guia && r.S_avanza_con_flecha && r.S_saltar_avisa_donde && r.S_cierra && r.S_marca_vista && r.S_luego_aviso_bateria &&
+    r.N_ultima_es_empezar && r.N_escena_y_consejos && r.N_saltar_oculto_en_ultima && r.N_tarjeta_donde_verla && r.N_cierra && r.N_marca_vista && 
+    r.S_sale_guia && r.S_avanza_con_flecha && r.S_saltar_avisa_donde && r.S_cierra && r.S_marca_vista && 
     r.A_sin_guia && r.A_force_reabre && r.A_force_cierra &&
     r.G_sin_guia && r.G_sin_pantalla_nombre && r.G_nombre_del_telefono && r.G_perfil_ofrece_nombre &&
     r.G_sale_pantalla_nombre && r.G_aviso_permanente && r.G_confirmar_off_si_vacio && r.G_sin_numeros_ni_simbolos &&

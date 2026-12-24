@@ -2685,7 +2685,7 @@ class NativePhone {
       }),
       // Kotlin 2765: avisos con la pantalla apagada (opts.alerts = { notifications, fullScreen, battery } para empezar sin
       // algún permiso; "Arreglar" lo concede como si el usuario lo aceptara en los ajustes)
-      alertSettings: wrap('alertSettings', (c) => { const a = Object.assign({ notifications: true, fullScreen: true, battery: true }, self.opts.alerts || {}, self.alertFix || {}); c.resolve(Object.assign({}, a, { wakeOnMessage: self.wakeOnMsg !== false, vendor: self.opts.vendor || '' })); }), // (2772: fabricante)
+      alertSettings: wrap('alertSettings', (c) => { const a = Object.assign({ notifications: true, fullScreen: true, overlay: true, battery: true }, self.opts.alerts || {}, self.alertFix || {}); c.resolve(Object.assign({}, a, { wakeOnMessage: self.wakeOnMsg !== false, vendor: self.opts.vendor || '' })); }), // (2772: fabricante)
       setWakeOnMessage: wrap('setWakeOnMessage', (c, a) => { self.wakeOnMsg = a.on !== false; c.resolve({}); }),
       // 13-11 (Kotlin ScreenShareService): compartir pantalla. opts.screenDenied = el usuario dice que no al aviso de Android.
       // Con permiso, una imagen (JPEG mínimo) cada 1000/fps ms hasta screenShareStop; screenStopBySystem() = Android la corta.
@@ -2709,8 +2709,11 @@ class NativePhone {
         if (f > 1) iss.push(f >= 3 ? 'dnd_total' : 'dnd_priority'); c.resolve({ messages: m, calls: k, dnd: f > 1, dndKind: f >= 3 ? 'total' : f === 2 ? 'priority' : 'none', issues: iss, appEnabled: true }); }),
       silencedOpen: wrap('silencedOpen', (c, a) => { (self.silencedOpened = self.silencedOpened || []).push(a.what); const z = self.silenced = self.silenced || {};
         if (a.what === 'messages') z.messages = 'ok'; else if (a.what === 'calls') z.calls = 'ok'; else if (a.what === 'dnd') z.filter = 1; c.resolve({ opened: true }); }),
-      openAlertSetting: wrap('openAlertSetting', (c, a) => { (self.alertOpened = self.alertOpened || []).push(a.what); self.alertFix = Object.assign({}, self.alertFix, { [a.what]: true }); c.resolve({ opened: true }); }),
+      openAlertSetting: wrap('openAlertSetting', (c, a) => { (self.alertOpened = self.alertOpened || []).push(a.what); if ((self.opts.alertSticky || []).indexOf(a.what) < 0) self.alertFix = Object.assign({}, self.alertFix, { [a.what]: true }); /* alertSticky: el ajuste sale en gris (F-132) */ c.resolve({ opened: true }); }),
       callScreenDone: wrap('callScreenDone', (c) => { self.overLock = false; c.resolve({}); }),
+      // Kotlin CallFront.vista (F-132): la página dice si su pantalla de llamada está puesta; ring: el aviso va callado y el tono lo pone ella (opts.callRing)
+      callUnlock: wrap('callUnlock', (c) => { c.resolve({ ok: !self.opts.locked }); }), // Kotlin CallFront.desbloquea: bloqueado y sin desbloquear → no
+      callScreenShown: wrap('callScreenShown', (c, a) => { self.callShown = a.on === true; c.resolve({ ring: self.callShown && self.opts.callRing === true }); }),
       callAction: wrap('callAction', (c) => {
         const o = {};
         if (self.pendingAnswer) { o.answer = self.pendingAnswer; o.answerOffer = self.pendingAnswerOffer || ''; }
@@ -2825,7 +2828,7 @@ class NativePhone {
       // diag. 3232 (Kotlin setAddKeysImpl): claves de los agregados de cerca en curso; solo firman/comprueban la prueba de vida del enlace
       setAddKeys: wrap('setAddKeys', (c, a) => { self.addKeys = new Map(); (a.keys || []).forEach((k) => { try { self.addKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } c.resolve({ keys: self.addKeys.size }); }),
       setAckKeys: wrap('setAckKeys', (c, a) => { self.ackDesde = new Map((a.keys || []).filter((k) => k.d > 0).map((k) => [String(k.nx).toLowerCase(), k.d])); self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
-      ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; self.notifPermAskedAt = self.notifPermAskedAt || Date.now(); c.resolve({ granted: !self.opts.noNotifPerm }); }),
+      ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; self.notifPermAskedAt = self.notifPermAskedAt || Date.now(); if (!self.opts.noNotifPerm) self.alertFix = Object.assign({}, self.alertFix, { notifications: true }); c.resolve({ granted: !self.opts.noNotifPerm }); }),
       // Kotlin 06-12 MsgNotifier.drop + UnreadBook.drop: el sobre de ese msgId era de control (ya descifrado): SeenMsgs (el aviso de
       // respaldo de los 4 s ya no sale) y fuera de su chat; sin nada más, el aviso se quita
       dropMsgNotification: wrap('dropMsgNotification', (c, a) => {

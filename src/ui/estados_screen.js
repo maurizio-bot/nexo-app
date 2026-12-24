@@ -160,7 +160,7 @@ function _hintFree() {
   return !!b && !_open && !_g && !b.classList.contains('chat-view-active') && !(bp && bp.classList.contains('active')) && !!document.getElementById('contacts-view') &&
     // 29-11 (revisión de capas): también la pantalla del nombre de un teléfono nuevo y cualquier ventana modal: el aviso salía DEBAJO de
     // ellas, se daba por visto y el usuario nunca lo veía
-    !document.querySelector('#nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #estado-overlay, #nexo-profile-sheet, #nexo-settings-sheet, #fullscreen-media-overlay, [aria-modal="true"]') && document.visibilityState !== 'hidden';
+    !document.querySelector('#nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #nexo-permisos, #estado-overlay, #nexo-profile-sheet, #nexo-settings-sheet, #fullscreen-media-overlay, [aria-modal="true"]') && document.visibilityState !== 'hidden';
 }
 // 29-11 (revisión de capas): ¿hay algo fijo de pantalla completa por ENCIMA del aviso (recortar foto, fondo, ficha, juego, llamada, bloqueo…)?
 // Entonces el aviso saldría tapado y se daría por visto sin que nadie lo vea: se espera.
