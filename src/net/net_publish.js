@@ -199,6 +199,8 @@ export const netPublish = {
     try { this._saveState(); } catch (e) {}
   },
   // 3350: ¿algún relé limitó o castigó hace poco? (lo de fondo, como Fénix, cede internet mientras tanto)
+  // ¿Todos los relés por los que publico han limitado hace menos de ms? Un «no» más a algo prescindible alarga el freno del aviso de presencia
+  todosLimitan(ms) { var now = Date.now(), n = 0, l = 0; this.relays.forEach(function(r) { if (!r.open || r.lo || r.fetchOnly) return; n++; if (r.limitKind === 'rate' && now - (r.limitAt || 0) < ms) l++; }); return n > 0 && l === n; },
   relayLimitedRecently(ms) { return !!this._limitAt && Date.now() - this._limitAt < (ms || LIMIT_CALM_MS); },
   // ---------- Fase 1 (28-11, contrato B.5): «dónde leo» ----------
   // Los relés donde escucho de verdad (la app y, desde la fase 1, también la parte nativa: la misma lista). Va en mi saludo cifrado.

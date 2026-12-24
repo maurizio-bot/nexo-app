@@ -341,6 +341,9 @@ html.nx-callbar.nx-cctop { --nx-arriba: calc(var(--nx-cb-h, 52px) + var(--nx-cct
 .game-rank-seg::-webkit-scrollbar { display: none; }
 .game-rank-segbtn { flex: 1 0 auto; min-height: 44px; padding: 8px 14px; border: none; border-radius: 999px; background: var(--nx-surface); color: var(--nx-muted);
   font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* todos los juegos a la vista (dueño 24-12): en una fila que se deslizaba, tres quedaban escondidos */
+.game-rank-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+.game-rank-games .game-rank-segbtn { min-height: 44px; padding: 6px 4px; border-radius: 14px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
 .game-rank-segbtn.on { background: var(--nx-cyan); color: #04121a; }
 .game-rank-empty { text-align: center; color: var(--nx-muted); padding: 24px 12px; font-size: 14px; line-height: 1.4; }
 

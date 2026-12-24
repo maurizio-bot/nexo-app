@@ -113,7 +113,7 @@ function llega(g, ev) {
 }
 function monta(g, campo) {
   var s = g.st, v = lienzo(campo, AL / AN, function(c, w, h) { _dibuja(g, c, w, h); }), vivo = true, antes = 0, ini = null;
-  var ay = document.createElement('div'); ay.className = 'duelo-ayuda'; ay.textContent = t('game_lab_a', 'Desliza para moverte. Caza una medusa y le aparece a {n}').replace('{n}', g.oppName); campo.appendChild(ay);
+  var ay = document.createElement('div'); ay.className = 'duelo-ayuda duelo-mando'; ay.textContent = t('game_lab_a', 'Desliza para moverte. Caza una medusa y le aparece a {n}').replace('{n}', g.oppName); campo.appendChild(ay);
   var hacia = function(dx, dy) { if (Math.max(Math.abs(dx), Math.abs(dy)) < 14) return false; s.G.y.q = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3); return true; };
   campo.style.touchAction = 'none';
   campo.ontouchstart = function(e) { var q = e.touches[0]; ini = [q.clientX, q.clientY]; };

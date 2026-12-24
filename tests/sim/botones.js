@@ -122,6 +122,7 @@ const P = [
   ['juegos: Tetris en pausa', '#tetris-overlay', 'chat', async () => { window.__nexoOpenTetris(); await z(200); window.__nexoPauseTetris(); }, () => window.__nexoCloseTetris()],
 ].concat([['Conecta 4', '#c4-overlay', 'C4'], ['Tetris versus', '#tvs-overlay', 'Tvs'], ['Tenis', '#duelo-overlay', 'Duelo'], ['Laberinto versus', '#duelo-overlay', 'Duelo']].map((j) => ['juegos: ' + j[0], j[1], 'chat',
   new Function('window.__nexoOpenGamePicker(window.idB); const b = Array.from(document.querySelectorAll(".game-pick-item")).find((x) => (x.querySelector(".game-pick-name") || {}).textContent === "' + j[0] + '"); if (b) b.click(); return z(400);'), new Function('window.__nexoClose' + j[2] + '()')]))).concat([
+  ...[['🎾', 'Tenis'], ['🐙', 'Laberinto']].map((j) => ['juegos: ' + j[1] + ' jugando', '#duelo-overlay', 'chat', new Function('window.__nexoOpenGamePicker(window.idB); Array.from(document.querySelectorAll(".game-pick-item")).find((x) => x.textContent.indexOf("' + j[0] + '") >= 0).click(); const g = window.__nexoDuelo(window.idB); g.J.arranca(g); g.fase = "juego"; window.__nexoDueloPinta(window.idB); return z(400);'), () => window.__nexoCloseDuelo()]),
   ['portada', '#nx-portada', 'lista', () => { window.__nexbeatPri.portada(); }, () => fuera('#nx-portada')],
   ['guía de bienvenida', '#nexo-welcome-overlay', 'lista', () => { window.NEXO_welcome({ force: true }); }, () => fuera('#nexo-welcome-overlay')],
   ['guía de chats', '#nx-guia', 'lista', () => { window.__nexbeatGuia.abrir(); }, () => window.__nexbeatGuia.cerrar()],
