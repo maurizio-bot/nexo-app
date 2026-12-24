@@ -30,6 +30,7 @@ export function cortaEnvio(ack, id, err) {
     if (e) { hubo = true; clearTimeout(e.timer); ack.pendingAcks.delete(id); try { e.reject(err); } catch (e2) {} }
     var st = ack.outgoingStreams && ack.outgoingStreams.get(id);
     if (st) { hubo = true; if (typeof st.abort === 'function') st.abort(); ack.outgoingStreams.delete(id); }
+    if (typeof ack.sinMyNxCorta === 'function') ack.sinMyNxCorta(id); // F-ROTID3
     if (ack.preparing) ack.preparing.delete(id);
     if (ack._chatPrep) ack._chatPrep.delete(id);
   } catch (e3) {}
