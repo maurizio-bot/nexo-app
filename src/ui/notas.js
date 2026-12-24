@@ -8,7 +8,7 @@ import { t } from './i18n.js';
 import { _getCurrentContactId, _myNexoId, _normId, _vista } from './chat_format.js';
 import { vaultLoadRecent, vaultLoadMessages, vaultSaveMessages } from '../vault/vault_manager.js';
 import { pendIsBad } from '../vault/vault_msgs_pend.js';
-import { alLeerLista, notasMarca, ponNotasMarca } from './contacts_listview.js';
+import { alLeerLista, notasMarca, ponNotasMarca } from './notas_marca.js';
 
 var ICONO = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>'; // SVG fijo
 export var NOTAS_ICONO = ICONO;
