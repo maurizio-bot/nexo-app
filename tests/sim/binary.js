@@ -79,11 +79,11 @@ const st = (p) => ({ bin_enviados: p.native.stats.binChunksOut || 0, bin_recibid
   };
   const sinXs = process.argv.includes('--sinxs'); r.xs_perdidas = 0;
   if (sinXs) {
-    const air = A.native._air; let dentro = false;
+    const air = A.native._air; let junto = ''; const dentro = () => { const i = junto.lastIndexOf('"xs":"'); return i >= 0 && junto.indexOf('"', i + 6) < 0; };
     A.native._air = function (from, to, bytes, source, tag) {
       const x = Buffer.from(bytes).toString('latin1');
-      if (dentro && !r.xs_perdidas && x.indexOf('"') < 0) { r.xs_perdidas++; return; }
-      const i = x.lastIndexOf('"xs":"'); dentro = i >= 0 ? x.indexOf('"', i + 6) < 0 : dentro && x.indexOf('"') < 0;
+      if (dentro() && !r.xs_perdidas && x.indexOf('"') < 0) { r.xs_perdidas++; return; }
+      junto = (junto + x).slice(-20000);
       return air.call(this, from, to, bytes, source, tag);
     };
   }
