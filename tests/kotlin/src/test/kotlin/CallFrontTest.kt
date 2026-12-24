@@ -1,6 +1,7 @@
 import com.nexo.ble.CallFrontPlan
 import com.nexo.ble.CallFrontPlan.Modo
 import com.nexo.ble.CallFrontState
+import com.nexo.ble.CallFrontState.Cambio
 import com.nexo.ble.CallMiss
 import java.io.File
 import kotlin.test.Test
@@ -32,13 +33,23 @@ class CallFrontTest {
     @Test fun sobreElBloqueoNuncaSeVeUnChat() {
         val s = CallFrontState()
         s.suena(true); assertTrue(s.tapada, "tapada hasta que la página ponga la llamada")
-        assertFalse(s.vista(false, true), "la página aún no la tenía: no se suelta el bloqueo"); assertTrue(s.tapada && s.armada)
-        assertFalse(s.vista(true, true)); assertFalse(s.tapada)
-        assertTrue(s.vista(false, true), "minimizada con el teléfono bloqueado: vuelve el bloqueo"); assertTrue(s.tapada); assertFalse(s.armada)
+        assertEquals(Cambio.NADA, s.vista(false, true), "la página aún no la tenía: no se suelta el bloqueo"); assertTrue(s.tapada && s.armada)
+        assertEquals(Cambio.NADA, s.vista(true, true)); assertFalse(s.tapada)
+        assertEquals(Cambio.SUELTA, s.vista(false, true), "minimizada con el teléfono bloqueado: vuelve el bloqueo"); assertTrue(s.tapada); assertFalse(s.armada)
         s.desbloqueado(); assertFalse(s.tapada)
         s.suena(true); s.vista(true, true); s.fin(true); assertTrue(s.tapada, "al terminar tampoco asoma lo de detrás")
         s.desbloqueado(); s.suena(false); assertFalse(s.tapada, "sin bloqueo no hay nada que tapar"); s.fin(false); assertFalse(s.tapada)
         s.vista(true, false); s.ventanaNueva(); s.suena(true); assertTrue(s.tapada, "la ventana se rehízo: lo que dijo la de antes no vale")
+    }
+    @Test fun minimizadaDesbloqueadoYBloqueadoDespuesNoSeVeLaApp() {
+        val s = CallFrontState(); s.suena(false); s.vista(true, false)
+        assertEquals(Cambio.SUELTA, s.vista(false, false), "minimizada: ya no se puede ver sobre el bloqueo"); assertFalse(s.armada); assertFalse(s.tapada)
+        assertEquals(Cambio.ARMA, s.vista(true, false), "de vuelta en la llamada, sí"); assertTrue(s.armada)
+        s.fin(false); assertEquals(Cambio.NADA, s.vista(true, false), "una llamada que no abrió la app no la pone sobre el bloqueo"); assertFalse(s.armada)
+    }
+    @Test fun unaVezPorLlamadaYSinAvisosTambien() {
+        assertTrue(src("PluginAlerts.kt").contains("intent.removeExtra(MsgNotifier.EXTRA_CALL_FROM)"), "volver a la app no la vuelve a armar")
+        assertTrue(src("MsgNotifier.kt").contains("!avisos && !CallFront.sobreOtras(ctx)"), "sin avisos pero con permiso sobre otras, se abre igual")
     }
     @Test fun mientrasOtraSuenaNoSeSuelta() {
         val m = CallMiss(); assertFalse(m.alguna(0)); m.ring("a", "A", false, "o1", 0); m.ring("b", "B", false, "o2", 0)

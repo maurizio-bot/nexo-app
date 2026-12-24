@@ -74,6 +74,9 @@ const tapado = (page, id) => page.evaluate((sid) => {
     await click(P.B, '#nexo-call-screen .call-accept');
     c.activa_s = await waitFor(async () => (await calls(P.B)).uno === 'active', 20000); await sleep(700);
     c.en_curso = await tapado(P.B, 'nexo-call-screen');
+    // con el teléfono bloqueado y sin desbloquearlo, «Agregar» no enseña los contactos
+    H.nat.B.opts.locked = true; await click(P.B, '#nexo-call-screen .call-add'); await sleep(400);
+    c.bloqueado_sin_contactos = await P.B.evaluate(() => !document.getElementById('nexo-contact-picker')); H.nat.B.opts.locked = false;
     // el selector de «Agregar» sale por encima de la llamada
     await click(P.B, '#nexo-call-screen .call-add'); await sleep(400);
     c.selector_a_la_vista = await P.B.evaluate(() => { const o = document.getElementById('nexo-contact-picker'), e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!o && o.contains(e); });
@@ -82,6 +85,9 @@ const tapado = (page, id) => page.evaluate((sid) => {
     c.sigue_abierto = await P.B.evaluate(sigue[caso]);
   }
   // Grupo: suena con la hoja abierta (el estado que da group_call.js al sonar)
+  // El aviso va callado (la app se abrió sola encima de otra): el tono lo pone la app, también en la de grupo, y se para al acabar
+  H.nat.B.opts.callRing = true;
+  await P.B.evaluate(() => { const C = window.AudioContext; window.__tonos = []; window.AudioContext = function () { const x = new C(); window.__tonos.push(x); return x; }; });
   r.grupo = await P.B.evaluate(() => {
     const bi = window.bleInterface, me = bi.localNexoId, otro = 'nexo-' + '1'.repeat(8);
     const st = { state: 'ringing', gid: 'g1', host: otro, members: [me, otro], legs: [], video: true };
@@ -90,10 +96,15 @@ const tapado = (page, id) => page.evaluate((sid) => {
   });
   await sleep(700); r.grupo = await tapado(P.B, 'nexo-gcall-screen');
   if (SHOTS) await P.B.screenshot({ path: path.join(SHOTS, 'dentro_grupo.png') });
+  r.grupo_tono = (await waitFor(() => P.B.evaluate(() => window.__tonos.some((x) => x.state !== 'closed')), 4000)) !== null;
+  const finPrevio = H.nat.B.calls.filter((c) => c.name === 'callScreenDone').length;
+  await P.B.evaluate(() => { window.bleInterface.gcall.gc = null; window.bleInterface.gcall.state = () => null; window.dispatchEvent(new CustomEvent('nexo:gcall', { detail: null })); window.dispatchEvent(new CustomEvent('nexo:gcallEnded', { detail: { why: 'hangup' } })); });
+  r.grupo_tono_para = (await waitFor(() => P.B.evaluate(() => window.__tonos.every((x) => x.state === 'closed')), 4000)) !== null;
+  r.grupo_fin = H.nat.B.calls.filter((c) => c.name === 'callScreenDone').length > finPrevio;
   r.errores = logs.filter((l) => /PAGEERROR/.test(l)).slice(0, 5);
   const limpio = (t) => !!t && t.puntos >= 15 && t.ajenos === 0;
   const rp = r.permisos, permisosOk = rp.fin && ['notifications', 'fullScreen', 'overlay', 'battery', 'vendor'].every((k) => rp[k] && rp[k].sale && rp[k].cabe) && rp.overlay.suena && limpio(rp.overlay.llamada) && rp.overlay.sigue && rp.overlay.gris;
-  const ok = Object.values(r.casos).every((c) => limpio(c.sonando) && limpio(c.en_curso) && c.selector_a_la_vista && c.sigue_abierto) && permisosOk && limpio(r.grupo) && !r.errores.length;
+  const ok = Object.values(r.casos).every((c) => limpio(c.sonando) && limpio(c.en_curso) && c.selector_a_la_vista && c.bloqueado_sin_contactos && c.sigue_abierto) && permisosOk && limpio(r.grupo) && r.grupo_tono && r.grupo_tono_para && r.grupo_fin && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LLAMADACUBRE ' + JSON.stringify(r));
   await H.close(); process.exit(ok ? 0 : 1);

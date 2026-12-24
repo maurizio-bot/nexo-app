@@ -2685,6 +2685,7 @@ class NativePhone {
       openAlertSetting: wrap('openAlertSetting', (c, a) => { (self.alertOpened = self.alertOpened || []).push(a.what); if ((self.opts.alertSticky || []).indexOf(a.what) < 0) self.alertFix = Object.assign({}, self.alertFix, { [a.what]: true }); /* alertSticky: el ajuste sale en gris (F-132) */ c.resolve({ opened: true }); }),
       callScreenDone: wrap('callScreenDone', (c) => { self.overLock = false; c.resolve({}); }),
       // Kotlin CallFront.vista (F-132): la página dice si su pantalla de llamada está puesta; ring: el aviso va callado y el tono lo pone ella (opts.callRing)
+      callUnlock: wrap('callUnlock', (c) => { c.resolve({ ok: !self.opts.locked }); }), // Kotlin CallFront.desbloquea: bloqueado y sin desbloquear → no
       callScreenShown: wrap('callScreenShown', (c, a) => { self.callShown = a.on === true; c.resolve({ ring: self.callShown && self.opts.callRing === true }); }),
       callAction: wrap('callAction', (c) => {
         const o = {};
