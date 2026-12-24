@@ -13,6 +13,7 @@
  * Seguridad (SEG-F, 22-12): los textos viajan con la firma de quien los escribió (gf, group_firma.js) y aquí se comprueba (histOk:1). Lo que
  * no la trae (de versiones anteriores, adjuntos, textos editados) lo podría haber inventado quien lo manda: va «sin verificar» (avisos de serie de chat_layout.js).
  */
+import { corta } from './corta.js'; // F-167
 import { histCorregible } from '../core/firma_forma.js'; import { sinLocales } from './ble_ack_shared.js'; // SEG-R 6
 import { t } from './i18n.js';
 import { _sendTextTo } from './send.js';
@@ -117,7 +118,7 @@ export function onHistoryQuery(from, act) {
         o.at = m.attachmentType; o.am = _wireMeta(m.attachmentMeta);
         var pl = typeof m.attachmentPayload === 'string' ? m.attachmentPayload : '';
         if (pl && pl.length > 16 && pl.length <= HIST_ATT_MAX * 4 / 3) o.ap = pl;
-        else { o.at = null; o.am = null; o.c = '📎 ' + t('grp_hist_big', 'Archivo grande no incluido en el historial') + ((m.attachmentMeta && m.attachmentMeta.name) ? ': ' + String(m.attachmentMeta.name).substring(0, 80) : ''); }
+        else { o.at = null; o.am = null; o.c = '📎 ' + t('grp_hist_big', 'Archivo grande no incluido en el historial') + ((m.attachmentMeta && m.attachmentMeta.name) ? ': ' + corta(m.attachmentMeta.name, 80) : ''); }
       }
       if (o.c.length > HIST_PART) o.c = o.c.substring(0, 2000);
       if (!o.at && !m._own) o.gf = grpFirmaForma(m.gf);

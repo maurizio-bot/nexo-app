@@ -11,6 +11,7 @@
  * - En el teléfono, solo en archivos cifrados (nexo_evid*); nada en localStorage ni en el registro. Desbloquear la apaga, no la borra.
  * La pantalla está en evidencia_ui.js.
  */
+import { corta } from './corta.js'; // F-167
 import { isBlocked, isGroupWire } from './bloqueo.js';
 import { _normId, _getContactByUUID, _chatKind } from './ble_helpers.js';
 import { parseCallSignal } from './calls.js';
@@ -124,13 +125,13 @@ export async function evidMensaje(nx, id, content, ts, sentTs, name, key) {
     if (k && /^nexo_(act|diag|cita)$/.test(k.type)) return false; // editar, borrar, reaccionar, estados: no es un mensaje, y lo guardado no cambia
     if (a && a.type === 'attachment') {
       var m = a.meta || {}, p = typeof a.payload === 'string' ? a.payload : '';
-      e.kind = 'att'; e.text = String(m.caption || '').slice(0, 2000);
+      e.kind = 'att'; e.text = corta(m.caption, 2000);
       e.att = { t: String(a.attachmentType || 'file').slice(0, 20), name: String(m.name || '').slice(0, 200), mime: String(m.mime || m.mimeType || '').slice(0, 100), size: Number.isSafeInteger(m.size) && m.size > 0 ? m.size : 0 };
       if (/^(location|contact|poll)$/.test(e.att.t)) { e.text = p.slice(0, 20000); delete e.att; e.kind = 'text'; }
       else if (p === 'ptr' && a.ptr && !validatePointer(a.ptr)) { e.att.size = a.ptr.raw; e.att.no = 'red'; pend = { id: e.id, ptr: a.ptr, att: e.att, sent: e.sent, name: e.name, n: 0, next: 0 }; }
       else if (/^[A-Za-z0-9+/]{16,}={0,2}$/.test(p)) { b64 = p; e.att.size = _b64Bytes(p); e.att.h = await _sha256Hex(new TextEncoder().encode(p)); }
       else e.att.no = 'big';
-    } else e.text = a && a.type === 'nexo_sticker' ? String(a.s || '🎟️') : String(_plainText(content) || '').slice(0, 60000);
+    } else e.text = a && a.type === 'nexo_sticker' ? String(a.s || '🎟️') : corta(_plainText(content), 60000);
     if (e.kind === 'text' && !e.text) return false;
   }
   if (!e.id) e.id = 'x' + (await _sha256Hex(new TextEncoder().encode(nx + content))).slice(0, 20);

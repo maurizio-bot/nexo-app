@@ -13,6 +13,7 @@
  *   pi la foto del grupo (data URL), solo cuando el cambio la trae (su huella va firmada en el estado: ph)
  * El texto (c) de un cambio lleva gs:1: el que recibe NO lo muestra; escribe él mismo el aviso con lo que de verdad cambió.
  */
+import { corta } from './corta.js'; // F-167
 import { gsClean, gsVerify, gsImplicit, gsCan, gsStepError, gsJumpError, gsGenesisError, gsBranchWins, gsWriteOk, gsNext, gsDiff, gsSigned, gsSigToB64, gsIsBoss, gsOpen, gsId, GS_LOG_KEEP, GS_CHAIN_SEND, GS_MAX_MEMBERS } from './group_state.js';
 import { e2eSign, e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { _getBLEContacts } from './ble_helpers.js';
@@ -185,7 +186,7 @@ export var groupAdminMethods = {
     return this.change(gid, o, { notice: '👥 ' + n.join(' · ') });
   },
   renameSigned(gid, name) {
-    var nm = String(name || '').trim().substring(0, 60);
+    var nm = corta(String(name || '').trim(), 60);
     if (!nm || nm === this.state(gid).n) return Promise.resolve(this.state(gid));
     return this.change(gid, { n: nm }, { notice: '👥 ' + t('grp_n_name', 'Nombre del grupo: ') + '«' + nm + '»' });
   },
