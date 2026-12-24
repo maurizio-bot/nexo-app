@@ -14,33 +14,38 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al pasar de datos móviles a Wi-Fi, Nexbeat espera a que el Wi-Fi esté estable y abre lo nuevo antes de soltar lo de antes: sin cortes al entrar y salir de casa.
-- Al volver a la app, el camino por Wi-Fi ya no se da por malo con una medida vieja.
-- Un mensaje que esperaba a poder ir por internet sale en cuanto se puede.
+- Lo que escribes nada más abrir la app sale a la primera, también en grupos.
+- En grupos, el video en alta calidad llega siempre a su video y los archivos grandes se comprueban al recibirlos.
+- Si la conexión se corta justo al salir un mensaje, sale en cuanto vuelve, sin esperar de más.
 </es-419>
 <it-IT>
-- Passando dai dati mobili al Wi-Fi, Nexbeat aspetta che il Wi-Fi sia stabile e apre il nuovo prima di lasciare il vecchio: niente interruzioni entrando e uscendo di casa.
-- Tornando all'app, il Wi-Fi non viene più dato per cattivo con una misura vecchia.
-- Un messaggio in attesa di internet parte appena si può.
+- Ciò che scrivi appena apri l'app parte al primo colpo, anche nei gruppi.
+- Nei gruppi, il video in alta qualità arriva sempre al suo video e i file grandi vengono verificati alla ricezione.
+- Se la connessione cade proprio mentre parte un messaggio, riparte appena torna, senza attese inutili.
 </it-IT>
 <en-US>
-- When moving from mobile data to Wi-Fi, Nexbeat waits until the Wi-Fi is stable and opens the new connection before dropping the old one: no cuts when coming and going from home.
-- When you return to the app, Wi-Fi is no longer judged bad from an old reading.
-- A message waiting for internet goes out as soon as it can.
+- What you write right after opening the app goes out the first time, in groups too.
+- In groups, the high-quality video always reaches its own video, and large files are checked when received.
+- If the connection drops just as a message is leaving, it goes out as soon as it is back, with no extra wait.
 </en-US>
 <pt-BR>
-- Ao passar dos dados móveis para o Wi-Fi, o Nexbeat espera o Wi-Fi ficar estável e abre a conexão nova antes de soltar a antiga: sem cortes ao entrar e sair de casa.
-- Ao voltar ao app, o Wi-Fi não é mais dado como ruim por uma medida antiga.
-- Uma mensagem que esperava a internet sai assim que for possível.
+- O que você escreve logo ao abrir o app sai de primeira, também nos grupos.
+- Nos grupos, o vídeo em alta qualidade chega sempre ao seu vídeo e os arquivos grandes são verificados ao receber.
+- Se a conexão cair bem na hora de sair uma mensagem, ela sai assim que voltar, sem espera a mais.
 </pt-BR>
 <fr-FR>
-- En passant des données mobiles au Wi-Fi, Nexbeat attend que le Wi-Fi soit stable et ouvre la nouvelle connexion avant de quitter l'ancienne : pas de coupure en rentrant ou en sortant.
-- Au retour dans l'app, le Wi-Fi n'est plus jugé mauvais sur une vieille mesure.
-- Un message qui attendait internet part dès que possible.
+- Ce que vous écrivez dès l'ouverture de l'app part du premier coup, même dans les groupes.
+- Dans les groupes, la vidéo en haute qualité rejoint toujours sa vidéo et les gros fichiers sont vérifiés à la réception.
+- Si la connexion se coupe juste au départ d'un message, il part dès qu'elle revient, sans attente inutile.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK de junta-b6 (F-88 y F-17b; 24-12-2026)
+- Al pasar de datos móviles a Wi-Fi, Nexbeat espera a que el Wi-Fi esté estable y abre lo nuevo antes de soltar lo de antes: sin cortes al entrar y salir de casa.
+- Al volver a la app, el camino por Wi-Fi ya no se da por malo con una medida vieja.
+- Un mensaje que esperaba a poder ir por internet sale en cuanto se puede.
 
 ### APK de rev/7440361 (SEG-PQ1 y SEG-PQ2; 24-12-2026)
 - Tus chats renuevan solos, cada día o cada 50 mensajes, la protección contra los ordenadores cuánticos del futuro. Vale cuando los dos tienen esta versión.
