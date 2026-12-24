@@ -65,7 +65,7 @@ for (const f of files) if (/audit/i.test(f) || f === 'tamano.js' || f === 'noved
 // grafo de imports ni el mapa de cobertura la ven y su caché no cambiaba con src/: Z dormido metió dos llamadas directas y la zona salió verde.
 // Las pruebas que leen el árbol como texto van siempre (baratas: < 1 s), con caché atada al árbol entero (claveCache) y exentas del tope.
 // 23-12: 3 de 14 rojos en dos días traían un archivo nuevo fuera de la lista blanca, y 2 eran solo eso
-for (const f of files) if (f === 'nombresweb.js') add(f, 'olvido repetido en el CI (siempre)');
+for (const f of files) if (f === 'nombresweb.js' || f === 'e6b.js') add(f, 'olvido repetido en el CI (siempre)');
 for (const f of files) if (f === 'avisar.js') add(f, 'lee src/ como texto (siempre)'); // 07-12: tamaño y NOVEDADES tiraron el CI 3235
 const testsChanged = changed.filter((c) => c.startsWith('tests/sim/') && files.includes(path.basename(c)));
 for (const c of testsChanged) add(path.basename(c), 'la prueba misma cambió');
