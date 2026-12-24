@@ -39,12 +39,25 @@ jobs:
       actions: read
     outputs:
       pruebas: ${{ steps.sello.outputs.pruebas || 'si' }}
+      cobertura: ${{ steps.cob.outputs.cobertura || 'si' }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
           fetch-depth: 40
+      # 24-12 (dueño: «se están retrasando mucho… de raíz»): la cobertura repite las 12 partes que ese mismo árbol acaba de pasar en rev/* y
+      # ocupa 12 máquinas ~18 min justo cuando corre la siguiente revisión (medido 23-12: 26 min en vez de 19). Se mide si el mapa tiene 6 h
+      # o más; un mapa más viejo es seguro (zona_mapa y reuso_ci toman entero todo archivo que cambió desde él). Ante la duda, se mide.
+      - name: ¿Toca medir la cobertura?
+        id: cob
+        if: github.event_name == 'push' && github.ref == 'refs/heads/NEXOCHAT'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          f=$(gh api "repos/${{ github.repository }}/commits/mapa-cobertura" --jq .commit.committer.date) || f=1970-01-01T00:00:00Z
+          h=$(( ( $(date +%s) - $(date -d "$f" +%s) ) / 3600 )); echo "mapa de $f: ${h} h"
+          if [ "$h" -ge 6 ]; then echo cobertura=si >> "$GITHUB_OUTPUT"; else echo cobertura=no >> "$GITHUB_OUTPUT"; fi
       - name: Sello de la revisión completa
         id: sello
         if: github.event_name == 'push' && github.ref == 'refs/heads/NEXOCHAT'
@@ -176,7 +189,7 @@ jobs:
   # Solo mide: una roja aquí no tumba nada (continue-on-error); la revisión de ese árbol ya salió verde en rev/*.
   cobertura:
     needs: sello
-    if: github.event_name == 'push' && github.ref == 'refs/heads/NEXOCHAT'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/NEXOCHAT' && needs.sello.outputs.cobertura == 'si'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     continue-on-error: true
