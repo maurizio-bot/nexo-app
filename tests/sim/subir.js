@@ -137,7 +137,7 @@ if (modo === 'tren') {
     // TURNO DE PUBLICAR (dueño 21-12; tests/sim/turno_publicar.js): una sola rama candidata a la vez; si es de otra, no se empuja
     { const TP = require('./turno_publicar'), rev = 'rev/' + sh('git rev-parse --short=7 HEAD');
       const tu = TP.tomar({ cwd: ROOT, rama: sh('git rev-parse --abbrev-ref HEAD'), rev, runDe: TP.runGh(REPO) });
-      if (!tu.ok) no(tu.motivo + '. Mientras, otra tarea; al soltarse, `subir.js revisar` junta NEXOCHAT y toma el turno');
+      if (!tu.ok) no(tu.motivo + '. Si está en curso, junta esa rev/* en tu rama, corre tu --cambio y repite `subir.js revisar`: sube encima (dos a la vez)');
       console.log('✓ turno de publicar: ' + rev + ' (' + tu.motivo + ')'); }
     empujar('rev/' + sh('git rev-parse --short=7 HEAD'), 'revision');
   })().catch((e) => no('tren: ' + (e.message || e)));
@@ -239,7 +239,7 @@ if (modo === 'revisar' || modo === 'previa') {
     // TURNO DE PUBLICAR (dueño 21-12; tests/sim/turno_publicar.js): una sola rama candidata a la vez; si es de otra, no se empuja
     { const TP = require('./turno_publicar'), rev = 'rev/' + sh('git rev-parse --short=7 HEAD');
       const tu = TP.tomar({ cwd: ROOT, rama: sh('git rev-parse --abbrev-ref HEAD'), rev, runDe: TP.runGh(REPO) });
-      if (!tu.ok) no(tu.motivo + '. Mientras, otra tarea; al soltarse, `subir.js revisar` junta NEXOCHAT y toma el turno');
+      if (!tu.ok) no(tu.motivo + '. Si está en curso, junta esa rev/* en tu rama, corre tu --cambio y repite `subir.js revisar`: sube encima (dos a la vez)');
       console.log('✓ turno de publicar: ' + rev + ' (' + tu.motivo + ')'); }
     empujar('rev/' + sh('git rev-parse --short=7 HEAD'), 'revision');
   })();
