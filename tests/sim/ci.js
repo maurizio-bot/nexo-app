@@ -974,7 +974,18 @@ const cobEnv = (sc) => COB ? {
   NODE_OPTIONS: ((process.env.NODE_OPTIONS || '') + ' --require ' + JSON.stringify(path.join(__dirname, 'cobertura_hook.js'))).trim(),
   NX_COB_DIR: COB_DIR, NX_COB_PRUEBA: sc.args[0],
 } : {};
-function runOne(sc) {
+// El registro de una roja, aparte y antes de repetirla: la repetición escribe el mismo archivo y la causa se perdía (24-12, T-REOF, dos veces).
+// Con su resultado entero y lo que falló. El registro solo si es de esta corrida. (last_logs_*.txt no se sube a git.)
+const logDe = (sc) => path.join(__dirname, sc.logs || ('last_logs_' + sc.args[0].replace('.js', '') + '.txt'));
+function guardaRoja(sc, t0, fails, out) {
+  try {
+    const fs = require('fs'), f = logDe(sc), a = f.replace(/\.txt$/, '') + '.roja.txt';
+    const suyo = fs.existsSync(f) && fs.statSync(f).mtimeMs >= t0 - 2000;
+    fs.writeFileSync(a, sc.name + '\n' + new Date(t0).toISOString() + ' · ' + fails.join('; ') + '\n\n--- salida ---\n' + out.slice(-20000) + '\n--- registro ---\n' + (suyo ? fs.readFileSync(f, 'utf8') : '(esta corrida no lo escribió)\n'));
+    return path.basename(a);
+  } catch (e) { return ''; }
+}
+function runOne(sc, repe) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     const args = /^ratchet(_desync|_pq)?\.js$/.test(sc.args[0]) ? sc.args : [sc.args[0], buildDir, ...sc.args.slice(1)];
@@ -1022,7 +1033,8 @@ function runOne(sc) {
           }
         }
       }
-      resolve({ sc, secs, fails, tail: out.split('\n').slice(-25).join('\n') });
+      const roja = fails.length && !repe ? guardaRoja(sc, t0, fails, out) : '';
+      resolve({ sc, secs, fails, roja, tail: out.split('\n').slice(-25).join('\n') });
     });
   });
 }
@@ -1087,7 +1099,7 @@ function runOne(sc) {
     // B13 (10-12): el reintento evita rojos falsos, pero ninguna inestable queda escondida: salen nombradas en el resumen final
     const still = [];
     for (const r0 of bad) {
-      const r1 = await runOne(r0.sc);
+      const r1 = await runOne(r0.sc, true);
       if (r1.fails.length) { console.log('✗✗ ' + r0.sc.name + ': falla también sola'); still.push(r1); }
       else {
         inestables.push(r0.sc.tag || r0.sc.args[0]);
@@ -1095,6 +1107,7 @@ function runOne(sc) {
         // H2: el resultado del primer intento, para ver QUÉ medida cayó (tests/sim/inestables.js las cuenta)
         const linea = r0.sc.tag && r0.tail.split('\n').reverse().find((l) => l.startsWith(r0.sc.tag + ' {'));
         if (linea) console.log('   primer intento: ' + linea.slice(0, 1500));
+        if (r0.roja) console.log('   su registro: tests/sim/' + r0.roja);
       }
     }
     bad = still;
@@ -1112,7 +1125,7 @@ function runOne(sc) {
   // Registros de la app de las pruebas que fallaron (en GitHub no se pueden descargar desde todas partes)
   const fs = require('fs');
   for (const r of bad) {
-    const f = path.join(__dirname, r.sc.logs || ('last_logs_' + r.sc.args[0].replace('.js', '') + '.txt'));
+    const f = logDe(r.sc);
     if (!fs.existsSync(f)) continue;
     const lines = fs.readFileSync(f, 'utf8').split('\n').filter((l) => !/DIAG|Splash|JSDOMERROR/.test(l));
     console.log('\n--- ' + r.sc.name + ': registros (' + lines.length + ' líneas, las últimas 400) ---\n' + lines.slice(-400).map((l) => l.substring(0, 260)).join('\n'));
