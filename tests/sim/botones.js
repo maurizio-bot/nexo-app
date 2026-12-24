@@ -158,6 +158,7 @@ const P = [
       await ev(() => fuera('#nexo-bat-overlay:not([data-x])', '#nx-navidad', '#nexo-permisos', '#nx-pista'));
       await ev(abre); await sleep(650);
       if (shots) { fs.mkdirSync(shots, { recursive: true }); await A.screenshot({ path: path.join(shots, String(r.pantallas).padStart(2, '0') + '_' + nombre.replace(/[^a-z0-9áéíóúñ]+/gi, '_') + '.png'), scale: 'css' }); }
+      await ev(() => fuera('#perm-error-toast')); // un aviso que pasa y se va solo no es de la pantalla
       q = await ev((s) => window.__bt(s), sel);
     } catch (e) { err = String(e && e.message).split('\n')[0].slice(0, 160); }
     // (sin botones a la vista vale: hay hojas que se cierran con «atrás»)
