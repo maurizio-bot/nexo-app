@@ -110,6 +110,16 @@ export class CaminoNuevo {
     });
   }
   _cruce(deviceId, from, tr) { return cruce(this, deviceId, from, this.ble.localNexoId, tr); } // la oferta del otro se cruzó con la nuestra (turno_cruce.js)
+  // F-140: Aware no salió: la tarjeta del chat solo si Wi-Fi Direct, que va detrás, tampoco puede (si puede, dirá él lo suyo)
+  _tarjeta(nx, code, deviceId) {
+    var wd = this.ble && this.ble.wifiDirect;
+    if (!wd || !wd.tarjeta || (wd.supported() && wd.peers.has(nx) && !wd._cooling(nx) && wd._directReady(deviceId))) return;
+    if (code === 'CN_NO_ANSWER') wd.tarjeta.noPudo(nx, 'mudo');
+    else if (code === 'CNP_PERM') wd.tarjeta.noPudo(nx, 'permiso_otro');
+    else if (/_PERM$/.test(code)) wd.tarjeta.noPudo(nx, 'permiso');
+    else if (/_OFF$/.test(code) && this._wifiOff(nx)) wd.tarjeta.noPudo(nx, wd.status && wd.status.wifiOn === false ? 'yo' : 'otro');
+  }
+  perdona(nx) { delete this.failUntil[nx]; delete this._racha[nx]; }
   noteFail(nx, code) {
     nx = _nid(nx); if (!nx) return;
     var now = Date.now(), r0 = this._racha[nx], n = r0 && now - r0.at < RACHA_MS ? r0.n + 1 : 1;
@@ -175,7 +185,7 @@ export class CaminoNuevo {
       self.stats.failed++;
       var code = (e && e.code) || 'CN_OTHER';
       console.warn(cfg.tag + ' ' + fileId + ': ' + (e && e.message) + ' (' + code + ') → siguiente camino'); // i18n-ok: registro
-      if (peer) self.noteFail(peer, code);
+      if (peer) { self.noteFail(peer, code); if (cfg.k === 'aw') self._tarjeta(peer, code, deviceId); }
       throw e;
     });
   }

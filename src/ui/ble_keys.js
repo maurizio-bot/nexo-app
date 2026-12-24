@@ -66,6 +66,7 @@ export const BLE_KEY_METHODS = {
     if (self.l2Fast && self.l2Fast.supported()) pkt.l2p = 1; // 3288: también los archivos medianos por ese canal (l2_fast.js)
     if (self.wifiDirect && self.wifiDirect.supported()) pkt.wd = 1;
     if (pkt.wd && self.wifiDirect.status && self.wifiDirect.status.wifiOn === false) pkt.wo = 1; // 01-12: mi Wi-Fi está apagado (no me ofrezcas Wi-Fi Direct)
+    if (pkt.wd) pkt.wp = 1; // F-140: entiende que le pidan encender el Wi-Fi (wifi_tarjeta.js)
     if (self.caminos) self.caminos.kx(pkt); // B.2.10 (07-12): aw / hs / rf = Wi-Fi Aware, punto de acceso local, Bluetooth clásico (caminos_nuevos.js)
     return pkt;
   },

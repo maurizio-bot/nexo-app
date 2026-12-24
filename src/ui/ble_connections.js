@@ -65,6 +65,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
     // 3013: aviso cuando Wi-Fi Direct no puede usarse por tener el Wi-Fi apagado (aquí o en el otro teléfono)
     if (self.wifiDirect && !self._wdOffListener && typeof window !== 'undefined') {
       self._wdOffListener = function(e) {
+        if (e && e.detail && e.detail.visto) return; // F-140: ya lo dice la tarjeta de su chat (wifi_tarjeta.js)
         var big = !!(e && e.detail && e.detail.big);
         if (big) { _showToast((e.detail.peer)
           ? t('wd_wifi_off_peer_big', 'Pídele que encienda el Wi-Fi (no hace falta red); el archivo se manda solo al encenderlo.')

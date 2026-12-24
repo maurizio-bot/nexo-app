@@ -235,6 +235,8 @@ internal fun NexoBlePlugin.openAlertSettingImpl(call: PluginCall) {
         "app" -> Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
         "fullScreen" -> if (Build.VERSION.SDK_INT >= 34) Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else null
         "overlay" -> Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg) // F-132: la llamada, encima de la app que esté abierta
+        // F-140: el panel de Wi-Fi de Android, encima de la app (desde Android 10 una app no puede encenderlo sola); antes, la pantalla de Wi-Fi
+        "wifi" -> Intent(if (Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_WIFI else android.provider.Settings.ACTION_WIFI_SETTINGS)
         // 3225: la categoría del aviso fijo del servicio, para ocultarla (NEXO sigue recibiendo); sin categorías (< 8), los avisos de la app
         "serviceNotice" -> if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, BleService.CHANNEL_ID)
@@ -244,6 +246,9 @@ internal fun NexoBlePlugin.openAlertSettingImpl(call: PluginCall) {
     if (i == null) { call.resolve(JSObject().put("opened", false)); return }
     try { activity.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(JSObject().put("opened", true)) }
     catch (e: Exception) {
+        if (call.getString("what") == "wifi") try { // sin panel: la pantalla de Wi-Fi de siempre
+            activity.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(JSObject().put("opened", true)); return
+        } catch (e3: Exception) { }
         // Algunos fabricantes no tienen esa pantalla: la de la app
         try { activity.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); call.resolve(JSObject().put("opened", true).put("fallback", true)) }
         catch (e2: Exception) { call.resolve(JSObject().put("opened", false)) }
