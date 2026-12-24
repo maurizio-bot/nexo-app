@@ -382,8 +382,10 @@ function _stageMine(it, data) {
 // falta tras subirla (o acabar de subirla) ahora.
 function _porBuzon(nx, it, d) {
   return (it.ptr ? Promise.resolve() : _stageMine(it, d)).then(function() {
-    if (!it.ptr || !statusAllowed(nx) || _contactIds().indexOf(nx) < 0 || !myStatuses().some(function(x) { return x.sid === it.sid; })) return;
-    if (_broadcastItem(nx, it)) { (_sent[nx] || (_sent[nx] = {}))[it.sid] = 1; _saveSent(); console.log('[ESTADO] la media de ' + it.sid + ' no puede ir directa a ' + nx + ': le mando su puntero al buzón'); }
+    if (!it.ptr || !statusAllowed(nx) || _contactIds().indexOf(nx) < 0 || !myStatuses().some(function(x) { return x.sid === it.sid; })) return false;
+    var salio = !!_broadcastItem(nx, it);
+    if (salio) { (_sent[nx] || (_sent[nx] = {}))[it.sid] = 1; _saveSent(); console.log('[ESTADO] la media de ' + it.sid + ' está en el buzón: le mando su puntero a ' + nx); }
+    return salio;
   });
 }
 // Compatibilidad: publicar (un estado nuevo); sin nada → quita todos
@@ -577,7 +579,8 @@ function _requestMedia(nx, it, step) {
     if (now - (_smOut.get(key) || 0) < SM_GAP_MS) return;
     _smOut.set(key, now);
     console.log('[ESTADO] pido la media de ' + it.sid + ' a ' + nx + ' por el enlace directo');
-    _sendAct(nx, { type: 'nexo_act', act: 'sm', sid: it.sid, ts: now });
+    var net = window.bleInterface && window.bleInterface.net; // np (F-151): no tengo su puntero y podría bajarla del buzón
+    _sendAct(nx, Object.assign({ type: 'nexo_act', act: 'sm', sid: it.sid, ts: now }, !it.ptr && net && typeof net.online === 'function' && net.online() ? { np: 1 } : {}));
   });
 }
 // Me piden la media de uno de mis estados: se la mando como archivo («stmedia») por el enlace directo de ahora
@@ -592,6 +595,10 @@ export function statusMediaRequested(senderNx, act) {
   _smIn.set(key, now);
   if (!dev) { statusMedia('me', it).then(function(d) { if (d) _porBuzon(nx, it, d); }); return true; } // sin enlace: no como archivo (se vería como un adjunto del chat); su puntero, sí
   statusMedia('me', it).then(function(d) {
+    if (!d) return false;
+    // Ya está en el buzón (o subiendo) y puede bajarla de ahí: solo su puntero. Antes se le mandaba entera otra vez, a trozos
+    return act.np === 1 && (it.ptr || _subiendo.has(sid)) ? _porBuzon(nx, it, d).then(function(ok) { return ok ? false : d; }) : d;
+  }).then(function(d) {
     if (!d) return;
     console.log('[ESTADO] mando la media de ' + sid + ' a ' + nx + ' (' + Math.round(it.big.size / 1024) + ' KB)');
     ack.sendFile(dev, 'stm' + sid + now.toString(36), _b64Of(d), { type: 'stmedia', sid: sid, name: 'st:' + sid, mime: it.big.mime, to: nx }).catch(function(e) { console.warn('[ESTADO] la media de ' + sid + ' a ' + nx + ' no salió (' + ((e && e.message) || e) + ')'); return _porBuzon(nx, it, d); });
