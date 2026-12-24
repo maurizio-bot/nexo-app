@@ -193,6 +193,7 @@ function _hintMaybe(tries) {
 }
 // ya = sin desvanecerse: la pantalla de estados lo tapa entero (deslizaratras.js, 24-12)
 function _hintHide(ya) {
+  if (ya === true) { var v = document.getElementById('nexo-est-hint'); if (v) v.remove(); } // también si el toque ya lo estaba desvaneciendo
   if (!_hint) return;
   var h = _hint; _hint = null; clearTimeout(_hintT);
   document.removeEventListener('touchstart', _hintHide, { capture: true });
@@ -258,4 +259,5 @@ export function estadosScreenInit() {
   setTimeout(_edgeCheck, 2500);
   document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') setTimeout(_edgeCheck, 600); });
   window.__nexoEdgeCheck = _edgeCheck;
+  window.__nexoEstHint = function() { _hintMaybe(60); return !!_hint; };   // pruebas: ¿saldría ahora el consejo?
 }
