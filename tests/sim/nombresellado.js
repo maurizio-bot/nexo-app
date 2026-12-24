@@ -88,7 +88,10 @@ const tiene = (p, nx) => p.win.bleInterface.getContacts().some((c) => String(c.n
     p.ok = p.ok && (await waitFor(async () => { if (bi.pendingRequests().some((x) => x.id === p.id)) await bi.acceptRequest(p.id); return tiene(p, idB) && tiene(B, p.id); }, 40000)) !== null; await openChat(p, idB);
   }));
   if (!Object.values(P).every((p) => p.ok)) out(Object.assign(r, { resultado: 'FALLO', error: 'no empareja', p: Object.keys(P).map((k) => [k, P[k].ok]) }), 1);
-  B.win.vaultSaveContacts([]); await sleep(300); toca = true;
+  // Se vacía hasta que se queda vacía 3 s seguidos: una solicitud de cerca que aún venía por el aire se acepta sola en el simulador y volvía a agregarlo
+  toca = true; let desde = 0; const vacia = await waitFor(() => { if (bi.getContacts().length) { B.win.vaultSaveContacts([]); desde = 0; } if (!desde) desde = Date.now(); return Date.now() - desde >= 3000; }, 40000);
+  if (vacia === null) out(Object.assign(r, { resultado: 'FALLO', error: 'la lista no se queda vacía' }), 1);
+  bi.pendingRequests().forEach((x) => bi.rejectRequest(x.id)); // lo que mandó solo cada teléfono: que la solicitud la abra el mensaje escrito
   await Promise.all(Object.keys(CASOS).map(async (k) => {
     const p = P[k], t = '[' + k + '] ' + CASOS[k][0]; typeSend(p, t);
     const s = await waitFor(() => bi.pendingRequests().some((x) => x.id === p.id && x.msg), 45000), q = bi.pendingRequests().find((x) => x.id === p.id) || {};
