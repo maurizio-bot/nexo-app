@@ -114,7 +114,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const corte = { A: lee.A.length, B: lee.B.length }, airAntes = { A: air.A.slice(), B: air.B.slice() };
   radio.block(nat.A, nat.B); await sleep(300); radio.unblock(nat.A, nat.B); ble('A').relay._connectAnon(nat.B.address, true);
   for (let i = 0; i < 12; i++) { await sleep(500); if (i === 2) sendText(P.A, 'SECRETO-corte'); if (i === 4) sendText(P.C, 'SECRETO-corte-c'); }
-  r.rehace_s = await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'SECRETO-corte'), 120000); ok('D8_se_rehace', r.rehace_s !== null);
+  r.rehace_s = await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'SECRETO-corte'), 120000);
+  // El enlace sirvió: que se corte no es un intento fallido, y no hay que esperar el minuto de castigo para volver a llamarlo
+  ok('D8_se_rehace', r.rehace_s !== null && r.rehace_s < 45, r.rehace_s); ok('D8_sin_castigo', !logs.some((l) => /\[A\].*Conexión de paso con bb[08]2 sin éxito/.test(l)));
   const pk = (n) => { const o = P[{ A: 'C', B: 'D' }[n]].win.vaultLoadContacts().find((c) => c.name === n); return (o && o.publicKey) || ''; };
   const dice = (en, de) => { const l = lee[en].filter((t, i) => i < corte[en] || /"type":"ig"/.test(t)).concat(airAntes[en].map((x) => x.t).join('')); return l.filter((t) => [id(de), pk(de).slice(0, 24)].some((q) => q && t.toLowerCase().includes(q.toLowerCase()))).map((t) => t.slice(0, 160)).slice(0, 3); };
   const ig = lee.B.filter((t) => /"type":"ig"/.test(t)); r.pedidos = ig.length;
