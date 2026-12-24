@@ -12,6 +12,9 @@ const fs = require('fs');
 // Corre DENTRO de la página (jsdom o Chromium). Informa con window.__nxCapasReport(texto).
 const GUARD_SRC = String.raw`(function () {
   if (window.__nxCapasOn) return; window.__nxCapasOn = true;
+  // El saludo de Navidad (del 24-12 al 6-1) sale solo y pide un toque: en las demás pruebas ya está visto, para que no dependan de la fecha.
+  // El saludo mismo lo prueba navidad.js.
+  try { var hoy = new Date(), mes = hoy.getMonth(); localStorage.setItem('nexbeat_navidad_' + (mes === 0 ? hoy.getFullYear() - 1 : hoy.getFullYear()), '1'); } catch (e) {}
   var seen = typeof WeakSet === 'function' ? new WeakSet() : null;
   function cs(el) { try { return window.getComputedStyle(el); } catch (e) { return el.style || {}; } }
   function zi(el) { var z = parseInt(cs(el).zIndex, 10); if (isNaN(z)) z = parseInt((el.style && el.style.zIndex) || '', 10); return isNaN(z) ? 0 : z; }
