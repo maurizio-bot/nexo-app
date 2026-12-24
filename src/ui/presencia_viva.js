@@ -22,6 +22,8 @@ var MTU_MIN = 100; // con el Bluetooth más lento un aviso ocuparía ~1 s de rad
 var _de = new Map();    // contacto → { v: hora en que dijo estar, esc: escribiendo hasta, at: última vez, sabe: hora de su última señal, no }
 var _oye = new Map();   // contacto → cuándo me preguntó (le aviso de lo mío durante OYE_MS)
 var _escAt = new Map(), _pregAt = new Map();
+var _preg = new Map();  // contacto → marca de mi última pregunta: la respuesta la repite (r) y así se sabe que es de ahora, sin mirar su reloj
+var _noDicho = new Set(); // con lo mío apagado, a quién ya se lo dije (una vez: contestar cada pregunta diría que la app está viva)
 var _leido = false, _puesto = false, _saveT = null, _mandados = 0;
 
 export function presenciaOn() { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } }
@@ -79,10 +81,15 @@ export function presenciaRecibe(p) {
 
 function _pregunta(nx, forzar) {
   var now = Date.now();
-  if (!presenciaOn() || !_vista() || !_c(nx) || (!forzar && now - (_pregAt.get(nx) || 0) < PREGUNTA_MS)) return;
-  if (_manda(nx, { q: 1 })) _pregAt.set(nx, now);
+  if (!presenciaOn() || !_vista() || !_c(nx) || (!forzar && (_hace(_pregAt.get(nx), now) < PREGUNTA_MS || _apagado(nx)))) return;
+  var n = Math.floor(Math.random() * 1e9) + 1;
+  if (_manda(nx, { q: 1, n: n })) { _pregAt.set(nx, now); _preg.set(nx, n); }
 }
-function _aQuienOye(campos) { var now = Date.now(); _oye.forEach(function(at, nx) { if (now - at < OYE_MS) _manda(nx, campos); else _oye.delete(nx); }); }
+// Lo que pasó desde entonces; con el reloj de este teléfono atrasado después, como si fuera hace mucho (si no, callaría hasta alcanzarlo)
+function _hace(at, now) { return at && now >= at ? now - at : Infinity; }
+function _apagado(nx) { var d = _de.get(nx); return !!(d && d.no); } // lo tiene apagado: nada mío para él
+function _diNo(nx) { if (!_noDicho.has(nx) && _manda(nx, { no: 1 })) _noDicho.add(nx); }
+function _aQuienOye(campos) { var now = Date.now(); _oye.forEach(function(at, nx) { if (now - at < OYE_MS && !_apagado(nx)) _manda(nx, campos); else _oye.delete(nx); }); }
 
 // Se está escribiendo en el chat abierto (lo llama la caja de texto)
 export function presenciaEscribe(nx, texto) {
@@ -91,25 +98,31 @@ export function presenciaEscribe(nx, texto) {
   var now = Date.now(), d = _de.get(nx), sabe = (d && !d.no && now - d.sabe < OYE_MS) || now - (_oye.get(nx) || 0) < OYE_MS;
   if (!sabe) return;
   if (!texto) { _escAt.delete(nx); return; } // enviado o borrado: allí se quita al llegar el mensaje, o sola
-  if (now - (_escAt.get(nx) || 0) < ((_camino(nx) || {}).net ? CADA_NET_MS : CADA_MS)) return;
+  if (_hace(_escAt.get(nx), now) < ((_camino(nx) || {}).net ? CADA_NET_MS : CADA_MS)) return;
   if (_manda(nx, { e: 1 })) _escAt.set(nx, now);
 }
 
-// act: lo que dice; ts: la hora de SU reloj. Lo que tardó se mide contra su paquete más rápido (los dos relojes no tienen que coincidir)
+// act: lo que dice; ts: la hora de SU reloj. La diferencia entre los dos relojes se aprende cuando contesta a mi última pregunta (r) y de su
+// paquete más rápido desde entonces; sin haberla aprendido, lo que llega no dice nada de ahora (pudo salir hace rato)
 export function presenciaLlega(nx, act, ts) {
   var now = Date.now();
   if (!_c(nx)) return;
-  if (!presenciaOn()) { if (act.q === 1) _manda(nx, { no: 1 }); return; }
-  var d = _d(nx), dif = now - (Number(ts) || now);
-  if (d.dif === undefined || dif < d.dif) d.dif = dif;
-  var tardo = dif - d.dif, fresco = tardo < VIEJO_MS, at = now - tardo; // lo atrasado (app dormida) no dice nada de ahora
-  if (act.no === 1) { d.no = 1; d.v = d.esc = d.at = d.sabe = 0; _oye.delete(nx); _guarda(); _pinta(); return; }
+  if (!presenciaOn()) { if (act.q === 1) _diNo(nx); return; }
+  var d = _d(nx), suya = Number(ts) || now, dif = now - suya, contesta = !!act.r && act.r === _preg.get(nx);
+  if (act.no === 1) { d.no = 1; d.v = d.esc = d.at = d.sabe = 0; _oye.delete(nx); _escAt.delete(nx); _guarda(); _pinta(); return; }
   if (act.q !== 1 && act.v !== 0 && act.v !== 1 && act.e !== 1) return;
+  if (contesta) { d.dif = dif; d.ts = suya; _preg.delete(nx); } else if (d.dif !== undefined && dif < d.dif) d.dif = dif;
+  var tardo = d.dif === undefined ? Infinity : dif - d.dif, fresco = tardo < VIEJO_MS, at = now - tardo;
   d.no = 0; d.sabe = now;
   if (at > d.at) { d.at = at; _guarda(); }
-  if (act.v === 0) d.v = d.esc = 0; else if (fresco) d.v = now;
-  if (fresco && act.e === 1) d.esc = now + ESCRIBE_MS;
-  if (act.q === 1) { _oye.set(nx, now); if (_vista()) _manda(nx, { v: 1 }); }
+  if (suya >= (d.ts || 0)) { // lo que llega desordenado no deshace lo último que dijo
+    d.ts = suya;
+    if (act.v === 0) d.v = d.esc = 0; else if (fresco) d.v = now;
+    if (fresco && act.e === 1) d.esc = now + ESCRIBE_MS;
+  }
+  if (act.q === 1) { _oye.set(nx, now); if (_vista()) _manda(nx, { v: 1, r: Number(act.n) || 0 }); }
+  // no se sabe si es de ahora (cambió su reloj o el mío, o aún no contestó a nada): con su chat abierto se le pregunta ya, no al minuto
+  if (!fresco && nx === _normId(_getCurrentContactId()) && _hace(_pregAt.get(nx), now) > 5000) _pregunta(nx, true);
   _pinta();
 }
 
@@ -129,7 +142,12 @@ function _cuando(at, now) {
 
 export function setPresencia(on) {
   try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
-  if (!on) { _pregAt.forEach(function(at, nx) { if (!_oye.has(nx)) _oye.set(nx, at); }); _aQuienOye({ no: 1 }); _oye.clear(); _de.clear(); _escAt.clear(); _pregAt.clear(); _guarda(); } else _pregunta(_normId(_getCurrentContactId()), true);
+  _noDicho.clear();
+  if (!on) {
+    _pregAt.forEach(function(at, nx) { if (!_oye.has(nx)) _oye.set(nx, at); });
+    var now = Date.now(); _oye.forEach(function(at, nx) { if (now - at < OYE_MS && !_apagado(nx)) _diNo(nx); });
+    [_oye, _de, _escAt, _pregAt, _preg].forEach(function(m) { m.clear(); }); _guarda();
+  } else _pregunta(_normId(_getCurrentContactId()), true);
   _pinta();
 }
 
@@ -146,8 +164,11 @@ export function presenciaInit() {
   window.addEventListener('nexo:ble:openChat', function(e) { var nx = _normId(e && e.detail && e.detail.contactId); setTimeout(function() { if (abierto() === nx) _pregunta(nx, true); }, 300); });
   window.addEventListener('nexo:ble:peerReady', function(e) { var nx = _normId(e && e.detail && e.detail.nexoId); if (nx && nx === abierto()) setTimeout(function() { _pregunta(nx, true); }, 1500); });
   window.addEventListener('nexo:ble:messageReceived', function(e) { var d = e && e.detail; var v = d && !d.groupId && String(d.content || '').indexOf('"nexo_act"') < 0 ? _de.get(_normId(d.senderNexoId || d.deviceUUID)) : null; if (v && v.esc) { v.esc = 0; _pinta(); } }); // ya lo mandó
-  window.addEventListener('nexo:block', function(e) { var nx = _normId(e && e.detail && e.detail.id); _oye.delete(nx); _de.delete(nx); _guarda(); });
-  document.addEventListener('visibilitychange', function() { if (!presenciaOn()) return; _pregAt.forEach(function(at, nx) { if (!_oye.has(nx)) _oye.set(nx, at); }); _aQuienOye({ v: _vista() ? 1 : 0 }); if (_vista()) _pregunta(abierto()); });
+  var olvida = function(nx) { [_oye, _de, _escAt, _pregAt, _preg].forEach(function(m) { m.delete(nx); }); _guarda(); };
+  window.addEventListener('nexo:block', function(e) { olvida(_normId(e && e.detail && e.detail.id)); });
+  window.addEventListener('nexo:ble:contactRemoved', function(e) { olvida(_normId(e && e.detail && e.detail.nexoId)); });
+  window.addEventListener('nexo:msg:sent', function(e) { _escAt.delete(_normId(e && e.detail && e.detail.cid)); }); // sigue escribiendo: que se vea enseguida
+  document.addEventListener('visibilitychange', function() { if (!presenciaOn()) return; _pregAt.forEach(function(at, nx) { if (!_oye.has(nx) && !_apagado(nx)) _oye.set(nx, at); }); _aQuienOye({ v: _vista() ? 1 : 0 }); if (_vista()) _pregunta(abierto()); });
   // con un chat abierto: sigue en línea mientras contesta, y lo que caduca («escribiendo…») se quita
   setInterval(function() { var nx = abierto(); if (!nx || !_vista() || !document.body.classList.contains('chat-view-active')) return; _pregunta(nx); _pinta(); }, 5000);
   window.NEXO_vivaLlega = function(nx, act, ts) { presenciaLlega(_normId(nx), act, ts); }; window.NEXO_vivaMandados = function() { return _mandados; }; // pruebas

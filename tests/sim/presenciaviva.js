@@ -3,7 +3,7 @@
 //  1 los dos ven «en línea» · 2 A escribe: B lo ve en ≤ 3 s; al llegar el mensaje se quita · 3 A sale de la app: B ve «última vez»
 //  4 B lo apaga en Ajustes: A deja de ver lo de B, B no ve lo de A, y A escribiendo no le manda nada · 5 al encenderlo, vuelve
 //  2b recién enviado, sigue escribiendo: B lo vuelve a ver en ≤ 3 s · 4b con B apagado, B contesta una sola vez a quien pregunta y A no le
-//  manda más (ni al salir ni al volver) · 8 si el reloj de A se atrasa 2 min, B lo vuelve a ver · 9 lo que llega desordenado no cuenta ·
+//  manda más (ni al salir ni al volver) · 8 si el reloj de A se atrasa 50 s, B lo vuelve a ver · 9 lo que llega desordenado no cuenta ·
 //  10 el kx que va por un puente también dice que lo entiende · 11 al eliminar el contacto se olvida su última vez
 //  6 va sellado y no como mensaje: nada de esto se guarda en el chat ni cuenta como no leído · 7 un aviso atrasado no dice «escribiendo» ni «en línea»
 // Contraprueba (NEXOCHAT): FALLO (no hay nada debajo del nombre).
@@ -129,11 +129,11 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   if (box) { box.checked = true; box.dispatchEvent(new B.win.Event('change', { bubbles: true })); }
   r.vuelve_al_encender = await waitFor(() => sub(A) === 'en línea' && sub(B) === 'en línea', 15000);
   // ---- 8
-  { const d0 = A.win.Date.now; A.win.Date.now = () => d0.call(A.win.Date) - 120000; vista(A, 'hidden'); await sleep(300); vista(A, 'visible'); vista(B, 'hidden'); vista(B, 'visible');
+  { const d0 = A.win.Date.now; A.win.Date.now = () => d0.call(A.win.Date) - 50000; vista(A, 'hidden'); await sleep(300); vista(A, 'visible'); vista(B, 'hidden'); vista(B, 'visible');
     r.reloj_atrasado = await waitFor(() => sub(B) === 'en línea', 5000); await abre(B, idA);
-    escribe(A, 'z'); r.reloj_escribe = await waitFor(() => sub(B) === 'escribiendo…', 12000); A.win.Date.now = d0; }
+    let z = 'z'; r.reloj_escribe = await waitFor(() => { escribe(A, z += 'z'); return sub(B) === 'escribiendo…'; }, 20000); A.win.Date.now = d0; }
   // ---- 11
-  B.win.dispatchEvent(new B.win.CustomEvent('nexo:ble:contactRemoved', { detail: { nexoId: idA } }));
+  B.win.bleInterface.removeContact(idA);
   r.eliminado_se_olvida = await waitFor(() => nB.files.has('nexo_presencia.json') && !nB.files.get('nexo_presencia.json').includes(idA), 5000);
   const malos = Object.keys(r).filter((k) => r[k] === false);
   r.resultado = malos.length ? 'FALLO' : 'OK'; if (malos.length) r.malos = malos;

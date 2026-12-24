@@ -225,7 +225,7 @@ export const BLE_RECEIVE_METHODS = {
         // Seguridad 07-12: con la firma del kx comprobada (una firma falsa no fija nada)
         var kxR = self._kxKeyStep(p, true).then(function() { if (p.from && p.b2) self._notePeerBundle(p.from, p.b2); });
         if (p.ss && p.from) self._noteSealPeer(p.from);
-        if (p.from && !p.nk) presenciaSabe(p.from, p.pv === 1); // D-10
+        if (p.from && p.pv === 1) presenciaSabe(p.from, true); // D-10: un puente enciende la marca, nunca la quita
         if (p.nt && p.from) self._noteNetPeer(p.from);
         if (p.from && p.bd) diagNotePeerBuild(p.from, p.bd); // 3020: su build, para el diagnóstico
         if (p.from) self._pqHave.set(_normId(p.from), Number(p.ph) || 0);
