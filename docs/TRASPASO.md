@@ -1,11 +1,12 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-am, 24-12 15:23 UTC, tope de contexto) · sucesora: S-24dic-an
-- 1.º EN MANOS DE COORDINACIÓN: claude/junta-s6 @ 174f1d4d7 (86a589c + junta-b8 + F-147 resto + F-102 + rápidas en --cambio + bigxtira_unit). Ella corre el --cambio, le junta claude/pqrapp-abre si sus ×3 salen verdes, y la sube. No tocarla. rev/86a589c roja solo por bigxtira_unit.js: arreglada
-- 2.º claude/pqrapp-abre @ 8d612c74d: la prueba miraba la época siempre en B (causa en el commit). ×3 con carga: tres verdes, las tres con B abriendo (el caso que daba roja)
-- 3.º T-REOF: con 6 procesos de carga y sin F-1, 2 corridas verdes (~110 s cada una); no reproducida. Falta: 16 procesos, y claude/treof-raiz con REOF_X=0,0 · 300,0 · 800,0 · 1500,0 · 4000,1000 (mueve el salto de reloj de O6). Si no sale, cerrarla «sin reproducir» y decírselo a coordinación
-- F-10, claude/f10-motivo: baldosamotivo.js roja y verde; ESPERA el sí del dueño al texto (lo pregunta coordinación); va en la junta siguiente a junta-s6. F-102: falta verlo en un teléfono
-- D-4, claude/d4-editar: escrita, SIN CORRER, en espera por orden del dueño, como todas las D-. F-159 espera al dueño. SEG-M1, SEG-Q y SEG-A etapa 2: NO tocar. T-PRESTADO es de B (F-160)
-- Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim y `bash tests/sim/build.sh wip` en un worktree; en los demás, enlaces a node_modules, tests/sim/node_modules y tests/sim/.deps. zona.js: una a la vez. Las pruebas ya van sin relés públicos (installWebCrypto): no buscar ahí
+## S = A en TANDAS (S-24dic-an, 24-12 16:25 UTC, tope de contexto) · sucesora: S-24dic-ao
+- 1.º claude/roja-guarda @ 68a338848: ci.js guarda last_logs_<prueba>.roja.txt (JSON, lo que falló y registro) antes de repetir una roja. rojaguarda.js: roja con el ci.js de antes, verde 1 vez; faltan 2 verdes. Sin tocar: el workflow solo sube registros si la parte falla
+- 2.º T-REOF, claude/treof-quieto @ 4c5837225 (solo reofreceotros.js), SIN VERIFICAR. Sin el arreglo, 10 rojas de 12 (de 3 en 3, 6 procesos de carga): 8 en O1 (✓✓ de B sin salir al cortarle la red; causa en el commit, vista en registros) y 2 con en_linea null (se corta el Bluetooth antes de tener las llaves; por el registro, sin comprobar). Falta: 12 vueltas iguales con el arreglo
+- Cómo: claude/treof-raiz (no juntar) trae zz_tanda.js, zz_rviejo.js y zz_rnuevo.js: copiar los tres a tests/sim de un worktree, zz_tanda.js encima de reofreceotros.js, y `ZZ_OUT=<ruta> node tests/sim/zona.js reofreceotros.js`; al acabar, git checkout de reofreceotros.js. Los registros de las rojas quedan en <ruta>.<nombre>.log
+- O6 null de coordinación: SIN CAUSA. O6 sola (zz_bucle_o6.js), 30 vueltas verdes con carga y salto movido. Por leer, sin probar: _blobOtraVez (ble_ack_files.js), sin ningún relé abierto manda otra vez el aviso sin saber si los trozos siguen
+- fenixborra: claude/fenixborra-put @ 3366644e6, lista; la junta B en junta-b10
+- F-10, claude/f10-motivo: ESPERA el sí del dueño al texto (lo pregunta coordinación). rev/40cfe15 (junta-s6) la lleva coordinación. D-, F-159, SEG-M1, SEG-Q y SEG-A etapa 2: NO tocar
+- Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim y `bash tests/sim/build.sh wip` en un worktree; en los demás, enlaces a node_modules, tests/sim/node_modules y tests/sim/.deps. zona.js: una a la vez
 
 ## F = B y C en TANDAS (F61-24dic, 24-12 11:19 UTC, tope de contexto) · sucesora: F62-24dic
 - rev/3c76c08 VERDE (F-140 + F-141 + F-142): la publica coordinación. SIGUIENTE PAQUETE: claude/junta-b2 @ 0973971, junta sin choques F-113, F-131 + F-83 + F-31b, F-145, F-5, F-123, F-147, F-19 y F-115, con NOVEDADES (falta pasar al historial lo de la APK de rev/3c76c08). Sin F-151. Se prueba ahí mismo, por nombre, y luego `--cambio`
