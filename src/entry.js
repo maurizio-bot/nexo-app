@@ -4,9 +4,11 @@
  * carga, la app arranca igual con el respaldo en español (nunca se queda en blanco).
  */
 import { ensureLang } from './ui/i18n.js';
+import { vigilaArranque } from './ui/arranque_red.js'; // F-154
 
 var _go = false;
-function arrancar() { if (_go) return; _go = true; import(/* webpackChunkName: "app" */ './main.js'); }
+function arrancar() { if (_go) return; _go = true; import(/* webpackChunkName: "app" */ './main.js').catch(function(e) { console.error('[ARRANQUE] El código de la app no cargó: ' + (e && e.message)); }); } // lo dice arranque_red.js
+vigilaArranque();
 // Tope: si el idioma tardara (no debería: va dentro de la APK), no se espera más de 4 s
 setTimeout(arrancar, 4000);
 ensureLang().then(arrancar, arrancar);

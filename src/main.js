@@ -95,6 +95,7 @@ import { NEXO_DIAG } from './core/nap.js';
 import { NexoApp, DEBUG } from './app/nexo_app.js';
 import { rem } from './ui/rem.js';
 import { ensureBLEPermissions, getPermissionShim } from './core/NexoPermissionShim.js';
+import { vigilaArranque, arranqueHecho } from './ui/arranque_red.js'; // F-154
 import { portadaGate, primeraVez } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { createAckSystem } from './ui/ble_ack.js';
 import {
@@ -556,17 +557,6 @@ try { vaultBigxInit().catch(function() {}); } catch (e) {}
 window.vaultBigSendEnd = vaultBigSendEnd;
 window.vaultBigSendBlockedIds = vaultBigSendBlockedIds;
 
-var SAFETY_TIMEOUT = setTimeout(function() {
-  try {
-    if (NEXO_DIAG && typeof NEXO_DIAG.isSplashVisible === 'function' && NEXO_DIAG.isSplashVisible()) {
-      NEXO_DIAG.hideSplash();
-      document.body.classList.add('nexo-force-ready');
-    }
-  } catch (e) {
-    console.warn('[MAIN] Safety timeout error:', e);
-  }
-}, (NEXO_CONFIG && NEXO_CONFIG.TIMEOUTS && NEXO_CONFIG.TIMEOUTS.SPLASH_HIDE ? NEXO_CONFIG.TIMEOUTS.SPLASH_HIDE : 3000) + 12000);
-
 var _autoScan = null;
 
 
@@ -650,6 +640,7 @@ _nexoOnReady(async function() {
     var permissionsGranted = false;
     try {
       await portadaGate(function() { return getPermissionShim().check({ bypassCache: true }); }); // DOC2 #4/#8: la portada dice para qué antes del diálogo
+      vigilaArranque(); // F-154: lo que se estuvo en la portada no cuenta
       // F-3: los contactos se van leyendo mientras contestan los permisos (la lista sale antes). En la primera vez no: puede estar recuperando su cuenta
       if (!primeraVez() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) initVault().catch(function() {});
       var permPromise = ensureBLEPermissions();
@@ -679,7 +670,7 @@ _nexoOnReady(async function() {
     }, { once: true });
   } catch (error) {
     console.error('Error fatal en inicializacion:', error);
-    clearTimeout(SAFETY_TIMEOUT);
+    arranqueHecho();
     try {
       NEXO_DIAG.error('INIT_FATAL', error.message || 'unknown');
       NEXO_DIAG.hideSplash();
@@ -756,4 +747,4 @@ window.NEXO_sendVideo = _sendVideo; // pruebas (tests/sim/video.js)
 window.NEXO_sendAttachment = _sendAttachment; // pruebas (tests/sim/once.js: foto de una vez)
 if (typeof module !== 'undefined' && module && module.hot) module.hot.accept();
 // Para main_chats.js (reestructuración 15-11)
-export { _notifier, _autoScan, _refreshLinkSubtitle, SAFETY_TIMEOUT };
+export { _notifier, _autoScan, _refreshLinkSubtitle };

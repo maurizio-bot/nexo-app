@@ -12,7 +12,8 @@ import { parseCallSignal } from './ui/calls.js';
 import { parseGroupCallSignal, isGroupCallEnvelope } from './ui/group_call.js';
 import { _applyChatAction, _setupMessageActions } from './ui/chat_actions.js';
 import { autoDiagReceived, autoDiagInit, autoDiagAskOnce } from './ui/autodiag.js'; // autoDiagAskOnce: DECISIÓN 1 (01-12), paso del diagnóstico en la bienvenida de la tienda
-import { _notifier, _autoScan, _refreshLinkSubtitle, SAFETY_TIMEOUT } from './main.js';
+import { _notifier, _autoScan, _refreshLinkSubtitle } from './main.js';
+import { vigilaArranque, arranqueHecho } from './ui/arranque_red.js'; // F-154
 import { _resumeHdTransfers, _applyHdUpgrade, _onHdSent, _hdOutbox, _videoTimes, _startHd, _resumeHdForMsg } from './ui/video_send.js';
 import { _noteContactMessage } from './ui/send.js';
 import { isGroupWire, startGroupMedia } from './ui/group_media.js';
@@ -421,6 +422,7 @@ function _registerCriticalListeners() {
 }
 
 async function initializeNexoApp() {
+  vigilaArranque();
   try {
     await initVault();
     loadRemoved(); // F-90: a quién eliminé (también para la parte nativa)
@@ -567,7 +569,6 @@ async function initializeNexoApp() {
     estadosInit(); // ronda 2799: Estados (Stream fase 1)
     estadosScreenInit(); // 3169 (dueño 17-11): los estados en su propia pantalla, deslizando Contactos hacia la izquierda
     window.addEventListener('nexo:avatar', function() { var b = window.bleInterface; if (b) { try { b.renderContactsList(); } catch (e) {} } });
-    clearTimeout(SAFETY_TIMEOUT);
     try {
       if (window.NEXO.app && window.NEXO.app.bleInterface) {
         var bi = window.NEXO.app.bleInterface;
@@ -588,7 +589,7 @@ async function initializeNexoApp() {
     await _loadPersistedMessages();
     console.log('[MAIN] Fase 4 hooks OK');
     NEXO_DIAG.hideSplash();
-    _forceHideSplash();
+    _forceHideSplash(); arranqueHecho();
     console.log('NEXO ' + window.NEXO.version + ' Inicializado');
     try {
       var status = window.NEXO.app.getStatus ? window.NEXO.app.getStatus() : null;
@@ -596,7 +597,7 @@ async function initializeNexoApp() {
     } catch (statusErr) {}
   } catch (error) {
     console.error('Error en NexoApp:', error);
-    clearTimeout(SAFETY_TIMEOUT);
+    arranqueHecho(); // se dice aquí abajo
     try {
       NEXO_DIAG.error('APP_INIT_ERROR', error.message || 'unknown');
       NEXO_DIAG.hideSplash();
