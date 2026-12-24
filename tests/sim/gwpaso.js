@@ -179,10 +179,17 @@ const { importSrc } = require('./srcmod');
   t = nuevo(false); t.sube(D); if (t.rel.pasoDice) t.rel.pasoDice(D, OTRO); t.gw._realOffSince = Date.now() - 60000; t.gw.tick(); await sleep(5); ok('P18_desconocido_si', !!t.rel.esPaso(D) && !t.yo().length, t.yo());
   // P19
   const nq = (para) => JSON.stringify({ v: 1, type: 'nq', k: 'gone', from: YO, to: para });
-  t = nuevo(false); t.sube(D, OTRO); t.gw._realOffSince = Date.now() - 60000; t.gw.tick(); await sleep(5); const m19 = !!t.rel.esPaso(D);
-  ok('P19_a_otro_no', m19 && t.rel.pasoSale(D, nq('nxajenoaj0')) === null && !!t.rel.esPaso(D)); ok('P19_sale', t.rel.pasoSale(D, nq(OTRO)) === nq(OTRO));
-  t = await pide(); t.ble._macToNexoId.set('aaaaaaaaaa01', OTRO); ok('P19_prestando_no', t.rel.pasoSale(D, nq(OTRO)) === null && !!t.rel.esPaso(D));
-  t = await presta(); t.ble._macToNexoId.set('aaaaaaaaaa01', OTRO); ok('P19_presto_no', t.rel.pasoSale(D, nq(OTRO)) === null && !!t.rel.esPaso(D));
+  const dice = (x) => x.rel.pasoDice && x.rel.pasoDice(D, OTRO);
+  t = nuevo(false); t.sube(D); t.gw._realOffSince = Date.now() - 60000; t.gw.tick(); await sleep(5); const m19 = !!t.rel.esPaso(D);
+  ok('P19_sin_saber_no', m19 && t.rel.pasoSale(D, nq(OTRO)) === null); dice(t);
+  ok('P19_a_otro_no', t.rel.pasoSale(D, nq('nxajenoaj0')) === null && !!t.rel.esPaso(D)); ok('P19_sale', t.rel.pasoSale(D, nq(OTRO)) === nq(OTRO));
+  ok('P19_lo_demas_no', t.rel.pasoSale(D, JSON.stringify({ v: 1, type: 'gm', from: YO, to: OTRO })) === null && !!t.rel.esPaso(D));
+  // quien dice ser mi contacto me pregunta de paso: se le contesta con otro nombre y lo mío para él sigue saliendo
+  t = nuevo(true); t.sube(D); if (t.rel.pasoDice) t.rel.pasoDice(D, AMIGO); t.gw.handle(ig({ op: 'q', from: 'nxaaaaaaaa', pa: 1 }), D); await sleep(5);
+  ok('P18_pregunta', !!t.ult('a') && !t.yo().length && !t.rel.esPaso(D), t.yo()); t.gw.handle(ig({ op: 'o', from: 'nxaaaaaaaa', pa: 1, s: SID, u: R }), D); await sleep(10);
+  ok('P18_prestando_de_paso', !!t.rel.esPaso(D) && t.rel.pasoSale(D, mio) === null && !t.yo().length, t.yo());
+  t = await pide(); dice(t); ok('P19_prestando_no', t.rel.pasoSale(D, nq(OTRO)) === null && !!t.rel.esPaso(D));
+  t = await presta(); dice(t); ok('P19_presto_no', t.rel.pasoSale(D, nq(OTRO)) === null && !!t.rel.esPaso(D));
 
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
   console.log('GWPASO ' + JSON.stringify(r));

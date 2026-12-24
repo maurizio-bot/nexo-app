@@ -226,7 +226,7 @@ export const BLE_RECEIVE_METHODS = {
         // F-124: con internet prestado en marcha, pasoAbre se niega: a quien solo pregunta se le trata igual que si no hubiera preguntado; un
         // contacto sigue abajo, a que se compruebe que es él
         if (!((p.rq || _isBLEContact(p.from) || self.relay._agregando() || self.relay._preguntando(data.deviceId)) && self.relay.pasoAbre(data.deviceId)) && !_isBLEContact(p.from)) {
-          if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && typeof self._noteKxPeer === 'function') self._noteKxPeer(data.deviceId, p);
+          if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && typeof self._noteKxPeer === 'function') { self._noteKxPeer(data.deviceId, p); if (self.relay.pasoDice) self.relay.pasoDice(data.deviceId, p.from); }
           return Promise.resolve(null);
         }
       }

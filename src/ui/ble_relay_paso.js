@@ -65,6 +65,13 @@ export var PASO = {
     }
     return this._pasoDe.get(m);
   },
+  // Quien está al otro lado DICE ser nx, sin probarlo (_linkClaim, kx). PORQUÉ: quien me eliminó sigue siendo mi contacto y ya no puede probarme
+  // quién es; al buscar internet prestado su enlace se tomaba por el de un desconocido y lo mío para él dejaba de salir. Vale mientras dure el
+  // enlace y no prueba nada: solo evita marcarlo de paso por buscar o preguntar. Si llega a prestarse internet por él, se marca (pasoPon).
+  pasoDice(deviceId, nx) { if (_radio(deviceId)) _pon(this._dice = this._dice || new Map(), _mac(deviceId), { nx: _nid(nx), dev: deviceId }, 200); },
+  _diceSer(deviceId) { var d = this._dice && this._dice.get(_mac(deviceId)); return d ? d.nx : ''; },
+  // Marcar de paso por buscar o prestar internet (gw_link.js)
+  pasoMarcaGw(deviceId) { var nx = this._diceSer(deviceId); return nx && this._isContact(nx) ? null : this.pasoMarca(deviceId); },
   // Este enlace sirvió (contestó por él, me presta o le presto internet): el intento que lo abrió salió bien. PORQUÉ: un desconocido nunca dice
   // quién es, que era lo único que cerraba la cuenta (passDone), y al cortarse un momento se tomaba por fallido: 1, 2, 4… min sin volver a llamarlo.
   // El que conecta y no contesta nada sigue contando.
@@ -96,6 +103,7 @@ export var PASO = {
   _pasoLimpia() {
     var self = this;
     if (self._paso) self._paso.forEach(function(z, m) { if (!self._isReady(z.dev)) { if (z.hueco) self.transient.delete(z.hueco); self._paso.delete(m); self._pasoAl.delete(z.n); self.capable.delete(z.n); } });
+    if (self._dice) self._dice.forEach(function(d, m) { if (!self._isReady(d.dev)) self._dice.delete(m); });
     if (self._pasoDe) self._pasoDe.forEach(function(z, m) { if (!self._isReady(z.dev)) self._pasoDe.delete(m); });
     if (self._pista) self._pista.forEach(function(p, d) { if (!self._isReady(p.dev) && Date.now() - p.ts > DISCOVER_WAIT_MS) self._pista.delete(d); });
   },
@@ -194,6 +202,8 @@ export var PASO = {
     if (!p || typeof p !== 'object' || p.type === 'sx') return out;
     if (p.type === 'kx') return this._agregando() || this._preguntando(deviceId) ? out : null; // decir quién soy: solo con «Agregar»
     var de = _nid(p.from || p.fr || p.fromNexoId || (p.payload && p.payload.senderNexoId));
+    // Mi solicitud, mi «sí» o mi «ya no te tengo», firmados y para quien está ahí, que ya me conoce: sale, salvo con internet prestado en marcha
+    if (p.type === 'nq' && _nid(p.to) && (this._duenoReal(deviceId) || this._diceSer(deviceId)) === _nid(p.to) && !this.pasoCalla(deviceId)) return out;
     if (p.t || ((p.type === 'chat' || p.to) && de === me)) return null; // un flujo o un mensaje mío sin sellar no sale por aquí
     if (de === me && SALTO.indexOf(p.type) < 0) return null; // cualquier otro aviso mío (la calidad del enlace, rutas…) diría quién soy
     if (SALTO.indexOf(p.type) < 0) return out;

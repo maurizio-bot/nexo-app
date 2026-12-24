@@ -4,6 +4,12 @@ var GW_REPITE_MS = 60000; // lo que preguntó un contacto sin identificar vale e
 function _isNx(x) { return /^nx[0-9a-z]{8}$/.test(x); }
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
 
+// Lo que va al buzón de solicitudes de otro (sale de su NEXO ID) no sale por el internet de un desconocido: espera otro camino. La marca es
+// del evento, no de la conexión: quien lo arma no necesita más que esto.
+var _sinPaso = new WeakSet();
+export function aSuBuzon(ev) { _sinPaso.add(ev); return ev; }
+export function sinPaso(ev) { return _sinPaso.has(ev); }
+
 export var GW_PASO = {
   // F-124: el enlace es con un desconocido (ble_relay_paso.js): { n: su nombre aquí, y: el mío para él } o null. Por ahí nadie dice quién es.
   // Quién es contacto y quién no lo decide solo pasoGw (ble_relay_paso.js); a un contacto, null: mi NEXO ID, como siempre.
@@ -71,7 +77,7 @@ export var GW_PASO = {
   // Busco internet: los enlaces listos sin dueño conocido también sirven
   _pasoMarca() {
     var ble = this.ble(), rel = ble && ble.relay;
-    if (rel && typeof rel.pasoMarca === 'function' && ble._deviceStates) ble._deviceStates.forEach(function(s, dev) { rel.pasoMarca(dev); });
+    if (rel && typeof rel.pasoMarcaGw === 'function' && ble._deviceStates) ble._deviceStates.forEach(function(s, dev) { rel.pasoMarcaGw(dev); });
   },
   // F-124: cómo tiene Jump apuntada la conexión de este vecino
   _pasoClave(nx) { var rel = this.ble() && this.ble().relay; return (rel && typeof rel.pasoHueco === 'function' && rel.pasoHueco(nx)) || nx; },

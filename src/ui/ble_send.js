@@ -139,6 +139,7 @@ export const BLE_SEND_METHODS = {
     if (owner === nx) return true;
     if (!this._contactKey(nx)) { this._remapDevice(deviceId, nx, why); return true; }
     if (typeof this._linkTellId === 'function') this._linkTellId(nd, nx);
+    if (this.relay && typeof this.relay.pasoDice === 'function') this.relay.pasoDice(deviceId, nx); // F-124
     console.log('[SEND] ' + deviceId + ' dice ser ' + nx + ' (' + why + '): sin apuntar hasta que lo pruebe');
     return false;
   },

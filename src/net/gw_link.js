@@ -353,7 +353,7 @@ export class GwLink {
       var own = rel && typeof rel._duenoReal === 'function' ? rel._duenoReal(deviceId) : '';
       if (own) from = own; // yo sí sé quién es
       else if (!(z = rel && typeof rel.pasoMarca === 'function' && rel.pasoMarca(deviceId))) return true; // aún se está identificando: volverá a preguntar
-    } else if (z && p.pa === 1 && typeof rel.pasoMarca === 'function') rel.pasoMarca(deviceId);
+    } else if (z && p.pa === 1 && typeof rel.pasoMarcaGw === 'function') rel.pasoMarcaGw(deviceId);
     // Dice ser un contacto y aún no se ha comprobado: se le contesta al identificarlo. Una versión anterior no entendería un nombre de paso, y
     // decirle el mío sin saber que es él se lo diría a cualquiera
     if (z && p.op === 'q' && p.pa !== 1 && !rel._duenoReal(deviceId) && rel._isContact(from)) {
