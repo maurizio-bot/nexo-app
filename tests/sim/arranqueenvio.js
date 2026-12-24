@@ -183,6 +183,7 @@ function vigila(p) {
 
   // E6: el ID tarda más que las dos esperas de 20 s: lo que llega no se intenta abrir sin él (se daba por visto y se perdía): entra al tenerlo
   await waitFor(() => !sinId(), 5000); mark = logs.length;
+  await openChatWith(B, ['A', 'B']); // B tenía abierto el grupo que creó
   startingUp(A, 43000);
   sendText(B, 'con el ID muy lento');
   await waitFor(() => !sinId(), 50000);
