@@ -13,7 +13,7 @@ import { _maxB64For, _tooBigMessage, MAX_BLE_FILE_BYTES } from './media_limits.j
 import { _sendVideo } from './video_send.js';
 import { BIG_MAX_BYTES } from './big_file.js';
 import { groupBigRoute } from './group_media.js';
-import { isGroupId } from './groups.js';
+import { isGroupId } from './groups.js'; import { esNotas } from './notas.js'; // D-2
 import { GROUP_MAX_BYTES, _groupBlobCap } from './send.js';
 import { t } from './i18n.js';
 import { _openGalleryReview } from './gallery_review.js';
@@ -312,6 +312,7 @@ function _fileChosenSend(file, cap, chat) {
         return;
       }
       console.warn('[ATTACH] Archivo demasiado grande: ' + file.size);
+      if (esNotas(cidF)) { _showPermissionError(_tooBigMessage(file.size, cidF)); return; } // D-2
       _showPermissionError(file.size > BIG_MAX_BYTES ? t('misc_file_too_big_a', 'Archivo demasiado grande (') + (file.size / 1048576).toFixed(0) + t('misc_file_too_big_b', ' MB). Máximo 1 GB.')
         : (inGroup ? t('misc_big_group_a', 'Demasiado grande para mandarlo por Bluetooth al grupo (') + (file.size / 1048576).toFixed(1) + t('misc_big_group_b', ' MB).') : _tooBigMessage(file.size, cidF)) +
           t('misc_upto_1gb_a', ' Hasta 1 GB con ') + (inGroup ? t('misc_someone_group', 'alguien del grupo') : t('misc_the_contact', 'el contacto')) + t('misc_upto_1gb_b', ' en el mismo Wi-Fi, con Wi-Fi Direct o cerca por Bluetooth (Android 10 o más; ') + (inGroup ? t('misc_with', 'con') : t('misc_both_with', 'los dos con')) + t('misc_upto_1gb_c', ' Nexbeat actualizado).'), 8000);

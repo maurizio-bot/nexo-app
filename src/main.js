@@ -126,6 +126,7 @@ import { loadListView } from './ui/contacts_listview.js'; // 3219: silenciar un 
 import { loadPins } from './ui/chat_pin.js'; // 3219: mensajes fijados arriba del chat
 import { installChatMenu } from './ui/chat_menu.js'; // 3219: opciones del chat (hoy dentro de «Información», chat_info.js)
 import { installChatInfo, openChatInfo } from './ui/chat_info.js'; // dueño 27-11 (propuesta B): foto = ver la foto; nombre › = «Información»
+import { esNotas, installNotas } from './ui/notas.js'; // D-2
 import { installMemberCard } from './ui/member_card.js'; // dueño 27-11: tarjeta de un miembro del grupo
 import { initE2E } from './vault/e2e_crypto.js';
 import { ratchetInit, ratchetSafetyNumber, ratchetPeerBundle, ratchetSessionPq } from './vault/e2e_ratchet.js';
@@ -349,6 +350,7 @@ function _viaSlot(html, text) {
 function _refreshLinkSubtitle() {
   var sub = document.getElementById('chat-contact-subtitle');
   var bi = window.bleInterface, cid = _getCurrentContactId();
+  if (sub && esNotas(cid)) { _viaSlot(''); sub.textContent = _t('notas_s', 'Solo tú las ves'); return; } // D-2
   if (sub && bi && bi.groups && bi.groups.isGroup(cid)) { _viaSlot(''); sub.textContent = groupSubtitle(bi.groups.get(cid)); return; } // ronda 2758
   if (!sub || !bi || typeof bi.linkOf !== 'function' || !cid) { _viaSlot(''); return; }
   var via = bi.linkOf(cid, true); // P4·F4: la vista de la cabecera cuenta el buzón/FCM de quien se fue («me voy»)
@@ -501,6 +503,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 // 3219: opciones del chat al tocar el círculo de la cabecera (buscar, destacados, silenciar) y el altavoz tachado
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatMenu); else installChatMenu();
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatInfo); else installChatInfo();
+installNotas(); // D-2
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installMemberCard); else installMemberCard();
 window.NEXO_openChatInfo = openChatInfo; // la tarjeta de un miembro («Info») abre su página
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatHeadFit); else installChatHeadFit(); // dueño 25-11: cabecera que no se encima

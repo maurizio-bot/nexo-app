@@ -1,3 +1,4 @@
+import { esNotas, abrirNotas } from './notas.js'; // D-2
 import { createRelay } from './ble_relay.js';
 import { createWifiDirect } from './wifi_direct.js';
 import { createLan } from './lan.js';
@@ -315,6 +316,7 @@ export class BLEInterface {
         if (!uuid) { reject(new Error('ID no válido')); return; }
         // Ronda 2758: un grupo no es un teléfono (groups_ui.js)
         if (self.groups && self.groups.isGroup(uuid) && typeof window.NEXO_openGroupChat === 'function') { window.NEXO_openGroupChat(uuid); resolve(); return; }
+        if (esNotas(uuid)) { abrirNotas(); resolve(); return; } // D-2: el chat conmigo mismo
         var contact = _getContactByUUID(uuid);
         // 3017 (diagnósticos S23 y HONOR del dueño 12-11): primero el mejor camino VIVO (Wi-Fi comprobado, internet, enlace
         // Bluetooth listo); la dirección guardada en el contacto solo si no hay otro. Antes se usaba primero la guardada y se

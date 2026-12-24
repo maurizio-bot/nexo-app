@@ -9,7 +9,7 @@ import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistem
 import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
 import { metaRow, unreadN } from './contact_meta.js'; // S24 (P-33c)
 import { t } from './i18n.js'; // #132 idioma
-import { _sinCodigo } from './chat_format.js'; // F-137
+import { _sinCodigo } from './chat_format.js'; import { notasFila, notasAvatar } from './notas.js'; // F-137; D-2
 import { parseInvite, shareInvite } from './invite.js'; // 3129: enlace de invitación
 import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
 import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
@@ -648,7 +648,7 @@ export const BLE_UI_METHODS = {
     var groupRows = self.groups ? self.groups.all().map(function(g) {
       return { nexoId: g.id, name: '👥 ' + g.name, lastMessage: g.lastMessage || '', lastMessageAt: g.lastMessageAt || 0, addedAt: g.createdAt || 0, unreadCount: g.unreadCount || 0, isGroup: true };
     }) : [];
-    contacts = contacts.concat(groupRows);
+    var nfila = notasFila(); contacts = contacts.concat(groupRows, nfila ? [nfila] : []); // D-2
     // Dueño 01-12 (contacts_listview.js): los quitados hasta su próximo mensaje y los archivados no salen; con la cajita, solo archivados
     var _lvId = function(c) { return _normId(c.nexoId || c.deviceUUID); }, _lvv = archivedView();
     paintArchiveBox(archivedUnread(contacts, _lvId)); var _lvAll = contacts.length;
@@ -708,7 +708,8 @@ export const BLE_UI_METHODS = {
       var avatar = document.createElement('div');
       avatar.className = 'ble-contact-avatar ' + gradClass;
       avatar.textContent = initials;
-      if (!contact.isGroup) paintAvatar(avatar, uuid); // ronda 2765: foto de perfil
+      if (contact.isNotas) notasAvatar(avatar);
+      else if (!contact.isGroup) paintAvatar(avatar, uuid); // ronda 2765: foto de perfil
       else { var gph = window.NEXO_groupPhoto && window.NEXO_groupPhoto(uuid); if (gph) { avatar.style.backgroundImage = 'url("' + gph + '")'; avatar.style.backgroundSize = 'cover'; avatar.classList.add('nx-has-photo'); avatar.textContent = ''; } } // 22-11 (COLA 4b, G6): foto del grupo
       // Dueño 08-12: tocar la FOTO abre las opciones del chat (lo que antes hacía el botón ⋮, que ya no está); tocar el resto de la
       // fila entra al chat. Ver la foto en grande (ronda 2797) pasa a ser la primera opción del menú («Ver foto»), si tiene foto.
@@ -716,6 +717,7 @@ export const BLE_UI_METHODS = {
       avatar.addEventListener('click', function(e) {
         e.stopPropagation();
         if (contact.isGroup && typeof window.NEXO_openGroupMenu === 'function') { window.NEXO_openGroupMenu(uuid); return; }
+        if (contact.isNotas) { self.openChat(uuid); return; }
         self._toggleContactMenu(uuid, avatar);
       });
       row.appendChild(avatar);
@@ -727,7 +729,7 @@ export const BLE_UI_METHODS = {
       info.appendChild(nameDiv); info.appendChild(msgDiv);
       row.appendChild(info);
       // F-3b: aro del camino en la foto; al cambiar de camino se repinta solo esta fila (también el «por dónde», si no hay último mensaje)
-      if (!contact.isGroup) aroFila(row, avatar, uuid, contact.lastMessage ? null : function() { var v = _viasLista(uuid, contact.isNewShared); if (msgDiv.textContent !== v) msgDiv.textContent = v; });
+      if (!contact.isGroup && !contact.isNotas) aroFila(row, avatar, uuid, contact.lastMessage ? null : function() { var v = _viasLista(uuid, contact.isNewShared); if (msgDiv.textContent !== v) msgDiv.textContent = v; });
       var meta = metaRow(document, timeStr, unread); // S24: sin innerHTML
       row.appendChild(meta);
       attachRowSwipe(row, uuid); // dueño 01-12: de izquierda a derecha = quitar de la lista hasta el próximo mensaje

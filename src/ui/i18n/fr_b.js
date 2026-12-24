@@ -871,6 +871,9 @@ export default {
   evid_exported: "Enregistré dans Téléchargements/Nexbeat.",
   evid_cmp: "Elle doit être identique à celle affichée dans l’application.",
   evid_lost: "Un message est arrivé mais n’a pas pu être conservé.",
+  notas_t: "Notes pour toi", // D-2: notas para ti
+  notas_s: "Toi seul les vois",
+  notas_d: "Garde ici tes idées, listes, photos ou fichiers. Rien n'est envoyé à personne.",
   wt_yo_t: "Votre Wi-Fi est désactivé",
   wt_yo_s: "Activez-le et les fichiers partiront plus vite. Pas besoin d'internet.",
   wt_espera: "Le fichier attend et part tout seul dès que le Wi-Fi est activé. Pas besoin d'internet.",

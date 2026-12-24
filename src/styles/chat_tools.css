@@ -234,3 +234,7 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
   padding: 4px; border: 1px solid var(--nx-line); border-radius: 16px; background: linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08)), var(--nx-bg, #000); }
 #nx-mn-lista .nx-mn-item { width: 100%; min-height: 48px; padding: 6px 10px; border: none; background: transparent; color: var(--nx-text); font-size: 15px; text-align: start; }
 #nx-mn-lista .nx-mn-item:active { background: var(--nx-surface); }
+/* D-2: notas para ti (notas.js): sin ✓ (no van a nadie) ni lo que necesita a otra persona */
+body.nx-notas .msg-status, body.nx-notas .nx-blk-status, body.nx-notas .nx-grev-eye, body.nx-notas #cam-review-once,
+body.nx-notas .attach-menu-item[data-type="cobro"], body.nx-notas .attach-menu-item[data-type="poll"], body.nx-notas .attach-menu-item[data-type="games"] { display: none !important; }
+#chat-contact-avatar > svg, .ble-contact-avatar > svg { display: block; }

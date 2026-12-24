@@ -4,7 +4,7 @@
  */
 import { borraLoSuyo, noteRemoved } from './eliminados.js'; import { avisaFuera } from './sin_mi.js'; import { isBlocked } from './bloqueo.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
-import { t } from './i18n.js';
+import { t } from './i18n.js'; import { esNotas, notasAnota } from './notas.js';
 import { colaDeBorrado, cortaEnvio } from './ble_borrado.js';
 
 
@@ -61,6 +61,7 @@ export const BLE_CONTACT_METHODS = {
     if (!nx) return;
     var now = Date.now(), t0 = Math.min(ts || now, now), self = this;
     if (this.groups && this.groups.isGroup(nx)) { this.groups.noteMessage(nx, preview ? 'Tú: ' + preview : '', t0); this.renderContactsList(); return; } // propios en un grupo
+    if (esNotas(nx)) { notasAnota(preview, t0); return; } // D-2
     if (!msgId) { this._noteContactAt(nx, preview, t0); return; }
     _vaultLoadMessages(nx).then(function(list) {
       var m = (list || []).find(function(x) { return (x.msgId || x.messageId) === msgId; });

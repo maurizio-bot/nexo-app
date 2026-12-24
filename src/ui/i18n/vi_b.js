@@ -871,6 +871,9 @@ export default {
   evid_exported: "Đã lưu trong Tải xuống/Nexbeat.",
   evid_cmp: "Phải giống với khóa hiển thị trong ứng dụng.",
   evid_lost: "Có một tin nhắn đến nhưng không lưu được.",
+  notas_t: "Ghi chú cho bạn", // D-2: notas para ti
+  notas_s: "Chỉ bạn thấy",
+  notas_d: "Lưu ý tưởng, danh sách, ảnh hoặc tệp ở đây. Không gửi cho ai cả.",
   wt_yo_t: "Wi-Fi của bạn đang tắt",
   wt_yo_s: "Bật lên để gửi tệp nhanh hơn. Không cần internet.",
   wt_espera: "Tệp đang chờ và sẽ tự gửi khi Wi-Fi bật. Không cần internet.",

@@ -14,23 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
+- En un grupo, escribe @ para mencionar a alguien: su nombre sale resaltado y le avisa aunque tenga el grupo silenciado (se puede apagar).
+- Notas para ti, en tu Perfil: un chat contigo para guardar ideas, listas, fotos o archivos. No se mandan a nadie.
 </es-419>
 <it-IT>
-- Se invii un file con la rete molto carica, i tuoi messaggi aspettano meno dietro di lui.
+- In un gruppo, scrivi @ per menzionare qualcuno: il suo nome è evidenziato e riceve l'avviso anche se il gruppo è silenziato (si può disattivare).
+- Note per te, nel tuo Profilo: una chat con te per salvare idee, liste, foto o file. Non vengono inviate a nessuno.
 </it-IT>
 <en-US>
-- If you send a file while the network is very busy, your messages wait less behind it.
+- In a group, type @ to mention someone: their name is highlighted and they get notified even if the group is muted (can be turned off).
+- Notes to self, in your Profile: a chat with yourself to save ideas, lists, photos or files. They aren't sent to anyone.
 </en-US>
 <pt-BR>
-- Se você envia um arquivo com a rede muito cheia, suas mensagens esperam menos atrás dele.
+- Em um grupo, digite @ para mencionar alguém: o nome aparece destacado e a pessoa é avisada mesmo com o grupo silenciado (dá para desligar).
+- Notas para você, no seu Perfil: uma conversa com você para guardar ideias, listas, fotos ou arquivos. Não são enviadas a ninguém.
 </pt-BR>
 <fr-FR>
-- Si vous envoyez un fichier quand le réseau est très chargé, vos messages attendent moins derrière lui.
+- Dans un groupe, tapez @ pour mentionner quelqu'un : son nom est mis en valeur et il est averti même si le groupe est en sourdine (désactivable).
+- Notes pour toi, dans ton Profil : une discussion avec toi pour garder idées, listes, photos ou fichiers. Rien n'est envoyé à personne.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3809 (F-162 y F-163, rev/b800d44; 24-12-2026)
+- Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
 
 ### APK 3807 (junta-b10, rev/5e983eb: F-99, F-160 y F-161; 24-12-2026)
 - Si escribes sin conexión, el mensaje te lo dice en una línea: «Sin conexión. Se enviará solo.»

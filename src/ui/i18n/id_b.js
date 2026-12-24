@@ -871,6 +871,9 @@ export default {
   evid_exported: "Disimpan di Download/Nexbeat.",
   evid_cmp: "Harus sama dengan yang terlihat di aplikasi.",
   evid_lost: "Ada pesan masuk yang tidak dapat disimpan.",
+  notas_t: "Catatan untuk Anda", // D-2: notas para ti
+  notas_s: "Hanya Anda yang melihatnya",
+  notas_d: "Simpan ide, daftar, foto, atau file di sini. Tidak dikirim ke siapa pun.",
   wt_yo_t: "Wi-Fi Anda mati",
   wt_yo_s: "Nyalakan agar file terkirim lebih cepat. Tidak perlu internet.",
   wt_espera: "File menunggu dan terkirim sendiri saat Wi-Fi menyala. Tidak perlu internet.",
