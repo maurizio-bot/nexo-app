@@ -1,4 +1,5 @@
 import { _normId, _isGroupCopy, _groupCopyGid } from './ble_helpers.js';
+import { dejaId } from './bloqueo.js'; import { OFFER_MAX_AGE_MS } from './calls.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 // Métodos de BLE_MESSAGE_METHODS: LLAMADAS: cuántas hay, en espera, a qué línea va cada señal, la radio durante una llamada.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_messages.js, que los une en BLE_MESSAGE_METHODS.
@@ -43,6 +44,14 @@ export const BLE_CALLROUTE_METHODS = {
   },
   // #220 fase 2: ¿a qué llamada va esta señal? A la que la tiene (por id o por el contacto); una llamada NUEVA con la primera ya
   // ocupada con otro contacto va a la segunda; con dos llamadas ya en curso (contando la de grupo), la primera contesta «ocupado».
+  // F-90: llama alguien a quien bloqueé. Aquí no suena ni queda apuntado; a él le suena y nadie contesta, como con cualquiera que no contesta
+  _callMuda(from, o) {
+    if (!o || o.op !== 'offer' || !this.calls || !(Date.now() - (Number(o.ts) || 0) <= OFFER_MAX_AGE_MS)) return;
+    var v = this._callMudas || (this._callMudas = new Set()), mid = 'cs' + Array.from(crypto.getRandomValues(new Uint8Array(6))).map(function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    if (v.has(o.id)) return;
+    v.add(o.id); if (v.size > 100) v.delete(v.values().next().value);
+    dejaId(mid); this.calls._signal(_normId(from), 'ring', { id: o.id, tr: 1 }, { mid: mid });
+  },
   _callSignal(from, o, mid) {
     var c1 = this.calls, c2 = this.calls2;
     if (!c2 || !o) return c1 && c1.onSignal(from, o, mid);

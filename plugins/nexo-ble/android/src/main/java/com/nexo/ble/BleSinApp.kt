@@ -160,6 +160,9 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
             try { rxLock.acquire(8000L); MedidaBatHome.candado("bt_trozos", 8000L) } catch (e: Throwable) { } // despierto mientras llegan (solo de un contacto con su sello: TrozosBt)
             return inbox.addTrozos(devices[link]?.address ?: links.addressOf(link) ?: link, from, trozos)
         }
+        override fun evid(link: String, json: String) {
+            if (MutedChats.hayEvid()) EvidCaja.de(ctx.filesDir).llega(devices[link]?.address ?: links.addressOf(link) ?: link, json, me, { selloDesde(it) }, { nx, f -> ackSign(nx, f) })
+        }
         override fun saved(msgId: String, from: String): List<String> = inbox.trozosDe(msgId, from)
         override fun intact(msgId: String, from: String, marca: String, n: Int): Boolean = inbox.integro(msgId, from, marca, n, me) { ackSign(from, it) }
         override fun fits(from: String, msgId: String, marca: String, suyo: Long, total: Long): Boolean = inbox.cabe(from, msgId, marca, suyo, total)

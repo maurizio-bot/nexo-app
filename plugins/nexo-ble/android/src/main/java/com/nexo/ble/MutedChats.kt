@@ -20,8 +20,16 @@ import org.json.JSONObject
  *
  * Eliminados (F-90, dueño 23-12): los que la persona quitó de sus contactos viajan igual (removed) y, aparte, los que siguen en un grupo
  * suyo (removedGrp). De un eliminado no entra ni suena nada; solo lo de un grupo, y solo si comparte alguno.
+ *
+ * Periodos (F-90): de cada contacto desbloqueado, cuándo lo estuvo (blockedPast: [{id, p: [desde, hasta, …]}], como bloqueo.js). Lo que
+ * escribió entonces tampoco entra, ni avisa, ni se confirma si llega después (deEntonces).
  */
 object MutedChats {
+    // F-91: bloqueados con «Guardar como evidencia» encendida (evid: [NEXO ID]); viaja y se guarda con lo demás. Lo suyo sigue sin entrar (EvidCaja)
+    @Volatile private var evidSet: Set<String> = emptySet()
+    fun setEvid(e: Set<String>) { evidSet = HashSet(e) }
+    fun hayEvid(): Boolean = evidSet.isNotEmpty()
+    fun conEvid(nx: String): Boolean = nx.lowercase().let { evidSet.contains(it) && blockedSet.contains(it) }
     const val FILE = "nexo_netbg_mute.json"
     const val MAX = 500
     private val ID = Regex("^(nx|gr)[0-9a-z]{8}$")
@@ -30,6 +38,7 @@ object MutedChats {
     @Volatile private var blockedSet: Set<String> = emptySet()
     @Volatile private var removedSet: Set<String> = emptySet()
     @Volatile private var removedGrpSet: Set<String> = emptySet()
+    @Volatile private var past: Map<String, LongArray> = emptyMap()
     /** ¿Ya se sabe la lista en este proceso? (la dio la app o se leyó de lo guardado) */
     @Volatile var loaded = false
         private set
@@ -40,9 +49,29 @@ object MutedChats {
     fun blocked(): Set<String> = blockedSet
     fun removed(): Set<String> = removedSet
     fun removedGrp(): Set<String> = removedGrpSet
+    fun setPast(p: Map<String, LongArray>) { past = HashMap(p) }
+    private const val PAST_MS = 14 * 24 * 3600_000L; private const val SKEW_MS = 10_000L; private const val PAST_MAX = 20
+    private val HORA = Regex("^msg_?(1\\d{12})")
+    /** ¿Lo escribió mientras estaba bloqueado? La hora va en el id; si no, [ts]. La copia de un mensaje de grupo (gm…) no cuenta. */
+    fun deEntonces(nx: String, msgId: String, ts: Long = 0L, now: Long = System.currentTimeMillis()): Boolean {
+        val p = past[nx.lowercase()] ?: return false
+        if (msgId.startsWith("gm")) return false
+        val t = HORA.find(msgId)?.groupValues?.get(1)?.toLongOrNull() ?: ts
+        return t > 0 && (0 until p.size / 2).any { now - p[2 * it + 1] < PAST_MS && t >= p[2 * it] && t < p[2 * it + 1] - SKEW_MS }
+    }
+    fun pastFromApp(arr: JSONArray?): Map<String, LongArray> {
+        val m = HashMap<String, LongArray>()
+        if (arr != null) for (i in 0 until arr.length()) {
+            if (m.size >= MAX) break
+            val o = arr.optJSONObject(i) ?: continue; val id = o.optString("id").lowercase(); val p = o.optJSONArray("p") ?: continue
+            if (NX.matches(id) && p.length() in 2..PAST_MAX && p.length() % 2 == 0) m[id] = LongArray(p.length()) { p.optLong(it) }
+        }
+        return m
+    }
+    private fun pastJson() = JSONArray(past.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("p", JSONArray(it.value.toList())) })
     fun setRemoved(r: Set<String>, g: Set<String>) { removedSet = HashSet(r); removedGrpSet = HashSet(g) }
     /** La cuenta se borró del teléfono (NetBgHome.forget): se olvida. */
-    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); loaded = false }
+    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); loaded = false }
 
     /** ¿Contacto bloqueado? (NEXO ID) */
     fun isBlocked(nx: String): Boolean = nx.isNotEmpty() && blockedSet.contains(nx.lowercase())
@@ -104,7 +133,7 @@ object MutedChats {
 
     fun json(m: Map<String, Long>, b: Set<String> = emptySet(), r: Set<String> = emptySet(), g: Set<String> = emptySet()): String = JSONObject().put("v", 1)
         .put("chats", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("until", it.value) }))
-        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).toString()
+        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).put("past", pastJson()).put("evid", JSONArray(evidSet.sorted())).toString()
 
     // null si no se entiende
     fun from(text: String?, now: Long): Map<String, Long>? = try {
@@ -116,6 +145,10 @@ object MutedChats {
         if (text == null || SafeJson.reject(text)) emptySet() else blockedFromApp(JSONObject(text).optJSONArray(campo))
     } catch (e: Exception) { emptySet() }
 
+    private fun pastFrom(text: String?): Map<String, LongArray> = try {
+        if (text == null || SafeJson.reject(text)) emptyMap() else pastFromApp(JSONObject(text).optJSONArray("past"))
+    } catch (e: Exception) { emptyMap() }
+
     fun save(st: AtRestStore, w: NetBgSaved.Writer, m: Map<String, Long>, b: Set<String> = blockedSet): Boolean = w.write(st, FILE, json(m, b, removedSet, removedGrpSet))
 
     /**
@@ -126,6 +159,6 @@ object MutedChats {
         if (loaded) return
         val text = try { read() } catch (e: Exception) { return }
         val m = if (text == null) emptyMap() else from(text, now) ?: emptyMap()
-        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); set(m, blockedFrom(text)) }
+        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setEvid(blockedFrom(text, "evid")); set(m, blockedFrom(text)) }
     }
 }

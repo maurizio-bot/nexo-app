@@ -202,3 +202,15 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
 #nexo-react-strip.nx-react-strip::before { content: none; display: none; }
 #nexo-react-strip .mm-react { width: 44px; height: 44px; padding: 0; border: none; background: none; font-size: 24px; line-height: 1; cursor: pointer;
   display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
+
+/* F-91: evidencia de un bloqueado (evidencia_ui.js) */
+#nexo-evid { z-index: 2147483647; } /* se abre desde Ajustes (2147483646) */
+#nexo-evid .nx-sheet-title, #nexo-evid .nx-chat-sheet-body > .mm-item { flex: 0 0 auto; }
+.nx-evid-op { padding: 4px 14px 8px; }
+.nx-evid-op .nx-sheet-note { padding: 6px 0 0; }
+.nx-evid-label { display: flex; align-items: center; gap: 12px; font-size: 15px; min-height: 40px; }
+.nx-evid-fila { margin: 6px 14px; padding: 10px 12px; border: 1px solid var(--nx-line); border-radius: 14px; }
+.nx-evid-hora { font-size: 12px; color: var(--nx-muted); }
+.nx-evid-txt { margin-top: 3px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nx-evid-img { display: block; max-width: 100%; max-height: 240px; margin-top: 6px; border-radius: 10px; }
+.nx-evid-llena { color: #ffb020 !important; }

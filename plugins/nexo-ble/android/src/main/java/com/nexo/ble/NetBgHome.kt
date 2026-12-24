@@ -58,7 +58,7 @@ object NetBgHome {
     private fun host(): NexoBlePlugin? = NexoBlePlugin.live ?: NexoBlePlugin.orphan
 
     private val largos = AvisoTrozos() // D-8b: textos que llegan en trozos por internet, para su aviso
-    private fun create(app: Context): NetBg = loadTor(app).also { medida(app) }.let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
+    private fun create(app: Context): NetBg = loadTor(app).also { loadMuted(app) }.also { medida(app) }.let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
         // 3087: el que llama colgó (sobre con ce, por internet) → deja de sonar ya
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },
@@ -248,7 +248,7 @@ object NetBgHome {
         }
         // Bloqueo (dueño 24-11): de un contacto bloqueado, fuera de un grupo, ni aviso ni llamada (la app tampoco lo guarda)
         MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) })
-        if (MutedChats.ignores(nx, group.isNotEmpty())) { log(ctx, "sobre de $nx (msgId $msgId): contacto bloqueado o eliminado: sin aviso"); return }
+        if (MutedChats.ignores(nx, group.isNotEmpty()) || (group.isEmpty() && MutedChats.deEntonces(nx, msgId))) { log(ctx, "sobre de $nx (msgId $msgId): contacto bloqueado o eliminado: sin aviso"); return }
         val seen = !isCall && SeenMsgs.has(ctx, msgId, nx)
         val gname = if (isCall || seen || silent) null else groupName(group)
         // 3219: chat o grupo silenciado (la lista la da la app; sin la app, la de lo guardado)
