@@ -35,6 +35,11 @@ async function boot(name, native) {
   // las que ya no se ven no gastan el segundo hueco mientras haya una reciente por probar; si a la reciente le toca esperar, les toca a ellas
   const pass0 = rel._passOk; rel._passOk = (d) => !/2A:00/.test(d);
   r.reciente_en_espera = await pedidas(viejas.slice(0, 3).concat([['BB:BB:BB:2A:00:02', -50]])); rel._passOk = pass0;
-  r.resultado = r.misma_senal.join() === '2A:00' && r.reciente_en_espera.filter((x) => x !== '2A:00').length === 2 && r.manda_la_senal.join() === '31:00,33:00' ? 'OK' : 'FALLO';
+  // Lo que se le pide al nativo (llama de una en una, 12 s cada una, y primero a quien más lleva esperando; la petición dura 10 s): con una
+  // reciente esperando, la que ya no se ve no va delante; sola, sí se pide
+  const bi = A.win.bleInterface, pide = () => (bi._linkPass.forEach((v, k) => { if (!/^bbbbbb/.test(k)) bi._linkPass.delete(k); }), bi._linkWants().map((w) => w.nx).filter((x) => /^a:/.test(x)).join());
+  rel.anon.clear(); rel.noteAnon('BB:BB:BB:41:00:02', 'tokv', -50); rel.anon.get('bbbbbb410002').ts -= 20000; bi._linkPassWant('BB:BB:BB:41:00:02');
+  r.pide_vieja_sola = pide(); rel.noteAnon('BB:BB:BB:42:00:02', 'tokn', -50); bi._linkPassWant('BB:BB:BB:42:00:02'); r.pide_con_reciente = pide();
+  r.resultado = r.pide_vieja_sola === 'a:bbbbbb410002' && r.pide_con_reciente === 'a:bbbbbb420002' && r.misma_senal.join() === '2A:00' && r.reciente_en_espera.filter((x) => x !== '2A:00').length === 2 && r.manda_la_senal.join() === '31:00,33:00' ? 'OK' : 'FALLO';
   console.log('DIRECCIONVIEJA ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });
