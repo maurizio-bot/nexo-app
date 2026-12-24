@@ -111,8 +111,15 @@ function makeFile(name, bytes) { let h = 0; for (const ch of name) h = (h * 33 +
   r.grande_leido_del_disco = after.some((l) => /se cargan .* adjunto\(s\) del disco para reenviar: .*3072 KB/.test(l));
   r.grande_intentado_por_puente = after.some((l) => { const m = /sendFile START .*bytes\(b64\)=(\d+) to=/.exec(l); return !!m && Number(m[1]) > 3100000; });
   r.grande_espera = after.some((l) => /archivo\(s\) grande\(s\) para .* no caben por Bluetooth: esperan Wi-Fi\/internet/.test(l));
+  // F-5: no se queda ahí: sigue ⏳ y, cuando C entra en el Wi-Fi de A, sale solo y llega idéntico, una vez
+  const bigB64 = big.toString('base64'), gr = async (n, o, own) => (await P[n].win.vaultLoadMessages(id(o))).filter((m) => !!m._own === own && m.attachmentType && (m.attachmentPayload || nat[n].files.get(m.attachmentRef)) === bigB64);
+  // (lo guardado no baja de «enviando» a «pendiente», regla v2.2.3; las dos se pintan igual, ○, y a los 30 s dice qué espera): ni ✓ ni «no se pudo»
+  r.grande_marca = ((await gr('A', 'C', true))[0] || {}).status || null;
+  nat.C.setWifi('casa'); setTimeout(() => { nat.A.emit('onLanNet', { wifi: true }); nat.C.emit('onLanNet', { wifi: true }); }, 1500);
+  r.grande_llega_s = await waitFor(async () => (await gr('C', 'A', false)).length > 0, 180000);
+  await sleep(3000); r.grande_copias = (await gr('C', 'A', false)).length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.wifi_ab_s !== null && r.ruta_s !== null && r.foto_llega_s !== null && !r.grande_leido_del_disco && !r.grande_intentado_por_puente && r.grande_espera && !r.errores.length;
+  const ok = r.wifi_ab_s !== null && r.ruta_s !== null && r.foto_llega_s !== null && !r.grande_leido_del_disco && !r.grande_intentado_por_puente && r.grande_espera && /^(pending|sending)$/.test(r.grande_marca || '') && r.grande_llega_s !== null && r.grande_copias === 1 && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('JUMPGRANDE ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_jumpgrande.txt'), logs.join('\n'));
