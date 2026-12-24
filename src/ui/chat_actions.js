@@ -10,6 +10,7 @@ import { applyAvatar, avatarQueryReceived, avatarBigRequested } from './avatar.j
 import { adornoPedido, aplicarAdorno } from './adornos.js';
 import { groupPhotoBigRequested } from './group_photo_big.js';
 import { applyContactProfile } from './profile_share.js';
+import { nombreLlega } from './nombre_corrige.js'; // D-12
 import { psiOnAction } from './psi.js';
 import { applyChatWallpaper, onWallpaperAck } from './wallpaper.js';
 import { applyStatus, likeReceived, commentReceived, statusQueryReceived, statusMediaRequested } from './estados.js';
@@ -56,8 +57,8 @@ var _replyCid = '';                     // 24-11 (dueño): de qué chat es la re
 export var _replyTo = null;               // { id, a: autor (NEXO ID), s: resumen, k: tipo }
 
 export var DELETE_ALL_MS = 24 * 3600000;  // "eliminar para todos" hasta 24 h después de enviarlo
-export var EDIT_MS = 15 * 60000;           // ronda 2782: editar un mensaje propio hasta 15 min después de enviarlo
-export var EDIT_GRACE_MS = 2 * 60000;      // 3195: margen para escribir la edición si se abrió justo antes de los 15 min
+export var EDIT_MS = 24 * 3600000;         // D-4 (dueño 22-12; antes 15 min): editar un mensaje propio hasta 24 h después de enviarlo
+export var EDIT_GRACE_MS = 2 * 60000;      // 3195: margen para escribir la edición si se abrió justo antes de las 24 h
 export var _editing = null;                // ronda 2782: { id, cid, ts, orig } del mensaje que se está editando (lo lee _doSend)
 export var QUICK_REACTION = '❤️';           // ronda 2783: doble toque en un mensaje = reaccionar con este emoji
 export var REACTION_SET = ['👍', '❤️', '😂', '😮', '😢', '🙏']; // emojis del menú "Reaccionar"
@@ -385,7 +386,7 @@ export function _msgActions(cid, msg) {
   var add = function(label, cls, fn, danger) { out.push({ label: label, cls: cls, fn: fn, danger: !!danger }); };
   // Responder también se hace deslizando la burbuja a la derecha (3143); aquí, como en WhatsApp, también está en la barra
   if (!deleted) add(t('chat_reply', 'Responder'), 'mm-reply', function() { _startReply(id, msg); });
-  // Editar: mensajes propios de texto, hasta 15 min (3195)
+  // Editar: mensajes propios de texto, hasta 24 h (3195, D-4)
   if (_canEdit(cid, msg)) add(t('chat_edit', '✏️  Editar'), 'mm-edit', function() { _startEdit(id, msg); });
   // 3164: una foto o un vídeo de «ver una vez» (propio o recibido, visto o no) no se reenvía: el otro lo mandó para verse una vez
   var onceMsg = !!(msg.onceSeen || (msg.attachmentMeta && msg.attachmentMeta.once));
@@ -537,7 +538,7 @@ export function _cancelEdit(keepInput) {
 }
 
 // 3195: el botón enviar con una edición en curso (app_setup._doSend). 'sent' = edición mandada; 'same' = el texto no cambió (no se
-// manda nada); 'late' = pasaron los 15 min (avisa; el texto se queda en la caja para mandarlo como mensaje nuevo); 'other' = la
+// manda nada); 'late' = pasaron las 24 h (avisa; el texto se queda en la caja para mandarlo como mensaje nuevo); 'other' = la
 // edición era de otro chat (se olvida y el texto sale como mensaje nuevo de este chat)
 export function _submitEdit(text) {
   var e = _editing;
@@ -545,7 +546,7 @@ export function _submitEdit(text) {
   if (e.cid !== _normId(_getCurrentContactId())) { _cancelEdit(true); return 'other'; }
   if (Date.now() - (e.ts || 0) > EDIT_MS + EDIT_GRACE_MS) {
     _cancelEdit(true);
-    _showInfoToast(t('chat_edit_late_a', 'Ya no se puede editar: pasaron más de ') + Math.round(EDIT_MS / 60000) + t('chat_edit_late_b', ' minutos'), 3000);
+    _showInfoToast(t('chat_edit_late_a', 'Ya no se puede editar: pasaron más de ') + Math.round(EDIT_MS / 3600000) + t('chat_edit_late_b', ' horas'), 3000);
     return 'late';
   }
   _editing = null;
@@ -860,6 +861,7 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'gavg') { groupPhotoBigRequested(senderId, act); return; } // 30-11: un miembro me pide la foto del grupo en grande
   if (act && act.act === 'avg') { avatarBigRequested(senderId, typeof act.h === 'string' ? act.h.substring(0, 20) : ''); return; } // 29-11: me piden mi foto de perfil en grande
   if (act && act.act === 'sm') { statusMediaRequested(senderId, act); return; } // 3032: me piden la media grande de un estado
+  if (act && act.act === 'nom') { nombreLlega(senderId, act); return; } // D-12: corrigió su nombre (una vez)
   if (act && act.act === 'prof') { applyContactProfile(senderId, act); return; } // #dueño 04-11: datos de perfil completos (profile_share.js)
   if (act && act.act === 'psi') { psiOnAction(senderId, act); return; } // #dueño 04-11 paso 3: contactos en común (PSI, psi.js)
   // S3 (E-5, CONFIRMADO 13-12): en un grupo «solo los administradores escriben», editar, fijar y poner temporales es escribir: con el

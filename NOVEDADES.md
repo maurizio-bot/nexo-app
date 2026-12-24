@@ -14,30 +14,38 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En los chats de dos ves «escribiendo…», «en línea» y la última vez. Se apaga en Ajustes, y entonces no lo ve ninguno.
-- Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
+- En los chats de dos, cuando te escriben, un pulpito teclea junto al nombre. Debajo ves «en línea» o la última vez.
+- Se apaga en Ajustes, y entonces no lo ve ninguno de los dos.
 </es-419>
 <it-IT>
-- Nelle chat a due vedi «sta scrivendo…», «è online» e l'ultima volta. Si spegne in Impostazioni, e allora non lo vede nessuno dei due.
-- Tastiera privata: chiede alla tastiera di non imparare da ciò che scrivi (Impostazioni → Privacy).
+- Nelle chat a due, quando ti scrivono, un polipetto digita accanto al nome. Sotto vedi «è online» o l'ultima volta.
+- Si spegne in Impostazioni, e allora non lo vede nessuno dei due.
 </it-IT>
 <en-US>
-- In one-to-one chats you see “typing…”, “online” and last seen. Turn it off in Settings and neither of you sees it.
-- Private keyboard: asks your keyboard not to learn from what you type (Settings → Privacy).
+- In one-to-one chats, a little octopus types next to the name while someone writes to you. Below it you see “online” or last seen.
+- Turn it off in Settings and neither of you sees it.
 </en-US>
 <pt-BR>
-- Nas conversas a dois você vê «digitando…», «on-line» e a última vez. Desligue em Ajustes e nenhum dos dois vê.
-- Teclado privado: pede ao teclado que não aprenda com o que você escreve (Ajustes → Privacidade).
+- Nas conversas a dois, quando escrevem para você, um polvinho digita ao lado do nome. Embaixo você vê «on-line» ou a última vez.
+- Desligue em Ajustes e nenhum dos dois vê.
 </pt-BR>
 <fr-FR>
-- Dans les chats à deux, vous voyez « en train d'écrire… », « en ligne » et la dernière fois. Désactivez-le dans Réglages : aucun des deux ne le voit.
-- Clavier privé : demande au clavier de ne pas apprendre de ce que vous écrivez (Réglages → Confidentialité).
+- Dans les chats à deux, un petit poulpe tape à côté du nom quand on vous écrit. Dessous, « en ligne » ou la dernière fois.
+- Désactivez-le dans Réglages : aucun des deux ne le voit.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK 3809 (F-162, rev/b800d44; 24-12-2026)
+### APK 3815 (D-12 y D-3, rev/cc756ed; 24-12-2026)
+- Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
+- Si te equivocaste al poner tu nombre, puedes corregirlo una vez en los primeros 7 días.
+
+### APK 3812 (junta-c1, rev/8e7a531: F-105 y D-4; 24-12-2026)
+- Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
+- Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
+
+### APK 3809 (F-162 y F-163; 24-12-2026)
 - Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
 
 ### APK 3807 (junta-b10, rev/5e983eb: F-99, F-160 y F-161; 24-12-2026)
