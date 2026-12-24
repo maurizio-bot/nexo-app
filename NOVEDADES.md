@@ -14,33 +14,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al pasar de datos móviles a Wi-Fi, Nexbeat espera a que el Wi-Fi esté estable y abre lo nuevo antes de soltar lo de antes: sin cortes al entrar y salir de casa.
-- Al volver a la app, el camino por Wi-Fi ya no se da por malo con una medida vieja.
-- Un mensaje que esperaba a poder ir por internet sale en cuanto se puede.
+- Tus chats renuevan solos, cada día o cada 50 mensajes, la protección contra los ordenadores cuánticos del futuro. Vale cuando los dos tienen esta versión.
+- Las llamadas de grupo también llevan esa protección.
 </es-419>
 <it-IT>
-- Passando dai dati mobili al Wi-Fi, Nexbeat aspetta che il Wi-Fi sia stabile e apre il nuovo prima di lasciare il vecchio: niente interruzioni entrando e uscendo di casa.
-- Tornando all'app, il Wi-Fi non viene più dato per cattivo con una misura vecchia.
-- Un messaggio in attesa di internet parte appena si può.
+- Le tue chat rinnovano da sole, ogni giorno o ogni 50 messaggi, la protezione contro i computer quantistici del futuro. Vale quando entrambi avete questa versione.
+- Anche le chiamate di gruppo hanno questa protezione.
 </it-IT>
 <en-US>
-- When moving from mobile data to Wi-Fi, Nexbeat waits until the Wi-Fi is stable and opens the new connection before dropping the old one: no cuts when coming and going from home.
-- When you return to the app, Wi-Fi is no longer judged bad from an old reading.
-- A message waiting for internet goes out as soon as it can.
+- Your chats now renew their protection against future quantum computers by themselves, every day or every 50 messages. It works when you both have this version.
+- Group calls get that protection too.
 </en-US>
 <pt-BR>
-- Ao passar dos dados móveis para o Wi-Fi, o Nexbeat espera o Wi-Fi ficar estável e abre a conexão nova antes de soltar a antiga: sem cortes ao entrar e sair de casa.
-- Ao voltar ao app, o Wi-Fi não é mais dado como ruim por uma medida antiga.
-- Uma mensagem que esperava a internet sai assim que for possível.
+- Suas conversas renovam sozinhas, a cada dia ou a cada 50 mensagens, a proteção contra os computadores quânticos do futuro. Vale quando os dois têm esta versão.
+- As chamadas em grupo também têm essa proteção.
 </pt-BR>
 <fr-FR>
-- En passant des données mobiles au Wi-Fi, Nexbeat attend que le Wi-Fi soit stable et ouvre la nouvelle connexion avant de quitter l'ancienne : pas de coupure en rentrant ou en sortant.
-- Au retour dans l'app, le Wi-Fi n'est plus jugé mauvais sur une vieille mesure.
-- Un message qui attendait internet part dès que possible.
+- Vos discussions renouvellent seules, chaque jour ou tous les 50 messages, la protection contre les ordinateurs quantiques du futur. Il faut que vous ayez tous les deux cette version.
+- Les appels de groupe ont aussi cette protection.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK que sigue a la de rev/367da93 (F-88, F-17b y F-101; 24-12-2026)
+- Al pasar de datos móviles a Wi-Fi, Nexbeat espera a que el Wi-Fi esté estable y abre lo nuevo antes de soltar lo de antes: sin cortes al entrar y salir de casa.
+- Al volver a la app, el camino por Wi-Fi ya no se da por malo con una medida vieja.
+- Un mensaje que esperaba a poder ir por internet sale en cuanto se puede.
 
 ### APK de rev/367da93 (SEG-S, SEG-A y F-152; 24-12-2026)
 - Por internet, tu teléfono se identifica la mitad de veces: más privado y gasta menos. Tus chats más recientes van primero.

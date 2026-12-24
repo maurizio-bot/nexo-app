@@ -41,7 +41,7 @@ function makeBle(nx) {
     },
     sendChatMessage(toNx, json) {
       if (cut(nx, toNx)) return Promise.reject(new Error('no es contacto'));
-      setTimeout(() => { const t = registry[_n(toNx)]; if (!t) return; let o; try { o = JSON.parse(json); } catch (e) { return; } if (o && o.type === 'nexo_gcall') t.onSignal(nx, o); }, 0);
+      setTimeout(() => { const t = registry[_n(toNx)]; if (!t) return; let o; try { o = JSON.parse(json); } catch (e) { return; } if (SIN_LS && o) delete o.ls; if (o && o.type === 'nexo_gcall') t.onSignal(nx, o); }, 0);
       return Promise.resolve();
     },
     _sendMessageNative(link, json) {
@@ -110,6 +110,7 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   registry[P[to].nx].onFrame(p, 'lan:' + P[from].nx); // llega como si fuera por el enlace de X (dirección suplantada o camino que no se puede atar)
   return true;
 }
+var SIN_LS = true; // W1 y W2 miran la ventana de un par SIN secreto de tramo (versión anterior a SEG-PQ2): entre dos nuevas no existe
 (async () => {
   const r = { prueba: 'gcweak' };
   const P = await call(['X', 'Y', 'M']);
@@ -126,6 +127,7 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   lY.lkOk = false; lY.lkStrict = false; lY.peerMark = undefined; delete gY.oldVer; gY.oldVerW = {};
   await forja(P, 'X', 'Y', 'M', 'c', new TextEncoder().encode(JSON.stringify({ mv: 1, h: [] })), 910001); await sleep(60);
   r.W2_marcado = !!(gY.oldVer && gY.oldVer[P.X.nx]);
+  SIN_LS = false;
   // R1 (roja hoy): sale alguien → la llave común cambia y la vieja (que se lleva el que salió) ya no abre nada tras el margen
   const P2 = await call(['A', 'B', 'C', 'D']); await speak(P2, ['A', 'B', 'C', 'D'], 800);
   const gB = P2.B.inst.gc, vieja = gB.cryptoKey, keyVieja = gB.key;
