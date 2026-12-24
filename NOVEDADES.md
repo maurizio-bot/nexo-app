@@ -37,7 +37,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK 3804 (junta-s6, rev/40cfe15; 24-12-2026)
+### APK 3804 y 3805 (junta-s6, rev/40cfe15; junta-b9, rev/7bd18a4; 24-12-2026)
 - Lo que escribes nada más abrir la app sale a la primera, también en grupos.
 - En grupos, el video en alta calidad llega siempre a su video y los archivos grandes se comprueban al recibirlos.
 - Si la conexión se corta justo al salir un mensaje, sale en cuanto vuelve, sin esperar de más.
