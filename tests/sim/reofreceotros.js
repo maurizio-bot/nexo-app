@@ -141,6 +141,9 @@ const MIN = 60000, PLAZO_MS = 10000;
   r.estados = [(await adjA('image')).status, (await adjA('audio')).status, grA(g1), grA(gx)];
   if (r.todo_en_una_palomita_s === null) return fin(false);
   await sleep(9000);
+  // (24-12) el salto, con B sabiendo ya que no tiene relés: si aún los da por buenos (con carga, 1 de 12), el rato sin red cuenta como silencio de A, lo da
+  // por ido, y lo que A dice para volver a verse se lo tragan los relés: B_vuelve no llega nunca
+  r.B_sin_reles_s = await waitFor(() => !B.win.bleInterface.net.online(), 60000);
   adelanta(A, 11 * MIN); adelanta(B, 11 * MIN); // más que los 150 s de «en línea» y que los 10 min en que un puntero en su buzón aún puede bajarse
   await waitFor(() => !enLinea(), 30000);
   online(B);
