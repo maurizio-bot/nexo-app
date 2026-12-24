@@ -14,33 +14,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Lo que escribes nada más abrir la app sale a la primera, también en grupos.
-- En grupos, el video en alta calidad llega siempre a su video y los archivos grandes se comprueban al recibirlos.
-- Si la conexión se corta justo al salir un mensaje, sale en cuanto vuelve, sin esperar de más.
+- En llamadas de grupo, al acercar el teléfono al oído el sonido pasa al auricular.
+- Si borras un mensaje escrito nada más abrir la app antes de que salga, ya no se manda.
 </es-419>
 <it-IT>
-- Ciò che scrivi appena apri l'app parte al primo colpo, anche nei gruppi.
-- Nei gruppi, il video in alta qualità arriva sempre al suo video e i file grandi vengono verificati alla ricezione.
-- Se la connessione cade proprio mentre parte un messaggio, riparte appena torna, senza attese inutili.
+- Nelle chiamate di gruppo, avvicinando il telefono all'orecchio l'audio passa all'auricolare.
+- Se elimini un messaggio scritto appena aperta l'app prima che parta, non viene più inviato.
 </it-IT>
 <en-US>
-- What you write right after opening the app goes out the first time, in groups too.
-- In groups, the high-quality video always reaches its own video, and large files are checked when received.
-- If the connection drops just as a message is leaving, it goes out as soon as it is back, with no extra wait.
+- In group calls, holding the phone to your ear moves the sound to the earpiece.
+- If you delete a message written right after opening the app before it leaves, it is no longer sent.
 </en-US>
 <pt-BR>
-- O que você escreve logo ao abrir o app sai de primeira, também nos grupos.
-- Nos grupos, o vídeo em alta qualidade chega sempre ao seu vídeo e os arquivos grandes são verificados ao receber.
-- Se a conexão cair bem na hora de sair uma mensagem, ela sai assim que voltar, sem espera a mais.
+- Nas chamadas em grupo, ao aproximar o celular do ouvido o som passa para o alto-falante de ouvido.
+- Se você apagar uma mensagem escrita logo ao abrir o app antes de ela sair, ela não é mais enviada.
 </pt-BR>
 <fr-FR>
-- Ce que vous écrivez dès l'ouverture de l'app part du premier coup, même dans les groupes.
-- Dans les groupes, la vidéo en haute qualité rejoint toujours sa vidéo et les gros fichiers sont vérifiés à la réception.
-- Si la connexion se coupe juste au départ d'un message, il part dès qu'elle revient, sans attente inutile.
+- Dans les appels de groupe, quand vous approchez le téléphone de l'oreille, le son passe dans l'écouteur.
+- Si vous supprimez un message écrit dès l'ouverture de l'app avant son départ, il n'est plus envoyé.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK de rev/86a589c (F-ROTID2, F-84c, F-84d, F-7c y F-1; 24-12-2026)
+- Lo que escribes nada más abrir la app sale a la primera, también en grupos.
+- En grupos, el video en alta calidad llega siempre a su video y los archivos grandes se comprueban al recibirlos.
+- Si la conexión se corta justo al salir un mensaje, sale en cuanto vuelve, sin esperar de más.
 
 ### APK de junta-b6 (F-88 y F-17b; 24-12-2026)
 - Al pasar de datos móviles a Wi-Fi, Nexbeat espera a que el Wi-Fi esté estable y abre lo nuevo antes de soltar lo de antes: sin cortes al entrar y salir de casa.
