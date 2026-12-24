@@ -718,8 +718,7 @@ class NetBg(
     private fun pubsFor(url: String): List<String> = synchronized(lock) {
         val u = repU; val open = relays.values.filter { it.cuenta() }.map { it.url }.toSet()
         val leo = myReads().filter { it in open }
-        val par = { pub: String -> RelayPolicy.escuchaEn(pub, u, leo, repHist, url) }
-        val rfs = contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet(); val ahora = System.currentTimeMillis(); val r = relays[url]
+        val par = { pub: String -> RelayPolicy.escuchaEn(pub, u, leo, repHist, url) }; val rfs = contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet(); val ahora = System.currentTimeMillis(); val r = relays[url]
         tags.entries.filter { (pub, c) -> (!c.rf || par(pub)) && !(pub in tagsAyer && r?.sobra(pub, ahora) == true) }.map { it.key } + reqTags + NetBgGrp.escuchar(gtags, rfs, par) // (e) 08-12: grupos también
     }
     @Volatile private var leoKey = ""; private fun urgeDecirlo(dicho: List<String>, leo: List<String>): Boolean = RelayPolicy.urgeDecirlo(dicho, leo, synchronized(lock) { val u = repU; tags.entries.filter { !NetBgGrp.solo(it.value) }.distinctBy { it.value.nx }.map { (pub, c) -> if (c.rf) RelayPolicy.reparto(pub, u) else emptyList() } + contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet().let { rf -> gtags.entries.filter { it.value.from.lowercase() in rf }.distinctBy { it.value.gid + it.value.from }.map { RelayPolicy.reparto(it.key, u) } } }) // F-143: el par donde me publica cada contacto (vacío si no reparte), con la etiqueta de hoy (la primera de cada uno)
@@ -729,8 +728,8 @@ class NetBg(
         // F-25: desde la marca de ESTE relé (lo pendiente se da por recibido con su EOSE)
         val from = subSince(since, r.gapSince, System.currentTimeMillis())
         val f = JSONObject().put("kinds", JSONArray(listOf(KIND))).put("#p", JSONArray(pubs)).put("since", from / 1000)
-        val ay = r.desdeAyer(pubs, synchronized(lock) { tagsAyer })?.let { (l, d) -> JSONObject().put("kinds", JSONArray(listOf(KIND))).put("#p", JSONArray(l)).put("since", maxOf(d, System.currentTimeMillis() - TTL_MSG_MS) / 1000) } // F-152
-        r.oye(); r.pidio(pubs); if (r.ws?.send(JSONArray(listOfNotNull("REQ", SUB, f, ay)).toString()) == true && r.gapSince >= 0) r.gapAsked = true
+        val ay = r.desdeAyer(pubs, synchronized(lock) { tagsAyer })?.let { (l, d) -> JSONObject().put("kinds", JSONArray(listOf(KIND))).put("#p", JSONArray(l)).put("since", maxOf(d, System.currentTimeMillis() - TTL_MSG_MS) / 1000) }; r.oye(); r.pidio(pubs) // F-152
+        if (r.ws?.send(JSONArray(listOfNotNull("REQ", SUB, f, ay)).toString()) == true && r.gapSince >= 0) r.gapAsked = true
     }
 
     private fun onRelayText(r: NetBgRele, text: String) {
