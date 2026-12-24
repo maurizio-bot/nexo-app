@@ -1,5 +1,6 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
 import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
+import { sinPaso } from './gw_paso.js'; // F-124
 var NO_SEGUIDOS = 10, NO_PAUSA_MS = 60000, NO_PAUSA_MAX_MS = 600000; // F-76: relé que dice que no a TODO (con un «no» que no es un límite)
 var SENAL_PAUSA_N = 12, SENAL_PAUSA_MS = 60000; // F-76: señales de llamada que pueden salir por minuto por un relé en pausa
 var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000; // (b)9: relé que no confirma lo que publico
@@ -324,7 +325,7 @@ export const netPublish = {
     var self = this, u = this._repU(), leo = this._leoAbiertos(), hist = this._repHist(), url = r && r.url, p = [], keys = [], sk = this.tagSk || new Map();
     var add = function(tag, split) { if (split && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };
     (this.inTags || new Map()).forEach(function(nx, tag) { add(tag, self._repFromV(nx)); }); // (b)7: salvo que me diga que no llega
-    (this.reqTags || new Map()).forEach(function(k0, tag) { add(tag, false); }); // solicitudes: quien manda no sabe dónde leo
+    if (!(r && r.paso)) (this.reqTags || new Map()).forEach(function(k0, tag) { add(tag, false); }); // solicitudes: quien manda no sabe dónde leo. F-124: por el internet de un desconocido no se piden
     var gf = this.grpTagFrom || new Map();
     (this.grpTags || new Map()).forEach(function(gid, tag) { add(tag, self._repFrom(_nidLc(gf.get(tag)))); });
     return { p: p, keys: keys };
@@ -751,7 +752,7 @@ export const netPublish = {
     return self._publishNow(ev, only, nx);
   },
   _publishNow(ev, only, nx) {
-    var self = this;
+    var self = this, noPaso = sinPaso(ev); // F-124
     return new Promise(function(resolve, reject) {
       var open = [], cooling = [], reserva = [], capB = false, now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev), senal = prio === 'llamada', pausadosS = []; // F-76: relés en pausa por los que una señal de llamada puede salir
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
@@ -762,7 +763,7 @@ export const netPublish = {
         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una
         // reserva que yo solo escucho) y el ✓ sale solo de ellos. Ninguno suyo libre: pendiente sin mandar (un ✓ en otro relé mentiría).
         var vista = [];
-        self.relays.forEach(function(r, u) { if (!r.fetchOnly) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: r.coolUntil || 0, soloLeer: !!r.lo, puente: !!r.gw, hastaPesado: (r.bulkLim && r.bulkLim.hasta) || 0 }); });
+        self.relays.forEach(function(r, u) { if (!r.fetchOnly && !(noPaso && r.paso)) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: r.coolUntil || 0, soloLeer: !!r.lo, puente: !!r.gw, hastaPesado: (r.bulkLim && r.bulkLim.hasta) || 0 }); });
         var d = destinos(vista, lee, now0, bulk0);
         if (senal) { var enP = d.pausados.filter(function(u) { return self._senalPasa(self.relays.get(u), now0); }); if (!d.publicar.length && enP.length) { d.publicar = enP; enP = []; } pausadosS = enP.map(function(u) { return self.relays.get(u); }); } // F-76
         self._ordenReles(d.publicar).forEach(function(u) { open.push(self.relays.get(u)); }); // fase 1 B.5.3: los mejor puntuados primero
@@ -783,7 +784,7 @@ export const netPublish = {
         var orden = self._copiasOrden(open, now0, prio);
         open = orden.slice(0, COPIAS.N); reserva = orden.slice(COPIAS.N).concat(pausadosS);
       } else {
-        self.relays.forEach(function(r, u) { if (r.open && !r.lo && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
+        self.relays.forEach(function(r, u) { if (r.open && !r.lo && !(noPaso && r.paso) && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
         if (senal) { pausadosS = cooling.filter(function(r) { return self._senalPasa(r, now0); }); if (!open.length) open = pausadosS; else reserva = pausadosS; } // F-76
         var open1 = open.length; open = self._dropFull(open, now0, prio); // 02-12: ni a los llenos este minuto (tope por relé)
         if (open1 && !open.length) { reject(Object.assign(new Error('Rechazado por los relés: en espera (todos llenos este minuto)'), { code: 'NET_REJECTED' })); return; } // i18n-ok: error interno

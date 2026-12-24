@@ -14,25 +14,25 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si el Bluetooth se apaga a mitad de un mensaje largo, queda en espera sin insistir en vano y sale solo, completo y una sola vez, cuando el Bluetooth vuelve.
+- El bloqueo de contactos es más firme, también con Nexbeat cerrada.
 </es-419>
 <it-IT>
-- Se il Bluetooth si spegne a metà di un messaggio lungo, resta in attesa senza insistere a vuoto e parte da solo, completo e una sola volta, quando il Bluetooth torna.
+- Il blocco dei contatti è più solido, anche con Nexbeat chiusa.
 </it-IT>
 <en-US>
-- If Bluetooth turns off halfway through a long message, it waits without retrying in vain and goes out by itself, complete and only once, when Bluetooth is back.
+- Blocking a contact is stronger, also with Nexbeat closed.
 </en-US>
 <pt-BR>
-- Se o Bluetooth desligar no meio de uma mensagem longa, ela espera sem insistir à toa e sai sozinha, completa e uma só vez, quando o Bluetooth voltar.
+- O bloqueio de contatos está mais firme, também com o Nexbeat fechado.
 </pt-BR>
 <fr-FR>
-- Si le Bluetooth s'éteint au milieu d'un long message, l'envoi attend sans insister pour rien et repart tout seul, complet et une seule fois, au retour du Bluetooth.
+- Le blocage d'un contact est plus solide, même avec Nexbeat fermée.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK 3770 (24-12-2026)
+### APK que sigue a la 3767 (F-132, F-94, F-95 y D-23; rev/e276f41, 24-12-2026)
 - Las llamadas y videollamadas que te llegan ocupan toda la pantalla: con el teléfono bloqueado, en otra aplicación o dentro de Nexbeat. Los permisos se piden una sola vez, al abrir.
 - La solicitud que mandas se ve en tu lista: «Esperando que acepte».
 - El botón «+» ya no tapa textos y «atrás» ya no te saca de la bienvenida.

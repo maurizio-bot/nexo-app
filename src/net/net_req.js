@@ -3,6 +3,7 @@
 import { _nid, _cat, _utf8, _day, _reqTagPub, _unb64, _reqAesKey, _rnd, _b64, _event, KIND, TTL_MSG } from './net_link_shared.js';
 import { e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
 import { sha256 } from '@noble/hashes/sha2.js';
+import { aSuBuzon } from './gw_paso.js'; // F-124
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
 // D1 (diag. 3479/3483 «Sin clave pública» con NET bueno; diseño docs/diseños_grandes/D1_kx_net.md r2): la clave pública por el buzón de
 // solicitudes. 'kq' = te doy la mía y pido la tuya; 'kx' = la respuesta. Firmada y ligada al destino (kx|from|to|pk|ts|nonce), ±10 min,
@@ -185,7 +186,7 @@ export const netReq = {
     var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(o))));
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], _b64(_cat(iv, ct)));
     // CAMBIOS 13:20 (b): el resultado real del relé (lleno, en pausa, sin relés → false y el turno de 10 min se devuelve; sin reintento aquí)
-    try { await this._publish(ev); } catch (e) { console.warn('[KX-NET] ' + o.t + ' a ' + to + ' no salió: ' + (e && e.code || e)); return false; }
+    try { await this._publish(aSuBuzon(ev)); } catch (e) { console.warn('[KX-NET] ' + o.t + ' a ' + to + ' no salió: ' + (e && e.code || e)); return false; }
     console.log('[KX-NET] ' + o.t + ' a ' + to + ' por el buzón');
     return true;
   },
@@ -231,6 +232,6 @@ export const netReq = {
       b64 = _b64(_cat(iv, ct));
     }
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64);
-    return this._publish(ev);
+    return this._publish(aSuBuzon(ev));
   },
 };

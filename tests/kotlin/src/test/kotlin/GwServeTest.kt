@@ -54,6 +54,41 @@ class GwServeTest {
         assertEquals(T, a.second.optString("from")); assertEquals(1, a.second.optInt("w"))
     }
 
+    // F-124: quien pregunta de paso (pa:1, no dice quién es) recibe internet y tampoco sabe quién se lo presta
+    @Test fun aUnDesconocidoDePasoLePrestaSinDecirQuienEs() {
+        val r = Rig(); val de = "nxpasopas0"; val pa = { o: JSONObject -> o.put("pa", 1); Unit }
+        r.gw.handle("bb02", ig("q", de, pa))
+        r.gw.handle("bb02", ig("o", de) { it.put("pa", 1).put("s", "0123456789ab").put("u", R) }); r.runLater()
+        r.gw.handle("bb02", ig("f", de) { it.put("pa", 1).put("s", "0123456789ab").put("d", evFrame(1059)) })
+        assertEquals(1, r.socks.single().up.size); r.down.single()("[\"EOSE\",\"s\"]")
+        assertEquals(listOf("a", "k", "e"), r.f.sent.map { it.second.optString("op") })
+        val yo = r.f.sent.map { it.second.optString("from") }.distinct()
+        assertEquals(1, yo.size, "el mismo nombre en todo el enlace"); assertTrue(Regex("^nx[0-9a-z]{8}$").matches(yo[0])); assertNotEquals(T, yo[0])
+        assertTrue(r.f.sent.all { it.second.optInt("pa") == 1 && !it.second.toString().contains(T) })
+        r.gw.handle("cc03", ig("q", "nxotrootr0", pa))
+        assertNotEquals(yo[0], r.f.sent.last().second.optString("from"), "otro enlace, otro nombre")
+        r.gw.handle("s24", ig("q")); assertEquals(T, r.f.sent.last().second.optString("from"), "a quien no pregunta de paso, como siempre")
+    }
+
+    @Test fun elNombreDePasoDuraLoQueElEnlace() {
+        val r = Rig(); r.gw.contacto = { mac, _ -> mac == "s24" }
+        val yo = { r.f.sent.last().second.optString("from") }
+        r.gw.handle("bb02", ig("q")); val uno = yo(); assertNotEquals(T, uno, "no es contacto: no se le dice aunque no diga que va de paso")
+        r.gw.handle("bb02", ig("o") { it.put("pa", 1).put("s", "0123456789ab").put("u", R) }); r.runLater()
+        r.gw.contacto = { _, _ -> true }; r.gw.handle("bb02", ig("q")); assertEquals(uno, yo(), "a mitad no cambia")
+        r.gw.handle("bb02", ig("f", "nxotrootr0") { it.put("s", "0123456789ab").put("d", evFrame(1059)) }); assertEquals(1, r.socks.single().up.size, "su sesión sigue aunque diga otro nombre")
+        for (i in 0..250) r.gw.handle("m$i", ig("q") { it.put("pa", 1) })
+        r.down.single()("[\"EOSE\",\"s\"]"); assertEquals(uno, yo(), "con sesión no pierde su nombre")
+        r.gw.linkClosed("bb02"); r.gw.handle("bb02", ig("q") { it.put("pa", 1) }); assertNotEquals(uno, yo()); assertNotEquals(T, yo())
+        r.gw.handle("s24", ig("q")); assertEquals(T, yo())
+    }
+
+    @Test fun loPedidoEnUnCorteNoPasaAOtroEnlace() {
+        val r = Rig(); r.gw.handle("bb02", ig("q") { it.put("pa", 1) }); r.urls.clear()
+        r.gw.handle("bb02", ig("o") { it.put("pa", 1).put("s", "0123456789ab").put("u", R) }); val n = r.f.sent.size
+        r.gw.linkClosed("bb02"); r.urls.add(R); r.gw.netChanged(); assertEquals(n, r.f.sent.size); assertEquals(0, r.gw.sessions())
+    }
+
     @Test fun sinInternetOSinBateriaDiceQueNo() {
         val r = Rig(urls = emptyList())
         r.gw.handle("s24", ig("q"))
