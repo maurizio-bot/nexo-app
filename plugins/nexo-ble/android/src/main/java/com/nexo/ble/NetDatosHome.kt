@@ -48,6 +48,8 @@ object NetDatosHome {
     fun aviso(n: Network, c: NetworkCapabilities) { try { datos?.let { avisa(it, n, c) } } catch (e: Throwable) { } }
     /** F-88: hay un Wi-Fi nuevo, pero lo de internet sigue por los datos hasta que esté estable. */
     fun estabiliza() = datos?.estabiliza() == true
+    /** F-88: se acaba de pasar al Wi-Fi y las conexiones por datos aún valen unos segundos. */
+    fun solapa() = datos?.solapa() == true
     /** Ningún relé abre o un mensaje no sale con Wi-Fi (NetBg y PluginLan). relays: los de la app; sin ellos, los de la escucha. */
     fun sospecha(ctx: Context, por: String, relays: List<String> = emptyList()) { if (relays.isNotEmpty()) urls = relays; vigila(ctx)?.sospecha(por) }
     fun activo() = NetDatos.salida() != null

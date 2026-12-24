@@ -205,7 +205,7 @@ object NetBgHome {
         val bg = shared ?: return
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         apunta(ctx, bg) { cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } }
-        bg.reabre()
+        bg.reabre(NetDatosHome.solapa())
     }
     /** F-146: Android bloqueó la red para la app, o la soltó: al soltarla, los relés se reabren ya (setNet) y sale lo pendiente. */
     internal fun redUso(ctx: Context, ms: Long) {

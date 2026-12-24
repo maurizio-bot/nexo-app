@@ -16,7 +16,7 @@ import java.net.URL
  *  5. F-88 (dueño 24-12): de datos a Wi-Fi solo cuando el Wi-Fi está estable. Android ya cambió, pero lo de internet SIGUE por los datos, sin cerrar
  *     nada: a los 0, 15 y 30 s, tres lecturas seguidas con internet según Android y la señal dentro de MARGEN_DB; si una falla, de cero. Entonces se
  *     cambia, una vez. Si el Wi-Fi se va antes, no pasó nada. Con la señal bailando pero ESTABLE_TOPE_MS seguidos con internet, también se cambia (no
- *     gastar datos sin fin). Lo del Wi-Fi local (hablar con alguien en la misma red) no espera.
+ *     gastar datos sin fin). Al cambiar, los datos siguen puestos SOLAPA_MS: lo nuevo se abre antes de soltar lo de antes. Lo del Wi-Fi local (hablar con alguien en la misma red) no espera.
  * Nunca con «Usar Tor siempre» (nada sale directo) ni con una VPN (abrir en la red de datos se la saltaría).
  * Sin Android aquí (pruebas en JVM): lo del teléfono lo pone NetDatosHome.
  */
@@ -105,6 +105,7 @@ class NetDatos(private val tel: Telefono) {
         red = id; this.tipo = tipo; this.vpn = vpn; this.valida = valida
         if (nueva) { fueValida = false; espera = REVISA_MS; turno++; enDatos = false }
         if (cortada() && id.isNotEmpty() && hay()) libre()
+        if (solapa && tel.ahora() - volvioAt >= SOLAPA_MS) finSolape() // con el teléfono dormido el reloj se para
         if (estable && id == movilId) { suelta("el Wi-Fi se fue antes de estar estable: se sigue por la misma red de datos", callado = true); return }
         if (!sirve()) { suelta("la red por defecto ya no es ese Wi-Fi"); return }
         if (nueva && venia == "cell" && !pidiendo && !cortada() && espera(vieja)) return
@@ -127,7 +128,7 @@ class NetDatos(private val tel: Telefono) {
     fun estabiliza() = estable
     private fun espera(cell: String): Boolean {
         val s = tel.salidaDe(cell) ?: return false
-        if (!tel.pide()) return false
+        finSolape(); if (!tel.pide()) return false
         pidiendo = true; estable = true; movilId = cell; actual = s
         tel.log("Internet: entró un Wi-Fi; se sigue por datos móviles hasta que esté estable (el Wi-Fi local ya se usa)")
         tel.sigue(true)
@@ -146,10 +147,16 @@ class NetDatos(private val tel: Telefono) {
         if (senales.any { it != 0 && v != 0 && kotlin.math.abs(it - v) > MARGEN_DB }) senales.clear()
         senales.add(v)
         val s = (tel.ahora() - validaDesde) / 1000
-        if (senales.size >= LECTURAS) suelta("el Wi-Fi está estable, tras $s s")
-        else if (tel.ahora() - validaDesde >= ESTABLE_TOPE_MS) suelta("el Wi-Fi lleva $s s con internet, aunque la señal se mueve")
+        if (senales.size >= LECTURAS) suelta("el Wi-Fi está estable, tras $s s", solape = true)
+        else if (tel.ahora() - validaDesde >= ESTABLE_TOPE_MS) suelta("el Wi-Fi lleva $s s con internet, aunque la señal se mueve", solape = true)
         else tel.luego(LEE_MS) { synchronized(this) { if (g == turnoE && estable && valida) lee() } }
     }
+
+    // El cambio ya está hecho (salida() es el Wi-Fi), pero la red de datos sigue pedida un rato para que valgan las conexiones que van por ella
+    @Volatile private var solapa = false
+    /** true = lo de antes aún vale: abrir lo nuevo y soltarlo después. */
+    fun solapa() = solapa
+    private fun finSolape() { if (solapa) { solapa = false; tel.suelta() } }
 
     /** Cambió «Usar Tor siempre» o si hay alguien que use internet (quiere): con él, o sin nadie, se sueltan los datos; si no, si el Wi-Fi sigue sin internet, se piden. */
     @Synchronized fun revisa() { if (!sirve()) suelta(if (TorRoute.always) "ahora todo va por Tor" else "nadie usa internet ahora") else if (!valida && !pidiendo) margen(MARGEN_MS) }
@@ -198,22 +205,24 @@ class NetDatos(private val tel: Telefono) {
     }
 
     private fun pide(por: String): Boolean {
-        pidiendo = true
+        finSolape(); pidiendo = true
         tel.log("Internet por datos móviles: $por; se pide la red de datos (el Wi-Fi local sigue)")
         if (tel.pide()) return true
         pidiendo = false
         if (!valida) margen(REVISA_MS)
         return false
     }
-    private fun suelta(por: String, callado: Boolean = false) {
+    private fun suelta(por: String, callado: Boolean = false, solape: Boolean = false) {
         if (!pidiendo) return
         pidiendo = false; propia = false; turno++; volvioAt = tel.ahora()
         estable = false; turnoE++; senales.clear()
         val habia = actual != null
         actual = null; movilId = ""
         tel.log("Internet por datos móviles: se deja ($por)")
+        solapa = solape && habia
         if (callado) tel.sigue(false) else if (habia) tel.cambio(false)
-        tel.suelta()
+        if (!solapa) { tel.suelta(); return }
+        val t = volvioAt; tel.luego(SOLAPA_MS) { synchronized(this) { if (t == volvioAt) finSolape() } }
     }
     /** Lo que dice Android de la red de datos pedida. Solo se usa si tiene internet (sin saldo o con portal se seguiría peor que en el Wi-Fi); si
      *  la cambia por otra (otra SIM), a esa. */
@@ -235,7 +244,7 @@ class NetDatos(private val tel: Telefono) {
     companion object {
         private const val BLOQUEADA = "bloqueada"; private const val SIN_RED = "sin red"
         const val MARGEN_MS = 3_000L
-        const val LEE_MS = 15_000L; const val LECTURAS = 3; const val MARGEN_DB = 6; const val ESTABLE_TOPE_MS = 5 * 60_000L // F-88
+        const val LEE_MS = 15_000L; const val LECTURAS = 3; const val MARGEN_DB = 6; const val ESTABLE_TOPE_MS = 5 * 60_000L; const val SOLAPA_MS = 15_000L // F-88
         const val COMPRUEBA_MS = 2_000
         const val CADA_MS = 20_000L
         const val REVISA_MS = 60_000L

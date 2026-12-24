@@ -166,7 +166,7 @@ export class NetLink {
         pl.addListener('onTorUp', function(ev) { var p = self._peer(_nid(ev && ev.nx)); p.torUp = true; p.torOk = false; self._hello(_nid(ev.nx)); });
         pl.addListener('onTorDown', function(ev) { var p = self._peer(_nid(ev && ev.nx)); if (p.torOk) console.log('[NET] ' + _nid(ev.nx) + ': conexión Tor cerrada'); p.torUp = false; p.torOk = false; });
         pl.addListener('onTorMessage', function(ev) { self._onTorMessage(ev); });
-        pl.addListener('onTorWs', function(ev) { self._onTorWs(ev); }); pl.addListener('onNetDatos', function(ev) { self._onNetDatos(!!(ev && ev.on), ev && ev.type, !!(ev && ev.sigue)); }); // 13A: relés por Tor; F-86
+        pl.addListener('onTorWs', function(ev) { self._onTorWs(ev); }); pl.addListener('onNetDatos', function(ev) { self._onNetDatos(!!(ev && ev.on), ev && ev.type, !!(ev && ev.sigue), !!(ev && ev.solapa)); }); // 13A: relés por Tor; F-86
       }
     }
     self._timer = setInterval(function() { self.tick(); }, TICK_MS);
@@ -235,7 +235,7 @@ export class NetLink {
     if (!self.me()) return;
     try { self.gw.tick(); } catch (e) { console.warn('[GW] ' + (e && e.message)); }
     // 3193: ni Wi-Fi ni cable = datos móviles (escuchar en 2 relés y subir 2 copias); sin la consulta (sin la parte nativa) no se sabe: como siempre
-    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st) self._onNetDatos(st.datos, st.wifi ? 'wifi' : '', st.sigue === true); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
+    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st) self._onNetDatos(st.datos, st.wifi ? 'wifi' : '', st.sigue === true, st.solapa === true); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
     var changed = await self._refreshTags();
     if (changed) self._bgConfig(); if (self.online()) avisaPendientes(self.ble); self._salidaTick(); self._medLatido(); self._teTick(); // F-BTSINRED-b, F-85
     if (!self.inTags.size && !self.reqTags.size) { self._closeAll(); return; }

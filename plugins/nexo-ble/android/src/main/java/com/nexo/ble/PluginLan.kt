@@ -68,7 +68,7 @@ internal fun NexoBlePlugin.lanStatusImpl(call: PluginCall) {
     // Calidad de cada conexión (latido nativo): ida y vuelta media y tiempo sin recibir
     val peers = JSArray()
     lanHub?.quality()?.forEach { (nx, rtt, idle) -> peers.put(JSObject().put("nx", nx).put("rtt", rtt).put("idle", idle).put("doze", lanHub?.isDozing(nx) == true)) }
-    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).put("datos", NetDatosHome.activo()).put("sigue", NetDatosHome.estabiliza()).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
+    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).put("datos", NetDatosHome.activo()).put("sigue", NetDatosHome.estabiliza()).put("solapa", NetDatosHome.solapa()).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
 }
 
 internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
@@ -250,7 +250,7 @@ private fun NexoBlePlugin.reportNetType(t: String) {
 
 // F-86/F-88: lo de internet deja los datos móviles. Si para la app la red aún era otra (F-88), el cambio lo dice onNetChange, una sola vez
 internal fun NexoBlePlugin.finDatos(t: String) { mainHandler.post {
-    notifyListeners("onNetDatos", JSObject().put("on", false).put("type", if (netTracker.last == t) t else ""))
+    notifyListeners("onNetDatos", JSObject().put("on", false).put("type", if (netTracker.last == t) t else "").put("solapa", NetDatosHome.solapa()))
     reportNetType(t)
 } }
 

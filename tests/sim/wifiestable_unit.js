@@ -1,5 +1,5 @@
 // F-88 (dueño 24-12): al entrar en un Wi-Fi con datos móviles, lo de internet sigue por los datos hasta que el Wi-Fi esté estable. Las reglas están en
-// NetDatos.kt (NetDatosTest e1–e10); aquí, la parte de la app: con «sigue» no se cierra ni se reabre ningún relé, y al final un solo cambio de red.
+// NetDatos.kt (NetDatosTest e1–e12); aquí, la parte de la app: con «sigue» no se cierra ni se reabre ningún relé, y al final un solo cambio de red.
 // Uso: node wifiestable_unit.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');

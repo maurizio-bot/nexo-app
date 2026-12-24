@@ -28,6 +28,13 @@ internal class NetBgRele(val url: String) {
     /** La conexión deja de ser la de este relé (por: MedidaRed.cierra), sin contar como caída. La cierra quien llama. */
     fun suelta(por: String): WsClient? { val w = ws ?: return null; MedidaRed.cierra(url, por); ws = null; authed = false; openedAt = 0L; closedAt = 0L; return w }
 
+    // F-88: la conexión de antes (por datos, al pasar a un Wi-Fi estable) sigue recibiendo hasta que la nueva entrega lo suyo (EOSE), VIEJA_MS como mucho
+    @Volatile var vieja: WsClient? = null; private set
+    private var viejaAt = 0L
+    fun releva(w: WsClient) { sinVieja(); vieja = w; viejaAt = System.currentTimeMillis() }
+    fun sinVieja() { val w = vieja ?: return; vieja = null; w.corta() }
+    fun viejaTarda(now: Long) { if (vieja != null && now - viejaAt !in 0..VIEJA_MS) sinVieja() }
+
     @Volatile var gapSince = -1L; @Volatile var gapAsked = false
     // La marca con la que empezó esta conexión (o este cambio de etiquetas): vale hasta que se le pidió con TODAS aceptadas. Un relé que
     // contesta «no hay más» sin decir que falta identificarse borraba gapSince antes de tiempo.
@@ -104,6 +111,7 @@ internal class NetBgRele(val url: String) {
 
     companion object {
         const val MARGEN_MS = 60_000L
+        const val VIEJA_MS = 12_000L // menos que NetDatos.SOLAPA_MS
         const val MAX_AUTH = 40
         const val FUERA_MS = 30_000L
         const val LOTE_MS = 8_000L

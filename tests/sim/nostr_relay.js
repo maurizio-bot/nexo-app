@@ -37,8 +37,8 @@ class NostrRelay {
   }
   async start(port = 0) {
     await loadNoble();
-    const cd = this.opts.connectDelayMs || 0;
-    this.wss = new WebSocket.Server(cd ? { port, verifyClient: (info, cb) => setTimeout(() => cb(true), cd) } : { port });
+    const cd = this.opts.connectDelayMs || 0; // se puede cambiar en marcha si empezó con alguno
+    this.wss = new WebSocket.Server(cd ? { port, verifyClient: (info, cb) => setTimeout(() => cb(true), this.opts.connectDelayMs) } : { port });
     await new Promise((r) => this.wss.on('listening', r));
     this.url = 'ws://127.0.0.1:' + this.wss.address().port;
     this.wss.on('connection', (ws, req) => { ws.tag = String((req && req.url) || ''); if (this._asleep && Array.from(this._asleep).some((t) => ws.tag.indexOf(t) >= 0)) ws.mute = true; this._conn(ws); });

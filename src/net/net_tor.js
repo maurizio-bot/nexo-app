@@ -62,8 +62,10 @@ export const netTor = {
   // (primero si toca: sin datos de reserva no se consulta el nativo, y el toque y los relés salen como siempre aunque no lo haya)
   _porDatos() { if (this._datos !== true || this.torAlways()) return false; var pl = _plugin(); return !!pl && typeof pl.torConnect === 'function'; },
   // F-88: sigue = la red de internet es la misma de antes (entró un Wi-Fi y se espera a que esté estable, o se fue): las conexiones valen, no se toca nada
-  _onNetDatos(on, type, sigue) {
+  // solapa (F-88): el Wi-Fi ya está estable y los datos de antes siguen puestos SOLAPA_MS: se abre lo nuevo antes de soltar lo de antes (_relevo)
+  _onNetDatos(on, type, sigue, solapa) {
     on = on === true;
+    if (!on && solapa === true && !(this._solapaHasta > Date.now())) this._solapaHasta = Date.now() + 14000;
     if (on === (this._datos === true)) return;
     this._datos = on;
     if (sigue) { console.log('[NET] ' + (on ? 'Entró un Wi-Fi: los relés siguen por datos móviles hasta que esté estable' : 'El Wi-Fi se fue: los relés siguen por datos móviles')); return; } // i18n-ok: registro
