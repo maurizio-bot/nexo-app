@@ -4,6 +4,7 @@
 //  R2  una sola vez: con otra vuelta más del Wi-Fi no sale de nuevo.
 //  R3  B lee sin ningún camino y Android mata la app: al abrirla y volver el Wi-Fi, A ve «leído».
 //  R4  confirmaciones de lectura apagadas después de perderse: no se repite.
+//  R5, R6 (F-153)  B lee sin ningún camino y luego las apaga: al volver el Wi-Fi no sale, tampoco con la app reabierta en medio.
 // Uso: node leidorepite.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -71,6 +72,22 @@ const { sleep } = S;
   B.win.localStorage.setItem('nexo_read_receipts', '0');
   await wifi(false); await wifi(true); await sleep(8000);
   ok('R4_apagadas_no_repite', perdidos > p0 && estado('tres') === 'delivered', estado('tres'));
+
+  // R5 (F-153): leído sin ningún camino y después se apagan las confirmaciones: al volver el Wi-Fi no sale (ni tras reabrir la app)
+  B.win.localStorage.setItem('nexo_read_receipts', '1');
+  ok('R5_entregado', await manda('cuatro'), estado('cuatro')); await sleep(1500);
+  await wifi(false); await lee(); await sleep(1500); await m.closeChat(B);
+  B.win.localStorage.setItem('nexo_read_receipts', '0');
+  await wifi(true); await sleep(9000);
+  ok('R5_apagadas_no_sale', estado('cuatro') === 'delivered', estado('cuatro'));
+  // y uno que queda apuntado en el disco al cerrarse la app
+  B.win.localStorage.setItem('nexo_read_receipts', '1');
+  ok('R6_entregado', await manda('cinco'), estado('cinco')); await sleep(1500);
+  await wifi(false); await lee(); await sleep(1500);
+  B.win.localStorage.setItem('nexo_read_receipts', '0'); B.win.close(); B.native.destroyActivity(); await sleep(1000);
+  B.native.load(); await m.boot(B); r.R6_siguen_apagadas = B.win.localStorage.getItem('nexo_read_receipts') === '0'; B.win.localStorage.setItem('nexo_read_receipts', '0');
+  await wifi(true); await sleep(9000);
+  ok('R6_apagadas_no_sale_al_reabrir', estado('cinco') === 'delivered', estado('cinco'));
 
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('LEIDOREPITE ' + JSON.stringify(r));

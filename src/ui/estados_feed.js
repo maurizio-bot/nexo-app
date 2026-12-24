@@ -194,6 +194,7 @@ function _bigNext() {
       if (m) { job.ph.remove(); _mk(job.sl, m); }
       else {
         job.ph.textContent = t('est_media_fail2', 'No se pudo bajar todavía. Toca para reintentar.');
+        job.ph._deNx = d.pg.nx; // F-151: si luego llega (o su puntero), se reintenta sin tocar
         job.ph.style.pointerEvents = 'auto'; job.ph.style.cursor = 'pointer';
         job.ph.onclick = function(e) { if (e) e.stopPropagation(); job.ph.remove(); d.loaded = false; _load(job.sl); };
       }
@@ -203,6 +204,10 @@ function _bigNext() {
   var onStep = function(x) { if (!x) return; job.ph._via = x.via; if (x.via === 'relay' && x.total) job.ph._pct = Math.min(99, Math.round(100 * x.done / x.total)); job.ph._paint(); };
   statusMedia(d.pg.nx, d.it, onStep).then(done, function() { done(null); });
 }
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:estado', function(e) {
+  var nx = e && e.detail && e.detail.nx;
+  if (nx && _feed) Array.prototype.forEach.call(_feed.querySelectorAll('.nx-est-loading'), function(ph) { if (ph._deNx === nx && ph.onclick) ph.onclick(); });
+});
 function _mk(sl, data) {
   var d = sl._nx, el;
   if (d.k === 'img') { el = document.createElement('img'); el.alt = ''; el.decoding = 'async'; el.className = 'nx-est-media'; el.src = data; sl.insertBefore(el, sl.firstChild); _tagIfActive(sl); return; }

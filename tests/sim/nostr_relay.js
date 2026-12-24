@@ -129,7 +129,7 @@ class NostrRelay {
       ws.outT = setTimeout(() => { ws.outT = null; const it = ws.outQ.shift(); if (it) out(it.s); pumpOut(); }, Math.max(0, ws.outQ[0].at - Date.now()));
     };
     const send = (m) => {
-      if (!bw) { setTimeout(() => out(JSON.stringify(m)), lat); return; }
+      if (!bw) { setTimeout(() => out(JSON.stringify(m)), this.opts.latencyMs); return; } // se puede cambiar en marcha
       const s = JSON.stringify(m), now = Date.now(), at = Math.max(now + lat, ws.outFree) + s.length * 1000 / bw;
       ws.outFree = at; ws.outQ.push({ s, at }); pumpOut();
     };
