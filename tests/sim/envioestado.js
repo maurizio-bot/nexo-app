@@ -109,12 +109,20 @@ const SHOTS = process.env.ENVIO_SHOTS || '';
     return pul.length === 1 && pul[0].classList.contains('nx-blk-env') && pul[0].closest('.message') === els[1] && els.every((e) => e.classList.contains('nx-stuck'));
   }, ids6), 8000);
   r.P6_ok = r.P6_s !== null;
+  // ---- P8 (F-99): sin ningún camino, el ÚLTIMO que espera dice por qué, sin tocarlo; uno solo; al volver B se quita ----
+  const por = () => A.evaluate(() => Array.from(document.querySelectorAll('.nx-env-por')).map((e) => ({ id: e.closest('.message').dataset.msgId, tx: e.textContent, alto: e.getBoundingClientRect().height })));
+  r.P8_s = await waitFor(async () => { const p = await por(); return p.length === 1 && p[0].id === ids6[1] && p[0].alto > 8; }, 40000);
+  r.P8_por = await por();
+  r.P8_dice = r.P8_por.length === 1 && /Sin internet, y Beto no está cerca/.test(r.P8_por[0].tx);
+  if (SHOTS) await A.screenshot({ path: path.join(SHOTS, 'envio_por.png') });
   // ---- P5: vuelve B ----
   radio.unblock(nA, nB);
   await B.evaluate(() => { if (!window.bleInterface.isScanning) { const b = document.getElementById('ble-scan-btn'); if (b) b.click(); } });
   r.P5_llega_s = await waitFor(() => B.evaluate(() => Array.from(document.querySelectorAll('#main-contacts-list .ble-contact-row')).some((e) => /dos|uno|atascado/.test(e.textContent))).catch(() => false), 60000);
   r.P5_palomitas_s = await waitFor(async () => { const s = await info(id1); return s && /sent|delivered|read/.test(s.st) && !s.pulp && !s.stuck && s.stVis; }, 60000);
   r.P5_ok = r.P5_palomitas_s !== null;
+  r.P8_se_quita_s = await waitFor(async () => (await por()).length === 0, 20000);
+  r.P8_ok = r.P8_s !== null && r.P8_dice && r.P8_se_quita_s !== null;
   // ---- P7: imposible (24 h acortadas a 5 s): el mismo envio, quieto, con los ojos ✕ blancos; tocarlo explica e «Intentar ya» ----
   await A.evaluate(() => { window.NEXO_RETRY_MAX_MS = 5000; });
   radio.block(nA, nB); await sleep(6000);
@@ -138,7 +146,7 @@ const SHOTS = process.env.ENVIO_SHOTS || '';
     !!s7i && /No se pudo/.test(s7i.fail) && /Intentar ya/.test(s7i.fail) && !!s7b && s7b.pulp && !s7b.dead && s7b.anim === 'nxEnvGira' && !s7b.infoTx;
   r.P1_sin_reintentar = !(await A.evaluate(() => window.__retryEver));
   r.errores = logs.filter((l) => /PAGEERROR|envio_estado/.test(l)).slice(0, 3);
-  const ok = r.P1_sin_reintentar && r.P2_ok && r.P2_quieto_reducir_movimiento && r.P3_ok && r.P4_ok && r.P5_ok && r.P6_ok && r.P7_ok && !r.errores.length;
+  const ok = r.P1_sin_reintentar && r.P2_ok && r.P2_quieto_reducir_movimiento && r.P3_ok && r.P4_ok && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ENVIO ' + JSON.stringify(r));
   await browser.close();
