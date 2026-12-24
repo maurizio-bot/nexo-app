@@ -38,6 +38,7 @@ class GwServe(
         const val KIND_MSG = 1059
         const val KIND_BLOB = 1064
         const val KIND_AUTH = 22242
+        const val PREGUNTA_MS = 60_000L // GW_REPITE_MS de la app
         const val SRV_MAX_SESSIONS = 4
         const val SRV_IDLE_MS = 10 * 60_000L
         const val SRV_EV_PER_MIN = 40
@@ -138,6 +139,16 @@ class GwServe(
     // que el enlace (linkClosed) aunque a mitad pregunte de otra manera
     /** (enlace, quién dice ser) → ¿es de un contacto? Lo pone OutboxBle, que lleva los enlaces. */
     @Volatile var contacto: (String, String) -> Boolean = { _, _ -> true }
+    /** SEG-S: (enlace, quién dice ser) → ¿le falta demostrar que es ese contacto? (y se le pide). Lo pone OutboxBle. */
+    @Volatile var espera: (String, String) -> Boolean = { _, _ -> false }
+    private val porSaber = LinkedHashMap<String, ArrayList<Pair<String, Long>>>() // enlace → lo que preguntó mientras no lo demuestra
+    private fun guardaPregunta(mac: String, json: String, t: Long) {
+        val l = porSaber.getOrPut(mac) { ArrayList() }; l.removeAll { it.first == json || t - it.second > PREGUNTA_MS }; l.add(json to t)
+        if (l.size > 4) l.removeAt(0)
+        if (porSaber.size > 50) porSaber.remove(porSaber.keys.first())
+    }
+    /** Demostró quién es: se le contesta lo que preguntó. */
+    @Synchronized fun probado(mac: String) { val t = now(); porSaber.remove(mac)?.forEach { (j, at) -> if (t - at <= PREGUNTA_MS) handle(mac, j) } }
     private val paso = LinkedHashMap<String, String>()
     private val azar = java.security.SecureRandom()
     private fun dePaso(mac: String, from: String, pa: Boolean) {
@@ -204,6 +215,7 @@ class GwServe(
         tick(t)
         // ownedOnly (la app volvió a la vista): solo lo de las sesiones que abrió el nativo; lo nuevo ya lo atiende la app
         if (ownedOnly && o.optString("op") !in setOf("f", "c")) return false
+        if (o.optString("op") in setOf("q", "o", "w") && o.optInt("pa", 0) != 1 && synchronized(paso) { mac !in paso } && espera(mac, from)) { if (json.length < 6000) guardaPregunta(mac, json, t); return true }
         if (o.optString("op") in setOf("q", "o")) dePaso(mac, from, o.optInt("pa", 0) == 1) // F-124
         when (o.optString("op")) {
             "q" -> { ask(mac, from); return true }
@@ -384,6 +396,7 @@ class GwServe(
     /** El enlace se cerró: sus sesiones también. */
     @Synchronized fun linkClosed(mac: String) {
         sess.entries.filter { it.value.mac == mac }.map { it.key }.forEach { close(it, "se fue el enlace", true) }
+        porSaber.remove(mac)
         held.values.removeAll { it.first == mac } // F-124: lo que esperaba era de ese enlace, y su nombre también
         synchronized(paso) { paso.remove(mac) }
     }

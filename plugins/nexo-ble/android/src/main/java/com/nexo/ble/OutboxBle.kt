@@ -121,7 +121,7 @@ class OutboxBle(
             if (key == null || key.isEmpty()) return false
             return try {
                 val o = JSONObject(json)
-                if (o.optString("type") != "or" || o.optString("n") != n || o.optString("from").trim().lowercase() != nx) return false
+                if (o.optString("type") != "or" || o.optString("n") != n || (o.has("from") && o.optString("from").trim().lowercase() != nx)) return false // sin decir quién es: al reto que no lo dice
                 val exp = NetBg.ackMac(key, "or|$n|$nx|${me.lowercase()}")
                 java.security.MessageDigest.isEqual(exp.toByteArray(Charsets.UTF_8), o.optString("a").toByteArray(Charsets.UTF_8))
             } catch (e: Exception) { false }
@@ -207,7 +207,13 @@ class OutboxBle(
     @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); gw?.linkClosed(mac) }
     /** 3321: el puente a internet sin la app (lo pone quien crea esta bandeja). */
     @Volatile var gw: GwServe? = null
-        set(v) { field = v; v?.contacto = { mac, from -> esDeContacto(mac, from) } }
+        set(v) { field = v; v?.contacto = { mac, from -> esDeContacto(mac, from) }; v?.espera = { mac, from -> sinProbar(mac, from) } }
+    /** SEG-S: dice ser un contacto que entiende el reto nuevo y no lo ha demostrado: se le pide (true) y hasta entonces no se le contesta. */
+    @Synchronized private fun sinProbar(mac: String, from: String): Boolean {
+        val nx = linkNx[mac] ?: from
+        if (nx !in OutboxChallenge.nuevos || b2Key(nx) == null || proven[mac] == nx) return false
+        learn(mac, nx); return !challenge(mac, nx, now())
+    }
     // F-124: el dueño que se le conoce al enlace; si aún no se sabe, quien dice ser
     @Synchronized private fun esDeContacto(mac: String, from: String) = b2Key(linkNx[mac] ?: from) != null
     @Synchronized fun nxOf(mac: String): String? = linkNx[mac]
@@ -561,7 +567,8 @@ class OutboxBle(
         val n = randomHex(16)
         asked[mac] = n to t; BlePerfil.marca(t) // F7: kx/ack (reto) pendiente = modo alto
         while (asked.size > MAX_LINKS) asked.remove(asked.keys.first())
-        if (link.send(mac, JSONObject().put("v", 1).put("type", "oc").put("n", n).put("from", me().lowercase()).toString()))
+        val reto = OutboxChallenge.reto(n, me(), nx, b2Key(nx)) ?: return false
+        if (link.send(mac, reto))
             link.log("Bandeja de salida: reto a $mac (dice ser $nx) antes de mandarle lo suyo")
         return false
     }
@@ -577,6 +584,7 @@ class OutboxBle(
         asked.remove(mac); proven[mac] = nx
         link.log("Bandeja de salida: $mac es $nx (reto contestado)")
         flushHeld(mac, nx) // 3315
+        gw?.probado(mac) // SEG-S: lo que preguntó mientras tanto
         val b = bg() ?: return
         sendVia(b, mac, nx, now())
     }
@@ -584,13 +592,40 @@ class OutboxBle(
 
 /** 3A: el reto antes de entregar sin la app (lo que se firma y quién contesta). */
 object OutboxChallenge {
-    /** La respuesta a un reto {type:'oc', n, from}: la manda quien lo recibe si el que pregunta es su contacto (sign = firma de pareja). */
-    fun answer(json: String, me: String, sinApp: Boolean = false, sign: (String, String) -> String?): String? = try {
-        val o = JSONObject(json)
-        val n = o.optString("n"); val from = o.optString("from").trim().lowercase()
-        if (o.optString("type") != "oc" || !Regex("^[0-9a-f]{16,64}$").matches(n) || !Regex("^nx[0-9a-z]{8}$").matches(from)) null
-        else sign(from, "or|$n|${me.lowercase()}|$from")?.let { JSONObject().put("v", 1).put("type", "or").put("n", n).put("from", me.lowercase()).put("a", it).also { o2 -> if (sinApp) sign(from, "ors|$n|${me.lowercase()}|$from")?.let { b -> o2.put("s", b) } }.toString() } // s (F-69): además, firmado, que aquí recibe el nativo (app cerrada o dormida)
+    /**
+     * SEG-S: contactos cuya versión entiende el reto que no dice quién pregunta: {type:'oc', n, k}, k = firma de la pareja de «oc|n|yo|él». Solo ese
+     * contacto, probando sus claves, sabe de quién es. A los demás (versión anterior), el de siempre, con `from`. Lo da la app con las claves.
+     */
+    val nuevos: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private const val MAX_CLAVES = 3000
+    private val N = Regex("^[0-9a-f]{16,64}$"); private val NX = Regex("^nx[0-9a-z]{8}$")
+
+    /** El reto que se le manda a [nx]; null = lo entiende sin nombre pero su clave no se puede leer ahora: no se manda ninguno. */
+    fun reto(n: String, me: String, nx: String, key: ByteArray?): String? {
+        val o = JSONObject().put("v", 1).put("type", "oc").put("n", n); val yo = me.trim().lowercase()
+        if (nx !in nuevos) return o.put("from", yo).toString()
+        if (key == null || key.isEmpty()) return null
+        return o.put("k", NetBg.ackMac(key, "oc|$n|$yo|$nx")).toString()
+    }
+    /**
+     * La respuesta a un reto: la manda quien lo recibe si el que pregunta es su contacto (sign = firma de pareja). [ids] = mis contactos con clave.
+     * Al reto sin nombre se contesta también sin nombre: quien lo pregunta ya sabe a quién, y repetido por otro no enseña de quién es.
+     */
+    fun answer(json: String, me: String, sinApp: Boolean = false, ids: () -> Collection<String> = { SobreOculto.claves.keys }, sign: (String, String) -> String?): String? = try {
+        val o = JSONObject(json); val n = o.optString("n"); val yo = me.trim().lowercase(); val k = o.optString("k")
+        if (o.optString("type") != "oc" || !N.matches(n)) null
+        else {
+            val from = if (k.isEmpty()) o.optString("from").trim().lowercase().takeIf { NX.matches(it) }
+                else ids().take(MAX_CLAVES).firstOrNull { nx -> try { sign(nx, "oc|$n|$nx|$yo")?.let { igual(it, k) } == true } catch (e: Exception) { false } }
+            if (from == null) null
+            else sign(from, "or|$n|$yo|$from")?.let { a ->
+                val r = JSONObject().put("v", 1).put("type", "or").put("n", n).put("a", a); if (k.isEmpty()) r.put("from", yo)
+                if (sinApp) sign(from, "ors|$n|$yo|$from")?.let { b -> r.put("s", b) }
+                r.toString()
+            }
+        }
     } catch (e: Exception) { null }
+    private fun igual(a: String, b: String) = java.security.MessageDigest.isEqual(a.toByteArray(Charsets.UTF_8), b.toByteArray(Charsets.UTF_8))
 }
 
 /**

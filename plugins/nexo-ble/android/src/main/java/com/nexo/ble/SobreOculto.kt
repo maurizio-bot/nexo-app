@@ -72,7 +72,7 @@ object SobreOculto {
     @Synchronized fun asegura(lee: () -> String?) {
         if (leidas) return
         val t = lee() // si no se puede leer ahora, lanza: se vuelve a intentar con lo siguiente
-        if (t != null) { if (claves.isEmpty()) { SelloMarcas.desde.putAll(NetBgSaved.desdeFrom(t)); claves.putAll(NetBgSaved.ackFrom(t)) }; if (miembros.isEmpty()) miembros = NetBgSaved.miembrosFrom(t) }
+        if (t != null) { if (claves.isEmpty()) { SelloMarcas.desde.putAll(NetBgSaved.desdeFrom(t)); OutboxChallenge.nuevos.addAll(NetBgSaved.retosFrom(t)); claves.putAll(NetBgSaved.ackFrom(t)) }; if (miembros.isEmpty()) miembros = NetBgSaved.miembrosFrom(t) }
         leidas = true
     }
     private val GCALL = Regex("^gcs[0-9a-f]{12}$") // la señal de una llamada de grupo (group_call.js)

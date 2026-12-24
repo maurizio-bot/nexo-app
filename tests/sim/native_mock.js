@@ -641,10 +641,14 @@ class NativePhone {
     if (this.closedMode) { this._closedReceive('lan:' + from, content); return; }
     this._bgNotify(content, null, from); this.emit('onLanMessage', { nx: from, content });
   }
+  _retoTag(k, f) { return nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + f).digest().subarray(0, 12).toString('base64'); }
+  // OutboxChallenge.answer: el reto de siempre (dice quién pregunta) y el de SEG-S (no lo dice: se prueban las claves de los contactos)
   _retoResp(json, sinApp) {
     try {
-      const o = JSON.parse(json), from = String(o.from || '').toLowerCase(), me = String(this.advertisingId || '').toLowerCase(), k = this.ackKeys && this.ackKeys.get(from);
-      if (o.type === 'oc' && /^[0-9a-f]{16,64}$/.test(o.n || '') && k && me) { const f = (q) => nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + q + '|' + o.n + '|' + me + '|' + from).digest().subarray(0, 12).toString('base64'), r = { v: 1, type: 'or', n: o.n, from: me, a: f('or') }; if (sinApp) r.s = f('ors'); return JSON.stringify(r); }
+      const o = JSON.parse(json), me = String(this.advertisingId || '').toLowerCase(), ks = this.ackKeys || new Map();
+      if (o.type !== 'oc' || !/^[0-9a-f]{16,64}$/.test(o.n || '') || !me) return null;
+      const from = o.k ? Array.from(ks.keys()).find((nx) => this._retoTag(ks.get(nx), 'oc|' + o.n + '|' + nx + '|' + me) === o.k) : String(o.from || '').toLowerCase(), k = ks.get(from);
+      if (k) { const f = (q) => this._retoTag(k, q + '|' + o.n + '|' + me + '|' + from), r = { v: 1, type: 'or', n: o.n, a: f('or') }; if (!o.k) r.from = me; if (sinApp) r.s = f('ors'); return JSON.stringify(r); }
     } catch (e) {}
     return null;
   }
@@ -1383,7 +1387,8 @@ class NativePhone {
     const n = nodeCrypto.randomBytes(16).toString('hex');
     this.outAsked.set(mac, { n, t: now, nx });
     this.stats.outboxChallenges = (this.stats.outboxChallenges || 0) + 1;
-    this._sendChunkedOrSingle(mac, JSON.stringify({ v: 1, type: 'oc', n, from: String(this.advertisingId || '').toLowerCase() }));
+    const me = String(this.advertisingId || '').toLowerCase(), sin = !!(this.ackRetos && this.ackRetos.has(nx)); if (sin) this.stats.retosSinNombre = (this.stats.retosSinNombre || 0) + 1;
+    this._sendChunkedOrSingle(mac, JSON.stringify(sin ? { v: 1, type: 'oc', n, k: this._retoTag(key, 'oc|' + n + '|' + me + '|' + nx) } : { v: 1, type: 'oc', n, from: me }));
     return false;
   }
   _outboxHeard(mac, json) {
@@ -1396,7 +1401,7 @@ class NativePhone {
       const lnx = this.outLinkNx && this.outLinkNx.get(mac), a = this.outAsked && this.outAsked.get(mac), me = String(this.advertisingId || '').toLowerCase();
       const k = lnx && this.ackKeys && this.ackKeys.get(lnx);
       const exp = k && a ? nodeCrypto.createHmac('sha256', k).update('nexo-ack|or|' + a.n + '|' + lnx + '|' + me).digest().subarray(0, 12).toString('base64') : null;
-      if (r && a && exp && r.n === a.n && String(r.from || '').toLowerCase() === lnx && r.a === exp) {
+      if (r && a && exp && r.n === a.n && (r.from === undefined || String(r.from).toLowerCase() === lnx) && r.a === exp) {
         this.outAsked.delete(mac); this.outProven.set(mac, lnx);
         const ms = Date.now() - a.t;
         (this.stats.outboxChallengeMs = this.stats.outboxChallengeMs || []).push(ms);
@@ -2866,7 +2871,7 @@ class NativePhone {
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
       // diag. 3232 (Kotlin setAddKeysImpl): claves de los agregados de cerca en curso; solo firman/comprueban la prueba de vida del enlace
       setAddKeys: wrap('setAddKeys', (c, a) => { self.addKeys = new Map(); (a.keys || []).forEach((k) => { try { self.addKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } c.resolve({ keys: self.addKeys.size }); }),
-      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackDesde = new Map((a.keys || []).filter((k) => k.d > 0).map((k) => [String(k.nx).toLowerCase(), k.d])); if (a.miembros) self.miembros = new Map(); (a.miembros || []).forEach((k) => self.miembros.set(String(k.nx).toLowerCase(), { k: Buffer.from(k.key, 'base64'), g: new Set(k.g) })); self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
+      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackRetos = new Set((a.keys || []).filter((k) => k.r === 1).map((k) => String(k.nx).toLowerCase())); self.ackDesde = new Map((a.keys || []).filter((k) => k.d > 0).map((k) => [String(k.nx).toLowerCase(), k.d])); if (a.miembros) self.miembros = new Map(); (a.miembros || []).forEach((k) => self.miembros.set(String(k.nx).toLowerCase(), { k: Buffer.from(k.key, 'base64'), g: new Set(k.g) })); self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
       ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; self.notifPermAskedAt = self.notifPermAskedAt || Date.now(); if (!self.opts.noNotifPerm) self.alertFix = Object.assign({}, self.alertFix, { notifications: true }); c.resolve({ granted: !self.opts.noNotifPerm }); }),
       // Kotlin 06-12 MsgNotifier.drop + UnreadBook.drop: el sobre de ese msgId era de control (ya descifrado): SeenMsgs (el aviso de
       // respaldo de los 4 s ya no sale) y fuera de su chat; sin nada más, el aviso se quita
