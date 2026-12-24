@@ -518,8 +518,7 @@ ChatStream.prototype._sendFailed = function(idx, err) {
   // castigar al teléfono): queda pendiente (⏳) —lo rechazado, al primer «no»; sin Wi-Fi o sin internet, a los 3 intentos— y lo retoma
   // el reenvío de pendientes cuando haya camino (con su propia espera entre vueltas).
   var refused = rejected || (err && (err.code === 'LAN_DOWN' || (err.code === 'NET_DOWN' && /^Sin internet con /.test(String(err.message || ''))))); // i18n-ok: mensaje de error interno
-  // F-112: Bluetooth sin enlace con esa dirección y sin otro camino: 15 s de margen por si vuelve solo (tras un corte tarda unos 4 s) y queda
-  // pendiente (al volver el enlace sale lo que falta). Antes se probaba el mismo trozo una vez por segundo hasta 120 veces por vuelta.
+  // F-112: Bluetooth sin enlace y sin otro camino: GONE_MS por si vuelve solo (unos 4 s tras un corte) y queda pendiente; antes, el mismo trozo hasta 120 veces
   if (!gone || moved) self._goneAt = 0; else if (!self._goneAt || fails === 1) self._goneAt = Date.now();
   if ((refused && (rejected || fails >= 3) && !moved) || (self._goneAt && Date.now() - self._goneAt >= GONE_MS)) {
     console.log('[ChatStream] ' + self.msgId + ': el camino dice que no (' + String(err.message || err.code).substring(0, 80) + ') y no hay otro: queda pendiente, sin insistir'); // i18n-ok: registro
@@ -534,8 +533,7 @@ ChatStream.prototype._sendFailed = function(idx, err) {
   }
   return true;
 };
-// Cuánto esperar para probar otra vez el mismo trozo
-ChatStream.prototype._failWait = function() { return this._goneAt ? (this._nativeFails > 5 ? 2000 : 200) : (this._nativeFails > 10 ? 1000 : 200); };
+ChatStream.prototype._failWait = function() { return this._goneAt ? (this._nativeFails > 5 ? 2000 : 200) : (this._nativeFails > 10 ? 1000 : 200); }; // hasta probar otra vez el mismo trozo
 // #129 (dueño 01-11): ¿el trozo falló porque la cola nativa está llena (contrapresión), no por el enlace? (delegan en las
 // funciones puras _isBusyErr/_busyBackoffMs, exportadas para la prueba busyback.js)
 ChatStream.prototype._isBusyErr = function(err) { return _isBusyErr(err); };
