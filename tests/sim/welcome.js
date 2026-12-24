@@ -136,7 +136,8 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.G_cierra_nombre = await wait(() => !$(G, 'nexo-name-overlay'), 10);
   r.G_nombre_fijado = (() => { try { return G.win.NEXO_displayNameLocked() === true && G.win.NEXO_myDisplayName() === 'Maurizio Real'; } catch (e) { return false; } })();
   r.G_contactos_ven_el_nombre = (G.win.bleInterface && G.win.bleInterface.localDeviceName) === 'Maurizio Real';
-  r.G_perfil_ya_fijo = !$(G, 'nexo-name-set') && /no se puede cambiar/.test(txt(G, 'nexo-profile-seen'));
+  // D-12: recién elegido se corrige una vez en 7 días (nombrefix.js); no se vuelve a poner libremente
+  r.G_perfil_ya_fijo = !$(G, 'nexo-name-set') && !!$(G, 'nexo-name-fix') && /una vez; días que quedan: 7/.test(txt(G, 'nexo-profile-seen'));
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ok = r.N_sin_guia_sola && r.N_sale_guia && r.N_once_pasos && r.N_primera_es_bienvenida && r.N_sin_atras_ni_siguiente && r.N_boton_oculto_antes_de_la_ultima && r.N_toque_centro_avanza && r.N_toque_derecha_avanza && r.N_toque_izquierda_regresa && r.N_destello_del_toque && r.N_punto_no_es_toque &&

@@ -37,7 +37,30 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK de junta-c1 (F-105 y D-4, rev/8e7a531; 24-12-2026)
+### APK 3813 (junta-f3, rev/cc756ed: D-3, D-10 y D-12; 24-12-2026)
+
+<es-419>
+- Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
+- Si te equivocaste al poner tu nombre, puedes corregirlo una vez en los primeros 7 días.
+</es-419>
+<it-IT>
+- Tastiera privata: chiede alla tastiera di non imparare da ciò che scrivi (Impostazioni → Privacy).
+- Se hai sbagliato il tuo nome, puoi correggerlo una volta nei primi 7 giorni.
+</it-IT>
+<en-US>
+- Private keyboard: asks your keyboard not to learn from what you type (Settings → Privacy).
+- If you got your name wrong, you can correct it once within the first 7 days.
+</en-US>
+<pt-BR>
+- Teclado privado: pede ao teclado que não aprenda com o que você escreve (Ajustes → Privacidade).
+- Se errou seu nome, pode corrigi-lo uma vez nos primeiros 7 dias.
+</pt-BR>
+<fr-FR>
+- Clavier privé : demande au clavier de ne pas apprendre de ce que vous écrivez (Réglages → Confidentialité).
+- Si vous vous êtes trompé de nom, vous pouvez le corriger une fois dans les 7 premiers jours.
+</fr-FR>
+
+### APK 3812 (junta-c1, rev/8e7a531: F-105 y D-4; 24-12-2026)
 - Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
 - Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
 
