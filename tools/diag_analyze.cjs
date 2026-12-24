@@ -77,7 +77,6 @@ function analizar(d) {
     if (f.info) estado = 'informativo';
     else if (f.arreglo == null) estado = 'abierto (sin arreglo aún)';
     else if (build == null) estado = 'arreglado en ' + f.arreglo + ' (build desconocida)';
-    else if (build >= f.arreglo && f.trasArreglo) estado = 'informativo: ' + f.trasArreglo;
     else if (build >= f.arreglo && f.frenoVisto && f.frenoVisto.test(src)) estado = 'informativo: ' + f.conFreno;
     else if (build >= f.arreglo) { estado = 'REAPARECE: arreglado en ' + f.arreglo + ' y este teléfono tiene la ' + build; alerts.push(f.id + ' reaparece en ' + build); }
     else estado = 'ya arreglado en ' + f.arreglo + ': este teléfono tiene la ' + build + ' (falta actualizar)';

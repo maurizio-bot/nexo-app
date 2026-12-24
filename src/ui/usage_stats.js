@@ -16,7 +16,7 @@ import { linkStatsCompact, linkStatsLines } from './ble_base.js'; // M9c: medida
 import { powerInit, powerLines } from './usage_power.js'; // 3119: tiempo de uso y batería
 import { medidaLineas } from '../net/net_medida.js'; // F-85 paso 1 y F-88
 import { distPush } from './usage_dist.js'; // COLA 8: muestras acotadas, mediana y percentiles
-import { distExtras, pfNote, pfLines, pfClassify, pkNote, pkLines, btLinksNow, acNote, acLines, acKindOf, mtClassify, mtRoleOf, mtNote, mtLines } from './usage_extra.js'; // COLA 7, 9, 10
+import { distExtras, pfNote, pfLines, pfClassify, acNote, acLines, acKindOf, mtClassify, mtRoleOf, mtNote, mtLines } from './usage_extra.js'; // COLA 7, 10
 
 var KEY = 'nexo_usage', KEY_SENT = 'nexo_usage_sent', KEY_TRY = 'nexo_usage_try', KEY_FIRST = 'nexo_usage_first';
 var KEEP_DAYS = 14, RETRY_MS = 60 * 60 * 1000;
@@ -160,7 +160,6 @@ export function usageNoteConnect(via, ms) {
 // Wi-Fi Direct, de los DOS lados (quien envía y quien recibe): cuántos intentos, cuántos salieron, por qué fallaron, cuánto tardó cada fase (crear
 // el grupo, unirse), la velocidad PURA de la transferencia (sin montar el grupo), cuánto tiempo estuvo trabajando, si el Wi-Fi normal se cayó
 // mientras tanto y por qué se eligió (o no) Wi-Fi Direct para un archivo. Solo números. Se mide si FUNCIONA, para arreglarlo (principio del dueño).
-var _wdActive = 0; // transferencias de Wi-Fi Direct en curso (el JS no ve cuántos clientes tiene el grupo: el nativo no lo expone)
 function _wdAcc(map, k, ms) { var e = map[k] || (map[k] = { n: 0, ms: 0, lo: ms, hi: ms }); e.n++; e.ms += ms; e.lo = Math.min(e.lo, ms); e.hi = Math.max(e.hi, ms); }
 // F-107: banda de una frecuencia. DFS = la que comparte con radares (canales 52-64 y 100-144): ahí muchos teléfonos no pueden montar un grupo
 function _wdBanda(mhz) { return mhz < 3000 ? '2,4 GHz' : mhz > 5925 ? '6 GHz' : (mhz >= 5250 && mhz <= 5330) || (mhz >= 5490 && mhz <= 5730) ? '5 GHz DFS' : '5 GHz'; }
@@ -170,7 +169,6 @@ export function usageNoteWd(ev, o) {
     o = o || {};
     var all = _load(), day = _day(all, usageDayKey()), w = day.wd || (day.wd = { out: { n: 0, ok: 0, f: {} }, in: { n: 0, ok: 0, f: {} }, t: {}, x: { n: 0, b: 0, ms: 0, lo: 0, hi: 0 }, ap: { keep: 0, lost: 0, none: 0, up: 0 }, rt: 0, rc: {}, act: 0, use: {}, no: {} });
     var dir = o.dir === 'in' ? 'in' : 'out';
-    if (ev === 'try') { _wdActive++; pkNote(day, 'wd', _wdActive); } else if (ev === 'ok' || ev === 'fail') _wdActive = Math.max(0, _wdActive - 1); // COLA 9: transferencias a la vez
     if ((ev === 'ok' || ev === 'fail') && typeof o.ap === 'number') { var cn = _wdCanal(o.g, o.ap), ce = (w.cn || (w.cn = {}))[cn] || (w.cn[cn] = { n: 0, ok: 0 }); ce.n++; if (ev === 'ok') ce.ok++; } // F-107
     if (ev === 'try') w[dir].n++;
     else if (ev === 'ok') { w[dir].ok++; if (o.act > 0 && o.act < 3600000) w.act += o.act; }
@@ -261,18 +259,6 @@ export function usageNoteLog(text) {
     if (mtNote(day, mt.id, mt.mtu, mtRoleOf(typeof window !== 'undefined' && window.bleInterface, mt.id))) _save(all);
   } catch (e2) {}
 }
-// COLA 9: pico de enlaces Bluetooth abiertos a la vez (lee window.bleInterface._deviceStates, sin tocarlo). Cada 45 s y solo con la app despierta.
-var BT_SAMPLE_MS = 45000;
-export function usageSampleBt() {
-  try {
-    if (typeof document !== 'undefined' && document && document.visibilityState === 'hidden') return 0;
-    var bi = typeof window !== 'undefined' && window.bleInterface; if (!bi) return 0;
-    var n = btLinksNow(bi); if (!n) return 0;
-    var all = _load(), day = _day(all, usageDayKey());
-    if (pkNote(day, 'bt', n)) _save(all);
-    return n;
-  } catch (e) { return 0; }
-}
 function _pendTxt(e) {
   var pd = e && e.pd, ks = pd ? Object.keys(pd) : []; if (!ks.length) return '';
   var now = Date.now();
@@ -350,7 +336,7 @@ export function usageSpeedLines(key) {
   out = out.concat(_wdLines(d)); // 3258
   out = out.concat(_rutaErrLines(key)); // 06-12 (hallazgo 15)
   out = out.concat(_delLines(d)); // 3259
-  out = out.concat(acLines(d), pfLines(d), pkLines(d), mtLines(d)); // COLA 7 (cronómetro), 10 (fallas por camino), 9 (picos)
+  out = out.concat(acLines(d), pfLines(d), mtLines(d)); // COLA 7 (cronómetro), 10 (fallas por camino)
   if (d.ls && !(key == null || key === usageDayKey())) out = out.concat(linkStatsLines(d.ls)); // M9c: solo en el resumen de un día pasado (hoy ya sale en el diagnóstico en vivo)
   return out;
 }
@@ -399,7 +385,6 @@ export function usageMaybeSend(force) {
 /** Arranque (main.js): engancha los contadores, marca el día como «abierta» y, ya con la app en marcha, manda el resumen pendiente. */
 export function usageInit() {
   powerInit(); // 3119
-  try { setInterval(usageSampleBt, BT_SAMPLE_MS); setTimeout(usageSampleBt, 5000); } catch (eB) {} // COLA 9
   try { window.addEventListener('nexo:diag:reporte', function(e) { usageNoteSymptom(e && e.detail && e.detail.kind); }); } catch (e0) {} // 3259 · F-92: TODOS los síntomas (autoDiagReport), no solo los que llegan por evento
   try {
     vaultSetUsageHook(_hook);
