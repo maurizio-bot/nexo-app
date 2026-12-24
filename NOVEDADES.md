@@ -14,33 +14,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.
-- Se cerraron formas de saltarse un bloqueo: lo que te escriba a ti solo alguien bloqueado ya no puede colarse como si fuera de un grupo.
-- Al reenviar una foto o un archivo que te llegó, siempre sale el mismo que ves.
+- Sin internet y sin ningún contacto cerca, tu mensaje puede salir por el internet de otro Nexbeat cercano aunque no lo conozcas, y por ahí te llega la respuesta. No ve quién eres ni lo que escribes. Por ahora solo textos.
+- Si esa conexión se corta un momento, vuelve enseguida.
 </es-419>
 <it-IT>
-- In un gruppo, l'avviso di un messaggio di chi non è tuo contatto mostra il suo ID Nexbeat, non il nome che si dà.
-- Chiusi alcuni modi per aggirare un blocco: ciò che chi hai bloccato scrive solo a te non può più passare come messaggio di gruppo.
-- Quando inoltri una foto o un file ricevuto, parte sempre quello che vedi.
+- Senza internet e senza contatti vicini, il tuo messaggio può uscire dall'internet di un altro Nexbeat vicino anche se non lo conosci, e da lì ti arriva la risposta. Non vede chi sei né cosa scrivi. Per ora solo testi.
+- Se quella connessione cade un momento, torna subito.
 </it-IT>
 <en-US>
-- In a group, the notification for a message from someone who is not your contact shows their Nexbeat ID, not the name they choose.
-- Ways around a block are closed: what a blocked person writes only to you can no longer pass as a group message.
-- When you forward a photo or file you received, the one you see is always the one sent.
+- With no internet and no contacts nearby, your message can go out over the internet of another nearby Nexbeat you don't know, and the reply comes back the same way. It can't see who you are or what you write. Text only for now.
+- If that connection drops for a moment, it comes right back.
 </en-US>
 <pt-BR>
-- Em um grupo, o aviso de mensagem de quem não é seu contato mostra o ID do Nexbeat, não o nome que a pessoa escolher.
-- Fechamos formas de driblar um bloqueio: o que alguém bloqueado escreve só para você não passa mais como mensagem de grupo.
-- Ao encaminhar uma foto ou arquivo recebido, vai sempre o mesmo que você vê.
+- Sem internet e sem contatos por perto, sua mensagem pode sair pela internet de outro Nexbeat próximo, mesmo que você não o conheça, e a resposta volta por ali. Ele não vê quem você é nem o que escreve. Por enquanto, só textos.
+- Se essa conexão cair por um momento, volta logo.
 </pt-BR>
 <fr-FR>
-- Dans un groupe, la notification d'un message de quelqu'un qui n'est pas ton contact montre son ID Nexbeat, pas le nom qu'il se donne.
-- Des moyens de contourner un blocage sont fermés : ce qu'une personne bloquée écrit à toi seul ne passe plus pour un message de groupe.
-- Quand tu transfères une photo ou un fichier reçu, c'est toujours celui que tu vois qui part.
+- Sans internet ni contact à proximité, ton message peut passer par l'internet d'un autre Nexbeat proche, même inconnu, et la réponse revient par là. Il ne voit ni qui tu es ni ce que tu écris. Textes seulement pour l'instant.
+- Si cette connexion se coupe un instant, elle revient vite.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK que sigue a la de F-136 (SEG-R 8 y 6; rev/492d7d5, 24-12-2026)
+- En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.
+- Se cerraron formas de saltarse un bloqueo: lo que te escriba a ti solo alguien bloqueado ya no puede colarse como si fuera de un grupo.
+- Al reenviar una foto o un archivo que te llegó, siempre sale el mismo que ves.
 
 ### APK siguiente a la 3763 (F-136; rev/c3e8fa9, 24-12-2026)
 - Si reenvías un archivo que mandaste por internet a un contacto que estaba sin conexión, ya no se sube otra vez: sale más rápido y gasta menos datos.
