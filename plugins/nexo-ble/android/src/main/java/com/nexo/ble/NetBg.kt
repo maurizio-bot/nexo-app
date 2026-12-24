@@ -515,7 +515,7 @@ class NetBg(
                 val c = byNx[x.nx] ?: continue // aún no es contacto por internet (sin clave de pareja): espera
                 try {
                     val body = JSONObject().put("t", now).put("w", 0).put("p", x.p).put("n", x.id)
-                    val tok = if (c.gm) "" else x.mine.ifEmpty { outbox.myToken } // F-84b: a un miembro que no es contacto, ninguno (como la app). SEG-1: mi boleto para ESE contacto; si no lo hay, el general
+                    val tok = if (NetBgGrp.solo(c)) "" else x.mine.ifEmpty { outbox.myToken } // F-84b: a un miembro que no es contacto, ninguno (como la app). SEG-1: mi boleto para ESE contacto; si no lo hay, el general
                     if (tok.isNotEmpty()) body.put("f", tok) // como la app (2967): el sobre de un mensaje nuevo lleva mi token del toque
                     var ev = sealedEvent(c, body, TTL_MSG_S)
                     if (ev.optString("content").length > MAX_CONTENT && tok.isNotEmpty()) { body.remove("f"); ev = sealedEvent(c, body, TTL_MSG_S) }
@@ -606,7 +606,7 @@ class NetBg(
                 if (r.repide) { r.repide = false; if (auth(r) == 0) subscribe(r) } else if (tarda || (r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
             for (i in plan.park) park(list[i])
-            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { if (!it.gm) publishHelloReply(it, true) } }
+            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { if (!NetBgGrp.solo(it)) publishHelloReply(it, true) } }
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
             try { if (OutboxRitmo.hayRed(netType) && kickGate.vencido(System.currentTimeMillis(), outbox.size() == 0)) kickYa("disparo pendiente"); pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { } // 3268: la bandeja de salida
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
@@ -880,7 +880,7 @@ class NetBg(
     // El «leído» sigue siendo cosa de la app (al abrir el chat), como pidió el dueño.
     // 3204: por las conexiones abiertas: con datos móviles son solo los 2 relés escuchados (los demás están soltados, sin conexión), los
     // mismos primeros sanos de la lista que escucha el otro teléfono si también va con datos
-    /** F-28: esa misma ✓✓ con el rechazo firmado (CallReject); ¿salió por algún relé? */ fun rejectCall(nx: String, offer: String): Boolean = contacts.find { it.nx == nx.lowercase() }?.let { publishDeliveryAck(it, offer, true) } ?: false
+    /** F-28: esa misma ✓✓ con el rechazo firmado (CallReject); ¿salió por algún relé? */ fun rejectCall(nx: String, offer: String): Boolean = contacts.find { it.nx == nx.lowercase() && !MutedChats.isBlocked(it.nx) }?.let { publishDeliveryAck(it, offer, true) } ?: false
     private fun publishDeliveryAck(c: Contact, msgId: String, no: Boolean = false): Boolean {
         try {
             val now = System.currentTimeMillis()

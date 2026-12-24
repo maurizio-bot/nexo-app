@@ -26,9 +26,10 @@ object NetBgGrp {
     fun solo(c: NetBg.Contact): Boolean = c.gm || MutedChats.isBlocked(c.nx)
     /** ¿Se guarda para la app? De un bloqueado, solo lo de un grupo (lo demás llenaría el sitio de otros: la app lo pide al abrir y lo tira). */
     fun guarda(nx: String, o: JSONObject): Boolean = o.optInt("h") != 1 && (!MutedChats.isBlocked(nx) || traeGrupo(o))
+    private val TROZO = Regex("^\\{\"v\":\\d+,\"t\":\"[cf]\",\"m\":\"gm[0-9a-z]") // de un archivo (f) o de un texto largo (c), como los escribe chat_stream.js
     /** F-135: ¿trae algo de un grupo? Un mensaje o señal con el grupo por fuera, un trozo de un archivo del grupo o el ✓✓ de una copia mía. */
     private fun traeGrupo(o: JSONObject): Boolean = NetBg.partsOf(o).any { x -> val p = x.optString("p")
-        COPIA.matches(x.optString("n")) || NetBg.groupOf(p).isNotEmpty() || NetChunkSpool.frameOf(p)?.msgId?.startsWith("gm") == true || NetOutbox.receiptOf(p)?.startsWith("gm") == true }
+        COPIA.matches(x.optString("n")) || NetBg.groupOf(p).isNotEmpty() || TROZO.containsMatchIn(p) || NetOutbox.receiptOf(p)?.startsWith("gm") == true }
     /** Etiqueta (clave pública en hex) → de qué grupo y de quién son los sobres con ella. */
     class Tag(val gid: String, val from: String)
     const val MAX = 300 // como GRP_BG_MAX de la app

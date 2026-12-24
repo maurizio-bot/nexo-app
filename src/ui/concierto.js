@@ -411,7 +411,8 @@ export function installConcierto() {
   window.addEventListener('nexo:block', function() {
     Array.from(_seeking.keys()).filter(isBlocked).forEach(function(nx) { ccUnseek(nx); });
     _sought.forEach(function(s, nx) { if (isBlocked(nx)) { _sought.delete(nx); _locAt.delete(nx); _emit({ g: s.g, sought: nx, end: 1 }); } });
-    _geoCheck(); _nativeSync(); _emit({});
+    var gs = _gs(); _geoCheck(); _emit({});
+    if (gs && gs.loaded) _nativeSync(); // sin los grupos aún, le quitaría sus modos (al cargar, start los da)
   });
   var start = function() { _flushEarly(); _tick(); _nativeSync(); };
   var gs = _gs();
