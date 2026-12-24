@@ -14,35 +14,35 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.
-- El bloqueo de contactos es más firme.
-- Al reenviar una foto o un archivo que te llegó, siempre sale el mismo que ves.
+- El icono lleva gorro por Navidad.
+- El bloqueo de contactos es más firme, también con Nexbeat cerrada.
 </es-419>
 <it-IT>
-- In un gruppo, l'avviso di un messaggio di chi non è tuo contatto mostra il suo ID Nexbeat, non il nome che si dà.
-- Il blocco dei contatti è più solido.
-- Quando inoltri una foto o un file ricevuto, parte sempre quello che vedi.
+- L'icona ha il cappello di Natale.
+- Il blocco dei contatti è più solido, anche con Nexbeat chiusa.
 </it-IT>
 <en-US>
-- In a group, the notification for a message from someone who is not your contact shows their Nexbeat ID, not the name they choose.
-- Blocking a contact is now stronger.
-- When you forward a photo or file you received, the one you see is always the one sent.
+- The icon wears a Christmas hat.
+- Blocking a contact is stronger, also with Nexbeat closed.
 </en-US>
 <pt-BR>
-- Em um grupo, o aviso de mensagem de quem não é seu contato mostra o ID do Nexbeat, não o nome que a pessoa escolher.
-- O bloqueio de contatos está mais firme.
-- Ao encaminhar uma foto ou arquivo recebido, vai sempre o mesmo que você vê.
+- O ícone está com gorro de Natal.
+- O bloqueio de contatos está mais firme, também com o Nexbeat fechado.
 </pt-BR>
 <fr-FR>
-- Dans un groupe, la notification d'un message de quelqu'un qui n'est pas ton contact montre son ID Nexbeat, pas le nom qu'il se donne.
-- Le blocage d'un contact est plus solide.
-- Quand tu transfères une photo ou un fichier reçu, c'est toujours celui que tu vois qui part.
+- L'icône porte un bonnet de Noël.
+- Le blocage d'un contact est plus solide, même avec Nexbeat fermée.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK siguiente a la 3763 (F-136; rev/c3e8fa9, 24-12-2026)
+### APK 3767 (24-12-2026)
+- En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.
+- El bloqueo de contactos es más firme.
+- Al reenviar una foto o un archivo que te llegó, siempre sale el mismo que ves.
+
+### APK 3766 (24-12-2026)
 - Si reenvías un archivo que mandaste por internet a un contacto que estaba sin conexión, ya no se sube otra vez: sale más rápido y gasta menos datos.
 
 ### APK 3763 (24-12-2026)
