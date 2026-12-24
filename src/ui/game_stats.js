@@ -14,6 +14,8 @@
  */
 import { _normId } from './ble_helpers.js';
 import { _contactName } from './chat_format.js';
+import { isBlocked } from './bloqueo.js';
+import { vaultFindContactByNexoId } from '../vault/vault_manager.js';
 
 var FILE = 'nexo_game_stats.json';
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -35,7 +37,9 @@ function _tryLoad() {
   if (!pl || typeof pl.loadFromFile !== 'function') { _ok = true; return Promise.resolve(); }
   _loading = pl.loadFromFile({ filename: FILE }).then(function (r) {
     var o = null;
-    if (r && r.exists && r.content) { try { o = JSON.parse(r.content); } catch (e) { o = null; } }   // ilegible = sin datos (no hay nada que salvar)
+    if (r && r.exists && r.content) { try { o = JSON.parse(r.content); } catch (e) { return pl.saveToFile({ filename: 'nexo_game_stats.roto.' + Date.now() + '.json', content: String(r.content) }).then(function () { return null; }); } }   // no es JSON: se guarda aparte antes de seguir sin él
+    return o;
+  }).then(function (o) {
     _stats = (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
     var ops = _ops; _ops = []; _ok = true;
     ops.forEach(function (op) { _apply(op); });
@@ -94,6 +98,13 @@ export function gameStatsReady() { return _tryLoad().then(function () { return _
 export function gameContacts() { return Object.keys(_stats).filter(function (nx) { return NX_RE.test(nx) && Object.keys(_stats[nx]).some(function (g) { var x = _stats[nx][g]; return (x.w | 0) + (x.l | 0) + (x.d | 0) > 0 || (g === 'tetris' && x.ob > 0); }); }); }
 export function recordSentOf(nx, gameId) { var g = _stats[_normId(nx)]; return (g && g[gameId] && g[gameId].e) | 0; }
 export function noteRecordSent(nx, gameId, s) { if (!_ok) return; var g = _entry(nx, gameId); if (g) { g.e = _sc(s); _save(); } }
+// Un contacto reinstalado se juntó con su NEXO ID nuevo: su cuenta conmigo sigue (lo que le mandé, e, no: su teléfono empieza de cero)
+function _une(de, a) {
+  var v = _stats[de]; if (!v || !NX_RE.test(a) || de === a) return;
+  Object.keys(v).forEach(function (k) { var x = v[k], g = _entry(a, k); if (!g) return; ['w', 'l', 'd'].forEach(function (c) { g[c] = (g[c] | 0) + (x[c] | 0); }); ['b', 'ob'].forEach(function (c) { if ((x[c] | 0) > (g[c] | 0)) g[c] = x[c] | 0; }); });
+  delete _stats[de]; _save();
+}
+try { if (typeof window !== 'undefined') window.addEventListener('nexo:contacto:unido', function (e) { var d = (e && e.detail) || {}; gameStatsReady().then(function (ok) { if (ok) _une(_normId(d.de), _normId(d.a)); }); }); } catch (e) {}
 // Conecta 4 (dueño 07-12): puntos de un color al terminar. board: 42 casillas '' | 'R' | 'Y'; winner: 'R' | 'Y' | '' (empate).
 export function c4Score(board, color, winner) {
   var empty = 0, mine = 0;
@@ -117,7 +128,7 @@ export function headToHead(nx, gameId) {
 export function leaderboard(gameId, mode, miMejor) {
   var out = [], me = { nx: 'me', me: true, w: 0, l: 0, d: 0, best: miMejor | 0 };
   Object.keys(_stats).forEach(function (nx) {
-    if (!NX_RE.test(nx)) return;
+    if (!NX_RE.test(nx) || (miMejor !== undefined && (!vaultFindContactByNexoId(nx) || isBlocked(nx)))) return; // récords: solo de quien sigue siendo contacto
     var games = _stats[nx], w = 0, l = 0, d = 0, best = 0;
     Object.keys(games).forEach(function (gId) {
       if (gameId && gId !== gameId) return;

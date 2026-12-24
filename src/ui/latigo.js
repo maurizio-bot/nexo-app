@@ -12,8 +12,8 @@ import { _chatKind, _getCurrentContactId, _normId } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
 import { _sendTextTo } from './send.js';
 import { isMuted } from './chat_mute.js';
-import { haptic } from './haptics.js';
-import { vaultFindContactByNexoId, vaultSaveContact } from '../vault/vault_manager.js';
+import { haptic } from './haptics.js'; import { _isRecording } from './voice.js';
+import { vaultFindContactByNexoId, vaultLoadContacts, vaultSaveContacts } from '../vault/vault_manager.js';
 
 export var LAT_CADA_MS = 30000, LAT_HORA = 5, LAT_RX_MS = 20000, LAT_AL_ABRIR_MS = 10 * 60000;
 var _dados = {};    // contacto → horas de los que le di (última hora)
@@ -23,11 +23,11 @@ var NX_RE = /^nx[0-9a-z]{8}$/;
 
 export function esLatigo(content) { var k = _chatKind(content); return !!(k && k.type === 'nexo_txt' && k.lat === 1); }
 export function latigoCallado(cid) { var c = vaultFindContactByNexoId(cid); return !!(c && c.latOff); }
-export function ponLatigoCallado(cid, on) { var c = vaultFindContactByNexoId(cid); if (!c) return; c.latOff = on ? 1 : 0; vaultSaveContact(c); }
+export function ponLatigoCallado(cid, on) { var c = vaultFindContactByNexoId(cid); if (!c) return; c.latOff = on ? 1 : 0; vaultSaveContacts(vaultLoadContacts()); }
 
 /** Cuánto falta (ms) para poder dar otro; 0 = ya. */
 export function latigoFalta(cid, ahora) {
-  var l = (_dados[cid] || []).filter(function(x) { return ahora - x < 3600000; });
+  var l = (_dados[cid] || []).filter(function(x) { return x <= ahora && ahora - x < 3600000; }); // de una hora futura: el reloj se atrasó
   _dados[cid] = l;
   var f = l.length ? LAT_CADA_MS - (ahora - l[l.length - 1]) : 0;
   if (l.length >= LAT_HORA) f = Math.max(f, 3600000 - (ahora - l[l.length - LAT_HORA]));
@@ -71,11 +71,15 @@ function _suena() {
   Promise.resolve(pl.ringerMode()).then(function(r) { ya(r && r.dnd ? 'silent' : (r && r.mode) || 'normal'); }, function() { ya('normal'); });
 }
 
+// En una llamada o grabando una nota de voz, el chasquido se metería en la voz: solo se sacude
+function _ocupado() {
+  try { var b = window.bleInterface, s = b && b.calls && typeof b.calls.state === 'function' ? b.calls.state() : null; return _isRecording || !!(s && s.nx) || !!(b && b.gcall && b.gcall.gc); } catch (e) { return false; }
+}
 function _sacude(cid) {
   var ahora = Date.now();
-  if (latigoCallado(cid) || ahora - (_sentido[cid] || 0) < LAT_RX_MS) return false;
+  if (latigoCallado(cid) || Math.abs(ahora - (_sentido[cid] || 0)) < LAT_RX_MS) return false;
   _sentido[cid] = ahora;
-  if (!isMuted(cid)) _suena();
+  if (!isMuted(cid) && !_ocupado()) _suena();
   var mc = document.getElementById('messages-container');
   if (mc && !_quieto()) {
     mc.classList.remove('nx-latigo'); void mc.offsetWidth; mc.classList.add('nx-latigo');

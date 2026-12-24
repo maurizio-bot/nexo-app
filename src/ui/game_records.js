@@ -11,7 +11,7 @@ import { isBlocked } from './bloqueo.js';
 import { vaultFindContactByNexoId } from '../vault/vault_manager.js';
 import { recordOppScore, gameContacts, recordSentOf, noteRecordSent, gameStatsReady } from './game_stats.js';
 
-export function myTetrisBest() { var l = loadScores(); return l.reduce(function(m, e) { return Math.max(m, e.score | 0); }, 0); }
+export function myTetrisBest() { var l = loadScores(); return Math.min(10000000, l.reduce(function(m, e) { return Math.max(m, e.score | 0); }, 0)); } // el mismo tope que se apunta (game_stats)
 
 function _manda(nx, s) {
   if (!(s > 0) || recordSentOf(nx, 'tetris') >= s || isBlocked(nx) || !vaultFindContactByNexoId(nx)) return;
@@ -23,6 +23,6 @@ export function comparteRecord() { return gameStatsReady().then(function(ok) { i
 export function recordOnAction(sender, act) {
   var nx = _normId(sender), s = Number(act && act.s);
   if (!act || act.g !== 'tetris' || !(s > 0) || !isFinite(s) || !vaultFindContactByNexoId(nx) || isBlocked(nx)) return;
-  gameStatsReady().then(function() { recordOppScore(nx, 'tetris', s); _manda(nx, myTetrisBest()); try { window.dispatchEvent(new CustomEvent('nexo:records')); } catch (e) {} });
+  gameStatsReady().then(function(ok) { recordOppScore(nx, 'tetris', s); if (ok) _manda(nx, myTetrisBest()); try { window.dispatchEvent(new CustomEvent('nexo:records')); } catch (e) {} });
 }
 try { if (typeof window !== 'undefined') window.addEventListener('nexo:tetris:fin', function() { comparteRecord(); }); } catch (e) {}
