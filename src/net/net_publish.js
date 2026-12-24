@@ -6,7 +6,7 @@ var SENAL_PAUSA_N = 12, SENAL_PAUSA_MS = 60000; // F-76: señales de llamada que
 var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000; // (b)9: relé que no confirma lo que publico
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
-import { huellaUniverso, escuchaEn, destinosReparto, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
+import { huellaUniverso, escuchaEn, destinosReparto, repartoDe, urgeDecirlo, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
 import { cupoPorMin, anotar as anotarPuntos, puntuar, ordenar as ordenarReles, COPIAS, cercaDelTope, elegirCopias } from '../core/ruta/reles_puntos.js';
 function _nidLc(x) { return String(x || '').toLowerCase(); }
 function soloP(ev) { var t = (ev && ev.tags || []).find(function(x) { return x && x[0] === 'p'; }); return t ? String(t[1] || '') : ''; }
@@ -32,6 +32,7 @@ var LIMIT_CALM_MS = 300000, BULK_EV_CHARS = 4000, BULK_GAP_MS = 1200; // tras un
 // CI 3164: con 90/min un archivo de 12 MB por internet (~300 trozos) tardaba minutos y se iba por Bluetooth: sin límites recientes el cupo
 // solo frena una ráfaga desbocada (600/min = 10 por segundo); tras un límite, 30/min (lo que de verdad cuida a los relés).
 var QUOTA_PER_MIN = 600, QUOTA_CALM_PER_MIN = 30, QUOTA_WIN_MS = 60000;
+var LEE_ASIENTA_MS = 300000; // _readsChanged: si no urge, dónde leo se dice cuando lleva esto sin cambiar
 var LEE_CAIDO_MS = 30000; // myReads: un relé caído más que esto no se anuncia (si hay otros abiertos)
 export { tipoLimite as relayLimitKind, pausaMs as relayCoolMs };
 var SLOT_WAIT_MAX_MS = 20000, PUB_STATS_MS = 3600000; // 02-12: espera máx. a que un relé lleno tenga sitio; ventana de la cuenta del diagnóstico
@@ -215,11 +216,21 @@ export const netPublish = {
     var k = this.myReads().join(',');
     if (this._leeSaid === undefined) { this._leeSaid = k; return false; }
     if (!k || k === this._leeSaid) { this._leeCand = null; return false; }
-    if (this._leeCand !== k) { this._leeCand = k; return false; }
+    if (this._leeCand !== k) { this._leeCand = k; this._leeCandAt = Date.now(); return false; }
+    if (Date.now() - this._leeCandAt < LEE_ASIENTA_MS && !this._leeUrge(k.split(','))) return false;
     this._leeSaid = k; this._leeCand = null;
     console.log('[RUTA] Cambió dónde leo (' + this.myReads().map(_relayHost).join(', ') + '): se lo digo a todos mis contactos'); // i18n-ok: registro
     this._helloAll(true);
     return true;
+  },
+  // F-143 (diagnóstico de un S24: 6 avisos a los 35 contactos en 22 min, y un relé nos frenó por ello): un relé que cae o vuelve no es una
+  // noticia mientras cada contacto conserve alguno donde escribirme (lo que deja en el caído se le pide al volver). reparto.js, urgeDecirlo
+  _leeUrge(leo) {
+    var self = this, u = this._repU(), pares = [], ya = new Set();
+    this.inTags.forEach(function(nx, tag) { if (ya.has(nx)) return; ya.add(nx); /* la de hoy va primero */ if (!(self.ble && typeof self.ble.miembroDe === 'function' && self.ble.miembroDe(nx))) pares.push(self._repFromV(nx) ? repartoDe(tag, u) : []); });
+    var gf = this.grpTagFrom || new Map(); // y las de sus sobres de grupo, que van a su propio par
+    (this.grpTags || new Map()).forEach(function(gid, tag) { var de = gid + '|' + gf.get(tag); if (ya.has(de)) return; ya.add(de); if (self._repFrom(_nidLc(gf.get(tag)))) pares.push(repartoDe(tag, u)); });
+    return urgeDecirlo(this._leeSaid.split(','), leo, pares);
   },
   // Los relés que conozco (los de siempre, los de reserva y el propio): solo de esos se acepta un anuncio (politica_reles.lecturasDe)
   _relayPool() {
@@ -320,7 +331,17 @@ export const netPublish = {
   // Receptor: las etiquetas (#p) y claves NIP-42 que van en el relé r. Las de quien publica repartido, solo en su par; el resto, en todos
   // 07-12 (CI datosmoviles F6): para repartir cuenta dónde leo DE VERDAD (abiertos). Antes, la lista que anuncio: con los dos relés del
   // par de una etiqueta caídos (o soltados) esa etiqueta no se escuchaba en ningún lado hasta que volvieran; ahora va a los abiertos.
-  _leoAbiertos() { var self = this; return this.myReads().filter(function(u) { var r = self.relays.get(u); return !!(r && (r.open || self._vuelveYa(r))); }); }, // F-33: el que se reabre por el reparto sigue contando
+  // Dónde leo ahora. F-85: un relé que está abriendo o se acaba de caer sigue contando LEE_CAIDO_MS (quien me escribe publica en el par de mi
+  // etiqueta, y al volver se le pide lo suyo): si no, los demás recibían todas mis etiquetas y a los segundos había que rehacer sus conexiones
+  _leoAbiertos() {
+    var self = this, now = Date.now(), f = this._leoFuera || (this._leoFuera = new Map());
+    return this.myReads().filter(function(u) {
+      var r = self.relays.get(u);
+      if (r && (r.open || self._vuelveYa(r))) { f.delete(u); return true; } // F-33: el que se reabre por el reparto sigue contando
+      if (!f.has(u)) f.set(u, now);
+      return now - f.get(u) < LEE_CAIDO_MS;
+    });
+  },
   _tagsOn(r) {
     var self = this, u = this._repU(), leo = this._leoAbiertos(), hist = this._repHist(), url = r && r.url, p = [], keys = [], sk = this.tagSk || new Map();
     var add = function(tag, split) { if (split && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };

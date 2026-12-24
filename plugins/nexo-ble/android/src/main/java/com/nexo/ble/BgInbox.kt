@@ -26,7 +26,8 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
     // 3087: callEnd = id de la oferta que el que llama acaba de colgar (marca ce del sobre); vacío si no es eso
     // 3089: video = la oferta de llamada es de VIDEOllamada (marca cv:1 del sobre, o v:1 en la señal cruda)
     class Info(val kind: Kind, val from: String, val msgId: String, val quiet: Boolean, val what: String, val call: Boolean = false, val group: String = "", val callEnd: String = "", val video: Boolean = false,
-        val paquete: String = "") // D-8: el texto cifrado (AvisoDescifra), para que el aviso lo diga
+        val paquete: String = "", // D-8: el texto cifrado (AvisoDescifra), para que el aviso lo diga
+        val dudoso: Boolean = false) // SobreOculto.sinClave: no se puede saber si es quien dice
 
     companion object {
         const val FILE = "nexo_bg_inbox.jsonl"
@@ -81,7 +82,8 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
         fun classify(json: String, me: String = ""): Info {
             val info = classifyRaw(json, me)
             if ((info.kind == Kind.MESSAGE || info.kind == Kind.NOTIFY_ONLY) && info.group.ifEmpty { if (gcallSuelta(json)) MutedChats.ALGUNO else "" }.let { g -> MutedChats.ignores(info.from, g) || (g.isEmpty() && MutedChats.deEntonces(info.from, info.msgId)) }) return Info(Kind.IGNORE, info.from, "", false, "")
-            return if (info.kind == Kind.NOTIFY_ONLY && info.from.isEmpty()) SobreOculto.sinSello(info) else info
+            if (info.kind == Kind.NOTIFY_ONLY && info.from.isEmpty()) return SobreOculto.sinSello(info)
+            return if ((info.kind == Kind.MESSAGE || info.kind == Kind.NOTIFY_ONLY) && !SobreOculto.claves.containsKey(info.from)) SobreOculto.sinClave(info, json, me) else info
         }
 
         // Una llamada de grupo suelta (por su tipo)

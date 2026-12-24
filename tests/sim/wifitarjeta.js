@@ -98,6 +98,11 @@ NativePhone.prototype._processReceivedChunk = function (from, chunk, source) { i
   wifi(nB, false); await sleep(1000);
   await archivo(A, N, 19, 'tres.bin'); await waitFor(() => es(A, 'otro'), 6000); await toca(A);
   r.T4_aviso = !!(await waitFor(() => B.evaluate(() => window.__notif.some((x) => /^wifi_/.test(x))), 8000));
+  // el mismo pedido con el chat silenciado en B: la tarjeta sí, el aviso del teléfono no
+  await olvida(); await B.evaluate((a) => { window.__notif = []; window.__nexoMute.set(a, 0); window.bleInterface.wifiDirect.tarjeta.quita(a.toLowerCase()); }, idA);
+  await A.evaluate((b) => { const w = window.bleInterface.wifiDirect; w.listo._ws(w._btDev(b.toLowerCase()), { pe: 1 }); }, idB);
+  r.T4_silenciado_sin_aviso = !!(await waitFor(() => es(B, 'pide'), 8000)) && !(await B.evaluate(() => window.__notif.some((x) => /^wifi_/.test(x))));
+  await B.evaluate((a) => window.__nexoMute.set(a, null), idA);
   await B.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true }); });
   await cierra(B); await A.evaluate(() => { (window.bleInterface.wifiDirect.tarjeta || {}).pedidoAt = {}; });
   await cierra(A); await archivo(A, 400000, 23, 'cuatro.bin'); await waitFor(() => es(A, 'otro'), 60000); await toca(A); await sleep(2500);
@@ -139,7 +144,7 @@ NativePhone.prototype._processReceivedChunk = function (from, chunk, source) { i
     T2: T(r.T2_tarjeta) && r.T2_tarjeta.t === 'Tu Wi-Fi está apagado' && r.T2_tarjeta.b === 'Encender' && r.T2_abre_panel && r.T2_seguia_por_bluetooth && r.T2_se_quita && r.T2_llega_ms && r.T2_por_el_rapido && r.T2_una_vez,
     T3: r.T3_nada_sin_archivo && T(r.T3_tarjeta) && r.T3_tarjeta.t === 'El Wi-Fi de Ana está apagado' && r.T3_tarjeta.b === 'Pedirle que lo encienda' && r.T3_al_otro_le_sale_ms && T(r.T3_suya) && r.T3_suya.t === 'Luis quiere mandarte un archivo' && r.T3_suya.b === 'Encender' &&
       /Ya se lo pedimos/.test((r.T3_pedido || {}).s) && !r.T3_pedido.b && T(r.T3_fuera_del_chat) && r.T3_fuera_del_chat.flota && r.T3_abre_panel && r.T3_se_quitan && r.T3_llega_ms && r.T3_por_el_rapido && r.T3_una_vez,
-    T4: r.T4_aviso && r.T4_no_insiste,
+    T4: r.T4_aviso && r.T4_silenciado_sin_aviso && r.T4_no_insiste,
     T5: r.T5_se_pudo_bloquear && r.T5_bloqueado_no_pide,
     T6: T(r.T6_version_anterior) && r.T6_version_anterior.m === 'otro' && !r.T6_version_anterior.b,
     T7: r.T7_sale_ms && T(r.T7_tarjeta) && r.T7_tarjeta.b === 'Reintentar' && r.T7_llega_ms && r.T7_por_el_rapido && r.T7_se_quita && r.T7_una_vez,

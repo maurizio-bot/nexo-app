@@ -6,6 +6,7 @@ import kotlin.test.assertTrue
 
 // 3087 (punto débil de llamadas: «con la app cerrada, si el que llama cuelga, sigue sonando hasta 45 s»)
 class CallEndTest {
+    @kotlin.test.BeforeTest fun sinFreno() = com.nexo.ble.SobreOculto.olvida()
     private val me = "nxbbbbbbbb"
     private fun env(extra: String) = "{\"v\":1,\"type\":\"chat\",\"from\":\"nxaaaaaaaa\",\"msgId\":\"cs111111111111\",\"q\":1,\"payload\":{\"text\":\"x\"}$extra}"
 

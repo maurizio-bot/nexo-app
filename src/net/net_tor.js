@@ -21,14 +21,16 @@ TorWs.prototype.send = function(str) {
   _plugin().torSend({ ws: this.id, content: String(str) }).catch(function() { self._end(); });
 };
 TorWs.prototype.close = function() { if (this.readyState === 3) return; try { _plugin().torDrop({ ws: this.id }).catch(function() {}); } catch (e) {} this._end(); };
+// Un fallo aquí no se decía en ningún sitio: con «Usar Tor siempre», abrir un relé fallaba desde el 09-12 y nada lo mostraba
+function _dice(e) { console.error('[NET] Fallo al atender un relé por Tor: ' + (e && e.message)); } // i18n-ok: registro
 TorWs.prototype._end = function() {
   if (this.readyState === 3) return;
   this.readyState = 3; this.net._torWs.delete(this.id);
-  var fn = this.onclose; if (typeof fn === 'function') { try { fn({ code: 1006 }); } catch (e) {} }
+  var fn = this.onclose; if (typeof fn === 'function') { try { fn.call(this, { code: 1006 }); } catch (e) { _dice(e); } }
 };
 TorWs.prototype._ev = function(ev) {
-  if (ev.ev === 'open') { if (this.readyState !== 0) return; this.readyState = 1; var fo = this.onopen; if (typeof fo === 'function') { try { fo(); } catch (e) {} } }
-  else if (ev.ev === 'msg') { var fm = this.onmessage; if (this.readyState === 1 && typeof fm === 'function') { try { fm({ data: ev.data }); } catch (e) {} } }
+  if (ev.ev === 'open') { if (this.readyState !== 0) return; this.readyState = 1; var fo = this.onopen; if (typeof fo === 'function') { try { fo.call(this); } catch (e) { _dice(e); } } }
+  else if (ev.ev === 'msg') { var fm = this.onmessage; if (this.readyState === 1 && typeof fm === 'function') { try { fm.call(this, { data: ev.data }); } catch (e) { _dice(e); } } }
   else if (ev.ev === 'close') this._end();
 };
 export { TorWs };

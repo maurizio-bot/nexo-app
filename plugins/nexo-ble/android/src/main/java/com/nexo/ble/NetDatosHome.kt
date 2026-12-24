@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 // F-86: lo del teléfono para NetDatos (las reglas están allí). Uno por proceso, con la app a la vista, detrás o cerrada.
 object NetDatosHome {
-    private var datos: NetDatos? = null
+    @Volatile private var datos: NetDatos? = null
     @Volatile private var urls: List<String> = emptyList()   // los relés de la app, si los dio (con ella a la vista la escucha nativa está parada)
     private const val MIRA_MAX = 6
 
@@ -31,6 +31,7 @@ object NetDatosHome {
             val d = NetDatos(Tel(app, cm)); mide = Mide(app, cm)
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { d.red(network.toString(), tipoDe(caps), conVpn(caps), caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)); if (MedidaRed.toca(network.toString(), tipoDe(caps))) medida(lectura(app, network, caps)) }
+                override fun onBlockedStatusChanged(network: Network, blocked: Boolean) { d.bloqueo(blocked) } // F-146 (Android 10 o más)
                 override fun onLost(network: Network) { try { if (cm.activeNetwork == null) { d.red("", "none", false, false); medida(null) } } catch (e: Exception) { } }
             })
             datos = d
@@ -41,6 +42,8 @@ object NetDatosHome {
     /** Ningún relé abre o un mensaje no sale con Wi-Fi (NetBg y PluginLan). relays: los de la app; sin ellos, los de la escucha. */
     fun sospecha(ctx: Context, por: String, relays: List<String> = emptyList()) { if (relays.isNotEmpty()) urls = relays; vigila(ctx)?.sospecha(por) }
     fun activo() = NetDatos.salida() != null
+    /** F-146: Android no deja usar ninguna red, aunque la del teléfono siga ahí. */
+    fun cortada() = datos?.cortada() == true
     /** Arrancó o se paró quien usa internet (la app o la escucha). */
     fun revisa() { try { synchronized(this) { datos }?.revisa() } catch (e: Throwable) { } }
 
@@ -90,6 +93,17 @@ object NetDatosHome {
             if (us.isEmpty()) return true
             return algunoResponde(us, EnRed(net))
         }
+        override fun activa() = cm.activeNetwork?.toString() ?: ""
+        @Suppress("DEPRECATION")
+        override fun existe(id: String) = cm.allNetworks.any { it.toString() == id && cm.getNetworkCapabilities(it) != null }
+        override fun avisaBloqueo() = android.os.Build.VERSION.SDK_INT >= 29
+        override fun motivo(): String {
+            val pm = app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            fun si(f: () -> Boolean) = try { if (f()) "sí" else "no" } catch (e: Throwable) { "?" }
+            return "ahorro de batería ${si { pm.isPowerSaveMode }}, reposo ${si { pm.isDeviceIdleMode }}, batería sin restricciones ${si { pm.isIgnoringBatteryOptimizations(app.packageName) }}, ahorro de datos ${si { cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED }}, restringida " +
+                si { android.os.Build.VERSION.SDK_INT >= 28 && (app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isBackgroundRestricted }
+        }
+        override fun uso(ms: Long) = enOrden.execute { try { NetBgHome.redUso(app, ms) } catch (e: Throwable) { } }
         override fun cambio(datos: Boolean) = enOrden.execute { try {
             NetBgHome.redDatos(app)
             val on = activo() // lo de ahora: dos cambios seguidos pueden llegar cruzados
