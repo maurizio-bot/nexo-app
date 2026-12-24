@@ -138,7 +138,7 @@ import { _getGradientForUUID, _getInitials } from './ui/ble_helpers.js';
 import { usageInit } from './ui/usage_stats.js'; // 2989: resumen diario de uso (solo números)
 import { updaterInit } from './ui/updater.js'; // 2986: actualizador automático del APK de probadores
 import { autoDiagInit, autoDiagReceived } from './ui/autodiag.js'; // 2974: diagnóstico automático al desarrollador
-import { resyncInit } from './ui/resync.js'; // 3069: desatasco automático del cifrado
+import { pqrInit } from './ui/pqr_envia.js'; import { resyncInit } from './ui/resync.js'; // 3069: desatasco automático del cifrado
 import { profileInit } from './ui/profile_data.js';
 import { profileShareInit, sendProfileTo } from './ui/profile_share.js';
 import { psiInit } from './ui/psi.js';
@@ -483,7 +483,7 @@ window.addEventListener('nexo:groups', function() {
   _refreshLinkSubtitle();
 });
 // 3067/3069: desatasco automático del cifrado (avisar al otro, pedir y reenviar lo que no se pudo leer): resync.js
-resyncInit();
+resyncInit(); pqrInit(); // SEG-PQ1: renovación poscuántica
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installGroupButton); else installGroupButton();
 // Ronda 2759: botón 👤 (Perfil) en la cabecera
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installProfileButton); else installProfileButton();
