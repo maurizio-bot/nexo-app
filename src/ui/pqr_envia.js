@@ -16,7 +16,7 @@ function _esContacto(nx) {
 }
 function _caminoAncho(nx) {
   var bi = window.bleInterface;
-  try { return !!(bi && ((bi.lan && bi.lan.canReach(nx)) || (bi.net && bi.net.canReach(nx) && !bi._bleReadyFor(nx)))); } catch (e) { return false; }
+  try { return !!(bi && ((bi.lan && bi.lan.canReach(nx)) || (bi.net && (typeof bi._netLlego === 'function' ? bi._netLlego(nx) : bi.net.canReach(nx)) && !bi._bleReadyFor(nx)))); } catch (e) { return false; }
 }
 function _alPedir(e) {
   var d = (e && e.detail) || {}, nx = _normId(d.nexoId), m = d.msg;
