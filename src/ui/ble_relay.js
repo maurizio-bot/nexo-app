@@ -330,7 +330,7 @@ export class BleRelay {
     if (p.type === 'rq') { self._handleRq(p, deviceId); return true; }
     if (p.type === 'rp') { self._handleRp(p, deviceId); return true; }
     var to = _nid(p.to);
-    if (!to || to === me || !_isNx(to)) return false;
+    if (!to || to === me || !_isNx(to)) return false; if (!me) { console.warn('[JUMP] ' + (p.msgId || p.type) + ': aún sin mi ID, no sé si es para mí: ni lo guardo ni lo confirmo'); return true; } // F-ROTID2: quien lo manda lo reintenta
     self._touch(deviceId);
     // Batería baja: no hace de puente para mensajes nuevos (sin custodia: el emisor buscará otro camino)
     var isMsg = p.type === 'chat' || p.type === 'sx'; // 'sx': sobre sellado (remitente oculto)

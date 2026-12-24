@@ -217,6 +217,11 @@ export class Groups {
     if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: STORE_FILE, content: JSON.stringify({ groups: this.list, st: this.st, mk: this.mk }) }).catch(function() {});
   }
   _me() { return _nid(this.ble && this.ble.localNexoId); }
+  // F-ROTID2: mi ID aún sin leer (recién abierta): promesa que acaba al tenerlo; null = ya está
+  _esperaYo() {
+    var bi = this.ble, ack = bi && bi.ackSystem;
+    return !this._me() && bi && bi._nexoIdP && ack && typeof ack._whenMyNx === 'function' ? ack._whenMyNx() : null;
+  }
   // L6 F16 (16-12): «llegó a N de M» de un mensaje propio de grupo, leído de `st` (la regla de la palomita de la burbuja no cambia).
   // M = miembros actuales (sin mí) con estado; el que salió del grupo queda fuera. Sin `st` (reinicio o podado) → null.
   memberStatus(msgId) {
@@ -312,6 +317,7 @@ export class Groups {
   leave(id, notice, rj) {
     var g = this.get(id);
     if (!g) return;
+    var yo = this._esperaYo(), sg = this; if (yo) return yo.then(function(n) { return n ? sg.leave(id, notice, rj) : undefined; });
     var me = this._me();
     // 22-11 (COLA 4b): expulsado → solo se quita de la lista (ya no es miembro); con estado firmado, la salida va firmada
     if (g.kicked) { g.left = true; this._save(); _emit('nexo:groups', { id: id }); return; }
@@ -333,17 +339,24 @@ export class Groups {
   sendText(gid, wire, msgId, seq, onlyTo, cards, extra) {
     var self = this, g = self.get(gid), bi = self.ble, me = self._me();
     if (!g || !bi || typeof bi.sendChatMessage !== 'function') return null;
-    if (!extra && typeof self.canWrite === 'function' && g.s && !self.canWrite(gid)) { console.warn('[GROUP] No sale el mensaje a ' + gid + ': sin permiso para escribir'); return null; }
+    var yo = self._esperaYo(); // sin saber quién soy no se puede mirar el permiso: se mira al tenerlo
+    if (!yo && !extra && typeof self.canWrite === 'function' && g.s && !self.canWrite(gid)) { console.warn('[GROUP] No sale el mensaje a ' + gid + ': sin permiso para escribir'); return null; }
     msgId = msgId || ('gm' + Date.now() + _rnd(6));
     // SEG-F: la firma del texto (asíncrona); los siguientes de ese grupo esperan su turno y salen en orden
     // (nombre, miembros y destinatarios quedan fijados aquí: al salir del grupo la lista cambia enseguida y el aviso se descartaba)
     var foto = { n: g.name, m: g.members.slice(), to: (onlyTo || g.members).slice() };
     var cola = self._firmando = self._firmando || {}, firma = !extra && grpFirmable(wire);
     self._abreEstado(g, msgId, foto.to.filter(function(x) { return x !== me; }));
-    if (!firma && !cola[gid]) { self._sendNow(gid, wire, msgId, seq, foto, cards, extra); return msgId; }
+    if (!yo && !firma && !cola[gid]) { self._sendNow(gid, wire, msgId, seq, foto, cards, extra); return msgId; }
     // si la firma tarda, la copia de cada miembro se guarda ya (sin ella): si Android cierra la app en ese rato, se reenvía igual
-    var tarda = setTimeout(function() { self._guardaCopias(g, wire, msgId, foto, cards, extra); }, 150);
-    var p = (cola[gid] || Promise.resolve()).then(function() { return firma ? grpFirmar(gid, msgId, me, Date.now(), wire) : null; }).then(function(f) { clearTimeout(tarda); self._sendNow(gid, wire, msgId, seq, foto, cards, extra, f); })
+    var tarda = setTimeout(function() { if (self._me()) self._guardaCopias(g, wire, msgId, foto, cards, extra); }, 150);
+    var p = (cola[gid] || Promise.resolve()).then(function() { return yo; }).then(function() {
+      me = self._me(); if (!me) throw new Error('sin el ID propio');
+      if (!yo) return;
+      if (self.st[msgId]) delete self.st[msgId].m[me]; // abierto sin saber cuál era yo
+      if (!extra && g.s && typeof self.canWrite === 'function' && !self.canWrite(gid)) { foto.to.forEach(function(nx) { self._onMemberStatus(msgId + '_' + nx.substring(2), 'failed'); }); throw new Error('sin permiso para escribir'); }
+      self._guardaCopias(g, wire, msgId, foto, cards, extra);
+    }).then(function() { return firma ? grpFirmar(gid, msgId, me, Date.now(), wire) : null; }).then(function(f) { clearTimeout(tarda); self._sendNow(gid, wire, msgId, seq, foto, cards, extra, f); })
       .catch(function(e) { clearTimeout(tarda); console.warn('[GROUP] ' + msgId + ': ' + (e && e.message)); }).then(function() { if (cola[gid] === p) delete cola[gid]; });
     cola[gid] = p;
     return msgId;
