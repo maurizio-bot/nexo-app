@@ -895,4 +895,15 @@ export default {
   wt_cerrar: "Schließen",
   bus_msgs: "Nachrichten",
   bus_mas: "Es gibt mehr. Schreib etwas mehr, um es zu finden.",
+  // D-12
+  name_gate_7d: "Bei einem Fehler kannst du ihn in den ersten 7 Tagen einmal korrigieren.",
+  name_fix_title: "Korrigiere deinen Namen",
+  name_fix_body: "Das geht nur einmal. Deine Kontakte sehen im Chat den alten und den neuen Namen.",
+  name_fix_note: "✏️ Hat den Namen korrigiert: vorher «{a}», jetzt «{b}».",
+  name_fix_note2: "✏️ Hat den Namen korrigiert: jetzt «{b}».",
+  prof_seen_fix: "Deine Kontakte sehen dich als «{name}». Du kannst ihn einmal korrigieren; verbleibende Tage: {n}.",
+  prof_name_fix: "Meinen Namen korrigieren",
+  // D-3
+  kb_priv: "Private Tastatur",
+  kb_priv_sub: "Bittet deine Tastatur, nicht aus dem zu lernen, was du in Nexbeat schreibst. Jede Tastatur entscheidet selbst, ob sie das befolgt.",
 };

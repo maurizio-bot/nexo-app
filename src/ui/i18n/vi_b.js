@@ -895,4 +895,15 @@ export default {
   wt_cerrar: "Đóng",
   bus_msgs: "Tin nhắn",
   bus_mas: "Còn nữa. Hãy gõ thêm để tìm.",
+  // D-12
+  name_gate_7d: "Nếu nhập sai, bạn có thể sửa một lần trong 7 ngày đầu.",
+  name_fix_title: "Sửa tên của bạn",
+  name_fix_body: "Chỉ sửa được một lần. Liên hệ của bạn sẽ thấy tên cũ và tên mới trong cuộc trò chuyện.",
+  name_fix_note: "✏️ Đã sửa tên: trước là «{a}», nay là «{b}».",
+  name_fix_note2: "✏️ Đã sửa tên: nay là «{b}».",
+  prof_seen_fix: "Liên hệ thấy bạn là «{name}». Bạn có thể sửa một lần; số ngày còn lại: {n}.",
+  prof_name_fix: "Sửa tên của tôi",
+  // D-3
+  kb_priv: "Bàn phím riêng tư",
+  kb_priv_sub: "Yêu cầu bàn phím không học từ những gì bạn gõ trong Nexbeat. Mỗi bàn phím tự quyết định có làm theo hay không.",
 };
