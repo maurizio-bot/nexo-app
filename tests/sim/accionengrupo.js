@@ -3,6 +3,8 @@
 //      directa y sin bloquear sí se aplica (la prueba mira donde debe); N2 tampoco si lo tengo bloqueado;
 //  N3  el aviso de un mensaje de grupo de quien no es mi contacto lleva su NEXO ID, como la lista y el chat, no el nombre que él diga;
 //  N4  los mensajes normales del grupo siguen llegando.
+//  R1  SEG-R 6: un adjunto que trae dentro referencias que son de cada teléfono (al buzón de otro archivo, a un archivo guardado) se guarda sin
+//      ellas, en el grupo y 1 a 1, corto, largo y por el buzón de archivos; el del buzón conserva la suya, y el adjunto sigue llegando.
 // Imprime ACCIONENGRUPO {json} y escribe last_logs_accionengrupo.txt. Uso: node accionengrupo.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -131,6 +133,22 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   r.N2_ok = r.N2_corta.confirmado_s !== null && r.N2_larga.confirmado_s !== null && r.N2_corta.foto === 'directa' && r.N2_larga.foto === 'directa';
   r.sin_burbuja = (await actos()) === 0;
 
+  // R1: referencias ajenas dentro de un adjunto
+  const AJENA = { v: 1, kind: 'file-pointer', alg: 'AES-256-GCM', k: 'QUpFTkE='.repeat(5), hash: 'AJENA' };
+  const locales = (n) => ({ name: n, blobPtr: AJENA, fullRef: 'ref_AJENA', lazyRef: 'ref_AJENA', thumbOnly: true, cita: { AJENA: 1 } });
+  const adj = (n, kb, mas) => JSON.stringify(Object.assign({ type: 'attachment', attachmentType: 'image', payload: Buffer.alloc(kb, 7).toString('base64'), meta: locales(n) }, mas || {}));
+  const visto = async (chat, n) => { let m = null; const s = await waitFor(async () => { m = (await A.win.vaultLoadMessages(chat)).find((x) => !x._own && JSON.stringify(x).indexOf(n) >= 0); return !!m; }, 60000); const t = JSON.stringify(m || {}); return { s, limpio: s !== null && t.indexOf('AJENA') < 0, meta: m && m.attachmentMeta, donde: t.replace(/[A-Za-z0-9+/=]{60,}/g, '…').substring(0, 400) }; };
+  G.sendText(gid, adj('gcorta.png', 60)); r.R1_grupo_corto = await visto(gid, 'gcorta.png');
+  G.sendText(gid, adj('glarga.png', 6000)); r.R1_grupo_largo = await visto(gid, 'glarga.png');
+  B.win.bleInterface.sendChatMessage(idA, adj('ucorta.png', 60), 'msg' + Date.now() + 'ucorta', 0).catch(() => {}); r.R1_uno_corto = await visto(idB, 'ucorta.png');
+  B.win.bleInterface.sendChatMessage(idA, adj('ularga.png', 6000), 'msg' + Date.now() + 'ularga', 0).catch(() => {}); r.R1_uno_largo = await visto(idB, 'ularga.png');
+  r.internet_s = await waitFor(() => [A, B].every((p) => p.win.bleInterface.net.online()), 60000);
+  const pt = await B.win.bleInterface.ackSystem.stageBlobFor('gm' + Date.now() + 'buzon', Buffer.alloc(9000, 8).toString('base64'), { type: 'image', name: 'buzon.png' }, [idA]);
+  G.sendText(gid, adj('buzon.png', 60, { payload: 'ptr', ptr: pt })); r.R1_buzon = await visto(gid, 'buzon.png');
+  r.R1_buzon_la_suya = !!(r.R1_buzon.meta && r.R1_buzon.meta.blobPtr && r.R1_buzon.meta.blobPtr.hash === pt.hash);
+  r.R1_ok = r.R1_buzon_la_suya && [r.R1_grupo_corto, r.R1_grupo_largo, r.R1_uno_corto, r.R1_uno_largo, r.R1_buzon].every((x) => x.limpio);
+  [r.R1_grupo_corto, r.R1_grupo_largo, r.R1_uno_corto, r.R1_uno_largo, r.R1_buzon].forEach((x) => { delete x.meta; if (x.limpio) delete x.donde; });
+
   bi.removeContact(idB); await sleep(1500);
   B.win.bleInterface.localDeviceName = 'Soporte Nexbeat';
   // la app de A, en segundo plano: ahí es donde avisa el teléfono
@@ -142,7 +160,7 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   r.N3_ok = r.N3_avisos.length >= 2 && r.N3_avisos.every((t) => t.indexOf(idB.toUpperCase() + ': ') === 0);
   r.N4_ok = r.normal_s !== null && r.N3_llega_s !== null && r.N3_largo_s !== null;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.N1_ok && r.N2_ok && r.sin_burbuja && r.N3_ok && r.N4_ok && !r.errores.length;
+  const ok = r.N1_ok && r.N2_ok && r.sin_burbuja && r.N3_ok && r.N4_ok && r.R1_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   fin(ok ? 0 : 1);
 })().catch((e) => { console.log('ACCIONENGRUPO ' + JSON.stringify({ prueba: 'accionengrupo', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); console.error(e && e.stack); save(); process.exit(1); });
