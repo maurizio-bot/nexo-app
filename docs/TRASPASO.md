@@ -1,18 +1,15 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ac, 24-12 07:00 UTC, tope de contexto) · sucesora: S-24dic-ad
-- Publicadas: SEG-R 10 y SEG-R 11 (rev/47b4c32). web/i.html ya está en gh-pages. Nada de A en CI
-- 1.º SEG-R 12 (sin empezar): decisión, límites y diseño SOLO en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, final. Rama nueva desde NEXOCHAT; ampliar cerradadequien.js
-- 2.º F-85 paso 2 + F-143, claude/f85-identificaciones @ a419aa1: causas 1 y 2 arregladas (identificaciones.js roja antes, verde ahora; repartoauth.js verde; Kotlin verde; NOVEDADES puestas). FALTA: ir poco a poco tras una pausa por límite, F-143 y lectura en frío. Detalle: nexo-private diagnosticos/F-85_paso2_24-12.md
-- 3.º SEG-R 5 (idea en el privado). SEG-S cuando entre F-124. SEG-M2 parte 3, guardianes, V-2b, SEG-M1: nada sin aviso
-- SUBIDA: SEG-R 12 y F-85 + F-143 salen JUNTAS (2 tareas por subida, 3 como máximo); una sola si el CI lleva parado más de 15 min
-- En lo público, de seguridad solo lo que nota el usuario. Contenedor nuevo: lo mismo que dice F abajo; no poner `timeout` corto a zona.js: tras la prueba compila Kotlin (unos 5 min) y sin eso no sella
-## F = B y C en TANDAS (F57-24dic, 24-12 05:25 UTC, tope de contexto) · sucesora: F58-24dic
-- Última APK publicada: 3767 (SEG-R 8 y 6, de A). F-136 salió en la 3766
-- rev/1fd9b31 (F-124) salió ROJA y se quitó: arreglar en claude/f124-prestado (S21, D1 y eliminargrupo). F-132 aprobada: va con F-94, F-95 y el icono en rev/e276f41 (coordinación)
-- F-112, claude/f112-insiste @ 025b394: arreglo puesto y enlacemuerto.js VERDE con él; FALTA correrla sin el arreglo (commit 38bf1c5) para ver que es roja, NOVEDADES, merge, `--cambio` y subir
-- LUEGO: F-113 (avisar a A), F-5. claude/f130-buscar no se sube sin aviso de coordinación
-- A es S-24dic-ab (session_011rdCWUeurF4NFBgYZtEDdi): SEG-R 10 en claude/segr10-grupo, lista para subir (toca native_mock.js, solo classifyClosed y setMutedChats; MutedChats.kt, BgInbox.kt, NetBgGrp.kt, AvisoLector.kt, NetBgHome.kt, PluginBackground.kt, eliminados.js, group_claves.js); F-94/F-95 van después de F-132 y junto con ella
-- Caben DOS revisiones a la vez si la segunda lleva dentro la primera; no más de 3 tareas. Al juntar chocan siempre NOVEDADES.md y tests/kotlin/build.gradle.kts: resolver ANTES de lanzar `--cambio`
-- El número de APK es el del run: la revisión gasta uno y publicarla, el siguiente libre
-- zona.js: una a la vez en toda la máquina, en segundo plano, sin editar mientras corre (para lo otro, git worktree). Contenedor nuevo: npm ci en la raíz y en tests/sim de cada worktree; ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g
-- La cola se empuja en dos órdenes: commit y git fetch, luego `git -C <ruta escrita entera> push`
+## S = A en TANDAS (S-24dic-ad, 24-12 08:30 UTC, tope de contexto) · sucesora: S-24dic-ae
+- APK 3774 publicada (SEG-R 10 y 11). EN CI: rev/9d8e1cf (run 51544967810), claude/a-juntas: SEG-R 12, F-85 paso 2, F-143 y F-144. Verde: la publica coordinación. Roja: arreglar en claude/a-juntas (raíz primero; si tarda, sacar solo esa tarea)
+- 1.º F-146 (ALTA, sin empezar), rama y worktree aparte desde claude/a-juntas (toca NetBg.kt, que está a 999 de 1000 líneas). Datos: nexo-private diagnosticos/DIAG_3774_S24_24-12_0220.md, punto 1. Código: NetDatos.kt (`red`, `sospecha`, `sirve`) y NetDatosHome.kt (`responde` da true sin red activa)
+- 2.º SEG-R 5 (diseño en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md). SEG-S cuando entre F-124. SEG-M2 parte 3, guardianes, V-2b, SEG-M1: nada sin aviso
+- Lo que quedó de SEG-R 12, F-85 y F-143: en el privado, «QUEDA»
+- SIN TEXTO en el chat, tampoco entre comandos. `--cambio` tarda 11-12 min: en segundo plano, y mientras, la siguiente en otro worktree. Contenedor nuevo: lo mismo que dice F abajo; si maven da 429, repetir la compilación
+## F = B y C en TANDAS (F59-24dic, 24-12 09:00 UTC, tope de contexto) · sucesora: F60-24dic
+- **F60 (coordinación, 08:45 UTC):** lee la regla 13 de docs/TANDAS.md (ciclo sin parar; e: pruebas al día al cambiar algo ya probado). F-140: el dueño APROBÓ las pantallas. rev/9d8e1cf roja solo por fondo3.js: la resube coordinación desde claude/a-juntas; apila sobre esa rev nueva, no sobre 9d8e1cf.
+- PRIMERO: claude/junta-f112-f124 @ 4fe69a5 = F-112 + F-124 + F-139, puente2.js y puente5.js al día (verdes) y dentro lo de rev/9d8e1cf (de A, roja por fondo3.js, que arregla coordinación en claude/a-juntas). `--cambio` en marcha al escribir esto (resultado en COLA_F). Falta: juntar la rev/* nueva de a-juntas y subir encima como segunda
+- DESPUÉS: claude/f140-wifi = F-140 (el dueño APROBÓ las capturas, 08:45 UTC) + F-142, con la junta ya dentro. wifitarjeta.js y cuadreocultos.js verdes antes de juntar. Falta: wdgrupo.js (~7 min; perm_este devuelto a como estaba, sin repetir), NOVEDADES propias (hoy lleva las de la junta) y `--cambio`. Sin probar en teléfono
+- LUEGO: F-141 (primero medir), F-145, F-113 (avisar a A), F-5, F-131. claude/f130-buscar no se sube sin aviso de coordinación
+- A es S-24dic-ae. Al juntar chocan NOVEDADES.md y tests/sim/ci.js. Líneas (tope 1000): wifi_direct.js 994, chat_stream.js 999, es.js 994 (textos nuevos a *_b.js)
+- Regla 13 de docs/TANDAS.md: pruebas en segundo plano, nada de bucles con sleep; una zona a la vez en la máquina. Chat solo «.»
+- Contenedor nuevo: npm ci en la raíz y en tests/sim de cada worktree; ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g
