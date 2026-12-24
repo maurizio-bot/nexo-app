@@ -126,10 +126,10 @@ class BigTailTest {
         var con = 0; var sin = 0
         val sha = { f: File -> if (Thread.holdsLock(lock)) con++ else sin++; BigFile.sha256Archivo(f) }
         val (p1, d1) = entero("s1"); val h1 = BigFile.sha256Archivo(p1)
-        assertEquals(BigPipe.Pone.PUESTO, BigPipe.ponerFuera(lock, p1, d1, { h1 }, sha)); assertTrue(d1.exists()); assertFalse(p1.exists())
+        assertEquals(BigPipe.Pone.PUESTO, BigPipe.ponerFuera(lock, p1, d1, { h1 }, sha = sha)); assertTrue(d1.exists()); assertFalse(p1.exists())
         assertEquals(0, con); assertEquals(1, sin)
         // h distinto: borrado, como antes
-        val (p2, d2) = entero("s2"); assertEquals(BigPipe.Pone.DISTINTO, BigPipe.ponerFuera(lock, p2, d2, { "11".repeat(32) }, sha)); assertFalse(p2.exists()); assertFalse(d2.exists())
+        val (p2, d2) = entero("s2"); assertEquals(BigPipe.Pone.DISTINTO, BigPipe.ponerFuera(lock, p2, d2, { "11".repeat(32) }, sha = sha)); assertFalse(p2.exists()); assertFalse(d2.exists())
         // si mientras se calcula lo instala otro, no se toca nada
         val (p3, d3) = entero("s3"); val h3 = BigFile.sha256Archivo(p3)
         assertEquals(BigPipe.Pone.NADA, BigPipe.ponerFuera(lock, p3, d3, { h3 }) { f -> val s = BigFile.sha256Archivo(f); assertTrue(BigPipe.ponerH(p3, d3, h3)); s }); assertTrue(d3.exists())

@@ -15,6 +15,8 @@ class BigPipe(val key: ByteArray, val len: Long, val recs: Long, val run: String
         require(run.length >= 32) { "token de corrida corto" }
     }
 
+    enum class Pone { PUESTO, DISTINTO, NADA }
+
     companion object {
         fun runFile(part: File) = File(part.path + ".run")
         /** `.part` entero y válido registro por registro, pero sin `h` aún: no se abre ni se marca «listo» (no-entrega, c2 del APR). */
@@ -28,9 +30,34 @@ class BigPipe(val key: ByteArray, val len: Long, val recs: Long, val run: String
         fun ponerH(part: File, dest: File, h: String): Boolean {
             if (!part.exists() || !esperaH(part)) return false
             if (!BigFile.sha256Archivo(part).equals(h, ignoreCase = true)) { borrar(part); return false }
+            mover(part, dest)
+            return true
+        }
+
+        /**
+         * F-7c (6): como [ponerH], pero el SHA-256 (segundos en un archivo de 1 GB) se calcula SIN [lock]: con él cogido esperaban los h de los demás
+         * archivos. Al volver a cogerlo se mira que el `.part` siga siendo el mismo; si es otro, se calcula de nuevo. NADA = ya no espera h (lo puso
+         * otra oferta a la vez) o no lo hay. `quitar`: olvidar el h guardado, con el candado cogido.
+         */
+        fun ponerFuera(lock: Any, part: File, dest: File, leerH: () -> String?, quitar: () -> Unit = {}, sha: (File) -> String = { BigFile.sha256Archivo(it) }): Pone {
+            while (true) {
+                val antes = synchronized(lock) { huella(part) } ?: return Pone.NADA
+                val s = try { sha(part) } catch (e: Exception) { if (synchronized(lock) { huella(part) } == antes) throw e else null }
+                val r = synchronized(lock) {
+                    val h = leerH(); val ahora = huella(part)
+                    if (ahora == null || h == null) Pone.NADA
+                    else if (ahora != antes || s == null) null
+                    else if (!s.equals(h, ignoreCase = true)) { borrar(part); quitar(); Pone.DISTINTO }
+                    else { mover(part, dest); quitar(); Pone.PUESTO }
+                }
+                if (r != null) return r
+            }
+        }
+        private fun huella(part: File): String? = if (!part.exists() || !esperaH(part)) null
+            else "${part.length()}|${part.lastModified()}|${try { runFile(part).readText() } catch (e: Exception) { "" }}"
+        private fun mover(part: File, dest: File) {
             AtRestStore.moveSynced(part, dest)
             BigFile.okFile(part).delete(); runFile(part).delete(); hPendFile(part).delete()
-            return true
         }
 
         fun borrar(part: File) { part.delete(); BigFile.okFile(part).delete(); runFile(part).delete(); hPendFile(part).delete() }
