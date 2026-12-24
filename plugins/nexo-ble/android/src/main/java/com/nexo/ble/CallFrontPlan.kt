@@ -31,24 +31,27 @@ object CallFrontPlan {
 
 /** Qué se ve sobre el bloqueo: nunca un chat. [tapada]: la página lleva encima una tapa negra con quién llama. */
 class CallFrontState {
+    enum class Cambio { NADA, SUELTA, ARMA }
     var armada = false; private set   // la app puede verse sobre el bloqueo
     var aLaVista = false; private set // la página dice que la pantalla de llamada está puesta
     var tapada = false; private set
+    private var porLlamada = false    // la abrió (o la preparó) una llamada que aún no ha terminado
 
-    @Synchronized fun suena(bloqueado: Boolean) { armada = true; if (bloqueado && !aLaVista) tapada = true }
-    /** La página pone o quita la pantalla de llamada. true = la quitó con el teléfono bloqueado (minimizada): vuelve el bloqueo. */
-    @Synchronized fun vista(on: Boolean, bloqueado: Boolean): Boolean {
+    @Synchronized fun suena(bloqueado: Boolean) { armada = true; porLlamada = true; if (bloqueado && !aLaVista) tapada = true }
+    /** La página pone o quita la pantalla de llamada. Quitada (minimizada) la app NUNCA sigue pudiéndose ver sobre el bloqueo, tampoco si se
+     *  minimizó desbloqueado y se bloquea después: detrás está la lista de chats. Al volver a la llamada, sí. */
+    @Synchronized fun vista(on: Boolean, bloqueado: Boolean): Cambio {
         val antes = aLaVista; aLaVista = on
-        if (on) { tapada = false; return false }
-        if (!antes || !armada || !bloqueado) return false
-        armada = false; tapada = true
-        return true
+        if (on) { tapada = false; if (porLlamada && !armada) { armada = true; return Cambio.ARMA }; return Cambio.NADA }
+        if (!antes || !armada) return Cambio.NADA
+        armada = false; tapada = bloqueado
+        return Cambio.SUELTA
     }
     /** Acabó. Con el teléfono bloqueado la tapa se queda hasta que se desbloquee: al quitarse la llamada no asoma lo de detrás. */
     @Synchronized fun fin(bloqueado: Boolean) {
         if (armada && bloqueado) tapada = true
         if (!bloqueado) tapada = false
-        armada = false; aLaVista = false
+        armada = false; aLaVista = false; porLlamada = false
     }
     /** La ventana es otra (se cerró o se rehízo): lo que dijo la página de antes ya no vale. */
     @Synchronized fun ventanaNueva() { aLaVista = false }

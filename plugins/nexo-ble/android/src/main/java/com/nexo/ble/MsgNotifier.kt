@@ -287,12 +287,13 @@ class MsgNotifier(private val ctx: Context) {
         if (!calls.first(from, offerId)) { Log.i(TAG, "Oferta de llamada ya avisada: sin aviso nuevo"); return }
         ringing.ring(from, name, video, offerId, android.os.SystemClock.elapsedRealtime())?.let { quitaAviso(it.from); postMissed(it) }
         val nm = NotificationManagerCompat.from(ctx)
-        if (!nm.areNotificationsEnabled()) { Log.w(TAG, "Notificaciones desactivadas: llamada sin aviso"); return }
+        val avisos = nm.areNotificationsEnabled() // F-132: sin ellos no hay aviso, pero con «sobre otras aplicaciones» la llamada se abre igual
+        if (!avisos && !CallFront.sobreOtras(ctx)) { Log.w(TAG, "Notificaciones desactivadas: llamada sin aviso"); return }
         // El aviso CallStyle probado se muestra SIEMPRE (cero regresión si Telecom no está / falla / lo trata raro un
         // fabricante). La dedup por oferta (CallDedupe) ya se aplicó arriba, así que postCallNotification no la repite.
         // F-132: a toda la pantalla. Antes del aviso, la ventana queda lista para verse sobre el bloqueo; en otra app se abre sola (con permiso)
         // y el aviso va callado: el tono lo pone la app, y si no llega a abrirse, el aviso suena como siempre
-        val modo = CallFront.alSonar(ctx, from, name, NativeLang.t(ctx, if (video) "vcall_in_nexo" else "call_in_nexo"))
+        val modo = CallFront.alSonar(ctx, from, name, NativeLang.t(ctx, if (video) "vcall_in_nexo" else "call_in_nexo"), avisos)
         postCallNotification(from, name, video, offerId, callado = modo == CallFrontPlan.Modo.ABRE)
         CallFront.trasAviso(ctx, modo, { ringing.offerOf(from) == offerId }, { callIntent(from, offerId)?.let { ctx.startActivity(it) } },
             { postCallNotification(from, name, video, offerId) })

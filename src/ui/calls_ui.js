@@ -23,7 +23,7 @@ import { isBlocked } from './bloqueo.js'; import { sinMi } from './sin_mi.js';
 import { openCallReply, closeCallReply } from './call_reply.js';
 import { registerCallBar, minimizeCall, canMinimize, callInfo } from './call_bar.js';
 import { initCallPip, miniOpen } from './call_pip.js';
-import { installCallFull } from './call_full.js';
+import { installCallFull, suenaEntrante, trasDesbloquear } from './call_full.js';
 import { bindCallGestures, peerTransform, zoomReset } from './call_gestos.js';
 import { mergeCheck, mergeCalls } from './call_merge.js';
 import { bridgeOf } from './call_bridge.js';
@@ -86,10 +86,11 @@ function _stopTone() {
 // Ronda 2770: el tono de una llamada entrante respeta el modo del teléfono (antes sonaba como multimedia aunque estuviera
 // en silencio o en "No molestar"); con vibración, solo vibra. Con la app oculta ya suena el aviso del sistema (que lo
 // respeta): no se suma el de la app (antes sonaban los dos).
+var _tonoSuelto = false;
 function _startIncomingTone() {
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && _callNotif) return;
   var pl = _plugin();
-  var ringing = function() { var c = _calls(), s = c && c.state(); return !!(s && s.state === 'ringing') && !_ring; };
+  var ringing = function() { return suenaEntrante() && !_ring; }; // F-132: también la segunda y la de grupo
   if (!pl || typeof pl.ringerMode !== 'function') { _startTone(true); return; }
   _ring = { ctx: null, timer: null, pending: true }; // (mientras se pregunta el modo: que no se pida dos veces)
   Promise.resolve(pl.ringerMode()).then(function(r) {
@@ -780,7 +781,7 @@ function _render(st) {
       var peer = cur.nx, upId = cur.id, me = _normId(_bi() && _bi().localNexoId);
       var gcall = _bi() && _bi().gcall;
       if (!gcall) { callToast(t('grp_call_na', 'Las llamadas de grupo no están disponibles'), 3000); return; }
-      _pickContact({ title: t('call_add_pick', 'Agregar a la llamada'), exclude: [peer, me], onPick: function(nx) {
+      trasDesbloquear(function() { _pickContact({ title: t('call_add_pick', 'Agregar a la llamada'), exclude: [peer, me], onPick: function(nx) {
         // #224 (dueño 16-11: «cuando hago una videollamada con otro contacto y luego agrego un contacto a la videollamada, no debería
         // quitarse toda la parte de video»): la videollamada pasa a la de grupo SIN cortar: la misma cámara, la imagen del otro en el
         // mismo sitio (arriba) y el nuevo sonando abajo; el otro entra solo (sin colgar: su lado hace lo mismo). De voz, como antes.
@@ -796,7 +797,7 @@ function _render(st) {
         try { calls.hangup(); } catch (e) {}
         // #221 (dueño 15-11): el que ya estaba en la llamada entra solo a la de grupo (lleva el id de esta llamada), sin volver a contestar
         setTimeout(function() { gcall.start([peer, nx], false, null, { upgrade: { nx: peer, id: upId } }).catch(function(err) { callToast((err && err.message) || 'Error', 3500); }); }, 400);
-      } });
+      } }); });
     }, two ? 'nc-off' : ''));
     bt.appendChild(_btn('phone', t('call_hangup', 'Colgar'), 'call-hangup', function() { haptic('confirm'); calls.hangup(); }, 'nc-red'));
     bt.classList.toggle('nc-many', bt.children.length >= 6); // videollamada (7): letra algo menor; voz (4): como siempre
@@ -817,7 +818,7 @@ export function notifyIncoming(st, texto) { // texto: el del aviso de mensaje (n
 var _callNotif = false;
 function _lockScreenDone() { var pl = _plugin(); if (pl && typeof pl.callScreenDone === 'function') pl.callScreenDone().catch(function() {}); }
 // ¿Sigue la llamada con la app abierta sobre el bloqueo? (la otra de las dos, F-29)
-function _enLlamada() { return [_calls(), _calls2()].some(function(c) { return c && c.call && c.call.state !== 'ended'; }); }
+function _enLlamada() { var b = _bi(); return !!(b && b.gcall && b.gcall.gc) || [_calls(), _calls2()].some(function(c) { return c && c.call && c.call.state !== 'ended'; }); } // F-132: también la de grupo
 // lost (F-67): {nx, video, offerMid} de una entrante que nadie atendió → el nativo deja «Llamada perdida»
 // nx (F-29): solo el aviso de ese contacto: con dos llamadas, la otra puede seguir sonando
 export function clearCallNotif(lost, nx) {
@@ -951,7 +952,10 @@ function _onCountChange() {
 
 export function installCallsUi() {
   _installButton();
-  installCallFull(function() { _callNotif = false; if (!_ring) _startIncomingTone(); }); // F-132
+  installCallFull(function() { _callNotif = false; if (!_ring) { _tonoSuelto = true; _startIncomingTone(); } }); // F-132
+  // El tono puesto así (aviso callado) puede ser de la segunda línea o de grupo, que no lo paran: fuera en cuanto ya no suena ninguna
+  ['nexo:call2', 'nexo:gcall', 'nexo:gcallEnded'].forEach(function(n) { window.addEventListener(n, function() { setTimeout(function() { if (_tonoSuelto && !suenaEntrante()) { _tonoSuelto = false; _stopTone(); } }, 0); }); });
+  window.addEventListener('nexo:gcallEnded', function() { setTimeout(function() { if (!_enLlamada()) _lockScreenDone(); }, 0); }); // la de grupo también deja de verse sobre el bloqueo
   // 3155: la llamada 1-a-1 minimizada (barra arriba, call_bar.js)
   registerCallBar('1', {
     el: function() { return document.getElementById('nexo-call-screen'); },

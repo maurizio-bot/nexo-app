@@ -76,8 +76,10 @@ function _fila(pl, pasos, vendor, fin) {
     var t0 = Date.now();
     Promise.resolve(pl.ensureNotificationPermission()).then(function(r) {
       if (n !== turno) return;
-      if ((r && r.granted === true) || Date.now() - t0 >= RAPIDO_MS) sigue(); // contestado en el diálogo de Android, sí o no
-      else abre(k);
+      var lento = Date.now() - t0 >= RAPIDO_MS; // contestado en el diálogo de Android, sí o no
+      if (!(r && r.granted === true)) { if (lento) sigue(); else abre(k); return; }
+      // Permiso dado, pero los avisos de la app pueden estar apagados en el sistema (o Android 12 y anteriores, que no pregunta)
+      _mira(pl).then(function(r2) { if (n !== turno) return; if (r2 && r2.notifications === false) abre(k); else sigue(); });
     }).catch(function() { if (n === turno) abre(k); });
   }
   // Al volver del ajuste: concedido → el siguiente. El diálogo de la batería no siempre avisa de que se volvió: también cada segundo

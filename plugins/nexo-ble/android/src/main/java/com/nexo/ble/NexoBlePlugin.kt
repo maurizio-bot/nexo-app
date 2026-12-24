@@ -735,6 +735,7 @@ class NexoBlePlugin : Plugin() {
     // Acabó la llamada (o no había ninguna): la app vuelve a quedar detrás de la pantalla de bloqueo (sin desbloquear no
     // se ven los chats)
     @PluginMethod fun callScreenDone(call: PluginCall) { CallFront.fin(context); call.resolve() }
+    @PluginMethod fun callUnlock(call: PluginCall) = CallFront.desbloquea(activity) { ok -> call.resolve(JSObject().put("ok", ok)) } // F-132
     @PluginMethod fun callScreenShown(call: PluginCall) = call.resolve(JSObject().put("ring", CallFront.vista(context, call.getBoolean("on", false) == true))) // F-132
 
     @PluginMethod fun getCallRingtone(call: PluginCall) = getCallRingtoneImpl(call)

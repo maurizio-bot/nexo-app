@@ -7,7 +7,7 @@
  *    que sobre el bloqueo no se vea ni un instante un chat. Aquí se le dice cuándo está puesta y cuándo deja de estarlo.
  */
 var TOP = '2147483647';
-var IDS = ['nexo-call-screen', 'nexo-gcall-screen'];
+var IDS = ['nexo-call2-screen', 'nexo-call-screen', 'nexo-gcall-screen']; // la segunda, debajo; se ve sola si la primera ya acabó
 var _obs = null, _last = null, _onRing = null;
 
 function _plugin() { try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; } catch (e) { return null; } }
@@ -67,6 +67,13 @@ export function callFullSync() {
   // dos cuadros: cuando el nativo destapa, la llamada ya está pintada
   if (live.length && document.visibilityState !== 'hidden' && typeof requestAnimationFrame === 'function') requestAnimationFrame(function() { requestAnimationFrame(function() { _tell(_live().length > 0); }); });
   else _tell(live.length > 0);
+}
+/** ¿Suena alguna entrante, en la línea que sea (1 a 1, segunda o grupo)? */
+export function suenaEntrante() { return _ringing(); }
+/** Lo que enseña contactos desde la llamada pide antes desbloquear el teléfono (sobre el bloqueo solo se ve la llamada). */
+export function trasDesbloquear(fn) {
+  var pl = _plugin(); if (!pl || typeof pl.callUnlock !== 'function') { fn(); return; }
+  Promise.resolve(pl.callUnlock()).then(function(r) { if (!r || r.ok !== false) fn(); }).catch(fn);
 }
 /** onRing: pone el tono de la entrante (calls_ui.js) */
 export function installCallFull(onRing) {

@@ -43,17 +43,17 @@ object CallFront {
         (try { ctx.getSystemService(android.app.NotificationManager::class.java)?.canUseFullScreenIntent() } catch (e: Exception) { null } ?: true)
 
     /** Antes del aviso: deja lista la ventana. Devuelve cómo va a salir la llamada. */
-    fun alSonar(ctx: Context, from: String, name: String, texto: String): CallFrontPlan.Modo {
+    fun alSonar(ctx: Context, from: String, name: String, texto: String, avisos: Boolean = true): CallFrontPlan.Modo {
         val bl = bloqueado(ctx); val sobre = sobreOtras(ctx)
         val m = CallFrontPlan.alSonar(visible(), bl, encendida(ctx), sobre)
         MsgNotifier.get(ctx).logNative("INFO", "Llamada entrante a toda la pantalla: $m (${if (bl) "bloqueado" else "sin bloqueo"}, pantalla ${if (encendida(ctx)) "encendida" else "apagada"}, " +
             "app ${if (visible()) "a la vista" else if (NexoBlePlugin.live != null) "detrás" else "cerrada"}; permisos: pantalla completa ${if (completa(ctx)) "sí" else "NO"}, sobre otras ${if (sobre) "sí" else "NO"})")
         quien = name.ifBlank { "Nexbeat" }; que = texto
-        callado = if (m == CallFrontPlan.Modo.ABRE) from.lowercase() else ""
+        callado = if (m == CallFrontPlan.Modo.ABRE || !avisos) from.lowercase() else "" // sin avisos permitidos, el tono solo puede ponerlo la app
         if (vistaEn?.get() !== NexoBlePlugin.live?.activity) st.ventanaNueva()
         if (m == CallFrontPlan.Modo.SOBRE_BLOQUEO) {
             st.suena(bl)
-            onMain { pinta(NexoBlePlugin.live?.activity); NexoBlePlugin.live?.showOverLock(true) } // la tapa, antes de dejarse ver
+            onMain { pinta(NexoBlePlugin.live?.activity, nueva = true); NexoBlePlugin.live?.showOverLock(true) } // la tapa, antes de dejarse ver
         }
         return m
     }
@@ -85,8 +85,21 @@ object CallFront {
         val pone = on && callado.isNotEmpty()
         if (on) callado = ""
         val bl = bloqueado(ctx); vistaEn = NexoBlePlugin.live?.activity?.let { WeakReference(it) }
-        onMain { val suelta = st.vista(on, bl); pinta(NexoBlePlugin.live?.activity); if (suelta) NexoBlePlugin.live?.showOverLock(false) }
+        onMain { val c = st.vista(on, bl); pinta(NexoBlePlugin.live?.activity); if (c != CallFrontState.Cambio.NADA) NexoBlePlugin.live?.showOverLock(c == CallFrontState.Cambio.ARMA) }
         return pone
+    }
+
+    /** Lo que enseña contactos desde una llamada («Agregar») pide antes desbloquear el teléfono. [listo] recibe si se puede seguir. */
+    fun desbloquea(act: Activity?, listo: (Boolean) -> Unit) {
+        if (act == null || !bloqueado(act)) { listo(true); return }
+        if (Build.VERSION.SDK_INT < 26) { listo(false); return }
+        onMain {
+            (act.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).requestDismissKeyguard(act, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() { listo(true) }
+                override fun onDismissCancelled() { listo(false) }
+                override fun onDismissError() { listo(false) }
+            })
+        }
     }
 
     /** Terminó, o nadie la atendió: la app vuelve detrás del bloqueo. Mientras otra suene, no. */
@@ -109,7 +122,9 @@ object CallFront {
 
     private fun onMain(f: () -> Unit) { val g = { try { f() } catch (e: Throwable) { android.util.Log.w("NexoCallFront", "${e.message}") }; Unit }; if (Looper.myLooper() == Looper.getMainLooper()) g() else main.post { g() } }
 
-    private fun pinta(act: Activity?) {
+    /** [nueva]: suena otra llamada: la tapa que hubiera (de una anterior) diría quién llamaba antes. */
+    private fun pinta(act: Activity?, nueva: Boolean = false) {
+        if (nueva) { tapa?.get()?.let { (it.parent as? ViewGroup)?.removeView(it) }; tapa = null }
         val v = tapa?.get()
         if (!st.tapada) { (v?.parent as? ViewGroup)?.removeView(v); tapa = null; return }
         if (act == null || (v != null && v.parent != null && v.context === act)) return

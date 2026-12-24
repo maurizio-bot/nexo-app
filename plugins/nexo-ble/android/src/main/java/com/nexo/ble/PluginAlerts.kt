@@ -30,7 +30,7 @@ internal fun NexoBlePlugin.checkNotificationIntent(given: Intent? = null) {
             val callTokenOk = intent.getStringExtra(MsgNotifier.EXTRA_CALL_TOKEN) == MsgNotifier.callIntentToken
             // Ronda 2765: abierta por una llamada (pantalla completa, tocar el aviso o Contestar): se ve encima de la
             // pantalla de bloqueo y la enciende, hasta que acaba la llamada (callScreenDone)
-            if (callTokenOk && (intent.getStringExtra(MsgNotifier.EXTRA_ANSWER) != null || intent.getStringExtra(MsgNotifier.EXTRA_CALL_FROM) != null)) CallFront.alAbrir(this)
+            if (callTokenOk && (intent.getStringExtra(MsgNotifier.EXTRA_ANSWER) != null || intent.getStringExtra(MsgNotifier.EXTRA_CALL_FROM) != null)) { CallFront.alAbrir(this); intent.removeExtra(MsgNotifier.EXTRA_CALL_FROM) } // F-132: una vez; si no, cada vuelta a la app la dejaría verse sobre el bloqueo
             // Ronda 2763: "Contestar" en el aviso de llamada (ronda 2768: solo para esa oferta)
             val answer = if (callTokenOk) intent.getStringExtra(MsgNotifier.EXTRA_ANSWER) else null
             if (answer != null) {
