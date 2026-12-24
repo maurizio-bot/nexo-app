@@ -10,7 +10,7 @@
 //  M2  un texto de A llega a B (3 textos, la mediana);
 //  M3  un archivo de 2 MB de A llega entero a B (buzón de archivos);
 //  M4  bytes de eventos REPETIDOS bajados (A + B; la línea «bajado de los relés» del diagnóstico);
-//  con el propio debe ser claramente mejor: M1 y M2 menores, M3 y M4 ≤ la mitad. Además, con el propio:
+//  con el propio debe ser claramente mejor: M1 y M2 menores, M3 ≤ la mitad y M4 ≤ 1 % de lo bajado. Además, con el propio:
 //  P1  B lee del propio y de UN público (no de los 4); los trozos del archivo están solo en el propio y él va primero en el puntero;
 //      una parte pesada (de llamada) va solo al propio;
 //  P2  el propio se CAE: B pasa a leer de todos los públicos y un texto de A llega igual en pocos segundos; lo pesado va a los públicos;
@@ -208,7 +208,9 @@ async function findFile(p, chat, b64, own) {
     en_linea: num(O.M1_en_linea_s) && num(P.M1_en_linea_s) && O.M1_en_linea_s < P.M1_en_linea_s,
     texto: num(O.M2_texto_ms) && O.M2_texto_ms < 99999 && O.M2_texto_ms < P.M2_texto_ms,
     archivo: num(O.M3_archivo_s) && num(P.M3_archivo_s) && O.M3_archivo_s <= P.M3_archivo_s / 2,
-    repetido: num(O.M4_repetido_kb) && O.M4_repetido_kb <= P.M4_repetido_kb / 2,
+    // F-115: era «≤ la mitad que con los públicos», de cuando ellos repetían el archivo entero (12,7 de 15,5 MB, 15-11). Hoy tampoco lo repiten (17 KB de
+    // 2811) y se comparaban restos: un aviso suelto de 13 KB decidía. Lo que importa es que no se repita el archivo: un trozo (~54 KB) ya pasa del 1 % (~28 KB)
+    repetido: num(O.M4_repetido_kb) && O.bajado_kb > FILE_BYTES / 1024 && O.M4_repetido_kb <= O.bajado_kb / 100,
   };
   r.respaldo = {
     caida: O.P2_B_lee_todos_los_publicos_s !== null && O.P2_texto_por_publicos_s !== null && O.P2_texto_desde_la_caida_s <= 10 && O.P2_pesado_a_publicos,
