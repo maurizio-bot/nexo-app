@@ -7,9 +7,10 @@ import kotlin.concurrent.thread
 import kotlin.test.*
 
 /**
- * F-153 (24-12, la app se quedaba en la pantalla de carga): dos cerrojos en orden contrario. NetBgHome.get toma el suyo y, al crear la escucha,
- * llama a SobreOculto.asegura; y SobreOculto.asegura, desde lo que llega por Bluetooth, leía el archivo DENTRO del suyo, y para leer
- * (NetBgHome.store) hace falta el de NetBgHome. Los dos se esperaban para siempre, y con ellos el hilo principal (NetBgHome.appTookOver).
+ * F-153 (24-12, un teléfono de verdad: la app se quedaba en la pantalla de carga hasta forzar la detención): dos cerrojos en orden contrario,
+ * los dos desde BleService.onStartCommand, en cada arranque sin ventana (también tras actualizar):
+ *  - hilo «nexo-netbg-sinapp»: NetBgHome.startWithoutApp toma el suyo → create → loadMuted → loadAck → SobreOculto.asegura (pide el de SobreOculto);
+ *  - hilo principal: BleSinApp.start → loadMuted → loadAck → asegura, que leía el archivo DENTRO del suyo, y leer (store) pedía el de NetBgHome.
  * NetBgHome necesita Android: aquí su cerrojo es [casa], tomado en los mismos dos puntos.
  */
 class SobreOcultoCerrojosTest {
@@ -22,10 +23,10 @@ class SobreOcultoCerrojosTest {
 
     @Test fun crearLaEscuchaMientrasLlegaAlgoNoSeQuedaParado() {
         val dentro = CountDownLatch(1); val tiene = CountDownLatch(1); val fin = CountDownLatch(2)
-        // lo que llega por Bluetooth: loadAck → asegura { store }
+        // el hilo principal: BleSinApp.start → loadAck → asegura { store }
         thread(isDaemon = true) { SobreOculto.asegura { dentro.countDown(); tiene.await(5, TimeUnit.SECONDS); store() }; fin.countDown() }
         assertTrue(dentro.await(5, TimeUnit.SECONDS))
-        // NetBgHome.get: su cerrojo y, dentro, create → loadMuted → loadAck → asegura { store }
+        // «nexo-netbg-sinapp»: el cerrojo de NetBgHome y, dentro, create → loadAck → asegura { store }
         thread(isDaemon = true) { synchronized(casa) { tiene.countDown(); SobreOculto.asegura { store() } }; fin.countDown() }
         assertTrue(fin.await(5, TimeUnit.SECONDS), "los dos hilos se esperan el uno al otro para siempre")
         assertEquals(setOf("nxaaaaaaaa"), SobreOculto.claves.keys.toSet()); assertEquals(setOf("nxbbbbbbbb"), SobreOculto.miembros.keys)
@@ -34,7 +35,7 @@ class SobreOcultoCerrojosTest {
     @Test fun nadieSigueSinTenerlas() { // varios a la vez en un proceso nuevo: al volver de asegura, todos las tienen ya
         repeat(50) {
             SobreOculto.olvida(); val b = CyclicBarrier(4); val sin = java.util.concurrent.atomic.AtomicInteger()
-            (1..4).map { thread { b.await(); SobreOculto.asegura { Thread.sleep(1); store() }; if ("nxaaaaaaaa" !in SobreOculto.claves || "nxbbbbbbbb" !in SobreOculto.miembros) sin.incrementAndGet() } }.forEach { it.join(5000) }
+            (1..4).map { thread { b.await(); SobreOculto.asegura { Thread.sleep(1); store() }; if (!SobreOculto.claves.containsKey("nxaaaaaaaa") || "nxbbbbbbbb" !in SobreOculto.miembros) sin.incrementAndGet() } }.forEach { it.join(5000) }
             assertEquals(0, sin.get())
         }
     }
@@ -52,6 +53,6 @@ class SobreOcultoCerrojosTest {
 
     @Test fun siNoSePuedeLeerSeVuelveAIntentar() {
         assertFails { SobreOculto.asegura { throw java.io.IOException("Keystore") } }
-        SobreOculto.asegura { guardado }; assertTrue("nxaaaaaaaa" in SobreOculto.claves)
+        SobreOculto.asegura { guardado }; assertTrue(SobreOculto.claves.containsKey("nxaaaaaaaa"))
     }
 }
