@@ -119,6 +119,26 @@ class BigTailTest {
         assertFailsWith<Exception> { BigReader.decrypt(dest, key, "p1", ByteArrayOutputStream()) }
     }
 
+    // F-7c (6): el SHA-256 de un archivo de hasta 1 GB tarda segundos: no se calcula con el candado de los h cogido (el h de OTRO archivo esperaba)
+    @Test fun f7c6_elShaSeCalculaSinElCandado() {
+        val dir = createTempDir(); val key = BigFile.key("57".repeat(32)); val data = Random.nextBytes(R + 9); val lock = Any()
+        fun entero(id: String): Pair<File, File> { val r = pasar(data, key, id, { null }, dir); return File(r.dest.path + ".part") to r.dest }
+        var con = 0; var sin = 0
+        val sha = { f: File -> if (Thread.holdsLock(lock)) con++ else sin++; BigFile.sha256Archivo(f) }
+        val (p1, d1) = entero("s1"); val h1 = BigFile.sha256Archivo(p1)
+        assertEquals(BigPipe.Pone.PUESTO, BigPipe.ponerFuera(lock, p1, d1, { h1 }, sha)); assertTrue(d1.exists()); assertFalse(p1.exists())
+        assertEquals(0, con); assertEquals(1, sin)
+        // h distinto: borrado, como antes
+        val (p2, d2) = entero("s2"); assertEquals(BigPipe.Pone.DISTINTO, BigPipe.ponerFuera(lock, p2, d2, { "11".repeat(32) }, sha)); assertFalse(p2.exists()); assertFalse(d2.exists())
+        // si mientras se calcula lo instala otro, no se toca nada
+        val (p3, d3) = entero("s3"); val h3 = BigFile.sha256Archivo(p3)
+        assertEquals(BigPipe.Pone.NADA, BigPipe.ponerFuera(lock, p3, d3, { h3 }) { f -> val s = BigFile.sha256Archivo(f); assertTrue(BigPipe.ponerH(p3, d3, h3)); s }); assertTrue(d3.exists())
+        // si mientras se calcula el .part es otro (otra corrida), el SHA viejo no vale: se calcula de nuevo
+        val (p4, d4) = entero("s4"); val bueno = p4.readBytes(); val h4 = BigFile.sha256Archivo(p4); var vez = 0
+        assertEquals(BigPipe.Pone.PUESTO, BigPipe.ponerFuera(lock, p4, d4, { h4 }) { f -> if (vez++ == 0) { f.writeBytes(ByteArray(5)); BigFile.sha256Archivo(f).also { f.writeBytes(bueno); f.setLastModified(1000L) } } else BigFile.sha256Archivo(f) })
+        assertEquals(2, vez); assertTrue(d4.exists())
+    }
+
     @Test fun hConocidoSeEntregaYHDistintoBorra() {
         val dir = createTempDir(); val key = BigFile.key("66".repeat(32)); val data = Random.nextBytes(R + 3)
         val mal = pasar(data, key, "p2", { "00".repeat(32) }, dir)
