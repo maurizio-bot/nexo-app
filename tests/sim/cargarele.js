@@ -156,7 +156,7 @@ const una = (h, op, msg) => new Promise((ok) => { const f = (m) => { if (m.op ==
   r.simulador_ahogado_ms = Math.max(...Object.values(r.tramos).flatMap((t) => t.reles.map((x) => x.ahogo_ms))); // > 2000: la medida ya no es de la app
   r.repetidos = enB.length - new Set(enB).size; r.faltan = sale.size - new Set(enB).size;
   r.resultado = r.todo_a_los_s !== null && !r.repetidos && !r.faltan && (!KB || r.archivos_todos_a_los_s !== null) ? 'OK' : 'FALLO';
-  console.log('CARGARELE ' + JSON.stringify(r));
+  console.log('CARGARELE ' + JSON.stringify(r)); if (process.env.CARGA_OUT) fs.writeFileSync(process.env.CARGA_OUT, JSON.stringify(r, null, 1)); // en verde ci.js no enseña las cifras
   if (r.resultado !== 'OK') fs.writeFileSync(path.join(__dirname, 'last_logs_cargarele.txt'), logs.join('\n'));
   acaba(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('CARGARELE ' + JSON.stringify({ prueba: 'cargarele', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });
