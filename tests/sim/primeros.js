@@ -215,7 +215,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   const enChat = dM.body.classList.contains('chat-view-active'); dM.body.classList.add('chat-view-active');
   ps.chat(); r.P13_sale = (await waitFor(() => /responder/.test(txt(M, 'nx-pista')), 6000)) === true;
   r.P13_top = $(M, 'nx-pista') ? $(M, 'nx-pista').style.top : null;
-  dM.body.classList.remove('chat-view-active'); await sleep(1000); r.P13_se_va = !$(M, 'nx-pista');
+  dM.body.classList.remove('chat-view-active'); await sleep(1000); const pq = $(M, 'nx-pista'); r.P13_queda = pq ? pq.getAttribute('data-pista') : ''; r.P13_se_va = r.P13_queda !== 'chat'; // en la lista puede salir ya la suya («quitar», pedida en P10)
   if (enChat) dM.body.classList.add('chat-view-active'); av.remove();
   r.P13_ok = r.P13_sale && r.P13_top === '158px' && r.P13_se_va;
 
