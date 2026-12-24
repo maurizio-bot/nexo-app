@@ -49,7 +49,7 @@ function _mudanza(yo) {
   }).then(function(ok) { if (ok !== false) hecho(); }).catch(function() {}); // sin poder leer o guardar: se reintenta en el próximo arranque
 }
 function _leeUltima(yo) {
-  return vaultLoadRecent(yo, 30).then(function(l) {
+  return vaultLoadRecent(yo, 30).then(function(l) { return l || vaultLoadMessages(yo); }).then(function(l) { // null = no hay cola guardada: el historial completo dice si de verdad está vacío
     var u = null;
     (l || []).forEach(function(m) { if (!m.hidden && (!u || (m.timestamp || 0) >= (u.timestamp || 0))) u = m; });
     if (u) _hay('1'); else if (Array.isArray(l) && !pendIsBad(yo)) _hay('0'); // sin poder leer no se da por vacío
