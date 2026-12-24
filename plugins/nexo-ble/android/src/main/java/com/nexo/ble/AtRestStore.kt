@@ -28,7 +28,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         /** Diag. nx126df3f4 (09-12, Honor 3248): archivos «nexo_» que el Kotlin lee y escribe DIRECTO (no por esta clase): van en claro.
          *  migrateAll() cifraba nexo_netbg_forapp.jsonl y NetForApp.drain(), que lo lee como texto, no hallaba líneas y lo BORRABA: el
          *  mensaje recibido con la app cerrada (✓✓ ya dada) se perdía. Es la lista que usa el plugin como `skip` (una sola, compartida). */
-        val NATIVE_PLAIN: Set<String> = setOf("nexo_native_log.txt", "nexo_netbg_forapp.jsonl", "nexo_bg_inbox.jsonl", "nexo_last_crash.txt")
+        val NATIVE_PLAIN: Set<String> = setOf("nexo_native_log.txt", "nexo_netbg_forapp.jsonl", "nexo_bg_inbox.jsonl", "nexo_bg_inbox_evid.jsonl", "nexo_last_crash.txt")
         /** Descifra el contenido de un archivo «NXE1» (lo pone el plugin con la clave del Keystore; null = sin clave ahora). */
         @Volatile var plainReader: ((ByteArray) -> ByteArray?)? = null
 

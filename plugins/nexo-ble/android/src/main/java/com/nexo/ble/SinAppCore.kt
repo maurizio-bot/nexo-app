@@ -49,6 +49,8 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         fun ackSign(from: String, fields: String): String?
         fun selloDesde(from: String): Long = 0L // SelloMarcas: desde cuándo pone el segundo sello
         fun log(level: String, msg: String)
+        /** F-91: algo que se ignora; si es de un bloqueado con evidencia, se guarda aparte (EvidCaja). */
+        fun evid(link: String, json: String) {}
         /** 3269: llegó un mensaje corto entero por ese enlace (para la bandeja de salida por Bluetooth: OutboxBle). true = el nativo ya
          *  lo reenvió para otro (puente 3315/3316): no es para este teléfono. */
         fun heard(link: String, json: String): Boolean = false
@@ -196,7 +198,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
             }
             BgInbox.Kind.RECEIPT -> sink.store(link, json)
             BgInbox.Kind.NOTIFY_ONLY -> if (!info.quiet) sink.notify(info, true)
-            BgInbox.Kind.IGNORE -> {}
+            BgInbox.Kind.IGNORE -> sink.evid(link, json) // F-91
         }
     }
 

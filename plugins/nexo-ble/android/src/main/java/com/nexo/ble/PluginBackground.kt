@@ -69,6 +69,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
     MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) }) // bloqueo (24-11): classify ignora lo de un bloqueado
     val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
     val trozo = TrozosBt.parece(json)
+    if (info.kind == BgInbox.Kind.IGNORE) (deviceId ?: lanNx?.let { "lan:$it" })?.let { evidLlega(it, json) } // F-91
     if (info.msgId.isEmpty() && !trozo) return
     if (!sealOk(json, info)) { remLog("WARN", "BG", "Mensaje que dice ser de ${info.from} sin su sello de pareja: sin aviso ni ✓✓"); return } // 2A (23-11)
     if (trozo) (deviceId ?: lanNx?.let { "lan:$it" })?.let { link -> // F-37 parte 2 y F-68: con la app congelada, guardado y confirmado sin ella
@@ -188,6 +189,7 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
     if (!sealOk(json, info)) { nlog()?.add("WARN", "BT_CERRADA", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return } // 2A (23-11)
     val lan = porLan(deviceId) // F-69: por Wi-Fi, las respuestas solo al mismo contacto de esa conexión
     val trozo = trozoCerrada(deviceId, json, info, sealGood(json, info) && lan?.equals(info.from, true) != false) // F-37: guardado y confirmado sin la app
+    if (info.kind == BgInbox.Kind.IGNORE) evidLlega(deviceId, json) // F-91
     if (trozo && info.kind == BgInbox.Kind.IGNORE) return
     // Ronda 2785 (#87): dejar constancia en el registro nativo (persiste con la app cerrada; sin contenido)
     nlog()?.add("INFO", "BT_CERRADA", "llega por ${if (lan != null) "Wi-Fi" else "Bluetooth"}: ${info.kind} de ${info.from.ifEmpty { "?" }}${if (info.msgId.isNotEmpty()) " (msgId ${info.msgId})" else ""}${if (info.call) " [llamada]" else ""}")
@@ -624,6 +626,7 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
         val b = if (call.data.has("blocked")) MutedChats.blockedFromApp(call.getArray("blocked")) else MutedChats.blocked()
         if (call.data.has("removed")) MutedChats.setRemoved(MutedChats.blockedFromApp(call.getArray("removed")), MutedChats.blockedFromApp(call.getArray("removedGrp"))) // F-90
         if (call.data.has("blockedPast")) MutedChats.setPast(MutedChats.pastFromApp(call.getArray("blockedPast")))
+        if (call.data.has("evid")) MutedChats.setEvid(MutedChats.blockedFromApp(call.getArray("evid"))) // F-91
         MutedChats.set(m, b)
         if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), m)
         var avisos = true // F-72; D-8: sin guardar, la app lo vuelve a dar

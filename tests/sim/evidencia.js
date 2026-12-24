@@ -176,6 +176,12 @@ const tiene = async (p, nx, t) => (await guardado(p, nx)).some((x) => String(x.t
   // ---------- E3 ----------
   radio.block(A.native, B.native); [A, B].forEach(vuelve); await waitFor(() => online(A) && online(B), 20000); await sleep(3000);
   sendText(B, 'escribe-red'); r.E3_red_s = await waitFor(() => tiene(A, idB, 'escribe-red'), 40000);
+  // lo que B puede escribir a mano: un tamaño y una hora imposibles no estropean lo guardado
+  B.win.bleInterface.sendChatMessage(idA, '{"type":"attachment","attachmentType":"file","payload":"big","meta":{"name":"raro.bin","size":1e999}}', 'x1raro').catch(() => {});
+  await A.win.__nexoEvid.prueba(idB, 'x2raro', 'escribe-hora rara', Date.now(), 1e20);
+  r.E3_raro_s = await waitFor(async () => (await guardado(A, idB)).some((x) => x.att && x.att.name === 'raro.bin'), 20000);
+  // otro que dice ser B, con otra clave: no se guarda
+  await A.win.__nexoEvid.prueba(idB, 'x3falso', 'escribe-falso', Date.now(), Date.now(), 'otraclave'); r.E3_falso = await tiene(A, idB, 'escribe-falso');
   // un archivo que B deja en los relés: A lo baja sin contestar
   const arch = Buffer.from('archivo de prueba '.repeat(200)), b64 = arch.toString('base64');
   click(B.win, B.win.document.querySelector('.attach-menu-item[data-type="file"]')); await sleep(200);
@@ -187,7 +193,7 @@ const tiene = async (p, nx, t) => (await guardado(p, nx)).some((x) => String(x.t
   sendText(B, 'escribe-red-cerrada'); await sleep(8000);
   A.native.load(); await boot(A, ls); r.E3_cerrada_s = await waitFor(() => tiene(A, idB, 'escribe-red-cerrada'), 60000);
   r.E3_callado = await callado('escribe-red', 'escribe-red-cerrada'); r.E3_avisos = A.native.notifLog.length - avisos0;
-  r.E3_ok = r.E3_archivo_s !== null && !!r.E3_archivo_st && !entregado(r.E3_archivo_st) && r.E3_red_s !== null && r.E3_cerrada_s !== null && r.E3_callado && r.E3_avisos === 0;
+  r.E3_ok = r.E3_raro_s !== null && !r.E3_falso && r.E3_archivo_s !== null && !!r.E3_archivo_st && !entregado(r.E3_archivo_st) && r.E3_red_s !== null && r.E3_cerrada_s !== null && r.E3_callado && r.E3_avisos === 0;
 
   // ---------- E4 ----------
   const doc = A.win.document, hoja = () => doc.getElementById('nexo-evid');
@@ -204,8 +210,13 @@ const tiene = async (p, nx, t) => (await guardado(p, nx)).some((x) => String(x.t
   const comprueba = async (h) => { if (!h) return ''; const d = new JSDOM(h, { runScripts: 'dangerously', url: 'https://x.test/', beforeParse: (w) => installWebCrypto(w) }); await sleep(1500); const e = d.window.document.getElementById('res'); const s = e && e.getAttribute('data-r'); d.window.close(); return s; };
   r.E5_bien = await comprueba(html); r.E5_datos = /escribe-corto/.test(html) && html.indexOf(b64) > 0 && html.toLowerCase().indexOf(idB) >= 0;
   r.E5_tocado = await comprueba(html.replace(/escribe-corto/g, 'escribe-cortO')); r.E5_sin_red = !/https?:\/\/|src=/.test(html.replace(/http:\/\/www\.w3\.org[^"']*/g, ''));
+  const edita = (h, fn) => h.replace(/(id="datos">)([\s\S]*?)(<\/script>)/, (m, a, d, c) => { const o = JSON.parse(d); fn(o); return a + JSON.stringify(o).replace(/</g, '\\u003c') + c; });
+  r.E5_igual = await comprueba(edita(html, () => {})); // editarlo sin cambiar nada sigue bien
+  r.E5_foto_cambiada = await comprueba(edita(html, (o) => { const i = o.list.findIndex((x) => x.att && x.att.f); delete o.list[i].att.f; o.att[i] = 'QUFBQQ=='; }));
+  r.E5_cortado = await comprueba(edita(html, (o) => { o.list.pop(); o.fin.n--; o.fin.u = o.list[o.list.length - 1].h; }));
+  r.E5_raros = html.indexOf('raro.bin') > 0;
   r.E5_adjunto_tocado = await comprueba(html.replace(b64, b64.slice(0, 40) + 'AAAA' + b64.slice(44)));
-  r.E5_ok = r.E5_adjunto_tocado === 'mal' && r.E5_bien === 'ok' && r.E5_tocado === 'mal' && r.E5_datos && r.E5_sin_red;
+  r.E5_ok = r.E5_igual === 'ok' && r.E5_foto_cambiada === 'mal' && r.E5_cortado === 'mal' && r.E5_raros && r.E5_adjunto_tocado === 'mal' && r.E5_bien === 'ok' && r.E5_tocado === 'mal' && r.E5_datos && r.E5_sin_red;
 
   // ---------- E6 ----------
   r.E6_ls = Object.keys(A.win.localStorage).filter((k) => /escribe-/.test(A.win.localStorage.getItem(k)) || /evid/i.test(k));
@@ -216,7 +227,7 @@ const tiene = async (p, nx, t) => (await guardado(p, nx)).some((x) => String(x.t
   A.win.__nexoBlock.set(idB, false); await sleep(500);
   r.E7_sigue = (await guardado(A, idB)).length > 0; r.E7_apagada = !!A.win.__nexoEvid && !A.win.__nexoEvid.on(idB);
   await ver(); A.win.confirm = () => true; click(A.win, hoja() && hoja().querySelector('#nx-evid-del')); await sleep(1500);
-  r.E7_archivos = Array.from(A.native.files.entries()).filter(([k, v]) => /evid/.test(k) && /escribe-|"list":\[\{/.test(String(v))).map(([k]) => k);
+  r.E7_archivos = Array.from(A.native.files.entries()).filter(([k, v]) => /^nexo_evida?_/.test(k)).map(([k]) => k);
   r.E7_ok = r.E7_sigue && r.E7_apagada && (await guardado(A, idB)).length === 0 && !r.E7_archivos.length;
 
   const ok = ['E0', 'E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7'].every((k) => r[k + '_ok']);

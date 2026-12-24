@@ -118,6 +118,7 @@ object AtRestKey {
         try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(V2_ALIAS) } catch (e: Throwable) { } // S5: cuenta nueva = sin marca
         // S4: cuenta nueva = sin v3, sin ancla y sin manifiesto (los archivos de la cuenta ya se borraron con AccountMove.wipe)
         try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(V3_ALIAS) } catch (e: Throwable) { }
+        try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(EVID_ALIAS) } catch (e: Throwable) { } // F-91
         try { soltar { true } } catch (e: Throwable) { }
         AtRestStore.borrarApartados(ctx.filesDir) // frío 2 (h6): lo apartado es de la cuenta borrada
         for (n in listOf(AtRestManifiesto.NOMBRE, AtRestManifiesto.BAK)) try { java.io.File(ctx.filesDir, n).delete() } catch (e: Throwable) { }
