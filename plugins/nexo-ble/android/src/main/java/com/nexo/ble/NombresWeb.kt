@@ -45,12 +45,14 @@ object NombresWeb {
         "wp" to """^nexo_wp_[cos]_[A-Za-z0-9_-]{1,80}\.json$""",
         "gavb" to """^nexo_gavb_gr[0-9a-z]{8}\.json$""",
         "grpav" to """^nexo_grpav_gr[0-9a-z]{8}\.json$""",
-        "grpw" to """^nexo_grpw_[0-9A-Za-z_.-]{0,80}\.json$"""
+        "grpw" to """^nexo_grpw_[0-9A-Za-z_.-]{0,80}\.json$""",
+        "evid" to """^nexo_evid(_nx[0-9a-z]{8})?(\.roto\.[0-9]{1,16})?\.json$""",
+        "evida" to """^nexo_evida_nx[0-9a-z]{8}_[0-9a-f]{16}\.b64$"""
     )
     private val TABLA_RE: List<Regex> = TABLA.map { Regex(it.second) }
 
     /** Archivos y carpetas que solo toca el código nativo; ganan sobre la tabla (p. ej. nexo_netbg_cfg.json encaja en la regex de fijos). */
-    val NATIVO_EXACTOS: Set<String> = setOf("nexo_native_log.txt", "nexo_netbg_forapp.jsonl", "nexo_bg_inbox.jsonl", "nexo_last_crash.txt", "nexo_tor_key.json", "nexo_nxid_mac_map.json", "nexo_ble_sinapp.json", "nexo_big", "nexo_netbg_chunks")
+    val NATIVO_EXACTOS: Set<String> = setOf("nexo_native_log.txt", "nexo_netbg_forapp.jsonl", "nexo_bg_inbox.jsonl", "nexo_bg_inbox_evid.jsonl", "nexo_last_crash.txt", "nexo_tor_key.json", "nexo_nxid_mac_map.json", "nexo_ble_sinapp.json", "nexo_big", "nexo_netbg_chunks")
     val NATIVO_PREFIJOS: List<String> = listOf("nexo_netbg_", "nexo_big/", "nexo_netbg_chunks/")
 
     private fun listaNegra(n: String): Boolean {

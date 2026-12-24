@@ -20,7 +20,7 @@ class NetBgMiembroTest {
     private val kraw = ByteArray(32) { (it * 5 + 2).toByte() }
     private val de = "nxaaaaaaaa"; private val yo = "nxbbbbbbbb"
 
-    private fun corre(gm: Boolean): Triple<List<String>, Int, Int> {
+    private fun corre(gm: Boolean, id1: String = "privado1"): Triple<List<String>, Int, Int> {
         val p = ProcessBuilder(listOf("node", File("netbg_helper.mjs").absoluteFile.path, "relay")).start()
         val lines = CopyOnWriteArrayList<String>(); val avisos = CopyOnWriteArrayList<String>()
         val rd = BufferedReader(InputStreamReader(p.inputStream)); val url = rd.readLine().removePrefix("URL ").trim(); val w = p.outputStream.bufferedWriter()
@@ -33,7 +33,7 @@ class NetBgMiembroTest {
             bg.configure(yo, listOf(url), System.currentTimeMillis() - 60000, listOf(NetBg.Contact(de, "Ana", kraw, gm = gm)))
             bg.start()
             manda(JSONObject().put("t", System.currentTimeMillis()).put("w", 1).put("h", 1))
-            manda(chat("privado1"))
+            manda(chat(id1))
             manda(chat("cs0123456789ab", ",\"cl\":1").put("cl", 1))
             manda(chat("gm123abc_bbbbbbbb", ",\"gr\":\"gr12345678\""))
             val t0 = System.currentTimeMillis()
@@ -58,6 +58,17 @@ class NetBgMiembroTest {
         val (avisos, salio, _) = corre(false)
         assertTrue(avisos.any { it.startsWith("privado1") } && avisos.any { it.contains("|llamada") } && avisos.any { it.startsWith("gm123abc") }, "avisos: $avisos")
         assertTrue(salio >= 2, "saludo y ✓✓ de siempre: $salio")
+    }
+    // F-90: lo que un contacto escribió mientras lo tuve bloqueado: ni avisa ni se confirma si llega después
+    @Test fun loDeMientrasEstuvoBloqueadoNiAvisaNiSeConfirma() {
+        val t = System.currentTimeMillis(); val id = "msg${t - 60_000}abc"
+        val (_, conTodo, _) = corre(false, id)
+        try {
+            com.nexo.ble.MutedChats.setPast(mapOf(de to longArrayOf(t - 120_000, t - 20_000)))
+            val (avisos, salio, _) = corre(false, id)
+            assertTrue(avisos.none { it.startsWith(id) } && avisos.any { it.startsWith("gm123abc") }, "avisos: $avisos")
+            assertEquals(conTodo - 1, salio, "su ✓✓ no sale; lo demás, igual")
+        } finally { com.nexo.ble.MutedChats.clear() }
     }
     // Un miembro que no es contacto pide agregarme: avisa, como la solicitud de cualquiera (y la de un contacto, no)
     private fun avisaSolicitud(gm: Boolean): Boolean {

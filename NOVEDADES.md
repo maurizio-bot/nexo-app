@@ -14,6 +14,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+<<<<<<< HEAD
 - Cuando un contacto cercano cierra la app y vuelve, tu teléfono insiste hasta oírlo si el Bluetooth estaba ocupado. Antes podía cortarse esa conexión.
 </es-419>
 <it-IT>
@@ -27,13 +28,41 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 </pt-BR>
 <fr-FR>
 - Quand un contact proche ferme l'appli et revient, votre téléphone insiste jusqu'à l'entendre si le Bluetooth était occupé. Avant, cette connexion pouvait se couper.
+=======
+- Al bloquear a alguien, lo que le tenías pendiente deja de salir y lo que te escriba no llega. No se le avisa. Al desbloquearlo, lo tuyo sale solo.
+- En los grupos que comparten todo sigue igual.
+- Al bloquear puedes activar «Guardar como evidencia»: lo que te mande se guarda aparte en tu teléfono, sin avisarte. Para verlo se pide tu huella, cara o PIN, y puedes exportarlo o borrarlo.
+</es-419>
+<it-IT>
+- Quando blocchi qualcuno, ciò che avevi in attesa per lui non parte più e ciò che ti scrive non arriva. Non viene avvisato. Quando lo sblocchi, i tuoi messaggi partono da soli.
+- Nei gruppi in comune tutto resta uguale.
+- Quando blocchi puoi attivare «Conserva come prova»: ciò che ti manda resta a parte sul tuo telefono, senza avvisarti. Per vederlo servono impronta, volto o PIN; puoi esportarlo o eliminarlo.
+</it-IT>
+<en-US>
+- When you block someone, what you had waiting for them stops going out and what they write does not arrive. They are not notified. When you unblock them, yours goes out on its own.
+- In the groups you share everything stays the same.
+- When blocking you can turn on “Keep as evidence”: what they send is stored separately on your phone, without alerting you. Viewing it asks for your fingerprint, face or PIN, and you can export or delete it.
+</en-US>
+<pt-BR>
+- Ao bloquear alguém, o que estava pendente para essa pessoa deixa de sair e o que ela escrever não chega. Ela não é avisada. Ao desbloquear, o seu sai sozinho.
+- Nos grupos em comum tudo continua igual.
+- Ao bloquear você pode ativar «Guardar como prova»: o que ela mandar fica à parte no seu telefone, sem avisar você. Para ver, é pedida sua digital, rosto ou PIN, e você pode exportar ou apagar.
+</pt-BR>
+<fr-FR>
+- Quand tu bloques quelqu'un, ce qui l'attendait ne part plus et ce qu'il t'écrit n'arrive pas. Il n'est pas prévenu. Quand tu le débloques, tes messages partent seuls.
+- Dans vos groupes en commun tout reste pareil.
+- En bloquant, tu peux activer « Conserver comme preuve » : ce qu'il envoie est gardé à part sur ton téléphone, sans t'alerter. Pour le voir : empreinte, visage ou PIN ; tu peux l'exporter ou l'effacer.
+>>>>>>> origin/rev/a2cbc8e
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
 ### APK 3755 (23-12-2026)
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/rev/a2cbc8e
 - En la lista de chats, cuando lo último es un contacto compartido dice «👤 Contacto». Antes se veía una línea de código.
 
 ### APK 3754 (23-12-2026)
