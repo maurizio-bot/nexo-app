@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "Die Datei wird in Downloads gespeichert und ist nicht verschlüsselt: Jeder, der sie öffnet, kann sie lesen. Exportieren?",
   evid_export_fail: "Export nicht möglich.",
   evid_exported: "In Downloads/Nexbeat gespeichert.",
+  lat_t: "Peitsche", // D-9: látigo
+  lat_txt: "🐙 Peitschenhieb!",
+  lat_uno: "Die Peitsche geht nur zu zweit (öffne den Chat eines Kontakts)",
+  lat_min: "Das reicht erst mal: Versuch es in {n} Min. wieder",
+  lat_seg: "Warte {n} s bis zum nächsten Hieb",
+  lat_off: "Peitsche: ohne Wackeln und Ton",
+  lat_on: "Peitsche: wieder spüren",
   evid_cmp: "Er muss mit dem in der App angezeigten übereinstimmen.",
   evid_lost: "Eine Nachricht kam an, die nicht gespeichert werden konnte.",
   wt_yo_t: "Dein WLAN ist aus",

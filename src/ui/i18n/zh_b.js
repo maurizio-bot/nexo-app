@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "文件会保存到“下载”，且未加密：任何打开它的人都能阅读。要导出吗？",
   evid_export_fail: "无法导出。",
   evid_exported: "已保存到 下载/Nexbeat。",
+  lat_t: "鞭子", // D-9: látigo
+  lat_txt: "🐙 啪！",
+  lat_uno: "鞭子只能两个人玩（请打开某位联系人的聊天）",
+  lat_min: "先到这儿：{n} 分钟后再试",
+  lat_seg: "请等 {n} 秒再来一下",
+  lat_off: "鞭子：无晃动无声音",
+  lat_on: "鞭子：重新感受",
   evid_cmp: "应与应用中显示的一致。",
   evid_lost: "收到一条无法保存的消息。",
   wt_yo_t: "你的 Wi-Fi 已关闭",

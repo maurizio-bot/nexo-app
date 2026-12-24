@@ -1,5 +1,6 @@
 import { loadRemoved } from './ui/eliminados.js'; // F-90
 import { initSinSello } from './ui/sello_oculto.js';
+import { latigoLlega, installLatigo } from './ui/latigo.js'; // D-9
 import { rxClave } from './core/id_autor.js';
 import { rxMarca, rxTrasGuardar } from './ui/rx_disco.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
@@ -270,6 +271,7 @@ function _handleIncomingMessage(msg) {
     // archivos, que no pasan por ble_messages): si el otro lo reenvía con esta app cerrada, no sale «Mensaje nuevo»
     if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId, senderUUID); } catch (e) {} }
     _renderMessage(msg);
+    latigoLlega(senderUUID, msg); // D-9
     if (window.NEXO.app && typeof window.NEXO.app.onMessage === 'function') {
       try { window.NEXO.app.onMessage(msg); } catch (omErr) {}
     }
@@ -425,6 +427,7 @@ async function initializeNexoApp() {
   arranquePaso('permisos');
   try {
     await initVault(); arranquePaso('contactos');
+    installLatigo(); // D-9
     loadRemoved(); // F-90: a quién eliminé (también para la parte nativa)
     initSinSello();
     NEXO_CONFIG.assert(typeof NexoApp === 'function', 'NexoApp debe ser una clase valida');

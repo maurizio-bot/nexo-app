@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "ファイルはダウンロードに保存され、暗号化されません。開いた人は誰でも読めます。書き出しますか？",
   evid_export_fail: "書き出せませんでした。",
   evid_exported: "ダウンロード/Nexbeat に保存しました。",
+  lat_t: "ムチ", // D-9: látigo
+  lat_txt: "🐙 ピシッ！",
+  lat_uno: "ムチは2人用です（連絡先のチャットを開いてください）",
+  lat_min: "もう十分です：{n}分後にどうぞ",
+  lat_seg: "次まで{n}秒お待ちください",
+  lat_off: "ムチ：揺れと音なし",
+  lat_on: "ムチ：また感じる",
   evid_cmp: "アプリに表示されるものと同じはずです。",
   evid_lost: "保存できなかったメッセージが届きました。",
   wt_yo_t: "Wi-Fi がオフです",

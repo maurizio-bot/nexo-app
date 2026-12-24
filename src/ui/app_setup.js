@@ -27,6 +27,7 @@ import { openChatSearch } from './search_ui.js';
 import { getPermissionShim } from '../core/NexoPermissionShim.js';
 import { markBtSkipped } from './add_empty.js'; // 04-12: «Seguir sin Bluetooth» deja rastro (aviso en Agregar)
 import { rem } from './rem.js';
+import { daLatigo } from './latigo.js'; // D-9
 import { vaultFindContactByNexoId, vaultSaveContact } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
 
@@ -102,6 +103,7 @@ export function _bindAttachmentHandlers() {
       else if (type === 'contact') _handleShareContacts();
       else if (type === 'sticker') { _closeAttachMenu(); var _scid = _getCurrentContactId(); openStickerPicker(_scid, _sendStickerTo, function() { openStickerEditor(_scid, _sendStickerTo); }); }
       else if (type === 'ttt') { _closeAttachMenu(); openTttForContact(_getCurrentContactId()); } // compat: por si quedó algún item viejo
+      else if (type === 'latigo') { _closeAttachMenu(); daLatigo(_getCurrentContactId()); } // D-9
       else if (type === 'games') { _closeAttachMenu(); openGamePicker(_getCurrentContactId()); } // salón de juegos (game_menu.js)
       else if (type === 'search') { _closeAttachMenu(); openChatSearch(); } // #dueño 05-11: la lupa se mudó acá (antes en la cabecera)
     });

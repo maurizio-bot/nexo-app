@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "Tệp được lưu trong Tải xuống và không được mã hóa: ai mở cũng đọc được. Xuất?",
   evid_export_fail: "Không thể xuất.",
   evid_exported: "Đã lưu trong Tải xuống/Nexbeat.",
+  lat_t: "Roi", // D-9: látigo
+  lat_txt: "🐙 Vút!",
+  lat_uno: "Roi chỉ dành cho hai người (mở đoạn chat của một liên hệ)",
+  lat_min: "Tạm đủ rồi: thử lại sau {n} phút",
+  lat_seg: "Đợi {n} giây cho lần tiếp theo",
+  lat_off: "Roi: không rung lắc, không âm thanh",
+  lat_on: "Roi: cảm nhận lại",
   evid_cmp: "Phải giống với khóa hiển thị trong ứng dụng.",
   evid_lost: "Có một tin nhắn đến nhưng không lưu được.",
   wt_yo_t: "Wi-Fi của bạn đang tắt",

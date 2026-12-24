@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "Le fichier est enregistré dans Téléchargements et n’est pas chiffré : toute personne qui l’ouvre pourra le lire. Exporter ?",
   evid_export_fail: "Exportation impossible.",
   evid_exported: "Enregistré dans Téléchargements/Nexbeat.",
+  lat_t: "Fouet", // D-9: látigo
+  lat_txt: "🐙 Coup de fouet !",
+  lat_uno: "Le fouet se joue à deux (ouvrez la discussion d'un contact)",
+  lat_min: "Ça suffit pour l'instant : réessayez dans {n} min",
+  lat_seg: "Attendez {n} s avant le prochain",
+  lat_off: "Fouet : ni secousse ni son",
+  lat_on: "Fouet : le ressentir à nouveau",
   evid_cmp: "Elle doit être identique à celle affichée dans l’application.",
   evid_lost: "Un message est arrivé mais n’a pas pu être conservé.",
   wt_yo_t: "Votre Wi-Fi est désactivé",

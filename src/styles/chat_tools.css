@@ -225,3 +225,7 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
 #nx-wifi-card .no { align-self: start; width: 40px; height: 40px; margin: -6px 0 0; border: none; background: transparent; color: var(--nx-muted); font-size: 22px; line-height: 1; cursor: pointer; }
 #nx-wifi-card .si { grid-column: 1 / -1; margin: 8px 6px 0 0; min-height: 44px; padding: 10px 14px; border: none; border-radius: 14px; background: var(--nx-grad); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 #nx-wifi-card .si:disabled { opacity: 0.55; cursor: default; }
+/* D-9: látigo (latigo.js): la conversación se sacude una vez */
+@keyframes nx-latigo { 0%, 100% { transform: none; } 12% { transform: translateX(-14px) rotate(-1.2deg); } 26% { transform: translateX(12px) rotate(1deg); } 42% { transform: translateX(-9px) rotate(-.7deg); } 58% { transform: translateX(6px) rotate(.4deg); } 76% { transform: translateX(-3px); } }
+#messages-container.nx-latigo { animation: nx-latigo .8s cubic-bezier(.3, .6, .4, 1) 1; }
+@media (prefers-reduced-motion: reduce) { #messages-container.nx-latigo { animation: none; } }
