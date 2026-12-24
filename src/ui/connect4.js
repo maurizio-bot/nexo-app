@@ -189,6 +189,7 @@ function _renderOverlay(g) {
   for (var i = 0; i < cells.length; i++) {
     var v = g.board[i];
     cells[i].className = 'c4-cell' + (v ? ' c4-' + v.toLowerCase() : '');
+    cells[i].setAttribute('aria-label', t('game_c4_col', 'Columna {n}').replace('{n}', (i % COLS) + 1) + (v ? ' ' + (v === 'R' ? '🔴' : '🟡') : ''));
     // Habilitada solo si: me toca, el juego sigue, y la columna NO está llena.
     var col = i % COLS;
     cells[i].disabled = !myTurn || _lowestEmpty(g.board, col) < 0;

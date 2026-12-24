@@ -953,4 +953,11 @@ export default {
   kb_priv_sub: "Klavyenizden Nexbeat'te yazdıklarınızdan öğrenmemesini ister. Buna uyup uymayacağına her klavye kendi karar verir.",
   add_scan: "Ara", // el botón de «Cerca de ti»
   add_scan_stop: "Durdur",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Sol",
+  game_k_gir: "Döndür",
+  game_k_der: "Sağ",
+  game_k_baj: "Aşağı",
+  game_k_sol: "Bırak",
+  game_c4_col: "Sütun {n}",
 };

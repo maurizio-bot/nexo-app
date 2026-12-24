@@ -18,30 +18,35 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Dos juegos en vivo para jugar con un contacto: tenis y un laberinto bajo el mar.
 - Reto de hoy en Tetris: las mismas piezas para todos.
 - Récords en los juegos: las mejores marcas tuyas y de tus contactos.
+- Botones más fáciles de tocar en toda la app, y con nombre para el lector de pantalla.
 </es-419>
 <it-IT>
 - Frusta: un tentacolo scuote la conversazione dell'altro. È nella barra di scrittura; si può disattivare in ogni chat.
 - Due giochi dal vivo con un contatto: tennis e un labirinto sotto il mare.
 - Sfida di oggi in Tetris: gli stessi pezzi per tutti.
 - Record nei giochi: i migliori punteggi tuoi e dei tuoi contatti.
+- Pulsanti più facili da toccare in tutta l'app, con nome per il lettore di schermo.
 </it-IT>
 <en-US>
 - Whip: a tentacle shakes the other person's chat. It's in the typing bar; can be turned off in each chat.
 - Two live games to play with a contact: tennis and an undersea maze.
 - Today's challenge in Tetris: the same pieces for everyone.
 - Game records: your best scores and your contacts'.
+- Buttons are easier to tap across the app, and named for screen readers.
 </en-US>
 <pt-BR>
 - Chicote: um tentáculo sacode a conversa da outra pessoa. Fica na barra de escrever; dá para desligar em cada conversa.
 - Dois jogos ao vivo com um contato: tênis e um labirinto no fundo do mar.
 - Desafio de hoje no Tetris: as mesmas peças para todos.
 - Recordes nos jogos: suas melhores marcas e as dos seus contatos.
+- Botões mais fáceis de tocar em todo o app, e com nome para o leitor de tela.
 </pt-BR>
 <fr-FR>
 - Fouet : un tentacule secoue la discussion de l'autre. Dans la barre de saisie ; désactivable par discussion.
 - Deux jeux en direct avec un contact : tennis et un labyrinthe sous la mer.
 - Défi du jour dans Tetris : les mêmes pièces pour tous.
 - Records des jeux : vos meilleurs scores et ceux de vos contacts.
+- Boutons plus faciles à toucher dans toute l'app, nommés pour le lecteur d'écran.
 </fr-FR>
 <!-- /APK -->
 

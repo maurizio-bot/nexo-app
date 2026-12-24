@@ -24,7 +24,7 @@
 import { _normId } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { _contactName, _getCurrentContactId } from './chat_format.js';
-import { _showInfoToast } from './ui_bits.js';
+import { _showInfoToast, _altoLibre } from './ui_bits.js';
 import { recordGameResult, recordOppScore, recordMyScore } from './game_stats.js';
 import { t } from './i18n.js';
 // Núcleo PURO reutilizado del modo solo (exportado desde tetris.js sin tocar el solo):
@@ -200,16 +200,16 @@ function _openOverlay(gid) {
   var boardWrap = document.createElement('div'); boardWrap.className = 'tetris-board-wrap';
   var canvas = document.createElement('canvas'); canvas.className = 'tetris-canvas'; boardWrap.appendChild(canvas);
   var pad = document.createElement('div'); pad.className = 'tetris-pad';
-  function mkBtn(label, cls, fn) {
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'tetris-btn ' + cls; b.textContent = label;
+  function mkBtn(label, cls, voz, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'tetris-btn ' + cls; b.textContent = label; b.setAttribute('aria-label', voz);
     b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var gg = games[openGid]; if (!gg || gg.over) return; _afterPlay(gg, fn.bind(null, gg)); });
     return b;
   }
-  pad.appendChild(mkBtn('◀', 'tl', function (gg) { tryMove(gg.G, -1, 0); }));
-  pad.appendChild(mkBtn('⟳', 'tr', function (gg) { tryRotate(gg.G); }));
-  pad.appendChild(mkBtn('▶', 'tl', function (gg) { tryMove(gg.G, 1, 0); }));
-  pad.appendChild(mkBtn('⬇', 'td', function (gg) { softDrop(gg.G); }));
-  pad.appendChild(mkBtn('⤓', 'thd', function (gg) { hardDrop(gg.G); }));
+  pad.appendChild(mkBtn('◀', 'tl', t('game_k_izq', 'Izquierda'), function (gg) { tryMove(gg.G, -1, 0); }));
+  pad.appendChild(mkBtn('⟳', 'tr', t('game_k_gir', 'Girar'), function (gg) { tryRotate(gg.G); }));
+  pad.appendChild(mkBtn('▶', 'tl', t('game_k_der', 'Derecha'), function (gg) { tryMove(gg.G, 1, 0); }));
+  pad.appendChild(mkBtn('⬇', 'td', t('game_k_baj', 'Bajar'), function (gg) { softDrop(gg.G); }));
+  pad.appendChild(mkBtn('⤓', 'thd', t('game_k_sol', 'Soltar'), function (gg) { hardDrop(gg.G); }));
   var foot = document.createElement('div'); foot.className = 'tetris-foot';
   var again = document.createElement('button'); again.type = 'button'; again.className = 'tetris-again'; again.style.display = 'none'; again.textContent = t('chat_ttt_new_game', 'Nueva partida');
   again.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var opp = g.opp; _closeOverlay(); _startFresh(opp); });
@@ -237,10 +237,10 @@ function _openOverlay(gid) {
 function _sizeCanvas(canvas) {
   var wrap = canvas.parentNode; if (!wrap) return;
   var vw = (typeof window !== 'undefined' && window.innerWidth) || 360;
-  var vh = (typeof window !== 'undefined' && window.innerHeight) || 720;
+  var vh = _altoLibre();
   var wrapW = wrap.clientWidth || 0;
   var availW = wrapW > 40 ? wrapW : Math.min(vw - 28, 460);
-  var availH = Math.max(260, vh - 230);     // un poco más de cromo (línea de estado del rival)
+  var availH = Math.max(260, vh - 234);     // un poco más de cromo (línea de estado del rival)
   var cell = Math.max(14, Math.floor(Math.min(availW / COLS, availH / ROWS)));
   var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
   canvas.width = cell * COLS * dpr; canvas.height = cell * ROWS * dpr;

@@ -952,4 +952,11 @@ export default {
   kb_priv_sub: "Asks your keyboard not to learn from what you type in Nexbeat. Each keyboard decides whether to respect it.",
   add_scan: "Search", // el botón de «Cerca de ti»
   add_scan_stop: "Stop",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Left",
+  game_k_gir: "Rotate",
+  game_k_der: "Right",
+  game_k_baj: "Down",
+  game_k_sol: "Drop",
+  game_c4_col: "Column {n}",
 };

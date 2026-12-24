@@ -101,7 +101,7 @@ const P = [
   ['estados', '#estados-screen', 'lista', async () => { window.NEXO_addMyStatus('hola'); await z(400); window.__nexoEstadosOpen(window.yo); await z(800); }, () => window.__nexoEstadosBack()],
   ['estados: crear', '#estado-overlay', 'lista', () => window.NEXO_composeStatus(), () => window.__nexoHandleBack()],
   ['estados: los míos', '#estado-mios', 'lista', () => window.NEXO_openMyStatuses(), () => window.__nexoHandleBack()],
-  ['estados: quién los ve', '#estado-priv', 'lista', async () => { window.NEXO_openMyStatuses(); await z(400); c('#estado-privacidad'); await z(300); }, () => fuera('#estado-priv', '#estado-mios')],
+  ['estados: quién los ve', '#estado-priv', 'lista', async () => { window.NEXO_openMyStatuses(); await z(400); c('#estado-privacidad'); await z(300); }, () => fuera('#estado-priv', '#estado-overlay')],
   ['cámara', '#camera-preview-overlay', 'chat', async () => { at('camera'); await z(1500); }, () => {}],
   ['cámara: revisar', '#cam-review', 'chat', async () => { at('camera'); await z(1500); c('#camera-btn-capture'); await z(1200); }, () => c('#camera-btn-close')],
   ['visor de fotos', '#fullscreen-media-overlay', 'lista', () => { const k = document.createElement('canvas'); k.width = 300; k.height = 200; k.getContext('2d').fillRect(0, 0, 300, 200); window.__nexoOpenMedia(k.toDataURL('image/jpeg'), 'image'); }, () => window.__nexoCloseMedia()],
@@ -161,7 +161,7 @@ const P = [
       q = await ev((s) => window.__bt(s), sel);
     } catch (e) { err = String(e && e.message).split('\n')[0].slice(0, 160); }
     // (sin botones a la vista vale: hay hojas que se cierran con «atrás»)
-    if (!q || q.falta) { r.sin_abrir.push(nombre + (err ? ': ' + err : '')); lista.push('— ' + nombre + ': NO SE ABRE ' + err); }
+    if (!q || q.falta) { r.sin_abrir.push(nombre + (err ? ': ' + err : '')); lista.push('— ' + nombre + (q && q.tapada ? ': TAPADA por otra ' : ': NO SE ABRE ') + err); }
     else {
       r.pantallas++; r.vistos += q.n; lista.push('— ' + nombre + ': ' + q.n + ' botones, ' + q.mal.length + ' con algo');
       q.mal.forEach((m) => { lista.push('   ' + m.b + ' → ' + m.f.join(' · ')); r.mal.push(nombre + ' | ' + m.b + ' | ' + m.f.join(' · ')); m.f.forEach((x) => { const k = x.replace(/ (<|\(|de ).*$/, ''); r.fallos[k] = (r.fallos[k] || 0) + 1; }); });

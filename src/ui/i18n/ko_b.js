@@ -953,4 +953,11 @@ export default {
   kb_priv_sub: "Nexbeat에서 입력한 내용을 학습하지 말라고 키보드에 요청해요. 따를지는 키보드마다 달라요.",
   add_scan: "찾기", // el botón de «Cerca de ti»
   add_scan_stop: "중지",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "왼쪽",
+  game_k_gir: "회전",
+  game_k_der: "오른쪽",
+  game_k_baj: "아래",
+  game_k_sol: "떨어뜨리기",
+  game_c4_col: "{n}열",
 };

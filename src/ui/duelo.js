@@ -12,7 +12,7 @@
 import { _normId } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { _contactName, _getCurrentContactId } from './chat_format.js';
-import { _showInfoToast } from './ui_bits.js';
+import { _showInfoToast, _altoLibre } from './ui_bits.js';
 import { recordGameResult } from './game_stats.js';
 import { isMuted } from './chat_mute.js';
 import { vaultDeleteMessage, vaultFindContactByNexoId } from '../vault/vault_manager.js';
@@ -175,7 +175,7 @@ export function cierraDuelo() {
 }
 /** Un lienzo que llena el ancho del panel. fn(ctx, w, h) dibuja; devuelve { lienzo, pinta }. */
 export function lienzo(campo, prop, fn) {
-  var c = _el('canvas', 'tetris-canvas'), vw = window.innerWidth || 360, vh = window.innerHeight || 720, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var c = _el('canvas', 'tetris-canvas'), vw = window.innerWidth || 360, vh = _altoLibre(), dpr = Math.min(window.devicePixelRatio || 1, 2);
   var w = Math.min(campo.clientWidth > 40 ? campo.clientWidth : vw - 28, 460), h = Math.min(w * prop, Math.max(240, vh - 210)); w = Math.floor(h / prop); h = Math.floor(h);
   c.width = w * dpr; c.height = h * dpr; c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.touchAction = 'none';
   campo.appendChild(c);

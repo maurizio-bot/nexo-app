@@ -9,7 +9,7 @@
  * La LÓGICA (rejilla, piezas, rotación, líneas, game over) está desacoplada del CANVAS y de los temporizadores, para
  * poder probarla en el simulador (jsdom no dibuja canvas) con los ganchos __nexoTetris* de forma determinista (semilla).
  */
-import { _showInfoToast } from './ui_bits.js';
+import { _showInfoToast, _altoLibre } from './ui_bits.js';
 import { t } from './i18n.js';
 
 var COLS = 10, ROWS = 20;
@@ -235,17 +235,17 @@ function _openTetrisWith(G0, paused) {
   var canvas = document.createElement('canvas'); canvas.className = 'tetris-canvas'; boardWrap.appendChild(canvas);
   // Controles
   var pad = document.createElement('div'); pad.className = 'tetris-pad';
-  function mkBtn(label, cls, fn) {
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'tetris-btn ' + cls; b.textContent = label;
+  function mkBtn(label, cls, voz, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'tetris-btn ' + cls; b.textContent = label; b.setAttribute('aria-label', voz);
     var act = function(e) { e.preventDefault(); e.stopPropagation(); G = openG || G; if (G.over || _paused) return; fn(); _render(G, canvas, stat); };
     b.addEventListener('click', act);
     return b;
   }
-  pad.appendChild(mkBtn('◀', 'tl', function() { tryMove(G, -1, 0); }));
-  pad.appendChild(mkBtn('⟳', 'tr', function() { tryRotate(G); }));
-  pad.appendChild(mkBtn('▶', 'tl', function() { tryMove(G, 1, 0); }));
-  pad.appendChild(mkBtn('⬇', 'td', function() { softDrop(G); }));
-  pad.appendChild(mkBtn('⤓', 'thd', function() { hardDrop(G); }));
+  pad.appendChild(mkBtn('◀', 'tl', t('game_k_izq', 'Izquierda'), function() { tryMove(G, -1, 0); }));
+  pad.appendChild(mkBtn('⟳', 'tr', t('game_k_gir', 'Girar'), function() { tryRotate(G); }));
+  pad.appendChild(mkBtn('▶', 'tl', t('game_k_der', 'Derecha'), function() { tryMove(G, 1, 0); }));
+  pad.appendChild(mkBtn('⬇', 'td', t('game_k_baj', 'Bajar'), function() { softDrop(G); }));
+  pad.appendChild(mkBtn('⤓', 'thd', t('game_k_sol', 'Soltar'), function() { hardDrop(G); }));
   var foot = document.createElement('div'); foot.className = 'tetris-foot';
   var again = document.createElement('button'); again.type = 'button'; again.className = 'tetris-again'; again.style.display = 'none'; again.textContent = t('chat_ttt_new_game', 'Nueva partida');
   again.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _restart(canvas, stat, again); });
@@ -314,10 +314,10 @@ function _sizeCanvas(canvas) {
   // y la celda colapsaba al mínimo. Ahora el ALTO se saca de la VENTANA menos el «cromo» (cabecera+controles+pie ≈ 212 px)
   // y el ANCHO del contenedor (ese sí es fiable). Así el tablero usa casi toda la pantalla.
   var vw = (typeof window !== 'undefined' && window.innerWidth) || 360;
-  var vh = (typeof window !== 'undefined' && window.innerHeight) || 720;
+  var vh = _altoLibre();
   var wrapW = wrap.clientWidth || 0;
   var availW = wrapW > 40 ? wrapW : Math.min(vw - 28, 460);
-  var availH = Math.max(260, vh - 256);
+  var availH = Math.max(260, vh - 260);
   var cell = Math.max(16, Math.floor(Math.min(availW / COLS, availH / ROWS)));
   var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
   canvas.width = cell * COLS * dpr; canvas.height = cell * ROWS * dpr;

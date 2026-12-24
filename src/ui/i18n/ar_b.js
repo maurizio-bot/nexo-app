@@ -953,4 +953,11 @@ export default {
   kb_priv_sub: "يطلب من لوحة المفاتيح ألا تتعلّم مما تكتبه في Nexbeat. كل لوحة مفاتيح تقرر إن كانت ستلتزم بذلك.",
   add_scan: "بحث", // el botón de «Cerca de ti»
   add_scan_stop: "إيقاف",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "يسار",
+  game_k_gir: "تدوير",
+  game_k_der: "يمين",
+  game_k_baj: "أسفل",
+  game_k_sol: "إسقاط",
+  game_c4_col: "العمود {n}",
 };

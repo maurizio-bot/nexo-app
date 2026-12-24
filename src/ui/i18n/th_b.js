@@ -953,4 +953,11 @@ export default {
   kb_priv_sub: "ขอให้แป้นพิมพ์ไม่เรียนรู้จากสิ่งที่คุณพิมพ์ใน Nexbeat แป้นพิมพ์แต่ละตัวเป็นผู้ตัดสินใจเองว่าจะทำตามหรือไม่",
   add_scan: "ค้นหา", // el botón de «Cerca de ti»
   add_scan_stop: "หยุด",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "ซ้าย",
+  game_k_gir: "หมุน",
+  game_k_der: "ขวา",
+  game_k_baj: "ลง",
+  game_k_sol: "ปล่อยลง",
+  game_c4_col: "คอลัมน์ {n}",
 };

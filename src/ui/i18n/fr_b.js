@@ -953,4 +953,11 @@ export default {
   kb_priv_sub: "Demande à votre clavier de ne pas apprendre de ce que vous écrivez dans Nexbeat. Chaque clavier décide s'il le respecte.",
   add_scan: "Chercher", // el botón de «Cerca de ti»
   add_scan_stop: "Arrêter",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Gauche",
+  game_k_gir: "Tourner",
+  game_k_der: "Droite",
+  game_k_baj: "Descendre",
+  game_k_sol: "Lâcher",
+  game_c4_col: "Colonne {n}",
 };

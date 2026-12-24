@@ -953,4 +953,11 @@ export default {
   kb_priv_sub: "आपके कीबोर्ड से कहता है कि Nexbeat में लिखी बातों से न सीखे। इसे मानना है या नहीं, यह हर कीबोर्ड खुद तय करता है।",
   add_scan: "खोजें", // el botón de «Cerca de ti»
   add_scan_stop: "रोकें",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "बाएँ",
+  game_k_gir: "घुमाएँ",
+  game_k_der: "दाएँ",
+  game_k_baj: "नीचे",
+  game_k_sol: "गिराएँ",
+  game_c4_col: "कॉलम {n}",
 };

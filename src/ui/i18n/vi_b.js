@@ -953,4 +953,11 @@ export default {
   kb_priv_sub: "Yêu cầu bàn phím không học từ những gì bạn gõ trong Nexbeat. Mỗi bàn phím tự quyết định có làm theo hay không.",
   add_scan: "Tìm", // el botón de «Cerca de ti»
   add_scan_stop: "Dừng",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Trái",
+  game_k_gir: "Xoay",
+  game_k_der: "Phải",
+  game_k_baj: "Xuống",
+  game_k_sol: "Thả",
+  game_c4_col: "Cột {n}",
 };

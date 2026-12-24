@@ -47,7 +47,13 @@ function ayuda(SEL) {
   };
   window.__bt = async (sel) => {
     const raiz = (sel ? Array.from(document.querySelectorAll(sel)) : [document.body]).filter(seVe); if (!raiz.length) return { falta: true, n: 0, mal: [] };
+    // una pantalla abierta DEBAJO de otra no cuenta como medida (24-12: una hoja sin cerrar tapaba cámara y juegos y salían «sin fallas»)
+    const asoma = raiz.some((e) => { const q = e.getBoundingClientRect(), x0 = Math.max(0, q.left), y0 = Math.max(0, q.top), x1 = Math.min(innerWidth, q.right), y1 = Math.min(innerHeight, q.bottom);
+      return [[.5, .5], [.1, .1], [.9, .1], [.1, .9], [.9, .9], [.5, .8]].some(([a, b]) => { const h = document.elementFromPoint(x0 + (x1 - x0) * a, y0 + (y1 - y0) * b); return h && (e.contains(h)); }); });
+    if (!asoma) return { falta: true, tapada: true, n: 0, mal: [] };
     const l = cands(raiz), mal = [], vistos = new Set();
+    // el título de la hoja tampoco puede quedar debajo de la barra de concierto o de la de llamada
+    raiz.forEach((x) => x.querySelectorAll('.ttt-title, .tetris-title').forEach((h) => { const q = h.getBoundingClientRect(), a = q.width && en(q.left + q.width / 2, q.top + q.height / 2); if (q.width && !(a && x.contains(a))) mal.push({ b: 'título «' + h.textContent.slice(0, 24) + '»', f: ['tapado'] }); }));
     for (const e of l) {
       const f = [], ru = rueda(e);
       const caja = (e.tagName === 'INPUT' && e.closest('label')) || e; // una casilla se toca en todo su renglón

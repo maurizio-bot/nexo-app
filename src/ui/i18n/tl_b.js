@@ -953,4 +953,11 @@ export default {
   kb_priv_sub: "Hinihiling sa keyboard mo na huwag matuto sa tina-type mo sa Nexbeat. Ang bawat keyboard ang nagpapasya kung susunod.",
   add_scan: "Hanapin", // el botón de «Cerca de ti»
   add_scan_stop: "Ihinto",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Kaliwa",
+  game_k_gir: "Iikot",
+  game_k_der: "Kanan",
+  game_k_baj: "Pababa",
+  game_k_sol: "Ihulog",
+  game_c4_col: "Hanay {n}",
 };

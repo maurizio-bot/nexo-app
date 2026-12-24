@@ -953,4 +953,11 @@ export default {
   kb_priv_sub: "Просит клавиатуру не запоминать то, что вы пишете в Nexbeat. Выполнять ли это, решает сама клавиатура.",
   add_scan: "Искать", // el botón de «Cerca de ti»
   add_scan_stop: "Стоп",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Влево",
+  game_k_gir: "Повернуть",
+  game_k_der: "Вправо",
+  game_k_baj: "Вниз",
+  game_k_sol: "Сбросить",
+  game_c4_col: "Столбец {n}",
 };

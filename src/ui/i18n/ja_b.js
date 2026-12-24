@@ -953,4 +953,11 @@ export default {
   kb_priv_sub: "Nexbeatで入力した内容を学習しないよう、キーボードに求めます。従うかどうかはキーボードによります。",
   add_scan: "さがす", // el botón de «Cerca de ti»
   add_scan_stop: "停止",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "左",
+  game_k_gir: "回転",
+  game_k_der: "右",
+  game_k_baj: "下",
+  game_k_sol: "落とす",
+  game_c4_col: "{n}列目",
 };

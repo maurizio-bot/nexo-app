@@ -953,4 +953,11 @@ export default {
   kb_priv_sub: "Chiede alla tua tastiera di non imparare da ciò che scrivi in Nexbeat. Ogni tastiera decide se rispettarlo.",
   add_scan: "Cerca", // el botón de «Cerca de ti»
   add_scan_stop: "Ferma",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Sinistra",
+  game_k_gir: "Ruota",
+  game_k_der: "Destra",
+  game_k_baj: "Giù",
+  game_k_sol: "Lascia cadere",
+  game_c4_col: "Colonna {n}",
 };
