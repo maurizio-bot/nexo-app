@@ -365,7 +365,7 @@ export class Groups {
       if (!yo) return;
       if (self.st[msgId]) delete self.st[msgId].m[me]; // abierto sin saber cuál era yo
       vaultDeleteMessage(me, msgId + '_' + me.substring(2)).catch(function() {}); // ni una copia para mí
-      if (!extra && g.s && typeof self.canWrite === 'function' && !self.canWrite(gid)) { foto.to.forEach(function(nx) { self._onMemberStatus(msgId + '_' + nx.substring(2), 'failed'); }); throw new Error('sin permiso para escribir'); }
+      if (!extra && g.s && typeof self.canWrite === 'function' && !self.canWrite(gid)) { clearTimeout(tarda); self.olvidaEnvio(msgId); foto.to.forEach(function(nx) { self._onMemberStatus(msgId + '_' + nx.substring(2), 'failed'); }); throw new Error('sin permiso para escribir'); }
     }).then(function() { return firma ? grpFirmar(gid, msgId, me, Date.now(), wire) : null; }).then(function(f) { clearTimeout(tarda); if ((self.st[msgId] || {}).fuera) return; self._sendNow(gid, wire, msgId, seq, foto, cards, extra, f); })
       .catch(function(e) { clearTimeout(tarda); console.warn('[GROUP] ' + msgId + ': ' + (e && e.message)); }).then(function() { if (cola[gid] === p) delete cola[gid]; });
     cola[gid] = p;
@@ -458,6 +458,8 @@ export class Groups {
     var mm = /^(gm[0-9a-z]+)_([0-9a-z]{8})$/.exec(String(wid || ''));
     if (!mm || !this.st[mm[1]] || !(status in STATUS_RANK)) return;
     var per = this.st[mm[1]].m, gid = this.st[mm[1]].g, nx = 'nx' + mm[2];
+    var yo = this._me();
+    if (yo && yo in per) { delete per[yo]; vaultDeleteMessage(yo, mm[1] + '_' + yo.substring(2)).catch(function() {}); } // F-ROTID2: escrito sin saber mi ID y la app se cerró antes de saberlo
     if (!(nx in per)) return;
     if (STATUS_RANK[status] >= STATUS_RANK.delivered && this.st[mm[1]].kid) { try { this._sobreKeyOk(this.list[gid], nx, this.st[mm[1]].kid); } catch (eK) {} } // 06-12: ya tiene mi llave del grupo
     // #131 (informe del dueño 30-10): un miembro en 'sending' puede pasar a CUALQUIER resultado (sent/pending/failed).
