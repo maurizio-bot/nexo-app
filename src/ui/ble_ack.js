@@ -719,6 +719,7 @@ export class BleAckSystem {
           return;
         }
         if (_relayLimited(err)) {
+          var nL = self.ble && self.ble.net; if (nL && typeof nL.esperaPausa === 'function') nL.esperaPausa(self._resolveNexoId ? self._resolveNexoId(entry.deviceId) : ''); // F-158: sale al acabar la pausa
           self.pendingAcks.delete(entry.msgId);
           entry.reject(err);
           if (!entry.quiet) self._dispatchStatus(entry.msgId, 'pending');

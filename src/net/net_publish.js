@@ -1,5 +1,5 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
-import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
+import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, _nid, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
 import { sinPaso } from './gw_paso.js'; // F-124
 var NO_SEGUIDOS = 10, NO_PAUSA_MS = 60000, NO_PAUSA_MAX_MS = 600000; // F-76: relé que dice que no a TODO (con un «no» que no es un límite)
 var SENAL_PAUSA_N = 12, SENAL_PAUSA_MS = 60000; // F-76: señales de llamada que pueden salir por minuto por un relé en pausa
@@ -580,6 +580,25 @@ export const netPublish = {
     var at = Math.max(now, this._bulkNextAt || 0);
     this._bulkNextAt = at + BULK_GAP_MS;
     return at - now;
+  },
+  // F-158: un texto para nx quedó pendiente porque los relés limitan. Al acabar la PRIMERA pausa (no antes: al que limita no se le manda nada
+  // de más) se despierta lo suyo, contacto a contacto y con azar; antes nadie lo despertaba y esperaba al repaso general.
+  esperaPausa(nx) { if (!nx) return; (this._pausaDe || (this._pausaDe = new Set())).add(_nid(nx)); this._finPausaArm(); },
+  _finPausaArm() {
+    var self = this, now = Date.now(), fin = Infinity, libre = false;
+    if (!this._pausaDe || !this._pausaDe.size) return;
+    this.relays.forEach(function(r) { if (!r.open || r.gw || r.lo) return; if (self.relayCooling(r, now)) fin = Math.min(fin, r.coolUntil); else libre = true; });
+    // con alguno libre (le toca a otro motivo: lleno, o ninguno de los que él lee) o sin ninguno abierto, se vuelve a mirar en 15 s
+    var at = libre || !isFinite(fin) ? now + 15000 : fin; at += 200 + Math.random() * 1800;
+    if (this._finPausaT && this._finPausaAt <= at) return;
+    clearTimeout(this._finPausaT); this._finPausaAt = at;
+    this._finPausaT = setTimeout(function() {
+      self._finPausaT = null;
+      var t = Date.now(), hay = false; self.relays.forEach(function(r) { if (r.open && !r.gw && !r.lo && !self.relayCooling(r, t)) hay = true; });
+      if (!hay) { self._finPausaArm(); return; }
+      var l = Array.from(self._pausaDe), b = self.ble; self._pausaDe.clear();
+      l.forEach(function(nx, i) { try { if (b && typeof b._avisar === 'function') b._avisar(nx, 'fin_pausa_reles', Math.round(i * 400 + Math.random() * 400)); } catch (e) {} });
+    }, at - now);
   },
   // 3348: el motivo para dejar pendiente un envío con todos los relés en pausa (lo reconoce ble_ack _relayLimited)
   _allCoolingErr(open, bulk) {
