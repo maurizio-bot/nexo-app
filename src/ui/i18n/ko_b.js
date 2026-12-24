@@ -355,8 +355,6 @@ export default {
   pri_empezar: "시작하기",
   pri_alguien: "내 연락처",
   pri_avisos_t: "{name}님이 답장하면 알려 드릴까요?",
-  pri_avisos_s: "그러면 Nexbeat가 닫혀 있어도 알 수 있어요. Android가 물어볼 거예요.",
-  pri_avisos_si: "네, 알려 주세요",
   pri_ahora_no: "나중에",
   pri_saludo: "안녕! 나 이제 Nexbeat 써 👋",
   pri_espera_t: "{name}님이 기다리고 있어요",
@@ -504,7 +502,6 @@ export default {
   pe_hint: "사진을 탭해서 편집하세요.",
   set_sec_diag_d_store: "자동 진단, 시작 가이드",
   // Bienvenida ≤ 40 s (05-12, ESTANDAR §1.9 l)
-  pri_avisos_t2: "{name}님이 메시지를 보내면 알려 드릴까요?",
   pri_c_link: "링크로 초대",
   pri_c_link_s: "WhatsApp이나 원하는 앱으로: 탭 한 번이면 대화 시작.",
   pri_c_cerca2: "내 근처",
@@ -826,4 +823,15 @@ export default {
   fmd_llego: "견본이 도착했어요. 이제 이 휴대전화에서 서명하세요.",
   fmd_enviado: "숫자를 보냈어요. 고마워요.",
   fmd_no_enviado: "숫자를 보내지 못했어요. ‘진단 복사’에 남아 있어요.",
+  // F-132: los permisos en fila, una sola vez (permisos_fila.js)
+  perm_paso: "권한 {n}/{m}",
+  perm_si: "허용",
+  perm_avisos_p: "Nexbeat가 닫혀 있어도 메시지와 통화를 알려 드리기 위해서입니다.",
+  perm_full_p: "휴대폰이 잠겨 있어도 일반 전화처럼 통화가 화면 전체에 표시됩니다.",
+  perm_sobre_t: "다른 앱 위에 표시",
+  perm_sobre_p: "다른 앱을 쓰는 중이면 통화가 저절로 전체 화면으로 열립니다. 이 용도로만 사용합니다.",
+  perm_sobre_como: "목록에서 Nexbeat를 찾아 켜세요.",
+  perm_bat_p: "이 설정이 없으면 배터리 절약 기능이 Nexbeat를 멈춰 메시지와 통화가 늦게 오거나 오지 않습니다.",
+  perm_gris: "회색으로 보이나요? Nexbeat 앱 정보를 열고 위쪽 ⋮에서 «제한된 설정 허용»을 누른 뒤 다시 시도하세요.",
+  perm_ficha: "Nexbeat 앱 정보 열기",
 };

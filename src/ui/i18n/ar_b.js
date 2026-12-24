@@ -355,8 +355,6 @@ export default {
   pri_empezar: "ابدأ",
   pri_alguien: "جهة اتصالك",
   pri_avisos_t: "هل أنبّهك عندما يرد {name}؟",
-  pri_avisos_s: "هكذا ستعرف حتى وNexbeat مغلق. سيسألك Android.",
-  pri_avisos_si: "نعم، نبّهني",
   pri_ahora_no: "ليس الآن",
   pri_saludo: "مرحبًا! أنا على Nexbeat الآن 👋",
   pri_espera_t: "{name} بانتظارك",
@@ -504,7 +502,6 @@ export default {
   pe_hint: "انقر صورة لتعديلها.",
   set_sec_diag_d_store: "التشخيص التلقائي ودليل الترحيب",
   // Bienvenida ≤ 40 s (05-12, ESTANDAR §1.9 l)
-  pri_avisos_t2: "هل أنبّهك عندما يراسلك {name}؟",
   pri_c_link: "دعوة برابط",
   pri_c_link_s: "على WhatsApp أو أي تطبيق تحبه: نقرة واحدة وتبدآن الحديث.",
   pri_c_cerca2: "بالقرب منك",
@@ -826,4 +823,15 @@ export default {
   fmd_llego: "وصلت العينة. وقّع الآن على هذا الهاتف.",
   fmd_enviado: "أُرسلت الأرقام. شكرًا.",
   fmd_no_enviado: "لم تُرسل الأرقام: بقيت في «نسخ التشخيص».",
+  // F-132: los permisos en fila, una sola vez (permisos_fila.js)
+  perm_paso: "الإذن {n} من {m}",
+  perm_si: "سماح",
+  perm_avisos_p: "لتنبيهك إلى رسائلك ومكالماتك حتى عندما يكون Nexbeat مغلقًا.",
+  perm_full_p: "عندما يكون الهاتف مقفلًا، تملأ المكالمة الشاشة كلها مثل أي مكالمة.",
+  perm_sobre_t: "الظهور فوق التطبيقات الأخرى",
+  perm_sobre_p: "إذا كنت في تطبيق آخر، تُفتح المكالمة وحدها بملء الشاشة. لا يُستخدم إلا لذلك.",
+  perm_sobre_como: "ابحث عن Nexbeat في القائمة وفعّله.",
+  perm_bat_p: "بدون ذلك يجمّد توفير البطارية Nexbeat وتصل رسائلك ومكالماتك متأخرة أو لا تصل.",
+  perm_gris: "هل يظهر باللون الرمادي؟ افتح معلومات Nexbeat، واضغط ⋮ في الأعلى، ثم «السماح بالإعدادات المقيّدة»، وحاول مجددًا.",
+  perm_ficha: "فتح معلومات Nexbeat",
 };

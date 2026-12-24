@@ -25,7 +25,7 @@ import { guiaEmpieza, guiaAbrir, guiaAviso } from './guia_chat.js'; // dueño 05
 import { cuentaPortada } from './cuenta_inicio.js'; // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta»
 import { copiaNativa } from '../fenix/copia_cuenta.js';
 
-var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los avisos
+var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los permisos
 var K_PORTADA = 'nexbeat_portada';     // '1' = ya se vio la portada
 var K_MAGIA_CERCA = 'nexbeat_magia_cerca', K_MAGIA_LLEGO = 'nexbeat_magia_llego', K_PISTA_LLAMADA = 'nexbeat_pista_llamada';
 var WELCOME_DONE = 'nexo_welcome_done'; // el de welcome_guide.js: la guía larga ya no sale sola
@@ -55,6 +55,7 @@ export function bienvenidaEnCurso() { var v = Number(_get(K_BIEN) || 0); return 
 export function bienvenidaTermina() { if (_get(K_BIEN) && _get(K_BIEN) !== '0') { _set(K_BIEN, '0'); console.log('[PRIMEROS] Bienvenida terminada (primer chat)'); } }
 /** ¿Es la primera vez (pasó por la portada y aún no se pidieron los avisos)? */
 export function primeraVez() { return _get(K_FIRST) === '1'; }
+export function primeraVezHecha() { _set(K_FIRST, '0'); } // F-132: tras los permisos en fila
 /** Lógica PURA: ¿sale la portada? Solo si nunca se vio (ni la portada ni la guía vieja) y falta el permiso del Bluetooth. */
 export function portadaNeeded(granted, portadaSeen, welcomeSeen) { return !granted && !portadaSeen && !welcomeSeen; }
 
@@ -79,9 +80,6 @@ function _styles() {
     '#nx-espera .ea{width:84px;height:84px;margin:0 auto 16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;background:linear-gradient(135deg,#00c8ff,#a855f7);box-shadow:0 0 0 8px rgba(0,200,255,.15),0 0 40px rgba(168,85,247,.45);}',
     '#nx-espera .et{font-size:26px;font-weight:800;margin:0 0 8px;}',
     '#nx-espera .es{font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.7);margin:0 0 20px;min-height:22px;}',
-    '#nx-pri-ask{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483646;background:var(--nx-sheet,#141526);border:1px solid var(--nx-line,#2a2b40);border-radius:18px;padding:16px;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:440px;margin:0 auto;}',
-    '#nx-pri-ask .at{font-size:16px;font-weight:700;margin:0 0 4px;}',
-    '#nx-pri-ask .as{font-size:13.5px;line-height:1.45;color:var(--nx-muted,#aab);margin:0 0 12px;}',
     '#nx-pri-toast{position:fixed;left:14px;right:14px;top:calc(12px + env(safe-area-inset-top,0px));z-index:2147483646;max-width:440px;margin:0 auto;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(0,200,255,.95),rgba(168,85,247,.95));color:#fff;font-size:14px;line-height:1.45;box-shadow:0 8px 30px rgba(0,0,0,.4);}',
     '.nx-pri-empty{padding:18px 16px;display:flex;flex-direction:column;gap:10px;text-align:left;}',
     '.nx-pri-empty .eh{font-size:18px;font-weight:800;color:var(--nx-text,#fff);margin:0 0 2px;}',
@@ -143,35 +141,6 @@ export function portadaGate(checkGranted) {
     if (!portadaNeeded(!!granted, seen, welcome)) return;
     return portada();
   });
-}
-
-/** AVISOS (#4; 05-12 §1.9 l: con el PRIMER CONTACTO, antes tras el primer mensaje): «¿Te aviso cuando X te escriba?» → diálogo de Android. */
-export function avisosConPrimerContacto(ask) {
-  if (!primeraVez()) return false;
-  var on = function(e) {
-    var nx = _nid(e && e.detail && e.detail.nexoId);
-    if (!/^nx[0-9a-z]{8}$/.test(nx)) return; // solo una persona (no un grupo)
-    window.removeEventListener('nexo:ble:contactAdded', on);
-    // un momento para que el nombre del contacto ya esté guardado y el chat (si se abre) ya esté a la vista
-    setTimeout(function() { _askCard(_nameOf(nx) || t('pri_alguien', 'tu contacto'), ask); }, 1500);
-  };
-  window.addEventListener('nexo:ble:contactAdded', on);
-  return true;
-}
-function _askCard(name, ask) {
-  if (document.getElementById('nx-pri-ask')) return;
-  _styles();
-  var c = _el('div'); c.id = 'nx-pri-ask'; c.setAttribute('role', 'dialog');
-  var put = function() { return name; };
-  c.appendChild(_el('div', 'at', t('pri_avisos_t2', '¿Te aviso cuando {name} te escriba?').replace(/\{name\}/g, put)));
-  c.appendChild(_el('div', 'as', t('pri_avisos_s', 'Así te enteras aunque tengas Nexbeat cerrada. Android te va a preguntar.')));
-  var yes = _el('button', 'nx-pri-btn', t('pri_avisos_si', 'Sí, avísame')); yes.id = 'nx-pri-ask-ok';
-  var no = _el('button', 'nx-pri-ghost', t('pri_ahora_no', 'Ahora no')); no.id = 'nx-pri-ask-no';
-  c.append(yes, no);
-  var close = function() { _set(K_FIRST, '0'); if (c.parentNode) c.parentNode.removeChild(c); };
-  yes.onclick = function() { close(); try { Promise.resolve(ask && ask()).catch(function() {}); } catch (e) {} };
-  no.onclick = close; // al siguiente arranque se piden como siempre (K_FIRST ya no está)
-  document.body.appendChild(c);
 }
 
 // ── INVITACIÓN (#2/#3/#7) ──────────────────────────────────────────────────────────────────────────────────────────────────

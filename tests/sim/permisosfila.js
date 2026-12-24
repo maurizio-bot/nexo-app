@@ -63,61 +63,72 @@ const VISTA = { nexo_welcome_done: '1', nexo_display_name: 'Tester' };
 
 (async () => {
   const r = { prueba: 'permisosfila' };
-  const radio = new Radio(); let n = 0;
-  const tel = (o) => { const x = new NativePhone('T' + (++n), 'AA:AA:AA:AA:AA:' + String(n).padStart(2, '0'), Object.assign({}, base, o)); radio.add(x); x.load(); return x; };
+  let n = 0; // cada teléfono, en su propia radio: los casos corren a la vez
+  const tel = (o) => { const radio = new Radio(), x = new NativePhone('T' + (++n), 'AA:AA:AA:AA:AA:' + String(n).padStart(2, '0'), Object.assign({}, base, o)); radio.add(x); x.load(); return x; };
 
-  // N: nuevo
-  const nN = tel({ alerts: NADA, vendor: 'samsung', bleUngranted: true });
-  let N = boot('N', nN);
-  await wait(() => $(N, 'nx-portada'), 10);
-  r.N_nada_antes_de_la_portada = !$(N, 'nexo-permisos') && !nN.notifPermAsked;
-  click(N, 'nx-portada-ok'); await ready(N);
-  nN.emit('onInviteLink', { id: 'nx12345678', code: 'ABCDEFGH', name: 'Ana', x: '', play: true });
-  await wait(() => paso(N), 10);
-  r.N_cuenta = /1 de 5/.test(txt(N));
-  await sleep(4500); r.N_nada_encima = !$(N, 'nx-espera') && !$(N, 'nexo-diag-ask');
-  r.N_orden = await recorre(N, {});
-  r.N_abre = (nN.alertOpened || []).slice(); r.N_dialogo_avisos = nN.notifPermAsked || 0;
-  r.N_luego_la_invitacion = await wait(() => /Ana/.test(($(N, 'nx-espera') || {}).textContent || ''), 10);
-  let caja = guarda(N); N.win.close();
-  N = boot('N', nN, caja); await ready(N); await sleep(6500);
-  r.N_no_se_repite = !$(N, 'nexo-permisos') && !otros(N).length; N.win.close();
+  const casoN = async () => {
+    // N: nuevo
+    const nN = tel({ alerts: NADA, vendor: 'samsung', bleUngranted: true });
+    let N = boot('N', nN);
+    await wait(() => $(N, 'nx-portada'), 10);
+    r.N_nada_antes_de_la_portada = !$(N, 'nexo-permisos') && !nN.notifPermAsked;
+    click(N, 'nx-portada-ok'); await ready(N);
+    nN.emit('onInviteLink', { id: 'nx12345678', code: 'ABCDEFGH', name: 'Ana', x: '', play: true });
+    await wait(() => paso(N), 10);
+    r.N_cuenta = /1 de 5/.test(txt(N));
+    await sleep(4500); r.N_nada_encima = !$(N, 'nx-espera') && !$(N, 'nexo-diag-ask');
+    r.N_orden = await recorre(N, {});
+    r.N_abre = (nN.alertOpened || []).slice(); r.N_dialogo_avisos = nN.notifPermAsked || 0;
+    r.N_luego_la_invitacion = await wait(() => /Ana/.test(($(N, 'nx-espera') || {}).textContent || ''), 10);
+    const caja = guarda(N); N.win.close();
+    N = boot('N', nN, caja); await ready(N); await sleep(6500);
+    r.N_no_se_repite = !$(N, 'nexo-permisos') && !otros(N).length; N.win.close();
+  };
 
-  // V: ya instalada
-  const nV = tel({ alerts: { fullScreen: true, notifications: true, overlay: false, battery: false }, vendor: 'google' });
-  let V = boot('V', nV, Object.assign({ nexo_bat_prompt_skips: '3', nexo_bat_prompt_skip_at: String(Date.now()), nexo_fs_asked: '1' }, VISTA)); await ready(V);
-  r.V_orden = await recorre(V, { battery: 'no' });
-  r.V_abre = (nV.alertOpened || []).slice();
-  caja = guarda(V); caja.nexo_bat_prompt_skip_at = '1'; V.win.close();
-  V = boot('V', nV, caja); await ready(V); await sleep(6500);
-  r.V_no_se_repite = !$(V, 'nexo-permisos') && !otros(V).length;
-  V.win.dispatchEvent(new V.win.CustomEvent('nexo:ui:profile')); await sleep(300); click(V, 'nexo-open-settings');
-  await wait(() => V.win.document.querySelector('#nexo-alert-rows .nx-alert-row'), 5);
-  r.Ajustes = Array.from(V.win.document.querySelectorAll('#nexo-alert-rows button')).map((b) => b.dataset.what); // solo lo que Android no deja comprobar u ocultar
-  r.Ajustes_filas = V.win.document.querySelectorAll('#nexo-alert-rows .nx-alert-row').length; V.win.close();
+  const casoV = async () => {
+    // V: ya instalada
+    const nV = tel({ alerts: { fullScreen: true, notifications: true, overlay: false, battery: false }, vendor: 'google' });
+    let V = boot('V', nV, Object.assign({ nexo_bat_prompt_skips: '3', nexo_bat_prompt_skip_at: String(Date.now()), nexo_fs_asked: '1' }, VISTA)); await ready(V);
+    r.V_orden = await recorre(V, { battery: 'no' });
+    r.V_abre = (nV.alertOpened || []).slice();
+    const caja = guarda(V); caja.nexo_bat_prompt_skip_at = '1'; V.win.close();
+    V = boot('V', nV, caja); await ready(V); await sleep(6500);
+    r.V_no_se_repite = !$(V, 'nexo-permisos') && !otros(V).length;
+    V.win.dispatchEvent(new V.win.CustomEvent('nexo:ui:profile')); await sleep(300); click(V, 'nexo-open-settings');
+    await wait(() => V.win.document.querySelector('#nexo-alert-rows .nx-alert-row'), 5);
+    r.Ajustes = Array.from(V.win.document.querySelectorAll('#nexo-alert-rows button')).map((b) => b.dataset.what); // solo lo que Android no deja comprobar u ocultar
+    r.Ajustes_filas = V.win.document.querySelectorAll('#nexo-alert-rows .nx-alert-row').length; V.win.close();
+  };
 
-  // G: en gris
-  const nG = tel({ alerts: { overlay: false }, alertSticky: ['overlay'] });
-  const G = boot('G', nG, VISTA); await ready(G); await wait(() => paso(G) === 'overlay', 10);
-  r.G_sin_pista_aun = !$(G, 'nexo-perm-ficha'); click(G, 'nexo-perm-si'); await sleep(300); vuelve(G);
-  r.G_pista = await wait(() => $(G, 'nexo-perm-ficha') && /restringidos/.test(txt(G)), 5) && paso(G) === 'overlay';
-  click(G, 'nexo-perm-ficha'); r.G_abre_ficha = (nG.alertOpened || []).indexOf('app') >= 0;
-  click(G, 'nexo-perm-no'); r.G_sigue = await wait(() => !$(G, 'nexo-permisos'), 3); G.win.close();
+  const casoG = async () => {
+    // G: en gris
+    const nG = tel({ alerts: { overlay: false }, alertSticky: ['overlay'] });
+    const G = boot('G', nG, VISTA); await ready(G); await wait(() => paso(G) === 'overlay', 10);
+    r.G_sin_pista_aun = !$(G, 'nexo-perm-ficha'); click(G, 'nexo-perm-si'); await sleep(300); vuelve(G);
+    r.G_pista = await wait(() => $(G, 'nexo-perm-ficha') && /restringidos/.test(txt(G)), 5) && paso(G) === 'overlay';
+    click(G, 'nexo-perm-ficha'); r.G_abre_ficha = (nG.alertOpened || []).indexOf('app') >= 0;
+    click(G, 'nexo-perm-no'); r.G_sigue = await wait(() => !$(G, 'nexo-permisos'), 3); G.win.close();
+  };
 
-  // C: a medias
-  const nC = tel({ alerts: { fullScreen: false, overlay: false } });
-  let C = boot('C', nC, VISTA); await ready(C); await wait(() => paso(C) === 'fullScreen', 10);
-  click(C, 'nexo-perm-no'); await wait(() => paso(C) === 'overlay', 3); caja = guarda(C); C.win.close();
-  C = boot('C', nC, caja); await ready(C); await wait(() => paso(C), 10); r.C_sigue_por = paso(C); C.win.close();
+  const casoC = async () => {
+    // C: a medias
+    const nC = tel({ alerts: { fullScreen: false, overlay: false } });
+    let C = boot('C', nC, VISTA); await ready(C); await wait(() => paso(C) === 'fullScreen', 10);
+    click(C, 'nexo-perm-no'); await wait(() => paso(C) === 'overlay', 3); const caja = guarda(C); C.win.close();
+    C = boot('C', nC, caja); await ready(C); await wait(() => paso(C), 10); r.C_sigue_por = paso(C); C.win.close();
+  };
 
-  // E: todo concedido · L: no a la vista
-  const E = boot('E', tel({}), VISTA); vis.L = 'hidden';
-  const L = boot('L', tel({ alerts: { battery: false } }), VISTA); await Promise.all([ready(E), ready(L)]); await sleep(6500);
-  r.E_nada = !$(E, 'nexo-permisos') && !E.native.notifPermAsked; r.L_espera_oculta = !$(L, 'nexo-permisos');
-  const bi = L.win.bleInterface; bi.calls.call = { state: 'ringing', peer: 'nx00000001', from: 'nx00000001' };
-  vis.L = 'visible'; vuelve(L); await sleep(2500); r.L_espera_llamada = !$(L, 'nexo-permisos');
-  bi.calls.call = null; r.L_sale = await wait(() => paso(L) === 'battery', 5);
+  const casoEL = async () => {
+    // E: todo concedido · L: no a la vista
+    const E = boot('E', tel({}), VISTA); vis.L = 'hidden';
+    const L = boot('L', tel({ alerts: { battery: false } }), VISTA); await Promise.all([ready(E), ready(L)]); await sleep(6500);
+    r.E_nada = !$(E, 'nexo-permisos') && !E.native.notifPermAsked; r.L_espera_oculta = !$(L, 'nexo-permisos');
+    const bi = L.win.bleInterface; bi.calls.call = { state: 'ringing', peer: 'nx00000001', from: 'nx00000001' };
+    vis.L = 'visible'; vuelve(L); await sleep(2500); r.L_espera_llamada = !$(L, 'nexo-permisos');
+    bi.calls.call = null; r.L_sale = await wait(() => paso(L) === 'battery', 5);
+  };
 
+  await Promise.all([casoN(), casoV(), casoG(), casoC(), casoEL()]);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ig = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const ok = r.N_nada_antes_de_la_portada && r.N_cuenta && r.N_nada_encima && ig(r.N_orden, ['notifications', 'fullScreen', 'overlay', 'battery', 'vendor']) &&

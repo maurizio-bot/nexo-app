@@ -355,8 +355,6 @@ export default {
   pri_empezar: "はじめる",
   pri_alguien: "あなたの連絡先",
   pri_avisos_t: "{name} さんから返信が来たらお知らせしますか？",
-  pri_avisos_s: "Nexbeat を閉じていてもわかります。Android が確認します。",
-  pri_avisos_si: "はい、知らせて",
   pri_ahora_no: "今はしない",
   pri_saludo: "やあ！Nexbeat 始めたよ 👋",
   pri_espera_t: "{name} さんが待っています",
@@ -504,7 +502,6 @@ export default {
   pe_hint: "写真をタップして編集します。",
   set_sec_diag_d_store: "自動診断とようこそガイド",
   // Bienvenida ≤ 40 s (05-12, ESTANDAR §1.9 l)
-  pri_avisos_t2: "{name} さんからメッセージが来たらお知らせしますか？",
   pri_c_link: "リンクで招待",
   pri_c_link_s: "WhatsApp やお好きなアプリで：ワンタップで会話開始。",
   pri_c_cerca2: "近くの人",
@@ -826,4 +823,15 @@ export default {
   fmd_llego: "見本が届きました。このスマホで署名してください。",
   fmd_enviado: "数値を送りました。ありがとうございます。",
   fmd_no_enviado: "数値は送られませんでした。「診断をコピー」に残っています。",
+  // F-132: los permisos en fila, una sola vez (permisos_fila.js)
+  perm_paso: "許可 {n}/{m}",
+  perm_si: "許可する",
+  perm_avisos_p: "Nexbeat を閉じていても、メッセージと通話をお知らせするためです。",
+  perm_full_p: "ロック中でも、普通の電話と同じように着信が画面いっぱいに表示されます。",
+  perm_sobre_t: "他のアプリの上に表示",
+  perm_sobre_p: "別のアプリを使っているときも、着信が自動で全画面に開きます。そのためだけに使います。",
+  perm_sobre_como: "一覧で Nexbeat を探してオンにしてください。",
+  perm_bat_p: "これがないと、バッテリーセーバーが Nexbeat を止めてしまい、メッセージや通話が遅れたり届かなかったりします。",
+  perm_gris: "グレーで押せませんか？ Nexbeat のアプリ情報を開き、上の ⋮ から「制限付き設定を許可」を選んで、もう一度お試しください。",
+  perm_ficha: "Nexbeat のアプリ情報を開く",
 };

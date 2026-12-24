@@ -355,8 +355,6 @@ export default {
   pri_empezar: "Mulai",
   pri_alguien: "kontak Anda",
   pri_avisos_t: "Beri tahu Anda saat {name} membalas?",
-  pri_avisos_s: "Dengan begitu Anda tahu meski Nexbeat ditutup. Android akan bertanya.",
-  pri_avisos_si: "Ya, beri tahu saya",
   pri_ahora_no: "Nanti saja",
   pri_saludo: "Halo! Sekarang aku pakai Nexbeat 👋",
   pri_espera_t: "{name} menunggu Anda",
@@ -504,7 +502,6 @@ export default {
   pe_hint: "Ketuk foto untuk mengeditnya.",
   set_sec_diag_d_store: "Diagnostik otomatis dan panduan",
   // Bienvenida ≤ 40 s (05-12, ESTANDAR §1.9 l)
-  pri_avisos_t2: "Beri tahu Anda saat {name} mengirim pesan?",
   pri_c_link: "Undang lewat link",
   pri_c_link_s: "Lewat WhatsApp atau aplikasi apa pun: sekali ketuk dan kalian mengobrol.",
   pri_c_cerca2: "Di dekat Anda",
@@ -826,4 +823,15 @@ export default {
   fmd_llego: "Contoh sudah tiba. Sekarang tanda tangan di ponsel ini.",
   fmd_enviado: "Angka terkirim. Terima kasih.",
   fmd_no_enviado: "Angka tidak terkirim: tetap ada di “Salin diagnostik”.",
+  // F-132: los permisos en fila, una sola vez (permisos_fila.js)
+  perm_paso: "Izin {n} dari {m}",
+  perm_si: "Izinkan",
+  perm_avisos_p: "Agar kamu tahu ada pesan dan panggilan meski Nexbeat tertutup.",
+  perm_full_p: "Saat ponsel terkunci, panggilan memenuhi seluruh layar, seperti panggilan biasa.",
+  perm_sobre_t: "Tampil di atas aplikasi lain",
+  perm_sobre_p: "Jika kamu sedang di aplikasi lain, panggilan terbuka sendiri di layar penuh. Hanya dipakai untuk itu.",
+  perm_sobre_como: "Cari Nexbeat di daftar lalu aktifkan.",
+  perm_bat_p: "Tanpa ini, penghemat baterai membekukan Nexbeat dan pesan serta panggilanmu terlambat atau tidak sampai.",
+  perm_gris: "Tampak abu-abu? Buka info aplikasi Nexbeat, ketuk ⋮ di atas, «Izinkan setelan terbatas», lalu coba lagi.",
+  perm_ficha: "Buka info aplikasi Nexbeat",
 };

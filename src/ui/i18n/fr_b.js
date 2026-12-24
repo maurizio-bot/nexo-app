@@ -355,8 +355,6 @@ export default {
   pri_empezar: "Commencer",
   pri_alguien: "ton contact",
   pri_avisos_t: "Je te préviens quand {name} te répond ?",
-  pri_avisos_s: "Comme ça tu le sais même avec Nexbeat fermée. Android va te le demander.",
-  pri_avisos_si: "Oui, préviens-moi",
   pri_ahora_no: "Pas maintenant",
   pri_saludo: "Salut ! Je suis sur Nexbeat 👋",
   pri_espera_t: "{name} t'attend",
@@ -504,7 +502,6 @@ export default {
   pe_hint: "Touche une photo pour la modifier.",
   set_sec_diag_d_store: "Envoi automatique des diagnostics et guide de bienvenue",
   // Bienvenida ≤ 40 s (05-12, ESTANDAR §1.9 l)
-  pri_avisos_t2: "Je te préviens quand {name} t'écrit ?",
   pri_c_link: "Inviter avec un lien",
   pri_c_link_s: "Par WhatsApp ou l'app de ton choix : un geste et vous discutez déjà.",
   pri_c_cerca2: "Près de toi",
@@ -826,4 +823,15 @@ export default {
   fmd_llego: "L'échantillon est arrivé. Signe maintenant sur ce téléphone.",
   fmd_enviado: "Chiffres envoyés. Merci.",
   fmd_no_enviado: "Les chiffres n'ont pas été envoyés : ils restent dans « Copier le diagnostic ».",
+  // F-132: los permisos en fila, una sola vez (permisos_fila.js)
+  perm_paso: "Autorisation {n} sur {m}",
+  perm_si: "Autoriser",
+  perm_avisos_p: "Pour vous prévenir de vos messages et appels même quand Nexbeat est fermée.",
+  perm_full_p: "Téléphone verrouillé, l'appel occupe tout l'écran, comme n'importe quel appel.",
+  perm_sobre_t: "Afficher par-dessus les autres applis",
+  perm_sobre_p: "Si vous êtes dans une autre appli, l'appel s'ouvre tout seul en plein écran. Cela ne sert qu'à ça.",
+  perm_sobre_como: "Dans la liste, cherchez Nexbeat et activez-la.",
+  perm_bat_p: "Sans cela, l'économiseur de batterie fige Nexbeat et vos messages et appels arrivent en retard ou n'arrivent pas.",
+  perm_gris: "C'est grisé ? Ouvrez les infos de Nexbeat, touchez ⋮ en haut, « Autoriser les paramètres restreints », puis réessayez.",
+  perm_ficha: "Ouvrir les infos de Nexbeat",
 };

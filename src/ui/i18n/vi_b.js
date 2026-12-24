@@ -355,8 +355,6 @@ export default {
   pri_empezar: "Bắt đầu",
   pri_alguien: "liên hệ của bạn",
   pri_avisos_t: "Báo cho bạn khi {name} trả lời nhé?",
-  pri_avisos_s: "Như vậy bạn sẽ biết cả khi đã đóng Nexbeat. Android sẽ hỏi bạn.",
-  pri_avisos_si: "Có, báo cho tôi",
   pri_ahora_no: "Để sau",
   pri_saludo: "Chào! Mình đã có Nexbeat rồi 👋",
   pri_espera_t: "{name} đang chờ bạn",
@@ -504,7 +502,6 @@ export default {
   pe_hint: "Chạm vào ảnh để sửa.",
   set_sec_diag_d_store: "Chẩn đoán tự động và hướng dẫn chào mừng",
   // Bienvenida ≤ 40 s (05-12, ESTANDAR §1.9 l)
-  pri_avisos_t2: "Báo cho bạn khi {name} nhắn tin nhé?",
   pri_c_link: "Mời bằng liên kết",
   pri_c_link_s: "Qua WhatsApp hoặc bất kỳ ứng dụng nào: một chạm là trò chuyện.",
   pri_c_cerca2: "Gần bạn",
@@ -826,4 +823,15 @@ export default {
   fmd_llego: "Đã nhận mẫu. Giờ hãy ký trên điện thoại này.",
   fmd_enviado: "Đã gửi các con số. Cảm ơn bạn.",
   fmd_no_enviado: "Các con số chưa được gửi: vẫn còn trong “Sao chép chẩn đoán”.",
+  // F-132: los permisos en fila, una sola vez (permisos_fila.js)
+  perm_paso: "Quyền {n}/{m}",
+  perm_si: "Cho phép",
+  perm_avisos_p: "Để báo cho bạn tin nhắn và cuộc gọi ngay cả khi Nexbeat đã đóng.",
+  perm_full_p: "Khi điện thoại bị khóa, cuộc gọi chiếm toàn màn hình như mọi cuộc gọi khác.",
+  perm_sobre_t: "Hiển thị trên ứng dụng khác",
+  perm_sobre_p: "Nếu bạn đang ở ứng dụng khác, cuộc gọi tự mở toàn màn hình. Quyền này chỉ dùng cho việc đó.",
+  perm_sobre_como: "Tìm Nexbeat trong danh sách và bật lên.",
+  perm_bat_p: "Nếu không, chế độ tiết kiệm pin sẽ đóng băng Nexbeat và tin nhắn, cuộc gọi đến trễ hoặc không đến.",
+  perm_gris: "Mục này bị mờ? Mở thông tin ứng dụng Nexbeat, chạm ⋮ ở trên, «Cho phép chế độ cài đặt bị hạn chế», rồi thử lại.",
+  perm_ficha: "Mở thông tin ứng dụng Nexbeat",
 };

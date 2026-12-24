@@ -355,8 +355,6 @@ export default {
   pri_empezar: "Magsimula",
   pri_alguien: "contact mo",
   pri_avisos_t: "Sasabihan ba kita kapag sumagot si {name}?",
-  pri_avisos_s: "Para malaman mo kahit sarado ang Nexbeat. Itatanong ito ng Android.",
-  pri_avisos_si: "Oo, sabihan mo ako",
   pri_ahora_no: "Hindi muna",
   pri_saludo: "Hi! Nasa Nexbeat na ako 👋",
   pri_espera_t: "Hinihintay ka ni {name}",
@@ -504,7 +502,6 @@ export default {
   pe_hint: "I-tap ang photo para i-edit.",
   set_sec_diag_d_store: "Automatic diagnostics at welcome guide",
   // Bienvenida ≤ 40 s (05-12, ESTANDAR §1.9 l)
-  pri_avisos_t2: "Sasabihan ba kita kapag sumulat sa iyo si {name}?",
   pri_c_link: "Mag-imbita gamit ang link",
   pri_c_link_s: "Sa WhatsApp o anumang app na gusto mo: isang tap at nag-uusap na kayo.",
   pri_c_cerca2: "Malapit sa iyo",
@@ -826,4 +823,15 @@ export default {
   fmd_llego: "Dumating na ang sample. Pumirma na sa teleponong ito.",
   fmd_enviado: "Naipadala ang mga numero. Salamat.",
   fmd_no_enviado: "Hindi naipadala ang mga numero: nasa “Kopyahin ang diagnostics” pa rin.",
+  // F-132: los permisos en fila, una sola vez (permisos_fila.js)
+  perm_paso: "Pahintulot {n} ng {m}",
+  perm_si: "Payagan",
+  perm_avisos_p: "Para malaman mo ang mga mensahe at tawag kahit nakasara ang Nexbeat.",
+  perm_full_p: "Kapag naka-lock ang telepono, sakop ng tawag ang buong screen, gaya ng ibang tawag.",
+  perm_sobre_t: "Ipakita sa ibabaw ng ibang app",
+  perm_sobre_p: "Kung nasa ibang app ka, kusang bubukas ang tawag sa buong screen. Doon lang ito ginagamit.",
+  perm_sobre_como: "Hanapin ang Nexbeat sa listahan at i-on ito.",
+  perm_bat_p: "Kung wala ito, pinatitigil ng battery saver ang Nexbeat at nahuhuli o hindi dumarating ang mga mensahe at tawag mo.",
+  perm_gris: "Kulay abo ba? Buksan ang app info ng Nexbeat, pindutin ang ⋮ sa itaas, «Payagan ang mga pinaghihigpitang setting», at subukan muli.",
+  perm_ficha: "Buksan ang app info ng Nexbeat",
 };

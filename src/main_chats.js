@@ -11,7 +11,7 @@ import { parseCallSignal } from './ui/calls.js';
 import { parseGroupCallSignal, isGroupCallEnvelope } from './ui/group_call.js';
 import { _applyChatAction, _setupMessageActions } from './ui/chat_actions.js';
 import { autoDiagReceived, autoDiagInit, autoDiagAskOnce } from './ui/autodiag.js'; // autoDiagAskOnce: DECISIÓN 1 (01-12), paso del diagnóstico en la bienvenida de la tienda
-import { _notifier, _autoScan, _refreshLinkSubtitle, _askBackgroundOnce, SAFETY_TIMEOUT } from './main.js';
+import { _notifier, _autoScan, _refreshLinkSubtitle, SAFETY_TIMEOUT } from './main.js';
 import { _resumeHdTransfers, _applyHdUpgrade, _onHdSent, _hdOutbox, _videoTimes, _startHd, _resumeHdForMsg } from './ui/video_send.js';
 import { _noteContactMessage } from './ui/send.js';
 import { isGroupWire, startGroupMedia } from './ui/group_media.js';
@@ -28,9 +28,10 @@ import { guiaInstall } from './ui/guia_chat.js';
 import { navidadArrancar } from './ui/navidad.js'; // dueño 22-12: saludo del 24-12 al 6-1, una vez
 import { copiaInstalar } from './fenix/copia_cuenta.js';
 import { cuentaTrasArrancar } from './ui/cuenta_inicio.js';
-import { primerosInstall, primeraVez, avisosConPrimerContacto, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
+import { primerosInstall, primeraVez, primeraVezHecha, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { _getBLEContacts } from './ui/ble_helpers.js';
 import { notifBannerInit } from './ui/notif_banner.js';
+import { permisosEnFila } from './ui/permisos_fila.js';
 import { avatarInit } from './ui/avatar.js';
 import { adornoInit } from './ui/adornos.js';
 import { updaterInit } from './ui/updater.js';
@@ -496,45 +497,39 @@ async function initializeNexoApp() {
     // 3161: un texto o enlace compartido con NEXO desde otra app (el nativo lo retiene hasta aquí; la hoja sale con la app lista)
     shareInInit();
     // Al arrancar, los contadores de la app mandan sobre las notificaciones que hubiera en el teléfono
-    // #dueño 05-11: la PRIMERA vez, la guía de bienvenida (welcome_guide.js) y, al cerrarla, el aviso de batería de
-    // siempre. Si ya se vio la guía, welcomeGuide llama a _askBackgroundOnce al instante → mismo comportamiento de antes.
-    // #dueño 06-11: ANTES de la bienvenida, la 1.ª vez se pide el NOMBRE (obligatorio, no se puede cambiar después; evita
-    // perfiles falsos). Si ya está fijado, nameGate pasa de largo (y aplica el nombre). Luego la guía y el aviso de batería.
-    // DOC2 #4 (29-11): en la PRIMERA vez (vino de la portada) los avisos no se piden aquí sino tras el primer mensaje que manda
-    // («¿Te aviso cuando X te conteste?»); y tras el nombre, si llegó por la invitación de un amigo, «X te está esperando» (primeros.js).
+    // La PRIMERA vez (vino de la portada): los permisos en fila y, si llegó por la invitación de un amigo, «X te está esperando» (primeros.js).
     try { navidadArrancar(); } catch (e) { console.warn('[NAVIDAD] ' + (e && e.message)); }
     primerosInstall(); guiaInstall(); // dueño 05-12: la guía interactiva salta lo que el usuario ya hizo de verdad
     // Fénix fase 3 (06-12): copia de la cuenta (teléfono con contraseña y Google Block Store), al día sola; la oferta, fuera de un chat
     // y pasada la bienvenida; Fénix si se pidió en la portada («Ya tengo cuenta» sin copia)
     copiaInstalar(window.bleInterface); cuentaTrasArrancar(window.bleInterface);
-    var _askNotif = function() { return Promise.resolve(_notifier.ensurePermission()).then(function(pr) { try { notifBannerInit(!!(pr && pr.granted === false)); } catch (e) {} return pr; }); };
     // 05-12 (dueño, bienvenida ≤ 40 s, ESTANDAR §1.9 l): identidad AUTOMÁTICA, sin «¿Cómo te llamas?» al arrancar (el nombre fijo, si ya lo
-    // eligió, se aplica; si no, sus contactos ven el del teléfono hasta que se ponga el suyo en Perfil); avisos con el PRIMER contacto; la
-    // pregunta del diagnóstico, después del primer chat (autodiag.js mira bienvenidaEnCurso).
-    setTimeout(function() { _notifier.syncNative(); var first = primeraVez(); if (first) avisosConPrimerContacto(_askNotif); Promise.resolve(first ? null : _askNotif()).then(function() { loadDisplayName().then(function() { applyDisplayName(window.bleInterface); var fresh = !welcomeSeen() || first; var sigue = function() { trasElNombre(); _guiaVista(); _askBgWhenUseful(fresh, first); }; if (bienvenidaEnCurso() || !autoDiagAskOnce(sigue)) sigue(); }); }).catch(function() {}); }, 4000);
-    // 26-11 (dueño, revisión externa: «primero demostrar valor, después pedir permisos»): en una instalación NUEVA y sin contactos, el aviso
-    // de batería espera al PRIMER contacto agregado (antes no hay nada que recibir); si ya se había visto la guía o ya hay contactos, sale como siempre.
-    // DOC2 #7 (29-11): en la primera vez (portada), nunca encima del primer chat: espera a la PRIMERA respuesta y a que no haya un chat abierto.
+    // eligió, se aplica; si no, sus contactos ven el del teléfono hasta que se ponga el suyo en Perfil); la pregunta del diagnóstico,
+    // después del primer chat (autodiag.js mira bienvenidaEnCurso).
+    // F-132 (dueño 23-12): los permisos se piden UNA sola vez, en fila (permisos_fila.js); en un teléfono nuevo, nada más pasar la portada.
+    // Todo lo demás que pueda salir encima espera a que terminen.
+    var _nuevo = primeraVez(), _permisos = new Promise(function(res) { setTimeout(function() { permisosEnFila().then(res, res); }, _nuevo ? 1200 : 4000); });
+    setTimeout(function() {
+      _notifier.syncNative();
+      loadDisplayName().then(function() { applyDisplayName(window.bleInterface); return _permisos; }).then(function() {
+        notifBannerInit();
+        if (_nuevo) { primeraVezHecha(); _finBienvenida(); }
+        var sigue = function() { trasElNombre(); _guiaVista(); };
+        if (bienvenidaEnCurso() || !autoDiagAskOnce(sigue)) sigue();
+      }).catch(function() {});
+    }, 4000);
     // 05-12 (bienvenida ≤ 40 s): la guía larga de 10 pantallas ya NO sale sola (la portada dice lo que ofrecemos en una); se ve en
     // Ajustes → Diagnóstico y ayuda → Guía de bienvenida
     function _guiaVista() { try { if (!welcomeSeen()) localStorage.setItem('nexo_welcome_done', '1'); } catch (e) {} }
-    function _askBgWhenUseful(fresh, first) {
-      var n = 0; try { n = (_getBLEContacts() || []).length; } catch (e) {}
-      if (first) {
-        console.log('[NOTIF] Aviso de batería: espera a la primera respuesta, fuera del chat');
-        var onMsg = function(e) {
-          var d = (e && e.detail) || {}; if (d.groupId) return;
-          window.removeEventListener('nexo:ble:messageReceived', onMsg);
-          var tries = 0, wait = function() { if (_getCurrentContactId() && tries++ < 900) { setTimeout(wait, 2000); return; } bienvenidaTermina(); _askBackgroundOnce(); };
-          setTimeout(wait, 2500);
-        };
-        window.addEventListener('nexo:ble:messageReceived', onMsg);
-        return;
-      }
-      if (!fresh || n > 0) { _askBackgroundOnce(); return; }
-      console.log('[NOTIF] Aviso de batería: espera al primer contacto');
-      var on = function() { window.removeEventListener('nexo:ble:contactAdded', on); setTimeout(_askBackgroundOnce, 2500); };
-      window.addEventListener('nexo:ble:contactAdded', on);
+    // La bienvenida termina con la PRIMERA respuesta, ya fuera del chat
+    function _finBienvenida() {
+      var onMsg = function(e) {
+        var d = (e && e.detail) || {}; if (d.groupId) return;
+        window.removeEventListener('nexo:ble:messageReceived', onMsg);
+        var tries = 0, wait = function() { if (_getCurrentContactId() && tries++ < 900) { setTimeout(wait, 2000); return; } bienvenidaTermina(); };
+        setTimeout(wait, 2500);
+      };
+      window.addEventListener('nexo:ble:messageReceived', onMsg);
     }
     var initPromise = window.NEXO.app.init();
     var timeoutPromise = new Promise(function(resolve, reject) {

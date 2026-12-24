@@ -355,8 +355,6 @@ export default {
   pri_empezar: "开始使用",
   pri_alguien: "你的联系人",
   pri_avisos_t: "{name} 回复时要通知你吗？",
-  pri_avisos_s: "这样即使 Nexbeat 关闭你也能知道。Android 会询问你。",
-  pri_avisos_si: "好的，通知我",
   pri_ahora_no: "以后再说",
   pri_saludo: "嗨！我现在在用 Nexbeat 👋",
   pri_espera_t: "{name} 在等你",
@@ -504,7 +502,6 @@ export default {
   pe_hint: "点按照片即可编辑。",
   set_sec_diag_d_store: "自动诊断和新手指南",
   // Bienvenida ≤ 40 s (05-12, ESTANDAR §1.9 l)
-  pri_avisos_t2: "{name} 给你发消息时要通知你吗？",
   pri_c_link: "用链接邀请",
   pri_c_link_s: "通过 WhatsApp 或任何你喜欢的应用：点一下就能聊天。",
   pri_c_cerca2: "附近的人",
@@ -826,4 +823,15 @@ export default {
   fmd_llego: "样本已收到。现在在这部手机上签名。",
   fmd_enviado: "数字已发送，谢谢。",
   fmd_no_enviado: "数字未发送：仍保留在“复制诊断信息”中。",
+  // F-132: los permisos en fila, una sola vez (permisos_fila.js)
+  perm_paso: "权限 {n}/{m}",
+  perm_si: "允许",
+  perm_avisos_p: "这样即使 Nexbeat 已关闭，也能提醒你有消息和来电。",
+  perm_full_p: "手机锁屏时，来电会占满整个屏幕，就像普通电话一样。",
+  perm_sobre_t: "显示在其他应用上层",
+  perm_sobre_p: "如果你正在使用其他应用，来电会自动全屏打开。仅用于此目的。",
+  perm_sobre_como: "在列表中找到 Nexbeat 并开启。",
+  perm_bat_p: "否则省电功能会冻结 Nexbeat，你的消息和来电会延迟甚至收不到。",
+  perm_gris: "是灰色的吗？打开 Nexbeat 的应用信息，点上方的 ⋮，选择「允许受限设置」，然后重试。",
+  perm_ficha: "打开 Nexbeat 的应用信息",
 };

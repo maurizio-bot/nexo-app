@@ -355,8 +355,6 @@ export default {
   pri_empezar: "Inizia",
   pri_alguien: "il tuo contatto",
   pri_avisos_t: "Ti avviso quando {name} ti risponde?",
-  pri_avisos_s: "Così lo sai anche con Nexbeat chiusa. Android te lo chiederà.",
-  pri_avisos_si: "Sì, avvisami",
   pri_ahora_no: "Non ora",
   pri_saludo: "Ciao! Sono su Nexbeat 👋",
   pri_espera_t: "{name} ti sta aspettando",
@@ -504,7 +502,6 @@ export default {
   pe_hint: "Tocca una foto per modificarla.",
   set_sec_diag_d_store: "Invio automatico della diagnostica e guida di benvenuto",
   // Bienvenida ≤ 40 s (05-12, ESTANDAR §1.9 l)
-  pri_avisos_t2: "Ti avviso quando {name} ti scrive?",
   pri_c_link: "Invita con un link",
   pri_c_link_s: "Su WhatsApp o l'app che vuoi: un tocco e state già parlando.",
   pri_c_cerca2: "Vicino a te",
@@ -826,4 +823,15 @@ export default {
   fmd_llego: "Il campione è arrivato. Ora firma su questo telefono.",
   fmd_enviado: "Numeri inviati. Grazie.",
   fmd_no_enviado: "I numeri non sono stati inviati: restano in «Copia diagnostica».",
+  // F-132: los permisos en fila, una sola vez (permisos_fila.js)
+  perm_paso: "Permesso {n} di {m}",
+  perm_si: "Consenti",
+  perm_avisos_p: "Per avvisarti di messaggi e chiamate anche quando Nexbeat è chiusa.",
+  perm_full_p: "Con il telefono bloccato, la chiamata occupa tutto lo schermo, come qualsiasi chiamata.",
+  perm_sobre_t: "Mostra sopra altre app",
+  perm_sobre_p: "Se sei in un'altra app, la chiamata si apre da sola a tutto schermo. Serve solo a questo.",
+  perm_sobre_como: "Nell'elenco, cerca Nexbeat e attivala.",
+  perm_bat_p: "Senza questo, il risparmio batteria blocca Nexbeat e messaggi e chiamate arrivano tardi o non arrivano.",
+  perm_gris: "È in grigio? Apri la scheda di Nexbeat, tocca ⋮ in alto, «Consenti impostazioni limitate», e riprova.",
+  perm_ficha: "Apri la scheda di Nexbeat",
 };

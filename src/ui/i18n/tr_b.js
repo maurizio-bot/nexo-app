@@ -355,8 +355,6 @@ export default {
   pri_empezar: "Başla",
   pri_alguien: "kişiniz",
   pri_avisos_t: "{name} yanıt verdiğinde haber vereyim mi?",
-  pri_avisos_s: "Böylece Nexbeat kapalıyken bile haberiniz olur. Android size soracak.",
-  pri_avisos_si: "Evet, haber ver",
   pri_ahora_no: "Şimdi değil",
   pri_saludo: "Merhaba! Artık Nexbeat'teyim 👋",
   pri_espera_t: "{name} sizi bekliyor",
@@ -504,7 +502,6 @@ export default {
   pe_hint: "Düzenlemek için bir fotoğrafa dokunun.",
   set_sec_diag_d_store: "Otomatik tanılama ve hoş geldin rehberi",
   // Bienvenida ≤ 40 s (05-12, ESTANDAR §1.9 l)
-  pri_avisos_t2: "{name} size yazdığında haber vereyim mi?",
   pri_c_link: "Bağlantıyla davet et",
   pri_c_link_s: "WhatsApp'ta veya istediğiniz bir uygulamada: tek dokunuşla konuşmaya başlarsınız.",
   pri_c_cerca2: "Yakınınızda",
@@ -826,4 +823,15 @@ export default {
   fmd_llego: "Örnek geldi. Şimdi bu telefonda imzala.",
   fmd_enviado: "Sayılar gönderildi. Teşekkürler.",
   fmd_no_enviado: "Sayılar gönderilmedi: «Tanılamayı kopyala»da duruyor.",
+  // F-132: los permisos en fila, una sola vez (permisos_fila.js)
+  perm_paso: "İzin {n} / {m}",
+  perm_si: "İzin ver",
+  perm_avisos_p: "Nexbeat kapalıyken bile mesajlarını ve aramalarını haber vermek için.",
+  perm_full_p: "Telefon kilitliyken arama, her arama gibi tüm ekranı kaplar.",
+  perm_sobre_t: "Diğer uygulamaların üzerinde göster",
+  perm_sobre_p: "Başka bir uygulamadaysan arama kendiliğinden tam ekran açılır. Yalnızca bunun için kullanılır.",
+  perm_sobre_como: "Listede Nexbeat'i bul ve aç.",
+  perm_bat_p: "Bu olmadan pil tasarrufu Nexbeat'i dondurur; mesajların ve aramaların geç gelir ya da hiç gelmez.",
+  perm_gris: "Gri mi görünüyor? Nexbeat'in uygulama bilgilerini aç, üstteki ⋮ simgesine dokun, «Kısıtlanmış ayarlara izin ver» de ve yeniden dene.",
+  perm_ficha: "Nexbeat'in uygulama bilgilerini aç",
 };

@@ -68,6 +68,7 @@ export function _setupBackButton() {
         if (ccall) { if (typeof ccall._nxShut === 'function') ccall._nxShut(); else ccall.remove(); return true; }
         var wel = document.getElementById('nexo-welcome-overlay');
         if (wel) { var wsk = document.getElementById('nexo-welcome-skip'); if (wsk) wsk.click(); else wel.remove(); return true; }
+        if (document.getElementById('nexo-permisos')) { var pno = document.getElementById('nexo-perm-no'); if (pno) pno.click(); return true; } // F-132: «Ahora no»
         var bat = document.getElementById('nexo-bat-overlay');
         if (bat) { var bsk = document.getElementById('nexo-bat-skip'); if (bsk) bsk.click(); else bat.remove(); return true; }
         var sted = document.getElementById('sticker-editor');

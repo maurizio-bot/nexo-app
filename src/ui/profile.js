@@ -634,17 +634,13 @@ export function _refreshProfileBadge() {
   b.title = t('settings_title', 'Ajustes') + (news.diag ? ' · ' + news.diag + ' ' + t('autodiag_new', 'nuevos') : '');
 }
 
-// Ronda 2765: qué falta para que los avisos lleguen con la pantalla apagada (cada cosa con su botón para arreglarla)
+// Ronda 2765: lo que Android no deja comprobar (inicio automático del fabricante) y ocultar el aviso fijo, cada cosa con su botón
 function _renderAlertSettings() {
   var box = document.getElementById('nexo-alert-rows'), wake = document.getElementById('nexo-wake-msg');
   var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
   if (!box || !pl || typeof pl.alertSettings !== 'function') { if (box) box.textContent = t('prof_not_supported', 'Esta versión no lo permite.'); return; }
   pl.alertSettings().then(function(r) {
-    var rows = [
-      { k: 'notifications', ok: r.notifications, t: t('prof_alert_notif', 'Notificaciones'), no: t('prof_alert_notif_no', 'Desactivadas: no llega ningún aviso') },
-      { k: 'fullScreen', ok: r.fullScreen, t: t('prof_alert_fullscreen', 'Llamadas a pantalla completa'), no: t('prof_alert_fullscreen_no', 'No permitidas: la llamada sale solo como aviso') },
-      { k: 'battery', ok: r.battery, t: t('prof_alert_bg', 'Funcionar en segundo plano'), no: t('prof_alert_bg_no', 'El ahorro de batería puede congelar Nexbeat y retrasar los avisos') }
-    ];
+    var rows = []; // F-132 (dueño 23-12): los permisos no van aquí; se piden una sola vez, en fila (permisos_fila.js)
     // Ronda 2772: lo que cada fabricante esconde aparte y Android no deja comprobar (con su pantalla, si se encuentra)
     var VEND = { vivo: t('prof_vend_vivo', 'Vivo: activa «Inicio automático» y «Alto consumo en segundo plano» para Nexbeat'), iqoo: t('prof_vend_iqoo', 'iQOO: activa «Inicio automático» y «Alto consumo en segundo plano» para Nexbeat'),
       samsung: t('prof_vend_samsung', 'Samsung: batería de Nexbeat «Sin restricciones» y que no esté en «Apps en suspensión»'), xiaomi: t('prof_vend_xiaomi', 'Xiaomi: activa «Inicio automático» y, en Otros permisos, «Ventanas emergentes en segundo plano» para Nexbeat'),
@@ -652,10 +648,10 @@ function _renderAlertSettings() {
       realme: t('prof_vend_realme', 'Realme: permite el inicio automático de Nexbeat'), oneplus: t('prof_vend_oneplus', 'OnePlus: permite el inicio automático de Nexbeat'), huawei: t('prof_vend_huawei', 'Huawei: en «Inicio de apps», Nexbeat a mano y todo activado'),
       honor: t('prof_vend_honor', 'Honor: en «Inicio de apps», Nexbeat a mano y todo activado') };
     var vk = Object.keys(VEND).filter(function(k) { return String(r.vendor || '').indexOf(k) >= 0; })[0];
-    if (vk) rows.push({ k: 'vendor', info: true, t: VEND[vk] });
+    if (vk) rows.push({ k: 'vendor', t: VEND[vk] });
     // 3225 (dueño 17-11, captura de Jhonnatan en Xiaomi): el aviso fijo del servicio no se puede quitar desde la app (Android lo exige
     // mientras NEXO recibe con la app cerrada), pero cada uno puede ocultar su categoría: un toque lleva directo a ella
-    rows.push({ k: 'serviceNotice', info: true, icon: '🔕', t: t('prof_svc_notice', 'Aviso fijo «Listo para recibir mensajes y llamadas»: puedes ocultarlo; Nexbeat sigue recibiendo igual'), btn: t('prof_svc_notice_btn', 'Ocultar') });
+    rows.push({ k: 'serviceNotice', icon: '🔕', t: t('prof_svc_notice', 'Aviso fijo «Listo para recibir mensajes y llamadas»: puedes ocultarlo; Nexbeat sigue recibiendo igual'), btn: t('prof_svc_notice_btn', 'Ocultar') });
     box.innerHTML = '';
     rows.forEach(function(x) {
       var row = document.createElement('div');
@@ -663,24 +659,18 @@ function _renderAlertSettings() {
       row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;';
       var lbl = document.createElement('div');
       lbl.style.cssText = 'font-size:14px;';
-      // 3140: la marca de «listo» es una ✓ celeste (no el ✅ verde); lo pendiente sigue con ⚠️ y su botón
-      if (x.ok && !x.info) { var ok = document.createElement('span'); ok.className = 'nx-ok'; ok.textContent = '✓'; lbl.appendChild(ok); lbl.appendChild(document.createTextNode(' ' + x.t)); }
-      else lbl.textContent = x.info ? (x.icon || '📱') + ' ' + x.t : '⚠️ ' + x.t + ' — ' + x.no;
+      lbl.textContent = (x.icon || '📱') + ' ' + x.t;
       row.appendChild(lbl);
-      if (!x.ok) {
-        var b = document.createElement('button');
-        b.className = 'nx-btn'; b.style.cssText = 'width:auto;margin:0;padding:8px 14px;flex-shrink:0;';
-        b.textContent = x.btn || (x.info ? t('prof_open', 'Abrir') : t('prof_fix', 'Arreglar')); b.dataset.what = x.k;
-        b.onclick = function() { pl.openAlertSetting({ what: x.k }).catch(function() {}); setTimeout(_renderAlertSettings, 4000); };
-        row.appendChild(b);
-      }
+      var b = document.createElement('button');
+      b.className = 'nx-btn'; b.style.cssText = 'width:auto;margin:0;padding:8px 14px;flex-shrink:0;';
+      b.textContent = x.btn || t('prof_open', 'Abrir'); b.dataset.what = x.k;
+      b.onclick = function() { pl.openAlertSetting({ what: x.k }).catch(function() {}); };
+      row.appendChild(b);
       box.appendChild(row);
     });
     if (wake) { wake.checked = r.wakeOnMessage !== false; wake.onchange = function() { pl.setWakeOnMessage({ on: wake.checked }).catch(function() {}); }; }
   }).catch(function() { box.textContent = t('prof_check_fail', 'No se pudo comprobar.'); });
 }
-// Al volver de los ajustes del sistema, se vuelve a mirar
-document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible' && document.getElementById('nexo-alert-rows')) _renderAlertSettings(); });
 
 // ===================== v9.9.44: Protocolo Fénix (src/fenix/fenix.js, docs/FENIX.md) =====================
 var _fenixRecoveryText = '';

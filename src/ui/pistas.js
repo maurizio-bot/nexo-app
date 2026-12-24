@@ -32,7 +32,7 @@ export function pistaTapada() { return !!_cur || _blocked(null); }
 
 function _blocked(host) {
   if (typeof document === 'undefined' || !document.body || document.visibilityState === 'hidden') return true;
-  if (document.querySelector('#nx-portada, #nx-espera, #nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #nx-pri-ask, #nx-pri-toast, #nexo-est-hint, #nexo-settings-sheet, #nexo-profile-sheet')) return true;
+  if (document.querySelector('#nx-portada, #nx-espera, #nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #nexo-permisos, #nx-pri-ask, #nx-pri-toast, #nexo-est-hint, #nexo-settings-sheet, #nexo-profile-sheet')) return true;
   var modal = document.querySelector('[aria-modal="true"]');
   if (modal && !(host && (modal === host || host.contains(modal)))) return true;
   // algo fijo de pantalla completa por encima que no es su pantalla (recortar foto, fondo, juego, bloqueo, otra llamada…)

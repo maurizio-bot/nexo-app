@@ -355,8 +355,6 @@ export default {
   pri_empezar: "Get started",
   pri_alguien: "your contact",
   pri_avisos_t: "Should I let you know when {name} replies?",
-  pri_avisos_s: "That way you'll know even with Nexbeat closed. Android will ask you.",
-  pri_avisos_si: "Yes, let me know",
   pri_ahora_no: "Not now",
   pri_saludo: "Hi! I'm on Nexbeat now 👋",
   pri_espera_t: "{name} is waiting for you",
@@ -504,7 +502,6 @@ export default {
   pe_hint: "Tap a photo to edit it.",
   set_sec_diag_d_store: "Automatic diagnostics and welcome guide",
   // Bienvenida ≤ 40 s (05-12, ESTANDAR §1.9 l)
-  pri_avisos_t2: "Shall I let you know when {name} writes to you?",
   pri_c_link: "Invite with a link",
   pri_c_link_s: "On WhatsApp or any app you like: one tap and you're talking.",
   pri_c_cerca2: "Near you",
@@ -825,4 +822,15 @@ export default {
   fmd_llego: "The sample arrived. Now sign on this phone.",
   fmd_enviado: "Numbers sent. Thank you.",
   fmd_no_enviado: "The numbers weren't sent: they stay in “Copy diagnostics”.",
+  // F-132: los permisos en fila, una sola vez (permisos_fila.js)
+  perm_paso: "Permission {n} of {m}",
+  perm_si: "Allow",
+  perm_avisos_p: "To let you know about your messages and calls even when Nexbeat is closed.",
+  perm_full_p: "With the phone locked, the call fills the whole screen, like any other call.",
+  perm_sobre_t: "Display over other apps",
+  perm_sobre_p: "If you're in another app, the call opens by itself on the full screen. It's used only for that.",
+  perm_sobre_como: "Find Nexbeat in the list and turn it on.",
+  perm_bat_p: "Without this, battery saving freezes Nexbeat and your messages and calls arrive late or not at all.",
+  perm_gris: "Is it greyed out? Open Nexbeat's app info, tap ⋮ at the top, «Allow restricted settings», and try again.",
+  perm_ficha: "Open Nexbeat's app info",
 };
