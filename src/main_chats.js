@@ -1,6 +1,6 @@
 import { loadRemoved } from './ui/eliminados.js'; // F-90
 import { initSinSello } from './ui/sello_oculto.js';
-import { rxClave } from './core/id_autor.js';
+import { rxClave } from './core/id_autor.js'; import { meMenciona } from './ui/menciones_texto.js'; import { mencionesOn } from './ui/chat_mute.js'; import { isBlocked } from './ui/bloqueo.js'; // D-1
 import { rxMarca, rxTrasGuardar } from './ui/rx_disco.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
 import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId, _vista } from './ui/chat_format.js';
@@ -291,7 +291,7 @@ function _handleIncomingMessage(msg) {
       // 02-12 (dueño, S24↔S23 3204: «veo el aviso y en la lista el mensaje nuevo, pero en el chat no hay nada»): lo que la sincronía
       // recupera es VIEJO y se coloca en su fecha (arriba en el chat): ni aviso ni no-leído, que no parezca un mensaje nuevo
       if (msg._syncOld) quiet = true;
-      _notifier.incoming(grpN ? { cid: grpN.id, msgId: nId, name: grpN.name, preview: who + ': ' + pvw, quiet: quiet }
+      _notifier.incoming(grpN ? { cid: grpN.id, msgId: nId, name: grpN.name, preview: who + ': ' + pvw, quiet: quiet, mencion: mencionesOn(grpN.id) && !isBlocked(senderId) && meMenciona(msg.content, localUUID) } // D-1
         : { cid: senderId, msgId: nId, name: who, preview: pvw, quiet: quiet });
     }
   } catch (err) {

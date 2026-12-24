@@ -19,7 +19,7 @@ import { vaultDeleteMessage, vaultPatchMessage } from '../vault/vault_manager.js
 import { _failStatus, _isBLEContact } from './ble_helpers.js';
 import { vaultContactosLeidos } from '../vault/vault_contacts.js'; import { retGuarda } from './rx_retenidos.js';
 import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
-import { t } from './i18n.js';
+import { t } from './i18n.js'; import { myDisplayName } from './display_name.js'; // D-1
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
 import { groupClavesMethods } from './group_claves.js'; // F-84: claves de los miembros que no son contactos
@@ -393,6 +393,7 @@ export class Groups {
     if (extra) Object.keys(extra).forEach(function(k) { if (extra[k] !== undefined) envO[k] = extra[k]; });
     // Auditoría 23-11 (G-L1): la pregunta «mándame tu estado» (q) no lleva el nombre ni la lista de miembros (no le hacen falta a
     // quien contesta y no se filtran si la pregunta va a quien no debía)
+    var yo = envO.q ? '' : myDisplayName(); if (yo) envO.u = yo; // D-1: cómo me llamo: con ese nombre me mencionan los demás, no con el que me tenga puesto cada uno
     if (envO.q) { delete envO.n; envO.m = []; delete envO.k; }
     return envO;
   }
@@ -548,6 +549,7 @@ export class Groups {
       var cards = env.k.filter(function(c) { var id = _nid(c && c.nexoId); return id !== me && id !== nx && g.members.indexOf(id) >= 0; });
       if (cards.length) this.ble.addSharedContacts(cards, nx, { quiet: true });
     }
+    if (typeof env.u === 'string') { var suyo = env.u.replace(/[\u0000-\u001f<>@]/g, '').trim().substring(0, 40); if (suyo) (g.nom = g.nom || {})[nx] = suyo; } // D-1: lo dice él, por su canal cifrado
     try { this._sobreRx(g, nx, env); } catch (eR) {} // 06-12: su llave de remitente del grupo y si su build sabe de sobres de grupo
     if (wireId) { this.senders.set(wireId, nx); if (this.senders.size > 500) this.senders.delete(this.senders.keys().next().value); }
     this._save();

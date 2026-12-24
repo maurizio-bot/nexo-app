@@ -57,6 +57,7 @@ class MutedChatsTest {
         assertEquals(BgInbox.Kind.MESSAGE, msg.kind); assertEquals(A, msg.from)
         assertTrue(calla(msg, false), "mensaje de A silenciado: sin «Mensaje nuevo»")
         assertFalse(calla(BgInbox.classify(chatFrom(B)), false), "B no está silenciado: avisa")
+        com.nexo.ble.SobreOculto.llamadas.clear() // el freno de llamadas es del proceso: otra prueba pudo usarlo antes
         val llamada = BgInbox.classify(chatFrom(A, ",\"cl\":1"))
         assertTrue(llamada.call); assertFalse(calla(llamada, false), "la LLAMADA de A suena aunque esté silenciado")
         val trozo = BgInbox.classify("""{"v":2,"t":"f","m":"f1","i":0,"n":9,"d":"x","fr":"NXAAAAAAAA","tp":"image","k":"a"}""")

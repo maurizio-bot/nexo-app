@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Wi-Fi của bạn đang tắt. Bật lên để nhận nhanh hơn; không cần internet.",
   wt_pide_aviso: "Muốn gửi cho bạn một tệp. Bật Wi-Fi để nhận nhanh hơn.",
   wt_cerrar: "Đóng",
+  mn_lista: "Nhắc đến ai đó", // D-1: menciones con @ en grupos
+  mn_avisar: "Báo cho tôi khi được nhắc đến, kể cả khi nhóm đang tắt tiếng",
+  mute_note_grp: "Sẽ không đổ chuông hay báo tin nhắn, trừ khi bạn được nhắc đến. Cuộc gọi vẫn đổ chuông.",
 };

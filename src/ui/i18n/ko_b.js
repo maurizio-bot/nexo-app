@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "내 Wi-Fi가 꺼져 있어요. 켜면 더 빨리 받을 수 있어요. 인터넷은 필요 없어요.",
   wt_pide_aviso: "파일을 보내려고 해요. Wi-Fi를 켜면 더 빨리 받을 수 있어요.",
   wt_cerrar: "닫기",
+  mn_lista: "멘션하기", // D-1: menciones con @ en grupos
+  mn_avisar: "그룹 알림이 꺼져 있어도 나를 멘션하면 알림 받기",
+  mute_note_grp: "나를 멘션한 경우가 아니면 메시지 소리나 알림이 없어요. 통화는 울려요.",
 };
