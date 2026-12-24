@@ -12,6 +12,7 @@
 //  I  el teléfono no contesta a nada: 5 s y la pregunta corta sin respuesta (1 s), aviso.
 //  J  leer los contactos da error 4 veces: tras la tercera, aviso; nada guardado encima; a la quinta lee, se quita y abre con los contactos.
 //  K  da error 2 veces y luego lee: sin aviso y con sus contactos (antes: lista vacía).  L  clave del cifrado perdida: abre y lo pregunta ella.
+//  M  con un chat ya elegido y su historial sin contestar (la app se quedaba debajo del pulpo): se quita y se ve la app, sin aviso.
 // Uso: node arranqueatascado.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -46,6 +47,10 @@ function abre(name, native, o) {
       ['saveToFile', 'deleteFile'].forEach((m) => { w[m] = (a) => { p.escrito.push(m + ' ' + (a && a.filename)); return pl[m](a); }; });
       w.loadFromFile = (a) => { const e = o.lee && a && o.lee[a.filename]; return e ? e.then(() => pl.loadFromFile(a)) : pl.loadFromFile(a); };
       if (o.error) { const lee = w.loadFromFile; let k = 0; w.loadFromFile = (a) => (a && a.filename === LIB && ++k <= o.error ? Promise.reject(new Error('Keystore no disponible')) : lee(a)); }
+      if (o.chat) {
+        const lee = w.loadFromFile; w.loadFromFile = (a) => (a && /aaaa1111/.test(a.filename) ? nunca : lee(a));
+        let bi; Object.defineProperty(win, 'bleInterface', { configurable: true, get: () => bi, set: (x) => { bi = x; Promise.resolve().then(() => { p.elegido = true; x.openChat('nxaaaa1111'); }); } });
+      }
       if (o.mudo) w.isAdvertising = () => nunca;
       if (o.perdida) w.atRestStatus = () => Promise.resolve({ active: false, perdida: true });
       if (o.permisos) w.checkBLEStatus = (a) => o.permisos.then(() => pl.checkBLEStatus(a));
@@ -88,6 +93,7 @@ const desdePaso = (p) => { const a = p.pasos.filter((x) => x[1] <= p.aviso); ret
   ok('A5_abre_tarde', await hasta(() => A.win.NEXO.initialized && !aviso(A) && !pulpo(A) && filas(A) === 2, 30000), [aviso(A), filas(A)]);
 
   const C = abre('C', tel('C', true), {}), D = abre('D', tel('D', false), { nuevo: true }), E = abre('E', tel('E', true), { rompe: true });
+  const M = abre('M', tel('M', true), { chat: true });
   await hasta(() => E.aviso, 15000);
   r.E_ms = E.falla ? E.aviso - E.falla : -1; ok('E1_excepcion_al_momento', E.falla > 0 && E.aviso > 0 && Math.abs(r.E_ms) < 1000 && !pulpo(E) && PIDE.test(aviso(E)), [r.E_ms, aviso(E)]);
   const F = abre('F', tel('F', true), { permisos: tras(3000), lee: { [LIB]: tras(10000), [FIJ]: tras(13000) } }), G = abre('G', tel('G', true), { lee: { [FIJ]: nunca } }), H = abre('H', tel('H', true), { permisos: tras(16000) });
@@ -98,6 +104,7 @@ const desdePaso = (p) => { const a = p.pasos.filter((x) => x[1] <= p.aviso); ret
   r.F_ms = (F.pasos.length ? F.pasos[F.pasos.length - 1][1] : 0) - F.t0; ok('F2_lento_de_verdad_y_sin_aviso', r.F_ms >= 12500 && !F.aviso, r.F_ms);
   await sleep(Math.max(0, H.t0 + 13000 - Date.now())); ok('H2_no_pide_permisos', !H.win.document.getElementById('nexo-perm-overlay') && PIDE.test(aviso(H)));
   ok('H3_contesta_tarde_y_abre', await hasta(() => filas(H) === 2 && !aviso(H) && !pulpo(H), 20000), [aviso(H), filas(H)]);
+  r.M_pasos = M.pasos.map((x) => x[0]).join(); ok('M1_chat_sin_contestar_no_deja_el_pulpo', M.elegido && !pulpo(M) && !M.aviso && filas(M) === 2, [r.M_pasos, pulpo(M), !!M.aviso, filas(M)]);
   ok('C1_normal', !pulpo(C) && !C.aviso && filas(C) === 2 && C.win.NEXO.initialized);
   const I = abre('I', tel('I', true), { lee: { [LIB]: nunca }, mudo: true }), J = abre('J', tel('J', true), { error: 4 }), K = abre('K', tel('K', true), { error: 2 }), L = abre('L', tel('L', true), { error: 1e9, perdida: true });
   await hasta(() => J.aviso, 12000);

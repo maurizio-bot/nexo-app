@@ -586,6 +586,7 @@ async function initializeNexoApp() {
     _setupKeyboardShortcuts();
     _setupJumpButton();
     _setupBackButton();
+    arranquePaso('interfaz');
     await _loadPersistedMessages();
     console.log('[MAIN] Fase 4 hooks OK');
     NEXO_DIAG.hideSplash();
