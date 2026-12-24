@@ -936,8 +936,14 @@ class NativePhone {
   // me: mi NEXO ID (Kotlin 2760: lo que llega por Jump para mí → solo aviso)
   // Kotlin bloqueo (24-11, BgInbox.classify + MutedChats.isBlocked): lo de un bloqueado fuera de un grupo → IGNORE (ni buzón, ni aviso,
   // ni llamada, ni ✓✓). blocked: el conjunto de este teléfono (lo da la app con setMutedChats blocked). NEXO_OLD_BLOCK=1: nativo de antes
-  static classifyClosed(json, me, blocked, removed, removedGrp, past) {
+  static classifyClosed(json, me, blocked, removed, removedGrp, past, comun) {
     const info = NativePhone._classifyRaw(json, me);
+    // SEG-R 10 (Kotlin MutedChats.ignores): lo de un grupo, solo de uno mío en el que esté
+    const mudo = info.from && ((blocked && blocked.has(info.from)) || (removed && removed.has(info.from))), c = mudo && process.env.NEXO_OLD_BLOCK !== '1' && comun && comun.get(info.from);
+    if (c && (info.kind === 'MESSAGE' || info.kind === 'NOTIFY_ONLY')) {
+      let suelta = false; try { suelta = JSON.parse(json).type === 'nexo_gcall'; } catch (e) {}
+      return (info.group ? c.has(info.group) : suelta && c.size > 0) ? info : { kind: 'IGNORE', from: info.from, msgId: '' };
+    }
     // F-90 (Kotlin MutedChats.ignores): lo de un eliminado, igual; lo de un grupo, solo si comparte alguno
     if (removed && (info.kind === 'MESSAGE' || info.kind === 'NOTIFY_ONLY') && removed.has(info.from) && !((info.group || String(json).indexOf('"nexo_gcall"') >= 0) && removedGrp && removedGrp.has(info.from))) return { kind: 'IGNORE', from: info.from, msgId: '' };
     if (process.env.NEXO_OLD_BLOCK !== '1' && blocked && blocked.size && (info.kind === 'MESSAGE' || info.kind === 'NOTIFY_ONLY') && !info.group &&
@@ -1237,7 +1243,7 @@ class NativePhone {
   }
   _bgNotify(json, fromAddress, lanNx, datos) {
     if (this.appActive !== false || this.closedMode || this.opts.noBgNotify) return;
-    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast);
+    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast, this.comun);
     if (info.kind === 'IGNORE') this._evidLlega(fromAddress || 'lan:' + lanNx, json); // F-91
     if (!info.msgId && !parece(json)) return;
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A
@@ -1533,7 +1539,7 @@ class NativePhone {
     if (!this.evid || !this.evid.size) return;
     let o; try { o = JSON.parse(json); } catch (e) { return; }
     const from = String(o.from || o.fr || '').toLowerCase(), yo = String(this.advertisingId || '').toLowerCase(), box = this.evidBox = this.evidBox || [];
-    if (o.g || o.q === 1 || (o.dn && String(o.dn).toLowerCase() !== yo)) return;
+    if ((o.g && !(this.comun && this.comun.has(from) && !this.comun.get(from).has(String(o.g).toLowerCase()))) || o.q === 1 || (o.dn && String(o.dn).toLowerCase() !== yo)) return;
     const suyo = () => this.evid.has(from) && this.blocked && this.blocked.has(from) && this._sealCheck(json, { kind: 'MESSAGE', from }) === true;
     let k = '';
     if (o.type === 'chat') { if ((o.to && String(o.to).toLowerCase() !== yo) || !/^E2:/.test(String((o.payload || {}).text || '')) || !suyo()) return; k = 'm|' + from + '|' + o.msgId; }
@@ -1545,7 +1551,7 @@ class NativePhone {
     if (!box.some((x) => x.k === k)) box.push({ k, d: dev, c: json, ts: Date.now() });
   }
   _closedReceive(fromAddress, json) {
-    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast), lan = /^lan:/.test(fromAddress || '') ? fromAddress.slice(4) : null; // F-69
+    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast, this.comun), lan = /^lan:/.test(fromAddress || '') ? fromAddress.slice(4) : null; // F-69
     if (info.kind === 'IGNORE') this._evidLlega(fromAddress, json); // F-91
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A (23-11)
     if (parece(json) && NativePhone.trozosSinApp().cerrada) { // F-37 parte 1 (trozoCerrada)
@@ -2802,6 +2808,7 @@ class NativePhone {
         if (a && Array.isArray(a.evid)) self.evid = new Set(a.evid.map((x) => String(x).toLowerCase())); // F-91
         if (a && Array.isArray(a.blockedPast)) self.blockedPast = new Map(a.blockedPast.map((x) => [String(x.id).toLowerCase(), x.p])); // F-90
         if (a && Array.isArray(a.removed)) { self.removed = new Set(a.removed); self.removedGrp = new Set(a.removedGrp || []); } // F-90
+        if (a && Array.isArray(a.comun)) self.comun = new Map(a.comun.map((x) => [String(x.id).toLowerCase(), new Set(x.g || [])])); // SEG-R 10
         if (a && Array.isArray(a.chats)) {
           self.muted = new Map(); self.mutedCalls = (self.mutedCalls || 0) + 1;
           a.chats.forEach((x) => { const id = String((x && x.id) || '').toLowerCase(), u = Number(x && x.until); if (/^(nx|gr)[0-9a-z]{8}$/.test(id) && isFinite(u) && u >= 0) self.muted.set(id, u); });

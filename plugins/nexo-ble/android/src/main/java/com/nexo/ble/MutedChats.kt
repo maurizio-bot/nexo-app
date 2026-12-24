@@ -38,6 +38,10 @@ object MutedChats {
     @Volatile private var blockedSet: Set<String> = emptySet()
     @Volatile private var removedSet: Set<String> = emptySet()
     @Volatile private var removedGrpSet: Set<String> = emptySet()
+    // SEG-R 10: de cada bloqueado o eliminado, mis grupos en los que sigue (comun: [{id, g: [grupo]}]).
+    @Volatile private var comunMap: Map<String, Set<String>> = emptyMap()
+    fun setComun(c: Map<String, Set<String>>) { comunMap = HashMap(c) }
+    fun comun(): Map<String, Set<String>> = comunMap
     @Volatile private var past: Map<String, LongArray> = emptyMap()
     /** ¿Ya se sabe la lista en este proceso? (la dio la app o se leyó de lo guardado) */
     @Volatile var loaded = false
@@ -71,17 +75,39 @@ object MutedChats {
     private fun pastJson() = JSONArray(past.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("p", JSONArray(it.value.toList())) })
     fun setRemoved(r: Set<String>, g: Set<String>) { removedSet = HashSet(r); removedGrpSet = HashSet(g) }
     /** La cuenta se borró del teléfono (NetBgHome.forget): se olvida. */
-    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); loaded = false }
+    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); comunMap = emptyMap(); loaded = false }
 
     /** ¿Contacto bloqueado? (NEXO ID) */
     fun isBlocked(nx: String): Boolean = nx.isNotEmpty() && blockedSet.contains(nx.lowercase())
-    /** ¿Lo que manda se ignora? Bloqueado: lo de fuera de un grupo. Eliminado: además lo de un grupo si no comparte ninguno con la persona. */
-    fun ignores(nx: String, deGrupo: Boolean): Boolean {
+    /** Lo que dice ser de un grupo sin decir de cuál (una llamada de grupo suelta, la copia de un mensaje de grupo en un relé). */
+    const val ALGUNO = "?"
+    /** ¿Bloqueado o eliminado? De él solo se atiende lo de un grupo en común. */
+    fun mudo(nx: String): Boolean = ignores(nx, "")
+    /**
+     * ¿Lo que manda se ignora? Bloqueado o eliminado: todo menos lo de un grupo MÍO en el que ÉL esté. SEG-R 10.
+     * grupo: "" = no es de un grupo; ALGUNO = de alguno, sin decir cuál.
+     */
+    fun ignores(nx: String, grupo: String): Boolean {
         val id = nx.lowercase()
-        if (id.isEmpty()) return false
-        if (!deGrupo) return blockedSet.contains(id) || removedSet.contains(id)
-        return removedSet.contains(id) && !removedGrpSet.contains(id)
+        if (id.isEmpty() || (!blockedSet.contains(id) && !removedSet.contains(id))) return false
+        if (grupo.isEmpty()) return true
+        val c = comunMap[id] ?: return removedSet.contains(id) && !removedGrpSet.contains(id)
+        return if (grupo == ALGUNO) c.isEmpty() else !c.contains(grupo.lowercase())
     }
+    private val GR = Regex("^gr[0-9a-z]{8}$")
+    fun comunFromApp(arr: JSONArray?): Map<String, Set<String>> {
+        val m = HashMap<String, Set<String>>()
+        if (arr != null) for (i in 0 until arr.length()) {
+            if (m.size >= 2 * MAX) break
+            val o = arr.optJSONObject(i) ?: continue; val id = o.optString("id").lowercase(); val g = o.optJSONArray("g") ?: continue
+            if (NX.matches(id)) m[id] = (0 until g.length()).map { g.optString(it).lowercase() }.filter { GR.matches(it) }.toSet()
+        }
+        return m
+    }
+    private fun comunJson() = JSONArray(comunMap.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("g", JSONArray(it.value.sorted())) })
+    private fun comunFrom(text: String?): Map<String, Set<String>> = try {
+        if (text == null || SafeJson.reject(text)) emptyMap() else comunFromApp(JSONObject(text).optJSONArray("comun"))
+    } catch (e: Exception) { emptyMap() }
     private val NX = Regex("^nx[0-9a-z]{8}$")
     // [NEXO ID]: lo que no es un NEXO ID se salta; como mucho MAX
     fun blockedFromApp(arr: JSONArray?): Set<String> {
@@ -133,7 +159,7 @@ object MutedChats {
 
     fun json(m: Map<String, Long>, b: Set<String> = emptySet(), r: Set<String> = emptySet(), g: Set<String> = emptySet()): String = JSONObject().put("v", 1)
         .put("chats", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("until", it.value) }))
-        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).put("past", pastJson()).put("evid", JSONArray(evidSet.sorted())).toString()
+        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).put("past", pastJson()).put("comun", comunJson()).put("evid", JSONArray(evidSet.sorted())).toString()
 
     // null si no se entiende
     fun from(text: String?, now: Long): Map<String, Long>? = try {
@@ -159,6 +185,6 @@ object MutedChats {
         if (loaded) return
         val text = try { read() } catch (e: Exception) { return }
         val m = if (text == null) emptyMap() else from(text, now) ?: emptyMap()
-        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setEvid(blockedFrom(text, "evid")); set(m, blockedFrom(text)) }
+        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setComun(comunFrom(text)); setEvid(blockedFrom(text, "evid")); set(m, blockedFrom(text)) }
     }
 }

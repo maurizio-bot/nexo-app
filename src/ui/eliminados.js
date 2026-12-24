@@ -10,6 +10,7 @@
  */
 import { storeGuard } from '../vault/carga_segura.js';
 import { _getBLEContacts, _normId } from './ble_helpers.js';
+import { blockedIds } from './bloqueo.js';
 
 export var REMOVED_FILE = 'nexo_eliminados.json', REMOVED_MAX = 500;
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -64,16 +65,18 @@ export function pushRemoved() {
   var fuera = Object.keys(_l).filter(function(nx) { return !_l[nx].b && _esContacto(nx); });
   if (fuera.length) { fuera.forEach(function(nx) { delete _l[nx]; }); _save(); }
   if (!gs || !gs.loaded || typeof gs._comparte !== 'function' || !p || typeof p.setMutedChats !== 'function') return; // sin los grupos callaría a un miembro
-  var ids = Object.keys(_l).filter(function(nx) { return !_esContacto(nx); }).sort(), grp = ids.filter(function(nx) { return gs._comparte(nx); }), sig = ids.join() + '|' + grp.join();
+  var ids = Object.keys(_l).filter(function(nx) { return !_esContacto(nx); }).sort(), grp = ids.filter(function(nx) { return gs._comparte(nx); });
+  // SEG-R 10: de cada uno y de cada bloqueado, en qué grupos míos está
+  var comun = ids.concat(blockedIds().filter(function(nx) { return ids.indexOf(nx) < 0; })).map(function(nx) { return { id: nx, g: gs._enComun(nx) }; }), sig = ids.join() + '|' + grp.join() + '|' + JSON.stringify(comun);
   if (sig === _sig) return;
   _sig = sig;
-  try { Promise.resolve(p.setMutedChats({ removed: ids, removedGrp: grp })).catch(function() { _sig = null; }); } catch (e) { _sig = null; }
+  try { Promise.resolve(p.setMutedChats({ removed: ids, removedGrp: grp, comun: comun })).catch(function() { _sig = null; }); } catch (e) { _sig = null; }
 }
 
 // Al arrancar, con los contactos ya leídos. La primera vez, los que ya se habían eliminado antes de esta versión (los que se recuerdan)
 export function loadRemoved() {
   if (typeof window !== 'undefined' && window.addEventListener) ['nexo:ble:contactsSaved', 'nexo:groups'].forEach(function(ev) { window.addEventListener(ev, pushRemoved); });
-  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:block', function(ev) { var d = (ev && ev.detail) || {}, e = _l[_normId(d.id)]; if (e && d.blocked && !e.nb) { e.nb = 1; _save(); } });
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:block', function(ev) { var d = (ev && ev.detail) || {}, e = _l[_normId(d.id)]; if (e && d.blocked && !e.nb) { e.nb = 1; _save(); } pushRemoved(); });
   return _g().load(_plugin(), function(o) {
     var l = o && o.l;
     if (l && typeof l === 'object') Object.keys(l).forEach(function(k) { var nx = _normId(k); var e = l[k]; if (NX_RE.test(nx) && !_l[nx] && e && typeof e === 'object') { _l[nx] = { at: Number(e.at) || 1 }; if (typeof e.pk === 'string') _l[nx].pk = e.pk; ['d', 'nb', 'b'].forEach(function(m) { if (e[m]) _l[nx][m] = 1; }); } });

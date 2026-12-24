@@ -41,8 +41,8 @@ class EvidCaja(private val file: File, private val maxBytes: Long = 1_500_000L) 
     private fun clave(dev: String, o: JSONObject, json: String, me: String, desde: (String) -> Long, sign: (String, String) -> String?, ahora: Long): String? {
         val yo = me.lowercase(); val dn = o.optString("dn").lowercase()
         if (dn.isNotEmpty() && dn != yo) return null
-        if (o.optString("g").isNotEmpty() || o.optInt("q") == 1) return null
-        val from = o.optString("from").ifEmpty { o.optString("fr") }.lowercase()
+        val from = o.optString("from").ifEmpty { o.optString("fr") }.lowercase(); val g = o.optString("g")
+        if ((g.isNotEmpty() && !MutedChats.ignores(from, g)) || o.optInt("q") == 1) return null // lo de un grupo en común no es evidencia: se ve en el grupo
         fun suyo() = MutedChats.conEvid(from) && BgInbox.sealCheck(json, me, desde(from)) { sign(from, it) } == true
         if (o.optString("type") == "chat") {
             val to = o.optString("to").lowercase()

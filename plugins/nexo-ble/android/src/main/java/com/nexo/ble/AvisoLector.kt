@@ -52,7 +52,7 @@ object AvisoLector {
     // Lo que se miró antes de leer puede haber cambiado: la app ya está a la vista (lo enseña ella), o el chat se silenció o bloqueó
     // (el bloqueo de un contacto no toca lo de un grupo: BgInbox.classify)
     private fun sobra(from: String, grupo: String): Boolean = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true ||
-        MutedChats.ignores(from, grupo.isNotEmpty()) || MutedChats.silences(false, from, grupo, grupo.isNotEmpty())
+        MutedChats.ignores(from, grupo) || MutedChats.silences(false, from, grupo, grupo.isNotEmpty())
 
     private fun lee(ctx: Context, from: String, msgId: String, paquete: String, grupo: String): String {
         AvisoTexto.ensureLoaded { NetBgHome.lee(ctx, AvisoTexto.FILE) }
