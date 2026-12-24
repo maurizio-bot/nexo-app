@@ -58,53 +58,46 @@ const msgNotifs = (n, chat, n0) => n.notifLog.slice(n0).filter((x) => x.chatId =
 const out = (r, code) => { console.log('NOMBRESELLADO ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_nombresellado.txt'), logs.join('\n')); process.exit(code); };
 
 
+const tiene = (p, nx) => p.win.bleInterface.getContacts().some((c) => String(c.nexoId || c.deviceUUID || '').toLowerCase() === nx && c.publicKey);
 (async () => {
   const r = { prueba: 'nombresellado', build: path.basename(buildDir) };
-  const radio = new Radio();
-  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base)), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base));
-  [nA, nB].forEach((n) => { radio.add(n); n.load(); });
+  const radio = new Radio(), largo = (t) => t + ' ' + 'abcdefghij '.repeat(400);
+  // Uno por caso, todos a la vez: escribe a B, que ya no los tiene (como al volver a una copia de antes)
+  const CASOS = { N1: ['corto'], N2: [largo('largo')], N3: ['corto', {}], N4: [largo('largo'), {}], N5: ['corto', { sin: 1 }] };
+  const nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base)); radio.add(nB); nB.load();
+  const NOMBRE = { N1: 'Eva', N2: 'Leo', N3: 'Gil', N4: 'Luz', N5: 'Iris' }, de = {}, tocados = {}; let toca = false;
   // El teléfono de en medio: todo lo que le llega a B pasa por aquí, y solo puede tocar lo que va fuera del cifrado
-  let toca = null; const emite = nB.emit.bind(nB);
+  const emite = nB.emit.bind(nB);
   nB.emit = (ev, d) => {
     if (toca && ev === 'onPayloadReceived' && d && typeof d.content === 'string') {
-      let o = null; try { o = JSON.parse(d.content); } catch (e) {}
-      if (o && toca(o)) { const t = JSON.stringify(o); d = Object.assign({}, d, { content: t, data: t }); }
+      let o = null, si = false; try { o = JSON.parse(d.content); } catch (e) {}
+      const k = o && de[String(o.fr || o.from || '').toLowerCase()], f = k && CASOS[k][1]; if (!f) return emite(ev, d);
+      if (o && o.type === 'chat' && o.payload && o.payload.senderName) { o.payload.senderName = 'Banco'; si = true; }
+      if (o && o.t === 'c' && o.f) { o.f = 'Banco'; si = true; }
+      if (si) { if (f.sin) ['nf', 'sl', 's2', 's3'].forEach((x) => delete o[x]); tocados[k] = (tocados[k] || 0) + 1; const t = JSON.stringify(o); d = Object.assign({}, d, { content: t, data: t }); }
     }
     return emite(ev, d);
   };
-  const A = await boot('A', nA), B = await boot('B', nB), bi = B.win.bleInterface;
-  const idA = A.win.bleInterface.localNexoId.toLowerCase(), idB = bi.localNexoId.toLowerCase();
-  A.win.bleInterface.togglePanel(); const okB = await addFound(A, 'B'); A.win.bleInterface.togglePanel();
-  if (!okB) out(Object.assign(r, { resultado: 'FALLO', error: 'no empareja' }), 1);
-  await openChat(A, idB); typeSend(A, 'hola B');
-  await waitFor(async () => (await has(B, idA, 'hola B')), 30000);
-  const largo = (t) => t + ' ' + 'abcdefghij '.repeat(400);
-  let tocados = 0;
-  // B pierde su libreta (como al volver a una copia de antes) y A le escribe
-  const caso = async (texto, f) => {
-    B.win.vaultSaveContacts([]); bi._reqSave('nexo_req_in', []); bi._held = []; await sleep(300);
-    tocados = 0; toca = f && ((o) => { const s = f(o); if (s) tocados++; return s; });
-    typeSend(A, texto);
-    const s = await waitFor(() => bi.pendingRequests().some((x) => x.id === idA && x.msg), 40000);
-    const q = bi.pendingRequests().find((x) => x.id === idA) || {}; toca = null;
-    // se acepta y se lee (y su ✓✓ deja libre lo siguiente)
-    if (s !== null) await bi.acceptRequest(idA);
-    const lee_s = s === null ? null : await waitFor(() => has(B, idA, texto.substring(0, 4)), 30000);
-    await waitFor(async () => delivered(await statusOf(A, idB, texto.substring(0, 4))), 30000);
-    return { s, nombre: q.name, tocados, es: q.id === idA, lee_s };
-  };
-  const falso = (sin) => (o) => {
-    let si = false;
-    if (o.type === 'chat' && o.payload && o.payload.senderName) { o.payload.senderName = 'Banco'; si = true; }
-    if (o.t === 'c' && o.f) { o.f = 'Banco'; si = true; }
-    if (si && sin) ['sf', 'sl', 's2', 's3'].forEach((k) => delete o[k]);
-    return si;
-  };
-  r.N1 = await caso('[N1] corto'); r.N2 = await caso(largo('[N2]'));
-  r.N3 = await caso('[N3] corto', falso()); r.N4 = await caso(largo('[N4]'), falso());
-  r.N5 = await caso('[N5] corto', falso(true));
-  const nom = A.win.bleInterface.localDeviceName;
-  r.ok = { N1: r.N1.nombre === nom, N2: r.N2.nombre === nom.substring(0, 12), N3: r.N3.es && r.N3.tocados > 0 && r.N3.nombre === '', N4: r.N4.es && r.N4.tocados > 0 && r.N4.nombre === '', leidos: ['N1', 'N2', 'N3', 'N4', 'N5'].every((k) => r[k].lee_s !== null), N5: r.N5.es && r.N5.tocados > 0 && r.N5.nombre === '' };
+  const B = await boot('B', nB), bi = B.win.bleInterface, idB = bi.localNexoId.toLowerCase();
+  B.win.NEXO_REQ_FLOOD = { min: 0, max: 100 };
+  const P = {};
+  await Promise.all(Object.keys(CASOS).map(async (k, i) => {
+    const m = 'AA:AA:AA:AA:AA:0' + (i + 1), n = new NativePhone(NOMBRE[k], m, Object.assign({}, base)); radio.add(n); Object.keys(P).forEach((x) => radio.block(P[x].native, n)); P[k] = { native: n }; n.load();
+    const p = P[k] = await boot(NOMBRE[k], n); p.id = p.win.bleInterface.localNexoId.toLowerCase(); de[p.id] = k;
+    p.win.bleInterface.togglePanel(); p.ok = await addFound(p, 'B'); p.win.bleInterface.togglePanel();
+    p.ok = p.ok && (await waitFor(async () => { if (bi.pendingRequests().some((x) => x.id === p.id)) await bi.acceptRequest(p.id); return tiene(p, idB) && tiene(B, p.id); }, 40000)) !== null; await openChat(p, idB);
+  }));
+  if (!Object.values(P).every((p) => p.ok)) out(Object.assign(r, { resultado: 'FALLO', error: 'no empareja', p: Object.keys(P).map((k) => [k, P[k].ok]) }), 1);
+  B.win.vaultSaveContacts([]); await sleep(300); toca = true;
+  await Promise.all(Object.keys(CASOS).map(async (k) => {
+    const p = P[k], t = '[' + k + '] ' + CASOS[k][0]; typeSend(p, t);
+    const s = await waitFor(() => bi.pendingRequests().some((x) => x.id === p.id && x.msg), 45000), q = bi.pendingRequests().find((x) => x.id === p.id) || {};
+    // se acepta y se lee
+    if (s !== null) await bi.acceptRequest(p.id);
+    r[k] = { s, nombre: q.name, tocados: tocados[k] || 0, lee_s: s === null ? null : await waitFor(() => has(B, p.id, '[' + k + ']'), 30000) };
+  }));
+  const falso = (k) => r[k].s !== null && r[k].tocados > 0 && r[k].nombre === '';
+  r.ok = { N1: r.N1.nombre === 'Eva', N2: r.N2.nombre === 'Leo', N3: falso('N3'), N4: falso('N4'), N5: falso('N5'), leidos: Object.keys(CASOS).every((k) => r[k].lee_s !== null) };
   r.resultado = Object.values(r.ok).every(Boolean) ? 'OK' : 'FALLO';
   out(r, r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => out({ resultado: 'FALLO', error: String(e && e.stack || e) }, 1));

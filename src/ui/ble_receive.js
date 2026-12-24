@@ -575,7 +575,7 @@ export const BLE_RECEIVE_METHODS = {
           // leer la lista, sobre todo lo que el nativo ya confirmó. Queda en disco (keepLate, como los largos) y entonces sale su ✓✓.
           if (data.e2eOk === true && typeof self.groups.keepLate === 'function') {
             var enDisco = self.groups.keepLate(messageId, { s: senderUUID, t: content, d: deviceId, k: data.e2eSenderKey || '',
-              m: { fr: senderUUID, f: senderName || '', msgId: messageId, seq: msgSeq || 0, hp: data.viaRelay ? 1 : 0, rxTs: data.timestamp || Date.now() } }, ajeno);
+              m: { fr: senderUUID, f: senderName || '', nf: nomSello || undefined, msgId: messageId, seq: msgSeq || 0, hp: data.viaRelay ? 1 : 0, rxTs: data.timestamp || Date.now() } }, ajeno);
             // F-84: de quien no es contacto aún no se sabe si es un miembro con SU clave: en disco, pero sin ✓✓ hasta comprobarlo con la lista
             if (ajeno) { rxTandaListo(self, messageId, true); rxTandaEspera(self, enDisco); }
             else {

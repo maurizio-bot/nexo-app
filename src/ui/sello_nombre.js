@@ -15,6 +15,11 @@ export function nfPone(id, de, para, nombre) {
   return e2eAckTag(c.publicKey, campos(id, de, nx, String(nombre))).then(function(s) { return s || ''; }, function() { return ''; });
 }
 
+// El que trae lo que va de paso, para volver a ponerlo tal cual
+export function nfLee(nf) { return typeof nf === 'string' && /^[A-Za-z0-9+/=]{16}$/.test(nf) ? nf : ''; }
+// Nombre corto del primer trozo, sin partir un emoji (al guardarse en el teléfono cambiaría)
+export function nomTrozo(f) { var s = (f || 'NEXO').substring(0, 12); return /[\ud800-\udbff]$/.test(s) ? s.substring(0, 11) : s; }
+
 // El nombre si es el que puso quien tiene esa clave; si no, ''
 export function nfVale(nf, clave, id, de, yo, nombre) {
   if (!nombre || !id || !clave || typeof nf !== 'string' || nf.length !== 16) return Promise.resolve('');
