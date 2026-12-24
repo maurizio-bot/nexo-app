@@ -892,4 +892,7 @@ export default {
   wt_pide_s: "Your Wi-Fi is off. Turn it on to receive it faster; no internet needed.",
   wt_pide_aviso: "Wants to send you a file. Turn on your Wi-Fi to receive it faster.",
   wt_cerrar: "Close",
+  // D-3
+  kb_priv: "Private keyboard",
+  kb_priv_sub: "Asks your keyboard not to learn from what you type in Nexbeat. Each keyboard decides whether to respect it.",
 };

@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Wi-Fi của bạn đang tắt. Bật lên để nhận nhanh hơn; không cần internet.",
   wt_pide_aviso: "Muốn gửi cho bạn một tệp. Bật Wi-Fi để nhận nhanh hơn.",
   wt_cerrar: "Đóng",
+  // D-3
+  kb_priv: "Bàn phím riêng tư",
+  kb_priv_sub: "Yêu cầu bàn phím không học từ những gì bạn gõ trong Nexbeat. Mỗi bàn phím tự quyết định có làm theo hay không.",
 };

@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Il tuo Wi-Fi è spento. Accendilo per riceverlo più in fretta; non serve internet.",
   wt_pide_aviso: "Vuole inviarti un file. Accendi il Wi-Fi per riceverlo più in fretta.",
   wt_cerrar: "Chiudi",
+  // D-3
+  kb_priv: "Tastiera privata",
+  kb_priv_sub: "Chiede alla tua tastiera di non imparare da ciò che scrivi in Nexbeat. Ogni tastiera decide se rispettarlo.",
 };

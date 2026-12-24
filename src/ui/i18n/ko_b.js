@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "내 Wi-Fi가 꺼져 있어요. 켜면 더 빨리 받을 수 있어요. 인터넷은 필요 없어요.",
   wt_pide_aviso: "파일을 보내려고 해요. Wi-Fi를 켜면 더 빨리 받을 수 있어요.",
   wt_cerrar: "닫기",
+  // D-3
+  kb_priv: "비공개 키보드",
+  kb_priv_sub: "Nexbeat에서 입력한 내용을 학습하지 말라고 키보드에 요청해요. 따를지는 키보드마다 달라요.",
 };

@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "你的 Wi-Fi 已关闭。打开后接收更快，无需互联网。",
   wt_pide_aviso: "想给你发送文件。打开 Wi-Fi 可更快接收。",
   wt_cerrar: "关闭",
+  // D-3
+  kb_priv: "隐私键盘",
+  kb_priv_sub: "请求键盘不要学习你在 Nexbeat 中输入的内容。是否遵守由各键盘自行决定。",
 };

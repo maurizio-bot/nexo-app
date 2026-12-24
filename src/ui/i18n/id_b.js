@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Wi-Fi Anda mati. Nyalakan agar lebih cepat diterima; tidak perlu internet.",
   wt_pide_aviso: "Ingin mengirimi Anda file. Nyalakan Wi-Fi agar lebih cepat diterima.",
   wt_cerrar: "Tutup",
+  // D-3
+  kb_priv: "Keyboard pribadi",
+  kb_priv_sub: "Meminta keyboard Anda untuk tidak mempelajari yang Anda ketik di Nexbeat. Setiap keyboard menentukan sendiri apakah mematuhinya.",
 };

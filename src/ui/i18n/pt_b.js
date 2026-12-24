@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Seu Wi-Fi está desligado. Ligue-o para receber mais rápido; não precisa de internet.",
   wt_pide_aviso: "Quer enviar um arquivo para você. Ligue o Wi-Fi para receber mais rápido.",
   wt_cerrar: "Fechar",
+  // D-3
+  kb_priv: "Teclado privado",
+  kb_priv_sub: "Pede ao seu teclado que não aprenda com o que você escreve no Nexbeat. Cada teclado decide se respeita.",
 };

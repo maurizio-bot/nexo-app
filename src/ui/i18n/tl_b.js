@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Naka-off ang Wi-Fi mo. I-on ito para mas mabilis matanggap; hindi kailangan ng internet.",
   wt_pide_aviso: "Gusto kang padalhan ng file. I-on ang Wi-Fi mo para mas mabilis matanggap.",
   wt_cerrar: "Isara",
+  // D-3
+  kb_priv: "Pribadong keyboard",
+  kb_priv_sub: "Hinihiling sa keyboard mo na huwag matuto sa tina-type mo sa Nexbeat. Ang bawat keyboard ang nagpapasya kung susunod.",
 };

@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Wi-Fi'ınız kapalı. Daha hızlı almak için açın; internet gerekmez.",
   wt_pide_aviso: "Size bir dosya göndermek istiyor. Daha hızlı almak için Wi-Fi'ınızı açın.",
   wt_cerrar: "Kapat",
+  // D-3
+  kb_priv: "Gizli klavye",
+  kb_priv_sub: "Klavyenizden Nexbeat'te yazdıklarınızdan öğrenmemesini ister. Buna uyup uymayacağına her klavye kendi karar verir.",
 };

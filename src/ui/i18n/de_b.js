@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Dein WLAN ist aus. Schalte es ein, um sie schneller zu bekommen; kein Internet nötig.",
   wt_pide_aviso: "Möchte dir eine Datei senden. Schalte dein WLAN ein, um sie schneller zu bekommen.",
   wt_cerrar: "Schließen",
+  // D-3
+  kb_priv: "Private Tastatur",
+  kb_priv_sub: "Bittet deine Tastatur, nicht aus dem zu lernen, was du in Nexbeat schreibst. Jede Tastatur entscheidet selbst, ob sie das befolgt.",
 };
