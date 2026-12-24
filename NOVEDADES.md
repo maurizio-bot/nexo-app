@@ -14,38 +14,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Las llamadas y videollamadas que te llegan ocupan toda la pantalla: con el teléfono bloqueado, en otra aplicación o dentro de Nexbeat. Los permisos se piden una sola vez, al abrir.
-- La solicitud que mandas se ve en tu lista: «Esperando que acepte».
-- El botón «+» ya no tapa textos y «atrás» ya no te saca de la bienvenida.
-- El icono lleva gorro por Navidad.
+- Si el Bluetooth se apaga a mitad de un mensaje largo, queda en espera sin insistir en vano y sale solo, completo y una sola vez, cuando el Bluetooth vuelve.
 </es-419>
 <it-IT>
-- Le chiamate e videochiamate in arrivo occupano tutto lo schermo: con il telefono bloccato, in un'altra app o dentro Nexbeat. I permessi si chiedono una sola volta.
-- La richiesta che invii si vede nella tua lista: in attesa che accetti.
-- Il pulsante «+» non copre più i testi e «indietro» non ti fa uscire dal benvenuto.
-- L'icona ha il cappello di Natale.
+- Se il Bluetooth si spegne a metà di un messaggio lungo, resta in attesa senza insistere a vuoto e parte da solo, completo e una sola volta, quando il Bluetooth torna.
 </it-IT>
 <en-US>
-- Incoming calls and video calls fill the whole screen: with the phone locked, in another app or inside Nexbeat. Permissions are asked for only once.
-- A request you send now shows in your list, waiting to be accepted.
-- The “+” button no longer covers text, and “back” no longer takes you out of the welcome.
-- The icon wears a Christmas hat.
+- If Bluetooth turns off halfway through a long message, it waits without retrying in vain and goes out by itself, complete and only once, when Bluetooth is back.
 </en-US>
 <pt-BR>
-- As chamadas e videochamadas recebidas ocupam a tela inteira: com o celular bloqueado, em outro app ou no Nexbeat. As permissões são pedidas uma só vez.
-- A solicitação que você envia aparece na sua lista, esperando ser aceita.
-- O botão «+» não cobre mais os textos e «voltar» não tira você das boas-vindas.
-- O ícone usa gorro de Natal.
+- Se o Bluetooth desligar no meio de uma mensagem longa, ela espera sem insistir à toa e sai sozinha, completa e uma só vez, quando o Bluetooth voltar.
 </pt-BR>
 <fr-FR>
-- Les appels et appels vidéo reçus occupent tout l'écran : téléphone verrouillé, dans une autre appli ou dans Nexbeat. Les autorisations sont demandées une seule fois.
-- La demande que tu envoies apparaît dans ta liste, en attente.
-- Le bouton « + » ne cache plus de texte et « retour » ne te fait plus sortir de la bienvenue.
-- L'icône porte un bonnet de Noël.
+- Si le Bluetooth s'éteint au milieu d'un long message, l'envoi attend sans insister pour rien et repart tout seul, complet et une seule fois, au retour du Bluetooth.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3770 (24-12-2026)
+- Las llamadas y videollamadas que te llegan ocupan toda la pantalla: con el teléfono bloqueado, en otra aplicación o dentro de Nexbeat. Los permisos se piden una sola vez, al abrir.
+- La solicitud que mandas se ve en tu lista: «Esperando que acepte».
+- El botón «+» ya no tapa textos y «atrás» ya no te saca de la bienvenida.
+- El icono lleva gorro por Navidad.
 
 ### APK 3767 (24-12-2026)
 - En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.
