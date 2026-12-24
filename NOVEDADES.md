@@ -47,7 +47,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK que sigue a la 3774 (F-112, F-124 y F-139; rev/ec743cf, 24-12-2026)
+### APK 3778 (24-12-2026)
 - Sin internet y sin ningún contacto cerca, tu mensaje puede salir por el internet de otro Nexbeat cercano aunque no lo conozcas, y por ahí te llega la respuesta. No ve quién eres ni lo que escribes. Por ahora solo textos.
 - Si un teléfono que hacía de puente se va sin entregar tu mensaje, Nexbeat busca otro camino enseguida.
 - Si el Bluetooth se apaga a mitad de un mensaje largo, espera sin insistir en vano y sale solo cuando vuelve.
