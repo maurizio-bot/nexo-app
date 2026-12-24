@@ -37,7 +37,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK 3813 (junta-f3, rev/cc756ed: D-3, D-10 y D-12; 24-12-2026)
+### APK 3815 (junta-f3, rev/cc756ed: D-3 y D-12; 24-12-2026)
 
 <es-419>
 - Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
