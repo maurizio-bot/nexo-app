@@ -140,7 +140,7 @@ class NexoRestartReceiver : BroadcastReceiver() {
         when (RestartPolicy.receivePlan(configured(ctx), userOff(ctx), alive, reason)) {
             RestartPolicy.Step.STOP -> { if (configured(ctx) && userOff(ctx)) nlog(ctx, "INFO", "Aviso ${reason.why}: Nexbeat apagado por el usuario, no se arranca"); cancel(ctx) }
             // 3280: NEXO viva: de paso, un repaso de la bandeja de salida (lo que ya está en el buzón de internet se busca por Bluetooth a este ritmo)
-            RestartPolicy.Step.REARM -> { schedule(ctx); if (reason == RestartPolicy.Reason.WATCHDOG) try { OutboxWake.fired(ctx) } catch (e: Throwable) { } }
+            RestartPolicy.Step.REARM -> { schedule(ctx); if (reason == RestartPolicy.Reason.WATCHDOG) { try { OutboxWake.fired(ctx) } catch (e: Throwable) { }; try { OutboxWake.repasoInternet(ctx) } catch (e: Throwable) { } } }
             RestartPolicy.Step.START -> { schedule(ctx); start(ctx, reason) }
         }
     }

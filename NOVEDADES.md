@@ -14,35 +14,39 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al bloquear a alguien, los mensajes y archivos que le tenías pendientes dejan de salir, y lo que te escriba no llega. No se le avisa.
-- Al desbloquearlo, lo tuyo que quedó pendiente sale solo; lo que te escribió mientras tanto no llega.
+- Al bloquear a alguien, lo que le tenías pendiente deja de salir y lo que te escriba no llega. No se le avisa. Al desbloquearlo, lo tuyo sale solo.
 - En los grupos que comparten todo sigue igual.
+- Al bloquear puedes activar «Guardar como evidencia»: lo que te mande se guarda aparte en tu teléfono, sin avisarte. Para verlo se pide tu huella, cara o PIN, y puedes exportarlo o borrarlo.
 </es-419>
 <it-IT>
-- Quando blocchi qualcuno, i messaggi e i file che avevi in attesa per lui non partono più, e ciò che ti scrive non arriva. Non viene avvisato.
-- Quando lo sblocchi, ciò che era rimasto in attesa parte da solo; quello che ti ha scritto nel frattempo non arriva.
+- Quando blocchi qualcuno, ciò che avevi in attesa per lui non parte più e ciò che ti scrive non arriva. Non viene avvisato. Quando lo sblocchi, i tuoi messaggi partono da soli.
 - Nei gruppi in comune tutto resta uguale.
+- Quando blocchi puoi attivare «Conserva come prova»: ciò che ti manda resta a parte sul tuo telefono, senza avvisarti. Per vederlo servono impronta, volto o PIN; puoi esportarlo o eliminarlo.
 </it-IT>
 <en-US>
-- When you block someone, messages and files you had waiting for them stop going out, and what they write to you does not arrive. They are not notified.
-- When you unblock them, what was waiting goes out on its own; what they wrote meanwhile does not arrive.
+- When you block someone, what you had waiting for them stops going out and what they write does not arrive. They are not notified. When you unblock them, yours goes out on its own.
 - In the groups you share everything stays the same.
+- When blocking you can turn on “Keep as evidence”: what they send is stored separately on your phone, without alerting you. Viewing it asks for your fingerprint, face or PIN, and you can export or delete it.
 </en-US>
 <pt-BR>
-- Ao bloquear alguém, as mensagens e arquivos que estavam pendentes para essa pessoa deixam de sair, e o que ela escrever não chega. Ela não é avisada.
-- Ao desbloquear, o que ficou pendente sai sozinho; o que ela escreveu nesse tempo não chega.
+- Ao bloquear alguém, o que estava pendente para essa pessoa deixa de sair e o que ela escrever não chega. Ela não é avisada. Ao desbloquear, o seu sai sozinho.
 - Nos grupos em comum tudo continua igual.
+- Ao bloquear você pode ativar «Guardar como prova»: o que ela mandar fica à parte no seu telefone, sem avisar você. Para ver, é pedida sua digital, rosto ou PIN, e você pode exportar ou apagar.
 </pt-BR>
 <fr-FR>
-- Quand tu bloques quelqu'un, les messages et fichiers en attente pour lui ne partent plus, et ce qu'il t'écrit n'arrive pas. Il n'est pas prévenu.
-- Quand tu le débloques, ce qui attendait part tout seul ; ce qu'il t'a écrit entre-temps n'arrive pas.
+- Quand tu bloques quelqu'un, ce qui l'attendait ne part plus et ce qu'il t'écrit n'arrive pas. Il n'est pas prévenu. Quand tu le débloques, tes messages partent seuls.
 - Dans vos groupes en commun tout reste pareil.
+- En bloquant, tu peux activer « Conserver comme preuve » : ce qu'il envoie est gardé à part sur ton téléphone, sans t'alerter. Pour le voir : empreinte, visage ou PIN ; tu peux l'exporter ou l'effacer.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK 3750 (24-12-2026)
+### Siguiente a la 3750 (rev/7c0dd83; su número, al publicarse)
+- Si el servicio que avisa a un teléfono dormido falla un rato, tus mensajes vuelven a intentarlo a los pocos minutos de que se recupere, no horas después.
+- Con el teléfono dormido, Nexbeat revisa de vez en cuando que su conexión siga viva y la rehace si se quedó muda.
+
+### APK 3750 (23-12-2026)
 - Al eliminar a un contacto se borra de tu teléfono toda la conversación con sus archivos, y lo que escriba después ya no llega ni suena.
 - Para escribirse, los dos tienen que tenerse como contactos: si falta uno, el chat ofrece «Agregar».
 - Si vuelves a agregar por internet a alguien que aún te tiene, te contesta solo.
