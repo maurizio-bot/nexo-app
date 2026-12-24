@@ -5,7 +5,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const R = require('./rapidas'), r = { resultado: 'FALLO' };
 const lista = (cambio) => {
-  const env = Object.assign({}, process.env, { PREPUSH_SIN_CACHE: '1', CI_TOPE_HASTA: String(Date.now() + 600000), ZONA_CAMBIO: cambio ? '1' : '' });
+  const env = Object.assign({}, process.env, { PREPUSH_SIN_CACHE: '1', CI_TOPE_HASTA: String(Date.now() + 600000), ZONA_CAMBIO: cambio ? '1' : '' }); delete env.PREPUSH_SOLO; // la pone zona.js al correr esta sola: dejaría la lista en ella misma
   const o = spawnSync(process.execPath, [path.join(__dirname, 'prepush.js'), '--base', 'HEAD', '--list'], { cwd: path.join(__dirname, '..', '..'), env, encoding: 'utf8', maxBuffer: 1 << 26 }).stdout || '';
   return { o, l: new Set([...o.matchAll(/^ {2}(\S+) ← /gm)].map((m) => m[1])) };
 };
