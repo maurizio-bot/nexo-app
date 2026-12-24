@@ -14,28 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si al abrir algo no contesta, Nexbeat ya no se queda para siempre en la pantalla negra con el pulpo: te lo dice y, en cuanto puede, abre sola.
 - En una videollamada, al cambiar de red la imagen vuelve antes.
 - La guía de bienvenida está al día: aro de colores, bloqueo, evidencia y llamadas a toda pantalla.
 </es-419>
 <it-IT>
+- Se all'apertura qualcosa non risponde, Nexbeat non resta più per sempre sulla schermata nera con il polpo: te lo dice e, appena può, si apre da sola.
 - In videochiamata, cambiando rete l'immagine torna prima.
 - La guida di benvenuto è aggiornata: anello colorato, blocco, prove e chiamate a tutto schermo.
 </it-IT>
 <en-US>
+- If something doesn't respond while opening, Nexbeat no longer stays forever on the black screen with the octopus: it tells you and opens by itself as soon as it can.
 - On a video call, the picture comes back sooner after switching networks.
 - The welcome guide is up to date: colored ring, blocking, evidence and full-screen calls.
 </en-US>
 <pt-BR>
+- Se algo não responder ao abrir, o Nexbeat não fica mais para sempre na tela preta com o polvo: avisa e, assim que puder, abre sozinho.
 - Na videochamada, ao trocar de rede a imagem volta antes.
 - O guia de boas-vindas está em dia: anel colorido, bloqueio, provas e chamadas em tela cheia.
 </pt-BR>
 <fr-FR>
+- Si quelque chose ne répond pas à l'ouverture, Nexbeat ne reste plus indéfiniment sur l'écran noir avec le poulpe : il te le dit et s'ouvre tout seul dès que possible.
 - En appel vidéo, l'image revient plus vite après un changement de réseau.
 - Le guide de bienvenue est à jour : anneau de couleur, blocage, preuves et appels en plein écran.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK de rev/eec8bab (24-12-2026)
+- El «leído» ya no se pierde si la conexión se corta al abrir el chat: sale solo cuando vuelve.
+- Si el otro teléfono no contesta, un archivo grande espera y sale solo, sin que lo toques otra vez.
 
 ### APK que sigue a la 3785 (rev/3d64f2a, 24-12-2026)
 - Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
