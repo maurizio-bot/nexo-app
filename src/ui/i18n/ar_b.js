@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "ليس الآن",
   duelo_ido: "{n} غادر اللعبة",
   duelo_pausa: "إيقاف مؤقت: {n} خرج للحظة",
+  add_scan: "بحث", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "إيقاف",
 };

@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "あとで",
   duelo_ido: "{n}がゲームを離れました",
   duelo_pausa: "一時停止中：{n}が少し離れています",
+  add_scan: "さがす", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "停止",
 };

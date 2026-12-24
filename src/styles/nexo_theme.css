@@ -99,7 +99,7 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
 }
 #nexo-contacts-search-input::placeholder { color: var(--nx-muted); }
 #nexo-contacts-search-close {
-  width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; background: var(--nx-surface-2); border: 1px solid var(--nx-line);
+  width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: var(--nx-surface-2); border: 1px solid var(--nx-line);
   color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
 }
 #nexo-contacts-search-close svg { width: 18px; height: 18px; }
@@ -188,7 +188,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
   background: transparent !important; backdrop-filter: none; -webkit-backdrop-filter: none;
   border-bottom: none !important; min-height: 64px;
 }
-#chat-contact-avatar { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; min-width: 42px; font-size: 15px; flex-shrink: 0; }
+#chat-contact-avatar { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; min-width: 44px; font-size: 15px; flex-shrink: 0; }
 .chat-back-btn { background: var(--nx-surface-2) !important; box-shadow: none !important; border: 1px solid var(--nx-line) !important; }
 /* Dueño 01-11: atrás SOLO por gestos — se ocultan los botones de «atrás»/«cerrar» de las pantallas a pantalla
    completa (chat, Perfil, Ajustes, panel Agregar). El gesto del sistema (window.__nexoHandleBack) y el deslizar
@@ -220,7 +220,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
    llevan el mismo «look NEXO» que los del chat de contacto 1-a-1 (antes se quedaban con su estilo inline: 38px, sin
    borde, SVG sin tamaño). El `display` va SIN !important a propósito: así el show/hide inline (según isGroup) gana. */
 #nexo-call-btn, #nexo-video-btn, #nexo-gcall-btn, #nexo-gvideo-btn, #nexo-gset-btn { /* B-EST: también la ruedita del grupo (antes 38 px y sin aro) */
-  width: 42px !important; height: 42px !important; background: var(--nx-surface-2) !important; border: 1px solid var(--nx-line) !important;
+  width: 44px !important; height: 44px !important; background: var(--nx-surface-2) !important; border: 1px solid var(--nx-line) !important;
   display: inline-flex; align-items: center; justify-content: center; padding: 0 !important; /* sin !important: en un grupo se ocultan */
 }
 #nexo-call-btn svg, #nexo-video-btn svg, #nexo-gcall-btn svg, #nexo-gvideo-btn svg, #nexo-gset-btn svg { width: 21px; height: 21px; } /* 3140: 42/21 como los de Contactos */
@@ -371,7 +371,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 
 /* Buscar en el chat (lupa de la cabecera): ocultar los que no coinciden y resaltar los que sí */
 #nexo-search-btn {
-  width: 42px !important; height: 42px !important; background: var(--nx-surface-2) !important; border: 1px solid var(--nx-line) !important;
+  width: 44px !important; height: 44px !important; background: var(--nx-surface-2) !important; border: 1px solid var(--nx-line) !important;
   display: inline-flex; align-items: center; justify-content: center; padding: 0 !important;
 }
 #nexo-search-btn svg { width: 21px; height: 21px; } /* 3140: 42/21 como llamada y videollamada */
@@ -534,8 +534,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
   50% { box-shadow: 0 10px 30px rgba(0, 200, 255, 0.35), 0 4px 12px rgba(168, 85, 247, 0.35), 0 0 0 10px rgba(0, 200, 255, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .ble-btn-scan-round.scanning { animation: none !important; } }
-.ble-btn-scan-round::before { content: 'BUSCAR' !important; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; }
-.ble-btn-scan-round.scanning::before { content: 'PARAR' !important; }
+.ble-btn-scan-round::before { content: none !important; } /* D-15b: el texto es del botón (en su idioma), no del CSS */
 .ble-btn-visibility-round { background: var(--nx-surface-2) !important; border: 1px solid var(--nx-line) !important; }
 .ble-btn-visibility-round.active { background: var(--nx-grad) !important; }
 .ble-btn-visibility-round::before { content: 'VER' !important; }
@@ -740,10 +739,10 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 .apar-seg button, .apar-fonts button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--nx-line); background: var(--nx-surface); color: var(--nx-text); font-size: 14px; }
 .apar-fonts button { flex: 1 1 40%; }
 .apar-seg button.on, .apar-fonts button.on { border-color: var(--nx-cyan); background: rgba(0, 200, 255, 0.14); }
-.apar-pick { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.apar-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
 .apar-k { flex: 0 0 64px; font-size: 13px; color: var(--nx-muted); }
-.apar-sw { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
-.apar-sw button { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid transparent; box-shadow: 0 0 0 1px var(--nx-line); }
+.apar-sw { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 0 100%; order: 3; min-width: 0; }
+.apar-sw button { width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 2px solid transparent; box-shadow: 0 0 0 1px var(--nx-line); }
 .apar-sw button.on { border-color: #fff; }
 .apar-pick input[type=color] { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 1px solid var(--nx-line); border-radius: 12px; background: none; }
 #apar-reset { margin-top: 14px; }
@@ -873,9 +872,7 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 @keyframes nx-radar { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #ble-panel .nx-add-near.on .nx-add-radar i { animation: none; opacity: .6; } }
 /* el botón BUSCAR/PARAR vive ahora en la tarjeta: píldora, no círculo flotante */
-#ble-panel .nx-add-near .ble-btn-scan-round { width: auto !important; height: 40px !important; min-width: 88px; padding: 0 16px; border-radius: 999px !important; box-shadow: 0 6px 18px rgba(0, 200, 255, 0.3) !important; }
-#ble-panel .nx-add-near .ble-btn-scan-round::before { font-size: 13px !important; letter-spacing: 0 !important; content: 'Buscar' !important; }
-#ble-panel .nx-add-near .ble-btn-scan-round.scanning::before { content: 'Parar' !important; }
+#ble-panel .nx-add-near .ble-btn-scan-round { width: auto !important; height: 44px !important; font-size: 13px; font-weight: 700; color: #fff; min-width: 88px; padding: 0 16px; border-radius: 999px !important; box-shadow: 0 6px 18px rgba(0, 200, 255, 0.3) !important; }
 #ble-panel .nx-add-apps { display: flex; gap: 8px; margin-top: 10px; }
 #ble-panel .nx-add-app { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgba(255, 255, 255, 0.04); color: var(--nx-text); font-size: 12.5px; font-weight: 600; font-family: inherit; cursor: pointer; }
 #ble-panel .nx-add-ico { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
@@ -912,3 +909,9 @@ html.nx-sol .message, html.nx-sol .nx-btn-s, html.nx-sol .nx-card { box-shadow: 
 html.nx-sol #chat-via-ico[data-via="bluetooth"] .via-ico { color: #0037b0; }
 #chat-via-ico[data-via][data-q="i"] .via-ico, html.nx-sol #chat-via-ico[data-via][data-q="i"] .via-ico { color: #ffc861; }
 #chat-via-ico[data-via][data-q="m"] .via-ico, html.nx-sol #chat-via-ico[data-via][data-q="m"] .via-ico { color: #ff6b6b; }
+
+/* D-15b (dueño 24-12: «todos los botones completos»): 44 px de toque donde press.js no puede crecer hacia fuera */
+label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 44px; }
+.nx-est-who { cursor: default; } .nx-est-iav { cursor: default !important; }
+.nx-est-who[role="button"] { padding: 12px 0; margin: -12px 0; cursor: pointer; } .nx-est-iav[role="button"] { cursor: pointer !important; }
+#chat-via-ico { height: 44px; min-width: 40px; }

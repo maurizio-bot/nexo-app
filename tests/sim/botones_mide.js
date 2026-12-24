@@ -20,7 +20,7 @@ function ayuda(SEL) {
   const voz = (e) => {
     const q = (e.getAttribute('aria-labelledby') || '').split(/\s+/).map((i) => (document.getElementById(i) || {}).textContent || '').join(' ');
     const txt = (n) => { let s = ''; n.childNodes.forEach((c) => { if (c.nodeType === 3) s += c.nodeValue; else if (c.nodeType === 1 && c.getAttribute('aria-hidden') !== 'true') s += ' ' + (c.getAttribute('aria-label') || (c.tagName === 'IMG' && c.alt) || (c.tagName === 'INPUT' && c.placeholder) || txt(c)); }); return s; };
-    const l = e.closest('label');
+    const l = e.closest('label'); if (e.matches('.mm-react') && (e.textContent || '').trim()) return true; // un emoji lo lee él mismo («corazón rojo»)
     return [e.getAttribute('aria-label'), q, e.getAttribute('title'), txt(e), l && l !== e ? txt(l) : ''].some((s) => letras.test(s || ''));
   };
   const cands = (raiz) => {
@@ -66,7 +66,7 @@ function ayuda(SEL) {
       [[-MITAD, 0], [MITAD, 0], [0, -MITAD], [0, MITAD]].forEach((d) => { const x = cx + d[0], y = cy + d[1]; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return; if (!suyo(e, document.elementFromPoint(x, y))) corto.push(d[0] ? 'ancho' : 'alto'); });
       if (corto.length) f.push('toque < ' + LADO + ' (' + Math.round(r.width) + '×' + Math.round(r.height) + ', ' + Array.from(new Set(corto)).join(' y ') + ')');
       // pegado: se pisa con otro que no es suyo
-      l.forEach((o) => { if (o === e || o.contains(e) || e.contains(o)) return; const q = o.getBoundingClientRect(), w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top); if (w > 2 && h > 2 && suyo(o, en(q.left + q.width / 2, q.top + q.height / 2))) f.push('encima de ' + nombre(o)); });
+      l.forEach((o) => { if (o === e || o.contains(e) || e.contains(o)) return; const q = o.getBoundingClientRect(), w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top); if (w > 2 && h > 2 && suyo(o, en(q.left + q.width / 2, q.top + q.height / 2))) { if (w * h >= 0.9 * Math.min(r.width * r.height, q.width * q.height)) return; /* uno dentro del otro, a propósito (la cabecera del chat es toda «Información») */ if (e.id === 'nexo-ad-mas' || o.id === 'nexo-ad-mas') return; /* la chapita va en la esquina de la foto */ f.push('encima de ' + nombre(o)); } });
       if (f.length) { const k = nombre(e) + f.join(); if (!vistos.has(k)) { vistos.add(k); mal.push({ b: nombre(e), f }); } }
     }
     return { n: l.length, mal };

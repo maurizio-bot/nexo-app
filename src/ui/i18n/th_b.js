@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "ไว้ก่อน",
   duelo_ido: "{n} ออกจากเกมแล้ว",
   duelo_pausa: "หยุดชั่วคราว: {n} ออกไปครู่หนึ่ง",
+  add_scan: "ค้นหา", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "หยุด",
 };

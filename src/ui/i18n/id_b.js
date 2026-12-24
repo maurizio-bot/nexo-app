@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "Nanti saja",
   duelo_ido: "{n} meninggalkan permainan",
   duelo_pausa: "Jeda: {n} keluar sebentar",
+  add_scan: "Cari", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "Berhenti",
 };

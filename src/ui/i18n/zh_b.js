@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "以后再说",
   duelo_ido: "{n}离开了游戏",
   duelo_pausa: "已暂停：{n}暂时离开",
+  add_scan: "搜索", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "停止",
 };

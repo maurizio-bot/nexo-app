@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "Hindi muna",
   duelo_ido: "Umalis si {n} sa laro",
   duelo_pausa: "Naka-pause: lumabas sandali si {n}",
+  add_scan: "Hanapin", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "Ihinto",
 };

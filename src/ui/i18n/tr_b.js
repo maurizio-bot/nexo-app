@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "Şimdi değil",
   duelo_ido: "{n} oyundan ayrıldı",
   duelo_pausa: "Duraklatıldı: {n} kısa süre uzakta",
+  add_scan: "Ara", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "Durdur",
 };

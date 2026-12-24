@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "Để sau",
   duelo_ido: "{n} đã rời ván chơi",
   duelo_pausa: "Tạm dừng: {n} ra ngoài một lát",
+  add_scan: "Tìm", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "Dừng",
 };

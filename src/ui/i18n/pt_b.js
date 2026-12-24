@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "Agora não",
   duelo_ido: "{n} saiu da partida",
   duelo_pausa: "Em pausa: {n} saiu um instante",
+  add_scan: "Buscar", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "Parar",
 };

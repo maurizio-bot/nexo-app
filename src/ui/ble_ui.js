@@ -114,6 +114,7 @@ export const BLE_UI_METHODS = {
     btn.style.display = panelActive ? 'flex' : 'none';
     if (this.isScanning) btn.classList.add('scanning');
     else btn.classList.remove('scanning');
+    var txS = this.isScanning ? t('add_scan_stop', 'Parar') : t('add_scan', 'Buscar'); if (btn.textContent !== txS) btn.textContent = txS;
     // 04-12: una búsqueda del USUARIO que acaba → la barra de «Agregar» puede decir «no se ve a nadie» (add_empty.js)
     if (this.isScanning) { this._userScanEmptyAt = 0; }
     else if (this._scanWasOn && !this._autoScanActive && (this._userScanWanted || 0) > Date.now()) { this._userScanEmptyAt = Date.now(); if (panelActive) { var sNb = this; setTimeout(function() { try { sNb.renderNewDeviceBar(); } catch (e) {} }, 0); } }
@@ -780,8 +781,8 @@ export const BLE_UI_METHODS = {
     var vh = window.innerHeight;
     if (rect.bottom + mh + 8 > vh && rect.top - mh - 8 >= 0) {
       menu.style.bottom = (vh - rect.top + 4) + 'px';
-    } else {
-      menu.style.top = (rect.bottom + 4) + 'px';
+    } else { // D-15b: si no cabe ni abajo ni arriba (pantalla baja), sube lo justo y, si es más alto que la pantalla, rueda
+      menu.style.top = Math.max(8, Math.min(rect.bottom + 4, vh - mh - 8)) + 'px'; menu.style.maxHeight = (vh - 16) + 'px'; menu.style.overflowY = 'auto';
     }
     menu.style.visibility = '';
     menu.addEventListener('click', function(e) {

@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "Не зараз",
   duelo_ido: "{n} залишає гру",
   duelo_pausa: "Пауза: {n} скоро повернеться",
+  add_scan: "Шукати", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "Стоп",
 };

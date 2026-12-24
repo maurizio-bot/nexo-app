@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "अभी नहीं",
   duelo_ido: "{n} ने खेल छोड़ दिया",
   duelo_pausa: "रुका हुआ: {n} थोड़ी देर के लिए बाहर",
+  add_scan: "खोजें", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "रोकें",
 };

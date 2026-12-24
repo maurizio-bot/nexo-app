@@ -174,7 +174,7 @@ export function openGroupSettings(gid, opts) {
     var av = _el('div', 'ble-contact-avatar gset-photo'); av.style.cssText = 'width:64px;height:64px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:26px;background:#2a2c48;';
     var img = gs.photoOf(gid);
     if (img) { av.style.backgroundImage = 'url("' + img + '")'; av.style.backgroundSize = 'cover'; } else av.textContent = '👥';
-    top.appendChild(av);
+    av.setAttribute('aria-hidden', 'true'); av.style.cursor = 'default'; top.appendChild(av); // la foto se cambia con su botón: esto solo se mira
     var nm = _el('input', 'gset-name nx-input'); nm.value = s.n; nm.maxLength = 60; nm.disabled = !can('edit');
     top.appendChild(nm); b.appendChild(top);
     if (can('edit')) {
@@ -237,7 +237,7 @@ export function openGroupSettings(gid, opts) {
       row.appendChild(_pickAvatar(nx, name));
       var nmEl = _el('div', 'gset-member-name nx-pick-name', name); row.appendChild(nmEl);
       // Dueño 23-11: tocar a un miembro abre su chat si ya es contacto; si no, «Agregar» (solicitud de contacto)
-      if (nx !== me) { row.style.cursor = 'pointer'; row.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('.gset-kick')) return; _memberTap(p.sheet, nx, name); }); }
+      if (nx !== me) { row.style.cursor = 'pointer'; row.setAttribute('role', 'button'); row.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('.gset-kick')) return; _memberTap(p.sheet, nx, name); }); }
       var tag = _roleTag(s, nx); if (tag) { var tg = _el('span', 'gset-role nx-role-tag', tag); row.appendChild(tg); }
       if (nx !== me && can('kick', nx)) {
         var k = _el('button', 'gset-kick nx-chip nx-chip-danger', t('grp_kick', 'Expulsar')); k.type = 'button';

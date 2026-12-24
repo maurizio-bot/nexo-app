@@ -940,4 +940,6 @@ export default {
   duelo_ahora_no: "나중에",
   duelo_ido: "{n}님이 게임을 나갔어요",
   duelo_pausa: "일시정지: {n}님이 잠시 자리를 비웠어요",
+  add_scan: "찾기", // D-15b: el botón de «Cerca de ti»
+  add_scan_stop: "중지",
 };

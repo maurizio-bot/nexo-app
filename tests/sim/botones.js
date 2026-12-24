@@ -158,7 +158,8 @@ const P = [
       if (shots) { fs.mkdirSync(shots, { recursive: true }); await A.screenshot({ path: path.join(shots, String(r.pantallas).padStart(2, '0') + '_' + nombre.replace(/[^a-z0-9áéíóúñ]+/gi, '_') + '.png'), scale: 'css' }); }
       q = await ev((s) => window.__bt(s), sel);
     } catch (e) { err = String(e && e.message).split('\n')[0].slice(0, 160); }
-    if (!q || q.falta || !q.n) { r.sin_abrir.push(nombre + (err ? ': ' + err : '')); lista.push('— ' + nombre + ': NO SE ABRE ' + err); }
+    // (sin botones a la vista vale: hay hojas que se cierran con «atrás»)
+    if (!q || q.falta) { r.sin_abrir.push(nombre + (err ? ': ' + err : '')); lista.push('— ' + nombre + ': NO SE ABRE ' + err); }
     else {
       r.pantallas++; r.vistos += q.n; lista.push('— ' + nombre + ': ' + q.n + ' botones, ' + q.mal.length + ' con algo');
       q.mal.forEach((m) => { lista.push('   ' + m.b + ' → ' + m.f.join(' · ')); r.mal.push(nombre + ' | ' + m.b + ' | ' + m.f.join(' · ')); m.f.forEach((x) => { const k = x.replace(/ (<|\(|de ).*$/, ''); r.fallos[k] = (r.fallos[k] || 0) + 1; }); });
