@@ -166,8 +166,10 @@ const { importSrc } = require('./srcmod');
   const nodos = {};
   G.slice(0, 2).forEach((g) => { const n = F.createFenix({ localNexoId: g, _foreground: false, getBLEContacts: () => [{ nexoId: ME, publicKey: 'pk', proto: 2, fx: 3 }] });
     n.store = { owners: {}, segs: {}, media: {} }; n._saveStore = async () => {}; n._opPing = async () => null; nodos[g] = n; });
+  // El fragmento también lo guardan de verdad (24-12, M6 roja 2 de ~20 con carga): sin él cada respuesta decía «no lo tengo» (node.ep = -1) y, si caía
+  // en la última vuelta de M4, la de M6 volvía a entregarlo en vez de mandar la prueba por la red
   let bytes = 0; const enviar = d.ble.ackSystem.sendFile;
-  d.ble.ackSystem.sendFile = async (dev, id, b64, o) => { const p = JSON.parse(Buffer.from(b64, 'base64').toString()), nx = String(dev).replace(/^[a-z]+:/, ''); if (p.k === 'seg') { bytes += b64.length; await nodos[nx]._onSeg(p, ME); } return enviar(dev, id, b64, o); };
+  d.ble.ackSystem.sendFile = async (dev, id, b64, o) => { const p = JSON.parse(Buffer.from(b64, 'base64').toString()), nx = String(dev).replace(/^[a-z]+:/, ''); if (p.k === 'seg') { bytes += b64.length; await nodos[nx]._onSeg(p, ME); } else if (p.k === 'put') await nodos[nx]._onPut(p, ME); return enviar(dev, id, b64, o); };
   d.f._ctlSigned = (dev, nx, m) => { if (m && m.type === 'fp' && nodos[nx]) { nodos[nx]._ctl = (x, out) => { d.f._onPong(out, nx, false).catch((e) => { r.m_err = String(e && e.stack || e).slice(0, 300); }); }; nodos[nx]._onPing(m, ME, dev).catch((e) => { r.m_err = String(e && e.stack || e).slice(0, 300); }); } };
   for (let i = 0; i < 26; i++) d.hist[G[0]].push(d.msg('f' + i, clock - (30 - i) * 60000, { content: '', attachmentType: 'image', attachmentPayload: 'A'.repeat(500), attachmentMeta: { name: i + '.jpg', mime: 'image/jpeg', size: 375 } }));
   await d.vueltas(110);
