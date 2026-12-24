@@ -114,8 +114,9 @@ const aviso = (p) => (($(p, '#perm-error-toast') || {}).textContent) || '';
   sheet.querySelectorAll('.nexo-pick-row input').forEach((cb) => { cb.checked = true; cb.dispatchEvent(new A.win.Event('change')); });
   const gnm = sheet.querySelector('#nexo-group-name'); gnm.value = 'Fiesta'; gnm.dispatchEvent(new A.win.Event('input')); click(A.win, sheet.querySelector('#nexo-group-create')); await sleep(800);
   const gid = Object.keys(A.win.bleInterface.groups.list)[0]; await waitFor(() => { const g = B.win.bleInterface.groups.get(gid); return g && !g.inv; }, 30000);
-  A.win.NEXO_openGroupChat(gid); await sleep(500); escribe(A, 'a todos [P7]'); await pulsa(A); await aLas(A, Date.now() + 3000);
-  r.P7_llega_s = await waitFor(() => has(B, gid, '[P7]'), 25000); r.P7_ok = r.P7_llega_s !== null;
+  A.win.NEXO_openGroupChat(gid); await sleep(500); escribe(A, '@' + A.win.bleInterface.groups.memberName(idB) + ' a todos [P7]'); await pulsa(A); await aLas(A, Date.now() + 3000);
+  r.P7_llega_s = await waitFor(() => has(B, gid, '[P7]'), 25000); const m7 = (await msgsOf(B, gid)).find((m) => /\[P7\]/.test(m.content)); // D-1: lo programado también menciona
+  try { r.P7_mn = JSON.parse(m7.content).mn; } catch (e) { r.P7_mn = null; } r.P7_ok = r.P7_llega_s !== null && !!r.P7_mn && r.P7_mn[0][0] === idB;
   await closeChat(A); await openChat(A, idB);
 
   // ---------- P4: cerrada a su hora; P5: muy tarde; P6: a medias ----------
