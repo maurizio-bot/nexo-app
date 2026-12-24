@@ -11,6 +11,7 @@ import { _normId } from './ble_helpers.js';
 import { _showInfoToast } from './ui_bits.js';
 import { headToHead, leaderboard } from './game_stats.js';
 import { t } from './i18n.js';
+import { openTenis } from './tenis.js'; import { openLaberinto } from './laberinto.js'; // D-21
 import { myTetrisBest, comparteRecord, openReto, myDia, retoBoard, comparteDia } from './game_records.js'; // D-14, D-21
 import { personAvatar } from './person_avatar.js';
 
@@ -24,6 +25,8 @@ function _catalog() {
   return [
     { id: 'c4', emoji: '🔴', name: t('game_c4_name', 'Conecta 4'), open: openConnect4ForContact },
     { id: 'tetvs', emoji: '🧱', name: t('game_tetvs_name', 'Tetris versus'), open: openTetrisVersusForContact },
+    { id: 'tenis', emoji: '🎾', name: t('game_ten_t', 'Tenis'), open: openTenis }, // D-21
+    { id: 'lab', emoji: '👻', name: t('game_lab_t', 'Laberinto versus'), open: openLaberinto },
     { id: 'tetris', emoji: '🧩', name: t('game_tetris_name', 'Tetris'), open: function() { openTetris(); }, solo: true, best: myTetrisBest },
     { id: 'dia', emoji: '📅', name: t('game_dia_t', 'Reto de hoy'), open: function() { openReto(); }, solo: true, best: myDia }, // D-21
   ];

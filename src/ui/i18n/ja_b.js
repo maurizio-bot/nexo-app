@@ -937,4 +937,18 @@ export default {
   mute_note_grp: "メンションされたとき以外、メッセージの音や通知はありません。通話は鳴ります。",
   bus_msgs: "メッセージ",
   bus_mas: "ほかにもあります。もう少し入力してください。",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "今日のチャレンジ",
+  game_dia_s: "全員同じピース",
+  game_dia_v: "今日はまだ誰も遊んでいません。最初にどうぞ！",
+  game_ten_t: "テニス",
+  game_ten_a: "ドラッグでラケットを動かす",
+  game_lab_t: "迷路対戦",
+  game_lab_a: "スワイプで移動。ゴーストを食べると{n}の画面に現れます",
+  duelo_inv: "{n}からの挑戦：{j}",
+  duelo_acepta: "{n}が受けました：{j}",
+  duelo_espera: "{n}を待っています…",
+  duelo_no: "{n}は今プレイできません",
+  duelo_jugar: "プレイ",
+  duelo_ahora_no: "あとで",
 };

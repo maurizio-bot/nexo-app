@@ -937,4 +937,18 @@ export default {
   mute_note_grp: "Kein Ton und kein Hinweis bei Nachrichten, außer du wirst erwähnt. Anrufe klingeln weiterhin.",
   bus_msgs: "Nachrichten",
   bus_mas: "Es gibt mehr. Schreib etwas mehr, um es zu finden.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Heutige Aufgabe",
+  game_dia_s: "gleiche Steine für alle",
+  game_dia_v: "Heute hat noch niemand gespielt. Fang an!",
+  game_ten_t: "Tennis",
+  game_ten_a: "Ziehen, um den Schläger zu bewegen",
+  game_lab_t: "Labyrinth Versus",
+  game_lab_a: "Wische, um dich zu bewegen. Friss einen Geist und er erscheint bei {n}",
+  duelo_inv: "{n} fordert dich heraus: {j}",
+  duelo_acepta: "{n} hat angenommen: {j}",
+  duelo_espera: "Warten auf {n}…",
+  duelo_no: "{n} kann gerade nicht spielen",
+  duelo_jugar: "Spielen",
+  duelo_ahora_no: "Nicht jetzt",
 };

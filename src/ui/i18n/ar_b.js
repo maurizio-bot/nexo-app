@@ -937,4 +937,18 @@ export default {
   mute_note_grp: "لن يصدر صوت ولا إشعار برسائلها إلا إذا ذكرك أحد. المكالمات ترنّ.",
   bus_msgs: "الرسائل",
   bus_mas: "هناك المزيد. اكتب أكثر قليلًا للعثور عليها.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "تحدي اليوم",
+  game_dia_s: "نفس القطع للجميع",
+  game_dia_v: "لم يلعب أحد تحدي اليوم بعد. ابدأ أنت!",
+  game_ten_t: "تنس",
+  game_ten_a: "اسحب لتحريك المضرب",
+  game_lab_t: "متاهة ضد",
+  game_lab_a: "مرّر للتحرك. كُل شبحًا فيظهر عند {n}",
+  duelo_inv: "{n} يتحداك: {j}",
+  duelo_acepta: "{n} قبِل: {j}",
+  duelo_espera: "في انتظار {n}…",
+  duelo_no: "{n} لا يمكنه اللعب الآن",
+  duelo_jugar: "العب",
+  duelo_ahora_no: "ليس الآن",
 };

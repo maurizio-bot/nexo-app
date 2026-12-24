@@ -936,4 +936,18 @@ export default {
   mute_note_grp: "Its messages won't ring or notify you unless you're mentioned. Calls still ring.",
   bus_msgs: "Messages",
   bus_mas: "There are more. Type a bit more to find it.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Today's challenge",
+  game_dia_s: "same pieces for everyone",
+  game_dia_v: "Nobody has played today's challenge. Be the first!",
+  game_ten_t: "Tennis",
+  game_ten_a: "Drag to move your racket",
+  game_lab_t: "Maze versus",
+  game_lab_a: "Swipe to move. Eat a ghost and it shows up for {n}",
+  duelo_inv: "{n} challenges you: {j}",
+  duelo_acepta: "{n} accepted: {j}",
+  duelo_espera: "Waiting for {n}…",
+  duelo_no: "{n} can't play right now",
+  duelo_jugar: "Play",
+  duelo_ahora_no: "Not now",
 };

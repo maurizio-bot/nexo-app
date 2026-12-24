@@ -937,4 +937,18 @@ export default {
   mute_note_grp: "Senden bahsedilmedikçe mesajları ses çıkarmaz ve bildirilmez. Aramalar çalar.",
   bus_msgs: "Mesajlar",
   bus_mas: "Daha fazlası var. Bulmak için biraz daha yaz.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Günün görevi",
+  game_dia_s: "herkese aynı parçalar",
+  game_dia_v: "Bugünkü görevi henüz kimse oynamadı. İlk sen ol!",
+  game_ten_t: "Tenis",
+  game_ten_a: "Raketi oynatmak için sürükle",
+  game_lab_t: "Labirent düello",
+  game_lab_a: "Hareket için kaydır. Bir hayalet ye, {n} karşısında belirsin",
+  duelo_inv: "{n} sana meydan okuyor: {j}",
+  duelo_acepta: "{n} kabul etti: {j}",
+  duelo_espera: "{n} bekleniyor…",
+  duelo_no: "{n} şu an oynayamıyor",
+  duelo_jugar: "Oyna",
+  duelo_ahora_no: "Şimdi değil",
 };

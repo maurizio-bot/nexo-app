@@ -105,7 +105,7 @@ function _pinta(g) {
   var ov = document.getElementById('duelo-overlay'); if (!ov || _abierta !== g) return;
   var campo = ov.querySelector('.duelo-campo'), pie = ov.querySelector('.tetris-foot'), aviso = null;
   pie.textContent = '';
-  if (g.fase === 'juego') { campo.textContent = ''; g.J.monta(g, campo); }
+  if (g.fase === 'juego') { campo.textContent = ''; g.J.monta(g, campo); if (g.J.vuelve) g.J.vuelve(g); }
   else if (g.fase === 'espera') aviso = _con('duelo_espera', 'Esperando a {n}…', g.oppName);
   else if (g.fase === 'invitado') {
     aviso = _con('duelo_inv', '{n} te reta: {j}', g.oppName, g.J.emoji + ' ' + g.J.nombre());
@@ -143,6 +143,7 @@ try { if (typeof window !== 'undefined') {
     var d = e && e.detail, nx = d && _mios.get(d.msgId);
     if (nx && (d.status === 'delivered' || d.status === 'read')) { _mios.delete(d.msgId); vaultDeleteMessage(nx, d.msgId).catch(function() {}); }
   });
+  document.addEventListener('visibilitychange', function() { var g = _abierta; if (g && g.fase === 'juego' && g.J.vuelve && _visible()) g.J.vuelve(g); });
   window.addEventListener('nexo:ble:openChat', function(e) { // al entrar en su chat, la invitación o la partida que espera
     var cid = _normId((e && e.detail && e.detail.contactId) || ''), p = null;
     Object.keys(_part).forEach(function(k) { if (_part[k].opp === cid && _part[k].pendiente && _part[k].fase !== 'fin') p = _part[k]; });

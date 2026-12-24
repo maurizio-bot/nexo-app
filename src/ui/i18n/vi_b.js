@@ -937,4 +937,18 @@ export default {
   mute_note_grp: "Sẽ không đổ chuông hay báo tin nhắn, trừ khi bạn được nhắc đến. Cuộc gọi vẫn đổ chuông.",
   bus_msgs: "Tin nhắn",
   bus_mas: "Còn nữa. Hãy gõ thêm để tìm.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Thử thách hôm nay",
+  game_dia_s: "khối giống nhau cho mọi người",
+  game_dia_v: "Chưa ai chơi thử thách hôm nay. Bắt đầu nhé!",
+  game_ten_t: "Quần vợt",
+  game_ten_a: "Kéo để di chuyển vợt",
+  game_lab_t: "Mê cung đối kháng",
+  game_lab_a: "Vuốt để di chuyển. Ăn một con ma và nó sẽ hiện ra ở chỗ {n}",
+  duelo_inv: "{n} thách đấu bạn: {j}",
+  duelo_acepta: "{n} đã nhận lời: {j}",
+  duelo_espera: "Đang chờ {n}…",
+  duelo_no: "{n} chưa chơi được lúc này",
+  duelo_jugar: "Chơi",
+  duelo_ahora_no: "Để sau",
 };

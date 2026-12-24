@@ -16,7 +16,7 @@ function arranca(g) { g.st = { yo: 0, el: 0, r: 500, toques: 0, p: null, saco: g
 function _saque(g) { clearTimeout(g.st.timer); g.st.p = null; g.st.saco = true; g.st.timer = setTimeout(function() { _saca(g); }, 1300); }
 function _saca(g) {
   if (g.fase !== 'juego' || !g.st.saco) return;
-  if (!enPantalla(g)) { g.st.timer = setTimeout(function() { _saca(g); }, 400); return; }
+  if (!enPantalla(g)) { g.st.dormida = true; return; }
   g.st.saco = false; g.st.toques = 0; _golpea(g, g.st.r, tope(200 + Math.random() * 600));
 }
 function _golpea(g, x, z) {
@@ -35,12 +35,17 @@ function llega(g, ev) {
 function _espera(g, ms) { clearTimeout(g.st.timer); g.st.timer = setTimeout(function() { _llegaPelota(g); }, ms); }
 function _llegaPelota(g) {
   var s = g.st, p = s.p; if (g.fase !== 'juego' || !p || p.va) return;
-  if (!enPantalla(g)) { p.quieta = true; s.timer = setTimeout(function() { _llegaPelota(g); }, 400); return; }
-  if (p.quieta) { p.quieta = false; p.t0 = Date.now(); _espera(g, p.d); return; } // volvió: la ve venir otra vez entera
+  if (!enPantalla(g)) { s.dormida = true; return; }
   var fuera = p.z - s.r;
   if (Math.abs(fuera) <= ALCANCE) { _golpea(g, p.z, tope(p.z + fuera * 5 + (Math.random() - 0.5) * 160)); return; }
   s.el++; s.p = null; manda(g, { e: 'pto' }); _tras(g);
   if (g.fase === 'juego') _saque(g);
+}
+// Vuelve a la pantalla: si le tocaba a él, saca o ve venir la pelota otra vez entera
+function vuelve(g) {
+  var s = g.st; if (g.fase !== 'juego' || !s.dormida) return;
+  s.dormida = false;
+  if (s.saco) _saque(g); else if (s.p && !s.p.va) { s.p.t0 = Date.now(); _espera(g, s.p.d); }
 }
 function _tras(g) { pintaMarcador(g); if (g.st.yo >= META || g.st.el >= META) { clearTimeout(g.st.timer); acaba(g, g.st.yo > g.st.el, g.st.yo, g.st.el); } }
 
@@ -70,7 +75,7 @@ function _dibuja(g, c, w, h) {
     c.fillStyle = '#d9f84a'; c.beginPath(); c.arc(X(x), y - alto * 16, 8 + alto * 4, 0, 7); c.fill();
   }
 }
-var J = { id: 'tenis', emoji: '🎾', nombre: function() { return t('game_ten_t', 'Tenis'); }, arranca: arranca, llega: llega, monta: monta, desmonta: desmonta,
+var J = { id: 'tenis', emoji: '🎾', nombre: function() { return t('game_ten_t', 'Tenis'); }, arranca: arranca, llega: llega, monta: monta, desmonta: desmonta, vuelve: vuelve,
   marcador: function(g) { return g.fase === 'juego' || g.st.yo !== undefined ? t('game_you', 'Tú') + ' ' + (g.st.yo | 0) + ' – ' + (g.st.el | 0) + ' ' + g.oppName : ''; } };
 export function openTenis(cid) { return muestra(abreDuelo(J, cid)); }
 export function tenisLlega(de, act) { dueloLlega(J, de, act); }

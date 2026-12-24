@@ -23,7 +23,7 @@ import { stickerAsset, isValidStickerImg, isValidStickerVid, stickerVideoEl, add
 import { vaultBlankMessage, vaultDeleteMessage, vaultEditMessage, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultSaveContacts } from '../vault/vault_manager.js';
 import { pintaMenciones } from './menciones.js'; // D-1
 import { esNotas, notasRelee, notasNombre, notasAvatar } from './notas.js'; // D-2
-import { recordOnAction } from './game_records.js'; // D-14
+import { recordOnAction } from './game_records.js'; import { tenisLlega } from './tenis.js'; import { laberintoLlega } from './laberinto.js'; // D-14, D-21
 import { _editableText } from '../vault/vault_shared.js'; // 3195: qué contenido es un texto que se edita
 import { t } from './i18n.js';
 import { _pickAvatar, SHEET_CLOSE_SVG } from './share_contacts.js';
@@ -890,6 +890,7 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'game') { // ronda 2830+: juegos por turnos; se enruta por act.g
     if (act.g === 'c4') connect4OnAction(senderId, act);   // Conecta 4 (connect4.js)
     else if (act.g === 'tetvs') tetrisVersusOnAction(senderId, act); // Tetris versus por eventos (tetris_versus.js)
+    else if (act.g === 'tenis') tenisLlega(senderId, act); else if (act.g === 'lab') laberintoLlega(senderId, act); // D-21
     else tttOnAction(senderId, act);                        // Tres en raya (ttt.js)
     return;
   }

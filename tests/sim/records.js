@@ -1,5 +1,5 @@
 // D-14 (dueño 22-12): JUEGOS. A conoce a B (jugaron una partida) y a C (nunca jugaron).
-//  J1  el salón son cuatro botones con su símbolo: los tres juegos y la clasificación; el Tetris enseña mi récord;
+//  J1  el salón son botones con su símbolo: los juegos (D-21: también reto, tenis y laberinto) y la clasificación; el Tetris enseña mi récord;
 //  J2  al superar mi récord en el Tetris de uno, le llega a B, no a C, sin aviso ni mensaje a la vista; B contesta con el suyo;
 //  J3  la clasificación tiene Tetris: yo y mis contactos por récord (sin ganadas); «Todos» no cambia;
 //  J4  uno más bajo o repetido no se manda; lo falso (negativo, texto, de quien no es contacto) no entra; sigue tras reiniciar.
@@ -84,7 +84,7 @@ const recs = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"act":"rec"
 
   A.win.__nexoOpenGamePicker(idB); await sleep(200);
   const b4 = Array.from(A.win.document.querySelectorAll('#game-picker-overlay .game-pick-item')); r.J1 = b4.map((b) => [(b.querySelector('.game-pick-emoji') || {}).textContent, (b.querySelector('.game-pick-name') || {}).textContent, ((b.querySelector('.game-pick-score') || {}).textContent) || ''].join('|'));
-  r.J1_ok = b4.length === 4 && r.J1.every((x) => /^\S+\|[^|]+\|/.test(x)) && r.J1.some((x) => /Tetris\|★ 1500$/.test(x)) && /^🏆\|Ranking\|/.test(r.J1[3]);
+  r.J1_ok = b4.length === 7 && r.J1.every((x) => /^\S+\|[^|]+\|/.test(x)) && r.J1.some((x) => /Tetris\|★ 1500$/.test(x)) && /^🏆\|Ranking\|/.test(r.J1[6]);
 
   click(A.win, A.win.document.querySelector('.game-rank-open')); await sleep(200);
   const txt = () => Array.from(A.win.document.querySelectorAll('#game-rank-overlay .game-rank-row')).map((e) => e.querySelector('.game-rank-name').textContent + ' ' + e.querySelector('.game-rank-score').textContent);

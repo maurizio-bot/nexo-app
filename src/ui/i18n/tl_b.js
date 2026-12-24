@@ -937,4 +937,18 @@ export default {
   mute_note_grp: "Hindi ito tutunog o mag-aabiso ng mga mensahe, maliban kung mabanggit ka. Tutunog pa rin ang mga tawag.",
   bus_msgs: "Mga mensahe",
   bus_mas: "May iba pa. Mag-type pa nang kaunti para mahanap.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Hamon ngayon",
+  game_dia_s: "pare-parehong piraso para sa lahat",
+  game_dia_v: "Wala pang naglalaro ng hamon ngayon. Simulan mo!",
+  game_ten_t: "Tennis",
+  game_ten_a: "I-drag para igalaw ang raketa",
+  game_lab_t: "Maze versus",
+  game_lab_a: "Mag-swipe para gumalaw. Kainin ang multo at lilitaw ito kay {n}",
+  duelo_inv: "Hinahamon ka ni {n}: {j}",
+  duelo_acepta: "Tinanggap ni {n}: {j}",
+  duelo_espera: "Hinihintay si {n}…",
+  duelo_no: "Hindi makapaglaro si {n} ngayon",
+  duelo_jugar: "Maglaro",
+  duelo_ahora_no: "Hindi muna",
 };

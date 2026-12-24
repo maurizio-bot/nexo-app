@@ -937,4 +937,18 @@ export default {
   mute_note_grp: "나를 멘션한 경우가 아니면 메시지 소리나 알림이 없어요. 통화는 울려요.",
   bus_msgs: "메시지",
   bus_mas: "더 있어요. 조금 더 입력해 찾아보세요.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "오늘의 도전",
+  game_dia_s: "모두 같은 조각",
+  game_dia_v: "오늘 도전을 한 사람이 아직 없어요. 먼저 해 보세요!",
+  game_ten_t: "테니스",
+  game_ten_a: "드래그해서 라켓을 움직이세요",
+  game_lab_t: "미로 대전",
+  game_lab_a: "밀어서 이동하세요. 유령을 먹으면 {n}에게 나타나요",
+  duelo_inv: "{n}님의 도전: {j}",
+  duelo_acepta: "{n}님이 수락함: {j}",
+  duelo_espera: "{n}님을 기다리는 중…",
+  duelo_no: "{n}님은 지금 할 수 없어요",
+  duelo_jugar: "플레이",
+  duelo_ahora_no: "나중에",
 };

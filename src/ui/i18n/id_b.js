@@ -937,4 +937,18 @@ export default {
   mute_note_grp: "Tidak akan berbunyi atau memberi tahu pesannya, kecuali jika Anda disebut. Panggilan tetap berdering.",
   bus_msgs: "Pesan",
   bus_mas: "Masih ada lagi. Ketik sedikit lagi untuk menemukannya.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Tantangan hari ini",
+  game_dia_s: "balok sama untuk semua",
+  game_dia_v: "Belum ada yang main tantangan hari ini. Mulailah!",
+  game_ten_t: "Tenis",
+  game_ten_a: "Geser untuk menggerakkan raket",
+  game_lab_t: "Labirin versus",
+  game_lab_a: "Usap untuk bergerak. Makan hantu dan ia muncul di {n}",
+  duelo_inv: "{n} menantangmu: {j}",
+  duelo_acepta: "{n} menerima: {j}",
+  duelo_espera: "Menunggu {n}…",
+  duelo_no: "{n} tidak bisa main sekarang",
+  duelo_jugar: "Main",
+  duelo_ahora_no: "Nanti saja",
 };

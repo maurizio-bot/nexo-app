@@ -937,4 +937,18 @@ export default {
   mute_note_grp: "除非有人提及你，否则消息不会响铃或通知。来电仍会响铃。",
   bus_msgs: "消息",
   bus_mas: "还有更多。再多输入一点来查找。",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "今日挑战",
+  game_dia_s: "所有人方块相同",
+  game_dia_v: "今天还没有人玩。你来开头吧！",
+  game_ten_t: "网球",
+  game_ten_a: "拖动来移动球拍",
+  game_lab_t: "迷宫对战",
+  game_lab_a: "滑动来移动。吃掉幽灵，它就会出现在{n}那边",
+  duelo_inv: "{n}向你挑战：{j}",
+  duelo_acepta: "{n}接受了：{j}",
+  duelo_espera: "正在等待{n}…",
+  duelo_no: "{n}现在不能玩",
+  duelo_jugar: "开始",
+  duelo_ahora_no: "以后再说",
 };

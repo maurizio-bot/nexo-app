@@ -937,4 +937,18 @@ export default {
   mute_note_grp: "Ses messages ne sonneront pas et ne vous avertiront pas, sauf si on vous mentionne. Les appels sonnent quand même.",
   bus_msgs: "Messages",
   bus_mas: "Il y en a d'autres. Écrivez-en un peu plus pour trouver.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Défi du jour",
+  game_dia_s: "mêmes pièces pour tous",
+  game_dia_v: "Personne n'a joué le défi du jour. À vous de commencer !",
+  game_ten_t: "Tennis",
+  game_ten_a: "Faites glisser pour déplacer la raquette",
+  game_lab_t: "Labyrinthe versus",
+  game_lab_a: "Glissez pour bouger. Mangez un fantôme et il apparaît chez {n}",
+  duelo_inv: "{n} vous défie : {j}",
+  duelo_acepta: "{n} a accepté : {j}",
+  duelo_espera: "En attente de {n}…",
+  duelo_no: "{n} ne peut pas jouer maintenant",
+  duelo_jugar: "Jouer",
+  duelo_ahora_no: "Pas maintenant",
 };
