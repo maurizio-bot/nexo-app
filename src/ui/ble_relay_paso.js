@@ -2,6 +2,7 @@
 // al azar por enlace para él y otro para mí, que duran lo que el enlace y no salen de aquí. No se le pregunta quién es ni se le dice quién soy.
 // Métodos de BleRelay (Object.assign al prototipo). Por un enlace así solo sale lo mío en sobre sellado ('sx').
 import { DISCOVER_WAIT_MS, PASO_AJENAS_H, PASO_AJENAS_ENLACE_H } from './ble_relay_conf.js';
+import { passDone } from './ble_relay_pass.js';
 
 var VUELTA_MS = 10 * 60000, VUELTA_MAX = 500, LISTO_MS = 600, OTRA_VEZ_MS = 3500, CUSTODIA_MS = 8000;
 var SALTO = ['rk', 'rp', 'ack', 'acks', 'read_receipt', 'ping', 'pong', 'ni', 'ig']; // avisos entre los dos extremos del enlace: van con el nombre de paso
@@ -59,6 +60,15 @@ export var PASO = {
       this._pasoDe.set(m, z);
     }
     return this._pasoDe.get(m);
+  },
+  // Este enlace sirvió (contestó por él, me presta o le presto internet): el intento que lo abrió salió bien. PORQUÉ: un desconocido nunca dice
+  // quién es, que era lo único que cerraba la cuenta (passDone), y al cortarse un momento se tomaba por fallido: 1, 2, 4… min sin volver a llamarlo.
+  // El que conecta y no contesta nada sigue contando.
+  pasoSirvio(deviceId) {
+    var self = this, nx = this._duenoReal(deviceId);
+    if (!this._passFail || !this._isReady(deviceId)) return;
+    passDone(this, deviceId, nx);
+    if (nx) this._passFail.forEach(function(f, k) { if (f.dev && self._duenoReal(f.dev) === nx) self._passFail.delete(k); }); // la misma persona por su otra dirección
   },
   // Por este enlace ya va internet prestado: queda marcado de paso, aunque se supiera su ID (Jump lo tenía apuntado con él)
   pasoPon(deviceId, z) {
@@ -158,7 +168,7 @@ export var PASO = {
     return v && Date.now() - v.ts < VUELTA_MS && this.esPaso(v.dev) && this._isReady(v.dev) ? { deviceId: v.dev, direct: true, hops: 1 } : null;
   },
   // Me llegó algo de paso: lo de dentro (msgId) vino en el sobre `sobre`
-  pasoLlega(deviceId, msgId, sobre) { if (msgId && sobre && this.pasoMarca(deviceId)) _pon(this._pasoRe = this._pasoRe || new Map(), String(msgId), String(sobre), VUELTA_MAX); },
+  pasoLlega(deviceId, msgId, sobre) { this.pasoSirvio(deviceId); if (msgId && sobre && this.pasoMarca(deviceId)) _pon(this._pasoRe = this._pasoRe || new Map(), String(msgId), String(sobre), VUELTA_MAX); },
   // Mi confirmación: por ese mismo enlace. true = se encarga; si el puente no dice que sabe devolverla, `cola()` (buscar camino, como siempre)
   pasoResponde(deviceId, sobre, msgId, cola) {
     var self = this, z = self.esPaso(deviceId), re = self._pasoRe && self._pasoRe.get(String(msgId));

@@ -71,5 +71,5 @@ export var GW_PASO = {
   // F-124: cómo tiene Jump apuntada la conexión de este vecino
   _pasoClave(nx) { var rel = this.ble() && this.ble().relay; return (rel && typeof rel.pasoHueco === 'function' && rel.pasoHueco(nx)) || nx; },
   // Se abre algo por ese enlace: si es de paso, lo es para todo (Jump, quién soy) mientras dure
-  _pasoUsa(dev) { var z = this._paso(dev); if (z) this.ble().relay.pasoPon(dev, z); return z; }
+  _pasoUsa(dev) { var z = this._paso(dev); if (z) { this.ble().relay.pasoSirvio(dev); this.ble().relay.pasoPon(dev, z); } return z; }
 };

@@ -947,7 +947,7 @@ export class BleRelay {
     via = self._pasoN(deviceId) || (p.pa === 1 && self._dueno(deviceId)) || via; // F-120: contestado de paso: cuenta el enlace, no lo que diga
     if (!id || !_isNx(d) || !_isNx(via) || hops > MAX_HOPS) return;
     if (self._dueno(deviceId) !== via) return; // seguridad 07-12: «from» en claro: del enlace de ese vecino (como «rt»)
-    self._touch(deviceId);
+    self._touch(deviceId); self.pasoSirvio(deviceId); // contestó: el enlace sirve
     setAddTope(self.capable, via, MAPAS_MAX.capable, esContacto, self);
     self.neighbors = self._computeNeighbors();
     if (!self.neighbors.has(via)) return;
