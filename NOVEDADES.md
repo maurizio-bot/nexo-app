@@ -14,22 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Las llamadas y videollamadas que te llegan ocupan toda la pantalla: con el teléfono bloqueado, en otra aplicación o dentro de Nexbeat. Los permisos se piden una sola vez, al abrir.
 - Si el servicio que avisa a un teléfono dormido falla un rato, tus mensajes vuelven a intentarlo a los pocos minutos de que se recupere, no horas después.
 - Con el teléfono dormido, Nexbeat revisa de vez en cuando que su conexión siga viva y la rehace si se quedó muda.
 </es-419>
 <it-IT>
+- Le chiamate e videochiamate in arrivo occupano tutto lo schermo: con il telefono bloccato, in un'altra app o dentro Nexbeat. I permessi si chiedono una sola volta, all'apertura.
 - Se il servizio che avvisa un telefono a riposo si ferma per un po', i tuoi messaggi riprovano pochi minuti dopo il suo ritorno, non ore dopo.
 - Con il telefono a riposo, Nexbeat controlla ogni tanto che la connessione sia viva e la rifà se non risponde più.
 </it-IT>
 <en-US>
+- Incoming calls and video calls fill the whole screen: with the phone locked, in another app or inside Nexbeat. Permissions are asked for only once, when you open it.
 - If the service that wakes a sleeping phone fails for a while, your messages try again within minutes of it coming back, not hours later.
 - While your phone is asleep, Nexbeat checks now and then that its connection is still alive and rebuilds it if it went silent.
 </en-US>
 <pt-BR>
+- As chamadas e videochamadas recebidas ocupam a tela inteira: com o celular bloqueado, em outro app ou no Nexbeat. As permissões são pedidas uma só vez, ao abrir.
 - Se o serviço que avisa um telefone em repouso falhar por um tempo, suas mensagens tentam de novo poucos minutos depois que ele voltar, não horas depois.
 - Com o telefone em repouso, o Nexbeat verifica de vez em quando se a conexão continua viva e a refaz se ela ficou muda.
 </pt-BR>
 <fr-FR>
+- Les appels et appels vidéo reçus occupent tout l'écran : téléphone verrouillé, dans une autre appli ou dans Nexbeat. Les autorisations sont demandées une seule fois.
 - Si le service qui réveille un téléphone en veille tombe un moment, vos messages réessaient quelques minutes après son retour, pas des heures plus tard.
 - Téléphone en veille, Nexbeat vérifie de temps en temps que sa connexion est toujours active et la rétablit si elle ne répond plus.
 </fr-FR>

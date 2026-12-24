@@ -358,7 +358,7 @@ const SCENARIOS = [
     segundo_plano_cuenta: (v) => v === 0, notificacion: (v) => v === null, A_no_ve_leido_en_segundo_plano: isTrue,
     al_volver_cuenta: (v) => v === 0, al_volver_notificacion_quitada: isTrue, al_volver_A_ve_leido: isTrue,
     tocar_abre_chat: isTrue, tocar_cuenta: (v) => v === 0, tocar_notificacion_quitada: isTrue, repetido_cuenta_una_vez: isTrue,
-    nativa_antes_de_abrir: isTrue, nativa_quitada_al_abrir: isTrue, permiso_notificaciones_pedido: isTrue, errores: isEmpty } },
+    nativa_antes_de_abrir: isTrue, nativa_quitada_al_abrir: isTrue, permiso_no_se_repite: isTrue, errores: isEmpty } },
   { name: 'ID Bluetooth rotativo (no se ve el NEXO ID en el aire)', args: ['rid.js'], tag: 'RID', checks: { resultado: (v) => v === 'OK' } },
   { name: 'Sin internet: busca por Bluetooth a los contactos sin nada pendiente (F-BTSINRED-a)', args: ['btsinred.js'], tag: 'BTSINRED', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F-92 (B17, C38): el diagnóstico automático lleva siempre cierres, relés, almacén y medidas, y la sesión de ayer no pasa por reciente', args: ['diagcabe.js'], tag: 'DIAGCABE', checks: { resultado: (v) => v === 'OK' } },

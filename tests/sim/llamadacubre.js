@@ -26,6 +26,37 @@ const tapado = (page, id) => page.evaluate((sid) => {
   if (!(await H.pair('A', 'B'))) { console.log('LLAMADACUBRE ' + JSON.stringify({ resultado: 'FALLO', error: 'no empareja' })); process.exit(1); }
   await H.wifiAll();
   await clickRowNamed(P.A, '#main-contacts-list .ble-contact-row', 'B'); await sleep(600);
+  // Los permisos en fila (permisosfila.js), en un Chromium de verdad: B abre la versión nueva y le falta todo. Cada paso cabe entero en la
+  // pantalla; si suena una llamada a mitad, la llamada va encima y, al terminar, la fila sigue donde estaba
+  const foto = async (n) => { if (SHOTS) await P.B.screenshot({ path: path.join(SHOTS, n + '.png') }); };
+  Object.assign(H.nat.B.opts, { alerts: { notifications: false, fullScreen: false, overlay: false, battery: false }, vendor: 'samsung', alertSticky: ['overlay'] });
+  await P.B.reload(); await P.B.waitForFunction(() => window.NEXO && window.NEXO.initialized, null, { timeout: 20000 });
+  const paso = () => P.B.evaluate(() => { const o = document.getElementById('nexo-permisos'); return o ? o.getAttribute('data-paso') : ''; });
+  const cabe = () => P.B.evaluate(() => { const o = document.getElementById('nexo-permisos'); return o.scrollHeight <= innerHeight + 1 && o.scrollWidth <= innerWidth + 1 &&
+    ['nexo-perm-si', 'nexo-perm-no'].every((id) => { const b = document.getElementById(id), q = b.getBoundingClientRect(); return q.bottom <= innerHeight && document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2) === b; }); });
+  r.permisos = {};
+  for (const k of ['notifications', 'fullScreen', 'overlay', 'battery', 'vendor']) {
+    const c = r.permisos[k] = { sale: (await waitFor(async () => (await paso()) === k, 12000)) !== null };
+    if (!c.sale) break;
+    c.cabe = await cabe(); await foto('permiso_' + k);
+    if (k === 'overlay') {
+      await click(P.A, '#nexo-call-btn');
+      c.suena = (await waitFor(async () => (await calls(P.B)).uno === 'ringing', 20000)) !== null; await sleep(700);
+      c.llamada = await tapado(P.B, 'nexo-call-screen'); await foto('permiso_con_llamada');
+      await click(P.B, '#nexo-call-screen .call-reject'); await H.hangAll(); await sleep(3000);
+      c.sigue = (await paso()) === k;
+      await click(P.B, '#nexo-perm-si'); await sleep(400); await P.B.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      c.gris = (await waitFor(() => P.B.evaluate(() => !!document.getElementById('nexo-perm-ficha')), 4000)) !== null && await cabe(); await foto('permiso_overlay_gris');
+      await click(P.B, '#nexo-perm-no');
+    } else { await click(P.B, '#nexo-perm-si'); if (k === 'vendor') { await sleep(200); await click(P.B, '#nexo-perm-no'); } }
+  }
+  r.permisos.fin = (await waitFor(async () => !(await paso()), 4000)) !== null;
+  await H.wifiAll();
+  if (SHOTS) {
+    await P.B.evaluate(() => window.dispatchEvent(new CustomEvent('nexo:ui:profile'))); await sleep(400); await click(P.B, '#nexo-open-settings'); await sleep(500);
+    await P.B.evaluate(() => { const b = document.querySelector('[data-sec="notif"]:not(.nx-set-pane)'); if (b) b.click(); }); await sleep(600); await foto('ajustes_avisos');
+    await P.B.evaluate(() => { const b = document.getElementById('nexo-settings-close'); if (b) b.click(); const s = document.getElementById('nexo-settings-sheet'); if (s) s.remove(); const p = document.getElementById('nexo-profile-sheet'); if (p) p.remove(); });
+  }
   const suena = (p) => waitFor(async () => (await calls(p)).uno === 'ringing', 20000);
   const abre = {
     chat: () => clickRowNamed(P.B, '#main-contacts-list .ble-contact-row', 'A'),
@@ -61,7 +92,8 @@ const tapado = (page, id) => page.evaluate((sid) => {
   if (SHOTS) await P.B.screenshot({ path: path.join(SHOTS, 'dentro_grupo.png') });
   r.errores = logs.filter((l) => /PAGEERROR/.test(l)).slice(0, 5);
   const limpio = (t) => !!t && t.puntos >= 15 && t.ajenos === 0;
-  const ok = Object.values(r.casos).every((c) => limpio(c.sonando) && limpio(c.en_curso) && c.selector_a_la_vista && c.sigue_abierto) && limpio(r.grupo) && !r.errores.length;
+  const rp = r.permisos, permisosOk = rp.fin && ['notifications', 'fullScreen', 'overlay', 'battery', 'vendor'].every((k) => rp[k] && rp[k].sale && rp[k].cabe) && rp.overlay.suena && limpio(rp.overlay.llamada) && rp.overlay.sigue && rp.overlay.gris;
+  const ok = Object.values(r.casos).every((c) => limpio(c.sonando) && limpio(c.en_curso) && c.selector_a_la_vista && c.sigue_abierto) && permisosOk && limpio(r.grupo) && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LLAMADACUBRE ' + JSON.stringify(r));
   await H.close(); process.exit(ok ? 0 : 1);

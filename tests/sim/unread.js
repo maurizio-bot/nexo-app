@@ -151,7 +151,7 @@ const status = (p, text) => { const el = Array.from(p.win.document.querySelector
   await openChat(B); await sleep(1500);                        // B entra al chat de A (app a la vista)
   r.nativa_quitada_al_abrir = !notifB();                       // se quitó aunque la había puesto el nativo
 
-  r.permiso_notificaciones_pedido = (nB.notifPermAsked || 0) >= 1;
+  r.permiso_no_se_repite = !nB.notifPermAsked; // F-132: ya concedido, no se vuelve a pedir en cada arranque (permisosfila.js)
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
   console.log('UNREAD ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_unread.txt'), logs.join('\n'));

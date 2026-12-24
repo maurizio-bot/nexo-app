@@ -1,9 +1,8 @@
 // Ronda 2765 (pedido del dueño): que los avisos y las llamadas lleguen con la app en segundo plano o cerrada y con la
 // pantalla apagada, y que la enciendan. A y B por Bluetooth; B empieza sin "funcionar en segundo plano" ni "llamadas a
 // pantalla completa" (como un teléfono con ahorro de batería, p.ej. el Vivo del dueño).
-//  1. Al arrancar, B pide una vez que el ahorro de batería no congele NEXO.
-//  2. Perfil → "Avisos con la pantalla apagada": lo que falta sale con "Arreglar"; al arreglarlo, ✅. (2772) En un Vivo,
-//     además, sus ajustes propios (inicio automático y alto consumo en segundo plano) con "Abrir".
+//  1. Al arrancar, B pide una sola vez y en fila lo que le falta (F-132).
+//  2. Ajustes → «Avisos con la pantalla apagada»: solo los ajustes propios del fabricante (Vivo) con «Abrir» y el aviso fijo.
 //  3. B en segundo plano con la pantalla apagada: un mensaje de A la enciende; sin "Encender la pantalla con un
 //     mensaje nuevo", no; una llamada de A, siempre.
 //  4. Al acabar la llamada, la app vuelve detrás de la pantalla de bloqueo (callScreenDone).
@@ -64,22 +63,17 @@ const rows = (p) => Array.from(p.win.document.querySelectorAll('#nexo-alert-rows
   const nC = new NativePhone('C', 'CC:CC:CC:CC:CC:03', Object.assign({}, opts, { alerts: { battery: true, fullScreen: false } }));
   radio.add(nC); nC.load();
   radio.block(nA, nC); radio.block(nC, nA); radio.block(nB, nC); radio.block(nC, nB); // C aislado: solo arranca para ver qué pide
-  const [A, B] = await Promise.all([boot('A', nA), boot('B', nB), boot('C', nC)]);
+  const [A, B, C] = await Promise.all([boot('A', nA), boot('B', nB), boot('C', nC)]);
   const idA = A.win.bleInterface.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
   const r = { build: path.basename(buildDir) };
-  // 1. Al arrancar, B (Vivo, sin exención) muestra el AVISO de ahorro de batería COMO UN PERMISO (ronda 2811, pedido del
-  //    dueño), no un salto mudo al ajuste del sistema. Al tocar «Desactivar ahorro de batería» se abre el ajuste; al
-  //    volver se comprueba y, como es un Vivo (agresivo), guía al inicio automático; «Listo» cierra el aviso.
-  r.muestra_aviso_bateria = await wait(() => !!B.win.document.getElementById('nexo-bat-allow'), 20);
-  click(B.win, B.win.document.getElementById('nexo-bat-allow'));
-  r.pide_segundo_plano = await wait(() => (nB.alertOpened || []).indexOf('battery') >= 0, 20);
-  r.paso_fabricante = await wait(() => !!B.win.document.getElementById('nexo-bat-vendor'), 20); // Vivo: 2º paso (inicio automático)
-  { const v = B.win.document.getElementById('nexo-bat-vendor'); if (v) click(B.win, v); }
-  r.abre_fabricante_inicio = (nB.alertOpened || []).indexOf('vendor') >= 0;
-  { const d = B.win.document.getElementById('nexo-bat-vendor-done'); if (d) click(B.win, d); }
-  r.aviso_cerrado = await wait(() => !B.win.document.getElementById('nexo-bat-overlay'), 10);
-  r.A_no_pide = !(nA.alertOpened || []).length; // A ya está exenta: ni aviso ni salto
-  r.pide_pantalla_completa = await wait(() => (nC.alertOpened || []).indexOf('fullScreen') >= 0, 20); // #81: con batería ya ok, pide la pantalla completa
+  // 1. Al arrancar, los permisos que faltan, en fila (F-132; el detalle, en permisosfila.js): B (Vivo), pantalla completa, batería y el
+  //    paso del fabricante; C (solo le falta la pantalla completa), ese; A, nada.
+  const fila = async (p) => { const v = []; for (let i = 0; i < 6; i++) { const o = () => p.win.document.getElementById('nexo-permisos'); if (!(await wait(() => o() && v.indexOf(o().getAttribute('data-paso')) < 0, v.length ? 5 : 20))) break;
+    v.push(o().getAttribute('data-paso')); click(p.win, p.win.document.getElementById('nexo-perm-si')); if (v[v.length - 1] === 'vendor') { await sleep(200); click(p.win, p.win.document.getElementById('nexo-perm-no')); } } return v.join(','); };
+  const [filaB, filaC] = await Promise.all([fila(B), fila(C)]);
+  r.fila_B = filaB; r.fila_C = filaC; r.abre_B = (nB.alertOpened || []).join(',');
+  r.aviso_cerrado = await wait(() => !B.win.document.getElementById('nexo-permisos'), 10);
+  r.A_no_pide = !(nA.alertOpened || []).length && !A.win.document.getElementById('nexo-permisos');
   // Contactos
   A.win.bleInterface.togglePanel(); let add = null;
   for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !A.win.bleInterface.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
@@ -93,24 +87,18 @@ const rows = (p) => Array.from(p.win.document.querySelectorAll('#nexo-alert-rows
   await sleep(200);
   // ronda 2807: los avisos viven ahora en Ajustes (se abre desde Perfil con ⚙️)
   { const s = B.win.document.getElementById('nexo-open-settings'); if (s) click(B.win, s); }
-  await wait(() => rows(B).length === 5, 10); // 3225: + la fila «Aviso fijo» (🔕 Ocultar)
+  await wait(() => rows(B).length === 2, 10); // F-132: solo el fabricante y «Aviso fijo» (🔕 Ocultar); los permisos no van en Ajustes
   r.perfil_antes = rows(B);
   // (2772) los ajustes del Vivo, con su botón
   const vend = B.win.document.querySelector('#nexo-alert-rows button[data-what="vendor"]');
   r.fabricante = { fila: r.perfil_antes.filter((t) => /^📱 Vivo/.test(t)).length === 1, boton: vend ? vend.textContent : null };
-  if (vend) click(B.win, vend);
-  r.fabricante.abre = (nB.alertOpened || []).indexOf('vendor') >= 0;
+  const antesV = (nB.alertOpened || []).length; if (vend) click(B.win, vend);
+  r.fabricante.abre = (nB.alertOpened || []).slice(antesV).indexOf('vendor') >= 0;
   // 3225 (dueño 17-11): «Ocultar» lleva a la categoría del aviso fijo del servicio
   const svc = B.win.document.querySelector('#nexo-alert-rows button[data-what="serviceNotice"]');
   r.aviso_fijo = { fila: r.perfil_antes.filter((t) => /^🔕 /.test(t)).length === 1, boton: svc ? svc.textContent : null };
   if (svc) click(B.win, svc);
   r.aviso_fijo.abre = (nB.alertOpened || []).indexOf('serviceNotice') >= 0;
-  const fix = B.win.document.querySelector('#nexo-alert-rows button[data-what="fullScreen"]');
-  r.boton_arreglar = !!fix;
-  click(B.win, fix);
-  await sleep(4500);
-  r.perfil_despues = rows(B);
-  r.abre_ajuste = (nB.alertOpened || []).indexOf('fullScreen') >= 0;
   const wakeBox = B.win.document.getElementById('nexo-wake-msg');
   r.encender_por_defecto = !!(wakeBox && wakeBox.checked);
   { const c = B.win.document.getElementById('nexo-settings-close'); if (c) click(B.win, c); }
@@ -134,11 +122,9 @@ const rows = (p) => Array.from(p.win.document.querySelectorAll('#nexo-alert-rows
   if (A.win.bleInterface.calls.call) A.win.bleInterface.calls.hangup();
   r.vuelve_tras_el_bloqueo = await wait(() => nB.calls.filter((c) => c.name === 'callScreenDone').length > d0, 30);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.muestra_aviso_bateria && r.pide_segundo_plano && r.paso_fabricante && r.abre_fabricante_inicio && r.aviso_cerrado &&
-    r.A_no_pide && r.pide_pantalla_completa && r.contactos && r.perfil_antes.length === 5 && r.perfil_antes.filter((t) => /^⚠️/.test(t)).length === 1 && r.boton_arreglar &&
+  const ok = r.fila_B === 'fullScreen,battery,vendor' && r.fila_C === 'fullScreen' && r.abre_B === 'fullScreen,battery,vendor' && r.aviso_cerrado && r.A_no_pide && r.contactos && r.perfil_antes.length === 2 &&
     r.fabricante.fila && r.fabricante.boton === 'Abrir' && r.fabricante.abre && r.aviso_fijo.fila && r.aviso_fijo.boton === 'Ocultar' && r.aviso_fijo.abre &&
-    r.abre_ajuste && r.perfil_despues.filter((t) => !/^(📱|🔕)/.test(t)).every((t) => /^(✅|✓)/.test(t)) && r.encender_por_defecto && r.mensaje_enciende && r.sin_opcion_no_enciende && r.llamada_suena && r.llamada_enciende &&
-    r.vuelve_tras_el_bloqueo && !r.errores.length;
+    r.encender_por_defecto && r.mensaje_enciende && r.sin_opcion_no_enciende && r.llamada_suena && r.llamada_enciende && r.vuelve_tras_el_bloqueo && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ALERTS ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_alerts.txt'), logs.join('\n'));
