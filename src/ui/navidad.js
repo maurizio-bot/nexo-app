@@ -91,10 +91,13 @@ function _mostrar() {
   c.appendChild(h); c.appendChild(p); c.appendChild(b); o.appendChild(c); document.body.appendChild(o);
 }
 
+function _enLlamada() { var b = window.bleInterface; return !!(b && ((b.calls && b.calls.call) || (b.calls2 && b.calls2.call) || (b.gcall && b.gcall.gc))); }
+
 /** Un intento: true si salió. Solo se da por visto cuando de verdad se ve. */
 export function navidadIntentar(d) {
   var s = navidadTemporada(d || new Date());
   if (!s || _vista(s) || document.getElementById('nx-navidad')) return false;
+  if (_enLlamada()) return false; // también minimizada: taparía la barra, la miniatura y sus botones
   if (document.body.classList.contains('chat-view-active') || document.querySelector('#ble-panel.active, #ble-overlay.active, .nx-est-vis') || pistaTapada()) return false; // «Agregar» y Estados abiertos: saldría debajo
   if (!_marca(s)) return false;
   _mostrar();
