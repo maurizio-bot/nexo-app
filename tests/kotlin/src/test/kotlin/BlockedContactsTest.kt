@@ -33,11 +33,29 @@ class BlockedContactsTest {
         assertEquals(BgInbox.Kind.MESSAGE, BgInbox.classify(chatFrom(A)).kind, "desbloqueado: entra otra vez")
     }
 
+    // F-90: lo de un eliminado tampoco entra; lo de un grupo, solo si comparte alguno. Un desconocido sigue llegando (a Solicitudes)
+    @Test fun eliminadoNoEntraNiSuena() {
+        MutedChats.set(emptyMap(), emptySet()); MutedChats.setRemoved(setOf(A), emptySet())
+        val gc = """{"type":"nexo_gcall","op":"invite","from":"$A","gid":"abcdef123"}"""
+        assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify(chatFrom(A)).kind, "mensaje")
+        assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify(chatFrom(A, ",\"cl\":1")).kind, "llamada")
+        assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify(chatFrom(A, ",\"g\":\"$G\"")).kind, "dice un grupo, pero no comparte ninguno")
+        assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify(gc).kind, "llamada de un grupo que no comparte")
+        assertEquals(BgInbox.Kind.MESSAGE, BgInbox.classify(chatFrom(B)).kind, "un desconocido: como siempre")
+        MutedChats.setRemoved(setOf(A), setOf(A))
+        assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify(chatFrom(A)).kind, "miembro: lo de 1 a 1 sigue sin entrar")
+        assertEquals(BgInbox.Kind.MESSAGE, BgInbox.classify(chatFrom(A, ",\"g\":\"$G\"")).kind, "miembro: lo del grupo sí")
+        assertEquals(BgInbox.Kind.NOTIFY_ONLY, BgInbox.classify(gc).kind, "miembro: la llamada del grupo sí")
+        MutedChats.setRemoved(emptySet(), emptySet())
+        assertEquals(BgInbox.Kind.MESSAGE, BgInbox.classify(chatFrom(A)).kind, "agregado otra vez: entra")
+    }
+
     @Test fun guardadoCifradoConLosSilenciados() {
         val d = Files.createTempDirectory("nexo-blk").toFile().also { dirs.add(it) }
         val k = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val st = AtRestStore(d) { k }; val w = NetBgSaved.Writer()
         val m = mapOf(G to 0L)
+        MutedChats.setRemoved(setOf(A, B), setOf(B))
         assertTrue(MutedChats.save(st, w, m, setOf(A)))
         val raw = String(File(d, MutedChats.FILE).readBytes(), Charsets.ISO_8859_1)
         assertFalse(raw.contains(A), "el bloqueado no está en claro")
@@ -45,6 +63,7 @@ class BlockedContactsTest {
         MutedChats.ensureLoaded({ AtRestStore(d) { k }.read(MutedChats.FILE) }, now)
         assertEquals(m, MutedChats.all()); assertEquals(setOf(A), MutedChats.blocked())
         assertTrue(MutedChats.isBlocked("NXAAAAAAAA"))
+        assertEquals(setOf(A, B), MutedChats.removed()); assertEquals(setOf(B), MutedChats.removedGrp())
         // un archivo viejo (sin «blocked»): nadie bloqueado
         assertTrue(MutedChats.blockedFrom("""{"v":1,"chats":[]}""").isEmpty())
         assertTrue(MutedChats.blockedFrom("no es json").isEmpty())

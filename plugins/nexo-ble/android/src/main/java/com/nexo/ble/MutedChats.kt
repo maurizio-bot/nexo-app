@@ -17,6 +17,9 @@ import org.json.JSONObject
  * Bloqueo (dueño 24-11, como WhatsApp): los contactos BLOQUEADOS viajan en la misma llamada (setMutedChats: blocked = [NEXO ID]) y se
  * guardan en el mismo archivo. Con la app cerrada o congelada, lo que llega de uno de ellos fuera de un grupo se ignora (BgInbox.classify):
  * ni buzón, ni aviso, ni llamada, ni ✓✓. Lo de un grupo sigue (en los grupos se le sigue viendo) y el puente para otros no se toca.
+ *
+ * Eliminados (F-90, dueño 23-12): los que la persona quitó de sus contactos viajan igual (removed) y, aparte, los que siguen en un grupo
+ * suyo (removedGrp). De un eliminado no entra ni suena nada; solo lo de un grupo, y solo si comparte alguno.
  */
 object MutedChats {
     const val FILE = "nexo_netbg_mute.json"
@@ -25,6 +28,8 @@ object MutedChats {
 
     @Volatile private var map: Map<String, Long> = emptyMap()
     @Volatile private var blockedSet: Set<String> = emptySet()
+    @Volatile private var removedSet: Set<String> = emptySet()
+    @Volatile private var removedGrpSet: Set<String> = emptySet()
     /** ¿Ya se sabe la lista en este proceso? (la dio la app o se leyó de lo guardado) */
     @Volatile var loaded = false
         private set
@@ -33,11 +38,21 @@ object MutedChats {
     fun set(m: Map<String, Long>, b: Set<String>) { map = HashMap(m); blockedSet = HashSet(b); loaded = true }
     fun all(): Map<String, Long> = map
     fun blocked(): Set<String> = blockedSet
+    fun removed(): Set<String> = removedSet
+    fun removedGrp(): Set<String> = removedGrpSet
+    fun setRemoved(r: Set<String>, g: Set<String>) { removedSet = HashSet(r); removedGrpSet = HashSet(g) }
     /** La cuenta se borró del teléfono (NetBgHome.forget): se olvida. */
-    fun clear() { map = emptyMap(); blockedSet = emptySet(); loaded = false }
+    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); loaded = false }
 
     /** ¿Contacto bloqueado? (NEXO ID) */
     fun isBlocked(nx: String): Boolean = nx.isNotEmpty() && blockedSet.contains(nx.lowercase())
+    /** ¿Lo que manda se ignora? Bloqueado: lo de fuera de un grupo. Eliminado: además lo de un grupo si no comparte ninguno con la persona. */
+    fun ignores(nx: String, deGrupo: Boolean): Boolean {
+        val id = nx.lowercase()
+        if (id.isEmpty()) return false
+        if (!deGrupo) return blockedSet.contains(id) || removedSet.contains(id)
+        return removedSet.contains(id) && !removedGrpSet.contains(id)
+    }
     private val NX = Regex("^nx[0-9a-z]{8}$")
     // [NEXO ID]: lo que no es un NEXO ID se salta; como mucho MAX
     fun blockedFromApp(arr: JSONArray?): Set<String> {
@@ -87,9 +102,9 @@ object MutedChats {
         return m
     }
 
-    fun json(m: Map<String, Long>, b: Set<String> = emptySet()): String = JSONObject().put("v", 1)
+    fun json(m: Map<String, Long>, b: Set<String> = emptySet(), r: Set<String> = emptySet(), g: Set<String> = emptySet()): String = JSONObject().put("v", 1)
         .put("chats", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("until", it.value) }))
-        .put("blocked", JSONArray(b.sorted())).toString()
+        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).toString()
 
     // null si no se entiende
     fun from(text: String?, now: Long): Map<String, Long>? = try {
@@ -97,11 +112,11 @@ object MutedChats {
     } catch (e: Exception) { null }
 
     // Bloqueados de lo guardado (vacío si no hay o no se entiende)
-    fun blockedFrom(text: String?): Set<String> = try {
-        if (text == null || SafeJson.reject(text)) emptySet() else blockedFromApp(JSONObject(text).optJSONArray("blocked"))
+    fun blockedFrom(text: String?, campo: String = "blocked"): Set<String> = try {
+        if (text == null || SafeJson.reject(text)) emptySet() else blockedFromApp(JSONObject(text).optJSONArray(campo))
     } catch (e: Exception) { emptySet() }
 
-    fun save(st: AtRestStore, w: NetBgSaved.Writer, m: Map<String, Long>, b: Set<String> = blockedSet): Boolean = w.write(st, FILE, json(m, b))
+    fun save(st: AtRestStore, w: NetBgSaved.Writer, m: Map<String, Long>, b: Set<String> = blockedSet): Boolean = w.write(st, FILE, json(m, b, removedSet, removedGrpSet))
 
     /**
      * Si este proceso aún no la sabe (la escucha de internet sin la app), la lee de lo guardado: sin archivo (o ilegible), ninguno
@@ -111,6 +126,6 @@ object MutedChats {
         if (loaded) return
         val text = try { read() } catch (e: Exception) { return }
         val m = if (text == null) emptyMap() else from(text, now) ?: emptyMap()
-        if (!loaded) set(m, blockedFrom(text))
+        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); set(m, blockedFrom(text)) }
     }
 }

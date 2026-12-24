@@ -37,6 +37,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3750 (23-12-2026)
+- Al eliminar a un contacto se borra de tu teléfono toda la conversación con sus archivos, y lo que escriba después ya no llega ni suena.
+- Para escribirse, los dos tienen que tenerse como contactos: si falta uno, el chat ofrece «Agregar».
+- Si vuelves a agregar por internet a alguien que aún te tiene, te contesta solo.
+
 ### APK 3748 (23-12-2026)
 - Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.
 - Si tu internet no llega a uno de los servidores, la otra persona se entera aunque se pierda el primer aviso, y sus mensajes te llegan por otro.

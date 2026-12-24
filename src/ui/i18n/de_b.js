@@ -416,7 +416,12 @@ export default {
   sol_auto: "Automatisch",
   sol_dark: "Immer dunkel",
   sol_light: "Immer hell",
-  contact_delete_q: "{name} löschen? Du verlierst den Schlüssel: Du kannst keine Nachrichten senden oder bestätigen, bis du den Kontakt erneut hinzufügst.",
+  sinmi_note: "Damit ihr euch schreiben könnt, müsst ihr beide, {name} und du, euch als Kontakt haben.",
+  sinmi_sent: "Anfrage gesendet. Ihr könnt euch schreiben, sobald {name} sie annimmt.",
+  sinmi_add: "Hinzufügen",
+  sinmi_fail: "Die Anfrage konnte nicht gesendet werden. Versuche es erneut, wenn du Internet hast oder ihr in der Nähe seid.",
+  sinmi_call: "Damit ihr euch anrufen könnt, müsst ihr euch beide als Kontakt haben.",
+  contact_delete_q: "{name} löschen? Der gesamte Chat mit allen Dateien wird von diesem Handy gelöscht. Das lässt sich nicht rückgängig machen. Was dir dieser Kontakt schreibt, kommt nicht mehr an, bis du ihn erneut hinzufügst.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Wo sind alle?",
   cc_left_h: "{h} Std. {m} Min.",

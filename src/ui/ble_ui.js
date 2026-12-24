@@ -789,7 +789,7 @@ export const BLE_UI_METHODS = {
       else if (action === 'block') { var bc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); }); openBlockSheet(uuid, bc && bc.name); } // bloqueo (24-11)
       else if (action === 'delete') { // 01-12: borrar un contacto es irreversible (se pierde su clave): antes se borraba al primer toque, sin preguntar
         var dc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); });
-        var okDel = false; try { okDel = window.confirm(t('contact_delete_q', '¿Eliminar a {name}? Dejarás de tener su clave: no podrás escribirle ni confirmar sus mensajes hasta volver a agregarlo.').replace('{name}', (dc && dc.name) || String(uuid).toUpperCase())); } catch (e) { okDel = false; }
+        var okDel = false; try { okDel = window.confirm(t('contact_delete_q', '¿Eliminar a {name}? Se borra de este teléfono toda la conversación con sus archivos, y no se puede deshacer. Lo que te escriba no te llegará hasta que vuelvas a agregarlo.').replace('{name}', (dc && dc.name) || String(uuid).toUpperCase())); } catch (e) { okDel = false; }
         if (okDel) self.removeContact(uuid, 'el usuario lo borró (menú del contacto)'); // i18n-ok: motivo para el diagnóstico
       }
       else if (action === 'profile') { _safeDispatchEvent('nexo:ble:goToProfile', { deviceUUID: uuid }); }

@@ -416,7 +416,12 @@ export default {
   sol_auto: "Automatic",
   sol_dark: "Always dark",
   sol_light: "Always light",
-  contact_delete_q: "Delete {name}? You will lose their key: you won't be able to message them or confirm their messages until you add them again.",
+  sinmi_note: "To message each other, you and {name} both need to have each other as contacts.",
+  sinmi_sent: "Request sent. You can message each other once {name} accepts it.",
+  sinmi_add: "Add",
+  sinmi_fail: "The request couldn't be sent. Try again when you have internet or you're near each other.",
+  sinmi_call: "To call each other, you both need to have each other as contacts.",
+  contact_delete_q: "Delete {name}? Your whole conversation and its files will be erased from this phone. This can't be undone. You won't receive what they write to you until you add them again.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Where is everyone?",
   cc_left_h: "{h} h {m} min",

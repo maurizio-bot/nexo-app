@@ -104,3 +104,10 @@ export function miosEsMio(contactNexoId, fp, id, txt) {
     return h ? _huella(id, txt).then(function(x) { return x === h; }) : false;
   });
 }
+/** F-90: contacto eliminado: fuera todas sus huellas. */
+export function miosOlvida(contactNexoId) {
+  var nx = _normId(contactNexoId), e = _L.get(nx), pl = _nativePlugin();
+  if (e && e.t) clearTimeout(e.t);
+  _L.delete(nx); _fila.delete(nx);
+  if (pl && NX_RE.test(nx)) _safeNativeCall(pl, 'deleteFile', { filename: _file(nx) }).catch(function() {});
+}

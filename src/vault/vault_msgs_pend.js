@@ -107,3 +107,5 @@ export function pendDrop(plugin, cid, seq) {
     return _safeNativeCall(plugin, 'deleteFile', { filename: pendFile(cid) });
   }).catch(function() {}));
 }
+// F-90: contacto eliminado: ni pendientes ni reintentos de leer su chat (se espera lo que se esté escribiendo; el archivo lo borra quien llama)
+export function pendOlvida(cid) { pendRecovered(cid); _wasBad.delete(cid); return (_chain.get(cid) || Promise.resolve()).then(function() { _chain.delete(cid); _known.delete(cid); _seq.delete(cid); }); }

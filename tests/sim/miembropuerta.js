@@ -146,11 +146,12 @@ const online = (p) => p.win.bleInterface.net.online();
     content: JSON.stringify({ v: 1, type: 'chat', from: de, msgId: mid, payload: Object.assign({ senderNexoId: de, senderName: 'x', text: texto }, x) }) });
   const recibe = (t, mid) => waitFor(() => logs.some((l) => l.indexOf('[' + t + ']') >= 0 && l.indexOf(mid) >= 0) || (A.win.bleInterface._held || []).some((h) => h.id === mid), 20000); // entró, o espera en Solicitudes
   // P1: por el camino de verdad (C lo manda cifrado por internet)
-  const p1 = [nid('p1c'), nid('p1l')];
+  const p1 = [nid('p1c'), nid('p1l')], np1 = logs.length;
   C.win.bleInterface.sendChatMessage(idA, JSON.stringify({ type: 'nexo_grp', g: gid }), p1[0]).catch(() => {});
   C.win.bleInterface.sendChatMessage(idA, JSON.stringify({ type: 'nexo_grp', g: gid, z: 'z'.repeat(6000) }), p1[1]).catch(() => {});
-  r.P1_llegan = [await recibe('A', p1[0]), await recibe('A', p1[1])]; await sleep(4000);
-  r.P1_ok = r.P1_llegan.every((x) => x !== null) && await fuera();
+  // A eliminó a C (F-90): los dos llegan y se descartan, sin solicitud
+  r.P1_llegan = await waitFor(() => logs.slice(np1).filter((l) => l.indexOf('[A]') >= 0 && l.indexOf('Llega algo de ' + idC + ', eliminado') >= 0).length >= 2, 40000); await sleep(4000);
+  r.P1_ok = r.P1_llegan !== null && !(A.win.bleInterface.pendingRequests() || []).some((x) => x.id === idC) && await fuera();
   // P2
   llega(idC, nid('p2'), sobre('con adjunto', 'gm' + Date.now() + 'p2'), pkC, { attachment: { type: 'attachment', attachmentType: 'image', payload: 'data:image/png;base64,iVBORw0KGgo=', meta: {} } });
   await sleep(2500); r.P2_ok = await fuera();

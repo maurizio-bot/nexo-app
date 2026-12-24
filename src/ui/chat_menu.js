@@ -12,6 +12,7 @@ import { isMuted, mutedLabel, muteMenuLabel, openMuteSheet, paintHeaderMute } fr
 import { openStarredSheet } from './chat_star.js';
 import { openChatSearch } from './search_ui.js';
 import { blockMenuLabel, openBlockSheet, paintBlockedBar } from './bloqueo_ui.js';
+import { paintSinMiBar } from './sin_mi.js'; // F-90
 import { ccOn } from './concierto.js';
 import { openCcAll } from './concierto_ui.js';
 import { disappearOf, disappearLabel, openDisappearSheet, installDisappear } from './chat_disappear.js';
@@ -45,13 +46,14 @@ export function openChatMenu() {
 }
 
 function _paintMute() { paintHeaderMute(_normId(_getCurrentContactId())); }
-function _paintBlock() { paintBlockedBar(_normId(_getCurrentContactId()), _name()); }
+function _paintBlock() { paintBlockedBar(_normId(_getCurrentContactId()), _name()); paintSinMiBar(_normId(_getCurrentContactId()), _name()); }
 
 export function installChatMenu() {
   installDisappear(); // 3360: mensajes temporales (barrido de lo caducado)
   // Dueño 27-11 (propuesta B): tocar el círculo ya NO abre esta hoja: abre la foto, y el nombre abre «Información» (chat_info.js)
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(_paintMute, 0); setTimeout(_paintBlock, 0); });
-  window.addEventListener('nexo:ble:closeChat', function() { paintHeaderMute(''); paintBlockedBar(''); });
+  window.addEventListener('nexo:ble:closeChat', function() { paintHeaderMute(''); paintBlockedBar(''); paintSinMiBar(''); });
   window.addEventListener('nexo:mute', _paintMute);
   window.addEventListener('nexo:block', _paintBlock); // bloqueo (24-11)
+  window.addEventListener('nexo:sinmi', _paintBlock); // F-90
 }

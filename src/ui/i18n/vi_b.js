@@ -416,7 +416,12 @@ export default {
   sol_auto: "Tự động",
   sol_dark: "Luôn tối",
   sol_light: "Luôn sáng",
-  contact_delete_q: "Xóa {name}? Bạn sẽ mất khóa của họ: không thể nhắn tin hay xác nhận tin nhắn của họ cho đến khi thêm lại.",
+  sinmi_note: "Để nhắn tin cho nhau, bạn và {name} đều phải có nhau trong danh bạ.",
+  sinmi_sent: "Đã gửi yêu cầu. Hai bạn có thể nhắn tin khi {name} chấp nhận.",
+  sinmi_add: "Thêm",
+  sinmi_fail: "Không gửi được yêu cầu. Hãy thử lại khi có internet hoặc khi hai bạn ở gần nhau.",
+  sinmi_call: "Để gọi cho nhau, cả hai phải có nhau trong danh bạ.",
+  contact_delete_q: "Xóa {name}? Toàn bộ cuộc trò chuyện và các tệp sẽ bị xóa khỏi điện thoại này và không thể hoàn tác. Bạn sẽ không nhận được tin nhắn của họ cho đến khi thêm lại.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Mọi người đang ở đâu?",
   cc_left_h: "{h} giờ {m} phút",
