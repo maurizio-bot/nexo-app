@@ -391,6 +391,7 @@ const SCENARIOS = [
   { name: 'archivos grandes por Bluetooth L2CAP (4 MB, corte y reintento)', args: ['big.js', '--l2', '--mb=4'], tag: 'BIG', checks: { resultado: (v) => v === 'OK' } },
   { name: 'S10 (P-29) archivos grandes por Wi-Fi Direct (24 MB: por encima del máximo en línea de Wi-Fi Direct ~21 MB, si no va como adjunto normal): el receptor guarda aparte por emisor del enlace y comprueba el SHA-256 del .enc de la meta E2E', args: ['big.js', '--wd', '--mb=24'], tag: 'BIG', checks: { resultado: (v) => v === 'OK', wd_emisor_y_sha: (v) => v === true } },
   { name: 'F-149: por Bluetooth se pierde un pedazo de las opciones de una foto: se nota, se vuelve a pedir y llega como foto normal, no como «ver una vez»', args: ['binary.js', '--quick', '--sinxs', '--mtu=100', '--wait=60'], tag: 'BINARY', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'F-149: la suma de la cabecera del primer trozo es la misma en la app, en Kotlin y en el simulador, y nota cualquier pedazo que falte', args: ['trozocab.js'], tag: 'TROZOCAB', checks: { resultado: (v) => v === 'OK' } },
   { name: 'trozos binarios por Bluetooth', args: ['binary.js', '--loss=0.02'], tag: 'BINARY', checks: { resultado: (v) => v === 'OK' } },
   { name: 'recibir con la app cerrada (buzón, ✓✓ y aviso)', args: ['background.js', '--scenario=closed', '--io-delay=25', '--app-events'], tag: 'BACKGROUND', checks: {
     llegada_a_B_tras_volver: (v) => Array.isArray(v) && v.every((x) => !/NO LLEGÓ/.test(x)),
