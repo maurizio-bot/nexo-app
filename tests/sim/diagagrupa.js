@@ -26,6 +26,12 @@ const { importSrc, buildDir } = require('./srcmod');
     /  · nx00000003 · [^\n]* · reintentos · build 3331\n  · nx00000005 /.test(txt) && txt.indexOf('nx00000001') > txt.indexOf('##### FIRMA') &&
     !/##### FIRMA gatt_133/.test(txt) && txt.length < todos * 0.75;
   r.G1_orden = txt.indexOf('nx00000001') < txt.indexOf('nx00000002') && txt.indexOf('nx00000002') < txt.indexOf('nx00000004');
+  // G4 (F-92): una firma GENÉRICA (error de código) no junta causas distintas: dos errores diferentes van enteros; el mismo dos veces, uno y una línea
+  const er = (i, info) => Object.assign(e(i, 'error_codigo', 'error'), { info });
+  const t4 = agruparPorFirma([er(1, 'x is undefined'), er(2, 'no se pudo leer 77'), er(3, 'x is undefined'), er(4, 'no se pudo leer 912')]);
+  r.G4_genericas_por_causa = (t4.match(/x{12000}/g) || []).length === 2 && (t4.match(/##### FIRMA error_codigo: 2 diagnósticos/g) || []).length === 2;
+  // G5 (F-92): el síntoma «reintentos» nombra primero al contacto (así se pide también su diagnóstico y se descarta si su versión es vieja)
+  r.G5_reintentos_con_contacto = /kind: 'reintentos', info: \(nxR \? nxR \+ ' ' : ''\) \+ self\.type/.test(fs.readFileSync(path.join(buildDir, 'src/ui/chat_stream.js'), 'utf8'));
   // G2 lo conectado
   const ad = fs.readFileSync(path.join(buildDir, 'src/ui/autodiag.js'), 'utf8');
   r.G2_copiar_agrupa = /return agruparPorFirma\(autoDiagInbox\(\)/.test(ad);
@@ -50,7 +56,7 @@ const { importSrc, buildDir } = require('./srcmod');
   r.F8_motivo_enl = q1.lineas.length === 2 && / ENL- ctc=…de12 cam=WL dur=60s mot=silencio_31_s$/.test(q1.lineas[1]) && q2.lineas.length === 2 && !q2.lineas.some((l) => /mot=/.test(l));
   r.F8_motivo_nativo = /drop\(c, "silencio \$\{quiet \/ 1000\} s"\)/.test(kt('LanHub.kt')) && /fun onDown\(nx: String, motivo: String\)/.test(kt('LanHub.kt')) && /put\("motivo", motivo\)/.test(kt('PluginLan.kt'));
   if (!r.F8_motivo_enl) r.f8l = q1.lineas;
-  const ok = ['G1_firma_leida', 'G3_enl', 'F8_motivo_enl', 'F8_motivo_nativo', 'G3_conectado', 'G1_agrupado', 'G1_orden', 'G2_copiar_agrupa', 'G2_pedido_crudo'].every((k) => r[k]);
+  const ok = ['G4_genericas_por_causa', 'G5_reintentos_con_contacto', 'G1_firma_leida', 'G3_enl', 'F8_motivo_enl', 'F8_motivo_nativo', 'G3_conectado', 'G1_agrupado', 'G1_orden', 'G2_copiar_agrupa', 'G2_pedido_crudo'].every((k) => r[k]);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DIAGAGRUPA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
