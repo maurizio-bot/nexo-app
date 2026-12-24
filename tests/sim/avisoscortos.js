@@ -20,10 +20,11 @@ const dist = path.join(path.resolve(process.argv[2]), 'dist');
     out.aviso_info = mk('perm-error-toast', 'info-toast');
     out.aviso_error = mk('perm-error-toast', 'err-toast');
     out.aviso_estados = mk('nexo-est-toast', '');
+    out.aviso_consejo = mk('nx-pri-toast', ''); // F-144
     out.rem_sigue_oculto = !mk('rem-toasts', 'rem-toast');
     return out;
   }));
-  r.resultado = (r.aviso_info && r.aviso_error && r.aviso_estados && r.rem_sigue_oculto) ? 'OK' : 'FALLO';
+  r.resultado = (r.aviso_info && r.aviso_error && r.aviso_estados && r.aviso_consejo && r.rem_sigue_oculto) ? 'OK' : 'FALLO';
   console.log('AVISOSCORTOS ' + JSON.stringify(r));
   await browser.close(); process.exit(0);
 })().catch((e) => { console.log('AVISOSCORTOS ' + JSON.stringify({ prueba: 'avisoscortos', resultado: 'FALLO', error: String(e && e.message) })); process.exit(1); });
