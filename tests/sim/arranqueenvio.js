@@ -5,6 +5,7 @@
 //  E0  A se cierra y se abre en frío con el ID tardando 6 s; se escribe a B antes de tenerlo: llega y queda ✓✓.
 //  E1  texto corto escrito con el ID sin leer (1,5 s): B lo recibe a la primera (sin «No se pudo descifrar») y A ve ✓✓.
 //  E2  lo mismo con un texto largo (por trozos).
+//  E2b borrado «para mí» mientras esperaba el ID: no sale.
 //  E3  un paquete con destino («to») que llega a A mientras arranca es suyo: se abre, no se guarda para reenviarlo.
 //  E3b lo mismo por trozos (texto largo por un puente): ni se guarda para reenviarlo ni se confirma sin mostrarlo.
 //  E4  texto a un grupo (escrito en su chat): no dice «sin permiso», sus copias quedan ya en disco, le llega a B y A no se cuenta a sí mismo.
@@ -116,6 +117,20 @@ function vigila(p) {
   r.E2_s = await waitFor(() => visto(largo), 10000);
   ok('E2_entregado', r.E2_s !== null && await recibido(B, idA, largo));
   ok('E2_a_la_primera', sinAbrir('B', mark) === 0, sinAbrir('B', mark));
+
+  // E2b (F-ROTID3): un texto 1 a 1 que borro «para mí» mientras espera el ID no sale al tenerlo; el siguiente sí
+  await waitFor(() => !sinId(), 5000);
+  startingUp(A, 1500); sendText(A, 'borrado antes de salir');
+  await waitFor(() => own(A, idB, 'borrado antes de salir'), 1000);
+  const mb = ((await own(A, idB, 'borrado antes de salir')) || {}).msgId || '';
+  ok('E2b_sin_id_al_borrar', !!mb && sinId());
+  const burb = A.win.document.querySelector('.message[data-msg-id="' + mb + '"]');
+  if (burb) burb.dispatchEvent(new A.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await waitFor(() => A.win.document.querySelector('.mm-del-me'), 1000);
+  const bdel = A.win.document.querySelector('.mm-del-me'); ok('E2b_menu_borrar', !!bdel); click(A.win, bdel);
+  sendText(A, 'el siguiente al borrado');
+  ok('E2b_el_siguiente_llega', (await waitFor(() => recibido(B, idA, 'el siguiente al borrado'), 10000)) !== null); await sleep(1500);
+  ok('E2b_el_borrado_no', !(await recibido(B, idA, 'borrado antes de salir')));
 
   await waitFor(() => !sinId(), 5000);
   const devA = B.win.bleInterface._resolveDeviceIdForNexoId(idA, false, 'text');
