@@ -247,7 +247,7 @@ export function _setupMessageInput() {
       var text = input.value.trim();
       if (!text) return;
       // Ronda 2782: si estamos editando un mensaje, mandar la edición en vez de crear uno nuevo
-      // 3195: un texto igual no manda nada; pasados los 15 min avisa y el texto se queda en la caja; una edición de otro chat se olvida
+      // 3195: un texto igual no manda nada; pasadas las 24 h avisa y el texto se queda en la caja; una edición de otro chat se olvida
       if (_editing && _editing.id) {
         var er = _submitEdit(text);
         if (er === 'late') { _updateBtnState(); input.focus(); return; }
