@@ -126,8 +126,8 @@ const MIN = 60000, PLAZO_MS = 10000;
   const grA = (id) => { const e = ga.st[id]; return e ? e.m[idB] : null; };
   // T-REOF (24-12): un ✓✓ de B que aún no salía cuando se le corta la red (con carga, 8 de 12) llega al volver, con los relés todavía tragando: dispara el
   // reenvío antes de N1, se pierde también, y la espera de ese reenvío (1 min) pasa del plazo. Antes de cortar, nada en camino entre los dos
-  const quieto = async () => (await carga(A, idB)).every((m) => !m._own || ok2(m.status)) && (await carga(B, idA)).every((m) => !m._own || ok2(m.status));
-  r.quieto_s = await waitFor(quieto, 30000);
+  const quieto = async (menos) => (await carga(A, idB)).every((m) => !m._own || ok2(m.status) || m.attachmentType === menos) && (await carga(B, idA)).every((m) => !m._own || ok2(m.status));
+  r.quieto_s = await waitFor(() => quieto(), 30000);
   offline(B); await sleep(3000);
   relays.forEach((x) => x.tragaTag(PTAG(A)));
   const real = A.win.Date.now, viejo = (min, f) => { A.win.Date.now = function () { return real.call(A.win.Date) - min * MIN; }; try { return f(); } finally { A.win.Date.now = real; } };
@@ -193,7 +193,7 @@ const MIN = 60000, PLAZO_MS = 10000;
   // vez y B baja la nueva (no se queda con el aviso viejo hasta que caduque); con más ✓✓ no se vuelve a subir
   if (r.O5) {
     const foto2 = '/9j/' + 'REVG'.repeat(1500), kind = 1064, subidas = () => logs.filter((l) => l.indexOf('[A]') >= 0 && /\(image, \d+ KB\) → buzón de archivos: cifro/.test(l)).length;
-    r.O6_quieto_s = await waitFor(quieto, 30000);
+    r.O6_quieto_s = await waitFor(() => quieto('image'), 30000); // menos la foto de O5: su ✓ lo puso la prueba a mano y así se queda (29 de 29 vueltas)
     offline(B); await sleep(3000); adelanta(A, 3 * MIN); adelanta(B, 3 * MIN); await waitFor(() => !enLinea(), 30000);
     const s0 = subidas(); A.win.NEXO_sendAttachment('image', foto2, { format: 'jpeg', mime: 'image/jpeg' }, { contactId: idB });
     const nueva = async () => (await carga(A, idB)).filter((m) => m._own && m.attachmentType === 'image').pop() || {};
