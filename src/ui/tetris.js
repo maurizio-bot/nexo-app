@@ -35,7 +35,19 @@ export function loadScores() {
 // Dueño 08-12 («cerré la partida sin terminarla y no se guardó el puntaje»): antes solo se guardaba al GAME OVER. Ahora cada
 // partida tiene su id y se guarda (se ACTUALIZA, sin duplicar) también al cerrarla a medias y al irse la app a segundo plano
 // (de ahí la puede matar Android sin otro aviso). force: guardar aunque sean 0 puntos (fin de partida, como antes).
+// D-21: RETO DE HOY: una partida con las piezas del día (G.dia = AAAAMMDD, la misma semilla para todos). No toca la partida guardada ni la
+// clasificación del Tetris: cuenta el mejor puntaje de hoy (game_records.js lo comparte).
+var DIA_KEY = 'nexo_tetris_dia';
+export function loadDia(dia) { try { var o = JSON.parse(localStorage.getItem(DIA_KEY) || 'null'); return o && o.d === dia && o.s > 0 ? o.s | 0 : 0; } catch (e) { return 0; } }
+function _saveDia(G) {
+  var s = Math.max(0, Math.floor(G.score) || 0), ya = loadDia(G.dia), hoy = 0;
+  try { hoy = (JSON.parse(localStorage.getItem(DIA_KEY) || 'null') || {}).d | 0; } catch (e) {}
+  if (s > ya && G.dia >= hoy) { ya = s; try { localStorage.setItem(DIA_KEY, JSON.stringify({ d: G.dia, s: s })); } catch (e) {} } // acabar el de ayer no borra el de hoy
+  if (ya > 0) try { window.dispatchEvent(new CustomEvent('nexo:dia:fin', { detail: { dia: G.dia } })); } catch (e) {}
+  return ya > 0 ? [{ score: ya }] : [];
+}
 function saveRun(G, force) {
+  if (G && G.dia) return _saveDia(G);
   if (!G || (!force && !(G.score > 0))) return loadScores();
   if (!G.runId) G.runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   var id = G.runId;
@@ -185,7 +197,7 @@ function _writeSaved(o) {
 }
 // Una partida recién abierta sin avance (0 puntos, tablero vacío) no se guarda ni pisa la guardada (p. ej. cerrar antes de que termine de leerse)
 function _hasProgress(G) { return !!(G.score || G.lines || G.grid.some(function(row) { return row.some(function(c) { return !!c; }); })); }
-function _saveSolo() { var G = openG; if (!G) return false; if (G.over) { _writeSaved(null); return false; } if (!_hasProgress(G)) return false; _writeSaved(serializeGame(G)); return true; }
+function _saveSolo() { var G = openG; if (!G || G.dia) return false; if (G.over) { _writeSaved(null); return false; } if (!_hasProgress(G)) return false; _writeSaved(serializeGame(G)); return true; }
 // #dueño 07-11: PAUSA del Tetris en solitario. Antes no existía: si llegaba una invitación a otro juego mientras jugabas,
 // la pieza seguía cayendo y perdías. Ahora, al llegar una invitación (evento global 'nexo:game:invite' que emiten todos
 // los juegos), el Tetris solo se pausa (muestra «Reanudar») y no se baja la pieza. Mismo criterio que las notas de voz,
@@ -193,6 +205,7 @@ function _saveSolo() { var G = openG; if (!G) return false; if (G.over) { _write
 var _paused = false, _pauseCount = 0;
 function dropInterval(level) { return Math.max(90, 800 - level * 70); }
 
+export function openTetrisDia(dia, semilla) { _close(); var G = newGame(semilla); G.dia = dia; return _openTetrisWith(G, false); } // D-21
 export function openTetris() {
   _close();
   // Primero se mira si hay una partida guardada (lectura asíncrona): si la hay, se abre esa EN PAUSA con «Continuar» / «Nueva partida»
@@ -210,7 +223,7 @@ function _openTetrisWith(G0, paused) {
   var ov = document.createElement('div'); ov.id = 'tetris-overlay'; ov.className = 'tetris-overlay';
   var panel = document.createElement('div'); panel.className = 'tetris-panel';
   var head = document.createElement('div'); head.className = 'tetris-head';
-  var title = document.createElement('div'); title.className = 'tetris-title'; title.textContent = t('game_tetris_name', 'Tetris');
+  var title = document.createElement('div'); title.className = 'tetris-title'; title.textContent = G0.dia ? t('game_dia_t', 'Reto de hoy') : t('game_tetris_name', 'Tetris');
   var stat = document.createElement('div'); stat.className = 'tetris-stat';
   var pauseBtn = document.createElement('button'); pauseBtn.type = 'button'; pauseBtn.className = 'tetris-pause-btn'; pauseBtn.textContent = '⏸';
   pauseBtn.setAttribute('aria-label', t('game_pause', 'Pausa'));
@@ -262,7 +275,7 @@ function _openTetrisWith(G0, paused) {
   return G;
 }
 function _restart(canvas, stat, again) {
-  openG = newGame(); _writeSaved(null); _resumeTetris(); again.style.display = 'none';
+  var dia = openG && openG.dia, sem = openG && openG.seed; openG = newGame(dia ? sem : undefined); if (dia) openG.dia = dia; else _writeSaved(null); _resumeTetris(); again.style.display = 'none';
   var ov = document.getElementById('tetris-overlay'); if (ov && ov._setGame) ov._setGame(openG);
   _render(openG, canvas, stat); _startLoop(canvas, stat, again);
 }
@@ -286,7 +299,7 @@ function _startLoop(canvas, stat, again) {
   dropTimer = setInterval(tick, dropInterval(openG.level));
 }
 function _onOver(G, canvas, stat, again) {
-  _writeSaved(null);   // terminada: ya no hay nada que continuar
+  if (!G.dia) _writeSaved(null);   // terminada: ya no hay nada que continuar
   var list = saveRun(G, true);   // misma entrada (runId) que la de la partida guardada/cerrada a medias: no duplica
   try { window.dispatchEvent(new CustomEvent('nexo:tetris:fin')); } catch (e) {} // D-14: el récord, a quien juega conmigo
   again.style.display = '';
@@ -323,7 +336,7 @@ function _render(G, canvas, stat, list) {
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = 'bold ' + Math.floor(cell * 1.3) + 'px sans-serif'; ctx.fillText(t('game_tetris_over_title', 'GAME OVER'), COLS * cell / 2, ROWS * cell / 2 - cell * 2.6);
     ctx.font = Math.floor(cell * 0.9) + 'px sans-serif'; ctx.fillText(G.score + t('game_tetris_pts', ' pts'), COLS * cell / 2, ROWS * cell / 2 - cell * 1.1);
-    var scores = list || loadScores();
+    var scores = list || (G.dia ? [{ score: Math.max(loadDia(G.dia), G.score) }] : loadScores());
     ctx.font = Math.floor(cell * 0.72) + 'px sans-serif'; ctx.fillText(t('game_tetris_best', '— Mejores —'), COLS * cell / 2, ROWS * cell / 2 + cell * 0.2);
     scores.slice(0, 5).forEach(function(s, i) { ctx.fillText((i + 1) + '.  ' + s.score, COLS * cell / 2, ROWS * cell / 2 + cell * (1.2 + i)); });
   }
@@ -370,7 +383,7 @@ function _pauseTetris(why) {
       b2.textContent = t('chat_ttt_new_game', 'Nueva partida');
       b2.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); if (ov._again) _restart(ov._canvas, ov._stat, ov._again); });
     } else {
-      b2.textContent = t('game_save_exit', '💾 Guardar y salir');
+      b2.textContent = openG.dia ? t('chat_close', 'Cerrar') : t('game_save_exit', '💾 Guardar y salir');
       b2.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _closeSaving(); });
     }
     pb.appendChild(txt); pb.appendChild(btn); pb.appendChild(b2);

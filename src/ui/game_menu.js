@@ -11,7 +11,7 @@ import { _normId } from './ble_helpers.js';
 import { _showInfoToast } from './ui_bits.js';
 import { headToHead, leaderboard } from './game_stats.js';
 import { t } from './i18n.js';
-import { myTetrisBest, comparteRecord } from './game_records.js'; // D-14
+import { myTetrisBest, comparteRecord, openReto, myDia, retoBoard, comparteDia } from './game_records.js'; // D-14, D-21
 import { personAvatar } from './person_avatar.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -24,7 +24,8 @@ function _catalog() {
   return [
     { id: 'c4', emoji: '🔴', name: t('game_c4_name', 'Conecta 4'), open: openConnect4ForContact },
     { id: 'tetvs', emoji: '🧱', name: t('game_tetvs_name', 'Tetris versus'), open: openTetrisVersusForContact },
-    { id: 'tetris', emoji: '🧩', name: t('game_tetris_name', 'Tetris'), open: function() { openTetris(); }, solo: true },
+    { id: 'tetris', emoji: '🧩', name: t('game_tetris_name', 'Tetris'), open: function() { openTetris(); }, solo: true, best: myTetrisBest },
+    { id: 'dia', emoji: '📅', name: t('game_dia_t', 'Reto de hoy'), open: function() { openReto(); }, solo: true, best: myDia }, // D-21
   ];
 }
 
@@ -54,8 +55,8 @@ export function openGamePicker(cid) {
       sc.textContent = (h.w + h.l + h.d) ? (t('game_you', 'Tú') + ' ' + h.w + '–' + h.l + ' ' + oppName + (h.d ? (' (' + h.d + ' ' + t('game_draws', 'empates') + ')') : '')) : t('game_no_games', 'sin partidas aún');
       if (h.b || h.ob) sc.textContent += ' · ★ ' + h.b + '–' + h.ob;   // dueño 07-12: mejor puntaje tuyo–suyo
       btn.appendChild(sc);
-    } else if (myTetrisBest() > 0) {
-      var sb = document.createElement('span'); sb.className = 'game-pick-score'; sb.textContent = '★ ' + myTetrisBest(); btn.appendChild(sb);
+    } else if (game.best() > 0 || game.id === 'dia') {
+      var sb = document.createElement('span'); sb.className = 'game-pick-score'; sb.textContent = game.best() > 0 ? '★ ' + game.best() : t('game_dia_s', 'mismas piezas para todos'); btn.appendChild(sb);
     }
     btn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _close(); try { game.open(cid); } catch (err) {} });
     list.appendChild(btn);
@@ -93,11 +94,12 @@ function _seg(cls, items, cur, onPick) {
   });
   return bar;
 }
+function _soloSel() { return _rankSel.game === 'tetris' || _rankSel.game === 'dia'; }
 function _fillRank(listEl) {
   while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
-  var solo = _rankSel.game === 'tetris', rows = solo ? leaderboard('tetris', 'score', myTetrisBest()) : leaderboard(_rankSel.game || undefined, _rankSel.mode);
+  var solo = _soloSel(), rows = _rankSel.game === 'dia' ? retoBoard() : solo ? leaderboard('tetris', 'score', myTetrisBest()) : leaderboard(_rankSel.game || undefined, _rankSel.mode);
   if (!rows.length) {
-    var empty = document.createElement('div'); empty.className = 'game-rank-empty'; empty.textContent = t('game_rank_empty', 'Aún no jugaste ninguna partida. ¡Retá a un contacto!');
+    var empty = document.createElement('div'); empty.className = 'game-rank-empty'; empty.textContent = _rankSel.game === 'dia' ? t('game_dia_v', 'Nadie ha jugado el reto de hoy. ¡Estrénalo!') : t('game_rank_empty', 'Aún no jugaste ninguna partida. ¡Retá a un contacto!');
     listEl.appendChild(empty);
     return;
   }
@@ -130,13 +132,13 @@ function _openLeaderboard() {
     segs.appendChild(_seg('game-rank-games', games, _rankSel.game, function(v) {
       _rankSel.game = v; if (!v && _rankSel.mode === 'score') _rankSel.mode = 'wins'; redraw();
     }));
-    if (_rankSel.game !== 'tetris') segs.appendChild(_seg('game-rank-modes', [{ v: 'wins', label: t('game_rank_by_wins', 'Por ganadas') }, { v: 'score', label: t('game_rank_by_score', 'Por puntaje') }], _rankSel.mode, function(v) {
+    if (!_soloSel()) segs.appendChild(_seg('game-rank-modes', [{ v: 'wins', label: t('game_rank_by_wins', 'Por ganadas') }, { v: 'score', label: t('game_rank_by_score', 'Por puntaje') }], _rankSel.mode, function(v) {
       _rankSel.mode = v; if (v === 'score' && !_rankSel.game) _rankSel.game = games[1] ? games[1].v : ''; redraw();
     }));
     _fillRank(listEl);
   }
   redraw();
-  comparteRecord(); // D-14: el mío, a quien ya jugó conmigo; los suyos van llegando
+  comparteRecord(); comparteDia(); // D-14: el mío, a quien ya jugó conmigo; los suyos van llegando
   var alLlegar = function() { if (!ov.isConnected) { window.removeEventListener('nexo:records', alLlegar); return; } _fillRank(listEl); };
   window.addEventListener('nexo:records', alLlegar);
   var foot = document.createElement('div'); foot.className = 'ttt-foot';

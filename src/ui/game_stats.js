@@ -94,6 +94,20 @@ export function gameStatsReady() { return _tryLoad().then(function () { return _
 export function gameContacts() { return Object.keys(_stats).filter(function (nx) { return NX_RE.test(nx) && Object.keys(_stats[nx]).some(function (g) { var x = _stats[nx][g]; return (x.w | 0) + (x.l | 0) + (x.d | 0) > 0 || (g === 'tetris' && x.ob > 0); }); }); }
 export function recordSentOf(nx, gameId) { var g = _stats[_normId(nx)]; return (g && g[gameId] && g[gameId].e) | 0; }
 export function noteRecordSent(nx, gameId, s) { if (!_ok) return; var g = _entry(nx, gameId); if (g) { g.e = _sc(s); _save(); } }
+// D-21: reto de hoy: el mejor puntaje de cada contacto en UN día (dia = AAAAMMDD) y el mío que ya le mandé; otro día empieza de cero
+function _dia(nx, dia, crea) {
+  var g = crea ? _entry(nx, 'dia') : (_stats[_normId(nx)] || {}).dia;
+  if (g && crea && g.dia !== dia) { if ((g.dia | 0) > dia) return null; g.dia = dia; g.ob = 0; g.e = 0; }
+  return g && g.dia === dia ? g : null;
+}
+export function recordDia(nx, dia, s) { if (!_ok) return; var g = _dia(nx, dia, true), v = _sc(s); if (g && v > (g.ob | 0)) { g.ob = v; _save(); } }
+export function diaSentOf(nx, dia) { var g = _dia(nx, dia); return (g && g.e) | 0; }
+export function noteDiaSent(nx, dia, s) { if (!_ok) return; var g = _dia(nx, dia, true); if (g) { g.e = _sc(s); _save(); } }
+export function diaBoard(dia, mio) {
+  var out = Object.keys(_stats).filter(function (nx) { return NX_RE.test(nx) && (_dia(nx, dia) || {}).ob > 0; }).map(function (nx) { return { nx: nx, name: _contactName(nx), best: _dia(nx, dia).ob | 0 }; });
+  if (mio > 0) out.push({ nx: 'me', me: true, best: mio | 0 });
+  return out.sort(function (a, b) { return b.best - a.best; });
+}
 // Conecta 4 (dueño 07-12): puntos de un color al terminar. board: 42 casillas '' | 'R' | 'Y'; winner: 'R' | 'Y' | '' (empate).
 export function c4Score(board, color, winner) {
   var empty = 0, mine = 0;
