@@ -81,7 +81,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
         fun classify(json: String, me: String = ""): Info {
             val info = classifyRaw(json, me)
             if ((info.kind == Kind.MESSAGE || info.kind == Kind.NOTIFY_ONLY) && info.group.ifEmpty { if (gcallSuelta(json)) MutedChats.ALGUNO else "" }.let { g -> MutedChats.ignores(info.from, g) || (g.isEmpty() && MutedChats.deEntonces(info.from, info.msgId)) }) return Info(Kind.IGNORE, info.from, "", false, "")
-            return info
+            return if (info.kind == Kind.NOTIFY_ONLY && info.from.isEmpty()) SobreOculto.sinSello(info) else info
         }
 
         // Una llamada de grupo suelta (por su tipo)
@@ -131,10 +131,15 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
                 if (sid.startsWith("sx")) return Info(Kind.IGNORE, "", "", false, "")
                 return Info(Kind.NOTIFY_ONLY, "", sid, o.optInt("q") == 1, "text")
             }
-            if (mine && (t == "c" || t == "f") && o.optInt("i", -1) == 0 && o.optString("dt").lowercase() == me.lowercase())
+            if (mine && (t == "c" || t == "f") && o.optInt("i", -1) == 0 && o.optString("dt").lowercase() == me.lowercase()) {
+                // Sin un NEXO ID ni un remitente oculto no lo manda la app de nadie: nada. Oculto: su sello dice de qué contacto es
+                if (mid0.isEmpty() || (!NX.matches(from) && !from.startsWith("sx:"))) return Info(Kind.IGNORE, "", "", false, "")
+                val quien = if (NX.matches(from)) from else SobreOculto.quien(o, me)
+                if (quien != from && quien.isNotEmpty() && o.optInt("cl") == 1 && SobreOculto.vieja(quien, mid0)) return Info(Kind.IGNORE, quien, "", false, "")
                 // #130: una oferta de llamada por trozos y DIRIGIDA (dt = mi NEXO ID, por Jump) también lleva cl:1 y
                 // debe ser «call» (pantalla completa), como la ruta no dirigida de abajo. Antes caía a "text".
-                return Info(Kind.NOTIFY_ONLY, if (NX.matches(from)) from else "", o.optString("m"), o.optInt("q") == 1, if (t == "c") (if (o.optInt("cl") == 1) "call" else "text") else o.optString("tp").ifEmpty { "file" }, o.optInt("cl") == 1, video = o.optInt("cv") == 1)
+                return Info(Kind.NOTIFY_ONLY, quien, o.optString("m"), o.optInt("q") == 1, if (t == "c") (if (o.optInt("cl") == 1) "call" else "text") else o.optString("tp").ifEmpty { "file" }, o.optInt("cl") == 1, video = o.optInt("cv") == 1)
+            }
             if ((type == "ack" || type == "read_receipt") && o.optString("msgId").isNotEmpty() && o.optString("to").isEmpty())
                 return Info(Kind.RECEIPT, from, o.optString("msgId"), true, type)
             // esperas eternas, punto 4: varios acuses de un enlace en un paquete (la app los separa al leer el buzón)

@@ -14,23 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- El bloqueo de contactos es más firme, también con Nexbeat cerrada.
+- Con Nexbeat cerrada, las llamadas y los mensajes que te llegan a través de otro teléfono dicen de quién son.
+- El bloqueo de contactos también vale para ellos.
 </es-419>
 <it-IT>
-- Il blocco dei contatti è più solido, anche con Nexbeat chiusa.
+- Con Nexbeat chiusa, le chiamate e i messaggi che ti arrivano tramite un altro telefono dicono di chi sono.
+- Il blocco dei contatti vale anche per loro.
 </it-IT>
 <en-US>
-- Blocking a contact is stronger, also with Nexbeat closed.
+- With Nexbeat closed, calls and messages that reach you through another phone say who they are from.
+- Blocking a contact applies to them too.
 </en-US>
 <pt-BR>
-- O bloqueio de contatos está mais firme, também com o Nexbeat fechado.
+- Com o Nexbeat fechado, as chamadas e mensagens que chegam por outro telefone dizem de quem são.
+- O bloqueio de contatos também vale para elas.
 </pt-BR>
 <fr-FR>
-- Le blocage d'un contact est plus solide, même avec Nexbeat fermée.
+- Avec Nexbeat fermée, les appels et messages qui arrivent par un autre téléphone indiquent de qui ils viennent.
+- Le blocage d'un contact s'applique aussi à eux.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK de SEG-R 10 (rev/31bb8c4, 24-12-2026)
+- El bloqueo de contactos es más firme, también con Nexbeat cerrada.
 
 ### APK que sigue a la 3767 (F-132, F-94, F-95 y D-23; rev/e276f41, 24-12-2026)
 - Las llamadas y videollamadas que te llegan ocupan toda la pantalla: con el teléfono bloqueado, en otra aplicación o dentro de Nexbeat. Los permisos se piden una sola vez, al abrir.

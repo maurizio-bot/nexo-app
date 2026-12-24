@@ -30,6 +30,8 @@ object MutedChats {
     fun setEvid(e: Set<String>) { evidSet = HashSet(e) }
     fun hayEvid(): Boolean = evidSet.isNotEmpty()
     fun conEvid(nx: String): Boolean = nx.lowercase().let { evidSet.contains(it) && blockedSet.contains(it) }
+    /** ¿Queda algún contacto no bloqueado cuya versión aún no pone el sello de SobreOculto? Lo da la app (sinSello); sin saberlo, sí. */
+    @Volatile var sinSello = true
     const val FILE = "nexo_netbg_mute.json"
     const val MAX = 500
     private val ID = Regex("^(nx|gr)[0-9a-z]{8}$")
@@ -75,7 +77,7 @@ object MutedChats {
     private fun pastJson() = JSONArray(past.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("p", JSONArray(it.value.toList())) })
     fun setRemoved(r: Set<String>, g: Set<String>) { removedSet = HashSet(r); removedGrpSet = HashSet(g) }
     /** La cuenta se borró del teléfono (NetBgHome.forget): se olvida. */
-    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); comunMap = emptyMap(); loaded = false }
+    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); comunMap = emptyMap(); sinSello = true; loaded = false }
 
     /** ¿Contacto bloqueado? (NEXO ID) */
     fun isBlocked(nx: String): Boolean = nx.isNotEmpty() && blockedSet.contains(nx.lowercase())
@@ -159,7 +161,7 @@ object MutedChats {
 
     fun json(m: Map<String, Long>, b: Set<String> = emptySet(), r: Set<String> = emptySet(), g: Set<String> = emptySet()): String = JSONObject().put("v", 1)
         .put("chats", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("until", it.value) }))
-        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).put("past", pastJson()).put("comun", comunJson()).put("evid", JSONArray(evidSet.sorted())).toString()
+        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).put("past", pastJson()).put("comun", comunJson()).put("sinSello", if (sinSello) 1 else 0).put("evid", JSONArray(evidSet.sorted())).toString()
 
     // null si no se entiende
     fun from(text: String?, now: Long): Map<String, Long>? = try {
@@ -171,6 +173,7 @@ object MutedChats {
         if (text == null || SafeJson.reject(text)) emptySet() else blockedFromApp(JSONObject(text).optJSONArray(campo))
     } catch (e: Exception) { emptySet() }
 
+    private fun sinSelloFrom(text: String?): Boolean = try { text == null || SafeJson.reject(text) || JSONObject(text).optInt("sinSello", 1) != 0 } catch (e: Exception) { true }
     private fun pastFrom(text: String?): Map<String, LongArray> = try {
         if (text == null || SafeJson.reject(text)) emptyMap() else pastFromApp(JSONObject(text).optJSONArray("past"))
     } catch (e: Exception) { emptyMap() }
@@ -185,6 +188,6 @@ object MutedChats {
         if (loaded) return
         val text = try { read() } catch (e: Exception) { return }
         val m = if (text == null) emptyMap() else from(text, now) ?: emptyMap()
-        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setComun(comunFrom(text)); setEvid(blockedFrom(text, "evid")); set(m, blockedFrom(text)) }
+        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setComun(comunFrom(text)); sinSello = sinSelloFrom(text); setEvid(blockedFrom(text, "evid")); set(m, blockedFrom(text)) }
     }
 }
