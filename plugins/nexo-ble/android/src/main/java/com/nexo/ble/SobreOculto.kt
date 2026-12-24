@@ -55,7 +55,7 @@ object SobreOculto {
         while (oidas.size > 500) oidas.remove(oidas.keys.first())
         return now - t >= MISMO_MS
     }
-    fun olvida() { claves.clear(); miembros = emptyMap(); leidas = false; llamadas.clear(); avisos.clear(); synchronized(this) { oidas.clear() } }
+    fun olvida() { synchronized(this) { claves.clear(); miembros = emptyMap(); leidas = false; cuenta++; oidas.clear() }; llamadas.clear(); avisos.clear() }
 
     /** Lo que se hace con algo sin sello: una llamada solo suena si aún puede ser de un contacto con la versión anterior y el freno deja. */
     fun sinSello(info: BgInbox.Info): BgInbox.Info =
@@ -66,12 +66,19 @@ object SobreOculto {
     class Miembro(val clave: ByteArray, val grupos: Set<String>)
     @Volatile var miembros: Map<String, Miembro> = emptyMap()
     @Volatile private var leidas = false
+    @Volatile private var cuenta = 0 // sube al borrar la cuenta: lo que se estaba leyendo era de la anterior
     /** Las que da la app (mio = null: no cambian; aún no leyó sus grupos). */
     @Synchronized fun pon(c: Map<String, ByteArray>, mio: Map<String, Miembro>?) { claves.putAll(c); claves.keys.retainAll(c.keys); mio?.let { miembros = it }; leidas = true }
     /** En un proceso nuevo, las guardadas, ANTES de mirar lo primero que llega: sin ellas, lo de un contacto parecería de alguien sin clave. */
-    @Synchronized fun asegura(lee: () -> String?) {
+    // F-154: se lee FUERA del cerrojo. PORQUÉ: leer pide el de NetBgHome, y NetBgHome llama aquí con el suyo puesto: el servicio y el hilo
+    // principal se esperaban para siempre y la app no pasaba de la pantalla de carga. Dos a la vez leen los dos, y ninguno vuelve sin tenerlas
+    fun asegura(lee: () -> String?) {
         if (leidas) return
+        val c = cuenta
         val t = lee() // si no se puede leer ahora, lanza: se vuelve a intentar con lo siguiente
+        synchronized(this) { if (!leidas && c == cuenta) aplica(t) } // lo que dio la app mientras tanto (pon) manda
+    }
+    private fun aplica(t: String?) {
         if (t != null) { if (claves.isEmpty()) { SelloMarcas.desde.putAll(NetBgSaved.desdeFrom(t)); OutboxChallenge.nuevos.addAll(NetBgSaved.retosFrom(t)); claves.putAll(NetBgSaved.ackFrom(t)) }; if (miembros.isEmpty()) miembros = NetBgSaved.miembrosFrom(t) }
         leidas = true
     }
