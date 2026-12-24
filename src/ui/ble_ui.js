@@ -240,7 +240,7 @@ export const BLE_UI_METHODS = {
       '</div>' +
       '</div>' +
       '<div id="ble-status-bar" class="ble-status-bar"><span id="ble-status-text"></span></div>' +
-      '<div id="ble-visible-note" style="font-size:11px;color:var(--nx-muted);text-align:center;padding:0 16px calc(8px + env(safe-area-inset-bottom,0px))"></div>';
+      '<div id="ble-visible-note" style="font-size:12px;color:var(--nx-muted);text-align:center;padding:0 16px calc(8px + env(safe-area-inset-bottom,0px))"></div>';
     document.body.appendChild(panel);
     this.elements.panel = panel;
     var overlay = document.createElement('div');
@@ -924,7 +924,7 @@ export const BLE_UI_METHODS = {
     fabBtn.style.display = 'flex';
     // Ronda 2771: teléfonos nuevos cerca: el icono se queda y el número va en una burbuja (antes, un número suelto)
     fabBtn.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' +
-      (this.newDevicesCount > 0 ? '<span class="ble-fab-badge" style="position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#ff6b35;border:2px solid #0a0a15;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">' + Math.min(this.newDevicesCount, 99) + '</span>' : '');
+      (this.newDevicesCount > 0 ? '<span class="ble-fab-badge" style="position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#e8501a;border:2px solid #0a0a15;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">' + Math.min(this.newDevicesCount, 99) + '</span>' : '');
   },
 
   updateStatusBar(text) {

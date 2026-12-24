@@ -227,7 +227,7 @@ export function _setupMessageInput() {
     if (!charCounter && input.parentNode) {
       charCounter = document.createElement('span');
       charCounter.id = 'char-counter';
-      charCounter.style.cssText = 'position:absolute;right:60px;bottom:6px;font-size:11px;color:#888;pointer-events:none;transition:color 0.2s;';
+      charCounter.style.cssText = 'position:absolute;right:60px;bottom:calc(100% + 2px);padding:1px 8px;border-radius:9px;background:rgba(0,0,0,.7);font-size:12px;color:#FFC107;pointer-events:none;';
       input.parentNode.style.position = 'relative';
       input.parentNode.appendChild(charCounter);
     }
@@ -237,8 +237,8 @@ export function _setupMessageInput() {
       btn.classList.toggle('mic-mode', !hasText);
       if (charCounter) {
         var len = input.value.length;
-        charCounter.textContent = len > 0 ? len + t('chat_chars', ' chars') : '';
-        charCounter.style.color = len > 180 ? '#FFC107' : '#888';
+        // F-96: encima del campo y solo en textos largos (> 180); antes salía siempre, encimado con lo escrito («29 chars»)
+        charCounter.textContent = len > 180 ? len + t('chat_chars', ' letras') : ''; charCounter.style.display = len > 180 ? '' : 'none';
       }
     }
     _updateBtnState();

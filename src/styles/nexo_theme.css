@@ -898,3 +898,18 @@ html.nx-sol .message, html.nx-sol .nx-btn-s, html.nx-sol .nx-card { box-shadow: 
 html.nx-sol #chat-via-ico[data-via="bluetooth"] .via-ico { color: #0037b0; }
 #chat-via-ico[data-via][data-q="i"] .via-ico, html.nx-sol #chat-via-ico[data-via][data-q="i"] .via-ico { color: #ffc861; }
 #chat-via-ico[data-via][data-q="m"] .via-ico, html.nx-sol #chat-via-ico[data-via][data-q="m"] .via-ico { color: #ff6b6b; }
+
+/* F-96 (dueño 23-12 «Sí, agrégalas»): tamaños y lectura. Todo lo que se toca, 44 px; la letra, 12 px o más; letra blanca sobre el degradado de un
+   botón: el celeste baja un tono (3,2:1; con #00c8ff era 1,96:1). El degradado de burbujas y avatares no cambia. Prueba: tests/sim/tamanos.js */
+:root { --nx-grad-btn: linear-gradient(135deg, #0098df, #a855f7); }
+#nexo-call-btn, #nexo-video-btn, #nexo-gcall-btn, #nexo-gvideo-btn, #nexo-gset-btn { width: 44px !important; height: 44px !important; }
+#chat-contact-avatar { width: 44px; height: 44px; min-width: 44px; left: 13px; }
+#chat-via-ico { left: 58px; min-width: 44px; height: 44px; } /* mismo centro que antes (80 px) */
+@media (max-width: 340px) { #chat-via-ico { left: 54px; } }
+#chat-contact-info { min-height: 44px; justify-content: center; box-sizing: border-box; }
+#e2e-banner { min-height: 44px; box-sizing: border-box; }
+.ble-btn-add-small { width: 44px !important; height: 44px !important; background: var(--nx-grad-btn) !important; }
+#ble-panel .nx-add-near .ble-btn-scan-round { height: 44px !important; }
+.ble-btn-scan-round, .ble-btn-scan-round.scanning, #ble-addid-btn, .ble-unread-badge { background: var(--nx-grad-btn) !important; }
+#ble-inv-whatsapp, #ble-inv-tiktok, #ble-inv-more, #ble-addid-btn { min-height: 44px; }
+.msg-meta, .msg-time, .msg-late, .msg-edited, .ble-status-bar, #ble-status-text, .ble-contact-time { font-size: 12px; }
