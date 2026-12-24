@@ -63,7 +63,14 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event']) { 
   const g = mk(false); g.ble.linkPassMarcado = () => true; g.ble.linkPassVivo = () => true;
   g._connectAnon(dev, true); t += 18000; g._connectAnon(dev, true);
   r.P8 = g.transient.size === 1 && nDe(g) === 0;
+  // P9 (F-124) conectó y sirvió sin decir quién es: un corte breve no es un fallo, se le llama al momento   P10 conectó y no contestó nada: sí cuenta
+  const corte = (sirve) => {
+    const h = mk(false); let listo = false; h._isReady = () => listo; h.ble._macToNexoId = new Map(); h._nativeOwner = () => '';
+    h._connectAnon(dev, true); t += 5000; listo = true; if (sirve) h.pasoLlega(dev, '', ''); t += 40000; listo = false;
+    return vuelta(h, () => h._connectAnon(dev, true)) === true && nDe(h) === 0;
+  };
+  r.P9 = corte(true); r.P10 = corte(false) === false;
   Date.now = real;
-  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 && r.P8 ? 'OK' : 'FALLO';
+  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 && r.P8 && r.P9 && r.P10 ? 'OK' : 'FALLO';
   console.log('PASSTOPE ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('PASSTOPE ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 300) })); process.exit(1); });

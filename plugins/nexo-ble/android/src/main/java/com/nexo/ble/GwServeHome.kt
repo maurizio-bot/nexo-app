@@ -23,3 +23,11 @@ internal fun gwServeFor(me: () -> String, link: OutboxBle.Link, relayOk: () -> B
     },
     known = { NetBgHome.peek()?.allRelays() ?: emptyList() }, // 29-11 (contrato G.3): mi lista de relés (abiertos o no)
 ).also { NetBgHome.gwListen(it) } // 06-12 (hallazgo 3): al volver internet, lo que esperaba sale ya
+
+// F-124: el Bluetooth de ese enlace cayó (por los dos papeles): sus sesiones, lo que esperaba y su nombre de paso se olvidan. En el hilo principal:
+// quien avisa es el hilo del Bluetooth, y soltar una sesión puede escribir.
+internal fun NexoBlePlugin.gwEnlaceCaido(mac: String) {
+    mainHandler.post {
+        if (serverConnectedDevices[mac] == null && clientConnectionStates[mac] != android.bluetooth.BluetoothProfile.STATE_CONNECTED) try { outBleRef?.gw?.linkClosed(mac) } catch (e: Throwable) { }
+    }
+}

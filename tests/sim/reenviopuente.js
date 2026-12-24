@@ -2,7 +2,9 @@
 // A y C son contactos y no se alcanzan; B, en medio, desconocido. Solo Bluetooth. B se queda con lo que va para C y no lo entrega.
 //  R1  B ni siquiera dice que lo guarda: las veces que A lo manda se espacian;  R2  B dice que lo guarda (custodia) y lo tira: igual;
 //  R3  en cuanto B entrega de verdad, los dos mensajes llegan.
-// Uso: node reenviopuente.js <dir_build>
+//  --perdida (F-139, 24-12): el puente dice que lo guarda, se va sin entregarlo y vuelve; la búsqueda de camino que tocaba no salió (freno de 45 s):
+//      R4 el mensaje llega igual en pocos minutos (antes no se volvía a buscar y esperaba al siguiente plazo, de 3 a 30 min).
+// Uso: node reenviopuente.js <dir_build> [--perdida]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -93,6 +95,17 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await waitFor(() => P.A.win.bleInterface.relay.anon.size > 0, 40000);
   const veces = (m) => { const l = salidas.filter((x) => x.modo === m), por = {}; l.forEach((x) => { (por[x.id] = por[x.id] || []).push(Math.round(x.s)); }); return por; };
   const max = (por) => Math.max(0, ...Object.values(por).map((l) => l.length));
+  if (process.argv.includes('--perdida')) {
+    P.A.win.NEXO_BRIDGE_E2E_MS = 20000; modo = 'guarda';
+    await openChatWith(P.A, 'C'); await sendText(P.A, 'uno');
+    r.sale_1 = await waitFor(() => salidas.length > 0, 60000); await sleep(3000);
+    solo(['BC']); await sleep(6000); solo(['AB', 'BC']); modo = 'bien';
+    r.R4_s = await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'uno'), 150000);
+    ok('R4_llega', r.sale_1 !== null && r.R4_s !== null, false);
+    r.registro_A = logs.filter((l) => /\[A\]/.test(l) && /\[JUMP\]/.test(l)).slice(-20).map((l) => l.slice(0, 150));
+    r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK'; console.log('REENVIOPUENTE ' + JSON.stringify(r));
+    fs.writeFileSync(path.join(__dirname, 'last_logs_reenviopuente_perdida.txt'), logs.join('\n')); process.exit(mal.length ? 1 : 0);
+  }
   await openChatWith(P.A, 'C'); await sendText(P.A, 'uno');
   r.sale_1 = await waitFor(() => salidas.length > 0, 60000); await sleep(70000);
   r.R1_veces = veces('tira'); ok('R1_se_espacian', max(r.R1_veces) >= 1 && max(r.R1_veces) <= 6, max(r.R1_veces));
