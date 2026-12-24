@@ -257,7 +257,7 @@ class NetBg(
     private var gtags: Map<String, NetBgGrp.Tag> = emptyMap() // 07-12: pub de las etiquetas de los sobres de mis grupos → grupo y quién (NetBgGrp)
     private var tagKeys = ArrayList<ByteArray>()
     private var tagSkByPub: Map<String, ByteArray> = emptyMap() // SEG-3 (07-12): la clave de cada etiqueta (AUTH solo con las de ese relé)
-    private var tagDay = ""
+    private var tagDay = ""; private var tagsAyer: Set<String> = emptySet() // F-152
     @Volatile var running = false; private set
     private var thread: Thread? = null
     // 3204: vuelta del bucle en marcha (un bucle viejo, aún atascado conectando tras stop/start, se retira solo: nunca dos decidiendo)
@@ -566,15 +566,15 @@ class NetBg(
     private fun refreshTags(): Boolean {
         val d0 = day(0)
         if (d0 == tagDay) return false
-        val t = LinkedHashMap<String, Contact>(); val keys = ArrayList<ByteArray>(); val byPub = HashMap<String, ByteArray>()
+        val t = LinkedHashMap<String, Contact>(); val keys = ArrayList<ByteArray>(); val byPub = HashMap<String, ByteArray>(); val ayer = HashSet<String>()
         for (c in contacts) for (o in intArrayOf(0, -1)) {
             val sk = tagKey(c.kraw, me, day(o)); val pub = Secp256k1.hex(Secp256k1.xOnly(sk))
-            t[pub] = c; keys.add(sk); byPub[pub] = sk
+            t[pub] = c; keys.add(sk); byPub[pub] = sk; if (o != 0) ayer.add(pub)
         }
         // 3190: y mi buzón de solicitudes (hoy y ayer), en la misma suscripción y en las claves de identificación (NIP-42), como la app
         val rt = HashSet<String>()
         if (me.isNotEmpty()) for (o in intArrayOf(0, -1)) { val sk = reqKey(me, day(o)); val pub = Secp256k1.hex(Secp256k1.xOnly(sk)); rt.add(pub); keys.add(sk); byPub[pub] = sk }
-        tags = t; reqTags = rt; tagKeys = keys; tagSkByPub = byPub; tagDay = d0
+        tags = t; reqTags = rt; tagKeys = keys; tagSkByPub = byPub; tagDay = d0; tagsAyer = ayer; relays.values.forEach { it.oye(); it.olvidaEtiquetas(t.keys) }
         return true
     }
 
@@ -601,7 +601,7 @@ class NetBg(
                 // tras el cambio de día, o si se le debe lo de cuando no se le oía: se vuelve a pedir (mismo id: reemplaza)
                 // F-33: antes se firma lo que falte (o todo, tras un límite de identificación, cuando pase): lo pedido sin firmar lo cierra el relé
                 if (changed) { r.repide = true; r.deja(since, sincePiso) }
-                val tarda = r.authTarda(now)
+                val tarda = r.authTarda(now); r.oye(now); if (r.ws?.open == true && r.tocaAyer(pubsFor(r.url), tagsAyer)) r.repide = true // F-152
                 if (r.authHasta(now) > 0) continue
                 if (r.repide) { r.repide = false; val n = auth(r); if (r.porLotes) r.repide = true else if (n == 0) subscribe(r) } else if (tarda || (r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
@@ -719,8 +719,8 @@ class NetBg(
         val u = repU; val open = relays.values.filter { it.cuenta() }.map { it.url }.toSet()
         val leo = myReads().filter { it in open }
         val par = { pub: String -> RelayPolicy.escuchaEn(pub, u, leo, repHist, url) }
-        val rfs = contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet()
-        tags.entries.filter { (pub, c) -> !c.rf || par(pub) }.map { it.key } + reqTags + NetBgGrp.escuchar(gtags, rfs, par) // (e) 08-12: grupos también
+        val rfs = contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet(); val ahora = System.currentTimeMillis(); val r = relays[url]
+        tags.entries.filter { (pub, c) -> (!c.rf || par(pub)) && !(pub in tagsAyer && r?.sobra(pub, ahora) == true) }.map { it.key } + reqTags + NetBgGrp.escuchar(gtags, rfs, par) // (e) 08-12: grupos también
     }
     @Volatile private var leoKey = ""; private fun urgeDecirlo(dicho: List<String>, leo: List<String>): Boolean = RelayPolicy.urgeDecirlo(dicho, leo, synchronized(lock) { val u = repU; tags.entries.filter { !NetBgGrp.solo(it.value) }.distinctBy { it.value.nx }.map { (pub, c) -> if (c.rf) RelayPolicy.reparto(pub, u) else emptyList() } + contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet().let { rf -> gtags.entries.filter { it.value.from.lowercase() in rf }.distinctBy { it.value.gid + it.value.from }.map { RelayPolicy.reparto(it.key, u) } } }) // F-143: el par donde me publica cada contacto (vacío si no reparte), con la etiqueta de hoy (la primera de cada uno)
     private fun subscribe(r: NetBgRele) {
@@ -729,7 +729,8 @@ class NetBg(
         // F-25: desde la marca de ESTE relé (lo pendiente se da por recibido con su EOSE)
         val from = subSince(since, r.gapSince, System.currentTimeMillis())
         val f = JSONObject().put("kinds", JSONArray(listOf(KIND))).put("#p", JSONArray(pubs)).put("since", from / 1000)
-        if (r.ws?.send(JSONArray(listOf("REQ", SUB, f)).toString()) == true && r.gapSince >= 0) r.gapAsked = true
+        val ay = r.desdeAyer(pubs, synchronized(lock) { tagsAyer })?.let { (l, d) -> JSONObject().put("kinds", JSONArray(listOf(KIND))).put("#p", JSONArray(l)).put("since", maxOf(d, System.currentTimeMillis() - TTL_MSG_MS) / 1000) } // F-152
+        r.oye(); r.pidio(pubs); if (r.ws?.send(JSONArray(listOfNotNull("REQ", SUB, f, ay)).toString()) == true && r.gapSince >= 0) r.gapAsked = true
     }
 
     private fun onRelayText(r: NetBgRele, text: String) {
