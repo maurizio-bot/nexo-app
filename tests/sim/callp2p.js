@@ -304,7 +304,7 @@ async function unitTrickle() {
   await hangup();
   r.cierra_al_colgar = FAKE.reg.size === 0;
   // F-141 (0): al colgar, el diagnóstico dice cuánto gastó la imagen y cuánto la voz, por camino
-  r.f141_cuenta = /p2p: mandado imagen 0\.0[1-9] MB y voz 0\.0\d MB, recibido imagen 0\.0[1-9] MB/.test(logs.find((l) => /\[A\].*\[CALL\] Datos de la llamada/.test(l)) || '');
+  r.f141_cuenta = /p2p: mandado imagen 0\.0[1-9] MB y voz 0\.0\d MB, recibido imagen 0\.0[1-9] MB/.test(logs.filter((l) => /\[A\].*\[CALL\] Datos de la llamada/.test(l)).pop() || '');
   // F-141: B con una versión anterior (no dice que entiende el binario, ni lo entiende): JSON en los dos sentidos y todo sigue llegando
   { const sin = (o) => { const x = Object.assign({}, o); delete x.b; return x; }, pB = B.win.bleInterface.calls.p2p, sg = pB.opts.signal, on = pB.onSignal, ob = pB.opts.onBin; let binB = 0;
     pB.opts.signal = (nx, o, rep) => sg(nx, sin(o), rep); pB.onSignal = function (nx, o) { return on.call(this, nx, sin(o)); }; pB.opts.onBin = () => { binB++; };

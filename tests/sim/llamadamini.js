@@ -63,7 +63,7 @@ const SHOTS = process.env.AV_SHOTS || '';
     if (SHOTS) await shotOf(P.A, path.join(SHOTS, 'pip_1a1.png'));
     await P.A.setViewportSize({ width: 384, height: 830 }); await P.A.evaluate(() => window.__nexoPipChanged && window.__nexoPipChanged(false)); await sleep(900);
     r.p_al_volver_mini = await pipLook(P.A); // la llamada queda como mini flotante encima de la app (lo de siempre)
-    r.ch_mini_sigue = await manda(P.B); // la mini flotante también es miniatura
+    r.ch_mini_s = await waitFor(async () => (await manda(P.B)).largo <= 240, 8000); r.ch_mini_sigue = await manda(P.B); // la mini flotante también es miniatura
     const kAntes = r.ch_mini_sigue.completas;
     await click(P.A, '#nexo-call-screen'); await sleep(600);
     r.ch_entera_s = await waitFor(async () => { const m = await manda(P.B); return m.largo > 300 && m.completas > kAntes; }, 8000);

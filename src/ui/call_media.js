@@ -40,6 +40,7 @@
  */
 import { createCapture } from './call_capture.js';
 import { crearVq, VQ_NIVELES } from './call_video_q.js'; // F20: calidad de vídeo por calor y atasco
+import { CHICO_LADO } from './call_chico.js'; // F-141
 import { readPower } from './call_power.js';
 var VW = 320, VH = 240, FPS = 15;
 var VLONG = 480;                               // ronda 2772: lado largo de la imagen que se manda (la otra, según la cámara)
@@ -496,9 +497,11 @@ export function createCallMedia(opts) {
     if (screenOn && scrW && scrH) { sw = scrW; sh = scrH; lim = SCR_LONG; }
     if (!sw || !sh) return { w: VW, h: VH };
     if (vLado && !(screenOn && scrW && scrH)) lim = Math.min(lim, vLado); // F20: nivel 2 = 240
+    if (vChico && !screenOn) lim = Math.min(lim, CHICO_LADO); // F-141: quien me ve me tiene en miniatura
     var k = Math.min(1, lim / Math.max(sw, sh));
     return { w: Math.max(2, Math.round(sw * k / 2) * 2), h: Math.max(2, Math.round(sh * k / 2) * 2) };
   }
+  var vChico = false;
   var vFps = FPS, vLado = 0; // F20: fps y lado largo del nivel de calidad de ahora
   var vq = crearVq(function(n, que) { // F20: «degrada» / «recupera»: nuevo ritmo y codificador (con imagen completa); la voz no se toca
     vFps = VQ_NIVELES[n].fps; vLado = VQ_NIVELES[n].lado;
@@ -507,7 +510,7 @@ export function createCallMedia(opts) {
     if (vcanvas && !screenOn) { var sz = sendSize(); vcanvas.width = sz.w; vcanvas.height = sz.h; } // un solo codificador: el lado nuevo ya está puesto, encodeTick no rehace otro
     if (venc && venc.state !== 'closed') makeEncoder();
   });
-  function _vbitrate(w, h) { var kb = VQ_NIVELES[vq.nivel()].kbps; return kb || Math.round(Math.max(300000, Math.min(600000, w * h * vFps * 0.16))); }
+  function _vbitrate(w, h) { var kb = VQ_NIVELES[vq.nivel()].kbps; var n = Math.round(w * h * vFps * 0.16), b = kb || Math.max(300000, Math.min(600000, n)); return vChico && !screenOn ? Math.min(b, Math.max(80000, n)) : b; }
 
   var vencMadeAt = 0;
   function makeEncoder() {
@@ -771,6 +774,8 @@ export function createCallMedia(opts) {
     },
     // Ronda 2769: el otro no tiene imagen: la siguiente que sale es completa
     requestKey: function() { forceKey = true; },
+    // F-141: quien me ve me tiene en miniatura (imagen más pequeña) o ya no (entera, con una completa); encodeTick rehace el codificador
+    achica: function(on) { on = !!on; if (on === vChico) return; vChico = on; forceKey = true; console.log('[CALL] Vídeo: ' + (on ? 'me ven en miniatura, imagen pequeña' : 'me ven grande, imagen entera')); }, // i18n-ok: registro
     // 3152: la llamada saliente abre micrófono y cámara al LLAMAR (antes de saber qué recibe el otro): al contestar, μ-law si el
     // otro no tiene Opus (lo de antes de contestar no salió)
     setPeerCodecs: function(co) {
@@ -802,7 +807,7 @@ export function createCallMedia(opts) {
       onState = typeof o.onState === 'function' ? o.onState : function() {};
       onNeedKey = typeof o.onNeedKey === 'function' ? o.onNeedKey : function() {};
       wantSlides = function() { return false; }; wantCamSlides = function() { return false; };
-      forceKey = true;
+      forceKey = true; vChico = false;
     },
     // ¿Se está viendo la imagen del otro? (si no, la pantalla muestra su foto en vez de negro)
     remoteLive: function() { var now = Date.now(); return (!!lastDecodedAt && now - lastDecodedAt < 2500) || (!!lastSlideAt && now - lastSlideAt < 2 * SLIDE_KEEP_MS); },

@@ -24,6 +24,8 @@ import { t } from './i18n.js';
 import { installBridge, GB_TICK_MS } from './gcall_bridge.js';
 import { installMark, gmWin } from './gcall_mark.js'; // etapa 2: marca por emisor (el puente no puede falsificar voz) // puente de llamada v2 (docs/PUENTE_LLAMADA.md)
 import { createCallP2P } from './call_p2p.js'; // F12: conexión directa por internet (WebRTC) por tramo
+import { miraTamano } from './call_chico.js'; // F-141: decirle a cada uno si lo veo en miniatura
+import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // COLA 7: batería y temperatura también en la llamada de grupo
 
 var GMAX_AUDIO = 5;          // tope de participantes en audio (malla N²; ≤5 es cómodo)
@@ -266,7 +268,7 @@ export class GroupCall {
   }
   _askKey(nx) { var g = this.gc, l = g && g.legs.get(_nid(nx)); if (l && l.state === 'active') this._sendTo(l, new Uint8Array([1]), 'k'); }
   // Un tramo se abre: imagen completa ya (si no, hasta 5 s sin imagen) y mi estado (cámara, cuál, pantalla)
-  _legUp() { var g = this.gc; if (!g) return; if (g.hub && g.hub.requestKey) { try { g.hub.requestKey(); } catch (e) {} } this._sendStateAll(); }
+  _legUp() { var g = this.gc; if (!g) return; if (g.hub && g.hub.requestKey) { try { g.hub.requestKey(); } catch (e) {} } this._achica(); this._sendStateAll(); }
   remoteLive(nx) { var g = this.gc; return !!(g && g.hub && g.hub.remoteLive && g.hub.remoteLive(_nid(nx))); }
 
   // #224: «Cancelar» en la baldosa de quien todavía suena: deja de sonarle y la llamada sigue con los demás. Si contesta igual (se
@@ -394,8 +396,21 @@ export class GroupCall {
     var self = this, g = this.gc; if (!g || g.state !== 'active' || !g.cryptoKey) return;
     g._stAt = Date.now();
     var now = g._stAt, left = []; if (g.leftAt) Object.keys(g.leftAt).forEach(function(x) { if (now - g.leftAt[x] < GHEAR_FRESH_MS * 2 && !g.roster.has(x)) left.push(x); });
-    var bytes = new TextEncoder().encode(JSON.stringify(this._markState(this._bridgeState({ scr: !!g.screen, cam: !!g.cameraOn, front: !(g.hub && g.hub.facing) || g.hub.facing() === 'user', h: this._hears(), l: left })))); // #224: front · cola 13-12: h, l
-    g.legs.forEach(function(l) { if (l.state === 'active') self._sendTo(l, bytes, 'c'); });
+    var st = this._markState(this._bridgeState({ scr: !!g.screen, cam: !!g.cameraOn, front: !(g.hub && g.hub.facing) || g.hub.facing() === 'user', h: this._hears(), l: left })); // #224: front · cola 13-12: h, l
+    g.legs.forEach(function(l) { if (l.state === 'active') self._sendTo(l, new TextEncoder().encode(JSON.stringify(Object.assign({}, st, { ch: !!l.chica }))), 'c'); }); // ch (F-141): lo veo en miniatura
+  }
+  // F-141: mira con qué tamaño pinto a cada uno; y si todos los que me ven me tienen en miniatura, mando la imagen pequeña
+  _miraChica(l) {
+    var self = this, g = this.gc;
+    if (l.mira) return;
+    l.mira = miraTamano(function() { return self.gc !== g || g.legs.get(l.nx) !== l ? undefined : self.remoteVideoEl(l.nx); }, function(ch) { l.chica = ch; self._sendStateAll(); setTimeout(function() { if (self.gc === g) self._sendStateAll(); }, 400); });
+  }
+  _achica() {
+    var g = this.gc, n = 0, ch = 0;
+    if (!g || !g.hub || typeof g.hub.achica !== 'function') return;
+    var self = this; // solo cuentan los que reciben mi imagen (no quien está solo por Bluetooth)
+    g.legs.forEach(function(l) { if (l.state === 'active' && self._sendOk(self._link(l.nx), 'v')) { n++; if (l.peerChica) ch++; } });
+    g.hub.achica(n > 0 && ch === n);
   }
 
   // Cámara de delante / de detrás (igual que la 1-a-1); devuelve una promesa con la orientación final.
@@ -468,7 +483,8 @@ export class GroupCall {
         l.reconnecting = !!(l.relayAt && now - l.relayAt > weak);
       } else if (l.reconnecting) l.reconnecting = false;
     });
-    g.legs.forEach(function(l) { try { self._p2pTick(g, l, now); } catch (e) {} }); // F12
+    g.legs.forEach(function(l) { if (l.state === 'active') self._miraChica(l); try { self._p2pTick(g, l, now); } catch (e) {} }); // F12
+    self._achica();
     if (!self._alive(false) && now - g.startedAt > silence) { self._finish('empty'); return; }
     // compartir pantalla: el estado se repite cada 5 s mientras comparto (y un rato después de parar), para el que entró tarde
     // cola 13-12: cada GHEAR_EVERY_MS también (lleva a quién oigo directo, para el puente)
@@ -507,6 +523,7 @@ export class GroupCall {
       signal: function(nx, o, rep) { var g = self.gc, l = g && g.legs.get(_nid(nx)); if (l && l.opened && l.state !== 'gone') return self._signal(nx, 'rtc', o, rep); }, // F-76: false = no salió (se repite)
       trickle: function() { return false; }, // sin candidatos sueltos: ellos van dentro de la oferta/respuesta
       onMessage: function(nx, str) { var pk = null; try { pk = JSON.parse(str); } catch (e) {} if (pk && pk.type === 'vf') self.onFrame(pk, 'p2p:' + nx); },
+      onBin: function(nx, buf) { var x = vfUnpack(buf); if (x) self.onFrame(x.p, 'p2p:' + nx, x.raw); },
       onOpen: function(nx) { var g = self.gc, l = g && g.legs.get(_nid(nx)); if (l) l.p2pOpenAt = Date.now(); }, // el contador de fallos se reinicia solo si estuvo abierta ≥ GP2P_STABLE_MS (CAMBIOS 5: sin bucle abre-cae cada 5 s)
       onDown: function(nx, why, was) { var g = self.gc, l = g && g.legs.get(_nid(nx)); if (!l) return; if (l.p2pOpenAt && Date.now() - l.p2pOpenAt >= GP2P_STABLE_MS) l.p2pTry = 0; l.p2pOpenAt = 0; l.p2pTry = (l.p2pTry || 0) + 1; l.p2pRetryAt = Date.now() + (was && l.p2pTry <= 2 ? GP2P_QUICK_MS : GP2P_RETRY_MS[Math.min(l.p2pTry - 1, GP2P_RETRY_MS.length - 1)]); },
       // «Usar Tor siempre» = no quiero que vean mi IP: sin conexión directa
@@ -557,20 +574,24 @@ export class GroupCall {
     var usedLk = false;
     kp.then(function(lk) { usedLk = !!lk; return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, lk || g.cryptoKey, bytes); }).then(function(ct) {
       var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
-      var pk = { type: 'vf', c: l.id, s: seq, d: _b64GC(out) };
-      if (kind) pk.k = kind;
+      var enTexto = function() { var pk = { type: 'vf', c: l.id, s: seq, d: _b64GC(out) }; if (kind) pk.k = kind; return JSON.stringify(pk); };
+      var cuenta = function(x) { g.gasto = gastoSuma(g.gasto, gastoCamino(link), kind, x.length, false); }; // F-141
       if (/^p2p:/i.test(String(link))) { // F12: directa por internet; por ella SOLO con llave del tramo (CAMBIOS 1-2); si no hay o cayó justo ahora: Wi-Fi/Bluetooth con las MISMAS guardas
-        if (usedLk && self._p2p && self._p2p.send(l.nx, JSON.stringify(pk))) return;
+        var x = usedLk && self._p2p ? (self._p2p.bin(l.nx) && vfPack(l.id, seq, kind, out)) || enTexto() : null;
+        var va = x && self._p2p.send(l.nx, x);
+        if (va) { if (va !== 'lleno') cuenta(x); return; }
         link = self._linkBase(l.nx); if (!self._sendOk(link, kind)) return;
       }
-      return self.ble._sendMessageNative(link, JSON.stringify(pk), null);
+      var tx = enTexto(); cuenta(tx);
+      return self.ble._sendMessageNative(link, tx, null);
     }).catch(function() {});
   }
 
   // Paquete de voz recibido para un tramo (lo enruta ble_messages: busca el tramo por el id del paquete)
-  onFrame(p, via) {
+  // bin: iv + cifrado, si vino en binario (F-141)
+  onFrame(p, via, bin) {
     var self = this, g = self.gc;
-    if (!g || g.state !== 'active' || typeof p.d !== 'string') return false;
+    if (!g || g.state !== 'active' || (!bin && typeof p.d !== 'string')) return false;
     var leg = null; g.legs.forEach(function(l) { if (l.id === p.c) leg = l; });
     if (!leg || !g.cryptoKey) return false;
     var k = p.k || '';
@@ -581,7 +602,8 @@ export class GroupCall {
     if (!leg.opened) { g.notOpened = (g.notOpened || 0) + 1; if (g.notOpened === 1 || g.notOpened % 100 === 0) console.log('[GCALL] Trama directa del tramo con ' + leg.nx + ', que nunca se abrió: descartada (' + g.notOpened + ')'); return true; }
     if (!this._viaOk(leg, via)) { this._viaBad(leg, via); return true; } // S1 / E-1: lo del tramo X–Y solo por el enlace de X
     if (!this._rateOk(g, leg, via)) return true; // F12 (APR c2, CAMBIOS 4): tope por (tramo, camino REAL) tras validar la vía y antes de descifrar
-    var raw; try { raw = _unb64GC(p.d); } catch (e) { return true; }
+    var raw = bin; if (!raw) try { raw = _unb64GC(p.d); } catch (e) { return true; }
+    g.gasto = gastoSuma(g.gasto, gastoCamino(via), k, bin ? bin.length + 7 + leg.id.length : p.d.length + leg.id.length + 40, true); // F-141
     if (raw.length < 29) return true;
     // AAD con el emisor = el par de ese tramo y el tipo (voz = vacío; vídeo = 'v')
     var ad = new TextEncoder().encode(g.gid + '|' + leg.nx + '|' + k + p.s);
@@ -613,6 +635,8 @@ export class GroupCall {
       if (k === 'c') { // estado del par: ¿comparte su pantalla? (para verla entera y sin espejo)
         var o = null; try { o = JSON.parse(new TextDecoder().decode(pt)); } catch (e) {}
         var scr = !!(o && o.scr === true);
+        var nueva = !weak && seq > (leg.cMax || 0); if (nueva) leg.cMax = seq; // uno atrasado no la devuelve a pequeña
+        if (o && nueva && (o.ch === true) !== !!leg.peerChica) { leg.peerChica = o.ch === true; self._achica(); } // F-141
         if (o && Array.isArray(o.h)) { leg.peerHears = new Set(o.h.slice(0, 16).map(_nid)); leg.peerHearsAt = Date.now(); } // cola 13-12 · S1: con tope
         if (o) self._bridgePeer(leg, o); // v2: capacidad, pedidos y rechazos del puente
         if (o) self._markPeer(leg, o, weak); // ¿entiende 'w'/'s' (mv 2)? identidades que conoce; si no, versión sin marcas (dicho por él, directo)
@@ -934,6 +958,7 @@ export class GroupCall {
     self._markDead(g.gid);
     g.legs.forEach(function(l, nx) { self._p2pClose(nx); }); // F12: todas sus conexiones directas (solo las del grupo)
     if (g.startedAt) try { callPowerEnd(g, (Date.now() - g.startedAt) / 1000, 'de grupo'); } catch (eP) {} // COLA 7
+    if (g.gasto) console.log('[GCALL] Datos de la llamada (' + Math.round((Date.now() - (g.startedAt || Date.now())) / 1000) + ' s): ' + gastoTexto(g.gasto)); // F-141
     self.gc = null;
     var c1 = self.ble && self.ble.calls && self.ble.calls.call; if (!(c1 && c1.video && c1.state === 'active')) _pipGC(false); // 3155
     if (self.ble && typeof self.ble._afterCallRadio === 'function') { try { self.ble._afterCallRadio(); } catch (e) {} } // 3058: sale lo que esperó a colgar
