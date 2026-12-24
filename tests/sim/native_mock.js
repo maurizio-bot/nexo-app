@@ -2860,6 +2860,7 @@ class NativePhone {
           self.muted = new Map(); self.mutedCalls = (self.mutedCalls || 0) + 1;
           a.chats.forEach((x) => { const id = String((x && x.id) || '').toLowerCase(), u = Number(x && x.until); if (/^(nx|gr)[0-9a-z]{8}$/.test(id) && isFinite(u) && u >= 0) self.muted.set(id, u); });
         }
+        if (a && Array.isArray(a.sinMn)) self.sinMn = new Set(a.sinMn.map((x) => String(x).toLowerCase())); // D-1
         if (a && a.avisos) self.avisos = { all: a.avisos.all !== false, hid: new Set((a.avisos.hid || []).map((x) => String(x).toLowerCase())), yo: String(a.avisos.yo || '').toLowerCase(), k: a.avisos.k || {} }; // F-72 y D-8
         c.resolve({ chats: self.muted ? self.muted.size : 0, blocked: self.blocked ? self.blocked.size : 0 });
       }),

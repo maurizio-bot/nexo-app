@@ -120,4 +120,20 @@ class MutedChatsTest {
         assertTrue(MutedChats.loaded); assertTrue(MutedChats.all().isEmpty())
         assertNull(MutedChats.from("no es json", now)); assertNull(MutedChats.from("{" + "[".repeat(5000), now))
     }
+
+    // (g) D-1: una mención avisa aunque el grupo esté silenciado, salvo que se haya apagado en ese grupo, sea una invitación sin aceptar
+    // (la app lo da apagado) o la escriba un bloqueado; y se recuerda sin la app
+    @Test fun mencionEnGrupoSilenciado() {
+        MutedChats.clear(); MutedChats.set(MutedChats.fromApp(app(A to 0L, G to 0L), now))
+        assertTrue(MutedChats.avisaMencion(A, G)); assertFalse(MutedChats.avisaMencion(A, ""), "solo en un grupo")
+        MutedChats.setSinMn(MutedChats.gruposFromApp(JSONArray(listOf(G.uppercase(), "raro", A))))
+        assertFalse(MutedChats.avisaMencion(A, G), "apagada en ese grupo")
+        val d = tmp(); val k = key()
+        MutedChats.save(AtRestStore(d) { k }, NetBgSaved.Writer(), MutedChats.all()); MutedChats.clear()
+        MutedChats.ensureLoaded({ AtRestStore(d) { k }.read(MutedChats.FILE) }, now)
+        assertFalse(MutedChats.avisaMencion(A, G), "sin la app sigue apagada")
+        MutedChats.setSinMn(emptySet()); assertTrue(MutedChats.avisaMencion(A, G))
+        MutedChats.set(MutedChats.all(), setOf(A)); assertFalse(MutedChats.avisaMencion(A, G), "de un bloqueado")
+        MutedChats.clear()
+    }
 }
