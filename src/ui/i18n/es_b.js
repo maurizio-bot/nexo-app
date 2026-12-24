@@ -899,4 +899,7 @@ export default {
   viva_ultima: "última vez: {t}",
   viva_ajuste: "Escribiendo, en línea y última vez",
   viva_ajuste_sub: "Si lo apagas, tus contactos no ven cuándo escribes ni cuándo estás, y tú tampoco ves lo suyo. Solo en los chats de dos.",
+  // D-3
+  kb_priv: "Teclado privado",
+  kb_priv_sub: "Le pide a tu teclado que no aprenda de lo que escribes en Nexbeat. Cada teclado decide si lo cumple.",
 };

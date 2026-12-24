@@ -899,4 +899,7 @@ export default {
   viva_ultima: "visto por último: {t}",
   viva_ajuste: "Digitando, on-line e visto por último",
   viva_ajuste_sub: "Se você desligar, seus contatos não veem quando você digita nem quando está aqui, e você também não vê o deles. Só nas conversas a dois.",
+  // D-3
+  kb_priv: "Teclado privado",
+  kb_priv_sub: "Pede ao seu teclado que não aprenda com o que você escreve no Nexbeat. Cada teclado decide se respeita.",
 };

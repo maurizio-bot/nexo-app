@@ -40,6 +40,7 @@ import { updaterInit } from './ui/updater.js';
 import { usageInit } from './ui/usage_stats.js';
 import { profileInit } from './ui/profile_data.js';
 import { profileShareInit } from './ui/profile_share.js'; import { presenciaInit } from './ui/presencia_viva.js';
+import { tecladoInit } from './ui/teclado_privado.js';
 import { psiInit } from './ui/psi.js';
 import { gameStatsInit } from './ui/game_stats.js';
 import { wallpaperInit } from './ui/wallpaper.js';
@@ -564,6 +565,7 @@ async function initializeNexoApp() {
     loadDisplayName().then(function() { applyDisplayName(window.bleInterface); }); // #dueño 06-11: el nombre fijo elegido pisa el del teléfono (lo ven los contactos)
     profileShareInit(); // #dueño 04-11: compartir mis datos COMPLETOS con los contactos por E2E + guardar los suyos (perfil 2b/3)
     presenciaInit(); // D-10
+    tecladoInit(); // D-3
     psiInit(); // #dueño 04-11 paso 3: «contactos en común» por PSI (psi.js) — al conectar, el ID menor inicia el cálculo
     gameStatsInit(); // #dueño 05-11: ranking cabeza a cabeza de los juegos (Fase A)
     wallpaperInit(); // ronda 2889: fondo de pantalla (lista + chats)

@@ -899,4 +899,7 @@ export default {
   viva_ultima: "son görülme: {t}",
   viva_ajuste: "Yazıyor, çevrimiçi ve son görülme",
   viva_ajuste_sub: "Kapatırsanız kişileriniz ne zaman yazdığınızı ve burada olduğunuzu görmez, siz de onlarınkini görmezsiniz. Yalnızca ikili sohbetlerde.",
+  // D-3
+  kb_priv: "Gizli klavye",
+  kb_priv_sub: "Klavyenizden Nexbeat'te yazdıklarınızdan öğrenmemesini ister. Buna uyup uymayacağına her klavye kendi karar verir.",
 };

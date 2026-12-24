@@ -22,6 +22,7 @@ import { personAvatar, personAvatarHtml, paintPersonAvatars } from './person_ava
 import { hasListWallpaper, hasChatWallpaper, setListWallpaper, clearListWallpaper, setChatWallpaper, clearChatWallpaper, makeWallpaper } from './wallpaper.js';
 import { mirrorPeerPref, setMirrorPeerPref } from './calls_ui.js';
 import { readReceiptsOn, setReadReceiptsOn } from './chat_state.js'; import { presenciaOn, setPresencia } from './presencia_viva.js'; // D-10
+import { tecladoAjusteHtml, tecladoAjuste } from './teclado_privado.js'; // D-3
 import { t, getLang, setLang, LANGS, langName } from './i18n.js';
 function _photoQ() { try { var m = localStorage.getItem('nexo_photo_quality'); return m === 'alta' || m === 'ahorro' ? m : 'auto'; } catch (e) { return 'auto'; } } // G1: igual que camera.js photoQualityMode
 import { attachNexoUnlockGesture } from './nexo_game.js';
@@ -349,7 +350,7 @@ function _openSettings(fromProfile) {
     card('🔏', t('privacy'), '<label style="display:flex;align-items:center;gap:10px;font-size:14px;"><input type="checkbox" id="nexo-read-receipts"> ' + t('read_receipts') + '</label>' +
       '<div class="nx-sub" style="margin-top:6px;">' + t('prof_read_receipts_sub', 'Si lo apagas, tus contactos no ven el ✓✓ azul cuando lees sus mensajes. El «entregado» (dos palomitas grises) sigue igual.') + '</div>' +
       '<label style="display:flex;align-items:center;gap:10px;font-size:14px;margin-top:14px;"><input type="checkbox" id="nexo-presencia"> ' + t('viva_ajuste', 'Escribiendo, en línea y última vez') + '</label>' + // D-10
-      '<div class="nx-sub" style="margin-top:6px;">' + t('viva_ajuste_sub', 'Si lo apagas, tus contactos no ven cuándo escribes ni cuándo estás, y tú tampoco ves lo suyo. Solo en los chats de dos.') + '</div>' +
+      '<div class="nx-sub" style="margin-top:6px;">' + t('viva_ajuste_sub', 'Si lo apagas, tus contactos no ven cuándo escribes ni cuándo estás, y tú tampoco ves lo suyo. Solo en los chats de dos.') + '</div>' + tecladoAjusteHtml() +
       blockedListHtml()) +
     aboutCardHtml() +   // dueño 28-11: «Más sobre Nexbeat» (versión, web, política, agradecimientos)
     '</div>' +
@@ -477,6 +478,7 @@ function _openSettings(fromProfile) {
   if (rrBox) { rrBox.checked = readReceiptsOn(); rrBox.onchange = function() { setReadReceiptsOn(rrBox.checked); }; }
   var pvBox = sheet.querySelector('#nexo-presencia'); // D-10
   if (pvBox) { pvBox.checked = presenciaOn(); pvBox.onchange = function() { setPresencia(pvBox.checked); }; }
+  tecladoAjuste(sheet); // D-3
   // Bloqueo (24-11): la lista de contactos bloqueados, con «Desbloquear» en cada uno
   paintBlockedList(sheet.querySelector('#nexo-blocked-list'), blockedIds(), function (nx) {
     var c = _getBLEContacts().find(function (x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
