@@ -124,6 +124,13 @@ class NetBgMarcaTest {
     private fun rele(): NetBgRele = NetBgRele("ws://x").also { it.conecta(1000L); it.ws = WsClient("ws://127.0.0.1:1", {}, {}); it.nuevoReto("r1") }
     private fun NetBgRele.pide() { gapAsked = gapSince >= 0 }
 
+    // F-85: el que está abriendo o se acaba de caer sigue contando como «dónde leo»; si no, los demás recibían todas mis etiquetas
+    @Test fun u0_recienCaidoOAbriendoSigueContando() {
+        val r = NetBgRele("ws://x"); val t = 5_000_000L
+        assertTrue(r.cuenta(t), "aún no abrió"); assertTrue(r.cuenta(t + 29_999)); assertFalse(r.cuenta(t + 30_000), "30 s sin abrir: ya no")
+        assertTrue(r.cuenta(t - 60_000), "reloj hacia atrás: empieza otra vez")
+    }
+
     @Test fun u1_limitePorNoticeSinContestarSeVuelveAFirmar() {
         val r = rele(); r.firmada("a", "e1", 0); r.firmada("b", "e2", 0)
         assertTrue(r.authLimita(LIM, 1000)) // un NOTICE: sin id

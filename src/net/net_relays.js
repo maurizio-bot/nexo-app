@@ -832,7 +832,7 @@ export const netRelays = {
     if (r.authWs !== ws) { r.authWs = ws; r.authP = new Set(); r.authCh = null; self._authSuelta(r); }
     if (r.authCh !== challenge) { r.authCh = challenge; r.authIn = new Set(); r.authOk = new Set(); } // authP: firmadas aquí (el relé ya las vio); authIn: sin un «no»; authOk: aceptadas
     // SEG-3: si en ESTA conexión ya firmé con claves que ahora no le tocan (antes del reparto), conexión nueva: el relé no suma las de antes
-    var sobran = Array.from(r.authP).some(function(p) { return on.p.indexOf(p) < 0; });
+    var sobran = Array.from(r.authP).some(function(p) { return on.p.indexOf(p) < 0 && !(self._reqMias && self._reqMias.has(p)); }); // F-85: mi buzón de solicitudes no sobra
     if (sobran || lim) {
       var h = self._authEspera(r), toca = lim ? lim + 500 : 0;
       if (sobran) {

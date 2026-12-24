@@ -14,19 +14,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- El bloqueo de contactos es más firme, también con Nexbeat cerrada.
+- Al abrir Nexbeat, salir y volver, la conexión por internet se mantiene mejor y gasta menos.
 </es-419>
 <it-IT>
-- Il blocco dei contatti è più solido, anche con Nexbeat chiusa.
+- Quando apri Nexbeat, esci e torni, la connessione a internet resta più stabile e consuma meno.
 </it-IT>
 <en-US>
-- Blocking a contact is stronger, also with Nexbeat closed.
+- When you open Nexbeat, leave and come back, the internet connection stays steadier and uses less.
 </en-US>
 <pt-BR>
-- O bloqueio de contatos está mais firme, também com o Nexbeat fechado.
+- Ao abrir o Nexbeat, sair e voltar, a conexão pela internet fica mais estável e gasta menos.
 </pt-BR>
 <fr-FR>
-- Le blocage d'un contact est plus solide, même avec Nexbeat fermée.
+- Quand vous ouvrez Nexbeat, en sortez et revenez, la connexion internet reste plus stable et consomme moins.
 </fr-FR>
 <!-- /APK -->
 

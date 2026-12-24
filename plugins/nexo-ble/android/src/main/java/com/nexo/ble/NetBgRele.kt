@@ -16,6 +16,15 @@ internal class NetBgRele(val url: String) {
     @Volatile var lo = false; @Volatile var pause: RelayPolicy.Pause? = null
     val sentT = ArrayDeque<Long>(); val okT = ArrayDeque<Long>(); @Volatile var cupo: RelayPolicy.Cupo? = null
 
+    private var fueraAt = 0L
+    /** ¿Cuenta como «dónde leo»? F-85, como la app (_leoAbiertos): abierto, o abriendo o caído hace menos de 30 s; si no, los demás recibían
+     *  todas mis etiquetas, y una identificación con cada una, por un relé que volvía a los segundos. */
+    @Synchronized fun cuenta(now: Long = System.currentTimeMillis()): Boolean {
+        if (ws?.open == true) { fueraAt = 0L; return true }
+        if (fueraAt == 0L || now < fueraAt) fueraAt = now
+        return now - fueraAt < FUERA_MS
+    }
+
     /** La conexión deja de ser la de este relé (por: MedidaRed.cierra), sin contar como caída. La cierra quien llama. */
     fun suelta(por: String): WsClient? { val w = ws ?: return null; MedidaRed.cierra(url, por); ws = null; authed = false; openedAt = 0L; closedAt = 0L; return w }
 
@@ -82,6 +91,7 @@ internal class NetBgRele(val url: String) {
     companion object {
         const val MARGEN_MS = 60_000L
         const val MAX_AUTH = 40
+        const val FUERA_MS = 30_000L
         private val AUTH_LIM = Regex("too many auth", RegexOption.IGNORE_CASE) // el mismo que la app (net_relays.js AUTH_LIM)
         fun esLimiteAuth(msg: String): Boolean = AUTH_LIM.containsMatchIn(msg)
     }

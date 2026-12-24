@@ -319,7 +319,17 @@ export const netPublish = {
   // Receptor: las etiquetas (#p) y claves NIP-42 que van en el relé r. Las de quien publica repartido, solo en su par; el resto, en todos
   // 07-12 (CI datosmoviles F6): para repartir cuenta dónde leo DE VERDAD (abiertos). Antes, la lista que anuncio: con los dos relés del
   // par de una etiqueta caídos (o soltados) esa etiqueta no se escuchaba en ningún lado hasta que volvieran; ahora va a los abiertos.
-  _leoAbiertos() { var self = this; return this.myReads().filter(function(u) { var r = self.relays.get(u); return !!(r && (r.open || self._vuelveYa(r))); }); }, // F-33: el que se reabre por el reparto sigue contando
+  // Dónde leo ahora. F-85: un relé que está abriendo o se acaba de caer sigue contando LEE_CAIDO_MS (quien me escribe publica en el par de mi
+  // etiqueta, y al volver se le pide lo suyo): si no, los demás recibían todas mis etiquetas y a los segundos había que rehacer sus conexiones
+  _leoAbiertos() {
+    var self = this, now = Date.now(), f = this._leoFuera || (this._leoFuera = new Map());
+    return this.myReads().filter(function(u) {
+      var r = self.relays.get(u);
+      if (r && (r.open || self._vuelveYa(r))) { f.delete(u); return true; } // F-33: el que se reabre por el reparto sigue contando
+      if (!f.has(u)) f.set(u, now);
+      return now - f.get(u) < LEE_CAIDO_MS;
+    });
+  },
   _tagsOn(r) {
     var self = this, u = this._repU(), leo = this._leoAbiertos(), hist = this._repHist(), url = r && r.url, p = [], keys = [], sk = this.tagSk || new Map();
     var add = function(tag, split) { if (split && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };

@@ -584,7 +584,7 @@ class NetBg(
         while (running && g == gen) {
             var changed = synchronized(lock) { refreshTags() }
             // SEG-3 (07-12): cambió dónde leo (un relé abrió o cayó): lo repartido se vuelve a pedir con la lista nueva (escuchaEn)
-            val lk = myReads().joinToString(",") + "|" + synchronized(lock) { relays.values.filter { it.ws?.open == true }.joinToString(",") { it.url } }
+            val lk = myReads().joinToString(",") + "|" + synchronized(lock) { relays.values.filter { it.cuenta() }.joinToString(",") { it.url } }
             if (lk != leoKey) { val had = leoKey.isNotEmpty(); leoKey = lk; if (had && contacts.any { it.rf }) changed = true }
             val now = System.currentTimeMillis()
             val list = synchronized(lock) { relays.values.toList() }
@@ -716,7 +716,7 @@ class NetBg(
     // (NetBgGrp.escuchar); las demás, mi buzón de solicitudes y las de grupo de los demás, en
     // todos (como antes). Antes cada relé recibía TODAS en una suscripción y una firma AUTH con cada clave: podía ligarlas a mi IP.
     private fun pubsFor(url: String): List<String> = synchronized(lock) {
-        val u = repU; val open = relays.values.filter { it.ws?.open == true }.map { it.url }.toSet()
+        val u = repU; val open = relays.values.filter { it.cuenta() }.map { it.url }.toSet()
         val leo = myReads().filter { it in open }
         val par = { pub: String -> RelayPolicy.escuchaEn(pub, u, leo, repHist, url) }
         val rfs = contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet()
