@@ -2,7 +2,7 @@
 // teléfonos emparejados por Bluetooth (jsdom), con el chat del otro abierto y su caja de texto de verdad.
 //  1 los dos ven «en línea» · 2 A escribe: B lo ve en ≤ 3 s; al llegar el mensaje se quita · 3 A sale de la app: B ve «última vez»
 //  4 B lo apaga en Ajustes: A deja de ver lo de B, B no ve lo de A, y A escribiendo no le manda nada · 5 al encenderlo, vuelve
-//  6 nada de esto se guarda en el chat ni cuenta como no leído · 7 un aviso atrasado no dice «escribiendo» ni «en línea»
+//  6 va sellado y no como mensaje: nada de esto se guarda en el chat ni cuenta como no leído · 7 un aviso atrasado no dice «escribiendo» ni «en línea»
 // Contraprueba (NEXOCHAT): FALLO (no hay nada debajo del nombre).
 // Uso: node presenciaviva.js <dir_build>
 'use strict';
@@ -80,13 +80,16 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await sendText(A, 'hola');
   r.se_quita_al_llegar = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => /hola/.test(m.content || '')) && sub(B) === 'en línea', 10000);
   // ---- 6
-  const deChat = async (p, id) => (await p.win.vaultLoadMessages(id)).filter((m) => /"viva"/.test(m.content || '')).length;
+  const deChat = async (p, id) => (await p.win.vaultLoadMessages(id)).filter((m) => /"pv"/.test(m.content || '')).length;
   r.no_se_guarda = (await deChat(A, idB)) === 0 && (await deChat(B, idA)) === 0;
+  // sin el sello de A (alguien cerca que dice ser él) no cuenta
+  await B.win.bleInterface._prePayload({ deviceId: 'AA:AA:AA:AA:AA:01', content: JSON.stringify({ v: 1, type: 'pv', from: idA, c: 'C1:x' }) }); await sleep(200);
+  r.sin_sello_no = sub(B) === 'en línea';
   // ---- 3
   vista(A, 'hidden');
   r.B_ve_ultima_vez = await waitFor(() => /^última vez: .*\d/.test(sub(B)), 8000);
   // ---- 7
-  B.win.NEXO_vivaLlega(idA, { act: 'viva', e: 1, ts: Date.now() - 120000 });
+  B.win.NEXO_vivaLlega(idA, { e: 1 }, Date.now() - 120000);
   r.atrasado_no = /^última vez/.test(sub(B));
   vista(A, 'visible');
   r.A_vuelve = await waitFor(() => sub(B) === 'en línea', 8000);

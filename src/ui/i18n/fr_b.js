@@ -893,4 +893,10 @@ export default {
   wt_pide_s: "Votre Wi-Fi est désactivé. Activez-le pour le recevoir plus vite ; pas besoin d'internet.",
   wt_pide_aviso: "Veut vous envoyer un fichier. Activez votre Wi-Fi pour le recevoir plus vite.",
   wt_cerrar: "Fermer",
+  // D-10
+  viva_escribe: "en train d'écrire…",
+  viva_linea: "en ligne",
+  viva_ultima: "vu : {t}",
+  viva_ajuste: "En train d'écrire, en ligne et dernière visite",
+  viva_ajuste_sub: "Si vous le désactivez, vos contacts ne voient plus quand vous écrivez ni quand vous êtes là, et vous ne voyez plus les leurs. Seulement dans les discussions à deux.",
 };

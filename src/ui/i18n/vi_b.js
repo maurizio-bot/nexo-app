@@ -893,4 +893,10 @@ export default {
   wt_pide_s: "Wi-Fi của bạn đang tắt. Bật lên để nhận nhanh hơn; không cần internet.",
   wt_pide_aviso: "Muốn gửi cho bạn một tệp. Bật Wi-Fi để nhận nhanh hơn.",
   wt_cerrar: "Đóng",
+  // D-10
+  viva_escribe: "đang nhập…",
+  viva_linea: "đang trực tuyến",
+  viva_ultima: "lần cuối: {t}",
+  viva_ajuste: "Đang nhập, trực tuyến và lần cuối",
+  viva_ajuste_sub: "Nếu tắt, liên hệ sẽ không thấy khi bạn đang nhập hay đang ở đây, và bạn cũng không thấy của họ. Chỉ trong trò chuyện hai người.",
 };
