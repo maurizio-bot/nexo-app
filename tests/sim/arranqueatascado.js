@@ -50,8 +50,8 @@ const hasta = async (c, ms) => { const t = Date.now(); while (Date.now() - t < m
   ok('A0_antes_sigue_el_pulpo', pulpo(A) && !aviso(A)); ok('B0_antes_sigue_el_pulpo', pulpo(B) && !aviso(B));
   const n14 = A.escrito.length;
   await hasta(() => !pulpo(A) && !pulpo(B), 9000);
-  ok('A1_se_quita_el_pulpo', !pulpo(A)); ok('A2_se_dice', /no pudo iniciar/i.test(aviso(A)), aviso(A));
-  ok('B1_se_quita_el_pulpo', !pulpo(B)); ok('B2_se_dice', /no pudo iniciar/i.test(aviso(B)), aviso(B));
+  ok('A1_se_quita_el_pulpo', !pulpo(A)); ok('A2_se_dice', /no pudo abrir.*No la desinstales/.test(aviso(A)), aviso(A));
+  ok('B1_se_quita_el_pulpo', !pulpo(B)); ok('B2_se_dice', /no pudo abrir.*No la desinstales/.test(aviso(B)), aviso(B));
   ok('A3_libreta_intacta', A.native.files.get('nexo_vault_contacts.json') === LIBRETA && !A.escrito.some((x) => /vault/.test(x)) && !A.escrito.slice(n14).some((x) => /deleteFile/.test(x)), A.escrito);
   ok('B3_nada_escrito', B.escrito.length === 0 && B.native.files.get('nexo_vault_contacts.json') === LIBRETA, B.escrito);
   contesta();

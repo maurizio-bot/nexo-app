@@ -23,8 +23,8 @@ function _avisa() {
   // Tapa toda la pantalla: detrás está la lista vacía, y parecería que se perdió todo
   var a = document.createElement('div'); a.id = 'nexo-no-inicia'; a.setAttribute('role', 'alert');
   a.style.cssText = 'position:fixed;inset:0;z-index:999999;background:var(--nx-bg,#000);color:var(--nx-text,#f4f5fb);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;box-sizing:border-box;';
-  var h = document.createElement('div'); h.style.cssText = 'font-size:20px;font-weight:700;'; h.textContent = '⚠ ' + t('chat_init_error', 'Error de Inicializacion');
-  var p = document.createElement('div'); p.style.cssText = 'font-size:15px;line-height:1.4;color:var(--nx-muted,#a0a3b1);'; p.textContent = t('chat_init_body', 'La app no pudo iniciar completamente.');
+  var h = document.createElement('div'); h.style.cssText = 'font-size:20px;font-weight:700;'; h.textContent = '⚠ ' + t('chat_init_error', 'Nexbeat no pudo abrir');
+  var p = document.createElement('div'); p.style.cssText = 'font-size:15px;line-height:1.45;max-width:320px;color:var(--nx-muted,#a0a3b1);'; p.textContent = t('chat_init_body', 'Reinicia tu teléfono y vuelve a abrirla. No la desinstales: ahí están tus chats.');
   a.appendChild(h); a.appendChild(p); document.body.appendChild(a);
 }
 /** Empieza (o vuelve a empezar) la cuenta. */

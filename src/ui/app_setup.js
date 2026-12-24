@@ -564,7 +564,7 @@ export function _enableFallbackMode() {
     body.classList.add('nexo-fallback-mode');
     var msg = document.createElement('div');
     msg.className = 'fallback-notice';
-    msg.innerHTML = '<h3>⚠ ' + t('chat_init_error', 'Error de Inicializacion') + '</h3> <p>' + t('chat_init_body', 'La app no pudo iniciar completamente.') + '</p>';
+    msg.innerHTML = '<h3>⚠ ' + t('chat_init_error', 'Nexbeat no pudo abrir') + '</h3> <p>' + t('chat_init_body', 'Reinicia tu teléfono y vuelve a abrirla. No la desinstales: ahí están tus chats.') + '</p>';
     body.appendChild(msg);
   } catch (e) {
     console.error('[MAIN] _enableFallbackMode error:', e);
