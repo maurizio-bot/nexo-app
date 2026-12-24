@@ -148,7 +148,7 @@ function VSock(gw, br, sid, url) {
   this._closed = false;
   var self = this;
   this._openTimer = setTimeout(function() { if (!self._opened) { console.warn('[GW] El puente ' + br.nx + ' no abrió la sesión a tiempo'); self._end(); } }, GW_OPEN_MS);
-  gw._tx(br.dev, { op: 'o', s: sid, u: url, wd: gw._wdCan() ? 1 : 0 });
+  gw._tx(br.dev, { op: 'o', s: sid, u: url, wd: gw._wdCan() && !br.paso ? 1 : 0 });
 }
 VSock.prototype.send = function(str) {
   if (this._closed) throw new Error('cerrado');
@@ -218,6 +218,7 @@ export class GwLink {
   // contacto (el puente casi nunca lo es).
   wdExpect(from, dev, dir) {
     from = _nid(from); var self = this, ok = false;
+    if (this._paso(dev)) return false; // F-124
     if (dir === 'u') this.sess.forEach(function(s) { if (s.from === from && s.open && self._sameLink(s.dev, dev)) ok = true; });
     else if (dir === 'd') this.socks.forEach(function(vs) { if (!vs._closed && vs._opened && vs.br && vs.br.nx === from && self._sameLink(vs.br.dev, dev)) ok = true; });
     return ok;
@@ -232,13 +233,20 @@ export class GwLink {
   _dayLeft(map, key, max) { var d = map.get(key); return !(d && d.day === _today() && d.n >= max); }
   me() { return this.net ? this.net.me() : ''; }
 
+  // F-124: el enlace es con un desconocido (ble_relay_paso.js): { n: su nombre aquí, y: el mío para él } o null. Por ahí nadie dice quién es.
+  _paso(dev) { var rel = this.ble() && this.ble().relay; return (rel && typeof rel.esPaso === 'function' && rel.esPaso(dev)) || null; }
+  // Busco internet: los enlaces listos sin dueño conocido también sirven
+  _pasoMarca() {
+    var ble = this.ble(), rel = ble && ble.relay;
+    if (rel && typeof rel.pasoMarca === 'function' && ble._deviceStates) ble._deviceStates.forEach(function(s, dev) { rel.pasoMarca(dev); });
+  }
   // Vecinos con enlace listo (Bluetooth o Wi-Fi local; nunca «net:», que sería internet sobre internet)
   _neighbors() {
     var ble = this.ble(), out = new Map();
     try {
       var rel = ble && ble.relay;
       var m = rel && typeof rel._computeNeighbors === 'function' ? rel._computeNeighbors() : (rel && rel.neighbors) || new Map();
-      m.forEach(function(dev, nx) { if (_isNx(_nid(nx)) && !(rel._esAlias && rel._esAlias(_nid(nx))) && !/^net/i.test(String(dev))) out.set(_nid(nx), dev); });
+      m.forEach(function(dev, nx) { if (_isNx(_nid(nx)) && !/^net/i.test(String(dev))) out.set(_nid(nx), dev); });
     } catch (e) {}
     return out;
   }
@@ -249,7 +257,7 @@ export class GwLink {
   _tx(dev, o) {
     var ble = this.ble();
     if (!ble || typeof ble._sendMessageNative !== 'function' || !dev) return;
-    var pkt = Object.assign({ v: 1, type: 'ig', from: this.me() }, o);
+    var z = this._paso(dev), pkt = Object.assign({ v: 1, type: 'ig', from: z ? z.y : this.me() }, z ? { pa: 1 } : null, o);
     try { if (ble.relay && typeof ble.relay._touch === 'function') ble.relay._touch(dev); } catch (e) {} // una conexión de paso en uso no se cierra
     var q = this.txq.get(dev);
     if (!q) { q = { items: [], busy: false }; this.txq.set(dev, q); }
@@ -268,7 +276,7 @@ export class GwLink {
   _txLost(dev, q, op, sid, why) {
     var self = this, n = 0;
     if (q) q.items = q.items.filter(function(it, i) { var drop = it.op === op && it.s === sid && !(i === 0 && q.busy && it.inFlight); if (drop) n++; return !drop; });
-    var push = function(o) { var p = Object.assign({ v: 1, type: 'ig', from: self.me() }, o); var qq = self.txq.get(dev); if (!qq) { qq = { items: [], busy: false }; self.txq.set(dev, qq); } qq.items.push({ str: JSON.stringify(p), t0: Date.now(), tries: 0, op: o.op, s: o.s }); if (!qq.busy) self._txPump(dev, qq); };
+    var push = function(o) { var z = self._paso(dev), p = Object.assign({ v: 1, type: 'ig', from: z ? z.y : self.me() }, z ? { pa: 1 } : null, o); var qq = self.txq.get(dev); if (!qq) { qq = { items: [], busy: false }; self.txq.set(dev, qq); } qq.items.push({ str: JSON.stringify(p), t0: Date.now(), tries: 0, op: o.op, s: o.s }); if (!qq.busy) self._txPump(dev, qq); };
     if (op === 'e') {
       var key = null;
       this.sess.forEach(function(x, k) { if (x.sid === sid && self._sameLink(x.dev, dev)) key = k; });
@@ -342,6 +350,14 @@ export class GwLink {
     if (_disabled()) return true;
     var from = _nid(p.from);
     if (!_isNx(from) || from === this.me()) return true;
+    // F-124: por un enlace de paso, quien habla es el del otro lado, con el nombre que tiene aquí (el que escriba no cuenta)
+    var rel = this.ble() && this.ble().relay, z = this._paso(deviceId);
+    if (!z && p.pa === 1) {
+      var own = rel && typeof rel._duenoReal === 'function' ? rel._duenoReal(deviceId) : '';
+      if (own) from = own; // yo sí sé quién es
+      else if (!(z = rel && typeof rel.pasoMarca === 'function' && rel.pasoMarca(deviceId))) return true; // aún se está identificando: volverá a preguntar
+    }
+    if (z) from = z.n;
     switch (p.op) {
       case 'q': this._srvAsk(from, deviceId); break;
       case 'o': this._srvOpen(from, deviceId, p); break;
@@ -382,6 +398,7 @@ export class GwLink {
     // 3342 (dueño 25-11, Wi-Fi y datos apagados con 3 NEXO cerca: «debe ser más rápido»): sin ninguna red en el teléfono no hay relé propio
     // que esperar: se busca puente a los 1,5 s (con red, como antes: 8 s por si los relés propios vuelven solos)
     if (now - this._realOffSince < (net._noNet ? 1500 : GW_AFTER_MS)) return;
+    if (!this.bridges.size) this._pasoMarca(); // F-124
     var nb = this._neighbors();
     // Puentes que ya no están cerca: se sueltan (lo mío sigue en el buzón; otro lo recoge)
     // 3343 (diag. S24 3155 25-11 17:20 y 17:31): al volver a la app la limpieza de enlaces deja al puente un momento «sin enlace» (se recupera
@@ -491,11 +508,11 @@ export class GwLink {
     if (!this._chainSince) this._chainSince = now;
     else if (now - this._chainSince > GW_CHAIN_MS) return; // sin suerte en 3 min: sigue el ritmo de siempre
     var silent = [];
-    this.askAt.forEach(function(t, nx) { if (now - t >= GW_ANSWER_MS - 50) { silent.push(nx); self.askAt.delete(nx); } });
-    if (silent.length) console.log('[GW] ' + silent.join(', ') + (silent.length > 1 ? ' no contestan' : ' no contesta') + ' en ' + (GW_ANSWER_MS / 1000) + ' s (dormido o sin servicio): pruebo con otro NEXO cercano');
+    this.askAt.forEach(function(t, nx) { if (now - t >= GW_ANSWER_MS - 50) { silent.push({ nx: nx, k: self._pasoClave(nx) }); self.askAt.delete(nx); } });
+    if (silent.length) console.log('[GW] ' + silent.map(function(x) { return x.nx; }).join(', ') + (silent.length > 1 ? ' no contestan' : ' no contesta') + ' en ' + (GW_ANSWER_MS / 1000) + ' s (dormido o sin servicio): pruebo con otro NEXO cercano');
     // su hueco de conexión de paso queda para el siguiente candidato (si no, los dormidos ocupan los 3 y nunca se prueba a otro)
     var rel = this.ble() && this.ble().relay;
-    if (rel && typeof rel.releaseTransient === 'function') silent.forEach(function(nx) { rel.releaseTransient(nx, 'no presta internet: hueco para otro'); });
+    if (rel && typeof rel.releaseTransient === 'function') silent.forEach(function(x) { rel.releaseTransient(x.k, 'no presta internet: hueco para otro'); });
     // 3076 (batería de la 3049: resume.js y radiollamada.js fallaban desde la 3072): un «no tengo internet» de un vecino lanzaba
     // la búsqueda de desconocidos (con su escaneo) aunque no hubiera NADA mío esperando: gastaba el cupo de escaneos de Android
     // y conexiones de paso en plena llamada. La cadena es para cuando algo espera salir (o espero respuesta de un puente
@@ -546,7 +563,13 @@ export class GwLink {
     this._backTimer = setTimeout(function() { if (self._realOpen()) self.tick(); }, GW_REAL_BACK_MS + 200);
   }
   // ¿Está este vecino haciendo de puente? (Jump no cierra su conexión de paso por falta de uso)
-  isBridge(nx) { return this.bridges.has(_nid(nx)); }
+  isBridge(nx) {
+    var k = _nid(nx), si = this.bridges.has(k);
+    if (!si && k.indexOf('anon:') === 0) this.bridges.forEach(function(b) { if (b.paso && 'anon:' + _mac(b.dev) === k) si = true; }); // F-124: Jump apunta así la conexión con un desconocido
+    return si;
+  }
+  // F-124: cómo tiene Jump apuntada la conexión de este vecino
+  _pasoClave(nx) { var rel = this.ble() && this.ble().relay, k = nx; if (rel && rel._paso) rel._paso.forEach(function(z, m) { if (z.n === nx) k = 'anon:' + m; }); return k; }
 
   _cliOffer(from, dev, p) {
     this.unanswered.delete(from);
@@ -560,7 +583,7 @@ export class GwLink {
     }
     // parte 4: ¿puede recibir/mandar lo pesado por Wi-Fi Direct? ¿está en Wi-Fi (no gasta sus datos)?
     this.offers.set(from, { dev: dev, urls: urls, at: Date.now(), wd: p.wd === 1, wifi: p.w === 1, files: p.f !== 0 }); // 3323: sin f (versión anterior) como antes
-    var br0 = this.bridges.get(from); if (br0) br0.files = p.f !== 0; // 3323: una oferta nueva de un puente en uso (p. ej. ya me pasa archivos)
+    var br0 = this.bridges.get(from); if (br0) br0.files = p.f !== 0 && !br0.paso; // 3323: una oferta nueva de un puente en uso (p. ej. ya me pasa archivos)
     if (!this.bridges.has(from) && this.bridges.size < GW_MAX && !this._realOpen()) this.tick();
   }
 
@@ -580,11 +603,11 @@ export class GwLink {
   _use(nx, dev, url) {
     var self = this, net = this.net, key = 'gw:' + nx;
     var of = this.offers.get(nx) || {}, of0 = of;
-    var b = { nx: nx, dev: dev, url: url, key: key, wd: !!of.wd, wifi: !!of.wifi, files: of.files !== false };
+    var b = { nx: nx, dev: dev, url: url, key: key, wd: !!of.wd, wifi: !!of.wifi, files: of.files !== false, paso: !!this._paso(dev) };
     this.bridges.set(nx, b);
     this._chainSince = 0; this.askAt.clear();
     var r = net.relays.get(key) || { backoff: 2000, waits: new Map() };
-    r.gw = nx; r.realUrl = url;
+    r.gw = nx; r.realUrl = url; r.paso = b.paso; if (b.paso) b.wd = b.files = false; // F-124: por un desconocido, solo textos
     // 3344 (diag. S23 3155 25-11 17:19–17:21: por el puente de Yael, el relé nos.lol «no contesta a un envío» cada ~13 s y se reabría el MISMO
     // relé 7 veces: lo de recibir llegaba, lo mío no salía). Una sesión que muere a menos de 40 s de abrirse dos veces seguidas → la siguiente,
     // por el mismo puente, a otro de los relés que ofreció
@@ -639,8 +662,8 @@ export class GwLink {
       return;
     }
     vs._opened = true; vs._openAt = Date.now(); clearTimeout(vs._openTimer);
-    if (p.f === 0 || p.f === 1) vs.br.files = p.f === 1; // 3323: lo que dice el puente al abrir manda sobre la oferta
-    noteHelp(vs.br.nx, 'me prestó su internet'); // 3323
+    if (p.f === 0 || p.f === 1) vs.br.files = p.f === 1 && !vs.br.paso; // 3323: lo que dice el puente al abrir manda sobre la oferta
+    if (!vs.br.paso) noteHelp(vs.br.nx, 'me prestó su internet'); // 3323
     console.log('[GW] Conectado a internet por el puente ' + vs.br.nx + ' (relé ' + _host(vs.url) + ')');
     var fn = vs.onopen; if (typeof fn === 'function') { try { fn(); } catch (e) {} }
   }
@@ -653,9 +676,9 @@ export class GwLink {
 
   // El «toque» FCM del contacto (el despertador va por HTTPS, que este teléfono no tiene): lo pide un puente
   wake(token) {
-    var it = this.bridges.values().next();
-    if (it.done || !token) return false;
-    this._tx(it.value.dev, { op: 'w', t: String(token) });
+    var b = null; this.bridges.forEach(function(x) { if (!b && !x.paso) b = x; }); // F-124: el toque es de un contacto mío: no se le da a un desconocido
+    if (!b || !token) return false;
+    this._tx(b.dev, { op: 'w', t: String(token) });
     return true;
   }
 
@@ -704,7 +727,7 @@ export class GwLink {
     var urls = ok ? this._realUrls() : [];
     // 29-11 (contrato G.3): lo que le ofrecí, para aceptárselo aunque ese relé ya no esté abierto cuando pida la sesión
     if (ok) { var m = this._offeredTo || (this._offeredTo = new Map()); m.delete(from); m.set(from, { urls: urls, at: Date.now() }); if (m.size > 50) m.delete(m.keys().next().value); }
-    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && helped(from) ? 1 : 0 });
+    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && helped(from) ? 1 : 0 });
   }
   // 29-11 (contrato G.3; diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido»): la oferta es una foto
   // de los relés abiertos en ese momento y al pedir la sesión se exigía que el relé siguiera abierto AHORA; pero la sesión abre su PROPIA
@@ -748,7 +771,7 @@ export class GwLink {
     // 13A: con «Usar Tor siempre», lo que presto también sale por Tor (y si aún no está, «no»: nunca directo)
     try { ws = typeof this.net._newSocket === 'function' ? this.net._newSocket(url) : new WebSocket(url); } catch (e) { return no('no conecta'); }
     if (!ws) return no('esperando a Tor');
-    var s = { ws: ws, dev: dev, from: from, sid: sid, url: url, open: false, rxAt: Date.now(), evMin: [], wd: p.wd === 1, bulk: new Map() };
+    var s = { ws: ws, dev: dev, from: from, sid: sid, url: url, open: false, rxAt: Date.now(), evMin: [], wd: p.wd === 1 && !this._paso(dev), bulk: new Map() };
     this.sess.set(key, s);
     this.stats.sessions++;
     ws.onopen = function() { s.open = true; s.rxAt = Date.now(); console.log('[GW] Presto internet a ' + from + ' (relé ' + _host(url) + ')'); self._tx(dev, { op: 'k', s: sid, ok: 1, f: helped(from) ? 1 : 0 }); }; // 3323: f al abrir (la oferta pudo ser de antes)

@@ -134,9 +134,17 @@ class GwServe(
     private val txq = HashMap<String, ArrayDeque<String>>()
     private val txBusy = HashSet<String>()
     private val txLock = Any()
+    // F-124: quien pregunta sin decir quién es (pa:1) tampoco sabe quién soy: un nombre al azar por enlace
+    private val paso = LinkedHashMap<String, String>()
+    private val azar = java.security.SecureRandom()
+    private fun dePaso(mac: String, si: Boolean) = synchronized(paso) {
+        if (!si) paso.remove(mac)
+        else if (mac !in paso) { if (paso.size > 100) paso.remove(paso.keys.first()); paso[mac] = "nx" + (1..8).map { "0123456789abcdefghijklmnopqrstuvwxyz"[azar.nextInt(36)] }.joinToString("") }
+    }
     /** Encola un frame para el enlace. false = la fila de ese enlace está llena (contrapresión: quien llama decide, nada se tira en silencio). */
     private fun tx(mac: String, o: JSONObject): Boolean {
-        o.put("v", 1); o.put("type", "ig"); o.put("from", me())
+        val yo = synchronized(paso) { paso[mac] }
+        o.put("v", 1); o.put("type", "ig"); o.put("from", yo ?: me()); if (yo != null) o.put("pa", 1)
         val str = o.toString()
         synchronized(txLock) {
             val q = txq.getOrPut(mac) { ArrayDeque() }
@@ -186,6 +194,7 @@ class GwServe(
         tick(t)
         // ownedOnly (la app volvió a la vista): solo lo de las sesiones que abrió el nativo; lo nuevo ya lo atiende la app
         if (ownedOnly && o.optString("op") !in setOf("f", "c")) return false
+        if (o.optString("op") in setOf("q", "o")) dePaso(mac, o.optInt("pa", 0) == 1) // F-124
         when (o.optString("op")) {
             "q" -> { ask(mac, from); return true }
             "o" -> { open(mac, from, o); return true }

@@ -90,14 +90,15 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   ok('B_y_C_con_internet', await waitFor(() => ['B', 'C'].every((n) => ble(n).net.online()), 30000) !== null);
   ok('A_sin_internet', ble('A').net._realOpenCount() === 0);
   await waitFor(() => ble('A').relay.anon.size > 0, 40000);
-  // C tiene quien lo despierte: el toque no debe salir por un desconocido
-  const pc = ble('A').net.peers.get(id('C')); if (pc) pc.fcmToken = 's1.TOQUEDEC' + 'x'.repeat(40);
   await openChatWith(P.A, 'C'); await sendText(P.A, 'SECRETO-corto');
   r.llega_s = await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'SECRETO-corto'), 90000); ok('D1_llega', r.llega_s !== null);
   r.check_s = r.llega_s === null ? null : await waitFor(() => ['delivered', 'read'].includes(status(P.A, 'SECRETO-corto')), 30000); ok('D1_doble_palomita', r.check_s !== null);
+  // C tiene quien lo despierte: su toque no sale por un desconocido
+  const nA = ble('A').net, pc = nA.peers.get(id('C')); r.toque_pedido = !!pc && nA.gwOnly() && !!nA.senderUrl();
+  if (pc) { pc.fcmToken = 's1.TOQUEDEC' + 'x'.repeat(40); pc._wakeAt = 0; nA._wake(id('C'), false, 'prueba'); }
   await openChatWith(P.C, 'A'); await sendText(P.C, 'SECRETO-vuelta');
   r.vuelta_s = await waitFor(async () => (await P.A.win.vaultLoadMessages(id('C'))).some((m) => m.content === 'SECRETO-vuelta'), 60000); ok('D2_contesta', r.vuelta_s !== null);
-  ok('D2_sigue_prestando', await (async () => { await sleep(75000); await sendText(P.A, 'SECRETO-luego'); return await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'SECRETO-luego'), 20000) !== null; })());
+  ok('D2_sigue_prestando', await (async () => { await sleep(66000); await sendText(P.A, 'SECRETO-luego'); return await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'SECRETO-luego'), 20000) !== null; })());
   const pk = (n) => { const o = P[{ A: 'C', B: 'D' }[n]].win.vaultLoadContacts().find((c) => c.name === n); return (o && o.publicKey) || ''; };
   const dice = (en, de) => { const l = lee[en].concat(air[en].map((x) => x.t).join('')); return l.filter((t) => [id(de), pk(de).slice(0, 24)].some((q) => q && t.toLowerCase().includes(q.toLowerCase()))).map((t) => t.slice(0, 160)).slice(0, 3); };
   const ig = lee.B.filter((t) => /"type":"ig"/.test(t)); r.pedidos = ig.length;
@@ -109,7 +110,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await ble('A').net._refreshTags();
   const mias = Array.from(ble('A').net.reqTags.keys()); r.etiquetas = mias.length;
   ok('D5_nada_de_mi_id', mias.length > 0 && !ig.some((t) => mias.some((m) => t.includes(m))));
-  ok('D5_sin_toques', !!pc && !ig.some((t) => /TOQUEDEC|"op":"w"/.test(t)));
+  ok('D5_sin_toques', r.toque_pedido && !ig.some((t) => /TOQUEDEC|"op":"w"/.test(t)));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5); if (r.errores.length) mal.push('errores');
   r.resultado = mal.length ? 'FALLO' : 'OK'; r.mal = mal;
   console.log('PRESTADOPASO ' + JSON.stringify(r));
