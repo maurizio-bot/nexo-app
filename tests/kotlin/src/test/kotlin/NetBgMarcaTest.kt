@@ -124,6 +124,25 @@ class NetBgMarcaTest {
     private fun rele(): NetBgRele = NetBgRele("ws://x").also { it.conecta(1000L); it.ws = WsClient("ws://127.0.0.1:1", {}, {}); it.nuevoReto("r1") }
     private fun NetBgRele.pide() { gapAsked = gapSince >= 0 }
 
+    // F-152: la etiqueta de ayer se firma al empezar y luego una vez por hora, no en cada reconexión
+    @Test fun m5_alVolverUnReleNoSeFirmaOtraVezLoDeAyer() = Mesa().use { m ->
+        m.arranca(System.currentTimeMillis() - 3_600_000)
+        assertTrue(m.oye(0) && m.oye(1), "escucha los 2")
+        val t0 = m.stat(0).getInt("tries"); assertEquals(4, t0, "al empezar: Ana (hoy y ayer) y mi buzón de solicitudes (hoy y ayer)")
+        m.manda("vivo", listOf(0), 0); assertTrue(waitFor(10000) { "vivo" in m.got }); Thread.sleep(6000) // una vuelta del bucle: consta que lo de ayer se oyó
+        m.cae(0); m.vuelve(0); assertTrue(m.oye(0), "se vuelve a oír"); Thread.sleep(6000)
+        val cerca = System.currentTimeMillis() % 86_400_000L < 900_000L // recién cambiado el día sí toca otra vez
+        if (!cerca) assertEquals(3, m.stat(0).getInt("tries") - t0, "al volver, sin lo de ayer de Ana")
+        m.manda("luego", listOf(0), 0); assertTrue(waitFor(10000) { "luego" in m.got }, "lo de hoy, como siempre: ${m.got}")
+    }
+    // F-152: con más de 40, las de los chats recientes (las primeras de la lista) y a los 8 s las demás; antes, de la 41 en adelante, ninguna
+    @Test fun u7_conMasDe40SeFirmanTodasPorTandas() {
+        val r = rele(); val pubs = (1..90).map { "p$it" }; var t = 100_000L; val l = ArrayList<List<String>>()
+        repeat(3) { l.add(r.porFirmar(pubs, t).also { x -> x.forEach { r.firmada(it, "e$it", t) } }); assertEquals(it < 2, r.porLotes); assertTrue(r.porFirmar(pubs, t + 1000).isEmpty()); t += NetBgRele.LOTE_MS }
+        assertEquals(listOf(pubs.take(40), pubs.subList(40, 80), pubs.drop(80)), l)
+        r.porFirmar(pubs, t); assertFalse(r.porLotes, "acabado")
+    }
+
     // F-85: el que está abriendo o se acaba de caer sigue contando como «dónde leo»; si no, los demás recibían todas mis etiquetas
     @Test fun u0_recienCaidoOAbriendoSigueContando() {
         val r = NetBgRele("ws://x"); val t = 5_000_000L
