@@ -6,6 +6,7 @@ import { _isBLEContact } from './ble_helpers.js'; import { trozoMudo } from './b
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { rxTandaListo } from './rx_disco.js'; // F-37
 import { e1Retired } from '../vault/e2e_proto.js'; // P5·S5 (#13): «sr» sin firma solo antes del corte
+import { soLee } from './sello_oculto.js';
 import { SYNC_X } from './ble_sync.js'; // S2/S3 (07-12): versión de la sincronía
 import { afterArrivals } from './llegadas.js'; // dueño 09-12: la sincronía arranca después de que entre lo recibido
 // palomitas (k) (diag. dueño 14-12 20:25 UTC, S23: «sin firma válida o vencida (vencida o desconocida)» y la sincronía no converge): el
@@ -234,7 +235,7 @@ export const ackIncoming = {
           pages: msg.pg || null,
           caption: (typeof msg.cp === 'string' && msg.cp) ? msg.cp.substring(0, 1000) : undefined, // 3242: comentario
           xs: (typeof msg.xs === 'string' && msg.xs.length < XS_MAX) ? msg.xs : undefined, // 4A (23-11): comentario y «ver una vez», sellados
-          dst: msg.dt || null,
+          dst: msg.dt || null, so: soLee(msg),
           hp: msg.hp || 0
         },
         received: 0, deviceId: deviceId, lastActivity: Date.now(),

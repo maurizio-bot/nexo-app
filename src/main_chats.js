@@ -1,4 +1,5 @@
 import { loadRemoved } from './ui/eliminados.js'; // F-90
+import { initSinSello } from './ui/sello_oculto.js';
 import { rxClave } from './core/id_autor.js';
 import { rxMarca, rxTrasGuardar } from './ui/rx_disco.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
@@ -423,6 +424,7 @@ async function initializeNexoApp() {
   try {
     await initVault();
     loadRemoved(); // F-90: a quién eliminé (también para la parte nativa)
+    initSinSello();
     NEXO_CONFIG.assert(typeof NexoApp === 'function', 'NexoApp debe ser una clase valida');
     _registerCriticalListeners();
     var nexoConfig = {

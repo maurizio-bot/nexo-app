@@ -83,7 +83,7 @@ class NexoBlePlugin : Plugin() {
         // la app) para FIRMAR la confirmación (✓✓) que se manda con la app cerrada. Es estática: la pone la app
         // (setAckKeys) y vive en el proceso (sobrevive con la app cerrada, como la config de internet). 3192: también se guarda
         // cifrada en el teléfono (NetBgHome.saveAck) para la escucha de internet sin la app.
-        internal val ackKeys = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+        internal val ackKeys = SobreOculto.claves
         // Diag. 3232 (Vivo ↔ S24, agregar de cerca 29,5 s): claves de los agregados DE CERCA en curso (solicitud mía o suya sin contestar).
         // SOLO firman y comprueban la prueba de vida del enlace (linkSign): no hacen contacto a nadie (ni ✓✓, ni recibir con la app
         // cerrada, ni «ya hay claves»). Solo en memoria: duran lo que dura el agregado. La pone la app (setAddKeys).

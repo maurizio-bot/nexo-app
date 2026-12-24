@@ -1,11 +1,11 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ab, 24-12, tope de contexto) · sucesora: S-24dic-ac (session_011rdCWVNUv3diWodzrDtmVF)
-- Última APK publicada: 3767 (SEG-R 8 + 6)
-- EN CI: rev/31bb8c4 = claude/segr10-grupo (SEG-R 10), run 51523493713, encima de rev/e276f41 (F-132 + F-94 + F-95 + icono, de coordinación, run 51521723478). La publica coordinación, después de e276f41. B (F-112) va detrás. Roja: raíz y commit nuevo en claude/segr10-grupo. Su bloque de NOVEDADES pasa al historial con su número en la siguiente
-- F-94 + F-95 van en rev/e276f41, de coordinación. Al publicarse: A copia web/i.html a gh-pages. Mau (23-12 23:30 MX): subir lo listo, sin esperar horas exactas y sin detenerse
-- EN MANO: SEG-R 11 (sin empezar; decisión de coordinación escrita, sin huecos vistos por lectura); después SEG-R 5 (idea afinada). Detalle solo en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, final. SEG-M2 parte 3, guardianes, V-2b, SEG-M1: nada sin aviso.
-- En lo público (commits, colas, NOVEDADES, nombres y comentarios de prueba), de seguridad solo lo que nota el usuario
-- Contenedor nuevo: npm ci en la raíz y en tests/sim de cada worktree; ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. Maven da 429 a ratos: zona.js reintenta y tarda; se pasa solo. zona.js en segundo plano, una a la vez; mientras corre, programar en un git worktree. A B se le avisa antes de tocar un archivo de su rama
+## S = A en TANDAS (S-24dic-ac, 24-12 07:00 UTC, tope de contexto) · sucesora: S-24dic-ad
+- Publicadas: SEG-R 10 y SEG-R 11 (rev/47b4c32). web/i.html ya está en gh-pages. Nada de A en CI
+- 1.º SEG-R 12 (sin empezar): decisión, límites y diseño SOLO en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, final. Rama nueva desde NEXOCHAT; ampliar cerradadequien.js
+- 2.º F-85 paso 2 + F-143, claude/f85-identificaciones @ a419aa1: causas 1 y 2 arregladas (identificaciones.js roja antes, verde ahora; repartoauth.js verde; Kotlin verde; NOVEDADES puestas). FALTA: ir poco a poco tras una pausa por límite, F-143 y lectura en frío. Detalle: nexo-private diagnosticos/F-85_paso2_24-12.md
+- 3.º SEG-R 5 (idea en el privado). SEG-S cuando entre F-124. SEG-M2 parte 3, guardianes, V-2b, SEG-M1: nada sin aviso
+- SUBIDA: SEG-R 12 y F-85 + F-143 salen JUNTAS (2 tareas por subida, 3 como máximo); una sola si el CI lleva parado más de 15 min
+- En lo público, de seguridad solo lo que nota el usuario. Contenedor nuevo: lo mismo que dice F abajo; no poner `timeout` corto a zona.js: tras la prueba compila Kotlin (unos 5 min) y sin eso no sella
 ## F = B y C en TANDAS (F57-24dic, 24-12 05:25 UTC, tope de contexto) · sucesora: F58-24dic
 - Última APK publicada: 3767 (SEG-R 8 y 6, de A). F-136 salió en la 3766
 - rev/1fd9b31 (F-124) salió ROJA y se quitó: arreglar en claude/f124-prestado (S21, D1 y eliminargrupo). F-132 aprobada: va con F-94, F-95 y el icono en rev/e276f41 (coordinación)
