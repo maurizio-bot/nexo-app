@@ -14,23 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
+- En los chats de dos ves «escribiendo…», «en línea» y la última vez. Se apaga en Ajustes, y entonces no lo ve ninguno.
+- Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
 </es-419>
 <it-IT>
-- Se invii un file con la rete molto carica, i tuoi messaggi aspettano meno dietro di lui.
+- Nelle chat a due vedi «sta scrivendo…», «è online» e l'ultima volta. Si spegne in Impostazioni, e allora non lo vede nessuno dei due.
+- Tastiera privata: chiede alla tastiera di non imparare da ciò che scrivi (Impostazioni → Privacy).
 </it-IT>
 <en-US>
-- If you send a file while the network is very busy, your messages wait less behind it.
+- In one-to-one chats you see “typing…”, “online” and last seen. Turn it off in Settings and neither of you sees it.
+- Private keyboard: asks your keyboard not to learn from what you type (Settings → Privacy).
 </en-US>
 <pt-BR>
-- Se você envia um arquivo com a rede muito cheia, suas mensagens esperam menos atrás dele.
+- Nas conversas a dois você vê «digitando…», «on-line» e a última vez. Desligue em Ajustes e nenhum dos dois vê.
+- Teclado privado: pede ao teclado que não aprenda com o que você escreve (Ajustes → Privacidade).
 </pt-BR>
 <fr-FR>
-- Si vous envoyez un fichier quand le réseau est très chargé, vos messages attendent moins derrière lui.
+- Dans les chats à deux, vous voyez « en train d'écrire… », « en ligne » et la dernière fois. Désactivez-le dans Réglages : aucun des deux ne le voit.
+- Clavier privé : demande au clavier de ne pas apprendre de ce que vous écrivez (Réglages → Confidentialité).
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3809 (F-162, rev/b800d44; 24-12-2026)
+- Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
 
 ### APK 3807 (junta-b10, rev/5e983eb: F-99, F-160 y F-161; 24-12-2026)
 - Si escribes sin conexión, el mensaje te lo dice en una línea: «Sin conexión. Se enviará solo.»
