@@ -378,7 +378,7 @@ internal fun NexoBlePlugin.newGattServerCallback(): BluetoothGattServerCallback 
         val disc = if (newState == BluetoothProfile.STATE_DISCONNECTED) serverFlap.onDisconnect(mac, now, serverPeerTrusted(mac)) else null
         if (disc?.quiet == true) {
             serverConnectedDevices.remove(mac)
-            serverNotificationEnabled.remove(mac)
+            serverNotificationEnabled.remove(mac); gwEnlaceCaido(mac)
             messageBuffers.remove(mac); binAssembler.reset(mac)
             messageBufferTimers.remove(mac)?.let { mainHandler.removeCallbacks(it) }
             linkSyncSoon()
@@ -395,7 +395,7 @@ internal fun NexoBlePlugin.newGattServerCallback(): BluetoothGattServerCallback 
             )
         } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
             serverConnectedDevices.remove(mac)
-            serverNotificationEnabled.remove(mac)
+            serverNotificationEnabled.remove(mac); gwEnlaceCaido(mac)
             messageBuffers.remove(mac); binAssembler.reset(normalizeMac(mac))
             messageBufferTimers.remove(mac)?.let { mainHandler.removeCallbacks(it) }
             notifyListeners("onDeviceDisconnected", JSObject().put("deviceId", device.address))

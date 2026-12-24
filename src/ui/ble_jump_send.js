@@ -147,6 +147,13 @@ export const BLE_JUMP_METHODS = {
     if (self._brSinRuta) self._brSinRuta.forEach(function(v, id) { if (v.nx === nx) l.push([id, v.n]); });
     l.forEach(function(x) { self._brSinRuta.delete(x[0]); self._bridgeCheck(x[0], nx, null, x[1]); });
   },
+  // F-139: a quién hay que seguir buscándole camino por eso mismo (su ✓ no lo deja contar como pendiente). La búsqueda del plazo es UNA y puede
+  // no salir (freno de 45 s) o perderse; se repite en el reloj de ble_relay (_periodic), con la espera creciente de discover (45 s a 10 min)
+  _brPorBuscar() {
+    var self = this, s = new Set();
+    if (self._brSinRuta) self._brSinRuta.forEach(function(v) { if (!contactoBorrado(self, v.nx)) s.add(v.nx); });
+    return Array.from(s);
+  },
   _bridgeCheck(msgId, nx, via, n) {
     var self = this, ack = self.ackSystem, rel = self.relay;
     if (self._brSinRuta) self._brSinRuta.delete(msgId);

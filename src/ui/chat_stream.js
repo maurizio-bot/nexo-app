@@ -6,6 +6,7 @@ import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multime
 
 // 17: hasta cuántos trozos de internet (8000 letras c/u) sale un texto en una sola ventana (~200 KB; más largo, por ventanas como siempre)
 var NET_TEXT_WINDOW_MAX = 25;
+var GONE_MS = 15000; // F-112: sin enlace Bluetooth y sin otro camino, cuánto se espera a que vuelva antes de dejar el envío pendiente
 var BT_SILENT_SWITCH_RETRIES = 2; // 3346: ventanas sin un trozo confirmado por un Bluetooth directo antes de pasar a un camino mejor ya listo
 // 3272 (COLA 5, wifidirect.js --broken=fail): el HD de un vídeo (meta.hdFor) tiene su propio tope por Bluetooth (BLE_HD_MAX_CHARS, como en
 // ble_ack.js y ble_ack_files.js). Aquí se comparaba todo contra el tope de un archivo normal: si Wi-Fi Direct fallaba, el HD (3,4 M letras)
@@ -470,7 +471,7 @@ ChatStream.prototype._sendWindow = function() {
             setTimeout(function() { sendNext(idx); }, wait);
             return;
           }
-          if (self._sendFailed(idx, err)) setTimeout(function() { sendNext(idx); }, self._nativeFails > 10 ? 1000 : 200);
+          if (self._sendFailed(idx, err)) setTimeout(function() { sendNext(idx); }, self._failWait());
         });
     }
     sendNext(self.windowStart);
@@ -518,7 +519,9 @@ ChatStream.prototype._sendFailed = function(idx, err) {
   // castigar al teléfono): queda pendiente (⏳) —lo rechazado, al primer «no»; sin Wi-Fi o sin internet, a los 3 intentos— y lo retoma
   // el reenvío de pendientes cuando haya camino (con su propia espera entre vueltas).
   var refused = rejected || (err && (err.code === 'LAN_DOWN' || (err.code === 'NET_DOWN' && /^Sin internet con /.test(String(err.message || ''))))); // i18n-ok: mensaje de error interno
-  if (refused && (rejected || fails >= 3) && !moved) {
+  // F-112: Bluetooth sin enlace y sin otro camino: GONE_MS por si vuelve solo (unos 4 s tras un corte) y queda pendiente; antes, el mismo trozo hasta 120 veces
+  if (!gone || moved) self._goneAt = 0; else if (!self._goneAt || fails === 1) self._goneAt = Date.now();
+  if ((refused && (rejected || fails >= 3) && !moved) || (self._goneAt && Date.now() - self._goneAt >= GONE_MS)) {
     console.log('[ChatStream] ' + self.msgId + ': el camino dice que no (' + String(err.message || err.code).substring(0, 80) + ') y no hay otro: queda pendiente, sin insistir'); // i18n-ok: registro
     self._etapa('camino_no');
     self._giveUpPending();
@@ -531,6 +534,7 @@ ChatStream.prototype._sendFailed = function(idx, err) {
   }
   return true;
 };
+ChatStream.prototype._failWait = function() { return this._goneAt ? (this._nativeFails > 5 ? 2000 : 200) : (this._nativeFails > 10 ? 1000 : 200); }; // hasta probar otra vez el mismo trozo
 // #129 (dueño 01-11): ¿el trozo falló porque la cola nativa está llena (contrapresión), no por el enlace? (delegan en las
 // funciones puras _isBusyErr/_busyBackoffMs, exportadas para la prueba busyback.js)
 ChatStream.prototype._isBusyErr = function(err) { return _isBusyErr(err); };
@@ -888,7 +892,7 @@ ChatStream.prototype._retransmitWindow = function() {
         if (self.aborted) return;
         // #dueño 08-11: respaldo Fénix de fondo sobre un Bluetooth atascado → rendir YA (igual que en _sendWindow).
         if (self._bgShouldYieldBle()) { self._giveUpPending(); return; }
-        if (self._sendFailed(idx, err)) setTimeout(function() { sendNext(idx); }, self._nativeFails > 10 ? 1000 : 200);
+        if (self._sendFailed(idx, err)) setTimeout(function() { sendNext(idx); }, self._failWait());
       });
   }
   sendNext(self.windowStart);

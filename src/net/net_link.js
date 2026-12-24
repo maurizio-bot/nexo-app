@@ -40,6 +40,7 @@ import { fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él
 import { noNetStep, DEFAULT_RELAYS, SPARE_RELAYS, OWN_PUBLIC_BACKUP, OWN_BLOB_PAR, _relaySafe, _nid, _plugin, STATE_FILE, RELAY_BG_PROBE_MS, TICK_MS, _cat, _utf8, _scalar, _day, _reqScalar, _reqTagPub, UP_MS, RELAY_IDLE_PROBE_MS, netEventValid, _unb64, _reqAesKey, TTL_CHUNK, TTL_MSG, TTL_RT, _rnd, _b64, MAX_CONTENT, TTL_HELLO, _event, KIND, HELLO_MS, RELAY_PROBE_ID } from './net_link_shared.js';
 import { e2eIdentityDH, e2eMyPublicKey, e2eSealAnon } from '../vault/e2e_crypto.js';
 import { sha256 } from '@noble/hashes/sha2.js';
+import { aSuBuzon } from './gw_paso.js'; // F-124
 import { hmac } from '@noble/hashes/hmac.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
@@ -874,7 +875,7 @@ export class NetLink {
       b64 = _b64(_cat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(payload))))));
     }
     if (b64.length > MAX_CONTENT - 2000) throw new Error('Fénix: demasiado grande para el buzón');
-    return this._publish(_event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64));
+    return this._publish(aSuBuzon(_event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64)));
   }
   // 3247 (decisión B): la clave pública que conozco de ese NEXO ID, para sellarle lo que va por su buzón. null si no hay ninguna.
   // S8 (seguridad, P-13): SOLO la de un contacto. Antes también la oída de cerca (kx) o la de una solicitud de la bandeja sin aceptar:

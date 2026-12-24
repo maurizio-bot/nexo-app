@@ -17,38 +17,47 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Los avisos cortos se quedan 7 segundos para que te dé tiempo de leerlos; tócalos y se quitan.
 - Con Nexbeat cerrada, quien no es de tus contactos no puede hacer sonar tu teléfono una y otra vez.
 - La conexión por internet se mantiene mejor al salir y volver, y gasta menos.
+- Si el teléfono le corta internet a Nexbeat, tus mensajes entran en cuanto se lo devuelve.
 </es-419>
 <it-IT>
 - Gli avvisi brevi restano 7 secondi, così hai il tempo di leggerli; toccali e spariscono.
 - Con Nexbeat chiusa, chi non è tra i tuoi contatti non può far squillare il telefono di continuo.
 - La connessione a internet resta più stabile quando esci e torni, e consuma meno.
+- Se il telefono toglie internet a Nexbeat, i messaggi arrivano appena lo restituisce.
 </it-IT>
 <en-US>
 - Short notices stay for 7 seconds so you have time to read them; tap one to dismiss it.
 - With Nexbeat closed, people who are not your contacts cannot make your phone ring over and over.
 - The internet connection stays steadier when you leave and come back, and uses less.
+- If your phone cuts Nexbeat off from the internet, messages come in as soon as it is back.
 </en-US>
 <pt-BR>
 - Os avisos curtos ficam 7 segundos para dar tempo de ler; toque para fechar.
 - Com o Nexbeat fechado, quem não é seu contato não pode fazer seu telefone tocar sem parar.
 - A conexão pela internet fica mais estável ao sair e voltar, e gasta menos.
+- Se o telefone cortar a internet do Nexbeat, as mensagens entram assim que ela voltar.
 </pt-BR>
 <fr-FR>
 - Les messages courts restent 7 secondes, le temps de les lire ; touchez-les pour les fermer.
 - Avec Nexbeat fermée, une personne hors de vos contacts ne peut plus faire sonner votre téléphone sans arrêt.
 - La connexion internet reste plus stable quand vous sortez et revenez, et consomme moins.
+- Si le téléphone coupe internet à Nexbeat, vos messages arrivent dès son retour.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
+### APK que sigue a la 3774 (F-112, F-124 y F-139; rev/ec743cf, 24-12-2026)
+- Sin internet y sin ningún contacto cerca, tu mensaje puede salir por el internet de otro Nexbeat cercano aunque no lo conozcas, y por ahí te llega la respuesta. No ve quién eres ni lo que escribes. Por ahora solo textos.
+- Si un teléfono que hacía de puente se va sin entregar tu mensaje, Nexbeat busca otro camino enseguida.
+- Si el Bluetooth se apaga a mitad de un mensaje largo, espera sin insistir en vano y sale solo cuando vuelve.
+
 ### APK 3774 (24-12-2026)
-- Con Nexbeat cerrada, las llamadas y los mensajes que te llegan a través de otro teléfono dicen de quién son, y el bloqueo de contactos también vale para ellos.
+- Con Nexbeat cerrada, las llamadas y los mensajes que te llegan a través de otro teléfono dicen de quién son.
+- El bloqueo de contactos también vale para ellos.
 
 ### APK 3772 (24-12-2026)
 - El bloqueo de contactos es más firme, también con Nexbeat cerrada.
-
-### APK que sigue a la 3767 (F-132, F-94, F-95 y D-23; rev/e276f41, 24-12-2026)
 - Las llamadas y videollamadas que te llegan ocupan toda la pantalla: con el teléfono bloqueado, en otra aplicación o dentro de Nexbeat. Los permisos se piden una sola vez, al abrir.
 - La solicitud que mandas se ve en tu lista: «Esperando que acepte».
 - El botón «+» ya no tapa textos y «atrás» ya no te saca de la bienvenida.

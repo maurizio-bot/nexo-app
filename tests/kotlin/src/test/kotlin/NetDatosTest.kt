@@ -1,5 +1,6 @@
 import com.nexo.ble.NetBg
 import com.nexo.ble.NetBgSaved
+import com.nexo.ble.NetBgVida
 import com.nexo.ble.NetDatos
 import com.nexo.ble.TorRoute
 import org.json.JSONArray
@@ -30,12 +31,22 @@ class NetDatosTest {
         override fun quiere() = usan
         override fun pide(): Boolean { pasos.add("pide"); return puede }
         override fun suelta() { pasos.add("suelta") }
-        override fun responde(): Boolean { miradas++; return hayWifi }
+        override fun responde(): Boolean { miradas++; return activa.isEmpty() || hayWifi }
         override fun cambio(datos: Boolean) { pasos.add(if (datos) "datos" else "wifi") }
         override fun luego(ms: Long, f: () -> Unit) { cola.add(Pair(t + ms, f)) }
         override fun fondo(f: () -> Unit) { f() }
         override fun ahora() = t
-        override fun log(m: String) { }
+        val dicho = CopyOnWriteArrayList<String>()
+        override fun log(m: String) { dicho.add(m) }
+        // F-146: el teléfono de verdad (NetDatosHome.Tel): sin red que usar no se puede comprobar nada y responde() da true
+        var activa = "w1"; val redes = CopyOnWriteArrayList(listOf("w1")); var avisa = true
+        override fun activa() = activa
+        override fun existe(id: String) = id in redes
+        override fun avisaBloqueo() = avisa
+        override fun motivo() = "ahorro de batería sí"
+        override fun uso(ms: Long) { pasos.add(if (d.cortada()) "cortada" else "libre") }
+        fun bloquea() { activa = ""; if (avisa) d.bloqueo(true) }
+        fun abre(id: String = "w1") { activa = id; if (avisa) d.bloqueo(false) }
         fun pasa(ms: Long) { val fin = t + ms; while (true) { val x = cola.filter { it.first <= fin }.minByOrNull { it.first } ?: break; cola.remove(x); t = x.first; x.second() }; t = fin }
     }
     private val nada = object : NetDatos.Salida { override fun conecta(s: Socket, host: String, port: Int, ms: Int) { }; override fun abre(u: URL): HttpURLConnection = throw IllegalStateException() }
@@ -138,6 +149,51 @@ class NetDatosTest {
         m.hayWifi = true; m.pasa(NetDatos.REVISA_MS + 1); assertNull(NetDatos.salida(), "un corte breve: al minuto")
     }
 
+    // ---- F-146 (S24, 24-12): con la app detrás, 31 min sin internet y ni una línea de por qué no se pedían los datos ----
+    @Test fun n14_bloqueadaSeDiceYNoSePidenDatos() {
+        val m = mesa(); m.d.red("w1", "wifi", false, true); m.bloquea()
+        assertTrue(m.d.cortada()); assertEquals(listOf("cortada"), m.pasos.toList()); assertTrue(m.dicho.any { "bloqueada" in it && "ahorro de batería sí" in it }, "se dice por qué: ${m.dicho}")
+        m.d.sospecha("ningún relé abre"); m.d.red("w1", "wifi", false, false); m.pasa(10 * 60_000L); assertEquals(listOf("cortada"), m.pasos.toList(), "bloqueada: los datos tampoco servirían"); assertEquals(1, m.dicho.size, "una vez: ${m.dicho}")
+        m.d.red("w1", "wifi", false, true); m.abre(); assertFalse(m.d.cortada()); assertEquals("libre", m.pasos.last())
+        // se quedó sin internet mientras estaba bloqueada: al abrirse, a datos ya
+        m.bloquea(); m.d.red("w1", "wifi", false, false); m.abre(); assertEquals("pide", m.pasos.last()); m.d.red("w1", "wifi", false, true)
+    }
+    @Test fun n15_bloqueadaSinQueAndroidAvise() {
+        val m = mesa(); m.avisa = false; m.d.red("w1", "wifi", false, true); m.bloquea(); m.d.sospecha("ningún relé abre")
+        assertTrue(m.d.cortada(), "${m.dicho}"); assertTrue(m.dicho.any { "bloqueada" in it }); assertFalse("pide" in m.pasos)
+        m.pasa(5 * 60_000L); assertTrue(m.d.cortada()); m.abre(); m.pasa(NetDatos.REVISA_MS + 1); assertFalse(m.d.cortada(), "sin aviso de vuelta: se mira cada minuto"); assertEquals("libre", m.pasos.last())
+        assertTrue(m.cola.isEmpty(), "abierta: no se sigue mirando")
+    }
+    @Test fun n16_sinNingunaRedAunqueAndroidNoLoDijera() {
+        val m = mesa(); m.d.red("w1", "wifi", false, true); m.activa = ""; m.redes.clear(); m.d.sospecha("ningún relé abre")
+        assertTrue(m.d.cortada(), "${m.dicho}"); assertTrue(m.dicho.any { "ninguna red" in it }, "${m.dicho}"); assertFalse("pide" in m.pasos)
+        m.activa = "c1"; m.redes.add("c1"); m.d.red("c1", "cell", false, true); assertFalse(m.d.cortada(), "red nueva: al momento"); assertEquals("libre", m.pasos.last())
+    }
+    @Test fun n17_hayWifiPeroAndroidNoLoDa_sePidenDatos() {
+        val m = mesa(); m.d.red("w1", "wifi", false, true); m.activa = ""; m.d.sospecha("ningún relé abre")
+        assertEquals(listOf("pide"), m.pasos.toList(), "ni bloqueada ni perdida: a datos"); m.d.movil("m1", nada, true); assertSame(nada, NetDatos.salida())
+        m.d.red("w1", "wifi", false, false); m.activa = "w1"; m.d.red("w1", "wifi", false, true); assertNull(NetDatos.salida())
+    }
+    @Test fun n18_bloqueadaYaEnDatosSueltaLaRadioYAlAbrirseSigueEnDatos() {
+        val m = mesa(); m.d.red("w1", "wifi", false, true); m.hayWifi = false; m.d.sospecha("x"); m.d.movil("m1", nada, true); assertSame(nada, NetDatos.salida())
+        m.bloquea(); assertTrue("suelta" in m.pasos, "bloqueada: la radio no se queda pedida: ${m.pasos}"); val n = m.pasos.size; m.pasa(3 * 3_600_000L); assertEquals(n, m.pasos.size, "y nada más: ${m.pasos}")
+        m.abre(); assertEquals("pide", m.pasos.last(), "se abre: a datos ya, sin esperar"); m.d.movil("m1", nada, true); assertSame(nada, NetDatos.salida())
+        m.hayWifi = true; m.pasa(NetDatos.REVISA_MAX_MS + 1); assertNull(NetDatos.salida(), "y se sigue comprobando el Wi-Fi")
+        // lo mismo cuando es Android quien dice que el Wi-Fi no tiene internet
+        m.d.red("w1", "wifi", false, false); m.d.movil("m1", nada, true); m.bloquea(); assertNull(NetDatos.salida()); m.abre(); assertEquals("pide", m.pasos.last()); m.d.red("w1", "wifi", false, true)
+    }
+    @Test fun n20_elBloqueoLlegaTardeODuranteLaMirada() {
+        // la mirada ve la red vacía antes que el aviso de bloqueo: lo pedido se suelta, y al abrirse no se piden datos por eso
+        val m = mesa(); m.d.red("w1", "wifi", false, true); m.activa = ""; m.d.sospecha("x"); assertEquals("pide", m.pasos.last()); m.d.bloqueo(true); assertTrue("suelta" in m.pasos, "${m.pasos}")
+        m.abre(); assertEquals("libre", m.pasos.last(), "nunca llegó a usar datos: ${m.pasos}")
+        // Android 8 y 9: se abre justo mientras se miraba: no se da por cortada
+        val k = object : Tel() { var veces = 0; override fun activa() = if (veces++ == 0) "" else "w1" }; k.d = NetDatos(k); k.avisa = false; k.d.red("w1", "wifi", false, true)
+        k.d.sospecha("x"); assertFalse(k.d.cortada(), "${k.dicho}")
+        // y una pregunta que falla no deja de repetirse
+        val f = object : Tel() { var rota = false; override fun activa() = if (rota) throw IllegalStateException() else super.activa() }; f.d = NetDatos(f); f.d.red("w1", "wifi", false, true); f.bloquea(); f.rota = true
+        try { f.pasa(NetDatos.REVISA_MS + 1) } catch (e: IllegalStateException) { }; f.rota = false; f.activa = "w1"; f.pasa(NetDatos.REVISA_MS + 1); assertFalse(f.d.cortada(), "se sigue mirando")
+    }
+
     // ---- N7: la escucha nativa de verdad ----
     private class Proc(val p: Process) {
         val lines = CopyOnWriteArrayList<String>()
@@ -200,6 +256,44 @@ class NetDatosTest {
             assertTrue(med("k").size >= 2 && med("k").all { it.getString(3) == "nativo" }, "abiertas: ${med("k")}")
             bg.stop(); assertTrue(med("k").isEmpty() && med("c").count { it.getString(5) == "app" } >= 2, "al volver la app: ${med("c")}")
         } finally { try { bg?.stop() } catch (e: Exception) { }; relay.close(); peer.close(); muertos.forEach { it.close() } }
+    }
+    /** F-146, de punta a punta: la red se bloquea con la escucha abierta (los relés se cortan y no abren) y se abre 22 s después. */
+    @Test fun n19_escuchaConLaRedBloqueadaYLibre() = bloqueada(true)
+    /** El bloqueo no cierra las conexiones: siguen «abiertas» y mudas, también al abrirse. */
+    @Test fun n21_escuchaBloqueadaConLasConexionesMudas() = bloqueada(false)
+    private fun bloqueada(corta: Boolean) {
+        val relay = node("multi", "1"); val peer = node("peer"); var bg: NetBg? = null; var puerta: ServerSocket? = null
+        try {
+            val A = "nxaaaaaaaa"; val B = "nxbbbbbbbb"
+            val bueno = URL(JSONArray(relay.await("URLS ")).getString(0).replace("ws:", "http:")).port
+            val pkA = relay.ask("PK", "PK "); val pkB = peer.await("PK ")
+            // la puerta hace de red del teléfono: bloqueada, corta lo abierto y lo nuevo
+            val abierta = java.util.concurrent.atomic.AtomicBoolean(true); val vivos = CopyOnWriteArrayList<Socket>(); val mudas = CopyOnWriteArrayList<java.util.concurrent.atomic.AtomicBoolean>()
+            val pu = ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")); puerta = pu
+            fun pasa(de: Socket, a: Socket, muda: java.util.concurrent.atomic.AtomicBoolean) = Thread { try { de.getInputStream().copyTo(a.getOutputStream().let { o -> object : java.io.OutputStream() { override fun write(b: Int) { o.write(b) }; override fun write(b: ByteArray, f: Int, n: Int) { if (!muda.get()) { o.write(b, f, n); o.flush() } } } }) } catch (e: Exception) { } finally { try { a.close() } catch (e: Exception) { } } }.apply { isDaemon = true }.start()
+            Thread { try { while (true) { val s = pu.accept(); if (!abierta.get()) { s.close(); continue }; val r = Socket("127.0.0.1", bueno); vivos.add(s); vivos.add(r); val q = java.util.concurrent.atomic.AtomicBoolean(false); mudas.add(q); pasa(s, r, q); pasa(r, s, q) } } catch (e: Exception) { } }.apply { isDaemon = true }.start()
+            val got = CopyOnWriteArrayList<String>(); val logs = CopyOnWriteArrayList<String>()
+            val tel = object : Tel() {
+                override fun uso(ms: Long) { super.uso(ms); bg!!.setNet(if (d.cortada()) "none" else "wifi"); if (!d.cortada()) NetBgVida.trasCorte(bg!!, ms) } // lo que hace NetBgHome.redUso
+                override fun fondo(f: () -> Unit) { Thread(f).start() }
+                override fun ahora() = System.currentTimeMillis()
+            }
+            tel.d = NetDatos(tel)
+            bg = NetBg({ _, _, id, _, _, _ -> got.add(id) }, { logs.add(it) }, onNoInternet = { tel.d.sospecha("ningún relé abre") })
+            val n0 = peer.lines.size
+            peer.send(JSONObject().put("cfg", JSONObject().put("me", B).put("relays", JSONArray(listOf("ws://127.0.0.1:${pu.localPort}"))).put("lastSeen", System.currentTimeMillis() - 3_600_000)
+                .put("contacts", JSONArray().put(JSONObject().put("nx", A).put("name", "Ana").put("pk", pkA)))).toString())
+            val cfg = NetBgSaved.fromApp(JSONObject(peer.await("CFG ", n0))); peer.await("ACK ", n0)
+            NetBgSaved.apply(bg, NetBgSaved.Saved(NetBgSaved.configFrom(NetBgSaved.configJson(cfg))!!, HashMap()))
+            fun manda(id: String) = relay.ask(JSONObject().put("send", JSONObject().put("from", A).put("to", B).put("toPk", pkB).put("ago", 30).put("p", JSONObject().put("type", "chat").put("msgId", id).put("content", "hola").toString())).toString(), "PUBLISHED ")
+            manda("dm1"); tel.d.red("w1", "wifi", false, true); bg.setNet("wifi"); bg.start()
+            assertTrue(waitFor(15000) { "dm1" in got }, "antes del corte: ${logs.joinToString("\n")}")
+            abierta.set(false); tel.bloquea(); if (corta) vivos.forEach { try { it.close() } catch (e: Exception) { } } else mudas.forEach { it.set(true) }; manda("dm2")
+            Thread.sleep(if (corta) 22_000 else 3_000)
+            assertFalse(logs.any { "Wi-Fi sin internet" in it || "se comprueba la red" in it }, "no es el Wi-Fi: ${logs.joinToString("\n")}"); assertFalse("pide" in tel.pasos); assertFalse("dm2" in got)
+            abierta.set(true); tel.abre(); val t0 = System.currentTimeMillis()
+            assertTrue(waitFor(6000) { "dm2" in got }, "en cuanto se abre (${System.currentTimeMillis() - t0} ms): ${logs.joinToString("\n")}")
+        } finally { try { bg?.stop() } catch (e: Exception) { }; relay.close(); peer.close(); try { puerta?.close() } catch (e: Exception) { } }
     }
     @Test fun n7_escuchaConAndroidAvisando() = conEscucha(true)
     @Test fun n7b_escuchaSinQueAndroidAvise() = conEscucha(false)

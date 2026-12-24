@@ -10,6 +10,7 @@ export function ponLetrero(el, ms, fin) {
   if (_puesto && _puesto.parentNode) _puesto.remove();
   _puesto = el;
   el.style.pointerEvents = 'auto';
+  if (!el.style.bottom) el.classList.add('nx-arriba'); // en una llamada, debajo de «Minimizar» (critical.css): 7 s encima no dejaban tocarlo
   el.onclick = function() { el.remove(); };
   (document.body || document.documentElement).appendChild(el);
   setTimeout(function() { if (el.parentNode) { if (fin) fin(); else el.remove(); } }, Math.max(LETRERO_MS, ms || 0));
