@@ -1,1 +1,1 @@
-claude/junta-f132-f94 rev/e276f41 2026-12-24T05:54:16.770Z
+claude/segr10-grupo rev/31bb8c4 2026-12-24T06:06:15.597Z rev/e276f41
