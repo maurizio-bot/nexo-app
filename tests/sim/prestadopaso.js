@@ -121,6 +121,10 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // D9 (inestable en el CI, rev/86a589c: 77 s): la PRIMERA llamada de vuelta a quien acababa de prestar cae de verdad: el nativo la marcó y la soltó sin
   // conectar. Solo entonces vuelve a estar cerca (si no, esa misma llamada acaba conectando y no se prueba nada). Se le llama enseguida, no al minuto
   { const b = ble('A'), rel = b.relay, dev = nat.B.address, sirvio = rel._isReady(dev); radio.block(nat.A, nat.B); await sleep(1500);
+    // Una petición de paso de hace menos de 15 s sobre esa dirección se da por en curso (_connectAnon) y no se vuelve a pedir: con la máquina rápida la de D8
+    // tenía 12,8 s y el nativo no marcaba nada (rev/f2452f7, 24-12: marco=null). Se pone siempre en ese caso y se espera a que venza
+    const enCurso = () => [...rel.transient.values()].find((x) => x.deviceId === dev); { const x = enCurso(); if (x) x.since = Math.max(x.since, Date.now() - 12800); }
+    if (!process.env.D9_SIN_ESPERA) await waitFor(() => { const x = enCurso(); return !x || Date.now() - x.since > 15100; }, 20000);
     const t0 = Date.now(); r.d9_pedida = rel._connectAnon(dev, true);
     const marco = await waitFor(() => b.linkPassMarcado(dev, t0), 15000), solto = marco === null ? null : await waitFor(() => Date.now() - t0 > 15200 && !b.linkPassVivo(dev), 40000);
     r.D9_info = { sirvio, marco, solto, cuenta: [...(rel._passFail || new Map())].map(([k, f]) => [k.slice(-4), f.n, !!f.last]) }; ok('D9_cayo_la_primera', sirvio && marco !== null && solto !== null, r.D9_info); radio.unblock(nat.A, nat.B); await sendText(P.A, 'SECRETO-otravez'); }
