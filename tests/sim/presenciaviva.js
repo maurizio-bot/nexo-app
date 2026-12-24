@@ -1,0 +1,110 @@
+// D-10 (dueño 17-11 y 22-12): «escribiendo…», «en línea» y «última vez» debajo del nombre, recíproco y con interruptor en Ajustes. Dos
+// teléfonos emparejados por Bluetooth (jsdom), con el chat del otro abierto y su caja de texto de verdad.
+//  1 los dos ven «en línea» · 2 A escribe: B lo ve en ≤ 3 s; al llegar el mensaje se quita · 3 A sale de la app: B ve «última vez»
+//  4 B lo apaga en Ajustes: A deja de ver lo de B, B no ve lo de A, y A escribiendo no le manda nada · 5 al encenderlo, vuelve
+//  6 nada de esto se guarda en el chat ni cuenta como no leído · 7 un aviso atrasado no dice «escribiendo» ni «en línea»
+// Contraprueba (NEXOCHAT): FALLO (no hay nada debajo del nombre).
+// Uso: node presenciaviva.js <dir_build>
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
+const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
+
+const buildDir = path.resolve(process.argv[2]);
+const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noL2: true };
+const DIA = 86400000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class DistLoader extends ResourceLoader {
+  constructor(dir) { super(); this.dir = dir; }
+  fetch(url) { const f = path.join(this.dir, decodeURIComponent(new URL(url).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('no existe ' + f)); }
+}
+const logs = [];
+async function boot(name, native) {
+  const vc = new VirtualConsole();
+  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
+  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
+    url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
+    resources: new DistLoader(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; },
+  });
+  const win = dom.window;
+  for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
+  await sleep(800);
+  return { name, native, win };
+}
+const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+async function openChat(p) { click(p.win, p.win.document.querySelector('#main-contacts-list .ble-contact-row')); await sleep(500); }
+async function sendText(p, t) { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p.win, p.win.document.getElementById('send-btn')); await sleep(250); }
+async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(150); } return false; }
+
+
+(async () => {
+  const radio = new Radio();
+  const now = Date.now();
+  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
+  radio.add(nA); radio.add(nB); nA.load(); nB.load();
+  nA.files.set('nexo_display_name.json', JSON.stringify({ name: 'Ana', locked: true }));
+  nB.files.set('nexo_display_name.json', JSON.stringify({ name: 'Beto', locked: true }));
+  const [A, B] = await Promise.all([boot('A', nA), boot('B', nB)]);
+  const r = { build: path.basename(buildDir) };
+
+  // Emparejar por Bluetooth (como en cobro.js)
+  A.win.bleInterface.togglePanel();
+  let add = null;
+  for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !A.win.bleInterface.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
+  if (!add) { console.log('VIVA ' + JSON.stringify({ resultado: 'FAIL', error: 'no empareja' })); process.exit(0); }
+  click(A.win, add); await sleep(2500);
+  A.win.bleInterface.togglePanel();
+  const idA = A.win.bleInterface.localNexoId.toLowerCase();
+  
+
+
+  const D = A.win.document, idB = B.win.bleInterface.localNexoId.toLowerCase();
+  const enB = () => (B.win.vaultLoadContacts() || []).find((c) => String(c.nexoId).toLowerCase() === idA) || {};
+  // el alta por cercanía pide aceptar en B
+  await waitFor(() => { const b = B.win.document.querySelector('.nx-req-ok, [data-act="acc"], .req-ok'); if (b) click(B.win, b); return !!enB().name; }, 20000);
+
+  const sub = (p) => (p.win.document.getElementById('chat-contact-subtitle') || {}).textContent || '';
+  const abre = (p, id) => p.win.bleInterface.openChat(id);
+  const escribe = (p, t) => { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); };
+  const vista = (p, v) => { Object.defineProperty(p.win.document, 'visibilityState', { configurable: true, get: () => v }); p.win.document.dispatchEvent(new p.win.Event('visibilitychange')); };
+  // ---- 1
+  await abre(A, idB); await abre(B, idA);
+  r.los_dos_en_linea = await waitFor(() => sub(A) === 'en línea' && sub(B) === 'en línea', 20000);
+  if (!r.los_dos_en_linea) { r.sub = [sub(A), sub(B)]; }
+  // ---- 2
+  const t0 = Date.now(); escribe(A, 'ho');
+  r.B_ve_escribiendo = await waitFor(() => sub(B) === 'escribiendo…', 3000); r.ms = Date.now() - t0;
+  r.A_no_lo_ve_de_si = sub(A) !== 'escribiendo…';
+  await sendText(A, 'hola');
+  r.se_quita_al_llegar = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => /hola/.test(m.content || '')) && sub(B) === 'en línea', 10000);
+  // ---- 6
+  const deChat = async (p, id) => (await p.win.vaultLoadMessages(id)).filter((m) => /"viva"/.test(m.content || '')).length;
+  r.no_se_guarda = (await deChat(A, idB)) === 0 && (await deChat(B, idA)) === 0;
+  // ---- 3
+  vista(A, 'hidden');
+  r.B_ve_ultima_vez = await waitFor(() => /^última vez: .*\d/.test(sub(B)), 8000);
+  // ---- 7
+  B.win.NEXO_vivaLlega(idA, { act: 'viva', e: 1, ts: Date.now() - 120000 });
+  r.atrasado_no = /^última vez/.test(sub(B));
+  vista(A, 'visible');
+  r.A_vuelve = await waitFor(() => sub(B) === 'en línea', 8000);
+  // ---- 4: por el interruptor de Ajustes
+  B.win.dispatchEvent(new B.win.CustomEvent('nexo:ui:settings', {})); await sleep(300);
+  let box = B.win.document.getElementById('nexo-presencia');
+  r.hay_interruptor = !!box && box.checked === true;
+  if (box) { box.checked = false; box.dispatchEvent(new B.win.Event('change', { bubbles: true })); }
+  r.apagado_A_no_ve = await waitFor(() => sub(A) === '', 8000);
+  r.apagado_B_no_ve = sub(B) === '';
+  const antes = A.win.NEXO_vivaMandados(); escribe(A, 'otra cosa'); await sleep(2500);
+  r.apagado_no_sale = sub(B) === '' && A.win.NEXO_vivaMandados() === antes;
+  // ---- 5
+  if (box) { box.checked = true; box.dispatchEvent(new B.win.Event('change', { bubbles: true })); }
+  r.vuelve_al_encender = await waitFor(() => sub(A) === 'en línea' && sub(B) === 'en línea', 15000);
+  const malos = Object.keys(r).filter((k) => r[k] === false);
+  r.resultado = malos.length ? 'FALLO' : 'OK'; if (malos.length) r.malos = malos;
+  console.log('VIVA ' + JSON.stringify(r));
+  fs.writeFileSync(path.join(__dirname, 'last_logs_presenciaviva.txt'), logs.join('\n'));
+  process.exit(malos.length ? 1 : 0);
+})().catch((e) => { console.log('VIVA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });
