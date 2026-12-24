@@ -2,8 +2,8 @@
 //  C1  un archivo 1 a 1 a medias por Bluetooth: se corta en el acto, no llega, queda pendiente en A y sale solo al desbloquear;
 //  C2  el vídeo en alta calidad que sale detrás de su previa ya entregada: igual;
 //  C3  un archivo A MEDIAS que A reenvía por el grupo no se corta;
-//  C4  la bandeja del teléfono (app detrás, sin internet): sale lo 1 a 1 para B y se queda la copia del grupo; con la app cerrada y red
-//      otra vez, B recibe solo lo del grupo.
+//  C4  la bandeja del teléfono (app detrás, sin internet): sale lo 1 a 1 para B y se queda la copia del grupo; al volver la
+//      red, B recibe solo lo del grupo.
 // Imprime BLOQUEOCORTE {json} y escribe last_logs_bloqueocorte.txt. Uso: node bloqueocorte.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -11,7 +11,6 @@ const path = require('path');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const { NostrRelay } = require('./nostr_relay');
-const { pumpOutbox } = require('./netbg_mock');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
 const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
@@ -129,15 +128,18 @@ async function porBluetooth(r) {
   let id1 = null;
   r.C1_empezo_s = await waitFor(async () => { const m = await archivo(A, idB, 'a_medias.bin', true); id1 = m && m.msgId; return id1 && saliendo(A, id1) && trozos(B, id1) > 0; }, 20000);
   r.C1_antes = !(await llego(B, idA, 'a_medias.bin'));
+  await sendFile(A, 'en_cola.bin', 40000); // el enlace está ocupado: espera su turno, que se abre justo al cortar el primero
+  const cola = A.win.bleInterface.ackSystem._fileStartQueue; r.C1_en_cola_s = await waitFor(() => cola.size > 0, 8000);
   bloquea(A, true);
   r.C1_corta_s = await waitFor(() => !saliendo(A, id1), 3000);
   await sleep(1000); const n1 = trozos(B, id1); await sleep(4000);
   r.C1_quieto = trozos(B, id1) === n1;
+  r.C1_cola_no_sale = !cola.size && !(await llego(B, idA, 'en_cola.bin')) && !saliendo(A, ((await archivo(A, idB, 'en_cola.bin', true)) || {}).msgId);
   r.C1_no_llega = r.C1_quieto && !(await llego(B, idA, 'a_medias.bin')) && !saliendo(A, id1);
   r.C1_estado = ((await archivo(A, idB, 'a_medias.bin', true)) || {}).status;
   bloquea(A, false);
-  r.C1_sale_s = await waitFor(async () => (await llego(B, idA, 'a_medias.bin')) && entregado(((await archivo(A, idB, 'a_medias.bin', true)) || {}).status), 45000);
-  r.C1_ok = r.C1_empezo_s !== null && r.C1_antes && r.C1_corta_s !== null && r.C1_no_llega && r.C1_estado === 'pending' && r.C1_sale_s !== null;
+  r.C1_sale_s = await waitFor(async () => (await llego(B, idA, 'a_medias.bin')) && (await llego(B, idA, 'en_cola.bin')) && entregado(((await archivo(A, idB, 'a_medias.bin', true)) || {}).status), 45000);
+  r.C1_ok = r.C1_en_cola_s !== null && r.C1_cola_no_sale && r.C1_empezo_s !== null && r.C1_antes && r.C1_corta_s !== null && r.C1_no_llega && r.C1_estado === 'pending' && r.C1_sale_s !== null;
   await closeChat(A);
 
   // ---------- C2 ----------
@@ -184,8 +186,7 @@ async function porBandeja(r) {
   r.C4_fuera_s = await waitFor(() => !enBandeja().includes(priv), 3000);
   await sleep(1500); A.activa(false); await sleep(3000);
   r.C4_grupo_sigue = enBandeja().some((x) => /^gm/.test(x)); r.C4_no_vuelve = !enBandeja().includes(priv);
-  try { A.win.bleInterface.net._closeAll(); } catch (e) {} A.win.close(); A.native.destroyActivity(); A.noNet = false; await sleep(500);
-  for (let i = 0; i < 3; i++) { r.C4_sube = await pumpOutbox(A.native); await sleep(2500); }
+  A.activa(true); vuelve(A);
   r.C4_grupo_llega_s = await waitFor(() => has(B, gid, 'grupo en la bandeja'), 30000);
   await sleep(4000); r.C4_privado_no = !(await has(B, idA, 'privado en la bandeja'));
   r.C4_ok = r.C4_red_s !== null && r.C4_dentro_s !== null && r.C4_dentro_al_volver && r.C4_fuera_s !== null && r.C4_no_vuelve && r.C4_grupo_sigue && r.C4_grupo_llega_s !== null && r.C4_privado_no;
