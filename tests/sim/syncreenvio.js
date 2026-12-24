@@ -58,6 +58,18 @@ const logs = [];
   shift = 61000 + 121000; const v5 = await run();
   r.s5_a_los_dos_min = v5.length === 1;
   win.Date.now = realNow;
+  // F-1: la espera entre reenvíos es para lo que SÍ salió. Lo que no salió (sin enlace, sin acuse…) o ni se intentó (pasaba del tope de archivos por
+  // vuelta) sale en la comparación siguiente; lo que ya está en su buzón de internet sí salió
+  const otro = async (m, falla, S2) => { out = []; AS.sendWithRetry = (d, txt, mid) => { out.push(mid); return falla ? Promise.reject(falla) : Promise.resolve(); }; AS._syncApply(dev, peer, S2 || { items: [m] }, [day], theirs); await sleep(50); return out.slice(); };
+  const c = mk('msg' + (t0 + 2000) + 'ccccccc', t0 + 2000), d = mk('msg' + (t0 + 3000) + 'ddddddd', t0 + 3000);
+  await otro(c, new Error('ACK timeout')); const w1 = await otro(c); const w2 = await otro(c);
+  r.s10_no_salio_no_espera = w1.length === 1 && w2.length === 0;
+  await otro(d, Object.assign(new Error('En el buzón'), { code: 'IN_MAILBOX' })); r.s11_en_su_buzon_espera = (await otro(d)).length === 0;
+  const fotos = Array.from({ length: 12 }, (x, i) => { const f = mk('msg' + (t0 + 4000 + i) + 'ffffff' + i.toString(36), t0 + 4000 + i); f.m.attachmentType = 'image'; f.m.attachmentPayload = 'big'; return f; });
+  const oAtt = AS._syncSendAtt; let at = []; AS._syncSendAtt = (dv, nx, m) => { at.push(m.msgId); return Promise.resolve(true); };
+  await otro(null, null, { items: fotos }); await sleep(200); const f1 = at.slice(); at = []; await otro(null, null, { items: fotos }); await sleep(200);
+  r.fotos = [f1.length, at.length]; r.s12_lo_que_pasa_del_tope_sale_despues = f1.length === 10 && at.length === 2 && at.every((id) => f1.indexOf(id) < 0);
+  AS._syncSendAtt = oAtt;
   // (3) F-80b (regla 1, dueño 23-12: antes, cada 15 s con el chat abierto): UNA comparación por apertura, y ninguna más aunque el chat siga abierto
   let ss = 0;
   AS.sendSessionSync = function () { ss++; };
@@ -79,7 +91,7 @@ const logs = [];
   await sleep(16000);
   r.s9_al_soltar_sale = ss === 1;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = Object.keys(r).filter((k) => /^s\d_/.test(k)).every((k) => r[k] === true) && r.errores.length === 0;
+  const ok = Object.keys(r).filter((k) => /^s\d+_/.test(k)).every((k) => r[k] === true) && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SYNCREENVIO ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
