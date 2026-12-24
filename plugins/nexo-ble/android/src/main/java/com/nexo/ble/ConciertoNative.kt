@@ -96,9 +96,10 @@ object ConciertoNative {
     /** La app me da sus modos (JSON de concierto.ccNativeModes). */
     fun setModes(c: Context, json: String) {
         init(c)
-        val has = synchronized(core) { leidos = true; core.setModes(json); aplica(true) }
+        val has = synchronized(core) { core.setModes(json); leidos = true; aplica(true) }
         try { if (has) store(ctx!!).write(FILE, json) else store(ctx!!).delete(FILE) } catch (e: Throwable) {}
         if (!has) { stopGps("sin modos"); BleService.ccSetFast(false) }
+        primero.cuando("init") { } // lo que esperaba (si no se pudo leer), ahora
     }
 
     /** La marca de «te busco» (de un camino nativo o reenviada por la app). */
