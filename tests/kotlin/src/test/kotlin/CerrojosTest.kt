@@ -17,6 +17,7 @@ class CerrojosTest {
 
     // ===== (1) y (6): el modo del Bluetooth (BlePerfil) se pregunta con otros cerrojos puestos =====
     private val enlace = object : OutboxBle.Link { override fun ready(mac: String) = true; override fun send(mac: String, json: String) = true; override fun log(msg: String) {} }
+    private fun item(id: String) = NetOutbox.Item(id, "nxaaaaaaaa", """{"v":1,"type":"chat","from":"nxbbbbbbbb","msgId":"$id","payload":{"text":"e2:cifrado"},"ss":1,"dn":"nxaaaaaaaa"}""", 1_000L)
     @BeforeTest fun limpio() = BlePerfil.reinicia()
     @AfterTest fun fin() = BlePerfil.reinicia()
 
@@ -33,9 +34,9 @@ class CerrojosTest {
     @Test fun elRetoPendienteSigueSubiendoElModo() {
         var t = 1_000_000L; val clave = ByteArray(32) { 7 }; val a = "nxaaaaaaaa"
         fun conReto(): OutboxBle {
-            BlePerfil.reinicia(); val bg = NetBg({ _, _, _, _, _, _ -> }); bg.outboxSet(listOf(NetOutbox.Item("m1", a, "p", t)), "", "")
+            BlePerfil.reinicia(); val bg = NetBg({ _, _, _, _, _, _ -> }); bg.outboxSet(listOf(item("msg_1")), "", "")
             val ob = OutboxBle({ "nxbbbbbbbb" }, { bg }, { if (it == a) clave else null }, enlace) { t }
-            ob.claim("aa", a); ob.heard("aa", """{"v":1,"type":"lp","id":"0000a001","fr":"$a"}"""); bg.outboxDrop("m1")
+            ob.claim("aa", a); ob.heard("aa", """{"v":1,"type":"lp","id":"0000a001","fr":"$a"}"""); assertEquals(1, bg.outbox.size()); bg.outboxDrop("msg_1")
             assertFalse(ob.pending()); return ob
         }
         conReto(); assertTrue(BlePerfil.hayActividad(), "con un reto en el aire, modo alto")
@@ -46,7 +47,7 @@ class CerrojosTest {
     @Test fun laListaNuevaDeLaAppSubeElModo_sinElCerrojoDeLaBandeja() {
         val bg = NetBg({ _, _, _, _, _, _ -> }); val con = LinkedBlockingQueue<Boolean>()
         BlePerfil.alCambiar { con.add(Thread.holdsLock(bg.outbox)) }
-        bg.outboxSet(listOf(NetOutbox.Item("m1", "nxaaaaaaaa", "p", 1_000L)), "", ""); assertEquals(false, con.poll(5, TimeUnit.SECONDS), "sube ya, y sin el cerrojo de la bandeja puesto")
+        bg.outboxSet(listOf(item("msg_1")), "", ""); assertEquals(false, con.poll(5, TimeUnit.SECONDS), "sube ya, y sin el cerrojo de la bandeja puesto")
     }
 
     // ===== (2): cerrar la conexión a un relé =====
