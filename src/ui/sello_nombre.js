@@ -6,7 +6,7 @@
 import { _normId, _getBLEContacts } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 
-function campos(id, de, para, nombre) { return ['nom', id, _normId(de), _normId(para), nombre].join('|'); }
+function campos(id, autor, destino, nombre) { return ['nom', id, _normId(autor), _normId(destino), nombre].join('|'); }
 
 // '' = no se puede. Siempre que se puede, también si ya me tenía: puede haber vuelto a una copia de antes
 export function nfPone(id, de, para, nombre) {
