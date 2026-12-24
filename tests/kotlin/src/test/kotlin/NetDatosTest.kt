@@ -123,7 +123,8 @@ class NetDatosTest {
     }
     @Test fun e3_laSenalQueSeMueveEmpiezaDeCero() {
         val m = mesa(); m.dbm = -63; entra(m); m.pasa(14_000); m.dbm = -74; m.pasa(16_500); assertSame(m.celular, NetDatos.salida(), "se aleja")
-        m.dbm = -78; m.pasa(14_000); assertNull(NetDatos.salida(), "tres dentro de 6 dB: -74, -74, -78")
+        m.dbm = -78; m.pasa(14_000); assertSame(m.celular, NetDatos.salida(), "la tercera toca a los 45 s, van 44,5")
+        m.pasa(1_000); assertNull(NetDatos.salida(), "tres dentro de 6 dB: -74, -74, -78")
     }
     @Test fun e4_flojoPeroEstableSiCambia() { val m = mesa(); m.dbm = -84; entra(m); m.pasa(30_001); assertNull(NetDatos.salida()) }
     @Test fun e5_sinInternetNoSeCambiaNiSeLee() {
