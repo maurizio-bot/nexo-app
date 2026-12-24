@@ -178,6 +178,7 @@ ChatStream.prototype._shouldDeferTinyMtu = function() {
 };
 // 2A (23-11): antes de mandar el primer trozo se calcula el sello de pareja (milisegundos); un reenvío de puente (fwd) o un envío
 // por Jump con remitente oculto no lo lleva (no es suyo).
+function _nomTrozo(m) { return (m.f || 'NEXO').substring(0, 12); }
 ChatStream.prototype.start = function() {
   var self = this, ble = self.ble, m = self.meta || {};
   if (m.sealedFrom && m.dst && !m.fwd && self._so === undefined && ble && typeof ble._selloOculto === 'function') { // sin nombre a la vista: su sello (sello_oculto.js)
@@ -187,8 +188,8 @@ ChatStream.prototype.start = function() {
   if (self._sl !== undefined || m.fwd || m.dst || m.sealedFrom || !ble || typeof ble._ponSellos !== 'function') return self._start0();
   var to = _nxOf(m.to) || (typeof ble._destNx === 'function' ? ble._destNx(self.deviceId) : '');
   self._mk = self._marcas(); // las mismas en cada intento: van dentro del sello
-  var o = Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId, a: self.att, tp: m.type }, self._mk);
-  return ble._ponSellos(o, self.msgId, to, self.content).then(function() { self._sl = o.sl || ''; self._s2 = o.s2 || ''; self._s3 = o.s3 || ''; }, function() { self._sl = ''; }).then(function() { return self._start0(); });
+  var o = Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId, a: self.att, tp: m.type, f: _nomTrozo(m) }, self._mk);
+  return ble._ponSellos(o, self.msgId, to, self.content).then(function() { self._sl = o.sl || ''; self._s2 = o.s2 || ''; self._s3 = o.s3 || ''; self._nf = o.nf || ''; }, function() { self._sl = ''; }).then(function() { return self._start0(); });
 };
 // Lo que el nativo del otro lee del primer trozo para su aviso con la app cerrada (BgInbox.kt)
 ChatStream.prototype._marcas = function() {
@@ -585,7 +586,7 @@ ChatStream.prototype._buildChunk = function(idx) {
     a: this.att
   };
   if (isFirst) {
-    obj.f = (this.meta.f || 'NEXO').substring(0, 12);
+    obj.f = _nomTrozo(this.meta); if (this._nf) obj.nf = this._nf;
     obj.fr = this.meta.fr || 'unknown';
     obj.ts = this.meta.ts || Date.now();
     if (typeof this.meta.seq === 'number') obj.seq = this.meta.seq;

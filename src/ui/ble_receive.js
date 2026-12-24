@@ -3,6 +3,7 @@ import { rxApunta, rxTrasGuardar, rxMarca, rxTandaCaja, rxTandaFin, rxTandaEsper
 import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
+import { nfVale } from './sello_nombre.js';
 import { e2eOpenAnon } from '../vault/e2e_crypto.js';
 import { diagNotePeerBuild } from './diag_state.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOuterAd } from '../vault/e2e_proto.js';
@@ -302,7 +303,7 @@ export const BLE_RECEIVE_METHODS = {
         if (p.nt && v === 'ok') self._noteNetPeer(sender);  // v6.13.0: idem, internet por relés
         // Del sobre se queda solo lo que hace falta; el contenido (adjuntos incluidos) es el de dentro del cifrado y el id, el suyo.
         // `e2e` es para quien lo lea después; la marca que vale es out.e2eOk, que no viaja por el aire
-        p = { v: 1, type: 'chat', from: p.from, to: p.to, hp: p.hp, ts: p.ts, seq: p.seq, msgId: p.msgId, payload: { text: r.text, e2e: true, senderNexoId: p.payload.senderNexoId, senderName: p.payload.senderName } };
+        p = { v: 1, type: 'chat', from: p.from, to: p.to, hp: p.hp, ts: p.ts, seq: p.seq, msgId: p.msgId, payload: { text: r.text, e2e: true, senderNexoId: p.payload.senderNexoId, senderName: p.payload.senderName }, nf: p.nf };
         // Auditoría 23-11 (G-F1): el mensaje es de quien lo cifró (la clave comprobada arriba es la de `sender`), no de quien diga
         // `payload.senderNexoId`: un contacto con su propia sesión ponía ahí el NEXO ID de OTRO y el mensaje se guardaba en el chat
         // de ese otro, a su nombre (y en grupos saltaba «solo admins escriben» y editaba/eliminaba lo ajeno). Se descarta.
@@ -391,7 +392,7 @@ export const BLE_RECEIVE_METHODS = {
         } catch (kickErr) {}
         var source = data.source || 'unknown';
         if (source !== 'gatt_server' && source !== 'gatt_client' && source !== 'broadcast') source = 'gatt_client';
-        var messageId = null, senderName = null, senderUUID = null;
+        var messageId = null, senderName = null, senderUUID = null, nomSello = '';
         var content = data.content || data.data || data.message || '';
         var trimmedContent = (content || '').trim();
         var isProtocol = false;
@@ -450,7 +451,7 @@ export const BLE_RECEIVE_METHODS = {
 
             if (json.v === 1 && json.type === 'chat' && json.payload) {
               if (typeof json.payload.text === 'string') content = json.payload.text;
-              if (json.payload.senderName) senderName = json.payload.senderName;
+              if (json.payload.senderName) { senderName = json.payload.senderName; nomSello = json.nf; }
               if (json.payload.senderNexoId) senderUUID = json.payload.senderNexoId;
               if (!messageId && json.msgId) messageId = json.msgId;
             } else {
@@ -533,6 +534,7 @@ export const BLE_RECEIVE_METHODS = {
         };
         if (!isControl && ajeno && !(sinLista && pideGrupos(content))) {
           var snx = _normId(senderUUID);
+          var pide = function() { nfVale(nomSello, data.e2eSenderKey, messageId, snx, self.localNexoId, senderName).then(function(n) { self._msgRequest(snx, n, data.e2eSenderKey, function() { self._handlePayload(data); }, messageId || null, data.viaRelay ? null : deviceId); }); }; // su nombre, solo si lo selló él
           if (sinLista && data.e2eSenderKey && String(content).indexOf('"nexo_act"') >= 0) { // un aviso 1 a 1: si es de un miembro, no abre una solicitud (soloAviso)
             if (self.groups.ready) rxTandaEspera(self, self.groups.ready.then(function() { return true; }));
             self.groups.whenLoaded(claveEspera(senderUUID, messageId, data.e2eSenderKey), otraVez);
@@ -541,7 +543,7 @@ export const BLE_RECEIVE_METHODS = {
           // F-84: de un miembro de un grupo mío, para ese grupo y con SU clave: sigue al grupo (no es una solicitud ni entra en la libreta)
           var adm = messageId && !(ctrl && ctrl.payload && ctrl.payload.attachment) && self.groups && typeof self.groups.admite === 'function' ? self.groups.admite(snx, content, data.e2eOk === true ? data.e2eSenderKey : '', !!(data.grpSobre && data.source === 'net')) : false;
           if (adm && typeof adm.then === 'function') {
-            adm.then(function(si) { if (si) self._handlePayload(data); else if (self.groups.soloAviso(snx, content)) return; else if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId, data.viaRelay ? null : deviceId); });
+            adm.then(function(si) { if (si) self._handlePayload(data); else if (self.groups.soloAviso(snx, content)) return; else if (typeof self._msgRequest === 'function') pide(); });
             return;
           }
           if (adm !== true) {
@@ -549,7 +551,7 @@ export const BLE_RECEIVE_METHODS = {
           // Prueba destructiva 3247 (decisión A del dueño): CIFRADO y SIN id también va a Solicitudes. Antes exigía id y lo que no lo traía
           // seguía al auto-agregado de abajo (contacto nuevo con el nombre que él quisiera, saltándose la bandeja). Nunca se agrega solo.
           if (self.groups && typeof self.groups.soloAviso === 'function' && self.groups.soloAviso(snx, content)) return; // F-84
-          if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId || null, data.viaRelay ? null : deviceId);
+          if (typeof self._msgRequest === 'function') pide();
           return;
           }
         }

@@ -208,7 +208,7 @@ export const ackIncoming = {
       buf = {
         chunks: new Map(), total: total, t0: Date.now(), // 3081: t0 = llegó el primer trozo (velocidad de recepción)
         meta: {
-          f: msg.f || 'NEXO',
+          f: msg.f || 'NEXO', nf: msg.nf,
           fr: resolvedFrom,
           senderNexoId: resolvedFrom,
           fromNexoId: resolvedFrom,
