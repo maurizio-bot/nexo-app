@@ -42,7 +42,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### Siguiente a la 3750 (rev/7c0dd83; su número, al publicarse)
+### Siguiente a la 3754 (rev/2c9d3d9; su número, al publicarse)
+- En la lista de chats, cuando lo último es un contacto compartido dice «👤 Contacto». Antes se veía una línea de código.
+
+### APK 3754 (23-12-2026)
 - Si el servicio que avisa a un teléfono dormido falla un rato, tus mensajes vuelven a intentarlo a los pocos minutos de que se recupere, no horas después.
 - Con el teléfono dormido, Nexbeat revisa de vez en cuando que su conexión siga viva y la rehace si se quedó muda.
 
