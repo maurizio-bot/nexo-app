@@ -1,1 +1,1 @@
-claude/a-juntas rev/9d8e1cf 2026-12-24T08:23:54.255Z
+claude/junta-f112-f124-b rev/ec743cf 2026-12-24T09:10:52.028Z
