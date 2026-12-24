@@ -156,8 +156,9 @@ export function videoGroupChatOf(from, wid) {
   var gids = Object.keys(gs.list).map(function(k) { return gs.list[k]; }).filter(function(g) { return !g.left && g.members.indexOf(nx) >= 0; }).map(function(g) { return g.id; });
   return gids.reduce(function(p, gid) {
     return p.then(function(found) {
-      if (found) return found;
-      return vaultLoadMessages(gid).then(function(ms) { return idxDe(ms || [], wid, nx) >= 0 ? gid : null; });
+      if (found && found.suyo) return found;
+      // F-84d: primero el grupo donde ese mensaje es suyo (otro pudo poner el mismo id en otro grupo nuestro)
+      return vaultLoadMessages(gid).then(function(ms) { var m = (ms || [])[idxDe(ms || [], wid, nx)]; return m && _nid(m.senderNexoId) === nx ? { gid: gid, suyo: true } : found || (m ? { gid: gid } : null); });
     });
-  }, Promise.resolve(null));
+  }, Promise.resolve(null)).then(function(f) { return f ? f.gid : null; });
 }
