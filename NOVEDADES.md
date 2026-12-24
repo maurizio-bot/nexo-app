@@ -14,43 +14,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al mandar un archivo, si el Wi-Fi hace falta y no se puede usar, el chat te dice por qué: enciéndelo o pídeselo a tu contacto con un toque, y sale solo.
-- Las videollamadas por internet gastan menos datos.
-- Los avisos cortos se quedan 7 segundos; tócalos y se quitan.
-- Con Nexbeat cerrada, quien no es de tus contactos no puede hacer sonar tu teléfono una y otra vez.
-- La conexión por internet se mantiene mejor y gasta menos.
+- Si al abrir algo no contesta, Nexbeat ya no se queda para siempre en la pantalla negra con el pulpo: te lo dice y, en cuanto puede, abre sola.
 </es-419>
 <it-IT>
-- Quando invii un file, se serve il Wi-Fi e non si può usare, la chat ti dice perché: accendilo o chiedilo al tuo contatto con un tocco, e parte da solo.
-- Le videochiamate via internet consumano meno dati.
-- Gli avvisi brevi restano 7 secondi; toccali e spariscono.
-- Con Nexbeat chiusa, chi non è tra i tuoi contatti non può far squillare il telefono di continuo.
-- La connessione a internet è più stabile e consuma meno.
+- Se all'apertura qualcosa non risponde, Nexbeat non resta più per sempre sulla schermata nera con il polpo: te lo dice e, appena può, si apre da sola.
 </it-IT>
 <en-US>
-- When a file needs Wi-Fi and it can't be used, the chat tells you why: turn it on or ask your contact with one tap, and it goes out by itself.
-- Video calls over the internet use less data.
-- Short notices stay for 7 seconds; tap one to dismiss it.
-- With Nexbeat closed, people who are not your contacts can't make your phone ring over and over.
-- The internet connection is steadier and uses less.
+- If something doesn't respond while opening, Nexbeat no longer stays forever on the black screen with the octopus: it tells you and opens by itself as soon as it can.
 </en-US>
 <pt-BR>
-- Ao enviar um arquivo, se o Wi-Fi for necessário e não puder ser usado, o chat diz por quê: ligue ou peça ao seu contato com um toque, e ele sai sozinho.
-- As videochamadas pela internet gastam menos dados.
-- Os avisos curtos ficam 7 segundos; toque para fechar.
-- Com o Nexbeat fechado, quem não é seu contato não pode fazer seu telefone tocar sem parar.
-- A conexão pela internet fica mais estável e gasta menos.
+- Se algo não responder ao abrir, o Nexbeat não fica mais para sempre na tela preta com o polvo: avisa e, assim que puder, abre sozinho.
 </pt-BR>
 <fr-FR>
-- Si un fichier a besoin du Wi-Fi et qu'il est inutilisable, le chat te dit pourquoi : allume-le ou demande-le à ton contact d'un geste, et il part tout seul.
-- Les appels vidéo par internet consomment moins de données.
-- Les messages courts restent 7 secondes ; touche-les pour les fermer.
-- Avec Nexbeat fermée, une personne hors de tes contacts ne peut plus faire sonner ton téléphone sans arrêt.
-- La connexion internet est plus stable et consomme moins.
+- Si quelque chose ne répond pas à l'ouverture, Nexbeat ne reste plus indéfiniment sur l'écran noir avec le poulpe : il te le dit et s'ouvre tout seul dès que possible.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3783 (F-140, F-141 y F-142; 24-12-2026)
+- Al mandar un archivo, si el Wi-Fi hace falta y no se puede usar, el chat te dice por qué: enciéndelo o pídeselo a tu contacto con un toque, y sale solo.
+- Las videollamadas por internet gastan menos datos.
+
+### APK 3781 (24-12-2026)
+- Los avisos cortos se quedan 7 segundos para que te dé tiempo de leerlos; tócalos y se quitan.
+- Con Nexbeat cerrada, quien no es de tus contactos no puede hacer sonar tu teléfono una y otra vez.
+- La conexión por internet se mantiene mejor al salir y volver, y gasta menos.
+- Si el teléfono le corta internet a Nexbeat, tus mensajes entran en cuanto se lo devuelve.
 
 ### APK 3778 (24-12-2026)
 - Sin internet y sin ningún contacto cerca, tu mensaje puede salir por el internet de otro Nexbeat cercano aunque no lo conozcas, y por ahí te llega la respuesta. Lo que escribes va cifrado. Por ahora solo textos.
