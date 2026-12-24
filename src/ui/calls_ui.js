@@ -23,6 +23,7 @@ import { isBlocked } from './bloqueo.js'; import { sinMi } from './sin_mi.js';
 import { openCallReply, closeCallReply } from './call_reply.js';
 import { registerCallBar, minimizeCall, canMinimize, callInfo } from './call_bar.js';
 import { initCallPip, miniOpen } from './call_pip.js';
+import { installCallFull } from './call_full.js';
 import { bindCallGestures, peerTransform, zoomReset } from './call_gestos.js';
 import { mergeCheck, mergeCalls } from './call_merge.js';
 import { bridgeOf } from './call_bridge.js';
@@ -950,6 +951,7 @@ function _onCountChange() {
 
 export function installCallsUi() {
   _installButton();
+  installCallFull(function() { _callNotif = false; if (!_ring) _startIncomingTone(); }); // F-132
   // 3155: la llamada 1-a-1 minimizada (barra arriba, call_bar.js)
   registerCallBar('1', {
     el: function() { return document.getElementById('nexo-call-screen'); },
