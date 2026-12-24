@@ -14,35 +14,76 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En los chats de dos, cuando te escriben, un pulpito teclea junto al nombre. Debajo ves «en línea» o la última vez.
-- Se apaga en Ajustes, y entonces no lo ve ninguno de los dos.
-- Desliza el dedo desde el borde izquierdo para regresar, ahora en casi todas las pantallas.
+- Captura larga: en la información del chat, o al marcar dos o más mensajes, elige el primero y el último. Todo lo de en medio sale en una sola imagen para guardar o compartir.
 </es-419>
 <it-IT>
-- Nelle chat a due, quando ti scrivono, un polipetto digita accanto al nome. Sotto vedi «è online» o l'ultima volta.
-- Si spegne in Impostazioni, e allora non lo vede nessuno dei due.
-- Scorri il dito dal bordo sinistro per tornare indietro, ora in quasi tutte le schermate.
+- Screenshot lungo: nelle informazioni della chat, o selezionando due o più messaggi, scegli il primo e l’ultimo. Tutto quello in mezzo esce in un’unica immagine da salvare o condividere.
 </it-IT>
 <en-US>
-- In one-to-one chats, a little octopus types next to the name while someone writes to you. Below it you see “online” or last seen.
-- Turn it off in Settings and neither of you sees it.
-- Swipe from the left edge to go back, now on almost every screen.
+- Long screenshot: from the chat’s info, or by selecting two or more messages, pick the first and the last. Everything in between comes out as a single image to save or share.
 </en-US>
 <pt-BR>
-- Nas conversas a dois, quando escrevem para você, um polvinho digita ao lado do nome. Embaixo você vê «on-line» ou a última vez.
-- Desligue em Ajustes e nenhum dos dois vê.
-- Deslize o dedo a partir da borda esquerda para voltar, agora em quase todas as telas.
+- Captura longa: nas informações da conversa, ou ao marcar duas ou mais mensagens, escolha a primeira e a última. Tudo o que está no meio sai em uma única imagem para salvar ou compartilhar.
 </pt-BR>
 <fr-FR>
-- Dans les chats à deux, un petit poulpe tape à côté du nom quand on vous écrit. Dessous, « en ligne » ou la dernière fois.
-- Désactivez-le dans Réglages : aucun des deux ne le voit.
-- Glissez le doigt depuis le bord gauche pour revenir en arrière, désormais sur presque tous les écrans.
+- Capture longue : dans les infos de la discussion, ou en sélectionnant deux messages ou plus, choisissez le premier et le dernier. Tout ce qui est entre les deux sort en une seule image à enregistrer ou à partager.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK 3818 (24-12-2026)
+### APK de junta-b15 (24-12-2026)
+
+<es-419>
+- Sin internet, tus mensajes pueden pasar por un teléfono cercano. Si esa conexión se corta, ahora se vuelve a pedir más rápido.
+</es-419>
+<it-IT>
+- Senza internet, i tuoi messaggi possono passare da un telefono vicino. Se quella connessione cade, ora viene richiesta di nuovo più in fretta.
+</it-IT>
+<en-US>
+- Without internet, your messages can travel through a nearby phone. If that connection drops, it's now requested again faster.
+</en-US>
+<pt-BR>
+- Sem internet, suas mensagens podem passar por um celular próximo. Se essa conexão cair, agora ela é pedida de novo mais rápido.
+</pt-BR>
+<fr-FR>
+- Sans internet, vos messages peuvent passer par un téléphone proche. Si cette connexion se coupe, elle est maintenant redemandée plus vite.
+</fr-FR>
+
+### APK de junta-s14 (24-12-2026)
+
+<es-419>
+- Cuando te escriben, un pulpito teclea junto al nombre; debajo, «en línea» o la última vez. Se apaga en Ajustes.
+- Desliza desde el borde izquierdo para regresar, en casi todas las pantallas.
+- Látigo: un tentáculo sacude la conversación del otro. Está en la barra de escribir; se puede apagar en cada chat.
+- Juegos nuevos: tenis y un laberinto en vivo con un contacto, y el reto de hoy en Tetris. Clasificación con tus contactos.
+</es-419>
+<it-IT>
+- Quando ti scrivono, un polipetto digita accanto al nome; sotto, «è online» o l'ultima volta. Si spegne in Impostazioni.
+- Scorri dal bordo sinistro per tornare indietro, in quasi tutte le schermate.
+- Frusta: un tentacolo scuote la conversazione dell'altro. È nella barra di scrittura; si disattiva in ogni chat.
+- Nuovi giochi: tennis e un labirinto dal vivo con un contatto, e la sfida di oggi in Tetris. Classifica con i tuoi contatti.
+</it-IT>
+<en-US>
+- When someone writes to you, a little octopus types next to the name; below it, “online” or last seen. Turn it off in Settings.
+- Swipe from the left edge to go back, on almost every screen.
+- Whip: a tentacle shakes the other person's chat. It's in the typing bar; can be turned off in each chat.
+- New games: live tennis and a maze with a contact, and today's Tetris challenge. Rankings with your contacts.
+</en-US>
+<pt-BR>
+- Quando escrevem para você, um polvinho digita ao lado do nome; embaixo, «on-line» ou a última vez. Desligue em Ajustes.
+- Deslize da borda esquerda para voltar, em quase todas as telas.
+- Chicote: um tentáculo sacode a conversa da outra pessoa. Fica na barra de escrever; dá para desligar em cada conversa.
+- Jogos novos: tênis e um labirinto ao vivo com um contato, e o desafio de hoje no Tetris. Classificação com seus contatos.
+</pt-BR>
+<fr-FR>
+- Quand on vous écrit, un petit poulpe tape à côté du nom ; dessous, « en ligne » ou la dernière fois. Désactivable dans Réglages.
+- Glissez depuis le bord gauche pour revenir, sur presque tous les écrans.
+- Fouet : un tentacule secoue la discussion de l'autre. Dans la barre de saisie ; désactivable par discussion.
+- Nouveaux jeux : tennis et labyrinthe en direct avec un contact, défi du jour dans Tetris. Classement avec vos contacts.
+</fr-FR>
+
+### APK 3818 (rev/4041217: D-1, D-2 y D-5; 24-12-2026)
 
 <es-419>
 - En un grupo, escribe @ para mencionar a alguien: su nombre sale resaltado y le avisa aunque tenga el grupo silenciado (se puede apagar).

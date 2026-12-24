@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "Tamam: {name} artık kişilerinde değil.",
   chat_e2e_proto1: "⚠️ {name} eski şifrelemeli eski bir Nexbeat sürümü kullanıyor. Nexbeat'i güncellemesini iste: {fecha} tarihinden itibaren güncelleyene kadar yazışamayacaksınız.",
   chat_e2e_proto1_off: "⚠️ {name} eski bir Nexbeat sürümü kullanıyor. {fecha} tarihinden beri eski şifreleme kabul edilmiyor: yazdıkların Nexbeat güncellenene kadar bekler.",
-  game_rank_all: "Tümü",
-  game_rank_by_wins: "Galibiyete göre",
-  game_rank_by_score: "Puana göre",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "Duraklat",
   game_paused: "⏸ Duraklatıldı",
@@ -869,6 +866,13 @@ export default {
   evid_export_ask: "Dosya İndirilenler’e kaydedilir ve şifreli değildir: açan herkes okuyabilir. Dışa aktarılsın mı?",
   evid_export_fail: "Dışa aktarılamadı.",
   evid_exported: "İndirilenler/Nexbeat içine kaydedildi.",
+  lat_t: "Kırbaç", // D-9: látigo
+  lat_txt: "🐙 Şrak!",
+  lat_uno: "Kırbaç iki kişi arasındadır (bir kişinin sohbetini aç)",
+  lat_min: "Şimdilik yeter: {n} dk sonra dene",
+  lat_seg: "Bir sonraki için {n} sn bekle",
+  lat_off: "Kırbaç: sarsıntı ve ses yok",
+  lat_on: "Kırbaç: yeniden hisset",
   evid_cmp: "Uygulamada görünenle aynı olmalıdır.",
   prog_t: "Mesajı zamanla", // D-5: mensajes programados
   prog_b: "Zamanla",
@@ -927,6 +931,21 @@ export default {
   mute_note_grp: "Senden bahsedilmedikçe mesajları ses çıkarmaz ve bildirilmez. Aramalar çalar.",
   bus_msgs: "Mesajlar",
   bus_mas: "Daha fazlası var. Bulmak için biraz daha yaz.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Günün görevi",
+  game_dia_s: "herkese aynı parçalar",
+  game_dia_v: "Bugünkü görevi henüz kimse oynamadı. İlk sen ol!",
+  game_ten_t: "Tenis",
+  game_ten_a: "Raketi oynatmak için sürükle",
+  game_lab_t: "Labirent düello",
+  game_lab_a: "Hareket için kaydır. Bir denizanası yakala, {n} karşısında belirsin",
+  duelo_inv: "{n} sana meydan okuyor: {j}",
+  duelo_espera: "{n} bekleniyor…",
+  duelo_no: "{n} şu an oynayamıyor",
+  duelo_jugar: "Oyna",
+  duelo_ahora_no: "Şimdi değil",
+  duelo_ido: "{n} oyundan ayrıldı",
+  duelo_pausa: "Duraklatıldı: {n} kısa süre uzakta",
   // D-12
   name_gate_7d: "Yanlış yazarsanız ilk 7 gün içinde bir kez düzeltebilirsiniz.",
   name_fix_title: "Adınızı düzeltin",
@@ -945,4 +964,6 @@ export default {
   capl_long: "Tek bir görsel için çok uzun. Daha kısa bir bölüm seç.",
   capl_fail: "Ekran görüntüsü alınamadı",
   capl_share_fail: "Görsel paylaşılamadı",
+  add_scan: "Ara", // el botón de «Cerca de ti»
+  add_scan_stop: "Durdur",
 };

@@ -152,6 +152,7 @@ function _onCancel() {
 // ---------- El aviso de una vez («Desliza a la izquierda para ver los estados») ----------
 var _hint = null, _hintT = null;
 function _hintDone() { try { return localStorage.getItem(HINT_KEY) === '1'; } catch (e) { return false; } }
+// (!_anim: mientras la pantalla de estados aún se está cerrando, el aviso saldría debajo de ella)
 function _hintFree() {
   var b = document.body, bp = document.getElementById('ble-panel');
   // 05-12 (dueño: la pista de estados tapaba la tarjeta del chat de prueba): con la lista VACÍA no sale. Los estados son de los contactos:

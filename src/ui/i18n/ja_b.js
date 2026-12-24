@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "完了：{name} さんは連絡先から外れました。",
   chat_e2e_proto1: "⚠️ {name} さんは古い暗号方式の古い Nexbeat を使っています。Nexbeat を更新するよう伝えてください。{fecha} 以降は更新するまでメッセージをやり取りできません。",
   chat_e2e_proto1_off: "⚠️ {name} さんは古い Nexbeat を使っています。{fecha} 以降、古い暗号方式は受け付けません。送ったメッセージは Nexbeat が更新されるまで待機します。",
-  game_rank_all: "すべて",
-  game_rank_by_wins: "勝利数順",
-  game_rank_by_score: "スコア順",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "一時停止",
   game_paused: "⏸ 一時停止中",
@@ -869,6 +866,13 @@ export default {
   evid_export_ask: "ファイルはダウンロードに保存され、暗号化されません。開いた人は誰でも読めます。書き出しますか？",
   evid_export_fail: "書き出せませんでした。",
   evid_exported: "ダウンロード/Nexbeat に保存しました。",
+  lat_t: "ムチ", // D-9: látigo
+  lat_txt: "🐙 ピシッ！",
+  lat_uno: "ムチは2人用です（連絡先のチャットを開いてください）",
+  lat_min: "もう十分です：{n}分後にどうぞ",
+  lat_seg: "次まで{n}秒お待ちください",
+  lat_off: "ムチ：揺れと音なし",
+  lat_on: "ムチ：また感じる",
   evid_cmp: "アプリに表示されるものと同じはずです。",
   prog_t: "メッセージを予約", // D-5: mensajes programados
   prog_b: "予約",
@@ -927,6 +931,21 @@ export default {
   mute_note_grp: "メンションされたとき以外、メッセージの音や通知はありません。通話は鳴ります。",
   bus_msgs: "メッセージ",
   bus_mas: "ほかにもあります。もう少し入力してください。",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "今日のチャレンジ",
+  game_dia_s: "全員同じピース",
+  game_dia_v: "今日はまだ誰も遊んでいません。最初にどうぞ！",
+  game_ten_t: "テニス",
+  game_ten_a: "ドラッグでラケットを動かす",
+  game_lab_t: "迷路対戦",
+  game_lab_a: "スワイプで移動。クラゲを捕まえると{n}の画面に現れます",
+  duelo_inv: "{n}からの挑戦：{j}",
+  duelo_espera: "{n}を待っています…",
+  duelo_no: "{n}は今プレイできません",
+  duelo_jugar: "プレイ",
+  duelo_ahora_no: "あとで",
+  duelo_ido: "{n}がゲームを離れました",
+  duelo_pausa: "一時停止中：{n}が少し離れています",
   // D-12
   name_gate_7d: "間違えた場合は、最初の7日間に1回だけ修正できます。",
   name_fix_title: "名前を修正",
@@ -945,4 +964,6 @@ export default {
   capl_long: "1枚の画像には長すぎます。もっと短い範囲を選んでください。",
   capl_fail: "スクリーンショットを作成できませんでした",
   capl_share_fail: "画像を共有できませんでした",
+  add_scan: "さがす", // el botón de «Cerca de ti»
+  add_scan_stop: "停止",
 };

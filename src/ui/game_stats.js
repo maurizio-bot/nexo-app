@@ -9,11 +9,14 @@
  * Dueño 07-12: PUNTAJE por partida y CLASIFICACIÓN con selector (por ganadas / por puntaje, por juego). Por contacto y juego se
  * guarda también mi mejor puntaje contra él (b) y el mejor suyo contra mí (ob). En la clasificación salgo yo como una fila más:
  * mis ganadas/perdidas de todos y mi mejor puntaje; cada contacto con SUS ganadas contra mí (= mis derrotas) y su mejor puntaje.
+ * Dueño 24-12: una tabla por juego, solo por mejor puntaje y con todos los contactos (game_records.js); sin «Todos».
  * Conecta 4: ganar 100 + 3 por hueco vacío, empate 50, perder 2 por ficha propia (los dos teléfonos calculan igual).
  * Tetris versus: los puntos de cada tablero; el del rival llega en su evento de fin (tetris_versus.js).
  */
 import { _normId } from './ble_helpers.js';
 import { _contactName } from './chat_format.js';
+import { isBlocked } from './bloqueo.js';
+import { vaultFindContactByNexoId } from '../vault/vault_manager.js';
 
 var FILE = 'nexo_game_stats.json';
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -35,7 +38,9 @@ function _tryLoad() {
   if (!pl || typeof pl.loadFromFile !== 'function') { _ok = true; return Promise.resolve(); }
   _loading = pl.loadFromFile({ filename: FILE }).then(function (r) {
     var o = null;
-    if (r && r.exists && r.content) { try { o = JSON.parse(r.content); } catch (e) { o = null; } }   // ilegible = sin datos (no hay nada que salvar)
+    if (r && r.exists && r.content) { try { o = JSON.parse(r.content); } catch (e) { return pl.saveToFile({ filename: 'nexo_game_stats.roto.' + Date.now() + '.json', content: String(r.content) }).then(function () { return null; }); } }   // no es JSON: se guarda aparte antes de seguir sin él
+    return o;
+  }).then(function (o) {
     _stats = (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
     var ops = _ops; _ops = []; _ok = true;
     ops.forEach(function (op) { _apply(op); });
@@ -83,12 +88,49 @@ function _do(op) {
 }
 export function recordGameResult(nx, gameId, result, myScore, oppScore) {
   _do({ nx: nx, gameId: gameId, r: result === 'win' ? 'win' : (result === 'loss' ? 'loss' : 'draw'), m: _sc(myScore), o: _sc(oppScore) });
+  _marca();
 }
+function _marca() { try { window.dispatchEvent(new CustomEvent('nexo:juego:marca')); } catch (e) {} } // pudo subir mi marca (game_records.js)
 // El puntaje del rival que llega después del resultado (Tetris versus: su evento de fin).
 export function recordOppScore(nx, gameId, oppScore) { _do({ nx: nx, gameId: gameId, r: '', m: -1, o: _sc(oppScore) }); }
 // Dueño 08-12: MIS puntos de una partida que aún no termina (la cerré o la app se fue a segundo plano): cuentan para mi mejor
 // puntaje aunque la partida no acabe; el resultado (ganada/perdida) se apunta solo al terminar.
-export function recordMyScore(nx, gameId, myScore) { _do({ nx: nx, gameId: gameId, r: '', m: _sc(myScore), o: -1 }); }
+export function recordMyScore(nx, gameId, myScore) { _do({ nx: nx, gameId: gameId, r: '', m: _sc(myScore), o: -1 }); _marca(); }
+// D-14: las marcas de cada contacto (r: la mejor suya, contra quien sea; ob: la mejor contra mí) y las mías que ya le mandé ('rec'.e)
+export function gameStatsReady() { return _tryLoad().then(function () { return _ok; }); }
+export function misMejores() { var m = {}; Object.keys(_stats).forEach(function (nx) { Object.keys(_stats[nx]).forEach(function (g) { m[g] = Math.max(m[g] | 0, _stats[nx][g].b | 0); }); }); return m; }
+export function recordPeer(nx, r) {
+  if (!_ok) return;
+  var ch = false; Object.keys(r).forEach(function (k) { var v = _sc(r[k]), g = v > 0 ? _entry(nx, k) : null; if (g && v > (g.r | 0)) { g.r = v; ch = true; } });
+  if (ch) _save();
+}
+export function jugamos(nx) { var v = _stats[_normId(nx)] || {}; return Object.keys(v).some(function (g) { return (v[g].w | 0) + (v[g].l | 0) + (v[g].d | 0) > 0; }); }
+export function recSentOf(nx) { var g = (_stats[_normId(nx)] || {}).rec; return (g && g.e) || null; }
+export function noteRecSent(nx, o) { var g = _ok ? _entry(nx, 'rec') : null; if (g) { g.e = { r: o.r, d: o.d }; _save(); } }
+// D-21: reto de hoy: el mejor puntaje de cada contacto en UN día (dia = AAAAMMDD) y el mío que ya le mandé; otro día empieza de cero
+// Se guardan dos días (g y g.a, el de antes): con husos distintos, el «hoy» de uno es el «mañana» del otro
+function _dia(nx, dia) { var g = (_stats[_normId(nx)] || {}).dia; return !g ? 0 : g.dia === dia ? g.ob | 0 : g.a && g.a.dia === dia ? g.a.ob | 0 : 0; }
+export function recordDia(nx, dia, s) {
+  var v = _sc(s), g = _ok ? _entry(nx, 'dia') : null; if (!g || !(v > _dia(nx, dia))) return;
+  if (g.dia === dia) g.ob = v;
+  else if (dia > (g.dia | 0)) { if (g.dia) g.a = { dia: g.dia, ob: g.ob | 0 }; g.dia = dia; g.ob = v; }
+  else if (!g.a || dia >= g.a.dia) g.a = { dia: dia, ob: v };
+  else return;
+  _save();
+}
+export function diaBoard(dia, mio) {
+  var out = Object.keys(_stats).filter(function (nx) { return NX_RE.test(nx) && _dia(nx, dia) > 0 && vaultFindContactByNexoId(nx) && !isBlocked(nx); })
+    .map(function (nx) { return { nx: nx, name: _contactName(nx), best: _dia(nx, dia) }; });
+  if (mio > 0) out.push({ nx: 'me', me: true, best: mio | 0 });
+  return out.sort(function (a, b) { return b.best - a.best; });
+}
+// Un contacto reinstalado se juntó con su NEXO ID nuevo: su cuenta conmigo sigue (lo que le mandé, e, no: su teléfono empieza de cero)
+function _une(de, a) {
+  var v = _stats[de]; if (!v || !NX_RE.test(a) || de === a) return;
+  Object.keys(v).forEach(function (k) { var x = v[k], g = k === 'dia' || k === 'rec' ? null : _entry(a, k); if (!g) return; ['w', 'l', 'd'].forEach(function (c) { g[c] = (g[c] | 0) + (x[c] | 0); }); ['b', 'ob', 'r'].forEach(function (c) { if ((x[c] | 0) > (g[c] | 0)) g[c] = x[c] | 0; }); });
+  delete _stats[de]; _save();
+}
+try { if (typeof window !== 'undefined') window.addEventListener('nexo:contacto:unido', function (e) { var d = (e && e.detail) || {}; gameStatsReady().then(function (ok) { if (ok) _une(_normId(d.de), _normId(d.a)); }); }); } catch (e) {}
 // Conecta 4 (dueño 07-12): puntos de un color al terminar. board: 42 casillas '' | 'R' | 'Y'; winner: 'R' | 'Y' | '' (empate).
 export function c4Score(board, color, winner) {
   var empty = 0, mine = 0;
@@ -104,26 +146,18 @@ export function headToHead(nx, gameId) {
   return g ? { w: g.w | 0, l: g.l | 0, d: g.d | 0, b: g.b | 0, ob: g.ob | 0 } : { w: 0, l: 0, d: 0, b: 0, ob: 0 };
 }
 
-// Clasificación (dueño 07-12): una fila por persona con alguna partida (yo incluido, me:true), sumando todos los juegos o
-// solo `gameId`. Cada fila: ganadas (w), perdidas (l), empates (d) y mejor puntaje (best; solo con un juego elegido: los
-// puntos de juegos distintos no se comparan). mode 'score' → por mejor puntaje; si no, por ganadas.
-// Las de un contacto son contra mí (sus ganadas = mis derrotas con él), porque cada teléfono solo ve sus partidas.
-export function leaderboard(gameId, mode) {
-  var out = [], me = { nx: 'me', me: true, w: 0, l: 0, d: 0, best: 0 };
+// Clasificación de UN juego por mejor puntaje (dueño 24-12): yo (me:true) y mis contactos con marca, también los que nunca jugaron conmigo.
+// w, l, d: sus partidas conmigo (sus ganadas = mis derrotas con él); en mi fila, las mías con todos. mio: mi marca de un juego de uno.
+export function tabla(gameId, mio) {
+  var out = [], me = { nx: 'me', me: true, w: 0, l: 0, d: 0, best: mio | 0 };
   Object.keys(_stats).forEach(function (nx) {
-    if (!NX_RE.test(nx)) return;
-    var games = _stats[nx], w = 0, l = 0, d = 0, best = 0;
-    Object.keys(games).forEach(function (gId) {
-      if (gameId && gId !== gameId) return;
-      var g = games[gId]; w += g.w | 0; l += g.l | 0; d += g.d | 0;
-      if (gameId) { best = Math.max(best, g.ob | 0); me.best = Math.max(me.best, g.b | 0); }
-    });
-    if (w + l + d > 0) { out.push({ nx: nx, name: _contactName(nx), w: l, l: w, d: d, best: best }); me.w += w; me.l += l; me.d += d; }
+    var g = _stats[nx][gameId]; if (!NX_RE.test(nx) || !g) return;
+    me.best = Math.max(me.best, g.b | 0); me.w += g.w | 0; me.l += g.l | 0; me.d += g.d | 0;
+    var best = Math.max(g.r | 0, g.ob | 0); if (!(best > 0) || !vaultFindContactByNexoId(nx) || isBlocked(nx)) return;
+    out.push({ nx: nx, name: _contactName(nx), w: g.l | 0, l: g.w | 0, d: g.d | 0, best: best });
   });
-  if (out.length) out.push(me);
-  if (mode === 'score') out.sort(function (a, b) { return (b.best - a.best) || (b.w - a.w) || (a.l - b.l); });
-  else out.sort(function (a, b) { return (b.w - a.w) || (a.l - b.l) || (b.best - a.best); });
-  return out;
+  if (me.best > 0) out.push(me);
+  return out.sort(function (a, b) { return (b.best - a.best) || (b.w - a.w) || (a.l - b.l); });
 }
 
 // Ganchos de prueba (tests/sim).
@@ -131,7 +165,7 @@ try {
   if (typeof window !== 'undefined') {
     window.__nexoGameRecord = function (nx, gameId, result, my, opp) { recordGameResult(nx, gameId, result, my, opp); };
     window.__nexoGameH2H = function (nx, gameId) { return headToHead(nx, gameId); };
-    window.__nexoGameLeaderboard = function (gameId, mode) { return leaderboard(gameId, mode); };
+    window.__nexoGameLeaderboard = function (gameId) { return tabla(gameId, 0); };
     window.__nexoGameStatsRaw = function () { return JSON.parse(JSON.stringify(_stats)); };
   }
 } catch (e) {}

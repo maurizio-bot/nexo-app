@@ -9,10 +9,10 @@
 //                   con build >= su arreglo se mandan marcadas REAPARECE.
 export const FOCO = {
   etapa: 'F-92 limpieza (24-12)',
-  eventos: ['CAMB', 'ARCH', 'ENL', 'MSG', 'ANOM', 'BAT', 'CALL', 'TERM', 'T'],
+  eventos: ['CAMB', 'ARCH', 'ENL', 'MSG', 'ANOM', 'T'],
   // D1 (13-12): ms por flujo desde los que un tramo T es «lento» (ANOM tipo=lento con la etapa culpable). Primeros valores, del doble de
   // lo normal medido en tiempos_conexion.cjs (conexión BT ~8–10 s; envío por internet ~2–5 s); se ajustan con las etapas por build.
-  lento: { conn: 20000, envio: 15000, cambio: 20000, servidor: 15000, sync: 30000, arranque: 15000 },
+  lento: { conn: 20000, envio: 15000 },
   crudo: ['error', 'promesa', 'pendiente_viejo'],
-  firmasAbiertas: ['enlace_repetido_bucle', 'no_service_bucle', 'openchat_mac_vieja', 'busqueda_frenada_net', 'reenvio_sin_pausa', 'fenix_duplicado', 'repeticion_no_descifra', 'contacto_reinstalado'],
+  firmasAbiertas: ['no_service_bucle', 'reenvio_sin_pausa', 'fenix_duplicado', 'repeticion_no_descifra'],
 };

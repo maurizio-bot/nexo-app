@@ -699,9 +699,6 @@ export default {
   pri_deshecho: "Listo: {name} ya no está en tus contactos.",
   chat_e2e_proto1: "⚠️ {name} usa una versión vieja de Nexbeat con un cifrado anterior. Pídele que actualice Nexbeat: desde el {fecha} no podrán escribirse hasta que lo haga.",
   chat_e2e_proto1_off: "⚠️ {name} usa una versión vieja de Nexbeat. Desde el {fecha} su cifrado anterior ya no se acepta: lo que le escribas espera hasta que actualice Nexbeat.",
-  game_rank_all: "Todos",
-  game_rank_by_wins: "Por ganadas",
-  game_rank_by_score: "Por puntaje",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "Pausa",
   game_paused: "⏸ En pausa",
@@ -869,6 +866,13 @@ export default {
   evid_export_ask: "El archivo se guarda en Descargas y no va cifrado: cualquiera que lo abra podrá leerlo. ¿Exportar?",
   evid_export_fail: "No se pudo exportar.",
   evid_exported: "Guardado en Descargas/Nexbeat.",
+  lat_t: "Látigo", // D-9: látigo
+  lat_txt: "🐙 ¡Latigazo!",
+  lat_uno: "El látigo es entre dos personas (abre el chat de un contacto)",
+  lat_min: "Ya le diste bastante: prueba en {n} min",
+  lat_seg: "Espera {n} s para otro latigazo",
+  lat_off: "Látigo: sin sacudida ni sonido",
+  lat_on: "Látigo: volver a sentirlo",
   evid_cmp: "Debe ser la misma que se ve en la app.",
   prog_t: "Programar mensaje", // D-5: mensajes programados
   prog_b: "Programar",
@@ -927,6 +931,21 @@ export default {
   mute_note_grp: "No sonará ni avisará de sus mensajes, salvo si te mencionan. Las llamadas sí suenan.",
   bus_msgs: "Mensajes",
   bus_mas: "Hay más. Escribe algo más para encontrarlo.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Reto de hoy",
+  game_dia_s: "mismas piezas para todos",
+  game_dia_v: "Nadie ha jugado el reto de hoy. ¡Estrénalo!",
+  game_ten_t: "Tenis",
+  game_ten_a: "Arrastra para mover la raqueta",
+  game_lab_t: "Laberinto versus",
+  game_lab_a: "Desliza para moverte. Caza una medusa y le aparece a {n}",
+  duelo_inv: "{n} te reta: {j}",
+  duelo_espera: "Esperando a {n}…",
+  duelo_no: "{n} no puede jugar ahora",
+  duelo_jugar: "Jugar",
+  duelo_ahora_no: "Ahora no",
+  duelo_ido: "{n} dejó la partida",
+  duelo_pausa: "En pausa: {n} salió un momento",
   // D-12
   name_gate_7d: "Si te equivocas, puedes corregirlo una vez en los primeros 7 días.",
   name_fix_title: "Corrige tu nombre",
@@ -945,4 +964,6 @@ export default {
   capl_long: "Es demasiado largo para una sola imagen. Elige un tramo más corto.",
   capl_fail: "No se pudo hacer la captura",
   capl_share_fail: "No se pudo compartir la imagen",
+  add_scan: "Buscar", // el botón de «Cerca de ti»
+  add_scan_stop: "Parar",
 };

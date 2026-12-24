@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "Xong: {name} không còn trong danh bạ của bạn.",
   chat_e2e_proto1: "⚠️ {name} đang dùng phiên bản Nexbeat cũ với mã hóa cũ. Hãy nhờ họ cập nhật Nexbeat: từ {fecha} hai bạn sẽ không nhắn tin được cho đến khi họ cập nhật.",
   chat_e2e_proto1_off: "⚠️ {name} đang dùng phiên bản Nexbeat cũ. Từ {fecha} mã hóa cũ không còn được chấp nhận: tin bạn viết sẽ chờ đến khi họ cập nhật Nexbeat.",
-  game_rank_all: "Tất cả",
-  game_rank_by_wins: "Theo số trận thắng",
-  game_rank_by_score: "Theo điểm",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "Tạm dừng",
   game_paused: "⏸ Đang tạm dừng",
@@ -869,6 +866,13 @@ export default {
   evid_export_ask: "Tệp được lưu trong Tải xuống và không được mã hóa: ai mở cũng đọc được. Xuất?",
   evid_export_fail: "Không thể xuất.",
   evid_exported: "Đã lưu trong Tải xuống/Nexbeat.",
+  lat_t: "Roi", // D-9: látigo
+  lat_txt: "🐙 Vút!",
+  lat_uno: "Roi chỉ dành cho hai người (mở đoạn chat của một liên hệ)",
+  lat_min: "Tạm đủ rồi: thử lại sau {n} phút",
+  lat_seg: "Đợi {n} giây cho lần tiếp theo",
+  lat_off: "Roi: không rung lắc, không âm thanh",
+  lat_on: "Roi: cảm nhận lại",
   evid_cmp: "Phải giống với khóa hiển thị trong ứng dụng.",
   prog_t: "Hẹn giờ gửi tin nhắn", // D-5: mensajes programados
   prog_b: "Hẹn giờ",
@@ -927,6 +931,21 @@ export default {
   mute_note_grp: "Sẽ không đổ chuông hay báo tin nhắn, trừ khi bạn được nhắc đến. Cuộc gọi vẫn đổ chuông.",
   bus_msgs: "Tin nhắn",
   bus_mas: "Còn nữa. Hãy gõ thêm để tìm.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Thử thách hôm nay",
+  game_dia_s: "khối giống nhau cho mọi người",
+  game_dia_v: "Chưa ai chơi thử thách hôm nay. Bắt đầu nhé!",
+  game_ten_t: "Quần vợt",
+  game_ten_a: "Kéo để di chuyển vợt",
+  game_lab_t: "Mê cung đối kháng",
+  game_lab_a: "Vuốt để di chuyển. Bắt một con sứa và nó sẽ hiện ra ở chỗ {n}",
+  duelo_inv: "{n} thách đấu bạn: {j}",
+  duelo_espera: "Đang chờ {n}…",
+  duelo_no: "{n} chưa chơi được lúc này",
+  duelo_jugar: "Chơi",
+  duelo_ahora_no: "Để sau",
+  duelo_ido: "{n} đã rời ván chơi",
+  duelo_pausa: "Tạm dừng: {n} ra ngoài một lát",
   // D-12
   name_gate_7d: "Nếu nhập sai, bạn có thể sửa một lần trong 7 ngày đầu.",
   name_fix_title: "Sửa tên của bạn",
@@ -945,4 +964,6 @@ export default {
   capl_long: "Quá dài cho một ảnh. Hãy chọn đoạn ngắn hơn.",
   capl_fail: "Không chụp được",
   capl_share_fail: "Không chia sẻ được ảnh",
+  add_scan: "Tìm", // el botón de «Cerca de ti»
+  add_scan_stop: "Dừng",
 };

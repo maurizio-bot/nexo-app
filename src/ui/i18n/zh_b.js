@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "完成：{name} 已不在你的联系人中。",
   chat_e2e_proto1: "⚠️ {name} 使用的是采用旧加密方式的旧版 Nexbeat。请让对方更新 Nexbeat：从 {fecha} 起，在其更新之前你们将无法互发消息。",
   chat_e2e_proto1_off: "⚠️ {name} 使用的是旧版 Nexbeat。自 {fecha} 起不再接受其旧加密方式：你写的内容会等到对方更新 Nexbeat 后再发送。",
-  game_rank_all: "全部",
-  game_rank_by_wins: "按胜场",
-  game_rank_by_score: "按分数",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "暂停",
   game_paused: "⏸ 已暂停",
@@ -869,6 +866,13 @@ export default {
   evid_export_ask: "文件会保存到“下载”，且未加密：任何打开它的人都能阅读。要导出吗？",
   evid_export_fail: "无法导出。",
   evid_exported: "已保存到 下载/Nexbeat。",
+  lat_t: "鞭子", // D-9: látigo
+  lat_txt: "🐙 啪！",
+  lat_uno: "鞭子只能两个人玩（请打开某位联系人的聊天）",
+  lat_min: "先到这儿：{n} 分钟后再试",
+  lat_seg: "请等 {n} 秒再来一下",
+  lat_off: "鞭子：无晃动无声音",
+  lat_on: "鞭子：重新感受",
   evid_cmp: "应与应用中显示的一致。",
   prog_t: "定时发送", // D-5: mensajes programados
   prog_b: "定时",
@@ -927,6 +931,21 @@ export default {
   mute_note_grp: "除非有人提及你，否则消息不会响铃或通知。来电仍会响铃。",
   bus_msgs: "消息",
   bus_mas: "还有更多。再多输入一点来查找。",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "今日挑战",
+  game_dia_s: "所有人方块相同",
+  game_dia_v: "今天还没有人玩。你来开头吧！",
+  game_ten_t: "网球",
+  game_ten_a: "拖动来移动球拍",
+  game_lab_t: "迷宫对战",
+  game_lab_a: "滑动来移动。抓住水母，它就会出现在{n}那边",
+  duelo_inv: "{n}向你挑战：{j}",
+  duelo_espera: "正在等待{n}…",
+  duelo_no: "{n}现在不能玩",
+  duelo_jugar: "开始",
+  duelo_ahora_no: "以后再说",
+  duelo_ido: "{n}离开了游戏",
+  duelo_pausa: "已暂停：{n}暂时离开",
   // D-12
   name_gate_7d: "如果填错，可以在最初 7 天内更正一次。",
   name_fix_title: "更正你的名字",
@@ -945,4 +964,6 @@ export default {
   capl_long: "内容太长，无法放进一张图片。请选择更短的一段。",
   capl_fail: "截图失败",
   capl_share_fail: "无法分享图片",
+  add_scan: "搜索", // el botón de «Cerca de ti»
+  add_scan_stop: "停止",
 };

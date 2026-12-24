@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "C’est fait : {name} n’est plus dans tes contacts.",
   chat_e2e_proto1: "⚠️ {name} utilise une ancienne version de Nexbeat avec un chiffrement plus ancien. Demandez-lui de mettre à jour Nexbeat : à partir du {fecha}, vous ne pourrez plus vous écrire tant qu’il ne l’aura pas fait.",
   chat_e2e_proto1_off: "⚠️ {name} utilise une ancienne version de Nexbeat. Depuis le {fecha}, son ancien chiffrement n’est plus accepté : ce que vous écrivez attend qu’il mette à jour Nexbeat.",
-  game_rank_all: "Tous",
-  game_rank_by_wins: "Par victoires",
-  game_rank_by_score: "Par score",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "Pause",
   game_paused: "⏸ En pause",
@@ -869,6 +866,13 @@ export default {
   evid_export_ask: "Le fichier est enregistré dans Téléchargements et n’est pas chiffré : toute personne qui l’ouvre pourra le lire. Exporter ?",
   evid_export_fail: "Exportation impossible.",
   evid_exported: "Enregistré dans Téléchargements/Nexbeat.",
+  lat_t: "Fouet", // D-9: látigo
+  lat_txt: "🐙 Coup de fouet !",
+  lat_uno: "Le fouet se joue à deux (ouvrez la discussion d'un contact)",
+  lat_min: "Ça suffit pour l'instant : réessayez dans {n} min",
+  lat_seg: "Attendez {n} s avant le prochain",
+  lat_off: "Fouet : ni secousse ni son",
+  lat_on: "Fouet : le ressentir à nouveau",
   evid_cmp: "Elle doit être identique à celle affichée dans l’application.",
   prog_t: "Programmer le message", // D-5: mensajes programados
   prog_b: "Programmer",
@@ -927,6 +931,21 @@ export default {
   mute_note_grp: "Ses messages ne sonneront pas et ne vous avertiront pas, sauf si on vous mentionne. Les appels sonnent quand même.",
   bus_msgs: "Messages",
   bus_mas: "Il y en a d'autres. Écrivez-en un peu plus pour trouver.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Défi du jour",
+  game_dia_s: "mêmes pièces pour tous",
+  game_dia_v: "Personne n'a joué le défi du jour. À vous de commencer !",
+  game_ten_t: "Tennis",
+  game_ten_a: "Faites glisser pour déplacer la raquette",
+  game_lab_t: "Labyrinthe versus",
+  game_lab_a: "Glissez pour bouger. Attrapez une méduse et elle apparaît chez {n}",
+  duelo_inv: "{n} vous défie : {j}",
+  duelo_espera: "En attente de {n}…",
+  duelo_no: "{n} ne peut pas jouer maintenant",
+  duelo_jugar: "Jouer",
+  duelo_ahora_no: "Pas maintenant",
+  duelo_ido: "{n} a quitté la partie",
+  duelo_pausa: "En pause : {n} s'est absenté un instant",
   // D-12
   name_gate_7d: "En cas d'erreur, vous pouvez le corriger une fois pendant les 7 premiers jours.",
   name_fix_title: "Corrigez votre nom",
@@ -945,4 +964,6 @@ export default {
   capl_long: "C'est trop long pour une seule image. Choisis un passage plus court.",
   capl_fail: "Impossible de faire la capture",
   capl_share_fail: "Impossible de partager l'image",
+  add_scan: "Chercher", // el botón de «Cerca de ti»
+  add_scan_stop: "Arrêter",
 };

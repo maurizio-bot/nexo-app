@@ -29,6 +29,18 @@ const { buildDir } = require('./srcmod');
   r.pegados = await p2.evaluate(() => { const l = Array.from(document.querySelectorAll('#attach-menu .attach-menu-item:not(.attach-more)')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.getBoundingClientRect()); return l.filter((a, i) => l.some((b, j) => j > i && Math.abs(a.top - b.top) < 5 && a.left < b.right && b.left < a.right)).length; });
   r.cabe = await p2.evaluate(() => { const q = document.getElementById('attach-menu').getBoundingClientRect(); return q.left >= 0 && q.right <= Math.min(360, innerWidth); });
   r.dos_filas = await pg.evaluate(() => { const ys = new Set(Array.from(document.querySelectorAll('#attach-menu .attach-menu-item')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => Math.round(e.getBoundingClientRect().top))); return ys.size; });
+  // D-9 (dueño 24-12): el látigo dentro de la barra de escribir: 44 px, sin pisar el micrófono ni el texto de la caja en ningún idioma a 360 px, y fuera al escribir
+  const barra = html.slice(html.indexOf('<div id="input-area">'), html.indexOf('<!-- Vault Panel -->')).replace(/ hidden>/, '>'), estilos = ['critical.css', 'chat_tools.css', 'nexo_theme.css'].map((f) => fs.readFileSync(path.join(buildDir, 'src/styles', f), 'utf8')).join('\n');
+  const p3 = await b.newPage({ viewport: { width: 360, height: 640 } }); await p3.setContent('<style>' + estilos + '</style><body class="chat-view-active">' + barra + '</body>'); r.latigo_mal = [];
+  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
+    const ph = (/ph_mensaje: "([^"]+)"/.exec(fs.readFileSync(path.join(buildDir, 'src/ui/i18n/' + l + '.js'), 'utf8')) || [])[1];
+    const m = await p3.evaluate((ph) => {
+      const i = document.getElementById('message-input'), k = document.getElementById('latigo-btn'), s = document.getElementById('send-btn'), q = (e) => e.getBoundingClientRect(); i.placeholder = ph; i.value = '';
+      const c = getComputedStyle(i), t = document.createElement('span'); t.style.cssText = 'position:absolute;white-space:nowrap;font:' + c.font; t.textContent = ph; document.body.appendChild(t); const w = t.getBoundingClientRect().width; t.remove();
+      const cabe = w <= i.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), a = q(k), z = q(s), ok = a.width >= 44 && a.height >= 44 && a.right <= z.left && q(i).right <= a.left + 1; i.value = 'x'; const fuera = getComputedStyle(k).display === 'none'; i.value = ''; return [cabe, ok, fuera];
+    }, ph || '');
+    if (!ph || !m.every(Boolean)) r.latigo_mal.push(l + ':' + m.join());
+  }
   await b.close();
   // el JS: la flechita cambia «expanded» y cerrar el menú lo quita
   const setup = fs.readFileSync(path.join(buildDir, 'src/ui/app_setup.js'), 'utf8'), bits = fs.readFileSync(path.join(buildDir, 'src/ui/ui_bits.js'), 'utf8');
@@ -38,7 +50,7 @@ const { buildDir } = require('./srcmod');
   const theme = fs.readFileSync(path.join(buildDir, 'src/styles/nexo_theme.css'), 'utf8');
   r.compacto = /\.attach-menu \{[^}]*grid-template-columns: repeat\(4, 60px\)/.test(theme) && !/var\(--nx-sheet\)[^;]*!important;[^}]*border-radius: 22px/.test(theme.slice(theme.indexOf('.attach-menu {'), theme.indexOf('.attach-menu {') + 300));
   r.pestana = /\.attach-menu-item\.attach-more \{ position: absolute; top: -15px/.test(theme);
-  const ok0 = r.compacto && r.pestana && r.pegados === 0 && r.cabe;
+  const ok0 = r.compacto && r.pestana && r.pegados === 0 && r.cabe && !r.latigo_mal.length;
   const ok = ok0 && JSON.stringify(r.primeros) === '["camera","gallery","file","location"]' && JSON.stringify(r.secundarios) === '["contact","cobro","poll","sticker","games","programar","search"]' && r.flechita &&
     JSON.stringify(r.al_abrir) === '["camera","gallery","file","location","more"]' && r.con_flechita.length === 12 && r.dos_filas === 3 /* 3361: con Encuesta, el resto ocupa 2 filas */ && r.js_flechita && r.js_cerrar_vuelve_a_4;
   r.resultado = ok ? 'OK' : 'FALLO';

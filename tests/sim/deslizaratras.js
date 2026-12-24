@@ -189,6 +189,49 @@ async function corre(browser, parte) {
   if (lienzo) { await dedo(8, 300, 400); await sleep(500); check('N_juego', await ve('#nexo-game-overlay')); } else r.N_juego = 'sin lienzo en el borde';
   await ev(() => { const g = document.getElementById('nexo-game-overlay'); if (g) window.__nexoHandleBack(); }); await sleep(400);
 
+  // D-21: en plena partida de laberinto se juega deslizando en todo el campo, también sobre la ayuda y los lados: no es regresar
+  await abreChat();
+  const pt = await ev((id) => {
+    window.__nexoOpenGamePicker(id);
+    const b = Array.from(document.querySelectorAll('.game-pick-item')).find((x) => /🐙/.test(x.textContent)); if (!b) return null; b.click();
+    const g = window.__nexoDuelo(id); if (!g) return null;
+    g.fase = 'juego'; g.J.arranca(g); const c = document.querySelector('#duelo-overlay .duelo-campo'); c.textContent = ''; g.J.monta(g, c);
+    const q = document.querySelector('.duelo-ayuda').getBoundingClientRect(), k = c.getBoundingClientRect(); return { x: k.left + 3, y: q.top + q.height / 2 };
+  }, NX);
+  if (pt) await dedo(pt.x, pt.x + 220, pt.y); await sleep(600);
+  check('N_laberinto', !!pt && pt.x < 30 && await ve('#duelo-overlay'), pt);
+  await ev(() => { if (document.getElementById('duelo-overlay')) window.__nexoCloseDuelo(); }); await sleep(300);
+
+  // Clasificación (dueño 24-12 22:55 UTC: «si los juegos son más, ¿por qué no aparecen?»): todos los juegos a la vista, sin deslizar
+  const cl = await ev((id) => {
+    window.__nexoOpenGamePicker(id);
+    const juegos = document.querySelectorAll('.game-pick-item').length; const b = Array.from(document.querySelectorAll('.game-pick-item')).pop(); b.click();
+    const ov = document.getElementById('game-rank-overlay'); if (!ov) return { juegos };
+    const p = ov.querySelector('.game-rank-panel').getBoundingClientRect(), bs = Array.from(ov.querySelectorAll('.game-rank-segbtn')).map((x) => x.getBoundingClientRect());
+    return { juegos, n: bs.length, dentro: bs.filter((q) => q.left >= p.left && q.right <= p.right && q.top >= p.top && q.bottom <= p.bottom && q.height >= 36).length };
+  }, NX);
+  check('N_clasif_todos', cl.n === 6 && cl.dentro === 6, cl);
+  if (shots) await A.screenshot({ path: path.join(shots, 'clasif_360.png') });
+  await ev(() => window.__nexoCloseGamePicker()); await sleep(200);
+
+  // Tenis (dueño 24-12 22:52 UTC): el pulgar va DEBAJO de la raqueta; ahí se mueve la raqueta y no hay ningún «Cerrar» que toque sin querer
+  const tn = await ev((id) => {
+    window.__nexoOpenGamePicker(id);
+    const b = Array.from(document.querySelectorAll('.game-pick-item')).find((x) => /🎾/.test(x.textContent)); if (!b) return null; b.click();
+    const g = window.__nexoDuelo(id); if (!g) return null;
+    const pinta = document.querySelector('#duelo-overlay'); g.J.arranca(g); g.fase = 'juego'; window.__nexoDueloPinta(id);
+    const k = pinta.querySelector('canvas').getBoundingClientRect(), panel = pinta.querySelector('.tetris-panel').getBoundingClientRect();
+    const bot = Array.from(pinta.querySelectorAll('button')).map((x) => { const q = x.getBoundingClientRect(); return { abajo: q.bottom, arriba: q.top, w: q.width, h: q.height }; });
+    g.st.r = 500; return { x: k.left + 20, y: k.bottom + 55, k: k.bottom, alto: innerHeight, panel: panel.bottom, panelAlto: panel.top, bot };
+  }, NX);
+  check('N_tenis_cerrar_lejos', !!tn && tn.bot.length === 1 && tn.bot[0].abajo < tn.k - 200 && tn.bot[0].w >= 44 && tn.bot[0].h >= 44, tn);
+  check('N_tenis_cabe', !!tn && tn.panelAlto >= 0 && tn.panel <= tn.alto && tn.panel - tn.k >= 100, tn);
+  if (tn) await dedo(tn.x, tn.x + 250, tn.y); await sleep(300);
+  const rq = await ev((id) => { const g = window.__nexoDuelo(id); return g && g.st.r; }, NX);
+  check('N_tenis_mando', rq > 700 && await ve('#duelo-overlay'), rq);
+  if (shots) await A.screenshot({ path: path.join(shots, 'tenis_360.png') });
+  await ev(() => { if (document.getElementById('duelo-overlay')) window.__nexoCloseDuelo(); }); await sleep(300);
+
   // ---------- B: el «atrás» de Android con las capas que se saltaba ----------
   await abreChat();
   const caja = (id, hijo) => ev(([i, h]) => { const o = document.createElement('div'); o.id = i; o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#111'; if (h) { const b = document.createElement('button'); b.className = h; b.textContent = 'Cancelar'; b.onclick = () => { window.__canc = 1; o.remove(); }; o.appendChild(b); } document.body.appendChild(o); }, [id, hijo]);

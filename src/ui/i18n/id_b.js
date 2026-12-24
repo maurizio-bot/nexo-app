@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "Selesai: {name} tidak lagi ada di kontakmu.",
   chat_e2e_proto1: "⚠️ {name} memakai Nexbeat versi lama dengan enkripsi lama. Minta dia memperbarui Nexbeat: mulai {fecha} kalian tidak bisa saling mengirim pesan sampai dia memperbaruinya.",
   chat_e2e_proto1_off: "⚠️ {name} memakai Nexbeat versi lama. Sejak {fecha} enkripsi lamanya tidak diterima lagi: pesanmu menunggu sampai dia memperbarui Nexbeat.",
-  game_rank_all: "Semua",
-  game_rank_by_wins: "Menurut kemenangan",
-  game_rank_by_score: "Menurut skor",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "Jeda",
   game_paused: "⏸ Dijeda",
@@ -869,6 +866,13 @@ export default {
   evid_export_ask: "File disimpan di Download dan tidak dienkripsi: siapa pun yang membukanya bisa membacanya. Ekspor?",
   evid_export_fail: "Tidak dapat mengekspor.",
   evid_exported: "Disimpan di Download/Nexbeat.",
+  lat_t: "Cambuk", // D-9: látigo
+  lat_txt: "🐙 Cetar!",
+  lat_uno: "Cambuk hanya untuk dua orang (buka chat seorang kontak)",
+  lat_min: "Sudah cukup: coba lagi dalam {n} mnt",
+  lat_seg: "Tunggu {n} dtk untuk cambukan berikutnya",
+  lat_off: "Cambuk: tanpa guncangan dan suara",
+  lat_on: "Cambuk: rasakan lagi",
   evid_cmp: "Harus sama dengan yang terlihat di aplikasi.",
   prog_t: "Jadwalkan pesan", // D-5: mensajes programados
   prog_b: "Jadwalkan",
@@ -927,6 +931,21 @@ export default {
   mute_note_grp: "Tidak akan berbunyi atau memberi tahu pesannya, kecuali jika Anda disebut. Panggilan tetap berdering.",
   bus_msgs: "Pesan",
   bus_mas: "Masih ada lagi. Ketik sedikit lagi untuk menemukannya.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Tantangan hari ini",
+  game_dia_s: "balok sama untuk semua",
+  game_dia_v: "Belum ada yang main tantangan hari ini. Mulailah!",
+  game_ten_t: "Tenis",
+  game_ten_a: "Geser untuk menggerakkan raket",
+  game_lab_t: "Labirin versus",
+  game_lab_a: "Usap untuk bergerak. Tangkap ubur-ubur dan ia muncul di {n}",
+  duelo_inv: "{n} menantangmu: {j}",
+  duelo_espera: "Menunggu {n}…",
+  duelo_no: "{n} tidak bisa main sekarang",
+  duelo_jugar: "Main",
+  duelo_ahora_no: "Nanti saja",
+  duelo_ido: "{n} meninggalkan permainan",
+  duelo_pausa: "Jeda: {n} keluar sebentar",
   // D-12
   name_gate_7d: "Jika salah, Anda bisa memperbaikinya sekali dalam 7 hari pertama.",
   name_fix_title: "Perbaiki nama Anda",
@@ -945,4 +964,6 @@ export default {
   capl_long: "Terlalu panjang untuk satu gambar. Pilih bagian yang lebih pendek.",
   capl_fail: "Tangkapan layar gagal dibuat",
   capl_share_fail: "Gambar tidak dapat dibagikan",
+  add_scan: "Cari", // el botón de «Cerca de ti»
+  add_scan_stop: "Berhenti",
 };

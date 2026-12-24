@@ -5,12 +5,11 @@
 //   2. EVENTOS v2 (≤ 8 KB): las líneas de diag_v2.js de los tipos de FOCO.eventos, lo más reciente.
 //   3. CRUDO (≤ 6 KB): ±40 líneas alrededor de cada error y ±20 (con los NEXO ID anonimizados) alrededor de cada ANOM de la app, solo si el síntoma está en FOCO.crudo o no tiene firma (y nunca en el
 //      emparejado). Lo que sobre del tope normal (16 KB) lleva la sección ESTADO entera (antes del crudo).
-// Con `crudo: true` (pedido del desarrollador) se manda el texto completo hasta 40 KB, como antes.
 import { FIRMAS } from './firmas.js';
 import { FOCO } from './foco.js';
 import { resumenCambios } from '../ruta/diag_v2.js'; // Grande 17 E1: C10, cambios de camino por causa y por par
 
-export const TOPE_NORMAL = 16000, TOPE_CRUDO = 40000, TOPE_FICHA = 1500, TOPE_EVENTOS = 8000, TOPE_CRUDO_CAPA = 6000, TOPE_FIJO = 5000;
+export const TOPE_NORMAL = 16000, TOPE_FICHA = 1500, TOPE_EVENTOS = 8000, TOPE_CRUDO_CAPA = 6000, TOPE_FIJO = 5000;
 const ANOM = /\[ERROR\]|\[PROMESA\]/;
 const ANOM_V2 = /\b\d\d:\d\d:\d\d\.\d{3} ANOM (?=ctc=|tipo=)/, ANOM_VENTANA = 20; // D1: anomalía marcada por la app (diag_v2.anomalias/flujoT)
 // D1: un NEXO ID (nx + 8) → «…» + sus 4 últimos, como ctc= de diag_v2 (el crudo alrededor de un ANOM no lleva IDs enteros)
@@ -26,7 +25,7 @@ export function firmaDe(full, build, foco) {
     var n = 0; for (var j = 0; j < lines.length; j++) if (f.re.test(lines[j])) n++;
     if (n < f.min) continue;
     var abierta = (foco.firmasAbiertas || []).indexOf(f.id) >= 0, estado = 'conocida';
-    if (abierta) estado = (f.arreglo != null && b != null && b >= f.arreglo && !(f.frenoVisto && f.frenoVisto.test(t)) && !f.trasArreglo) ? 'REAPARECE' : 'silenciar';
+    if (abierta) estado = (f.arreglo != null && b != null && b >= f.arreglo && !(f.frenoVisto && f.frenoVisto.test(t))) ? 'REAPARECE' : 'silenciar';
     return { id: f.id, n: n, que: f.que, arreglo: f.arreglo, estado: estado, abierta: abierta };
   }
   return null;
@@ -39,19 +38,12 @@ function seccion(t, titulo) {
 function hasta(lines, max) { var out = [], n = 0; for (var i = 0; i < lines.length; i++) { if (n + lines[i].length + 1 > max) break; out.push(lines[i]); n += lines[i].length + 1; } return out; }
 function ultimas(lines, max) { var out = [], n = 0; for (var i = lines.length - 1; i >= 0; i--) { if (n + lines[i].length + 1 > max) break; out.unshift(lines[i]); n += lines[i].length + 1; } return out; }
 
-// o: { kind, info, build, cuadre, iso, firma (de firmaDe), par (emparejado), crudo (pedido del desarrollador), foco }
+// o: { kind, info, build, cuadre, iso, firma (de firmaDe), par (emparejado), foco }
 export function armarDiag(full, o) {
   o = o || {}; var foco = o.foco || FOCO; full = String(full || '');
   var fm = o.firma || null;
   var head = 'NEXO diagnóstico AUTOMÁTICO · síntoma: ' + o.kind + (o.info ? ' (' + o.info + ')' : '') + ' · build ' + o.build + (o.cuadre || '') + ' · ' + (o.iso || '') +
     (fm && fm.estado === 'REAPARECE' ? ' · REAPARECE ' + fm.id + ' (arreglada en ' + fm.arreglo + ')' : '') + '\n';
-  if (o.crudo) { // como antes: cabecera + ESTADO + lo más reciente hasta 40 KB
-    var max = TOPE_CRUDO - head.length; if (full.length <= max) return head + full;
-    var cut = full.search(/\n===== (REGISTRO NATIVO|SESIÓN)/);
-    var top = (cut > 0 && cut < max / 2) ? full.substring(0, cut) : full.split('\n').slice(0, 3).join('\n');
-    top += '\n… (recortado: se manda lo más reciente) …\n'; // i18n-ok: texto del diagnóstico (para el desarrollador)
-    return head + top + full.substring(full.length - (max - top.length));
-  }
   var lines = full.split('\n'), est = seccion(full, 'ESTADO'), estL = est.split('\n');
   // 1. ficha
   var fi = lines.slice(0, 3).slice(); // «NEXO diagnóstico …», «NEXO ID», «Build»

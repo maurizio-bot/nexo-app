@@ -32,6 +32,7 @@ function _toca(capa, tg) {
 }
 // ¿Lo que hay bajo el dedo ya usa el deslizar de lado?
 function _ocupado(tg, y) {
+  var du = tg.closest('.duelo-campo'); if (du && du.querySelector('canvas')) return true; // D-21: en plena partida se juega deslizando en todo el campo
   if (tg.closest('#messages-container .message, canvas, input[type="range"], audio, .nc-pip')) return true; // 3223: sobre un mensaje manda responder
   if (tg.tagName === 'VIDEO' && tg.controls && y > tg.getBoundingClientRect().bottom - 72) return true;       // su barra de avance
   var v = tg.closest('#fullscreen-media-overlay');

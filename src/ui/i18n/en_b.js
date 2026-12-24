@@ -698,9 +698,6 @@ export default {
   pri_deshecho: "Done: {name} is no longer in your contacts.",
   chat_e2e_proto1: "⚠️ {name} uses an old version of Nexbeat with older encryption. Ask them to update Nexbeat: from {fecha} you won’t be able to message each other until they do.",
   chat_e2e_proto1_off: "⚠️ {name} uses an old version of Nexbeat. Since {fecha} their older encryption is no longer accepted: what you write waits until they update Nexbeat.",
-  game_rank_all: "All",
-  game_rank_by_wins: "By wins",
-  game_rank_by_score: "By score",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "Pause",
   game_paused: "⏸ Paused",
@@ -868,6 +865,13 @@ export default {
   evid_export_ask: "The file is saved in Downloads and isn’t encrypted: anyone who opens it can read it. Export?",
   evid_export_fail: "Couldn’t export.",
   evid_exported: "Saved in Downloads/Nexbeat.",
+  lat_t: "Whip", // D-9: látigo
+  lat_txt: "🐙 Whip crack!",
+  lat_uno: "The whip is between two people (open a contact's chat)",
+  lat_min: "That's plenty for now: try again in {n} min",
+  lat_seg: "Wait {n} s before the next one",
+  lat_off: "Whip: no shake or sound",
+  lat_on: "Whip: feel it again",
   evid_cmp: "It should match the one shown in the app.",
   prog_t: "Schedule message", // D-5: mensajes programados
   prog_b: "Schedule",
@@ -926,6 +930,21 @@ export default {
   mute_note_grp: "Its messages won't ring or notify you unless you're mentioned. Calls still ring.",
   bus_msgs: "Messages",
   bus_mas: "There are more. Type a bit more to find it.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Today's challenge",
+  game_dia_s: "same pieces for everyone",
+  game_dia_v: "Nobody has played today's challenge. Be the first!",
+  game_ten_t: "Tennis",
+  game_ten_a: "Drag to move your racket",
+  game_lab_t: "Maze versus",
+  game_lab_a: "Swipe to move. Catch a jellyfish and it shows up for {n}",
+  duelo_inv: "{n} challenges you: {j}",
+  duelo_espera: "Waiting for {n}…",
+  duelo_no: "{n} can't play right now",
+  duelo_jugar: "Play",
+  duelo_ahora_no: "Not now",
+  duelo_ido: "{n} left the game",
+  duelo_pausa: "Paused: {n} stepped away",
   // D-12
   name_gate_7d: "If you make a mistake, you can correct it once within the first 7 days.",
   name_fix_title: "Correct your name",
@@ -944,4 +963,6 @@ export default {
   capl_long: "It's too long for a single image. Choose a shorter section.",
   capl_fail: "Couldn't take the screenshot",
   capl_share_fail: "Couldn't share the image",
+  add_scan: "Search", // el botón de «Cerca de ti»
+  add_scan_stop: "Stop",
 };

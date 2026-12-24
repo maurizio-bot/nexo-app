@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "Erledigt: {name} ist nicht mehr in deinen Kontakten.",
   chat_e2e_proto1: "⚠️ {name} nutzt eine alte Nexbeat-Version mit älterer Verschlüsselung. Bitte sie, Nexbeat zu aktualisieren: Ab dem {fecha} könnt ihr euch erst wieder schreiben, wenn sie es getan hat.",
   chat_e2e_proto1_off: "⚠️ {name} nutzt eine alte Nexbeat-Version. Seit dem {fecha} wird die ältere Verschlüsselung nicht mehr akzeptiert: Was du schreibst, wartet, bis Nexbeat aktualisiert ist.",
-  game_rank_all: "Alle",
-  game_rank_by_wins: "Nach Siegen",
-  game_rank_by_score: "Nach Punkten",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "Pause",
   game_paused: "⏸ Pausiert",
@@ -869,6 +866,13 @@ export default {
   evid_export_ask: "Die Datei wird in Downloads gespeichert und ist nicht verschlüsselt: Jeder, der sie öffnet, kann sie lesen. Exportieren?",
   evid_export_fail: "Export nicht möglich.",
   evid_exported: "In Downloads/Nexbeat gespeichert.",
+  lat_t: "Peitsche", // D-9: látigo
+  lat_txt: "🐙 Peitschenhieb!",
+  lat_uno: "Die Peitsche geht nur zu zweit (öffne den Chat eines Kontakts)",
+  lat_min: "Das reicht erst mal: Versuch es in {n} Min. wieder",
+  lat_seg: "Warte {n} s bis zum nächsten Hieb",
+  lat_off: "Peitsche: ohne Wackeln und Ton",
+  lat_on: "Peitsche: wieder spüren",
   evid_cmp: "Er muss mit dem in der App angezeigten übereinstimmen.",
   prog_t: "Nachricht planen", // D-5: mensajes programados
   prog_b: "Planen",
@@ -927,6 +931,21 @@ export default {
   mute_note_grp: "Kein Ton und kein Hinweis bei Nachrichten, außer du wirst erwähnt. Anrufe klingeln weiterhin.",
   bus_msgs: "Nachrichten",
   bus_mas: "Es gibt mehr. Schreib etwas mehr, um es zu finden.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Heutige Aufgabe",
+  game_dia_s: "gleiche Steine für alle",
+  game_dia_v: "Heute hat noch niemand gespielt. Fang an!",
+  game_ten_t: "Tennis",
+  game_ten_a: "Ziehen, um den Schläger zu bewegen",
+  game_lab_t: "Labyrinth Versus",
+  game_lab_a: "Wische, um dich zu bewegen. Fang eine Qualle und sie erscheint bei {n}",
+  duelo_inv: "{n} fordert dich heraus: {j}",
+  duelo_espera: "Warten auf {n}…",
+  duelo_no: "{n} kann gerade nicht spielen",
+  duelo_jugar: "Spielen",
+  duelo_ahora_no: "Nicht jetzt",
+  duelo_ido: "{n} hat das Spiel verlassen",
+  duelo_pausa: "Pause: {n} ist kurz weg",
   // D-12
   name_gate_7d: "Bei einem Fehler kannst du ihn in den ersten 7 Tagen einmal korrigieren.",
   name_fix_title: "Korrigiere deinen Namen",
@@ -945,4 +964,6 @@ export default {
   capl_long: "Zu lang für ein einziges Bild. Wähle einen kürzeren Abschnitt.",
   capl_fail: "Der Screenshot hat nicht geklappt",
   capl_share_fail: "Das Bild konnte nicht geteilt werden",
+  add_scan: "Suchen", // el botón de «Cerca de ti»
+  add_scan_stop: "Stopp",
 };

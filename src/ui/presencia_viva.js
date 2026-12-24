@@ -18,6 +18,7 @@ import { e2eOpenControl, e2ePeerC1, e2eSealControl } from '../vault/e2e_proto.js
 
 var KEY = 'nexo_presencia', FILE = 'nexo_presencia.json', NX_RE = /^nx[0-9a-z]{8}$/;
 export var CADA_MS = 8000, CADA_NET_MS = 15000, ESCRIBE_MS = 20000, OYE_MS = 10 * 60000, LINEA_MS = 3 * 60000, PREGUNTA_MS = 60000, VIEJO_MS = 45000;
+var LIMITE_MS = 120000; // con los relés limitando, lo de aquí calla: cada «no» retrasaba 60 s mi aviso de presencia (simulador.js S5, rev/eb381bd)
 var MTU_MIN = 100; // con el Bluetooth más lento un aviso ocuparía ~1 s de radio y retrasaría los mensajes
 var _de = new Map();    // contacto → { v: hora en que dijo estar, esc: escribiendo hasta, at: última vez, sabe: hora de su última señal, no }
 var _oye = new Map();   // contacto → cuándo me preguntó (le aviso de lo mío durante OYE_MS)
@@ -59,14 +60,14 @@ function _camino(nx) {
   var b = _bi();
   try {
     var r = b && typeof b._rutaElegir === 'function' ? b._rutaElegir(nx, 'text') : null, car = r && r.e.orden[0];
-    if (!r || !r.id || !/^(lan|ble|net)$/.test(car) || (car === 'net' && b.net.viaBridge(nx))) return null;
+    if (!r || !r.id || !/^(lan|ble|net)$/.test(car) || (car === 'net' && (b.net.viaBridge(nx) || b.net.todosLimitan(LIMITE_MS)))) return null;
     if (car === 'ble') { var m = typeof b.getMtu === 'function' ? b.getMtu(r.id) : 0; if (m > 0 && m < MTU_MIN) return null; }
     return { id: r.id, net: car === 'net' };
   } catch (e) { return null; }
 }
 function _manda(nx, campos) {
   var b = _bi(), c = _c(nx), cam = c && c.pv && c.publicKey && !c.pendingKey && !c.netHold && !c.pkConflict ? _camino(nx) : null, yo = _normId(b && b.localNexoId);
-  if (!cam || !yo) return false;
+  if (!cam || !yo || (cam.net && !_vista())) return false; // oculta y por internet, nada: llegaría tras el «me voy» y me dejaría en línea (presenciae2e.js E2)
   _mandados++;
   e2eSealControl('pv', yo, nx, c.publicKey, campos).then(function(s) { return b._sendMessageNative(cam.id, JSON.stringify({ v: 1, type: 'pv', from: yo, c: s }), null); }).catch(function() {});
   return true;
@@ -137,7 +138,8 @@ export function presenciaTexto(nx, now) {
   nx = _normId(nx); now = now || Date.now();
   var d = _de.get(nx);
   if (!presenciaOn() || !d || d.no || isBlocked(nx)) return '';
-  if (d.v && now - d.v < LINEA_MS) return t('viva_linea', 'en línea');
+  var q = _bi(), p = q && q.net && q.net.peers && q.net.peers.get(nx);
+  if (d.v && now - d.v < LINEA_MS && !(p && p.presFue >= d.v)) return t('viva_linea', 'en línea');
   return d.at ? t('viva_ultima', 'última vez: {t}').replace('{t}', _cuando(d.at, now)) : '';
 }
 function _cuando(at, now) {

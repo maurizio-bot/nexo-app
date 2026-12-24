@@ -271,7 +271,6 @@ export const BLE_CONTACT_METHODS = {
     self._reinstallAsked.add(nx);
     var old = cands[0], oldNx = _normId(old.nexoId || old.deviceUUID), name = old.name || '';
     console.log('[ADD] ' + nx + ' se llama igual que ' + oldNx + ' (sin camino ahora): se pregunta si es el mismo teléfono reinstalado');
-    try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'contacto_duplicado', info: oldNx + ' → ' + nx + ' (mismo nombre)' } })); } catch (e) {} // 3020
     // 3135 (dueño 15-11, tras un vídeo de una cuenta de WhatsApp robada pidiendo dinero: «ese tipo de cosas no quiero que puedan pasar
     // con nosotros»): un impostor que se pone el nombre de tu amigo heredaba su chat (y lo que tenías pendiente para él) con un «sí».
     // Ahora la pregunta avisa del impostor y pide una SEGUNDA confirmación («¿lo comprobaste por llamada o en persona?»; si no, queda
@@ -324,6 +323,7 @@ export const BLE_CONTACT_METHODS = {
     var all = _getBLEContacts(), oc = all.find(function(c) { return _normId(c.nexoId || c.deviceUUID) === oldNx; }), nc = all.find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
     if (nc) {
       if (oc && oc.pinned && !nc.pinned) nc.pinned = oc.pinned;
+      if (oc && oc.latOff) nc.latOff = 1; // D-9: su látigo sigue apagado
       if (oc) nc.unreadCount = (nc.unreadCount || 0) + (oc.unreadCount || 0);
       // 3135: unido por el nombre = SIN VERIFICAR (aviso rojo en el chat) hasta comparar el número de seguridad (setContactVerified)
       if (nc.verified !== nc.publicKey || !nc.publicKey) { nc.mergeUnverified = 1; nc.mergedFrom = oldNx; }

@@ -78,7 +78,25 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event']) { 
     const va = () => vuelta(u, () => u._connectAnon(dev, true)); va(); t += 5000; listo = true; u.pasoLlega(dev, '', ''); t += 40000; listo = false;
     const v1 = va(); t += 16000; const v2 = va(); t += 4000; const v3 = va(); t += 16000; const v4 = va(), n = nDe(u); t += 10000; const v5 = va(); t += 52000; const v6 = va();
     r.P12_info = [v1, v2, v3, v4, n, v5, v6]; r.P12 = r.P12_info.join() === 'true,false,true,false,1,false,true'; }
+  // F-164: un enlace de paso que SÍ quedó listo y se corta a los 5 s se vuelve a pedir al momento (antes, «en curso» hasta los 15 s de pedirlo).
+  //  P13 sirvió y se cortó: se pide ya   P14 si se corta una y otra vez, solo una vuelta inmediata por minuto   P15 el que nunca quedó listo sigue con su espera
+  //  (P13-P17: el enlace queda listo por _linkGain, como en el teléfono)
+  //  P16 el que quedó listo y no dijo ni sirvió nada cuenta como fallo, como siempre   P17 lo mismo por _connect (vecino con su NEXO ID)
+  { const arma = () => { const v = mk(false); v.on = false; v._isReady = () => v.on; v.ble._macToNexoId = new Map(); v._nativeOwner = () => ''; v.ble.linkPassMarcado = () => true;
+      v.neighbors = new Map(); v.routes = new Map(); v.discoveries = new Map(); v.capable = new Set(); v.nearby = new Map(); v._connecting = new Map(); v._isContact = () => false; v.queue = []; v._flushQueue = v._scheduleAdvertise = v._onReachChanged = () => {}; return v; };
+    const LV = (await importSrc('ui/ble_link_view.js')); const G = LV.BLE_LINK_VIEW_METHODS;
+    // el enlace queda listo por la entrada de verdad (_linkGain, la foto del nativo): a quien no se sabe quién es NO se avisa con onLinkChange
+    const sube = (v) => { const mac = 'aabbccddee01'; v.on = true;
+      const bi = { relay: v, _linkEpoch: new Map(), _deviceStates: new Map(), _macToNexoId: new Map(), _linkIdFail: new Map(), connectedDevices: new Map(), _linkCutAt: new Map(), _linkOwner: new Map(), _linkRawId: () => dev, _contactKey: () => '', _linkMtuSet() {}, _setDeviceState() {}, _resolveReadyToChat() {}, _processPendingMessages() {}, _linkReadyUnknown() { r.P_gana = true; } };
+      G._linkGain.call(bi, { mac, link: 'c:' + mac, role: 'client', since: t, state: 'LISTO', mtu: 185 }, 'a:' + mac, false); }, cae = (v) => { v.on = false; v.onLinkChange(); };
+    const v = arma(); let n = pedidos; v._connectAnon(dev, true); t += 1000; sube(v); v.pasoLlega(dev, '', ''); t += 5000; cae(v);
+    r.P13 = v._connectAnon(dev, true) === true && pedidos - n === 2;
+    n = pedidos; let veces = 0; for (let i = 0; i < 10; i++) { t += 1000; sube(v); v.pasoLlega(dev, '', ''); t += 2000; cae(v); v._connectAnon(dev, true); } veces = pedidos - n;
+    r.P14_info = veces; r.P14 = veces <= 2;
+    const w = arma(); n = pedidos; w._connectAnon(dev, true); t += 6000; w.onLinkChange(); w._connectAnon(dev, true); r.P15 = pedidos - n === 1;
+    const x = arma(); n = pedidos; x._connectAnon(dev, true); t += 1000; sube(x); t += 5000; cae(x); x._connectAnon(dev, true); r.P16 = pedidos - n === 1 && x._passOk(dev, -60) === false;
+    const y = arma(); n = pedidos; y._connect(NX, dev); t += 1000; sube(y); y.anonKnown = new Map(); y.noteSeen = () => {}; m.anonIdentified(y, dev, NX, false); t += 9000; cae(y); y._connect(NX, dev); r.P17 = pedidos - n === 2; }
   Date.now = real;
-  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 && r.P8 && r.P9 && r.P10 && r.P11 && r.P12 ? 'OK' : 'FALLO';
+  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 && r.P8 && r.P9 && r.P10 && r.P11 && r.P12 && r.P13 && r.P14 && r.P15 && r.P16 && r.P17 && r.P_gana ? 'OK' : 'FALLO';
   console.log('PASSTOPE ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('PASSTOPE ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 300) })); process.exit(1); });

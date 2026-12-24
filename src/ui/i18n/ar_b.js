@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "تم: لم يعد {name} في جهات اتصالك.",
   chat_e2e_proto1: "⚠️ يستخدم {name} إصدارًا قديمًا من Nexbeat بتشفير سابق. اطلب منه تحديث Nexbeat: اعتبارًا من {fecha} لن تتمكنا من المراسلة حتى يحدّثه.",
   chat_e2e_proto1_off: "⚠️ يستخدم {name} إصدارًا قديمًا من Nexbeat. منذ {fecha} لم يعد تشفيره السابق مقبولًا: ما تكتبه ينتظر حتى يحدّث Nexbeat.",
-  game_rank_all: "الكل",
-  game_rank_by_wins: "حسب الانتصارات",
-  game_rank_by_score: "حسب النقاط",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "إيقاف مؤقت",
   game_paused: "⏸ متوقف مؤقتًا",
@@ -869,6 +866,13 @@ export default {
   evid_export_ask: "يُحفظ الملف في التنزيلات وهو غير مشفّر: يمكن لأي شخص يفتحه قراءته. هل تريد التصدير؟",
   evid_export_fail: "تعذّر التصدير.",
   evid_exported: "تم الحفظ في التنزيلات/Nexbeat.",
+  lat_t: "السوط", // D-9: látigo
+  lat_txt: "🐙 جلدة!",
+  lat_uno: "السوط بين شخصين فقط (افتح دردشة جهة اتصال)",
+  lat_min: "يكفي الآن: حاول بعد {n} د",
+  lat_seg: "انتظر {n} ث للضربة التالية",
+  lat_off: "السوط: بلا اهتزاز ولا صوت",
+  lat_on: "السوط: الشعور به من جديد",
   evid_cmp: "يجب أن يطابق المفتاح الظاهر في التطبيق.",
   prog_t: "جدولة الرسالة", // D-5: mensajes programados
   prog_b: "جدولة",
@@ -927,6 +931,21 @@ export default {
   mute_note_grp: "لن يصدر صوت ولا إشعار برسائلها إلا إذا ذكرك أحد. المكالمات ترنّ.",
   bus_msgs: "الرسائل",
   bus_mas: "هناك المزيد. اكتب أكثر قليلًا للعثور عليها.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "تحدي اليوم",
+  game_dia_s: "نفس القطع للجميع",
+  game_dia_v: "لم يلعب أحد تحدي اليوم بعد. ابدأ أنت!",
+  game_ten_t: "تنس",
+  game_ten_a: "اسحب لتحريك المضرب",
+  game_lab_t: "متاهة ضد",
+  game_lab_a: "مرّر للتحرك. اصطد قنديل بحر فيظهر عند {n}",
+  duelo_inv: "{n} يتحداك: {j}",
+  duelo_espera: "في انتظار {n}…",
+  duelo_no: "{n} لا يمكنه اللعب الآن",
+  duelo_jugar: "العب",
+  duelo_ahora_no: "ليس الآن",
+  duelo_ido: "{n} غادر اللعبة",
+  duelo_pausa: "إيقاف مؤقت: {n} خرج للحظة",
   // D-12
   name_gate_7d: "إذا أخطأت، يمكنك تصحيحه مرة واحدة خلال أول 7 أيام.",
   name_fix_title: "صحّح اسمك",
@@ -945,4 +964,6 @@ export default {
   capl_long: "طويلة جدًا لصورة واحدة. اختر جزءًا أقصر.",
   capl_fail: "تعذّر التقاط الشاشة",
   capl_share_fail: "تعذّرت مشاركة الصورة",
+  add_scan: "بحث", // el botón de «Cerca de ti»
+  add_scan_stop: "إيقاف",
 };

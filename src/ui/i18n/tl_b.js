@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "Tapos na: wala na si {name} sa mga contact mo.",
   chat_e2e_proto1: "⚠️ Gumagamit si {name} ng lumang bersyon ng Nexbeat na may lumang encryption. Hilingin na i-update ang Nexbeat: simula {fecha}, hindi kayo makakapag-message hangga't hindi niya ito ginagawa.",
   chat_e2e_proto1_off: "⚠️ Gumagamit si {name} ng lumang bersyon ng Nexbeat. Mula {fecha}, hindi na tinatanggap ang lumang encryption niya: maghihintay ang isinulat mo hanggang i-update niya ang Nexbeat.",
-  game_rank_all: "Lahat",
-  game_rank_by_wins: "Ayon sa panalo",
-  game_rank_by_score: "Ayon sa puntos",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "I-pause",
   game_paused: "⏸ Naka-pause",
@@ -869,6 +866,13 @@ export default {
   evid_export_ask: "Mase-save ang file sa Downloads at hindi ito naka-encrypt: mababasa ito ng sinumang magbukas. I-export?",
   evid_export_fail: "Hindi ma-export.",
   evid_exported: "Na-save sa Downloads/Nexbeat.",
+  lat_t: "Latigo", // D-9: látigo
+  lat_txt: "🐙 Hampas!",
+  lat_uno: "Para sa dalawang tao ang latigo (buksan ang chat ng isang contact)",
+  lat_min: "Tama na muna: subukan sa loob ng {n} min",
+  lat_seg: "Maghintay ng {n} s para sa susunod",
+  lat_off: "Latigo: walang yugyog o tunog",
+  lat_on: "Latigo: damhin ulit",
   evid_cmp: "Dapat ay pareho ito sa nakikita sa app.",
   prog_t: "Iiskedyul ang mensahe", // D-5: mensajes programados
   prog_b: "Iiskedyul",
@@ -927,6 +931,21 @@ export default {
   mute_note_grp: "Hindi ito tutunog o mag-aabiso ng mga mensahe, maliban kung mabanggit ka. Tutunog pa rin ang mga tawag.",
   bus_msgs: "Mga mensahe",
   bus_mas: "May iba pa. Mag-type pa nang kaunti para mahanap.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Hamon ngayon",
+  game_dia_s: "pare-parehong piraso para sa lahat",
+  game_dia_v: "Wala pang naglalaro ng hamon ngayon. Simulan mo!",
+  game_ten_t: "Tennis",
+  game_ten_a: "I-drag para igalaw ang raketa",
+  game_lab_t: "Maze versus",
+  game_lab_a: "Mag-swipe para gumalaw. Hulihin ang dikya at lilitaw ito kay {n}",
+  duelo_inv: "Hinahamon ka ni {n}: {j}",
+  duelo_espera: "Hinihintay si {n}…",
+  duelo_no: "Hindi makapaglaro si {n} ngayon",
+  duelo_jugar: "Maglaro",
+  duelo_ahora_no: "Hindi muna",
+  duelo_ido: "Umalis si {n} sa laro",
+  duelo_pausa: "Naka-pause: lumabas sandali si {n}",
   // D-12
   name_gate_7d: "Kung nagkamali ka, puwede mo itong itama nang isang beses sa unang 7 araw.",
   name_fix_title: "Itama ang pangalan mo",
@@ -945,4 +964,6 @@ export default {
   capl_long: "Masyadong mahaba para sa isang larawan. Pumili ng mas maikling bahagi.",
   capl_fail: "Hindi nakuha ang screenshot",
   capl_share_fail: "Hindi naibahagi ang larawan",
+  add_scan: "Hanapin", // el botón de «Cerca de ti»
+  add_scan_stop: "Ihinto",
 };
