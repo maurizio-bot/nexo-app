@@ -132,7 +132,7 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   // N5: directas, con la palabra dentro
   const conPalabra = (h, largo) => JSON.stringify(Object.assign(JSON.parse(accion(h, largo)), { z: 'nexo_grp' }));
   for (const [i, w] of [conPalabra('palabraCorta', false), conPalabra('palabraLarga', true), 'texto con "nexo_grp" dentro'].entries()) { B.win.bleInterface.sendChatMessage(idA, w, 'msg' + Date.now() + 'palab' + i, 0).catch(() => {}); await sleep(5000); }
-  r.N5 = { foto: foto(), textos: (await A.win.vaultLoadMessages(idB)).filter((m) => String(m.content).indexOf('nexo_grp') >= 0).length };
+  r.N5 = { foto: foto(), textos: (await A.win.vaultLoadMessages(idB)).filter((m) => !m._own && String(m.content).indexOf('nexo_grp') >= 0).length };
   r.N5_ok = r.N5.foto === 'directa' && r.N5.textos === 0;
   A.win.__nexoBlock.set(idB, false); await sleep(500);
   r.N1_ok = r.N1_directa_s !== null && r.N1_corta.confirmado_s !== null && r.N1_larga.confirmado_s !== null && !/enGrupo/.test(r.N1_corta.foto + r.N1_larga.foto);

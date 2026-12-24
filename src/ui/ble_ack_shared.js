@@ -379,10 +379,10 @@ export var _LOCALES = ['blobPtr', 'ptr', 'fullRef', 'lazyRef', 'thumbOnly', 'cit
 // archivo de esa referencia y no el que se ve. sinLocales: el contenido de un mensaje; si no es un adjunto o no trae nada, el mismo texto
 export function metaDeFuera(meta) { var o = Object.assign({}, meta && typeof meta === 'object' ? meta : {}); _LOCALES.forEach(function(k) { delete o[k]; }); return o; }
 export function sinLocales(content) {
-  if (typeof content !== 'string' || content.charAt(0) !== '{' || content.indexOf('"attachment') < 0) return content;
+  if (typeof content !== 'string' || (content.indexOf('"attachment') < 0 && content.indexOf('\\u') < 0)) return content;
   try {
     var a = JSON.parse(content);
-    if (!a || a.type !== 'attachment' || !a.meta || !_LOCALES.some(function(k) { return k in Object(a.meta); })) return content;
+    if (!a || !(a.type === 'attachment' || a.attachmentType) || !a.meta || !_LOCALES.some(function(k) { return k in Object(a.meta); })) return content;
     a.meta = metaDeFuera(a.meta); return JSON.stringify(a);
   } catch (e) { return content; }
 }
