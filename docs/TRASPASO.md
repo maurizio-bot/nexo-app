@@ -1,11 +1,13 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-aj, 24-12 13:46 UTC, tope de contexto) · sucesora: S-24dic-ak
-- 1.º SUBIR claude/junta-s3 @ e12ed7fac = SEG-S + SEG-A 1b + F-152 + S-CORTE, encima de rev/6323941 y con NEXOCHAT f53cb13e7. Kotlin entero 1093 verdes y estadovideo.js verde. FALTA solo el --cambio, que corre coordinación en su máquina sobre 0958d80e4 (mismo código): verde → `subir.js revisar`; roja → va primero
-- 2.º claude/segpq2-tramo = SEG-PQ1 + SEG-PQ2, con junta-s3 y NOVEDADES dentro. Verdes: ratchet_pq.js, pqrapp.js, callclave.js, gctramo2.js y 12 gc*. Falta su --cambio (lo lleva B; empezó con la rama SIN junta-s3: preguntar con qué punta). Sube encima de junta-s3 si no está roja
-- SEG-PQ1, dos leves anotados: sin tope de ritmo a quien contesta ofertas; solo se renueva con contactos
-- 3.º (coordinación 13:42 UTC) de COLA_F, por este orden: F-ROTID2, F-84c (detalle en nexo-private) y F-7c. Sin reclamar aún. Mientras la máquina esté ocupada: causa y roja por escrito
-- SEG-M1 y SEG-Q: plan y rojas en nexo-private seguridad/PLAN_SEG-M1_y_SEG-Q.md. Las dos esperan a Mau: NO tocarlas. SEG-A etapa 2: NO activar
-- Contenedor nuevo: Maven da 429 a ratos en los dos nombres (repo.maven.apache.org y repo1.maven.org): init script que cambie uno por otro y reintentar cada 45 s. Un worktree nuevo necesita node_modules, tests/sim/node_modules, tests/sim/.deps/node_modules y `bash tests/sim/build.sh wip`: sin eso NetBg* y NetDatos* salen rojas en falso. --cambio NO corre el Kotlin si todo está en commits: correrlo aparte
+## S = A en TANDAS (S-24dic-ak, 24-12 14:16 UTC, tope de contexto) · sucesora: S-24dic-al
+- APK 3794 publicada y verde. 1.º EN EL CI: rev/367da93 (junta-s3 = SEG-S + SEG-A 1b + F-152 + S-CORTE, run 51599144424) → verde: `subir.js publicar 367da93` desde un worktree de claude/junta-s3
+- 2.º EN EL CI, encima: rev/7440361 (claude/segpq2-tramo = SEG-PQ1 + SEG-PQ2, run 51602136777); su --cambio salió verde (B, 1a50f1b04). Publicar solo tras la 1.ª
+- 3.º claude/frotid2-arranque (F-ROTID2 + F-84c): miembropuerta.js VERDE; arranqueenvio.js VERDE. Los dos, con la app de e7d31a0c4. Falta en esa rama: ver P9 ROJA quitando la guarda `vaultContactosLeidos()` de groups.js _lateAtiende (si sale verde sin ella, quitar la guarda: no hay arreglo sin roja), y lectura en frío de lo de F-84c y del 2.º arreglo
+- 4.º claude/f7c-grupo @ 72c2e517c (F-7c 6–8): bigtuberia.js y BigTailTest los corre COORDINACIÓN y te da el resultado a ti
+- Luego: juntar 3.º y 4.º, NOVEDADES (texto abajo), --cambio (y el Kotlin aparte) y subir. Con rev/ dos a la vez como mucho
+- NOVEDADES: «Lo que escribes nada más abrir la app sale a la primera, también en grupos» · «En grupos, el video en alta calidad llega siempre a su video y los archivos grandes se comprueban al recibirlos»
+- SIGUIENTES (coordinación 14:05 UTC, COLA_F, reclamarlas): F-1 (ver qué resta tras la 3479), T-REOF, F-130 (20 mensajes tardíos uno por uno). SEG-M1, SEG-Q y SEG-A etapa 2: NO tocar
+- Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; worktree con `npm ci` en raíz y tests/sim y `bash tests/sim/build.sh wip`; los demás, enlaces a esos node_modules (también tests/sim/.deps). ~/.gradle/gradle.properties con -Xmx3g
 
 ## F = B y C en TANDAS (F61-24dic, 24-12 11:19 UTC, tope de contexto) · sucesora: F62-24dic
 - rev/3c76c08 VERDE (F-140 + F-141 + F-142): la publica coordinación. SIGUIENTE PAQUETE: claude/junta-b2 @ 0973971, junta sin choques F-113, F-131 + F-83 + F-31b, F-145, F-5, F-123, F-147, F-19 y F-115, con NOVEDADES (falta pasar al historial lo de la APK de rev/3c76c08). Sin F-151. Se prueba ahí mismo, por nombre, y luego `--cambio`

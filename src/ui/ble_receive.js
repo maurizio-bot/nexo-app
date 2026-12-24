@@ -17,11 +17,11 @@ import { isBlocked, isGroupWire, msgWhileBlocked, dejaId } from './bloqueo.js'; 
 import { fxRevoked } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 // 01-12 (cuadre de transporte, diag_cuadre.js): por qué camino llegó (el prefijo del deviceId)
 function _rxVia(dev) { var d = String(dev || ''); return /^net:/.test(d) ? 'internet' : /^lan:/.test(d) ? 'wifi' : /^wd:/.test(d) ? 'wifi-direct' : d ? 'bluetooth' : '?'; }
-// 3069: ¿texto cifrado del protocolo 2 en una sesión ya hecha? (cabecera de 3 campos: no es un primer mensaje X3DH)
+// 3069: ¿texto cifrado del protocolo 2 en una sesión ya hecha? (cabecera de 3 o 4 campos: no es un primer mensaje X3DH)
 function _e2Established(packed) {
   if (typeof packed !== 'string' || packed.indexOf('E2:') !== 0) return false;
   var hs = packed.substring(3).split(':')[0];
-  return hs.split('.').length === 3;
+  return hs.split('.').length < 5; // 4 = con época poscuántica (SEG-PQ1)
 }
 
 // Métodos de BLE_MESSAGE_METHODS: RECEPCIÓN: lo que entrega el nativo (paquetes, textos, señales) y su reparto.

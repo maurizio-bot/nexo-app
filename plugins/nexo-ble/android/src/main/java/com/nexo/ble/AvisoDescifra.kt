@@ -71,14 +71,14 @@ object AvisoDescifra {
 
     private fun abrir(st: JSONObject, from: String, to: String, msgId: String, packed: String, clave: String): ByteArray? {
         val p = packed.substring(PREFIX.length).split(':'); if (p.size != 2) return null
-        val f = p[0].split('.'); if (f.size != 3) return null // 6 o 7 campos: primer mensaje de una sesión, lo abre la app
-        val dh = f[0]; val pn = f[1].toInt(); val n = f[2].toInt(); if (pn < 0 || n < 0) return null
+        val f = p[0].split('.'); if (f.size != 3 && f.size != 4) return null // 6 o 7 campos: primer mensaje de una sesión, lo abre la app
+        val dh = f[0]; val pn = f[1].toInt(); val n = f[2].toInt(); val e = if (f.size == 4) f[3].toInt() else 0; if (pn < 0 || n < 0 || (f.size == 4 && e < 1)) return null // e: época poscuántica (SEG-PQ1)
         val ct = b64(p[1])
         val list = st.optJSONObject("sessions")?.optJSONArray(from) ?: return null
         for (i in 0 until list.length()) {
             val s = list.optJSONObject(i) ?: continue
             if (s.optString("rik") != clave) continue
-            val mk = try { claveDe(s, dh, pn, n) } catch (e: Exception) { null } ?: continue
+            val mk = try { claveDe(s, dh, pn, n, e) } catch (e: Exception) { null } ?: continue
             val aad = "NEXO2|${s.getString("ad")}|${p[0]}|$from|$to|$msgId".toByteArray(Charsets.UTF_8)
             val o = hkdf(mk, ByteArray(32), "NEXO-MK-v2", 44); mk.fill(0)
             try {
@@ -91,7 +91,7 @@ object AvisoDescifra {
     }
 
     // La clave de ESE mensaje, sin tocar la sesión: guardada (saltado), de la cadena actual o tras un paso nuevo del ratchet
-    private fun claveDe(s: JSONObject, dh: String, pn: Int, n: Int): ByteArray? {
+    private fun claveDe(s: JSONObject, dh: String, pn: Int, n: Int, e: Int): ByteArray? {
         s.optJSONObject("skipped")?.optString("$dh|$n")?.takeIf { it.isNotEmpty() }?.let { return b64(it) }
         val dhr = if (s.isNull("dhr")) "" else s.optString("dhr"); var ck: ByteArray; val nr: Int
         if (dh == dhr) {
@@ -102,8 +102,11 @@ object AvisoDescifra {
             if (old != null) for (i in 0 until old.length()) if (old.optString(i).let { it == dh || it == tag }) return null // cadena anterior
             if (!s.isNull("ckr") && pn - s.getInt("nr") > MAX_SKIP) return null
             nr = 0
+            // SEG-PQ1: el paso que lleva época mezcla además el secreto ML-KEM que la app dejó en la sesión; sin él, aviso de siempre
+            val q = s.optJSONObject("q"); val S = if (e == 0) null else { if (!s.optString("id").startsWith("r") || q == null || q.optInt("e") != e || q.optString("S").isEmpty()) return null; b64(q.getString("S")) }
             val sec = ecdh(s.getJSONObject("dhs").getJSONObject("priv").getString("d"), b64(dh))
-            val o = hkdf(sec, b64(s.getString("rk")), "NEXO-RK-v2", 64); ck = o.copyOfRange(32, 64); o.fill(0); sec.fill(0)
+            val ikm = if (S == null) sec else sec + S
+            val o = hkdf(ikm, b64(s.getString("rk")), if (S == null) "NEXO-RK-v2" else "NEXO-RK-PQ-v1", 64); ikm.fill(0); S?.fill(0); ck = o.copyOfRange(32, 64); o.fill(0); sec.fill(0)
         }
         if (n - nr > MAX_SKIP) return null
         for (i in nr until n) { val sig = hmac(ck, byteArrayOf(2)); ck.fill(0); ck = sig }
