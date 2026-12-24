@@ -63,6 +63,7 @@ const net = (p) => p.win.bleInterface.net;
 const sees = (p, nx) => !!(net(p) && net(p).canReach(nx));
 // conexiones con la suscripción del buzón (públicas y la propia)
 const subs = (p) => { const o = { pub: 0, own: 0, open: 0 }; net(p).relays.forEach((r, u) => { if (!r.open || r.gw) return; if (CFG.own.indexOf(u) >= 0) { if (r.sub) o.own++; return; } o.open++; if (r.sub) o.pub++; }); return o; };
+async function hasText(p, from, x) { return (await p.win.vaultLoadMessages(from)).some((m) => m.content === x); }
 
 (async () => {
   const r = { prueba: 'relespausa' }; let limita = false;
