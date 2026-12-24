@@ -893,4 +893,12 @@ export default {
   wt_pide_s: "你的 Wi-Fi 已关闭。打开后接收更快，无需互联网。",
   wt_pide_aviso: "想给你发送文件。打开 Wi-Fi 可更快接收。",
   wt_cerrar: "关闭",
+  // D-12
+  name_gate_7d: "如果填错，可以在最初 7 天内更正一次。",
+  name_fix_title: "更正你的名字",
+  name_fix_body: "只能更正一次。你的联系人会在聊天中看到原来的名字和新名字。",
+  name_fix_note: "✏️ 更正了名字：原来是“{a}”，现在是“{b}”。",
+  name_fix_note2: "✏️ 更正了名字：现在是“{b}”。",
+  prof_seen_fix: "你的联系人看到你的名字是“{name}”。可以更正一次；剩余天数：{n}。",
+  prof_name_fix: "更正我的名字",
 };

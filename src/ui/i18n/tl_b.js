@@ -893,4 +893,12 @@ export default {
   wt_pide_s: "Naka-off ang Wi-Fi mo. I-on ito para mas mabilis matanggap; hindi kailangan ng internet.",
   wt_pide_aviso: "Gusto kang padalhan ng file. I-on ang Wi-Fi mo para mas mabilis matanggap.",
   wt_cerrar: "Isara",
+  // D-12
+  name_gate_7d: "Kung nagkamali ka, puwede mo itong itama nang isang beses sa unang 7 araw.",
+  name_fix_title: "Itama ang pangalan mo",
+  name_fix_body: "Isang beses mo lang ito maitatama. Makikita ng mga contact mo sa chat ang dating pangalan at ang bago.",
+  name_fix_note: "✏️ Itinama ang pangalan: dati «{a}», ngayon «{b}».",
+  name_fix_note2: "✏️ Itinama ang pangalan: ngayon «{b}».",
+  prof_seen_fix: "Makikita ka ng mga contact mo bilang «{name}». Maitatama mo ito nang isang beses; natitirang araw: {n}.",
+  prof_name_fix: "Itama ang pangalan ko",
 };

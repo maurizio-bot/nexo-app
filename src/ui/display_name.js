@@ -12,6 +12,9 @@
  * duras: en el simulador el plugin de mentira responde; si no hay plugin, cae a vacío sin romper. La pantalla es
  * OBLIGATORIA (no se puede saltar) y se pre-rellena con el nombre actual del teléfono para que al usuario de siempre le
  * baste confirmar; el usuario nuevo escribe el suyo.
+ *
+ * D-12 (dueño 22-12): UNA corrección en los primeros 7 días desde que se eligió (corrigeNombre). Los contactos la ven escrita en el chat,
+ * con el nombre de antes (nombre_corrige.js). Un nombre elegido antes de esta versión, o que vuelve con Fénix, no trae la hora: queda fijo.
  */
 
 import { t } from './i18n.js';
@@ -19,6 +22,7 @@ import { storeGuard } from '../vault/carga_segura.js';
 
 var FILE = 'nexo_display_name.json';
 var NAME_MAX = 40;
+export var NAME_FIX_MS = 7 * 86400000;
 var _state = { name: '', locked: false };
 var _loaded = false;
 
@@ -28,6 +32,7 @@ function _pl() { try { return (window.Capacitor && window.Capacitor.Plugins && w
 // permitido pero DEJA los espacios tal cual (para poder escribir «Juan Pérez» mientras se teclea); _clean además colapsa
 // espacios y recorta (al confirmar / guardar).
 function _stripName(s) { return String(s == null ? '' : s).replace(/[0-9]/g, '').replace(/[^\p{L}\s'\-]/gu, '').slice(0, NAME_MAX); }
+export function limpiaNombre(s) { return _clean(s); }
 function _clean(s) { return _stripName(s).replace(/\s+/g, ' ').trim(); }
 
 function _lsGet(k) { try { return (typeof localStorage !== 'undefined') ? localStorage.getItem(k) : null; } catch (e) { return null; } }
@@ -44,9 +49,9 @@ export function loadDisplayName() {
   return _g.load(pl, function (o) {
     // 05-12: el archivo manda salvo que ya haya un nombre FIJADO por el espejo local (es el mismo; el espejo se escribe a la vez)
     if (o && o.name && (!(ls && _state.locked && _state.name) || (_pickedUnread && o.locked))) {
-      _state = { name: _clean(o.name), locked: !!o.locked }; _lsSet('nexo_display_name', _state.name);
+      _state = _leido(o); _lsSet('nexo_display_name', _state.name);
       if (_pickedUnread) { _pickedUnread = false; applyDisplayName(typeof window !== 'undefined' ? window.bleInterface : null); }
-    }
+    } else if (o && o.name && _clean(o.name) === _state.name) _state = _leido(o); // D-12: el espejo local no trae cuándo se eligió
     _pickedUnread = false;
   }).then(function () { _loaded = true; return _state.name; });
 }
@@ -63,11 +68,27 @@ export function applyDisplayName(bi) {
   try { if (bi && _state.name) { bi.localDeviceName = _state.name; window.dispatchEvent(new CustomEvent('nexo:me')); } } catch (e) {}
 }
 
+function _leido(o) { var s = { name: _clean(o.name), locked: !!o.locked }; if (o.at > 0) s.at = Number(o.at); if (o.fix) s.fix = 1; return s; }
+/** D-12: lo que queda para poder corregirlo (ms); 0 = ya no. Con el reloj del teléfono atrasado respecto a cuando se eligió, tampoco. */
+export function nombreQueda(now) {
+  var d = (now || Date.now()) - (_state.at || 0);
+  return displayNameLocked() && _state.at && !_state.fix && d >= 0 && d < NAME_FIX_MS ? NAME_FIX_MS - d : 0;
+}
+/** D-12: la única corrección. Devuelve el nombre de antes, o '' si no se pudo. */
+export function corrigeNombre(bi, name) {
+  var n = _clean(name), antes = _state.name;
+  if (!n || n === antes || !nombreQueda()) return '';
+  _state = { name: n, locked: true, at: _state.at, fix: 1 };
+  _save();
+  applyDisplayName(bi);
+  return antes;
+}
+
 /** Guarda el nombre elegido UNA sola vez y lo bloquea; lo aplica a bi.localDeviceName. Devuelve true si se guardó. */
 export function setDisplayNameOnce(bi, name) {
   var n = _clean(name);
   if (!n || displayNameLocked()) return false;   // vacío o ya fijado → no se cambia
-  _state = { name: n, locked: true };
+  _state = { name: n, locked: true, at: Date.now() };
   if (_g.started && !_g.ok) _pickedUnread = true; // elegido sin haber podido leer el archivo
   _save();
   applyDisplayName(bi);
@@ -107,7 +128,8 @@ export function nameGate(bi, opts) {
   opts = opts || {};
   var done = typeof opts.onDone === 'function' ? opts.onDone : function () {};
   if (typeof document === 'undefined') { try { done(); } catch (e) {} return; }
-  if (!nameGateNeeded(displayNameLocked(), opts.force)) { applyDisplayName(bi); try { done(); } catch (e) {} return; }
+  if (opts.corrige && !nombreQueda()) return;
+  if (!opts.corrige && !nameGateNeeded(displayNameLocked(), opts.force)) { applyDisplayName(bi); try { done(); } catch (e) {} return; }
   if (document.getElementById('nexo-name-overlay')) return;
   _injectStyles();
 
@@ -115,7 +137,7 @@ export function nameGate(bi, opts) {
   overlay.id = 'nexo-name-overlay';
   var box = document.createElement('div'); box.className = 'nm-in'; overlay.appendChild(box);
   var icon = document.createElement('div'); icon.className = 'nm-icon'; icon.textContent = '🪪';
-  var title = document.createElement('div'); title.className = 'nm-title'; title.textContent = t('name_gate_title', '¿Cómo te llamas?');
+  var title = document.createElement('div'); title.className = 'nm-title'; title.textContent = opts.corrige ? t('name_fix_title', 'Corrige tu nombre') : t('name_gate_title', '¿Cómo te llamas?');
   var body = document.createElement('div'); body.className = 'nm-body'; body.textContent = opts.motivo || t('name_gate_body', 'Este es el nombre con el que te van a ver tus contactos en Nexbeat.');
   var input = document.createElement('input'); input.className = 'nm-input'; input.id = 'nexo-name-input';
   input.type = 'text'; input.maxLength = NAME_MAX; input.autocomplete = 'off'; input.autocapitalize = 'words'; input.spellcheck = false;
@@ -123,7 +145,8 @@ export function nameGate(bi, opts) {
   var pre = _clean(opts.prefill || ''); // DOC2 #5 (29-11): vacío al empezar (antes el nombre del teléfono, p. ej. «Galaxy A54», que muchos aceptaban sin leer)
   if (pre) input.value = pre;
   var warn = document.createElement('div'); warn.className = 'nm-warn';
-  warn.innerHTML = t('name_gate_warn2', '✍️ <b>Tu nombre real, como te conocen.</b> Queda fijo: así tus contactos siempre te reconocen.'); // DOC2 #5: sin el «NO» en rojo
+  if (opts.corrige) warn.textContent = t('name_fix_body', 'Solo puedes corregirlo una vez. Tus contactos verán en el chat tu nombre de antes y el nuevo.');
+  else warn.innerHTML = t('name_gate_warn2', '✍️ <b>Tu nombre real, como te conocen.</b> Queda fijo: así tus contactos siempre te reconocen.') + ' ' + t('name_gate_7d', 'Si te equivocas, puedes corregirlo una vez en los primeros 7 días.'); // DOC2 #5: sin el «NO» en rojo
   var primary = document.createElement('button'); primary.className = 'nm-primary'; primary.id = 'nexo-name-ok';
   primary.textContent = t('name_gate_ok', 'Confirmar mi nombre');
   box.append(icon, title, body, input, warn, primary);
@@ -138,14 +161,15 @@ export function nameGate(bi, opts) {
   function refresh() {
     var live = _stripName(input.value);
     if (input.value !== live) input.value = live;   // #dueño 06-11: quita números/símbolos al instante (deja los espacios)
-    primary.disabled = _clean(input.value).length < 1;
+    primary.disabled = _clean(input.value).length < 1 || !!(opts.corrige && _clean(input.value) === _state.name);
   }
   input.addEventListener('input', refresh);
   function confirm() {
-    if (_clean(input.value).length < 1) return;
-    if (setDisplayNameOnce(bi, input.value)) {
+    if (primary.disabled) return;
+    var antes = opts.corrige ? corrigeNombre(bi, input.value) : '';
+    if (antes || (!opts.corrige && setDisplayNameOnce(bi, input.value))) {
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-      try { done(); } catch (e) {}
+      try { done(antes); } catch (e) {}
     }
   }
   primary.onclick = confirm;
@@ -181,5 +205,6 @@ if (typeof module !== 'undefined' && module.exports) {
     window.NEXO_myDisplayName = myDisplayName;
     window.NEXO_displayNameLocked = displayNameLocked;
     window.NEXO_conNombre = conNombre;
+    window.NEXO_nombreQueda = nombreQueda;
   } catch (e) {}
 }

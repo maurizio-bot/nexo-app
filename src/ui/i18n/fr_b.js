@@ -893,4 +893,12 @@ export default {
   wt_pide_s: "Votre Wi-Fi est désactivé. Activez-le pour le recevoir plus vite ; pas besoin d'internet.",
   wt_pide_aviso: "Veut vous envoyer un fichier. Activez votre Wi-Fi pour le recevoir plus vite.",
   wt_cerrar: "Fermer",
+  // D-12
+  name_gate_7d: "En cas d'erreur, vous pouvez le corriger une fois pendant les 7 premiers jours.",
+  name_fix_title: "Corrigez votre nom",
+  name_fix_body: "Vous ne pouvez le corriger qu'une fois. Vos contacts verront dans la discussion l'ancien nom et le nouveau.",
+  name_fix_note: "✏️ A corrigé son nom : avant «{a}», maintenant «{b}».",
+  name_fix_note2: "✏️ A corrigé son nom : maintenant «{b}».",
+  prof_seen_fix: "Vos contacts vous voient sous le nom «{name}». Vous pouvez le corriger une fois ; jours restants : {n}.",
+  prof_name_fix: "Corriger mon nom",
 };

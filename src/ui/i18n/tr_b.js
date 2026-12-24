@@ -893,4 +893,12 @@ export default {
   wt_pide_s: "Wi-Fi'ınız kapalı. Daha hızlı almak için açın; internet gerekmez.",
   wt_pide_aviso: "Size bir dosya göndermek istiyor. Daha hızlı almak için Wi-Fi'ınızı açın.",
   wt_cerrar: "Kapat",
+  // D-12
+  name_gate_7d: "Yanlış yazarsanız ilk 7 gün içinde bir kez düzeltebilirsiniz.",
+  name_fix_title: "Adınızı düzeltin",
+  name_fix_body: "Yalnızca bir kez düzeltebilirsiniz. Kişileriniz sohbette eski ve yeni adınızı görür.",
+  name_fix_note: "✏️ Adını düzeltti: önce «{a}», şimdi «{b}».",
+  name_fix_note2: "✏️ Adını düzeltti: şimdi «{b}».",
+  prof_seen_fix: "Kişileriniz sizi «{name}» olarak görür. Bir kez düzeltebilirsiniz; kalan gün: {n}.",
+  prof_name_fix: "Adımı düzelt",
 };

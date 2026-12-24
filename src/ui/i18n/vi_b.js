@@ -893,4 +893,12 @@ export default {
   wt_pide_s: "Wi-Fi của bạn đang tắt. Bật lên để nhận nhanh hơn; không cần internet.",
   wt_pide_aviso: "Muốn gửi cho bạn một tệp. Bật Wi-Fi để nhận nhanh hơn.",
   wt_cerrar: "Đóng",
+  // D-12
+  name_gate_7d: "Nếu nhập sai, bạn có thể sửa một lần trong 7 ngày đầu.",
+  name_fix_title: "Sửa tên của bạn",
+  name_fix_body: "Chỉ sửa được một lần. Liên hệ của bạn sẽ thấy tên cũ và tên mới trong cuộc trò chuyện.",
+  name_fix_note: "✏️ Đã sửa tên: trước là «{a}», nay là «{b}».",
+  name_fix_note2: "✏️ Đã sửa tên: nay là «{b}».",
+  prof_seen_fix: "Liên hệ thấy bạn là «{name}». Bạn có thể sửa một lần; số ngày còn lại: {n}.",
+  prof_name_fix: "Sửa tên của tôi",
 };

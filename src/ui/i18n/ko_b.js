@@ -893,4 +893,12 @@ export default {
   wt_pide_s: "내 Wi-Fi가 꺼져 있어요. 켜면 더 빨리 받을 수 있어요. 인터넷은 필요 없어요.",
   wt_pide_aviso: "파일을 보내려고 해요. Wi-Fi를 켜면 더 빨리 받을 수 있어요.",
   wt_cerrar: "닫기",
+  // D-12
+  name_gate_7d: "잘못 입력했다면 처음 7일 안에 한 번 고칠 수 있어요.",
+  name_fix_title: "이름 고치기",
+  name_fix_body: "한 번만 고칠 수 있어요. 연락처의 채팅에 이전 이름과 새 이름이 표시돼요.",
+  name_fix_note: "✏️ 이름을 고쳤어요: 이전 «{a}», 지금 «{b}».",
+  name_fix_note2: "✏️ 이름을 고쳤어요: 지금 «{b}».",
+  prof_seen_fix: "연락처에게 보이는 이름: «{name}». 한 번 고칠 수 있어요. 남은 일수: {n}",
+  prof_name_fix: "내 이름 고치기",
 };

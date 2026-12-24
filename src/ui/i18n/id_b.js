@@ -893,4 +893,12 @@ export default {
   wt_pide_s: "Wi-Fi Anda mati. Nyalakan agar lebih cepat diterima; tidak perlu internet.",
   wt_pide_aviso: "Ingin mengirimi Anda file. Nyalakan Wi-Fi agar lebih cepat diterima.",
   wt_cerrar: "Tutup",
+  // D-12
+  name_gate_7d: "Jika salah, Anda bisa memperbaikinya sekali dalam 7 hari pertama.",
+  name_fix_title: "Perbaiki nama Anda",
+  name_fix_body: "Hanya bisa diperbaiki sekali. Kontak Anda akan melihat nama lama dan nama baru di chat.",
+  name_fix_note: "✏️ Memperbaiki namanya: dulu «{a}», sekarang «{b}».",
+  name_fix_note2: "✏️ Memperbaiki namanya: sekarang «{b}».",
+  prof_seen_fix: "Kontak Anda melihat Anda sebagai «{name}». Bisa diperbaiki sekali; sisa hari: {n}.",
+  prof_name_fix: "Perbaiki nama saya",
 };

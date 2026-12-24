@@ -892,4 +892,12 @@ export default {
   wt_pide_s: "Your Wi-Fi is off. Turn it on to receive it faster; no internet needed.",
   wt_pide_aviso: "Wants to send you a file. Turn on your Wi-Fi to receive it faster.",
   wt_cerrar: "Close",
+  // D-12
+  name_gate_7d: "If you make a mistake, you can correct it once within the first 7 days.",
+  name_fix_title: "Correct your name",
+  name_fix_body: "You can only correct it once. Your contacts will see your old name and the new one in the chat.",
+  name_fix_note: "✏️ Corrected their name: it was «{a}», now it is «{b}».",
+  name_fix_note2: "✏️ Corrected their name: now it is «{b}».",
+  prof_seen_fix: "Your contacts see you as «{name}». You can correct it once; days left: {n}.",
+  prof_name_fix: "Correct my name",
 };

@@ -87,7 +87,13 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const llego = await waitFor(() => logs.some((l) => /\[B\].*cambio de nombre no admitido/.test(l)), 30000);
   r.B_segundo_no = llego && enB().name === 'Juan Pérez' && (await nota()).length === 1;
   const adm = B.win.NEXO_nombreAdmite, act = { a: 'Ana', n: 'Anna', ts: now };
-  r.regla_plazo = adm({ name: 'Ana', addedAt: now - 3 * DIA }, act, now) === true && adm({ name: 'Ana', addedAt: now - 9 * DIA }, act, now) === false && adm({ name: 'Ana', addedAt: now - DIA, nomAt: 1 }, act, now) === false;
+  r.regla_plazo = adm({ name: 'Ana', addedAt: now - 3 * DIA }, act, now) === true && adm({ name: 'Ana', addedAt: now - 38 * DIA }, act, now) === false && adm({ name: 'Ana' }, act, now) === false && adm({ name: 'Ana', addedAt: now - DIA, nomAt: 1 }, act, now) === false;
+  // con el nombre que B le puso, se queda el de B, y nadie le hace decir «antes» el de otra persona; una cuenta recuperada recuerda que ya lo corrigió
+  { const l = B.win.vaultLoadContacts(), c = l.find((x) => String(x.nexoId).toLowerCase() === idA); delete c.nomAt; c.name = 'Juan 2'; B.win.vaultSaveContacts(l);
+    B.win.NEXO_nombreLlega(idA, { act: 'nom', a: 'Mamá', n: 'Juan', ts: now }); await sleep(500);
+    const ult = (await nota()).pop(); r.mi_nombre_se_queda = enB().name === 'Juan 2' && enB().nomAt > 0 && !/Mamá/.test(ult.content) && /ahora «Juan»/.test(ult.content); }
+  { const { pathToFileURL } = require('url'); const cd = await import(pathToFileURL(path.join(buildDir, 'src/fenix/cuenta_datos.js')).href);
+    const v = cd.cuentaContactosRecuperados({ contacts: JSON.parse(JSON.stringify(cd.cuentaContactos([{ nexoId: idA, name: 'Juan', addedAt: now, nomAt: 5 }]))) }, now); r.recuperada_lo_recuerda = v[0].nomAt === 5; }
   // ---- 4: pasado el plazo o sin hora
   const queda = async (o, k) => { const n = new NativePhone(k, 'CC:CC:CC:CC:CC:0' + k.charCodeAt(0) % 10, opts); radio.add(n); n.load(); n.files.set('nexo_display_name.json', JSON.stringify(o)); const p = await boot(k, n); return p.win.NEXO_nombreQueda(); };
   const [viejo, sinHora, usado, vale] = await Promise.all([queda({ name: 'Ana', locked: true, at: now - 8 * DIA }, 'V'), queda({ name: 'Ana', locked: true }, 'S'), queda({ name: 'Ana', locked: true, at: now - DIA, fix: 1 }, 'U'), queda({ name: 'Ana', locked: true, at: now - DIA }, 'W')]);

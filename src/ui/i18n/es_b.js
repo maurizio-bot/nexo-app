@@ -893,4 +893,12 @@ export default {
   wt_pide_s: "Tu Wi-Fi está apagado. Enciéndelo para recibirlo más rápido; no hace falta internet.",
   wt_pide_aviso: "Quiere mandarte un archivo. Enciende tu Wi-Fi para recibirlo más rápido.",
   wt_cerrar: "Cerrar",
+  // D-12
+  name_gate_7d: "Si te equivocas, puedes corregirlo una vez en los primeros 7 días.",
+  name_fix_title: "Corrige tu nombre",
+  name_fix_body: "Solo puedes corregirlo una vez. Tus contactos verán en el chat tu nombre de antes y el nuevo.",
+  name_fix_note: "✏️ Corrigió su nombre: antes «{a}», ahora «{b}».",
+  name_fix_note2: "✏️ Corrigió su nombre: ahora «{b}».",
+  prof_seen_fix: "Tus contactos te ven como «{name}». Puedes corregirlo una vez; días que quedan: {n}.",
+  prof_name_fix: "Corregir mi nombre",
 };
