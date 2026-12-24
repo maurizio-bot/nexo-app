@@ -8,7 +8,7 @@ import { cleanVideoBlob, originalFits } from './video_clean.js';
 import { PREVIEW_MAX_SECONDS, _b64ToBlob, _blobToB64, _makeVideoPreview, _makeVideoThumb, _videoFormat } from './video_tools.js';
 import { _normId } from './chat_format.js';
 import { _isBLEContact } from './ble_helpers.js';
-import { rxApunta } from './rx_disco.js'; // S-29
+import { rxApunta } from './rx_disco.js'; import { idxDe } from '../core/id_autor.js'; // S-29
 import { _showPermissionError, _wdReach } from './ui_bits.js';
 import { isGroupWire, registerGroupHd, videoGroupChatOf } from './group_media.js';
 import { vaultBorradoPorMi, vaultHdFileName, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultReplaceAttachment, vaultSaveFile, vaultSetMessageFields } from '../vault/vault_manager.js';
@@ -320,8 +320,9 @@ export function _applyHdUpgrade(cid, msgId, payload, meta, rxId, de) {
     return gid ? vaultLoadMessages(gid) : null;
   }).then(function(l) {
     // F-84: en un grupo todos conocen el id de un mensaje: el HD solo lo pone quien mandó ese vídeo
-    var m = l && l.find(function(x) { return x.msgId === msgId; }), autor = m ? _normId(m.senderNexoId || '') : '';
+    var m = l && l[idxDe(l, msgId, de || cid)], autor = m ? _normId(m.senderNexoId || '') : '';
     if (m && (m._own || (autor && autor !== _normId(de || cid)))) { console.warn('[VIDEO] HD de ' + msgId + ' que no es de quien mandó el vídeo: descartado'); return 'ajeno'; } // i18n-ok: registro
+    if (m) msgId = m.msgId; // F-84c: el suyo, aunque otro ocupara antes ese id
     return vaultReplaceAttachment(chat, msgId, payload, { mime: mime, format: _videoFormat(mime), hd: true, preview: false });
   }).then(function(ok) {
     if (ok === 'onceSeen') { console.log('[VIDEO] HD de ' + msgId + ' descartado: era «ver una vez» y ya se abrió'); return; }

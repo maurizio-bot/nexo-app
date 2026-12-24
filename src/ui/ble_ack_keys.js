@@ -37,11 +37,13 @@ export const ackKeys = {
   _inAd(from, id) { return e2eOuterAd(from, this.ble && this.ble.localNexoId, id); },
   // F-ROTID2: recién abierta, el Nexbeat ID propio puede no estar leído aún (almacén lento) y va en los datos autenticados y en el remitente:
   // lo que salía así no lo podía abrir nadie. null = ya está (se sigue); si no, promesa: espera a tenerlo y entonces hace `fn`.
-  // Si al final no lo hay, no sale nada: queda ⏳
-  _sinMyNx(fn) {
+  // Si al final no lo hay, no sale nada: queda ⏳. id: mientras espera cuenta como en marcha (el reenvío de pendientes no lo manda otra vez)
+  _sinMyNx(fn, id) {
     var self = this, ble = this.ble;
     if (!ble || ble.localNexoId || !ble._nexoIdP) return null;
+    if (id && this.preparing) this.preparing.add(id);
     return this._whenMyNx().then(function(me) {
+      if (id && self.preparing) self.preparing.delete(id);
       if (!me) throw Object.assign(new Error('Aún sin el Nexbeat ID propio: queda pendiente'), { code: 'PEER_ABSENT' }); // i18n-ok: error interno
       return fn.call(self);
     });

@@ -134,7 +134,8 @@ function vigila(p) {
   gs.sendText(gid, 'primero al grupo');
   const enGrupo = (t) => waitFor(async () => (await B.win.vaultLoadMessages(gid)).some((m) => vis(m.content).trim() === t), 10000);
   ok('E4_grupo_listo', (await enGrupo('primero al grupo')) !== null);
-  await openChatWith(A, 'Familia');
+  await bi().openChat(gid); await sleep(600);
+  ok('E4_chat_abierto', bi()._activeChatDeviceId === gid);
   startingUp(A, 1500);
   sendText(A, 'al grupo al arrancar');
   await waitFor(() => own(A, gid, 'al grupo al arrancar'), 1000);

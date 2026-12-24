@@ -314,7 +314,7 @@ export class BleAckSystem {
     return 'net:' + cid;
   }
   sendChunkedMessage(deviceId, content, meta, messageId, seq, _fromPrep) {
-    var self = this, sinYo = self._sinMyNx(function() { return self.sendChunkedMessage(deviceId, content, meta, messageId, seq, _fromPrep); });
+    var self = this, sinYo = self._sinMyNx(function() { return self.sendChunkedMessage(deviceId, content, meta, messageId, seq, _fromPrep); }, messageId);
     if (sinYo) return sinYo; // F-ROTID2
     deviceId = self._avoidTinyBleText(deviceId, content, meta);
     var dst = meta && meta.dst, to = meta && meta.to;
@@ -377,7 +377,7 @@ export class BleAckSystem {
   // F-90: ¿es para alguien a quien bloqueé? (lo suyo espera ⏳ a que lo desbloquee; lo de un grupo sale)
   _bloqueado(deviceId, nx, id) { return !puedeSalir(_nxOf(nx) || _normId(this._resolveNexoId(deviceId)), id); }
   sendFile(deviceId, fileId, base64Data, meta) {
-    var self = this, sinYo = self._sinMyNx(function() { return self.sendFile(deviceId, fileId, base64Data, meta); });
+    var self = this, sinYo = self._sinMyNx(function() { return self.sendFile(deviceId, fileId, base64Data, meta); }, fileId);
     if (sinYo) return sinYo; // F-ROTID2
     if (archivoMudo(_nxOf(meta && (meta.dst || meta.to)) || _normId(this._resolveNexoId(deviceId)), fileId, meta)) return sinSalida();
     var running = self.outgoingStreams.get(fileId);

@@ -225,9 +225,9 @@ const online = (p) => p.win.bleInterface.net.online();
   r.P8_ok = r.P8_esperaba && r.P8_deja_s !== null && r.P8_sigue_retenido_s !== null && !(await enG('siete falso'));
 
   // P9
-  const c9 = A.win.vaultLoadContacts(); c9.find((c) => String(c.nexoId || '').toLowerCase() === idB).publicKey = falsa; A.win.vaultSaveContacts(c9); await sleep(800);
+  // B cambió de clave y A ya la aceptó (como en P5): la tarjeta que A tiene de él en el grupo es la de antes, así que solo la libreta dice que es él
   A.native.failLoads = /^nexo_groups/; await otroArranque();
-  const x9 = nid('p9'); llega(idB, x9, sobre('nueve', x9.slice(0, -suf.length)), falsa);
+  const x9 = nid('p9'); llega(idB, x9, sobre('nueve', x9.slice(0, -suf.length)), pkC);
   r.P9_espera_s = await waitFor(() => late(idB, x9), 5000);
   const FC = 'nexo_vault_contacts.json'; A.native.failLoads = null; let bien9 = null;
   const roto = A.native.load.bind(A.native); A.native.load = () => { bien9 = A.native.files.get(FC); A.native.files.set(FC, '{"contacts":['); return roto(); }; // el archivo sale dañado: la app abre sin contactos (con un error de lectura espera, F-156)
@@ -237,7 +237,7 @@ const online = (p) => p.win.bleInterface.net.online();
   await otroArranque(); A.native.load = roto; r.P9_entra_s = await waitFor(() => enG('nueve'), 20000);
   r.P9_ok = r.P9_espera_s !== null && r.P9_sin_contactos && r.P9_no_se_borra && r.P9_entra_s !== null;
 
-  r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
+  r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|initVault: SyntaxError/.test(l)).slice(0, 5); // (el de P9 es a propósito)
   const ok = r.grupo && r.tarjetas && r.borrados && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_ok && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok && r.P10_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('MIEMBROPUERTA ' + JSON.stringify(r));

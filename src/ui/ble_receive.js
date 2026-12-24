@@ -72,7 +72,7 @@ export const BLE_RECEIVE_METHODS = {
     if (raw.charAt(0) !== '{') return Promise.resolve(data);
     // F-ROTID2: sin mi ID aún (recién abierta, almacén lento) no se sabe si lo que lleva destino es para mí: lo mío se tomaba por ajeno y se
     // guardaba para reenviarlo. Se espera a tenerlo (lo demás de la cola va detrás, en orden)
-    if (!self.localNexoId && self._nexoIdP && !(data && data._sinId) && /"(to|dn)":"nx|"type":"(r[tqp]|ig)"/i.test(raw))
+    if (!self.localNexoId && self._nexoIdP && !(data && data._sinId) && /"(to|dn|dt)":"nx|"type":"(r[tqp]|ig)"/i.test(raw))
       return self._whenLocalId().then(function() { return self._prePayload(Object.assign({}, data, { _sinId: true })); });
     if (raw.indexOf('"type":"ni"') >= 0) {
       var pni = null;

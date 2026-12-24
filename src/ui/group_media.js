@@ -10,7 +10,7 @@
  * Estado por miembro en groups.st[id] (big: { nx: 'sent' }, hd: { mime, n: { nx: 'sent' } }), guardado con el grupo.
  */
 import { vaultHdFileName, vaultLoadFile, vaultLoadMessages, vaultSaveFile, vaultSetMessageFields } from '../vault/vault_manager.js';
-import { _videoFormat } from './video_tools.js';
+import { _videoFormat } from './video_tools.js'; import { idxDe } from '../core/id_autor.js';
 import { _setHdBadge } from './video_send.js';
 
 var WID_RE = /^(gm[0-9a-z]+)_([0-9a-z]{8})$/;
@@ -157,7 +157,7 @@ export function videoGroupChatOf(from, wid) {
   return gids.reduce(function(p, gid) {
     return p.then(function(found) {
       if (found) return found;
-      return vaultLoadMessages(gid).then(function(ms) { return (ms || []).some(function(m) { return m.msgId === wid; }) ? gid : null; });
+      return vaultLoadMessages(gid).then(function(ms) { return idxDe(ms || [], wid, nx) >= 0 ? gid : null; });
     });
   }, Promise.resolve(null));
 }

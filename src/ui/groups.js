@@ -17,6 +17,7 @@
  */
 import { vaultDeleteMessage, vaultPatchMessage } from '../vault/vault_manager.js';
 import { _failStatus, _isBLEContact } from './ble_helpers.js';
+import { vaultContactosLeidos } from '../vault/vault_contacts.js'; import { retGuarda } from './rx_retenidos.js';
 import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
 import { t } from './i18n.js';
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
@@ -185,10 +186,18 @@ export class Groups {
       // F-84: con la clave que lo abrió, como lo que llega en vivo: otra que la suya queda retenida
       var v = ya || !e.k || typeof ack._checkSender !== 'function' ? 'ok' : ack._checkSender(nx, { senderKey: e.k, proto: 2 });
       if (v === 'drop') { this._lateQuita(id); return; }
-      if (v === 'hold') ack._hold(nx, va, mid, { t: 'c', a: [e.s, e.t, e.m || {}, e.d || null], sk: e.k }); else if (!ya) va();
+      if (v === 'hold') { // F-84c: ya en disco con lo retenido, deja de esperar aquí (se repetía en cada arranque)
+        var rec = { t: 'c', a: [e.s, e.t, e.m || {}, e.d || null], sk: e.k };
+        ack._hold(nx, va, mid, rec); retGuarda(ack.ble, nx, mid, rec).then(function(ok) { if (ok) self._lateQuita(id); }, function() {});
+        return;
+      }
+      if (!ya) va();
       this._lateFin(id, de, mid);
       return;
     }
+    // F-84c: sin la libreta leída no se sabe si es contacto: ni se atiende ni se borra (si no se pudo leer, queda para el próximo arranque)
+    var lib = vaultContactosLeidos();
+    if (lib < 1) { if (!lib) setTimeout(function() { self._lateAtiende(id, e, ya); }, 300); return; }
     // F-84: de quien no es contacto, solo si es un miembro y con SU clave; si no, a Solicitudes y no se queda aquí (volvería en cada arranque)
     Promise.resolve(ya ? (typeof this.admite === 'function' && this.admite(nx, e.t, e.k, false)) : ack._deNoContacto(nx, e.t, null, e.k, (e.m && e.m.f) || '', mid, va, e.m && e.m.nf))
       .then(function(si) { if (si === true) self._lateFin(id, de, mid); else self._lateQuita(id); });
@@ -289,8 +298,9 @@ export class Groups {
     return true;
   }
   rejectInvite(id) {
-    var g = this.get(id);
+    var g = this.get(id), sg = this, yo = this._esperaYo();
     if (!g || !g.inv) return false;
+    if (yo) { yo.then(function(n) { if (n) sg.rejectInvite(id); }); return true; } // F-ROTID2: hasta poder avisar, sigue siendo una invitación
     g.inv = 0; delete g.invBy; delete g.invAt;
     console.log('[GROUP] Invitación a ' + g.id + ' rechazada: salgo del grupo');
     var r = this.leave(id, t('grp_reject_msg', '🚫 No aceptó la invitación'), true);
@@ -349,14 +359,14 @@ export class Groups {
     self._abreEstado(g, msgId, foto.to.filter(function(x) { return x !== me; }));
     if (!yo && !firma && !cola[gid]) { self._sendNow(gid, wire, msgId, seq, foto, cards, extra); return msgId; }
     // si la firma tarda, la copia de cada miembro se guarda ya (sin ella): si Android cierra la app en ese rato, se reenvía igual
-    var tarda = setTimeout(function() { if (self._me()) self._guardaCopias(g, wire, msgId, foto, cards, extra); }, 150);
+    var tarda = setTimeout(function() { self._guardaCopias(g, wire, msgId, foto, cards, extra); }, 150);
     var p = (cola[gid] || Promise.resolve()).then(function() { return yo; }).then(function() {
       me = self._me(); if (!me) throw new Error('sin el ID propio');
       if (!yo) return;
       if (self.st[msgId]) delete self.st[msgId].m[me]; // abierto sin saber cuál era yo
+      vaultDeleteMessage(me, msgId + '_' + me.substring(2)).catch(function() {}); // ni una copia para mí
       if (!extra && g.s && typeof self.canWrite === 'function' && !self.canWrite(gid)) { foto.to.forEach(function(nx) { self._onMemberStatus(msgId + '_' + nx.substring(2), 'failed'); }); throw new Error('sin permiso para escribir'); }
-      self._guardaCopias(g, wire, msgId, foto, cards, extra);
-    }).then(function() { return firma ? grpFirmar(gid, msgId, me, Date.now(), wire) : null; }).then(function(f) { clearTimeout(tarda); self._sendNow(gid, wire, msgId, seq, foto, cards, extra, f); })
+    }).then(function() { return firma ? grpFirmar(gid, msgId, me, Date.now(), wire) : null; }).then(function(f) { clearTimeout(tarda); if ((self.st[msgId] || {}).fuera) return; self._sendNow(gid, wire, msgId, seq, foto, cards, extra, f); })
       .catch(function(e) { clearTimeout(tarda); console.warn('[GROUP] ' + msgId + ': ' + (e && e.message)); }).then(function() { if (cola[gid] === p) delete cola[gid]; });
     cola[gid] = p;
     return msgId;
@@ -433,6 +443,7 @@ export class Groups {
   olvidaEnvio(msgId) {
     var self = this, st = self.st[msgId], n = 0;
     if (!st || !st.m) return 0;
+    if (self._firmando && self._firmando[st.g]) st.fuera = 1; // aún esperando su turno (firma o mi ID): que no salga después
     Object.keys(st.m).forEach(function(nx) {
       if ((STATUS_RANK[st.m[nx]] || 0) >= STATUS_RANK.sent) return;
       var wid = msgId + '_' + nx.substring(2); n++;
