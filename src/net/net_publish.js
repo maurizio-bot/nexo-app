@@ -345,7 +345,7 @@ export const netPublish = {
   _tagsOn(r) {
     var self = this, u = this._repU(), leo = this._leoAbiertos(), hist = this._repHist(), url = r && r.url, p = [], keys = [], sk = this.tagSk || new Map();
     var add = function(tag, split) { if (split && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };
-    (this.inTags || new Map()).forEach(function(nx, tag) { add(tag, self._repFromV(nx)); }); // (b)7: salvo que me diga que no llega
+    (this.inTags || new Map()).forEach(function(nx, tag) { if (self._ayerSobra(r, tag)) return; /* F-152 */ add(tag, self._repFromV(nx)); }); // (b)7: salvo que me diga que no llega
     if (!(r && r.paso)) (this.reqTags || new Map()).forEach(function(k0, tag) { add(tag, false); }); // solicitudes: quien manda no sabe dónde leo. F-124: por el internet de un desconocido no se piden
     var gf = this.grpTagFrom || new Map();
     (this.grpTags || new Map()).forEach(function(gid, tag) { add(tag, self._repFrom(_nidLc(gf.get(tag)))); });

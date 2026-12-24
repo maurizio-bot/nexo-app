@@ -104,7 +104,7 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   const LARGO = 'texto largo '.repeat(60);
   // B manda por el camino dirigido (con destino), con las piezas de la app; quien = lo que pone de remitente (sin ponerlo, lo de la app)
   const deVerdad = bi.sealedFrom; let n = 0, vistos = new Set(), recibe = null; const falso = new Map(); // id → el remitente que pone una app modificada
-  const oye = () => { recibe = NativePhone.prototype._closedReceive; nA._closedReceive = function (de, json) { try { const o = JSON.parse(json), id = o.msgId || o.m; if (falso.has(id)) { const f = falso.get(id); if (o.msgId) o.from = f; else o.fr = f; json = JSON.stringify(o); } if (o.i === 0 || o.msgId) vistos.add(id); } catch (e) {} return recibe.call(this, de, json); }; };
+  const oye = () => { recibe = NativePhone.prototype._closedReceive; nA._closedReceive = function (de, json) { try { const o = JSON.parse(json), id = o.msgId || o.m; if (falso.has(id)) { const f = falso.get(id); if (o.msgId) o.from = f; else o.fr = f; if (o.kc) o.kc = require('./trozos_salida').sumaCab(o); json = JSON.stringify(o); } if (o.i === 0 || o.msgId) vistos.add(id); } catch (e) {} return recibe.call(this, de, json); }; };
   const manda = async (llamada, x) => {
     x = x || {}; const id = llamada ? 'cs' + (Date.now().toString(16) + (n++).toString(16).padStart(2, '0')).slice(-12).padStart(12, '0') : 'msg' + Date.now() + 'dq' + (n++);
     if (llamada) (bi._callOut = bi._callOut || new B.win.Set()).add(id);

@@ -499,6 +499,7 @@ export const BLE_LINK_METHODS = {
       self._held.push({ nx: nx, release: release, id: msgId || null, ts: Date.now(), req: 1 });
       if (self._held.length > 50) (self._heldFuera || (self._heldFuera = new Set())).add((function(h) { return rxClave(h.nx, h.id); })(self._held.shift())); // S-29: sin ✓✓
     }
+    if (prev && prev.msg && !prev.name && name) { prev.name = String(name).replace(/[<>]/g, '').substring(0, 40); self._reqSave('nexo_req_in', all); _safeDispatchEvent('nexo:ble:reqIncoming', { count: all.length }); }
     if (!prev) {
       all.unshift({ id: nx, pk: pk, name: String(name || '').replace(/[<>]/g, '').substring(0, 40), ph: '', em: '', at: Date.now(), acc: false, inv: false, near: 0, dev: '', msg: 1 });
       self._reqSave('nexo_req_in', all);

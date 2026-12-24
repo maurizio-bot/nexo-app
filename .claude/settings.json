@@ -44,6 +44,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_relevo.js\"",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_parado.js\"",
+            "timeout": 15
           }
         ]
       }

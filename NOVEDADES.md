@@ -14,43 +14,38 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al mandar un archivo, si el Wi-Fi hace falta y no se puede usar, el chat te dice por qué: enciéndelo o pídeselo a tu contacto con un toque, y sale solo.
-- Las videollamadas por internet gastan menos datos.
-- Los avisos cortos se quedan 7 segundos; tócalos y se quitan.
-- Con Nexbeat cerrada, quien no es de tus contactos no puede hacer sonar tu teléfono una y otra vez.
-- La conexión por internet se mantiene mejor y gasta menos.
+- Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
+- Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
 </es-419>
 <it-IT>
-- Quando invii un file, se serve il Wi-Fi e non si può usare, la chat ti dice perché: accendilo o chiedilo al tuo contatto con un tocco, e parte da solo.
-- Le videochiamate via internet consumano meno dati.
-- Gli avvisi brevi restano 7 secondi; toccali e spariscono.
-- Con Nexbeat chiusa, chi non è tra i tuoi contatti non può far squillare il telefono di continuo.
-- La connessione a internet è più stabile e consuma meno.
+- Se ti scrive qualcuno che non è tra i tuoi contatti, vedi il suo nome solo se si verifica che viene dal suo telefono; altrimenti, o se usa una versione precedente, vedi il suo Nexbeat ID.
+- Via Bluetooth, una foto normale non arriva più a volte come «visualizza una volta» quando se ne perde un pezzo per strada: viene richiesto di nuovo e arriva bene.
 </it-IT>
 <en-US>
-- When a file needs Wi-Fi and it can't be used, the chat tells you why: turn it on or ask your contact with one tap, and it goes out by itself.
-- Video calls over the internet use less data.
-- Short notices stay for 7 seconds; tap one to dismiss it.
-- With Nexbeat closed, people who are not your contacts can't make your phone ring over and over.
-- The internet connection is steadier and uses less.
+- When someone who is not in your contacts writes to you, you see their name only if it is confirmed to come from their phone; if not, or if they use an older version, you see their Nexbeat ID.
+- Over Bluetooth, a normal photo no longer sometimes arrives as “view once” when a piece is lost on the way: it is requested again and arrives as it should.
 </en-US>
 <pt-BR>
-- Ao enviar um arquivo, se o Wi-Fi for necessário e não puder ser usado, o chat diz por quê: ligue ou peça ao seu contato com um toque, e ele sai sozinho.
-- As videochamadas pela internet gastam menos dados.
-- Os avisos curtos ficam 7 segundos; toque para fechar.
-- Com o Nexbeat fechado, quem não é seu contato não pode fazer seu telefone tocar sem parar.
-- A conexão pela internet fica mais estável e gasta menos.
+- Se alguém que não é seu contato escrever para você, o nome só aparece se for confirmado que veio do telefone dele; se não, ou se usar uma versão anterior, você vê o Nexbeat ID.
+- Pelo Bluetooth, uma foto normal não chega mais às vezes como “ver uma vez” quando um pedaço se perde no caminho: ele é pedido de novo e a foto chega certa.
 </pt-BR>
 <fr-FR>
-- Si un fichier a besoin du Wi-Fi et qu'il est inutilisable, le chat te dit pourquoi : allume-le ou demande-le à ton contact d'un geste, et il part tout seul.
-- Les appels vidéo par internet consomment moins de données.
-- Les messages courts restent 7 secondes ; touche-les pour les fermer.
-- Avec Nexbeat fermée, une personne hors de tes contacts ne peut plus faire sonner ton téléphone sans arrêt.
-- La connexion internet est plus stable et consomme moins.
+- Si une personne hors de vos contacts vous écrit, son nom ne s’affiche que s’il est confirmé qu’il vient de son téléphone ; sinon, ou si elle a une version plus ancienne, vous voyez son Nexbeat ID.
+- Par Bluetooth, une photo normale n’arrive plus parfois en « voir une fois » quand un morceau se perd en route : il est redemandé et la photo arrive bien.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK que sigue a la 3781 (F-140, F-141 y F-142; rev/3c76c08, 24-12-2026)
+- Al mandar un archivo, si el Wi-Fi hace falta y no se puede usar, el chat te dice por qué: enciéndelo o pídeselo a tu contacto con un toque, y sale solo.
+- Las videollamadas por internet gastan menos datos.
+
+### APK 3781 (24-12-2026)
+- Los avisos cortos se quedan 7 segundos para que te dé tiempo de leerlos; tócalos y se quitan.
+- Con Nexbeat cerrada, quien no es de tus contactos no puede hacer sonar tu teléfono una y otra vez.
+- La conexión por internet se mantiene mejor al salir y volver, y gasta menos.
+- Si el teléfono le corta internet a Nexbeat, tus mensajes entran en cuanto se lo devuelve.
 
 ### APK 3778 (24-12-2026)
 - Sin internet y sin ningún contacto cerca, tu mensaje puede salir por el internet de otro Nexbeat cercano aunque no lo conozcas, y por ahí te llega la respuesta. Lo que escribes va cifrado. Por ahora solo textos.

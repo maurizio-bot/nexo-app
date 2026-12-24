@@ -67,6 +67,17 @@ class TrozosBtTest {
         assertFalse(b.drain().any())
     }
 
+    // F-149: la misma suma que la app (vectores comunes con trozocab.js); con un pedazo de la cabecera perdido, se vuelve a pedir y no se guarda
+    @Test fun cabecera_mismaSumaQueLaApp() {
+        val l = JSONObject(java.io.File("../vectores/trozo_cabecera.json").readText()).getJSONArray("casos")
+        assertTrue(l.length() > 0); for (i in 0 until l.length()) { val c = l.getJSONObject(i); assertEquals(c.getString("kc"), TrozosBt.sumaCab(c.getJSONObject("o")), c.getString("n")) }
+    }
+    @Test fun leFaltaUnPedazoDeLaCabecera_seVuelveAPedir() {
+        fun con(xs: String) = va("aa", 0) { it.put("xs", "E2:QUJDREVG"); it.put("kc", TrozosBt.sumaCab(it)); it.put("k", TrozosBt.suma(it)); it.put("xs", xs) }
+        con("E2:QUEVG"); assertEquals("0", salio.single().second.getString("r")); assertTrue(b.trozosDe("m1", ana).isEmpty())
+        con("E2:QUJDREVG"); for (i in 1 until partes.size) va("aa", i); assertEquals(listOf("aa|$ana"), enteros); assertEquals(texto, junto())
+    }
+
     // ---- lo que se confirma es lo que mandó ----
     private val texto = "E2:" + "QUJDREVG".repeat(40); private val partes = texto.chunked(60)
     private fun s3(a: String, t: String = texto) = firma("msg3|f|m1|$ana|$yo|${a.substringBefore('n')}|${t.length}|" + java.security.MessageDigest.getInstance("SHA-256").digest(t.toByteArray()).joinToString("") { "%02x".format(it) })

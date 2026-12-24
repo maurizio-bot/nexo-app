@@ -1,5 +1,8 @@
 package com.nexo.ble
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 /**
  * Un relé de la escucha nativa (sacado de NetBg.kt el 22-12) con SU marca (F-25) y su límite de identificación (F-33).
  * lo (fase 1): relé de reserva que solo se ESCUCHA (no se publica en él salvo que un contacto lea ahí); pause: su pausa para publicar tras
@@ -41,6 +44,7 @@ internal class NetBgRele(val url: String) {
     private var gapConn = -1L
     /** Se cayó, se soltó o cambiaron sus etiquetas: lo suyo queda por pedir. Con margen, porque otro relé pudo entregar algo más nuevo antes. */
     @Synchronized fun deja(since: Long, piso: Long) {
+        oye()
         if (gapSince < 0) gapSince = maxOf(since - MARGEN_MS, minOf(piso, since))
         gapConn = if (gapConn < 0) gapSince else minOf(gapConn, gapSince); gapAsked = false
     }
@@ -48,9 +52,11 @@ internal class NetBgRele(val url: String) {
         if (gapSince < 0) gapSince = since
         gapAsked = false; gapConn = gapSince; authed = false; openedAt = 0L
         reto = ""; repide = false; porLotes = false; aceptadas.clear(); firmadas.clear(); pend.clear(); pubDe.clear()
+        pedidas = emptySet(); porEose = 0; if (mas) { mas = false; loteAt = 0L }
     }
     @Synchronized fun debe(desde: Long) { gapSince = if (gapSince < 0) desde else minOf(gapSince, desde); gapAsked = false }
     @Synchronized fun eose() {
+        if (porEose > 0) porEose--
         if (!gapAsked || ws == null) return
         gapAsked = false; gapSince = -1L
         if (reto.isNotEmpty() && authed && pend.isEmpty() && !repide && !porLotes) gapConn = -1L
@@ -66,21 +72,22 @@ internal class NetBgRele(val url: String) {
     private var authAt = 0L
     private var authLim: RelayPolicy.Pause? = null
     /** Un reto distinto deja sin valor lo firmado con el anterior. */
-    @Synchronized fun nuevoReto(c: String) { if (c != reto) { reto = c; firmadas.clear(); aceptadas.clear(); pend.clear() } }
+    @Synchronized fun nuevoReto(c: String) { if (c != reto) { reto = c; firmadas.clear(); aceptadas.clear(); pend.clear(); alPedir = emptySet() } }
     @Synchronized fun authHasta(now: Long): Long = authLim?.hasta?.takeIf { it > now } ?: 0L
     /** De estas etiquetas, las que aún no se firmaron en esta conexión (con un límite en marcha, ninguna). */
     @Synchronized fun porFirmar(pubs: Collection<String>, now: Long): List<String> {
         if (reto.isEmpty() || authHasta(now) > 0) return emptyList() // (porLotes sigue como estaba)
-        val faltan = pubs.filter { it !in firmadas }.take(MAX_AUTH); val lote = lote(authLim, now)
-        if (lote == 0) { porLotes = false; return faltan }
+        // F-152: con más de MAX_AUTH, también por lotes (las primeras, las de los chats recientes); antes, de la 41 en adelante no se firmaba ninguna
+        val faltan = pubs.filter { it !in firmadas }; val frena = lote(authLim, now); val lote = if (frena > 0) frena else MAX_AUTH
+        if (frena == 0 && !mas && faltan.size <= lote) { porLotes = false; return faltan }
         if (faltan.isNotEmpty() && now >= loteAt && now - loteAt < LOTE_MS) { porLotes = true; return emptyList() }
         if (faltan.isNotEmpty()) loteAt = now
-        porLotes = faltan.size > lote
+        porLotes = faltan.size > lote; mas = porLotes && frena == 0
         return faltan.take(lote)
     }
     // F-85: tras un límite, identificarse poco a poco (media hora desde que pasó, también en conexiones nuevas). Todas de golpe volvían a
     // toparlo y la pausa se doblaba, sin salir nunca. Con cada límite seguido, menos por vez. Igual que la app (net_relays._authLote)
-    private var loteAt = 0L
+    private var loteAt = 0L; private var mas = false
     /** Aún quedan etiquetas por firmar en los siguientes lotes. */
     @Volatile var porLotes = false; private set
     private val aceptadas = HashSet<String>()
@@ -109,7 +116,42 @@ internal class NetBgRele(val url: String) {
         return true
     }
 
+    // F-152: LO DE AYER, UNA VEZ POR HORA (como la app: net_relays._ayerVence). La etiqueta de ayer de cada contacto solo trae ya lo de quien tiene
+    // el reloj atrasado: firmarla en cada reconexión era la mitad de las identificaciones. oido = hasta cuándo oí DE VERDAD aquí cada etiqueta
+    // (en vivo y, si el relé pide identificarse, aceptada). La de ayer toca si no consta, si no se oyó pasado el cambio de día o hace 1 h.
+    private val oido = HashMap<String, Long>(); private var pedidas: Set<String> = emptySet(); private var porEose = 0
+    // Las que ya estaban aceptadas AL PEDIRLAS: hay relés que a las demás contestan «no hay más» sin decir que falta identificarse
+    private var alPedir: Set<String> = emptySet(); private var cerrada = false
+    private fun vale(pub: String) = !cerrada && pub in pedidas && (reto.isEmpty() || pub in alPedir)
+    /** El relé cerró la suscripción: ese REQ no tendrá su fin de lo guardado y nada de lo pedido cuenta como oído. */
+    @Synchronized fun cerro() { if (porEose > 0) porEose--; cerrada = true }
+    @Synchronized fun oye(now: Long = System.currentTimeMillis()) {
+        val at = minOf(ws?.vida ?: return, now); if (porEose > 0 || at <= 0) return
+        pedidas.forEach { if (vale(it) && at > (oido[it] ?: 0L)) oido[it] = at }
+    }
+    @Synchronized fun pidio(pubs: Collection<String>) { pedidas = pubs.toSet(); alPedir = aceptadas.toSet(); cerrada = false; porEose++ }
+    /** En una conexión que sigue abierta: ya toca pedir alguna de ayer que no se le pidió. */
+    @Synchronized fun tocaAyer(pubs: Collection<String>, ayer: Set<String>) = pubs.any { it in ayer && it !in pedidas }
+    /** Una etiqueta de ayer que a este relé no le toca aún (la que ya se le firmó o se le pidió en esta conexión se queda). */
+    @Synchronized fun sobra(pub: String, now: Long): Boolean = pub !in firmadas && pub !in pedidas && !vence(oido[pub] ?: 0L, now)
+    /** De estas, las de ayer que ya oí antes, y desde cuándo pedirlas (con una hora de margen); null = ninguna. */
+    @Synchronized fun desdeAyer(pubs: Collection<String>, ayer: Set<String>): Pair<List<String>, Long>? {
+        val l = pubs.filter { it in ayer && it in oido && !(porEose == 0 && vale(it)) }
+        return if (l.isEmpty()) null else Pair(l, l.minOf { oido.getValue(it) } - AYER_CADA_MS)
+    }
+    /** El REQ de estas etiquetas desde [desde]; las de ayer que ya oí, además en su filtro, desde entonces. Quedan apuntadas como pedidas. */
+    fun pide(sub: String, kind: Int, pubs: List<String>, desde: Long, ayer: Set<String>): String {
+        fun filtro(l: List<String>, ms: Long) = JSONObject().put("kinds", JSONArray(listOf(kind))).put("#p", JSONArray(l)).put("since", ms / 1000)
+        val ay = desdeAyer(pubs, ayer)?.let { (l, d) -> filtro(l, maxOf(d, System.currentTimeMillis() - NetBg.TTL_MSG_MS)) }
+        oye(); pidio(pubs)
+        return JSONArray(listOfNotNull("REQ", sub, filtro(pubs, desde), ay)).toString()
+    }
+    @Synchronized fun olvidaEtiquetas(valen: Set<String>) { oido.keys.retainAll(valen) }
+
     companion object {
+        const val AYER_CADA_MS = 3_600_000L
+        const val AYER_CAMBIO_MS = 600_000L
+        fun vence(at: Long, now: Long): Boolean = at <= 0 || at > now || now - at >= AYER_CADA_MS || at < now / 86_400_000L * 86_400_000L + AYER_CAMBIO_MS
         const val MARGEN_MS = 60_000L
         const val VIEJA_MS = 12_000L // menos que NetDatos.SOLAPA_MS
         const val MAX_AUTH = 40

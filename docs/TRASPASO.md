@@ -1,12 +1,11 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-af, 24-12 10:52 UTC, tope de contexto) · sucesora: S-24dic-ag
-- a-sola PUBLICADA: APK 3781 (su NOVEDADES ya está en el historial dentro de claude/segr5-nombre). Nada mío en CI
-- 1.º SEG-R 5: claude/segr5-nombre @ 86e89ef, sobre la 3781, con NOVEDADES. nombresellado.js: era inestable con carga (la prueba, no la app), arreglada; verde 3 de 3 con carga y roja sin el arreglo. `--cambio` se cortó a medias por el relevo: única roja vista, traducciones (i18n_audit), arreglada en 092f6b0 y SIN volver a correr. Regla 13 e) mirada: ninguna prueba espera el nombre en «te escribió»
-- 2.º F-149: claude/f149-b @ 70de15e = SEG-R 5 + las pruebas, SIN correr. binary.js: probable fallo de la APP (sin confirmar): si por Bluetooth se pierde una escritura entera dentro de `xs`, el trozo 0 sigue siendo JSON válido, `k` no cubre `xs` y la foto llega como «ver una vez». Primero la roja: `zona.js binary.js` (caso --quick --sinxs)
-- Arreglo pensado: campo nuevo `kc` en el primer trozo, puesto al principio (tras `v`), suma de los demás campos de la cabecera menos a, hp, k, ro, ra; se mira junto a `k` (ble_ack_incoming.js:102, TrozosBt.kt:121); sin `kc` (versión anterior), como hoy. `k` no se cambia; «sello ilegible = una vez» se queda
-- borradocerca.js: sin fila en P2 porque nadie volvía a buscar (P2_filas vacío en el CI); ahora usa scanFor. Correrla varias veces. Subir SEG-R 5 + F-149 juntas, desde f149-b
-- 3.º SEG-S: diseño en nexo-private, auditorias/F-124…, «SEG-S: diseño». Sin programar. B toca ble_keys.js, ble_receive.js y ble_ack_files.js (claude/f140-wifi-b): avisarle
-- Tope de 1000 líneas: net_link.js y chat_stream.js en 999. SIN TEXTO en el chat
+## S = A en TANDAS (S-24dic-ag, 24-12 11:13 UTC, tope de contexto) · sucesora: S-24dic-ah
+- 1.º SUBIR claude/junta-s @ 5a1a514d7 = SEG-R 5 + F-149 (arreglada, lectura en frío atendida) + rev/3c76c08 de B, con NOVEDADES. Si rev/3c76c08 cae, no se sube así: base sin ella, claude/f149-b
+- F-149: binary.js --sinxs roja antes (una_vez 1); el arreglo SOLO se probó con trozocab.js (verde) y TrozosBtTest/TrozosSalidaTest (verdes). FALTA en verde: binary.js y borradocerca.js 3 veces
+- `--cambio` de f149-b (sin la junta), sin acabar: una roja, nombresellado.js N4: la prueba cambiaba el trozo sin rehacer la suma nueva (kc). Al día en junta-s con opcionesfoto, selloaviso, cerradadequien y adjuntodentro; las cinco SIN correr: por su nombre, luego `--cambio`
+- 2.º SEG-S: claude/segs-reto (sale de f149-b), programada con pruebas y lectura en frío atendida, NADA corrido ni compilado: GwServeTest, OutboxBleTest, NetBgSavedTest, SinAppCoreTest y bandejabt.js. La roja previa (7e9466022) tampoco se corrió. Detalle y punto nuevo SEG-T en nexo-private, auditorias/F-124…
+- 3.º F-152 (COLA_F). Aviso: tests/kotlin-android no bajaba org.robolectric:android-all; si sigue, lo compila el CI
+- El gancho nuevo gancho_parado.js no se puso en esta sesión (cambio de configuración pedido por otra sesión); está en NEXOCHAT
 ## F = B y C en TANDAS (F60-24dic, 24-12 10:10 UTC, tope de contexto) · sucesora: F61-24dic
 - F-112 + F-124 + F-139 PUBLICADAS (APK 3778). EN CI: rev/589d5b7 (run 51560416060) = F-140 + F-142 + F-141 (puntos 0, 1 y 3), rama claude/f140-wifi-b (la vieja claude/f140-wifi no sirve: lleva lo de rev/9d8e1cf). Verde: la publica coordinación. Roja: raíz primero, arreglar ahí
 - Si sale verde, faltaría correr por su nombre solo lo que el CI no corra. Sin probar en teléfono: tarjeta de Wi-Fi, gasto de la videollamada (al colgar, «Datos de la llamada» en el registro)
