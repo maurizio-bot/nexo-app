@@ -19,6 +19,8 @@ var ID_RE = /^(nx|gr)[0-9a-z]{8}$/;
 var SWIPE_MIN = 0.35, SWIPE_EDGE = 24, SWIPE_SLOP = 10, UNDO_MS = 4500;
 var _arch = {};     // id → { at, m } (m: el silencio lo puso el archivado)
 var _hid = {};      // id → hora en que se quitó de la lista
+var _fold = [];     // D-6: carpetas [{ id, n: nombre, c: [ids de chat] }], en su orden
+var _fsel = '';     // la carpeta que se está viendo ('' = todos)
 var _view = false;  // true = la lista muestra solo los archivados
 
 function _n(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -29,10 +31,44 @@ var _guard = storeGuard(LISTVIEW_FILE, function() { _save(); }); // S-28: sin po
 function _save() {
   var p = _plugin();
   if (p && typeof p.saveToFile === 'function' && !_guard.hold()) {
-    try { Promise.resolve(p.saveToFile({ filename: LISTVIEW_FILE, content: JSON.stringify({ archived: _arch, hidden: _hid, savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
+    try { Promise.resolve(p.saveToFile({ filename: LISTVIEW_FILE, content: JSON.stringify({ archived: _arch, hidden: _hid, folders: _fold, savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
   }
 }
 function _changed() { try { window.dispatchEvent(new CustomEvent('nexo:listview')); } catch (e) {} _redraw(); }
+
+// ---------- D-6: carpetas (lo que se ve: carpetas_ui.js) ----------
+export var FOLD_MAX = 12, FOLD_NOMBRE = 24;
+var _foldTocado = false; // lo hecho antes de leer lo guardado se une, no se pisa
+export function carpetas() { return _fold.slice(); }
+export function carpetaSel() { return _fold.some(function(f) { return f.id === _fsel; }) ? _fsel : ''; }
+export function eligeCarpeta(id) { _fsel = String(id || ''); _changed(); }
+export function creaCarpeta(n, ids) {
+  n = String(n || '').trim().slice(0, FOLD_NOMBRE);
+  if (!n || _fold.length >= FOLD_MAX) return null;
+  var f = { id: 'c' + Date.now().toString(36) + _fold.length, n: n, c: (ids || []).map(_n).filter(function(x) { return ID_RE.test(x); }) };
+  _fold.push(f); _foldTocado = true; _save(); _changed();
+  return f;
+}
+/** ch: { n: nombre } o { con: id } / { sin: id } */
+export function cambiaCarpeta(id, ch) {
+  var f = _fold.filter(function(x) { return x.id === id; })[0]; if (!f) return;
+  if (ch.n) f.n = String(ch.n).trim().slice(0, FOLD_NOMBRE) || f.n;
+  if (ch.con && ID_RE.test(_n(ch.con)) && f.c.indexOf(_n(ch.con)) < 0) f.c.push(_n(ch.con));
+  if (ch.sin) f.c = f.c.filter(function(x) { return x !== _n(ch.sin); });
+  _foldTocado = true; _save(); _changed();
+}
+export function borraCarpeta(id) { _fold = _fold.filter(function(x) { return x.id !== id; }); _foldTocado = true; _save(); _changed(); }
+function _leeCarpetas(a) {
+  if (!Array.isArray(a)) return;
+  var l = a.filter(function(f) { return f && typeof f.id === 'string' && /^c[0-9a-z]{4,20}$/.test(f.id) && typeof f.n === 'string' && f.n.trim() && Array.isArray(f.c); })
+    .map(function(f) { return { id: f.id, n: f.n.trim().slice(0, FOLD_NOMBRE), c: f.c.map(_n).filter(function(x, i, t) { return ID_RE.test(x) && t.indexOf(x) === i; }) }; });
+  _fold = l.concat(_foldTocado ? _fold.filter(function(f) { return !l.some(function(x) { return x.id === f.id; }); }) : []).slice(0, FOLD_MAX);
+}
+/** Los de la carpeta que se está viendo (buscando o en los archivados, todos). */
+export function filtraCarpeta(rows, idOf, searching) {
+  var s = carpetaSel(), f = s && !searching && !_view ? _fold.filter(function(x) { return x.id === s; })[0] : null;
+  return f ? rows.filter(function(c) { return f.c.indexOf(_n(idOf(c))) >= 0; }) : rows;
+}
 
 export function isArchived(id) { return !!_arch[_n(id)]; }
 export function archivedView() { return _view; }
@@ -103,6 +139,7 @@ export function loadListView() {
         try {
           if (d && d.archived && typeof d.archived === 'object') Object.keys(d.archived).forEach(function(k) { var v = d.archived[k]; if (ID_RE.test(_n(k)) && v && typeof v === 'object') _arch[_n(k)] = { at: Number(v.at) || 0, m: !!v.m || !!(_arch[_n(k)] && _arch[_n(k)].m) }; });
           if (d && d.hidden && typeof d.hidden === 'object') Object.keys(d.hidden).forEach(function(k) { var v = Number(d.hidden[k]); if (ID_RE.test(_n(k)) && !_hid[_n(k)] && isFinite(v) && v > 0) _hid[_n(k)] = v; });
+          if (d) _leeCarpetas(d.folders);
         } catch (e) {}
       }
       _changed();
