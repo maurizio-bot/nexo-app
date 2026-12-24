@@ -47,7 +47,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK siguiente a la 3758 (F-138; rev/3caac9e, 24-12-2026)
+### APK siguiente a la 3760 (F-133; rev/5a7b474, 24-12-2026)
+- Cuando un contacto cercano cierra la app y vuelve, tu teléfono insiste hasta oírlo si el Bluetooth estaba ocupado. Antes podía cortarse esa conexión.
+
+### APK 3760 (23-12-2026)
 - Dentro del chat, el símbolo de Bluetooth tiene el mismo azul que el aro de la foto en la lista. Sigue poniéndose amarillo o rojo si la señal baja.
 
 ### APK 3758 (23-12-2026)
