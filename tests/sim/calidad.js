@@ -511,6 +511,24 @@ const { importSrc } = require('./srcmod');
     r.Q17b_contrapruebas = s2.join(',') === 'net,ble,net,net,ble,net,ble,ble';
     if (!r.Q17b_contrapruebas) r.q17b = s2;
   }
+  // Q18 (F-17b): la gracia de «recién vuelto» del Wi-Fi local. a) lecturas lentas sostenidas con la app detrás y vuelve a la vista SIN que
+  // llegue el aviso de visibilidad: la primera lectura (rtt −1, el dato de antes de irse) no cuenta. b) detrás, lentas y rápidas mezcladas
+  // (temporizadores frenados y una ráfaga): una gracia, no una por tanda; el Wi-Fi mudo tiene que contar.
+  {
+    const docAntes = global.document, NX = 'nxqqqqqqqq';
+    const mesa = () => { const q = new CalidadLive({ _linkView: new Map(), _macToNexoId: new Map(), net: { peers: new Map(), canReach: () => false, _backAt: 0 }, lan: { links: new Map([[NX, {}]]), quality: () => ({ up: true, rtt: -1, idle: 13000 }) } });
+      q.n = 0; q._anotar = (nx, k) => { if (k === 'lan') q.n++; }; return q; };
+    let t = 5e6; const pasa = (q, ms) => { const a = q.n; q.tick(t += ms); return q.n - a; };
+    global.document = { visibilityState: 'hidden' };
+    const a = mesa(); pasa(a, 5000); for (let i = 0; i < 5; i++) pasa(a, 60000);
+    global.document.visibilityState = 'visible'; const alVolver = pasa(a, 60000), luego = (pasa(a, 5000), pasa(a, 5000), pasa(a, 5000), pasa(a, 5000));
+    r.Q18a_vuelve_sin_aviso = alVolver === 0 && luego === 1;
+    global.document.visibilityState = 'hidden';
+    const b = mesa(); pasa(b, 5000); let cuentan = 0; for (let i = 0; i < 5; i++) cuentan += pasa(b, 60000) + pasa(b, 1000);
+    r.Q18b_detras_una_gracia = cuentan === 8;
+    if (!r.Q18a_vuelve_sin_aviso || !r.Q18b_detras_una_gracia) r.q18 = { alVolver, luego, cuentan };
+    global.document = docAntes;
+  }
   if (!Object.keys(r).filter((k) => /^Q11/.test(k)).every((k) => r[k])) r.q11_logs = logs.filter((l) => /CALIDAD/.test(l)).slice(-12);
   console.log = orig;
   r.resultado = Object.keys(r).filter((k) => /^Q\d/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';

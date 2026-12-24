@@ -292,6 +292,22 @@ const { importSrc } = require('./srcmod');
           (r.R_v_num = r.R_v_num || {})[k + '_s'] = Math.round(sig / 1000);
           r['R_v_vuelve_la_red_suelo_corto_' + k] = iv.length === 11 && bv.length === 1 && sig > 0 && sig <= 30000;
         }
+        // R_w (F-17b): sin la parte de internet (net nulo) no se publicó nada: es «sin internet» (≤ 60 s), no «sin buzón» (hasta 10–20 min)
+        const bw = Object.assign({ net: null, ackSystem: { isDone: () => false, pendingAcks: new Map() }, _noteWakePending() {} }, BLE_SEND_METHODS);
+        r.R_w_sin_net_es_sin_red = (await bw._respaldoVa(nx, 'mw', 7, null, false)) === 'sin_red';
+        // R_x (F-17b): 8 intentos sin buzón y el contacto gana buzón: sale en el primer repaso, UNA vez; sin buzón, el repaso no adelanta nada
+        reloj = t0; const ix = [], bx = []; let buz = false; global.vaultLoadMessages = () => Promise.resolve([{ msgId: 'mx', content: 'SOBRE-X', seq: 8, _own: true, status: 'sending' }]);
+        const nz = mk({}, null); nz.online = () => true; nz.mailboxOk = () => buz; nz.ble = mkBle(() => { bx.push(reloj); return Promise.resolve(); }); nz.ble.net = nz;
+        nz.ble._noteWakePending = () => { ix.push(reloj); }; nz._cal().rnd = () => 0;
+        nz.ble._armDeliverySafetyNet(nx, 'hola', 'mx', 8); clearTimeout(nz._calRespT);
+        const repasa = async (t) => { reloj = t; nz.calRespaldoTick(reloj); clearTimeout(nz._calRespT); await turno(); clearTimeout(nz._calRespT); };
+        for (let i = 0; i < 40 && ix.length < 8; i++) await repasa(Math.max(nz._cal().proximo(), reloj + 1));
+        const n8 = ix.length, faltaba = nz._cal().proximo() - reloj;
+        await repasa(reloj + 5000); const quieto = ix.length === n8;
+        buz = true; await repasa(reloj + 5000); const sale = bx.length;
+        for (let i = 0; i < 6; i++) await repasa(reloj + 5000);
+        r.R_x_gana_buzon_sale_ya = n8 === 8 && faltaba > 60000 && quieto && sale === 1 && bx.length === 1;
+        r.R_x_num = { n8, faltaba, quieto, sale, total: bx.length };
       } finally { Date.now = real; }
     }
   }
