@@ -56,6 +56,24 @@ try {
   const t7 = T.soltar({ cwd: S, rama: 'claude/s6' });
   const t7b = T.tomar({ cwd: F, rama: 'claude/f7', rev: 'rev/eeeeeee', now: now + 9 * MIN, runDe: enCI });
   ok(t7.ok && t7b.ok, 'T7 soltar tras publicar: queda libre para la otra');
+  // T9–T12 (24-12, dueño: «se están retrasando mucho… de raíz»): la siguiente no espera parada a que acabe la anterior
+  const enc = { rama: 'claude/s6', contiene: () => true };
+  ok(T.decidir(tu, enc, run('in_progress', null), now + 5 * MIN).libre && !T.decidir(tu, { rama: 'claude/s6', contiene: () => false }, run('in_progress', null), now + 5 * MIN).libre
+    && T.decidir(tu, enc, run('completed', 'success', now + 10 * MIN), now + 11 * MIN).libre, 'T9 con la revisión de F en curso o publicándose: S sube si la lleva dentro; si no la lleva, espera');
+  const seg = Object.assign({}, tu, { rama: 'claude/s6', sobre: 'rev/ccccccc' }), yo3 = { rama: 'claude/f9', contiene: () => true };
+  ok(!T.decidir(seg, yo3, run('in_progress', null), now + 5 * MIN, run('in_progress', null)).libre && T.decidir(seg, yo3, run('in_progress', null), now + 5 * MIN, run('completed', 'success')).libre, 'T10 dos a la vez como mucho: la tercera espera a que acabe la primera');
+  ok(T.decidir(seg, { rama: 'claude/f11a', contiene: () => false }, run('in_progress', null), now + 5 * MIN, run('completed', 'failure')).libre, 'T11 la de abajo salió roja: su arreglo no espera a la que iba encima');
+  g(F, 'fetch -q origin'); g(F, 'checkout -q -b x1'); fs.writeFileSync(path.join(F, 'a1'), '1'); g(F, 'add -A'); g(F, 'commit -qm a1');
+  const r1 = 'rev/' + g(F, 'rev-parse --short=7 HEAD'); g(F, 'push -q origin HEAD:refs/heads/' + r1);
+  T.soltar({ cwd: F, rama: 'claude/f7' });
+  const p1 = T.tomar({ cwd: F, rama: 'x1', rev: r1, now, runDe: enCI });
+  g(S, 'fetch -q origin'); g(S, 'checkout -q -B y1 origin/NEXOCHAT');
+  const sinElla = T.tomar({ cwd: S, rama: 'y1', rev: 'rev/1111111', now: now + MIN, runDe: enCI });
+  g(S, 'fetch -q origin ' + r1); g(S, 'merge -q --no-edit FETCH_HEAD');
+  const conElla = T.tomar({ cwd: S, rama: 'y1', rev: 'rev/2222222', now: now + 2 * MIN, runDe: enCI });
+  g(F, 'fetch -q origin NEXOCHAT'); const l12 = T.leer(g(F, 'show origin/NEXOCHAT:' + T.ARCHIVO));
+  const s12 = T.soltar({ cwd: F, rama: 'x1' }); g(F, 'fetch -q origin NEXOCHAT');
+  ok(p1.ok && !sinElla.ok && conElla.ok && l12 && l12.rama === 'y1' && l12.sobre === r1 && s12.ok && T.leer(g(F, 'show origin/NEXOCHAT:' + T.ARCHIVO)).rama === 'y1', 'T12 con git de verdad: sin llevarla dentro, no; con ella, sí; al publicar la primera el turno sigue siendo de la segunda');
   // T8
   const sub = fs.readFileSync(path.join(__dirname, 'subir.js'), 'utf8');
   const iRev = sub.indexOf("empujar('rev/'"), iTom = sub.indexOf('turno_publicar').valueOf();
