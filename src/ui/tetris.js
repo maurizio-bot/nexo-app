@@ -39,6 +39,7 @@ export function loadScores() {
 // clasificación del Tetris: cuenta el mejor puntaje de hoy (game_records.js lo comparte).
 var DIA_KEY = 'nexo_tetris_dia';
 export function loadDia(dia) { try { var o = JSON.parse(localStorage.getItem(DIA_KEY) || 'null'); return o && o.d === dia && o.s > 0 ? o.s | 0 : 0; } catch (e) { return 0; } }
+export function ultimoDia() { try { var o = JSON.parse(localStorage.getItem(DIA_KEY) || 'null'); return o && o.d > 0 && o.s > 0 ? o : null; } catch (e) { return null; } } // el último reto jugado
 function _saveDia(G) {
   var s = Math.max(0, Math.floor(G.score) || 0), ya = loadDia(G.dia), hoy = 0;
   try { hoy = (JSON.parse(localStorage.getItem(DIA_KEY) || 'null') || {}).d | 0; } catch (e) {}

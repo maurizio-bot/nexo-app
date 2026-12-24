@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "Tamam: {name} artık kişilerinde değil.",
   chat_e2e_proto1: "⚠️ {name} eski şifrelemeli eski bir Nexbeat sürümü kullanıyor. Nexbeat'i güncellemesini iste: {fecha} tarihinden itibaren güncelleyene kadar yazışamayacaksınız.",
   chat_e2e_proto1_off: "⚠️ {name} eski bir Nexbeat sürümü kullanıyor. {fecha} tarihinden beri eski şifreleme kabul edilmiyor: yazdıkların Nexbeat güncellenene kadar bekler.",
-  game_rank_all: "Tümü",
-  game_rank_by_wins: "Galibiyete göre",
-  game_rank_by_score: "Puana göre",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "Duraklat",
   game_paused: "⏸ Duraklatıldı",

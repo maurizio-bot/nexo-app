@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "تم: لم يعد {name} في جهات اتصالك.",
   chat_e2e_proto1: "⚠️ يستخدم {name} إصدارًا قديمًا من Nexbeat بتشفير سابق. اطلب منه تحديث Nexbeat: اعتبارًا من {fecha} لن تتمكنا من المراسلة حتى يحدّثه.",
   chat_e2e_proto1_off: "⚠️ يستخدم {name} إصدارًا قديمًا من Nexbeat. منذ {fecha} لم يعد تشفيره السابق مقبولًا: ما تكتبه ينتظر حتى يحدّث Nexbeat.",
-  game_rank_all: "الكل",
-  game_rank_by_wins: "حسب الانتصارات",
-  game_rank_by_score: "حسب النقاط",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "إيقاف مؤقت",
   game_paused: "⏸ متوقف مؤقتًا",

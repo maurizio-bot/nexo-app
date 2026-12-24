@@ -1,48 +1,86 @@
 /**
- * D-14 (dueño 22-12): el Tetris de uno también cuenta en la clasificación, con los RÉCORDS de los contactos. Mi mejor puntaje se le manda
- * (acción oculta cifrada, sin aviso ni «no leído») solo a quien ya jugó conmigo a algo o me mandó el suyo: a nadie más se le cuenta que juego.
- * Sale al superarlo y al abrir la clasificación, una vez por puntaje y contacto. Lo que dice el otro es suyo y se enseña como tal; una
- * versión vieja ignora la acción.
+ * D-14 (dueño 22-12 y 24-12 20:29 UTC): la clasificación es del PUNTAJE MÁS ALTO, mío y de TODOS mis contactos aceptados (aunque nunca hayan
+ * jugado conmigo), cada juego con su tabla: no se suman ni se mezclan. Cada teléfono manda los suyos en UNA acción oculta cifrada, sin aviso ni
+ * «no leído»: { r: { juego: puntaje, … }, d: [AAAAMMDD, puntaje del reto de ese día] }. Nunca a bloqueados ni a quien no es contacto.
+ * Freno: sale solo si algo subió, de uno en uno (uno cada 4 s, primero con quien hablé hace menos) y como mucho una vez cada 10 min por
+ * contacto, con lo último; el que aún no se entregó se cambia por el nuevo. Lo que dice el otro es suyo; una versión vieja ignora la acción.
  */
-import { loadScores, loadDia, openTetrisDia } from './tetris.js';
+import { loadScores, loadDia, ultimoDia, openTetrisDia } from './tetris.js';
 import { _sendTextTo } from './send.js';
 import { _normId } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
-import { vaultFindContactByNexoId } from '../vault/vault_manager.js';
-import { recordOppScore, gameContacts, recordSentOf, noteRecordSent, gameStatsReady, recordDia, diaSentOf, noteDiaSent, diaBoard } from './game_stats.js';
+import { vaultFindContactByNexoId, vaultLoadContacts, vaultDeleteMessage } from '../vault/vault_manager.js';
+import { gameStatsReady, misMejores, recordPeer, recordDia, recSentOf, noteRecSent, tabla, diaBoard } from './game_stats.js';
 
-export function myTetrisBest() { var l = loadScores(); return Math.min(10000000, l.reduce(function(m, e) { return Math.max(m, e.score | 0); }, 0)); } // el mismo tope que se apunta (game_stats)
+var NX_RE = /^nx[0-9a-z]{8}$/, TOPE = 10000000, ENTRE_MS = 4000, CADA_MS = 10 * 60000, DIA_MS = 86400000;
+var JUEGOS = ['tetris', 'tetvs', 'c4', 'tenis', 'lab'];
+var _cola = [], _reloj = null, _ult = {}, _ids = {};
 
-function _manda(nx, s) {
-  if (!(s > 0) || recordSentOf(nx, 'tetris') >= s || isBlocked(nx) || !vaultFindContactByNexoId(nx)) return;
-  if (_sendTextTo(nx, JSON.stringify({ type: 'nexo_act', act: 'rec', g: 'tetris', s: s }), '', true)) noteRecordSent(nx, 'tetris', s);
+export function myTetrisBest() { return Math.min(TOPE, loadScores().reduce(function(m, e) { return Math.max(m, e.score | 0); }, 0)); }
+/** Mis mejores marcas: { r: { juego: puntaje }, d: [dia, puntaje] | undefined }. */
+function _mias() {
+  var b = misMejores(), r = {}, u = ultimoDia(), n = Date.now();
+  JUEGOS.forEach(function(g) { var v = g === 'tetris' ? myTetrisBest() : b[g] | 0; if (v > 0) r[g] = v; });
+  var o = { r: r }; if (u && (u.d === hoyDia(n) || u.d === hoyDia(n - DIA_MS))) o.d = [u.d, Math.min(TOPE, u.s)];
+  return o;
 }
-export function comparteRecord() { return gameStatsReady().then(function(ok) { if (!ok) return; var s = myTetrisBest(); gameContacts().forEach(function(nx) { _manda(nx, s); }); }); }
+function _falta(nx, o) { // ¿hay algo que ese contacto aún no tenga?
+  var e = recSentOf(nx) || {}, r = e.r || {}, d = e.d || [];
+  return Object.keys(o.r).some(function(g) { return o.r[g] > (r[g] | 0); }) || !!(o.d && (d[0] !== o.d[0] || o.d[1] > (d[1] | 0)));
+}
+function _vale(nx) { return NX_RE.test(nx) && !isBlocked(nx) && !!vaultFindContactByNexoId(nx); }
+function _anota(l) {
+  var o = _mias(); l.forEach(function(nx) { if (_cola.indexOf(nx) < 0 && _vale(nx) && _falta(nx, o)) _cola.push(nx); });
+  _anda(500);
+}
+function _anda(ms) { if (!_reloj && _cola.length) _reloj = setTimeout(_paso, ms); }
+function _paso() {
+  _reloj = null;
+  var n = Date.now(), espera = function(nx) { return Math.max(0, Math.min(CADA_MS, CADA_MS - (n - (_ult[nx] || 0)))); };
+  var i = _cola.findIndex(function(nx) { return !_ult[nx] || espera(nx) === 0; });
+  if (i < 0) { _anda(Math.min.apply(null, _cola.map(espera))); return; }
+  var nx = _cola.splice(i, 1)[0], o = _mias();
+  if (_vale(nx) && _falta(nx, o)) {
+    if (_ids[nx]) { vaultDeleteMessage(nx, _ids[nx]).catch(function() {}); delete _ids[nx]; }
+    var id = _sendTextTo(nx, JSON.stringify({ type: 'nexo_act', act: 'rec', r: o.r, d: o.d }), '', true);
+    if (id) { _ids[nx] = id; _ult[nx] = n; noteRecSent(nx, o); }
+  }
+  _anda(ENTRE_MS);
+}
+/** Mis marcas, a los contactos que no las tengan (con el freno de arriba). */
+export function comparteRecords() {
+  return gameStatsReady().then(function(ok) {
+    if (!ok) return;
+    _anota((vaultLoadContacts() || []).slice().sort(function(a, b) { return (b.lastMessageAt || 0) - (a.lastMessageAt || 0); }).map(function(c) { return _normId(c.nexoId || c.deviceUUID); }));
+  });
+}
+export function tablaDe(juego) { return juego === 'dia' ? diaBoard(hoyDia(), myDia()) : tabla(juego, juego === 'tetris' ? myTetrisBest() : 0); }
 
-// D-21: RETO DE HOY. Las piezas salen de la fecha del teléfono: todos juegan la misma cola sin que nadie la mande. El mejor puntaje del día va
-// por la misma acción oculta (g:'dia', d:AAAAMMDD) y a los mismos (con quien ya jugué); una versión vieja la ignora.
+// D-21: RETO DE HOY. Las piezas salen de la fecha del teléfono: todos juegan la misma cola sin que nadie la mande.
 export function hoyDia(ms) { var d = new Date(ms || Date.now()); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
 export function diaSemilla(dia) { var x = Math.imul((dia | 0) ^ 0x4e455842, 2654435761); x ^= x >>> 15; return (Math.imul(x, 0x85ebca6b) ^ x >>> 13) >>> 0; }
 export function openReto() { var d = hoyDia(); return openTetrisDia(d, diaSemilla(d)); }
 export function myDia() { return loadDia(hoyDia()); }
-export function retoBoard() { return diaBoard(hoyDia(), myDia()); }
-function _mandaDia(nx, d, s) {
-  if (!(s > 0) || diaSentOf(nx, d) >= s || isBlocked(nx) || !vaultFindContactByNexoId(nx)) return;
-  if (_sendTextTo(nx, JSON.stringify({ type: 'nexo_act', act: 'rec', g: 'dia', d: d, s: s }), '', true)) noteDiaSent(nx, d, s);
-}
-export function comparteDia(dia) { return gameStatsReady().then(function(ok) { if (!ok) return; var d = dia || hoyDia(), s = Math.min(10000000, loadDia(d)); gameContacts().forEach(function(nx) { _mandaDia(nx, d, s); }); }); }
-var DIA_MS = 86400000;
-function _diaLlega(nx, d, s) { // ayer, hoy o mañana (husos horarios): otra fecha no se guarda
-  var n = Date.now(); if ([hoyDia(n), hoyDia(n - DIA_MS), hoyDia(n + DIA_MS)].indexOf(d) < 0) return;
-  gameStatsReady().then(function(ok) { if (!ok) return; recordDia(nx, d, s); var h = hoyDia(); _mandaDia(nx, h, Math.min(10000000, loadDia(h))); _pinta(); });
-}
-function _pinta() { try { window.dispatchEvent(new CustomEvent('nexo:records')); } catch (e) {} }
 
-/** Llegó el récord de un contacto (chat_actions._applyChatAction). */
+/** Llegaron las marcas de un contacto (chat_actions._applyChatAction). */
 export function recordOnAction(sender, act) {
-  var nx = _normId(sender), s = Number(act && act.s);
-  if (!act || (act.g !== 'tetris' && act.g !== 'dia') || !(s > 0) || !isFinite(s) || !vaultFindContactByNexoId(nx) || isBlocked(nx)) return;
-  if (act.g === 'dia') { _diaLlega(nx, act.d, s); return; }
-  gameStatsReady().then(function(ok) { recordOppScore(nx, 'tetris', s); if (ok) _manda(nx, myTetrisBest()); _pinta(); });
+  var nx = _normId(sender), num = function(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? v : 0; };
+  if (!act || !_vale(nx)) return;
+  var r = {}, d = Array.isArray(act.d) ? act.d : [], n = Date.now();
+  if (act.r && typeof act.r === 'object') JUEGOS.forEach(function(g) { var v = Object.prototype.hasOwnProperty.call(act.r, g) ? num(act.r[g]) : 0; if (v) r[g] = v; });
+  gameStatsReady().then(function(ok) {
+    if (!ok) return;
+    recordPeer(nx, r);
+    if (num(d[1]) && [hoyDia(n), hoyDia(n - DIA_MS), hoyDia(n + DIA_MS)].indexOf(d[0]) >= 0) recordDia(nx, d[0], d[1]); // ayer, hoy o mañana (husos horarios)
+    _anota([nx]);
+    try { window.dispatchEvent(new CustomEvent('nexo:records')); } catch (e) {}
+  });
 }
-try { if (typeof window !== 'undefined') { window.addEventListener('nexo:tetris:fin', function() { comparteRecord(); }); window.addEventListener('nexo:dia:fin', function(e) { comparteDia(e && e.detail && e.detail.dia); }); /* empezado ayer y acabado hoy: cuenta para ayer */ } } catch (e) {}
+try { if (typeof window !== 'undefined') {
+  ['nexo:tetris:fin', 'nexo:dia:fin', 'nexo:juego:marca'].forEach(function(e) { window.addEventListener(e, function() { comparteRecords(); }); });
+  window.addEventListener('nexo:ble:contactAdded', function() { setTimeout(comparteRecords, 30000); });
+  window.addEventListener('nexo:ble:ackStatus', function(e) {
+    var d = e && e.detail; if (!d || (d.status !== 'delivered' && d.status !== 'read')) return;
+    Object.keys(_ids).forEach(function(nx) { if (_ids[nx] === d.msgId) { delete _ids[nx]; vaultDeleteMessage(nx, d.msgId).catch(function() {}); } });
+  });
+} } catch (e) {}

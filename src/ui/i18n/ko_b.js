@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "완료: {name}님이 연락처에서 삭제되었어요.",
   chat_e2e_proto1: "⚠️ {name}님이 이전 암호화를 쓰는 오래된 Nexbeat를 사용 중입니다. Nexbeat를 업데이트해 달라고 하세요. {fecha}부터는 업데이트할 때까지 서로 메시지를 보낼 수 없습니다.",
   chat_e2e_proto1_off: "⚠️ {name}님이 오래된 Nexbeat를 사용 중입니다. {fecha}부터 이전 암호화는 더 이상 허용되지 않습니다. 보낸 메시지는 Nexbeat가 업데이트될 때까지 대기합니다.",
-  game_rank_all: "전체",
-  game_rank_by_wins: "승리순",
-  game_rank_by_score: "점수순",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "일시정지",
   game_paused: "⏸ 일시정지됨",

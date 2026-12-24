@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "Selesai: {name} tidak lagi ada di kontakmu.",
   chat_e2e_proto1: "⚠️ {name} memakai Nexbeat versi lama dengan enkripsi lama. Minta dia memperbarui Nexbeat: mulai {fecha} kalian tidak bisa saling mengirim pesan sampai dia memperbaruinya.",
   chat_e2e_proto1_off: "⚠️ {name} memakai Nexbeat versi lama. Sejak {fecha} enkripsi lamanya tidak diterima lagi: pesanmu menunggu sampai dia memperbarui Nexbeat.",
-  game_rank_all: "Semua",
-  game_rank_by_wins: "Menurut kemenangan",
-  game_rank_by_score: "Menurut skor",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "Jeda",
   game_paused: "⏸ Dijeda",

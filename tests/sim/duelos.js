@@ -91,7 +91,7 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   r.R1_iguales = piezas(A) === piezas(B); A.win.__nexoTetrisOpenAdd(5000); const pts = A.win.__nexoTetrisOpenState().score; A.win.__nexoCloseTetris(); B.win.__nexoCloseTetris();
   r.R1_llega_s = await waitFor(() => ((B.win.__nexoGameStatsRaw()[idA] || {}).dia || {}).ob === pts, 20000); r.R1_rank = await rank(B, 'dia');
   r.R1_aparte = !A.win.__nexoTetrisSaved() && !(JSON.parse(A.win.localStorage.getItem('nexo_tetris_scores_v1') || '[]')).length;
-  A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:messageReceived', { detail: { content: JSON.stringify({ type: 'nexo_act', act: 'rec', g: 'dia', d: 20200101, s: 99999 }), senderNexoId: idB, deviceUUID: idB, messageId: 'msg' + Date.now() + 'dia', timestamp: Date.now() } })); await sleep(400);
+  A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:messageReceived', { detail: { content: JSON.stringify({ type: 'nexo_act', act: 'rec', r: {}, d: [20200101, 99999] }), senderNexoId: idB, deviceUUID: idB, messageId: 'msg' + Date.now() + 'dia', timestamp: Date.now() } })); await sleep(400);
   r.R1_vieja = (await rank(A, 'dia')).filter((x) => /99999/.test(x)).length;
   r.R1_ok = r.R1_abre && r.R1_titulo === 'Reto de hoy' && r.R1_iguales && pts >= 5000 && r.R1_llega_s !== null && r.R1_rank.some((x) => x.indexOf('★ ' + pts) > 0) && r.R1_aparte && r.R1_vieja === 0;
 
@@ -104,7 +104,8 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   r.R2_fin_s = await waitFor(() => gA.fase === 'fin' && gB.fase === 'fin', 90000); clearInterval(mano);
   r.R2_toques = toques; r.R2_marca = [gA.st.yo, gA.st.el, gB.st.yo, gB.st.el]; r.R2_gana = [gA.gana, gB.gana];
   r.R2_cuenta = [A.win.__nexoGameH2H(idB, 'tenis'), B.win.__nexoGameH2H(idA, 'tenis')].map((x) => [x.w, x.l, x.b, x.ob].join('-'));
-  r.R2_ok = /Esperando a B/.test(r.R2_espera || '') && r.R2_invita_s !== null && /te reta/.test(r.R2_texto || '') && r.R2_empieza_s !== null && r.R2_toques >= 6 && r.R2_marca.join() === '0,7,7,0' && r.R2_gana.join() === 'false,true' && r.R2_cuenta.join() === '0-1-0-7,1-0-7-0';
+  { const a = A.win.__nexoGameH2H(idB, 'tenis'), b = B.win.__nexoGameH2H(idA, 'tenis'); r.R2_puntos = a.b === b.ob && a.ob === b.b && b.b >= 700 && a.b > 0; } // el mismo puntaje en los dos
+  r.R2_ok = /Esperando a B/.test(r.R2_espera || '') && r.R2_invita_s !== null && /te reta/.test(r.R2_texto || '') && r.R2_empieza_s !== null && r.R2_toques >= 6 && r.R2_marca.join() === '0,7,7,0' && r.R2_gana.join() === 'false,true' && r.R2_cuenta[0].split('-').slice(0, 2).join() === '0,1' && r.R2_cuenta[1].split('-').slice(0, 2).join() === '1,0' && r.R2_puntos;
   A.win.__nexoCloseDuelo(); B.win.__nexoCloseDuelo();
 
   // ---------- R3 ----------

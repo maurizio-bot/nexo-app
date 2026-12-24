@@ -4,6 +4,7 @@
  * Quien recibe la ve venir entera desde que le llega el evento: el retraso del camino se queda en el lado de quien ya golpeó (la pelota espera
  * al fondo), no le quita tiempo a nadie. Con la pantalla cerrada o la app en segundo plano, la pelota espera a que vuelva. Saca quien perdió el
  * punto (el primero, quien invitó). Gana el primero que llega a 7.
+ * Puntaje (clasificación): 100 por punto y 10 por pelota devuelta; los dos teléfonos cuentan lo mismo.
  */
 import { abreDuelo, dueloLlega, manda, acaba, enPantalla, pintaMarcador, lienzo } from './duelo.js';
 import { t } from './i18n.js';
@@ -12,7 +13,7 @@ var META = 7, ALCANCE = 130, D_MAX = 1700, D_MIN = 620;
 var num = function(v, a, b) { return typeof v === 'number' && isFinite(v) && v >= a && v <= b; };
 var tope = function(v) { return Math.max(40, Math.min(960, Math.round(v))); };
 
-function arranca(g) { g.st = { yo: 0, el: 0, r: 500, toques: 0, p: null, saco: g.invito, timer: null }; if (g.st.saco) _saque(g); }
+function arranca(g) { g.st = { yo: 0, el: 0, golYo: 0, golEl: 0, r: 500, toques: 0, p: null, saco: g.invito, timer: null }; if (g.st.saco) _saque(g); }
 function _saque(g) { clearTimeout(g.st.timer); g.st.p = null; g.st.saco = true; g.st.timer = setTimeout(function() { _saca(g); }, 1300); }
 function _saca(g) {
   if (g.fase !== 'juego' || !g.st.saco) return;
@@ -20,6 +21,7 @@ function _saca(g) {
   g.st.saco = false; g.st.toques = 0; _golpea(g, g.st.r, tope(200 + Math.random() * 600));
 }
 function _golpea(g, x, z) {
+  if (g.st.toques) g.st.golYo++; // el saque no cuenta
   var d = Math.max(D_MIN, D_MAX - g.st.toques * 80); g.st.toques++;
   g.st.p = { x: x, z: z, d: d, t0: Date.now(), va: true };
   manda(g, { e: 'gol', x: Math.round(x), z: Math.round(z), d: d });
@@ -29,7 +31,7 @@ function llega(g, ev) {
   var s = g.st;
   if (ev.e === 'gol' && num(ev.x, 0, 1000) && num(ev.z, 0, 1000) && num(ev.d, D_MIN, D_MAX)) {
     if (s.saco || (s.p && !s.p.va)) return; // no le tocaba golpear
-    s.toques++; s.p = { x: 1000 - ev.x, z: 1000 - ev.z, d: ev.d, t0: Date.now(), va: false }; _espera(g, ev.d);
+    if (s.toques) s.golEl++; s.toques++; s.p = { x: 1000 - ev.x, z: 1000 - ev.z, d: ev.d, t0: Date.now(), va: false }; _espera(g, ev.d);
   } else if (ev.e === 'pto' && s.p && s.p.va) { s.yo++; s.p = null; _tras(g); }
 }
 function _espera(g, ms) { clearTimeout(g.st.timer); g.st.timer = setTimeout(function() { _llegaPelota(g); }, ms); }
@@ -47,7 +49,7 @@ function vuelve(g) {
   s.dormida = false;
   if (s.saco) _saque(g); else if (s.p && !s.p.va) { s.p.t0 = Date.now(); _espera(g, s.p.d); }
 }
-function _tras(g) { pintaMarcador(g); if (g.st.yo >= META || g.st.el >= META) { clearTimeout(g.st.timer); acaba(g, g.st.yo > g.st.el, g.st.yo, g.st.el); } }
+function _tras(g) { g.st.toques = 0; pintaMarcador(g); if (g.st.yo >= META || g.st.el >= META) { clearTimeout(g.st.timer); acaba(g, g.st.yo > g.st.el, g.st.yo * 100 + g.st.golYo * 10, g.st.el * 100 + g.st.golEl * 10); } }
 
 function monta(g, campo) {
   var s = g.st, v = lienzo(campo, 1.45, function(c, w, h) { _dibuja(g, c, w, h); }), vivo = true;

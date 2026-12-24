@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "เรียบร้อย: {name} ไม่อยู่ในรายชื่อติดต่อของคุณแล้ว",
   chat_e2e_proto1: "⚠️ {name} ใช้ Nexbeat เวอร์ชันเก่าที่มีการเข้ารหัสแบบเดิม ขอให้อัปเดต Nexbeat: ตั้งแต่ {fecha} จะส่งข้อความหากันไม่ได้จนกว่าจะอัปเดต",
   chat_e2e_proto1_off: "⚠️ {name} ใช้ Nexbeat เวอร์ชันเก่า ตั้งแต่ {fecha} การเข้ารหัสแบบเดิมไม่ได้รับการยอมรับแล้ว: ข้อความที่คุณเขียนจะรอจนกว่าจะอัปเดต Nexbeat",
-  game_rank_all: "ทั้งหมด",
-  game_rank_by_wins: "ตามจำนวนชนะ",
-  game_rank_by_score: "ตามคะแนน",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "หยุดชั่วคราว",
   game_paused: "⏸ หยุดชั่วคราว",

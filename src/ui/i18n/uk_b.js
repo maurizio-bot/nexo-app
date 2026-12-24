@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "Готово: {name} більше немає у ваших контактах.",
   chat_e2e_proto1: "⚠️ {name} використовує стару версію Nexbeat із попереднім шифруванням. Попросіть оновити Nexbeat: з {fecha} ви не зможете листуватися, доки цього не буде зроблено.",
   chat_e2e_proto1_off: "⚠️ {name} використовує стару версію Nexbeat. З {fecha} попереднє шифрування більше не приймається: ваші повідомлення чекають, доки Nexbeat не буде оновлено.",
-  game_rank_all: "Усі",
-  game_rank_by_wins: "За перемогами",
-  game_rank_by_score: "За очками",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "Пауза",
   game_paused: "⏸ Пауза",

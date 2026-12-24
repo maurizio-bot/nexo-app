@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "Tapos na: wala na si {name} sa mga contact mo.",
   chat_e2e_proto1: "⚠️ Gumagamit si {name} ng lumang bersyon ng Nexbeat na may lumang encryption. Hilingin na i-update ang Nexbeat: simula {fecha}, hindi kayo makakapag-message hangga't hindi niya ito ginagawa.",
   chat_e2e_proto1_off: "⚠️ Gumagamit si {name} ng lumang bersyon ng Nexbeat. Mula {fecha}, hindi na tinatanggap ang lumang encryption niya: maghihintay ang isinulat mo hanggang i-update niya ang Nexbeat.",
-  game_rank_all: "Lahat",
-  game_rank_by_wins: "Ayon sa panalo",
-  game_rank_by_score: "Ayon sa puntos",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "I-pause",
   game_paused: "⏸ Naka-pause",

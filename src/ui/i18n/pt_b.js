@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "Pronto: {name} não está mais nos seus contatos.",
   chat_e2e_proto1: "⚠️ {name} usa uma versão antiga do Nexbeat com uma criptografia anterior. Peça para atualizar o Nexbeat: a partir de {fecha} vocês não poderão se escrever até que atualize.",
   chat_e2e_proto1_off: "⚠️ {name} usa uma versão antiga do Nexbeat. Desde {fecha} a criptografia anterior não é mais aceita: o que você escrever espera até que atualize o Nexbeat.",
-  game_rank_all: "Todos",
-  game_rank_by_wins: "Por vitórias",
-  game_rank_by_score: "Por pontuação",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "Pausa",
   game_paused: "⏸ Em pausa",

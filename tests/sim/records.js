@@ -1,8 +1,9 @@
-// D-14 (dueño 22-12): JUEGOS. A conoce a B (jugaron una partida) y a C (nunca jugaron).
-//  J1  el salón son botones con su símbolo: los juegos (D-21: también reto, tenis y laberinto) y la clasificación; el Tetris enseña mi récord;
-//  J2  al superar mi récord en el Tetris de uno, le llega a B, no a C, sin aviso ni mensaje a la vista; B contesta con el suyo;
-//  J3  la clasificación tiene Tetris: yo y mis contactos por récord (sin ganadas); «Todos» no cambia;
-//  J4  uno más bajo o repetido no se manda; lo falso (negativo, texto, de quien no es contacto) no entra; sigue tras reiniciar.
+// D-14 (dueño 22-12 y 24-12): JUEGOS. A conoce a B (jugaron una partida) y a C (nunca jugaron).
+//  J1  el salón son botones con su símbolo: los juegos (Tetris el primero) y la clasificación; el Tetris enseña mi récord;
+//  J2  (dueño 24-12) mi marca le llega a TODOS mis contactos, también a C, que nunca jugó conmigo, y la suya vuelve; sin aviso ni «no leído»;
+//  J3  una tabla por juego, por mejor puntaje: Tetris de uno la primera, el versus aparte, sin «Todos»;
+//  J4  uno más bajo no se manda; el freno: otra marca enseguida espera; lo falso (negativo, texto, de quien no es contacto, otro juego) no
+//      entra; sigue tras reiniciar y al juntarse un contacto reinstalado.
 // Uso: node records.js <dir_build>. Imprime RECORDS {json} y escribe last_logs_records.txt
 'use strict';
 const fs = require('fs');
@@ -59,7 +60,7 @@ const unreadOf = (p, cid) => { try { const u = (p.win.bleInterface.unreadSummary
 const msgNotifs = (n, chat, n0) => n.notifLog.slice(n0).filter((x) => x.chatId === chat && !x.call && !x.callEnd && !x.update);
 
 const juega = (p, s) => { const l = JSON.parse(p.win.localStorage.getItem('nexo_tetris_scores_v1') || '[]'); l.push({ id: 'x' + s, score: s, lines: 1, ts: Date.now() }); l.sort((a, b) => b.score - a.score); p.win.localStorage.setItem('nexo_tetris_scores_v1', JSON.stringify(l)); p.win.dispatchEvent(new p.win.CustomEvent('nexo:tetris:fin')); };
-const suyo = (p, nx) => p.win.__nexoGameH2H(nx, 'tetris').ob;
+const suyo = (p, nx, g) => (((p.win.__nexoGameStatsRaw()[nx] || {})[g || 'tetris'] || {}).r) | 0;
 const recs = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"act":"rec"/.test(String(m.content)));
 
 (async () => {
@@ -76,11 +77,14 @@ const recs = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"act":"rec"
   await openChat(B, idA); typeSend(B, 'hola A'); await waitFor(() => has(A, idB, 'hola A'), 20000); await closeChat(B);
   A.win.__nexoGameRecord(idB, 'c4', 'win', 120, 10); B.win.__nexoGameRecord(idA, 'c4', 'loss', 10, 120);
   B.win.localStorage.setItem('nexo_tetris_scores_v1', JSON.stringify([{ id: 'b', score: 900, lines: 3, ts: 1 }]));
+  C.win.localStorage.setItem('nexo_tetris_scores_v1', JSON.stringify([{ id: 'c', score: 700, lines: 3, ts: 1 }]));
 
   const n0 = N[1].notifLog.length, sinLeer = unreadOf(B, idA); juega(A, 1500);
   r.J2_a_B_s = await waitFor(() => suyo(B, idA) === 1500, 30000); r.J2_vuelve_s = await waitFor(() => suyo(A, idB) === 900, 30000);
-  await sleep(1500); r.J2_C = [suyo(C, idA), (await recs(A, idC)).length]; r.J2_callado = [msgNotifs(N[1], idA, n0).length, unreadOf(B, idA) - sinLeer, (await recs(B, idA)).filter((m) => !m.hidden).length];
-  r.J2_ok = r.J2_a_B_s !== null && r.J2_vuelve_s !== null && r.J2_C.join() === '0,0' && r.J2_callado.join() === '0,0,0';
+  r.J2_a_C_s = await waitFor(() => suyo(C, idA) === 1500, 30000); r.J2_C_vuelve_s = await waitFor(() => suyo(A, idC) === 700, 30000); await sleep(1000);
+  r.J2_callado = [msgNotifs(N[1], idA, n0).length, unreadOf(B, idA) - sinLeer, (await recs(B, idA)).filter((m) => !m.hidden).length];
+  r.J2_c4 = [suyo(B, idA, 'c4'), suyo(C, idA, 'c4')];
+  r.J2_ok = [r.J2_a_B_s, r.J2_vuelve_s, r.J2_a_C_s, r.J2_C_vuelve_s].every((x) => x !== null) && r.J2_callado.join() === '0,0,0' && r.J2_c4.join() === '120,120';
 
   A.win.__nexoOpenGamePicker(idB); await sleep(200);
   const b4 = Array.from(A.win.document.querySelectorAll('#game-picker-overlay .game-pick-item')); r.J1 = b4.map((b) => [(b.querySelector('.game-pick-emoji') || {}).textContent, (b.querySelector('.game-pick-name') || {}).textContent, ((b.querySelector('.game-pick-score') || {}).textContent) || ''].join('|'));
@@ -88,17 +92,17 @@ const recs = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"act":"rec"
 
   click(A.win, A.win.document.querySelector('.game-rank-open')); await sleep(200);
   const txt = () => Array.from(A.win.document.querySelectorAll('#game-rank-overlay .game-rank-row')).map((e) => e.querySelector('.game-rank-name').textContent + ' ' + e.querySelector('.game-rank-score').textContent);
-  r.J3_todos = txt(); click(A.win, A.win.document.querySelector('#game-rank-overlay .game-rank-segbtn[data-v="tetris"]')); await sleep(150);
-  r.J3_tetris = txt(); r.J3_sin_modos = !A.win.document.querySelector('#game-rank-overlay .game-rank-modes'); A.win.__nexoCloseGamePicker();
-  r.J3_ok = r.J3_todos.length === 2 && r.J3_todos.every((x) => x.indexOf('★') < 0) && r.J3_tetris.join() === 'Tú ★ 1500,B ★ 900' && r.J3_sin_modos;
+  const tab = async (v) => { click(A.win, A.win.document.querySelector('#game-rank-overlay .game-rank-segbtn[data-v="' + v + '"]')); await sleep(150); return txt(); };
+  r.J3_pestanas = Array.from(A.win.document.querySelectorAll('#game-rank-overlay .game-rank-segbtn')).map((b) => b.dataset.v); r.J3_tetris = txt(); r.J3_vs = await tab('tetvs'); r.J3_c4 = await tab('c4'); A.win.__nexoCloseGamePicker();
+  r.J3_ok = r.J3_pestanas[0] === 'tetris' && r.J3_pestanas.indexOf('tetvs') > 0 && r.J3_pestanas.indexOf('') < 0 && r.J3_tetris.join() === 'Tú ★ 1500,B ★ 900,C ★ 700' && !r.J3_vs.length && r.J3_c4.join() === 'Tú ★ 120  ·  1G · 0P,B ★ 10  ·  0G · 1P';
 
-  const c0 = (await recs(A, idB)).length; juega(A, 700); await sleep(600); r.J4_no_repite = (await recs(A, idB)).length - c0;
-  const falso = (de, x) => A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:messageReceived', { detail: { content: JSON.stringify(Object.assign({ type: 'nexo_act', act: 'rec', g: 'tetris' }, x)), senderNexoId: de, deviceUUID: de, messageId: 'msg' + Date.now() + Math.random().toString(36).slice(2, 7), timestamp: Date.now(), e2e: true } }));
-  falso(idB, { s: -5 }); falso(idB, { s: '<b>9' }); falso(idB, { s: 1e99 * 1e300 }); falso('nx99999999', { s: 99999 }); falso(idB, { g: 'otro', s: 99999 }); await sleep(500);
-  r.J4_falso = [suyo(A, idB), Object.keys(A.win.__nexoGameStatsRaw()).length];
+  juega(A, 700); juega(A, 2000); await sleep(7000); r.J4_freno = [suyo(B, idA), suyo(C, idA)];
+  const falso = (de, x) => A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:messageReceived', { detail: { content: JSON.stringify(Object.assign({ type: 'nexo_act', act: 'rec' }, x)), senderNexoId: de, deviceUUID: de, messageId: 'msg' + Date.now() + Math.random().toString(36).slice(2, 7), timestamp: Date.now(), e2e: true } }));
+  falso(idB, { r: { tetris: -5 } }); falso(idB, { r: { tetris: '<b>9' } }); falso(idB, { r: 'tetris' }); falso('nx99999999', { r: { tetris: 99999 } }); falso(idB, { r: { otro: 99999, __proto__: 5 } }); falso(idB, { d: [20200101, 5] }); await sleep(500);
+  r.J4_falso = [suyo(A, idB), Object.keys(A.win.__nexoGameStatsRaw()).sort().join() === [idB, idC].sort().join(), !!(A.win.__nexoGameStatsRaw()[idB].otro || A.win.__nexoGameStatsRaw()[idB].dia)];
   await sleep(500); A.win.close(); N[0].destroyActivity(); await sleep(600); N[0].load(); A = await boot('A', N[0]); await sleep(800); r.J4_reinicio = suyo(A, idB);
   A.win.dispatchEvent(new A.win.CustomEvent('nexo:contacto:unido', { detail: { de: idB, a: idC } })); await sleep(300); r.J4_unido = [suyo(A, idB), suyo(A, idC), A.win.__nexoGameH2H(idC, 'c4').w];
-  r.J4_ok = r.J4_unido.join() === '0,900,1' && r.J4_no_repite === 0 && r.J4_falso.join() === '900,1' && r.J4_reinicio === 900;
+  r.J4_ok = r.J4_unido.join() === '0,900,1' && r.J4_freno.join() === '1500,1500' && r.J4_falso.join() === '900,true,false' && r.J4_reinicio === 900;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
   fin(r.J1_ok && r.J2_ok && r.J3_ok && r.J4_ok && !r.errores.length);
 })().catch((e) => { console.log('RECORDS ' + JSON.stringify({ prueba: 'records', resultado: 'FALLO', error: String(e && e.stack).replace(/"/g, "'").slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_records.txt'), logs.join('\n')); process.exit(1); });

@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "完了：{name} さんは連絡先から外れました。",
   chat_e2e_proto1: "⚠️ {name} さんは古い暗号方式の古い Nexbeat を使っています。Nexbeat を更新するよう伝えてください。{fecha} 以降は更新するまでメッセージをやり取りできません。",
   chat_e2e_proto1_off: "⚠️ {name} さんは古い Nexbeat を使っています。{fecha} 以降、古い暗号方式は受け付けません。送ったメッセージは Nexbeat が更新されるまで待機します。",
-  game_rank_all: "すべて",
-  game_rank_by_wins: "勝利数順",
-  game_rank_by_score: "スコア順",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "一時停止",
   game_paused: "⏸ 一時停止中",

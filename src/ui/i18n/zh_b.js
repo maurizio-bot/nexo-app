@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "完成：{name} 已不在你的联系人中。",
   chat_e2e_proto1: "⚠️ {name} 使用的是采用旧加密方式的旧版 Nexbeat。请让对方更新 Nexbeat：从 {fecha} 起，在其更新之前你们将无法互发消息。",
   chat_e2e_proto1_off: "⚠️ {name} 使用的是旧版 Nexbeat。自 {fecha} 起不再接受其旧加密方式：你写的内容会等到对方更新 Nexbeat 后再发送。",
-  game_rank_all: "全部",
-  game_rank_by_wins: "按胜场",
-  game_rank_by_score: "按分数",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "暂停",
   game_paused: "⏸ 已暂停",

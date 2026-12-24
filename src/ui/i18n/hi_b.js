@@ -697,9 +697,6 @@ export default {
   pri_deshecho: "हो गया: {name} अब आपके संपर्कों में नहीं हैं।",
   chat_e2e_proto1: "⚠️ {name} Nexbeat का पुराना संस्करण पुराने एन्क्रिप्शन के साथ इस्तेमाल कर रहे हैं। उनसे Nexbeat अपडेट करने को कहें: {fecha} से अपडेट होने तक आप एक-दूसरे को संदेश नहीं भेज पाएंगे।",
   chat_e2e_proto1_off: "⚠️ {name} Nexbeat का पुराना संस्करण इस्तेमाल कर रहे हैं। {fecha} से उनका पुराना एन्क्रिप्शन स्वीकार नहीं होता: आप जो लिखेंगे वह Nexbeat अपडेट होने तक रुका रहेगा।",
-  game_rank_all: "सभी",
-  game_rank_by_wins: "जीत के अनुसार",
-  game_rank_by_score: "स्कोर के अनुसार",
   // Dueño 08-12: pausa y partida guardada en los juegos
   game_pause: "रोकें",
   game_paused: "⏸ रुका हुआ",
