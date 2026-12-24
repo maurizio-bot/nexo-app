@@ -122,6 +122,17 @@ export function _findMessage(cid, id) {
 // v9.9.29: la lista de contactos se ordena por el último mensaje enviado o recibido
 export var _PREVIEW_BY_TYPE = { contact: t('chat_prev_contact', '👤 Contacto'), image: t('chat_prev_photo', '📷 Foto'), video: t('chat_prev_video', '🎬 Vídeo'), audio: t('chat_prev_audio', '🎤 Audio'), voice: t('chat_prev_audio', '🎤 Audio'), location: t('chat_prev_location', '📍 Ubicación'), file: t('chat_file', '📎 Archivo'), sticker: t('chat_sticker', '🎟️ Sticker'), poll: t('chat_prev_poll', '📊 Encuesta') };
 
+// F-137 (dueño 23-12, captura): el último mensaje para la lista de chats y el aviso. Un adjunto puede venir DENTRO del texto (tarjeta de
+// contacto): se dice qué es, nunca su código.
+export function _vista(msg, n) {
+  if (msg.attachmentType) return _PREVIEW_BY_TYPE[msg.attachmentType] || t('chat_file', '📎 Archivo');
+  return _sinCodigo(_cut(_plainText(msg.content), n));
+}
+// Un texto ya recortado (así quedó guardado en los teléfonos), solo o tras «Ana: » en un grupo. Un texto normal con llaves no se toca.
+export function _sinCodigo(s) {
+  return String(s == null ? '' : s).replace(/\{"type":"attachment"(?:,"attachmentType":"([a-z]*)"?)?[\s\S]*$/, function(_, k) { return _PREVIEW_BY_TYPE[k] || t('chat_file', '📎 Archivo'); });
+}
+
 // Gancho para las pruebas (tests/sim/chatactions.js): comprobar el resumen de respuesta de un adjunto codificado en
 // content (ubicación/foto) sin depender del GPS. Es una función pura de solo lectura.
 try { if (typeof window !== 'undefined') window.__nexoMsgSummary = _msgSummary; } catch (e) {}

@@ -25,6 +25,11 @@ import org.json.JSONObject
  * escribió entonces tampoco entra, ni avisa, ni se confirma si llega después (deEntonces).
  */
 object MutedChats {
+    // F-91: bloqueados con «Guardar como evidencia» encendida (evid: [NEXO ID]); viaja y se guarda con lo demás. Lo suyo sigue sin entrar (EvidCaja)
+    @Volatile private var evidSet: Set<String> = emptySet()
+    fun setEvid(e: Set<String>) { evidSet = HashSet(e) }
+    fun hayEvid(): Boolean = evidSet.isNotEmpty()
+    fun conEvid(nx: String): Boolean = nx.lowercase().let { evidSet.contains(it) && blockedSet.contains(it) }
     const val FILE = "nexo_netbg_mute.json"
     const val MAX = 500
     private val ID = Regex("^(nx|gr)[0-9a-z]{8}$")
@@ -66,7 +71,7 @@ object MutedChats {
     private fun pastJson() = JSONArray(past.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("p", JSONArray(it.value.toList())) })
     fun setRemoved(r: Set<String>, g: Set<String>) { removedSet = HashSet(r); removedGrpSet = HashSet(g) }
     /** La cuenta se borró del teléfono (NetBgHome.forget): se olvida. */
-    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); loaded = false }
+    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); loaded = false }
 
     /** ¿Contacto bloqueado? (NEXO ID) */
     fun isBlocked(nx: String): Boolean = nx.isNotEmpty() && blockedSet.contains(nx.lowercase())
@@ -128,7 +133,7 @@ object MutedChats {
 
     fun json(m: Map<String, Long>, b: Set<String> = emptySet(), r: Set<String> = emptySet(), g: Set<String> = emptySet()): String = JSONObject().put("v", 1)
         .put("chats", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("until", it.value) }))
-        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).put("past", pastJson()).toString()
+        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).put("past", pastJson()).put("evid", JSONArray(evidSet.sorted())).toString()
 
     // null si no se entiende
     fun from(text: String?, now: Long): Map<String, Long>? = try {
@@ -154,6 +159,6 @@ object MutedChats {
         if (loaded) return
         val text = try { read() } catch (e: Exception) { return }
         val m = if (text == null) emptyMap() else from(text, now) ?: emptyMap()
-        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); set(m, blockedFrom(text)) }
+        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setEvid(blockedFrom(text, "evid")); set(m, blockedFrom(text)) }
     }
 }
