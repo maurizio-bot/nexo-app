@@ -2,7 +2,7 @@
 // Antes: la tarjeta decía «No se pudo enviar» (y ✓✓ azul, que era del puntero), el aviso decía «se envía por Bluetooth» (el archivo
 // grande no va por Bluetooth) y el usuario lo mandaba varias veces (6 copias). Ahora:
 //  E1  B con el Wi-Fi apagado: la tarjeta de A dice «Esperando el Wi-Fi del otro» (NUNCA «No se pudo enviar»);
-//  E2  el aviso es «Pídele que encienda el Wi-Fi … se manda solo al encenderlo» (no menciona Bluetooth);
+//  E2  la tarjeta del chat (F-140) dice que su Wi-Fi está apagado y que el archivo sale solo cuando se encienda (no menciona Bluetooth);
 //  E3  la marca del mensaje no pasa a ✓✓ mientras el archivo no llegó (aunque B ya confirmó el puntero);
 //  E4  B enciende el Wi-Fi: el archivo llega SOLO (sin tocar nada), una sola copia, idéntico; y entonces sí ✓✓;
 //  E5  un toque en la tarjeta mientras espera no la rompe (reintenta ya).
@@ -78,8 +78,11 @@ process.on('SIGTERM', () => { fs.writeFileSync(path.join(__dirname, 'last_logs_w
   for (let i = 0; i < 25; i++) { await sleep(200); peek(); }
   r.E1_nunca_no_se_pudo = !Array.from(subs).some((s) => /No se pudo enviar/.test(s));
   r.tarjetas_A = Array.from(subs);
-  r.E2_aviso = toasts.find((x) => /encienda el Wi-Fi/.test(x)) || null;
-  r.E2_sin_bluetooth = !toasts.some((x) => /por Bluetooth/.test(x));
+  // F-140: con su chat abierto lo dice la tarjeta fija de encima de la barra de escribir, en vez del letrero que se iba solo; uno de los dos, no ambos
+  const wc = A.win.document.getElementById('nx-wifi-card'), letrero = toasts.filter((x) => /encienda el Wi-Fi/.test(x));
+  r.E2_aviso = wc && wc.dataset.m === 'otro' ? wc.querySelector('.tt').textContent + ' · ' + wc.querySelector('.ts').textContent : null;
+  r.E2_dice_que_sale_solo = /Wi-Fi de .+ está apagado · El archivo espera y sale solo cuando se encienda/.test(r.E2_aviso || '') && letrero.length === 0;
+  r.E2_sin_bluetooth = !toasts.concat(r.E2_aviso || '').some((x) => /por Bluetooth/.test(x));
   r.E3_puntero_llego_a_B = got(B, 'grande.apk');
   r.E3_marcas_mientras_espera = Array.from(ticks);
   r.E3_sin_doble_palomita = !Array.from(ticks).some((x) => /✓✓/.test(x));
@@ -99,7 +102,7 @@ process.on('SIGTERM', () => { fs.writeFileSync(path.join(__dirname, 'last_logs_w
   r.E4_doble_palomita_al_llegar = /✓✓/.test(r.E4_marca_final);
   r.tarjeta_A_final = sub(card(A, 'grande.apk', true));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
-  const ok = r.E1_tarjeta_espera && r.E1_nunca_no_se_pudo && !!r.E2_aviso && r.E2_sin_bluetooth && r.E3_puntero_llego_a_B && r.E3_sin_doble_palomita &&
+  const ok = r.E1_tarjeta_espera && r.E1_nunca_no_se_pudo && r.E2_dice_que_sale_solo && r.E2_sin_bluetooth && r.E3_puntero_llego_a_B && r.E3_sin_doble_palomita &&
     r.E5_sigue_esperando && r.E4_llega_sola && r.E4_una_sola_copia && r.E4_identico && r.E4_doble_palomita_al_llegar && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('WDESPERAWIFI ' + JSON.stringify(r));

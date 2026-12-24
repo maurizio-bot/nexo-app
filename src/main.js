@@ -120,7 +120,7 @@ import { createNotifier } from './ui/notify.js';
 import { isPreviewHidden, loadHidePreview } from './ui/chat_hide_preview.js';
 import { loadApariencia } from './ui/apariencia.js';
 import { loadModoSol } from './ui/modo_sol.js'; // 01-12 (dueño): modo sol (colores claros al sol) // cola 33: color de burbujas y letra elegidos en Ajustes → Apariencia
-import { isMuted, loadMuted } from './ui/chat_mute.js';
+import { isMuted, loadMuted } from './ui/chat_mute.js'; import { fijaCallado } from './ui/wifi_tarjeta.js';
 import { loadListView } from './ui/contacts_listview.js'; // 3219: silenciar un chat o grupo
 import { loadPins } from './ui/chat_pin.js'; // 3219: mensajes fijados arriba del chat
 import { installChatMenu } from './ui/chat_menu.js'; // 3219: opciones del chat (hoy dentro de «Información», chat_info.js)
@@ -260,6 +260,7 @@ var _notifier = createNotifier({
     setTimeout(function() { window.dispatchEvent(new CustomEvent('nexo:ble:sendReadReceipt', { detail: { nexoId: nexoId, msgId: msgId } })); }, 400);
   }
 });
+fijaCallado(isMuted); // F-140: sin aviso de «enciende tu Wi-Fi» de un chat silenciado
 window.NEXO_notifier = _notifier; // 3069: para el diagnóstico y las pruebas (no leídos por chat)
 // 3073 (dueño 14-11): despertar al otro ANTES de mandar algo pesado (al abrir «adjuntar» o al empezar a grabar un audio). En un
 // grupo, a cada miembro (el toque tiene freno de 8 s por contacto).

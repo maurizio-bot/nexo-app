@@ -440,6 +440,7 @@ function _chatChanged() {
 }
 try {
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(_chatChanged, 0); });
+  window.addEventListener('nexo:barras', _inputBarSpace);
   window.addEventListener('nexo:ble:closeChat', function() { if (_replyTo) _cancelReply(); if (_editing) _cancelEdit(); });
 } catch (e) {}
 
@@ -462,8 +463,16 @@ function _inputBarSpace() {
   if (!mc) return;
   var on = !!(document.getElementById('reply-bar') || document.getElementById('edit-bar'));
   var atEnd = mc.scrollHeight - mc.scrollTop - mc.clientHeight < 60;
-  mc.style.paddingBottom = on ? 'calc(132px + env(keyboard-inset-height, 0px))' : '';
-  if (on && atEnd) mc.scrollTop = mc.scrollHeight;
+  // F-140: la tarjeta del Wi-Fi (wifi_tarjeta.js) va encima de esas dos y también pide sitio
+  var card = document.querySelector('#input-area > #nx-wifi-card'), alto = 0;
+  if (card) {
+    ['reply-bar', 'edit-bar'].forEach(function(id) { var b = document.getElementById(id); if (b) alto += b.offsetHeight + 8; });
+    card.style.bottom = 'calc(100% + ' + alto + 'px)'; alto += card.offsetHeight + 8;
+  }
+  mc.style.transition = 'none'; // el sitio, de golpe: si crece animado, bajar al final se queda corto y la barra tapa el último mensaje
+  mc.style.paddingBottom = card ? 'calc(' + (80 + alto) + 'px + env(keyboard-inset-height, 0px))' : on ? 'calc(132px + env(keyboard-inset-height, 0px))' : '';
+  var alto2 = mc.scrollHeight; mc.style.transition = '';
+  if ((on && atEnd) || (card && alto2 - mc.scrollTop - mc.clientHeight < alto + 200)) mc.scrollTop = alto2; // + 200: el archivo recién mandado aún puede estar deslizándose a su sitio
 }
 
 export function _renderReplyBar() {

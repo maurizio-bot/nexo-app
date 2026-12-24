@@ -41,7 +41,12 @@ function _kind(m) { var a = m && m.attachmentType; return !a ? 'texto' : (/^(ima
 /** Gancho del almacén: un mensaje NUEVO (kind 'msg') o un cambio de estado de uno propio (kind 'status'). */
 function _hook(kind, cid, m, prevStatus) {
   try {
-    if (!m || m.hidden) return;
+    if (!m) return;
+    if (m.hidden) { // F-142: reacciones y demás acciones ocultas, aparte
+      var si = kind === 'msg' ? 'ho' : kind === 'status' && (m.status === 'delivered' || m.status === 'read') && prevStatus !== 'delivered' && prevStatus !== 'read' ? 'hd' : '';
+      if (!si || !m._own) return;
+      var oh = _load(), dh = _day(oh, usageDayKey(m.timestamp || Date.now())); dh[si] = (dh[si] || 0) + 1; _save(oh); return;
+    }
     // 3198 (resumen del 15-11 de nx0g6ef54e: «enviados 1 · llegaron (✓✓) 2»): la ✓✓ y el leído se contaban en el día en que LLEGABAN,
     // no en el del mensaje: lo enviado ayer y entregado hoy inflaba el «llegaron» de hoy. Ahora cuentan en el día del mensaje (si ese día
     // ya se informó, ya no suma: el resumen sale al día siguiente y casi todo llega antes).
@@ -361,6 +366,7 @@ export function usageSummaryText(key) {
   return 'abierta la app: ' + (d.o ? 'sí' : 'no') + '\n' +
     'mensajes enviados: ' + d.s + ' · recibidos: ' + d.r + '\n' +
     'de los enviados: llegaron (✓✓) ' + d.d + ' · leídos ' + d.rd + '\n' + // i18n-ok: texto para el desarrollador
+    (d.ho || d.hd ? 'acciones ocultas (reacciones y demás), aparte: enviadas ' + (d.ho || 0) + ' · ✓✓ ' + (d.hd || 0) + '\n' : '') + // i18n-ok: F-142
     'por tipo (enviados y recibidos): texto ' + (d.t.texto || 0) + ' · adjuntos: ' + tipos + '\n' +
     'chats con actividad: ' + nc + ' de ' + Math.max(nc, contactos + grupos) + ' chats (' + contactos + ' contactos, ' + grupos + ' grupos)' + // i18n-ok
     (function() { var sl = usageSpeedLines(key); return sl.length ? '\nvelocidad por camino:\n' + sl.join('\n') : ''; })() + // i18n-ok: 3081

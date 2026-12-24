@@ -16,6 +16,8 @@
 import { t } from './i18n.js';
 import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino va la llamada lo decide el mando único
 import { createCallP2P } from './call_p2p.js';
+import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo veo en miniatura
+import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 
 var RING_MS = 45000;
@@ -99,6 +101,7 @@ export class Calls {
       signal: function(nx, o, rep) { var c = self.call; if (c && c.nx === nx) return self._signal(nx, 'rtc', o, rep); }, // F-76: resuelve false si no salió (call_p2p la repite)
       trickle: function(nx) { var c = self.call; return !!(c && c.nx === nx && c.peerTr); }, // P2·F2: el otro anunció tr en su 'ring'
       onMessage: function(nx, str) { var pk = null; try { pk = JSON.parse(str); } catch (e) {} if (pk && pk.type === 'vf') self.onFrame(pk, 'p2p:' + nx); },
+      onBin: function(nx, buf) { var x = vfUnpack(buf); if (x) self.onFrame(x.p, 'p2p:' + nx, x.raw); },
       onOpen: function(nx) { var c = self.call; if (c && c.nx === nx) { c.p2pOk = true; self._set({ direct: true }); } },
       // F-76b: servidor de paso, solo en la llamada de dos (en grupo no: cada tramo gastaría el suyo)
       turn: { pide: function() { var n = self.ble && self.ble.net; return n && typeof n.turnPide === 'function' ? n.turnPide() : null; }, fin: function(u) { var n = self.ble && self.ble.net; if (n && typeof n.turnFin === 'function') n.turnFin(u); } },
@@ -545,6 +548,10 @@ export class Calls {
         if (cc._camPermAsked && typeof cc.media.retryCam === 'function') { cc._camPermAsked = false; cc.media.retryCam(); }
       });
     }
+    // F-141: si lo veo en miniatura se lo digo (y otra vez a los 400 ms, por si se pierde): me manda la imagen más pequeña
+    miraTamano(function() { return self.call !== c ? undefined : c.video && c.media ? c.media.remoteCanvas || null : null; }, function(ch) {
+      c.chica = ch; self._sendState(c); setTimeout(function() { if (self.call === c) self._sendState(c); }, 400);
+    });
     self._p2pTick(c); // dueño 13-11: por internet, conexión directa (la abre el que llama)
     var antes = c.rtcAntes; c.rtcAntes = null;
     if (antes && c.dir === 'in' && self.p2p) antes.forEach(function(x) { self.p2p.onSignal(c.nx, x); }); // lo que llegó antes de contestar
@@ -577,7 +584,7 @@ export class Calls {
     // (ronda 2772: front = cámara de delante: el otro la ve en espejo, si lo tiene puesto)
     // (13-11: scr = estoy compartiendo la pantalla; las versiones anteriores lo ignoran)
     // (3155: vid = es videollamada; si el otro la tenía de voz, pasa a vídeo sin colgar)
-    this._sendPacket(new TextEncoder().encode(JSON.stringify({ cam: c.camState || 'none', mic: c.micState || 'on', front: (c.facing || 'user') === 'user', scr: !!c.screen, vid: !!c.video })), 'c');
+    this._sendPacket(new TextEncoder().encode(JSON.stringify({ cam: c.camState || 'none', mic: c.micState || 'on', front: (c.facing || 'user') === 'user', scr: !!c.screen, vid: !!c.video, ch: !!c.chica })), 'c');
   }
 
   // ¿Se ve la imagen del otro? (si no, la pantalla muestra su foto y el motivo en vez de negro)
@@ -672,24 +679,33 @@ export class Calls {
       var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
       // (ronda 2769: los "sigo aquí" sin voz, de 2 bytes, aparte: si no, el diagnóstico los daba por voz)
       if (kind === 'v') self.stats.sentV = (self.stats.sentV || 0) + 1; else if (kind === 's') self.stats.sentS = (self.stats.sentS || 0) + 1; else if (!kind && bytes.length <= 2) self.stats.sentKeep = (self.stats.sentKeep || 0) + 1; else if (kind !== 'k' && kind !== 'c') self.stats.sent++;
-      var pk = { type: 'vf', c: c.id, s: seq, d: _b64(out) };
-      if (kind) pk.k = kind;
-      var cam = String(link).replace(/:.*$/, '') || 'ble'; if (!/^(lan|net|p2p|wfd)$/.test(cam)) cam = 'ble';
-      c.txBytes = c.txBytes || {}; c.txBytes[cam] = (c.txBytes[cam] || 0) + JSON.stringify(pk).length; // P1·F1a: bytes/s por camino
-      if (String(link).indexOf('p2p:') === 0) { if (self.p2p.send(c.nx, JSON.stringify(pk))) return; link = self._link(c.nx); if (!link || String(link).indexOf('p2p:') === 0) return; }
-      return self.ble._sendMessageNative(link, JSON.stringify(pk), null);
+      var enTexto = function() { var pk = { type: 'vf', c: c.id, s: seq, d: _b64(out) }; if (kind) pk.k = kind; return JSON.stringify(pk); };
+      var cuenta = function(x) { // P1·F1a: bytes/s por camino · F-141: y el total de la llamada, imagen y voz aparte
+        var cam = gastoCamino(link);
+        c.txBytes = c.txBytes || {}; c.txBytes[cam] = (c.txBytes[cam] || 0) + x.length;
+        c.gasto = gastoSuma(c.gasto, cam, kind, x.length, false);
+      };
+      if (String(link).indexOf('p2p:') === 0) {
+        var x = (self.p2p.bin(c.nx) && vfPack(c.id, seq, kind, out)) || enTexto();
+        var va = self.p2p.send(c.nx, x);
+        if (va) { if (va !== 'lleno') cuenta(x); return; }
+        link = self._link(c.nx); if (!link || String(link).indexOf('p2p:') === 0) return;
+      }
+      var tx = enTexto(); cuenta(tx);
+      return self.ble._sendMessageNative(link, tx, null);
     }).catch(function() {});
   }
 
-  // Paquete de voz recibido (ble_messages.js)
-  onFrame(p, via) {
+  // Paquete de voz recibido (ble_messages.js). bin: iv + cifrado, si vino en binario (F-141)
+  onFrame(p, via, bin) {
     var self = this, c = self.call;
-    if (!c || c.state !== 'active' || p.c !== c.id || !c.cryptoKey || typeof p.d !== 'string') return;
-    var raw;
-    try { raw = _unb64(p.d); } catch (e) { return; }
+    if (!c || c.state !== 'active' || p.c !== c.id || !c.cryptoKey || (!bin && typeof p.d !== 'string')) return;
+    var raw = bin;
+    if (!raw) try { raw = _unb64(p.d); } catch (e) { return; }
     if (raw.length < 29) return;
     var k = p.k || '';
     if (k && !/^[veckspq]$/.test(k)) return; // P1·F1a: p/q = eco para medir la ida y vuelta
+    c.gasto = gastoSuma(c.gasto, gastoCamino(via), k, bin ? bin.length + 7 + c.id.length : p.d.length + c.id.length + 40, true);
     var vid = k === 'v', fin = k === 'e';
     var ad = new TextEncoder().encode(c.id + '|' + (c.dir === 'out' ? 'i' : 'o') + '|' + k + p.s);
     crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: ad }, c.cryptoKey, raw.subarray(12)).then(function(pt) {
@@ -719,6 +735,9 @@ export class Calls {
         var s2 = null;
         try { s2 = JSON.parse(new TextDecoder().decode(new Uint8Array(pt))); } catch (e) {}
         var okv = function(v) { return /^(on|off|retry|none)$/.test(String(v)) ? v : null; };
+        var ch = !!(s2 && s2.ch === true); // F-141: me ve en miniatura
+        var nueva = Number(p.s) > (cc.cMax || 0); if (nueva) cc.cMax = Number(p.s); // uno atrasado (otro camino, sin orden) no la devuelve a pequeña
+        if (s2 && nueva && ch !== !!cc.peerChica) { cc.peerChica = ch; if (cc.media && typeof cc.media.achica === 'function') cc.media.achica(ch); }
         var front = s2 && typeof s2.front === 'boolean' ? s2.front : null; // ronda 2772 (las versiones anteriores no lo mandan)
         var scr = !!(s2 && s2.scr === true); // 13-11: el otro comparte su pantalla
         if (s2 && s2.vid === true && !cc.video) { self._peerToVideo(cc); _emit(self._ev, self.state()); } // 3155
@@ -837,6 +856,7 @@ export class Calls {
     var secs = c.startedAt ? Math.round((Date.now() - c.startedAt) / 1000) : 0;
     if (c.startedAt) try { self._diag(c, 'Al colgar (' + secs + ' s)'); } catch (e) {}
     if (c.startedAt) try { callPowerEnd(c, secs); } catch (e) {} // 3256
+    if (c.gasto) console.log('[CALL] Datos de la llamada (' + secs + ' s): ' + gastoTexto(c.gasto)); // F-141
     if (c.media && c.media.stop) { try { c.media.stop(); } catch (e) {} }
     self.lastEnded = { id: c.id, nx: c.nx, at: Date.now(), active: !!c.startedAt, video: !!c.video }; // #221: «Agregar» la pasa a grupo y el otro entra solo (3216: video)
     var br = self._br(), brEnd = br ? (br.ending ? 'me' : 'peer') : ''; // 3217

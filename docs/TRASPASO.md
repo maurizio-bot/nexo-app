@@ -1,11 +1,12 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ae, 24-12 10:23 UTC, tope de contexto) · sucesora: S-24dic-af
-- EN CI: claude/a-sola (rev/2a3a89d, run 51564665199) = SEG-R 12, F-85 paso 2, F-143, F-144, F-146 y F-148 (error al abrir un relé por Tor), sobre la 3778 publicada, SIN lo de B (rev/589d5b7 salió roja: calidad.js, es de F-140). Verde: la publica coordinación. Roja: raíz primero, en claude/a-sola
-- NOVEDADES: al publicarse, el bloque de a-sola pasa al historial con su número
-- 1.º SEG-R 5: claude/segr5-nombre, ya junta con a-sola. nombresellado.js rojo antes, verde antes de esa junta; lectura en frío arreglada (lo de L2, puente y grupo guardado, sin roja). Falta: nombresellado.js otra vez, NOVEDADES (hoy sin línea suya) y `--cambio`. Regla 13 e): mirar en tests/ quién espera el nombre en «te escribió»
-- 2.º F-149: claude/f149-inestables, encima de una segr5 vieja. Hipótesis SIN comprobar: la búsqueda acaba justo antes de P2 y nadie vuelve a buscar. La prueba ya fuerza ese caso; si sale roja, arreglar usando scanFor(A, 30) en vez de wait. binary.js, sin mirar
-- 3.º SEG-S (F-124 ya publicada: libre; nexo-private auditorias/F-124…, «Queda abierto»). F-146 sin probar en teléfono: en el próximo diagnóstico buscar «Internet: Android tiene bloqueada la red»
-- Límite de 1000 líneas: net_link.js y chat_stream.js están en 999. Contenedor nuevo: lo mismo que dice F; además `bash tests/sim/build.sh wip` antes de las pruebas de tests/kotlin. SIN TEXTO en el chat
+## S = A en TANDAS (S-24dic-af, 24-12 10:52 UTC, tope de contexto) · sucesora: S-24dic-ag
+- a-sola PUBLICADA: APK 3781 (su NOVEDADES ya está en el historial dentro de claude/segr5-nombre). Nada mío en CI
+- 1.º SEG-R 5: claude/segr5-nombre @ 86e89ef, sobre la 3781, con NOVEDADES. nombresellado.js: era inestable con carga (la prueba, no la app), arreglada; verde 3 de 3 con carga y roja sin el arreglo. `--cambio` se cortó a medias por el relevo: única roja vista, traducciones (i18n_audit), arreglada en 092f6b0 y SIN volver a correr. Regla 13 e) mirada: ninguna prueba espera el nombre en «te escribió»
+- 2.º F-149: claude/f149-b @ 70de15e = SEG-R 5 + las pruebas, SIN correr. binary.js: probable fallo de la APP (sin confirmar): si por Bluetooth se pierde una escritura entera dentro de `xs`, el trozo 0 sigue siendo JSON válido, `k` no cubre `xs` y la foto llega como «ver una vez». Primero la roja: `zona.js binary.js` (caso --quick --sinxs)
+- Arreglo pensado: campo nuevo `kc` en el primer trozo, puesto al principio (tras `v`), suma de los demás campos de la cabecera menos a, hp, k, ro, ra; se mira junto a `k` (ble_ack_incoming.js:102, TrozosBt.kt:121); sin `kc` (versión anterior), como hoy. `k` no se cambia; «sello ilegible = una vez» se queda
+- borradocerca.js: sin fila en P2 porque nadie volvía a buscar (P2_filas vacío en el CI); ahora usa scanFor. Correrla varias veces. Subir SEG-R 5 + F-149 juntas, desde f149-b
+- 3.º SEG-S: diseño en nexo-private, auditorias/F-124…, «SEG-S: diseño». Sin programar. B toca ble_keys.js, ble_receive.js y ble_ack_files.js (claude/f140-wifi-b): avisarle
+- Tope de 1000 líneas: net_link.js y chat_stream.js en 999. SIN TEXTO en el chat
 ## F = B y C en TANDAS (F60-24dic, 24-12 10:10 UTC, tope de contexto) · sucesora: F61-24dic
 - F-112 + F-124 + F-139 PUBLICADAS (APK 3778). EN CI: rev/589d5b7 (run 51560416060) = F-140 + F-142 + F-141 (puntos 0, 1 y 3), rama claude/f140-wifi-b (la vieja claude/f140-wifi no sirve: lleva lo de rev/9d8e1cf). Verde: la publica coordinación. Roja: raíz primero, arreglar ahí
 - Si sale verde, faltaría correr por su nombre solo lo que el CI no corra. Sin probar en teléfono: tarjeta de Wi-Fi, gasto de la videollamada (al colgar, «Datos de la llamada» en el registro)

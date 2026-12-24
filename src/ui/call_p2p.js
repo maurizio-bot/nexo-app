@@ -46,7 +46,7 @@ function _cuenta(s) { var n = {}; (s || new Map()).forEach(function(k) { n[k] = 
 function _RTC() { return (typeof window !== 'undefined' && window.RTCPeerConnection) || null; }
 
 export class CallP2P {
-  // opts: { signal(nx, o), onMessage(nx, str), onOpen(nx), onDown(nx, why, was, paso), privacy(), trickle(nx), turn: { pide(), fin(u) } }
+  // opts: { signal(nx, o), onMessage(nx, str), onBin(nx, buffer), onOpen(nx), onDown(nx, why, was, paso), privacy(), trickle(nx), turn: { pide(), fin(u) } }
   constructor(opts) { this.opts = opts || {}; this.peers = new Map(); this.antes = new Map(); // antes (F-76): candidatos que llegaron antes que su oferta, por contacto
      this.falla = new Set(); this.espera = new Map(); this.creds = new Map(); // F-76b: contactos cuya directa no abrió · pidiendo credenciales · las de esta llamada
      this.stats = { opened: 0, failed: 0, candSent: 0, candApplied: 0, candDropped: 0 }; }
@@ -54,6 +54,7 @@ export class CallP2P {
   // ¿Se puede intentar? (WebView con WebRTC y sin «Usar Tor siempre»)
   enabled() { return !!_RTC() && !(typeof this.opts.privacy === 'function' && this.opts.privacy()); }
   ready(nx) { var p = this.peers.get(nx); return !!(p && p.open && p.dc && p.dc.readyState === 'open'); }
+  bin(nx) { var p = this.peers.get(nx); return !!(p && p.bin); } // F-141: el otro entiende los paquetes en binario
   trying(nx) { var p = this.peers.get(nx); return this.espera.has(nx) || !!(p && !p.open); }
   // E1 cambio de caminos (CAMBIO_CAMINOS_PLAN §1): ida y vuelta del par de candidatos en uso (ms), o null. Para el rango «p2p».
   rtt(nx) {
@@ -135,7 +136,7 @@ export class CallP2P {
       var q = this.peers.get(nx);
       if (!q || q.role !== 'offer' || q.answered) return;
       if (typeof o.a === 'string' && o.a !== q.a) return; // respuesta de un intento anterior
-      q.answered = true; _anota(q, 'suyas', o.sdp);
+      q.answered = true; q.bin = o.b === 1; _anota(q, 'suyas', o.sdp);
       if (o.tr !== 1) { q.tr = false; q.outq = []; } // el otro no habla trickle: se queda lo de siempre (sin candidatos sueltos)
       q.pc.setRemoteDescription({ type: 'answer', sdp: o.sdp }).then(function() { return self._remoteSet(nx, q); }).catch(function(e) { self._fail(nx, q, 'respuesta del otro: ' + (e && e.message)); });
     }
@@ -145,7 +146,7 @@ export class CallP2P {
   _contesta(nx, o, cr) {
     var self = this, p = this._make(nx, 'answer', cr);
     if (!p) return;
-    _anota(p, 'suyas', o.sdp);
+    p.bin = o.b === 1; _anota(p, 'suyas', o.sdp);
     var antes = (this.antes.get(nx) || new Map()).get(o.a); this.antes.delete(nx);
     p.tr = o.tr === 1 && typeof o.a === 'string' && o.a.length >= 1 && o.a.length <= 32; p.a = typeof o.a === 'string' && o.a.length <= 32 ? o.a : ''; // solo trickle si el otro lo pide (y trae intento)
     if (antes && p.tr) for (var i = 0; i < antes.length; i++) { this.stats.candDropped--; this._onCand(nx, { a: p.a, c: antes[i] }); }
@@ -183,6 +184,7 @@ export class CallP2P {
     var o = { t: t, sdp: p.pc.localDescription.sdp };
     if (p.a) o.a = p.a;
     if (p.tr) o.tr = 1;
+    o.b = 1; // F-141: entiendo los paquetes en binario (vf_bin.js)
     if (p.paso && t === 'offer') o.ps = 1; // F-76b: que el otro ponga también su servidor de paso
     _anota(p, 'mias', o.sdp);
     this._sig(nx, p, o);
@@ -275,13 +277,19 @@ export class CallP2P {
       if (typeof self.opts.onOpen === 'function') self.opts.onOpen(nx);
     };
     dc.onclose = function() { if (self.peers.get(nx) === p) self._fail(nx, p, 'se cerró'); };
-    dc.onmessage = function(ev) { if (typeof ev.data === 'string' && ev.data.length < 400000) self.opts.onMessage(nx, ev.data); };
+    try { dc.binaryType = 'arraybuffer'; } catch (e) {}
+    dc.onmessage = function(ev) {
+      var d = ev.data;
+      if (typeof d === 'string') { if (d.length < 400000) self.opts.onMessage(nx, d); return; }
+      if (d && d.byteLength > 0 && d.byteLength < 300000 && typeof self.opts.onBin === 'function') self.opts.onBin(nx, d); // F-141
+    };
   }
 
+  // str: texto o, si bin(nx), un Uint8Array. Devuelve false si no hay por dónde, 'lleno' si se descartó (tiempo real) y true si salió
   send(nx, str) {
     var p = this.peers.get(nx);
     if (!p || !p.open || !p.dc || p.dc.readyState !== 'open') return false;
-    try { if (p.dc.bufferedAmount > MAX_BUFFER) return true; p.dc.send(str); return true; } catch (e) { return false; }
+    try { if (p.dc.bufferedAmount > MAX_BUFFER) return 'lleno'; p.dc.send(str); return true; } catch (e) { return false; }
   }
 
   // F-76: para saber por qué no abre (falta de la señal o red que no la deja): direcciones de cada lado y señales perdidas

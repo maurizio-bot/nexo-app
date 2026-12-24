@@ -23,7 +23,7 @@ const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's'
 class NoNetWS { constructor(u) { this.url = u; this.readyState = 0; setTimeout(() => { this.readyState = 3; if (this.onerror) this.onerror({}); if (this.onclose) this.onclose({}); }, 30); } send() { throw new Error('sin red'); } close() {} }
 // RTCPeerConnection falso: los dos teléfonos del proceso se encuentran por un registro común. FAKE.block = la red no deja la
 // conexión directa (nunca abre); FAKE.msgs cuenta lo que pasa por el canal directo
-const FAKE = { reg: new Map(), block: false, msgs: 0, made: 0, candMs: 20 }; // candMs: lo que tarda en dar sus direcciones
+const FAKE = { reg: new Map(), block: false, msgs: 0, bin: 0, txt: 0, bytes: 0, made: 0, candMs: 20 }; // candMs: lo que tarda en dar sus direcciones
 function makeRTC() {
   return class FakePC {
     constructor(cfg) { this.turn = ((cfg && cfg.iceServers) || []).some((x) => [].concat(x.urls).some((u) => /^turns?:/.test(u)) && x.username && x.credential); this.id = Math.random().toString(36).slice(2, 10); this.iceGatheringState = 'new'; this.connectionState = 'new'; this.localDescription = null; this.dc = null; FAKE.reg.set(this.id, this); FAKE.made++; }
@@ -54,7 +54,7 @@ function makeRTC() {
 class FakeDC {
   constructor(pc) { this.pc = pc; this.readyState = 'connecting'; this.bufferedAmount = 0; this.peer = null; }
   open() { if (this.readyState !== 'connecting') return; this.readyState = 'open'; if (this.onopen) this.onopen(); }
-  send(s) { if (this.readyState !== 'open') throw new Error('cerrado'); FAKE.msgs++; const p = this.peer; setTimeout(() => { if (p && p.readyState === 'open' && p.onmessage) p.onmessage({ data: s }); }, 5); }
+  send(s) { if (this.readyState !== 'open') throw new Error('cerrado'); FAKE.msgs++; if (typeof s === 'string') { FAKE.txt++; FAKE.bytes += Buffer.byteLength(s); } else { FAKE.bin++; s = Uint8Array.from(s).buffer; FAKE.bytes += s.byteLength; } const p = this.peer; setTimeout(() => { if (p && p.readyState === 'open' && p.onmessage) p.onmessage({ data: s }); }, 5); }
   close() { if (this.readyState === 'closed') return; this.readyState = 'closed'; if (this.onclose) this.onclose(); if (this.peer) this.peer.close(); }
 }
 async function boot(name, native) {
@@ -292,13 +292,26 @@ async function unitTrickle() {
   FAKE.candMs = 1500; // en la primera, la conexión abre antes de tener las direcciones (en el CI, con carga): su línea del registro sale a medias
   r.llamada1 = await videoCall();
   r.directa_s = await waitFor(() => /^p2p:/.test(A.win.bleInterface.calls._link(idB) || '') && /^p2p:/.test(B.win.bleInterface.calls._link(idA) || ''), 30000);
+  // F-141: por la directa el paquete va en binario (en JSON con base64 pesaba un tercio más). util = lo que dan el micrófono y la cámara
+  const mideDirecta = async () => { FAKE.bin = FAKE.txt = FAKE.bytes = 0; const g0 = [A, B].map((p) => [p.win.__media.gotV, p.win.__media.played]); await waitFor(() => [A, B].every((p, i) => p.win.__media.gotV - g0[i][0] >= 10), 15000);
+    const util = [A, B].reduce((n, p, i) => n + (p.win.__media.gotV - g0[i][0]) * 900 + (p.win.__media.played - g0[i][1]) * 46, 0); return { bin: FAKE.bin, txt: FAKE.txt, sobra: Math.round((FAKE.bytes / util - 1) * 100) }; };
   const v0 = B.win.__media.gotV, m0 = FAKE.msgs;
   await sleep(4000);
   r.video_llega = B.win.__media.gotV - v0;
   r.por_el_canal_directo = FAKE.msgs - m0;
+  r.f141_directa = await mideDirecta();
   r.diag_directo = logs.some((l) => /\[A\].*\[P2P\] Conexión DIRECTA por internet/.test(l));
   await hangup();
   r.cierra_al_colgar = FAKE.reg.size === 0;
+  // F-141 (0): al colgar, el diagnóstico dice cuánto gastó la imagen y cuánto la voz, por camino
+  r.f141_cuenta = /p2p: mandado imagen 0\.0[1-9] MB y voz 0\.0\d MB, recibido imagen 0\.0[1-9] MB/.test(logs.filter((l) => /\[A\].*\[CALL\] Datos de la llamada/.test(l)).pop() || '');
+  // F-141: B con una versión anterior (no dice que entiende el binario, ni lo entiende): JSON en los dos sentidos y todo sigue llegando
+  { const sin = (o) => { const x = Object.assign({}, o); delete x.b; return x; }, pB = B.win.bleInterface.calls.p2p, sg = pB.opts.signal, on = pB.onSignal, ob = pB.opts.onBin; let binB = 0;
+    pB.opts.signal = (nx, o, rep) => sg(nx, sin(o), rep); pB.onSignal = function (nx, o) { return on.call(this, nx, sin(o)); }; pB.opts.onBin = () => { binB++; };
+    r.f141_viejo_llamada = await videoCall();
+    await waitFor(() => /^p2p:/.test(A.win.bleInterface.calls._link(idB) || '') && /^p2p:/.test(B.win.bleInterface.calls._link(idA) || ''), 30000);
+    r.f141_viejo = Object.assign(await mideDirecta(), { binB }); await hangup();
+    pB.opts.signal = sg; pB.onSignal = on; pB.opts.onBin = ob; }
   // 2. la red no deja la conexión directa: sigue por los relés (voz) sin quedarse colgada
   FAKE.block = true; FAKE.candMs = 20; const l2 = logs.length;
   r.llamada2 = await videoCall();
@@ -377,7 +390,8 @@ async function unitTrickle() {
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const pasoOk = r.llamada2c !== null && r.paso_primero_directa && r.paso_abre_s !== null && r.paso_video >= 8 && r.paso_una_por_telefono && r.paso_se_devuelve && r.llamada2d !== null && r.paso_tope_sigue && r.paso_hora && r.paso_tor_no;
   const antesOk = r.antes_llega_s !== null && r.antes_nada_sale && r.antes_contesta && r.antes_se_atiende && r.antes_directa_s !== null;
-  const ok = unitOk && pasoOk && antesOk && r.por_internet_s !== null && r.llamada1 !== null && r.directa_s !== null && r.video_llega >= 10 && r.por_el_canal_directo >= 20 && r.diag_directo && r.cierra_al_colgar &&
+  const f141Ok = r.f141_directa.bin > 20 && r.f141_directa.txt === 0 && r.f141_directa.sobra <= 25 && r.f141_cuenta && r.f141_viejo_llamada !== null && r.f141_viejo.txt > 20 && r.f141_viejo.bin === 0 && r.f141_viejo.binB === 0;
+  const ok = unitOk && f141Ok && pasoOk && antesOk && r.por_internet_s !== null && r.llamada1 !== null && r.directa_s !== null && r.video_llega >= 10 && r.por_el_canal_directo >= 20 && r.diag_directo && r.cierra_al_colgar &&
     r.llamada2 !== null && r.sin_directa_aviso_s !== null && r.voz_por_reles >= 5 && r.sigue_activa && r.f76_candidatos && r.f76_no_junta && r.f76_prio && r.f76_tope && r.f76_presencia_no_cuenta && r.f76_imagen_ms === 1000 && r.f76_imagen_limitado_ms === 2000 && r.f76_rele_apartado_s !== null && r.f76_rechazos_4s <= 3 && r.f76_voz_sigue >= 5 &&
     r.f76_en_pausa_s !== null && r.f76_directa_en_pausa_s !== null && r.f76_seguian_en_pausa && r.f76_cand_llegan >= 2 && r.llamada3 !== null && r.tor_sin_directa && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
