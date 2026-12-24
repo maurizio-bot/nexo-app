@@ -11,9 +11,11 @@ import { _getCurrentContactId } from './chat_format.js';
 import { capturasBloqueadas } from './app_lock.js';
 import { blobForUrl } from './blob_registry.js';
 import { _saveMediaToGallery } from './file_card.js';
-import { _showInfoToast, _hideInfoToast, _showPermissionError } from './ui_bits.js';
+import { _showInfoToast, _showPermissionError } from './ui_bits.js';
 
 export var CAP_ALTO_MAX = 16000, CAP_PUNTOS_MAX = 24e6; // lo que aguanta un lienzo de Android sin quedar en blanco
+// Cada punto son 4 bytes en memoria: con poca RAM la imagen sale menos nítida, no se rechaza (a 480 px de ancho y todo el alto son 7,7 M)
+function _puntosMax() { var g = Number(navigator.deviceMemory) || 4; return g <= 2 ? 8e6 : g <= 4 ? 16e6 : CAP_PUNTOS_MAX; }
 var CAP_ID = 'nexo-captura', SVG = 'http://www.w3.org/2000/svg', XHTML = 'http://www.w3.org/1999/xhtml';
 var _enCurso = false;
 
@@ -32,7 +34,7 @@ export function capturaTramo(ids) {
 
 /** Qué tamaño tiene la imagen: nítida si cabe y más ligera si el tramo es largo; 0 = no cabe ni a su tamaño normal. */
 export function capturaEscala(w, h, dpr) {
-  var s = Math.min(3, Math.max(1, dpr || 1), CAP_ALTO_MAX / h, Math.sqrt(CAP_PUNTOS_MAX / (w * h)));
+  var s = Math.min(3, Math.max(1, dpr || 1), CAP_ALTO_MAX / h, Math.sqrt(_puntosMax() / (w * h)));
   return s >= 1 ? s : 0;
 }
 
@@ -89,6 +91,18 @@ function _foto(orig) {
   } catch (e) { return ''; }
 }
 
+// Una foto, al tamaño con que sale en la captura: entera (12 MB de memoria cada una de 2000 × 1500) un tramo con muchas no cabe en el teléfono
+function _fotoChica(o, s) {
+  try {
+    var r = o.getBoundingClientRect(), nw = o.naturalWidth, nh = o.naturalHeight, k = Math.max(r.width * s / nw, r.height * s / nh);
+    if (!o.complete || !(k > 0 && k < 0.8) || nw * nh < 250000) return ''; // pequeña ya: tal cual
+    var c = document.createElement('canvas'); c.width = Math.ceil(nw * k); c.height = Math.ceil(nh * k);
+    var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(o, 0, 0, c.width, c.height);
+    var d = c.toDataURL('image/webp', 0.92); c.width = c.height = 0; // webp: ligera y guarda lo transparente
+    return d.length > 100 ? d : '';
+  } catch (e) { return ''; }
+}
+
 var SIN = /^(animation|transition|cursor|user-select|-webkit-user|touch-action|will-change|pointer-events|scroll|overscroll|backdrop-filter|-webkit-backdrop|content-visibility|contain|view-transition|inset-|block-size|inline-size|min-block|min-inline|max-block|max-inline|perspective-origin|transform-origin$)/;
 // El estilo calculado, solo lo que se aparta de lo normal de su etiqueta
 function _estilos() {
@@ -120,7 +134,7 @@ function _estilos() {
 function _limpio(s) { return s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/\p{Cs}/gu, '\ufffd'); }
 
 // La copia (ya maquetada, fuera de la vista) → el texto de un SVG que no depende de nada
-function _svg(caja, w, h) {
+function _svg(caja, w, h, s) {
   var est = _estilos(), clases = new Map(), reglas = [], espera = [], pseudo = 0;
   var clase = function(css) { var k = clases.get(css); if (!k) { k = 'c' + clases.size; clases.set(css, k); } return k; };
   var copia = function(o) {
@@ -140,7 +154,7 @@ function _svg(caja, w, h) {
     n.setAttribute('class', nom);
     if (tag === 'img' || esFoto) {
       n.setAttribute('alt', '');
-      var viva = esFoto && o._nxViva || o, u = esFoto ? _foto(viva) || (o.poster || '') : (o.currentSrc || o.src);
+      var viva = esFoto && o._nxViva || o, u = esFoto ? _foto(viva) || (o.poster || '') : _fotoChica(o, s) || (o.currentSrc || o.src);
       if (u) espera.push(_urlData(u).then(function(d) { if (d) n.setAttribute('src', d); }));
       return n;
     }
@@ -191,11 +205,11 @@ export async function capturaHaz(ids, nombre) {
     await _cuadro();
     var h = Math.ceil(caja.getBoundingClientRect().height), s = capturaEscala(w, h, window.devicePixelRatio);
     if (!s) throw new Error('largo');
-    var p = _svg(caja, w, h); caja.remove(); // ya está leída: no se queda en la página mientras se pinta
+    var p = _svg(caja, w, h, s); caja.remove(); // ya está leída: no se queda en la página mientras se pinta
     var txt = await p;
     var img = await _imagen('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(txt));
     if (img.decode) await img.decode().catch(function() {});
-    var cv = document.createElement('canvas'); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+    var cv = document.createElement('canvas'); cv.width = Math.floor(w * s); cv.height = Math.floor(h * s);
     var g = cv.getContext('2d');
     g.fillStyle = (getComputedStyle(document.documentElement).getPropertyValue('--nx-bg') || '').trim() || '#000'; g.fillRect(0, 0, cv.width, cv.height);
     g.drawImage(img, 0, 0, cv.width, cv.height);
@@ -220,6 +234,8 @@ function _ensena(r) {
   var old = document.getElementById(CAP_ID); if (old) old.remove();
   var sh = _el('div', 'nx-panel nx-capl'); sh.id = CAP_ID; // .nx-panel: atrás y deslizar la cierran (capas.js)
   var cab = _el('div', 'nx-page-head nx-sheet-head'); cab.appendChild(_el('div', 'nx-page-title', t('capl_title', 'Captura larga'))); sh.appendChild(cab);
+  // salida a la vista, con palabra y no con ✕ (dueño 03-12: ninguna «x» en las pantallas)
+  var x = _el('button', 'nx-capl-x', t('chat_close', 'Cerrar')); x.type = 'button'; x.id = 'nexo-captura-cierra'; x.addEventListener('click', function() { sh.remove(); }); cab.appendChild(x);
   var cuerpo = _el('div', 'nx-panel-body nx-capl-body'), img = _el('img', 'nx-capl-img'); img.alt = t('capl_title', 'Captura larga'); img.src = r.url;
   cuerpo.appendChild(img); sh.appendChild(cuerpo);
   var pie = _el('div', 'nx-capl-pie'), com = _el('button', 'nx-btn', t('nav_compartir', 'Compartir')), gua = _el('button', 'nx-btn nx-btn-primary', t('media_save_gallery', 'Guardar en galería'));
@@ -233,7 +249,7 @@ function _ensena(r) {
 /** Hace la captura y la enseña (nada se guarda solo). */
 export async function capturaLarga(ids, nombre) {
   if (_enCurso || !capturaPuede()) return false;
-  _enCurso = true; _hideInfoToast(); // el aviso de cómo elegir ya no hace falta
+  _enCurso = true;
   try {
     var r = await capturaHaz(ids, nombre);
     if (!capturaPuede()) return false; // se bloquearon mientras tanto

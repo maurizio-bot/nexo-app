@@ -260,7 +260,11 @@ export function startCaptura(cid) {
   var b = _bubbles().filter(function(x) { return !x.classList.contains('progress-placeholder') && x.offsetParent; }).pop();
   if (!b) { _showInfoToast(t('capl_empty', 'Aún no hay mensajes en este chat')); return; }
   startSelect(cid, b.dataset.msgId);
-  _showInfoToast(t('capl_hint', 'Marca el primer y el último mensaje. Sale todo lo que hay entre los dos.'));
+  if (!_bar) return;
+  // dentro de la barra, bajo la cuenta: no tapa ni el nombre del chat ni los mensajes, y sigue ahí mientras se elige
+  var av = document.createElement('div'); av.className = 'nx-sel-hint'; av.setAttribute('role', 'status');
+  av.textContent = t('capl_hint', 'Marca el primer y el último mensaje. Sale todo lo que hay entre los dos.');
+  _bar.insertBefore(av, _bar.querySelector('.nx-sel-acts'));
 }
 
 function _dropStrip() {
