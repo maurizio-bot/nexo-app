@@ -61,12 +61,13 @@ const msgNotifs = (n, chat, n0) => n.notifLog.slice(n0).filter((x) => x.chatId =
 const L = '#main-contacts-list ';
 const filas = (p) => Array.from(p.win.document.querySelectorAll(L + '.ble-contact-row .ble-contact-name')).map((e) => e.textContent.trim()).filter((x) => x !== 'Nexbeat').sort();
 const pest = (p) => Array.from(p.win.document.querySelectorAll('#nx-carpetas .nx-carp')).map((b) => b.textContent + (b.classList.contains('on') ? '*' : ''));
-const toca = async (p, n) => { click(p.win, Array.from(p.win.document.querySelectorAll('#nx-carpetas .nx-carp')).find((b) => (b.querySelector('.nx-carp-n') || {}).textContent === n)); await sleep(200); };
-const pinta = async (p) => { p.win.bleInterface.renderContactsList(); await sleep(250); };
+// la lista se dibuja como mucho cada 300 ms (ble_ui.renderContactsList): se espera a ese dibujo
+const toca = async (p, n) => { click(p.win, Array.from(p.win.document.querySelectorAll('#nx-carpetas .nx-carp')).find((b) => (b.querySelector('.nx-carp-n') || {}).textContent === n)); await sleep(450); };
+const pinta = async (p) => { p.win.bleInterface.renderContactsList(); await sleep(450); };
 const menuDe = async (p, n) => { const f = Array.from(p.win.document.querySelectorAll(L + '.ble-contact-row')).find((x) => (x.querySelector('.ble-contact-name') || {}).textContent.trim() === n); click(p.win, f && f.querySelector('.ble-contact-avatar')); await sleep(200); };
 const carp = async (p, n) => { await menuDe(p, n); click(p.win, $(p, '.ble-contact-menu [data-action="folders"]') || $(p, '#nexo-group-menu .gm-folders')); await sleep(200); };
-const nombra = async (p, v) => { const i = $(p, '.carp-nombre'); if (!i) return false; i.value = v; click(p.win, $(p, '.carp-ok')); await sleep(250); return true; };
-const marca = async (p, n, on) => { const l = Array.from(p.win.document.querySelectorAll('.carp-fila')).find((x) => x.textContent.trim() === n), c = l && l.querySelector('input'); if (c) { c.checked = on; c.dispatchEvent(new p.win.Event('change')); } const h = $(p, '#nexo-carp-hoja'); if (h) h.remove(); await sleep(200); };
+const nombra = async (p, v) => { const i = $(p, '.carp-nombre'); if (!i) return false; i.value = v; click(p.win, $(p, '.carp-ok')); await sleep(450); return true; };
+const marca = async (p, n, on) => { const l = Array.from(p.win.document.querySelectorAll('.carp-fila')).find((x) => x.textContent.trim() === n), c = l && l.querySelector('input'); if (c) { c.checked = on; c.dispatchEvent(new p.win.Event('change')); } const h = $(p, '#nexo-carp-hoja'); if (h) h.remove(); await sleep(450); };
 
 (async () => {
   const r = { prueba: 'carpetas', build: path.basename(buildDir) };
@@ -104,8 +105,8 @@ const marca = async (p, n, on) => { const l = Array.from(p.win.document.querySel
   await menuDe(A, 'B'); click(A.win, $(A, '.ble-contact-menu [data-action="archive"]')); await sleep(300); await pinta(A); r.C4_archivado = filas(A);
   r.C4_ok = r.C4_pest.join() === 'Todos,Casa,<b>Fútbol</b>' && r.C4_filas.join() === ['B', G].sort().join() && r.C4_archivado.join() === G;
 
-  await toca(A, '<b>Fútbol</b>'); click(A.win, $(A, '.carp-borra')); await sleep(300); r.C5_pest = pest(A); r.C5_filas = filas(A); r.C5_siguen = (A.win.vaultLoadContacts() || []).length;
-  await toca(A, 'Casa'); await toca(A, 'Casa'); click(A.win, $(A, '.carp-borra')); await sleep(300); r.C5_sin = pest(A).length;
+  await toca(A, '<b>Fútbol</b>'); click(A.win, $(A, '.carp-borra')); await sleep(450); r.C5_pest = pest(A); r.C5_filas = filas(A); r.C5_siguen = (A.win.vaultLoadContacts() || []).length;
+  await toca(A, 'Casa'); await toca(A, 'Casa'); click(A.win, $(A, '.carp-borra')); await sleep(450); r.C5_sin = pest(A).length;
   r.C5_ok = r.C5_pest.join() === 'Todos*,Casa' && r.C5_filas.join() === ['C', G].sort().join() && r.C5_siguen === 2 && r.C5_sin === 0;
 
   const { importSrc } = require('./srcmod'); r.C6_faltan = [];
