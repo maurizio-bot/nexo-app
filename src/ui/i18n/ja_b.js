@@ -940,6 +940,17 @@ export default {
   duelo_ahora_no: "あとで",
   duelo_ido: "{n}がゲームを離れました",
   duelo_pausa: "一時停止中：{n}が少し離れています",
-  add_scan: "さがす", // D-15b: el botón de «Cerca de ti»
+  // D-12
+  name_gate_7d: "間違えた場合は、最初の7日間に1回だけ修正できます。",
+  name_fix_title: "名前を修正",
+  name_fix_body: "修正は1回だけです。連絡先のチャットに、前の名前と新しい名前が表示されます。",
+  name_fix_note: "✏️ 名前を修正しました：以前は「{a}」、現在は「{b}」。",
+  name_fix_note2: "✏️ 名前を修正しました：現在は「{b}」。",
+  prof_seen_fix: "連絡先には「{name}」と表示されます。1回だけ修正できます。残り日数：{n}",
+  prof_name_fix: "名前を修正する",
+  // D-3
+  kb_priv: "プライベートキーボード",
+  kb_priv_sub: "Nexbeatで入力した内容を学習しないよう、キーボードに求めます。従うかどうかはキーボードによります。",
+  add_scan: "さがす", // el botón de «Cerca de ti»
   add_scan_stop: "停止",
 };

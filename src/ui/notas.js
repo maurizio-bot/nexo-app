@@ -7,6 +7,8 @@
 import { t } from './i18n.js';
 import { _getCurrentContactId, _myNexoId, _normId, _vista } from './chat_format.js';
 import { vaultLoadRecent, vaultLoadMessages, vaultSaveMessages } from '../vault/vault_manager.js';
+import { pendIsBad } from '../vault/vault_msgs_pend.js';
+import { alLeerLista, notasMarca, ponNotasMarca } from './contacts_listview.js';
 
 var ICONO = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/></svg>'; // SVG fijo
 export var NOTAS_ICONO = ICONO;
@@ -22,7 +24,9 @@ export function notasFila() {
 export function notasAvatar(el) { el.textContent = ''; el.removeAttribute('data-ini'); el.style.backgroundImage = ''; el.innerHTML = ICONO; }
 
 function _repinta() { var bi = window.bleInterface; if (bi && typeof bi.renderContactsList === 'function') bi.renderContactsList(); }
-export function notasAnota(txt, at) { _ult = { at: at || Date.now(), txt: String(txt || '') }; _repinta(); }
+export function notasAnota(txt, at) { ponNotasMarca(_myNexoId(), 1); _ult = { at: at || Date.now(), txt: String(txt || '') }; _repinta(); }
+// Al arrancar, si ya se sabe que no hay notas (nexo_listview.json, que se lee de todos modos), no se toca su historial (EDC: cada lectura cuenta)
+function _alArrancar() { alLeerLista(function() { var m = notasMarca(); if (!(m && m.hay === 0 && m.nx === _myNexoId())) notasRelee(); }); }
 /** Relee la última nota guardada: al arrancar y al borrar o editar. */
 export function notasRelee() {
   var yo = _myNexoId();
@@ -31,8 +35,9 @@ export function notasRelee() {
 }
 // Recuperar la cuenta cambia mi NEXO ID: las notas escritas antes con el otro se juntan con las de este (las de allí no se tocan)
 var YO_KEY = 'nexo_notas_yo';
+function _antes() { var k = ''; try { k = localStorage.getItem(YO_KEY) || ''; } catch (e) {} return _normId(k || (notasMarca() || {}).nx || ''); }
 function _mudanza(yo) {
-  var antes = ''; try { antes = _normId(localStorage.getItem(YO_KEY) || ''); } catch (e) {}
+  var antes = _antes();
   if (antes === yo) return Promise.resolve();
   var hecho = function() { try { localStorage.setItem(YO_KEY, yo); } catch (e) {} };
   if (!/^nx[0-9a-z]{8}$/.test(antes)) { hecho(); return Promise.resolve(); }
@@ -44,9 +49,10 @@ function _mudanza(yo) {
   }).then(function(ok) { if (ok !== false) hecho(); }).catch(function() {}); // sin poder leer o guardar: se reintenta en el próximo arranque
 }
 function _leeUltima(yo) {
-  return vaultLoadRecent(yo, 30).then(function(l) {
+  return vaultLoadRecent(yo, 30).then(function(l) { return l || vaultLoadMessages(yo); }).then(function(l) { // null = no hay cola guardada: el historial completo dice si de verdad está vacío
     var u = null;
     (l || []).forEach(function(m) { if (!m.hidden && (!u || (m.timestamp || 0) >= (u.timestamp || 0))) u = m; });
+    if (u) ponNotasMarca(yo, 1); else if (Array.isArray(l) && !pendIsBad(yo)) ponNotasMarca(yo, 0); // sin poder leer no se da por vacío
     _ult = u ? { at: u.timestamp || 0, txt: u.deleted ? '' : _vista(u, 50) } : null;
     _repinta();
   }).catch(function() {});
@@ -78,6 +84,6 @@ export function installNotas() {
   if (window.__nexoNotas) return; window.__nexoNotas = true;
   window.addEventListener('nexo:ble:openChat', function() { _marca(); setTimeout(_marca, 0); });
   window.addEventListener('nexo:ble:closeChat', function() { document.body.classList.remove('nx-notas'); });
-  window.addEventListener('nexo:me', function() { notasRelee(); }); // al arrancar, en cuanto sé quién soy
+  window.addEventListener('nexo:me', _alArrancar); // al arrancar, en cuanto sé quién soy
   window.addEventListener('nexo:fenix:messages', function() { notasRelee(); }); // recuperadas del respaldo
 }

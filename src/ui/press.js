@@ -190,6 +190,7 @@ export function applyHitAreas(doc) {
     var ve = [];
     rects.forEach(function(y) {
       if (y.el === el || el.contains(y.el) || y.el.contains(el)) return;
+      var menu = el.closest('#attach-menu'); if (menu && !menu.contains(y.el)) return; // el menú «+» va encima del chat: lo de debajo no le quita sitio
       var r = y.r; if (r.left > me.right + HIT_ALL || r.right < me.left - HIT_ALL || r.top > me.bottom + HIT_ALL || r.bottom < me.top - HIT_ALL) return;
       var mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2, h = d.elementFromPoint && mx >= 0 && my >= 0 && mx < vw && my < vh ? d.elementFromPoint(mx, my) : null;
       if (h && !y.el.contains(h) && !h.contains(y.el)) return; // está debajo de otra capa (un menú abierto encima): no le quita sitio

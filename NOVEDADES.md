@@ -14,31 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Látigo: sacude la conversación del otro (se puede apagar en cada chat).
+- Látigo: un tentáculo sacude la conversación del otro. Está en la barra de escribir; se puede apagar en cada chat.
 - Dos juegos en vivo para jugar con un contacto: tenis y un laberinto bajo el mar.
 - Reto de hoy en Tetris: las mismas piezas para todos.
 - Récords en los juegos: las mejores marcas tuyas y de tus contactos.
 </es-419>
 <it-IT>
-- Frusta: scuote la conversazione dell'altro (si può disattivare in ogni chat).
+- Frusta: un tentacolo scuote la conversazione dell'altro. È nella barra di scrittura; si può disattivare in ogni chat.
 - Due giochi dal vivo con un contatto: tennis e un labirinto sotto il mare.
 - Sfida di oggi in Tetris: gli stessi pezzi per tutti.
 - Record nei giochi: i migliori punteggi tuoi e dei tuoi contatti.
 </it-IT>
 <en-US>
-- Whip: shakes the other person's conversation (can be turned off in each chat).
+- Whip: a tentacle shakes the other person's chat. It's in the typing bar; can be turned off in each chat.
 - Two live games to play with a contact: tennis and an undersea maze.
 - Today's challenge in Tetris: the same pieces for everyone.
 - Game records: your best scores and your contacts'.
 </en-US>
 <pt-BR>
-- Chicote: sacode a conversa da outra pessoa (dá para desligar em cada conversa).
+- Chicote: um tentáculo sacode a conversa da outra pessoa. Fica na barra de escrever; dá para desligar em cada conversa.
 - Dois jogos ao vivo com um contato: tênis e um labirinto no fundo do mar.
 - Desafio de hoje no Tetris: as mesmas peças para todos.
 - Recordes nos jogos: suas melhores marcas e as dos seus contatos.
 </pt-BR>
 <fr-FR>
-- Fouet : secoue la conversation de l'autre (désactivable dans chaque discussion).
+- Fouet : un tentacule secoue la discussion de l'autre. Dans la barre de saisie ; désactivable par discussion.
 - Deux jeux en direct avec un contact : tennis et un labyrinthe sous la mer.
 - Défi du jour dans Tetris : les mêmes pièces pour tous.
 - Records des jeux : vos meilleurs scores et ceux de vos contacts.
@@ -47,48 +47,58 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK de junta-s13 (D-5; 24-12-2026)
-
-<es-419>
-- Programa un mensaje: mantén pulsado el botón de enviar y elige cuándo. Si Nexbeat está cerrada a esa hora, te avisa.
-</es-419>
-<it-IT>
-- Programma un messaggio: tieni premuto il tasto di invio e scegli quando. Se Nexbeat è chiusa a quell'ora, ti avvisa.
-</it-IT>
-<en-US>
-- Schedule a message: hold the send button and pick when. If Nexbeat is closed at that time, it lets you know.
-</en-US>
-<pt-BR>
-- Programe uma mensagem: segure o botão de enviar e escolha quando. Se o Nexbeat estiver fechado nessa hora, ele avisa.
-</pt-BR>
-<fr-FR>
-- Programmez un message : maintenez le bouton d'envoi et choisissez quand. Si Nexbeat est fermée à cette heure, elle vous prévient.
-</fr-FR>
-
-### APK de junta-s11 (D-1 y D-2; 24-12-2026)
+### APK de junta-s13 (D-1, D-2 y D-5; 24-12-2026)
 
 <es-419>
 - En un grupo, escribe @ para mencionar a alguien: su nombre sale resaltado y le avisa aunque tenga el grupo silenciado (se puede apagar).
 - Notas para ti, en tu Perfil: un chat contigo para guardar ideas, listas, fotos o archivos. No se mandan a nadie.
+- Programa un mensaje: mantén pulsado el botón de enviar y elige cuándo. Si Nexbeat está cerrada a esa hora, te avisa.
 </es-419>
 <it-IT>
 - In un gruppo, scrivi @ per menzionare qualcuno: il suo nome è evidenziato e riceve l'avviso anche se il gruppo è silenziato (si può disattivare).
 - Note per te, nel tuo Profilo: una chat con te per salvare idee, liste, foto o file. Non vengono inviate a nessuno.
+- Programma un messaggio: tieni premuto il tasto di invio e scegli quando. Se Nexbeat è chiusa a quell'ora, ti avvisa.
 </it-IT>
 <en-US>
 - In a group, type @ to mention someone: their name is highlighted and they get notified even if the group is muted (can be turned off).
 - Notes to self, in your Profile: a chat with yourself to save ideas, lists, photos or files. They aren't sent to anyone.
+- Schedule a message: hold the send button and pick when. If Nexbeat is closed at that time, it lets you know.
 </en-US>
 <pt-BR>
 - Em um grupo, digite @ para mencionar alguém: o nome aparece destacado e a pessoa é avisada mesmo com o grupo silenciado (dá para desligar).
 - Notas para você, no seu Perfil: uma conversa com você para guardar ideias, listas, fotos ou arquivos. Não são enviadas a ninguém.
+- Programe uma mensagem: segure o botão de enviar e escolha quando. Se o Nexbeat estiver fechado nessa hora, ele avisa.
 </pt-BR>
 <fr-FR>
 - Dans un groupe, tapez @ pour mentionner quelqu'un : son nom est mis en valeur et il est averti même si le groupe est en sourdine (désactivable).
 - Notes pour toi, dans ton Profil : une discussion avec toi pour garder idées, listes, photos ou fichiers. Rien n'est envoyé à personne.
+- Programmez un message : maintenez le bouton d'envoi et choisissez quand. Si Nexbeat est fermée à cette heure, elle vous prévient.
 </fr-FR>
 
-### APK de junta-c1 (F-105 y D-4, rev/8e7a531; 24-12-2026)
+### APK 3815 (junta-f3, rev/cc756ed: D-3 y D-12; 24-12-2026)
+
+<es-419>
+- Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
+- Si te equivocaste al poner tu nombre, puedes corregirlo una vez en los primeros 7 días.
+</es-419>
+<it-IT>
+- Tastiera privata: chiede alla tastiera di non imparare da ciò che scrivi (Impostazioni → Privacy).
+- Se hai sbagliato il tuo nome, puoi correggerlo una volta nei primi 7 giorni.
+</it-IT>
+<en-US>
+- Private keyboard: asks your keyboard not to learn from what you type (Settings → Privacy).
+- If you got your name wrong, you can correct it once within the first 7 days.
+</en-US>
+<pt-BR>
+- Teclado privado: pede ao teclado que não aprenda com o que você escreve (Ajustes → Privacidade).
+- Se errou seu nome, pode corrigi-lo uma vez nos primeiros 7 dias.
+</pt-BR>
+<fr-FR>
+- Clavier privé : demande au clavier de ne pas apprendre de ce que vous écrivez (Réglages → Confidentialité).
+- Si vous vous êtes trompé de nom, vous pouvez le corriger une fois dans les 7 premiers jours.
+</fr-FR>
+
+### APK 3812 (junta-c1, rev/8e7a531: F-105 y D-4; 24-12-2026)
 - Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
 - Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
 

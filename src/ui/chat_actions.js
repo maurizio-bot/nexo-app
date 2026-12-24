@@ -10,6 +10,7 @@ import { applyAvatar, avatarQueryReceived, avatarBigRequested } from './avatar.j
 import { adornoPedido, aplicarAdorno } from './adornos.js';
 import { groupPhotoBigRequested } from './group_photo_big.js';
 import { applyContactProfile } from './profile_share.js';
+import { nombreLlega } from './nombre_corrige.js'; // D-12
 import { psiOnAction } from './psi.js';
 import { applyChatWallpaper, onWallpaperAck } from './wallpaper.js';
 import { applyStatus, likeReceived, commentReceived, statusQueryReceived, statusMediaRequested } from './estados.js';
@@ -870,6 +871,7 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'gavg') { groupPhotoBigRequested(senderId, act); return; } // 30-11: un miembro me pide la foto del grupo en grande
   if (act && act.act === 'avg') { avatarBigRequested(senderId, typeof act.h === 'string' ? act.h.substring(0, 20) : ''); return; } // 29-11: me piden mi foto de perfil en grande
   if (act && act.act === 'sm') { statusMediaRequested(senderId, act); return; } // 3032: me piden la media grande de un estado
+  if (act && act.act === 'nom') { nombreLlega(senderId, act); return; } // D-12: corrigió su nombre (una vez)
   if (act && act.act === 'prof') { applyContactProfile(senderId, act); return; } // #dueño 04-11: datos de perfil completos (profile_share.js)
   if (act && act.act === 'psi') { psiOnAction(senderId, act); return; } // #dueño 04-11 paso 3: contactos en común (PSI, psi.js)
   // S3 (E-5, CONFIRMADO 13-12): en un grupo «solo los administradores escriben», editar, fijar y poner temporales es escribir: con el

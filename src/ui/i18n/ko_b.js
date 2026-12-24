@@ -940,6 +940,17 @@ export default {
   duelo_ahora_no: "나중에",
   duelo_ido: "{n}님이 게임을 나갔어요",
   duelo_pausa: "일시정지: {n}님이 잠시 자리를 비웠어요",
-  add_scan: "찾기", // D-15b: el botón de «Cerca de ti»
+  // D-12
+  name_gate_7d: "잘못 입력했다면 처음 7일 안에 한 번 고칠 수 있어요.",
+  name_fix_title: "이름 고치기",
+  name_fix_body: "한 번만 고칠 수 있어요. 연락처의 채팅에 이전 이름과 새 이름이 표시돼요.",
+  name_fix_note: "✏️ 이름을 고쳤어요: 이전 «{a}», 지금 «{b}».",
+  name_fix_note2: "✏️ 이름을 고쳤어요: 지금 «{b}».",
+  prof_seen_fix: "연락처에게 보이는 이름: «{name}». 한 번 고칠 수 있어요. 남은 일수: {n}",
+  prof_name_fix: "내 이름 고치기",
+  // D-3
+  kb_priv: "비공개 키보드",
+  kb_priv_sub: "Nexbeat에서 입력한 내용을 학습하지 말라고 키보드에 요청해요. 따를지는 키보드마다 달라요.",
+  add_scan: "찾기", // el botón de «Cerca de ti»
   add_scan_stop: "중지",
 };

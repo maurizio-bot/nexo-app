@@ -939,6 +939,17 @@ export default {
   duelo_ahora_no: "Not now",
   duelo_ido: "{n} left the game",
   duelo_pausa: "Paused: {n} stepped away",
-  add_scan: "Search", // D-15b: el botón de «Cerca de ti»
+  // D-12
+  name_gate_7d: "If you make a mistake, you can correct it once within the first 7 days.",
+  name_fix_title: "Correct your name",
+  name_fix_body: "You can only correct it once. Your contacts will see your old name and the new one in the chat.",
+  name_fix_note: "✏️ Corrected their name: it was «{a}», now it is «{b}».",
+  name_fix_note2: "✏️ Corrected their name: now it is «{b}».",
+  prof_seen_fix: "Your contacts see you as «{name}». You can correct it once; days left: {n}.",
+  prof_name_fix: "Correct my name",
+  // D-3
+  kb_priv: "Private keyboard",
+  kb_priv_sub: "Asks your keyboard not to learn from what you type in Nexbeat. Each keyboard decides whether to respect it.",
+  add_scan: "Search", // el botón de «Cerca de ti»
   add_scan_stop: "Stop",
 };

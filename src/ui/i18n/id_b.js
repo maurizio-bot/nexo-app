@@ -940,6 +940,17 @@ export default {
   duelo_ahora_no: "Nanti saja",
   duelo_ido: "{n} meninggalkan permainan",
   duelo_pausa: "Jeda: {n} keluar sebentar",
-  add_scan: "Cari", // D-15b: el botón de «Cerca de ti»
+  // D-12
+  name_gate_7d: "Jika salah, Anda bisa memperbaikinya sekali dalam 7 hari pertama.",
+  name_fix_title: "Perbaiki nama Anda",
+  name_fix_body: "Hanya bisa diperbaiki sekali. Kontak Anda akan melihat nama lama dan nama baru di chat.",
+  name_fix_note: "✏️ Memperbaiki namanya: dulu «{a}», sekarang «{b}».",
+  name_fix_note2: "✏️ Memperbaiki namanya: sekarang «{b}».",
+  prof_seen_fix: "Kontak Anda melihat Anda sebagai «{name}». Bisa diperbaiki sekali; sisa hari: {n}.",
+  prof_name_fix: "Perbaiki nama saya",
+  // D-3
+  kb_priv: "Keyboard pribadi",
+  kb_priv_sub: "Meminta keyboard Anda untuk tidak mempelajari yang Anda ketik di Nexbeat. Setiap keyboard menentukan sendiri apakah mematuhinya.",
+  add_scan: "Cari", // el botón de «Cerca de ti»
   add_scan_stop: "Berhenti",
 };

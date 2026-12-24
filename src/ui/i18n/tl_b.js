@@ -940,6 +940,17 @@ export default {
   duelo_ahora_no: "Hindi muna",
   duelo_ido: "Umalis si {n} sa laro",
   duelo_pausa: "Naka-pause: lumabas sandali si {n}",
-  add_scan: "Hanapin", // D-15b: el botón de «Cerca de ti»
+  // D-12
+  name_gate_7d: "Kung nagkamali ka, puwede mo itong itama nang isang beses sa unang 7 araw.",
+  name_fix_title: "Itama ang pangalan mo",
+  name_fix_body: "Isang beses mo lang ito maitatama. Makikita ng mga contact mo sa chat ang dating pangalan at ang bago.",
+  name_fix_note: "✏️ Itinama ang pangalan: dati «{a}», ngayon «{b}».",
+  name_fix_note2: "✏️ Itinama ang pangalan: ngayon «{b}».",
+  prof_seen_fix: "Makikita ka ng mga contact mo bilang «{name}». Maitatama mo ito nang isang beses; natitirang araw: {n}.",
+  prof_name_fix: "Itama ang pangalan ko",
+  // D-3
+  kb_priv: "Pribadong keyboard",
+  kb_priv_sub: "Hinihiling sa keyboard mo na huwag matuto sa tina-type mo sa Nexbeat. Ang bawat keyboard ang nagpapasya kung susunod.",
+  add_scan: "Hanapin", // el botón de «Cerca de ti»
   add_scan_stop: "Ihinto",
 };

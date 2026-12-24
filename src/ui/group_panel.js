@@ -174,7 +174,7 @@ export function openGroupSettings(gid, opts) {
     var av = _el('div', 'ble-contact-avatar gset-photo'); av.style.cssText = 'width:64px;height:64px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:26px;background:#2a2c48;';
     var img = gs.photoOf(gid);
     if (img) { av.style.backgroundImage = 'url("' + img + '")'; av.style.backgroundSize = 'cover'; } else av.textContent = '👥';
-    av.setAttribute('aria-hidden', 'true'); av.style.setProperty('cursor', 'default', 'important'); top.appendChild(av); // la foto se cambia con su botón: esto solo se mira
+    top.appendChild(av);
     var nm = _el('input', 'gset-name nx-input'); nm.value = s.n; nm.maxLength = 60; nm.disabled = !can('edit');
     top.appendChild(nm); b.appendChild(top);
     if (can('edit')) {
@@ -182,7 +182,7 @@ export function openGroupSettings(gid, opts) {
       var fin = _el('input', 'gset-photo-file'); fin.type = 'file'; fin.accept = 'image/*'; fin.style.display = 'none';
       fin.addEventListener('change', function() { var f = fin.files && fin.files[0]; if (f) _run(makeAvatar(f).then(function(u) { return gs.setPhoto(gid, u); })); });
       b.appendChild(fin);
-      av.style.cursor = 'pointer';
+      av.style.cursor = 'pointer'; av.setAttribute('role', 'button'); av.setAttribute('aria-label', img ? t('grp_photo_change', 'Cambiar la foto del grupo') : t('grp_photo_set', 'Poner foto del grupo'));
       av.addEventListener('click', function() { fin.click(); });
       b.appendChild(_btn('gset-photo-btn', '🖼️  ' + (img ? t('grp_photo_change', 'Cambiar la foto del grupo') : t('grp_photo_set', 'Poner foto del grupo')), function() { fin.click(); }));
       if (img) b.appendChild(_btn('gset-photo-del', '🗑️  ' + t('grp_photo_del', 'Quitar la foto del grupo'), function() { _run(gs.setPhoto(gid, '')); }));
