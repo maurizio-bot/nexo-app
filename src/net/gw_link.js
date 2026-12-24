@@ -453,7 +453,9 @@ export class GwLink {
     known.sort(byRssi).slice(0, GW_SEEK_N).forEach(function(c) { if (rel._connect(c.nx, c.dev)) { tried++; seekTry.set(c.nx, now + GW_SEEK_TRY_MS); } });
     if (tried < GW_SEEK_N && rel.anon && typeof rel._connectAnon === 'function') {
       var an = []; rel.anon.forEach(function(a) { if (fresh(a)) an.push(a); });
-      an.sort(byRssi).slice(0, GW_SEEK_N - tried).forEach(function(a) { if (rel._connectAnon(a.deviceId, true)) tried++; });
+      // 24-12 (borradocerca.js, rojo de rev/58ae51e y antes inestable): con la misma señal iba primero la dirección más vieja; si un teléfono
+      // había cambiado varias veces de dirección, las que ya no existen (5 s cada una) dejaban para el final la suya de ahora
+      an.sort(function(a, b) { return byRssi(a, b) || (b.ts || 0) - (a.ts || 0); }).slice(0, GW_SEEK_N - tried).forEach(function(a) { if (rel._connectAnon(a.deviceId, true)) tried++; });
     }
     // 01-12 (puente5.js tras el escalón 3: 52 s en vez de ~22): un contacto «cercano» al que no se llega (se fue) ocupaba la ronda y
     // hasta la siguiente (30 s) no se probaba a nadie más. Ahora el intentado no se repite en GW_SEEK_TRY_MS y, si en GW_ANSWER_MS
