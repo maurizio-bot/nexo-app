@@ -126,6 +126,32 @@ export var markMethods = {
     }
     return mk.lkeys[nx];
   },
+  // SEG-PQ2: la llave de tramo de arriba sale SOLO de las dos identidades: quien grabe hoy y las tenga mañana (robadas, o rompiendo P-256)
+  // oye la llamada. Cada lado aporta además 32 bytes al azar ('ls') en su invite/offer/accept, que viajan solo por el ratchet (ya
+  // poscuántico) y se olvidan al colgar. Con los dos, el tramo usa SOLO esta llave: HKDF(sal = los dos secretos, ECDH de las identidades). El
+  // resto del grupo no los conoce, así que sigue sin poder hacerse pasar por el par, y no depende de la rotación de la común.
+  _lsMio(nx) {
+    var g = this.gc; if (!g) return ''; g.lsm = g.lsm || {};
+    if (!g.lsm[nx]) { var a = crypto.getRandomValues(new Uint8Array(32)), s = ''; a.forEach(function(x) { s += (x < 16 ? '0' : '') + x.toString(16); }); g.lsm[nx] = s; }
+    return g.lsm[nx];
+  },
+  // Promesa de { k, v2 }: la del tramo con los secretos si ya tengo el suyo (el mío va en mi contestación); si no (versión anterior), la de siempre. v2 sin poder hacerla: k null
+  _tramo(nx) {
+    var g = this.gc, mk = this._mk(), api = markApi(this.ble), suyo = g && g.lsp && g.lsp[nx], mio = suyo && this._lsMio(nx), me = this._nidSelf();
+    if (!mk || !suyo) return this._legKey(nx).then(function(k) { return { k: k, v2: false }; });
+    return this._legKey(nx).then(function() { // (deja puesta la identidad del par)
+      var pub = mk.ids[nx], id = suyo + '|' + pub; mk.tr = mk.tr || {};
+      if (!pub) return { k: null, v2: true };
+      if (!mk.tr[nx] || mk.tr[nx].id !== id) mk.tr[nx] = { id: id, p: Promise.resolve(api.dh(pub)).then(function(dh) {
+        if (!dh) return null;
+        return crypto.subtle.importKey('raw', dh, 'HKDF', false, ['deriveKey']).then(function(b) {
+          return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: ENC.encode(me < nx ? mio + suyo : suyo + mio), info: ENC.encode('NEXO-GCALL-LEG-v2|' + g.gid + '|' + [me, nx].sort().join('|')) },
+            b, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+        });
+      }).catch(function() { return null; }) };
+      return mk.tr[nx].p.then(function(k) { return { k: k, v2: true }; });
+    });
+  },
   // S1b: huella de mi llave del tramo con nx (para la señal), con tope de espera; '' si no hay llave a tiempo
   _legKeyFp(nx, ms) {
     var self = this, mk = this._mk(); if (!mk) return Promise.resolve('');
@@ -134,7 +160,9 @@ export var markMethods = {
   },
   // S1b: la huella que el par puso en su señal autenticada (invite/offer/accept)
   _lkSigIn(nx, o) {
-    var g = this.gc; if (!g || !o || typeof o.lk !== 'string' || !/^[0-9a-f]{8}$/.test(o.lk)) return;
+    var g = this.gc; if (!g || !o) return;
+    if (typeof o.ls === 'string' && /^[0-9a-f]{64}$/.test(o.ls)) { g.lsp = g.lsp || {}; g.lsp[nx] = o.ls; } // SEG-PQ2 (uno nuevo = salió y volvió)
+    if (typeof o.lk !== 'string' || !/^[0-9a-f]{8}$/.test(o.lk)) return;
     g.lkSig = g.lkSig || {}; g.lkSig[nx] = o.lk;
     var l = g.legs.get(nx); if (l) l.lkStrict = undefined; // se vuelve a comparar con la señal nueva
   },

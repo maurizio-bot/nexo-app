@@ -570,7 +570,7 @@ export class GroupCall {
     var ad = new TextEncoder().encode(g.gid + '|' + me + '|' + (kind || '') + seq);
     // S1 / E-1: con la llave del TRAMO en cuanto el par dice ('lk' en su 'c') que la tiene, o ya me llegó algo suyo con ella (pegajoso);
     // la común solo con versiones sin llave por tramo
-    var kp = self._legKey(l.nx).then(function(lk) { self._lkSigCheck(l); return (l.peerLk || l.lkOk || l.lkStrict) ? lk : null; });
+    var kp = self._tramo(l.nx).then(function(x) { self._lkSigCheck(l); if (x.v2 && !x.k) throw new Error('tramo sin llave'); return (x.v2 || l.peerLk || l.lkOk || l.lkStrict) ? x.k : null; });
     var usedLk = false;
     kp.then(function(lk) { usedLk = !!lk; return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, lk || g.cryptoKey, bytes); }).then(function(ct) {
       var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
@@ -613,7 +613,8 @@ export class GroupCall {
     var dec = function(key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, key, ct); };
     // S1 / E-1: primero la llave del tramo (autenticado: solo X o Y). La común solo si el par nunca mostró la suya («débil»: sin verificar,
     // no mueve época ni máximo; versión sin llave por tramo o los primeros segundos)
-    this._legKey(leg.nx).then(function(lk) {
+    this._tramo(leg.nx).then(function(x) {
+      var lk = x.k; if (x.v2) return lk ? dec(lk).then(function(pt) { return [pt, false]; }) : Promise.reject(new Error('tramo sin llave')); // SEG-PQ2: ni la común ni la de antes
       self._lkSigCheck(leg); // S1b: si su señal trajo la huella de NUESTRA llave, desde la primera trama nada con la común
       var tryCommon = function() { if (leg.lkOk || leg.lkStrict) return Promise.reject(new Error('común tras llave del tramo')); return dec(g.cryptoKey).catch(function(e) { var pk = self._prevKeyFor(leg.nx); if (pk) return dec(pk); throw e; }).then(function(pt) { return [pt, true]; }); };
       var noCommon = function() { return Promise.reject(new Error('p2p-lk')); };
@@ -685,6 +686,7 @@ export class GroupCall {
     var prev = self._sq.get(k) || Promise.resolve();
     var p = prev.then(function() { return withLk ? self._legKeyFp(k, 300) : ''; }).then(function(fp) {
       var ex = extra || {}; if (fp) ex = Object.assign({}, ex, { lk: fp });
+      if (withLk && self.gc === g) ex = Object.assign({}, ex, { ls: self._lsMio(k) }); // SEG-PQ2
       return self._signalNow(nx, op, ex, g, rep);
     });
     var tail = p.catch(function() {}); self._sq.set(k, tail);
