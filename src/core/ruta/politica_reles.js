@@ -90,6 +90,13 @@ export function tipoLimite(msg) {
 // pausa lo pesado. Un «rate-limited» o un «banned» son por la cuenta de sobres de la dirección: esos pausan TODO, sea cual sea el evento.
 export function soloDelEvento(msg) { return tipoLimite(msg) === 'policy' || /^(blocked|restricted):/i.test(String(msg || '')); }
 
+// F-162: cuánto pide esperar el propio relé en su «no» (ms; 0 = no lo dice), como mucho la pausa más larga de ritmo
+export function esperaPedida(msg) {
+  var m = /\b(?:in|after|wait|for|retry[- ]after:?)\s+(\d{1,5})\s*(ms|s|secs?|seconds?|m|mins?|minutes?|h|hours?)\b/i.exec(String(msg || '')); if (!m) return 0;
+  var u = m[2].toLowerCase(), k = u === 'ms' ? 1 : u[0] === 's' ? 1000 : u[0] === 'm' ? 60000 : 3600000;
+  return Math.min(Number(m[1]) * k, LIMITES.RATE_COOL_MAX_MS);
+}
+
 // La pausa que toca para el n-ésimo «no» seguido de ese tipo (ms). pesado: el «no» fue a un evento PESADO (trozo de archivo o sobre grande).
 // 29-11 (diag. S24 28-11 15:24: «todos en pausa 14959 s» con internet bueno; 4 h sin poder publicar ni un ✓✓): un «no» de política a
 // lo LIGERO (texto, ✓✓, saludo) ya no calla al relé 6 h de golpe: se vuelve a probar a los 15 min y, si sigue diciendo que no, 30, 60… 6 h.
