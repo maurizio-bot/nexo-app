@@ -42,12 +42,18 @@ export const ackKeys = {
     var self = this, ble = this.ble;
     if (!ble || ble.localNexoId || !ble._nexoIdP) return null;
     if (id && this.preparing) this.preparing.add(id);
+    var en = this._yoEspera || (this._yoEspera = new Map()), e = id && (en.get(id) || { n: 0 });
+    if (e) { e.n++; en.set(id, e); }
     return this._whenMyNx().then(function(me) {
       if (id && self.preparing) self.preparing.delete(id);
+      if (e && !--e.n) en.delete(id);
+      if (e && e.fuera) throw Object.assign(new Error('Borrado mientras esperaba: no sale'), { code: 'PEER_ABSENT' }); // i18n-ok: error interno (F-ROTID3)
       if (!me) throw Object.assign(new Error('Aún sin el Nexbeat ID propio: queda pendiente'), { code: 'PEER_ABSENT' }); // i18n-ok: error interno
       return fn.call(self);
     });
   },
+  // F-ROTID3: se borró (él o su contacto) mientras esperaba mi ID: no sale al tenerlo
+  sinMyNxCorta(id) { var e = this._yoEspera && this._yoEspera.get(id); if (e) e.fuera = true; },
   // Destino para cifrar; si falta su clave (o su paquete del protocolo 2) se pide (kx) y se espera hasta 5 s.
   // to: el contacto al que va (directo). Ronda 2766 (revisión: el arreglo de la 2764 no bastaba): se cifra para él y
   // solo si la conexión es suya; si resulta ser de otro, ni se cifra ni se manda (queda pendiente). Antes se cifraba
