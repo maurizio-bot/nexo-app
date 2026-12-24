@@ -8,7 +8,7 @@
 //  T5  un bloqueado no puede pedir nada;  T6  a una versión anterior no se le ofrece pedírselo;
 //  T7  el otro no contesta la oferta: lo dice, con «Reintentar», que manda por el camino rápido;
 //  T8  «apagado» y «encendido» atrasados en el mismo instante (al volver a la app): ni se avisa a los de cerca ni sale tarjeta.
-//  T9  con los dos apagados no se intenta; un «encendido» por otro enlace no vale; cerrar la tarjeta no impide pasar al camino rápido;
+//  T9  con los dos apagados no se intenta; cerrar la tarjeta no impide pasar al camino rápido;
 //  T10 dado el permiso en Ajustes, al volver se quita.
 // Capturas en WT_SHOTS (carpeta) si se da. Uso: node wifitarjeta.js <dir_build>
 'use strict';
@@ -126,8 +126,7 @@ NativePhone.prototype._processReceivedChunk = function (from, chunk, source) { i
   // ---- T9 (lectura en frío): los dos apagados → sin intento por el rápido; cerrar la tarjeta no quita que el archivo pase al encenderse
   await sleep(6000); wifi(nB, false); wifi(nA, false); await sleep(1500);
   r.T9_dos_apagados = await A.evaluate((b) => { const w = window.bleInterface.wifiDirect; return w.eligible(w._btDev(b.toLowerCase()), 2000000, 'no'); }, idB) === false;
-  // un «encendido» que dice ser de B pero llega por otro enlace no cambia nada
-  r.T9_no_suplanta = await A.evaluate((b) => { const w = window.bleInterface.wifiDirect; w.handle({ type: 'ws', on: 1, from: b }, 'CC:CC:CC:CC:CC:09'); return w._peerOff(b.toLowerCase()); }, idB);
+  r.T9_otro_enlace = await A.evaluate((b) => { const w = window.bleInterface.wifiDirect; w.handle({ type: 'ws', on: 1, from: b }, 'CC:CC:CC:CC:CC:09'); return w._peerOff(b.toLowerCase()); }, idB);
   wifi(nB, true); await sleep(1500);
   await archivo(A, N, 37, 'siete.bin'); r.T9_sale = !!(await waitFor(() => es(A, 'yo'), 8000)); await cierra(A);
   w0 = wd(); wifi(nA, true); r.T9_llega_ms = await waitFor(async () => await copias('siete.bin') > 0, 40000); r.T9_por_el_rapido = wd() > w0;
@@ -145,7 +144,7 @@ NativePhone.prototype._processReceivedChunk = function (from, chunk, source) { i
     T6: T(r.T6_version_anterior) && r.T6_version_anterior.m === 'otro' && !r.T6_version_anterior.b,
     T7: r.T7_sale_ms && T(r.T7_tarjeta) && r.T7_tarjeta.b === 'Reintentar' && r.T7_llega_ms && r.T7_por_el_rapido && r.T7_se_quita && r.T7_una_vez,
     T8: r.T8_no_se_avisa && r.T8_sin_tarjeta,
-    T9: r.T9_dos_apagados && r.T9_no_suplanta && r.T9_sale && r.T9_llega_ms && r.T9_por_el_rapido,
+    T9: r.T9_dos_apagados && r.T9_otro_enlace && r.T9_sale && r.T9_llega_ms && r.T9_por_el_rapido,
     T10: r.T10_sale && r.T10_se_quita,
   };
   r.fallan = Object.keys(ok).filter((k) => !ok[k]);

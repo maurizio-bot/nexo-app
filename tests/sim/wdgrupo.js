@@ -122,7 +122,7 @@ async function caso(nombre, pA, pB, esperado) {
 
 (async () => {
   const casos = [
-    ['perm_este', { wdNoPerm: true }, {}, { toastA: { permiso: /Dispositivos cercanos/, dalo: /Dar permiso/ }, medidasA: /sin permiso/ }],
+    ['perm_este', { wdNoPerm: true }, {}, { toastA: { permiso: /Dispositivos cercanos/, dalo: /Ajustes/ }, medidasA: /sin permiso/ }],
     ['perm_otro', {}, { wdNoPerm: true }, { toastB: { permiso: /Dispositivos cercanos/, dalo: /Ajustes/ } }],
     ['wifi_apagado_este', { wifiOff: true }, {}, { toastA: { causa: /Tu Wi-Fi está apagado/, enciende: /Encender/ } }],
     ['grupo_ocupado_2', {}, { wdGroupErr: 2 }, { toastA: { otro: /El otro teléfono no pudo montar Wi-Fi Direct/ }, toastB: { yo: /Android no pudo montar Wi-Fi Direct.*apaga y enciende el Wi-Fi/ }, medidasA: /no se pudo crear el grupo \(2 ocupado\)/, medidasB: /no se pudo crear el grupo \(2 ocupado\)/ }],
