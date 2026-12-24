@@ -32,7 +32,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK 3764 (24-12-2026)
+### APK 3763 (24-12-2026)
 - Al bloquear a alguien que te estaba buscando en el modo concierto, tu ubicación deja de enviársele al momento.
 - Con Nexbeat cerrada, tus mensajes de los grupos que comparten también le salen, y los suyos del grupo te llegan completos aunque sean largos.
 - Con Nexbeat cerrada, lo que te escriba a ti solo sigue sin llegar.
