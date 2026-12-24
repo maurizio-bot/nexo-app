@@ -105,8 +105,8 @@ export function porQueEspera(cid) {
     if (red && typeof net.mailboxOk === 'function' && net.mailboxOk(cid)) return '';
     var v = bi.relay && bi.relay.nearby && bi.relay.nearby.get(cid), va = v && v.ts; if (va && Date.now() - va < 30000) return ''; // se le ve por Bluetooth: está conectando
     var bt = !(bi._btOffLogged || (typeof bi._btIsOff === 'function' && bi._btIsOff()));
-    if (!red && !bt) return t('envio_por_nada', 'Sin internet ni Bluetooth en tu teléfono; sale solo al encender uno');
-    return (red ? t('envio_por_el', '{name} no está cerca ni con internet; sale solo') : t('envio_por_lejos', 'Sin internet, y {name} no está cerca; sale solo')).replace('{name}', _name(cid));
+    if (!red && !bt) return t('envio_por_nada', 'Sin internet ni Bluetooth en tu teléfono. Se enviará solo.');
+    return (red ? t('envio_por_el', '{name} no está cerca ni tiene internet. Se enviará solo.') : t('envio_por_lejos', 'Sin internet y {name} no está cerca. Se enviará solo.')).replace('{name}', _name(cid));
   } catch (e) { return ''; }
 }
 function _porQuita(div) { var o = div && div.querySelector(':scope > .nx-env-por'); if (o) { o.remove(); _layout(); } }
@@ -125,6 +125,7 @@ function _porMira() {
   if (tx) {
     var d = ult.querySelector(':scope > .nx-env-por');
     if (!d) { d = document.createElement('div'); d.className = 'nx-env-por'; d.setAttribute('role', 'status'); ult.appendChild(d); _layout(); }
+    tx = tx.replace(/ (\S+)$/, '\u00a0$1'); // la última palabra no se queda sola en otra línea
     if (d.textContent !== tx) d.textContent = tx;
   }
   if (espera) _porArma();

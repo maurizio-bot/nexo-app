@@ -27,7 +27,7 @@
 .message:not(.own) .nx-env-info { color: var(--nx-muted, #9aa); }
 .message.own .nx-env-info.nx-env-fail { color: #ffd0d0; font-weight: 600; }
 /* F-99: por qué espera, en pocas palabras, sin tocar nada */
-.message.own .nx-env-por { margin-top: 4px; padding: 0 4px; font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, 0.92); }
+.message.own .nx-env-por { margin-top: 4px; padding: 0; text-wrap: balance; font-size: 12px; line-height: 1.35; color: rgba(255, 255, 255, 0.92); }
 .nx-env-now { background: none; border: none; padding: 2px 0; margin: 0; font: inherit; font-weight: 700; color: inherit; text-decoration: underline;
   text-underline-offset: 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .message.own .nx-env-fail .nx-env-now { color: #fff; }

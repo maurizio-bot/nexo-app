@@ -113,7 +113,7 @@ const SHOTS = process.env.ENVIO_SHOTS || '';
   const por = () => A.evaluate(() => Array.from(document.querySelectorAll('.nx-env-por')).map((e) => ({ id: e.closest('.message').dataset.msgId, tx: e.textContent, alto: e.getBoundingClientRect().height })));
   r.P8_s = await waitFor(async () => { const p = await por(); return p.length === 1 && p[0].id === ids6[1] && p[0].alto > 8; }, 40000);
   r.P8_por = await por();
-  r.P8_dice = r.P8_por.length === 1 && /Sin internet, y Beto no está cerca/.test(r.P8_por[0].tx);
+  r.P8_dice = r.P8_por.length === 1 && /^Sin internet y Beto no está cerca\. Se enviará\u00a0solo\.$/.test(r.P8_por[0].tx);
   if (SHOTS) await A.screenshot({ path: path.join(SHOTS, 'envio_por.png') });
   // ---- P5: vuelve B ----
   radio.unblock(nA, nB);
