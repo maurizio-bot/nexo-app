@@ -912,4 +912,6 @@ export default {
   // D-3
   kb_priv: "プライベートキーボード",
   kb_priv_sub: "Nexbeatで入力した内容を学習しないよう、キーボードに求めます。従うかどうかはキーボードによります。",
+  add_scan: "さがす", // el botón de «Cerca de ti»
+  add_scan_stop: "停止",
 };

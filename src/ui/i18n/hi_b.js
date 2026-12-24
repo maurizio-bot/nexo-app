@@ -912,4 +912,6 @@ export default {
   // D-3
   kb_priv: "निजी कीबोर्ड",
   kb_priv_sub: "आपके कीबोर्ड से कहता है कि Nexbeat में लिखी बातों से न सीखे। इसे मानना है या नहीं, यह हर कीबोर्ड खुद तय करता है।",
+  add_scan: "खोजें", // el botón de «Cerca de ti»
+  add_scan_stop: "रोकें",
 };

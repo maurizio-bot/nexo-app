@@ -912,4 +912,6 @@ export default {
   // D-3
   kb_priv: "Bàn phím riêng tư",
   kb_priv_sub: "Yêu cầu bàn phím không học từ những gì bạn gõ trong Nexbeat. Mỗi bàn phím tự quyết định có làm theo hay không.",
+  add_scan: "Tìm", // el botón de «Cerca de ti»
+  add_scan_stop: "Dừng",
 };

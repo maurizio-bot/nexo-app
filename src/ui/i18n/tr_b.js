@@ -912,4 +912,6 @@ export default {
   // D-3
   kb_priv: "Gizli klavye",
   kb_priv_sub: "Klavyenizden Nexbeat'te yazdıklarınızdan öğrenmemesini ister. Buna uyup uymayacağına her klavye kendi karar verir.",
+  add_scan: "Ara", // el botón de «Cerca de ti»
+  add_scan_stop: "Durdur",
 };

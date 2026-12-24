@@ -912,4 +912,6 @@ export default {
   // D-3
   kb_priv: "Private Tastatur",
   kb_priv_sub: "Bittet deine Tastatur, nicht aus dem zu lernen, was du in Nexbeat schreibst. Jede Tastatur entscheidet selbst, ob sie das befolgt.",
+  add_scan: "Suchen", // el botón de «Cerca de ti»
+  add_scan_stop: "Stopp",
 };

@@ -912,4 +912,6 @@ export default {
   // D-3
   kb_priv: "Keyboard pribadi",
   kb_priv_sub: "Meminta keyboard Anda untuk tidak mempelajari yang Anda ketik di Nexbeat. Setiap keyboard menentukan sendiri apakah mematuhinya.",
+  add_scan: "Cari", // el botón de «Cerca de ti»
+  add_scan_stop: "Berhenti",
 };

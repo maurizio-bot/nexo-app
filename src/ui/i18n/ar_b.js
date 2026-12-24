@@ -912,4 +912,6 @@ export default {
   // D-3
   kb_priv: "لوحة مفاتيح خاصة",
   kb_priv_sub: "يطلب من لوحة المفاتيح ألا تتعلّم مما تكتبه في Nexbeat. كل لوحة مفاتيح تقرر إن كانت ستلتزم بذلك.",
+  add_scan: "بحث", // el botón de «Cerca de ti»
+  add_scan_stop: "إيقاف",
 };

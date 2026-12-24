@@ -912,4 +912,6 @@ export default {
   // D-3
   kb_priv: "Приватная клавиатура",
   kb_priv_sub: "Просит клавиатуру не запоминать то, что вы пишете в Nexbeat. Выполнять ли это, решает сама клавиатура.",
+  add_scan: "Искать", // el botón de «Cerca de ti»
+  add_scan_stop: "Стоп",
 };
