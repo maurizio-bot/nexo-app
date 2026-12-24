@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "ファイルはダウンロードに保存され、暗号化されません。開いた人は誰でも読めます。書き出しますか？",
   evid_export_fail: "書き出せませんでした。",
   evid_exported: "ダウンロード/Nexbeat に保存しました。",
+  lat_t: "ムチ", // D-9: látigo
+  lat_txt: "🐙 ピシッ！",
+  lat_uno: "ムチは2人用です（連絡先のチャットを開いてください）",
+  lat_min: "もう十分です：{n}分後にどうぞ",
+  lat_seg: "次まで{n}秒お待ちください",
+  lat_off: "ムチ：揺れと音なし",
+  lat_on: "ムチ：また感じる",
   evid_cmp: "アプリに表示されるものと同じはずです。",
   prog_t: "メッセージを予約", // D-5: mensajes programados
   prog_b: "予約",
@@ -921,4 +928,19 @@ export default {
   mute_note_grp: "メンションされたとき以外、メッセージの音や通知はありません。通話は鳴ります。",
   bus_msgs: "メッセージ",
   bus_mas: "ほかにもあります。もう少し入力してください。",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "今日のチャレンジ",
+  game_dia_s: "全員同じピース",
+  game_dia_v: "今日はまだ誰も遊んでいません。最初にどうぞ！",
+  game_ten_t: "テニス",
+  game_ten_a: "ドラッグでラケットを動かす",
+  game_lab_t: "迷路対戦",
+  game_lab_a: "スワイプで移動。クラゲを捕まえると{n}の画面に現れます",
+  duelo_inv: "{n}からの挑戦：{j}",
+  duelo_espera: "{n}を待っています…",
+  duelo_no: "{n}は今プレイできません",
+  duelo_jugar: "プレイ",
+  duelo_ahora_no: "あとで",
+  duelo_ido: "{n}がゲームを離れました",
+  duelo_pausa: "一時停止中：{n}が少し離れています",
 };

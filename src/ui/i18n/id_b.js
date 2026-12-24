@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "File disimpan di Download dan tidak dienkripsi: siapa pun yang membukanya bisa membacanya. Ekspor?",
   evid_export_fail: "Tidak dapat mengekspor.",
   evid_exported: "Disimpan di Download/Nexbeat.",
+  lat_t: "Cambuk", // D-9: látigo
+  lat_txt: "🐙 Cetar!",
+  lat_uno: "Cambuk hanya untuk dua orang (buka chat seorang kontak)",
+  lat_min: "Sudah cukup: coba lagi dalam {n} mnt",
+  lat_seg: "Tunggu {n} dtk untuk cambukan berikutnya",
+  lat_off: "Cambuk: tanpa guncangan dan suara",
+  lat_on: "Cambuk: rasakan lagi",
   evid_cmp: "Harus sama dengan yang terlihat di aplikasi.",
   prog_t: "Jadwalkan pesan", // D-5: mensajes programados
   prog_b: "Jadwalkan",
@@ -921,4 +928,19 @@ export default {
   mute_note_grp: "Tidak akan berbunyi atau memberi tahu pesannya, kecuali jika Anda disebut. Panggilan tetap berdering.",
   bus_msgs: "Pesan",
   bus_mas: "Masih ada lagi. Ketik sedikit lagi untuk menemukannya.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Tantangan hari ini",
+  game_dia_s: "balok sama untuk semua",
+  game_dia_v: "Belum ada yang main tantangan hari ini. Mulailah!",
+  game_ten_t: "Tenis",
+  game_ten_a: "Geser untuk menggerakkan raket",
+  game_lab_t: "Labirin versus",
+  game_lab_a: "Usap untuk bergerak. Tangkap ubur-ubur dan ia muncul di {n}",
+  duelo_inv: "{n} menantangmu: {j}",
+  duelo_espera: "Menunggu {n}…",
+  duelo_no: "{n} tidak bisa main sekarang",
+  duelo_jugar: "Main",
+  duelo_ahora_no: "Nanti saja",
+  duelo_ido: "{n} meninggalkan permainan",
+  duelo_pausa: "Jeda: {n} keluar sebentar",
 };

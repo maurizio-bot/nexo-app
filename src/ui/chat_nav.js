@@ -105,6 +105,7 @@ export function _setupBackButton() {
         if (gpick) { if (typeof window.__nexoCloseGamePicker === 'function') window.__nexoCloseGamePicker(); else gpick.remove(); return true; } // salón de juegos
         var grank = document.getElementById('game-rank-overlay');
         if (grank) { if (typeof window.__nexoCloseGamePicker === 'function') window.__nexoCloseGamePicker(); else grank.remove(); return true; } // #dueño 05-11: hoja de ranking
+        if (document.getElementById('duelo-overlay')) { window.__nexoCloseDuelo(); return true; } // D-21: tenis, laberinto (van encima de los demás juegos)
         var ttt = document.getElementById('ttt-overlay');
         if (ttt) { if (typeof window.__nexoCloseTtt === 'function') window.__nexoCloseTtt(); else ttt.remove(); return true; } // 2830: juego
         var c4 = document.getElementById('c4-overlay');

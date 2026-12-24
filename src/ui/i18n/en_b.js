@@ -868,6 +868,13 @@ export default {
   evid_export_ask: "The file is saved in Downloads and isn’t encrypted: anyone who opens it can read it. Export?",
   evid_export_fail: "Couldn’t export.",
   evid_exported: "Saved in Downloads/Nexbeat.",
+  lat_t: "Whip", // D-9: látigo
+  lat_txt: "🐙 Whip crack!",
+  lat_uno: "The whip is between two people (open a contact's chat)",
+  lat_min: "That's plenty for now: try again in {n} min",
+  lat_seg: "Wait {n} s before the next one",
+  lat_off: "Whip: no shake or sound",
+  lat_on: "Whip: feel it again",
   evid_cmp: "It should match the one shown in the app.",
   prog_t: "Schedule message", // D-5: mensajes programados
   prog_b: "Schedule",
@@ -920,4 +927,19 @@ export default {
   mute_note_grp: "Its messages won't ring or notify you unless you're mentioned. Calls still ring.",
   bus_msgs: "Messages",
   bus_mas: "There are more. Type a bit more to find it.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Today's challenge",
+  game_dia_s: "same pieces for everyone",
+  game_dia_v: "Nobody has played today's challenge. Be the first!",
+  game_ten_t: "Tennis",
+  game_ten_a: "Drag to move your racket",
+  game_lab_t: "Maze versus",
+  game_lab_a: "Swipe to move. Catch a jellyfish and it shows up for {n}",
+  duelo_inv: "{n} challenges you: {j}",
+  duelo_espera: "Waiting for {n}…",
+  duelo_no: "{n} can't play right now",
+  duelo_jugar: "Play",
+  duelo_ahora_no: "Not now",
+  duelo_ido: "{n} left the game",
+  duelo_pausa: "Paused: {n} stepped away",
 };

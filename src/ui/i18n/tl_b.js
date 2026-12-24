@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "Mase-save ang file sa Downloads at hindi ito naka-encrypt: mababasa ito ng sinumang magbukas. I-export?",
   evid_export_fail: "Hindi ma-export.",
   evid_exported: "Na-save sa Downloads/Nexbeat.",
+  lat_t: "Latigo", // D-9: látigo
+  lat_txt: "🐙 Hampas!",
+  lat_uno: "Para sa dalawang tao ang latigo (buksan ang chat ng isang contact)",
+  lat_min: "Tama na muna: subukan sa loob ng {n} min",
+  lat_seg: "Maghintay ng {n} s para sa susunod",
+  lat_off: "Latigo: walang yugyog o tunog",
+  lat_on: "Latigo: damhin ulit",
   evid_cmp: "Dapat ay pareho ito sa nakikita sa app.",
   prog_t: "Iiskedyul ang mensahe", // D-5: mensajes programados
   prog_b: "Iiskedyul",
@@ -921,4 +928,19 @@ export default {
   mute_note_grp: "Hindi ito tutunog o mag-aabiso ng mga mensahe, maliban kung mabanggit ka. Tutunog pa rin ang mga tawag.",
   bus_msgs: "Mga mensahe",
   bus_mas: "May iba pa. Mag-type pa nang kaunti para mahanap.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Hamon ngayon",
+  game_dia_s: "pare-parehong piraso para sa lahat",
+  game_dia_v: "Wala pang naglalaro ng hamon ngayon. Simulan mo!",
+  game_ten_t: "Tennis",
+  game_ten_a: "I-drag para igalaw ang raketa",
+  game_lab_t: "Maze versus",
+  game_lab_a: "Mag-swipe para gumalaw. Hulihin ang dikya at lilitaw ito kay {n}",
+  duelo_inv: "Hinahamon ka ni {n}: {j}",
+  duelo_espera: "Hinihintay si {n}…",
+  duelo_no: "Hindi makapaglaro si {n} ngayon",
+  duelo_jugar: "Maglaro",
+  duelo_ahora_no: "Hindi muna",
+  duelo_ido: "Umalis si {n} sa laro",
+  duelo_pausa: "Naka-pause: lumabas sandali si {n}",
 };

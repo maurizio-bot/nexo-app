@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "El archivo se guarda en Descargas y no va cifrado: cualquiera que lo abra podrá leerlo. ¿Exportar?",
   evid_export_fail: "No se pudo exportar.",
   evid_exported: "Guardado en Descargas/Nexbeat.",
+  lat_t: "Látigo", // D-9: látigo
+  lat_txt: "🐙 ¡Latigazo!",
+  lat_uno: "El látigo es entre dos personas (abre el chat de un contacto)",
+  lat_min: "Ya le diste bastante: prueba en {n} min",
+  lat_seg: "Espera {n} s para otro latigazo",
+  lat_off: "Látigo: sin sacudida ni sonido",
+  lat_on: "Látigo: volver a sentirlo",
   evid_cmp: "Debe ser la misma que se ve en la app.",
   prog_t: "Programar mensaje", // D-5: mensajes programados
   prog_b: "Programar",
@@ -921,4 +928,19 @@ export default {
   mute_note_grp: "No sonará ni avisará de sus mensajes, salvo si te mencionan. Las llamadas sí suenan.",
   bus_msgs: "Mensajes",
   bus_mas: "Hay más. Escribe algo más para encontrarlo.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Reto de hoy",
+  game_dia_s: "mismas piezas para todos",
+  game_dia_v: "Nadie ha jugado el reto de hoy. ¡Estrénalo!",
+  game_ten_t: "Tenis",
+  game_ten_a: "Arrastra para mover la raqueta",
+  game_lab_t: "Laberinto versus",
+  game_lab_a: "Desliza para moverte. Caza una medusa y le aparece a {n}",
+  duelo_inv: "{n} te reta: {j}",
+  duelo_espera: "Esperando a {n}…",
+  duelo_no: "{n} no puede jugar ahora",
+  duelo_jugar: "Jugar",
+  duelo_ahora_no: "Ahora no",
+  duelo_ido: "{n} dejó la partida",
+  duelo_pausa: "En pausa: {n} salió un momento",
 };

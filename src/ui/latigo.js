@@ -1,0 +1,110 @@
+/**
+ * D-9 (dueño 22-12): LÁTIGO. Un botón con un tentáculo le da un latigazo al chat del otro: su conversación se sacude, suena y vibra. Solo
+ * uno a uno. Va como un mensaje más (mismo cifrado, mismos caminos, su aviso normal): una versión vieja lee «🐙 ¡Latigazo!».
+ *  - Topes en los DOS lados: quien lo da, uno cada 30 s y 5 por hora por contacto; quien lo recibe no se fía de eso: como mucho una
+ *    sacudida cada 20 s por contacto (lo demás se queda en texto);
+ *  - se calla por contacto (Información → «Látigo sin sacudida ni sonido») y con el chat silenciado o el teléfono en silencio no suena ni
+ *    vibra; con «reducir movimiento» del teléfono no se mueve nada;
+ *  - con el chat cerrado no pasa nada raro: es un mensaje nuevo, y al abrir el chat se sacude una vez si llegó hace poco.
+ */
+import { t } from './i18n.js';
+import { _chatKind, _getCurrentContactId, _normId } from './chat_format.js';
+import { _showInfoToast } from './ui_bits.js';
+import { _sendTextTo } from './send.js';
+import { isMuted } from './chat_mute.js';
+import { haptic } from './haptics.js'; import { _isRecording } from './voice.js';
+import { vaultFindContactByNexoId, vaultLoadContacts, vaultSaveContacts } from '../vault/vault_manager.js';
+
+export var LAT_CADA_MS = 30000, LAT_HORA = 5, LAT_RX_MS = 20000, LAT_AL_ABRIR_MS = 10 * 60000;
+var _dados = {};    // contacto → horas de los que le di (última hora)
+var _sentido = {};  // contacto → cuándo se sacudió su chat por última vez
+var _espera = {};   // contacto → { id, at }: llegó con el chat cerrado
+var NX_RE = /^nx[0-9a-z]{8}$/;
+
+export function esLatigo(content) { var k = _chatKind(content); return !!(k && k.type === 'nexo_txt' && k.lat === 1); }
+export function latigoCallado(cid) { var c = vaultFindContactByNexoId(cid); return !!(c && c.latOff); }
+export function ponLatigoCallado(cid, on) { var c = vaultFindContactByNexoId(cid); if (!c) return; c.latOff = on ? 1 : 0; vaultSaveContacts(vaultLoadContacts()); }
+
+/** Cuánto falta (ms) para poder dar otro; 0 = ya. */
+export function latigoFalta(cid, ahora) {
+  var l = (_dados[cid] || []).filter(function(x) { return x <= ahora && ahora - x < 3600000; }); // de una hora futura: el reloj se atrasó
+  _dados[cid] = l;
+  var f = l.length ? LAT_CADA_MS - (ahora - l[l.length - 1]) : 0;
+  if (l.length >= LAT_HORA) f = Math.max(f, 3600000 - (ahora - l[l.length - LAT_HORA]));
+  return Math.max(0, f);
+}
+
+export function daLatigo(cid) {
+  cid = _normId(cid || _getCurrentContactId());
+  if (!NX_RE.test(cid) || !vaultFindContactByNexoId(cid)) { _showInfoToast(t('lat_uno', 'El látigo es entre dos personas (abre el chat de un contacto)'), 2500); return null; }
+  var ahora = Date.now(), f = latigoFalta(cid, ahora);
+  if (f > 0) {
+    _showInfoToast(f > 60000 ? t('lat_min', 'Ya le diste bastante: prueba en {n} min').replace('{n}', Math.ceil(f / 60000)) : t('lat_seg', 'Espera {n} s para otro latigazo').replace('{n}', Math.ceil(f / 1000)), 2500);
+    return null;
+  }
+  _dados[cid].push(ahora);
+  haptic('confirm');
+  var txt = t('lat_txt', '🐙 ¡Latigazo!');
+  return _sendTextTo(cid, JSON.stringify({ type: 'nexo_txt', t: txt, lat: 1 }), txt);
+}
+
+function _quieto() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
+// Chasquido: ruido muy corto que cae rápido y un golpe grave detrás. Hecho aquí: sin archivos de sonido
+function _chasquido() {
+  var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try {
+    var c = new AC(), n = Math.floor(c.sampleRate * 0.16), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
+    var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), o = c.createOscillator(), h = c.createGain();
+    s.buffer = b; f.type = 'highpass'; f.frequency.value = 1800; g.gain.value = 0.5; s.connect(f); f.connect(g); g.connect(c.destination);
+    o.frequency.setValueAtTime(190, c.currentTime); o.frequency.exponentialRampToValueAtTime(55, c.currentTime + 0.14);
+    h.gain.setValueAtTime(0.35, c.currentTime); h.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.18); o.connect(h); h.connect(c.destination);
+    s.start(); o.start(); o.stop(c.currentTime + 0.2);
+    setTimeout(function() { try { c.close(); } catch (e) {} }, 500);
+  } catch (e) {}
+}
+// Suena y vibra según esté el teléfono (en silencio, nada; en vibración, solo vibra), como el tono de una llamada (calls_ui.js)
+function _suena() {
+  var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
+  var ya = function(m) { if (m === 'silent') return; if (m !== 'vibrate') _chasquido(); haptic('reject'); setTimeout(function() { haptic('reject'); }, 180); };
+  if (!pl || typeof pl.ringerMode !== 'function') { ya('normal'); return; }
+  Promise.resolve(pl.ringerMode()).then(function(r) { ya(r && r.dnd ? 'silent' : (r && r.mode) || 'normal'); }, function() { ya('normal'); });
+}
+
+// En una llamada o grabando una nota de voz, el chasquido se metería en la voz: solo se sacude
+function _ocupado() {
+  try { var b = window.bleInterface, s = b && b.calls && typeof b.calls.state === 'function' ? b.calls.state() : null; return _isRecording || !!(s && s.nx) || !!(b && b.gcall && b.gcall.gc); } catch (e) { return false; }
+}
+function _sacude(cid) {
+  var ahora = Date.now();
+  if (latigoCallado(cid) || Math.abs(ahora - (_sentido[cid] || 0)) < LAT_RX_MS) return false;
+  _sentido[cid] = ahora;
+  if (!isMuted(cid) && !_ocupado()) _suena();
+  var mc = document.getElementById('messages-container');
+  if (mc && !_quieto()) {
+    mc.classList.remove('nx-latigo'); void mc.offsetWidth; mc.classList.add('nx-latigo');
+    setTimeout(function() { mc.classList.remove('nx-latigo'); }, 900);
+  }
+  console.log('[LATIGO] El chat de ' + cid + ' se sacude'); // i18n-ok: registro
+  return true;
+}
+function _aLaVista(cid) { return _normId(_getCurrentContactId()) === cid && document.visibilityState !== 'hidden'; }
+
+/** Llegó un mensaje (main_chats._handleIncomingMessage). */
+export function latigoLlega(cid, msg) {
+  cid = _normId(cid);
+  if (!NX_RE.test(cid) || msg.groupId || msg._own || msg._syncOld || !esLatigo(msg.content)) return;
+  if (Date.now() - (msg.timestamp || 0) > LAT_AL_ABRIR_MS) return;
+  if (_aLaVista(cid)) _sacude(cid); else _espera[cid] = Date.now();
+}
+function _alAbrir() {
+  var cid = _normId(_getCurrentContactId()), at = _espera[cid];
+  if (!at || !_aLaVista(cid)) return;
+  delete _espera[cid];
+  if (Date.now() - at < LAT_AL_ABRIR_MS) setTimeout(function() { if (_aLaVista(cid)) _sacude(cid); }, 350);
+}
+export function installLatigo() {
+  if (window.__nexoLatigo) return; window.__nexoLatigo = true;
+  window.addEventListener('nexo:ble:openChat', function() { setTimeout(_alAbrir, 0); });
+  document.addEventListener('visibilitychange', _alAbrir);
+}

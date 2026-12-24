@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "O arquivo é salvo em Downloads e não é criptografado: qualquer pessoa que abrir poderá ler. Exportar?",
   evid_export_fail: "Não foi possível exportar.",
   evid_exported: "Salvo em Downloads/Nexbeat.",
+  lat_t: "Chicote", // D-9: látigo
+  lat_txt: "🐙 Chicotada!",
+  lat_uno: "O chicote é entre duas pessoas (abra a conversa de um contato)",
+  lat_min: "Já deu o bastante: tente em {n} min",
+  lat_seg: "Espere {n} s para outra chicotada",
+  lat_off: "Chicote: sem tremor nem som",
+  lat_on: "Chicote: voltar a sentir",
   evid_cmp: "Deve ser a mesma que aparece no app.",
   prog_t: "Programar mensagem", // D-5: mensajes programados
   prog_b: "Programar",
@@ -921,4 +928,19 @@ export default {
   mute_note_grp: "Não vai tocar nem avisar das mensagens, exceto se mencionarem você. As chamadas tocam.",
   bus_msgs: "Mensagens",
   bus_mas: "Há mais. Escreva um pouco mais para encontrar.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Desafio de hoje",
+  game_dia_s: "mesmas peças para todos",
+  game_dia_v: "Ninguém jogou o desafio de hoje. Comece você!",
+  game_ten_t: "Tênis",
+  game_ten_a: "Arraste para mover a raquete",
+  game_lab_t: "Labirinto versus",
+  game_lab_a: "Deslize para se mover. Cace uma água-viva e ela aparece para {n}",
+  duelo_inv: "{n} desafia você: {j}",
+  duelo_espera: "Esperando {n}…",
+  duelo_no: "{n} não pode jogar agora",
+  duelo_jugar: "Jogar",
+  duelo_ahora_no: "Agora não",
+  duelo_ido: "{n} saiu da partida",
+  duelo_pausa: "Em pausa: {n} saiu um instante",
 };

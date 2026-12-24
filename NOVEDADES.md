@@ -14,6 +14,42 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Látigo: sacude la conversación del otro (se puede apagar en cada chat).
+- Dos juegos en vivo para jugar con un contacto: tenis y un laberinto bajo el mar.
+- Reto de hoy en Tetris: las mismas piezas para todos.
+- Récords en los juegos: las mejores marcas tuyas y de tus contactos.
+</es-419>
+<it-IT>
+- Frusta: scuote la conversazione dell'altro (si può disattivare in ogni chat).
+- Due giochi dal vivo con un contatto: tennis e un labirinto sotto il mare.
+- Sfida di oggi in Tetris: gli stessi pezzi per tutti.
+- Record nei giochi: i migliori punteggi tuoi e dei tuoi contatti.
+</it-IT>
+<en-US>
+- Whip: shakes the other person's conversation (can be turned off in each chat).
+- Two live games to play with a contact: tennis and an undersea maze.
+- Today's challenge in Tetris: the same pieces for everyone.
+- Game records: your best scores and your contacts'.
+</en-US>
+<pt-BR>
+- Chicote: sacode a conversa da outra pessoa (dá para desligar em cada conversa).
+- Dois jogos ao vivo com um contato: tênis e um labirinto no fundo do mar.
+- Desafio de hoje no Tetris: as mesmas peças para todos.
+- Recordes nos jogos: suas melhores marcas e as dos seus contatos.
+</pt-BR>
+<fr-FR>
+- Fouet : secoue la conversation de l'autre (désactivable dans chaque discussion).
+- Deux jeux en direct avec un contact : tennis et un labyrinthe sous la mer.
+- Défi du jour dans Tetris : les mêmes pièces pour tous.
+- Records des jeux : vos meilleurs scores et ceux de vos contacts.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK de junta-s13 (D-5; 24-12-2026)
+
+<es-419>
 - Programa un mensaje: mantén pulsado el botón de enviar y elige cuándo. Si Nexbeat está cerrada a esa hora, te avisa.
 </es-419>
 <it-IT>
@@ -28,9 +64,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Programmez un message : maintenez le bouton d'envoi et choisissez quand. Si Nexbeat est fermée à cette heure, elle vous prévient.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK de junta-s11 (D-1 y D-2; 24-12-2026)
 

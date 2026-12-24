@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "Dosya İndirilenler’e kaydedilir ve şifreli değildir: açan herkes okuyabilir. Dışa aktarılsın mı?",
   evid_export_fail: "Dışa aktarılamadı.",
   evid_exported: "İndirilenler/Nexbeat içine kaydedildi.",
+  lat_t: "Kırbaç", // D-9: látigo
+  lat_txt: "🐙 Şrak!",
+  lat_uno: "Kırbaç iki kişi arasındadır (bir kişinin sohbetini aç)",
+  lat_min: "Şimdilik yeter: {n} dk sonra dene",
+  lat_seg: "Bir sonraki için {n} sn bekle",
+  lat_off: "Kırbaç: sarsıntı ve ses yok",
+  lat_on: "Kırbaç: yeniden hisset",
   evid_cmp: "Uygulamada görünenle aynı olmalıdır.",
   prog_t: "Mesajı zamanla", // D-5: mensajes programados
   prog_b: "Zamanla",
@@ -921,4 +928,19 @@ export default {
   mute_note_grp: "Senden bahsedilmedikçe mesajları ses çıkarmaz ve bildirilmez. Aramalar çalar.",
   bus_msgs: "Mesajlar",
   bus_mas: "Daha fazlası var. Bulmak için biraz daha yaz.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Günün görevi",
+  game_dia_s: "herkese aynı parçalar",
+  game_dia_v: "Bugünkü görevi henüz kimse oynamadı. İlk sen ol!",
+  game_ten_t: "Tenis",
+  game_ten_a: "Raketi oynatmak için sürükle",
+  game_lab_t: "Labirent düello",
+  game_lab_a: "Hareket için kaydır. Bir denizanası yakala, {n} karşısında belirsin",
+  duelo_inv: "{n} sana meydan okuyor: {j}",
+  duelo_espera: "{n} bekleniyor…",
+  duelo_no: "{n} şu an oynayamıyor",
+  duelo_jugar: "Oyna",
+  duelo_ahora_no: "Şimdi değil",
+  duelo_ido: "{n} oyundan ayrıldı",
+  duelo_pausa: "Duraklatıldı: {n} kısa süre uzakta",
 };

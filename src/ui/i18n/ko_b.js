@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "파일은 다운로드에 저장되며 암호화되지 않습니다. 여는 사람은 누구나 읽을 수 있습니다. 내보낼까요?",
   evid_export_fail: "내보낼 수 없습니다.",
   evid_exported: "다운로드/Nexbeat에 저장했습니다.",
+  lat_t: "채찍", // D-9: látigo
+  lat_txt: "🐙 찰싹!",
+  lat_uno: "채찍은 둘이서만 쓸 수 있어요 (연락처의 채팅을 여세요)",
+  lat_min: "지금은 충분해요: {n}분 후에 다시 해 보세요",
+  lat_seg: "다음까지 {n}초 기다리세요",
+  lat_off: "채찍: 흔들림과 소리 없음",
+  lat_on: "채찍: 다시 느끼기",
   evid_cmp: "앱에 표시된 것과 같아야 합니다.",
   prog_t: "메시지 예약", // D-5: mensajes programados
   prog_b: "예약",
@@ -921,4 +928,19 @@ export default {
   mute_note_grp: "나를 멘션한 경우가 아니면 메시지 소리나 알림이 없어요. 통화는 울려요.",
   bus_msgs: "메시지",
   bus_mas: "더 있어요. 조금 더 입력해 찾아보세요.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "오늘의 도전",
+  game_dia_s: "모두 같은 조각",
+  game_dia_v: "오늘 도전을 한 사람이 아직 없어요. 먼저 해 보세요!",
+  game_ten_t: "테니스",
+  game_ten_a: "드래그해서 라켓을 움직이세요",
+  game_lab_t: "미로 대전",
+  game_lab_a: "밀어서 이동하세요. 해파리를 잡으면 {n}에게 나타나요",
+  duelo_inv: "{n}님의 도전: {j}",
+  duelo_espera: "{n}님을 기다리는 중…",
+  duelo_no: "{n}님은 지금 할 수 없어요",
+  duelo_jugar: "플레이",
+  duelo_ahora_no: "나중에",
+  duelo_ido: "{n}님이 게임을 나갔어요",
+  duelo_pausa: "일시정지: {n}님이 잠시 자리를 비웠어요",
 };

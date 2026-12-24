@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "Le fichier est enregistré dans Téléchargements et n’est pas chiffré : toute personne qui l’ouvre pourra le lire. Exporter ?",
   evid_export_fail: "Exportation impossible.",
   evid_exported: "Enregistré dans Téléchargements/Nexbeat.",
+  lat_t: "Fouet", // D-9: látigo
+  lat_txt: "🐙 Coup de fouet !",
+  lat_uno: "Le fouet se joue à deux (ouvrez la discussion d'un contact)",
+  lat_min: "Ça suffit pour l'instant : réessayez dans {n} min",
+  lat_seg: "Attendez {n} s avant le prochain",
+  lat_off: "Fouet : ni secousse ni son",
+  lat_on: "Fouet : le ressentir à nouveau",
   evid_cmp: "Elle doit être identique à celle affichée dans l’application.",
   prog_t: "Programmer le message", // D-5: mensajes programados
   prog_b: "Programmer",
@@ -921,4 +928,19 @@ export default {
   mute_note_grp: "Ses messages ne sonneront pas et ne vous avertiront pas, sauf si on vous mentionne. Les appels sonnent quand même.",
   bus_msgs: "Messages",
   bus_mas: "Il y en a d'autres. Écrivez-en un peu plus pour trouver.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Défi du jour",
+  game_dia_s: "mêmes pièces pour tous",
+  game_dia_v: "Personne n'a joué le défi du jour. À vous de commencer !",
+  game_ten_t: "Tennis",
+  game_ten_a: "Faites glisser pour déplacer la raquette",
+  game_lab_t: "Labyrinthe versus",
+  game_lab_a: "Glissez pour bouger. Attrapez une méduse et elle apparaît chez {n}",
+  duelo_inv: "{n} vous défie : {j}",
+  duelo_espera: "En attente de {n}…",
+  duelo_no: "{n} ne peut pas jouer maintenant",
+  duelo_jugar: "Jouer",
+  duelo_ahora_no: "Pas maintenant",
+  duelo_ido: "{n} a quitté la partie",
+  duelo_pausa: "En pause : {n} s'est absenté un instant",
 };

@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "Il file viene salvato in Download e non è cifrato: chiunque lo apra potrà leggerlo. Esportare?",
   evid_export_fail: "Impossibile esportare.",
   evid_exported: "Salvato in Download/Nexbeat.",
+  lat_t: "Frusta", // D-9: látigo
+  lat_txt: "🐙 Frustata!",
+  lat_uno: "La frusta è tra due persone (apri la chat di un contatto)",
+  lat_min: "Ne hai già date abbastanza: riprova tra {n} min",
+  lat_seg: "Aspetta {n} s per un'altra frustata",
+  lat_off: "Frusta: senza scossa né suono",
+  lat_on: "Frusta: sentirla di nuovo",
   evid_cmp: "Deve essere la stessa che si vede nell’app.",
   prog_t: "Programma messaggio", // D-5: mensajes programados
   prog_b: "Programma",
@@ -921,4 +928,19 @@ export default {
   mute_note_grp: "Non suonerà né avviserà dei suoi messaggi, salvo se ti menzionano. Le chiamate suonano.",
   bus_msgs: "Messaggi",
   bus_mas: "Ce ne sono altri. Scrivi qualcosa in più per trovarlo.",
+  // D-21: reto de hoy, tenis y laberinto
+  game_dia_t: "Sfida di oggi",
+  game_dia_s: "stessi pezzi per tutti",
+  game_dia_v: "Nessuno ha giocato la sfida di oggi. Inizia tu!",
+  game_ten_t: "Tennis",
+  game_ten_a: "Trascina per muovere la racchetta",
+  game_lab_t: "Labirinto versus",
+  game_lab_a: "Scorri per muoverti. Cattura una medusa e apparirà a {n}",
+  duelo_inv: "{n} ti sfida: {j}",
+  duelo_espera: "In attesa di {n}…",
+  duelo_no: "{n} non può giocare adesso",
+  duelo_jugar: "Gioca",
+  duelo_ahora_no: "Non ora",
+  duelo_ido: "{n} ha lasciato la partita",
+  duelo_pausa: "In pausa: {n} torna subito",
 };

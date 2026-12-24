@@ -251,3 +251,11 @@ body.nx-notas .attach-menu-item[data-type="programar"] { display: none !importan
 .nx-prog-txt { margin: 4px 0 8px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; max-height: 5.4em; overflow: hidden; }
 .nx-prog-acc { display: flex; flex-wrap: wrap; gap: 8px; }
 .nx-chat-sheet .prog-fecha { display: block; width: calc(100% - 28px); margin: 6px 14px 10px; box-sizing: border-box; color-scheme: dark; }
+/* D-9: látigo (latigo.js): la conversación se sacude una vez */
+@keyframes nx-latigo { 0%, 100% { transform: none; } 12% { transform: translateX(-14px) rotate(-1.2deg); } 26% { transform: translateX(12px) rotate(1deg); } 42% { transform: translateX(-9px) rotate(-.7deg); } 58% { transform: translateX(6px) rotate(.4deg); } 76% { transform: translateX(-3px); } }
+#messages-container.nx-latigo { animation: nx-latigo .8s cubic-bezier(.3, .6, .4, 1) 1; }
+@media (prefers-reduced-motion: reduce) { #messages-container.nx-latigo { animation: none; } }
+/* D-21: juegos de dos en vivo (duelo.js) */
+.duelo-campo { width: 100%; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.duelo-aviso { padding: 24px 16px; font-size: 18px; font-weight: 600; line-height: 1.4; text-align: center; color: #fff; }
+.duelo-ayuda { padding: 10px 12px 0; font-size: 13px; line-height: 1.35; text-align: center; color: var(--nx-muted); }
