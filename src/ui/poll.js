@@ -118,7 +118,7 @@ export function openPollSheet() {
   var ov = document.createElement('div'); ov.id = 'poll-sheet';
   ov.style.cssText = 'position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,0.6);display:flex;align-items:flex-end;justify-content:center;';
   var box = document.createElement('div');
-  box.style.cssText = 'background:var(--nx-surface,#14141c);width:100%;max-width:460px;max-height:90vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;';
+  box.style.cssText = 'background:var(--nx-sheet,#14141c);width:100%;max-width:460px;max-height:90vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;';
   var inSt = 'width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid var(--nx-line,#2a2a3a);background:#0f0f16;color:#fff;font-size:15px;';
   box.innerHTML = '<b style="font-size:16px;color:#fff;">📊 ' + _esc(t('poll_title', 'Nueva encuesta')) + '</b>'
     + '<input id="poll-q" maxlength="' + MAX_Q + '" placeholder="' + _esc(t('poll_q_ph', 'Pregunta')) + '" style="' + inSt + '">'
