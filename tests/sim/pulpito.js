@@ -1,6 +1,6 @@
 // D-10 (dueño 24-12): mientras el contacto escribe, un pulpito teclea junto a su nombre. Dos teléfonos en Chromium real a 360×640,
 // emparejados por Bluetooth: B escribe de verdad en su caja.
-//  P1 al llegar «está escribiendo» se ve entero, con su etiqueta, dentro de la cabecera, a la derecha del nombre y sin pisar los botones
+//  P1 al llegar «está escribiendo» se ve entero, con su etiqueta, dentro de la cabecera, a la derecha del nombre y sin pisar los botones ni lo de debajo del nombre
 //  P2 nombre largo (y con letra al 130 %): va entre la foto y el nombre, sin taparlos, y el nombre no se encoge ni se mueve
 //  P3 se mueve a 20 cuadros/s como mucho · P4 sin mirarlo (app tapada, chat cerrado o ya no escribe) no se mueve
 //  P5 con «menos movimiento» sale quieto · P6 ojos huecos: se ve el fondo, también en modo sol
@@ -41,10 +41,11 @@ const r = { prueba: 'pulpito' }, logs = [], NL = 'nxcabcht02', LARGO = 'Maximili
     const cv = document.createElement('canvas').getContext('2d'); cv.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
     const ancho = n.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0), txt = Math.min(cv.measureText(nm.value).width, ancho);
     const bot = Array.from(document.getElementById('chat-head-actions').children).map((x) => x.getBoundingClientRect()).filter((x) => x.width > 0).map((x) => x.left);
-    return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height, hT: h.top, hB: h.bottom, foto: document.getElementById('chat-contact-avatar').getBoundingClientRect().right, ini: n.left + (parseFloat(cs.paddingLeft) || 0), camino: Number((getComputedStyle(document.getElementById('chat-via-ico') || document.body)).opacity) > 0.02 && !!document.getElementById('chat-via-ico'), fin: n.left + (parseFloat(cs.paddingLeft) || 0) + txt, bot: Math.min.apply(null, bot.concat([innerWidth])), label: e.getAttribute('aria-label'), rol: e.getAttribute('role'), nombre: [n.left, n.width, cs.fontSize].join() };
+    const rg = document.createRange(); rg.selectNodeContents(document.getElementById('chat-contact-subtitle')); const abajo = rg.getBoundingClientRect().right;
+    return { abajo, l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height, hT: h.top, hB: h.bottom, foto: document.getElementById('chat-contact-avatar').getBoundingClientRect().right, ini: n.left + (parseFloat(cs.paddingLeft) || 0), camino: Number((getComputedStyle(document.getElementById('chat-via-ico') || document.body)).opacity) > 0.02 && !!document.getElementById('chat-via-ico'), fin: n.left + (parseFloat(cs.paddingLeft) || 0) + txt, bot: Math.min.apply(null, bot.concat([innerWidth])), label: e.getAttribute('aria-label'), rol: e.getAttribute('role'), nombre: [n.left, n.width, cs.fontSize].join() };
   });
-  const cabe = (g) => !!g && g.w >= 38 && g.h >= 36 && ((g.l >= g.fin + 3 && g.r <= g.bot - 2) || (g.l >= g.foto && g.r <= g.ini + 1 && !g.camino)) && g.t >= g.hT - 0.5 && g.b <= g.hB + 0.5;
-  const foto = async (n) => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await A.addStyleTag({ content: '#perm-error-toast,.info-toast{display:none!important}' }); await sleep(200); await A.screenshot({ path: path.join(shots, n + '.png') }); } };
+  const cabe = (g) => !!g && g.w >= 38 && g.h >= 36 && ((g.l >= g.fin + 3 && g.l >= g.abajo + 3 && g.r <= g.bot - 2) || (g.l >= g.foto && g.r <= g.ini + 1 && !g.camino)) && g.t >= g.hT - 0.5 && g.b <= g.hB + 0.5;
+  const foto = async (n) => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await A.addStyleTag({ content: '#perm-error-toast,.info-toast{display:none!important}' }); await ev(() => Array.from(document.querySelectorAll('body *')).filter((e) => /aceptó tu/.test(e.textContent) && getComputedStyle(e).position === 'fixed').forEach((e) => e.style.setProperty('display', 'none', 'important'))); await sleep(200); await A.screenshot({ path: path.join(shots, n + '.png') }); } };
   // cuántas veces se redibuja en `ms`
   const cuadros = (ms) => ev((m) => new Promise((ok) => { const e = document.getElementById('nx-pulpito'); let n = 0, u = ''; if (!e) { ok(-1); return; } const fin = performance.now() + m; (function l() { const x = e.innerHTML; if (x !== u) { if (u) n++; u = x; } if (performance.now() < fin) requestAnimationFrame(l); else ok(n); })(); }), ms);
 
