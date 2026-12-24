@@ -681,7 +681,7 @@ export default {
   envio_aria: "Wird gesendet; tippen zum Ansehen",
   envio_wait: "Warten, bis {name} in der Nähe oder online ist; es wird automatisch erneut versucht",
   envio_wait_grp: "Warten, bis Gruppenmitglieder in der Nähe oder online sind; es wird automatisch erneut versucht",
-  envio_por: "Keine Verbindung. Wird automatisch gesendet.",
+  envio_por: "Keine Verbindung. Sendet automatisch.",
   envio_wait_big: "Große Datei: wartet auf eine Verbindung mit {name} über direktes Tor oder dasselbe WLAN (zu groß für die Relays); wird automatisch gesendet",
   envio_wait_big_tor_off: "Große Datei: wird gesendet, wenn du im selben WLAN wie {name} bist (Tor ist in den Einstellungen aus und für die Relays ist sie zu groß)",
   envio_now: "Jetzt versuchen",
