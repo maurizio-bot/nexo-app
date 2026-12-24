@@ -14,8 +14,13 @@ export var GW_PASO = {
     this.bridges.forEach(ve); this.sess.forEach(ve);
     return z;
   },
-  // ¿Tiene ese enlace un puente o una sesión de paso en marcha? (pasoAbre)
-  pasoEnMarcha(dev) { var z = this._fijo(dev); return !!z && this._paso(dev) === z; },
+  // ¿Va internet de paso por ese enlace, o me lo presta alguien por cualquier otro? (pasoCalla) Dos teléfonos pueden tener dos enlaces a la vez
+  // y no se sabe que son el mismo. Quien presta solo mira ese enlace: puede prestar horas y se le tiene que poder agregar.
+  pasoEnMarcha(dev) {
+    var self = this, z = this._fijo(dev), si = !!z && this._paso(dev) === z;
+    if (!si) this.bridges.forEach(function(b) { if (b.paso && self._paso(b.dev) === b.paso) si = true; });
+    return si;
+  },
   // Lo de paso vale mientras dure el enlace en que se abrió. PORQUÉ: tras un corte breve la dirección es la misma pero los nombres ya no, y lo
   // que quedaba abierto seguía hablando con mi NEXO ID. Si cambió, se suelta todo lo de ese enlace SIN mandar nada; true = se soltó (nada
   // de lo de antes puede salir).

@@ -29,10 +29,14 @@ export var PASO = {
     var b = this.ble || {}, m = _mac(deviceId), now = Date.now(), w = b._whoAsked && b._whoAsked.get(m);
     return now - ((b._idWant && b._idWant.get(m)) || 0) < 30000 || now - ((w && w.ts) || 0) < 30000;
   },
-  // F-124: con su internet prestado (o el mío a él) en marcha, que pregunte quién soy no basta: solo «Agregar» o si se lo pregunté yo
+  // F-124: con internet prestado en marcha, que un desconocido pregunte quién soy no basta: solo «Agregar» o si se lo pregunté yo
+  pasoCalla(deviceId) {
+    var gw = this.ble && this.ble.net && this.ble.net.gw;
+    return !!(gw && typeof gw.pasoEnMarcha === 'function' && gw.pasoEnMarcha(deviceId) && this.pasoGw(deviceId) && !this._agregando() && !this._preguntando(deviceId));
+  },
   pasoAbre(deviceId) {
-    var z = this._paso && this._paso.get(_mac(deviceId)), gw = this.ble && this.ble.net && this.ble.net.gw;
-    if (!z || (gw && typeof gw.pasoEnMarcha === 'function' && gw.pasoEnMarcha(deviceId) && !this._agregando() && !this._preguntando(deviceId))) return false;
+    var z = this._paso && this._paso.get(_mac(deviceId));
+    if (!z || this.pasoCalla(deviceId)) return false;
     z.abierto = true;
     return true;
   },
