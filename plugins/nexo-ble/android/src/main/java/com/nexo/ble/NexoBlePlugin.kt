@@ -835,7 +835,7 @@ class NexoBlePlugin : Plugin() {
     internal var torHub: LanHub? = null
     @Volatile internal var torOnion = ""
     @Volatile internal var torStarting = false
-    internal val torExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile internal var torArranque = -1 // TorKeep.paradas al pedir el arranque en curso
     internal val torSendExec = java.util.concurrent.Executors.newSingleThreadExecutor()
     internal val TOR_PORT = 9878
     internal val TOR_KEY_FILE = "nexo_tor_key.json"

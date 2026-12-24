@@ -33,7 +33,7 @@ class OutboxBle(
     private val planificar: (JSONObject, String) -> JSONObject = { h, tipo -> RutaElegir.elegir(h, tipo) },
     private val now: () -> Long = { System.currentTimeMillis() },
 ) {
-    init { BlePerfil.registra("bandeja") { pending() }; BlePerfil.registra("reto") { synchronized(this) { asked.values.any { now() - it.second < 60_000L } } } } // F7: con cola (propia o de relé) el escaneo/anuncio va en modo alto
+    init { BlePerfil.registra("bandeja") { pending() }; BlePerfil.registra("reto") { val t = retoAt; t != 0L && now() - t < 60_000L } } // F7: con cola (propia o de relé) el escaneo/anuncio va en modo alto
     interface Link {
         /** ¿Se puede escribir ya por ese enlace? (conectado y, si es entrante, suscrito) */
         fun ready(mac: String): Boolean
@@ -185,6 +185,9 @@ class OutboxBle(
     // enlace DIJERA ser el contacto (o copiara su código del aire) para recibir el paquete cifrado y ver el sobre (de quién, para quién).
     private val proven = HashMap<String, String>()                 // enlace → NEXO ID ya comprobado (la app o el reto)
     private val asked = HashMap<String, Pair<String, Long>>()      // enlace → (reto, cuándo se mandó)
+    // F-157: el último, sin cerrojo. PORQUÉ: BlePerfil lo pregunta con el del plugin o el de la bandeja puestos, y desde aquí se piden esos dos: se cruzaban
+    @Volatile private var retoAt = 0L
+    private fun retos() { retoAt = asked.values.maxOfOrNull { it.second } ?: 0L }
 
     /** La app dice de quién es un enlace listo (al ocultarse): la app ya lo comprobó con el cifrado. */
     @Synchronized fun seed(mac: String, nx: String) { val n = nx.trim().lowercase(); learn(mac, n); if (linkNx[mac] == n) proven[mac] = n }
@@ -192,7 +195,7 @@ class OutboxBle(
      * E3 dormida (02-12): un enlace que SOLO dice ser de ese contacto (una conexión de Wi-Fi local que la app no llegó a comprobar): se
      * anota, y antes de mandarle nada pasa el reto 3A como un enlace Bluetooth desconocido.
      */
-    @Synchronized fun claim(mac: String, nx: String) { proven.remove(mac); asked.remove(mac) /* F-69: es otra conexión: lo que demostró la anterior no vale */; learn(mac, nx.trim().lowercase()) }
+    @Synchronized fun claim(mac: String, nx: String) { proven.remove(mac); asked.remove(mac); retos() /* F-69: es otra conexión: lo que demostró la anterior no vale */; learn(mac, nx.trim().lowercase()) }
     /**
      * El enlace que abrió el teléfono quedó listo. Con algo pendiente para él, como siempre (seed). F-BTSINRED-c: si se le buscaba solo por
      * estar sin internet, su código en el aire no basta: pasa el reto (quien lo copiara dejaría de hacer buscar al de verdad).
@@ -204,7 +207,7 @@ class OutboxBle(
         if (linkNx[mac] == n && link.ready(mac)) challenge(mac, n, now())
     }
     /** El enlace se cerró. */
-    @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); gw?.linkClosed(mac) }
+    @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); retos(); gw?.linkClosed(mac) }
     /** 3321: el puente a internet sin la app (lo pone quien crea esta bandeja). */
     @Volatile var gw: GwServe? = null
         set(v) { field = v; v?.contacto = { mac, from -> esDeContacto(mac, from) } }
@@ -559,8 +562,9 @@ class OutboxBle(
         val a = asked[mac]
         if (a != null && t - a.second < CHALLENGE_RETRY_MS) return false
         val n = randomHex(16)
-        asked[mac] = n to t; BlePerfil.marca(t) // F7: kx/ack (reto) pendiente = modo alto
+        asked[mac] = n to t
         while (asked.size > MAX_LINKS) asked.remove(asked.keys.first())
+        retos(); BlePerfil.marca(t) // F7: kx/ack (reto) pendiente = modo alto
         if (link.send(mac, JSONObject().put("v", 1).put("type", "oc").put("n", n).put("from", me().lowercase()).toString()))
             link.log("Bandeja de salida: reto a $mac (dice ser $nx) antes de mandarle lo suyo")
         return false
@@ -574,7 +578,7 @@ class OutboxBle(
         val a = asked[mac] ?: return
         val ok = answerValid(json, a.first, nx, me(), b2Key(nx))
         if (!ok) { link.log("Bandeja de salida: $mac no supo contestar el reto de $nx: no se le manda nada"); return }
-        asked.remove(mac); proven[mac] = nx
+        asked.remove(mac); retos(); proven[mac] = nx
         link.log("Bandeja de salida: $mac es $nx (reto contestado)")
         flushHeld(mac, nx) // 3315
         val b = bg() ?: return
