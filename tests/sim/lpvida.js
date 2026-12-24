@@ -170,6 +170,10 @@ function fin(r, ok) {
     }
     await sleep(2000);
     const t0 = Date.now();
+    // la rellamada tras el corte, lo antes posible (su espera se sortea, 0-2 s): el caso que tapaba el momento sin papeles
+    const mem = nA.linkFsm && nA.linkFsm.dial && nA.linkFsm.dial.mem; if (mem) { const az = mem.azar; mem.azar = () => { mem.azar = az; return 0; }; r.rellamada_ya = true; }
+    const habia = { cliente: Array.from(nA.clients.values()).filter((x) => x.state === 'connected').length, servidor: nA.serverConnected.size };
+    r.papeles_antes = habia.cliente + ' cliente, ' + habia.servidor + ' servidor';
     B.setActive(false); nB.setProcFrozen(true); // el sistema congela el proceso entero de B
     r.medio_muerto_s = await waitFor(() => cuts(nA, t0).some((x) => x.why === 'medio_muerto'), 45000, 100);
     const c = cuts(nA, t0).filter((x) => x.why === 'medio_muerto')[0] || {};

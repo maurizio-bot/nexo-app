@@ -253,6 +253,7 @@ class NativePhone {
     if (sp) setTimeout(() => {
       if (this.serverConnected.get(mac) !== sp) return;
       this.serverConnected.delete(mac); this.serverNotif.delete(mac); this.srvMtu.delete(mac); this.buffers.delete(mac); this.bin.reset(mac);
+      this.linkLog.push({ t: Date.now(), what: 'papel_fuera', papel: 'servidor', mac, why: a.why }); // el HECHO, para las pruebas (F-LPVIDA)
       this.emit('onDeviceDisconnected', { deviceId: sp.initAddress }); // gattServerCallback STATE_DISCONNECTED
       const pc = norm(this.address);
       if (sp.clients.has(pc)) { sp.clients.delete(pc); sp.buffers.delete(pc); sp.bin.reset(pc); sp._clientAutoReconnect(pc, this); sp.emit('onDeviceDisconnected', { deviceId: this.address }); }
@@ -265,6 +266,7 @@ class NativePhone {
       return;
     }
     this.clients.delete(mac); this.buffers.delete(mac); this.bin.reset(mac); this.pendingQueue.delete(mac);
+    this.linkLog.push({ t: Date.now(), what: 'papel_fuera', papel: 'cliente', mac, why: a.why });
     const me = norm(this.initAddress);
     if (cl.peer.serverConnected.get(me) === this) { cl.peer.serverConnected.delete(me); cl.peer.serverNotif.delete(me); cl.peer.srvMtu.delete(me); cl.peer.emit('onDeviceDisconnected', { deviceId: this.initAddress }); }
     this.emit('onDeviceDisconnected', { deviceId: cl.peer.address, reason: a.why });
