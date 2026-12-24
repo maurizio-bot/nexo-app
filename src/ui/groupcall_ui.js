@@ -107,12 +107,14 @@ function _showEnded(detail) {
 // #dueño 31-10: modo de audio del teléfono en la llamada de GRUPO (Kotlin callAudio), igual que la 1-a-1: pone el modo de
 // comunicación (mejor cancelación de eco) y el altavoz/auricular. Sin esto, el audio del grupo iba por el flujo multimedia
 // (peor eco) y no había altavoz/auricular. En grupo el altavoz arranca encendido (manos libres); el botón lo cambia.
-var _gcSpeaker = true, _gcAudioFor = null;
+// F-27: de voz, al oído pasa al auricular, como en la de dos («ear»); con vídeo o mi cámara encendida, no
+var _gcSpeaker = true, _gcAudioFor = null, _gcOido = false;
+function _alOido(s) { return !(s && (s.video || s.cameraOn)); }
 function _gAudioMode(on) {
   // #220: al colgar la de grupo, si sigue una 1-a-1, el teléfono sigue en modo llamada
   if (!on) { var bo = window.bleInterface; if (bo && ((bo.calls && bo.calls.call) || (bo.calls2 && bo.calls2.call))) return; }
   var inf = on ? callInfo('g') : null, gs0 = on && _gcall() && _gcall().state ? _gcall().state() : null; // 03-12: para el aviso «En llamada» fuera de la app
-  try { var pl = _plugin(); if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _gcSpeaker, who: (inf && inf.name) || '', since: (inf && inf.since) || 0, video: !!(gs0 && gs0.video), group: true }).then(function() { if (!on) callEndedBg(window.bleInterface); }).catch(function() {}); } catch (e) {} // 3318
+  try { var pl = _plugin(); if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _gcSpeaker, who: (inf && inf.name) || '', since: (inf && inf.since) || 0, video: !!(gs0 && gs0.video), ear: !!on && _alOido(gs0), group: true }).then(function() { if (!on) callEndedBg(window.bleInterface); }).catch(function() {}); } catch (e) {} // 3318
 }
 
 // 3216 («Unir», dueño 17-11: «A y B ven al momento quién entró»): «B se unió a la llamada» cuando alguien entra a una llamada en la
@@ -138,7 +140,8 @@ function _render(st) {
   // #224: la que hereda una videollamada 1-a-1 («Agregar») ya está en llamada aunque todavía no haya contestado nadie
   var live = st.state === 'active' || (st.state === 'calling' && !!st.adopt);
   // Al entrar en activa (una vez por llamada): arrancar el modo de audio de comunicación; al cambiar de llamada, reiniciar.
-  if (live && _gcAudioFor !== st.gid) { _gcAudioFor = st.gid; _gcSpeaker = true; _gAudioMode(true); }
+  if (live && _gcAudioFor !== st.gid) { _gcAudioFor = st.gid; _gcSpeaker = true; _gcOido = _alOido(st); _gAudioMode(true); }
+  else if (live && _gcOido !== _alOido(st)) { _gcOido = !_gcOido; _gAudioMode(true); } // encendí o apagué mi cámara
   _joinNotice(st, live);
   var el = _screen();
   ensureCallStyle(); stageCss(); syncCallSplit(); // #220: con la 1-a-1 también abierta, pantalla dividida
