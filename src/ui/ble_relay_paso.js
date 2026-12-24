@@ -9,6 +9,7 @@ function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
 function _radio(d) { return !!d && !/^(lan|net|gw)/i.test(String(d)); }
 function _azar(n) { var a = new Uint8Array(n), s = ''; crypto.getRandomValues(a); a.forEach(function(b) { s += '0123456789abcdefghijklmnopqrstuvwxyz'.charAt(b % 36); }); return s; }
+function _nombres(d) { return { n: 'nx' + _azar(8), y: 'nx' + _azar(8), dev: d }; }
 function _pon(map, k, v, max) { map.delete(k); map.set(k, v); while (map.size > max) map.delete(map.keys().next().value); }
 
 export var PASO = {
@@ -27,7 +28,12 @@ export var PASO = {
     var b = this.ble || {}, m = _mac(deviceId), now = Date.now(), w = b._whoAsked && b._whoAsked.get(m);
     return now - ((b._idWant && b._idWant.get(m)) || 0) < 30000 || now - ((w && w.ts) || 0) < 30000;
   },
-  pasoAbre(deviceId) { var z = this._paso && this._paso.get(_mac(deviceId)); if (z) z.abierto = true; },
+  // F-124: con su internet prestado (o el mío a él) en marcha, que pregunte quién soy no basta: solo «Agregar» o si se lo pregunté yo
+  pasoAbre(deviceId) {
+    var z = this._paso && this._paso.get(_mac(deviceId)), gw = this.ble && this.ble.net && this.ble.net.gw;
+    if (!z || (gw && typeof gw.pasoEnMarcha === 'function' && gw.pasoEnMarcha(deviceId) && !this._agregando() && !this._preguntando(deviceId))) return;
+    z.abierto = true;
+  },
   _pasoN(deviceId) { var z = this.esPaso(deviceId); return z ? z.n : ''; },
   _dueno(deviceId) { return this._pasoN(deviceId) || this._duenoReal(deviceId); },
   _esAlias(nx) { return !!(this._pasoAl && this._pasoAl.has(nx)); },
@@ -36,8 +42,35 @@ export var PASO = {
     if (this._paso && this._paso.has(_mac(deviceId))) return this.esPaso(deviceId);
     if (this._duenoReal(deviceId) || Date.now() - ((this.ble._whoIsAt && this.ble._whoIsAt.get(_mac(deviceId))) || 0) < 26000) return null; // _askWhoIs: puede ser un contacto, se está identificando
     this._paso = this._paso || new Map(); this._pasoAl = this._pasoAl || new Set();
-    var m = _mac(deviceId), z = { n: 'nx' + _azar(8), y: 'nx' + _azar(8), dev: deviceId }; this._paso.set(m, z); this._pasoAl.add(z.n); this.capable.add(z.n);
+    var z = (this._pasoDe && this._pasoDe.get(_mac(deviceId))) || _nombres(deviceId); this._paso.set(_mac(deviceId), z); this._pasoAl.add(z.n); this.capable.add(z.n);
     return z;
+  },
+  // F-124: con qué nombres se pide o se presta internet por este enlace; null = es de un contacto (o nos estamos agregando): mi NEXO ID. Un
+  // desconocido lo es también cuando ya se sabe su ID. Sin enlace, unos que no se guardan: con ellos no sigue nada de lo que hubiera abierto.
+  pasoGw(deviceId) {
+    var z = this.esPaso(deviceId), m = _mac(deviceId), nx = z ? '' : this._duenoReal(deviceId), a = this._paso && this._paso.get(m);
+    if (z) return z;
+    if (!_radio(deviceId) || (a && a.abierto) || (nx && this._isContact(nx)) || this._agregando()) return null;
+    if (!this._isReady(deviceId)) return _nombres(deviceId);
+    this._pasoDe = this._pasoDe || new Map();
+    if (!this._pasoDe.has(m)) this._pasoDe.set(m, _nombres(deviceId));
+    return this._pasoDe.get(m);
+  },
+  // Por este enlace ya va internet prestado: queda marcado de paso, aunque se supiera su ID (Jump lo tenía apuntado con él)
+  pasoPon(deviceId, z) {
+    var m = _mac(deviceId), nx = this._duenoReal(deviceId), t = nx && this.transient.get(nx);
+    if (this.esPaso(deviceId) === z || !this._isReady(deviceId)) return;
+    this._paso = this._paso || new Map(); this._pasoAl = this._pasoAl || new Set();
+    this._paso.set(m, z); this._pasoAl.add(z.n); this.capable.add(z.n);
+    if (t && _mac(t.deviceId) === m) { this.transient.delete(nx); this.transient.set('anon:' + m, t); }
+    if (nx) this.routes.forEach(function(r) { if (r.via === nx) r.via = z.n; });
+    this.neighbors = this._computeNeighbors();
+  },
+  // Cómo está apuntada la conexión de quien aquí se llama `n` ('' si no es de paso)
+  pasoHueco(n) {
+    var self = this, k = '';
+    [this._pasoDe, this._paso].forEach(function(l) { if (l) l.forEach(function(z, m) { if (z.n === n) { k = 'anon:' + m; if (!self.transient.has(k)) k = self._duenoReal(m) || k; } }); });
+    return k;
   },
   // Con qué nombre contesto a quien preguntó de paso
   _pasoYo(deviceId) { var z = this._paso && this._paso.get(_mac(deviceId)); return z ? z.y : 'nx' + _azar(8); },
@@ -45,6 +78,7 @@ export var PASO = {
   _pasoLimpia() {
     var self = this;
     if (self._paso) self._paso.forEach(function(z, m) { if (!self._isReady(z.dev)) { self._paso.delete(m); self._pasoAl.delete(z.n); self.capable.delete(z.n); } });
+    if (self._pasoDe) self._pasoDe.forEach(function(z, m) { if (!self._isReady(z.dev)) self._pasoDe.delete(m); });
     if (self._pista) self._pista.forEach(function(p, d) { if (!self._isReady(p.dev) && Date.now() - p.ts > DISCOVER_WAIT_MS) self._pista.delete(d); });
   },
   // Dijo quién es: lo que iba por su nombre de paso sigue por él

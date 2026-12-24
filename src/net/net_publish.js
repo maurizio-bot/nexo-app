@@ -750,8 +750,10 @@ export const netPublish = {
     if (wait > 0) return new Promise(function(res) { setTimeout(res, wait); }).then(function() { return self._publishNow(ev, only, nx); });
     return self._publishNow(ev, only, nx);
   },
+  // F-124: va al buzón de solicitudes de otro, que sale de su NEXO ID: por el internet de un desconocido no sale (espera otro camino)
+  _aSuBuzon(ev) { (this._sinPaso || (this._sinPaso = new WeakSet())).add(ev); return ev; },
   _publishNow(ev, only, nx) {
-    var self = this;
+    var self = this, sinPaso = !!(self._sinPaso && self._sinPaso.has(ev));
     return new Promise(function(resolve, reject) {
       var open = [], cooling = [], reserva = [], capB = false, now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev), senal = prio === 'llamada', pausadosS = []; // F-76: relés en pausa por los que una señal de llamada puede salir
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
@@ -762,7 +764,7 @@ export const netPublish = {
         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una
         // reserva que yo solo escucho) y el ✓ sale solo de ellos. Ninguno suyo libre: pendiente sin mandar (un ✓ en otro relé mentiría).
         var vista = [];
-        self.relays.forEach(function(r, u) { if (!r.fetchOnly) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: r.coolUntil || 0, soloLeer: !!r.lo, puente: !!r.gw, hastaPesado: (r.bulkLim && r.bulkLim.hasta) || 0 }); });
+        self.relays.forEach(function(r, u) { if (!r.fetchOnly && !(sinPaso && r.paso)) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: r.coolUntil || 0, soloLeer: !!r.lo, puente: !!r.gw, hastaPesado: (r.bulkLim && r.bulkLim.hasta) || 0 }); });
         var d = destinos(vista, lee, now0, bulk0);
         if (senal) { var enP = d.pausados.filter(function(u) { return self._senalPasa(self.relays.get(u), now0); }); if (!d.publicar.length && enP.length) { d.publicar = enP; enP = []; } pausadosS = enP.map(function(u) { return self.relays.get(u); }); } // F-76
         self._ordenReles(d.publicar).forEach(function(u) { open.push(self.relays.get(u)); }); // fase 1 B.5.3: los mejor puntuados primero
@@ -783,7 +785,7 @@ export const netPublish = {
         var orden = self._copiasOrden(open, now0, prio);
         open = orden.slice(0, COPIAS.N); reserva = orden.slice(COPIAS.N).concat(pausadosS);
       } else {
-        self.relays.forEach(function(r, u) { if (r.open && !r.lo && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
+        self.relays.forEach(function(r, u) { if (r.open && !r.lo && !(sinPaso && r.paso) && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
         if (senal) { pausadosS = cooling.filter(function(r) { return self._senalPasa(r, now0); }); if (!open.length) open = pausadosS; else reserva = pausadosS; } // F-76
         var open1 = open.length; open = self._dropFull(open, now0, prio); // 02-12: ni a los llenos este minuto (tope por relé)
         if (open1 && !open.length) { reject(Object.assign(new Error('Rechazado por los relés: en espera (todos llenos este minuto)'), { code: 'NET_REJECTED' })); return; } // i18n-ok: error interno

@@ -2,7 +2,9 @@
 // (F-120). A y C son contactos; A no tiene internet y C está lejos, con internet. Cerca de A solo está B, que tiene internet y no la conoce.
 //  D1  A escribe a C → llega por el internet de B y A recibe el ✓✓;  D2  C contesta y le llega a A;
 //  D3  B no gana contactos ni lee nada;  D4  por ese enlace no sale el NEXO ID, la clave ni el nombre de A, ni los de B;
-//  D5  lo que A le pide al relé por B no lleva nada que salga de su NEXO ID, ni toques.
+//  D5  lo que A le pide al relé por B no lleva nada que salga de su NEXO ID, ni toques;
+//  D6  una solicitud de A a otro no sale por B (su buzón sale del NEXO ID del otro) y A se entera de que no salió;
+//  D7  B pregunta por radio quién es A con el puente en marcha: A no lo dice;  D8 el enlace se corta un momento: sigue sin decirse y se rehace.
 // Uso: node prestadopaso.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -10,6 +12,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const { NostrRelay } = require('./nostr_relay');
+const { importSrc } = require('./srcmod');
 
 const buildDir = path.resolve(process.argv[2]);
 let RELAYS = [];
@@ -99,6 +102,16 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await openChatWith(P.C, 'A'); await sendText(P.C, 'SECRETO-vuelta');
   r.vuelta_s = await waitFor(async () => (await P.A.win.vaultLoadMessages(id('C'))).some((m) => m.content === 'SECRETO-vuelta'), 60000); ok('D2_contesta', r.vuelta_s !== null);
   ok('D2_sigue_prestando', await (async () => { await sleep(66000); await sendText(P.A, 'SECRETO-luego'); return await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'SECRETO-luego'), 20000) !== null; })());
+  const { _reqTagPub, _day } = await importSrc('net/net_link_shared.js'), X = 'nxnadienad';
+  ok('D6_sin_salir', await ble('A').net.sendRequest(X, 'req', 'A').then(() => 'salió', () => true));
+  const yoB = { v: 1, type: 'kx', from: id('B'), pk: (P.D.win.vaultLoadContacts().find((c) => c.name === 'B') || {}).publicKey, rq: 1 };
+  const conA = () => Array.from(ble('B')._deviceStates.keys()).filter((d) => ble('B').relay._isReady(d) && [nat.A.address, nat.A.initAddress].some((m) => m.replace(/:/g, '').toLowerCase() === d.replace(/[:-]/g, '').toLowerCase()));
+  r.pregunto = conA().length; for (const d of conA()) await nat.B.plugin().sendMessage({ deviceId: d, message: JSON.stringify(yoB) }).catch((e) => { r.pregunto = String(e); });
+  await sleep(4000); ok('D7_llego_la_pregunta', lee.A.some((t) => t.includes(id('B')) && /"rq":1/.test(t)));
+  const dichoB = lee.A.filter((t) => t.includes(id('B'))).length; lee.A = lee.A.filter((t) => !t.includes('"rq":1')); air.A = []; r.dichoB = dichoB;
+  radio.block(nat.A, nat.B); await sleep(300); radio.unblock(nat.A, nat.B); ble('A').relay._connectAnon(nat.B.address, true);
+  for (let i = 0; i < 12; i++) { await sleep(500); if (i === 2) sendText(P.A, 'SECRETO-corte'); if (i === 4) sendText(P.C, 'SECRETO-corte-c'); }
+  r.rehace_s = await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'SECRETO-corte'), 120000); ok('D8_se_rehace', r.rehace_s !== null);
   const pk = (n) => { const o = P[{ A: 'C', B: 'D' }[n]].win.vaultLoadContacts().find((c) => c.name === n); return (o && o.publicKey) || ''; };
   const dice = (en, de) => { const l = lee[en].concat(air[en].map((x) => x.t).join('')); return l.filter((t) => [id(de), pk(de).slice(0, 24)].some((q) => q && t.toLowerCase().includes(q.toLowerCase()))).map((t) => t.slice(0, 160)).slice(0, 3); };
   const ig = lee.B.filter((t) => /"type":"ig"/.test(t)); r.pedidos = ig.length;
@@ -108,6 +121,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   ok('D4_A_no_dice_quien_es', dice('B', 'A').length === 0, dice('B', 'A').join(' || '));
   ok('D4_B_no_dice_quien_es', dice('A', 'B').length === 0, dice('A', 'B').join(' || '));
   await ble('A').net._refreshTags();
+  const suya = [0, -1].map((o) => _reqTagPub(X, _day(o))); ok('D6_B_no_ve_a_quien', !lee.B.some((t) => suya.some((q) => t.includes(q))));
   const mias = Array.from(ble('A').net.reqTags.keys()); r.etiquetas = mias.length;
   ok('D5_nada_de_mi_id', mias.length > 0 && !ig.some((t) => mias.some((m) => t.includes(m))));
   ok('D5_sin_toques', r.toque_pedido && !ig.some((t) => /TOQUEDEC|"op":"w"/.test(t)));

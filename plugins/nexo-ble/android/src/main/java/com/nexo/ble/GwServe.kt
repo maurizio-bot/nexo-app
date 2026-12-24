@@ -134,13 +134,23 @@ class GwServe(
     private val txq = HashMap<String, ArrayDeque<String>>()
     private val txBusy = HashSet<String>()
     private val txLock = Any()
-    // F-124: quien pregunta sin decir quién es (pa:1) tampoco sabe quién soy: un nombre al azar por enlace
+    // F-124: a quien no es contacto (o pregunta sin decir quién es, pa:1) no se le dice quién soy: un nombre al azar por enlace, que dura lo
+    // que el enlace (linkClosed) aunque a mitad pregunte de otra manera
+    /** (enlace, quién dice ser) → ¿es de un contacto? Lo pone OutboxBle, que lleva los enlaces. */
+    @Volatile var contacto: (String, String) -> Boolean = { _, _ -> true }
     private val paso = LinkedHashMap<String, String>()
     private val azar = java.security.SecureRandom()
-    private fun dePaso(mac: String, si: Boolean) = synchronized(paso) {
-        if (!si) paso.remove(mac)
-        else if (mac !in paso) { if (paso.size > 100) paso.remove(paso.keys.first()); paso[mac] = "nx" + (1..8).map { "0123456789abcdefghijklmnopqrstuvwxyz"[azar.nextInt(36)] }.joinToString("") }
+    private fun dePaso(mac: String, from: String, pa: Boolean) {
+        if (!pa && contacto(mac, from)) return
+        val usados = sess.values.map { it.mac }.toSet()
+        synchronized(paso) {
+            if (mac in paso) return
+            if (paso.size > 100) paso.keys.firstOrNull { it !in usados }?.let { paso.remove(it) }
+            paso[mac] = "nx" + (1..8).map { "0123456789abcdefghijklmnopqrstuvwxyz"[azar.nextInt(36)] }.joinToString("")
+        }
     }
+    /** La sesión de quien habla por ese enlace: quién dice ser puede cambiar a mitad; el enlace y la sesión, no. */
+    private fun clave(mac: String, from: String, sid: String): String = "$from|$sid".let { k -> if (k in sess) k else sess.entries.firstOrNull { it.value.mac == mac && it.value.sid == sid }?.key ?: k }
     /** Encola un frame para el enlace. false = la fila de ese enlace está llena (contrapresión: quien llama decide, nada se tira en silencio). */
     private fun tx(mac: String, o: JSONObject): Boolean {
         val yo = synchronized(paso) { paso[mac] }
@@ -194,12 +204,12 @@ class GwServe(
         tick(t)
         // ownedOnly (la app volvió a la vista): solo lo de las sesiones que abrió el nativo; lo nuevo ya lo atiende la app
         if (ownedOnly && o.optString("op") !in setOf("f", "c")) return false
-        if (o.optString("op") in setOf("q", "o")) dePaso(mac, o.optInt("pa", 0) == 1) // F-124
+        if (o.optString("op") in setOf("q", "o")) dePaso(mac, from, o.optInt("pa", 0) == 1) // F-124
         when (o.optString("op")) {
             "q" -> { ask(mac, from); return true }
             "o" -> { open(mac, from, o); return true }
-            "f" -> { val s = sess["$from|${o.optString("s")}"] ?: return false; up(s, mac, o.optString("d"), t); return true }
-            "c" -> { val k = "$from|${o.optString("s")}"; val s = sess[k] ?: return false; if (s.mac == mac) close(k, "el otro la cerró", true); return true }
+            "f" -> { val s = sess[clave(mac, from, o.optString("s"))] ?: return false; up(s, mac, o.optString("d"), t); return true }
+            "c" -> { val k = clave(mac, from, o.optString("s")); val s = sess[k] ?: return false; if (s.mac == mac) close(k, "el otro la cerró", true); return true }
             "w" -> { wakeTok(mac, from, o.optString("t"), t); return true }
         }
         return false
@@ -372,7 +382,11 @@ class GwServe(
     }
 
     /** El enlace se cerró: sus sesiones también. */
-    @Synchronized fun linkClosed(mac: String) { sess.entries.filter { it.value.mac == mac }.map { it.key }.forEach { close(it, "se fue el enlace", true) } }
+    @Synchronized fun linkClosed(mac: String) {
+        sess.entries.filter { it.value.mac == mac }.map { it.key }.forEach { close(it, "se fue el enlace", true) }
+        held.values.removeAll { it.first == mac } // F-124: lo que esperaba era de ese enlace, y su nombre también
+        synchronized(paso) { paso.remove(mac) }
+    }
 
     @Synchronized fun sessions(): Int = sess.size
 }

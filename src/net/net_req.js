@@ -185,7 +185,7 @@ export const netReq = {
     var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(o))));
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], _b64(_cat(iv, ct)));
     // CAMBIOS 13:20 (b): el resultado real del relé (lleno, en pausa, sin relés → false y el turno de 10 min se devuelve; sin reintento aquí)
-    try { await this._publish(ev); } catch (e) { console.warn('[KX-NET] ' + o.t + ' a ' + to + ' no salió: ' + (e && e.code || e)); return false; }
+    try { await this._publish(this._aSuBuzon(ev)); } catch (e) { console.warn('[KX-NET] ' + o.t + ' a ' + to + ' no salió: ' + (e && e.code || e)); return false; }
     console.log('[KX-NET] ' + o.t + ' a ' + to + ' por el buzón');
     return true;
   },
@@ -231,6 +231,6 @@ export const netReq = {
       b64 = _b64(_cat(iv, ct));
     }
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64);
-    return this._publish(ev);
+    return this._publish(this._aSuBuzon(ev));
   },
 };

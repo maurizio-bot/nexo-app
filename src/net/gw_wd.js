@@ -140,7 +140,7 @@ export var GW_WD_METHODS = {
   },
 
   // Servidor: el que pide sabe usar Wi-Fi Direct y yo también (y no falló hace poco con él)
-  _srvWdOk: function(s) { return !!(s.wd && this._wdCan() && !this._wdCooling(s.from)); },
+  _srvWdOk: function(s) { return !!(s.wd && !s.paso && this._wdCan() && !this._wdCooling(s.from)); },
   _bulkMark: function(s, str) {
     if (!this._srvWdOk(s)) return;
     var sub = ''; try { sub = JSON.parse(str)[1]; } catch (e) {}

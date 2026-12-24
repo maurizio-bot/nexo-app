@@ -207,6 +207,9 @@ class OutboxBle(
     @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); gw?.linkClosed(mac) }
     /** 3321: el puente a internet sin la app (lo pone quien crea esta bandeja). */
     @Volatile var gw: GwServe? = null
+        set(v) { field = v; v?.contacto = { mac, from -> esDeContacto(mac, from) } }
+    // F-124: el dueño que se le conoce al enlace; si aún no se sabe, quien dice ser
+    @Synchronized private fun esDeContacto(mac: String, from: String) = b2Key(linkNx[mac] ?: from) != null
     @Synchronized fun nxOf(mac: String): String? = linkNx[mac]
 
     private fun learn(mac: String, nx: String): Boolean {
