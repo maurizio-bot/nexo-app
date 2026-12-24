@@ -264,7 +264,7 @@ export const BLE_JUMP_METHODS = {
     initE2E().then(function() { return ratchetMyBundle(self._pqNeeded(nx)).catch(function() { return null; }); }).then(function(b2) {
       var pk = e2eMyPublicKey();
       if (!pk || !self.localNexoId) return;
-      var pkt = { v: 1, type: 'kx', from: _normId(self.localNexoId), to: nx, pk: pk, msgId: 'kx_' + now, ss: 1, nt: 1, ph: ratchetPeerPqId(nx) };
+      var pkt = { v: 1, type: 'kx', from: _normId(self.localNexoId), to: nx, pk: pk, msgId: 'kx_' + now, ss: 1, nt: 1, pv: 1, ph: ratchetPeerPqId(nx) }; // pv: D-10
       if (b2) pkt.b2 = b2;
       if (request) pkt.rq = 1;
       var bd = (typeof window !== 'undefined' && window.NEXO_BUILD) || ''; pkt.bd = /^\d{1,6}$/.test(String(bd)) ? String(bd) : 'dev'; // 3020

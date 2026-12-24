@@ -4,9 +4,11 @@
  *     el hueco de la derecha se mide con los botones que hay (antes era fijo para 2 y con 3 se encimaba).
  *  2. Con el hueco ya medido, main.js (_fitContactName, 22-11) ajusta la letra: si cabe en 2 líneas, tamaño normal; si no, baja de a 1 px.
  *  3. La línea de abajo («6 personas: Roberto, Alex…») se corta con «…» antes de los botones (CSS en nexo_theme.css).
+ *  3b. D-10: mientras el contacto escribe, el pulpito va al final del nombre o, si no cabe, entre la foto y el nombre.
  *  4. En un grupo, tocar esa línea abre la lista de integrantes («Información» del grupo, en su sección de personas).
  */
 import { _getCurrentContactId } from './chat_format.js';
+import { pulpitoOn, pulpitoAlCambiar, pulpitoSitio } from './pulpito.js'; // D-10
 import { openChatInfo } from './chat_info.js'; // dueño 27-11: la página «Información» (con la lista de personas)
 
 function $(id) { return document.getElementById(id); }
@@ -21,11 +23,25 @@ export function fitChatHead() {
   }
   info.style.setProperty('padding-right', right + 'px', 'important');
   if (typeof window.NEXO_fitContactName === 'function') window.NEXO_fitContactName(); // el tamaño de letra lo ajusta main.js (22-11) con el hueco ya medido
+  if (pulpitoOn()) pulpitoSitio(Math.max(_finNombre(hdr, nm), _finAbajo(hdr)), hdr.clientWidth - right, _camino(hdr));
+}
+// el sitio del símbolo del camino (justo después de la foto)
+function _camino(hdr) { var a = $('chat-contact-avatar'); return a && a.offsetWidth ? a.getBoundingClientRect().right - hdr.getBoundingClientRect().left + 6 : 62; }
+// dónde acaba lo que hay debajo del nombre («en línea»): tampoco se tapa
+function _finAbajo(hdr) {
+  try { var g = document.createRange(); g.selectNodeContents($('chat-contact-subtitle')); return g.getBoundingClientRect().right - hdr.getBoundingClientRect().left; } catch (e) { return 0; }
+}
+// dónde acaba el texto del nombre, contado desde la izquierda de la cabecera (en dos líneas, el ancho entero)
+function _finNombre(hdr, nm) {
+  var cs = getComputedStyle(nm), pi = parseFloat(cs.paddingLeft) || 0, w = nm.clientWidth - pi - (parseFloat(cs.paddingRight) || 0), txt = w;
+  try { var c = document.createElement('canvas').getContext('2d'); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; txt = c.measureText(nm.value).width + (parseFloat(cs.letterSpacing) || 0) * nm.value.length; } catch (e) {}
+  return nm.getBoundingClientRect().left - hdr.getBoundingClientRect().left + pi + Math.min(txt, w);
 }
 
 function _soon() { setTimeout(fitChatHead, 0); setTimeout(fitChatHead, 350); } // los botones de la derecha se ponen un instante después
 
 export function installChatHeadFit() {
+  pulpitoAlCambiar(fitChatHead);
   window.addEventListener('nexo:ble:openChat', _soon);
   window.addEventListener('nexo:groups', _soon);
   window.addEventListener('resize', _soon);

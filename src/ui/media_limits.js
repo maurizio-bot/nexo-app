@@ -2,7 +2,7 @@
  * NEXO — Límites de tamaño y URLs de vídeos/imágenes en pantalla (sacado de main.js en la ronda 2752, sin cambios):
  * máximo por Bluetooth y por Wi-Fi Direct, aviso de "demasiado grande" y liberar las URL al salir del chat.
  */
-import { t } from './i18n.js';
+import { t } from './i18n.js'; import { esNotas } from './notas.js'; // D-2
 import { _wdReach, _netReach, _bigLocalRoute } from './ui_bits.js';
 
 
@@ -47,7 +47,7 @@ export function _torDirect(contactId) {
 }
 
 export function _maxB64For(contactId) {
-  if (_wdReach(contactId)) return WD_MAX_B64_BYTES;   // Wi-Fi local / Wi-Fi Direct: ~22 MB
+  if (_wdReach(contactId) || esNotas(contactId)) return WD_MAX_B64_BYTES;   // Wi-Fi local / Wi-Fi Direct: ~22 MB
   // internet para fotos y archivos SOLO si no hay camino local de archivos grandes (L2CAP): lo local va antes (regla del
   // dueño) y un archivo grande cerca debe salir por L2CAP, no en trozos por el sobre. Por Tor directo, hasta ~22 MB;
   // por los relés, medianos (~6 MB).
@@ -56,7 +56,7 @@ export function _maxB64For(contactId) {
 }
 
 export function _tooBigMessage(bytes, contactId) {
-  if (_wdReach(contactId)) return 'Archivo demasiado grande (' + (bytes / 1048576).toFixed(1) + ' MB). Máximo ~' + (WD_MAX_B64_BYTES * 3 / 4 / 1048576).toFixed(0) + ' MB.';
+  if (_wdReach(contactId) || esNotas(contactId)) return 'Archivo demasiado grande (' + (bytes / 1048576).toFixed(1) + ' MB). Máximo ~' + (WD_MAX_B64_BYTES * 3 / 4 / 1048576).toFixed(0) + ' MB.';
   // 24-11 (dueño, 3b-c): con el otro cerca (entiende archivos grandes) el aviso es corto y dice lo que hay que hacer
   var bi0 = window.bleInterface, bg = bi0 && bi0.bigFiles;
   if (bg && typeof bg.waitsWifi === 'function' && bg.waitsWifi(contactId)) return t('wd_wifi_off_peer_big', 'Pídele que encienda el Wi-Fi (no hace falta red); el archivo se manda solo al encenderlo.');

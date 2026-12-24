@@ -22,6 +22,7 @@ var ID_RE = /^(nx|gr)[0-9a-z]{8}$/;
 var MUTE_SVG_PATH = '<path d="M11 5L6 9H2v6h4l5 4z"/><path d="M23 9l-6 6"/><path d="M17 9l6 6"/>';
 
 var _m = null;        // chat (NEXO ID o id de grupo) → hasta cuándo (ms); 0 = siempre
+var _sinMn = {};      // D-1: grupos en los que NO quiero que me avise una mención mientras están silenciados
 var _timer = null;    // repintar cuando venza el silencio más cercano
 
 function _n(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -45,13 +46,13 @@ function _clean() {
 function _pushNative() {
   var p = _plugin();
   if (!p || typeof p.setMutedChats !== 'function') return;
-  var m = _all(), list = Object.keys(m).map(function(k) { return { id: k, until: m[k] }; });
+  var m = _all(), list = Object.keys(m).map(function(k) { return { id: k, until: m[k] }; }), sinMn = Object.keys(_sinMn);
   // Invitación a grupo (dueño 24-11): un grupo que aún no acepté no avisa con la app cerrada o congelada (para la parte nativa, «silenciado»)
   try {
     var gs = window.bleInterface && window.bleInterface.groups;
-    if (gs && typeof gs.invitations === 'function') gs.invitations().forEach(function(g) { var id = _n(g.id); if (ID_RE.test(id) && !(id in m)) list.push({ id: id, until: 0 }); });
+    if (gs && typeof gs.invitations === 'function') gs.invitations().forEach(function(g) { var id = _n(g.id); if (!ID_RE.test(id)) return; if (!(id in m)) list.push({ id: id, until: 0 }); if (sinMn.indexOf(id) < 0) sinMn.push(id); }); // D-1: sin aceptar, tampoco una mención
   } catch (e) {}
-  try { Promise.resolve(p.setMutedChats({ chats: list })).catch(function() {}); } catch (e) {}
+  try { Promise.resolve(p.setMutedChats({ chats: list, sinMn: sinMn })).catch(function() {}); } catch (e) {}
 }
 var _invSig = null;
 try {
@@ -72,7 +73,7 @@ function _save() {
   _clean();
   var p = _plugin();
   if (p && typeof p.saveToFile === 'function' && !_guard.hold()) {
-    try { Promise.resolve(p.saveToFile({ filename: MUTE_FILE, content: JSON.stringify({ muted: _all(), savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
+    try { Promise.resolve(p.saveToFile({ filename: MUTE_FILE, content: JSON.stringify({ muted: _all(), sinMn: Object.keys(_sinMn), savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
   }
   _pushNative();
 }
@@ -105,6 +106,20 @@ export function setMuted(chatId, ms) {
   return isMuted(id);
 }
 
+// D-1: ¿me avisa una mención en este grupo aunque esté silenciado? Sí, salvo que se apague en sus ajustes o que aún no lo haya aceptado
+var GR_RE = /^gr[0-9a-z]{8}$/, _mnTocado = {};
+export function mencionesOn(gid) {
+  var id = _n(gid), gs = typeof window !== 'undefined' && window.bleInterface && window.bleInterface.groups;
+  return GR_RE.test(id) && !_sinMn[id] && !(gs && typeof gs.isInvited === 'function' && gs.isInvited(id));
+}
+export function setMenciones(gid, on) {
+  var id = _n(gid);
+  if (!GR_RE.test(id)) return;
+  _mnTocado[id] = 1; // lo elegido antes de leer lo guardado gana
+  if (on) delete _sinMn[id]; else _sinMn[id] = 1;
+  _save();
+}
+
 export function loadMuted() {
   var p = _plugin();
   if (!p || typeof p.loadFromFile !== 'function') { _pushNative(); return Promise.resolve(); }
@@ -112,6 +127,7 @@ export function loadMuted() {
     return _guard.load(p, function(d) {
       var src = d && d.muted;
       if (src && typeof src === 'object') Object.keys(src).forEach(function(k) { var u = Number(src[k]); if (isFinite(u) && u >= 0 && !(_n(k) in _all())) _all()[_n(k)] = u; });
+      if (d && Array.isArray(d.sinMn)) d.sinMn.forEach(function(k) { if (GR_RE.test(_n(k)) && !_mnTocado[_n(k)]) _sinMn[_n(k)] = 1; });
       _clean(); _pushNative(); _schedule(); _changed('');
     }).then(function() { if (!_guard.ok) _pushNative(); });
   } catch (e) { _pushNative(); return Promise.resolve(); }
@@ -133,7 +149,7 @@ export function openMuteSheet(chatId) {
   if (!ID_RE.test(id)) return null;
   if (isMuted(id)) { setMuted(id, null); _showInfoToast(t('mute_off_done', 'Sonido activado'), 1800); return null; }
   var pick = function(ms) { return function() { setMuted(id, ms); _showInfoToast(t('mute_on_done', 'Chat silenciado'), 1800); }; };
-  return openSheet('nexo-mute-menu', t('mute_title', 'Silenciar notificaciones'), t('mute_note', 'No sonará ni avisará de sus mensajes. Las llamadas sí suenan.'), [
+  return openSheet('nexo-mute-menu', t('mute_title', 'Silenciar notificaciones'), mencionesOn(id) ? t('mute_note_grp', 'No sonará ni avisará de sus mensajes, salvo si te mencionan. Las llamadas sí suenan.') : t('mute_note', 'No sonará ni avisará de sus mensajes. Las llamadas sí suenan.'), [
     { label: t('mute_8h', '8 horas'), cls: 'mute-8h', fn: pick(MUTE_8H_MS) },
     { label: t('mute_week', '1 semana'), cls: 'mute-week', fn: pick(MUTE_WEEK_MS) },
     { label: t('mute_always', 'Siempre'), cls: 'mute-always', fn: pick(0) },

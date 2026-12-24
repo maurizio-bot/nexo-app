@@ -1125,7 +1125,7 @@ class NativePhone {
   _groupName(gid) { if (!gid) return null; try { const g = (JSON.parse(this.files.get('nexo_groups.json') || '{}').groups || {})[gid]; return (g && g.name) || null; } catch (e) { return null; } }
   // Kotlin 2763 notifyMessage: en un grupo, en el chat del grupo con su nombre
   _notifyMsg(info, flags) {
-    if (this._mutedInfo(info)) return; // Kotlin 3219 (MutedChats.silences): chat o grupo silenciado → sin aviso
+    if (this._mutedInfo(info)) { this._mencion(info, info.paquete, flags); return; } // Kotlin 3219 (MutedChats.silences): chat o grupo silenciado → sin aviso, salvo una mención (D-1)
     const gname = this._groupName(info.group), who = this._notifName(info.from);
     if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'Nexbeat' ? who + ': ' + (this._textoAviso(info) || 'Mensaje nuevo') : '', Object.assign({}, flags, { from: info.from }));
     else this._postNotif(this._chatDe(info), who, info.msgId, this._textoAviso(info), Object.assign({}, flags, { from: info.from }));
@@ -1147,6 +1147,9 @@ class NativePhone {
       const lee = (f) => require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8');
       NativePhone._largo = (lee('PluginTrozos.kt').match(/AvisoLector\.largo\(/g) || []).length >= 2 && /AvisoLector\.largo\(/.test((lee('PluginBackground.kt').split('fun NexoBlePlugin.notifyOnly(')[1] || '').split('\n}')[0]);
     }
+    if (NativePhone._largo && info.what === 'text' && info.group && this._mutedInfo(info) && !(this.appActive !== false && !this.closedMode)) { // D-1 (AvisoLector.largo → mencion)
+      this._mencion(info, require('./aviso_descifra').junta((this.bgInbox || []).map((x) => x.c).filter((c) => parece(c) && JSON.parse(c).m === info.msgId)), flags); return;
+    }
     if (!NativePhone._largo || info.what !== 'text' || !this.msgChat || !this.msgChat.has(String(info.msgId)) || this._mutedInfo(info)) return;
     if (this.appActive !== false && !this.closedMode) return;
     const p = require('./aviso_descifra').junta((this.bgInbox || []).map((x) => x.c).filter((c) => parece(c) && JSON.parse(c).m === info.msgId));
@@ -1154,6 +1157,14 @@ class NativePhone {
     if (!t || (info.group && who === 'Nexbeat') || this.msgChat.get(String(info.msgId)) !== chat) return;
     const n = this.notifications.get(chat), x = info.group ? who + ': ' + t : t;
     if (n && n.ids.has(String(info.msgId)) && n.text !== x) { n.text = x; this.notifLog.push(Object.assign({ t: Date.now(), chatId: chat, name: n.name, text: x, count: n.base + n.ids.size, msgId: info.msgId, update: true }, flags)); }
+  }
+  // D-1 (Kotlin AvisoLector.mencion): lo de un grupo silenciado avisa solo si, abierto, me menciona. Se lee del Kotlin que de verdad lo haga
+  _mencion(info, paquete, flags) {
+    if (NativePhone._conMencion === undefined) NativePhone._conMencion = /mencion\(ctx, from, msgId, grupo, paquete\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/AvisoLector.kt'), 'utf8'));
+    const a = this.avisos, nx = String(info.from || '').toLowerCase(), g = info.group, gname = this._groupName(g), who = this._notifName(nx);
+    if (!NativePhone._conMencion || !g || !gname || !paquete || (this.sinMn && this.sinMn.has(g)) || (this.blocked && this.blocked.has(nx)) || !a || !a.yo || !(a.k || {})[nx] || who === 'Nexbeat') return;
+    const t = require('./aviso_descifra').texto(this.files.get('nexo_ratchet.json'), nx, a.yo, info.msgId, paquete, a.k[nx], g, this.files.get('nexo_groups.json'), a.yo);
+    if (t) this._postNotif(g, gname, info.msgId, who + ': ' + (a.all || a.hid.has(g) ? 'Mensaje nuevo' : t), Object.assign({}, flags, { from: info.from }));
   }
   // Kotlin 3219 (MutedChats.silences): el chat del aviso (el grupo si se conoce su nombre, si no quien lo manda) está silenciado
   // hasta una hora futura (o siempre, 0). Las llamadas nunca. NEXO_OLD_MUTE=1: nativo de antes (sin silenciar, contraprueba)
@@ -2848,6 +2859,8 @@ class NativePhone {
       }),
       netBgConfig: wrap('netBgConfig', (c, a) => { self.netBg = a; self.netBgCalls = (self.netBgCalls || 0) + 1; c.resolve({ contacts: (a.contacts || []).length, running: false }); }),
       // 3219 (Kotlin setMutedChats → MutedChats): la app da los chats silenciados [{id, until}] (until ms; 0 = siempre)
+      // D-5 (Kotlin setProgramados → Programados): para quién y cuándo, sin el texto
+      setProgramados: wrap('setProgramados', (c, a) => { self.programados = (a && a.lista) || []; self.programadosFuera = (self.programadosFuera || []).concat((a && a.fuera) || []); c.resolve({ ok: true }); }),
       setMutedChats: wrap('setMutedChats', (c, a) => {
         // Bloqueo (24-11): lo que no viene (chats o blocked) se queda como estaba
         if (a && Array.isArray(a.blocked)) { self.blocked = new Set(); a.blocked.forEach((x) => { const id = String(x || '').toLowerCase(); if (/^nx[0-9a-z]{8}$/.test(id)) self.blocked.add(id); }); self.blockedCalls = (self.blockedCalls || 0) + 1; }
@@ -2860,6 +2873,7 @@ class NativePhone {
           self.muted = new Map(); self.mutedCalls = (self.mutedCalls || 0) + 1;
           a.chats.forEach((x) => { const id = String((x && x.id) || '').toLowerCase(), u = Number(x && x.until); if (/^(nx|gr)[0-9a-z]{8}$/.test(id) && isFinite(u) && u >= 0) self.muted.set(id, u); });
         }
+        if (a && Array.isArray(a.sinMn)) self.sinMn = new Set(a.sinMn.map((x) => String(x).toLowerCase())); // D-1
         if (a && a.avisos) self.avisos = { all: a.avisos.all !== false, hid: new Set((a.avisos.hid || []).map((x) => String(x).toLowerCase())), yo: String(a.avisos.yo || '').toLowerCase(), k: a.avisos.k || {} }; // F-72 y D-8
         c.resolve({ chats: self.muted ? self.muted.size : 0, blocked: self.blocked ? self.blocked.size : 0 });
       }),

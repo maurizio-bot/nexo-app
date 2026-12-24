@@ -9,6 +9,7 @@
  *    lleva un numerito con lo no leído de los archivados (para que nada se pierda sin verse).
  * Es solo de este teléfono. Se guarda en el vault (nexo_listview.json), como los silenciados.
  */
+import { notasMarca, marcaSeGuarda, marcaLeida, listaLeida } from './notas_marca.js'; // D-2
 import { t } from './i18n.js';
 import { storeGuard } from '../vault/carga_segura.js';
 import { isMuted, setMuted } from './chat_mute.js';
@@ -29,10 +30,12 @@ var _guard = storeGuard(LISTVIEW_FILE, function() { _save(); }); // S-28: sin po
 function _save() {
   var p = _plugin();
   if (p && typeof p.saveToFile === 'function' && !_guard.hold()) {
-    try { Promise.resolve(p.saveToFile({ filename: LISTVIEW_FILE, content: JSON.stringify({ archived: _arch, hidden: _hid, savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
+    try { Promise.resolve(p.saveToFile({ filename: LISTVIEW_FILE, content: JSON.stringify({ archived: _arch, hidden: _hid, notas: notasMarca() || undefined, savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
   }
 }
+marcaSeGuarda(function() { _save(); });
 function _changed() { try { window.dispatchEvent(new CustomEvent('nexo:listview')); } catch (e) {} _redraw(); }
+
 
 export function isArchived(id) { return !!_arch[_n(id)]; }
 export function archivedView() { return _view; }
@@ -98,16 +101,17 @@ export function archivedUnread(rows, idOf) {
 
 export function loadListView() {
   var p = _plugin();
-  if (!p || typeof p.loadFromFile !== 'function') return Promise.resolve();
+  if (!p || typeof p.loadFromFile !== 'function') { listaLeida(); return Promise.resolve(); }
   try {
     return _guard.load(p, function(d) {
       if (d) {
         try {
+          marcaLeida(d.notas);
           if (d && d.archived && typeof d.archived === 'object') Object.keys(d.archived).forEach(function(k) { var v = d.archived[k]; if (ID_RE.test(_n(k)) && v && typeof v === 'object') _arch[_n(k)] = { at: Number(v.at) || 0, m: !!v.m || !!(_arch[_n(k)] && _arch[_n(k)].m) }; });
           if (d && d.hidden && typeof d.hidden === 'object') Object.keys(d.hidden).forEach(function(k) { var v = Number(d.hidden[k]); if (ID_RE.test(_n(k)) && !_hid[_n(k)] && isFinite(v) && v > 0) _hid[_n(k)] = v; });
         } catch (e) {}
       }
-      _changed();
+      listaLeida(); _changed();
     });
   } catch (e) { return Promise.resolve(); }
 }

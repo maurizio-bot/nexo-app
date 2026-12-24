@@ -25,12 +25,13 @@ function visible(t) {
   const c = t.charCodeAt(79); return t.slice(0, c >= 0xD800 && c <= 0xDBFF ? 79 : 80);
 }
 // D-8b (deGrupo): el sobre de un mensaje de grupo, si dentro dice el mismo grupo y quien lo manda es miembro y puede escribir
-function deGrupo(t, grupo, from, grupos) {
+function deGrupo(t, grupo, from, grupos, mencion) {
   let e, g; try { e = JSON.parse(t); g = (JSON.parse(grupos).groups || {})[grupo]; } catch (x) { return null; }
   if (!e || e.type !== 'nexo_grp' || typeof e.c !== 'string' || String(e.g).toLowerCase() !== grupo || e.s || e.q || e.nk || !g || g.left || g.kicked || g.pend || g.inv) return null;
   const m = ((g.s ? g.s.m : g.members) || []).map((x) => String(x).toLowerCase());
   if (!m.includes(from) || (g.s && g.s.ow && !(g.s.ad || []).includes(from))) return null;
   let i = null; try { i = JSON.parse(e.c); } catch (x) {}
+  if (mencion && !(i && typeof i.t === 'string' && Array.isArray(i.mn) && i.mn.some((x) => Array.isArray(x) && String(x[0]).toLowerCase() === mencion && x[1] && i.t.includes('@' + x[1])))) return null; // D-1
   return i && (i.gs || i.gj || i.gl) ? null : visible(e.c);
 }
 // D-8b (AvisoTrozos.junta): el texto cifrado de un mensaje que llegó en trozos «c», si están todos los de un mismo intento; si no, null
@@ -40,7 +41,7 @@ exports.junta = (trozos) => {
   for (const x of g.values()) if (x.d.size === x.n) return Array.from({ length: x.n }, (_, i) => x.d.get(i)).join('');
   return null;
 };
-exports.texto = (estado, from, to, id, packed, clave, grupo, grupos) => {
+exports.texto = (estado, from, to, id, packed, clave, grupo, grupos, mencion) => {
   try {
     if (!estado || !clave || !id || packed.length > 600000 || !packed.startsWith('E2:')) return null;
     const p = packed.slice(3).split(':'), f = p[0].split('.'); if (p.length !== 2 || (f.length !== 3 && f.length !== 4)) return null;
@@ -54,7 +55,7 @@ exports.texto = (estado, from, to, id, packed, clave, grupo, grupos) => {
         const b = Buffer.concat([d.update(ct.subarray(0, -16)), d.final()]);
         let i = b.length - 1; while (i >= 0 && b[i] === 0) i--;
         if (b[i] !== 0x80) return null;
-        const t = b.subarray(0, i).toString('utf8'); return grupo ? deGrupo(t, grupo, from, grupos) : visible(t);
+        const t = b.subarray(0, i).toString('utf8'); return grupo ? deGrupo(t, grupo, from, grupos, mencion) : visible(t);
       } catch (e) { /* de otra sesión */ }
     }
   } catch (e) {}

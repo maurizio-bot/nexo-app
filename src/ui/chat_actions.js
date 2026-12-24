@@ -22,6 +22,8 @@ import { _showInfoToast } from './ui_bits.js';
 import { _videoFormat } from './video_tools.js';
 import { stickerAsset, isValidStickerImg, isValidStickerVid, stickerVideoEl, addReceivedSticker } from './stickers.js';
 import { vaultBlankMessage, vaultDeleteMessage, vaultEditMessage, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultSaveContacts } from '../vault/vault_manager.js';
+import { pintaMenciones } from './menciones.js'; // D-1
+import { esNotas, notasRelee, notasNombre, notasAvatar } from './notas.js'; // D-2
 import { _editableText } from '../vault/vault_shared.js'; // 3195: qué contenido es un texto que se edita
 import { t } from './i18n.js';
 import { _pickAvatar, SHEET_CLOSE_SVG } from './share_contacts.js';
@@ -141,6 +143,7 @@ export function _fillTextBubble(contentDiv, msg, isOwn) {
   var ts = document.createElement('span');
   ts.className = 'msg-text';
   if (!paintTextWithLinks(ts, k.t)) ts.textContent = String(k.t || ''); // 3161: enlaces que se tocan
+  pintaMenciones(ts, raw); // D-1: «@Nombre» resaltado, abre su ficha
   // Emoji grande sin burbuja: solo si el mensaje es 1–3 emojis sueltos (no reenviado, no respuesta citada). El CSS quita
   // la burbuja con :has(.msg-text.emoji-jumbo), igual que ya hace con las fotos/vídeos.
   var ej = (!k.fw && !(k.rp && k.rp.id)) ? _emojiOnly(k.t) : 0;
@@ -248,6 +251,7 @@ export function _setupMessageActions() {
   var domMsg = function(div) {
     var tx = div.querySelector('.msg-text'), own = div.classList.contains('own');
     var att = div.querySelector('img:not(.nx-loc-map),video,audio,.audio-player,[data-fullscreen-type]'); // 3201: el mapa de una ubicación no es una foto
+    if (tx && tx.querySelector('.nx-mn')) { tx = tx.cloneNode(true); tx.querySelectorAll('.nx-mn').forEach(function(m) { m.textContent = m.dataset.t; }); } // D-1
     var txt = tx ? tx.textContent : (div.querySelector('.msg-content') || div).textContent;
     return { msgId: div.dataset.msgId, _own: own, content: att && !tx ? '' : String(txt || ''), attachmentType: (!tx && att) ? (att.tagName === 'VIDEO' ? 'video' : (att.tagName === 'AUDIO' || (att.className || '').indexOf('audio') > -1 ? 'audio' : 'image')) : undefined };
   };
@@ -289,7 +293,7 @@ export function _setupMessageActions() {
     lastDx = dx; lastDy = dy;
     if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearTimeout(timer);
     // Deslizar la burbuja: a la derecha = responder; 28-11 (dueño): a la izquierda = reenviar. 3223: también desde su parte izquierda (antes, a menos de
-    // 40 px del borde se dejaba para «volver» y deslizar un mensaje recibido desde ahí cerraba el chat; ver chat_nav._setupSwipeBack).
+    // 40 px del borde se dejaba para «volver» y deslizar un mensaje recibido desde ahí cerraba el chat; ver swipe_back.js).
     // 3143: antes exigía |dx| > 1,5·|dy| en CADA movimiento (un pulgar siempre se desvía un poco hacia abajo y el gesto no
     // arrancaba) y, una vez arrancado, volvía a perderse si el dedo bajaba. Ahora basta |dx| > |dy| para empezar y,
     // empezado, el gesto queda fijado como horizontal hasta soltar.
@@ -408,7 +412,7 @@ export function _msgActions(cid, msg) {
   add(t('chat_delete_me', '🗑  Eliminar para mí'), 'mm-del-me', function() { _deleteForMe(cid, id); }, true);
   // 28-11 (dueño: «a grupos falta el botón eliminar para todos»): también en un grupo (a cada miembro, como editar, 3195)
   var gsDel = window.bleInterface && window.bleInterface.groups, inGroup = !!(gsDel && typeof gsDel.isGroup === 'function' && gsDel.isGroup(cid));
-  if (isOwn && !deleted && Date.now() - (msg.timestamp || 0) < DELETE_ALL_MS && (inGroup || _peerUnderstands(cid))) {
+  if (isOwn && !deleted && Date.now() - (msg.timestamp || 0) < DELETE_ALL_MS && (inGroup || _peerUnderstands(cid)) && !esNotas(cid)) {
     add(t('chat_delete_all', '🗑  Eliminar para todos'), 'mm-del-all', function() { _deleteForAll(cid, msg); }, true);
   }
   return out;
@@ -449,7 +453,7 @@ try {
 // Antes se metían en la página DETRÁS de esa barra (fija y opaca desde la 3140) y no se veían: medido en Chromium a 360 px, las
 // dos quedaban bajo la barra de escribir y su ✕ bajo el botón enviar (el dueño no veía «Editando mensaje»). Mientras hay una, el
 // chat deja sitio abajo para que no tape el último mensaje.
-function _mountInputBar(bar) {
+export function _mountInputBar(bar) {
   var area = document.getElementById('input-area');
   if (!area) return false;
   bar.style.position = 'absolute'; bar.style.left = '10px'; bar.style.right = '10px'; bar.style.bottom = '100%';
@@ -459,10 +463,10 @@ function _mountInputBar(bar) {
   _inputBarSpace();
   return true;
 }
-function _inputBarSpace() {
+export function _inputBarSpace() {
   var mc = document.getElementById('messages-container');
   if (!mc) return;
-  var on = !!(document.getElementById('reply-bar') || document.getElementById('edit-bar'));
+  var on = !!(document.getElementById('reply-bar') || document.getElementById('edit-bar') || document.getElementById('nx-prog-bar')); // D-5
   var atEnd = mc.scrollHeight - mc.scrollTop - mc.clientHeight < 60;
   // F-140: la tarjeta del Wi-Fi (wifi_tarjeta.js) va encima de esas dos y también pide sitio
   var card = document.querySelector('#input-area > #nx-wifi-card'), alto = 0;
@@ -479,6 +483,7 @@ function _inputBarSpace() {
 export function _renderReplyBar() {
   var old = document.getElementById('reply-bar');
   if (old) { old.remove(); _inputBarSpace(); }
+  try { window.dispatchEvent(new CustomEvent('nexo:barra')); } catch (eB) {} // D-5: la barra de programados deja el sitio a esta
   if (!_replyTo) return;
   var area = document.getElementById('input-area');
   if (!area) { console.log('[RESPONDER] sin barra de escribir: no se muestra «Respondiendo a»'); return; } // i18n-ok: registro
@@ -561,6 +566,7 @@ if (typeof window !== 'undefined') ['nexo:ble:openChat', 'nexo:ble:closeChat'].f
 export function _renderEditBar() {
   var old = document.getElementById('edit-bar');
   if (old) { old.remove(); _inputBarSpace(); }
+  try { window.dispatchEvent(new CustomEvent('nexo:barra')); } catch (eB) {} // D-5: la barra de programados deja el sitio a esta
   if (!_editing) return;
   var area = document.getElementById('input-area');
   if (!area) return;
@@ -595,6 +601,7 @@ export function _openForwardSheet(msg, onSent) {
   var old = document.getElementById('nexo-forward-sheet');
   if (old) old.remove();
   var all = (vaultLoadContacts() || []).filter(function(c) { return c && (c.nexoId || c.deviceUUID); });
+  if (esNotas(_myNexoId())) all.unshift({ nexoId: _myNexoId(), name: notasNombre(), isNotas: true }); // D-2: guardar en mis notas
   var chosen = {};
   var box = document.createElement('div');
   box.id = 'nexo-forward-sheet';
@@ -628,7 +635,8 @@ export function _openForwardSheet(msg, onSent) {
     var nm = document.createElement('span');
     nm.className = 'fw-name nx-pick-name';
     nm.textContent = c.name || id.toUpperCase();
-    row.appendChild(cb); row.appendChild(_pickAvatar(id, c.name || id)); row.appendChild(nm);
+    var fav = _pickAvatar(id, c.name || id); if (c.isNotas) notasAvatar(fav);
+    row.appendChild(cb); row.appendChild(fav); row.appendChild(nm);
     list.appendChild(row);
   });
   send.onclick = function() {
@@ -728,6 +736,7 @@ export function _refreshChatPreview(cid, msgId) {
       if (bg && typeof bg.renderContactsList === 'function') bg.renderContactsList();
     }).catch(function() {});
   }
+  if (esNotas(cid)) return notasRelee(); // D-2
   return vaultLoadMessages(cid).then(function(list) {
     var last = null;
     (list || []).forEach(function(m) { if (!m.hidden && (!last || (m.timestamp || 0) >= (last.timestamp || 0))) last = m; });

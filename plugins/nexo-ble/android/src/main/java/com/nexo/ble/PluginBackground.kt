@@ -628,6 +628,7 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
         val b = if (call.data.has("blocked")) MutedChats.blockedFromApp(call.getArray("blocked")) else MutedChats.blocked()
         if (call.data.has("removed")) MutedChats.setRemoved(MutedChats.blockedFromApp(call.getArray("removed")), MutedChats.blockedFromApp(call.getArray("removedGrp"))) // F-90
         if (call.data.has("comun")) MutedChats.setComun(MutedChats.comunFromApp(call.getArray("comun"))) // SEG-R 10
+        if (call.data.has("sinMn")) MutedChats.setSinMn(MutedChats.gruposFromApp(call.getArray("sinMn"))) // D-1
         if (call.data.has("sinSello")) MutedChats.sinSello = call.getBoolean("sinSello", true) != false
         if (call.data.has("blockedPast")) MutedChats.setPast(MutedChats.pastFromApp(call.getArray("blockedPast")))
         if (call.data.has("evid")) MutedChats.setEvid(MutedChats.blockedFromApp(call.getArray("evid"))) // F-91
@@ -722,4 +723,14 @@ internal fun NexoBlePlugin.netBgPresImpl(call: PluginCall) {
     if (presK.isNullOrEmpty()) { call.resolve(JSObject().put("sub", NetBgPresKs.subPub() ?: "")); return }
     val ok = NetBgPres.config(presK, call.getString("sub") ?: "", call.getString("cert") ?: "", call.getLong("desde") ?: 0L, call.getLong("hasta") ?: 0L)
     call.resolve(JSObject().put("ok", ok))
+}
+
+// D-5: la app da los mensajes programados que siguen esperando ([{id, chat, name, at}], sin su texto) al arrancar y cada vez que cambian. A su
+// hora los manda ella; si no pudo, avisa el nativo (ProgramadosHome). Los chats que ya no tienen ninguno vencido pierden su aviso.
+internal fun NexoBlePlugin.setProgramadosImpl(call: PluginCall) {
+    val ctx = appCtx ?: context
+    val l = try { Programados.leer(call.getArray("lista")) } catch (e: Exception) { call.reject("lista de programados ilegible"); return }
+    if (moveFrozen) { call.resolve(JSObject().put("ok", false)); return }
+    val fuera = call.getArray("fuera")?.let { a -> (0 until a.length()).map { a.optString(it).lowercase() } } ?: emptyList()
+    ProgramadosHome.pon(ctx, l, fuera) { ok -> call.resolve(JSObject().put("ok", ok)) }
 }

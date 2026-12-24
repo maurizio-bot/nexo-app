@@ -22,6 +22,12 @@ const { buildDir } = require('./srcmod');
   r.al_abrir = await vis();
   await pg.evaluate(() => document.getElementById('attach-menu').classList.toggle('expanded'));
   r.con_flechita = await vis();
+  // coordinación 24-12: los rótulos no se pegan entre sí («ContactoEncuesta») y la pastilla cabe en 360 px
+  const p2 = await b.newPage({ viewport: { width: 360, height: 640 } });
+  await p2.setContent('<style>' + css + '\n' + fs.readFileSync(path.join(buildDir, 'src/styles/nexo_theme.css'), 'utf8') + '</style><body>' + menu + '</body>');
+  await p2.evaluate(() => { const m = document.getElementById('attach-menu'); m.classList.remove('hidden'); m.classList.add('visible', 'expanded'); });
+  r.pegados = await p2.evaluate(() => { const l = Array.from(document.querySelectorAll('#attach-menu .attach-menu-item:not(.attach-more)')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.getBoundingClientRect()); return l.filter((a, i) => l.some((b, j) => j > i && Math.abs(a.top - b.top) < 5 && a.left < b.right && b.left < a.right)).length; });
+  r.cabe = await p2.evaluate(() => { const q = document.getElementById('attach-menu').getBoundingClientRect(); return q.left >= 0 && q.right <= Math.min(360, innerWidth); });
   r.dos_filas = await pg.evaluate(() => { const ys = new Set(Array.from(document.querySelectorAll('#attach-menu .attach-menu-item')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => Math.round(e.getBoundingClientRect().top))); return ys.size; });
   await b.close();
   // el JS: la flechita cambia «expanded» y cerrar el menú lo quita
@@ -30,11 +36,11 @@ const { buildDir } = require('./srcmod');
   r.js_cerrar_vuelve_a_4 = /menu\.classList\.remove\('expanded'\)/.test(bits);
   // 24-11: compacto (la pastilla no ocupa el ancho de la pantalla), pestañita chica arriba (no un botón más) y los tonos salen de NEXO
   const theme = fs.readFileSync(path.join(buildDir, 'src/styles/nexo_theme.css'), 'utf8');
-  r.compacto = /\.attach-menu \{[^}]*grid-template-columns: repeat\(4, 40px\)/.test(theme) && !/var\(--nx-sheet\)[^;]*!important;[^}]*border-radius: 22px/.test(theme.slice(theme.indexOf('.attach-menu {'), theme.indexOf('.attach-menu {') + 300));
+  r.compacto = /\.attach-menu \{[^}]*grid-template-columns: repeat\(4, 60px\)/.test(theme) && !/var\(--nx-sheet\)[^;]*!important;[^}]*border-radius: 22px/.test(theme.slice(theme.indexOf('.attach-menu {'), theme.indexOf('.attach-menu {') + 300));
   r.pestana = /\.attach-menu-item\.attach-more \{ position: absolute; top: -15px/.test(theme);
-  const ok0 = r.compacto && r.pestana;
-  const ok = ok0 && JSON.stringify(r.primeros) === '["camera","gallery","file","location"]' && JSON.stringify(r.secundarios) === '["contact","cobro","poll","sticker","games","search"]' && r.flechita &&
-    JSON.stringify(r.al_abrir) === '["camera","gallery","file","location","more"]' && r.con_flechita.length === 11 && r.dos_filas === 3 /* 3361: con Encuesta, el resto ocupa 2 filas */ && r.js_flechita && r.js_cerrar_vuelve_a_4;
+  const ok0 = r.compacto && r.pestana && r.pegados === 0 && r.cabe;
+  const ok = ok0 && JSON.stringify(r.primeros) === '["camera","gallery","file","location"]' && JSON.stringify(r.secundarios) === '["contact","cobro","poll","sticker","games","programar","search"]' && r.flechita &&
+    JSON.stringify(r.al_abrir) === '["camera","gallery","file","location","more"]' && r.con_flechita.length === 12 && r.dos_filas === 3 /* 3361: con Encuesta, el resto ocupa 2 filas */ && r.js_flechita && r.js_cerrar_vuelve_a_4;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ATTACHMAS ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

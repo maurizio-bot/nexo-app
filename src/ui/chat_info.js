@@ -12,7 +12,7 @@
  */
 import { t } from './i18n.js';
 import { _getCurrentContactId, _normId } from './chat_format.js';
-import { chatOptionItems } from './chat_menu.js';
+import { chatOptionItems, openChatMenu } from './chat_menu.js'; import { esNotas } from './notas.js';
 import { openGroupSettings } from './group_panel.js';
 import { avatarOf, makeAvatar, avatarBig } from './avatar.js';
 import { groupPhotoBig } from './group_photo_big.js';
@@ -111,6 +111,7 @@ function _optionRows(host, cid, panel) {
 export function openChatInfo(cid) {
   cid = _normId(cid || _cid());
   if (!cid) return null;
+  if (esNotas(cid)) return openChatMenu(); // D-2: ni nombre que cambiar ni foto
   if (_isGroup(cid)) {
     var gp = null;
     gp = openGroupSettings(cid, { title: t('chat_info', 'Información'), extra: function(body) { _optionRows(body, cid, function() { return gp; }); } });

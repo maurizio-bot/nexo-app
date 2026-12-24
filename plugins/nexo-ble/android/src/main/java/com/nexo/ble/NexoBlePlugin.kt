@@ -324,7 +324,7 @@ class NexoBlePlugin : Plugin() {
     internal fun notifyMessage(ctx: Context, info: BgInbox.Info) {
         val who = netBgShared?.nameOf(info.from)
         val gname = groupName(info.group); conSuTexto(ctx, info) // D-8b
-        if (mutedNotice(info, gname != null)) return // 3219: chat o grupo silenciado: sin aviso (las llamadas no pasan por aquí)
+        if (mutedNotice(info, gname != null)) return AvisoLector.mencion(ctx, info.from, info.msgId, info.group) { info.paquete } // 3219: silenciado: sin aviso, salvo una mención (D-1)
         if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else "$who: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from, info.dudoso) } // D-8b
         else AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete) { MsgNotifier.get(ctx).message(SobreOculto.chat(info, who != null), who ?: "Nexbeat", info.msgId, it, true, info.from, info.dudoso) } // D-8
     }
@@ -723,7 +723,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun netOutboxList(call: PluginCall) = netOutboxListImpl(call)
     @PluginMethod fun setAckKeys(call: PluginCall) = setAckKeysImpl(call)
     @PluginMethod fun setAddKeys(call: PluginCall) = setAddKeysImpl(call) // diag. 3232: agregados de cerca en curso (solo prueba de vida)
-    @PluginMethod fun setMutedChats(call: PluginCall) = setMutedChatsImpl(call); @PluginMethod fun evidCaja(call: PluginCall) = evidCajaImpl(call); @PluginMethod fun evidFirma(call: PluginCall) = evidFirmaImpl(call) // F-91; 3219: chats silenciados (MutedChats)
+    @PluginMethod fun setProgramados(call: PluginCall) = setProgramadosImpl(call); @PluginMethod fun setMutedChats(call: PluginCall) = setMutedChatsImpl(call); @PluginMethod fun evidCaja(call: PluginCall) = evidCajaImpl(call); @PluginMethod fun evidFirma(call: PluginCall) = evidFirmaImpl(call) // F-91; 3219: chats silenciados (MutedChats)
 
     @PluginMethod fun notifyCall(call: PluginCall) = notifyCallImpl(call)
 

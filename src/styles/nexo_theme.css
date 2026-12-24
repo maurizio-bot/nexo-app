@@ -395,14 +395,14 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 .attach-menu {
   background: rgba(24, 25, 34, 0.94) !important; border: 1px solid var(--nx-line) !important;
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
-  display: grid !important; grid-template-columns: repeat(4, 40px); justify-items: center; align-items: center;
+  display: grid !important; grid-template-columns: repeat(4, 60px); justify-items: center; align-items: start;
   gap: 6px !important; padding: 8px !important; width: auto !important; right: auto !important; left: 12px; box-sizing: border-box;
   border-radius: 20px !important; overflow: visible;
 }
 .attach-menu-item { background: none !important; width: 40px !important; height: 40px !important; padding: 0 !important; display: flex; align-items: center; justify-content: center; }
 .attach-menu-item svg { width: 40px !important; height: 40px !important; padding: 10px; box-sizing: border-box; border-radius: 50%; fill: #fff !important;
   background: var(--nx-surface-2); border: 1px solid var(--nx-line); }
-.attach-menu-item[data-type="games"] svg { fill: none !important; stroke: #fff; }
+.attach-menu-item[data-type="poll"] svg, .attach-menu-item[data-type="games"] svg, .attach-menu-item[data-type="programar"] svg { fill: none !important; stroke: #fff; }
 /* la pestañita: asoma por arriba, al centro; chica (no un botón más) */
 .attach-menu-item.attach-more { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); width: 46px !important; height: 16px !important;
   background: rgba(24, 25, 34, 0.94) !important; border: 1px solid var(--nx-line); border-bottom: none; border-radius: 10px 10px 0 0; }
@@ -764,6 +764,18 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 #chat-via-ico .via-ico svg[viewBox="0 0 30 24"] { width: 21px; }
 #chat-header.has-via #chat-contact-info { padding-left: 100px !important; }
 @media (max-width: 340px) { #chat-via-ico { left: 58px; } #chat-header.has-via #chat-contact-info { padding-left: 94px !important; } }
+
+/* D-10 (dueño 24-12): el pulpito que teclea junto al nombre mientras el contacto escribe (pulpito.js pone su sitio) */
+#nx-pulpito { position: absolute; top: 50%; width: 42px; height: 41px; margin-top: -20.5px; opacity: 0; transform: translateY(8px) scale(.6); transition: opacity .22s, transform .3s cubic-bezier(.3,1.5,.5,1); pointer-events: none; }
+#nx-pulpito.on { opacity: 1; transform: none; }
+#chat-header.pulpo-izq #chat-via-ico { opacity: 0; }
+#chat-header.pulpo-izq #chat-contact-info { padding-left: 100px !important; }
+@media (max-width: 340px) { #chat-header.pulpo-izq #chat-contact-info { padding-left: 94px !important; } }
+#nx-pulpito rect { fill: #2f363d; }
+#nx-pulpito rect.ya { fill: #00FFFF; }
+html.nx-sol #nx-pulpito rect { fill: #9aa1aa; }
+html.nx-sol #nx-pulpito rect.ya { fill: #007a87; }
+@media (prefers-reduced-motion: reduce) { #nx-pulpito { transition: none; } }
 
 /* 26-11: botón de Estados en la cabecera (la casilla «group» de la cuadrícula estaba libre); puntito cuando hay estados sin ver */
 

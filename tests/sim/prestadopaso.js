@@ -121,8 +121,11 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // D9 (inestable en el CI, rev/86a589c: 77 s): la PRIMERA llamada de vuelta a quien acababa de prestar cae de verdad: el nativo la marcó y la soltó sin
   // conectar. Solo entonces vuelve a estar cerca (si no, esa misma llamada acaba conectando y no se prueba nada). Se le llama enseguida, no al minuto
   { const b = ble('A'), rel = b.relay, dev = nat.B.address, sirvio = rel._isReady(dev); radio.block(nat.A, nat.B); await sleep(1500);
-    const t0 = Date.now(); r.d9_pedida = rel._connectAnon(dev, true);
-    const marco = await waitFor(() => b.linkPassMarcado(dev, t0), 15000), solto = marco === null ? null : await waitFor(() => Date.now() - t0 > 15200 && !b.linkPassVivo(dev), 40000);
+    // Desde que A nota el corte: vale la primera llamada de vuelta que marque el nativo, la pida quien la pida. Se pide hasta que marca, porque una petición de
+    // hace menos de 15 s se da por en curso y no se repite (rev/f2452f7: tenía 12,8 s, marco=null) y a veces el nativo ya está marcando por su cuenta (24-12)
+    await waitFor(() => !b.linkPassVivo(dev), 10000); const t0 = Date.now();
+    const marco = await waitFor(() => { if (b.linkPassMarcado(dev, t0)) return true; r.d9_pedida = rel._connectAnon(dev, true); return false; }, 40000), t1 = Date.now();
+    const solto = marco === null ? null : await waitFor(() => Date.now() - t1 > 1000 && !b.linkPassVivo(dev), 40000);
     r.D9_info = { sirvio, marco, solto, cuenta: [...(rel._passFail || new Map())].map(([k, f]) => [k.slice(-4), f.n, !!f.last]) }; ok('D9_cayo_la_primera', sirvio && marco !== null && solto !== null, r.D9_info); radio.unblock(nat.A, nat.B); await sendText(P.A, 'SECRETO-otravez'); }
   r.otra_vez_s = await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'SECRETO-otravez'), 120000); ok('D9_vuelve_enseguida', r.otra_vez_s !== null && r.otra_vez_s < 35, r.otra_vez_s);
   const pk = (n) => { const o = P[{ A: 'C', B: 'D' }[n]].win.vaultLoadContacts().find((c) => c.name === n); return (o && o.publicKey) || ''; };
