@@ -54,7 +54,7 @@ const { importSrc } = require('./srcmod');
   // Quien pide, con su puente de paso abierto
   const pide = async () => {
     const t = nuevo(false); t.sube(D); t.gw._realOffSince = Date.now() - 60000; t.gw.tick();
-    const q = t.ult('q'); t.gw.handle(ig({ op: 'a', from: 'nxbbbbbbbb', pa: 1, u: [R] }), D);
+    const q = t.ult('q'); t.gw.handle(ig({ op: 'a', from: 'nxbbbbbbbb', pa: 1, u: [R] }), D); await sleep(5);
     const o = t.ult('o'); if (o) t.gw.handle(ig({ op: 'k', from: 'nxbbbbbbbb', pa: 1, s: o.p.s, ok: 1 }), D);
     return Object.assign(t, { listoPuente: !!(q && o) && t.gw.bridges.size === 1, vs: Array.from(t.gw.socks.values())[0] });
   };
@@ -85,8 +85,7 @@ const { importSrc } = require('./srcmod');
   // P2
   t = nuevo(false); t.sube(D, OTRO); t.gw._realOffSince = Date.now() - 60000; t.gw.tick();
   ok('P2_pregunta', !!t.ult('q') && t.ult('q').p.pa === 1 && !t.yo().length, t.yo());
-  t.gw.handle(ig({ op: 'a', from: OTRO, u: [R] }), D); ok('P2_abre', !!t.ult('o') && !t.yo().length, t.yo());
-  t.transientDe = t.rel.transient;
+  t.gw.handle(ig({ op: 'a', from: OTRO, u: [R] }), D); await sleep(5); ok('P2_abre', !!t.ult('o') && !t.yo().length, t.yo());
   t = nuevo(true); t.sube(D, OTRO); t.gw.handle(ig({ op: 'q', from: OTRO }), D); ok('P2_contesta', !!t.ult('a') && !t.yo().length, t.yo());
 
   // P4
