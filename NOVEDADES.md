@@ -37,7 +37,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK de junta-c1 (F-105 y D-4; 24-12-2026)
+### APK 3812 (junta-c1, rev/8e7a531: F-105 y D-4; 24-12-2026)
 - Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
 - Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
 
