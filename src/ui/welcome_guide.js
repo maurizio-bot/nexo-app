@@ -61,9 +61,9 @@ function _injectStyles() {
     O + ' .wel-kicker{margin-top:6px;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:rgba(255,255,255,.55);}',
     // escenario y texto
     O + ' .wel-stage{flex:1;display:flex;flex-direction:column;min-height:0;}',
-    O + ' .wel-scene{position:relative;height:clamp(150px,30vh,230px);margin:8px 0 6px;display:flex;align-items:center;justify-content:center;}',
-    O + '.is-larga .wel-scene{height:clamp(110px,17vh,150px);}', O + '.is-larga .wel-nav{display:none;}',
-    O + ' .wel-text{text-align:left;overflow-y:auto;min-height:0;padding-bottom:6px;}',
+    O + ' .wel-scene{position:relative;height:clamp(150px,30vh,230px);min-height:96px;flex:0 1000 auto;margin:8px 0 6px;display:flex;align-items:center;justify-content:center;}',
+    O + ':not(.is-cover) .wel-nav.fuera{display:none;}',
+    O + ' .wel-text{flex:0 1 auto;text-align:left;overflow-y:auto;min-height:0;padding-bottom:6px;}',
     O + ' .wel-title{font-size:28px;font-weight:800;letter-spacing:-.5px;line-height:1.12;margin:4px 0 6px;background:linear-gradient(90deg,#fff 20%,var(--wa,#7dd3fc) 70%,var(--wb,#c4b5fd));-webkit-background-clip:text;background-clip:text;color:transparent;}',
     O + ' .wel-tag{font-size:15.5px;line-height:1.45;color:rgba(255,255,255,.78);margin:0 0 14px;}',
     O + ' .wel-tips{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}',
@@ -391,7 +391,6 @@ export function welcomeGuide(opts) {
     b2.style.backgroundColor = s.c[1];
     overlay.classList.toggle('is-cover', !!s.cover);
     kicker.textContent = s.cover ? '' : (i + 1) + ' / ' + slides.length + ' · ' + s.k;
-    overlay.classList.toggle('is-larga', (s.tips || []).length > 4); // F-147: con cinco consejos el último quedaba cortado
     scene.innerHTML = s.cover ? '' : SCENES[s.sc]();     // texto FIJO de la propia app (i18n), sin datos de nadie → seguro
     title.textContent = s.title || '';
     tag.innerHTML = s.tag || '';
@@ -405,6 +404,7 @@ export function welcomeGuide(opts) {
     primary.textContent = t('welcome_start', '¡Empezar!');
     skip.style.visibility = last ? 'hidden' : '';    // en la última ya no hace falta «Saltar»: el botón grande cierra
     hint.style.visibility = s.cover ? '' : 'hidden';
+    nav.classList.toggle('fuera', !last); // F-147: sin botón, su hueco es para los consejos; y si no caben, se encoge la escena (el último salía cortado)
     nav.style.visibility = last ? '' : 'hidden';     // dueño 29-11: el botón solo en la última («¡Empezar!»)
     stage.classList.remove('enter-next', 'enter-prev');
     if (dir) { void stage.offsetWidth; stage.classList.add(dir > 0 ? 'enter-next' : 'enter-prev'); }
