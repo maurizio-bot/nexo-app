@@ -12,7 +12,7 @@ import { _chatKind, _getCurrentContactId, _normId } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
 import { _sendTextTo } from './send.js';
 import { isMuted } from './chat_mute.js';
-import { sacaTentaculo } from './latigo_tentaculo.js'; import { esNotas } from './notas.js';
+import { sacaTentaculo, TRUENO_MS } from './latigo_tentaculo.js'; import { esNotas } from './notas.js';
 import { haptic } from './haptics.js'; import { _isRecording } from './voice.js';
 import { vaultFindContactByNexoId, vaultLoadContacts, vaultSaveContacts } from '../vault/vault_manager.js';
 
@@ -50,24 +50,28 @@ export function daLatigo(cid) {
 }
 
 function _quieto() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
-// Chasquido: ruido muy corto que cae rápido y un golpe grave detrás. Hecho aquí: sin archivos de sonido
-function _chasquido() {
+// El sonido que eligió el dueño (24-12: aire grave, palmada mojada en 0,40 s y burbujas), tal cual: assets/latigo.wav. Arranca con la animación;
+// si tardó en cargar, entra ya empezado para que la palmada caiga en el golpe.
+var _wav = null;
+function _sonido(desde) {
   var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try {
-    var c = new AC(), n = Math.floor(c.sampleRate * 0.16), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
-    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 6);
-    var s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), o = c.createOscillator(), h = c.createGain();
-    s.buffer = b; f.type = 'highpass'; f.frequency.value = 1800; g.gain.value = 0.5; s.connect(f); f.connect(g); g.connect(c.destination);
-    o.frequency.setValueAtTime(190, c.currentTime); o.frequency.exponentialRampToValueAtTime(55, c.currentTime + 0.14);
-    h.gain.setValueAtTime(0.35, c.currentTime); h.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.18); o.connect(h); h.connect(c.destination);
-    s.start(); o.start(); o.stop(c.currentTime + 0.2);
-    setTimeout(function() { try { c.close(); } catch (e) {} }, 500);
+    var c = new AC(), fin = function() { try { c.close(); } catch (e) {} };
+    if (!_wav) _wav = fetch('assets/latigo.wav').then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); });
+    _wav.then(function(b) { return c.decodeAudioData(b.slice(0)); }).then(function(buf) {
+      var tarde = Math.max(0, (Date.now() - desde) / 1000); if (tarde > 1) { fin(); return; }
+      var s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.onended = fin; s.start(0, tarde);
+    }).catch(function(e) { _wav = null; fin(); console.warn('[LATIGO] sin sonido: ' + (e && e.message)); }); // i18n-ok: registro
   } catch (e) {}
 }
-// Suena y vibra según esté el teléfono (en silencio, nada; en vibración, solo vibra), como el tono de una llamada (calls_ui.js)
-function _suena() {
-  var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
-  var ya = function(m) { if (m === 'silent') return; if (m !== 'vibrate') _chasquido(); haptic('reject'); setTimeout(function() { haptic('reject'); }, 180); };
+// Como esté el teléfono (dueño 24-12): con sonido, suena Y vibra; en vibración, solo vibra; en silencio o No molestar, solo se ve.
+// La vibración va en el golpe (`falta` ms); el sonido, desde el principio.
+function _suena(falta) {
+  var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE, desde = Date.now();
+  var ya = function(m) {
+    if (m === 'silent') return; if (m !== 'vibrate') _sonido(falta ? desde : desde - 380); // sin tentáculo que esperar, directo a la palmada
+    setTimeout(function() { if (_ocupado()) return; haptic('reject'); setTimeout(function() { haptic('reject'); }, 180); }, Math.max(0, falta - (Date.now() - desde)));
+  };
   if (!pl || typeof pl.ringerMode !== 'function') { ya('normal'); return; }
   Promise.resolve(pl.ringerMode()).then(function(r) { ya(r && r.dnd ? 'silent' : (r && r.mode) || 'normal'); }, function() { ya('normal'); });
 }
@@ -80,8 +84,9 @@ function _sacude(cid) {
   var ahora = Date.now();
   if (latigoCallado(cid) || Math.abs(ahora - (_sentido[cid] || 0)) < LAT_RX_MS) return false;
   _sentido[cid] = ahora;
-  var libre = !_ocupado(), golpe = function() { if (libre && !isMuted(cid) && !_ocupado()) _suena(); _mueve(cid); };
-  if (_quieto() || !libre || !sacaTentaculo(golpe)) golpe(); // con menos movimiento, en llamada o grabando: sin tentáculo
+  var libre = !_ocupado(), sale = !_quieto() && libre && sacaTentaculo(function() { _mueve(cid); }); // con menos movimiento, en llamada o grabando: sin tentáculo
+  if (libre && !isMuted(cid)) _suena(sale ? TRUENO_MS : 0);
+  if (!sale) _mueve(cid);
   console.log('[LATIGO] El chat de ' + cid + ' se sacude'); // i18n-ok: registro
   return true;
 }

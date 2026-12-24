@@ -30,7 +30,8 @@ async function boot(name, native) {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
       win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
-      win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; win.__sones = 0; win.AudioContext = class { constructor() { win.__sones++; this.sampleRate = 8000; this.currentTime = 0; } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; } _n() { const p = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }; return { connect() {}, start() {}, stop() {}, gain: p, frequency: p }; } createBufferSource() { return this._n(); } createBiquadFilter() { return this._n(); } createGain() { return this._n(); } createOscillator() { return this._n(); } close() {} };
+      win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; win.__sones = 0; win.AudioContext = class { constructor() { win.__sones++; this.sampleRate = 8000; this.currentTime = 0; } createBuffer(c, n) { return { getChannelData: () => new Float32Array(n) }; } _n() { const p = { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} }; return { connect() {}, start() {}, stop() {}, gain: p, frequency: p }; } createBufferSource() { return this._n(); } createBiquadFilter() { return this._n(); } createGain() { return this._n(); } createOscillator() { return this._n(); } decodeAudioData(b) { win.__wav = b.byteLength; return Promise.resolve({}); } close() {} };
+      win.fetch = (u) => { const f = path.join(buildDir, 'dist', String(u)); return /^assets\//.test(String(u)) && fs.existsSync(f) ? Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new Uint8Array(fs.readFileSync(f)).buffer) }) : Promise.reject(new Error('sin red')); };
        win.HTMLElement.prototype.scrollIntoView = function () {};
       Object.defineProperty(win.document, 'visibilityState', { configurable: true, get: () => vis[name] || 'visible' });
       Object.defineProperty(win.document, 'hidden', { configurable: true, get: () => (vis[name] || 'visible') === 'hidden' });
@@ -80,17 +81,17 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   if (!okB) { r.error = 'no empareja'; fin(false); }
   await openChat(A, idB); typeSend(A, 'hola B'); r.par_s = await waitFor(() => has(B, idA, 'hola B'), 30000);
   await openChat(B, idA); typeSend(B, 'hola A'); await waitFor(() => has(A, idB, 'hola A'), 20000);
-  let modo = 'normal'; const pl = B.win.Capacitor.Plugins.NexoBLE; pl.ringerMode = () => Promise.resolve({ mode: modo, dnd: false });
+  let modo = 'normal', dnd = false; const pl = B.win.Capacitor.Plugins.NexoBLE; pl.ringerMode = () => Promise.resolve({ mode: modo, dnd });
   let vibra = 0; const h0 = pl.haptic; pl.haptic = (a) => { if (a && a.kind === 'reject') vibra++; return h0 ? h0.call(pl, a) : Promise.resolve(); };
   // adelantar el reloj de la app de los dos teléfonos sin esperar de verdad
   const reloj = (ms) => [A, B].forEach((p) => { const D = p.win.Date; const n = D.now.bind(D); D.now = () => n() + ms; });
 
   // ---------- L1 ----------
-  boton(A); // el tentáculo sale en los dos; en quien lo recibe suena al tronar (0,40 s), no al salir, y se quita solo
-  { let v = null; for (let k = 0; k < 1000 && v === null; k++) { if ($(B, '#nx-tentaculo')) v = B.win.__sones; else await sleep(20); } r.L7_suena_antes = v; r.L7_en_quien_lo_da = !!$(A, '#nx-tentaculo'); }
+  boton(A); // el tentáculo sale en los dos; en quien lo recibe el sonido arranca con él (la palmada del archivo cae en 0,40 s), vibra en el golpe, no antes, y se quita solo
+  { let v = null; for (let k = 0; k < 1000 && v === null; k++) { if ($(B, '#nx-tentaculo')) v = vibra; else await sleep(20); } r.L7_vibra_antes = v; r.L7_en_quien_lo_da = !!$(A, '#nx-tentaculo'); }
   r.L1_llega_s = await waitFor(async () => (await cuantos(B, idA)) === 1, 20000);
   await waitFor(() => vibra >= 2, 3000); const m1 = (await msgsOf(B, idA)).find((m) => /"lat":1/.test(m.content));
-  r.L7_truena = B.win.__sones; await sleep(1100); r.L7_se_quita = !$(B, '#nx-tentaculo') && !$(A, '#nx-tentaculo');
+  r.L7_archivo = B.win.__wav === fs.statSync(path.join(buildDir, 'dist/assets/latigo.wav')).size; await sleep(2000); r.L7_se_quita = !$(B, '#nx-tentaculo') && !$(A, '#nx-tentaculo');
   r.L1_viaja = m1 && JSON.parse(m1.content); r.L1 = [sacudidas('B'), B.win.__sones, vibra, sacudidas('A')];
   r.L1_clase = r.L1[0] === 1;
   r.L1_burbuja = Array.from(B.win.document.querySelectorAll('.message .msg-content')).some((e) => e.textContent === '🐙 ¡Latigazo!');
@@ -110,11 +111,14 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   r.L3_sacude = sacudidas('B') - s0; r.L3_ok = r.L3_llegan_s !== null && r.L3_sacude === 1;
 
   // ---------- L4 ----------
-  const manda = async (n) => { const c = await cuantos(B, idA); A.win.bleInterface.sendChatMessage(idB, LAT(n), 'msg' + Date.now() + 'l' + n).catch(() => {}); await waitFor(async () => (await cuantos(B, idA)) > c, 20000); await sleep(400); };
+  const manda = async (n) => { const c = await cuantos(B, idA); A.win.bleInterface.sendChatMessage(idB, LAT(n), 'msg' + Date.now() + 'l' + n).catch(() => {}); await waitFor(async () => (await cuantos(B, idA)) > c, 20000); await sleep(900); };
   const opcion = async () => { click(B.win, $(B, '#chat-contact-info')); await sleep(300); const o = $(B, '.nx-panel .chat-latigo'), t = o ? o.textContent : null; click(B.win, o); await sleep(200); return t; };
   reloj(31000); r.L4_opcion = await opcion(); s0 = sacudidas('B'); let v0 = vibra, n0 = B.win.__sones; await manda('c'); r.L4_callado = [sacudidas('B') - s0, B.win.__sones - n0, vibra - v0].join();
-  r.L4_vuelve = await opcion(); modo = 'silent'; reloj(31000); await manda('s'); r.L4_silencio = [sacudidas('B') - s0, B.win.__sones - n0, vibra - v0].join(); modo = 'normal';
-  r.L4_ok = /sin sacudida/.test(r.L4_opcion || '') && r.L4_callado === '0,0,0' && /volver a sentirlo/.test(r.L4_vuelve || '') && r.L4_silencio === '1,0,0';
+  r.L4_vuelve = await opcion(); modo = 'silent'; reloj(31000); await manda('s'); r.L4_silencio = [sacudidas('B') - s0, B.win.__sones - n0, vibra - v0].join();
+  // dueño 24-12: con sonido, suena y vibra; en vibración, solo vibra; en silencio o No molestar, solo se ve
+  const como = async (m, d, n) => { modo = m; dnd = d; reloj(31000); s0 = sacudidas('B'); v0 = vibra; n0 = B.win.__sones; await manda(n); return [sacudidas('B') - s0, B.win.__sones - n0, vibra - v0].join(); };
+  r.L4_modos = [await como('vibrate', false, 'v'), await como('normal', true, 'd'), await como('normal', false, 'n')];
+  r.L4_ok = /sin sacudida/.test(r.L4_opcion || '') && r.L4_callado === '0,0,0' && /volver a sentirlo/.test(r.L4_vuelve || '') && r.L4_silencio === '1,0,0' && r.L4_modos.join(' ') === '1,0,2 1,0,0 1,1,2';
 
   // ---------- L5 ----------
   await closeChat(B); reloj(31000); setVisible(B, false); await sleep(200); s0 = sacudidas('B'); const a0 = nB.notifLog.length; await manda('x');
@@ -129,7 +133,7 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   const css = fs.readFileSync(path.join(buildDir, 'src/styles/chat_tools.css'), 'utf8'); r.L7_se_va_al_escribir = /#message-input:not\(:placeholder-shown\) ~ #latigo-btn \{ display: none; \}/.test(css);
   const bar = A.win.document.createElement('div'); bar.id = 'reply-bar'; A.win.document.body.appendChild(bar); A.win.dispatchEvent(new A.win.CustomEvent('nexo:barra')); await sleep(50); r.L7_respondiendo = visto(); bar.remove(); A.win.dispatchEvent(new A.win.CustomEvent('nexo:barra')); await sleep(50); r.L7_vuelve = visto();
   await closeChat(A); await openChat(A, idA); r.L7_notas = visto(); await closeChat(A); const gid = A.win.bleInterface.groups.create('G', [idB]).id; A.win.NEXO_openGroupChat(gid); await sleep(500); r.L7_grupo = visto(); await closeChat(A); await openChat(A, idB);
-  r.L7_ok = r.L7_en_barra && r.L7_se_va_al_escribir && !r.L7_respondiendo && r.L7_vuelve && !r.L7_notas && !r.L7_grupo && r.L7_suena_antes === 0 && r.L7_truena === 1 && r.L7_se_quita;
+  r.L7_ok = r.L7_en_barra && r.L7_se_va_al_escribir && !r.L7_respondiendo && r.L7_vuelve && !r.L7_notas && !r.L7_grupo && r.L7_vibra_antes === 0 && r.L7_en_quien_lo_da && r.L7_archivo && r.L7_se_quita;
 
   const { importSrc } = require('./srcmod'); r.L6_faltan = [];
   for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
