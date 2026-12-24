@@ -871,6 +871,7 @@ export default {
   evid_exported: "已保存到 下载/Nexbeat。",
   evid_cmp: "应与应用中显示的一致。",
   prog_t: "定时发送", // D-5: mensajes programados
+  prog_b: "定时",
   prog_1h: "1 小时后",
   prog_hoy: "今天 {h}",
   prog_man: "明天 {h}",

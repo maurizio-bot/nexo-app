@@ -871,6 +871,7 @@ export default {
   evid_exported: "Enregistré dans Téléchargements/Nexbeat.",
   evid_cmp: "Elle doit être identique à celle affichée dans l’application.",
   prog_t: "Programmer le message", // D-5: mensajes programados
+  prog_b: "Programmer",
   prog_1h: "Dans 1 heure",
   prog_hoy: "aujourd'hui à {h}",
   prog_man: "demain à {h}",

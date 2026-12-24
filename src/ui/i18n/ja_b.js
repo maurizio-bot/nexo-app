@@ -871,6 +871,7 @@ export default {
   evid_exported: "ダウンロード/Nexbeat に保存しました。",
   evid_cmp: "アプリに表示されるものと同じはずです。",
   prog_t: "メッセージを予約", // D-5: mensajes programados
+  prog_b: "予約",
   prog_1h: "1時間後",
   prog_hoy: "今日 {h}",
   prog_man: "明日 {h}",

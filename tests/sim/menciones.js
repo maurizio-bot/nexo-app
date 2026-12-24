@@ -102,7 +102,8 @@ const burbuja = (p, marca) => Array.from(p.win.document.querySelectorAll('.messa
   click(A.win, it); await sleep(150);
   const caja = A.win.document.getElementById('message-input');
   r.M1_caja = caja.value; r.M1_cierra = (await lista(A)).length === 0;
-  r.M1_ok = r.M1_en_uno_a_uno === 0 && r.M1_todos.slice().sort().join() === [nomB, nomC].sort().join() && r.M1_filtra.indexOf(nomC) === 0 && r.M1_correo === 0 && r.M1_caja === 'hola @' + nomB + ' ' && r.M1_cierra;
+  escribe(A, caja.value + ','); r.M1_coma = caja.value; escribe(A, r.M1_caja); // el espacio que pone solo sobra delante de un signo
+  r.M1_ok = r.M1_coma === 'hola @' + nomB + ',' && r.M1_en_uno_a_uno === 0 && r.M1_todos.slice().sort().join() === [nomB, nomC].sort().join() && r.M1_filtra.indexOf(nomC) === 0 && r.M1_correo === 0 && r.M1_caja === 'hola @' + nomB + ' ' && r.M1_cierra;
 
   // ---------- M2: viaja con su NEXO ID, resaltado y con ficha ----------
   [B, C].forEach((p) => p.win.NEXO_openGroupChat(gid)); await sleep(600);

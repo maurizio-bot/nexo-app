@@ -871,6 +871,7 @@ export default {
   evid_exported: "Збережено в Завантаження/Nexbeat.",
   evid_cmp: "Має збігатися з тим, що показаний у застосунку.",
   prog_t: "Запланувати повідомлення", // D-5: mensajes programados
+  prog_b: "Пізніше",
   prog_1h: "За 1 годину",
   prog_hoy: "сьогодні о {h}",
   prog_man: "завтра о {h}",

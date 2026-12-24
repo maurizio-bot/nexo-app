@@ -395,14 +395,14 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 .attach-menu {
   background: rgba(24, 25, 34, 0.94) !important; border: 1px solid var(--nx-line) !important;
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
-  display: grid !important; grid-template-columns: repeat(4, 40px); justify-items: center; align-items: center;
+  display: grid !important; grid-template-columns: repeat(4, 60px); justify-items: center; align-items: start;
   gap: 6px !important; padding: 8px !important; width: auto !important; right: auto !important; left: 12px; box-sizing: border-box;
   border-radius: 20px !important; overflow: visible;
 }
 .attach-menu-item { background: none !important; width: 40px !important; height: 40px !important; padding: 0 !important; display: flex; align-items: center; justify-content: center; }
 .attach-menu-item svg { width: 40px !important; height: 40px !important; padding: 10px; box-sizing: border-box; border-radius: 50%; fill: #fff !important;
   background: var(--nx-surface-2); border: 1px solid var(--nx-line); }
-.attach-menu-item[data-type="games"] svg { fill: none !important; stroke: #fff; }
+.attach-menu-item[data-type="poll"] svg, .attach-menu-item[data-type="games"] svg, .attach-menu-item[data-type="programar"] svg { fill: none !important; stroke: #fff; }
 /* la pestañita: asoma por arriba, al centro; chica (no un botón más) */
 .attach-menu-item.attach-more { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); width: 46px !important; height: 16px !important;
   background: rgba(24, 25, 34, 0.94) !important; border: 1px solid var(--nx-line); border-bottom: none; border-radius: 10px 10px 0 0; }

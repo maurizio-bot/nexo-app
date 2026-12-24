@@ -871,6 +871,7 @@ export default {
   evid_exported: "บันทึกใน ดาวน์โหลด/Nexbeat แล้ว",
   evid_cmp: "ต้องตรงกับที่แสดงในแอป",
   prog_t: "ตั้งเวลาส่งข้อความ", // D-5: mensajes programados
+  prog_b: "ตั้งเวลา",
   prog_1h: "ใน 1 ชั่วโมง",
   prog_hoy: "วันนี้ {h}",
   prog_man: "พรุ่งนี้ {h}",

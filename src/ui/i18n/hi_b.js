@@ -871,6 +871,7 @@ export default {
   evid_exported: "डाउनलोड/Nexbeat में सहेजा गया।",
   evid_cmp: "यह ऐप में दिख रही कुंजी जैसी ही होनी चाहिए।",
   prog_t: "मैसेज शेड्यूल करें", // D-5: mensajes programados
+  prog_b: "शेड्यूल",
   prog_1h: "1 घंटे में",
   prog_hoy: "आज {h} बजे",
   prog_man: "कल {h} बजे",

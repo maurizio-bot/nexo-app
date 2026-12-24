@@ -870,6 +870,7 @@ export default {
   evid_exported: "Saved in Downloads/Nexbeat.",
   evid_cmp: "It should match the one shown in the app.",
   prog_t: "Schedule message", // D-5: mensajes programados
+  prog_b: "Schedule",
   prog_1h: "In 1 hour",
   prog_hoy: "today at {h}",
   prog_man: "tomorrow at {h}",

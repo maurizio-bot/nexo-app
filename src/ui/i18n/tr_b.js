@@ -871,6 +871,7 @@ export default {
   evid_exported: "İndirilenler/Nexbeat içine kaydedildi.",
   evid_cmp: "Uygulamada görünenle aynı olmalıdır.",
   prog_t: "Mesajı zamanla", // D-5: mensajes programados
+  prog_b: "Zamanla",
   prog_1h: "1 saat sonra",
   prog_hoy: "bugün {h}",
   prog_man: "yarın {h}",

@@ -237,7 +237,7 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
 /* D-2: notas para ti (notas.js): sin ✓ (no van a nadie) ni lo que necesita a otra persona */
 body.nx-notas .msg-status, body.nx-notas .nx-blk-status, body.nx-notas .nx-grev-eye, body.nx-notas #cam-review-once,
 body.nx-notas .attach-menu-item[data-type="cobro"], body.nx-notas .attach-menu-item[data-type="poll"], body.nx-notas .attach-menu-item[data-type="games"],
-body.nx-notas .attach-menu-item[data-type="latigo"], body.nx-notas .attach-menu-item[data-type="programar"] { display: none !important; }
+body.nx-notas .attach-menu-item[data-type="programar"] { display: none !important; }
 #chat-contact-avatar > svg, .ble-contact-avatar > svg { display: block; }
 /* D-5: mensajes programados (programados_ui.js) */
 #nx-prog-bar { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border-left: 2px solid var(--nx-cyan, #00c8ff); border-radius: 8px; color: var(--nx-text); font-size: 13px; }
