@@ -1,6 +1,7 @@
 // F-112 (Ciudad, F-98, 23-12): con el enlace Bluetooth muerto y sin otro camino, un texto o archivo en trozos probaba el mismo trozo una vez por
 // segundo hasta 120 veces por vuelta. Debe quedar pendiente a los pocos intentos y salir solo al volver el enlace, entero y una sola vez.
-// 2 teléfonos, solo Bluetooth, MTU 185. A manda un texto largo; a medias, B se queda fuera de alcance 60 s; luego vuelve.
+// 2 teléfonos, solo Bluetooth, MTU 185. A manda un texto largo; a medias se apaga su Bluetooth 60 s (sin reconexión en curso el nativo rechaza cada
+// trozo; con solo alejarse lo encola mientras reconecta y no se veía el fallo); luego lo enciende.
 // Uso: node enlacemuerto.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -39,7 +40,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
 
 (async () => {
   const r = { prueba: 'enlacemuerto' };
-  const fin = (ok) => { r.resultado = ok ? 'OK' : 'FALLO'; console.log('ENLACEMUERTO ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_enlacemuerto.txt'), logs.join('\n')); process.exit(ok ? 0 : 1); };
+  const fin = (ok) => { r.resultado = ok ? 'OK' : 'FALLO'; logs.push('ENLACEMUERTO ' + JSON.stringify(r)); console.log('ENLACEMUERTO ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_enlacemuerto.txt'), logs.join('\n')); process.exit(ok ? 0 : 1); };
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', mk()), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', mk());
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
@@ -52,17 +53,18 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await sleep(2000);
   // Trozos de un texto o archivo: los que salen y los que el nativo rechaza
   const bi = A.win.bleInterface, trozo = { ok: 0, no: 0, codigos: {} };
+  let corta = null; // el corte cae DENTRO de una tanda (al salir el 2.º trozo, no por reloj): entre tandas lo resuelve el vencimiento, que ya queda pendiente
   ['_sendMessageNative', '_sendBinaryNative'].forEach((k) => {
     const o = bi[k].bind(bi);
-    bi[k] = (d, s, ...x) => { const p = o(d, s, ...x); if (/"t":"[cf]"/.test(String(s))) p.then(() => { trozo.ok++; }, (e) => { trozo.no++; const c = (e && e.code) || '?'; trozo.codigos[c] = (trozo.codigos[c] || 0) + 1; }); return p; };
+    bi[k] = (d, s, ...x) => { const p = o(d, s, ...x); if (/"t":"[cf]"/.test(String(s))) p.then(() => { trozo.ok++; if (corta && trozo.ok === 2) corta(); }, (e) => { trozo.no++; const c = (e && e.code) || '?'; trozo.codigos[c] = (trozo.codigos[c] || 0) + 1; }); return p; };
   });
   const largo = ('mensaje largo que se queda a medias. '.repeat(1400)).trim();
+  let cortado = false; corta = () => { cortado = true; nA.setBt(false); };
   sendText(A, largo);
-  r.a_medias_s = await waitFor(() => trozo.ok >= 2, 20000);
-  radio.block(nA, nB);
+  r.a_medias_s = await waitFor(() => cortado, 20000);
   await sleep(60000);
   r.salieron = trozo.ok; r.rechazados_60s = trozo.no; r.codigos = trozo.codigos; r.sin_llegar = (await cuantos(largo)) === 0;
-  radio.unblock(nA, nB);
+  nA.setBt(true);
   r.llega_s = await waitFor(async () => (await cuantos(largo)) > 0, 90000);
   await sleep(3000); r.veces = await cuantos(largo);
   r.errores = logs.filter((l) => /TypeError|undefined is not|No se pudo descifrar/.test(l)).slice(0, 3);
