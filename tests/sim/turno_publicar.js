@@ -4,6 +4,9 @@
 // `subir.js revisar` lo toma antes de empujar el rev/* (commit atómico encima de origin/NEXOCHAT: si el push es rechazado, otra avanzó:
 // se vuelve a leer y a decidir) y `subir.js publicar` lo suelta. Así, mientras corre un CI candidato, nadie cambia la app en NEXOCHAT
 // y su verde se publica tal cual. Se libera solo: CI rojo o cancelado, verde sin publicar > 30 min, sin CI a los 15 min, o 150 min.
+// 24-12 (dueño: «se están retrasando mucho… de raíz»; medido 23-12: en 23 h, la mitad del tiempo no había ninguna revisión corriendo): la
+// siguiente ya NO espera parada. Si lleva dentro la que está en CI (o publicándose), sube encima: hasta DOS a la vez. El verde de la segunda vale
+// tras publicar la primera, porque ya la contiene. Si la primera sale roja, su arreglo no espera a la que iba encima.
 // Prueba: tests/sim/turno_publicar.test.js (TURNO en ci.js).
 'use strict';
 const { execSync } = require('child_process');
@@ -16,22 +19,31 @@ const CADUCA_MS = 150 * MIN, SIN_CI_MS = 15 * MIN, VERDE_SIN_PUBLICAR_MS = 30 * 
 function leer(texto) {
   const l = String(texto || '').split('\n').map((x) => x.trim()).find((x) => x && !x.startsWith('#'));
   if (!l) return null;
-  const [rama, rev, hora] = l.split(/\s+/);
+  const [rama, rev, hora, sobre] = l.split(/\s+/);
   const at = Date.parse(hora || '');
-  return rama && rev && at ? { rama, rev, at } : null;
+  return rama && rev && at ? Object.assign({ rama, rev, at }, sobre ? { sobre } : {}) : null;
 }
 
-// run: la ejecución de GitHub Actions del rev/* del turno (o null si aún no hay)
-function decidir(turno, yo, run, now) {
+// run: la ejecución de GitHub Actions del rev/* del turno (o null si aún no hay); runSobre: la de la revisión que lleva debajo (turno.sobre)
+// yo.contiene(rev): ¿mi rama lleva dentro esa revisión?
+function decidir(turno, yo, run, now, runSobre) {
   if (!turno) return { libre: true, motivo: 'sin turno' };
   if (turno.rama === yo.rama) return { libre: true, motivo: 'es mío' };
   const edad = now - turno.at, quien = turno.rama + ' (' + turno.rev + ')';
   if (edad > CADUCA_MS) return { libre: true, motivo: 'caducado: ' + quien + ' lleva ' + Math.round(edad / MIN) + ' min' };
   if (!run) return edad > SIN_CI_MS ? { libre: true, motivo: quien + ' sin CI a los ' + Math.round(edad / MIN) + ' min' } : { libre: false, motivo: 'turno de ' + quien + ': su CI está arrancando' };
-  if (run.status !== 'completed') return { libre: false, motivo: 'turno de ' + quien + ': su CI está en curso' };
+  const abajo = turno.sobre && runSobre && runSobre.status === 'completed' ? runSobre.conclusion : null;
+  if (run.status !== 'completed' && abajo && abajo !== 'success') return { libre: true, motivo: quien + ' va sobre ' + turno.sobre + ', que salió ' + abajo };
+  const encima = !!(yo.contiene && yo.contiene(turno.rev));
+  if (run.status !== 'completed') {
+    if (run.status === 'desconocido') return { libre: false, motivo: 'turno de ' + quien + ': no pude preguntar por su CI' };
+    if (encima && (!turno.sobre || abajo === 'success')) return { libre: true, motivo: 'va encima de ' + quien, sobre: turno.rev };
+    return { libre: false, motivo: 'turno de ' + quien + ': su CI está en curso' + (encima ? ' y ya hay otra debajo (dos a la vez como mucho)' : '; para no esperar, junta ' + turno.rev + ' en tu rama y sube encima') };
+  }
   if (run.conclusion !== 'success') return { libre: true, motivo: quien + ' salió ' + run.conclusion };
   const desde = now - (Date.parse(run.updated_at || '') || turno.at);
   if (desde > VERDE_SIN_PUBLICAR_MS) return { libre: true, motivo: quien + ' verde sin publicar hace ' + Math.round(desde / MIN) + ' min' };
+  if (encima) return { libre: true, motivo: 'lleva dentro ' + quien + ', verde' };
   return { libre: false, motivo: 'turno de ' + quien + ': salió verde y se está publicando' };
 }
 
@@ -59,14 +71,20 @@ function foto(cwd, fetch) {
   return { base, turno: leer(texto) };
 }
 
+// ¿HEAD lleva dentro rev/<sha7>? Ante la duda, no
+function contieneDe(cwd) {
+  return (rev) => { try { git(cwd, 'fetch -q origin ' + rev); git(cwd, 'merge-base --is-ancestor FETCH_HEAD HEAD'); return true; } catch (e) { return false; } };
+}
+
 // o: { cwd, rama, rev, now?, runDe(rev) → run|null, sinFetch? (solo pruebas: decide con la foto que ya tiene) }
 function tomar(o) {
   for (let i = 0; i < 4; i++) {
     const now = o.now || Date.now();
     const f = foto(o.cwd, !(o.sinFetch && i === 0));
-    const d = decidir(f.turno, { rama: o.rama }, f.turno && f.turno.rama !== o.rama ? o.runDe(f.turno.rev) : null, now);
+    const otra = f.turno && f.turno.rama !== o.rama ? f.turno : null;
+    const d = decidir(f.turno, { rama: o.rama, contiene: contieneDe(o.cwd) }, otra ? o.runDe(otra.rev) : null, now, otra && otra.sobre ? o.runDe(otra.sobre) : null);
     if (!d.libre) return { ok: false, motivo: d.motivo };
-    const linea = o.rama + ' ' + o.rev + ' ' + new Date(now).toISOString() + '\n';
+    const linea = o.rama + ' ' + o.rev + ' ' + new Date(now).toISOString() + (d.sobre ? ' ' + d.sobre : '') + '\n';
     if (escribir(o.cwd, f.base, linea, 'Turno de publicar: ' + o.rama + ' ' + o.rev + (f.turno && f.turno.rama !== o.rama ? ' (antes ' + f.turno.rama + ': ' + d.motivo + ')' : '') + ' [skip ci]')) return { ok: true, motivo: d.motivo };
   }
   return { ok: false, motivo: 'no pude escribir el turno en NEXOCHAT (4 intentos)' };
