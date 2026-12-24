@@ -868,6 +868,13 @@ export default {
   evid_export_ask: "The file is saved in Downloads and isn’t encrypted: anyone who opens it can read it. Export?",
   evid_export_fail: "Couldn’t export.",
   evid_exported: "Saved in Downloads/Nexbeat.",
+  lat_t: "Whip", // D-9: látigo
+  lat_txt: "🐙 Whip crack!",
+  lat_uno: "The whip is between two people (open a contact's chat)",
+  lat_min: "That's plenty for now: try again in {n} min",
+  lat_seg: "Wait {n} s before the next one",
+  lat_off: "Whip: no shake or sound",
+  lat_on: "Whip: feel it again",
   evid_cmp: "It should match the one shown in the app.",
   prog_t: "Schedule message", // D-5: mensajes programados
   prog_1h: "In 1 hour",

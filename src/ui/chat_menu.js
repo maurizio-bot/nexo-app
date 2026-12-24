@@ -5,7 +5,7 @@
  * la quiere despejada, 05-11). Hoja con el estilo del menú de un mensaje: «Buscar en el chat», «Mensajes destacados» y «Silenciar
  * notificaciones» / «Activar sonido» (con «Silenciado hasta …» debajo). Pinta también el altavoz tachado de la cabecera.
  */
-import { t } from './i18n.js'; import { esNotas } from './notas.js';
+import { t } from './i18n.js'; import { esNotas } from './notas.js'; import { latigoCallado, ponLatigoCallado } from './latigo.js'; // D-2, D-9
 import { _getCurrentContactId, _normId } from './chat_format.js';
 import { openSheet } from './chat_sheet.js';
 import { isMuted, mutedLabel, muteMenuLabel, openMuteSheet, paintHeaderMute } from './chat_mute.js';
@@ -34,7 +34,7 @@ export function chatOptionItems(cid, name) {
     busca, dest,
     { label: t('dsp_title', 'Mensajes temporales'), sub: disappearOf(cid) ? disappearLabel(disappearOf(cid).ttl) : '', cls: 'chat-disappear', fn: function() { setTimeout(function() { openDisappearSheet(cid, openSheet); }, 0); } }, // 3360
     { label: muteMenuLabel(cid), sub: muted ? mutedLabel(cid) : '', cls: muted ? 'chat-unmute' : 'chat-mute', fn: function() { openMuteSheet(cid); } }
-  ].concat(/^nx[0-9a-z]{8}$/.test(cid) ? [{ label: blockMenuLabel(cid), cls: 'chat-block', danger: true, fn: function() { openBlockSheet(cid, name); } }] : [])); // bloqueo (24-11): solo de un contacto
+  ].concat(/^nx[0-9a-z]{8}$/.test(cid) ? [{ label: latigoCallado(cid) ? t('lat_on', 'Látigo: volver a sentirlo') : t('lat_off', 'Látigo: sin sacudida ni sonido'), cls: 'chat-latigo', fn: function() { ponLatigoCallado(cid, !latigoCallado(cid)); } }, { label: blockMenuLabel(cid), cls: 'chat-block', danger: true, fn: function() { openBlockSheet(cid, name); } }] : [])); // bloqueo (24-11): solo de un contacto
 }
 
 // La hoja de antes (ya no se abre desde la cabecera; queda para quien la llame)
