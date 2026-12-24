@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "Tin nhắn theo cách của bạn",
   welcome_sm_tag: "Cử chỉ nhanh để bắt kịp nhịp trò chuyện.",
   welcome_sm_t1: "<b>Vuốt</b> một tin nhắn để trả lời. <b>Chạm hai lần</b> để thả ❤️.",
-  welcome_sm_t2: "<b>Nhấn giữ</b>: bày tỏ cảm xúc, sửa (15 phút), chuyển tiếp, chọn nhiều, gắn sao, ghim hoặc xóa.",
+  welcome_sm_t2: "<b>Nhấn giữ</b>: bày tỏ cảm xúc, sửa (24 giờ), chuyển tiếp, chọn nhiều, gắn sao, ghim hoặc xóa.",
   welcome_sm_t3: "Khi xem lại ảnh hoặc video, biểu tượng mắt <b>«1»</b> sẽ gửi để chỉ <b>xem một lần</b>.",
   welcome_sm_t4: "Chạm ảnh của họ ở trên cùng: tìm kiếm, gắn sao, <b>tin nhắn tự hủy</b> và tắt tiếng.",
   welcome_sg_title: "Nhóm",
@@ -899,4 +899,6 @@ export default {
   mn_lista: "Nhắc đến ai đó", // D-1: menciones con @ en grupos
   mn_avisar: "Báo cho tôi khi được nhắc đến, kể cả khi nhóm đang tắt tiếng",
   mute_note_grp: "Sẽ không đổ chuông hay báo tin nhắn, trừ khi bạn được nhắc đến. Cuộc gọi vẫn đổ chuông.",
+  bus_msgs: "Tin nhắn",
+  bus_mas: "Còn nữa. Hãy gõ thêm để tìm.",
 };

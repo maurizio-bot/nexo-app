@@ -37,7 +37,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK 3809 (F-162 y F-163, rev/b800d44; 24-12-2026)
+### APK de junta-c1 (F-105 y D-4, rev/8e7a531; 24-12-2026)
+- Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
+- Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
+
+### APK 3809 (F-162 y F-163; 24-12-2026)
 - Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
 
 ### APK 3807 (junta-b10, rev/5e983eb: F-99, F-160 y F-161; 24-12-2026)

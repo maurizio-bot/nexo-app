@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "Pesan Anda, gaya Anda",
   welcome_sm_tag: "Gerakan cepat agar tetap lancar.",
   welcome_sm_t1: "<b>Geser</b> pesan untuk membalas. <b>Ketuk dua kali</b> untuk memberi ❤️.",
-  welcome_sm_t2: "<b>Tekan lama</b>: beri reaksi, edit (15 mnt), teruskan, pilih beberapa, bintangi, sematkan, atau hapus.",
+  welcome_sm_t2: "<b>Tekan lama</b>: beri reaksi, edit (24 jam), teruskan, pilih beberapa, bintangi, sematkan, atau hapus.",
   welcome_sm_t3: "Saat meninjau foto atau video, ikon mata <b>«1»</b> mengirimnya agar dilihat <b>sekali saja</b>.",
   welcome_sm_t4: "Ketuk fotonya di atas: cari, berbintang, <b>pesan sementara</b>, dan bisukan.",
   welcome_sg_title: "Grup",
@@ -899,4 +899,6 @@ export default {
   mn_lista: "Sebut seseorang", // D-1: menciones con @ en grupos
   mn_avisar: "Beri tahu saya jika disebut, meski grup dibisukan",
   mute_note_grp: "Tidak akan berbunyi atau memberi tahu pesannya, kecuali jika Anda disebut. Panggilan tetap berdering.",
+  bus_msgs: "Pesan",
+  bus_mas: "Masih ada lagi. Ketik sedikit lagi untuk menemukannya.",
 };

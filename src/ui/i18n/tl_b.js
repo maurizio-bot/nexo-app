@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "Mga mensahe mo, sa paraan mo",
   welcome_sm_tag: "Mabibilis na gesture para makasabay.",
   welcome_sm_t1: "<b>I-swipe</b> ang mensahe para sumagot. <b>I-double tap</b> para i-❤️.",
-  welcome_sm_t2: "<b>Pindutin nang matagal</b>: mag-react, mag-edit (15 min), mag-forward, pumili ng marami, mag-star, mag-pin o magbura.",
+  welcome_sm_t2: "<b>Pindutin nang matagal</b>: mag-react, mag-edit (24 oras), mag-forward, pumili ng marami, mag-star, mag-pin o magbura.",
   welcome_sm_t3: "Habang tinitingnan ang photo o video, ipapadala ito ng matang <b>«1»</b> para makita <b>isang beses lang</b>.",
   welcome_sm_t4: "I-tap ang photo niya sa itaas: paghahanap, naka-star, <b>naglalahong mensahe</b> at mute.",
   welcome_sg_title: "Mga grupo",
@@ -899,4 +899,6 @@ export default {
   mn_lista: "Banggitin ang isang tao", // D-1: menciones con @ en grupos
   mn_avisar: "Abisuhan ako kapag nabanggit ako, kahit naka-mute ang grupo",
   mute_note_grp: "Hindi ito tutunog o mag-aabiso ng mga mensahe, maliban kung mabanggit ka. Tutunog pa rin ang mga tawag.",
+  bus_msgs: "Mga mensahe",
+  bus_mas: "May iba pa. Mag-type pa nang kaunti para mahanap.",
 };

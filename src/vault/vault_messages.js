@@ -162,7 +162,7 @@ async function _loadIdx(plugin, cid) {
 // Lee del disco índice, bloques y vivo. Devuelve { idx, blocks: [{ f, lv, n, msgs|null }], live: [] | null (no existe), liveRaw }.
 // Lanza si el índice o el vivo no se pudieron LEER, o si el índice no es JSON (chat «no leído», vault_msgs_pend.js). A2 (07-12): un
 // bloque que no se lee o no es JSON queda «opaco» (se conserva tal cual); un vivo que no es JSON vuelve en liveRaw (ver _keepRawLive).
-async function _readDisk(plugin, cid) {
+export async function _readDisk(plugin, cid) {
   var idx = await _loadIdx(plugin, cid);
   var list = idx ? idx.blocks.filter(function(b) { return b && typeof b.f === 'string'; }) : [];
   var reads = list.map(function(b) {
@@ -196,7 +196,7 @@ async function _keepRawLive(plugin, cid, d) {
   d.live = []; d.liveRaw = null; d.rawKept = f;
 }
 // Une lo leído (sin repetidos; gana el vivo, luego el bloque más nuevo) y arma el estado de segmentos
-function _mergeDisk(cid, d) {
+export function _mergeDisk(cid, d) {
   var byId = new Map(), owner = new Map();
   d.blocks.forEach(function(b) { if (b.msgs) { b.n = b.msgs.length; b.msgs.forEach(function(m) { byId.set(m.msgId, m); owner.set(m.msgId, b); }); } });
   (d.live || []).forEach(function(m) { byId.set(m.msgId, m); owner.delete(m.msgId); });

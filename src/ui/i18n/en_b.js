@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "Your messages, your way",
   welcome_sm_tag: "Quick gestures to keep the pace.",
   welcome_sm_t1: "<b>Swipe</b> a message to reply. <b>Double tap</b> to ❤️ it.",
-  welcome_sm_t2: "<b>Press and hold</b>: react, edit (15 min), forward, select several, star, pin or delete.",
+  welcome_sm_t2: "<b>Press and hold</b>: react, edit (24 h), forward, select several, star, pin or delete.",
   welcome_sm_t3: "When reviewing a photo or video, the <b>«1»</b> eye sends it to be seen <b>only once</b>.",
   welcome_sm_t4: "Tap their photo at the top: search, starred, <b>disappearing messages</b> and mute.",
   welcome_sg_title: "Groups",
@@ -898,4 +898,6 @@ export default {
   mn_lista: "Mention someone", // D-1: menciones con @ en grupos
   mn_avisar: "Notify me if I'm mentioned, even if the group is muted",
   mute_note_grp: "Its messages won't ring or notify you unless you're mentioned. Calls still ring.",
+  bus_msgs: "Messages",
+  bus_mas: "There are more. Type a bit more to find it.",
 };

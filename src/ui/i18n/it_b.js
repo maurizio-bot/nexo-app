@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "I tuoi messaggi, a modo tuo",
   welcome_sm_tag: "Gesti rapidi per non perdere il ritmo.",
   welcome_sm_t1: "<b>Scorri</b> un messaggio per rispondere. <b>Due tocchi</b> gli mettono un ❤️.",
-  welcome_sm_t2: "<b>Tienilo premuto</b>: reagire, modificare (15 min), inoltrare, selezionarne vari, mettere in evidenza, fissare o eliminare.",
+  welcome_sm_t2: "<b>Tienilo premuto</b>: reagire, modificare (24 ore), inoltrare, selezionarne vari, mettere in evidenza, fissare o eliminare.",
   welcome_sm_t3: "Rivedendo una foto o un video, l'occhio <b>«1»</b> lo manda da vedere <b>una sola volta</b>.",
   welcome_sm_t4: "Tocca la sua foto in alto: cerca, in evidenza, <b>messaggi temporanei</b> e silenzia.",
   welcome_sg_title: "Gruppi",
@@ -899,4 +899,6 @@ export default {
   mn_lista: "Menziona qualcuno", // D-1: menciones con @ en grupos
   mn_avisar: "Avvisami se mi menzionano, anche se il gruppo è silenziato",
   mute_note_grp: "Non suonerà né avviserà dei suoi messaggi, salvo se ti menzionano. Le chiamate suonano.",
+  bus_msgs: "Messaggi",
+  bus_mas: "Ce ne sono altri. Scrivi qualcosa in più per trovarlo.",
 };

@@ -13,6 +13,7 @@
 import { t } from './i18n.js';
 import { applyHitAreas } from './press.js';
 import { archivedView, setArchivedView } from './contacts_listview.js';
+import { buscaMensajes, sueltaBusca, installBusca } from './buscar_todo.js'; // F-105: también lo escrito en los chats
 
 var BTN_ID = 'nexo-archive-btn', BAR_ID = 'nexo-contacts-search-bar', INPUT_ID = 'nexo-contacts-search-input', CLOSE_ID = 'nexo-contacts-search-close';
 // Con una lista grande (más de BIG_LIST filas al abrir) o un dibujo lento (> SLOW_MS) se espera a que se deje de escribir
@@ -61,6 +62,7 @@ function _apply(raw) {
   _filtering(!!_q);
   if (_timer) { clearTimeout(_timer); _timer = null; }
   if (same) return;
+  buscaMensajes(_q ? _q.q : '');
   if (_lastCost > SLOW_MS || _rowsAtOpen > BIG_LIST) _timer = setTimeout(function() { _timer = null; _render(); }, DEBOUNCE_MS);
   else _render();
 }
@@ -85,8 +87,8 @@ function _buildBar() {
   input.setAttribute('autocorrect', 'off');
   input.setAttribute('autocapitalize', 'off');
   input.setAttribute('spellcheck', 'false');
-  input.placeholder = t('ph_search_name', 'Busca por nombre');
-  input.setAttribute('aria-label', t('contacts_search', 'Buscar contactos'));
+  input.placeholder = t('ph_search_name', 'Busca chats y mensajes');
+  input.setAttribute('aria-label', t('contacts_search', 'Buscar chats y mensajes'));
   field.appendChild(input);
   var close = document.createElement('button');
   close.id = CLOSE_ID;
@@ -140,6 +142,7 @@ export function closeContactSearch(lazy) {
   if (_timer) { clearTimeout(_timer); _timer = null; }
   var had = !!_q;
   _q = null;
+  sueltaBusca();
   _filtering(false);
   var bar = _el(BAR_ID), i = _el(INPUT_ID), b = _el(BTN_ID);
   if (i) { i.value = ''; try { i.blur(); } catch (e) {} }
@@ -151,6 +154,7 @@ export function closeContactSearch(lazy) {
 // La lupa en la cabecera (la llama ble_ui.setupEventListeners con la interfaz de contactos)
 export function installContactSearch(bi) {
   _bi = bi || _bi;
+  if (!window.NEXO_buscaMemoria) installBusca();
   if (!_el('main-header') || _el(BAR_ID)) return;
   var bar = _buildBar();
   var inp = _el(INPUT_ID);

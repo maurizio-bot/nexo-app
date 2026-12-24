@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "내 메시지, 내 방식대로",
   welcome_sm_tag: "빠른 제스처로 대화의 흐름을 이어 가요.",
   welcome_sm_t1: "메시지를 <b>밀면</b> 답장, <b>두 번 탭</b>하면 ❤️.",
-  welcome_sm_t2: "<b>길게 누르면</b>: 반응, 수정(15분), 전달, 여러 개 선택, 별표, 고정, 삭제.",
+  welcome_sm_t2: "<b>길게 누르면</b>: 반응, 수정(24시간), 전달, 여러 개 선택, 별표, 고정, 삭제.",
   welcome_sm_t3: "사진이나 동영상을 확인할 때 <b>«1»</b> 눈 아이콘을 누르면 <b>한 번만</b> 볼 수 있게 보내요.",
   welcome_sm_t4: "위쪽의 상대 사진을 탭하면: 검색, 별표, <b>사라지는 메시지</b>, 알림 끄기.",
   welcome_sg_title: "그룹",
@@ -899,4 +899,6 @@ export default {
   mn_lista: "멘션하기", // D-1: menciones con @ en grupos
   mn_avisar: "그룹 알림이 꺼져 있어도 나를 멘션하면 알림 받기",
   mute_note_grp: "나를 멘션한 경우가 아니면 메시지 소리나 알림이 없어요. 통화는 울려요.",
+  bus_msgs: "메시지",
+  bus_mas: "더 있어요. 조금 더 입력해 찾아보세요.",
 };

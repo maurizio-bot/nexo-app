@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "Mesajlarınız, sizin tarzınız",
   welcome_sm_tag: "Tempoyu korumak için hızlı hareketler.",
   welcome_sm_t1: "Yanıtlamak için mesajı <b>kaydırın</b>. ❤️ için <b>iki kez dokunun</b>.",
-  welcome_sm_t2: "<b>Basılı tutun</b>: tepki verin, düzenleyin (15 dk), iletin, birkaçını seçin, yıldızlayın, sabitleyin veya silin.",
+  welcome_sm_t2: "<b>Basılı tutun</b>: tepki verin, düzenleyin (24 sa), iletin, birkaçını seçin, yıldızlayın, sabitleyin veya silin.",
   welcome_sm_t3: "Bir fotoğraf veya videoyu incelerken <b>«1»</b> gözü onu <b>yalnızca bir kez</b> görülecek şekilde gönderir.",
   welcome_sm_t4: "Üstteki fotoğrafına dokunun: arama, yıldızlılar, <b>süreli mesajlar</b> ve sessize alma.",
   welcome_sg_title: "Gruplar",
@@ -899,4 +899,6 @@ export default {
   mn_lista: "Birinden bahset", // D-1: menciones con @ en grupos
   mn_avisar: "Grup sessizde olsa bile benden bahsedilirse bildir",
   mute_note_grp: "Senden bahsedilmedikçe mesajları ses çıkarmaz ve bildirilmez. Aramalar çalar.",
+  bus_msgs: "Mesajlar",
+  bus_mas: "Daha fazlası var. Bulmak için biraz daha yaz.",
 };

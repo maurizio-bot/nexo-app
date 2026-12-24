@@ -25,6 +25,7 @@ function _escMenu(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fun
 import { blockMenuLabel, openBlockSheet } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { groupInviteRow } from './group_invite_row.js'; // invitación a grupo (24-11)
 import { requestRow, prependReqCards } from './req_cards.js'; // 28-11: solicitudes arriba de la lista
+import { pintaBusca } from './buscar_todo.js'; // F-105
 import { contactSearchQuery, _csMatch, installContactSearch, paintArchiveBox } from './contacts_search.js';
 import { listViewFilter, archivedUnread, attachRowSwipe, isArchived, archiveWithUndo, archivedView } from './contacts_listview.js'; // dueño 01-12: quitar y archivar // 3196: lupa de Contactos
 import { arranquePaso } from './arranque_red.js'; // F-156
@@ -742,6 +743,7 @@ export const BLE_UI_METHODS = {
         list.appendChild(divider);
       }
     }, self);
+    pintaBusca(); // F-105: «Mensajes», debajo de los chats que coinciden
     if (this.elements.panel && this.elements.panel.classList.contains('active')) this.renderPanelLists();
   },
 
