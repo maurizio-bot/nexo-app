@@ -2,6 +2,9 @@
 // teléfonos emparejados por Bluetooth (jsdom), con el chat del otro abierto y su caja de texto de verdad.
 //  1 los dos ven «en línea» · 2 A escribe: B lo ve en ≤ 3 s; al llegar el mensaje se quita · 3 A sale de la app: B ve «última vez»
 //  4 B lo apaga en Ajustes: A deja de ver lo de B, B no ve lo de A, y A escribiendo no le manda nada · 5 al encenderlo, vuelve
+//  2b recién enviado, sigue escribiendo: B lo vuelve a ver en ≤ 3 s · 4b con B apagado, B contesta una sola vez a quien pregunta y A no le
+//  manda más (ni al salir ni al volver) · 8 si el reloj de A se atrasa 2 min, B lo vuelve a ver · 9 lo que llega desordenado no cuenta ·
+//  10 el kx que va por un puente también dice que lo entiende · 11 al eliminar el contacto se olvida su última vez
 //  6 va sellado y no como mensaje: nada de esto se guarda en el chat ni cuenta como no leído · 7 un aviso atrasado no dice «escribiendo» ni «en línea»
 // Contraprueba (NEXOCHAT): FALLO (no hay nada debajo del nombre).
 // Uso: node presenciaviva.js <dir_build>
@@ -79,6 +82,19 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.A_no_lo_ve_de_si = sub(A) !== 'escribiendo…';
   await sendText(A, 'hola');
   r.se_quita_al_llegar = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => /hola/.test(m.content || '')) && sub(B) === 'en línea', 10000);
+  // ---- 2b
+  escribe(A, 'y otra');
+  r.sigue_escribiendo = await waitFor(() => sub(B) === 'escribiendo…', 3000);
+  escribe(A, ''); B.win.NEXO_vivaLlega(idA, { v: 0 }, Date.now()); B.win.NEXO_vivaLlega(idA, { v: 1 }, Date.now());
+  // ---- 9: A escribió y salió; el «salió» llega antes
+  B.win.NEXO_vivaLlega(idA, { v: 0 }, Date.now()); B.win.NEXO_vivaLlega(idA, { e: 1 }, Date.now() - 2000);
+  r.desordenado_no = /^última vez/.test(sub(B));
+  B.win.NEXO_vivaLlega(idA, { v: 1 }, Date.now());
+  // ---- 10
+  { const b = A.win.bleInterface, sel = b._sealObj, rel = b.relay; let kx = null;
+    b._sealObj = (nx, o) => { kx = o; return Promise.resolve(o); }; b.relay = { sendRouted() {} }; b._kxSentAt = {};
+    b._sendKxRouted(idB, false); await waitFor(() => kx, 3000); b._sealObj = sel; b.relay = rel;
+    r.kx_puente_lo_dice = !!kx && kx.pv === 1; }
   // ---- 6
   const deChat = async (p, id) => (await p.win.vaultLoadMessages(id)).filter((m) => /"pv"/.test(m.content || '')).length;
   r.no_se_guarda = (await deChat(A, idB)) === 0 && (await deChat(B, idA)) === 0;
@@ -102,9 +118,23 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.apagado_B_no_ve = sub(B) === '';
   const antes = A.win.NEXO_vivaMandados(); escribe(A, 'otra cosa'); await sleep(2500);
   r.apagado_no_sale = sub(B) === '' && A.win.NEXO_vivaMandados() === antes;
+  // ---- 4b
+  const mB = B.win.NEXO_vivaMandados(), mA = A.win.NEXO_vivaMandados();
+  B.win.NEXO_vivaLlega(idA, { q: 1 }, Date.now()); B.win.NEXO_vivaLlega(idA, { q: 1 }, Date.now()); B.win.NEXO_vivaLlega(idA, { q: 1 }, Date.now());
+  r.no_solo_una_vez = B.win.NEXO_vivaMandados() - mB <= 1;
+  await sleep(500); vista(A, 'hidden'); await sleep(300);
+  r.a_quien_apago_nada = A.win.NEXO_vivaMandados() === mA;
+  vista(A, 'visible'); await sleep(300);
   // ---- 5
   if (box) { box.checked = true; box.dispatchEvent(new B.win.Event('change', { bubbles: true })); }
   r.vuelve_al_encender = await waitFor(() => sub(A) === 'en línea' && sub(B) === 'en línea', 15000);
+  // ---- 8
+  { const d0 = A.win.Date.now; A.win.Date.now = () => d0.call(A.win.Date) - 120000; vista(A, 'hidden'); await sleep(300); vista(A, 'visible'); vista(B, 'hidden'); vista(B, 'visible');
+    r.reloj_atrasado = await waitFor(() => sub(B) === 'en línea', 5000); await abre(B, idA);
+    escribe(A, 'z'); r.reloj_escribe = await waitFor(() => sub(B) === 'escribiendo…', 12000); A.win.Date.now = d0; }
+  // ---- 11
+  B.win.dispatchEvent(new B.win.CustomEvent('nexo:ble:contactRemoved', { detail: { nexoId: idA } }));
+  r.eliminado_se_olvida = await waitFor(() => nB.files.has('nexo_presencia.json') && !nB.files.get('nexo_presencia.json').includes(idA), 5000);
   const malos = Object.keys(r).filter((k) => r[k] === false);
   r.resultado = malos.length ? 'FALLO' : 'OK'; if (malos.length) r.malos = malos;
   console.log('VIVA ' + JSON.stringify(r));
