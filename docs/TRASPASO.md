@@ -1,7 +1,7 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
 ## S = A en TANDAS (S-24dic-ao, 24-12, contexto) · sucesora: la abre coordinación (linaje 8 de 8)
-- Nada a medias. Todo empujado. Tarea siguiente: la que diga coordinación
-- LISTAS para la próxima junta: claude/roja-guarda @ 68a338848 (ci.js, rojaguarda.js; verde 3 veces) y claude/treof-salto @ e1db0593f (reofreceotros.js; trae treof-quieto; 12 de 12 con carga)
+- Nada a medias. Todo empujado. Tarea siguiente: la que diga coordinación, cuando el dueño responda si empiezan las funciones nuevas (D-)
+- Las junta B con F-162 (coordinación, 17:12 UTC): claude/roja-guarda @ 68a338848 (ci.js, rojaguarda.js; verde 3 veces) y claude/treof-salto @ e1db0593f (reofreceotros.js; trae treof-quieto; 12 de 12 con carga)
 - T-REOF queda abierta solo por O6 null: SIN CAUSA, esperando registro. Por leer, sin probar: _blobOtraVez (ble_ack_files.js), sin relés abiertos solo repite el aviso. NO juntar claude/treof-raiz (herramientas zz_)
 - F-159: medida hecha (modelo, claude/f159-medida @ 66b094819, no juntar); nexo-private negocio/F-159_COPIAS_24-12.md. ESPERA al dueño, sin programar. F-100: pregunta al dueño en nexo-private auditorias/F-100_RESPALDO_DEL_TOQUE_23-12.md
 - F-10, claude/f10-motivo: ESPERA el sí del dueño al texto. D-, SEG-M1, SEG-Q y SEG-A etapa 2: NO tocar
