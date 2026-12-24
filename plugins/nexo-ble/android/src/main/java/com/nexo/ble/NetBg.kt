@@ -257,7 +257,7 @@ class NetBg(
     private var gtags: Map<String, NetBgGrp.Tag> = emptyMap() // 07-12: pub de las etiquetas de los sobres de mis grupos → grupo y quién (NetBgGrp)
     private var tagKeys = ArrayList<ByteArray>()
     private var tagSkByPub: Map<String, ByteArray> = emptyMap() // SEG-3 (07-12): la clave de cada etiqueta (AUTH solo con las de ese relé)
-    private var tagDay = ""
+    private var tagDay = ""; private var tagsAyer: Set<String> = emptySet() // F-152
     @Volatile var running = false; private set
     private var thread: Thread? = null
     // 3204: vuelta del bucle en marcha (un bucle viejo, aún atascado conectando tras stop/start, se retira solo: nunca dos decidiendo)
@@ -389,7 +389,7 @@ class NetBg(
             relayUrls.forEach { if (WsClient.urlOk(it) && !relays.containsKey(it)) relays[it] = (old.remove(it) ?: NetBgRele(it)).also { r -> r.lo = false } }
             // fase 1: y los de reserva que la app solo escucha (la misma escucha en los dos), al final de la lista
             lo.forEach { if (WsClient.urlOk(it) && !relays.containsKey(it)) relays[it] = (old.remove(it) ?: NetBgRele(it)).also { r -> r.lo = true } }
-            old.values.forEach { val ws = it.ws; it.ws = null; MedidaRed.cierra(it.url, "fuera"); ws?.close() }
+            old.values.forEach { val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "fuera"); ws?.close() }
             // F-25: los que la app aún no había oído hasta ahí (al que va en vivo aquí no se le vuelve a pedir)
             sb.forEach { (u, t) -> relays[u]?.let { if (t in 1 until this.since && !(running && it.ws?.open == true && it.gapSince < 0)) it.debe(t) } }
             // fase 1: las pausas de la app y las mías, juntas (la más larga manda)
@@ -558,7 +558,7 @@ class NetBg(
         // lo pendiente de los relés soltados se olvida: escucha la app (con su propio orden de datos móviles) y, al volver a segundo plano,
         // se empieza desde lo último que ella vio (si no, se volverían a bajar y confirmar horas de mensajes que ella ya recibió)
         // 3205: …pero antes se le pasan a la app (drainGapsForApp → netBgDrain): lo que quedó solo en ellos se lo pide ella desde ahí
-        synchronized(lock) { lock.notifyAll(); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); ws?.close() } }; MedidaRed.alParar()
+        synchronized(lock) { lock.notifyAll(); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); ws?.close() } }; MedidaRed.alParar()
         log("Internet en segundo plano: parado (la app vuelve a encargarse)")
     }
     fun lastSeen() = since
@@ -566,15 +566,15 @@ class NetBg(
     private fun refreshTags(): Boolean {
         val d0 = day(0)
         if (d0 == tagDay) return false
-        val t = LinkedHashMap<String, Contact>(); val keys = ArrayList<ByteArray>(); val byPub = HashMap<String, ByteArray>()
+        val t = LinkedHashMap<String, Contact>(); val keys = ArrayList<ByteArray>(); val byPub = HashMap<String, ByteArray>(); val ayer = HashSet<String>()
         for (c in contacts) for (o in intArrayOf(0, -1)) {
             val sk = tagKey(c.kraw, me, day(o)); val pub = Secp256k1.hex(Secp256k1.xOnly(sk))
-            t[pub] = c; keys.add(sk); byPub[pub] = sk
+            t[pub] = c; keys.add(sk); byPub[pub] = sk; if (o != 0) ayer.add(pub)
         }
         // 3190: y mi buzón de solicitudes (hoy y ayer), en la misma suscripción y en las claves de identificación (NIP-42), como la app
         val rt = HashSet<String>()
         if (me.isNotEmpty()) for (o in intArrayOf(0, -1)) { val sk = reqKey(me, day(o)); val pub = Secp256k1.hex(Secp256k1.xOnly(sk)); rt.add(pub); keys.add(sk); byPub[pub] = sk }
-        tags = t; reqTags = rt; tagKeys = keys; tagSkByPub = byPub; tagDay = d0
+        tags = t; reqTags = rt; tagKeys = keys; tagSkByPub = byPub; tagDay = d0; tagsAyer = ayer; relays.values.forEach { it.oye(); it.olvidaEtiquetas(t.keys) }
         return true
     }
 
@@ -601,7 +601,7 @@ class NetBg(
                 // tras el cambio de día, o si se le debe lo de cuando no se le oía: se vuelve a pedir (mismo id: reemplaza)
                 // F-33: antes se firma lo que falte (o todo, tras un límite de identificación, cuando pase): lo pedido sin firmar lo cierra el relé
                 if (changed) { r.repide = true; r.deja(since, sincePiso) }
-                val tarda = r.authTarda(now)
+                val tarda = r.authTarda(now); r.oye(now); if (r.ws?.open == true && r.tocaAyer(pubsFor(r.url), tagsAyer)) r.repide = true // F-152
                 if (r.authHasta(now) > 0) continue
                 if (r.repide) { r.repide = false; val n = auth(r); if (r.porLotes) r.repide = true else if (n == 0) subscribe(r) } else if (tarda || (r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
@@ -611,7 +611,7 @@ class NetBg(
             try { if (OutboxRitmo.hayRed(netType) && kickGate.vencido(System.currentTimeMillis(), outbox.size() == 0)) kickYa("disparo pendiente"); pumpOutbox(System.currentTimeMillis()); toques.debidos(System.currentTimeMillis(), outbox::tokensSinAcuse).forEach { wakeToken(it) } } catch (e: Throwable) { } // 3268: la bandeja de salida (F-100: y el toque que no salió)
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
             try { spool?.pendingAcks()?.forEach { (nx, a) -> synchronized(lock) { contacts.firstOrNull { it.nx == nx && !NetBgGrp.solo(it) } }?.let { publishBlockAck(it, a, null) } } } catch (e: Throwable) { }
-            sinSalida(list)
+            sinSalida(list); list.forEach { it.viejaTarda(System.currentTimeMillis()) }
             if (now - lastPing > 60000) { list.forEach { it.ws?.ping() }; lastPing = now; MedidaRed.latido() }
             NetBgPres.tick(now, netType == "wifi") { publishEvent(it, null, true) } // F1 E3: con la app oculta, el aviso de presencia (subllave certificada)
             synchronized(lock) { if (running && g == gen && c0 == cambios) try { lock.wait(5000) } catch (e: InterruptedException) { } }
@@ -631,7 +631,7 @@ class NetBg(
     }
     @Volatile private var cambios = 0
     /** F-86: lo de internet cambió de red sin que cambie la del teléfono (NetDatos): se cierra lo abierto y se abre ya por la nueva. */
-    fun reabre() = synchronized(lock) { cambios++; relays.values.mapNotNull { r -> r.fails = 0; r.retryAt = 0L; r.ws?.also { MedidaRed.cierra(r.url, "red"); r.deja(since, sincePiso); r.ws = null; r.authed = false; r.openedAt = 0L; r.closedAt = 0L } }.also { if (running) lock.notifyAll() } }.forEach { it.corta() }; fun hayRed() = OutboxRitmo.hayRed(netType) // F-100 (NetBgVida): callados = abiertas sin oír nada hace rato; rehace = soltar las que no contestan (se reabren ya)
+    fun reabre(solapa: Boolean = false) = synchronized(lock) { cambios++; relays.values.mapNotNull { r -> r.fails = 0; r.retryAt = 0L; r.ws?.also { MedidaRed.cierra(r.url, "red"); r.deja(since, sincePiso); r.ws = null; r.authed = false; r.openedAt = 0L; r.closedAt = 0L }?.takeUnless { w -> (solapa && running && w.open).also { if (it) r.releva(w) else r.sinVieja() } } }.also { if (running) lock.notifyAll() } }.forEach { it.corta() }; fun hayRed() = OutboxRitmo.hayRed(netType) // F-100 (NetBgVida): callados = abiertas sin oír nada hace rato; rehace = soltar las que no contestan (se reabren ya)
     internal fun callados(ms: Long, t: Long): List<Pair<NetBgRele, WsClient>> = synchronized(lock) { relays.values.mapNotNull { r -> r.ws?.takeIf { it.open && t - it.vida > ms }?.let { Pair(r, it) } } }; internal fun rehace(m: List<Pair<NetBgRele, WsClient>>) { synchronized(lock) { m.forEach { (r, ws) -> if (r.ws === ws) { r.deja(since, sincePiso); r.suelta("rele"); r.retryAt = r.authHasta(System.currentTimeMillis()); log("Relé ${r.url}: abierto pero sin contestar; se abre otra vez") } }; if (running) lock.notifyAll() }; m.forEach { it.second.corta() } }
 
     // 3204: con datos móviles, un relé que no es de los 2 escuchados se suelta: se cierra su conexión (sin contar como caída: ya no es la
@@ -676,7 +676,7 @@ class NetBg(
                 return
             }
             var self: WsClient? = null
-            val ws = WsClient(r.url, { onRelayText(r, it) }, { why ->
+            val ws = WsClient(r.url, { onRelayText(r, it, self != null && r.vieja === self) }, { why ->
                 // 3204: una conexión que ya no es la de este relé (la cerramos nosotros: parar, soltarlo con datos, relé quitado) no es una
                 // caída: ni cuenta fallos ni retrasa el siguiente intento ni va al registro
                 if (self == null || r.ws !== self) return@WsClient
@@ -718,30 +718,27 @@ class NetBg(
     private fun pubsFor(url: String): List<String> = synchronized(lock) {
         val u = repU; val open = relays.values.filter { it.cuenta() }.map { it.url }.toSet()
         val leo = myReads().filter { it in open }
-        val par = { pub: String -> RelayPolicy.escuchaEn(pub, u, leo, repHist, url) }
-        val rfs = contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet()
-        tags.entries.filter { (pub, c) -> !c.rf || par(pub) }.map { it.key } + reqTags + NetBgGrp.escuchar(gtags, rfs, par) // (e) 08-12: grupos también
+        val par = { pub: String -> RelayPolicy.escuchaEn(pub, u, leo, repHist, url) }; val rfs = contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet(); val ahora = System.currentTimeMillis(); val r = relays[url]
+        tags.entries.filter { (pub, c) -> (!c.rf || par(pub)) && !(pub in tagsAyer && r?.sobra(pub, ahora) == true) }.map { it.key } + reqTags + NetBgGrp.escuchar(gtags, rfs, par) // (e) 08-12: grupos también
     }
     @Volatile private var leoKey = ""; private fun urgeDecirlo(dicho: List<String>, leo: List<String>): Boolean = RelayPolicy.urgeDecirlo(dicho, leo, synchronized(lock) { val u = repU; tags.entries.filter { !NetBgGrp.solo(it.value) }.distinctBy { it.value.nx }.map { (pub, c) -> if (c.rf) RelayPolicy.reparto(pub, u) else emptyList() } + contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet().let { rf -> gtags.entries.filter { it.value.from.lowercase() in rf }.distinctBy { it.value.gid + it.value.from }.map { RelayPolicy.reparto(it.key, u) } } }) // F-143: el par donde me publica cada contacto (vacío si no reparte), con la etiqueta de hoy (la primera de cada uno)
     private fun subscribe(r: NetBgRele) {
         val pubs = pubsFor(r.url).filter { r.sePide(it) } // F-85: identificándose poco a poco, solo las aceptadas
         if (pubs.isEmpty()) return
-        // F-25: desde la marca de ESTE relé (lo pendiente se da por recibido con su EOSE)
-        val from = subSince(since, r.gapSince, System.currentTimeMillis())
-        val f = JSONObject().put("kinds", JSONArray(listOf(KIND))).put("#p", JSONArray(pubs)).put("since", from / 1000)
-        if (r.ws?.send(JSONArray(listOf("REQ", SUB, f)).toString()) == true && r.gapSince >= 0) r.gapAsked = true
+        // F-25: desde la marca de ESTE relé (lo pendiente se da por recibido con su EOSE); F-152: lo de ayer, en su filtro (NetBgRele.pide)
+        if (r.ws?.send(r.pide(SUB, KIND, pubs, subSince(since, r.gapSince, System.currentTimeMillis()), synchronized(lock) { tagsAyer })) == true && r.gapSince >= 0) r.gapAsked = true
     }
 
-    private fun onRelayText(r: NetBgRele, text: String) {
+    private fun onRelayText(r: NetBgRele, text: String, vieja: Boolean = false) {
         // Auditoría (ronda 2774): un relé (o un intermediario) no puede tumbar la app con un evento JSON gigantesco o
         // muy anidado; se descarta antes de analizarlo.
         if (SafeJson.reject(text)) return
-        val m = try { JSONArray(text) } catch (e: Exception) { return }
+        val m = try { JSONArray(text) } catch (e: Exception) { return }; if (vieja && m.optString(0) != "EVENT" && !(m.optString(0) == "OK" && m.optBoolean(2))) return // F-88: su reto y su EOSE no son los de la nueva
         when (m.optString(0)) {
             "AUTH" -> { r.nuevoReto(m.optString(1)); r.repide = (auth(r) == 0 && r.authHasta(System.currentTimeMillis()) > 0) || r.porLotes }
             "NOTICE" -> if (NetBgRele.esLimiteAuth(m.optString(1))) authLimite(r, m.optString(1))
             // «auth-required»: se resuscribe tras identificarse
-            "CLOSED" -> if (m.optString(1) == SUB && NetBgRele.esLimiteAuth(m.optString(2))) { r.deja(since, sincePiso); r.repide = true; authLimite(r, m.optString(2)) }
+            "CLOSED" -> if (m.optString(1) == SUB) { r.cerro(); if (NetBgRele.esLimiteAuth(m.optString(2))) { r.deja(since, sincePiso); r.repide = true; authLimite(r, m.optString(2)) } }
             "OK" -> {
                 // Fase 1 (28-11): un «no» de límite, castigo o política pone a ESTE relé en pausa para publicar (como la app; antes se ignoraba)
                 val deAuth = r.esAuth(m.optString(1)); val limA = !m.optBoolean(2) && NetBgRele.esLimiteAuth(m.optString(3)) // F-33: ni cuenta ni frena lo que publico
@@ -755,11 +752,11 @@ class NetBg(
                 }
                 copiaRespuesta(r, m.optString(1), m.optBoolean(2)) // 06-12: 2 copias (un «no» deja sitio a la reserva)
                 if (m.optBoolean(2)) { outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1), r.url) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
-                if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2))) subscribe(r) } else if (!r.authed && m.optBoolean(2)) { r.authed = true; subscribe(r) }
+                if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2))) subscribe(r) } else if (!vieja && !r.authed && m.optBoolean(2)) { r.authed = true; subscribe(r) }
             }
             "EVENT" -> if (m.optString(1) == SUB) onEvent(m.optJSONObject(2) ?: return)
             // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: queda al día
-            "EOSE" -> if (m.optString(1) == SUB) r.eose()
+            "EOSE" -> if (m.optString(1) == SUB) { r.eose(); r.sinVieja() }
         }
     }
 

@@ -206,7 +206,7 @@ object NetBgHome {
         val bg = shared ?: return
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         apunta(ctx, bg) { cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } }
-        bg.reabre()
+        bg.reabre(NetDatosHome.solapa())
     }
     /** F-146: Android bloqueó la red para la app, o la soltó: al soltarla, los relés se reabren ya (setNet) y sale lo pendiente. */
     internal fun redUso(ctx: Context, ms: Long) {
@@ -225,7 +225,7 @@ object NetBgHome {
             if (netCb != null) return
             val cb = object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                    apunta(ctx, bg) { caps }
+                    NetDatosHome.aviso(network, caps); apunta(ctx, bg) { caps } // F-88: primero, ¿sigue por datos?
                     // F6 r1: internet de verdad (validado por Android), no solo «conectado»: lo pendiente sale ya, con la app cerrada
                     if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) bg.outboxKick("internet validado")
                 }

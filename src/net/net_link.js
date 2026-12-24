@@ -166,7 +166,7 @@ export class NetLink {
         pl.addListener('onTorUp', function(ev) { var p = self._peer(_nid(ev && ev.nx)); p.torUp = true; p.torOk = false; self._hello(_nid(ev.nx)); });
         pl.addListener('onTorDown', function(ev) { var p = self._peer(_nid(ev && ev.nx)); if (p.torOk) console.log('[NET] ' + _nid(ev.nx) + ': conexión Tor cerrada'); p.torUp = false; p.torOk = false; });
         pl.addListener('onTorMessage', function(ev) { self._onTorMessage(ev); });
-        pl.addListener('onTorWs', function(ev) { self._onTorWs(ev); }); pl.addListener('onNetDatos', function(ev) { self._onNetDatos(!!(ev && ev.on), ev && ev.type); }); // 13A: relés por Tor; F-86
+        pl.addListener('onTorWs', function(ev) { self._onTorWs(ev); }); pl.addListener('onNetDatos', function(ev) { self._onNetDatos(!!(ev && ev.on), ev && ev.type, !!(ev && ev.sigue), !!(ev && ev.solapa)); }); // 13A: relés por Tor; F-86
       }
     }
     self._timer = setInterval(function() { self.tick(); }, TICK_MS);
@@ -201,12 +201,12 @@ export class NetLink {
   }
 
   async _refreshTags() {
-    var me = this.me(), cs = this._netContacts(true), inTags = new Map(), keys = [], tagSk = new Map(); // SEG-3: etiqueta → su clave (NIP-42 por relé)
+    var me = this.me(), cs = this._porReciente(this._netContacts(true)), inTags = new Map(), keys = [], tagSk = new Map(), ayer = new Set(); // SEG-3: etiqueta → su clave (NIP-42 por relé). F-152: ayer = las de ayer
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
       try {
         var pair = await this._pair(nx, cs[i].publicKey);
-        [0, -1].forEach(function(o) { var t = this._tag(pair, me, _day(o)); inTags.set(t.pub, nx); keys.push(t.sk); tagSk.set(t.pub, t.sk); }, this);
+        [0, -1].forEach(function(o) { var t = this._tag(pair, me, _day(o)); inTags.set(t.pub, nx); keys.push(t.sk); tagSk.set(t.pub, t.sk); if (o) ayer.add(t.pub); }, this);
       } catch (e) {}
     }
     // Alta por ID (ronda 2779): mi propio buzón de solicitudes (hoy y ayer), para recibir solicitudes de contacto de
@@ -216,7 +216,7 @@ export class NetLink {
     if (me && (typeof document === 'undefined' || document.visibilityState !== 'hidden') && this._wantReq !== false) {
       [0, -1].forEach(function(o) { var sk = _reqScalar(me, _day(o)), pb = _reqTagPub(me, _day(o)); reqTags.set(pb, sk); keys.push(sk); tagSk.set(pb, sk); });
     }
-    this.inTags = inTags; this.reqTags = reqTags; this.tagKeys = keys; if (reqTags.size) this._reqMias = new Set(reqTags.keys()); // F-85: con la app oculta no se escuchan, pero siguen siendo de todos los relés
+    this.inTags = inTags; this._ayerPon(ayer); this.reqTags = reqTags; this.tagKeys = keys; if (reqTags.size) this._reqMias = new Set(reqTags.keys()); // F-85: con la app oculta no se escuchan, pero siguen siendo de todos los relés
     var pa = this._presAuthors(cs.filter(function(c) { return !c.miembro; })); // 06-12: los avisos de presencia de mis contactos (por firmante)
     var gt = { map: new Map(), keys: [] }; try { gt = this._grpTagsCalc(); } catch (e) {} // 06-12: las etiquetas de mis grupos (un sobre por mensaje)
     if (gt.keys.length) this.tagKeys = keys.concat(gt.keys);
@@ -235,7 +235,7 @@ export class NetLink {
     if (!self.me()) return;
     try { self.gw.tick(); } catch (e) { console.warn('[GW] ' + (e && e.message)); }
     // 3193: ni Wi-Fi ni cable = datos móviles (escuchar en 2 relés y subir 2 copias); sin la consulta (sin la parte nativa) no se sabe: como siempre
-    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st) self._onNetDatos(st.datos, st.wifi ? 'wifi' : ''); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
+    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st) self._onNetDatos(st.datos, st.wifi ? 'wifi' : '', st.sigue === true, st.solapa === true); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
     var changed = await self._refreshTags();
     if (changed) self._bgConfig(); if (self.online()) avisaPendientes(self.ble); self._salidaTick(); self._medLatido(); self._teTick(); // F-BTSINRED-b, F-85
     if (!self.inTags.size && !self.reqTags.size) { self._closeAll(); return; }
@@ -255,13 +255,13 @@ export class NetLink {
       if (r && r.lo) r.lo = false; // 3355: está en la lista de uso: publica también
       if (offline && r && !r.gw && !r.ws && now - (r.closedAt || 0) < OFFLINE_RETRY_MS) return;
       if (!r || (!r.ws && now >= (r.retryAt || 0))) self._connect(u);
-      else if (changed && r.open) { if (r.challenge) self._auth(u, r, r.challenge); self._subscribe(r, 0, true); }
+      else if ((changed || self._ayerToca(r)) && r.open) { if (r.challenge) self._auth(u, r, r.challenge); self._subscribe(r, 0, true); }
     });
     // 3355: los de reserva que no se usan para publicar, se escuchan igual (solo lectura)
     if (typeof self._listenSpareUrls === 'function') self._listenSpareUrls().forEach(function(u) {
       var r = self.relays.get(u);
       if (!r || (!r.ws && now >= (r.retryAt || 0))) { self._connect(u); r = self.relays.get(u); if (r) r.lo = true; }
-      else { r.lo = true; if (changed && r.open) { if (r.challenge) self._auth(u, r, r.challenge); self._subscribe(r, 0, true); } }
+      else { r.lo = true; if ((changed || self._ayerToca(r)) && r.open) { if (r.challenge) self._auth(u, r, r.challenge); self._subscribe(r, 0, true); } }
     });
     // En línea / desconectado
     self.peers.forEach(function(p, nx) {
@@ -602,7 +602,7 @@ export class NetLink {
     var pl = _plugin();
     if (pl) this._presBgSync().catch(function() {}); // F1 E3 presencia oculta; antes del !me() (r3′): sin identidad la BORRA
     if (!pl || typeof pl.netBgConfig !== 'function' || !this.me()) return;
-    var cs = this._netContacts(true), list = [];
+    var cs = this._porReciente(this._netContacts(true)), list = []; // F-152: en ese orden se identifica también la parte nativa
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
       var blq = isBlocked(nx), gs = this.ble && this.ble.groups; // F-135: de un bloqueado, solo lo del grupo que compartimos (gm, como un miembro que no es contacto); sin grupo, nada
@@ -626,7 +626,7 @@ export class NetLink {
     var gt = []; try { gt = this._bgGrpTags(); } catch (e) {} // 07-12: etiquetas PÚBLICAS de los sobres de mis grupos → grupo y quién (aviso sin la app)
     this._repNote(this.relayUrls()); // SEG-3: lo que leerá mi parte nativa también es una lista que alguien puede tener
     var rh = []; try { rh = this._repHist(); } catch (e) {} // SEG-3 (07-12): la parte nativa escucha repartido como la app (escuchaEn)
-    var sig = list.map(function(c) { return c.nx + c.kraw + (c.lee || []).join(';') + (c.rep ? 'r' : '') + (c.rf ? 'f' : '') + (c.gm ? 'g' : ''); }).join(',') + '|' + this._repU().join(',') + '|' + this.relayUrls().join(',') + '|' + lo.join(',') + '|' + Object.keys(cool).filter(function(u) { return cool[u].hasta > nowS; }).map(function(u) { return u + cool[u].hasta; }).join(',') + '|' + known.map(function(k) { return k.nx + ':' + k.name; }).join(',') + '|' + reqOut.join(',') + '|' + helperList().join(',') + '|' + gt.map(function(x) { return x.p; }).join(',') + '|' + rh.map(function(l) { return l.join(','); }).join(';'); // 3323; 07-12 gt y rh
+    var sig = list.map(function(c) { return c.nx + c.kraw + (c.lee || []).join(';') + (c.rep ? 'r' : '') + (c.rf ? 'f' : '') + (c.gm ? 'g' : ''); }).sort().join(',') + '|' + this._repU().join(',') + '|' + this.relayUrls().join(',') + '|' + lo.join(',') + '|' + Object.keys(cool).filter(function(u) { return cool[u].hasta > nowS; }).map(function(u) { return u + cool[u].hasta; }).join(',') + '|' + known.map(function(k) { return k.nx + ':' + k.name; }).join(',') + '|' + reqOut.join(',') + '|' + helperList().join(',') + '|' + gt.map(function(x) { return x.p; }).join(',') + '|' + rh.map(function(l) { return l.join(','); }).join(';'); // 3323; 07-12 gt y rh
     // Desde justo después de lo último que recogió la app (lo ya visto no vuelve a avisar)
     var since = this.state.lastSeen ? this.state.lastSeen + 1000 : Date.now() - 600000;
     if (sig === this._bgSig && !this._bgSinceDirty) return;

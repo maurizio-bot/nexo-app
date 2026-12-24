@@ -45,6 +45,12 @@ class NetDatosTest {
         override fun avisaBloqueo() = avisa
         override fun motivo() = "ahorro de batería sí"
         override fun uso(ms: Long) { pasos.add(if (d.cortada()) "cortada" else "libre") }
+        // F-88
+        val celular = object : NetDatos.Salida { override fun conecta(s: Socket, host: String, port: Int, ms: Int) { }; override fun abre(u: URL): HttpURLConnection = throw IllegalStateException() }
+        var dbm = -60; var hayCel = true
+        override fun salidaDe(id: String): NetDatos.Salida? = if (hayCel && id.startsWith("c")) celular else null
+        override fun senal() = dbm
+        override fun sigue(datos: Boolean) { pasos.add(if (datos) "sigue" else "igual") }
         fun bloquea() { activa = ""; if (avisa) d.bloqueo(true) }
         fun abre(id: String = "w1") { activa = id; if (avisa) d.bloqueo(false) }
         fun pasa(ms: Long) { val fin = t + ms; while (true) { val x = cola.filter { it.first <= fin }.minByOrNull { it.first } ?: break; cola.remove(x); t = x.first; x.second() }; t = fin }
@@ -97,6 +103,64 @@ class NetDatosTest {
         val m = mesa(); m.d.red("w1", "wifi", false, true); m.d.red("w1", "wifi", false, false); m.d.movil("m1", nada, true)
         m.d.movilFuera("m1"); assertNull(NetDatos.salida()); m.d.movil("m1", nada, true); assertSame(nada, NetDatos.salida(), "vuelve la cobertura")
         m.d.red("c1", "cell", false, true); assertNull(NetDatos.salida()); assertEquals("suelta", m.pasos.last(), "Android ya pasó a datos: se suelta la petición")
+    }
+
+    // ---- F-88: de datos a Wi-Fi solo cuando el Wi-Fi está estable ----
+    private fun entra(m: Tel, valida: Boolean = true) { m.d.red("c1", "cell", false, true); m.d.red("w1", "wifi", false, valida) }
+    @Test fun e1_treintaSegundosEstableYSeCambiaUnaVez() {
+        val m = mesa(); entra(m)
+        assertEquals(listOf("pide", "sigue"), m.pasos.toList(), "nada que reabrir"); assertSame(m.celular, NetDatos.salida()); assertTrue(m.d.estabiliza())
+        m.d.movil("c1", nada, true); assertSame(m.celular, NetDatos.salida(), "es la misma red de datos: no se reabre")
+        m.pasa(29_000); assertFalse("wifi" in m.pasos, "aún no: ${m.pasos}")
+        m.pasa(1_001); assertNull(NetDatos.salida()); assertFalse(m.d.estabiliza())
+        m.pasa(3_600_000); assertEquals(listOf("pide", "sigue", "wifi", "suelta"), m.pasos.toList(), "un solo cambio")
+    }
+    @Test fun e2_seisVecesEnTresMinutosUnSoloCambio() {
+        val m = mesa(); m.d.red("c1", "cell", false, true)
+        repeat(6) { m.d.red("w$it", "wifi", false, true); m.pasa(14_000); m.d.red("c1", "cell", false, true); assertNull(NetDatos.salida()); m.pasa(16_000) }
+        assertEquals(0, m.pasos.count { it == "wifi" || it == "datos" }, "entrar y salir no reabre nada: ${m.pasos}")
+        m.d.red("w9", "wifi", false, true); m.pasa(600_000); assertEquals(1, m.pasos.count { it == "wifi" }); assertEquals(m.pasos.count { it == "pide" }, m.pasos.count { it == "suelta" }, "la radio no se queda pedida")
+    }
+    @Test fun e3_laSenalQueSeMueveEmpiezaDeCero() {
+        val m = mesa(); m.dbm = -63; entra(m); m.pasa(14_000); m.dbm = -74; m.pasa(16_500); assertSame(m.celular, NetDatos.salida(), "se aleja")
+        m.dbm = -78; m.pasa(14_000); assertSame(m.celular, NetDatos.salida(), "la tercera toca a los 45 s, van 44,5")
+        m.pasa(1_000); assertNull(NetDatos.salida(), "tres dentro de 6 dB: -74, -74, -78")
+    }
+    @Test fun e4_flojoPeroEstableSiCambia() { val m = mesa(); m.dbm = -84; entra(m); m.pasa(30_001); assertNull(NetDatos.salida()) }
+    @Test fun e5_sinInternetNoSeCambiaNiSeLee() {
+        val m = mesa(); entra(m, valida = false); m.pasa(3_600_000); assertSame(m.celular, NetDatos.salida()); assertEquals(listOf("pide", "sigue"), m.pasos.toList()); assertTrue(m.cola.isEmpty(), "sin reloj puesto")
+        m.d.red("w1", "wifi", false, true); m.pasa(20_000); m.d.red("w1", "wifi", false, false); m.pasa(60_000); assertSame(m.celular, NetDatos.salida(), "lo perdió a los 20 s")
+        m.d.red("w1", "wifi", false, true); m.pasa(29_000); assertSame(m.celular, NetDatos.salida(), "de cero"); m.pasa(1_001); assertNull(NetDatos.salida())
+    }
+    @Test fun e6_conLaSenalBailandoNoSeQuedaEnDatosSinFin() {
+        val m = mesa(); entra(m); var k = 0
+        while (m.d.estabiliza() && k < 100) { m.dbm = if (k++ % 2 == 0) -50 else -70; m.pasa(NetDatos.LEE_MS) }
+        assertEquals((NetDatos.ESTABLE_TOPE_MS / NetDatos.LEE_MS).toInt(), k); assertEquals(1, m.pasos.count { it == "wifi" })
+    }
+    @Test fun e7_siLosDatosSeVanAlWifiYa() { val m = mesa(); entra(m); m.pasa(5_000); m.d.movilFuera("c1"); assertNull(NetDatos.salida()); assertEquals(listOf("pide", "sigue", "wifi", "suelta"), m.pasos.toList()) }
+    @Test fun e8_conElRelojParadoValenLosAvisosDeAndroid() {
+        val m = mesa(); entra(m); m.cola.clear() // teléfono dormido
+        repeat(2) { m.t += 16_000; m.d.red("w1", "wifi", false, true) }; assertNull(NetDatos.salida())
+    }
+    @Test fun e9_cuandoNoSePuedeSeCambiaComoSiempre() {
+        val m = mesa(); m.hayCel = false; entra(m); assertTrue(m.pasos.isEmpty(), "la red de datos ya no está")
+        val n = mesa(); n.puede = false; entra(n); assertFalse(n.d.estabiliza()); assertNull(NetDatos.salida())
+        val s = mesa(); s.usan = false; entra(s); assertTrue(s.pasos.isEmpty(), "nadie usa internet")
+        val v = mesa(); v.d.red("c1", "cell", false, true); v.d.red("v", "wifi", true, true); assertTrue(v.pasos.isEmpty(), "VPN")
+        TorRoute.always = true; val t = mesa(); entra(t); assertTrue(t.pasos.isEmpty(), "Tor siempre")
+    }
+    @Test fun e11_losDatosSiguenPuestosUnRatoTrasElCambio() {
+        val m = mesa(); entra(m); m.pasa(30_001); assertNull(NetDatos.salida(), "lo nuevo, por el Wi-Fi"); assertTrue(m.d.solapa()); assertEquals("wifi", m.pasos.last(), "aún no se sueltan: ${m.pasos}")
+        m.pasa(NetDatos.SOLAPA_MS - 2); assertTrue(m.d.solapa()); m.pasa(2); assertFalse(m.d.solapa()); assertEquals("suelta", m.pasos.last())
+        // el Wi-Fi se cae en ese rato: se suelta y se vuelve a pedir, sin que el reloj de antes suelte lo nuevo
+        val n = mesa(); entra(n); n.pasa(30_001); n.d.red("w1", "wifi", false, false); assertEquals(listOf("pide", "sigue", "wifi", "suelta", "pide"), n.pasos.toList()); n.pasa(NetDatos.SOLAPA_MS + 1); assertEquals("pide", n.pasos.last()); n.d.red("w1", "wifi", false, true)
+        // teléfono dormido: vale el siguiente aviso de Android
+        val s = mesa(); entra(s); s.pasa(30_001); s.cola.clear(); s.t += 60_000; s.d.red("w1", "wifi", false, true); assertEquals("suelta", s.pasos.last())
+        // si los datos se fueron solos no hay nada que solapar (e7)
+    }
+    @Test fun e10_unWifiQueSePierdeDespuesSigueComoEnF86() {
+        val m = mesa(); entra(m); m.pasa(30_001 + NetDatos.SOLAPA_MS); m.pasos.clear(); m.d.red("w1", "wifi", false, false); assertEquals(listOf("pide"), m.pasos.toList(), "tenía internet y lo perdió: ya")
+        m.d.red("w1", "wifi", false, true)
     }
 
     // Lectura en frío
@@ -211,7 +275,9 @@ class NetDatosTest {
     private fun node(vararg args: String) = Proc(ProcessBuilder(listOf("node", File("netbg_helper.mjs").absolutePath) + args).redirectError(ProcessBuilder.Redirect.INHERIT).start())
     private fun waitFor(ms: Long, ok: () -> Boolean): Boolean { val t0 = System.currentTimeMillis(); while (!ok() && System.currentTimeMillis() - t0 < ms) Thread.sleep(50); return ok() }
 
-    private fun conEscucha(androidDice: Boolean) {
+    /** F-88 (3): al pasar al Wi-Fi, las conexiones nuevas tardan en abrir (aquí, no abren): lo que llega en ese rato entra por las de antes. */
+    @Test fun e12_elRelevoNoDejaDeEscuchar() = conEscucha(true, relevo = true)
+    private fun conEscucha(androidDice: Boolean, relevo: Boolean = false) {
         val relay = node("multi", "2"); val peer = node("peer")
         // el Wi-Fi sin internet: acepta la conexión y no contesta nunca (como un camino que se traga los datos)
         val muertos = List(2) { ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1")) }
@@ -230,7 +296,7 @@ class NetDatosTest {
             val got = CopyOnWriteArrayList<String>(); val logs = CopyOnWriteArrayList<String>()
             val tel = object : Tel() {
                 override fun pide(): Boolean { Thread { Thread.sleep(200); d.movil("m1", movil, true) }.start(); return super.pide() }
-                override fun cambio(datos: Boolean) { super.cambio(datos); bg!!.setNet(if (datos) "cell" else "wifi"); bg!!.reabre() }
+                override fun cambio(datos: Boolean) { super.cambio(datos); bg!!.setNet(if (datos) "cell" else "wifi"); bg!!.reabre(relevo && !datos) }
                 override fun responde(): Boolean { miradas++; return false }
                 override fun fondo(f: () -> Unit) { Thread(f).start() }
                 override fun ahora() = System.currentTimeMillis()
@@ -251,6 +317,11 @@ class NetDatosTest {
             assertEquals(if (androidDice) 0 else 1, tel.miradas, "comprobaciones propias")
             assertEquals(2, porDatos.toSet().size, "los dos relés por la red de datos: $porDatos")
             assertEquals(listOf("pide", "datos"), tel.pasos.toList())
+            if (relevo) {
+                Thread.sleep(1500); tel.d.red("w1", "wifi", false, true); assertNull(NetDatos.salida()); Thread.sleep(300)
+                relay.ask(JSONObject().put("send", JSONObject().put("from", A).put("to", B).put("toPk", pkB).put("ago", 0).put("p", JSONObject().put("type", "chat").put("msgId", "dm2").put("content", "en pleno cambio").toString())).toString(), "PUBLISHED ")
+                assertTrue(waitFor(4000) { "dm2" in got }, "por la conexión de antes: $got\n${logs.joinToString("\n")}"); assertEquals(1, got.count { it == "dm2" }); return
+            }
             // F-85 paso 1: la escucha real deja medidas sus conexiones, y al pararse, por qué se cortaron
             fun med(k: String) = JSONObject(com.nexo.ble.MedidaRed.texto()).getJSONArray(k).let { a -> (0 until a.length()).map { a.getJSONArray(it) } }
             assertTrue(med("k").size >= 2 && med("k").all { it.getString(3) == "nativo" }, "abiertas: ${med("k")}")

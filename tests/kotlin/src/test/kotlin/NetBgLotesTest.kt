@@ -25,4 +25,25 @@ class NetBgLotesTest {
     @Test fun conCadaLimiteMenos() {
         val p = RelayPolicy.Pause("rate", 1, 0L, 100L); assertEquals(listOf(8, 4, 2, 2), listOf(1, 2, 3, 9).map { NetBgRele.lote(p.copy(n = it), 200L) }); assertEquals(0, NetBgRele.lote(null, 0L))
     }
+
+    // F-152: cuándo toca otra vez la etiqueta de ayer en un relé
+    @Test fun loDeAyerUnaVezPorHora() {
+        val dia = 20_000 * 86_400_000L; val h = 3_600_000L
+        assertTrue(NetBgRele.vence(0L, dia + 5 * h), "nunca oída"); assertFalse(NetBgRele.vence(dia + 5 * h - 60_000, dia + 5 * h)); assertTrue(NetBgRele.vence(dia + 4 * h, dia + 5 * h), "hace 1 h")
+        assertTrue(NetBgRele.vence(dia - 60_000, dia + 120_000), "oída solo antes del cambio de día: faltaría lo del final")
+        assertTrue(NetBgRele.vence(dia + 6 * h, dia + 5 * h), "el reloj volvió atrás")
+        val r = NetBgRele("wss://a"); r.conecta(0L); assertFalse(r.sobra("a", dia + 5 * h)); r.pidio(listOf("a")); assertTrue(r.tocaAyer(listOf("a", "b"), setOf("a", "b"))); assertFalse(r.tocaAyer(listOf("a", "c"), setOf("a", "b")))
+        assertNull(r.desdeAyer(listOf("a"), setOf("a")), "la primera vez, con lo demás")
+    }
+
+    // F-152 (lectura en frío): lo que se pidió ANTES de que el relé aceptara la etiqueta, o en una suscripción que cerró, no cuenta como oído
+    @Test fun loPedidoSinIdentificarNoCuentaComoOido() {
+        val ay = setOf("t"); val r = NetBgRele("wss://a"); r.ws = WsClient("wss://a", {}, {})
+        r.conecta(0L); r.ws = WsClient("wss://a", {}, {}); r.pidio(listOf("t")); r.eose(); r.oye(); assertNotNull(r.desdeAyerDeOtra(ay), "sin reto, en vivo: oída")
+        r.conecta(0L); r.nuevoReto("x"); r.pidio(listOf("t")); r.eose(); r.firmada("t", "e", 0L); r.authContesta("e", true)
+        assertNotNull(r.desdeAyer(listOf("t"), ay), "contestó vacío sin decir que faltaba identificarse: se vuelve a pedir desde lo oído")
+        r.pidio(listOf("t")); r.eose(); assertNull(r.desdeAyer(listOf("t"), ay), "ya aceptada al pedirla")
+        r.pidio(listOf("t")); r.cerro(); assertNotNull(r.desdeAyer(listOf("t"), ay), "cerrada"); r.pidio(listOf("t")); r.eose(); assertNull(r.desdeAyer(listOf("t"), ay), "el cierre no deja un EOSE pendiente")
+    }
+    private fun NetBgRele.desdeAyerDeOtra(ay: Set<String>): Pair<List<String>, Long>? { conecta(0L); return desdeAyer(ay.toList(), ay) }
 }

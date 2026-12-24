@@ -2592,7 +2592,7 @@ class NativePhone {
           const alive = p.wifiNet && p.wifiNet === self.wifiNet && p.lanConns && self.lan && p.lanConns.get(self.lan.nx) === self;
           peers.push({ nx, rtt: alive ? (self.opts.lanRtt || 5) : -1, idle: alive ? 0 : now - ((self.lanStale && self.lanStale[nx]) || now) });
         });
-        c.resolve({ supported: true, wifi: !!self.wifiNet, datos: !!self.datos, ...(self.datos ? { noMedida: false } : {}), running: !!self.lan, port: self.lan ? self.lan.port : 0, peers });
+        c.resolve({ supported: true, wifi: !!self.wifiNet, datos: !!self.datos, sigue: !!self.sigue, solapa: !!self.solapa, ...(self.datos ? { noMedida: false } : {}), running: !!self.lan, port: self.lan ? self.lan.port : 0, peers });
       }),
       lanStart: wrap('lanStart', (c, a) => {
         const nx = String(a.nexoId || '').toLowerCase(), token = a.token;
