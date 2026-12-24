@@ -6,13 +6,14 @@
 - DESPUÉS: F-97 + F-94 + F-95 (capturas) → SEG-R 8, 5 y 6. SEG-M2 parte 3, guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
 - B (F54) toca native_mock.js, main.js y ci.js en claude/f132-llamada: sin choque de fondo; junta quien suba después
 - Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. Una prueba nueva corre solo si está en la lista de ci.js. CI_RETRY_MAX=-1 al depurar
-## F = B y C en TANDAS (F53-24dic, 24-12 ~00:55 UTC, tope de contexto) · sucesora: F54-24dic · abre F54-24dic coordinación
-- Última APK publicada: 3750 (F-90 a y b, de A)
-- EN CI: rev/58ae51e = claude/f100-respaldo (F-100 + saludo de Navidad), run 51473906375, corriendo. La publica coordinación; al salir, su bloque de NOVEDADES pasa al historial con su número. Roja: raíz y commit nuevo en esa rama
-- EN MANO (ALTA, dueño): F-132, claude/f132-llamada @ 86075dc (lleva dentro f100-respaldo). Lo hecho y lo que FALTA (a, b, c, d) al final de su fila de la cola: grep '^| F-132 ' docs/COLA_F.md | tail -c 2600. Capturas a coordinación antes de publicar
-- LUEGO: F-124, claude/f124-prestado @ 2b15838: NO se sube hasta cerrar 7 puntos con su roja (nexo-private auditorias/F-124_internet_prestado_de_paso_24-12.md). F-112, claude/f112-insiste @ 38bf1c5: roja escrita (enlacemuerto.js), falta correrla; arreglo en chat_stream.js _sendFailed. F-113 (avisar a A), F-5
-- EN ESPERA: claude/f130-buscar @ d4864d9fa, sin aviso de coordinación (caminata-7) no se sube
-- A (S-24dic-x) toca ahora native_mock.js, ci.js, main.js y NOVEDADES (claude/f90c): avisarle antes de tocarlos en F-132
-- zona.js: una a la vez en toda la máquina; --cambio con Kotlin ~13 min, en segundo plano. Contenedor nuevo: npm ci en la raíz y en tests/sim; ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. Kotlin suelto: gradle --offline -q en tests/kotlin (test --tests X) y luego en tests/kotlin-android (compileKotlin), nunca a la vez
-- La cola se empuja en dos órdenes: primero commit y git fetch, luego push (si no, el gancho lo niega)
-- Coordinación (session_011rdCWXNfNnmCzEfKCNEEkD): solo si hay bloqueo, decisión, captura o relevo
+## F = B y C en TANDAS (F55-24dic, 24-12 02:42 UTC, tope de contexto) · sucesora: F56-24dic
+- Última APK publicada: 3755 (F-137, de A)
+- EN MANO (ALTA, dueño): F-132, claude/f132-llamada (punta de la rama), ya con NEXOCHAT y la 3755 al historial. `--cambio` verde en 132e2f32c, ANTES de juntar F-137: repetirlo. ESPERA el visto bueno de coordinación a las capturas (nexo-private diagnosticos/capturas/F-132_*_24-12.png); con él, `subir.js revisar` y el run a coordinación. Sin probar en teléfono: bloqueado y desde otra app
+- F-133 programada, claude/f133-vuelve @ d05b057: ClientSetupTest roja → verde, y compila lo de Android. Falta: NOVEDADES (5 idiomas), merge, `--cambio` y subir (puede ir con F-132). La causa es por lectura: el registro real encaja, no lo prueba; comprobar en teléfono
+- F-124, claude/f124-prestado @ 2b15838: 7 puntos abiertos, cada uno con su roja; el diseño para cerrarlos está al final de nexo-private auditorias/F-124_internet_prestado_de_paso_24-12.md. Nada programado de eso
+- F-136: hace falta de verdad; una línea, en archivos de la rama viva de A (claude/junta-f90c-f91): cuando entre
+- LUEGO: F-112, claude/f112-insiste @ 38bf1c5 (roja escrita), F-113 (avisar a A), F-5. claude/f130-buscar no se sube
+- Caben DOS revisiones a la vez si la segunda lleva dentro la primera (turno_publicar.js). No juntar más de 3 tareas
+- zona.js: una a la vez en toda la máquina, y no editar mientras corre (para lo otro, git worktree). Contenedor nuevo: npm ci en la raíz y en tests/sim; ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. Maven contesta 429 a ratos: repetir. Una prueba nueva solo corre si está en ci.js
+- La cola se empuja en dos órdenes: commit y git fetch, luego `git -C <ruta escrita entera> push`
+- Coordinación (session_011rdCWXNfNnmCzEfKCNEEkD): solo si hay bloqueo, decisión, captura, subida o relevo
