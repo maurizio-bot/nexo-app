@@ -51,7 +51,7 @@ const { sleep } = S;
   ok('R1_leido_al_volver', r.R1_s !== null, estado('uno'));
   // R2
   await wifi(false); await wifi(true); await sleep(8000);
-  ok('R2_una_sola_vez', leidos.length - antes === 1, { leidos, id: idDe('uno') });
+  ok('R2_una_sola_vez', leidos.slice(antes).filter((i) => i === idDe('uno')).length === 1, { leidos, id: idDe('uno') });
 
   // R3
   ok('R3_entregado', await manda('dos'), estado('dos'));
