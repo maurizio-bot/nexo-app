@@ -55,12 +55,17 @@ const newMac = () => { macN++; return ['5E', (macN >> 16 & 255), (macN >> 8 & 25
   });
   const win = dom.window;
   for (let i = 0; i < 150 && !(win.NEXO && win.NEXO.initialized && win.bleInterface); i++) await sleep(100);
-  await sleep(4000);
+  await sleep(process.env.MULTI_ANTES ? Number(process.env.MULTI_ANTES) : 4000); // F-123: MULTI_ANTES=0 = la app aún sin preparar (máquina cargada)
   const bi = win.bleInterface;
   // el código de ahora de un contacto (para U3), con la misma función de la app
   const K = contacts[17];
   let kTok = null;
-  try { await bi._ridBook.refresh(contacts, true); bi._ridBook.map.forEach((nx, t) => { if (!kTok && nx === K.nexoId) kTok = t; }); } catch (e) {}
+  // F-123: se pedía una sola vez a los 4 s: sin la libreta creada (o a medio llenar) no había código, no se mandaba al contacto y U3 caía. Se espera a tenerlo
+  for (let i = 0; i < 300 && !kTok; i++) {
+    if (i) await sleep(200);
+    try { await bi._ridBook.refresh(contacts, true); bi._ridBook.map.forEach((nx, t) => { if (!kTok && nx === K.nexoId) kTok = t; }); } catch (e) {}
+  }
+  r.U3_hay_codigo = !!kTok;
   // Array.join de la página: cuántos elementos se unen (listas ≥ 50: la firma de la libreta)
   let unidos = 0, contar = false;
   const ojoin = win.Array.prototype.join;
