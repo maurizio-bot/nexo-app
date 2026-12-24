@@ -7,6 +7,10 @@
 //  P5  un largo que dice ser de un CONTACTO con otra clave queda retenido, como siempre: no entra en el grupo;
 //  P6  el largo que espera, si llega repetido, no recibe ✓✓ antes de comprobarse.
 //  P7  alguien con otra clave dice ser él y, antes de leerse la lista, lo agrego de verdad: lo del otro queda retenido (corto y aviso 1 a 1).
+// F-84c (lo menor de esa lectura):
+//  P8  lo de P7, ya retenido, no se vuelve a atender en cada arranque: pasa a lo retenido y deja de esperar;
+//  P9  si al arrancar no se pueden leer los contactos, lo que un contacto dejó en espera no se borra: entra al poder leerlos;
+//  P10 otro ocupó antes el id del vídeo: el HD llega al vídeo de su autor, no al del otro ni se descarta.
 // Uso: node miembropuerta.js [dir_build]
 'use strict';
 const fs = require('fs');
@@ -165,6 +169,12 @@ const online = (p) => p.win.bleInterface.net.online();
   hd(idB); r.P3_del_autor_s = await waitFor(esHd, 5000);
   r.P3_ok = !r.P3_de_otro && r.P3_del_autor_s !== null;
 
+  // P10
+  const v10 = nid('p10'), vid10 = (de, id) => Object.assign({}, deB, { msgId: id, id, senderNexoId: de }), hd10 = async (id) => (((await A.win.vaultLoadMessages(gid)).find((m) => m.msgId === id) || {}).attachmentMeta || {}).hd === true;
+  await A.win.vaultSaveMessages(gid, (await A.win.vaultLoadMessages(gid)).concat([vid10(idC, v10), vid10(idB, v10 + '.' + idB)]));
+  A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:fileComplete', { detail: { fileId: v10 + '_hd', data: 'QkJCQg==', meta: { senderNexoId: idB, fr: idB, hdFor: v10, type: 'video', mime: 'video/webm' } } }));
+  r.P10_s = await waitFor(() => hd10(v10 + '.' + idB), 5000); r.P10_otro = await hd10(v10); r.P10_ok = r.P10_s !== null && !r.P10_otro;
+
   // P4 a P6: A arranca sin poder leer la lista; solo Bluetooth
   await abre(C, gid); await abre(B, gid); corta(B); corta(C);
   A.native.failLoads = /^nexo_groups/; corta(A); await otroArranque();
@@ -206,8 +216,26 @@ const online = (p) => p.win.bleInterface.net.online();
   r.P7_retenidos = (A.win.bleInterface._held || []).filter((h) => h.id === x7 || h.id === a7).length; r.P7_entran = entra7.filter((x) => x === x7 || x === a7).length;
   r.P7_ok = r.P7_agregado && r.P7_sin_lista && r.P7_lee_s !== null && r.P7_retenidos === 2 && !r.P7_entran && !(await enG('siete falso'));
 
+  // P8
+  const late = (de, id) => { try { return JSON.parse(A.win.localStorage.getItem('nexo_groups_late') || '[]').some((k) => k.indexOf(de) >= 0 && k.indexOf(id) >= 0); } catch (e) { return false; } };
+  const leida = () => waitFor(() => A.win.bleInterface.groups.loaded === true, 30000);
+  r.P8_esperaba = late(idC, x7); await otroArranque(); await leida();
+  r.P8_deja_s = await waitFor(() => !late(idC, x7), 8000); await otroArranque(); await leida();
+  r.P8_sigue_retenido_s = await waitFor(() => (A.win.bleInterface._held || []).some((h) => h.id === x7), 15000);
+  r.P8_ok = r.P8_esperaba && r.P8_deja_s !== null && r.P8_sigue_retenido_s !== null && !(await enG('siete falso'));
+
+  // P9
+  const c9 = A.win.vaultLoadContacts(); c9.find((c) => String(c.nexoId || '').toLowerCase() === idB).publicKey = falsa; A.win.vaultSaveContacts(c9); await sleep(800);
+  A.native.failLoads = /^nexo_groups/; await otroArranque();
+  const x9 = nid('p9'); llega(idB, x9, sobre('nueve', x9.slice(0, -suf.length)), falsa);
+  r.P9_espera_s = await waitFor(() => late(idB, x9), 5000);
+  A.native.failLoads = /^nexo_vault_contacts/; await otroArranque(); await leida(); await sleep(5000);
+  r.P9_sin_contactos = !A.win.vaultLoadContacts().length; r.P9_no_se_borra = late(idB, x9) || await enG('nueve');
+  A.native.failLoads = null; await otroArranque(); r.P9_entra_s = await waitFor(() => enG('nueve'), 20000);
+  r.P9_ok = r.P9_espera_s !== null && r.P9_sin_contactos && r.P9_no_se_borra && r.P9_entra_s !== null;
+
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.grupo && r.tarjetas && r.borrados && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_ok && r.P5_ok && r.P6_ok && r.P7_ok && !r.errores.length;
+  const ok = r.grupo && r.tarjetas && r.borrados && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_ok && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok && r.P10_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('MIEMBROPUERTA ' + JSON.stringify(r));
   logs.push('RESULTADO ' + JSON.stringify(r));
