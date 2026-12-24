@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ab, 24-12, tope de contexto) · sucesora: S-24dic-ac
+## S = A en TANDAS (S-24dic-ab, 24-12, tope de contexto) · sucesora: S-24dic-ac (session_011rdCWVNUv3diWodzrDtmVF)
 - Última APK publicada: 3767 (SEG-R 8 + 6)
 - EN CI: rev/31bb8c4 = claude/segr10-grupo (SEG-R 10), run 51523493713, encima de rev/e276f41 (F-132 + F-94 + F-95 + icono, de coordinación, run 51521723478). La publica coordinación, después de e276f41. B (F-112) va detrás. Roja: raíz y commit nuevo en claude/segr10-grupo. Su bloque de NOVEDADES pasa al historial con su número en la siguiente
 - F-94 + F-95 van en rev/e276f41, de coordinación. Al publicarse: A copia web/i.html a gh-pages. Mau (23-12 23:30 MX): subir lo listo, sin esperar horas exactas y sin detenerse
