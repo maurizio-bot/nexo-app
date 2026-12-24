@@ -251,6 +251,9 @@ body.nx-notas .attach-menu-item[data-type="programar"] { display: none !importan
 .nx-prog-txt { margin: 4px 0 8px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; max-height: 5.4em; overflow: hidden; }
 .nx-prog-acc { display: flex; flex-wrap: wrap; gap: 8px; }
 .nx-chat-sheet .prog-fecha { display: block; width: calc(100% - 28px); margin: 6px 14px 10px; box-sizing: border-box; color-scheme: dark; }
+/* D-9: el botón del látigo, dentro de la barra de escribir, mientras no haya nada escrito */
+#latigo-btn { flex: 0 0 44px; width: 44px; height: 44px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: #a78bfa; cursor: pointer; }
+#latigo-btn[hidden], #message-input:not(:placeholder-shown) ~ #latigo-btn { display: none; }
 /* D-9: látigo (latigo.js): la conversación se sacude una vez */
 @keyframes nx-latigo { 0%, 100% { transform: none; } 12% { transform: translateX(-14px) rotate(-1.2deg); } 26% { transform: translateX(12px) rotate(1deg); } 42% { transform: translateX(-9px) rotate(-.7deg); } 58% { transform: translateX(6px) rotate(.4deg); } 76% { transform: translateX(-3px); } }
 #messages-container.nx-latigo { animation: nx-latigo .8s cubic-bezier(.3, .6, .4, 1) 1; }

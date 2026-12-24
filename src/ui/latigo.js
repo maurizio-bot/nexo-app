@@ -12,6 +12,7 @@ import { _chatKind, _getCurrentContactId, _normId } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
 import { _sendTextTo } from './send.js';
 import { isMuted } from './chat_mute.js';
+import { sacaTentaculo } from './latigo_tentaculo.js'; import { esNotas } from './notas.js';
 import { haptic } from './haptics.js'; import { _isRecording } from './voice.js';
 import { vaultFindContactByNexoId, vaultLoadContacts, vaultSaveContacts } from '../vault/vault_manager.js';
 
@@ -43,7 +44,7 @@ export function daLatigo(cid) {
     return null;
   }
   _dados[cid].push(ahora);
-  haptic('confirm');
+  haptic('confirm'); if (!_quieto() && !_ocupado()) sacaTentaculo(null); // el suyo también sale, sin sonar ni sacudir
   var txt = t('lat_txt', '🐙 ¡Latigazo!');
   return _sendTextTo(cid, JSON.stringify({ type: 'nexo_txt', t: txt, lat: 1 }), txt);
 }
@@ -79,14 +80,17 @@ function _sacude(cid) {
   var ahora = Date.now();
   if (latigoCallado(cid) || Math.abs(ahora - (_sentido[cid] || 0)) < LAT_RX_MS) return false;
   _sentido[cid] = ahora;
-  if (!isMuted(cid) && !_ocupado()) _suena();
+  var libre = !_ocupado(), golpe = function() { if (libre && !isMuted(cid) && !_ocupado()) _suena(); _mueve(cid); };
+  if (_quieto() || !libre || !sacaTentaculo(golpe)) golpe(); // con menos movimiento, en llamada o grabando: sin tentáculo
+  console.log('[LATIGO] El chat de ' + cid + ' se sacude'); // i18n-ok: registro
+  return true;
+}
+function _mueve(cid) {
   var mc = document.getElementById('messages-container');
-  if (mc && !_quieto()) {
+  if (mc && !_quieto() && _aLaVista(cid)) {
     mc.classList.remove('nx-latigo'); void mc.offsetWidth; mc.classList.add('nx-latigo');
     setTimeout(function() { mc.classList.remove('nx-latigo'); }, 900);
   }
-  console.log('[LATIGO] El chat de ' + cid + ' se sacude'); // i18n-ok: registro
-  return true;
 }
 function _aLaVista(cid) { return _normId(_getCurrentContactId()) === cid && document.visibilityState !== 'hidden'; }
 
@@ -103,8 +107,22 @@ function _alAbrir() {
   delete _espera[cid];
   if (Date.now() - at < LAT_AL_ABRIR_MS) setTimeout(function() { if (_aLaVista(cid)) _sacude(cid); }, 350);
 }
+// El botón (dueño 24-12 21:07 UTC): dentro de la barra de escribir, junto al micrófono. Se va al escribir algo (CSS, con la caja vacía o no) y no
+// sale en grupos, notas, ni respondiendo, editando o grabando. Los topes son los de daLatigo: un toque de más no manda otro.
+export function pintaBotonLatigo() {
+  var b = document.getElementById('latigo-btn'); if (!b) return;
+  var cid = _normId(_getCurrentContactId()), vb = document.getElementById('voice-bar');
+  b.hidden = !NX_RE.test(cid) || esNotas(cid) || !vaultFindContactByNexoId(cid) || !!document.querySelector('#reply-bar, #edit-bar') || _isRecording || !!(vb && vb.style.display !== 'none');
+}
 export function installLatigo() {
   if (window.__nexoLatigo) return; window.__nexoLatigo = true;
+  var b = document.getElementById('latigo-btn');
+  if (b) {
+    b.addEventListener('mousedown', function(e) { e.preventDefault(); }); // el teclado no se cierra
+    b.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); daLatigo(_getCurrentContactId()); });
+    ['nexo:ble:openChat', 'nexo:ble:closeChat', 'nexo:barra', 'nexo:ble:contactAdded', 'nexo:ble:contactRemoved'].forEach(function(n) { window.addEventListener(n, function() { setTimeout(pintaBotonLatigo, 0); }); });
+    pintaBotonLatigo();
+  }
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(_alAbrir, 0); });
   document.addEventListener('visibilitychange', _alAbrir);
 }

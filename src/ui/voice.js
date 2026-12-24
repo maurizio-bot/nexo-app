@@ -117,6 +117,7 @@ function _showVoiceBar(show) {
   var bar = _voiceBar();
   bar.style.display = show ? 'flex' : 'none';
   if (show) _renderVoiceTime();
+  try { window.dispatchEvent(new CustomEvent('nexo:barra')); } catch (e) {} // la barra de escribir cambió (latigo.js)
 }
 
 function _renderVoiceTime() {

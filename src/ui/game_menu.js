@@ -68,7 +68,7 @@ export function openGamePicker(cid) {
   // D-14: cuatro botones con su símbolo (los tres juegos y la clasificación)
   var rank = document.createElement('button'); rank.type = 'button'; rank.className = 'game-pick-item game-rank-open';
   var rem = document.createElement('span'); rem.className = 'game-pick-emoji'; rem.textContent = '🏆';
-  var rnm = document.createElement('span'); rnm.className = 'game-pick-name'; rnm.textContent = t('game_ranking', '🏆 Ranking').replace(/^🏆\s*/, '');
+  var rnm = document.createElement('span'); rnm.className = 'game-pick-name'; rnm.textContent = t('game_ranking', '🏆 Clasificación').replace(/^🏆\s*/, '');
   rank.appendChild(rem); rank.appendChild(rnm);
   rank.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _close(); _openLeaderboard(); });
   list.appendChild(rank);
@@ -121,7 +121,7 @@ function _openLeaderboard() {
   var ov = document.createElement('div'); ov.id = 'game-rank-overlay'; ov.className = 'ttt-overlay game-rank-overlay';
   var panel = document.createElement('div'); panel.className = 'ttt-panel game-rank-panel';
   var head = document.createElement('div'); head.className = 'ttt-head';
-  var title = document.createElement('div'); title.className = 'ttt-title'; title.textContent = t('game_ranking_title', '🏆 Ranking');
+  var title = document.createElement('div'); title.className = 'ttt-title'; title.textContent = t('game_ranking_title', '🏆 Clasificación');
   head.appendChild(title);
   var listEl = document.createElement('div'); listEl.className = 'game-rank-list';
   var games = _catalog().map(function(g) { return { v: g.id, label: g.emoji + ' ' + g.name }; });
