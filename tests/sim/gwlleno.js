@@ -114,7 +114,7 @@ async function findMsg(p, from, b64, own) {
   // Lo que B1 contesta a A
   let noes = 0, deAntes = false, pierde = false, perdidas = 0, alCaber = null; const g1 = gwDe(B1), tx = g1._tx.bind(g1);
   g1._tx = (dev, p) => { if (p && typeof p.d === 'string' && p.d.indexOf('tope de archivos del puente') > 0) noes++; if (deAntes && p && p.f === 0) p.f = 1; if (alCaber && p && p.op === 'a' && p.f === 1) { const f = alCaber; alCaber = null; f(); } if (pierde && p && p.op === 'a' && p.f === 1) { perdidas++; pierde = false; return; } return tx(dev, p); };
-  const llena = () => { while (g1._blobSpend(idA, 50000, null)); }, vacia = () => g1.blobBytes.forEach((b) => { b.h0 -= 3600001; });
+  const llena = () => { while (g1._blobSpend(idA, 50000, null)); }, vacia = () => { g1.blobBytes.forEach((b) => { b.h0 -= 3600001; }); Object.values((nB1.recip.topes || {}).q || {}).forEach((x) => { x[0] -= 3600001; }); }; // en la app y en la cuenta guardada (F-184)
   // La bandeja vuelve a pasar varias veces, y además el reintento de cada pocos segundos tiene tiempo de sobra
   const insiste = async () => { for (let i = 0; i < 5; i++) { A.win.bleInterface._netOnline(); await sleep(2500); } };
   let pasadas = 0; const bi = A.win.bleInterface, nol = bi._netOnline.bind(bi); bi._netOnline = (...a) => { pasadas++; return nol(...a); };

@@ -748,7 +748,7 @@ export class GwLink {
 
   _srvAsk(from, dev, conAlgo) {
     var why = this._canShare(), corte = this._srvBlip(why, Date.now());
-    this.pre.pregunta(from);
+    this.pre.pregunta(from); this.pre.tope(this, from, dev, 0);
     if (conAlgo && why === 'sin internet' && !corte) this.pre.falla(); // F-150
     // 3050: quien me preguntó y le dije «no» se entera en cuanto tenga internet (antes no volvía a preguntar en 2 min)
     if (why !== 'ok') { this.askedBy.set(from, { dev: dev, at: Date.now() }); if (this.askedBy.size > 50) this.askedBy.delete(this.askedBy.keys().next().value); }
@@ -807,6 +807,7 @@ export class GwLink {
     s.wd = p.wd === 1 && !s.paso;
     this.sess.set(key, s);
     this.stats.sessions++;
+    this.pre.tope(this, from, dev, 0); // F-184: lo que ya se le prestó hoy con la app cerrada
     ws.onopen = function() { s.open = true; s.rxAt = Date.now(); console.log('[GW] Presto internet a ' + from + ' (relé ' + _host(url) + ')'); self._tx(dev, { op: 'k', s: sid, ok: 1, f: self.pre.dice(self, s) }); self.pre.pideComprobante(self, from, dev); }; // f al abrir (la oferta pudo ser de antes)
     ws.onmessage = function(ev) {
       var d = ev && ev.data;
@@ -892,7 +893,7 @@ export class GwLink {
     var bs = keys.map(function(k) {
       var b = self.blobBytes.get(k);
       if (!b) { b = { h0: now, h: 0, day: day, d: 0 }; if (!mira) self.blobBytes.set(k, b); }
-      if (now - b.h0 >= 3600000) { b.h0 = now; b.h = 0; }
+      if (now - b.h0 >= 3600000 || now < b.h0) { b.h0 = now; b.h = 0; } // (o el reloj iba adelantado)
       if (b.day !== day) { b.day = day; b.d = 0; }
       return b;
     });
@@ -907,6 +908,7 @@ export class GwLink {
     }
     bs.forEach(function(b) { b.h += n; b.d += n; });
     this._dayCount(this.totals, 'blob', n, Infinity);
+    this.pre.tope(this, from, dev, n); // F-184
     if (this.blobBytes.size > 400) this.blobBytes.delete(this.blobBytes.keys().next().value);
     return true;
   }

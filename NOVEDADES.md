@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Internet prestado: si al teléfono que presta ya no le cabe un archivo, el tuyo deja de insistir y lo manda solo cuando vuelve a caber o aparece otro que pueda.
+- Lo que tu teléfono presta en archivos al día se cuenta una sola vez, con la app abierta o cerrada.
+</es-419>
+<it-IT>
+- Internet in prestito: se al telefono che presta non ci sta più un file, il tuo smette di insistere e lo invia da solo quando c’è di nuovo posto o se ne trova un altro.
+- I file che il tuo telefono presta al giorno si contano una volta sola, con l’app aperta o chiusa.
+</it-IT>
+<en-US>
+- Borrowed internet: if the lending phone has no room left for a file, yours stops insisting and sends it by itself when there’s room again or another phone can help.
+- The files your phone lends per day are counted only once, with the app open or closed.
+</en-US>
+<pt-BR>
+- Internet emprestada: se no celular que empresta não cabe mais um arquivo, o seu para de insistir e o envia sozinho quando couber de novo ou surgir outro que possa.
+- Os arquivos que seu celular empresta por dia são contados uma só vez, com o app aberto ou fechado.
+</pt-BR>
+<fr-FR>
+- Internet prêté : si le téléphone qui prête n’a plus de place pour un fichier, le tien cesse d’insister et l’envoie tout seul dès qu’il y a de la place ou qu’un autre peut aider.
+- Les fichiers que ton téléphone prête par jour ne sont comptés qu’une fois, appli ouverte ou fermée.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3865 (F-180 y F-183; 25-12-2026)
+
+<es-419>
 - Si una foto llegó pero no se pudo guardar, se vuelve a pedir sola al reencontrarse, sin esperar a otra vez.
 - Dos teléfonos ya no se piden una y otra vez un aviso interno que ya habían recibido.
 - Menos resúmenes técnicos automáticos cuando solo se cortó tu internet un momento.
@@ -38,9 +64,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Deux téléphones ne se redemandent plus sans cesse un avis interne déjà reçu.
 - Moins de résumés techniques automatiques quand seul ton internet a coupé un instant.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3862 (F-150, F-178, F-126 y SEG-A; 25-12-2026)
 
