@@ -91,7 +91,8 @@ const enGrupo = async (p, gid, t) => (await msgsOf(p, gid)).some((m) => !m.delet
   const bi = B.win.bleInterface, k = logs.length;
   const llama = nA._connectClient; let abre = false; // el que llama es B (papel c); A llama cuando B ya escribió
   nA._connectClient = function (...a) { if (!abre) return; return llama.apply(this, a); };
-  radio.unblock(nA, nB);
+  radio.unblock(nA, nB); await sleep(500);
+  if (!nB.clients.has('aaaaaaaaaa01')) nB._connectClient(nA); // quién llama lo decide el NEXO ID (al azar): aquí siempre B (rojo suelto de rev/5f51b2e)
   r.hueco_s = await waitFor(() => logs.slice(k).some((l) => /\[B\].*no probó ser de ese contacto/.test(l)), 60000);
   await sleep(1500); typeSend(B, '[T1] en el hueco'); abre = true;
   r.T1_barra_s = await waitFor(() => !!barra(B), 40000);
