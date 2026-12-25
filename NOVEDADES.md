@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- El resumen técnico de una llamada dice cuántos trozos de voz se mandaron, cuántos llegaron y cuántos faltan: así se sabe si se perdió voz.
+</es-419>
+<it-IT>
+- Il riepilogo tecnico di una chiamata dice quanti pezzi di voce sono stati inviati, quanti sono arrivati e quanti mancano: così si sa se si è persa voce.
+</it-IT>
+<en-US>
+- The technical summary of a call says how many pieces of voice were sent, how many arrived and how many are missing, so you can tell if any voice was lost.
+</en-US>
+<pt-BR>
+- O resumo técnico de uma chamada diz quantos trechos de voz foram enviados, quantos chegaram e quantos faltam: assim dá para saber se houve perda de voz.
+</pt-BR>
+<fr-FR>
+- Le résumé technique d’un appel dit combien de morceaux de voix sont partis, combien sont arrivés et combien manquent : on sait ainsi si de la voix s’est perdue.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3858 (F-103, F-92 y F-176; 25-12-2026)
+
+<es-419>
 - «2 estados nuevos» encima de tus chats: tócalo y entra la pantalla de Estados.
 - «Ver opciones» bajo el nombre del chat, hasta que lo toques una vez.
 - Con el teléfono apagado hasta 3 días, las solicitudes de contacto de esos días ya llegan al volver.
@@ -48,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Une demande sans réponse expire après 3 jours : renvoyez-la d’un geste.
 - Le résumé technique ne dit plus combien de messages, photos ou discussions vous avez.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3855 (F-96, F-10 y T-LENTA2; 25-12-2026)
 
