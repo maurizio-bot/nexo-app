@@ -146,6 +146,24 @@ caso('D7c (30-11, resumeciego) sin clave de pareja no se corta por repetido: mi 
   [['lpAck', MB, '00000003', 'ok', true, 6100], { [B]: ['state', 'link', 'links'] }],
   [['sync', [up(MB, B)], [], 6200], { [B]: ['state', 'link', 'links'] }],
 ]);
+caso('D7d (F-189) él me llamó por DOS direcciones y las dos probaron ser suyas, pero no corta ninguna (versión vieja): a los 30 s decido yo y se queda una', YO, [0.5], [
+  [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+  [['sync', [], [up(MB, B)], 1100], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 1200], { [B]: ['state', 'link', 'links'] }],
+  [['sync', [], [up(MB, B), up(MB2, B)], 2000], {}],
+  [['lpAck', MB2, '00000002', 'ok', true, 2100], { [B]: ['state', 'link', 'links'] }],
+  [['heard', MB, B, 30000], {}], [['heard', MB2, B, 30000], {}],
+  [['tick', 32000], { [B]: ['state', 'link', 'links'] }],
+  [['tick', 32100], { [B]: ['state', 'link', 'links'] }],
+  [['sync', [], [up(MB2, B)], 32200], { [B]: ['state', 'link', 'links'] }],
+]);
+caso('D7e (F-189) los dos papeles por la MISMA dirección son una sola conexión: no hay nada repetido que cortar', YO, [0.5], [
+  [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+  [['sync', [up(MB, B)], [up(MB, B)], 1100], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 1200], { [B]: ['state', 'link', 'links'] }],
+  [['heard', MB, B, 40000], {}],
+  [['tick', 40100], { [B]: ['state', 'link', 'links'] }],
+]);
 caso('D7b (S15) una conexión de paso que resulta ser de un contacto ya enlazado por otra dirección (que abrió ÉL): la app la suelta por su dirección y se corta esa, no el enlace bueno', MAYOR, [0.5], [
   [['setWants', 'app', [want(B, 1), want('a:' + MB2, 0)], 1000, 0], {}],
   [['sync', [], [up(MB, B)], 1100], {}],

@@ -610,7 +610,8 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
                 stWasReady.add(nx)
             }
             stLastReady[nx] = now
-            if (ls.size >= 2) { if (nx !in stDupSince) stDupSince[nx] = now } else dupEnd(nx, now)
+            // F-189: los dos papeles por la misma dirección son UNA conexión; antes contaban como repetido
+            if (ls.map { it.mac }.distinct().size >= 2) { if (nx !in stDupSince) stDupSince[nx] = now } else dupEnd(nx, now)
         }
         for (nx in stWasReady.toList()) if (nx !in ready) { stWasReady.remove(nx); stLastReady[nx] = now; dupEnd(nx, now) }
     }

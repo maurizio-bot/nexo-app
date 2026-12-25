@@ -35,6 +35,7 @@ object LinkConf {
     const val T_CEDE_HOLD_MS = 20_000L  // paso 3: quien cedió el paso no lo reintenta sin prisa en este rato (3284)
     const val T_REDIAL_MS = 2_000L      // paso 3: tras una caída, el primer reintento sale con un azar de hasta 2 s (un vagón que se corta a la vez no vuelve a llamar a la vez)
     const val T_TRIM_MS = 6_000L        // paso 3: repaso del tope, solo con los enlaces casi llenos
+    const val T_DUP_CUT_MS = 30_000L    // F-189: dos conexiones probadas del mismo contacto y nadie corta: tras este rato se queda una
     const val T_BACK_MS = 20_000L       // paso 3: «volvió» = se le ve otra vez tras este rato sin verle: si lo que fallaba era la conexión (lejos), se le llama ya
     const val T_DIAL_START_MS = 2_000L  // paso 3: una llamada mandada que no aparece en las tablas en este rato no arrancó: fallo de conexión
     const val T_WANT_TTL_MS = 600_000L  // paso 3: deseos de una app que dejó de llamar

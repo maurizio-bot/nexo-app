@@ -186,6 +186,14 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             // me llama por otra dirección y yo le cortaba esa llamada una y otra vez (tormenta sin fin). Se dejan los dos hasta que
             // lleguen las claves: entonces se vuelve a preguntar firmado y se queda uno.
             if (keep != null && keep.proven) for (m in macs.sorted()) if (m != keep.mac) cut(m, "repetido")
+            // F-189 (diag. 24-12: un enlace repetido 22 min): si la regla no elige (él abrió las dos y su versión no corta), a los T_DUP_CUT se
+            // queda una. Solo entre las que PROBARON ser suyas: así no vuelve la tormenta de arriba. Contado desde que hay dos.
+            val pr = ls.filter { it.ok && it.proven && vivo(it) }; val prm = pr.map { it.mac }.distinct()
+            if (prm.size > 1 && !(keep != null && keep.proven)) {
+                val desde = prm.map { m -> pr.filter { it.mac == m }.minOf { it.okAt } }.sorted()[1]
+                if (now - desde >= LinkConf.T_DUP_CUT_MS) { val k = mejor(pr)!!; for (m in prm.sorted()) if (m != k.mac) cut(m, "repetido") }
+                else wakeAt(desde + LinkConf.T_DUP_CUT_MS)
+            }
         }
         // 3. el tope: los enlaces por dirección (los dos papeles de una dirección son una sola conexión)
         fun capList(): List<LinkCap.Link> {

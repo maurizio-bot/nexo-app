@@ -12,7 +12,7 @@ const Cap = require('./link_cap.js');
 
 const CONF = {
   T_CONNECT_MS: 12000, T_SETUP_MS: 6000, T_HOLD_MS: 20000, T_YIELD_MS: 3000, T_YIELD_JITTER_MS: 1000, YIELD_CALM_X: 3, T_WANT_TTL_MS: 600000,
-  T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_BACK_MS: 20000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000,
+  T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_BACK_MS: 20000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000, T_DUP_CUT_MS: 30000,
 };
 const PENDIENTE = 3, CHAT = 2;
 const normNx = (nx) => String(nx || '').trim().toLowerCase();
@@ -142,6 +142,13 @@ class LinkDial {
       if (!keep && ls.every((l) => l.role === 'c')) keep = mejor(ls.filter((l) => l.ok));
       // solo se corta «por repetido» si el que se queda PROBÓ ser el contacto; sin clave suya se dejan los dos hasta que lleguen las claves (30-11, ver LinkDial.kt)
       if (keep && keep.proven) for (const m of macs.sort()) if (m !== keep.mac) cut(m, 'repetido');
+      // F-189: la regla no elige y el otro no corta: a los T_DUP_CUT se queda una de las que probaron ser suyas (ver LinkDial.kt)
+      const pr = ls.filter((l) => l.ok && l.proven && vivo(l)), prm = [...new Set(pr.map((l) => l.mac))];
+      if (prm.length > 1 && !(keep && keep.proven)) {
+        const desde = prm.map((m) => Math.min(...pr.filter((l) => l.mac === m).map((l) => l.okAt))).sort((a, b) => a - b)[1];
+        if (now - desde >= CONF.T_DUP_CUT_MS) { const k = mejor(pr); for (const m of prm.sort()) if (m !== k.mac) cut(m, 'repetido'); }
+        else this._wakeAt(desde + CONF.T_DUP_CUT_MS);
+      }
     }
     // 3. el tope: los enlaces por dirección (los dos papeles de una dirección son una sola conexión)
     const capList = () => {
