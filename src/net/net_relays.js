@@ -941,7 +941,7 @@ export const netRelays = {
     var self = this, ws = r.ws; if (!ws) return;
     var on = self._tagsOn(r), now = Date.now(), lim = self._authNoHasta(r); // SEG-3: solo las claves de las etiquetas que escucho en ESTE relé
     if (r.authWs !== ws) { r.authWs = ws; r.authP = new Set(); r.authCh = null; self._authSuelta(r); if (r.loteMas) { r.loteMas = false; r.loteAt = 0; } }
-    if (r.authCh !== challenge) { r.authCh = challenge; r.authIn = new Set(); r.authOk = new Set(); r.authNo = new Set(); r.subOk = null; r.unaN = 0; } // authP: firmadas aquí (el relé ya las vio); authIn: sin un «no»; authOk: aceptadas
+    if (r.authCh !== challenge) { r.authCh = challenge; r.authIn = new Set(); r.authOk = new Set(); r.authNo = new Set(); r.subOk = null; r.unaN = 0; r.authed = false; } // authP: firmadas aquí (el relé ya las vio); authIn: sin un «no»; authOk: aceptadas
     // SEG-3: si en ESTA conexión ya firmé con claves que ahora no le tocan (antes del reparto), conexión nueva: el relé no suma las de antes
     var sobran = Array.from(r.authP).some(function(p) { return on.p.indexOf(p) < 0 && !(self._reqMias && self._reqMias.has(p)); }); // F-85: mi buzón de solicitudes no sobra
     if (sobran || lim) {
