@@ -1,4 +1,4 @@
-import { _isFenixTx, _normId, _normMac, _isLanDevice, _isNetDevice } from './ble_ack_shared.js';
+import { _notaCamb, _isFenixTx, _normId, _normMac, _isLanDevice, _isNetDevice } from './ble_ack_shared.js';
 // ===== 02-12 (diag. vivo 23:38 y S24 00:27: casi todo texto por Bluetooth con 3 reintentos; btcopias.js) =====
 // La espera del acuse era fija (1 s, 1 s, 1,5 s…). Por un enlace lento (MTU 23: el texto cifrado sale en ~110 escrituras y el acuse
 // vuelve en ~20) el acuse tarda de verdad varios segundos: cada espera vencía antes, se mandaba otra copia entera y el enlace se llenaba
@@ -47,6 +47,27 @@ export const ackBt = {
     console.log('[BleAckSystem] ' + mid + ': el Bluetooth no confirma (sin acuse en ' + entry.retries + ' intentos) y ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet') + ' está listo con ' + nx + ': sigue por ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet')); // i18n-ok: registro
     this.sendChunkedMessage(best, entry.content, { to: nx }, mid, undefined, true).then(entry.resolve, entry.reject);
     return true;
+  },
+  // F-187: se cortó el último enlace Bluetooth con `nx`: los textos que salieron por él y esperan su acuse van YA por internet o el Wi-Fi si
+  // están listos (mismo id: el que lo reciba dos veces lo descarta), sin gastar los reintentos por el enlace caído. Sin otro camino no se
+  // toca nada. No van ni lo crudo (su acuse exige el mismo enlace) ni lo que lleva un puente (dst).
+  _btCaido(mac, nx) {
+    var self = this, nd = _normMac(mac), van = [];
+    if (!nd || !this.ble || typeof this.ble._rutaElegir !== 'function') return 0;
+    this.pendingAcks.forEach(function(e) { if (e && !e.raw && !e.dst && self._btIsBt(e.deviceId) && (_normMac(e.deviceId) === nd || _normId(self._resolveNexoId(e.deviceId) || '') === nx)) van.push(e); }); // también lo de otra dirección suya, caída antes
+    if (!van.length) return 0;
+    var next = this.ble._rutaElegir(nx, 'text').id;
+    if (!next || this._btIsBt(next)) return 0;
+    van.forEach(function(e) {
+      e.vuelta = (e.vuelta || 0) + 1; // lo que aún conteste el envío por el enlace caído ya no arma otro reintento (_doSend)
+      if (e.rescue && self._btMoveIfBetter(e)) return;
+      clearTimeout(e.timer);
+      _notaCamb(self, { ej: 'relink', id: e.msgId, de: e.deviceId, a: next, causa: 'bt_caido', tipo: 'texto' });
+      e.deviceId = next;
+      self._doSend(e);
+    });
+    console.log('[BleAckSystem] Bluetooth cortado con ' + nx + ': ' + van.length + ' texto(s) sin acuse siguen por ' + (_isLanDevice(next) ? 'el Wi-Fi' : 'internet')); // i18n-ok: registro
+    return van.length;
   },
   // M10c (chat_stream_path._btWholeRescue): ¿este texto cabe ENTERO en BT_WHOLE_MAX_WRITES escrituras de ese enlace? (el nativo lo rearma
   // solo, lo guarda y confirma aunque la app duerma). Ni puentes, ni reenvíos, ni paquetes con tipo, ni respaldo Fénix.

@@ -667,9 +667,10 @@ export class BleAckSystem {
     var maxR = typeof entry.maxRetries === 'number' ? entry.maxRetries : self.maxRetries;
     var sendP = entry.raw ? self.ble._sendRawNative(entry.deviceId, entry.content)
       : self.ble._sendMessageNative(entry.deviceId, entry.content, entry.msgId, undefined, entry.dst);
-    var tOut = Date.now();
+    var tOut = Date.now(), vuelta = entry.vuelta; // F-187
     sendP
       .then(function(r) {
+        if (entry.vuelta !== vuelta) return; // F-187: ya sale por otro camino (_btCaido)
         if (!entry.outMs) entry.outMs = Date.now() - tOut;
         if (!entry.firstOut) entry.firstOut = Date.now();
         // 02-12 (diag. vivo 23:38 y S24 00:27: casi todo texto por Bluetooth con 3 reintentos, «entregado en 4,5–5,7 s»): el nativo dice
@@ -693,6 +694,7 @@ export class BleAckSystem {
         entry.timer = setTimeout(function() { self._onAckTimeout(entry.msgId); }, delay);
       })
       .catch(function(err) {
+        if (entry.vuelta !== vuelta) return; // F-187
         // Medición de caminos (dueño 13-11, 3050): el Wi-Fi se cayó justo al mandar (el texto se resolvió por el Wi-Fi un
         // instante antes de que se supiera del corte, y el traspaso de lo «en vuelo» ya había pasado): se reintentaba 5 veces
         // por el Wi-Fi caído (~8 s) y después quedaba ⏳ otros ~12 s (20 s en total). Ahora va ya por el camino listo.
@@ -729,7 +731,7 @@ export class BleAckSystem {
         if (entry.retries < maxR) {
           entry.retries++;
           console.warn('[BleAckSystem] Envio nativo fallo msgId=' + entry.msgId + ', reintento ' + entry.retries + '/' + maxR + ' DIAG ' + (err && err.code) + ' ' + (err && err.message) + ' dev=' + entry.deviceId);
-          setTimeout(function() { self._doSend(entry); }, delay);
+          setTimeout(function() { if (entry.vuelta === vuelta) self._doSend(entry); }, delay);
         } else {
           self.pendingAcks.delete(entry.msgId);
           entry.reject(err);
