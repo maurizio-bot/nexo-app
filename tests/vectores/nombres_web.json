@@ -14,7 +14,7 @@
  "tabla": [
   {
    "t": "fijos",
-   "re": "^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|leidos|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|name_fix|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|presencia|prof_sent|programados|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|vault_contacts|vault_contacts_copia|wp_chat|wp_list)(\\.bak)?\\.json$"
+   "re": "^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|leidos|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|name_fix|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|presencia|prof_sent|programados|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|topes|vault_contacts|vault_contacts_copia|wp_chat|wp_list)(\\.bak)?\\.json$"
   },
   {
    "t": "diag_log",
@@ -38,7 +38,7 @@
   },
   {
    "t": "historico_roto",
-   "re": "^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|leidos|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|name_fix|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|presencia|prof_sent|programados|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|vault_contacts|vault_contacts_copia|wp_chat|wp_list|vault_(msgs|transfers|outgoing)_v2_[A-Za-z0-9_-]{1,80})\\.roto\\.[0-9]{1,16}\\.json$"
+   "re": "^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|leidos|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|name_fix|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|presencia|prof_sent|programados|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|topes|vault_contacts|vault_contacts_copia|wp_chat|wp_list|vault_(msgs|transfers|outgoing)_v2_[A-Za-z0-9_-]{1,80})\\.roto\\.[0-9]{1,16}\\.json$"
   },
   {
    "t": "att",

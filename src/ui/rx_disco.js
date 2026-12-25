@@ -72,10 +72,10 @@ export function rxSiLoTengo(bi, from, id, done) {
   chats.reduce(function(p, cid) {
     return p.then(function(en) {
       return en || window.vaultLoadMessages(cid).then(function(l) { var m = (l || [])[idxDe(l || [], mid, nx)]; if (m && (m._own || (cid !== nx && m.senderNexoId && String(m.senderNexoId).toLowerCase() !== nx && !m.hist))) m = null; // SEG-M5b: uno de otro con su id no es el suyo
-      if (m && !m.attachmentRef && !m.attachmentPayload && !m.deleted && String(m.content).indexOf('"payload":"cita"') >= 0) m = null; return m ? { cid: cid, m: m } : null; }, function() { return null; });
+      if (m && !m.attachmentRef && !m.attachmentPayload && !m.deleted && !m.attQuitado && String(m.content).indexOf('"payload":"cita"') >= 0) m = null; return m ? { cid: cid, m: m } : null; }, function() { return null; });
     });
   }, Promise.resolve(null)).then(function(en) {
-    if (en && (!hd || en.m.onceSeen || en.m.deleted || (en.m.attachmentMeta || {}).hd)) return Promise.resolve(_durable(en.cid, en.m.msgId || mid)).then(function(ok) { if (!ok && !hd) _pide(nx, id); return ok; });
+    if (en && (!hd || en.m.onceSeen || en.m.attQuitado || en.m.deleted || (en.m.attachmentMeta || {}).hd)) return Promise.resolve(_durable(en.cid, en.m.msgId || mid)).then(function(ok) { if (!ok && !hd) _pide(nx, id); return ok; });
     if (hd) return !en; // sin su previa: se borró, no hay qué mejorar; con ella y sin el HD: que lo mande otra vez
     // lo borré yo (o caducó): lo tuve; pedirlo otra vez lo haría volver al chat
     return Promise.all(chats.map(vaultSyncTombs)).then(function(l) {

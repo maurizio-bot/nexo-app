@@ -32,6 +32,13 @@ function base() {
   window.menuMsg = async (n) => { const l = Array.from(document.querySelectorAll('#messages-container .message.own')).filter((m) => m.querySelector('.msg-content')), m = l[l.length - 1 - (n || 0)]; m.querySelector('.msg-content').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 300 })); await z(500); };
   window.chat = async (id) => { await window.bleInterface.openChat(id); await z(900); };
   window.info = async (b) => { window.NEXO_openChatInfo(window.idB); await z(400); if (b) { c('#nexo-chat-info ' + b); await z(400); } };
+  window.conFotos = async () => { // D-13: tres fotos y un documento de hace días, de 120 MB cada uno en el disco
+    if (window.__fotos) return; window.__fotos = 1; const pl = window.Capacitor.Plugins.NexoBLE, lf = pl.listFiles.bind(pl), D = 86400000, cv = document.createElement('canvas'); cv.width = 320; cv.height = 240; const g = cv.getContext('2d');
+    pl.listFiles = async (x) => { const l = await lf(x); return { files: l.files, sizes: l.files.map((f) => (/^nexo_att_/.test(f) ? 120 * 1048576 : 0)) }; };
+    for (let i = 0; i < 4; i++) { for (let k = 0; k < 400; k++) { g.fillStyle = 'hsl(' + (i * 90 + k % 60) + ',60%,' + (30 + k % 40) + '%)'; g.fillRect((k * 37) % 320, (k * 53) % 240, 40, 30); }
+      const reloj = Date.now, cuando = reloj() - (9 - i) * D; Date.now = () => cuando; // (llegaron entonces)
+      await window.vaultAppendMessage(window.idB, { msgId: 'msgviejo' + i, messageId: 'msgviejo' + i, _own: false, senderNexoId: window.idB, status: 'delivered', timestamp: cuando, content: '[adjunto]', attachmentType: i === 1 ? 'file' : 'image', attachmentPayload: cv.toDataURL('image/jpeg', 0.9).split(',')[1], attachmentMeta: Object.assign({ format: 'jpeg', size: 120 * 1048576 }, i === 1 ? { name: 'contrato.pdf', mime: 'application/pdf' } : { caption: 'Foto del viaje ' + (i + 1) }) }); Date.now = reloj; }
+  };
   window.sec = async (k) => { if (!document.getElementById('nexo-settings-sheet')) { c('#nexo-settings-btn'); await z(700); } c('.nx-set-row[data-sec="' + k + '"]'); await z(500); };
   window.llamada = (st) => {
     const bi = window.bleInterface; if (!window.__cReal) window.__cReal = bi.calls; st.startedAt = Date.now(); const nada = () => {};
@@ -60,10 +67,15 @@ const P = [
   ['crear grupo', '#nexo-group-sheet', 'lista', () => window.NEXO_newGroupWith(), () => c('#nexo-group-cancel')],
   ['chat', '#chat-header, #input-area, #messages-container, #e2e-banner', 'chat', () => {}, () => {}],
   ['chat: aviso de cifrado', '#e2e-banner', 'chat', async () => { c('#e2e-banner'); await z(800); }, () => {}],
+  // 25-12: un botón de 40 px con borde se quedaba en 42 de toque (el área se medía desde dentro del borde); según la letra del teléfono, «Cerrar» mide eso
+  ['medida: botón con borde', '#prueba-borde', 'chat', () => { const d = document.createElement('div'); d.id = 'prueba-borde'; d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#000;display:flex;align-items:center;justify-content:center'; d.innerHTML = '<button type="button" style="box-sizing:border-box;height:40px;width:90px;padding:0;border:1px solid #fff">Cerrar</button>'; d.firstChild.onclick = () => {}; document.body.appendChild(d); }, () => fuera('#prueba-borde')],
   ['chat: mostrar QR', '#qr-show-overlay', 'chat', async () => { if (!document.querySelector('.e2e-qr-show')) { c('#e2e-banner'); await z(800); } c('.e2e-qr-show'); await z(400); }, () => fuera('#qr-show-overlay')],
   ['chat: foto del contacto', '#nexo-photo-view', 'chat', () => c('#chat-contact-avatar'), () => window.__nexoHandleBack()],
   ['chat: información', '#nexo-chat-info', 'chat', () => info(), () => window.__nexoHandleBack()],
   ['chat: temporales', '#nexo-dsp-sheet', 'chat', () => info('.chat-disappear'), () => fuera('#nexo-dsp-sheet', '#nexo-chat-info')],
+  ['chat: espacio', '#nexo-tope-sheet', 'chat', async () => { await conFotos(); await info('.chat-tope'); await z(500); }, () => fuera('#nexo-tope-sheet', '#nexo-chat-info')],
+  ['chat: espacio al confirmar', '#nexo-tope-ok', 'chat', async () => { await conFotos(); await info('.chat-tope'); await z(500); c('#nexo-tope-sheet .tope-250'); await z(500); }, () => fuera('#nexo-tope-ok', '#nexo-chat-info')],
+  ['chat: archivo quitado', '#messages-container', 'chat', async () => { await conFotos(); window.NEXO_tope.pon(window.idB, 250 * 1048576); await window.NEXO_tope.aplica(window.idB); CC(); await z(300); await chat(window.idB); document.querySelector('.nx-quitado').scrollIntoView({ block: 'center' }); await z(300); }, () => window.NEXO_tope.pon(window.idB, 0)],
   ['chat: silenciar', '#nexo-mute-menu', 'chat', () => info('.chat-mute'), () => fuera('#nexo-mute-menu', '#nexo-chat-info')],
   ['chat: bloquear', '#nexo-block-menu', 'chat', () => info('.chat-block'), () => fuera('#nexo-block-menu', '#nexo-chat-info')],
   ['chat: menú de mensaje', '#nexo-select-bar, #nexo-msg-menu, #nexo-react-strip', 'chat', () => menuMsg(), () => c('#nexo-select-close')],

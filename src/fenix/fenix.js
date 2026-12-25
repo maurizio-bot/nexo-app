@@ -28,7 +28,7 @@
 import { ShardCrypto } from './shard_crypto.js';
 import { kwReparto } from './copia_cripto.js'; // S #6/S-2: W repartida t-de-n entre los guardianes para el candado de Google
 import { fctlSign, fctlOk } from './fenix_ctl.js'; // 6A (23-11)
-import { vaultLoadFile, vaultReplaceAttachment } from '../vault/vault_manager.js';
+import { vaultLoadFile, vaultReplaceAttachment } from '../vault/vault_manager.js'; import { vaultUneMensajes } from '../vault/vault_quita.js';
 import { fenixPurgaMixin, _pares, _nPrueba } from './fenix_purga.js'; // S7b · P-22/P-18
 import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno (oculto, interruptor de desarrollo)
 import { fxRule, fxXor, fxPinKey, fxPinOk, fxPinTrivial, fxPinAdivinable, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
@@ -931,13 +931,15 @@ export class Fenix {
     var added = 0;
     var chats = Object.keys(byChat);
     for (var c = 0; c < chats.length; c++) {
-      var cur = await window.vaultLoadMessages(chats[c]), have = {};
+      var cur = await window.vaultLoadMessages(chats[c]), have = {}, falta = function(m) { if (have[m.msgId]) return false; have[m.msgId] = true; return true; };
       cur.forEach(function(m) { have[m.msgId] = true; });
-      var add = byChat[chats[c]].filter(function(m) { if (have[m.msgId]) return false; have[m.msgId] = true; return true; });
+      var add = byChat[chats[c]].filter(falta);
       if (!add.length) continue;
-      add.forEach(function(m) { m.messageId = m.msgId; m.text = m.content; m.fenix = 1; });
-      var merged = cur.concat(add).sort(function(a, b) { return (a.timestamp || 0) - (b.timestamp || 0); });
-      await window.vaultSaveMessages(chats[c], merged);
+      add.forEach(function(m) { m.messageId = m.msgId; m.text = m.content; m.fenix = 1; delete m.attVisto; }); // D-13: lo que vuelve, aquí no se ha visto
+      await vaultUneMensajes(chats[c], function(ya) { // (con la lista de ahora, no la de antes: no se pierde lo apuntado entretanto)
+        have = {}; ya.forEach(function(m) { have[m.msgId] = true; });
+        return ya.concat(add.filter(falta)).sort(function(a, b) { return (a.timestamp || 0) - (b.timestamp || 0); });
+      });
       added += add.length;
     }
     // Fase 3: cada contenido a su mensaje (si el mensaje aún no está, se guarda para cuando llegue)
