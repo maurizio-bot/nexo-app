@@ -41,7 +41,9 @@ GwRecorte.prototype = {
     if (this._at && now - this._at < LEE_MS) return;
     this._at = now; this._pide('');
   },
-  _callado: function(id) { var ble = this.net.ble || {}; return ['_quietOut', '_callOut', '_estadoOut', '_syncOut'].some(function(k) { return !!(ble[k] && ble[k].has(id)); }); },
+  // Lo callado no gasta, salvo que lleve texto de la persona (gw_texto.js)
+  _conTexto: function(id) { var t = this.net.ble && this.net.ble._textoOut; return !!t && t.has(id); },
+  _callado: function(id) { var ble = this.net.ble || {}; return !this._conTexto(id) && ['_quietOut', '_callOut', '_estadoOut', '_syncOut'].some(function(k) { return !!(ble[k] && ble[k].has(id)); }); },
   // El id de un texto MÍO y visible en este paquete ('' si es otra cosa)
   _textoMio: function(p) {
     if (typeof p !== 'string' || p.charAt(0) !== '{') return '';
@@ -49,12 +51,12 @@ GwRecorte.prototype = {
     if (/^\{"v":\d+,"t":"c"/.test(p.slice(0, 24))) {
       try { o = JSON.parse(p); } catch (e) { return ''; }
       if (!o.m) return '';
-      if (o.i === 0) { this._mios.set(o.m, _nid(o.fr) === me && !(o.q || o.cl || o.cs || o.ce || this._callado(o.m))); _tope(this._mios); }
+      if (o.i === 0) { this._mios.set(o.m, _nid(o.fr) === me && (this._conTexto(o.m) || !(o.q || o.cl || o.cs || o.ce || this._callado(o.m)))); _tope(this._mios); }
       return this._mios.get(o.m) ? o.m : '';
     }
     if (p.slice(0, 400).indexOf('"type":"chat"') < 0) return '';
     try { o = JSON.parse(p); } catch (e2) { return ''; }
-    return o.type === 'chat' && o.msgId && _nid(o.from) === me && !(o.q || o.cl || o.cs || o.ce || this._callado(o.msgId)) ? o.msgId : '';
+    return o.type === 'chat' && o.msgId && _nid(o.from) === me && (this._conTexto(o.msgId) || !(o.q || o.cl || o.cs || o.ce || this._callado(o.msgId))) ? o.msgId : '';
   },
   _archivo: function(p) { return typeof p === 'string' && /^\{"v":\d+,"t":"f"/.test(p.slice(0, 24)); },
   // ¿Va solo en su sobre? Recortado, un texto mío no se junta con los ✓✓: frenarlo no puede frenarlos a ellos
