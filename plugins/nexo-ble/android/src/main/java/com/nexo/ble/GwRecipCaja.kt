@@ -1,5 +1,6 @@
 package com.nexo.ble
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -10,7 +11,8 @@ import org.json.JSONObject
 class GwRecipCaja(private val lee: () -> String, private val guarda: (String) -> Unit, private val dia: () -> Int,
     private val leeGente: () -> String = { "" }, private val guardaGente: (String) -> Unit = { },
     private val leeDatos: () -> Int = { 0 }, private val guardaDatos: (Int) -> Unit = { },
-    private val leeRele: () -> String = { "" }, private val guardaRele: (String) -> Unit = { }) {
+    private val leeRele: () -> String = { "" }, private val guardaRele: (String) -> Unit = { },
+    private val leePrueba: () -> String = { "" }, private val guardaPrueba: (String) -> Unit = { }) {
     private fun <T> con(f: (GwRecip, Int) -> T): T = synchronized(CANDADO) {
         val antes = lee(); val r = GwRecip(antes); val nuevo = r.texto(); val out = f(r, dia())
         val t = r.texto()
@@ -62,6 +64,24 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
             guardaGente(JSONObject().put("d", hoy).put("m", m).toString())
         }
         n
+    }
+
+    // Comprobante de app oficial (GwPrueba): de cada contacto, [día en que lo probó, último día que se le pidió]
+    private fun <T> prueba(de: String, f: (JSONArray, Int) -> T): T = synchronized(CANDADO) {
+        val j = try { JSONObject(leePrueba()) } catch (_: Exception) { JSONObject() }
+        val a = j.optJSONArray(de) ?: JSONArray(listOf(0, 0)); val antes = a.toString(); val out = f(a, dia())
+        if (a.toString() != antes) {
+            j.put(de, a)
+            if (j.length() > GENTE_MAX) j.keys().asSequence().filter { it != de }.minByOrNull { k -> j.optJSONArray(k)?.let { maxOf(it.optInt(0), it.optInt(1)) } ?: 0 }?.let { j.remove(it) }
+            guardaPrueba(j.toString())
+        }
+        out
+    }
+    fun comprobado(de: String): Boolean = prueba(de) { a, hoy -> a.optInt(0) > 0 && hoy - a.optInt(0) in 0 until GwPrueba.DIAS }
+    fun prueba(de: String) { prueba(de) { a, hoy -> a.put(0, hoy) } }
+    /** ¿Se le pide ya? Cuando va por la mitad de lo de hoy, una vez al día (contesta o no). */
+    fun tocaPedir(de: String): Boolean = synchronized(CANDADO) {
+        sube(de, 0) >= GwPrueba.PIDE_DESDE && !comprobado(de) && prueba(de) { a, hoy -> (a.optInt(1) != hoy).also { if (it) a.put(1, hoy) } }
     }
 
     /** Lo que la app necesita saber: queda = bytes de textos suyos por internet prestado hoy (-1 = sin tope). */

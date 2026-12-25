@@ -375,6 +375,8 @@ export class GwLink {
       case 'w': this._srvWake(from, p, deviceId); break;
       case 'a': this._cliOffer(from, deviceId, p); break;
       case 'r': if (!z) this.pre.oyeRed(from, deviceId, p.d); break; // F-150: cómo va su compañía
+      case 'ct': if (!z) this.pre.reto(this, from, deviceId, p.d); break; // F-150: comprobante de app oficial
+      case 'cp': if (!z) this.pre.comprueba(from, p.d); break;
       case 'k': this._cliOpened(p); break;
       case 'e': this._cliFrame(p); break;
       case 'x': { var vs = this.socks.get(String(p.s)); if (vs) { console.log('[GW] El puente ' + from + ' cerró la sesión' + (p.r ? ': se le cayó el relé, la reabro ya' : '')); vs._end(); if (p.r) this._cliReopen(vs); } break; }
@@ -863,7 +865,7 @@ export class GwLink {
         this._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', id, false, 'rate-limited: tope del puente']) });
         return;
       }
-      if (!this.pre.sube(from, lk, p.d.length)) { // F-150: no me ha ayudado y ya gastó sus 50 KB de hoy
+      if (!this.pre.sube(from, lk, p.d.length, this, dev)) { // F-150: no me ha ayudado y ya gastó sus 50 KB de hoy
         this.stats.rejected++;
         this._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', id, false, 'rate-limited: tope de textos del puente']) });
         return;

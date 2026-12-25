@@ -12,6 +12,8 @@ internal object GwRecipHome {
     private const val RELE = "a" // cuándo le abrieron los relés por datos y por Wi-Fi
     private const val GENTE = "g" // lo que subió hoy cada persona por mi internet
     private const val HORA = "h" // GwHora
+    private const val PRUEBA = "c" // quién probó tener la app oficial (GwPrueba)
+    private const val LLAVE = "k" // última llave de prueba
     private const val MARCA = "m" // arranque y versión en que se dejó la señal del cierre a la fuerza (solo Android 8 a 10)
 
     private fun prefs(ctx: Context) = (ctx.applicationContext ?: ctx).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -33,6 +35,11 @@ internal object GwRecipHome {
         out
     }
     private fun hoy(ctx: Context): Int = hora(ctx) { h, tel, el, boot -> h.dia(tel, el, boot, java.util.TimeZone.getDefault()) }
+    fun ahora(ctx: Context): Long = hora(ctx) { h, tel, el, boot -> h.ahora(tel, el, boot) }
+    /** La llave de prueba (GwPruebaHome.prepara): ¿pasó este rato? Y se apunta. */
+    fun toca(ctx: Context, ms: Long): Boolean = synchronized(relojLock) {
+        val p = prefs(ctx); val t = System.currentTimeMillis(); (t - p.getLong(LLAVE, 0L) !in 0 until ms).also { if (it) p.edit().putLong(LLAVE, t).apply() }
+    }
     /** La cabecera Date de un relé. */
     fun horaRele(ctx: Context, ms: Long) { try { hora(ctx) { h, tel, el, boot -> h.comprobada(ms, tel, el, boot) } } catch (e: Throwable) { android.util.Log.w("NEXO_NET", "hora del relé: ${e.javaClass.simpleName}") } }
     /** Me la dijo quien me presta internet. */
@@ -46,7 +53,8 @@ internal object GwRecipHome {
             { hoy(ctx) },
             { p.getString(GENTE, "") ?: "" }, { p.edit().putString(GENTE, it).apply() },
             { p.getInt(DATOS, 0) }, { p.edit().putInt(DATOS, it).apply() },
-            { p.getString(RELE, "") ?: "" }, { p.edit().putString(RELE, it).apply() })
+            { p.getString(RELE, "") ?: "" }, { p.edit().putString(RELE, it).apply() },
+            { p.getString(PRUEBA, "") ?: "" }, { p.edit().putString(PRUEBA, it).apply() })
     }
 
     private fun aLaVista() = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true
@@ -91,19 +99,28 @@ internal object GwRecipHome {
 }
 
 // La app: {op, id, bytes} → {recortado (o cuenta nueva), nueva, queda, semanas, aviso}. Sin op, solo lo lee.
+// El comprobante (GwPrueba): sube → comprobado y, si toca pedirlo, ct; {op:'comprobante', id, d} → cp; {op:'comprueba', id, d} → comprobado
 // Los vecinos (GwVecinos): {op:'red', id, abre} → red = lo que le digo a ese contacto, cifrado, o nada; {op:'oye', id, enlace, red}; {op:'rele'}; {op:'hora', ms} = la de quien me presta
 internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
     try {
         val ctx = appCtx ?: context
         val c = GwRecipHome.caja(ctx)
-        var sube = -1; var red: String? = null
+        val yo = nexoAdvertisingId ?: ""; val de = (call.getString("id") ?: "").lowercase().take(12); val d = call.getString("d") ?: ""
+        val mas = JSObject()
+        fun fin() = call.resolve(JSObject(c.foto(yo.lowercase().take(12)).toString()).also { mas.keys().forEach { k -> it.put(k, mas.get(k)) } })
         when (call.getString("op") ?: "") {
-            "sube" -> sube = c.sube((call.getString("id") ?: "").take(12), call.getInt("bytes") ?: 0)
+            "sube" -> { val n = call.getInt("bytes") ?: 0; mas.put("sube", c.sube(de, n)).put("comprobado", c.comprobado(de)); if (n > 0) GwPruebaHome.pide(c, yo, de)?.let { mas.put("ct", it) } }
+            // Tardan: en su hilo
+            "comprobante", "comprueba" -> {
+                val pide = call.getString("op") == "comprobante"
+                GwPruebaHome.aparte { try { if (pide) GwPruebaHome.contesta(yo, de, d)?.let { mas.put("cp", it) } else mas.put("comprobado", GwPruebaHome.comprueba(ctx, yo, de, d)); fin() } catch (e: Throwable) { call.reject("gwRecip: ${e.message}") } }
+                return
+            }
             "falla" -> if (GwCulpaHome.cuenta(ctx, c)) c.falla()
             "presto" -> c.presto((call.getString("id") ?: "").take(12))
-            "red" -> red = GwCulpaHome.dice(ctx, nexoAdvertisingId ?: "", call.getString("id") ?: "", call.getBoolean("abre", false) == true)
+            "red" -> GwCulpaHome.dice(ctx, yo, de, call.getBoolean("abre", false) == true)?.let { mas.put("red", it) }
             "oye" -> GwCulpaHome.oye(nexoAdvertisingId ?: "", call.getString("id") ?: "", call.getString("enlace") ?: "", call.getString("red") ?: "")
-            "rele" -> GwCulpaHome.rele(ctx)
+            "rele" -> { GwCulpaHome.rele(ctx); GwPruebaHome.prepara(ctx) }
             "hora" -> GwRecipHome.horaDicha(ctx, call.data.optLong("ms"))
             "pidio" -> c.pidio()
             "abre" -> c.abre()
@@ -113,6 +130,6 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
             "" -> { }
             else -> { call.reject("operación desconocida"); return }
         }
-        call.resolve(JSObject(c.foto((nexoAdvertisingId ?: "").lowercase().take(12)).also { if (sube >= 0) it.put("sube", sube); red?.let { x -> it.put("red", x) } }.toString()))
+        fin()
     } catch (e: Throwable) { call.reject("gwRecip: ${e.message}") }
 }

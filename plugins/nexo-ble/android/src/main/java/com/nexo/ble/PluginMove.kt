@@ -22,7 +22,7 @@ private fun NexoBlePlugin.wipeAccountHere(): Int {
         try { context.getSharedPreferences(p, android.content.Context.MODE_PRIVATE).edit().clear().commit() } catch (e: Exception) {}
         try { context.deleteSharedPreferences(p) } catch (e: Exception) {}
     }
-    TapToken.forget()
+    TapToken.forget(); GwPrueba.retos.olvida(); GwPruebaHome.borra()
     atRestForget() // seguridad 07-12: clave del cifrado en reposo (preferencias + alias del Keystore + copia en memoria)
     return n
 }

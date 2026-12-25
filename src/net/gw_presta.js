@@ -24,20 +24,35 @@ GwPresta.prototype = {
     if (!c || c.dia !== dia) { c = { dia: dia, n: 0 }; this._m.delete(k); this._m.set(k, c); if (this._m.size > GENTE_MAX) this._m.delete(this._m.keys().next().value); }
     return c;
   },
-  _anota: function(from, n) {
+  _anota: function(from, n, gw, dev) {
     var c = this._de(from); c.n += n;
-    return _pide('sube', { id: from, bytes: n }).then(function(o) { if (o && o.sube > c.n) c.n = o.sube; }); // lo que subió con la app cerrada también cuenta
+    return _pide('sube', { id: from, bytes: n }).then(function(o) {
+      if (!o) return;
+      if (o.sube > c.n) c.n = o.sube; // lo que subió con la app cerrada también cuenta
+      c.ok = o.comprobado === true;
+      if (o.ct && gw && !gw._paso(dev)) gw._tx(dev, { op: 'ct', d: o.ct });
+    });
+  },
+  // Comprobante de app oficial (GwPrueba.kt): al contacto que prueba tenerla, en un Android sin modificar, no se le ponen los 50 KB: ya lo limita
+  // su propia app. Se le pide una vez al día cuando va por la mitad; quien no lo da sigue igual. A un desconocido no se le pide ni se le da
+  reto: function(gw, from, dev, d) {
+    if (typeof d !== 'string' || d.length > 400 || !Array.from(gw.socks.values()).some(function(s) { return s.br.nx === from && gw._sameLink(s.br.dev, dev); })) return; // solo a quien me presta ahora
+    _pide('comprobante', { id: from, d: d }).then(function(o) { if (o && o.cp && !gw._paso(dev)) gw._tx(dev, { op: 'cp', d: o.cp }); });
+  },
+  comprueba: function(from, d) {
+    var c = this._de(from); if (typeof d !== 'string' || d.length > 40000) return;
+    _pide('comprueba', { id: from, d: d }).then(function(o) { if (o && o.comprobado === true) c.ok = true; });
   },
   // Me preguntó: se lee su cuenta para tenerla cuando suba algo
   pregunta: function(from) { this._anota(from, 0); },
   // Me pidió con algo que mandar y no tengo internet (pasado el margen de un cambio de red). Si podía o no, lo mira el nativo (GwCulpaHome)
   falla: function() { _pide('falla'); },
   // ¿Le subo este sobre? (y lo cuenta). Por persona y por enlace: decir otro nombre no da otros 50 KB
-  sube: function(from, link, bytes) {
-    if (helped(from)) return true;
+  sube: function(from, link, bytes, gw, dev) {
+    if (helped(from) || this._de(from).ok) return true;
     var l = this._de('l|' + link);
     if (this._de(from).n >= GW_RECIP.BYTES_DIA || l.n >= GW_RECIP.BYTES_DIA) return false;
-    l.n += bytes; this._anota(from, bytes);
+    l.n += bytes; this._anota(from, bytes, gw, dev);
     return true;
   },
   // Subió por mí: el préstamo cuenta cuando el relé lo ACEPTA, no por abrir la sesión

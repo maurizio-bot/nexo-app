@@ -108,6 +108,7 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   // al ofrecerlo dice su hora: la fecha de A no se puede creer y sin internet no tiene otra
   r.dice_la_hora = (nA.recip.red || []).some((x) => x.op === 'hora' && Math.abs(x.ms - Date.now()) < 600000);
   // 4. textos hasta el tope de B1 (la app de A no se frena: no tiene la cuenta)
+  nA.recip.texto = ''; // ni como cuenta nueva: es la app de alguien que quitó su recorte
   let n = 0;
   for (; n < 12; n++) { const t = 'n' + n + ' ' + 'abcdefgh '.repeat(330).trim(); sendText(A, t); if ((await waitFor(llega(C, idA, t), 15000)) === null) break; }
   r.textos_largos = n; r.cuenta = nB1.recip.gente[idA] || 0;
