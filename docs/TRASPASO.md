@@ -1,10 +1,10 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-25dic-as releva a S-25dic-ar, 25-12 03:10 UTC, tope de contexto)
-- CI: junta-s15 va dentro de claude/latigo-sin-tope @ 7b7019dcb, que sube y vigila coordinación (rev/0a668f3 y rev/3b4c0da, rojas solo por botones.js; arreglado y verde en local con la letra del CI). No hay rev/* mía en vuelo
-- D-13 PRIMERO: claude/d13-tope @ d24d98cb3 (sobre 3b4c0da78). NO SE SUBE: la 3.ª lectura en frío halló 3 ALTAS (quita archivos que nadie vio) y 9 menores, sin arreglar. Lista y arreglo de raíz propuesto (marca positiva «dibujado o escuchado» en el mensaje) al final de nexo-private docs/D-13_ESTUDIO_25-12.md. Pruebas: tope.js, topegrupo.js. Después: juntar la punta del látigo, NOVEDADES (5 idiomas), --cambio (se paró, sin resultado), otra lectura en frío y avisar a coordinación, que pide el visto del dueño
-- LUEGO: F-170 (relés que frenan por identificarse y las tres medidas que engañan; SIN conexión única app/nativo; nexo-private diagnosticos/ANALISIS_S23_3812_24-12.md) → F-110 (botón tipo radio: primero diseño y capturas)
+## S = A en TANDAS (releva a S-25dic-as, 25-12 03:37 UTC, tope de contexto)
+- F-170 PRIMERO (orden de coordinación): relés que frenan por identificarse y las tres medidas que engañan; SIN conexión única app/nativo; nexo-private diagnosticos/ANALISIS_S23_3812_24-12.md. Toca net_relays.js, que B tiene por T-RELEMUDO (_contesta; también net_publish.js): preguntarle antes de editarlo
+- D-13: claude/d13-tope @ aee0b123e, látigo d0bb992cd junto. Código cerrado (3.ª y 4.ª lectura). Falta: correr topevisto.js, tope.js y topegrupo.js tras juntar, NOVEDADES (5 idiomas), --cambio, rev/* cuando coordinación diga que la del látigo no está roja, y el visto del dueño, que pide coordinación. Qué decirle, en su fila; detalle al final de nexo-private docs/D-13_ESTUDIO_25-12.md
+- LUEGO F-110 (botón tipo radio: primero diseño y capturas). Sin rev/* mía en vuelo
+- B es F73-25dic, session_011rdCWTqvMrc74UqGuwAivm: F-169 (lan.js, chat_stream_path.js, ble_links.js _wakeSleepingPeer, src/core/ruta) y T-RELEMUDO
 - Regla del dueño 25-12: todo tope o límite que se note y no haya pedido se le dice antes de publicar; anotarlo en la fila
-- B lleva F-169: lan.js, chat_stream_path.js, ble_links.js _wakeSleepingPeer, src/core/ruta. No tocarlos sin avisar
 - NO tocar sin orden: F-159, F-10, SEG-M1, encender la rotación de SEG-Q, SEG-A etapa 2, D-6, D-11, D-16, D-20, F-39, F-106. F-96 y F-103 esperan al dueño; F-38, F-107 y F-126, teléfonos o datos
 - MÁQUINA: git fetch --unshallow origin NEXOCHAT; npm ci en raíz y tests/sim, enlaces en los demás worktrees; ANTES de zona.js, kotlin.daemon.jvmargs=-Xmx2500m en /root/.gradle/gradle.properties (sin eso Kotlin se atasca). Letra del CI: FONTCONFIG_FILE con un fonts.conf que rechace la familia Inter. A NEXOCHAT: commit y fetch en una orden, push en otra
 ## F = B y C en TANDAS (F73-25dic releva a F72-25dic, 25-12 ~03:35 UTC)
