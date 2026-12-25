@@ -14,10 +14,11 @@
 //  S5 ci.js no corre lo que dice CI_SALTA, y sí lo demás · S6 la previa local (--cambio) usa la misma regla
 //  R7 build-apk.yml: «Reusar lo ya verde» antes de Kotlin; Kotlin antes de Chromium (falla rápido); los pasos del simulador dependen del reuso
 //  R8 la espera avisa un trabajo ROJO de una corrida que sigue (no a los 40 min)
-//  R9 el reparto (ci_partes.js): cada prueba de ci.js cae en UNA de las 12 partes, siempre la misma aunque se añadan otras; cambiar la tabla
+//  R9 el reparto (ci_partes.js): cada prueba de ci.js cae en UNA de las partes, siempre la misma aunque se añadan otras; cambiar la tabla
 //     hace correr las 12 (R5_reparto_corre)
 //  R10 build-apk.yml: en rev/* la APK se compila a la vez que las pruebas (build_rev); en NEXOCHAT `build` sigue esperándolas
 //  S7 sin poder bajar el registro (tres revisiones repitieron las ~950 por eso, 25-12): los mismos verdes por el resultado del trabajo y sus avisos
+//  R13 el flujo corre las 18 partes de la tabla, una vez cada una; R14 Kotlin en su propio trabajo, y sin su verde no se publica (T-LENTA, 25-12)
 //  R12 bajar Chromium y sus letras tiene tope por intento (18 min atorado en una parte de rev/1bf201c)
 // Uso: node reusoci.js
 'use strict';
@@ -103,9 +104,8 @@ ok('S5_no_corre_lo_verde', /conservan su verde/.test(con) && /pasaron \(0\)/.tes
 ok('S6_misma_regla_en_local', /SR\.afectadas\(/.test(real('tests/sim/prepush.js')) && /ZONA_RONDA/.test(real('tests/sim/zona.js')) && /require\('\.\/solo_rojo'\)/.test(real('tests/sim/reuso_ci.js')) && /CI_SALTA: \$\{\{ steps\.reuso\.outputs\.salta \}\}/.test(real('.github/workflows/build-apk.yml')));
 
 const wf = fs.readFileSync(path.join(__dirname, '../../.github/workflows/build-apk.yml'), 'utf8');
-const pos = (s) => wf.indexOf(s);
-ok('R7_flujo', pos('name: Reusar lo ya verde') > 0 && pos('name: Reusar lo ya verde') < pos('name: Pruebas Kotlin (JVM)') &&
-  pos('name: Pruebas Kotlin (JVM)') < pos('name: Chromium para las pruebas de videollamada') &&
+const trabajo = (n) => (wf.split(new RegExp('\\n  ' + n + ':\\n'))[1] || '').split(/\n  [a-z_]+:\n/)[0];
+ok('R7_flujo', /name: Reusar lo ya verde[\s\S]*name: Pruebas Kotlin \(JVM\)/.test(trabajo('kotlin')) && /name: Reusar lo ya verde[\s\S]*name: Chromium para/.test(trabajo('tests')) &&
   /steps\.reuso\.outputs\.kotlin != 'reusa'/.test(wf) && (wf.match(/if: steps\.reuso\.outputs\.sim != 'reusa'/g) || []).length === 4 &&
   /actions: read[\s\S]*name: Reusar lo ya verde/.test(wf));
 const esp = fs.readFileSync(path.join(__dirname, 'espera.js'), 'utf8');
@@ -115,13 +115,18 @@ ok('R12_descarga_con_tope', (wf.match(/timeout -k 10 90 npx playwright install -
 ok('R8_rojo_temprano', /function trabajoRojo\(/.test(esp) && /ROJO TEMPRANO/.test(esp) && /actions\/runs\/" \+ id \+ "\/jobs/.test(esp));
 
 const { parteDe } = require('./ci_partes'), nombres = [...fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8').matchAll(/\{ name: '((?:[^'\\]|\\.)*)'[^\n]*?args: \[/g)].map((m) => m[1].replace(/\\(.)/g, '$1'));
-const cuenta = Array(13).fill(0); nombres.forEach((n) => { cuenta[parteDe(n, 12)]++; });
+const PARTES = require('./ci_partes.json').partes, cuenta = Array(PARTES + 1).fill(0); nombres.forEach((n) => { cuenta[parteDe(n, PARTES)]++; });
 ok('R9_una_parte_cada_una', nombres.length > 800 && !cuenta[0] && cuenta.slice(1).every((c) => c > 0) && cuenta.reduce((a, b) => a + b, 0) === nombres.length, cuenta.join(','));
-ok('R9_nueva_estable', parteDe('una prueba que no está en la tabla', 12) === parteDe('una prueba que no está en la tabla', 12, { partes: 12, de: { x: 3 } }) && parteDe('a', 4) <= 4);
-const trabajo = (n) => (wf.split(new RegExp('\\n  ' + n + ':\\n'))[1] || '').split(/\n  [a-z_]+:\n/)[0];
+ok('R9_nueva_estable', parteDe('una prueba que no está en la tabla', PARTES) === parteDe('una prueba que no está en la tabla', PARTES, { partes: PARTES, de: { x: 3 } }) && parteDe('a', 4) <= 4);
 ok('R10_build_rev', /needs: sello\n/.test(trabajo('build_rev')) && /github\.ref != 'refs\/heads\/NEXOCHAT'/.test(trabajo('build_rev')) && /steps: \*pasos_build/.test(trabajo('build_rev')) && !/contents: write/.test(trabajo('build_rev')));
 ok('R11_medir_no_compite', /-ge 20 \]/.test(wf) && /startswith\("rev\/"\)/.test(wf) && /\$\{n:-0\}" -eq 0/.test(wf));
-ok('R10_nexochat_espera', /needs: \[sello, tests\]/.test(trabajo('build')) && /github\.ref == 'refs\/heads\/NEXOCHAT' && !cancelled\(\)/.test(trabajo('build')) && /needs\.tests\.result == 'success'/.test(trabajo('build')));
+// R13: el flujo corre todas las partes de la tabla, una vez cada una; si dijeran cuentas distintas, habría pruebas que no corren y nadie lo vería
+const tj = trabajo('tests'), n13 = (re) => (re.exec(tj) || [])[1], lista = String(n13(/\n        shard: \[([\d, ]+)\]/) || '').split(',').map(Number);
+ok('R13_todas_las_partes', PARTES === 18 && lista.join() === Array.from({ length: PARTES }, (_, i) => i + 1).join() && Number(n13(/name: tests \(\$\{\{ matrix\.shard \}\}\/(\d+)\)/)) === PARTES &&
+  Number(n13(/reuso_ci\.js \$\{\{ matrix\.shard \}\} (\d+)/)) === PARTES && Number(n13(/CI_SHARD: \$\{\{ matrix\.shard \}\}\/(\d+)/)) === PARTES, lista.join());
+// R14: Kotlin en su trabajo: no espera a ninguna parte, corre cuando corren las pruebas y sin su verde no se publica
+ok('R14_kotlin_aparte', /needs: sello\n/.test(trabajo('kotlin')) && /if: needs\.sello\.outputs\.pruebas == 'si'/.test(trabajo('kotlin')) && /reuso_ci\.js kotlin/.test(trabajo('kotlin')) && !/gradle/i.test(tj.replace(/^\s*#.*$/gm, '')) && !/continue-on-error/.test(trabajo('kotlin') + tj));
+ok('R10_nexochat_espera', /needs: \[sello, tests, kotlin\]/.test(trabajo('build')) && /needs\.kotlin\.result == 'success'/.test(trabajo('build')) && /github\.ref == 'refs\/heads\/NEXOCHAT' && !cancelled\(\)/.test(trabajo('build')) && /needs\.tests\.result == 'success'/.test(trabajo('build')));
 
 r.fallos = fallos;
 r.resultado = fallos.length ? 'FALLO' : 'OK';
