@@ -4,7 +4,8 @@
 //   2. Al pasar de 50 KB, el siguiente texto NO sale por el puente: queda esperando, sin perderse.
 //   3. Lo que contesta C sigue llegando y su ✓✓ sigue saliendo.
 //   4. Una foto no sale por el puente.
-//   5. Al levantarse el recorte (prestó), lo que esperaba llega solo.
+//   5. Si B1 llega a C por Bluetooth, el texto que esperaba sale por ese otro camino (Jump) aunque siga recortado.
+//   6. Al levantarse el recorte (prestó), lo que esperaba llega solo.
 // Contraprueba: la build anterior manda el texto y la foto igual (2 y 4).
 // Uso: node gwrecorte.js <dir_build>
 'use strict';
@@ -90,6 +91,7 @@ async function findMsg(p, from, b64, own) {
   A.win.bleInterface.togglePanel();
   const paired = (await addFound(A, 'B1')) && (await addFound(A, 'C'));
   A.win.bleInterface.togglePanel();
+  B1.win.bleInterface.togglePanel(); r.b1_con_c = await addFound(B1, 'C'); B1.win.bleInterface.togglePanel(); // para el salto del paso 5
   if (!paired) { console.log('GWRECORTE ' + JSON.stringify(Object.assign(r, { resultado: 'FALLO', error: 'no empareja' }))); process.exit(1); }
   for (const n of ['B1', 'C']) { await openChatWith(A, n); sendText(A, 'hola ' + n); await sleep(1500); }
   await sleep(2000);
@@ -127,14 +129,18 @@ async function findMsg(p, from, b64, own) {
   r.espera_no_llega = !(await llega(C, idA, 'este espera')());
   r.espera_estado = await estado(A, idC, 'este espera');
   r.foto_no_llega = !(await findMsg(C, idA, foto, false));
-  // 5. prestó: se levanta y lo que esperaba sale solo
+  // 5. B1 ve a C por Bluetooth: el texto sale por ahí, sin gastar ni esperar al día siguiente
+  radio.unblock(nB1, nC);
+  r.por_salto_s = await waitFor(llega(C, idA, 'este espera'), 90000);
+  r.sigue_recortado = queda() === 0;
+  radio.block(nB1, nC);
+  // 6. prestó: se levanta y lo que esperaba sale solo
   const g1 = new GwRecip(nA.recip.texto); g1.presto(20003); nA.recip.texto = g1.texto();
-  r.luego_llega_s = await waitFor(llega(C, idA, 'este espera'), 120000);
   r.luego_foto_s = await waitFor(async () => !!(await findMsg(C, idA, foto, false)), 150000);
   r.pidio = nA.recip.ops.indexOf('pidio') >= 0;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const ok = r.empieza_recortado && r.por_bluetooth_no_gasta && r.puente_s !== null && r.texto_llega_s !== null && r.pesa_un_texto > 0 && r.queda === 0 && r.espera_no_llega && r.espera_estado && r.espera_estado !== 'failed' &&
-    r.vuelta_s !== null && r.vuelta_doble_check_s !== null && r.foto_escrita_s !== null && r.foto_no_llega && r.luego_llega_s !== null && r.luego_foto_s !== null && r.pidio && !r.errores.length;
+    r.vuelta_s !== null && r.vuelta_doble_check_s !== null && r.foto_escrita_s !== null && r.foto_no_llega && r.por_salto_s !== null && r.sigue_recortado && r.luego_foto_s !== null && r.pidio && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GWRECORTE ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_gwrecorte.txt'), logs.join('\n'));
