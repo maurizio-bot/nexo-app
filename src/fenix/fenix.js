@@ -34,7 +34,7 @@ import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno
 import { fxRule, fxXor, fxPinKey, fxPinOk, fxPinTrivial, fxPinAdivinable, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
 import { fxLeerJson, fenixArchivoMixin, KEYS_FILE } from './fenix_archivo.js'; // 07-12 (A3): «no existe» ≠ «no se pudo leer»; copia de cada archivo
 import { fenixOprfMixin, fxOprfVk } from './fenix_oprf.js'; // seguridad 07-12: PIN de 1 guardián con su Keystore (OPRF)
-import { fenixRecMixin } from './fenix_rec.js'; import { fenixPreguntaMixin } from './fenix_pregunta.js'; import { fenixFirmaMixin } from './fenix_firma.js'; import { kwGuardar } from './copia_kw.js'; // S #6
+import { fenixRecMixin } from './fenix_rec.js'; import { fenixPreguntaMixin } from './fenix_pregunta.js'; import { fenixFirmaMixin } from './fenix_firma.js'; import { fenixGuardaMixin } from './fenix_guarda.js'; import { isBlocked } from '../ui/bloqueo.js'; import { kwGuardar } from './copia_kw.js'; // S #6
 import { fenixCarrilMixin, _claseCarril, fxPutExtras, fxPutMismaEp } from './fenix_carril.js'; // 3448: carril de archivo por clase, enfriamiento y puertas al recibir       // fase 3: la recuperación (teléfono nuevo y guardián), aparte por tamaño
 import { createFenixAviso } from './fenix_aviso.js';   // fase 3 punto 5: aviso 24/48 h y «No fue él»
 import { e2eSign } from '../vault/e2e_crypto.js';
@@ -207,7 +207,7 @@ export class Fenix {
     var list = this._contacts().filter(function(c) {
       return c && c.publicKey && !c.pendingKey && !c.netHold && c.proto === 2 && c.fx && _isNx(_nid(c.nexoId || c.deviceUUID));
     });
-    return _fenixRank(this._pgElige(list), this.close, Date.now(), this.cfg); // 3137: cercanos (Bluetooth) primero
+    return _fenixRank(this._gdElige(list), this.close, Date.now(), this.cfg); // 3137: cercanos (Bluetooth) primero
   }
 
   // 3137: cada guardián sabe si es «cercano» (se recupera en persona) o «por internet»; un cercano sin fragmento reemplaza a uno por
@@ -281,7 +281,7 @@ export class Fenix {
     } catch (e) {}
     // 07-12 (A3): el estado no se pudo leer (o está dañado y sin copia): Fénix en pausa; NUNCA se empieza de cero encima
     if (this.roto.state) { if (!this._rotoWarn) { this._rotoWarn = 1; console.warn('[FENIX] En pausa: el estado no se pudo leer (' + this.roto.state + ')'); } return; }
-    var el = this._eligible();
+    await this._gdMira(); var el = this._eligible(); if (this._gdPara(el)) return this._gdVuelta(el); // SEG-M2 (fenix_guarda.js): el respaldo espera, sigue como estaba
     if (!this.state) {
       if (el.length < this.cfg.min) return;
       await this._start(el.length);
@@ -328,7 +328,7 @@ export class Fenix {
       if ((devF || dev) && !this._esPar(nx, devF, dev)) { this._askKx(nx, devF || dev); continue; }
       if (!devF && !dev) continue;
       if (node.lost) {
-        if (!dev) continue;
+        if (!dev || isBlocked(nx)) continue; // (al bloqueado no se le manda nada: lo notaría)
         // P1 S1 e1 (validador 20-12): un guardián que solo estuvo ausente conserva su trozo hasta que la época vigente ya está en t guardianes
         // (borrarlo antes deja la cuenta irrecuperable); y el fd lleva `hasta` = la época de ese trozo: si el guardián ya tiene una más nueva
         // (repetido o tardío), _onDelete lo ignora. Sin t confirmados: ni fd ni se quita el nodo (se reintenta en el siguiente ciclo).
@@ -362,7 +362,7 @@ export class Fenix {
       // una app de antes no entiende `hasta` y borraría también lo nuevo: a ésa solo si ya no es guardián (borrar todo es lo correcto)
       if (cur && !(self.opPeers && self.opPeers.has(nx))) { delete vj[nx]; changed = true; return; }
       var dev = self._readyDevice(nx);
-      if (!dev) return;
+      if (!dev || isBlocked(nx)) return;
       self._ctlSigned(dev, nx, { type: 'fd', o: self.me(), n: 'hasta:' + vj[nx] }); // (en n: va dentro de lo firmado)
       console.log('[FENIX] ' + nx + ': le pido borrar lo de la época vieja (hasta la copia v' + vj[nx] + ')' + (cur ? '; ya tiene la nueva' : ''));
       delete vj[nx]; changed = true;
@@ -414,7 +414,7 @@ export class Fenix {
     s.k = sp.k; s.kb = sp.kb; s.kw = sp.kw; s.kws = sp.kws; s.kwEp = (s.kwEp || 0) + 1; s.r = FX_RULE; s.pin = !!tr.pin; s.shares = sp.shares; s.n = tr.n; s.t = tr.t; s.blob = null; s.accHash = null; s.backupAt = 0; s.ros = null;
     console.log('[FENIX] Pedazos rehechos con llave nueva (' + why + '): ' + tr.t + ' de ' + tr.n + '; los anteriores ya no sirven');
     _copiaCambio();
-    this._assign(el); this._pgReparto(s);
+    this._gdHecho(s); this._assign(el); this._pgReparto(s);
     await this._maybeBackup();
   }
 
@@ -993,7 +993,7 @@ export class Fenix {
 
 Object.assign(Fenix.prototype, fenixCarrilMixin); // 3448 (fenix_carril.js)
 // Recuperación, pregunta y firma (SEG-M2), PIN con el guardián, y leer y guardar sin perder la protección (A3): cada una en su archivo
-Object.assign(Fenix.prototype, fenixRecMixin, fenixPreguntaMixin, fenixFirmaMixin, fenixOprfMixin, fenixArchivoMixin);
+Object.assign(Fenix.prototype, fenixRecMixin, fenixPreguntaMixin, fenixFirmaMixin, fenixGuardaMixin, fenixOprfMixin, fenixArchivoMixin);
 Object.assign(Fenix.prototype, fenixPurgaMixin); // S7b: borrar un contacto purga su papel (P-22) y re-cifrado de segmentos (P-18)
 
 export function createFenix(ble) { return new Fenix(ble); }
