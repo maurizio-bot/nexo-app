@@ -37,7 +37,30 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK 3824 (junta-b15: F-164 y F-92; 24-12-2026)
+### APK de junta-s16 (F-168, SEG-Q, F-167 y T-MEDIO; 25-12-2026)
+
+<es-419>
+- Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.
+- Lo que llega con la app cerrada entra a la primera, también los textos largos que se mandaron dos veces.
+</es-419>
+<it-IT>
+- I testi accorciati non spezzano più un’emoji a metà: niente più «�» nell’elenco, nei commenti alle foto o nei nomi.
+- Ciò che arriva ad app chiusa entra subito, anche i testi lunghi inviati due volte.
+</it-IT>
+<en-US>
+- Shortened texts no longer cut an emoji in half: no more “�” in the list, photo captions or names.
+- What arrives while the app is closed shows up right away, including long texts that were sent twice.
+</en-US>
+<pt-BR>
+- Os textos encurtados não cortam mais um emoji ao meio: acabou o “�” na lista, nas legendas de fotos e nos nomes.
+- O que chega com o app fechado entra de primeira, também os textos longos enviados duas vezes.
+</pt-BR>
+<fr-FR>
+- Les textes raccourcis ne coupent plus un emoji en deux : fini le « � » dans la liste, les légendes de photos ou les noms.
+- Ce qui arrive app fermée s’affiche tout de suite, y compris les longs textes envoyés deux fois.
+</fr-FR>
+
+### APK 3824 (junta-b15, rev/7aa820f: F-164; 25-12-2026)
 
 <es-419>
 - Sin internet, tus mensajes pueden pasar por un teléfono cercano. Si esa conexión se corta, ahora se vuelve a pedir más rápido.
@@ -55,7 +78,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Sans internet, vos messages peuvent passer par un téléphone proche. Si cette connexion se coupe, elle est maintenant redemandée plus vite.
 </fr-FR>
 
-### APK 3823 (junta-s14; 24-12-2026)
+### APK 3823 (junta-s14, rev/e875502: D-9, D-10, D-14, D-21 y deslizar; 24-12-2026)
 
 <es-419>
 - Cuando te escriben, un pulpito teclea junto al nombre; debajo, «en línea» o la última vez. Se apaga en Ajustes.

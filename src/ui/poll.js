@@ -5,6 +5,7 @@
  *   todo el grupo). Cada teléfono guarda los votos (gana el más nuevo de cada persona) y pinta barras y cuántos.
  * - En un grupo cada copia del mensaje tiene su id (gm…_xxxxxxxx): el voto usa el id común (gm…) para que cuente en todas.
  */
+import { corta } from './corta.js'; // F-167
 import { t } from './i18n.js';
 import { _closeAttachMenu, _showInfoToast } from './ui_bits.js';
 import { _normId, _myNexoId, _getCurrentContactId } from './chat_format.js';
@@ -26,8 +27,8 @@ export function pollWireId(id) { var m = GM_RE.exec(String(id || '')); return m 
 
 // Pregunta y opciones saneadas (vienen del otro teléfono)
 export function pollClean(meta) {
-  var q = String((meta && meta.q) || '').slice(0, MAX_Q).trim();
-  var opts = Array.isArray(meta && meta.opts) ? meta.opts.map(function(x) { return String(x || '').slice(0, MAX_O).trim(); }).filter(Boolean).slice(0, MAX_OPTS) : [];
+  var q = corta((meta && meta.q) || '', MAX_Q).trim();
+  var opts = Array.isArray(meta && meta.opts) ? meta.opts.map(function(x) { return corta(x || '', MAX_O).trim(); }).filter(Boolean).slice(0, MAX_OPTS) : [];
   if (!q || opts.length < 2) return null;
   return { q: q, opts: opts, multi: !!(meta && meta.multi) };
 }

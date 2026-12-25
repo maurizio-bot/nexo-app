@@ -7,6 +7,7 @@
  *  · No se guarda nada: se leen los historiales uno a uno (vault_busca.js), sin índice en el teléfono. Mientras se escribe, el texto ya
  *    leído se queda en memoria (hasta TOPE_MEM letras) para no leer otra vez con cada letra; al cerrar la búsqueda se suelta.
  */
+import { corta } from './corta.js'; // F-167
 import { t, getLang } from './i18n.js';
 import { vaultLeeParaBuscar, vaultLoadContacts } from '../vault/vault_manager.js';
 import { _chatKind, _contactName, _myNexoId, _normId } from './chat_format.js';
@@ -53,10 +54,10 @@ export function textoDe(m) {
 export function trozo(s, q) {
   s = String(s).replace(/\s+/g, ' ');
   var p = plano(s), at = p.s.indexOf(q);
-  if (at < 0) return [s.slice(0, 120), '', ''];
+  if (at < 0) return [corta(s, 120), '', ''];
   var a = p.pos[at], b = p.pos[at + q.length], ini = a > 40 ? s.indexOf(' ', a - 32) + 1 : 0;
   if (ini <= 0 || ini > a) ini = a > 40 ? a : 0;
-  return [(ini ? '…' : '') + s.slice(ini, a), s.slice(a, b), s.slice(b, b + 120)];
+  return [(ini ? '…' : '') + s.slice(ini, a), s.slice(a, b), corta(s.slice(b), 120)];
 }
 
 // ---------- la búsqueda ----------
