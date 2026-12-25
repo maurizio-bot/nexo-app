@@ -26,6 +26,7 @@ import org.json.JSONObject
  * de ida y vuelta (calidad del Wi-Fi) y cierra la conexión si en deadMs no llega nada.
  * Tor (ronda 2735): la misma pieza sirve para hablar por Tor: proxy = el SOCKS de Tor (las direcciones .onion se
  * resuelven dentro de Tor) y bindHost = 127.0.0.1 (solo Tor entra por el servicio oculto).
+ * F-191 (b) 2: con la app detrás y nada en curso el latido se espacia (ver toca).
  * Ronda 2772 (pantalla apagada): los tiempos se miden con clock (en Android, elapsedRealtime: sigue contando con el
  * teléfono dormido y no salta si se cambia la hora) y el latido sabe que el teléfono durmió (ver tick).
  */
@@ -58,6 +59,9 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         // F1 E4 (#28/#36): tope duro del plazo para un par que avisó que se duerme, y su latido espaciado (no despertarlo cada 4 s)
         const val DOZE_DEAD_MS = 10 * 60_000L
         const val DOZE_PING_MS = 60_000L
+        // F-191 (b) 2: con la app detrás y nada en curso (ver toca): la señal se vuelve a medir cada tanto, y una lenta se mide como siempre
+        const val MEDIR_MS = 30_000L
+        const val RTT_SANO_MS = 500L
         private const val READ_BLOCK = 64 * 1024
         // Auditoría (ronda 2774): el saludo es un JSON diminuto ({"h":1,"nx":"nx········"}, unas decenas de bytes). Se
         // lee con este tope, no con MAX_FRAME: así alguien de la misma red no puede decir que su saludo mide 48 MB para
@@ -94,6 +98,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         @Volatile var peerDoze = false
         @Volatile var pendingDoze = false // CAMBIOS (b): su z:1 llegó antes de comprobarlo; cuenta al comprobarlo (markVerified)
         @Volatile var lastPing = 0L
+        @Volatile var lastTx = 0L // F-191 (b) 2: último mensaje mandado; sin oír nada después = hay algo en curso
         @Volatile var escribeDesde = 0L // F-26: desde cuándo hay una escritura en curso (hora del hub; 0 = ninguna)
         @Volatile var reloj: () -> Long = { 0L }
         private val lock = java.util.concurrent.locks.ReentrantLock()
@@ -176,8 +181,22 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         vivos.forEach { c ->
             // F-26: mientras conteste (oculto pero despierto), el latido de siempre; callado, cada minuto (no despertarlo cada 4 s)
             if (c.peerDoze && now - c.lastRx > deadMs && now - c.lastPing < DOZE_PING_MS) return@forEach
+            if (!toca(c, now)) return@forEach
             try { if (c.tryWrite("{\"h\":0,\"ts\":$now}")) c.lastPing = now } catch (e: Exception) { drop(c, "escritura: ${e.message}") }
         }
+    }
+
+    /**
+     * F-191 (b) 2: ¿se pregunta en esta vuelta? A la vista, en cada una (4 s), como siempre. Detrás, cada 4 s eran 105 paquetes por minuto y
+     * contacto (151 mil al día); con el enlace sano y nada en curso basta con oír algo cada ~8 s, venga de quien venga: pregunta quien abrió la
+     * conexión y el otro espera a oírlo. Los plazos no cambian (12 s la app, 30 s el cierre, siempre desde lo último que se oyó), así que si el
+     * contacto se va se nota igual de pronto. Una versión vieja sigue preguntando cada 4 s y se le contesta: no corta.
+     */
+    private fun toca(c: Conn, now: Long): Boolean {
+        if (!dozing && !siempreDuerme) return true
+        if (!c.verified && !siempreDuerme) return true // comprobándose (en el servicio sin la app nadie comprueba)
+        if (c.rtt !in 0..RTT_SANO_MS || c.lastTx > c.lastRx) return true
+        return now - c.lastRx >= (if (c.outbound) pingMs * 3 / 2 else pingMs * 2) || now - c.lastPing >= MEDIR_MS
     }
 
     // F1 E4 (#28/#36): este teléfono pasa a segundo plano (z = true) o vuelve (false). Con la CPU dormida el latido no sale y el otro
@@ -190,13 +209,14 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         dozing = z
         val cs = conns.values.filter { it.verified }
         if (cs.isEmpty()) return
-        Thread({ cs.forEach { c -> try { avisaDoze(c) } catch (e: Exception) { } } }, "nexo-lan-doze").apply { isDaemon = true }.start()
+        // F-191 (b) 2: al volver a la app se pregunta ya (detrás el latido va espaciado)
+        Thread({ cs.forEach { c -> try { avisaDoze(c); if (!z) { val t = clock(); if (c.tryWrite("{\"h\":0,\"ts\":$t}")) c.lastPing = t } } catch (e: Exception) { } } }, "nexo-lan-doze").apply { isDaemon = true }.start()
     }
 
     /** Manda un mensaje al contacto. false si no hay conexión (o se acaba de caer). */
     fun send(nx: String, text: String): Boolean {
         val c = conns[nx.lowercase()] ?: return false
-        return try { c.write(text); true } catch (e: Exception) { drop(c, "escritura: ${e.message}"); false }
+        return try { c.lastTx = clock(); c.write(text); true } catch (e: Exception) { drop(c, "escritura: ${e.message}"); false }
     }
 
     /** Cierra la conexión con ese contacto (la app dejó de recibir de él: Wi-Fi caído sin aviso). */
