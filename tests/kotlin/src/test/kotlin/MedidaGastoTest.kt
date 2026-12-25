@@ -31,6 +31,20 @@ class MedidaGastoTest {
         c.nota("rele", true, 30); c.nota("rele", true, 1400); c.nota("rele", false, 1401); c.nota("rele", false, 0)
         assertContentEquals(longArrayOf(2, 1430, 3, 1401), c.foto()["rele"])
     }
+    @Test fun unArchivoCuentaPorLoQueMideNoPorLecturas() {
+        val c = CuentaRed()
+        repeat(1000) { c.corrido("directo", false, 1448) }; c.corrido("directo", true, 100)
+        assertContentEquals(longArrayOf(0, 100, 1034, 1448000), c.foto()["directo"])
+    }
+    // Por Bluetooth (L2CAP) van los mismos BigNet.send y receive, sin Socket: no es red
+    @Test fun elArchivoPorBluetoothNoEsRed() {
+        val dir = java.nio.file.Files.createTempDirectory("nexo").toFile(); val f = java.io.File(dir, "a.enc").apply { writeBytes(ByteArray(50_000) { 7 }) }
+        fun antes() = CuentaRed.shared.foto()["directo"]?.sum() ?: 0L
+        val a = antes(); val sale = java.io.ByteArrayOutputStream()
+        assertTrue(com.nexo.ble.BigNet.send(java.io.ByteArrayInputStream(byteArrayOf(1)), sale, "id1", "tk", f))
+        assertTrue(com.nexo.ble.BigNet.receive(java.io.ByteArrayInputStream(sale.toByteArray()), java.io.ByteArrayOutputStream(), "id1", "tk", java.io.File(dir, "b.enc"), 100_000L))
+        assertEquals(a, antes()); dir.deleteRecursively()
+    }
     // Dos LanHub de verdad por TCP: el latido va aparte de los mensajes
     @Test fun elLatidoDeLaRedLocalVaAparte() {
         val antes = CuentaRed.shared.foto(); val sube = CountDownLatch(2); val llega = CountDownLatch(1)

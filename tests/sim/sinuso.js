@@ -20,7 +20,7 @@ const { importSrc } = require('./srcmod');
   const realSI = global.setInterval; global.setInterval = () => 0;
   const ol = console.log; console.log = noop;
   const USO = [/mensajes enviados|recibidos: \d/, /leídos \d/, /acciones ocultas[^\n]*(enviadas|salieron) \d/, /por tipo/, /\bimage\b|\bfotos? /, /\baudios? por|vídeo por/, /chats? con actividad|de \d+ chats/, /\d+ (contactos|grupos)\b/, /Contactos \(\d/,
-    /tiempo con la app/, /a la vista [^\n·]*\(en \d/, /a la vista \d+ (min|h|s)\b/, /paquetes[^\n]*(enviados|recibidos) \d/, /pantalla encendida/, /salieron \d/, /(enviados|recibidos) \d/, /llegaron \d/, /\d+ de \d+ enviados/, /últ\. msj/, /mensajes [\d,]+ [KM]B/, /internet al abrir el chat[^·\n]*\d+ ve(z|ces)/, /abierta la app/, /elegido por [^\n]*×\d/, /(enviar|recibir) \d+ \(/];
+    /tiempo con la app/, /· (llamadas|mensajes por la red local|buzón de archivos|archivos de teléfono a teléfono) \d/, /a la vista [^\n·]*\(en \d/, /a la vista \d+ (min|h|s)\b/, /paquetes[^\n]*(enviados|recibidos) \d/, /pantalla encendida/, /salieron \d/, /(enviados|recibidos) \d/, /llegaron \d/, /\d+ de \d+ enviados/, /últ\. msj/, /mensajes [\d,]+ [KM]B/, /internet al abrir el chat[^·\n]*\d+ ve(z|ces)/, /abierta la app/, /elegido por [^\n]*×\d/, /(enviar|recibir) \d+ \(/];
   const lleva = (t) => USO.filter((x) => x.test(t)).map((x) => String(x) + ' → ' + x.exec(t)[0]);
   try {
     const AD = await importSrc('ui/autodiag.js'), us = await importSrc('ui/usage_stats.js'), ds = await importSrc('ui/diag_state.js'), pw = await importSrc('ui/usage_power.js');
@@ -46,7 +46,7 @@ const { importSrc } = require('./srcmod');
     mem.nexo_power = JSON.stringify({ [hoy]: { fg: 67 * 60000, fm: 35 * 60000, fd: 10, bm: 12 * h, bd: 107, tmx: 40, tmxAt: ahora, nw: 281e6, nm: 2.7e6, no: 0, mu: { mensajes: 360000, respaldo: 5000 },
       f: { ms: 12 * h, cpu: 32 * 60000, desp: 9 * h, nb: 5e6, k: { pantalla: [7.2 * h, 40], wifi: [12 * h, 1], esc_normal: [13000, 3], esc_rapido: [8000, 2], candados: [21 * 60000, 600], recibir: [19 * 60000, 534] } },
       c: { v: { ms: 0.5 * h, cpu: 0.75 * h, h: { RenderThread: 0.25 * h } }, a: { ms: 10 * h, cpu: 0.5 * h, h: { 'nexo-ws': 0.2 * h } } },
-      r: { w: { e: 700000, r: 701731, c: { latido: [497000, 32e6], rele_app: [90000, 9e6], llamada: [1000, 1e6] } } } } });
+      r: { w: { e: 700000, r: 701731, c: { latido: [497000, 32e6], rele_app: [90000, 9e6], llamada: [1000, 1e6], local: [13000, 1e6], buzon: [14000, 1e6] } } } } });
     // U1 y U2: lo que queda en la bandeja del desarrollador (el mismo texto que sale por el canal)
     AD.setAutoDiagEnabled(true);
     const e1 = AD.autoDiagSendSummary(hoy, us.usageSummaryText(hoy)), res = (AD.autoDiagInbox()[0] || {}).text || '';
@@ -54,7 +54,7 @@ const { importSrc } = require('./srcmod');
     ok('U1_resumen_sin_uso', e1 === 'local' && res.length > 200 && !lleva(res).length, lleva(res).join(' | ') || e1 + ' ' + res);
     const pide = [/llegó el \d+ %/, /llegó el 91 %/, /en menos de 1 s \d+ %, de 5 s \d+ %/, /buzón de archivos: al mandar, media/, /conexión lista en/, /sin relés ×1/, /cambio_camino ×1/, /en segundo plano 8,9 %\/h/, /a la vista 17,1 %\/h/, /40,0 °C/,
       /datos de NEXO [^\n]*MB/, /datos móviles por uso[^\n]*mensajes \d+ %/, /salió el 67 % \(fallos: el otro no llegó a conectar \(90 s\) ×1\)/, /procesador 4 %/, /recibir 3 %, 45 por hora/, /preparado al abrir el chat: se usó el 50 %/,
-      /procesador de Nexbeat[^\n]*a la vista 150 % \(RenderThread 50 %\) · detrás 5 % \(nexo-ws 2 %\)/, /paquetes por Wi-Fi: 1,4 millones[^\n]*latido de la red local 35 %[^\n]*resto 5\d %/];
+      /procesador de Nexbeat[^\n]*a la vista 150 % \(RenderThread 50 %\) · detrás 5 % \(nexo-ws 2 %\)/, /paquetes por Wi-Fi: 1,4 millones[^\n]*latido de la red local 35 %[^\n]*mensajes, archivos y llamadas 2 %[^\n]*resto 5\d %/];
     ok('U2_lo_tecnico', pide.every((x) => x.test(res)), pide.filter((x) => !x.test(res)).join(' | ') + '\n' + res);
     // U3: un aviso suelto, con uno que de verdad no llegó
     const e3 = AD.autoDiagReport('error', 'prueba'), av = (AD.autoDiagInbox()[0] || {}).text || '';
