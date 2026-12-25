@@ -291,7 +291,7 @@ export class LanLink {
   async mira() {
     var self = this, pl = _plugin(), st = null;
     if (pl && typeof pl.lanStatus === 'function') { try { st = await pl.lanStatus(); } catch (e) {} }
-    (st && st.peers || []).forEach(function(p) { var l = self.links.get(_nid(p.nx)); if (l) self._oido(l, p.idle); });
+    (st && st.peers || []).forEach(function(p) { var l = self.links.get(_nid(p.nx)); if (l) self._oido(l, p.oido >= 0 ? p.oido : p.idle); });
     return st;
   }
   _oido(l, idle) { if (l.up && l.verified && idle >= 0) l.vistoAt = Math.max(l.vistoAt || 0, Date.now() - idle); }
@@ -501,7 +501,7 @@ export class LanLink {
       if (l.sinApp && now - (l.verifyAt || 0) > l.sinAppMs) { l.sinAppMs = Math.min(l.sinAppMs * 2, SIN_APP_MAX_MS); self._verify(nx); } // F-169: ¿despertó su app?
       var p = q[nx];
       if (!p) return;
-      l.rtt = p.rtt; l.idle = p.idle; self._oido(l, p.idle);
+      l.rtt = p.rtt; l.idle = p.idle; self._oido(l, p.oido >= 0 ? p.oido : p.idle);
       // F-26 (#28/#36): quien avisó que se duerme conserva la conexión hasta 10 min (LanHub), pero callado > 31 s no es camino: lo suyo se
       // mueve y se le busca por Bluetooth, como cuando se cortaba. Al contestar vuelve al momento, sin reconectar ni comprobarse otra vez
       // (solo si él avisó, y a la segunda vuelta: al despertar ESTE teléfono todos parecen callados un instante)
