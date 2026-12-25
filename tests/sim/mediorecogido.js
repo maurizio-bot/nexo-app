@@ -127,7 +127,11 @@ function caso() {
   const disco = clona(), k1 = r1.events.length, k2 = r2.events.length;
   const largo = 'L' + Array.from({ length: 45000 }, (_, i) => 'abcdefghijklmnopqrstuvwxyz0123456789'[((i * 7919) ^ (i >> 3)) % 36]).join('');
   if (CASO === 'N') { sendText(A, 'suelto uno'); await sleep(300); sendText(A, 'suelto dos'); r.N_sueltos_s = await waitFor(estan(['suelto uno', 'suelto dos']), 30000); }
-  if (CASO === 'P') sendText(A, 'pegado'); // en el mismo momento: el primer trozo (200 letras) sale en el mismo sobre que este texto
+  if (CASO === 'P') { // el primer trozo (200 letras) sale en el mismo sobre que otro texto: lo que A junta espera a tener los dos
+    const nt = A.win.bleInterface.net, vacia = nt._joinFlush.bind(nt), t0 = Date.now();
+    nt._joinFlush = (nx) => { const g = nt._joinQ && nt._joinQ.get(nx); if (g && g.items.length < 2 && Date.now() - t0 < 15000) { clearTimeout(g.timer); g.timer = setTimeout(() => nt._joinFlush(nx), 100); return; } vacia(nx); };
+    sendText(A, 'pegado');
+  }
   sendText(A, largo);
   r.M_sale_s = await waitFor(estan([largo]), 60000);
   const vistos = new Set(), evs = [], aB = B.win.bleInterface.net;
@@ -149,7 +153,7 @@ function caso() {
   const mitad = Math.floor(r.M_total / 2);
   const evsDe = (f) => Array.from(new Set(trozos.filter(f).map((t) => t.ev))), prim = evsDe((t) => t.i < mitad);
   nB.netBgInbox = prim.slice(); nB._netBase = 0;
-  if (CASO === 'N') nB.netBgInbox = sueltos.concat(nB.netBgInbox);
+  if (CASO !== 'M') nB.netBgInbox = sueltos.concat(nB.netBgInbox);
   const deMitad = () => (nB.netBgInbox || []).length === prim.length && nB.netBgInbox.every((e) => !sueltos.includes(e));
   await reabre();
   if (CASO === 'N') {
@@ -205,7 +209,9 @@ function caso() {
     const n = enBuzon(chats()).size, m = (await A.win.vaultLoadMessages(idB)).find((x) => x.content === 'hola A');
     const el = m && A.win.document.querySelector('[data-msg-id="' + m.msgId + '"]');
     const toca = () => ['pointerdown', 'pointerup'].forEach((t) => el.dispatchEvent(new A.win.MouseEvent(t, { bubbles: true, clientX: 120, clientY: 300 })));
-    if (el) { toca(); await sleep(60); toca(); }
+    // Los dos toques seguidos, sin espera: con la máquina cargada, una espera de 60 ms pasaba de los 320 ms de un doble toque y no había reacción
+    if (el) { toca(); toca(); }
+    r.reaccion_puesta = (await waitFor(async () => ((await A.win.vaultLoadMessages(idB)).find((x) => m && x.msgId === m.msgId) || {}).reactions, 5000)) !== null;
     r.reaccion_s = await waitFor(() => enBuzon(chats()).size > n, 15000);
   };
   // H: retenido por cambio de clave
@@ -256,6 +262,8 @@ function caso() {
   // R: A no recibió el ✓✓ de «hola B» y lo repite cuando B ya ve su clave cambiada: B ya lo tiene en el chat, así que no es un mensaje retenido más
   if (CASO === 'R') {
   const rep = async (chats) => { const m = (await A.win.vaultLoadMessages(idB)).find((x) => x._own && x.content === 'hola B');
+    // cuando ya no lo tiene en marcha: así lo cifra otra vez (el mismo sobre repetido B ni lo abre)
+    r.R_libre_s = await waitFor(() => !A.win.bleInterface.ackSystem.pendingAcks.has(m.msgId), 60000);
     A.win.bleInterface.sendChatMessage(idB, 'hola B', m.msgId, m.seq).catch(() => {}); r.R_repite_s = await waitFor(() => enBuzon(chats()).has(m.msgId), 20000); r._id = m.msgId; };
   r.R_retenido = await retiene(['de verdad'], rep);
   r.R_en_disco = Object.values(JSON.parse(nB.files.get('nexo_retenidos.json') || '{}')).some((e) => e.id === r._id);
@@ -277,7 +285,7 @@ function caso() {
   r.L_limpio_s = await waitFor(enDisco, 15000);
   }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = Object.keys(r).filter((k) => /_s$/.test(k)).every((k) => r[k] !== null) && ({
+  const ok = Object.keys(r).filter((k) => /_s$/.test(k)).every((k) => r[k] !== null) && r.reaccion_puesta !== false && ({
     M: () => r.M_total > 1 && r.M_trozos === r.M_total && r.M_mitad_en_nativo && 'M_esta_s' in r,
     P: () => r.juntos > 0 && r.M_trozos === r.M_total && r.M_mitad_en_nativo && r.N_veces === '1,1',
     N: () => r.M_total > 1 && r.M_trozos === r.M_total && r.N_sueltos >= 2 && r.N_sigue_la_mitad && r.N_veces === '1,1,1' && 'M_esta_s' in r,
@@ -297,11 +305,13 @@ function caso() {
 }
 function todos() {
   const { spawn } = require('child_process');
-  Promise.all(['M', 'N', 'P', 'R', 'H', 'J', 'K', 'F', 'L', 'S'].map((c) => new Promise((res) => {
+  const tanda = (cs) => Promise.all(cs.map((c) => new Promise((res) => {
     let sal = ''; const p = spawn(process.execPath, [__filename, buildDir, c], { stdio: ['ignore', 'pipe', 'inherit'] });
     p.stdout.on('data', (d) => { sal += d; });
     p.on('close', (code) => { const l = sal.split('\n').find((x) => x.startsWith('MEDIORECOGIDO ')); let o = null; try { o = JSON.parse(l.slice(14)); } catch (e) {} res(Object.assign({ caso: c, error: o ? undefined : 'sin resultado' }, o, { ok: code === 0 })); });
-  }))).then((casos) => {
+  })));
+  // de cinco en cinco: diez parejas de teléfonos a la vez cargaban la máquina hasta falsear los tiempos
+  tanda(['K', 'M', 'P', 'H', 'L']).then((a) => tanda(['N', 'R', 'J', 'F', 'S']).then((b) => a.concat(b))).then((casos) => {
     const ok = casos.every((c) => c.ok);
     console.log('MEDIORECOGIDO ' + JSON.stringify({ prueba: 'mediorecogido', build: path.basename(buildDir), casos, resultado: ok ? 'OK' : 'FALLO' }));
     process.exit(ok ? 0 : 1);
