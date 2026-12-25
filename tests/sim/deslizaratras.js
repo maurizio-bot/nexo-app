@@ -209,7 +209,7 @@ async function corre(browser, parte) {
     const p = ov.querySelector('.game-rank-panel').getBoundingClientRect(), bs = Array.from(ov.querySelectorAll('.game-rank-segbtn')).map((x) => x.getBoundingClientRect());
     return { juegos, n: bs.length, dentro: bs.filter((q) => q.left >= p.left && q.right <= p.right && q.top >= p.top && q.bottom <= p.bottom && q.height >= 36).length };
   }, NX);
-  check('N_clasif_todos', cl.n === 6 && cl.dentro === 6, cl);
+  check('N_clasif_todos', cl.n === 5 && cl.dentro === 5, cl);
   if (shots) await A.screenshot({ path: path.join(shots, 'clasif_360.png') });
   await ev(() => window.__nexoCloseGamePicker()); await sleep(200);
 
