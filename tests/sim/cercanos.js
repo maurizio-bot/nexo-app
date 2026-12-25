@@ -2,6 +2,7 @@
 //  K1 sin nadie cerca no hay línea; con Beto dice 1; al ver a Carla y Dora, 3
 //  K2 tocar la línea abre en UN toque el mismo panel que el «+», sin hoja en medio
 //  K3 no queda nada de la hoja «Cerca de ti» ni de los saludos, y el «+» va sin número
+//  K5 «Los teléfonos que encuentre aparecerán aquí» solo sale con la lista del panel vacía (coordinación 25-12)
 //  K4 se van todos: al rato la línea se quita
 // Uso: node tests/sim/zona.js cercanos.js (CERCANOS_FOTOS=<carpeta> guarda capturas)
 'use strict';
@@ -33,7 +34,9 @@ const out = (r, c) => { console.log('CERCANOS ' + JSON.stringify(r)); process.ex
   const esContacto = (p, x) => p.evaluate((n) => (window.vaultLoadContacts() || []).some((c) => String(c.nexoId || c.deviceUUID).toLowerCase() === n), x);
   // K1
   const nadie = await pastilla();
-  await panel(P.B, true); await panel(A, true); await espera(() => ve('B'), 20000);
+  const lista = () => A.evaluate(() => { const v = (x) => !!x && x.getClientRects().length > 0; return { pista: v(document.querySelector('#ble-panel .ble-empty')), filas: Array.from(document.querySelectorAll('#ble-new-device > div')).filter(v).length }; });
+  await panel(A, true); const vacia = await lista();
+  await panel(P.B, true); await espera(() => ve('B'), 20000);
   await A.evaluate((n) => window.bleInterface._addNewDevice(n), id.B);
   await espera(async () => (await esContacto(A, id.B)) && (await esContacto(P.B, id.A)), 25000);
   await panel(A, false); await panel(P.B, false);
@@ -47,10 +50,11 @@ const out = (r, c) => { console.log('CERCANOS ' + JSON.stringify(r)); process.ex
   const vista = () => A.evaluate(() => { const e = document.getElementById('ble-panel'), v = (x) => !!x && x.getClientRects().length > 0; return { panel: e.classList.contains('active'), capa: document.getElementById('ble-overlay') ? document.getElementById('ble-overlay').classList.contains('active') : null, buscando: !!window.bleInterface.isScanning, hojas: Array.from(document.querySelectorAll('.nx-chat-sheet')).filter(v).length }; });
   const antes = await vista();
   await A.locator('#nx-cerca').click(); const enUno = await vista();
-  await espera(async () => (await vista()).buscando, 5000); const linea = await vista(); await foto('3_panel');
+  await espera(async () => (await vista()).buscando, 5000); const linea = await vista(); await espera(async () => (await lista()).filas >= 2, 20000); const llena = await lista(); await foto('3_panel');
   await panel(A, false); await espera(() => A.evaluate(() => !window.bleInterface.isScanning), 20000);
   await A.locator('#ble-fab-btn').click(); await espera(async () => (await vista()).buscando, 5000); const mas = await vista(); await panel(A, false);
   ok('K2_un_toque', !antes.panel && enUno.panel && enUno.hojas === 0 && linea.buscando && JSON.stringify(linea) === JSON.stringify(mas), { antes, enUno, linea, mas });
+  ok('K5_pista', vacia.pista && vacia.filas === 0 && llena.filas >= 2 && !llena.pista, { vacia, llena });
   // K3
   const resto = await A.evaluate(() => ({ hoja: !!document.getElementById('nx-cerca-hoja'), saludo: typeof window.NEXO_saludoLlega, numero: !!document.querySelector('#ble-fab-btn .ble-fab-badge'), mas: !!document.querySelector('#ble-fab-btn svg') }));
   ok('K3_sin_hoja_ni_saludos', !resto.hoja && resto.saludo === 'undefined' && !resto.numero && resto.mas, resto);
