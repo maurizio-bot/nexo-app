@@ -147,7 +147,7 @@ internal fun NexoBlePlugin.updateInstallImpl(call: PluginCall) {
                     val chunk = ByteArray(64 * 1024)
                     while (true) {
                         val n = ins.read(chunk); if (n < 0) break
-                        done += n; CuentaRed.shared.nota("app", false, n)
+                        done += n; CuentaRed.shared.corrido("app", false, n)
                         if (done > UpdateSpec.MAX_APK_BYTES) throw java.io.IOException("demasiado grande")
                         os.write(chunk, 0, n)
                         val pct = if (total > 0) (done * 100 / total).toInt() else -1

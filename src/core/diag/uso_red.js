@@ -6,7 +6,9 @@
  * por cada MTU bytes, sin los acuses que pone la red: lo que falta hasta el total de Android es «resto».
  */
 var MTU = 1400, BLOB = '"kind":1064'; // el de net_link_shared.js (los trozos del buzón de archivos)
-var CAUSAS = { latido: 'latido de la red local', local: 'mensajes por la red local', busca: 'buscar en la red local', directo: 'archivos de teléfono a teléfono', rele_app: 'relés de la app', rele: 'relés del nativo', prestado: 'internet prestado', buzon: 'buzón de archivos', respaldo: 'respaldo', app: 'actualizaciones', llamada: 'llamadas' }; // i18n-ok: texto para el desarrollador
+var CAUSAS = { latido: 'latido de la red local', local: 'mensajes por la red local', busca: 'buscar en la red local', directo: 'archivos de teléfono a teléfono', rele_app: 'relés de la app', rele: 'relés del nativo', prestado: 'internet prestado', buzon: 'buzón de archivos', app: 'actualizaciones', llamada: 'llamadas' }; // i18n-ok: texto para el desarrollador
+var DENTRO = { respaldo: 'respaldo', llamadas: 'llamadas' }; // i18n-ok: texto para el desarrollador
+var LOCALES = { latido: 1, local: 1, busca: 1, directo: 1 }; // siempre por Wi-Fi, aunque la red del teléfono sean los datos (un Wi-Fi sin internet)
 var acu = {}, tope = 5;
 function _suma(o, c, paq, bytes) { var a = o[c] || (o[c] = [0, 0]); a[0] += paq; a[1] += bytes; }
 function _paq(bytes) { return 1 + Math.floor(Math.max(0, bytes - 1) / MTU); }
@@ -21,8 +23,11 @@ export function redRele(r, trama, sale) {
     redNota(buz ? 'buzon' : 'rele_app', sale, 0, n);
   } catch (e) {}
 }
-/** Un paquete del respaldo o de voz que sale por los relés: ya se contó en su trama, se cambia de causa */
-export function redCambia(causa, bytes) { if (bytes > 0) { var p = _paq(bytes); _suma(acu, causa, p, bytes); _suma(acu, 'rele_app', -p, -bytes); } }
+/** Un paquete del respaldo o de voz que va por los relés: su trama ya se contó en ellos; se dice aparte y no se suma. Por el internet de otro, no */
+export function redDentro(clase, bytes) {
+  try { var n = window.bleInterface && window.bleInterface.net; if (n && typeof n.gwOnly === 'function' && n.gwOnly()) return; } catch (e) {}
+  if (DENTRO[clase] && bytes > 0) _suma(acu, clase, _paq(bytes), bytes);
+}
 /** Lo contado en la app desde la última vez */
 export function redToma() { var a = acu; acu = {}; return a; }
 
@@ -34,7 +39,7 @@ export function gastoResta(p, c) {
   Object.keys(m.hilos || {}).forEach(function(n) { var x = _crece((a.hilos || {})[n], m.hilos[n], nuevo); if (x > 0) r.h[n] = x; });
   Object.keys(m.red || {}).forEach(function(n) {
     var o = (a.red || {})[n] || [], b = m.red[n], d = [0, 1, 2, 3].map(function(i) { return _crece(o[i], b[i], nuevo); });
-    if (d[0] + d[2] > 0) r.red[n] = [d[0] + d[2], d[1] + d[3]];
+    if (d[0] + d[2] > 0) r.red[n] = [d[0] + d[2], d[1] + d[3], d[0]];
   });
   if (typeof c.ptx === 'number' && typeof p.ptx === 'number') { r.e = _crece(p.ptx, c.ptx, false); r.r = _crece(p.prx, c.prx, false); }
   return r;
@@ -43,8 +48,12 @@ export function gastoResta(p, c) {
 export function gastoSuma(d, g, vista, red, app) {
   var c = d.c || (d.c = {}), l = vista ? 'v' : 'a', o = c[l] || (c[l] = { ms: 0, cpu: 0, h: {} });
   o.ms += g.ms; o.cpu += g.cpu; Object.keys(g.h).forEach(function(n) { o.h[n] = (o.h[n] || 0) + g.h[n]; });
-  var k = red === 'wifi' ? 'w' : red === 'movil' ? 'm' : 'o', t = (d.r || (d.r = {}))[k] || (d.r[k] = { e: 0, r: 0, c: {} });
-  t.e += g.e; t.r += g.r; [g.red, app || {}].forEach(function(x) { Object.keys(x).forEach(function(n) { _suma(t.c, n, x[n][0], x[n][1]); }); });
+  var k = red === 'wifi' ? 'w' : red === 'movil' ? 'm' : 'o', dia = d.r || (d.r = {}), de = function(x) { return dia[x] || (dia[x] = { e: 0, r: 0, c: {} }); }, t = de(k);
+  t.e += g.e; t.r += g.r; [g.red, app || {}].forEach(function(x) { Object.keys(x).forEach(function(n) { 
+    var y = x[n], u = t;
+    if (LOCALES[n] && k !== 'w') { u = de('w'); u.e += y[2]; u.r += y[0] - y[2]; t.e = Math.max(0, t.e - y[2]); t.r = Math.max(0, t.r - (y[0] - y[2])); }
+    _suma(u.c, n, y[0], y[1]);
+  }); });
 }
 function _t(ms) { return ms >= 60000 ? Math.round(ms / 60000) + ' min' : Math.round(ms / 1000) + ' s'; }
 function _rato(ms) { return ms >= 3600000 ? (Math.round(ms / 360000) / 10).toString().replace('.', ',') + ' h' : _t(ms); }
@@ -60,8 +69,9 @@ export function gastoLineas(d, mb) {
   [['w', 'Wi-Fi'], ['m', 'datos móviles'], ['o', 'otra red o al cambiar']].forEach(function(x) { // i18n-ok: texto para el desarrollador
     var t = (d.r || {})[x[0]]; if (!t || !(t.e + t.r > 0)) return;
     var ks = Object.keys(t.c).filter(function(n) { return CAUSAS[n] && t.c[n][0] > 0; }).sort(function(a, b) { return t.c[b][0] - t.c[a][0]; });
+    var ds = Object.keys(DENTRO).filter(function(n) { return t.c[n] && t.c[n][0] > 0; });
     var resto = t.e + t.r - ks.reduce(function(s, n) { return s + t.c[n][0]; }, 0);
-    out.push('paquetes por ' + x[1] + ': enviados ' + t.e + ', recibidos ' + t.r + ks.map(function(n) { return ' · ' + CAUSAS[n] + ' ' + t.c[n][0] + ' (' + mb(Math.max(0, t.c[n][1])) + ')'; }).join('') + (resto > 0 ? ' · resto ' + resto : '')); // i18n-ok: texto para el desarrollador
+    out.push('paquetes por ' + x[1] + ': enviados ' + t.e + ', recibidos ' + t.r + ks.map(function(n) { return ' · ' + CAUSAS[n] + ' ' + t.c[n][0] + ' (' + mb(Math.max(0, t.c[n][1])) + ')'; }).join('') + (resto > 0 ? ' · resto ' + resto : '') + (ds.length ? ' · de los relés: ' + ds.map(function(n) { return DENTRO[n] + ' ' + t.c[n][0] + ' (' + mb(t.c[n][1]) + ')'; }).join(', ') : '')); // i18n-ok: texto para el desarrollador
   });
   return out;
 }

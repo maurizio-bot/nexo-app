@@ -65,7 +65,10 @@ function _gastoCpu(l) { // F-191 (b): minutos de procesador → parte del rato; 
 function _gastoRed(l) { // paquetes: el total redondeado y cada causa en parte del total
   var m = /^(\s*paquetes por [^:]+): enviados (\d+), recibidos (\d+)(.*)$/.exec(l); if (!m) return null;
   var t = +m[2] + +m[3], tot = t >= 1e6 ? String(Math.round(t / 1e5) / 10).replace('.', ',') + ' millones' : t >= 1000 ? Math.round(t / 1000) + ' mil' : 'menos de mil';
-  return m[1] + ': ' + tot + m[4].replace(/ (\d+)(?: \([^)]*\))?(?= ·|$)/g, function(x, n) { return ' ' + _pc(+n, t); });
+  var ps = m[4].split(' · ').filter(function(p) { return p && !/^de los relés: /.test(p); }), uso = 0; // lo que hace la persona, junto en una sola parte
+  ps = ps.filter(function(p) { var u = /^(?:llamadas|mensajes por la red local|buzón de archivos|archivos de teléfono a teléfono) (\d+)/.exec(p); if (u) uso += +u[1]; return !u; });
+  if (uso) ps.splice(ps.length && /^resto /.test(ps[ps.length - 1]) ? ps.length - 1 : ps.length, 0, 'mensajes, archivos y llamadas ' + uso);
+  return m[1] + ': ' + tot + ps.map(function(p) { return ' · ' + p; }).join('').replace(/ (\d+)(?: \([^)]*\))?(?= ·|$)/g, function(x, n) { return ' ' + _pc(+n, t); });
 }
 
 // [qué línea, qué se hace con ella]; null = no sale. La primera que coincide.

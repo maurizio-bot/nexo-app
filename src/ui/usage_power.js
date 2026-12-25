@@ -113,7 +113,7 @@ function _sample() {
   var pl = _plugin(); if (!pl || typeof pl.getPowerStatus !== 'function') return Promise.resolve(null);
   _flushVis();
   var vis = _visAccum; _visAccum = 0;
-  return Promise.resolve(pl.getPowerStatus()).then(function(r) {
+  return Promise.resolve(pl.getPowerStatus({ gasto: true })).then(function(r) {
     if (!r || typeof r.level !== 'number') return null;
     var cur = { at: _now(), level: r.level, charging: !!r.charging, rx: r.rx, tx: r.tx, prx: r.prx, ptx: r.ptx, net: r.net, cc: r.cc, med: r.med };
     if (typeof r.temp === 'number') _note(function(d) { if (!(d.tmx >= r.temp)) { d.tmx = r.temp; d.tmxAt = _now(); } }); // 3256: temperatura máxima del día

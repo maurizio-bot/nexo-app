@@ -46,9 +46,9 @@ function _anota(p, lado, txt) {
 function _cuenta(s) { var n = {}; (s || new Map()).forEach(function(k) { n[k] = (n[k] || 0) + 1; }); return Object.keys(n).sort().map(function(k) { return k + ' ×' + n[k]; }).join(', ') || 'ninguna'; }
 // F-191 (b): los paquetes de la llamada directa, desde la última vez que se miró
 function _cuentaRed(p, r) {
-  var q = (r.packetsSent || 0) + (r.packetsReceived || 0), b = (r.bytesSent || 0) + (r.bytesReceived || 0), a = p._red && p._red.id === r.id ? p._red : { q: 0, b: 0 };
+  var q = (r.packetsSent || 0) + (r.packetsReceived || 0), b = (r.bytesSent || 0) + (r.bytesReceived || 0), t = p._red || (p._red = {}), a = t[r.id] || { q: 0, b: 0 };
   if (q > a.q) redNota('llamada', true, q - a.q, Math.max(0, b - a.b));
-  p._red = { id: r.id, q: q, b: b };
+  t[r.id] = { q: q, b: b }; // por par: puede haber dos elegidos a la vez
 }
 function _RTC() { return (typeof window !== 'undefined' && window.RTCPeerConnection) || null; }
 

@@ -110,7 +110,7 @@ internal fun NexoBlePlugin.getPowerStatusImpl(call: PluginCall) {
         try { if (android.os.Build.VERSION.SDK_INT >= 29) out.put("thermal", pm.currentThermalStatus) } catch (e: Throwable) {}
         // D2 (13-12): contador de carga en µAh (más fino que el %, como Battery Historian); la app decide si creerle (usage_power.js)
         try { val cc = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER); if (cc > 0) out.put("cc", cc) } catch (e: Throwable) {}
-        try { out.put("med", MedidaBatHome.json(context)) } catch (e: Throwable) {} // F-32: qué tiene tomado Nexbeat (candados, Wi-Fi, escaneo) y su procesador
+        try { out.put("med", MedidaBatHome.json(context, call.getBoolean("gasto", false) == true)) } catch (e: Throwable) {} // F-32: qué tiene tomado Nexbeat (candados, Wi-Fi, escaneo) y su procesador
         try { out.put("idle", pm.isDeviceIdleMode) } catch (e: Exception) {}
         try { out.put("interactive", pm.isInteractive) } catch (e: Exception) {}
         try { out.put("ignoringOpt", pm.isIgnoringBatteryOptimizations(context.packageName)) } catch (e: Exception) {}
