@@ -12,6 +12,7 @@
 //  C13 mientras se prepara dice «Preparando…», y se quita al enseñarla · C14 dos toques seguidos en «Guardar» o «Compartir» = una sola vez
 //  C15 si una imagen no acaba de cargar, se rinde y lo dice; otro toque mientras tanto contesta, y la siguiente captura sale
 //  C16 un vídeo o un lienzo grande entra a su tamaño a la vista
+//  C17 una llamada que entra (la capa más baja de las suyas) queda encima de la vista previa: se puede contestar y colgar
 //  C8 un «ver una vez» sin abrir sale tapado: nunca su contenido
 // Uso: node captlarga.js <dir_build>
 'use strict';
@@ -91,6 +92,7 @@ const out = (r, c) => { console.log('CAPTLARGA ' + JSON.stringify(r)); process.e
     ok('C2_a_la_vista', await page.evaluate(() => ['.nx-capl-img', '#nexo-captura-guarda', '#nexo-captura-comparte'].every((s) => { const e = document.querySelector('#nexo-captura ' + s), b = e.getBoundingClientRect(), x = b.left + b.width / 2, y = Math.min(innerHeight / 2, b.top + b.height / 2), t = document.elementFromPoint(x, s[0] === '#' ? b.top + b.height / 2 : y); return b.left >= 0 && b.right <= innerWidth && t === e; })));
     ok('C4_hay_bloque', await page.evaluate(() => ['1', '2', '3'].every((n) => document.querySelector('#messages-container .message[data-msg-id="cl' + n + '_abcdefgh"]').classList.contains('nx-blk'))));
     ok('C12_salida', await page.evaluate(() => { const e = document.getElementById('nexo-captura-cierra'); if (!e) return false; const b = e.getBoundingClientRect(); return b.width >= 44 && b.height >= 44 && b.right <= innerWidth && b.right > innerWidth - 40 && b.top >= 0 && b.bottom < 90 && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === e && e.textContent.trim() === 'Cerrar'; }));
+    ok('C17_llamada_encima', await page.evaluate(() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:2147483600;'; document.body.insertBefore(d, document.body.firstChild); const v = document.elementFromPoint(innerWidth / 2, innerHeight / 2) === d; d.remove(); return v; }));
     r.medidas = m; const px = m.w * m.h;
     // de más: el nombre del chat, los márgenes y el nombre de quien escribe, que pasa a verse en el primer mensaje de un bloque cortado
     ok('C2_alta', m.h / m.e > m.pantalla * 1.3 && m.h / m.e - m.alto > 0 && m.h / m.e - m.alto < 130 && m.e >= 1, m);
