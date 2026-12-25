@@ -14,37 +14,38 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-<<<<<<< HEAD
-- Captura larga: en la información del chat, o al marcar dos o más mensajes, elige el primero y el último. Todo lo de en medio sale en una sola imagen para guardar o compartir.
-=======
 - Pausa en todos los juegos: en tenis, laberinto y Tetris versus se para para los dos.
 - Botones más fáciles de tocar en toda la app, y con nombre para el lector de pantalla.
+- Lo que llega con la app cerrada entra a la primera, también los textos largos que se mandaron dos veces.
 </es-419>
 <it-IT>
 - Pausa in tutti i giochi: in tennis, labirinto e Tetris versus si ferma per entrambi.
 - Pulsanti più facili da toccare in tutta l'app, con nome per il lettore di schermo.
+- Ciò che arriva ad app chiusa entra subito, anche i testi lunghi inviati due volte.
 </it-IT>
 <en-US>
 - Pause in every game: in tennis, maze and Tetris versus it stops for both players.
 - Buttons are easier to tap across the app, and named for screen readers.
+- What arrives while the app is closed shows up right away, including long texts that were sent twice.
 </en-US>
 <pt-BR>
 - Pausa em todos os jogos: no tênis, no labirinto e no Tetris versus, para os dois.
 - Botões mais fáceis de tocar em todo o app, e com nome para o leitor de tela.
+- O que chega com o app fechado entra de primeira, também os textos longos enviados duas vezes.
 </pt-BR>
 <fr-FR>
 - Pause dans tous les jeux : au tennis, au labyrinthe et à Tetris versus, elle vaut pour les deux.
 - Boutons plus faciles à toucher dans toute l'app, nommés pour le lecteur d'écran.
+- Ce qui arrive app fermée s’affiche tout de suite, y compris les longs textes envoyés deux fois.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK 3824 (junta-b15: F-164 y F-92; 24-12-2026)
+### APK de d18-captura (rev/beeac06: D-18; 25-12-2026)
 
 <es-419>
-- Sin internet, tus mensajes pueden pasar por un teléfono cercano. Si esa conexión se corta, ahora se vuelve a pedir más rápido.
->>>>>>> origin/claude/d15b-botones
+- Captura larga: en la información del chat, o al marcar dos o más mensajes, elige el primero y el último. Todo lo de en medio sale en una sola imagen para guardar o compartir.
 </es-419>
 <it-IT>
 - Screenshot lungo: nelle informazioni della chat, o selezionando due o più messaggi, scegli il primo e l’ultimo. Tutto quello in mezzo esce in un’unica immagine da salvare o condividere.
@@ -58,9 +59,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Capture longue : dans les infos de la discussion, ou en sélectionnant deux messages ou plus, choisissez le premier et le dernier. Tout ce qui est entre les deux sort en une seule image à enregistrer ou à partager.
 </fr-FR>
-
-<<<<<<< HEAD
-## Historial
 
 ### APK de f167-arreglo (F-167; 25-12-2026)
 
@@ -104,9 +102,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 </fr-FR>
 
 ### APK 3823 (junta-s14, rev/e875502: D-9, D-10, D-14, D-21 y deslizar; 24-12-2026)
-=======
-### APK 3823 (junta-s14; 24-12-2026)
->>>>>>> origin/claude/d15b-botones
 
 <es-419>
 - Cuando te escriben, un pulpito teclea junto al nombre; debajo, «en línea» o la última vez. Se apaga en Ajustes.
