@@ -2884,6 +2884,7 @@ class NativePhone {
         const j = self.evidKey.publicKey.export({ format: 'jwk' });
         c.resolve({ sig: nodeCrypto.sign('sha256', Buffer.from('nexo-evid|' + a.h), { key: self.evidKey.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64'), pub: Buffer.concat([Buffer.from([4]), Buffer.from(j.x, 'base64url'), Buffer.from(j.y, 'base64url')]).toString('base64') });
       }),
+      shareImage: wrap('shareImage', (c, a) => { (self.shared = self.shared || []).push(a); c.resolve({ shared: true }); }),
       saveToGallery: wrap('saveToGallery', (c, a) => { (self.gallery = self.gallery || []).push(a); c.resolve({ saved: true }); }),
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
       // diag. 3232 (Kotlin setAddKeysImpl): claves de los agregados de cerca en curso; solo firman/comprueban la prueba de vida del enlace

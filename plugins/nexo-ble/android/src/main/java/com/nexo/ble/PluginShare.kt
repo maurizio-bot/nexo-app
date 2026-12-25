@@ -32,6 +32,38 @@ internal fun NexoBlePlugin.shareTextImpl(call: PluginCall) {
     } catch (e: Exception) { call.reject("no se pudo compartir: ${e.message}") }
 }
 
+// D-18: la imagen compartida es un trozo de chat: no se queda en la caché. La otra app la lee al momento; se borra al compartir otra y al abrir la app
+private const val CAPTURA = "Nexbeat_captura_"
+internal fun NexoBlePlugin.capturaBarre() {
+    try { java.io.File(context.cacheDir, "nexo_open").listFiles()?.forEach { if (it.isFile && it.name.startsWith(CAPTURA)) it.delete() } } catch (e: Exception) { }
+}
+
+/** D-18 — shareImage({ base64, mime }): el menú del teléfono con esa imagen (captura larga). Va por el FileProvider, con permiso de lectura solo
+ * para la app elegida. Devuelve { shared }. */
+internal fun NexoBlePlugin.shareImageImpl(call: PluginCall) {
+    val b64 = call.getString("base64")
+    val mime = call.getString("mime")
+    if (b64.isNullOrEmpty() || (mime != "image/png" && mime != "image/jpeg")) { call.reject("imagen no válida"); return }
+    val act = activity
+    if (act == null) { call.reject("sin pantalla"); return }
+    try {
+        capturaBarre()
+        val file = writeCacheFile("nexo_open", CAPTURA + System.currentTimeMillis() + if (mime == "image/png") ".png" else ".jpg", b64)
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = mime
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = android.content.ClipData.newRawUri(null, uri) // el permiso de lectura viaja con la imagen, también en el menú
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        act.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        call.resolve(JSObject().put("shared", true))
+    } catch (e: Exception) {
+        Log.w(TAG, "Compartir imagen: ${e.message}")
+        call.resolve(JSObject().put("shared", false))
+    }
+}
+
 /** La app se abrió (o volvió) con un enlace de invitación nuestro → evento onInviteLink {id, code} (se guarda si la app aún no escucha). */
 internal fun NexoBlePlugin.checkInviteIntent(given: Intent? = null) {
     try {

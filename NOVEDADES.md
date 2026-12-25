@@ -14,6 +14,68 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Cerca de ti: la lista de chats dice cuánta gente con Nexbeat tienes cerca. Al tocarlo ves cuáles son tus contactos; de los demás, solo cuántos.
+- Saludos entre contactos cercanos, solo si los dos los encienden.
+</es-419>
+<it-IT>
+- Vicino a te: l’elenco delle chat dice quante persone con Nexbeat hai vicino. Toccalo per vedere quali sono tuoi contatti; degli altri, solo il numero.
+- Saluti tra contatti vicini, solo se entrambi li attivano.
+</it-IT>
+<en-US>
+- Near you: the chat list shows how many people with Nexbeat are nearby. Tap it to see which are your contacts; for everyone else, only the number.
+- Greetings between nearby contacts, only if you both turn them on.
+</en-US>
+<pt-BR>
+- Perto de você: a lista de conversas mostra quantas pessoas com Nexbeat estão por perto. Toque para ver quais são seus contatos; dos outros, só o número.
+- Cumprimentos entre contatos próximos, só se os dois ativarem.
+</pt-BR>
+<fr-FR>
+- Près de vous : la liste des discussions indique combien de personnes avec Nexbeat sont proches. Touchez pour voir vos contacts ; pour les autres, seulement le nombre.
+- Saluts entre contacts proches, seulement si vous les activez tous les deux.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK de d18-captura (D-18; 25-12-2026)
+
+<es-419>
+- Captura larga: en la información del chat, o al marcar dos o más mensajes, elige el primero y el último. Todo lo de en medio sale en una sola imagen para guardar o compartir.
+</es-419>
+<it-IT>
+- Screenshot lungo: nelle informazioni della chat, o selezionando due o più messaggi, scegli il primo e l’ultimo. Tutto quello in mezzo esce in un’unica immagine da salvare o condividere.
+</it-IT>
+<en-US>
+- Long screenshot: from the chat’s info, or by selecting two or more messages, pick the first and the last. Everything in between comes out as a single image to save or share.
+</en-US>
+<pt-BR>
+- Captura longa: nas informações da conversa, ou ao marcar duas ou mais mensagens, escolha a primeira e a última. Tudo o que está no meio sai em uma única imagem para salvar ou compartilhar.
+</pt-BR>
+<fr-FR>
+- Capture longue : dans les infos de la discussion, ou en sélectionnant deux messages ou plus, choisissez le premier et le dernier. Tout ce qui est entre les deux sort en une seule image à enregistrer ou à partager.
+</fr-FR>
+
+### APK de f167-arreglo (F-167; 25-12-2026)
+
+<es-419>
+- Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.
+</es-419>
+<it-IT>
+- I testi accorciati non spezzano più un’emoji a metà: niente più «�» nell’elenco, nei commenti alle foto o nei nomi.
+</it-IT>
+<en-US>
+- Shortened texts no longer cut an emoji in half: no more “�” in the list, photo captions or names.
+</en-US>
+<pt-BR>
+- Os textos encurtados não cortam mais um emoji ao meio: acabou o “�” na lista, nas legendas de fotos e nos nomes.
+</pt-BR>
+<fr-FR>
+- Les textes raccourcis ne coupent plus un emoji en deux : fini le « � » dans la liste, les légendes de photos ou les noms.
+</fr-FR>
+
+### APK 3824 (junta-b15, rev/7aa820f: F-164; 25-12-2026)
+
+<es-419>
 - Sin internet, tus mensajes pueden pasar por un teléfono cercano. Si esa conexión se corta, ahora se vuelve a pedir más rápido.
 - Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.
 </es-419>
@@ -33,11 +95,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Sans internet, vos messages peuvent passer par un téléphone proche. Si cette connexion se coupe, elle est maintenant redemandée plus vite.
 - Les textes raccourcis ne coupent plus un emoji en deux : fini le « � » dans la liste, les légendes de photos ou les noms.
 </fr-FR>
-<!-- /APK -->
 
-## Historial
-
-### APK de junta-s14 (24-12-2026)
+### APK 3823 (junta-s14, rev/e875502: D-9, D-10, D-14, D-21 y deslizar; 24-12-2026)
 
 <es-419>
 - Cuando te escriben, un pulpito teclea junto al nombre; debajo, «en línea» o la última vez. Se apaga en Ajustes.
