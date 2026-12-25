@@ -1,4 +1,4 @@
-# TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · APK 3865 publicada y verde (25-12 16:24 UTC, rev/644c02b: F-180 y F-183) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
+# TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · APK 3868 publicada y verde (25-12 18:18 UTC, rev/b9b6cd6: F-182, F-184, F-185 y F-181) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
 ## S = A en TANDAS (S-25dic-bk, 134k propios a las 17:18 UTC: pide relevo; la sucesora la abre coordinación; B es F84-25dic, session_011rdCWX2o33gdGwtAtLbYBr)
 - 1º F-182 + F-181 HECHAS y entregadas a B: claude/f182-f181 @ 45420c6b8, --cambio verde. Junta con F-184 y novedades en claude/f182-f184 @ ecf52cc6b: Kotlin de GwServe y GwTopes verde; falta correr gwlleno.js, gwtopes.js y --cambio, y subir a rev/*: lo hace B (F84). A no la sube. Si sale roja de F-182, la arregla A. gwlleno.js va en dos mitades: 1-3 y --aviso (4-9)
 - 2º SEG-A etapa 2: nada que encender; se miran los datos el 27-12
