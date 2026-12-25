@@ -1067,9 +1067,10 @@ function runOne(sc, repe) {
 
 (async () => {
   // CI incremental (dueño 12-12 19:53): CI_LISTA=1 → solo dice qué guiones de prueba tiene la parte CI_SHARD (lo usa reuso_ci.js) y sale
-  if (process.env.CI_LISTA === '1') {
+  // CI_LISTA=2: con su nombre, [{ name, file }] (solo_rojo.js decide prueba por prueba)
+  if (process.env.CI_LISTA === '1' || process.env.CI_LISTA === '2') {
     const m = /^(\d+)\/(\d+)$/.exec(process.env.CI_SHARD || '');
-    console.log(JSON.stringify(SCENARIOS.filter((sc) => !m || parteDe(sc.name, Number(m[2])) === Number(m[1])).map((sc) => String((sc.args || [])[0] || ''))));
+    console.log(JSON.stringify(SCENARIOS.filter((sc) => !m || parteDe(sc.name, Number(m[2])) === Number(m[1])).map((sc) => { const file = String((sc.args || [])[0] || ''); return process.env.CI_LISTA === '2' ? { name: sc.name, file } : file; })));
     process.exit(0);
   }
   // dueño 03-12: antes de probar, el equipo completo (Chromium, dependencias, disco); si falta algo, se para aquí y no salen «rojas» falsas
@@ -1079,13 +1080,15 @@ function runOne(sc, repe) {
   // CI_RESUME=<salida de una corrida anterior>: se saltan las que ya pasaron (✓) en ella (un reinicio del contenedor corta la batería)
   const passed = new Set();
   if (process.env.CI_RESUME) { try { require('fs').readFileSync(process.env.CI_RESUME, 'utf8').split('\n').forEach((l) => { const m = /^✓ (.*) \(\d+ s\)$/.exec(l); if (m) passed.add(m[1]); }); } catch (e) {} }
+  // SOLO LO ROJO: CI_SALTA=<archivo de reuso_ci.js> → las que conservan su verde de la revisión anterior no corren
+  if (process.env.CI_SALTA) { try { const l = JSON.parse(require('fs').readFileSync(process.env.CI_SALTA, 'utf8')); l.forEach((n) => passed.add(n)); console.log('(solo lo rojo: ' + l.length + ' conservan su verde)'); } catch (e) { console.log('(CI_SALTA ilegible: corren todas)'); } }
   const onlyList = only ? only.split('|').filter(Boolean) : null; // (varios con «|»; uno acabado en .js, .mjs o .cjs = el archivo de la prueba, exacto; antes un .mjs nombrado no corría y daba «pasaron (0)»)
   // CI_SHARD=i/n (03-12, CI 3261: la batería llegó a 98 de los 120 min del trabajo): el CI la parte en n trabajos en paralelo; este
   // corre las que le tocan en ci_partes.js (reparto fijo por lo que tarda cada una; las largas primero)
   const shard = /^(\d+)\/(\d+)$/.exec(process.env.CI_SHARD || ''), inShard = (sc) => !shard || parteDe(sc.name, Number(shard[2])) === Number(shard[1]);
   if (shard) console.log('(parte ' + shard[1] + ' de ' + shard[2] + ' de la batería)');
   const queue = SCENARIOS.filter((sc) => inShard(sc) && (!onlyList || onlyList.some((o) => /\.[mc]?js$/.test(o) ? String((sc.args || [])[0] || '') === o : sc.name.includes(o))) && !passed.has(sc.name)), results = [];
-  if (passed.size) console.log('(se retoma: ' + passed.size + ' ya pasaron en ' + process.env.CI_RESUME + ')');
+  if (passed.size && process.env.CI_RESUME) console.log('(se retoma: ' + passed.size + ' ya pasaron en ' + process.env.CI_RESUME + ')');
   // H2 (09-12): las de «solo: true» miden «al instante» en segundos de reloj con muchos teléfonos simulados en un proceso (addlento:
   // 11); con otras 2 a la vez en la máquina del CI la carga se come el tope (6 de 8 rojas con 4 a la vez, ninguna sola). Su hecho es
   // la máquina libre: corren al final, de una en una, sin repetir la que falle sola (ya corrió sola).
