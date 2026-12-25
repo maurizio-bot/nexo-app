@@ -32,6 +32,11 @@ class GwServeTest {
         override fun falla() { fallas++ }
         override fun presto(de: String) { presto.add(de) }
         override fun sube(de: String, bytes: Int): Int { gente[de] = (gente[de] ?: 0) + bytes; return gente[de]!! }
+        val probados = HashSet<String>(); val llegaron = ArrayList<Pair<String, String>>()
+        override fun comprobado(de: String) = de in probados
+        override fun pide(de: String): String? = if ((gente[de] ?: 0) >= 25_600 && pedidos.add(de)) "reto" else null
+        override fun comprueba(de: String, d: String) { llegaron.add(de to d) }
+        private val pedidos = HashSet<String>()
     }
     private class Rig(urls: List<String> = listOf("wss://relay.example"), power: Boolean = true, val helpers: MutableSet<String> = mutableSetOf("nxaaaaaaaa")) {
         val f = Fake(); val socks = ArrayList<Sock>(); val down = ArrayList<(String) -> Unit>(); val later = ArrayList<() -> Unit>()
@@ -53,6 +58,25 @@ class GwServeTest {
         assertTrue(r.gw.handle(mac, ig("o") { it.put("s", "0123456789ab").put("u", R) }))
         r.runLater()
         return "0123456789ab"
+    }
+
+    // F-150: al contacto que va por la mitad se le pide el comprobante una vez; con él, los 50 KB no van con él, pero lo grande sigue igual
+    @Test fun conElComprobanteNoHayTopeDeTextos() {
+        val r = Rig(helpers = mutableSetOf()); val sid = opened(r); val gordo = evFrame(1059).replace("\"content\":\"x\"", "\"content\":\"" + "y".repeat(10_000) + "\"")
+        fun sube(n: Int) { repeat(n) { r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", gordo) }) } }
+        fun cts() = r.f.sent.filter { it.second.optString("op") == "ct" }
+        sube(2); assertEquals(0, cts().size); sube(1); assertEquals("reto", cts().single().second.optString("d")); assertEquals("s24", cts().single().first)
+        sube(6); val antes = r.socks.single().up.size; assertTrue(antes in 5..6, "sin comprobante, se para: $antes"); assertEquals(1, cts().size)
+        assertTrue(r.gw.handle("s24", ig("cp") { it.put("d", "sellado") })); assertTrue(r.cuenta.llegaron.isEmpty(), "se comprueba en otro hilo"); r.runLater(); assertEquals(listOf(A to "sellado"), r.cuenta.llegaron)
+        r.cuenta.probados.add(A); sube(3); assertEquals(antes + 3, r.socks.single().up.size)
+        r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1064)) }); assertEquals(antes + 3, r.socks.single().up.size, "los archivos, solo a quien ayuda")
+    }
+    @Test fun deUnDesconocidoNiSePideNiSeMira() {
+        val r = Rig(helpers = mutableSetOf()); val pa = { o: JSONObject -> o.put("pa", 1); Unit }; r.cuenta.probados.add(A)
+        r.gw.handle("bb02", ig("q", A, pa)); r.gw.handle("bb02", ig("o", A) { it.put("pa", 1).put("s", "0123456789ab").put("u", R) }); r.runLater()
+        val gordo = evFrame(1059).replace("\"content\":\"x\"", "\"content\":\"" + "y".repeat(10_000) + "\"")
+        repeat(9) { r.gw.handle("bb02", ig("f", A) { it.put("pa", 1).put("s", "0123456789ab").put("d", gordo) }) }
+        assertTrue(r.socks.single().up.size in 5..6); assertTrue(r.f.sent.none { it.second.optString("op") == "ct" }); r.gw.handle("bb02", ig("cp", A) { it.put("d", "x") }); r.runLater(); assertTrue(r.cuenta.llegaron.isEmpty())
     }
 
     @Test fun contestaQueSiConSusRelesAbiertos() {

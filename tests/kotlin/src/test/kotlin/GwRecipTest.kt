@@ -128,6 +128,17 @@ class GwRecipTest {
         g.t = "roto{"; assertEquals(3, a.sube("nxaaaaaaaa", 3))
     }
 
+    // ---- comprobante de app oficial ----
+    @Test fun elComprobanteDura30DiasYSePideUnaVezAlDia() {
+        val g = Disco(); val p = Disco(); var hoy = 100; val a = "nxaaaaaaaa"
+        fun c() = GwRecipCaja({ "" }, { }, { hoy }, { g.t }, { g.t = it }, leePrueba = { p.t }, guardaPrueba = { p.t = it })
+        assertFalse(c().tocaPedir(a)); c().sube(a, 25_599); assertFalse(c().tocaPedir(a)); c().sube(a, 1); assertTrue(c().tocaPedir(a)); assertFalse(c().tocaPedir(a), "una vez al día")
+        hoy = 101; assertFalse(c().tocaPedir(a), "otro día, otra cuenta"); c().sube(a, 30_000); assertTrue(c().tocaPedir(a)); assertFalse(c().comprobado(a))
+        c().prueba(a); assertTrue(c().comprobado(a)); assertFalse(c().comprobado("nxbbbbbbbb")); hoy = 130; assertTrue(c().comprobado(a)); c().sube(a, 30_000); assertFalse(c().tocaPedir(a)); hoy = 131; assertFalse(c().comprobado(a))
+        hoy = 50; assertFalse(c().comprobado(a), "apuntado en el futuro"); p.t = "roto{"; assertFalse(c().comprobado(a))
+        for (i in 0..400) c().prueba("nx" + i.toString().padStart(8, '0')); assertTrue(p.t.length < 12_000, "no crece sin fin")
+    }
+
     // ---- cuándo le fueron los datos por última vez, y si hoy usó internet de otros (GwCulpa) ----
     @Test fun recuerdaCuandoLeFueronLosDatos() {
         var v = 0; var hoy = 100; var n = 0

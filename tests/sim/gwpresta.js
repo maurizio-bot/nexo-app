@@ -3,6 +3,7 @@
 //   2. A tiene un texto para C (lejos): a B1 sí se le cuenta.
 //   3. B1 recupera internet y presta: al aceptar el relé lo de A, se le anota el préstamo, con quién fue.
 //   4. A manda textos con una app que no se frena sola: al pasar de 50 KB en el día, B1 no sube más; el texto espera sin perderse.
+//   4b. a mitad del tope B1 le pide a A el comprobante de app oficial, una vez, y A lo manda; si no vale, el tope sigue; si vale, sin tope.
 //   5. A le prestó a B1 (le ayudó): sin ese tope, lo que esperaba llega solo.
 // Contraprueba: la build anterior no cuenta nada y sube todo. Uso: node gwpresta.js <dir_build>
 'use strict';
@@ -64,8 +65,8 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   RELAYS = [await r1.start(), await r2.start()];
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', base), nB1 = new NativePhone('B1', 'BB:BB:BB:BB:BB:02', base), nC = new NativePhone('C', 'CC:CC:CC:CC:CC:04', base);
-  nB1.recip = { regla: GwRecip, texto: '', dia: 20003, ops: [], gente: {} };
-  nA.recip = { regla: GwRecip, texto: '', dia: 20003, dice: 'sellado' };
+  nB1.recip = { regla: GwRecip, texto: '', dia: 20003, ops: [], gente: {}, reto: 'reto-sellado' };
+  nA.recip = { regla: GwRecip, texto: '', dia: 20003, dice: 'sellado', cp: 'cadena-sellada' };
   const ops = (op) => nB1.recip.ops.filter((x) => x === op).length;
   [nA, nB1, nC].forEach((n) => { radio.add(n); n.load(); });
   radio.block(nB1, nC);
@@ -118,11 +119,18 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   // lo que le contestan a A sigue llegando
   await openChatWith(C, 'A'); sendText(C, 'te contesto');
   r.vuelta_s = await waitFor(llega(A, idC, 'te contesto'), 60000);
+  // 4b. el comprobante: no valió y el tope siguió. Ahora vale
+  const cps = (R, op, id, d) => (R.red || []).filter((x) => x.op === op && x.id === id && x.d === d).length;
+  r.pide_comprobante = cps(nA.recip, 'comprobante', idB1, 'reto-sellado'); r.manda_comprobante = cps(nB1.recip, 'comprueba', idA, 'cadena-sellada');
+  nB1.recip.vale = true; gA._tx(gA.offers && gA.offers.get(idB1) ? gA.offers.get(idB1).dev : Array.from(gA.socks.values())[0].br.dev, { op: 'cp', d: 'cadena-sellada' });
+  r.comprobado_llega_s = await waitFor(llega(C, idA, ult), 150000);
+  nB1.recip.vale = false; nB1.recip.probados.clear(); gB.pre._m.clear(); gB.pre._de(idA).n = 60000;
+  await openChatWith(A, 'C'); sendText(A, 'otra vez sin comprobante'); await sleep(12000); r.sin_el_espera = !(await llega(C, idA, 'otra vez sin comprobante')());
   // 5. A le prestó a B1
   B1.win.__nexoGwHelp.noteHelp(idA, 'prueba');
-  r.luego_llega_s = await waitFor(llega(C, idA, ult), 150000);
+  r.luego_llega_s = await waitFor(llega(C, idA, 'otra vez sin comprobante'), 150000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.pregunto && r.vecino_oye && r.vecino_dice && r.sin_nada_no_cuenta && r.falla_s !== null && r.sin_prestar_no_anota && r.texto_llega_s !== null && r.presto_s !== null && r.presto_a_quien && r.dice_la_hora && r.textos_largos >= 3 && r.pasa_del_tope &&
+  const ok = r.pide_comprobante === 1 && r.manda_comprobante >= 1 && r.comprobado_llega_s !== null && r.sin_el_espera && r.pregunto && r.vecino_oye && r.vecino_dice && r.sin_nada_no_cuenta && r.falla_s !== null && r.sin_prestar_no_anota && r.texto_llega_s !== null && r.presto_s !== null && r.presto_a_quien && r.dice_la_hora && r.textos_largos >= 3 && r.pasa_del_tope &&
     r.espera_no_llega && r.espera_estado && r.espera_estado !== 'failed' && r.vuelta_s !== null && r.luego_llega_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GWPRESTA ' + JSON.stringify(r));
