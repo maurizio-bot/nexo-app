@@ -990,7 +990,6 @@ export class NetLink {
   }
 
 }
-
 // Reestructuración 15-11: métodos de NetLink repartidos en net_relays.js, net_tor.js, net_wake.js, net_publish.js (y net_own.js, 3151; net_req.js, 3247); se unen a la clase como sus métodos normales.
 function _mixNetLink(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(NetLink.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
 _mixNetLink(netRelays); _mixNetLink(netUna); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netSonda); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
