@@ -83,6 +83,8 @@ function _suelta(bi, e) {
   else if (e.t === 'f') ack._dispatchFileComplete(e.id, e.a[0], e.a[1], null, true);
 }
 // ¿Ya está en su chat (o en un grupo que compartimos)? La app murió tras aceptar y antes de quitarlo de aquí
+/** T-MEDIO 2: también uno que el otro repite porque no le llegó mi ✓✓: se retiene (al aceptar, se le confirma), pero no es un mensaje nuevo */
+export function retYaEsta(bi, nx, id) { return id ? _enChat(bi, { nx: nx, id: id }).catch(function() { return false; }) : Promise.resolve(false); }
 function _enChat(bi, e) {
   var chats = [e.nx], gs = bi.groups;
   if (gs && typeof gs.all === 'function') gs.all().forEach(function(g) { if (g && (g.members || []).indexOf(e.nx) >= 0) chats.push(g.id); });
@@ -116,9 +118,11 @@ export function retVuelve(bi) {
         var e = m[k], c = e && _contacto(e.nx);
         if (!c || (c.publicKey && c.publicKey !== e.sk && !c.pendingKey) || (c.rejectedKey === e.sk && Date.now() - e.at > RECHAZO_MS)) { fuera.push(k); return null; }
         if (c.publicKey === e.sk) return _enChat(bi, e).then(function(ya) { if (ya) fuera.push(k); else { _suelta(bi, e); sueltos.add(e.nx); } });
-        bi._held = bi._held || [];
-        if (!bi._held.some(function(h) { return h.id === e.id && h.nx === e.nx; })) bi._held.push({ nx: e.nx, release: function() { _suelta(bi, e); }, id: e.id, ts: e.at, callado: retCallado(e) });
-        return null;
+        return retYaEsta(bi, e.nx, e.id).then(function(ya) {
+          var c2 = _contacto(e.nx); if (!c2 || c2.publicKey === e.sk) return; // aceptada (o borrado) mientras se miraba el chat: ya lo suelta retSueltos
+          bi._held = bi._held || [];
+          if (!bi._held.some(function(h) { return h.id === e.id && h.nx === e.nx; })) bi._held.push({ nx: e.nx, release: function() { _suelta(bi, e); }, id: e.id, ts: e.at, callado: ya || retCallado(e) });
+        });
       })).then(function() {
         if (ks.length) { console.log('[E2E] Retenidos en disco: ' + ks.length + ', fuera ' + fuera.length); } // i18n-ok: registro
         new Set((bi._held || []).map(function(h) { return h.nx; })).forEach(function(nx) { try { window.dispatchEvent(new CustomEvent('nexo:e2e:key', { detail: { nexoId: nx, changed: false } })); } catch (e) {} }); // el aviso de su chat, si ya está abierto
