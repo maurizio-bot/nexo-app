@@ -322,12 +322,14 @@ class LinkFsm {
     this.out.push({ t: 'lp', mac, nx: p.lpNx, id: p.lpId });
   }
   _cut(mac, p, why, now) {
-    const c = this._contact(this._nxOf(mac)); c.dropAt = now; c.lostWhy = why; c.lostAt = now;
+    const nx = this._nxOf(mac), c = this._contact(nx); c.dropAt = now; c.lostWhy = why; c.lostAt = now;
     p.cutAt = now; p.lpId = ''; p.fails = 0; p.jumps = 0;
     for (const l of this.links.values()) if (l.mac === mac) { this._unsetOk(l); l.cut = true; if (l.role === 'c') c.lastMac = mac; }
-    this.out.push({ t: 'note', nx: this._nxOf(mac), mac, what: why });
+    // F-193: con otra conexión suya lista, que esta calle no prueba que su app no conteste
+    if (!this._otra(mac, nx)) this.out.push({ t: 'note', nx, mac, what: why });
     this.out.push({ t: 'cut', mac, why });
   }
+  _otra(mac, nx) { return [...this.links.values()].some((x) => x.mac !== mac && this._ok(x) && this._live(x) && this._nxOf(x.mac) === nx); }
   // Un enlace desapareció de las tablas (o volvió a «llamando»): se apunta qué le pasó. Lo que cortamos nosotros no es un fallo.
   _gone(l, now) {
     const nx = this._nxOf(l.mac);

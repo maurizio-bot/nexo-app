@@ -14,7 +14,7 @@ import { linkStatsCompact, linkStatsLines } from './ble_base.js'; // M9c: medida
 import { powerInit, powerLines } from './usage_power.js'; // 3119: tiempo de uso y batería
 import { medidaLineas } from '../net/net_medida.js'; // F-85 paso 1 y F-88
 import { distPush } from './usage_dist.js'; // COLA 8: muestras acotadas, mediana y percentiles
-import { distExtras, pfNote, pfLines, pfClassify, acNote, acLines, acKindOf, mtClassify, mtRoleOf, mtNote, mtLines } from './usage_extra.js'; // COLA 7, 10
+import { distExtras, pfNote, pfLines, pfClassify, acNote, acLines, acKindOf, mtClassify, mtRoleOf, mtNote, mtLines, cgNote, cgLines } from './usage_extra.js'; // COLA 7, 10
 
 var KEY = 'nexo_usage', KEY_SENT = 'nexo_usage_sent', KEY_TRY = 'nexo_usage_try', KEY_FIRST = 'nexo_usage_first';
 var KEEP_DAYS = 14, RETRY_MS = 60 * 60 * 1000;
@@ -236,6 +236,7 @@ export function usageNoteDelivered(via, ms, msgId, t0) {
 export function usageNoteSymptom(kind) {
   try { kind = String(kind || '').slice(0, 40); if (!kind) return; var all = _load(), day = _day(all, usageDayKey()); day.sy = day.sy || {}; day.sy[kind] = (day.sy[kind] || 0) + 1; _save(all); } catch (e) {}
 }
+function _noteCongelado(x) { try { var all = _load(); if (cgNote(_day(all, usageDayKey()), x)) _save(all); } catch (e) {} } // F-193
 // COLA 7: foto/archivo/vídeo/audio propios que el usuario soltó y aún no tienen ✓✓ (en memoria, acotado)
 var _act = {}, _actN = 0;
 function _actNote(m) {
@@ -276,6 +277,7 @@ function _delLines(d) {
   if (parts.length && d.s > nDl) out.push('    sin camino apuntado: ' + (d.s - nDl) + ' de ' + d.s + ' enviados'); // i18n-ok: texto para el desarrollador
   var sy = d.sy && Object.keys(d.sy).map(function(k) { return k + ' ×' + d.sy[k]; }).join(', ');
   if (sy) out.push('  síntomas de hoy: ' + sy); // i18n-ok
+  out = out.concat(cgLines(d)); // F-193
   return out;
 }
 function _wdCounts(m) { var k = Object.keys(m || {}); return k.map(function(c) { return c + ' ×' + m[c]; }).join(', '); }
@@ -389,6 +391,7 @@ export function usageMaybeSend(force) {
 export function usageInit() {
   powerInit(); // 3119
   try { window.addEventListener('nexo:diag:reporte', function(e) { usageNoteSymptom(e && e.detail && e.detail.kind); }); } catch (e0) {} // 3259 · F-92: TODOS los síntomas (autoDiagReport), no solo los que llegan por evento
+  try { window.addEventListener('nexo:diag:congelado', function(e) { _noteCongelado(e && e.detail); }); } catch (e0) {}
   try {
     vaultSetUsageHook(_hook);
     var o = _load(); _day(o, usageDayKey()); _limpia(o); _save(o);

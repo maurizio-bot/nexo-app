@@ -147,7 +147,7 @@ export var BLE_LINK_VIEW_METHODS = {
     // paso 3: sin enlaces también se guarda la foto si el contacto está en espera o congelado: la leen `btPaused`, `btFrozen` y el chat
     var waiting = s.state === 'EN_PAUSA' || s.state === 'CONGELADO';
     if (!links.length && !waiting) { this._linkView.delete(nx); this._linkRttAt.delete(nx); } else this._linkView.set(nx, s);
-    if (!seeded || s.state === 'CONGELADO') this._linkFrozen(nx, s.state === 'CONGELADO' ? s : {});
+    if (!seeded || s.state === 'CONGELADO') this._linkFrozen(nx, s.state === 'CONGELADO' ? s : {}, seeded);
     // S4 (seguridad 3341, N10): la ÚNICA forma de que una dirección pase a ser de un contacto con clave: que la pruebe (lp firmado)
     if (/^nx[0-9a-z]{8}$/.test(nx)) links.forEach(function(e) { if (e.proven && e.state === 'LISTO') self._linkProof(self._linkRawId(e.mac), nx, 'probado'); });
     links.forEach(function(e) { if (e.state === 'LISTO') self._linkGain(e, nx, !!seeded); });
@@ -237,7 +237,7 @@ export var BLE_LINK_VIEW_METHODS = {
 
   /** El nativo dejó a ese contacto CONGELADO (su radio acepta y su proceso no contesta, repetido): una vez por racha, una línea
    *  discreta en su chat (P3 = A: sin marca ni ajuste) y el síntoma informativo «congelado» para el diagnóstico. */
-  _linkFrozen(nx, s) {
+  _linkFrozen(nx, s, alAbrir) {
     var until = Number(s.frozenUntil) || 0;
     if (!until) { if (this._linkFrozenSeen.delete(nx)) _safeDispatchEvent('nexo:ble:frozen', { nexoId: nx, until: 0, text: '' }); return; } // salió del congelado: fuera la línea
     if (this._linkFrozenSeen.has(nx)) { this._linkFrozenSeen.set(nx, until); return; } // la misma racha (aunque se alargue): ya se dijo
@@ -249,6 +249,10 @@ export var BLE_LINK_VIEW_METHODS = {
     // se apunta aparte y NO manda diagnóstico; con versión conocida sí (si es más vieja que la mía, autodiag ya lo frena).
     var bdF = ''; try { bdF = diagPeerBuild(nx); } catch (e) {}
     console.warn('[BLEInterface] Congelado de ' + nx + ': ' + this._linkCtx(nx) + (bdF ? '' : ' → sin versión conocida: se apunta, no se manda diagnóstico')); // i18n-ok: registro
+    // F-193: con quién y por qué, para el resumen del día. «medio_muerto» junta dos causas: no contestó la prueba de vida (el nativo lo acaba de dejar
+    // escrito) o conectó y no terminó (de eso no deja motivo). Lo que ya venía congelado al abrir la app se dice aparte: puede ser la misma racha
+    var np = this.net && this.net.peers && this.net.peers.get(nx), prueba = /^(medio_muerto|sin_respuesta)$/.test(s.lostWhy || '') && Math.abs(Date.now() - (Number(s.lostAt) || 0)) < 15000;
+    _safeDispatchEvent('nexo:diag:congelado', { nexoId: nx, why: alAbrir ? 'antes' : s.why === 'medio_muerto' ? (prueba ? 'prueba' : 'a_medias') : String(s.why || ''), build: bdF, oido: !!(np && np.up) });
     if (bdF) _safeDispatchEvent('nexo:diag:symptom', { kind: 'congelado', info: String(nx) + ' ' + (s.why || '') });
     _safeDispatchEvent('nexo:ble:frozen', { nexoId: nx, until: until, text: t('bt_frozen_note', 'Su Bluetooth no responde ahora. Se vuelve a intentar más tarde; tus mensajes siguen por otro camino o esperan.') });
   },
