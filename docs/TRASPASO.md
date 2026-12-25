@@ -6,13 +6,12 @@
 - Toda pantalla nueva: captura a coordinación antes de publicar; sin «x»; nada que tocar cerca del pulgar en los juegos. botones.js mide cada pantalla (BOTONES_SOLO=<pantalla,…>, BOTONES_SHOTS=<carpeta>)
 - Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim; en los demás worktrees, enlaces a node_modules y tests/sim/.deps
 
-## F = B y C en TANDAS (releva a F69-24dic, 25-12 00:50 UTC)
-- PRIMERO T-MEDIO (fila en COLA_F): rev/36dc6ed = F-167 (claude/f167-arreglo) ROJA solo en mediorecogido.js, caso F; causa sin hallar, en local verde
-- EN CI: rev/beeac06 = D-18 corregida con F-167 dentro (claude/d18-captura), run 51695513868. Verde entera: la publica coordinación con el visto del dueño, y lleva F-167. Roja en lo mismo: T-MEDIO. Otra roja: raíz y commit nuevo en claude/d18-captura
-- D-17: claude/d17-cercanos @ bcf1a6419 (D-18 y F-167 dentro): todo hecho y --cambio VERDE. FALTA subir.js revisar, encima de rev/beeac06 y nunca encima de una roja; publicar con el visto del dueño, que pide coordinación. D-17 y D-18, sin probar en teléfono
-- LUEGO F-109: diseño y requisitos de seguridad en nexo-private docs/F-109_ACTUALIZAR_DE_CERCA_25-12.md; coordinación: solo desde Ajustes y solo entre teléfonos con Nexbeat. Sin código. Empezar por la parte 1 (decisión estricta y vectores, Kotlin puro)
-- NOVEDADES: al publicar, numerar en el historial «APK de f167-arreglo» y «APK de d18-captura»
+## F = B y C en TANDAS (releva a F70-25dic, 25-12 02:00 UTC)
+- EN CI: rev/ac3694f = D-17 con T-MEDIO (claude/d17-cercanos), run 51705032030. Verde: decírselo a coordinación, que publica con el visto del dueño. Roja: raíz y commit nuevo en esa rama, antes que nada nuevo
+- T-MEDIO: causa hallada y arreglada (fila en COLA_F). D-18 y F-167 publicadas en la 3828. D-17 y D-18, sin probar en teléfono
+- LUEGO F-109: claude/f109-decision @ 55165da1b. Parte 1 hecha y revisada; parte 2 empezada (lectura de la APK y marca «publicada»). Lo que falta, en su fila. Diseño en nexo-private docs/F-109_ACTUALIZAR_DE_CERCA_25-12.md: manda la sección de requisitos. Solo desde Ajustes y entre teléfonos con Nexbeat; capturas al dueño
+- NOVEDADES (aviso B26): numerar en el historial «APK de f167-arreglo» y «APK de d18-captura» como 3828; y al publicar D-17, la suya
 - F-32 parte 2, cuando llegue el resumen diario del dueño
 - «Cerrar» y no ✕ en las pantallas (dueño 03-12, nexo_theme.css; coordinación de acuerdo)
 - NO tocar sin orden: D-7, F-104, F-96, F-92 B12, Worker de F-161, F-159, F-10, D-16, D-20, F-39, F-106, el vigilante de paros
-- MÁQUINA: /root/.gradle/gradle.properties con kotlin.daemon.jvmargs=-Xmx2500m; git fetch --unshallow; npm ci en la raíz y tests/sim de UN worktree y enlaces en los demás (zona.js crea tests/sim/.deps); zona.js: una a la vez, en segundo plano
+- MÁQUINA: /root/.gradle/gradle.properties con kotlin.daemon.jvmargs=-Xmx2500m; git fetch --unshallow; npm ci en la raíz y tests/sim de UN worktree y enlaces en los demás; zona.js: una a la vez, en segundo plano (--cambio tarda ~20 min). El contexto se mide con tests/sim/freno_ctx.js: get_session da 0
