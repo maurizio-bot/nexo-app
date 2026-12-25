@@ -128,9 +128,10 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', DIA = 8640000
   await caso('P10_el_aviso_que_espera_no_caduca_con_la_app_cerrada', async () => { // el aviso al borrado espera a que su parte no haga falta: los 7 días para mandarlo cuentan desde ahí
     const E = await importSrc('ui/eliminados.js'), S = await importSrc('ui/sin_mi.js'), pend = (l) => E.removedPending().some((x) => x.nx === nx(l)), r = []; salto = 0; let falta = true, sale = [];
     w.bleInterface = { getBLEContacts: () => [] }; const ble = { fenix: { _gdFalta: () => falta }, net: { online: () => true, sendRemoved: async (n) => { sale.push(n); return true; } } };
-    E.noteRemoved(nx('p'), 'pk-p'); E.noteRemoved(nx('q'), 'pk-q'); E.removedSent(nx('q')); S.avisaPendientes(ble); r.push(pend('p')); salto += 20 * DIA; r.push(pend('p')); falta = false;
+    await E.loadRemoved(); E.noteRemoved(nx('p'), 'pk-p'); E.noteRemoved(nx('q'), 'pk-q'); E.removedSent(nx('q')); S.avisaPendientes(ble); r.push(pend('p')); salto += 20 * DIA; r.push(pend('p')); falta = false;
+    const E2 = await import(require('url').pathToFileURL(require('path').join(require('./srcmod').buildDir, 'src/ui/eliminados.js')).href + '?reabre'); await E2.loadRemoved(); r.push(E2.removedPending().some((x) => x.nx === nx('p'))); // la app se cierra y se abre
     try { S.avisaPendientes(ble); } catch (e) {} r.push(pend('p')); salto += 8 * DIA; r.push(pend('p'), pend('q'));
-    return JSON.stringify(r) === '[true,true,true,false,false]' || r;
+    return JSON.stringify(r) === '[true,true,true,true,false,false]' || r;
   });
 
   // Por la pantalla: se pulsa lo que pulsa la persona, y detrás está el motor de verdad

@@ -81,7 +81,7 @@ export function loadRemoved() {
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:block', function(ev) { var d = (ev && ev.detail) || {}, e = _l[_normId(d.id)]; if (e && d.blocked && !e.nb) { e.nb = 1; _save(); } pushRemoved(); });
   return _g().load(_plugin(), function(o) {
     var l = o && o.l;
-    if (l && typeof l === 'object') Object.keys(l).forEach(function(k) { var nx = _normId(k); var e = l[k]; if (NX_RE.test(nx) && !_l[nx] && e && typeof e === 'object') { _l[nx] = { at: Number(e.at) || 1 }; if (typeof e.pk === 'string') _l[nx].pk = e.pk; if (Number(e.h) > 0) _l[nx].h = Number(e.h); ['d', 'nb', 'b'].forEach(function(m) { if (e[m]) _l[nx][m] = 1; }); } });
+    if (l && typeof l === 'object') Object.keys(l).forEach(function(k) { var nx = _normId(k); var e = l[k]; if (NX_RE.test(nx) && !_l[nx] && e && typeof e === 'object') { _l[nx] = { at: Number(e.at) || 1 }; if (typeof e.pk === 'string') _l[nx].pk = e.pk; if (Number(e.h) > 0) _l[nx].h = Number(e.h); ['d', 'nb', 'b', 'es'].forEach(function(m) { if (e[m]) _l[nx][m] = 1; }); } });
     else if (!o && typeof window.vaultRemovedLog === 'function') {
       (window.vaultRemovedLog().removed || []).forEach(function(x) { if (NX_RE.test(x.nx) && /^el usuario lo borró/.test(x.why || '') && !_esContacto(x.nx)) _l[x.nx] = { at: x.at || 1 }; });
       if (Object.keys(_l).length) _save();
