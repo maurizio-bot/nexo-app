@@ -63,10 +63,10 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   const r1 = new NostrRelay(), r2 = new NostrRelay();
   RELAYS = [await r1.start(), await r2.start()];
   const radio = new Radio();
-  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', base), nB1 = new NativePhone('B1', 'BB:BB:BB:BB:BB:02', base), nC = new NativePhone('C', 'CC:CC:CC:CC:CC:04', base);
+  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', base), nB1 = new NativePhone('B1', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { wifi: 'casa' })), nC = new NativePhone('C', 'CC:CC:CC:CC:CC:04', Object.assign({}, base, { wifi: 'oficina' }));
   const { GwCuenta } = await importSrc('net/gw_cuenta.js'), pon = (n) => { n.recip = { regla: GwRecip, texto: '', dia: 20003, ops: [], gente: {}, cuenta: { regla: GwCuenta, texto: '', mes: 24000 } }; }, cta = (n) => new GwCuenta(n.recip.cuenta.texto);
   pon(nB1); pon(nA);
-  nB1.wifiNet = 'casa'; nC.wifiNet = 'oficina'; // por internet, un archivo pasa de B1 a C solo con los dos en Wi-Fi (net.filesOk); cada uno en la suya
+  // por internet, un archivo pasa de B1 a C solo con los dos en Wi-Fi (net.filesOk); cada uno en la suya
   [nA, nB1, nC].forEach((n) => { radio.add(n); n.load(); });
   const [A, B1, C] = await Promise.all([boot('A', nA, { hay: false }), boot('B1', nB1), boot('C', nC)]);
   // nadie hace de puente, desde el principio (si no, A se engancha mientras se emparejan): solo queda el salto
