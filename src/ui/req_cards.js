@@ -12,6 +12,7 @@ import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla co
 import { haptic } from './haptics.js';
 import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
+import { miraVista } from './req_vistas.js'; // F-176
 
 var SHOWN_MAX = 3;
 var GLOW_MS = 2700;      // 3 brillos de 0,9 s
@@ -120,6 +121,7 @@ export function requestRow(self, req) {
   });
   row.appendChild(personAvatar(req.id, req.name || String(req.id || '')));
   row.style.flexWrap = 'wrap'; row.appendChild(info); row.appendChild(ok); row.appendChild(no);
+  miraVista(self, req, row);
   return row;
 }
 

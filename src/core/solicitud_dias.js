@@ -8,5 +8,7 @@ export var SOLICITUD_DIAS = VENCE_MS / DIA;
 function _dias(at, ahora) { return Math.floor(ahora / DIA) - Math.floor(at / DIA); }
 /** ¿Ya no la recoge nadie? at = cuándo se mandó. */
 export function solicitudCaducada(at, ahora) { return !!at && _dias(at, ahora) > SOLICITUD_DIAS; }
+/** «Aceptó tu solicitud» y «te escribió»: 3 días desde que se vio (vista = cuándo; sin verla, no se quita). */
+export function vistaCaducada(vista, ahora) { return !!vista && ahora - vista > SOLICITUD_DIAS * DIA; }
 /** ¿Tampoco vale ya un «sí» tardío, ni sale en la lista? */
 export function solicitudOlvidada(at, ahora) { return !!at && _dias(at, ahora) > 2 * SOLICITUD_DIAS; }
