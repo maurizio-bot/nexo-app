@@ -9,6 +9,9 @@
 //  C9 mientras se hace, ningún mensaje está dos veces en la página · C10 un medio emoji en un mensaje no la impide
 //  C11 memoria (24-12): en un teléfono modesto la imagen sale con menos puntos, no se rechaza, y las fotos entran a su tamaño a la vista
 //  C12 la vista previa tiene una salida a la vista («Cerrar», 44 px, arriba a la derecha)
+//  C13 mientras se prepara dice «Preparando…», y se quita al enseñarla · C14 dos toques seguidos en «Guardar» o «Compartir» = una sola vez
+//  C15 si una imagen no acaba de cargar, se rinde y lo dice; otro toque mientras tanto contesta, y la siguiente captura sale
+//  C16 un vídeo o un lienzo grande entra a su tamaño a la vista
 //  C8 un «ver una vez» sin abrir sale tapado: nunca su contenido
 // Uso: node captlarga.js <dir_build>
 'use strict';
@@ -64,10 +67,11 @@ const out = (r, c) => { console.log('CAPTLARGA ' + JSON.stringify(r)); process.e
   ok('C2_boton', await hasta(() => !!document.getElementById('nexo-select-capl') && document.querySelectorAll('#messages-container .msg-selected').length === 2));
   fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, 'captlarga_barra.png') });
   await page.evaluate(() => document.getElementById('nexo-select-capl').click());
-  const doble = await page.evaluate(() => new Promise((res) => { let n = 0; const f = () => { n = Math.max(n, document.querySelectorAll('.message[data-msg-id="cl2_abcdefgh"]').length); if (document.getElementById('nexo-captura') || performance.now() - t0 > 20000) res(n); else requestAnimationFrame(f); }, t0 = performance.now(); f(); }));
+  const doble = await page.evaluate(() => new Promise((res) => { let n = 0; window.__prep = 0; const f = () => { const q = document.getElementById('nexo-captura-prep'); if (q && /Preparando/.test(q.textContent) && q.getBoundingClientRect().height > 0) window.__prep++; n = Math.max(n, document.querySelectorAll('.message[data-msg-id="cl2_abcdefgh"]').length); if (document.getElementById('nexo-captura') || performance.now() - t0 > 20000) res(n); else requestAnimationFrame(f); }, t0 = performance.now(); f(); }));
   ok('C9_sin_mensajes_dobles', doble === 1, doble); // la copia no se confunde con el mensaje de verdad
   const sale = await hasta(() => { const i = document.querySelector('#nexo-captura .nx-capl-img'); return i && i.complete && i.naturalWidth > 0; }, 20000);
   ok('C2_sale', sale);
+  ok('C13_preparando', await page.evaluate(() => window.__prep > 0 && !document.getElementById('nexo-captura-prep')));
   if (sale) {
     const m = await page.evaluate(async () => {
       const i = document.querySelector('#nexo-captura .nx-capl-img'), c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
@@ -94,8 +98,10 @@ const out = (r, c) => { console.log('CAPTLARGA ' + JSON.stringify(r)); process.e
     ok('C4_aire', m.aire >= 4 && m.aire <= 9, m.aire); ok('C4_bloque', m.claro > m.filas * 0.6, [m.claro, m.filas]);
     await sleep(300); await page.screenshot({ path: path.join(shots, 'captlarga_vista.png') });
     ok('C5_nada_solo', !(nA.gallery || []).length && !(nA.shared || []).length);
-    await page.evaluate(() => { document.getElementById('nexo-captura-guarda').click(); document.getElementById('nexo-captura-comparte').click(); });
+    await page.evaluate(() => { for (const x of ['guarda', 'comparte']) for (let i = 0; i < 2; i++) document.getElementById('nexo-captura-' + x).click(); });
     for (let i = 0; i < 40 && !((nA.gallery || []).length && (nA.shared || []).length); i++) await sleep(100);
+    await sleep(500); await page.evaluate(() => document.getElementById('nexo-captura-guarda').click()); await sleep(700);
+    ok('C14_una_vez', (nA.gallery || []).length === 1 && (nA.shared || []).length === 1, [(nA.gallery || []).length, (nA.shared || []).length]);
     const gal = (nA.gallery || [])[0], sh = (nA.shared || [])[0], url = await page.evaluate(() => document.querySelector('#nexo-captura .nx-capl-img').src);
     ok('C5_guarda', !!gal && /^image\//.test(gal.mime) && url.endsWith(gal.base64)); ok('C5_comparte', !!sh && /^image\/(png|jpeg)$/.test(sh.mime) && url.endsWith(sh.base64));
     if (gal) fs.writeFileSync(path.join(shots, 'captlarga_imagen.' + (gal.mime === 'image/png' ? 'png' : 'jpg')), Buffer.from(gal.base64, 'base64'));
@@ -120,6 +126,20 @@ const out = (r, c) => { console.log('CAPTLARGA ' + JSON.stringify(r)); process.e
     window.dispatchEvent(new CustomEvent('nexo:ble:closeChat', { detail: {} })); window.NEXO_openGroupChat(id); return id;
   });
   await hasta(() => document.querySelectorAll('#messages-container .message[data-msg-id^="md"]').length >= 25 && Array.from(document.querySelectorAll('#messages-container img')).filter((i) => i.naturalWidth > 1000 && i.complete).length >= 12, 20000); await sleep(500);
+  await menu(); await hasta(() => !!document.getElementById('nexo-select-bar')); await sleep(900);
+  // C16: un lienzo de 3000 × 2000 (el mismo camino que el cuadro de un vídeo) que se ve a 240 px
+  await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 3000; c.height = 2000; c.id = 'lienzo-grande'; c.style.cssText = 'width:240px;height:160px;display:block;'; const x = c.getContext('2d'); for (let k = 0; k < 3000; k++) { x.fillStyle = 'hsl(' + (k * 53 % 360) + ',80%,50%)'; x.fillRect((k * 137) % 3000, (k * 91) % 2000, 50, 40); } document.querySelector('.message[data-msg-id="md1_abcdefgh"]').appendChild(c); });
+  // C15: la imagen no acaba nunca de cargar
+  const marca = async () => { await page.evaluate(() => document.querySelector('.message[data-msg-id="md20_abcdefgh"]').click()); return hasta(() => !!document.getElementById('nexo-select-capl')); };
+  const otra = async () => { await menu(); await hasta(() => !!document.getElementById('nexo-select-bar')); await sleep(900); const si = await marca(); await page.evaluate(() => { const b = document.getElementById('nexo-select-capl'); if (b) b.click(); }); return si; };
+  await marca();
+  await page.evaluate(() => { window.__desc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); window.NEXO_CAP_TOPE_MS = 6000; window.__avisos = []; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => window.__avisos.push(n.textContent || '')))).observe(document.body, { childList: true });
+    Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get: window.__desc.get, set(u) { if (/^data:image\/svg/.test(u) && u.length > 5000) return; window.__desc.set.call(this, u); } }); });
+  await page.evaluate(() => document.getElementById('nexo-select-capl').click()); await sleep(300);
+  const n1 = await page.evaluate(() => window.__avisos.filter((x) => /Preparando/.test(x)).length), t15 = Date.now(), toco = await otra(); await sleep(200);
+  const n2 = await page.evaluate(() => window.__avisos.filter((x) => /Preparando/.test(x)).length), rinde = await hasta(() => window.__avisos.some((x) => /No se pudo hacer la captura/.test(x)) && !document.getElementById('nexo-captura-prep'), 12000);
+  await page.evaluate(() => { Object.defineProperty(HTMLImageElement.prototype, 'src', window.__desc); delete window.NEXO_CAP_TOPE_MS; });
+  ok('C15_no_se_atora', n1 >= 1 && toco && n2 > n1 && rinde, { n1, toco, n2, rinde, ms: Date.now() - t15 });
   await menu(); await hasta(() => !!document.getElementById('nexo-select-bar')); await sleep(900);
   // lo que entra en la imagen: el tamaño de cada foto dentro del SVG
   await page.evaluate(() => { const d = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'); window.__svgs = []; Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get: d.get, set(u) { if (/^data:image\/svg/.test(u) && u.length > 20000) window.__svgs.push(u); d.set.call(this, u); } }); });
