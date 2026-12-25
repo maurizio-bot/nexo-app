@@ -12,6 +12,8 @@
 //  C8 (k1) si aún no se sabe cuántos guardianes hay → aviso con el texto general (no dice «un solo contacto»).
 //  C9 (k2) el porqué va en llano y nada del PIN sale al registro.
 //  C10 el núcleo no cambia: setPin no mira la longitud más allá de fxPinOk (nada se traba).
+//  C11 (SEG-M2) la puerta de verdad (fenix_pregunta.js) va siempre antes de setPin: sin pregunta, no se nota; con pregunta sin contestar, o sin poder saber si
+//     la hay, no se pone el PIN y se dice.
 // Uso: node fenixpincorto.js
 'use strict';
 const fs = require('fs');
@@ -35,10 +37,12 @@ const { importSrc } = require('./srcmod');
   const dom = new JSDOM('<!doctype html><body></body>');
   global.window = global; global.document = dom.window.document; global.addEventListener = () => {}; global.removeEventListener = () => {}; global.dispatchEvent = () => true; // (la hoja carga módulos que escuchan eventos)
   const llamadas = []; let estado = { active: true, n: 1, eligible: 1 };
-  global.bleInterface = { fenix: { status: () => estado, setPin: async (pin, o) => { llamadas.push({ pin, ok: !!(o && o.ok === true) }); return true; } } };
+  const { fenixPreguntaMixin } = await importSrc('fenix/fenix_pregunta.js'); let puerta = 0, sinPuerta = 0; // la puerta de la app, no una de mentira
+  global.bleInterface = { fenix: { status: () => estado, state: null, roto: {}, init: async () => {}, puertaEstado() { puerta++; return fenixPreguntaMixin.puertaEstado.call(this); },
+    setPin: async (pin, o) => { if (puerta > 0) puerta--; else sinPuerta++; llamadas.push({ pin, ok: !!(o && o.ok === true) }); return true; } } };
   const log0 = console.log, registro = []; console.log = (...a) => registro.push(a.join(' ')); console.warn = (...a) => registro.push(a.join(' '));
   const ui = await importSrc('ui/fenix_aviso_ui.js');
-  const tick = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
+  const tick = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
   const pide = () => document.getElementById('nexo-fenix-pin-ask');
   const escribe = async (pin) => { const b = pide(); b.querySelector('input').value = pin; b.querySelector('.fenix-pin-ok').onclick(); await tick(); };
   const corto = () => document.getElementById('nexo-fenix-pin-short'), adiv = () => document.getElementById('nexo-fenix-pin-guess');
@@ -75,6 +79,18 @@ const { importSrc } = require('./srcmod');
     limpia(); estado = { active: false, eligible: 2 };
     ui.fenixPinSetup(() => {}); await escribe('58301947');
     ok('C7_elegibles_sin_activar', !corto() && llamadas.length === 1, llamadas.length);
+    // C11
+    const fx = global.bleInterface.fenix, tarjeta = () => document.getElementById('nexo-fenix-preg-puerta');
+    ok('C11_la_puerta_antes_de_cada_setPin', sinPuerta === 0, sinPuerta);
+    limpia(); hechos = []; fx.state = { pg: { id: 'a', q: '¿Mi primer gato?' } };
+    ui.fenixPinSetup((x) => hechos.push(x)); await escribe('5830194726');
+    ok('C11_con_pregunta_se_pide', !!tarjeta() && tarjeta().textContent.indexOf('¿Mi primer gato?') >= 0 && llamadas.length === 0, llamadas.length);
+    if (tarjeta()) { tarjeta().querySelector('.preg-no').onclick(); await tick(); }
+    ok('C11_sin_contestar_no_se_pone', llamadas.length === 0 && hechos.length === 1 && hechos[0] === false, JSON.stringify([llamadas.length, hechos]));
+    limpia(); hechos = []; fx.state = null; fx.roto = { state: true };
+    ui.fenixPinSetup((x) => hechos.push(x)); await escribe('5830194726');
+    ok('C11_sin_saber_no_se_pone', llamadas.length === 0 && hechos[0] === false && !!tarjeta() && /No se pudo comprobar/.test(tarjeta().textContent), tarjeta() && tarjeta().textContent.slice(0, 120));
+    fx.roto = {}; puerta = 0;
     // C8
     limpia(); estado = { active: false, eligible: 0 };
     ui.fenixPinSetup(() => {}); await escribe('58301947');
