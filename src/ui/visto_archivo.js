@@ -23,9 +23,11 @@ function _escribe() {
   var p = _pend; _pend = Object.create(null);
   Object.keys(p).forEach(function(cid) { vaultMarcaVistos(cid, p[cid]).catch(function(e) { console.warn('[TOPE] no se pudo apuntar lo visto: ' + (e && e.message)); }); }); // i18n-ok: registro
 }
+// En una llamada el teléfono puede estar en la oreja, con la pantalla apagada y la app «visible»
+function _enLlamada() { var b = window.bleInterface; return !!(b && ((b.calls && b.calls.call) || (b.calls2 && b.calls2.call) || (b.gcall && b.gcall.gc))); }
 /** ¿Se está viendo ahora mismo? Cargado, con tamaño, y lo que hay en su centro es él (nada lo tapa). */
 function _seVe(el) {
-  if (document.visibilityState === 'hidden' || document.getElementById('nexo-lock') || typeof document.elementFromPoint !== 'function') return false;
+  if (document.visibilityState === 'hidden' || document.getElementById('nexo-lock') || _enLlamada() || typeof document.elementFromPoint !== 'function') return false;
   if (!(el.tagName === 'VIDEO' ? el.readyState >= 2 : el.complete && el.naturalWidth > 0)) return false;
   var b = el.getBoundingClientRect();
   if (!(b.width > 0 && b.height > 0)) return false;

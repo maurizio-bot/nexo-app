@@ -48,14 +48,14 @@ export function loadPins() {
   if (!p || typeof p.loadFromFile !== 'function') return Promise.resolve();
   try {
     return _guard.load(p, function(d) {
-      var src = d && d.pins;
-      if (!src) return;
+      var src = (d && d.pins) || {}, u = _unidos; _unidos = [];
       try {
         if (typeof src === 'object') Object.keys(src).forEach(function(cid) {
           var e = src[cid]; if (!e || typeof e !== 'object') return;
           Object.keys(e).forEach(function(id) { var x = e[id]; if (x && ID_OK.test(id) && typeof x.ts === 'number') _set(_normId(cid), id, !!x.on, x.ts, x.by || ''); });
         });
       } catch (e) {}
+      u.forEach(function(x) { _unePins(x[0], x[1]); });
       renderPinBar();
     });
   } catch (e) { return Promise.resolve(); }
@@ -90,6 +90,16 @@ function _wireId(cid, id) {
 }
 
 export function olvidaPins(cid) { cid = _normId(cid); if (_all()[cid]) { delete _all()[cid]; _save(); } } // F-90: contacto eliminado
+
+// El contacto estrenó NEXO ID y su chat pasó al nuevo: lo fijado también (y así el tope de espacio, D-13, no lo quita)
+var _unidos = [];
+function _unePins(de, a) {
+  de = _normId(de); a = _normId(a);
+  if (!_guard.ok) { _unidos.push([de, a]); return; }
+  var e = _all()[de]; if (!e || !a || de === a) return;
+  Object.keys(e).forEach(function(id) { _set(a, id, !!e[id].on, e[id].ts, e[id].by || ''); });
+  delete _all()[de]; _save();
+}
 
 export function canPin(cid, msg) { return !!(msg && !msg.deleted && !msg.hidden && (msg.msgId || msg.messageId)); }
 
@@ -271,6 +281,7 @@ export function renderPinBar() {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(renderPinBar, 30); });
+  window.addEventListener('nexo:contacto:unido', function(e) { var d = (e && e.detail) || {}; _unePins(d.de, d.a); });
   window.addEventListener('nexo:ble:closeChat', _removeBar);
   // Un fijado cuyo mensaje aún no había llegado: al llegar algo a ese chat se vuelve a mirar
   var _again = null;
