@@ -291,7 +291,7 @@ function _pairRequest(from, k, e2e) {
 
 // Lo que llega de un probador (main.js, mensaje oculto nexo_diag ya descifrado): a la bandeja, nunca al chat
 export function autoDiagReceived(fromNx, k, e2e) {
-  if (k && k.v === 1 && typeof k.fm === 'string') { try { window.dispatchEvent(new CustomEvent('nexo:firma:muestra', { detail: { from: _normId(fromNx), k: k, e2e: e2e === true } })); } catch (e) {} return true; } // la muestra para medir la firma (firma_medir.js): si nadie la espera, se pierde
+  if (k && k.v === 1 && typeof k.fm === 'string') return true; // la medida de la firma de versiones viejas (hasta la 3868): se recibe y no se hace nada
   if (k && k.v === 1 && k.req === 1) { var fr = _normId(fromNx); if (/^nx[0-9a-z]{8}$/.test(fr)) _pairRequest(fr, k, e2e); return true; } // 3020 (B)
   if (!k || k.v !== 1 || typeof k.text !== 'string') return false;
   var from = _normId(fromNx);

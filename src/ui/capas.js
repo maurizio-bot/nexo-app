@@ -90,7 +90,6 @@ function _hojas() {
 function _pantallas(cierraChat) {
   var e;
   if ((e = $('nexo-adornos') || $('nexo-contact-profile'))) return { el: e, cerrar: _quita(e) }; // D-22, encima de Perfil · 05-11, ficha
-  if ((e = $('nexo-firma-caja')) && e.__nexoBack) return { el: e, cerrar: function() { e.__nexoBack(); } }; // encima de Ajustes
   // 3142: desde una sección, a la lista de Ajustes. 3218: desde la lista, a donde estabas (Contactos o Perfil: __nexoBack)
   if ((e = $('nexo-settings-sheet'))) return { el: e, cerrar: function() { if (typeof e.__nexoSecBack === 'function' && e.__nexoSecBack()) return; _suyo(e, '__nexoBack')(); } };
   if ((e = $('nexo-profile-sheet'))) return { el: e, cerrar: _quita(e) };

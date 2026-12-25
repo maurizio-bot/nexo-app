@@ -8,7 +8,6 @@ import { haptic, hapticMode, setHapticMode } from './haptics.js'; // NEXO Touch 
 import { securitySectionHtml, renderSecuritySection } from './app_lock.js';
 import { _diagnosticText } from './diag.js';
 import { updaterInnerHtml, renderUpdaterSection, updaterAvailable, updaterEnabled } from './updater.js'; // 2986: actualizador automático
-import { firmaMedirAbre, firmaMedirHtml } from './firma_medir.js';
 import { isStoreBuild } from './store_flag.js'; // COLA 26: la versión de Google Play oculta «Actualizaciones»
 import { autoDiagInnerHtml, renderAutoDiagSection, autoDiagNewCount } from './autodiag.js'; // 2974: diagnóstico automático al desarrollador
 import { startReceiveAccount, startSendAccount } from './move_account.js';
@@ -416,7 +415,6 @@ function _openSettings(fromProfile) {
       '<textarea id="nexo-diag-text" readonly style="min-height:220px;width:100%;box-sizing:border-box;color:var(--nx-muted);font-size:10px;font-family:monospace;padding:8px;"></textarea>')) +
     // 2974: diagnóstico automático al desarrollador (interruptor, últimos envíos; en el teléfono del desarrollador, la bandeja)
     card('📡', t('autodiag_title', 'Diagnóstico automático'), autoDiagInnerHtml()) +
-    firmaMedirHtml(card) + // SEG-N: medir la firma en teléfonos (solo números)
     '</div>' +
     '</div>';
   document.body.appendChild(sheet);
@@ -426,7 +424,6 @@ function _openSettings(fromProfile) {
   var pqsel = sheet.querySelector('#nexo-photo-quality');
   if (pqsel) pqsel.onchange = function() { try { if (pqsel.value === 'auto') localStorage.removeItem('nexo_photo_quality'); else localStorage.setItem('nexo_photo_quality', pqsel.value); } catch (e) {} };
   // (Ronda 2810) El gesto secreto de la «N» ya NO vive aquí: el scroll de Ajustes se comía el trazo. Está en Perfil.
-  var fmd = sheet.querySelector('#nexo-firma-medir'); if (fmd) fmd.onclick = firmaMedirAbre;
   var ta = sheet.querySelector('#nexo-diag-text');
   if (ta) { ta.value = _diagnosticText(); ta.scrollTop = ta.scrollHeight; }
   sheet.querySelector('#nexo-settings-close').onclick = function() { sheet.remove(); };
