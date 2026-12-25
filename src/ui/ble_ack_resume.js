@@ -183,7 +183,7 @@ export const ackResume = {
     // F-171 (diagnóstico S23 24-12, resumeausente.js): sin camino con él no arranca, tampoco si la dirección guardada del contacto es un Wi-Fi o un
     // internet que ya no está, ni por un puente sin enlace. Sigue guardado: sale al volver su camino, o por el puente de ahora (_resendPendingMessages)
     if (_isLanDevice(devId) && !(self.ble && self.ble.lan && self.ble.lan.canReach(cid))) return null;
-    if (devId === contactDeviceId && _isNetDevice(devId) && !(net && typeof net.canReach === 'function' && net.canReach(cid))) return null;
+    if (devId === contactDeviceId && _isNetDevice(devId) && !(net && typeof net.canReach === 'function' && (typeof self.ble._netLlego === 'function' ? self.ble._netLlego(cid) : net.canReach(cid)))) return null;
     if (tx.meta && tx.meta.dst && !tx.meta.fwd && !_isLanDevice(devId) && !_isNetDevice(devId) && self.ble && typeof self.ble._bleReadyFor === 'function' && !self.ble._bleReadyFor(cid)) {
       var hop = _normId(self._resolveNexoId(devId));
       if (!hop || !self.ble._bleReadyFor(hop)) return null;
