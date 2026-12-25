@@ -14,7 +14,7 @@ import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; // F-90
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
 import { cuentaVieja } from './cuenta_vieja.js'; // F-79
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
-import { rxTandaRed } from './rx_disco.js'; // F-73
+import { rxTandaRed } from './rx_disco.js'; // F-73, F-168
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
 import { causaCambio as dv2c } from '../core/ruta/diag_v2.js'; // Grande 17 E1: causa corta (error:<tipo>) para la línea CAMB ej=relink
 // S8 (seguridad, P-16): ¿el secreto (is) que trae la solicitud es el de MI enlace con ese código? Comparación en tiempo constante.
@@ -268,11 +268,13 @@ export const BLE_LINK_METHODS = {
   },
 
   // grp (06-12, group_sobre.js): llegó dentro del sobre de un grupo, con la firma de quien lo manda ya comprobada (va sin cifrar por pareja)
-  _onNetPayload(nexoId, content, grp) {
+  // tn (F-168): sale de una tanda del nativo. Sus trozos esperan a que esté entera y vuelven a entrar aquí con tz = { guardado, at, ts }
+  _onNetPayload(nexoId, content, grp, tn, tz) {
     var self = this;
-    var data = { deviceId: _netId(nexoId), content: content, data: content, source: 'net', timestamp: Date.now(), reassembled: true };
+    if (tn && rxTandaRed(tn, nexoId, content)) return;
+    var data = { deviceId: _netId(nexoId), content: content, data: content, source: 'net', timestamp: (tz && tz.ts) || Date.now(), reassembled: true };
+    if (tz) { data.entero = tz.guardado; data.rxAt = tz.at; }
     if (grp === true) data.grpSobre = true; else usoPaquete(content); // F-82
-    rxTandaRed(self, content); // F-73
     self._payloadChain = (self._payloadChain || Promise.resolve())
       .then(function() { return self._prePayload(data); })
       .then(function(d) { if (d) self._handlePayload(d); })

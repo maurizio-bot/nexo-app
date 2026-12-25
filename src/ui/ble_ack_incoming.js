@@ -66,7 +66,7 @@ export const ackIncoming = {
       if (type === 'sr') { this._handleSessionSyncResponse(deviceId, msg); return true; }
       if (type === 'sd') { this._handleSyncDiff(deviceId, msg); return true; } // S1: sincronía por tramos (ble_sync.js)
       if (type === 'c' || type === 'f') {
-        this._handleIncomingChunk(deviceId, msg, type, dataObj.ts, dataObj.entero);
+        this._handleIncomingChunk(deviceId, msg, type, dataObj.ts, dataObj.entero, dataObj.at);
         return true;
       }
       if (type === 'fm' || type === 'fd') {
@@ -80,7 +80,8 @@ export const ackIncoming = {
   },
   // rxTs: cuándo llegó este trozo (con la app cerrada, cuándo lo guardó la parte nativa)
   // guardado: el nativo lo tiene ENTERO en su buzón y ya lo confirmó (F-37): no se puede descartar esperando un reenvío
-  _handleIncomingChunk(deviceId, msg, type, rxTs, guardado) {
+  // at (F-168): cuándo lo mandó el otro, si sale de lo que el nativo guardó de internet; sin él, ahora
+  _handleIncomingChunk(deviceId, msg, type, rxTs, guardado, at) {
     var self = this;
     var msgId = msg.m || msg.msgId;
     var idx = (typeof msg.i === 'number') ? msg.i : msg.idx;
@@ -136,6 +137,8 @@ export const ackIncoming = {
     }
     var buf = self.incomingBuffers.get(msgId);
     if (buf && buf._loading) return;   // 3007: se está trayendo del teléfono lo ya recibido para juntarlo
+    // F-168: medio intento guardado por el nativo no tira lo que ya tengo de otro igual o más nuevo (el relé no lo repite)
+    if (buf && at && !guardado && ((msg.a || '') !== (buf.a || '') || total !== buf.total) && at <= (buf.at || 0)) return;
     // 3007: archivo grande por internet a medias guardado en el teléfono (p. ej. tras reiniciarse la app) → seguir donde iba
     if (!buf && type !== 'c' && _isNetDevice(deviceId)) buf = self._bigxRestore(deviceId, msgId, msg, total);
     // M1b (06-12): el primer trozo de un intento que SIGUE (ro = desde qué carácter, ra = la marca del intento que tengo a medias): lo
@@ -148,7 +151,7 @@ export const ackIncoming = {
         buf._loading = true;
         self._bigxTrae(buf, msgId).then(function() {
           buf._loading = false;
-          if (self.incomingBuffers.get(msgId) === buf) self._handleIncomingChunk(deviceId, msg, type, rxTs, guardado);
+          if (self.incomingBuffers.get(msgId) === buf) self._handleIncomingChunk(deviceId, msg, type, rxTs, guardado, at);
         }, function() { buf._loading = false; });
         return;
       }
@@ -239,7 +242,7 @@ export const ackIncoming = {
           dst: msg.dt || null, so: soLee(msg),
           hp: msg.hp || 0
         },
-        received: 0, deviceId: deviceId, lastActivity: Date.now(),
+        received: 0, deviceId: deviceId, lastActivity: Date.now(), at: at || Date.now(),
         isChat: type === 'c', nackSent: false, a: msg.a || ''
       };
       self.incomingBuffers.set(msgId, buf);
