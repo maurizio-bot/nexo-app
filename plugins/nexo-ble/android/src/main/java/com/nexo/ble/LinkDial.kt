@@ -59,6 +59,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     private var pending: Pending? = null
     private var waitUntil = 0L; private var trimAt = 0L
     private val sig = HashMap<String, String>()
+    private val setupOtra = HashMap<String, Long>()   // F-193: conexión mía (dirección y hora) → desde cuándo cuenta su segundo plazo
     private val ecoCut = HashMap<String, Int>()   // F-189: conexión mía (dirección y hora) → veces cortada por repetida
     // 30-11 (puente5.js, verificación del paso 3): a quien falló la CONEXIÓN (12 s en el aire sin contestar = no está al alcance) no se le
     // vuelve a llamar hasta verlo en un anuncio POSTERIOR al fallo. Antes se le llamaba a ciegas mientras constara «cerca» (2 min desde
@@ -160,6 +161,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             else if (now - p.at >= LinkConf.T_DIAL_START_MS) { connFail[p.nx] = now; mem.fail(p.nx, LinkMemory.Fail.CONEXION, now, hurry(p.nx, now)); pending = null }
             else wakeAt(p.at + LinkConf.T_DIAL_START_MS)
         }
+        if (ecoCut.isNotEmpty() || setupOtra.isNotEmpty()) { val hay = v.links.mapTo(HashSet()) { "${it.mac} ${it.connAt}" }; ecoCut.keys.retainAll(hay); setupOtra.keys.retainAll(hay) }
         // 1. plazos de los enlaces que abrí yo: un intento en el aire y la puesta en marcha
         for (l in live) {
             if (l.role != 'c' || !vivo(l)) continue
@@ -168,15 +170,22 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
                 else wakeAt(l.at + LinkConf.T_CONNECT_MS)
             } else if (!l.setUp) {
                 // conectó y nadie termina la puesta en marcha: con su servicio a la vista es «la radio acepta y su proceso no contesta»
-                if (now - l.connAt >= LinkConf.T_SETUP_MS) { mem.fail(l.nx, if (l.noService) LinkMemory.Fail.SIN_SERVICIO else LinkMemory.Fail.MEDIO_MUERTO, now, hurry(l.nx, now)); cut(l.mac, "a_medias") }
-                else wakeAt(l.connAt + LinkConf.T_SETUP_MS)
+                // F-193: si el plazo venció con mucho retraso (T_JUMP), el dormido fui yo y lo suyo puede estar en cola: otro plazo, una vez; si
+                // vuelve a pasar se corta, pero no cuenta para el congelado. Tampoco si otra conexión suya está lista: su app contesta.
+                val x = "${l.mac} ${l.connAt}"; val vence = (setupOtra[x] ?: l.connAt) + LinkConf.T_SETUP_MS; val tarde = now - vence > LinkConf.T_JUMP_MS
+                if (now < vence) wakeAt(vence)
+                else if (tarde && x !in setupOtra) { setupOtra[x] = now; wakeAt(now + LinkConf.T_SETUP_MS) }
+                else {
+                    if (v.links.none { it.nx == l.nx && it.mac != l.mac && it.ok && vivo(it) })
+                        mem.fail(l.nx, if (l.noService) LinkMemory.Fail.SIN_SERVICIO else if (tarde) LinkMemory.Fail.A_MEDIAS else LinkMemory.Fail.MEDIO_MUERTO, now, hurry(l.nx, now))
+                    cut(l.mac, "a_medias")
+                }
             }
         }
         // 2. un enlace por contacto: se queda el que abrió el teléfono de NEXO ID menor (los dos calculan lo mismo); si todos los abrí yo, decido yo
         val porNx = LinkedHashMap<String, ArrayList<LinkFsm.DialLink>>()
         for (l in live) if (vivo(l) && esNx(l.nx)) porNx.getOrPut(l.nx) { ArrayList() }.add(l)
         fun mejor(ls: List<LinkFsm.DialLink>) = ls.sortedWith(compareByDescending<LinkFsm.DialLink> { it.mtu }.thenByDescending { it.okAt }.thenBy { it.key }).firstOrNull()
-        if (ecoCut.isNotEmpty()) { val hay = v.links.mapTo(HashSet()) { "${it.mac} ${it.connAt}" }; ecoCut.keys.retainAll(hay) }
         for (nx in porNx.keys.sorted()) {
             val ls = porNx[nx]!!; val macs = ls.map { it.mac }.distinct()
             if (macs.size < 2) continue

@@ -11,7 +11,7 @@ const { LinkMemory } = require('./link_memory.js');
 const Cap = require('./link_cap.js');
 
 const CONF = {
-  T_CONNECT_MS: 12000, T_SETUP_MS: 6000, T_ECO_MS: 7000, T_ECO_VIVO_MS: 1000, ECO_CUT_MAX: 3, T_HOLD_MS: 20000, T_YIELD_MS: 3000, T_YIELD_JITTER_MS: 1000, YIELD_CALM_X: 3, T_WANT_TTL_MS: 600000,
+  T_CONNECT_MS: 12000, T_SETUP_MS: 6000, T_ECO_MS: 7000, T_ECO_VIVO_MS: 1000, T_JUMP_MS: 10000, ECO_CUT_MAX: 3, T_HOLD_MS: 20000, T_YIELD_MS: 3000, T_YIELD_JITTER_MS: 1000, YIELD_CALM_X: 3, T_WANT_TTL_MS: 600000,
   T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_BACK_MS: 20000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000,
 };
 const PENDIENTE = 3, CHAT = 2;
@@ -29,6 +29,7 @@ class LinkDial {
     this.mem = new LinkMemory(this.azar);
     this.app = new Map(); this.tray = new Map();   // contacto → deseo, por quién lo pide
     this.appAt = 0; this.addOpenUntil = 0;
+    this.setupOtra = new Map();     // F-193: conexión mía (dirección y hora) → desde cuándo cuenta su segundo plazo
     this.ecoCut = new Map();        // F-189: conexión mía (dirección y hora) → veces cortada por repetida
     this.manual = new Set();        // contactos con un intento «a mano» por gastar (se salta la espera UNA vez)
     this.manualSeen = new Map();    // contacto → sello del último gesto visto
@@ -119,6 +120,7 @@ class LinkDial {
       else if (now - p.at >= CONF.T_DIAL_START_MS) { this.connFail.set(p.nx, now); this.mem.fail(p.nx, 'conexion', now, this._hurry(p.nx, now)); this.pending = null; }
       else this._wakeAt(p.at + CONF.T_DIAL_START_MS);
     }
+    if (this.setupOtra.size || this.ecoCut.size) { const hay = new Set(v.links.map((l) => l.mac + ' ' + l.connAt)); for (const m of [this.setupOtra, this.ecoCut]) for (const k of [...m.keys()]) if (!hay.has(k)) m.delete(k); }
     // 1. plazos de los enlaces que abrí yo: un intento en el aire y la puesta en marcha
     for (const l of live) {
       if (l.role !== 'c' || !vivo(l)) continue;
@@ -127,15 +129,20 @@ class LinkDial {
         else this._wakeAt(l.at + CONF.T_CONNECT_MS);
       } else if (!l.setUp) {
         // conectó y nadie termina la puesta en marcha: con su servicio a la vista es «la radio acepta y su proceso no contesta»
-        if (now - l.connAt >= CONF.T_SETUP_MS) { this.mem.fail(l.nx, l.noService ? 'sin_servicio' : 'medio_muerto', now, this._hurry(l.nx, now)); cut(l.mac, 'a_medias'); }
-        else this._wakeAt(l.connAt + CONF.T_SETUP_MS);
+        // F-193: si el plazo venció con mucho retraso, el dormido fui yo: otro plazo, y si vuelve a pasar se corta sin contarlo contra él (LinkDial.kt)
+        const x = l.mac + ' ' + l.connAt, vence = (this.setupOtra.get(x) || l.connAt) + CONF.T_SETUP_MS, tarde = now - vence > CONF.T_JUMP_MS;
+        if (now < vence) this._wakeAt(vence);
+        else if (tarde && !this.setupOtra.has(x)) { this.setupOtra.set(x, now); this._wakeAt(now + CONF.T_SETUP_MS); }
+        else {
+          if (!v.links.some((o) => o.nx === l.nx && o.mac !== l.mac && o.ok && vivo(o))) this.mem.fail(l.nx, l.noService ? 'sin_servicio' : tarde ? 'a_medias' : 'medio_muerto', now, this._hurry(l.nx, now));
+          cut(l.mac, 'a_medias');
+        }
       }
     }
     // 2. un enlace por contacto: se queda el que abrió el teléfono de NEXO ID menor (los dos calculan lo mismo); si todos los abrí yo, decido yo
     const porNx = new Map();
     for (const l of live) if (vivo(l) && esNx(l.nx)) { if (!porNx.has(l.nx)) porNx.set(l.nx, []); porNx.get(l.nx).push(l); }
     const mejor = (ls) => ls.slice().sort((a, b) => (b.mtu - a.mtu) || (b.okAt - a.okAt) || cmp(a.key, b.key))[0] || null;
-    if (this.ecoCut.size) { const hay = new Set(v.links.map((l) => l.mac + ' ' + l.connAt)); for (const k of [...this.ecoCut.keys()]) if (!hay.has(k)) this.ecoCut.delete(k); }
     for (const nx of [...porNx.keys()].sort()) {
       const ls = porNx.get(nx), macs = [...new Set(ls.map((l) => l.mac))];
       if (macs.length < 2) continue;

@@ -93,7 +93,7 @@
     {"ev":["tick",4400],"emit":[],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000003"],"wake":4700},
     {"ev":["tick",4800],"emit":[],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000004"],"wake":10400},
     {"ev":["heard","s","BB:BB:BB:BB:BB:02",5000],"emit":[],"acts":[],"wake":10400},
-    {"ev":["tick",10400],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa01 nxbbbbbbbb medio_muerto","cut aaaaaaaaaa01 medio_muerto"],"wake":10800,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:bbbbbbbbbb02","links":1,"lostWhy":"medio_muerto","lostAt":10400}}}
+    {"ev":["tick",10400],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa01 medio_muerto"],"wake":10800,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:bbbbbbbbbb02","links":1,"lostWhy":"medio_muerto","lostAt":10400}}}
    ]
   },
   {

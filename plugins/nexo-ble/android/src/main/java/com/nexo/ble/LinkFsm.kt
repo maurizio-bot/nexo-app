@@ -496,7 +496,10 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         val c = contact(nxOf(mac)); c.dropAt = now; c.lostWhy = why; c.lostAt = now
         p.cutAt = now; p.lpId = ""; p.fails = 0; p.jumps = 0
         for (l in links.values) if (l.mac == mac) { unsetOk(l); l.cut = true; if (l.role == 'c') c.lastMac = mac }
-        out.add(Action.Note(nxOf(mac), mac, why))
+        // F-193 (dueño 25-12, «congelado» ×5 en un día): con otra conexión suya lista, que esta calle no prueba que su app no conteste (y un solo
+        // silencio con dos conexiones contaba dos veces para el congelado). Si las dos callan, la última cuenta.
+        val nx = nxOf(mac)
+        if (links.values.none { it.mac != mac && it.setUp && it.ok && live(it) && nxOf(it.mac) == nx }) out.add(Action.Note(nx, mac, why))
         out.add(Action.Cut(mac, why))
     }
 
