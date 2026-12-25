@@ -1,1 +1,1 @@
-claude/junta-s15 rev/0a668f3 2026-12-25T01:56:13.819Z
+claude/latigo-sin-tope rev/bfa2f42 2026-12-25T02:13:31.189Z rev/0a668f3
