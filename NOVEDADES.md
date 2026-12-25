@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Espacio de cada chat: en su información pones un tope, si quieres. Al pasarlo se quitan de tu teléfono los archivos más viejos que ya viste. Nunca los textos, lo que no has visto, lo destacado, lo fijado ni lo de las últimas 24 horas.
+- Los textos largos viejos para alguien que no está ya no se reintentan cada vez que abres la app: gasta menos batería.
 </es-419>
 <it-IT>
 - Spazio di ogni chat: nelle sue informazioni puoi mettere un limite. Oltre il limite, dal tuo telefono si tolgono i file più vecchi già visti. Mai i testi, ciò che non hai visto, i messaggi importanti o fissati, né le ultime 24 ore.
+- I vecchi testi lunghi per chi non c’è non vengono più ritentati a ogni apertura: meno batteria.
 </it-IT>
 <en-US>
 - Storage for each chat: you can set a limit in the chat’s info. Over the limit, the oldest files you’ve already seen are removed from your phone. Never texts, anything you haven’t seen, starred or pinned messages, or the last 24 hours.
+- Old long texts to someone who’s away are no longer retried every time you open the app: less battery use.
 </en-US>
 <pt-BR>
 - Espaço de cada conversa: nas informações dela você pode pôr um limite. Ao passar dele, saem do seu celular os arquivos mais antigos que você já viu. Nunca os textos, o que você não viu, os favoritos, os fixados nem as últimas 24 horas.
+- Textos longos antigos para quem está ausente não são mais reenviados a cada abertura: menos bateria.
 </pt-BR>
 <fr-FR>
 - Espace de chaque discussion : dans ses infos, vous pouvez fixer une limite. Au-delà, les fichiers les plus anciens déjà vus sont retirés de votre téléphone. Jamais les textes, ce que vous n’avez pas vu, les favoris, les messages épinglés ni les dernières 24 heures.
+- Les anciens longs textes pour un absent ne sont plus relancés à chaque ouverture : moins de batterie.
 </fr-FR>
 <!-- /APK -->
 
@@ -55,7 +60,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Groupes : plus de notifications d’un groupe quand il n’y a aucun nouveau message.
 </fr-FR>
 
-### APK por numerar (latigo-sin-tope: látigo, F-169, T-RELEMUDO y demás; 25-12-2026)
+### APK 3836 (latigo-sin-tope, rev/bdc62c1: látigo, F-169, T-RELEMUDO y demás; 25-12-2026)
 
 <es-419>
 - Pausa en todos los juegos: en tenis, laberinto y Tetris versus se para para los dos.
