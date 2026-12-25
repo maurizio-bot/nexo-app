@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "रोकें",
   cer_saludar: "नमस्ते कहें",
   cer_saludado: "नमस्ते भेजा",
-  cer_al_aceptar: "जोड़ते समय, स्वीकार होने पर 👋 भेजें",
+  cer_mandado: "भेजा गया",
+  cer_otros: "जोड़े नहीं गए: {n}",
+  cer_te_saluda: "👋 {name} ने आपको नमस्ते कहा",
+  cer_opcion: "संपर्कों के बीच नमस्ते",
+  cer_opcion_s: "यह तभी दिखता है जब दोनों ने इसे चालू किया हो।",
 };

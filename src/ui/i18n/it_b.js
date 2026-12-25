@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "Ferma",
   cer_saludar: "Saluta",
   cer_saludado: "Salutato",
-  cer_al_aceptar: "Quando aggiungi, invia un 👋 appena accetta",
+  cer_mandado: "Inviato",
+  cer_otros: "Non aggiunti: {n}",
+  cer_te_saluda: "👋 {name} ti saluta",
+  cer_opcion: "Saluti tra contatti",
+  cer_opcion_s: "Si vedono solo se entrambi li avete attivati.",
 };

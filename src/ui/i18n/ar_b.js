@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "إيقاف",
   cer_saludar: "إلقاء التحية",
   cer_saludado: "تم إرسال التحية",
-  cer_al_aceptar: "عند الإضافة، إرسال 👋 بعد القبول",
+  cer_mandado: "تم الإرسال",
+  cer_otros: "غير مضافين: {n}",
+  cer_te_saluda: "👋 {name} يلقي عليك التحية",
+  cer_opcion: "التحيات بين جهات الاتصال",
+  cer_opcion_s: "لا تظهر إلا إذا كانت مفعّلة لديكما معًا.",
 };

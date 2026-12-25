@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "Стоп",
   cer_saludar: "Привет",
   cer_saludado: "Привет отправлен",
-  cer_al_aceptar: "При добавлении отправить 👋, когда примут запрос",
+  cer_mandado: "Отправлено",
+  cer_otros: "Не добавлены: {n}",
+  cer_te_saluda: "👋 {name} передаёт привет",
+  cer_opcion: "Приветствия между контактами",
+  cer_opcion_s: "Видны, только если включены у вас обоих.",
 };

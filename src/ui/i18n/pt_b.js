@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "Parar",
   cer_saludar: "Dar oi",
   cer_saludado: "Oi enviado",
-  cer_al_aceptar: "Ao adicionar, enviar um 👋 quando aceitar",
+  cer_mandado: "Enviado",
+  cer_otros: "Não adicionados: {n}",
+  cer_te_saluda: "👋 {name} mandou um oi",
+  cer_opcion: "Cumprimentos entre contatos",
+  cer_opcion_s: "Só aparecem se os dois estiverem com a opção ativada.",
 };

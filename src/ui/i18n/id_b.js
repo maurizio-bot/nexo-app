@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "Berhenti",
   cer_saludar: "Sapa",
   cer_saludado: "Sudah disapa",
-  cer_al_aceptar: "Saat menambahkan, kirim 👋 setelah diterima",
+  cer_mandado: "Terkirim",
+  cer_otros: "Belum ditambahkan: {n}",
+  cer_te_saluda: "👋 {name} menyapamu",
+  cer_opcion: "Sapaan antar kontak",
+  cer_opcion_s: "Hanya terlihat jika kalian berdua mengaktifkannya.",
 };

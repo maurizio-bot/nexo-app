@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "หยุด",
   cer_saludar: "ทักทาย",
   cer_saludado: "ทักทายแล้ว",
-  cer_al_aceptar: "เมื่อเพิ่ม ให้ส่ง 👋 หลังจากอีกฝ่ายยอมรับ",
+  cer_mandado: "ส่งแล้ว",
+  cer_otros: "ยังไม่ได้เพิ่ม: {n}",
+  cer_te_saluda: "👋 {name} ทักทายคุณ",
+  cer_opcion: "การทักทายระหว่างผู้ติดต่อ",
+  cer_opcion_s: "จะเห็นก็ต่อเมื่อทั้งสองฝ่ายเปิดไว้",
 };

@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "Dừng",
   cer_saludar: "Chào",
   cer_saludado: "Đã chào",
-  cer_al_aceptar: "Khi thêm, gửi 👋 sau khi được chấp nhận",
+  cer_mandado: "Đã gửi",
+  cer_otros: "Chưa thêm: {n}",
+  cer_te_saluda: "👋 {name} chào bạn",
+  cer_opcion: "Lời chào giữa các liên hệ",
+  cer_opcion_s: "Chỉ hiển thị khi cả hai cùng bật.",
 };

@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "Stopp",
   cer_saludar: "Grüßen",
   cer_saludado: "Gegrüßt",
-  cer_al_aceptar: "Beim Hinzufügen ein 👋 senden, sobald angenommen wird",
+  cer_mandado: "Gesendet",
+  cer_otros: "Nicht hinzugefügt: {n}",
+  cer_te_saluda: "👋 {name} grüßt dich",
+  cer_opcion: "Grüße zwischen Kontakten",
+  cer_opcion_s: "Sie erscheinen nur, wenn beide sie eingeschaltet haben.",
 };

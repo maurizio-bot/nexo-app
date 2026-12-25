@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "停止",
   cer_saludar: "あいさつ",
   cer_saludado: "あいさつ済み",
-  cer_al_aceptar: "追加するとき、承認されたら 👋 を送る",
+  cer_mandado: "送信済み",
+  cer_otros: "未追加: {n}",
+  cer_te_saluda: "👋 {name}さんからあいさつ",
+  cer_opcion: "連絡先どうしのあいさつ",
+  cer_opcion_s: "お互いがオンにしているときだけ表示されます。",
 };

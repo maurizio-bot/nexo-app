@@ -960,5 +960,9 @@ export default {
   add_scan_stop: "Stop",
   cer_saludar: "Say hi",
   cer_saludado: "Said hi",
-  cer_al_aceptar: "When adding, send a 👋 once they accept",
+  cer_mandado: "Sent",
+  cer_otros: "Not added: {n}",
+  cer_te_saluda: "👋 {name} says hi",
+  cer_opcion: "Greetings between contacts",
+  cer_opcion_s: "They only show if you both have them on.",
 };

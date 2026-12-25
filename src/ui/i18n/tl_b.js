@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "Ihinto",
   cer_saludar: "Bumati",
   cer_saludado: "Nabati na",
-  cer_al_aceptar: "Kapag nagdagdag, magpadala ng 👋 kapag tinanggap",
+  cer_mandado: "Naipadala",
+  cer_otros: "Hindi pa naidagdag: {n}",
+  cer_te_saluda: "👋 Binabati ka ni {name}",
+  cer_opcion: "Pagbati sa mga contact",
+  cer_opcion_s: "Makikita lang kung pareho ninyong naka-on ito.",
 };

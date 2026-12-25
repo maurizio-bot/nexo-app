@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "Стоп",
   cer_saludar: "Привітати",
   cer_saludado: "Привітання надіслано",
-  cer_al_aceptar: "Під час додавання надіслати 👋, коли приймуть запит",
+  cer_mandado: "Надіслано",
+  cer_otros: "Не додані: {n}",
+  cer_te_saluda: "👋 {name} вітає вас",
+  cer_opcion: "Привітання між контактами",
+  cer_opcion_s: "Видно, лише якщо ввімкнено у вас обох.",
 };

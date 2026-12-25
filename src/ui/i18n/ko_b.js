@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "중지",
   cer_saludar: "인사하기",
   cer_saludado: "인사함",
-  cer_al_aceptar: "추가할 때, 수락하면 👋 보내기",
+  cer_mandado: "보냄",
+  cer_otros: "추가하지 않은 사람: {n}",
+  cer_te_saluda: "👋 {name}님이 인사했어요",
+  cer_opcion: "연락처 간 인사",
+  cer_opcion_s: "두 사람 모두 켜 두어야 보입니다.",
 };

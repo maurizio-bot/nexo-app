@@ -961,5 +961,9 @@ export default {
   add_scan_stop: "Durdur",
   cer_saludar: "Selam ver",
   cer_saludado: "Selam verildi",
-  cer_al_aceptar: "Eklerken, kabul edince bir 👋 gönder",
+  cer_mandado: "Gönderildi",
+  cer_otros: "Eklenmemiş: {n}",
+  cer_te_saluda: "👋 {name} sana selam veriyor",
+  cer_opcion: "Kişiler arası selamlar",
+  cer_opcion_s: "Yalnızca ikinizde de açıksa görünür.",
 };
