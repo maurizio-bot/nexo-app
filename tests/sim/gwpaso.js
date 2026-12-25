@@ -16,6 +16,10 @@
 //      por internet; con el internet prestado en marcha, o si es para otro, no.
 //  P20 con internet prestado en marcha, mi presentación (kx) no sale por ningún enlace sin probar, marcado o no;  P21 a quien dice ser un contacto
 //      y no lo prueba en 26 s también se le pide internet, con otro nombre;  P22 lo que dijo antes de quedar listo el enlace vale; tras un corte, no.
+//  F-186, las cuentas de quien presta, iguales que en el puente sin la app (GwServe.kt):
+//  P23 lo que se niega por el tope de mensajes o de textos no gasta nada de lo de archivos;  P24 paga quien abrió la sesión, diga el nombre que diga
+//      cada paquete, y el aviso de que no le caben mira lo mismo;  P25 el enlace de un desconocido se apunta por su dirección aunque se sepa su ID;
+//  P26 lo que dice un puente de si le caben archivos solo se le cree por su enlace.
 // Uso: node gwpaso.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -205,6 +209,38 @@ const { importSrc } = require('./srcmod');
   ok('P21_se_le_pide', !!t.ult('q') && !t.yo().length && !t.rel.esPaso(D), t.yo());
   // P22
   t = nuevo(false); t.rel.pasoDice(D, AMIGO); t.rel._pasoLimpia(); t.sube(D); t.rel._pasoLimpia(); ok('P22_antes_de_listo', t.rel._diceSer(D) === AMIGO); t.cae(D); ok('P22_corte', !t.rel._diceSer(D));
+
+  // P23 a P25: con el nativo apuntando lo que se gasta
+  const pide2 = []; const capAntes = window.Capacitor;
+  window.Capacitor = { Plugins: { NexoBLE: { gwRecip: (o) => { pide2.push(o); return Promise.resolve({}); } } } };
+  const pesa = (n) => JSON.stringify(['EVENT', netMakeEvent(sk, 1059, [['p', 'ab'.repeat(32)]], 'x'.repeat(n))]);
+  const gasto = () => pide2.filter((o) => ['tope', 'archivoBolsa', 'archivoDatos'].includes(o.op) && o.bytes > 0);
+  const prestaA = async (quien) => {
+    const x = nuevo(true); x.sube(D, quien); const de = quien === AMIGO ? { from: AMIGO } : { from: 'nxaaaaaaaa', pa: 1 };
+    x.gw.handle(ig(Object.assign({ op: 'o', s: SID, u: R }, de)), D); await sleep(10); pide2.length = 0;
+    return Object.assign(x, { s: Array.from(x.gw.sess.values())[0], f: (d, nx, dev) => x.gw.handle(ig(Object.assign({ op: 'f', s: SID, d }, de, nx ? { from: nx } : {})), dev || D) });
+  };
+  const noes = (x) => x.sale.filter((y) => y.p.op === 'e' && /"OK",.*false/.test(y.p.d)).length;
+  t = await prestaA(AMIGO); t.gw.daily.set(AMIGO, { day: new Date().toISOString().substring(0, 10), n: 1500 }); t.f(pesa(30000));
+  ok('P23_negado', noes(t) === 1 && !t.socks[0].up.length); ok('P23_no_gasta', !gasto().length && !t.gw.pre._cta.bolsa && !t.gw.totals.get('blob'), gasto());
+  t.gw.daily.clear(); t.f(pesa(30000)); ok('P23_luego_pasa_y_gasta', t.socks[0].up.length === 1 && gasto().length === 2, gasto());
+  t = await prestaA(AMIGO); t.gw.pre._de(AMIGO).n = 10 * 1024 * 1024; t.f(pesa(8000));
+  ok('P23_texto_negado', noes(t) === 1 && !t.socks[0].up.length); ok('P23_texto_no_gasta', !gasto().length, gasto());
+  t = await prestaA(AMIGO); t.gw.blobBytes.set(AMIGO, { h0: Date.now(), h: 0, day: new Date().toISOString().substring(0, 10), d: 1e9 }); t.f(pesa(8000));
+  ok('P23_sin_sitio_no_gasta_textos', noes(t) === 1 && !t.gw.pre._de(AMIGO).n, t.gw.pre._de(AMIGO).n);
+  // P24
+  t = await prestaA(AMIGO); t.f(pesa(30000), OTRO);
+  ok('P24_paga_quien_abrio', t.socks[0].up.length === 1 && gasto().some((o) => o.op === 'tope' && o.id === AMIGO) && !gasto().some((o) => o.id === OTRO), gasto());
+  t = await prestaA(AMIGO); const antesA = t.sale.length; t.gw.blobBytes.set(OTRO, { h0: Date.now(), h: 0, day: new Date().toISOString().substring(0, 10), d: 1e9 }); t.f(pesa(30000), OTRO);
+  ok('P24_si_se_niega_se_avisa', !noes(t) || t.sale.slice(antesA).some((y) => y.p.op === 'a' && y.p.f === 0));
+  // P25
+  t = await prestaA(OTRO); t.f(pesa(30000)); ok('P25_desconocido_por_direccion', gasto().some((o) => o.op === 'tope' && o.enlace === 'mac:aaaaaaaaaa01'), gasto());
+  t = await prestaA(AMIGO); t.f(pesa(30000)); ok('P25_contacto_por_su_id', gasto().some((o) => o.op === 'tope' && o.enlace === AMIGO), gasto());
+  window.Capacitor = capAntes;
+  // P26
+  t = nuevo(false); t.sube(D, AMIGO); t.sube(E, OTRO); t.gw._realOffSince = Date.now() - 60000; t.gw.tick(); t.gw.handle(ig({ op: 'a', from: AMIGO, u: [R], f: 1 }), D); await sleep(5);
+  const pte = t.gw.bridges.get(AMIGO); ok('P26_puente', !!pte && pte.files === true);
+  if (pte) { t.gw._cliOffer(AMIGO, E, { u: [R], f: 0 }); ok('P26_por_otro_enlace_no', pte.files === true); t.gw.handle(ig({ op: 'a', from: AMIGO, u: [R], f: 0 }), D); ok('P26_por_el_suyo_si', pte.files === false); }
 
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
   console.log('GWPASO ' + JSON.stringify(r));
