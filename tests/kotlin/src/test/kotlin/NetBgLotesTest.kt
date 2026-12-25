@@ -54,12 +54,19 @@ class NetBgLotesTest {
         val b = NetBgRele("wss://b"); b.conecta(0L); b.retryAt = 7_000L; b.esUna(); assertEquals(7_000L, b.retryAt)
     }
 
-    // F-170: de una clave por conexión y la quiere de todas: cierra la petición aunque aceptó una. Antes, sordo hasta que se cayera
+    // F-170: aceptó alguna y aun así cierra la petición (la quiere de todas): una vez más solo con las aceptadas y, si no, a esperar. Antes, sordo
+    // hasta que se cayera. El motivo que escriba el relé no alarga la pausa
     @Test fun siCierraTrasIdentificarmeSeVuelveAPedir() {
-        val r = NetBgRele("wss://a"); r.esUna(); r.conecta(0L); r.nuevoReto("x"); assertNull(r.cerro("auth-required: identifícate"), "aún sin identificar: al aceptar se pide")
-        val dos = r.porFirmar(pubs, 1_000L); dos.forEach { r.firmada(it, "z$it", 1_000L) }; r.authContesta("z${dos[0]}", true); r.authContesta("z${dos[1]}", false, "auth failed: already authenticated as different pubkey")
-        val m = r.cerro("auth-required: todas"); assertNotNull(m); assertTrue(r.authLimita(m, 2_000L)); assertTrue(r.authHasta(2_000L) > 2_000L, "sin insistir")
-        val n = NetBgRele("wss://b"); n.conecta(0L); n.nuevoReto("x"); firma(n, 1_000L); assertNull(n.cerro("auth-required: x")); assertNotNull(n.cerro("rate-limited: too many auth attempts"))
+        for (una in listOf(true, false)) {
+            val r = NetBgRele("wss://a"); if (una) r.esUna(); r.conecta(0L); r.nuevoReto("x"); assertNull(r.cerro("auth-required: identifícate"), "aún sin identificar: al aceptar se pide")
+            val dos = r.porFirmar(pubs, 1_000L); dos.forEach { r.firmada(it, "z$it", 1_000L) }; r.authContesta("z${dos[0]}", true); assertNull(r.cerro("auth-required: x"), "faltan por contestar")
+            dos.drop(1).forEach { r.authContesta("z$it", false, if (una) "auth failed: already authenticated as different pubkey" else "restricted") }
+            assertTrue(r.sePide(dos[1])); val m = r.cerro("auth-required: paid members, others banned"); assertNotNull(m); assertTrue(r.soloAceptadas); assertTrue(r.sePide(dos[0])); assertFalse(r.sePide(dos[1]))
+            assertTrue(r.authLimita(m, 2_000L)); assertTrue(r.authHasta(2_000L) - 2_000L in 1L..60_000L, "sin insistir ni pasarse")
+            assertNull(r.cerro("error: apagando"), "otro motivo no es de identificarse")
+            r.nuevoReto("otro"); assertFalse(r.authed); assertFalse(r.soloAceptadas); assertNull(r.cerro("auth-required: identifícate"), "reto nuevo: aún sin identificar")
+        }
+        val n = NetBgRele("wss://b"); n.conecta(0L); assertNotNull(n.cerro("rate-limited: too many auth attempts"))
     }
 
     // F-152: con más de 40 etiquetas, la segunda tanda no es «etiquetas nuevas» (medida)
