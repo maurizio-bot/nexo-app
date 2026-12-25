@@ -232,7 +232,7 @@ class LinkFsm {
   dialView(now) {
     const contacts = [...this.contacts].map(([nx, c]) => ({ nx, near: this._near(c, now), mac: c.seenMac || c.lastMac || '', coded: !!c.seenMac && c.seenCoded, seenAt: c.seenAt })).sort((a, b) => cmp(a.nx, b.nx));
     const links = [...this.links.values()].map((l) => ({ key: l.key, role: l.role, mac: l.mac, nx: this._nxOf(l.mac), connected: l.connected, setUp: this._setUp(l), ok: this._ok(l), noService: l.noService,
-      at: l.dialAt, connAt: l.connAt, okAt: l.okAt, heardAt: l.heardAt, mtu: this._mtuUse(l), cutting: l.cut || this._cutting(l.mac), proven: !!(this.peers.get(l.mac) || {}).proven })).sort((a, b) => cmp(a.key, b.key));
+      at: l.dialAt, connAt: l.connAt, okAt: l.okAt, heardAt: l.heardAt, mtu: this._mtuUse(l), cutting: l.cut || this._cutting(l.mac), proven: !!(this.peers.get(l.mac) || {}).proven, aliveAt: (this.peers.get(l.mac) || {}).aliveAt || 0 })).sort((a, b) => cmp(a.key, b.key));
     return { on: this.on, my: this.my, contacts, links };
   }
 

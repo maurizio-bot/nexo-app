@@ -59,6 +59,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     private var pending: Pending? = null
     private var waitUntil = 0L; private var trimAt = 0L
     private val sig = HashMap<String, String>()
+    private val ecoCut = HashMap<String, Int>()   // F-189: conexión mía (dirección y hora) → veces cortada por repetida
     // 30-11 (puente5.js, verificación del paso 3): a quien falló la CONEXIÓN (12 s en el aire sin contestar = no está al alcance) no se le
     // vuelve a llamar hasta verlo en un anuncio POSTERIOR al fallo. Antes se le llamaba a ciegas mientras constara «cerca» (2 min desde
     // el último anuncio): 12 s de radio por intento y, como solo hay una llamada en el aire, nadie más entraba (los puentes de Jump).
@@ -175,12 +176,32 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         val porNx = LinkedHashMap<String, ArrayList<LinkFsm.DialLink>>()
         for (l in live) if (vivo(l) && esNx(l.nx)) porNx.getOrPut(l.nx) { ArrayList() }.add(l)
         fun mejor(ls: List<LinkFsm.DialLink>) = ls.sortedWith(compareByDescending<LinkFsm.DialLink> { it.mtu }.thenByDescending { it.okAt }.thenBy { it.key }).firstOrNull()
+        if (ecoCut.isNotEmpty()) { val hay = v.links.mapTo(HashSet()) { "${it.mac} ${it.connAt}" }; ecoCut.keys.retainAll(hay) }
         for (nx in porNx.keys.sorted()) {
             val ls = porNx[nx]!!; val macs = ls.map { it.mac }.distinct()
             if (macs.size < 2) continue
             val pref = if (v.my.isEmpty() || v.my < nx) 'c' else 's'
             var keep = mejor(ls.filter { it.ok && it.role == pref })
-            if (keep == null && ls.all { it.role == 'c' }) keep = mejor(ls.filter { it.ok })
+            // F-189 (dueño 25-12: 22 min con dos). Android avisa TAMBIÉN al servidor de las conexiones que abrí yo: salen además como «s», sin
+            // suscribir y en la misma dirección que mi «c» (el eco). Con el NEXO ID mayor, «todas las abrí yo» era falso siempre y no elegía
+            // nadie: el otro solo ve llamadas mías. El eco no es una llamada del otro. Pero una suya de verdad por esa misma conexión empieza
+            // igual y, al terminar, elegiría él: hasta T_ECO no se decide. Y se decide con la que se queda recién oída (T_ECO_VIVO): si
+            // enmudeció mientras se esperaba, no se corta la que vive. A igual MTU, la más nueva por su hora de CONEXIÓN, que no cambia: con la
+            // de «listo», un corte que tardara más de T_CUT_RETRY hacía cortar después la otra. Si Android no hace caso, se deja a la tercera.
+            if (keep == null) {
+                val ecos = ls.filter { l -> l.role == 's' && !l.setUp && ls.any { it.role == 'c' && it.connected && it.mac == l.mac } }
+                if ((ls - ecos.toSet()).all { it.role == 'c' }) {
+                    val desde = (ecos.maxOfOrNull { it.connAt } ?: 0L) + LinkConf.T_ECO_MS
+                    if (ecos.isEmpty()) keep = mejor(ls.filter { it.ok })
+                    else if (now < desde) wakeAt(desde)
+                    else {
+                        val k = ls.filter { it.ok && it.proven }.sortedWith(compareByDescending<LinkFsm.DialLink> { it.mtu }.thenByDescending { it.connAt }.thenBy { it.key }).firstOrNull()
+                        if (k != null && now - k.aliveAt <= LinkConf.T_ECO_VIVO_MS && ls.all { it.mac == k.mac || (ecoCut["${it.mac} ${it.connAt}"] ?: 0) < LinkConf.ECO_CUT_MAX }) {
+                            keep = k; for (l in ls) if (l.mac != k.mac && l.role == 'c') { val x = "${l.mac} ${l.connAt}"; ecoCut[x] = (ecoCut[x] ?: 0) + 1 }
+                        }
+                    }
+                }
+            }
             // 30-11 (resumeciego.js): solo se corta «por repetido» cuando el que se queda PROBÓ ser el contacto (firma de pareja). PORQUÉ:
             // sin clave suya («sinclave») quién es cada dirección solo se cree; si él sí tiene la mía, mi enlace no le prueba quién soy,
             // me llama por otra dirección y yo le cortaba esa llamada una y otra vez (tormenta sin fin). Se dejan los dos hasta que

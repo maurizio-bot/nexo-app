@@ -1,6 +1,6 @@
 {
  "_": "Fase 2 de Bluetooth, paso 3: vectores comunes del reconector con la máquina del enlace. Los corren LinkDialTest.kt (LinkCore.kt = LinkFsm + LinkDial) y tests/sim/linkdialvec.js (tests/sim/link_core.js). Cada paso: ev = [evento, argumentos…], out = lo que sale, en orden («emit <contacto>», «lp <dirección> <contacto o -> <id>», «cut <dirección> <motivo>», «connect <dirección> <contacto> <coded 0|1>»), wake = cuándo quiere que la despierten (0 = nunca), snap = campos de la foto del contacto tras el paso. azar = la lista de números (0–1) que se le da como azar, en bucle. Generado con tests/sim/linkdial_gen.js; no editar a mano.",
- "conf": {"T_CONNECT_MS":12000,"T_SETUP_MS":6000,"T_HOLD_MS":20000,"T_YIELD_MS":3000,"T_YIELD_JITTER_MS":1000,"YIELD_CALM_X":3,"T_WANT_TTL_MS":600000,"T_CEDE_MIN_MS":1500,"T_CEDE_HOLD_MS":20000,"T_REDIAL_MS":2000,"T_TRIM_MS":6000,"T_DIAL_START_MS":2000,"T_BACK_MS":20000,"T_STABLE_MS":120000,"LINK_WAIT_MS":30000},
+ "conf": {"T_CONNECT_MS":12000,"T_SETUP_MS":6000,"T_ECO_MS":7000,"T_ECO_VIVO_MS":1000,"ECO_CUT_MAX":3,"T_HOLD_MS":20000,"T_YIELD_MS":3000,"T_YIELD_JITTER_MS":1000,"YIELD_CALM_X":3,"T_WANT_TTL_MS":600000,"T_CEDE_MIN_MS":1500,"T_CEDE_HOLD_MS":20000,"T_REDIAL_MS":2000,"T_TRIM_MS":6000,"T_DIAL_START_MS":2000,"T_BACK_MS":20000,"T_STABLE_MS":120000,"LINK_WAIT_MS":30000},
  "campos": ["nx","state","ready","link","role","mac","mtu","mtuExplicit","coded","near","seenAt","rssi","readySince","heardAt","links","all","awake","awakeAt","rttMs","lostWhy","lostAt","idFail","pausedUntil","frozenUntil","why","fails","want"],
  "casos": [
   {
@@ -200,6 +200,34 @@
     {"ev":["keys",6000],"out":["lp aabbccddee01 nxbbbbbbbb 00000003","lp aabbccddee02 nxbbbbbbbb 00000004"],"wake":12000},
     {"ev":["lpAck","aabbccddee01","00000003","ok",true,6100],"out":["emit nxbbbbbbbb","cut aabbccddee02 repetido"],"wake":11100,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","links":1}}},
     {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],6200],"out":[],"wake":21100,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","links":1}}}
+   ]
+  },
+  {
+   "nombre": "D7e (F-189, dueño 25-12) abrí yo las dos y mi NEXO ID es el mayor: Android las repite como «del otro» sin suscribir (el eco). Hasta T_ECO no se decide; después, con la que se queda recién oída, se corta la otra; si Android no hace caso, a la tercera se deja",
+   "my": "nxzzzzzzzz",
+   "azar": [0.5],
+   "pasos": [
+    {"ev":["setWants","app",[{"nx":"nxbbbbbbbb","prio":1}],1000,0],"out":[],"wake":601001},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"aabbccddee01","connected":true,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],1100],"out":["emit nxbbbbbbbb","lp aabbccddee01 nxbbbbbbbb 00000001"],"wake":7100},
+    {"ev":["lpAck","aabbccddee01","00000001","ok",true,1200],"out":["emit nxbbbbbbbb"],"wake":16200,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01"}}},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"},{"mac":"aabbccddee02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"aabbccddee01","connected":true,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"},{"mac":"aabbccddee02","connected":true,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],2000],"out":["emit nxbbbbbbbb","lp aabbccddee02 nxbbbbbbbb 00000002"],"wake":8000},
+    {"ev":["lpAck","aabbccddee02","00000002","ok",true,2100],"out":["emit nxbbbbbbbb"],"wake":4200,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee02","links":4}}},
+    {"ev":["tick",8999],"out":["lp aabbccddee01 nxbbbbbbbb 00000003","lp aabbccddee02 nxbbbbbbbb 00000004"],"wake":9000},
+    {"ev":["lpAck","aabbccddee01","00000003","ok",true,9000],"out":[],"wake":12000},
+    {"ev":["tick",9000],"out":[],"wake":12000},
+    {"ev":["lpAck","aabbccddee02","00000004","ok",true,9100],"out":["emit nxbbbbbbbb","cut aabbccddee01 repetido"],"wake":14100,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee02","links":2}}},
+    {"ev":["tick",14100],"out":["emit nxbbbbbbbb","lp aabbccddee01 nxbbbbbbbb 00000005"],"wake":20100},
+    {"ev":["lpAck","aabbccddee01","00000005","ok",true,14200],"out":["emit nxbbbbbbbb"],"wake":12100},
+    {"ev":["tick",15000],"out":["lp aabbccddee02 nxbbbbbbbb 00000006"],"wake":17200},
+    {"ev":["lpAck","aabbccddee02","00000006","ok",true,15100],"out":["emit nxbbbbbbbb","cut aabbccddee01 repetido"],"wake":20100},
+    {"ev":["tick",20100],"out":["emit nxbbbbbbbb","lp aabbccddee01 nxbbbbbbbb 00000007"],"wake":26100},
+    {"ev":["lpAck","aabbccddee01","00000007","ok",true,20200],"out":["emit nxbbbbbbbb"],"wake":18100},
+    {"ev":["tick",21000],"out":["lp aabbccddee02 nxbbbbbbbb 00000008"],"wake":23200},
+    {"ev":["lpAck","aabbccddee02","00000008","ok",true,21100],"out":["emit nxbbbbbbbb","cut aabbccddee01 repetido"],"wake":26100},
+    {"ev":["tick",26100],"out":["emit nxbbbbbbbb","lp aabbccddee01 nxbbbbbbbb 00000009"],"wake":32100},
+    {"ev":["lpAck","aabbccddee01","00000009","ok",true,26200],"out":["emit nxbbbbbbbb"],"wake":24100},
+    {"ev":["tick",27000],"out":["lp aabbccddee02 nxbbbbbbbb 0000000a"],"wake":29200},
+    {"ev":["lpAck","aabbccddee02","0000000a","ok",true,27100],"out":[],"wake":29200,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","links":4}}}
    ]
   },
   {

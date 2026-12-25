@@ -51,7 +51,9 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     data class DialLink(val key: String, val role: Char, val mac: String, val nx: String, val connected: Boolean, val setUp: Boolean, val ok: Boolean,
         val noService: Boolean, val at: Long, val connAt: Long, val okAt: Long, val heardAt: Long, val mtu: Int, val cutting: Boolean,
         /** La dirección PROBÓ ser de ese contacto (respuesta con firma de pareja); false = solo se cree (aún sin clave suya). */
-        val proven: Boolean = false)
+        val proven: Boolean = false,
+        /** F-189: la última señal de vida por esa dirección (algo oído o una respuesta). */
+        val aliveAt: Long = 0L)
     data class DialView(val on: Boolean, val my: String, val contacts: List<DialContact>, val links: List<DialLink>)
 
     /** Lo que se cuenta de un contacto (§5.6). */
@@ -76,7 +78,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
      *  F-92 C33: `dia` = su número, −1 si nadie puso `diaDe`; lo de procesos anteriores del mismo día lo suma LinkDia).
      *  Solo cuentan: no cambian ninguna decisión. `readyMs` = de CONECTADO a LISTO de las últimas veces (la más nueva al final);
      *  `reconn` = por contacto, veces que volvió a quedar listo tras haberlo estado hace < 10 min, y el máximo en un minuto;
-     *  `cuts` = cortes NUESTROS de enlaces listos, por motivo; `dupMs` = por contacto, tiempo con dos enlaces listos a la vez. */
+     *  `cuts` = cortes NUESTROS de enlaces listos, por motivo; `dupMs` = por contacto, tiempo con dos conexiones (direcciones) listas a la vez. */
     data class Stats(val since: Long, val readyMs: List<Long>, val reconn: Map<String, IntArray>, val cuts: Map<String, Int>, val dupMs: Map<String, Long>, val dia: Long = -1L)
 
     /** Un enlace tal como lo tiene AHORA quien habla con Android (para `sync`). `mtu` 0 = sin negociar; `nx` vacío = no se sabe. */
@@ -398,7 +400,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     /** Paso 3: lo que el reconector necesita ver: los contactos (cerca o no, por dónde llamarlos) y TODOS los enlaces. */
     @Synchronized fun dialView(now: Long): DialView = DialView(btOn, my,
         contacts.entries.map { (nx, c) -> DialContact(nx, near(c, now), c.seenMac ?: c.lastMac ?: "", c.seenMac != null && c.seenCoded, c.seenAt) }.sortedBy { it.nx },
-        links.values.map { DialLink(it.key, it.role, it.mac, nxOf(it.mac), it.connected, it.setUp, it.setUp && it.ok, it.noService, it.dialAt, it.connAt, it.okAt, it.heardAt, it.mtuUse, it.cut || cutting(it.mac), peers[it.mac]?.proven == true) }.sortedBy { it.key })
+        links.values.map { DialLink(it.key, it.role, it.mac, nxOf(it.mac), it.connected, it.setUp, it.setUp && it.ok, it.noService, it.dialAt, it.connAt, it.okAt, it.heardAt, it.mtuUse, it.cut || cutting(it.mac), peers[it.mac]?.proven == true, peers[it.mac]?.aliveAt ?: 0L) }.sortedBy { it.key })
 
     // ── lectura ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -610,7 +612,8 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
                 stWasReady.add(nx)
             }
             stLastReady[nx] = now
-            if (ls.size >= 2) { if (nx !in stDupSince) stDupSince[nx] = now } else dupEnd(nx, now)
+            // F-189: los dos papeles por la misma dirección son UNA conexión; antes contaban como repetido
+            if (ls.map { it.mac }.distinct().size >= 2) { if (nx !in stDupSince) stDupSince[nx] = now } else dupEnd(nx, now)
         }
         for (nx in stWasReady.toList()) if (nx !in ready) { stWasReady.remove(nx); stLastReady[nx] = now; dupEnd(nx, now) }
     }
