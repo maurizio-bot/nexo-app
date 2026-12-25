@@ -9,7 +9,9 @@
 //  U8  se lo dice a la parte nativa;
 //  U7  si lo exige y sigue aceptando UNA, se le firma una por conexión (y otra de sonda), sin límite.
 //  U9  si aun con una aceptada cierra cada petición, no se insiste sin freno;  U10  SEG-3: al sobrar una etiqueta, conexión nueva;
-//  U11  lo que conteste un puente no marca a ese relé;   U12  esperar la tanda no gasta las firmas de esa conexión.
+//  U11  lo que conteste un puente no marca a ese relé;   U12  esperar la tanda no gasta las firmas de esa conexión;
+//  U13  si el relé cierra la petición antes de identificarme en una conexión nueva, no cuenta como límite (lo aceptado era de la anterior);
+//  U14  que un puente acepte la sonda no borra la marca del relé;   U15  con más de 40 etiquetas, la segunda tanda no se anota como «etiquetas nuevas».
 // Uso: node unaidentidad.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -77,7 +79,21 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   // y luego acepta varias
   rele.opts.unaPorConexion = 0; rele.dropAll(); emisores[otros[7]] = null; delete emisores[otros[7]]; await sleep(300); await manda(otros[7], 'exige');
   r.U6 = (await hasta(() => ll2.has(otros[7] + '|exige'), 12000)) !== null; clearInterval(reloj2);
-  const ks = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8', 'U9', 'U10', 'U11', 'U12'];
+  // U13: conexión nueva que aún no se identificó y cierra la petición: lo aceptado era de la conexión de antes
+  { const x = n2.relays.get(url), ws = x.ws, aw = x.authWs, au = x.authed, sb = x.sub; n2._unaMapa()[url] = Date.now(); x.authLim = null; x.authed = true; x.authWs = {}; x.ws = ws; x.sub = 'nueva';
+    n2._onRelayMsg(url, x, JSON.stringify(['CLOSED', 'nueva', 'auth-required: identifícate'])); r.U13 = !x.authLim && !n2._enEspera(x) && x.needSub === true; n2._authSuelta(x); x.authLim = null; x.authWs = aw; x.authed = au; x.sub = sb; }
+  // U14: por un puente contesta el vecino: que acepte la segunda no dice nada del relé de verdad
+  { const real = 'wss://real.test', ws = { send() {}, close() {} }, g = Object.assign({}, { url: 'gw:nxc0000105', realUrl: real, gw: true, ws, open: true, waits: new Map(), sub: null, challenge: 'z' });
+    const tg = n2._tagsOn(n2.relays.get(url)); n2._unaMapa()[real] = Date.now(); const t0 = n2._tagsOn, s0 = n2._subscribe; let pidio = 0; n2._tagsOn = () => tg; n2._subscribe = () => { pidio++; };
+    try { n2._auth(g.url, g, 'z'); r.U14_firmas = g.waits.size; for (const [id, fn] of Array.from(g.waits)) { g.waits.delete(id); fn(true, ''); } r.U14_luego = g.waits.size; r.U14 = r.U14_firmas === 2 && r.U14_luego === 0 && pidio > 0 && n2._unaBg().includes(real); } catch (e) { r.U14 = false; r.U14_error = String(e && e.message); }
+    n2._tagsOn = t0; n2._subscribe = s0; n2._authSuelta(g); }
+  // U15: la medida
+  { const M = await importSrc('net/net_medida.js'), g = { url: 'wss://muchas.test', ws: { send() {}, close() {} }, open: true, waits: new Map(), sub: null, challenge: 'm' }, t0 = n2._tagsOn, s0 = n2._subscribe;
+    const p = Array.from({ length: 45 }, () => { const sk = crypto.getRandomValues(new Uint8Array(32)), h = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex'); n2.tagSk.set(h, sk); return h; });
+    n2._tagsOn = () => ({ p, keys: [] }); n2._subscribe = () => {}; M.medAbre(g); n2._auth(g.url, g, 'm'); for (const [id, fn] of Array.from(g.waits)) { g.waits.delete(id); fn(true, ''); }
+    g.loteAt = Date.now() - 9000; n2._auth(g.url, g, 'm'); const m = M.medidaApp(), l = m.a.filter((x) => m.h[x[0]] === 'muchas.test');
+    r.U15_tandas = l.map((x) => x[2] + ' ' + x[3]); r.U15 = l.length === 2 && l[0][2] === 40 && l[1][2] === 5 && l[1][3] === 'lotes'; n2._authSuelta(g); n2._tagsOn = t0; n2._subscribe = s0; p.forEach((h) => n2.tagSk.delete(h)); }
+  const ks = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8', 'U9', 'U10', 'U11', 'U12', 'U13', 'U14', 'U15'];
   r.resultado = ks.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log = olog; if (r.resultado !== 'OK') console.log(logs.slice(-40).join('\n'));
   console.log('UNAIDENTIDAD ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);

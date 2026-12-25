@@ -39,6 +39,34 @@ class NetBgLotesTest {
         assertEquals(18, r.porFirmar(pubs, 81_000L).size, "ya acepta varias: como los demás"); assertTrue(r.repide)
     }
 
+    // F-170: un segundo reto en la misma conexión: valen otra vez las mismas dos claves (firmar otras mezclaba más etiquetas en ese relé) y lo que
+    // conteste al reto de antes ya no cuenta, ni parece la respuesta a algo que publiqué
+    @Test fun conOtroRetoLasMismasDos() {
+        val r = NetBgRele("wss://a"); r.esUna(); r.conecta(0L); r.nuevoReto("x"); val a = r.porFirmar(pubs, 1_000L); a.forEach { r.firmada(it, "x$it", 1_000L) }
+        r.nuevoReto("y"); assertEquals(a, r.porFirmar(pubs, 2_000L)); a.forEach { r.firmada(it, "y$it", 2_000L) }
+        assertFalse(r.authContesta("x${a[0]}", true)); assertFalse(r.authed); assertTrue(r.esAuth("x${a[0]}"))
+        r.authContesta("y${a[0]}", true); assertTrue(r.authContesta("y${a[1]}", false, "auth failed: already authenticated as different pubkey"))
+    }
+
+    // F-170: al saber que el límite era de aquella conexión, tampoco se espera para abrir otra; la espera por no poder conectar sí se queda
+    @Test fun alSaberloSeReabreYa() {
+        val r = NetBgRele("wss://a"); r.conecta(0L); assertTrue(r.authLimita("rate-limited: too many auth attempts", 1_000L)); r.retryAt = maxOf(5_000L, r.authHasta(1_000L)); r.esUna(); assertEquals(0L, r.retryAt)
+        val b = NetBgRele("wss://b"); b.conecta(0L); b.retryAt = 7_000L; b.esUna(); assertEquals(7_000L, b.retryAt)
+    }
+
+    // F-170: de una clave por conexión y la quiere de todas: cierra la petición aunque aceptó una. Antes, sordo hasta que se cayera
+    @Test fun siCierraTrasIdentificarmeSeVuelveAPedir() {
+        val r = NetBgRele("wss://a"); r.esUna(); r.conecta(0L); r.nuevoReto("x"); assertNull(r.cerro("auth-required: identifícate"), "aún sin identificar: al aceptar se pide")
+        firma(r, 1_000L); val m = r.cerro("auth-required: todas"); assertNotNull(m); assertTrue(r.authLimita(m, 2_000L)); assertTrue(r.authHasta(2_000L) > 2_000L, "sin insistir")
+        val n = NetBgRele("wss://b"); n.conecta(0L); n.nuevoReto("x"); firma(n, 1_000L); assertNull(n.cerro("auth-required: x")); assertNotNull(n.cerro("rate-limited: too many auth attempts"))
+    }
+
+    // F-152: con más de 40 etiquetas, la segunda tanda no es «etiquetas nuevas» (medida)
+    @Test fun laSegundaTandaEsPorTandas() {
+        val muchas = (1..45).map { "q$it" }; val r = NetBgRele("wss://a"); r.conecta(0L); r.nuevoReto("x"); assertFalse(r.porTandas(1_000L)); val l = r.porFirmar(muchas, 1_000L); assertEquals(40, l.size); l.forEach { r.firmada(it, "e$it", 1_000L) }
+        assertTrue(r.porTandas(10_000L)); assertEquals(5, r.porFirmar(muchas, 10_000L).size); assertFalse(r.porTandas(11_000L))
+    }
+
     // F-152: cuándo toca otra vez la etiqueta de ayer en un relé
     @Test fun loDeAyerUnaVezPorHora() {
         val dia = 20_000 * 86_400_000L; val h = 3_600_000L
