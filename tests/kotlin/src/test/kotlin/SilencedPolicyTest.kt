@@ -53,6 +53,6 @@ class SilencedPolicyTest {
         val cola = ArrayList<Pair<Long, () -> Unit>>(); var publicado = false; var sigue = true; val dicho = ArrayList<Boolean?>()
         fun mira() = SilencedPolicy.quedo({ ms, f -> cola.add(Pair(ms, f)) }, { publicado }, { sigue }, { dicho.add(it) })
         mira(); assertTrue(dicho.isEmpty(), "aún no"); assertEquals(1000L, cola[0].first); publicado = true; cola[0].second(); assertEquals(listOf<Boolean?>(true), dicho)
-        publicado = false; mira(); cola[1].second(); assertEquals(false, dicho.last(), "de verdad no quedó"); sigue = false; mira(); cola[2].second(); assertNull(dicho.last(), "se leyó antes")
+        publicado = false; mira(); cola[1].second(); assertEquals(false, dicho.last(), "de verdad no quedó"); sigue = false; mira(); cola[2].second(); assertEquals(null, dicho.last(), "se leyó antes")
     }
 }

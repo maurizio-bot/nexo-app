@@ -373,7 +373,7 @@ class NetBg(
     @Volatile var repHist: List<List<String>> = emptyList(); private set // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (la app)
     fun configure(me: String, relayUrls: List<String>, since: Long, list: List<Contact>, known: Map<String, String> = emptyMap(), reqOut: Set<String> = emptySet(), reqSince: Long = 0L,
                   lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap(), ru: List<String> = emptyList(),
-                  rh: List<List<String>> = emptyList(), sb: Map<String, Long> = emptyMap(), vis: Set<String> = emptySet(), una: Map<String, Long> = emptyMap()) {
+                  rh: List<List<String>> = emptyList(), sb: Map<String, Long> = emptyMap(), vis: Set<String> = emptySet(), una: List<String> = emptyList()) {
         synchronized(lock) {
             this.repU = ru; this.repHist = rh
             // 3204: otra cuenta: lo pendiente de pedir a los relés soltados era de la anterior
@@ -392,7 +392,7 @@ class NetBg(
             old.values.forEach { val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "fuera"); ws?.close() }
             // F-25: los que la app aún no había oído hasta ahí (al que va en vivo aquí no se le vuelve a pedir)
             sb.forEach { (u, t) -> relays[u]?.let { if (t in 1 until this.since && !(running && it.ws?.open == true && it.gapSince < 0)) it.debe(t) } }
-            una.forEach { (u, v) -> relays[u]?.esUna(v >= 2) } // F-170: lo que la app sabe de cada relé
+            una.forEach { relays[it]?.esUna() } // F-170: lo que la app sabe de cada relé
             // fase 1: las pausas de la app y las mías, juntas (la más larga manda)
             val now = System.currentTimeMillis()
             val mine = HashMap<String, RelayPolicy.Pause>(); relays.values.forEach { r -> r.pause?.let { mine[r.url] = it } }
@@ -739,7 +739,7 @@ class NetBg(
             "AUTH" -> { r.nuevoReto(m.optString(1)); r.repide = (auth(r) == 0 && r.authHasta(System.currentTimeMillis()) > 0) || r.porLotes }
             "NOTICE" -> if (NetBgRele.esLimiteAuth(m.optString(1))) authLimite(r, m.optString(1))
             // «auth-required»: se resuscribe tras identificarse
-            "CLOSED" -> if (m.optString(1) == SUB) { r.cerro(); if (NetBgRele.esLimiteAuth(m.optString(2))) { r.deja(since, sincePiso); r.repide = true; authLimite(r, m.optString(2)) } else if (m.optString(2).startsWith("auth-required") && r.exigen()) { r.deja(since, sincePiso); r.repide = true } }
+            "CLOSED" -> if (m.optString(1) == SUB) { r.cerro(); if (NetBgRele.esLimiteAuth(m.optString(2))) { r.deja(since, sincePiso); r.repide = true; authLimite(r, m.optString(2)) } }
             "OK" -> {
                 // Fase 1 (28-11): un «no» de límite, castigo o política pone a ESTE relé en pausa para publicar (como la app; antes se ignoraba)
                 val deAuth = r.esAuth(m.optString(1)); val limA = !m.optBoolean(2) && NetBgRele.esLimiteAuth(m.optString(3)) // F-33: ni cuenta ni frena lo que publico

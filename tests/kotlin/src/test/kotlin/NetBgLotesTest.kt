@@ -33,9 +33,8 @@ class NetBgLotesTest {
         val lim = "rate-limited: too many auth attempts"; var pide = false
         l.drop(10).forEach { assertFalse(r.authLimita(lim, 1_200L, "e$it-1000")); if (r.authContesta("e$it-1000", false, lim)) pide = true }
         assertTrue(pide, "al final se le pide lo mío"); assertEquals(0L, r.authHasta(1_300L)); assertFalse(r.porLotes); assertTrue(r.sePide("p20")); assertTrue(firma(r, 60_000L).isEmpty())
-        r.conecta(0L); r.nuevoReto("y"); assertTrue(firma(r, 70_000L).isEmpty(), "en otra conexión, ninguna")
-        assertTrue(r.exigen(), "lo exige para leer"); val dos = r.porFirmar(pubs, 71_000L); assertEquals(2, dos.size); dos.forEach { r.firmada(it, "z$it", 71_000L) }
-        r.authContesta("z${dos[0]}", true); r.authContesta("z${dos[1]}", false, "auth failed: already authenticated as different pubkey"); assertTrue(r.porFirmar(pubs, 72_000L).isEmpty(), "una y la sonda")
+        r.conecta(0L); r.nuevoReto("y"); val dos = r.porFirmar(pubs, 71_000L); assertEquals(2, dos.size, "una y la sonda"); dos.forEach { r.firmada(it, "z$it", 71_000L) }
+        r.authContesta("z${dos[0]}", true); r.authContesta("z${dos[1]}", false, "auth failed: already authenticated as different pubkey"); assertTrue(r.porFirmar(pubs, 72_000L).isEmpty(), "y ninguna más")
         r.conecta(0L); r.nuevoReto("w"); val otra = r.porFirmar(pubs, 80_000L); assertEquals(2, otra.size); otra.forEach { r.firmada(it, "w$it", 80_000L); r.authContesta("w$it", true) }
         assertEquals(18, r.porFirmar(pubs, 81_000L).size, "ya acepta varias: como los demás"); assertTrue(r.repide)
     }
