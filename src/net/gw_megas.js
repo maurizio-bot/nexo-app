@@ -44,7 +44,13 @@ GwMegas.prototype = {
   cierra: function(id) { if (this._ab.delete(id)) this.pide('archivoCierra', { id: id }); },
   // F-182: el puente dijo que un trozo no le cabe. Insistir gasta su Bluetooth y el mío para nada: por él no va ninguno hasta que cambie algo. Uno de
   // ahora lo dice (f:0 y, cuando le vuelve a caber, f:1); uno de antes sigue diciendo f:1 estando lleno, y con ese se espera una hora u otro día
-  noCabe: function(b) { if (b && b.files !== false) this._llenos.set(b.nx, { at: Date.now(), dia: new Date().toDateString() }); }, // (el que ya avisó, avisará: un «no» que iba de camino no cuenta)
+  // F-186: si su aviso de que ya no caben se perdió, tampoco valdría el de que ya caben (parece uno de antes): al primer «no» se le pregunta
+  noCabe: function(b) {
+    if (!b || b.files === false) return;
+    var nuevo = !this.lleno(b.nx);
+    this._llenos.set(b.nx, { at: Date.now(), dia: new Date().toDateString() });
+    if (nuevo) this._pregunta(b);
+  }, // (el que ya avisó, avisará: un «no» que iba de camino no cuenta)
   lleno: function(nx) { var x = this._llenos.get(nx), va = x ? Date.now() - x.at : -1; return va >= 0 && va < LLENO_MS && x.dia === new Date().toDateString(); },
   // Lo que dice el puente b de si le caben archivos: al ofrecerse, al abrir (abre) o cuando cambia
   dice: function(b, si, abre) {
@@ -52,9 +58,10 @@ GwMegas.prototype = {
     if (!si || antes === false) this._llenos.delete(b.nx);
     if (si && (antes === false || (abre && this.net.gw.bridges.size > 1))) this.reintenta();
   },
+  _pregunta: function(b) { var gw = this.net && this.net.gw; b.dijoAt = Date.now(); if (gw && b.dev) gw._tx(b.dev, { op: 'q' }); },
   repasa: function() { var self = this, n = this._llenos.size; Array.from(this._llenos.keys()).forEach(function(nx) { if (!self.lleno(nx)) self._llenos.delete(nx); }); if (this._llenos.size < n) this.reintenta();
     // El aviso de que ya caben se manda una vez y se puede perder, y uno de antes no lo manda: de vez en cuando se le pregunta
-    var gw = this.net && this.net.gw, now = Date.now(); if (gw) gw.bridges.forEach(function(b) { if (b.files === false && Math.abs(now - (b.dijoAt || 0)) >= PREGUNTA_MS) { b.dijoAt = now; gw._tx(b.dev, { op: 'q' }); } });
+    var gw = this.net && this.net.gw, now = Date.now(); if (gw) gw.bridges.forEach(function(b) { if ((b.files === false || self._llenos.has(b.nx)) && Math.abs(now - (b.dijoAt || 0)) >= PREGUNTA_MS) self._pregunta(b); });
   },
   // Lo que esperaba, ya; con un mínimo entre una vez y otra: un puente que cambiara de idea sin parar me haría repasar toda la bandeja cada vez
   // (y si después no pasa ningún trozo, cada vez más: hasta 2 min)
