@@ -27,16 +27,17 @@ class GwServeTest {
         override fun send(text: String): Boolean { up.add(text); return true }
         override fun close() { closed = true }
     }
+    private class CuentaFalsa : GwServe.Cuenta {
+        var fallas = 0; val presto = ArrayList<String>(); val gente = HashMap<String, Int>()
+        override fun falla() { fallas++ }
+        override fun presto(de: String) { presto.add(de) }
+        override fun sube(de: String, bytes: Int): Int { gente[de] = (gente[de] ?: 0) + bytes; return gente[de]!! }
+    }
     private class Rig(urls: List<String> = listOf("wss://relay.example"), power: Boolean = true, val helpers: MutableSet<String> = mutableSetOf("nxaaaaaaaa")) {
         val f = Fake(); val socks = ArrayList<Sock>(); val down = ArrayList<(String) -> Unit>(); val later = ArrayList<() -> Unit>()
         var clock = 1_000_000_000L
         var escucha = 1L // desde cuándo está en marcha la escucha (0 = parada)
-        val cuenta = object : GwServe.Cuenta {
-            var fallas = 0; val presto = ArrayList<String>(); val gente = HashMap<String, Int>()
-            override fun falla() { fallas++ }
-            override fun presto(de: String) { presto.add(de) }
-            override fun sube(de: String, bytes: Int): Int { gente[de] = (gente[de] ?: 0) + bytes; return gente[de]!! }
-        }
+        val cuenta = CuentaFalsa()
         var wifi = true
         val urls = ArrayList(urls)
         val gw = GwServe({ "nxtttttttt" }, { this.urls }, { wifi }, f, { power }, { true }, { it in helpers },
@@ -374,7 +375,7 @@ class GwServeTest {
     }
 
     @Test fun sinBateriaConInternetOSinEscuchaNoEsFalla() {
-        for (r in listOf(Rig(urls = emptyList(), power = false), Rig(), Rig(urls = emptyList()).also { it.escucha = 0L })) {
+        for (r in listOf(Rig(power = false), Rig(), Rig(urls = emptyList()).also { it.escucha = 0L })) {
             for (i in 0..3) { r.gw.handle("s24", ig("q", extra = conAlgo)); r.clock += 20_000 }
             assertEquals(0, r.cuenta.fallas)
         }

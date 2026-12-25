@@ -46,7 +46,7 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     /** La red del teléfono funciona y por datos no abre ninguno: cuántos días van, y si en ese tiempo por Wi-Fi sí. */
     fun sinRele(): Pair<Int, Boolean> = synchronized(CANDADO) {
         val r = rele(); val hoy = dia()
-        if (r[0] !in 1..hoy || r[1] >= r[0]) { r[0] = hoy; if (r[1] > hoy) r[1] = 0; if (r[2] > hoy) r[2] = 0; pon(r) }
+        if (r[0] !in 1..hoy || r[1] >= r[0]) { r[0] = hoy; r[1] = 0; if (r[2] > hoy) r[2] = 0; pon(r) }
         Pair(hoy - r[0], r[2] >= r[0])
     }
 

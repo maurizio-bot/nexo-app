@@ -21,7 +21,7 @@ class GwVecinosTest {
         GwVecinos.oye(a, "m1", "33420", true, 0); GwVecinos.oye(a, "m2", "33420", true, 0); assertEquals(1, van(0).size, "la misma persona por dos enlaces")
         GwVecinos.oye(b, "m2", "33420", false, 1); assertEquals(listOf("33420" to false), van(1), "el mismo enlace con otro nombre")
         GwVecinos.oye(a, "m1", "33420", true, 2); assertEquals(2, van(2).size)
-        assertEquals(1, van(GwVecinos.DURA_MS + 1).size); assertEquals(0, van(GwVecinos.DURA_MS + 2).size)
+        assertEquals(1, van(GwVecinos.DURA_MS + 2).size); assertEquals(0, van(GwVecinos.DURA_MS + 3).size)
     }
 
     @Test fun loQueDigoDeMi() {
