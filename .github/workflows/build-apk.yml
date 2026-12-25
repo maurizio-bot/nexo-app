@@ -128,8 +128,8 @@ jobs:
         working-directory: ./tests/sim
         run: npm ci --no-audit --no-fund
 
-      # CI INCREMENTAL (dueño 12-12 19:53: «si da un error se corrige y la revisión se hace desde ese punto en adelante»): esta parte (y
-      # el paso Kotlin) se salta si salió verde en la revisión anterior del mismo camino y lo cambiado no toca lo que prueba (reuso_ci.js)
+      # CI INCREMENTAL (dueño 12-12 19:53: «si da un error se corrige y la revisión se hace desde ese punto en adelante»; 24-12: «se ataca lo rojo
+      # y se deja lo verde»): prueba por prueba, corre lo que no quedó verde en la revisión anterior del mismo camino y lo que toca el arreglo
       - name: Reusar lo ya verde
         id: reuso
         env:
@@ -173,6 +173,8 @@ jobs:
         if: steps.reuso.outputs.sim != 'reusa'
         env:
           CI_SHARD: ${{ matrix.shard }}/12
+          # SOLO LO ROJO (dueño 24-12): las que conservan su verde de la revisión anterior no corren (reuso_ci.js, solo_rojo.js)
+          CI_SALTA: ${{ steps.reuso.outputs.salta }}
           # 12-12 (dueño): la cobertura (más lenta) ya no se mide en la revisión: la mide NEXOCHAT en el trabajo `cobertura`
         run: node ci.js builds/wip
 
