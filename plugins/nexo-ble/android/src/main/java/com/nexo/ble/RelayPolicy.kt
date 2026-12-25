@@ -47,6 +47,14 @@ object RelayPolicy {
     fun reparto(tag: String, u: List<String>): List<String> {
         val l = u.take(LECTURAS_MAX)
         if (l.size <= REPARTO_K) return l
+        // F-32: depende solo de la etiqueta y la lista: se saca una vez. El repaso de la escucha lo pide cada 5 s por etiqueta y por relé
+        synchronized(sacados) { if (sacadosDe != l) { sacados.clear(); sacadosDe = l }; sacados[tag] }?.let { return it }
+        val r = saca(tag, l)
+        synchronized(sacados) { if (sacadosDe == l) { if (sacados.size >= SACADOS_MAX) sacados.clear(); sacados[tag] = r } }
+        return r
+    }
+    private val sacados = HashMap<String, List<String>>(); private var sacadosDe: List<String> = emptyList(); private const val SACADOS_MAX = 4000
+    private fun saca(tag: String, l: List<String>): List<String> {
         return l.map { it to sha256Hex("nexo-rep1|$tag|$it") }
             .sortedWith(Comparator { a, b -> if (a.second != b.second) b.second.compareTo(a.second) else a.first.compareTo(b.first) })
             .take(REPARTO_K).map { it.first }

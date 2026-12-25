@@ -1,1 +1,1 @@
-claude/junta-f32 rev/4a7d9a2 2026-12-25T08:08:15.140Z
+claude/f174-juegos rev/26c43ec 2026-12-25T08:33:43.848Z
