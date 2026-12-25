@@ -3,6 +3,7 @@
  * adjuntos (foto, vídeo, audio, ubicación, contacto, archivo) por el mejor camino, esperar al Bluetooth tras la
  * cámara y anotar el último mensaje de cada chat.
  */
+import { gwAvisoArchivo } from './gw_aviso.js';
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { MAX_BLE_FILE_BYTES, _maxB64For, _tooBigMessage } from './media_limits.js';
 import { _PREVIEW_BY_TYPE, _canUpgradeStatus, _cut, _getCurrentContactId, _getDomMessageStatus, _normId } from './chat_format.js';
@@ -128,6 +129,7 @@ export function _sendAttachment(type, payload, meta, opts) {
     console.warn('[ATTACH] Payload vacío, no se envía');
     return;
   }
+  if (showHere && _photoBridgeOnly(contactId)) gwAvisoArchivo(); // F-150: se escribe igual y queda esperando
   // 27-11 (dueño): deslizar para responder y mandar una nota de voz (o foto, archivo…) → el adjunto va como respuesta a ese
   // mensaje (meta.rp, la misma cita que el texto) y se quita la barra «Respondiendo a». Un reenvío (opts.contactId) no lleva cita.
   if (!(opts && opts.contactId) && !meta.hdFor) { var rpA = fixed ? _takeChatReply(fixed) : _takeReplyFor(contactId); if (rpA) meta.rp = rpA; }

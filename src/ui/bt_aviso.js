@@ -11,16 +11,17 @@ import { t } from './i18n.js';
 var ESPERA_MS = 2 * 60000; // la búsqueda pendiente vale 2 min: encenderlo mucho después no lanza una búsqueda que nadie pidió
 
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-function _styles() {
-  if (document.getElementById('nx-btaviso-styles')) return;
-  var s = document.createElement('style'); s.id = 'nx-btaviso-styles';
+/** El aspecto de estas hojas de abajo, para la que tenga ese id (también gw_aviso.js). */
+export function hojaEstilos(id) {
+  if (document.getElementById(id + '-styles')) return;
+  var s = document.createElement('style'); s.id = id + '-styles';
   s.textContent = [
     '#nx-btaviso{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483646;background:var(--nx-sheet,#141526);border:1px solid var(--nx-line,#2a2b40);border-radius:18px;padding:16px;color:var(--nx-text,#fff);box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:440px;margin:0 auto;}',
     '#nx-btaviso .bt{font-size:16px;font-weight:700;margin:0 0 6px;}',
     '#nx-btaviso .bs{font-size:13.5px;line-height:1.45;color:var(--nx-muted,#aab);margin:0 0 12px;}',
     '#nx-btaviso .bp{display:block;width:100%;padding:14px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#00c8ff,#a855f7);font-family:inherit;}',
     '#nx-btaviso .bn{display:block;width:100%;margin-top:8px;padding:10px;border:none;background:transparent;color:var(--nx-muted,#aab);font-size:14px;cursor:pointer;font-family:inherit;}'
-  ].join('\n');
+  ].join('\n').split('#nx-btaviso').join('#' + id);
   document.head.appendChild(s);
 }
 
@@ -42,7 +43,7 @@ export function btOffAviso(bi) {
   try { bi.updateStatusBar(t('bt_aviso_t', 'El Bluetooth está apagado')); } catch (e) {}
   console.log('[BT_AVISO] Bluetooth apagado al buscar: aviso con «Activar Bluetooth» (al encenderse se busca sola)');
   if (document.getElementById('nx-btaviso')) return;
-  _styles();
+  hojaEstilos('nx-btaviso');
   var ov = _el('div'); ov.id = 'nx-btaviso'; ov.setAttribute('role', 'dialog');
   ov.appendChild(_el('div', 'bt', t('bt_aviso_t', 'El Bluetooth está apagado')));
   ov.appendChild(_el('div', 'bs', t('bt_aviso_s', 'Enciéndelo para encontrar a quien está cerca, aunque no haya internet. En cuanto se encienda, empiezo a buscar.')));

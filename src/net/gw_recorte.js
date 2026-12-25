@@ -15,6 +15,7 @@ function _tope(s) { while (s.size > IDS_MAX) s.delete(s.keys().next().value); }
 export function GwRecorte(net) {
   this.net = net;
   this.recortado = false;
+  this.nueva = false;       // recortado por ser cuenta nueva, no por no prestar
   this.queda = -1;          // bytes de textos míos que quedan hoy (-1 = sin tope)
   this._at = 0; this._vuelo = 0;
   this._ev = new WeakMap(); // sobre → { ids: [mis textos], archivo }
@@ -33,9 +34,13 @@ GwRecorte.prototype = {
       var libre = self.recortado && !o.recortado;
       self.recortado = o.recortado === true;
       self.queda = self.recortado && typeof o.queda === 'number' ? o.queda : -1;
+      self.nueva = o.nueva === true;
+      if (o.aviso === true && !self._dicho) { self._dicho = true; try { window.dispatchEvent(new CustomEvent('nexo:gwlimite')); } catch (e) {} } // la hoja: gw_aviso.js
+      if (!o.aviso) self._dicho = false;
       if (libre) console.log('[GW] El internet prestado vuelve a estar completo'); // i18n-ok: registro
     }, function(e) { self._vuelo--; console.warn('[GW] cuenta del internet prestado: ' + (e && e.message)); }); // i18n-ok: registro
   },
+  visto: function() { this._pide('visto'); },
   // Del latido de gw_link.js, solo mientras no tengo internet propio
   repasa: function(now) {
     if (this._at && now - this._at < LEE_MS) return;
