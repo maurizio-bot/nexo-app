@@ -959,6 +959,6 @@ export default {
   add_scan: "Search", // el botón de «Cerca de ti»
   add_scan_stop: "Stop",
   cer_saludar: "Say hi",
-  cer_saludado: "Greeted",
+  cer_saludado: "Said hi",
   cer_al_aceptar: "When adding, send a 👋 once they accept",
 };

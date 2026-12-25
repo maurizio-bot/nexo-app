@@ -4,7 +4,7 @@
 //  K3 «Saludar»: a Beto le llega un 👋, uno solo, y el botón queda en «Saludado»
 //  K4 Carla con la casilla: su solicitud llega sin saludo; al aceptar le llega un 👋
 //  K5 Dora sin la casilla: acepta y no le llega nada
-//  K6 Beto se va: la cuenta baja; sin nadie, la pastilla se quita
+//  K6 «atrás» cierra la hoja y no la app; se van todos: al minuto la pastilla se quita
 // Uso: node tests/sim/zona.js cercanos.js (CERCANOS_FOTOS=<carpeta> guarda capturas)
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -74,11 +74,11 @@ const out = (r, c) => { console.log('CERCANOS ' + JSON.stringify(r)); process.ex
   await toca('D'); const k5 = await acepta('D'); await sleep(3000); k5.n = await holas('D');
   ok('K5_sin_casilla', k5.llega && k5.amigo && k5.n === 0, k5);
   // K6
+  const atras = await A.evaluate(() => { const l = document.getElementById('nx-cerca-hoja'); if (!l) return 'sin hoja'; return window.__nexoHandleBack() === true && !document.getElementById('nx-cerca-hoja'); });
   await A.evaluate(() => { const i = document.getElementById('nx-cerca-hoja'); if (i) i.remove(); });
   const tres6 = await espera(async () => (await nums()) === '3', 15000);
-  nat.B.setOffline(true); const dos = await espera(async () => (await nums()) === '2', 40000);
-  nat.C.setOffline(true); nat.D.setOffline(true); const cero = await espera(async () => (await pastilla()) === '', 40000);
-  ok('K6_se_van', tres6 && dos && cero, { tres6, dos, cero, ahora: await pastilla() });
+  ['B', 'C', 'D'].forEach((k) => nat[k].setOffline(true)); const cero = await espera(async () => (await pastilla()) === '', 90000);
+  ok('K6_se_van', atras === true && tres6 && cero, { atras, tres6, cero, ahora: await pastilla() });
   r.resultado = mal.length ? 'FALLO' : 'OK'; r.mal = mal;
   fs.writeFileSync(path.join(__dirname, 'last_logs_cercanos.txt'), logs.join('\n'));
   out(r, mal.length ? 1 : 0);

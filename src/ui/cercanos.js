@@ -15,10 +15,10 @@ import { openSheet } from './chat_sheet.js';
 import { personAvatar } from './person_avatar.js';
 import { _sendTextTo } from './send.js';
 
-export var CERCA_VISTO_MS = 60000;            // a un desconocido se le cuenta hasta 1 min después de oírlo
+export var CERCA_VISTO_MS = 60000;            // sin enlace se le cuenta hasta 1 min después de oírlo
 var REPASO_MS = 5000, OTRA_VEZ_MS = 10 * 60000; // un saludo por persona cada 10 min
-var DEBO_MS = 7 * 86400000, K_DEBO = 'nexbeat_saludo_debo', HOLA = '👋', ID = 'nx-cerca-hoja';
-var _ya = new Map(), _conHola = false, _tick = null;
+var HOLA_MS = 1500, DEBO_MS = 7 * 86400000, K_DEBO = 'nexbeat_saludo_debo', HOLA = '👋', ID = 'nx-cerca-hoja';
+var _ya = new Map(), _conHola = false, _tick = null, _prisa = null;
 
 function _bi() { return window.bleInterface || null; }
 function _debo() { try { var o = JSON.parse(localStorage.getItem(K_DEBO) || '{}'); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
@@ -33,18 +33,21 @@ export function cercanos(now) {
     if (!nx || hay[nx]) return;
     hay[nx] = 1;
     if (isBlocked(nx)) return;
-    var v = nearInfo(nx, now).rssi !== null;
-    try { v = v || bi.viasOf(nx).indexOf('bluetooth') >= 0; } catch (e) {}
+    var v = now - nearInfo(nx, now).lastAt < CERCA_VISTO_MS;
+    try { v = v || !!bi._bleReadyFor(nx); } catch (e) {} // el enlace Bluetooth, aunque se hable por otro camino
     if (v) out.push({ nx: nx, name: c.name || nx.toUpperCase(), contacto: true });
   });
-  if (bi.foundDevices) bi.foundDevices.forEach(function(d, id) {
+  // buscar de nuevo vacía foundDevices; lo de la búsqueda anterior sigue en _recentFound
+  [bi.foundDevices, bi._recentFound].forEach(function(m) { if (m) m.forEach(function(d, id) {
     var nx = _normId(d && d.deviceUUID);
     if (!nx || hay[nx] || isBlocked(nx) || now - (d.lastSeen || 0) > CERCA_VISTO_MS) return;
     hay[nx] = 1;
-    out.push({ nx: nx, name: _niceName(d.name, d.deviceUUID), contacto: false, id: id });
-  });
+    out.push({ nx: nx, name: _niceName(d.name, d.deviceUUID), contacto: false, id: id, pedida: _pedida(bi, nx, now) });
+  }); });
   return out;
 }
+// solicitud mía de hace poco sin contestar; pasado un rato se puede repetir, como en «Agregar»
+function _pedida(bi, nx, now) { var o = bi._nearOut(nx); return !!o && now - (o.at || 0) < OTRA_VEZ_MS; }
 function _cuantos(n) { return n === 1 ? t('pri_cerca_uno', '1 persona con Nexbeat cerca de ti') : t('pri_cerca_n', '{n} personas con Nexbeat cerca de ti').replace('{n}', String(n)); }
 
 /** Un 👋 a un contacto. false = no se mandó (no es contacto, o se le saludó hace menos de 10 min). */
@@ -58,8 +61,10 @@ function _agrega(p) {
   var bi = _bi(), hola = _conHola;
   conNombre(bi).then(function(ok) {
     if (!ok || !bi) return;
-    if (hola) { var o = _debo(); o[p.nx] = Date.now(); _guarda(o); }
     bi._addNewDevice(p.id);
+    var o = _debo(); delete o[p.nx]; // vale lo elegido esta vez, y solo si la solicitud salió
+    if (hola && bi._nearOut(p.nx)) o[p.nx] = Date.now();
+    _guarda(o);
     _pintaHoja();
   }).catch(function() {});
 }
@@ -72,6 +77,7 @@ function _fila(p) {
     var ya = Date.now() - (_ya.get(p.nx) || 0) < OTRA_VEZ_MS;
     b.textContent = ya ? t('cer_saludado', 'Saludado') : t('cer_saludar', 'Saludar') + ' ' + HOLA; b.disabled = ya;
     b.onclick = function() { saluda(p.nx); _pintaHoja(); };
+  } else if (p.pedida) { b.textContent = t('env_espera', 'Esperando que acepte'); b.disabled = true;
   } else { b.textContent = t('pri_cerca_add', 'Agregar'); b.onclick = function() { _agrega(p); }; }
   row.append(personAvatar(p.nx, p.name, 40), n, b);
   return row;
@@ -79,12 +85,12 @@ function _fila(p) {
 function _pintaHoja() {
   var box = document.getElementById(ID), l = box && box.querySelector('.nx-cerca-lista');
   if (!l) return;
-  var ps = cercanos(), firma = JSON.stringify(ps.map(function(p) { return [p.nx, p.name, p.contacto, p.id, Date.now() - (_ya.get(p.nx) || 0) < OTRA_VEZ_MS]; }));
+  var ps = cercanos(), firma = JSON.stringify(ps.map(function(p) { return [p.nx, p.name, p.contacto, p.pedida, Date.now() - (_ya.get(p.nx) || 0) < OTRA_VEZ_MS]; }));
   if (l._firma === firma) return; // sin cambios no se rehace: un botón no se va debajo del dedo
   l._firma = firma; l.textContent = '';
   ps.forEach(function(p) { l.appendChild(_fila(p)); });
   if (!ps.length) { var v = document.createElement('div'); v.className = 'nx-sheet-note'; v.textContent = t('pri_c_cerca2_s', 'Todavía no hay nadie con Nexbeat a tu lado. En cuanto llegue alguien lo verás aquí, aunque no haya internet.'); l.appendChild(v); }
-  box.querySelector('.nx-cerca-hola').hidden = !ps.some(function(p) { return !p.contacto; });
+  box.querySelector('.nx-cerca-hola').hidden = !ps.some(function(p) { return !p.contacto && !p.pedida; });
 }
 export function abreCercanos() {
   _conHola = false;
@@ -100,7 +106,7 @@ export function abreCercanos() {
 }
 
 function _pinta() {
-  if (document.visibilityState === 'hidden') return;
+  if (document.visibilityState === 'hidden' || document.body.classList.contains('chat-view-active')) return;
   _pintaHoja();
   var list = document.getElementById('main-contacts-list'), host = list && list.parentNode, p = document.getElementById('nx-cerca');
   if (!host) return;
@@ -115,15 +121,18 @@ function _pinta() {
   var s = _cuantos(n); if (p.textContent !== s) p.textContent = s;
 }
 
+function _pronto() { if (!_prisa) _prisa = setTimeout(function() { _prisa = null; _pinta(); }, 100); }
 export function cercanosInstall() {
   if (_tick) return;
   _tick = setInterval(_pinta, REPASO_MS);
-  ['nexo:ble:linkChange', 'nexo:ble:contactAdded', 'nexo:ble:closeChat', 'visibilitychange'].forEach(function(e) { (e === 'visibilitychange' ? document : window).addEventListener(e, function() { setTimeout(_pinta, 0); }); });
-  window.addEventListener('nexo:ble:reqAccepted', function(e) {
-    var nx = _normId((e && e.detail && e.detail.id) || ''), o = _debo(), at = nx && o[nx];
-    if (!at) return;
+  ['nexo:ble:linkChange', 'nexo:ble:contactAdded', 'nexo:ble:closeChat', 'visibilitychange'].forEach(function(e) { (e === 'visibilitychange' ? document : window).addEventListener(e, _pronto); });
+  // aceptó él, o acepté yo una solicitud suya (contactAdded); si solo llegó en una tarjeta compartida, todavía no ha aceptado
+  var salda = function(e) {
+    var d = (e && e.detail) || {}, nx = _normId(d.id || d.nexoId || ''), o = _debo(), at = nx && o[nx];
+    if (!at || (!d.id && _getBLEContacts().some(function(c) { return c.pkHearsay && _normId(c.nexoId || c.deviceUUID) === nx; }))) return;
     delete o[nx]; _guarda(o);
-    if (Date.now() - at < DEBO_MS) setTimeout(function() { saluda(nx); }, 0); // ya es contacto: se agregó antes de este aviso
-  });
+    if (Date.now() - at < DEBO_MS) setTimeout(function() { saluda(nx); }, HOLA_MS); // con su clave ya guardada y su aceptación atendida
+  };
+  window.addEventListener('nexo:ble:reqAccepted', salda); window.addEventListener('nexo:ble:contactAdded', salda);
   _pinta();
 }

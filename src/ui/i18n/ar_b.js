@@ -959,7 +959,7 @@ export default {
   kb_priv_sub: "يطلب من لوحة المفاتيح ألا تتعلّم مما تكتبه في Nexbeat. كل لوحة مفاتيح تقرر إن كانت ستلتزم بذلك.",
   add_scan: "بحث", // el botón de «Cerca de ti»
   add_scan_stop: "إيقاف",
-  cer_saludar: "تحية",
+  cer_saludar: "إلقاء التحية",
   cer_saludado: "تم إرسال التحية",
   cer_al_aceptar: "عند الإضافة، إرسال 👋 بعد القبول",
 };
