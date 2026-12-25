@@ -28,8 +28,12 @@ internal fun gwServeFor(ctx: android.content.Context, me: () -> String, link: Ou
         override fun presto(de: String) = con(Unit) { it.presto(de) }
         override fun sube(de: String, bytes: Int) = con(0) { it.sube(de, bytes) }
         override fun comprobado(de: String) = con(false) { it.comprobado(de) }
-        override fun pide(de: String) = con(null) { GwPruebaHome.pide(it, me(), de) }
-        override fun comprueba(de: String, d: String) { if (GwPruebaHome.espero(de, d)) GwPruebaHome.aparte { GwPruebaHome.comprueba(ctx, me(), de, d) } }
+        override fun pide(de: String, archivo: Boolean) = con(null) { GwPruebaHome.pide(it, me(), de, archivo) }
+        override fun comprueba(de: String, d: String, ya: () -> Unit) { if (GwPruebaHome.espero(de, d)) GwPruebaHome.aparte { if (GwPruebaHome.comprueba(ctx, me(), de, d)) ya() } }
+        override fun presta(bytes: Long) = con(Unit) { it.presta(bytes) }
+        override fun datos(bytes: Long) = con(false) { it.datos(bytes) }
+        override fun bolsa(bytes: Long) = con(false) { it.bolsa(bytes) }
+        override fun bolsaHoy() = con(GwCuenta.BOLSA_DIA) { it.bolsaHoy() }
     },
     vecinos = object : GwServe.Vecinos {
         override fun dice(a: String, abre: Boolean) = GwCulpaHome.dice(ctx, me(), a, abre)

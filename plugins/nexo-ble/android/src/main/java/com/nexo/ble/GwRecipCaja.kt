@@ -14,13 +14,34 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     private val leeRele: () -> String = { "" }, private val guardaRele: (String) -> Unit = { },
     private val leePrueba: () -> String = { "" }, private val guardaPrueba: (String) -> Unit = { },
     /** ¿La hora con la que sale el día está comprobada? (GwHora) */
-    private val segura: () -> Boolean = { true }) {
+    private val segura: () -> Boolean = { true },
+    /** F-178: la cuenta de archivos (GwCuenta), en el mismo candado; el mes como año×12+mes y si su hora la dijo alguien más que este teléfono. */
+    private val leeCuenta: () -> String = { "" }, private val guardaCuenta: (String) -> Unit = { },
+    private val mes: () -> Pair<Int, Boolean> = { Pair(1, true) }) {
     private fun <T> con(f: (GwRecip, Int) -> T): T = synchronized(CANDADO) {
         val antes = lee(); val r = GwRecip(antes); val nuevo = r.texto(); val hoy = dia(); if (segura()) r.fija(hoy); val out = f(r, hoy)
         val t = r.texto()
         if (t != (if (antes.isEmpty()) nuevo else antes)) guarda(t)
         out
     }
+
+    private fun <T> archivos(f: (GwCuenta) -> T): T = synchronized(CANDADO) {
+        val antes = leeCuenta(); val c = GwCuenta(antes); val (m, seguro) = mes(); c.mes(m, seguro)
+        val out = f(c); val t = c.texto(); if (t != antes) guardaCuenta(t)
+        out
+    }
+    /** En bytes: lo que tengo, lo que he prestado y lo que me han prestado este mes; y de quien presta, lo gastado de mis datos este mes y de la bolsa hoy. */
+    fun cuenta(): JSONObject = archivos { JSONObject().put("tiene", it.tiene()).put("prestado", it.prestado()).put("usado", it.usado()).put("datos", it.datosMes()).put("bolsa", it.bolsaHoy(dia())) }
+    fun archivoAbre(id: String, bytes: Long): Boolean = archivos { it.abre(id, bytes) }
+    fun archivoUsa(id: String, bytes: Long): Long = archivos { it.usa(id, bytes) }
+    fun archivoCierra(id: String) = archivos { it.cierra(id) }
+    fun archivoQuedan(ids: Collection<String>) = archivos { it.quedan(ids) }
+    fun archivoAviso(): Boolean = archivos { it.aviso() }
+    /** Quien presta: un trozo de otro que un relé aceptó; ¿cabe en mis datos del mes?; ¿y en la bolsa de hoy de quien no dio el comprobante? */
+    fun presta(bytes: Long) = archivos { it.presta(bytes) }
+    fun datos(bytes: Long): Boolean = archivos { it.datos(bytes) }
+    fun bolsa(bytes: Long): Boolean = archivos { it.bolsa(dia(), bytes) }
+    fun bolsaHoy(): Long = archivos { it.bolsaHoy(dia()) }
 
     /** Me pidieron y no presté pudiendo (GwCulpa). true = empieza un recorte. */
     fun falla(): Boolean = con { r, hoy -> r.falla(hoy, hoy) }
@@ -81,16 +102,17 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     }
     fun comprobado(de: String): Boolean = prueba(de) { a, hoy -> a.optInt(0) > 0 && hoy - a.optInt(0) in 0 until GwPrueba.DIAS }
     fun prueba(de: String) { prueba(de) { a, hoy -> a.put(0, hoy) } }
-    /** ¿Se le pide ya? Cuando va por la mitad de lo de hoy y hasta tres veces al día: la pregunta o la respuesta se pueden perder. */
-    fun tocaPedir(de: String): Boolean = synchronized(CANDADO) {
-        sube(de, 0) >= GwPrueba.PIDE_DESDE && !comprobado(de) && prueba(de) { a, hoy -> a.optInt(1) != hoy || a.optInt(2) < 3 }
+    /** ¿Se le pide ya? Con el primer archivo (F-178) o cuando va por la mitad de los textos de hoy, y hasta tres veces al día: la pregunta o la
+     *  respuesta se pueden perder. */
+    fun tocaPedir(de: String, archivo: Boolean = false): Boolean = synchronized(CANDADO) {
+        (archivo || sube(de, 0) >= GwPrueba.PIDE_DESDE) && !comprobado(de) && prueba(de) { a, hoy -> a.optInt(1) != hoy || a.optInt(2) < 3 }
     }
     fun pedido(de: String) { prueba(de) { a, hoy -> a.put(2, if (a.optInt(1) == hoy) a.optInt(2) + 1 else 1).put(1, hoy) } }
 
     /** Lo que la app necesita saber: queda = bytes de textos suyos por internet prestado hoy (-1 = sin tope). */
     fun foto(yo: String = ""): JSONObject = con { r, hoy ->
         r.soy(yo)
-        JSONObject().put("recortado", r.limitado(hoy)).put("nueva", r.nueva(hoy)).put("queda", r.queda(hoy)).put("semanas", r.semanas()).put("aviso", r.aviso(hoy))
+        JSONObject().put("recortado", r.limitado(hoy)).put("nueva", r.nueva(hoy)).put("sinArchivos", r.recortado(hoy)).put("queda", r.queda(hoy)).put("semanas", r.semanas()).put("aviso", r.aviso(hoy))
     }
 
     private companion object { val CANDADO = Any(); const val GENTE_MAX = 300 }

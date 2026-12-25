@@ -27,6 +27,8 @@ class GwHora(texto: String?) {
     fun sabida(): Long = u
     /** Dicha en este arranque por un relé o por la red, no por la fecha del teléfono. */
     fun segura(): Boolean = v == 2
+    /** F-178: dicha al menos por quien me presta. Con la fecha del teléfono a secas no se renueva el mes. */
+    fun dichaPorOtro(): Boolean = v >= 1
     /** El último día contado, sin avanzarlo: al arrancar, el del proceso anterior. */
     fun ultimoDia(): Int = d
 

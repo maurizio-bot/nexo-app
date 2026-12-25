@@ -38,9 +38,9 @@ internal object GwPruebaHome {
     } finally { borra() }
 
     /** Quien presta: ¿le pido el comprobante a esta persona? El reto sellado, o null (no toca, o no es un contacto con clave). */
-    fun pide(caja: GwRecipCaja, yo: String, a: String): String? {
+    fun pide(caja: GwRecipCaja, yo: String, a: String, archivo: Boolean = false): String? {
         val nx = a.lowercase(); val k = SobreOculto.claves[nx] ?: return null
-        if (yo.isEmpty() || !caja.tocaPedir(nx) || !GwPrueba.pedidos.deja(nx, reloj())) return null
+        if (yo.isEmpty() || !caja.tocaPedir(nx, archivo) || !GwPrueba.pedidos.deja(nx, reloj())) return null
         caja.pedido(nx)
         return GwPrueba.sella(k, "ct", yo, nx, GwPrueba.retos.nuevo(nx, reloj()))
     }

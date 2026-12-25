@@ -97,6 +97,17 @@ class GwRecipTest {
         el += 6 * dia; tel += 6 * dia; assertTrue(a.foto("nxa").getBoolean("nueva")); el += dia; tel += dia; assertFalse(a.foto("nxa").getBoolean("nueva"), "a los siete días de verdad, ya no")
     }
 
+    /** F-178: la cuenta de archivos vive en el mismo sitio; el mes solo cambia con la hora dicha por alguien más que este teléfono. */
+    @Test fun laCuentaDeArchivosSeGuardaYSoloSeRenuevaConHoraDeOtro() {
+        var t = ""; var mes = Pair(24_324, false); val mb = 1_048_576L
+        fun c() = GwRecipCaja({ "" }, { }, { 100 }, leeCuenta = { t }, guardaCuenta = { t = it }, mes = { mes })
+        assertEquals(25 * mb, c().cuenta().getLong("tiene")); assertTrue(c().archivoAbre("a", 20 * mb)); assertFalse(c().archivoAbre("b", 6 * mb), "lo apartado no se gasta dos veces")
+        assertEquals(20 * mb, c().archivoUsa("a", 30 * mb)); c().archivoCierra("a"); assertEquals(5 * mb, c().cuenta().getLong("tiene")); assertEquals(20 * mb, c().cuenta().getLong("usado"))
+        mes = Pair(24_325, false); assertEquals(5 * mb, c().cuenta().getLong("tiene"), "la fecha del teléfono no renueva"); c().presta(3 * mb); assertEquals(8 * mb, c().cuenta().getLong("tiene"))
+        mes = Pair(24_325, true); assertEquals(28 * mb, c().cuenta().getLong("tiene"), "el regalo se renueva y lo prestado se conserva"); assertEquals(0L, c().cuenta().getLong("usado"))
+        assertTrue(c().bolsa(10 * mb)); assertFalse(c().bolsa(1)); assertTrue(c().datos(100 * mb)); assertFalse(c().datos(1))
+    }
+
     @Test fun borrarLaCuentaLoBorraTodo() {
         val d = Disco(); var hoy = 100; val a = caja(d) { hoy }
         a.falla(); hoy = 101; a.falla(); hoy = 102; a.falla()
