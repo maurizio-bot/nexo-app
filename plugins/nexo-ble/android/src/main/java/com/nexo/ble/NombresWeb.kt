@@ -15,7 +15,7 @@ object NombresWeb {
 
     /** Sombra (I3 E1): tipos de operación que la lista blanca habría negado, y su total «tipo=n tipo=n …» (se guarda y sale en el diagnóstico;
      *  solo estos tipos, nunca un nombre de archivo). */
-    val TIPOS: List<String> = listOf("lista_negra", "nativo", "fuera_tabla", "enlace", "fuera_dir")
+    val TIPOS: List<String> = listOf("lista_negra", "nativo", "fuera_tabla", "enlace", "fuera_dir", "sin_comprobar")
     fun totales(guardado: String?): String {
         val m = HashMap<String, Long>()
         (guardado ?: "").split(' ').forEach { p -> val i = p.indexOf('='); if (i > 0) p.substring(i + 1).toLongOrNull()?.let { if (it >= 0) m[p.substring(0, i)] = it } }
@@ -67,6 +67,12 @@ object NombresWeb {
     /** SEG-A 1b: de qué familia es (para el registro): una de estas palabras fijas o «otra»; nunca un trozo del nombre, que puede llevar un NEXO ID. */
     private val FAMILIAS = setOf("att", "av", "avb", "evid", "evida", "fenix", "game", "gavb", "groups", "grpav", "grpw", "mios", "my", "prof", "psi", "ratchet", "relay", "stc", "stm", "status", "thumb", "vault", "wp")
     fun clase(name: String): String = (Regex("^nexo_([a-z]{1,12})(?![a-z0-9])").find(name)?.groupValues?.get(1)?.takeIf { it in FAMILIAS } ?: "otra") + (if (name.endsWith("_copia.json")) "+copia" else if (name.contains("roto")) "+roto" else "")
+
+    /** SEG-A etapa 2, APAGADA: se enciende solo con la sombra en 0 en diagnósticos reales de varios teléfonos y días. */
+    const val NIEGA = false
+    /** El error de una operación con un nombre que no pasa ([tipo] de la sombra), o null si sigue. Error y nunca «no existe»: la app empezaría
+     *  de cero encima del archivo de verdad. */
+    fun negado(tipo: String?, niega: Boolean = NIEGA): String? = if (niega && tipo != null) "nombre no permitido ($tipo)" else null
 
     fun motivo(name: String): String? {
         if (listaNegra(name)) return "lista_negra"

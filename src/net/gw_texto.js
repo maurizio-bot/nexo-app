@@ -1,7 +1,7 @@
 // F-150: ¿lo que viaja callado (acciones, estados, sincronía) lleva texto escrito por la persona? PORQUÉ: editar un mensaje una y otra vez, o
 // dejar que lo escrito saliera por la sincronía, era texto por el internet de otro sin gastar de los 50 KB. Se mira antes de cifrar, que
 // después ya no se ve; el id queda en ble._textoOut y lo lee gw_recorte.js. Reacciones, votos, borrados y ✓✓ no llevan texto.
-import { blobPointerIn } from './blob_mailbox.js';
+import { blobPointerIn } from './blob_tope.js'; // no de blob_mailbox.js: arrastra @noble (ver blob_tope.js)
 
 var MAX = 2000;
 var CAMPOS = { edit: ['t'], st: ['t'], sc: ['t'], prof: ['n', 'p', 'e'], nom: ['n'] };
