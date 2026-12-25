@@ -693,10 +693,10 @@ export class NetLink {
       if (gEv) { var nowG = Date.now(); this.calSale(nx, calId, content.length, nowG); this.calGuardado(nx, calId, nowG, gEv, content); return true; }
     }
     var prio = this._prioPaquete(nx, content, opts, calId); // 06-12 (condición 5): la prioridad en el cupo de cada relé
-    var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now()); }, calOut = function(pubP, evId) {
+    var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now(), content); }, calOut = function(pubP, evId) {
       if (!calId) return;
       selfC._calVueloPon(nx, calId, pubP);
-      pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now()); });
+      pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now(), content); });
     };
     var repOk = !hello0 && typeof content === 'string' && content.length > 0 && this._ttlFor(content) !== TTL_RT && !(this._preferTor(opts) || this._torPreferred(nx));
     var rep = repOk ? this._repub.buscar(nx, content, rdia, Date.now()) : null;
@@ -827,7 +827,7 @@ export class NetLink {
     var pub = this._publishOwn(ev, null, nx);
     pub.then(function() { contents.forEach(function(p) { self._repub.guardado(nx, p, rdia); }); if (wake) self._wake(nx, false); }, function() {});
     // el calendario: cada mensaje juntado queda guardado con este mismo sobre
-    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; self._calVueloPon(nx, cid, pub); pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now()); }); });
+    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; self._calVueloPon(nx, cid, pub); pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now(), p); }); });
     return pub;
   }
 

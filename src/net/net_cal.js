@@ -32,10 +32,16 @@ export const netCal = {
   },
   _calKey(nx, id) { return nx + '|' + id; },
   // ¿Puede salir AHORA otro sobre de este mensaje por los relés? { ok } o { ok: false, hace } (ya guardado donde él lee)
-  // p = el paquete; repite = lo vuelve a mandar el calendario (T-REOF: si es el aviso anterior de un archivo, no sale)
+  // p = el paquete; repite = lo vuelve a mandar el calendario. T-REOF: el aviso anterior de un archivo no se repite; lo que sale sin ser repetición es el vigente
   calPermiso(nx, id, now, p, repite) {
+    var a = p && this._calAviso && this._calAviso.get(this._calKey(nx, id));
+    if (a && repite && a.p !== p) return { ok: false, viejo: true, hace: 0 };
+    var per = this._calPermiso(nx, id, now);
+    if (a && per.ok && !repite) a.p = p;
+    return per;
+  },
+  _calPermiso(nx, id, now) {
     var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
-    if (p && this._calAvisoViejo(k, p, repite) && repite) return { ok: false, viejo: true, hace: 0 };
     if (!r) return { ok: true };
     if (r.estado === 'ENTREGADO' || r.estado === 'LEIDO') return { ok: false, entregado: true, hace: now - (r.entregadoAt || now) };
     // Grande 14 E3 (cond. 4 del validador, cbe84ae): UN solo paso a internet. Mientras un sobre de este mensaje está subiendo (en vuelo,
@@ -53,7 +59,7 @@ export const netCal = {
   },
   // T-REOF (avisonuevo.js): el aviso (puntero) de un archivo que se vuelve a mandar a propósito puede ser OTRO con el mismo msgId: el archivo se subió
   // de nuevo porque los relés lo perdieron. Lo apuntado del aviso anterior no cuenta (la compuerta daba este por guardado y no salía) y el
-  // anterior no se repite: apunta a trozos que ya no están. El paquete va cifrado, así que se reconoce por ser el primero que sale después.
+  // anterior no se repite: apunta a trozos que ya no están. El paquete va cifrado, así que el vigente es el último que salió sin ser una repetición del calendario.
   calAvisoNuevo(nexoId, id) {
     var cal = this._cal(), k = this._calKey(_nid(nexoId), id), r = cal.get(k), m = this._calAviso || (this._calAviso = new Map());
     m.delete(k); m.set(k, { p: '' }); if (m.size > 200) m.delete(m.keys().next().value);
@@ -62,15 +68,11 @@ export const netCal = {
     this._calStats.causas.AVISO = (this._calStats.causas.AVISO || 0) + 1;
     this._calSave();
   },
-  // ¿Este paquete lleva el aviso anterior? repite = lo repite el calendario (calCausa); lo demás es el nuevo
-  _calAvisoViejo(k, p, repite) {
-    var a = this._calAviso && this._calAviso.get(k); if (!a) return false;
-    if (!a.p && !repite) a.p = p;
-    return a.p !== p && !!(repite || a.p);
-  },
+  _calAvisoViejo(k, p) { var a = typeof p === 'string' && this._calAviso && this._calAviso.get(k); return !!(a && a.p !== p); }, // ¿lleva el aviso anterior?
   // Un sobre de ese mensaje sale ahora
-  calSale(nx, id, chars, now) {
+  calSale(nx, id, chars, now, p) {
     var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
+    if (this._calAvisoViejo(k, p)) return; // T-REOF: pasó la compuerta justo antes de que hubiera otro aviso: no cuenta como el nuevo
     if (!r) { r = cal.crear({ msgId: k, nx: nx, tipo: 'TEXTO', chars: chars || 0 }, now); this._calTrim(); }
     // el cupo por contacto del calendario no frena aquí (dueño 27-11: «los textos nunca esperan»): solo se apunta la salida
     cal.salidas[nx] = (cal.salidas[nx] || []).filter(function(t) { return now - t < 60000; }).slice(-(CAL.SOBRES_MIN - 1));
@@ -79,7 +81,7 @@ export const netCal = {
   // Un relé lo aceptó (✓): GUARDADO. ev = id del evento (para pedirlo por id); p = el paquete (para un envío nuevo si hace falta)
   calGuardado(nx, id, now, ev, p) {
     var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
-    if (!r || (typeof p === 'string' && this._calAvisoViejo(k, p, true))) return; // el aviso viejo, que acaba de llegar al relé: el que cuenta es el nuevo
+    if (!r || this._calAvisoViejo(k, p)) return; // el aviso viejo, que acaba de llegar al relé: el que cuenta es el nuevo
     var url = (ev && this._okBy && this._okBy.get(ev)) || '';
     cal.resultado(k, CARRIL, { aceptado: true, donde: { tipo: 'rele', url: url } }, now);
     var x = this._calX.get(k) || { chk: 0, urls: [] };
@@ -90,9 +92,9 @@ export const netCal = {
     this._calSave();
   },
   // No salió (ningún relé lo guardó): el calendario lo apunta; quien reintenta sigue pudiendo (no está guardado)
-  calRechazo(nx, id, now) {
+  calRechazo(nx, id, now, p) {
     var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
-    if (r && r.estado === 'EN_CAMINO') { r.estado = 'CREADO'; r.proximoAt = now; r.plazoAt = Infinity; }
+    if (r && !this._calAvisoViejo(k, p) && r.estado === 'EN_CAMINO') { r.estado = 'CREADO'; r.proximoAt = now; r.plazoAt = Infinity; }
   },
   // Llegó su ✓✓ (o leído): fin
   // S-11 (frío): op.repetido = un ✓✓ ya visto (sin envío que lo espere): solo cierra la entrada de quien lo firmó (op.nx). Lo que la
@@ -103,7 +105,7 @@ export const netCal = {
     cal.m.forEach(function(r, k) {
       if (!(k.length > suf.length && k.slice(-suf.length) === suf && r.estado !== 'ENTREGADO' && r.estado !== 'LEIDO')) return;
       if (rep && r.nx !== de) return;
-      cal.acuse(k, now, !!leido); self._calX.delete(k); n++;
+      cal.acuse(k, now, !!leido); self._calX.delete(k); if (self._calAviso) self._calAviso.delete(k); n++;
     });
     if (rep) { if (n) this._calSave(); return n; }
     // 14 E3: un texto que solo salió por un camino local no tiene registro aquí, pero sí su respaldo pendiente: fuera
@@ -294,7 +296,7 @@ export const netCal = {
       if (self._calAusente(r.nx, Date.now())) { self._calStats.ausente = (self._calStats.ausente || 0) + 1; self._calSave(); console.log('[RUTA] ' + id + ' para ' + r.nx + ': sus relés ya no lo tienen, pero no sé nada de ' + r.nx + ' hace > 24 h: no se sube otra vez hasta que aparezca'); return 'ausente'; } // i18n-ok: registro
       if (!self._calCausa(pick.k, 'RELE_PERDIO', Date.now())) return 'fin';
       console.log('[RUTA] ' + id + ' para ' + r.nx + ': guardado hace ' + Math.round((Date.now() - r.guardadoAt) / 60000) + ' min y sin ✓✓; ninguno de sus relés (' + urls.map(_relayHost).join(', ') + ') lo tiene ya: sale otra vez'); // i18n-ok: registro
-      self._calResend(pick.k);
+      self._calResend(pick.k, false, 'RELE_PERDIO');
       self._calSave();
       return 'perdido';
     }, function() { self._calChecking = false; return 'fin'; });
