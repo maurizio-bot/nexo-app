@@ -72,7 +72,8 @@ GwRecorte.prototype = {
     return this.queda > 0 || m.ids.every(function(id) { return self._empezo.has(id); });
   },
   // ¿Este mensaje no cabe ya hoy por el internet de otro? (quien elige el camino lo quita y busca otro: Jump)
-  frena: function(id) { return this.recortado && this.queda <= 0 && this.net.gwOnly() && !this._empezo.has(id) && !this._callado(id); },
+  agotado: function() { return this.recortado && this.queda <= 0 && this.net.gwOnly(); },
+  frena: function(id) { return this.agotado() && !this._empezo.has(id) && !this._callado(id); },
   // Salió por un puente: una vez por sobre, aunque vaya por tres puentes o se vuelva a publicar
   salio: function(ev) {
     var m = this._ev.get(ev), self = this;

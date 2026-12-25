@@ -229,7 +229,7 @@ export class BleRelay {
   nextHop(dst, opts) {
     var d = _nid(dst);
     if (!d) return null;
-    var ble = this.ble, files = !!(opts && opts.files);
+    var ble = this.ble, files = !!(opts && opts.files), sinGw = !!(opts && opts.sinGw); // F-150: sin contar el internet de otro
     var self = this;
     var usable = function(dev, nx) {
       if (!dev || !self._isReady(dev)) return null;
@@ -239,8 +239,8 @@ export class BleRelay {
     };
     // 08-12 (CI 3250): un vecino por internet solo es PUENTE si internet lo alcanza ya (canReach); tras caerse el mío sigue «listo» 5 s y Jump
     // reintentaba 5 veces por ese camino muerto (~9 s) antes de ir por Bluetooth. El directo lo decide _resolveDeviceIdForNexoId
-    var usableVia = function(dev, nx) { var v = usable(dev, nx); return v && _isNetDev(v) && ble && ble.net && typeof ble.net.canReach === 'function' && !(typeof ble._netLlego === 'function' ? ble._netLlego(nx) : ble.net.canReach(nx)) ? null : v; };
-    var direct = usable(ble && typeof ble._resolveDeviceIdForNexoId === 'function' ? ble._resolveDeviceIdForNexoId(d, false, undefined, files ? { netArchivo: _netArchivo(ble.net, d, { soloEnLinea: true }) } : undefined) : null, d); // C1: el archivo, hecho de elegir()
+    var usableVia = function(dev, nx) { if (sinGw && _isNetDev(dev)) return null; var v = usable(dev, nx); return v && _isNetDev(v) && ble && ble.net && typeof ble.net.canReach === 'function' && !(typeof ble._netLlego === 'function' ? ble._netLlego(nx) : ble.net.canReach(nx)) ? null : v; };
+    var direct = usable(ble && typeof ble._resolveDeviceIdForNexoId === 'function' ? ble._resolveDeviceIdForNexoId(d, false, undefined, files ? { netArchivo: _netArchivo(ble.net, d, { soloEnLinea: true }), sinGw: sinGw } : sinGw ? { sinGw: true } : undefined) : null, d); // C1: el archivo, hecho de elegir()
     if (direct) return { deviceId: direct, direct: true, hops: 1 };
     var pz = this._pasoDirecto(d); if (pz) return pz; // F-120
     var rt = this.routes.get(d);
@@ -266,9 +266,9 @@ export class BleRelay {
 
   // Ruta por otro teléfono (null si hay enlace directo o no hay ruta)
   relayHop(dst, opts) {
-    var h = this.nextHop(dst, opts);
-    if (h && this.esPaso(h.deviceId) && !(this.ble._sealKeyFor && this.ble._sealKeyFor(_nid(dst)))) return null; // F-120: por un desconocido, solo sellado
-    return (h && (!h.direct || h.paso)) ? h : null;
+    var gw = this.ble && this.ble.net && this.ble.net.gw, h = this.nextHop(dst, gw && gw.rec && gw.rec.agotado() ? Object.assign({ sinGw: true }, opts) : opts); // F-150: agotado, el internet de otro no es «directo»
+    if (!h || (h.direct && !h.paso)) return null;
+    return this.esPaso(h.deviceId) && !(this.ble._sealKeyFor && this.ble._sealKeyFor(_nid(dst))) ? null : h; // F-120: por un desconocido, solo sellado
   }
 
   _periodic() {
