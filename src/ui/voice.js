@@ -83,13 +83,13 @@ function _voiceBar() {
   // 3186: nunca más ancha que la pantalla (8 px de aire a cada lado). Con left:50% el ancho «que se ajusta solo» sería el de la
   // media pantalla; por eso width:max-content y el tope en max-width (lo que no cabe lo cede la pista, que se encoge).
   bar.style.cssText = 'position:fixed;bottom:72px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:' + BAR_GAP + ';box-sizing:border-box;width:max-content;max-width:calc(100vw - 16px);background:#14152a;color:#fff;border:1px solid rgba(255,255,255,0.12);border-radius:26px;padding:' + BAR_PAD + ';z-index:300;box-shadow:0 4px 18px rgba(0,0,0,0.4);';
-  var mk = function(id, txt, color) {
+  var mk = function(id, txt, color, dice) {
     var b = document.createElement('button');
-    b.id = id; b.textContent = txt;
+    b.id = id; b.type = 'button'; b.textContent = txt; b.setAttribute('aria-label', dice);
     b.style.cssText = 'width:40px;height:40px;border-radius:50%;border:none;cursor:pointer;font-size:17px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:' + (color || 'rgba(255,255,255,0.14)') + ';color:#fff;';
     return b;
   };
-  var cancel = mk('voice-cancel', '🗑', 'rgba(255,59,48,0.22)');
+  var cancel = mk('voice-cancel', '🗑', 'rgba(255,59,48,0.22)', t('autodiag_clear', 'Borrar'));
   var dot = document.createElement('span');
   dot.id = 'voice-dot';
   dot.style.cssText = 'width:10px;height:10px;border-radius:50%;background:#ff3b30;flex-shrink:0;';
@@ -103,8 +103,8 @@ function _voiceBar() {
   hint.id = 'voice-slide-hint';
   hint.style.cssText = 'display:none;flex:0 1 auto;min-width:0;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:12px;line-height:1.2;white-space:normal;overflow-wrap:anywhere;color:var(--nx-text,#fff);opacity:0.75;';
   hint.textContent = t('voice_slide_cancel', '‹ Desliza para cancelar');
-  var pause = mk('voice-pause', '⏸');
-  var send = mk('voice-send', '➤', 'linear-gradient(135deg,#00c8ff,#a855f7)');
+  var pause = mk('voice-pause', '⏸', '', t('game_pause', 'Pausa'));
+  var send = mk('voice-send', '➤', 'linear-gradient(135deg,#00c8ff,#a855f7)', t('media_send', 'Enviar'));
   cancel.onclick = function (e) { e.stopPropagation(); _cancelVoiceRecording(); };
   pause.onclick = function (e) { e.stopPropagation(); _pauseResumeVoice(); };
   send.onclick = function (e) { e.stopPropagation(); _finishVoiceRecording(); };
@@ -127,7 +127,7 @@ function _renderVoiceTime() {
   if (dot) dot.style.opacity = _isPaused ? '0.3' : '1';
   var pb = document.getElementById('voice-pause');
   var pt = _isPaused ? '▶' : '⏸';
-  if (pb && pb.textContent !== pt) pb.textContent = pt; // 3181: solo si cambia (cada 0,5 s borraba la onda del dedo a mitad del toque)
+  if (pb && pb.textContent !== pt) { pb.textContent = pt; pb.setAttribute('aria-label', _isPaused ? t('call_resume', 'Reanudar') : t('game_pause', 'Pausa')); } // 3181: solo si cambia (cada 0,5 s borraba la onda del dedo a mitad del toque)
 }
 
 export async function _handleVoiceToggle() {

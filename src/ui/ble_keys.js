@@ -14,7 +14,7 @@ import { feNoteOldKey } from '../fenix/fenix_entorno.js';
 import { esperaKx } from '../core/ruta/calendario.js';
 import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEXO ID sale de su clave?
 import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
-import { rxTandaPunto, rxTandaEspera, rxTandaListo } from './rx_disco.js'; import { retGuarda, retSueltos, retSuelto } from './rx_retenidos.js'; // F-73, F-73b
+import { rxTandaPunto, rxTandaEspera, rxTandaListo } from './rx_disco.js'; import { retCallado, retGuarda, retSueltos, retSuelto } from './rx_retenidos.js'; // F-73, F-73b
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
 // P6c: espera del pedido de clave (kx) por contacto: 5 s → 5 min (APROBACIONES 13-12 10:38)
 
@@ -692,11 +692,14 @@ export const BLE_KEY_METHODS = {
     // Un reintento del mismo mensaje no cuenta dos veces
     if (id && this._held.some(function(h) { return h.id === id && h.nx === nx; })) return;
     var self = this;
-    this._held.push({ nx: nx, release: function() { retSuelto(self, nx, id); release(); }, id: id || null, ts: Date.now() });
+    this._held.push({ nx: nx, release: function() { retSuelto(self, nx, id); release(); }, id: id || null, ts: Date.now(), callado: retCallado(rec) });
     rxTandaEspera(this, retGuarda(this, nx, id, rec).then(function(ok) { if (ok) rxTandaListo(self, id, true); return true; })); // sin sitio: como antes (rxTandaPunto)
-    if (this._held.length > 50) (this._heldFuera || (this._heldFuera = new Set())).add((function(h) { return rxClave(h.nx, h.id); })(this._held.shift())); // S-29: sin ✓✓
+    if (this._held.length > 50) { // S-29: sin ✓✓. Sale antes una acción oculta que un mensaje (T-MEDIO)
+      var sale = this._held.splice(Math.max(0, this._held.findIndex(function(h) { return h.callado; })), 1)[0];
+      (this._heldFuera || (this._heldFuera = new Set())).add(rxClave(sale.nx, sale.id));
+    }
     console.warn('[E2E] Mensaje de ' + nx + ' retenido: clave cambiada sin aceptar');
-    _safeDispatchEvent('nexo:e2e:held', { nexoId: nx, count: this.heldCount(nx) });
+    _safeDispatchEvent('nexo:e2e:held', { nexoId: nx, count: this.heldCount(nx), callado: retCallado(rec) });
   },
 
   setContactVerified(nexoId, on) {
@@ -711,9 +714,10 @@ export const BLE_KEY_METHODS = {
     return true;
   },
 
+  // Mensajes retenidos de este contacto: lo que se puede leer (las acciones ocultas se retienen, pero no cuentan)
   heldCount(nexoId) {
     var nx = _normId(nexoId);
-    return (this._held || []).filter(function(h) { return h.nx === nx; }).length;
+    return (this._held || []).filter(function(h) { return h.nx === nx && !h.callado; }).length;
   },
 
   acceptContactKey(nexoId) {

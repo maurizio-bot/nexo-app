@@ -869,7 +869,6 @@ export default {
   lat_t: "Latigo", // D-9: látigo
   lat_txt: "🐙 Hampas!",
   lat_uno: "Para sa dalawang tao ang latigo (buksan ang chat ng isang contact)",
-  lat_min: "Tama na muna: subukan sa loob ng {n} min",
   lat_seg: "Maghintay ng {n} s para sa susunod",
   lat_off: "Latigo: walang yugyog o tunog",
   lat_on: "Latigo: damhin ulit",
@@ -946,6 +945,7 @@ export default {
   duelo_ahora_no: "Hindi muna",
   duelo_ido: "Umalis si {n} sa laro",
   duelo_pausa: "Naka-pause: lumabas sandali si {n}",
+  duelo_pausa_el: "Pinahinto muna ni {n} ang laro",
   // D-12
   name_gate_7d: "Kung nagkamali ka, puwede mo itong itama nang isang beses sa unang 7 araw.",
   name_fix_title: "Itama ang pangalan mo",
@@ -966,4 +966,11 @@ export default {
   capl_share_fail: "Hindi naibahagi ang larawan",
   add_scan: "Hanapin", // el botón de «Cerca de ti»
   add_scan_stop: "Ihinto",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Kaliwa",
+  game_k_gir: "Iikot",
+  game_k_der: "Kanan",
+  game_k_baj: "Pababa",
+  game_k_sol: "Ihulog",
+  game_c4_col: "Hanay {n}",
 };

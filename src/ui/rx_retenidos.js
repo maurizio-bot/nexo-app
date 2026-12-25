@@ -1,7 +1,7 @@
 // F-73b (22-12): un mensaje RETENIDO (la clave de su autor cambió y la persona aún no la aceptó) ya está descifrado y su clave de mensaje se
 // gastó: no se puede abrir otra vez. Solo en memoria, si la app moría se perdía aunque el otro tuviera su ✓✓ (la da el nativo con la app
 // dormida). Ahora queda en disco (cifrado en reposo, como el chat) hasta que la acepta (se guarda en su chat) o la rechaza (se borra).
-import { _getBLEContacts, _normId, rxSavesPending } from './ble_helpers.js';
+import { _chatKind, _getBLEContacts, _normId, rxSavesPending } from './ble_helpers.js';
 import { rxClave, idxDe } from '../core/id_autor.js';
 import { vaultFlushAll } from '../vault/vault_manager.js';
 import { rxFallo } from './rx_disco.js';
@@ -34,6 +34,14 @@ function _cambia(bi, fn) {
   }).catch(function(e) { console.warn('[E2E] Retenidos sin guardar: ' + ((e && e.message) || e)); return false; }); // i18n-ok: registro
   d.cola = p;
   return p;
+}
+/** T-MEDIO: ¿es una acción sin nada que leer (sincronía, renovación de clave, reacción, diagnóstico)? Se retiene igual, pero no es un mensaje:
+ *  el aviso del chat no la cuenta. */
+export function retCallado(rec) {
+  var tx = '';
+  try { tx = rec.t === 'm' ? JSON.parse(rec.a[0].content).payload.text : rec.t === 'c' ? rec.a[1] : ''; } catch (e) {}
+  var k = _chatKind(tx);
+  return !!k && ((k.type === 'nexo_act' && k.act !== 'sc') || k.type === 'nexo_diag'); // sc: comentario a un estado, sí se lee
 }
 /** rec = { t: 'm' (paquete corto) | 'c' (texto largo) | 'f' (archivo), a: argumentos ya descifrados, sk: la clave que lo cifró } → true: en disco. */
 export function retGuarda(bi, nx, id, rec) {
@@ -109,7 +117,7 @@ export function retVuelve(bi) {
         if (!c || (c.publicKey && c.publicKey !== e.sk && !c.pendingKey) || (c.rejectedKey === e.sk && Date.now() - e.at > RECHAZO_MS)) { fuera.push(k); return null; }
         if (c.publicKey === e.sk) return _enChat(bi, e).then(function(ya) { if (ya) fuera.push(k); else { _suelta(bi, e); sueltos.add(e.nx); } });
         bi._held = bi._held || [];
-        if (!bi._held.some(function(h) { return h.id === e.id && h.nx === e.nx; })) bi._held.push({ nx: e.nx, release: function() { _suelta(bi, e); }, id: e.id, ts: e.at });
+        if (!bi._held.some(function(h) { return h.id === e.id && h.nx === e.nx; })) bi._held.push({ nx: e.nx, release: function() { _suelta(bi, e); }, id: e.id, ts: e.at, callado: retCallado(e) });
         return null;
       })).then(function() {
         if (ks.length) { console.log('[E2E] Retenidos en disco: ' + ks.length + ', fuera ' + fuera.length); } // i18n-ok: registro

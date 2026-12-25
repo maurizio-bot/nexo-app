@@ -869,7 +869,6 @@ export default {
   lat_t: "채찍", // D-9: látigo
   lat_txt: "🐙 찰싹!",
   lat_uno: "채찍은 둘이서만 쓸 수 있어요 (연락처의 채팅을 여세요)",
-  lat_min: "지금은 충분해요: {n}분 후에 다시 해 보세요",
   lat_seg: "다음까지 {n}초 기다리세요",
   lat_off: "채찍: 흔들림과 소리 없음",
   lat_on: "채찍: 다시 느끼기",
@@ -946,6 +945,7 @@ export default {
   duelo_ahora_no: "나중에",
   duelo_ido: "{n}님이 게임을 나갔어요",
   duelo_pausa: "일시정지: {n}님이 잠시 자리를 비웠어요",
+  duelo_pausa_el: "{n}님이 일시정지했습니다",
   // D-12
   name_gate_7d: "잘못 입력했다면 처음 7일 안에 한 번 고칠 수 있어요.",
   name_fix_title: "이름 고치기",
@@ -966,4 +966,11 @@ export default {
   capl_share_fail: "이미지를 공유하지 못했습니다",
   add_scan: "찾기", // el botón de «Cerca de ti»
   add_scan_stop: "중지",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "왼쪽",
+  game_k_gir: "회전",
+  game_k_der: "오른쪽",
+  game_k_baj: "아래",
+  game_k_sol: "떨어뜨리기",
+  game_c4_col: "{n}열",
 };

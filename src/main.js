@@ -715,7 +715,7 @@ window.addEventListener('nexo:e2e:held', function(e) {
   var d = (e && e.detail) || {};
   if (d.nexoId && d.nexoId === _normId(_getCurrentContactId())) _renderE2EBanner();
   // En la lista de chats: aviso en el último mensaje del contacto
-  if (d.nexoId) _noteContactMessage(d.nexoId, '⚠️ Mensaje retenido: clave cambiada', Date.now());
+  if (d.nexoId && !d.callado) _noteContactMessage(d.nexoId, '⚠️ Mensaje retenido: clave cambiada', Date.now());
 });
 
 

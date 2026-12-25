@@ -1,10 +1,11 @@
-// D-9 (dueño 22-12): LÁTIGO. El botón del tentáculo sacude la conversación del otro, con sonido y vibración; cifrado, con tope por contacto y
+// D-9 (dueño 22-12): LÁTIGO. El botón del tentáculo sacude la conversación del otro, con sonido y vibración; cifrado, sin tope y
 // se puede silenciar.
 //  L1  el botón (clip) lo manda: en A sale «🐙 ¡Latigazo!»; en B, con el chat abierto, se sacude, suena y vibra; viaja cifrado como un texto
 //      ({type:'nexo_txt', t, lat:1}: una versión vieja lee el texto);
-//  L2  el tope de quien lo da: otro enseguida no sale y dice cuánto falta; el sexto de la hora, tampoco;
-//  L3  el tope de quien lo recibe: una app trucada que manda tres seguidos solo lo sacude una vez (los tres se leen);
+//  L2  uno cada 0,3 s: siete seguidos salen y se sienten los siete; en 8 s, diez: el undécimo dice cuánto falta y al pasar la pausa sale;
+//  L3  tres que llegan a la vez se sienten uno tras otro;
 //  L4  silenciado en Información: se lee, no se sacude ni suena; con el teléfono en silencio se sacude sin sonar; en un grupo, nada;
+//  L8  por internet los de una ráfaga salen juntos cada 1,5 s;
 //  L5  con el chat cerrado avisa como un mensaje y, al abrirlo, se sacude una vez; uno viejo, no;  L6  textos en los 18 idiomas.
 // Uso: node latigo.js <dir_build>. Imprime LATIGO {json} y escribe last_logs_latigo.txt
 'use strict';
@@ -98,20 +99,25 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   r.L1_ok = r.L1_llega_s !== null && !!r.L1_viaja && r.L1_viaja.type === 'nexo_txt' && r.L1.join() === '1,1,2,0' && r.L1_clase && r.L1_burbuja;
 
   // ---------- L2 ----------
-  boton(A); await sleep(300); r.L2_aviso = aviso(A); r.L2_no_sale = await cuantos(A, idB);
-  for (let i = 0; i < 4; i++) { reloj(31000); boton(A); await sleep(400); }
-  r.L2_cinco = await cuantos(A, idB); reloj(31000); boton(A); await sleep(300); r.L2_aviso_hora = aviso(A); r.L2_sexto = await cuantos(A, idB);
-  r.L2_ok = /Espera \d+ s/.test(r.L2_aviso) && r.L2_no_sale === 1 && r.L2_cinco === 5 && r.L2_sexto === 5 && /prueba en \d+ min/.test(r.L2_aviso_hora);
-  await waitFor(async () => (await cuantos(B, idA)) === 5, 20000);
+  // dueño 24-12 19:25 (MX): «en ningún momento yo te he dicho que pusieras un tope a los latigazos»: uno cada 0,3 s hasta 3 s y pausa de 5: siete seguidos salen los siete, sin aviso, y se sienten todos
+  const s2 = sacudidas('B'), t2 = aviso(A); for (let i = 0; i < 7; i++) { boton(A); boton(A); await sleep(330); } // el segundo toque, antes de 0,3 s, no cuenta
+  r.L2_salen = (await waitFor(async () => (await cuantos(A, idB)) === 8, 5000)) !== null; r.L2_aviso = aviso(A) === t2 ? '' : aviso(A);
+  r.L2_llegan_s = await waitFor(async () => (await cuantos(B, idA)) === 8, 20000);
+  r.L2_se_sienten_s = await waitFor(() => sacudidas('B') - s2 === 7, 15000);
+  r.L2_ok = r.L2_salen && !/Espera|prueba en/.test(r.L2_aviso) && r.L2_llegan_s !== null && r.L2_se_sienten_s !== null; await sleep(2000);
+  reloj(9000); for (let i = 0; i < 12; i++) { boton(A); await sleep(330); }
+  r.L2_pausa = aviso(A); r.L2_diez = await waitFor(async () => (await cuantos(A, idB)) === 18, 5000) !== null; await sleep(1800); r.L2_no_mas = await cuantos(A, idB);
+  reloj(5500); boton(A); r.L2_tras_pausa = await waitFor(async () => (await cuantos(A, idB)) === 19, 4000) !== null; await waitFor(async () => (await cuantos(B, idA)) === 19, 20000); await sleep(2500);
+  r.L2_ok = r.L2_ok && /Espera [3-6] s/.test(r.L2_pausa) && r.L2_diez && r.L2_no_mas === 18 && r.L2_tras_pausa;
 
   // ---------- L3 ----------
   reloj(31000); let s0 = sacudidas('B');
   for (let i = 0; i < 3; i++) A.win.bleInterface.sendChatMessage(idB, LAT(i), 'msg' + Date.now() + 'truca' + i).catch(() => {});
-  r.L3_llegan_s = await waitFor(async () => (await cuantos(B, idA)) === 8, 20000); await sleep(400);
-  r.L3_sacude = sacudidas('B') - s0; r.L3_ok = r.L3_llegan_s !== null && r.L3_sacude === 1;
+  r.L3_llegan_s = await waitFor(async () => (await cuantos(B, idA)) === 22, 20000); await waitFor(() => sacudidas('B') - s0 >= 3, 8000); await sleep(2000);
+  r.L3_sacude = sacudidas('B') - s0; r.L3_ok = r.L3_llegan_s !== null && r.L3_sacude === 3;
 
   // ---------- L4 ----------
-  const manda = async (n) => { const c = await cuantos(B, idA); A.win.bleInterface.sendChatMessage(idB, LAT(n), 'msg' + Date.now() + 'l' + n).catch(() => {}); await waitFor(async () => (await cuantos(B, idA)) > c, 20000); await sleep(900); };
+  const manda = async (n) => { const c = await cuantos(B, idA); A.win.bleInterface.sendChatMessage(idB, LAT(n), 'msg' + Date.now() + 'l' + n).catch(() => {}); await waitFor(async () => (await cuantos(B, idA)) > c, 20000); await sleep(1500); };
   const opcion = async () => { click(B.win, $(B, '#chat-contact-info')); await sleep(300); const o = $(B, '.nx-panel .chat-latigo'), t = o ? o.textContent : null; click(B.win, o); await sleep(200); return t; };
   reloj(31000); r.L4_opcion = await opcion(); s0 = sacudidas('B'); let v0 = vibra, n0 = B.win.__sones; await manda('c'); r.L4_callado = [sacudidas('B') - s0, B.win.__sones - n0, vibra - v0].join();
   r.L4_vuelve = await opcion(); modo = 'silent'; reloj(31000); await manda('s'); r.L4_silencio = [sacudidas('B') - s0, B.win.__sones - n0, vibra - v0].join();
@@ -135,12 +141,18 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   await closeChat(A); await openChat(A, idA); r.L7_notas = visto(); await closeChat(A); const gid = A.win.bleInterface.groups.create('G', [idB]).id; A.win.NEXO_openGroupChat(gid); await sleep(500); r.L7_grupo = visto(); await closeChat(A); await openChat(A, idB);
   r.L7_ok = r.L7_en_barra && r.L7_se_va_al_escribir && !r.L7_respondiendo && r.L7_vuelve && !r.L7_notas && !r.L7_grupo && r.L7_vibra_antes === 0 && r.L7_en_quien_lo_da && r.L7_archivo && r.L7_se_quita;
 
+  // ---------- L8: por internet, la ráfaga sale en pocos envíos: el primero ya y el resto junto cada 1,5 s ----------
+  reloj(9000); { const bi = A.win.bleInterface, l0 = bi.linkOf; bi.linkOf = () => 'internet'; const c0 = await cuantos(A, idB), v = [], t8 = process.hrtime.bigint();
+    for (let i = 0; i < 4; i++) { boton(A); await sleep(330); const n8 = await cuantos(A, idB) - c0; if (Number(process.hrtime.bigint() - t8) / 1e6 < 1450) v.push(n8); } // con la máquina cargada, los que ya pasaron de 1,5 s no se miran
+    r.L8_primero_ya = v.join(); r.L8_todos = await waitFor(async () => (await cuantos(A, idB)) - c0 === 4, 4000) !== null; bi.linkOf = l0; }
+  r.L8_ok = /^1(,1)*$/.test(r.L8_primero_ya) && r.L8_todos;
+
   const { importSrc } = require('./srcmod'); r.L6_faltan = [];
   for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
     const T = (await importSrc('ui/i18n/' + l + '_b.js')).default;
-    ['lat_t', 'lat_txt', 'lat_uno', 'lat_min', 'lat_seg', 'lat_off', 'lat_on'].forEach((k) => { if (!T[k] || VOSEO.test(T[k]) || (/min|seg/.test(k) && !/\{n\}/.test(T[k]))) r.L6_faltan.push(l + '.' + k); });
+    ['lat_t', 'lat_txt', 'lat_uno', 'lat_seg', 'lat_off', 'lat_on'].forEach((k) => { if (!T[k] || VOSEO.test(T[k]) || (/min|seg/.test(k) && !/\{n\}/.test(T[k]))) r.L6_faltan.push(l + '.' + k); });
   }
   r.L6_ok = !r.L6_faltan.length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
-  fin([1, 2, 3, 4, 5, 6, 7].every((n) => r['L' + n + '_ok']) && !r.errores.length);
+  fin([1, 2, 3, 4, 5, 6, 7, 8].every((n) => r['L' + n + '_ok']) && !r.errores.length);
 })().catch((e) => { console.log('LATIGO ' + JSON.stringify({ prueba: 'latigo', resultado: 'FALLO', error: String(e && e.stack).replace(/"/g, "'").slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_latigo.txt'), logs.join('\n')); process.exit(1); });
