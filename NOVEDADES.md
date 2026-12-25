@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Videollamada de grupo: bajo el nombre de quien no se oye ahora dice por qué (sin ruta, a través de quién llega, sin señal, no contestó o salió). Antes ponía «Llamando…» aunque ya hubiera contestado.
+</es-419>
+<it-IT>
+- Videochiamata di gruppo: sotto il nome di chi non si sente ora c’è scritto perché (senza percorso, tramite chi arriva, senza segnale, non ha risposto o è uscito). Prima diceva «Chiamata…» anche se aveva già risposto.
+</it-IT>
+<en-US>
+- Group video call: under the name of anyone you can’t hear, it now says why (no route, through whom it arrives, no signal, didn’t answer or left). Before, it said “Calling…” even if they had already answered.
+</en-US>
+<pt-BR>
+- Chamada de vídeo em grupo: abaixo do nome de quem não se ouve, agora aparece o motivo (sem rota, por meio de quem chega, sem sinal, não atendeu ou saiu). Antes dizia “Chamando…” mesmo já tendo atendido.
+</pt-BR>
+<fr-FR>
+- Appel vidéo de groupe : sous le nom de la personne qu’on n’entend pas, la raison s’affiche (pas de route, par qui ça passe, pas de signal, n’a pas répondu ou est partie). Avant, « Appel en cours… » restait même après sa réponse.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3852 (T-REOF y F-165 paso 1; 25-12-2026)
+
+<es-419>
 - Fotos, audios y archivos por internet: si uno se perdía por el camino y se volvía a subir, a veces no llegaba hasta mucho después. Ahora llega en ese intento.
 </es-419>
 <it-IT>
@@ -28,9 +49,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Photos, audios et fichiers par Internet : si l’un se perdait en route et était renvoyé, il n’arrivait parfois que bien plus tard. Il arrive maintenant dès cet essai.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3850 (F-173, F-175, F-170 y F-177; 25-12-2026)
 
