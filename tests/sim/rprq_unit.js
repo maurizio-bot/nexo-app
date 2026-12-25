@@ -81,6 +81,14 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
   rel4._handleRp({ type: 'rp', id: 'q6', from: B, dst: D, hops: 0 }, MB);
   chk(rel4.routes.get(D) && !rel4.routes.get(D).nearby && rel4.routes.get(D).via === B, 'd3: tras borrar la nearby, el siguiente rp entra con D aún a la vista');
   if (rel4._tick) clearInterval(rel4._tick);
+  // 8) 25-12 (roja de la junta F-182 + F-184): B me pregunta por D y mi único camino hacia D es el propio B (o alguien por quien la búsqueda ya
+  //    pasó): contestar «yo, a 2 saltos» lo deja mandándome lo que yo solo puedo devolverle, y el archivo se queda aquí. No se contesta; a otro sí.
+  const tag = (id, nx) => { let h = 0x811c9dc5; for (const c of id + '|' + nx) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return 'h' + h.toString(36); };
+  const contesta = (from, mac, path) => { const x = M.createRelay(Object.assign({ _getDeviceState: (d) => st.get(d) }, ble)), rps = []; x.me = () => ME; x.canRelay = () => true; x._scan = () => new Promise(() => {}); x._sendRp = (id, d, hops, dev) => rps.push(dev);
+    x.neighbors = new Map([[B, MB], [C, MC]]); x.routes.set(D, { via: B, hops: 2, ts: Date.now() }); x._handleRq({ type: 'rq', id: 'q8', from, dst: D, ttl: 5, path }, mac); return rps.length; };
+  chk(contesta(B, MB, [tag('q8', B)]) === 0, 'circular: a quien es mi único camino hacia D no le contesto que llego');
+  chk(contesta(C, MC, [tag('q8', B), tag('q8', C)]) === 0, 'circular: tampoco si la búsqueda ya pasó por él');
+  chk(contesta(C, MC, [tag('q8', C)]) === 1, 'a otro que pregunta sí le contesto por ese camino');
   console.log('RPRQ ' + JSON.stringify({ prueba: 'rprq_unit', resultado: fallos.length ? 'FALLO' : 'OK', fallos }));
   process.exit(fallos.length ? 1 : 0);
 })().catch((e) => { console.log('RPRQ ' + JSON.stringify({ prueba: 'rprq_unit', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 500) })); process.exit(1); });
