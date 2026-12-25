@@ -39,6 +39,8 @@ class GwServe(
     private val vecinos: Vecinos? = null,
     /** F-150 (dueño 25-12): ¿lo que preste ahora saldría por mis datos en roaming? Entonces no presto, para que no me cobren de más. */
     private val roaming: () -> Boolean = { false },
+    /** F-184: lo gastado de los topes de archivos, uno para la app y para este puente. */
+    private val topes: GwTopes = GwTopes.suelta(),
 ) {
     interface Vecinos { /** null = nada que decirle */ fun dice(a: String, abre: Boolean): String?; fun oye(de: String, enlace: String, d: String) }
     interface Cuenta { fun falla(); fun presto(de: String); /** suma y devuelve lo que subió hoy esa persona */ fun sube(de: String, bytes: Int): Int
@@ -136,14 +138,12 @@ class GwServe(
         val subidos = LinkedHashSet<String>(); var prestoDia = -1L // F-150
         val trozos = LinkedHashMap<String, Int>() // F-178: trozos de archivo que subí y el relé aún no contestó
     }
-    private class Budget(var h0: Long, var h: Long, var day: Long, var d: Long)
 
     private val sess = LinkedHashMap<String, Sess>()            // from|sid → sesión
     private val daily = HashMap<String, Pair<Long, Int>>()     // from o enlace → (día, eventos)
-    private val bytes = HashMap<String, Budget>()
     private val wakes = HashMap<String, ArrayList<Long>>()
     private val wakeAt = HashMap<String, Long>()
-    private val totals = HashMap<String, Pair<Long, Long>>() // tope diario de todo lo que presta este teléfono: "ev", "blob", "wake"
+    private val totals = HashMap<String, Pair<Long, Long>>() // tope diario de todo lo que presta este teléfono: "ev", "wake" (los bytes: GwTopes)
     private fun totalHoy(k: String): Long = totals[k]?.takeIf { it.first == day(now()) }?.second ?: 0L
     private fun totalLeft(k: String, n: Long, max: Long): Boolean {
         val c = totalHoy(k); if (c + n > max) return false
@@ -432,16 +432,13 @@ class GwServe(
         if (s.prestoDia != dk) { s.prestoDia = dk; cuenta?.presto(s.from) }
     }
 
-    private fun gastado(from: String, mac: String): List<Budget> { val t = now(); val dk = day(t); return listOf(from, "link|$mac").map { k -> bytes.getOrPut(k) { Budget(t, 0, dk, 0) }.also { b -> if (t - b.h0 >= 3_600_000L) { b.h0 = t; b.h = 0 }; if (b.day != dk) { b.day = dk; b.d = 0 } } } }
+    private fun quien(from: String, mac: String) = listOf(from, GwTopes.enlace(if (synchronized(paso) { mac in paso }) null else dueno(mac), mac))
     /** ¿Caben n bytes en los topes por hora y por día de esa persona y ese enlace, y en el total del día? Sin gastarlos. */
     private fun hayTope(from: String, mac: String, n: Long): Boolean {
         val w = wifi(); val ph = if (w) SRV_WIFI_PER_HOUR else SRV_BLOB_PER_HOUR; val pd = if (w) SRV_WIFI_PER_DAY else SRV_BLOB_PER_DAY
-        return gastado(from, mac).none { it.h + n > ph || it.d + n > pd } && totalHoy("blob") + n <= 4L * pd
+        return topes.cabe(quien(from, mac), n, ph, pd, now())
     }
-    private fun spend(from: String, mac: String, n: Long) {
-        gastado(from, mac).forEach { it.h += n; it.d += n }; totals["blob"] = day(now()) to totalHoy("blob") + n
-        while (bytes.size > 400) bytes.remove(bytes.keys.first())
-    }
+    private fun spend(from: String, mac: String, n: Long) = topes.gasta(quien(from, mac), n, now())
 
     private fun wakeTok(mac: String, from: String, tok: String, t: Long) {
         if (tok.length < 20 || tok.length > 4096 || canShare() != "ok") return
