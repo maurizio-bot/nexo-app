@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- El icono de Nexbeat vuelve a ser el de siempre, sin el gorro de Navidad.
+</es-419>
+<it-IT>
+- L’icona di Nexbeat torna quella di sempre, senza il cappello di Natale.
+</it-IT>
+<en-US>
+- The Nexbeat icon is back to its usual look, without the Christmas hat.
+</en-US>
+<pt-BR>
+- O ícone do Nexbeat volta a ser o de sempre, sem o gorro de Natal.
+</pt-BR>
+<fr-FR>
+- L’icône de Nexbeat redevient celle de toujours, sans le bonnet de Noël.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3852 (T-REOF y F-165 paso 1; 25-12-2026)
+
+<es-419>
 - Fotos, audios y archivos por internet: si uno se perdía por el camino y se volvía a subir, a veces no llegaba hasta mucho después. Ahora llega en ese intento.
 </es-419>
 <it-IT>
@@ -28,9 +49,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Photos, audios et fichiers par Internet : si l’un se perdait en route et était renvoyé, il n’arrivait parfois que bien plus tard. Il arrive maintenant dès cet essai.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3850 (F-173, F-175, F-170 y F-177; 25-12-2026)
 
