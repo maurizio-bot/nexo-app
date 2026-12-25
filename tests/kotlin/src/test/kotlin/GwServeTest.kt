@@ -410,4 +410,18 @@ class GwServeTest {
         r.helpers.add(A) // me ayudó: sin ese tope
         r.gw.handle("dd04", ig("f") { it.put("s", "ca9876543210").put("d", gordo(92)) }); assertEquals(1, r.socks.last().up.size)
     }
+
+    @Test fun conUnContactoSeDicenCifradoComoVaSuCompania() {
+        val dichos = mutableListOf<String>(); val f = Fake(); var clock = 0L
+        val gw = GwServe({ T }, { listOf(R) }, { false }, f, now = { clock }, vecinos = object : GwServe.Vecinos {
+            override fun dice(a: String, abre: Boolean) = "sello-$a-$abre"
+            override fun oye(de: String, enlace: String, d: String) { dichos.add("$de|$enlace|$d") }
+        })
+        val r = { f.sent.map { it.second }.filter { it.optString("op") == "r" } }
+        gw.handle("s24", ig("q")); assertEquals("sello-$A-true", r().single().optString("d"))
+        clock += 60_000; gw.handle("s24", ig("q")); assertEquals(1, r().size, "no en cada pregunta"); clock += 600_000; gw.handle("s24", ig("q")); assertEquals(2, r().size)
+        assertTrue(gw.handle("s24", ig("r") { it.put("d", "abc") })); assertEquals(listOf("$A|s24|abc"), dichos)
+        gw.handle("ee05", ig("q", "nxotrootr0") { it.put("pa", 1) }); assertEquals(2, r().size, "a un desconocido, nada")
+        gw.handle("ee05", ig("r", "nxotrootr0") { it.put("d", "abc").put("pa", 1) }); assertEquals(1, dichos.size)
+    }
 }

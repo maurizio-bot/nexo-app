@@ -52,9 +52,23 @@ class GwCulpaTest {
     }
 
     @Test fun bloquearleElInternetANexbeatEsComoApagarlo() {
-        si(base.copy(bloqueado = true), "ahorro de datos, cortafuegos o datos en segundo plano: el teléfono tiene internet y Nexbeat no")
-        no(base.copy(bloqueado = true, dormido = true), "Android la durmió: no es cosa suya")
-        no(base.copy(bloqueado = true, bateria = false), "ahorro de batería: excusa si hoy no pidió")
-        si(base.copy(bloqueado = true, senal = false), "con Wi-Fi que funciona, la señal no viene al caso")
+        si(base.copy(cortado = true), "Android dice que la persona le cortó los datos: ahorro de datos o segundo plano restringido")
+        no(base.copy(cortado = true, dormido = true), "Android la durmió: no es cosa suya")
+        no(base.copy(cortado = true, bateria = false), "ahorro de batería: excusa si hoy no pidió")
+        si(base.copy(cortado = true, senal = false), "con Wi-Fi que funciona, la señal no viene al caso")
+    }
+
+    @Test fun conRedQueFuncionaYNingunReleAbreNoSeAcusaSinMas() {
+        val e = base.copy(validada = true)
+        no(e, "relés caídos para todos")
+        no(e.copy(datos = false), "un Wi-Fi que funciona donde no pasan los relés: no se los cortó él")
+        no(e.copy(diasSinRele = 30, wifiAbre = false), "tapados en su país: ni por Wi-Fi ni por datos")
+        no(e.copy(diasSinRele = 7, wifiAbre = true), "cortafuegos solo en los datos, día 7")
+        si(e.copy(diasSinRele = 8, wifiAbre = true), "día 8 y por Wi-Fi sí abren")
+        si(e.copy(vecinos = v(yo to true, yo to true)), "a dos de su compañía sí les abren por datos")
+        no(e.copy(vecinos = v(yo to true)), "uno solo no basta")
+        no(e.copy(diasSinRele = 8, wifiAbre = true, vecinos = v(yo to false, yo to false)), "a dos de su compañía tampoco: caída")
+        no(e.copy(dormido = true, vecinos = v(yo to true, yo to true)), "dormida por Android")
+        no(e.copy(diasSinDatos = 30), "la red funciona: el historial de los datos no viene al caso")
     }
 }

@@ -127,4 +127,15 @@ class GwRecipTest {
         val d = Disco(); var hoy = 100; val a = caja(d) { hoy }
         assertFalse(a.usoHoy()); a.pidio(); assertTrue(a.usoHoy()); hoy = 101; assertFalse(a.usoHoy())
     }
+
+    /** Red que funciona y ningún relé abre por datos: se cuenta desde la primera vez que se vio así, y se borra al abrir uno por datos. */
+    @Test fun cuantosDiasLlevaSinAbrirUnRelePorDatos() {
+        var v = ""; var hoy = 20000
+        fun c() = GwRecipCaja({ "" }, { }, { hoy }, leeRele = { v }, guardaRele = { v = it })
+        assertEquals(0 to false, c().sinRele()); hoy += 3; c().rele(false)
+        hoy += 5; assertEquals(8 to true, c().sinRele(), "por Wi-Fi sí abrió en ese tiempo")
+        c().rele(true); assertEquals(0 to false, c().sinRele(), "abrió por datos: vuelve a empezar")
+        hoy += 9; assertEquals(9 to false, c().sinRele(), "lo de Wi-Fi era de antes")
+        hoy -= 100; assertEquals(0 to false, c().sinRele(), "la fecha se movió hacia atrás")
+    }
 }
