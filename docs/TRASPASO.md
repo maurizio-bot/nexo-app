@@ -6,8 +6,7 @@
 - F-170: el resultado de su --cambio lo tiene S-25dic-at (session_011rdCWW7w65buFmuNDt3ofM; preguntado, sin respuesta). Segunda lectura en frío: ver su fila; si no consta, falta
 - Después: --cambio de la junta (lo verde no se repite, solo lo rojo), rev/* si la del látigo no está roja, y avisar a coordinación. D-13 lleva visto del dueño: lo pide coordinación, capturas ya enviadas (nexo-private capturas/D-13_capturas_25-12.png)
 - F-110: diseño y boceto en nexo-private docs/F-110_DISENO_25-12.md; espera al dueño, no programar
-- B es F75-25dic, session_011rdCWUG6exmkBnbRejmDo2
-- Todo tope o límite que se note y el dueño no haya pedido se le dice antes de publicar
+- B es F75-25dic, session_011rdCWUG6exmkBnbRejmDo2. Todo tope o límite que se note y el dueño no haya pedido se le dice antes de publicar
 - NO tocar sin orden: F-159, F-10, SEG-M1, encender la rotación de SEG-Q, SEG-A etapa 2, D-6, D-11, D-16, D-20, F-39, F-106, el vigilante de paros. F-96 y F-103 esperan al dueño; F-38, F-107 y F-126, teléfonos o datos
 - MÁQUINA: git fetch --unshallow origin NEXOCHAT; npm ci en raíz y tests/sim, enlaces en los demás worktrees; ANTES de zona.js, kotlin.daemon.jvmargs=-Xmx2500m en /root/.gradle/gradle.properties. zona.js y gradle, nunca a la vez. Letra del CI: FONTCONFIG_FILE con un fonts.conf que rechace la familia Inter. Capturas: Playwright con un plugin de mentira propio (las piezas de tests/sim solo corren con zona.js)
 ## F = B y C en TANDAS (F75-25dic releva a F74-25dic, 25-12 04:15 UTC)
