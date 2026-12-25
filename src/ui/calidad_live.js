@@ -743,6 +743,12 @@ CalidadLive.prototype._vigilarCamino = function(now) {
           console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': se rehízo al ponerse al día tras volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
           return;
         }
+        // F-180 (S23 25-12 08:20): se quedaron sin responder TODOS mis relés y volvieron en 0,5 s. Se cortó lo mío, no el camino con el otro
+        var dn = (ble.net && ble.net._downAt) || 0;
+        if (seq[0] === 'net' && seq[seq.length - 1] === 'net' && ult - at < 15000 && dn >= at - 10000 && dn <= ult) {
+          console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': se cortaron todos mis relés y volvieron (no es un cambio de camino)'); // i18n-ok: registro
+          return;
+        }
         // 12-12 (diag. automático 3302 17:58, c95d «ble→ninguno→ble ×3»): la cámara de NEXO pausa el Bluetooth a propósito y al cerrarla
         // lo rehace. Ida y vuelta al MISMO camino dentro de [pausa − 2 s, reanudar + 15 s] (o con la cámara aún abierta): no es un cambio.
         var cpA = ble._camPauseAt || 0, cpR = ble._camResumeAt || 0;

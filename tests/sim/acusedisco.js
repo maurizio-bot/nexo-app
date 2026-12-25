@@ -9,6 +9,7 @@
 //  otro      el adjunto de un archivo no se puede escribir nunca: los textos que llegan después sí tienen su ✓✓
 //  sinadjunto  el mensaje se guardó, su archivo no, y la app muere: al volver no hay ✓✓ hasta que el archivo está
 //  sinadjuntored  lo mismo, pero llegó por internet (aquí ya con ✓) y luego se encuentran por Bluetooth: comparar el chat no da el ✓✓ sin el archivo
+//              F-183: se reencuentran a los pocos segundos de haberse comparado, y aun así vuelve a llegar
 //  borrado   guardado, el ✓✓ se pierde, lo borro «para mí» y la app se reinicia: al volver a llegar se confirma y NO reaparece
 // Uso: node acusedisco.js <dir_build> <caso>
 'use strict';
@@ -62,7 +63,7 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   await openChatWith(A, 'B'); sendText(A, 'hola');
   r.contactos_s = await wait(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'hola') && (await A.win.vaultLoadMessages(idB)).some((m) => m.content === 'hola' && /delivered|read/.test(m.status)), 40);
   const reabrir = async (antes) => { nB.vida = (nB.vida || 0) + 1; B.win.close(); nB.destroyActivity(); await sleep(500); if (antes) antes(); nB.load(); B = await boot('B', nB); };
-  if (porRed) { radio.block(nA, nB); r.en_linea_s = await wait(() => A.win.bleInterface.net.canReach(idB) && B.win.bleInterface.net.canReach(idA) && A.win.bleInterface.linkOf(idB) === 'net', 60); }
+  if (porRed) { radio.block(nA, nB); r.en_linea_s = await wait(() => A.win.bleInterface.net.canReach(idB) && B.win.bleInterface.net.canReach(idA) && A.win.bleInterface.linkOf(idB) === 'internet', 60); }
   // el mensaje de A y su rastro: por su id
   const foto = (n) => { const b = Buffer.alloc(n); let x = 7; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; b[i] = x & 255; } b[0] = 0xff; b[1] = 0xd8; return b.toString('base64'); };
   const antes = new Set((await A.win.vaultLoadMessages(idB)).map((m) => m.msgId)), conFoto = ['archivo', 'adjunto', 'puntero', 'otro', 'sinadjunto', 'sinadjuntored'].includes(caso);

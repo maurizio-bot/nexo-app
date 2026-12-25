@@ -82,18 +82,22 @@ export const syncApertura = {
   // pregunto yo también, una vez: es lo que le da el ✓✓ a un texto que ya tiene, o le vuelve a ofrecer una foto cuyo archivo perdió (F-80)
   apSinAcuse(deviceId, nexoId, items) {
     var nx = _nid(nexoId), now = Date.now(), e = this._apEstado().por[nx], d = this._apAcu || (this._apAcu = {});
-    if ((e && Math.abs(now - e.at) < 60000) || (d[nx] && Math.abs(now - d[nx]) < ACUSE_MS)) return false;
+    if (d[nx] && Math.abs(now - d[nx]) < ACUSE_MS) return false;
+    // F-183: si acabo de comparar, quizá aún llegue su ✓✓: se mira al cumplirse el minuto. Antes se descartaba, y si su app se había muerto en medio
+    // la foto no volvía a pedirse hasta otra apertura
+    var hace = e ? Math.abs(now - e.at) : 60000;
     var self = this, falta = function(m) { return m && m._own === true && m.status === 'sent' && !m.hidden && !m.deleted && !vencido(m, Date.now()); };
     var mios = (items || []).filter(function(x) { return x && falta(x.m); });
     if (!mios.length) return false;
     d[nx] = now;
     // lo recién salido puede tener su ✓✓ en camino: se espera a que cumpla 10 s y solo se pregunta si para entonces algo sigue igual
-    var joven = Math.max.apply(null, mios.map(function(x) { return Math.min(10000, Math.max(0, 10000 - (now - x.ts))); })), ids = {};
+    var joven = Math.max.apply(null, mios.map(function(x) { return Math.min(10000, Math.max(0, 10000 - (now - x.ts))); }).concat(Math.max(0, 60000 - hace))), ids = {};
     mios.forEach(function(x) { ids[x.id] = 1; });
     setTimeout(function() {
       Promise.resolve(window.vaultLoadMessages(nx)).then(function(l) {
         if (!(l || []).some(function(m) { return m && ids[m.msgId || m.messageId] && falta(m); })) { delete d[nx]; return; }
-        self._apPide(nx); self._syncLater(deviceId, nx, 0);
+        var b = self.ble, dev = (b && typeof b._resolveDeviceIdForNexoId === 'function' && b._resolveDeviceIdForNexoId(nx)) || deviceId; // en un minuto pudo cambiar de enlace
+        self._apPide(nx); self._syncLater(dev, nx, 0);
       }).catch(function() { delete d[nx]; });
     }, joven + 500);
     return true;
