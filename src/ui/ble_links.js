@@ -653,7 +653,8 @@ export const BLE_LINK_METHODS = {
   _wakeSleepingPeer(nexoId, why) {
     var nx = _normId(nexoId);
     var via = this.linkOf(nx);
-    if (via === 'wifi') return via; // Wi-Fi comprobado: su app contestó, está despierta
+    // Wi-Fi comprobado: su app contestó, está despierta; salvo que lo avale solo su teléfono o su app haya callado (F-169)
+    if (via === 'wifi' && !(why && this.lan && typeof this.lan.sinApp === 'function' && this.lan.sinApp(nx))) return via;
     if (!why && (via === 'bluetooth' || via === 'internet')) return via; // ya hay enlace vivo: nada que despertar
     var woke = !!(this.net && typeof this.net.wakeFor === 'function' && this.net.wakeFor(nx, why));
     if (woke) this._wakingPeer = { nx: nx, t: Date.now() };
