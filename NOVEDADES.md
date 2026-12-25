@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Con Bluetooth y Wi-Fi a la vez, un mensaje que ya llegó no se vuelve a mandar por Bluetooth: gasta menos batería.
+- Un texto largo para alguien que se fue ya no gasta datos preguntando a cada rato. Llega cuando vuelve.
+</es-419>
+<it-IT>
+- Con Bluetooth e Wi-Fi insieme, un messaggio già arrivato non viene più rimandato via Bluetooth: meno batteria.
+- Un testo lungo per chi si è disconnesso non consuma più dati controllando di continuo. Arriva quando torna.
+</it-IT>
+<en-US>
+- With Bluetooth and Wi-Fi on together, a message that already arrived is no longer sent again over Bluetooth: less battery use.
+- A long text to someone who left no longer uses data by checking again and again. It arrives when they’re back.
+</en-US>
+<pt-BR>
+- Com Bluetooth e Wi-Fi ao mesmo tempo, uma mensagem que já chegou não é mais reenviada por Bluetooth: gasta menos bateria.
+- Um texto longo para quem saiu não gasta mais dados verificando toda hora. Ele chega quando a pessoa volta.
+</pt-BR>
+<fr-FR>
+- Avec le Bluetooth et le Wi-Fi en même temps, un message déjà arrivé n’est plus renvoyé en Bluetooth : moins de batterie.
+- Un long texte pour une personne partie n’utilise plus de données à vérifier sans cesse. Il arrive à son retour.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3841 (D-17; 25-12-2026)
+
+<es-419>
 - Cerca de ti: la lista de chats dice cuánta gente con Nexbeat tienes cerca. Al tocarlo se abre la misma pantalla del «+».
 - El botón «+» ya no lleva número.
 </es-419>
@@ -33,9 +59,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Près de vous : la liste des discussions indique combien de personnes avec Nexbeat sont proches. Touchez pour ouvrir le même écran que « + ».
 - Le bouton « + » n’affiche plus de nombre.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK por numerar (junta-tope, rev/a6ef06e: D-13 y F-171; 25-12-2026)
 
