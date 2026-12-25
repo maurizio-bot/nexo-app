@@ -609,7 +609,7 @@ html.nx-callbar.nx-cctop { --nx-arriba: calc(var(--nx-cb-h, 52px) + var(--nx-cct
 .nx-pulse { position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgba(0, 200, 255, .45); pointer-events: none; animation: nxPulse 320ms cubic-bezier(.2, 0, 0, 1) forwards; }
 @keyframes nxPulse { from { transform: scale(1); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
 /* Área de toque invisible (hit slop): press.js calcula cuánto crece cada lado SIN pisar a los vecinos */
-.nx-hit::before { content: ''; position: absolute; top: calc(-1 * var(--hs-t, 0px)); right: calc(-1 * var(--hs-r, 0px)); bottom: calc(-1 * var(--hs-b, 0px)); left: calc(-1 * var(--hs-l, 0px)); }
+.nx-hit::before { content: ''; position: absolute; top: calc(-1 * var(--hs-t, 0px) - var(--hb-t, 0px)); right: calc(-1 * var(--hs-r, 0px) - var(--hb-r, 0px)); bottom: calc(-1 * var(--hs-b, 0px) - var(--hb-b, 0px)); left: calc(-1 * var(--hs-l, 0px) - var(--hb-l, 0px)); }
 @media (prefers-reduced-motion: reduce) {
   .nx-ripple, .nx-ripple.on { transition: opacity 80ms ease; clip-path: none; }
   .nx-pulse { display: none; }

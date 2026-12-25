@@ -149,6 +149,16 @@ export function markPressables(doc) {
   Array.prototype.forEach.call(d.querySelectorAll(PRESS_SELECTOR), function(el) { if (!el.classList.contains('nx-pressable')) { el.classList.add('nx-pressable'); n++; } });
   return n;
 }
+// Escribe lo que crece cada lado. La capa que recibe el toque se coloca desde DENTRO del borde del botón: el grosor del borde se suma aparte
+// (--hb-*); sin él, uno de 40 px con borde de 1 se quedaba en 42 (25-12).
+function _ponArea(w, el, s) {
+  var cs = w.getComputedStyle(el);
+  [['t', 'Top'], ['r', 'Right'], ['b', 'Bottom'], ['l', 'Left']].forEach(function(k) {
+    var g = parseFloat(cs['border' + k[1] + 'Width']) || 0;
+    el.style.setProperty('--hs-' + k[0], s[k[0]] + 'px');
+    if (g > 0) el.style.setProperty('--hb-' + k[0], g + 'px'); else el.style.removeProperty('--hb-' + k[0]);
+  });
+}
 // Aplica las áreas de toque con la geometría REAL (vecinos = todo lo interactivo cercano; contenedor = offsetParent ∩ ventana).
 export function applyHitAreas(doc) {
   var d = doc || document, w = d.defaultView || window;
@@ -168,8 +178,7 @@ export function applyHitAreas(doc) {
       var s = _hitSlop(me, bounds, neigh, t.size);
       _positioned(w, el);
       el.classList.add('nx-hit');
-      el.style.setProperty('--hs-t', s.t + 'px'); el.style.setProperty('--hs-r', s.r + 'px');
-      el.style.setProperty('--hs-b', s.b + 'px'); el.style.setProperty('--hs-l', s.l + 'px');
+      _ponArea(w, el, s);
       n++;
     });
   });
@@ -201,7 +210,7 @@ export function applyHitAreas(doc) {
   });
   cambios.forEach(function(c) { // primero se mide todo y luego se escribe: un solo cálculo de la pantalla
     var el = c[0], s = c[1]; _positioned(w, el); el.classList.add('nx-hit');
-    ['t', 'r', 'b', 'l'].forEach(function(k) { el.style.setProperty('--hs-' + k, s[k] + 'px'); });
+    _ponArea(w, el, s);
     n++;
   });
   return n;
