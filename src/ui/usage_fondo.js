@@ -13,10 +13,10 @@ export function fondoResta(p, c) {
   Object.keys(c.k).forEach(function(n) { var a = p.k[n] || [0, 0], b = c.k[n]; r.k[n] = [_d(a[0], b[0]), _d(a[1], b[1])]; });
   return r;
 }
-/** Suma un rato (y sus bytes) a lo del día */
-export function fondoSuma(f, r, bytes) {
+/** Suma un rato (sus bytes, y de ellos los de bajar la app) a lo del día */
+export function fondoSuma(f, r, bytes, act) {
   f = f || { ms: 0, cpu: 0, desp: 0, nb: 0, k: {} };
-  f.ms += r.ms; f.cpu += r.cpu; f.desp += r.desp; f.nb += bytes || 0;
+  f.ms += r.ms; f.cpu += r.cpu; f.desp += r.desp; f.nb += bytes || 0; if (act > 0) f.act = (f.act || 0) + act;
   Object.keys(r.k).forEach(function(n) { var a = f.k[n] || (f.k[n] = [0, 0]); a[0] += r.k[n][0]; a[1] += r.k[n][1]; });
   return f;
 }
@@ -28,5 +28,5 @@ export function fondoLinea(f, mb) {
   var cs = Object.keys(k).filter(function(n) { return NOM[n] && k[n][1] > 0; }).sort(function(a, b) { return k[b][0] - k[a][0]; });
   return 'Nexbeat en segundo plano (' + _t(f.ms) + ' sin cargar): procesador ' + _t(f.cpu) + ' (sin la parte web) · teléfono despierto ' + Math.round(100 * f.desp / f.ms) + ' % · pantalla encendida ' + _t(tn('pantalla')) + // i18n-ok: texto para el desarrollador
     ' · Wi-Fi despierta ' + _t(tn('wifi')) + ' · escaneo normal ' + _t(tn('esc_normal')) + ' · escaneo rápido ' + _t(tn('esc_rapido')) + // i18n-ok: texto para el desarrollador
-    ' · candados ' + _t(tn('candados')) + (cs.length ? ' (' + cs.map(function(n) { return NOM[n] + ' ' + _t(k[n][0]) + ', ' + k[n][1] + ' veces'; }).join('; ') + ')' : '') + (f.nb > 0 ? ' · datos ' + mb(f.nb) : ''); // i18n-ok: texto para el desarrollador
+    ' · candados ' + _t(tn('candados')) + (cs.length ? ' (' + cs.map(function(n) { return NOM[n] + ' ' + _t(k[n][0]) + ', ' + k[n][1] + ' veces'; }).join('; ') + ')' : '') + (f.nb > 0 ? ' · datos ' + mb(f.nb) + (f.act > 0 ? ' (' + mb(Math.min(f.act, f.nb)) + ' de actualizaciones de la app)' : '') : ''); // i18n-ok: texto para el desarrollador
 }

@@ -229,14 +229,14 @@ class NetBg(
         } catch (e: Exception) { false }
         // Evento Nostr firmado (NIP-01); el id es el sha256 de [0,pubkey,created_at,kind,tags,content] como lo escribe JSON.stringify
         fun event(sk: ByteArray, kind: Int, tags: List<List<String>>, content: String, createdAt: Long = System.currentTimeMillis() / 1000): JSONObject {
-            val pub = Secp256k1.hex(Secp256k1.xOnly(sk))
+            val par = Secp256k1.Par(sk); val pub = Secp256k1.hex(par.pub)
             val tagsJson = tags.joinToString(",", "[", "]") { t -> t.joinToString(",", "[", "]") { q(it) } }
             val ser = "[0,${q(pub)},$createdAt,$kind,$tagsJson,${q(content)}]"
             val id = Secp256k1.sha256(ser.toByteArray(Charsets.UTF_8))
             val ev = JSONObject()
             ev.put("id", Secp256k1.hex(id)); ev.put("pubkey", pub); ev.put("created_at", createdAt); ev.put("kind", kind)
             ev.put("tags", JSONArray(tags.map { JSONArray(it) })); ev.put("content", content)
-            ev.put("sig", Secp256k1.hex(Secp256k1.sign(id, sk)))
+            ev.put("sig", Secp256k1.hex(Secp256k1.sign(id, par)))
             return ev
         }
     }
