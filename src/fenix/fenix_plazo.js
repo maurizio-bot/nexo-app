@@ -5,7 +5,7 @@
  *  - si el reloj del arranque no ha vuelto atrás, solo cuenta lo que avanzó, diga lo que diga BOOT_COUNT (con adb se puede cambiar);
  *  - tras reiniciar solo cuenta lo que lleva encendido: lo que estuvo apagado no se sabe, y la espera se alarga, nunca se acorta;
  *  - si el nativo no contesta, no se suma nada.
- * También suelta el hueco de quien ya dio su parte en persona (recDieron).
+ * También suelta el hueco de quien ya dio su parte en persona (recDieron) y el de quien no contesta (recCalla).
  */
 import { _nid } from './fenix_util.js';
 
@@ -30,3 +30,11 @@ export function recDieron(r, o, grupos) {
   if (o && !(r.pz && r.pz[o]) && !Object.keys(gs).some(function(g) { return gs[g].nums >= gs[g].t; })) Object.keys(pcs).forEach(function(k) { if (pcs[k].kb && !pcs[k].net && pcs[k].idOk) ya[_nid(pcs[k].by)] = 1; });
   return function(nx) { return !!ya[_nid(nx)]; };
 }
+// Quien guarda una parte contesta solo, al momento, aunque su dueño tarde en escribir el código. Quien no contesta en este rato no guarda nada (o su app
+// duerme): se le puede quitar el hueco si otro lo necesita, y se le vuelve a llamar detrás de los demás, el que más lleva esperando primero
+var REC_CALLA_MS = 12000;
+export function recCalla(r) {
+  var now = Date.now(), fq = r.fq || {};
+  return function(nx) { var a = r.asked[nx]; return a && !fq[_nid(nx)] && !fq[nx] && now - a > REC_CALLA_MS ? a : 0; };
+}
+export function recOrden(vistos, calla) { return Array.from(vistos.entries()).filter(function(e) { return calla(e[0]); }).sort(function(a, b) { return calla(a[0]) - calla(b[0]); }); }

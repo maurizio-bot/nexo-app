@@ -23,7 +23,7 @@ import { ctlIs } from '../vault/e2e_ctl.js';
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // SEG-M3
 import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _b64, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
 import { fxDirect, fxKeyCandidates, fxKbGuardian, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta, FX_RULE } from './fenix_regla.js';
-import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js'; import { pgEnPersona, PG_VIVE_MS } from './fenix_pregunta.js'; import { recDieron } from './fenix_plazo.js';
+import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js'; import { pgEnPersona, PG_VIVE_MS } from './fenix_pregunta.js'; import { recDieron, recCalla, recOrden } from './fenix_plazo.js';
 import { scanPedir, scanSoltar } from '../core/scan_usuario.js'; // s21-fx-dueños: el escaneo del usuario se comparte con «Agregar» y «Buscar a…»
 import { cuentaEscribirLlaves, cuentaContactosRecuperados } from './cuenta_datos.js'; // 06-12: una sola fuente con la copia
 
@@ -350,14 +350,14 @@ export var fenixRecMixin = {
     var relay = self.ble.relay;
     var loop = function() {
       if (!self.recovery || self.recovery.done) { self._recSoltar(self.recovery); return; }
-      var dio = recDieron(self.recovery, self._recBest(), _recGrupos); self._recBuscar(); // s21: escaneo del usuario con la app a la vista (antes siempre 'puente': 4 s cada 30 s)
+      var dio = recDieron(self.recovery, self._recBest(), _recGrupos), calla = recCalla(self.recovery); self._recBuscar(); // s21: escaneo del usuario con la app a la vista (antes siempre 'puente': 4 s cada 30 s)
       // Conectar de paso con los NEXO vistos (de 3 en 3; la relay cierra los que no se usan)
-      if (relay && relay.nearby) relay.nearby.forEach(function(n, nx) {
+      var visto = function(n, nx) {
         if (Date.now() - n.ts > 120000) return; // #41: el ya preguntado también (_askForRecovery decide si toca reenviar)
         if (self._readyDevice(nx) || (relay._isReady && relay._isReady(n.deviceId))) {
           if (self.peers.has(nx)) self._askForRecovery(nx, n.deviceId);
         } else if (!dio(nx)) relay._connect(nx, n.deviceId);
-      });
+      }, cerca = (relay && relay.nearby) || new Map(); cerca.forEach(function(n, nx) { if (!calla(nx)) visto(n, nx); });
       // Ronda 2755: los contactos ya no anuncian su NEXO ID (código rotativo): se conecta de paso con los NEXO anónimos
       // 06-12: conectar SOLO no basta: sin «quién eres» (kx) el anónimo nunca se identificaba y no se le pedía nada (la conexión
       // se cerraba «sin uso» a los 30 s). _identifyNearby conecta y, al quedar lista, pregunta (ble_privacy.js, como «Agregar»).
@@ -366,8 +366,9 @@ export var fenixRecMixin = {
         if (typeof self.ble._identifyNearby === 'function') self.ble._identifyNearby(a.deviceId, a.tok);
         else relay._connectAnon(a.deviceId);
       });
+      recOrden(cerca, calla).forEach(function(e) { visto(e[1], e[0]); });
       // Mantener abiertas las conexiones con quien ya preguntamos (le toca confirmar a una persona)
-      Object.keys(self.recovery.asked).forEach(function(nx) { if (dio(nx)) return; var t = relay && relay.transient && relay.transient.get(nx); if (t) t.lastUse = Date.now(); });
+      Object.keys(self.recovery.asked).forEach(function(nx) { if (dio(nx) || calla(nx)) return; var t = relay && relay.transient && relay.transient.get(nx); if (t) t.lastUse = Date.now(); });
       self._askNetPending(); // fase 3: los guardianes que ya conozco (lista del primero en persona), por internet
       self.recovery.timer = setTimeout(loop, 4000);
     };
