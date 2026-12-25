@@ -1,0 +1,52 @@
+/**
+ * NEXO — Textos de la app (fr), TERCERA PARTE (25-12): la segunda (fr_b.js) llegó al tope de 1000 líneas por archivo
+ * (tests/sim/tamano.js). Los textos NUEVOS van aquí; i18n.js junta las tres partes. Mismas claves y mismo orden en todos los idiomas
+ * (lo comprueba tests/sim/i18n_audit.js).
+ */
+export default {
+  // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  fxp_t: "💬 Votre question personnelle",
+  fxp_inv: "💬 Ajoutez une question personnelle : toute personne demandant votre compte par internet devra y répondre.",
+  fxp_activa: "💬 Votre question personnelle protège votre compte : elle sera posée à toute personne qui le récupère par internet.",
+  fxp_falta: "⚠️ Votre question personnelle ne protège PAS encore votre compte. Elle sera demandée quand tous vos gardiens l'auront ({a} sur {b} pour l'instant).",
+  fxp_falta_q: "Sans Nexbeat à jour : {names}.",
+  fxp_reparte: "⚠️ Votre question personnelle ne protège PAS encore votre compte : elle est en cours de distribution à vos gardiens.",
+  fxp_cambiar: "Changer ma question personnelle",
+  fxp_crear: "Créer ma question personnelle",
+  fxp_ph_q: "Votre question",
+  fxp_ph_a: "Votre réponse",
+  fxp_cuerpo: "Écrivez une question à laquelle vous seul pouvez répondre. Évitez ce qui se voit sur vos réseaux ou ce que sait votre famille.",
+  fxp_nota: "Personne ne peut voir votre réponse, pas même Nexbeat. Les majuscules et les accents ne comptent pas.",
+  fxp_guardar: "Enregistrer",
+  fxp_puesta: "💬 Question personnelle enregistrée",
+  fxp_corta: "La réponse est trop courte : 3 lettres ou plus.",
+  fxp_dentro: "La réponse ne peut pas être dans la question.",
+  fxp_mal_q: "Écrivez une question de 3 à 120 lettres.",
+  fxp_fallo: "Enregistrement impossible. Réessayez.",
+  fxp_otra: "Répondre à ma question personnelle",
+  fxp_rec: "Vos contacts qui confirment par internet en ont besoin. Si vous l'avez oubliée, ils peuvent vous confirmer en personne.",
+  fxp_no: "J'ai oublié",
+  fxp_contestar: "Répondre",
+  fxp_mientras: "En attendant, vos contacts peuvent vous confirmer en personne.",
+  fxp_mal_otra: "Ce n'est pas la bonne réponse. Vous pouvez réessayer.",
+  fxp_bloq: "Trop de tentatives : il n'est plus possible de répondre par internet. Vos contacts peuvent vous confirmer en personne.",
+  fxp_mal: "Ce n'est pas la bonne réponse. Vous pourrez réessayer à {h}.",
+  fxp_espera: "Par sécurité, patientez : vous pourrez répondre à nouveau à {h}.",
+  fxp_tarda: "Votre contact tarde à répondre. Tout reprendra automatiquement dès sa réponse ; laissez Nexbeat ouvert.",
+  fxp_nada: "Votre réponse n'a pas pu être vérifiée. Réessayez ou demandez à être confirmé en personne.",
+  fxp_g1: "Code correct. {name} doit encore répondre à sa question personnelle sur le nouveau téléphone.",
+  fxp_g2: "Vous n'avez rien d'autre à faire : si la réponse est bonne, l'envoi se fait tout seul. Si quelqu'un vous demande la réponse ou insiste, méfiez-vous.",
+  // La puerta: contestarla para cambiarla, quitarla o pasar la cuenta
+  fxp_quitar: "Supprimer ma question personnelle",
+  fxp_quitada: "💬 Question personnelle supprimée",
+  fxp_ph_act: "Votre réponse actuelle",
+  fxp_pu_bloq: "Trop de tentatives sur ce téléphone.",
+  fxp_pu_roto: "Impossible de vérifier si vous avez une question personnelle. Fermez puis rouvrez Nexbeat et réessayez.",
+  fxp_pu_persona: "Si vous l'avez oubliée, un contact qui garde votre sauvegarde peut vous confirmer en personne.",
+  fxp_np: "Rien n'a été transféré",
+  fxp_np1: "Votre compte est toujours sur ce téléphone, complet.",
+  fxp_np2: "Pour l'emporter sur le nouveau sans la question, récupérez-le sur le nouveau téléphone avec vos contacts, en personne.",
+  fxp_prim: "Répondez d'abord à celle que vous avez maintenant.",
+  fxp_tomar: "Ainsi, le code PIN ne suffit pas à qui prendrait votre téléphone déverrouillé.",
+  fxp_seguir: "Continuer",
+};

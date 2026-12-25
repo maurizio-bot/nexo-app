@@ -114,14 +114,14 @@ function _slideEl(pg, it, j) {
   col.appendChild(who); col.appendChild(meta); row.appendChild(av); row.appendChild(col); info.appendChild(row);
   if (mine) {
     // mis estados: cuántos me gusta y comentarios; tocarlo abre «Mis estados» (quién, los comentarios y quitar uno)
-    var ms = document.createElement('div'); ms.className = 'nx-est-mystats'; _mineStats(ms, it.sid);
+    var ms = document.createElement('div'); ms.className = 'nx-est-mystats'; ms.setAttribute('role', 'button'); _mineStats(ms, it.sid);
     ms.addEventListener('click', function(e) { e.stopPropagation(); _above(openMyStatuses); });
     info.appendChild(ms);
   } else {
     // 2999: tocar el nombre (o su círculo) abre el chat con él
     who.title = t('est_open_chat', 'Abrir el chat');
     var chat = function(e) { e.stopPropagation(); var bi = window.bleInterface; try { if (bi && typeof bi.openChat === 'function') bi.openChat(pg.nx).catch(function() {}); } catch (err) {} };
-    who.addEventListener('click', chat); av.addEventListener('click', chat);
+    who.addEventListener('click', chat); av.addEventListener('click', chat); [who, av].forEach(function(x) { x.setAttribute('role', 'button'); });
     // comentario: le llega SOLO al dueño del estado; se manda con la tecla de enviar del teclado (sin botón)
     var f = document.createElement('form'); f.className = 'nx-est-cform'; f.setAttribute('action', '#');
     var cin = document.createElement('input'); cin.className = 'nx-est-cin'; cin.type = 'text'; cin.maxLength = 280; cin.autocomplete = 'off';
@@ -194,6 +194,7 @@ function _bigNext() {
       if (m) { job.ph.remove(); _mk(job.sl, m); }
       else {
         job.ph.textContent = t('est_media_fail2', 'No se pudo bajar todavía. Toca para reintentar.');
+        job.ph._deNx = d.pg.nx; // F-151: si luego llega (o su puntero), se reintenta sin tocar
         job.ph.style.pointerEvents = 'auto'; job.ph.style.cursor = 'pointer';
         job.ph.onclick = function(e) { if (e) e.stopPropagation(); job.ph.remove(); d.loaded = false; _load(job.sl); };
       }
@@ -203,6 +204,10 @@ function _bigNext() {
   var onStep = function(x) { if (!x) return; job.ph._via = x.via; if (x.via === 'relay' && x.total) job.ph._pct = Math.min(99, Math.round(100 * x.done / x.total)); job.ph._paint(); };
   statusMedia(d.pg.nx, d.it, onStep).then(done, function() { done(null); });
 }
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:estado', function(e) {
+  var nx = e && e.detail && e.detail.nx;
+  if (nx && _feed) Array.prototype.forEach.call(_feed.querySelectorAll('.nx-est-loading'), function(ph) { if (ph._deNx === nx && ph.onclick) ph.onclick(); });
+});
 function _mk(sl, data) {
   var d = sl._nx, el;
   if (d.k === 'img') { el = document.createElement('img'); el.alt = ''; el.decoding = 'async'; el.className = 'nx-est-media'; el.src = data; sl.insertBefore(el, sl.firstChild); _tagIfActive(sl); return; }

@@ -1,9 +1,9 @@
 // F-22 (auditoría 22-12): «eliminar para todos», editar y reaccionar viajan como mensajes OCULTOS (sin burbuja). Desde F-11c lo pendiente
 // de más de 3 días deja de reenviarse solo y queda con la ✕ «No entregado» en su burbuja; un oculto no tiene burbuja: dejaba de salir SIN
-// aviso (quien borró creía que se borró y el otro lo conservaba). Una acción oculta pendiente NO caduca a las 24 h: sale sola al volver el camino.
+// aviso (quien borró creía que se borró y el otro lo conservaba). Una acción oculta pendiente NO caduca a las 24 h, sino a los 3 días: antes, sale sola al volver el camino.
 // Camino real (el de noentregado.js): A y B se conocen en persona, se corta el Bluetooth y hablan por internet (relés Nostr locales).
-// B recibe M1, M2 y M3. A se queda SIN RED y, con su reloj 73 h atrás solo al hacerlo (como si llevaran 73 h en cola), elimina M1 para
-// todos, edita M2, reacciona a M3 y escribe VIEJO (mensaje normal); luego escribe NUEVO (ahora). A cierra y reabre la app sin red y vuelve la red.
+// B recibe M1, M2 y M3. A se queda SIN RED y, con su reloj 60 h atrás solo al hacerlo (como si llevaran 60 h en cola), elimina M1 para
+// todos, edita M2, reacciona a M3 y escribe VIEJO (mensaje normal, 73 h); luego escribe NUEVO (ahora). A cierra y reabre la app sin red y vuelve la red.
 //  O1  B acaba con M1 eliminado;   O2  B acaba con M2 editado;   O3  B acaba con la reacción de A en M3   (sin que A toque nada)
 //  C1  NUEVO llega solo;   C2  VIEJO (mensaje normal de > 3 días) sigue SIN salir solo (F-11c no cambia)
 // Uso: node ocultos24h.js <dir_build>
@@ -69,7 +69,8 @@ const PTAG = (p) => 'p=' + p.name + '_';
 let relays = [];
 function offline(p) { p.noNet = true; p.native.setNetwork('none'); relays.forEach((x) => x.muteTag(PTAG(p))); }
 function online(p) { p.noNet = false; relays.forEach((x) => x.wakeTag(PTAG(p))); p.native.setNetwork('cell'); }
-const HORAS73 = 73 * 3600 * 1000; // F-80b: el plazo de un texto es de 3 días
+const HORAS60 = 60 * 3600 * 1000, HORAS73 = 73 * 3600 * 1000; // lo oculto también tiene 3 días (dueño 25-12): a las 60 h sale; a los 4 días no (ocultosespera.js P7)
+// // F-80b: el plazo de un texto es de 3 días
 
 (async () => {
   const r1 = new NostrRelay(), r2 = new NostrRelay();
@@ -111,7 +112,7 @@ const HORAS73 = 73 * 3600 * 1000; // F-80b: el plazo de un texto es de 3 días
   const ocultas = async () => (await vA()).filter((m) => m._own && m.hidden === true && /"type":"nexo_act"/.test(String(m.content)));
   const hay = async (act, id) => (await ocultas()).some((m) => m.content.indexOf('"act":"' + act + '"') >= 0 && m.content.indexOf('"id":"' + id + '"') >= 0);
   const realNow = A.win.Date.now;
-  A.win.Date.now = function () { return realNow.call(A.win.Date) - HORAS73; };
+  let atras = HORAS60; A.win.Date.now = function () { return realNow.call(A.win.Date) - atras; };
   try {
     click(A.win, await menu(id1, '.mm-del-all'));
     r.A_guarda_borrado_s = await waitFor(() => hay('del', id1), 8000);
@@ -120,7 +121,7 @@ const HORAS73 = 73 * 3600 * 1000; // F-80b: el plazo de un texto es de 3 días
     r.A_guarda_edicion_s = await waitFor(() => hay('edit', id2), 8000);
     click(A.win, await menu(id3, '.mm-react'));
     r.A_guarda_reaccion_s = await waitFor(() => hay('react', id3), 8000);
-    sendText(A, VIEJO);
+    atras = HORAS73; sendText(A, VIEJO);
     await waitFor(async () => (await vA()).some((m) => m._own && m.content === VIEJO), 8000);
   } finally { A.win.Date.now = realNow; }
   r.A_acciones_guardadas = r.A_guarda_borrado_s !== null && r.A_guarda_edicion_s !== null && r.A_guarda_reaccion_s !== null;

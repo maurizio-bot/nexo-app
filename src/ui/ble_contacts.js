@@ -2,8 +2,9 @@
  * NEXO — Contactos y no leídos (métodos de BLEInterface sacados de ble_interface.js en la ronda 2752, sin cambios):
  * contadores de no leídos, último mensaje de cada chat, contactos compartidos, quitar y consultar contactos.
  */
+import { borraLoSuyo, noteRemoved } from './eliminados.js'; import { avisaFuera } from './sin_mi.js'; import { isBlocked } from './bloqueo.js'; import { olvidaTope } from './tope_chat.js'; import { vaultUneMensajes } from '../vault/vault_quita.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
-import { t } from './i18n.js';
+import { t } from './i18n.js'; import { esNotas, notasAnota } from './notas.js';
 import { colaDeBorrado, cortaEnvio } from './ble_borrado.js';
 
 
@@ -60,6 +61,7 @@ export const BLE_CONTACT_METHODS = {
     if (!nx) return;
     var now = Date.now(), t0 = Math.min(ts || now, now), self = this;
     if (this.groups && this.groups.isGroup(nx)) { this.groups.noteMessage(nx, preview ? 'Tú: ' + preview : '', t0); this.renderContactsList(); return; } // propios en un grupo
+    if (esNotas(nx)) { notasAnota(preview, t0); return; } // D-2
     if (!msgId) { this._noteContactAt(nx, preview, t0); return; }
     _vaultLoadMessages(nx).then(function(list) {
       var m = (list || []).find(function(x) { return (x.msgId || x.messageId) === msgId; });
@@ -90,7 +92,8 @@ export const BLE_CONTACT_METHODS = {
     var self = this;
     var res = { added: [], existing: [] }, keyFilled = false, bundles = [], addedIds = [];
     var me = _normId(self.localNexoId);
-    var contacts = _getBLEContacts();
+    var contacts = _getBLEContacts(), por = _normId(sharedBy); // por: quién manda la tarjeta (null = no viene de otra persona)
+    var gs = por && self.groups && typeof self.groups.tarjetaVale === 'function' ? self.groups : null; // group_tarjetas.js
     (Array.isArray(list) ? list.slice(0, 500) : []).forEach(function(c) { // 2805: tope anti-DoS (lista enorme de un contacto)
       var id = String((c && c.nexoId) || '').trim();
       if (!/^NX[0-9A-Z]{8}$/i.test(id)) return;
@@ -98,6 +101,16 @@ export const BLE_CONTACT_METHODS = {
       if (nx === me) return;
       var name = _cut(String((c && c.name) || '').replace(/[<>]/g, '').trim(), 40) || id.toUpperCase();
       var cur = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+      // Miembro de un grupo mío que no es contacto: su clave ya la tiene el grupo; por una tarjeta del grupo ni cambia ni vuelve a la libreta
+      var mb = gs && !cur ? self.miembroDe(nx) : null;
+      if (mb) {
+        if (opts && opts.quiet) return;
+        if (c.publicKey && c.publicKey !== mb.publicKey) c = { nexoId: id, name: c.name, publicKey: mb.publicKey, nt: mb.nt, ss: mb.ss };
+      } else if (gs && c.publicKey && !(cur && cur.publicKey) && !gs.tarjetaVale(nx, c.publicKey, por)) {
+        console.warn('[BLEInterface] ' + nx + ': la clave de esa tarjeta no es con la que firma en el grupo: no se toma'); // i18n-ok: registro
+        if (!cur && opts && opts.quiet) return; // (sin fila en la libreta: su clave se le sigue pidiendo al grupo, group_claves.js)
+        c = { nexoId: id, name: c.name };
+      }
       if (cur) {
         // H3 (07-11): una clave que llega «de oídas» (tarjeta compartida o cartas de un grupo, sharedBy≠null) entra SIN
         // VERIFICAR: se usa igual (no rompe «compartir contacto»), pero queda marcada pkHearsay para avisar en el banner y
@@ -170,8 +183,9 @@ export const BLE_CONTACT_METHODS = {
     try {
       try { if (typeof window.vaultNoteRemoveWhy === 'function') window.vaultNoteRemoveWhy(why || 'el usuario lo borró'); } catch (e0) {}
       // F-84: si seguimos en un grupo, su clave pasa al grupo (reinstalado y unido a su ID nuevo: no, ese ya no existe)
-      var gsK = this.groups, sigue = false;
+      var gsK = this.groups, sigue = false, fuera = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(deviceUUID); });
       try { if (gsK && typeof gsK.conservaClave === 'function' && !(o && o.unido)) sigue = gsK.conservaClave(_getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(deviceUUID); })); } catch (eK) {}
+      var devF = null; try { devF = this._resolveDeviceIdForNexoId(_normId(deviceUUID)); } catch (eD) {}
       _removeBLEContact(deviceUUID);
       // S7b · P-22: borrar un contacto purga su papel en Fénix (su trozo si yo lo guardaba; si era mi guardián, la llave rota ya)
       try { if (this.fenix && typeof this.fenix.onContactRemoved === 'function') this.fenix.onContactRemoved(deviceUUID, { unido: !!(o && o.unido) }).catch(function(eF) { console.warn('[FENIX] Al borrar el contacto: ' + ((eF && eF.message) || eF)); }); } catch (eF0) {}
@@ -189,6 +203,17 @@ export const BLE_CONTACT_METHODS = {
       if (typeof this._ridRotate === 'function') this._ridRotate(why);
       console.log('[ADD] Contacto eliminado: ' + deviceUUID);
       var finB = colaDeBorrado(this, deviceUUID); // F-78: lo pendiente suyo deja de salir
+      // F-90 (dueño 23-12): eliminar borra TODO lo suyo. Unido a su NEXO ID nuevo, no: su chat y sus archivos pasaron al otro
+      if (!(o && o.unido)) {
+        var pkF = (fuera && fuera.publicKey) || '', bloq = isBlocked(deviceUUID); // a un bloqueado, nada: ni ahora ni al desbloquearlo
+        noteRemoved(deviceUUID, pkF, bloq); olvidaPins(deviceUUID); olvidaTope(deviceUUID); avisaFuera(this, deviceUUID, pkF, devF);
+        // (en un grupo común, o sin saber aún mis grupos, su sesión sigue haciendo falta)
+        if (pkF && !(gsK && (gsK.loaded === false || (typeof gsK._comparte === 'function' && gsK._comparte(_normId(deviceUUID)))))) ratchetForget(deviceUUID, pkF).catch(function() {});
+        finB = finB.then(function() { return borraLoSuyo(deviceUUID); });
+        var pn = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
+        if (pn && typeof pn.clearChatNotification === 'function') Promise.resolve(pn.clearChatNotification({ chatId: _normId(deviceUUID) })).catch(function() {});
+      }
+      if (this.net && typeof this.net._bgConfig === 'function') Promise.resolve(this.net._bgConfig()).catch(function() {}); // la escucha nativa de internet deja de tener su clave ya
       if (sigue) finB.then(function() { return gsK.claveLista(_normId(deviceUUID)); }); // F-84: lo del grupo, sí
       else if (gsK && typeof gsK.pideClavesPronto === 'function') gsK.pideClavesPronto();
       this.renderContactsList();
@@ -246,7 +271,6 @@ export const BLE_CONTACT_METHODS = {
     self._reinstallAsked.add(nx);
     var old = cands[0], oldNx = _normId(old.nexoId || old.deviceUUID), name = old.name || '';
     console.log('[ADD] ' + nx + ' se llama igual que ' + oldNx + ' (sin camino ahora): se pregunta si es el mismo teléfono reinstalado');
-    try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'contacto_duplicado', info: oldNx + ' → ' + nx + ' (mismo nombre)' } })); } catch (e) {} // 3020
     // 3135 (dueño 15-11, tras un vídeo de una cuenta de WhatsApp robada pidiendo dinero: «ese tipo de cosas no quiero que puedan pasar
     // con nosotros»): un impostor que se pone el nombre de tu amigo heredaba su chat (y lo que tenías pendiente para él) con un «sí».
     // Ahora la pregunta avisa del impostor y pide una SEGUNDA confirmación («¿lo comprobaste por llamada o en persona?»; si no, queda
@@ -264,14 +288,13 @@ export const BLE_CONTACT_METHODS = {
     var self = this, oldNx = _normId(oldNexoId), nx = _normId(newNexoId);
     if (!oldNx || !nx || oldNx === nx || !window.vaultSaveMessages) return false;
     var a = (await _vaultLoadMessages(oldNx)) || [], b = (await _vaultLoadMessages(nx)) || [];
-    var seen = new Set();
-    var merged = a.concat(b).filter(function(m) {
+    var seen, une = function(ya) { seen = new Set(); return a.concat(ya).filter(function(m) {
       var id = m && (m.msgId || m.messageId || m.id);
       if (!m) return false;
       if (!id) return true;
       if (seen.has(id)) return false;
       seen.add(id); return true;
-    }).sort(function(x, y) { return (x.timestamp || 0) - (y.timestamp || 0); });
+    }).sort(function(x, y) { return (x.timestamp || 0) - (y.timestamp || 0); }); }, merged = une(b);
     // Lo propio aún no entregado vuelve a «pendiente» y se cortan sus envíos en curso hacia el viejo (iban a una dirección/clave
     // que ya no existe y, al fallar, apuntaban su estado en el chat viejo: el mensaje se quedaba «enviando» para siempre en el
     // nuevo). Lo reenvía la vuelta de pendientes del contacto nuevo, cifrado con su clave.
@@ -293,18 +316,26 @@ export const BLE_CONTACT_METHODS = {
       });
     }
     // primero se guarda el chat unido en el contacto nuevo; solo si se guardó, se vacía el viejo (nada se pierde a medias)
-    var saved = await window.vaultSaveMessages(nx, merged);
+    // (con las listas de ahora: lo que se apuntó mientras se cortaban sus envíos no se pierde)
+    a = (await _vaultLoadMessages(oldNx)) || a;
+    var saved = await vaultUneMensajes(nx, function(ya) {
+      merged = une(ya);
+      merged.forEach(function(m) { if (m._own && gone.has(m.msgId || m.messageId || m.id) && m.status !== 'delivered' && m.status !== 'read') m.status = 'pending'; });
+      return merged;
+    });
     if (saved === false) throw new Error('no se pudo guardar el chat unido');
     await window.vaultSaveMessages(oldNx, []);
     var all = _getBLEContacts(), oc = all.find(function(c) { return _normId(c.nexoId || c.deviceUUID) === oldNx; }), nc = all.find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
     if (nc) {
       if (oc && oc.pinned && !nc.pinned) nc.pinned = oc.pinned;
+      if (oc && oc.latOff) nc.latOff = 1; // D-9: su látigo sigue apagado
       if (oc) nc.unreadCount = (nc.unreadCount || 0) + (oc.unreadCount || 0);
       // 3135: unido por el nombre = SIN VERIFICAR (aviso rojo en el chat) hasta comparar el número de seguridad (setContactVerified)
       if (nc.verified !== nc.publicKey || !nc.publicKey) { nc.mergeUnverified = 1; nc.mergedFrom = oldNx; }
       _saveBLEContacts(all);
     }
     [self._lostPeers, self._pendingWake, self._resendBackoff, self._nexoIdToMac].forEach(function(m) { try { if (m && typeof m.delete === 'function') m.delete(oldNx); } catch (e) {} });
+    _safeDispatchEvent('nexo:contacto:unido', { de: oldNx, a: nx }); // D-5: sus mensajes programados pasan al nuevo
     self.removeContact(oldNx, 'unido a su NEXO ID nuevo (teléfono reinstalado)', { unido: true });
     var last = _lastVisible(merged); // 3183: el último que se VE
     if (last && typeof self.noteContactMessage === 'function') self.noteContactMessage(nx, _messagePreview(last.content || last.text, last.attachmentType), last.timestamp);

@@ -17,7 +17,7 @@
  *   para los nuevos ni de otra sincronía (eso no lo escribí yo). Los datos del adjunto que llegan se limpian de punteros locales.
  */
 // [pegamento] el envío oculto 1 a 1 llega desde chat_actions.js (sin importar send.js: ble_sync.js lo usa y las pruebas sueltas lo cargan)
-import { histCorregible } from '../core/firma_forma.js';
+import { histCorregible } from '../core/firma_forma.js'; import { sinLocales } from './ble_ack_shared.js'; // SEG-R 6
 import { grpFirmable, grpFirmar } from './group_firma.js'; // SEG-F
 import { gsWriteOk } from './group_roles.js'; // S3 (E-5): lo que llega por gsy pasa por el filtro único de escritura (estado de hoy)
 var _sendTextTo = null;
@@ -131,7 +131,7 @@ export function onGroupSyncItems(from, act) {
     var chain = Promise.resolve();
     add.forEach(function(o) {
       var f = nx, id = _base(o.i);
-      var vm = { messageId: id + mine8, msgId: id + mine8, content: o.c, _own: false, status: 'read', timestamp: _ts(id),
+      var vm = { messageId: id + mine8, msgId: id + mine8, content: sinLocales(o.c), _own: false, status: 'read', timestamp: _ts(id),
         senderName: gs.memberName(f), senderNexoId: f, seq: 0, groupId: gid, directo: 1, // SEG-F: de su autor, por su canal
         attachmentType: typeof o.at === 'string' ? o.at : null, attachmentPayload: typeof o.ap === 'string' ? o.ap : null, attachmentMeta: groupSyncMeta(o.am) };
       if (!vm.attachmentType && o.gf) vm.gf = o.gf; // SEG-F

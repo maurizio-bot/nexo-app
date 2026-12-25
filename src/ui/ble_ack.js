@@ -1,5 +1,5 @@
 import { idCable } from '../core/id_autor.js';
-import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
+import { archivoMudo, puedeSalir, sinSalida } from './bloqueo.js'; import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _notaCamb, _causaSubida, _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, _normMac, _normId, _isLanDevice, _isNetDevice, _isFenixTx, UPGRADE_COOLDOWN_MS, UPGRADE_MIN_LEFT, XFER_STUCK_MS, LONG_TEXT_TINY_BLE, TINY_MTU, _newMsgId, NET_TEXT_ONE, _nxOf, BLE_HD_MAX_CHARS, BLE_FILE_MAX_CHARS, NET_BIG_MIN_CHUNKS, SHORT_MSG_BACKOFF_DELAYS, _ackRe, _ctEq, _readTooEarly } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { subirArchivo } from '../core/ruta/elegir.js'; // 07-12 (C1): si un archivo deja el Bluetooth lo decide el mando único
@@ -11,7 +11,7 @@ import { ackIncoming } from './ble_ack_incoming.js';
 import { ackSync } from './ble_sync.js';
 import { ackResume } from './ble_ack_resume.js';
 import { ackBt } from './ble_ack_bt.js'; // 02-12: espera del acuse por Bluetooth
-import { ackRcpt } from './ble_ack_rcpt.js'; // acuses juntos y acuses que no salieron
+import { ackRcpt } from './ble_ack_rcpt.js'; import { ackLeidos } from './leidos_repite.js'; // acuses juntos y acuses que no salieron; «leído» repetido una vez (F-113)
 import { ackKeys } from './ble_ack_keys.js'; // clave para cifrar al contacto y su pedido (kx)
 import { noteUnsignedAck } from './ack_lostme.js';
 import { msgEntregado } from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea MSG
@@ -314,9 +314,11 @@ export class BleAckSystem {
     return 'net:' + cid;
   }
   sendChunkedMessage(deviceId, content, meta, messageId, seq, _fromPrep) {
-    var self = this;
+    var self = this, sinYo = self._sinMyNx(function() { return self.sendChunkedMessage(deviceId, content, meta, messageId, seq, _fromPrep); }, messageId);
+    if (sinYo) return sinYo; // F-ROTID2
     deviceId = self._avoidTinyBleText(deviceId, content, meta);
     var dst = meta && meta.dst, to = meta && meta.to;
+    if (this._bloqueado(deviceId, dst || to, messageId)) return sinSalida(); // F-90
     // Ronda 2767 (revisión): el mismo texto largo no sale dos veces a la vez. Al reconectar arrancaban varios reenvíos
     // de lo pendiente y cada uno lo cifraba otra vez (distinto): el otro mezclaba los trozos de los dos, no lo podía
     // descifrar y se perdía, mientras aquí constaba como entregado
@@ -343,7 +345,7 @@ export class BleAckSystem {
       return self._sendWithRetryRaw(deviceId, content, messageId || _newMsgId(), seq);
     }
     if (dst && content.length > 150 && !(meta && 'sealedFrom' in meta)) {
-      return self._withSealedFrom(Object.assign({}, meta)).then(function(m2) { return self.sendChunkedMessage(deviceId, content, m2, messageId, seq, _fromPrep); });
+      return self._withSealedFrom(Object.assign({}, meta), messageId).then(function(m2) { return self.sendChunkedMessage(deviceId, content, m2, messageId, seq, _fromPrep); });
     }
     return new Promise(function(resolve, reject) {
       var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(6));
@@ -372,8 +374,12 @@ export class BleAckSystem {
       });
     });
   }
+  // F-90: ¿es para alguien a quien bloqueé? (lo suyo espera ⏳ a que lo desbloquee; lo de un grupo sale)
+  _bloqueado(deviceId, nx, id) { return !puedeSalir(_nxOf(nx) || _normId(this._resolveNexoId(deviceId)), id); }
   sendFile(deviceId, fileId, base64Data, meta) {
-    var self = this;
+    var self = this, sinYo = self._sinMyNx(function() { return self.sendFile(deviceId, fileId, base64Data, meta); }, fileId);
+    if (sinYo) return sinYo; // F-ROTID2
+    if (archivoMudo(_nxOf(meta && (meta.dst || meta.to)) || _normId(this._resolveNexoId(deviceId)), fileId, meta)) return sinSalida();
     var running = self.outgoingStreams.get(fileId);
     if (running && !running.aborted && running._promise) return running._promise;
     // 3007: hay un envío GRANDE guardado a medias para este archivo y el camino para archivos grandes es internet → se sigue con
@@ -402,16 +408,16 @@ export class BleAckSystem {
     var ncF = _noCryptoReject(base64Data); if (ncF) return ncF; // 3247 (C)
     if (e2eAvailable() && base64Data && !e2eAnyEncrypted(base64Data)) {
       return self._preparingFor(fileId, self._sealFile(deviceId, fileId, base64Data, meta)).then(function(r) {
-        return self._withSealedFrom(r[1]).then(function(em2) { return self._sendFileBest(deviceId, fileId, r[0], em2); });
+        return self._withSealedFrom(r[1], fileId).then(function(em2) { return self._sendFileBest(deviceId, fileId, r[0], em2); });
       });
     }
     return self._sendFileBest(deviceId, fileId, base64Data, meta);
   }
   // v3.11.0: por Jump (meta.dst) a un contacto que entiende el remitente sellado: nombre y NEXO ID en sobre
-  _withSealedFrom(meta) {
+  _withSealedFrom(meta, id) {
     var self = this, ble = self.ble;
     if (!meta || !meta.dst || meta.sealedFrom || !ble || typeof ble.sealedFrom !== 'function') return Promise.resolve(meta || {});
-    return ble.sealedFrom(meta.dst, ble.localDeviceName || 'NEXO', ble.localNexoId).then(function(sf) {
+    return ble.sealedFrom(meta.dst, ble.localDeviceName || 'NEXO', ble.localNexoId, id).then(function(sf) {
       meta.sealedFrom = sf || null;
       return meta;
     }).catch(function() { meta.sealedFrom = null; return meta; });
@@ -423,7 +429,7 @@ export class BleAckSystem {
     if (!buf._unsealing) {
       buf._unsealing = self.ble.openSealedFrom(fr).then(function(o) {
         buf.meta.fr = buf.meta.senderNexoId = buf.meta.fromNexoId = o.fr;
-        if (o.f) buf.meta.f = o.f;
+        if (o.f) { buf.meta.f = o.f; buf.meta.nf = o.nf; }
         return buf;
       }).catch(function(e) { console.warn('[JUMP] Remitente sellado ilegible: ' + (e && e.message)); buf.meta.badSeal = true; return buf; });
     }
@@ -525,6 +531,7 @@ export class BleAckSystem {
   sendWithRetry(deviceId, content, messageId, seq, opts) {
     var self = this;
     var dst = opts && opts.dst, to = opts && opts.to;
+    if (this._bloqueado(deviceId, dst || to, messageId)) return sinSalida(); // F-90
     if (content && content.length > 150 && !e2eAnyEncrypted(content)) {
       return self.sendChunkedMessage(deviceId, content, dst ? { dst: dst } : (to ? { to: to } : {}), messageId, seq);
     }
@@ -532,7 +539,7 @@ export class BleAckSystem {
     var mid = messageId || _newMsgId();
     // Ronda 2766: a quién va (el 'dn' del paquete), fijado desde ya para este id
     if (_nxOf(to) && !dst && self.ble) { self.ble._msgDest = self.ble._msgDest || new Map(); self.ble._msgDest.set(mid, _nxOf(to)); }
-    if (!e2eAvailable() || e2eAnyEncrypted(content)) return self._sendWithRetryRaw(deviceId, content, mid, seq, dst);
+    if (!e2eAvailable() || e2eAnyEncrypted(content)) return self._sendWithRetryRaw(deviceId, content, mid, seq, dst, undefined, opts);
     // Ronda 2767: si ya se está mandando (cifrándose o esperando su confirmación), se espera con ese envío
     if (self._chatPrep.has(mid)) return self._chatPrep.get(mid);
     // P-28 (seguridad): mismo id ya pendiente (crudo o no) = se espera con SU promesa; nunca se vuelve a entrar a Raw con el texto en
@@ -542,7 +549,7 @@ export class BleAckSystem {
     var t0 = Date.now();
     var p = self._preparingFor(mid, self._ensurePeerKey(deviceId, dst, to)
       .then(function(t) { return e2eSealText(t, content, self._outAd(t, mid)); }))
-      .then(function(enc) { return self._sendWithRetryRaw(deviceId, enc, mid, seq, dst, { t0: t0, seal: Date.now() - t0 }); });
+      .then(function(enc) { return self._sendWithRetryRaw(deviceId, enc, mid, seq, dst, { t0: t0, seal: Date.now() - t0 }, opts); });
     self._chatPrep.set(mid, p);
     var clear = function() { if (self._chatPrep.get(mid) === p) self._chatPrep.delete(mid); };
     p.then(clear, clear);
@@ -610,7 +617,7 @@ export class BleAckSystem {
   //  - kx / ack / control sync (ble_ack.js ~843-872, ble_sync.js, ble_links.js) NO usan Raw: van directo por _sendMessageNative con su
   //    propio sellado de control (e2eSealControl); sendWithRetry sella cualquier texto en claro antes de llegar aquí.
   //  - sendRawWithRetry (Jump: ble_relay.js:530) NO llama a Raw: reenvía un paquete ajeno tal cual (_sendRawNative), con su propia entrada.
-  // opts: { claro: 'puente' }
+  // opts: { claro: 'puente', maxRetries, ackMinMs } (F-122: por un puente, pocos reintentos y nunca antes de ackMinMs)
   // timing: { t0, seal } para el diagnóstico (cuánto tarda cada texto y en qué)
   _sendWithRetryRaw(deviceId, content, messageId, seq, dst, timing, opts) {
     var self = this;
@@ -637,6 +644,8 @@ export class BleAckSystem {
         resolve: resolve, reject: reject, retries: 0, timer: null, sentAt: Date.now(),
         t0: (timing && timing.t0) || Date.now(), seal: (timing && timing.seal) || 0, outMs: 0
       };
+      if (opts && typeof opts.maxRetries === 'number') entry.maxRetries = opts.maxRetries;
+      if (opts && opts.ackMinMs > 0) entry.ackMinMs = opts.ackMinMs;
       self.pendingAcks.set(msgId, entry);
     });
     entry._promise = pr; // P-28: quien llegue con el mismo id se espera con esta promesa
@@ -654,7 +663,7 @@ export class BleAckSystem {
     }
     var delay = entry.ackWaitMs || SHORT_MSG_BACKOFF_DELAYS[Math.min(entry.retries, SHORT_MSG_BACKOFF_DELAYS.length - 1)];
     // 02-12: por Bluetooth, nunca menos que lo que de verdad tarda el acuse en volver por ESE enlace (aprendido, _btRttNote)
-    if (!entry.ackWaitMs && !entry.raw) delay = Math.max(delay, this._btAckWait(entry.deviceId));
+    if (!entry.ackWaitMs && !entry.raw) delay = Math.max(delay, entry.ackMinMs || 0, this._btAckWait(entry.deviceId));
     var maxR = typeof entry.maxRetries === 'number' ? entry.maxRetries : self.maxRetries;
     var sendP = entry.raw ? self.ble._sendRawNative(entry.deviceId, entry.content)
       : self.ble._sendMessageNative(entry.deviceId, entry.content, entry.msgId, undefined, entry.dst);
@@ -896,6 +905,8 @@ export class BleAckSystem {
     var obj = { v: 1, type: type, msgId: msgId, from: myNx, ts: Date.now() };
     if (extra && extra.got === 1) obj.got = 1;
     var target = _normId(routeTo) || _normId(this._resolveNexoId(deviceId));
+    if (type === 'read_receipt') this._lrNota(target, msgId, ''); // F-113
+    if (!puedeSalir(target, msgId)) { this._rcptNote(target, type, msgId, extra, false); return Promise.resolve(false); } // F-90: espera a que lo desbloquee
     // 3178: por Bluetooth solo «sale» con el enlace listo: con el otro lejos el nativo la acepta igual y la deja en una cola que solo
     // se vacía si vuelven a conectar por Bluetooth (si después se ven por internet, nunca llegaba)
     var btReady = !!routeTo || _isLanDevice(deviceId) || _isNetDevice(deviceId) || this._rcptLinkReady(deviceId);
@@ -910,7 +921,7 @@ export class BleAckSystem {
     var p = (c && c.proto === 2 && c.publicKey && _ackRe.test(target))
       ? e2eAckTag(c.publicKey, type + (obj.got === 1 ? '+got' : '') + '|' + msgId + '|' + _normId(myNx) + '|' + target).then(function(a) { if (a) obj.a = a; return out(); }, out)
       : out();
-    return p.then(function(ok) { self._rcptNote(target, type, msgId, extra, ok); return ok; }, function() { self._rcptNote(target, type, msgId, extra, false); return false; });
+    return p.then(function(ok) { self._rcptNote(target, type, msgId, extra, ok); if (ok && type === 'read_receipt') self._lrNota(target, msgId, self._lrVia(deviceId, routeTo)); return ok; }, function() { self._rcptNote(target, type, msgId, extra, false); return false; });
   }
   _sendRouted(obj, fallbackDeviceId) {
     var self = this, relay = this.ble && this.ble.relay;
@@ -927,7 +938,12 @@ export class BleAckSystem {
     };
     // v3.11.0: en sobre sellado para el destino si lo entiende (el puente no ve de quién es la confirmación)
     if (relay && this.ble && typeof this.ble._sealObj === 'function') {
-      this.ble._sealObj(obj.to, obj).then(function(o) { relay.sendRouted(o); back(o); }).catch(function() { relay.sendRouted(obj); back(obj); });
+      // F-120: vino por un enlace de paso: vuelve por él, sellada, sin buscar otra vez el camino
+      var paso = typeof relay.esPaso === 'function' && fallbackDeviceId && relay.esPaso(fallbackDeviceId) && !relay.nextHop(obj.to);
+      (paso ? this.ble._sealString(obj.to, JSON.stringify(obj), null).then(function(s) { return JSON.parse(s); }) : this.ble._sealObj(obj.to, obj)).then(function(o) {
+        if (paso && relay.pasoResponde(fallbackDeviceId, o, obj.msgId, function() { relay.sendRouted(o); })) return;
+        relay.sendRouted(o); back(o);
+      }).catch(function() { relay.sendRouted(obj); back(obj); });
       return;
     }
     if (relay) { relay.sendRouted(obj); back(obj); return; }
@@ -965,7 +981,7 @@ export class BleAckSystem {
 // Reestructuración 15-11: los métodos de BleAckSystem están repartidos en ble_ack_files.js (envío de archivos), ble_ack_incoming.js
 // (recepción), ble_ack_resume.js (reanudar y limpiar) y ble_ack_keys.js (clave para cifrar y su pedido). Se unen a la clase como sus métodos normales (no enumerables).
 function _mixAck(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(BleAckSystem.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixAck(ackFiles); _mixAck(ackIncoming); _mixAck(ackResume); _mixAck(ackSync); _mixAck(ackBt); _mixAck(ackRcpt); _mixAck(ackKeys);
+_mixAck(ackFiles); _mixAck(ackIncoming); _mixAck(ackResume); _mixAck(ackSync); _mixAck(ackBt); _mixAck(ackRcpt); _mixAck(ackLeidos); _mixAck(ackKeys);
 export function createAckSystem(bleInterface) { return new BleAckSystem(bleInterface); }
 // Lo que otros archivos y las pruebas importan de aquí (ahora en ble_ack_shared.js)
 export { _isBusyErr, _busyBackoffMs, _fenixYieldBle, _readTooEarly, _netFileAutoRetry, _bigxFullBlock, _assemblyTimeoutFor } from './ble_ack_shared.js';

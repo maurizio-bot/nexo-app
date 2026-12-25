@@ -1,0 +1,52 @@
+/**
+ * NEXO — Textos de la app (tl), TERCERA PARTE (25-12): la segunda (tl_b.js) llegó al tope de 1000 líneas por archivo
+ * (tests/sim/tamano.js). Los textos NUEVOS van aquí; i18n.js junta las tres partes. Mismas claves y mismo orden en todos los idiomas
+ * (lo comprueba tests/sim/i18n_audit.js).
+ */
+export default {
+  // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  fxp_t: "💬 Ang personal mong tanong",
+  fxp_inv: "💬 Magdagdag ng personal na tanong: kailangang sagutin ito ng sinumang humingi ng account mo sa internet.",
+  fxp_activa: "💬 Pinoprotektahan ng personal mong tanong ang account mo: itatanong ito sa sinumang magbawi nito sa internet.",
+  fxp_falta: "⚠️ HINDI pa pinoprotektahan ng personal mong tanong ang account mo. Itatanong na ito kapag nasa lahat na ng tagabantay mo (ngayon {a} sa {b}).",
+  fxp_falta_q: "Walang updated na Nexbeat: {names}.",
+  fxp_reparte: "⚠️ HINDI pa pinoprotektahan ng personal mong tanong ang account mo: ipinamamahagi pa ito sa mga tagabantay mo.",
+  fxp_cambiar: "Palitan ang personal kong tanong",
+  fxp_crear: "Gumawa ng personal kong tanong",
+  fxp_ph_q: "Ang tanong mo",
+  fxp_ph_a: "Ang sagot mo",
+  fxp_cuerpo: "Isulat ang bagay na ikaw lang ang makakasagot. Iwasan ang nakikita sa social media mo o alam ng pamilya mo.",
+  fxp_nota: "Walang makakakita ng sagot mo, kahit ang Nexbeat. Hindi mahalaga ang malalaking letra at tuldik.",
+  fxp_guardar: "I-save",
+  fxp_puesta: "💬 Na-save ang personal na tanong",
+  fxp_corta: "Masyadong maikli ang sagot: gumamit ng 3 letra o higit pa.",
+  fxp_dentro: "Hindi puwedeng nasa tanong ang sagot.",
+  fxp_mal_q: "Sumulat ng tanong na 3 hanggang 120 letra.",
+  fxp_fallo: "Hindi na-save. Subukan ulit.",
+  fxp_otra: "Sagutin ang personal kong tanong",
+  fxp_rec: "Kailangan ito ng mga contact mong nagkukumpirma sa internet. Kung hindi mo maalala, puwede ka nilang kumpirmahin nang personal.",
+  fxp_no: "Hindi ko maalala",
+  fxp_contestar: "Sagutin",
+  fxp_mientras: "Habang naghihintay, puwede kang kumpirmahin ng mga contact mo nang personal.",
+  fxp_mal_otra: "Hindi iyan ang sagot. Puwede kang sumubok ulit.",
+  fxp_bloq: "Masyadong maraming pagsubok: hindi na ito masasagot sa internet. Puwede kang kumpirmahin ng mga contact mo nang personal.",
+  fxp_mal: "Hindi iyan ang sagot. Puwede kang sumubok ulit sa {h}.",
+  fxp_espera: "Para sa seguridad, maghintay: puwede kang sumagot ulit sa {h}.",
+  fxp_tarda: "Natatagalan ang contact mo. Kusa itong magpapatuloy kapag sumagot siya; hayaang bukas ang Nexbeat.",
+  fxp_nada: "Hindi nasuri ang sagot mo. Subukan ulit o magpakumpirma nang personal.",
+  fxp_g1: "Tama ang code. Kailangan pang sagutin ni {name} ang personal niyang tanong sa bagong telepono.",
+  fxp_g2: "Wala ka nang kailangang gawin: kung tama ang sagot, kusa itong ipapadala. Kung may humingi sa iyo ng sagot o namimilit, magduda ka.",
+  // La puerta: contestarla para cambiarla, quitarla o pasar la cuenta
+  fxp_quitar: "Alisin ang personal kong tanong",
+  fxp_quitada: "💬 Inalis ang personal na tanong",
+  fxp_ph_act: "Ang kasalukuyan mong sagot",
+  fxp_pu_bloq: "Masyadong maraming pagsubok sa teleponong ito.",
+  fxp_pu_roto: "Hindi matingnan kung may personal kang tanong. Isara at buksan ang Nexbeat, at subukan ulit.",
+  fxp_pu_persona: "Kung hindi mo maalala, puwede kang kumpirmahin nang personal ng contact na nagtatago ng backup mo.",
+  fxp_np: "Walang nailipat",
+  fxp_np1: "Nasa teleponong ito pa rin ang account mo, kumpleto.",
+  fxp_np2: "Para madala ito sa bago nang walang tanong, i-recover ito sa bagong telepono kasama ang mga contact mo, nang personal.",
+  fxp_prim: "Sagutin muna ang tanong mo ngayon.",
+  fxp_tomar: "Sa ganitong paraan, hindi sapat ang PIN lang sa kukuha ng naka-unlock mong telepono.",
+  fxp_seguir: "Magpatuloy",
+};

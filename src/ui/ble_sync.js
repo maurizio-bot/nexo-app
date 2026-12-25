@@ -27,7 +27,7 @@ import { rxClave } from '../core/id_autor.js';
 import { _normId, PROTOCOL_VERSION, _ctEq } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { vaultSyncTombs } from '../vault/vault_manager.js';
-import { _netId } from './ble_helpers.js';
+import { _netId } from './ble_helpers.js'; import { puedeSalir } from './bloqueo.js';
 import { groupSyncSend, groupSyncMio, groupSyncSince, groupSyncShared, groupItems } from './group_sync.js';
 import { explicaDif, textoDif } from './sync_dif.js'; // F-80: qué difiere y por qué, en el diagnóstico
 import { syncFp } from '../core/sync_fp.js';
@@ -70,7 +70,7 @@ function _isAtt(m) {
   return false;
 }
 // Adjunto que ya no se puede volver a mandar (_syncSendAtt lo rechaza siempre)
-function _attNoSale(m) { return !!(m.attachmentMeta && m.attachmentMeta.once) || m.attMissing === true || !!m.onceSeen; }
+function _attNoSale(m) { return !!(m.attachmentMeta && m.attachmentMeta.once) || m.attMissing === true || !!m.onceSeen || !!m.attQuitado; }
 // Lo que pesa (F-21): un adjunto, o la copia de un mensaje de grupo que lo lleva dentro
 function _pesa(m) { return _isAtt(m) || (m.hidden === true && String(m.content || '').length > 16384); }
 // Lo que entra en la comparación (las mismas reglas en los dos teléfonos)
@@ -463,7 +463,7 @@ export const ackSync = Object.assign({
       (mineByDay[d] || []).forEach(function(x) {
         mineFps[x.fp] = 1;
         if (have[x.fp]) { if (x.m && x.m._own === true) tiene.push(x); return; }
-        if (!_puede(x)) return; // F-80b (reglas 3 y 5)
+        if (!_puede(x) || !puedeSalir(nx, x.id)) return; // F-80b (reglas 3 y 5); F-90
         puedo++;
         // 02-12 (diag. dueño 16:24, «Nada mas me levantas falsos»): «ya guardado en un relé, espero ✓✓» es una CREENCIA; el otro acaba de
         // demostrar que no le llegó. Se olvida esa marca (si tiene > 1 min) y el envío en curso lo vuelve a publicar en su siguiente vuelta;
@@ -491,7 +491,7 @@ export const ackSync = Object.assign({
     if (el.send.length < send.length) console.log('[SYNC] ' + nx + ': ' + (send.length - el.send.length) + ' texto(s) pasan del cupo de esta apertura: con «actualizar» o al volver a abrir'); // i18n-ok: registro
     send = el.send;
     if (alSaber) alSaber(el.nb, puedo);
-    send.forEach(function(x) { var k = nx + '|' + x.id, r = recent.get(k); recent.set(k, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
+    send.forEach(function(x) { var k = nx + '|' + x.id, r = recent.get(k); x.antes = r || null; recent.set(k, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
     if (pull) pull.sent += send.length;
     while (recent.size > SYNC_RESENT_MAX) recent.delete(recent.keys().next().value);
     if (send.length) self._syncResentSave();
@@ -499,7 +499,7 @@ export const ackSync = Object.assign({
     try { var net = bi && bi.net; if (send.length && net && typeof net.calSincro === 'function') net.calSincro(nx, send.map(function(x) { return x.id; }), now); } catch (eS) {}
     // 02-12 (dueño: avisos de «mensaje nuevo» que al abrir el chat no estaban): lo reenviado por la sincronía es viejo y va CALLADO
     // (q=1: el otro teléfono no avisa ni se despierta por él, ni con la app cerrada); se guarda en su fecha
-    if (bi && send.length) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { bi._quietOut.add(x.id); }); }
+    if (bi && send.length) { bi._quietOut = bi._quietOut || new Set(); bi._syncOut = bi._syncOut || new Set(); send.forEach(function(x) { bi._quietOut.add(x.id); bi._syncOut.add(x.id); }); }
     console.log('[SYNC] ' + nx + ': ' + dayList.length + ' día(s) distintos; le reenvío ' + send.length + ' mío(s) que le faltan; me faltan ' + faltan + ' suyo(s)' + (faltan > want ? ' (' + want + ' nuevos)' : '')); // F-80: antes solo decía los nuevos («me faltan 0» con 34 sin tener)
     self._syncDifApunta(nx, S, dayList, mineByDay, theirs, send, enEspera);
     self._syncYaLoTiene(nx, S, dayList, theirs);
@@ -516,14 +516,23 @@ export const ackSync = Object.assign({
     var i = 0, nAtt = 0;
     var next = function() {
       if (i >= send.length) return;
-      var m = send[i++].m, txt = m.content || m.text || '';
+      var x = send[i++], m = x.m, txt = m.content || m.text || '';
+      var noSalio = function(e) { self._syncNoSalio(nx, x, e); next(); }; // F-1
       // S2: un adjunto va por el envío de archivos (cualquier camino); como mucho ATT_RESEND_MAX por vuelta (el resto, en la siguiente)
-      if (_isAtt(m)) { if (++nAtt > ATT_RESEND_MAX) return next(); return self._syncSendAtt(deviceId, nx, m).then(next, next); }
+      if (_isAtt(m)) { if (++nAtt > ATT_RESEND_MAX) return noSalio(); return self._syncSendAtt(deviceId, nx, m).then(function(ok) { if (ok) next(); else noSalio(); }, noSalio); }
       if (!txt) return next();
       var p = txt.length <= 150 ? self.sendWithRetry(deviceId, txt, m.msgId, m.seq, { to: nx }) : self.sendChunkedMessage(deviceId, txt, { to: nx }, m.msgId, m.seq);
-      p.then(next, next);
+      p.then(next, noSalio);
     };
     next();
+  },
+  // F-1: la espera entre reenvíos (1 min, 2, 4… hasta 30) es para lo que SÍ salió. Lo que no salió (enlace cortado, sin acuse, sin clave) queda como
+  // antes de esta tanda y sale en cuanto se pueda; antes cada intento fallido la doblaba. «Ya en su buzón de internet» sí salió
+  _syncNoSalio(nx, x, e) {
+    if (e && e.code === 'IN_MAILBOX') return;
+    var m = this._syncResentMap(), k = nx + '|' + x.id;
+    if (x.antes) m.set(k, x.antes); else m.delete(k);
+    this._syncResentSave();
   },
   _syncDifApunta(nx, S, dayList, mineByDay, theirs, send, enEspera) {
     var self = this, bi = self.ble, salen = {}, rec = [];
@@ -565,6 +574,7 @@ export const ackSync = Object.assign({
       var recent = self._syncResentMap(), joven = 0;
       var send = (msgs || []).filter(function(m) {
         var id = m && (m.msgId || m.messageId), ts = Number(m && m.timestamp) || _idTs(id), age = now - ts;
+        if (!puedeSalir(k, id)) return false; // F-90
         if (!id || m._own !== true || m.status !== 'sent' || m.deleted || age > (m.hidden ? REOF_OCULTO_MS : REOF_MAX_MS) || (why === 'tiene' && !archivoAMedias(m, ts, now))) return false;
         // F-21 (resto, 23-12): al ✓✓ de uno más nuevo también salen las fotos, audios y archivos, y la copia de este miembro de un mensaje de GRUPO
         var gm = why === 'acuse' && m.hidden === true && GM_RE.test(id);
@@ -602,7 +612,7 @@ export const ackSync = Object.assign({
       while (recent.size > SYNC_RESENT_MAX) recent.delete(recent.keys().next().value);
       self._syncResentSave();
       // callado si es viejo (el otro no avisa «mensaje nuevo» por algo de hace rato); lo recién escrito que el «sr» reenvía, como siempre
-      if (bi) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { if (now - x.ts >= REOF_MIN_MS) bi._quietOut.add(x.id); }); }
+      if (bi) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { if (now - x.ts >= REOF_MIN_MS) { bi._quietOut.add(x.id); (bi._syncOut = bi._syncOut || new Set()).add(x.id); } }); }
       console.log('[SYNC] ' + k + ': ' + send.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por ' + (why === 'sr' ? 'la sincronía «sr»' : why === 'acuse' ? 'el ✓✓ de uno más nuevo' : why === 'tiene' ? 'la comparación (tiene el mensaje; su archivo, sin comprobar)' : 'el enlace directo') + ' (' + String(deviceId).slice(0, 4) + '…)'); // i18n-ok: registro
       var i = 0, porNet = /^net/i.test(String(deviceId));
       // no salió: su espera queda como estaba antes de esta tanda
@@ -641,6 +651,7 @@ export const ackSync = Object.assign({
         Promise.resolve(p).then(seguir, function(e) {
           // F-21 (frío 22-12): si no sale (límite de los relés, sin red…), la tanda para; los que faltan no gastan su espera y vuelven con
           // el próximo ✓✓. «Ya en el buzón» sí salió.
+          if (why !== 'acuse') self._syncNoSalio(k, x, e); // F-1 (con «acuse» el que falló sí la gasta: si no, taparía a los demás en cada ✓✓)
           if (why !== 'acuse' || (e && e.code === 'IN_MAILBOX')) return seguir();
           for (; i < send.length; i++) devuelve(send[i]);
           self._syncResentSave();

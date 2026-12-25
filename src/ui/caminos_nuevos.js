@@ -8,7 +8,7 @@
  *   rf  Bluetooth clásico (RFCOMM): 2–3× BLE; lo tienen hasta los teléfonos viejos/baratos sin Wi-Fi Direct, Aware ni canal rápido.
  * DÓNDE va cada uno lo decide elegir() (src/core/ruta/elegir.js, reglas 1f); aquí solo se ve si SE PUEDE con ese contacto (los dos lo
  * anuncian en el kx, hay enlace Bluetooth directo, no está castigado por un fallo) y se ejecuta. El Bluetooth es el canal de control:
- *   A → B  'yq' { k, id, size, meta, pk }    ¿recibes por este camino?
+ *   A → B  'yq' { k, id, tr, size, meta, pk }    ¿recibes por este camino?
  *   B → A  'yk' { k, id }                    recibida, montando mi lado (quien ofrece deja de esperar a ciegas)
  *   B → A  'ya' { k, id, c }                 c = credenciales CIFRADAS para A (servicio y contraseña / red, contraseña y puerto / UUID) + token
  *   B → A  'yn' { k, id, why, code }         no puede (código estable CNP_*)
@@ -20,14 +20,15 @@ import { _deQuien } from '../core/id_autor.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { e2eAnyEncrypted, e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js'; // S2: credenciales en C1
 import { elegir } from '../core/ruta/elegir.js';
+import { conTurno, cruce, cede, alAcabar } from './turno_cruce.js'; // F-89
 
 // min/max en letras del contenido cifrado (base64). Aware: lo mismo que Wi-Fi Direct (~75 KB de archivo: montar cuesta ~3 s); punto de
 // acceso: algo más (montar ~8 s; elegir() lo pone delante del Bluetooth solo si llega claro antes); RFCOMM: lo del canal rápido, hasta el
 // tope de un archivo por Bluetooth (más grande va como «archivo grande», de disco a disco). setupMs = el tope para montar y unirse.
 export var CAMINOS = Object.freeze({
-  aw: { k: 'aw', c: 'aware', nombre: 'Wi-Fi Aware', tag: '[AWARE]', via: 'aware', cam: 'AW', min: 100000, max: 30000000, offerMs: 20000, setupMs: 35000, wifi: true },
-  hs: { k: 'hs', c: 'hs', nombre: 'punto de acceso', tag: '[PUNTO-ACCESO]', via: 'hotspot', cam: 'HS', min: 150000, max: 30000000, offerMs: 20000, setupMs: 60000, wifi: true },
-  rf: { k: 'rf', c: 'rf', nombre: 'Bluetooth clásico', tag: '[RFCOMM]', via: 'rfcomm', cam: 'RF', min: 60000, max: 3100000, offerMs: 8000, setupMs: 15000, wifi: false }
+  aw: { k: 'aw', c: 'aware', nombre: 'Wi-Fi Aware', tag: '[AWARE]', via: 'aware', cam: 'AW', min: 100000, max: 30000000, offerMs: 20000, setupMs: 35000, bpms: 5000, wifi: true },
+  hs: { k: 'hs', c: 'hs', nombre: 'punto de acceso', tag: '[PUNTO-ACCESO]', via: 'hotspot', cam: 'HS', min: 150000, max: 30000000, offerMs: 20000, setupMs: 60000, bpms: 2500, wifi: true },
+  rf: { k: 'rf', c: 'rf', nombre: 'Bluetooth clásico', tag: '[RFCOMM]', via: 'rfcomm', cam: 'RF', min: 60000, max: 3100000, offerMs: 8000, setupMs: 15000, bpms: 100, wifi: false }
 });
 export var OFFER_ACK_MS = 8000;   // sin 'yk'/'ya'/'yn' en esto, la oferta se perdió o el otro duerme: el siguiente camino ya
 export var ACK_WAIT_MS = 20000;   // quien recibe tiene el socket abierto esperando a descifrarlo (nativo: PayloadNet.ACK_WAIT_MS)
@@ -40,7 +41,7 @@ export function castigoMs(code, n) {
   n = n > 0 ? n : 1;
   var crece = function(base) { return Math.min(CASTIGO_MAX_MS, base * Math.pow(3, Math.max(0, n - 1))); };
   if (code === 'CN_NO_KEY') return 0;                                                                  // S16 c1: sin clave del par aún no es fallo del camino: al llegarla (kx o D1) el siguiente archivo reofrece
-  if (code === 'CN_BUSY' || code === 'AW_BUSY' || code === 'HS_BUSY' || code === 'RF_BUSY') return 0;     // aquí ocupado: no es un fallo del camino
+  if (code === 'CN_BUSY' || code === 'CN_CEDIDO' || code === 'AW_BUSY' || code === 'HS_BUSY' || code === 'RF_BUSY') return 0;     // aquí ocupado: no es un fallo del camino
   if (code === 'CNP_BUSY') return 30000;                                                                // el otro recibe otra cosa
   if (code === 'CN_NO_ANSWER') return n === 1 ? 0 : crece(60000) / 3;                                    // un acuse perdido no castiga
   if (/_UNAVAILABLE$|^CNP_UNSUPPORTED$|^HS_(INCOMPATIBLE|DISALLOWED|NO_CHANNEL)$/.test(code || '')) return 60 * 60000; // no va a cambiar pronto
@@ -69,7 +70,7 @@ export class CaminoNuevo {
     this.turno = null;           // { dir, id }: una transferencia a la vez por camino
     this.out = new Map();        // id → { deviceId, onAck, onCreds, onNo }
     this.incoming = new Map();   // id → { meta, deviceId, from, ts, timer }
-    this.failUntil = {}; this._racha = {};
+    this.failUntil = {}; this._racha = {}; this._libres = [];
     this.stats = { sent: 0, failed: 0, received: 0 };
   }
   supported() { return this.ok; }
@@ -97,8 +98,28 @@ export class CaminoNuevo {
     return !!nx && this.peers.has(nx) && !this._cooling(nx) && !this._wifiOff(nx);
   }
   _ctl(deviceId, obj) { obj.v = 1; obj.k = this.cfg.k; obj.from = _nid(this.ble.localNexoId); return this.ble._sendMessageNative(deviceId, JSON.stringify(obj), null); }
-  _tomar(dir, id) { var t = this.turno; if (t && !(t.dir === dir && t.id === id)) return false; this.turno = { dir: dir, id: id }; return true; }
-  _soltar(dir, id) { var t = this.turno; if (t && t.dir === dir && t.id === id) this.turno = null; }
+  _tomar(dir, id, nx) { var t = this.turno; if (t && !(t.dir === dir && t.id === id)) return false; this.turno = { dir: dir, id: id, nx: _nid(nx) }; if (dir === 'in' && this._alEntrar) this._alEntrar(); return true; }
+  _soltar(dir, id) { var t = this.turno; if (!t || t.dir !== dir || t.id !== id) return; this.turno = null; if (!this.incoming.size) { var l = this._libres; this._libres = []; l.forEach(function(f) { f(); }); } }
+  // F-89: true cuando no hay turno ni recepción; false si vence `ms`
+  _onLibre(ms) {
+    var self = this;
+    if (!self.turno && !self.incoming.size) return Promise.resolve(true);
+    return new Promise(function(res) {
+      var f = function() { clearTimeout(t); res(true); }, t = setTimeout(function() { self._libres = self._libres.filter(function(x) { return x !== f; }); res(false); }, ms);
+      self._libres.push(f);
+    });
+  }
+  _cruce(deviceId, from, tr) { return cruce(this, deviceId, from, this.ble.localNexoId, tr); } // la oferta del otro se cruzó con la nuestra (turno_cruce.js)
+  // F-140: Aware no salió: la tarjeta del chat solo si Wi-Fi Direct, que va detrás, tampoco puede (si puede, dirá él lo suyo)
+  _tarjeta(nx, code, deviceId) {
+    var wd = this.ble && this.ble.wifiDirect;
+    if (!wd || !wd.tarjeta || (wd.supported() && wd.peers.has(nx) && !wd._cooling(nx) && wd._directReady(deviceId))) return;
+    if (code === 'CN_NO_ANSWER') wd.tarjeta.noPudo(nx, 'mudo');
+    else if (code === 'CNP_PERM') wd.tarjeta.noPudo(nx, 'permiso_otro');
+    else if (/_PERM$/.test(code)) wd.tarjeta.noPudo(nx, 'permiso');
+    else if (/_OFF$/.test(code) && this._wifiOff(nx)) wd.tarjeta.noPudo(nx, wd.status && wd.status.wifiOn === false ? 'yo' : 'otro');
+  }
+  perdona(nx) { delete this.failUntil[nx]; delete this._racha[nx]; }
   noteFail(nx, code) {
     nx = _nid(nx); if (!nx) return;
     var now = Date.now(), r0 = this._racha[nx], n = r0 && now - r0.at < RACHA_MS ? r0.n + 1 : 1;
@@ -110,17 +131,23 @@ export class CaminoNuevo {
 
   // Envío: resuelve cuando el otro confirma que lo tiene (lo descifró); rechaza (con e.code) si hay que ir por el siguiente camino
   send(deviceId, fileId, data, meta) {
+    var self = this;
+    return conTurno(self, fileId, { deviceId: deviceId, cedido: 'CN_CEDIDO', ocupado: 'CN_BUSY', parOcupado: 'CNP_BUSY', bpms: self.cfg.bpms }, function(tr, callado) { return self._sendUna(deviceId, fileId, data, meta, tr, callado); });
+  }
+  _sendUna(deviceId, fileId, data, meta, tr, callado) {
     var self = this, cfg = self.cfg, peer = self._nexoOf(deviceId), t0 = Date.now(), offered = false;
     if (!(self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, peer))) return Promise.reject(_err('sin clave guardada de ' + peer, 'CN_NO_KEY')); // i18n-ok // S16 c1: sin clave del par no se ofrece: siguiente camino al instante
-    if (!self._tomar('out', fileId)) return Promise.reject(_err(cfg.nombre + ' ocupado', 'CN_BUSY'));
+    if (!self._tomar('out', fileId, peer)) return Promise.reject(_err(cfg.nombre + ' ocupado', 'CN_BUSY'));
+    var turno = self.turno; turno.tr = !!tr;
     return new Promise(function(resolve, reject) {
       var st = { deviceId: deviceId, acked: false };
       var fail = function(e) { clearTimeout(offerTimer); clearTimeout(ackTimer); self.out.delete(fileId); reject(e); };
       var offerTimer = setTimeout(function() { fail(_err('sin respuesta', 'CN_NO_ANSWER')); }, cfg.offerMs);
       var ackTimer = setTimeout(function() { if (!st.acked) { console.warn(cfg.tag + ' ' + fileId + ': la oferta no tuvo acuse en ' + OFFER_ACK_MS / 1000 + ' s → siguiente camino'); fail(_err('sin respuesta', 'CN_NO_ANSWER')); } }, OFFER_ACK_MS); // i18n-ok: registro
       st.onNo = function(why, code) { offered = false; fail(_err('el otro no puede (' + (why || '?') + ')', /^CNP_[A-Z_]+$/.test(code || '') ? code : 'CNP_OTHER')); } // i18n-ok: código interno (CNP_*), no se muestra
+      st.ceder = function(sinOferta) { fail(Object.assign(_err('cedo el turno', 'CN_CEDIDO'), { sinOferta: sinOferta })); }; // i18n-ok: registro
       st.onCreds = function(c) {
-        clearTimeout(offerTimer); clearTimeout(ackTimer);   // `out` sigue con él hasta acabar: el reenvío de pendientes lo ve en vuelo
+        clearTimeout(offerTimer); clearTimeout(ackTimer); turno.fija = true; st.ceder = null;   // `out` sigue con él hasta acabar: el reenvío de pendientes lo ve en vuelo
         var tCreds = Date.now(), sendTimer = null;
         var pkPar = (self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, peer)) || null;
         if (!pkPar) { fail(_err('sin clave guardada de ' + peer, 'CN_NO_KEY')); return; } // S16 (R-5): sin ella el control valía de cualquier emisor; se sigue por el siguiente camino // i18n-ok
@@ -141,8 +168,8 @@ export class CaminoNuevo {
       self.out.set(fileId, st);
       var wire = Object.assign({}, meta);
       if (wire.xs) { delete wire.caption; delete wire.once; } delete wire.rp; // 4A (23-11): con el sello, el comentario y «ver una vez» no van en claro
-      offered = true;
-      self._ctl(deviceId, { type: 'yq', id: fileId, size: data.length, meta: wire, pk: e2eMyPublicKey() }).catch(function(e) { offered = false; fail(e); });
+      offered = true; turno.ofrecida = true;
+      self._ctl(deviceId, { type: 'yq', id: fileId, tr: tr ? 1 : 0, size: data.length, meta: wire, pk: e2eMyPublicKey() }).catch(function(e) { offered = false; fail(e); });
     }).then(function(res) {
       self.out.delete(fileId); self._soltar('out', fileId);
       self.stats.sent++; if (peer) delete self._racha[peer];
@@ -153,11 +180,12 @@ export class CaminoNuevo {
       return res;
     }, function(e) {
       self.out.delete(fileId); self._soltar('out', fileId);
-      self.stats.failed++;
       if (offered) self._ctl(deviceId, { type: 'yx', id: fileId }).catch(function() {});
+      if (callado(e)) { console.log(cfg.tag + ' ' + fileId + ': ' + (e.code === 'CN_CEDIDO' ? 'el otro ofreció uno a la vez y va primero el suyo; luego sale este' : 'el otro aún cierra lo anterior; se le vuelve a ofrecer')); throw e; } // i18n-ok: registro (F-89: no es un fallo)
+      self.stats.failed++;
       var code = (e && e.code) || 'CN_OTHER';
       console.warn(cfg.tag + ' ' + fileId + ': ' + (e && e.message) + ' (' + code + ') → siguiente camino'); // i18n-ok: registro
-      if (peer) self.noteFail(peer, code);
+      if (peer) { self.noteFail(peer, code); if (cfg.k === 'aw') self._tarjeta(peer, code, deviceId); }
       throw e;
     });
   }
@@ -168,9 +196,9 @@ export class CaminoNuevo {
     if (!id) return true;
     var st = self.out.get(id);
     if (/^y[akn]$/.test(p.type) && st && !self._sameLink(st.deviceId, deviceId)) { console.warn(cfg.tag + ' ' + id + ': respuesta por otro enlace: ignorada'); return true; }
-    if (p.type === 'yk') { if (st) st.onAck(); return true; }
-    if (p.type === 'ya') { if (st) { st.onAck(); st.onCreds(p.c); } return true; }
-    if (p.type === 'yn') { if (st) { st.onAck(); st.onNo(p.why, p.code); } return true; }
+    if (p.type === 'yk') { if (st && st.onAck) st.onAck(); return true; }
+    if (p.type === 'ya') { if (st && st.onCreds) { st.onAck(); st.onCreds(p.c); } return true; }
+    if (p.type === 'yn') { if (st && st.onNo) { st.onAck(); if (p.tu === 1 && st.ceder && self.turno && self.turno.id === id) cede(self, true); else st.onNo(p.why, p.code); } return true; } // F-89: tu = «voy yo primero»
     if (p.type === 'yx') {
       var inc0 = self.incoming.get(id);
       if (inc0 && inc0.deviceId === deviceId) { console.log(cfg.tag + ' ' + id + ': quien envía canceló: desmonto'); self._nativeCancel(id); self._free(id); }
@@ -183,13 +211,18 @@ export class CaminoNuevo {
     var no = function(why, code) { console.warn(cfg.tag + ' No recibo ' + id + ': ' + why); self._ctl(deviceId, { type: 'yn', id: id, why: why, code: code }).catch(function() {}); }; // i18n-ok: registro
     if (self._notDirect(deviceId)) { no('sin enlace directo', 'CNP_OTHER'); return true; }
     if (!self.ok) { no('no soportado', 'CNP_UNSUPPORTED'); return true; }
-    if (self.turno || self.incoming.size) { no('ocupado', 'CNP_BUSY'); return true; }
+    var cr0 = self.turno ? self._cruce(deviceId, from, p.tr === 1) : null; // F-89: ofertas cruzadas entre los mismos dos
+    if (cr0 === 'acaba') { alAcabar(self, p, deviceId); return true; }
+    if (cr0 === 'espera') { self._ctl(deviceId, { type: 'yn', id: id, why: 'ocupado', code: 'CNP_BUSY', tu: 1 }).catch(function() {}); return true; }
+    if ((self.turno && !cr0) || self.incoming.size) { no('ocupado', 'CNP_BUSY'); return true; }
     if (!(p.size > 0) || p.size > cfg.max) { no('tamaño', 'CNP_SIZE'); return true; }
     if (!from || self._nexoOf(deviceId) !== from) { no('enlace', 'CNP_OTHER'); return true; }
     // Las credenciales abren una red o un canal de este teléfono: solo para un CONTACTO con su clave guardada, y cifradas para él
     var key = self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, from);
     if (!key || !(typeof self.ble._contactKey === 'function' && self.ble._contactKey(from))) { no('no es contacto', 'CNP_NOT_CONTACT'); return true; }
-    if (!self._tomar('in', id)) { no('ocupado', 'CNP_BUSY'); return true; }
+    if (cr0 === 'cedo') cede(self);
+    if (!self._tomar('in', id, from)) { no('ocupado', 'CNP_BUSY'); return true; }
+    self.turno.bytes = p.size;
     self._ctl(deviceId, { type: 'yk', id: id }).catch(function() {});
     self._hosting = { id: id, deviceId: deviceId };
     var tk = _token(), tH = Date.now();

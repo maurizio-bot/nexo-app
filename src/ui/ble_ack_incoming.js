@@ -1,10 +1,13 @@
+import { corta } from './corta.js'; // F-167
 import { idDeAqui, rxClave, _deQuien } from '../core/id_autor.js';
+import { XS_MAX } from './adj_opciones.js';
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
-import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, _bigxBlk, _bigxMinChunks, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
-import { _isBLEContact } from './ble_helpers.js';
+import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkBad, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, _bigxBlk, _bigxMinChunks, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
+import { _isBLEContact } from './ble_helpers.js'; import { trozoMudo } from './bloqueo.js'; import { evidTrozo } from './evidencia.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { rxTandaListo } from './rx_disco.js'; // F-37
 import { e1Retired } from '../vault/e2e_proto.js'; // P5·S5 (#13): «sr» sin firma solo antes del corte
+import { soLee } from './sello_oculto.js';
 import { SYNC_X } from './ble_sync.js'; // S2/S3 (07-12): versión de la sincronía
 import { afterArrivals } from './llegadas.js'; // dueño 09-12: la sincronía arranca después de que entre lo recibido
 // palomitas (k) (diag. dueño 14-12 20:25 UTC, S23: «sin firma válida o vencida (vencida o desconocida)» y la sincronía no converge): el
@@ -63,7 +66,7 @@ export const ackIncoming = {
       if (type === 'sr') { this._handleSessionSyncResponse(deviceId, msg); return true; }
       if (type === 'sd') { this._handleSyncDiff(deviceId, msg); return true; } // S1: sincronía por tramos (ble_sync.js)
       if (type === 'c' || type === 'f') {
-        this._handleIncomingChunk(deviceId, msg, type, dataObj.ts, dataObj.entero);
+        this._handleIncomingChunk(deviceId, msg, type, dataObj.ts, dataObj.entero, dataObj.at, dataObj.medio);
         return true;
       }
       if (type === 'fm' || type === 'fd') {
@@ -77,7 +80,8 @@ export const ackIncoming = {
   },
   // rxTs: cuándo llegó este trozo (con la app cerrada, cuándo lo guardó la parte nativa)
   // guardado: el nativo lo tiene ENTERO en su buzón y ya lo confirmó (F-37): no se puede descartar esperando un reenvío
-  _handleIncomingChunk(deviceId, msg, type, rxTs, guardado) {
+  // at (F-168): cuándo lo mandó el otro (internet); sin él, ahora. medio: el nativo solo tiene parte de ese intento
+  _handleIncomingChunk(deviceId, msg, type, rxTs, guardado, at, medio) {
     var self = this;
     var msgId = msg.m || msg.msgId;
     var idx = (typeof msg.i === 'number') ? msg.i : msg.idx;
@@ -94,8 +98,10 @@ export const ackIncoming = {
     // millones de índices en el hilo principal (congelación de la interfaz → ANR). Por encima de MAX_CHUNKS es un
     // ataque: se ignora. Esto también acota idx (idx<total), así que corta el array de huecos de más abajo.
     if (total > MAX_CHUNKS) return;
+    var abierto = self.incomingBuffers.get(msgId), deAntes = abierto && abierto.meta && abierto.meta.fr;
+    if (trozoMudo(from || deAntes || self._resolveNexoId(deviceId), msg, self.ble && self.ble.localNexoId)) { if (abierto) self.dropAssembly(msgId); evidTrozo(self, from || deAntes || self._resolveNexoId(deviceId), msg, deviceId, rxTs); return; } // F-90, F-91
     // Trozo dañado por el camino: se ignora (queda como hueco y se vuelve a pedir)
-    if (msg.k !== undefined && msg.k !== _chunkCheck(msg)) {
+    if (_chunkBad(msg)) {
       self.stats = self.stats || {}; self.stats.badChunks = (self.stats.badChunks || 0) + 1;
       console.warn('[BleAckSystem] Trozo ' + idx + ' de ' + msgId + ' dañado: se vuelve a pedir');
       // Se pide ya (sin esperar a notar el hueco): el emisor lo reenvía enseguida
@@ -131,6 +137,11 @@ export const ackIncoming = {
     }
     var buf = self.incomingBuffers.get(msgId);
     if (buf && buf._loading) return;   // 3007: se está trayendo del teléfono lo ya recibido para juntarlo
+    // F-168: medio intento guardado por el nativo no tira lo que ya tengo de otro igual o más nuevo (el relé no lo repite)
+    if (medio) {
+      var tengo = buf || (_isNetDevice(deviceId) && !self._bigxAjeno(self._bigxIn.get(msgId), deviceId) && self._bigxIn.get(msgId)); // o a medias en el disco
+      if (tengo && ((msg.a || '') !== (tengo.a || '') || total !== tengo.total) && at <= (tengo.at || 0)) return;
+    }
     // 3007: archivo grande por internet a medias guardado en el teléfono (p. ej. tras reiniciarse la app) → seguir donde iba
     if (!buf && type !== 'c' && _isNetDevice(deviceId)) buf = self._bigxRestore(deviceId, msgId, msg, total);
     // M1b (06-12): el primer trozo de un intento que SIGUE (ro = desde qué carácter, ra = la marca del intento que tengo a medias): lo
@@ -138,6 +149,15 @@ export const ackIncoming = {
     // más de lo que tengo de corrido), sin lo de antes no se podría juntar: se le pide que empiece DE CERO (z:1).
     var carry = null;
     if (idx === 0 && msg.ro !== undefined && !(buf && (msg.a || '') === (buf.a || ''))) {
+      // T-GR3: lo que llegó por internet está por bloques en el disco (trozo null): se trae y se vuelve a mirar. Antes contaba como que no lo tenía
+      if (buf && Number.isInteger(msg.ro) && msg.ro > 0 && msg.ra === (buf.a || '') && self._bigxEnDisco(buf, msgId).length) {
+        buf._loading = true;
+        self._bigxTrae(buf, msgId).then(function() {
+          buf._loading = false;
+          if (self.incomingBuffers.get(msgId) === buf) self._handleIncomingChunk(deviceId, msg, type, rxTs, guardado, at, medio);
+        }, function() { buf._loading = false; });
+        return;
+      }
       var pre0 = (buf && Number.isInteger(msg.ro) && msg.ro > 0 && msg.ra === (buf.a || '')) ? self._contiguousText(buf) : null;
       if (pre0 !== null && msg.ro <= pre0.length) carry = pre0.substring(0, msg.ro);
       else {
@@ -195,7 +215,7 @@ export const ackIncoming = {
       buf = {
         chunks: new Map(), total: total, t0: Date.now(), // 3081: t0 = llegó el primer trozo (velocidad de recepción)
         meta: {
-          f: msg.f || 'NEXO',
+          f: msg.f || 'NEXO', nf: msg.nf,
           fr: resolvedFrom,
           senderNexoId: resolvedFrom,
           fromNexoId: resolvedFrom,
@@ -220,12 +240,12 @@ export const ackIncoming = {
 
           thumb: msg.th || null,
           pages: msg.pg || null,
-          caption: (typeof msg.cp === 'string' && msg.cp) ? msg.cp.substring(0, 1000) : undefined, // 3242: comentario
-          xs: (typeof msg.xs === 'string' && msg.xs.length < 4000) ? msg.xs : undefined, // 4A (23-11): comentario y «ver una vez», sellados
-          dst: msg.dt || null,
+          caption: (typeof msg.cp === 'string' && msg.cp) ? corta(msg.cp, 1000) : undefined, // 3242: comentario
+          xs: (typeof msg.xs === 'string' && msg.xs.length < XS_MAX) ? msg.xs : undefined, // 4A (23-11): comentario y «ver una vez», sellados
+          dst: msg.dt || null, so: soLee(msg),
           hp: msg.hp || 0
         },
-        received: 0, deviceId: deviceId, lastActivity: Date.now(),
+        received: 0, deviceId: deviceId, lastActivity: Date.now(), at: at || Date.now(),
         isChat: type === 'c', nackSent: false, a: msg.a || ''
       };
       self.incomingBuffers.set(msgId, buf);
@@ -322,7 +342,7 @@ export const ackIncoming = {
       self._bigxForget(msgId);
       return null;
     }
-    var buf = { chunks: new Map(), total: total, meta: rec.meta || {}, received: 0, deviceId: deviceId, lastActivity: Date.now(), isChat: false, nackSent: false, a: rec.a, diskBlocks: new Set(), bigx: true };
+    var buf = { chunks: new Map(), total: total, meta: rec.meta || {}, received: 0, deviceId: deviceId, lastActivity: Date.now(), at: rec.at || 0, isChat: false, nackSent: false, a: rec.a, diskBlocks: new Set(), bigx: true };
     (rec.blocks || []).forEach(function(k) {
       var s0 = k * _bigxBlk(msgId), e0 = Math.min(total, s0 + _bigxBlk(msgId));
       for (var i = s0; i < e0; i++) { if (!buf.chunks.has(i)) { buf.chunks.set(i, null); buf.received++; if (typeof buf.maxIdx !== 'number' || i > buf.maxIdx) buf.maxIdx = i; } }
@@ -355,22 +375,25 @@ export const ackIncoming = {
     if (!arr) return;
     var s0 = k * _bigxBlk(msgId), e0 = s0 + _bigxBlk(msgId);
     buf.bigx = true; buf._bigxSaving.add(k);
-    window.vaultBigxInPutBlock(msgId, k, arr, { a: buf.a || '', total: buf.total, meta: buf.meta, from: deNx || (buf.meta && buf.meta.fr) }).then(function(ok) {
+    window.vaultBigxInPutBlock(msgId, k, arr, { a: buf.a || '', total: buf.total, meta: buf.meta, at: buf.at || 0, from: deNx || (buf.meta && buf.meta.fr) }).then(function(ok) {
       buf._bigxSaving.delete(k);
       if (!ok || buf._assembled || buf._loading || self.incomingBuffers.get(msgId) !== buf) return;   // juntándose: se queda en memoria
       buf.diskBlocks.add(k);
       for (var j = s0; j < e0; j++) { var cj = buf.chunks.get(j); if (typeof cj === 'string') { buf.mem = Math.max(0, (buf.mem || 0) - cj.length); buf.chunks.set(j, null); } }
       var rec = self._bigxIn.get(msgId);
-      if (!rec || rec.a !== (buf.a || '') || rec.total !== buf.total) { rec = { a: buf.a || '', total: buf.total, meta: buf.meta, from: deNx || '', blocks: [] }; self._bigxIn.set(msgId, rec); }
+      if (!rec || rec.a !== (buf.a || '') || rec.total !== buf.total) { rec = { a: buf.a || '', total: buf.total, meta: buf.meta, at: buf.at || 0, from: deNx || '', blocks: [] }; self._bigxIn.set(msgId, rec); }
       if (rec.blocks.indexOf(k) < 0) rec.blocks.push(k);
     }, function() { buf._bigxSaving.delete(k); });
   },
-  // Trae del teléfono los bloques guardados (de uno en uno) y junta; si falta alguno, se piden de nuevo esos trozos
-  _bigxLoadThenAssemble(buf, deviceId, senderId, msgId) {
-    var self = this;
-    buf._loading = true;
-    var ks = [], bad = [];   // los bloques que están solo en el teléfono (trozos con valor null)
+  // Los bloques que están solo en el teléfono (trozos con valor null)
+  _bigxEnDisco(buf, msgId) {
+    var ks = [];
     for (var iq = 0; iq < buf.total; iq++) { if (buf.chunks.get(iq) === null) { var kq = Math.floor(iq / _bigxBlk(msgId)); if (ks.indexOf(kq) < 0) ks.push(kq); } }
+    return ks;
+  },
+  // Los trae a la memoria, de uno en uno; los que ya no estén quedan como hueco. Devuelve (promesa) cuántos faltan
+  _bigxTrae(buf, msgId) {
+    var ks = this._bigxEnDisco(buf, msgId), bad = [];
     var step = function(i) {
       if (i >= ks.length) return Promise.resolve();
       var k = ks[i];
@@ -381,15 +404,23 @@ export const ackIncoming = {
         return step(i + 1);
       });
     };
-    step(0).then(function() {
+    return step(0).then(function() {
+      bad.forEach(function(k) {
+        buf.diskBlocks.delete(k);
+        var s0 = k * _bigxBlk(msgId), e0 = Math.min(buf.total, s0 + _bigxBlk(msgId));
+        for (var j = s0; j < e0; j++) { if (buf.chunks.get(j) === null) { buf.chunks.delete(j); buf.received--; } }
+      });
+      return bad.length;
+    });
+  },
+  // Trae del teléfono los bloques guardados (de uno en uno) y junta; si falta alguno, se piden de nuevo esos trozos
+  _bigxLoadThenAssemble(buf, deviceId, senderId, msgId) {
+    var self = this;
+    buf._loading = true;
+    self._bigxTrae(buf, msgId).then(function(faltan) {
       buf._loading = false;
-      if (bad.length) {
-        bad.forEach(function(k) {
-          buf.diskBlocks.delete(k);
-          var s0 = k * _bigxBlk(msgId), e0 = Math.min(buf.total, s0 + _bigxBlk(msgId));
-          for (var j = s0; j < e0; j++) { if (buf.chunks.get(j) === null) { buf.chunks.delete(j); buf.received--; } }
-        });
-        console.warn('[BleAckSystem] ' + msgId + ': faltan ' + bad.length + ' bloque(s) guardados en el teléfono: se piden de nuevo');
+      if (faltan) {
+        console.warn('[BleAckSystem] ' + msgId + ': faltan ' + faltan + ' bloque(s) guardados en el teléfono: se piden de nuevo');
         buf.lastActivity = Date.now();
         self._sendNack(deviceId, msgId, self._findMissing(buf));
         return;
@@ -577,6 +608,9 @@ export const ackIncoming = {
     var stream = this.outgoingStreams.get(msgId);
     if (!stream) return;
     if (!this._ackFromStreamLink(stream, deviceId)) { console.warn('[BleAckSystem] Confirmación de ' + msgId + ' por otro enlace: ignorada'); return; }
+    // upgrade.js --caso=acuse (25-12): el intento nuevo (_restartStream) aún no partió sus trozos (total 0): lo que confirma un trozo es del intento
+    // de antes, por el otro camino. Pasaba el filtro y 0 de 0 contaba como «completo»: ✓✓ de un archivo que nunca llegaba
+    if (!isFinal && !(stream.total > 0)) return;
     if (!isFinal && total && stream.total && total !== stream.total) return;
     if (msg.bf) this.markBin(stream.deviceId);
     stream.lastAckAt = stream._ackAt = Date.now(); stream._downWaitMs = 0; stream._storedSince = 0; stream._storedWaitMs = 0; // 3353: el otro confirma: el calendario de «ya guardado» empieza de nuevo
@@ -590,6 +624,7 @@ export const ackIncoming = {
     var ackedIndices = [];
     if (msg.r) {
       ackedIndices = _decompressRanges(msg.r, stream.total);
+      if (!_isNetDevice(stream.deviceId) && typeof stream.soloTiene === 'function') stream.soloTiene(ackedIndices);
     } else if (typeof msg.b === 'string' && msg.b.length > 0) {
       for (var i = 0; i < Math.min(msg.b.length, stream.total); i++) {
         if (msg.b.charAt(i) === '1') ackedIndices.push(i);
@@ -665,6 +700,7 @@ export const ackIncoming = {
       stream.handleFinalAck();
       return;
     }
+    if (!(stream.total > 0)) return; // igual que en _handleBlockAck
     var mask = msg.r || '';
     for (var i = 0; i < Math.min(mask.length, stream.total); i++) {
       if (mask.charAt(i) === '1') stream.ackedMask[i] = true;
@@ -699,11 +735,11 @@ export const ackIncoming = {
     var myLastSeq = 0;
     if (window.vaultLoadMessages && peerNexoId) {
       // dueño 09-12: mi resumen va DESPUÉS de que entre lo recibido (si no, el otro ve «me falta» lo que ya me llegó y lo reenvía)
-      afterArrivals(self.ble, 'respuesta de sincronía a ' + peerNexoId).then(function() { return window.vaultLoadMessages(peerNexoId); }).then(function(msgs) {
+      afterArrivals(self.ble, 'respuesta de sincronía a ' + peerNexoId).then(function() { return self._whenMyNx(); }).then(function() { return window.vaultLoadMessages(peerNexoId); }).then(function(msgs) {
         if (msgs && msgs.length > 0) {
           myLastSeq = _maxSeqFromPeer(msgs);
         }
-        var me = (self.ble && self.ble.localNexoId) || 'unknown';
+        var me = self.ble && self.ble.localNexoId; if (!me) return; // F-ROTID2: de «unknown» no le sirve a nadie
         var resp = { v: PROTOCOL_VERSION, t: 'sr', fr: me, l: myLastSeq };
         var send = function() { if (self.ble && self.ble._sendMessageNative) self.ble._sendMessageNative(deviceId, JSON.stringify(resp), null).catch(function(){}); };
         // Auditoría 23-11 (C-N10): la respuesta va FIRMADA con el secreto de la pareja y atada al número al azar del «ss» (ver
@@ -818,7 +854,7 @@ export const ackIncoming = {
     var myLastSeq = 0;
     if (window.vaultLoadMessages) {
       // dueño 09-12 («la sincronía arranca DESPUÉS de que hayan llegado»): frío, vuelta a la app, abrir el chat desde el aviso, saludo del enlace
-      afterArrivals(self.ble, 'sincronía con ' + peerNexoId).then(function() { return Promise.all([window.vaultLoadMessages(peerNexoId), self._syncSummary(peerNexoId, 0).catch(function() { return null; })]); }).then(function(rr) {
+      afterArrivals(self.ble, 'sincronía con ' + peerNexoId).then(function() { return self._whenMyNx(); }).then(function(me) { if (!me) throw new Error('sin ID propio'); return Promise.all([window.vaultLoadMessages(peerNexoId), self._syncSummary(peerNexoId, 0).catch(function() { return null; })]); }).then(function(rr) {
         var msgs = rr[0], S1 = rr[1];
         myLastSeq = _maxSeqFromPeer(msgs);
         // C-N10: número al azar que la respuesta («sr») tiene que firmar (por contacto; un solo uso, guardado 24 h: palomitas (k))
@@ -831,7 +867,7 @@ export const ackIncoming = {
         self._ssNonces.set(snx, pend);
         if (self._ssNonces.size > 200) self._ssNonces.delete(self._ssNonces.keys().next().value);
         _ssSave(self);
-        var ssObj = { v: PROTOCOL_VERSION, t: 'ss', fr: (self.ble && self.ble.localNexoId) || 'unknown', l: myLastSeq, n: n };
+        var ssObj = { v: PROTOCOL_VERSION, t: 'ss', fr: self.ble.localNexoId, l: myLastSeq, n: n };
         if (S1) { ssObj.o = S1.own; ssObj.x = SYNC_X; if (S1.sc) ssObj.u = S1.sc.h; } // S1: pide el resumen del chat (lo más viejo que guardo si estoy cerca del tope; 0 = todo); S2/S3: x
         try { var pl = self._syncPulling && self._syncPulling(snx); if (pl && !pl.told) { ssObj.p = 1; pl.told = true; } } catch (eP) {} // deslizar: el otro también va hasta igual
         var payload = JSON.stringify(ssObj);

@@ -9,9 +9,16 @@ function suma(o) {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36);
 }
+const KC_NO = ['k', 'kc', 'i', 'n', 'd', 'a', 'hp', 'ro', 'ra'];
+function sumaCab(o) { // TrozosBt.sumaCab
+  const s = Object.keys(o).filter((k) => o[k] !== undefined && !KC_NO.includes(k)).sort().map((k) => k + '=' + (typeof o[k] === 'string' ? 's' + o[k].length + ':' + o[k] : typeof o[k] === 'boolean' || Number.isSafeInteger(o[k]) ? 'v' + o[k] : 'o')).join('|');
+  let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(36);
+}
 function trozo(e, i) {
   const o = Object.assign(i === 0 ? JSON.parse(e.h) : { v: 2, t: e.t, m: e.id }, { i, n: e.n, d: e.d.substr(i * e.tam, e.tam), a: e.a + 'n' + e.tam.toString(36) });
-  o.k = suma(o); return JSON.stringify(o);
+  if (i === 0) o.kc = sumaCab(o);
+  o.k = suma(o); return JSON.stringify(i === 0 ? Object.assign({ v: o.v, t: o.t, m: o.m, kc: '' }, o) : o);
 }
 const base = (e) => { let i = 0; while (e.hay.has(i)) i++; return i; };
 function empuja(ph, e, t) {
@@ -58,4 +65,4 @@ function oye(ph, mac, nx, j) {
   if (!e.visto || e.hay.size > antes) { e.visto = true; e.avanceAt = t; x.bleTries = 0; x.bleNextAt = 0; }
   if (e.mac === mac) empuja(ph, e, t);
 }
-module.exports = { sirve, oye };
+module.exports = { sumaCab, sirve, oye, suma };

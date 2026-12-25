@@ -1,6 +1,7 @@
 import com.nexo.ble.GwServe
 import com.nexo.ble.NetBg
 import com.nexo.ble.OutboxBle
+import com.nexo.ble.OutboxChallenge
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.test.*
@@ -52,6 +53,41 @@ class GwServeTest {
         val a = r.f.sent.single()
         assertEquals("s24", a.first); assertEquals("a", a.second.optString("op")); assertEquals(R, a.second.getJSONArray("u").getString(0))
         assertEquals(T, a.second.optString("from")); assertEquals(1, a.second.optInt("w"))
+    }
+
+    // F-124: quien pregunta de paso (pa:1, no dice quién es) recibe internet y tampoco sabe quién se lo presta
+    @Test fun aUnDesconocidoDePasoLePrestaSinDecirQuienEs() {
+        val r = Rig(); val de = "nxpasopas0"; val pa = { o: JSONObject -> o.put("pa", 1); Unit }
+        r.gw.handle("bb02", ig("q", de, pa))
+        r.gw.handle("bb02", ig("o", de) { it.put("pa", 1).put("s", "0123456789ab").put("u", R) }); r.runLater()
+        r.gw.handle("bb02", ig("f", de) { it.put("pa", 1).put("s", "0123456789ab").put("d", evFrame(1059)) })
+        assertEquals(1, r.socks.single().up.size); r.down.single()("[\"EOSE\",\"s\"]")
+        assertEquals(listOf("a", "k", "e"), r.f.sent.map { it.second.optString("op") })
+        val yo = r.f.sent.map { it.second.optString("from") }.distinct()
+        assertEquals(1, yo.size, "el mismo nombre en todo el enlace"); assertTrue(Regex("^nx[0-9a-z]{8}$").matches(yo[0])); assertNotEquals(T, yo[0])
+        assertTrue(r.f.sent.all { it.second.optInt("pa") == 1 && !it.second.toString().contains(T) })
+        r.gw.handle("cc03", ig("q", "nxotrootr0", pa))
+        assertNotEquals(yo[0], r.f.sent.last().second.optString("from"), "otro enlace, otro nombre")
+        r.gw.handle("s24", ig("q")); assertEquals(T, r.f.sent.last().second.optString("from"), "a quien no pregunta de paso, como siempre")
+    }
+
+    @Test fun elNombreDePasoDuraLoQueElEnlace() {
+        val r = Rig(); r.gw.contacto = { mac, _ -> mac == "s24" }
+        val yo = { r.f.sent.last().second.optString("from") }
+        r.gw.handle("bb02", ig("q")); val uno = yo(); assertNotEquals(T, uno, "no es contacto: no se le dice aunque no diga que va de paso")
+        r.gw.handle("bb02", ig("o") { it.put("pa", 1).put("s", "0123456789ab").put("u", R) }); r.runLater()
+        r.gw.contacto = { _, _ -> true }; r.gw.handle("bb02", ig("q")); assertEquals(uno, yo(), "a mitad no cambia")
+        r.gw.handle("bb02", ig("f", "nxotrootr0") { it.put("s", "0123456789ab").put("d", evFrame(1059)) }); assertEquals(1, r.socks.single().up.size, "su sesión sigue aunque diga otro nombre")
+        for (i in 0..250) r.gw.handle("m$i", ig("q") { it.put("pa", 1) })
+        r.down.single()("[\"EOSE\",\"s\"]"); assertEquals(uno, yo(), "con sesión no pierde su nombre")
+        r.gw.linkClosed("bb02"); r.gw.handle("bb02", ig("q") { it.put("pa", 1) }); assertNotEquals(uno, yo()); assertNotEquals(T, yo())
+        r.gw.handle("s24", ig("q")); assertEquals(T, yo())
+    }
+
+    @Test fun loPedidoEnUnCorteNoPasaAOtroEnlace() {
+        val r = Rig(); r.gw.handle("bb02", ig("q") { it.put("pa", 1) }); r.urls.clear()
+        r.gw.handle("bb02", ig("o") { it.put("pa", 1).put("s", "0123456789ab").put("u", R) }); val n = r.f.sent.size
+        r.gw.linkClosed("bb02"); r.urls.add(R); r.gw.netChanged(); assertEquals(n, r.f.sent.size); assertEquals(0, r.gw.sessions())
     }
 
     @Test fun sinInternetOSinBateriaDiceQueNo() {
@@ -264,6 +300,50 @@ class GwServeTest {
         assertTrue(r.socks.single().closed, "a los 60 s sin avanzar: se cierra (el que pide reabre y vuelve a pedir)")
         assertEquals(0, r.gw.sessions())
     }
+
+    // SEG-S: quien pregunta diciendo ser un contacto mío no sabe quién soy hasta demostrarlo
+    private val clave = ByteArray(32) { 5 }
+    private fun bandeja(f: Fake, sabe: Boolean): OutboxBle {
+        val bg = NetBg({ _, _, _, _, _, _ -> }, { })
+        if (sabe) OutboxChallenge.nuevos.add(A) else OutboxChallenge.nuevos.clear()
+        return OutboxBle({ T }, { bg }, { if (it == A) clave else null }, f).also { it.gw = GwServe({ T }, { listOf(R) }, { false }, f) }
+    }
+    @AfterTest fun limpia() { OutboxChallenge.nuevos.clear() }
+    private fun nadaMio(f: Fake) = assertTrue(f.sent.none { it.second.toString().contains(T) }, "mi ID salió: ${f.sent}")
+    @Test fun quienDiceSerUnContactoNoSabeQuienSoySinDemostrarlo() {
+        val f = Fake(); val o = bandeja(f, true)
+        assertTrue(o.heard("bb02", ig("q"))); assertTrue(o.heard("bb02", ig("o") { it.put("s", "0123456789ab").put("u", R) }))
+        nadaMio(f); val reto = f.sent.single().second; assertEquals("oc", reto.getString("type")); assertFalse(reto.has("from"))
+        o.heard("bb02", JSONObject().put("v", 1).put("type", "or").put("n", reto.getString("n")).put("a", "AAAAAAAAAAAAAAAA").toString()); nadaMio(f); assertEquals(1, f.sent.size)
+    }
+    @Test fun elContactoDeVerdadLoDemuestraYSeLeContestaLoQuePregunto() {
+        val f = Fake(); val o = bandeja(f, true); o.heard("s24", ig("q"))
+        val r = OutboxChallenge.answer(f.sent.single().second.toString(), A, ids = { listOf(C, T) }) { nx, x -> if (nx == T) NetBg.ackMac(clave, x) else NetBg.ackMac(ByteArray(32) { 9 }, x) }
+        assertNotNull(r); assertFalse(r.contains(A), "la respuesta tampoco dice quién es: puede ser un reto repetido por otro"); o.heard("s24", r)
+        val a = f.sent.last().second; assertEquals("a", a.optString("op")); assertEquals(T, a.optString("from")); assertEquals(2, f.sent.size)
+        o.heard("s24", ig("q")); assertEquals(3, f.sent.size, "ya comprobado: directo")
+    }
+    @Test fun seCierraElEnlaceYLoPreguntadoNoPasaAlSiguiente() {
+        val f = Fake(); val o = bandeja(f, true); val de = { m: JSONObject -> OutboxChallenge.answer(m.toString(), A, ids = { listOf(T) }) { _, x -> NetBg.ackMac(clave, x) }!! }
+        o.heard("s24", ig("w") { it.put("t", "x") }); o.heard("s24", ig("q")); o.closed("s24")
+        o.heard("s24", ig("o") { it.put("s", "0123456789ab").put("u", "wss://otro") }); val n = f.sent.size
+        o.heard("s24", de(f.sent.last().second)); assertEquals(listOf("k"), f.sent.drop(n).map { it.second.optString("op") }, "solo lo preguntado por este enlace")
+        o.closed("s24"); o.heard("s24", ig("q")); assertEquals("oc", f.sent.last().second.optString("type"), "enlace nuevo: lo tiene que demostrar otra vez")
+    }
+    @Test fun loQueCerroAntesDeDemostrarloNoSeAbreYElRetoPerdidoSeRepite() {
+        val f = Fake(); val o = bandeja(f, true); var t = 1_000_000_000L; val luego = ArrayList<() -> Unit>(); var vueltas = 0
+        val gw = GwServe({ T }, { listOf(R) }, { false }, f, now = { t }, async = { luego.add(it) }, sleep = { t += it; if (++vueltas == 3) throw InterruptedException() }); o.gw = gw
+        var pide = 0; gw.espera = { _, _ -> pide++; true }
+        gw.handle("s24", ig("o") { it.put("s", "0123456789ab").put("u", R) }); gw.handle("s24", ig("q")); assertEquals(1, luego.size); assertEquals(2, pide)
+        luego.removeAt(0)(); assertEquals(4, pide, "se lo vuelve a pedir")
+        gw.handle("s24", ig("c") { it.put("s", "0123456789ab") }); gw.espera = { _, _ -> false }; gw.probado("s24")
+        assertEquals(0, gw.sessions()); assertEquals(listOf("a"), f.sent.map { it.second.optString("op") })
+    }
+    @Test fun conUnaVersionAnteriorComoSiempre() {
+        val f = Fake(); val o = bandeja(f, false); o.heard("s24", ig("q"))
+        assertEquals("a", f.sent.single().second.optString("op")); assertEquals(T, f.sent.single().second.optString("from"))
+    }
+    private val C = "nxcccccccc"
 
     @Test fun laBandejaNativaLoPasaAlPuenteYNoALaApp() {
         val f = Fake()

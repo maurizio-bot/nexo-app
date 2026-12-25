@@ -7,6 +7,7 @@
 //  G3  sobres de A para esos 4: 4 de grupo (uno por mensaje para B y C) + 4 para D (por miembro) = 8; ninguno por miembro a B ni a C
 //      (base: 12, uno por miembro y mensaje; se cuentan los sobres de mensaje —chat, reenvío, reintento—, no los de Jump que A pasa entre ellos);
 //  G4  D (build vieja) recibe por su sobre de siempre: ninguno de grupo le hace falta.
+//  G7  de un sobre de grupo solo vale el mensaje del grupo: lo demás que ponga su autor no se usa; G8 y el autor es quien lo firmó; G9 nombre, orden y hora con otro tipo no entran.
 // Uso: node gruposobre.js [dir_build]
 'use strict';
 const fs = require('fs');
@@ -170,9 +171,16 @@ let relays = [];
     const escuchaC = D.win.bleInterface.net.grpTags ? Array.from(D.win.bleInterface.net.grpTags.keys()) : [];
     r.G6_etiquetas_tras_salir = nuevas.length;
     r.G6_el_que_sale_no_la_calcula = nuevas.length > 0 && !nuevas.some((t) => deC.indexOf(t) >= 0 || escuchaC.indexOf(t) >= 0);
+    // G7: lo que un miembro ponga en su sobre fuera del mensaje del grupo (un adjunto, otro id) no se usa: llega el texto, al grupo, con su id
+    const armar = A.win.bleInterface._chatEnv, en = etiquetas.length, idA = id(A); let puestos = 0;
+    A.win.bleInterface._chatEnv = function () { const e = armar.apply(this, arguments); if (/nexo_grp/.test(String(e.payload.text))) { e.payload.attachment = { type: 'attachment', attachmentType: 'image/png', payload: 'BwcHBwcHBwcHBwcH', meta: { name: 'fuera.png' } }; e.messageId = 'msg1700000000000fuera'; e.payload.senderName = { a: 1 }; e.seq = 'x'; e.ts = {}; if (/ocho/.test(e.payload.text)) e.payload.senderNexoId = idC; puestos++; } return e; };
+    sendText(A, 'siete'); r.G7_llega_s = await waitFor(async () => (await has(B, gid, 'siete')) && (await has(C, gid, 'siete')), 20000); sendText(A, 'ocho'); r.G8_llega_s = await waitFor(async () => has(B, gid, 'ocho'), 20000); A.win.bleInterface._chatEnv = armar;
+    const oB = (await B.win.vaultLoadMessages(gid)).find((m) => vis(m.content).trim() === 'ocho') || {}; r.G8_de = [oB.senderNexoId, idA, idC]; r.G8_autor_de_verdad = r.G8_llega_s !== null && String(oB.senderNexoId).toLowerCase() === idA;
+    const deB = (await B.win.vaultLoadMessages(gid)).find((m) => vis(m.content).trim() === 'siete') || {}, uno = JSON.stringify(await B.win.vaultLoadMessages(idA)), grupo7 = JSON.stringify(await B.win.vaultLoadMessages(gid));
+    r.G7_por_sobre = puestos > 0 && etiquetas.length > en; r.G7_solo_el_mensaje = r.G7_llega_s !== null && uno.indexOf('fuera.png') < 0 && grupo7.indexOf('fuera.png') < 0 && !/fuera$/.test(String(deB.messageId || deB.msgId)); r.G9_tipos = [typeof deB.senderName, typeof deB.seq, typeof deB.timestamp]; r.G9_ok = r.G9_tipos.join() === 'string,number,number';
   }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.grupo && r.G1_llegan && r.G2_entregados && r.G3_un_sobre_por_mensaje && r.G4_vieja_por_miembro && r.G5_no_miembro_con_el_id_no_la_calcula && r.G5_miembros_la_escuchan && r.G6_el_que_sale_no_la_calcula && !r.errores.length;
+  const ok = r.grupo && r.G1_llegan && r.G2_entregados && r.G3_un_sobre_por_mensaje && r.G4_vieja_por_miembro && r.G5_no_miembro_con_el_id_no_la_calcula && r.G5_miembros_la_escuchan && r.G6_el_que_sale_no_la_calcula && r.G7_por_sobre && r.G7_solo_el_mensaje && r.G8_autor_de_verdad && r.G9_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GRUPOSOBRE ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_gruposobre.txt'), logs.join('\n'));

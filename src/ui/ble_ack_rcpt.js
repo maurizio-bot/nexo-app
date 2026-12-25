@@ -1,4 +1,4 @@
-import { _normId, _isLanDevice, _isNetDevice } from './ble_ack_shared.js';
+import { _normId, _isLanDevice, _isNetDevice } from './ble_ack_shared.js'; import { puedeSalir } from './bloqueo.js'; import { readReceiptsOn } from './chat_state.js';
 // Reestructuración 07-12 (tamano.js): acuses juntos por Bluetooth (paquete «acks») y acuses que no salieron (3178), sacados de
 // ble_ack.js sin cambios; se unen a BleAckSystem como sus métodos (_mixAck).
 // 3178: acuses que no salieron (ver _rcptNote): por contacto como mucho, intentos de cada uno, vida, pausa entre vueltas por eventos
@@ -128,11 +128,12 @@ export const ackRcpt = {
     var nx = _normId(nexoId);
     if (!/^nx[0-9a-z]{8}$/.test(nx) || !msgId) return;
     var path = this._rcptPath(nx);
-    if (!path) { this._rcptNote(nx, type, msgId, extra, false); return; }
+    if (!path) { if (type === 'read_receipt') this._lrNota(nx, msgId, ''); this._rcptNote(nx, type, msgId, extra, false); return; }
     return type === 'read_receipt' ? this.sendReadReceipt(path.dev, msgId, path.route ? nx : undefined) : this.sendAck(path.dev, msgId, path.route ? nx : undefined, extra);
   },
   // Volver a mandar los acuses de ese contacto que no salieron (lo pide cada evento de enlace; force: el temporizador)
   flushReceipts(nexoId, why, force) {
+    this._lrCarga(); // F-113: los «leído» que quedaron sin salir al cerrar la app
     var self = this, nx = _normId(nexoId), m = this._rcpt && this._rcpt.get(nx);
     if (!m || !m.size) return 0;
     var now = Date.now(), s = this._rcptState(nx);
@@ -141,8 +142,11 @@ export const ackRcpt = {
     if (!path) return 0; // sin camino: espera al próximo evento de enlace
     if (!force && path.via === s.via && now < s.next) return 0; // por el mismo camino que ya falló: espera su turno
     s.at = now; s.via = path.via;
+    if (!readReceiptsOn()) { // F-153: se apagaron las confirmaciones con «leído» aún sin salir: ya no salen, ni si se vuelven a encender
+      m.forEach(function(e, k) { if (e.type === 'read_receipt') { m.delete(k); self._lrQuita(nx, e.msgId); } });
+    }
     var list = [], dropped = 0;
-    m.forEach(function(e, k) { if (++e.tries > RCPT_TRIES || now - e.at > RCPT_TTL_MS) { m.delete(k); dropped++; } else list.push(e); });
+    m.forEach(function(e, k) { if (!puedeSalir(nx, e.msgId)) return; if (++e.tries > RCPT_TRIES || now - e.at > RCPT_TTL_MS) { m.delete(k); dropped++; } else list.push(e); });
     if (dropped) console.warn('[ACUSE] ' + dropped + ' confirmación(es) para ' + nx + ' no salieron tras ' + RCPT_TRIES + ' intentos: se dejan');
     if (!m.size) { this._rcpt.delete(nx); this._rcptReset(nx); }
     if (!list.length) return 0;

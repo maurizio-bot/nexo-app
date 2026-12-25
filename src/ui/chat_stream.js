@@ -1,10 +1,11 @@
-import { _notaCamb, FILE_CHUNK_SIZE, CHAT_CHUNK_SIZE, FILE_WINDOW_SIZE, CHAT_WINDOW_SIZE, FILE_WINDOW_TIMEOUT_MS, CHAT_WINDOW_TIMEOUT_MS, _isLanDevice, _isNetDevice, _grandeCorteTor, LAN_PSEUDO_MTU, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, NET_FILE_CHUNK, NET_CHAT_CHUNK, SMALL_MTU_MIN_CHUNK, FILE_PACING_DELAY_MS, CHAT_PACING_DELAY_MS, GLOBAL_TIMEOUT_MS, INTERACTIVE_MAX_CHARS, MAX_WINDOW_RETRIES, BT_RECHUNK_WRITES, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _noResumeTx, NET_TOR_PREFER_CHUNKS, FILE_GLOBAL_TIMEOUT_MS, PEER_SAFE_MAX_MS, BULK_PRIO, BULK_YIELD_MAX_MS, BULK_YIELD_STEP_MS, _b64BodyStart, _normMac, _isBusyErr, _busyBackoffMs, _fenixYieldBle, _netFileAutoRetry, NET_FILE_AUTORETRY_BUDGET_MS, _binOk, PROTOCOL_VERSION, _nxOf, _chunkCheck, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, TEXT_BUSY_GRACE_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, FENIX_SILENT_RETRIES, BRIDGE_STALL_RETRIES, _normId, BRIDGE_STALL_MS, NET_BIG_MIN_CHUNKS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _isFenixTx } from './ble_ack_shared.js';
-import { streamPath, _bleMax } from './chat_stream_path.js';
-import { streamYield, NET_STORED_WAIT_FIRST_MS, NET_STORED_WAIT_CAP_MS, NET_STORED_WAIT_MAX_MS } from './chat_stream_yield.js';
+import { _notaCamb, FILE_CHUNK_SIZE, CHAT_CHUNK_SIZE, FILE_WINDOW_SIZE, CHAT_WINDOW_SIZE, FILE_WINDOW_TIMEOUT_MS, CHAT_WINDOW_TIMEOUT_MS, _isLanDevice, _isNetDevice, _grandeCorteTor, LAN_PSEUDO_MTU, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, NET_FILE_CHUNK, NET_CHAT_CHUNK, SMALL_MTU_MIN_CHUNK, FILE_PACING_DELAY_MS, CHAT_PACING_DELAY_MS, GLOBAL_TIMEOUT_MS, INTERACTIVE_MAX_CHARS, MAX_WINDOW_RETRIES, BT_RECHUNK_WRITES, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _noResumeTx, NET_TOR_PREFER_CHUNKS, FILE_GLOBAL_TIMEOUT_MS, PEER_SAFE_MAX_MS, BULK_PRIO, BULK_YIELD_MAX_MS, BULK_YIELD_STEP_MS, _b64BodyStart, _normMac, _isBusyErr, _busyBackoffMs, _fenixYieldBle, _netFileAutoRetry, NET_FILE_AUTORETRY_BUDGET_MS, _binOk, PROTOCOL_VERSION, _nxOf, _chunkCheck, _headCheck, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, TEXT_BUSY_GRACE_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, FENIX_SILENT_RETRIES, BRIDGE_STALL_RETRIES, _normId, BRIDGE_STALL_MS, NET_BIG_MIN_CHUNKS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _isFenixTx } from './ble_ack_shared.js';
+import { MARCA } from './sello_marcas.js'; import { nfLee, nfPone, nomTrozo } from './sello_nombre.js'; import { streamPath, _bleMax } from './chat_stream_path.js';
+import { streamYield, NET_STORED_WAIT_FIRST_MS, NET_STORED_WAIT_CAP_MS, NET_STORED_WAIT_MAX_MS } from './chat_stream_yield.js'; import { corta } from './corta.js';
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): etapas y causas de cada archivo (diag. v2 ARCH)
 
 // 17: hasta cuántos trozos de internet (8000 letras c/u) sale un texto en una sola ventana (~200 KB; más largo, por ventanas como siempre)
 var NET_TEXT_WINDOW_MAX = 25;
+var GONE_MS = 15000; // F-112: sin enlace Bluetooth y sin otro camino, cuánto se espera a que vuelva antes de dejar el envío pendiente
 var BT_SILENT_SWITCH_RETRIES = 2; // 3346: ventanas sin un trozo confirmado por un Bluetooth directo antes de pasar a un camino mejor ya listo
 // 3272 (COLA 5, wifidirect.js --broken=fail): el HD de un vídeo (meta.hdFor) tiene su propio tope por Bluetooth (BLE_HD_MAX_CHARS, como en
 // ble_ack.js y ble_ack_files.js). Aquí se comparaba todo contra el tope de un archivo normal: si Wi-Fi Direct fallaba, el HD (3,4 M letras)
@@ -67,7 +68,7 @@ function ChatStream(ackSystem, deviceId, msgId, content, meta, type) {
   this.globalTimeoutMs = this.baseTimeoutMs;
   // Ronda 2767: marca de este intento en cada trozo ('a'): otro intento del mismo mensaje va cifrado distinto y el
   // receptor no debe mezclar sus trozos
-  this.att = (meta && typeof meta._att === 'string' && meta._att) ? meta._att : Math.random().toString(36).substr(2, 3); // 3007: al seguir un envío guardado, la MISMA marca
+  this.att = (meta && typeof meta._att === 'string' && meta._att) ? meta._att : MARCA + Math.random().toString(36).substr(2, 3); // 3007: al seguir un envío guardado, la MISMA marca
   this._windowResolve = null;
   this._windowReject = null;
   this._windowStartAtSend = 0;
@@ -179,9 +180,30 @@ ChatStream.prototype._shouldDeferTinyMtu = function() {
 // por Jump con remitente oculto no lo lleva (no es suyo).
 ChatStream.prototype.start = function() {
   var self = this, ble = self.ble, m = self.meta || {};
-  if (self._sl !== undefined || m.fwd || m.dst || m.sealedFrom || !ble || typeof ble._pairSeal !== 'function') return self._start0();
+  if (m.sealedFrom && m.dst && !m.fwd && self._so === undefined && ble && typeof ble._selloOculto === 'function') { // sin nombre a la vista: su sello (sello_oculto.js)
+    self._mk = self._marcas();
+    return ble._selloOculto(Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId }, self._mk), m.dst).then(function(s) { self._so = s || ''; }, function() { self._so = ''; }).then(function() { return self._start0(); });
+  }
+  if (m.dst && !m.sealedFrom && !m.fwd && self._nf === undefined && ble) return nfPone(self.msgId, ble.localNexoId, m.dst, nomTrozo(m.f)).then(function(nf) { self._nf = nf; return self._start0(); });
+  if (self._sl !== undefined || m.fwd || m.dst || m.sealedFrom || !ble || typeof ble._ponSellos !== 'function') return self._start0();
   var to = _nxOf(m.to) || (typeof ble._destNx === 'function' ? ble._destNx(self.deviceId) : '');
-  return ble._pairSeal(self.msgId, to).then(function(sl) { self._sl = sl || ''; }, function() { self._sl = ''; }).then(function() { return self._start0(); });
+  self._mk = self._marcas(); // las mismas en cada intento: van dentro del sello
+  var o = Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId, a: self.att, tp: m.type, f: nomTrozo(m.f) }, self._mk);
+  return ble._ponSellos(o, self.msgId, to, self.content).then(function() { self._sl = o.sl || ''; self._s2 = o.s2 || ''; self._s3 = o.s3 || ''; self._nf = o.nf || ''; }, function() { self._sl = ''; }).then(function() { return self._start0(); });
+};
+// Lo que el nativo del otro lee del primer trozo para su aviso con la app cerrada (BgInbox.kt)
+ChatStream.prototype._marcas = function() {
+  var r = {}, tp = this.meta.type, b = typeof window !== 'undefined' && window.bleInterface, chat = this.type === 'chat', id = this.msgId;
+  // 3210 (dueño 17-11: «¿por qué a Marcos le llegan notificaciones mías si yo no le mandé nada?»): un fragmento de respaldo (Fénix)
+  // o el medio de un estado viajan ocultos, pero con la app del otro CERRADA o dormida su parte nativa veía «un archivo nuevo» y
+  // avisaba «📎 Archivo». Marca de callado (q:1): ni aviso nativo (BgInbox) ni marca de mensaje nuevo por internet (NetBg)
+  if (tp === 'fenix' || tp === 'stmedia') r.q = 1;
+  if (!b) return r;
+  if (chat && b._callOut && b._callOut.has(id)) r.cl = 1; // Ronda 2759: oferta de llamada troceada: su aviso dice "Llamada entrante"
+  if (chat && b._callVideoOut && b._callVideoOut.has(id)) r.cv = 1; // 3089: videollamada (aviso nativo)
+  if (chat && b._quietOut && b._quietOut.has(id)) r.q = 1; // Ronda 2760: texto largo oculto (acción, señal de llamada): sin aviso
+  if (!this.meta.dst && b._groupOut && b._groupOut.has(id)) r.g = b._groupOut.get(id); // Ronda 2763: de qué grupo es, para el aviso
+  return r;
 };
 ChatStream.prototype._start0 = function() {
   var self = this;
@@ -421,7 +443,7 @@ ChatStream.prototype._sendWindow = function() {
       // textos del usuario se quedaban en «!»): lo de FONDO cede internet mientras dure la calma tras un límite; queda pendiente y Fénix
       // lo reintenta luego (lo del usuario va primero).
       if (self.type === 'file' && _isNetDevice(self.deviceId) && _grandeCorteTor(self.ble && self.ble.net, self.ackSystem && self.ackSystem._resolveNexoId ? self.ackSystem._resolveNexoId(self.deviceId) : null, self.total * self.chunkSize)) { console.log('[ChatStream] «Usar Tor siempre» a mitad: el archivo grande deja los relés normales y queda pendiente msgId=' + self.msgId); self._giveUpPending(); return; } // i18n-ok: registro. F14 c2
-      if (self._bgShouldYieldNet()) { console.log('[ChatStream] Respaldo Fénix cede (app a la vista o relés limitando): queda pendiente msgId=' + self.msgId); self._giveUpPending(); return; } // i18n-ok: registro
+      if (self._bgShouldYieldNet()) { console.log('[ChatStream] Respaldo Fénix cede (app a la vista o relés limitando): queda pendiente msgId=' + self.msgId); self._giveUpPending(!!self.ble && self.ble._foreground === true); return; } // i18n-ok: registro
       if (self._netStoredRecently(idx)) { // 3353: un relé ya lo tiene: no se republica (se espera el ✓✓)
         self.sentMask[idx] = true;
         if (!self._storedSkipLogged) { self._storedSkipLogged = true; console.log('[ChatStream] Ya guardado en un relé hace poco: no se republica, espero ✓✓ msgId=' + self.msgId); } // i18n-ok: registro
@@ -448,7 +470,7 @@ ChatStream.prototype._sendWindow = function() {
             setTimeout(function() { sendNext(idx); }, wait);
             return;
           }
-          if (self._sendFailed(idx, err)) setTimeout(function() { sendNext(idx); }, self._nativeFails > 10 ? 1000 : 200);
+          if (self._sendFailed(idx, err)) setTimeout(function() { sendNext(idx); }, self._failWait());
         });
     }
     sendNext(self.windowStart);
@@ -496,7 +518,9 @@ ChatStream.prototype._sendFailed = function(idx, err) {
   // castigar al teléfono): queda pendiente (⏳) —lo rechazado, al primer «no»; sin Wi-Fi o sin internet, a los 3 intentos— y lo retoma
   // el reenvío de pendientes cuando haya camino (con su propia espera entre vueltas).
   var refused = rejected || (err && (err.code === 'LAN_DOWN' || (err.code === 'NET_DOWN' && /^Sin internet con /.test(String(err.message || ''))))); // i18n-ok: mensaje de error interno
-  if (refused && (rejected || fails >= 3) && !moved) {
+  // F-112: Bluetooth sin enlace y sin otro camino: GONE_MS por si vuelve solo (unos 4 s tras un corte) y queda pendiente; antes, el mismo trozo hasta 120 veces
+  if (!gone || moved) self._goneAt = 0; else if (!self._goneAt || fails === 1) self._goneAt = Date.now();
+  if ((refused && (rejected || fails >= 3) && !moved) || (self._goneAt && Date.now() - self._goneAt >= GONE_MS)) {
     console.log('[ChatStream] ' + self.msgId + ': el camino dice que no (' + String(err.message || err.code).substring(0, 80) + ') y no hay otro: queda pendiente, sin insistir'); // i18n-ok: registro
     self._etapa('camino_no');
     self._giveUpPending();
@@ -509,6 +533,7 @@ ChatStream.prototype._sendFailed = function(idx, err) {
   }
   return true;
 };
+ChatStream.prototype._failWait = function() { return this._goneAt ? (this._nativeFails > 5 ? 2000 : 200) : (this._nativeFails > 10 ? 1000 : 200); }; // hasta probar otra vez el mismo trozo
 // #129 (dueño 01-11): ¿el trozo falló porque la cola nativa está llena (contrapresión), no por el enlace? (delegan en las
 // funciones puras _isBusyErr/_busyBackoffMs, exportadas para la prueba busyback.js)
 ChatStream.prototype._isBusyErr = function(err) { return _isBusyErr(err); };
@@ -520,9 +545,9 @@ ChatStream.prototype._busyBackoff = function() {
   return _busyBackoffMs(n);
 };
 // #129: dejar el envío pendiente (se reanuda al volver a haber camino). Reutilizado por _sendFailed y por la contrapresión.
-ChatStream.prototype._giveUpPending = function() {
+ChatStream.prototype._giveUpPending = function(frente) { // frente (F-170): cedió a la persona; el contacto no falló
   var self = this;
-  var e = new Error('Contacto no disponible: queda pendiente'); e.code = 'PEER_ABSENT';
+  var e = new Error('Contacto no disponible: queda pendiente'); e.code = 'PEER_ABSENT'; if (frente) e.cede = 'frente';
   var rej = self.reject; self.reject = null;
   self.abort();
   self.ackSystem.outgoingStreams.delete(self.msgId);
@@ -557,22 +582,19 @@ ChatStream.prototype._buildChunk = function(idx) {
   var obj = {
     v: PROTOCOL_VERSION,
     t: this.type === 'chat' ? 'c' : 'f',
-    m: this.msgId,
+    m: this.msgId, kc: isFirst ? '' : undefined, // F-149: delante de lo que cubre, y detrás de v, t y m: hay quien reconoce el trozo por ese comienzo
     i: idx,
     n: this.total,
     d: this.chunks[idx],
     a: this.att
   };
   if (isFirst) {
-    obj.f = (this.meta.f || 'NEXO').substring(0, 12);
+    obj.f = nomTrozo(this.meta.f); obj.nf = this._nf || (this.meta.fwd && nfLee(this.meta.nf)) || undefined; // su nombre, sellado (de paso: como vino)
     obj.fr = this.meta.fr || 'unknown';
     obj.ts = this.meta.ts || Date.now();
     if (typeof this.meta.seq === 'number') obj.seq = this.meta.seq;
     if (this.meta.type) obj.tp = this.meta.type;
-    // 3210 (dueño 17-11: «¿por qué a Marcos le llegan notificaciones mías si yo no le mandé nada?»): un fragmento de respaldo (Fénix)
-    // o el medio de un estado viajan ocultos, pero con la app del otro CERRADA o dormida su parte nativa veía «un archivo nuevo» y
-    // avisaba «📎 Archivo». Marca de callado (q:1): ni aviso nativo (BgInbox) ni marca de mensaje nuevo por internet (NetBg)
-    if (this.meta.type === 'fenix' || this.meta.type === 'stmedia') obj.q = 1;
+    Object.assign(obj, this._mk || this._marcas());
     if (this.meta.name) obj.fn = this.meta.name;
     if (this.meta.mime) obj.mt = this.meta.mime;
     if (this.meta.size) obj.fs = this.meta.size;
@@ -589,9 +611,12 @@ ChatStream.prototype._buildChunk = function(idx) {
     else if (this.meta.once) obj.o1 = 1; // #94 «ver una vez»: el medio se consume al abrirlo en el receptor
     if (this.meta.thumb) obj.th = this.meta.thumb; // miniatura JPEG del vídeo (poster) o 1.ª página del PDF
     if (this.meta.pages) obj.pg = this.meta.pages;
-    if (!this.meta.xs && typeof this.meta.caption === 'string' && this.meta.caption) obj.cp = this.meta.caption.substring(0, 1000); // 3242: comentario
+    if (!this.meta.xs && typeof this.meta.caption === 'string' && this.meta.caption) obj.cp = corta(this.meta.caption, 1000); // 3242: comentario
     if (this.meta.dst) obj.dt = this.meta.dst;
     if (this.meta.hp) obj.hp = this.meta.hp;
+    if (this._so) obj.so = this._so; else if (this.meta.dst && this.meta.so) Object.assign(obj, this.meta.so); // de paso: como vino
+    if (this._s2) obj.s2 = this._s2;
+    if (this._s3) obj.s3 = this._s3;
     if (this._sl) obj.sl = this._sl; // 2A (23-11): sello de pareja (lo comprueba la parte nativa del otro antes de avisar)
     if (this._roff) { obj.ro = this._roff; obj.ra = this._ra || ''; } // M1b: sigue desde ro caracteres; ra = la marca del intento anterior
     if (this._restart) obj.rs = 1; // 3080: intento nuevo del mismo envío (cambio de camino): el receptor empieza de cero al momento
@@ -599,17 +624,8 @@ ChatStream.prototype._buildChunk = function(idx) {
     // para el mismo); el que lo recibe lo ignora si no es él
     var bdn = this.ble;
     if (!this.meta.dst && bdn && typeof bdn._destNx === 'function') { if (this._dn === undefined) this._dn = _nxOf(this.meta.to) || bdn._destNx(this.deviceId); if (this._dn) obj.dn = this._dn; }
-    // Ronda 2759: oferta de llamada troceada: con la app del otro cerrada, su aviso dice "Llamada entrante" (BgInbox.kt)
-    var bi0 = typeof window !== 'undefined' && window.bleInterface;
-    if (this.type === 'chat' && bi0 && bi0._callOut && bi0._callOut.has(this.msgId)) obj.cl = 1;
-    if (this.type === 'chat' && bi0 && bi0._callVideoOut && bi0._callVideoOut.has(this.msgId)) obj.cv = 1; // 3089: videollamada (aviso nativo)
-    // Ronda 2760: texto largo oculto (acción, señal de llamada): sin aviso en el otro teléfono (BgInbox.kt)
-    var bq = typeof window !== 'undefined' && window.bleInterface;
-    if (this.type === 'chat' && bq && bq._quietOut && bq._quietOut.has(this.msgId)) obj.q = 1;
-    // Ronda 2763: foto o texto largo de un grupo (directo): el id del grupo para el aviso con la app cerrada
-    if (!this.meta.dst && bq && bq._groupOut && bq._groupOut.has(this.msgId)) obj.g = bq._groupOut.get(this.msgId);
   }
-  obj.k = _chunkCheck(obj);
+  if (isFirst) obj.kc = _headCheck(obj); obj.k = _chunkCheck(obj);
   return JSON.stringify(obj);
 };
 ChatStream.prototype._startWindowTimer = function(waitMs) {
@@ -740,6 +756,7 @@ ChatStream.prototype._onWindowTimeout = function() {
     // escritura nativa: un Bluetooth que el nativo del otro sí contesta (pings) pero cuya app no confirma se martillaba 8 ventanas aunque
     // el contacto ya estuviera en línea por internet (salió por Bluetooth porque en ese instante los relés reconectaban).
     if (self.windowStart === 0 && !(self.lastAckAt && Date.now() - self.lastAckAt < 2 * self.windowTimeoutMs) && self.windowRetryCount >= BT_SILENT_SWITCH_RETRIES && self._betterPathNow()) return;
+    if (self.windowStart === 0 && !self._ackAt && self.windowRetryCount >= (self._lanDormida() ? 1 : BT_SILENT_SWITCH_RETRIES) && self._lanSinApp()) return; // F-169: igual por Wi-Fi local con su app dormida
     // M10c: el otro no confirma ni un trozo (su app duerme; solo su nativo, que guarda mensajes enteros): el texto va una vez ENTERO (chat_stream_path)
     if (self.windowStart === 0 && !self._ackAt && self.windowRetryCount >= BT_SILENT_SWITCH_RETRIES && !(self.meta && (self.meta.dst || self.meta.fwd || _isFenixTx(self.meta))) && self.ackSystem._btIsBt && self.ackSystem._btIsBt(self.deviceId) && self._btWholeRescue()) return;
     // 3044: respaldo Fénix con el enlace vivo y ni un trozo confirmado → la app del otro duerme: se rinde (ver FENIX_SILENT_RETRIES)
@@ -773,8 +790,7 @@ ChatStream.prototype._onWindowTimeout = function() {
         var nxS = self._peerNexoId();
         self._etapa('dormido');
         console.log('[ChatStream] Archivo sin un trozo confirmado en ' + self.windowRetryCount + ' ventanas con el enlace vivo: la app del otro duerme; la despierto y pruebo con 1 trozo cada ' + Math.round(SLEEP_PROBE_MS / 1000) + ' s msgId=' + self.msgId);
-        try { if (nxS && self.ble && typeof self.ble._wakeSleepingPeer === 'function') self.ble._wakeSleepingPeer(nxS, 'archivo sin confirmar'); } catch (e) {}
-        try { if (nxS && self.ble && typeof self.ble._noteWakePending === 'function') self.ble._noteWakePending(nxS); } catch (e) {}
+        self._despierta(nxS, 'archivo sin confirmar');
       }
       if (nowS - self._sleepSince < SLEEP_PROBE_MAX_MS) {
         self.windowRetryCount = SLEEP_FILE_RETRIES;
@@ -825,7 +841,7 @@ ChatStream.prototype._onWindowTimeout = function() {
       if (self._netFileAutoRetryNow()) { self.windowRetryCount = 0; try { self.ackSystem._dispatchStatus(self.msgId, 'pending'); } catch (e) {} self._retransmitWindow(); return; }
       console.warn('[ChatStream] Max window retries alcanzado para', self.msgId);
       self._etapa('reintentos');
-      try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'reintentos', info: self.type + ' ' + self.msgId } })); } catch (e) {} // 2974: síntoma → diagnóstico automático
+      try { var nxR = self.ackSystem && self.ackSystem._resolveNexoId ? self.ackSystem._resolveNexoId(self.deviceId) : ''; window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'reintentos', info: (nxR ? nxR + ' ' : '') + self.type + ' ' + self.msgId } })); } catch (e) {} // 2974: síntoma → diagnóstico automático
       self.abort();
       if (self._windowReject) {
         self._windowReject(new Error('Max window retries'));
@@ -874,12 +890,17 @@ ChatStream.prototype._retransmitWindow = function() {
         if (self.aborted) return;
         // #dueño 08-11: respaldo Fénix de fondo sobre un Bluetooth atascado → rendir YA (igual que en _sendWindow).
         if (self._bgShouldYieldBle()) { self._giveUpPending(); return; }
-        if (self._sendFailed(idx, err)) setTimeout(function() { sendNext(idx); }, self._nativeFails > 10 ? 1000 : 200);
+        if (self._sendFailed(idx, err)) setTimeout(function() { sendNext(idx); }, self._failWait());
       });
   }
   sendNext(self.windowStart);
 };
 var NACK_MIN_GAP_MS = 1000;   // 2995: un reenvío por NACK como mucho por segundo y flujo
+// Por un enlace directo, «tengo estos» dice todo lo que tiene: lo confirmado antes que ya no está ahí (lo quitó, no cuadraba) se vuelve a mandar
+ChatStream.prototype.soloTiene = function(indices) {
+  var hay = new Set(indices);
+  for (var i = 0; i < this.total; i++) if (this.ackedMask[i] && !hay.has(i)) { this.ackedMask[i] = false; if (i < this.windowStart) this.windowStart = i; }
+};
 ChatStream.prototype.handleNack = function(indices) {
   var self = this;
   if (self.aborted) return;

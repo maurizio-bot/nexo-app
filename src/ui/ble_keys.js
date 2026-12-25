@@ -6,6 +6,7 @@
 import { idxDe, rxClave } from '../core/id_autor.js';
 import { avifMd } from './avif.js'; // M2 (paquete multimedia): md en el kx
 import { copiaResetMark } from '../fenix/copia_cuenta.js';
+import { nfPone } from './sello_nombre.js';
 import { e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, initE2E, e2eSign } from '../vault/e2e_crypto.js';
 import { e2eAllowsE1 } from '../vault/e2e_proto.js';
 import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
@@ -13,8 +14,7 @@ import { feNoteOldKey } from '../fenix/fenix_entorno.js';
 import { esperaKx } from '../core/ruta/calendario.js';
 import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEXO ID sale de su clave?
 import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
-import { isBlocked, msgWhileBlocked } from './bloqueo.js';
-import { rxTandaPunto, rxTandaEspera, rxTandaListo } from './rx_disco.js'; import { retGuarda, retSueltos, retSuelto } from './rx_retenidos.js'; // F-73, F-73b
+import { rxTandaPunto, rxTandaEspera, rxTandaListo } from './rx_disco.js'; import { retCallado, retGuarda, retSueltos, retSuelto, retYaEsta } from './rx_retenidos.js'; // F-73, F-73b
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
 // P6c: espera del pedido de clave (kx) por contacto: 5 s → 5 min (APROBACIONES 13-12 10:38)
 
@@ -53,6 +53,7 @@ export const BLE_KEY_METHODS = {
     pkt.fx = 3; // Fénix: 1 = la cuenta; 2 = también los mensajes (segmentos); 3 = también fotos y archivos (2757)
     pkt.fo = (self.fenix && typeof self.fenix.oprfNivel === 'function') ? self.fenix.oprfNivel() : 1; // seguridad 07-12: 1 = entiende 'fe'/'fr'/'fk' y 'fd' con hasta; 2 = PIN con su Keystore (OPRF)
     pkt.pg = 1; // SEG-M2: entiende la pregunta personal al recuperar una cuenta (fenix_pregunta.js)
+    pkt.pv = 1; // D-10: entiende «escribiendo», en línea y última vez (presencia_viva.js)
     pkt.ss = 1; // entiende el remitente sellado (sobres 'sx' por Jump)
     pkt.c1 = 1; // S2: los paquetes de control van en C1 (e2e_ctl.js); firmado aparte en 'kf' (_kxSign)
     pkt.nt = 1; // v6.13.0: internet por relés públicos
@@ -69,6 +70,7 @@ export const BLE_KEY_METHODS = {
     if (self.l2Fast && self.l2Fast.supported()) pkt.l2p = 1; // 3288: también los archivos medianos por ese canal (l2_fast.js)
     if (self.wifiDirect && self.wifiDirect.supported()) pkt.wd = 1;
     if (pkt.wd && self.wifiDirect.status && self.wifiDirect.status.wifiOn === false) pkt.wo = 1; // 01-12: mi Wi-Fi está apagado (no me ofrezcas Wi-Fi Direct)
+    if (pkt.wd) pkt.wp = 1; // F-140: entiende que le pidan encender el Wi-Fi (wifi_tarjeta.js)
     if (self.caminos) self.caminos.kx(pkt); // B.2.10 (07-12): aw / hs / rf = Wi-Fi Aware, punto de acceso local, Bluetooth clásico (caminos_nuevos.js)
     return pkt;
   },
@@ -82,6 +84,7 @@ export const BLE_KEY_METHODS = {
   _askWhoIs(deviceId, n) {
     var self = this, nd = _normMac(deviceId), st = self._getDeviceState(deviceId) || {};
     n = n || 0;
+    if (!n) { this._whoIsAt = this._whoIsAt || new Map(); this._whoIsAt.set(nd, Date.now()); if (this._whoIsAt.size > 200) this._whoIsAt.delete(this._whoIsAt.keys().next().value); } // F-120
     if (st.state !== BLE_STATES.READY_TO_CHAT && st.state !== BLE_STATES.NOTIFICATIONS_READY) return;
     var nx = _normId(self._macToNexoId.get(nd) || '');
     if (nx) { // ya contestó: desde aquí es un enlace listo como cualquier otro (aviso a la app, sesión al día y lo pendiente)
@@ -431,6 +434,7 @@ export const BLE_KEY_METHODS = {
 
   hopSeals(deviceId) {
     var nx = _vNx(deviceId) || this._macToNexoId.get(_normMac(deviceId));
+    if (this.relay && this.relay.esPaso && this.relay.esPaso(deviceId)) return true; // F-120
     return !!nx && this._sxHops.has(_normId(nx));
   },
 
@@ -472,14 +476,14 @@ export const BLE_KEY_METHODS = {
     return this._sealString(nexoId, JSON.stringify(obj), null).then(function(s) { return JSON.parse(s); });
   },
 
-  sealedFrom(nexoId, f, fr) {
+  sealedFrom(nexoId, f, fr, id) {
     var key = this._sealKeyFor(nexoId);
     if (!key) return Promise.resolve(null);
-    return e2eSealAnon(key, JSON.stringify({ f: f || '', fr: fr || '' })).then(function(c) { return 'sx:' + c; });
+    return nfPone(id, fr, nexoId, f).then(function(nf) { return e2eSealAnon(key, JSON.stringify(Object.assign({ f: f || '', fr: fr || '' }, nf ? { nf: nf } : {}))); }).then(function(c) { return 'sx:' + c; });
   },
 
   openSealedFrom(sealed) {
-    return e2eOpenAnon(String(sealed).substring(3)).then(function(t) { var o = JSON.parse(t); return { f: String(o.f || ''), fr: _normId(o.fr) }; });
+    return e2eOpenAnon(String(sealed).substring(3)).then(function(t) { var o = JSON.parse(t); return { f: String(o.f || ''), fr: _normId(o.fr), nf: o.nf }; });
   },
 
   // 02-12: lo que entiende su app, dicho en el saludo de internet (sin enlace Bluetooth: no toca Fénix)
@@ -597,6 +601,7 @@ export const BLE_KEY_METHODS = {
     c.proto2At = Date.now();
     if (mb) this.groups._save(); else _saveBLEContacts(contacts);
     console.log('[E2E] ' + nx + ': protocolo 2');
+    _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, proto2: true }); // F-97: el chat abierto quita «usa una versión vieja»
     // P6: lo que esperaba su paquete sale ahora, una vez (el hecho, no un reloj)
     var ea = this._e1Ask && this._e1Ask.get(nx); if (ea) { if (ea.timer) clearTimeout(ea.timer); this._e1Ask.delete(nx); } // (a) 15-12
     if (this._e1Wait && this._e1Wait.delete(nx)) this._avisar(nx, 'paquete_e2e', 0);
@@ -691,7 +696,7 @@ export const BLE_KEY_METHODS = {
       return Promise.resolve(false);
     }
     return ratchetNotePeerBundle(nx, b).then(function(ok) {
-      if (ok) { self._markProto2(nx, b.ik); self._kxGot(nx); }
+      if (ok) { self._markProto2(nx, b.ik); self._kxGot(nx); if (self._outboxNx && self._outboxNx.has(nx) && typeof self._outboxSoon === 'function') self._outboxSoon('ya se le puede cifrar'); } // i18n-ok: registro (F-118)
       return ok;
     }).catch(function() { return false; });
   },
@@ -701,10 +706,9 @@ export const BLE_KEY_METHODS = {
     if (!msgId || !self.ackSystem) return;
     _vaultLoadMessages(_normId(nexoId)).then(function(msgs) {
       var kd = idxDe(msgs || [], msgId, nexoId), known = kd >= 0 && !msgs[kd]._own, kid = known ? msgs[kd].msgId || msgId : msgId; // SEG-M5b: el SUYO, no uno mío con ese id
-      // bloqueo (24-11): lo que mandó mientras lo tenía bloqueado tampoco se guardó; ya desbloqueado se confirma para que deje de reintentarlo
       if (known) { // S-29: lo tengo en memoria: ¿y en el disco?
         Promise.resolve(typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(_normId(nexoId), kid) : true).then(function(ok) { if (ok) self.ackSystem.sendAck(deviceId, msgId, routeTo); }).catch(function() {});
-      } else if (!isBlocked(_normId(nexoId)) && msgWhileBlocked(_normId(nexoId), msgId)) self.ackSystem.sendAck(deviceId, msgId, routeTo);
+      }
     }).catch(function() {});
   },
 
@@ -715,11 +719,20 @@ export const BLE_KEY_METHODS = {
     // Un reintento del mismo mensaje no cuenta dos veces
     if (id && this._held.some(function(h) { return h.id === id && h.nx === nx; })) return;
     var self = this;
-    this._held.push({ nx: nx, release: function() { retSuelto(self, nx, id); release(); }, id: id || null, ts: Date.now() });
+    var h = { nx: nx, release: function() { retSuelto(self, nx, id); release(); }, id: id || null, ts: Date.now(), callado: retCallado(rec), mira: true };
+    this._held.push(h);
     rxTandaEspera(this, retGuarda(this, nx, id, rec).then(function(ok) { if (ok) rxTandaListo(self, id, true); return true; })); // sin sitio: como antes (rxTandaPunto)
-    if (this._held.length > 50) (this._heldFuera || (this._heldFuera = new Set())).add((function(h) { return rxClave(h.nx, h.id); })(this._held.shift())); // S-29: sin ✓✓
+    if (this._held.length > 50) { // S-29: sin ✓✓. Sale antes una acción oculta que un mensaje (T-MEDIO)
+      var sale = this._held.splice(Math.max(0, this._held.findIndex(function(h) { return h.callado; })), 1)[0];
+      (this._heldFuera || (this._heldFuera = new Set())).add(rxClave(sale.nx, sale.id));
+    }
     console.warn('[E2E] Mensaje de ' + nx + ' retenido: clave cambiada sin aceptar');
-    _safeDispatchEvent('nexo:e2e:held', { nexoId: nx, count: this.heldCount(nx) });
+    // T-MEDIO 2: uno repetido que ya está en el chat no cuenta; hasta saberlo (leer el chat) no se avisa
+    retYaEsta(this, nx, id).then(function(ya) {
+      h.mira = false; if (ya) h.callado = true;
+      if ((self._held || []).indexOf(h) < 0) return; // ya se soltó (aceptada mientras tanto)
+      _safeDispatchEvent('nexo:e2e:held', { nexoId: nx, count: self.heldCount(nx), callado: h.callado });
+    });
   },
 
   setContactVerified(nexoId, on) {
@@ -734,9 +747,10 @@ export const BLE_KEY_METHODS = {
     return true;
   },
 
+  // Mensajes retenidos de este contacto: lo que se puede leer (las acciones ocultas se retienen, pero no cuentan)
   heldCount(nexoId) {
     var nx = _normId(nexoId);
-    return (this._held || []).filter(function(h) { return h.nx === nx; }).length;
+    return (this._held || []).filter(function(h) { return h.nx === nx && !h.callado && !h.mira; }).length;
   },
 
   acceptContactKey(nexoId) {

@@ -13,6 +13,7 @@
  *   pi la foto del grupo (data URL), solo cuando el cambio la trae (su huella va firmada en el estado: ph)
  * El texto (c) de un cambio lleva gs:1: el que recibe NO lo muestra; escribe él mismo el aviso con lo que de verdad cambió.
  */
+import { corta } from './corta.js'; // F-167
 import { gsClean, gsVerify, gsImplicit, gsCan, gsStepError, gsJumpError, gsGenesisError, gsBranchWins, gsWriteOk, gsNext, gsDiff, gsSigned, gsSigToB64, gsIsBoss, gsOpen, gsId, GS_LOG_KEEP, GS_CHAIN_SEND, GS_MAX_MEMBERS } from './group_state.js';
 import { e2eSign, e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { _getBLEContacts } from './ble_helpers.js';
@@ -48,7 +49,8 @@ export var groupAdminMethods = {
   // Estado vigente (el firmado o, en un grupo viejo, el implícito)
   state(gid) { var g = this.get(gid); return g ? (g.s || gsImplicit(g)) : null; },
   can(gid, what, target, who) { var s = this.state(gid); return !!s && gsCan(s, who || this._me(), what, target); },
-  canWrite(gid) { var g = this.get(gid); return !!g && !g.kicked && !g.left && this.can(gid, 'write'); },
+  // F-ROTID2: sin saber aún quién soy no se dice «no tienes permiso»: se deja escribir y sendText lo mira al tener el ID
+  canWrite(gid) { var g = this.get(gid); return !!g && !g.kicked && !g.left && (!!(this._esperaYo && this._esperaYo()) || this.can(gid, 'write')); },
   isAdminOf(gid, nx) { var s = this.state(gid); return !!s && s.ad.indexOf(_nid(nx)) >= 0; },
   creatorOf(gid) { var s = this.state(gid); return s ? (s.cr || null) : null; },
   blockedOf(gid) { var s = this.state(gid); return s ? s.bl.slice() : []; },
@@ -184,7 +186,7 @@ export var groupAdminMethods = {
     return this.change(gid, o, { notice: '👥 ' + n.join(' · ') });
   },
   renameSigned(gid, name) {
-    var nm = String(name || '').trim().substring(0, 60);
+    var nm = corta(String(name || '').trim(), 60);
     if (!nm || nm === this.state(gid).n) return Promise.resolve(this.state(gid));
     return this.change(gid, { n: nm }, { notice: '👥 ' + t('grp_n_name', 'Nombre del grupo: ') + '«' + nm + '»' });
   },
@@ -437,6 +439,7 @@ export var groupAdminMethods = {
     var self = this, me = this._me(), s = g.s, inNow = s.m.indexOf(me) >= 0;
     g.members = s.m.slice();
     g.name = s.n;
+    if (this.ble && this.ble._outboxSig && typeof this.ble._outboxSoon === 'function') this.ble._outboxSoon('cambió un grupo'); // F-84b: a quien salió, que el teléfono no le mande lo que esperaba
     var by = applied[applied.length - 1].next.by, wasOut = !!(g.kicked || g.left), gone = false;
     if (!inNow && mine) { g.left = true; g.lv = gsId(s); }   // mi propia salida: fuera, pero no «expulsado» (lv: cuál fue)
     else if (!inNow && !g.left && !g.kicked) {

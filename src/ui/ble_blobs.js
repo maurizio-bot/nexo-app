@@ -1,9 +1,10 @@
+import { esNotas } from './notas.js'; // D-2
 import { rxClave } from '../core/id_autor.js';
 import { rxTrasGuardar, rxTandaEspera } from './rx_disco.js'; import { ptrGuarda, ptrQuita, ptrVuelve } from './ble_blobs_disco.js'; // S-29, F-73
 import { _normId, _vaultLoadMessages, _vaultAppendMessage, _safeDispatchEvent, _netNx, BLE_STATES, BT_FILE_MAX_CHARS, _isPathDev, _hasNativeMethod, _safeNativeCall } from './ble_helpers.js';
 import { pointerReusable, blobMailboxEligible, validatePointer, loadBlobSeen, _b64Bytes as _blobB64Bytes, saveBlobSeen, MAX_CONCURRENT as BLOB_MAX_CONCURRENT, fetchBlob, _fetchRetryDelay, loadCitaOut, loadCitaIn, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES, saveCitaOut, validateCita, saveCitaIn } from '../net/blob_mailbox.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
-import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
+import { puedeSalir, sinSalida } from './bloqueo.js'; import { _netArchivo, metaDeFuera } from './ble_ack_shared.js'; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
 // Métodos de BLE_MESSAGE_METHODS: ARCHIVOS: buzón de archivos en relés, citas para bajarlos y el envío de archivos.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_messages.js, que los une en BLE_MESSAGE_METHODS.
 export const BLE_BLOB_METHODS = {
@@ -104,7 +105,7 @@ export const BLE_BLOB_METHODS = {
     var now = Date.now(), tf = j.tf || j.t0;
     try { if (tf && typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('buzon', 'in', _blobB64Bytes(b64), now - tf); } catch (e) {}
     if (j.t0 && tf && (tf - j.t0 > 5000 || j.tries > 1)) console.log('[BLOB] ' + j.messageId + ': esperó ' + Math.round((tf - j.t0) / 1000) + ' s antes de bajarse (' + j.tries + ' intento(s)); la bajada tardó ' + Math.round((now - tf) / 100) / 10 + ' s');
-    var meta = Object.assign({}, j.att.meta || {}); delete meta.ptr; meta.blobPtr = j.att.ptr; // Fase C: un reenvío va por referencia
+    var meta = metaDeFuera(j.att.meta); meta.blobPtr = j.att.ptr; // Fase C: un reenvío va por referencia
     var full = { type: 'attachment', attachmentType: j.att.attachmentType, payload: b64, meta: meta };
     var chat = j.genv ? _normId(j.genv.g) : _normId(j.senderUUID);
     try { var seen = self._blobSeenMap(); seen.set(j.att.ptr.hash, { k: j.att.ptr.k, chat: chat, msgId: j.messageId, at: Date.now() }); saveBlobSeen(seen); } catch (e) {}
@@ -197,7 +198,7 @@ export const BLE_BLOB_METHODS = {
     var fileId = att.cita.id, nx = _normId(senderUUID), inMap = self._citaInMap();
     if (inMap.has(fileId)) { self._citaReply(nx, fileId); return; }
     inMap.set(fileId, { from: nx, bytes: att.cita.bytes, at: Date.now() }); saveCitaIn(inMap);
-    var meta = Object.assign({}, att.meta || {}); delete meta.ptr;
+    var meta = metaDeFuera(att.meta);
     meta.cita = { bytes: att.cita.bytes, from: nx, at: Date.now(), realType: att.attachmentType };
     if (att.cita.name && !meta.name) meta.name = att.cita.name;
     if (att.cita.mime && !meta.mime) meta.mime = att.cita.mime;
@@ -209,7 +210,7 @@ export const BLE_BLOB_METHODS = {
     console.log('[CITA] ' + nx + ' tiene un archivo de ' + Math.round(att.cita.bytes / 1048576) + ' MB para mí (' + fileId + '): marcador en el chat, le aviso que ya estoy y lo toco si hace falta');
     _vaultLoadMessages(nx).then(function(list) {
       var cur = (list || []).find(function(x) { return (x.messageId || x.msgId) === fileId; });
-      if (cur && (cur.attachmentPayload || cur.attachmentRef)) { inMap.delete(fileId); saveCitaIn(inMap); return; } // ya lo tengo
+      if (cur && (cur.attachmentPayload || cur.attachmentRef || cur.attQuitado)) { inMap.delete(fileId); saveCitaIn(inMap); return; } // ya lo tengo (o lo tuve: D-13)
       if (!cur) _vaultAppendMessage(nx, vaultMsg, false);
       self.noteContactMessage(nx, '📦 ' + (meta.name || 'archivo'), ts, fileId); // 3183: con su id
       _safeDispatchEvent('nexo:ble:messageReceived', { deviceId: deviceId, deviceUUID: nx, content: vaultMsg.content, messageId: fileId, senderName: '', senderNexoId: nx, seq: 0, timestamp: ts, attachmentType: 'file', attachmentPayload: null, attachmentMeta: meta });
@@ -253,6 +254,7 @@ export const BLE_BLOB_METHODS = {
   },
 
   sendFile(deviceUUID, fileId, base64Data, meta) {
+    if (esNotas(deviceUUID)) return Promise.resolve(); // D-2
     var self = this;
     // 3197 (hallazgo del ayudante de la 3193, 17-11): en vuelo desde ya hasta que lo toma el sistema de envío (flujo por trozos o buzón
     // de archivos, que tienen su propia marca) o falla. Antes, en el margen de 0,5 s de abajo el reenvío de pendientes lo mandaba por
@@ -263,6 +265,7 @@ export const BLE_BLOB_METHODS = {
         var uuid = _normId(deviceUUID);
         if (!uuid) { reject(new Error('deviceUUID vacio')); return; }
         if (!base64Data) { reject(new Error('base64Data vacio')); return; }
+        if (!puedeSalir(uuid, fileId) && !/^(fenix|gavbig)$/.test((meta && meta.type) || '')) { sinSalida().catch(reject); return; } // F-90
         if (typeof self._outboxFile === 'function') self._outboxFile(uuid, base64Data);
         // 3197: al buzón de archivos, si aplica; desde que lo toma lo marca su subida (_blobOutRunning)
         var toBlob = function(online) { var v = self._fileToBlobMailbox(uuid, fileId, base64Data, meta, online); if (v) held(); return v; };

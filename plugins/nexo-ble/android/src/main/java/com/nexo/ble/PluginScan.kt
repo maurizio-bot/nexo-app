@@ -221,6 +221,7 @@ internal fun NexoBlePlugin.newScanCallback(): ScanCallback = object : ScanCallba
         val nexoId = extractNexoIdFromScanRecord(result.scanRecord)
         var prio = false
         if (nexoId != null) {
+            Multitud.shared.oido(nexoId, now) // F-40: cuánta gente hay (solo se cuenta)
             registerNexoMapping(nexoId, addr)
             // 3271/3279: para la bandeja de salida (OutboxDial). Lo anunciado casi siempre es el código rotativo: se apunta solo si
             // es de un contacto con algo pendiente (OutboxRid lo reconoce con la clave de sus códigos). Ese contacto es PRIORITARIO:

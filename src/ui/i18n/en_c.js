@@ -1,0 +1,52 @@
+/**
+ * NEXO — Textos de la app (en), TERCERA PARTE (25-12): la segunda (en_b.js) llegó al tope de 1000 líneas por archivo
+ * (tests/sim/tamano.js). Los textos NUEVOS van aquí; i18n.js junta las tres partes. Mismas claves y mismo orden en todos los idiomas
+ * (lo comprueba tests/sim/i18n_audit.js).
+ */
+export default {
+  // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  fxp_t: "💬 Your personal question",
+  fxp_inv: "💬 Add a personal question: whoever asks for your account over the internet will have to answer it.",
+  fxp_activa: "💬 Your personal question protects your account: whoever recovers it over the internet will be asked for the answer.",
+  fxp_falta: "⚠️ Your personal question does NOT protect your account yet. It will start being asked once all your guardians have it (now {a} of {b}).",
+  fxp_falta_q: "Without an up-to-date Nexbeat: {names}.",
+  fxp_reparte: "⚠️ Your personal question does NOT protect your account yet: it is being handed out to your guardians.",
+  fxp_cambiar: "Change my personal question",
+  fxp_crear: "Create my personal question",
+  fxp_ph_q: "Your question",
+  fxp_ph_a: "Your answer",
+  fxp_cuerpo: "Write something only you can answer. Avoid what is on your social media or what your family knows.",
+  fxp_nota: "Nobody can see your answer, not even Nexbeat. Capital letters and accents don't matter.",
+  fxp_guardar: "Save",
+  fxp_puesta: "💬 Personal question saved",
+  fxp_corta: "The answer is too short: use 3 letters or more.",
+  fxp_dentro: "The answer can't be in the question.",
+  fxp_mal_q: "Write a question of 3 to 120 letters.",
+  fxp_fallo: "It could not be saved. Try again.",
+  fxp_otra: "Answer my personal question",
+  fxp_rec: "Your contacts who confirm over the internet need it. If you don't remember it, they can confirm you in person.",
+  fxp_no: "I don't remember",
+  fxp_contestar: "Answer",
+  fxp_mientras: "In the meantime, your contacts can confirm you in person.",
+  fxp_mal_otra: "That is not the answer. You can try again.",
+  fxp_bloq: "Too many attempts: it can no longer be answered over the internet. Your contacts can confirm you in person.",
+  fxp_mal: "That is not the answer. You can try again at {h}.",
+  fxp_espera: "For security, wait: you can answer again at {h}.",
+  fxp_tarda: "Your contact is taking a while to respond. It continues on its own once they do; keep Nexbeat open.",
+  fxp_nada: "Your answer could not be checked. Try again or ask to be confirmed in person.",
+  fxp_g1: "Correct code. {name} still has to answer their personal question on the new phone.",
+  fxp_g2: "You don't have to do anything else: if the answer is right, it is sent on its own. If someone asks you for the answer or pressures you, be suspicious.",
+  // La puerta: contestarla para cambiarla, quitarla o pasar la cuenta
+  fxp_quitar: "Remove my personal question",
+  fxp_quitada: "💬 Personal question removed",
+  fxp_ph_act: "Your current answer",
+  fxp_pu_bloq: "Too many attempts on this phone.",
+  fxp_pu_roto: "Could not check whether you have a personal question. Close and open Nexbeat, then try again.",
+  fxp_pu_persona: "If you don't remember it, a contact who keeps your backup can confirm you in person.",
+  fxp_np: "Nothing was moved",
+  fxp_np1: "Your account is still on this phone, complete.",
+  fxp_np2: "To take it to the new phone without the question, recover it there with your contacts, in person.",
+  fxp_prim: "First answer the one you have now.",
+  fxp_tomar: "This way, someone who takes your unlocked phone can't do it with its PIN alone.",
+  fxp_seguir: "Continue",
+};

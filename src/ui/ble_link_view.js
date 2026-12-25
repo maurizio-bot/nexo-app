@@ -36,6 +36,7 @@ import { btFalla } from './bt_fallos.js';
 import { esperaReenvio } from '../core/ruta/calendario.js'; // Z dormido: la espera de la prueba (15 s → 2 min)
 import { estTxt } from './calidad_live.js'; // P1: estado del otro en los cortes
 import { reglaP3 } from '../core/ruta/elegir.js'; // P3: la regla común (07-12, C1: en el módulo del mando único)
+import { passListo } from './ble_relay_pass.js'; // F-164
 
 var RECONCILE_MS = 150;   // margen para juntar los avisos de un mismo cambio (el anónimo que pasa a contacto son dos avisos seguidos)
 var OWN_CUT_MS = 5000;    // un enlace que la app acaba de mandar cortar no se vuelve a dar por listo mientras el corte llega
@@ -44,6 +45,7 @@ var LOST_NOTE_MS = 5000;  // cuánto vale el motivo de una pérdida para el repa
 var WANT_GROUP_MS = 300;       // los cambios de deseos se juntan este rato antes de cruzar al nativo
 var WANT_REFRESH_MS = 120000;  // sin cambios se repite la lista cada 2 min (el nativo olvida los deseos de una app que lleva 10 min callada)
 var WANT_EXTRA_MS = 120000;    // un deseo suelto (solicitud a quien aún no es contacto) vale este rato
+var PASS_SIN_VER_MS = 8000;    // sin verse desde este rato antes que otra pedida: va detrás
 var PASS_WANT_MS = 10000;      // una conexión de paso se pide este rato (menos que lo que tarda un intento en darse por fallido): UN intento por petición
 var SEEN_TELL_MS = 1000;       // «lo vi» al nativo, como mucho una vez por segundo y dirección
 var ALIVE_TELL_MS = 30000;     // «se le oyó por otro camino», como mucho cada 30 s por contacto
@@ -291,6 +293,7 @@ export var BLE_LINK_VIEW_METHODS = {
     self._setDeviceState(deviceId, BLE_STATES.READY_TO_CHAT, { role: e.role, notificationsEnabled: true, deviceUUID: peer, seeded: seeded || undefined });
     if (!fresh) return; // la misma vida del enlace (p. ej. cayó el otro papel de esa dirección): ya se saludó
     self._linkEpoch.set(e.link, e.since);
+    if (self.relay && self.relay.transient) passListo(self.relay, deviceId); // F-164
     // (3330: un enlace heredado ya no queda «sin comprobar»: el nativo lo ha seguido vigilando mientras la app no miraba)
     if (seeded) console.log('[BLEInterface] Conexión existente recuperada al arrancar:', deviceId, peer || '(sin id)', '(' + e.role + ')');
     try { self._resolveReadyToChat(deviceId); } catch (e1) {}
@@ -323,11 +326,11 @@ export var BLE_LINK_VIEW_METHODS = {
       var mac = g[0], e = g[1], wasReady = g[2], deviceId = self._linkRawId(mac);
       if (e) { self._setDeviceState(deviceId, BLE_STATES.CONNECTING, { role: e.role }); return; } // sigue conectado pero ya no listo (apagó su suscripción, o vuelve a verificarse)
       if (wasReady) {
-        // paso 2: si lo cortó el nativo por medio muerto, se cuenta como corte nuestro (línea de base) y se reintenta como antes el «zombi»
+        // paso 2: si lo cortó el nativo por medio muerto, es un corte nuestro (baseCut) y se reintenta como antes el «zombi»
         var nxG = _normId(self._macToNexoId.get(mac) || '') || ('a:' + mac), note = self._linkLostNote.get(nxG);
         var why = note && Date.now() - note.t < LOST_NOTE_MS ? note.why : '';
         console.log('[BLEInterface] Enlace ' + mac.slice(-4) + ': el nativo ya no lo tiene' + (why ? ' (' + why + ')' : ''));
-        if (why === 'medio_muerto') baseCut(self, deviceId, 'medio_muerto');
+        if (why === 'medio_muerto') baseCut(self, deviceId);
         self._onNativeDisconnected({ deviceId: deviceId, reason: why || 'vista' });
         // (paso 3: aquí la app reintentaba la conexión; ahora reconecta el nativo, con su memoria de fallos)
         // 3239: si a ese contacto le queda OTRO enlace listo (el nativo cortó el repetido), lo que iba por el cortado sigue por él
@@ -464,11 +467,17 @@ export var BLE_LINK_VIEW_METHODS = {
     // (3024: el puente decide cada cuánto reintenta un NEXO que no conecta —1, 2, 4… min—; cada petición suya vale UN intento del
     // nativo: pasado el rato sin enlace, el deseo se retira y no hay reintentos por la memoria del nativo)
     var macs = self._linkMacs();
+    // 24-12 (borradocerca.js, inestable desde antes): el nativo llama de una en una (12 s) y primero a quien más lleva esperando, y la petición dura
+    // 10 s: con un teléfono que cambia de dirección, las que ya no se ven dejaban caducar la suya de ahora (y a esa, 30 s de espera). Mientras
+    // haya pedida una que se sigue viendo, la que lleva rato sin verse no va delante; se le vuelve a probar en otra ronda.
+    var vista = function(mac) { var a = self.relay && self.relay.anon && self.relay.anon.get(mac); return a ? a.ts || 0 : 0; }, ult = 0;
+    self._linkPass.forEach(function(since, mac) { if (!macs.has(mac) && now - since <= PASS_WANT_MS) ult = Math.max(ult, vista(mac)); });
     self._linkPass.forEach(function(since, mac) {
       // 30-11 (passfar.js en la batería del paso 3): un intento que sigue CONECTANDO no es un enlace: antes contaba, el deseo no se
       // retiraba nunca y el nativo volvía a llamar al instante tras cada intento fallido (3 llamadas seguidas a quien no conecta)
       var e = macs.get(mac);
       if (now - since > PASS_WANT_MS && (!e || e.state === 'CONECTANDO')) { self._linkPass.delete(mac); return; }
+      if (!e && vista(mac) && ult - vista(mac) > PASS_SIN_VER_MS) return;
       out.push(self._linkWantOf('a:' + mac, LINK_PRIO.PASO, 'paso'));
     });
     return out;

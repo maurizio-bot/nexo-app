@@ -68,7 +68,7 @@ function _paintChatNote() {
 
 // (3) Aviso de «te llegaron mensajes tarde»
 function _showLateNote(n) {
-  if (document.getElementById('nexo-late-note') || document.getElementById('nexo-bat-overlay')) return;
+  if (document.getElementById('nexo-late-note') || document.getElementById('nexo-bat-overlay') || document.getElementById('nexo-permisos')) return;
   var at = parseInt(_get(NOTE_KEY) || '0', 10) || 0;
   if (Date.now() - at < NOTE_GAP_MS) return;
   _set(NOTE_KEY, String(Date.now()));
@@ -85,7 +85,7 @@ function _showLateNote(n) {
   row.append(no, fix); box.append(p, row); document.body.appendChild(box);
   var close = function() { if (box.parentNode) box.parentNode.removeChild(box); };
   no.onclick = close;
-  fix.onclick = function() { close(); batteryGuard({ plugin: _plugin(), force: true, onDone: function() { bgLimitRefresh(); } }); };
+  fix.onclick = function() { close(); batteryGuard({ plugin: _plugin(), onDone: function() { bgLimitRefresh(); } }); };
 }
 
 function _onMsg(e) {

@@ -13,7 +13,7 @@ const TOOLS_PRUEBAS = new Set(['tools/diag_analyze.cjs', 'tools/diag_reader.cjs'
 // se sube, se publica y se orquesta el CI) no cambian ni la APK ni lo que comprueba una prueba: un cambio en ellas en NEXOCHAT ya no
 // invalida una rev/* verde y aprobada (S9 50dd9ff y k 039fb77 quedaron bloqueadas por prepush.js y el workflow sin fail-fast).
 // Lo que define pruebas (ci.js, los escenarios, vectores, gemelos) SÍ cuenta.
-const PROCESO = /^\.github\/|^tests\/sim\/(prepush|prepush_estado|zona|zona_mapa|subir|candado|ci_aviso|sello_ci|reuso_ci|cobertura_baja|rev_descartes|es_app|huella|guardas|gancho_[a-z_]+|reanudar|solo_ci|espera|preflight|grafo_imports|docs_al_dia)\.js$/;
+const PROCESO = /^\.github\/|^tests\/sim\/(prepush|prepush_estado|zona|zona_mapa|subir|candado|ci_aviso|sello_ci|reuso_ci|solo_rojo|cobertura_baja|rev_descartes|es_app|huella|guardas|gancho_[a-z_]+|reanudar|solo_ci|espera|preflight|grafo_imports|docs_al_dia)\.js$/;
 const cuenta = (f) => f && !/^tests\/sim\/builds\//.test(f) && !/^docs\//.test(f) && !(/\.md$/i.test(f) && f !== 'NOVEDADES.md')
   && !(/^tools\//.test(f) && !TOOLS_PRUEBAS.has(f)) && !PROCESO.test(f);
 // 21-12 (dueño): para PUBLICAR solo cuenta la app (lo que entra en la APK, más NOVEDADES.md que va en la release): si NEXOCHAT avanzó

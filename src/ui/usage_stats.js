@@ -16,7 +16,7 @@ import { linkStatsCompact, linkStatsLines } from './ble_base.js'; // M9c: medida
 import { powerInit, powerLines } from './usage_power.js'; // 3119: tiempo de uso y batería
 import { medidaLineas } from '../net/net_medida.js'; // F-85 paso 1 y F-88
 import { distPush } from './usage_dist.js'; // COLA 8: muestras acotadas, mediana y percentiles
-import { distExtras, pfNote, pfLines, pfClassify, pkNote, pkLines, btLinksNow, acNote, acLines, acKindOf, mtClassify, mtRoleOf, mtNote, mtLines } from './usage_extra.js'; // COLA 7, 9, 10
+import { distExtras, pfNote, pfLines, pfClassify, acNote, acLines, acKindOf, mtClassify, mtRoleOf, mtNote, mtLines } from './usage_extra.js'; // COLA 7, 10
 
 var KEY = 'nexo_usage', KEY_SENT = 'nexo_usage_sent', KEY_TRY = 'nexo_usage_try', KEY_FIRST = 'nexo_usage_first';
 var KEEP_DAYS = 14, RETRY_MS = 60 * 60 * 1000;
@@ -41,7 +41,12 @@ function _kind(m) { var a = m && m.attachmentType; return !a ? 'texto' : (/^(ima
 /** Gancho del almacén: un mensaje NUEVO (kind 'msg') o un cambio de estado de uno propio (kind 'status'). */
 function _hook(kind, cid, m, prevStatus) {
   try {
-    if (!m || m.hidden) return;
+    if (!m) return;
+    if (m.hidden) { // F-142: reacciones y demás acciones ocultas, aparte
+      var si = kind === 'msg' ? 'ho' : kind === 'status' && (m.status === 'delivered' || m.status === 'read') && prevStatus !== 'delivered' && prevStatus !== 'read' ? 'hd' : '';
+      if (!si || !m._own) return;
+      var oh = _load(), dh = _day(oh, usageDayKey(m.timestamp || Date.now())); dh[si] = (dh[si] || 0) + 1; _save(oh); return;
+    }
     // 3198 (resumen del 15-11 de nx0g6ef54e: «enviados 1 · llegaron (✓✓) 2»): la ✓✓ y el leído se contaban en el día en que LLEGABAN,
     // no en el del mensaje: lo enviado ayer y entregado hoy inflaba el «llegaron» de hoy. Ahora cuentan en el día del mensaje (si ese día
     // ya se informó, ya no suma: el resumen sale al día siguiente y casi todo llega antes).
@@ -155,14 +160,16 @@ export function usageNoteConnect(via, ms) {
 // Wi-Fi Direct, de los DOS lados (quien envía y quien recibe): cuántos intentos, cuántos salieron, por qué fallaron, cuánto tardó cada fase (crear
 // el grupo, unirse), la velocidad PURA de la transferencia (sin montar el grupo), cuánto tiempo estuvo trabajando, si el Wi-Fi normal se cayó
 // mientras tanto y por qué se eligió (o no) Wi-Fi Direct para un archivo. Solo números. Se mide si FUNCIONA, para arreglarlo (principio del dueño).
-var _wdActive = 0; // transferencias de Wi-Fi Direct en curso (el JS no ve cuántos clientes tiene el grupo: el nativo no lo expone)
 function _wdAcc(map, k, ms) { var e = map[k] || (map[k] = { n: 0, ms: 0, lo: ms, hi: ms }); e.n++; e.ms += ms; e.lo = Math.min(e.lo, ms); e.hi = Math.max(e.hi, ms); }
+// F-107: banda de una frecuencia. DFS = la que comparte con radares (canales 52-64 y 100-144): ahí muchos teléfonos no pueden montar un grupo
+function _wdBanda(mhz) { return mhz < 3000 ? '2,4 GHz' : mhz > 5925 ? '6 GHz' : (mhz >= 5250 && mhz <= 5330) || (mhz >= 5490 && mhz <= 5730) ? '5 GHz DFS' : '5 GHz'; }
+function _wdCanal(g, ap) { return (g > 0 ? 'grupo en ' + _wdBanda(g) : 'grupo sin montar') + (ap > 0 ? ' con Wi-Fi en ' + _wdBanda(ap) : ' sin Wi-Fi'); } // i18n-ok: texto para el desarrollador
 export function usageNoteWd(ev, o) {
   try {
     o = o || {};
     var all = _load(), day = _day(all, usageDayKey()), w = day.wd || (day.wd = { out: { n: 0, ok: 0, f: {} }, in: { n: 0, ok: 0, f: {} }, t: {}, x: { n: 0, b: 0, ms: 0, lo: 0, hi: 0 }, ap: { keep: 0, lost: 0, none: 0, up: 0 }, rt: 0, rc: {}, act: 0, use: {}, no: {} });
     var dir = o.dir === 'in' ? 'in' : 'out';
-    if (ev === 'try') { _wdActive++; pkNote(day, 'wd', _wdActive); } else if (ev === 'ok' || ev === 'fail') _wdActive = Math.max(0, _wdActive - 1); // COLA 9: transferencias a la vez
+    if ((ev === 'ok' || ev === 'fail') && typeof o.ap === 'number') { var cn = _wdCanal(o.g, o.ap), ce = (w.cn || (w.cn = {}))[cn] || (w.cn[cn] = { n: 0, ok: 0 }); ce.n++; if (ev === 'ok') ce.ok++; } // F-107
     if (ev === 'try') w[dir].n++;
     else if (ev === 'ok') { w[dir].ok++; if (o.act > 0 && o.act < 3600000) w.act += o.act; }
     else if (ev === 'fail') { var c = String(o.cause || 'otro').slice(0, 40); w[dir].f[c] = (w[dir].f[c] || 0) + 1; if (o.act > 0 && o.act < 3600000) w.act += o.act; }
@@ -172,6 +179,7 @@ export function usageNoteWd(ev, o) {
     else if (ev === 'ap') { // Wi-Fi normal (MHz; 0 = sin Wi-Fi) antes y después de unirse/montar el grupo
       if (!(o.before > 0)) w.ap.none++; else if (o.after > 0) { w.ap.keep++; if (o.after !== o.before) w.ap.up++; } else w.ap.lost++;
     }
+    else if (ev === 'listo' && o.ms >= 0) { var li = w.li || (w.li = { n: 0, u: 0, ms: 0 }); li.n++; if (o.usado) li.u++; li.ms += o.ms; } // F-30
     else if (ev === 'use') w.use[String(o.why).slice(0, 90)] = (w.use[String(o.why).slice(0, 90)] || 0) + 1;
     else if (ev === 'no') w.no[String(o.why).slice(0, 90)] = (w.no[String(o.why).slice(0, 90)] || 0) + 1;
     else return;
@@ -251,18 +259,6 @@ export function usageNoteLog(text) {
     if (mtNote(day, mt.id, mt.mtu, mtRoleOf(typeof window !== 'undefined' && window.bleInterface, mt.id))) _save(all);
   } catch (e2) {}
 }
-// COLA 9: pico de enlaces Bluetooth abiertos a la vez (lee window.bleInterface._deviceStates, sin tocarlo). Cada 45 s y solo con la app despierta.
-var BT_SAMPLE_MS = 45000;
-export function usageSampleBt() {
-  try {
-    if (typeof document !== 'undefined' && document && document.visibilityState === 'hidden') return 0;
-    var bi = typeof window !== 'undefined' && window.bleInterface; if (!bi) return 0;
-    var n = btLinksNow(bi); if (!n) return 0;
-    var all = _load(), day = _day(all, usageDayKey());
-    if (pkNote(day, 'bt', n)) _save(all);
-    return n;
-  } catch (e) { return 0; }
-}
 function _pendTxt(e) {
   var pd = e && e.pd, ks = pd ? Object.keys(pd) : []; if (!ks.length) return '';
   var now = Date.now();
@@ -301,8 +297,10 @@ function _wdLines(d) {
   if (w.t.unirse) t.push('unirse al grupo (quien envía) ' + _n1(w.t.unirse.ms / w.t.unirse.n / 1000) + ' s' + (w.t.unirse.n > 1 ? ' (' + w.t.unirse.n + ' veces, de ' + _n1(w.t.unirse.lo / 1000) + ' a ' + _n1(w.t.unirse.hi / 1000) + ')' : '')); // i18n-ok
   if (w.x.n) t.push('velocidad pura de la transferencia ' + _n1(_kbs(w.x.b, w.x.ms)) + ' KB/s' + (w.x.n > 1 ? ' (' + w.x.n + ' veces, de ' + _n1(w.x.lo) + ' a ' + _n1(w.x.hi) + ')' : '')); // i18n-ok
   if (t.length) out.push('  Wi-Fi Direct tiempos: ' + t.join(' · ')); // i18n-ok
+  if (w.li) out.push('  Wi-Fi Direct preparado al abrir el chat: ' + w.li.n + (w.li.n === 1 ? ' vez' : ' veces') + ', usado ' + w.li.u + ', montado ' + _n1(w.li.ms / 60000) + ' min en total'); // i18n-ok
   var ap = w.ap;
   if (ap.keep || ap.lost || ap.none) out.push('  Wi-Fi Direct y el Wi-Fi normal: seguía conectado ' + ap.keep + (ap.up ? ' (cambió de canal ' + ap.up + ')' : '') + ' · se cayó ' + ap.lost + ' · no había Wi-Fi ' + ap.none); // i18n-ok
+  if (w.cn) out.push('  Wi-Fi Direct por canal (salieron de intentos): ' + Object.keys(w.cn).map(function(k) { return k + ': ' + w.cn[k].ok + ' de ' + w.cn[k].n; }).join(' · ')); // i18n-ok: F-107
   var u = _wdCounts(w.use), n = _wdCounts(w.no);
   if (u || n) out.push('  Wi-Fi Direct en archivos de 20 KB o más: elegido por ' + (u || 'ninguno') + ' · no se pudo usar por ' + (n || 'ninguno')); // i18n-ok
   return out;
@@ -338,7 +336,7 @@ export function usageSpeedLines(key) {
   out = out.concat(_wdLines(d)); // 3258
   out = out.concat(_rutaErrLines(key)); // 06-12 (hallazgo 15)
   out = out.concat(_delLines(d)); // 3259
-  out = out.concat(acLines(d), pfLines(d), pkLines(d), mtLines(d)); // COLA 7 (cronómetro), 10 (fallas por camino), 9 (picos)
+  out = out.concat(acLines(d), pfLines(d), mtLines(d)); // COLA 7 (cronómetro), 10 (fallas por camino)
   if (d.ls && !(key == null || key === usageDayKey())) out = out.concat(linkStatsLines(d.ls)); // M9c: solo en el resumen de un día pasado (hoy ya sale en el diagnóstico en vivo)
   return out;
 }
@@ -354,6 +352,7 @@ export function usageSummaryText(key) {
   return 'abierta la app: ' + (d.o ? 'sí' : 'no') + '\n' +
     'mensajes enviados: ' + d.s + ' · recibidos: ' + d.r + '\n' +
     'de los enviados: llegaron (✓✓) ' + d.d + ' · leídos ' + d.rd + '\n' + // i18n-ok: texto para el desarrollador
+    (d.ho || d.hd ? 'acciones ocultas (reacciones y demás), aparte: enviadas ' + (d.ho || 0) + ' · ✓✓ ' + (d.hd || 0) + '\n' : '') + // i18n-ok: F-142
     'por tipo (enviados y recibidos): texto ' + (d.t.texto || 0) + ' · adjuntos: ' + tipos + '\n' +
     'chats con actividad: ' + nc + ' de ' + Math.max(nc, contactos + grupos) + ' chats (' + contactos + ' contactos, ' + grupos + ' grupos)' + // i18n-ok
     (function() { var sl = usageSpeedLines(key); return sl.length ? '\nvelocidad por camino:\n' + sl.join('\n') : ''; })() + // i18n-ok: 3081
@@ -386,8 +385,7 @@ export function usageMaybeSend(force) {
 /** Arranque (main.js): engancha los contadores, marca el día como «abierta» y, ya con la app en marcha, manda el resumen pendiente. */
 export function usageInit() {
   powerInit(); // 3119
-  try { setInterval(usageSampleBt, BT_SAMPLE_MS); setTimeout(usageSampleBt, 5000); } catch (eB) {} // COLA 9
-  try { window.addEventListener('nexo:diag:symptom', function(e) { usageNoteSymptom(e && e.detail && e.detail.kind); }); } catch (e0) {} // 3259
+  try { window.addEventListener('nexo:diag:reporte', function(e) { usageNoteSymptom(e && e.detail && e.detail.kind); }); } catch (e0) {} // 3259 · F-92: TODOS los síntomas (autoDiagReport), no solo los que llegan por evento
   try {
     vaultSetUsageHook(_hook);
     var o = _load(); _day(o, usageDayKey()).o = 1; _save(o);

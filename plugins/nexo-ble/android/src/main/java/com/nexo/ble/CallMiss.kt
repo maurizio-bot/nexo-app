@@ -21,6 +21,8 @@ class CallMiss {
 
     /** En qué aviso (0 o 1) suena la llamada de esa persona; -1 si no suena. */
     @Synchronized fun slot(from: String): Int { val f = from.lowercase(); return cur.indexOfFirst { it?.from == f } }
+    /** ¿Suena alguna? (pasado el timbre ya no cuenta, aunque nadie la haya quitado) */
+    @Synchronized fun alguna(now: Long): Boolean = cur.any { it != null && now - it.at < RING_MS }
     /** La oferta que suena de esa persona ("" = una build anterior no la decía); null si no suena. */
     @Synchronized fun offerOf(from: String): String? = slot(from).let { if (it < 0) null else cur[it]?.offer }
 

@@ -41,6 +41,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Ronda 2763: llamada entrante a pantalla completa (si el sistema lo permite; si no, aviso grande) -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- F-132 (dueño 23-12): con el teléfono en otra app, la llamada entrante se abre a toda la pantalla. Lo concede el usuario; solo se usa para eso -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Build 2880: llamadas tipo WhatsApp (ConnectionService autogestionado / Telecom). Permiso normal, gratis. -->
     <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
     <!-- Ronda 2765: encender la pantalla con un aviso y pedir que el sistema no congele NEXO (avisos con la pantalla apagada) -->

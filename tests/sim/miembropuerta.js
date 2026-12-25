@@ -7,6 +7,11 @@
 //  P5  un largo que dice ser de un CONTACTO con otra clave queda retenido, como siempre: no entra en el grupo;
 //  P6  el largo que espera, si llega repetido, no recibe ✓✓ antes de comprobarse.
 //  P7  alguien con otra clave dice ser él y, antes de leerse la lista, lo agrego de verdad: lo del otro queda retenido (corto y aviso 1 a 1).
+// F-84c (lo menor de esa lectura):
+//  P8  lo de P7, ya retenido, no se vuelve a atender en cada arranque: pasa a lo retenido y deja de esperar;
+//  P9  si al arrancar el archivo de contactos sale dañado, lo que un contacto dejó en espera no se borra: entra al poder leerlos;
+//  P10 otro ocupó antes el id del vídeo: el HD llega al vídeo de su autor, no al del otro ni se descarta.
+//  P11 lo mismo, si ese id lo ocupó otro en otro grupo nuestro.
 // Uso: node miembropuerta.js [dir_build]
 'use strict';
 const fs = require('fs');
@@ -146,11 +151,12 @@ const online = (p) => p.win.bleInterface.net.online();
     content: JSON.stringify({ v: 1, type: 'chat', from: de, msgId: mid, payload: Object.assign({ senderNexoId: de, senderName: 'x', text: texto }, x) }) });
   const recibe = (t, mid) => waitFor(() => logs.some((l) => l.indexOf('[' + t + ']') >= 0 && l.indexOf(mid) >= 0) || (A.win.bleInterface._held || []).some((h) => h.id === mid), 20000); // entró, o espera en Solicitudes
   // P1: por el camino de verdad (C lo manda cifrado por internet)
-  const p1 = [nid('p1c'), nid('p1l')];
+  const p1 = [nid('p1c'), nid('p1l')], np1 = logs.length;
   C.win.bleInterface.sendChatMessage(idA, JSON.stringify({ type: 'nexo_grp', g: gid }), p1[0]).catch(() => {});
   C.win.bleInterface.sendChatMessage(idA, JSON.stringify({ type: 'nexo_grp', g: gid, z: 'z'.repeat(6000) }), p1[1]).catch(() => {});
-  r.P1_llegan = [await recibe('A', p1[0]), await recibe('A', p1[1])]; await sleep(4000);
-  r.P1_ok = r.P1_llegan.every((x) => x !== null) && await fuera();
+  // A eliminó a C (F-90): los dos llegan y se descartan, sin solicitud
+  r.P1_llegan = await waitFor(() => logs.slice(np1).filter((l) => l.indexOf('[A]') >= 0 && l.indexOf('Llega algo de ' + idC + ', eliminado') >= 0).length >= 2, 40000); await sleep(4000);
+  r.P1_ok = r.P1_llegan !== null && !(A.win.bleInterface.pendingRequests() || []).some((x) => x.id === idC) && await fuera();
   // P2
   llega(idC, nid('p2'), sobre('con adjunto', 'gm' + Date.now() + 'p2'), pkC, { attachment: { type: 'attachment', attachmentType: 'image', payload: 'data:image/png;base64,iVBORw0KGgo=', meta: {} } });
   await sleep(2500); r.P2_ok = await fuera();
@@ -163,6 +169,19 @@ const online = (p) => p.win.bleInterface.net.online();
   hd(idC); await sleep(2000); r.P3_de_otro = await esHd();
   hd(idB); r.P3_del_autor_s = await waitFor(esHd, 5000);
   r.P3_ok = !r.P3_de_otro && r.P3_del_autor_s !== null;
+
+  // P10
+  const v10 = nid('p10'), vid10 = (de, id) => Object.assign({}, deB, { msgId: id, id, senderNexoId: de }), hd10 = async (id) => (((await A.win.vaultLoadMessages(gid)).find((m) => m.msgId === id) || {}).attachmentMeta || {}).hd === true;
+  await A.win.vaultSaveMessages(gid, (await A.win.vaultLoadMessages(gid)).concat([vid10(idC, v10), vid10(idB, v10 + '.' + idB)]));
+  A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:fileComplete', { detail: { fileId: v10 + '_hd', data: 'QkJCQg==', meta: { senderNexoId: idB, fr: idB, hdFor: v10, type: 'video', mime: 'video/webm' } } }));
+  r.P10_s = await waitFor(() => hd10(v10 + '.' + idB), 5000); r.P10_otro = await hd10(v10); r.P10_ok = r.P10_s !== null && !r.P10_otro;
+
+  // P11 (F-84d): el id del vídeo que B mandó en un grupo lo puso otro miembro en OTRO grupo nuestro: el HD va al vídeo de B, no se tira
+  const v11 = nid('p11'), g11 = A.win.bleInterface.groups.create('Otro', [idB]).id, en11 = async (g) => (((await A.win.vaultLoadMessages(g)).find((m) => m.msgId === v11) || {}).attachmentMeta || {}).hd === true;
+  await A.win.vaultSaveMessages(gid, (await A.win.vaultLoadMessages(gid)).concat([vid10(idC, v11)]));
+  await A.win.vaultSaveMessages(g11, [vid10(idB, v11)]);
+  A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:fileComplete', { detail: { fileId: v11 + '_hd', data: 'QkJCQg==', meta: { senderNexoId: idB, fr: idB, hdFor: v11, type: 'video', mime: 'video/webm' } } }));
+  r.P11_s = await waitFor(() => en11(g11), 5000); r.P11_otro = await en11(gid); r.P11_ok = r.P11_s !== null && !r.P11_otro;
 
   // P4 a P6: A arranca sin poder leer la lista; solo Bluetooth
   await abre(C, gid); await abre(B, gid); corta(B); corta(C);
@@ -205,8 +224,29 @@ const online = (p) => p.win.bleInterface.net.online();
   r.P7_retenidos = (A.win.bleInterface._held || []).filter((h) => h.id === x7 || h.id === a7).length; r.P7_entran = entra7.filter((x) => x === x7 || x === a7).length;
   r.P7_ok = r.P7_agregado && r.P7_sin_lista && r.P7_lee_s !== null && r.P7_retenidos === 2 && !r.P7_entran && !(await enG('siete falso'));
 
-  r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.grupo && r.tarjetas && r.borrados && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_ok && r.P5_ok && r.P6_ok && r.P7_ok && !r.errores.length;
+  // P8
+  const late = (de, id) => { try { return JSON.parse(A.win.localStorage.getItem('nexo_groups_late') || '[]').some((k) => k.indexOf(de) >= 0 && k.indexOf(id) >= 0); } catch (e) { return false; } };
+  const leida = () => waitFor(() => A.win.bleInterface.groups.loaded === true, 30000);
+  r.P8_esperaba = late(idC, x7); await otroArranque(); await leida();
+  r.P8_deja_s = await waitFor(() => !late(idC, x7), 8000); await otroArranque(); await leida();
+  r.P8_sigue_retenido_s = await waitFor(() => (A.win.bleInterface._held || []).some((h) => h.id === x7), 15000);
+  r.P8_ok = r.P8_esperaba && r.P8_deja_s !== null && r.P8_sigue_retenido_s !== null && !(await enG('siete falso'));
+
+  // P9
+  // B cambió de clave y A ya la aceptó (como en P5): la tarjeta que A tiene de él en el grupo es la de antes, así que solo la libreta dice que es él
+  A.native.failLoads = /^nexo_groups/; await otroArranque();
+  const x9 = nid('p9'); llega(idB, x9, sobre('nueve', x9.slice(0, -suf.length)), pkC);
+  r.P9_espera_s = await waitFor(() => late(idB, x9), 5000);
+  const FC = 'nexo_vault_contacts.json'; A.native.failLoads = null; let bien9 = null;
+  const roto = A.native.load.bind(A.native); A.native.load = () => { bien9 = A.native.files.get(FC); A.native.files.set(FC, '{"contacts":['); return roto(); }; // el archivo sale dañado: la app abre sin contactos (con un error de lectura espera, F-156)
+  await otroArranque(); A.native.load = roto; await leida(); await sleep(5000);
+  r.P9_sin_contactos = !A.win.vaultLoadContacts().length; r.P9_no_se_borra = late(idB, x9) || await enG('nueve');
+  A.native.load = () => { A.native.files.set(FC, bien9); return roto(); };
+  await otroArranque(); A.native.load = roto; r.P9_entra_s = await waitFor(() => enG('nueve'), 20000);
+  r.P9_ok = r.P9_espera_s !== null && r.P9_sin_contactos && r.P9_no_se_borra && r.P9_entra_s !== null;
+
+  r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|initVault: SyntaxError/.test(l)).slice(0, 5); // (el de P9 es a propósito)
+  const ok = r.grupo && r.tarjetas && r.borrados && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_ok && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok && r.P10_ok && r.P11_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('MIEMBROPUERTA ' + JSON.stringify(r));
   logs.push('RESULTADO ' + JSON.stringify(r));

@@ -10,7 +10,10 @@
 const fs = require('fs');
 
 // Corre DENTRO de la página (jsdom o Chromium). Informa con window.__nxCapasReport(texto).
-const GUARD_SRC = String.raw`(function () {
+// El saludo de Navidad (del 24-12 al 6-1) sale solo y pide un toque: en las demás pruebas ya está visto, para que no dependan de la fecha.
+// El saludo mismo lo prueba navidad.js. Va también en las pruebas de llamadas, que abren sus propias páginas.
+const NAVIDAD_VISTA = `(function () { try { var hoy = new Date(), mes = hoy.getMonth(); localStorage.setItem('nexbeat_navidad_' + (mes === 0 ? hoy.getFullYear() - 1 : hoy.getFullYear()), '1'); } catch (e) {} })();`;
+const GUARD_SRC = NAVIDAD_VISTA + String.raw`(function () {
   if (window.__nxCapasOn) return; window.__nxCapasOn = true;
   var seen = typeof WeakSet === 'function' ? new WeakSet() : null;
   function cs(el) { try { return window.getComputedStyle(el); } catch (e) { return el.style || {}; } }
@@ -109,4 +112,4 @@ async function installPage(page) {
   try { await page.addInitScript(GUARD_SRC); } catch (e) {}
 }
 
-module.exports = { GUARD_SRC, installJsdom, installPage };
+module.exports = { GUARD_SRC, NAVIDAD_VISTA, installJsdom, installPage };

@@ -1,0 +1,52 @@
+/**
+ * NEXO — Textos de la app (vi), TERCERA PARTE (25-12): la segunda (vi_b.js) llegó al tope de 1000 líneas por archivo
+ * (tests/sim/tamano.js). Los textos NUEVOS van aquí; i18n.js junta las tres partes. Mismas claves y mismo orden en todos los idiomas
+ * (lo comprueba tests/sim/i18n_audit.js).
+ */
+export default {
+  // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  fxp_t: "💬 Câu hỏi cá nhân của bạn",
+  fxp_inv: "💬 Thêm câu hỏi cá nhân: ai yêu cầu tài khoản của bạn qua internet sẽ phải trả lời.",
+  fxp_activa: "💬 Câu hỏi cá nhân đang bảo vệ tài khoản của bạn: người khôi phục qua internet sẽ được hỏi.",
+  fxp_falta: "⚠️ Câu hỏi cá nhân CHƯA bảo vệ tài khoản của bạn. Nó sẽ được hỏi khi tất cả người giữ hộ đều có (hiện {a} trên {b}).",
+  fxp_falta_q: "Chưa cập nhật Nexbeat: {names}.",
+  fxp_reparte: "⚠️ Câu hỏi cá nhân CHƯA bảo vệ tài khoản của bạn: đang được gửi đến những người giữ hộ.",
+  fxp_cambiar: "Đổi câu hỏi cá nhân",
+  fxp_crear: "Tạo câu hỏi cá nhân",
+  fxp_ph_q: "Câu hỏi của bạn",
+  fxp_ph_a: "Câu trả lời của bạn",
+  fxp_cuerpo: "Hãy viết điều chỉ bạn mới trả lời được. Tránh những gì có trên mạng xã hội hoặc gia đình bạn biết.",
+  fxp_nota: "Không ai xem được câu trả lời của bạn, kể cả Nexbeat. Không phân biệt chữ hoa và dấu.",
+  fxp_guardar: "Lưu",
+  fxp_puesta: "💬 Đã lưu câu hỏi cá nhân",
+  fxp_corta: "Câu trả lời quá ngắn: dùng từ 3 chữ cái trở lên.",
+  fxp_dentro: "Câu trả lời không được nằm trong câu hỏi.",
+  fxp_mal_q: "Viết câu hỏi từ 3 đến 120 chữ cái.",
+  fxp_fallo: "Không lưu được. Hãy thử lại.",
+  fxp_otra: "Trả lời câu hỏi cá nhân",
+  fxp_rec: "Các liên hệ xác nhận qua internet cần câu trả lời này. Nếu bạn không nhớ, họ có thể xác nhận trực tiếp.",
+  fxp_no: "Tôi không nhớ",
+  fxp_contestar: "Trả lời",
+  fxp_mientras: "Trong lúc chờ, các liên hệ có thể xác nhận bạn trực tiếp.",
+  fxp_mal_otra: "Câu trả lời không đúng. Bạn có thể thử lại.",
+  fxp_bloq: "Quá nhiều lần thử: không thể trả lời qua internet nữa. Các liên hệ có thể xác nhận bạn trực tiếp.",
+  fxp_mal: "Câu trả lời không đúng. Bạn có thể thử lại lúc {h}.",
+  fxp_espera: "Vì an toàn, hãy đợi: bạn có thể trả lời lại lúc {h}.",
+  fxp_tarda: "Liên hệ của bạn phản hồi chậm. Sẽ tự tiếp tục khi họ phản hồi; hãy để Nexbeat mở.",
+  fxp_nada: "Không kiểm tra được câu trả lời. Hãy thử lại hoặc nhờ xác nhận trực tiếp.",
+  fxp_g1: "Mã đúng. {name} còn phải trả lời câu hỏi cá nhân trên điện thoại mới.",
+  fxp_g2: "Bạn không cần làm gì thêm: nếu trả lời đúng, nó sẽ tự gửi. Nếu ai đó hỏi bạn câu trả lời hoặc thúc ép, hãy cảnh giác.",
+  // La puerta: contestarla para cambiarla, quitarla o pasar la cuenta
+  fxp_quitar: "Xóa câu hỏi cá nhân",
+  fxp_quitada: "💬 Đã xóa câu hỏi cá nhân",
+  fxp_ph_act: "Câu trả lời hiện tại của bạn",
+  fxp_pu_bloq: "Quá nhiều lần thử trên điện thoại này.",
+  fxp_pu_roto: "Không kiểm tra được bạn có câu hỏi cá nhân hay không. Hãy đóng rồi mở lại Nexbeat và thử lại.",
+  fxp_pu_persona: "Nếu bạn không nhớ, một liên hệ đang giữ bản sao lưu của bạn có thể xác nhận bạn trực tiếp.",
+  fxp_np: "Chưa chuyển gì cả",
+  fxp_np1: "Tài khoản của bạn vẫn còn đầy đủ trên điện thoại này.",
+  fxp_np2: "Để mang sang máy mới mà không cần câu hỏi, hãy khôi phục trên điện thoại mới cùng các liên hệ của bạn, gặp trực tiếp.",
+  fxp_prim: "Trước tiên hãy trả lời câu hỏi hiện tại.",
+  fxp_tomar: "Nhờ vậy, người lấy điện thoại đang mở khóa của bạn không thể chỉ dùng mã PIN.",
+  fxp_seguir: "Tiếp tục",
+};

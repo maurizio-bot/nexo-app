@@ -66,7 +66,7 @@ async function shotOf(page, file, keep) {
   await page.evaluate((k) => document.querySelectorAll('body > *' + k).forEach((e) => { e.style.visibility = e.dataset.avv || ''; }), k);
 }
 
-async function callHarness({ buildDir, names, shots }) {
+async function callHarness({ buildDir, names, shots, nativo }) {
   const dist = path.join(buildDir, 'dist');
   const logs = [], T0 = Date.now();
   const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
@@ -90,6 +90,7 @@ async function callHarness({ buildDir, names, shots }) {
       forwarded.add(event);
       native.plugin().addListener(event, (data) => { page.evaluate(([e, d]) => window.__nexoEmit(e, d), [event, data]).catch(() => {}); });
     });
+    await page.addInitScript(require('./capas_guard').NAVIDAD_VISTA); // el saludo de Navidad, ya visto
     await page.addInitScript((methods) => {
       window.CapacitorCustomPlatform = { name: 'android' };
       window.NEXO_FORCE_LANG = 'es';
@@ -121,7 +122,7 @@ async function callHarness({ buildDir, names, shots }) {
     return page;
   }
   const radio = new Radio(), nat = {}, P = {}, id = {};
-  names.forEach((n, i) => { const h = n.repeat(2); nat[n] = new NativePhone(n, [h, h, h, h, h, '0' + (i + 1)].join(':'), Object.assign({}, BASE)); radio.add(nat[n]); nat[n].load(); });
+  names.forEach((n, i) => { const h = n.repeat(2); nat[n] = new NativePhone(n, [h, h, h, h, h, '0' + (i + 1)].join(':'), Object.assign({}, BASE, (nativo || {})[n])); radio.add(nat[n]); nat[n].load(); });
   for (const n of names) P[n] = await boot(n, nat[n]);
   for (const n of names) id[n] = await P[n].evaluate(() => String(window.bleInterface.localNexoId).toLowerCase());
   // Contacto entre x e y (escaneo y primer mensaje, con los demás fuera de alcance)

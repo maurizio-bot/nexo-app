@@ -115,7 +115,7 @@ export class Notifier {
     }, 3000);
   }
 
-  // Mensaje recibido. m: { cid, name, msgId, preview }
+  // Mensaje recibido. m: { cid, name, msgId, preview, quiet, mencion }
   incoming(m) {
     var cid = _nid(m && m.cid);
     if (!cid) return;
@@ -148,7 +148,7 @@ export class Notifier {
     var count = bi && typeof bi.bumpUnread === 'function' ? bi.bumpUnread(cid) : 0;
     // Notificación del teléfono solo con la app en segundo plano (a la vista ya se ve la burbuja numerada)
     // 3219: un chat SILENCIADO no avisa (ni suena ni vibra); el número de no leídos sí sube (en gris en la lista)
-    if (!_visible() && this.muted(cid)) { console.log('[NOTIF] ' + cid + ' está silenciado: sin aviso'); return; }
+    if (!_visible() && this.muted(cid) && !m.mencion /* D-1: lo que me menciona sí avisa */) { console.log('[NOTIF] ' + cid + ' está silenciado: sin aviso'); return; }
     if (!_visible()) {
       this.notified.add(cid);
       _call('notifyMessage', { chatId: cid, name: m.name || 'NEXO', msgId: m.msgId || String(Date.now()), text: this.hidePreview(cid) ? '' : (m.preview || ''), count: count });
@@ -185,14 +185,6 @@ export class Notifier {
     this.notified.delete(cid);
     _call('clearChatNotification', { chatId: cid });
     this.syncNative();
-  }
-
-  // Android 13+: pedir el permiso de notificaciones si falta (una vez por arranque)
-  ensurePermission() {
-    return _call('ensureNotificationPermission').then(function(r) {
-      if (r && r.granted === false) console.warn('[NOTIF] Notificaciones no permitidas: no se avisará de mensajes con la app cerrada');
-      return r;
-    });
   }
 
   // Los contadores de la app mandan: el teléfono ajusta o quita las notificaciones que haya (también las que puso

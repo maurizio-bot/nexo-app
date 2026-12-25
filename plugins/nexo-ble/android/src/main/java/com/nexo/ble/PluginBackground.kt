@@ -44,12 +44,12 @@ private fun NexoBlePlugin.notifyOnly(ctx: Context, info: BgInbox.Info) {
     if (info.quiet) return
     if (info.what == "call") { MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId); return }
     if (mutedNotice(info, groupName(info.group) != null)) return // 3219: chat o grupo silenciado: sin aviso
-    val chat = info.from.ifEmpty { "nexo_jump" }
+    val chat = SobreOculto.chat(info, netBgShared?.nameOf(info.from) != null)
     val gname = groupName(info.group) // ronda 2763: de un grupo, en el chat del grupo con su nombre
     AvisoTexto.ensureLoaded { atRest().read(AvisoTexto.FILE) }
     val what = when (info.what) { "image" -> NativeLang.t(ctx, "msg_photo"); "video" -> NativeLang.t(ctx, "msg_video"); "audio" -> NativeLang.t(ctx, "msg_voice"); "call" -> NativeLang.t(ctx, "call_in"); "text" -> ""; else -> NativeLang.t(ctx, "msg_file") }.takeUnless { (AvisoTexto.oculto(if (gname != null) info.group else info.from) || (gname == null && info.group.isNotEmpty() && AvisoTexto.oculto(info.group))) } ?: "" // 3122: en el idioma de la app; F-72: con el texto oculto, genérico
-    if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) "$who: ${what.ifEmpty { NativeLang.t(ctx, "msg_new") }}" else what, true, info.from) }
-    else MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, true, info.from)
+    if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) "$who: ${what.ifEmpty { NativeLang.t(ctx, "msg_new") }}" else what, true, info.from, info.dudoso) }
+    else MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, true, info.from, info.dudoso)
     AvisoLector.largo(ctx, info, false) // D-8b: si ya está entero, el aviso dice su texto
 }
 
@@ -67,8 +67,10 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
     if (!appInBackground || closedMode) return
     val ctx = appCtx ?: return
     MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) }) // bloqueo (24-11): classify ignora lo de un bloqueado
+    NetBgHome.loadAck(ctx)
     val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
     val trozo = TrozosBt.parece(json)
+    if (info.kind == BgInbox.Kind.IGNORE) (deviceId ?: lanNx?.let { "lan:$it" })?.let { evidLlega(it, json) } // F-91
     if (info.msgId.isEmpty() && !trozo) return
     if (!sealOk(json, info)) { remLog("WARN", "BG", "Mensaje que dice ser de ${info.from} sin su sello de pareja: sin aviso ni ✓✓"); return } // 2A (23-11)
     if (trozo) (deviceId ?: lanNx?.let { "lan:$it" })?.let { link -> // F-37 parte 2 y F-68: con la app congelada, guardado y confirmado sin ella
@@ -156,7 +158,8 @@ private fun NexoBlePlugin.boxToApp(list: List<BgInbox.Item>, marca: Long, source
 internal fun NexoBlePlugin.rxGuardadoImpl(call: PluginCall) {
     val caja = call.data.optLong("caja", 0L); val red = call.data.optLong("red", 0L); val trozos = call.data.optLong("trozos", 0L)
     try { if (caja > 0) inbox().guardado(caja) } catch (e: Exception) { remLog("WARN", "BG", "Buzón: no se pudo quitar lo ya guardado (${e.message})") }
-    if (red > 0 || trozos > 0) netBgShared?.guardadoForApp(red, trozos) ?: NetForApp.guardadoFile((appCtx ?: activity.applicationContext).filesDir, red)
+    val quedan = HashSet<String>(); call.data.optJSONArray("quedan")?.let { a -> for (i in 0 until a.length()) quedan.add(a.optString(i)) } // F-125
+    if (red > 0 || trozos > 0) netBgShared?.guardadoForApp(red, trozos, quedan) ?: NetForApp.guardadoFile((appCtx ?: activity.applicationContext).filesDir, red, quedan)
     call.resolve()
 }
 
@@ -171,22 +174,24 @@ internal fun NexoBlePlugin.wakeTouchToApp() {
 private fun NexoBlePlugin.sealOk(json: String, info: BgInbox.Info): Boolean {
     if (info.from.isEmpty() || (info.kind != BgInbox.Kind.MESSAGE && info.kind != BgInbox.Kind.NOTIFY_ONLY)) return true
     val me = nexoAdvertisingId ?: return true
-    return BgInbox.sealCheck(json, me) { f -> ackKeys[info.from]?.let { k -> ackTag(k, f) } } != false
+    return BgInbox.sealCheck(json, me, SelloMarcas.de(info.from)) { f -> ackKeys[info.from]?.let { k -> ackTag(k, f) } } != false
 }
 // F-37: para guardar trozos sin la app, el sello tiene que cuadrar de verdad (sin clave no basta)
 private fun NexoBlePlugin.sealGood(json: String, info: BgInbox.Info): Boolean {
     val me = nexoAdvertisingId ?: return false
-    return info.kind == BgInbox.Kind.NOTIFY_ONLY && BgInbox.sealCheck(json, me) { f -> ackKeys[info.from]?.let { k -> ackTag(k, f) } } == true
+    return info.kind == BgInbox.Kind.NOTIFY_ONLY && BgInbox.sealCheck(json, me, SelloMarcas.de(info.from)) { f -> ackKeys[info.from]?.let { k -> ackTag(k, f) } } == true
 }
 
 // Lo que llega con la app cerrada: al buzón, confirmación de entrega y notificación (ver BgInbox)
 internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
     MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) }) // bloqueo (24-11): classify ignora lo de un bloqueado
-    val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
     val ctx = appCtx ?: return
+    NetBgHome.loadAck(ctx)
+    val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
     if (!sealOk(json, info)) { nlog()?.add("WARN", "BT_CERRADA", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return } // 2A (23-11)
     val lan = porLan(deviceId) // F-69: por Wi-Fi, las respuestas solo al mismo contacto de esa conexión
     val trozo = trozoCerrada(deviceId, json, info, sealGood(json, info) && lan?.equals(info.from, true) != false) // F-37: guardado y confirmado sin la app
+    if (info.kind == BgInbox.Kind.IGNORE) evidLlega(deviceId, json) // F-91
     if (trozo && info.kind == BgInbox.Kind.IGNORE) return
     // Ronda 2785 (#87): dejar constancia en el registro nativo (persiste con la app cerrada; sin contenido)
     nlog()?.add("INFO", "BT_CERRADA", "llega por ${if (lan != null) "Wi-Fi" else "Bluetooth"}: ${info.kind} de ${info.from.ifEmpty { "?" }}${if (info.msgId.isNotEmpty()) " (msgId ${info.msgId})" else ""}${if (info.call) " [llamada]" else ""}")
@@ -217,7 +222,7 @@ private fun NexoBlePlugin.kxCardPrefs() = (appCtx ?: context).getSharedPreferenc
 // 3A (23-11): contesta el reto de la bandeja de salida de un contacto (solo si es mi contacto: sin su clave de pareja no hay respuesta)
 internal fun NexoBlePlugin.nativeChallenge(deviceId: String, json: String) {
     val me = nexoAdvertisingId ?: return
-    OutboxChallenge.answer(json, me) { from, fields -> ackKeys[from]?.let { ackTag(it, fields) } }?.let {
+    OutboxChallenge.answer(json, me, enlace = normalizeMac(deviceId)) { from, fields -> ackKeys[from]?.let { ackTag(it, fields) } }?.let {
         try { sendChunkedOrSingle(normalizeMac(deviceId), deviceId, it) } catch (e: Exception) { }
     }
 }
@@ -401,7 +406,7 @@ internal fun NexoBlePlugin.netBgConfigImpl(call: PluginCall) {
     // solicitud de contacto (NetBg.onReqEvent): todos mis contactos (NEXO ID → nombre: «ya es contacto» y el aviso de posible impostor),
     // a quién mandé yo una solicitud y desde cuándo la app ya no escucha su buzón
     val cfg = try { NetBgSaved.fromApp(call.data) } catch (e: NetBgSaved.BadConfig) { call.reject(e.message); return }
-    netBg().configure(cfg.me, cfg.relays, cfg.since, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags, cfg.ru, cfg.rh, cfg.sb, cfg.vis)
+    netBg().configure(cfg.me, cfg.relays, cfg.since, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags, cfg.ru, cfg.rh, cfg.sb, cfg.vis, cfg.una)
     netBg().gwHelp = cfg.gwHelp // 3323
     netBg().setAckKeys(HashMap(ackKeys))   // #87: para confirmar la ENTREGA (✓✓) con la app cerrada
     // 3192 (#87, dueño 17-11 «Ok»): y se guarda CIFRADA en el teléfono (solo si cambió) para que la escucha arranque aunque Android haya
@@ -621,6 +626,12 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
         MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) })
         val m = if (call.data.has("chats")) MutedChats.fromApp(call.getArray("chats"), System.currentTimeMillis()) else MutedChats.all()
         val b = if (call.data.has("blocked")) MutedChats.blockedFromApp(call.getArray("blocked")) else MutedChats.blocked()
+        if (call.data.has("removed")) MutedChats.setRemoved(MutedChats.blockedFromApp(call.getArray("removed")), MutedChats.blockedFromApp(call.getArray("removedGrp"))) // F-90
+        if (call.data.has("comun")) MutedChats.setComun(MutedChats.comunFromApp(call.getArray("comun"))) // SEG-R 10
+        if (call.data.has("sinMn")) MutedChats.setSinMn(MutedChats.gruposFromApp(call.getArray("sinMn"))) // D-1
+        if (call.data.has("sinSello")) MutedChats.sinSello = call.getBoolean("sinSello", true) != false
+        if (call.data.has("blockedPast")) MutedChats.setPast(MutedChats.pastFromApp(call.getArray("blockedPast")))
+        if (call.data.has("evid")) MutedChats.setEvid(MutedChats.blockedFromApp(call.getArray("evid"))) // F-91
         MutedChats.set(m, b)
         if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), m)
         var avisos = true // F-72; D-8: sin guardar, la app lo vuelve a dar
@@ -653,16 +664,22 @@ internal fun NexoBlePlugin.setAddKeysImpl(call: PluginCall) {
 internal fun NexoBlePlugin.setAckKeysImpl(call: PluginCall) {
     try {
         val arr = call.getArray("keys")
-        ackKeys.clear()
+        val claves = HashMap<String, ByteArray>() // el mapa vivo no se vacía: lo que llega mientras tanto también se comprueba
+        val desde = HashMap<String, Long>(); val retos = HashSet<String>()
+        val miembros = if (call.data.has("miembros")) NetBgSaved.miembrosFrom(call.data) { Base64.decode(it, Base64.NO_WRAP) } else null // las de los grupos: aparte, solo para comprobar sellos
         if (arr != null) for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             val nx = o.getString("nx").lowercase()
             val key = Base64.decode(o.getString("key"), Base64.NO_WRAP)
-            if (Regex("^nx[0-9a-z]{8}$").matches(nx) && key.isNotEmpty()) ackKeys[nx] = key
+            if (Regex("^nx[0-9a-z]{8}$").matches(nx) && key.isNotEmpty()) { o.optLong("d").let { if (it > 0L) { desde[nx] = it; SelloMarcas.desde[nx] = it } }; if (o.optInt("r") == 1) retos.add(nx); claves[nx] = key }
         }
+        if (miembros == null) NetBgHome.loadAck(appCtx ?: context) // las guardadas no se pierden
+        OutboxChallenge.nuevos.addAll(retos) // antes que las claves: ningún reto sale mientras tanto con el nombre
+        SobreOculto.pon(claves, miembros)
+        SelloMarcas.desde.keys.retainAll(desde.keys); OutboxChallenge.nuevos.retainAll(retos)
         netBgShared?.setAckKeys(HashMap(ackKeys))   // #87: que el modo cerrado por internet también pueda firmar el ✓✓
         // 3192 (#87, dueño 17-11 «Ok»): y cifradas en el teléfono (solo si cambiaron), para el ✓✓ de la escucha sin la app
-        if (!moveFrozen) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys))
+        if (!moveFrozen && SobreOculto.sabidas()) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys), desde, SobreOculto.miembros, retos)
         // paso 2: con claves nuevas, lo que falló la prueba de identidad se vuelve a probar y lo verificado sin clave se pregunta ya firmado
         if (!retired) try { LinkHost.keys(linkNow()) } catch (e: Throwable) { }
         call.resolve(JSObject().put("keys", ackKeys.size))
@@ -687,7 +704,7 @@ internal fun NexoBlePlugin.outboxLanHeard(nx: String, text: String): Boolean {
     // el reto 3A de la bandeja de un contacto que llega por Wi-Fi: lo contesta el nativo (la app puede estar dormida)
     if (text.length < 400 && text.contains("\"type\":\"oc\"")) {
         val me = nexoAdvertisingId ?: return true
-        OutboxChallenge.answer(text, me, sinApp = appInBackground || closedMode) { from, fields -> NexoBlePlugin.ackKeys[from]?.let { ackTag(it, fields) } }?.let { a ->
+        OutboxChallenge.answer(text, me, sinApp = appInBackground || closedMode, lan = true, enlace = nx) { from, fields -> NexoBlePlugin.ackKeys[from]?.let { ackTag(it, fields) } }?.let { a ->
             val hub = lanHub ?: return true
             lanSendExec.execute { try { hub.send(nx.lowercase(), a) } catch (e: Exception) { } }
         }
@@ -706,4 +723,14 @@ internal fun NexoBlePlugin.netBgPresImpl(call: PluginCall) {
     if (presK.isNullOrEmpty()) { call.resolve(JSObject().put("sub", NetBgPresKs.subPub() ?: "")); return }
     val ok = NetBgPres.config(presK, call.getString("sub") ?: "", call.getString("cert") ?: "", call.getLong("desde") ?: 0L, call.getLong("hasta") ?: 0L)
     call.resolve(JSObject().put("ok", ok))
+}
+
+// D-5: la app da los mensajes programados que siguen esperando ([{id, chat, name, at}], sin su texto) al arrancar y cada vez que cambian. A su
+// hora los manda ella; si no pudo, avisa el nativo (ProgramadosHome). Los chats que ya no tienen ninguno vencido pierden su aviso.
+internal fun NexoBlePlugin.setProgramadosImpl(call: PluginCall) {
+    val ctx = appCtx ?: context
+    val l = try { Programados.leer(call.getArray("lista")) } catch (e: Exception) { call.reject("lista de programados ilegible"); return }
+    if (moveFrozen) { call.resolve(JSObject().put("ok", false)); return }
+    val fuera = call.getArray("fuera")?.let { a -> (0 until a.length()).map { a.optString(it).lowercase() } } ?: emptyList()
+    ProgramadosHome.pon(ctx, l, fuera) { ok -> call.resolve(JSObject().put("ok", ok)) }
 }

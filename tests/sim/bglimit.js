@@ -80,7 +80,7 @@ function installFetchSpy(win) {
   const netA = A.win.bleInterface.net, netB = B.win.bleInterface.net;
   const $ = (p, id) => p.win.document.getElementById(id);
   // Fuera la pantalla de la batería de B (si sale al arrancar) diciendo que no a propósito
-  const dropBat = async () => { for (let i = 0; i < 30; i++) { if ($(B, 'nexo-bat-skip')) { click(B.win, $(B, 'nexo-bat-skip')); await sleep(200); click(B.win, $(B, 'nexo-bat-skip-sure')); } await sleep(200); } };
+  const dropBat = async () => { for (let i = 0; i < 30; i++) { click(B.win, $(B, 'nexo-perm-no')); await sleep(200); } }; // F-132: «Ahora no» en la fila de permisos
 
   A.win.bleInterface.togglePanel(); const paired = await addFound(A, 'B'); A.win.bleInterface.togglePanel();
   if (!paired) { console.log('BGLIMIT ' + JSON.stringify({ resultado: 'FALLO', error: 'no empareja' })); process.exit(1); }

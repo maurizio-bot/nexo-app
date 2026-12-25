@@ -3,10 +3,11 @@
  * 2752, sin cambios): lo que llega (descifrar, comprobar remitente, guardar, avisar) y lo que sale (texto, archivos,
  * pendientes, reenvío al reconectar).
  */
+import { sinMi } from './sin_mi.js'; import { isBlocked, puedeSalir } from './bloqueo.js'; // F-90
 import { contactoBorrado } from './ble_borrado.js';
 import { rxClave } from '../core/id_autor.js';
 import { ocultoIntento } from '../core/late_ts.js'; // F-22
-import { _netHeld, BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx, _pendMaybe } from './ble_helpers.js';
+import { _netHeld, BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isQuietHidden, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx, _pendMaybe } from './ble_helpers.js';
 import { MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js';
 import { BLE_RECEIVE_METHODS } from './ble_receive.js';
 import { BLE_SEND_METHODS } from './ble_send.js';
@@ -231,6 +232,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     if (_netHeld(_getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nxKey; }))) return;
     if (self.groups && typeof self.groups.miembroDe === 'function' && self.groups.miembroDe(nxKey)) return self.groups.reenvia(nxKey); // F-84: no es contacto: solo lo del grupo
     if (contactoBorrado(self, nxKey)) return; // F-78: borrado: lo suyo espera a que se vuelva a agregar
+    if ((sinMi(nxKey) || isBlocked(nxKey)) && !(self.groups && typeof self.groups._comparte === 'function' && self.groups._comparte(nxKey))) return; // F-90: espera a que me agregue (con un grupo común, la vuelta sigue: lleva lo del grupo)
     // P6: espera su paquete del protocolo 2: sin vuelta ni calendario hasta el hecho (_markProto2); el toque ya está apuntado
     if (self._e1Wait && self._e1Wait.has(nxKey) && !(self.ackSystem && typeof self.ackSystem._target === 'function' && self.ackSystem._target(null, nxKey))) {
       console.log('[BLEInterface] ' + nxKey + ': lo pendiente espera su paquete del protocolo 2'); // i18n-ok: registro
@@ -361,7 +363,8 @@ const _BLE_MESSAGE_METHODS_BASE = {
     var blockedP = (typeof window.vaultBigSendBlockedIds === 'function') ? window.vaultBigSendBlockedIds(run.cam).catch(function() { return new Set(); }) : Promise.resolve(new Set());
     getPending = Promise.all([getPending, blockedP]).then(function(pr) {
       var list = pr[0], blocked = pr[1];
-      list = (list || []).filter(function(m) { if (!self._isMsgInFlight(idOf(m))) return true; self._omitido(nxKey, idOf(m), 'ya en vuelo (su envío sigue en marcha)', 'vuelo'); return false; }); // i18n-ok: registro
+      list = (list || []).filter(function(m) { return puedeSalir(nxKey, idOf(m)); }); // F-90
+      list = list.filter(function(m) { if (!self._isMsgInFlight(idOf(m))) return true; self._omitido(nxKey, idOf(m), 'ya en vuelo (su envío sigue en marcha)', 'vuelo'); return false; }); // i18n-ok: registro
       // 3173 (dueño 17-11, diagnóstico S24 19:53–19:57: «Reenviando 1 pending para nx09acdb61» cada ~18 s durante 4 min sin mandar
       // nada): lo que YA se confirmó (✓✓) en esta sesión pero el almacén aún tiene pendiente se saltaba más abajo (isDone) sin
       // arreglarlo, vuelta tras vuelta, y tras reiniciar la app se mandaba otra vez. Ahora se le pone «entregado» y no cuenta.
@@ -655,6 +658,11 @@ const _BLE_MESSAGE_METHODS_BASE = {
             return;
           }
           else txt = msg.content || msg.text || '';
+          // F-119: un texto que se reenvía por un enlace local también lleva su red de seguridad (como al escribirlo): si nadie lo confirma, sale
+          // por el buzón. Sin esto, uno escrito justo antes de cerrarse la app solo reintentaba por el Bluetooth que no confirmaba. Los controles
+          // internos de un grupo no: no hay nada que leer y despertarían al otro
+          var ctlG = self.groups && typeof self.groups._callado === 'function' && self.groups._callado(txt);
+          if (!relayDst && !/^(net|gw):/i.test(String(deviceId || '')) && !_isQuietHidden(msg) && !ctlG && typeof self._armDeliverySafetyNet === 'function') self._armDeliverySafetyNet(nxKey, txt, mid, msgSeq);
           // 3209: un texto troceado no vuelve por un puente que no confirmó ni un trozo hace poco (BRIDGE_STALL_MS): espera ⏳ a
           // otro camino (lo corto sigue por el puente con su custodia). Antes salía cada uno ~8 s por el mismo puente muerto.
           // 03-12 (diagnóstico de Roberto 09:03, 3211): lo mismo por un Bluetooth DIRECTO que el nativo ya soltó (_bleCongested, MTU 23 con

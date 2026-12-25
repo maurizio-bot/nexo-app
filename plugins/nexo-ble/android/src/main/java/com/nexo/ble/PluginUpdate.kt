@@ -202,13 +202,12 @@ internal fun NexoBlePlugin.apkNotOurs(apk: File): String? {
         val vcOf = { pi: android.content.pm.PackageInfo -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pi.longVersionCode else pi.versionCode.toLong() }
         val vNew = vcOf(info); val vMine = vcOf(mine)
         if (vNew <= vMine) return "build $vNew no es más nueva que la instalada ($vMine)"
-        val sigOf = { pi: android.content.pm.PackageInfo ->
-            (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pi.signingInfo?.apkContentsSigners else pi.signatures)
-                ?.map { java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { b -> "%02x".format(b) } }?.toSet() ?: emptySet()
+        val huella = { c: android.content.pm.Signature -> java.security.MessageDigest.getInstance("SHA-256").digest(c.toByteArray()).joinToString("") { b -> "%02x".format(b) } }
+        // SEG-Q: el historial de llaves lo da Android ya verificado (v3), y solo con un firmante
+        val firmaDe = { pi: android.content.pm.PackageInfo ->
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) FirmaApk.Firma(pi.signatures?.map(huella)?.toSet() ?: emptySet())
+            else pi.signingInfo.let { s -> FirmaApk.Firma(s?.apkContentsSigners?.map(huella)?.toSet() ?: emptySet(), if (s == null || s.hasMultipleSigners()) emptyList() else s.signingCertificateHistory?.map(huella) ?: emptyList()) }
         }
-        val a = sigOf(info); val b = sigOf(mine)
-        // Con el MISMO paquete, Android ya exige la misma firma para instalar encima; si alguna versión de Android no deja leer la
-        // firma del archivo, no se bloquea por eso (lo importante es que no sea otro paquete). Firmas leídas y distintas = fuera.
-        if (a.isNotEmpty() && b.isNotEmpty() && a != b) "otra firma" else null
+        FirmaApk.motivo(firmaDe(info), firmaDe(mine))
     } catch (e: Exception) { "error al comprobar: ${e.message}" }
 }

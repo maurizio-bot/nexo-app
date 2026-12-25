@@ -72,11 +72,12 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         val idFail: String = ""
     )
 
-    /** M9c (plan §5.7): las medidas del diagnóstico, contadas aquí (también con la app cerrada) desde que arrancó el proceso (`since`).
+    /** M9c (plan §5.7): las medidas del diagnóstico, contadas aquí (también con la app cerrada) desde que arrancó el proceso o empezó el día (`since`;
+     *  F-92 C33: `dia` = su número, −1 si nadie puso `diaDe`; lo de procesos anteriores del mismo día lo suma LinkDia).
      *  Solo cuentan: no cambian ninguna decisión. `readyMs` = de CONECTADO a LISTO de las últimas veces (la más nueva al final);
      *  `reconn` = por contacto, veces que volvió a quedar listo tras haberlo estado hace < 10 min, y el máximo en un minuto;
      *  `cuts` = cortes NUESTROS de enlaces listos, por motivo; `dupMs` = por contacto, tiempo con dos enlaces listos a la vez. */
-    data class Stats(val since: Long, val readyMs: List<Long>, val reconn: Map<String, IntArray>, val cuts: Map<String, Int>, val dupMs: Map<String, Long>)
+    data class Stats(val since: Long, val readyMs: List<Long>, val reconn: Map<String, IntArray>, val cuts: Map<String, Int>, val dupMs: Map<String, Long>, val dia: Long = -1L)
 
     /** Un enlace tal como lo tiene AHORA quien habla con Android (para `sync`). `mtu` 0 = sin negociar; `nx` vacío = no se sabe. */
     data class In(val mac: String, val connected: Boolean, val subscribed: Boolean, val mtu: Int, val coded: Boolean = false, val nx: String = "")
@@ -121,6 +122,9 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     private val out = ArrayList<Action>()                // acciones del evento en curso (además de los avisos)
     // M9c: medidas (solo cuentan)
     private var stSince = 0L
+    private var stDia = -1L
+    /** De la hora de la máquina al número del día (lo pone LinkHost). */
+    @Volatile var diaDe: (Long) -> Long = { -1L }
     private val stReady = ArrayList<Long>()
     private val stWasReady = HashSet<String>()
     private val stLastReady = HashMap<String, Long>()       // contacto → última vez que estuvo listo
@@ -384,7 +388,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         val m = normMac(mac); val ls = links.values.filter { it.mac == m }
         if (ls.isEmpty() || cutting(m) || ls.all { it.cut }) return emptyList()
         val p = peers.getOrPut(m) { Peer() }
-        countCut(m, why)
+        countCut(m, why, now)
         p.cutAt = now; p.lpId = ""; p.fails = 0; p.jumps = 0
         for (l in ls) { unsetOk(l); l.cut = true }
         out.add(Action.Cut(m, why))
@@ -465,7 +469,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         // enlace que sí lo probó (firma de pareja), este sobra: se corta al momento. Sin otro probado sigue como antes (sin dueño: puede ser
         // una conexión de paso legítima, o el único camino mientras llegan las claves).
         if (links.values.any { it.mac != mac && macNx[it.mac] == nx && it.setUp && it.ok && live(it) && peers[it.mac]?.proven == true }) {
-            countCut(mac, "identidad")
+            countCut(mac, "identidad", now)
             p.cutAt = now; p.lpId = ""; p.fails = 0; p.jumps = 0
             for (l in links.values) if (l.mac == mac) { unsetOk(l); l.cut = true }
             out.add(Action.Cut(mac, "identidad"))
@@ -486,7 +490,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     }
 
     private fun cut(mac: String, p: Peer, why: String, now: Long) {
-        countCut(mac, why)
+        countCut(mac, why, now)
         val c = contact(nxOf(mac)); c.dropAt = now; c.lostWhy = why; c.lostAt = now
         p.cutAt = now; p.lpId = ""; p.fails = 0; p.jumps = 0
         for (l in links.values) if (l.mac == mac) { unsetOk(l); l.cut = true; if (l.role == 'c') c.lastMac = mac }
@@ -573,12 +577,24 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
 
     // ── M9c: medidas ──
 
-    private fun countCut(mac: String, why: String) {
+    /** Día nuevo: la cuenta empieza de cero (el enlace repetido que sigue abierto, desde ahora). */
+    private fun rueda(now: Long) {
+        val d = diaDe(now)
+        if (d == stDia) return
+        val habia = stDia >= 0; stDia = d
+        if (!habia) return
+        stSince = now; stReady.clear(); stReconn.clear(); stReconnAt.clear(); stCuts.clear(); stDup.clear()
+        for (nx in stDupSince.keys.toList()) stDupSince[nx] = now
+    }
+
+    private fun countCut(mac: String, why: String, now: Long) {
+        rueda(now)
         if (links.values.any { it.mac == mac && it.setUp && it.ok && live(it) }) stCuts[why] = (stCuts[why] ?: 0) + 1
     }
 
     /** Tras cada evento: quién pasó a listo (cuánto tardó, ¿es una reconexión?), quién dejó de estarlo y quién tiene dos enlaces listos. */
     private fun measure(now: Long) {
+        rueda(now)
         if (stSince == 0L) stSince = now
         val ready = HashMap<String, MutableList<Link>>()
         for (l in links.values) if (l.setUp && l.ok && live(l)) { val nx = nxOf(l.mac); if (!nx.startsWith("a:")) ready.getOrPut(nx) { ArrayList() }.add(l) }
@@ -601,8 +617,9 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     private fun dupEnd(nx: String, now: Long) { val t = stDupSince.remove(nx) ?: return; stDup[nx] = (stDup[nx] ?: 0L) + (now - t) }
 
     @Synchronized fun stats(now: Long): Stats {
+        rueda(now)
         val dup = HashMap(stDup); for ((nx, t) in stDupSince) dup[nx] = (dup[nx] ?: 0L) + (now - t)
-        return Stats(stSince, ArrayList(stReady), stReconn.mapValues { it.value.copyOf() }, HashMap(stCuts), dup)
+        return Stats(stSince, ArrayList(stReady), stReconn.mapValues { it.value.copyOf() }, HashMap(stCuts), dup, stDia)
     }
 
     private fun snapOf(nx: String, now: Long): Snap {

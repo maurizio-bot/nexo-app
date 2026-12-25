@@ -53,7 +53,35 @@ object Secp256k1 {
         val zi = r.z.modInverse(P); val zi2 = zi.multiply(zi).mod(P)
         return Pair(r.x.multiply(zi2).mod(P), r.y.multiply(zi2).multiply(zi).mod(P))
     }
-    private fun mul(k: BigInteger): Pair<BigInteger, BigInteger> = affine(mulJ(k, G))
+    // F-32: k·G con la tabla de siempre (base fija, 4 bits por vez): 64 sumas y ningún doblado, en vez de 256 doblados y ~128 sumas. La escucha
+    // hace miles al día (identificarse ante cada relé, cada ✓✓, las etiquetas): el resultado es el mismo, bit a bit. TABLA[i][j-1] = j·16^i·G
+    private val TABLA: Array<Array<J>> by lazy {
+        // todo en jacobianas y UNA sola inversión para las 960 (la de cada una sale multiplicando): se hace una vez por proceso
+        var b = G; val js = ArrayList<J>(960)
+        repeat(64) { var p = b; js.add(p); repeat(14) { p = add(p, b); js.add(p) }; b = add(p, b) }
+        val pre = ArrayList<BigInteger>(960); var m = BigInteger.ONE
+        for (j in js) { pre.add(m); m = m.multiply(j.z).mod(P) }
+        var inv = m.modInverse(P); val o = arrayOfNulls<J>(960)
+        for (i in 959 downTo 0) { val zi = inv.multiply(pre[i]).mod(P); inv = inv.multiply(js[i].z).mod(P); val z2 = zi.multiply(zi).mod(P); o[i] = J(js[i].x.multiply(z2).mod(P), js[i].y.multiply(z2).multiply(zi).mod(P), BigInteger.ONE) }
+        Array(64) { i -> Array(15) { j -> o[i * 15 + j]!! } }
+    }
+    // add con q.z = 1
+    private fun suma(p: J, q: J): J {
+        if (p.z.signum() == 0) return q
+        val zz = p.z.multiply(p.z).mod(P)
+        val h = q.x.multiply(zz).subtract(p.x).mod(P); val r = q.y.multiply(p.z).mod(P).multiply(zz).subtract(p.y).mod(P)
+        if (h.signum() == 0) return if (r.signum() == 0) dbl(p) else INF
+        val h2 = h.multiply(h).mod(P); val h3 = h2.multiply(h).mod(P); val v = p.x.multiply(h2).mod(P)
+        val nx = r.multiply(r).subtract(h3).subtract(v.shiftLeft(1)).mod(P)
+        return J(nx, r.multiply(v.subtract(nx)).subtract(p.y.multiply(h3)).mod(P), h.multiply(p.z).mod(P))
+    }
+    private fun mulG(k: BigInteger): J {
+        require(k.bitLength() <= 256) { "número fuera de rango" }
+        val b = b32(k); var r = INF
+        for (i in 0 until 64) { val v = b[31 - i / 2].toInt() and 0xff; val d = if (i % 2 == 0) v and 15 else v shr 4; if (d != 0) r = suma(r, TABLA[i][d - 1]) }
+        return r
+    }
+    private fun mul(k: BigInteger): Pair<BigInteger, BigInteger> = affine(mulG(k))
 
     fun b32(x: BigInteger): ByteArray {
         val b = x.toByteArray()
@@ -70,12 +98,21 @@ object Secp256k1 {
     // Clave pública x-only (32 bytes) de la clave privada sk
     fun xOnly(sk: ByteArray): ByteArray = b32(mul(int(sk)).first)
 
+    /** Clave privada con su pública ya sacada, para no calcularla dos veces por firma (F-32). Solo se hace desde la privada: no se pueden mezclar. */
+    class Par(sk: ByteArray) {
+        internal val d: BigInteger; internal val px: BigInteger
+        init {
+            val d0 = int(sk)
+            require(d0.signum() > 0 && d0 < N) { "clave fuera de rango" }
+            val (x, y) = mul(d0); px = x; d = if (y.testBit(0)) N.subtract(d0) else d0
+        }
+        val pub: ByteArray get() = b32(px)
+    }
+
     // Firma BIP-340 (64 bytes) del mensaje de 32 bytes
-    fun sign(msg: ByteArray, sk: ByteArray, aux: ByteArray = ByteArray(32).also { SecureRandom().nextBytes(it) }): ByteArray {
-        val d0 = int(sk)
-        require(d0.signum() > 0 && d0 < N) { "clave fuera de rango" }
-        val (px, py) = mul(d0)
-        val d = if (py.testBit(0)) N.subtract(d0) else d0
+    fun sign(msg: ByteArray, sk: ByteArray, aux: ByteArray = ByteArray(32).also { SecureRandom().nextBytes(it) }): ByteArray = sign(msg, Par(sk), aux)
+    fun sign(msg: ByteArray, par: Par, aux: ByteArray = ByteArray(32).also { SecureRandom().nextBytes(it) }): ByteArray {
+        val d = par.d; val px = par.px
         val t = b32(d).also { val h = tagged("BIP0340/aux", aux); for (i in 0 until 32) it[i] = (it[i].toInt() xor h[i].toInt()).toByte() }
         val k0 = int(tagged("BIP0340/nonce", t, b32(px), msg)).mod(N)
         require(k0.signum() != 0)
@@ -97,7 +134,7 @@ object Secp256k1 {
                 val r = int(sig.copyOfRange(0, 32)); val s = int(sig.copyOfRange(32, 64))
                 if (r >= P || s >= N) false else {
                     val e = int(tagged("BIP0340/challenge", sig.copyOfRange(0, 32), pub, msg)).mod(N)
-                    val rr = add(mulJ(s, G), mulJ(N.subtract(e).mod(N), J(px, py, BigInteger.ONE)))
+                    val rr = add(mulG(s), mulJ(N.subtract(e).mod(N), J(px, py, BigInteger.ONE)))
                     if (rr.z.signum() == 0) false else { val (rx, ry) = affine(rr); !ry.testBit(0) && rx == r }
                 }
             }

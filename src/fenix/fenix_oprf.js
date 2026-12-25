@@ -224,7 +224,7 @@ export var fenixOprfMixin = {
     if (puede.bloq) { console.warn('[FENIX] PIN con el guardián: ' + o + ' bloqueado (' + FX_OPRF_MAX + ' intentos fallidos); hace falta que el dueño venga en persona'); return no('bloq'); }
     if (puede.espera) return no('espera', { until: now + puede.espera });
     c[o] = fxOprfCuenta(c[o], now); // cuenta YA (y se guarda antes de contestar): sin prueba de éxito, queda como fallido
-    await self._opGuardar();
+    if ((await self._opGuardar()) === false) return no('no'); // sin poder guardar la cuenta, no se evalúa
     try {
       var r = await pl.fxOprfEvaluar({ alias: self._opAlias(o), punto: B });
       req.ch = _hex(_rand(16));

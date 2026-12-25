@@ -114,19 +114,41 @@ const { importSrc } = require('./srcmod');
   // R_k: el cuerpo real de ble_send.js
   const { BLE_SEND_METHODS } = await importSrc('ui/ble_send.js');
   if (r.R_h0_api) {
-    const nx = 'nxaaaaaaaa', st = {}, buzon = [], reenv = [];
+    const nx = 'nxaaaaaaaa', MACW = 'aa:bb:cc:dd:ee:01', st = {}, buzon = [], reenv = [];
     const n1 = mk(st, () => Promise.resolve(true)); n1.calRespaldo(nx, 'mk', 4, t0); clearTimeout(n1._calRespT);
-    global.vaultGetPendingMessages = (c) => Promise.resolve(c === nx ? [{ msgId: 'mk', content: 'SOBRE-K', seq: 4 }] : []);
+    global.vaultLoadMessages = (c) => Promise.resolve(c === nx ? [{ msgId: 'mk', content: 'SOBRE-K', seq: 4, _own: true, status: 'sending' }] : []); // F-119: lo que la app expone de verdad (el chat entero, con su estado)
     const ble = Object.assign({ net: { mailboxOk: () => true }, ackSystem: { isDone: () => false, pendingAcks: new Map() }, _noteWakePending() {},
       _sendViaNetMailbox(a, c, id, q) { buzon.push([a, c, id, q]); return Promise.resolve(); }, _resendPendingMessages(a) { reenv.push(a); } }, BLE_SEND_METHODS);
     const n2 = mk(JSON.parse(JSON.stringify(st)), null); n2.ble = ble;
     n2.calRespaldoTick(t0 + T); clearTimeout(n2._calRespT);
     await new Promise((ok) => setTimeout(ok, 30));
     r.R_k_buzon_tras_reinicio = buzon.length === 1 && buzon[0][1] === 'SOBRE-K' && buzon[0][2] === 'mk' && buzon[0][3] === 4 && reenv.length === 0;
+    // R_w (F-119, lectura en frío): lo que ya no vale no sale al buzón, tampoco con el texto aún en memoria
+    const hoy = Date.now(), idw = (n, ms) => 'msg' + (hoy - (ms || 0)) + 'www' + n, D = 86400000, almacen = {}, antesW = global.window, antesV = global.vaultLoadMessages;
+    global.vaultLoadMessages = () => Promise.resolve(Object.values(almacen)); if (!global.window) global.window = global; global.window.vaultLoadMessages = global.vaultLoadMessages;
+    const { setBlocked } = await importSrc('ui/bloqueo.js'), W = async (id, m, txt, b) => { // ¿sale? b = cambios al objeto ble
+      buzon.length = 0; if (m) almacen[id] = Object.assign({ msgId: id, content: 'W', _own: true, status: 'sending', timestamp: hoy }, m); else delete almacen[id];
+      const x = Object.assign({}, ble, { _respTxt: new Map(txt ? [[id, 'W']] : []), ackSystem: { isDone: () => false, pendingAcks: new Map() } }, b || {});
+      await x._respaldoSale(nx, id, 1); return buzon.length === 1;
+    };
+    r.R_w_vale = await W(idw(1), {}, true) && await W(idw(2), {}, false) && await W(idw(3), { status: 'sent' }, false) && await W(idw(4), null, true); // el último: aún no guardado
+    r.R_w_borrado = !(await W(idw(5), { deleted: true }, true)) && !(await W(idw(6), { deleted: true }, false));
+    r.R_w_vencido = !(await W(idw(7, 4 * D), {}, true)) && !(await W(idw(8, 4 * D), { status: 'sent' }, true));
+    let nat = 0; const vuelo = idw(9);
+    await W(vuelo, { deleted: true }, false, { ackSystem: { isDone: () => false, pendingAcks: new Map([[vuelo, { deviceId: MACW, content: 'SOBRE' }]]) }, _sendMessageNative() { nat++; return Promise.resolve(); } });
+    r.R_w_borrado_en_vuelo = nat === 0;
+    r.R_w_grupo_con_acuse_local = !(await W('gm' + hoy + 'ab_aaaaaaaa', { status: 'sent', hidden: true }, false));
+    global.window.NEXO_disappearOf = () => ({ ttl: 1000, ts: hoy - 9e6 }); r.R_w_temporal = !(await W(idw(10), { timestamp: hoy - 5000 }, true)); delete global.window.NEXO_disappearOf;
+    setBlocked(nx, true); r.R_w_bloqueado = !(await W(idw(11), {}, true)) && !(await W(idw(12), {}, false)); setBlocked(nx, false);
+    // borrar para mí quita el mensaje del chat: se olvidan también su texto y su apunte (y las copias de un grupo)
+    const ow = Object.assign({}, ble, { _respTxt: new Map([['gm1a', 'x'], ['gm1a_aaaaaaaa', 'x'], ['otro', 'x']]) }), nw = mk({}, null); nw.calRespaldo(nx, 'gm1a_aaaaaaaa', 1, t0); nw.calRespaldo(nx, 'otro', 1, t0); clearTimeout(nw._calRespT); ow.net = nw;
+    if (typeof ow._respaldoOlvida === 'function') ow._respaldoOlvida('gm1a'); clearTimeout(nw._calRespT);
+    r.R_w_olvida = Array.from(ow._respTxt.keys()).join() === 'otro' && Array.from(nw._cal().resp.keys()).join() === nx + '|otro';
+    global.vaultLoadMessages = antesV; if (antesW === undefined) delete global.window; buzon.length = 0;
     // R_k2: adjuntos tras reinicio
     const adj = { mu: { attachmentType: 'location', attachmentPayload: 'LAT,LON' }, mf: { attachmentType: 'image', attachmentPayload: 'B64FOTO' }, mv: { attachmentType: 'audio', attachmentPayload: 'B64VOZ' },
       mg: { attachmentType: 'file', attachmentMeta: { big: true, name: 'g.apk', size: 9e7 } }, mn: { attachmentType: 'image', attachmentPayload: 'B64NULA' } }; // 4eb2f59 cond. 1 y 2
-    global.vaultGetPendingMessages = (c) => Promise.resolve(Object.keys(adj).map((id) => ({ msgId: id, content: '[adjunto]', attachmentRef: 'ref-' + id, attachmentType: adj[id].attachmentType, attachmentMeta: adj[id].attachmentMeta, seq: 9 })));
+    global.vaultLoadMessages = (c) => Promise.resolve(Object.keys(adj).map((id) => ({ _own: true, status: 'pending', msgId: id, content: '[adjunto]', attachmentRef: 'ref-' + id, attachmentType: adj[id].attachmentType, attachmentMeta: adj[id].attachmentMeta, seq: 9 })));
     global.vaultHydrateAttachments = (l) => Promise.resolve(l.map((m) => Object.assign({}, m, { attachmentPayload: adj[m.msgId].attachmentPayload })));
     const blobs = []; buzon.length = 0;
     const sa = {}; const na = mk(sa, () => Promise.resolve(true)); Object.keys(adj).forEach((id) => na.calRespaldo(nx, id, 9, t0)); clearTimeout(na._calRespT);
@@ -217,7 +239,7 @@ const { importSrc } = require('./srcmod');
         const mkBle = (envia) => Object.assign({ net: null, ackSystem: { isDone: () => false, pendingAcks: new Map() }, _noteWakePending() {},
           _sendViaNetMailbox: envia, _resendPendingMessages() {} }, BLE_SEND_METHODS);
         // R_o: el buzón rechaza siempre
-        const bo = []; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mo', content: 'SOBRE-O', seq: 2 }]);
+        const bo = []; global.vaultLoadMessages = () => Promise.resolve([{ msgId: 'mo', content: 'SOBRE-O', seq: 2, _own: true, status: 'sending' }]);
         const no = mk({}, null); no.mailboxOk = () => true; no.ble = mkBle((a, c, id) => { bo.push(reloj); return Promise.reject(new Error('buzón caído')); }); no.ble.net = no;
         no._cal().rnd = () => 0;
         no.ble._armDeliverySafetyNet(nx, 'hola', 'mo', 2); clearTimeout(no._calRespT);
@@ -228,7 +250,7 @@ const { importSrc } = require('./srcmod');
         r.R_o_real_25s = bo.length >= 2 && en(bo, 25000) <= 2 && en(bo, HORA) <= CAL.TOPE_HORA + 1;
         r.R_o_num = { en25s: en(bo, 25000), enHora: en(bo, HORA) };
         // R_q: sale bien y un reenvío vuelve a armar la red de seguridad
-        reloj = t0; const bq = []; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mq', content: 'SOBRE-Q', seq: 3 }]);
+        reloj = t0; const bq = []; global.vaultLoadMessages = () => Promise.resolve([{ msgId: 'mq', content: 'SOBRE-Q', seq: 3, _own: true, status: 'sending' }]);
         const nq = mk({}, null); nq.mailboxOk = () => true; nq.ble = mkBle(() => { bq.push(reloj); return Promise.resolve(); }); nq.ble.net = nq;
         nq._cal().rnd = () => 0;
         nq.ble._armDeliverySafetyNet(nx, 'hola', 'mq', 3); clearTimeout(nq._calRespT);
@@ -240,7 +262,7 @@ const { importSrc } = require('./srcmod');
         // R_u (F-17 S2, revisión 2): «sin token del buzón» (hay internet, pero el contacto no tiene buzón: mailboxOk falso) puede ser
         // PERMANENTE: no es «sin internet». Su reintento sigue con la espera creciente de siempre (10 s, 20, 40… hasta 10–20 min), no
         // cada ≤ 60 s sin fin (un intento + un guardado por minuto y por mensaje). Camino real: NetLink (net_cal) + ble_send.js.
-        reloj = t0; const bu = []; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mu', content: 'SOBRE-U', seq: 5 }]);
+        reloj = t0; const bu = []; global.vaultLoadMessages = () => Promise.resolve([{ msgId: 'mu', content: 'SOBRE-U', seq: 5, _own: true, status: 'sending' }]);
         const nu = mk({}, null); nu.mailboxOk = () => false; nu.online = () => true; nu.ble = mkBle(() => Promise.resolve()); nu.ble.net = nu;
         nu.ble._noteWakePending = () => { bu.push(reloj); };                                 // cada intento del respaldo pasa por aquí
         nu._cal().rnd = () => 0;
@@ -254,7 +276,7 @@ const { importSrc } = require('./srcmod');
         // R_v: sin internet de verdad 10 vueltas (espera corta, R_t), vuelve la red y el buzón rechaza el primer intento: ese es el PRIMER
         // fallo real y su reintento llega por el suelo corto (10 s + azar), no a 10–20 min (los intentos sin red no cuentan como fallos)
         for (const az of [0, 0.999]) {
-          reloj = t0; const iv = [], bv = []; let red = false; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mv', content: 'SOBRE-V', seq: 6 }]);
+          reloj = t0; const iv = [], bv = []; let red = false; global.vaultLoadMessages = () => Promise.resolve([{ msgId: 'mv', content: 'SOBRE-V', seq: 6, _own: true, status: 'sending' }]);
           const nv = mk({}, null); nv.online = () => red; nv.mailboxOk = () => red;
           nv.ble = mkBle(() => { bv.push(reloj); return Promise.reject(new Error('buzón caído')); }); nv.ble.net = nv;
           nv.ble._noteWakePending = () => { iv.push(reloj); };
@@ -270,6 +292,22 @@ const { importSrc } = require('./srcmod');
           (r.R_v_num = r.R_v_num || {})[k + '_s'] = Math.round(sig / 1000);
           r['R_v_vuelve_la_red_suelo_corto_' + k] = iv.length === 11 && bv.length === 1 && sig > 0 && sig <= 30000;
         }
+        // R_w (F-17b): sin la parte de internet (net nulo) no se publicó nada: es «sin internet» (≤ 60 s), no «sin buzón» (hasta 10–20 min)
+        const bw = Object.assign({ net: null, ackSystem: { isDone: () => false, pendingAcks: new Map() }, _noteWakePending() {} }, BLE_SEND_METHODS);
+        r.R_w_sin_net_es_sin_red = (await bw._respaldoVa(nx, 'mw', 7, null, false)) === 'sin_red';
+        // R_x (F-17b): 8 intentos sin buzón y el contacto gana buzón: sale en el primer repaso, UNA vez; sin buzón, el repaso no adelanta nada
+        reloj = t0; const ix = [], bx = []; let buz = false; global.vaultLoadMessages = () => Promise.resolve([{ msgId: 'mx', content: 'SOBRE-X', seq: 8, _own: true, status: 'sending' }]);
+        const nz = mk({}, null); nz.online = () => true; nz.mailboxOk = () => buz; nz.ble = mkBle(() => { bx.push(reloj); return Promise.resolve(); }); nz.ble.net = nz;
+        nz.ble._noteWakePending = () => { ix.push(reloj); }; nz._cal().rnd = () => 0;
+        nz.ble._armDeliverySafetyNet(nx, 'hola', 'mx', 8); clearTimeout(nz._calRespT);
+        const repasa = async (t) => { reloj = t; nz.calRespaldoTick(reloj); clearTimeout(nz._calRespT); await turno(); clearTimeout(nz._calRespT); };
+        for (let i = 0; i < 40 && ix.length < 8; i++) await repasa(Math.max(nz._cal().proximo(), reloj + 1));
+        const n8 = ix.length, faltaba = nz._cal().proximo() - reloj;
+        await repasa(reloj + 5000); const quieto = ix.length === n8;
+        buz = true; await repasa(reloj + 5000); const sale = bx.length;
+        for (let i = 0; i < 6; i++) await repasa(reloj + 5000);
+        r.R_x_gana_buzon_sale_ya = n8 === 8 && faltaba > 60000 && quieto && sale === 1 && bx.length === 1;
+        r.R_x_num = { n8, faltaba, quieto, sale, total: bx.length };
       } finally { Date.now = real; }
     }
   }

@@ -21,7 +21,7 @@ const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const { importSrc } = require('./srcmod');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
-const base = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], asymmetric: true, noTor: true, alerts: { battery: false }, vendor: 'google' };
+const base = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], asymmetric: true, noTor: true, vendor: 'google' };
 const FX = { pingMs: 600000, lostMs: 3600000, tickMs: 2000, rebuildMs: 3000, segMin: 50, segMaxMs: 3600000 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DistLoader extends ResourceLoader {

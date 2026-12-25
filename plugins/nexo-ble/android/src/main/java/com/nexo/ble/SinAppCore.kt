@@ -29,6 +29,8 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         /** F-37: varios trozos de un envío, de una vez (TrozosBt). */
         fun storeAll(link: String, from: String, trozos: List<String>): Boolean = trozos.all { store(link, it) }
         fun saved(msgId: String, from: String): List<String> = emptyList()
+        /** Ese envío entero en disco, ¿es el que mandó? Si no, se quita (BgInbox.integro). */
+        fun intact(msgId: String, from: String, marca: String, n: Int): Boolean
         fun fits(from: String, msgId: String, marca: String, suyo: Long, total: Long): Boolean = true
         fun later(ms: Long, f: () -> Unit) = f()
         /** Aviso al usuario. only = solo aviso (no quedó guardado: el otro lo reenvía). */
@@ -45,7 +47,12 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         fun hasKeys(): Boolean = false
         /** Firma de la confirmación de entrega para ese contacto, o null si no hay clave. */
         fun ackSign(from: String, fields: String): String?
+        /** F-155: las claves y los bloqueados guardados, si aún no se pudieron leer (ya leídos no cuesta nada). */
+        fun asegura() {}
+        fun selloDesde(from: String): Long = 0L // SelloMarcas: desde cuándo pone el segundo sello
         fun log(level: String, msg: String)
+        /** F-91: algo que se ignora; si es de un bloqueado con evidencia, se guarda aparte (EvidCaja). */
+        fun evid(link: String, json: String) {}
         /** 3269: llegó un mensaje corto entero por ese enlace (para la bandeja de salida por Bluetooth: OutboxBle). true = el nativo ya
          *  lo reenvió para otro (puente 3315/3316): no es para este teléfono. */
         fun heard(link: String, json: String): Boolean = false
@@ -100,7 +107,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
 
     private val bin = BinAssembler()
     private val trozos = TrozosBt({ l, q, x -> sink.storeAll(l, q, x) }, { m, q -> sink.saved(m, q) }, { q, m, a, s, x -> sink.fits(q, m, a, s, x) }, { l, j -> sink.send(l, j) },
-        { l, i -> received++; ack(l, i); sink.whole(i) }, { ms, f -> sink.later(ms, f) }, { n, m -> sink.log(n, m) }, now) // F-37
+        { m, q, a, n -> sink.intact(m, q, a, n) }, { l, i -> received++; ack(l, i); sink.whole(i) }, { ms, f -> sink.later(ms, f) }, { n, m -> sink.log(n, m) }, now) // F-37
     private val buffers = HashMap<String, StringBuilder>()
     private val since = HashMap<String, Long>()
     private val lastChunk = HashMap<String, Long>()
@@ -166,16 +173,17 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
     }
 
     private fun handle(link: String, json: String) {
+        sink.asegura()
         // 3321: los frames del puente a internet ('ig') pueden ser trozos de archivo (hasta ~70 KB)
         if (json.length < 6000 || (json.length < 80_000 && json.contains("\"type\":\"ig\""))) try { if (sink.heard(link, json)) return } catch (e: Throwable) { } // 3316: reenviado para otro: nada más
         // Paso 2: la prueba de vida del enlace la contesta siempre el nativo (aquí no hay app: `aw` 0) y no va al buzón ni al aviso
         if (LinkLp.looksLike(json)) { lp(link, json); return }
-        if (json.length < 400 && json.contains("\"type\":\"oc\"")) { OutboxChallenge.answer(json, me, sinApp = true) { f, fields -> sink.ackSign(f, fields) }?.let { sink.send(link, it) }; return } // 3A
+        if (json.length < 400 && json.contains("\"type\":\"oc\"")) { OutboxChallenge.answer(json, me, sinApp = true, lan = OutboxLan.isLan(link), enlace = link) { f, fields -> sink.ackSign(f, fields) }?.let { sink.send(link, it) }; return } // 3A
         if (json.length < 6000 && json.contains("\"type\":\"kx\"") && json.contains("\"rq\":1") && forContact(json)) kx(link)
         val info = BgInbox.classify(json, me)
         // 2A (23-11): de un contacto cuya clave tenemos, solo con el sello de pareja bueno (si no: ni buzón, ni aviso, ni ✓✓)
         val sello = if ((info.kind == BgInbox.Kind.MESSAGE || info.kind == BgInbox.Kind.NOTIFY_ONLY) && info.from.isNotEmpty())
-            BgInbox.sealCheck(json, me) { sink.ackSign(info.from, it) } else null
+            BgInbox.sealCheck(json, me, sink.selloDesde(info.from)) { sink.ackSign(info.from, it) } else null
         val suyo = suyo(link, info.from)
         if (sello == false) {
             sink.log("WARN", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return
@@ -193,7 +201,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
             }
             BgInbox.Kind.RECEIPT -> sink.store(link, json)
             BgInbox.Kind.NOTIFY_ONLY -> if (!info.quiet) sink.notify(info, true)
-            BgInbox.Kind.IGNORE -> {}
+            BgInbox.Kind.IGNORE -> sink.evid(link, json) // F-91
         }
     }
 

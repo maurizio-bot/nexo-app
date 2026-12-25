@@ -9,10 +9,12 @@ import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistem
 import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
 import { metaRow, unreadN } from './contact_meta.js'; // S24 (P-33c)
 import { t } from './i18n.js'; // #132 idioma
+import { _sinCodigo } from './chat_format.js'; import { notasFila, notasAvatar } from './notas.js'; // F-137; D-2
 import { parseInvite, shareInvite } from './invite.js'; // 3129: enlace de invitación
 import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
 import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
 import { btOffAviso } from './bt_aviso.js'; // dueño 05-12: Bluetooth apagado al buscar
+import { enviadasFilas } from './enviadas.js'; // F-94
 import { invitacionLlego, listaVacia } from './primeros.js'; // DOC2: invitación de un toque y lista vacía con tarjetas
 import { aroFila, aroConfirma, aroNeutro } from './aro_camino.js'; // F-3b: aro del camino en la foto
 import { personAvatar } from './person_avatar.js'; // 3140: el círculo de color de Contactos
@@ -23,8 +25,10 @@ function _escMenu(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fun
 import { blockMenuLabel, openBlockSheet } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { groupInviteRow } from './group_invite_row.js'; // invitación a grupo (24-11)
 import { requestRow, prependReqCards } from './req_cards.js'; // 28-11: solicitudes arriba de la lista
+import { pintaBusca } from './buscar_todo.js'; // F-105
 import { contactSearchQuery, _csMatch, installContactSearch, paintArchiveBox } from './contacts_search.js';
 import { listViewFilter, archivedUnread, attachRowSwipe, isArchived, archiveWithUndo, archivedView } from './contacts_listview.js'; // dueño 01-12: quitar y archivar // 3196: lupa de Contactos
+import { arranquePaso } from './arranque_red.js'; // F-156
 import { BLE_STATES, _formatTime, _niceName, _getBLEContacts, _getGradientForUUID, _getInitials, _getPinnedContacts, _hasNativeMethod, _isPinned, _normId, _rssiToBars, _safeDispatchEvent, _safeNativeCall, _showToast, _togglePinnedContact } from './ble_helpers.js';
 import { scanPedir, scanSoltar } from '../core/scan_usuario.js'; import { agAbrir, agEtapa, agResumen } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
 // s20-uoff u3: texto del aviso de servicio apagado por el usuario (sin vigilancia ni toque FCM, no llegan mensajes con la app cerrada)
@@ -110,6 +114,7 @@ export const BLE_UI_METHODS = {
     btn.style.display = panelActive ? 'flex' : 'none';
     if (this.isScanning) btn.classList.add('scanning');
     else btn.classList.remove('scanning');
+    var txS = this.isScanning ? t('add_scan_stop', 'Parar') : t('add_scan', 'Buscar'); if (btn.textContent !== txS) btn.textContent = txS;
     // 04-12: una búsqueda del USUARIO que acaba → la barra de «Agregar» puede decir «no se ve a nadie» (add_empty.js)
     if (this.isScanning) { this._userScanEmptyAt = 0; }
     else if (this._scanWasOn && !this._autoScanActive && (this._userScanWanted || 0) > Date.now()) { this._userScanEmptyAt = Date.now(); if (panelActive) { var sNb = this; setTimeout(function() { try { sNb.renderNewDeviceBar(); } catch (e) {} }, 0); } }
@@ -140,6 +145,7 @@ export const BLE_UI_METHODS = {
     hint.className = 'ble-empty';
     hint.textContent = this.isScanning ? t('add_near_list_on', 'Los teléfonos que encuentre aparecerán aquí.')
       : t('add_near_list_off', 'Toca «Buscar» para encontrar teléfonos con Nexbeat cerca. Tus contactos están en Chats.');
+    hint.style.display = this._conFilas ? 'none' : ''; // solo con la lista vacía (renderNewDeviceBar dice si hay filas)
     list.appendChild(hint);
   },
   toggleVisibility() {
@@ -357,6 +363,7 @@ export const BLE_UI_METHODS = {
         self.renderRequests(); self.renderContactsList();
         try { var d = (e && e.detail) || {}; var who = (self.groups && d.by) ? self.groups.memberName(d.by) : ''; _showToast(t('grp_inv_toast', '👥 {name} te agregó a «{group}» — acepta o rechaza en «Solicitudes para ti»').replace('{name}', function() { return who || '?'; }).replace('{group}', function() { return d.name || ''; }), 'info'); } catch (x) {}
       });
+      window.addEventListener('nexo:ble:reqSent', function() { self.renderContactsList(); }); // F-94
       window.addEventListener('nexo:ble:reqAccepted', function(e) {
         self.renderRequests(); self.renderContactsList();
         if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = t('add_accepted', '{name} te aceptó. Ya están conectados.').replace(/\{name\}/g, (e.detail && (e.detail.name || e.detail.id)) || t('add_your_contact', 'Tu contacto')); }
@@ -423,7 +430,7 @@ export const BLE_UI_METHODS = {
     window.addEventListener('nexo:ble:peerReady', function(e) {
       try {
         var nxP = _normId((e.detail && e.detail.nexoId) || '');
-        if (nxP && self.ackSystem && typeof self.ackSystem.flushReceipts === 'function') self.ackSystem.flushReceipts(nxP, 'Bluetooth listo');
+        if (nxP && self.ackSystem && typeof self.ackSystem.flushReceipts === 'function') { self.ackSystem.flushReceipts(nxP, 'Bluetooth listo'); self.ackSystem.repiteLeidos(nxP); } // F-113
       } catch (err) {}
     });
     // 3176: contacto recién creado cuyo kx (fx: entiende reacciones, editar, eliminar para todos…) llegó antes de serlo
@@ -603,8 +610,8 @@ export const BLE_UI_METHODS = {
     var now = Date.now();
     if (self._contactsRenderTimer) return;
     var wait = 300 - (now - (self._lastContactsRender || 0));
-    if (wait <= 0) { self._renderContactsListNow(); return; }
-    self._contactsRenderTimer = setTimeout(function() { self._contactsRenderTimer = null; self._renderContactsListNow(); }, wait);
+    if (wait <= 0) { self._renderContactsListNow(); arranquePaso('lista'); return; } // F-156: la lista a la vista = la app abrió
+    self._contactsRenderTimer = setTimeout(function() { self._contactsRenderTimer = null; self._renderContactsListNow(); arranquePaso('lista'); }, wait);
   },
 
   _renderContactsListNow() {
@@ -612,7 +619,7 @@ export const BLE_UI_METHODS = {
     self._lastContactsRender = Date.now();
     var list = this.elements.mainContactsList;
     if (!list) return;
-    list.innerHTML = '';
+    list.innerHTML = ''; list.classList.remove('nx-vacia');
     // 3196 (dueño 17-11): con el buscador de Contactos abierto y algo escrito, solo lo que coincide (contacts_search.js). Se
     // aplica aquí, en el dibujo, para que siga puesto cuando la lista se redibuja sola (mensaje nuevo, alguien se conecta).
     var csq = contactSearchQuery();
@@ -644,7 +651,7 @@ export const BLE_UI_METHODS = {
     var groupRows = self.groups ? self.groups.all().map(function(g) {
       return { nexoId: g.id, name: '👥 ' + g.name, lastMessage: g.lastMessage || '', lastMessageAt: g.lastMessageAt || 0, addedAt: g.createdAt || 0, unreadCount: g.unreadCount || 0, isGroup: true };
     }) : [];
-    contacts = contacts.concat(groupRows);
+    var nfila = notasFila(); contacts = contacts.concat(groupRows, nfila ? [nfila] : []); // D-2
     // Dueño 01-12 (contacts_listview.js): los quitados hasta su próximo mensaje y los archivados no salen; con la cajita, solo archivados
     var _lvId = function(c) { return _normId(c.nexoId || c.deviceUUID); }, _lvv = archivedView();
     paintArchiveBox(archivedUnread(contacts, _lvId)); var _lvAll = contacts.length;
@@ -654,11 +661,11 @@ export const BLE_UI_METHODS = {
       list.innerHTML = '';
       if (!csq) self._prependReqBanner(list); // sin contactos todavía, pero la solicitud pendiente igual tiene que avisarse
       if (!csq && !_lvv) guiaFila(list); // dueño 05-12: el chat «Nexbeat» (guía interactiva) fijo arriba
-      if (this.elements.mainEmptyMsg && !_lvAll) { listaVacia(this.elements.mainEmptyMsg); this.elements.mainEmptyMsg.classList.add('visible'); } // DOC2 #6 (01-12: no si solo están quitados o archivados)
+      if (this.elements.mainEmptyMsg && !_lvAll) { list.classList.add('nx-vacia'); listaVacia(this.elements.mainEmptyMsg); this.elements.mainEmptyMsg.classList.add('visible'); if (!csq && !_lvv) enviadasFilas(self, list, _getBLEContacts(), _normId); } // DOC2 #6 (01-12: no si solo están quitados o archivados)
       return;
     }
     if (this.elements.mainEmptyMsg) this.elements.mainEmptyMsg.classList.remove('visible');
-    if (!csq && !_lvv) guiaFila(list); // dueño 05-12: el chat «Nexbeat» (guía interactiva) fijo arriba, antes de los chats
+    if (!csq && !_lvv) { guiaFila(list); enviadasFilas(self, list, _getBLEContacts(), _normId); } // dueño 05-12: el chat «Nexbeat» (guía interactiva) fijo arriba, antes de los chats; F-94: y lo que espera respuesta
     // 3196: por nombre sin acentos ni mayúsculas, o por un trozo del NEXO ID (con o sin «NX»); los grupos, por su nombre. Se filtra
     // antes de ordenar: lo que queda sale en el mismo orden que en la lista completa (fijados, nuevo, el más reciente arriba).
     if (csq) {
@@ -692,7 +699,7 @@ export const BLE_UI_METHODS = {
       var uuid = _normId(contact.nexoId || contact.deviceUUID);
       var initials = _getInitials(contact.name);
       var gradClass = _getGradientForUUID(uuid);
-      var lastMsg = contact.isGroup ? (contact.lastMessage || 'Grupo') : contact.lastMessage || _viasLista(uuid, contact.isNewShared);
+      var lastMsg = contact.isGroup ? (_sinCodigo(contact.lastMessage) || 'Grupo') : _sinCodigo(contact.lastMessage) || _viasLista(uuid, contact.isNewShared);
       var timeStr = _formatTime(contact.lastMessageAt);
       var unread = unreadN(contact.unreadCount);
       var row = document.createElement('div');
@@ -704,7 +711,8 @@ export const BLE_UI_METHODS = {
       var avatar = document.createElement('div');
       avatar.className = 'ble-contact-avatar ' + gradClass;
       avatar.textContent = initials;
-      if (!contact.isGroup) paintAvatar(avatar, uuid); // ronda 2765: foto de perfil
+      if (contact.isNotas) notasAvatar(avatar);
+      else if (!contact.isGroup) paintAvatar(avatar, uuid); // ronda 2765: foto de perfil
       else { var gph = window.NEXO_groupPhoto && window.NEXO_groupPhoto(uuid); if (gph) { avatar.style.backgroundImage = 'url("' + gph + '")'; avatar.style.backgroundSize = 'cover'; avatar.classList.add('nx-has-photo'); avatar.textContent = ''; } } // 22-11 (COLA 4b, G6): foto del grupo
       // Dueño 08-12: tocar la FOTO abre las opciones del chat (lo que antes hacía el botón ⋮, que ya no está); tocar el resto de la
       // fila entra al chat. Ver la foto en grande (ronda 2797) pasa a ser la primera opción del menú («Ver foto»), si tiene foto.
@@ -712,6 +720,7 @@ export const BLE_UI_METHODS = {
       avatar.addEventListener('click', function(e) {
         e.stopPropagation();
         if (contact.isGroup && typeof window.NEXO_openGroupMenu === 'function') { window.NEXO_openGroupMenu(uuid); return; }
+        if (contact.isNotas) { self.openChat(uuid); return; }
         self._toggleContactMenu(uuid, avatar);
       });
       row.appendChild(avatar);
@@ -723,7 +732,7 @@ export const BLE_UI_METHODS = {
       info.appendChild(nameDiv); info.appendChild(msgDiv);
       row.appendChild(info);
       // F-3b: aro del camino en la foto; al cambiar de camino se repinta solo esta fila (también el «por dónde», si no hay último mensaje)
-      if (!contact.isGroup) aroFila(row, avatar, uuid, contact.lastMessage ? null : function() { var v = _viasLista(uuid, contact.isNewShared); if (msgDiv.textContent !== v) msgDiv.textContent = v; });
+      if (!contact.isGroup && !contact.isNotas) aroFila(row, avatar, uuid, contact.lastMessage ? null : function() { var v = _viasLista(uuid, contact.isNewShared); if (msgDiv.textContent !== v) msgDiv.textContent = v; });
       var meta = metaRow(document, timeStr, unread); // S24: sin innerHTML
       row.appendChild(meta);
       attachRowSwipe(row, uuid); // dueño 01-12: de izquierda a derecha = quitar de la lista hasta el próximo mensaje
@@ -736,6 +745,7 @@ export const BLE_UI_METHODS = {
         list.appendChild(divider);
       }
     }, self);
+    pintaBusca(); // F-105: «Mensajes», debajo de los chats que coinciden
     if (this.elements.panel && this.elements.panel.classList.contains('active')) this.renderPanelLists();
   },
 
@@ -772,8 +782,8 @@ export const BLE_UI_METHODS = {
     var vh = window.innerHeight;
     if (rect.bottom + mh + 8 > vh && rect.top - mh - 8 >= 0) {
       menu.style.bottom = (vh - rect.top + 4) + 'px';
-    } else {
-      menu.style.top = (rect.bottom + 4) + 'px';
+    } else { // D-15b: si no cabe ni abajo ni arriba (pantalla baja), sube lo justo y, si es más alto que la pantalla, rueda
+      menu.style.top = Math.max(8, Math.min(rect.bottom + 4, vh - mh - 8)) + 'px'; menu.style.maxHeight = (vh - 16) + 'px'; menu.style.overflowY = 'auto';
     }
     menu.style.visibility = '';
     menu.addEventListener('click', function(e) {
@@ -789,7 +799,7 @@ export const BLE_UI_METHODS = {
       else if (action === 'block') { var bc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); }); openBlockSheet(uuid, bc && bc.name); } // bloqueo (24-11)
       else if (action === 'delete') { // 01-12: borrar un contacto es irreversible (se pierde su clave): antes se borraba al primer toque, sin preguntar
         var dc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); });
-        var okDel = false; try { okDel = window.confirm(t('contact_delete_q', '¿Eliminar a {name}? Dejarás de tener su clave: no podrás escribirle ni confirmar sus mensajes hasta volver a agregarlo.').replace('{name}', (dc && dc.name) || String(uuid).toUpperCase())); } catch (e) { okDel = false; }
+        var okDel = false; try { okDel = window.confirm(t('contact_delete_q', '¿Eliminar a {name}? Se borra de este teléfono toda la conversación con sus archivos, y no se puede deshacer. Lo que te escriba no te llegará hasta que vuelvas a agregarlo.').replace('{name}', (dc && dc.name) || String(uuid).toUpperCase())); } catch (e) { okDel = false; }
         if (okDel) self.removeContact(uuid, 'el usuario lo borró (menú del contacto)'); // i18n-ok: motivo para el diagnóstico
       }
       else if (action === 'profile') { _safeDispatchEvent('nexo:ble:goToProfile', { deviceUUID: uuid }); }
@@ -839,6 +849,9 @@ export const BLE_UI_METHODS = {
       if (uuid && inBook.has(_normId(uuid))) agEtapa(uuid, 'en_libreta'); // chico 9: visto pero ya es contacto (sin fila)
       if (uuid && !inBook.has(_normId(uuid)) && self._panelMatch(_niceName(device.name, uuid), uuid)) newDevices.push({ deviceId: deviceId, device: device, k: k++ });
     });
+    this._conFilas = newDevices.length > 0;
+    var pista = this.elements.contactsList && this.elements.contactsList.querySelector('.ble-empty');
+    if (pista) pista.style.display = this._conFilas ? 'none' : '';
     // 3184: como mucho NEW_BAR_MAX_ROWS filas: las vistas hace poco y con mejor señal, mostradas en su orden de aparición (la lista no
     // se reordena sola, #dueño 08-11); a los demás se los encuentra con el buscador (aviso «Y N más…» al final)
     var more = 0;
@@ -918,9 +931,8 @@ export const BLE_UI_METHODS = {
     if (!fabBtn) return;
     if (this._activeChatDeviceId) { fabBtn.style.display = 'none'; return; }
     fabBtn.style.display = 'flex';
-    // Ronda 2771: teléfonos nuevos cerca: el icono se queda y el número va en una burbuja (antes, un número suelto)
-    fabBtn.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' +
-      (this.newDevicesCount > 0 ? '<span class="ble-fab-badge" style="position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#ff6b35;border:2px solid #0a0a15;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">' + Math.min(this.newDevicesCount, 99) + '</span>' : '');
+    // D-17 (dueño 25-12): sin número (lo ponía la ronda 2771): cuánta gente hay cerca lo dice solo el encabezado (cercanos.js)
+    fabBtn.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   },
 
   updateStatusBar(text) {

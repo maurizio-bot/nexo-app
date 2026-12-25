@@ -1,6 +1,7 @@
 import { _normId, _nativePlugin, _safeNativeCall, VAULT_CONTACTS_FILE } from './vault_shared.js';
 import { _flushPendingWrites, _pendingAttachments, vaultSaveFile } from './vault_messages.js';
 import { vaultEarlyReady } from './vault_early_acts.js';
+import { arranqueFalla } from '../ui/arranque_red.js'; // F-156
 // vault_manager.js — CONTACTOS: la lista, su arranque (initVault), guardado y búsqueda; y volcar todo a disco (vaultFlushAll).
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
 var _vaultContacts = [];
@@ -113,6 +114,22 @@ export function initVault() {
   if (_vaultInitDone) return Promise.resolve();
   return _vaultInitP || (_vaultInitP = _initVault().finally(function() { _vaultInitP = null; }));
 }
+// F-156 (dueño 24-12): si el teléfono da ERROR al leer los contactos (Keystore o disco, un momento), antes se seguía y la app abría con la lista
+// vacía, como si se hubieran perdido. Se reintenta a 1 s y a 2 s; si tampoco, se dice (arranque_red.js) y se sigue intentando: en cuanto lee, abre.
+// Mientras tanto no se guarda nada (_contactosLeidos). Con la clave del cifrado perdida no se espera: eso lo elige la persona (app_lock.js).
+async function _leeLibreta(plugin) {
+  if (typeof plugin.loadFromFile !== 'function') throw new Error('Metodo loadFromFile no disponible');
+  for (var i = 1; ; i++) {
+    try { var r = await _safeNativeCall(plugin, 'loadFromFile', { filename: VAULT_CONTACTS_FILE }); if (i > 1) console.log('[VaultManager] Contactos leídos al intento ' + i); return r; } // i18n-ok: registro
+    catch (e) {
+      console.warn('[VaultManager] No se pudieron leer los contactos (intento ' + i + '): ' + ((e && e.message) || e)); // i18n-ok: registro
+      var st = await Promise.race([_safeNativeCall(plugin, 'atRestStatus', {}).catch(function() { return null; }), new Promise(function(f) { setTimeout(f, 1000); })]);
+      if (st && st.perdida) throw e;
+      if (i === 3) arranqueFalla('leer los contactos', e); // i18n-ok: registro
+      await new Promise(function(f) { setTimeout(f, i === 1 ? 1000 : i === 2 ? 2000 : 3000); });
+    }
+  }
+}
 async function _initVault() {
   var plugin = _nativePlugin();
   if (!plugin) {
@@ -123,13 +140,7 @@ async function _initVault() {
     return;
   }
   try {
-    var result = await _safeNativeCall(
-      plugin,
-      'loadFromFile',
-      {
-        filename: VAULT_CONTACTS_FILE
-      }
-    );
+    var result = await _leeLibreta(plugin);
 
     if (result && result.exists && result.content) {
       var data = JSON.parse(result.content);
@@ -191,6 +202,8 @@ var _vaultLoadFailed = false;
 // S-28 (22-12): hasta haber leído el archivo, la lista en memoria está vacía y NO es la del usuario: al ocultar o cerrar la app recién abierta
 // (o al recargarse tras «Ya tengo cuenta») se guardaba esa lista vacía encima de sus contactos
 var _contactosLeidos = false;
+/** ¿La libreta en memoria es la del usuario? 1 sí · 0 aún se está leyendo · -1 no se pudo leer (F-84c: sin ella, un contacto pasa por desconocido) */
+export function vaultContactosLeidos() { return _vaultLoadFailed ? -1 : _contactosLeidos ? 1 : 0; }
  // auditoría #7: si la carga de contactos FALLÓ (plugin/JSON), no sobrescribir el archivo real con []
 function _persistContacts() {
   if (_persistContactsTimer) return;

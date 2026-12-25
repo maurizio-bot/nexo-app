@@ -290,7 +290,7 @@ export var fenixPurgaMixin = {
       if (M.segs[i].med) continue;
       try { (await this._segOpen(keys, M.segs[i].blob, M.segs[i].id)).items.forEach(function(x) { if (x && x.m) ya[x.m.msgId] = true; }); } catch (e) { /* lo verá _segRecifrar */ }
     }
-    var contacts = this._contacts();
+    var contacts = this._contacts().concat({ nexoId: this.me() }); // D-2: y mis notas
     for (i = 0; i < contacts.length; i++) {
       var cnx = _nid(contacts[i].nexoId || contacts[i].deviceUUID);
       if (!_isNx(cnx)) continue;

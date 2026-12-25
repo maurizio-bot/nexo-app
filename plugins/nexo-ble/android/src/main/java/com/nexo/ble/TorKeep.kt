@@ -16,6 +16,10 @@ object TorKeep {
         private set
     @Volatile private var conn: android.content.ServiceConnection? = null
     private val lock = Any()
+    /** Arrancar y parar, de uno en uno y en orden, en todo el proceso: la actividad nueva espera a que acabe de soltar la vieja (misma dirección .onion). */
+    val exec: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "nexo-tor").apply { isDaemon = true } }
+    /** Sube al pedir que pare: el arranque que estaba a medias no se queda encendido. */
+    val paradas = java.util.concurrent.atomic.AtomicInteger()
     @Volatile private var asleep = false
 
     /** El servicio de Tor (lo arranca y se queda enlazado para siempre). null si no llegó a conectar en 60 s. */

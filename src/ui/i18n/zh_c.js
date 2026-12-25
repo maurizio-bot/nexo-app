@@ -1,0 +1,52 @@
+/**
+ * NEXO — Textos de la app (zh), TERCERA PARTE (25-12): la segunda (zh_b.js) llegó al tope de 1000 líneas por archivo
+ * (tests/sim/tamano.js). Los textos NUEVOS van aquí; i18n.js junta las tres partes. Mismas claves y mismo orden en todos los idiomas
+ * (lo comprueba tests/sim/i18n_audit.js).
+ */
+export default {
+  // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  fxp_t: "💬 你的私人问题",
+  fxp_inv: "💬 添加一个私人问题：通过互联网索取你账号的人必须回答它。",
+  fxp_activa: "💬 你的私人问题正在保护你的账号：通过互联网恢复账号的人需要回答。",
+  fxp_falta: "⚠️ 你的私人问题还没有保护你的账号。所有守护人都收到后才会开始提问（现在 {b} 位中的 {a} 位）。",
+  fxp_falta_q: "Nexbeat 未更新：{names}。",
+  fxp_reparte: "⚠️ 你的私人问题还没有保护你的账号：正在分发给你的守护人。",
+  fxp_cambiar: "更改我的私人问题",
+  fxp_crear: "创建我的私人问题",
+  fxp_ph_q: "你的问题",
+  fxp_ph_a: "你的答案",
+  fxp_cuerpo: "写一个只有你能回答的问题。避免社交网络上能看到或家人知道的内容。",
+  fxp_nota: "没有人能看到你的答案，Nexbeat 也不能。不区分大小写和重音符号。",
+  fxp_guardar: "保存",
+  fxp_puesta: "💬 私人问题已保存",
+  fxp_corta: "答案太短，请写长一些。",
+  fxp_dentro: "答案不能出现在问题里。",
+  fxp_mal_q: "请写一个 3 到 120 个字的问题。",
+  fxp_fallo: "无法保存，请重试。",
+  fxp_otra: "回答我的私人问题",
+  fxp_rec: "通过互联网确认的联系人需要它。如果不记得，他们可以当面确认你。",
+  fxp_no: "我不记得了",
+  fxp_contestar: "回答",
+  fxp_mientras: "在此期间，你的联系人可以当面确认你。",
+  fxp_mal_otra: "答案不对。你可以再试一次。",
+  fxp_bloq: "尝试次数过多：不能再通过互联网回答。你的联系人可以当面确认你。",
+  fxp_mal: "答案不对。你可以在 {h} 再试。",
+  fxp_espera: "为了安全请稍候：你可以在 {h} 再次回答。",
+  fxp_tarda: "你的联系人响应较慢。对方响应后会自动继续；请保持 Nexbeat 打开。",
+  fxp_nada: "无法核对你的答案。请重试，或请对方当面确认你。",
+  fxp_g1: "代码正确。还需要 {name} 在新手机上回答私人问题。",
+  fxp_g2: "你不需要再做什么：答对后会自动发送。如果有人向你要答案或催促你，请提高警惕。",
+  // La puerta: contestarla para cambiarla, quitarla o pasar la cuenta
+  fxp_quitar: "移除我的私人问题",
+  fxp_quitada: "💬 私人问题已移除",
+  fxp_ph_act: "你当前的答案",
+  fxp_pu_bloq: "在这部手机上尝试次数过多。",
+  fxp_pu_roto: "无法检查你是否设有私人问题。请关闭并重新打开 Nexbeat，然后重试。",
+  fxp_pu_persona: "如果不记得，保管你备份的联系人可以当面确认你。",
+  fxp_np: "没有转移任何内容",
+  fxp_np1: "你的账号仍完整保留在这部手机上。",
+  fxp_np2: "如果不用问题就想转到新手机，请在新手机上与联系人当面恢复账号。",
+  fxp_prim: "请先回答当前的问题。",
+  fxp_tomar: "这样，拿到你已解锁手机的人仅凭 PIN 是不够的。",
+  fxp_seguir: "继续",
+};

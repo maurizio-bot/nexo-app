@@ -3,6 +3,7 @@
  * enviar (con respuesta y micrófono), cabecera del chat, menú de adjuntar, atajos, botones, pantalla de permisos,
  * pantalla de carga y modo de emergencia. initializeNexoApp lo da main.js con appSetupUse().
  */
+import { presenciaEscribe } from './presencia_viva.js'; // D-10
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _bindCameraPreviewHandlers, _handleCamera } from './camera.js';
 import { _cancelReply, _editing, _replyTo, _submitEdit } from './chat_actions.js';
@@ -17,12 +18,13 @@ import { _handleVoiceToggle, _prewarmMic, voiceSlideStart, voiceSlideMove, voice
 import { _msgContactMap } from './chat_state.js';
 import { _noteContactMessage } from './send.js';
 import { _renderMessage, _updateMessageStatus, _updateMessageStorageStatus, armSentFallback, clearSentFallback } from './render.js';
-import { _failStatus } from './ble_helpers.js';
+import { _failStatus } from './ble_helpers.js'; import { textoDeGrupo, instalaMenciones } from './menciones.js'; // D-1
 import { haptic } from './haptics.js'; // NEXO Touch (2968): confirm al enviar, reject si falla de verdad
 import { openStickerPicker, isValidStickerImg, isValidStickerVid } from './stickers.js';
 import { openStickerEditor } from './sticker_editor.js';
 import { openTttForContact } from './ttt.js';
 import { openGamePicker } from './game_menu.js';
+import { programarEscrito } from './programados_ui.js'; // D-5
 import { openChatSearch } from './search_ui.js';
 import { getPermissionShim } from '../core/NexoPermissionShim.js';
 import { markBtSkipped } from './add_empty.js'; // 04-12: «Seguir sin Bluetooth» deja rastro (aviso en Agregar)
@@ -103,6 +105,7 @@ export function _bindAttachmentHandlers() {
       else if (type === 'sticker') { _closeAttachMenu(); var _scid = _getCurrentContactId(); openStickerPicker(_scid, _sendStickerTo, function() { openStickerEditor(_scid, _sendStickerTo); }); }
       else if (type === 'ttt') { _closeAttachMenu(); openTttForContact(_getCurrentContactId()); } // compat: por si quedó algún item viejo
       else if (type === 'games') { _closeAttachMenu(); openGamePicker(_getCurrentContactId()); } // salón de juegos (game_menu.js)
+      else if (type === 'programar') { _closeAttachMenu(); programarEscrito(_tomaEscrito, _vaciaCaja); } // D-5
       else if (type === 'search') { _closeAttachMenu(); openChatSearch(); } // #dueño 05-11: la lupa se mudó acá (antes en la cabecera)
     });
   });
@@ -116,6 +119,21 @@ export function _bindAttachmentHandlers() {
       _closeAttachMenu();
     }
   });
+}
+
+// D-5: lo escrito en la caja, tal como saldría al enviarlo (con su cita); null si no hay nada o se está editando
+function _tomaEscrito() {
+  var i = document.getElementById('message-input'), text = i ? i.value.trim() : '', cid = _getCurrentContactId();
+  if (!text || !cid || (_editing && _editing.id)) return null;
+  var gs = window.bleInterface && window.bleInterface.groups, grupo = gs && gs.isGroup(cid);
+  if (grupo) return { cid: cid, plain: text, wire: textoDeGrupo(cid, text, _replyTo, true) }; // D-1: con a quién menciona
+  var cita = _replyTo && _peerUnderstands(cid);
+  return { cid: cid, plain: text, wire: cita ? JSON.stringify({ type: 'nexo_txt', t: text, rp: _replyTo }) : text };
+}
+function _vaciaCaja() {
+  var i = document.getElementById('message-input'); if (!i) return;
+  i.value = ''; _cancelReply();
+  i.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 export function _showPermissionOverlay() {
@@ -227,7 +245,7 @@ export function _setupMessageInput() {
     if (!charCounter && input.parentNode) {
       charCounter = document.createElement('span');
       charCounter.id = 'char-counter';
-      charCounter.style.cssText = 'position:absolute;right:60px;bottom:6px;font-size:11px;color:#888;pointer-events:none;transition:color 0.2s;';
+      charCounter.style.cssText = 'position:absolute;right:10px;bottom:calc(100% + 6px);padding:2px 8px;border-radius:10px;background:var(--nx-sheet,#14152a);font-size:12px;color:#FFC107;pointer-events:none;';
       input.parentNode.style.position = 'relative';
       input.parentNode.appendChild(charCounter);
     }
@@ -237,8 +255,8 @@ export function _setupMessageInput() {
       btn.classList.toggle('mic-mode', !hasText);
       if (charCounter) {
         var len = input.value.length;
-        charCounter.textContent = len > 0 ? len + t('chat_chars', ' chars') : '';
-        charCounter.style.color = len > 180 ? '#FFC107' : '#888';
+        charCounter.textContent = len > 180 ? len + t('chat_chars', ' caracteres') : ''; // D-15b: solo en un texto largo, encima de la caja (dentro tapaba lo escrito)
+        charCounter.style.display = len > 180 ? '' : 'none';
       }
     }
     _updateBtnState();
@@ -247,7 +265,7 @@ export function _setupMessageInput() {
       var text = input.value.trim();
       if (!text) return;
       // Ronda 2782: si estamos editando un mensaje, mandar la edición en vez de crear uno nuevo
-      // 3195: un texto igual no manda nada; pasados los 15 min avisa y el texto se queda en la caja; una edición de otro chat se olvida
+      // 3195: un texto igual no manda nada; pasadas las 24 h avisa y el texto se queda en la caja; una edición de otro chat se olvida
       if (_editing && _editing.id) {
         var er = _submitEdit(text);
         if (er === 'late') { _updateBtnState(); input.focus(); return; }
@@ -266,7 +284,7 @@ export function _setupMessageInput() {
       // Ronda 2758: en un grupo, a cada miembro (groups_ui.js)
       var gsx = window.bleInterface && window.bleInterface.groups;
       if (gsx && gsx.isGroup(chatContactId) && typeof window.NEXO_sendGroupText === 'function') {
-        var gwire = _replyTo ? JSON.stringify({ type: 'nexo_txt', t: text, rp: _replyTo }) : text;
+        var gwire = textoDeGrupo(chatContactId, text, _replyTo); // D-1: con a quién menciona
         _cancelReply();
         window.NEXO_sendGroupText(chatContactId, gwire, text, 'gm' + msgId.substring(3));
         haptic('confirm'); // NEXO Touch: momento de verdad (mensaje de grupo enviado)
@@ -305,9 +323,11 @@ export function _setupMessageInput() {
     };
 
     input.addEventListener('input', _updateBtnState);
+    instalaMenciones(input, function() { return !!_editing; }); // D-1
     // 3147 (dueño 16-11): al empezar a escribir un mensaje, preparar el camino (saludo por internet y Bluetooth si está cerca)
     var _routeTyped = ''; // contacto para el que ya se preparó este mensaje
     input.addEventListener('input', function() {
+      presenciaEscribe(_getCurrentContactId(), input.value); // D-10
       if (!input.value) { _routeTyped = ''; return; }
       try {
         var bi = window.bleInterface, cid = _getCurrentContactId();
@@ -344,8 +364,14 @@ export function _setupMessageInput() {
     // #dueño 07-11: precalentar el micrófono apenas tocás el botón, para que al grabar ya esté listo y no se coma la 1.ª palabra.
     try { if (typeof window !== 'undefined') window.__nexoPrewarmMic = _prewarmMic; } catch (e) {}
     btn.addEventListener('pointerdown', function() { if (btn.classList.contains('mic-mode')) _prewarmMic(); });
+    btn.addEventListener('contextmenu', function(e) { if (!btn.classList.contains('mic-mode')) e.preventDefault(); });
     btn.addEventListener('touchstart', function(e) {
-      if (!btn.classList.contains('mic-mode')) return;
+      if (!btn.classList.contains('mic-mode')) { // D-5: con texto, mantener pulsado = programarlo
+        _isLongPress = false;
+        if ((_editing && _editing.id) || document.body.classList.contains('nx-notas')) return; // guardar una edición o una nota, aunque se pulse largo
+        _longPressTimer = setTimeout(function() { _isLongPress = true; haptic('confirm'); programarEscrito(_tomaEscrito, _vaciaCaja); }, LONG_PRESS_MS);
+        return;
+      }
       _prewarmMic(); // #dueño 07-11: el micrófono empieza a encenderse ya, durante el toque
       _isLongPress = false;
       try { voiceSlideStart(e.touches && e.touches[0] ? e.touches[0].clientX : null); } catch (er) {} // 3143: deslizar a la izquierda cancela la nota
@@ -359,6 +385,8 @@ export function _setupMessageInput() {
     }, { passive: true });
     btn.addEventListener('touchend', function() {
       if (_longPressTimer) { clearTimeout(_longPressTimer); _longPressTimer = null; }
+      if (_isLongPress) setTimeout(function() { _isLongPress = false; }, 600); // D-5: si el toque largo no trae su clic, el siguiente no se pierde
+      if (document.getElementById('nexo-prog-sheet')) return; // D-5: no era una nota de voz
       var cancelled = false;
       try { cancelled = voiceSlideEnd(); } catch (er) {}
       // 3145: pulsación larga + soltar = enviar la nota (como WhatsApp); el toque rápido sigue grabando hasta ➤
@@ -564,7 +592,7 @@ export function _enableFallbackMode() {
     body.classList.add('nexo-fallback-mode');
     var msg = document.createElement('div');
     msg.className = 'fallback-notice';
-    msg.innerHTML = '<h3>⚠ ' + t('chat_init_error', 'Error de Inicializacion') + '</h3> <p>' + t('chat_init_body', 'La app no pudo iniciar completamente.') + '</p>';
+    msg.innerHTML = '<h3>⚠ ' + t('chat_init_error', 'Nexbeat no pudo abrir') + '</h3> <p>' + t('chat_init_body', 'Reinicia tu teléfono y vuelve a abrirla. No la desinstales: ahí están tus chats.') + '</p>';
     body.appendChild(msg);
   } catch (e) {
     console.error('[MAIN] _enableFallbackMode error:', e);

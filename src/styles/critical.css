@@ -480,14 +480,17 @@ Consolidado: inline + main.css + ble_styles
    }
    .vault-header h3 { margin: 0 0 10px 0; color: #fff; }
    #contacts-list { flex: 1; overflow-y: auto; padding: 20px; }
-   /* ============================================
+   /* F-144: con una llamada en pantalla, los letreros de arriba van debajo de «Minimizar» (12 + 40 px) */
+#nexo-call-screen:not(.nc-minimized):not(.nc-gone):not(.nc-appmini) ~ .nx-arriba, #nexo-gcall-screen:not(.nc-minimized) ~ .nx-arriba { top: calc(60px + env(safe-area-inset-top, 0px)) !important; }
+body:has(> #nexo-call-screen:not(.nc-minimized):not(.nc-gone):not(.nc-appmini)) > .nx-arriba, body:has(> #nexo-gcall-screen:not(.nc-minimized)) > .nx-arriba { top: calc(60px + env(safe-area-inset-top, 0px)) !important; }
+/* ============================================
    FIX #2: Ocultar REM / toasts / logs / debug
    ============================================ */
    .rem-status, #rem-status,
    [class*="rem-"], [id*="rem-"],
    /* 3225 (dueño 17-11, «sí»): los avisos cortos de NEXO (#perm-error-toast: «Copiado», «Reenviado a…», errores; #nexo-est-toast:
       estados) caían aquí desde el 10-09 y NUNCA se veían. Solo se esconden los toasts de pruebas (REM y similares). */
-   [class*="toast"]:not(#perm-error-toast):not(#nexo-est-toast), [id*="toast"]:not(#perm-error-toast):not(#nexo-est-toast),
+   [class*="toast"]:not(#perm-error-toast):not(#nexo-est-toast):not(#nx-pri-toast), [id*="toast"]:not(#perm-error-toast):not(#nexo-est-toast):not(#nx-pri-toast),
    [class*="debug"], [id*="debug"],
    [class*="log"], [id*="log"]:not(#contacts-list):not(.ble-contact-log),
    #nexo-diagnostic, #fatal-error,

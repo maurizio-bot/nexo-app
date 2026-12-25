@@ -4,7 +4,7 @@
 //  N2 sale con el pulpito, el gorro, el título y el botón; se cierra con el botón y no vuelve a salir.
 //  N3 con algo encima (bienvenida) espera y no se da por visto; con la app oculta, tampoco.
 //  N4 los textos están en los 18 idiomas y sin textos en otro idioma repetidos de español.
-//  N5 no usa red, mensajes ni permisos (solo i18n y pistas).
+//  N5 no usa red, mensajes ni permisos (solo i18n, pistas y el trazo del pulpo, que es un texto).
 // Uso: node navidad.js
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -31,6 +31,18 @@ const { importSrc } = require('./srcmod');
   w.remove(); oculta = true;
   ok('N3_oculta', M.navidadIntentar(d(2026, 12, 24)) === false && !caja());
   oculta = false;
+  // N3 (24-12-2026): con «Agregar» o Estados abiertos salía DEBAJO y se daba por visto: nadie lo veía
+  const pan = document.createElement('div'); pan.id = 'ble-panel'; pan.className = 'active'; document.body.appendChild(pan);
+  ok('N3_agregar_abierto', M.navidadIntentar(d(2026, 12, 24)) === false && !caja());
+  pan.className = ''; pan.id = 'estados-screen'; pan.className = 'nx-est-scr nx-est-vis';
+  ok('N3_estados_abierto', M.navidadIntentar(d(2026, 12, 24)) === false && !caja());
+  if (caja()) { caja().remove(); } localStorage.clear(); pan.className = 'nx-est-scr';
+  // N3 (24-12-2026, rojo de rev/58ae51e): con una llamada en curso, aunque esté minimizada en la barra o en la miniatura, la tapaba entera
+  for (const [k, bi] of [['llamada', { calls: { call: { state: 'active' } } }], ['segunda', { calls: {}, calls2: { call: { state: 'active' } } }], ['grupo', { calls: {}, gcall: { gc: { state: 'active' } } }]]) {
+    window.bleInterface = bi; ok('N3_en_' + k, M.navidadIntentar(d(2026, 12, 24)) === false && !caja());
+    if (caja()) caja().remove(); localStorage.clear();
+  }
+  window.bleInterface = { calls: { call: null }, calls2: { call: null }, gcall: { gc: null } }; // ya sin llamada: sale (N2)
   ok('N2_fuera_de_fecha', M.navidadIntentar(d(2026, 12, 23)) === false && !caja());
   ok('N2_sale', M.navidadIntentar(d(2026, 12, 24)) === true && !!caja());
   ok('N2_pulpito_gorro', !!caja() && !!caja().querySelector('.nx-pulpo-svg .nx-gorro') && caja().getAttribute('aria-modal') === 'true');
@@ -45,7 +57,7 @@ const { importSrc } = require('./srcmod');
   ok('N4_18_idiomas', langs.length === 18 && !faltan.length && Object.keys(vistos).length === 18, faltan.join(' '));
   const src = fs.readFileSync(path.join(SRC, 'ui/navidad.js'), 'utf8');
   const imps = (src.match(/from '([^']+)'/g) || []).join(' ');
-  ok('N5_sin_red', /^from '\.\/i18n\.js' from '\.\/pistas\.js'$/.test(imps) && !/fetch|WebSocket|send[A-Z(]|Capacitor/.test(src), imps);
+  ok('N5_sin_red', /^from '\.\/i18n\.js' from '\.\/pistas\.js' from '\.\/pulpo_trazo\.js'$/.test(imps) && /^(\/\/[^\n]*\n)+export var PULPO = '[MCLZ\d ]+';\n$/.test(require('fs').readFileSync(require('path').join(__dirname, '../../src/ui/pulpo_trazo.js'), 'utf8')) && !/fetch|WebSocket|send[A-Z(]|Capacitor/.test(src), imps);
   ok('N5_arranque', /navidadArrancar\(\)/.test(fs.readFileSync(path.join(SRC, 'main_chats.js'), 'utf8')));
   fin();
 })().catch((e) => { console.log('NAVIDAD ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 500) })); process.exit(1); });

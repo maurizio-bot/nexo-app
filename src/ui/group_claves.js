@@ -38,6 +38,10 @@ function _contacto(nx) { return (_getBLEContacts() || []).find(function(c) { ret
 export var groupClavesMethods = {
   // Grupos en los que sigo (aceptados)
   _vivos() { var l = this.list || {}; return Object.keys(l).map(function(k) { return l[k]; }).filter(function(g) { return g && !g.left && !g.kicked && !g.inv; }); },
+  // ¿Ese grupo sigue siendo mío y él sigue dentro? (ble_outbox: lo pendiente para quien ya salió no se manda)
+  vaA(gid, nx) { var self = this; return !!gid && this._vivos().some(function(g) { return g.id === gid && self._isMember(g, nx); }); },
+  // SEG-R 10: mis grupos en los que sigue
+  _enComun(nx) { var self = this; return this._vivos().filter(function(g) { return self._isMember(g, nx); }).map(function(g) { return g.id; }).sort(); },
   _comparte(nx) { var self = this; return this._vivos().some(function(g) { return self._isMember(g, nx); }); },
   // La fila de un miembro que NO es contacto (con la forma de un contacto: publicKey, proto, nt…), o null
   miembroDe(nexoId) {

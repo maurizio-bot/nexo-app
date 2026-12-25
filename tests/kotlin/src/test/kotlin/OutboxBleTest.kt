@@ -17,11 +17,12 @@ class OutboxBleTest {
     private class Fake(var clock: Long = 100_000L) : OutboxBle.Link {
         val ready = HashSet<String>(); val sent = ArrayList<String>(); val logs = ArrayList<String>(); var full = false
         override fun ready(mac: String) = mac in ready
+        val retos = ArrayList<JSONObject>()
         val challenges = ArrayList<Pair<String, String>>() // 3A: retos mandados (enlace, reto)
         override fun send(mac: String, json: String): Boolean {
             if (full) return false
             val o = JSONObject(json)
-            if (o.optString("type") == "oc") { challenges.add(mac to o.getString("n")); return true }
+            if (o.optString("type") == "oc") { retos.add(o); challenges.add(mac to o.getString("n")); return true }
             sent.add("$mac|" + o.getString("msgId")); return true
         }
         override fun log(msg: String) { logs.add(msg) }
@@ -135,6 +136,23 @@ class OutboxBleTest {
         assertEquals(A, NetOutbox.linkNxOf("""{"v":1,"type":"kx","from":"$A","pk":"x"}""")); assertEquals(A, NetOutbox.linkNxOf(ack("m", A, null)))
         assertNull(NetOutbox.linkNxOf("""{"type":"chat","from":"$A","msgId":"m"}"""), "un mensaje puede venir de paso por un puente: no identifica el enlace")
         assertNull(NetOutbox.linkNxOf("""{"type":"lp","fr":"alguien"}""")); assertNull(NetOutbox.linkNxOf("""{"type":"ping","fromNexoId":"$A"}""")); assertNull(NetOutbox.linkNxOf("basura")); assertNull(NetOutbox.linkNxOf("{" + "x".repeat(7000)))
+    }
+
+    // SEG-S: a quien ya lo entiende, el reto no dice quién lo manda; solo lo sabe el contacto, que prueba sus claves
+    @Test fun elRetoNoDiceQuienPreguntaYSaleLoPendienteAlContestarlo() {
+        val (_, f, o) = rig("msg_1"); val ch = com.nexo.ble.OutboxChallenge
+        try {
+            ch.nuevos.add(A); f.ready.add("bb03"); o.heard("bb03", ping(A)); o.pump()
+            val reto = f.retos.single(); assertFalse(reto.toString().contains(B)); assertTrue(f.sent.isEmpty())
+            assertNull(ch.answer(reto.toString(), A, ids = { listOf(C) }) { _, x -> NetBg.ackMac(keyC, x) }, "quien no lo tiene de contacto no contesta")
+            assertNull(ch.answer(reto.toString(), C, ids = { listOf(B) }) { _, x -> NetBg.ackMac(keyA, x) }, "era para otro")
+            val r = ch.answer(reto.toString(), A, sinApp = true, ids = { listOf(C, B) }) { nx, x -> NetBg.ackMac(if (nx == B) keyA else keyC, x) }!!
+            assertEquals(NetBg.ackMac(keyA, "ors|${reto.getString("n")}|$A|$B"), JSONObject(r).getString("s"))
+            o.heard("bb03", r); assertEquals(listOf("bb03|msg_1"), f.sent)
+            assertNull(ch.answer(reto.toString(), A, ids = { listOf(B) }) { _, x -> NetBg.ackMac(keyA, x) }, "repetido: no se contesta otra vez")
+            val viejo = """{"v":1,"type":"oc","n":"00112233445566778899aabbccddeeff","from":"$A"}"""
+            assertNull(ch.answer(viejo, B) { _, x -> NetBg.ackMac(keyA, x) }, "quien ya no dice su nombre no lo pregunta así: es otro"); assertNotNull(ch.answer(viejo, B, lan = true) { _, x -> NetBg.ackMac(keyA, x) })
+        } finally { ch.nuevos.clear() }
     }
 
     // 3A: quien contesta el reto (nativo del otro) solo lo hace si el que pregunta es su contacto

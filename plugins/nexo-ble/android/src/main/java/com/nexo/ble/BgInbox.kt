@@ -26,7 +26,8 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
     // 3087: callEnd = id de la oferta que el que llama acaba de colgar (marca ce del sobre); vacío si no es eso
     // 3089: video = la oferta de llamada es de VIDEOllamada (marca cv:1 del sobre, o v:1 en la señal cruda)
     class Info(val kind: Kind, val from: String, val msgId: String, val quiet: Boolean, val what: String, val call: Boolean = false, val group: String = "", val callEnd: String = "", val video: Boolean = false,
-        val paquete: String = "") // D-8: el texto cifrado (AvisoDescifra), para que el aviso lo diga
+        val paquete: String = "", // D-8: el texto cifrado (AvisoDescifra), para que el aviso lo diga
+        val dudoso: Boolean = false) // SobreOculto.sinClave: no se puede saber si es quien dice
 
     companion object {
         const val FILE = "nexo_bg_inbox.jsonl"
@@ -52,8 +53,9 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
          * Seguridad 07-12: `sign` devuelve null SOLO si no hay clave de ese contacto; si la hay y la firma no se puede calcular, LANZA.
          * Cualquier error (firma que falla, JSON roto) = false: un sello que no se pudo comprobar no se da por bueno (antes un error
          * caía en null = «sin clave» y el mensaje entraba).
+         * desde: desde cuándo ese contacto pone el segundo sello (SelloMarcas), que también tiene que valer.
          */
-        fun sealCheck(json: String, me: String, sign: (String) -> String?): Boolean? {
+        fun sealCheck(json: String, me: String, desde: Long = 0L, sign: (String) -> String?): Boolean? {
             if (me.isEmpty()) return null
             return try {
                 val o = JSONObject(json)
@@ -66,7 +68,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
                 if (mid.isEmpty()) return if (suelta || sign("msg||$from|${me.lowercase()}") != null) false else null
                 val exp = sign("msg|$mid|$from|${me.lowercase()}") ?: return if (suelta) false else null
                 val sl = o.optString("sl")
-                sl.isNotEmpty() && java.security.MessageDigest.isEqual(exp.toByteArray(Charsets.UTF_8), sl.toByteArray(Charsets.UTF_8))
+                sl.isNotEmpty() && java.security.MessageDigest.isEqual(exp.toByteArray(Charsets.UTF_8), sl.toByteArray(Charsets.UTF_8)) && SelloMarcas.vale(o, from, me, desde, sign)
             } catch (e: Throwable) { false }
         }
 
@@ -74,13 +76,18 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
          * Bloqueo (dueño 24-11, como WhatsApp): lo que manda un contacto BLOQUEADO (MutedChats.isBlocked) fuera de un grupo se ignora con
          * la app cerrada o congelada: ni buzón, ni aviso, ni llamada, ni ✓✓ (sus mensajes se le quedan en ✓). Lo de un grupo (mensaje con
          * su id de grupo o invitación a una llamada de grupo) sigue como siempre. Las confirmaciones (RECEIPT) son de lo mío: se guardan.
+         * F-90: lo de un ELIMINADO, igual, y tampoco lo de un grupo si no comparte ninguno (MutedChats.ignores).
+         * SEG-R 10: de un grupo mío en el que esté.
          */
         fun classify(json: String, me: String = ""): Info {
             val info = classifyRaw(json, me)
-            if ((info.kind == Kind.MESSAGE || info.kind == Kind.NOTIFY_ONLY) && info.group.isEmpty() && MutedChats.isBlocked(info.from) &&
-                !json.contains("\"nexo_gcall\"")) return Info(Kind.IGNORE, info.from, "", false, "")
-            return info
+            if ((info.kind == Kind.MESSAGE || info.kind == Kind.NOTIFY_ONLY) && info.group.ifEmpty { if (gcallSuelta(json)) MutedChats.ALGUNO else "" }.let { g -> MutedChats.ignores(info.from, g) || (g.isEmpty() && MutedChats.deEntonces(info.from, info.msgId)) }) return Info(Kind.IGNORE, info.from, "", false, "")
+            if (info.kind == Kind.NOTIFY_ONLY && info.from.isEmpty()) return SobreOculto.sinSello(info)
+            return if ((info.kind == Kind.MESSAGE || info.kind == Kind.NOTIFY_ONLY) && !SobreOculto.claves.containsKey(info.from)) SobreOculto.sinClave(info, json, me) else info
         }
+
+        // Una llamada de grupo suelta (por su tipo)
+        private fun gcallSuelta(json: String): Boolean = json.contains("\"nexo_gcall\"") && try { JSONObject(json).optString("type") == "nexo_gcall" } catch (e: Exception) { false }
 
         private fun classifyRaw(json: String, me: String): Info {
             // Auditoría (ronda 2774): un JSON descomunal o muy anidado se descarta antes de analizarlo (el analizador del
@@ -126,10 +133,15 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
                 if (sid.startsWith("sx")) return Info(Kind.IGNORE, "", "", false, "")
                 return Info(Kind.NOTIFY_ONLY, "", sid, o.optInt("q") == 1, "text")
             }
-            if (mine && (t == "c" || t == "f") && o.optInt("i", -1) == 0 && o.optString("dt").lowercase() == me.lowercase())
+            if (mine && (t == "c" || t == "f") && o.optInt("i", -1) == 0 && o.optString("dt").lowercase() == me.lowercase()) {
+                // Sin un NEXO ID ni un remitente oculto no lo manda la app de nadie: nada. Oculto: su sello dice de qué contacto es
+                if (mid0.isEmpty() || (!NX.matches(from) && !from.startsWith("sx:"))) return Info(Kind.IGNORE, "", "", false, "")
+                val quien = if (NX.matches(from)) from else SobreOculto.quien(o, me)
+                if (quien != from && quien.isNotEmpty() && o.optInt("cl") == 1 && SobreOculto.vieja(quien, mid0)) return Info(Kind.IGNORE, quien, "", false, "")
                 // #130: una oferta de llamada por trozos y DIRIGIDA (dt = mi NEXO ID, por Jump) también lleva cl:1 y
                 // debe ser «call» (pantalla completa), como la ruta no dirigida de abajo. Antes caía a "text".
-                return Info(Kind.NOTIFY_ONLY, if (NX.matches(from)) from else "", o.optString("m"), o.optInt("q") == 1, if (t == "c") (if (o.optInt("cl") == 1) "call" else "text") else o.optString("tp").ifEmpty { "file" }, o.optInt("cl") == 1, video = o.optInt("cv") == 1)
+                return Info(Kind.NOTIFY_ONLY, quien, o.optString("m"), o.optInt("q") == 1, if (t == "c") (if (o.optInt("cl") == 1) "call" else "text") else o.optString("tp").ifEmpty { "file" }, o.optInt("cl") == 1, video = o.optInt("cv") == 1)
+            }
             if ((type == "ack" || type == "read_receipt") && o.optString("msgId").isNotEmpty() && o.optString("to").isEmpty())
                 return Info(Kind.RECEIPT, from, o.optString("msgId"), true, type)
             // esperas eternas, punto 4: varios acuses de un enlace en un paquete (la app los separa al leer el buzón)
@@ -170,6 +182,14 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
         AtRestStore.ensurePlain(file)
         if (!file.exists()) emptyList() else file.useLines { ls -> ls.filter { it.contains(msgId) }.mapNotNull { l ->
             try { JSONObject(l).takeIf { it.optString("f") == from }?.getString("c")?.takeIf { JSONObject(it).optString("m") == msgId } } catch (e: Exception) { null } }.toList() }
+    }
+    /** Ese envío, ya entero en disco, ¿es el que mandó [from]? (SelloMarcas.entero). Si no, se quita: ni se confirma ni se le da a la app. */
+    fun integro(msgId: String, from: String, marca: String, n: Int, me: String, sign: (String) -> String?): Boolean = synchronized(AtRestStore.fileLock(file)) {
+        AtRestStore.ensurePlain(file)
+        val l = lineas(); val x = BuzonTrozos.intentos(l).firstOrNull { it.from == from && it.m == msgId && it.marca == marca } ?: return@synchronized false
+        val bien = try { SelloMarcas.entero(x.lineas.map { JSONObject(JSONObject(l[it]).getString("c")) }, n, from, me, sign) } catch (e: Exception) { false }
+        if (!bien) BuzonTrozos.quita(file, l, x.lineas.toSet())
+        bien
     }
     /** ¿Hay sitio para empezar ese envío? (BuzonTrozos.cabe) */
     fun cabe(from: String, msgId: String, marca: String, suyo: Long, total: Long, ahora: Long = System.currentTimeMillis()): Boolean = synchronized(AtRestStore.fileLock(file)) {

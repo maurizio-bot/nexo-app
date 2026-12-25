@@ -1,13 +1,16 @@
+import { smDe } from './sello_marcas.js'; import { rtDe } from './sello_oculto.js';
 import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCounter, _saveSeqCounter, _loadDeviceUUID, _generateUUID, _lanId, _netId, _getContactByUUID, _safeDispatchEvent, _getOrCreateNexoId, _hasNativeMethod, _safeNativeCall, _isBLEContact, BLE_STATES } from './ble_helpers.js';
 import { retVuelve } from './rx_retenidos.js';
 import { e2eAckKey } from '../vault/e2e_crypto.js';
 import { nexoIdNotice, nexoIdNoticeDone, _vaultLoadMessages, _isResendable } from './ble_helpers.js';
 import { _showInfoToast } from './toast.js';
+import { isBlocked } from './bloqueo.js';
 import { pushAvisosSiCambio } from './chat_hide_preview.js';
 import { t } from './i18n.js';
 import { elegir, internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
 import { nuevo as rutaNuevo, puedeCambiar, anotarCambio, RUTA } from '../core/ruta/contacto_ruta.js'; // F5 e3 o1: anti-oscilación de la bajada por calidad
+import { arranqueFalla } from './arranque_red.js'; // F-156
 import { parseLinks } from './ble_link_view.js'; // Grande 14 E2: `proven` de S4 por enlace
 // Diagnóstico v2 (evento ENL+/ENL-, D1b resto): un camino directo con el contacto que sube o baja, de los mismos hechos de elegir().
 // Función suelta (no método): _rutaElegir también se usa prestado sobre otros objetos (pruebas de calidad)
@@ -114,7 +117,7 @@ export const bleStartup = {
         }
       });
     }
-    _loadPinnedFromVault().then(function() { self._continueInit(); }).catch(function() { self._continueInit(); });
+    _loadPinnedFromVault().then(function() { self._continueInit(); }).catch(function() { self._continueInit(); }).catch(function(e) { console.error('[BLEInterface] No se pudo montar la lista:', e); arranqueFalla('lista', e); }); // F-156
   },
 
   _continueInit() {
@@ -462,6 +465,16 @@ export const bleStartup = {
 
   // Por dónde va ahora un contacto (para la interfaz y el diagnóstico)
 
+  // textorehace.js (rojo de rev/a6ef06e, eliminargrupo H2): un enlace listo que no probó de quién es no tiene dueño en el mapa, así que
+  // _processPendingMessages no ve lo escrito mientras se rehacía: quedaba «en vuelo» sin salir hasta el reintento de los 30 s. Vuelve a pasar por
+  // sendChatMessage, con las MISMAS reglas que un texto escrito ahora (sellado para el contacto, bloqueos, camino); no se apunta ningún dueño.
+  _colaSinDueno(nd, nx) {
+    var self = this, k = 'nx:' + nx, q = self._pendingMessageQueue.get(k);
+    if (!q || !q.length || self._macToNexoId.get(nd) || self._callUsesBle()) return;
+    self._pendingMessageQueue.delete(k);
+    q.forEach(function(it) { self.sendChatMessage(nx, it.content, it.messageId, it.seq).then(it.resolve || function() {}, it.reject || function() {}); });
+  },
+
   _notifyPeerReady(deviceId, nexoId) {
     if (!deviceId || !nexoId) return;
     this._lostPeers.delete(_normId(nexoId));
@@ -486,6 +499,7 @@ export const bleStartup = {
     try { if (typeof this._dormidoVida === 'function') this._dormidoVida(_normId(nexoId), 'peer_ready'); } catch (e) {} // Z dormido d5: su app saludó
     this._resendRelayedDirect(nexoId, deviceId);
     this._processPendingMessages(deviceId);
+    this._colaSinDueno(ndPeer, _normId(nexoId));
     var key = _normMac(deviceId) + ':' + _normId(nexoId);
     if (this._notifiedPeers.has(key)) { console.log('[BLEInterface] Peer ready dup ignorado:', nexoId); return; }
     this._notifiedPeers.add(key);
@@ -527,12 +541,15 @@ export const bleStartup = {
       var nx = _normId(c.nexoId || c.deviceUUID);
       // 01-12 (diag. tablet 11:46–12:07: «Confirmación sin firma válida» del vivo 20 min, reenvío sin fin y «no te tiene como contacto»): con una clave NUEVA pendiente el nativo firma sus ✓✓ y la prueba de enlace con la ACEPTADA (5A, como el cifrado); antes no se firmaba y el otro rechazaba todo
       if (!/^nx[0-9a-z]{8}$/.test(nx) || !c.publicKey) return;
-      jobs.push(e2eAckKey(c.publicKey).then(function(k) { if (k) keys.push({ nx: nx, key: k }); }).catch(function() {}));
+      jobs.push(e2eAckKey(c.publicKey).then(function(k) { if (k) keys.push(Object.assign({ nx: nx, key: k }, smDe(c) ? { d: smDe(c) } : {}, rtDe(c) ? { r: 1 } : {})); }).catch(function() {}));
     });
+    // Las de los miembros de mis grupos que no son contactos, aparte y solo para comprobar los sellos de lo del grupo (SobreOculto.kt)
+    var mios = [], gl = !!(self.groups && self.groups.loaded); // sin leer aún los grupos no se dicen: se quedan las guardadas
+    self._miembrosSello().forEach(function(m) { jobs.push(e2eAckKey(m.pk).then(function(k) { if (k) mios.push({ nx: m.nx, key: k, g: m.g }); }).catch(function() {})); });
     return Promise.all(jobs).then(function() {
       // 14-12 (diag. 3323, hermano de «no probó»): sin contactos con clave también se avisa si antes se dio alguna. PORQUÉ: al borrar el
       // ÚLTIMO contacto el nativo se quedaba con su llave para siempre (seguía firmando y aceptando su prueba de vida).
-      if (keys.length || self._ackKeysPushed) return _safeNativeCall(pl, 'setAckKeys', { keys: keys }).then(function() { self._ackKeysPushed = sig; }).catch(function() {});
+      if (keys.length || mios.length || self._ackKeysPushed) return _safeNativeCall(pl, 'setAckKeys', gl ? { keys: keys, miembros: mios } : { keys: keys }).then(function() { self._ackKeysPushed = sig; }).catch(function() {});
       self._ackKeysPushed = sig;
     }).catch(function() {});
   },
@@ -546,9 +563,17 @@ export const bleStartup = {
     var out = [];
     (cs || _getBLEContacts() || []).forEach(function(c) {
       var nx = _normId(c.nexoId || c.deviceUUID);
-      if (/^nx[0-9a-z]{8}$/.test(nx) && c.publicKey) out.push(nx + ':' + c.publicKey); // 01-12: también con clave pendiente (firma con la aceptada)
+      if (/^nx[0-9a-z]{8}$/.test(nx) && c.publicKey) out.push(nx + ':' + c.publicKey + (smDe(c) ? ':' + smDe(c) : '') + (rtDe(c) ? ':r' : '')); // 01-12: también con clave pendiente (firma con la aceptada)
     });
+    if (this.groups && this.groups.loaded) out.push('m:');
+    this._miembrosSello().forEach(function(m) { out.push('m:' + m.nx + ':' + m.pk + ':' + m.g.join()); });
     return out.sort().join('|');
+  },
+  // Miembros de mis grupos que no son contactos ni están bloqueados, con su clave y los grupos en que estamos los dos
+  _miembrosSello() {
+    var gs = this.groups;
+    if (!gs || typeof gs.miembros !== 'function') return [];
+    return gs.miembros().map(function(m) { var nx = _normId(m.nexoId); return { nx: nx, pk: m.publicKey, g: gs._enComun(nx) }; }).filter(function(m) { return /^nx[0-9a-z]{8}$/.test(m.nx) && !isBlocked(m.nx); });
   },
   // 14-12 (diag. 3323, S24 ↔ Vivo: volver a agregar dejaba el enlace «no probó ser de ese contacto»): las llaves llegaban al nativo en el
   // repaso (≤ 6 s) y en ese hueco el nativo contestaba la prueba de vida sin firma. Ahora van POR EL HECHO: cada vez que se guardan los

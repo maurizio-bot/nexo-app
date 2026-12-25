@@ -2,7 +2,7 @@
 // o seguir del puntaje». Prueba, con reinicio real de la app (misma memoria del teléfono, ventana nueva):
 //  Tetris solo: botón ⏸ pausa (la pieza no baja y no se juega), «Guardar y salir» guarda, al volver a abrir ofrece CONTINUAR con
 //  el mismo puntaje, tablero y pieza; «Continuar» sigue; una partida sin avance no pisa la guardada; «Nueva partida» la borra.
-//  Conecta 4, Tres en raya y Tetris versus: la partida a medias con un contacto sigue ahí (tablero / puntaje) tras reiniciar la app.
+//  Tres en raya y Tetris versus: la partida a medias con un contacto sigue ahí (tablero / puntaje) tras reiniciar la app.
 // Uso: node juego_guardar.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -92,11 +92,7 @@ const OPP = 'nx1a2b3c4d';
   r.nave_sigue = !!ovg && ovg.__nexoState().paused === false && ovg.__nexoState().started === true;
   if (ovg && ovg.__nexoClose) ovg.__nexoClose();
 
-  // (5) Conecta 4 y Tetris versus: la partida a medias sigue tras reiniciar la app
-  const gid4 = w.__nexoC4Start(OPP); await sleep(200);
-  w.__nexoC4Drop(gid4, 3); await sleep(200);
-  w.__nexoCloseC4 && w.__nexoCloseC4();
-  const c4a = w.__nexoC4State(gid4);
+  // (5) Tetris versus: la partida a medias sigue tras reiniciar la app
   const gidv = w.__nexoTvsStart(OPP); await sleep(200);
   w.__nexoTvsClearLines(gidv, 2); await sleep(200);
   w.__nexoCloseTvs && w.__nexoCloseTvs();
@@ -107,8 +103,6 @@ const OPP = 'nx1a2b3c4d';
   const ttta = w.__nexoTttState(gidt);
   w.close(); await sleep(300);
   A = await boot('A', nA); w = A.win; await sleep(500);
-  const c4b = w.__nexoC4State(gid4);
-  r.c4_retoma = !!c4a && !!c4b && c4a.board.join('') === c4b.board.join('') && c4b.board.join('').replace(/[^A-Z]/g, '').length === 1 && c4b.over === false && w.__nexoC4GidFor(OPP) === gid4;
   const tvb = w.__nexoTvsState(gidv);
   r.tvs_retoma = !!tva && !!tvb && tva.lines === 2 && tvb.lines === 2 && tvb.score === tva.score && tvb.seed === tva.seed && tvb.over === false && w.__nexoTvsGidFor(OPP) === gidv;
 

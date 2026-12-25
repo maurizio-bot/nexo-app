@@ -58,13 +58,17 @@ export function bigEnlaceOk(linkNx, from) { var l = _nid(linkNx), f = _nid(from)
 // S10 (P-29, p2 + c2): el SHA-256 del .enc de un grande, de la meta cifrada E2E de su mensaje (big.h); '' = build vieja o el mensaje
 // aún no llegó (se recibe como antes y se anota). Lo usan LAN/L2 (bigServe) y Wi-Fi Direct (wifiDirectHost): un solo sitio.
 // F13a-2: el big entero de la meta E2E del mensaje de ese emisor (null si aún no llegó); own = mensaje propio (nunca vale como oferta)
+function _bigDeMsg(m) {
+  var big = m.attachmentMeta && m.attachmentMeta.big;
+  if (!big) { try { var w = JSON.parse(m.content || m.text || ''); big = w && w.payload === 'big' && w.meta && w.meta.big; } catch (e) { big = null; } }
+  return big && typeof big === 'object' ? big : null;
+}
 export function bigBigDe(from, id) {
   return _vaultLoadMessages(from).catch(function() { return []; }).then(function(msgs) {
     var m = (msgs || []).find(function(x) { return (x.msgId || x.messageId || x.id) === id; });
     // #3481: el receptor guarda el grande con la meta en el contenido (el JSON del mensaje, ya abierto E2E), no en attachmentMeta
-    var big = m && m.attachmentMeta && m.attachmentMeta.big;
-    if (m && !big) { try { var w = JSON.parse(m.content || m.text || ''); big = w && w.payload === 'big' && w.meta && w.meta.big; } catch (e) { big = null; } }
-    return big && typeof big === 'object' ? { big: big, own: !!(m._own || m.isOwn) } : null;
+    var big = m && _bigDeMsg(m);
+    return big ? { big: big, own: !!(m._own || m.isOwn) } : null;
   });
 }
 // F13a-2: el big de la meta E2E para una oferta 'gq'/'wq'; con esperar (ms:1) se mira cada 0,5 s hasta OFERTA_ESPERA_MS (el mensaje
@@ -76,11 +80,28 @@ export function bigEsDeGrupo(bigs, id) {
   var gs = bigs && bigs.ble && bigs.ble.groups, st = gs && gs.st && gs.st[id];
   return !!(st && st.g);
 }
+// F-7c (7 y 8): el mensaje de un grande de GRUPO está en el chat del grupo, no en el 1 a 1 de quien lo sirve: sin mirarlo ahí se recibía sin
+// comprobar su SHA-256, y si el aviso pedía la oferta (ms:1) se contestaba «sin oferta» para siempre. Solo el h (en grupo no hay tubería), de
+// los grupos en que estamos los dos, y solo del mensaje de QUIEN LO SIRVE (siempre su autor): con el de otro, cualquiera que copie el id
+// pondría un h falso y se borraría el archivo bueno
+function _bigDeGrupo(from, id) {
+  var gs = typeof window !== 'undefined' && window.bleInterface && window.bleInterface.groups, list = (gs && gs.list) || {}, f = _nid(from);
+  var gids = Object.keys(list).filter(function(g) { return list[g] && !list[g].left && !list[g].inv && !list[g].kicked && (list[g].members || []).map(_nid).indexOf(f) >= 0; });
+  return gids.reduce(function(p, gid) {
+    return p.then(function(ya) {
+      return ya || _vaultLoadMessages(gid).catch(function() { return []; }).then(function(l) {
+        var m = (l || []).find(function(m) { var k = String(m.msgId || m.messageId || m.id || ''); return !m._own && !m.isOwn && _nid(m.senderNexoId) === f && (k === id || k.indexOf(id + '.nx') === 0) && _bigDeMsg(m); });
+        var big = m && _bigDeMsg(m);
+        return big ? { h: big.h } : null;
+      });
+    });
+  }, Promise.resolve(null));
+}
 export var OFERTA_ESPERA_MS = 6000;
 export function bigOfertaDe(from, id, esperar, ms) {
   var hasta = Date.now() + (ms == null ? OFERTA_ESPERA_MS : ms);
   var mira = function() {
-    return bigBigDe(from, id).then(function(r) {
+    return bigBigDe(from, id).then(function(r) { return r || _bigDeGrupo(from, id).then(function(b) { return b ? { big: b, own: false } : null; }); }).then(function(r) {
       if (r && !r.own) return r.big;
       if (!esperar || Date.now() >= hasta) return null;
       return new Promise(function(res) { setTimeout(res, 500); }).then(mira);
@@ -309,13 +330,13 @@ export class BigFiles {
         throw e;
       });
       return new Promise(function(resolve, reject) {
-        var tmr = setTimeout(function() { self.out.delete(id); reject(new Error(t('misc_big_no_response', 'sin respuesta'))); }, OFFER_TIMEOUT_MS);
+        var tmr = setTimeout(function() { self.out.delete(id); console.warn('[BIG] ' + id + ': la oferta no tuvo acuse en ' + OFFER_TIMEOUT_MS / 1000 + ' s'); reject(Object.assign(new Error(t('misc_big_no_response', 'sin respuesta')), { code: 'BIG_NO_ANSWER' })); }, OFFER_TIMEOUT_MS); // i18n-ok: registro
         self.out.set(id, {
           onNo: function(why) {
             clearTimeout(tmr); self.out.delete(id);
             if (why === 'falta h') { resolve(); return; } // F13a-2: ya tiene todos los registros válidos; el h va por la acción 'bh' // i18n-ok
             if (why === 'sin oferta') { reject(Object.assign(new Error('sin oferta aún'), { code: 'BIG_NO_OFFER' })); return; } // i18n-ok: registro
-            reject(new Error(t('misc_big_other_cannot', 'el otro no puede (') + (why || '?') + ')')); },
+            reject(Object.assign(new Error(t('misc_big_other_cannot', 'el otro no puede (') + (why || '?') + ')'), /^(ocupado|sin Wi-Fi)$/.test(why || '') ? { code: 'BIG_NO_ANSWER' } : {})); }, // F-83: ahora no; luego sí // i18n-ok: motivo de protocolo
           onAccept: function(p) {
             clearTimeout(tmr); self.out.delete(id);
             var from = p.have > 0 && p.have < s.bytes ? Math.floor(p.have) : 0; // G: el otro ya tiene esto de un intento cortado
@@ -327,7 +348,7 @@ export class BigFiles {
           }
         });
         // ms:1 = la oferta va sellada en el mensaje E2E: sin ella el receptor no acepta (no dice nada de tubería: n1); grupo: sin ms (F-7a)
-        self._ctl(self._dev(nx, via), Object.assign({ type: 'gq', id: id, size: s.bytes, via: via }, grp ? {} : { ms: 1 })).catch(function(e) { clearTimeout(tmr); self.out.delete(id); reject(e); });
+        self._ctl(self._dev(nx, via), Object.assign({ type: 'gq', id: id, size: s.bytes, via: via }, grp ? {} : { ms: 1 })).catch(function(e) { clearTimeout(tmr); self.out.delete(id); reject(Object.assign(new Error('la oferta no salió: ' + (e && e.message)), { code: 'BIG_NO_ANSWER' })); }); // i18n-ok: registro
       });
     }).then(function() {
       // El socket confirmó que el otro tiene todos los bytes
@@ -354,7 +375,9 @@ export class BigFiles {
       }
       // F13a-hermano (16-12): el grupo de Wi-Fi Direct no llegó a formarse/conectar y NO salió ni un byte (WD_GROUP, WD_CONNECT, WD_TIMEOUT):
       // antes quedaba «failed» sin reloj y nunca llegaba; ahora espera y reintenta solo (tope WAIT_MAX_MS; al agotarlo «Toca para reintentar»)
-      if (wc === 'WD_GROUP' || wc === 'WD_CONNECT' || wc === 'WD_TIMEOUT') {
+      // F-131: lo mismo si el otro no acusó la oferta o la aceptó y no llegaron sus credenciales, o si él está ocupado o su grupo no se montó.
+      // F-83: y por el mismo Wi-Fi o L2CAP, con la oferta sin contestar o sin salir
+      if ((e && e.code === 'BIG_NO_ANSWER') || /^(WD_(GROUP|CONNECT|TIMEOUT|BUSY|NO_ACK|NO_CREDS)|WDP_(BUSY|GROUP))$/.test(wc)) { // F-89: WD_BUSY = aquí va otra transferencia (o cedimos el turno a una enorme): tampoco salió nada
         self._esperaWifi(nx, id, e && e.message);
         throw e;
       }

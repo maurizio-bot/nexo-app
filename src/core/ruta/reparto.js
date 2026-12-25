@@ -24,6 +24,15 @@ export function huellaUniverso(u) { return bytesToHex(sha256(enc('nexo-rep1|' + 
 export function repartoDe(tag, u) {
   u = (u || []).slice(0, 12);
   if (u.length <= REPARTO_K) return u.slice();
+  // F-32: depende solo de la etiqueta y la lista: se saca una vez (el repaso de los relés lo pide cada 15 s por etiqueta y por relé)
+  var de = u.join('\n'), r = sacadosDe === de ? sacados.get(tag) : null;
+  if (r) return r.slice();
+  if (sacadosDe !== de || sacados.size >= 4000) { sacados.clear(); sacadosDe = de; }
+  r = saca(tag, u); sacados.set(tag, r);
+  return r.slice();
+}
+var sacados = new Map(), sacadosDe = '';
+function saca(tag, u) {
   return u.map(function(url) { return { url: url, h: bytesToHex(sha256(enc('nexo-rep1|' + tag + '|' + url))) }; })
     .sort(function(a, b) { return a.h < b.h ? 1 : a.h > b.h ? -1 : (a.url < b.url ? -1 : 1); })
     .slice(0, REPARTO_K).map(function(x) { return x.url; });
@@ -49,4 +58,19 @@ export function destinosReparto(tag, u, lee) {
   var r = repartoDe(tag, u), uu = u || [];
   if (r.some(function(url) { return lee.indexOf(url) < 0; })) return lee;
   return lee.filter(function(url) { return r.indexOf(url) >= 0 || uu.indexOf(url) < 0; });
+}
+
+// F-143: ¿hay que decirles YA a mis contactos dónde leo ahora? dicho = lo último que les dije; leo = donde leo; pares = por contacto, el par de
+// relés donde me publica (vacío si no reparte). Solo si alguno se queda sin ninguno donde yo lea: el que reparte, sin los de su par; el que no
+// (sube dos copias a los que elige de mi lista), si faltan dos o más. Lo demás espera a que se asiente. Gemelo: RelayPolicy.urgeDecirlo.
+export function urgeDecirlo(dicho, leo, pares) {
+  var fuera = dicho.filter(function(u) { return leo.indexOf(u) < 0; });
+  if (fuera.length === dicho.length) return true;
+  // vuelve uno de su par: yo escucharé solo en el par y él, sin saberlo entero, publica en cualquiera de los dichos
+  if (pares.some(function(p) { return p.length && p.some(function(u) { return dicho.indexOf(u) < 0; }) && p.every(function(u) { return leo.indexOf(u) >= 0; }); })) return true;
+  if (!fuera.length) return false;
+  return pares.some(function(p) {
+    var suyos = p.filter(function(u) { return dicho.indexOf(u) >= 0; });
+    return suyos.length ? !suyos.some(function(u) { return leo.indexOf(u) >= 0; }) : fuera.length >= REPARTO_K;
+  });
 }

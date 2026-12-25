@@ -1,0 +1,52 @@
+/**
+ * NEXO — Textos de la app (ko), TERCERA PARTE (25-12): la segunda (ko_b.js) llegó al tope de 1000 líneas por archivo
+ * (tests/sim/tamano.js). Los textos NUEVOS van aquí; i18n.js junta las tres partes. Mismas claves y mismo orden en todos los idiomas
+ * (lo comprueba tests/sim/i18n_audit.js).
+ */
+export default {
+  // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  fxp_t: "💬 나만의 질문",
+  fxp_inv: "💬 나만의 질문을 추가하세요. 인터넷으로 내 계정을 요청하는 사람은 여기에 답해야 합니다.",
+  fxp_activa: "💬 나만의 질문이 계정을 보호하고 있습니다. 인터넷으로 계정을 복구하는 사람에게 묻습니다.",
+  fxp_falta: "⚠️ 나만의 질문이 아직 계정을 보호하지 않습니다. 모든 보관자에게 전달되면 묻기 시작합니다(현재 {b}명 중 {a}명).",
+  fxp_falta_q: "Nexbeat이 최신이 아닌 사람: {names}",
+  fxp_reparte: "⚠️ 나만의 질문이 아직 계정을 보호하지 않습니다. 보관자에게 전달하는 중입니다.",
+  fxp_cambiar: "나만의 질문 바꾸기",
+  fxp_crear: "나만의 질문 만들기",
+  fxp_ph_q: "질문",
+  fxp_ph_a: "답",
+  fxp_cuerpo: "나만 답할 수 있는 것을 쓰세요. SNS에서 보이거나 가족이 아는 것은 피하세요.",
+  fxp_nota: "답은 아무도 볼 수 없으며 Nexbeat도 볼 수 없습니다. 대소문자와 악센트는 상관없습니다.",
+  fxp_guardar: "저장",
+  fxp_puesta: "💬 나만의 질문을 저장했습니다",
+  fxp_corta: "답이 너무 짧습니다. 더 길게 써 주세요.",
+  fxp_dentro: "질문 안에 답이 있으면 안 됩니다.",
+  fxp_mal_q: "3~120자로 질문을 쓰세요.",
+  fxp_fallo: "저장하지 못했습니다. 다시 시도하세요.",
+  fxp_otra: "나만의 질문에 답하기",
+  fxp_rec: "인터넷으로 확인하는 연락처에게 필요합니다. 기억나지 않으면 직접 만나 확인받을 수 있습니다.",
+  fxp_no: "기억나지 않음",
+  fxp_contestar: "답하기",
+  fxp_mientras: "그동안 연락처가 직접 만나 확인해 줄 수 있습니다.",
+  fxp_mal_otra: "답이 아닙니다. 다시 시도할 수 있습니다.",
+  fxp_bloq: "시도 횟수가 너무 많아 인터넷으로는 더 이상 답할 수 없습니다. 연락처가 직접 만나 확인해 줄 수 있습니다.",
+  fxp_mal: "답이 아닙니다. {h}에 다시 시도할 수 있습니다.",
+  fxp_espera: "보안을 위해 기다려 주세요. {h}에 다시 답할 수 있습니다.",
+  fxp_tarda: "연락처의 응답이 늦어지고 있습니다. 응답하면 자동으로 계속됩니다. Nexbeat을 열어 두세요.",
+  fxp_nada: "답을 확인하지 못했습니다. 다시 시도하거나 직접 만나 확인받으세요.",
+  fxp_g1: "코드가 맞습니다. {name} 님이 새 휴대폰에서 자신의 질문에 답하는 일만 남았습니다.",
+  fxp_g2: "더 할 일은 없습니다. 답이 맞으면 자동으로 전송됩니다. 누군가 답을 묻거나 재촉하면 의심하세요.",
+  // La puerta: contestarla para cambiarla, quitarla o pasar la cuenta
+  fxp_quitar: "나만의 질문 삭제",
+  fxp_quitada: "💬 나만의 질문을 삭제했습니다",
+  fxp_ph_act: "현재 답",
+  fxp_pu_bloq: "이 휴대전화에서 시도한 횟수가 너무 많습니다.",
+  fxp_pu_roto: "나만의 질문이 있는지 확인하지 못했습니다. Nexbeat를 닫았다가 연 뒤 다시 시도하세요.",
+  fxp_pu_persona: "기억나지 않으면 백업을 보관하는 연락처가 직접 만나 확인해 줄 수 있습니다.",
+  fxp_np: "아무것도 옮기지 않았습니다",
+  fxp_np1: "계정은 이 휴대전화에 그대로 모두 남아 있습니다.",
+  fxp_np2: "질문 없이 새 휴대전화로 옮기려면 새 휴대전화에서 연락처와 직접 만나 복구하세요.",
+  fxp_prim: "먼저 현재 질문에 답하세요.",
+  fxp_tomar: "이렇게 하면 잠금 해제된 휴대전화를 가져간 사람이 PIN만으로는 할 수 없습니다.",
+  fxp_seguir: "계속",
+};

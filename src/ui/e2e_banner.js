@@ -8,7 +8,7 @@ import { _showInfoToast } from './ui_bits.js';
 import { safetyQrPayload, checkSafetyQr, showSafetyQr, openQrScanner } from './qr_verify.js';
 import { ratchetSafetyNumber, ratchetSessionPq } from '../vault/e2e_ratchet.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
-import { t } from './i18n.js';
+import { t } from './i18n.js'; import { esNotas } from './notas.js';
 import { _netHeld, _netRejected } from './ble_helpers.js';
 import { cuentaVieja, cuentaViejaYa } from './cuenta_vieja.js'; // F-79
 import { sinPruebaCerca } from './near_proof.js'; // S9
@@ -62,6 +62,12 @@ export function _renderE2EBanner() {
     mc.insertBefore(b, mc.firstChild);
   }
   b.innerHTML = '';
+  if (esNotas(cid)) { // D-2
+    b.style.cssText = 'margin:8px auto 12px;max-width:300px;padding:8px 12px;border-radius:10px;font-size:12px;text-align:center;';
+    b.onclick = null; b.removeAttribute('role'); b.classList.remove('e2e-warn');
+    b.textContent = t('notas_d', 'Guarda aquí ideas, listas, fotos o archivos. No se mandan a nadie.');
+    return;
+  }
   // Ronda 2763: en un grupo no hay "clave del contacto" (cada mensaje va cifrado para cada persona); antes decía
   // "Esperando la clave de cifrado de GR…"
   if (isGroupId(cid)) {

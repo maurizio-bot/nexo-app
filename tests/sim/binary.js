@@ -1,6 +1,8 @@
 // Trozos binarios por Bluetooth (ronda 2753): fotos y archivos en los dos sentidos entre dos teléfonos, cada uno con
 // su build. Con las dos nuevas los trozos de datos van en binario; con una build anterior todo sigue en JSON y llega.
 // Uso: node binary.js <build_A> [build_B] [--old-a | --old-b] [--mtu=247] [--loss=0.02] [--quick: solo una foto y un texto]
+// --sinxs (F-149): se pierde UNA escritura de la foto, la que cae entera dentro de sus opciones selladas (xs): lo que queda es un JSON válido y la foto
+// llegaba como «ver una vez». Tiene que notarse, volver a pedirse y llegar como foto normal
 //   --old-b: B es una build anterior (su nativo convierte todo a texto, como el Kotlin de antes); --old-a: lo mismo con A
 'use strict';
 const fs = require('fs');
@@ -75,6 +77,16 @@ const st = (p) => ({ bin_enviados: p.native.stats.binChunksOut || 0, bin_recibid
     r.pasos[label] = Object.assign(res, { A: d(a0, st(A)), B: d(b0, st(B)) });
     await sleep(1000);
   };
+  const sinXs = process.argv.includes('--sinxs'); r.xs_perdidas = 0;
+  if (sinXs) {
+    const air = A.native._air; let junto = ''; const dentro = () => { const i = junto.lastIndexOf('"xs":"'); return i >= 0 && junto.indexOf('"', i + 6) < 0; };
+    A.native._air = function (from, to, bytes, source, tag) {
+      const x = Buffer.from(bytes).toString('latin1');
+      if (dentro() && !r.xs_perdidas && x.indexOf('"') < 0) { r.xs_perdidas++; return; }
+      junto = (junto + x).slice(-20000);
+      return air.call(this, from, to, bytes, source, tag);
+    };
+  }
   await step('foto_A_a_B', A, B, () => sendFile(A, 'foto_ab.jpg', 'image/jpeg', rnd(45 * 1024, 13)), () => imgs(B) >= 1, argNum('wait', 120));
   if (!quick) await step('foto_B_a_A', B, A, () => sendFile(B, 'foto_ba.jpg', 'image/jpeg', rnd(45 * 1024, 29)), () => imgs(A) >= 1, 120);
   if (!quick) await step('pdf_A_a_B', A, B, () => sendFile(A, 'informe_bin.pdf', 'application/pdf', rnd(150 * 1024, 41)), () => files(B, 'informe_bin'), 240);
@@ -84,7 +96,8 @@ const st = (p) => ({ bin_enviados: p.native.stats.binChunksOut || 0, bin_recibid
   const expectBin = !oldA && !oldB;
   const binA = r.pasos.foto_A_a_B.A.bin_enviados + (quick ? 0 : r.pasos.pdf_A_a_B.A.bin_enviados), binB = quick ? (expectBin ? 1 : 0) : r.pasos.foto_B_a_A.B.bin_enviados;
   const binOk = expectBin ? binA > 0 && binB > 0 : binA === 0 && binB === 0;
-  r.resultado = ok && binOk ? 'OK' : 'FALLO';
+  r.una_vez = B.win.document.querySelectorAll('.msg-once-tap').length;
+  r.resultado = ok && binOk && (!sinXs || r.xs_perdidas === 1) && r.una_vez === 0 ? 'OK' : 'FALLO';
   console.log('BINARY ' + JSON.stringify(r));
   if (r.resultado !== 'OK') fs.writeFileSync(path.join(__dirname, 'last_logs_binary.txt'), logs.join('\n'));
   process.exit(r.resultado === 'OK' ? 0 : 1);

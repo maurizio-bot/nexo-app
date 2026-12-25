@@ -151,15 +151,20 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
             if (++w[1] <= 6) try {
                 (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:bt-sinapp")
                     ?.apply { setReferenceCounted(false) }?.acquire(8000L)
+                MedidaBatHome.candado("bt_sinapp", 8000L, true)
             } catch (e: Throwable) { }
             val dev = devices[link]?.address ?: links.addressOf(link) ?: link
             return try { inbox.add(dev, json) } catch (e: Throwable) { false }
         }
         override fun storeAll(link: String, from: String, trozos: List<String>): Boolean {
-            try { rxLock.acquire(8000L) } catch (e: Throwable) { } // despierto mientras llegan (solo de un contacto con su sello: TrozosBt)
+            try { rxLock.acquire(8000L); MedidaBatHome.candado("bt_trozos", 8000L) } catch (e: Throwable) { } // despierto mientras llegan (solo de un contacto con su sello: TrozosBt)
             return inbox.addTrozos(devices[link]?.address ?: links.addressOf(link) ?: link, from, trozos)
         }
+        override fun evid(link: String, json: String) {
+            if (MutedChats.hayEvid()) EvidCaja.de(ctx.filesDir).llega(devices[link]?.address ?: links.addressOf(link) ?: link, json, me, { selloDesde(it) }, { nx, f -> ackSign(nx, f) })
+        }
         override fun saved(msgId: String, from: String): List<String> = inbox.trozosDe(msgId, from)
+        override fun intact(msgId: String, from: String, marca: String, n: Int): Boolean = inbox.integro(msgId, from, marca, n, me) { ackSign(from, it) }
         override fun fits(from: String, msgId: String, marca: String, suyo: Long, total: Long): Boolean = inbox.cabe(from, msgId, marca, suyo, total)
         override fun later(ms: Long, f: () -> Unit) { handler.postDelayed({ if (attending) try { f() } catch (e: Throwable) { } }, ms) }
         override fun notify(info: BgInbox.Info, only: Boolean) {
@@ -167,7 +172,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
                 val name = if (info.from.isEmpty()) "Nexbeat" else (NetBgHome.peek()?.nameOf(info.from) ?: "Nexbeat")
                 if (info.call || info.what == "call") { MsgNotifier.get(ctx).incomingCall(info.from, name, info.video, info.msgId); return }
                 if (info.from.isEmpty()) { MsgNotifier.get(ctx).message("nexo_jump", "Nexbeat", info.msgId, "", true); return }
-                NetBgHome.notifyMessage(ctx, info.from, name, info.msgId, false, info.group, info.video, false, how = "por Bluetooth sin la app", paquete = info.paquete) { NetBgHome.groupNameOf(ctx, it) }
+                NetBgHome.notifyMessage(ctx, info.from, name, info.msgId, false, info.group, info.video, false, how = "por Bluetooth sin la app", paquete = info.paquete, dudoso = info.dudoso) { NetBgHome.groupNameOf(ctx, it) }
                 if (only) AvisoLector.largo(ctx, info, false) // D-8b
             } catch (e: Throwable) { nlog(ctx, "WARN", "aviso sin poner (${e.javaClass.simpleName})") }
         }
@@ -178,6 +183,15 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
         // Seguridad 07-12: null SOLO = sin clave de ese contacto; con clave y firma imposible, lanza (sealCheck/LinkLp.check lo cuentan como
         // sello malo; antes un error salía como «sin clave» y el mensaje entraba sin comprobar)
         override fun ackSign(from: String, fields: String): String? = NexoBlePlugin.ackKeys[from]?.let { NexoBlePlugin.ackTag(it, fields) }
+        override fun selloDesde(from: String): Long = SelloMarcas.de(from)
+        // Bloqueo (24-11): lo de un contacto bloqueado no entra ni avisa (BgInbox.classify). F-155: lo lee antes BleService.startSinApp; aquí, si no pudo
+        // (como mucho cada 2 s: esto corre en el hilo principal, y un archivo dañado falla siempre)
+        private var leyoAt = 0L
+        override fun asegura() {
+            if (SobreOculto.sabidas() && MutedChats.loaded) return
+            val t = android.os.SystemClock.elapsedRealtime(); if (leyoAt != 0L && t - leyoAt < 2000) return
+            leyoAt = t; NetBgHome.loadMuted(ctx)
+        }
         override fun hasKeys(): Boolean = NexoBlePlugin.ackKeys.isNotEmpty()
         override fun log(level: String, msg: String) = nlog(ctx, level, msg)
         // 3269 (fase 3): lo pendiente de la bandeja de salida sale también por el enlace de su contacto (OutboxBle)
@@ -245,6 +259,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
             var adv: String? = null
             for (i in 0 until md.size()) { adv = AdvertisedId.fromManufacturerData(md.valueAt(i)); if (adv != null) break }
             val said = adv ?: return
+            Multitud.shared.oido(said, t) // F-40: cuánta gente hay (solo se cuenta)
             val mac = norm(dev.address)
             val dbm = result.rssi
             handler.post {
@@ -371,7 +386,6 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
     fun start(why: String): Boolean {
         if (stopped) return false
         current = this
-        NetBgHome.loadMuted(ctx) // bloqueo (24-11): lo de un contacto bloqueado no entra ni avisa (BgInbox.classify)
         watchBluetooth()
         val ok = openServer()
         lan?.start() // F-69

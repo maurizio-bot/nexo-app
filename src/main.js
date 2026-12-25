@@ -95,6 +95,7 @@ import { NEXO_DIAG } from './core/nap.js';
 import { NexoApp, DEBUG } from './app/nexo_app.js';
 import { rem } from './ui/rem.js';
 import { ensureBLEPermissions, getPermissionShim } from './core/NexoPermissionShim.js';
+import { arranquePaso, arranqueFalla, arranqueSinPulpo, arranqueEnPausa, arranquePersona } from './ui/arranque_red.js'; // F-156
 import { portadaGate, primeraVez } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { createAckSystem } from './ui/ble_ack.js';
 import {
@@ -107,25 +108,25 @@ import {
   vaultSetOutgoingStatus, vaultHydrateAttachments, vaultBigSendBegin, vaultBigSendEnd, vaultBigSendBlockedIds,
   vaultBigxInit, vaultBigxOutHas, vaultBigxOutPut, vaultBigxOutGet, vaultBigxOutDrop, vaultBigxOutDropDe, vaultBigxInIndex, vaultBigxInPutBlock, vaultBigxInGetBlock, vaultBigxInDrop,
   vaultSetMessageFields, vaultReplaceAttachment, vaultSaveFile, vaultLoadFile, vaultHdFileName,
-  vaultDeleteMessage, vaultBlankMessage, vaultFlushAll, vaultPendMaybe, vaultPendIdxInfo
+  vaultDeleteMessage, vaultBlankMessage, vaultFlushAll, vaultPendMaybe, vaultPendIdxInfo, vaultOlvidaChat
 } from './vault/vault_manager.js';
 import { initBLEInterface } from './ui/ble_interface.js';
 import { initAppLock, securitySectionHtml, renderSecuritySection, lockEnabled } from './ui/app_lock.js';
 import { applyStaticI18n, syncNativeLang, t as _t } from './ui/i18n.js'; // #132 idioma: traducir el HTML estático + textos de estado
 import { initPerf } from './ui/perf.js';
 import { initPress } from './ui/press.js'; // NEXO Touch (build 2968): un motor de presionado + háptica del sistema
-import { batteryGuard } from './ui/battery_prompt.js';
 import { welcomeGuide } from './ui/welcome_guide.js'; // #dueño 05-11: guía de bienvenida la primera vez (antes del aviso de batería)
 import { nameGate, loadDisplayName, applyDisplayName } from './ui/display_name.js'; // #dueño 06-11: nombre fijo (pedido 1 vez, no se cambia)
-import { createNotifier } from './ui/notify.js';
+import { createNotifier } from './ui/notify.js'; import { presenciaTexto, presenciaEscribiendo } from './ui/presencia_viva.js'; import { pulpito } from './ui/pulpito.js'; // D-10
 import { isPreviewHidden, loadHidePreview } from './ui/chat_hide_preview.js';
 import { loadApariencia } from './ui/apariencia.js';
 import { loadModoSol } from './ui/modo_sol.js'; // 01-12 (dueño): modo sol (colores claros al sol) // cola 33: color de burbujas y letra elegidos en Ajustes → Apariencia
-import { isMuted, loadMuted } from './ui/chat_mute.js';
+import { isMuted, loadMuted } from './ui/chat_mute.js'; import { fijaCallado } from './ui/wifi_tarjeta.js';
 import { loadListView } from './ui/contacts_listview.js'; // 3219: silenciar un chat o grupo
-import { loadPins } from './ui/chat_pin.js'; // 3219: mensajes fijados arriba del chat
+import { loadTopes } from './ui/tope_chat.js'; import { loadPins } from './ui/chat_pin.js'; // 3219: mensajes fijados arriba del chat
 import { installChatMenu } from './ui/chat_menu.js'; // 3219: opciones del chat (hoy dentro de «Información», chat_info.js)
 import { installChatInfo, openChatInfo } from './ui/chat_info.js'; // dueño 27-11 (propuesta B): foto = ver la foto; nombre › = «Información»
+import { esNotas, installNotas } from './ui/notas.js'; // D-2
 import { installMemberCard } from './ui/member_card.js'; // dueño 27-11: tarjeta de un miembro del grupo
 import { initE2E } from './vault/e2e_crypto.js';
 import { ratchetInit, ratchetSafetyNumber, ratchetPeerBundle, ratchetSessionPq } from './vault/e2e_ratchet.js';
@@ -139,14 +140,16 @@ import { _getGradientForUUID, _getInitials } from './ui/ble_helpers.js';
 import { usageInit } from './ui/usage_stats.js'; // 2989: resumen diario de uso (solo números)
 import { updaterInit } from './ui/updater.js'; // 2986: actualizador automático del APK de probadores
 import { autoDiagInit, autoDiagReceived } from './ui/autodiag.js'; // 2974: diagnóstico automático al desarrollador
-import { resyncInit } from './ui/resync.js'; // 3069: desatasco automático del cifrado
+import { pqrInit } from './ui/pqr_envia.js'; import { resyncInit } from './ui/resync.js'; // 3069: desatasco automático del cifrado
 import { profileInit } from './ui/profile_data.js';
 import { profileShareInit, sendProfileTo } from './ui/profile_share.js';
 import { psiInit } from './ui/psi.js';
 import { gameStatsInit } from './ui/game_stats.js';
 import { wallpaperInit, wallpaperUse, installWallpaperGesture, setListWallpaper, clearListWallpaper, setChatWallpaper, clearChatWallpaper, wallpaperRefresh, wallpaperApplied, setChatWallpaperFor, clearChatWallpaperFor, chatWallpaperFor, hasChatWallpaper, hasChatWallpaperFor, shareChatWallpaper, applyChatWallpaper } from './ui/wallpaper.js';
 import { estadosInit, sendStatusTo } from './ui/estados.js';
+import { evidArranca } from './ui/evidencia.js'; // F-91
 import { loadBlocked } from './ui/bloqueo.js'; // bloquear contacto (24-11)
+import { colaDeBloqueado, colaDeDesbloqueado } from './ui/ble_borrado.js';
 import { parseCallSignal } from './ui/calls.js';
 import { parseGroupCallSignal } from './ui/group_call.js';
 import { installCallsUi } from './ui/calls_ui.js';
@@ -177,7 +180,7 @@ import { videoSendUse, MAX_HD_B64_BYTES, _videoTimes, _hdOutbox, _hdInFlight, _s
 import { _renderE2EBanner, _onSafetyQr } from './ui/e2e_banner.js';
 import { _msgContactMap, readReceiptsOn } from './ui/chat_state.js';
 import { _closeFullscreenMedia, _openFullscreenMedia, _thumbsInProgress, _buildFileCard, _openingFile, _openAttachmentFile, _ensurePdfThumb, _ensureVideoThumb } from './ui/file_card.js';
-import { _clearMessageContainer, _setupBackButton, _setupSwipeBack, _chatNavToken, _doChatBack } from './ui/chat_nav.js';
+import { _clearMessageContainer, _setupBackButton, _chatNavToken, _doChatBack } from './ui/chat_nav.js';
 import { pickersUse, _pendingPicker, _pickFile, _readFailed, _handleGallery, _handleFile, _reviewAndSendPhotos } from './ui/pickers.js';
 import { _renderedMessageCount, _getContactStorageKey, _saveMessageToStorage, _updateMessageStorageStatus, HISTORY_PAGE, _olderMessages, _olderContactId, _loadingOlder, _suppressAutoScroll, _olderArmed, _bindOlderMessagesScroll, _loadOlderMessages, _loadPersistedMessages, _scrollPending, _scheduleScrollToBottom, _renderMessage, _removeIncomingPlaceholder, _hdProgress, _onFileProgress, _updateMessageStatus } from './ui/render.js';
 import { _waitForBLEReady, _sendAttachment, _sendFileFor, _sendTextTo, _noteContactMessage, _sendBigFile, _photoFast, _photoBridgeOnly } from './ui/send.js';
@@ -228,12 +231,15 @@ initPress(); // NEXO Touch (build 2968, dueño 09-11): hundirse/onda/pulso + tic
 initPerf(); // ronda 2808: medición de rendimiento (pasiva: escucha eventos ya existentes)
 // v9.9.52: mensajes sin leer y notificaciones (todas las vías de llegada pasan por _handleIncomingMessage)
 loadHidePreview(); // opción por chat «Ocultar el texto en los avisos»
-loadApariencia(); loadModoSol(); loadMuted(); loadPins(); loadListView(); // 3219: silenciados (también para la parte nativa) y fijados; 01-12: quitados y archivados de la lista
+loadApariencia(); loadModoSol(); loadMuted(); loadPins(); loadTopes(); loadListView(); // 3219: silenciados (también para la parte nativa) y fijados; 01-12: quitados y archivados de la lista
+evidArranca(); // F-91: evidencia de un bloqueado
 loadBlocked(); // bloqueo (24-11): la lista también para la parte nativa (app cerrada o congelada)
 // Al DESBLOQUEAR, se le manda otra vez lo mío (foto, estados, datos) y el saludo de internet (vuelve a verme en línea)
 window.addEventListener('nexo:block', function(e) {
   var d = (e && e.detail) || {};
-  if (!d.id || d.blocked) return;
+  if (!d.id) return;
+  try { if (window.bleInterface) (d.blocked ? colaDeBloqueado : colaDeDesbloqueado)(window.bleInterface, d.id); } catch (er) {} // F-90
+  if (d.blocked) return;
   try { sendAvatarTo(d.id, true); } catch (er) {}
   try { sendStatusTo(d.id, true); } catch (er) {}
   try { sendProfileTo(d.id); } catch (er) {}
@@ -256,6 +262,7 @@ var _notifier = createNotifier({
     setTimeout(function() { window.dispatchEvent(new CustomEvent('nexo:ble:sendReadReceipt', { detail: { nexoId: nexoId, msgId: msgId } })); }, 400);
   }
 });
+fijaCallado(isMuted); // F-140: sin aviso de «enciende tu Wi-Fi» de un chat silenciado
 window.NEXO_notifier = _notifier; // 3069: para el diagnóstico y las pruebas (no leídos por chat)
 // 3073 (dueño 14-11): despertar al otro ANTES de mandar algo pesado (al abrir «adjuntar» o al empezar a grabar un audio). En un
 // grupo, a cada miembro (el toque tiene freno de 8 s por contacto).
@@ -343,6 +350,8 @@ function _viaSlot(html, text) {
 function _refreshLinkSubtitle() {
   var sub = document.getElementById('chat-contact-subtitle');
   var bi = window.bleInterface, cid = _getCurrentContactId();
+  pulpito(!!cid && presenciaEscribiendo(cid)); // D-10: el pulpito teclea junto al nombre
+  if (sub && esNotas(cid)) { _viaSlot(''); sub.textContent = _t('notas_s', 'Solo tú las ves'); return; } // D-2
   if (sub && bi && bi.groups && bi.groups.isGroup(cid)) { _viaSlot(''); sub.textContent = groupSubtitle(bi.groups.get(cid)); return; } // ronda 2758
   if (!sub || !bi || typeof bi.linkOf !== 'function' || !cid) { _viaSlot(''); return; }
   var via = bi.linkOf(cid, true); // P4·F4: la vista de la cabecera cuenta el buzón/FCM de quien se fue («me voy»)
@@ -368,7 +377,10 @@ function _refreshLinkSubtitle() {
   _viaQ = q;
   _viaNow = via;
   _viaSlot(r.ico, r.text);
+  var viva = presenciaTexto(cid); // D-10: en línea, última vez (el aviso de señal débil va antes)
+  if (viva && !r.note) { r.note = '<span class="nx-viva"></span>'; r.viva = viva; }
   sub.innerHTML = r.note;       // solo texto fijo (sin datos del remitente)
+  if (r.viva) sub.firstChild.textContent = r.viva;
   sub.title = r.text;           // tooltip accesible con la palabra completa (Wi-Fi/Internet/Bluetooth)
 }
 // Ronda 2826 (pedido del dueño): un nombre de contacto largo se parte en DOS líneas en vez de cortarse. El nombre es un
@@ -469,34 +481,6 @@ function installContactNameAutosize() {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installContactNameAutosize); else installContactNameAutosize();
 
 // Ronda 2758: chats de grupo (groups.js / groups_ui.js)
-// Ronda 2765: una vez, pedir que el ahorro de batería no congele NEXO (el Vivo del dueño la congelaba y los avisos
-// llegaban tarde); el resto de ajustes, en Perfil → Avisos con la pantalla apagada
-function _askBackgroundOnce() {
-  var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
-  if (!pl || typeof pl.alertSettings !== 'function') return;
-  pl.alertSettings().then(function(r) {
-    if (!r) return; // 3153: con las notificaciones denegadas también se pide lo de la batería (Honor: ambas faltaban y no salía nada)
-    // Lo fundamental para recibir en segundo plano: que el ahorro de batería no congele NEXO. Ronda 2811 (pedido del
-    // dueño): ya no se salta en mudo al ajuste del sistema, sino una pantalla clara COMO UN PERMISO (battery_prompt.js)
-    // que explica por qué y, en los teléfonos agresivos (Vivo, Samsung…), guía además al inicio automático.
-    if (r.battery === false) {
-      console.log('[NOTIF] Se muestra el aviso de ahorro de batería (como un permiso)');
-      batteryGuard({ plugin: pl, settings: r });
-      return; // una sola pantalla de ajustes por arranque; lo que falte se pide en el siguiente
-    }
-    // Batería ya exenta: que no vuelva a salir el aviso nunca.
-    try { if (localStorage.getItem('nexo_bat_prompt_done') !== '1') localStorage.setItem('nexo_bat_prompt_done', '1'); } catch (e) {}
-    // Ronda 2784 (#81): pantalla completa de llamadas/videollamadas en Android 14 — se pide una vez si no está concedida
-    // (sin ella la llamada entra solo como aviso, no con los botones Contestar/Rechazar a pantalla completa). Como la
-    // batería ya suele estar concedida (como en el teléfono del dueño), aquí es donde entra este aviso.
-    var fsAsked = false; try { fsAsked = localStorage.getItem('nexo_fs_asked') === '1'; } catch (e) {}
-    if (r.fullScreen === false && !fsAsked) {
-      try { localStorage.setItem('nexo_fs_asked', '1'); } catch (e) {}
-      console.log('[NOTIF] Se pide el permiso de pantalla completa para llamadas');
-      pl.openAlertSetting({ what: 'fullScreen' }).catch(function() {});
-    }
-  }).catch(function() {});
-}
 window.NEXO_openGroupChat = openGroupChat;
 window.NEXO_sendGroupText = sendGroupText;
 window.NEXO_openGroupMenu = openGroupMenu;
@@ -506,7 +490,7 @@ window.addEventListener('nexo:groups', function() {
   _refreshLinkSubtitle();
 });
 // 3067/3069: desatasco automático del cifrado (avisar al otro, pedir y reenviar lo que no se pudo leer): resync.js
-resyncInit();
+resyncInit(); pqrInit(); // SEG-PQ1: renovación poscuántica
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installGroupButton); else installGroupButton();
 // Ronda 2759: botón 👤 (Perfil) en la cabecera
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installProfileButton); else installProfileButton();
@@ -523,6 +507,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 // 3219: opciones del chat al tocar el círculo de la cabecera (buscar, destacados, silenciar) y el altavoz tachado
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatMenu); else installChatMenu();
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatInfo); else installChatInfo();
+installNotas(); // D-2
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installMemberCard); else installMemberCard();
 window.NEXO_openChatInfo = openChatInfo; // la tarjeta de un miembro («Info») abre su página
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatHeadFit); else installChatHeadFit(); // dueño 25-11: cabecera que no se encima
@@ -539,7 +524,8 @@ window.vaultSaveFile = vaultSaveFile; window.vaultLoadFile = vaultLoadFile; wind
 window.vaultSaveContacts = vaultSaveContacts;
 window.vaultNoteRemoveWhy = vaultNoteRemoveWhy; window.vaultRemovedLog = vaultRemovedLog; // 01-12: contactos quitados, al diagnóstico
 window.vaultLoadMessages = vaultLoadMessages;
-window.vaultPendMaybe = vaultPendMaybe; window.vaultPendIdxInfo = vaultPendIdxInfo; // EDC_LIMITES cambio 3: a quién leer en el reenvío global
+window.vaultSetMessageFields = vaultSetMessageFields; // F-136: ble_ack_files.js guarda así en el mensaje el puntero del buzón y cuándo volvió a subirse
+window.vaultOlvidaChat = vaultOlvidaChat; window.vaultPendMaybe = vaultPendMaybe; window.vaultPendIdxInfo = vaultPendIdxInfo; // EDC_LIMITES cambio 3: a quién leer en el reenvío global
 window.vaultLoadRecent = vaultLoadRecent;
 // ronda 2889: fondo de pantalla (lo usa Ajustes y el simulador tests/sim/fondo.js)
 window.setListWallpaper = setListWallpaper; window.clearListWallpaper = clearListWallpaper;
@@ -577,17 +563,6 @@ window.vaultBigxInIndex = vaultBigxInIndex; window.vaultBigxInPutBlock = vaultBi
 try { vaultBigxInit().catch(function() {}); } catch (e) {}
 window.vaultBigSendEnd = vaultBigSendEnd;
 window.vaultBigSendBlockedIds = vaultBigSendBlockedIds;
-
-var SAFETY_TIMEOUT = setTimeout(function() {
-  try {
-    if (NEXO_DIAG && typeof NEXO_DIAG.isSplashVisible === 'function' && NEXO_DIAG.isSplashVisible()) {
-      NEXO_DIAG.hideSplash();
-      document.body.classList.add('nexo-force-ready');
-    }
-  } catch (e) {
-    console.warn('[MAIN] Safety timeout error:', e);
-  }
-}, (NEXO_CONFIG && NEXO_CONFIG.TIMEOUTS && NEXO_CONFIG.TIMEOUTS.SPLASH_HIDE ? NEXO_CONFIG.TIMEOUTS.SPLASH_HIDE : 3000) + 12000);
 
 var _autoScan = null;
 
@@ -669,21 +644,26 @@ _nexoOnReady(async function() {
     _fixLogoPath();
     window.NEXO.rem = rem;
     rem.init();
-    var permissionsGranted = false;
+    var permissionsGranted = false, permPromise = null, mudo = false;
     try {
       await portadaGate(function() { return getPermissionShim().check({ bypassCache: true }); }); // DOC2 #4/#8: la portada dice para qué antes del diálogo
+      arranquePaso('portada');
       // F-3: los contactos se van leyendo mientras contestan los permisos (la lista sale antes). En la primera vez no: puede estar recuperando su cuenta
       if (!primeraVez() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) initVault().catch(function() {});
-      var permPromise = ensureBLEPermissions();
+      permPromise = ensureBLEPermissions();
       var permTimeout = new Promise(function(resolve, reject) {
         setTimeout(function() { reject(new Error('PERM_TIMEOUT')); }, (NEXO_CONFIG && NEXO_CONFIG.TIMEOUTS && NEXO_CONFIG.TIMEOUTS.SCAN) ? NEXO_CONFIG.TIMEOUTS.SCAN : 10000);
       });
       permissionsGranted = await Promise.race([permPromise, permTimeout]);
+      arranquePaso('teléfono');
     } catch (permErr) {
       permissionsGranted = false;
+      mudo = !!permErr && permErr.message === 'PERM_TIMEOUT' && !arranqueEnPausa(); // F-156: el teléfono no contesta; no es que falten permisos
     }
     if (permissionsGranted) {
       await initializeNexoApp();
+    } else if (mudo) { // si contesta después, se sigue; mientras, avisa arranque_red.js
+      permPromise.catch(function() { return false; }).then(function(ok) { if (ok) return initializeNexoApp(); arranquePersona(); _showPermissionOverlay(); });
     } else {
       NEXO_DIAG.hideSplash();
       _showPermissionOverlay();
@@ -701,13 +681,14 @@ _nexoOnReady(async function() {
     }, { once: true });
   } catch (error) {
     console.error('Error fatal en inicializacion:', error);
-    clearTimeout(SAFETY_TIMEOUT);
+    arranqueSinPulpo();
     try {
       NEXO_DIAG.error('INIT_FATAL', error.message || 'unknown');
       NEXO_DIAG.hideSplash();
     } catch (diagErr) {}
     _forceHideSplash();
     _enableFallbackMode();
+    arranqueFalla('arranque', error); // F-156
   }
 });
 
@@ -734,7 +715,7 @@ window.addEventListener('nexo:e2e:held', function(e) {
   var d = (e && e.detail) || {};
   if (d.nexoId && d.nexoId === _normId(_getCurrentContactId())) _renderE2EBanner();
   // En la lista de chats: aviso en el último mensaje del contacto
-  if (d.nexoId) _noteContactMessage(d.nexoId, '⚠️ Mensaje retenido: clave cambiada', Date.now());
+  if (d.nexoId && !d.callado) _noteContactMessage(d.nexoId, '⚠️ Mensaje retenido: clave cambiada', Date.now());
 });
 
 
@@ -778,4 +759,6 @@ window.NEXO_sendVideo = _sendVideo; // pruebas (tests/sim/video.js)
 window.NEXO_sendAttachment = _sendAttachment; // pruebas (tests/sim/once.js: foto de una vez)
 if (typeof module !== 'undefined' && module && module.hot) module.hot.accept();
 // Para main_chats.js (reestructuración 15-11)
-export { _notifier, _autoScan, _refreshLinkSubtitle, _askBackgroundOnce, SAFETY_TIMEOUT };
+window.NEXO_pintaSubtitulo = _refreshLinkSubtitle; // D-10
+export { _notifier, _autoScan, _refreshLinkSubtitle };
+arranquePaso('código'); // F-156: al final del archivo: todo lo de arriba corrió

@@ -133,14 +133,16 @@ class NexoRestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         // 3280: el despertador de la bandeja de salida por Bluetooth (OutboxWake): un repaso ya, con el teléfono despierto unos segundos
         if (intent?.action == OutboxWake.ACTION) { try { OutboxWake.fired(context.applicationContext ?: context) } catch (e: Throwable) { }; return }
-        val reason = RestartPolicy.reasonOf(intent?.action) ?: return
         val ctx = context.applicationContext ?: context
+        if (intent?.action == ProgramadosHome.ACTION) { val r = goAsync(); ProgramadosHome.toca(ctx) { try { r.finish() } catch (e: Throwable) { } }; return } // D-5
+        val reason = RestartPolicy.reasonOf(intent?.action) ?: return
+        if (reason != RestartPolicy.Reason.WATCHDOG) ProgramadosHome.rearma(ctx) // D-5: al encender o actualizar, las alarmas se pierden
         CrashLog.install(ctx) // como el toque FCM: el proceso puede nacer aquí, sin pantalla ni servicio
         val alive = BleService.live != null || NexoBlePlugin.live != null || NexoBlePlugin.orphan != null
         when (RestartPolicy.receivePlan(configured(ctx), userOff(ctx), alive, reason)) {
             RestartPolicy.Step.STOP -> { if (configured(ctx) && userOff(ctx)) nlog(ctx, "INFO", "Aviso ${reason.why}: Nexbeat apagado por el usuario, no se arranca"); cancel(ctx) }
             // 3280: NEXO viva: de paso, un repaso de la bandeja de salida (lo que ya está en el buzón de internet se busca por Bluetooth a este ritmo)
-            RestartPolicy.Step.REARM -> { schedule(ctx); if (reason == RestartPolicy.Reason.WATCHDOG) try { OutboxWake.fired(ctx) } catch (e: Throwable) { } }
+            RestartPolicy.Step.REARM -> { schedule(ctx); if (reason == RestartPolicy.Reason.WATCHDOG) { try { OutboxWake.fired(ctx) } catch (e: Throwable) { }; try { OutboxWake.repasoInternet(ctx) } catch (e: Throwable) { } } }
             RestartPolicy.Step.START -> { schedule(ctx); start(ctx, reason) }
         }
     }
@@ -162,6 +164,7 @@ class NexoRestartReceiver : BroadcastReceiver() {
         try {
             (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:vuelve")
                 ?.apply { setReferenceCounted(false) }?.acquire(10_000L)
+            MedidaBatHome.candado("vuelve", 10_000L, true)
         } catch (e: Throwable) { }
     }
 }

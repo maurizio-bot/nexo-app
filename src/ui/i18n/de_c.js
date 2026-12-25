@@ -1,0 +1,52 @@
+/**
+ * NEXO — Textos de la app (de), TERCERA PARTE (25-12): la segunda (de_b.js) llegó al tope de 1000 líneas por archivo
+ * (tests/sim/tamano.js). Los textos NUEVOS van aquí; i18n.js junta las tres partes. Mismas claves y mismo orden en todos los idiomas
+ * (lo comprueba tests/sim/i18n_audit.js).
+ */
+export default {
+  // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  fxp_t: "💬 Deine persönliche Frage",
+  fxp_inv: "💬 Füge eine persönliche Frage hinzu: Wer dein Konto über das Internet anfordert, muss sie beantworten.",
+  fxp_activa: "💬 Deine persönliche Frage schützt dein Konto: Sie wird jedem gestellt, der es über das Internet wiederherstellt.",
+  fxp_falta: "⚠️ Deine persönliche Frage schützt dein Konto noch NICHT. Sie wird erst gestellt, wenn alle deine Wächter sie haben (jetzt {a} von {b}).",
+  fxp_falta_q: "Ohne aktuelles Nexbeat: {names}.",
+  fxp_reparte: "⚠️ Deine persönliche Frage schützt dein Konto noch NICHT: Sie wird gerade an deine Wächter verteilt.",
+  fxp_cambiar: "Meine persönliche Frage ändern",
+  fxp_crear: "Meine persönliche Frage erstellen",
+  fxp_ph_q: "Deine Frage",
+  fxp_ph_a: "Deine Antwort",
+  fxp_cuerpo: "Schreib etwas, das nur du beantworten kannst. Vermeide, was in deinen sozialen Netzwerken steht oder deine Familie weiß.",
+  fxp_nota: "Niemand kann deine Antwort sehen, auch Nexbeat nicht. Großschreibung und Akzente spielen keine Rolle.",
+  fxp_guardar: "Speichern",
+  fxp_puesta: "💬 Persönliche Frage gespeichert",
+  fxp_corta: "Die Antwort ist zu kurz: mindestens 3 Buchstaben.",
+  fxp_dentro: "Die Antwort darf nicht in der Frage stehen.",
+  fxp_mal_q: "Schreib eine Frage mit 3 bis 120 Buchstaben.",
+  fxp_fallo: "Speichern nicht möglich. Versuch es noch einmal.",
+  fxp_otra: "Meine persönliche Frage beantworten",
+  fxp_rec: "Deine Kontakte, die über das Internet bestätigen, brauchen sie. Wenn du sie nicht mehr weißt, können sie dich persönlich bestätigen.",
+  fxp_no: "Weiß ich nicht mehr",
+  fxp_contestar: "Antworten",
+  fxp_mientras: "In der Zwischenzeit können dich deine Kontakte persönlich bestätigen.",
+  fxp_mal_otra: "Das ist nicht die Antwort. Du kannst es noch einmal versuchen.",
+  fxp_bloq: "Zu viele Versuche: Über das Internet kann nicht mehr geantwortet werden. Deine Kontakte können dich persönlich bestätigen.",
+  fxp_mal: "Das ist nicht die Antwort. Du kannst es um {h} noch einmal versuchen.",
+  fxp_espera: "Zur Sicherheit bitte warten: Du kannst um {h} wieder antworten.",
+  fxp_tarda: "Dein Kontakt braucht etwas länger. Es geht von selbst weiter, sobald er antwortet; lass Nexbeat geöffnet.",
+  fxp_nada: "Deine Antwort konnte nicht geprüft werden. Versuch es noch einmal oder lass dich persönlich bestätigen.",
+  fxp_g1: "Code richtig. {name} muss noch die persönliche Frage auf dem neuen Telefon beantworten.",
+  fxp_g2: "Du musst nichts weiter tun: Bei richtiger Antwort wird automatisch gesendet. Wenn dich jemand nach der Antwort fragt oder drängt, sei misstrauisch.",
+  // La puerta: contestarla para cambiarla, quitarla o pasar la cuenta
+  fxp_quitar: "Meine persönliche Frage entfernen",
+  fxp_quitada: "💬 Persönliche Frage entfernt",
+  fxp_ph_act: "Deine aktuelle Antwort",
+  fxp_pu_bloq: "Zu viele Versuche auf diesem Telefon.",
+  fxp_pu_roto: "Es konnte nicht geprüft werden, ob du eine persönliche Frage hast. Schließe und öffne Nexbeat und versuch es noch einmal.",
+  fxp_pu_persona: "Wenn du sie nicht mehr weißt, kann dich ein Kontakt, der deine Sicherung aufbewahrt, persönlich bestätigen.",
+  fxp_np: "Es wurde nichts übertragen",
+  fxp_np1: "Dein Konto ist weiterhin vollständig auf diesem Telefon.",
+  fxp_np2: "Um es ohne die Frage auf das neue zu bringen, stelle es auf dem neuen Telefon mit deinen Kontakten persönlich wieder her.",
+  fxp_prim: "Beantworte zuerst die, die du jetzt hast.",
+  fxp_tomar: "So reicht jemandem, der dein entsperrtes Telefon nimmt, die PIN allein nicht.",
+  fxp_seguir: "Weiter",
+};

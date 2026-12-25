@@ -19,6 +19,7 @@ import { historyAllowed, requestHistory } from './group_history.js'; // 24-11: h
 import { sheetRow } from './chat_sheet.js'; // B-EST (26-11): filas de hoja comunes
 import { ccStart } from './concierto.js'; // modo concierto (dueño 25-11, docs/MODO_CONCIERTO.md)
 import { ccSwitch, installCcUi } from './concierto_ui.js';
+import { corta } from './corta.js'; // F-167
 
 function _bi() { return window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface) || null; }
 function _groups() { var b = _bi(); return b && b.groups; }
@@ -109,7 +110,8 @@ export function openCreateGroupSheet(pre) {
   nameEl.addEventListener('input', refresh);
   sheet.querySelector('#nexo-group-cancel').onclick = function() { sheet.remove(); };
   btn.onclick = function() {
-    var g;
+    var g, yo = gs._esperaYo && gs._esperaYo();
+    if (yo) { btn.disabled = true; yo.then(function() { refresh(); if (sheet.isConnected && gs._me()) btn.click(); }); return; } // F-ROTID2: sin mi ID aún, el grupo salía sin mí
     // El nombre viene con «Grupo N» por defecto y es editable; si aun así quedara vacío, create() pone «Grupo».
     try { g = gs.create(nameEl.value, Object.keys(chosen)); } catch (e) { _toast(e.message); return; }
     var withCc = cc.on();
@@ -142,7 +144,7 @@ export function sendGroupText(gid, wire, plain, msgId, cards, opt) {
   var vm = { msgId: msgId, messageId: msgId, contactNexoId: gid, content: wire, _own: true, status: 'sending', timestamp: Date.now(), seq: seq };
   // Se dibuja si el chat del grupo está abierto y se guarda en su historial
   _renderMessage(vm);
-  if (bi && typeof bi.noteContactMessage === 'function') bi.noteContactMessage(gid, String(plain || '').substring(0, 50), vm.timestamp);
+  if (bi && typeof bi.noteContactMessage === 'function') bi.noteContactMessage(gid, corta(plain, 50), vm.timestamp);
   gs.sendText(gid, wire, msgId, seq, opt.to || null, cards, opt.extra || null);
   return msgId;
 }

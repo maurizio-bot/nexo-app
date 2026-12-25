@@ -1,0 +1,52 @@
+/**
+ * NEXO — Textos de la app (id), TERCERA PARTE (25-12): la segunda (id_b.js) llegó al tope de 1000 líneas por archivo
+ * (tests/sim/tamano.js). Los textos NUEVOS van aquí; i18n.js junta las tres partes. Mismas claves y mismo orden en todos los idiomas
+ * (lo comprueba tests/sim/i18n_audit.js).
+ */
+export default {
+  // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  fxp_t: "💬 Pertanyaan pribadimu",
+  fxp_inv: "💬 Tambahkan pertanyaan pribadi: siapa pun yang meminta akunmu lewat internet harus menjawabnya.",
+  fxp_activa: "💬 Pertanyaan pribadimu melindungi akunmu: akan ditanyakan kepada siapa pun yang memulihkannya lewat internet.",
+  fxp_falta: "⚠️ Pertanyaan pribadimu BELUM melindungi akunmu. Akan mulai ditanyakan setelah semua penjagamu memilikinya (sekarang {a} dari {b}).",
+  fxp_falta_q: "Tanpa Nexbeat terbaru: {names}.",
+  fxp_reparte: "⚠️ Pertanyaan pribadimu BELUM melindungi akunmu: sedang dibagikan ke para penjagamu.",
+  fxp_cambiar: "Ubah pertanyaan pribadiku",
+  fxp_crear: "Buat pertanyaan pribadiku",
+  fxp_ph_q: "Pertanyaanmu",
+  fxp_ph_a: "Jawabanmu",
+  fxp_cuerpo: "Tulis sesuatu yang hanya kamu yang bisa menjawab. Hindari yang terlihat di media sosialmu atau diketahui keluargamu.",
+  fxp_nota: "Tidak ada yang bisa melihat jawabanmu, termasuk Nexbeat. Huruf besar dan aksen tidak berpengaruh.",
+  fxp_guardar: "Simpan",
+  fxp_puesta: "💬 Pertanyaan pribadi disimpan",
+  fxp_corta: "Jawabannya terlalu pendek: gunakan 3 huruf atau lebih.",
+  fxp_dentro: "Jawaban tidak boleh ada di dalam pertanyaan.",
+  fxp_mal_q: "Tulis pertanyaan 3 sampai 120 huruf.",
+  fxp_fallo: "Tidak bisa disimpan. Coba lagi.",
+  fxp_otra: "Jawab pertanyaan pribadiku",
+  fxp_rec: "Kontakmu yang mengonfirmasi lewat internet membutuhkannya. Jika kamu lupa, mereka bisa mengonfirmasimu secara langsung.",
+  fxp_no: "Aku lupa",
+  fxp_contestar: "Jawab",
+  fxp_mientras: "Sementara itu, kontakmu bisa mengonfirmasimu secara langsung.",
+  fxp_mal_otra: "Jawabannya bukan itu. Kamu bisa coba lagi.",
+  fxp_bloq: "Terlalu banyak percobaan: tidak bisa lagi dijawab lewat internet. Kontakmu bisa mengonfirmasimu secara langsung.",
+  fxp_mal: "Jawabannya bukan itu. Kamu bisa coba lagi pukul {h}.",
+  fxp_espera: "Demi keamanan, tunggu: kamu bisa menjawab lagi pukul {h}.",
+  fxp_tarda: "Kontakmu lama merespons. Akan lanjut sendiri begitu ia menjawab; biarkan Nexbeat terbuka.",
+  fxp_nada: "Jawabanmu tidak bisa diperiksa. Coba lagi atau minta dikonfirmasi secara langsung.",
+  fxp_g1: "Kode benar. {name} masih harus menjawab pertanyaan pribadinya di ponsel baru.",
+  fxp_g2: "Kamu tidak perlu melakukan apa-apa lagi: jika jawabannya benar, akan terkirim sendiri. Jika ada yang meminta jawabannya atau mendesakmu, waspadalah.",
+  // La puerta: contestarla para cambiarla, quitarla o pasar la cuenta
+  fxp_quitar: "Hapus pertanyaan pribadiku",
+  fxp_quitada: "💬 Pertanyaan pribadi dihapus",
+  fxp_ph_act: "Jawabanmu saat ini",
+  fxp_pu_bloq: "Terlalu banyak percobaan di ponsel ini.",
+  fxp_pu_roto: "Tidak bisa memeriksa apakah kamu punya pertanyaan pribadi. Tutup dan buka Nexbeat, lalu coba lagi.",
+  fxp_pu_persona: "Jika kamu lupa, kontak yang menyimpan cadanganmu bisa mengonfirmasimu secara langsung.",
+  fxp_np: "Tidak ada yang dipindahkan",
+  fxp_np1: "Akunmu masih lengkap di ponsel ini.",
+  fxp_np2: "Untuk membawanya ke ponsel baru tanpa pertanyaan, pulihkan di ponsel baru bersama kontakmu, secara langsung.",
+  fxp_prim: "Jawab dulu pertanyaan yang sekarang.",
+  fxp_tomar: "Dengan begitu, orang yang mengambil ponselmu dalam keadaan terbuka tidak cukup hanya dengan PIN-nya.",
+  fxp_seguir: "Lanjut",
+};

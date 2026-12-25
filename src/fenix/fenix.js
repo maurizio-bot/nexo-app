@@ -28,7 +28,7 @@
 import { ShardCrypto } from './shard_crypto.js';
 import { kwReparto } from './copia_cripto.js'; // S #6/S-2: W repartida t-de-n entre los guardianes para el candado de Google
 import { fctlSign, fctlOk } from './fenix_ctl.js'; // 6A (23-11)
-import { vaultLoadFile, vaultReplaceAttachment } from '../vault/vault_manager.js';
+import { vaultLoadFile, vaultReplaceAttachment } from '../vault/vault_manager.js'; import { vaultUneMensajes } from '../vault/vault_quita.js';
 import { fenixPurgaMixin, _pares, _nPrueba } from './fenix_purga.js'; // S7b · P-22/P-18
 import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno (oculto, interruptor de desarrollo)
 import { fxRule, fxXor, fxPinKey, fxPinOk, fxPinTrivial, fxPinAdivinable, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
@@ -684,7 +684,7 @@ export class Fenix {
       var since = Math.max(0, (M.lastTs || 0) - 600000), recent = {};
       (M.recent || []).forEach(function(id) { recent[id] = true; });
       var fresh = [], medFresh = [];
-      var contacts = this._contacts();
+      var contacts = this._contacts().concat({ nexoId: this.me() }); // D-2: y mis notas
       for (var i = 0; i < contacts.length; i++) {
         var cnx = _nid(contacts[i].nexoId || contacts[i].deviceUUID);
         if (!_isNx(cnx)) continue;
@@ -822,7 +822,7 @@ export class Fenix {
       if (self._segCold[nx]) delete self._segCold[nx]; // funcionó: el custodio ya no está atascado
       console.log('[FENIX] Segmento ' + g.id + ' entregado a ' + nx);
       await self._saveMsgs();
-    } catch (e) {
+    } catch (e) { if (e && e.cede === 'frente') { console.log('[FENIX] ' + g.id + ' a ' + nx + ': cede a la persona; sigue al dejar la app'); return; } // F-170: el contacto no falló (el finally suelta inflight)
       // Lentitud en Bluetooth (#dueño 07-11): falló (enlace atascado) → no reintentar a este custodio por segColdMs (la
       // redundancia cubre el respaldo; no se martilla la radio ni se retrasan los chats).
       self._segCold[nx] = Date.now() + self.cfg.segColdMs; (self._segColdCarril || (self._segColdCarril = {}))[nx] = _claseCarril(dev); // 3448: qué clase de carril falló
@@ -933,13 +933,15 @@ export class Fenix {
     var added = 0;
     var chats = Object.keys(byChat);
     for (var c = 0; c < chats.length; c++) {
-      var cur = await window.vaultLoadMessages(chats[c]), have = {};
+      var cur = await window.vaultLoadMessages(chats[c]), have = {}, falta = function(m) { if (have[m.msgId]) return false; have[m.msgId] = true; return true; };
       cur.forEach(function(m) { have[m.msgId] = true; });
-      var add = byChat[chats[c]].filter(function(m) { if (have[m.msgId]) return false; have[m.msgId] = true; return true; });
+      var add = byChat[chats[c]].filter(falta);
       if (!add.length) continue;
-      add.forEach(function(m) { m.messageId = m.msgId; m.text = m.content; m.fenix = 1; });
-      var merged = cur.concat(add).sort(function(a, b) { return (a.timestamp || 0) - (b.timestamp || 0); });
-      await window.vaultSaveMessages(chats[c], merged);
+      add.forEach(function(m) { m.messageId = m.msgId; m.text = m.content; m.fenix = 1; delete m.attVisto; }); // D-13: lo que vuelve, aquí no se ha visto
+      await vaultUneMensajes(chats[c], function(ya) { // (con la lista de ahora, no la de antes: no se pierde lo apuntado entretanto)
+        have = {}; ya.forEach(function(m) { have[m.msgId] = true; });
+        return ya.concat(add.filter(falta)).sort(function(a, b) { return (a.timestamp || 0) - (b.timestamp || 0); });
+      });
       added += add.length;
     }
     // Fase 3: cada contenido a su mensaje (si el mensaje aún no está, se guarda para cuando llegue)
@@ -987,13 +989,11 @@ export class Fenix {
     M.pendMed = left;
     return done;
   }
-
 }
 
 Object.assign(Fenix.prototype, fenixCarrilMixin); // 3448 (fenix_carril.js)
-Object.assign(Fenix.prototype, fenixRecMixin, fenixPreguntaMixin, fenixFirmaMixin); // fase 3: recuperación (fenix_rec.js)
-Object.assign(Fenix.prototype, fenixOprfMixin); // seguridad 07-12: PIN con el guardián (fenix_oprf.js)
-Object.assign(Fenix.prototype, fenixArchivoMixin); // 07-12 (A3): leer y guardar sin perder la protección (fenix_archivo.js)
+// Recuperación, pregunta y firma (SEG-M2), PIN con el guardián, y leer y guardar sin perder la protección (A3): cada una en su archivo
+Object.assign(Fenix.prototype, fenixRecMixin, fenixPreguntaMixin, fenixFirmaMixin, fenixOprfMixin, fenixArchivoMixin);
 Object.assign(Fenix.prototype, fenixPurgaMixin); // S7b: borrar un contacto purga su papel (P-22) y re-cifrado de segmentos (P-18)
 
 export function createFenix(ble) { return new Fenix(ble); }

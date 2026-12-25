@@ -3,6 +3,7 @@
 import { _nid, _cat, _utf8, _day, _reqTagPub, _unb64, _reqAesKey, _rnd, _b64, _event, KIND, TTL_MSG } from './net_link_shared.js';
 import { e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
 import { sha256 } from '@noble/hashes/sha2.js';
+import { aSuBuzon } from './gw_paso.js'; // F-124
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
 // D1 (diag. 3479/3483 «Sin clave pública» con NET bueno; diseño docs/diseños_grandes/D1_kx_net.md r2): la clave pública por el buzón de
 // solicitudes. 'kq' = te doy la mía y pido la tuya; 'kx' = la respuesta. Firmada y ligada al destino (kx|from|to|pk|ts|nonce), ±10 min,
@@ -100,7 +101,7 @@ export const netReq = {
     if (o && (o.t === 'kq' || o.t === 'kx')) { await this._onKeyMsg(o); return; } // D1: la clave pública (pública: va sin sellar)
     if (!sealed && o && !(o.t === 'req' || (o.t === 'fx' && _FX_OPEN[o.k]))) { console.warn('[REQ] ' + String(o.t) + ' sin sellar: descartado'); return; }
     if (o && o.t === 'fx') { this._onFenix(o); return; } // Fénix fase 3: recuperar por internet, aviso y «No fue él» (sendFenix)
-    if (!o || (o.t !== 'req' && o.t !== 'acc')) return;
+    if (!o || (o.t !== 'req' && o.t !== 'acc' && o.t !== 'gone')) return;
     var from = _nid(o.from);
     if (!/^nx[0-9a-z]{8}$/.test(from) || from === this.me()) return;
     if (typeof o.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(o.pk)) return;
@@ -128,7 +129,7 @@ export const netReq = {
     if (!sealed) { delete o.ph; delete o.em; delete o.ic; delete o.is; }
     if (this.ble && typeof this.ble._onNetRequest === 'function') {
       var entro = this.ble._onNetRequest({ fr: fr, n3: f3, id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
-        is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, idk: idk, sgv: sgOk ? o.sg : '', sic: sgOk ? sic : '', sis: sgOk ? sis : '', ts: Number(o.ts) || 0 });
+        is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, sgK: sigOk && !fr && _sgFresh(o.ts, nowSg), idk: idk, sgv: sgOk ? o.sg : '', sic: sgOk ? sic : '', sis: sgOk ? sis : '', ts: Number(o.ts) || 0 });
       if (entro === false) return; // frenada por ir muy seguida: no cuenta como vista
       if (sgKey3) _sgNote(sgKey3, o.ts, Date.now());
       if (sgOk) _sgNote(sgKey, o.ts, Date.now()); // S21: solo tras entregarla a la bandeja (si _onNetRequest falla, el reintento pasa)
@@ -185,7 +186,7 @@ export const netReq = {
     var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(o))));
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], _b64(_cat(iv, ct)));
     // CAMBIOS 13:20 (b): el resultado real del relé (lleno, en pausa, sin relés → false y el turno de 10 min se devuelve; sin reintento aquí)
-    try { await this._publish(ev); } catch (e) { console.warn('[KX-NET] ' + o.t + ' a ' + to + ' no salió: ' + (e && e.code || e)); return false; }
+    try { await this._publish(aSuBuzon(ev)); } catch (e) { console.warn('[KX-NET] ' + o.t + ' a ' + to + ' no salió: ' + (e && e.code || e)); return false; }
     console.log('[KX-NET] ' + o.t + ' a ' + to + ' por el buzón');
     return true;
   },
@@ -200,7 +201,8 @@ export const netReq = {
     if (!pk) throw new Error('Este teléfono aún no tiene clave de identidad');
     if (!this.online()) { await this.tick(); }
     if (!this.online()) throw Object.assign(new Error('Sin internet para mandar la solicitud'), { code: 'NET_DOWN' });
-    var payload = { v: 1, t: type === 'acc' ? 'acc' : 'req', from: me, pk: pk, name: String(name || '').replace(/[<>]/g, '').slice(0, 40), ts: Date.now() };
+    var payload = { v: 1, t: type === 'acc' || type === 'gone' ? type : 'req', // gone (F-90): «para escribirse, los dos tienen que tenerse» (sin_mi.js)
+      from: me, pk: pk, name: String(name || '').replace(/[<>]/g, '').slice(0, 40), ts: Date.now() };
     // #dueño 04-11 (perfil 2b): la solicitud lleva SOLO los datos ENMASCARADOS (tel = últimos dígitos, correo = primeras
     // letras). El buzón se cifra con una clave derivable del ID destino (no es E2E fuerte), así que los datos COMPLETOS
     // NUNCA viajan acá: llegan por el canal seguro recién al aceptar. Enmascarado = reconocer sin regalar el dato.
@@ -222,7 +224,7 @@ export const netReq = {
     var b64;
     payload.to = to; // va dentro del sellado: quien lo abre comprueba que era para él
     if (sealTo) b64 = await e2eSealAnon(sealTo, JSON.stringify(payload));
-    else if (payload.t === 'acc') throw new Error('Sin la clave de ' + to + ' para sellar la aceptación');
+    else if (payload.t !== 'req') throw new Error('Sin la clave de ' + to + ' para sellar la respuesta');
     else {
       var key = await crypto.subtle.importKey('raw', _reqAesKey(to), 'AES-GCM', false, ['encrypt']);
       var iv = _rnd(12);
@@ -230,6 +232,6 @@ export const netReq = {
       b64 = _b64(_cat(iv, ct));
     }
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64);
-    return this._publish(ev);
+    return this._publish(aSuBuzon(ev));
   },
 };

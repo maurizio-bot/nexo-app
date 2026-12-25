@@ -47,8 +47,9 @@ object NetBgSaved {
                  val ru: List<String> = emptyList(), // SEG-3 (07-12): la lista común de relés con la que se reparten las etiquetas
                  val rh: List<List<String>> = emptyList(), // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (escuchaEn)
                  val sb: Map<String, Long> = emptyMap(), // F-25: hasta dónde oyó la app a los relés que no iban al día (url → ms)
-                 val vis: Set<String> = emptySet()) // y los sobres que ya abrió desde entonces (principio del id, VIS letras): no se avisan otra vez
-    class Saved(val cfg: Config, val ack: Map<String, ByteArray>, val out: String? = null)
+                 val vis: Set<String> = emptySet(), // y los sobres que ya abrió desde entonces (principio del id, VIS letras): no se avisan otra vez
+                 val una: List<String> = emptyList()) // F-170: relés de una identificación por conexión
+    class Saved(val cfg: Config, val ack: Map<String, ByteArray>, val out: String? = null, val desde: Map<String, Long> = emptyMap(), val miembros: Map<String, SobreOculto.Miembro> = emptyMap(), val retos: Set<String> = emptySet())
     class BadConfig(msg: String) : Exception(msg)
 
     // Lo que manda la app (net_link.js _bgConfig → netBgConfig), leído como lo leía netBgConfigImpl hasta la 3191: sin mi ID,
@@ -76,7 +77,7 @@ object NetBgSaved {
             o.optJSONArray("reqOut")?.let { for (i in 0 until it.length()) { val nx = it.optString(i).lowercase(); if (nx.isNotEmpty()) reqOut.add(nx) } }
         } catch (e: Exception) { }
         val gt = try { NetBgGrp.parse(o.optJSONArray("gt")) } catch (e: Exception) { emptyMap() }
-        return Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), cool, gt, urls(o.optJSONArray("ru")), hists(o.optJSONArray("rh")), marcas(o.optJSONObject("sb")), vistos(o.optJSONArray("vis")))
+        return Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), cool, gt, urls(o.optJSONArray("ru")), hists(o.optJSONArray("rh")), marcas(o.optJSONObject("sb")), vistos(o.optJSONArray("vis")), urls(o.optJSONArray("una")))
     }
     // SEG-3 (07-12): las listas anunciadas en 24 h (como mucho 20)
     private fun hists(a: JSONArray?): List<List<String>> {
@@ -108,7 +109,7 @@ object NetBgSaved {
         .put("contacts", JSONArray(c.contacts.map { JSONObject().put("nx", it.nx).put("name", it.name).put("kraw", Secp256k1.hex(it.kraw)).put("lee", JSONArray(it.lee)).put("rep", if (it.rep) 1 else 0).put("rf", if (it.rf) 1 else 0).apply { if (it.gm) put("gm", 1) } }))
         .put("rh", JSONArray(c.rh.map { JSONArray(it) }))
         .put("ru", JSONArray(c.ru))
-        .put("sb", JSONObject(c.sb.toSortedMap() as Map<*, *>)).put("vis", JSONArray(c.vis.sorted()))
+        .put("una", JSONArray(c.una)).put("sb", JSONObject(c.sb.toSortedMap() as Map<*, *>)).put("vis", JSONArray(c.vis.sorted()))
         .put("lo", JSONArray(c.lo))
         .put("known", JSONArray(c.known.entries.sortedBy { it.key }.map { JSONObject().put("nx", it.key).put("name", it.value) }))
         .put("reqOut", JSONArray(c.reqOut.sorted()))
@@ -141,12 +142,26 @@ object NetBgSaved {
             val reqOut = HashSet<String>()
             o.optJSONArray("reqOut")?.let { for (i in 0 until it.length()) { val nx = it.optString(i).lowercase(); if (NX.matches(nx)) reqOut.add(nx) } }
             if (!NX.matches(me) || relays.isEmpty()) null
-            else Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), gtags = NetBgGrp.parse(o.optJSONArray("gt")), ru = urls(o.optJSONArray("ru")), rh = hists(o.optJSONArray("rh")), sb = marcas(o.optJSONObject("sb")), vis = vistos(o.optJSONArray("vis")))
+            else Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), gtags = NetBgGrp.parse(o.optJSONArray("gt")), ru = urls(o.optJSONArray("ru")), rh = hists(o.optJSONArray("rh")), sb = marcas(o.optJSONObject("sb")), vis = vistos(o.optJSONArray("vis")), una = urls(o.optJSONArray("una")))
         }
     } catch (e: Exception) { null }
 
-    fun ackJson(m: Map<String, ByteArray>): String = JSONObject().put("v", 1)
-        .put("keys", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("nx", it.key).put("key", Secp256k1.hex(it.value)) })).toString()
+    fun ackJson(m: Map<String, ByteArray>, desde: Map<String, Long> = emptyMap(), miembros: Map<String, SobreOculto.Miembro> = emptyMap(), retos: Set<String> = emptySet()): String = JSONObject().put("v", 1)
+        .put("keys", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("nx", it.key).put("key", Secp256k1.hex(it.value)).apply { desde[it.key]?.let { d -> put("d", d) }; if (it.key in retos) put("r", 1) } }))
+        .put("miembros", JSONArray(miembros.entries.sortedBy { it.key }.map { JSONObject().put("nx", it.key).put("key", Secp256k1.hex(it.value.clave)).put("g", JSONArray(it.value.grupos.sorted())) })).toString()
+
+    /** SobreOculto.miembros: lo que da la app (setAckKeys, base64) o lo guardado (hex). Una entrada que no se entiende se salta. */
+    fun miembrosFrom(o: JSONObject, clave: (String) -> ByteArray): Map<String, SobreOculto.Miembro> {
+        val m = HashMap<String, SobreOculto.Miembro>(); val a = o.optJSONArray("miembros") ?: return m
+        for (i in 0 until a.length()) try {
+            val k = a.getJSONObject(i); val nx = k.getString("nx").lowercase(); val key = clave(k.getString("key")); val g = k.getJSONArray("g")
+            if (NX.matches(nx) && key.isNotEmpty()) m[nx] = SobreOculto.Miembro(key, (0 until g.length()).map { g.getString(it).lowercase() }.toSet())
+        } catch (e: Exception) { }
+        return m
+    }
+    fun miembrosFrom(text: String): Map<String, SobreOculto.Miembro> = try {
+        if (text.isEmpty() || SafeJson.reject(text)) emptyMap() else miembrosFrom(JSONObject(text)) { h -> h.lowercase().let { if (HEX.matches(it)) Secp256k1.unhex(it) else ByteArray(0) } }
+    } catch (e: Exception) { emptyMap() }
 
     fun ackFrom(text: String): Map<String, ByteArray> = try {
         val m = HashMap<String, ByteArray>()
@@ -159,6 +174,20 @@ object NetBgSaved {
         }
         m
     } catch (e: Exception) { emptyMap() }
+
+    /** SelloMarcas: desde cuándo pone cada contacto el segundo sello (guardado junto a su clave). */
+    fun desdeFrom(text: String): Map<String, Long> = try {
+        val m = HashMap<String, Long>()
+        if (!SafeJson.reject(text)) JSONObject(text).optJSONArray("keys")?.let { for (i in 0 until it.length()) { val k = it.optJSONObject(i) ?: continue; val nx = k.optString("nx").lowercase(); if (NX.matches(nx) && k.optLong("d") > 0L) m[nx] = k.optLong("d") } }
+        m
+    } catch (e: Exception) { emptyMap() }
+
+    /** OutboxChallenge.nuevos: qué contactos entienden el reto que no dice quién pregunta (guardado junto a su clave). */
+    fun retosFrom(text: String): Set<String> = try {
+        val s = HashSet<String>()
+        if (text.isNotEmpty() && !SafeJson.reject(text)) JSONObject(text).optJSONArray("keys")?.let { for (i in 0 until it.length()) { val k = it.optJSONObject(i) ?: continue; val nx = k.optString("nx").lowercase(); if (NX.matches(nx) && k.optInt("r") == 1) s.add(nx) } }
+        s
+    } catch (e: Exception) { emptySet() }
 
     // Solo se escribe si cambió (por proceso): la app manda la configuración cada vez que se oculta (since nuevo) y al cambiar
     // contactos o relés, y las claves al arrancar. Devuelve si escribió. forget() tras borrar la cuenta (la próxima se escribe).
@@ -173,21 +202,22 @@ object NetBgSaved {
         @Synchronized fun forget() { last.clear() }
     }
     fun saveConfig(st: AtRestStore, w: Writer, c: Config): Boolean = w.write(st, CFG_FILE, configJson(c))
-    fun saveAck(st: AtRestStore, w: Writer, m: Map<String, ByteArray>): Boolean = w.write(st, ACK_FILE, ackJson(m))
+    fun saveAck(st: AtRestStore, w: Writer, m: Map<String, ByteArray>, desde: Map<String, Long> = emptyMap(), miembros: Map<String, SobreOculto.Miembro> = emptyMap(), retos: Set<String> = emptySet()): Boolean = w.write(st, ACK_FILE, ackJson(m, desde, miembros, retos))
     fun saveOut(st: AtRestStore, w: Writer, json: String): Boolean = w.write(st, OUT_FILE, json)
 
     /** Lo guardado (null = no hay configuración o no se entiende). Un archivo cifrado sin clave lanza IOException (AtRestStore). */
     fun load(st: AtRestStore): Saved? {
         val cfg = st.read(CFG_FILE)?.let { configFrom(it) } ?: return null
-        val ack = try { st.read(ACK_FILE)?.let { ackFrom(it) } } catch (e: Exception) { null } ?: emptyMap()
+        val ackT = try { st.read(ACK_FILE) } catch (e: Exception) { null } ?: ""
+        val ack = ackFrom(ackT)
         val out = try { st.read(OUT_FILE) } catch (e: Exception) { null }
-        return Saved(cfg, ack, out)
+        return Saved(cfg, ack, out, desdeFrom(ackT), miembrosFrom(ackT), retosFrom(ackT))
     }
 
     /** La escucha con lo guardado, igual que netBgConfigImpl + setAckKeysImpl con la app (sin arrancarla). */
     fun apply(bg: NetBg, s: Saved, chunkLoader: ((String) -> List<String>?)? = null) {
         val c = s.cfg
-        bg.configure(c.me, c.relays, c.since, c.contacts, c.known, c.reqOut, c.reqSince, c.lo, gtags = c.gtags, ru = c.ru, rh = c.rh, sb = c.sb, vis = c.vis)
+        bg.configure(c.me, c.relays, c.since, c.contacts, c.known, c.reqOut, c.reqSince, c.lo, gtags = c.gtags, ru = c.ru, rh = c.rh, sb = c.sb, vis = c.vis, una = c.una)
         bg.gwHelp = c.gwHelp
         bg.setAckKeys(s.ack)
         bg.outboxLoad(s.out, chunkLoader) // 3268: lo que quedó pendiente de salir (se sube en cuanto haya un relé abierto); 3281: con los trozos de sus archivos
@@ -208,6 +238,9 @@ object NetBgSaved {
     // Qué hacer al arrancar el servicio o al llegar un toque FCM. appAlive = el plugin vive en este proceso (la app abierta, en segundo
     // plano o cerrada con el proceso vivo, ronda 2758): la escucha la maneja ella. running = la escucha ya está en marcha en este proceso
     // (una sola por proceso: NetBgHome). Lo guardado se lee solo si hace falta (lazy).
+    /** ¿Escucha internet la app? [viva] = su ventana existe; [cerrada] = la ventana ya no, pero el plugin sigue atendiendo Bluetooth/Wi-Fi.
+     *  F-125: solo a la vista o en llamada. Cerrada u oculta escucha el nativo: si no está en marcha, se arranca (antes «ya escucha la app»). */
+    fun appEscucha(viva: Boolean, cerrada: Boolean, oculta: Boolean, enLlamada: Boolean): Boolean = viva && !cerrada && (!oculta || enLlamada)
     enum class Start { APP_ALIVE, ALREADY, NO_CONFIG, OTHER_ACCOUNT, START }
     fun startStep(appAlive: Boolean, running: Boolean, saved: () -> Config?, accountId: () -> String?): Start {
         if (appAlive) return Start.APP_ALIVE

@@ -18,7 +18,7 @@ var BAK_MS = 600000; // la copia se refresca al cambiar lo importante (llave, ve
 export var KEYS_FILE = 'nexo_fenix_llaves.json';
 
 export function fxCopiaDe(name) { return String(name).replace(/\.json$/, '') + '_copia.json'; }
-function _rotoDe(name) { return String(name).replace(/\.json$/, '') + '_roto.json'; }
+export function _rotoDe(name) { return String(name).replace(/\.json$/, '') + '_roto.json'; }
 
 // { ok: true, content: texto | null (no existe) } o { ok: false } si la lectura FALLÓ
 export function fxLeer(name) {

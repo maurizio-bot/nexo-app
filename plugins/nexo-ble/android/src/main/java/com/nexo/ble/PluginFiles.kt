@@ -46,7 +46,7 @@ private fun storeRefusesApk(call: PluginCall, mime: String): Boolean {
     return true
 }
 
-private fun NexoBlePlugin.writeCacheFile(dirName: String, name: String, b64: String): File {
+internal fun NexoBlePlugin.writeCacheFile(dirName: String, name: String, b64: String): File {
     val dir = File(activity.cacheDir, dirName)
     dir.mkdirs()
     // Los abiertos hace más de un día ya no hacen falta
@@ -201,15 +201,20 @@ internal fun bigPipeOf(call: PluginCall, from: String, id: String, recv: File): 
 /** Tras recibir (trasRecibir) o al llegar el h: con h y .part entero → se instala; sin h → «incompleto» (esperaH); h distinto → borrado. */
 internal fun NexoBlePlugin.bigTerminar(from: String, id: String, recv: File, trasRecibir: Boolean): Boolean {
     val part = File(recv.path + ".part"); val hs = BigHs(bigDir())
-    synchronized(bigHLock) {
-        val h = hs.leer(from, id)
-        when (BigFin.decidir(BigPipe.esperaH(part), h, trasRecibir)) {
-            BigFin.Fin.NADA -> return false
-            BigFin.Fin.ESPERA_H -> { bigDone(id, "in", null, esperaH = true); return false }
-            BigFin.Fin.PONER_H -> { if (!BigPipe.ponerH(part, recv, h!!)) { hs.quitar(from, id); bigDone(id, "in", "h distinto: borrado"); return false } }
-            BigFin.Fin.INSTALAR -> {}
+    val que = synchronized(bigHLock) {
+        BigFin.decidir(BigPipe.esperaH(part), hs.leer(from, id), trasRecibir).also {
+            if (it == BigFin.Fin.INSTALAR) hs.quitar(from, id)
+            if (it == BigFin.Fin.ESPERA_H) bigDone(id, "in", null, esperaH = true) // con el candado: si llega el h ahora, su «completo» va después
         }
-        hs.quitar(from, id)
+    }
+    when (que) {
+        BigFin.Fin.NADA, BigFin.Fin.ESPERA_H -> return false
+        BigFin.Fin.PONER_H -> when (BigPipe.ponerFuera(bigHLock, part, recv, { hs.leer(from, id) }, { hs.quitar(from, id) })) { // F-7c (6): el SHA, sin el candado
+            BigPipe.Pone.PUESTO -> {}
+            BigPipe.Pone.DISTINTO -> { bigDone(id, "in", "h distinto: borrado"); return false }
+            BigPipe.Pone.NADA -> return false
+        }
+        BigFin.Fin.INSTALAR -> {}
     }
     BigFile.instalar(bigDir(), from, id); bigDone(id, "in", null)
     return true

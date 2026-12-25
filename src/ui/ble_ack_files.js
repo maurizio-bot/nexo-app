@@ -1,9 +1,12 @@
+import { corta } from './corta.js'; // F-167
+import { modoAviso } from './wifi_aviso.js'; // F-140
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
-import { _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js';
+import { _LOCALES, _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64 } from '../vault/e2e_proto.js';
-import { ChatStream } from './chat_stream.js';
+import { ChatStream } from './chat_stream.js'; import { nfPone } from './sello_nombre.js'; import { archivoMudo, sinSalida } from './bloqueo.js';
+import { XS_ANTES, opCampos, opDeChat, opDesde, opRecorta, opSabe } from './adj_opciones.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
 function _isFenixMeta(m) { return !!(m && m.type === 'fenix'); }
@@ -45,21 +48,25 @@ export const ackFiles = {
       // Decisión del dueño 23-11 (4A, auditoría T-T1): el COMENTARIO y «ver una vez» también van sellados (antes viajaban en claro en
       // la cabecera: un puente los leía, o quitaba «ver una vez» para que la foto se quedara)
       // 27-11 (dueño): la cita de un adjunto que responde a un mensaje (rp) también va sellada: lleva el resumen del mensaje citado
-      var rpX = (m.rp && typeof m.rp.id === 'string') ? { id: m.rp.id.substring(0, 120), a: String(m.rp.a || '').substring(0, 40), s: String(m.rp.s || '').substring(0, 200), k: String(m.rp.k || '').substring(0, 20) } : null;
+      var rpX = (m.rp && typeof m.rp.id === 'string') ? { id: m.rp.id.substring(0, 120), a: corta(m.rp.a, 40), s: corta(m.rp.s, 200), k: String(m.rp.k || '').substring(0, 20) } : null;
       // Seguridad 07-12 (hueco 4): por Jump (m.dst) a quien lo entiende, el tipo, las medidas, las páginas… también van sellados
       // (el puente solo necesita a quién va y el tamaño); a una build anterior, en claro como antes
       xm = null;
       if (m.dst && self.ble && typeof self.ble._metaSealOk === 'function' && self.ble._metaSealOk(_nxOf(m.dst))) {
-        xm = {};
-        ['mime', 'width', 'height', 'format', 'pages', 'hdFor', 'preview', 'duration', 'mimeType'].forEach(function(k) { if (m[k] !== undefined && m[k] !== null && m[k] !== '') xm[k] = m[k]; });
+        xm = opCampos(m);
         if (!Object.keys(xm).length) xm = null;
       }
-      var xtra = (m.caption || m.once || rpX || xm) ? JSON.stringify(Object.assign({ cp: (typeof m.caption === 'string' ? m.caption.substring(0, 1000) : ''), o1: m.once ? 1 : 0 }, rpX ? { rp: rpX } : {}, xm ? { xm: xm } : {})) : null;
+      // Un adjunto del chat lleva SIEMPRE su sello, con todas sus opciones y desde cuándo lo hace este teléfono (adj_opciones.js)
+      var chat = opDeChat(m.type), cp0 = typeof m.caption === 'string' ? corta(m.caption, 1000) : '', d0 = chat ? opDesde() : 0;
+      var xtra = (chat || m.caption || m.once || rpX || xm) ? function(cp) {
+        return e2eSealText(t, JSON.stringify(Object.assign({ cp: cp, o1: m.once ? 1 : 0 }, rpX ? { rp: rpX } : {}, xm ? { xm: xm } : chat ? { xm: opCampos(m) } : {}, chat ? { ty: m.type || 'file', sz: m.size } : {}, d0 ? { d: d0 } : {})), self._outAd(t, fileId + '#x'));
+      } : null;
       return Promise.all([
         e2eSealB64(t, base64Data, self._outAd(t, fileId)),
         (m.thumb && !e2eAnyEncrypted(m.thumb)) ? e2eSealB64(t, m.thumb, self._outAd(t, fileId + '#t')) : m.thumb,
         (m.name && !e2eAnyEncrypted(m.name)) ? e2eSealText(t, m.name, self._outAd(t, fileId + '#n')) : m.name,
-        xtra ? e2eSealText(t, xtra, self._outAd(t, fileId + '#x')) : null
+        // una versión anterior (el otro o un puente) tira un sello de más de XS_ANTES letras: antes que perderlo entero, se acorta el comentario
+        xtra ? xtra(cp0).then(function(x) { return x.length >= XS_ANTES && cp0 && (m.dst || !opSabe(t.nx, t.key)) ? xtra(opRecorta(cp0, x.length)) : x; }) : null
       ]);
     }).then(function(r) {
       var em = Object.assign({}, m);
@@ -68,6 +75,7 @@ export const ackFiles = {
       if (r[3]) em.xs = r[3]; // 4A: la cabecera lleva xs y no el comentario ni «ver una vez» en claro
       if (r[3] && xm) Object.keys(xm).forEach(function(k) { delete em[k]; }); // seguridad 07-12: ni el tipo ni las medidas
       delete em.rp; // la cita solo viaja sellada (en xs)
+      _LOCALES.forEach(function(k) { delete em[k]; }); // referencias de ESTE teléfono: no viajan en la cabecera
       return [r[0], em];
     });
   },
@@ -180,8 +188,8 @@ export const ackFiles = {
       var pAw = self._sendFileNuevo(deviceId, fileId, data, meta, ['aware'], function() { if (planned) (self._wdPlan || (self._wdPlan = new Set())).add(fileId); return self._sendFileBest(deviceId, fileId, data, meta); });
       if (pAw) return pAw;
     }
-    if (planned && (!data || !wd || !wd.eligible(deviceId, data.length))) return Promise.reject(planFail('no disponible'));
-    if (!data || !wd || (meta && meta.dst) || !wd.eligible(deviceId, data.length)) {
+    if (planned && (!data || !wd || !wd.eligible(deviceId, data.length, modoAviso(fileId, meta)))) return Promise.reject(planFail('no disponible'));
+    if (!data || !wd || (meta && meta.dst) || !wd.eligible(deviceId, data.length, modoAviso(fileId, meta))) {
       // Vídeo original pensado para Wi-Fi Direct que ya no puede ir por ahí: la app lo manda como previa + HD
       if (meta && meta.wdOnly) { var e0 = new Error('Wi-Fi Direct no disponible'); e0.code = 'WD_FAILED'; return Promise.reject(e0); }
       return self._sendFileL2OrJS(deviceId, fileId, data, meta);
@@ -244,7 +252,8 @@ export const ackFiles = {
     (self._l2Tried || (self._l2Tried = new Set())).add(fileId);
     if (self._l2Tried.size > 200) self._l2Tried.delete(self._l2Tried.values().next().value);
     self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, _progExtra(meta, 'BT'));
-    var p = l2.send(deviceId, fileId, data, self._fileMeta(meta, data.length)).then(function() {
+    var fm = self._fileMeta(meta, data.length);
+    var p = nfPone(fileId, self.ble && self.ble.localNexoId, _nxOf(fm.to) || l2._nexoOf(deviceId), fm.f).then(function(nf) { if (nf) fm.nf = nf; return l2.send(deviceId, fileId, data, fm); }).then(function() {
       self._l2Pending.delete(fileId);
       self._dispatchStatus(fileId, 'delivered');
       self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100, _fxK(meta));
@@ -260,7 +269,7 @@ export const ackFiles = {
     if (!cn || !data || _isNetDevice(deviceId) || _isLanDevice(deviceId)) return null;
     var tried = self._cnTried || (self._cnTried = new Map()), sin = tried.get(fileId) || new Set();
     var l2ok = false; try { l2ok = !!l2 && !(self._l2Tried && self._l2Tried.has(fileId)) && l2.eligible(deviceId, data.length); } catch (e) {}
-    var wd = self.ble && self.ble.wifiDirect, wdok = false; try { wdok = kinds.indexOf('aware') >= 0 && !!wd && wd.eligible(deviceId, data.length); } catch (e) {}
+    var wd = self.ble && self.ble.wifiDirect, wdok = false; try { wdok = kinds.indexOf('aware') >= 0 && !!wd && wd.eligible(deviceId, data.length, 'no'); } catch (e) {}
     var c = cn.primero(deviceId, data.length, { l2: l2ok, wd: wdok, sin: sin }, kinds);
     if (!c) return null;
     sin.add(c); tried.set(fileId, sin);
@@ -567,6 +576,7 @@ export const ackFiles = {
   _sinMarca(meta) { var m = Object.assign({}, meta || {}); delete m._att; delete m._bigxResumed; return m; },
   _startFileStream(deviceId, fileId, base64Data, meta, resolve, reject) {
     var self = this;
+    if (archivoMudo(_nxOf((meta || {}).dst || (meta || {}).to) || _normId(self._resolveNexoId(deviceId)), fileId, meta)) { sinSalida().catch(reject); return; } // F-90: esperaba turno (o venía de otro camino) y se bloqueó entretanto
     // 13-12 (archivos grandes por relés, condición 3 de 10:38; G6 de grandesreles3.js): un archivo que se CORTÓ a medias (el Wi-Fi se fue y
     // quedó pendiente) y vuelve a salir por otro camino (Tor directo, otra vez el Wi-Fi…) SIGUE desde lo que el otro ya confirmó de corrido,
     // como el cambio de camino en vivo (M1b, _restartStream): mismo contenido sellado del intento cortado, su primer trozo dice desde dónde

@@ -7,8 +7,8 @@ const { pathToFileURL } = require('url');
 const SRC = path.resolve(__dirname, '../../src/vault');
 const PQ = require.resolve('@noble/post-quantum/ml-kem.js', { paths: [path.resolve(__dirname, '../sim/.deps'), path.resolve(__dirname, '../..')] });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-aviso-'));
-const stores = {}; let current = null;
-globalThis.window = { crypto: globalThis.crypto, Capacitor: { Plugins: { get NexoBLE() {
+const stores = {}, pide = []; let current = null;
+globalThis.window = { crypto: globalThis.crypto, dispatchEvent: (e) => { pide.push([current, JSON.stringify(e.detail.msg)]); return true; }, Capacitor: { Plugins: { get NexoBLE() {
   const st = stores[current];
   return { loadFromFile: async ({ filename }) => (filename in st ? { exists: true, content: st[filename] } : { exists: false }), saveToFile: async ({ filename, content }) => { st[filename] = content; return { success: true }; } };
 } } } };
@@ -69,6 +69,25 @@ const dec = (t, f, packed, id) => t.run((m) => m.ratchetDecryptText(f.nx, packed
   await gr('grupo: trae un cambio de estado', 'graaaaaaa1', 'graaaaaaa1', tx, null, { s: [{}] });
   await gr('grupo: una foto', 'graaaaaaa1', 'graaaaaaa1', JSON.stringify({ type: 'attachment', attachment: {} }), null);
   casos.push(Object.assign({}, casos[casos.length - 1], { nombre: 'uno a uno con marca de grupo por fuera', id: 'm4', packed: p4, texto: null, grupo: 'graaaaaaa1' }));
+  // SEG-PQ1: una cadena que mezcla un secreto ML-KEM (cabecera con época). Se deja la época a punto y se guarda el estado de B ANTES de leerla
+  await dec(B, A, p4, 'm4'); await dec(A, B, await enc(B, A, 'sí', 'r1'), 'r1');
+  let nq = 0; const lleva = async () => { let v = 0; while (pide.length) { const [q, t] = pide.shift(); if (/"s":3/.test(t)) continue; const [x, y] = q === 'A' ? [A, B] : [B, A], id = 'q' + (++nq); await dec(y, x, await enc(x, y, t, id), id); v++; } return v; };
+  await lleva(); const real = Date.now; Date.now = () => real() + 86400001;
+  const tarde = await enc(A, B, 'de la cadena de antes', 't0'); await enc(A, B, 'x', 't1');
+  await dec(B, A, await enc(A, B, 'y', 't2'), 't2'); await lleva(); // oferta de A y respuesta de B: A ya mezcló y su aviso (s:3) no llega
+  const lleno = estado(), h1 = await enc(A, B, 'primero con época', 'e1'), h2 = await enc(A, B, 'segundo con época', 'e2'), h3 = await enc(A, B, JSON.stringify({ type: 'nexo_act', act: 'pqr', s: 3 }), 'e3');
+  if (h1.split(':')[1].split('.').length !== 4 || !/"S":/.test(lleno)) throw new Error('la época no quedó a punto');
+  const sin = JSON.parse(lleno); sin.sessions[A.nx].forEach((s) => { if (s.q) delete s.q.S; });
+  caso('época: primer mensaje de la cadena que mezcla ML-KEM', lleno, 'e1', h1, 'primero con época');
+  caso('época: el segundo, sin haber abierto el primero', lleno, 'e2', h2, 'segundo con época');
+  caso('época: sin el secreto en el estado', JSON.stringify(sin), 'e1', h1, null);
+  caso('época: otra época en la cabecera', lleno, 'e1', h1.replace(/\.(\d+):/, (x, n) => '.' + (Number(n) + 1) + ':'), null);
+  caso('época: la cabecera sin ella', lleno, 'e1', h1.replace(/\.\d+:/, ':'), null);
+  caso('época: lo oculto de la renovación no se enseña', lleno, 'e3', h3, null);
+  caso('época: uno atrasado de la cadena de antes', lleno, 't0', tarde, 'de la cadena de antes');
+  await dec(B, A, h2, 'e2'); const tras = estado();
+  caso('época: ya mezclada, el saltado con su clave', tras, 'e1', h1, 'primero con época');
+  caso('época: ya mezclada, repetido', tras, 'e2', h2, null);
   fs.writeFileSync(path.join(__dirname, 'aviso_descifra.json'), JSON.stringify({ de: A.nx, para: B.nx, clave: A.ik, otra: B.ik, grupos, casos }, null, 1) + '\n');
   fs.rmSync(tmp, { recursive: true, force: true });
   say('aviso_descifra.json: ' + casos.length + ' casos'); process.exit(0);

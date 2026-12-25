@@ -38,6 +38,8 @@ class GwServe(
         const val KIND_MSG = 1059
         const val KIND_BLOB = 1064
         const val KIND_AUTH = 22242
+        const val INSISTE_MS = 4_100L // algo más que OutboxBle.CHALLENGE_RETRY_MS
+        const val PREGUNTA_MS = 60_000L // GW_REPITE_MS de la app
         const val SRV_MAX_SESSIONS = 4
         const val SRV_IDLE_MS = 10 * 60_000L
         const val SRV_EV_PER_MIN = 40
@@ -134,9 +136,47 @@ class GwServe(
     private val txq = HashMap<String, ArrayDeque<String>>()
     private val txBusy = HashSet<String>()
     private val txLock = Any()
+    // F-124: a quien no es contacto (o pregunta sin decir quién es, pa:1) no se le dice quién soy: un nombre al azar por enlace, que dura lo
+    // que el enlace (linkClosed) aunque a mitad pregunte de otra manera
+    /** (enlace, quién dice ser) → ¿es de un contacto? Lo pone OutboxBle, que lleva los enlaces. */
+    @Volatile var contacto: (String, String) -> Boolean = { _, _ -> true }
+    /** SEG-S: (enlace, quién dice ser) → ¿le falta demostrar que es ese contacto? (y se le pide). Lo pone OutboxBle. */
+    @Volatile var espera: (String, String) -> Boolean = { _, _ -> false }
+    private val porSaber = LinkedHashMap<String, ArrayList<Pair<String, Long>>>() // enlace → lo que preguntó mientras no lo demuestra
+    private fun guardaPregunta(mac: String, json: String, t: Long) {
+        if (mac !in porSaber) insiste(mac)
+        val l = porSaber.getOrPut(mac) { ArrayList() }; l.removeAll { it.first == json || t - it.second > PREGUNTA_MS }; l.add(json to t)
+        if (l.size > 4) l.removeAt(0)
+        if (porSaber.size > 50) porSaber.remove(porSaber.keys.first())
+    }
+    /** El reto o su respuesta se pueden perder: se le vuelve a pedir mientras espere. Sin el cerrojo de aquí al pedirlo (el de OutboxBle va antes). */
+    private fun insiste(mac: String) = async {
+        val fin = now() + PREGUNTA_MS
+        while (now() < fin) {
+            try { sleep(INSISTE_MS) } catch (e: InterruptedException) { break }
+            val from = synchronized(this) { porSaber[mac]?.lastOrNull()?.first }?.let { JSONObject(it).optString("from").trim().lowercase() } ?: break
+            try { if (!espera(mac, from)) break } catch (e: Throwable) { break }
+        }
+    }
+    /** Demostró quién es: se le contesta lo que preguntó. */
+    @Synchronized fun probado(mac: String) { val t = now(); porSaber.remove(mac)?.forEach { (j, at) -> if (t - at <= PREGUNTA_MS) handle(mac, j) } }
+    private val paso = LinkedHashMap<String, String>()
+    private val azar = java.security.SecureRandom()
+    private fun dePaso(mac: String, from: String, pa: Boolean) {
+        if (!pa && contacto(mac, from)) return
+        val usados = sess.values.map { it.mac }.toSet()
+        synchronized(paso) {
+            if (mac in paso) return
+            if (paso.size > 100) paso.keys.firstOrNull { it !in usados }?.let { paso.remove(it) }
+            paso[mac] = "nx" + (1..8).map { "0123456789abcdefghijklmnopqrstuvwxyz"[azar.nextInt(36)] }.joinToString("")
+        }
+    }
+    /** La sesión de quien habla por ese enlace: quién dice ser puede cambiar a mitad; el enlace y la sesión, no. */
+    private fun clave(mac: String, from: String, sid: String): String = "$from|$sid".let { k -> if (k in sess) k else sess.entries.firstOrNull { it.value.mac == mac && it.value.sid == sid }?.key ?: k }
     /** Encola un frame para el enlace. false = la fila de ese enlace está llena (contrapresión: quien llama decide, nada se tira en silencio). */
     private fun tx(mac: String, o: JSONObject): Boolean {
-        o.put("v", 1); o.put("type", "ig"); o.put("from", me())
+        val yo = synchronized(paso) { paso[mac] }
+        o.put("v", 1); o.put("type", "ig"); o.put("from", yo ?: me()); if (yo != null) o.put("pa", 1)
         val str = o.toString()
         synchronized(txLock) {
             val q = txq.getOrPut(mac) { ArrayDeque() }
@@ -186,11 +226,14 @@ class GwServe(
         tick(t)
         // ownedOnly (la app volvió a la vista): solo lo de las sesiones que abrió el nativo; lo nuevo ya lo atiende la app
         if (ownedOnly && o.optString("op") !in setOf("f", "c")) return false
+        if (o.optString("op") in setOf("q", "o", "w") && o.optInt("pa", 0) != 1 && synchronized(paso) { mac !in paso } && espera(mac, from)) { if (json.length < 6000) guardaPregunta(mac, json, t); return true }
+        if (o.optString("op") == "c") porSaber[mac]?.removeAll { (j, _) -> JSONObject(j).let { it.optString("op") == "o" && it.optString("s") == o.optString("s") } } // la cerró antes de abrirse
+        if (o.optString("op") in setOf("q", "o")) dePaso(mac, from, o.optInt("pa", 0) == 1) // F-124
         when (o.optString("op")) {
             "q" -> { ask(mac, from); return true }
             "o" -> { open(mac, from, o); return true }
-            "f" -> { val s = sess["$from|${o.optString("s")}"] ?: return false; up(s, mac, o.optString("d"), t); return true }
-            "c" -> { val k = "$from|${o.optString("s")}"; val s = sess[k] ?: return false; if (s.mac == mac) close(k, "el otro la cerró", true); return true }
+            "f" -> { val s = sess[clave(mac, from, o.optString("s"))] ?: return false; up(s, mac, o.optString("d"), t); return true }
+            "c" -> { val k = clave(mac, from, o.optString("s")); val s = sess[k] ?: return false; if (s.mac == mac) close(k, "el otro la cerró", true); return true }
             "w" -> { wakeTok(mac, from, o.optString("t"), t); return true }
         }
         return false
@@ -363,7 +406,12 @@ class GwServe(
     }
 
     /** El enlace se cerró: sus sesiones también. */
-    @Synchronized fun linkClosed(mac: String) { sess.entries.filter { it.value.mac == mac }.map { it.key }.forEach { close(it, "se fue el enlace", true) } }
+    @Synchronized fun linkClosed(mac: String) {
+        sess.entries.filter { it.value.mac == mac }.map { it.key }.forEach { close(it, "se fue el enlace", true) }
+        porSaber.remove(mac)
+        held.values.removeAll { it.first == mac } // F-124: lo que esperaba era de ese enlace, y su nombre también
+        synchronized(paso) { paso.remove(mac) }
+    }
 
     @Synchronized fun sessions(): Int = sess.size
 }

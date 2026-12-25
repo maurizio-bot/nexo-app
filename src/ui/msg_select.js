@@ -16,6 +16,7 @@ import { _showInfoToast } from './ui_bits.js';
 import { _openForwardSheet, _copyText, _msgActions, _deleteForMe, _reactTo, REACTION_SET, _MM_ICONS } from './chat_actions.js';
 import { canStar, toggleStar } from './chat_star.js';
 import { haptic } from './haptics.js';
+import { capturaLarga, capturaPuede } from './captura_larga.js'; // D-18
 
 var MAX_SEL = 50;                 // como mucho, mensajes en una selección
 var LONG_TAP_MS = 800;            // tras marcar con una pulsación larga, el «click» que la sigue no vuelve a desmarcar
@@ -242,7 +243,28 @@ function _multi(box, s, list) {
     var allOn = list.every(function(m) { return !!m.starred; });
     box.appendChild(_btn(allOn ? t('chat_unstar', '⭐  Quitar destacado') : t('chat_star', '⭐  Destacar'), 'mm-star', function() { _star(!allOn); }, false, 'nexo-select-star'));
   }
+  if (capturaPuede()) box.appendChild(_btn(t('capl_title', 'Captura larga'), 'mm-capl', _capta, false, 'nexo-select-capl')); // D-18
   box.appendChild(_btn(t('chat_delete_me', '🗑  Eliminar para mí'), 'mm-del-me', _delete, true, 'nexo-select-delete'));
+}
+
+// D-18: del primero al último de los marcados, con todo lo que hay entre ellos, en una sola imagen
+function _capta() {
+  var s = _sel;
+  if (!s) return;
+  var ids = s.ids.slice(), n = document.getElementById('chat-contact-name');
+  endSelect();
+  capturaLarga(ids, (n && n.value) || '');
+}
+// Desde «Información»: abre la selección con el último mensaje marcado y dice cómo elegir el tramo
+export function startCaptura(cid) {
+  var b = _bubbles().filter(function(x) { return !x.classList.contains('progress-placeholder') && x.offsetParent; }).pop();
+  if (!b) { _showInfoToast(t('capl_empty', 'Aún no hay mensajes en este chat')); return; }
+  startSelect(cid, b.dataset.msgId);
+  if (!_bar) return;
+  // dentro de la barra, bajo la cuenta: no tapa ni el nombre del chat ni los mensajes, y sigue ahí mientras se elige
+  var av = document.createElement('div'); av.className = 'nx-sel-hint'; av.setAttribute('role', 'status');
+  av.textContent = t('capl_hint', 'Marca el primer y el último mensaje. Sale todo lo que hay entre los dos.');
+  _bar.insertBefore(av, _bar.querySelector('.nx-sel-acts'));
 }
 
 function _dropStrip() {

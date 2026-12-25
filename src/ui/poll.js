@@ -5,6 +5,7 @@
  *   todo el grupo). Cada teléfono guarda los votos (gana el más nuevo de cada persona) y pinta barras y cuántos.
  * - En un grupo cada copia del mensaje tiene su id (gm…_xxxxxxxx): el voto usa el id común (gm…) para que cuente en todas.
  */
+import { corta } from './corta.js'; // F-167
 import { t } from './i18n.js';
 import { _closeAttachMenu, _showInfoToast } from './ui_bits.js';
 import { _normId, _myNexoId, _getCurrentContactId } from './chat_format.js';
@@ -26,8 +27,8 @@ export function pollWireId(id) { var m = GM_RE.exec(String(id || '')); return m 
 
 // Pregunta y opciones saneadas (vienen del otro teléfono)
 export function pollClean(meta) {
-  var q = String((meta && meta.q) || '').slice(0, MAX_Q).trim();
-  var opts = Array.isArray(meta && meta.opts) ? meta.opts.map(function(x) { return String(x || '').slice(0, MAX_O).trim(); }).filter(Boolean).slice(0, MAX_OPTS) : [];
+  var q = corta((meta && meta.q) || '', MAX_Q).trim();
+  var opts = Array.isArray(meta && meta.opts) ? meta.opts.map(function(x) { return corta(x || '', MAX_O).trim(); }).filter(Boolean).slice(0, MAX_OPTS) : [];
   if (!q || opts.length < 2) return null;
   return { q: q, opts: opts, multi: !!(meta && meta.multi) };
 }
@@ -118,7 +119,7 @@ export function openPollSheet() {
   var ov = document.createElement('div'); ov.id = 'poll-sheet';
   ov.style.cssText = 'position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,0.6);display:flex;align-items:flex-end;justify-content:center;';
   var box = document.createElement('div');
-  box.style.cssText = 'background:var(--nx-surface,#14141c);width:100%;max-width:460px;max-height:90vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;';
+  box.style.cssText = 'background:var(--nx-sheet,#14141c);width:100%;max-width:460px;max-height:90vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;';
   var inSt = 'width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid var(--nx-line,#2a2a3a);background:#0f0f16;color:#fff;font-size:15px;';
   box.innerHTML = '<b style="font-size:16px;color:#fff;">📊 ' + _esc(t('poll_title', 'Nueva encuesta')) + '</b>'
     + '<input id="poll-q" maxlength="' + MAX_Q + '" placeholder="' + _esc(t('poll_q_ph', 'Pregunta')) + '" style="' + inSt + '">'

@@ -83,7 +83,7 @@ class NexoBlePlugin : Plugin() {
         // la app) para FIRMAR la confirmación (✓✓) que se manda con la app cerrada. Es estática: la pone la app
         // (setAckKeys) y vive en el proceso (sobrevive con la app cerrada, como la config de internet). 3192: también se guarda
         // cifrada en el teléfono (NetBgHome.saveAck) para la escucha de internet sin la app.
-        internal val ackKeys = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+        internal val ackKeys = SobreOculto.claves
         // Diag. 3232 (Vivo ↔ S24, agregar de cerca 29,5 s): claves de los agregados DE CERCA en curso (solicitud mía o suya sin contestar).
         // SOLO firman y comprueban la prueba de vida del enlace (linkSign): no hacen contacto a nadie (ni ✓✓, ni recibir con la app
         // cerrada, ni «ya hay claves»). Solo en memoria: duran lo que dura el agregado. La pone la app (setAddKeys).
@@ -324,9 +324,9 @@ class NexoBlePlugin : Plugin() {
     internal fun notifyMessage(ctx: Context, info: BgInbox.Info) {
         val who = netBgShared?.nameOf(info.from)
         val gname = groupName(info.group); conSuTexto(ctx, info) // D-8b
-        if (mutedNotice(info, gname != null)) return // 3219: chat o grupo silenciado: sin aviso (las llamadas no pasan por aquí)
-        if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else "$who: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from) } // D-8b
-        else AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete) { MsgNotifier.get(ctx).message(info.from, who ?: "Nexbeat", info.msgId, it, true, info.from) } // D-8
+        if (mutedNotice(info, gname != null)) return AvisoLector.mencion(ctx, info.from, info.msgId, info.group) { info.paquete } // 3219: silenciado: sin aviso, salvo una mención (D-1)
+        if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else "$who: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from, info.dudoso) } // D-8b
+        else AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete) { MsgNotifier.get(ctx).message(SobreOculto.chat(info, who != null), who ?: "Nexbeat", info.msgId, it, true, info.from, info.dudoso) } // D-8
     }
 
     // 3012 (regla del dueño 11-11): un teléfono con «Agregar» abierto pregunta «quién eres» (kx con rq:1) a los NEXO cercanos
@@ -349,7 +349,7 @@ class NexoBlePlugin : Plugin() {
         CrashLog.install(appCtx) // 3120: guardar las primeras líneas de un fallo al caer (diagnóstico)
         try { ConciertoNative.init(appCtx!!); ConciertoNative.visible(true) } catch (e: Throwable) {}
         live = this
-        tcSweepOnLoad() // P3·F3 (c2): barrer la caché propia de recodificación (restos de un cierre a medias)
+        tcSweepOnLoad(); capturaBarre() // P3·F3 (c2): barrer la caché propia de recodificación (restos de un cierre a medias)
         ScanRunner.attach(appCtx!!); ScanRunner.listen(scanSinkKey(), scanSink()) // M1c paso B: los resultados del único escáner, también con la app oculta
         // 3335 (diag. S23 24-11 22:10 y 23:04, 3 veces: llamada sin sonido 5–10 s al arrancar, «audio suspended»): el WebView pide un toque
         // del usuario DENTRO de la página para dejar sonar el audio; contestando desde el aviso (o con la app recién reiniciada) no lo hay
@@ -409,7 +409,7 @@ class NexoBlePlugin : Plugin() {
         try { netBgShared?.stop() } catch (e: Exception) { }
         try { frozenDeliver() } catch (e: Throwable) { }
         wifiLockHold(false) // la app vuelve al primer plano: suelta la Wi-Fi (la app vuelve a encargarse)
-        checkNotificationIntent()
+        checkNotificationIntent(); CallFront.alVolver(activity)
         remLog("INFO", "LIFECYCLE", "handleOnResume")
         energyLog("Al volver")
         val ctx = activity.applicationContext
@@ -504,12 +504,12 @@ class NexoBlePlugin : Plugin() {
             closedMode = true
             // paso 5: con la app cerrada esta instancia SIGUE llevando la máquina del enlace (la misma del proceso): los deseos de la
             // app caducan solos (T_WANT_TTL) y la bandeja nativa sigue sumando los suyos
-            orphan = this
+            orphan = this; NetBgHome.alCerrar(appCtx!!) // F-125
             if (bluetoothGattServer != null) GattServerHost.attach(gattServerCallback, "app cerrada") // 3263: sigue atendiendo esta instancia (mismo servidor, mismos enlaces)
             remLog("INFO", "LIFECYCLE", "handleOnDestroy - " + (if (bluetoothGattServer != null) "el Bluetooth" else "") + (if (lanHub != null) (if (bluetoothGattServer != null) " y " else "") + "el Wi-Fi local" else "") + " sigue recibiendo con la app cerrada")
             return
         }
-        remLog("INFO", "LIFECYCLE", "handleOnDestroy - limpiando DUAL GATT")
+        remLog("INFO", "LIFECYCLE", "handleOnDestroy - limpiando DUAL GATT"); appCtx?.let { NetBgHome.alCerrar(it) }
         cleanupAllConnections()
         try { unregisterServerReceivers() } catch (e: Exception) { }
         try { unregisterBluetoothStateReceiver() } catch (e: Exception) { }
@@ -723,7 +723,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun netOutboxList(call: PluginCall) = netOutboxListImpl(call)
     @PluginMethod fun setAckKeys(call: PluginCall) = setAckKeysImpl(call)
     @PluginMethod fun setAddKeys(call: PluginCall) = setAddKeysImpl(call) // diag. 3232: agregados de cerca en curso (solo prueba de vida)
-    @PluginMethod fun setMutedChats(call: PluginCall) = setMutedChatsImpl(call) // 3219: chats silenciados (MutedChats)
+    @PluginMethod fun setProgramados(call: PluginCall) = setProgramadosImpl(call); @PluginMethod fun setMutedChats(call: PluginCall) = setMutedChatsImpl(call); @PluginMethod fun evidCaja(call: PluginCall) = evidCajaImpl(call); @PluginMethod fun evidFirma(call: PluginCall) = evidFirmaImpl(call) // F-91; 3219: chats silenciados (MutedChats)
 
     @PluginMethod fun notifyCall(call: PluginCall) = notifyCallImpl(call)
 
@@ -734,8 +734,9 @@ class NexoBlePlugin : Plugin() {
 
     // Acabó la llamada (o no había ninguna): la app vuelve a quedar detrás de la pantalla de bloqueo (sin desbloquear no
     // se ven los chats)
-    @PluginMethod
-    fun callScreenDone(call: PluginCall) { showOverLock(false); call.resolve() }
+    @PluginMethod fun callScreenDone(call: PluginCall) { CallFront.fin(context); call.resolve() }
+    @PluginMethod fun callUnlock(call: PluginCall) = CallFront.desbloquea(activity) { ok -> call.resolve(JSObject().put("ok", ok)) } // F-132
+    @PluginMethod fun callScreenShown(call: PluginCall) = call.resolve(JSObject().put("ring", CallFront.vista(context, call.getBoolean("on", false) == true))) // F-132
 
     @PluginMethod fun getCallRingtone(call: PluginCall) = getCallRingtoneImpl(call)
 
@@ -771,13 +772,12 @@ class NexoBlePlugin : Plugin() {
     @Volatile internal var activeChatNx: String = ""
 
     @PluginMethod fun setActiveChat(call: PluginCall) = setActiveChatImpl(call)
-
     @PluginMethod fun clearChatNotification(call: PluginCall) = clearChatNotificationImpl(call)
     @PluginMethod fun dropMsgNotification(call: PluginCall) = dropMsgNotificationImpl(call)
 
     @PluginMethod fun syncUnread(call: PluginCall) = syncUnreadImpl(call)
-
     @PluginMethod fun setSecureScreen(call: PluginCall) = setSecureScreenImpl(call)
+    @PluginMethod fun setPrivateKeyboard(call: PluginCall) { TecladoPrivado.on = call.getBoolean("on") ?: false; call.resolve(JSObject().put("on", TecladoPrivado.on)) } // D-3
 
     @PluginMethod fun listFiles(call: PluginCall) = listFilesImpl(call)
 
@@ -835,7 +835,7 @@ class NexoBlePlugin : Plugin() {
     internal var torHub: LanHub? = null
     @Volatile internal var torOnion = ""
     @Volatile internal var torStarting = false
-    internal val torExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile internal var torArranque = -1 // TorKeep.paradas al pedir el arranque en curso
     internal val torSendExec = java.util.concurrent.Executors.newSingleThreadExecutor()
     internal val TOR_PORT = 9878
     internal val TOR_KEY_FILE = "nexo_tor_key.json"
@@ -945,7 +945,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun getExitReasons(call: PluginCall) = getExitReasonsImpl(call)
     @PluginMethod fun setAppLang(call: PluginCall) = setAppLangImpl(call)
     @PluginMethod fun shareText(call: PluginCall) = shareTextImpl(call) // 3129: invitación por WhatsApp/TikTok/menú (PluginShare.kt)
-
+    @PluginMethod fun shareImage(call: PluginCall) = shareImageImpl(call) // D-18: captura larga (PluginShare.kt)
     @PluginMethod fun openUrl(call: PluginCall) = openUrlImpl(call) // 3161: enlace del chat abierto fuera de NEXO (PluginShare.kt)
     @PluginMethod fun linkPreview(call: PluginCall) = linkPreviewImpl(call) // COLA 31: vista previa real por Tor (PluginLinkPreview.kt)
 
@@ -974,7 +974,7 @@ class NexoBlePlugin : Plugin() {
     @PermissionCallback fun wifiDirectPermCallback(call: PluginCall) = wifiDirectPermCallbackImpl(call)
 
     @PluginMethod fun wifiDirectHost(call: PluginCall) = wifiDirectHostImpl(call)
-
+    @PluginMethod fun wifiDirectPrepare(call: PluginCall) = wifiDirectPrepareImpl(call)   // F-30
     @PluginMethod fun wifiDirectSend(call: PluginCall) = wifiDirectSendImpl(call)
     // 3287: quien iba a mandar se rindió: se baja ya el grupo que lo esperaba (hasta 90 s)
     @PluginMethod fun wifiDirectCancel(call: PluginCall) = wifiDirectCancelImpl(call)

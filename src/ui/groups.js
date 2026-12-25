@@ -15,13 +15,16 @@
  * el miembro lo LEE o pasan 6 h: su nativo puede dar ✓✓ con la app cerrada sin poder descifrarlo (atasco del cifrado) y el
  * desatasco (resync.js) la reenvía desde ahí. Sin copia, ese mensaje de grupo se perdía para él.
  */
+import { corta } from './corta.js'; // F-167
 import { vaultDeleteMessage, vaultPatchMessage } from '../vault/vault_manager.js';
 import { _failStatus, _isBLEContact } from './ble_helpers.js';
+import { vaultContactosLeidos } from '../vault/vault_contacts.js'; import { retGuarda } from './rx_retenidos.js';
 import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
-import { t } from './i18n.js';
+import { t } from './i18n.js'; import { myDisplayName } from './display_name.js'; // D-1
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
 import { groupClavesMethods } from './group_claves.js'; // F-84: claves de los miembros que no son contactos
+import { groupTarjetasMethods } from './group_tarjetas.js';
 import { groupAdminMethods } from './group_admin.js'; // 22-11 (COLA 4b): estado firmado del grupo, permisos y administración
 
 var STORE_FILE = 'nexo_groups.json';
@@ -35,7 +38,7 @@ function _lateIds() { try { var a = JSON.parse(localStorage.getItem(LATE_KEY) ||
 function _lateSet(a) { try { if (a.length) localStorage.setItem(LATE_KEY, JSON.stringify(a.slice(-LATE_MAX))); else localStorage.removeItem(LATE_KEY); } catch (e) {} }
 // F-84: lo de quien NO es contacto espera con su autor, su id y la clave que lo abrió: otro que diga ser él, con el mismo id, no ocupa su sitio
 export function claveEspera(de, id, key) { return rxClave(de, id) + '|' + String(key || '').replace(/[^0-9A-Za-z]/g, '').slice(-24); }
-function _lateFile(id) {
+export function _lateFile(id) {
   var p = /^([^|]*\|.*)\|([0-9A-Za-z]{0,24})$/.exec(String(id)), x = p ? p[1] : String(id);
   return 'nexo_grpw_' + (p ? p[2] + '_' : '') + x.replace(/[^0-9A-Za-z_.-]/g, '').substring(0, 100) + '.json';
 }
@@ -48,6 +51,7 @@ var KEEP_MAX_CHARS = 16 * 1024;   // 3071: solo sobres pequeños: textos y punte
                                   // su tamaño una vez por miembro: esa copia se sigue borrando con el ✓✓, groups.js de la batería)
 var SWEEP_EVERY_MS = 10 * 60000;
 
+function _esAccion(c) { try { var p = JSON.parse(c); return !!p && (p.type === 'nexo_act' || p.type === 'nexo_diag'); } catch (e) { return false; } }
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 // 07-12 (pérdida de datos): la lista guardada → { groups, st } | null (no hay). LANZA si no se pudo leer (y entonces no se escribe
@@ -183,12 +187,20 @@ export class Groups {
       // F-84: con la clave que lo abrió, como lo que llega en vivo: otra que la suya queda retenida
       var v = ya || !e.k || typeof ack._checkSender !== 'function' ? 'ok' : ack._checkSender(nx, { senderKey: e.k, proto: 2 });
       if (v === 'drop') { this._lateQuita(id); return; }
-      if (v === 'hold') ack._hold(nx, va, mid, { t: 'c', a: [e.s, e.t, e.m || {}, e.d || null], sk: e.k }); else if (!ya) va();
+      if (v === 'hold') { // F-84c: ya en disco con lo retenido, deja de esperar aquí (se repetía en cada arranque)
+        var rec = { t: 'c', a: [e.s, e.t, e.m || {}, e.d || null], sk: e.k };
+        ack._hold(nx, va, mid, rec); retGuarda(ack.ble, nx, mid, rec).then(function(ok) { if (ok) self._lateQuita(id); }, function() {});
+        return;
+      }
+      if (!ya) va();
       this._lateFin(id, de, mid);
       return;
     }
+    // F-84c: sin la libreta leída no se sabe si es contacto: ni se atiende ni se borra (si no se pudo leer, queda para el próximo arranque)
+    var lib = vaultContactosLeidos();
+    if (lib < 1) { if (!lib) setTimeout(function() { self._lateAtiende(id, e, ya); }, 300); return; }
     // F-84: de quien no es contacto, solo si es un miembro y con SU clave; si no, a Solicitudes y no se queda aquí (volvería en cada arranque)
-    Promise.resolve(ya ? (typeof this.admite === 'function' && this.admite(nx, e.t, e.k, false)) : ack._deNoContacto(nx, e.t, null, e.k, (e.m && e.m.f) || '', mid, va))
+    Promise.resolve(ya ? (typeof this.admite === 'function' && this.admite(nx, e.t, e.k, false)) : ack._deNoContacto(nx, e.t, null, e.k, (e.m && e.m.f) || '', mid, va, e.m && e.m.nf))
       .then(function(si) { if (si === true) self._lateFin(id, de, mid); else self._lateQuita(id); });
   }
   _loadFail(e) {
@@ -215,6 +227,11 @@ export class Groups {
     if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: STORE_FILE, content: JSON.stringify({ groups: this.list, st: this.st, mk: this.mk }) }).catch(function() {});
   }
   _me() { return _nid(this.ble && this.ble.localNexoId); }
+  // F-ROTID2: mi ID aún sin leer (recién abierta): promesa que acaba al tenerlo; null = ya está
+  _esperaYo() {
+    var bi = this.ble, ack = bi && bi.ackSystem;
+    return !this._me() && bi && bi._nexoIdP && ack && typeof ack._whenMyNx === 'function' ? ack._whenMyNx() : null;
+  }
   // L6 F16 (16-12): «llegó a N de M» de un mensaje propio de grupo, leído de `st` (la regla de la palomita de la burbuja no cambia).
   // M = miembros actuales (sin mí) con estado; el que salió del grupo queda fuera. Sin `st` (reinicio o podado) → null.
   memberStatus(msgId) {
@@ -282,8 +299,9 @@ export class Groups {
     return true;
   }
   rejectInvite(id) {
-    var g = this.get(id);
+    var g = this.get(id), sg = this, yo = this._esperaYo();
     if (!g || !g.inv) return false;
+    if (yo) { yo.then(function(n) { if (n) sg.rejectInvite(id); }); return true; } // F-ROTID2: hasta poder avisar, sigue siendo una invitación
     g.inv = 0; delete g.invBy; delete g.invAt;
     console.log('[GROUP] Invitación a ' + g.id + ' rechazada: salgo del grupo');
     var r = this.leave(id, t('grp_reject_msg', '🚫 No aceptó la invitación'), true);
@@ -298,7 +316,7 @@ export class Groups {
     if (m.length < 2) throw new Error(t('grp_pick_one', 'Elige al menos un contacto'));
     if (m.length > MAX_MEMBERS) throw new Error(t('grp_max_a', 'Máximo ') + MAX_MEMBERS + t('grp_max_people', ' personas'));
     var id = 'gr' + _rnd(8);
-    var g = { id: id, name: String(name || '').trim().substring(0, 60) || t('grp_default_name', 'Grupo'), members: m, createdBy: me, createdAt: Date.now(), lastMessageAt: Date.now(), unreadCount: 0 };
+    var g = { id: id, name: corta(String(name || '').trim(), 60) || t('grp_default_name', 'Grupo'), members: m, createdBy: me, createdAt: Date.now(), lastMessageAt: Date.now(), unreadCount: 0 };
     this.list[id] = g;
     this._save();
     _emit('nexo:groups', { id: id });
@@ -310,6 +328,7 @@ export class Groups {
   leave(id, notice, rj) {
     var g = this.get(id);
     if (!g) return;
+    var yo = this._esperaYo(), sg = this; if (yo) return yo.then(function(n) { return n ? sg.leave(id, notice, rj) : undefined; });
     var me = this._me();
     // 22-11 (COLA 4b): expulsado → solo se quita de la lista (ya no es miembro); con estado firmado, la salida va firmada
     if (g.kicked) { g.left = true; this._save(); _emit('nexo:groups', { id: id }); return; }
@@ -331,17 +350,24 @@ export class Groups {
   sendText(gid, wire, msgId, seq, onlyTo, cards, extra) {
     var self = this, g = self.get(gid), bi = self.ble, me = self._me();
     if (!g || !bi || typeof bi.sendChatMessage !== 'function') return null;
-    if (!extra && typeof self.canWrite === 'function' && g.s && !self.canWrite(gid)) { console.warn('[GROUP] No sale el mensaje a ' + gid + ': sin permiso para escribir'); return null; }
+    var yo = self._esperaYo(); // sin saber quién soy no se puede mirar el permiso: se mira al tenerlo
+    if (!yo && !extra && typeof self.canWrite === 'function' && g.s && !self.canWrite(gid)) { console.warn('[GROUP] No sale el mensaje a ' + gid + ': sin permiso para escribir'); return null; }
     msgId = msgId || ('gm' + Date.now() + _rnd(6));
     // SEG-F: la firma del texto (asíncrona); los siguientes de ese grupo esperan su turno y salen en orden
     // (nombre, miembros y destinatarios quedan fijados aquí: al salir del grupo la lista cambia enseguida y el aviso se descartaba)
     var foto = { n: g.name, m: g.members.slice(), to: (onlyTo || g.members).slice() };
     var cola = self._firmando = self._firmando || {}, firma = !extra && grpFirmable(wire);
     self._abreEstado(g, msgId, foto.to.filter(function(x) { return x !== me; }));
-    if (!firma && !cola[gid]) { self._sendNow(gid, wire, msgId, seq, foto, cards, extra); return msgId; }
+    if (!yo && !firma && !cola[gid]) { self._sendNow(gid, wire, msgId, seq, foto, cards, extra); return msgId; }
     // si la firma tarda, la copia de cada miembro se guarda ya (sin ella): si Android cierra la app en ese rato, se reenvía igual
     var tarda = setTimeout(function() { self._guardaCopias(g, wire, msgId, foto, cards, extra); }, 150);
-    var p = (cola[gid] || Promise.resolve()).then(function() { return firma ? grpFirmar(gid, msgId, me, Date.now(), wire) : null; }).then(function(f) { clearTimeout(tarda); self._sendNow(gid, wire, msgId, seq, foto, cards, extra, f); })
+    var p = (cola[gid] || Promise.resolve()).then(function() { return yo; }).then(function() {
+      me = self._me(); if (!me) throw new Error('sin el ID propio');
+      if (!yo) return;
+      if (self.st[msgId]) delete self.st[msgId].m[me]; // abierto sin saber cuál era yo
+      vaultDeleteMessage(me, msgId + '_' + me.substring(2)).catch(function() {}); // ni una copia para mí
+      if (!extra && g.s && typeof self.canWrite === 'function' && !self.canWrite(gid)) { clearTimeout(tarda); self.olvidaEnvio(msgId); foto.to.forEach(function(nx) { self._onMemberStatus(msgId + '_' + nx.substring(2), 'failed'); }); throw new Error('sin permiso para escribir'); }
+    }).then(function() { return firma ? grpFirmar(gid, msgId, me, Date.now(), wire) : null; }).then(function(f) { clearTimeout(tarda); if ((self.st[msgId] || {}).fuera) return; self._sendNow(gid, wire, msgId, seq, foto, cards, extra, f); })
       .catch(function(e) { clearTimeout(tarda); console.warn('[GROUP] ' + msgId + ': ' + (e && e.message)); }).then(function() { if (cola[gid] === p) delete cola[gid]; });
     cola[gid] = p;
     return msgId;
@@ -368,6 +394,7 @@ export class Groups {
     if (extra) Object.keys(extra).forEach(function(k) { if (extra[k] !== undefined) envO[k] = extra[k]; });
     // Auditoría 23-11 (G-L1): la pregunta «mándame tu estado» (q) no lleva el nombre ni la lista de miembros (no le hacen falta a
     // quien contesta y no se filtran si la pregunta va a quien no debía)
+    var yo = envO.q ? '' : myDisplayName(); if (yo) envO.u = yo; // D-1: cómo me llamo: con ese nombre me mencionan los demás, no con el que me tenga puesto cada uno
     if (envO.q) { delete envO.n; envO.m = []; delete envO.k; }
     return envO;
   }
@@ -418,6 +445,7 @@ export class Groups {
   olvidaEnvio(msgId) {
     var self = this, st = self.st[msgId], n = 0;
     if (!st || !st.m) return 0;
+    if (self._firmando && self._firmando[st.g]) st.fuera = 1; // aún esperando su turno (firma o mi ID): que no salga después
     Object.keys(st.m).forEach(function(nx) {
       if ((STATUS_RANK[st.m[nx]] || 0) >= STATUS_RANK.sent) return;
       var wid = msgId + '_' + nx.substring(2); n++;
@@ -432,6 +460,8 @@ export class Groups {
     var mm = /^(gm[0-9a-z]+)_([0-9a-z]{8})$/.exec(String(wid || ''));
     if (!mm || !this.st[mm[1]] || !(status in STATUS_RANK)) return;
     var per = this.st[mm[1]].m, gid = this.st[mm[1]].g, nx = 'nx' + mm[2];
+    var yo = this._me();
+    if (yo && yo in per) { delete per[yo]; vaultDeleteMessage(yo, mm[1] + '_' + yo.substring(2)).catch(function() {}); } // F-ROTID2: escrito sin saber mi ID y la app se cerró antes de saberlo
     if (!(nx in per)) return;
     if (STATUS_RANK[status] >= STATUS_RANK.delivered && this.st[mm[1]].kid) { try { this._sobreKeyOk(this.list[gid], nx, this.st[mm[1]].kid); } catch (eK) {} } // 06-12: ya tiene mi llave del grupo
     // #131 (informe del dueño 30-10): un miembro en 'sending' puede pasar a CUALQUIER resultado (sent/pending/failed).
@@ -472,6 +502,9 @@ export class Groups {
   // largos (main_chats) y el del puntero, y los tres pasan por receive.
   receive(env, from, wireId) {
     var r = this._receive(env, from, wireId);
+    // SEG-R 8: una acción o un diagnóstico van siempre directos (1 a 1), nunca dentro de un mensaje de grupo: aquí no valen (se aplicaban como
+    // 1 a 1, también las de alguien bloqueado, porque lo de un grupo sí entra)
+    if (r && _esAccion(r.content)) { console.warn('[GROUP] Acción de ' + _nid(from) + ' dentro de un mensaje de grupo: descartada'); r = null; } // i18n-ok: registro
     if (!r && wireId && this.ble && typeof this.ble._dropNotif === 'function') { try { this.ble._dropNotif(wireId, from); } catch (eD) {} }
     return r;
   }
@@ -494,7 +527,7 @@ export class Groups {
     try { var inner = JSON.parse(env.c); leaving = !!(inner && inner.gl); } catch (e) {}
     if (!g) {
       if (members.indexOf(me) < 0) return null;
-      g = this.list[gid] = { id: gid, name: String(env.n || t('grp_default_name', 'Grupo')).substring(0, 60), members: members, createdBy: nx, createdAt: Date.now(), lastMessageAt: 0, unreadCount: 0 };
+      g = this.list[gid] = { id: gid, name: corta(env.n || t('grp_default_name', 'Grupo'), 60), members: members, createdBy: nx, createdAt: Date.now(), lastMessageAt: 0, unreadCount: 0 };
       console.log('[GROUP] Nuevo grupo ' + gid + ' (de ' + nx + ', ' + members.length + ' personas)');
       if (typeof this._adminCreated === 'function') this._adminCreated(g, env, nx);
       this._invited(g, nx); // dueño 24-11: entrar es aceptar una invitación
@@ -508,7 +541,7 @@ export class Groups {
       // 22-11: con estado firmado, la lista y el nombre solo cambian por el estado (group_admin.js)
       if (g.s) {}
       else if (leaving) g.members = g.members.filter(function(x) { return x !== nx; });
-      else if (env.n) g.name = String(env.n).substring(0, 60);
+      else if (env.n) g.name = corta(env.n, 60);
     }
     // Tarjetas de los miembros (solo de miembros de la lista y no la propia): ayudan a tener su clave para escribirles.
     // Al no poder ampliarse la lista de un grupo ya conocido desde un sobre (ver arriba), un atacante ya no puede colar
@@ -517,6 +550,7 @@ export class Groups {
       var cards = env.k.filter(function(c) { var id = _nid(c && c.nexoId); return id !== me && id !== nx && g.members.indexOf(id) >= 0; });
       if (cards.length) this.ble.addSharedContacts(cards, nx, { quiet: true });
     }
+    if (typeof env.u === 'string') { var suyo = corta(env.u.replace(/[\u0000-\u001f<>@]/g, '').trim(), 40); if (suyo) (g.nom = g.nom || {})[nx] = suyo; } // D-1: lo dice él, por su canal cifrado
     try { this._sobreRx(g, nx, env); } catch (eR) {} // 06-12: su llave de remitente del grupo y si su build sabe de sobres de grupo
     if (wireId) { this.senders.set(wireId, nx); if (this.senders.size > 500) this.senders.delete(this.senders.keys().next().value); }
     this._save();
@@ -528,7 +562,7 @@ export class Groups {
 
   // Cambiar el nombre (desde la cabecera del chat): los demás lo ven con el siguiente mensaje
   rename(id, name) {
-    var g = this.get(id), n = String(name || '').trim().substring(0, 60);
+    var g = this.get(id), n = corta(String(name || '').trim(), 60);
     if (!g || !n) return;
     // 22-11 (COLA 4b): con estado firmado, el nombre es un cambio firmado (y solo si tengo permiso)
     if (g.s && typeof this.renameSigned === 'function') return this.renameSigned(id, n);
@@ -541,7 +575,7 @@ export class Groups {
   noteMessage(gid, preview, ts) {
     var g = this.get(gid);
     if (!g) return;
-    g.lastMessage = String(preview || '').substring(0, 80);
+    g.lastMessage = corta(preview, 80);
     var now = Date.now();
     g.lastMessageAt = Math.max(g.lastMessageAt || 0, Math.min(ts || now, now)); // 3183: una hora del futuro (reloj adelantado) se acota a ahora
     this._save();
@@ -551,7 +585,7 @@ export class Groups {
   setPreview(gid, preview) {
     var g = this.get(gid);
     if (!g) return;
-    g.lastMessage = String(preview || '').substring(0, 80);
+    g.lastMessage = corta(preview, 80);
     this._save();
     _emit('nexo:groups', { id: g.id });
   }
@@ -570,5 +604,6 @@ export class Groups {
 if (typeof groupAdminMethods !== 'undefined') Object.assign(Groups.prototype, groupAdminMethods);
 if (typeof groupSobreMethods !== 'undefined') Object.assign(Groups.prototype, groupSobreMethods);
 if (typeof groupClavesMethods !== 'undefined') Object.assign(Groups.prototype, groupClavesMethods); // F-84
+if (typeof groupTarjetasMethods !== 'undefined') Object.assign(Groups.prototype, groupTarjetasMethods);
 
 export function createGroups(ble) { return new Groups(ble); }

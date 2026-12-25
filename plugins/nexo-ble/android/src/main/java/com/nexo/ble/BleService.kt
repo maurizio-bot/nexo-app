@@ -73,6 +73,7 @@ class BleService : Service() {
     private var advertiseCallback: AdvertiseCallback? = null
     // Largo alcance (LE Coded PHY, ~4x distancia): anuncio extendido aparte del normal, si el teléfono lo tiene
     private var codedCallback: AdvertisingSetCallback? = null
+    private var espaciadoCallback: AdvertisingSetCallback? = null // F-40: el anuncio normal, cada 500 ms
     // ID rotativo (ronda 2755, RidToken.kt): con clave se anuncia el código de la época (cambia solo cada 15 min,
     // también con la app cerrada) y el NEXO ID solo hasta visibleUntil (pantalla "Agregar" abierta)
     private var ridKey: String? = null
@@ -191,12 +192,12 @@ class BleService : Service() {
         // toque FCM o Android reinició el servicio) el servicio no escuchaba internet: ahora la escucha arranca desde lo guardado y
         // cifrado (NetBgHome; lee archivos y el Keystore: en otro hilo). Con la app viva no hace nada (la maneja ella). Si el servicio no
         // quedó en primer plano, se para: sin él el proceso se congela y no tiene sentido tener la Wi-Fi despierta.
-        if (fgFail != null) NetBgHome.stopWithoutApp(this, "el servicio no pudo ponerse en primer plano")
+        if (fgFail != null) NetBgHome.stopWithoutApp(applicationContext, "el servicio no pudo ponerse en primer plano") { live?.let { it.fgFail != null } ?: true }
         else if (NetBgHome.mayStart()) {
             val why = NetBgSaved.why(restart?.why, intent?.getBooleanExtra(NetBgHome.EXTRA_FCM, false) == true, intent == null)
             val app = applicationContext
             // (si el servicio ya se paró cuando le toca al hilo, nada: sin servicio no se deja escuchando)
-            Thread({ try { if (live != null) NetBgHome.startWithoutApp(app, why) } catch (e: Throwable) { } }, "nexo-netbg-sinapp").start()
+            Thread({ try { if (live != null) { NetBgHome.startWithoutApp(app, why); if (live == null) NetBgHome.stopWithoutApp(app, "el servicio se detuvo") { live == null } } } catch (e: Throwable) { } }, "nexo-netbg-sinapp").start()
         }
 
         // 3254: sin la app en el proceso (vuelta sola, toque FCM, reinicio del servicio): anunciar y recibir desde lo guardado
@@ -223,6 +224,7 @@ class BleService : Service() {
         val app = applicationContext
         Thread({
             val saved = try { BleSinApp.load(app) } catch (e: Throwable) { null }
+            NetBgHome.loadMuted(app) // F-155: aquí y no en BleSinApp.start, que corre en el hilo principal
             handler.post {
                 sinAppLoading = false
                 if (live !== this || sinApp != null || NexoBlePlugin.live != null || NexoBlePlugin.orphan != null) return@post
@@ -254,7 +256,7 @@ class BleService : Service() {
         try { sinApp?.stop("el servicio se detuvo") } catch (e: Throwable) { }
         sinApp = null
         stopAdvertisingInternal()
-        NetBgHome.stopWithoutApp(this, "el servicio se detuvo") // 3192: sin la app ni el servicio, no se deja la Wi-Fi despierta
+        NetBgHome.stopWithoutApp(applicationContext, "el servicio se detuvo") { live == null } // 3192: sin la app ni el servicio, no se deja la Wi-Fi despierta
         super.onDestroy()
     }
 
@@ -369,8 +371,14 @@ class BleService : Service() {
         manufacturerData[1] = NEXO_MAGIC_LOW
         System.arraycopy(nexoIdBytes, 0, manufacturerData, 2, nexoIdBytes.size)
 
+        // F-40: con mucha gente cerca, sin largo alcance y menos seguido (Multitud.kt); no a quien están buscando ni con «Agregar» abierto
+        Multitud.shared.epocaS = ridEpochS
+        val (largoAlcance, cadaMs) = Multitud.anuncio(Multitud.shared.nivel, ccFast, now < visibleUntil)
+
         val settings = AdvertiseSettings.Builder()
-            .setAdvertiseMode(if (BlePerfil.alto(System.currentTimeMillis())) AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY else AdvertiseSettings.ADVERTISE_MODE_BALANCED) // F7: BALANCED en reposo; TX_POWER_HIGH siempre
+            .setAdvertiseMode(if (cadaMs >= 1000) AdvertiseSettings.ADVERTISE_MODE_LOW_POWER // cada 1 s
+                else if (cadaMs > 0) AdvertiseSettings.ADVERTISE_MODE_BALANCED // cada 250 ms: si no se puede poner a 500 (startEspaciado)
+                else if (BlePerfil.alto(System.currentTimeMillis())) AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY else AdvertiseSettings.ADVERTISE_MODE_BALANCED) // F7: BALANCED en reposo; TX_POWER_HIGH siempre
             .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
             .setConnectable(true)
             .build()
@@ -389,7 +397,7 @@ class BleService : Service() {
             .setIncludeDeviceName(visible)
             .build()
 
-        advertiseCallback = object : AdvertiseCallback() {
+        val cbNormal = object : AdvertiseCallback() {
             override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
                 isAdvertising = true
                 Log.i(TAG, if (visible) "Advertising iniciado con NEXO ID: $nexoId" else "Advertising iniciado con código rotativo")
@@ -400,14 +408,50 @@ class BleService : Service() {
             }
         }
 
-        try {
-            bluetoothLeAdvertiser?.startAdvertising(settings, data, scanResponse, advertiseCallback!!)
-        } catch (e: SecurityException) {
-            Log.e(TAG, "SecurityException startAdvertising: ${e.message}")
-        } catch (e: Exception) {
-            Log.e(TAG, "Error startAdvertising: ${e.message}")
+        val normal: () -> Unit = {
+            advertiseCallback = cbNormal
+            try {
+                bluetoothLeAdvertiser?.startAdvertising(settings, data, scanResponse, cbNormal)
+            } catch (e: SecurityException) {
+                Log.e(TAG, "SecurityException startAdvertising: ${e.message}")
+            } catch (e: Exception) {
+                Log.e(TAG, "Error startAdvertising: ${e.message}")
+            }
         }
-        startCodedAdvertising(adapter, manufacturerData)
+        if (cadaMs != 500 || !startEspaciado(cadaMs, data, scanResponse, normal)) normal()
+        if (largoAlcance) startCodedAdvertising(adapter, manufacturerData)
+    }
+
+    /**
+     * F-40: el MISMO anuncio de siempre (legado, conectable, con su respuesta) cada `ms`: `startAdvertising` solo ofrece 100, 250 y 1000 ms.
+     * false = este teléfono no puede; si Android lo rechaza después, sale el normal (`siNo`): nunca se deja de anunciar.
+     */
+    private fun startEspaciado(ms: Int, data: AdvertiseData, respuesta: AdvertiseData, siNo: () -> Unit): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return try {
+            val params = AdvertisingSetParameters.Builder()
+                .setLegacyMode(true).setConnectable(true).setScannable(true)
+                .setInterval(ms * 8 / 5) // unidades de 0,625 ms
+                .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
+                .build()
+            val cb = object : AdvertisingSetCallback() {
+                override fun onAdvertisingSetStarted(advertisingSet: AdvertisingSet?, txPower: Int, status: Int) {
+                    if (espaciadoCallback !== this) return // ya se paró o se rehízo
+                    if (status == AdvertisingSetCallback.ADVERTISE_SUCCESS) { Log.i(TAG, "Advertising cada $ms ms (mucha gente cerca)"); return }
+                    Log.w(TAG, "Advertising cada $ms ms no arrancó (status=$status): va el normal")
+                    espaciadoCallback = null; isAdvertising = false
+                    siNo()
+                }
+            }
+            espaciadoCallback = cb
+            isAdvertising = true
+            bluetoothLeAdvertiser?.startAdvertisingSet(params, data, respuesta, null, null, cb)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Advertising cada $ms ms: ${e.message}")
+            espaciadoCallback = null; isAdvertising = false
+            false
+        }
     }
 
     // Mismo anuncio (NEXO ID) en LE Coded PHY: los teléfonos con largo alcance se encuentran y conectan desde ~4x
@@ -453,6 +497,10 @@ class BleService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) try { bluetoothLeAdvertiser?.stopAdvertisingSet(cb) } catch (e: Exception) { }
         }
         codedCallback = null
+        espaciadoCallback?.let { cb ->
+            espaciadoCallback = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) try { bluetoothLeAdvertiser?.stopAdvertisingSet(cb) } catch (e: Exception) { }
+        }
         if (!isAdvertising) return
         advertiseCallback?.let { callback ->
             try {

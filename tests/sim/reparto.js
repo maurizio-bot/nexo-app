@@ -5,6 +5,7 @@
 //  R1  cada uno confirma al otro que publica repartido (tk) y, desde ahí, cada etiqueta de A en B se escucha en EXACTAMENTE 2 relés (su par),
 //      ningún relé tiene todas las de A, y el relé que pide identificarse solo recibe firmas de las claves que escucha en él;
 //  R2  entrega: 10 textos de A a B y 10 de B a A llegan todos (se mide el tiempo; con --sin, la build sin reparto para comparar);
+//  R4  (F-32, batería) quieto, dos repasos de los relés no vuelven a sacar el reparto (un SHA-256 por etiqueta, relé de la lista y relé abierto);
 //  R3  cae uno de los dos relés del par de la etiqueta de hoy: lo que A manda a B sigue llegando (B vuelve a escucharla en todos).
 // Contraprueba: la build anterior (o --sin) escucha cada etiqueta en los 4 relés (R1 en rojo).
 // Uso: node reparto.js <dir_build> [--sin]
@@ -34,6 +35,8 @@ async function boot(p) {
     beforeParse(win) {
       win.NEXO_NET_RELAYS = RELAYS.slice(); win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
       if (SIN) win.NEXO_SIN_REPARTO = true;
+      const TE = win.TextEncoder; p.repartos = 0; // R4: cada vez que se saca el orden de una etiqueta en un relé
+      win.TextEncoder = class extends TE { encode(t) { if (String(t).indexOf('nexo-rep1|') === 0 && String(t).split('|').length === 3) p.repartos++; return super.encode(t); } };
       Object.defineProperty(win.document, 'visibilityState', { configurable: true, get: () => 'visible' });
       win.Capacitor = { Plugins: { NexoBLE: p.native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
       const Real = win.WebSocket;
@@ -132,12 +135,16 @@ function subsOf(relay, who) {
   const tagsA = Array.from((netB.inTags || new Map()).entries()).filter((e) => e[1] === idA).map((e) => e[0]);
   const vistas = relays.map((x) => subsOf(x, 'B'));
   r.R1_etiquetas_de_A = tagsA.length;
+  // F-152 (24-12): la de AYER no se pide otra vez en un relé que ya la oyó hace menos de 1 h (el que pide identificarse abre una conexión nueva al
+  // confirmarse el reparto): según qué par tocara, salía en 1 relé y esta prueba caía a veces (rev/3b4c0da, rev/de06d87). La de hoy, siempre en los 2.
+  const oida = (t, u) => { const x = Array.from(netB.relays.values()).find((q) => q.url === u), at = x && x.oido && x.oido.get(t); return !!(netB.tagAyer && netB.tagAyer.has(t) && at && Date.now() - at < 3600000); };
+  r.R1_hoy = tagsA.filter((t) => !(netB.tagAyer && netB.tagAyer.has(t))).length;
   r.R1_relés_por_etiqueta = tagsA.map((t) => vistas.filter((v) => v.p.has(t)).length);
-  r.R1_par_correcto = tagsA.every((t) => { const par = rep(t, RELAYS); return RELAYS.every((u, i) => vistas[i].p.has(t) === (par.indexOf(u) >= 0)); });
+  r.R1_par_correcto = tagsA.every((t) => { const par = rep(t, RELAYS); return RELAYS.every((u, i) => vistas[i].p.has(t) === (par.indexOf(u) >= 0) || (par.indexOf(u) >= 0 && oida(t, u))); });
   r.R1_ninguno_con_todas = tagsA.length > 0 && vistas.every((v) => !tagsA.every((t) => v.p.has(t)));
   const v4 = vistas[3];
   r.R1_auth_solo_las_suyas = v4.authed.size > 0 && Array.from(v4.authed).every((k) => v4.p.has(k)) && tagsA.every((t) => v4.p.has(t) || !v4.authed.has(t));
-  r.R1 = r.R1_tk_s !== null && r.R1_relés_por_etiqueta.length > 0 && r.R1_relés_por_etiqueta.every((n) => n === 2) && r.R1_par_correcto && r.R1_auth_solo_las_suyas;
+  r.R1 = r.R1_tk_s !== null && r.R1_relés_por_etiqueta.length > 0 && r.R1_hoy >= 1 && tagsA.every((t, i) => r.R1_relés_por_etiqueta[i] === 2 || (netB.tagAyer && netB.tagAyer.has(t) && r.R1_relés_por_etiqueta[i] < 2)) && r.R1_par_correcto && r.R1_auth_solo_las_suyas;
   // R2: entrega en los dos sentidos
   const t2 = Date.now();
   await openChatWith(A, ['B', 'A']); for (let i = 0; i < 10; i++) { sendText(A, 'AB-' + i); await sleep(150); } await closeChat(A);
@@ -146,6 +153,10 @@ function subsOf(relay, who) {
   r.R2_BA_s = await waitFor(async () => (await recibidos(A, idB, 'BA-')) >= 10, 60000);
   r.R2_total_s = Math.round((Date.now() - t2) / 100) / 10;
   r.R2 = r.R2_AB_s !== null && r.R2_BA_s !== null;
+  // R4: con todo asentado, dos repasos seguidos
+  await netB.tick(); r.R4_al_principio = B.repartos; await netB.tick(); await netB.tick();
+  r.R4_en_dos_repasos = B.repartos - r.R4_al_principio;
+  r.R4 = r.R4_al_principio > 0 && r.R4_en_dos_repasos === 0;
   // R3: cae uno de los relés del par de la etiqueta de hoy de A→B
   const hoy = tagsA[0] && Array.from(netB.inTags.keys()).find((t) => netB.inTags.get(t) === idA); // la primera es la de hoy (día 0)
   const caido = hoy ? RELAYS.indexOf(rep(hoy, RELAYS)[0]) : -1;
@@ -156,7 +167,7 @@ function subsOf(relay, who) {
   r.R3_llega_s = await waitFor(async () => (await recibidos(B, idA, 'R3-')) >= 3, 90000);
   r.R3 = r.R3_llega_s !== null;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.R0_vector && (SIN ? true : r.R1) && r.R2 && r.R3 && !r.errores.length;
+  const ok = r.R0_vector && (SIN ? true : r.R1 && r.R4) && r.R2 && r.R3 && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('REPARTO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_reparto.txt'), logs.join('\n'));

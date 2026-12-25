@@ -31,6 +31,7 @@ object AvisoLector {
     fun largo(ctx: Context, from: String, msgId: String, grupo: String, entero: Boolean, paquete: () -> String?) {
         val app = ctx.applicationContext ?: ctx
         if (entero) vez.entero(from, msgId)
+        if (entero && grupo.isNotEmpty() && MutedChats.silences(false, from, grupo, true)) { mencion(ctx, from, msgId, grupo, paquete); return } // D-1
         val book = MsgNotifier.get(app).book; val g = if (grupo.isNotEmpty() && book.avisadoEn(grupo, msgId)) grupo else ""
         if ((g.isEmpty() && !book.avisadoEn(from, msgId)) || !vez.toca(from, msgId)) return
         try { hilo.execute { try { largoYa(app, from.lowercase(), msgId, g, paquete) } catch (e: Throwable) { NetBgHome.log(app, "aviso sin su texto (${e.javaClass.simpleName})", "WARN") } } } catch (e: Throwable) { }
@@ -49,16 +50,43 @@ object AvisoLector {
         if (t.isNotEmpty() && !sobra(from, g)) MsgNotifier.get(app).texto(g.ifEmpty { from }, msgId, quien + t)
     }
 
+    /**
+     * D-1: un mensaje de un grupo SILENCIADO. Solo avisa si, abierto, me menciona (y no se apagó en ese grupo). Si no se puede abrir o su
+     * grupo o su autor no se conocen, callado como hasta ahora. Con el texto oculto en ese chat, sale sin él.
+     */
+    fun mencion(ctx: Context, from: String, msgId: String, grupo: String, paquete: () -> String?) {
+        if (msgId.isEmpty() || !MutedChats.avisaMencion(from, grupo)) return
+        val app = ctx.applicationContext ?: ctx
+        try { hilo.execute { try { mencionYa(app, from.lowercase(), msgId, grupo.lowercase(), paquete) } catch (e: Throwable) { NetBgHome.log(app, "mención sin mirar (${e.javaClass.simpleName})", "WARN") } } } catch (e: Throwable) { }
+    }
+    private fun mencionYa(app: Context, from: String, msgId: String, g: String, paquete: () -> String?) {
+        // con ese grupo abierto en un parpadeo a segundo plano, tampoco (BgNotifyPolicy)
+        val abierto = { NexoBlePlugin.live?.let { !it.closedMode && BgNotifyPolicy.silentFor(it.activeChatNx, from, g, System.currentTimeMillis() - it.bgSinceMs) } == true }
+        val fuera = { aLaVista() || abierto() || MutedChats.ignores(from, g) || !MutedChats.avisaMencion(from, g) }
+        val p = paquete()
+        if (p.isNullOrEmpty() || fuera()) return
+        val quien = NetBgHome.peek()?.nameOf(from) ?: return; val nombre = NetBgHome.groupNameOf(app, g) ?: return
+        val t = abre(app, from, msgId, p, g, true) ?: return
+        if (!fuera()) MsgNotifier.get(app).message(g, nombre, msgId, "$quien: " + if (AvisoTexto.oculto(g)) NativeLang.t(app, "msg_new") else t, true, from)
+    }
+
+    private fun aLaVista(): Boolean = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true
     // Lo que se miró antes de leer puede haber cambiado: la app ya está a la vista (lo enseña ella), o el chat se silenció o bloqueó
     // (el bloqueo de un contacto no toca lo de un grupo: BgInbox.classify)
-    private fun sobra(from: String, grupo: String): Boolean = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true ||
-        (grupo.isEmpty() && MutedChats.isBlocked(from)) || MutedChats.silences(false, from, grupo, grupo.isNotEmpty())
+    private fun sobra(from: String, grupo: String): Boolean = aLaVista() ||
+        MutedChats.ignores(from, grupo) || MutedChats.silences(false, from, grupo, grupo.isNotEmpty())
 
     private fun lee(ctx: Context, from: String, msgId: String, paquete: String, grupo: String): String {
         AvisoTexto.ensureLoaded { NetBgHome.lee(ctx, AvisoTexto.FILE) }
-        val clave = AvisoTexto.clave(from); val yo = AvisoTexto.yo; val chat = grupo.ifEmpty { from }
-        if (AvisoTexto.oculto(chat) || clave.isEmpty() || yo.isEmpty()) return ""
-        val t = AvisoDescifra.texto(NetBgHome.lee(ctx, AvisoDescifra.FILE), from, yo, msgId, paquete, clave, grupo, if (grupo.isEmpty()) null else NetBgHome.lee(ctx, "nexo_groups.json")) ?: ""
+        val chat = grupo.ifEmpty { from }
+        if (AvisoTexto.oculto(chat)) return ""
+        val t = abre(ctx, from, msgId, paquete, grupo, false) ?: ""
         return if (AvisoTexto.oculto(chat)) "" else t // se ocultó mientras se abría
+    }
+    private fun abre(ctx: Context, from: String, msgId: String, paquete: String, grupo: String, soloMencion: Boolean): String? {
+        AvisoTexto.ensureLoaded { NetBgHome.lee(ctx, AvisoTexto.FILE) }
+        val clave = AvisoTexto.clave(from); val yo = AvisoTexto.yo
+        if (clave.isEmpty() || yo.isEmpty()) return null
+        return AvisoDescifra.texto(NetBgHome.lee(ctx, AvisoDescifra.FILE), from, yo, msgId, paquete, clave, grupo, if (grupo.isEmpty()) null else NetBgHome.lee(ctx, "nexo_groups.json"), if (soloMencion) yo else "")
     }
 }

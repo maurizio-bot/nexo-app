@@ -7,6 +7,7 @@
  * en la caja (no se envía solo: el usuario puede añadir algo y lo manda con su botón). Sin chats, un aviso.
  * Fase 1: solo texto (las fotos y vídeos compartidos, después).
  */
+import { corta } from './corta.js'; // F-167
 import { t } from './i18n.js';
 import { _normId } from './chat_format.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
@@ -108,7 +109,7 @@ export function openSendToSheet(text) {
   // Lo que se va a mandar (texto, nunca HTML: viene de otra app)
   var prev = document.createElement('div');
   prev.className = 'nx-sendto-preview';
-  prev.textContent = text.length > 300 ? text.slice(0, 300) + '…' : text;
+  prev.textContent = text.length > 300 ? corta(text, 300) + '…' : text;
   var search = document.createElement('input');
   search.id = 'nexo-sendto-search';
   search.type = 'search';
@@ -149,6 +150,7 @@ export function openSendToSheet(text) {
 
 // Abre el chat elegido con el texto en la caja (lo que hubiera encima —Ajustes, un perfil, un estado— se cierra, como al tocar un aviso)
 function _openWithText(id, text) {
+  var fmed = document.getElementById('nexo-firma-caja'); if (fmed && fmed.__nexoClose) fmed.__nexoClose(); // medir la firma: se cierra soltando los trazos
   ['nexo-settings-sheet', 'nexo-profile-sheet', 'nexo-contact-profile', 'estado-overlay'].forEach(function(k) {
     try { var el = document.getElementById(k); if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {}
   });

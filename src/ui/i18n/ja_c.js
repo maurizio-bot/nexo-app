@@ -1,0 +1,52 @@
+/**
+ * NEXO — Textos de la app (ja), TERCERA PARTE (25-12): la segunda (ja_b.js) llegó al tope de 1000 líneas por archivo
+ * (tests/sim/tamano.js). Los textos NUEVOS van aquí; i18n.js junta las tres partes. Mismas claves y mismo orden en todos los idiomas
+ * (lo comprueba tests/sim/i18n_audit.js).
+ */
+export default {
+  // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  fxp_t: "💬 あなただけの質問",
+  fxp_inv: "💬 あなただけの質問を追加しましょう。インターネット経由でアカウントを求める人は、これに答える必要があります。",
+  fxp_activa: "💬 あなただけの質問がアカウントを守っています。インターネット経由で復元する人に尋ねます。",
+  fxp_falta: "⚠️ あなただけの質問は、まだアカウントを守っていません。すべての保管者に届くと有効になります（現在 {b} 人中 {a} 人）。",
+  fxp_falta_q: "Nexbeat が最新でない人：{names}",
+  fxp_reparte: "⚠️ あなただけの質問は、まだアカウントを守っていません。保管者に配布中です。",
+  fxp_cambiar: "自分の質問を変更",
+  fxp_crear: "自分の質問を作成",
+  fxp_ph_q: "質問",
+  fxp_ph_a: "答え",
+  fxp_cuerpo: "あなただけが答えられることを書いてください。SNS で見えることや家族が知っていることは避けましょう。",
+  fxp_nota: "答えは誰にも見えません。Nexbeat にも見えません。大文字と小文字、アクセント記号は区別しません。",
+  fxp_guardar: "保存",
+  fxp_puesta: "💬 質問を保存しました",
+  fxp_corta: "答えが短すぎます。もう少し長くしてください。",
+  fxp_dentro: "質問の中に答えを入れることはできません。",
+  fxp_mal_q: "質問は 3〜120 文字で書いてください。",
+  fxp_fallo: "保存できませんでした。もう一度お試しください。",
+  fxp_otra: "自分の質問に答える",
+  fxp_rec: "インターネット経由で確認する連絡先に必要です。思い出せない場合は、直接会って確認してもらえます。",
+  fxp_no: "思い出せない",
+  fxp_contestar: "答える",
+  fxp_mientras: "その間、連絡先に直接会って確認してもらえます。",
+  fxp_mal_otra: "答えが違います。もう一度試せます。",
+  fxp_bloq: "試行回数が多すぎるため、インターネット経由ではもう答えられません。連絡先に直接会って確認してもらえます。",
+  fxp_mal: "答えが違います。{h} にもう一度試せます。",
+  fxp_espera: "安全のためお待ちください。{h} にもう一度答えられます。",
+  fxp_tarda: "連絡先の応答に時間がかかっています。応答があれば自動で続きます。Nexbeat を開いたままにしてください。",
+  fxp_nada: "答えを確認できませんでした。もう一度試すか、直接会って確認してもらってください。",
+  fxp_g1: "コードは正しいです。あとは {name} さんが新しい電話で自分の質問に答えるだけです。",
+  fxp_g2: "ほかにすることはありません。答えが正しければ自動で送信されます。答えを聞かれたり急かされたりしたら、疑ってください。",
+  // La puerta: contestarla para cambiarla, quitarla o pasar la cuenta
+  fxp_quitar: "自分の質問を削除",
+  fxp_quitada: "💬 質問を削除しました",
+  fxp_ph_act: "現在の答え",
+  fxp_pu_bloq: "この端末での試行回数が多すぎます。",
+  fxp_pu_roto: "質問が設定されているか確認できませんでした。Nexbeatを閉じて開き直し、もう一度お試しください。",
+  fxp_pu_persona: "思い出せない場合は、バックアップを預かっている連絡先に直接会って確認してもらえます。",
+  fxp_np: "何も移行していません",
+  fxp_np1: "アカウントはこの端末にすべて残っています。",
+  fxp_np2: "質問なしで新しい端末に移すには、新しい端末で連絡先に直接会って復元してください。",
+  fxp_prim: "まず現在の質問に答えてください。",
+  fxp_tomar: "これにより、ロック解除中の端末を取られても、PINだけでは足りません。",
+  fxp_seguir: "続ける",
+};

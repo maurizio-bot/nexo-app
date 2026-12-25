@@ -8,6 +8,7 @@ import { t } from './i18n.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { personAvatar } from './person_avatar.js';
 import { sheetRow } from './chat_sheet.js'; // B-EST (26-11): filas de hoja comunes
+import { ponLetrero } from './toast.js';
 
 // #130 (dueño 31-10): selector de contactos (hoja inferior) para AGREGAR a alguien a una llamada/videollamada en curso.
 // opts: { title, exclude:[nexoId…], onPick:fn(nexoId) }. Lista los contactos del vault menos los excluidos (los que ya
@@ -108,7 +109,7 @@ export function _toggleAttachMenu() {
     menu.classList.toggle('visible');
     if (!menu.classList.contains('visible')) menu.classList.remove('expanded');
     // 3073: al abrir «adjuntar», despertar al otro mientras se elige la foto/archivo
-    if (menu.classList.contains('visible')) { try { if (typeof window.NEXO_prewake === 'function') window.NEXO_prewake('al abrir adjuntar'); } catch (e) {} }
+    if (menu.classList.contains('visible')) { try { if (typeof window.NEXO_prewake === 'function') window.NEXO_prewake('al abrir adjuntar'); window.dispatchEvent(new CustomEvent('nexo:adjuntar')); } catch (e) {} } // F-30: wd_listo.js
   }
 }
 
@@ -131,8 +132,6 @@ export function _releaseMedia(root) {
 }
 
 export function _showPermissionError(permName, ms) {
-  var existing = document.getElementById('perm-error-toast');
-  if (existing) existing.remove();
   var toast = document.createElement('div');
   toast.id = 'perm-error-toast';
   toast.className = 'err-toast';   // 3140: el tema lo pinta como error (rojo suave), distinto de un aviso normal
@@ -150,16 +149,21 @@ export function _showPermissionError(permName, ms) {
     sub.textContent = t('misc_perm_goto', 'Ve a Ajustes > Aplicaciones > Nexbeat > Permisos');
     toast.appendChild(sub);
   }
-  document.body.appendChild(toast);
   // Ronda 2792 (diagnóstico del dueño): un aviso largo (p. ej. «archivo demasiado grande para internet…») en 4 s, justo
   // al cerrarse el selector, se perdía («no avisa»). Se permite pasar una duración mayor para esos avisos.
-  setTimeout(function() {
+  ponLetrero(toast, ms, function() {
     toast.style.opacity = '0';
     toast.style.transition = 'opacity 0.5s';
     setTimeout(function() { toast.remove(); }, 500);
-  }, ms || 4000);
+  });
 }
 
 // v9.9.43: aviso informativo (no de error) arriba de la pantalla; ms = cuánto se ve
 // 07-12 (CI 3237): el aviso pasó a toast.js (sin dependencias) para que el arranque del Bluetooth lo use sin cargar toda la pantalla
 export { _showInfoToast, _hideInfoToast } from './toast.js';
+/** Alto de pantalla libre para un juego: la ventana menos las barras fijas de arriba (concierto, llamada minimizada). */
+export function _altoLibre() {
+  var h = window.innerHeight || 720;
+  ['nexo-cc-top', 'nexo-call-bar'].forEach(function(id) { var b = document.getElementById(id); if (b) h -= b.offsetHeight || 0; });
+  return h;
+}

@@ -101,10 +101,11 @@ class NetBgSavedTest {
     @Test fun loQueMandaLaAppComoAntes() {
         val o = JSONObject("""{"me":"nxbbbbbbbb","relays":["wss://r.example"],"since":123,"reqSince":45,
             "contacts":[{"nx":"NXAAAAAAAA","name":"Ana","kraw":"${Secp256k1.hex(krawA)}"}],
-            "known":[{"nx":"nxaaaaaaaa","name":"Ana"},5,{"nx":""}],"reqOut":["NXEEEEEEEE",""],"gwHelp":["NXFFFFFFFF","malo",3]}""")
+            "known":[{"nx":"nxaaaaaaaa","name":"Ana"},5,{"nx":""}],"reqOut":["NXEEEEEEEE",""],"una":["wss://r.example","malo"],"gwHelp":["NXFFFFFFFF","malo",3]}""")
         val c = NetBgSaved.fromApp(o)
         assertEquals(setOf("nxffffffff"), c.gwHelp, "3323: los que me ayudaron (lo mal formado se ignora)")
         assertEquals(setOf("nxffffffff"), NetBgSaved.configFrom(NetBgSaved.configJson(c))?.gwHelp, "y se guardan para sin la app")
+        assertEquals(listOf("wss://r.example"), c.una, "F-170"); assertEquals(c.una, NetBgSaved.configFrom(NetBgSaved.configJson(c))?.una, "también sin la app")
         assertEquals("nxbbbbbbbb", c.me); assertEquals(listOf("wss://r.example"), c.relays); assertEquals(123L, c.since); assertEquals(45L, c.reqSince)
         assertEquals("nxaaaaaaaa", c.contacts.single().nx); assertContentEquals(krawA, c.contacts.single().kraw)
         assertEquals(mapOf("nxaaaaaaaa" to "Ana"), c.known); assertEquals(setOf("nxeeeeeeee"), c.reqOut)
@@ -124,6 +125,11 @@ class NetBgSavedTest {
         assertEquals(listOf("nxcccccccc"), c.contacts.map { it.nx }, "un contacto con el secreto roto se salta")
         assertTrue(NetBgSaved.ackFrom("""{"keys":[{"nx":"nxaaaaaaaa","key":"xyz"}]}""").isEmpty())
         assertTrue(NetBgSaved.ackFrom("basura").isEmpty())
+        val conD = NetBgSaved.ackJson(mapOf("nxaaaaaaaa" to ByteArray(32) { 1 }, "nxbbbbbbbb" to ByteArray(32) { 2 }), mapOf("nxaaaaaaaa" to 1_798_046_000_000L))
+        assertEquals(mapOf("nxaaaaaaaa" to 1_798_046_000_000L), NetBgSaved.desdeFrom(conD)); assertEquals(2, NetBgSaved.ackFrom(conD).size)
+        val conR = NetBgSaved.ackJson(mapOf("nxaaaaaaaa" to ByteArray(32) { 1 }, "nxbbbbbbbb" to ByteArray(32) { 2 }), retos = setOf("nxbbbbbbbb"))
+        assertEquals(setOf("nxbbbbbbbb"), NetBgSaved.retosFrom(conR)); assertEquals(2, NetBgSaved.ackFrom(conR).size); assertTrue(NetBgSaved.retosFrom(conD).isEmpty() && NetBgSaved.retosFrom("basura").isEmpty())
+        assertTrue(NetBgSaved.desdeFrom("basura").isEmpty() && NetBgSaved.desdeFrom("").isEmpty())
     }
 
     // (b) Se borra con la cuenta y no viaja al pasarla a otro teléfono (la app del nuevo la escribe al abrirse)
@@ -230,5 +236,18 @@ class NetBgSavedTest {
         assertTrue(pl.contains("NetBgHome.appTookOver(") && pl.contains("NetBgHome.peek()"), "relevo al cargar la app")
         assertTrue(code("PluginMove.kt").split("NetBgHome.forget(").size == 3, "tras cada borrado de la cuenta al pasarla")
         assertFalse(code("NetBgHome.kt").contains("kraw") || code("NetBgSaved.kt").contains("log("), "ningún secreto al registro")
+    }
+
+    // F-125 (diag. real 3740): la app se cerró antes de los 3 s que tarda la escucha en tomar el relevo; el plugin seguía vivo por el Bluetooth y
+    // cada toque de Google decía «ya escucha la app»: nada llegaba ni avisaba hasta abrirla
+    @Test fun conLaAppCerradaSinEscuchaElToqueLaArranca() {
+        fun toque(viva: Boolean, cerrada: Boolean, oculta: Boolean, llamada: Boolean, corre: Boolean) =
+            NetBgSaved.startStep(NetBgSaved.appEscucha(viva, cerrada, oculta, llamada), corre, { cfg() }, { "nxbbbbbbbb" })
+        assertEquals(Start.START, toque(false, true, true, false, false), "cerrada, el plugin vivo por el Bluetooth y nadie escucha")
+        assertEquals(Start.ALREADY, toque(false, true, true, false, true), "cerrada y ya escucha")
+        assertEquals(Start.START, toque(true, false, true, false, false), "oculta y nadie escucha (el arranque a los 3 s no llegó)")
+        assertEquals(Start.APP_ALIVE, toque(true, false, false, false, false), "a la vista: ella")
+        assertEquals(Start.APP_ALIVE, toque(true, false, true, true, false), "oculta en llamada: ella")
+        assertEquals(Start.START, toque(false, false, false, false, false), "proceso nuevo")
     }
 }

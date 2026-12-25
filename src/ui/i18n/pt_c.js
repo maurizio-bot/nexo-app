@@ -1,0 +1,52 @@
+/**
+ * NEXO — Textos de la app (pt), TERCERA PARTE (25-12): la segunda (pt_b.js) llegó al tope de 1000 líneas por archivo
+ * (tests/sim/tamano.js). Los textos NUEVOS van aquí; i18n.js junta las tres partes. Mismas claves y mismo orden en todos los idiomas
+ * (lo comprueba tests/sim/i18n_audit.js).
+ */
+export default {
+  // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  fxp_t: "💬 Sua pergunta pessoal",
+  fxp_inv: "💬 Adicione uma pergunta pessoal: quem pedir sua conta pela internet terá que respondê-la.",
+  fxp_activa: "💬 Sua pergunta pessoal protege sua conta: ela será feita a quem a recuperar pela internet.",
+  fxp_falta: "⚠️ Sua pergunta pessoal ainda NÃO protege sua conta. Começará a ser pedida quando todos os seus guardiões a tiverem (agora {a} de {b}).",
+  fxp_falta_q: "Sem o Nexbeat atualizado: {names}.",
+  fxp_reparte: "⚠️ Sua pergunta pessoal ainda NÃO protege sua conta: está sendo distribuída aos seus guardiões.",
+  fxp_cambiar: "Mudar minha pergunta pessoal",
+  fxp_crear: "Criar minha pergunta pessoal",
+  fxp_ph_q: "Sua pergunta",
+  fxp_ph_a: "Sua resposta",
+  fxp_cuerpo: "Escreva algo que só você saiba responder. Evite o que aparece nas suas redes ou o que sua família sabe.",
+  fxp_nota: "Ninguém pode ver sua resposta, nem o Nexbeat. Maiúsculas e acentos não importam.",
+  fxp_guardar: "Salvar",
+  fxp_puesta: "💬 Pergunta pessoal salva",
+  fxp_corta: "A resposta é curta demais: use 3 letras ou mais.",
+  fxp_dentro: "A resposta não pode estar na pergunta.",
+  fxp_mal_q: "Escreva uma pergunta de 3 a 120 letras.",
+  fxp_fallo: "Não foi possível salvar. Tente de novo.",
+  fxp_otra: "Responder minha pergunta pessoal",
+  fxp_rec: "Seus contatos que confirmam pela internet precisam dela. Se você não lembrar, eles podem confirmar você pessoalmente.",
+  fxp_no: "Não lembro",
+  fxp_contestar: "Responder",
+  fxp_mientras: "Enquanto isso, seus contatos podem confirmar você pessoalmente.",
+  fxp_mal_otra: "Essa não é a resposta. Você pode tentar de novo.",
+  fxp_bloq: "Tentativas demais: pela internet não dá mais para responder. Seus contatos podem confirmar você pessoalmente.",
+  fxp_mal: "Essa não é a resposta. Você poderá tentar de novo às {h}.",
+  fxp_espera: "Por segurança, espere: você poderá responder de novo às {h}.",
+  fxp_tarda: "Seu contato está demorando para responder. Continua sozinho assim que ele responder; deixe o Nexbeat aberto.",
+  fxp_nada: "Não foi possível verificar sua resposta. Tente de novo ou peça que confirmem você pessoalmente.",
+  fxp_g1: "Código correto. Falta {name} responder à pergunta pessoal no telefone novo.",
+  fxp_g2: "Você não precisa fazer mais nada: se a resposta estiver certa, o envio é automático. Se alguém pedir a resposta ou insistir, desconfie.",
+  // La puerta: contestarla para cambiarla, quitarla o pasar la cuenta
+  fxp_quitar: "Remover minha pergunta pessoal",
+  fxp_quitada: "💬 Pergunta pessoal removida",
+  fxp_ph_act: "Sua resposta atual",
+  fxp_pu_bloq: "Tentativas demais neste celular.",
+  fxp_pu_roto: "Não foi possível verificar se você tem uma pergunta pessoal. Feche e abra o Nexbeat e tente de novo.",
+  fxp_pu_persona: "Se você não lembrar, um contato que guarda seu backup pode confirmar você pessoalmente.",
+  fxp_np: "Nada foi transferido",
+  fxp_np1: "Sua conta continua neste celular, completa.",
+  fxp_np2: "Para levá-la ao novo sem a pergunta, recupere-a no celular novo com seus contatos, pessoalmente.",
+  fxp_prim: "Primeiro responda à que você tem agora.",
+  fxp_tomar: "Assim, para quem pegar seu celular desbloqueado, o PIN dele não basta.",
+  fxp_seguir: "Continuar",
+};

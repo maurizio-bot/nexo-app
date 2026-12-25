@@ -1,8 +1,10 @@
-import { rxClave } from './core/id_autor.js';
+import { loadRemoved } from './ui/eliminados.js'; // F-90
+import { initSinSello } from './ui/sello_oculto.js'; import { esNotas } from './ui/notas.js'; import { programadosInstala } from './ui/programados.js'; import { installProgramadosUi } from './ui/programados_ui.js'; import { latigoLlega, installLatigo } from './ui/latigo.js'; // D-2, D-5, D-9
+import { rxClave } from './core/id_autor.js'; import { meMenciona } from './ui/menciones_texto.js'; import { mencionesOn } from './ui/chat_mute.js'; import { isBlocked } from './ui/bloqueo.js'; // D-1
 import { rxMarca, rxTrasGuardar } from './ui/rx_disco.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
-import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId } from './ui/chat_format.js';
-import { isGroupId, parseGroupEnvelope, groupAttachment, pideGrupos } from './ui/groups.js';
+import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId, _vista } from './ui/chat_format.js';
+import { isGroupId, parseGroupEnvelope, groupAttachment, pideGrupos } from './ui/groups.js'; import { sinLocales } from './ui/ble_ack_shared.js';
 import { openGroupChat } from './ui/groups_ui.js';
 import { _clearMessageContainer, _setupBackButton } from './ui/chat_nav.js';
 import { _loadPersistedMessages, _renderMessage, _removeIncomingPlaceholder, _onFileProgress, _updateMessageStatus, _updateMessageStorageStatus } from './ui/render.js';
@@ -10,7 +12,8 @@ import { parseCallSignal } from './ui/calls.js';
 import { parseGroupCallSignal, isGroupCallEnvelope } from './ui/group_call.js';
 import { _applyChatAction, _setupMessageActions } from './ui/chat_actions.js';
 import { autoDiagReceived, autoDiagInit, autoDiagAskOnce } from './ui/autodiag.js'; // autoDiagAskOnce: DECISIÓN 1 (01-12), paso del diagnóstico en la bienvenida de la tienda
-import { _notifier, _autoScan, _refreshLinkSubtitle, _askBackgroundOnce, SAFETY_TIMEOUT } from './main.js';
+import { _notifier, _autoScan, _refreshLinkSubtitle } from './main.js';
+import { arranquePaso, arranqueFalla, arranqueSinPulpo } from './ui/arranque_red.js'; // F-156
 import { _resumeHdTransfers, _applyHdUpgrade, _onHdSent, _hdOutbox, _videoTimes, _startHd, _resumeHdForMsg } from './ui/video_send.js';
 import { _noteContactMessage } from './ui/send.js';
 import { isGroupWire, startGroupMedia } from './ui/group_media.js';
@@ -27,15 +30,18 @@ import { guiaInstall } from './ui/guia_chat.js';
 import { navidadArrancar } from './ui/navidad.js'; // dueño 22-12: saludo del 24-12 al 6-1, una vez
 import { copiaInstalar } from './fenix/copia_cuenta.js';
 import { cuentaTrasArrancar } from './ui/cuenta_inicio.js';
-import { primerosInstall, primeraVez, avisosConPrimerContacto, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
+import { cercanosInstall } from './ui/cercanos.js'; // D-17
+import { primerosInstall, primeraVez, primeraVezHecha, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { _getBLEContacts } from './ui/ble_helpers.js';
 import { notifBannerInit } from './ui/notif_banner.js';
+import { permisosEnFila } from './ui/permisos_fila.js';
 import { avatarInit } from './ui/avatar.js';
 import { adornoInit } from './ui/adornos.js';
 import { updaterInit } from './ui/updater.js';
 import { usageInit } from './ui/usage_stats.js';
 import { profileInit } from './ui/profile_data.js';
-import { profileShareInit } from './ui/profile_share.js';
+import { profileShareInit } from './ui/profile_share.js'; import { nombreCorrigeInit } from './ui/nombre_corrige.js'; import { tecladoInit } from './ui/teclado_privado.js';
+import { presenciaInit } from './ui/presencia_viva.js'; // D-10
 import { psiInit } from './ui/psi.js';
 import { gameStatsInit } from './ui/game_stats.js';
 import { wallpaperInit } from './ui/wallpaper.js';
@@ -107,6 +113,7 @@ function _openRequestsWhenReady(n) {
 
 // Al abrir un chat desde un aviso se cierra lo que hubiera encima (Ajustes, perfiles, un estado): si no, el chat se abre DETRÁS y se ve la pantalla de antes
 function _closeSheetsForChat() {
+  var fmed = document.getElementById('nexo-firma-caja'); if (fmed && fmed.__nexoClose) fmed.__nexoClose(); // medir la firma: se cierra soltando los trazos
   ['nexo-settings-sheet', 'nexo-profile-sheet', 'nexo-contact-profile', 'estado-overlay'].forEach(function(id) {
     try { var el = document.getElementById(id); if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {}
   });
@@ -199,7 +206,7 @@ function _handleIncomingMessage(msg) {
         if (bgs && bgs.loaded === false && typeof bgs.whenLoaded === 'function') { bgs.whenLoaded(rxClave(msg.senderNexoId || msg.deviceUUID, msg.messageId || msg.msgId), function() { _handleIncomingMessage(msg); }); return; }
         var gr = bgs ? bgs.receive(genv, msg.senderNexoId || msg.deviceUUID, msg.messageId || msg.msgId) : null;
         if (!gr) return;
-        msg.groupId = gr.gid; msg.content = gr.content; msg.directo = 1; // SEG-F: de su autor, por su canal
+        msg.groupId = gr.gid; gr.content = sinLocales(gr.content); msg.content = gr.content; msg.directo = 1; /* SEG-R 6 */ // SEG-F: de su autor, por su canal
         if (gr.gf && !groupAttachment(gr.content)) msg.gf = gr.gf; // SEG-F
         var gat = groupAttachment(gr.content);
         if (gat) { msg.attachmentType = gat.attachmentType; msg.attachmentPayload = gat.payload; msg.attachmentMeta = gat.meta || {}; }
@@ -210,6 +217,7 @@ function _handleIncomingMessage(msg) {
     // v9.9.45: acción del chat (eliminar para todos): se aplica, no se muestra
     var chatAct = _chatKind(msg.content);
     if (chatAct && chatAct.type === 'nexo_act') {
+      if (esNotas(msg.senderNexoId || msg.deviceUUID)) { console.warn('[MAIN] Acción que dice ser mía: ignorada'); return; } // D-2: borraría o cambiaría mis notas // i18n-ok: registro
       // F-23b: una acción de grupo con la lista aún sin leer se atiende al leerla (la larga; la corta ya esperó en ble_receive)
       if (bgs && bgs.loaded === false && typeof bgs.whenLoaded === 'function' && pideGrupos(msg.content)) { var bid = msg.messageId || msg.msgId; bgs.whenLoaded(bid ? rxClave(msg.senderNexoId || msg.deviceUUID, bid) : null, function() {
         _handleIncomingMessage(msg);
@@ -258,13 +266,14 @@ function _handleIncomingMessage(msg) {
     // por este camino) no subía al contacto arriba ni cambiaba su último mensaje; solo lo hacían los cortos (ble_messages).
     // Ahora todo mensaje 1-a-1 recibido lo anota. Si ya se anotó con la misma hora (los cortos, los archivos), no hace nada.
     if (!msg.groupId && senderUUID && bi && typeof bi.noteContactMessage === 'function') {
-      var npv = msg.attachmentType ? (_PREVIEW_BY_TYPE[msg.attachmentType] || '📎 Archivo') : _cut(_plainText(msg.content), 50);
+      var npv = _vista(msg, 50);
       try { bi.noteContactMessage(senderUUID, npv, msg.timestamp || Date.now(), msg.messageId || msg.msgId); } catch (e) {} // 3183: con su id
     }
     // 3012 (dueño 11-11: avisos sin mensaje): el nativo sabe que ESTE mensaje ya está en el teléfono (también los largos y los
     // archivos, que no pasan por ble_messages): si el otro lo reenvía con esta app cerrada, no sale «Mensaje nuevo»
     if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId, senderUUID); } catch (e) {} }
     _renderMessage(msg);
+    latigoLlega(senderUUID, msg); // D-9
     if (window.NEXO.app && typeof window.NEXO.app.onMessage === 'function') {
       try { window.NEXO.app.onMessage(msg); } catch (omErr) {}
     }
@@ -274,8 +283,9 @@ function _handleIncomingMessage(msg) {
     if (senderId) {
       var sc = vaultFindContactByNexoId(senderId);
       var who = (sc && (sc.name || sc.displayName)) || msg.senderName || 'NEXO';
-      var pvw = msg.attachmentType ? (_PREVIEW_BY_TYPE[msg.attachmentType] || '📎 Archivo') : _cut(_plainText(msg.content), 80);
+      var pvw = _vista(msg, 80);
       var grpN = msg.groupId && bgs ? bgs.get(msg.groupId) : null;
+      if (grpN) who = bgs.memberName(senderId); // SEG-R 8: como la lista y el chat; el nombre que diga quien no es contacto no vale
       // 3004 (investigación 11-11): la tarjeta de CITA («📦 … esperando que los dos estén en línea») lleva el MISMO id que el archivo
       // que vendrá. Su «leído» marcaba el ARCHIVO como leído en el que lo manda sin haberse entregado (y podía perderse). Para el
       // aviso y el «leído» se usa un id propio (#cita) que no se confirma; cuando llega el archivo de verdad, se confirma él.
@@ -285,7 +295,7 @@ function _handleIncomingMessage(msg) {
       // 02-12 (dueño, S24↔S23 3204: «veo el aviso y en la lista el mensaje nuevo, pero en el chat no hay nada»): lo que la sincronía
       // recupera es VIEJO y se coloca en su fecha (arriba en el chat): ni aviso ni no-leído, que no parezca un mensaje nuevo
       if (msg._syncOld) quiet = true;
-      _notifier.incoming(grpN ? { cid: grpN.id, msgId: nId, name: grpN.name, preview: who + ': ' + pvw, quiet: quiet }
+      _notifier.incoming(grpN ? { cid: grpN.id, msgId: nId, name: grpN.name, preview: who + ': ' + pvw, quiet: quiet, mencion: mencionesOn(grpN.id) && !isBlocked(senderId) && meMenciona(msg.content, localUUID) } // D-1
         : { cid: senderId, msgId: nId, name: who, preview: pvw, quiet: quiet });
     }
   } catch (err) {
@@ -416,8 +426,12 @@ function _registerCriticalListeners() {
 }
 
 async function initializeNexoApp() {
+  arranquePaso('permisos');
   try {
-    await initVault();
+    await initVault(); arranquePaso('contactos');
+    installLatigo(); // D-9
+    loadRemoved(); // F-90: a quién eliminé (también para la parte nativa)
+    initSinSello();
     NEXO_CONFIG.assert(typeof NexoApp === 'function', 'NexoApp debe ser una clase valida');
     _registerCriticalListeners();
     var nexoConfig = {
@@ -457,6 +471,8 @@ async function initializeNexoApp() {
         var ackEarly = createAckSystem(biEarly);
         biEarly.setAckSystem(ackEarly);
         console.log('[MAIN] BleAckSystem vinculado EARLY');
+        installProgramadosUi(); // D-5
+        programadosInstala(ackEarly._whenMyNx().then(function() { var g = biEarly.groups; return !g || g.loaded !== false ? null : new Promise(function(si) { g.whenLoaded('programados', si); }); }));
       } else {
         console.warn('[MAIN] BleAckSystem NO vinculado: bleInterface no disponible');
       }
@@ -493,45 +509,39 @@ async function initializeNexoApp() {
     // 3161: un texto o enlace compartido con NEXO desde otra app (el nativo lo retiene hasta aquí; la hoja sale con la app lista)
     shareInInit();
     // Al arrancar, los contadores de la app mandan sobre las notificaciones que hubiera en el teléfono
-    // #dueño 05-11: la PRIMERA vez, la guía de bienvenida (welcome_guide.js) y, al cerrarla, el aviso de batería de
-    // siempre. Si ya se vio la guía, welcomeGuide llama a _askBackgroundOnce al instante → mismo comportamiento de antes.
-    // #dueño 06-11: ANTES de la bienvenida, la 1.ª vez se pide el NOMBRE (obligatorio, no se puede cambiar después; evita
-    // perfiles falsos). Si ya está fijado, nameGate pasa de largo (y aplica el nombre). Luego la guía y el aviso de batería.
-    // DOC2 #4 (29-11): en la PRIMERA vez (vino de la portada) los avisos no se piden aquí sino tras el primer mensaje que manda
-    // («¿Te aviso cuando X te conteste?»); y tras el nombre, si llegó por la invitación de un amigo, «X te está esperando» (primeros.js).
+    // La PRIMERA vez (vino de la portada): los permisos en fila y, si llegó por la invitación de un amigo, «X te está esperando» (primeros.js).
     try { navidadArrancar(); } catch (e) { console.warn('[NAVIDAD] ' + (e && e.message)); }
-    primerosInstall(); guiaInstall(); // dueño 05-12: la guía interactiva salta lo que el usuario ya hizo de verdad
+    primerosInstall(); cercanosInstall(); guiaInstall(); // dueño 05-12: la guía interactiva salta lo que el usuario ya hizo de verdad
     // Fénix fase 3 (06-12): copia de la cuenta (teléfono con contraseña y Google Block Store), al día sola; la oferta, fuera de un chat
     // y pasada la bienvenida; Fénix si se pidió en la portada («Ya tengo cuenta» sin copia)
     copiaInstalar(window.bleInterface); cuentaTrasArrancar(window.bleInterface);
-    var _askNotif = function() { return Promise.resolve(_notifier.ensurePermission()).then(function(pr) { try { notifBannerInit(!!(pr && pr.granted === false)); } catch (e) {} return pr; }); };
     // 05-12 (dueño, bienvenida ≤ 40 s, ESTANDAR §1.9 l): identidad AUTOMÁTICA, sin «¿Cómo te llamas?» al arrancar (el nombre fijo, si ya lo
-    // eligió, se aplica; si no, sus contactos ven el del teléfono hasta que se ponga el suyo en Perfil); avisos con el PRIMER contacto; la
-    // pregunta del diagnóstico, después del primer chat (autodiag.js mira bienvenidaEnCurso).
-    setTimeout(function() { _notifier.syncNative(); var first = primeraVez(); if (first) avisosConPrimerContacto(_askNotif); Promise.resolve(first ? null : _askNotif()).then(function() { loadDisplayName().then(function() { applyDisplayName(window.bleInterface); var fresh = !welcomeSeen() || first; var sigue = function() { trasElNombre(); _guiaVista(); _askBgWhenUseful(fresh, first); }; if (bienvenidaEnCurso() || !autoDiagAskOnce(sigue)) sigue(); }); }).catch(function() {}); }, 4000);
-    // 26-11 (dueño, revisión externa: «primero demostrar valor, después pedir permisos»): en una instalación NUEVA y sin contactos, el aviso
-    // de batería espera al PRIMER contacto agregado (antes no hay nada que recibir); si ya se había visto la guía o ya hay contactos, sale como siempre.
-    // DOC2 #7 (29-11): en la primera vez (portada), nunca encima del primer chat: espera a la PRIMERA respuesta y a que no haya un chat abierto.
+    // eligió, se aplica; si no, sus contactos ven el del teléfono hasta que se ponga el suyo en Perfil); la pregunta del diagnóstico,
+    // después del primer chat (autodiag.js mira bienvenidaEnCurso).
+    // F-132 (dueño 23-12): los permisos se piden UNA sola vez, en fila (permisos_fila.js); en un teléfono nuevo, nada más pasar la portada.
+    // Todo lo demás que pueda salir encima espera a que terminen.
+    var _nuevo = primeraVez(), _permisos = new Promise(function(res) { setTimeout(function() { permisosEnFila().then(res, res); }, _nuevo ? 1200 : 4000); });
+    setTimeout(function() {
+      _notifier.syncNative();
+      loadDisplayName().then(function() { applyDisplayName(window.bleInterface); return _permisos; }).then(function() {
+        notifBannerInit();
+        if (_nuevo) { primeraVezHecha(); _finBienvenida(); }
+        var sigue = function() { trasElNombre(); _guiaVista(); };
+        if (bienvenidaEnCurso() || !autoDiagAskOnce(sigue)) sigue();
+      }).catch(function() {});
+    }, 4000);
     // 05-12 (bienvenida ≤ 40 s): la guía larga de 10 pantallas ya NO sale sola (la portada dice lo que ofrecemos en una); se ve en
     // Ajustes → Diagnóstico y ayuda → Guía de bienvenida
     function _guiaVista() { try { if (!welcomeSeen()) localStorage.setItem('nexo_welcome_done', '1'); } catch (e) {} }
-    function _askBgWhenUseful(fresh, first) {
-      var n = 0; try { n = (_getBLEContacts() || []).length; } catch (e) {}
-      if (first) {
-        console.log('[NOTIF] Aviso de batería: espera a la primera respuesta, fuera del chat');
-        var onMsg = function(e) {
-          var d = (e && e.detail) || {}; if (d.groupId) return;
-          window.removeEventListener('nexo:ble:messageReceived', onMsg);
-          var tries = 0, wait = function() { if (_getCurrentContactId() && tries++ < 900) { setTimeout(wait, 2000); return; } bienvenidaTermina(); _askBackgroundOnce(); };
-          setTimeout(wait, 2500);
-        };
-        window.addEventListener('nexo:ble:messageReceived', onMsg);
-        return;
-      }
-      if (!fresh || n > 0) { _askBackgroundOnce(); return; }
-      console.log('[NOTIF] Aviso de batería: espera al primer contacto');
-      var on = function() { window.removeEventListener('nexo:ble:contactAdded', on); setTimeout(_askBackgroundOnce, 2500); };
-      window.addEventListener('nexo:ble:contactAdded', on);
+    // La bienvenida termina con la PRIMERA respuesta, ya fuera del chat
+    function _finBienvenida() {
+      var onMsg = function(e) {
+        var d = (e && e.detail) || {}; if (d.groupId) return;
+        window.removeEventListener('nexo:ble:messageReceived', onMsg);
+        var tries = 0, wait = function() { if (_getCurrentContactId() && tries++ < 900) { setTimeout(wait, 2000); return; } bienvenidaTermina(); };
+        setTimeout(wait, 2500);
+      };
+      window.addEventListener('nexo:ble:messageReceived', onMsg);
     }
     var initPromise = window.NEXO.app.init();
     var timeoutPromise = new Promise(function(resolve, reject) {
@@ -559,14 +569,16 @@ async function initializeNexoApp() {
     autoDiagInit(); // 2974: diagnóstico automático al desarrollador (síntomas → mensaje oculto nexo_diag)
     profileInit(); // ronda 2910: datos de mi perfil (nombre y apellido, teléfono, correo — opcionales)
     loadDisplayName().then(function() { applyDisplayName(window.bleInterface); }); // #dueño 06-11: el nombre fijo elegido pisa el del teléfono (lo ven los contactos)
+    nombreCorrigeInit(); // D-12
     profileShareInit(); // #dueño 04-11: compartir mis datos COMPLETOS con los contactos por E2E + guardar los suyos (perfil 2b/3)
+    presenciaInit(); // D-10
+    tecladoInit(); // D-3
     psiInit(); // #dueño 04-11 paso 3: «contactos en común» por PSI (psi.js) — al conectar, el ID menor inicia el cálculo
     gameStatsInit(); // #dueño 05-11: ranking cabeza a cabeza de los juegos (Fase A)
     wallpaperInit(); // ronda 2889: fondo de pantalla (lista + chats)
     estadosInit(); // ronda 2799: Estados (Stream fase 1)
     estadosScreenInit(); // 3169 (dueño 17-11): los estados en su propia pantalla, deslizando Contactos hacia la izquierda
     window.addEventListener('nexo:avatar', function() { var b = window.bleInterface; if (b) { try { b.renderContactsList(); } catch (e) {} } });
-    clearTimeout(SAFETY_TIMEOUT);
     try {
       if (window.NEXO.app && window.NEXO.app.bleInterface) {
         var bi = window.NEXO.app.bleInterface;
@@ -584,10 +596,11 @@ async function initializeNexoApp() {
     _setupKeyboardShortcuts();
     _setupJumpButton();
     _setupBackButton();
+    arranquePaso('interfaz');
     await _loadPersistedMessages();
     console.log('[MAIN] Fase 4 hooks OK');
     NEXO_DIAG.hideSplash();
-    _forceHideSplash();
+    _forceHideSplash(); arranquePaso('montada'); arranqueSinPulpo();
     console.log('NEXO ' + window.NEXO.version + ' Inicializado');
     try {
       var status = window.NEXO.app.getStatus ? window.NEXO.app.getStatus() : null;
@@ -595,13 +608,14 @@ async function initializeNexoApp() {
     } catch (statusErr) {}
   } catch (error) {
     console.error('Error en NexoApp:', error);
-    clearTimeout(SAFETY_TIMEOUT);
+    arranqueSinPulpo();
     try {
       NEXO_DIAG.error('APP_INIT_ERROR', error.message || 'unknown');
       NEXO_DIAG.hideSplash();
     } catch (diagErr) {}
     _forceHideSplash();
     _enableFallbackMode();
+    arranqueFalla('montar la app', error); // F-156
   }
 }
 

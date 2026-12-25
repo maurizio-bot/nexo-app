@@ -32,7 +32,7 @@ export const BLE_CAMERA_METHODS = {
         name: device.name
       });
       // paso 3: se suelta (el nativo corta los dos papeles; no es un fallo) y, con la cámara abierta, la lista de deseos queda vacía
-      baseCut(self, deviceId, 'camara');
+      baseCut(self, deviceId);
       self._dropLinkMac(deviceId, 'camara');
       self.connectedDevices.delete(deviceId);
       self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED);

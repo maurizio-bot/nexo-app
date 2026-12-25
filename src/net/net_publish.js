@@ -1,11 +1,12 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
-import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
+import { _event, BLOB_KIND, KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
+import { sinPaso } from './gw_paso.js'; // F-124
 var NO_SEGUIDOS = 10, NO_PAUSA_MS = 60000, NO_PAUSA_MAX_MS = 600000; // F-76: relé que dice que no a TODO (con un «no» que no es un límite)
 var SENAL_PAUSA_N = 12, SENAL_PAUSA_MS = 60000; // F-76: señales de llamada que pueden salir por minuto por un relé en pausa
 var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000; // (b)9: relé que no confirma lo que publico
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
-import { huellaUniverso, escuchaEn, destinosReparto, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
+import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, esperaPedida, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
+import { huellaUniverso, escuchaEn, destinosReparto, repartoDe, urgeDecirlo, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
 import { cupoPorMin, anotar as anotarPuntos, puntuar, ordenar as ordenarReles, COPIAS, cercaDelTope, elegirCopias } from '../core/ruta/reles_puntos.js';
 function _nidLc(x) { return String(x || '').toLowerCase(); }
 function soloP(ev) { var t = (ev && ev.tags || []).find(function(x) { return x && x[0] === 'p'; }); return t ? String(t[1] || '') : ''; }
@@ -31,9 +32,11 @@ var LIMIT_CALM_MS = 300000, BULK_EV_CHARS = 4000, BULK_GAP_MS = 1200; // tras un
 // CI 3164: con 90/min un archivo de 12 MB por internet (~300 trozos) tardaba minutos y se iba por Bluetooth: sin límites recientes el cupo
 // solo frena una ráfaga desbocada (600/min = 10 por segundo); tras un límite, 30/min (lo que de verdad cuida a los relés).
 var QUOTA_PER_MIN = 600, QUOTA_CALM_PER_MIN = 30, QUOTA_WIN_MS = 60000;
+var LEE_ASIENTA_MS = 300000; // _readsChanged: si no urge, dónde leo se dice cuando lleva esto sin cambiar
 var LEE_CAIDO_MS = 30000; // myReads: un relé caído más que esto no se anuncia (si hay otros abiertos)
 export { tipoLimite as relayLimitKind, pausaMs as relayCoolMs };
 var SLOT_WAIT_MAX_MS = 20000, PUB_STATS_MS = 3600000; // 02-12: espera máx. a que un relé lleno tenga sitio; ventana de la cuenta del diagnóstico
+const TE_REPITE_MS = [10000, 30000, 120000], TE_RENUEVA_MS = 6 * 3600000; // F-121
 export const netPublish = {
   // ---------- 02-12: TOPE POR RELÉ (politica_reles.cupoRele; diag. S24 02-12: damus 39 castigos en 24 h, «you are noting too much») ----------
   // Sobres que le mandé a ese relé en el último minuto
@@ -95,7 +98,7 @@ export const netPublish = {
     var id = (ev && ev.id) || '';
     if (id) {
       var ids = ps.ids || (ps.ids = new Map()), tot = ps.tot || (ps.tot = {});
-      if (!ids.has(id)) { ids.set(id, { cl: cl, ok: false }); (tot[cl] || (tot[cl] = { n: 0, ok: 0 })).n++; if (ids.size > 6000) ids.delete(ids.keys().next().value); }
+      if (!ids.has(id)) { ids.set(id, { cl: cl, ok: false, lig: ev.kind === KIND && this._prioOf(ev) === 'alta' && !this._isBulkEv(ev) }); (tot[cl] || (tot[cl] = { n: 0, ok: 0 })).n++; if (ids.size > 6000) ids.delete(ids.keys().next().value); }
     }
     var h = _relayHost(r.url || ''), n = this._relaySent(r, now), pr = ps.porRele[h] || (ps.porRele[h] = { pico: 0, picoAt: 0 });
     if (n > pr.pico || now - pr.picoAt > PUB_STATS_MS) { pr.pico = n; pr.picoAt = now; }
@@ -107,6 +110,8 @@ export const netPublish = {
     var k = ok ? 'ok' : (tipoLimite(msg) ? 'lim' : 'no');
     (ps.res || (ps.res = [])).push([Date.now(), _relayHost(url || ''), k]);
     if (ps.res.length > 6000) ps.res.splice(0, ps.res.length - 6000);
+    if (tipoLimite(ok ? '' : msg) === 'rate') this._limCuenta('no', info.cl);
+    if (ok && info.lig) this._limCuenta('sale');
     if (ok && !info.ok) { info.ok = true; ps.tot[info.cl].ok++; }
   },
   // De qué clase es un sobre (para la cuenta del diagnóstico) y su PRIORIDAD en el cupo de cada relé (06-12, condición 5): 'alta' (mensaje,
@@ -165,7 +170,23 @@ export const netPublish = {
       return h + ' guardó ' + o.ok + (o.lim ? ', limitó ' + o.lim : '') + (o.no ? ', rechazó ' + o.no : '') + (sin ? ', sin respuesta ' + sin : '');
     }).join(' · ');
     var tot = ps.tot || {}, ts = Object.keys(tot).sort(function(a, b) { return tot[b].n - tot[a].n; }).map(function(k) { return k + ' ' + tot[k].ok + '/' + tot[k].n; }).join(', ');
-    return (rr ? '\n  Respuesta de los relés (última hora): ' + rr : '') + (ts ? '\n  Desde que abrió la app (guardados en algún relé / enviados): ' + ts : ''); // i18n-ok: diagnóstico
+    return (rr ? '\n  Respuesta de los relés (última hora): ' + rr : '') + (ts ? '\n  Desde que abrió la app (guardados en algún relé / enviados): ' + ts : '') + this._limLinea(); // i18n-ok: diagnóstico
+  },
+  // F-163 (coordinación 24-12: con datos reales se decide si la primera pausa sobra): a qué clase de sobre fue cada «no» de ritmo, cómo salió el
+  // mensaje de prueba (F-162) y cuánto estuvieron frenados los mensajes: del primero que no pudo salir al siguiente aceptado
+  _limCuenta(que, cl) {
+    var ps = this._pubStats, now = Date.now(); if (!ps) return;
+    var c = ps.lim || (ps.lim = { cl: {}, si: 0, no: 0, desde: 0, t: [] });
+    if (que === 'no') c.cl[cl || 'otro'] = (c.cl[cl || 'otro'] || 0) + 1;
+    else if (que === 'frena') { if (!c.desde) c.desde = now; }
+    else if (que === 'sale') { if (c.desde) { c.t.push(now - c.desde); c.desde = 0; if (c.t.length > 200) c.t.shift(); } }
+    else c[que === 'prueba_si' ? 'si' : 'no']++;
+  },
+  _limLinea() {
+    var c = this._pubStats && this._pubStats.lim; if (!c) return '';
+    var k = Object.keys(c.cl).sort(function(a, b) { return c.cl[b] - c.cl[a]; }).map(function(x) { return x + ' ' + c.cl[x]; }).join(', '), t = c.t.slice().sort(function(a, b) { return a - b; }), s = function(x) { return Math.round(x / 1000) + ' s'; };
+    return '\n  Límites de ritmo desde que abrió la app: ' + (k || 'ninguno') + (c.si + c.no ? ' (prueba con un mensaje: ' + c.si + ' sí, ' + c.no + ' no)' : '') +
+      (t.length ? ' · mensajes frenados ' + t.length + (t.length === 1 ? ' vez' : ' veces') + ': mediana ' + s(t[Math.floor(t.length / 2)]) + ', peor ' + s(t[t.length - 1]) : '') + (c.desde ? ' · frenados ahora' : ''); // i18n-ok: diagnóstico
   },
   // Un relé limitó por ritmo: aprende su tope con lo que le mandé en el último minuto (sobrevive al reinicio)
   _relayLearnCap(u, r, now) {
@@ -178,6 +199,8 @@ export const netPublish = {
     try { this._saveState(); } catch (e) {}
   },
   // 3350: ¿algún relé limitó o castigó hace poco? (lo de fondo, como Fénix, cede internet mientras tanto)
+  // ¿Todos los relés por los que publico han limitado hace menos de ms? Un «no» más a algo prescindible alarga el freno del aviso de presencia
+  todosLimitan(ms) { var now = Date.now(), n = 0, l = 0; this.relays.forEach(function(r) { if (!r.open || r.lo || r.fetchOnly) return; n++; if (r.limitKind === 'rate' && now - (r.limitAt || 0) < ms) l++; }); return n > 0 && l === n; },
   relayLimitedRecently(ms) { return !!this._limitAt && Date.now() - this._limitAt < (ms || LIMIT_CALM_MS); },
   // ---------- Fase 1 (28-11, contrato B.5): «dónde leo» ----------
   // Los relés donde escucho de verdad (la app y, desde la fase 1, también la parte nativa: la misma lista). Va en mi saludo cifrado.
@@ -213,11 +236,21 @@ export const netPublish = {
     var k = this.myReads().join(',');
     if (this._leeSaid === undefined) { this._leeSaid = k; return false; }
     if (!k || k === this._leeSaid) { this._leeCand = null; return false; }
-    if (this._leeCand !== k) { this._leeCand = k; return false; }
+    if (this._leeCand !== k) { this._leeCand = k; this._leeCandAt = Date.now(); return false; }
+    if (Date.now() - this._leeCandAt < LEE_ASIENTA_MS && !this._leeUrge(k.split(','))) return false;
     this._leeSaid = k; this._leeCand = null;
     console.log('[RUTA] Cambió dónde leo (' + this.myReads().map(_relayHost).join(', ') + '): se lo digo a todos mis contactos'); // i18n-ok: registro
     this._helloAll(true);
     return true;
+  },
+  // F-143 (diagnóstico de un S24: 6 avisos a los 35 contactos en 22 min, y un relé nos frenó por ello): un relé que cae o vuelve no es una
+  // noticia mientras cada contacto conserve alguno donde escribirme (lo que deja en el caído se le pide al volver). reparto.js, urgeDecirlo
+  _leeUrge(leo) {
+    var self = this, u = this._repU(), pares = [], ya = new Set();
+    this.inTags.forEach(function(nx, tag) { if (ya.has(nx)) return; ya.add(nx); /* la de hoy va primero */ if (!(self.ble && typeof self.ble.miembroDe === 'function' && self.ble.miembroDe(nx))) pares.push(self._repFromV(nx) ? repartoDe(tag, u) : []); });
+    var gf = this.grpTagFrom || new Map(); // y las de sus sobres de grupo, que van a su propio par
+    (this.grpTags || new Map()).forEach(function(gid, tag) { var de = gid + '|' + gf.get(tag); if (ya.has(de)) return; ya.add(de); if (self._repFrom(_nidLc(gf.get(tag)))) pares.push(repartoDe(tag, u)); });
+    return urgeDecirlo(this._leeSaid.split(','), leo, pares);
   },
   // Los relés que conozco (los de siempre, los de reserva y el propio): solo de esos se acepta un anuncio (politica_reles.lecturasDe)
   _relayPool() {
@@ -291,23 +324,49 @@ export const netPublish = {
       if (v !== !!te[nx]) { console.log('[RUTA] ' + nx + (v ? ' escucha lo mío en todos sus relés (a alguno no llego): le publico en todos los suyos' : ' vuelve a escuchar lo mío solo en el par de cada etiqueta')); ch = true; } // i18n-ok: registro
       if (v) te[nx] = Date.now(); else delete te[nx];
     }
+    var ahora = this._nlToca(nx), di = st.teDi || (st.teDi = {});
+    if (ahora !== antes || (ahora && !di[nx])) { di[nx] = { n: 0, at: Date.now() }; ch = true; } // F-121: se le repite (_teTick)
     if (!ch) return;
     this._saveState();
-    var ahora = this._nlToca(nx);
     if (ahora === antes) return;
     var leo = []; try { leo = this.myReads(); } catch (e) {}
     console.log('[RUTA] ' + nx + (ahora ? ' no llega a ' + l.filter(function(u) { return leo.indexOf(u) >= 0; }).map(_relayHost).join(', ') + ': escucho lo suyo en todos mis relés y se lo digo' : ' ya llega a mis relés: lo suyo, otra vez solo en su par')); // i18n-ok: registro
     setTimeout(function() { Promise.resolve(self.tick()).catch(function() {}).then(function() { self._hello(nx); }); }, 0); // primero escuchar en todos, luego decírselo
   },
+  // F-121 (nollego --pierde): «lo tuyo lo escucho en todos» (te), o que ya no, se decía UNA vez y a quien sabe de presencia no se le vuelve
+  // a saludar: perdido ese saludo, él seguía publicando en el par que no le abre. Se repite a los 10 s, 30 s y 2 min (en el latido) y,
+  // mientras siga haciendo falta, cada 6 h (él lo olvida a las 24 h). En disco: reiniciar no lo pierde ni lo empieza de nuevo.
+  _teTick() {
+    var self = this, d = this.state && this.state.teDi, now = Date.now(), ch = false;
+    if (!d || !this._realOpenCount()) return;
+    Object.keys(d).forEach(function(nx) {
+      var x = d[nx], w = x.n < TE_REPITE_MS.length ? TE_REPITE_MS[x.n] : (self._nlToca(nx) ? TE_RENUEVA_MS : 0);
+      if (!w) { delete d[nx]; ch = true; return; }
+      if (!self.pairs.has(nx) || (now >= x.at && now - x.at < w)) return;
+      x.n++; x.at = now; ch = true;
+      self._hello(nx);
+    });
+    if (ch) this._saveState();
+  },
   // Receptor: las etiquetas (#p) y claves NIP-42 que van en el relé r. Las de quien publica repartido, solo en su par; el resto, en todos
   // 07-12 (CI datosmoviles F6): para repartir cuenta dónde leo DE VERDAD (abiertos). Antes, la lista que anuncio: con los dos relés del
   // par de una etiqueta caídos (o soltados) esa etiqueta no se escuchaba en ningún lado hasta que volvieran; ahora va a los abiertos.
-  _leoAbiertos() { var self = this; return this.myReads().filter(function(u) { var r = self.relays.get(u); return !!(r && (r.open || self._vuelveYa(r))); }); }, // F-33: el que se reabre por el reparto sigue contando
+  // Dónde leo ahora. F-85: un relé que está abriendo o se acaba de caer sigue contando LEE_CAIDO_MS (quien me escribe publica en el par de mi
+  // etiqueta, y al volver se le pide lo suyo): si no, los demás recibían todas mis etiquetas y a los segundos había que rehacer sus conexiones
+  _leoAbiertos() {
+    var self = this, now = Date.now(), f = this._leoFuera || (this._leoFuera = new Map());
+    return this.myReads().filter(function(u) {
+      var r = self.relays.get(u);
+      if (r && (r.open || self._vuelveYa(r))) { f.delete(u); return true; } // F-33: el que se reabre por el reparto sigue contando
+      if (!f.has(u)) f.set(u, now);
+      return now - f.get(u) < LEE_CAIDO_MS;
+    });
+  },
   _tagsOn(r) {
     var self = this, u = this._repU(), leo = this._leoAbiertos(), hist = this._repHist(), url = r && r.url, p = [], keys = [], sk = this.tagSk || new Map();
     var add = function(tag, split) { if (split && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };
-    (this.inTags || new Map()).forEach(function(nx, tag) { add(tag, self._repFromV(nx)); }); // (b)7: salvo que me diga que no llega
-    (this.reqTags || new Map()).forEach(function(k0, tag) { add(tag, false); }); // solicitudes: quien manda no sabe dónde leo
+    (this.inTags || new Map()).forEach(function(nx, tag) { if (self._ayerSobra(r, tag)) return; /* F-152 */ add(tag, self._repFromV(nx)); }); // (b)7: salvo que me diga que no llega
+    if (!(r && r.paso)) (this.reqTags || new Map()).forEach(function(k0, tag) { add(tag, false); }); // solicitudes: quien manda no sabe dónde leo. F-124: por el internet de un desconocido no se piden
     var gf = this.grpTagFrom || new Map();
     (this.grpTags || new Map()).forEach(function(gid, tag) { add(tag, self._repFrom(_nidLc(gf.get(tag)))); });
     return { p: p, keys: keys };
@@ -420,7 +479,13 @@ export const netPublish = {
   },
   // 3348: ¿este relé está en pausa para publicar?
   // 29-11 (contrato G.1): bulk = el sobre es PESADO: además de la pausa general cuenta la pausa de lo pesado (r.bulkLim)
-  relayCooling(r, now, bulk) { now = now || Date.now(); return !!(r && !r.gw && ((r.coolUntil && r.coolUntil > now) || (bulk && r.bulkLim && r.bulkLim.hasta > now))); },
+  relayCooling(r, now, bulk) { now = now || Date.now(); return !!(r && !r.gw && ((r.coolUntil && r.coolUntil > now && (bulk || !this._sondaVale(r, true))) || (bulk && r.bulkLim && r.bulkLim.hasta > now))); },
+  // F-162 (cargarele.js con archivos: textos de 0,4 s a 26–42 s): el «no» de ritmo fue a lo PESADO y la pausa callaba también los textos. En esa pausa
+  // sale UN mensaje de prueba por relé, si no hay otro relé libre: si lo acepta, los textos siguen y lo pesado espera; si no, pausa entera, sin alargarla.
+  // r.sonda = { hasta: la pausa a la que pertenece, id: el mensaje de prueba, ok: lo aceptó }. Si la pausa cambia, no vale.
+  _sondaVale(r, ok) { var s = r && r.sonda; return !!(s && s.hasta === r.coolUntil && (ok ? s.ok : !s.id)); },
+  _sondaPasa(r, ev, prio, now) { return !!(r && r.open && r.ws && !r.gw && ev.kind === KIND && prio === 'alta' && !this._isBulkEv(ev) && r.coolUntil > now && this._sondaVale(r)); },
+  _sondaOk(r, id) { var s = r && r.sonda; if (s && s.id === id && s.hasta === r.coolUntil && !s.ok) { s.ok = true; this._limCuenta('prueba_si'); console.log('[NET] ' + _relayHost(r.url || '') + ' sí acepta mensajes: en pausa solo lo pesado'); } }, // i18n-ok: registro
   // F-76 (dueño 22-12: videollamada sin conexión directa; con los relés en pausa por la voz, la oferta y los candidatos se perdían): ¿puede
   // salir esta señal de llamada por un relé en pausa? Por límite de ritmo o «no confirma», sí (pocas por minuto); castigado o por política, no.
   _senalPasa(r, now) {
@@ -462,7 +527,7 @@ export const netPublish = {
   // 29-11 (dueño 28-11: «el diagnóstico debe salir completo»; el 28-11 no se pudo saber por qué el S24 tuvo los relés 4 h en pausa):
   // una línea por relé con su pausa: tipo, a qué afecta, el TEXTO del «no», desde cuándo y hasta cuándo (también las que ya terminaron hoy)
   relayLines() {
-    var out = [], now = Date.now(), hh = function(t) { var d = new Date(t), z = function(n) { return ('0' + n).slice(-2); }; return (d.toDateString() === new Date().toDateString() ? '' : z(d.getDate()) + '-' + z(d.getMonth() + 1) + ' ') + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
+    var self = this, out = [], now = Date.now(), hh = function(t) { var d = new Date(t), z = function(n) { return ('0' + n).slice(-2); }; return (d.toDateString() === new Date().toDateString() ? '' : z(d.getDate()) + '-' + z(d.getMonth() + 1) + ' ') + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
     var tipo = { rate: 'límite de ritmo', ban: 'castigo', policy: 'política del relé', rechaza: 'rechaza todo' };
     var una = function(x, que) { return (x.hasta > now ? 'EN PAUSA para ' : 'estuvo en pausa para ') + que + ': ' + (tipo[x.kind] || x.kind || '?') + ' (' + (x.n || 1) + '.ª vez), desde ' + hh(x.at || now) + ' hasta ' + hh(x.hasta) + (x.msg ? ', dijo «' + x.msg + '»' : ', puesta por la parte nativa (el texto está en su registro)'); };
     this.relays.forEach(function(r, u) {
@@ -477,7 +542,7 @@ export const netPublish = {
         else if (r.retryAt > now) p[0] += ', reintento a las ' + hh(r.retryAt);
       }
       if (r.lo) p.push('solo escucha');
-      if (r.limitKind && r.coolUntil && now - r.coolUntil < 6 * 3600000) p.push(una({ kind: r.limitKind, n: r.limitN, at: r.limitAt, hasta: r.coolUntil, msg: r.limitMsg }, 'publicar TODO'));
+      if (r.limitKind && r.coolUntil && now - r.coolUntil < 6 * 3600000) p.push(una({ kind: r.limitKind, n: r.limitN, at: r.limitAt, hasta: r.coolUntil, msg: r.limitMsg }, self._sondaVale(r, true) ? 'lo PESADO (los textos pasaron la prueba y siguen saliendo)' : 'publicar TODO'));
       if (r.bulkLim && now - r.bulkLim.hasta < 6 * 3600000) p.push(una(r.bulkLim, 'lo PESADO (archivos y sobres grandes; los textos y ✓✓ siguen saliendo)'));
       out.push('  ' + _relayHost(u) + ': ' + p.join(' · '));
     });
@@ -499,14 +564,21 @@ export const netPublish = {
       return;
     }
     if (id && r._senIds && r._senIds.has(id) && tipoLimite(msg) === 'rate' && this.relayCooling(r, now)) return; // F-76: el «no» a una señal que salió en plena pausa no la alarga
+    var pes = !!(id && r.bulkIds && r.bulkIds.has(id)), ritmo = tipoLimite(msg) === 'rate';
+    if (!pes && r.sonda && r.sonda.hasta === r.coolUntil && r.coolUntil > now) { // F-162: tampoco acepta mensajes: la pausa vuelve a ser para todo
+      if (ritmo && r.sonda.id) this._limCuenta('prueba_no');
+      r.sonda = null;
+      if (ritmo) { console.log('[NET] ' + _relayHost(url) + ' tampoco acepta mensajes: en pausa para todo ' + Math.round((r.coolUntil - now) / 1000) + ' s más'); return; } // i18n-ok: registro
+    }
     var st = anotarLimite(r.limitKind ? { kind: r.limitKind, n: r.limitN, at: r.limitAt, hasta: r.coolUntil } : null, msg, now);
     if (!st) return;
     if (st.rafaga) return; // 28-11: otro «no» de la misma ráfaga: ya está en pausa, sin doblarla ni otra línea al registro
     r.limitN = st.n; r.limitKind = st.kind; r.limitAt = st.at; r.limitMsg = txt; this._limitAt = now;
     if (topeDeRitmo(msg)) this._relayLearnCap(url, r, now); // 02-12: que no vuelva a pasar (tope por relé; solo el «no» de ritmo por minuto)
-    var ms = st.hasta - now;
-    r.coolUntil = st.hasta;
-    console.log('[NET] Relé ' + _relayHost(url) + ' limita («' + String(msg || '').substring(0, 90) + '»): en pausa ' + Math.round(ms / 1000) + ' s para publicar (' + r.limitN + '.ª vez); lo de ahora va a los demás'); // i18n-ok: registro
+    var pide = ritmo ? esperaPedida(msg) : 0; // F-162: si el relé dice cuánto esperar, se espera eso, y sin prueba
+    r.coolUntil = Math.max(st.hasta, now + pide); r.sonda = pes && ritmo && !pide ? { hasta: r.coolUntil, id: '', ok: false } : null;
+    var ms = r.coolUntil - now;
+    console.log('[NET] Relé ' + _relayHost(url) + ' limita («' + String(msg || '').substring(0, 90) + '», a ' + (pes ? 'lo pesado' : 'lo ligero') + '): en pausa ' + Math.round(ms / 1000) + ' s para publicar (' + r.limitN + '.ª vez); lo de ahora va a los demás'); // i18n-ok: registro
     try { if (typeof this._spareCheck === 'function') this._spareCheck(); } catch (e) {}
   },
   // 3348: tras un límite, cuánto debe esperar este evento PESADO (0: sale ya). Reserva su turno.
@@ -734,7 +806,7 @@ export const netPublish = {
     return self._publishNow(ev, only, nx);
   },
   _publishNow(ev, only, nx) {
-    var self = this;
+    var self = this, noPaso = sinPaso(ev); // F-124
     return new Promise(function(resolve, reject) {
       var open = [], cooling = [], reserva = [], capB = false, now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev), senal = prio === 'llamada', pausadosS = []; // F-76: relés en pausa por los que una señal de llamada puede salir
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
@@ -745,9 +817,10 @@ export const netPublish = {
         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una
         // reserva que yo solo escucho) y el ✓ sale solo de ellos. Ninguno suyo libre: pendiente sin mandar (un ✓ en otro relé mentiría).
         var vista = [];
-        self.relays.forEach(function(r, u) { if (!r.fetchOnly) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: r.coolUntil || 0, soloLeer: !!r.lo, puente: !!r.gw, hastaPesado: (r.bulkLim && r.bulkLim.hasta) || 0 }); });
+        self.relays.forEach(function(r, u) { if (!r.fetchOnly && !(noPaso && r.paso)) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: self.relayCooling(r, now0, bulk0) ? r.coolUntil || 0 : 0, soloLeer: !!r.lo, puente: !!r.gw, hastaPesado: (r.bulkLim && r.bulkLim.hasta) || 0 }); });
         var d = destinos(vista, lee, now0, bulk0);
         if (senal) { var enP = d.pausados.filter(function(u) { return self._senalPasa(self.relays.get(u), now0); }); if (!d.publicar.length && enP.length) { d.publicar = enP; enP = []; } pausadosS = enP.map(function(u) { return self.relays.get(u); }); } // F-76
+        if (!d.publicar.length) d.publicar = d.pausados.filter(function(u) { return self._sondaPasa(self.relays.get(u), ev, prio, now0); }); // F-162
         self._ordenReles(d.publicar).forEach(function(u) { open.push(self.relays.get(u)); }); // fase 1 B.5.3: los mejor puntuados primero
         var open0 = open.length; open = self._dropFull(open, now0, prio); // 02-12: ni a los llenos este minuto (tope por relé)
         if (open0 && !open.length) { reject(Object.assign(new Error('Rechazado por los relés: en espera (los relés que lee ' + nx + ' están llenos este minuto)'), { code: 'NET_REJECTED' })); return; } // i18n-ok: error interno
@@ -757,6 +830,7 @@ export const netPublish = {
           // de los suyos (están en mi lista conocida): se intenta abrir hasta 2, como mucho una vez por minuto cada uno; el reintento
           // del mensaje ya lo encuentra abierto.
           if (d.motivo === 'ninguno_suyo') self._openTheirs(nx, lee);
+          if (d.motivo === 'en_pausa' && ev.kind === KIND && prio === 'alta' && !bulk0) self._limCuenta('frena');
           if (d.motivo === 'en_pausa') { reject(self._allCoolingErr(d.pausados.map(function(u) { return self.relays.get(u); }), bulk0)); return; }
           reject(Object.assign(new Error('Rechazado por los relés: en espera (ninguno de los relés que lee ' + nx + ' está abierto ahora)'), { code: 'NET_REJECTED' })); // i18n-ok: error interno
           return;
@@ -766,8 +840,9 @@ export const netPublish = {
         var orden = self._copiasOrden(open, now0, prio);
         open = orden.slice(0, COPIAS.N); reserva = orden.slice(COPIAS.N).concat(pausadosS);
       } else {
-        self.relays.forEach(function(r, u) { if (r.open && !r.lo && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
+        self.relays.forEach(function(r, u) { if (r.open && !r.lo && !(noPaso && r.paso) && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
         if (senal) { pausadosS = cooling.filter(function(r) { return self._senalPasa(r, now0); }); if (!open.length) open = pausadosS; else reserva = pausadosS; } // F-76
+        if (!open.length) open = cooling.filter(function(r) { return self._sondaPasa(r, ev, prio, now0); }); // F-162
         var open1 = open.length; open = self._dropFull(open, now0, prio); // 02-12: ni a los llenos este minuto (tope por relé)
         if (open1 && !open.length) { reject(Object.assign(new Error('Rechazado por los relés: en espera (todos llenos este minuto)'), { code: 'NET_REJECTED' })); return; } // i18n-ok: error interno
         // F14 (CONF f1): lo PESADO (trozos de archivo) sin anuncio de «dónde lee» y sin `only` no inunda a todos los relés: los 2 mejores (rotando) y el resto de
@@ -775,6 +850,7 @@ export const netPublish = {
         if (bulk0 && !only && open.length > COPIAS.N) { var ordenB = self._copiasOrden(open, now0, prio); open = ordenB.slice(0, COPIAS.N); reserva = ordenB.slice(COPIAS.N); capB = true; }
       }
       // 3348: todos los abiertos en pausa → pendiente ya, sin mandarles nada (cada sobre más sería otra infracción)
+      if (!open.length && cooling.length && ev.kind === KIND && prio === 'alta' && !bulk0) self._limCuenta('frena');
       if (!open.length && cooling.length) { reject(self._allCoolingErr(cooling, bulk0)); return; }
       if (!open.length) { reject(Object.assign(new Error('Sin relés'), { code: 'NET_DOWN' })); return; }
       // 06-12 (condición 8): con su anuncio, `need` copias aceptadas (2; o las que haya si lee menos). El ✓ sale con la PRIMERA (de uno que lee);
@@ -800,7 +876,7 @@ export const netPublish = {
         if (fin) return;
         while (oks + vivos < need && reserva.length) {
           var r = reserva.shift(), now = Date.now();
-          if (!r || !r.open || !r.ws || (self.relayCooling(r, now, bulk0) && !(senal && self._senalPasa(r, now))) || self._relayFull(r, r.url, now, prio)) continue;
+          if (!r || !r.open || !r.ws || (self.relayCooling(r, now, bulk0) && !(senal && self._senalPasa(r, now)) && !self._sondaPasa(r, ev, prio, now)) || self._relayFull(r, r.url, now, prio)) continue;
           lanzar(r, true);
         }
         if (oks >= need || (!esperan && !reserva.length)) terminar();
@@ -823,6 +899,7 @@ export const netPublish = {
           siguiente();
         });
         self._markBulk(r, ev);
+        if (self._sondaPasa(r, ev, prio, Date.now())) r.sonda.id = ev.id;
         if (!bulk0 && ev.kind !== 30078) { var mI = r._msgIds || (r._msgIds = new Set()); mI.add(ev.id); if (mI.size > 300) mI.delete(mI.values().next().value); }
         if (senal && (self.relayCooling(r) || self._relayFull(r, r.url, Date.now(), prio))) { (r._senT || (r._senT = [])).push(Date.now()); var sI = r._senIds || (r._senIds = new Set()); sI.add(ev.id); if (sI.size > 100) sI.delete(sI.values().next().value); }
         if (self._send(r, ['EVENT', ev])) {
@@ -855,10 +932,11 @@ export const netPublish = {
       if (!open.some(function(r) { return r.gw; })) early = setTimeout(function() {
         // (b)9: «dijo algo» = contestó ESTE sobre; que llegue otra cosa (rxAt) no prueba que lo que mando le llegue
         if (done || contestaron) return;
-        self._sendProbe(enviados.slice(), tSent, function(alive) {
+        var preguntados = enviados.slice(); // el de reserva que salga después (a los 4 s) no tuvo la pregunta: no se corta por no contestarla
+        self._sendProbe(preguntados, tSent, function(alive) {
           if (done || alive) return;
           done = true; terminar();
-          self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', sentTo, true);
+          self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', preguntados.map(function(r) { return r.url; }), true);
           reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
         });
       }, SEND_SILENT_MS);

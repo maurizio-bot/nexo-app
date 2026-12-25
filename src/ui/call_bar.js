@@ -64,6 +64,7 @@ export function minimizeCall(kind) {
   el.classList.add('nc-minimized');
   _bar();
   console.log('[CALL] Llamada minimizada: barra arriba');
+  window.dispatchEvent(new CustomEvent('nexo:callMin')); // F-132: call_full.js
   return true;
 }
 
@@ -74,6 +75,7 @@ export function restoreCall() {
   clearInterval(_timer); _timer = null;
   var b = document.getElementById('nexo-call-bar'); if (b) b.remove();
   document.documentElement.classList.remove('nx-callbar');
+  window.dispatchEvent(new CustomEvent('nexo:callMin'));
 }
 
 function _bar() {
@@ -110,6 +112,14 @@ function _paint() {
 
 if (typeof window !== 'undefined') {
   // El gesto «atrás» (chat_nav.js lo pregunta primero): con la pantalla de una llamada a la vista, la minimiza
+  // Lo que cerraría __nexoCallBack, sin cerrarlo (capas.js)
+  window.__nexoCallTop = function() {
+    var ask = document.getElementById('nexo-scr-ask') || document.getElementById('nexo-gscr-ask');
+    if (ask) return ask;
+    if (document.getElementById('nexo-contact-picker') || document.getElementById('nexo-call-reply')) return null;
+    var k = _visibleKind();
+    return k && canMinimize(k) ? _screenOf(k) : null;
+  };
   window.__nexoCallBack = function() {
     try {
       var ask = document.getElementById('nexo-scr-ask') || document.getElementById('nexo-gscr-ask');

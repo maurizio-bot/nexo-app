@@ -12,6 +12,7 @@
  *   (estados_screen.js). Aquí quedan el visor y «Mis estados»; publicar (la ventana «Mi estado») está en estados_compose.js
  *   desde la reestructuración del 17-11. La pantalla los abre con lo que se exporta abajo.
  */
+import { corta } from './corta.js'; // F-167
 import { _getBLEContacts, _normId, _saveBLEContacts } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { isBlocked } from './bloqueo.js';
@@ -22,6 +23,7 @@ import { t } from './i18n.js';
 import { stageBlob, fetchBlob, validatePointer } from '../net/blob_mailbox.js';
 import { _compose } from './estados_compose.js'; // reestructuración 17-11
 import { createPullPulpo } from './pull_pulpo.js'; // dueño 06-12: el pulpo al deslizar para actualizar
+import { ponLetrero } from './toast.js';
 
 var MY_FILE = 'nexo_my_status.json', SENT_FILE = 'nexo_status_sent.json';
 // 3059 (dueño 13-11: «cuando ves un estado se quita el marcador azul, pero al cerrar y volver a abrir la app vuelven a aparecer
@@ -59,10 +61,11 @@ var SM_GAP_MS = 20000;                  // una petición/envío «sm» por conta
 var SM_WAIT_MS = 90000;                 // espera de la media pedida por el enlace directo
 var _media = new Map();                 // 'me|sid' o 'nx|sid' → data URI (memoria)
 var _smWait = new Map(), _smOut = new Map(), _smIn = new Map();
+var _subiendo = new Map();              // sid → subida al buzón en marcha (F-151)
 
 var _mine = { items: [] };    // mis estados: [{ sid, t, ts, img, mime, aud, amime, vid, vmime, likes:{nx:ts}, comments:[{nx,t,ts}] }]
 var _cache = new Map();       // NEXO ID → [estados del contacto] (ordenados por ts)
-var _sent = {};               // NEXO ID → { sid: 1 } ya mandados
+var _sent = {};               // NEXO ID → { sid: 1 } ya mandados ('sp': salió sin su puntero, la media aún subía al buzón; F-151)
 var _outIds = new Map();      // id de la copia oculta → NEXO ID
 var _seen = new Map();        // NEXO ID → Set(sid) ya vistos (para abrir en el primero sin ver)
 var _iLiked = new Set();      // 'nx|sid' a los que ya di me gusta
@@ -140,7 +143,7 @@ function _newSid() { return Date.now().toString(36) + Math.random().toString(36)
 function _item(o, sid) {
   if (!o || typeof o !== 'object') return null;
   var img = _validImg(o.img) ? o.img : '', aud = _validAud(o.aud) ? o.aud : '', vid = _validVid(o.vid) ? o.vid : '';
-  return { sid: sid || (SID_RE.test(String(o.sid || '')) ? String(o.sid) : 'l' + Number(o.ts || 0).toString(36)), t: typeof o.t === 'string' ? o.t.substring(0, MAX_LEN) : '', ts: Number(o.ts) || 0,
+  return { sid: sid || (SID_RE.test(String(o.sid || '')) ? String(o.sid) : 'l' + Number(o.ts || 0).toString(36)), t: typeof o.t === 'string' ? corta(o.t, MAX_LEN) : '', ts: Number(o.ts) || 0,
     img: img, mime: img ? (o.mime || 'image/jpeg') : '', aud: aud, amime: aud ? (o.amime || 'audio/webm') : '', vid: vid, vmime: vid ? (o.vmime || 'video/webm') : '',
     big: _validBig(o.big) ? { k: o.big.k, mime: o.big.mime, size: Number(o.big.size) } : null, ptr: (_validBig(o.big) && o.ptr && !validatePointer(o.ptr)) ? o.ptr : null };
 }
@@ -340,7 +343,7 @@ export function myStatuses() { return _activeList(_mine.items); }
 // ---- Publicar / quitar ----
 // Publica un estado NUEVO (texto y/o una media). Devuelve su sid, o null (vacío, o ya hay MAX_ITEMS activos).
 export function addMyStatus(text, img, mime, aud, amime, vid, vmime) {
-  text = String(text == null ? '' : text).substring(0, MAX_LEN);
+  text = corta(text, MAX_LEN);
   // 3032: una media que no cabe en línea pero sí hasta 5 MB va aparte («big»)
   var bigData = '', big = null;
   // 3032 (diagnósticos 12-11 15:07: el Honor publicó un estado con una foto de 112 KB y salió EN LÍNEA a 6 contactos por
@@ -367,10 +370,24 @@ export function addMyStatus(text, img, mime, aud, amime, vid, vmime) {
 function _stageMine(it, data) {
   var bi = window.bleInterface, net = bi && bi.net;
   if (!net || typeof net.online !== 'function' || !net.online()) return Promise.resolve();
-  return stageBlob(net, _b64Of(data), { ttlSec: BIG_TTL_SEC }).then(function(res) {
+  if (_subiendo.has(it.sid)) return _subiendo.get(it.sid);
+  var p = stageBlob(net, _b64Of(data), { ttlSec: BIG_TTL_SEC }).then(function(res) {
     it.ptr = res.pointer; _saveMine();
     console.log('[ESTADO] ' + it.sid + ': media subida una vez al buzón de archivos (' + res.pointer.chunks.length + ' trozos)');
-  }).catch(function(e) { console.warn('[ESTADO] ' + it.sid + ': no se pudo subir la media (' + ((e && e.message) || e) + '): se pedirá por el enlace directo'); });
+  }).catch(function(e) { console.warn('[ESTADO] ' + it.sid + ': no se pudo subir la media (' + ((e && e.message) || e) + '): se pedirá por el enlace directo'); }).then(function() { _subiendo.delete(it.sid); });
+  _subiendo.set(it.sid, p);
+  return p;
+}
+// F-151 (24-12, estadovideo.js; le pasa a cualquiera con mala suerte): me piden la media y directo no puede ir (4,7 MB por Bluetooth no caben, o no
+// hay enlace). Antes no se contestaba nada y al otro se le quedaba en «Cargando…». Se le manda otra vez el estado con su puntero al buzón, si hace
+// falta tras subirla (o acabar de subirla) ahora.
+function _porBuzon(nx, it, d) {
+  return (it.ptr ? Promise.resolve() : _stageMine(it, d)).then(function() {
+    if (!it.ptr || !statusAllowed(nx) || _contactIds().indexOf(nx) < 0 || !myStatuses().some(function(x) { return x.sid === it.sid; })) return false;
+    var salio = !!_broadcastItem(nx, it);
+    if (salio) { (_sent[nx] || (_sent[nx] = {}))[it.sid] = 1; _saveSent(); console.log('[ESTADO] la media de ' + it.sid + ' está en el buzón: le mando su puntero a ' + nx); }
+    return salio;
+  });
 }
 // Compatibilidad: publicar (un estado nuevo); sin nada → quita todos
 export function setMyStatus(text, img, mime, aud, amime, vid, vmime) {
@@ -427,7 +444,7 @@ export function sendStatusTo(nx, force) {
   if (!act.length || !NX_RE.test(nx) || _contactIds().indexOf(nx) < 0 || !statusAllowed(nx)) return 0; // 3358: quien no puede verlos
   var s = _sent[nx] = (_sent[nx] && typeof _sent[nx] === 'object') ? _sent[nx] : {};
   var n = 0;
-  act.forEach(function(it) { if (force || !s[it.sid]) { if (_broadcastItem(nx, it)) { s[it.sid] = 1; n++; } } });
+  act.forEach(function(it) { if (force || !s[it.sid] || (s[it.sid] === 'sp' && it.ptr)) { if (_broadcastItem(nx, it)) { s[it.sid] = it.big && !it.ptr ? 'sp' : 1; n++; } } });
   Object.keys(s).forEach(function(k) { if (!act.some(function(x) { return x.sid === k; })) delete s[k]; });
   if (n) _saveSent();
   return n;
@@ -453,6 +470,8 @@ export function applyStatus(senderNx, act) {
     if (!sid) { if (ok) it.lg = 1; list = ok ? [it] : []; }               // estado único (build anterior): reemplaza
     else if (ok) { list = list.filter(function(x) { return x.sid !== sid && !x.lg; }).concat([it]); } // ya manda con sid: lo de antes sobra
     list = _activeList(list).slice(-MAX_ITEMS);
+    var w = ok && it.ptr && _smWait.get(nx + '|' + sid), net = window.bleInterface && window.bleInterface.net;
+    if (w && net && typeof net.online === 'function' && net.online()) w.forEach(function(fn) { var baja = fn.ptr; if (baja) { fn.ptr = null; baja(it.ptr, net); } }); // F-151
   }
   if (list.length) _cache.set(nx, list); else _cache.delete(nx);
   _saveContact(nx);
@@ -533,6 +552,7 @@ export function statusMedia(owner, it, onStep) {
   if (!it || !it.big) return Promise.resolve(it ? (it.img || it.vid || it.aud || null) : null);
   var key = owner + '|' + it.sid;
   if (_media.has(key)) return Promise.resolve(_media.get(key));
+  if (owner !== 'me' && !it.ptr) it = statusesOf(owner).find(function(x) { return x.sid === it.sid && x.big; }) || it; // F-151: el puntero pudo llegar después
   return _load(_mediaFile(owner, it.sid)).then(function(o) {
     var d = o && typeof o.d === 'string' && _bigOf(o.d) ? o.d : '';
     if (d) { _media.set(key, d); return d; }
@@ -541,21 +561,27 @@ export function statusMedia(owner, it, onStep) {
     var viaPtr = (it.ptr && net && typeof net.online === 'function' && net.online())
       ? (step({ via: 'relay', done: 0, total: (it.ptr.chunks || []).length }), fetchBlob(net, it.ptr, { progress: function(n, tot) { step({ via: 'relay', done: n, total: tot }); } })).then(function(res) { return 'data:' + it.big.mime + ';base64,' + res.b64; }).catch(function(e) { console.warn('[ESTADO] media de ' + owner + ' ' + it.sid + ' no bajó del buzón (' + ((e && e.message) || e) + '): la pido directo'); return null; })
       : Promise.resolve(null);
-    return viaPtr.then(function(d2) { if (d2) return d2; step({ via: 'direct' }); return _requestMedia(owner, it); }).then(function(d3) {
+    return viaPtr.then(function(d2) { if (d2) return d2; step({ via: 'direct' }); return _requestMedia(owner, it, step); }).then(function(d3) {
       if (d3 && _bigOf(d3)) { _media.set(key, d3); _save(_mediaFile(owner, it.sid), { d: d3 }); return d3; }
       return null;
     });
   });
 }
-function _requestMedia(nx, it) {
+function _requestMedia(nx, it, step) {
   var key = nx + '|' + it.sid, now = Date.now();
   return new Promise(function(resolve) {
     var list = _smWait.get(key) || []; list.push(resolve); _smWait.set(key, list);
-    setTimeout(function() { var l = _smWait.get(key); if (l && l.indexOf(resolve) >= 0) { l.splice(l.indexOf(resolve), 1); resolve(null); } }, SM_WAIT_MS);
+    if (!it.ptr) resolve.ptr = function(ptr, net) { // F-151: mientras se espera, llegó el puntero: se baja del buzón (sin el tope de la petición directa)
+      resolve.baja = true;
+      step({ via: 'relay', done: 0, total: (ptr.chunks || []).length });
+      fetchBlob(net, ptr, { progress: function(n, tot) { step({ via: 'relay', done: n, total: tot }); } }).then(function(res) { return 'data:' + it.big.mime + ';base64,' + res.b64; }, function(e) { console.warn('[ESTADO] media de ' + nx + ' ' + it.sid + ' no bajó del buzón (' + ((e && e.message) || e) + ')'); return null; }).then(function(d) { var l = _smWait.get(key); if (l && l.indexOf(resolve) >= 0) l.splice(l.indexOf(resolve), 1); resolve(d); });
+    };
+    setTimeout(function() { var l = _smWait.get(key); if (l && l.indexOf(resolve) >= 0 && !resolve.baja) { l.splice(l.indexOf(resolve), 1); resolve(null); } }, SM_WAIT_MS);
     if (now - (_smOut.get(key) || 0) < SM_GAP_MS) return;
     _smOut.set(key, now);
     console.log('[ESTADO] pido la media de ' + it.sid + ' a ' + nx + ' por el enlace directo');
-    _sendAct(nx, { type: 'nexo_act', act: 'sm', sid: it.sid, ts: now });
+    var net = window.bleInterface && window.bleInterface.net; // np (F-151): no tengo su puntero y podría bajarla del buzón
+    _sendAct(nx, Object.assign({ type: 'nexo_act', act: 'sm', sid: it.sid, ts: now }, !it.ptr && net && typeof net.online === 'function' && net.online() ? { np: 1 } : {}));
   });
 }
 // Me piden la media de uno de mis estados: se la mando como archivo («stmedia») por el enlace directo de ahora
@@ -567,12 +593,16 @@ export function statusMediaRequested(senderNx, act) {
   if (!NX_RE.test(nx) || !it || _contactIds().indexOf(nx) < 0 || !statusAllowed(nx) || !ack || typeof ack.sendFile !== 'function') return false; // 3358
   if (now - (_smIn.get(key) || 0) < SM_GAP_MS) return false;
   var dev = typeof bi._resolveDeviceIdForNexoId === 'function' ? bi._resolveDeviceIdForNexoId(nx) : null;
-  if (!dev) return false;                                    // sin enlace: no al buzón (allí se vería como un adjunto del chat)
   _smIn.set(key, now);
+  if (!dev) { statusMedia('me', it).then(function(d) { if (d) _porBuzon(nx, it, d); }); return true; } // sin enlace: no como archivo (se vería como un adjunto del chat); su puntero, sí
   statusMedia('me', it).then(function(d) {
+    if (!d) return false;
+    // Ya está en el buzón (o subiendo) y puede bajarla de ahí: solo su puntero. Antes se le mandaba entera otra vez, a trozos
+    return act.np === 1 && (it.ptr || _subiendo.has(sid)) ? _porBuzon(nx, it, d).then(function(ok) { return ok ? false : d; }) : d;
+  }).then(function(d) {
     if (!d) return;
     console.log('[ESTADO] mando la media de ' + sid + ' a ' + nx + ' (' + Math.round(it.big.size / 1024) + ' KB)');
-    ack.sendFile(dev, 'stm' + sid + now.toString(36), _b64Of(d), { type: 'stmedia', sid: sid, name: 'st:' + sid, mime: it.big.mime, to: nx }).catch(function(e) { console.warn('[ESTADO] la media de ' + sid + ' a ' + nx + ' no salió (' + ((e && e.message) || e) + ')'); });
+    ack.sendFile(dev, 'stm' + sid + now.toString(36), _b64Of(d), { type: 'stmedia', sid: sid, name: 'st:' + sid, mime: it.big.mime, to: nx }).catch(function(e) { console.warn('[ESTADO] la media de ' + sid + ' a ' + nx + ' no salió (' + ((e && e.message) || e) + ')'); return _porBuzon(nx, it, d); });
   });
   return true;
 }
@@ -631,7 +661,7 @@ export function whoLiked(sid) {
 // Comento un estado de nx: le llega SOLO al dueño (decisión del dueño 12-11)
 export function commentStatus(nx, sid, text) {
   nx = _normId(nx);
-  text = String(text == null ? '' : text).trim().substring(0, MAX_LEN);
+  text = corta(String(text == null ? '' : text).trim(), MAX_LEN);
   var it = _sidOrLatest(statusesOf(nx), sid);
   if (!NX_RE.test(nx) || !it || !text) return false;
   return !!_sendAct(nx, { type: 'nexo_act', act: 'sc', sid: it.sid, t: text, ts: Date.now() });
@@ -640,13 +670,13 @@ export function commentStatus(nx, sid, text) {
 export function commentReceived(senderNx, act) {
   if (_mineP) { _mineP.then(function() { commentReceived(senderNx, act); }); return; }   // 3062: tras leer mis estados
   var nx = _normId(senderNx);
-  var text = act && typeof act.t === 'string' ? act.t.trim().substring(0, MAX_LEN) : '';
+  var text = act && typeof act.t === 'string' ? corta(act.t.trim(), MAX_LEN) : '';
   var it = _sidOrLatest(myStatuses(), act && SID_RE.test(String(act.sid || '')) ? String(act.sid) : '');
   if (!NX_RE.test(nx) || !it || !text) return;
   var now = Date.now(), ts = (typeof act.ts === 'number' && act.ts > 0) ? Math.min(act.ts, now) : now;
   it.comments = (it.comments || []).concat([{ nx: nx, t: text, ts: ts }]).slice(-MAX_COMMENTS);
   _saveMine();
-  _toast('💬 ' + _contactName(nx) + ' ' + t('est_commented_your', 'comentó tu estado') + ': ' + text.substring(0, 60));
+  _toast('💬 ' + _contactName(nx) + ' ' + t('est_commented_your', 'comentó tu estado') + ': ' + corta(text, 60));
   _emit('me');
 }
 // Comentarios de uno de mis estados: [{ nx, name, t, ts }]
@@ -655,18 +685,13 @@ export function myComments(sid) {
   return it ? (it.comments || []).map(function(c) { return { nx: c.nx, name: _contactName(c.nx), t: c.t, ts: c.ts }; }) : [];
 }
 
-// 3141: si llegan varios avisos a la vez, el nuevo reemplaza al anterior (antes se encimaban unos sobre otros)
-var _toastTimer = null;
 function _toast(msg) {
   try {
-    var old = document.getElementById('nexo-est-toast'); if (old) old.remove();
-    clearTimeout(_toastTimer);
     var el = document.createElement('div');
     el.id = 'nexo-est-toast';
     el.style.cssText = 'position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--nx-sheet);border:1px solid var(--nx-line);color:#fff;padding:10px 16px;border-radius:16px;z-index:7000;font-size:14px;max-width:80%;text-align:center;';
     el.textContent = msg;
-    document.body.appendChild(el);
-    _toastTimer = setTimeout(function() { try { el.remove(); } catch (e) {} }, 3000);
+    ponLetrero(el);
   } catch (e) {}
 }
 

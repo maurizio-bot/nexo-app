@@ -319,6 +319,17 @@ Calendario.prototype.respaldoAvance = function(id, conf, total, now, altMs) {
   x.respaldoAt = at;
   return true;
 };
+// F-17b: lo que esperaba sin haberse publicado (nr: sin internet o sin buzón de ese contacto) toca ya si puede(nx): su espera, de hasta
+// 10–20 min, era por algo que ya no pasa. Lo que publicó y falló (n) conserva la suya; el cupo por contacto y el tope por hora, igual.
+Calendario.prototype.respaldoAdelanta = function(puede, now) {
+  var ya = {}, k = 0;
+  this.resp.forEach(function(x) {
+    if (x.tipo || !(x.nr > 0) || x.n > 0 || x.respaldoAt <= now || (x.sal || []).filter(function(t) { return now - t < 3600000; }).length >= CAL.TOPE_HORA) return;
+    if (!(x.nx in ya)) ya[x.nx] = !!puede(x.nx);
+    if (ya[x.nx]) { x.respaldoAt = now; k++; }
+  });
+  return k;
+};
 // Los vencidos, UNA vez cada uno, en orden, respetando el cupo por contacto (cond. 2: tras un arranque con muchos vencidos, el resto va
 // en el minuto siguiente); cada salida va al diario (el otro ejecutor no la repite al unir)
 Calendario.prototype.respaldos = function(now) {

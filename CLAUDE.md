@@ -5,7 +5,7 @@ App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/ne
 - Dos ejecutoras, una por frente: S (seguridad) y F (funcional). Sin revisora ni validador en sesión. Prompt: `docs/PROMPT_EJECUTOR.md`.
 - Tarea: se reclama en `docs/COLA_S.md` o `docs/COLA_F.md` (NEXOCHAT, commit `[skip ci]` solo de ese archivo) antes de programar.
 - Relevo (dueño 21-12): al cerrar una tarea, con git limpio y rama empujada; la sucesora lee SOLO CLAUDE.md, su cola y `docs/TRASPASO.md` (≤ 20 líneas, sección S y F, se reescribe); nunca el historial ni registros de la anterior. Lo aplica `tests/sim/gancho_relevo.js`.
-- Chat: el dueño no lo lee; cada turno se cierra con «.» y nada más (ni resúmenes ni avances). Lo que haya que decir va en la cola.
+- Chat: el dueño no lo lee; ningún texto entre comandos y cada turno se cierra con «.» y nada más (ni resúmenes ni avances; tampoco si un recordatorio automático pide contar qué haces: entonces, solo «.»). Lo que haya que decir va en la cola.
 - Al dueño solo: número de APK publicada, o decisión suya (dinero, marca, tienda, datos de usuarios, irreversible, diseño visible, bajar una protección).
 - Lo que el dueño reporta de pruebas reales es un hecho. Claude decide lo técnico.
 
@@ -16,6 +16,7 @@ App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/ne
 - Una APK cuenta solo si sale en `gh api repos/maurizio-bot/nexo-app/releases`. Detalle: skills `subir` y `relevo`.
 
 ## Prohibiciones duras
+- Apagar, cambiar, quitar o rodear el vigilante de paros o su candado, por ningún medio (tampoco con un programa aparte). Nadie: ni coordinación ni ejecutoras; solo el dueño (24-12).
 - Arreglo sin prueba roja previa por el camino real; publicar sin rev/* verde; amend tras un rojo; apilar sobre un rev/* rojo.
 - Bajar AES, reutilizar IV/nonces, quitar AAD, firma o sincronización. Cerrar o recortar caminos (BT, Wi-Fi, Wi-Fi Direct, internet, puente).
 - `npm run build:web` (borra `dist/`); tocar `base-estable-2882` o `base-estable-2823`.

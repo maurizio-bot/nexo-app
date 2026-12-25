@@ -8,6 +8,7 @@
 import { ccSettingsSection } from './concierto_ui.js'; // modo concierto (docs/MODO_CONCIERTO.md)
 import { _contactsStyles, _pickAvatar } from './share_contacts.js';
 import { _normId } from './chat_format.js';
+import { mencionesOn, setMenciones } from './chat_mute.js'; // D-1
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { makeAvatar } from './avatar.js';
 import { makeWallpaper, setChatWallpaperFor, chatWallpaperFor, clearChatWallpaperFor, wpShareLimits, groupWpOffer, useGroupWpOffer, setGroupWpOpener } from './wallpaper.js';
@@ -181,7 +182,7 @@ export function openGroupSettings(gid, opts) {
       var fin = _el('input', 'gset-photo-file'); fin.type = 'file'; fin.accept = 'image/*'; fin.style.display = 'none';
       fin.addEventListener('change', function() { var f = fin.files && fin.files[0]; if (f) _run(makeAvatar(f).then(function(u) { return gs.setPhoto(gid, u); })); });
       b.appendChild(fin);
-      av.style.cursor = 'pointer';
+      av.style.cursor = 'pointer'; av.setAttribute('role', 'button'); av.setAttribute('aria-label', img ? t('grp_photo_change', 'Cambiar la foto del grupo') : t('grp_photo_set', 'Poner foto del grupo'));
       av.addEventListener('click', function() { fin.click(); });
       b.appendChild(_btn('gset-photo-btn', '🖼️  ' + (img ? t('grp_photo_change', 'Cambiar la foto del grupo') : t('grp_photo_set', 'Poner foto del grupo')), function() { fin.click(); }));
       if (img) b.appendChild(_btn('gset-photo-del', '🗑️  ' + t('grp_photo_del', 'Quitar la foto del grupo'), function() { _run(gs.setPhoto(gid, '')); }));
@@ -206,6 +207,11 @@ export function openGroupSettings(gid, opts) {
     hxRow.appendChild(hxBox); hxRow.appendChild(_el('span', '', t('grp_hist_opt', 'Los nuevos pueden ver los mensajes anteriores (últimos 30 días)')));
     if (boss) hxBox.addEventListener('change', function() { _run(gs.setSettings(gid, { hx: hxBox.checked ? 0 : 1 })); });
     b.appendChild(hxRow);
+    // D-1: solo de este teléfono; lo cambia cada uno para sí
+    var mnRow = _el('label', 'gset-mn nx-check-row'), mnBox = _el('input', 'gset-mn-box'); mnBox.type = 'checkbox'; mnBox.checked = mencionesOn(gid);
+    mnRow.appendChild(mnBox); mnRow.appendChild(_el('span', '', t('mn_avisar', 'Avisarme si me mencionan, aunque el grupo esté silenciado')));
+    mnBox.addEventListener('change', function() { setMenciones(gid, mnBox.checked); });
+    if (!g.inv) b.appendChild(mnRow);
     // Designar administradores
     if (can('promote')) b.appendChild(_btn('gset-admins', '⭐  ' + t('grp_admins', 'Designar administradores'), function() {
       var items = s.m.map(function(nx) { return { nx: nx, name: nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx), on: s.ad.indexOf(nx) >= 0, locked: nx === s.cr || (s.ad.indexOf(nx) >= 0 && !can('demote') && nx !== me) }; });
@@ -231,7 +237,7 @@ export function openGroupSettings(gid, opts) {
       row.appendChild(_pickAvatar(nx, name));
       var nmEl = _el('div', 'gset-member-name nx-pick-name', name); row.appendChild(nmEl);
       // Dueño 23-11: tocar a un miembro abre su chat si ya es contacto; si no, «Agregar» (solicitud de contacto)
-      if (nx !== me) { row.style.cursor = 'pointer'; row.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('.gset-kick')) return; _memberTap(p.sheet, nx, name); }); }
+      if (nx !== me) { row.style.cursor = 'pointer'; row.setAttribute('role', 'button'); row.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('.gset-kick')) return; _memberTap(p.sheet, nx, name); }); }
       var tag = _roleTag(s, nx); if (tag) { var tg = _el('span', 'gset-role nx-role-tag', tag); row.appendChild(tg); }
       if (nx !== me && can('kick', nx)) {
         var k = _el('button', 'gset-kick nx-chip nx-chip-danger', t('grp_kick', 'Expulsar')); k.type = 'button';
@@ -367,6 +373,7 @@ export function installGroupPanel() {
   setGroupWpOpener(function(gid) { _wpSheet(gid); }); // 27-11: pulsación larga sobre el fondo de un grupo → su hoja del fondo
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(function() { refreshGroupComposer(); refreshGroupGear(); }, 0); });
   window.addEventListener('nexo:ble:closeChat', function() { setTimeout(function() { refreshGroupComposer(); refreshGroupGear(); }, 0); });
+  window.addEventListener('nexo:me', function() { refreshGroupComposer(); }); // F-ROTID2: ya se sabe si puedo escribir
   window.addEventListener('nexo:groups', function(e) {
     // Me expulsaron (dueño 22-11): el grupo desaparece de la lista; si lo tenía abierto, se vuelve a la lista
     var d = e && e.detail, bi = _bi();

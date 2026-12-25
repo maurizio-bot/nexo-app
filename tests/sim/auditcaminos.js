@@ -71,7 +71,7 @@ const { importSrc, buildDir } = require('./srcmod');
       c.orden.join() === 'ble,wd' && /montarlo/.test(c.motivo) && d.orden.join() === 'wd,ble' && E.WD_MIN_BYTES === W.WD_MIN_BYTES && E.WD_MIN_BYTES_READY === W.WD_MIN_BYTES_READY,
       JSON.stringify([a, b, c, d].map((x) => x.orden.join() + ' ' + x.motivo)));
     const wdj = src('ui/wifi_direct.js');
-    ok('F5a_eligible_pregunta_a_elegir', /_contraBt\(/.test(cuerpo(wdj, '  eligible(deviceId, bytes) {', 1500)) && /elegir\(/.test(cuerpo(wdj, '  _contraBt(deviceId, bytes, nx) {', 900)) &&
+    ok('F5a_eligible_pregunta_a_elegir', /_contraBt\(/.test(cuerpo(wdj, '  eligible(deviceId, bytes, modo) {', 1500)) && /elegir\(/.test(cuerpo(wdj, '  _contraBt(deviceId, bytes, nx) {', 900)) &&
       !/_slowSetup\(/.test(wdj) && !/var min = \(this\._isWdReady/.test(wdj));
   });
 

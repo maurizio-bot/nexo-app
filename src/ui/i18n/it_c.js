@@ -1,0 +1,52 @@
+/**
+ * NEXO — Textos de la app (it), TERCERA PARTE (25-12): la segunda (it_b.js) llegó al tope de 1000 líneas por archivo
+ * (tests/sim/tamano.js). Los textos NUEVOS van aquí; i18n.js junta las tres partes. Mismas claves y mismo orden en todos los idiomas
+ * (lo comprueba tests/sim/i18n_audit.js).
+ */
+export default {
+  // SEG-M2: la pregunta personal (fenix_pregunta_ui.js)
+  fxp_t: "💬 La tua domanda personale",
+  fxp_inv: "💬 Aggiungi una domanda personale: chi chiede il tuo account via internet dovrà rispondere.",
+  fxp_activa: "💬 La tua domanda personale protegge il tuo account: verrà chiesta a chi lo recupera via internet.",
+  fxp_falta: "⚠️ La tua domanda personale NON protegge ancora il tuo account. Inizierà a essere chiesta quando l'avranno tutti i tuoi custodi (ora {a} di {b}).",
+  fxp_falta_q: "Senza Nexbeat aggiornato: {names}.",
+  fxp_reparte: "⚠️ La tua domanda personale NON protegge ancora il tuo account: la stiamo distribuendo ai tuoi custodi.",
+  fxp_cambiar: "Cambia la mia domanda personale",
+  fxp_crear: "Crea la mia domanda personale",
+  fxp_ph_q: "La tua domanda",
+  fxp_ph_a: "La tua risposta",
+  fxp_cuerpo: "Scrivi qualcosa a cui solo tu sai rispondere. Evita ciò che si vede sui tuoi social o che sa la tua famiglia.",
+  fxp_nota: "Nessuno può vedere la tua risposta, nemmeno Nexbeat. Maiuscole e accenti non contano.",
+  fxp_guardar: "Salva",
+  fxp_puesta: "💬 Domanda personale salvata",
+  fxp_corta: "La risposta è troppo corta: usa 3 lettere o più.",
+  fxp_dentro: "La risposta non può essere nella domanda.",
+  fxp_mal_q: "Scrivi una domanda da 3 a 120 lettere.",
+  fxp_fallo: "Non è stato possibile salvarla. Riprova.",
+  fxp_otra: "Rispondi alla mia domanda personale",
+  fxp_rec: "I contatti che confermano via internet ne hanno bisogno. Se non la ricordi, possono confermarti di persona.",
+  fxp_no: "Non la ricordo",
+  fxp_contestar: "Rispondi",
+  fxp_mientras: "Nel frattempo, i tuoi contatti possono confermarti di persona.",
+  fxp_mal_otra: "La risposta non è quella. Puoi riprovare.",
+  fxp_bloq: "Troppi tentativi: via internet non si può più rispondere. I tuoi contatti possono confermarti di persona.",
+  fxp_mal: "La risposta non è quella. Potrai riprovare alle {h}.",
+  fxp_espera: "Per sicurezza, aspetta: potrai rispondere di nuovo alle {h}.",
+  fxp_tarda: "Il tuo contatto tarda a rispondere. Continua da solo appena risponde; lascia Nexbeat aperto.",
+  fxp_nada: "Non è stato possibile verificare la risposta. Riprova o chiedi di essere confermato di persona.",
+  fxp_g1: "Codice corretto. Manca che {name} risponda alla sua domanda personale sul telefono nuovo.",
+  fxp_g2: "Non devi fare altro: se risponde bene, si invia da solo. Se qualcuno ti chiede la risposta o insiste, diffida.",
+  // La puerta: contestarla para cambiarla, quitarla o pasar la cuenta
+  fxp_quitar: "Rimuovi la mia domanda personale",
+  fxp_quitada: "💬 Domanda personale rimossa",
+  fxp_ph_act: "La tua risposta attuale",
+  fxp_pu_bloq: "Troppi tentativi su questo telefono.",
+  fxp_pu_roto: "Non è stato possibile verificare se hai una domanda personale. Chiudi e riapri Nexbeat, poi riprova.",
+  fxp_pu_persona: "Se non la ricordi, un contatto che custodisce il tuo backup può confermarti di persona.",
+  fxp_np: "Non è stato trasferito nulla",
+  fxp_np1: "Il tuo account è ancora su questo telefono, completo.",
+  fxp_np2: "Per portarlo sul nuovo senza la domanda, recuperalo sul telefono nuovo con i tuoi contatti, di persona.",
+  fxp_prim: "Prima rispondi a quella che hai ora.",
+  fxp_tomar: "Così, a chi prende il tuo telefono sbloccato non basta il suo PIN.",
+  fxp_seguir: "Continua",
+};

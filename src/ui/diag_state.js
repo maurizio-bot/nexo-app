@@ -10,12 +10,14 @@
  * Sin contenido de mensajes ni nombres: solo la parte final del NEXO ID de cada contacto (los 4 últimos caracteres).
  * Síntoma «entrega_lenta»: un texto propio que tardó más de SLOW_MS en llegar habiendo camino al mandarlo.
  */
-import { _getBLEContacts, _isPinned, _normId, _normMac } from './ble_helpers.js';
+import { pqrLinea } from './pqr_envia.js';
+import { _getBLEContacts, _normId, _normMac } from './ble_helpers.js';
 import { _msgContactMap } from './chat_state.js'; // COLA 35: a quién va cada mensaje propio
 import { exitsInit, exitsLines } from './diag_exits.js'; // 3120: cierres de la app
-import { baseLines, linkStatsLines } from './ble_base.js';
+import { linkStatsLines } from './ble_base.js';
 import { thermalWord } from './call_power.js'; // 3256: temperatura y estado térmico
-import { cuadreInit, cuadreSent, cuadreStatus, cuadreLines, cuadreFileLines, cuadreSetCtx } from './diag_cuadre.js'; // 01-12: cuadre de transporte por contacto
+import { arranqueResumen } from './arranque_red.js'; // F-156
+import { cuadreInit, cuadreSent, cuadreStatus, cuadreAbierto, cuadreOculto, cuadreLines, cuadreFileLines, cuadreSetCtx } from './diag_cuadre.js'; // 01-12: cuadre de transporte por contacto
 import { btFallosTxt } from './bt_fallos.js';
 
 var TRACE_MAX = 40;              // mensajes con línea de tiempo (los más recientes)
@@ -118,7 +120,15 @@ function _onStatus(e) {
   var bi = _bi(), now = Date.now(), dev = null;
   // 3130 (diagnóstico de …5928 15-11 13:51: «entrega_lenta 294 s» de un aviso INTERNO —la petición de estados y foto al deslizar—
   // a un teléfono con la app cerrada): lo oculto (estados, foto, señales) no es un mensaje del usuario: no se mide
-  try { if (bi && bi._quietOut && bi._quietOut.has(id)) return; } catch (eq) {}
+  // F-142: pero su cuenta sí se cierra. Lo que la sincronía reenvía va callado aunque sea un mensaje normal: su ✓✓ se soltaba aquí y el cuadre lo
+  // daba por pendiente para siempre. Y las acciones ocultas (reacciones…) van en su propia línea
+  try {
+    if (bi && bi._quietOut && bi._quietOut.has(id)) {
+      if (cuadreAbierto(id)) cuadreStatus(id, d.status, Infinity); // Infinity: lo que tardó no es del camino
+      else if (!(bi._syncOut && bi._syncOut.has(id))) cuadreOculto(_nxOfMsg(bi, id), id, d.status);
+      return;
+    }
+  } catch (eq) {}
   try { var pa = bi && bi.ackSystem && bi.ackSystem.pendingAcks && bi.ackSystem.pendingAcks.get(id); dev = pa && pa.deviceId; } catch (e1) {}
   try { cuadreStatus(id, d.status, _backAt); } catch (eQ) {} // 01-12: cuadre (cierra con ✓✓, marca fallidos)
   var tr = _trace.get(id);
@@ -205,10 +215,17 @@ function _tz() {
 
 export function _signalTxt(pw) {
   var x = [];
+  if (pw && pw.net === 'datos móviles' && pw.gen) x.push(String(pw.gen)); // F-102: 2G/3G/4G/5G
   if (pw && pw.net === 'Wi-Fi' && typeof pw.sig === 'number' && pw.sig < 0 && pw.sig > -127) x.push('señal ' + pw.sig + ' dBm' + (pw.sig >= -60 ? ' buena' : pw.sig >= -72 ? ' regular' : ' DÉBIL'));
   if (pw && pw.net === 'datos móviles' && typeof pw.cell === 'number' && pw.cell >= 0 && pw.cell <= 4) x.push('señal ' + pw.cell + '/4' + (pw.cell <= 1 ? ' DÉBIL' : ''));
   if (pw && typeof pw.down === 'number' && pw.down > 0) x.push('≈' + (pw.down >= 1000 ? Math.round(pw.down / 100) / 10 + ' Mbps' : pw.down + ' kbps') + ' de bajada' + (typeof pw.up === 'number' && pw.up > 0 ? ', ' + (pw.up >= 1000 ? Math.round(pw.up / 100) / 10 + ' Mbps' : pw.up + ' kbps') + ' de subida' : ''));
   return x.length ? ' (' + x.join(', ') + ')' : '';
+}
+
+// F-102: gama del teléfono, con la memoria y los núcleos que ve Android
+export function _gamaTxt(pw) {
+  if (!pw || !pw.gama) return '';
+  return 'gama ' + pw.gama + ' (memoria ' + (Math.round(pw.ram / 1e8) / 10).toFixed(1).replace('.', ',') + ' GB, ' + pw.cpu + ' núcleos)'; // i18n-ok: texto del diagnóstico
 }
 
 function _phoneLine(bi) {
@@ -225,6 +242,7 @@ function _phoneLine(bi) {
     if (_power.ignoringOpt === false) parts.push('optimización de batería ACTIVA para NEXO'); // i18n-ok: texto del diagnóstico
     // 29-11 (dueño: diagnóstico completo, «tipo de red e intensidad de señal»): Wi-Fi en dBm, datos en barras 0–4, y lo que Android estima de bajada/subida
     if (_power.net) parts.push('red ' + _power.net + _signalTxt(_power));
+    if (_gamaTxt(_power)) parts.push(_gamaTxt(_power));
     if (_power.hotspot) parts.push('comparte datos (punto de acceso)');
   }
   var net = bi && bi.net;
@@ -242,11 +260,11 @@ function _phoneLine(bi) {
   // 3023: Wi-Fi ENCENDIDO o APAGADO (no es lo mismo que «sin red»: Wi-Fi Direct lo necesita encendido) y caminos rápidos propios
   try { var wd = bi && bi.wifiDirect; if (wd && wd.status) parts.push('Wi-Fi ' + (wd.status.wifiOn === false ? 'APAGADO' : wd.status.wifiOn ? 'encendido' : '?') + ' · Wi-Fi Direct ' + (wd.supported && wd.supported() ? 'sí' : 'no')); } catch (e) {}
   if (bi && bi._btOffLogged) parts.push('Bluetooth APAGADO'); // F-34 // i18n-ok: texto del diagnóstico
-  // 03-12: caminos nuevos (Wi-Fi Aware, UWB): si el teléfono los trae (lo dice el nativo; versiones sin el dato no ponen nada)
-  try { var st = bi && bi.wifiDirect && bi.wifiDirect.status; if (st && typeof st.aware === 'boolean') parts.push('Wi-Fi Aware ' + (st.aware ? 'sí' : 'no') + ' · UWB ' + (st.uwb ? 'sí' : 'no')); } catch (e) {}
+  // 03-12: caminos nuevos (Wi-Fi Aware, UWB): si el teléfono los trae (lo dice el nativo; versiones sin el dato no ponen nada). F-92 (C6): lo trae y se usa, en un solo sitio
+  try { var st = bi && bi.wifiDirect && bi.wifiDirect.status; if (st && typeof st.aware === 'boolean') { var cnA = bi.caminos && bi.caminos.status ? ', ' + (bi.caminos.aw.ok ? 'se usa' : 'no se usa') : ''; parts.push('Wi-Fi Aware: ' + (st.aware ? 'lo trae' : 'no lo trae') + cnA + ' · UWB ' + (st.uwb ? 'sí' : 'no')); } } catch (e) {}
   try { if (bi && bi.bigFiles) parts.push('Bluetooth L2CAP ' + (bi.bigFiles.l2Ok ? 'sí' : 'no')); } catch (e) {}
   // B.2.10 (07-12): los caminos nuevos que USA este teléfono (Aware disponible y con permiso; punto de acceso; Bluetooth clásico)
-  try { var cn = bi && bi.caminos; if (cn && cn.status) parts.push('usa Aware ' + (cn.aw.ok ? 'sí' : 'no') + ' · punto de acceso ' + (cn.hs.ok ? 'sí' : 'no') + ' · BT clásico ' + (cn.rf.ok ? 'sí' : 'no')); } catch (e) {}
+  try { var cn = bi && bi.caminos; if (cn && cn.status) parts.push('punto de acceso ' + (cn.hs.ok ? 'sí' : 'no') + ' · BT clásico ' + (cn.rf.ok ? 'sí' : 'no')); } catch (e) {}
   if (bi && bi.lan && bi.lan.links) { try { var nl = 0; bi.lan.links.forEach(function(l) { if (l && l.up) nl++; }); parts.push('enlaces Wi-Fi local ' + nl); } catch (e) {} }
   return parts.join(' · ');
 }
@@ -266,11 +284,9 @@ function _contactRows(bi) {
     try { if (bi._lostPeers && bi._lostPeers.has(nx)) p.push('se le busca'); } catch (e) {}
     try { var bf = btFallosTxt(bi, nx, now); if (bf) p.push('fallos BT 24 h: ' + bf); } catch (e) {} // M9b
     try { var bo = bi._resendBackoff && bi._resendBackoff.get(nx); if (bo && bo.n) p.push('reenvío en espera ×' + bo.n); } catch (e) {}
-    try { if (typeof window.NEXO_avatarDiag === 'function') p.push(window.NEXO_avatarDiag(nx)); } catch (e) {} // 3060: estado de su foto de perfil
     if (c.lastSeen) p.push('visto ' + _dayTag(c.lastSeen) + _hhmmss(c.lastSeen)); // 03-12: con fecha si no es de hoy (diag. Motorola 09:45: «visto 09:49:16» de otro día parecía del futuro)
-    // 3183 (dueño 17-11, el vivo siempre arriba): qué lo pone en su lugar de la lista (fijado / hora del último mensaje)
-    try { if (_isPinned(nx)) p.push('FIJADO arriba'); } catch (e) {}
     if (c.lastMessageAt) { var lm = Math.round((now - c.lastMessageAt) / 60000); p.push(lm < -1 ? 'últ. msj EN EL FUTURO (+' + (-lm) + ' min)' : 'últ. msj hace ' + Math.max(0, lm) + ' min'); } // i18n-ok: texto para el desarrollador
+    try { var pq = pqrLinea(nx); if (pq) p.push(pq); } catch (e) {} // SEG-PQ1
     p.push('build ' + (_peerBuild[nx] || '?'));
     return '  ' + _tail(nx) + _nameOf(nx) + ': ' + p.join(' · ');
   });
@@ -307,6 +323,7 @@ export function diagStateText() {
     try { var ccl = typeof window.__nexoCCDiag === 'function' ? window.__nexoCCDiag() : ''; if (ccl) out.push(ccl); } catch (e) {} // 02-12: modo concierto
     out.push('Contactos (' + rows.length + '):'); out = out.concat(rows);
   }
+  try { out.push('Arranque (desde el paso anterior): ' + arranqueResumen()); } catch (e) {} // F-156 // i18n-ok: texto del diagnóstico
   try { // 01-12: de dónde salió la lista al arrancar y qué contactos se quitaron (cuándo y por qué)
     var rl = typeof window.vaultRemovedLog === 'function' ? window.vaultRemovedLog() : null;
     if (rl && rl.load) out.push('Lista de contactos al arrancar: ' + rl.load); // i18n-ok: texto del diagnóstico
@@ -324,9 +341,8 @@ export function diagStateText() {
   try { var pl = bi && bi.net && typeof bi.net.pubLine === 'function' ? bi.net.pubLine() : ''; if (pl) out.push('  ' + pl); } catch (e) {} // 02-12: sobres por clase y por relé (tope por relé)
   // 29-11: cada relé con su pausa (tipo, a qué afecta, texto del «no», desde y hasta)
   try { var rls = bi && bi.net && typeof bi.net.relayLines === 'function' ? bi.net.relayLines() : []; if (rls.length) { out.push('Relés (' + rls.length + '):'); out = out.concat(rls); } } catch (e) {} // i18n-ok: texto para el desarrollador
-  // fase 2 de Bluetooth, paso 0: la línea de base (reconexiones, cortes nuestros, repetidos y escaneos de hoy)
-  try { var bl = baseLines(function(nx) { return _tail(nx) + _nameOf(nx); }); if (bl.length) { out.push('Bluetooth de hoy:'); out = out.concat(bl); } } catch (e) {} // i18n-ok: texto para el desarrollador
-  try { var ls = linkStatsLines(_linkStats, function(nx) { return _tail(nx) + _nameOf(nx); }); if (ls.length) out = out.concat(ls); } catch (e) {} // M9c
+  // el Bluetooth de hoy, contado por el nativo (M9c; F-92 C33: una sola cuenta)
+  try { var ls = linkStatsLines(_linkStats, function(nx) { return _tail(nx) + _nameOf(nx); }); if (ls.length) { out.push('Bluetooth de hoy:'); out = out.concat(ls); } } catch (e) {} // i18n-ok: texto para el desarrollador
   try { out = out.concat(exitsLines()); } catch (e) {} // 3120: cierres de la app y su motivo
   return out.join('\n') + '\n';
 }

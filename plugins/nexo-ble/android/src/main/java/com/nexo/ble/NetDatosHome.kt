@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 // F-86: lo del teléfono para NetDatos (las reglas están allí). Uno por proceso, con la app a la vista, detrás o cerrada.
 object NetDatosHome {
-    private var datos: NetDatos? = null
+    @Volatile private var datos: NetDatos? = null
     @Volatile private var urls: List<String> = emptyList()   // los relés de la app, si los dio (con ella a la vista la escucha nativa está parada)
     private const val MIRA_MAX = 6
 
@@ -30,7 +30,8 @@ object NetDatosHome {
             val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val d = NetDatos(Tel(app, cm)); mide = Mide(app, cm)
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { d.red(network.toString(), tipoDe(caps), conVpn(caps), caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)); if (MedidaRed.toca(network.toString(), tipoDe(caps))) medida(lectura(app, network, caps)) }
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { avisa(d, network, caps); if (MedidaRed.toca(network.toString(), tipoDe(caps))) medida(lectura(app, network, caps)) }
+                override fun onBlockedStatusChanged(network: Network, blocked: Boolean) { d.bloqueo(blocked) } // F-146 (Android 10 o más)
                 override fun onLost(network: Network) { try { if (cm.activeNetwork == null) { d.red("", "none", false, false); medida(null) } } catch (e: Exception) { } }
             })
             datos = d
@@ -38,9 +39,22 @@ object NetDatosHome {
             d
         } catch (e: Throwable) { NetBgHome.log(app, "Internet por datos móviles: sin aviso de la red (${e.javaClass.simpleName})", "WARN"); null }
     }
+    @Volatile private var ultimaMovil: Network? = null // F-88: la red de datos que se usaba al entrar en un Wi-Fi
+    private fun avisa(d: NetDatos, n: Network, c: NetworkCapabilities) {
+        d.red(n.toString(), tipoDe(c), conVpn(c), c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+        if (tipoDe(c) == "cell") ultimaMovil = n
+    }
+    /** F-88: quien mira la red por defecto lo dice aquí ANTES de sacar conclusiones: Android no asegura a quién avisa primero. */
+    fun aviso(n: Network, c: NetworkCapabilities) { try { datos?.let { avisa(it, n, c) } } catch (e: Throwable) { } }
+    /** F-88: hay un Wi-Fi nuevo, pero lo de internet sigue por los datos hasta que esté estable. */
+    fun estabiliza() = datos?.estabiliza() == true
+    /** F-88: se acaba de pasar al Wi-Fi y las conexiones por datos aún valen unos segundos. */
+    fun solapa() = datos?.solapa() == true
     /** Ningún relé abre o un mensaje no sale con Wi-Fi (NetBg y PluginLan). relays: los de la app; sin ellos, los de la escucha. */
     fun sospecha(ctx: Context, por: String, relays: List<String> = emptyList()) { if (relays.isNotEmpty()) urls = relays; vigila(ctx)?.sospecha(por) }
     fun activo() = NetDatos.salida() != null
+    /** F-146: Android no deja usar ninguna red, aunque la del teléfono siga ahí. */
+    fun cortada() = datos?.cortada() == true
     /** Arrancó o se paró quien usa internet (la app o la escucha). */
     fun revisa() { try { synchronized(this) { datos }?.revisa() } catch (e: Throwable) { } }
 
@@ -90,12 +104,27 @@ object NetDatosHome {
             if (us.isEmpty()) return true
             return algunoResponde(us, EnRed(net))
         }
+        override fun activa() = cm.activeNetwork?.toString() ?: ""
+        @Suppress("DEPRECATION")
+        override fun existe(id: String) = cm.allNetworks.any { it.toString() == id && cm.getNetworkCapabilities(it) != null }
+        override fun avisaBloqueo() = android.os.Build.VERSION.SDK_INT >= 29
+        override fun motivo(): String {
+            val pm = app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            fun si(f: () -> Boolean) = try { if (f()) "sí" else "no" } catch (e: Throwable) { "?" }
+            return "ahorro de batería ${si { pm.isPowerSaveMode }}, reposo ${si { pm.isDeviceIdleMode }}, batería sin restricciones ${si { pm.isIgnoringBatteryOptimizations(app.packageName) }}, ahorro de datos ${si { cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED }}, restringida " +
+                si { android.os.Build.VERSION.SDK_INT >= 28 && (app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isBackgroundRestricted }
+        }
+        override fun uso(ms: Long) = enOrden.execute { try { NetBgHome.redUso(app, ms) } catch (e: Throwable) { } }
         override fun cambio(datos: Boolean) = enOrden.execute { try {
             NetBgHome.redDatos(app)
             val on = activo() // lo de ahora: dos cambios seguidos pueden llegar cruzados
             val t = try { cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }?.let { tipoDe(it) } ?: "none" } catch (e: Exception) { "none" }
-            NexoBlePlugin.live?.notifyListenersExt("onNetDatos", JSObject().put("on", on).put("type", if (on) "cell" else t))
+            if (on) NexoBlePlugin.live?.notifyListenersExt("onNetDatos", JSObject().put("on", true).put("type", "cell")) else NexoBlePlugin.live?.finDatos(t)
         } catch (e: Throwable) { } }
+        override fun salidaDe(id: String): NetDatos.Salida? = ultimaMovil?.takeIf { it.toString() == id && cm.getNetworkCapabilities(it) != null }?.let { EnRed(it) }
+        @Suppress("DEPRECATION")
+        override fun senal(): Int = try { (app.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).connectionInfo?.rssi?.takeIf { it in -126..-1 } ?: 0 } catch (e: Throwable) { 0 }
+        override fun sigue(datos: Boolean) = enOrden.execute { try { NexoBlePlugin.live?.notifyListenersExt("onNetDatos", JSObject().put("on", activo()).put("type", "").put("sigue", true)) } catch (e: Throwable) { } }
         override fun luego(ms: Long, f: () -> Unit) { reloj.postDelayed({ fondo(f) }, ms) }
         override fun fondo(f: () -> Unit) { Thread({ try { f() } catch (e: Throwable) { } }, "nexo-datos").apply { isDaemon = true }.start() }
         override fun ahora() = android.os.SystemClock.elapsedRealtime()

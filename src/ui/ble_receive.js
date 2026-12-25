@@ -1,26 +1,28 @@
+import { presenciaRecibe, presenciaSabe } from './presencia_viva.js'; // D-10
 import { rxClave } from '../core/id_autor.js';
 import { rxApunta, rxTrasGuardar, rxMarca, rxTandaCaja, rxTandaFin, rxTandaEspera, rxTandaListo, rxConfirma } from './rx_disco.js'; // S-29, F-73
 import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
+import { nfVale } from './sello_nombre.js';
 import { e2eOpenAnon } from '../vault/e2e_crypto.js';
 import { diagNotePeerBuild } from './diag_state.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOuterAd } from '../vault/e2e_proto.js';
 import { blobPointerIn, citaIn } from '../net/blob_mailbox.js';
-import { parseGroupEnvelope, groupAttachment, pideGrupos, claveEspera } from './groups.js';
+import { parseGroupEnvelope, groupAttachment, pideGrupos, claveEspera } from './groups.js'; import { sinLocales } from './ble_ack_shared.js';
 import { parseCallSignal } from './calls.js';
 import { parseGroupCallSignal, isGroupCallEnvelope } from './group_call.js';
 import { vaultBorradoPorMi } from '../vault/vault_manager.js';
 import { vaultEarlyTombstoned } from '../vault/vault_early_acts.js';
-import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js';
+import { isBlocked, isGroupWire, msgWhileBlocked, dejaId } from './bloqueo.js'; import { meEscribe, sinMi } from './sin_mi.js'; import { evidLlega, evidPerdido } from './evidencia.js'; // F-90, F-91
 import { fxRevoked } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 // 01-12 (cuadre de transporte, diag_cuadre.js): por qué camino llegó (el prefijo del deviceId)
 function _rxVia(dev) { var d = String(dev || ''); return /^net:/.test(d) ? 'internet' : /^lan:/.test(d) ? 'wifi' : /^wd:/.test(d) ? 'wifi-direct' : d ? 'bluetooth' : '?'; }
-// 3069: ¿texto cifrado del protocolo 2 en una sesión ya hecha? (cabecera de 3 campos: no es un primer mensaje X3DH)
+// 3069: ¿texto cifrado del protocolo 2 en una sesión ya hecha? (cabecera de 3 o 4 campos: no es un primer mensaje X3DH)
 function _e2Established(packed) {
   if (typeof packed !== 'string' || packed.indexOf('E2:') !== 0) return false;
   var hs = packed.substring(3).split(':')[0];
-  return hs.split('.').length === 3;
+  return hs.split('.').length < 5; // 4 = con época poscuántica (SEG-PQ1)
 }
 
 // Métodos de BLE_MESSAGE_METHODS: RECEPCIÓN: lo que entrega el nativo (paquetes, textos, señales) y su reparto.
@@ -69,6 +71,10 @@ export const BLE_RECEIVE_METHODS = {
     }
     var raw = (data && (data.content || data.data || data.message) || '').trim();
     if (raw.charAt(0) !== '{') return Promise.resolve(data);
+    // F-ROTID2: sin mi ID aún (recién abierta, almacén lento) no se sabe si lo que lleva destino es para mí: lo mío se tomaba por ajeno y se
+    // guardaba para reenviarlo. Se espera a tenerlo (lo demás de la cola va detrás, en orden)
+    if (!self.localNexoId && self._nexoIdP && !(data && data._sinId) && /"(to|dn|dt)":"nx|"type":"(r[tqp]|ig)"/i.test(raw))
+      return self._whenLocalId().then(function() { return self._prePayload(Object.assign({}, data, { _sinId: true })); });
     if (raw.indexOf('"type":"ni"') >= 0) {
       var pni = null;
       try { pni = JSON.parse(raw); } catch (e) {}
@@ -98,6 +104,11 @@ export const BLE_RECEIVE_METHODS = {
       var pcq = null;
       try { pcq = JSON.parse(raw); } catch (e) {}
       if (pcq && pcq.type === 'cq') { try { self.calidad.onPeer(pcq, data.deviceId); } catch (e) {} return Promise.resolve(null); }
+    }
+    if (raw.indexOf('"type":"pv"') >= 0) { // D-10: escribiendo, en línea, última vez (sellado)
+      var ppv = null;
+      try { ppv = JSON.parse(raw); } catch (e) {}
+      if (ppv && ppv.type === 'pv') { presenciaRecibe(ppv); return Promise.resolve(null); }
     }
     // Wi-Fi Direct: control de una transferencia (por Bluetooth)
     if (/"type":"w[qanfxsk]"/.test(raw) && self.wifiDirect) {
@@ -157,12 +168,15 @@ export const BLE_RECEIVE_METHODS = {
       if (ps && ps.type === 'sx' && _normId(ps.to) === _normId(self.localNexoId)) {
         // v6.12.0: el puente que lo trajo espera confirmación de este salto (no ve qué hay dentro: puede ser una
         // confirmación o un kx, que no se confirman por su id); sin ella lo guardaba y reintentaba sin fin
+        if (Number(ps.hp) > 0 && self.relay && self.relay.pasoMarca) self.relay.pasoMarca(data.deviceId); // F-120
+        else if (self.relay && self.relay.esPaso && self.relay.esPaso(data.deviceId)) ps.hp = 1; // directo, sin saber que era yo: se confirma igual, sellado
         if (Number(ps.hp) > 0 && ps.msgId && self.relay) self.relay._sendCustody(data.deviceId, ps.msgId);
         if (Number(ps.hp) > 0) self._creditBridge(data.deviceId, ''); // 3323
         return e2eOpenAnon(ps.c).then(function(inner) {
           var ip = null;
           try { ip = JSON.parse(inner); } catch (e) {}
           if (!ip || typeof ip !== 'object') return null;
+          if (Number(ps.hp) > 0 && self.relay && self.relay.pasoLlega) self.relay.pasoLlega(data.deviceId, ip.msgId, ps.msgId); // F-120
           if (Number(ps.hp) > 0) ip.hp = Number(ps.hp); // saltos del sobre (la confirmación vuelve por las rutas)
           var txt = JSON.stringify(ip);
           return self._prePayload(Object.assign({}, data, { content: txt, data: txt, sealed: true }));
@@ -188,6 +202,7 @@ export const BLE_RECEIVE_METHODS = {
       try { pc = JSON.parse(raw); } catch (e) {}
       if (pc && pc.payload && typeof pc.payload.text === 'string' && e2eAnyEncrypted(pc.payload.text)) pc = null;
       var claimed = pc && pc.type === 'chat' && pc.payload ? _normId(pc.from || pc.payload.senderNexoId || '') : '';
+      if (claimed && claimed === _normId(self.localNexoId)) { console.warn('[E2E] Mensaje sin cifrar que dice ser mío: descartado'); return Promise.resolve(null); } // D-2 // i18n-ok: registro
       // 06-12 (group_sobre.js): salvo el de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda
       if (claimed && self._isKnownSender(claimed) && !(data.grpSobre && data.source === 'net')) {
         console.warn('[E2E] Mensaje sin cifrar que dice ser de ' + claimed + ': descartado');
@@ -199,7 +214,7 @@ export const BLE_RECEIVE_METHODS = {
     var p;
     try { p = JSON.parse(raw); } catch (e) { return Promise.resolve(data); }
     // Jump: rutas, custodia y paquetes de paso hacia otro teléfono
-    if (jump && p && /^r[tqp]$/.test(p.type || '') && /^nx[0-9a-z]{8}$/i.test(p.from || '')) self._kickPeer(data.deviceId, p.from);
+    if (jump && p && /^r[tqp]$/.test(p.type || '') && /^nx[0-9a-z]{8}$/i.test(p.from || '') && p.pa !== 1 && !(self.relay && self.relay.esPaso && self.relay.esPaso(data.deviceId))) self._kickPeer(data.deviceId, p.from); // F-120: un nombre de paso no dice de quién es el enlace
     if (jump && self.relay && self.relay.intercept(p, raw, data.deviceId)) return Promise.resolve(null);
     var viaRelay = !!(p && p.to && Number(p.hp) > 0);
     // 3323 (reciprocidad del puente): un paquete para mí que llegó con saltos por el enlace de otro NEXO = ese NEXO me hizo de puente
@@ -211,11 +226,22 @@ export const BLE_RECEIVE_METHODS = {
         // Seguridad 07-12: con la firma del kx comprobada (una firma falsa no fija nada)
         var kxR = self._kxKeyStep(p, true).then(function() { if (p.from && p.b2) self._notePeerBundle(p.from, p.b2); });
         if (p.ss && p.from) self._noteSealPeer(p.from);
+        if (p.from && p.pv === 1) presenciaSabe(p.from, true); // D-10: un puente enciende la marca, nunca la quita
         if (p.nt && p.from) self._noteNetPeer(p.from);
         if (p.from && p.bd) diagNotePeerBuild(p.from, p.bd); // 3020: su build, para el diagnóstico
         if (p.from) self._pqHave.set(_normId(p.from), Number(p.ph) || 0);
         if (p.rq) self._sendKxRouted(p.from, false);
         return kxR.then(function() { return null; }, function() { return null; });
+      }
+      // F-120: por un enlace de paso, un desconocido (una versión anterior) dice quién es sin que nadie se lo pregunte: el enlace sigue siendo de
+      // paso y no se le contesta quién soy. A un contacto, a quien lo pregunta y a quien yo se lo pregunté, como siempre
+      if (self.relay && self.relay.esPaso && (self.relay.esPaso(data.deviceId) || (self.relay.pasoCalla && self.relay.pasoCalla(data.deviceId)))) {
+        // F-124: con internet prestado en marcha, pasoAbre se niega: a quien solo pregunta se le trata igual que si no hubiera preguntado; un
+        // contacto sigue abajo, a que se compruebe que es él
+        if (!((p.rq || _isBLEContact(p.from) || self.relay._agregando() || self.relay._preguntando(data.deviceId)) && self.relay.pasoAbre(data.deviceId)) && !_isBLEContact(p.from)) {
+          if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && typeof self._noteKxPeer === 'function') { self._noteKxPeer(data.deviceId, p); if (self.relay.pasoDice) self.relay.pasoDice(data.deviceId, p.from); }
+          return Promise.resolve(null);
+        }
       }
       // Seguridad 07-12 (punto 1): la clave del kx, con su firma comprobada (proponer un cambio de clave exige un kx firmado y reciente)
       var kxKey0 = /^nx[0-9a-z]{8}$/i.test(p.from || '') ? self._contactKey(p.from) : null; // S4: la clave que YA tenía (antes de este kx)
@@ -249,6 +275,7 @@ export const BLE_RECEIVE_METHODS = {
       if (p.fo && p.from && self.fenix && typeof self.fenix.notaOprf === 'function') self.fenix.notaOprf(p.from, p.fo);  // seguridad 07-12
       if (p.from && typeof self._noteMediaCaps === 'function') self._noteMediaCaps(p.from, Number(p.md) || 0); // M2: ¿muestra AVIF?
       if (p.ss && p.from) self._noteSealPeer(p.from);
+      if (p.from && !p.nk) presenciaSabe(p.from, p.pv === 1); // D-10
       if (p.nt && p.from) self._noteNetPeer(p.from);
       if (p.from && p.bd) diagNotePeerBuild(p.from, p.bd); // 3020: su build, para el diagnóstico
       if (self.ackSystem && /^nx[0-9a-z]{8}$/i.test(p.from || '') && typeof self.ackSystem.markAckBatch === 'function') self.ackSystem.markAckBatch(p.from, p.ab === 1); // esperas eternas, punto 4
@@ -257,7 +284,7 @@ export const BLE_RECEIVE_METHODS = {
       if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && !p.lt && !p.nk) self._pqHave.set(_normId(p.from), Number(p.ph) || 0);
       // v6.11.1: ¿este vecino reenvía sobres 'sx' bien? (las builds anteriores los envolvían como texto suyo)
       if (/^nx[0-9a-z]{8}$/i.test(p.from || '')) { if (p.ss) self._sxHops.add(_normId(p.from)); else self._sxHops.delete(_normId(p.from)); }
-      if (p.wd && self.wifiDirect) { self.wifiDirect.markPeer(p.from); if (!p.nk) self.wifiDirect.notePeerWifi(p.from, !p.wo); } // 01-12: wo = su Wi-Fi apagado
+      if (p.wd && self.wifiDirect) { self.wifiDirect.markPeer(p.from); if (!p.nk && _normId(self._macToNexoId.get(_normMac(data.deviceId)) || '') === _normId(p.from)) { self.wifiDirect.notePeerWifi(p.from, !p.wo); if (!p.lt) self.wifiDirect.tarjeta.entiende(p.from, p.wp === 1); } } // 01-12: wo = su Wi-Fi apagado
       else if (self.wifiDirect) self.wifiDirect.unmarkPeer(p.from); // ya no lo anuncia (p.ej. sin permiso)
       if (self.bigFiles) { if (p.bg) self.bigFiles.markPeer(p.from); else self.bigFiles.unmarkPeer(p.from); self.bigFiles.markL2(p.from, !!p.l2); if (!p.nk) self.bigFiles.markPipe(p.from, !!p.bp); } if (self.l2Fast) self.l2Fast.markPeer(p.from, !!p.l2p); // archivos grandes (2756; L2CAP 2758)
       if (self.caminos && !p.nk) self.caminos.onKx(p); // B.2.10: qué caminos nuevos tiene (aw / hs / rf); el del nativo con la app dormida (nk) no dice nada nuevo
@@ -281,15 +308,17 @@ export const BLE_RECEIVE_METHODS = {
       var sender = p.from || p.payload.senderNexoId;
       // Ronda 2758: lo que llega al abrir la app (buzón de la app cerrada, eventos retenidos) puede llegar antes de
       // cargar el NEXO ID propio, que va en los datos autenticados: sin esperar, el descifrado fallaba y se perdía
-      return self._whenLocalId().then(function() {
-        return e2eOpenText(sender, p.payload.text, e2eOuterAd(sender, self.localNexoId, p.msgId));
+      return self._whenLocalId().then(function(yo) {
+        if (!yo) throw Object.assign(new Error('aún sin el Nexbeat ID propio'), { code: 'SIN_ID' }); // i18n-ok: registro
+        return e2eOpenText(sender, p.payload.text, e2eOuterAd(sender, yo, p.msgId));
       }).then(function(r) {
         var v = self._checkSender(sender, r.senderKey, r.proto);
         if (v === 'drop') return null;
         if (p.ss && v === 'ok') self._noteSealPeer(sender); // v6.11.1: lo dice dentro de un mensaje que descifra bien
         if (p.nt && v === 'ok') self._noteNetPeer(sender);  // v6.13.0: idem, internet por relés
-        p.payload.text = r.text;
-        p.payload.e2e = true; // (para quien lo lea después; la marca que vale es out.e2eOk, que no viaja por el aire)
+        // Del sobre se queda solo lo que hace falta; el contenido (adjuntos incluidos) es el de dentro del cifrado y el id, el suyo.
+        // `e2e` es para quien lo lea después; la marca que vale es out.e2eOk, que no viaja por el aire
+        p = { v: 1, type: 'chat', from: p.from, to: p.to, hp: p.hp, ts: p.ts, seq: p.seq, msgId: p.msgId, payload: { text: r.text, e2e: true, senderNexoId: p.payload.senderNexoId, senderName: p.payload.senderName }, nf: p.nf };
         // Auditoría 23-11 (G-F1): el mensaje es de quien lo cifró (la clave comprobada arriba es la de `sender`), no de quien diga
         // `payload.senderNexoId`: un contacto con su propia sesión ponía ahí el NEXO ID de OTRO y el mensaje se guardaba en el chat
         // de ese otro, a su nombre (y en grupos saltaba «solo admins escriben» y editaba/eliminaba lo ajeno). Se descarta.
@@ -308,7 +337,9 @@ export const BLE_RECEIVE_METHODS = {
         return out;
       }).catch(function(e) {
         // Reintento de uno ya descifrado (tras reiniciar no queda el texto): confirmarlo si se guardó
-        if (e && e.code === 'DUP') { self._ackIfStored(data.deviceId, sender, p.msgId, viaRelay ? _normId(p.from) : null); return null; }
+        if (e && e.code === 'DUP') { if (isBlocked(_normId(sender))) evidPerdido(sender, p.msgId, p.ts).catch(function() {}); self._ackIfStored(data.deviceId, sender, p.msgId, viaRelay ? _normId(p.from) : null); return null; }
+        // F-ROTID2: sin mi ID no se puede abrir: no se da por visto (el buzón del teléfono lo conserva y el otro lo repite)
+        if (e && e.code === 'SIN_ID') { console.warn('[E2E] ' + p.msgId + ' espera: ' + e.message); rxMarca(self, p.msgId, false, sender); return null; }
         console.warn('[E2E] No se pudo descifrar un mensaje de ' + (p.from || '?') + ': ' + (e && e.message));
         // 3069: desatasco (resync.js): se apunta para pedírselo otra vez; si era de una sesión ya hecha, puede ser un atasco
         if (typeof window.NEXO_resyncNote === 'function' && e && (e.code === 'DESYNC' || (e.code === 'BAD' && _e2Established(p.payload.text)))) window.NEXO_resyncNote(sender, p.msgId, e.code);
@@ -373,12 +404,12 @@ export const BLE_RECEIVE_METHODS = {
             // Ronda 2768 (seguridad): el primer trozo sin cifrar de un texto largo o un archivo que dice ser de un
             // contacto lo escribió otro (se descarta al juntarse): no apunta esta conexión como suya
             var plainChunk = (p0.t === 'c' || p0.t === 'f') && typeof p0.d === 'string' && !/^E[12]:/.test(p0.d) && self._isKnownSender(from0);
-            if (!passing && !plainChunk && /^nx[0-9a-z]{8}$/i.test(from0)) self._kickPeer(deviceId, from0);
+            if (!passing && !plainChunk && /^nx[0-9a-z]{8}$/i.test(from0) && !(self.relay && self.relay.esPaso && self.relay.esPaso(deviceId))) self._kickPeer(deviceId, from0);
           }
         } catch (kickErr) {}
         var source = data.source || 'unknown';
         if (source !== 'gatt_server' && source !== 'gatt_client' && source !== 'broadcast') source = 'gatt_client';
-        var messageId = null, senderName = null, senderUUID = null;
+        var messageId = null, senderName = null, senderUUID = null, nomSello = '';
         var content = data.content || data.data || data.message || '';
         var trimmedContent = (content || '').trim();
         var isProtocol = false;
@@ -401,7 +432,7 @@ export const BLE_RECEIVE_METHODS = {
         } catch (e) {}
         if (isProtocol) {
           if (self.ackSystem) {
-            var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: trimmedContent, ts: data.timestamp, entero: data.entero === true });
+            var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: trimmedContent, ts: data.timestamp, entero: data.entero === true, at: data.rxAt, medio: data.medio === true });
             if (fragmentHandled) return;
           }
           // (el ping/pong de la app ya no existe —paso 2 de la fase 2 de Bluetooth: la prueba de vida es del nativo—; uno que
@@ -409,7 +440,7 @@ export const BLE_RECEIVE_METHODS = {
           return;
         }
         if (self.ackSystem) {
-          var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: content, ts: data.timestamp, entero: data.entero === true });
+          var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: content, ts: data.timestamp, entero: data.entero === true, at: data.rxAt, medio: data.medio === true });
           if (fragmentHandled) return;
         }
         var ctrl = null;
@@ -437,7 +468,7 @@ export const BLE_RECEIVE_METHODS = {
 
             if (json.v === 1 && json.type === 'chat' && json.payload) {
               if (typeof json.payload.text === 'string') content = json.payload.text;
-              if (json.payload.senderName) senderName = json.payload.senderName;
+              if (json.payload.senderName) { senderName = json.payload.senderName; nomSello = json.nf; }
               if (json.payload.senderNexoId) senderUUID = json.payload.senderNexoId;
               if (!messageId && json.msgId) messageId = json.msgId;
             } else {
@@ -463,6 +494,8 @@ export const BLE_RECEIVE_METHODS = {
           var contactByDevice = _getContactByDeviceId(deviceId);
           if (contactByDevice) senderUUID = contactByDevice.nexoId || contactByDevice.deviceUUID;
         }
+        // D-2: nada de fuera es mío. Mi propio ID es el chat de mis notas: sin esto, cualquiera cerca podía escribir o borrar en ellas
+        if (!isControl && senderUUID && _normId(senderUUID) === _normId(self.localNexoId)) { console.warn('[E2E] Llega algo que dice ser mío: descartado sin guardar'); return; } // i18n-ok: registro
         // Ronda 2768 (seguridad): un mensaje de un contacto que no llegó cifrado lo escribió otro (ver _prePayload): ni se
         // guarda, ni se muestra, ni cambia la dirección del contacto (antes la pasaba a la del intruso)
         // (06-12: o lo de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda: group_sobre.js)
@@ -482,8 +515,11 @@ export const BLE_RECEIVE_METHODS = {
           var bAtt = ctrl && ctrl.payload && ctrl.payload.attachment;
           if (!(!bAtt && isGroupWire(content))) {
             if (!self._blockLogAt || Date.now() - self._blockLogAt > 60000) { self._blockLogAt = Date.now(); console.log('[BLOQUEO] Llega algo de ' + _normId(senderUUID) + ' (bloqueado): descartado sin ✓✓'); }
+            if (!bAtt && data.e2eOk === true) evidLlega(senderUUID, messageId, content, data.timestamp, json && json.ts, senderName, data.e2eSenderKey); // F-91
+            if (!bAtt && data.e2eOk === true) self._callMuda(senderUUID, parseCallSignal(content));
             return;
           }
+          dejaId(messageId); // lo de un grupo sí se confirma
         }
         // Fénix fase 3 (06-12): el teléfono que recuperó la cuenta de este contacto y del que alguien dijo «No fue él» (fenix_rev.js)
         if (!isControl && senderUUID && fxRevoked(_normId(senderUUID), deviceId, { relayed: !!(data.viaRelay || data.sealed) })) {
@@ -491,10 +527,9 @@ export const BLE_RECEIVE_METHODS = {
           return;
         }
         // Lo que mandó MIENTRAS lo tenía bloqueado y su teléfono reintenta tras desbloquearlo: tampoco entra (como WhatsApp). La hora es la
-        // de cuando lo escribió (va en el id, «msg» + hora; si no, la del sobre, que es la del reenvío). Se confirma (✓✓) para que pare.
+        // de cuando lo escribió (va en el id, «msg» + hora; si no, la del sobre, que es la del reenvío). Tampoco se confirma: nunca se vio (F-90).
         if (!isControl && senderUUID && messageId && json && msgWhileBlocked(_normId(senderUUID), messageId, json.ts) && !(!(ctrl && ctrl.payload && ctrl.payload.attachment) && isGroupWire(content))) {
           console.log('[BLOQUEO] ' + messageId + ' de ' + _normId(senderUUID) + ' es de cuando estaba bloqueado: descartado');
-          if (self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, data.viaRelay ? data.relayOrigin : null);
           return;
         }
         // Decisión del dueño 23-11 (7A, auditoría C-N5): el PRIMER mensaje de alguien que no es contacto ya no lo agrega solo (con el
@@ -518,6 +553,7 @@ export const BLE_RECEIVE_METHODS = {
         };
         if (!isControl && ajeno && !(sinLista && pideGrupos(content))) {
           var snx = _normId(senderUUID);
+          var pide = function() { nfVale(nomSello, data.e2eSenderKey, messageId, snx, self.localNexoId, senderName).then(function(n) { self._msgRequest(snx, n, data.e2eSenderKey, function() { self._handlePayload(data); }, messageId || null, data.viaRelay ? null : deviceId); }); }; // su nombre, solo si lo selló él
           if (sinLista && data.e2eSenderKey && String(content).indexOf('"nexo_act"') >= 0) { // un aviso 1 a 1: si es de un miembro, no abre una solicitud (soloAviso)
             if (self.groups.ready) rxTandaEspera(self, self.groups.ready.then(function() { return true; }));
             self.groups.whenLoaded(claveEspera(senderUUID, messageId, data.e2eSenderKey), otraVez);
@@ -526,7 +562,7 @@ export const BLE_RECEIVE_METHODS = {
           // F-84: de un miembro de un grupo mío, para ese grupo y con SU clave: sigue al grupo (no es una solicitud ni entra en la libreta)
           var adm = messageId && !(ctrl && ctrl.payload && ctrl.payload.attachment) && self.groups && typeof self.groups.admite === 'function' ? self.groups.admite(snx, content, data.e2eOk === true ? data.e2eSenderKey : '', !!(data.grpSobre && data.source === 'net')) : false;
           if (adm && typeof adm.then === 'function') {
-            adm.then(function(si) { if (si) self._handlePayload(data); else if (self.groups.soloAviso(snx, content)) return; else if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId); });
+            adm.then(function(si) { if (si) self._handlePayload(data); else if (self.groups.soloAviso(snx, content)) return; else if (typeof self._msgRequest === 'function') pide(); });
             return;
           }
           if (adm !== true) {
@@ -534,7 +570,7 @@ export const BLE_RECEIVE_METHODS = {
           // Prueba destructiva 3247 (decisión A del dueño): CIFRADO y SIN id también va a Solicitudes. Antes exigía id y lo que no lo traía
           // seguía al auto-agregado de abajo (contacto nuevo con el nombre que él quisiera, saltándose la bandeja). Nunca se agrega solo.
           if (self.groups && typeof self.groups.soloAviso === 'function' && self.groups.soloAviso(snx, content)) return; // F-84
-          if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId || null);
+          if (typeof self._msgRequest === 'function') pide();
           return;
           }
         }
@@ -558,7 +594,7 @@ export const BLE_RECEIVE_METHODS = {
           // leer la lista, sobre todo lo que el nativo ya confirmó. Queda en disco (keepLate, como los largos) y entonces sale su ✓✓.
           if (data.e2eOk === true && typeof self.groups.keepLate === 'function') {
             var enDisco = self.groups.keepLate(messageId, { s: senderUUID, t: content, d: deviceId, k: data.e2eSenderKey || '',
-              m: { fr: senderUUID, f: senderName || '', msgId: messageId, seq: msgSeq || 0, hp: data.viaRelay ? 1 : 0, rxTs: data.timestamp || Date.now() } }, ajeno);
+              m: { fr: senderUUID, f: senderName || '', nf: nomSello || undefined, msgId: messageId, seq: msgSeq || 0, hp: data.viaRelay ? 1 : 0, rxTs: data.timestamp || Date.now() } }, ajeno);
             // F-84: de quien no es contacto aún no se sabe si es un miembro con SU clave: en disco, pero sin ✓✓ hasta comprobarlo con la lista
             if (ajeno) { rxTandaListo(self, messageId, true); rxTandaEspera(self, enDisco); }
             else {
@@ -571,6 +607,8 @@ export const BLE_RECEIVE_METHODS = {
           self.groups.whenLoaded(ajeno ? claveEspera(senderUUID, messageId, data.e2eSenderKey) : rxClave(senderUUID, messageId), otraVez);
           return;
         }
+        // F-90: me escribe 1 a 1: me tiene
+        if (!isControl && senderUUID && messageId && data.e2eOk === true && sinMi(senderUUID) && !isGroupWire(content) && !(self.groups && self.groups.deGrupo(content, messageId))) meEscribe(self, senderUUID, messageId);
         var ackTo = data.viaRelay ? data.relayOrigin : null;
         // Fase B (build 2969): PUNTERO a un archivo del buzón de relés (adjunto con payload 'ptr'): se baja, verifica y descifra
         // ANTES de guardar/mostrar/confirmar — el ✓✓ significa «el archivo YA está en este teléfono». Solo 1-a-1 (grupo/Jump: Fase C).
@@ -616,13 +654,13 @@ export const BLE_RECEIVE_METHODS = {
         var isControl0 = isControl;
         var attachmentData = null;
         if (ctrl && ctrl.payload && ctrl.payload.attachment) attachmentData = ctrl.payload.attachment;
-        var msgContent = attachmentData ? JSON.stringify(attachmentData) : content;
+        var msgContent = attachmentData ? JSON.stringify(attachmentData) : data._blobResolved ? content : sinLocales(content); // SEG-R 6
         // Ronda 2758: mensaje de grupo (sobre nexo_grp): va al chat del grupo; si no vale (no es miembro), fuera
         var grp = null, genv = !attachmentData ? parseGroupEnvelope(msgContent) : null;
         if (genv) {
           grp = senderUUID && self.groups ? self.groups.receive(genv, senderUUID, messageId) : null;
           if (!grp) { ackNow(); if (!(self.groups && self.groups.lastCtl)) console.warn('[GROUP] Sobre de grupo descartado (de ' + senderUUID + ')'); return; }
-          msgContent = grp.content;
+          msgContent = data._blobResolved ? grp.content : sinLocales(grp.content);
           attachmentData = groupAttachment(msgContent); // foto, audio, archivo… dentro del sobre (fase 2)
         }
         // Ronda 2758: señal de una llamada de voz (no es un mensaje: ni se guarda ni se muestra)
@@ -691,7 +729,7 @@ export const BLE_RECEIVE_METHODS = {
           content: msgContent,
           messageId: messageId,
           senderName: senderName,
-          senderNexoId: senderUUID,
+          senderNexoId: senderUUID, e2e: data.e2eOk === true, // descifrado aquí de verdad (como ble_ack_resume.js)
           seq: msgSeq || 0,
           timestamp: rxPlace.ts, late: rxPlace.late, rxTs: rxPlace.rxTs, // F-11a: en vivo también en su lugar
           attachmentType: attachmentData ? attachmentData.attachmentType : null,

@@ -18,11 +18,12 @@ import { _pickContact } from './ui_bits.js';
 import { _getGradientForUUID, _getInitials } from './ble_helpers.js';
 import { _hideCameraPreviewOverlay } from './camera.js';
 import { vaultAppendMessage, vaultFindContactByNexoId } from '../vault/vault_manager.js';
-import { t } from './i18n.js';
-import { isBlocked } from './bloqueo.js';
+import { t } from './i18n.js'; import { esNotas } from './notas.js';
+import { isBlocked } from './bloqueo.js'; import { sinMi } from './sin_mi.js';
 import { openCallReply, closeCallReply } from './call_reply.js';
 import { registerCallBar, minimizeCall, canMinimize, callInfo } from './call_bar.js';
 import { initCallPip, miniOpen } from './call_pip.js';
+import { installCallFull, suenaEntrante, trasDesbloquear } from './call_full.js';
 import { bindCallGestures, peerTransform, zoomReset } from './call_gestos.js';
 import { mergeCheck, mergeCalls } from './call_merge.js';
 import { bridgeOf } from './call_bridge.js';
@@ -88,7 +89,7 @@ function _stopTone() {
 function _startIncomingTone() {
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && _callNotif) return;
   var pl = _plugin();
-  var ringing = function() { var c = _calls(), s = c && c.state(); return !!(s && s.state === 'ringing') && !_ring; };
+  var ringing = function() { return suenaEntrante() && !_ring; }; // F-132: también la segunda y la de grupo
   if (!pl || typeof pl.ringerMode !== 'function') { _startTone(true); return; }
   _ring = { ctx: null, timer: null, pending: true }; // (mientras se pregunta el modo: que no se pida dos veces)
   Promise.resolve(pl.ringerMode()).then(function(r) {
@@ -779,7 +780,7 @@ function _render(st) {
       var peer = cur.nx, upId = cur.id, me = _normId(_bi() && _bi().localNexoId);
       var gcall = _bi() && _bi().gcall;
       if (!gcall) { callToast(t('grp_call_na', 'Las llamadas de grupo no están disponibles'), 3000); return; }
-      _pickContact({ title: t('call_add_pick', 'Agregar a la llamada'), exclude: [peer, me], onPick: function(nx) {
+      trasDesbloquear(function() { _pickContact({ title: t('call_add_pick', 'Agregar a la llamada'), exclude: [peer, me], onPick: function(nx) {
         // #224 (dueño 16-11: «cuando hago una videollamada con otro contacto y luego agrego un contacto a la videollamada, no debería
         // quitarse toda la parte de video»): la videollamada pasa a la de grupo SIN cortar: la misma cámara, la imagen del otro en el
         // mismo sitio (arriba) y el nuevo sonando abajo; el otro entra solo (sin colgar: su lado hace lo mismo). De voz, como antes.
@@ -795,7 +796,7 @@ function _render(st) {
         try { calls.hangup(); } catch (e) {}
         // #221 (dueño 15-11): el que ya estaba en la llamada entra solo a la de grupo (lleva el id de esta llamada), sin volver a contestar
         setTimeout(function() { gcall.start([peer, nx], false, null, { upgrade: { nx: peer, id: upId } }).catch(function(err) { callToast((err && err.message) || 'Error', 3500); }); }, 400);
-      } });
+      } }); });
     }, two ? 'nc-off' : ''));
     bt.appendChild(_btn('phone', t('call_hangup', 'Colgar'), 'call-hangup', function() { haptic('confirm'); calls.hangup(); }, 'nc-red'));
     bt.classList.toggle('nc-many', bt.children.length >= 6); // videollamada (7): letra algo menor; voz (4): como siempre
@@ -813,10 +814,10 @@ export function notifyIncoming(st, texto) { // texto: el del aviso de mensaje (n
   if (pl && typeof pl.notifyCall === 'function') { pl.notifyCall({ chatId: st.nx, name: _name(st.nx), video: !!st.video, offerId: st.offerMid || '' }).catch(function() {}); _callNotif = true; return; }
   if (pl && typeof pl.notifyMessage === 'function') pl.notifyMessage({ chatId: st.nx, name: _name(st.nx), msgId: st.id, text: texto || t('call_incoming_notif', '📞 Llamada entrante'), count: 1 }).catch(function() {});
 }
-var _callNotif = false;
+var _callNotif = false, _tonoSuelto = false;
 function _lockScreenDone() { var pl = _plugin(); if (pl && typeof pl.callScreenDone === 'function') pl.callScreenDone().catch(function() {}); }
 // ¿Sigue la llamada con la app abierta sobre el bloqueo? (la otra de las dos, F-29)
-function _enLlamada() { return [_calls(), _calls2()].some(function(c) { return c && c.call && c.call.state !== 'ended'; }); }
+function _enLlamada() { var b = _bi(); return !!(b && b.gcall && b.gcall.gc) || [_calls(), _calls2()].some(function(c) { return c && c.call && c.call.state !== 'ended'; }); } // F-132: también la de grupo
 // lost (F-67): {nx, video, offerMid} de una entrante que nadie atendió → el nativo deja «Llamada perdida»
 // nx (F-29): solo el aviso de ese contacto: con dos llamadas, la otra puede seguir sonando
 export function clearCallNotif(lost, nx) {
@@ -892,6 +893,7 @@ function _startCall(cid, video) {
   var b = _bi(), c1 = b && b.calls, c2 = b && b.calls2, nx = _normId(cid);
   if (!c1 || !nx) return;
   if (isBlocked(nx)) { haptic('confirm'); callToast(t('block_call', 'Desbloquea a este contacto para llamarle'), 3000); return; } // bloqueo (24-11)
+  if (sinMi(nx)) { haptic('confirm'); callToast(t('sinmi_call', 'Para llamarse, los dos tienen que tenerse como contactos.'), 3500); return; } // F-90
   if (callCount() >= 2) { haptic('confirm'); callToast(t('call_max_two', 'Ya tienes dos llamadas a la vez. Cuelga una para llamar a alguien más'), 3500); return; }
   var busyWith = [c1.call, c2 && c2.call].filter(Boolean).some(function(c) { return _normId(c.nx) === nx; });
   if (busyWith) { callToast(t('call_already_with', 'Ya estás en una llamada con este contacto'), 3000); return; }
@@ -922,7 +924,7 @@ var CALL_CONNECT_WAIT_MS = 15000;
 var _connecting = {};
 if (typeof window !== 'undefined') window.NEXO_startCall = function(nx, video) { _startCall(nx, video); }; // 27-11: «Llamar» de la tarjeta de un miembro (member_card.js)
 function _refreshButton() {
-  var cid = _getCurrentContactId(), gs = _bi() && _bi().groups, show = cid && !(gs && gs.isGroup(cid)) ? '' : 'none';
+  var cid = _getCurrentContactId(), gs = _bi() && _bi().groups, show = cid && !(gs && gs.isGroup(cid)) && !esNotas(cid) ? '' : 'none';
   var full = callCount() >= 2; // #222: con dos llamadas, apagados (se ven, y al tocarlos dicen por qué)
   ['nexo-call-btn', 'nexo-video-btn'].forEach(function(id) {
     var b = document.getElementById(id); if (!b) return;
@@ -949,7 +951,10 @@ function _onCountChange() {
 
 export function installCallsUi() {
   _installButton();
-  // 3155: la llamada 1-a-1 minimizada (barra arriba, call_bar.js)
+  installCallFull(function() { _callNotif = false; if (!_ring) { _tonoSuelto = true; _startIncomingTone(); } }); // F-132
+  ['nexo:call2', 'nexo:gcall', 'nexo:gcallEnded'].forEach(function(n) { window.addEventListener(n, function() { setTimeout(function() { // la segunda y la de grupo no paran ese tono ni sueltan el bloqueo
+    if (_tonoSuelto && !suenaEntrante()) { _tonoSuelto = false; _stopTone(); } if (n === 'nexo:gcallEnded' && !_enLlamada()) _lockScreenDone(); }, 0); }); });
+    // 3155: la llamada 1-a-1 minimizada (barra arriba, call_bar.js)
   registerCallBar('1', {
     el: function() { return document.getElementById('nexo-call-screen'); },
     can: function() { var c = _calls(), s = c && c.state(); return !!(s && (s.state === 'active' || s.state === 'calling')); },

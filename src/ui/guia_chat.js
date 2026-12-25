@@ -130,7 +130,7 @@ function _pide(p) {
   if (p === 'reaccionar') return t('guia_p2', 'Dale dos toques a este mensaje para ponerle ❤️.');
   if (p === 'voz') return t('guia_p3', 'Ahora una nota de voz: mantén presionado el micrófono 🎤 y suéltalo para enviarla.');
   if (p === 'cerca') return t('guia_p4', '¿Hay alguien con Nexbeat a tu lado? Lo encuentro por Bluetooth, aunque no haya internet.');
-  return t('guia_p5', 'Invita a quien más te escribe: en cuanto toque el enlace, ya están conectados.');
+  return t('guia_p5', 'Invita a quien más te escribe: en cuanto toque el enlace te llega su solicitud. La aceptas y ya pueden hablar.');
 }
 function _letreroTxt(p) {
   if (p === 'escribir') return t('guia_l1', 'Escribe aquí');
@@ -175,7 +175,7 @@ function _siguiente(delay) {
   _luego(function() {
     var p = guiaPendiente();
     if (!p) {
-      _burbuja(t('guia_fin', '¡Listo! Ya sabes lo básico 🙌 Cuando quieras, vuelve a «Agregar» para sumar a más gente.'), false);
+      _burbuja(t('guia_fin', '¡Listo! Ya sabes lo básico 🙌 Cuando quieras, toca el botón + para sumar a más gente.'), false);
       console.log('[GUIA] Guía completa');
       return;
     }
@@ -286,7 +286,7 @@ export function guiaAbrir() {
   var bar = _el('div', 'pf'), inp = _el('input'); inp.id = 'nx-guia-input'; inp.type = 'text'; inp.maxLength = 500; inp.autocomplete = 'off';
   inp.placeholder = t('pri_test_ph', 'Escribe un mensaje');
   var rec = _el('span', 'prc'); bar.style.position = 'relative';
-  var send = _el('button', 'pe', '🎤'); send.id = 'nx-guia-send';
+  var send = _el('button', 'pe', '🎤'); send.id = 'nx-guia-send'; send.setAttribute('aria-label', t('guia_mic', 'Nota de voz'));
   bar.append(inp, rec, send);
   ov.append(head, list, bar);
   _g = { ov: ov, list: list, inp: inp, send: send, bar: bar, rec: rec, timers: [], paso: null, obj: null, idleT: null, tap: 0 };

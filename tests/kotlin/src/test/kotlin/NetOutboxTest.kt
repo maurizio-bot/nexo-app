@@ -182,7 +182,7 @@ class NetOutboxTest {
                 assertTrue(avisos.isEmpty(), "$type: antes del plazo no")
                 Thread.sleep(9_500L)
                 assertEquals(if (quiere) 1 else 0, avisos.size, "$type a los ${System.currentTimeMillis() - t0} ms: $logs")
-                assertEquals(quiere, logs.any { it.contains("Wi-Fi sin internet") })
+                assertEquals(quiere, logs.any { it.contains("se comprueba la red") })
             } finally { bg.stop() }
         }
     }

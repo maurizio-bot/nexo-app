@@ -60,10 +60,19 @@ internal object OutboxWake {
         } catch (e: Throwable) { }
     }
 
+    /** F-100: la alarma de vigilancia con NEXO viva: ¿siguen vivas las conexiones con los relés? (NetBgVida). Casi siempre no hay nada que mirar. */
+    fun repasoInternet(ctx: Context) {
+        val bg = NetBgHome.peek() ?: return
+        if (!NetBgVida.toca(bg)) return
+        awake(ctx, NetBgVida.ESPERA_MS + 1_000L)
+        Thread({ try { NetBgVida.repasa(bg) { awake(ctx, AWAKE_MS) } } catch (e: Throwable) { Log.w(TAG, "repaso de internet: ${e.javaClass.simpleName}") } }, "nexo-repaso").apply { isDaemon = true }.start()
+    }
+
     private fun awake(ctx: Context, ms: Long) {
         try {
             (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:bandeja")
                 ?.apply { setReferenceCounted(false) }?.acquire(ms)
+            MedidaBatHome.candado("bandeja", ms, true)
         } catch (e: Throwable) { }
     }
     /** Empieza un escaneo o una conexión para la bandeja: el teléfono despierto lo que dura (si no, se dormiría a medias). */

@@ -51,4 +51,21 @@ class RepartoLeeTest {
         assertEquals(0, o.leeNueva(A, t), "ya estaba para salir: no cuenta dos veces")
         assertTrue(o.confirmed(A, "msg_1")); assertEquals(0, o.leeNueva(A, t + 1), "con ✓✓: fuera")
     }
+
+    // F-143: un relé que va y viene no se anuncia; si alguien se queda sin donde escribirme, pronto; si no, cuando se asienta (5 min)
+    @Test fun seAnunciaCuandoSeAsienta() {
+        val pares = listOf(listOf("a", "b"), listOf("c", "d")); val u = { d: List<String>, l: List<String> -> RelayPolicy.urgeDecirlo(d, l, pares) }
+        val v = RelayPolicy.LeeVigia(); assertFalse(v.changed("a,b,c,d", true, 0L, u)); var t = 0L; var n = 0
+        repeat(240) { i -> t += 5_000L; if (v.changed(if (i / 12 % 2 == 0) "b,c,d" else "a,b,c,d", true, t, u)) n++ }
+        assertEquals(0, n, "20 min yendo y viniendo"); assertFalse(v.changed("a,b,c,d", true, t + 5_000L, u)); t += 10_000L
+        assertFalse(v.changed("b,c,d", true, t, u)); assertFalse(v.changed("b,c,d", true, t + 299_000L, u)); assertTrue(v.changed("b,c,d", true, t + 300_000L, u), "asentado")
+        t += 400_000L; assertFalse(v.changed("c,d", true, t, u)); assertFalse(v.changed("c,d", true, t + 14_000L, u)); assertTrue(v.changed("c,d", true, t + 15_000L, u), "sin ninguno del par: ya")
+    }
+    @Test fun cuandoUrge() {
+        val d = listOf("a", "b", "c", "d"); val no = emptyList<String>()
+        assertFalse(RelayPolicy.urgeDecirlo(d, d + "e", listOf(no)), "solo uno más"); assertTrue(RelayPolicy.urgeDecirlo(listOf("a", "c", "d"), d, listOf(listOf("a", "b"))), "vuelve el que faltaba de su par")
+        assertFalse(RelayPolicy.urgeDecirlo(d, listOf("b", "c", "d"), listOf(no, listOf("a", "b"))))
+        assertTrue(RelayPolicy.urgeDecirlo(d, listOf("c", "d"), listOf(no)), "sin reparto y faltan dos"); assertFalse(RelayPolicy.urgeDecirlo(d, listOf("b", "d"), listOf(listOf("a", "b"))))
+        assertTrue(RelayPolicy.urgeDecirlo(listOf("a", "c"), listOf("c"), listOf(listOf("a", "b"))), "de su par solo leía ese"); assertTrue(RelayPolicy.urgeDecirlo(d, listOf("x"), emptyList()), "ninguno de los dichos")
+    }
 }

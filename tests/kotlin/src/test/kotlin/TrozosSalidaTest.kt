@@ -30,7 +30,8 @@ class TrozosSalidaTest {
     }
     private val out = OutboxBle({ B }, { bg }, { if (it == A) key else null }, link) { t }
     private val d = (0 until 30_000).joinToString("") { ('a' + it % 26).toString() } + "FIN"
-    private fun cab(id: String, tipo: String = "f") = JSONObject().put("v", 2).put("t", tipo).put("m", id).put("a", "xyz").put("fr", B).put("tp", "image").put("sl", "s").toString()
+    private fun cab(id: String, tipo: String = "f") = JSONObject().put("v", 2).put("t", tipo).put("m", id).put("a", "Hyz").put("fr", B).put("tp", "image").put("sl", "s")
+        .put("s3", "firma(msg3|$tipo|$id|$B|$A|Hyz|${d.length}|" + java.security.MessageDigest.getInstance("SHA-256").digest(d.toByteArray()).joinToString("") { "%02x".format(it) } + ")").toString()
     private fun mete(vararg ids: String, p: String = "") {
         ids.forEach { assertTrue(bg.outbox.spool!!.putBt(it, cab(it), d, t)) }
         bg.outboxSet(ids.map { NetOutbox.Item(it, A, p, t).also { x -> x.bt = true } }, "", ""); t += NetOutbox.FILE_GRACE_MS + 5_000
@@ -39,7 +40,7 @@ class TrozosSalidaTest {
     // el teléfono del otro
     private var buzon = BgInbox(java.io.File.createTempFile("buzon", ".jsonl").apply { delete() })
     private val vuelta = ArrayList<Pair<String, String>>(); private var firma = true
-    private fun receptor() = TrozosBt(buzon::addTrozos, buzon::trozosDe, { _, _, _, _, _ -> true }, { l, j -> vuelta.add(l to j) },
+    private fun receptor() = TrozosBt(buzon::addTrozos, buzon::trozosDe, { _, _, _, _, _ -> true }, { l, j -> vuelta.add(l to j) }, { m, f, a, n -> buzon.integro(m, f, a, n, A, { "firma($it)" }) },
         { l, i -> if (firma) vuelta.add(l to JSONObject().put("v", 1).put("type", "ack").put("msgId", i.msgId).put("from", A).put("a", NetBg.ackMac(key, "ack|${i.msgId}|$A|$B")).toString()) },
         { _, f -> f() }, { _, _ -> }, { t })
     private var rx = receptor()
@@ -62,7 +63,7 @@ class TrozosSalidaTest {
         val n = trozos.size; out.pump(); assertEquals(n, trozos.size, "espera su ✓✓")
         firma = true; t += 8_001; out.pump(); assertEquals(n + 1, trozos.size, "vuelve a preguntar con un solo trozo")
         entrega(); assertEquals(0, bg.outbox.size())
-        assertTrue(trozos.all { it.getString("k") == TrozosBt.suma(it) })
+        assertTrue(trozos.all { it.getString("k") == TrozosBt.suma(it) }); assertTrue(trozos.filter { it.getInt("i") == 0 }.all { it.getString("kc") == TrozosBt.sumaCab(it) })
     }
     @Test fun conPerdidasLlegaIgual() {
         mete("msg_foto"); out.seed("m1", A); var k = 0; out.pump()

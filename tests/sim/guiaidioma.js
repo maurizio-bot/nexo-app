@@ -7,7 +7,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 (async () => {
   const dir = path.resolve(__dirname, '../../src/ui/i18n');
-  const load = async (l) => Object.assign({}, (await import(pathToFileURL(path.join(dir, l + '.js')))).default, (await import(pathToFileURL(path.join(dir, l + '_b.js')))).default);
+  const load = async (l) => Object.assign({}, (await import(pathToFileURL(path.join(dir, l + '.js')))).default, (await import(pathToFileURL(path.join(dir, l + '_b.js')))).default, (await import(pathToFileURL(path.join(dir, l + '_c.js')))).default);
   const es = await load('es');
   const PANT = /^(welcome_|pri_|about_|add_near_|invite_title2|invite_more2|invite_sub2|add_by_id2|ph_addid2|chat_reply$|chat_day_)/;
   const keys = Object.keys(es).filter((k) => PANT.test(k) && /[a-záéíóúñ]{3}/i.test(es[k].replace(/<[^>]+>|Nexbeat/g, '')));

@@ -1,0 +1,87 @@
+{
+ "nota": "F-149: suma de la cabecera del primer trozo. La misma en la app (_headCheck), en TrozosBt.sumaCab y en tests/sim/trozos_salida.js",
+ "casos": [
+  {
+   "n": "foto con opciones",
+   "o": {
+    "v": 2,
+    "t": "f",
+    "m": "msg_1",
+    "i": 0,
+    "n": 3,
+    "d": "QUJD",
+    "a": "Hq1",
+    "f": "Ana 🌻",
+    "fr": "nx12345678",
+    "ts": 1798109520741,
+    "seq": 7,
+    "tp": "image",
+    "xs": "E2:QUJDREVG",
+    "sl": "abc/+=",
+    "dn": "nxabcdefgh",
+    "k": "zzz",
+    "kc": "yyy"
+   },
+   "kc": "1sc73z4"
+  },
+  {
+   "n": "lo que cambia al partirlo otra vez no cuenta",
+   "o": {
+    "v": 2,
+    "t": "f",
+    "m": "msg_1",
+    "i": 0,
+    "n": 9,
+    "d": "QU",
+    "a": "Hq1na0",
+    "f": "Ana 🌻",
+    "fr": "nx12345678",
+    "ts": 1798109520741,
+    "seq": 7,
+    "tp": "image",
+    "xs": "E2:QUJDREVG",
+    "sl": "abc/+=",
+    "dn": "nxabcdefgh",
+    "hp": 2,
+    "ro": 5,
+    "ra": "Hq0"
+   },
+   "kc": "1sc73z4"
+  },
+  {
+   "n": "otros tipos",
+   "o": {
+    "v": 2,
+    "t": "c",
+    "m": "msg_2",
+    "i": 0,
+    "n": 1,
+    "d": "QUJD",
+    "du": 3.5,
+    "w": 1.0,
+    "nf": {
+     "c": "x"
+    },
+    "q": true,
+    "z": null,
+    "cl": 0,
+    "e": -3
+   },
+   "kc": "1a6yype"
+  },
+  {
+   "n": "barras y comillas",
+   "o": {
+    "v": 2,
+    "t": "f",
+    "m": "msg_3",
+    "i": 0,
+    "n": 1,
+    "d": "QQ==",
+    "mt": "image/jpeg",
+    "fn": "a\"b\\c=1|d.jpg"
+   },
+   "kc": "6j80nr"
+  }
+ ]
+}

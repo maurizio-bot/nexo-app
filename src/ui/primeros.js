@@ -22,10 +22,13 @@ import { displayNameLocked, conNombre } from './display_name.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { pistasChat } from './pistas.js';
 import { guiaEmpieza, guiaAbrir, guiaAviso } from './guia_chat.js'; // dueño 05-12: la guía interactiva (chat «Nexbeat» fijo arriba)
+import { saludoPendiente, saludoToca } from './enviadas.js'; // F-94
+import { _vaultLoadMessages } from './ble_helpers.js';
 import { cuentaPortada } from './cuenta_inicio.js'; // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta»
 import { copiaNativa } from '../fenix/copia_cuenta.js';
+import { ponLetrero } from './toast.js';
 
-var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los avisos
+var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los permisos
 var K_PORTADA = 'nexbeat_portada';     // '1' = ya se vio la portada
 var K_MAGIA_CERCA = 'nexbeat_magia_cerca', K_MAGIA_LLEGO = 'nexbeat_magia_llego', K_PISTA_LLAMADA = 'nexbeat_pista_llamada';
 var WELCOME_DONE = 'nexo_welcome_done'; // el de welcome_guide.js: la guía larga ya no sale sola
@@ -42,11 +45,8 @@ function _nameOf(nx) {
 }
 function _toast(txt, ms) {
   try {
-    var old = document.getElementById('nx-pri-toast'); if (old && old.parentNode) old.parentNode.removeChild(old);
     var d = _el('div', '', txt); d.id = 'nx-pri-toast'; d.setAttribute('role', 'status');
-    document.body.appendChild(d);
-    setTimeout(function() { if (d.parentNode) d.parentNode.removeChild(d); }, ms || 6000);
-    d.onclick = function() { if (d.parentNode) d.parentNode.removeChild(d); };
+    ponLetrero(d, ms);
   } catch (e) {}
 }
 
@@ -55,6 +55,7 @@ export function bienvenidaEnCurso() { var v = Number(_get(K_BIEN) || 0); return 
 export function bienvenidaTermina() { if (_get(K_BIEN) && _get(K_BIEN) !== '0') { _set(K_BIEN, '0'); console.log('[PRIMEROS] Bienvenida terminada (primer chat)'); } }
 /** ¿Es la primera vez (pasó por la portada y aún no se pidieron los avisos)? */
 export function primeraVez() { return _get(K_FIRST) === '1'; }
+export function primeraVezHecha() { _set(K_FIRST, '0'); } // F-132: tras los permisos en fila
 /** Lógica PURA: ¿sale la portada? Solo si nunca se vio (ni la portada ni la guía vieja) y falta el permiso del Bluetooth. */
 export function portadaNeeded(granted, portadaSeen, welcomeSeen) { return !granted && !portadaSeen && !welcomeSeen; }
 
@@ -79,15 +80,14 @@ function _styles() {
     '#nx-espera .ea{width:84px;height:84px;margin:0 auto 16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:800;background:linear-gradient(135deg,#00c8ff,#a855f7);box-shadow:0 0 0 8px rgba(0,200,255,.15),0 0 40px rgba(168,85,247,.45);}',
     '#nx-espera .et{font-size:26px;font-weight:800;margin:0 0 8px;}',
     '#nx-espera .es{font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.7);margin:0 0 20px;min-height:22px;}',
-    '#nx-pri-ask{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483646;background:var(--nx-sheet,#141526);border:1px solid var(--nx-line,#2a2b40);border-radius:18px;padding:16px;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:440px;margin:0 auto;}',
-    '#nx-pri-ask .at{font-size:16px;font-weight:700;margin:0 0 4px;}',
-    '#nx-pri-ask .as{font-size:13.5px;line-height:1.45;color:var(--nx-muted,#aab);margin:0 0 12px;}',
     '#nx-pri-toast{position:fixed;left:14px;right:14px;top:calc(12px + env(safe-area-inset-top,0px));z-index:2147483646;max-width:440px;margin:0 auto;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(0,200,255,.95),rgba(168,85,247,.95));color:#fff;font-size:14px;line-height:1.45;box-shadow:0 8px 30px rgba(0,0,0,.4);}',
-    '.nx-pri-empty{padding:18px 16px;display:flex;flex-direction:column;gap:10px;text-align:left;}',
+    '.nx-pri-empty{box-sizing:border-box;width:100%;min-width:0;padding:18px 16px;display:flex;flex-direction:column;gap:10px;text-align:left;}',
     '.nx-pri-empty .eh{font-size:18px;font-weight:800;color:var(--nx-text,#fff);margin:0 0 2px;}',
     '.nx-pri-empty .eb{font-size:13.5px;color:var(--nx-muted,#aab);line-height:1.45;margin:0 0 6px;}',
     '.nx-pri-card{display:flex;align-items:center;gap:14px;width:100%;padding:16px;border-radius:18px;border:1px solid var(--nx-line,#2a2b40);background:var(--nx-surface,#16172a);color:var(--nx-text,#fff);font-family:inherit;text-align:left;cursor:pointer;}',
     '.nx-pri-card .ci{width:46px;height:46px;flex-shrink:0;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;background:linear-gradient(135deg,#00c8ff,#a855f7);}',
+    // F-95 (dueño 24-12): la franja del «+» (56 de ancho, a 16 del borde) queda sin texto en las tarjetas y en quien sale cerca: esté donde esté la lista, no tapa nada (y arriba, ancho fijo: un nombre largo cerca corría las tarjetas debajo del «+»)
+    '.nx-pri-empty .nx-pri-card{padding-right:50px;}.nx-pri-empty #nx-pri-near-list{margin-right:50px;}',
     '.nx-pri-card.wa .ci{background:#25d366;}',
     '.nx-pri-card .ct{font-size:16px;font-weight:700;display:block;}',
     '.nx-pri-card .cs{font-size:12.5px;color:var(--nx-muted,#aab);display:block;margin-top:2px;line-height:1.35;}',
@@ -143,35 +143,6 @@ export function portadaGate(checkGranted) {
     if (!portadaNeeded(!!granted, seen, welcome)) return;
     return portada();
   });
-}
-
-/** AVISOS (#4; 05-12 §1.9 l: con el PRIMER CONTACTO, antes tras el primer mensaje): «¿Te aviso cuando X te escriba?» → diálogo de Android. */
-export function avisosConPrimerContacto(ask) {
-  if (!primeraVez()) return false;
-  var on = function(e) {
-    var nx = _nid(e && e.detail && e.detail.nexoId);
-    if (!/^nx[0-9a-z]{8}$/.test(nx)) return; // solo una persona (no un grupo)
-    window.removeEventListener('nexo:ble:contactAdded', on);
-    // un momento para que el nombre del contacto ya esté guardado y el chat (si se abre) ya esté a la vista
-    setTimeout(function() { _askCard(_nameOf(nx) || t('pri_alguien', 'tu contacto'), ask); }, 1500);
-  };
-  window.addEventListener('nexo:ble:contactAdded', on);
-  return true;
-}
-function _askCard(name, ask) {
-  if (document.getElementById('nx-pri-ask')) return;
-  _styles();
-  var c = _el('div'); c.id = 'nx-pri-ask'; c.setAttribute('role', 'dialog');
-  var put = function() { return name; };
-  c.appendChild(_el('div', 'at', t('pri_avisos_t2', '¿Te aviso cuando {name} te escriba?').replace(/\{name\}/g, put)));
-  c.appendChild(_el('div', 'as', t('pri_avisos_s', 'Así te enteras aunque tengas Nexbeat cerrada. Android te va a preguntar.')));
-  var yes = _el('button', 'nx-pri-btn', t('pri_avisos_si', 'Sí, avísame')); yes.id = 'nx-pri-ask-ok';
-  var no = _el('button', 'nx-pri-ghost', t('pri_ahora_no', 'Ahora no')); no.id = 'nx-pri-ask-no';
-  c.append(yes, no);
-  var close = function() { _set(K_FIRST, '0'); if (c.parentNode) c.parentNode.removeChild(c); };
-  yes.onclick = function() { close(); try { Promise.resolve(ask && ask()).catch(function() {}); } catch (e) {} };
-  no.onclick = close; // al siguiente arranque se piden como siempre (K_FIRST ya no está)
-  document.body.appendChild(c);
 }
 
 // ── INVITACIÓN (#2/#3/#7) ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -231,7 +202,7 @@ function _showEspera() {
     close();
     _openChat(inv.id).then(function() { setTimeout(saludoSugerido, 350); });
   }
-  later.onclick = close;
+  later.onclick = ov.__nexoClose = close; // F-95: «atrás» la cierra, no saca de la app (chat_nav.js)
   // 05-12 (dueño, seguro del nombre): antes de aceptar la invitación, su nombre («Ahora no» → no se conecta todavía)
   go.onclick = function() { conNombre(bi, t('name_gate_aceptar', 'Antes de hablar con {name}, pon tu nombre: así sabe que eres tú.').replace(/\{name\}/g, put)).then(function(ok) { if (ok) conectar(); }); };
   var conectar = function() {
@@ -242,12 +213,13 @@ function _showEspera() {
     // Recién instalada, el internet de Nexbeat tarda unos segundos en conectar: si aún no hay, se reintenta solo (hasta ~1 min)
     var tries = 0;
     var attempt = function() {
-      return Promise.resolve(bi.addByNexoId(inv.id, inv.code, inv.x)).catch(function(err) {
+      return Promise.resolve(bi.addByNexoId(inv.id, inv.code, inv.x, inv.name)).catch(function(err) {
         if (done || !(err && err.code === 'NET_DOWN') || ++tries > 20) throw err;
         return new Promise(function(res) { setTimeout(res, 3000); }).then(attempt);
       });
     };
     attempt().then(function(res) {
+      saludoPendiente(inv.id); // F-94: el saludo, también si la acepta con esta pantalla ya cerrada
       // C2: la solicitud salió; {name} la acepta a mano. Si la acepta con la pantalla abierta, se abre su chat (onAcc); si no, a mis chats
       if (done) return;
       sub.textContent = res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.').replace(/\{id\}/g, put) : t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, put);
@@ -276,14 +248,14 @@ export function listaVacia(el) {
   el.textContent = '';
   var w = _el('div', 'nx-pri-empty');
   w.appendChild(_el('div', 'eh', t('pri_vacia_t', 'Eres de los primeros en Nexbeat')));
-  w.appendChild(_el('div', 'eb', t('pri_vacia_s', 'Invita a quien más te escribe: en cuanto toque el enlace, ya están conectados.')));
+  w.appendChild(_el('div', 'eb', t('pri_vacia_s', 'Invita a quien más te escribe: en cuanto toque el enlace te llega su solicitud. La aceptas y ya pueden hablar.')));
   var card = function(id, cls, ico, tt, ts, fn) {
     var b = _el('button', 'nx-pri-card' + (cls ? ' ' + cls : '')); b.id = id;
     var ci = _el('span', 'ci', ico), tx = _el('span');
     tx.append(_el('span', 'ct', tt), _el('span', 'cs', ts));
     b.append(ci, tx); b.onclick = fn; w.appendChild(b);
   };
-  card('nx-pri-link', '', '🔗', t('pri_c_link', 'Invitar con un enlace'), t('pri_c_link_s', 'Por WhatsApp o la app que quieras: un toque y ya están hablando.'), function() {
+  card('nx-pri-link', '', '🔗', t('pri_c_link', 'Invitar con un enlace'), t('pri_c_link_s', 'Por WhatsApp o la app que quieras: te llega su solicitud y la aceptas.'), function() {
     var bi = _bi(); shareInvite('more', bi && bi.localNexoId, bi && bi.localDeviceName).then(function(via) { if (via === 'copiado') _toast(t('invite_copied', 'Invitación copiada: pégala donde quieras.'), 4000); }).catch(function() {});
   });
   card('nx-pri-id', '', '🔑', t('pri_c_id', 'Tengo su ID o su enlace'), t('pri_c_id_s', 'Pégalo y le mandas tu solicitud.'), function() {
@@ -366,6 +338,8 @@ export function primerosInstall() {
   window.addEventListener('nexo:ble:openChat', function(e) {
     var d = (e && e.detail) || {};
     if (d.transport === 'group') return;
+    var ax = window.NEXO && window.NEXO.app && window.NEXO.app.activeContact, nx = _nid(ax && (ax.nexoId || ax.id));
+    if (nx && saludoToca(nx)) Promise.resolve(_vaultLoadMessages(nx)).then(function(ms) { if (!ms || !ms.length) setTimeout(saludoSugerido, 350); }).catch(function() {}); // F-94
     pistasChat(); // dueño 01-12 (pistas, opción A): gestos del mensaje y, en otra ocasión, deslizar abajo para actualizar (pistas.js)
   });
 }

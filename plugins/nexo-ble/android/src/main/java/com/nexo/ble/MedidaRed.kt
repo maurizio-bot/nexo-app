@@ -39,7 +39,7 @@ object MedidaRed {
         c.add(fila(v.h, v.t, t, senal(v, t), v.por, p))
     }
     private fun senal(v: Viva, t: Long) = (v.vida() / 1000).coerceIn(v.t, maxOf(v.t, t))
-    @Synchronized fun auth(url: String, n: Int) { if (n <= 0) return; val v = vivas[url]; a.add(fila(rele(url), s(), n, if (v != null && !v.auth) v.por else if (v == null) "nativo" else "etiquetas")); v?.auth = true }
+    @Synchronized fun auth(url: String, n: Int, lote: Boolean = false) { if (n <= 0) return; val v = vivas[url]; a.add(fila(rele(url), s(), n, if (v != null && !v.auth) v.por else if (v == null) "nativo" else if (lote) "lotes" else "etiquetas")); v?.auth = true }
     @Synchronized fun limite(url: String) { l.add(fila(rele(url), s())) }
     private var escrito = ""; private var escritoAt = 0L
     /** Cada minuto de escucha y tras cada cambio de red: solo escribe si hay algo nuevo, o cada 5 min para la última señal de las abiertas. */

@@ -3,11 +3,14 @@
  * sin ellas, con la app cerrada no llegan ni mensajes ni llamadas y el dueño no se enteraba: solo quedaba un log).
  * Sin ventanas emergentes: una tarjeta arriba de Contactos con «Activar». Si Android aún deja preguntar, vuelve a pedir el
  * permiso; si no (responde al instante sin diálogo), abre los ajustes de notificaciones de la app. Se comprueba al volver a la
- * app (sin pedir nada) y desaparece sola al concederse. La «✕» la oculta 24 h.
+ * app (sin pedir nada) y desaparece sola al concederse. «Ahora no» la oculta 24 h.
+ * F-132 (dueño 23-12): el permiso se pide UNA vez (permisos_fila.js). A quien dijo que no, no se le insiste; la tarjeta sale solo si las
+ * tenía permitidas y dejó de tenerlas (se quitaron sin querer o las quitó el sistema).
  */
 import { t } from './i18n.js';
 
 var HIDE_KEY = 'nexo_notif_banner_hide';
+var HAD_KEY = 'nexo_notif_permitidas'; // '1': estuvieron permitidas en este teléfono
 var HIDE_MS = 24 * 3600 * 1000;
 var ASK_FAST_MS = 400; // si «denegado» llega antes de esto, Android no mostró diálogo: ya no deja preguntar
 
@@ -49,13 +52,12 @@ export function notifBannerCheck() {
   if (!pl || typeof pl.alertSettings !== 'function') return Promise.resolve();
   return Promise.resolve(pl.alertSettings()).then(function(r) {
     if (!r) return;
-    if (r.notifications === false) _show(); else _remove();
+    if (r.notifications === false) { if (_get(HAD_KEY) === '1') _show(); } else { if (r.notifications === true) _set(HAD_KEY, '1'); _remove(); }
   }).catch(function() {});
 }
 
-// denied: resultado de ensurePermission en el arranque (granted === false) → mostrar ya; después, al volver a la app, recomprobar
-export function notifBannerInit(denied) {
-  if (denied === true) _show();
+// En el arranque, tras los permisos; después, al volver a la app
+export function notifBannerInit() {
   if (!notifBannerInit._on) {
     notifBannerInit._on = true;
     document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') notifBannerCheck(); });

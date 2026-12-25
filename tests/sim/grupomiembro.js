@@ -9,7 +9,7 @@
 //  M4  lo que A le había escrito a C en su chat 1 a 1 antes de borrarlo sigue sin salir (F-78);
 //  M5  lo que va para C viaja cifrado: ningún evento de los relés lleva el texto;
 //  M6  un ajeno no obtiene claves, y ni él ni un miembro cuelan una clave falsa ni la de alguien que no es del grupo;
-//  M8  lo LARGO y los archivos del chat 1 a 1 de quien ya no es mi contacto van a Solicitudes, sin ✓✓: no vuelve solo a la libreta;
+//  M8  lo LARGO y los archivos del chat 1 a 1 de quien eliminé (F-90): llegan y se descartan, sin solicitud ni ✓✓: no vuelve solo a la libreta;
 //  M7  quien sale del grupo deja de tener su clave guardada.
 // Uso: node grupomiembro.js [dir_build]
 'use strict';
@@ -219,12 +219,14 @@ const online = (p) => p.win.bleInterface.net.online();
   A.win.bleInterface._reqSave('nexo_req_in', []); A.win.bleInterface._held = []; // (la bandeja vacía: solo cuenta lo de ahora)
   const antes8 = await chatsA(), largo = ('largo de C ' + 'palabra '.repeat(4000)).trim();
   await waitFor(() => libreta(C).includes(idA), 5000); C.win.bleInterface.net.tick(); await sleep(3000);
+  const n8 = logs.length;
   await abre(C, idA); sendText(C, largo);
-  r.M8_largo_a_solicitudes_s = await waitFor(() => sol(A).includes(idC), 45000);
+  r.M8_largo_descartado_s = await waitFor(() => logs.slice(n8).some((l) => l.indexOf('[A]') >= 0 && l.indexOf('Llega algo de ' + idC + ', eliminado') >= 0), 45000);
   const pasa8 = []; const h8 = (e) => pasa8.push(e.detail.fileId); A.win.addEventListener('nexo:ble:fileComplete', h8);
   const b64 = Buffer.from('archivo de C '.repeat(2500)).toString('base64');
   C.win.bleInterface.sendFile(idA, 'msg' + Date.now() + 'arch8', b64, { type: 'file', name: 'x.txt', mime: 'text/plain', size: 32500 }).catch(() => {});
   await sleep(8000); A.win.removeEventListener('nexo:ble:fileComplete', h8);
+  r.M8_sin_solicitud = !sol(A).includes(idC);
   r.M8_no_entra = !libreta(A).includes(idC) && (await chatsA()) === antes8 && !pasa8.length;
   r.M8_clave_sigue = !!(gA.mk && gA.mk[idC]);
   r.M8_sin_vistos = !/delivered|read/.test(String(await stOf(C, idA, largo)));
@@ -237,7 +239,7 @@ const online = (p) => p.win.bleInterface.net.online();
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
   const s = (k) => r[k] !== null && r[k] !== undefined;
   const ok = r.grupo && r.tarjetas && r.privado_pendiente && r.borrados && s('M1_cola_a_C_s') && r.M6_acciones && s('M1_a_C_s') && s('M1_a_A_s') && s('M1_vistos_s') && r.M2_espera && s('M2_a_C_s') && s('M2_a_A_s') && s('M2_vistos_s') && r.M2_en_disco
-    && r.M3_libreta && r.M3_sin_saludo && r.M3_sin_presencia && r.M4_privado_no_sale && r.M5_cifrado && r.M6_ajeno_no_obtiene && r.M6_miembro_solo_miembros && r.M6_clave_falsa_no_entra && r.M6_ajeno_no_cuela && s('M6_la_buena_entra_s') && s('M8_largo_a_solicitudes_s') && r.M8_no_entra && r.M8_clave_sigue && r.M8_sin_vistos && s('M7_fuera_s') && !r.errores.length;
+    && r.M3_libreta && r.M3_sin_saludo && r.M3_sin_presencia && r.M4_privado_no_sale && r.M5_cifrado && r.M6_ajeno_no_obtiene && r.M6_miembro_solo_miembros && r.M6_clave_falsa_no_entra && r.M6_ajeno_no_cuela && s('M6_la_buena_entra_s') && s('M8_largo_descartado_s') && r.M8_sin_solicitud && r.M8_no_entra && r.M8_clave_sigue && r.M8_sin_vistos && s('M7_fuera_s') && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GRUPOMIEMBRO ' + JSON.stringify(r));
   logs.push('RESULTADO ' + JSON.stringify(r));

@@ -110,6 +110,7 @@ internal fun NexoBlePlugin.getPowerStatusImpl(call: PluginCall) {
         try { if (android.os.Build.VERSION.SDK_INT >= 29) out.put("thermal", pm.currentThermalStatus) } catch (e: Throwable) {}
         // D2 (13-12): contador de carga en µAh (más fino que el %, como Battery Historian); la app decide si creerle (usage_power.js)
         try { val cc = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER); if (cc > 0) out.put("cc", cc) } catch (e: Throwable) {}
+        try { out.put("med", MedidaBatHome.json(context)) } catch (e: Throwable) {} // F-32: qué tiene tomado Nexbeat (candados, Wi-Fi, escaneo) y su procesador
         try { out.put("idle", pm.isDeviceIdleMode) } catch (e: Exception) {}
         try { out.put("interactive", pm.isInteractive) } catch (e: Exception) {}
         try { out.put("ignoringOpt", pm.isIgnoringBatteryOptimizations(context.packageName)) } catch (e: Exception) {}
@@ -135,6 +136,17 @@ internal fun NexoBlePlugin.getPowerStatusImpl(call: PluginCall) {
                 val lv = tm.signalStrength?.level
                 if (lv != null) out.put("cell", lv)
             }
+        } catch (e: Throwable) {}
+        // F-102: 2G/3G/4G/5G (solo con datos móviles) y la gama del teléfono, sin permisos nuevos
+        try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            @Suppress("DEPRECATION") val ni = cm.activeNetworkInfo
+            @Suppress("DEPRECATION") if (ni != null && ni.type == android.net.ConnectivityManager.TYPE_MOBILE) { val g = TelInfo.gen(ni.subtype); if (g.isNotEmpty()) out.put("gen", g) }
+        } catch (e: Throwable) {}
+        try {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val mi = ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
+            out.put("gama", TelInfo.gama(am.isLowRamDevice, mi.totalMem)).put("ram", mi.totalMem).put("cpu", Runtime.getRuntime().availableProcessors())
         } catch (e: Throwable) {}
         // 3120: bytes que NEXO recibió y mandó desde que se encendió el teléfono (cuenta de Android de la propia app; el JS
         // resta entre muestras para los datos del día). -1 = el teléfono no lo da.

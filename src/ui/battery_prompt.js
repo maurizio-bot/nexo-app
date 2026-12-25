@@ -1,27 +1,11 @@
 /**
- * NEXO — Aviso de ahorro de batería al instalar (pedido del dueño, ronda 2811):
- * «lo de quitar el ahorro de batería, deberías poner eso como aviso cuando se instala la app como los permisos
- *  que se piden aceptar y con eso aseguramos que el user a descargar la app cumpla y de ahí la app funcione como debe».
- *
- * Antes se saltaba en mudo al ajuste del sistema (openAlertSetting battery) y era fácil de ignorar. Ahora, como un
- * permiso: una pantalla a toda la vista explica POR QUÉ (sin desactivar el ahorro de batería el sistema congela NEXO y
- * los mensajes/llamadas llegan tarde), con un botón grande que abre el ajuste del sistema. Al volver se comprueba:
- * si quedó exento, listo; y si el teléfono es de los agresivos (Vivo —el del dueño—, Samsung, Xiaomi…), una segunda
- * pantalla guía además al «inicio automático» del fabricante, que Android no deja comprobar.
- *
- * No se insiste para siempre: si el dueño lo pospone («Ahora no»), vuelve a aparecer unos pocos arranques y luego queda
- * en Perfil → Ajustes → «Avisos con la pantalla apagada». En cuanto el sistema marca a NEXO como exento, no vuelve a
- * salir nunca. Todo lo nativo pasa por el plugin NexoBLE (alertSettings / openAlertSetting), igual que Perfil → Ajustes.
+ * NEXO — Pantalla para quitar el ahorro de batería. Desde F-132 (dueño 23-12) ya NO sale sola: el permiso se pide una vez, en la fila del
+ * primer arranque (permisos_fila.js). Queda para «te llegaron mensajes tarde · Arreglarlo» (bg_limit.js), con el paso del fabricante
+ * (inicio automático: Vivo, Samsung, Xiaomi…), que Android no deja comprobar. Los textos de cada fabricante los usa también la fila.
  */
 
 import { t } from './i18n.js';
 import { isStoreBuild } from './store_flag.js'; // DECISIÓN 6: en la tienda, la lista de ahorro de batería
-
-var SKIP_LIMIT = 3; // tras posponerlo esta veces, deja de aparecer solo (sigue en Ajustes)
-var DONE_KEY = 'nexo_bat_prompt_done';
-var SKIP_KEY = 'nexo_bat_prompt_skips';
-var SKIP_AT_KEY = 'nexo_bat_prompt_skip_at'; // 3153: cuándo se pospuso por última vez
-var RETRY_MS = 7 * 24 * 3600 * 1000;       // agotados los avisos, vuelve como mucho 1 vez cada 7 días mientras siga sin exención
 
 // Fabricantes que esconden ajustes propios de inicio automático / segundo plano (Android no los deja comprobar).
 // Mismos que el botón «Abrir» de Perfil → Ajustes (openAlertSetting what:'vendor') y la lista nativa del plugin.
@@ -48,14 +32,14 @@ function _plugin() {
     return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null;
   } catch (e) { return null; }
 }
-function _get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-function _set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-function _vendorKey(v) {
+export function vendorKey(v) {
   v = String(v || '').toLowerCase();
   var keys = Object.keys(VENDOR_LABEL);
   for (var i = 0; i < keys.length; i++) if (v.indexOf(keys[i]) >= 0) return keys[i];
   return null;
 }
+export function vendorLabel(k) { return VENDOR_LABEL[k] || t('prof_bat_your_phone', 'tu teléfono'); }
+export function vendorHint(k) { return VENDOR_HINT[k] || t('prof_bat_hint_generic', 'Permite que Nexbeat se inicie solo y funcione en segundo plano.'); }
 
 function _injectStyles() {
   if (document.getElementById('nexo-bat-overlay-styles')) return;
@@ -74,37 +58,23 @@ function _injectStyles() {
   document.head.appendChild(style);
 }
 
-/**
- * Muestra el aviso si hace falta. opts: { plugin, settings, onDone }.
- *  - settings: resultado de alertSettings() ya pedido (opcional; si no, se pide aquí).
- *  - onDone(reason): 'exempt' | 'granted' | 'skip' | 'skipped-enough' | 'already' | 'no-plugin' | 'error'.
- */
+/** opts: { plugin, onDone }. onDone(reason): 'exempt' | 'granted' | 'skip' | 'no-plugin' | 'error'. */
 export function batteryGuard(opts) {
   opts = opts || {};
   var pl = opts.plugin || _plugin();
   var done = typeof opts.onDone === 'function' ? opts.onDone : function () {};
   if (!pl || typeof pl.alertSettings !== 'function') { done('no-plugin'); return; }
-  var force = !!opts.force; // 3247: desde el aviso «te llegaron mensajes tarde»: sin límites de veces
-  if (_get(DONE_KEY) === '1' && !force && !opts.settings) { done('already'); return; } // ya exento alguna vez: no molestar
-  if (document.getElementById('nexo-bat-overlay') || document.getElementById('nexo-perm-overlay')) return; // ya hay una pantalla
-  var skips = parseInt(_get(SKIP_KEY) || '0', 10) || 0;
-
-  var proceed = function (r) {
+  if (document.getElementById('nexo-bat-overlay') || document.getElementById('nexo-perm-overlay') || document.getElementById('nexo-permisos')) return; // ya hay una pantalla
+  pl.alertSettings().then(function (r) {
     if (!r) { done('error'); return; }
-    if (r.battery === true) { _set(DONE_KEY, '1'); done('exempt'); return; } // el sistema ya deja a NEXO en segundo plano
-    if (_get(DONE_KEY) === '1') { _set(DONE_KEY, '0'); _set(SKIP_KEY, '0'); } // 3247: estuvo exento y ya no (el sistema o el usuario lo quitó): se vuelve a pedir
-    var skipAt = parseInt(_get(SKIP_AT_KEY) || '0', 10) || 0;
-    if (!force && skips >= SKIP_LIMIT && !(skipAt > 0 && Date.now() - skipAt >= RETRY_MS)) { done('skipped-enough'); return; } // ya se pospuso bastante; queda en Ajustes
+    if (r.battery === true) { done('exempt'); return; }
     _showOverlay(pl, r, done);
-  };
-
-  if (opts.settings) { proceed(opts.settings); return; }
-  pl.alertSettings().then(proceed).catch(function () { done('error'); });
+  }).catch(function () { done('error'); });
 }
 
 function _showOverlay(pl, settings, done) {
   _injectStyles();
-  var vk = _vendorKey(settings && settings.vendor);
+  var vk = vendorKey(settings && settings.vendor);
   var overlay = document.createElement('div');
   overlay.id = 'nexo-bat-overlay';
   var box = document.createElement('div');
@@ -124,11 +94,7 @@ function _showOverlay(pl, settings, done) {
     if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
   }
   function _finish(reason) { if (finished) return; finished = true; _cleanup(); done(reason); }
-  function _skip() {
-    _set(SKIP_KEY, String((parseInt(_get(SKIP_KEY) || '0', 10) || 0) + 1));
-    _set(SKIP_AT_KEY, String(Date.now()));
-    _finish('skip');
-  }
+  function _skip() { _finish('skip'); }
 
   // Paso 1: pedir la exención del ahorro de batería (el ajuste del sistema).
   function renderBatteryStep() {
@@ -175,11 +141,11 @@ function _showOverlay(pl, settings, done) {
   // Paso 2 (solo fabricantes agresivos): guiar al «inicio automático» que Android no deja comprobar.
   function renderVendorStep() {
     box.innerHTML = '';
-    var label = VENDOR_LABEL[vk] || t('prof_bat_your_phone', 'tu teléfono');
+    var label = vendorLabel(vk);
     var icon = document.createElement('div'); icon.className = 'bat-icon'; icon.textContent = '📱';
     var ok = document.createElement('p'); ok.innerHTML = '<span class="bat-ok">' + t('prof_bat_disabled_ok', '✅ Ahorro de batería desactivado.') + '</span>';
     var h = document.createElement('h2'); h.textContent = t('prof_bat_last_step', 'Un último ajuste en tu ') + label;
-    var p = document.createElement('p'); p.textContent = VENDOR_HINT[vk] || t('prof_bat_hint_generic', 'Permite que Nexbeat se inicie solo y funcione en segundo plano.');
+    var p = document.createElement('p'); p.textContent = vendorHint(vk);
     var primary = document.createElement('button'); primary.className = 'bat-primary'; primary.id = 'nexo-bat-vendor';
     primary.textContent = t('prof_bat_open_settings', 'Abrir ajustes de ') + label;
     var ghost = document.createElement('button'); ghost.className = 'bat-ghost'; ghost.id = 'nexo-bat-vendor-done';
@@ -198,7 +164,6 @@ function _showOverlay(pl, settings, done) {
         if (r2 && r2.battery === true) {
           awaiting = false;
           _clearTimers();
-          _set(DONE_KEY, '1'); // exento: no vuelve a salir nunca
           if (vk) renderVendorStep(); else _finish('granted');
         }
         // Si sigue sin exención, se deja la pantalla para que lo reintente.
