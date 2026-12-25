@@ -52,13 +52,23 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   click(A.win, $(A, 'nexo-about-gw')); r.abre = await wait(() => !!hoja(), 3);
   const T = txt(A, 'nexo-gwhoja').replace(/\s+/g, ' ');
   r.numeros = T.includes('Con tus datos: ' + mb('SRV_BLOB_PER_HOUR') + ' MB por hora y ' + mb('SRV_BLOB_PER_DAY') + ' MB al día') && T.includes('Con tu Wi-Fi: ' + mb('SRV_WIFI_PER_HOUR') + ' MB por hora y ' + mb('SRV_WIFI_PER_DAY') + ' MB al día') &&
-    T.includes('hasta 4 veces eso al día') && T.includes('con menos de ' + bat('LOW_BATTERY_PCT') + ' %, o de ' + bat('LOW_BATTERY_PCT_SAVER') + ' %') && T.includes('sus primeros 7 días') && T.includes('Cada uno, de hasta 300 KB; con Wi-Fi Direct y Wi-Fi, hasta 5 MB') && T.includes('Las fotos, audios y archivos pequeños, cuando tu teléfono preste.');
+    T.includes('hasta 4 veces eso al día') && T.includes('con menos de ' + bat('LOW_BATTERY_PCT') + ' %, o de ' + bat('LOW_BATTERY_PCT_SAVER') + ' %') && T.includes('los primeros 7 días; sus fotos y audios sí salen') && T.includes('Cada uno, de hasta 300 KB; con Wi-Fi Direct y Wi-Fi, hasta 5 MB') && T.includes('Las fotos, audios y archivos pequeños, cuando tu teléfono preste.');
   r.apartados = ['Qué es', 'Cuánto gasta', 'Cuándo no presta', 'Si no has prestado'].every((x) => T.includes(x)) && T.includes('En roaming: no presta tus datos, para que no te cobren de más. Con Wi-Fi, sí.');
   r.sin_llaves = !!T && !/[{}]|<b>/.test(T);
   click(A.win, $(A, 'nexo-gwhoja-close')); r.cierra = !hoja();
   click(A.win, $(A, 'nexo-about-gw')); const abierta = !!hoja(); atras(); r.atras = abierta && !hoja() && !!$(A, 'nexo-about-card');
   for (let i = 0; i < 4 && $(A, 'nexo-settings-sheet'); i++) atras();
   // 2. el aviso
+  // F-178: mi cuenta, arriba del todo, en los tres casos aprobados (nuevo, ha prestado, se le acabó); y el aviso, una vez
+  const mbA = A.win.bleInterface.net.gw.mb, MB = 1048576, caso = (c) => { mbA.pide = (op) => Promise.resolve(op === 'archivoAviso' ? { ok: avisos++ === 0 } : null); mbA.oye({ cuenta: Object.assign({ mes: 2026 * 12 + 11 }, c) }); A.win.__nexoGwUi.hoja(); const x = txt(A, 'nexo-gwhoja-cta'), primero = !!hoja() && (qs(A, '#nexo-gwhoja .gc') || {}).id === 'nexo-gwhoja-cta'; atras(); return primero ? x : 'no va arriba: ' + x; };
+  let avisos = 0;
+  const c1 = caso({ tiene: 25 * MB, prestado: 0, usado: 0 }), c2 = caso({ tiene: 31.4 * MB, prestado: 14 * MB, usado: 8 * MB }), c3 = caso({ tiene: 9000, prestado: 3 * MB, usado: 28 * MB });
+  r.cuenta_nuevo = c1 === 'Tienes 25 MB para cuando los necesitesHas prestado 0 MB · Te han prestado 0 MB'; r.cuenta_presto = c2 === 'Tienes 31 MB para cuando los necesitesHas prestado 14 MB · Te han prestado 8 MB';
+  r.cuenta_fin = c3 === 'Ya usaste tu internet prestado de este mesEn cuanto tu teléfono preste, vuelves a tener. Si no, se renueva el 1 de enero. Tus mensajes de texto siguen saliendo.Has prestado 3 MB · Te han prestado 28 MB';
+  if (!r.cuenta_nuevo || !r.cuenta_presto || !r.cuenta_fin) r.cuentas = [c1, c2, c3];
+  A.win.__nexoGwUi.archivo(36000); r.fin_aviso = await wait(() => /^Ya usaste tu internet prestado de este mes/.test(txt(A, 'nx-gwaviso')), 3);
+  click(A.win, $(A, 'nx-gwaviso-mas')); r.fin_mas = !!hoja() && !$(A, 'nx-gwaviso'); atras();
+  A.win.__nexoGwUi.archivo(36000); await sleep(200); r.fin_una_vez = !$(A, 'nx-gwaviso');
   const rec = A.win.bleInterface.net.gw.rec; rec.recortado = true; let visto = 0; rec.visto = () => { visto++; };
   const avisa = () => A.win.dispatchEvent(new A.win.CustomEvent('nexo:gwlimite'));
   avisa(); const av = txt(A, 'nx-gwaviso');
@@ -73,7 +83,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   click(A.win, qs(A, '#nexo-welcome-overlay .wel-mas')); r.guia_abre = !!hoja(); atras();
   r.guia_sigue = r.guia_abre && !hoja() && !!$(A, 'nexo-welcome-overlay') && (qs(A, '#nexo-welcome-overlay .wel-title') || {}).textContent === antes;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const pide = ['boton', 'abre', 'numeros', 'apartados', 'sin_llaves', 'cierra', 'atras', 'aviso', 'aviso_mas', 'aviso_cierra', 'aviso_atras', 'guia_boton', 'guia_abre', 'guia_sigue'];
+  const pide = ['boton', 'abre', 'numeros', 'apartados', 'sin_llaves', 'cierra', 'atras', 'cuenta_nuevo', 'cuenta_presto', 'cuenta_fin', 'fin_aviso', 'fin_mas', 'fin_una_vez', 'aviso', 'aviso_mas', 'aviso_cierra', 'aviso_atras', 'guia_boton', 'guia_abre', 'guia_sigue'];
   r.resultado = pide.every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
   if (r.resultado !== 'OK') r.vio = { hoja: T.slice(0, 900), aviso: av.slice(0, 500) };
   console.log('GWHOJA ' + JSON.stringify(r));

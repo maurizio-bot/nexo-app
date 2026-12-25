@@ -129,7 +129,7 @@ export function _sendAttachment(type, payload, meta, opts) {
     console.warn('[ATTACH] Payload vacío, no se envía');
     return;
   }
-  if (showHere && _photoBridgeOnly(contactId)) gwAvisoArchivo(); // F-150: se escribe igual y queda esperando
+  if (showHere && _photoBridgeOnly(contactId)) gwAvisoArchivo(typeof payload === 'string' ? payload.length : 0); // F-150: se escribe igual y queda esperando
   // 27-11 (dueño): deslizar para responder y mandar una nota de voz (o foto, archivo…) → el adjunto va como respuesta a ese
   // mensaje (meta.rp, la misma cita que el texto) y se quita la barra «Respondiendo a». Un reenvío (opts.contactId) no lleva cita.
   if (!(opts && opts.contactId) && !meta.hdFor) { var rpA = fixed ? _takeChatReply(fixed) : _takeReplyFor(contactId); if (rpA) meta.rp = rpA; }

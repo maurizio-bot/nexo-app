@@ -8,7 +8,6 @@ export default {
   gw_lim_t: "Ödünç internet böyle çalışır",
   gw_lim_q: "Yakındaki Nexbeat'li telefonlar, mesajlar ulaşsın diye birbirine internet ödünç verir. Seninki bunu kendiliğinden yapar: mobil verinin ya da Wi-Fi'ın açık olması yeter.",
   gw_lim_s: "Telefonun henüz ödünç vermediyse, başkalarının internetinden metin mesajların gider, günlük bir sınırla. Ödünç verince fotoğrafların, seslerin ve küçük dosyaların da gidecek.",
-  gw_lim_n: "İlk {n} gününde, başkalarının internetinden metin mesajların gider, günlük bir sınırla. Telefonun daha önce internet ödünç verirse yeni hesap sınırı aynı gün kalkar.",
   gw_lim_f: "Dosyan kaydedildi. İnternetin ya da o kişiyle Bluetooth veya Wi-Fi bağlantın olduğunda kendiliğinden gidecek.",
   gw_lim_ok: "Anladım",
   gwp_btn: "Ödünç internet nasıl çalışır",
@@ -28,5 +27,10 @@ export default {
   gwp_sin: "<b>Kendi internetin yokken:</b> ödünç verecek bir şey yoktur.",
   gwp_roam: "<b>Dolaşımdayken:</b> fazladan ücret ödemeyesin diye verini ödünç vermez. Wi-Fi'da verir.",
   gwp_si_t: "Ödünç vermediysen",
-  gwp_si: "Metinlerin gider, günlük bir sınırla. Fotoğraf, ses ve küçük dosyalar, telefonun ödünç verince. Yeni bir hesap ilk {n} gün böyle başlar.",
+  gwp_si: "Metinlerin gider, günlük bir sınırla. Fotoğraf, ses ve küçük dosyalar, telefonun ödünç verince. Yeni bir hesabın metinlerinde ilk {n} gün bu sınır vardır; fotoğraf ve sesleri gider.",
+  // F-178: mi cuenta de internet prestado, arriba de la hoja
+  gwc_tienes: "İhtiyacın olduğunda {n} hakkın var",
+  gwc_tot: "Ödünç verdiğin: {a} · Ödünç aldığın: {b}",
+  gwc_fin_t: "Bu ayki ödünç internetini kullandın",
+  gwc_fin: "Telefonun ödünç verir vermez yeniden olur. Yoksa {f} tarihinde yenilenir. Metin mesajların gitmeye devam eder.",
 };

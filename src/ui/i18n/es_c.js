@@ -8,7 +8,6 @@ export default {
   gw_lim_t: "Así funciona el internet prestado",
   gw_lim_q: "Los teléfonos cercanos con Nexbeat se prestan internet para que los mensajes lleguen. El tuyo lo presta solo: basta con tener encendidos los datos o el Wi-Fi.",
   gw_lim_s: "Mientras no lo haya prestado, por el internet de otros salen tus mensajes de texto, con un límite al día. Cuando lo preste, también saldrán tus fotos, audios y archivos pequeños.",
-  gw_lim_n: "Durante tus primeros {n} días, por el internet de otros salen tus mensajes de texto, con un límite al día. Si tu teléfono presta internet antes, el límite de cuenta nueva se quita ese mismo día.",
   gw_lim_f: "Tu archivo está guardado. Saldrá solo cuando tengas internet, o Bluetooth o Wi-Fi con esa persona.",
   gw_lim_ok: "Entendido",
   gwp_btn: "Cómo funciona el internet prestado",
@@ -28,5 +27,10 @@ export default {
   gwp_sin: "<b>Sin internet propio:</b> no hay nada que prestar.",
   gwp_roam: "<b>En roaming:</b> no presta tus datos, para que no te cobren de más. Con Wi-Fi, sí.",
   gwp_si_t: "Si no has prestado",
-  gwp_si: "Salen tus textos, con un límite al día. Las fotos, audios y archivos pequeños, cuando tu teléfono preste. Una cuenta nueva empieza así sus primeros {n} días.",
+  gwp_si: "Salen tus textos, con un límite al día. Las fotos, audios y archivos pequeños, cuando tu teléfono preste. Una cuenta nueva tiene ese límite en sus textos los primeros {n} días; sus fotos y audios sí salen.",
+  // F-178: mi cuenta de internet prestado, arriba de la hoja
+  gwc_tienes: "Tienes {n} para cuando los necesites",
+  gwc_tot: "Has prestado {a} · Te han prestado {b}",
+  gwc_fin_t: "Ya usaste tu internet prestado de este mes",
+  gwc_fin: "En cuanto tu teléfono preste, vuelves a tener. Si no, se renueva el {f}. Tus mensajes de texto siguen saliendo.",
 };

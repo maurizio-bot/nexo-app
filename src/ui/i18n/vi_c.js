@@ -8,7 +8,6 @@ export default {
   gw_lim_t: "Internet mượn hoạt động thế này",
   gw_lim_q: "Các điện thoại gần nhau có Nexbeat cho nhau mượn internet để tin nhắn đến nơi. Máy của bạn tự cho mượn: chỉ cần bật dữ liệu di động hoặc Wi-Fi.",
   gw_lim_s: "Khi máy bạn chưa cho mượn, tin nhắn văn bản của bạn được gửi qua internet của người khác, có giới hạn mỗi ngày. Khi máy cho mượn, ảnh, âm thanh và tệp nhỏ của bạn cũng sẽ được gửi.",
-  gw_lim_n: "Trong {n} ngày đầu tiên, tin nhắn văn bản của bạn được gửi qua internet của người khác, có giới hạn mỗi ngày. Nếu máy bạn cho mượn internet sớm hơn, giới hạn của tài khoản mới được bỏ ngay trong ngày.",
   gw_lim_f: "Tệp của bạn đã được lưu. Tệp sẽ tự gửi khi bạn có internet, hoặc có Bluetooth hay Wi-Fi với người đó.",
   gw_lim_ok: "Đã hiểu",
   gwp_btn: "Internet mượn hoạt động thế nào",
@@ -28,5 +27,10 @@ export default {
   gwp_sin: "<b>Không có internet riêng:</b> không có gì để cho mượn.",
   gwp_roam: "<b>Khi chuyển vùng:</b> không cho mượn dữ liệu của bạn, để bạn không bị tính thêm tiền. Với Wi-Fi thì có.",
   gwp_si_t: "Nếu bạn chưa cho mượn",
-  gwp_si: "Tin nhắn văn bản được gửi, có giới hạn mỗi ngày. Ảnh, âm thanh và tệp nhỏ thì khi máy bạn cho mượn. Tài khoản mới bắt đầu như vậy trong {n} ngày đầu.",
+  gwp_si: "Tin nhắn văn bản được gửi, có giới hạn mỗi ngày. Ảnh, âm thanh và tệp nhỏ thì khi máy bạn cho mượn. Tài khoản mới có giới hạn đó cho tin nhắn văn bản trong {n} ngày đầu; ảnh và âm thanh vẫn được gửi.",
+  // F-178: mi cuenta de internet prestado, arriba de la hoja
+  gwc_tienes: "Bạn có {n} để dùng khi cần",
+  gwc_tot: "Bạn đã cho mượn {a} · Bạn đã mượn {b}",
+  gwc_fin_t: "Bạn đã dùng hết internet mượn của tháng này",
+  gwc_fin: "Ngay khi máy bạn cho mượn, bạn lại có. Nếu không, sẽ làm mới vào {f}. Tin nhắn văn bản của bạn vẫn được gửi.",
 };
