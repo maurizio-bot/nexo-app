@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "Görsel paylaşılamadı",
   add_scan: "Ara", // el botón de «Cerca de ti»
   add_scan_stop: "Durdur",
-  cer_saludar: "Selam ver",
-  cer_saludado: "Selam verildi",
-  cer_mandado: "Gönderildi",
-  cer_otros: "Eklenmemiş: {n}",
-  cer_te_saluda: "👋 {name} sana selam veriyor",
-  cer_opcion: "Kişiler arası selamlar",
-  cer_opcion_s: "Yalnızca ikinizde de açıksa görünür.",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "Sol",
   game_k_gir: "Döndür",

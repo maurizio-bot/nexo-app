@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "इमेज शेयर नहीं हो सकी",
   add_scan: "खोजें", // el botón de «Cerca de ti»
   add_scan_stop: "रोकें",
-  cer_saludar: "नमस्ते कहें",
-  cer_saludado: "नमस्ते भेजा",
-  cer_mandado: "भेजा गया",
-  cer_otros: "जोड़े नहीं गए: {n}",
-  cer_te_saluda: "👋 {name} ने आपको नमस्ते कहा",
-  cer_opcion: "संपर्कों के बीच नमस्ते",
-  cer_opcion_s: "यह तभी दिखता है जब दोनों ने इसे चालू किया हो।",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "बाएँ",
   game_k_gir: "घुमाएँ",

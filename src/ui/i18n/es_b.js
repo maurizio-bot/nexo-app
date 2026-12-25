@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "No se pudo compartir la imagen",
   add_scan: "Buscar", // el botón de «Cerca de ti»
   add_scan_stop: "Parar",
-  cer_saludar: "Saludar",
-  cer_saludado: "Saludado",
-  cer_mandado: "Enviado",
-  cer_otros: "Sin agregar: {n}",
-  cer_te_saluda: "👋 {name} te saluda",
-  cer_opcion: "Saludos entre contactos",
-  cer_opcion_s: "Solo se ven si los dos los tienen encendidos.",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "Izquierda",
   game_k_gir: "Girar",

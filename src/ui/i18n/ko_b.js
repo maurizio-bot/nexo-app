@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "이미지를 공유하지 못했습니다",
   add_scan: "찾기", // el botón de «Cerca de ti»
   add_scan_stop: "중지",
-  cer_saludar: "인사하기",
-  cer_saludado: "인사함",
-  cer_mandado: "보냄",
-  cer_otros: "추가하지 않은 사람: {n}",
-  cer_te_saluda: "👋 {name}님이 인사했어요",
-  cer_opcion: "연락처 간 인사",
-  cer_opcion_s: "두 사람 모두 켜 두어야 보입니다.",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "왼쪽",
   game_k_gir: "회전",

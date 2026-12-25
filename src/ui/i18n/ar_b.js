@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "تعذّرت مشاركة الصورة",
   add_scan: "بحث", // el botón de «Cerca de ti»
   add_scan_stop: "إيقاف",
-  cer_saludar: "إلقاء التحية",
-  cer_saludado: "تم إرسال التحية",
-  cer_mandado: "تم الإرسال",
-  cer_otros: "غير مضافين: {n}",
-  cer_te_saluda: "👋 {name} يلقي عليك التحية",
-  cer_opcion: "التحيات بين جهات الاتصال",
-  cer_opcion_s: "لا تظهر إلا إذا كانت مفعّلة لديكما معًا.",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "يسار",
   game_k_gir: "تدوير",

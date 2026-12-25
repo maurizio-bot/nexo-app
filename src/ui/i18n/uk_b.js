@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "Не вдалося поділитися зображенням",
   add_scan: "Шукати", // el botón de «Cerca de ti»
   add_scan_stop: "Стоп",
-  cer_saludar: "Привітати",
-  cer_saludado: "Привітання надіслано",
-  cer_mandado: "Надіслано",
-  cer_otros: "Не додані: {n}",
-  cer_te_saluda: "👋 {name} вітає вас",
-  cer_opcion: "Привітання між контактами",
-  cer_opcion_s: "Видно, лише якщо ввімкнено у вас обох.",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "Ліворуч",
   game_k_gir: "Повернути",

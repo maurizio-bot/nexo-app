@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "Không chia sẻ được ảnh",
   add_scan: "Tìm", // el botón de «Cerca de ti»
   add_scan_stop: "Dừng",
-  cer_saludar: "Chào",
-  cer_saludado: "Đã chào",
-  cer_mandado: "Đã gửi",
-  cer_otros: "Chưa thêm: {n}",
-  cer_te_saluda: "👋 {name} chào bạn",
-  cer_opcion: "Lời chào giữa các liên hệ",
-  cer_opcion_s: "Chỉ hiển thị khi cả hai cùng bật.",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "Trái",
   game_k_gir: "Xoay",

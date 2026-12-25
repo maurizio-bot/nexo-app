@@ -14,28 +14,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Cerca de ti: la lista de chats dice cuánta gente con Nexbeat tienes cerca. Al tocarlo ves cuáles son tus contactos; de los demás, solo cuántos.
-- Saludos entre contactos cercanos, solo si los dos los encienden.
+- Cerca de ti: la lista de chats dice cuánta gente con Nexbeat tienes cerca. Al tocarlo se abre la misma pantalla del «+».
 - El botón «+» ya no lleva número.
 </es-419>
 <it-IT>
-- Vicino a te: l’elenco delle chat dice quante persone con Nexbeat hai vicino. Toccalo per vedere quali sono tuoi contatti; degli altri, solo il numero.
-- Saluti tra contatti vicini, solo se entrambi li attivano.
+- Vicino a te: l’elenco delle chat dice quante persone con Nexbeat hai vicino. Toccalo per aprire la stessa schermata del «+».
 - Il pulsante «+» non ha più il numero.
 </it-IT>
 <en-US>
-- Near you: the chat list shows how many people with Nexbeat are nearby. Tap it to see which are your contacts; for everyone else, only the number.
-- Greetings between nearby contacts, only if you both turn them on.
+- Near you: the chat list shows how many people with Nexbeat are nearby. Tap it to open the same screen as the “+” button.
 - The “+” button no longer shows a number.
 </en-US>
 <pt-BR>
-- Perto de você: a lista de conversas mostra quantas pessoas com Nexbeat estão por perto. Toque para ver quais são seus contatos; dos outros, só o número.
-- Cumprimentos entre contatos próximos, só se os dois ativarem.
+- Perto de você: a lista de conversas mostra quantas pessoas com Nexbeat estão por perto. Toque para abrir a mesma tela do «+».
 - O botão «+» não mostra mais número.
 </pt-BR>
 <fr-FR>
-- Près de vous : la liste des discussions indique combien de personnes avec Nexbeat sont proches. Touchez pour voir vos contacts ; pour les autres, seulement le nombre.
-- Saluts entre contacts proches, seulement si vous les activez tous les deux.
+- Près de vous : la liste des discussions indique combien de personnes avec Nexbeat sont proches. Touchez pour ouvrir le même écran que « + ».
 - Le bouton « + » n’affiche plus de nombre.
 </fr-FR>
 <!-- /APK -->

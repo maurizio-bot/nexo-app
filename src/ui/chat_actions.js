@@ -9,7 +9,6 @@ import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { applyAvatar, avatarQueryReceived, avatarBigRequested } from './avatar.js';
 import { adornoPedido, aplicarAdorno } from './adornos.js';
-import { saludoLlega } from './cercanos.js'; // D-17
 import { groupPhotoBigRequested } from './group_photo_big.js';
 import { applyContactProfile } from './profile_share.js';
 import { nombreLlega } from './nombre_corrige.js'; // D-12
@@ -863,7 +862,6 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'bh') { bigOnActH(senderId, act).catch(function() {}); return; } // F13a-2: h del .enc de un grande de tubería
   if (act && act.act === 'av') { applyAvatar(senderId, act); return; } // ronda 2765: foto de perfil (avatar.js)
   if (act && act.act === 'ad') { aplicarAdorno(senderId, act); return; } // D-22: adorno de Navidad (adornos.js)
-  if (act && act.act === 'hola') { saludoLlega(senderId, act); return; } // D-17: saludo de alguien cerca (cercanos.js)
   if (act && act.act === 'e2e') { if (typeof window.NEXO_resyncOnAct === 'function') window.NEXO_resyncOnAct(senderId, act); return; } // 3067/3069: desatasco del cifrado (resync.js)
   if (act && act.act === 'wp') { applyChatWallpaper(senderId, act); return; } // ronda 2890: fondo de chat compartido (wallpaper.js)
   if (act && act.act === 'wpok') { onWallpaperAck(senderId, act); return; } // dueño 08-12: su teléfono confirma que tiene aplicado mi fondo

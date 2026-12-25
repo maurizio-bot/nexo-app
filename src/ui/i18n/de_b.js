@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "Das Bild konnte nicht geteilt werden",
   add_scan: "Suchen", // el botón de «Cerca de ti»
   add_scan_stop: "Stopp",
-  cer_saludar: "Grüßen",
-  cer_saludado: "Gegrüßt",
-  cer_mandado: "Gesendet",
-  cer_otros: "Nicht hinzugefügt: {n}",
-  cer_te_saluda: "👋 {name} grüßt dich",
-  cer_opcion: "Grüße zwischen Kontakten",
-  cer_opcion_s: "Sie erscheinen nur, wenn beide sie eingeschaltet haben.",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "Links",
   game_k_gir: "Drehen",

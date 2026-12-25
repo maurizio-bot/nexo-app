@@ -275,18 +275,10 @@ body.nx-notas .attach-menu-item[data-type="programar"] { display: none !importan
 .duelo-mando { width: 100%; box-sizing: border-box; min-height: 112px; margin-top: 8px; padding: 0 16px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: rgba(255,255,255,.05); touch-action: none; user-select: none; -webkit-user-select: none; }
 #duelo-overlay .tetris-head, #tvs-overlay .tetris-head, #tetris-overlay .tetris-head { position: relative; min-height: 44px; padding: 0 48px; }
 #duelo-overlay .tetris-foot:empty { display: none; }
-/* D-17: cuánta gente hay cerca (pastilla sobre la lista de chats) y su hoja */
+/* D-17: cuánta gente hay cerca (línea sobre la lista de chats) */
 .nx-cerca-pill { flex: none; align-self: flex-start; min-height: 40px; margin: 8px 16px 0; padding: 8px 14px 8px 32px; position: relative; border: 1px solid var(--nx-line); border-radius: 20px; background: var(--nx-surface); color: #fff; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: start; cursor: pointer; }
 .nx-cerca-pill::before { content: ''; position: absolute; inset-inline-start: 14px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #3b82f6; }
 [dir="rtl"] .nx-cerca-pill { padding: 8px 32px 8px 14px; }
-.nx-cerca-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.nx-cerca-fila { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
-.nx-cerca-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; color: #fff; }
-.nx-cerca-btn { flex: none; min-height: 44px; max-width: 55%; padding: 8px 14px; border: none; border-radius: 12px; background: var(--nx-grad); color: #fff; font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer; }
-.nx-cerca-btn:disabled { background: transparent; color: var(--nx-muted); }
-.nx-cerca-hola { flex: none; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 14px; font-size: 14px; color: var(--nx-text, #fff); }
-.nx-cerca-hola .nx-sheet-sub { display: block; }
-.nx-cerca-hola input { width: 20px; height: 20px; flex: none; accent-color: #3b82f6; }
 .nx-capl-prep { position: fixed; z-index: 2147483645; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box; padding: 12px 20px; border-radius: 12px; background: var(--nx-surface-2); border: 1px solid var(--nx-line); color: #fff; font-size: 14px; font-weight: 600; pointer-events: none; animation: nx-capl-late 0.9s ease-in-out infinite alternate; }
 @keyframes nx-capl-late { to { opacity: 0.6; } }
 .duelo-x, .duelo-p { position: absolute; top: 0; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--nx-surface-2); color: var(--nx-text); font-size: 18px; line-height: 1; cursor: pointer; }

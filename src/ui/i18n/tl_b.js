@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "Hindi naibahagi ang larawan",
   add_scan: "Hanapin", // el botón de «Cerca de ti»
   add_scan_stop: "Ihinto",
-  cer_saludar: "Bumati",
-  cer_saludado: "Nabati na",
-  cer_mandado: "Naipadala",
-  cer_otros: "Hindi pa naidagdag: {n}",
-  cer_te_saluda: "👋 Binabati ka ni {name}",
-  cer_opcion: "Pagbati sa mga contact",
-  cer_opcion_s: "Makikita lang kung pareho ninyong naka-on ito.",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "Kaliwa",
   game_k_gir: "Iikot",

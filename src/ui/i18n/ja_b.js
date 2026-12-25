@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "画像を共有できませんでした",
   add_scan: "さがす", // el botón de «Cerca de ti»
   add_scan_stop: "停止",
-  cer_saludar: "あいさつ",
-  cer_saludado: "あいさつ済み",
-  cer_mandado: "送信済み",
-  cer_otros: "未追加: {n}",
-  cer_te_saluda: "👋 {name}さんからあいさつ",
-  cer_opcion: "連絡先どうしのあいさつ",
-  cer_opcion_s: "お互いがオンにしているときだけ表示されます。",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "左",
   game_k_gir: "回転",

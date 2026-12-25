@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "แชร์รูปภาพไม่สำเร็จ",
   add_scan: "ค้นหา", // el botón de «Cerca de ti»
   add_scan_stop: "หยุด",
-  cer_saludar: "ทักทาย",
-  cer_saludado: "ทักทายแล้ว",
-  cer_mandado: "ส่งแล้ว",
-  cer_otros: "ยังไม่ได้เพิ่ม: {n}",
-  cer_te_saluda: "👋 {name} ทักทายคุณ",
-  cer_opcion: "การทักทายระหว่างผู้ติดต่อ",
-  cer_opcion_s: "จะเห็นก็ต่อเมื่อทั้งสองฝ่ายเปิดไว้",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "ซ้าย",
   game_k_gir: "หมุน",

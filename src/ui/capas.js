@@ -20,7 +20,7 @@ function _con(el, nombre) { return function() { if (typeof window[nombre] === 'f
 function _suyo(el, nombre) { return function() { if (typeof el[nombre] === 'function') el[nombre](); else el.remove(); }; }
 
 // Hojas y menús que solo se quitan (3035, 3160, 3161, 3219)
-var SMALLS = ['nexo-member-card', 'nexo-msg-menu', 'nexo-group-menu', 'nexo-contact-picker', 'cobro-sheet', 'poll-sheet', 'nexo-forward-sheet', 'nexo-share-sheet', 'nexo-group-sheet', 'nexo-wp-sheet', 'nexo-sendto-sheet', 'nexo-mute-menu', 'nexo-chat-menu', 'nexo-starred-sheet', 'nexo-block-menu', 'nexo-evid', 'nx-cerca-hoja'];
+var SMALLS = ['nexo-member-card', 'nexo-msg-menu', 'nexo-group-menu', 'nexo-contact-picker', 'cobro-sheet', 'poll-sheet', 'nexo-forward-sheet', 'nexo-share-sheet', 'nexo-group-sheet', 'nexo-wp-sheet', 'nexo-sendto-sheet', 'nexo-mute-menu', 'nexo-chat-menu', 'nexo-starred-sheet', 'nexo-block-menu', 'nexo-evid'];
 // Salón de juegos, ranking (05-11), tres en raya (2830), Conecta 4, Tetris y Tetris versus: [id, su cierre]
 var JUEGOS = [['game-picker-overlay', '__nexoCloseGamePicker'], ['game-rank-overlay', '__nexoCloseGamePicker'], ['duelo-overlay', '__nexoCloseDuelo'], ['ttt-overlay', '__nexoCloseTtt'], ['c4-overlay', '__nexoCloseC4'], ['tetris-overlay', '__nexoCloseTetris'], ['tvs-overlay', '__nexoCloseTvs']];
 

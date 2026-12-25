@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "无法分享图片",
   add_scan: "搜索", // el botón de «Cerca de ti»
   add_scan_stop: "停止",
-  cer_saludar: "打招呼",
-  cer_saludado: "已打招呼",
-  cer_mandado: "已发送",
-  cer_otros: "未添加：{n}",
-  cer_te_saluda: "👋 {name} 向你打招呼",
-  cer_opcion: "联系人之间打招呼",
-  cer_opcion_s: "仅当双方都开启时才会显示。",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "左",
   game_k_gir: "旋转",

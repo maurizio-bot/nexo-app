@@ -966,13 +966,6 @@ export default {
   capl_share_fail: "Gambar tidak dapat dibagikan",
   add_scan: "Cari", // el botón de «Cerca de ti»
   add_scan_stop: "Berhenti",
-  cer_saludar: "Sapa",
-  cer_saludado: "Sudah disapa",
-  cer_mandado: "Terkirim",
-  cer_otros: "Belum ditambahkan: {n}",
-  cer_te_saluda: "👋 {name} menyapamu",
-  cer_opcion: "Sapaan antar kontak",
-  cer_opcion_s: "Hanya terlihat jika kalian berdua mengaktifkannya.",
   // D-15b: lo que dice el lector de pantalla en los controles de los juegos
   game_k_izq: "Kiri",
   game_k_gir: "Putar",
