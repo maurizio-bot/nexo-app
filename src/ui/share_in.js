@@ -7,6 +7,7 @@
  * en la caja (no se envía solo: el usuario puede añadir algo y lo manda con su botón). Sin chats, un aviso.
  * Fase 1: solo texto (las fotos y vídeos compartidos, después).
  */
+import { corta } from './corta.js'; // F-167
 import { t } from './i18n.js';
 import { _normId } from './chat_format.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
@@ -108,7 +109,7 @@ export function openSendToSheet(text) {
   // Lo que se va a mandar (texto, nunca HTML: viene de otra app)
   var prev = document.createElement('div');
   prev.className = 'nx-sendto-preview';
-  prev.textContent = text.length > 300 ? text.slice(0, 300) + '…' : text;
+  prev.textContent = text.length > 300 ? corta(text, 300) + '…' : text;
   var search = document.createElement('input');
   search.id = 'nexo-sendto-search';
   search.type = 'search';

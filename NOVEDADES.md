@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.
+</es-419>
+<it-IT>
+- I testi accorciati non spezzano più un’emoji a metà: niente più «�» nell’elenco, nei commenti alle foto o nei nomi.
+</it-IT>
+<en-US>
+- Shortened texts no longer cut an emoji in half: no more “�” in the list, photo captions or names.
+</en-US>
+<pt-BR>
+- Os textos encurtados não cortam mais um emoji ao meio: acabou o “�” na lista, nas legendas de fotos e nos nomes.
+</pt-BR>
+<fr-FR>
+- Les textes raccourcis ne coupent plus un emoji en deux : fini le « � » dans la liste, les légendes de photos ou les noms.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3824 (junta-b15, rev/7aa820f: F-164; 25-12-2026)
+
+<es-419>
 - Sin internet, tus mensajes pueden pasar por un teléfono cercano. Si esa conexión se corta, ahora se vuelve a pedir más rápido.
 </es-419>
 <it-IT>
@@ -28,11 +49,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Sans internet, vos messages peuvent passer par un téléphone proche. Si cette connexion se coupe, elle est maintenant redemandée plus vite.
 </fr-FR>
-<!-- /APK -->
 
-## Historial
-
-### APK de junta-s14 (24-12-2026)
+### APK 3823 (junta-s14, rev/e875502: D-9, D-10, D-14, D-21 y deslizar; 24-12-2026)
 
 <es-419>
 - Cuando te escriben, un pulpito teclea junto al nombre; debajo, «en línea» o la última vez. Se apaga en Ajustes.

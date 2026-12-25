@@ -1,3 +1,4 @@
+import { corta } from './corta.js';
 import { idDeAqui } from '../core/id_autor.js';
 import { storeGuard } from '../vault/carga_segura.js';
 import { initE2E, e2eMyPublicKey } from '../vault/e2e_crypto.js'; // seguridad 07-12: el NEXO ID de una cuenta nueva sale de la clave
@@ -352,7 +353,7 @@ export function _tooBigForBt(m) {
 }
 
 // Recortar texto sin partir un emoji ni otro carácter de dos unidades (quedaría "�")
-export function _cut(s, n) { s = String(s == null ? '' : s); if (s.length <= n) return s; var c = s.charCodeAt(n - 1); return s.substring(0, (c >= 0xD800 && c <= 0xDBFF) ? n - 1 : n); }
+export { corta as _cut }; // corta.js
 
 // Fase 2 de Bluetooth, paso 3: aquí estaba `_jitteredBackoff` (la espera con azar de los reintentos de la app). La app ya no
 // reintenta conexiones: la espera (Full Jitter) y la memoria de fallos son del nativo (LinkMemory).
@@ -404,7 +405,7 @@ export function _messagePreview(content, attachmentType) {
   var k = !t ? _chatKind(content) : null;
   if (k && (k.type === 'nexo_act' || k.type === 'nexo_diag')) return null; // 2974: el diagnóstico automático tampoco es un mensaje
   if (k && k.type === 'nexo_sticker') return '🎟️ Sticker';
-  if (k) return _cut(k.t, 50);
+  if (k) return corta(k.t, 50);
   if (!t && typeof content === 'string' && content.charAt(0) === '{') {
     try { var p = JSON.parse(content); if (p && p.attachmentType) t = p.attachmentType; } catch (e) {}
   }
@@ -414,7 +415,7 @@ export function _messagePreview(content, attachmentType) {
   if (t === 'location') return '📍 Ubicación';
   if (t === 'contact') return '👤 Contacto';
   if (t) return '📎 Archivo';
-  return _cut(content, 50);
+  return corta(content, 50);
 }
 
 // Dueño 09-12: la hora del último mensaje en la lista de chats, relativa: < 1 h «hace N min»; < 24 h «hace 3 h 20 min»; luego días

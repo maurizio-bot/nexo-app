@@ -1,3 +1,4 @@
+import { corta } from './corta.js'; // F-167
 import { idDeAqui, rxClave, _deQuien } from '../core/id_autor.js';
 import { XS_MAX } from './adj_opciones.js';
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
@@ -239,7 +240,7 @@ export const ackIncoming = {
 
           thumb: msg.th || null,
           pages: msg.pg || null,
-          caption: (typeof msg.cp === 'string' && msg.cp) ? msg.cp.substring(0, 1000) : undefined, // 3242: comentario
+          caption: (typeof msg.cp === 'string' && msg.cp) ? corta(msg.cp, 1000) : undefined, // 3242: comentario
           xs: (typeof msg.xs === 'string' && msg.xs.length < XS_MAX) ? msg.xs : undefined, // 4A (23-11): comentario y «ver una vez», sellados
           dst: msg.dt || null, so: soLee(msg),
           hp: msg.hp || 0
