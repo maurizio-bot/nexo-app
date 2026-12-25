@@ -180,6 +180,14 @@ export const ackResume = {
     // ventanas de confirmación (ver _sendFileBest). Los ≤ 5 MB a un ausente van por el buzón de archivos desde el reenvío de pendientes.
     if (_isNetDevice(devId) && !(net && typeof net.canReach === 'function' && (typeof self.ble._caminoListo === 'function' ? self.ble._caminoListo(cid, 'net') : net.canReach(cid)) && (tx.type === 'file' ? _netArchivo(net, cid) : true))) devId = contactDeviceId; // 07-12 (C1): lo decide elegir.js
     if (!devId) return null;
+    // F-171 (diagnóstico S23 24-12, resumeausente.js): sin camino con él no arranca, tampoco si la dirección guardada del contacto es un Wi-Fi o un
+    // internet que ya no está, ni por un puente sin enlace. Sigue guardado: sale al volver su camino, o por el puente de ahora (_resendPendingMessages)
+    if (_isLanDevice(devId) && !(self.ble && self.ble.lan && self.ble.lan.canReach(cid))) return null;
+    if (devId === contactDeviceId && _isNetDevice(devId) && !(net && typeof net.canReach === 'function' && net.canReach(cid))) return null;
+    if (tx.meta && tx.meta.dst && !tx.meta.fwd && !_isLanDevice(devId) && !_isNetDevice(devId) && self.ble && typeof self.ble._bleReadyFor === 'function' && !self.ble._bleReadyFor(cid)) {
+      var hop = _normId(self._resolveNexoId(devId));
+      if (!hop || !self.ble._bleReadyFor(hop)) return null;
+    }
     // #dueño 09-11 (diagnóstico S24 12:15, APK de 35 MB a la tablet por Bluetooth): un archivo que NO cabe por Bluetooth y cuyo
     // único camino de AHORA es un Bluetooth queda ⏳ SIN sellarlo ni partirlo (antes: sendFile lo sellaba entero para que
     // ChatStream lo aplazara igual, en CADA reanudación → memoria y CPU en cada vuelta). Lo re-rutea el evento de enlace
