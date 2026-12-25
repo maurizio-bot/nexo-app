@@ -82,6 +82,7 @@ export default {
   gwc_fin: "En cuanto tu teléfono preste, vuelves a tener. Si no, se renueva el {f}. Tus mensajes de texto siguen saliendo.",
   fxg_t: "Tu respaldo cambia en {d}",
   fxg_x: "{n} guardaba una parte. Hasta entonces, si pierdes este teléfono podrías necesitar su ayuda para recuperar tu cuenta. Si contestas tu pregunta, cambia ahora.",
+  fxg_ya_x: "Contesta ahora para no quedarte sin respaldo estos días.",
   fxg_t2: "Tu respaldo sigue como estaba",
   fxg_x2: "{n} guardaba una parte y no queda nadie de antes que la guarde. Tu respaldo cambiará cuando contestes tu pregunta.",
   fxg_si: "Contestar",

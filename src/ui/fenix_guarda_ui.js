@@ -1,6 +1,7 @@
 /**
  * fenix_guarda_ui.js — SEG-M2 (dueño 25-12): lo que se ve de un cambio pendiente del respaldo (el motor: fenix/fenix_guarda.js).
  *  - tras borrar o bloquear a quien guardaba una parte, y solo si algo queda pendiente: una tarjeta, «Contestar» o «Ahora no»;
+ *    si mientras tanto no habría partes suficientes para recuperar, lo dice («Contesta ahora…»);
  *  - en Ajustes, junto a la pregunta: cuánto falta, y cuántos contactos nuevos podrían guardar una parte.
  */
 import { t, getLang } from './i18n.js';
@@ -23,11 +24,11 @@ function _avisa(nx, nombre, n) {
   var fx = _fx(); if (!fx || typeof fx.gdEstado !== 'function' || !fx._gdHay()) return;
   if (fx._busy && n < 60) { setTimeout(function() { _avisa(nx, nombre, n + 1); }, 250); return; } // a mitad de una vuelta del respaldo
   fx.gdEstado(nx).then(function(e) {
-    if (!e.le || !(e.dias || e.nadie)) return;
+    if (!(e.le || (e.corto && e.fue)) || !(e.dias || e.nadie)) return;
     var box = _tarjeta(CARD, e.nadie ? t('fxg_t2', 'Tu respaldo sigue como estaba') : t('fxg_t', 'Tu respaldo cambia en {d}').replace('{d}', _dias(e.dias)), [
       (e.nadie ? t('fxg_x2', '{n} guardaba una parte y no queda nadie de antes que la guarde. Tu respaldo cambiará cuando contestes tu pregunta.')
         : t('fxg_x', '{n} guardaba una parte. Hasta entonces, si pierdes este teléfono podrías necesitar su ayuda para recuperar tu cuenta. Si contestas tu pregunta, cambia ahora.')).split('{n}').join(nombre)
-    ], [{ label: t('ci_ahora_no', 'Ahora no'), cls: 'guarda-no' }, { label: t('fxg_si', 'Contestar'), primary: true, cls: 'guarda-si', go: function() { box.remove(); _contestar(); } }]);
+    ].concat(e.corto ? [t('fxg_ya_x', 'Contesta ahora para no quedarte sin respaldo estos días.')] : []), [{ label: t('ci_ahora_no', 'Ahora no'), cls: 'guarda-no' }, { label: t('fxg_si', 'Contestar'), primary: true, cls: 'guarda-si', go: function() { box.remove(); _contestar(); } }]);
   }).catch(function() {});
 }
 

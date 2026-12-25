@@ -82,6 +82,7 @@ export default {
   gwc_fin: "Kapag nagpahiram ang telepono mo, magkakaroon ka ulit. Kung hindi, mare-renew ito sa {f}. Tuloy pa rin ang mga text message mo.",
   fxg_t: "Magbabago ang backup mo sa loob ng {d}",
   fxg_x: "May iniingatang bahagi si {n}. Hanggang doon, kung mawala mo ang teleponong ito, baka kailanganin mo ang tulong niya para ma-recover ang account mo. Kung sasagutin mo ang tanong mo, magbabago ito ngayon.",
+  fxg_ya_x: "Sumagot ngayon para hindi ka mawalan ng backup sa mga araw na ito.",
   fxg_t2: "Ganoon pa rin ang backup mo",
   fxg_x2: "May iniingatang bahagi si {n} at wala nang natitira sa mga dating contact na mag-iingat nito. Magbabago ang backup mo kapag sinagot mo ang tanong mo.",
   fxg_si: "Sagutin",

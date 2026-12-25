@@ -82,6 +82,7 @@ export default {
   gwc_fin: "Telefonun ödünç verir vermez yeniden olur. Yoksa {f} tarihinde yenilenir. Metin mesajların gitmeye devam eder.",
   fxg_t: "Yedeğiniz {d} sonra değişiyor",
   fxg_x: "{n} bir parçayı saklıyordu. O zamana kadar bu telefonu kaybederseniz hesabınızı kurtarmak için yardımına ihtiyacınız olabilir. Sorunuzu yanıtlarsanız yedeğiniz şimdi değişir.",
+  fxg_ya_x: "Bu günlerde yedeksiz kalmamak için şimdi yanıtlayın.",
   fxg_t2: "Yedeğiniz olduğu gibi duruyor",
   fxg_x2: "{n} bir parçayı saklıyordu ve önceki kişilerden onu saklayan kimse kalmadı. Sorunuzu yanıtladığınızda yedeğiniz değişecek.",
   fxg_si: "Yanıtla",

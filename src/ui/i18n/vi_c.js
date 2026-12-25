@@ -82,6 +82,7 @@ export default {
   gwc_fin: "Ngay khi máy bạn cho mượn, bạn lại có. Nếu không, sẽ làm mới vào {f}. Tin nhắn văn bản của bạn vẫn được gửi.",
   fxg_t: "Bản sao lưu của bạn sẽ thay đổi sau {d}",
   fxg_x: "{n} từng giữ một phần. Từ giờ đến lúc đó, nếu mất điện thoại này, bạn có thể cần người này giúp để khôi phục tài khoản. Nếu bạn trả lời câu hỏi của mình, bản sao lưu sẽ thay đổi ngay.",
+  fxg_ya_x: "Hãy trả lời ngay để không bị thiếu bản sao lưu trong những ngày này.",
   fxg_t2: "Bản sao lưu của bạn vẫn như cũ",
   fxg_x2: "{n} từng giữ một phần và không còn ai trong số những người trước đây giữ phần đó. Bản sao lưu sẽ thay đổi khi bạn trả lời câu hỏi của mình.",
   fxg_si: "Trả lời",

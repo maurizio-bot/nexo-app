@@ -92,14 +92,26 @@ export var fenixGuardaMixin = {
     if ((this.ready && !this._timer) || (this.roto && this.roto.state)) return true; // (sin saberlo todavía)
     var s = this.state, n = s && s.nodes && s.nodes[_nid(nx)]; return !!n && !n.lost && this._gdPara(this._eligible());
   },
-  // Lo que se enseña: { dias: los que faltan | 0, nadie: no queda nadie de antes, le: nx guardaba una parte y espera, nuevos: los que podrían guardarla }
+  // Lo que se enseña: { dias: los que faltan | 0, nadie: no queda nadie de antes, le: nx guardaba una parte y espera, fue: la guardó, aunque se diera por perdido, nuevos: los que podrían guardarla,
+  // corto: con las partes que quedan durante la espera no se podría recuperar }
   gdResumen(nx) {
-    var s = this.state, g = s && s.gd, r = { dias: 0, nadie: false, le: false, nuevos: 0 }; if (!g || !this._gdHay()) return r;
+    var s = this.state, g = s && s.gd, r = { dias: 0, nadie: false, le: false, fue: false, nuevos: 0, corto: false }; if (!g || !this._gdHay()) return r;
     var el = this._eligible(), nodes = s.nodes || {}, para = this._gdPara(el), falta = function(o) { return GD_MS - ((o && o.z && o.z.ms) || 0); };
-    r.nadie = para && this._gdNadie(el); nx = _nid(nx); r.le = !!(g.ap[nx] && nodes[nx] && !nodes[nx].lost);
+    r.nadie = para && this._gdNadie(el); nx = _nid(nx); r.fue = !!(g.ap[nx] && nodes[nx]); r.le = r.fue && !nodes[nx].lost;
     if (para && !r.nadie) r.dias = Math.max(1, Math.min(7, Math.ceil(Object.keys(g.ap).reduce(function(a, k) { return Math.max(a, falta(g.ap[k])); }, falta(g.b)) / 86400000)));
+    r.corto = r.dias > 0 && this._gdQuedan(el) < (s.t || 1);
     r.nuevos = this._contacts().filter(function(c) { var i = _id(c), n = nodes[i]; return g.nu[i] && _k(c) && c.proto === 2 && c.fx && !isBlocked(i) && !(n && !n.lost); }).length;
     return r;
+  },
+  // Partes distintas de la copia de ahora con las que se puede contar: las de quien la tiene y ha aparecido en los últimos 7 días, y las de quien está conectado y la recibe ya
+  _gdQuedan(el) {
+    var s = this.state, g = s.gd, self = this, now = Date.now(), hay = {};
+    Object.keys(s.nodes || {}).forEach(function(nx) {
+      var n = s.nodes[nx], c = self._gdDe(nx), mio = !!c && g.a[nx] === _k(c); if (n.lost || (c && !mio && !el.some(function(x) { return _id(x) === nx; }))) return;
+      var aqui = mio && !!(self._devArchivo(nx) || self._readyDevice(nx));
+      if (aqui || (n.ep === s.ep && now - Math.max(n.lastProof || 0, n.assignedAt || 0) <= self.cfg.lostMs)) hay[n.idx] = 1;
+    });
+    return Object.keys(hay).length;
   },
   async gdEstado(nx) { await this._gdMira(); return this.gdResumen(nx); },
   // Queda uno y ya pasaron los 7 días: se deja poner el PIN del respaldo sin contestar (si no, quien olvidó la respuesta quedaría atado al apartado)

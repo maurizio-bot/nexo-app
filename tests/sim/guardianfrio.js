@@ -5,7 +5,8 @@
 //  P1 queda uno: hasta los 7 días el PIN del respaldo pide la respuesta, después no (tampoco la pantalla), y el respaldo sale con él; P2 borrar y bloquear con 1 a 5 contactos: 4 o 3 al momento, menos a los
 //  7 días, sin nadie de antes hasta contestar; P3 desbloquear: vuelve sin esperar y sin copia nueva; P4 durante la espera los de antes juntan lo que hace falta; P5 apartar a dos seguidos
 //  con una parte a medio entregar: la copia que espera se acaba de entregar; P6 apartar a otro no alarga ni acorta el plazo del primero.
-//  U1 «Contestar» en la tarjeta: mal contestada no cambia nada, bien contestada cambia ya; U2 lo mismo desde Ajustes; U3 sin nadie de antes, lo que dice y lo que hace; U4 los contactos nuevos en Ajustes.
+//  U1 «Contestar» en la tarjeta: mal contestada no cambia nada, bien contestada cambia ya; U2 lo mismo desde Ajustes; U3 sin nadie de antes, lo que dice y lo que hace; U4 los contactos nuevos en Ajustes;
+//  U5 y U6 «Contesta ahora…» en la tarjeta: sale si durante la espera no habría partes suficientes (dos seguidos, o quien llevaba más de 7 días sin aparecer), y no si las hay.
 // El tiempo es el que cuenta el teléfono (tel.ms); la fecha va aparte. Uso: node guardianfrio.js [caso]
 'use strict';
 const { JSDOM } = require('jsdom');
@@ -158,6 +159,24 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', DIA = 8640000
   await caso('U4_contactos_nuevos_en_Ajustes', async () => {
     const m = await conPantalla('bcd'); await m.agrega('x'); await m.agrega('y'); const antes = ajustes(), nadie = m.quien() === 'bcd'; pulsa('#nexo-fenix-guarda-si'); await escribe(A); await hasta(() => !d.querySelector('.preg-a')); await m.v(6); const luego = ajustes();
     return (antes === 'Contactos nuevos que pueden guardar tu respaldo: 2' && nadie && luego === '' && m.f.state.n === 4 && /^bcd[xy]$/.test(m.quien())) || [antes, nadie, luego, m.foto().slice(0, 9), m.quien()];
+  });
+
+  // La frase «Contesta ahora…» de la tarjeta: solo si durante la espera no habría partes suficientes
+  const FRASE = 'Contesta ahora para no quedarte sin respaldo estos días.', dice = async (l) => { const c = await tarjeta(l), x = c ? c.textContent : ''; pulsa('.guarda-no'); return /Tu respaldo cambia en 7 días/.test(x) ? (x.includes(FRASE) ? 'frase' : 'sin frase') : x; };
+  await caso('U5_la_frase_sale_si_no_alcanzan_las_partes', async () => {
+    const r = {}; let m = await conPantalla('bcde'); m.lejos[nx('c')] = m.lejos[nx('d')] = 1; await m.borra('e'); await m.borra('d'); r.dos_borrados = await dice('d') + ' ' + m.juntan('bcde');
+    m = await conPantalla('bcde'); m.lejos[nx('d')] = 1; await m.bloquea('c'); await m.bloquea('d'); r.dos_bloqueados = await dice('d') + ' ' + m.juntan('bcde');
+    m = await conPantalla('bcd'); m.lejos[nx('d')] = 1; await m.pasa(8); await m.borra('d'); r.ausente = await dice('d') + ' ' + m.juntan('bcd');
+    m = await conPantalla('bcd'); m.lejos[nx('d')] = 1; salto += 8 * DIA; m.cs = m.cs.filter((c) => c.nexoId !== nx('d')); await m.f.onContactRemoved(nx('d')); r.ausente_con_la_app_cerrada = (await dice('d')) + ' ' + m.juntan('bc');
+    return Object.values(r).every((x) => x === 'frase false') || r;
+  });
+  await caso('U6_la_frase_no_sale_si_alcanzan', async () => {
+    const r = {}; let m = await conPantalla('bcd'); await m.borra('d'); r.uno = await dice('d') + ' ' + m.juntan('bcd');
+    m = await conPantalla('bcd'); await m.borra('c'); await m.borra('d'); r.dos_con_su_parte = await dice('d') + ' ' + m.juntan('bcd');
+    m = await conPantalla('bcd'); m.lejos[nx('d')] = 1; await m.pasa(5); await m.borra('d'); r.cinco_dias_sin_aparecer = await dice('d') + ' ' + m.juntan('bcd');
+    m = await conPantalla('bcd'); await m.bloquea('d'); r.bloqueado = await dice('d') + ' ' + m.juntan('bcd');
+    m = await conPantalla('bcd'); await m.agrega('x'); m.lejos[nx('d')] = 1; await m.pasa(5); await m.borra('d'); const otro = m.f.gdResumen(nx('x')); r.quien_no_guardaba = (otro.fue ? 'guardaba' : 'sin frase') + ' ' + m.juntan('bcd');
+    return Object.values(r).every((x) => x === 'sin frase true') || r;
   });
 
   const FALLOS = Object.keys(ok).filter((k) => !ok[k]); console.log = lg;

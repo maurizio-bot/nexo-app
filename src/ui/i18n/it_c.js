@@ -82,6 +82,7 @@ export default {
   gwc_fin: "Appena il tuo telefono presta, ne hai di nuovo. Altrimenti si rinnova il {f}. I tuoi messaggi di testo continuano a partire.",
   fxg_t: "Il tuo backup cambia tra {d}",
   fxg_x: "{n} custodiva una parte. Fino ad allora, se perdi questo telefono potresti aver bisogno del suo aiuto per recuperare il tuo account. Se rispondi alla tua domanda, cambia adesso.",
+  fxg_ya_x: "Rispondi adesso per non restare senza backup in questi giorni.",
   fxg_t2: "Il tuo backup resta com'era",
   fxg_x2: "{n} custodiva una parte e, tra i contatti di prima, non resta nessuno che la custodisca. Il tuo backup cambierà quando risponderai alla tua domanda.",
   fxg_si: "Rispondi",

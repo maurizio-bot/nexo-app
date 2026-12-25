@@ -82,6 +82,7 @@ export default {
   gwc_fin: "Begitu ponselmu meminjamkan, kamu punya lagi. Jika tidak, diperbarui pada {f}. Pesan teksmu tetap terkirim.",
   fxg_t: "Cadanganmu berubah dalam {d}",
   fxg_x: "{n} menyimpan satu bagian. Sampai saat itu, jika ponsel ini hilang, kamu mungkin memerlukan bantuannya untuk memulihkan akunmu. Jika kamu menjawab pertanyaanmu, cadangan berubah sekarang.",
+  fxg_ya_x: "Jawab sekarang agar kamu tetap punya cadangan beberapa hari ini.",
   fxg_t2: "Cadanganmu tetap seperti semula",
   fxg_x2: "{n} menyimpan satu bagian dan tidak ada lagi kontak sebelumnya yang menyimpannya. Cadanganmu akan berubah saat kamu menjawab pertanyaanmu.",
   fxg_si: "Jawab",

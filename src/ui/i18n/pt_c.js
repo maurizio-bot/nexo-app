@@ -82,6 +82,7 @@ export default {
   gwc_fin: "Assim que seu celular emprestar, você volta a ter. Se não, ela se renova em {f}. Suas mensagens de texto continuam saindo.",
   fxg_t: "Seu backup muda em {d}",
   fxg_x: "{n} guardava uma parte. Até lá, se você perder este telefone, poderá precisar da ajuda dessa pessoa para recuperar sua conta. Se você responder à sua pergunta, ele muda agora.",
+  fxg_ya_x: "Responda agora para não ficar sem backup nestes dias.",
   fxg_t2: "Seu backup continua como estava",
   fxg_x2: "{n} guardava uma parte e não resta ninguém de antes que a guarde. Seu backup mudará quando você responder à sua pergunta.",
   fxg_si: "Responder",

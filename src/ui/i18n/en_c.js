@@ -82,6 +82,7 @@ export default {
   gwc_fin: "As soon as your phone lends, you'll have more. Otherwise, it renews on {f}. Your text messages keep going out.",
   fxg_t: "Your backup changes in {d}",
   fxg_x: "{n} was keeping a part. Until then, if you lose this phone you might need their help to recover your account. If you answer your question, it changes now.",
+  fxg_ya_x: "Answer now so you're not left without a backup these days.",
   fxg_t2: "Your backup stays as it was",
   fxg_x2: "{n} was keeping a part, and nobody from before is left to keep it. Your backup will change when you answer your question.",
   fxg_si: "Answer",
