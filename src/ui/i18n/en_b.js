@@ -958,4 +958,7 @@ export default {
   kb_priv_sub: "Asks your keyboard not to learn from what you type in Nexbeat. Each keyboard decides whether to respect it.",
   add_scan: "Search", // el botón de «Cerca de ti»
   add_scan_stop: "Stop",
+  cer_saludar: "Say hi",
+  cer_saludado: "Greeted",
+  cer_al_aceptar: "When adding, send a 👋 once they accept",
 };

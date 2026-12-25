@@ -959,4 +959,7 @@ export default {
   kb_priv_sub: "Nexbeat에서 입력한 내용을 학습하지 말라고 키보드에 요청해요. 따를지는 키보드마다 달라요.",
   add_scan: "찾기", // el botón de «Cerca de ti»
   add_scan_stop: "중지",
+  cer_saludar: "인사하기",
+  cer_saludado: "인사함",
+  cer_al_aceptar: "추가할 때, 수락하면 👋 보내기",
 };

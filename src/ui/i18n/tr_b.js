@@ -959,4 +959,7 @@ export default {
   kb_priv_sub: "Klavyenizden Nexbeat'te yazdıklarınızdan öğrenmemesini ister. Buna uyup uymayacağına her klavye kendi karar verir.",
   add_scan: "Ara", // el botón de «Cerca de ti»
   add_scan_stop: "Durdur",
+  cer_saludar: "Selam ver",
+  cer_saludado: "Selam verildi",
+  cer_al_aceptar: "Eklerken, kabul edince bir 👋 gönder",
 };

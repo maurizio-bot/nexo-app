@@ -959,4 +959,7 @@ export default {
   kb_priv_sub: "Meminta keyboard Anda untuk tidak mempelajari yang Anda ketik di Nexbeat. Setiap keyboard menentukan sendiri apakah mematuhinya.",
   add_scan: "Cari", // el botón de «Cerca de ti»
   add_scan_stop: "Berhenti",
+  cer_saludar: "Sapa",
+  cer_saludado: "Sudah disapa",
+  cer_al_aceptar: "Saat menambahkan, kirim 👋 setelah diterima",
 };

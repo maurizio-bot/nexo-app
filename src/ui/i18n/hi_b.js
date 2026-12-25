@@ -959,4 +959,7 @@ export default {
   kb_priv_sub: "आपके कीबोर्ड से कहता है कि Nexbeat में लिखी बातों से न सीखे। इसे मानना है या नहीं, यह हर कीबोर्ड खुद तय करता है।",
   add_scan: "खोजें", // el botón de «Cerca de ti»
   add_scan_stop: "रोकें",
+  cer_saludar: "नमस्ते कहें",
+  cer_saludado: "नमस्ते भेजा",
+  cer_al_aceptar: "जोड़ते समय, स्वीकार होने पर 👋 भेजें",
 };

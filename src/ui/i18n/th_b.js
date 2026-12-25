@@ -959,4 +959,7 @@ export default {
   kb_priv_sub: "ขอให้แป้นพิมพ์ไม่เรียนรู้จากสิ่งที่คุณพิมพ์ใน Nexbeat แป้นพิมพ์แต่ละตัวเป็นผู้ตัดสินใจเองว่าจะทำตามหรือไม่",
   add_scan: "ค้นหา", // el botón de «Cerca de ti»
   add_scan_stop: "หยุด",
+  cer_saludar: "ทักทาย",
+  cer_saludado: "ทักทายแล้ว",
+  cer_al_aceptar: "เมื่อเพิ่ม ให้ส่ง 👋 หลังจากอีกฝ่ายยอมรับ",
 };

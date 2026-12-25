@@ -959,4 +959,7 @@ export default {
   kb_priv_sub: "请求键盘不要学习你在 Nexbeat 中输入的内容。是否遵守由各键盘自行决定。",
   add_scan: "搜索", // el botón de «Cerca de ti»
   add_scan_stop: "停止",
+  cer_saludar: "打招呼",
+  cer_saludado: "已打招呼",
+  cer_al_aceptar: "添加时，对方接受后发送 👋",
 };

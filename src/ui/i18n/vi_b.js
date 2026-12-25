@@ -959,4 +959,7 @@ export default {
   kb_priv_sub: "Yêu cầu bàn phím không học từ những gì bạn gõ trong Nexbeat. Mỗi bàn phím tự quyết định có làm theo hay không.",
   add_scan: "Tìm", // el botón de «Cerca de ti»
   add_scan_stop: "Dừng",
+  cer_saludar: "Chào",
+  cer_saludado: "Đã chào",
+  cer_al_aceptar: "Khi thêm, gửi 👋 sau khi được chấp nhận",
 };
