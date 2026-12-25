@@ -152,6 +152,8 @@ async function findMsg(p, from, b64, own) {
   vacia(); const ll = netA.gw.mb._llenos; if (ll) ll.forEach((x) => { x.at -= 3600001; });
   r.tres_s = await waitFor(llego(tres), 90000); ok('P4_se_prueba_pasada_la_hora', r.tres_s !== null);
   // 6
+  // (B1 creía haberle dicho que no —deAntes se lo cambiaba por el camino—: antes de llenarlo otra vez tiene que haberle dicho que ya caben)
+  ok('P6_ya_caben', (await waitFor(() => Array.from(g1.sess.values()).some((s) => s.from === idA && s.cabe), 60000)) !== null);
   deAntes = false; llena(); const cuatro = await manda('cuatro.bin', 63000), bA = () => netA.gw.bridges.get(idB1);
   ok('P6_lo_dice', (await waitFor(() => bA() && bA().files === false, 60000)) !== null);
   pierde = true; vacia(); ok('P6_se_pierde', (await waitFor(() => perdidas === 1, 60000)) !== null);
