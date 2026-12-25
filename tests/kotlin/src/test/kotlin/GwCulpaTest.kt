@@ -17,6 +17,11 @@ class GwCulpaTest {
         si(base.copy(datos = false, vecinos = v(yo to false, yo to false)), "la caída no lo tapa: los tenía apagados")
     }
 
+    @Test fun enRoamingNoCuenta() {
+        no(base.copy(roaming = true, datos = false, diasSinDatos = 30), "de viaje, con los datos apagados"); no(base.copy(roaming = true, bateria = false, usoHoy = true), "aunque hoy usara internet de otros")
+        no(base.copy(roaming = true, vecinos = v(yo to true, yo to true)), "digan lo que digan los vecinos")
+    }
+
     @Test fun sinSaldoCuentaAunqueLosDatosEstenEncendidos() {
         si(base.copy(portadora = false), "la compañía le cortó los datos"); si(base.copy(cautivo = true), "la compañía pide pagar")
     }

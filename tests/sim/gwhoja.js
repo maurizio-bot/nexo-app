@@ -42,7 +42,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const A = await boot('A', nA, { nexo_welcome_done: '1', nexo_display_name: 'Tester' });
   const r = { prueba: 'gwhoja', build: path.basename(buildDir) };
   const leer = (f) => fs.readFileSync(path.join(__dirname, '../../src', f), 'utf8');
-  const mb = (n) => { const m = leer('net/gw_link.js').match(new RegExp(n + ' = (\\d+) \\* 1024 \\* 1024')); return m ? Number(m[1]) : NaN; };
+  const mb = (n) => { const m = leer('net/gw_topes.js').match(new RegExp(n + ' = (\\d+) \\* 1024 \\* 1024')); return m ? Number(m[1]) : NaN; };
   const bat = (n) => Number((leer('ui/ble_relay_conf.js').match(new RegExp('var ' + n + ' = (\\d+);')) || [])[1]);
   const hoja = () => $(A, 'nexo-gwhoja'), atras = () => A.win.__nexoHandleBack();
   // 1. Ajustes
@@ -52,7 +52,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   click(A.win, $(A, 'nexo-about-gw')); r.abre = await wait(() => !!hoja(), 3);
   const T = txt(A, 'nexo-gwhoja').replace(/\s+/g, ' ');
   r.numeros = T.includes('Con tus datos: ' + mb('SRV_BLOB_PER_HOUR') + ' MB por hora y ' + mb('SRV_BLOB_PER_DAY') + ' MB al día') && T.includes('Con tu Wi-Fi: ' + mb('SRV_WIFI_PER_HOUR') + ' MB por hora y ' + mb('SRV_WIFI_PER_DAY') + ' MB al día') &&
-    T.includes('hasta 4 veces eso al día') && T.includes('con menos de ' + bat('LOW_BATTERY_PCT') + ' %, o de ' + bat('LOW_BATTERY_PCT_SAVER') + ' %') && T.includes('sus primeros 7 días');
+    T.includes('hasta 4 veces eso al día') && T.includes('con menos de ' + bat('LOW_BATTERY_PCT') + ' %, o de ' + bat('LOW_BATTERY_PCT_SAVER') + ' %') && T.includes('sus primeros 7 días') && T.includes('Cada uno, de hasta 300 KB; con Wi-Fi Direct y Wi-Fi, hasta 5 MB') && T.includes('Las fotos, audios y archivos pequeños, cuando tu teléfono preste.');
   r.apartados = ['Qué es', 'Cuánto gasta', 'Cuándo no presta', 'Si no has prestado'].every((x) => T.includes(x)) && T.includes('En roaming: no presta tus datos, para que no te cobren de más. Con Wi-Fi, sí.');
   r.sin_llaves = !!T && !/[{}]|<b>/.test(T);
   click(A.win, $(A, 'nexo-gwhoja-close')); r.cierra = !hoja();
@@ -62,11 +62,11 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const rec = A.win.bleInterface.net.gw.rec; rec.recortado = true; let visto = 0; rec.visto = () => { visto++; };
   const avisa = () => A.win.dispatchEvent(new A.win.CustomEvent('nexo:gwlimite'));
   avisa(); const av = txt(A, 'nx-gwaviso');
-  r.aviso = av.includes('Así funciona el internet prestado') && av.includes('basta con tener encendidos los datos o el Wi-Fi') && av.includes('con un límite al día') && !/50 KB/.test(av);
+  r.aviso = av.includes('Así funciona el internet prestado') && av.includes('basta con tener encendidos los datos o el Wi-Fi') && av.includes('con un límite al día') && av.includes('fotos, audios y archivos pequeños.') && !/50 KB/.test(av);
   click(A.win, $(A, 'nx-gwaviso-mas')); r.aviso_mas = !!hoja() && !$(A, 'nx-gwaviso') && visto === 1; atras(); r.aviso_cierra = r.aviso_mas && !hoja();
   avisa(); atras(); r.aviso_atras = !$(A, 'nx-gwaviso') && visto === 2;
   // 3. la guía
-  A.win.NEXO_welcome({}); await sleep(300);
+  A.win.NEXO_welcome({ force: true }); await sleep(300);
   for (let i = 0; i < 15 && !qs(A, '#nexo-welcome-overlay .wel-mas'); i++) { const on = A.win.document.querySelectorAll('#nexo-welcome-overlay .wel-dot'); if (on[i]) click(A.win, on[i]); await sleep(60); }
   r.guia_boton = /Saber más/.test((qs(A, '#nexo-welcome-overlay .wel-mas') || {}).textContent || '');
   const antes = (qs(A, '#nexo-welcome-overlay .wel-title') || {}).textContent;

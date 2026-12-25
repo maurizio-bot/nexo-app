@@ -22,6 +22,7 @@ class GwRecip(texto: String?) {
     private var q = 0                     // pidió ese día y luego lo apagó: pendiente de ver si sigue así
     private var n = 0                     // día en que se creó aquí la cuenta (0 = ya la tenía)
     private var ni = ""                   // y cuál
+    private var nc = false                // ese día está sin comprobar: es nueva hasta que se compruebe la hora, y ahí empiezan sus siete días
 
     init {
         val d = try { JSONObject(texto ?: "") } catch (_: Exception) { JSONObject() }
@@ -32,11 +33,11 @@ class GwRecip(texto: String?) {
         d.optJSONObject("l")?.let { o -> for (k in o.keys()) pos(o.opt(k)).let { if (it > 0) l[k] = it } }
         b = (d.opt("b") as? Number)?.toInt()?.takeIf { it == 0 || it == 1 } ?: -1
         p = pos(d.opt("p")); q = pos(d.opt("q")); a = if (pos(d.opt("a")) == 1) 1 else 0
-        n = pos(d.opt("n")); ni = d.optString("ni")
+        n = pos(d.opt("n")); ni = d.optString("ni"); nc = pos(d.opt("nc")) == 1
     }
 
     fun texto(): String = JSONObject().put("f", JSONArray(f)).put("u", u).put("h", h).put("s", s).put("gd", gd).put("gb", gb)
-        .put("gi", JSONArray(gi)).put("b", b).put("p", p).put("q", q).put("a", a).put("l", JSONObject(l as Map<*, *>)).put("n", n).put("ni", ni).toString()
+        .put("gi", JSONArray(gi)).put("b", b).put("p", p).put("q", q).put("a", a).put("l", JSONObject(l as Map<*, *>)).put("n", n).put("ni", ni).put("nc", if (nc) 1 else 0).toString()
 
     fun semanas(): Int = s
 
@@ -46,10 +47,12 @@ class GwRecip(texto: String?) {
     }
 
     /** Se creó esa cuenta en este teléfono: 50 KB al día entre todos los que le presten, hasta su primer préstamo o siete días. */
-    fun nace(hoy: Int, id: String) { n = hoy; ni = id; gd = 0; gb = 0; gi.clear() }
+    fun fija(hoy: Int) { if (nc) { nc = false; n = hoy } }
+    fun nace(hoy: Int, id: String, segura: Boolean = true) { n = hoy; nc = !segura; ni = id; gd = 0; gb = 0; gi.clear() }
     /** La cuenta de ahora: si no es la que nació aquí (recuperada o traída de otro teléfono), no es nueva. */
-    fun soy(id: String) { if (id.isNotEmpty() && n > 0 && id != ni) { n = 0; ni = "" } }
+    fun soy(id: String) { if (id.isNotEmpty() && n > 0 && id != ni) { n = 0; nc = false; ni = "" } }
     fun nueva(hoy: Int): Boolean {
+        if (nc) return true
         if (n > hoy + 1) n = hoy // la fecha estaba adelantada
         return n > 0 && u < n && hoy < n + NUEVA_DIAS
     }
@@ -77,6 +80,7 @@ class GwRecip(texto: String?) {
             if (de in l) return
             l[de] = dia
         }
+        if (nc) { n = 0; nc = false; ni = "" }
         f.clear(); u = dia; h = 0; s = 0; gd = 0; gb = 0; gi.clear(); p = 0; q = 0; a = 0
     }
     /** ¿Usó hoy internet de otros? (GwCulpa: hoy no le valen las excusas) */

@@ -4,6 +4,7 @@
  *  - Cada anuncio de rutas dice a quién llego por internet (`i`), para que quien pide lo sepa antes de darlo.
  *  - Quien presta lo cuenta en SU cuenta de esa persona (gw_presta.js): agotados sus 50 KB, el mensaje espera aquí hasta que haya Bluetooth
  *    o cambie el día. Los ✓✓ y lo demás que no es un mensaje no se frenan.
+ *  - En roaming con datos no presto (dueño 25-12): no anuncio lo que solo alcanzo por internet y lo que ya tengo de otros espera, ✓✓ incluidos.
  */
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
@@ -19,9 +20,13 @@ export const SALTO_GW = {
       return _esNet(dev) && !(self.ble && typeof self.ble._bleReadyFor === 'function' && self.ble._bleReadyFor(y));
     });
   },
+  _enRoaming() { var gw = this.ble && this.ble.net && this.ble.net.gw; return !!(gw && gw.roaming); },
+  // Al decir a otros a quién llego: en roaming, sin lo que saldría por mis datos
+  _sinRoaming(r) { if (this._enRoaming()) this._porNet(r).forEach(function(y) { delete r[y]; }); return r; },
   _gwPre() { var gw = this.ble && this.ble.net && this.ble.net.gw; return gw && gw.pre; },
   _saltoPaga(item, hop) {
     var pre = this._gwPre();
+    if (item.prev && !_esNet(item.prev) && _esNet(hop.deviceId) && this._enRoaming()) return false;
     if (!pre || !item.prev || item.gwDe || _esNet(item.prev) || !_esNet(hop.deviceId) || (item.kind === 'pkt' && !item.reliable)) return true;
     var de = _nid(this.ble._macToNexoId && this.ble._macToNexoId.get(_mac(item.prev))) || item.prev;
     if (pre.sube(de, item.prev, item.size || (item.data || '').length)) { item.gwDe = de; return true; }

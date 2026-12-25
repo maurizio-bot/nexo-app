@@ -5,6 +5,7 @@
  */
 import { t } from './i18n.js';
 import { openExternal } from './links.js';
+import { gwHoja } from './gw_hoja.js';
 
 var WEB = 'https://maurizio-bot.github.io/nexo-app/';
 // Lista del dueño (28-11). Se ordena al mostrarla, sin importar mayúsculas ni acentos.
@@ -24,6 +25,7 @@ export function aboutCardHtml() {
   return '<div class="nx-card" id="nexo-about-card"><div class="nx-h"><span class="nx-ico">💜</span>' + t('about_title', 'Más sobre Nexbeat') + '</div>' +
     '<div class="nx-sub" style="margin-bottom:8px;">' + t('about_sub', 'Nexbeat: todos para uno. Mensajes y llamadas aunque no haya señal.') +
     (b ? ' · ' + t('about_version', 'Versión') + ' ' + b : '') + '</div>' +
+    '<button id="nexo-about-gw" class="nx-btn">' + t('gwp_btn', 'Cómo funciona el internet prestado') + '</button>' +
     '<button id="nexo-about-web" class="nx-btn">' + t('about_web', 'Página de Nexbeat') + '</button>' +
     '<button id="nexo-about-privacy" class="nx-btn">' + t('about_privacy', 'Política de privacidad') + '</button>' +
     '<button id="nexo-about-thanks" class="nx-btn">' + t('about_thanks', 'Agradecimientos') + '</button></div>';
@@ -66,6 +68,7 @@ export function showThanks() {
 /** Engancha los botones de la tarjeta (tras pintar Ajustes). */
 export function aboutBind(root) {
   if (!root) return;
+  var gw = root.querySelector('#nexo-about-gw'); if (gw) gw.onclick = gwHoja; // F-150
   var w = root.querySelector('#nexo-about-web'); if (w) w.onclick = function () { openExternal(WEB); };
   var pv = root.querySelector('#nexo-about-privacy'); if (pv) pv.onclick = function () { openExternal(WEB + 'privacidad.html'); };
   var th = root.querySelector('#nexo-about-thanks'); if (th) th.onclick = showThanks;

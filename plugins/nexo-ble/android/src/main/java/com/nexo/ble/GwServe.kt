@@ -37,6 +37,8 @@ class GwServe(
     private val escucha: () -> Long = { 0L },
     /** F-150: lo que nos decimos un contacto y yo de nuestra compañía, cifrado (GwVecinos). */
     private val vecinos: Vecinos? = null,
+    /** F-150 (dueño 25-12): ¿lo que preste ahora saldría por mis datos en roaming? Entonces no presto, para que no me cobren de más. */
+    private val roaming: () -> Boolean = { false },
 ) {
     interface Vecinos { /** null = nada que decirle */ fun dice(a: String, abre: Boolean): String?; fun oye(de: String, enlace: String, d: String) }
     interface Cuenta { fun falla(); fun presto(de: String); /** suma y devuelve lo que subió hoy esa persona */ fun sube(de: String, bytes: Int): Int
@@ -79,6 +81,8 @@ class GwServe(
         private val HEX128 = Regex("^[0-9a-f]{128}$")
         private val SID = Regex("^[0-9a-f]{12}$")
 
+        /** reserva = con un Wi-Fi sin internet, saliendo por los datos (F-86). Por Wi-Fi o cable no hay roaming que pagar. */
+        fun roamingPaga(roaming: Boolean, wifi: Boolean, cable: Boolean, reserva: Boolean) = roaming && (reserva || (!wifi && !cable))
         private fun evOk(ev: Any?, kinds: Set<Int>): Boolean {
             val e = ev as? JSONObject ?: return false
             return HEX64.matches(e.optString("id")) && HEX64.matches(e.optString("pubkey")) && HEX128.matches(e.optString("sig")) &&
@@ -226,6 +230,7 @@ class GwServe(
     }
     private fun canShare(): String = when {
         urls().isEmpty() -> "sin internet"
+        roaming() -> "roaming"
         !relayOk() -> "batería baja"
         else -> "ok"
     }

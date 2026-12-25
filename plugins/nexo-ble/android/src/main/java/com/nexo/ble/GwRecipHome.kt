@@ -57,7 +57,8 @@ internal object GwRecipHome {
             { p.getString(GENTE, "") ?: "" }, { p.edit().putString(GENTE, it).apply() },
             { p.getInt(DATOS, 0) }, { p.edit().putInt(DATOS, it).apply() },
             { p.getString(RELE, "") ?: "" }, { p.edit().putString(RELE, it).apply() },
-            { p.getString(PRUEBA, "") ?: "" }, { p.edit().putString(PRUEBA, it).apply() })
+            { p.getString(PRUEBA, "") ?: "" }, { p.edit().putString(PRUEBA, it).apply() },
+            segura = { hora(ctx) { h, _, _, _ -> h.segura() } })
     }
 
     private fun aLaVista() = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true

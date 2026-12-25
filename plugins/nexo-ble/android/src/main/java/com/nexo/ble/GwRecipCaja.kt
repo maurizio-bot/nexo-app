@@ -12,9 +12,11 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     private val leeGente: () -> String = { "" }, private val guardaGente: (String) -> Unit = { },
     private val leeDatos: () -> Int = { 0 }, private val guardaDatos: (Int) -> Unit = { },
     private val leeRele: () -> String = { "" }, private val guardaRele: (String) -> Unit = { },
-    private val leePrueba: () -> String = { "" }, private val guardaPrueba: (String) -> Unit = { }) {
+    private val leePrueba: () -> String = { "" }, private val guardaPrueba: (String) -> Unit = { },
+    /** ¿La hora con la que sale el día está comprobada? (GwHora) */
+    private val segura: () -> Boolean = { true }) {
     private fun <T> con(f: (GwRecip, Int) -> T): T = synchronized(CANDADO) {
-        val antes = lee(); val r = GwRecip(antes); val nuevo = r.texto(); val out = f(r, dia())
+        val antes = lee(); val r = GwRecip(antes); val nuevo = r.texto(); val hoy = dia(); if (segura()) r.fija(hoy); val out = f(r, hoy)
         val t = r.texto()
         if (t != (if (antes.isEmpty()) nuevo else antes)) guarda(t)
         out
@@ -28,7 +30,7 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     fun bt(encendido: Boolean, baja: Boolean, aLaVista: Boolean) = con { r, _ -> r.bt(encendido, baja, aLaVista) }
     fun cierre(dia: Int): Boolean = con { r, hoy -> r.cierre(dia, hoy) }
     fun gasta(id: String, bytes: Int): Int = con { r, hoy -> r.gasta(hoy, id, bytes) }
-    fun nace(id: String) = con { r, hoy -> r.nace(hoy, id) }
+    fun nace(id: String) = con { r, hoy -> r.nace(hoy, id, segura()) }
     fun visto() = con { r, _ -> r.visto() }
 
     fun usoHoy(): Boolean = con { r, hoy -> r.usoHoy(hoy) }

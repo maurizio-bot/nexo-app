@@ -68,7 +68,7 @@ internal fun NexoBlePlugin.lanStatusImpl(call: PluginCall) {
     // Calidad de cada conexión (latido nativo): ida y vuelta media y tiempo sin recibir
     val peers = JSArray()
     lanHub?.quality()?.forEach { (nx, rtt, idle) -> peers.put(JSObject().put("nx", nx).put("rtt", rtt).put("idle", idle).put("doze", lanHub?.isDozing(nx) == true)) }
-    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).put("datos", NetDatosHome.activo()).put("sigue", NetDatosHome.estabiliza()).put("solapa", NetDatosHome.solapa()).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
+    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).put("roaming", GwCulpaHome.roaming(context)).put("datos", NetDatosHome.activo()).put("sigue", NetDatosHome.estabiliza()).put("solapa", NetDatosHome.solapa()).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
 }
 
 internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {

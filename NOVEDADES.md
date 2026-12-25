@@ -14,24 +14,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Internet prestado, hoy por ti y mañana por mí: si te lo piden cerca varios días y tu teléfono no lo presta, por el internet de otros solo te salen mensajes de texto (unos 50 KB al día). Se quita en cuanto prestes el tuyo.
-- Las cuentas nuevas empiezan así sus primeros 7 días. Se quita antes si prestas el tuyo una vez.
+- Internet prestado: los teléfonos cercanos con Nexbeat se lo prestan. Mientras el tuyo no lo haya prestado, por el de otros salen tus textos, con un límite al día. Una cuenta nueva empieza así sus primeros 7 días.
+- En roaming no se prestan tus datos. Con Wi-Fi, sí.
+- Lo explica Ajustes → Seguridad y privacidad → «Cómo funciona el internet prestado».
 </es-419>
 <it-IT>
-- Internet prestato, oggi a te e domani a me: se te lo chiedono da vicino per più giorni e il tuo telefono non lo presta, con l’internet degli altri invii solo messaggi di testo (circa 50 KB al giorno). Finisce appena presti il tuo.
-- Gli account nuovi iniziano così i primi 7 giorni. Finisce prima se presti il tuo una volta.
+- Internet prestato: i telefoni vicini con Nexbeat se lo prestano. Finché il tuo non lo ha prestato, con quello degli altri partono i tuoi testi, con un limite al giorno. Un account nuovo inizia così i primi 7 giorni.
+- In roaming i tuoi dati non si prestano. Con il Wi-Fi, sì.
+- Lo spiega Impostazioni → Sicurezza e privacy → «Come funziona l'internet prestato».
 </it-IT>
 <en-US>
-- Borrowed internet goes both ways: if people nearby ask for it on several days and your phone doesn’t lend it, you can only send text messages over others’ internet (about 50 KB a day). It ends as soon as you lend yours.
-- New accounts start this way for their first 7 days. It ends sooner if you lend yours once.
+- Borrowed internet: nearby phones with Nexbeat lend it to each other. Until yours has lent it, your texts go out over others’ internet, with a daily limit. A new account starts this way for its first 7 days.
+- When roaming, your data isn’t lent. On Wi-Fi, it is.
+- See Settings → Security and privacy → “How borrowed internet works”.
 </en-US>
 <pt-BR>
-- Internet emprestada, hoje por você e amanhã por mim: se pedirem por perto em vários dias e seu celular não emprestar, pela internet dos outros você só envia mensagens de texto (uns 50 KB por dia). Acaba assim que você emprestar a sua.
-- Contas novas começam assim nos primeiros 7 dias. Acaba antes se você emprestar a sua uma vez.
+- Internet emprestada: os celulares próximos com Nexbeat emprestam entre si. Enquanto o seu não tiver emprestado, pela dos outros saem seus textos, com um limite por dia. Uma conta nova começa assim nos primeiros 7 dias.
+- Em roaming, seus dados não são emprestados. Com Wi-Fi, sim.
+- Veja em Configurações → Segurança e privacidade → “Como funciona a internet emprestada”.
 </pt-BR>
 <fr-FR>
-- Internet prêté, chacun son tour : si on vous le demande à proximité plusieurs jours et que votre téléphone ne le prête pas, vous n’envoyez que des messages texte par l’internet des autres (environ 50 Ko par jour). Cela cesse dès que vous prêtez le vôtre.
-- Les nouveaux comptes commencent ainsi pendant 7 jours. Cela cesse plus tôt si vous prêtez le vôtre une fois.
+- Internet prêté : les téléphones proches avec Nexbeat se le prêtent. Tant que le tien ne l’a pas prêté, tes textes partent par celui des autres, avec une limite par jour. Un nouveau compte commence ainsi ses 7 premiers jours.
+- En itinérance, tes données ne sont pas prêtées. En Wi-Fi, oui.
+- Voir Paramètres → Sécurité et confidentialité → « Comment fonctionne l'internet prêté ».
 </fr-FR>
 <!-- /APK -->
 
