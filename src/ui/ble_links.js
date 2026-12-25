@@ -9,6 +9,7 @@ import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
+import { solicitudCaducada } from '../core/solicitud_dias.js'; // F-176
 import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-90
 import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; // F-90
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
@@ -312,10 +313,11 @@ export const BLE_LINK_METHODS = {
   // El amigo te pasa su NEXO ID (p. ej. por WhatsApp); lo pegas y le mandas una solicitud. Él la acepta o la elimina
   // (anti-spam). La clave que llega así entra "sin verificar" (el banner del chat pide comparar el número de seguridad).
   // S8 (revisora, condición 3): la bandeja tiene tope (60, _reqSave) y caducidad: una solicitud de más de 30 días se va sola
+  // F-176 (dueño 25-12): la solicitud, a los 3 días de mandada; «aceptó» y «te escribió» no son una solicitud y siguen con sus 30
   _reqStore(key) {
     try {
       var a = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(key)) || '[]') || [];
-      if (key === 'nexo_req_in' && Array.isArray(a)) { var lim = Date.now() - 30 * 86400000; a = a.filter(function(x) { return !x || !x.at || x.at > lim; }); }
+      if (key === 'nexo_req_in' && Array.isArray(a)) { var lim = Date.now() - 30 * 86400000; a = a.filter(function(x) { return !x || !x.at || (x.at > lim && (x.acc || x.msg || !solicitudCaducada((x.sk && x.sk.ts) || x.at, Date.now()))); }); }
       return a;
     } catch (e) { return []; }
   },
@@ -382,6 +384,18 @@ export const BLE_LINK_METHODS = {
         return { cerca: 'falta' };
       });
     });
+  },
+
+  // F-176: mi solicitud caducó sin respuesta: la misma otra vez (su enlace y su clave se conservan: solo vale su «sí» con esa clave)
+  reqOtraVez(id) {
+    var self = this, nx = _normId(id), o = self._reqStore('nexo_req_out').find(function(x) { return x.id === nx; });
+    if (!o || !self.net) return Promise.reject(new Error(t('add_err_nonet', 'Esta versión no tiene internet')));
+    var mp = myProfile(), extra = { ph: maskPhone(mp.phone), em: maskEmail(mp.email) };
+    if (o.ic) extra.ic = o.ic;
+    if (o.k) extra.sealTo = o.k;
+    var pon = function(e) { self._reqSave('nexo_req_out', [e].concat(self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; }))); };
+    pon(Object.assign({}, o, { at: Date.now() })); // apuntada ANTES de salir, como la primera (F-90)
+    return self.net.sendRequest(nx, 'req', self.localDeviceName || '', extra).then(function() { _safeDispatchEvent('nexo:ble:reqSent', { id: nx }); }, function(e) { pon(o); throw e; });
   },
 
   // Llega algo a mi buzón de solicitudes (lo descifró net_link). req = me quieren agregar; acc = aceptaron mi solicitud.

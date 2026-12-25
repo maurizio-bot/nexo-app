@@ -1,10 +1,11 @@
-// F-176: una solicitud de contacto por NEXO ID no se pierde si el otro tuvo el teléfono apagado varios días. Los relés la guardan 7 días
+// F-176: una solicitud de contacto por NEXO ID no se pierde si el otro tuvo el teléfono apagado hasta 3 días (dueño 25-12: a los 3 días caduca). Los relés la guardan 7 días
 // (TTL_MSG), pero va en la etiqueta del DÍA en que se mandó y la app solo escuchaba las de hoy y ayer.
 // Camino real: B abre la app y la cierra; A le pide por su ID (addByNexoId, por los relés); B vuelve N días después y la solicitud tiene que
 // salir en «Solicitudes para ti». El rato no se espera: hasta que B vuelve, los dos relojes van N días atrasados (el sobre queda fechado
 // entonces, como en la vida real, y el relé lo sigue guardando).
 //   horas   12 h (control: ya llegaba; prueba que el montaje sirve)
-//   dias3   3 días · dias6 6 días: dentro de lo que guarda el relé
+//   dias3   3 días: llega. Y lo de esos días se pide UNA vez al día por relé: al reconectar, ni se le pide otra vez ni se le firma con esas claves
+//   dias6   6 días: el relé aún la guarda, pero caducó: no sale
 //   si_12h / si_3d        lo mismo con el «sí»: A pide y se apaga; B acepta; A vuelve después y tiene que ver «aceptó tu solicitud»
 //   fenix_12h / fenix_3d  un sobre de Fénix por el mismo buzón (net.sendFenix, lo que usan sus avisos): tiene que llegar a _onFenix. Solo el
 //                         buzón: los avisos de Fénix además se repiten a diario mientras quien los manda abra la app
@@ -72,10 +73,22 @@ async function caso(nombre, atraso, shared) {
   try { await A.bi.addByNexoId(idB); r.enviada = true; } catch (e) { r.enviada = false; r.error = e && e.message; }
   r.en_los_reles = await waitFor(() => buzon(m, shared, idB, atraso).every((n) => n > 0), 10000);
   cierra(A);
+  const dia = (n) => shared._reqTagPub(idB, new Date(Date.now() - n * 24 * HORA).toISOString().slice(0, 10)), viejas = [2, 3].map(dia);
+  const pedidas = () => m.reles.map((x) => (x.reqLog || []).filter((q) => q.filters.some((f) => (f['#p'] || []).some((t) => viejas.includes(t)))).length), sin = pedidas();
   await vuelve(B, m, lsB, r);
   r.mismo_id = B.bi.localNexoId.toLowerCase() === idB;
+  if (atraso > 4 * 24 * HORA) { r.no_sale = !(await waitFor(() => B.bi.pendingRequests().length > 0, 6000)); return fin(r, m, B); }
   r.llega = await waitFor(() => B.bi.pendingRequests().some((x) => x.id === idA), 6000);
   r.una_sola = B.bi.pendingRequests().filter((x) => x.id === idA).length === 1;
+  if (nombre === 'dias3') {
+    const antes = pedidas(), n0 = m.reles.map((x) => (x.reqLog || []).length); r.pedidas_antes = antes.join();
+    r.se_pidieron = antes.every((n, i) => n > sin[i]);
+    B.bi.net.relays.forEach((x) => { try { x.ws.close(); } catch (e) {} });
+    r.reconecta = await waitFor(() => m.reles.every((x, i) => x.reqLog.slice(n0[i]).some((q) => q.filters.some((f) => (f['#p'] || []).includes(dia(0))))), 40000);
+    await sleep(1500);
+    r.una_vez_al_dia = pedidas().join() === antes.join();
+    r.sin_firmar = Array.from(B.bi.net.relays.values()).every((x) => !viejas.some((t) => x.authP && x.authP.has(t)));
+  }
   return fin(r, m, B);
 }
 async function casoSi(nombre, atraso, shared) {

@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si tuviste el teléfono apagado hasta 3 días, las solicitudes de contacto y los «aceptó tu solicitud» de esos días ya te llegan al volver. Antes se perdían.
+- Una solicitud caduca a los 3 días. Si nadie contestó, en tu lista dice que caducó y la mandas otra vez con un toque.
+</es-419>
+<it-IT>
+- Se il telefono è rimasto spento fino a 3 giorni, le richieste di contatto e gli «ha accettato la tua richiesta» di quei giorni arrivano al ritorno. Prima andavano persi.
+- Una richiesta scade dopo 3 giorni. Senza risposta, la lista dice che è scaduta e la rimandi con un tocco.
+</it-IT>
+<en-US>
+- If your phone was off for up to 3 days, contact requests and “accepted your request” from those days now arrive when you’re back. Before, they were lost.
+- A request expires after 3 days. If nobody answered, your list says it expired and you can send it again with one tap.
+</en-US>
+<pt-BR>
+- Se o celular ficou desligado por até 3 dias, as solicitações de contato e os “aceitou sua solicitação” desses dias chegam quando você volta. Antes se perdiam.
+- Uma solicitação expira em 3 dias. Sem resposta, sua lista diz que expirou e você a envia de novo com um toque.
+</pt-BR>
+<fr-FR>
+- Si le téléphone est resté éteint jusqu’à 3 jours, les demandes de contact et les « a accepté ta demande » de ces jours arrivent à ton retour. Avant, elles se perdaient.
+- Une demande expire après 3 jours. Sans réponse, ta liste indique qu’elle a expiré et tu la renvoies d’un geste.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3852 (T-REOF y F-165 paso 1; 25-12-2026)
+
+<es-419>
 - Fotos, audios y archivos por internet: si uno se perdía por el camino y se volvía a subir, a veces no llegaba hasta mucho después. Ahora llega en ese intento.
 </es-419>
 <it-IT>
@@ -28,9 +54,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Photos, audios et fichiers par Internet : si l’un se perdait en route et était renvoyé, il n’arrivait parfois que bien plus tard. Il arrive maintenant dès cet essai.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3850 (F-173, F-175, F-170 y F-177; 25-12-2026)
 
