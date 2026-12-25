@@ -15,7 +15,7 @@ const path = require('path');
 const { fork } = require('child_process');
 const { NostrRelay } = require('./nostr_relay');
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(a.indexOf('=') + 1) : process.env['CARGA_' + k.toUpperCase()] || d; };
-const N = Number(arg('n', 60)), CAP = Number(arg('cap', 30)), TXT = Number(arg('txt', 6)), KB = Number(arg('kb', 0)), GENTE = Number(arg('gente', 0)), GKB = Number(arg('gkb', 300)); // kb > 0: además, un archivo de esos KB por tramo (buzón de archivos)
+const N = Number(arg('n', 60)), CAP = Number(arg('cap', 30)), TXT = Number(arg('txt', 6)), KB = Number(arg('kb', 0)), GENTE = Number(arg('gente', 0)), GKB = Number(arg('gkb', 300)), HABLA = arg('habla', '1') !== '0'; // kb > 0: además, un archivo de esos KB por tramo (buzón de archivos)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- un proceso por relé (24-12: los tres en uno se ahogaban con 1000 clientes y la medida era la del simulador) ----
@@ -71,11 +71,11 @@ async function hijoClientes() {
 if (arg('hijo')) process.on('disconnect', () => process.exit(0)); // sin padre, fuera
 if (arg('hijo') === 'rele') { hijoRele(); return; }
 if (arg('hijo') === 'clientes') { hijoClientes(); return; }
-// CARGA_VARIAS=60:30:20,300:60:100 (n:cap:gente): varias medidas a la vez en una sola corrida, cada una con sus relés; si se ahogan, simulador_ahogado_ms lo dice
+// CARGA_VARIAS=60:30:20,300:60:100 (n:cap:gente[:0 = solo suben, nadie habla]): varias medidas a la vez en una sola corrida, cada una con sus relés; si se ahogan, simulador_ahogado_ms lo dice
 if (process.env.CARGA_VARIAS) {
   Promise.all(process.env.CARGA_VARIAS.split(',').map((v) => new Promise((ok) => {
-    const [n, cap, gente] = v.split(':'), out = process.env.CARGA_OUT ? { CARGA_OUT: process.env.CARGA_OUT + '_' + v.replace(/:/g, '_') } : {};
-    fork(__filename, process.argv.slice(2), { env: Object.assign({}, process.env, { CARGA_VARIAS: '', CARGA_N: n, CARGA_CAP: cap, CARGA_GENTE: gente || '0' }, out) }).on('exit', (c) => ok(c));
+    const [n, cap, gente, habla] = v.split(':'), out = process.env.CARGA_OUT ? { CARGA_OUT: process.env.CARGA_OUT + '_' + v.replace(/:/g, '_') } : {};
+    fork(__filename, process.argv.slice(2), { env: Object.assign({}, process.env, { CARGA_VARIAS: '', CARGA_N: n, CARGA_CAP: cap, CARGA_GENTE: gente || '0', CARGA_HABLA: habla || '1' }, out) }).on('exit', (c) => ok(c));
   }))).then((l) => process.exit(l.every((c) => c === 0) ? 0 : 1));
   return;
 }
@@ -170,13 +170,14 @@ const una = (h, op, msg) => new Promise((ok) => { const f = (m) => { if (m.op ==
   await tramo('S0');
   await tramo('S1', () => C.send({ op: 'entran', ms: 10000 }));
   if (GENTE > N) throw new Error('GENTE no puede pasar de N');
-  await tramo('S2', () => { C.send({ op: 'habla' }); CS.forEach((h, i) => { const g = Math.floor((GENTE + i) / NC); if (g) h.send({ op: 'suben', gente: g, kb: GKB }); }); });
+  let suben = null; // segundos desde S2 hasta que toda la gente tiene su archivo arriba
+  await tramo('S2', () => { if (HABLA) C.send({ op: 'habla' }); suben = waitFor(async () => (await cuentaC()).archivos === GENTE, GENTE ? 480000 : 0, 1000); CS.forEach((h, i) => { const g = Math.floor((GENTE + i) / NC); if (g) h.send({ op: 'suben', gente: g, kb: GKB }); }); });
   await tramo('S3', () => RS[0].send({ op: 'cae', ms: 10000 }));
   C.send({ op: 'calla' });
   const listo = async () => { const own = (await A.win.vaultLoadMessages(idB)).filter((m) => sale.has(m.content)); return llega.size === sale.size && own.filter((m) => /delivered|read/.test(m.status)).length === sale.size; };
   r.todo_a_los_s = await waitFor(listo, 120000, 500);
   if (KB) { r.archivos_todos_a_los_s = await waitFor(async () => Object.values(archivos).every((a) => a.llega), 300000, 500); clearInterval(oyeA); r.archivos_s = {}; Object.keys(archivos).forEach((t) => { r.archivos_s[t] = archivos[t].llega ? Math.round((archivos[t].llega - archivos[t].sale) / 100) / 10 : null; }); }
-  if (GENTE) { let c; r.gente = GENTE; r.gente_kb = GKB; r.gente_todos_a_los_s = await waitFor(async () => (c = await cuentaC()).archivos === GENTE, 300000, 1000); r.gente_archivos = c.archivos; r.gente_trozos = [c.trozos, c.trozos_no]; } // [guardados, repetidos]
+  if (GENTE) { let c; r.gente = GENTE; r.gente_kb = GKB; r.gente_todos_a_los_s = await suben; c = await cuentaC(); r.habla = HABLA; r.gente_archivos = c.archivos; r.gente_trozos = [c.trozos, c.trozos_no]; } // [guardados, repetidos]
   clearInterval(oye); clearInterval(mira);
   const enB = (await B.win.vaultLoadMessages(idA)).map((m) => m.content).filter((x) => sale.has(x)), enA = (await A.win.vaultLoadMessages(idB)).filter((m) => sale.has(m.content));
   Object.keys(r.tramos).forEach((t) => { const l = Array.from(sale.keys()).filter((x) => x.startsWith(t + ' ')), d = l.filter((x) => llega.has(x)).map((x) => llega.get(x) - sale.get(x)); Object.assign(r.tramos[t], { llegan: d.length + '/' + l.length, mediana_ms: median(d), peor_ms: d.length ? Math.max(...d) : null, sin_dos_palomitas: enA.filter((m) => m.content.startsWith(t + ' ') && !/delivered|read/.test(m.status)).length }); });
