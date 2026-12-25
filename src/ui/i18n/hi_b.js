@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "अभी नहीं",
   duelo_ido: "{n} ने खेल छोड़ दिया",
   duelo_pausa: "रुका हुआ: {n} थोड़ी देर के लिए बाहर",
+  duelo_pausa_el: "{n} ने खेल रोका है",
   // D-12
   name_gate_7d: "गलती हो जाए तो पहले 7 दिनों में इसे एक बार ठीक कर सकते हैं।",
   name_fix_title: "अपना नाम ठीक करें",

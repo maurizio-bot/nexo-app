@@ -202,7 +202,7 @@ function _saveSolo() { var G = openG; if (!G || G.dia) return false; if (G.over)
 // #dueño 07-11: PAUSA del Tetris en solitario. Antes no existía: si llegaba una invitación a otro juego mientras jugabas,
 // la pieza seguía cayendo y perdías. Ahora, al llegar una invitación (evento global 'nexo:game:invite' que emiten todos
 // los juegos), el Tetris solo se pausa (muestra «Reanudar») y no se baja la pieza. Mismo criterio que las notas de voz,
-// que se paran con el evento 'nexo:call' (render.js). El versus NO se pausa (es en tiempo real: el rival sigue jugando).
+// que se paran con el evento 'nexo:call' (render.js). El versus tiene su propia pausa, para los dos (tetris_versus.js).
 var _paused = false, _pauseCount = 0;
 function dropInterval(level) { return Math.max(90, 800 - level * 70); }
 

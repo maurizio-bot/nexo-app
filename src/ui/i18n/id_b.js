@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Nanti saja",
   duelo_ido: "{n} meninggalkan permainan",
   duelo_pausa: "Jeda: {n} keluar sebentar",
+  duelo_pausa_el: "{n} menjeda permainan",
   // D-12
   name_gate_7d: "Jika salah, Anda bisa memperbaikinya sekali dalam 7 hari pertama.",
   name_fix_title: "Perbaiki nama Anda",

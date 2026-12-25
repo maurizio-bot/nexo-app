@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Şimdi değil",
   duelo_ido: "{n} oyundan ayrıldı",
   duelo_pausa: "Duraklatıldı: {n} kısa süre uzakta",
+  duelo_pausa_el: "{n} oyunu duraklattı",
   // D-12
   name_gate_7d: "Yanlış yazarsanız ilk 7 gün içinde bir kez düzeltebilirsiniz.",
   name_fix_title: "Adınızı düzeltin",

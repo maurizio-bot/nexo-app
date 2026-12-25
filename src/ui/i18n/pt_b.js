@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Agora não",
   duelo_ido: "{n} saiu da partida",
   duelo_pausa: "Em pausa: {n} saiu um instante",
+  duelo_pausa_el: "{n} pausou o jogo",
   // D-12
   name_gate_7d: "Se errar, você pode corrigir uma vez nos primeiros 7 dias.",
   name_fix_title: "Corrija seu nome",

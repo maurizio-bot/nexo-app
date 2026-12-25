@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "ไว้ก่อน",
   duelo_ido: "{n} ออกจากเกมแล้ว",
   duelo_pausa: "หยุดชั่วคราว: {n} ออกไปครู่หนึ่ง",
+  duelo_pausa_el: "{n} หยุดเกมชั่วคราว",
   // D-12
   name_gate_7d: "หากพิมพ์ผิด แก้ไขได้หนึ่งครั้งภายใน 7 วันแรก",
   name_fix_title: "แก้ไขชื่อของคุณ",

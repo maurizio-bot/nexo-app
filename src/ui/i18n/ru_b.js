@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Не сейчас",
   duelo_ido: "{n} покидает игру",
   duelo_pausa: "Пауза: {n} ненадолго отсутствует",
+  duelo_pausa_el: "{n}: пауза в игре",
   // D-12
   name_gate_7d: "Если ошиблись, имя можно исправить один раз в первые 7 дней.",
   name_fix_title: "Исправьте имя",

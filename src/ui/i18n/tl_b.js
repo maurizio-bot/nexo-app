@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Hindi muna",
   duelo_ido: "Umalis si {n} sa laro",
   duelo_pausa: "Naka-pause: lumabas sandali si {n}",
+  duelo_pausa_el: "Pinahinto muna ni {n} ang laro",
   // D-12
   name_gate_7d: "Kung nagkamali ka, puwede mo itong itama nang isang beses sa unang 7 araw.",
   name_fix_title: "Itama ang pangalan mo",

@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "あとで",
   duelo_ido: "{n}がゲームを離れました",
   duelo_pausa: "一時停止中：{n}が少し離れています",
+  duelo_pausa_el: "{n}さんが一時停止しました",
   // D-12
   name_gate_7d: "間違えた場合は、最初の7日間に1回だけ修正できます。",
   name_fix_title: "名前を修正",

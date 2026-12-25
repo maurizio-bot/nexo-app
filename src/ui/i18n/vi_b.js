@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Để sau",
   duelo_ido: "{n} đã rời ván chơi",
   duelo_pausa: "Tạm dừng: {n} ra ngoài một lát",
+  duelo_pausa_el: "{n} đã tạm dừng trò chơi",
   // D-12
   name_gate_7d: "Nếu nhập sai, bạn có thể sửa một lần trong 7 ngày đầu.",
   name_fix_title: "Sửa tên của bạn",

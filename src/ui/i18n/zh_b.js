@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "以后再说",
   duelo_ido: "{n}离开了游戏",
   duelo_pausa: "已暂停：{n}暂时离开",
+  duelo_pausa_el: "{n} 暂停了游戏",
   // D-12
   name_gate_7d: "如果填错，可以在最初 7 天内更正一次。",
   name_fix_title: "更正你的名字",

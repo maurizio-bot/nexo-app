@@ -4,7 +4,8 @@
  * el camino que haya y sin servidor. El juego no manda posiciones, solo lo que cambia algo para el otro: el retraso se nota como una espera,
  * nunca como una trampa ni un salto.
  *   inv {t}   invito (t = cuándo: una invitación de hace más de 15 min no se enseña);  si   acepto;  no   no puedo, me voy o esa partida ya no
- *   existe;  pau | sig   salí un momento (app oculta o en llamada) / volví: el juego se para para los dos;  lo demás, de cada juego.
+ *   existe;  pau {m} | sig {c}   salí un momento (app oculta o en llamada) o, con m, puse pausa a mano / volví; con c, tras el 3-2-1. El juego
+ *   se para para los dos, y solo reanuda quien pausó;  lo demás, de cada juego.
  * n cuenta desde 1 por persona y partida: se aplican EN ORDEN (lo adelantado espera; lo repetido se tira), salvo «no», que vale en cuanto llega,
  * y los juegos con `suelto` (cada evento vale solo). La partida vive mientras está en pantalla: cerrarla es irse, y al otro se le dice; no se
  * guarda. Si la app murió a mitad, lo siguiente que mande el otro recibe un «no». Mis eventos ya entregados se borran del historial.
@@ -16,6 +17,7 @@ import { _showInfoToast, _altoLibre } from './ui_bits.js';
 import { recordGameResult } from './game_stats.js';
 import { isMuted } from './chat_mute.js';
 import { vaultDeleteMessage, vaultFindContactByNexoId } from '../vault/vault_manager.js';
+import { botonPausa, capaPausa, cuentaAtras, paraCuenta } from './pausa_juego.js';
 import { t } from './i18n.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/, VIGE_MS = 15 * 60000, MAX_N = 4000, MAX_COLA = 200, MAX_PARTIDAS = 40, AVISO_MS = 20000, NO_MS = 5000;
@@ -37,20 +39,43 @@ export function manda(g, ev) {
 /** Terminó: gana true | false | null (empate). La cuenta en la clasificación va una vez por partida. */
 export function acaba(g, gana, mios, suyos) {
   if (g.fase === 'fin') return;
-  g.fase = 'fin'; g.gana = gana;
+  g.fase = 'fin'; g.gana = gana; paraCuenta(g);
   if (!g.contada) { g.contada = true; try { recordGameResult(g.opp, g.J.id, gana === null ? 'draw' : gana ? 'win' : 'loss', mios, suyos); } catch (e) {} }
   if (_abierta === g) _pinta(g);
 }
 export function enPantalla(g) { return _abierta === g && _visible() && !_enLlamada(); }
 function _enLlamada() { try { var b = window.bleInterface, c = b && b.calls && typeof b.calls.state === 'function' ? b.calls.state() : null; return !!(c && c.nx) || !!(b && b.gcall && b.gcall.gc); } catch (e) { return false; } }
-// La app se ocultó, entró una llamada o ya volví: el otro lo sabe y el juego espera
+/** ¿Corre el juego? Lo tengo a la vista, nadie lo pausó y no está el 3-2-1. */
+export function corre(g) { return g.fase === 'juego' && enPantalla(g) && !g.pausaYo && !g.pausaEl && !g.cuenta; }
+// La app se ocultó, entró una llamada, puse pausa o ya volví: el otro lo sabe y el juego espera. g.mio: 0 estoy, 1 salí, 2 pausa a mano
 function _cambio() {
   var g = _abierta; if (!g || g.fase !== 'juego') return;
-  var ve = enPantalla(g); if (ve === !g.fui) return;
-  g.fui = !ve; manda(g, { e: ve ? 'sig' : 'pau' });
-  if (ve && g.J.vuelve) g.J.vuelve(g);
+  var mio = g.pausaYo ? 2 : enPantalla(g) ? 0 : 1, antes = g.mio | 0;
+  if (mio !== antes) { g.mio = mio; manda(g, mio === 2 ? { e: 'pau', m: 1 } : mio ? { e: 'pau' } : antes === 2 ? { e: 'sig', c: 1 } : { e: 'sig' }); }
+  _revisa(g);
 }
-export function pintaMarcador(g) { var s = document.querySelector('#duelo-overlay .duelo-marca'); if (s && _abierta === g) s.textContent = g.fase === 'juego' && g.pausaEl ? _con('duelo_pausa', 'En pausa: {n} salió un momento', g.oppName) : g.J.marcador(g); }
+// Cada juego se para (J.para) y sigue (J.sigue) una sola vez por cambio
+function _revisa(g) {
+  if (g.cuenta && (g.pausaYo || g.pausaEl || !enPantalla(g))) paraCuenta(g);
+  _capa(g); pintaMarcador(g);
+  var c = corre(g); if (c === g.corria) return;
+  g.corria = c; var f = c ? g.J.sigue : g.J.para; if (f) f(g);
+}
+function _cuenta(g) { cuentaAtras(g, function() { _revisa(g); }); }
+function _pausa(g) {
+  if (g.fase !== 'juego' || (g.pausaEl && !g.pausaYo)) return;
+  g.pausaYo = !g.pausaYo; if (!g.pausaYo && !g.pausaEl) _cuenta(g);
+  _cambio();
+}
+function _capa(g) {
+  var ov = document.getElementById('duelo-overlay'); if (!ov || _abierta !== g) return;
+  var o = g.fase !== 'juego' ? null : g.pausaYo ? { texto: t('game_paused', '⏸ En pausa'), sigue: function() { _pausa(g); } }
+    : g.pausaEl === 2 ? { texto: _con('duelo_pausa_el', '{n} puso pausa', g.oppName) } : g.pausaEl ? { texto: _con('duelo_pausa', 'En pausa: {n} salió un momento', g.oppName) }
+    : g.cuenta ? { num: g.cuenta } : null;
+  capaPausa(ov.querySelector('.duelo-campo'), o);
+  var b = ov.querySelector('.duelo-p'); if (b) { b.textContent = g.pausaYo ? '▶' : '⏸'; b.disabled = !!g.pausaEl && !g.pausaYo; b.setAttribute('aria-label', g.pausaYo ? t('game_resume', '▶ Reanudar') : t('game_pause', 'Pausa')); }
+}
+export function pintaMarcador(g) { var s = document.querySelector('#duelo-overlay .duelo-marca'); if (s && _abierta === g) s.textContent = g.fase === 'juego' && g.pausaEl === 1 ? _con('duelo_pausa', 'En pausa: {n} salió un momento', g.oppName) : g.J.marcador(g); }
 function _final(g) { return g.gana === null ? t('chat_ttt_draw', 'empate') : g.gana ? t('chat_ttt_won', 'ganaste 🎉') : t('chat_ttt_lost', 'perdiste'); }
 
 function _nueva(J, gid, opp, invito) {
@@ -76,7 +101,7 @@ function _reta(J, cid) {
 }
 function _acepta(g) { if (g.fase !== 'invitado') return; manda(g, { e: 'si' }); _empieza(g); }
 // Se acabó sin resultado: no quiso, se fue o la partida ya no existe
-function _corta(g) { if (g.fase === 'fin') return; g.ido = g.fase === 'juego'; g.fase = 'fin'; g.rechazada = true; if (_abierta === g) _pinta(g); }
+function _corta(g) { if (g.fase === 'fin') return; paraCuenta(g); g.ido = g.fase === 'juego'; g.fase = 'fin'; g.rechazada = true; if (_abierta === g) _pinta(g); }
 function _apuntaFuera(de, gid) { _fuera.push(de + ' ' + gid); if (_fuera.length > 80) _fuera.shift(); }
 function _noA(J, de, gid) { // «esa partida aquí no existe»: como mucho uno cada 5 s por contacto
   var ya = Date.now(); if (Math.abs(ya - (_ultNo[de] || 0)) < NO_MS) return; _ultNo[de] = ya;
@@ -116,11 +141,16 @@ function _vacia(g) {
 function _aplica(g, ev) {
   try {
     if (ev.e === 'si') { if (g.fase === 'espera') _empieza(g); }
-    else if (ev.e === 'pau' || ev.e === 'sig') { g.pausaEl = ev.e === 'pau'; pintaMarcador(g); }
+    else if (ev.e === 'pau' || ev.e === 'sig') { // con los juegos sueltos pueden llegar cambiados: manda el último que mandó
+      if (g.fase !== 'juego' || !(ev.n > (g.nPau | 0))) return;
+      g.nPau = ev.n; g.pausaEl = ev.e === 'sig' ? 0 : ev.m === 1 ? 2 : 1;
+      if (!g.pausaEl && ev.c === 1 && !g.pausaYo) _cuenta(g);
+      _revisa(g);
+    }
     else if (g.fase === 'juego') g.J.llega(g, ev);
   } catch (e) { console.warn('[DUELO] evento ' + ev.e + ': ' + (e && e.message)); }
 }
-function _empieza(g) { g.fase = 'juego'; g.J.arranca(g); if (_abierta === g) _pinta(g); }
+function _empieza(g) { g.fase = 'juego'; g.corria = true; g.J.arranca(g); if (_abierta === g) _pinta(g); }
 function _otroJuego() { return ['tetris-overlay', 'tvs-overlay', 'c4-overlay', 'ttt-overlay', 'duelo-overlay'].some(function(id) { return !!document.getElementById(id); }); }
 function _invitado(g) {
   try { window.dispatchEvent(new CustomEvent('nexo:game:invite', { detail: { g: g.J.id, from: g.opp } })); } catch (e) {} // pausa el Tetris de uno
@@ -140,7 +170,7 @@ function _avisa(g, txt) {
 function _boton(cls, txt, fn) { var b = _el('button', cls, txt); b.type = 'button'; b.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); fn(); }); return b; }
 function _abre(g, sinIrme) {
   if (!sinIrme) cierraDuelo(); else { var viejo = document.getElementById('duelo-overlay'); if (viejo) viejo.remove(); }
-  _abierta = g; g.pendiente = false; g.fui = false;
+  _abierta = g; g.pendiente = false;
   var ov = _el('div', 'tetris-overlay'), panel = _el('div', 'tetris-panel'), head = _el('div', 'tetris-head');
   ov.id = 'duelo-overlay';
   head.appendChild(_el('div', 'tetris-title', g.J.nombre())); head.appendChild(_el('div', 'tetris-stat duelo-marca'));
@@ -152,8 +182,8 @@ function _pinta(g) {
   var ov = document.getElementById('duelo-overlay'); if (!ov || _abierta !== g) return;
   var campo = ov.querySelector('.duelo-campo'), pie = ov.querySelector('.tetris-foot'), aviso = null;
   pie.textContent = '';
-  var x = ov.querySelector('.duelo-x'); if (x) x.remove();
-  if (g.fase === 'juego') { campo.textContent = ''; g.J.desmonta(g); g.J.monta(g, campo); if (g.J.vuelve) g.J.vuelve(g); _cambio(); }
+  var x = ov.querySelector('.duelo-x'), pa = ov.querySelector('.duelo-p'); if (x) x.remove(); if (pa) pa.remove(); capaPausa(campo, null);
+  if (g.fase === 'juego') { campo.textContent = ''; g.J.desmonta(g); g.J.monta(g, campo); }
   else if (g.fase === 'espera') aviso = _con('duelo_espera', 'Esperando a {n}…', g.oppName);
   else if (g.fase === 'invitado') {
     aviso = _con('duelo_inv', '{n} te reta: {j}', g.oppName, g.J.emoji + ' ' + g.J.nombre());
@@ -164,7 +194,7 @@ function _pinta(g) {
   }
   if (aviso !== null) { if (g.rechazada || !campo.querySelector('canvas')) campo.textContent = ''; var v = campo.querySelector('.duelo-aviso') || campo.appendChild(_el('div', 'duelo-aviso')); v.textContent = aviso; }
   // Jugando, cerrar va ARRIBA (dueño 24-12): abajo está el pulgar, y un toque sin querer era perder la partida
-  if (g.fase === 'juego') { x = _boton('duelo-x', '✕', function() { cierraDuelo(); }); x.setAttribute('aria-label', t('chat_close', 'Cerrar')); ov.querySelector('.tetris-head').appendChild(x); }
+  if (g.fase === 'juego') { x = _boton('duelo-x', '✕', function() { cierraDuelo(); }); x.setAttribute('aria-label', t('chat_close', 'Cerrar')); ov.querySelector('.tetris-head').appendChild(x); ov.querySelector('.tetris-head').appendChild(botonPausa(function() { _pausa(g); })); _cambio(); }
   else pie.appendChild(_boton('tetris-close', g.fase === 'invitado' ? t('duelo_ahora_no', 'Ahora no') : t('chat_close', 'Cerrar'), function() { cierraDuelo(); }));
   pintaMarcador(g);
 }

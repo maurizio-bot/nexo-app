@@ -263,6 +263,17 @@ body.nx-notas .attach-menu-item[data-type="programar"] { display: none !importan
 .duelo-aviso { padding: 24px 16px; font-size: 18px; font-weight: 600; line-height: 1.4; text-align: center; color: #fff; }
 .duelo-ayuda { padding: 10px 12px 0; font-size: 13px; line-height: 1.35; text-align: center; color: var(--nx-muted); }
 .duelo-mando { width: 100%; box-sizing: border-box; min-height: 112px; margin-top: 8px; padding: 0 16px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: rgba(255,255,255,.05); touch-action: none; user-select: none; -webkit-user-select: none; }
-#duelo-overlay .tetris-head { position: relative; min-height: 44px; padding: 0 48px; }
+#duelo-overlay .tetris-head, #tvs-overlay .tetris-head { position: relative; min-height: 44px; padding: 0 48px; }
 #duelo-overlay .tetris-foot:empty { display: none; }
-.duelo-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--nx-surface-2); color: var(--nx-text); font-size: 18px; line-height: 1; cursor: pointer; }
+.duelo-x, .duelo-p { position: absolute; top: 0; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--nx-surface-2); color: var(--nx-text); font-size: 18px; line-height: 1; cursor: pointer; }
+.duelo-x { right: 0; }
+.duelo-p { left: 0; }
+#tvs-overlay .tetris-stat { text-wrap: balance; }
+.duelo-p:disabled { opacity: .35; }
+/* Pausa a mano (dueño 24-12): tapa el juego, no la ✕ ni el título */
+.duelo-campo, #tvs-overlay .tetris-board-wrap { position: relative; }
+.pausa-capa { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; box-sizing: border-box; border-radius: 14px; background: rgba(5,8,20,.86); color: #fff; text-align: center; }
+.pausa-txt { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.pausa-num { font-size: 72px; font-weight: 800; line-height: 1; }
+.pausa-capa button { flex: 0 0 auto; min-width: 160px; min-height: 44px; }
+.pausa-quieto { opacity: .35; pointer-events: none; }

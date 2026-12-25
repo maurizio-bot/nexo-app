@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "나중에",
   duelo_ido: "{n}님이 게임을 나갔어요",
   duelo_pausa: "일시정지: {n}님이 잠시 자리를 비웠어요",
+  duelo_pausa_el: "{n}님이 일시정지했습니다",
   // D-12
   name_gate_7d: "잘못 입력했다면 처음 7일 안에 한 번 고칠 수 있어요.",
   name_fix_title: "이름 고치기",
