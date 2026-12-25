@@ -121,5 +121,5 @@ GwPresta.prototype = {
   // Tengo relés propios abiertos: el nativo apunta si es por los datos o por Wi-Fi
   rele: function(now) { if (now - (this._releAt || 0) < GW_VECINO_MS) return; this._releAt = now; _pide('rele'); },
   // Lo que me dieron por salto (Jump) salió por mi internet y llegó: también es prestar
-  salto: function(from) { var dia = new Date().toDateString(); if (this._saltoDia !== dia) { this._saltoDia = dia; _pide('presto', { id: from }); } }
+  salto: function(from, bytes) { if (bytes) _pide('archivoPresta', { bytes: bytes }); var dia = new Date().toDateString(); if (this._saltoDia !== dia) { this._saltoDia = dia; _pide('presto', { id: from }); } }
 };
