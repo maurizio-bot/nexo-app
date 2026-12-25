@@ -16,6 +16,9 @@
 //  C7  (F-81, diag. 3693 y 3695): «net→lan» 6–11 s después de ABRIR la app (sus caminos van subiendo) y «ble→net→lan» / «lan→ble→lan» al
 //      reiniciarse la app DEL OTRO (vuelve en segundos por un camino igual o mejor) no mandan diagnóstico. Contrapruebas, sí: la misma
 //      subida con la app abierta hace rato, una BAJADA recién abierta, y la ida y vuelta sin que el otro acabe de abrir la suya, o lenta.
+//  C8  (F-180, S23 25-12 08:20, «net→ninguno→net · 45 s»): se quedaron sin responder TODOS mis relés y volvieron en 0,5 s: se cortó lo mío, no el
+//      camino con el otro. Al mismo camino, en menos de 15 s y con ese corte en medio, no manda. Contrapruebas, sí: sin ese corte (cayó solo él),
+//      con uno de hace rato, más lento, o si acaba en otro camino.
 // Uso: node caminotarde.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -156,7 +159,7 @@ const { importSrc } = require('./srcmod');
     const c6 = r.C6_tarde_misma === true && r.C6_otra === false;
     const { NetLink } = await importSrc('net/net_link.js');
     // C7: seq = caminos por los que pasa; abierta = hace cuánto abrí MI app; otro = si su app se cerró y se volvió a abrir
-    const caso7 = (seq, abierta, otro, paso) => {
+    const caso7 = (seq, abierta, otro, paso, corte) => { // corte: cuándo, desde el cambio, se quedó sin ningún relé (net_relays.js)
       const informes = [];
       global.window.__nexoAutoDiag = { report: (k, i) => { informes.push(k + ' ' + i); return 'enviado'; } };
       let t = realNow(); const t0 = t, pr = { lastRx: t - 5000 };
@@ -173,6 +176,7 @@ const { importSrc } = require('./srcmod');
       const oye = (v) => { try { red._deliver('nx1n36c283', { t: Date.now(), h: 1, ps: 1, v }); } catch (e) {} };
       t = t0 - 600000; oye(1);
       if (otro != null) { t = t0 - 1000; oye(0); }
+      if (corte != null) { t = t0 + corte; const st7 = global.setTimeout; global.setTimeout = () => ({ unref: noop }); red.online = () => true; red._peersDownSoon(); red._peersDownCancel(); global.setTimeout = st7; ble.net._downAt = red._downAt; }
       t = t0;
       seq.slice(1).forEach((c, i) => { if (i) t += paso || 5000; camino = c; q._vigilarCamino(t); if (!i) { t += 3000; oye(1); t -= 3000; } });
       t = t0 + 45000;
@@ -192,7 +196,13 @@ const { importSrc } = require('./srcmod');
     r.C7_otro_reinicia_lento = caso7(['lan', 'ble', 'lan'], H, true, 30000);
     const c7 = r.C7_recien_abierta === 0 && r.C7_abierta_hace_rato === 1 && r.C7_bajada_recien_abierta === 1 && r.C7_otro_reinicia_sube === 0
       && r.C7_otro_reinicia_vuelve === 0 && r.C7_otro_no_reinicia === 1 && r.C7_otro_reinicia_baja === 1 && r.C7_otro_reinicia_lento === 1;
-    r.resultado = c1 && c2 && c3 && c4 && c5 && c6 && c7 ? 'OK' : 'FALLA';
+    r.C8_mis_reles = caso7(['net', 'ninguno', 'net'], H, null, 5000, 700);
+    r.C8_solo_el = caso7(['net', 'ninguno', 'net'], H, null, 5000);
+    r.C8_corte_viejo = caso7(['net', 'ninguno', 'net'], H, null, 5000, -60000);
+    r.C8_lento = caso7(['net', 'ninguno', 'net'], H, null, 30000, 700);
+    r.C8_otro_camino = caso7(['net', 'ninguno', 'ble'], H, null, 5000, 700);
+    const c8 = r.C8_mis_reles === 0 && r.C8_solo_el === 1 && r.C8_corte_viejo === 1 && r.C8_lento === 1 && r.C8_otro_camino === 1;
+    r.resultado = c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 ? 'OK' : 'FALLA';
   } catch (e) { r.error = String(e && e.stack || e); r.resultado = 'FALLA'; }
   console.log = ol;
   console.log('CAMINOTARDE ' + JSON.stringify(r));
