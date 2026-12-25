@@ -50,6 +50,8 @@ ok('R4_linea_de_una_prueba', D(['tests/sim/ci.js'], { leerBase: ciB(["{ name: 'B
 ok('R4_codigo_todas', D(['tests/sim/ci.js'], { leerBase: ciB(['const X = 1;', 'const X = 2;']) }) === 'TODAS');
 ok('R5_docs_ninguna', D(['docs/REVISION.md', 'TRASPASO.md']) === '');
 ok('R5_index_todas', D(['index.html']) === 'TODAS' && D(['tests/sim/ci_partes.json']) === 'TODAS' && D(['tests/sim/build.sh']) === 'TODAS');
+const flujo = (x) => D(['.github/workflows/build-apk.yml'], { leer: (f) => (/^\.github/.test(f) ? 'a\n' + x : f === 'tests/sim/pura.js' ? "lee('.github/x')" : leer(f)), leerBase: (f) => (/^\.github/.test(f) ? 'a' : leer(f)) });
+ok('R5_flujo_del_ci', flujo('  if [ 1 ]; then x') === 'pura.js' && flujo('  node-version: 24') === 'TODAS' && flujo('  # node-version nota') === 'pura.js', flujo('  if [ 1 ]; then x'));
 ok('R5_novedades', D(['NOVEDADES.md']) === 'nov.js');
 ok('R6_sin_mapa_todas', D(['src/y.js'], { mapa: null }) === 'TODAS');
 ok('R6_lee_app_sin_mapa_corre', D(['src/y.js'], { mapa: { pruebas: { 'b.js': mapa.pruebas['b.js'] }, funciones: mapa.funciones } }) === 'a.js,b.js');
@@ -104,6 +106,7 @@ ok('R9_una_parte_cada_una', nombres.length > 800 && !cuenta[0] && cuenta.slice(1
 ok('R9_nueva_estable', parteDe('una prueba que no está en la tabla', 12) === parteDe('una prueba que no está en la tabla', 12, { partes: 12, de: { x: 3 } }) && parteDe('a', 4) <= 4);
 const trabajo = (n) => (wf.split(new RegExp('\\n  ' + n + ':\\n'))[1] || '').split(/\n  [a-z_]+:\n/)[0];
 ok('R10_build_rev', /needs: sello\n/.test(trabajo('build_rev')) && /github\.ref != 'refs\/heads\/NEXOCHAT'/.test(trabajo('build_rev')) && /steps: \*pasos_build/.test(trabajo('build_rev')) && !/contents: write/.test(trabajo('build_rev')));
+ok('R11_medir_no_compite', /-ge 20 \]/.test(wf) && /startswith\("rev\/"\)/.test(wf) && /\$\{n:-0\}" -eq 0/.test(wf));
 ok('R10_nexochat_espera', /needs: \[sello, tests\]/.test(trabajo('build')) && /github\.ref == 'refs\/heads\/NEXOCHAT' && !cancelled\(\)/.test(trabajo('build')) && /needs\.tests\.result == 'success'/.test(trabajo('build')));
 
 r.fallos = fallos;

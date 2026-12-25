@@ -63,6 +63,8 @@ function afectadas(d) {
       continue;
     }
     if (/^plugins\/|^tests\/(kotlin|vectores)|^android\//.test(f)) { const n = path.basename(f); porTexto(new RegExp('plugins/|\\.kt\\b|vectores|' + n.replace(/[^\w.]/g, '.')), 'lee lo nativo (' + n + ')'); continue; }
+    // el flujo del CI: a las pruebas les importa la máquina y lo que se instala; lo demás, solo a las que lo leen
+    if (/^\.github\//.test(f) && !lineasDistintas(d.leerBase(f), d.leer(f)).some((l) => !/^\s*#/.test(l) && /runs-on|node-version|java-version|setup-|npm |npx |playwright|build\.sh|ci\.js/.test(l))) { porTexto(/\.github/, 'lee el flujo del CI'); continue; }
     return { todas: f + ' (no se sabe a quién toca)' };
   }
   if (src.length) {
