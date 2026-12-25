@@ -9,7 +9,7 @@
 //  U8  se lo dice a la parte nativa;
 //  U7  si lo exige y sigue aceptando UNA, se le firma una por conexión (y otra de sonda), sin límite.
 //  U9  si aun con una aceptada cierra cada petición, no se insiste sin freno;  U10  SEG-3: al sobrar una etiqueta, conexión nueva;
-//  U11  lo que conteste un puente no marca a ese relé.
+//  U11  lo que conteste un puente no marca a ese relé;   U12  esperar la tanda no gasta las firmas de esa conexión.
 // Uso: node unaidentidad.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -68,10 +68,16 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   const x2 = n2.relays.get(url), pide0 = (rele.reqLog || []).length; let cierres = 0;
   const cierra = setInterval(() => { if (x2.open && x2.sub) { cierres++; n2._onRelayMsg(url, x2, JSON.stringify(['CLOSED', x2.sub, 'auth-required: todas'])); } }, 100);
   await sleep(3000); clearInterval(cierra); r.U9_cierres = cierres; r.U9 = cierres > 0 && cierres <= 2; n2._authSuelta(x2); x2.authLim = null;
+  // U12: con un límite de hace poco (tandas cada 8 s) y dos cortes seguidos: en la segunda conexión hay que esperar la tanda, pero al llegar se
+  // firma. Antes la espera ya gastaba las dos firmas y esa conexión se quedaba sin identificar (y sorda) hasta el siguiente corte
+  { x2.authLim = { hasta: Date.now() - 1000, n: 1 }; x2.loteAt = 0; x2.loteMas = false; firmas.length = 0; rele.dropAll();
+    await hasta(() => firmas.length > 0, 12000); const f1 = Date.now(), w1 = x2.ws; rele.dropAll();
+    await hasta(() => x2.open && x2.ws !== w1 && x2.challenge && x2.authWs === x2.ws, 7500); r.U12_reabre_ms = Date.now() - f1; firmas.length = 0; const w2 = x2.ws;
+    r.U12_firma_ms = await hasta(() => firmas.length > 0, 12000); r.U12 = r.U12_reabre_ms < 7500 && r.U12_firma_ms !== null && x2.ws === w2; x2.authLim = null; }
   // y luego acepta varias
   rele.opts.unaPorConexion = 0; rele.dropAll(); emisores[otros[7]] = null; delete emisores[otros[7]]; await sleep(300); await manda(otros[7], 'exige');
   r.U6 = (await hasta(() => ll2.has(otros[7] + '|exige'), 12000)) !== null; clearInterval(reloj2);
-  const ks = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8', 'U9', 'U10', 'U11'];
+  const ks = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8', 'U9', 'U10', 'U11', 'U12'];
   r.resultado = ks.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log = olog; if (r.resultado !== 'OK') console.log(logs.slice(-40).join('\n'));
   console.log('UNAIDENTIDAD ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
