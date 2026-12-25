@@ -35,7 +35,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const eventos = [];
   global.window = global; global.CustomEvent = class { constructor(n, o) { this.type = n; this.detail = o && o.detail; } };
   global.dispatchEvent = (e) => { eventos.push(e); return true; }; global.addEventListener = () => {};
-  const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js');
+  const fenixRecMixin = Object.assign({}, (await importSrc('fenix/fenix_rec.js')).fenixRecMixin, (await importSrc('fenix/fenix_pregunta.js')).fenixPreguntaMixin, (await importSrc('fenix/fenix_firma.js')).fenixFirmaMixin); // las tres piezas juntas, como en la app (SEG-M2)
   const pure = await importSrc('fenix/fenix_pure.js');
   const fxSas = pure.fxSas;
   // Codificación INEQUÍVOCA (revisora, ajuste 1): cada campo con prefijo de largo de 2 bytes (big-endian) + sus bytes UTF-8; la misma en

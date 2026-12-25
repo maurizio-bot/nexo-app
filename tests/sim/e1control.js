@@ -91,7 +91,7 @@ const utf8 = (s) => new TextEncoder().encode(s);
   window.NEXO_E1_CUTOFF = Date.now() + 30 * 86400000; // el 1 aún vale para mensajes (antes del corte): lo de control no debe valer igual
 
   // ---------- Fénix por internet ----------
-  const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js');
+  const fenixRecMixin = Object.assign({}, (await importSrc('fenix/fenix_rec.js')).fenixRecMixin, (await importSrc('fenix/fenix_pregunta.js')).fenixPreguntaMixin, (await importSrc('fenix/fenix_firma.js')).fenixFirmaMixin); // las tres piezas juntas, como en la app (SEG-M2)
   const NUEVO = 'nxnuevo001', GUARD = 'nxguard001', DUENO = 'nxdueno001';
   const piezas = [];
   const nuevo = Object.assign(Object.create(fenixRecMixin), {
