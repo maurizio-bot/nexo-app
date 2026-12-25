@@ -53,7 +53,9 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         /** La dirección PROBÓ ser de ese contacto (respuesta con firma de pareja); false = solo se cree (aún sin clave suya). */
         val proven: Boolean = false,
         /** F-189: cuándo contestó por última vez una pregunta (ida y vuelta: nos oye y le oímos). Es de la dirección. */
-        val ackAt: Long = 0L)
+        val ackAt: Long = 0L,
+        /** … y cuánto tardó esa respuesta. */
+        val ackMs: Long = 0L)
     data class DialView(val on: Boolean, val my: String, val contacts: List<DialContact>, val links: List<DialLink>)
 
     /** Lo que se cuenta de un contacto (§5.6). */
@@ -105,7 +107,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     private class Peer {
         var lpId = ""; var lpAt = 0L; var lpNx = ""; var fails = 0; var jumps = 0   // jumps: gracias seguidas por salto de reloj sin oír nada (tope JUMP_MAX, #48)
         var aliveAt = 0L                    // última señal de vida por esa dirección (algo oído o una respuesta)
-        var ackAt = 0L                      // última respuesta a una pregunta nuestra
+        var ackAt = 0L; var ackMs = 0L                      // última respuesta a una pregunta nuestra
         val rtts = ArrayList<Long>(); var awake = false; var awakeAt = 0L
         var idFailNx = ""; var idFailAt = 0L
         var cutAt = 0L
@@ -247,7 +249,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         val m = normMac(mac); val p = peers[m] ?: return emptyList()
         if (p.lpId.isEmpty() || p.lpId != id || p.cutAt > 0L) return emptyList()
         val rtt = now - p.lpAt; val asked = p.lpNx
-        p.lpId = ""; p.fails = 0; p.jumps = 0; p.aliveAt = now; p.ackAt = now
+        p.lpId = ""; p.fails = 0; p.jumps = 0; p.aliveAt = now; p.ackAt = now; p.ackMs = rtt
         if (check == "mala" && asked.isNotEmpty()) {
             if (macNx[m] == asked) idFail(m, asked, now)
             return step(now)
@@ -408,7 +410,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     /** Paso 3: lo que el reconector necesita ver: los contactos (cerca o no, por dónde llamarlos) y TODOS los enlaces. */
     @Synchronized fun dialView(now: Long): DialView = DialView(btOn, my,
         contacts.entries.map { (nx, c) -> DialContact(nx, near(c, now), c.seenMac ?: c.lastMac ?: "", c.seenMac != null && c.seenCoded, c.seenAt) }.sortedBy { it.nx },
-        links.values.map { DialLink(it.key, it.role, it.mac, nxOf(it.mac), it.connected, it.setUp, it.setUp && it.ok, it.noService, it.dialAt, it.connAt, it.okAt, it.heardAt, it.mtuUse, it.cut || cutting(it.mac), peers[it.mac]?.proven == true, peers[it.mac]?.ackAt ?: 0L) }.sortedBy { it.key })
+        links.values.map { DialLink(it.key, it.role, it.mac, nxOf(it.mac), it.connected, it.setUp, it.setUp && it.ok, it.noService, it.dialAt, it.connAt, it.okAt, it.heardAt, it.mtuUse, it.cut || cutting(it.mac), peers[it.mac]?.proven == true, peers[it.mac]?.ackAt ?: 0L, peers[it.mac]?.ackMs ?: 0L) }.sortedBy { it.key })
 
     // ── lectura ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 

@@ -54,6 +54,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     private val manualSeen = HashMap<String, Long>(); private val aliveSeen = HashMap<String, Long>()
     private val hold = HashMap<String, Hold>()
     private val dupCut = HashMap<String, Int>()      // F-189: dirección → cortes de los 30 s que lleva la conexión que tiene abierta
+    private val dupAsk = HashMap<String, Long>()     // F-189: dirección → cuándo se le preguntó por última vez si contesta
     private val redial = HashMap<String, Long>()
     private val elig = HashMap<String, Elig>()
     private val seenLast = HashMap<String, Long>()   // contacto → último anuncio suyo que se ha mirado
@@ -114,7 +115,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     }
 
     /** Se encendió el Bluetooth: todo vuelve a cero (el problema podía ser nuestra radio). */
-    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); dupCut.clear(); back.clear(); connFail.clear(); pending = null }
+    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); dupCut.clear(); dupAsk.clear(); back.clear(); connFail.clear(); pending = null }
     @Synchronized fun memJson(now: Long, wall: Long = now): String = mem.toJson(now, wall)
     @Synchronized fun memLoad(text: String?, now: Long, wall: Long = now): Int = mem.fromJson(text, now, wall)
     /** Una firma corta de lo recordado: cambia cuando cambia algo que merezca guardarse (un fallo nuevo, una congelación, un olvido). */
@@ -177,11 +178,9 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         // 2. un enlace por contacto: se queda el que abrió el teléfono de NEXO ID menor (los dos calculan lo mismo); si todos los abrí yo, decido yo
         val porNx = LinkedHashMap<String, ArrayList<LinkFsm.DialLink>>()
         for (l in live) if (vivo(l) && esNx(l.nx)) porNx.getOrPut(l.nx) { ArrayList() }.add(l)
-        // F-189: MTU y la conectada más tarde: lo ven igual los dos teléfonos y no cambia (con `okAt`, que cambia al volver a probar, cada uno
-        // podía cortar la que el otro dejaba)
-        fun mejor(ls: List<LinkFsm.DialLink>) = ls.sortedWith(compareByDescending<LinkFsm.DialLink> { it.mtu }.thenByDescending { it.connAt }.thenBy { it.key }).firstOrNull()
+        fun mejor(ls: List<LinkFsm.DialLink>) = ls.sortedWith(compareByDescending<LinkFsm.DialLink> { it.mtu }.thenByDescending { it.okAt }.thenBy { it.key }).firstOrNull()
         val abiertas = v.links.map { it.mac }.toSet()
-        dupCut.keys.retainAll(abiertas)   // F-189: la cuenta de intentos es de cada conexión: se olvida cuando de verdad se cierra
+        dupCut.keys.retainAll(abiertas); dupAsk.keys.retainAll(abiertas)   // F-189: la cuenta de intentos es de cada conexión: se olvida cuando de verdad se cierra
         for (nx in porNx.keys.sorted()) {
             val ls = porNx[nx]!!; val macs = ls.map { it.mac }.distinct()
             if (macs.size < 2) continue
@@ -196,16 +195,18 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             // F-189 (diag. 24-12: un enlace repetido 22 min): si la regla no elige (él abrió las dos y su versión no corta), a los T_DUP_CUT se
             // queda una. Solo entre las que llevan ese rato PROBADAS: así no vuelve la tormenta de arriba ni manda una recién nacida. Se le
             // pregunta a la elegida y las demás se cortan en el momento en que contesta: si está muda no se toca nada, ya la corta la
-            // máquina del enlace. Si Android no hace caso, DUP_CUT_MAX intentos por conexión y se deja.
+            // máquina del enlace. El orden es el de la regla de siempre (también lo usa el otro, sea cual sea su versión: con otro orden
+            // cada uno cortaba la suya); una que ya se mandó cortar no puede ser la elegida (`okAt` cambia al volver a probar). Si Android no hace caso, DUP_CUT_MAX intentos por conexión y se deja.
             val pr = ls.filter { it.ok && it.proven && vivo(it) }
             if (pr.map { it.mac }.distinct().size > 1 && !(keep != null && keep.proven)) {
                 val hechas = pr.filter { now - it.okAt >= LinkConf.T_DUP_CUT_MS }
                 for (l in pr) if (now - l.okAt < LinkConf.T_DUP_CUT_MS) wakeAt(l.okAt + LinkConf.T_DUP_CUT_MS)
-                val k = mejor(hechas)
+                val menos = hechas.minOfOrNull { dupCut[it.mac] ?: 0 }
+                val k = mejor(hechas.filter { (dupCut[it.mac] ?: 0) == menos })
                 val sobran = if (k == null) emptyList() else hechas.map { it.mac }.distinct().sorted().filter { it != k.mac && (dupCut[it] ?: 0) < LinkConf.DUP_CUT_MAX }
                 if (k != null && sobran.isNotEmpty()) {
-                    if (k.ackAt == now) for (m in sobran) { dupCut[m] = (dupCut[m] ?: 0) + 1; cut(m, "repetido") }
-                    else acts.add(Action.Ask(k.mac))
+                    if (k.ackAt == now && k.ackMs < LinkConf.T_DUP_ACK_MS) for (m in sobran) { dupCut[m] = (dupCut[m] ?: 0) + 1; cut(m, "repetido") }
+                    else if (now - (dupAsk[k.mac] ?: -LinkConf.T_DUP_ASK_MS) >= LinkConf.T_DUP_ASK_MS) { dupAsk[k.mac] = now; acts.add(Action.Ask(k.mac)) }
                 }
             }
         }

@@ -9,14 +9,18 @@ const A = 'nxaaaaaaaa', B = 'nxbbbbbbbb';
 // abre: quién abrió cada conexión ('A' o 'B') y cuándo; muda: { i, at } = desde esa hora por esa conexión no pasa nada;
 // sordoA: el Android de A no hace caso de los cortes; viejaB: B no corta repetidos; sinClaveB: hasta esa hora B no puede probar a A
 // mudas(i, t): por la conexión i no pasa nada a la hora t; datos: B manda algo por todas cada tantos ms; suscribe[i]: a qué hora se suscribe
-function corre({ myA, myB, abre, muda, mudas, sordoA, viejaB, sinClaveB, datos, suscribe, hasta }) {
-  let now = 1000;
+function corre({ myA, myB, abre, muda, mudas, sordoA, viejaB, sinClaveB, datos, suscribe, vieja, noContesta, helada, sinClaveA, corte, hasta }) {
+  // vieja: ese lado tiene la versión anterior (solo su regla de siempre); noContesta(i, t): A deja de recibir respuestas por i, aunque oiga
+  // datos; helada: [desde, hasta] = A congelado: lo que le llega espera en cola y su reloj no corre
+  let now = 1000, preguntas = 0;
   const t = { A: { my: myA, otro: myB, f: new LinkCore(myA, 0, () => 0.5) }, B: { my: myB, otro: myA, f: new LinkCore(myB, 0, () => 0.5) } };
   // cada lado ve la conexión por otra dirección, y en orden contrario: el desempate por dirección no puede ser lo que los ponga de acuerdo
   const con = abre.map((x, i) => ({ i, ab: x[0], at: x[1], viva: false, macA: 'aabbccddee0' + (i + 1), macB: 'aabbccddee1' + (9 - i) }));
+  for (const q of vieja || '') t[q].f.dial.dupCut.get = () => 99;
   const cola = []; const cortes = []; let minVivas = 99, hubo = false;
   const pon = (at, fn) => { cola.push({ at, n: cola.n = (cola.n || 0) + 1, fn }); };
   const mudaAhora = (c) => (!!muda && muda.i === c.i && now >= muda.at) || (!!mudas && mudas(c.i, now));
+  const fria = () => !!helada && now >= helada[0] && now < helada[1];
   const tabla = (q) => { const r = [[], []]; for (const c of con) if (c.viva) r[c.ab === q ? 0 : 1].push({ mac: c['mac' + q], connected: true, subscribed: !(suscribe && now < suscribe[c.i]), mtu: 247, coded: false, nx: t[q].otro }); return r; };
   const sync = (q) => haz(q, t[q].f.sync(...tabla(q), now));
   function haz(q, outs) {
@@ -24,31 +28,32 @@ function corre({ myA, myB, abre, muda, mudas, sordoA, viejaB, sinClaveB, datos, 
       const c = con.find((k) => k['mac' + q] === o.mac), p = q === 'A' ? 'B' : 'A';
       if (!c) continue;
       if (o.t === 'lp') {
-        const id = o.id;
+        const id = o.id; if (q === 'A') preguntas++;
         pon(now + 50, () => { if (c.viva && !mudaAhora(c)) haz(p, t[p].f.lpIn(c.ab === p ? 'c' : 's', c['mac' + p], t[q].my, true, now)); });
-        pon(now + 100, () => { if (c.viva && !mudaAhora(c)) haz(q, t[q].f.lpAck(c['mac' + q], id, q === 'B' && now < (sinClaveB || 0) ? 'sinclave' : 'ok', true, now)); });
+        pon(now + 100, () => { if (c.viva && !mudaAhora(c)) { const da = () => haz(q, t[q].f.lpAck(c['mac' + q], id, now < ((q === 'B' ? sinClaveB : sinClaveA) || 0) ? 'sinclave' : 'ok', true, now)); if (q === 'A' && noContesta && noContesta(c.i, now)) return; if (q === 'A' && fria()) pon(helada[1], da); else da(); } });
       } else if (o.t === 'cut') {
         if (q === 'B' && viejaB && o.why === 'repetido') continue;
         cortes.push({ q, i: c.i, why: o.why, at: now, muda: mudaAhora(c), otras: con.filter((k) => k !== c && k.viva && !mudaAhora(k)).length });
         if (q === 'A' && sordoA) continue;
-        pon(now + 20, () => { if (!c.viva) return; c.viva = false; sync('A'); sync('B'); });
+        pon(now + (corte || 20), () => { if (!c.viva) return; c.viva = false; sync('A'); sync('B'); });
       }
     }
   }
   for (const c of con) pon(c.at, () => { c.viva = true; sync('A'); sync('B'); });
   for (const at of suscribe || []) pon(at, () => { sync('A'); sync('B'); });
   if (datos) { const manda = () => { for (const c of con) if (c.viva && !mudaAhora(c)) haz('A', t.A.f.heard(c.ab === 'A' ? 'c' : 's', c.macA, now)); pon(now + datos, manda); }; pon(3000, manda); }
+  if (sinClaveA) pon(sinClaveA, () => haz('A', t.A.f.keys(now)));
   if (sinClaveB) pon(sinClaveB, () => haz('B', t.B.f.keys(now)));
   for (let k = 0; k < 200000; k++) {
     cola.sort((x, y) => x.at - y.at || x.n - y.n);
-    const w = ['A', 'B'].map((q) => t[q].f.nextWake()).filter((x) => x > 0);
+    const w = ['A', 'B'].map((q) => { const x = t[q].f.nextWake(); return q === 'A' && x > 0 && helada && x >= helada[0] && x <= helada[1] ? helada[1] + 5 : x; }).filter((x) => x > 0);
     const sig = Math.min(cola.length ? cola[0].at : Infinity, ...w.map((x) => Math.max(x, now + 1)));
     if (sig > hasta) break;
     now = sig;
-    if (cola.length && cola[0].at <= now) cola.shift().fn(); else for (const q of ['A', 'B']) { const x = t[q].f.nextWake(); if (x > 0 && x <= now) haz(q, t[q].f.tick(now)); }
+    if (cola.length && cola[0].at <= now) cola.shift().fn(); else for (const q of ['A', 'B']) { if (q === 'A' && fria()) continue; const x = t[q].f.nextWake(); if (x > 0 && x <= now) haz(q, t[q].f.tick(now)); }
     const v = con.filter((c) => c.viva && !mudaAhora(c)).length; if (v) hubo = true; if (hubo) minVivas = Math.min(minVivas, v);
   }
-  return { quedan: con.filter((c) => c.viva).map((c) => c.i), cortes, minVivas, now };
+  return { quedan: con.filter((c) => c.viva).map((c) => c.i), cortes, minVivas, now, preguntas };
 }
 
 const H = 3600000, fallos = [], ver = {};
@@ -83,6 +88,24 @@ for (const i of [0, 1]) { r = corre({ myA: A, myB: B, abre: dos, viejaB: true, s
   const malos = [];
   for (let k = 31000; k <= 36000; k += 20) { const x = corre({ myA: A, myB: B, abre: dos, suscribe: [2900, 2050], sinClaveB: k, hasta: 3 * 60000 }); if (x.minVivas < 1 || x.quedan.length !== 1) malos.push(x); }
   exige('claves_justo', !malos.length, malos[0] || r); if (malos.length) ver.claves_justo_horas = malos.length;
+}
+// uno con la versión anterior y el otro con esta, claves de B a cualquier hora y suscripciones en orden contrario: eligen la misma
+for (const vieja of ['A', 'B']) for (const [myA, myB] of [[A, B], [B, A]]) {
+  const malos = [], ks = []; for (let k = 2000; k <= 8000; k += 20) ks.push(k); for (let k = 31000; k <= 36000; k += 20) ks.push(k);
+  for (const k of ks) for (const d of [-150, -40, 0, 40, 150]) {
+    const pon = (v) => corre({ myA, myB, abre: dos, suscribe: [2900, 2050], sinClaveB: k, sinClaveA: k + d, corte: 200, vieja: v, hasta: 3 * 60000 }), x = pon(vieja);
+    if (x.minVivas < 1 && pon('AB').minVivas >= 1) malos.push(x);   // las que ya fallaban con la versión anterior en los dos no son de esta regla
+  }
+  exige('mezcla_vieja' + vieja + '_' + (myA < myB ? 'A' : 'B') + 'menor', !malos.length, malos[0] || r); if (malos.length) ver['mezcla_' + vieja + myA.slice(2, 3)] = malos.length;
+}
+// la elegida se oye pero no contesta: no se corta nada y no se le pregunta sin fin
+r = corre({ myA: A, myB: B, abre: dos, viejaB: true, datos: 1000, noContesta: (i, t) => i === 1 && t > 20000, hasta: H });
+exige('oye_no_contesta', r.cortes.length === 0 && r.preguntas <= 130, r); ver.oye_no_contesta_preguntas = r.preguntas;
+// A se congela con la respuesta en cola y, mientras, la elegida muere: esa respuesta vieja no vale para cortar la buena
+{
+  const malos = [];
+  for (const dura of [2000, 4000, 5000, 10000, 60000]) for (let h = 28000; h <= 36000; h += 20) { const x = corre({ myA: A, myB: B, abre: dos, viejaB: true, helada: [h, h + dura], muda: { i: 1, at: h + 200 }, hasta: 5 * 60000 }); if (x.minVivas < 1 && !x.cortes.some((c) => !c.muda && c.at < h + 350)) malos.push(x); }
+  exige('helada', !malos.length, malos[0] || r); if (malos.length) ver.helada_horas = malos.length;
 }
 // el Android de A no hace caso: se insiste pocas veces, siempre a la misma, y se deja
 r = corre({ myA: A, myB: B, abre: dos, viejaB: true, sordoA: true, hasta: H });
