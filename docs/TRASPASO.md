@@ -1,8 +1,10 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · APK 3871 publicada y verde (25-12 20:25 UTC, rev/b2ea84a: F-162, F-187 y F-101) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-25dic-bl, la abre coordinación 25-12 ~19:55 UTC; S-25dic-bk relevada; B es F87-25dic, session_011rdCWVSffv14CXS3i6pbQw)
-- 1º SEG-M2 SIN FIRMA (dueño 25-12: «déjala fuera»): nexo-private docs/SEG-M2_SIN_FIRMA_25-12.md, «Si dice que sí». Base claude/segm2-pregunta @ 5249796a6 (chocan los <idioma>_c.js: se suman). (a) quitar «Medir la firma» de Ajustes, sola y pronto; (b) la pregunta personal sin firma, con «No la recuerdo» corregido y captura a coordinación antes de publicar. F-182 y F-181 ya salieron (3868)
-- 2º SEG-A etapa 2: nada que encender; se miran los datos el 27-12
-- Diseño del guardián LISTO, sin programar, ESPERA AL DUEÑO (4 decisiones, las lleva coordinación): nexo-private docs/SEG-M2_BORRAR_GUARDIAN_25-12.md. Leído en frío una vez; la versión corregida, no
+## S = A en TANDAS (sucesora de S-25dic-bl, la abre coordinación; B es F87-25dic, session_011rdCWVSffv14CXS3i6pbQw)
+- FUERA «Medir la firma»: claude/quita-medir-firma @ 8b2ae5295. --cambio verde sin rojas, cortado por su tope (671 pruebas las corre el CI). Coordinación la juntó con F-186 en claude/junta-f186-firma: la sube y la publica ella
+- 1º SEG-M2 SIN FIRMA: claude/segm2-sin-firma @ 54bf3fb11 (lleva ya NEXOCHAT y la de arriba). Capturas APROBADAS por el dueño (25-12 20:22 UTC, las cuatro de arriba). VERDE: firmaguardian (con --apagada roja si se enciende la firma), preguntapantalla, preguntaolvido. FALTA CORRER: preguntapersona.js --agotados y --vieja (nueva, nunca corrida; a mano también con NEXO_VIEJA=<build de la 3868>), pregunta, preguntafrio, preguntapuerta. Luego lectura en frío, web/privacidad.html y --cambio
+- 1º b, decidido hoy: «intentos agotados» debe decir que se reabre a los 7 días, con prueba, en los 18 idiomas (fxp_bloq y fxp_pu_bloq)
+- 2º Borrar o bloquear a quien guarda el respaldo: el dueño dijo sí a las cuatro; se programa después. nexo-private docs/SEG-M2_BORRAR_GUARDIAN_25-12.md. Capturas a coordinación antes de publicar
+- SEG-A etapa 2: nada que encender; se miran los datos el 27-12
 - F-126 + SEG-A salieron en la 3862: la etapa que niega sigue APAGADA; un 0 en «sin_comprobar» solo vale desde esa APK
 - Esperan al dueño: F-165, F-104 y F-110 (sus _DECISIONES en nexo-private); total diario de textos para desconocidos «de paso», también
 - NO tocar sin orden: F-159, SEG-M1, encender la rotación de SEG-Q, SEG-A etapa 2, D-6, D-11 (espera al dueño), D-16, D-20, F-39, F-106, el vigilante de paros. F-38, F-107 y F-126, teléfonos o datos
