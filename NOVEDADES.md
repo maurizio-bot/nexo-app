@@ -1,11 +1,21 @@
 # Novedades de NEXO
 
-> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->` = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
-
-Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
-que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
-
-- El bloque entre `<!-- APK -->` y `<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->`<es-419>
+- Si la app de tu contacto está dormida y los dos están en el mismo Wi-Fi, las ediciones y los mensajes largos ya no se quedan esperando: si hay internet, salen por ahí.
+</es-419>
+<it-IT>
+- Se l’app del tuo contatto è inattiva e siete sullo stesso Wi-Fi, le modifiche e i messaggi lunghi non restano più in attesa: se c’è internet, passano da lì.
+</it-IT>
+<en-US>
+- If your contact’s app is asleep and you’re both on the same Wi-Fi, edits and long messages no longer get stuck waiting: if there’s internet, they go that way.
+</en-US>
+<pt-BR>
+- Se o app do seu contato está inativo e vocês estão no mesmo Wi-Fi, as edições e as mensagens longas não ficam mais esperando: se houver internet, vão por ela.
+</pt-BR>
+<fr-FR>
+- Si l’app de votre contact est en veille et que vous êtes sur le même Wi-Fi, les modifications et les longs messages ne restent plus en attente : s’il y a internet, ils passent par là.
+</fr-FR>
+<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
   la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
@@ -32,7 +42,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK de f167-arreglo (F-167; 25-12-2026)
+### APK 3828 (d18-captura: D-18; 25-12-2026)
+
+ = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
+
+Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
+que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
+
+- El bloque entre `<!-- APK -->` y `
+### APK 3828 (f167-arreglo: F-167; 25-12-2026)
 
 <es-419>
 - Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.

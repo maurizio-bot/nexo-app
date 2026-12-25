@@ -45,7 +45,7 @@ var VERIFY_LIMIT_MS = 30000;  // una conexión sin comprobar se cierra (impostor
 // está vivo se espera más (sin usar el enlace: sigue sin ser camino) y a los 8 s se le manda un «toque» FCM para que su app
 // despierte y conteste. Sin latido (impostor o nativo caído), los 30 s de siempre.
 var VERIFY_ALIVE_LIMIT_MS = 180000, VERIFY_WAKE_MS = 2500; // 3235: antes 8 s (el toque tarda en llegar: cuanto antes se pide, antes está su app)
-var SIN_APP_MS = 30000; // F-169: cada cuánto se le vuelve a preguntar a una app que no contesta
+var SIN_APP_MS = 30000, SIN_APP_MAX_MS = 900000; // F-169: cada cuánto se le vuelve a preguntar a una app que no contesta (30 s, 1, 2, 4… hasta 15 min: cada pregunta gasta un número del cifrado)
 var BAD_RTT_MS = 1500, GOOD_RTT_MS = 800, BAD_IDLE_MS = 12000, SILENT_MS = 31000; // mala señal (latido nativo cada 4 s)
 // Ronda 2760 (regla del dueño: que no brinque): mala 3 latidos seguidos (~12 s) para dejarlo; buena 8 (~30 s) para volver
 var BAD_TICKS = 3, GOOD_TICKS = 8;
@@ -155,7 +155,7 @@ export class LanLink {
   appCalla(nexoId) {
     var nx = _nid(nexoId), l = this.links.get(nx);
     if (!l || !l.up || !l.verified || l.sinApp) return;
-    l.sinApp = true; this._verify(nx); // si está despierta, contesta y se quita
+    l.sinApp = true; l.sinAppMs = SIN_APP_MS; this._verify(nx); // si está despierta, contesta y se quita
   }
   // Su estado para elegir(): recheck (3069) y gracia (3022) → h.prueba.lan; degradado (2760) → h.malo.lan (ble_startup._rutaHechos)
   estado(nexoId) {
@@ -470,7 +470,7 @@ export class LanLink {
     if (!a || a !== o.s || l.retoN !== n || !l.up || l.verified || this.links.get(nx) !== l) return;
     l.retoN = null;
     console.log('[WIFI] ' + nx + ': su app no contesta, pero su teléfono demostró quién es'); // i18n-ok: registro
-    this._comprobado(nx, l); l.sinApp = true;
+    this._comprobado(nx, l); l.sinApp = true; l.sinAppMs = SIN_APP_MS;
   }
 
   async _tick() {
@@ -498,7 +498,7 @@ export class LanLink {
         }
         return;
       }
-      if (l.sinApp && now - (l.verifyAt || 0) > SIN_APP_MS) self._verify(nx); // F-169: ¿despertó su app?
+      if (l.sinApp && now - (l.verifyAt || 0) > l.sinAppMs) { l.sinAppMs = Math.min(l.sinAppMs * 2, SIN_APP_MAX_MS); self._verify(nx); } // F-169: ¿despertó su app?
       var p = q[nx];
       if (!p) return;
       l.rtt = p.rtt; l.idle = p.idle; self._oido(l, p.idle);

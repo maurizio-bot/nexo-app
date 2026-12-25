@@ -110,14 +110,21 @@ P._lanSinApp = function() {
     try { if (typeof bi._wakeSleepingPeer === 'function') bi._wakeSleepingPeer(nx, 'texto sin confirmar por Wi-Fi'); } catch (e) {} // i18n-ok: registro
   }
   if (!net || typeof net.mailboxOk !== 'function' || !net.mailboxOk(nx)) return false;
+  // Uno que no cabe en un solo paquete necesita que él conteste por internet: si no se le oye por ahí, sigue por el Wi-Fi hasta que despierte
+  var largo = String(self.content || '').length > NET_TEXT_ONE;
+  if (largo && !(typeof bi._netLlego === 'function' ? bi._netLlego(nx) : net.canReach(nx))) return false;
   console.log('[ChatStream] ' + self.msgId + ': su app no confirma por Wi-Fi ni un trozo en ' + self.windowRetryCount + ' ventanas: va por internet'); // i18n-ok: registro
   var dev = 'net:' + nx, id = self.msgId;
-  if (String(self.content || '').length > NET_TEXT_ONE) { ack._restartStream(self, id, dev, false, 'wl_sin_app'); return true; }
+  if (largo) { ack._restartStream(self, id, dev, false, 'wl_sin_app'); return true; }
   var res = self.resolve, rej = self.reject, seq = self.meta && self.meta.seq;
   self.resolve = null; self.reject = null;
   self.abort();
   if (ack.outgoingStreams.get(id) === self) ack.outgoingStreams.delete(id);
-  ack._sendWithRetryRaw(dev, self.content, id, seq).then(function(v) { if (res) res(v); }, function(e) { if (rej) rej(e); });
+  // sin ✓✓ a tiempo (el toque tarda, está en el buzón): es una espera (⏳), no un fallo
+  ack._sendWithRetryRaw(dev, self.content, id, seq).then(function(v) { if (res) res(v); }, function(e) {
+    if (e && !e.code) e.code = 'PEER_ABSENT';
+    if (rej) rej(e);
+  });
   return true;
 };
 // 3124: el NEXO ID del otro extremo de este flujo (para despertarlo): el destinatario del archivo o el dueño del enlace

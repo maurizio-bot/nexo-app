@@ -131,8 +131,9 @@ async function caso() {
   }
   r.D1_internet_s = await waitFor(porNet, 20000);
   r.D2_toque_s = await waitFor(() => toques.length > 0, Math.max(500, 20000 - (Date.now() - T1)));
-  await sleep(3000);
-  r.D4_estado = ((await mios()).find((m) => m.msgId === id) || {}).status;
+  // D4: el toque puede tardar más que los reintentos (~11 s): se mira durante 25 s que no quede como fallido ni un instante
+  const vistos = new Set(); for (let i = 0; i < 100; i++) { vistos.add(((await mios()).find((m) => m.msgId === id) || {}).status); await sleep(250); }
+  r.D4_estado = vistos.has('failed') ? 'failed' : Array.from(vistos).join('>');
   if (CASO === 'viejo') {
     relay.wakeTag('p=B'); relay.dropAll(); nB.setFrozen(false); nB.setAppActive(true); { const bi = B.win.bleInterface; bi._supervisorTimer = B.win.setInterval(() => bi._runSupervisorCycle(), bi._supervisorIntervalMs); }
     r.D3_esta_s = await waitFor(async () => (await suyo(B)) > 0, 40000); await sleep(8000); r.D3_copias = await suyo(B);

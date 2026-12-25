@@ -159,12 +159,13 @@ const _BLE_CONNECTION_METHODS_BASE = {
     self._lastWakeTick = now;
     self._pendingWake.forEach(function(entry, nx) {
       var via = (typeof self.linkOf === 'function') ? self.linkOf(nx) : null;
-      if (via === 'wifi') { self._pendingWake.delete(nx); return; } // Wi-Fi comprobado: su app contestó → lo entrega el camino normal
+      var sinApp = via === 'wifi' && !!(self.lan && typeof self.lan.sinApp === 'function' && self.lan.sinApp(nx)); // F-169: por Wi-Fi contesta su teléfono, no su app
+      if (via === 'wifi' && !sinApp) { self._pendingWake.delete(nx); return; } // Wi-Fi comprobado: su app contestó → lo entrega el camino normal
       // 3088 (idea del dueño 14-11: «cada mensaje a un teléfono dormido lleva su despertador hasta que haya confirmación»): con un
       // enlace Bluetooth o internet que PARECE vivo, la app del otro puede estar dormida (el vivo del 14-11: Bluetooth sano, nativo
       // contestando, 40 min sin confirmar y sin nadie que lo despertara). Ya no sale de la lista por verse alcanzable: sale cuando
       // no queda nada suyo sin confirmar desde hace un rato; mientras, se le sigue tocando con el mismo freno creciente.
-      var reach = (via === 'bluetooth' || via === 'internet');
+      var reach = (via === 'bluetooth' || via === 'internet' || sinApp);
       var d = _wakeShouldFire(entry, now, WAKE_GIVEUP_MS);
       // F-100: el toque anterior no salió: se repite pronto, sin esperar el turno siguiente (hasta 6 h) ni gastar un intento
       var otraVez = d === 'wait' && !!(self.net && typeof self.net.toqueRepetir === 'function' && self.net.toqueRepetir(nx));
