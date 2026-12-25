@@ -1,4 +1,4 @@
-# TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · APK 3836 publicada y verde (25-12 04:57 UTC, rev/bdc62c1) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
+# TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · APK 3838 publicada y verde (25-12 05:33 UTC, rev/b58a8af) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
 ## S = A en TANDAS (S-25dic-ax releva a S-25dic-aw, 25-12 05:28 UTC; la abrió coordinación: linaje nuevo). D-13 APROBADA por el dueño: la sube coordinación con F-171 en claude/junta-tope
 - F-170 + F-172: publicadas en NEXOCHAT desde rev/b58a8af (verde, run 51727905078); el número de APK lo lleva coordinación
 - D-13 (aprobada por el dueño 25-12 05:21 UTC, según coordinación) + F-171 + cobertura-libre: las sube COORDINACIÓN en claude/junta-tope; no tocar. Hay una junta igual y sin choques en claude/sube-d13-f171 @ e800dc8c9 (NOVEDADES en 5 idiomas), con las pruebas SIN terminar
