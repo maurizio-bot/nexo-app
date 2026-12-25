@@ -6,7 +6,8 @@
 //  D: un envío entero que no se puede abrir no retiene a los demás: el nativo se queda SOLO con él, y a la 3.ª vez lo suelta.
 //  V: lo que entró en vivo del intento nuevo no se pierde porque el nativo vuelva a dar la mitad del intento viejo.
 //  E: y lo que entró en vivo antes de que el nativo diera nada, tampoco.
-// Uso: node bgatasco.js <dir_build> [I|P|R|D|V|E]  (sin caso: todos a la vez, un proceso cada uno)
+//  L: el nativo da los primeros trozos y el resto llega en vivo mientras se recoge la tanda: se juntan.
+// Uso: node bgatasco.js <dir_build> [I|P|R|D|V|E|L]  (sin caso: todos a la vez, un proceso cada uno)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -147,7 +148,7 @@ function caso() {
   const sobre = async (t, cambia) => {
     const c = Object.assign({}, t.c, cambia); delete c.k; delete c.kc; // (sin sumas: valen como las de quien no las manda)
     const iv = A.win.crypto.getRandomValues(new Uint8Array(12)), ct = Buffer.from(await A.win.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: u8('NEXO-NET|' + idA + '|' + idB) }, par.aes, u8(JSON.stringify({ t: Date.now(), w: 1, p: JSON.stringify(c) }))));
-    const sk = schnorr.utils.randomSecretKey(), e = { pubkey: hex(schnorr.getPublicKey(sk)), created_at: t.e.created_at, kind: t.e.kind, tags: t.e.tags, content: Buffer.concat([Buffer.from(iv), ct]).toString('base64') };
+    const sk = schnorr.utils.randomSecretKey(), e = { pubkey: hex(schnorr.getPublicKey(sk)), created_at: t.e.created_at - 60, kind: t.e.kind, tags: t.e.tags, content: Buffer.concat([Buffer.from(iv), ct]).toString('base64') };
     const id = sha256(u8(JSON.stringify([0, e.pubkey, e.created_at, e.kind, e.tags, e.content])));
     return JSON.stringify(Object.assign({ id: hex(id), sig: hex(schnorr.sign(id, sk)) }, e));
   };
@@ -185,6 +186,19 @@ function caso() {
     await mata(); await reabre();
     r.D_a_la_tercera_s = await waitFor(mismos([]), 15000);
   }
+  if (CASO === 'L') {
+    nB.netBgInbox = [];
+    await reabre();
+    const net = B.win.bleInterface.net, antes = net._onEvent.bind(net), freno = JSON.parse(sueltos[0]).id;
+    r.L_escucha_s = await waitFor(() => net._openCount() > 0, 20000);
+    let enMedio = null; // mientras la tanda se recoge (tras los 4 primeros trozos), el resto llega en vivo
+    net._onEvent = async (ev, ...a) => { const v = await antes(ev, ...a); if (ev.id === freno && !enMedio) { enMedio = (async () => { for (const e of nuevo.slice(4)) await publica(r1.url, e); await sleep(1500); })(); await enMedio; } return v; };
+    nB.netBgInbox = nuevo.slice(0, 4).concat(sueltos); nB._netBase = 0;
+    await vuelve();
+    r.L_estan_s = await waitFor(estan(['suelto uno', 'suelto dos', largo]), 20000);
+    r.L_vacio_s = await waitFor(mismos([]), 15000);
+    r.L_en_medio = !!enMedio;
+  }
   if (CASO === 'E') {
     nB.netBgInbox = [];
     await reabre();
@@ -214,7 +228,7 @@ function caso() {
   r.en_nativo = enNativo().length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket|disco lleno/.test(l)).slice(0, 5);
   const ok = Object.keys(r).filter((k) => /_s$/.test(k)).every((k) => r[k] !== null) && !r.errores.length && ({
-    I: () => r.veces === '1,1,1', P: () => r.veces === '1,1,1', E: () => r.E_sigue_la_mitad && r.veces === '0,0,1', R: () => r.R_siguen && r.veces === '1,1,0', D: () => r.D_dos_veces && r.veces === '1,1,0', V: () => r.V_sigue_la_mitad && r.veces === '0,0,1',
+    I: () => r.veces === '1,1,1', P: () => r.veces === '1,1,1', L: () => r.L_en_medio && r.veces === '1,1,1', E: () => r.E_sigue_la_mitad && r.veces === '0,0,1', R: () => r.R_siguen && r.veces === '1,1,0', D: () => r.D_dos_veces && r.veces === '1,1,0', V: () => r.V_sigue_la_mitad && r.veces === '0,0,1',
   })[CASO]();
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BGATASCO ' + JSON.stringify(r));
@@ -224,7 +238,7 @@ function caso() {
 }
 function todos() {
   const { spawn } = require('child_process');
-  Promise.all(['I', 'P', 'R', 'D', 'V', 'E'].map((c) => new Promise((res) => {
+  Promise.all(['I', 'P', 'R', 'D', 'V', 'E', 'L'].map((c) => new Promise((res) => {
     let sal = ''; const p = spawn(process.execPath, [__filename, buildDir, c], { stdio: ['ignore', 'pipe', 'inherit'] });
     p.stdout.on('data', (d) => { sal += d; });
     p.on('close', (code) => { const l = sal.split('\n').find((x) => x.startsWith('BGATASCO ')); let o = null; try { o = JSON.parse(l.slice(9)); } catch (e) {} res(Object.assign({ caso: c, error: o ? undefined : 'sin resultado' }, o, { ok: code === 0 })); });
