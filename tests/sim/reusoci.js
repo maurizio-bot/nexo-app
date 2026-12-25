@@ -121,11 +121,11 @@ ok('R9_nueva_estable', parteDe('una prueba que no está en la tabla', PARTES) ==
 ok('R10_build_rev', /needs: sello\n/.test(trabajo('build_rev')) && /github\.ref != 'refs\/heads\/NEXOCHAT'/.test(trabajo('build_rev')) && /steps: \*pasos_build/.test(trabajo('build_rev')) && !/contents: write/.test(trabajo('build_rev')));
 ok('R11_medir_no_compite', /-ge 20 \]/.test(wf) && /startswith\("rev\/"\)/.test(wf) && /\$\{n:-0\}" -eq 0/.test(wf));
 // R13: el flujo corre todas las partes de la tabla, una vez cada una; si dijeran cuentas distintas, habría pruebas que no corren y nadie lo vería
-const tj = trabajo('tests'), n13 = (re) => (re.exec(tj) || [])[1], lista = String(n13(/\n        shard: \[([\d, ]+)\]/) || '').split(',').map(Number);
+const sinNotas = (x) => x.replace(/^\s*#.*$/gm, ''), tj = trabajo('tests'), n13 = (re) => (re.exec(tj) || [])[1], lista = String(n13(/\n        shard: \[([\d, ]+)\]/) || '').split(',').map(Number);
 ok('R13_todas_las_partes', PARTES === 18 && lista.join() === Array.from({ length: PARTES }, (_, i) => i + 1).join() && Number(n13(/name: tests \(\$\{\{ matrix\.shard \}\}\/(\d+)\)/)) === PARTES &&
   Number(n13(/reuso_ci\.js \$\{\{ matrix\.shard \}\} (\d+)/)) === PARTES && Number(n13(/CI_SHARD: \$\{\{ matrix\.shard \}\}\/(\d+)/)) === PARTES, lista.join());
 // R14: Kotlin en su trabajo: no espera a ninguna parte, corre cuando corren las pruebas y sin su verde no se publica
-ok('R14_kotlin_aparte', /needs: sello\n/.test(trabajo('kotlin')) && /if: needs\.sello\.outputs\.pruebas == 'si'/.test(trabajo('kotlin')) && /reuso_ci\.js kotlin/.test(trabajo('kotlin')) && !/gradle/i.test(tj.replace(/^\s*#.*$/gm, '')) && !/continue-on-error/.test(trabajo('kotlin') + tj));
+ok('R14_kotlin_aparte', /needs: sello\n/.test(trabajo('kotlin')) && /if: needs\.sello\.outputs\.pruebas == 'si'/.test(trabajo('kotlin')) && /reuso_ci\.js kotlin/.test(trabajo('kotlin')) && !/gradle/i.test(sinNotas(tj)) && !/continue-on-error/.test(sinNotas(trabajo('kotlin') + tj)));
 ok('R10_nexochat_espera', /needs: \[sello, tests, kotlin\]/.test(trabajo('build')) && /needs\.kotlin\.result == 'success'/.test(trabajo('build')) && /github\.ref == 'refs\/heads\/NEXOCHAT' && !cancelled\(\)/.test(trabajo('build')) && /needs\.tests\.result == 'success'/.test(trabajo('build')));
 
 r.fallos = fallos;
