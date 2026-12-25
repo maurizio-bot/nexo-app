@@ -17,11 +17,13 @@
 //  R9 el reparto (ci_partes.js): cada prueba de ci.js cae en UNA de las 12 partes, siempre la misma aunque se añadan otras; cambiar la tabla
 //     hace correr las 12 (R5_reparto_corre)
 //  R10 build-apk.yml: en rev/* la APK se compila a la vez que las pruebas (build_rev); en NEXOCHAT `build` sigue esperándolas
+//  S7 sin poder bajar el registro (tres revisiones repitieron las ~950 por eso, 25-12): los mismos verdes por el resultado del trabajo y sus avisos
+//  R12 bajar Chromium y sus letras tiene tope por intento (18 min atorado en una parte de rev/1bf201c)
 // Uso: node reusoci.js
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { decideKotlin } = require('./reuso_ci'), { afectadas, verdesDe, reparte } = require('./solo_rojo');
+const { decideKotlin } = require('./reuso_ci'), { afectadas, verdesDe, verdesPorAvisos, reparte } = require('./solo_rojo');
 
 const r = { prueba: 'reusoci' }, fallos = [];
 const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info ? ' ' + info : '')); };
@@ -50,6 +52,8 @@ ok('R4_linea_de_una_prueba', D(['tests/sim/ci.js'], { leerBase: ciB(["{ name: 'B
 ok('R4_codigo_todas', D(['tests/sim/ci.js'], { leerBase: ciB(['const X = 1;', 'const X = 2;']) }) === 'TODAS');
 ok('R5_docs_ninguna', D(['docs/REVISION.md', 'TRASPASO.md']) === '');
 ok('R5_index_todas', D(['index.html']) === 'TODAS' && D(['tests/sim/ci_partes.json']) === 'TODAS' && D(['tests/sim/build.sh']) === 'TODAS');
+const flujo = (x) => D(['.github/workflows/build-apk.yml'], { leer: (f) => (/^\.github/.test(f) ? 'a\n' + x : f === 'tests/sim/pura.js' ? "lee('.github/x')" : leer(f)), leerBase: (f) => (/^\.github/.test(f) ? 'a' : leer(f)) });
+ok('R5_flujo_del_ci', flujo('  if [ 1 ]; then x') === 'pura.js' && flujo('  node-version: 24') === 'TODAS' && flujo('  # node-version nota') === 'pura.js', flujo('  if [ 1 ]; then x'));
 ok('R5_novedades', D(['NOVEDADES.md']) === 'nov.js');
 ok('R6_sin_mapa_todas', D(['src/y.js'], { mapa: null }) === 'TODAS');
 ok('R6_lee_app_sin_mapa_corre', D(['src/y.js'], { mapa: { pruebas: { 'b.js': mapa.pruebas['b.js'] }, funciones: mapa.funciones } }) === 'a.js,b.js');
@@ -64,6 +68,15 @@ ok('S1_mas_lo_que_toca_el_arreglo', corren({ cuales: new Map([['0.js', 'x']]) },
 ok('S2_el_verde_pasa_a_la_siguiente', JSON.stringify(reparte(P, v, { cuales: new Map() }, new Set(), T(1)).salta.find((x) => x.name === 'cuatro')) === '{"name":"cuatro","de":"rev/vieja","at":"2026-12-24T20:00:00Z"}');
 ok('S2_vale_un_dia', /cuatro/.test(corren({ cuales: new Map() }, 18)) && !/uno/.test(corren({ cuales: new Map() }, 18)) && /uno/.test(corren({ cuales: new Map() }, 25)));
 ok('S2_ante_duda_todas', corren({ todas: 'x' }, 1).split(',').length === 6);
+
+// S7
+const cb = "  { name: 'uno', args: ['0.js'] },\n  { name: 'dos (con paréntesis)', args: ['1.js'] },\n  { name: 'tres \\'x\\'', args: ['2.js'] },";
+const VA = (conclusion, avisos) => [...verdesPorAvisos({ nombres: ['uno', 'dos (con paréntesis)', "tres 'x'", 'nueva'], ciBase: cb, conclusion, avisos, de: 'rev/b', at: H0 }).keys()].join();
+ok('S7_parte_verde_todas_menos_la_nueva', VA('success', []) === "uno,dos (con paréntesis),tres 'x'", VA('success', []));
+ok('S7_parte_roja_menos_la_roja', VA('failure', [{ title: 'ROJA', message: 'dos (con paréntesis)' }]) === "uno,tres 'x'");
+ok('S7_inestable_en_verde_se_repite', VA('success', [{ title: 'ROJA', message: 'uno' }]) === "dos (con paréntesis),tres 'x'");
+ok('S7_ante_duda_ninguna', VA('failure', []) === '' && VA('cancelled', []) === '' && VA('failure', [{ title: 'ROJA', message: 'MUCHAS' }]) === '');
+ok('S7_conserva_la_hora_vieja', verdesPorAvisos({ nombres: ['uno'], ciBase: cb, conclusion: 'success', avisos: [{ title: 'REUSO', message: '2020-01-01T00:00:00Z' }], de: 'rev/b', at: H0 }).get('uno').at === '2020-01-01T00:00:00Z');
 
 // S3: las pruebas de verdad de ci.js, todas verdes en la revisión anterior
 const ROOT = path.join(__dirname, '../..'), real = (f) => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return null; } };
@@ -96,6 +109,8 @@ ok('R7_flujo', pos('name: Reusar lo ya verde') > 0 && pos('name: Reusar lo ya ve
   /steps\.reuso\.outputs\.kotlin != 'reusa'/.test(wf) && (wf.match(/if: steps\.reuso\.outputs\.sim != 'reusa'/g) || []).length === 4 &&
   /actions: read[\s\S]*name: Reusar lo ya verde/.test(wf));
 const esp = fs.readFileSync(path.join(__dirname, 'espera.js'), 'utf8');
+ok('S7_conectado', /verdesPorAvisos\(/.test(real('tests/sim/reuso_ci.js')) && /title=REUSO::/.test(real('tests/sim/reuso_ci.js')) && /title=ROJA::/.test(real('tests/sim/ci.js')) && /checks: read[\s\S]*name: Reusar lo ya verde/.test(wf));
+ok('R12_descarga_con_tope', /timeout -k 10 180 npx playwright install --with-deps/.test(wf));
 ok('R8_rojo_temprano', /function trabajoRojo\(/.test(esp) && /ROJO TEMPRANO/.test(esp) && /actions\/runs\/" \+ id \+ "\/jobs/.test(esp));
 
 const { parteDe } = require('./ci_partes'), nombres = [...fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8').matchAll(/\{ name: '((?:[^'\\]|\\.)*)'[^\n]*?args: \[/g)].map((m) => m[1].replace(/\\(.)/g, '$1'));
@@ -104,6 +119,7 @@ ok('R9_una_parte_cada_una', nombres.length > 800 && !cuenta[0] && cuenta.slice(1
 ok('R9_nueva_estable', parteDe('una prueba que no está en la tabla', 12) === parteDe('una prueba que no está en la tabla', 12, { partes: 12, de: { x: 3 } }) && parteDe('a', 4) <= 4);
 const trabajo = (n) => (wf.split(new RegExp('\\n  ' + n + ':\\n'))[1] || '').split(/\n  [a-z_]+:\n/)[0];
 ok('R10_build_rev', /needs: sello\n/.test(trabajo('build_rev')) && /github\.ref != 'refs\/heads\/NEXOCHAT'/.test(trabajo('build_rev')) && /steps: \*pasos_build/.test(trabajo('build_rev')) && !/contents: write/.test(trabajo('build_rev')));
+ok('R11_medir_no_compite', /-ge 20 \]/.test(wf) && /startswith\("rev\/"\)/.test(wf) && /\$\{n:-0\}" -eq 0/.test(wf));
 ok('R10_nexochat_espera', /needs: \[sello, tests\]/.test(trabajo('build')) && /github\.ref == 'refs\/heads\/NEXOCHAT' && !cancelled\(\)/.test(trabajo('build')) && /needs\.tests\.result == 'success'/.test(trabajo('build')));
 
 r.fallos = fallos;

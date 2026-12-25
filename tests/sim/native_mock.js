@@ -2598,7 +2598,7 @@ class NativePhone {
           c.resolve({ ok: true, files: pack.length, bytes });
         }, ms);
       }),
-      listFiles: wrap('listFiles', (c) => c.resolve({ files: Array.from(self.files.keys()) })),
+      listFiles: wrap('listFiles', (c) => c.resolve({ files: Array.from(self.files.keys()), sizes: Array.from(self.files.values()).map((v) => String(v).length) })),
       // Seguridad fase 3 (Kotlin: AtRestStore + Keystore, BiometricPrompt, FLAG_SECURE). Aquí los archivos ya se
       // guardan "cifrados" de forma transparente. opts.noBiometric: el teléfono no tiene huella ni PIN.
       // self.bioAnswer: lo que responde el diálogo de huella (true = huella correcta; por defecto true).

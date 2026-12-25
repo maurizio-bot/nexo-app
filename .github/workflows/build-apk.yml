@@ -49,6 +49,8 @@ jobs:
       # 24-12 (dueño: «se están retrasando mucho… de raíz»): la cobertura repite las 12 partes que ese mismo árbol acaba de pasar en rev/* y
       # ocupa 12 máquinas ~18 min justo cuando corre la siguiente revisión (medido 23-12: 26 min en vez de 19). Se mide si el mapa tiene 6 h
       # o más; un mapa más viejo es seguro (zona_mapa y reuso_ci toman entero todo archivo que cambió desde él). Ante la duda, se mide.
+      # 25-12 (medido: rev/b58a8af esperó 12 min por máquinas mientras se medía tras la 3836): con una revisión en marcha o en cola no se mide hasta
+      # las 20 h (pasadas 24 h el mapa ya se toma por archivo entero).
       - name: ¿Toca medir la cobertura?
         id: cob
         if: github.event_name == 'push' && github.ref == 'refs/heads/NEXOCHAT'
@@ -57,7 +59,9 @@ jobs:
         run: |
           f=$(gh api "repos/${{ github.repository }}/commits/mapa-cobertura" --jq .commit.committer.date) || f=1970-01-01T00:00:00Z
           h=$(( ( $(date +%s) - $(date -d "$f" +%s) ) / 3600 )); echo "mapa de $f: ${h} h"
-          if [ "$h" -ge 6 ]; then echo cobertura=si >> "$GITHUB_OUTPUT"; else echo cobertura=no >> "$GITHUB_OUTPUT"; fi
+          n=$(for e in in_progress queued; do gh api "repos/${{ github.repository }}/actions/runs?status=$e&per_page=30" --jq '[.workflow_runs[]|select(.head_branch|startswith("rev/"))]|length'; done | paste -sd+ | bc) || n=0
+          echo "revisiones en marcha: $n"
+          if [ "$h" -ge 20 ] || { [ "$h" -ge 6 ] && [ "${n:-0}" -eq 0 ]; }; then echo cobertura=si >> "$GITHUB_OUTPUT"; else echo cobertura=no >> "$GITHUB_OUTPUT"; fi
       - name: Sello de la revisión completa
         id: sello
         if: github.event_name == 'push' && github.ref == 'refs/heads/NEXOCHAT'
@@ -87,6 +91,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: read   # reuso_ci.js: los avisos de la revisión anterior
     # 03-12 (APK 3261, run 47046249929): las pruebas del simulador tardaron 98 min y el trabajo ~102 de los 120: se parte la batería en
     # 04-12 (dueño aprobó): CUATRO trabajos (~55 → ~30 min por APK; repo público = minutos gratis). Las MISMAS pruebas, solo repartidas
     # (reparto fijo por posición en ci.js); las Kotlin siguen solo en la parte 1.
@@ -155,8 +160,9 @@ jobs:
         if: steps.reuso.outputs.sim != 'reusa'
         timeout-minutes: 20
         run: |
-          npx playwright install --with-deps chromium || {
-            echo "apt falló (espejo de Ubuntu); instalo solo Chromium"
+          # normal: ~40 s. 25-12: el espejo se atoró 18 min en una parte (rev/1bf201c) y retrasó la APK: 3 min y otra vez, y si no, solo Chromium
+          timeout -k 10 180 npx playwright install --with-deps chromium || { sudo pkill apt-get; sleep 3; timeout -k 10 180 npx playwright install --with-deps chromium; } || {
+            sudo pkill apt-get; echo "apt falló o se atoró (espejo de Ubuntu); instalo solo Chromium"
             npx playwright install chromium
           }
 

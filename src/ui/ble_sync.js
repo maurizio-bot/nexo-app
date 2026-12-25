@@ -71,7 +71,7 @@ function _isAtt(m) {
   return false;
 }
 // Adjunto que ya no se puede volver a mandar (_syncSendAtt lo rechaza siempre)
-function _attNoSale(m) { return !!(m.attachmentMeta && m.attachmentMeta.once) || m.attMissing === true || !!m.onceSeen; }
+function _attNoSale(m) { return !!(m.attachmentMeta && m.attachmentMeta.once) || m.attMissing === true || !!m.onceSeen || !!m.attQuitado; }
 // Lo que pesa (F-21): un adjunto, o la copia de un mensaje de grupo que lo lleva dentro
 function _pesa(m) { return _isAtt(m) || (m.hidden === true && String(m.content || '').length > 16384); }
 // Lo que entra en la comparación (las mismas reglas en los dos teléfonos)
