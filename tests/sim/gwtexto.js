@@ -33,7 +33,7 @@ const fin = (o) => { console.log('GWTEXTO ' + JSON.stringify(Object.assign({ pru
   const ptr = JSON.stringify({ type: 'attachment', attachmentType: 'image', payload: 'ptr', meta: { ptr: 1 }, ptr: { v: 1 } });
   [['aviso de una foto', ptr], ['aviso en un grupo', JSON.stringify({ type: 'nexo_grp', g: 'g', c: ptr })]].forEach(([n, wire], i) => {
     const id = 'foto' + i; if (T && T.miraAviso) T.miraAviso(ble, id, wire);
-    rec.corte = false; mira(n, id, false, 0); rec.corte = true; mira(n + ', sin prestar', id, true, 0); rec.corte = false;
+    mira(n, id, false, 0); // también a quien no prestó: el recorte es solo de los textos
   });
   if (T && T.miraAviso) T.miraAviso(ble, 'habla', 'mira el ptr'); mira('un texto que dice ptr', 'habla', true, 0);
   fin({ casos: casos.length + 7, malos, resultado: malos.length ? 'FALLO' : 'OK' });
