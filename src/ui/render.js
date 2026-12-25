@@ -406,7 +406,7 @@ export function _renderMessage(msg, skipSave) {
         img.style.maxWidth = '220px';
         img.style.maxHeight = '280px';
         img.style.display = 'block';
-        img.style.cursor = 'pointer';
+        img.style.cursor = 'pointer'; img.alt = t('photo_see', 'Ver foto'); img.setAttribute('role', 'button'); img.setAttribute('aria-label', img.alt);
         img.dataset.fullscreenSrc = img.src;
         img.dataset.fullscreenType = 'image';
         if (_thumbOnly) img.dataset.fullRef = attachment.meta.fullRef;

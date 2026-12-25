@@ -131,8 +131,10 @@ export function pintaQuitado(host, m) {
   var meta = (m && m.attachmentMeta) || {}, b = document.createElement('div'), tx = document.createElement('span');
   b.className = 'nx-quitado';
   if (meta.name && m.attachmentType !== 'image' && m.attachmentType !== 'audio') { var nm = document.createElement('b'); nm.textContent = String(meta.name).slice(0, 80); b.appendChild(nm); }
-  tx.textContent = t('tope_gone', 'Se quitó para liberar espacio') + (Number(meta.size) > 0 ? ' · ' + _fmtSize(Number(meta.size)) : '');
-  b.appendChild(tx); host.appendChild(b);
+  tx.textContent = t('tope_gone', 'Se quitó para liberar espacio');
+  b.appendChild(tx);
+  if (Number(meta.size) > 0) { var sz = document.createElement('span'); sz.textContent = _fmtSize(Number(meta.size)); b.appendChild(sz); }
+  host.appendChild(b);
 }
 
 function _nombre(b) { return b >= 1024 * MB ? (b / 1024 / MB) + ' GB' : (b / MB) + ' MB'; }
