@@ -1,1 +1,1 @@
-claude/junta-f173-f175 rev/fe686fb 2026-12-25T08:59:59.008Z
+claude/junta-f173-f175 rev/ad0683d 2026-12-25T09:49:44.222Z
