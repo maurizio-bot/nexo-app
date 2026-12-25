@@ -246,11 +246,11 @@ function _actNote(m) {
 }
 // COLA 10: falla de un camino con su causa. Las lanzan los avisos ya escritos en el REGISTRO: diag.js pasa cada línea [WIFI]/[NET]/[JUMP]/[GW] por
 // usageNoteLog (sin tocar lan.js, net/ ni ble_*); la función suelta queda para quien quiera anotarla directo.
-export function usageNotePathFail(via, cause) {
-  try { var all = _load(), day = _day(all, usageDayKey()); if (pfNote(day, via, cause)) _save(all); } catch (e) {}
+export function usageNotePathFail(via, cause, id) {
+  try { var all = _load(), day = _day(all, usageDayKey()); if (pfNote(day, via, cause, id)) _save(all); } catch (e) {}
 }
 export function usageNoteLog(text) {
-  try { var c = pfClassify(text); if (c) usageNotePathFail(c.via, c.cause); } catch (e) {}
+  try { var c = pfClassify(text); if (c) usageNotePathFail(c.via, c.cause, c.id); } catch (e) {}
   try { // COLA 13: enlaces a MTU mínimo (línea [MTU] de ble_send.js)
     var mt = mtClassify(text); if (!mt) return;
     var all = _load(), day = _day(all, usageDayKey());

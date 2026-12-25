@@ -6,7 +6,8 @@
 //      R4 el mensaje llega igual en pocos minutos (antes no se volvía a buscar y esperaba al siguiente plazo, de 3 a 30 min).
 //  --tarde (F-194, 25-12: 156 «no llegó la confirmación» en un día): C recibe el mensaje, pero su confirmación a B sale cuando B ya dejó de esperarla:
 //      R5 la primera confirmación tardía basta: B lo quita de su cola y no lo manda más;  R6 la misma confirmación por otro teléfono no quita nada;
-//      R7 con dos paquetes distintos del mismo id entregados a C no se sabe cuál confirma: no se quita ninguno.
+//      R7 con dos paquetes distintos del mismo id entregados a C no se sabe cuál confirma: no se quita ninguno, tampoco si la otra ya salió;
+//      R8 un ack que cualquiera pudo escribir y llega por C no lo quita.
 // Uso: node reenviopuente.js <dir_build> [--perdida | --tarde]
 'use strict';
 const fs = require('fs');
@@ -112,7 +113,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   if (process.argv.includes('--tarde')) {
     modo = 'bien';
     const rel = P.B.win.bleInterface.relay, ack = P.B.win.bleInterface.ackSystem, relC = P.C.win.bleInterface.relay, dadas = [], tardias = [], espera = new Set();
-    const idC = id('C').toLowerCase(), enCola = (x) => rel.queue.filter((q) => q.id === x).length;
+    const idC = id('C').toLowerCase(), enCola = (x) => rel.queue.filter((q) => q.id === x && q.reliable).length;
     const manda = ack.sendRawWithRetry.bind(ack); ack.sendRawWithRetry = (d, pk, x, o) => { dadas.push({ x, d }); return manda(d, pk, x, o); };
     // la confirmación de C se retiene hasta que B se cansa de esperarla (el hecho, no un reloj)
     const cust = relC._sendCustody.bind(relC);
@@ -125,7 +126,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
         entra(Object.assign({}, p), raw, deOtro || nat.A.address); r.R6 = enCola(p.msgId) === 1;
         const q = rel.queue.find((v) => v.id === p.msgId), falso = Object.assign({}, q, { h: 'otra', prev: 'otro' }); // otra variante con el mismo id, dada al mismo teléfono
         rel.queue.push(falso); entra(Object.assign({}, p), raw, dev); r.R7 = rel.queue.includes(q) && rel.queue.includes(falso);
-        rel.queue = rel.queue.filter((v) => v !== falso); if (!rel.queue.includes(q)) rel.queue.push(q);
+        rel.queue = rel.queue.filter((v) => v !== falso);
+        const otra = 'sx:' + q.id + ':' + q.dst + ':otra'; rel.seen.set(otra, Date.now()); entra(Object.assign({}, p), raw, dev); r.R7 = r.R7 && rel.queue.includes(q); rel.seen.delete(otra); // la falsa ya salió de la cola
+        entra({ v: 1, type: 'ack', msgId: q.id, from: 'nxfalso0001', to: id('A') }, '', dev); r.R8 = rel.queue.includes(q); // cualquiera puede escribir un ack; C lo reenvía sin poder comprobarlo if (!rel.queue.includes(q)) rel.queue.push(q);
         antes = dadas.filter((v) => v.x === p.msgId).length; ultima = p.msgId;
       }
       const v = entra(p, raw, dev); tardias.push({ x: p.msgId, quedan: enCola(p.msgId) }); return v;
@@ -136,7 +139,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     // roja: seguía en la cola y volvía a salir; se espera a que vuelva a salir (primer plazo del puente: 15 s) y no debe
     r.vuelve_a_salir_s = await waitFor(() => dadas.filter((v) => v.x === ultima).length > antes, 25000);
     r.tardias = tardias.slice(0, 6); ok('R5_basta_una', !!ultima && enCola(ultima) === 0 && r.vuelve_a_salir_s === null, false);
-    ok('R6_otro_enlace_no', r.R6 === true, false); ok('R7_dos_variantes_no', r.R7 === true, false);
+    ok('R6_otro_enlace_no', r.R6 === true, false); ok('R7_dos_variantes_no', r.R7 === true, false); ok('R8_ack_ajeno_no', r.R8 === true, false);
     r.registro_B = logs.filter((l) => /\[B\]/.test(l) && /\[JUMP\]/.test(l)).slice(-14).map((l) => l.slice(0, 150));
     r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK'; console.log('REENVIOPUENTE ' + JSON.stringify(r));
     fs.writeFileSync(path.join(__dirname, 'last_logs_reenviopuente_tarde.txt'), logs.join('\n')); process.exit(mal.length ? 1 : 0);
