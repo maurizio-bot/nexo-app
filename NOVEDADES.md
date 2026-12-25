@@ -52,7 +52,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK siguiente a la 3855 (F-103, F-92 y F-176; 25-12-2026)
+### APK 3858 (F-103, F-92 y F-176; 25-12-2026)
 
 <es-419>
 - «2 estados nuevos» encima de tus chats: tócalo y entra la pantalla de Estados.
