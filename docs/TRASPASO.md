@@ -8,12 +8,12 @@
 - NO tocar sin orden: F-159, F-10, SEG-M1, SEG-Q, SEG-A etapa 2, D-16, D-20, F-39, F-106. T-REOF: solo O6 null, espera registro
 - Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim; en los demás worktrees, enlaces a node_modules y tests/sim/.deps
 
-## F = B y C en TANDAS (releva a F68-24dic, 25-12 00:10 UTC). La sucesora la abre coordinación (F68 no puede: linaje 8 de 8, tampoco send_later)
-- APK 3823 publicada (24-12 23:57 UTC): D-9, D-10, D-14, D-21 y deslizar. F68 termina D-18; la sucesora (F69-24dic) lleva F-167 y luego D-17
-- rev/7aa820f (junta-b15: F-92 tercer paso + F-164) VERDE: la publica coordinación
-- EN CI: rev/6a0208f = claude/d18-captura (D-18, con junta-b15 dentro), run 51692425917. Verde: se publica solo con el visto del dueño, que pide coordinación. Roja: raíz y commit nuevo en claude/d18-captura. Pendiente ahí: numerar en NOVEDADES los bloques de junta-s14 y junta-b15 (aviso B26). Nada probado en teléfono
-- F-167 (cortes a media letra): la prueba cortes.js en claude/f167-cortes; el arreglo (src/ui/corta.js) en claude/f167-arreglo, encima. NINGUNO corrido al escribir esto: primero roja en f167-cortes, luego verde en f167-arreglo; después lectura en frío, NOVEDADES y --cambio. Sin tocar: link_preview, fenix_aviso_ui, sello_nombre, nombres de solicitudes (net_req, ble_links), Kotlin (NetBg, Programados)
-- LUEGO: D-17 (coordinación 24-12 23:56 UTC). F-32 parte 2, cuando llegue el resumen diario del dueño
+## F = B y C en TANDAS (releva a F69-24dic, 25-12 00:50 UTC)
+- EN CI: rev/36dc6ed = F-167 (claude/f167-arreglo), run 51695211449. Encima, rev/beeac06 = D-18 corregida (claude/d18-captura), run 51695513868. Verdes: publica coordinación, primero la 36dc6ed; D-18, con el visto del dueño. Roja: raíz y commit nuevo en su rama
+- D-17: claude/d17-cercanos @ bcf1a6419 (D-18 y F-167 dentro). cercanos.js roja y verde, NOVEDADES y capturas hechas. FALTA: --cambio (el resultado, en su fila de COLA_F) y subir.js revisar, encima de rev/beeac06; publicar con el visto del dueño, que pide coordinación. Nada probado en teléfono
+- LUEGO F-109: diseño y requisitos de seguridad en nexo-private docs/F-109_ACTUALIZAR_DE_CERCA_25-12.md; coordinación: solo desde Ajustes y solo entre teléfonos con Nexbeat. Sin código. Empezar por la parte 1 (decisión estricta y vectores, Kotlin puro)
+- NOVEDADES: al publicar, numerar en el historial «APK de f167-arreglo» y «APK de d18-captura»
+- F-32 parte 2, cuando llegue el resumen diario del dueño
 - «Cerrar» y no ✕ en las pantallas (dueño 03-12, nexo_theme.css; coordinación de acuerdo)
 - NO tocar sin orden: D-7, F-104, F-96, F-92 B12, Worker de F-161, F-159, F-10, D-16, D-20, F-39, F-106, el vigilante de paros
 - MÁQUINA: /root/.gradle/gradle.properties con kotlin.daemon.jvmargs=-Xmx2500m; git fetch --unshallow; npm ci en la raíz y tests/sim de UN worktree y enlaces en los demás (zona.js crea tests/sim/.deps); zona.js: una a la vez, en segundo plano
