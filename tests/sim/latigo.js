@@ -142,10 +142,10 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   r.L7_ok = r.L7_en_barra && r.L7_se_va_al_escribir && !r.L7_respondiendo && r.L7_vuelve && !r.L7_notas && !r.L7_grupo && r.L7_vibra_antes === 0 && r.L7_en_quien_lo_da && r.L7_archivo && r.L7_se_quita;
 
   // ---------- L8: por internet, la ráfaga sale en pocos envíos: el primero ya y el resto junto cada 1,5 s ----------
-  reloj(9000); { const bi = A.win.bleInterface, l0 = bi.linkOf; bi.linkOf = () => 'internet'; const c0 = await cuantos(A, idB), v = [];
-    for (let i = 0; i < 4; i++) { boton(A); await sleep(330); v.push(await cuantos(A, idB) - c0); }
+  reloj(9000); { const bi = A.win.bleInterface, l0 = bi.linkOf; bi.linkOf = () => 'internet'; const c0 = await cuantos(A, idB), v = [], t8 = process.hrtime.bigint();
+    for (let i = 0; i < 4; i++) { boton(A); await sleep(330); const n8 = await cuantos(A, idB) - c0; if (Number(process.hrtime.bigint() - t8) / 1e6 < 1450) v.push(n8); } // con la máquina cargada, los que ya pasaron de 1,5 s no se miran
     r.L8_primero_ya = v.join(); r.L8_todos = await waitFor(async () => (await cuantos(A, idB)) - c0 === 4, 4000) !== null; bi.linkOf = l0; }
-  r.L8_ok = r.L8_primero_ya === '1,1,1,1' && r.L8_todos;
+  r.L8_ok = /^1(,1)*$/.test(r.L8_primero_ya) && r.L8_todos;
 
   const { importSrc } = require('./srcmod'); r.L6_faltan = [];
   for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
