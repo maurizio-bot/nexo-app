@@ -10,6 +10,7 @@ import { GW_CUENTA } from './gw_cuenta.js';
 var GW_VECINO_MS = 600000; // cada cuánto le digo a un contacto cómo va mi compañía (GwServe.VECINO_MS)
 var OFICIAL_MS = 6 * 3600000; // el nativo guarda el comprobante 30 días; aquí, este rato desde la última vez que lo dijo
 var GENTE_MAX = 300, SUBIDOS_MAX = 60;
+var MIRA_MS = 300000;
 var TROZO_MAX = 70000; // lo más que ocupa un trozo al subir (SRV_UP_MAX de gw_link.js)
 
 function _pide(op, extra) {
@@ -89,8 +90,12 @@ GwPresta.prototype = {
   // F-182: ¿le cabe un trozo más, con TODOS los topes? Es lo que se le dice (f:1 / f:0): sin los de por hora y día insistía sin parar
   quepa: function(gw, from, dev) { return this.pasa(gw, from, dev, TROZO_MAX) && gw._blobSpend(from, TROZO_MAX, dev, true); },
   dice: function(gw, s) { s.cabe = this.quepa(gw, s.from, s.dev); return s.cabe ? 1 : 0; },
-  // Con la sesión abierta, si cambió se le dice con otra oferta
-  avisa: function(gw, s) { if (!s.open || gw._canShare() !== 'ok') return; var antes = s.cabe; if (this.dice(gw, s) !== (antes ? 1 : 0)) gw._srvAsk(s.from, s.dev); },
+  // Lo mismo en una oferta: queda apuntado en su sesión, para que ni se repita ni se calle si cambia
+  ofrece: function(gw, from, dev) { var c = this.quepa(gw, from, dev); gw.sess.forEach(function(s) { if (s.from === from && gw._sameLink(s.dev, dev)) s.cabe = c; }); return c ? 1 : 0; },
+  // Con la sesión abierta, si cambió se le dice con otra oferta. Mientras no quepa se vuelve a leer la cuenta del nativo: la bolsa se vacía al cambiar el día
+  avisa: function(gw, s) { if (!s.open || gw._canShare() !== 'ok') return; if (this.quepa(gw, s.from, s.dev) !== !!s.cabe) { gw._srvAsk(s.from, s.dev); return; }
+    var now = Date.now(); if (!s.cabe && Math.abs(now - (s.miraAt || 0)) >= MIRA_MS) { s.miraAt = now; this._anota(s.from, 0, gw, s.dev); }
+  },
   _oyeCta: function(o) { if (o && o.cuenta) this._cta = { datos: o.cuenta.datos || 0, bolsa: o.cuenta.bolsa || 0 }; },
   gasta: function(gw, from, dev, n) {
     var self = this, oye = function(o) { self._oyeCta(o); };

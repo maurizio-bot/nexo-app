@@ -682,7 +682,7 @@ export class GwLink {
       return;
     }
     vs._opened = true; vs._openAt = Date.now(); clearTimeout(vs._openTimer);
-    if (p.f === 0 || p.f === 1) this.mb.dice(vs.br, p.f === 1, true); // 3323: lo que dice el puente al abrir manda sobre la oferta
+    this.mb.dice(vs.br, p.f === 0 || p.f === 1 ? p.f === 1 : vs.br.files, true); // 3323: lo que dice el puente al abrir manda sobre la oferta
     if (!vs.br.paso) noteHelp(vs.br.nx, 'me prestó su internet'); // 3323
     console.log('[GW] Conectado a internet por el puente ' + vs.br.nx + ' (relé ' + _host(vs.url) + ')');
     var fn = vs.onopen; if (typeof fn === 'function') { try { fn(); } catch (e) {} }
@@ -758,7 +758,7 @@ export class GwLink {
     var urls = ok ? this._realUrls() : [];
     // 29-11 (contrato G.3): lo que le ofrecí, para aceptárselo aunque ese relé ya no esté abierto cuando pida la sesión
     if (ok) { var m = this._offeredTo || (this._offeredTo = new Map()); m.delete(from); m.set(from, { urls: urls, at: Date.now() }); if (m.size > 50) m.delete(m.keys().next().value); }
-    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && this.pre.quepa(this, from, dev) ? 1 : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined }); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
+    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok ? this.pre.ofrece(this, from, dev) : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined }); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
     if (ok || (why === 'sin internet' && !corte)) this.pre.diceRed(this, from, dev, ok);
   }
   // 29-11 (contrato G.3; diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido»): la oferta es una foto

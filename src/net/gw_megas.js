@@ -6,6 +6,7 @@ function _plugin() { return (typeof window !== 'undefined' && window.Capacitor &
 
 var LLENO_MS = 3600000; // F-182: el tope de un puente que se libera antes es el de la hora (gw_topes.js)
 var REPASO_MS = 15000;
+var PREGUNTA_MS = 600000;
 var TROZO = 40 * 1024, SOBRE = 700; // lo que añade cada trozo al pasar: el sobre firmado del relé
 
 /** Lo que pesará al pasar por el puente un archivo de b64len caracteres */
@@ -47,15 +48,21 @@ GwMegas.prototype = {
   lleno: function(nx) { var x = this._llenos.get(nx), va = x ? Date.now() - x.at : -1; return va >= 0 && va < LLENO_MS && x.dia === new Date().toDateString(); },
   // Lo que dice el puente b de si le caben archivos: al ofrecerse, al abrir (abre) o cuando cambia
   dice: function(b, si, abre) {
-    var antes = b.files; b.files = si;
+    var antes = b.files; b.files = si; b.dijoAt = Date.now();
     if (!si || antes === false) this._llenos.delete(b.nx);
     if (si && (antes === false || (abre && this.net.gw.bridges.size > 1))) this.reintenta();
   },
-  repasa: function() { var self = this, n = this._llenos.size; Array.from(this._llenos.keys()).forEach(function(nx) { if (!self.lleno(nx)) self._llenos.delete(nx); }); if (this._llenos.size < n) this.reintenta(); },
+  repasa: function() { var self = this, n = this._llenos.size; Array.from(this._llenos.keys()).forEach(function(nx) { if (!self.lleno(nx)) self._llenos.delete(nx); }); if (this._llenos.size < n) this.reintenta();
+    // El aviso de que ya caben se manda una vez y se puede perder, y uno de antes no lo manda: de vez en cuando se le pregunta
+    var gw = this.net && this.net.gw, now = Date.now(); if (gw) gw.bridges.forEach(function(b) { if (b.files === false && Math.abs(now - (b.dijoAt || 0)) >= PREGUNTA_MS) { b.dijoAt = now; gw._tx(b.dev, { op: 'q' }); } });
+  },
   // Lo que esperaba, ya; con un mínimo entre una vez y otra: un puente que cambiara de idea sin parar me haría repasar toda la bandeja cada vez
+  // (y si después no pasa ningún trozo, cada vez más: hasta 2 min)
+  paso: function() { this._rN = 0; },
   reintenta: function() {
     var self = this; if (this._rT) return;
-    this._rT = setTimeout(function() { self._rT = null; self._rAt = Date.now(); if (self.net && self.net.gwOnly()) { try { self.net.ble._netOnline(); } catch (e) {} } }, Math.max(800, Math.min(REPASO_MS, (this._rAt || 0) + REPASO_MS - Date.now())));
+    var falta = (this._rAt || 0) + REPASO_MS * Math.pow(2, Math.min(3, this._rN || 0)) - Date.now();
+    this._rT = setTimeout(function() { self._rT = null; self._rAt = Date.now(); self._rN = (self._rN || 0) + 1; if (self.net && self.net.gwOnly()) { try { self.net.ble._netOnline(); } catch (e) {} } }, Math.max(800, Math.min(8 * REPASO_MS, falta)));
   },
   // Al arrancar no hay ninguno saliendo: lo apartado por la vez anterior vuelve
   arranca: function() { this.pide('archivoQuedan', { ids: [] }); }

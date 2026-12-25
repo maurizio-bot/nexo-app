@@ -286,7 +286,7 @@ class GwServe(
         val mine = if (ok) urls() else emptyList<String>()
         if (ok) synchronized(offered) { if (offered.size > 50) offered.clear(); offered[mac] = Pair(ArrayList(mine), now()) }
         val o = JSONObject().put("op", "a").put("u", JSONArray(mine)).put("wd", 0).put("w", if (ok && wifi()) 1 else 0)
-            .put("f", if (ok && archivosPara(mac, from)) 1 else 0) // f:0 = solo textos (F-178: a todos, mientras quepa)
+            .put("f", if (ok) diceSi(mac, from) else 0) // f:0 = solo textos (F-178: a todos, mientras quepa)
         if (ok) o.put("h", t / 60_000L) // F-150: mi hora, en minutos: quien no tiene internet no puede comprobar la suya
         link.log("Puente a internet sin la app: $from pregunta; " + (if (ok) "le ofrezco ${urls().size} relé(s)" else "no puedo (${canShare()})"))
         tx(mac, o)
@@ -422,9 +422,11 @@ class GwServe(
         if (canShare() == "ok" && esEl(mac, from)) ofrece(mac, from)
     }
     /** F-182: con la sesión abierta, si cambió lo que le cabe, se le dice con otra oferta. Igual en la app: gw_presta.js, avisa. */
-    private fun avisa(s: Sess) { if (!s.open || canShare() != "ok") return; val c = archivosPara(s.mac, s.from); if (c != s.cabe) { s.cabe = c; ofrece(s.mac, s.from) } }
+    private fun avisa(s: Sess) { if (!s.open || canShare() != "ok") return; val c = archivosPara(s.mac, s.from); if (c != s.cabe) ofrece(s.mac, s.from) }
+    /** Lo que se le dice en una oferta queda apuntado en su sesión: ni se repite ni se calla si cambia. */
+    @Synchronized private fun diceSi(mac: String, from: String): Int { val c = archivosPara(mac, from); sess.values.forEach { if (it.mac == mac && it.from == from) it.cabe = c }; return if (c) 1 else 0 }
     private fun ofrece(mac: String, from: String) {
-        tx(mac, JSONObject().put("op", "a").put("u", JSONArray(urls())).put("wd", 0).put("w", if (wifi()) 1 else 0).put("f", if (archivosPara(mac, from)) 1 else 0).put("h", now() / 60_000L))
+        tx(mac, JSONObject().put("op", "a").put("u", JSONArray(urls())).put("wd", 0).put("w", if (wifi()) 1 else 0).put("f", diceSi(mac, from)).put("h", now() / 60_000L))
     }
     private fun pideComprobante(c: Cuenta, s: Sess, mac: String, archivo: Boolean = false) { c.pide(s.from, archivo)?.let { tx(mac, JSONObject().put("op", "ct").put("d", it)) } }
     // El préstamo cuenta cuando el relé ACEPTA lo que subí por él, no por abrir la sesión

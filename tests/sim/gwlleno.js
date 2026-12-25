@@ -88,7 +88,10 @@ async function findMsg(p, from, b64, own) {
   const radio = new Radio();
   const fono = (n, mac) => { const x = new NativePhone(n, mac, base); x.recip = { regla: GwRecip, texto: new GwRecip('').texto(), dia: 20003, ops: [], cuenta: { regla: GwCuenta, texto: '', mes: 24000 } }; radio.add(x); x.load(); return x; };
   const nA = fono('A', 'AA:AA:AA:AA:AA:01'), nB1 = fono('B1', 'BB:BB:BB:BB:BB:02'), nB2 = fono('B2', 'BB:BB:BB:BB:BB:03'), nC = fono('C', 'CC:CC:CC:CC:CC:04');
-  const A = await boot('A', nA, true), B1 = await boot('B1', nB1), B2 = await boot('B2', nB2), C = await boot('C', nC);
+  const A = await boot('A', nA, true);
+  // 7: A ya ayudó a B1: sus textos no hacen que B1 vuelva a leer la cuenta
+  if (AVISO) nB1.files.set('nexo_gw_help.json', JSON.stringify({ v: 1, h: { [A.win.bleInterface.localNexoId.toLowerCase()]: Date.now() } }));
+  const B1 = await boot('B1', nB1), B2 = await boot('B2', nB2), C = await boot('C', nC);
   const gwDe = (p) => p.win.bleInterface.net.gw;
   const pon2 = (presta) => { nB2.roaming = !presta; gwDe(B2).ponRoaming(!presta); };
   pon2(false);
@@ -169,11 +172,12 @@ async function findMsg(p, from, b64, own) {
   const cuentas = g1.blobBytes.size, s1 = Array.from(g1.sess.values())[0];
   for (let i = 0; i < 30; i++) g1._srvAsk('nxfalso' + i, s1.dev);
   ok('P5_preguntar_no_crea_cuentas', g1.blobBytes.size === cuentas, [cuentas, g1.blobBytes.size]);
-  pasadas = 0; const b1 = netA.gw.bridges.get(idB1);
+  const mb = netA.gw.mb, b1 = netA.gw.bridges.get(idB1), limpia = () => { A.win.clearTimeout(mb._rT); mb._rT = null; };
+  limpia(); mb._rN = 0; mb._rAt = 0; pasadas = 0;
   for (let i = 0; i < 40; i++) { netA.gw._cliOffer(idB1, b1.dev, { u: [b1.url], f: i % 2 }); await sleep(50); }
-  await sleep(1500); r.pasadas = pasadas; ok('P5_cambiar_de_idea_no_da_rafagas', pasadas <= 4, pasadas);
+  await sleep(1500); r.pasadas = pasadas; ok('P5_cambiar_de_idea_no_da_rafagas', pasadas >= 1 && pasadas <= 4, pasadas);
   // 9: como si pasaran 16 s entre una vez y otra
-  pasadas = 0; const mb = netA.gw.mb; A.win.clearTimeout(mb._rT); mb._rT = null;
+  limpia(); pasadas = 0;
   for (let i = 0; i < 6; i++) { mb._rAt -= 16000; for (const f of [0, 1]) netA.gw._cliOffer(idB1, b1.dev, { u: [b1.url], f }); await sleep(1100); }
   r.pasadas9 = pasadas; ok('P9_cada_vez_espera_mas', pasadas <= 3, pasadas);
   sal();
