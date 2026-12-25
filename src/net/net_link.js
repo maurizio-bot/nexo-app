@@ -679,8 +679,7 @@ export class NetLink {
     // pida quien lo pida (acuse corto, vuelta de pendientes, red de seguridad…), salvo por una causa (net_cal.js). No por Tor directo.
     var calId = (!hello0 && typeof content === 'string' && !(this._preferTor(opts) || this._torPreferred(nx)) && this._ttlFor(content) === TTL_MSG) ? this._calId(content) : '';
     if (calId) {
-      if (this._calAvisoViejo(this._calKey(nx, calId), content, !!(opts && opts.calCausa)) && opts && opts.calCausa) return true; // T-REOF: el archivo ya tiene otro aviso
-      var per = this.calPermiso(nx, calId, Date.now());
+      var per = this.calPermiso(nx, calId, Date.now(), content, !!(opts && opts.calCausa));
       if (!per.ok) {
         this._calFreno(nx, calId, per);
         // CAMBIOS (3) a2cf74b: frenado por «en vuelo», quien pidió recibe el resultado de ESE sobre (si falla, su catch reintenta)

@@ -32,8 +32,10 @@ export const netCal = {
   },
   _calKey(nx, id) { return nx + '|' + id; },
   // ¿Puede salir AHORA otro sobre de este mensaje por los relés? { ok } o { ok: false, hace } (ya guardado donde él lee)
-  calPermiso(nx, id, now) {
+  // p = el paquete; repite = lo vuelve a mandar el calendario (T-REOF: si es el aviso anterior de un archivo, no sale)
+  calPermiso(nx, id, now, p, repite) {
     var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
+    if (p && this._calAvisoViejo(k, p, repite) && repite) return { ok: false, viejo: true, hace: 0 };
     if (!r) return { ok: true };
     if (r.estado === 'ENTREGADO' || r.estado === 'LEIDO') return { ok: false, entregado: true, hace: now - (r.entregadoAt || now) };
     // Grande 14 E3 (cond. 4 del validador, cbe84ae): UN solo paso a internet. Mientras un sobre de este mensaje está subiendo (en vuelo,
@@ -356,7 +358,7 @@ export const netCal = {
     var m = this._calSaid || (this._calSaid = new Map()), k = nx + '|' + id, now = Date.now();
     if (now - (m.get(k) || 0) < 60000) return;
     m.set(k, now); if (m.size > 200) m.delete(m.keys().next().value);
-    console.log('[RUTA] ' + id + ' para ' + nx + (per.entregado ? ': ya tiene ✓✓' : per.enVuelo ? ': ya sube un sobre (hace ' + Math.round(per.hace / 1000) + ' s)' : ': ya está guardado donde él lee (hace ' + Math.round(per.hace / 1000) + ' s)') + ': no se sube otro sobre'); // i18n-ok: registro
+    console.log('[RUTA] ' + id + ' para ' + nx + (per.viejo ? ': su archivo ya salió con otro aviso' : per.entregado ? ': ya tiene ✓✓' : per.enVuelo ? ': ya sube un sobre (hace ' + Math.round(per.hace / 1000) + ' s)' : ': ya está guardado donde él lee (hace ' + Math.round(per.hace / 1000) + ' s)') + ': no se sube otro sobre'); // i18n-ok: registro
   },
   // Para el diagnóstico: cuántos guardados sin ✓✓, el más viejo, cuántos sobres repetidos se frenaron y por qué causas salió alguno
   calLine() {
