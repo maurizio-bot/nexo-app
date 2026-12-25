@@ -2,6 +2,8 @@
 // F-94 + F-95 (dueño 23-12, recorrido en simulador): lo que ve quien acaba de instalar y espera a que lo acepten.
 //  L1  la solicitud enviada SE VE en la lista («Ana · esperando que acepte») y ya no dice «Eres de los primeros» como si no hubiera nada
 //  L2  Ana acepta con la pantalla de espera ya cerrada: la fila se quita, y al abrir su chat sale el saludo sugerido (una sola vez)
+//  C1  F-176: a los 3 días la solicitud caduca en los dos lados: quien la recibió ya no la ve y a quien la mandó la fila se lo dice; al tocarla sale
+//      otra vez y el otro la ve. A los 6 la fila se quita sola, y un «sí» tardío ya no vale
 //  B1  «atrás» en «Antes de hablar con Ana» (el nombre) vuelve a «Ana te está esperando»; B2 ahí la cierra; B3 en la guía vuelve a la lista
 //      (antes las tres sacaban de la app: __nexoHandleBack daba false)
 //  T1  ningún texto de invitar promete que con tocar el enlace «ya están conectados»: falta aceptar (18 idiomas: que hayan cambiado los tres)
@@ -106,6 +108,22 @@ const PROMESA = ["بمجرد أن ينقر الرابط، ستكونان متص�
     const s = fs.readFileSync(path.join(dirI, f), 'utf8'), g = (k) => (new RegExp('\\b' + k + ': "([^"]*)"').exec(s) || [])[1] || '';
     return PROMESA.some((x) => x && (g('pri_vacia_s') + g('guia_p5')).includes(x)) || !g('env_espera') || !g('env_nota');
   });
+  // C1: el rato no se espera: se apuntan las dos como mandadas hace días
+  const hace = (p, k, d) => { const a = JSON.parse(p.win.localStorage.getItem(k)); a.forEach((x) => { x.at = Date.now() - d * 86400000; if (x.sk) x.sk.ts = x.at; }); p.win.localStorage.setItem(k, JSON.stringify(a)); };
+  hace(L, 'nexo_req_out', 3); hace(A, 'nexo_req_in', 3); L.bi.renderContactsList();
+  r.C1_a_los_3_sigue = /esperando que acepte/i.test(lista()) && A.bi.pendingRequests().length === 1;
+  hace(L, 'nexo_req_out', 7); L.bi.renderContactsList();
+  r.C1_a_los_6_se_quita = await waitFor(() => !L.win.document.querySelector('.nx-enviada'), 5000) && L.bi._reqStore('nexo_req_out').length === 0;
+  hace(L, 'nexo_req_out', 6); L.bi.renderContactsList();
+  r.C1_a_los_6_sigue = await waitFor(() => !!L.win.document.querySelector('.nx-enviada'), 5000) && L.bi._reqStore('nexo_req_out').length === 1;
+  hace(L, 'nexo_req_out', 4); hace(A, 'nexo_req_in', 4); L.bi.renderContactsList();
+  r.C1_caduca = await waitFor(() => /Ana[\s\S]{0,20}Caducó sin respuesta/.test(lista()), 5000) && !/esperando que acepte/i.test(lista());
+  r.C1_el_otro_tampoco = A.bi.pendingRequests().length === 0;
+  A.win.NEXO_REQ_FLOOD = { min: 0 };
+  click(L, L.win.document.querySelector('.nx-enviada'));
+  r.C1_otra_vez = await waitFor(() => A.bi.pendingRequests().some((x) => x.id === idL), 20000);
+  r.C1_espera = await waitFor(() => /Ana[\s\S]{0,20}esperando que acepte/i.test(lista()), 5000);
+  if (!r.C1_otra_vez) throw new Error('la solicitud no salió otra vez: ' + JSON.stringify(r) + logs.filter((l) => /REQ|INVITE|error:/.test(l)).slice(-8).join(' || '));
   // L2
   await A.bi.acceptRequest(idL);
   r.conectados = await waitFor(() => L.bi.getBLEContacts().some((c) => String(c.nexoId || c.deviceUUID).toLowerCase() === idA), 40000);
@@ -119,7 +137,7 @@ const PROMESA = ["بمجرد أن ينقر الرابط، ستكونان متص�
   await L.bi.openChat(idA); await sleep(1200);
   r.L2_una_vez = !/Ya estoy en Nexbeat/.test(caja());
   const ok = r.sin_solicitud_primeros && r.guia_abierta && r.B3_atras && r.espera && r.nombre && r.B1_atras && r.B2_atras && r.solicitud && r.L1_fila && r.L1_sin_primeros &&
-    r.L1_invitar_sigue && r.T1 && !r.T1_idiomas.length && r.conectados && r.L2_fila_fuera && r.L2_saludo && r.L2_una_vez;
+    r.L1_invitar_sigue && r.T1 && !r.T1_idiomas.length && r.C1_a_los_3_sigue && r.C1_a_los_6_se_quita && r.C1_a_los_6_sigue && r.C1_caduca && r.C1_el_otro_tampoco && r.C1_otra_vez && r.C1_espera && r.conectados && r.L2_fila_fuera && r.L2_saludo && r.L2_una_vez;
   r.resultado = ok ? 'OK' : 'FALLO';
   fs.writeFileSync(path.join(__dirname, 'last_logs_esperaacepte.txt'), logs.join('\n'));
   console.log('ESPERAACEPTE ' + JSON.stringify(r));

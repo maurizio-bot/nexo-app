@@ -14,29 +14,39 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si un contacto subió estados, encima de tus chats ves «2 estados nuevos»: tócalo y la pantalla de Estados entra sola.
-- Al abrir un chat, «Ver opciones» te recuerda bajo el nombre dónde están. Se quita cuando lo tocas una vez.
-- El resumen técnico que puedes mandarnos ya no dice cuántos mensajes, fotos o chats tienes: solo si la app trabaja bien.
+- «2 estados nuevos» encima de tus chats: tócalo y entra la pantalla de Estados.
+- «Ver opciones» bajo el nombre del chat, hasta que lo toques una vez.
+- Con el teléfono apagado hasta 3 días, las solicitudes de contacto de esos días ya llegan al volver.
+- Una solicitud sin respuesta caduca a los 3 días: la mandas otra vez con un toque.
+- El resumen técnico ya no dice cuántos mensajes, fotos o chats tienes.
 </es-419>
 <it-IT>
-- Se un contatto ha pubblicato degli stati, sopra le chat vedi «2 nuovi stati»: toccalo e la schermata Stati entra da sola.
-- Aprendo una chat, «Vedi opzioni» sotto il nome ti ricorda dove sono. Sparisce dopo averlo toccato una volta.
-- Il riepilogo tecnico che puoi inviarci non dice più quanti messaggi, foto o chat hai: solo se l’app lavora bene.
+- «2 nuovi stati» sopra le chat: tocca e si apre la schermata Stati.
+- «Vedi opzioni» sotto il nome della chat, finché non lo tocchi una volta.
+- Con il telefono spento fino a 3 giorni, le richieste di contatto di quei giorni arrivano al ritorno.
+- Una richiesta senza risposta scade dopo 3 giorni: la rimandi con un tocco.
+- Il riepilogo tecnico non dice più quanti messaggi, foto o chat hai.
 </it-IT>
 <en-US>
-- If a contact posted statuses, “2 new statuses” shows above your chats: tap it and the Status screen slides in.
-- When you open a chat, “View options” under the name reminds you where they are. It goes away after you tap it once.
-- The technical summary you can send us no longer says how many messages, photos or chats you have: only whether the app works well.
+- “2 new statuses” above your chats: tap it and the Status screen slides in.
+- “View options” under the chat name, until you tap it once.
+- If your phone was off for up to 3 days, contact requests from those days now arrive when you’re back.
+- An unanswered request expires after 3 days: send it again with one tap.
+- The technical summary no longer says how many messages, photos or chats you have.
 </en-US>
 <pt-BR>
-- Se um contato publicou status, acima das conversas aparece “2 status novos”: toque e a tela de Status entra sozinha.
-- Ao abrir uma conversa, “Ver opções” abaixo do nome lembra onde elas estão. Some depois que você toca uma vez.
-- O resumo técnico que você pode nos enviar não diz mais quantas mensagens, fotos ou conversas você tem: só se o app funciona bem.
+- “2 status novos” acima das conversas: toque e entra a tela de Status.
+- “Ver opções” abaixo do nome da conversa, até você tocar uma vez.
+- Com o celular desligado por até 3 dias, as solicitações de contato desses dias chegam quando você volta.
+- Uma solicitação sem resposta expira em 3 dias: envie de novo com um toque.
+- O resumo técnico não diz mais quantas mensagens, fotos ou conversas você tem.
 </pt-BR>
 <fr-FR>
-- Si un contact a publié des statuts, « 2 nouveaux statuts » s’affiche au-dessus des discussions : touchez et l’écran Statuts arrive.
-- À l’ouverture d’une discussion, « Voir les options » sous le nom rappelle où elles sont. Cela disparaît après un premier appui.
-- Le résumé technique que vous pouvez nous envoyer ne dit plus combien de messages, photos ou discussions vous avez : seulement si l’appli marche bien.
+- « 2 nouveaux statuts » au-dessus des discussions : touchez et l’écran Statuts arrive.
+- « Voir les options » sous le nom, jusqu’au premier appui.
+- Téléphone éteint jusqu’à 3 jours : les demandes de contact de ces jours arrivent au retour.
+- Une demande sans réponse expire après 3 jours : renvoyez-la d’un geste.
+- Le résumé technique ne dit plus combien de messages, photos ou discussions vous avez.
 </fr-FR>
 <!-- /APK -->
 

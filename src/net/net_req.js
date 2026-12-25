@@ -1,9 +1,10 @@
 // Métodos de NetLink: el BUZÓN DE SOLICITUDES (alta por ID, ronda 2779; sellado y firmas, seguridad 07-12 y 3247). Salen de net_link.js
 // (dueño 15-11: archivos de tamaño manejable) y se unen a la clase como sus métodos normales (_mixNetLink).
-import { _nid, _cat, _utf8, _day, _reqTagPub, _unb64, _reqAesKey, _rnd, _b64, _event, KIND, TTL_MSG } from './net_link_shared.js';
+import { _nid, _cat, _utf8, _day, _reqScalar, _reqTagPub, _unb64, _reqAesKey, _rnd, _b64, _event, KIND, TTL_MSG } from './net_link_shared.js';
 import { e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { aSuBuzon } from './gw_paso.js'; // F-124
+import { SOLICITUD_DIAS } from '../core/solicitud_dias.js';
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
 // D1 (diag. 3479/3483 «Sin clave pública» con NET bueno; diseño docs/diseños_grandes/D1_kx_net.md r2): la clave pública por el buzón de
 // solicitudes. 'kq' = te doy la mía y pido la tuya; 'kx' = la respuesta. Firmada y ligada al destino (kx|from|to|pk|ts|nonce), ±10 min,
@@ -63,7 +64,51 @@ function _sgNote(sg, ts, now) {
 }
 export function _sgReset() { _sgMem = null; try { localStorage.removeItem(SG_KEY); } catch (e) {} }
 
+// F-176 (dueño 25-12): LO DE LOS 3 DÍAS ANTERIORES, UNA VEZ AL DÍA POR RELÉ. Una solicitud, un «sí» o un aviso de Fénix se manda UNA vez, en la
+// etiqueta de ese día, y la app solo escuchaba las de hoy y ayer: con el teléfono apagado más tiempo se perdía, aunque el relé la guarda 7 días.
+// Las de antes de ayer se piden al volver, enteras, y quedan hechas cuando el relé termina de contestar (y, si pide identificarse, con ellas
+// aceptadas). Hasta el día siguiente no se le firman ni se le piden otra vez: identificarse de más hacía que el relé frenara (F-85, F-170).
+var DIA_MS = 86400000, VIEJAS_KEY = 'nexo_req_dias';
+
 export const netReq = {
+  // Mi buzón de los días de antes de ayer (hoy y ayer van siempre: reqTags). me = '' con la app oculta: no se escuchan
+  _viejasPon(me, tagSk) {
+    var k = me + '|' + _day(0);
+    if (me && this._viejasK !== k) {
+      this._viejasK = k; this._viejasM = new Map();
+      for (var o = 2; o <= SOLICITUD_DIAS; o++) this._viejasM.set(_reqTagPub(me, _day(-o)), _reqScalar(me, _day(-o)));
+    }
+    this.reqViejas = me ? this._viejasM : new Map();
+    this.reqViejas.forEach(function(sk, pub) { tagSk.set(pub, sk); });
+  },
+  _viejasMapa() {
+    if (!this._viejasAt) { this._viejasAt = {}; try { var o = JSON.parse(localStorage.getItem(VIEJAS_KEY) || '{}'), y = this; Object.keys(o).forEach(function(u) { if (Date.now() - o[u] < DIA_MS) y._viejasAt[u] = o[u]; }); } catch (e) {} }
+    return this._viejasAt;
+  },
+  // ¿Le tocan a este relé? Las que ya se le pidieron en esta conexión se siguen oyendo mientras dure. Por el internet de un desconocido, nunca (F-124)
+  _viejasTocan(r) {
+    if (!r || r.paso || !this.reqViejas || !this.reqViejas.size) return false;
+    if (r.ws && r.vjWs === r.ws) return true;
+    var at = this._viejasMapa()[r.realUrl || r.url] || 0, now = Date.now();
+    return !at || at > now || now - at >= DIA_MS;
+  },
+  // Su filtro, desde el primero de esos días: la marca del relé pudo subir con otras cosas. null = ya contestó, o no van en esta petición
+  _viejasFiltro(r, ps) {
+    var v = this.reqViejas, l = v && v.size && r.vjOk !== r.ws ? ps.filter(function(t) { return v.has(t); }) : [];
+    if (!l.length) return null;
+    r.vjWs = r.ws; r.vjSub = r.sub;
+    return { kinds: [KIND], '#p': l, since: (Math.floor(Date.now() / DIA_MS) - SOLICITUD_DIAS) * 86400 - 3600 };
+  },
+  // El relé terminó de contestar esa petición
+  _viejasEose(r) {
+    if (!r.vjSub || r.vjSub !== r.sub || !this.reqViejas || !this.reqViejas.size) return;
+    var ok = r.gw ? r.authOk : r.subOk;
+    if (r.authWs === r.ws && r.authCh && !this._unaId(r) && Array.from(this.reqViejas.keys()).some(function(t) { return !(ok && ok.has(t)); })) return;
+    r.vjOk = r.ws; r.vjSub = null;
+    this._viejasMapa()[r.realUrl || r.url] = Date.now();
+    try { localStorage.setItem(VIEJAS_KEY, JSON.stringify(this._viejasAt)); } catch (e) {}
+  },
+
   // S8 (seguridad): vuelve a comprobar una solicitud guardada en la bandeja antes de agregarla (firma sobre lo que llegó + ID que sale de la
   // clave). e = { id, pk, t, ts, ic, is, sg }
   async reqSigCheck(e) {
@@ -76,7 +121,7 @@ export const netReq = {
     if (this.reqTags.has(x)) return true;
     var me = this.me(), d = _day(0);
     if (!me) return false;
-    if (!this._reqMine || this._reqMine.me !== me || this._reqMine.day !== d) this._reqMine = { me: me, day: d, pubs: [_reqTagPub(me, _day(0)), _reqTagPub(me, _day(-1))] };
+    if (!this._reqMine || this._reqMine.me !== me || this._reqMine.day !== d) this._reqMine = { me: me, day: d, pubs: [] }; for (var o = 0; !this._reqMine.pubs[SOLICITUD_DIAS]; o++) this._reqMine.pubs.push(_reqTagPub(me, _day(-o)));
     return this._reqMine.pubs.indexOf(x) >= 0;
   },
 

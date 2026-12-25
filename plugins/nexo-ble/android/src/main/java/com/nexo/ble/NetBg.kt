@@ -257,7 +257,7 @@ class NetBg(
     private var gtags: Map<String, NetBgGrp.Tag> = emptyMap() // 07-12: pub de las etiquetas de los sobres de mis grupos → grupo y quién (NetBgGrp)
     private var tagKeys = ArrayList<ByteArray>()
     private var tagSkByPub: Map<String, ByteArray> = emptyMap() // SEG-3 (07-12): la clave de cada etiqueta (AUTH solo con las de ese relé)
-    private var tagDay = ""; private var tagsAyer: Set<String> = emptySet() // F-152
+    private var tagDay = ""; private var tagsAyer: Set<String> = emptySet(); private var reqViejas: Set<String> = emptySet() // F-152, F-176
     @Volatile var running = false; private set
     private var thread: Thread? = null
     // 3204: vuelta del bucle en marcha (un bucle viejo, aún atascado conectando tras stop/start, se retira solo: nunca dos decidiendo)
@@ -575,6 +575,7 @@ class NetBg(
         // 3190: y mi buzón de solicitudes (hoy y ayer), en la misma suscripción y en las claves de identificación (NIP-42), como la app
         val rt = HashSet<String>()
         if (me.isNotEmpty()) for (o in intArrayOf(0, -1)) { val sk = reqKey(me, day(o)); val pub = Secp256k1.hex(Secp256k1.xOnly(sk)); rt.add(pub); keys.add(sk); byPub[pub] = sk }
+        reqViejas = NetBgViejas.etiquetas(me).also { v -> keys.addAll(v.values); byPub.putAll(v) }.keys
         tags = t; reqTags = rt; tagKeys = keys; tagSkByPub = byPub; tagDay = d0; tagsAyer = ayer; relays.values.forEach { it.oye(); it.olvidaEtiquetas(t.keys) }
         return true
     }
@@ -720,14 +721,14 @@ class NetBg(
         val u = repU; val open = relays.values.filter { it.cuenta() }.map { it.url }.toSet()
         val leo = myReads().filter { it in open }
         val par = { pub: String -> RelayPolicy.escuchaEn(pub, u, leo, repHist, url) }; val rfs = contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet(); val ahora = System.currentTimeMillis(); val r = relays[url]
-        tags.entries.filter { (pub, c) -> (!c.rf || par(pub)) && !(pub in tagsAyer && r?.sobra(pub, ahora) == true) }.map { it.key } + reqTags + NetBgGrp.escuchar(gtags, rfs, par) // (e) 08-12: grupos también
+        tags.entries.filter { (pub, c) -> (!c.rf || par(pub)) && !(pub in tagsAyer && r?.sobra(pub, ahora) == true) }.map { it.key } + reqTags + (if (r?.tocanViejas(ahora) == true) reqViejas else emptySet()) + NetBgGrp.escuchar(gtags, rfs, par) // (e) 08-12: grupos también
     }
     @Volatile private var leoKey = ""; private fun urgeDecirlo(dicho: List<String>, leo: List<String>): Boolean = RelayPolicy.urgeDecirlo(dicho, leo, synchronized(lock) { val u = repU; tags.entries.filter { !NetBgGrp.solo(it.value) }.distinctBy { it.value.nx }.map { (pub, c) -> if (c.rf) RelayPolicy.reparto(pub, u) else emptyList() } + contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet().let { rf -> gtags.entries.filter { it.value.from.lowercase() in rf }.distinctBy { it.value.gid + it.value.from }.map { RelayPolicy.reparto(it.key, u) } } }) // F-143: el par donde me publica cada contacto (vacío si no reparte), con la etiqueta de hoy (la primera de cada uno)
     private fun subscribe(r: NetBgRele) {
         val pubs = pubsFor(r.url).filter { r.sePide(it) } // F-85: identificándose poco a poco, solo las aceptadas
         if (pubs.isEmpty()) return
         // F-25: desde la marca de ESTE relé (lo pendiente se da por recibido con su EOSE); F-152: lo de ayer, en su filtro (NetBgRele.pide)
-        if (r.ws?.send(r.pide(SUB, KIND, pubs, subSince(since, r.gapSince, System.currentTimeMillis()), synchronized(lock) { tagsAyer })) == true && r.gapSince >= 0) r.gapAsked = true
+        if (r.ws?.send(r.pide(SUB, KIND, pubs, subSince(since, r.gapSince, System.currentTimeMillis()), synchronized(lock) { tagsAyer }, synchronized(lock) { reqViejas })) == true && r.gapSince >= 0) r.gapAsked = true
     }
 
     private fun onRelayText(r: NetBgRele, text: String, vieja: Boolean = false) {
@@ -788,7 +789,7 @@ class NetBg(
                 val p = t.optString(1)
                 c = synchronized(lock) { tags[p] }
                 if (c != null) break
-                if (synchronized(lock) { reqTags.contains(p) }) toReq = true
+                if (synchronized(lock) { reqTags.contains(p) || p in reqViejas }) toReq = true
                 if (grp == null) { grp = synchronized(lock) { gtags[p] }; if (grp != null) gp = p }
             }
         }
