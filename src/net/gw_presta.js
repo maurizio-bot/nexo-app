@@ -122,7 +122,7 @@ GwPresta.prototype = {
   // (GwTopes.kt). PORQUÉ: cada lado llevaba la suya en memoria, y al cerrar o abrir la app se podía prestar otra vez el día entero. Aquí se
   // decide con lo que se sabe, al momento, y lo que diga el nativo lo pone al día (n = 0: solo preguntar)
   tope: function(gw, from, dev, n) {
-    var lk = gw._linkKey(dev);
+    var lk = gw._topeKey(dev);
     _pide('tope', { id: from, enlace: lk, bytes: n }).then(function(o) {
       if (!o || !o.tope) return;
       var hoy = o.tope.dia === Math.floor(Date.now() / 86400000); // una respuesta de antes de la medianoche no es gasto de hoy

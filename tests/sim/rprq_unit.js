@@ -89,6 +89,13 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
   chk(contesta(B, MB, [tag('q8', B)]) === 0, 'circular: a quien es mi único camino hacia D no le contesto que llego');
   chk(contesta(C, MC, [tag('q8', B), tag('q8', C)]) === 0, 'circular: tampoco si la búsqueda ya pasó por él');
   chk(contesta(C, MC, [tag('q8', C)]) === 1, 'a otro que pregunta sí le contesto por ese camino');
+  // 9) F-186 (5): mi camino hacia D pasa a ser el propio B, a quien yo le decía «llego»: se le retira enseguida, sin esperar al anuncio de cada 30 s
+  { const sale = [], x = M.createRelay(Object.assign({}, ble, { _getDeviceState: (d) => st.get(d), _sendMessageNative: (d, s) => { sale.push([d, JSON.parse(s)]); return Promise.resolve(); } }));
+    x.me = () => ME; x.canRelay = () => true; x._computeNeighbors = () => new Map([[B, MB], [C, MC]]); x.neighbors = x._computeNeighbors(); x._sinRoaming = (r) => r; x._onReachChanged = () => {}; x.capable.add(B); x.capable.add(C);
+    const aB = () => sale.filter((y) => y[0] === MB && y[1].type === 'rt').pop(); let plazo = null; x._scheduleAdvertise = (ms) => { plazo = ms; };
+    x.routes.set(D, { via: C, hops: 3, ts: Date.now() }); x._advertise(); chk(aB() && aB()[1].r[D] === 3, 'retirada: antes se lo decía a B');
+    x._handleRouteAd({ type: 'rt', from: B, r: { [D]: 1 } }, MB); chk((x.routes.get(D) || {}).via === B && plazo !== null && plazo <= 1000, 'retirada: al cambiar el camino se vuelve a anunciar en 1 s');
+    x._advertise(); chk(aB()[1].r[D] === undefined, 'retirada: a B ya no se le dice'); }
   console.log('RPRQ ' + JSON.stringify({ prueba: 'rprq_unit', resultado: fallos.length ? 'FALLO' : 'OK', fallos }));
   process.exit(fallos.length ? 1 : 0);
 })().catch((e) => { console.log('RPRQ ' + JSON.stringify({ prueba: 'rprq_unit', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 500) })); process.exit(1); });
