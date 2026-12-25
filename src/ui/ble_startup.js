@@ -465,6 +465,16 @@ export const bleStartup = {
 
   // Por dónde va ahora un contacto (para la interfaz y el diagnóstico)
 
+  // textorehace.js (rojo de rev/a6ef06e, eliminargrupo H2): un enlace listo que no probó de quién es no tiene dueño en el mapa, así que
+  // _processPendingMessages no ve lo escrito mientras se rehacía: quedaba «en vuelo» sin salir hasta el reintento de los 30 s. Vuelve a pasar por
+  // sendChatMessage, con las MISMAS reglas que un texto escrito ahora (sellado para el contacto, bloqueos, camino); no se apunta ningún dueño.
+  _colaSinDueno(nd, nx) {
+    var self = this, k = 'nx:' + nx, q = self._pendingMessageQueue.get(k);
+    if (!q || !q.length || self._macToNexoId.get(nd) || self._callUsesBle()) return;
+    self._pendingMessageQueue.delete(k);
+    q.forEach(function(it) { self.sendChatMessage(nx, it.content, it.messageId, it.seq).then(it.resolve || function() {}, it.reject || function() {}); });
+  },
+
   _notifyPeerReady(deviceId, nexoId) {
     if (!deviceId || !nexoId) return;
     this._lostPeers.delete(_normId(nexoId));
@@ -489,6 +499,7 @@ export const bleStartup = {
     try { if (typeof this._dormidoVida === 'function') this._dormidoVida(_normId(nexoId), 'peer_ready'); } catch (e) {} // Z dormido d5: su app saludó
     this._resendRelayedDirect(nexoId, deviceId);
     this._processPendingMessages(deviceId);
+    this._colaSinDueno(ndPeer, _normId(nexoId));
     var key = _normMac(deviceId) + ':' + _normId(nexoId);
     if (this._notifiedPeers.has(key)) { console.log('[BLEInterface] Peer ready dup ignorado:', nexoId); return; }
     this._notifiedPeers.add(key);
