@@ -57,7 +57,7 @@ const roto = (s) => /\ufffd/.test(s) || !String(s).isWellFormed();
   }
   // K6
   const lee = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((x) => x.isDirectory() ? lee(path.join(d, x.name)) : /\.js$/.test(x.name) ? [path.join(d, x.name)] : []);
-  const crudo = [], RE = /(caption|\bcp|preview|\.cap|_plainText\([^)]*\)|capIn\.value \|\| ''\)\.trim\(\)|capEl\.value \|\| ''\)\.trim\(\)|\brp\.[as] \|\| ''\)|act\.t\.trim\(\)|\bo\.t)\)?(?: \|\| ''\))?\.(?:slice|substring)\(0, ?(?:\d{2,}|MAX_LEN)\)/;
+  const crudo = [], RE = /(\bplain|\bm\.name|caption|\bcp|preview|\.cap|_plainText\([^)]*\)|capIn\.value \|\| ''\)\.trim\(\)|capEl\.value \|\| ''\)\.trim\(\)|\brp\.[as] \|\| ''\)|act\.t\.trim\(\)|\bo\.t)\)?(?: \|\| ''\))?\.(?:slice|substring)\(0, ?(?:\d{2,}|MAX_LEN)\)/;
   for (const f of lee(SRC)) fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (RE.test(l)) crudo.push(path.relative(SRC, f) + ':' + (i + 1)); if (/function _cut\(/.test(l)) crudo.push('copia ' + path.relative(SRC, f)); });
   ok('K6_sin_cortes_crudos', !crudo.length, crudo);
   r.resultado = mal.length ? 'FALLO' : 'OK'; r.mal = mal; out(r, mal.length ? 1 : 0);
