@@ -485,7 +485,7 @@ export const netPublish = {
   // sale UN mensaje de prueba por relé, si no hay otro relé libre: si lo acepta, los textos siguen y lo pesado espera; si no, pausa entera, sin alargarla.
   // r.sonda = { hasta: la pausa a la que pertenece, id: el mensaje de prueba, ok: lo aceptó }. Si la pausa cambia, no vale.
   _sondaVale(r, ok) { var s = r && r.sonda; return !!(s && s.hasta === r.coolUntil && (ok ? s.ok : !s.id)); },
-  _sondaPasa(r, ev, prio, now) { return !!(r && r.open && r.ws && !r.gw && ev.kind === KIND && prio === 'alta' && !this._isBulkEv(ev) && r.coolUntil > now && this._sondaVale(r)); },
+  _sondaPasa(r, ev, prio, now) { return !!(r && r.open && r.ws && !r.gw && ev.kind === KIND && prio === 'alta' && !this._isBulkEv(ev) && r.coolUntil > now && this._sondaVale(r) && this._sondaToca(r, now)); },
   _sondaOk(r, id) { var s = r && r.sonda; if (s && s.id === id && s.hasta === r.coolUntil && !s.ok) { s.ok = true; this._limCuenta('prueba_si'); console.log('[NET] ' + _relayHost(r.url || '') + ' sí acepta mensajes: en pausa solo lo pesado'); } }, // i18n-ok: registro
   // F-76 (dueño 22-12: videollamada sin conexión directa; con los relés en pausa por la voz, la oferta y los candidatos se perdían): ¿puede
   // salir esta señal de llamada por un relé en pausa? Por límite de ritmo o «no confirma», sí (pocas por minuto); castigado o por política, no.
@@ -566,9 +566,11 @@ export const netPublish = {
     }
     if (id && r._senIds && r._senIds.has(id) && tipoLimite(msg) === 'rate' && this.relayCooling(r, now)) return; // F-76: el «no» a una señal que salió en plena pausa no la alarga
     var pes = !!(id && r.bulkIds && r.bulkIds.has(id)), ritmo = tipoLimite(msg) === 'rate';
-    if (!pes && r.sonda && r.sonda.hasta === r.coolUntil && r.coolUntil > now) { // F-162: tampoco acepta mensajes: la pausa vuelve a ser para todo
+    var otro = !!(r.sonda && r.sonda.lig && ritmo && !r.sonda.ok && r.sonda.id !== id); // el «no» a un texto que ya iba en camino, no a la prueba: ráfaga
+    if (!pes && !otro && r.sonda && r.sonda.hasta === r.coolUntil && r.coolUntil > now) { // F-162: tampoco acepta mensajes: la pausa vuelve a ser para todo
       if (ritmo && r.sonda.id) this._limCuenta('prueba_no');
-      r.sonda = null;
+      if (ritmo && r.sonda.lig) { this._sondaNo(r, url); return; } // net_sonda.js
+      r.sonda = ritmo ? this._sondaLig(r, msg, now) : null;
       if (ritmo) { console.log('[NET] ' + _relayHost(url) + ' tampoco acepta mensajes: en pausa para todo ' + Math.round((r.coolUntil - now) / 1000) + ' s más'); return; } // i18n-ok: registro
     }
     var st = anotarLimite(r.limitKind ? { kind: r.limitKind, n: r.limitN, at: r.limitAt, hasta: r.coolUntil } : null, msg, now);
@@ -577,7 +579,7 @@ export const netPublish = {
     r.limitN = st.n; r.limitKind = st.kind; r.limitAt = st.at; r.limitMsg = txt; this._limitAt = now;
     if (topeDeRitmo(msg)) this._relayLearnCap(url, r, now); // 02-12: que no vuelva a pasar (tope por relé; solo el «no» de ritmo por minuto)
     var pide = ritmo ? esperaPedida(msg) : 0; // F-162: si el relé dice cuánto esperar, se espera eso, y sin prueba
-    r.coolUntil = Math.max(st.hasta, now + pide); r.sonda = pes && ritmo && !pide ? { hasta: r.coolUntil, id: '', ok: false } : null;
+    r.coolUntil = Math.max(st.hasta, now + pide); r.sonda = !ritmo || pide ? null : pes ? { hasta: r.coolUntil, id: '', ok: false } : this._sondaLig(r, msg, now);
     var ms = r.coolUntil - now;
     console.log('[NET] Relé ' + _relayHost(url) + ' limita («' + String(msg || '').substring(0, 90) + '», a ' + (pes ? 'lo pesado' : 'lo ligero') + '): en pausa ' + Math.round(ms / 1000) + ' s para publicar (' + r.limitN + '.ª vez); lo de ahora va a los demás'); // i18n-ok: registro
     try { if (typeof this._spareCheck === 'function') this._spareCheck(); } catch (e) {}
@@ -825,7 +827,7 @@ export const netPublish = {
         self.relays.forEach(function(r, u) { if (!r.fetchOnly && !(noPaso && r.paso) && !(noGw && r.gw)) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: self.relayCooling(r, now0, bulk0) ? r.coolUntil || 0 : 0, soloLeer: !!r.lo, puente: !!r.gw, hastaPesado: (r.bulkLim && r.bulkLim.hasta) || 0 }); });
         var d = destinos(vista, lee, now0, bulk0);
         if (senal) { var enP = d.pausados.filter(function(u) { return self._senalPasa(self.relays.get(u), now0); }); if (!d.publicar.length && enP.length) { d.publicar = enP; enP = []; } pausadosS = enP.map(function(u) { return self.relays.get(u); }); } // F-76
-        if (!d.publicar.length) d.publicar = d.pausados.filter(function(u) { return self._sondaPasa(self.relays.get(u), ev, prio, now0); }); // F-162
+        if (!d.publicar.length) d.publicar = self._sondaElige(d.pausados.map(function(u) { return self.relays.get(u); }).filter(function(r) { return self._sondaPasa(r, ev, prio, now0); })).map(function(r) { return r.url; }); // F-162
         self._ordenReles(d.publicar).forEach(function(u) { open.push(self.relays.get(u)); }); // fase 1 B.5.3: los mejor puntuados primero
         var open0 = open.length; open = self._dropFull(open, now0, prio); // 02-12: ni a los llenos este minuto (tope por relé)
         if (open0 && !open.length) { reject(Object.assign(new Error('Rechazado por los relés: en espera (los relés que lee ' + nx + ' están llenos este minuto)'), { code: 'NET_REJECTED' })); return; } // i18n-ok: error interno
@@ -835,7 +837,7 @@ export const netPublish = {
           // de los suyos (están en mi lista conocida): se intenta abrir hasta 2, como mucho una vez por minuto cada uno; el reintento
           // del mensaje ya lo encuentra abierto.
           if (d.motivo === 'ninguno_suyo') self._openTheirs(nx, lee);
-          if (d.motivo === 'en_pausa' && ev.kind === KIND && prio === 'alta' && !bulk0) self._limCuenta('frena');
+          if (d.motivo === 'en_pausa' && ev.kind === KIND && prio === 'alta' && !bulk0) { self._limCuenta('frena'); self._frenaPon(nx); }
           if (d.motivo === 'en_pausa') { reject(self._allCoolingErr(d.pausados.map(function(u) { return self.relays.get(u); }), bulk0)); return; }
           reject(Object.assign(new Error('Rechazado por los relés: en espera (ninguno de los relés que lee ' + nx + ' está abierto ahora)'), { code: 'NET_REJECTED' })); // i18n-ok: error interno
           return;
@@ -847,7 +849,7 @@ export const netPublish = {
       } else {
         self.relays.forEach(function(r, u) { if (r.open && !r.lo && !(noPaso && r.paso) && !(noGw && r.gw) && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
         if (senal) { pausadosS = cooling.filter(function(r) { return self._senalPasa(r, now0); }); if (!open.length) open = pausadosS; else reserva = pausadosS; } // F-76
-        if (!open.length) open = cooling.filter(function(r) { return self._sondaPasa(r, ev, prio, now0); }); // F-162
+        if (!open.length) open = self._sondaElige(cooling.filter(function(r) { return self._sondaPasa(r, ev, prio, now0); })); // F-162
         var open1 = open.length; open = self._dropFull(open, now0, prio); // 02-12: ni a los llenos este minuto (tope por relé)
         if (open1 && !open.length) { reject(Object.assign(new Error('Rechazado por los relés: en espera (todos llenos este minuto)'), { code: 'NET_REJECTED' })); return; } // i18n-ok: error interno
         // F14 (CONF f1): lo PESADO (trozos de archivo) sin anuncio de «dónde lee» y sin `only` no inunda a todos los relés: los 2 mejores (rotando) y el resto de
@@ -855,7 +857,7 @@ export const netPublish = {
         if (bulk0 && !only && open.length > COPIAS.N) { var ordenB = self._copiasOrden(open, now0, prio); open = ordenB.slice(0, COPIAS.N); reserva = ordenB.slice(COPIAS.N); capB = true; }
       }
       // 3348: todos los abiertos en pausa → pendiente ya, sin mandarles nada (cada sobre más sería otra infracción)
-      if (!open.length && cooling.length && ev.kind === KIND && prio === 'alta' && !bulk0) self._limCuenta('frena');
+      if (!open.length && cooling.length && ev.kind === KIND && prio === 'alta' && !bulk0) { self._limCuenta('frena'); self._frenaPon(nx); }
       if (!open.length && cooling.length) { reject(self._allCoolingErr(cooling, bulk0)); return; }
       if (!open.length) { reject(Object.assign(new Error('Sin relés'), { code: 'NET_DOWN' })); return; }
       // 06-12 (condición 8): con su anuncio, `need` copias aceptadas (2; o las que haya si lee menos). El ✓ sale con la PRIMERA (de uno que lee);
@@ -873,7 +875,7 @@ export const netPublish = {
         if (fin) return; fin = true; clearTimeout(timer); clearTimeout(early); cleanup();
         if (done) return; done = true;
         if (!alguno) reject(Object.assign(new Error('Sin relés'), { code: 'NET_DOWN' }));
-        else reject(Object.assign(new Error('Rechazado por los relés: ' + why), { code: 'NET_REJECTED' }));
+        else { if (ev.kind === KIND && prio === 'alta' && !bulk0 && tipoLimite(why) === 'rate') self._frenaPon(nx); reject(Object.assign(new Error('Rechazado por los relés: ' + why), { code: 'NET_REJECTED' })); }
       };
       // ¿Hace falta otra copia? (las aceptadas + las que aún pueden dar OK a tiempo no llegan a `need`): la siguiente de la reserva que siga
       // abierta, sin pausa y con sitio este minuto; si no queda nada en camino ni reserva, se acabó
@@ -898,13 +900,13 @@ export const netPublish = {
             if (!done) {
               // fase 1b: qué relé lo guardó (el calendario lo apunta para pedirlo por id y saber si el otro sigue leyendo ahí)
               var ob = self._okBy || (self._okBy = new Map()); ob.set(ev.id, r.url || ''); if (ob.size > 300) ob.delete(ob.keys().next().value);
-              done = true; clearTimeout(early); resolve(true);
+              done = true; clearTimeout(early); resolve(true); if (self._frenados && self._frenados.size && ev.kind === KIND && prio === 'alta' && !bulk0) self._frenaSale(true);
             }
           } else why = msg || why;
           siguiente();
         });
         self._markBulk(r, ev);
-        if (self._sondaPasa(r, ev, prio, Date.now())) r.sonda.id = ev.id;
+        if (self._sondaPasa(r, ev, prio, Date.now())) self._sondaSale(r, ev.id, Date.now());
         if (!bulk0 && ev.kind !== 30078) { var mI = r._msgIds || (r._msgIds = new Set()); mI.add(ev.id); if (mI.size > 300) mI.delete(mI.values().next().value); }
         if (senal && (self.relayCooling(r) || self._relayFull(r, r.url, Date.now(), prio))) { (r._senT || (r._senT = [])).push(Date.now()); var sI = r._senIds || (r._senIds = new Set()); sI.add(ev.id); if (sI.size > 100) sI.delete(sI.values().next().value); }
         if (self._send(r, ['EVENT', ev])) {
