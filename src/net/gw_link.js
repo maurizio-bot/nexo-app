@@ -376,7 +376,7 @@ export class GwLink {
       case 'a': this._cliOffer(from, deviceId, p); break;
       case 'r': if (!z) this.pre.oyeRed(from, deviceId, p.d); break; // F-150: cómo va su compañía
       case 'ct': if (!z) this.pre.reto(this, from, deviceId, p.d); break; // F-150: comprobante de app oficial
-      case 'cp': if (!z) this.pre.comprueba(from, p.d); break;
+      case 'cp': if (!z) this.pre.comprueba(this, from, deviceId, p.d); break;
       case 'k': this._cliOpened(p); break;
       case 'e': this._cliFrame(p); break;
       case 'x': { var vs = this.socks.get(String(p.s)); if (vs) { console.log('[GW] El puente ' + from + ' cerró la sesión' + (p.r ? ': se le cayó el relé, la reabro ya' : '')); vs._end(); if (p.r) this._cliReopen(vs); } break; }

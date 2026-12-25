@@ -158,18 +158,20 @@ object GwPrueba {
             val (x, at) = m[de] ?: return false; if (!MessageDigest.isEqual(x, n)) return false
             m.remove(de); return ms - at in 0..RETO_MS
         }
+        @Synchronized fun hay(de: String, ms: Long): Boolean = m[de]?.let { ms - it.second in 0..RETO_MS } == true
         @Synchronized fun olvida() = m.clear()
     }
     val retos = Retos()
 
-    /** Quien pide: crear una llave cuesta. Una por hora a cada contacto y diez al día entre todos. */
-    class Freno {
+    /** Una vez cada tanto con cada contacto y tantas al día entre todos. */
+    class Freno(private val cadaMs: Long, private val alDia: Int) {
         private val veces = ArrayDeque<Pair<String, Long>>()
         @Synchronized fun deja(a: String, ms: Long): Boolean {
             while (veces.isNotEmpty() && ms - veces.first().second >= DIA_MS) veces.removeFirst()
-            if (veces.size >= 10 || veces.any { it.first == a && ms - it.second < 3_600_000L }) return false
+            if (veces.size >= alDia || veces.any { it.first == a && ms - it.second < cadaMs }) return false
             veces.addLast(Pair(a, ms)); return true
         }
     }
-    val freno = Freno()
+    val freno = Freno(50 * 60_000L, 10)   // quien pide: crear una llave cuesta
+    val pedidos = Freno(3_600_000L, 200)  // quien presta: algo más, para no llegar antes de tiempo al freno del otro
 }

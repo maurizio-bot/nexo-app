@@ -14,8 +14,12 @@ internal object GwPruebaHome {
     private const val TAG = "NEXO_NET"
     private const val PRUEBA_MS = 7 * 86_400_000L
     // Crear una llave puede tardar segundos: un hilo aparte y de una en una, nunca el de los envíos ni bajo un candado
-    private val hilo = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "nexo-gw-app").apply { isDaemon = true } }
-    fun aparte(f: () -> Unit) = hilo.execute { try { f() } catch (e: Throwable) { Log.w(TAG, "comprobante: ${e.javaClass.simpleName}") } }
+    private val hilo = java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, java.util.concurrent.ArrayBlockingQueue(8), { Thread(it, "nexo-gw-app").apply { isDaemon = true } })
+    /** false = hay demasiado esperando y no se hará. */
+    fun aparte(f: () -> Unit): Boolean = try { hilo.execute { try { f() } catch (e: Throwable) { Log.w(TAG, "comprobante: ${e.javaClass.simpleName}") } }; true }
+        catch (e: java.util.concurrent.RejectedExecutionException) { false }
+    /** ¿Espero su respuesta y puede serlo? */
+    fun espero(de: String, d: String): Boolean = d.length <= 40_000 && GwPrueba.retos.hay(de.lowercase(), reloj())
 
     private fun reloj() = android.os.SystemClock.elapsedRealtime()
     private fun almacen() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -36,7 +40,8 @@ internal object GwPruebaHome {
     /** Quien presta: ¿le pido el comprobante a esta persona? El reto sellado, o null (no toca, o no es un contacto con clave). */
     fun pide(caja: GwRecipCaja, yo: String, a: String): String? {
         val nx = a.lowercase(); val k = SobreOculto.claves[nx] ?: return null
-        if (yo.isEmpty() || !caja.tocaPedir(nx)) return null
+        if (yo.isEmpty() || !caja.tocaPedir(nx) || !GwPrueba.pedidos.deja(nx, reloj())) return null
+        caja.pedido(nx)
         return GwPrueba.sella(k, "ct", yo, nx, GwPrueba.retos.nuevo(nx, reloj()))
     }
 
@@ -56,8 +61,9 @@ internal object GwPruebaHome {
         if (!GwPrueba.retos.gasta(nx, n, reloj())) return false
         val por = GwPrueba.comprueba(c, GwPrueba.reto(nx, yo, n), GwRecipHome.ahora(ctx))
         Log.i(TAG, "comprobante de app oficial: " + por.ifEmpty { "bueno" })
-        if (por.isEmpty()) GwRecipHome.caja(ctx).prueba(nx)
-        return por.isEmpty()
+        if (por.isNotEmpty() || SobreOculto.claves[nx]?.contentEquals(k) != true) return false // (o se borró la cuenta mientras)
+        GwRecipHome.caja(ctx).prueba(nx)
+        return true
     }
 
     /**

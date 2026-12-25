@@ -29,7 +29,7 @@ internal fun gwServeFor(ctx: android.content.Context, me: () -> String, link: Ou
         override fun sube(de: String, bytes: Int) = con(0) { it.sube(de, bytes) }
         override fun comprobado(de: String) = con(false) { it.comprobado(de) }
         override fun pide(de: String) = con(null) { GwPruebaHome.pide(it, me(), de) }
-        override fun comprueba(de: String, d: String) = GwPruebaHome.aparte { GwPruebaHome.comprueba(ctx, me(), de, d) }
+        override fun comprueba(de: String, d: String) { if (GwPruebaHome.espero(de, d)) GwPruebaHome.aparte { GwPruebaHome.comprueba(ctx, me(), de, d) } }
     },
     vecinos = object : GwServe.Vecinos {
         override fun dice(a: String, abre: Boolean) = GwCulpaHome.dice(ctx, me(), a, abre)

@@ -66,10 +66,10 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
         n
     }
 
-    // Comprobante de app oficial (GwPrueba): de cada contacto, [día en que lo probó, último día que se le pidió]
+    // Comprobante de app oficial (GwPrueba): de cada contacto, [día en que lo probó, último día que se le pidió, cuántas veces ese día]
     private fun <T> prueba(de: String, f: (JSONArray, Int) -> T): T = synchronized(CANDADO) {
         val j = try { JSONObject(leePrueba()) } catch (_: Exception) { JSONObject() }
-        val a = j.optJSONArray(de) ?: JSONArray(listOf(0, 0)); val antes = a.toString(); val out = f(a, dia())
+        val a = j.optJSONArray(de) ?: JSONArray(listOf(0, 0, 0)); val antes = a.toString(); val out = f(a, dia())
         if (a.toString() != antes) {
             j.put(de, a)
             if (j.length() > GENTE_MAX) j.keys().asSequence().filter { it != de }.minByOrNull { k -> j.optJSONArray(k)?.let { maxOf(it.optInt(0), it.optInt(1)) } ?: 0 }?.let { j.remove(it) }
@@ -79,10 +79,11 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     }
     fun comprobado(de: String): Boolean = prueba(de) { a, hoy -> a.optInt(0) > 0 && hoy - a.optInt(0) in 0 until GwPrueba.DIAS }
     fun prueba(de: String) { prueba(de) { a, hoy -> a.put(0, hoy) } }
-    /** ¿Se le pide ya? Cuando va por la mitad de lo de hoy, una vez al día (contesta o no). */
+    /** ¿Se le pide ya? Cuando va por la mitad de lo de hoy y hasta tres veces al día: la pregunta o la respuesta se pueden perder. */
     fun tocaPedir(de: String): Boolean = synchronized(CANDADO) {
-        sube(de, 0) >= GwPrueba.PIDE_DESDE && !comprobado(de) && prueba(de) { a, hoy -> (a.optInt(1) != hoy).also { if (it) a.put(1, hoy) } }
+        sube(de, 0) >= GwPrueba.PIDE_DESDE && !comprobado(de) && prueba(de) { a, hoy -> a.optInt(1) != hoy || a.optInt(2) < 3 }
     }
+    fun pedido(de: String) { prueba(de) { a, hoy -> a.put(2, if (a.optInt(1) == hoy) a.optInt(2) + 1 else 1).put(1, hoy) } }
 
     /** Lo que la app necesita saber: queda = bytes de textos suyos por internet prestado hoy (-1 = sin tope). */
     fun foto(yo: String = ""): JSONObject = con { r, hoy ->

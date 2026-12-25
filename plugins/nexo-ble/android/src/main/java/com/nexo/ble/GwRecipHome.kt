@@ -109,11 +109,13 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
         val mas = JSObject()
         fun fin() = call.resolve(JSObject(c.foto(yo.lowercase().take(12)).toString()).also { mas.keys().forEach { k -> it.put(k, mas.get(k)) } })
         when (call.getString("op") ?: "") {
-            "sube" -> { val n = call.getInt("bytes") ?: 0; mas.put("sube", c.sube(de, n)).put("comprobado", c.comprobado(de)); if (n > 0) GwPruebaHome.pide(c, yo, de)?.let { mas.put("ct", it) } }
+            "sube" -> { val n = call.getInt("bytes") ?: 0; mas.put("sube", c.sube(de, n)).put("comprobado", c.comprobado(de)); if (n > 0 && call.getBoolean("suyo", false) == true) GwPruebaHome.pide(c, yo, de)?.let { mas.put("ct", it) } }
             // Tardan: en su hilo
             "comprobante", "comprueba" -> {
                 val pide = call.getString("op") == "comprobante"
-                GwPruebaHome.aparte { try { if (pide) GwPruebaHome.contesta(yo, de, d)?.let { mas.put("cp", it) } else mas.put("comprobado", GwPruebaHome.comprueba(ctx, yo, de, d)); fin() } catch (e: Throwable) { call.reject("gwRecip: ${e.message}") } }
+                if (!pide && !GwPruebaHome.espero(de, d)) { mas.put("comprobado", c.comprobado(de)); fin(); return }
+                val va = GwPruebaHome.aparte { try { if (pide) GwPruebaHome.contesta(yo, de, d)?.let { mas.put("cp", it) } else mas.put("comprobado", GwPruebaHome.comprueba(ctx, yo, de, d)); fin() } catch (e: Throwable) { call.reject("gwRecip: ${e.message}") } }
+                if (!va) call.reject("ocupado")
                 return
             }
             "falla" -> if (GwCulpaHome.cuenta(ctx, c)) c.falla()

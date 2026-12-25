@@ -40,7 +40,7 @@ class GwServe(
 ) {
     interface Vecinos { /** null = nada que decirle */ fun dice(a: String, abre: Boolean): String?; fun oye(de: String, enlace: String, d: String) }
     interface Cuenta { fun falla(); fun presto(de: String); /** suma y devuelve lo que subió hoy esa persona */ fun sube(de: String, bytes: Int): Int
-        // El comprobante de app oficial (GwPrueba): ¿lo dio?; el reto para pedírselo, si toca; su respuesta (tarda: fuera del candado)
+        // El comprobante de app oficial (GwPrueba): ¿lo dio?; el reto para pedírselo, si toca; su respuesta (tarda: la implementación la lleva a otro hilo)
         fun comprobado(de: String): Boolean; fun pide(de: String): String?; fun comprueba(de: String, d: String) }
     interface Sock { fun send(text: String): Boolean; fun close() }
 
@@ -155,6 +155,9 @@ class GwServe(
     @Volatile var contacto: (String, String) -> Boolean = { _, _ -> true }
     /** SEG-S: (enlace, quién dice ser) → ¿le falta demostrar que es ese contacto? (y se le pide). Lo pone OutboxBle. */
     @Volatile var espera: (String, String) -> Boolean = { _, _ -> false }
+    /** F-150: quién demostró ser el del otro lado de ese enlace (null = nadie aún). Lo que diga el paquete no basta. Lo pone OutboxBle. */
+    @Volatile var dueno: (String) -> String? = { null }
+    private fun esEl(mac: String, from: String): Boolean = synchronized(paso) { mac !in paso } && dueno(mac) == from
     private val porSaber = LinkedHashMap<String, ArrayList<Pair<String, Long>>>() // enlace → lo que preguntó mientras no lo demuestra
     private fun guardaPregunta(mac: String, json: String, t: Long) {
         if (mac !in porSaber) insiste(mac)
@@ -248,7 +251,7 @@ class GwServe(
             "f" -> { val s = sess[clave(mac, from, o.optString("s"))] ?: return false; up(s, mac, o.optString("d"), t); return true }
             "c" -> { val k = clave(mac, from, o.optString("s")); val s = sess[k] ?: return false; if (s.mac == mac) close(k, "el otro la cerró", true); return true }
             "r" -> { if (o.optInt("pa", 0) != 1 && synchronized(paso) { mac !in paso }) vecinos?.oye(from, mac, o.optString("d")); return true }
-            "cp" -> { if (o.optInt("pa", 0) != 1 && synchronized(paso) { mac !in paso }) { val d = o.optString("d"); async { cuenta?.comprueba(from, d) } }; return true }
+            "cp" -> { if (o.optInt("pa", 0) != 1 && esEl(mac, from)) cuenta?.comprueba(from, o.optString("d")); return true }
             "w" -> { wakeTok(mac, from, o.optString("t"), t); return true }
         }
         return false
@@ -366,13 +369,14 @@ class GwServe(
     private val subeEnlace = HashMap<String, Pair<Long, Int>>()
     private fun cabe(s: Sess, mac: String, n: Int, dk: Long): Boolean {
         val c = cuenta ?: return true
-        val conocido = synchronized(paso) { mac !in paso } // de paso no se sabe quién es: ni se le cree ni se le pide nada
-        if (helped(s.from) || (conocido && c.comprobado(s.from))) return true
+        if (helped(s.from)) return true
+        val suyo = esEl(mac, s.from) // con el nombre de otro, o de paso: ni se le cree ni se le pide nada
+        if (suyo && c.comprobado(s.from)) return true
         val e = subeEnlace[mac]?.takeIf { it.first == dk }?.second ?: 0
         if (e >= GwRecip.BYTES_DIA || c.sube(s.from, 0) >= GwRecip.BYTES_DIA) return false
         c.sube(s.from, n)
         subeEnlace[mac] = dk to e + n; if (subeEnlace.size > 300) subeEnlace.remove(subeEnlace.keys.first())
-        if (conocido) c.pide(s.from)?.let { tx(mac, JSONObject().put("op", "ct").put("d", it)) }
+        if (suyo) c.pide(s.from)?.let { tx(mac, JSONObject().put("op", "ct").put("d", it)) }
         return true
     }
     // El préstamo cuenta cuando el relé ACEPTA lo que subí por él, no por abrir la sesión

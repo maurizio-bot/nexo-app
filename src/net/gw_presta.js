@@ -15,6 +15,9 @@ function _pide(op, extra) {
   return Promise.resolve(pl.gwRecip(Object.assign({ op: op }, extra))).catch(function(e) { console.warn('[GW] cuenta de lo que presto: ' + (e && e.message)); return null; }); // i18n-ok: registro
 }
 
+// ¿El del otro lado de ese enlace es de verdad quien dice el paquete? (el código es público: cualquiera puede poner el nombre de otro)
+function _suyo(gw, from, dev) { var rel = gw && gw.ble() && gw.ble().relay; return !!rel && !gw._paso(dev) && typeof rel._duenoReal === 'function' && rel._duenoReal(dev) === from; }
+
 export function GwPresta() {
   this._m = new Map(); // persona o enlace → { dia, n: bytes subidos hoy }
 }
@@ -25,22 +28,22 @@ GwPresta.prototype = {
     return c;
   },
   _anota: function(from, n, gw, dev) {
-    var c = this._de(from); c.n += n;
-    return _pide('sube', { id: from, bytes: n }).then(function(o) {
+    var c = this._de(from), suyo = _suyo(gw, from, dev); c.n += n;
+    return _pide('sube', { id: from, bytes: n, suyo: suyo }).then(function(o) {
       if (!o) return;
       if (o.sube > c.n) c.n = o.sube; // lo que subió con la app cerrada también cuenta
       c.ok = o.comprobado === true;
-      if (o.ct && gw && !gw._paso(dev)) gw._tx(dev, { op: 'ct', d: o.ct });
+      if (o.ct && _suyo(gw, from, dev)) gw._tx(dev, { op: 'ct', d: o.ct });
     });
   },
   // Comprobante de app oficial (GwPrueba.kt): al contacto que prueba tenerla, en un Android sin modificar, no se le ponen los 50 KB: ya lo limita
-  // su propia app. Se le pide una vez al día cuando va por la mitad; quien no lo da sigue igual. A un desconocido no se le pide ni se le da
+  // su propia app. Se le pide cuando va por la mitad del día; quien no lo da sigue igual. A un desconocido no se le pide ni se le da
   reto: function(gw, from, dev, d) {
     if (typeof d !== 'string' || d.length > 400 || !Array.from(gw.socks.values()).some(function(s) { return s.br.nx === from && gw._sameLink(s.br.dev, dev); })) return; // solo a quien me presta ahora
     _pide('comprobante', { id: from, d: d }).then(function(o) { if (o && o.cp && !gw._paso(dev)) gw._tx(dev, { op: 'cp', d: o.cp }); });
   },
-  comprueba: function(from, d) {
-    var c = this._de(from); if (typeof d !== 'string' || d.length > 40000) return;
+  comprueba: function(gw, from, dev, d) {
+    var c = this._de(from); if (typeof d !== 'string' || d.length > 40000 || !_suyo(gw, from, dev)) return;
     _pide('comprueba', { id: from, d: d }).then(function(o) { if (o && o.comprobado === true) c.ok = true; });
   },
   // Me preguntó: se lee su cuenta para tenerla cuando suba algo
@@ -49,7 +52,7 @@ GwPresta.prototype = {
   falla: function() { _pide('falla'); },
   // ¿Le subo este sobre? (y lo cuenta). Por persona y por enlace: decir otro nombre no da otros 50 KB
   sube: function(from, link, bytes, gw, dev) {
-    if (helped(from) || this._de(from).ok) return true;
+    if (helped(from) || (this._de(from).ok && _suyo(gw, from, dev))) return true;
     var l = this._de('l|' + link);
     if (this._de(from).n >= GW_RECIP.BYTES_DIA || l.n >= GW_RECIP.BYTES_DIA) return false;
     l.n += bytes; this._anota(from, bytes, gw, dev);

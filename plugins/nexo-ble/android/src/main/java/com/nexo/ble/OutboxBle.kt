@@ -210,7 +210,7 @@ class OutboxBle(
     @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); retos(); gw?.linkClosed(mac) }
     /** 3321: el puente a internet sin la app (lo pone quien crea esta bandeja). */
     @Volatile var gw: GwServe? = null
-        set(v) { field = v; v?.contacto = { mac, from -> esDeContacto(mac, from) }; v?.espera = { mac, from -> sinProbar(mac, from) } }
+        set(v) { field = v; v?.contacto = { mac, from -> esDeContacto(mac, from) }; v?.espera = { mac, from -> sinProbar(mac, from) }; v?.dueno = { mac -> probadoDe(mac) } }
     /** SEG-S: dice ser un contacto que entiende el reto nuevo y no lo ha demostrado: se le pide (true) y hasta entonces no se le contesta. */
     @Synchronized private fun sinProbar(mac: String, from: String): Boolean {
         val nx = linkNx[mac] ?: from
@@ -218,6 +218,7 @@ class OutboxBle(
         learn(mac, nx); return !challenge(mac, nx, now())
     }
     // F-124: el dueño que se le conoce al enlace; si aún no se sabe, quien dice ser
+    @Synchronized private fun probadoDe(mac: String): String? = proven[mac]
     @Synchronized private fun esDeContacto(mac: String, from: String) = b2Key(linkNx[mac] ?: from) != null
     @Synchronized fun nxOf(mac: String): String? = linkNx[mac]
 

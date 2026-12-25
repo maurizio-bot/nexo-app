@@ -2550,7 +2550,7 @@ class NativePhone {
         if (g.soy) g.soy(String(self.advertisingId || '').toLowerCase());
         const out = { recortado: g.limitado ? g.limitado(d) : g.recortado(d), nueva: !!(g.nueva && g.nueva(d)), queda: g.queda(d), semanas: g.semanas(), aviso: g.aviso(d) };
         if (op === 'sube' || op === 'comprueba') out.comprobado = !!(R.probados && R.probados.has(c.getString('id') || ''));
-        if (op === 'sube') { const q = c.getString('id') || ''; out.sube = R.gente[q]; if (R.reto && (c.getInt('bytes') || 0) > 0 && out.sube >= 25600 && !out.comprobado && R.pedido !== q) { R.pedido = q; out.ct = R.reto; } }
+        if (op === 'sube') { const q = c.getString('id') || ''; out.sube = R.gente[q]; if (R.reto && c.getBoolean('suyo', false) && (c.getInt('bytes') || 0) > 0 && out.sube >= 25600 && !out.comprobado && R.pedido !== q) { R.pedido = q; out.ct = R.reto; } }
         if (op === 'comprobante' && R.cp) out.cp = R.cp;
         if (op === 'red' && R.dice) out.red = R.dice;
         R.texto = g.texto(); (R.ops = R.ops || []).push(op); c.resolve(out);
