@@ -147,9 +147,10 @@ export function renderCcBar() {
     tx.appendChild(_el('div', 'cc-bar-s', (n ? t('cc_n_on', '{n} del grupo en el modo').replace('{n}', n) : t('cc_none_yet', 'Esperando a que acepten')) + ' · ' + ccLeft(ccUntil(gid) - Date.now())));
     bar.appendChild(tx);
     bar.appendChild(_el('span', 'cc-bar-go', t('cc_all', '¿Dónde están todos?')));
+    bar.setAttribute('role', 'button');
     bar.onclick = function() { openCcAll(gid); };
   } else {
-    bar.className = 'cc-inv';
+    bar.className = 'cc-inv'; bar.removeAttribute('role');
     bar.appendChild(_el('div', '', '🎵 ' + ccInviteText(findName(inv.by), _gname(gid))));
     var bs = _el('div', 'cc-inv-btns');
     var y = _el('button', 'cc-inv-yes', t('cc_enter_short', 'Entrar')); y.type = 'button';

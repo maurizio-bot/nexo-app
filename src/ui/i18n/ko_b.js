@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "나중에",
   duelo_ido: "{n}님이 게임을 나갔어요",
   duelo_pausa: "일시정지: {n}님이 잠시 자리를 비웠어요",
+  duelo_pausa_el: "{n}님이 일시정지했습니다",
   // D-12
   name_gate_7d: "잘못 입력했다면 처음 7일 안에 한 번 고칠 수 있어요.",
   name_fix_title: "이름 고치기",
@@ -957,6 +958,20 @@ export default {
   // D-3
   kb_priv: "비공개 키보드",
   kb_priv_sub: "Nexbeat에서 입력한 내용을 학습하지 말라고 키보드에 요청해요. 따를지는 키보드마다 달라요.",
+  // D-18
+  capl_title: "긴 스크린샷",
+  capl_hint: "첫 메시지와 마지막 메시지를 선택하세요. 그 사이의 모든 내용이 포함됩니다.",
+  capl_empty: "이 채팅에는 아직 메시지가 없습니다",
+  capl_long: "이미지 한 장에 담기에는 너무 깁니다. 더 짧은 구간을 선택하세요.",
+  capl_fail: "스크린샷을 만들지 못했습니다",
+  capl_share_fail: "이미지를 공유하지 못했습니다",
   add_scan: "찾기", // el botón de «Cerca de ti»
   add_scan_stop: "중지",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "왼쪽",
+  game_k_gir: "회전",
+  game_k_der: "오른쪽",
+  game_k_baj: "아래",
+  game_k_sol: "떨어뜨리기",
+  game_c4_col: "{n}열",
 };

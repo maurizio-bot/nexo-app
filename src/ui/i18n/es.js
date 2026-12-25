@@ -132,7 +132,7 @@ export default {
   chat_perm_settings: "Abrir Ajustes",
   chat_perm_skip: "Seguir sin Bluetooth",
   chat_perm_alert: "Ve a Ajustes > Aplicaciones > Nexbeat > Permisos\nActiva «Dispositivos cercanos» y «Bluetooth»",
-  chat_chars: " chars",
+  chat_chars: " caracteres",
   chat_init_error: "Nexbeat no pudo abrir",
   chat_init_body: "Reinicia tu teléfono y vuelve a abrirla. No la desinstales: ahí están tus chats.",
   chat_too_big_group: "Demasiado grande para un grupo (",

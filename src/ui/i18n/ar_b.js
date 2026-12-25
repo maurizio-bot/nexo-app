@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "ليس الآن",
   duelo_ido: "{n} غادر اللعبة",
   duelo_pausa: "إيقاف مؤقت: {n} خرج للحظة",
+  duelo_pausa_el: "{n} أوقف اللعبة مؤقتًا",
   // D-12
   name_gate_7d: "إذا أخطأت، يمكنك تصحيحه مرة واحدة خلال أول 7 أيام.",
   name_fix_title: "صحّح اسمك",
@@ -957,6 +958,20 @@ export default {
   // D-3
   kb_priv: "لوحة مفاتيح خاصة",
   kb_priv_sub: "يطلب من لوحة المفاتيح ألا تتعلّم مما تكتبه في Nexbeat. كل لوحة مفاتيح تقرر إن كانت ستلتزم بذلك.",
+  // D-18
+  capl_title: "لقطة شاشة طويلة",
+  capl_hint: "حدّد أول رسالة وآخر رسالة. سيظهر كل ما بينهما.",
+  capl_empty: "لا توجد رسائل في هذه الدردشة بعد",
+  capl_long: "طويلة جدًا لصورة واحدة. اختر جزءًا أقصر.",
+  capl_fail: "تعذّر التقاط الشاشة",
+  capl_share_fail: "تعذّرت مشاركة الصورة",
   add_scan: "بحث", // el botón de «Cerca de ti»
   add_scan_stop: "إيقاف",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "يسار",
+  game_k_gir: "تدوير",
+  game_k_der: "يمين",
+  game_k_baj: "أسفل",
+  game_k_sol: "إسقاط",
+  game_c4_col: "العمود {n}",
 };

@@ -182,7 +182,7 @@ export function openGroupSettings(gid, opts) {
       var fin = _el('input', 'gset-photo-file'); fin.type = 'file'; fin.accept = 'image/*'; fin.style.display = 'none';
       fin.addEventListener('change', function() { var f = fin.files && fin.files[0]; if (f) _run(makeAvatar(f).then(function(u) { return gs.setPhoto(gid, u); })); });
       b.appendChild(fin);
-      av.style.cursor = 'pointer';
+      av.style.cursor = 'pointer'; av.setAttribute('role', 'button'); av.setAttribute('aria-label', img ? t('grp_photo_change', 'Cambiar la foto del grupo') : t('grp_photo_set', 'Poner foto del grupo'));
       av.addEventListener('click', function() { fin.click(); });
       b.appendChild(_btn('gset-photo-btn', '🖼️  ' + (img ? t('grp_photo_change', 'Cambiar la foto del grupo') : t('grp_photo_set', 'Poner foto del grupo')), function() { fin.click(); }));
       if (img) b.appendChild(_btn('gset-photo-del', '🗑️  ' + t('grp_photo_del', 'Quitar la foto del grupo'), function() { _run(gs.setPhoto(gid, '')); }));
@@ -237,7 +237,7 @@ export function openGroupSettings(gid, opts) {
       row.appendChild(_pickAvatar(nx, name));
       var nmEl = _el('div', 'gset-member-name nx-pick-name', name); row.appendChild(nmEl);
       // Dueño 23-11: tocar a un miembro abre su chat si ya es contacto; si no, «Agregar» (solicitud de contacto)
-      if (nx !== me) { row.style.cursor = 'pointer'; row.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('.gset-kick')) return; _memberTap(p.sheet, nx, name); }); }
+      if (nx !== me) { row.style.cursor = 'pointer'; row.setAttribute('role', 'button'); row.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('.gset-kick')) return; _memberTap(p.sheet, nx, name); }); }
       var tag = _roleTag(s, nx); if (tag) { var tg = _el('span', 'gset-role nx-role-tag', tag); row.appendChild(tg); }
       if (nx !== me && can('kick', nx)) {
         var k = _el('button', 'gset-kick nx-chip nx-chip-danger', t('grp_kick', 'Expulsar')); k.type = 'button';

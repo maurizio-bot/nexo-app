@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "ไว้ก่อน",
   duelo_ido: "{n} ออกจากเกมแล้ว",
   duelo_pausa: "หยุดชั่วคราว: {n} ออกไปครู่หนึ่ง",
+  duelo_pausa_el: "{n} หยุดเกมชั่วคราว",
   // D-12
   name_gate_7d: "หากพิมพ์ผิด แก้ไขได้หนึ่งครั้งภายใน 7 วันแรก",
   name_fix_title: "แก้ไขชื่อของคุณ",
@@ -957,6 +958,20 @@ export default {
   // D-3
   kb_priv: "แป้นพิมพ์ส่วนตัว",
   kb_priv_sub: "ขอให้แป้นพิมพ์ไม่เรียนรู้จากสิ่งที่คุณพิมพ์ใน Nexbeat แป้นพิมพ์แต่ละตัวเป็นผู้ตัดสินใจเองว่าจะทำตามหรือไม่",
+  // D-18
+  capl_title: "ภาพหน้าจอแบบยาว",
+  capl_hint: "เลือกข้อความแรกและข้อความสุดท้าย ทุกอย่างที่อยู่ระหว่างนั้นจะรวมอยู่ด้วย",
+  capl_empty: "ยังไม่มีข้อความในแชทนี้",
+  capl_long: "ยาวเกินไปสำหรับภาพเดียว เลือกช่วงที่สั้นลง",
+  capl_fail: "จับภาพหน้าจอไม่สำเร็จ",
+  capl_share_fail: "แชร์รูปภาพไม่สำเร็จ",
   add_scan: "ค้นหา", // el botón de «Cerca de ti»
   add_scan_stop: "หยุด",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "ซ้าย",
+  game_k_gir: "หมุน",
+  game_k_der: "ขวา",
+  game_k_baj: "ลง",
+  game_k_sol: "ปล่อยลง",
+  game_c4_col: "คอลัมน์ {n}",
 };

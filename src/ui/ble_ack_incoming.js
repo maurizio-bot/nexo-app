@@ -140,7 +140,7 @@ export const ackIncoming = {
     // F-168: medio intento guardado por el nativo no tira lo que ya tengo de otro igual o más nuevo (el relé no lo repite)
     if (medio) {
       var tengo = buf || (_isNetDevice(deviceId) && !self._bigxAjeno(self._bigxIn.get(msgId), deviceId) && self._bigxIn.get(msgId)); // o a medias en el disco
-      if (tengo && ((msg.a || '') !== (tengo.a || '') || total !== tengo.total) && !(at > (tengo.at || 0) && buf)) return;
+      if (tengo && ((msg.a || '') !== (tengo.a || '') || total !== tengo.total) && at <= (tengo.at || 0)) return;
     }
     // 3007: archivo grande por internet a medias guardado en el teléfono (p. ej. tras reiniciarse la app) → seguir donde iba
     if (!buf && type !== 'c' && _isNetDevice(deviceId)) buf = self._bigxRestore(deviceId, msgId, msg, total);
@@ -342,7 +342,7 @@ export const ackIncoming = {
       self._bigxForget(msgId);
       return null;
     }
-    var buf = { chunks: new Map(), total: total, meta: rec.meta || {}, received: 0, deviceId: deviceId, lastActivity: Date.now(), isChat: false, nackSent: false, a: rec.a, diskBlocks: new Set(), bigx: true };
+    var buf = { chunks: new Map(), total: total, meta: rec.meta || {}, received: 0, deviceId: deviceId, lastActivity: Date.now(), at: rec.at || 0, isChat: false, nackSent: false, a: rec.a, diskBlocks: new Set(), bigx: true };
     (rec.blocks || []).forEach(function(k) {
       var s0 = k * _bigxBlk(msgId), e0 = Math.min(total, s0 + _bigxBlk(msgId));
       for (var i = s0; i < e0; i++) { if (!buf.chunks.has(i)) { buf.chunks.set(i, null); buf.received++; if (typeof buf.maxIdx !== 'number' || i > buf.maxIdx) buf.maxIdx = i; } }
@@ -375,13 +375,13 @@ export const ackIncoming = {
     if (!arr) return;
     var s0 = k * _bigxBlk(msgId), e0 = s0 + _bigxBlk(msgId);
     buf.bigx = true; buf._bigxSaving.add(k);
-    window.vaultBigxInPutBlock(msgId, k, arr, { a: buf.a || '', total: buf.total, meta: buf.meta, from: deNx || (buf.meta && buf.meta.fr) }).then(function(ok) {
+    window.vaultBigxInPutBlock(msgId, k, arr, { a: buf.a || '', total: buf.total, meta: buf.meta, at: buf.at || 0, from: deNx || (buf.meta && buf.meta.fr) }).then(function(ok) {
       buf._bigxSaving.delete(k);
       if (!ok || buf._assembled || buf._loading || self.incomingBuffers.get(msgId) !== buf) return;   // juntándose: se queda en memoria
       buf.diskBlocks.add(k);
       for (var j = s0; j < e0; j++) { var cj = buf.chunks.get(j); if (typeof cj === 'string') { buf.mem = Math.max(0, (buf.mem || 0) - cj.length); buf.chunks.set(j, null); } }
       var rec = self._bigxIn.get(msgId);
-      if (!rec || rec.a !== (buf.a || '') || rec.total !== buf.total) { rec = { a: buf.a || '', total: buf.total, meta: buf.meta, from: deNx || '', blocks: [] }; self._bigxIn.set(msgId, rec); }
+      if (!rec || rec.a !== (buf.a || '') || rec.total !== buf.total) { rec = { a: buf.a || '', total: buf.total, meta: buf.meta, at: buf.at || 0, from: deNx || '', blocks: [] }; self._bigxIn.set(msgId, rec); }
       if (rec.blocks.indexOf(k) < 0) rec.blocks.push(k);
     }, function() { buf._bigxSaving.delete(k); });
   },

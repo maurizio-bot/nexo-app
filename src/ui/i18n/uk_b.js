@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Не зараз",
   duelo_ido: "{n} залишає гру",
   duelo_pausa: "Пауза: {n} скоро повернеться",
+  duelo_pausa_el: "{n}: пауза у грі",
   // D-12
   name_gate_7d: "Якщо помилилися, ім'я можна виправити один раз у перші 7 днів.",
   name_fix_title: "Виправте ім'я",
@@ -957,6 +958,20 @@ export default {
   // D-3
   kb_priv: "Приватна клавіатура",
   kb_priv_sub: "Просить клавіатуру не запам'ятовувати те, що ви пишете в Nexbeat. Чи виконувати це, вирішує сама клавіатура.",
+  // D-18
+  capl_title: "Довгий знімок",
+  capl_hint: "Познач перше й останнє повідомлення. Увійде все, що між ними.",
+  capl_empty: "У цьому чаті ще немає повідомлень",
+  capl_long: "Задовго для одного зображення. Вибери коротший фрагмент.",
+  capl_fail: "Не вдалося зробити знімок",
+  capl_share_fail: "Не вдалося поділитися зображенням",
   add_scan: "Шукати", // el botón de «Cerca de ti»
   add_scan_stop: "Стоп",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Ліворуч",
+  game_k_gir: "Повернути",
+  game_k_der: "Праворуч",
+  game_k_baj: "Униз",
+  game_k_sol: "Скинути",
+  game_c4_col: "Стовпець {n}",
 };

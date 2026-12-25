@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Nicht jetzt",
   duelo_ido: "{n} hat das Spiel verlassen",
   duelo_pausa: "Pause: {n} ist kurz weg",
+  duelo_pausa_el: "{n} hat pausiert",
   // D-12
   name_gate_7d: "Bei einem Fehler kannst du ihn in den ersten 7 Tagen einmal korrigieren.",
   name_fix_title: "Korrigiere deinen Namen",
@@ -957,6 +958,20 @@ export default {
   // D-3
   kb_priv: "Private Tastatur",
   kb_priv_sub: "Bittet deine Tastatur, nicht aus dem zu lernen, was du in Nexbeat schreibst. Jede Tastatur entscheidet selbst, ob sie das befolgt.",
+  // D-18
+  capl_title: "Langer Screenshot",
+  capl_hint: "Markiere die erste und die letzte Nachricht. Alles dazwischen kommt mit.",
+  capl_empty: "In diesem Chat gibt es noch keine Nachrichten",
+  capl_long: "Zu lang für ein einziges Bild. Wähle einen kürzeren Abschnitt.",
+  capl_fail: "Der Screenshot hat nicht geklappt",
+  capl_share_fail: "Das Bild konnte nicht geteilt werden",
   add_scan: "Suchen", // el botón de «Cerca de ti»
   add_scan_stop: "Stopp",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Links",
+  game_k_gir: "Drehen",
+  game_k_der: "Rechts",
+  game_k_baj: "Runter",
+  game_k_sol: "Fallen lassen",
+  game_c4_col: "Spalte {n}",
 };

@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Nanti saja",
   duelo_ido: "{n} meninggalkan permainan",
   duelo_pausa: "Jeda: {n} keluar sebentar",
+  duelo_pausa_el: "{n} menjeda permainan",
   // D-12
   name_gate_7d: "Jika salah, Anda bisa memperbaikinya sekali dalam 7 hari pertama.",
   name_fix_title: "Perbaiki nama Anda",
@@ -957,6 +958,20 @@ export default {
   // D-3
   kb_priv: "Keyboard pribadi",
   kb_priv_sub: "Meminta keyboard Anda untuk tidak mempelajari yang Anda ketik di Nexbeat. Setiap keyboard menentukan sendiri apakah mematuhinya.",
+  // D-18
+  capl_title: "Tangkapan panjang",
+  capl_hint: "Tandai pesan pertama dan terakhir. Semua di antaranya ikut masuk.",
+  capl_empty: "Belum ada pesan di chat ini",
+  capl_long: "Terlalu panjang untuk satu gambar. Pilih bagian yang lebih pendek.",
+  capl_fail: "Tangkapan layar gagal dibuat",
+  capl_share_fail: "Gambar tidak dapat dibagikan",
   add_scan: "Cari", // el botón de «Cerca de ti»
   add_scan_stop: "Berhenti",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Kiri",
+  game_k_gir: "Putar",
+  game_k_der: "Kanan",
+  game_k_baj: "Turun",
+  game_k_sol: "Jatuhkan",
+  game_c4_col: "Kolom {n}",
 };

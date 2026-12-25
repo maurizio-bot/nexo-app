@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Hindi muna",
   duelo_ido: "Umalis si {n} sa laro",
   duelo_pausa: "Naka-pause: lumabas sandali si {n}",
+  duelo_pausa_el: "Pinahinto muna ni {n} ang laro",
   // D-12
   name_gate_7d: "Kung nagkamali ka, puwede mo itong itama nang isang beses sa unang 7 araw.",
   name_fix_title: "Itama ang pangalan mo",
@@ -957,6 +958,20 @@ export default {
   // D-3
   kb_priv: "Pribadong keyboard",
   kb_priv_sub: "Hinihiling sa keyboard mo na huwag matuto sa tina-type mo sa Nexbeat. Ang bawat keyboard ang nagpapasya kung susunod.",
+  // D-18
+  capl_title: "Mahabang screenshot",
+  capl_hint: "Markahan ang una at huling mensahe. Kasama ang lahat ng nasa pagitan.",
+  capl_empty: "Wala pang mensahe sa chat na ito",
+  capl_long: "Masyadong mahaba para sa isang larawan. Pumili ng mas maikling bahagi.",
+  capl_fail: "Hindi nakuha ang screenshot",
+  capl_share_fail: "Hindi naibahagi ang larawan",
   add_scan: "Hanapin", // el botón de «Cerca de ti»
   add_scan_stop: "Ihinto",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Kaliwa",
+  game_k_gir: "Iikot",
+  game_k_der: "Kanan",
+  game_k_baj: "Pababa",
+  game_k_sol: "Ihulog",
+  game_c4_col: "Hanay {n}",
 };
