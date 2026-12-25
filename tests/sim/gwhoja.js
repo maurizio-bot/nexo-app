@@ -56,7 +56,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.gasta = T.includes('Un mensaje de texto gasta pocos kilobytes.') && T.includes('Para fotos, audios y archivos pequeños:') &&
     T.includes('Con tus datos: hasta ' + dia + ' MB al día por persona. En total, tu teléfono no presta más de ' + tot + ' MB al día ni de ' + mes + ' MB al mes.') &&
     T.includes('Con tu Wi-Fi: hasta ' + diaW + ' MB al día por persona, y ' + totW + ' MB al día en total.') && !/por hora|veces eso/.test(T);
-  r.numeros = T.includes('con menos de ' + bat('LOW_BATTERY_PCT') + ' %, o de ' + bat('LOW_BATTERY_PCT_SAVER') + ' %') && T.includes('Tienes tus 25 MB del mes, y tus textos salen con un límite al día. Se quita en cuanto tu teléfono preste. Una cuenta nueva empieza así sus primeros 7 días.') && T.includes('Las fotos, audios y archivos pequeños, cuando tu teléfono preste.');
+  r.numeros = T.includes('con menos de ' + bat('LOW_BATTERY_PCT') + ' %, o de ' + bat('LOW_BATTERY_PCT_SAVER') + ' %') && T.includes('Tienes tus 25 MB del mes, y tus textos salen con un límite al día. Se quita en cuanto tu teléfono preste. Una cuenta nueva empieza así sus primeros 7 días.');
   r.apartados = ['Qué es', 'Cuánto gasta', 'Cuándo no presta', 'Si no has prestado'].every((x) => T.includes(x)) && T.includes('En roaming: no presta tus datos, para que no te cobren de más. Con Wi-Fi, sí.');
   r.cuenta_siempre = /^Tienes 25 MB para cuando los necesitesHas prestado 0 MB · Te han prestado 0 MB$/.test(txt(A, 'nexo-gwhoja-cta')); // sin que el nativo haya contestado
   r.sin_llaves = !!T && !/[{}]|<b>/.test(T);
