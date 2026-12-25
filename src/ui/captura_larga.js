@@ -18,12 +18,18 @@ export var CAP_ALTO_MAX = 16000, CAP_PUNTOS_MAX = 24e6; // lo que aguanta un lie
 function _puntosMax() { var g = Number(navigator.deviceMemory) || 4; return g <= 2 ? 8e6 : g <= 4 ? 16e6 : CAP_PUNTOS_MAX; }
 var CAP_ID = 'nexo-captura', SVG = 'http://www.w3.org/2000/svg', XHTML = 'http://www.w3.org/1999/xhtml';
 var _enCurso = false;
+var TOPE_MS = 45000, TOPE_FOTO_MS = 8000; // toda la captura, y cada imagen suelta: una que no acaba de cargar no la deja a medias para siempre
+function _tope(p, ms, alFinal) {
+  var h, fin = new Promise(function(ok, no) { h = setTimeout(function() { if (alFinal === undefined) no(new Error('tiempo')); else ok(alFinal); }, ms); });
+  return Promise.race([p, fin]).finally(function() { clearTimeout(h); });
+}
+function _topeTodo() { return typeof window.NEXO_CAP_TOPE_MS === 'number' ? window.NEXO_CAP_TOPE_MS : TOPE_MS; }
 
 export function capturaPuede() { return !capturasBloqueadas(); }
 
 function _mc() { return document.getElementById('messages-container'); }
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
-function _cuadro() { return new Promise(function(r) { requestAnimationFrame(function() { requestAnimationFrame(r); }); }); }
+function _cuadro() { return new Promise(function(r) { setTimeout(r, 1000); requestAnimationFrame(function() { requestAnimationFrame(r); }); }); } // con la app oculta no hay cuadros: sigue al segundo
 
 // Lo que hay en el chat desde el primero hasta el último de los marcados, avisos de día incluidos
 export function capturaTramo(ids) {
@@ -69,7 +75,7 @@ function _urlData(u) {
   var b = /^blob:/.test(u) ? blobForUrl(u) : null;
   if (b) return _aData(b).catch(function() { return ''; });
   if (/^blob:/.test(u) || new URL(u, location.href).origin !== location.origin) return Promise.resolve('');
-  return fetch(u).then(function(r) { return r.ok ? r.blob().then(_aData) : ''; }).catch(function() { return ''; });
+  return _tope(fetch(u).then(function(r) { return r.ok ? r.blob().then(_aData) : ''; }), TOPE_FOTO_MS, '').catch(function() { return ''; });
 }
 function _fondosData(css) {
   var us = [], re = /url\("([^"]*)"\)/g, m;
@@ -79,15 +85,18 @@ function _fondosData(css) {
     return css;
   });
 }
-// Un vídeo o un dibujo, como la imagen que enseña ahora
-function _foto(orig) {
+// Un vídeo o un dibujo, como la imagen que enseña ahora, al tamaño con que sale (un cuadro de vídeo entero son 8 MB o más)
+function _foto(orig, s) {
   try {
     if (orig.localName === 'video' && orig.readyState < 2) return ''; // aún sin imagen: su portada
     var c = document.createElement('canvas'), r = orig.getBoundingClientRect();
     c.width = orig.videoWidth || orig.width || Math.round(r.width); c.height = orig.videoHeight || orig.height || Math.round(r.height);
     if (!(c.width > 0 && c.height > 0)) return '';
-    c.getContext('2d').drawImage(orig, 0, 0, c.width, c.height);
-    return c.toDataURL('image/png');
+    var k = Math.min(1, Math.max(r.width * s / c.width, r.height * s / c.height) || 1);
+    c.width = Math.ceil(c.width * k); c.height = Math.ceil(c.height * k);
+    var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(orig, 0, 0, c.width, c.height);
+    var d = c.toDataURL('image/png'); c.width = c.height = 0;
+    return d;
   } catch (e) { return ''; }
 }
 
@@ -154,7 +163,7 @@ function _svg(caja, w, h, s) {
     n.setAttribute('class', nom);
     if (tag === 'img' || esFoto) {
       n.setAttribute('alt', '');
-      var viva = esFoto && o._nxViva || o, u = esFoto ? _foto(viva) || (o.poster || '') : _fotoChica(o, s) || (o.currentSrc || o.src);
+      var viva = esFoto && o._nxViva || o, u = esFoto ? _foto(viva, s) || (o.poster || '') : _fotoChica(o, s) || (o.currentSrc || o.src);
       if (u) espera.push(_urlData(u).then(function(d) { if (d) n.setAttribute('src', d); }));
       return n;
     }
@@ -201,14 +210,14 @@ export async function capturaHaz(ids, nombre) {
     });
     mc.parentNode.insertBefore(caja, mc.nextSibling);
     _bloques(caja);
-    await Promise.all(Array.prototype.map.call(caja.querySelectorAll('img'), function(i) { return i.decode ? i.decode().catch(function() {}) : null; }));
+    await Promise.all(Array.prototype.map.call(caja.querySelectorAll('img'), function(i) { return i.decode ? _tope(i.decode(), TOPE_FOTO_MS, null).catch(function() {}) : null; }));
     await _cuadro();
     var h = Math.ceil(caja.getBoundingClientRect().height), s = capturaEscala(w, h, window.devicePixelRatio);
     if (!s) throw new Error('largo');
     var p = _svg(caja, w, h, s); caja.remove(); // ya está leída: no se queda en la página mientras se pinta
     var txt = await p;
     var img = await _imagen('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(txt));
-    if (img.decode) await img.decode().catch(function() {});
+    if (img.decode) await _tope(img.decode(), TOPE_FOTO_MS, null).catch(function() {});
     var cv = document.createElement('canvas'); cv.width = Math.floor(w * s); cv.height = Math.floor(h * s);
     var g = cv.getContext('2d');
     g.fillStyle = (getComputedStyle(document.documentElement).getPropertyValue('--nx-bg') || '').trim() || '#000'; g.fillRect(0, 0, cv.width, cv.height);
@@ -223,8 +232,11 @@ export async function capturaHaz(ids, nombre) {
   } finally { caja.remove(); }
 }
 
+var _compartiendo = 0; // el menú del teléfono tarda en salir y otro envío borraría la imagen del primero
 function _comparte(url) {
-  var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE, mal = function() { _showPermissionError(t('capl_share_fail', 'No se pudo compartir la imagen')); };
+  if (Date.now() - _compartiendo < 3000) return;
+  _compartiendo = Date.now();
+  var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE, mal = function() { _compartiendo = 0; _showPermissionError(t('capl_share_fail', 'No se pudo compartir la imagen')); };
   if (!pl || typeof pl.shareImage !== 'function') { mal(); return; }
   var mime = url.substring(5, url.indexOf(';'));
   Promise.resolve(pl.shareImage({ base64: url.substring(url.indexOf(',') + 1), mime: mime })).then(function(r) { if (!r || !r.shared) mal(); }).catch(mal);
@@ -239,19 +251,30 @@ function _ensena(r) {
   var cuerpo = _el('div', 'nx-panel-body nx-capl-body'), img = _el('img', 'nx-capl-img'); img.alt = t('capl_title', 'Captura larga'); img.src = r.url;
   cuerpo.appendChild(img); sh.appendChild(cuerpo);
   var pie = _el('div', 'nx-capl-pie'), com = _el('button', 'nx-btn', t('nav_compartir', 'Compartir')), gua = _el('button', 'nx-btn nx-btn-primary', t('media_save_gallery', 'Guardar en galería'));
-  com.type = gua.type = 'button'; com.id = 'nexo-captura-comparte'; gua.id = 'nexo-captura-guarda';
+  com.type = gua.type = 'button'; com.id = 'nexo-captura-comparte'; gua.id = 'nexo-captura-guarda'; gua.setAttribute('data-palabra', '1');
   com.addEventListener('click', function() { if (capturaPuede()) _comparte(r.url); else sh.remove(); });
-  gua.addEventListener('click', function() { if (capturaPuede()) _saveMediaToGallery(r.url, 'image', null); else sh.remove(); });
+  gua.addEventListener('click', function() { if (capturaPuede()) _saveMediaToGallery(r.url, 'image', gua); else sh.remove(); });
   pie.appendChild(com); pie.appendChild(gua); sh.appendChild(pie);
   document.body.appendChild(sh);
 }
 
+// «Preparando…» a la vista hasta que sale la captura o el aviso de que no se pudo
+function _prepara(si) {
+  var e = document.getElementById('nexo-captura-prep'); if (e) e.remove();
+  if (!si) return;
+  e = _el('div', 'nx-capl-prep', t('prof_move_preparing', 'Preparando…')); e.id = 'nexo-captura-prep'; e.setAttribute('role', 'status');
+  document.body.appendChild(e);
+}
+
 /** Hace la captura y la enseña (nada se guarda solo). */
 export async function capturaLarga(ids, nombre) {
-  if (_enCurso || !capturaPuede()) return false;
+  if (!capturaPuede()) return false;
+  _prepara(true); // también con una en marcha: el toque se contesta
+  if (_enCurso) return false;
   _enCurso = true;
   try {
-    var r = await capturaHaz(ids, nombre);
+    await _cuadro(); // que se vea antes de ponerse a pintar
+    var r = await _tope(capturaHaz(ids, nombre), _topeTodo());
     if (!capturaPuede()) return false; // se bloquearon mientras tanto
     _ensena(r); return true;
   }
@@ -260,5 +283,5 @@ export async function capturaLarga(ids, nombre) {
     if (e && e.message === 'largo') _showInfoToast(t('capl_long', 'Es demasiado largo para una sola imagen. Elige un tramo más corto.'));
     else _showPermissionError(t('capl_fail', 'No se pudo hacer la captura'));
     return false;
-  } finally { _enCurso = false; }
+  } finally { _enCurso = false; _prepara(false); }
 }

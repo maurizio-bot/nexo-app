@@ -276,3 +276,5 @@ body.nx-notas .attach-menu-item[data-type="programar"] { display: none !importan
 #duelo-overlay .tetris-head { position: relative; min-height: 44px; padding: 0 48px; }
 #duelo-overlay .tetris-foot:empty { display: none; }
 .duelo-x { position: absolute; top: 0; right: 0; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--nx-surface-2); color: var(--nx-text); font-size: 18px; line-height: 1; cursor: pointer; }
+.nx-capl-prep { position: fixed; z-index: 2147483645; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box; padding: 12px 20px; border-radius: 12px; background: var(--nx-surface-2); border: 1px solid var(--nx-line); color: #fff; font-size: 14px; font-weight: 600; pointer-events: none; animation: nx-capl-late 0.9s ease-in-out infinite alternate; }
+@keyframes nx-capl-late { to { opacity: 0.6; } }
