@@ -19,7 +19,7 @@ function _styles() {
     '#nx-btaviso .bt{font-size:16px;font-weight:700;margin:0 0 6px;}',
     '#nx-btaviso .bs{font-size:13.5px;line-height:1.45;color:var(--nx-muted,#aab);margin:0 0 12px;}',
     '#nx-btaviso .bp{display:block;width:100%;padding:14px;border:none;border-radius:14px;font-size:16px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#00c8ff,#a855f7);font-family:inherit;}',
-    '#nx-btaviso .bn{display:block;width:100%;margin-top:8px;padding:10px;min-height:44px;border:none;background:transparent;color:var(--nx-muted,#aab);font-size:14px;cursor:pointer;font-family:inherit;}'
+    '#nx-btaviso .bn{display:block;width:100%;margin-top:8px;padding:10px;border:none;background:transparent;color:var(--nx-muted,#aab);font-size:14px;cursor:pointer;font-family:inherit;}'
   ].join('\n');
   document.head.appendChild(s);
 }

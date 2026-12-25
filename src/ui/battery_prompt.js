@@ -53,7 +53,7 @@ function _injectStyles() {
     + ' #nexo-bat-overlay .bat-why { background: var(--nx-surface); border: 1px solid var(--nx-line); border-radius: 14px; padding: 11px 13px; font-size: 13px; color: var(--nx-text); margin: 4px 0 16px; text-align: left; }'
     + ' #nexo-bat-overlay .bat-ok { color: var(--nx-cyan); font-weight: 700; }'
     + ' #nexo-bat-overlay .bat-primary { display: block; width: 100%; margin: 6px 0; padding: 15px; background: var(--nx-grad); color: #fff; border: none; border-radius: 14px; font-weight: 700; font-size: 15px; cursor: pointer; box-shadow: 0 10px 30px rgba(0,200,255,0.35), 0 4px 12px rgba(168,85,247,0.35); }'
-    + ' #nexo-bat-overlay .bat-ghost { display: block; width: 100%; margin: 4px 0 0; padding: 10px; min-height: 44px; background: transparent; color: var(--nx-muted); border: none; font-size: 13px; cursor: pointer; }'
+    + ' #nexo-bat-overlay .bat-ghost { display: block; width: 100%; margin: 4px 0 0; padding: 10px; background: transparent; color: var(--nx-muted); border: none; font-size: 13px; cursor: pointer; }'
     + '';
   document.head.appendChild(style);
 }
