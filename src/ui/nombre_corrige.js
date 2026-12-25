@@ -15,7 +15,7 @@ import { isBlocked } from './bloqueo.js';
 import { vaultAppendMessage, vaultDeleteMessage } from '../vault/vault_manager.js';
 import { NAME_FIX_MS, limpiaNombre } from './display_name.js';
 
-var FILE = 'nexo_name_fix.json', NX_RE = /^nx[0-9a-z]{8}$/, TARDA_MS = 30 * 86400000; // lo que la app insiste como mucho con un aviso oculto (late_ts.js)
+var FILE = 'nexo_name_fix.json', NX_RE = /^nx[0-9a-z]{8}$/, TARDA_MS = 3 * 86400000; // lo que la app insiste como mucho con un aviso oculto (late_ts.js)
 var _st = null;          // { a, n, ts, to: [NEXO ID a los que aún no salió] }
 var _ids = new Map();    // copia oculta → contacto (se borra al entregarse)
 var _puesto = false;

@@ -3,6 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
+import { cortaEnvio } from './ble_borrado.js';
 import { corta } from './corta.js'; // F-167
 import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenvío de fotos AVIF
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
@@ -760,7 +761,7 @@ export function _deleteForMe(cid, id) {
   if (el) el.remove();
   _renderedMessageIds.delete(id);
   if (_replyTo && _replyTo.id === id) _cancelReply();
-  _outboxForget(id);
+  _outboxForget(id); try { cortaEnvio(window.bleInterface && window.bleInterface.ackSystem, id, Object.assign(new Error('Mensaje borrado'), { code: 'PEER_ABSENT' })); } catch (e) {} // i18n-ok: si estaba saliendo, se para
   vaultDeleteMessage(cid, id).then(function() { return _refreshChatPreview(cid); }).catch(function() {});
   unpinId(cid, id, true); // dueño 23-11: un mensaje fijado que se borra deja de estar fijado (aquí; el otro sigue con el suyo)
   console.log('[CHAT] Mensaje eliminado para mí');
