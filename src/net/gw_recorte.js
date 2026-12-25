@@ -16,6 +16,7 @@ export function GwRecorte(net) {
   this.net = net;
   this.recortado = false;
   this.nueva = false;       // recortado por ser cuenta nueva, no por no prestar
+  this.corte = false;       // recortado por no prestar: tampoco archivos (la cuenta nueva sí: F-178)
   this.queda = -1;          // bytes de textos míos que quedan hoy (-1 = sin tope)
   this._at = 0; this._vuelo = 0;
   this._ev = new WeakMap(); // sobre → { ids: [mis textos], archivo }
@@ -35,11 +36,14 @@ GwRecorte.prototype = {
       self.recortado = o.recortado === true;
       self.queda = self.recortado && typeof o.queda === 'number' ? o.queda : -1;
       self.nueva = o.nueva === true;
+      self.corte = typeof o.corte === 'boolean' ? o.corte : self.recortado && !self.nueva;
+      if (self.net.gw && self.net.gw.mb) self.net.gw.mb.oye(o);
       if (o.aviso === true && !self._dicho) { self._dicho = true; try { window.dispatchEvent(new CustomEvent('nexo:gwlimite')); } catch (e) {} } // la hoja: gw_aviso.js
       if (!o.aviso) self._dicho = false;
       if (libre) console.log('[GW] El internet prestado vuelve a estar completo'); // i18n-ok: registro
     }, function(e) { self._vuelo--; console.warn('[GW] cuenta del internet prestado: ' + (e && e.message)); }); // i18n-ok: registro
   },
+  sinArchivos: function() { return this.corte; },
   visto: function() { this._pide('visto'); },
   // Del latido de gw_link.js, solo mientras no tengo internet propio
   repasa: function(now) {
@@ -75,13 +79,13 @@ GwRecorte.prototype = {
   deja: function(ev) {
     var m = this.recortado && this._ev.get(ev), self = this;
     if (!m) return true;
-    if (m.archivo) return false;
+    if (m.archivo) return !this.corte;
     return this.queda > 0 || m.ids.every(function(id) { return self._empezo.has(id); });
   },
   // ¿Este mensaje no cabe ya hoy por el internet de otro? (quien elige el camino lo quita y busca otro: Jump)
   agotado: function() { return this.recortado && this.queda <= 0 && !this.net._realOpenCount(); },
   // Un salto que acaba en el internet de otro también es internet prestado: ni archivos ni, agotado, textos
-  sinSalto: function(archivo) { return this.agotado() || !!(archivo && this.recortado && !this.net._realOpenCount()); },
+  sinSalto: function(archivo) { return this.agotado() || !!(archivo && this.corte && !this.net._realOpenCount()); },
   salto: function(id, n) {
     if (this.net._realOpenCount() || this._empezo.has(id) || this._callado(id)) return;
     this._empezo.add(id); _tope(this._empezo);

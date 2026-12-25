@@ -2569,7 +2569,7 @@ class NativePhone {
       }),
       // F-150: la cuenta del internet recíproco (GwRecipHome.kt), con la regla de la app (mismos vectores que GwRecip.kt). La prueba la prepara en
       // self.recip = { regla: GwRecip, texto, dia }; sin eso, sin recorte
-      gwRecip: wrap('gwRecip', (c) => {
+      gwRecip: wrap('gwRecip', (c, a) => {
         const R = self.recip, op = c.getString('op') || '';
         if (!R) return c.resolve({ recortado: false, queda: -1, semanas: 0, aviso: false });
         const g = new R.regla(R.texto), d = R.dia;
@@ -2590,7 +2590,7 @@ class NativePhone {
         if (R.cuenta) {
           const K = R.cuenta, q = new K.regla(K.texto), id = c.getString('id') || '', n = c.getInt('bytes') || 0;
           q.mes(K.mes, true);
-          if (op === 'cta_abre') out.cabe = q.abre(id, n); else if (op === 'cta_usa') q.usa(id, n); else if (op === 'cta_cierra') q.cierra(id); else if (op === 'cta_quedan') q.quedan(c.getArray('ids') || []);
+          if (op === 'cta_abre') out.cabe = q.abre(id, n); else if (op === 'cta_usa') q.usa(id, n); else if (op === 'cta_cierra') q.cierra(id); else if (op === 'cta_quedan') q.quedan((a && a.ids) || []);
           else if (op === 'cta_presta') q.presta(n); else if (op === 'cta_datos') out.cabe = q.datos(n); else if (op === 'cta_bolsa') out.cabe = q.bolsa(d, n); else if (op === 'cta_aviso') out.dilo = q.aviso();
           K.texto = q.texto(); out.cuenta = { tiene: q.tiene(), prestado: q.prestado(), usado: q.usado(), datos: q.datosMes(), bolsa: q.bolsaHoy(d), mes: K.mes };
         }

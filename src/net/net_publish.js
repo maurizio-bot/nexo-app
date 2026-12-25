@@ -726,6 +726,7 @@ export const netPublish = {
     if (qw > 0) return new Promise(function(res) { setTimeout(res, qw); }).then(function() { return self._publishEachNow(ev, timeoutMs, opts); });
     return self._publishEachNow(ev, timeoutMs, opts);
   },
+  _gwVuelta(id) { var m = this._gwVu || (this._gwVu = new Map()), n = m.get(id) || 0; m.delete(id); m.set(id, n + 1); if (m.size > 200) m.delete(m.keys().next().value); return n; },
   _publishEachNow(ev, timeoutMs, opts) {
     var self = this, only = opts && opts.only, t0 = Date.now();
     return new Promise(function(resolve) {
@@ -735,10 +736,11 @@ export const netPublish = {
       // Sin relés propios: un trozo del buzón de archivos sale por los puentes (parte 3; el puente lo acota por bytes). Lo demás
       // (borrados, el canal de diagnósticos…) no pasa por un puente. Se informa la URL del relé de verdad (va en el puntero).
       var viaGw = false;
-      if (!open.length && ev && ev.kind === BLOB_KIND && !only && !(self.gw && self.gw.rec && self.gw.rec.recortado)) { // F-150
+      if (!open.length && ev && ev.kind === BLOB_KIND && !only && !(self.gw && self.gw.rec && self.gw.rec.sinArchivos())) { // F-150
         viaGw = true;
         self.relays.forEach(function(r) { if (r.open && r.gw && r.realUrl && !open.some(function(o) { return o.u === r.realUrl; }) && (!self.gw || typeof self.gw.blobRelayOk !== 'function' || self.gw.blobRelayOk(r))) open.push({ r: r, u: r.realUrl }); });
       }
+      if (viaGw && open.length > 1) open = [open[self._gwVuelta(ev.id) % open.length]]; // F-178: cada trozo por UN puente (por tres, tres cobraban lo que uno pagó); si falla, el reintento va por el siguiente
       if (!open.length) { resolve([]); return; }
       self._quotaNote(ev);
       var oks = [], left = open.length, done = false, grace = null;

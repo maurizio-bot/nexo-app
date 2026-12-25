@@ -21,6 +21,7 @@
  * Lo que esta Fase NO hace (va en C/D/E): reenvío/fan-out por referencia, miniatura en el puntero, stream directo al
  * coincidir, blob-store de terceros. Los textos y el toque FCM (Fase A) siguen igual.
  */
+import { pesaAlPasar } from './gw_megas.js'; // F-178
 import { usoNota } from '../core/diag/uso_datos.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -227,7 +228,7 @@ export async function stageBlob(net, dataB64, opts) {
   var enc = st.enc, hash = st.hash, pieces = st.pieces, sk = st.sk, exp = st.exp;
   var timeout = o.publishTimeoutMs || 10000;
   var relays = st.relays, chunks = st.chunks, ids = st.ids;
-  var lastProgress = Date.now();
+  var lastProgress = Date.now(), mbId = hash.slice(0, 16);
   var stallMs = o.stallMs || STAGE_STALL_MS, retryMs = o.retryMs || STAGE_RETRY_MS;
   // Puente a internet, parte 4: sin internet propio, el puente fija trozos a la vez y esperas (Wi-Fi Direct: tandas grandes en
   // un paquete; Bluetooth: un trozo son segundos de radio). Se vuelve a mirar en cada tanda: si Wi-Fi Direct falla, lo que
@@ -238,7 +239,7 @@ export async function stageBlob(net, dataB64, opts) {
     for (;;) {
       try { await publishTry(i); usoNota('archivos', pieces[i].length); lastProgress = Date.now(); return; }
       catch (e) {
-        if (!e || e.code !== 'NET_DOWN' || Date.now() - lastProgress >= stallMs) throw e;
+        if (!e || e.code !== 'NET_DOWN' || e.sinMegas || Date.now() - lastProgress >= stallMs) throw e;
         console.log('[BLOB] Trozo ' + i + ' sin guardar; la subida avanzó hace ' + Math.round((Date.now() - lastProgress) / 1000) + ' s: lo reintento en ' + Math.round(retryMs / 1000) + ' s'); // i18n-ok: registro
         await new Promise(function(res) { setTimeout(res, retryMs); });
       }
@@ -246,6 +247,9 @@ export async function stageBlob(net, dataB64, opts) {
   };
   var publishTry = async function(i) {
     var tms = tmo();
+    // F-178: por el internet de otro, el archivo entero se aparta de mis megas antes de su primer trozo; sin sitio, espera (⏳)
+    var mb = net.gwOnly && net.gwOnly() && net.gw && net.gw.mb;
+    if (mb && !(await mb.abre(mbId, pesaAlPasar(Math.ceil(pieces.reduce(function(a, x, k) { return a + (chunks[k] ? 0 : x.length); }, 0) * 4 / 3))))) throw Object.assign(new Error('sin megas de internet prestado'), { code: 'NET_DOWN', sinMegas: true }); // i18n-ok: error interno
     var ev = await _stageEv(net, st, i);
     // 3151: con el relé propio sano, el trozo va SOLO a él (una copia: en datos móviles no se paga el archivo 3 veces, y sin los
     // límites de ritmo de los públicos); si no lo guarda, a los públicos como siempre
@@ -265,6 +269,7 @@ export async function stageBlob(net, dataB64, opts) {
     if (!ok.length) ok = await net.publishEach(ev, tms, { enough: PUBLISH_ENOUGH, graceMs: PUBLISH_GRACE_MS });
     if (!ok.length) ok = await net.publishEach(ev, tms, { enough: PUBLISH_ENOUGH, graceMs: PUBLISH_GRACE_MS }); // un reintento (el mismo evento: mismo id)
     if (!ok.length) throw Object.assign(new Error('Ningún relé guardó el trozo ' + i), { code: 'NET_DOWN' });
+    if (mb) mb.paga(mbId, JSON.stringify(['EVENT', ev]).length);
     ok.forEach(function(u) { if (relays.indexOf(u) < 0) relays.push(u); });
     chunks[i] = { i: i, n: pieces[i].length, id: ev.id, r: ok.map(function(u) { return relays.indexOf(u); }) };
     ids[i] = ev.id;
@@ -285,7 +290,7 @@ export async function stageBlob(net, dataB64, opts) {
     await Promise.all(batch);
     ups.set(upKey, pieces.length - b);
   }
-  } finally { ups.delete(upKey); }
+  } finally { ups.delete(upKey); if (net.gw && net.gw.mb) net.gw.mb.cierra(mbId); }
   // 3151: el relé propio, primero en el puntero (el que recibe lo intenta antes que a los públicos)
   var own = net.ownRelayUrls ? net.ownRelayUrls() : [];
   if (own.length && relays.length > 1) {

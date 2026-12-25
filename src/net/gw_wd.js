@@ -44,7 +44,7 @@ export var GW_WD_METHODS = {
   blobPar: function() { return this.wdAny() ? GW_BULK_PAR : 0; },
   // ¿Este relé-puente sirve para publicar un trozo? Si algún puente tiene Wi-Fi Direct, solo esos (uno sin él cargaría la
   // radio Bluetooth con la tanda grande y haría esperar a todos)
-  blobRelayOk: function(r) { var b = this._bridgeOfRelay(r); if (b && (b.paso || b.files === false)) return false; return !this.wdAny() || this.wdUp(b); },
+  blobRelayOk: function(r) { var b = this._bridgeOfRelay(r); if (b && b.files === false) return false; return !this.wdAny() || this.wdUp(b); },
   publishMs: function(t) { return this.wdAny() ? 180000 : Math.max(t || 0, 60000); }, // por Bluetooth un trozo son ~3 s de radio
   fetchBatch: function(r) { return this.wdUp(this._bridgeOfRelay(r)) ? GW_BULK_FETCH : FETCH_BATCH; },
   fetchMs: function(r, t) { return this.wdUp(this._bridgeOfRelay(r)) ? 60000 : Math.max(t || 0, 30000); }, // sin progreso tanto tiempo (net_link)

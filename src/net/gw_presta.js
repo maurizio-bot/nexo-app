@@ -5,9 +5,11 @@
 import { _plugin } from './net_link_shared.js';
 import { helped } from './gw_helpers.js';
 import { GW_RECIP } from './gw_recip.js';
+import { GW_CUENTA } from './gw_cuenta.js';
 
 var GW_VECINO_MS = 600000; // cada cuánto le digo a un contacto cómo va mi compañía (GwServe.VECINO_MS)
 var GENTE_MAX = 300, SUBIDOS_MAX = 60;
+var BOLSA_ENLACE = 2 * 1048576; // F-178: de la bolsa común de quien no da el comprobante, lo de un solo enlace al día (reparto: quien la quiera entera reconecta)
 
 function _pide(op, extra) {
   var pl = _plugin();
@@ -29,7 +31,8 @@ var _propio = '';
 export function comprobanteTexto() { return 'comprobante de app oficial: ' + (_propio || 'sin mirar aún') + '\n'; } // i18n-ok: diagnóstico
 
 export function GwPresta() {
-  this._m = new Map(); // persona o enlace → { dia, n: bytes subidos hoy }
+  this._m = new Map(); // persona o enlace → { dia, n: bytes subidos hoy, a: bytes de archivos de la bolsa }
+  this._cta = { datos: 0, bolsa: 0 }; // F-178: mis datos móviles de este mes para otros y la bolsa de hoy, según el nativo
 }
 GwPresta.prototype = {
   _de: function(k) {
@@ -37,9 +40,9 @@ GwPresta.prototype = {
     if (!c || c.dia !== dia) { c = { dia: dia, n: 0 }; this._m.delete(k); this._m.set(k, c); if (this._m.size > GENTE_MAX) this._m.delete(this._m.keys().next().value); }
     return c;
   },
-  _anota: function(from, n, gw, dev) {
+  _anota: function(from, n, gw, dev, ya) {
     var c = this._de(from), suyo = _suyo(gw, from, dev); c.n += n;
-    return _pide('sube', { id: from, bytes: n, suyo: suyo }).then(function(o) {
+    return _pide('sube', { id: from, bytes: n, suyo: suyo, ya: !!ya }).then(function(o) {
       if (!o) return;
       if (o.sube > c.n) c.n = o.sube; // lo que subió con la app cerrada también cuenta
       c.ok = o.comprobado === true;
@@ -54,7 +57,7 @@ GwPresta.prototype = {
   },
   comprueba: function(gw, from, dev, d) {
     var c = this._de(from); if (typeof d !== 'string' || d.length > 40000 || !_suyo(gw, from, dev)) return;
-    _pide('comprueba', { id: from, d: d }).then(function(o) { if (o && o.comprobado === true) c.ok = true; });
+    _pide('comprueba', { id: from, d: d }).then(function(o) { if (!o || o.comprobado !== true || c.ok) return; c.ok = true; gw._srvAsk(from, dev); }); // y se lo digo con otra oferta
   },
   // Me preguntó: se lee su cuenta para tenerla cuando suba algo
   pregunta: function(from) { this._anota(from, 0); },
@@ -68,16 +71,38 @@ GwPresta.prototype = {
     l.n += bytes; this._anota(from, bytes, gw, dev);
     return true;
   },
+  // F-178 (dueño 25-12: todos con todos). ¿Le paso n bytes más de archivos? A quien probó que lleva la app oficial, con los topes de siempre
+  // (_blobSpend): ya se limita él. A los demás (un desconocido, o un teléfono que no puede probarlo), de una bolsa pequeña entre todos ellos: así una
+  // app modificada saca de cada teléfono, como mucho, eso. Y con mis datos móviles, hasta un tope al mes.
+  _oficial: function(gw, from, dev) { return this._de(from).ok === true && _suyo(gw, from, dev); },
+  _conDatos: function(gw) { return !(gw.net && gw.net.wifi && !gw.net._datos); },
+  pasa: function(gw, from, dev, n) {
+    if (this._conDatos(gw) && this._cta.datos + n > GW_CUENTA.DATOS_MES) return false;
+    if (this._oficial(gw, from, dev)) return true;
+    return this._cta.bolsa + n <= GW_CUENTA.BOLSA_DIA && (this._de('l|' + gw._linkKey(dev)).a || 0) + n <= BOLSA_ENLACE;
+  },
+  _oyeCta: function(o) { if (o && o.cuenta) this._cta = { datos: o.cuenta.datos || 0, bolsa: o.cuenta.bolsa || 0 }; },
+  gasta: function(gw, from, dev, n) {
+    var self = this, oye = function(o) { self._oyeCta(o); };
+    if (this._conDatos(gw)) { this._cta.datos += n; _pide('cta_datos', { bytes: n }).then(oye); }
+    if (this._oficial(gw, from, dev)) return;
+    var l = this._de('l|' + gw._linkKey(dev)); l.a = (l.a || 0) + n; this._cta.bolsa += n;
+    _pide('cta_bolsa', { bytes: n }).then(oye);
+  },
+  // Al abrirle la sesión, y no a los 25 KB: su primer archivo ya se reconoce. A un desconocido no se le pide (los certificados lo distinguirían)
+  pideComprobante: function(gw, from, dev) { if (!this._oficial(gw, from, dev)) this._anota(from, 0, gw, dev, true); },
   // Subió por mí: el préstamo cuenta cuando el relé lo ACEPTA, no por abrir la sesión
-  subido: function(s, id) {
+  // bytes = es un trozo de archivo: suma a lo que he prestado (F-178)
+  subido: function(s, id, bytes) {
     if (!id) return;
-    s.subidos = s.subidos || new Set(); s.subidos.add(id);
-    if (s.subidos.size > SUBIDOS_MAX) s.subidos.delete(s.subidos.values().next().value);
+    s.subidos = s.subidos || new Map(); s.subidos.set(id, bytes || 0);
+    if (s.subidos.size > SUBIDOS_MAX) s.subidos.delete(s.subidos.keys().next().value);
   },
   baja: function(s, d) {
     if (!s.subidos || !s.subidos.size || d.slice(0, 5) !== '["OK"') return;
     var o; try { o = JSON.parse(d); } catch (e) { return; }
-    if (!s.subidos.delete(o[1]) || o[2] !== true) return;
+    var n = s.subidos.get(o[1]); if (!s.subidos.delete(o[1]) || o[2] !== true) return;
+    if (n) _pide('cta_presta', { bytes: n });
     var dia = new Date().toDateString();
     if (s.prestoDia === dia) return; // una vez por sesión y día basta
     s.prestoDia = dia; _pide('presto', { id: s.from });

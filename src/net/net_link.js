@@ -366,7 +366,7 @@ export class NetLink {
     if (!this.mailboxOk(nexoId)) return false;
     if (!this.gwOnly()) return true;
     var max = this.gw && typeof this.gw.fileMaxB64 === 'function' ? this.gw.fileMaxB64() : GW_FILE_MAX_B64;
-    return typeof b64len === 'number' && b64len > 0 && b64len <= max;
+    return typeof b64len === 'number' && b64len > 0 && b64len <= max && this.gw.mb.cabe(b64len);
   }
   // Parte 4 del puente: una foto/archivo con este contacto por internet va al BUZÓN DE ARCHIVOS aunque esté en línea (yo sin
   // internet propio, o él está por un puente): sus trozos el puente los acota por bytes y los lleva en un paquete por Wi-Fi
