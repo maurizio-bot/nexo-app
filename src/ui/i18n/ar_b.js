@@ -869,7 +869,6 @@ export default {
   lat_t: "السوط", // D-9: látigo
   lat_txt: "🐙 جلدة!",
   lat_uno: "السوط بين شخصين فقط (افتح دردشة جهة اتصال)",
-  lat_min: "يكفي الآن: حاول بعد {n} د",
   lat_seg: "انتظر {n} ث للضربة التالية",
   lat_off: "السوط: بلا اهتزاز ولا صوت",
   lat_on: "السوط: الشعور به من جديد",
@@ -946,6 +945,7 @@ export default {
   duelo_ahora_no: "ليس الآن",
   duelo_ido: "{n} غادر اللعبة",
   duelo_pausa: "إيقاف مؤقت: {n} خرج للحظة",
+  duelo_pausa_el: "{n} أوقف اللعبة مؤقتًا",
   // D-12
   name_gate_7d: "إذا أخطأت، يمكنك تصحيحه مرة واحدة خلال أول 7 أيام.",
   name_fix_title: "صحّح اسمك",
@@ -973,4 +973,11 @@ export default {
   cer_te_saluda: "👋 {name} يلقي عليك التحية",
   cer_opcion: "التحيات بين جهات الاتصال",
   cer_opcion_s: "لا تظهر إلا إذا كانت مفعّلة لديكما معًا.",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "يسار",
+  game_k_gir: "تدوير",
+  game_k_der: "يمين",
+  game_k_baj: "أسفل",
+  game_k_sol: "إسقاط",
+  game_c4_col: "العمود {n}",
 };

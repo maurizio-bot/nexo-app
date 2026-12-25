@@ -443,7 +443,7 @@ ChatStream.prototype._sendWindow = function() {
       // textos del usuario se quedaban en «!»): lo de FONDO cede internet mientras dure la calma tras un límite; queda pendiente y Fénix
       // lo reintenta luego (lo del usuario va primero).
       if (self.type === 'file' && _isNetDevice(self.deviceId) && _grandeCorteTor(self.ble && self.ble.net, self.ackSystem && self.ackSystem._resolveNexoId ? self.ackSystem._resolveNexoId(self.deviceId) : null, self.total * self.chunkSize)) { console.log('[ChatStream] «Usar Tor siempre» a mitad: el archivo grande deja los relés normales y queda pendiente msgId=' + self.msgId); self._giveUpPending(); return; } // i18n-ok: registro. F14 c2
-      if (self._bgShouldYieldNet()) { console.log('[ChatStream] Respaldo Fénix cede (app a la vista o relés limitando): queda pendiente msgId=' + self.msgId); self._giveUpPending(); return; } // i18n-ok: registro
+      if (self._bgShouldYieldNet()) { console.log('[ChatStream] Respaldo Fénix cede (app a la vista o relés limitando): queda pendiente msgId=' + self.msgId); self._giveUpPending(!!self.ble && self.ble._foreground === true); return; } // i18n-ok: registro
       if (self._netStoredRecently(idx)) { // 3353: un relé ya lo tiene: no se republica (se espera el ✓✓)
         self.sentMask[idx] = true;
         if (!self._storedSkipLogged) { self._storedSkipLogged = true; console.log('[ChatStream] Ya guardado en un relé hace poco: no se republica, espero ✓✓ msgId=' + self.msgId); } // i18n-ok: registro
@@ -545,9 +545,9 @@ ChatStream.prototype._busyBackoff = function() {
   return _busyBackoffMs(n);
 };
 // #129: dejar el envío pendiente (se reanuda al volver a haber camino). Reutilizado por _sendFailed y por la contrapresión.
-ChatStream.prototype._giveUpPending = function() {
+ChatStream.prototype._giveUpPending = function(frente) { // frente (F-170): cedió a la persona; el contacto no falló
   var self = this;
-  var e = new Error('Contacto no disponible: queda pendiente'); e.code = 'PEER_ABSENT';
+  var e = new Error('Contacto no disponible: queda pendiente'); e.code = 'PEER_ABSENT'; if (frente) e.cede = 'frente';
   var rej = self.reject; self.reject = null;
   self.abort();
   self.ackSystem.outgoingStreams.delete(self.msgId);
@@ -756,6 +756,7 @@ ChatStream.prototype._onWindowTimeout = function() {
     // escritura nativa: un Bluetooth que el nativo del otro sí contesta (pings) pero cuya app no confirma se martillaba 8 ventanas aunque
     // el contacto ya estuviera en línea por internet (salió por Bluetooth porque en ese instante los relés reconectaban).
     if (self.windowStart === 0 && !(self.lastAckAt && Date.now() - self.lastAckAt < 2 * self.windowTimeoutMs) && self.windowRetryCount >= BT_SILENT_SWITCH_RETRIES && self._betterPathNow()) return;
+    if (self.windowStart === 0 && !self._ackAt && self.windowRetryCount >= (self._lanDormida() ? 1 : BT_SILENT_SWITCH_RETRIES) && self._lanSinApp()) return; // F-169: igual por Wi-Fi local con su app dormida
     // M10c: el otro no confirma ni un trozo (su app duerme; solo su nativo, que guarda mensajes enteros): el texto va una vez ENTERO (chat_stream_path)
     if (self.windowStart === 0 && !self._ackAt && self.windowRetryCount >= BT_SILENT_SWITCH_RETRIES && !(self.meta && (self.meta.dst || self.meta.fwd || _isFenixTx(self.meta))) && self.ackSystem._btIsBt && self.ackSystem._btIsBt(self.deviceId) && self._btWholeRescue()) return;
     // 3044: respaldo Fénix con el enlace vivo y ni un trozo confirmado → la app del otro duerme: se rinde (ver FENIX_SILENT_RETRIES)
@@ -789,8 +790,7 @@ ChatStream.prototype._onWindowTimeout = function() {
         var nxS = self._peerNexoId();
         self._etapa('dormido');
         console.log('[ChatStream] Archivo sin un trozo confirmado en ' + self.windowRetryCount + ' ventanas con el enlace vivo: la app del otro duerme; la despierto y pruebo con 1 trozo cada ' + Math.round(SLEEP_PROBE_MS / 1000) + ' s msgId=' + self.msgId);
-        try { if (nxS && self.ble && typeof self.ble._wakeSleepingPeer === 'function') self.ble._wakeSleepingPeer(nxS, 'archivo sin confirmar'); } catch (e) {}
-        try { if (nxS && self.ble && typeof self.ble._noteWakePending === 'function') self.ble._noteWakePending(nxS); } catch (e) {}
+        self._despierta(nxS, 'archivo sin confirmar');
       }
       if (nowS - self._sleepSince < SLEEP_PROBE_MAX_MS) {
         self.windowRetryCount = SLEEP_FILE_RETRIES;

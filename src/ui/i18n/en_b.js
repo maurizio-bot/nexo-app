@@ -868,7 +868,6 @@ export default {
   lat_t: "Whip", // D-9: látigo
   lat_txt: "🐙 Whip crack!",
   lat_uno: "The whip is between two people (open a contact's chat)",
-  lat_min: "That's plenty for now: try again in {n} min",
   lat_seg: "Wait {n} s before the next one",
   lat_off: "Whip: no shake or sound",
   lat_on: "Whip: feel it again",
@@ -945,6 +944,7 @@ export default {
   duelo_ahora_no: "Not now",
   duelo_ido: "{n} left the game",
   duelo_pausa: "Paused: {n} stepped away",
+  duelo_pausa_el: "{n} paused the game",
   // D-12
   name_gate_7d: "If you make a mistake, you can correct it once within the first 7 days.",
   name_fix_title: "Correct your name",
@@ -972,4 +972,11 @@ export default {
   cer_te_saluda: "👋 {name} says hi",
   cer_opcion: "Greetings between contacts",
   cer_opcion_s: "They only show if you both have them on.",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Left",
+  game_k_gir: "Rotate",
+  game_k_der: "Right",
+  game_k_baj: "Down",
+  game_k_sol: "Drop",
+  game_c4_col: "Column {n}",
 };

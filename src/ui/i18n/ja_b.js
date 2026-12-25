@@ -869,7 +869,6 @@ export default {
   lat_t: "ムチ", // D-9: látigo
   lat_txt: "🐙 ピシッ！",
   lat_uno: "ムチは2人用です（連絡先のチャットを開いてください）",
-  lat_min: "もう十分です：{n}分後にどうぞ",
   lat_seg: "次まで{n}秒お待ちください",
   lat_off: "ムチ：揺れと音なし",
   lat_on: "ムチ：また感じる",
@@ -946,6 +945,7 @@ export default {
   duelo_ahora_no: "あとで",
   duelo_ido: "{n}がゲームを離れました",
   duelo_pausa: "一時停止中：{n}が少し離れています",
+  duelo_pausa_el: "{n}さんが一時停止しました",
   // D-12
   name_gate_7d: "間違えた場合は、最初の7日間に1回だけ修正できます。",
   name_fix_title: "名前を修正",
@@ -973,4 +973,11 @@ export default {
   cer_te_saluda: "👋 {name}さんからあいさつ",
   cer_opcion: "連絡先どうしのあいさつ",
   cer_opcion_s: "お互いがオンにしているときだけ表示されます。",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "左",
+  game_k_gir: "回転",
+  game_k_der: "右",
+  game_k_baj: "下",
+  game_k_sol: "落とす",
+  game_c4_col: "{n}列目",
 };

@@ -603,9 +603,12 @@ class MsgNotifier(private val ctx: Context) {
             }
             val filter = try { sys?.currentInterruptionFilter ?: SilencedPolicy.FILTER_ALL } catch (e: Exception) { SilencedPolicy.FILTER_ALL }
             val id = notifId(chatId)
-            val active: Boolean? = try { sys?.activeNotifications?.any { it.id == id } } catch (e: Exception) { null }
-            val verdict = SilencedPolicy.alertVerdict(chState, filter, bypass, am.ringerMode, active)
-            logNative(if (verdict == "suena") "INFO" else "WARN", "Aviso de mensaje publicado (pantalla ${if (pm.isInteractive) "encendida" else "apagada"}): $verdict")
+            val timbre = am.ringerMode; val pantalla = if (pm.isInteractive) "encendida" else "apagada" // como estaban al publicarlo
+            SilencedPolicy.quedo({ ms, f -> android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ try { f() } catch (e: Throwable) { } }, ms) },
+                { try { sys?.activeNotifications?.any { it.id == id } } catch (e: Exception) { null } }, { book.get(chatId) != null }) { active ->
+                val verdict = SilencedPolicy.alertVerdict(chState, filter, bypass, timbre, active)
+                logNative(if (verdict == "suena") "INFO" else "WARN", "Aviso de mensaje publicado (pantalla $pantalla): $verdict")
+            }
         } catch (e: Throwable) { }
     }
     internal fun logNative(level: String, msg: String) {

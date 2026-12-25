@@ -51,7 +51,7 @@ internal class NetBgRele(val url: String) {
     @Synchronized fun conecta(since: Long) {
         if (gapSince < 0) gapSince = since
         gapAsked = false; gapConn = gapSince; authed = false; openedAt = 0L
-        reto = ""; repide = false; porLotes = false; aceptadas.clear(); firmadas.clear(); pend.clear(); pubDe.clear()
+        reto = ""; repide = false; porLotes = false; unaN = 0; aceptadas.clear(); firmadas.clear(); pend.clear(); pubDe.clear()
         pedidas = emptySet(); porEose = 0; if (mas) { mas = false; loteAt = 0L }
     }
     @Synchronized fun debe(desde: Long) { gapSince = if (gapSince < 0) desde else minOf(gapSince, desde); gapAsked = false }
@@ -72,11 +72,12 @@ internal class NetBgRele(val url: String) {
     private var authAt = 0L
     private var authLim: RelayPolicy.Pause? = null
     /** Un reto distinto deja sin valor lo firmado con el anterior. */
-    @Synchronized fun nuevoReto(c: String) { if (c != reto) { reto = c; firmadas.clear(); aceptadas.clear(); pend.clear(); alPedir = emptySet() } }
+    @Synchronized fun nuevoReto(c: String) { if (c != reto) { reto = c; unaN = 0; firmadas.clear(); aceptadas.clear(); pend.clear(); alPedir = emptySet() } }
     @Synchronized fun authHasta(now: Long): Long = authLim?.hasta?.takeIf { it > now } ?: 0L
     /** De estas etiquetas, las que aún no se firmaron en esta conexión (con un límite en marcha, ninguna). */
     @Synchronized fun porFirmar(pubs: Collection<String>, now: Long): List<String> {
         if (reto.isEmpty() || authHasta(now) > 0) return emptyList() // (porLotes sigue como estaba)
+        if (una) { porLotes = false; return pubs.filter { it !in firmadas && it !in pubDe.values }.take(maxOf(0, 2 - unaN)).also { unaN += it.size } }
         // F-152: con más de MAX_AUTH, también por lotes (las primeras, las de los chats recientes); antes, de la 41 en adelante no se firmaba ninguna
         val faltan = pubs.filter { it !in firmadas }; val frena = lote(authLim, now); val lote = if (frena > 0) frena else MAX_AUTH
         if (frena == 0 && !mas && faltan.size <= lote) { porLotes = false; return faltan }
@@ -96,9 +97,17 @@ internal class NetBgRele(val url: String) {
     /** Aceptó alguna y no contesta a las demás: se le pide ya con las que valen (las que lleguen tarde, vuelven a pedir). */
     @Synchronized fun authTarda(now: Long): Boolean = (authed && pend.isNotEmpty() && now - authAt > 3000).also { if (it) pend.clear() }
     @Synchronized fun esAuth(evId: String) = evId in pubDe
+    // F-170: relés (nos.lol, nostr.mom: strfry) que aceptan UNA clave por conexión y, desde la 21.ª de esa conexión, «too many auth attempts»
+    // hasta que se cierre; leer no lo piden. Ninguna pausa servía. Como la app (net_una.js): una por conexión y otra de sonda (si la acepta,
+    // vuelve a ser como los demás).
+    private var una = false; private var unaN = 0
+    @Synchronized fun esUna() { if (una) return; una = true; authLim = null; mas = false; loteAt = 0L; if (porLotes || repide) { porLotes = false; repide = true } }
+    fun trasLimite(now: Long) = synchronized(this) { lote(authLim, now) > 0 }
     /** Respuesta a una identificación mía. true = ya contestó a todas y alguna valió: toca (volver a) pedirle lo suyo. */
-    @Synchronized fun authContesta(evId: String, ok: Boolean): Boolean {
+    @Synchronized fun authContesta(evId: String, ok: Boolean, por: String = ""): Boolean {
         val pub = pubDe[evId] ?: return false
+        if (!ok && aceptadas.isNotEmpty() && AUTH_UNA.containsMatchIn(por)) { unaN = 2; esUna() }
+        if (ok && una && aceptadas.isNotEmpty() && pub !in aceptadas) { una = false; repide = true }
         val aTiempo = pend.remove(evId)
         if (ok) { authed = true; firmadas.add(pub); aceptadas.add(pub); if (gapConn >= 0) debe(gapConn) }
         if (!aTiempo) { if (ok) repide = true; return false } // el bucle junta las tardías en una sola petición
@@ -107,6 +116,7 @@ internal class NetBgRele(val url: String) {
     /** El relé limita la identificación (evId = el AUTH que rechazó; "" = NOTICE o CLOSED): esa y las que no contestó se firman otra vez
      *  cuando pase. true = límite nuevo. */
     @Synchronized fun authLimita(msg: String, now: Long, evId: String = ""): Boolean {
+        if (una && evId.isNotEmpty()) return false // F-170: ese límite es de la conexión y no hacen falta más
         val otra = (if (evId.isEmpty()) pend.toList() else listOf(evId)).mapNotNull { pubDe[it] }
         if (otra.isNotEmpty()) { firmadas.removeAll(otra.toSet()); repide = true }
         if (evId.isEmpty()) pend.clear()
@@ -158,6 +168,7 @@ internal class NetBgRele(val url: String) {
         const val FUERA_MS = 30_000L
         const val LOTE_MS = 8_000L
         fun lote(l: RelayPolicy.Pause?, now: Long): Int = if (l == null || now - l.hasta > RelayPolicy.LIMIT_FORGET_MS) 0 else maxOf(2, 16 shr l.n.coerceIn(1, 4))
+        private val AUTH_UNA = Regex("already authenticated as (a )?different", RegexOption.IGNORE_CASE) // el mismo que la app (net_una.js)
         private val AUTH_LIM = Regex("too many auth", RegexOption.IGNORE_CASE) // el mismo que la app (net_relays.js AUTH_LIM)
         fun esLimiteAuth(msg: String): Boolean = AUTH_LIM.containsMatchIn(msg)
     }

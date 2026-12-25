@@ -869,7 +869,6 @@ export default {
   lat_t: "Cambuk", // D-9: látigo
   lat_txt: "🐙 Cetar!",
   lat_uno: "Cambuk hanya untuk dua orang (buka chat seorang kontak)",
-  lat_min: "Sudah cukup: coba lagi dalam {n} mnt",
   lat_seg: "Tunggu {n} dtk untuk cambukan berikutnya",
   lat_off: "Cambuk: tanpa guncangan dan suara",
   lat_on: "Cambuk: rasakan lagi",
@@ -946,6 +945,7 @@ export default {
   duelo_ahora_no: "Nanti saja",
   duelo_ido: "{n} meninggalkan permainan",
   duelo_pausa: "Jeda: {n} keluar sebentar",
+  duelo_pausa_el: "{n} menjeda permainan",
   // D-12
   name_gate_7d: "Jika salah, Anda bisa memperbaikinya sekali dalam 7 hari pertama.",
   name_fix_title: "Perbaiki nama Anda",
@@ -973,4 +973,11 @@ export default {
   cer_te_saluda: "👋 {name} menyapamu",
   cer_opcion: "Sapaan antar kontak",
   cer_opcion_s: "Hanya terlihat jika kalian berdua mengaktifkannya.",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Kiri",
+  game_k_gir: "Putar",
+  game_k_der: "Kanan",
+  game_k_baj: "Turun",
+  game_k_sol: "Jatuhkan",
+  game_c4_col: "Kolom {n}",
 };

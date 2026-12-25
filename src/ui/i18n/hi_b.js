@@ -869,7 +869,6 @@ export default {
   lat_t: "चाबुक", // D-9: látigo
   lat_txt: "🐙 सटाक!",
   lat_uno: "चाबुक दो लोगों के बीच है (किसी संपर्क की चैट खोलें)",
-  lat_min: "अभी के लिए काफ़ी है: {n} मिनट में फिर आज़माएँ",
   lat_seg: "अगले के लिए {n} सेकंड रुकें",
   lat_off: "चाबुक: न झटका, न आवाज़",
   lat_on: "चाबुक: फिर महसूस करें",
@@ -946,6 +945,7 @@ export default {
   duelo_ahora_no: "अभी नहीं",
   duelo_ido: "{n} ने खेल छोड़ दिया",
   duelo_pausa: "रुका हुआ: {n} थोड़ी देर के लिए बाहर",
+  duelo_pausa_el: "{n} ने खेल रोका है",
   // D-12
   name_gate_7d: "गलती हो जाए तो पहले 7 दिनों में इसे एक बार ठीक कर सकते हैं।",
   name_fix_title: "अपना नाम ठीक करें",
@@ -973,4 +973,11 @@ export default {
   cer_te_saluda: "👋 {name} ने आपको नमस्ते कहा",
   cer_opcion: "संपर्कों के बीच नमस्ते",
   cer_opcion_s: "यह तभी दिखता है जब दोनों ने इसे चालू किया हो।",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "बाएँ",
+  game_k_gir: "घुमाएँ",
+  game_k_der: "दाएँ",
+  game_k_baj: "नीचे",
+  game_k_sol: "गिराएँ",
+  game_c4_col: "कॉलम {n}",
 };

@@ -80,7 +80,7 @@ function _viewerSaveBtn(src, type) {
   dlBtn.innerHTML = _ICON_DL;
   dlBtn.title = t('media_save_gallery', 'Guardar en galería');
   var bottom = type === 'video' ? 'max(calc(7.5vh + 64px), calc(20px + env(safe-area-inset-bottom,0px)))' : 'calc(20px + env(safe-area-inset-bottom,0px))';
-  dlBtn.style.cssText = 'position:absolute;bottom:' + bottom + ';right:calc(18px + env(safe-area-inset-right,0px));width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.08);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:5001;padding:0;';
+  dlBtn.style.cssText = 'position:absolute;bottom:' + bottom + ';right:calc(18px + env(safe-area-inset-right,0px));width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.08);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:5001;padding:0;';
   dlBtn.onclick = function(e) { if (e) e.stopPropagation(); _saveMediaToGallery(src, type, dlBtn); };
   return dlBtn;
 }

@@ -869,7 +869,6 @@ export default {
   lat_t: "Кнут", // D-9: látigo
   lat_txt: "🐙 Щелчок кнутом!",
   lat_uno: "Кнут — для двоих (откройте чат контакта)",
-  lat_min: "Пока хватит: попробуйте через {n} мин",
   lat_seg: "Подождите {n} с до следующего",
   lat_off: "Кнут: без встряски и звука",
   lat_on: "Кнут: чувствовать снова",
@@ -946,6 +945,7 @@ export default {
   duelo_ahora_no: "Не сейчас",
   duelo_ido: "{n} покидает игру",
   duelo_pausa: "Пауза: {n} ненадолго отсутствует",
+  duelo_pausa_el: "{n}: пауза в игре",
   // D-12
   name_gate_7d: "Если ошиблись, имя можно исправить один раз в первые 7 дней.",
   name_fix_title: "Исправьте имя",
@@ -973,4 +973,11 @@ export default {
   cer_te_saluda: "👋 {name} здоровается с вами",
   cer_opcion: "Приветствия между контактами",
   cer_opcion_s: "Видны, только если включены у вас обоих.",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Влево",
+  game_k_gir: "Повернуть",
+  game_k_der: "Вправо",
+  game_k_baj: "Вниз",
+  game_k_sol: "Сбросить",
+  game_c4_col: "Столбец {n}",
 };

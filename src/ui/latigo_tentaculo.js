@@ -60,9 +60,9 @@ function _burbujas(x, t, w, h) {
   }
   x.restore();
 }
-/** Saca el tentáculo; `trueno` se llama en el golpe (0,40 s). false si ya hay uno en pantalla. */
+/** Saca el tentáculo; `trueno` se llama en el golpe (0,40 s). Con otro en pantalla (ráfaga), ese se va y empieza este. */
 export function sacaTentaculo(trueno) {
-  if (document.getElementById('nx-tentaculo')) return false;
+  var viejo = document.getElementById('nx-tentaculo'); if (viejo) viejo.remove();
   var c = document.createElement('canvas'), w = window.innerWidth || 360, h = window.innerHeight || 640, d = Math.min(window.devicePixelRatio || 1, 2), x = null, t0 = 0;
   c.id = 'nx-tentaculo'; c.setAttribute('aria-hidden', 'true'); c.width = Math.round(w * d); c.height = Math.round(h * d);
   c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9500;'; // encima del chat, debajo de una llamada
