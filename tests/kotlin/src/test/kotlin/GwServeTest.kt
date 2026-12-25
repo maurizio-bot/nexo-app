@@ -80,6 +80,14 @@ class GwServeTest {
         assertTrue(r.socks.single().up.size in 5..6); assertTrue(r.f.sent.none { it.second.optString("op") == "ct" }, "ni se gasta lo que se le pide al otro")
         r.gw.handle("s24", ig("cp", otro) { it.put("d", "x") }); assertTrue(r.cuenta.llegaron.isEmpty())
     }
+    // La ayuda es de quien está al otro lado del enlace, no del nombre que diga
+    @Test fun laAyudaEsDelEnlace() {
+        val otro = "nxoootrooo"; val r = Rig(helpers = mutableSetOf(otro)); val sid = "0123456789ab"
+        r.gw.handle("s24", ig("q", otro)); assertEquals(0, r.f.sent.last { it.second.optString("op") == "a" }.second.optInt("f"))
+        r.gw.handle("s24", ig("o", otro) { it.put("s", sid).put("u", R) }); r.runLater(); assertEquals(0, r.f.sent.last { it.second.optString("op") == "k" }.second.optInt("f"))
+        r.gw.handle("s24", ig("f", otro) { it.put("s", sid).put("d", evFrame(1064)) }); assertEquals(0, r.socks.single().up.size)
+        val n = r.f.sent.size; r.down.single()("[\"EVENT\",\"s\",\"" + "y".repeat(20_000) + "\"]"); assertEquals(n, r.f.sent.size)
+    }
     @Test fun deUnDesconocidoNiSePideNiSeMira() {
         val r = Rig(helpers = mutableSetOf()); val pa = { o: JSONObject -> o.put("pa", 1); Unit }; r.cuenta.probados.add(A)
         r.gw.handle("bb02", ig("q", A, pa)); r.gw.handle("bb02", ig("o", A) { it.put("pa", 1).put("s", "0123456789ab").put("u", R) }); r.runLater()

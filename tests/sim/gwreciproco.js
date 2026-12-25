@@ -27,6 +27,7 @@ const { importSrc } = require('./srcmod');
     ble: { _sendMessageNative(dev, str) { sent.push({ dev, p: JSON.parse(str) }); return Promise.resolve(); }, _macToNexoId: new Map(), relay: null },
   };
   const gw = new GwLink(net);
+  const duenos = { devA: 'nxaaaaaaaa', devB: 'nxbbbbbbbb' }; net.ble.relay = { _duenoReal: (d) => duenos[d] || '', _isContact: () => true };
   gw.me = () => 'nxtttttttt';
   const A = 'nxaaaaaaaa', B = 'nxbbbbbbbb';
   const sleep = (ms) => new Promise((x) => setTimeout(x, ms));
@@ -59,6 +60,12 @@ const { importSrc } = require('./srcmod');
   // B no
   gw.handle({ v: 1, type: 'ig', op: 'q', from: B }, 'devB'); await sleep(5);
   chk('otro_no', last('a').p.f === 0);
+  // por el enlace de B, con el nombre de A: la ayuda de A es de A
+  gw.handle({ v: 1, type: 'ig', op: 'q', from: A }, 'devB'); await sleep(5); const f1 = last('a').p.f;
+  gw.handle({ v: 1, type: 'ig', op: 'o', from: A, s: 'ba9876543210', u: R }, 'devB'); await sleep(10); const wB = sockets[sockets.length - 1];
+  gw.handle({ v: 1, type: 'ig', op: 'f', from: A, s: 'ba9876543210', d: frame(1064, 'x'.repeat(30000)) }, 'devB'); await sleep(5); const nB = sent.length;
+  wB.onmessage({ data: '["EVENT","s",' + JSON.stringify({ content: 'y'.repeat(20000) }) + ']' }); await sleep(5);
+  chk('la_ayuda_es_del_enlace', f1 === 0 && last('k').p.s === 'ba9876543210' && last('k').p.f === 0 && wB !== ws && wB.up.length === 0 && sent.length === nB);
   // caduca
   const realNow = Date.now; Date.now = () => realNow() + 31 * 24 * 3600 * 1000;
   chk('caduca', !H.helped(A));
