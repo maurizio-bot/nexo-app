@@ -644,8 +644,8 @@ ChatStream.prototype._onWindowTimeout = function() {
   for (var i = self._windowStartAtSend; i < self._windowEndAtSend; i++) {
     if (!self.ackedMask[i]) { allAcked = false; break; }
   }
-  // 17: por internet, una ventana sin confirmar puede ser que los relés perdieran lo que nos repartían en vivo: se les vuelve a pedir lo reciente
-  if (!allAcked && self.type === 'chat' && _isNetDevice(self.deviceId) && self.ble && self.ble.net && typeof self.ble.net.resync === 'function') { try { self.ble.net.resync(self.msgId, self.startTime - 5000); } catch (e) {} }
+  // 17: por internet, una ventana sin confirmar puede ser que los relés perdieran lo que nos repartían en vivo: se les vuelve a pedir lo reciente. F-175: con el contacto fuera, solo en la primera vuelta caída (una confirmación perdida justo antes de irse); las siguientes no gastan datos: al volver él, su aviso reanuda el envío
+  if (!allAcked && self.type === 'chat' && _isNetDevice(self.deviceId) && self.ble && self.ble.net && typeof self.ble.net.resync === 'function' && (!self._downWaitMs || self._linkUp())) { try { self.ble.net.resync(self.msgId, self.startTime - 5000); } catch (e) {} }
   console.log('[ChatStream] _onWindowTimeout. ventanaOriginal=[' + self._windowStartAtSend + ',' + self._windowEndAtSend + ') allAcked=' + allAcked + ' windowStartActual=' + self.windowStart + ' msgId=' + self.msgId);
   if (allAcked) {
     console.log('[ChatStream] Ventana original completa por ACKs tardios. Resolviendo. msgId=' + self.msgId);

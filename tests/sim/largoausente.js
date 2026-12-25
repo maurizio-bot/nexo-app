@@ -12,7 +12,7 @@ const { importSrc } = require('./srcmod');
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
 const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
 const RELAYS = [];
-const LARGO = 120000;
+const LARGO = 120000, QUEDAN = 8000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
 const logs = [];
@@ -74,14 +74,15 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   console.log('internet', await waitFor(() => biA.linkOf(idB) === 'internet' && B.win.bleInterface.linkOf(idA) === 'internet', 60000));
   await sleep(3000);
   const largo = 'L' + Array.from({ length: LARGO }, (_, i) => 'abcdefghijklmnopqrstuvwxyz0123456789'[((i * 7919) ^ (i >> 3)) % 36]).join('');
-  const T = Date.now(), reqDe = (q) => rel.reduce((n, x) => n + (x.reqLog || []).filter((r) => r.tag.includes('p=' + q)).length, 0);
-  const conns = () => rel.map((x) => Array.from(x.wss.clients).map((c) => c.tag).join('+')).join(' ');
+  const reqDe = (q) => rel.reduce((n, x) => n + (x.reqLog || []).filter((r) => r.tag.includes('p=' + q)).length, 0);
+  // B se va sin despedirse y a A le quedan pocos segundos de darlo por presente (canReach dura 150 s desde lo último oído): se adelanta
+  // esa cuenta en vez de esperar 2 min. El envío arranca «en línea» y vence con el contacto ya fuera (el caso del S23).
+  nB.sinSalida(true); nB.setWifi(null); await sleep(1500);
+  { const p = biA.net.peers.get(idB); p.lastRx = Date.now() - 150000 + QUEDAN; }
+  const T = Date.now(), alSalir = !!biA.net.canReach(idB);
   sendText(A, largo);
   await waitFor(() => logs.some((l) => /\[A\].*\[ChatStream\] START/.test(l)), 15000);
-  await waitFor(() => { const s = Array.from(biA.ackSystem.outgoingStreams.values()).find((x) => x.total > 5); return s && s.windowStart > 0; }, 15000);
-  { const s = Array.from(biA.ackSystem.outgoingStreams.values()).find((x) => x.total > 5); console.log('stream', s && [s.deviceId, s.total, s.windowStart]); }
-  console.log('se va', Date.now() - T, 'tiene?', await esta(largo)());
-  nB.sinSalida(true); nB.setWifi(null);
+  console.log('arranca', Date.now() - T, 'en linea?', alSalir, 'por', biA.linkOf(idB));
   const stream = () => Array.from(biA.ackSystem.outgoingStreams.values()).find((x) => x.total > 5);
   let ev0 = rel.map((x) => x.stats.published), rq0 = reqDe('A'), l0 = logs.length;
   const mide = (que) => {
@@ -89,8 +90,10 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     const o = { que, s: Math.round((Date.now() - T) / 1000), pub: ev.map((x, i) => x - ev0[i]).join(','), req: rq - rq0, alcanza: !!biA.net.canReach(idB), va: s ? s.windowStart + '/' + s.total : '-', vence: k(/_onWindowTimeout/), caido: k(/enlace ca/), arranca: k(/ChatStream\] START/), repide: k(/vuelvo a pedir a/) };
     console.log(JSON.stringify(o)); ev0 = ev; rq0 = rq; l0 = logs.length; return o;
   };
-  const FUERA = +process.env.FUERA || 200, m = [];
-  for (let t = 0; t < FUERA; t += 20) { await sleep(20000); m.push(mide('fuera')); }
+  const m = [], quedoFuera = await waitFor(() => logs.some((l) => /\[A\].*enlace ca\S*do: espero a que vuelva/.test(l)), 60000);
+  m.push(mide('primera vuelta fuera'));
+  await waitFor(() => logs.slice(l0).filter((l) => /\[A\].*enlace ca\S*do: espero a que vuelva/.test(l)).length >= 3, 90000); // tres vueltas más: 7,6 + 15 + 30 s
+  m.push(mide('tres vueltas más'));
   let llego = null;
   for (let v = 0; v < 6 && !llego; v++) {
     nB.sinSalida(false); nB.setWifi('oficina'); B.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = 0; }); B.win.bleInterface.net.tick();
@@ -98,8 +101,8 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     if (!llego) { nB.sinSalida(true); nB.setWifi(null); await sleep(20000); mide('fuera'); }
   }
   console.log('llego', llego);
-  const idos = m.filter((x) => !x.alcanza && x.va !== '-'); // con el contacto ya fuera; en la primera medida cabe la última petición
-  const ok = !!llego && idos.length >= 3 && idos.slice(1).every((x) => x.repide === 0) && idos.some((x) => x.vence > 0);
+  const [, tras] = m;
+  const ok = alSalir && quedoFuera !== null && !tras.alcanza && tras.caido >= 3 && tras.repide === 0 && !!llego;
   if (!ok) console.log(logs.filter((l) => /\[A\]/.test(l)).slice(-30).join('\n'));
   console.log('LARGOAUSENTE ' + JSON.stringify({ prueba: 'largoausente', build: path.basename(buildDir), resultado: ok ? 'OK' : 'FALLO' }));
   process.exit(ok ? 0 : 1);
