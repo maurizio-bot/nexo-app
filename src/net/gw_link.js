@@ -720,7 +720,6 @@ export class GwLink {
   // Tamaño máximo de un adjunto por el puente: con Wi-Fi Direct y el que presta en Wi-Fi, lo del buzón de archivos (5 MB);
   // si no, fotos pequeñas (sus datos móviles no se gastan en vídeos)
   fileMaxB64() {
-    if (this.rec.sinArchivos()) return 0; // F-150: recortado, ningún archivo por el internet de otro
     var self = this, big = false;
     var any = false;
     this.bridges.forEach(function(b) { if (b.files === false) return; any = true; if (b.wifi && self.wdUp(b)) big = true; });

@@ -7,7 +7,7 @@ export default {
   // F-150: el internet prestado: el aviso (gw_aviso.js) y la hoja que lo explica (gw_hoja.js)
   gw_lim_t: "Begini cara kerja internet pinjaman",
   gw_lim_q: "Ponsel terdekat yang memakai Nexbeat saling meminjamkan internet agar pesan sampai. Ponselmu meminjamkannya sendiri: cukup nyalakan data seluler atau Wi-Fi.",
-  gw_lim_s: "Selama ponselmu belum meminjamkan, pesan teksmu terkirim lewat internet orang lain, dengan batas per hari. Setelah meminjamkan, foto, audio, dan file kecilmu juga akan terkirim.",
+  gw_lim_s: "Setiap bulan kamu punya {m} MB untuk foto, audio, dan file kecil, dan bertambah saat ponselmu meminjamkan. Selama belum meminjamkan, pesan teksmu terkirim dengan batas per hari.",
   gw_lim_f: "File-mu tersimpan. File akan terkirim sendiri saat kamu punya internet, atau Bluetooth atau Wi-Fi dengan orang itu.",
   gw_lim_ok: "Mengerti",
   gwp_btn: "Cara kerja internet pinjaman",
@@ -25,7 +25,7 @@ export default {
   gwp_sin: "<b>Tanpa internet sendiri:</b> tidak ada yang bisa dipinjamkan.",
   gwp_roam: "<b>Saat roaming:</b> datamu tidak dipinjamkan, agar kamu tidak kena biaya tambahan. Dengan Wi-Fi, ya.",
   gwp_si_t: "Jika kamu belum meminjamkan",
-  gwp_si: "Teksmu terkirim, dengan batas per hari. Foto, audio, dan file kecil, saat ponselmu meminjamkan. Akun baru punya batas itu untuk teksnya selama {n} hari pertama; foto dan audionya tetap terkirim.",
+  gwp_si: "Kamu punya {m} MB untuk bulan ini, dan teksmu terkirim dengan batas per hari. Batas itu hilang begitu ponselmu meminjamkan. Akun baru dimulai seperti ini selama {n} hari pertama.",
   // F-178: mi cuenta de internet prestado, arriba de la hoja
   gwc_tienes: "Kamu punya {n} untuk saat dibutuhkan",
   gwc_tot: "Kamu meminjamkan {a} · Kamu dipinjami {b}",

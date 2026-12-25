@@ -25,7 +25,7 @@ export function gwAcabado(b64len) {
   return [t('gwc_fin_t', 'Ya usaste tu internet prestado de este mes'), _pon(t('gwc_fin', 'En cuanto tu teléfono preste, vuelves a tener. Si no, se renueva el {f}. Tus mensajes de texto siguen saliendo.'), { f: dia })];
 }
 function _miCuenta() {
-  var c = _cuenta(); if (!c) return '';
+  var c = _cuenta() || { tiene: GW_CUENTA.REGALO, prestado: 0, usado: 0 }; // siempre se ve, también antes de que el nativo conteste
   var fin = gwAcabado(), tot = '<p>' + _pon(t('gwc_tot', 'Has prestado {a} · Te han prestado {b}'), { a: _megas(c.prestado), b: _megas(c.usado) }) + '</p>';
   return '<div class="gc gm" id="' + ID + '-cta"><div class="gn">' + (fin ? fin[0] : _pon(t('gwc_tienes', 'Tienes {n} para cuando los necesites'), { n: _megas(c.tiene) })) + '</div>' + (fin ? '<p>' + fin[1] + '</p>' : '') + tot + '</div>';
 }
@@ -61,7 +61,7 @@ export function gwHoja() {
       _pon(t('gwp_bat', '<b>Batería baja:</b> con menos de {p} %, o de {s} % si tienes el ahorro de batería. Cargando, sí presta.'), { p: LOW_BATTERY_PCT, s: LOW_BATTERY_PCT_SAVER }),
       t('gwp_sin', '<b>Sin internet propio:</b> no hay nada que prestar.'),
       t('gwp_roam', '<b>En roaming:</b> no presta tus datos, para que no te cobren de más. Con Wi-Fi, sí.')]) +
-    _tarjeta('⚖️', t('gwp_si_t', 'Si no has prestado'), [_pon(t('gwp_si', 'Salen tus textos, con un límite al día. Las fotos, audios y archivos pequeños, cuando tu teléfono preste. Una cuenta nueva tiene ese límite en sus textos los primeros {n} días; sus fotos y audios sí salen.'), { n: GW_RECIP.NUEVA_DIAS })]) +
+    _tarjeta('⚖️', t('gwp_si_t', 'Si no has prestado'), [_pon(t('gwp_si', 'Tienes tus {m} MB del mes, y tus textos salen con un límite al día. Se quita en cuanto tu teléfono preste. Una cuenta nueva empieza así sus primeros {n} días.'), { n: GW_RECIP.NUEVA_DIAS, m: GW_CUENTA.REGALO / MB })]) +
     '</div>';
   var x = document.createElement('button'); x.className = 'gx'; x.id = ID + '-close'; x.textContent = t('close', 'Cerrar');
   x.onclick = function() { if (o.parentNode) o.parentNode.removeChild(o); };

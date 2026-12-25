@@ -737,7 +737,7 @@ export const netPublish = {
       // Sin relés propios: un trozo del buzón de archivos sale por los puentes (parte 3; el puente lo acota por bytes). Lo demás
       // (borrados, el canal de diagnósticos…) no pasa por un puente. Se informa la URL del relé de verdad (va en el puntero).
       var viaGw = false;
-      if (!open.length && ev && ev.kind === BLOB_KIND && !only && !(self.gw && self.gw.rec && self.gw.rec.sinArchivos())) { // F-150
+      if (!open.length && ev && ev.kind === BLOB_KIND && !only) {
         viaGw = true;
         self.relays.forEach(function(r) { if (r.open && r.gw && r.realUrl && !open.some(function(o) { return o.u === r.realUrl; }) && (!self.gw || typeof self.gw.blobRelayOk !== 'function' || self.gw.blobRelayOk(r))) open.push({ r: r, u: r.realUrl }); });
       }

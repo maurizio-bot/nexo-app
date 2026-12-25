@@ -6,6 +6,7 @@
 import { t } from './i18n.js';
 import { hojaEstilos } from './bt_aviso.js';
 import { gwHoja, gwAcabado } from './gw_hoja.js';
+import { GW_CUENTA } from '../net/gw_cuenta.js';
 
 var ID = 'nx-gwaviso';
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -27,14 +28,18 @@ function _hoja(lineas, alCerrar, titulo) {
 }
 function _porque() {
   return [t('gw_lim_q', 'Los teléfonos cercanos con Nexbeat se prestan internet para que los mensajes lleguen. El tuyo lo presta solo: basta con tener encendidos los datos o el Wi-Fi.'),
-    t('gw_lim_s', 'Mientras no lo haya prestado, por el internet de otros salen tus mensajes de texto, con un límite al día. Cuando lo preste, también saldrán tus fotos, audios y archivos pequeños.')];
+    t('gw_lim_s', 'Cada mes tienes {m} MB para tus fotos, audios y archivos pequeños, y sumas más cuando tu teléfono presta. Mientras no haya prestado, tus mensajes de texto salen con un límite al día.').replace('{m}', GW_CUENTA.REGALO / 1048576)];
 }
-/** Al mandar un archivo que hoy solo podría salir por el internet de otro: si está recortado, por qué espera; si se le acabaron los megas, se le dice
- *  una vez al mes (F-178; la vez la lleva el nativo). El archivo espera igual. */
+/** Al mandar un archivo que hoy solo podría salir por el internet de otro. Si nadie cerca se lo puede pasar ahora, por qué espera (una vez por rato con
+ *  la app abierta); si se le acabaron los megas, una vez al mes (F-178; la vez la lleva el nativo). El archivo espera igual y sale solo. */
+var _dicho = 0;
 export function gwAvisoArchivo(b64len) {
-  var rec = _rec(); if (!rec) return false;
-  if (rec.sinArchivos()) return _hoja([t('gw_lim_f', 'Tu archivo está guardado. Saldrá solo cuando tengas internet, o Bluetooth o Wi-Fi con esa persona.')].concat(_porque()), function() { rec.visto(); });
-  var fin = gwAcabado(b64len); if (!fin) return false;
+  if (!_rec()) return false;
+  var fin = gwAcabado(b64len);
+  if (!fin) {
+    if (window.bleInterface.net.gw.fileMaxB64() > 0 || Date.now() - _dicho < 3600000) return false;
+    _dicho = Date.now(); return _hoja([t('gw_lim_f', 'Tu archivo está guardado. Saldrá solo cuando tengas internet, o Bluetooth o Wi-Fi con esa persona.')]);
+  }
   window.bleInterface.net.gw.mb.pide('archivoAviso').then(function(o) { if (o && o.ok === true) _hoja([fin[1]], null, fin[0]); });
   return true;
 }

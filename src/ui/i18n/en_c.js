@@ -7,7 +7,7 @@ export default {
   // F-150: el internet prestado: el aviso (gw_aviso.js) y la hoja que lo explica (gw_hoja.js)
   gw_lim_t: "How borrowed internet works",
   gw_lim_q: "Nearby phones with Nexbeat lend each other internet so messages get through. Yours lends it on its own: just keep mobile data or Wi-Fi turned on.",
-  gw_lim_s: "Until your phone has lent it, your text messages go out over other people's internet, with a daily limit. Once it lends, your photos, voice notes and small files will go out too.",
+  gw_lim_s: "Every month you have {m} MB for your photos, voice notes and small files, and you add more when your phone lends. Until it has lent, your text messages go out with a daily limit.",
   gw_lim_f: "Your file is saved. It will go out on its own when you have internet, or Bluetooth or Wi-Fi with that person.",
   gw_lim_ok: "Got it",
   gwp_btn: "How borrowed internet works",
@@ -25,7 +25,7 @@ export default {
   gwp_sin: "<b>No internet of your own:</b> there is nothing to lend.",
   gwp_roam: "<b>Roaming:</b> it doesn't lend your data, so you aren't charged extra. On Wi-Fi, it does.",
   gwp_si_t: "If you haven't lent",
-  gwp_si: "Your texts go out, with a daily limit. Photos, voice notes and small files, once your phone lends. A new account has that limit on its texts for the first {n} days; its photos and voice notes do go out.",
+  gwp_si: "You have your {m} MB for the month, and your texts go out with a daily limit. It's lifted as soon as your phone lends. A new account starts this way for its first {n} days.",
   // F-178: mi cuenta de internet prestado, arriba de la hoja
   gwc_tienes: "You have {n} for when you need them",
   gwc_tot: "You've lent {a} · You've borrowed {b}",

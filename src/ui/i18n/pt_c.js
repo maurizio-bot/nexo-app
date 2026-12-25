@@ -7,7 +7,7 @@ export default {
   // F-150: el internet prestado: el aviso (gw_aviso.js) y la hoja que lo explica (gw_hoja.js)
   gw_lim_t: "Assim funciona a internet emprestada",
   gw_lim_q: "Os celulares próximos com Nexbeat emprestam internet uns aos outros para que as mensagens cheguem. O seu empresta sozinho: basta deixar os dados ou o Wi-Fi ligados.",
-  gw_lim_s: "Enquanto ele não tiver emprestado, pela internet dos outros saem suas mensagens de texto, com um limite por dia. Quando emprestar, também sairão suas fotos, áudios e arquivos pequenos.",
+  gw_lim_s: "Todo mês você tem {m} MB para fotos, áudios e arquivos pequenos, e ganha mais quando seu celular empresta. Enquanto ele não tiver emprestado, suas mensagens de texto saem com um limite por dia.",
   gw_lim_f: "Seu arquivo está guardado. Ele sairá sozinho quando você tiver internet, ou Bluetooth ou Wi-Fi com essa pessoa.",
   gw_lim_ok: "Entendi",
   gwp_btn: "Como funciona a internet emprestada",
@@ -25,7 +25,7 @@ export default {
   gwp_sin: "<b>Sem internet própria:</b> não há nada para emprestar.",
   gwp_roam: "<b>Em roaming:</b> não empresta seus dados, para você não pagar a mais. Com Wi-Fi, sim.",
   gwp_si_t: "Se você não emprestou",
-  gwp_si: "Seus textos saem, com um limite por dia. Fotos, áudios e arquivos pequenos, quando seu celular emprestar. Uma conta nova tem esse limite nos textos nos primeiros {n} dias; as fotos e os áudios saem.",
+  gwp_si: "Você tem seus {m} MB do mês, e seus textos saem com um limite por dia. Ele some assim que seu celular emprestar. Uma conta nova começa assim nos primeiros {n} dias.",
   // F-178: mi cuenta de internet prestado, arriba de la hoja
   gwc_tienes: "Você tem {n} para quando precisar",
   gwc_tot: "Você emprestou {a} · Te emprestaram {b}",

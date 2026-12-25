@@ -1,5 +1,5 @@
 // F-150, quien PIDE prestado: estando recortado (gw_recip.js; la cuenta vive en el nativo, GwRecipHome.kt), por el internet de otro teléfono
-// salen 50 KB al día de textos SUYOS y ningún archivo. Lo que no cabe se queda esperando (⏳) otro camino o el día siguiente. No gastan ni se
+// salen 50 KB al día de textos SUYOS (sus archivos van aparte: gw_megas.js). Lo que no cabe se queda esperando (⏳) otro camino o el día siguiente. No gastan ni se
 // frenan los ✓✓, la sincronía, las acciones calladas, las llamadas ni lo que lleva de otros. Por lo propio, el Wi-Fi o el Bluetooth, todo normal.
 //
 // Se mira el PAQUETE (net.send) y no quién lo pidió: así vale igual para el envío, los reintentos y los saltos (Jump). Un texto que ya empezó a
@@ -16,7 +16,6 @@ export function GwRecorte(net) {
   this.net = net;
   this.recortado = false;
   this.nueva = false;       // recortado por ser cuenta nueva, no por no prestar
-  this.corte = false;       // recortado por no prestar: tampoco archivos (la cuenta nueva sí: F-178)
   this.queda = -1;          // bytes de textos míos que quedan hoy (-1 = sin tope)
   this._at = 0; this._vuelo = 0;
   this._ev = new WeakMap(); // sobre → { ids: [mis textos], archivo }
@@ -36,14 +35,12 @@ GwRecorte.prototype = {
       self.recortado = o.recortado === true;
       self.queda = self.recortado && typeof o.queda === 'number' ? o.queda : -1;
       self.nueva = o.nueva === true;
-      self.corte = typeof o.sinArchivos === 'boolean' ? o.sinArchivos : self.recortado && !self.nueva;
       if (self.net.gw && self.net.gw.mb) self.net.gw.mb.oye(o);
       if (o.aviso === true && !self._dicho) { self._dicho = true; try { window.dispatchEvent(new CustomEvent('nexo:gwlimite')); } catch (e) {} } // la hoja: gw_aviso.js
       if (!o.aviso) self._dicho = false;
       if (libre) console.log('[GW] El internet prestado vuelve a estar completo'); // i18n-ok: registro
     }, function(e) { self._vuelo--; console.warn('[GW] cuenta del internet prestado: ' + (e && e.message)); }); // i18n-ok: registro
   },
-  sinArchivos: function() { return this.corte; },
   visto: function() { this._pide('visto'); },
   // Del latido de gw_link.js, solo mientras no tengo internet propio
   repasa: function(now) {
@@ -81,20 +78,20 @@ GwRecorte.prototype = {
   deja: function(ev) {
     var m = this.recortado && this._ev.get(ev), self = this;
     if (!m) return true;
-    if (m.archivo) return !this.corte;
+    if (m.archivo) return true; // F-178: los archivos gastan de lo suyo (gw_megas.js), también estando recortado
     return this.queda > 0 || m.ids.every(function(id) { return self._empezo.has(id); });
   },
   // ¿Este mensaje no cabe ya hoy por el internet de otro? (quien elige el camino lo quita y busca otro: Jump)
   agotado: function() { return this.recortado && this.queda <= 0 && !this.net._realOpenCount(); },
   // Un salto que acaba en el internet de otro también es internet prestado: ni archivos ni, agotado, textos
-  sinSalto: function(archivo) { return this.agotado() || !!(archivo && this.corte && !this.net._realOpenCount()); },
+  sinSalto: function(archivo) { return !archivo && this.agotado(); },
   salto: function(id, n) {
     if (this.net._realOpenCount() || this._empezo.has(id) || this._callado(id) || this._aviso(id)) return;
     this._empezo.add(id); _tope(this._empezo);
     if (this.recortado) this.queda = Math.max(0, this.queda - n);
     this._pide('pidio'); this._pide('gasta', { id: id, bytes: n });
   },
-  frena: function(id) { if (this._aviso(id)) return this.corte && !this.net._realOpenCount(); return this.agotado() && !this._empezo.has(id) && !this._callado(id); },
+  frena: function(id) { return !this._aviso(id) && this.agotado() && !this._empezo.has(id) && !this._callado(id); },
   // Salió por un puente: una vez por sobre, aunque vaya por tres puentes o se vuelva a publicar
   salio: function(ev) {
     var m = this._ev.get(ev), self = this;

@@ -56,8 +56,9 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.gasta = T.includes('Un mensaje de texto gasta pocos kilobytes.') && T.includes('Para fotos, audios y archivos pequeños:') &&
     T.includes('Con tus datos: hasta ' + dia + ' MB al día por persona. En total, tu teléfono no presta más de ' + tot + ' MB al día ni de ' + mes + ' MB al mes.') &&
     T.includes('Con tu Wi-Fi: hasta ' + diaW + ' MB al día por persona, y ' + totW + ' MB al día en total.') && !/por hora|veces eso/.test(T);
-  r.numeros = T.includes('con menos de ' + bat('LOW_BATTERY_PCT') + ' %, o de ' + bat('LOW_BATTERY_PCT_SAVER') + ' %') && T.includes('los primeros 7 días; sus fotos y audios sí salen') && T.includes('Las fotos, audios y archivos pequeños, cuando tu teléfono preste.');
+  r.numeros = T.includes('con menos de ' + bat('LOW_BATTERY_PCT') + ' %, o de ' + bat('LOW_BATTERY_PCT_SAVER') + ' %') && T.includes('Tienes tus 25 MB del mes, y tus textos salen con un límite al día. Se quita en cuanto tu teléfono preste. Una cuenta nueva empieza así sus primeros 7 días.') && T.includes('Las fotos, audios y archivos pequeños, cuando tu teléfono preste.');
   r.apartados = ['Qué es', 'Cuánto gasta', 'Cuándo no presta', 'Si no has prestado'].every((x) => T.includes(x)) && T.includes('En roaming: no presta tus datos, para que no te cobren de más. Con Wi-Fi, sí.');
+  r.cuenta_siempre = /^Tienes 25 MB para cuando los necesitesHas prestado 0 MB · Te han prestado 0 MB$/.test(txt(A, 'nexo-gwhoja-cta')); // sin que el nativo haya contestado
   r.sin_llaves = !!T && !/[{}]|<b>/.test(T);
   click(A.win, $(A, 'nexo-gwhoja-close')); r.cierra = !hoja();
   click(A.win, $(A, 'nexo-about-gw')); const abierta = !!hoja(); atras(); r.atras = abierta && !hoja() && !!$(A, 'nexo-about-card');
@@ -76,7 +77,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const rec = A.win.bleInterface.net.gw.rec; rec.recortado = true; let visto = 0; rec.visto = () => { visto++; };
   const avisa = () => A.win.dispatchEvent(new A.win.CustomEvent('nexo:gwlimite'));
   avisa(); const av = txt(A, 'nx-gwaviso');
-  r.aviso = av.includes('Así funciona el internet prestado') && av.includes('basta con tener encendidos los datos o el Wi-Fi') && av.includes('con un límite al día') && av.includes('fotos, audios y archivos pequeños.') && !/50 KB/.test(av);
+  r.aviso = av.includes('Así funciona el internet prestado') && av.includes('basta con tener encendidos los datos o el Wi-Fi') && av.includes('con un límite al día') && av.includes('Cada mes tienes 25 MB para tus fotos, audios y archivos pequeños') && !/50 KB/.test(av);
   click(A.win, $(A, 'nx-gwaviso-mas')); r.aviso_mas = !!hoja() && !$(A, 'nx-gwaviso') && visto === 1; atras(); r.aviso_cierra = r.aviso_mas && !hoja();
   avisa(); atras(); r.aviso_atras = !$(A, 'nx-gwaviso') && visto === 2;
   // 3. la guía
@@ -88,7 +89,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   click(A.win, qs(A, '#nexo-welcome-overlay .wel-mas')); r.guia_abre = !!hoja(); atras();
   r.guia_sigue = r.guia_abre && !hoja() && !!$(A, 'nexo-welcome-overlay') && (qs(A, '#nexo-welcome-overlay .wel-title') || {}).textContent === antes;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const pide = ['boton', 'abre', 'gasta', 'numeros', 'apartados', 'sin_llaves', 'cierra', 'atras', 'cuenta_nuevo', 'cuenta_presto', 'cuenta_fin', 'fin_aviso', 'fin_mas', 'fin_una_vez', 'aviso', 'aviso_mas', 'aviso_cierra', 'aviso_atras', 'guia_boton', 'guia_abre', 'guia_sigue'];
+  const pide = ['boton', 'abre', 'gasta', 'numeros', 'apartados', 'sin_llaves', 'cierra', 'atras', 'cuenta_siempre', 'cuenta_nuevo', 'cuenta_presto', 'cuenta_fin', 'fin_aviso', 'fin_mas', 'fin_una_vez', 'aviso', 'aviso_mas', 'aviso_cierra', 'aviso_atras', 'guia_boton', 'guia_abre', 'guia_sigue'];
   r.resultado = pide.every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
   if (r.resultado !== 'OK') r.vio = { hoja: T.slice(0, 900), aviso: av.slice(0, 500) };
   console.log('GWHOJA ' + JSON.stringify(r));

@@ -1,9 +1,9 @@
-// F-150 paso 4 — QUIEN PIDE prestado y está recortado (le pidieron tres días y nunca prestó): 50 KB al día de textos SUYOS y ningún archivo.
+// F-150 paso 4 — QUIEN PIDE prestado y está recortado (le pidieron tres días y nunca prestó): 50 KB al día de textos SUYOS. Sus archivos, no se tocan (F-178).
 // A sin internet, B1 le presta, C lejos (solo internet). Por el camino real (escribir y tocar enviar):
 //   1. Recortado y con sitio: un texto llega y gasta.
 //   2. Al pasar de 50 KB, el siguiente texto NO sale por el puente: queda esperando, sin perderse.
 //   3. Lo que contesta C sigue llegando y su ✓✓ sigue saliendo.
-//   4. Una foto no sale por el puente.
+//   4. Una foto sí sale por el puente, aunque esté recortado y con los textos de hoy gastados: gasta de sus megas (F-178).
 //   5. Si B1 llega a C por Bluetooth, el texto que esperaba sale por ese otro camino (Jump) aunque siga recortado.
 //   6. Al levantarse el recorte (prestó), lo que esperaba llega solo.
 // Contraprueba: la build anterior manda el texto y la foto igual (2 y 4).
@@ -120,7 +120,7 @@ async function findMsg(p, from, b64, own) {
   r.textos_largos = n; r.queda = queda();
   sendText(A, 'este espera');
   r.quedo_escrito_s = await waitFor(async () => !!(await estado(A, idC, 'este espera')), 10000);
-  // 4 (se manda a la vez que se espera el texto). una foto pequeña no sale
+  // 4 (se manda a la vez que se espera el texto). una foto pequeña sale
   const foto = (await sendFile(A, 'foto.jpg', 60000)).toString('base64');
   r.foto_escrita_s = await waitFor(async () => !!(await findMsg(A, idC, foto, true)), 15000);
   // 3. la respuesta de C llega, y su ✓✓ vuelve
@@ -132,7 +132,7 @@ async function findMsg(p, from, b64, own) {
   await sleep(12000);
   r.espera_no_llega = !(await llega(C, idA, 'este espera')());
   r.espera_estado = await estado(A, idC, 'este espera');
-  r.foto_no_llega = !(await findMsg(C, idA, foto, false));
+  r.foto_llega = !!(await findMsg(C, idA, foto, false)); r.foto_no_gasta_textos = queda() === 0;
   // 5. B1 ve a C por Bluetooth: el texto sale por ahí, sin gastar ni esperar al día siguiente
   radio.unblock(nB1, nC);
   // (con internet los dos, B1 no busca a C por Bluetooth por su cuenta: la persona abre el panel y busca)
@@ -144,11 +144,11 @@ async function findMsg(p, from, b64, own) {
   radio.block(nB1, nC);
   // 6. prestó: se levanta y lo que esperaba sale solo
   const g1 = new GwRecip(nA.recip.texto); g1.presto(20003); nA.recip.texto = g1.texto();
-  r.luego_foto_s = await waitFor(async () => !!(await findMsg(C, idA, foto, false)), 150000);
+  sendText(A, 'ya sin tope'); r.luego_texto_s = await waitFor(llega(C, idA, 'ya sin tope'), 150000);
   r.pidio = nA.recip.ops.indexOf('pidio') >= 0;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const ok = r.sin_ruta_s !== null && r.ruta_vuelve_s !== null && r.empieza_recortado && r.por_bluetooth_no_gasta && r.puente_s !== null && r.texto_llega_s !== null && r.pesa_un_texto > 0 && r.queda === 0 && r.espera_no_llega && r.espera_estado && r.espera_estado !== 'failed' &&
-    r.vuelta_s !== null && r.vuelta_doble_check_s !== null && r.foto_escrita_s !== null && r.foto_no_llega && r.por_salto_s !== null && r.sigue_recortado && r.luego_foto_s !== null && r.pidio && !r.errores.length;
+    r.vuelta_s !== null && r.vuelta_doble_check_s !== null && r.foto_escrita_s !== null && r.foto_llega && r.foto_no_gasta_textos && r.por_salto_s !== null && r.sigue_recortado && r.luego_texto_s !== null && r.pidio && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GWRECORTE ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_gwrecorte.txt'), logs.join('\n'));

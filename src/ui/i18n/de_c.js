@@ -7,7 +7,7 @@ export default {
   // F-150: el internet prestado: el aviso (gw_aviso.js) y la hoja que lo explica (gw_hoja.js)
   gw_lim_t: "So funktioniert geliehenes Internet",
   gw_lim_q: "Handys in der Nähe mit Nexbeat leihen sich gegenseitig Internet, damit Nachrichten ankommen. Deins verleiht es von selbst: Mobile Daten oder WLAN einfach eingeschaltet lassen.",
-  gw_lim_s: "Solange es noch nichts verliehen hat, gehen deine Textnachrichten über das Internet anderer raus, mit einem Tageslimit. Sobald es verleiht, gehen auch deine Fotos, Sprachnachrichten und kleinen Dateien raus.",
+  gw_lim_s: "Jeden Monat hast du {m} MB für deine Fotos, Sprachnachrichten und kleinen Dateien, und du bekommst mehr, wenn dein Handy verleiht. Solange es nichts verliehen hat, gehen deine Textnachrichten mit einem Tageslimit raus.",
   gw_lim_f: "Deine Datei ist gespeichert. Sie geht von selbst raus, sobald du Internet hast oder Bluetooth oder WLAN mit dieser Person.",
   gw_lim_ok: "Verstanden",
   gwp_btn: "So funktioniert geliehenes Internet",
@@ -25,7 +25,7 @@ export default {
   gwp_sin: "<b>Kein eigenes Internet:</b> Es gibt nichts zu verleihen.",
   gwp_roam: "<b>Im Roaming:</b> Es verleiht deine Daten nicht, damit dir keine Mehrkosten entstehen. Im WLAN schon.",
   gwp_si_t: "Wenn du nichts verliehen hast",
-  gwp_si: "Deine Texte gehen raus, mit einem Tageslimit. Fotos, Sprachnachrichten und kleine Dateien, sobald dein Handy verleiht. Ein neues Konto hat dieses Limit bei Texten in den ersten {n} Tagen; Fotos und Sprachnachrichten gehen raus.",
+  gwp_si: "Du hast deine {m} MB für den Monat, und deine Texte gehen mit einem Tageslimit raus. Es fällt weg, sobald dein Handy verleiht. Ein neues Konto beginnt so in den ersten {n} Tagen.",
   // F-178: mi cuenta de internet prestado, arriba de la hoja
   gwc_tienes: "Du hast {n} für den Fall, dass du sie brauchst",
   gwc_tot: "Verliehen: {a} · Geliehen: {b}",

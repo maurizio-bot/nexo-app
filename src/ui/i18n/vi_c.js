@@ -7,7 +7,7 @@ export default {
   // F-150: el internet prestado: el aviso (gw_aviso.js) y la hoja que lo explica (gw_hoja.js)
   gw_lim_t: "Internet mượn hoạt động thế này",
   gw_lim_q: "Các điện thoại gần nhau có Nexbeat cho nhau mượn internet để tin nhắn đến nơi. Máy của bạn tự cho mượn: chỉ cần bật dữ liệu di động hoặc Wi-Fi.",
-  gw_lim_s: "Khi máy bạn chưa cho mượn, tin nhắn văn bản của bạn được gửi qua internet của người khác, có giới hạn mỗi ngày. Khi máy cho mượn, ảnh, âm thanh và tệp nhỏ của bạn cũng sẽ được gửi.",
+  gw_lim_s: "Mỗi tháng bạn có {m} MB cho ảnh, âm thanh và tệp nhỏ, và có thêm khi máy bạn cho mượn. Khi máy chưa cho mượn, tin nhắn văn bản của bạn được gửi với giới hạn mỗi ngày.",
   gw_lim_f: "Tệp của bạn đã được lưu. Tệp sẽ tự gửi khi bạn có internet, hoặc có Bluetooth hay Wi-Fi với người đó.",
   gw_lim_ok: "Đã hiểu",
   gwp_btn: "Internet mượn hoạt động thế nào",
@@ -25,7 +25,7 @@ export default {
   gwp_sin: "<b>Không có internet riêng:</b> không có gì để cho mượn.",
   gwp_roam: "<b>Khi chuyển vùng:</b> không cho mượn dữ liệu của bạn, để bạn không bị tính thêm tiền. Với Wi-Fi thì có.",
   gwp_si_t: "Nếu bạn chưa cho mượn",
-  gwp_si: "Tin nhắn văn bản được gửi, có giới hạn mỗi ngày. Ảnh, âm thanh và tệp nhỏ thì khi máy bạn cho mượn. Tài khoản mới có giới hạn đó cho tin nhắn văn bản trong {n} ngày đầu; ảnh và âm thanh vẫn được gửi.",
+  gwp_si: "Bạn có {m} MB của tháng này, và tin nhắn văn bản được gửi với giới hạn mỗi ngày. Giới hạn được bỏ ngay khi máy bạn cho mượn. Tài khoản mới bắt đầu như vậy trong {n} ngày đầu.",
   // F-178: mi cuenta de internet prestado, arriba de la hoja
   gwc_tienes: "Bạn có {n} để dùng khi cần",
   gwc_tot: "Bạn đã cho mượn {a} · Bạn đã mượn {b}",

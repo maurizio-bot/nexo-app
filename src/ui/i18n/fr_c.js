@@ -7,7 +7,7 @@ export default {
   // F-150: el internet prestado: el aviso (gw_aviso.js) y la hoja que lo explica (gw_hoja.js)
   gw_lim_t: "Comment fonctionne l'internet prêté",
   gw_lim_q: "Les téléphones proches avec Nexbeat se prêtent internet pour que les messages arrivent. Le tien le prête tout seul : il suffit de laisser les données mobiles ou le Wi-Fi activés.",
-  gw_lim_s: "Tant qu'il ne l'a pas prêté, tes messages texte partent par l'internet des autres, avec une limite par jour. Quand il le prêtera, tes photos, tes audios et tes petits fichiers partiront aussi.",
+  gw_lim_s: "Chaque mois, tu as {m} Mo pour tes photos, tes audios et tes petits fichiers, et tu en gagnes quand ton téléphone prête. Tant qu'il n'a pas prêté, tes messages texte partent avec une limite par jour.",
   gw_lim_f: "Ton fichier est enregistré. Il partira tout seul quand tu auras internet, ou le Bluetooth ou le Wi-Fi avec cette personne.",
   gw_lim_ok: "Compris",
   gwp_btn: "Comment fonctionne l'internet prêté",
@@ -25,7 +25,7 @@ export default {
   gwp_sin: "<b>Sans internet à toi :</b> il n'y a rien à prêter.",
   gwp_roam: "<b>En itinérance :</b> il ne prête pas tes données, pour t'éviter des frais en plus. En Wi-Fi, oui.",
   gwp_si_t: "Si tu n'as pas prêté",
-  gwp_si: "Tes textes partent, avec une limite par jour. Les photos, les audios et les petits fichiers, quand ton téléphone prêtera. Un nouveau compte a cette limite sur ses textes les {n} premiers jours ; ses photos et audios partent.",
+  gwp_si: "Tu as tes {m} Mo du mois, et tes textes partent avec une limite par jour. Elle disparaît dès que ton téléphone prête. Un nouveau compte commence ainsi ses {n} premiers jours.",
   // F-178: mi cuenta de internet prestado, arriba de la hoja
   gwc_tienes: "Tu as {n} pour quand tu en auras besoin",
   gwc_tot: "Tu as prêté {a} · On t'a prêté {b}",

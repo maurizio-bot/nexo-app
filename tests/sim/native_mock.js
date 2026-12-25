@@ -2585,7 +2585,6 @@ class NativePhone {
         if (op === 'sube' || op === 'comprueba') out.comprobado = !!(R.probados && R.probados.has(c.getString('id') || ''));
         if (op === 'sube') { const q = c.getString('id') || ''; out.sube = R.gente[q]; if (R.reto && c.getBoolean('suyo', false) && out.sube >= 25600 && !out.comprobado && R.pedido !== q) { R.pedido = q; out.ct = R.reto; } }
         if (op === 'comprobante' && R.cp) out.cp = R.cp;
-        out.sinArchivos = g.recortado(d);
         // F-178: la cuenta de los archivos (GwCuenta.kt), con la regla de la app: self.recip.cuenta = { regla: GwCuenta, texto, mes }
         if (R.cuenta) {
           const K = R.cuenta, q = new K.regla(K.texto), id = c.getString('id') || '', n = c.getInt('bytes') || 0;
