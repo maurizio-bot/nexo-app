@@ -114,7 +114,8 @@ async function findMsg(p, from, b64, own) {
   const llego = (b64) => async () => !!(await findMsg(C, idA, b64, false));
   // Lo que B1 contesta a A
   let noes = 0, deAntes = false, pierde = false, perdidas = 0, alCaber = null, pierdeNo = false, perdidosNo = 0; const g1 = gwDe(B1), tx = g1._tx.bind(g1);
-  g1._tx = (dev, p) => { if (p && typeof p.d === 'string' && p.d.indexOf('tope de archivos del puente') > 0) { noes++; pierdeNo = false; } if (pierdeNo && p && p.f === 0) { perdidosNo++; return; } if (deAntes && p && p.f === 0) p.f = 1; if (alCaber && p && p.op === 'a' && p.f === 1) { const f = alCaber; alCaber = null; f(); } if (pierde && p && p.op === 'a' && p.f === 1) { perdidas++; pierde = false; return; } return tx(dev, p); };
+  g1._tx = (dev, p) => { if (p && typeof p.d === 'string' && p.d.indexOf('tope de archivos del puente') > 0) noes++; if (pierdeNo && p && p.f === 0) { perdidosNo++; return; } if (deAntes && p && p.f === 0) p.f = 1; if (alCaber && p && p.op === 'a' && p.f === 1) { const f = alCaber; alCaber = null; f(); } if (pierde && p && p.op === 'a' && p.f === 1) { perdidas++; pierde = false; return; } return tx(dev, p); };
+  const ask = g1._srvAsk.bind(g1); g1._srvAsk = (from, ...x) => { if (from === idA) pierdeNo = false; return ask(from, ...x); }; // lo que contesta a una pregunta de A sí llega
   const llena = () => { while (g1._blobSpend(idA, 50000, null)); }, vacia = () => { g1.blobBytes.forEach((b) => { b.h0 -= 3600001; }); Object.values((nB1.recip.topes || {}).q || {}).forEach((x) => { x[0] -= 3600001; }); }; // en la app y en la cuenta guardada (F-184)
   // La bandeja vuelve a pasar varias veces, y además el reintento de cada pocos segundos tiene tiempo de sobra
   const insiste = async () => { for (let i = 0; i < 5; i++) { A.win.bleInterface._netOnline(); await sleep(2500); } };
@@ -163,7 +164,7 @@ async function findMsg(p, from, b64, own) {
   // 10
   ok('P10_ya_caben', (await waitFor(() => bA().files === true && Array.from(g1.sess.values()).some((s) => s.from === idA && s.cabe), 60000)) !== null);
   noes = 0; pierdeNo = true; llena(); const seis = await manda('seis.bin', 63500);
-  ok('P10_solo_llega_el_no', (await waitFor(() => noes > 0, 60000)) !== null && perdidosNo > 0, perdidosNo);
+  ok('P10_solo_llega_el_no', (await waitFor(() => noes > 0 && perdidosNo > 0, 60000)) !== null, [noes, perdidosNo]);
   r.pregunta_s = await waitFor(() => bA().files === false, 20000); ok('P10_le_pregunta', r.pregunta_s !== null);
   vacia(); r.seis_s = await waitFor(llego(seis), 60000); ok('P10_sale_en_cuanto_cabe', r.seis_s !== null);
   // 7
