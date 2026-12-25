@@ -105,10 +105,11 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   r.L2_llegan_s = await waitFor(async () => (await cuantos(B, idA)) === 8, 20000);
   r.L2_se_sienten_s = await waitFor(() => sacudidas('B') - s2 === 7, 15000);
   r.L2_ok = r.L2_salen && !/Espera|prueba en/.test(r.L2_aviso) && r.L2_llegan_s !== null && r.L2_se_sienten_s !== null; await sleep(2000);
-  reloj(9000); for (let i = 0; i < 12; i++) { boton(A); await sleep(330); }
+  // doce toques cada 0,33 s por el reloj de la app, parado y movido a mano: con la máquina cargada, los toques tardaban más y la cuenta atrás bajaba de 3 s
+  reloj(9000); { const D = A.win.Date, sigue = D.now.bind(D); let f = sigue(); D.now = () => f; for (let i = 0; i < 12; i++) { boton(A); f += 330; await sleep(100); } const f0 = f, v0 = sigue(); D.now = () => f0 + sigue() - v0; }
   r.L2_pausa = aviso(A); r.L2_diez = await waitFor(async () => (await cuantos(A, idB)) === 18, 5000) !== null; await sleep(1800); r.L2_no_mas = await cuantos(A, idB);
   reloj(5500); boton(A); r.L2_tras_pausa = await waitFor(async () => (await cuantos(A, idB)) === 19, 4000) !== null; await waitFor(async () => (await cuantos(B, idA)) === 19, 20000); await sleep(2500);
-  r.L2_ok = r.L2_ok && /Espera [3-6] s/.test(r.L2_pausa) && r.L2_diez && r.L2_no_mas === 18 && r.L2_tras_pausa;
+  r.L2_ok = r.L2_ok && /Espera 5 s/.test(r.L2_pausa) && r.L2_diez && r.L2_no_mas === 18 && r.L2_tras_pausa;
 
   // ---------- L3 ----------
   reloj(31000); let s0 = sacudidas('B');
@@ -142,10 +143,14 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   r.L7_ok = r.L7_en_barra && r.L7_se_va_al_escribir && !r.L7_respondiendo && r.L7_vuelve && !r.L7_notas && !r.L7_grupo && r.L7_vibra_antes === 0 && r.L7_en_quien_lo_da && r.L7_archivo && r.L7_se_quita;
 
   // ---------- L8: por internet, la ráfaga sale en pocos envíos: el primero ya y el resto junto cada 1,5 s ----------
-  reloj(9000); { const bi = A.win.bleInterface, l0 = bi.linkOf; bi.linkOf = () => 'internet'; const c0 = await cuantos(A, idB), v = [], t8 = process.hrtime.bigint();
-    for (let i = 0; i < 4; i++) { boton(A); await sleep(330); const n8 = await cuantos(A, idB) - c0; if (Number(process.hrtime.bigint() - t8) / 1e6 < 1450) v.push(n8); } // con la máquina cargada, los que ya pasaron de 1,5 s no se miran
-    r.L8_primero_ya = v.join(); r.L8_todos = await waitFor(async () => (await cuantos(A, idB)) - c0 === 4, 4000) !== null; bi.linkOf = l0; }
-  r.L8_ok = /^1(,1)*$/.test(r.L8_primero_ya) && r.L8_todos;
+  // Los avisos de 1,5 s de la app se guardan y se sueltan a mano: con la máquina cargada, los cuatro toques tardaban más de 1,5 s y no quedaba nada que mirar
+  reloj(9000); { const bi = A.win.bleInterface, l0 = bi.linkOf, st = A.win.setTimeout, D = A.win.Date, sigue = D.now.bind(D), junta = []; bi.linkOf = () => 'internet'; const c0 = await cuantos(A, idB);
+    A.win.setTimeout = (f, ms, ...x) => { if (ms === 1500) { junta.push(() => f(...x)); return 0; } return st.call(A.win, f, ms, ...x); };
+    let f = sigue(); D.now = () => f; for (let i = 0; i < 4; i++) { boton(A); f += 330; await sleep(50); } const f0 = f, v0 = sigue(); D.now = () => f0 + sigue() - v0;
+    r.L8_primero_ya = await waitFor(async () => (await cuantos(A, idB)) - c0 >= 1, 10000) !== null; await sleep(1000); r.L8_solo_uno = (await cuantos(A, idB)) - c0 === 1;
+    A.win.setTimeout = st; junta.splice(0).forEach((x) => x());
+    r.L8_todos = await waitFor(async () => (await cuantos(A, idB)) - c0 === 4, 10000) !== null; bi.linkOf = l0; }
+  r.L8_ok = r.L8_primero_ya && r.L8_solo_uno && r.L8_todos;
 
   const { importSrc } = require('./srcmod'); r.L6_faltan = [];
   for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {

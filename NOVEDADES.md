@@ -19,6 +19,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Lo que llega con la app cerrada entra a la primera, también los textos largos que se mandaron dos veces.
 - Látigo: ahora hasta 10 seguidos, uno cada 0,3 s, y luego una pausa de 5 s.
 - El aviso de «mensaje retenido» cuenta solo los mensajes de verdad.
+- Con tu contacto dormido en tu Wi-Fi, lo largo sale por internet.
 </es-419>
 <it-IT>
 - Pausa in tutti i giochi: in tennis, labirinto e Tetris versus si ferma per entrambi.
@@ -26,6 +27,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Ciò che arriva ad app chiusa entra subito, anche i testi lunghi inviati due volte.
 - Frusta: ora fino a 10 di fila, uno ogni 0,3 s, poi una pausa di 5 s.
 - L’avviso «messaggio trattenuto» conta solo i messaggi veri.
+- Contatto inattivo sullo stesso Wi-Fi: testi lunghi e modifiche passano da internet.
 </it-IT>
 <en-US>
 - Pause in every game: in tennis, maze and Tetris versus it stops for both players.
@@ -33,6 +35,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - What arrives while the app is closed shows up right away, including long texts that were sent twice.
 - Whip: now up to 10 in a row, one every 0.3 s, then a 5 s pause.
 - The “message on hold” notice now counts real messages only.
+- Contact asleep on the same Wi-Fi: long texts and edits go over the internet.
 </en-US>
 <pt-BR>
 - Pausa em todos os jogos: no tênis, no labirinto e no Tetris versus, para os dois.
@@ -40,6 +43,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - O que chega com o app fechado entra de primeira, também os textos longos enviados duas vezes.
 - Chicote: agora até 10 seguidos, um a cada 0,3 s, e depois uma pausa de 5 s.
 - O aviso de «mensagem retida» conta só as mensagens de verdade.
+- Contato inativo no mesmo Wi-Fi: textos longos e edições vão pela internet.
 </pt-BR>
 <fr-FR>
 - Pause dans tous les jeux : au tennis, au labyrinthe et à Tetris versus, elle vaut pour les deux.
@@ -47,6 +51,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Ce qui arrive app fermée s’affiche tout de suite, y compris les longs textes envoyés deux fois.
 - Fouet : jusqu’à 10 de suite, un toutes les 0,3 s, puis une pause de 5 s.
 - L’avis « message retenu » ne compte que les vrais messages.
+- Contact en veille sur votre Wi-Fi : les longs textes passent par internet.
 </fr-FR>
 <!-- /APK -->
 
