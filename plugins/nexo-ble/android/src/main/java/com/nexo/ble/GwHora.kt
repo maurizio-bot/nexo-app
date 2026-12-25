@@ -25,6 +25,8 @@ class GwHora(texto: String?) {
     /** Lo que obliga a guardar ya; lo demás (la última hora sabida) puede esperar a APUNTA_MS. */
     fun marca(): String = "$o,$b,$v,$d"
     fun sabida(): Long = u
+    /** Dicha en este arranque por un relé o por la red, no por la fecha del teléfono. */
+    fun segura(): Boolean = v == 2
     /** El último día contado, sin avanzarlo: al arrancar, el del proceso anterior. */
     fun ultimoDia(): Int = d
 

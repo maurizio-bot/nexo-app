@@ -2,7 +2,7 @@ package com.nexo.ble
 
 /**
  * F-150: me pidieron internet y no lo presté: ¿cuenta como falla mía? Regla pura, sin Android (GwCulpaTest). La aprobó el dueño el 25-12.
- * Se mira en este orden:
+ * En roaming y sin Wi-Fi no cuenta nunca (dueño 25-12): ahí la app no presta los datos. Lo demás se mira en este orden:
  *  1. Excusas (modo avión, sin señal, poca batería): protegen solo a quien HOY no usó internet de otros. Dos vecinos de mi compañía pesan
  *     más: si a ellos les va, mi falta de señal cuenta; si a ellos tampoco, es una caída y no cuenta.
  *  2. Android dice que le corté la red a Nexbeat: cuenta. Si la durmió Android, no.
@@ -21,6 +21,7 @@ object GwCulpa {
 
     data class Estado(
         val avion: Boolean = false,
+        val roaming: Boolean = false,       // fuera de su red y sin un Wi-Fi que funcione
         val senal: Boolean,
         val wifi: Boolean = false,          // conectado a un Wi-Fi SIN salida: no es internet y no cambia nada; si la tuviera, habría prestado
         val datos: Boolean,                 // datos móviles encendidos por la persona
@@ -39,6 +40,7 @@ object GwCulpa {
     )
 
     fun cuenta(e: Estado): Boolean {
+        if (e.roaming) return false
         if (e.avion || !e.bateria) return e.usoHoy
         if (e.dormido) return false
         if (e.cortado) return true

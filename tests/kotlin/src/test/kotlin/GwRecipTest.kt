@@ -1,3 +1,4 @@
+import com.nexo.ble.GwHora
 import com.nexo.ble.GwRecip
 import com.nexo.ble.GwRecipCaja
 import org.json.JSONObject
@@ -35,7 +36,7 @@ class GwRecipTest {
                     "bt" -> r.bt(p.getBoolean(1), p.getBoolean(2), p.getBoolean(3))
                     "presto" -> r.presto(p.getInt(1), p.optString(2))
                     "visto" -> r.visto()
-                    "nace" -> r.nace(p.getInt(1), p.getString(2))
+                    "nace" -> r.nace(p.getInt(1), p.getString(2), p.optBoolean(3, true)); "fija" -> r.fija(p.getInt(1))
                     "soy" -> r.soy(p.getString(1))
                     "limitado" -> assertEquals(p.getBoolean(2), r.limitado(p.getInt(1)), n)
                     "aviso" -> assertEquals(p.getBoolean(2), r.aviso(p.getInt(1)), n)
@@ -84,6 +85,16 @@ class GwRecipTest {
         b.gasta("x", 200); assertEquals(GwRecip.BYTES_DIA - 200, a.foto("nxa").getInt("queda"))
         assertFalse(a.foto("nxvieja").getBoolean("recortado")); assertFalse(b.foto("nxa").getBoolean("recortado"), "queda guardado")
         a.nace("nxa"); b.presto("nxb"); assertFalse(a.foto("nxa").getBoolean("recortado"))
+    }
+
+    /** Con la fecha del teléfono un mes atrás y sin red al crear la cuenta, los siete días ya salían cumplidos en cuanto se sabía la hora. */
+    @Test fun laFechaAtrasadaNoSaltaLosSieteDias() {
+        val utc = java.util.TimeZone.getTimeZone("UTC"); val dia = 86_400_000L; val hoy = 1_798_000_000_000L; val h = GwHora(""); var tel = hoy - 30 * dia; var el = 1000L
+        val d = Disco(); val a = GwRecipCaja({ d.t }, { d.t = it }, { h.dia(tel, el, 5, utc) }, segura = { h.segura() })
+        a.nace("nxa"); assertTrue(a.foto("nxa").getBoolean("nueva"))
+        tel = hoy; el += 60_000; assertTrue(a.foto("nxa").getBoolean("nueva"), "poner la fecha bien, sin comprobar")
+        h.comprobada(hoy, tel, el, 5); assertTrue(a.foto("nxa").getBoolean("nueva"), "un relé le dice la hora de verdad")
+        el += 6 * dia; tel += 6 * dia; assertTrue(a.foto("nxa").getBoolean("nueva")); el += dia; tel += dia; assertFalse(a.foto("nxa").getBoolean("nueva"), "a los siete días de verdad, ya no")
     }
 
     @Test fun borrarLaCuentaLoBorraTodo() {

@@ -43,10 +43,10 @@ class GwServeTest {
         var clock = 1_000_000_000L
         var escucha = 1L // desde cuándo está en marcha la escucha (0 = parada)
         val cuenta = CuentaFalsa()
-        var wifi = true
+        var wifi = true; var roaming = false
         val urls = ArrayList(urls)
         val gw = GwServe({ "nxtttttttt" }, { this.urls }, { wifi }, f, { power }, { true }, { it in helpers },
-            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) }, sleep = { clock += it }, cuenta = cuenta, escucha = { escucha }).also { g -> g.dueno = { mac -> if (mac == "s24" || mac == "dd04") "nxaaaaaaaa" else null } }
+            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) }, sleep = { clock += it }, cuenta = cuenta, escucha = { escucha }, roaming = { roaming }).also { g -> g.dueno = { mac -> if (mac == "s24" || mac == "dd04") "nxaaaaaaaa" else null } }
         fun runLater() { while (later.isNotEmpty()) later.removeAt(0)() }
     }
     private fun ig(op: String, from: String = A, extra: (JSONObject) -> Unit = {}) = JSONObject().put("v", 1).put("type", "ig").put("op", op).put("from", from).also(extra).toString()
@@ -162,6 +162,20 @@ class GwServeTest {
         r.down.single()("[\"EOSE\",\"sub1\"]")
         val e = r.f.sent.last().second
         assertEquals("e", e.optString("op")); assertEquals("[\"EOSE\",\"sub1\"]", e.optString("d"))
+    }
+
+    // F-150 (dueño 25-12): en roaming con datos no se presta, y no es falla mía; al salir del roaming, otra vez sí
+    @Test fun enRoamingNoPresta() {
+        val r = Rig(); val sid = opened(r); r.roaming = true
+        fun ofrece(): Int { r.clock += 120_000; r.gw.handle("s24", ig("q") { it.put("n", 1) }); return r.f.sent.last { it.second.optString("op") == "a" }.second.getJSONArray("u").length() }
+        assertEquals(0, ofrece(), "no ofrece ningún relé"); assertTrue(r.socks.single().closed, "y lo que prestaba se corta"); assertEquals(0, r.cuenta.fallas)
+        r.gw.handle("s24", ig("o") { it.put("s", sid).put("u", R) }); r.runLater()
+        assertEquals("roaming", r.f.sent.last { it.second.optString("op") == "k" }.second.optString("why")); assertEquals(1, r.socks.size)
+        r.roaming = false; assertEquals(1, ofrece())
+    }
+    @Test fun elRoamingSoloSePagaPorLosDatos() {
+        assertTrue(GwServe.roamingPaga(true, false, false, false), "por los datos"); assertTrue(GwServe.roamingPaga(true, true, false, true), "con un Wi-Fi sin internet, por los datos")
+        assertFalse(GwServe.roamingPaga(true, true, false, false), "con Wi-Fi, sí presta"); assertFalse(GwServe.roamingPaga(true, false, true, false)); assertFalse(GwServe.roamingPaga(false, false, false, false))
     }
 
     @Test fun noDejaSubirOtraCosa() {

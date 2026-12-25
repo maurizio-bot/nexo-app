@@ -17,12 +17,13 @@ for (const l of LANGS) {
   const txt = fs.readFileSync(f, 'utf8'), a = txt.indexOf('export default {'), b = txt.lastIndexOf('\n};');
   TAB[l] = new Function('return ' + txt.slice(a + 'export default '.length, b + 2))();
   // 22-11: segunda parte del idioma (<idioma>_b.js; la primera llegó al tope de líneas): mismas reglas, se junta con la primera
-  const f2 = path.join(root, 'src/ui/i18n', l + '_b.js');
-  if (fs.existsSync(f2)) { const t2 = fs.readFileSync(f2, 'utf8'), a2 = t2.indexOf('export default {'), b2 = t2.lastIndexOf('\n};'); Object.assign(TAB[l], new Function('return ' + t2.slice(a2 + 'export default '.length, b2 + 2))()); }
+  // 25-12: y la tercera (<idioma>_c.js), por lo mismo
+  for (const suf of ['_b', '_c']) { const f2 = path.join(root, 'src/ui/i18n', l + suf + '.js');
+  if (fs.existsSync(f2)) { const t2 = fs.readFileSync(f2, 'utf8'), a2 = t2.indexOf('export default {'), b2 = t2.lastIndexOf('\n};'); Object.assign(TAB[l], new Function('return ' + t2.slice(a2 + 'export default '.length, b2 + 2))()); } }
 }
 // P-21 (16-12): claves duplicadas dentro de un mismo archivo de idioma: en un literal gana la última y la anterior se pierde en silencio.
 const duplicadas = [];
-for (const l of LANGS) for (const suf of ['', '_b']) {
+for (const l of LANGS) for (const suf of ['', '_b', '_c']) {
   const f = path.join(root, 'src/ui/i18n', l + suf + '.js'); if (!fs.existsSync(f)) continue;
   const vistas = new Set();
   for (const m of fs.readFileSync(f, 'utf8').matchAll(/^\s{2}([A-Za-z0-9_]+):\s/gm)) { if (vistas.has(m[1])) duplicadas.push(m[1] + ':' + l + suf); vistas.add(m[1]); }

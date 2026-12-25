@@ -22,6 +22,7 @@
  */
 
 import { t } from './i18n.js';
+import { gwHoja } from './gw_hoja.js';
 
 var DONE_KEY = 'nexo_welcome_done';
 
@@ -69,6 +70,7 @@ function _injectStyles() {
     O + ' .wel-tips{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}',
     O + ' .wel-tip{display:flex;gap:11px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);font-size:14px;line-height:1.42;color:rgba(255,255,255,.82);opacity:0;transform:translateY(10px);animation:welUp .45s cubic-bezier(.2,.8,.2,1) forwards;}',
     O + ' .wel-tip b{color:#fff;}',
+    O + ' .wel-mas{background:none;border:none;padding:10px 6px;margin:-10px -6px;font:inherit;font-weight:700;color:#5fd6ff;text-decoration:underline;cursor:pointer;}', // F-150: margen negativo: se toca bien sin ocupar más
     O + ' .wel-tip .ti{flex:0 0 30px;height:30px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;background:linear-gradient(135deg,var(--wa,#00c8ff),var(--wb,#a855f7));box-shadow:0 4px 14px rgba(0,0,0,.25);}',
     '@keyframes welUp{to{opacity:1;transform:none;}}',
     // cambio de paso
@@ -296,7 +298,7 @@ function _slides() {
       tag: t('welcome_sc_tag', 'Aquí es donde Nexbeat brilla: <b>tu mensaje encuentra cómo llegar</b>.'),
       tips: [['🔵', t('welcome_sc_t0', 'El <b>aro</b> de su foto dice cómo le llegas ahora: <b>azul</b>, Bluetooth; <b>cian</b>, Wi-Fi o internet; <b>gris</b>, sin conexión.')],
         ['📍', t('welcome_sc_t1', 'Toca el <b>símbolo junto al nombre</b> del chat: te dice por dónde va.')],
-        ['🦘', t('welcome_sc_t2', '<b>Salto</b> por otro Nexbeat o <b>internet prestado</b> de un Nexbeat cercano.')],
+        ['🦘', t('welcome_sc_t2', '<b>Salto</b> por otro Nexbeat o <b>internet prestado</b> de un Nexbeat cercano.') + ' <button type="button" class="wel-mas">' + t('gwp_mas', 'Saber más') + '</button>'],
         ['📦', t('welcome_sc_t3', 'Los archivos grandes van por <b>Wi-Fi Direct</b>, rapidísimo y sin datos.')],
         ['🎯', t('welcome_sc_t4', 'Entre mucha gente: en el menú del chat (toca su foto) puedes <b>buscar a la persona</b>.')]] },
     { c: ['#6366f1', '#a855f7'], sc: 'secure', k: t('welcome_k5', 'Tranquilidad'),
@@ -368,6 +370,7 @@ export function welcomeGuide(opts) {
   var tag = el('div', 'wel-tag');
   var tips = el('ul', 'wel-tips');
   text.append(title, tag, tips);
+  tips.addEventListener('click', function (e) { if (e.target && e.target.className === 'wel-mas') gwHoja(); });
   var cv = el('div', 'wel-cv');
   var cvName = el('div', 'wel-cv-name'); cvName.textContent = t('welcome_cover_name', 'Nexbeat');
   var cvPhrase = el('div', 'wel-cv-phrase'); cvPhrase.innerHTML = t('welcome_cover_phrase', 'Una app, <b>todos los caminos.</b>');

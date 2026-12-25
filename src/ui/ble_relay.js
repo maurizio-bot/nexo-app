@@ -170,7 +170,7 @@ export class BleRelay {
         if (d === x || rt.via === x || self.neighbors.has(d) || rt.hops >= MAX_HOPS) return;
         if (!r[d] || rt.hops < r[d]) r[d] = rt.hops;
       });
-      var pkt = JSON.stringify({ v: 1, type: 'rt', from: me, r: r, d: dl, i: self._porNet(r), ts: Date.now() }); // i (F-150): a cuáles llego por mi internet
+      var pkt = JSON.stringify({ v: 1, type: 'rt', from: me, r: self._sinRoaming(r), d: dl, i: self._porNet(r), ts: Date.now() }); // i (F-150): a cuáles llego por mi internet
       self.ble._sendMessageNative(devX, pkt, null).catch(function() {});
     });
   }
@@ -926,7 +926,7 @@ export class BleRelay {
     var me = this.me();
     if (d === me) return 0;
     var h = this.nextHop(d);
-    if (h) return h.hops;
+    if (h && this._sinRoaming({ [d]: 1 })[d]) return h.hops; // F-150
     if (this._seenRecently(d, NEARBY_FRESH_MS)) {
       // A la vista hace nada: ruta "cercana" (se conecta al usarla)
       setTope(this.routes, d, { via: d, hops: 1, ts: Date.now(), nearby: true }, MAPAS_MAX.routes, esContacto, this);

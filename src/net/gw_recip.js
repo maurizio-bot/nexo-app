@@ -29,18 +29,22 @@ export function GwRecip(texto) {
   this.l = {}; if (d.l && typeof d.l === 'object') for (var k in d.l) if (_n(d.l[k])) this.l[k] = _n(d.l[k]); // a quién le presté para quitar un recorte, y qué día
   this.q = _n(d.q);                                   // pidió ese día y luego lo apagó: pendiente de ver si sigue así
   this.n = _n(d.n); this.ni = typeof d.ni === 'string' ? d.ni : ''; // cuenta creada aquí: qué día y cuál
+  this.nc = d.nc === 1 ? 1 : 0;                       // y si ese día está sin comprobar
 }
 GwRecip.prototype = {
-  texto: function() { return JSON.stringify({ f: this.f, u: this.u, h: this.h, s: this.s, gd: this.gd, gb: this.gb, gi: this.gi, b: this.b, p: this.p, q: this.q, a: this.a, l: this.l, n: this.n, ni: this.ni }); },
+  texto: function() { return JSON.stringify({ f: this.f, u: this.u, h: this.h, s: this.s, gd: this.gd, gb: this.gb, gi: this.gi, b: this.b, p: this.p, q: this.q, a: this.a, l: this.l, n: this.n, ni: this.ni, nc: this.nc }); },
   semanas: function() { return this.s; },
   recortado: function(hoy) {
     // Si el reloj estaba adelantado y vuelve a su hora, el recorte no puede durar más de lo suyo.
     if (this.h > hoy + 7 * this.s) this.h = hoy + 7 * this.s;
     return hoy < this.h;
   },
-  nace: function(hoy, id) { this.n = hoy; this.ni = String(id || ''); this.gd = 0; this.gb = 0; this.gi = []; },
-  soy: function(id) { if (id && this.n && id !== this.ni) { this.n = 0; this.ni = ''; } }, // recuperada o traída de otro teléfono: no es nueva
+  // segura = false: la hora de hoy no está comprobada (la fecha del teléfono se mueve). Es nueva hasta que lo esté, y ese día empiezan sus siete
+  fija: function(hoy) { if (!this.nc) return; this.nc = 0; this.n = hoy; },
+  nace: function(hoy, id, segura) { this.n = hoy; this.nc = segura === false ? 1 : 0; this.ni = String(id || ''); this.gd = 0; this.gb = 0; this.gi = []; },
+  soy: function(id) { if (id && this.n && id !== this.ni) { this.n = 0; this.nc = 0; this.ni = ''; } }, // recuperada o traída de otro teléfono: no es nueva
   nueva: function(hoy) {
+    if (this.nc) return true;
     if (this.n > hoy + 1) this.n = hoy; // la fecha estaba adelantada
     return this.n > 0 && this.u < this.n && hoy < this.n + GW_RECIP.NUEVA_DIAS;
   },
@@ -68,6 +72,7 @@ GwRecip.prototype = {
       if (l[de]) return;
       l[de] = dia;
     }
+    if (this.nc) { this.n = 0; this.nc = 0; this.ni = ''; }
     this.f = []; this.u = dia; this.h = 0; this.s = 0; this.gd = 0; this.gb = 0; this.gi = []; this.p = 0; this.q = 0; this.a = 0;
   },
   aviso: function(hoy) { return this.a === 1 && this.recortado(hoy); },

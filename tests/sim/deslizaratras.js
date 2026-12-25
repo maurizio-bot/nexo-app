@@ -252,7 +252,7 @@ async function corre(browser, parte) {
   await abreChat();
   const caja = (id, hijo) => ev(([i, h]) => { const o = document.createElement('div'); o.id = i; o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#111'; if (h) { const b = document.createElement('button'); b.className = h; b.textContent = 'Cancelar'; b.onclick = () => { window.__canc = 1; o.remove(); }; o.appendChild(b); } document.body.appendChild(o); }, [id, hijo]);
   const B = {};
-  for (const id of ['nexo-call-reply', 'qr-show-overlay', 'nexo-thanks', 'nexo-update-notes-sheet', 'nexo-gstatus-sheet']) {
+  for (const id of ['nexo-call-reply', 'qr-show-overlay', 'nexo-thanks', 'nexo-gwhoja', 'nexo-update-notes-sheet', 'nexo-gstatus-sheet']) {
     await caja(id); const v = await ev(() => window.__nexoHandleBack()); await sleep(380);
     B[id] = v === true && !(await ev((i) => !!document.getElementById(i), id)) && await enChat();
     await ev((i) => { const e = document.getElementById(i); if (e) e.remove(); }, id); await abreChat();

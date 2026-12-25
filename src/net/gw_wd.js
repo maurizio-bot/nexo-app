@@ -1,6 +1,7 @@
 // Puente (gw_link.js), parte 4: lo pesado por WI-FI DIRECT con el puente, los dos lados. Aparte de gw_link.js (08-12: pasó de 1.000
 // líneas, regla del dueño 15-11 «mantenerlos en un límite manejable»): son métodos de GwLink, se le agregan con Object.assign.
 import { BLOB_KIND, FETCH_BATCH } from './blob_mailbox.js';
+import { GW_WD_FILE_MAX_B64 } from './gw_topes.js';
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _rid() { var a = new Uint8Array(6); crypto.getRandomValues(a); return Array.from(a, function(b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
@@ -13,7 +14,6 @@ var SRV_BYTES_MIN = 4096;
 // confirmaciones vuelven por el camino de siempre); al bajar, el puente junta lo que pidió A y se lo devuelve por Wi-Fi Direct.
 // Si Wi-Fi Direct no está o no contesta en GW_WD_OFFER_MS, ese mismo paquete sigue por Bluetooth al instante y Wi-Fi Direct
 // con ese puente se aparta GW_WD_COOL_MS (sin esperas largas en cada envío).
-var GW_WD_FILE_MAX_B64 = Math.ceil(5 * 1024 * 1024 * 4 / 3) + 8; // con Wi-Fi Direct al puente: hasta 5 MB (el buzón de archivos)
 var GW_WD_MIN = 60000;              // menos que esto (en caracteres) no compensa montar el Wi-Fi Direct: por Bluetooth
 var GW_WD_OFFER_MS = 8000;          // el otro no monta el Wi-Fi Direct en este tiempo → por Bluetooth
 var GW_WD_COOL_MS = 2 * 60000;      // falló con ese teléfono: lo pesado por Bluetooth estos minutos (sin esperas en cada envío)

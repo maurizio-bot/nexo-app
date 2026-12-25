@@ -107,6 +107,8 @@ const P = [
   ['ajustes', '#nexo-settings-sheet', 'lista', async () => { c('#nexo-settings-btn'); await z(800); }, () => c('#nexo-settings-close')],
 ].concat(['app', 'sec', 'look', 'notif', 'net', 'backup', 'diag'].map((k) => ['ajustes: ' + k, '#nexo-settings-sheet', 'lista', new Function('return sec("' + k + '")'), () => { c('#nexo-settings-back'); c('#nexo-settings-close'); }])).concat([
   ['ajustes: gracias', '#nexo-thanks', 'lista', async () => { await sec('sec'); c('#nexo-about-thanks'); }, () => { c('#nexo-thanks-close'); fuera('#nexo-settings-sheet'); }],
+  ['ajustes: internet prestado', '#nexo-gwhoja', 'lista', async () => { await sec('sec'); c('#nexo-about-gw'); }, () => { c('#nexo-gwhoja-close'); fuera('#nexo-settings-sheet'); }],
+  ['aviso: internet prestado', '#nx-gwaviso', 'lista', () => { const x = window.bleInterface.net.gw.rec; x.recortado = true; window.dispatchEvent(new CustomEvent('nexo:gwlimite')); }, () => { c('#nx-gwaviso-ok'); window.bleInterface.net.gw.rec.recortado = false; }],
   ['ajustes: evidencia', '#nexo-evid', 'lista', async () => { await sec('sec'); c('#nexo-evid-btn'); await z(500); }, () => { fuera('#nexo-evid', '#nexo-settings-sheet'); }],
   ['traer mi cuenta', '#nexo-move-screen', 'lista', async () => { window.NEXO_moveReceive(); await z(1500); }, () => c('#nexo-move-screen .move-close')],
   ['notas', '#chat-header, #input-area', 'lista', async () => { c('#nexo-profile-btn'); await z(600); c('#nexo-open-notas'); await z(700); }, () => CC()],
@@ -142,6 +144,7 @@ const P = [
   ['juegos: Defensor', '#nexo-game-overlay', 'chat', async () => { window.__nexoOpenGame(); await z(500); }, () => window.__nexoHandleBack()],
   ['portada', '#nx-portada', 'lista', () => { window.__nexbeatPri.portada(); }, () => fuera('#nx-portada')],
   ['guía de bienvenida', '#nexo-welcome-overlay', 'lista', () => { window.NEXO_welcome({ force: true }); }, () => fuera('#nexo-welcome-overlay')],
+  ['guía de bienvenida: sin internet', '#nexo-welcome-overlay', 'lista', async () => { window.NEXO_welcome({ force: true }); await z(300); document.querySelectorAll('#nexo-welcome-overlay .wel-dot').forEach((d) => { if (!document.querySelector('.wel-mas')) d.click(); }); await z(900); }, () => fuera('#nexo-welcome-overlay')],
   ['guía de chats', '#nx-guia', 'lista', () => { window.__nexbeatGuia.abrir(); }, () => window.__nexbeatGuia.cerrar()],
   ['batería', '#nexo-bat-overlay', 'lista', async () => { window.NEXO_batteryGuard({ plugin: { alertSettings: () => Promise.resolve({ battery: false, vendor: 'xiaomi' }) } }); await z(500); }, () => fuera('#nexo-bat-overlay')],
   ['diagnóstico: preguntar', '#nexo-diag-ask', 'lista', async () => { window.NEXO_DIAG_DEFAULT = 'ask'; localStorage.removeItem('nexo_autodiag'); localStorage.removeItem('nexbeat_bienvenida'); window.__nexoAutoDiag.ask(); await z(500); }, () => c('#nexo-diag-ask-no')],

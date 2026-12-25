@@ -108,7 +108,7 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   const fin = Array.from(A.win.document.querySelectorAll('input[type=file]')).pop();
   Object.defineProperty(fin, 'files', { configurable: true, value: [new A.win.File([Buffer.alloc(3000, 7)], 'nota.bin', { type: 'application/octet-stream' })] });
   fin.dispatchEvent(new A.win.Event('change'));
-  r.hoja_archivo_s = await waitFor(() => hoja() && /cuenta es nueva/.test(hoja().textContent), 15000);
+  r.hoja_archivo_s = await waitFor(() => hoja() && /archivo está guardado.*primeros 7 días/.test(hoja().textContent), 15000);
   click(A.win, A.win.document.getElementById('nx-gwaviso-ok')); r.hoja_cierra = !hoja();
   r.espera_no_llega = !(await llega(C, idA, 'este espera')());
   const g1 = new GwRecip(nA.recip.texto); g1.presto(DIA, idB); nA.recip.texto = g1.texto();

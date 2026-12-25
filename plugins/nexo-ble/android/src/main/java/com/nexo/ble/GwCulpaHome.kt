@@ -30,6 +30,22 @@ internal object GwCulpaHome {
         return if (c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) false else if (c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) true else null
     }
 
+    @Volatile private var enRoaming = Pair(0L, false)
+    /** ¿Lo que preste ahora saldría por los datos en roaming? (GwServe.roamingPaga). Se pregunta en cada paquete: vale 3 s. */
+    fun roaming(ctx: Context): Boolean {
+        val t = android.os.SystemClock.elapsedRealtime(); enRoaming.let { if (it.first > 0 && t - it.first < 3000L) return it.second }
+        val r = try {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val reserva = NetDatosHome.activo(); val act = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+            @Suppress("DEPRECATION") val sale = if (!reserva) act else cm.allNetworks.mapNotNull { cm.getNetworkCapabilities(it) }
+                .firstOrNull { it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }
+            val fuera = if (Build.VERSION.SDK_INT >= 28) sale?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_ROAMING) == false
+                else sale != null && (ctx.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager)?.isNetworkRoaming == true
+            GwServe.roamingPaga(fuera, act?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true, act?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true, reserva)
+        } catch (e: Throwable) { android.util.Log.w("NEXO_NET", "roaming: ${e.javaClass.simpleName}"); false }
+        enRoaming = Pair(t, r); return r
+    }
+
     /** Lo que le digo a ese contacto de mi compañía y mis datos, cifrado; null = no se sabe, o no hay clave con él. */
     fun dice(ctx: Context, yo: String, a: String, abre: Boolean): String? = try {
         val k = SobreOculto.claves[a.lowercase()]
@@ -65,6 +81,7 @@ internal object GwCulpaHome {
         val sin = if (caja != null && validada && !wifiVa && !cortado && !pm.isDeviceIdleMode) caja.sinRele() else Pair(0, false)
         return GwCulpa.Estado(
             avion = android.provider.Settings.Global.getInt(ctx.contentResolver, android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) != 0,
+            roaming = !wifiVa && tm?.isNetworkRoaming == true,
             senal = chip && Build.VERSION.SDK_INT >= 28 && (tm?.signalStrength?.level ?: 0) >= 1,
             wifi = redes.any { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) },
             datos = Build.VERSION.SDK_INT < 26 || tm?.isDataEnabled != false,

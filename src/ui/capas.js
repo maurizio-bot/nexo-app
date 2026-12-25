@@ -37,7 +37,8 @@ function _encima() {
     return b && b.style.display !== 'none' ? { el: e, cerrar: function() { b.click(); } } : { el: e, cerrar: function() {}, fijo: true };
   }
   if ((e = $('nexo-avatar-crop'))) return { el: e, cerrar: _pulsa(e, '.nexo-av-cancel') };
-  if ((e = $('nexo-thanks') || $('nexo-update-notes-sheet'))) return { el: e, cerrar: _quita(e) };
+  if ((e = $('nx-gwaviso')) && !$('nexo-gwhoja')) return { el: e, cerrar: _pulsa(e, '#nx-gwaviso-ok') }; // F-150: atrás = «Entendido»
+  if ((e = $('nexo-gwhoja') || $('nexo-thanks') || $('nexo-update-notes-sheet'))) return { el: e, cerrar: _quita(e) };
   if ((e = $('qr-scan-overlay'))) return { el: e, cerrar: _pulsa(e, 'button') }; // su botón suelta la cámara
   if ((e = $('qr-show-overlay'))) return { el: e, cerrar: _quita(e) };
   if ((e = document.querySelector('.nx-vidq'))) return { el: e, cerrar: _pulsa(e, '.nx-vidq-original') };

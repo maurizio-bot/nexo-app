@@ -35,6 +35,7 @@ internal fun gwServeFor(ctx: android.content.Context, me: () -> String, link: Ou
         override fun dice(a: String, abre: Boolean) = GwCulpaHome.dice(ctx, me(), a, abre)
         override fun oye(de: String, enlace: String, d: String) = GwCulpaHome.oye(me(), de, enlace, d)
     },
+    roaming = { GwCulpaHome.roaming(ctx) },
     escucha = { NetBgHome.peek()?.desde ?: 0L },
 ).also { NetBgHome.gwListen(it) } // 06-12 (hallazgo 3): al volver internet, lo que esperaba sale ya
 

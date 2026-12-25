@@ -38,6 +38,8 @@ import { GwPresta } from './gw_presta.js';
 import { GwMegas } from './gw_megas.js';
 import { GW_WD_METHODS, GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH, SRV_BYTES_MIN } from './gw_wd.js';
 export { GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH };
+import { GW_FILE_MAX_B64, SRV_BLOB_PER_HOUR, SRV_BLOB_PER_DAY, SRV_WIFI_PER_HOUR, SRV_WIFI_PER_DAY, SRV_TOTAL_BLOB_PER_DAY, SRV_TOTAL_WIFI_PER_DAY } from './gw_topes.js';
+export { GW_FILE_MAX_B64 };
 
 var GW_KIND = 1059;                 // mensajes privados (el KIND de net_link)
 var GW_PRES_KIND = 30078;           // 06-12: avisos de presencia de mis contactos (PRES_KIND de net_pres.js; aquí sin importarlo)
@@ -80,20 +82,15 @@ var TX_TRIES = 3;
 // Parte 3 (dueño 13-11): FOTOS PEQUEÑAS por el puente. Los trozos del buzón de archivos (BLOB_KIND, ≤ 60 KB cada uno) pasan
 // en los dos sentidos con un tope de BYTES por teléfono que pide; un adjunto de hasta GW_FILE_MAX_B64 caracteres (≈ 300 KB:
 // una foto o una nota de voz del chat) sale por el puente; vídeos y archivos grandes siguen ⏳ hasta tener internet propio.
-export var GW_FILE_MAX_B64 = 400 * 1024;
-var SRV_BLOB_PER_HOUR = 2 * 1024 * 1024;  // bytes (subida + bajada) por teléfono que pide, por hora: todo lo que sube y lo que
-var SRV_BLOB_PER_DAY = 10 * 1024 * 1024;  // baja de más de SRV_BYTES_MIN (un texto no cuenta; una foto, sí: buzón o en línea)
 var TX_GAP_MS = 35;
 var TX_BUSY_MS = 400, TX_BUSY_MAX_MS = 60000; // Bluetooth con la cola llena: se espera y se reintenta EN ORDEN (no se pierde)
 var TX_QUEUE_MAX = 400;             // tope de la fila por vecino
 // 06-12 (auditoría, hallazgo 3): los mismos tiempos en el nativo sin la app (GwServe.kt); vector común tests/vectores/gw_puente.json
 export var GW_SRV_CONF = Object.freeze({ SRV_BLIP_MS: SRV_BLIP_MS, TX_BUSY_MS: TX_BUSY_MS, TX_BUSY_MAX_MS: TX_BUSY_MAX_MS, TX_QUEUE_MAX: TX_QUEUE_MAX, SRV_MAX_SESSIONS: SRV_MAX_SESSIONS, SRV_IDLE_MS: SRV_IDLE_MS });
-var SRV_WIFI_PER_HOUR = 20 * 1024 * 1024, SRV_WIFI_PER_DAY = 100 * 1024 * 1024; // el que presta está en Wi-Fi (no gasta datos)
 // Auditoría 23-11 (T-G1): los topes de arriba van por el `from` que DICE el paquete; alguien cerca podía decir ser 50 teléfonos
 // distintos y multiplicarlos. Ahora cuentan también por ENLACE (el mismo tope que un teléfono: un enlace = un teléfono) y hay un
 // TOPE DIARIO TOTAL de lo que este teléfono presta a todos juntos (holgado: ~4 teléfonos usando el puente a fondo todo el día).
 var SRV_TOTAL_EV_PER_DAY = 4 * SRV_EV_PER_DAY;
-var SRV_TOTAL_BLOB_PER_DAY = 4 * SRV_BLOB_PER_DAY, SRV_TOTAL_WIFI_PER_DAY = 4 * SRV_WIFI_PER_DAY;
 var SRV_TOTAL_WAKE_PER_DAY = 500;
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -735,9 +732,18 @@ export class GwLink {
   _canShare() {
     if (_disabled()) return '';
     if (!this._realOpen()) return 'sin internet';
+    if (this.roaming) return 'roaming';
     var rel = this.ble() && this.ble().relay;
     if (rel && typeof rel.canRelay === 'function' && !rel.canRelay()) return 'batería baja';
     return 'ok';
+  }
+  // F-150 (dueño 25-12): en roaming con datos no presto, para que no me cobren de más (con Wi-Fi sí; lo dice el nativo: GwServe.roamingPaga). No es falla mía
+  ponRoaming(si) {
+    if (!!this.roaming === si) return;
+    this.roaming = si;
+    console.log('[GW] ' + (si ? 'En roaming con datos: no presto internet' : 'Ya no estoy en roaming con datos: vuelvo a prestar internet')); // i18n-ok: registro
+    this._srvTick(Date.now());
+    if (!si && this._canShare() === 'ok') this._offerAskers(Date.now());
   }
   _realUrls() { var out = []; this.net.relays.forEach(function(r, u) { if (r.open && !r.gw) out.push(u); }); return out; }
 
