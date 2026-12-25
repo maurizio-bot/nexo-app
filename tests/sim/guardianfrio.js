@@ -5,15 +5,17 @@
 //  P1 queda uno: hasta los 7 días el PIN del respaldo pide la respuesta, después no (tampoco la pantalla), y el respaldo sale con él; P2 borrar y bloquear con 1 a 5 contactos: 4 o 3 al momento, menos a los
 //  7 días, sin nadie de antes hasta contestar; P3 desbloquear: vuelve sin esperar y sin copia nueva; P4 durante la espera los de antes juntan lo que hace falta; P5 apartar a dos seguidos
 //  con una parte a medio entregar: la copia que espera se acaba de entregar; P6 apartar a otro no alarga ni acorta el plazo del primero.
+//  U1 «Contestar» en la tarjeta: mal contestada no cambia nada, bien contestada cambia ya; U2 lo mismo desde Ajustes; U3 sin nadie de antes, lo que dice y lo que hace; U4 los contactos nuevos en Ajustes.
 // El tiempo es el que cuenta el teléfono (tel.ms); la fecha va aparte. Uso: node guardianfrio.js [caso]
 'use strict';
 const { JSDOM } = require('jsdom');
 const { importSrc } = require('./srcmod');
-const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', DIA = 86400000, solo = process.argv.slice(2).filter((a) => /^[LP]\d/.test(a));
+const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', DIA = 86400000, solo = process.argv.slice(2).filter((a) => /^[LPU]\d/.test(a));
 (async () => {
   const lg = console.log; if (!process.argv.includes('--ver')) { console.log = () => {}; console.warn = () => {}; }
   const realNow = Date.now; let salto = 0; Date.now = () => realNow() + salto;
   const w = new JSDOM('<!doctype html><body></body>', { url: 'https://g.nexo.test/' }).window; global.window = w; global.document = w.document; global.CustomEvent = w.CustomEvent; global.localStorage = w.localStorage;
+  w.NEXO_FORCE_LANG = 'es';
   Object.defineProperty(w, 'crypto', { value: globalThis.crypto, configurable: true });
   const tel = { ms: 1000, arranque: 1 }, files = new Map();
   w.Capacitor = { Plugins: { NexoBLE: { fxTiempo: async () => Object.assign({}, tel), loadFromFile: async ({ filename: f }) => (files.has(f) ? { exists: true, content: files.get(f) } : { exists: false }), saveToFile: async ({ filename: f, content }) => { files.set(f, content); return {}; }, deleteFile: async ({ filename: f }) => { files.delete(f); return {}; } } } };
@@ -98,6 +100,32 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', DIA = 8640000
   await caso('P6_cada_uno_con_su_plazo', async () => {
     const m = await monta('bcd'); await m.borra('d'); await m.pasa(4); await m.agrega('x'); await m.bloquea('x'); await m.pasa(3.5); const uno = m.f.state.t;
     return uno === 2 || [uno, m.foto().slice(0, 9), JSON.stringify(m.f.state.gd)];
+  });
+
+  // Por la pantalla: se pulsa lo que pulsa la persona, y detrás está el motor de verdad
+  const d = w.document, hasta = async (fn) => { for (let i = 0; i < 400; i++) { const x = fn(); if (x) return x; await new Promise((r) => setTimeout(r, 25)); } return null; };
+  const pulsa = (sel) => { const e = d.querySelector(sel); if (e) e.click(); return !!e; }, lineas = () => Array.from(d.querySelectorAll('.guarda-linea')).map((e) => e.textContent).join('|');
+  const conPantalla = async (letras) => { const m = await monta(letras); d.body.innerHTML = '<div id="aj"></div>'; w.bleInterface = { fenix: m.f, getBLEContacts: () => m.cs }; return m; };
+  const tarjeta = (l) => { w.dispatchEvent(new w.CustomEvent('nexo:fenix:apartado', { detail: { nexoId: nx(l), name: 'Dani' } })); return hasta(() => d.querySelector('#nexo-fenix-guarda')); };
+  const ajustes = () => { U.fenixPreguntaAjustes(d.getElementById('aj')); return lineas(); };
+  const escribe = async (txt) => { const a = await hasta(() => d.querySelector('.preg-a')); if (!a) return false; a.value = txt; a.dispatchEvent(new w.Event('input', { bubbles: true })); const antes = d.body.textContent; pulsa('.preg-ok'); return !!(await hasta(() => !d.querySelector('.preg-a') || (d.body.textContent !== antes && !d.querySelector('.preg-a').disabled))); };
+  await caso('U1_contestar_en_la_tarjeta', async () => {
+    const m = await conPantalla('bcd'); await m.borra('d'); const c = await tarjeta('d'), dice = c && c.textContent; pulsa('.guarda-si'); await escribe('un plato'); await m.v(); const mala = m.foto() === m.F0 && /Esa respuesta no es/.test(d.body.textContent); salto += 3600000;
+    d.body.innerHTML = '<div id="aj"></div>'; await tarjeta('d'); pulsa('.guarda-si'); await escribe(A); const cerrada = !d.querySelector('.preg-a') && !d.querySelector('#nexo-fenix-guarda'), avisa = !!(await hasta(() => /Listo: tu respaldo cambia ahora/.test(d.body.textContent))); await m.v(4);
+    return (/Tu respaldo cambia en 7 días/.test(dice) && mala && cerrada && avisa && !m.f._pase && m.f.state.t === 2 && m.quien() === 'bc') || [dice, mala, cerrada, avisa, !!m.f._pase, m.foto().slice(0, 9), m.quien()];
+  });
+  await caso('U2_contestar_en_Ajustes', async () => {
+    const m = await conPantalla('bcd'); await m.borra('d'); await m.pasa(2); const antes = ajustes(); pulsa('#nexo-fenix-guarda-si'); await escribe(A); await hasta(() => !d.querySelector('.preg-a')); await m.v(4); const luego = ajustes();
+    return (antes === 'Cambio pendiente: 5 días' && luego === '' && !d.querySelector('#nexo-fenix-guarda-si') && m.f.state.t === 2 && m.quien() === 'bc') || [antes, luego, m.foto().slice(0, 9), m.quien()];
+  });
+  await caso('U3_sin_nadie_de_antes', async () => {
+    const m = await conPantalla('bcd'); await m.agrega('x'); await m.agrega('y'); m.F0 = m.foto(); for (const l of 'bcd') await m.borra(l); const c = await tarjeta('d'), dice = c && c.textContent; pulsa('.guarda-no'); const quita = !d.querySelector('#nexo-fenix-guarda'); await m.pasa(9); const igual = m.foto() === m.F0, aj = ajustes();
+    pulsa('#nexo-fenix-guarda-si'); await escribe(A); await hasta(() => !d.querySelector('.preg-a')); await m.v(4);
+    return (/Tu respaldo sigue como estaba/.test(dice) && /cambiará cuando contestes/.test(dice) && quita && igual && /^Cambio pendiente: cuando contestes tu pregunta/.test(aj) && m.f.state.t === 2 && m.quien() === 'xy') || [dice, quita, igual, aj, m.foto().slice(0, 9), m.quien()];
+  });
+  await caso('U4_contactos_nuevos_en_Ajustes', async () => {
+    const m = await conPantalla('bcd'); await m.agrega('x'); await m.agrega('y'); const antes = ajustes(), nadie = m.quien() === 'bcd'; pulsa('#nexo-fenix-guarda-si'); await escribe(A); await hasta(() => !d.querySelector('.preg-a')); await m.v(6); const luego = ajustes();
+    return (antes === 'Contactos nuevos que pueden guardar tu respaldo: 2' && nadie && luego === '' && m.f.state.n === 4 && /^bcd[xy]$/.test(m.quien())) || [antes, nadie, luego, m.foto().slice(0, 9), m.quien()];
   });
 
   const FALLOS = Object.keys(ok).filter((k) => !ok[k]); console.log = lg;
