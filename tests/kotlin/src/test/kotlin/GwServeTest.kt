@@ -1,4 +1,5 @@
 import com.nexo.ble.GwServe
+import com.nexo.ble.GwTopes
 import com.nexo.ble.NetBg
 import com.nexo.ble.OutboxBle
 import com.nexo.ble.OutboxChallenge
@@ -35,7 +36,7 @@ class GwServeTest {
         val probados = HashSet<String>(); val llegaron = ArrayList<Pair<String, String>>()
         override fun comprobado(de: String) = de in probados
         override fun pide(de: String, archivo: Boolean): String? = if ((archivo || (gente[de] ?: 0) >= 25_600) && pedidos.add(de)) "reto" else null
-        override fun comprueba(de: String, d: String, ya: () -> Unit) { llegaron.add(de to d); if (d == "bien") ya() }
+        override fun comprueba(de: String, d: String, ya: () -> Unit) { llegaron.add(de to d); if (d == "bien") { probados.add(de); ya() } }
         var prestado = 0L; var bolsa = 0L; var bolsaMax = 10L * 1024 * 1024; private var datos = 0L; var datosMax = 100L * 1024 * 1024
         override fun presta(bytes: Long) { prestado += bytes }
         override fun datos(bytes: Long) = (datos + bytes <= datosMax).also { if (it) datos += bytes }
@@ -44,7 +45,7 @@ class GwServeTest {
         override fun bolsa(bytes: Long) = (bolsa + bytes <= bolsaMax).also { if (it) bolsa += bytes }
         val pedidos = HashSet<String>()
     }
-    private class Rig(urls: List<String> = listOf("wss://relay.example"), power: Boolean = true, val helpers: MutableSet<String> = mutableSetOf("nxaaaaaaaa")) {
+    private class Rig(urls: List<String> = listOf("wss://relay.example"), power: Boolean = true, val helpers: MutableSet<String> = mutableSetOf("nxaaaaaaaa"), topes: GwTopes = GwTopes.suelta()) {
         val f = Fake(); val socks = ArrayList<Sock>(); val down = ArrayList<(String) -> Unit>(); val later = ArrayList<() -> Unit>()
         var clock = 1_000_000_000L
         var escucha = 1L // desde cuándo está en marcha la escucha (0 = parada)
@@ -52,7 +53,7 @@ class GwServeTest {
         var wifi = true; var roaming = false
         val urls = ArrayList(urls)
         val gw = GwServe({ "nxtttttttt" }, { this.urls }, { wifi }, f, { power }, { true }, { it in helpers },
-            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) }, sleep = { clock += it }, cuenta = cuenta, escucha = { escucha }, roaming = { roaming }).also { g -> g.dueno = { mac -> if (mac == "s24" || mac == "dd04") "nxaaaaaaaa" else null } }
+            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) }, sleep = { clock += it }, cuenta = cuenta, escucha = { escucha }, roaming = { roaming }, topes = topes).also { g -> g.dueno = { mac -> if (mac == "s24" || mac == "dd04") "nxaaaaaaaa" else null } }
         fun runLater() { while (later.isNotEmpty()) later.removeAt(0)() }
     }
     private fun ig(op: String, from: String = A, extra: (JSONObject) -> Unit = {}) = JSONObject().put("v", 1).put("type", "ig").put("op", op).put("from", from).also(extra).toString()
@@ -268,6 +269,51 @@ class GwServeTest {
         // comprobado: sale de la bolsa y se le dice sin esperar a que pregunte
         r.cuenta.probados.add(A); r.gw.handle("s24", ig("cp") { it.put("d", "bien") }); assertEquals(1, r.f.sent.last().second.optInt("f")); assertEquals("a", r.f.sent.last().second.optString("op"))
         val antes = r.cuenta.bolsa; assertTrue(sube(1)); assertEquals(antes, r.cuenta.bolsa)
+    }
+    // F-182: el que pide no insiste si se le dice que no caben; y se entera solo cuando vuelven a caber
+    @Test fun conElTopeDeLaHoraDiceQueNoCabenYAvisaCuandoCaben() {
+        val r = Rig(); r.cuenta.probados.add(A); r.wifi = false; val sid = opened(r); val z = "z".repeat(59_000); var i = 0
+        val sube = { val a = r.socks.single().up.size; r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1064, (i++).toString().padStart(64, '0')).replace("\"content\":\"x\"", "\"content\":\"$z\"")) }); r.socks.single().up.size > a }
+        val dichas = { r.f.sent.filter { it.second.optString("op") == "a" }.map { it.second.optInt("f", 9) } }
+        while (i < 60 && sube()) { }; assertTrue(i in 30..40, "el tope por hora: $i trozos"); assertEquals(listOf(0), dichas(), "con el no, que ya no le caben")
+        assertFalse(sube()); r.gw.tick(); assertEquals(listOf(0), dichas(), "una vez")
+        r.gw.handle("s24", ig("q")); assertEquals(listOf(0, 0), dichas(), "si pregunta, lo mismo")
+        repeat(12) { r.clock += 300_000L; r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1059)) }) }; r.gw.tick(); assertEquals(listOf(0, 0, 1), dichas(), "pasada la hora, sin que pregunte")
+        assertTrue(sube())
+    }
+    // Lo dicho con otra oferta también cuenta como dicho: no se repite, y si después no cabe, se avisa
+    @Test fun loDichoConOtraOfertaNoSeRepite() {
+        val r = Rig(helpers = mutableSetOf()); r.cuenta.bolsaMax = 0; opened(r)
+        val dichas = { r.f.sent.filter { it.second.optString("op") == "a" }.map { it.second.optInt("f", 9) } }
+        r.gw.handle("s24", ig("cp") { it.put("d", "bien") }); r.gw.tick(); assertEquals(listOf(1), dichas())
+        r.cuenta.probados.clear(); r.gw.tick(); r.gw.tick(); assertEquals(listOf(1, 0), dichas())
+    }
+    @Test fun preguntarConNombresInventadosNoCreaCuentas() {
+        var s = ""; val r = Rig(topes = GwTopes({ s }, { s = it }))
+        repeat(30) { r.gw.handle("s24", ig("q", "nxfals${it + 1000}")) }; assertEquals("", s)
+    }
+    // F-184: el del plugin, el de BleSinApp y la app gastan de los mismos topes; cerrar y abrir la app no da otro día entero
+    @Test fun losTopesDelDiaSonUnoParaLosDosPuentesYLaApp() {
+        val topes = GwTopes.suelta(); val uno = Rig(topes = topes); val dos = Rig(topes = topes)
+        listOf(uno, dos).forEach { it.wifi = false; it.cuenta.probados.add(A) }
+        val sube1 = trozos(uno, opened(uno)); val sube2 = trozos(dos, opened(dos))
+        assertTrue(sube1(1)); topes.gasta(listOf(A, GwTopes.enlace(A, "s24")), 2L * 1024 * 1024 - 100_000, uno.clock) // lo que prestó la app
+        assertFalse(sube2(1), "la hora de A ya está gastada, la prestara quien la prestara"); assertFalse(sube1(1))
+        val luego = Rig(topes = topes).also { it.wifi = false; it.cuenta.probados.add(A); it.clock = uno.clock + 3_600_000L }; assertTrue(trozos(luego, opened(luego))(1), "otra hora")
+    }
+    @Test fun elTotalDelDiaTambienEsUno() {
+        val topes = GwTopes.suelta(); val r = Rig(topes = topes); r.wifi = false; r.cuenta.probados.add(A); val sube = trozos(r, opened(r))
+        topes.gasta(listOf("nxbbbbbbbb"), 40L * 1024 * 1024, r.clock); assertFalse(sube(1), "los 40 MB de hoy ya los prestó la app a otros")
+        val otro = Rig(topes = topes).also { it.wifi = false; it.cuenta.probados.add(A); it.clock = r.clock + 86_400_000L }; assertTrue(trozos(otro, opened(otro))(1), "otro día")
+    }
+    // «Un enlace» es el teléfono que demostró quién es, como en la app, y no su dirección Bluetooth, que cambia cada pocos minutos
+    @Test fun elEnlaceEsQuienLoDemostroYNoSuDireccion() {
+        val r = Rig(); r.wifi = false; r.cuenta.bolsaMax = 100L * 1024 * 1024; var ok = 0
+        for ((mac, nombre) in listOf("s24" to "nxuno00000", "dd04" to "nxdos00000")) { // el mismo teléfono (A), con otro nombre y desde otra dirección
+            r.gw.handle(mac, ig("o", nombre) { it.put("s", "0123456789ab").put("u", R) }); r.runLater()
+            for (i in 0 until 40) { val antes = r.socks.last().up.size; r.gw.handle(mac, ig("f", nombre) { it.put("s", "0123456789ab").put("d", evFrame(1064, (ok + 1).toString().padStart(64, '0')).replace("\"content\":\"x\"", "\"content\":\"" + "y".repeat(60_000) + "\"")) }); if (r.socks.last().up.size > antes) ok++ }
+        }
+        assertTrue(ok * 60_000L in 1_900_000L..2L * 1024 * 1024, "lo de una hora, una vez: ${ok * 60} KB")
     }
     @Test fun elComprobanteSePideAlAbrir() {
         val r = Rig(helpers = mutableSetOf()); r.gw.handle("s24", ig("o") { it.put("s", "0123456789ab").put("u", R) }); r.runLater()

@@ -903,16 +903,16 @@ export class BleRelay {
       self.anon.forEach(function(a) { if (a.tok === t && now - a.ts <= NEARBY_FRESH_MS) self.noteSeen(d, a.deviceId, a.rssi); });
     });
     self.wantTok.forEach(function(w, t) { if (now - w.ts > DISCOVER_WAIT_MS * 2) self.wantTok.delete(t); });
-    var hops = d === me && (pa || self.esPaso(deviceId)) ? 1 : self._distanceTo(d); // F-120: a quien no me conoce, «llego a él», no «soy yo»
+    var pasados = (Array.isArray(p.path) ? p.path : []).map(_nid).concat(from, _nid(self._dueno(deviceId))), hops = d === me && (pa || self.esPaso(deviceId)) ? 1 : self._distanceTo(d, id, pasados); // F-120: a quien no me conoce, «llego a él», no «soy yo»
     if (hops !== null) { self._sendRp(id, d, hops, deviceId, pa); return; }
     var ttl = Math.min(Number(p.ttl) || 0, MAX_HOPS - 1); // T-J1: un ttl enorme no hace búsquedas sin fin
     if (ttl <= 1) return;
-    var path = (Array.isArray(p.path) ? p.path : []).map(_nid).concat([_pathTag(id, me)]).slice(0, MAX_HOPS + 1);
+    var path = pasados.slice(0, -2).concat([_pathTag(id, me)]).slice(0, MAX_HOPS + 1);
     var disc = { dst: d, ts: now, sent: new Set(), ttl: ttl - 1, path: path };
     if (dk.length) disc.dk = dk;
     // Escanear (si hace falta) por si el destino está cerca de aquí; si no, preguntar más allá
     self._scan().then(function() {
-      var h = self._distanceTo(d);
+      var h = self._distanceTo(d, id, pasados);
       if (h !== null) { self._sendRp(id, d, h, deviceId, pa); return; }
       setTope(self.discoveries, id, disc, DISC_MAX);
       self._spreadRq(id, disc);
@@ -921,12 +921,12 @@ export class BleRelay {
     self._spreadRq(id, disc, true);
   }
 
-  // Saltos desde aquí hasta d (null si no se sabe)
-  _distanceTo(d) {
+  // Saltos desde aquí hasta d (null si no se sabe, o si el camino vuelve por quien pregunta: me mandaría lo que solo puedo devolverle)
+  _distanceTo(d, id, pasados) {
     var me = this.me();
     if (d === me) return 0;
     var h = this.nextHop(d);
-    if (h && this._sinRoaming({ [d]: 1 })[d]) return h.hops; // F-150
+    if (h && !(pasados && h.via && _inPath(pasados, id, h.via)) && this._sinRoaming({ [d]: 1 })[d]) return h.hops; // F-150
     if (this._seenRecently(d, NEARBY_FRESH_MS)) {
       // A la vista hace nada: ruta "cercana" (se conecta al usarla)
       setTope(this.routes, d, { via: d, hops: 1, ts: Date.now(), nearby: true }, MAPAS_MAX.routes, esContacto, this);

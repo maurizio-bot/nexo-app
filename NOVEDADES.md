@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Internet prestado: si al teléfono que presta ya no le cabe un archivo, el tuyo deja de insistir y lo manda solo cuando vuelve a caber o aparece otro que pueda.
+</es-419>
+<it-IT>
+- Internet in prestito: se al telefono che presta non ci sta più un file, il tuo smette di insistere e lo invia da solo quando c’è di nuovo posto o se ne trova un altro.
+</it-IT>
+<en-US>
+- Borrowed internet: if the lending phone has no room left for a file, yours stops insisting and sends it by itself when there’s room again or another phone can help.
+</en-US>
+<pt-BR>
+- Internet emprestada: se no celular que empresta não cabe mais um arquivo, o seu para de insistir e o envia sozinho quando couber de novo ou surgir outro que possa.
+</pt-BR>
+<fr-FR>
+- Internet prêté : si le téléphone qui prête n’a plus de place pour un fichier, le tien cesse d’insister et l’envoie tout seul dès qu’il y a de la place ou qu’un autre peut aider.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3865 (F-180 y F-183; 25-12-2026)
+
+<es-419>
 - Si una foto llegó pero no se pudo guardar, se vuelve a pedir sola al reencontrarse, sin esperar a otra vez.
 - Dos teléfonos ya no se piden una y otra vez un aviso interno que ya habían recibido.
 - Menos resúmenes técnicos automáticos cuando solo se cortó tu internet un momento.
@@ -38,9 +59,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Deux téléphones ne se redemandent plus sans cesse un avis interne déjà reçu.
 - Moins de résumés techniques automatiques quand seul ton internet a coupé un instant.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3862 (F-150, F-178, F-126 y SEG-A; 25-12-2026)
 

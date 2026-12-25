@@ -10,6 +10,8 @@ import { GW_CUENTA } from './gw_cuenta.js';
 var GW_VECINO_MS = 600000; // cada cuánto le digo a un contacto cómo va mi compañía (GwServe.VECINO_MS)
 var OFICIAL_MS = 6 * 3600000; // el nativo guarda el comprobante 30 días; aquí, este rato desde la última vez que lo dijo
 var GENTE_MAX = 300, SUBIDOS_MAX = 60;
+var MIRA_MS = 300000;
+var TROZO_MAX = 70000; // lo más que ocupa un trozo al subir (SRV_UP_MAX de gw_link.js)
 
 function _pide(op, extra) {
   var pl = _plugin();
@@ -25,6 +27,20 @@ function _suyo(gw, from, dev) {
 }
 /** 3323: ¿me ayudó quien está al otro lado de ese enlace? */
 export function ayudo(gw, from, dev) { return helped(from) && _suyo(gw, from, dev); }
+
+// F-184: lo que dice el nativo que ya se prestó. u = [cuándo empezó la hora, bytes de esa hora, bytes de hoy]; sin llave, el total de hoy (día UTC,
+// como _blobSpend). Nunca baja lo de aquí: puede haber algo recién gastado que el nativo aún no ha apuntado
+function _topeOye(gw, k, u, hoy) {
+  var day = new Date().toISOString().substring(0, 10), now = Date.now();
+  if (k === null) { var td = gw.totals.get('blob'); if (hoy && u > (td && td.day === day ? td.n : 0)) gw.totals.set('blob', { day: day, n: u }); return; }
+  if (!Array.isArray(u) || (!u[1] && !u[2])) return;
+  var b = gw.blobBytes.get(k);
+  if (!b) { b = { h0: now, h: 0, day: day, d: 0 }; gw.blobBytes.set(k, b); }
+  if (b.day !== day) { b.day = day; b.d = 0; }
+  if (now - b.h0 >= 3600000 || now < b.h0) { b.h0 = now; b.h = 0; }
+  if (u[1] && u[1] >= b.h) { b.h0 = u[0]; b.h = u[1]; }
+  if (hoy && u[2] > b.d) b.d = u[2];
+}
 
 /** Para el diagnóstico: si ESTE teléfono podría dar el comprobante y, si no, por qué (el nativo lo mira cada semana). Nada que lo identifique. */
 var _propio = '';
@@ -85,6 +101,15 @@ GwPresta.prototype = {
     if (this._oficial(gw, from, dev)) return true;
     return this._cta.bolsa + n <= GW_CUENTA.BOLSA_DIA; // entera para un enlace si nadie más la usa: un archivo de 5 MB cabe, como dice la hoja
   },
+  // F-182: ¿le cabe un trozo más, con TODOS los topes? Es lo que se le dice (f:1 / f:0): sin los de por hora y día insistía sin parar
+  quepa: function(gw, from, dev) { return this.pasa(gw, from, dev, TROZO_MAX) && gw._blobSpend(from, TROZO_MAX, dev, true); },
+  dice: function(gw, s) { s.cabe = this.quepa(gw, s.from, s.dev); return s.cabe ? 1 : 0; },
+  // Lo mismo en una oferta: queda apuntado en su sesión, para que ni se repita ni se calle si cambia
+  ofrece: function(gw, from, dev) { var c = this.quepa(gw, from, dev); gw.sess.forEach(function(s) { if (s.from === from && gw._sameLink(s.dev, dev)) s.cabe = c; }); return c ? 1 : 0; },
+  // Con la sesión abierta, si cambió se le dice con otra oferta. Mientras no quepa se vuelve a leer la cuenta del nativo: la bolsa se vacía al cambiar el día
+  avisa: function(gw, s) { if (!s.open || gw._canShare() !== 'ok') return; if (this.quepa(gw, s.from, s.dev) !== !!s.cabe) { gw._srvAsk(s.from, s.dev); return; }
+    var now = Date.now(); if (!s.cabe && Math.abs(now - (s.miraAt || 0)) >= MIRA_MS) { s.miraAt = now; this._anota(s.from, 0, gw, s.dev); }
+  },
   _oyeCta: function(o) { if (o && o.cuenta) this._cta = { datos: o.cuenta.datos || 0, bolsa: o.cuenta.bolsa || 0 }; },
   gasta: function(gw, from, dev, n) {
     var self = this, oye = function(o) { self._oyeCta(o); };
@@ -92,6 +117,17 @@ GwPresta.prototype = {
     if (this._oficial(gw, from, dev)) return;
     this._cta.bolsa += n;
     _pide('archivoBolsa', { bytes: n }).then(oye);
+  },
+  // F-184: los topes por hora y por día (por persona, por enlace y en total) son UNA cuenta con la del puente sin la app, guardada en el nativo
+  // (GwTopes.kt). PORQUÉ: cada lado llevaba la suya en memoria, y al cerrar o abrir la app se podía prestar otra vez el día entero. Aquí se
+  // decide con lo que se sabe, al momento, y lo que diga el nativo lo pone al día (n = 0: solo preguntar)
+  tope: function(gw, from, dev, n) {
+    var lk = gw._linkKey(dev);
+    _pide('tope', { id: from, enlace: lk, bytes: n }).then(function(o) {
+      if (!o || !o.tope) return;
+      var hoy = o.tope.dia === Math.floor(Date.now() / 86400000); // una respuesta de antes de la medianoche no es gasto de hoy
+      _topeOye(gw, from, o.tope.de, hoy); _topeOye(gw, 'link|' + lk, o.tope.enlace, hoy); _topeOye(gw, null, o.tope.t, hoy);
+    });
   },
   // Al abrirle la sesión, y no a los 25 KB: su primer archivo ya se reconoce. A un desconocido no se le pide (los certificados lo distinguirían)
   pideComprobante: function(gw, from, dev) { if (!this._oficial(gw, from, dev)) this._anota(from, 0, gw, dev, true); },

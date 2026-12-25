@@ -42,6 +42,7 @@ internal fun gwServeFor(ctx: android.content.Context, me: () -> String, link: Ou
     },
     roaming = { GwCulpaHome.roaming(ctx) },
     escucha = { NetBgHome.peek()?.desde ?: 0L },
+    topes = GwRecipHome.topes(ctx),
 ).also { NetBgHome.gwListen(it) } // 06-12 (hallazgo 3): al volver internet, lo que esperaba sale ya
 
 // F-124: el Bluetooth de ese enlace cayó (por los dos papeles): sus sesiones, lo que esperaba y su nombre de paso se olvidan. En el hilo principal:

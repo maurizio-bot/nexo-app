@@ -13,6 +13,7 @@ internal object GwRecipHome {
     private const val GENTE = "g" // lo que subió hoy cada persona por mi internet
     private const val HORA = "h" // GwHora
     private const val CUENTA = "f" // la cuenta de archivos (GwCuenta)
+    private const val TOPES = "t" // lo prestado esta hora y hoy (GwTopes)
     private const val PRUEBA = "c" // quién probó tener la app oficial (GwPrueba)
     private const val LLAVE = "k" // última llave de prueba
     private const val PROPIO = "p" // si este teléfono podría dar el comprobante
@@ -50,6 +51,9 @@ internal object GwRecipHome {
     fun horaDicha(ctx: Context, ms: Long) = hora(ctx) { h, tel, el, boot -> h.dicha(ms, tel, el, boot) }
     /** Con la app cerrada: que la última hora sabida no se quede atrás. */
     fun apunta(ctx: Context) { try { hoy(ctx) } catch (e: Throwable) { android.util.Log.w("NEXO_NET", "hora: ${e.javaClass.simpleName}") } }
+
+    /** F-184: lo prestado esta hora y hoy, de la app y del puente sin ella. */
+    fun topes(ctx: Context): GwTopes { val p = prefs(ctx); return GwTopes({ p.getString(TOPES, "") ?: "" }, { p.edit().putString(TOPES, it).apply() }) }
 
     fun caja(ctx: Context): GwRecipCaja {
         val p = prefs(ctx)
@@ -146,6 +150,12 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
             "archivoPresta" -> c.presta(tam)
             "archivoDatos" -> mas.put("ok", c.datos(tam))
             "archivoBolsa" -> mas.put("ok", c.bolsa(tam))
+            // F-184: {id, enlace (gw_link.js, _linkKey), bytes} → lo gastado por esa persona y por ese enlace [empezó la hora, esa hora, hoy] y el total de hoy
+            "tope" -> {
+                val t = System.currentTimeMillis(); val ks = listOf(de, "link|" + (call.getString("enlace") ?: "").lowercase().take(64)); val w = GwRecipHome.topes(ctx); val (usos, total) = w.gasta(ks, tam, t)
+                val u = usos.map { org.json.JSONArray().put(it.h0).put(it.h).put(it.d) }
+                mas.put("tope", org.json.JSONObject().put("de", u[0]).put("enlace", u[1]).put("t", total).put("dia", w.dia(t)))
+            }
             "" -> { }
             else -> { call.reject("operación desconocida"); return }
         }
