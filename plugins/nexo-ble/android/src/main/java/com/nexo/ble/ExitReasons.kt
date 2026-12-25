@@ -48,6 +48,8 @@ object ExitReasons {
 
     /** #95: la razón 10 con «remove task» es quitarla de Recientes (normal, no un problema); sin esa marca, forzar detención. */
     fun removedFromRecents(reason: Int, desc: String?): Boolean = reason == 10 && desc != null && desc.contains("remove task", ignoreCase = true)
+    /** F-150: la persona la cerró a la fuerza, o le quitó el permiso del Bluetooth (sinPermiso = ahora no lo tiene). */
+    fun aPosta(reason: Int, desc: String?, sinPermiso: Boolean): Boolean = (reason == 10 && !removedFromRecents(reason, desc)) || (reason == 8 && sinPermiso)
     fun labelDesc(reason: Int, desc: String?): String = if (removedFromRecents(reason, desc)) "quitada de Recientes" else if (reason == 10) "cerrada por el usuario (forzar detención)" else label(reason)
 
     /** Los que hay que mirar: fallos, congelamientos y falta de memoria (el resto es normal: actualizar, cerrar, el sistema). */

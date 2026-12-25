@@ -5,10 +5,33 @@ import { rxClave, idxDe } from '../core/id_autor.js';
 import { vaultSyncTombs, vaultFlushAll } from '../vault/vault_manager.js';
 import { rxSavesPending } from './ble_helpers.js';
 
-// Lo atendido que no se guarda en ningún chat (acciones, control de grupo): sus ids, para confirmarlo si vuelve a llegar tras reiniciar la app
-var KEY = 'nexo_rx_prot', _prot = null;
-function _protL() { if (!_prot) { try { _prot = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { _prot = []; } if (!Array.isArray(_prot)) _prot = []; } return _prot; }
-function _protNota(id) { var l = _protL(); if (!id || l.indexOf(id) >= 0) return; l.push(id); if (l.length > 300) l.shift(); try { localStorage.setItem(KEY, JSON.stringify(l)); } catch (e) {} }
+// Lo atendido que no se guarda en ningún chat (acciones, control de grupo): sus ids, para confirmarlo si vuelve a llegar tras reiniciar la app.
+// F-180 (S24 25-12, «Desatasco repetido 3 veces»): en un archivo y no en localStorage, que se escribe al rato: si Android mataba la app en ese
+// momento, el cifrado sí recordaba la clave gastada y esta lista no; el mismo aviso volvía, y se pedía otra vez algo que ya se había atendido.
+var KEY = 'nexo_rx_prot', FILE_A = 'nexo_rx_atendidos.json', ATEND_MAX = 1000;
+var _prot = new Set(), _protLee = null, _protCola = null;
+function _pl() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
+function _protCarga() {
+  if (_protLee) return _protLee;
+  var pl = _pl(), suma = function(txt) { var l = null; try { l = JSON.parse(txt); } catch (e) {} if (Array.isArray(l)) _prot = new Set(l.concat(Array.from(_prot))); };
+  try { suma(localStorage.getItem(KEY)); } catch (e) {} // la lista de la versión anterior
+  if (!pl || typeof pl.loadFromFile !== 'function') return (_protLee = Promise.resolve());
+  return (_protLee = Promise.resolve(pl.loadFromFile({ filename: FILE_A })).then(function(r) { if (r && r.exists) suma(r.content); }).catch(function() { _protLee = null; })); // sin poder leerlo no se escribe encima
+}
+function _protGuarda() {
+  if (_protCola) { _protCola.otra = true; return; }
+  var c = _protCola = { otra: false };
+  _protCarga().then(function() {
+    c.otra = false;
+    while (_prot.size > ATEND_MAX) _prot.delete(_prot.values().next().value);
+    var pl = _pl(), s = JSON.stringify(Array.from(_prot));
+    if (_protLee && pl && typeof pl.saveToFile === 'function') return Promise.resolve(pl.saveToFile({ filename: FILE_A, content: s })).then(function() { try { localStorage.removeItem(KEY); } catch (e) {} });
+    try { localStorage.setItem(KEY, s); } catch (e) {}
+  }).catch(function() {}).then(function() { _protCola = null; if (c.otra) _protGuarda(); });
+}
+function _protNota(id) { if (!id || _prot.has(id)) return; _prot.add(id); _protGuarda(); }
+/** F-180: el otro dice que esos ids suyos no los va a mandar otra vez (son avisos suyos, o ya no los tiene): si vuelven, se confirman y no se piden. */
+export function rxNoVuelve(nx, ids) { (ids || []).slice(0, 100).forEach(function(id) { if (typeof id === 'string' && id && id.length <= 80) _protNota(rxClave(nx, id)); }); }
 function _durable(cid, id) { return typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(cid, id) : true; }
 
 function _pide(nx, id) { if (typeof window.NEXO_resyncNote === 'function') window.NEXO_resyncNote(nx, id, 'DUP'); }
@@ -65,7 +88,11 @@ export function rxSiLoTengo(bi, from, id, done) {
   if (typeof done !== 'function') return;
   var rk = rxClave(from, id);
   if (bi && ((bi._rxDurable && bi._rxDurable.has(rk)) || (bi._blobIn && bi._blobIn.has(rk)) || _retenido(bi, id, rk))) { rxTrasGuardar(bi, id, done, from); return; }
-  if (_protL().indexOf(rk) >= 0 || _protL().indexOf(id) >= 0) { done(true); return; }
+  _protCarga().then(function() {
+    if (_prot.has(rk) || _prot.has(id)) done(true); else _enChat(bi, from, id, done);
+  });
+}
+function _enChat(bi, from, id, done) {
   var nx = String(from || '').toLowerCase().trim(), chats = [nx], gs = bi && bi.groups;
   var hd = /_hd$/.test(String(id)), mid = hd ? String(id).slice(0, -3) : id; // el vídeo en HD mejora el mensaje de su previa: no tiene uno suyo
   if (/^gm/.test(String(id)) && gs && typeof gs.all === 'function') gs.all().forEach(function(g) { if (g && (g.members || []).indexOf(nx) >= 0) chats.push(g.id); });

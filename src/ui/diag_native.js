@@ -19,7 +19,7 @@ export function nativeDesde(log, corte, ahora) {
 }
 // SEG-A (sombra): cuánto habría negado la lista de nombres, por tipo. Siempre sale: con 0 lo dice, y si el nativo no lo cuenta, «sin dato»
 // (que no se confunda con 0). Solo pasan los tipos conocidos, nunca un nombre de archivo.
-var ALM_TIPOS = ['lista_negra', 'nativo', 'fuera_tabla', 'enlace', 'fuera_dir'];
+var ALM_TIPOS = ['lista_negra', 'nativo', 'fuera_tabla', 'enlace', 'fuera_dir', 'sin_comprobar'];
 export function almacenDiagText(txt) {
   var v = {}, s = typeof txt === 'string' ? txt : '';
   s.split(' ').forEach(function(p) { var m = /^([a-z_]+)=([0-9]{1,15})$/.exec(p); if (m) v[m[1]] = Number(m[2]); });

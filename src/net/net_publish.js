@@ -367,6 +367,7 @@ export const netPublish = {
     var add = function(tag, split) { if (split && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };
     (this.inTags || new Map()).forEach(function(nx, tag) { if (self._ayerSobra(r, tag)) return; /* F-152 */ add(tag, self._repFromV(nx)); }); // (b)7: salvo que me diga que no llega
     if (!(r && r.paso)) (this.reqTags || new Map()).forEach(function(k0, tag) { add(tag, false); }); // solicitudes: quien manda no sabe dónde leo. F-124: por el internet de un desconocido no se piden
+    if (this._viejasTocan(r)) this.reqViejas.forEach(function(k0, tag) { add(tag, false); }); // F-176
     var gf = this.grpTagFrom || new Map();
     (this.grpTags || new Map()).forEach(function(gid, tag) { add(tag, self._repFrom(_nidLc(gf.get(tag)))); });
     return { p: p, keys: keys };
@@ -726,6 +727,7 @@ export const netPublish = {
     if (qw > 0) return new Promise(function(res) { setTimeout(res, qw); }).then(function() { return self._publishEachNow(ev, timeoutMs, opts); });
     return self._publishEachNow(ev, timeoutMs, opts);
   },
+  _gwVuelta(id) { var m = this._gwVu || (this._gwVu = new Map()), n = m.get(id) || 0; m.delete(id); m.set(id, n + 1); if (m.size > 200) m.delete(m.keys().next().value); return n; },
   _publishEachNow(ev, timeoutMs, opts) {
     var self = this, only = opts && opts.only, t0 = Date.now();
     return new Promise(function(resolve) {
@@ -739,6 +741,7 @@ export const netPublish = {
         viaGw = true;
         self.relays.forEach(function(r) { if (r.open && r.gw && r.realUrl && !open.some(function(o) { return o.u === r.realUrl; }) && (!self.gw || typeof self.gw.blobRelayOk !== 'function' || self.gw.blobRelayOk(r))) open.push({ r: r, u: r.realUrl }); });
       }
+      if (viaGw && open.length > 1) open = [open[self._gwVuelta(ev.id) % open.length]]; // F-178: cada trozo por UN puente (por tres, tres cobraban lo que uno pagó); si falla, el reintento va por el siguiente
       if (!open.length) { resolve([]); return; }
       self._quotaNote(ev);
       var oks = [], left = open.length, done = false, grace = null;
@@ -807,6 +810,8 @@ export const netPublish = {
   },
   _publishNow(ev, only, nx) {
     var self = this, noPaso = sinPaso(ev); // F-124
+    var rec = this.gw && this.gw.rec, noGw = !!rec && !rec.deja(ev); // F-150: recortado, lo suyo no sale por el internet de otro
+    if (noGw && this.gwOnly()) return Promise.reject(Object.assign(new Error('Rechazado por los relés: en espera (internet prestado recortado)'), { code: 'NET_REJECTED' })); // i18n-ok: error interno
     return new Promise(function(resolve, reject) {
       var open = [], cooling = [], reserva = [], capB = false, now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev), senal = prio === 'llamada', pausadosS = []; // F-76: relés en pausa por los que una señal de llamada puede salir
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
@@ -817,7 +822,7 @@ export const netPublish = {
         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una
         // reserva que yo solo escucho) y el ✓ sale solo de ellos. Ninguno suyo libre: pendiente sin mandar (un ✓ en otro relé mentiría).
         var vista = [];
-        self.relays.forEach(function(r, u) { if (!r.fetchOnly && !(noPaso && r.paso)) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: self.relayCooling(r, now0, bulk0) ? r.coolUntil || 0 : 0, soloLeer: !!r.lo, puente: !!r.gw, hastaPesado: (r.bulkLim && r.bulkLim.hasta) || 0 }); });
+        self.relays.forEach(function(r, u) { if (!r.fetchOnly && !(noPaso && r.paso) && !(noGw && r.gw)) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: self.relayCooling(r, now0, bulk0) ? r.coolUntil || 0 : 0, soloLeer: !!r.lo, puente: !!r.gw, hastaPesado: (r.bulkLim && r.bulkLim.hasta) || 0 }); });
         var d = destinos(vista, lee, now0, bulk0);
         if (senal) { var enP = d.pausados.filter(function(u) { return self._senalPasa(self.relays.get(u), now0); }); if (!d.publicar.length && enP.length) { d.publicar = enP; enP = []; } pausadosS = enP.map(function(u) { return self.relays.get(u); }); } // F-76
         if (!d.publicar.length) d.publicar = d.pausados.filter(function(u) { return self._sondaPasa(self.relays.get(u), ev, prio, now0); }); // F-162
@@ -840,7 +845,7 @@ export const netPublish = {
         var orden = self._copiasOrden(open, now0, prio);
         open = orden.slice(0, COPIAS.N); reserva = orden.slice(COPIAS.N).concat(pausadosS);
       } else {
-        self.relays.forEach(function(r, u) { if (r.open && !r.lo && !(noPaso && r.paso) && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
+        self.relays.forEach(function(r, u) { if (r.open && !r.lo && !(noPaso && r.paso) && !(noGw && r.gw) && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
         if (senal) { pausadosS = cooling.filter(function(r) { return self._senalPasa(r, now0); }); if (!open.length) open = pausadosS; else reserva = pausadosS; } // F-76
         if (!open.length) open = cooling.filter(function(r) { return self._sondaPasa(r, ev, prio, now0); }); // F-162
         var open1 = open.length; open = self._dropFull(open, now0, prio); // 02-12: ni a los llenos este minuto (tope por relé)
@@ -903,7 +908,7 @@ export const netPublish = {
         if (!bulk0 && ev.kind !== 30078) { var mI = r._msgIds || (r._msgIds = new Set()); mI.add(ev.id); if (mI.size > 300) mI.delete(mI.values().next().value); }
         if (senal && (self.relayCooling(r) || self._relayFull(r, r.url, Date.now(), prio))) { (r._senT || (r._senT = [])).push(Date.now()); var sI = r._senIds || (r._senIds = new Set()); sI.add(ev.id); if (sI.size > 100) sI.delete(sI.values().next().value); }
         if (self._send(r, ['EVENT', ev])) {
-          alguno = true; self._relayCount(r, ev, Date.now());
+          alguno = true; if (r.gw && rec) rec.salio(ev); self._relayCount(r, ev, Date.now());
           if (deReserva) console.log('[RUTA] Otra copia de un sobre' + (nx ? ' a ' + nx : '') + ' por ' + _relayHost(r.url || '') + ' (la de otro relé no dio OK a tiempo o dijo que no)'); // i18n-ok: registro
           if ((lee || capB) && reserva.length) copiaT.push(setTimeout(function() { if (fin || contesto || tarde) return; tarde = true; vivos--; siguiente(); }, COPIAS.OK_MS));
           // (b)9: sin OK de ESTE relé en COPIAS.OK_MS cuenta como publicado SIN OK (baja puntos; N seguidos → pausa «no confirma»). Aparte de

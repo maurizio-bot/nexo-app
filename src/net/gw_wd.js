@@ -1,6 +1,7 @@
 // Puente (gw_link.js), parte 4: lo pesado por WI-FI DIRECT con el puente, los dos lados. Aparte de gw_link.js (08-12: pasó de 1.000
 // líneas, regla del dueño 15-11 «mantenerlos en un límite manejable»): son métodos de GwLink, se le agregan con Object.assign.
 import { BLOB_KIND, FETCH_BATCH } from './blob_mailbox.js';
+import { GW_WD_FILE_MAX_B64 } from './gw_topes.js';
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _rid() { var a = new Uint8Array(6); crypto.getRandomValues(a); return Array.from(a, function(b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
@@ -13,7 +14,6 @@ var SRV_BYTES_MIN = 4096;
 // confirmaciones vuelven por el camino de siempre); al bajar, el puente junta lo que pidió A y se lo devuelve por Wi-Fi Direct.
 // Si Wi-Fi Direct no está o no contesta en GW_WD_OFFER_MS, ese mismo paquete sigue por Bluetooth al instante y Wi-Fi Direct
 // con ese puente se aparta GW_WD_COOL_MS (sin esperas largas en cada envío).
-var GW_WD_FILE_MAX_B64 = Math.ceil(5 * 1024 * 1024 * 4 / 3) + 8; // con Wi-Fi Direct al puente: hasta 5 MB (el buzón de archivos)
 var GW_WD_MIN = 60000;              // menos que esto (en caracteres) no compensa montar el Wi-Fi Direct: por Bluetooth
 var GW_WD_OFFER_MS = 8000;          // el otro no monta el Wi-Fi Direct en este tiempo → por Bluetooth
 var GW_WD_COOL_MS = 2 * 60000;      // falló con ese teléfono: lo pesado por Bluetooth estos minutos (sin esperas en cada envío)
@@ -38,13 +38,15 @@ export var GW_WD_METHODS = {
   _wdCooling: function(nx) { return Date.now() < (this.wdUntil.get(nx) || 0); },
   // Cliente: ¿lo pesado con este puente va por Wi-Fi Direct?
   wdUp: function(b) { return !!(b && b.wd && b.sock && b.sock._opened && !b.sock._closed && !this._wdCooling(b.nx) && this._wdCan()); },
-  wdAny: function() { var self = this, any = false; this.bridges.forEach(function(b) { if (self.wdUp(b)) any = true; }); return any; },
+  wdAny: function() { var self = this, any = false; this.bridges.forEach(function(b) { if (self.wdUp(b) && self._pasaArch(b)) any = true; }); return any; }, // F-182: uno que hoy no pasa archivos no aparta a los demás
   _bridgeOfRelay: function(r) { return r && r.gw ? this.bridges.get(r.gw) || null : null; },
   // Para blob_mailbox (vía net_link): trozos a la vez y esperas cuando todo va por puentes
   blobPar: function() { return this.wdAny() ? GW_BULK_PAR : 0; },
   // ¿Este relé-puente sirve para publicar un trozo? Si algún puente tiene Wi-Fi Direct, solo esos (uno sin él cargaría la
   // radio Bluetooth con la tanda grande y haría esperar a todos)
-  blobRelayOk: function(r) { var b = this._bridgeOfRelay(r); if (b && (b.paso || b.files === false)) return false; return !this.wdAny() || this.wdUp(b); },
+  // F-182: ¿por este puente van archivos ahora? (lo dice él; si acaba de decir que no a un trozo, no)
+  _pasaArch: function(b) { return b.files !== false && !this.mb.lleno(b.nx); },
+  blobRelayOk: function(r) { var b = this._bridgeOfRelay(r); if (b && !this._pasaArch(b)) return false; return !this.wdAny() || this.wdUp(b); },
   publishMs: function(t) { return this.wdAny() ? 180000 : Math.max(t || 0, 60000); }, // por Bluetooth un trozo son ~3 s de radio
   fetchBatch: function(r) { return this.wdUp(this._bridgeOfRelay(r)) ? GW_BULK_FETCH : FETCH_BATCH; },
   fetchMs: function(r, t) { return this.wdUp(this._bridgeOfRelay(r)) ? 60000 : Math.max(t || 0, 30000); }, // sin progreso tanto tiempo (net_link)

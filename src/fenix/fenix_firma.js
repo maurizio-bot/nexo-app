@@ -19,6 +19,9 @@ import { fxPinEspera } from './fenix_regla.js';
 import { firmaMuestra, firmaPerfil, firmaCompara, firmaEmpaca, firmaDesempaca, FIRMA_MUESTRAS } from './firma_trazo.js';
 import { _nid, _isNx, _rand, _hex, _unhex, _b64, _unb64 } from './fenix_util.js';
 
+// APAGADA (dueño 25-12): ni se guarda, ni se reparte, ni se pide. Solo la encienden las pruebas del motor (firmaguardian.js, firmatrazo.js)
+export var FIRMA = { activa: false };
+export function fmHay(s) { return !!(FIRMA.activa && s && s.fm); }
 export var FM_PETICION = 3, FM_TOTAL = 10;
 var FM_RESP_MS = 45000, H64 = /^[0-9a-f]{64}$/, H16 = /^[0-9a-f]{16}$/, B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 function _te(s) { return new TextEncoder().encode(s); }
@@ -41,7 +44,7 @@ export async function fmAbre(d, fk, o, g, ep) {
 }
 // Guardián: lo que trae el depósito, limpio (o null)
 export function fmDeposito(f) {
-  if (!f || typeof f.d !== 'string' || f.d.length > 2400 || !B64.test(f.d) || !H64.test(f.h || '')) return null;
+  if (!FIRMA.activa || !f || typeof f.d !== 'string' || f.d.length > 2400 || !B64.test(f.d) || !H64.test(f.h || '')) return null;
   var out = { d: f.d, h: f.h, w: f.w === 1 ? 1 : 0, p: {} };
   Object.keys(f.p || {}).slice(0, 40).forEach(function(g) { if (_isNx(g) && H64.test(String(f.p[g]))) out.p[g] = String(f.p[g]); });
   return out;
@@ -51,7 +54,7 @@ export var fenixFirmaMixin = {
   // ---------- dueño ----------
   // Tres firmas (trazos de la pantalla) → '' guardada | 'no_activo' | 'puerta' | 'simple' | 'distintas' | 'fallo'
   async setFirma(tres) {
-    var s = this.state; if (!s || this.roto.state || s.pin) return 'no_activo';
+    var s = this.state; if (!FIRMA.activa || !s || this.roto.state || s.pin) return 'no_activo';
     if (!this._pasePuesto()) return 'puerta';
     var ms = (Array.isArray(tres) ? tres : []).map(firmaMuestra), p = firmaPerfil(ms); if (p.err) return p.err;
     this._pase = null; var antes = s.fm; s.fm = { id: _hex(_rand(8)), d: _b64(firmaEmpaca(ms)), at: Date.now() };
@@ -65,7 +68,7 @@ export var fenixFirmaMixin = {
   },
   // Para Ajustes. hubo: la cuenta recuperada tenía una y aquí no están las muestras: se propone guardarla otra vez
   firmaEstado() {
-    var s = this.state; if (!s || s.pin) return { posible: false, puesta: false }; var gs = this._pgVivos(s);
+    var s = this.state; if (!FIRMA.activa || !s || s.pin) return { posible: false, puesta: false }; var gs = this._pgVivos(s);
     return { posible: true, puesta: !!s.fm, hubo: !!s.fmHubo && !s.fm, total: gs.length, activa: !!(s.fm && s.fmr && s.fmr.id === s.fm.id && !s.redo && gs.length && gs.every(function(g) { return s.nodes[g].ep === s.ep; })) };
   },
   // La puerta: firmar en este teléfono. (Con pregunta, en este teléfono manda ella: con la respuesta se puede quitar la firma; pantalla 12.) Los 3 primeros fallos, seguidos; luego, las esperas y el tope de la pregunta. Se cuenta y se guarda ANTES de comparar
@@ -82,15 +85,15 @@ export var fenixFirmaMixin = {
     var v = this._pase; this._pase = { pg: (v && v.pg) || '', fm: f.id, at: v && v.pg ? v.at : Date.now() }; return { ok: true };
   },
   // Con qué firma y guardianes van los pedazos ('' = sin firma): cuando todos la entienden (las apps que entienden la pregunta traen también la firma)
-  _fmSig(s) { var gs = this._pgVivos(s), sabe = s.pgn || {}; return s.fm && !s.pin && gs.length && gs.every(function(g) { return sabe[g]; }) ? s.fm.id + '|' + gs.join(',') : ''; },
+  _fmSig(s) { var gs = this._pgVivos(s), sabe = s.pgn || {}; return fmHay(s) && !s.pin && gs.length && gs.every(function(g) { return sabe[g]; }) ? s.fm.id + '|' + gs.join(',') : ''; },
   _fmReparto(s) {
     s.fmSig = this._fmSig(s); delete s.fmr; if (!s.fmSig) return;
     var r = s.fmr = { id: s.fm.id, d: s.fm.d, p: {} }; this._pgVivos(s).forEach(function(g) { r.p[g] = _hex(_rand(32)); });
   },
   // ¿Se le puede depositar ya? No, si hay firma repartida y él no está en ese reparto
-  _fmLista(nx) { var r = this.state.fmr; return !r || !!r.p[nx]; },
+  _fmLista(nx) { var r = this.state.fmr; return !FIRMA.activa || !r || !!r.p[nx]; },
   async _fmPut(nx, ep) {
-    var r = this.state.fmr, q = this.state.pgr; if (!r || !r.p[nx]) return undefined;
+    var r = this.state.fmr, q = this.state.pgr; if (!FIRMA.activa || !r || !r.p[nx]) return undefined;
     var x = q && q.x[nx], w = q && q.p[nx] ? fmW(_unhex(q.pg.a2), q.p[nx], x ? x.x : '', this.me(), nx) : '', p = {};
     Object.keys(r.p).forEach(function(g) { if (g !== nx) p[g] = r.p[g]; });
     return { d: await fmCifra(firmaDesempaca(_unb64(r.d), FIRMA_MUESTRAS), fmLlave(r.p[nx], w, this.me(), nx), this.me(), nx, ep), h: fmHuella(r.p[nx]), w: w ? 1 : 0, p: p };
@@ -99,7 +102,7 @@ export var fenixFirmaMixin = {
   // ---------- guardián ----------
   // Código escrito y pregunta contestada: ¿falta su firma? Se le pide y NO se entrega ('firma'). Lanza si no salió
   async _fmPide(req, rec) {
-    var f = rec && rec.fm; if (!f || req.fmOk || (req.direct && !req.net)) return false;
+    var f = rec && rec.fm; if (!FIRMA.activa || !f || req.fmOk || (req.direct && !req.net)) return false;
     var c = await this._opCont(), n = (c && c[req.o + '_f'] && c[req.o + '_f'].n) || 0; req.pgEsp = req.fmEsp = true;
     await this._pgManda(req.from, req.pk, req.rid0, { k: 'f', o: req.o, h: f.h, w: f.w, c: req.pgC, q: Math.max(0, Math.min(FM_PETICION - (req.fmN || 0), FM_TOTAL - n)) }, req.net ? '' : req.deviceId);
     console.log('[FENIX] Espero la firma de ' + req.o); return 'firma';
@@ -107,7 +110,7 @@ export var fenixFirmaMixin = {
   _fmAviso(req, como) { try { window.dispatchEvent(new CustomEvent('nexo:fenix:firma', { detail: { rid: req.key, o: req.o, como: como } })); } catch (e) {} },
   async _fmDelNuevo(req, m, dev) {
     var self = this, o = req.o, rec = self.store.owners[o], f = rec && rec.fm, key = o + '_f';
-    if (!f || req.pgNo || !req.fmEsp || (rec.pg && !req.pgOk)) return; // primero, la pregunta
+    if (!FIRMA.activa || !f || req.pgNo || !req.fmEsp || (rec.pg && !req.pgOk)) return; // primero, la pregunta
     if (req.fmOk) return self._pgEntrega(req);
     if (m.no) { if (!req.fmSin) { req.fmSin = true; self._fmAviso(req, 'sin'); } return; }
     var a = String(m.a || ''); if (!H16.test(a)) return;
@@ -132,6 +135,7 @@ export var fenixFirmaMixin = {
   // ---------- teléfono nuevo ----------
   // r.fmQ[g] = { o, h, w, pk, dev, idOk, q: intentos que quedan } y, mandada: a, ult, res; ok | fin
   async _fmDelGuardian(r, g, b, dev) {
+    if (!FIRMA.activa) return; // nadie la pide: no se enseña nada
     var m = b.obj, qs = (r.fmQ = r.fmQ || {}), st = qs[g], q = Math.max(0, Math.min(FM_PETICION, Number(m.q) || 0));
     if (m.k === 'n') {
       if (!st || st.pk !== b.s || !st.a || m.a !== st.a) return;

@@ -77,13 +77,31 @@ function _desbloquea() {
 }
 // La puerta (parte 3): contestar la pregunta de AHORA antes de cambiarla, quitarla o pasar la cuenta. → true: se puede seguir (sin pregunta puesta, enseguida)
 var PUERTA = 'nexo-fenix-preg-puerta';
+// Cuántos contactos hacen falta en persona: aquí, los de mi reparto; en el teléfono nuevo, los de la copia que se está juntando
+function _cuantosAqui() { var fx = _fx(), s = fx && fx.state; return (s && Number(s.t)) || 0; }
+function _cuantosNuevo() { var fx = _fx(), r = fx && fx.recovery && fx.recoveryState ? fx.recoveryState() : null; return (r && r.need) || (fx && fx.cfg && fx.cfg.t) || 4; }
+function _persona(n) { return n ? t('fxp_pers', 'Si no la recuerdas, {n} contactos tienen que confirmarte en persona.').replace('{n}', n) : ''; }
+// «No la recuerdo» en mi propio teléfono: recuperar la cuenta aquí mismo, en persona (la recuperación de siempre)
+function _olvido(n, porque) {
+  var ps = [t('fxp_ol', 'Puedes recuperar tu cuenta en este mismo teléfono con {n} contactos en persona. Vuelve con tus chats y sin la pregunta; después pones otra.').replace('{n}', n)]; if (porque) ps.unshift(porque);
+  var box = _tarjeta(PUERTA, t('fxp_ol_t', '¿No recuerdas la respuesta?'), ps, [
+    { label: t('ci_ahora_no', 'Ahora no'), cls: 'preg-luego' },
+    { label: t('fxp_ol_si', 'Recuperar mi cuenta'), primary: true, cls: 'preg-rec', go: function() {
+      var fx = _fx(); box.remove(); if (!fx) return;
+      if (!document.getElementById('nexo-fenix-status') && window.__nexoOpenSettings) { // allí se ve cómo va y se cancela
+        window.__nexoOpenSettings(); var fila = document.querySelector('.nx-set-row[data-sec="backup"]'); if (fila) fila.click();
+      }
+      if (!fx.recovery) fx.startRecovery(window.bleInterface.localDeviceName || '');
+    } }]);
+}
 export function fenixPuerta(para) {
-  var fx = _fx(), mover = para === 'mover';
+  var fx = _fx(), mover = para === 'mover', aqui = _cuantosAqui();
   var no = function(e, until, fin) {
     var h = until > Date.now() && _hora(until), porque = e === 'bloq' ? t('fxp_pu_bloq', 'Demasiados intentos en este teléfono.') : e === 'roto' ? t('fxp_pu_roto', 'No se pudo comprobar si tienes una pregunta personal. Cierra y abre Nexbeat, y prueba otra vez.')
       : e === 'mal' ? (h ? t('fxp_mal', 'Esa respuesta no es. Podrás probar otra vez a las {h}.').replace('{h}', h) : t('fxp_mal_otra', 'Esa respuesta no es. Puedes probar otra vez.'))
         : e === 'espera' && h ? t('fxp_espera', 'Por seguridad, espera: podrás contestar otra vez a las {h}.').replace('{h}', h) : e === 'olvido' ? '' : t('fxp_fallo', 'No se pudo guardar. Prueba otra vez.');
-    var ps = mover ? [t('fxp_np1', 'Tu cuenta sigue en este teléfono, completa.'), t('fxp_np2', 'Para llevarla al nuevo sin la pregunta, recupérala en el teléfono nuevo con tus contactos, en persona.')] : [t('fxp_pu_persona', 'Si no la recuerdas, un contacto que guarda tu respaldo puede confirmarte en persona.')];
+    var ps = mover ? [t('fxp_np1', 'Tu cuenta sigue en este teléfono, completa.'), t('fxp_np2', 'Para llevarla al nuevo sin la pregunta, recupérala en el teléfono nuevo con tus contactos, en persona.')] : [_persona(aqui)];
+    if (!mover && aqui && (e === 'olvido' || e === 'bloq')) { _olvido(aqui, porque); fin(false); return; }
     if (porque) ps.unshift(porque);
     _tarjeta(PUERTA, mover ? '📱 ' + t('fxp_np', 'No se pasó nada') : _titulo(), ps, [{ label: t('fx3_ok_seen', 'Entendido'), primary: true }]);
     fin(false);
@@ -95,7 +113,7 @@ export function fenixPuerta(para) {
       if (e.roto) return no('roto', 0, fin);
       var q = _el('div', 'nx-ask-text preg-la', e.q), a = _campo('preg-a', t('fxp_ph_act', 'Tu respuesta actual'), 120);
       q.style.color = 'var(--nx-text)'; q.style.fontSize = '16px'; q.style.overflowWrap = 'anywhere';
-      var nota = mover ? t('fxp_tomar', 'Así, a quien tome tu teléfono desbloqueado no le basta con su PIN.') : t('fxp_pu_persona', 'Si no la recuerdas, un contacto que guarda tu respaldo puede confirmarte en persona.');
+      var nota = mover ? t('fxp_tomar', 'Así, a quien tome tu teléfono desbloqueado no le basta con su PIN.') : _persona(aqui);
       var box = _tarjeta(PUERTA, _titulo(), (mover ? [] : [t('fxp_prim', 'Primero contesta la que tienes ahora.')]).concat([q, a, nota]), [
         { label: t('fxp_no', 'No la recuerdo'), cls: 'preg-no', go: function() { no('olvido', 0, fin); } },
         { label: t('fxp_seguir', 'Seguir'), primary: true, cls: 'preg-ok', go: function(b) {
@@ -146,11 +164,14 @@ function _boton() {
 function _pide(aviso) {
   if (!_q || document.getElementById(ASK)) return;
   _quita(SALE);
-  var q = _el('div', 'nx-ask-text preg-la', _q), a = _campo('preg-a', t('fxp_ph_a', 'Tu respuesta'), 120), partes = [q, a, t('fxp_rec', 'Tus contactos que confirman por internet la necesitan. Si no la recuerdas, pueden confirmarte en persona.')];
+  var q = _el('div', 'nx-ask-text preg-la', _q), a = _campo('preg-a', t('fxp_ph_a', 'Tu respuesta'), 120), partes = [q, a, t('fxp_rec', 'Tus contactos que confirman por internet la necesitan.') + ' ' + _persona(_cuantosNuevo())];
   q.style.color = 'var(--nx-text)'; q.style.fontSize = '16px'; q.style.overflowWrap = 'anywhere';
   if (aviso) { var m = _el('div', 'nx-ask-text preg-mal', aviso); m.style.color = 'var(--nx-text)'; m.setAttribute('role', 'alert'); partes.splice(1, 0, m); }
   var box = _tarjeta(ASK, _titulo(), partes, [
-    { label: t('fxp_no', 'No la recuerdo'), cls: 'preg-no', go: function() { box.remove(); _callada = true; _boton(); } },
+    { label: t('fxp_no', 'No la recuerdo'), cls: 'preg-no', go: function() {
+      box.remove(); _callada = true; _boton();
+      _tarjeta(SALE, t('fxp_ol_t', '¿No recuerdas la respuesta?'), [t('fxp_ol_n', 'Tienen que confirmarte en persona {n} contactos.').replace('{n}', _cuantosNuevo())], [{ label: t('fx3_ok_seen', 'Entendido'), primary: true }]);
+    } },
     { label: t('fxp_contestar', 'Contestar'), primary: true, cls: 'preg-ok', go: function(b) {
       var fx = _fx(); if (!fx || !fx.recovery) { _limpia(); return; }
       b.disabled = true; a.disabled = true;
@@ -164,13 +185,13 @@ function _pide(aviso) {
   try { a.focus(); } catch (e) {}
 }
 function _sale(d) {
-  var e = d.state.slice(9), h = d.until > Date.now() && _hora(d.until), txt, persona = t('fxp_mientras', 'Mientras tanto, tus contactos pueden confirmarte en persona.');
+  var e = d.state.slice(9), h = d.until > Date.now() && _hora(d.until), txt, persona = _persona(_cuantosNuevo());
   _quita(ASK);
   if (e === 'mal' && d.otra) { _pide(t('fxp_mal_otra', 'Esa respuesta no es. Puedes probar otra vez.')); return; }
-  if (e === 'bloq') { txt = t('fxp_bloq', 'Demasiados intentos: por internet ya no se puede contestar. Tus contactos pueden confirmarte en persona.'); persona = ''; } else if (e === 'mal') txt = h ? t('fxp_mal', 'Esa respuesta no es. Podrás probar otra vez a las {h}.').replace('{h}', h) : t('fxp_mal_otra', 'Esa respuesta no es. Puedes probar otra vez.');
+  if (e === 'bloq') { txt = t('fxp_bloq', 'Demasiados intentos: por internet ya no se puede contestar.'); persona = t('fxp_ol_n', 'Tienen que confirmarte en persona {n} contactos.').replace('{n}', _cuantosNuevo()); } else if (e === 'mal') txt = h ? t('fxp_mal', 'Esa respuesta no es. Podrás probar otra vez a las {h}.').replace('{h}', h) : t('fxp_mal_otra', 'Esa respuesta no es. Puedes probar otra vez.');
   else if (e === 'espera' && h) txt = t('fxp_espera', 'Por seguridad, espera: podrás contestar otra vez a las {h}.').replace('{h}', h);
   else if (e === 'tarda') txt = t('fxp_tarda', 'Tu contacto tarda en responder. Sigue solo en cuanto conteste; deja Nexbeat abierto.');
-  else { txt = t('fxp_nada', 'No se pudo comprobar tu respuesta. Prueba otra vez o pide que te confirmen en persona.'); persona = ''; }
+  else txt = t('fxp_nada', 'No se pudo comprobar tu respuesta. Prueba otra vez.');
   _tarjeta(SALE, _titulo(), persona ? [txt, persona] : [txt], [{ label: t('fx3_ok_seen', 'Entendido'), go: function() { _quita(SALE); if (e !== 'bloq' && !h) { _callada = true; _boton(); } } }]);
 }
 function _onRecovery(d) {

@@ -28,7 +28,7 @@
 import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, HOP_MAX_FILES, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry, passCortes, passEnCurso } from './ble_relay_pass.js';
-import { PASO } from './ble_relay_paso.js'; // F-120
+import { PASO } from './ble_relay_paso.js'; import { SALTO_GW } from './ble_relay_gw.js'; // F-120, F-150
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk, textosPrimero, aTirar, tirar, hacerSitio } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
@@ -170,7 +170,7 @@ export class BleRelay {
         if (d === x || rt.via === x || self.neighbors.has(d) || rt.hops >= MAX_HOPS) return;
         if (!r[d] || rt.hops < r[d]) r[d] = rt.hops;
       });
-      var pkt = JSON.stringify({ v: 1, type: 'rt', from: me, r: r, d: dl, ts: Date.now() });
+      var pkt = JSON.stringify({ v: 1, type: 'rt', from: me, r: self._sinRoaming(r), d: dl, i: self._porNet(r), ts: Date.now() }); // i (F-150): a cuáles llego por mi internet
       self.ble._sendMessageNative(devX, pkt, null).catch(function() {});
     });
   }
@@ -193,10 +193,10 @@ export class BleRelay {
       var d = _nid(d0), h = Number(r[d0]) + 1;
       if (!_isNx(d) || d === me || d === x || !(h >= 2) || h > MAX_HOPS) return;
       var cur = self.routes.get(d);
-      self._rtOffer(d, x, h, now);
+      self._rtOffer(d, x, h, now); var net = Array.isArray(p.i) && p.i.indexOf(d0) >= 0;
       if (!cur || h < cur.hops || cur.via === x || now - cur.ts > ROUTE_TTL_MS) {
-        if (!cur || cur.via !== x || cur.hops !== h) { changed = true; added.push(d); }
-        setTope(self.routes, d, { via: x, hops: h, ts: now }, MAPAS_MAX.routes, esContacto, self); // S26-mapas: el contacto no se expulsa
+        if (!cur || cur.via !== x || cur.hops !== h || !!cur.net !== net) { changed = true; added.push(d); }
+        setTope(self.routes, d, { via: x, hops: h, ts: now, net: net }, MAPAS_MAX.routes, esContacto, self); // S26-mapas: el contacto no se expulsa
       }
     });
     if (changed) {
@@ -229,7 +229,7 @@ export class BleRelay {
   nextHop(dst, opts) {
     var d = _nid(dst);
     if (!d) return null;
-    var ble = this.ble, files = !!(opts && opts.files);
+    var ble = this.ble, files = !!(opts && opts.files), sinGw = !!(opts && opts.sinGw); // F-150: sin contar el internet de otro
     var self = this;
     var usable = function(dev, nx) {
       if (!dev || !self._isReady(dev)) return null;
@@ -239,19 +239,19 @@ export class BleRelay {
     };
     // 08-12 (CI 3250): un vecino por internet solo es PUENTE si internet lo alcanza ya (canReach); tras caerse el mío sigue «listo» 5 s y Jump
     // reintentaba 5 veces por ese camino muerto (~9 s) antes de ir por Bluetooth. El directo lo decide _resolveDeviceIdForNexoId
-    var usableVia = function(dev, nx) { var v = usable(dev, nx); return v && _isNetDev(v) && ble && ble.net && typeof ble.net.canReach === 'function' && !(typeof ble._netLlego === 'function' ? ble._netLlego(nx) : ble.net.canReach(nx)) ? null : v; };
-    var direct = usable(ble && typeof ble._resolveDeviceIdForNexoId === 'function' ? ble._resolveDeviceIdForNexoId(d, false, undefined, files ? { netArchivo: _netArchivo(ble.net, d, { soloEnLinea: true }) } : undefined) : null, d); // C1: el archivo, hecho de elegir()
+    var usableVia = function(dev, nx) { if (sinGw && _isNetDev(dev)) return null; var v = usable(dev, nx); return v && _isNetDev(v) && ble && ble.net && typeof ble.net.canReach === 'function' && !(typeof ble._netLlego === 'function' ? ble._netLlego(nx) : ble.net.canReach(nx)) ? null : v; };
+    var direct = usable(ble && typeof ble._resolveDeviceIdForNexoId === 'function' ? ble._resolveDeviceIdForNexoId(d, false, undefined, files ? { netArchivo: _netArchivo(ble.net, d, { soloEnLinea: true }), sinGw: sinGw } : sinGw ? { sinGw: true } : undefined) : null, d); // C1: el archivo, hecho de elegir()
     if (direct) return { deviceId: direct, direct: true, hops: 1 };
     var pz = this._pasoDirecto(d); if (pz) return pz; // F-120
     var rt = this.routes.get(d);
     if (!rt || Date.now() - rt.ts > ROUTE_TTL_MS) return null;
-    if (rt.nearby) return null; // a la vista pero sin conectar: _connectNearby
+    if (rt.nearby || (sinGw && rt.net)) return null; // a la vista pero sin conectar: _connectNearby
     if (this._rtPenal(d, rt.via)) return this._rtAlt(d, rt.via, usableVia, files); // seguridad 07-12: ruta castigada → otra ofrecida o difusión (ble_relay_rutas.js)
     // 3021: un puente que no confirmó ni un trozo de un archivo queda fuera para ARCHIVOS un rato (bridgeStalled)
     if (files && this._stalledVia && (this._stalledVia.get(_nid(rt.via)) || 0) > Date.now()) return null;
     var dev = usableVia(this.neighbors.get(rt.via), rt.via);
     if (!dev) return null;
-    return { deviceId: dev, direct: false, via: rt.via, hops: rt.hops };
+    return { deviceId: dev, direct: false, via: rt.via, hops: rt.hops, net: !!rt.net };
   }
 
   // 3021: un ARCHIVO por este puente no avanzó ni un trozo (app del puente dormida, enlace rehecho a medias): no se le vuelven a
@@ -266,9 +266,9 @@ export class BleRelay {
 
   // Ruta por otro teléfono (null si hay enlace directo o no hay ruta)
   relayHop(dst, opts) {
-    var h = this.nextHop(dst, opts);
-    if (h && this.esPaso(h.deviceId) && !(this.ble._sealKeyFor && this.ble._sealKeyFor(_nid(dst)))) return null; // F-120: por un desconocido, solo sellado
-    return (h && (!h.direct || h.paso)) ? h : null;
+    var gw = this.ble && this.ble.net && this.ble.net.gw, h = this.nextHop(dst, gw && gw.rec && gw.rec.sinSalto(opts && opts.files) ? Object.assign({ sinGw: true }, opts) : opts); // F-150: agotado, el internet de otro no es «directo»
+    if (!h || (h.direct && !h.paso)) return null;
+    return this.esPaso(h.deviceId) && !(this.ble._sealKeyFor && this.ble._sealKeyFor(_nid(dst))) ? null : h; // F-120: por un desconocido, solo sellado
   }
 
   _periodic() {
@@ -485,7 +485,7 @@ export class BleRelay {
     }
     // Nunca de vuelta al teléfono del que llegó (evita bucles con rutas viejas)
     if (item.prev && _mac(hop.deviceId) === item.prev) return;
-    if (self._pasoSella(item, hop)) return; // F-120
+    hop = self._saltoHop(item, hop); if (!hop || self._pasoSella(item, hop)) return; // F-150, F-120
     var btHop = !/^(lan|net)/i.test(String(hop.deviceId));
     // 3058 (diagnóstico del dueño 13-11 07:28): en llamada, lo que este teléfono guarda para otro (custodia) no sale por Bluetooth
     // hasta colgar (la radio es de la llamada; al colgar ble_messages._afterCallRadio vacía la cola)
@@ -532,7 +532,7 @@ export class BleRelay {
       release();
       self._sending.delete(sk);
       if (self._hopFail && self._hopFail.size) { var lib = 0; self._hopFail.forEach(function(w, k) { if (k === fk || k.slice(k.lastIndexOf('|') + 1) === bk) { clearTimeout(w.timer); self._hopFail.delete(k); if (k !== fk) lib++; } }); if (lib) setTimeout(function() { self._flushQueue(); }, 0); } // 09-12: entregar por este teléfono libera sus esperas (todo destino)
-      if (!hop.direct && hop.via) self.routeOk(item.dst, hop.via); // seguridad 07-12
+      if (!hop.direct && hop.via) self.routeOk(item.dst, hop.via); self._saltoPresto(item); // seguridad 07-12; F-150
       console.log('[JUMP] Reenviado ' + item.kind + ' ' + item.id + ' hacia ' + item.dst + (hop.direct ? ' (directo)' : ' por ' + hop.via));
       self._remove(item);
     }).catch(function(e) {
@@ -903,16 +903,16 @@ export class BleRelay {
       self.anon.forEach(function(a) { if (a.tok === t && now - a.ts <= NEARBY_FRESH_MS) self.noteSeen(d, a.deviceId, a.rssi); });
     });
     self.wantTok.forEach(function(w, t) { if (now - w.ts > DISCOVER_WAIT_MS * 2) self.wantTok.delete(t); });
-    var hops = d === me && (pa || self.esPaso(deviceId)) ? 1 : self._distanceTo(d); // F-120: a quien no me conoce, «llego a él», no «soy yo»
+    var pasados = (Array.isArray(p.path) ? p.path : []).map(_nid).concat(from, _nid(self._dueno(deviceId))), hops = d === me && (pa || self.esPaso(deviceId)) ? 1 : self._distanceTo(d, id, pasados); // F-120: a quien no me conoce, «llego a él», no «soy yo»
     if (hops !== null) { self._sendRp(id, d, hops, deviceId, pa); return; }
     var ttl = Math.min(Number(p.ttl) || 0, MAX_HOPS - 1); // T-J1: un ttl enorme no hace búsquedas sin fin
     if (ttl <= 1) return;
-    var path = (Array.isArray(p.path) ? p.path : []).map(_nid).concat([_pathTag(id, me)]).slice(0, MAX_HOPS + 1);
+    var path = pasados.slice(0, -2).concat([_pathTag(id, me)]).slice(0, MAX_HOPS + 1);
     var disc = { dst: d, ts: now, sent: new Set(), ttl: ttl - 1, path: path };
     if (dk.length) disc.dk = dk;
     // Escanear (si hace falta) por si el destino está cerca de aquí; si no, preguntar más allá
     self._scan().then(function() {
-      var h = self._distanceTo(d);
+      var h = self._distanceTo(d, id, pasados);
       if (h !== null) { self._sendRp(id, d, h, deviceId, pa); return; }
       setTope(self.discoveries, id, disc, DISC_MAX);
       self._spreadRq(id, disc);
@@ -921,12 +921,12 @@ export class BleRelay {
     self._spreadRq(id, disc, true);
   }
 
-  // Saltos desde aquí hasta d (null si no se sabe)
-  _distanceTo(d) {
+  // Saltos desde aquí hasta d (null si no se sabe, o si el camino vuelve por quien pregunta: me mandaría lo que solo puedo devolverle)
+  _distanceTo(d, id, pasados) {
     var me = this.me();
     if (d === me) return 0;
     var h = this.nextHop(d);
-    if (h) return h.hops;
+    if (h && !(pasados && h.via && _inPath(pasados, id, h.via)) && this._sinRoaming({ [d]: 1 })[d]) return h.hops; // F-150
     if (this._seenRecently(d, NEARBY_FRESH_MS)) {
       // A la vista hace nada: ruta "cercana" (se conecta al usarla)
       setTope(this.routes, d, { via: d, hops: 1, ts: Date.now(), nearby: true }, MAPAS_MAX.routes, esContacto, this);
@@ -936,7 +936,7 @@ export class BleRelay {
   }
 
   _sendRp(id, d, hops, deviceId, pa) {
-    var pkt = { v: 1, type: 'rp', id: id, from: pa ? this._pasoYo(deviceId) : this.me(), dst: d, hops: hops, pa: pa ? 1 : undefined };
+    var pkt = { v: 1, type: 'rp', id: id, from: pa ? this._pasoYo(deviceId) : this.me(), dst: d, hops: hops, pa: pa ? 1 : undefined, i: this._porNet({ [d]: 1 }).length ? 1 : undefined };
     this._touch(deviceId);
     this.ble._sendMessageNative(deviceId, JSON.stringify(pkt), null).catch(function() {});
   }
@@ -955,7 +955,7 @@ export class BleRelay {
     if (!self._rpPendiente(id, d, via, now)) return; // S13 (P-4, d1): rp solo como respuesta a un rq pendiente (ble_relay_rutas.js)
     var cur = self.routes.get(d);
     self._rtOffer(d, via, hops, now); // seguridad 07-12: alternativa si la ruta de ahora no entrega
-    if (!cur || (cur.nearby && !self._seenRecently(d, NEARBY_FRESH_MS)) || hops < cur.hops || now - cur.ts > ROUTE_TTL_MS || self._rtPenal(d, cur.via)) setTope(self.routes, d, { via: via, hops: hops, ts: now }, MAPAS_MAX.routes, esContacto, self);
+    if (!cur || (cur.nearby && !self._seenRecently(d, NEARBY_FRESH_MS)) || hops < cur.hops || now - cur.ts > ROUTE_TTL_MS || self._rtPenal(d, cur.via)) setTope(self.routes, d, { via: via, hops: hops, ts: now, net: p.i === 1 }, MAPAS_MAX.routes, esContacto, self);
     var back = self.rqFrom.get(id);
     if (self.discoveries.has(id) && !back) {
       console.log('[JUMP] Camino hacia ' + d + ': por ' + via + ' (' + hops + ' saltos)');
@@ -995,5 +995,5 @@ export class BleRelay {
   _loadQueue() { loadQueue(this); }
 }
 
-Object.assign(BleRelay.prototype, RUTAS_CASTIGO, RQ_FRENO, PASO);
+Object.assign(BleRelay.prototype, RUTAS_CASTIGO, RQ_FRENO, PASO, SALTO_GW);
 export function createRelay(ble) { return new BleRelay(ble); }

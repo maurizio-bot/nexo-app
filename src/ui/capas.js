@@ -37,7 +37,8 @@ function _encima() {
     return b && b.style.display !== 'none' ? { el: e, cerrar: function() { b.click(); } } : { el: e, cerrar: function() {}, fijo: true };
   }
   if ((e = $('nexo-avatar-crop'))) return { el: e, cerrar: _pulsa(e, '.nexo-av-cancel') };
-  if ((e = $('nexo-thanks') || $('nexo-update-notes-sheet'))) return { el: e, cerrar: _quita(e) };
+  if ((e = $('nx-gwaviso')) && !$('nexo-gwhoja')) return { el: e, cerrar: _pulsa(e, '#nx-gwaviso-ok') }; // F-150: atrás = «Entendido»
+  if ((e = $('nexo-gwhoja') || $('nexo-thanks') || $('nexo-update-notes-sheet'))) return { el: e, cerrar: _quita(e) };
   if ((e = $('qr-scan-overlay'))) return { el: e, cerrar: _pulsa(e, 'button') }; // su botón suelta la cámara
   if ((e = $('qr-show-overlay'))) return { el: e, cerrar: _quita(e) };
   if ((e = document.querySelector('.nx-vidq'))) return { el: e, cerrar: _pulsa(e, '.nx-vidq-original') };
@@ -89,7 +90,6 @@ function _hojas() {
 function _pantallas(cierraChat) {
   var e;
   if ((e = $('nexo-adornos') || $('nexo-contact-profile'))) return { el: e, cerrar: _quita(e) }; // D-22, encima de Perfil · 05-11, ficha
-  if ((e = $('nexo-firma-caja')) && e.__nexoBack) return { el: e, cerrar: function() { e.__nexoBack(); } }; // encima de Ajustes
   // 3142: desde una sección, a la lista de Ajustes. 3218: desde la lista, a donde estabas (Contactos o Perfil: __nexoBack)
   if ((e = $('nexo-settings-sheet'))) return { el: e, cerrar: function() { if (typeof e.__nexoSecBack === 'function' && e.__nexoSecBack()) return; _suyo(e, '__nexoBack')(); } };
   if ((e = $('nexo-profile-sheet'))) return { el: e, cerrar: _quita(e) };

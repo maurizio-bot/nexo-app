@@ -40,21 +40,31 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
   fx.state.pgn.nxluis0001 = 1; if (fx.state.pg) fx.state.pgr = { pg: { id: fx.state.pg.id }, p: {} };
   pinta(); ok.U6_activa = /protege tu cuenta/.test(cont.textContent) && !/NO protege/.test(cont.textContent);
   // ---- teléfono nuevo
-  const dadas = []; let sale = () => 'ok'; fx.recovery = { rid: 'aa' }; fx.recoveryPregunta = async (a) => { dadas.push(a); return sale(); };
+  const dadas = []; let sale = () => 'ok'; fx.recovery = { rid: 'aa' }; const est = fx.recoveryState; fx.recoveryState = () => ({ active: true, got: 1, need: 3 }); fx.recoveryPregunta = async (a) => { dadas.push(a); return sale(); };
   const P = '#nexo-fenix-preg-ask', S = '#nexo-fenix-preg-sale';
   ev('need_pregunta', { q: Q }); const una = txt(P).includes(Q); ev('need_pregunta', { q: Q });
   const hora = Date.now() + 15 * 60000; sale = () => { ev('pregunta_mal', { until: hora, otra: false }); return 'mal'; };
   const c = () => $(P + ' .preg-ok'), off = c() && c().disabled; pon(P + ' .preg-a', 'la lámpara'); toca(c()); await espera(60);
   ok.U7_se_contesta = una && d.querySelectorAll(P).length <= 1 && off === true && dadas[0] === 'la lámpara';
   const h = new Date(hora), hh = ('0' + h.getHours()).slice(-2) + ':' + ('0' + h.getMinutes()).slice(-2);
-  ok.U8_mala = !$(P) && txt(S).includes(hh) && /en persona/.test(txt(S)); toca($(S + ' button'));
+  ok.U8_mala = !$(P) && txt(S).includes(hh) && /3 contactos tienen que confirmarte en persona/.test(txt(S)) && !/pueden confirmarte/.test(txt(S)); toca($(S + ' button'));
   ev('need_pregunta', { q: Q }); sale = () => { ev('pregunta_mal', { until: hora, otra: true }); return 'mal'; }; pon(P + ' .preg-a', 'el vaso'); toca(c()); await espera(60);
   ok.U9_otra = !$(S) && /no es/.test(txt(P)) && !txt(P).includes(hh) && ($(P + ' .preg-a') || {}).value === '';
-  toca($(P + ' .preg-no')); ev('need_pregunta', { q: Q }); const callada = !$(P), boton = $('#nexo-fenix-preg-otra'); toca(boton);
-  ok.U10_no_la_recuerdo = callada && !!boton && !!$(P);
+  ok.U7_dice_cuantos = /3 contactos tienen que confirmarte en persona/.test(txt(P));
+  toca($(P + ' .preg-no')); const cuantos = /Tienen que confirmarte en persona 3 contactos/.test(txt(S)); toca($(S + ' button')); ev('need_pregunta', { q: Q }); const callada = !$(P), boton = $('#nexo-fenix-preg-otra'); toca(boton);
+  ok.U10_no_la_recuerdo = callada && cuantos && !!boton && !!$(P);
   sale = () => 'ok'; pon(P + ' .preg-a', A); toca(c()); await espera(60); const bien = !!dadas[2] && !$(P) && !$('#nexo-fenix-preg-otra');
   ev('need_pregunta', { q: Q }); const vuelve = !!$(P); ev('cancelled'); ok.U11_se_quita = bien && vuelve && !$(P) && !$(S);
-  fx.recovery = null; delete fx.recoveryPregunta;
+  ev('need_pregunta', { q: Q }); ev('pregunta_bloq'); ok.U12_bloqueada = /ya no se puede contestar/.test(txt(S)) && /Tienen que confirmarte en persona 3 contactos/.test(txt(S)); ev('cancelled');
+  ev('need_pregunta', { q: Q }); ev('pregunta_no'); ok.U12_sin_comprobar = /Prueba otra vez/.test(txt(S)) && /3 contactos tienen/.test(txt(S)); ev('cancelled');
+  fx.recovery = null; delete fx.recoveryPregunta; fx.recoveryState = est;
+  // ---- «No la recuerdo» en mi teléfono: dice cuántos hacen falta y lleva a recuperar la cuenta aquí
+  const U = '#nexo-fenix-preg-puerta', inicia = fx.startRecovery; let empezo = 0; fx.startRecovery = () => { empezo++; }; fx.state.t = 2;
+  let paso = ui.fenixPuerta('quitar'); await hasta(() => $(U + ' .preg-no'), 1000); const nota = txt(U); toca($(U + ' .preg-no')); const lee = txt(U), abre = await paso; toca($(U + ' .preg-luego')); const nada = !$(U) && empezo === 0;
+  ok.U13_olvido = /2 contactos tienen que confirmarte en persona/.test(nota) && /¿No recuerdas la respuesta\?/.test(lee) && /en este mismo teléfono con 2 contactos en persona/.test(lee) && abre === false && nada;
+  paso = ui.fenixPuerta('quitar'); await hasta(() => $(U + ' .preg-no'), 1000); toca($(U + ' .preg-no')); toca($(U + ' .preg-rec')); await paso; ok.U13_lleva_a_recuperar = !$(U) && empezo === 1;
+  const pp = fx.puertaPregunta; fx.puertaPregunta = async () => ({ err: 'bloq' }); paso = ui.fenixPuerta('quitar'); await hasta(() => $(U + ' .preg-a'), 1000); pon(U + ' .preg-a', 'x'); toca($(U + ' .preg-ok')); await paso; ok.U13_agotada = /Demasiados intentos en este teléfono/.test(txt(U)) && !!$(U + ' .preg-rec'); toca($(U + ' .preg-luego'));
+  fx.puertaPregunta = pp; fx.startRecovery = inicia;
   // ---- guardián
   const req = { key: 'bb:n', rid0: 'bb', from: 'nxnuevo001', pk: 'x', net: true, sas: '123456', ts: Date.now(), choices: [{ nx: 'nxana00001', name: 'Ana' }] };
   fx.store.owners.nxana00001 = { pg: { q: Q, s: 's', i: 1, h: 'h', op: '' } }; fx.requests.set('bb:n', req); fx._fqMain = () => {}; fx._pgManda = async () => {}; let salio = 0; fx._fqEntrega = async () => { salio++; return true; };

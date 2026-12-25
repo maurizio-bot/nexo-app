@@ -1,15 +1,13 @@
 /**
- * NEXO — Resumen diario de uso al desarrollador (2989; pendiente importante #2 de la conversación del dueño 10-11: «responde ¿lo usan entre
- * ellos? sin preguntar»). Cuenta, en este teléfono, SOLO NÚMEROS por día: mensajes enviados y recibidos, cuántos llegaron (✓✓) y cuántos se
- * leyeron, adjuntos por tipo y con cuántos chats hubo actividad. Nunca contenido, nombres ni identificadores de terceros (los chats se
- * cuentan por una marca corta y no vuelven a salir). Al abrir la app un día nuevo, el resumen del último día completo sale al desarrollador por
- * el mismo canal cifrado del diagnóstico automático (`nexo_diag`, síntoma «resumen_diario»), una vez por día y sujeto al MISMO interruptor
- * (Perfil → Ajustes → Diagnóstico automático). Un día en que la app se abrió pero no se escribió nada también se informa (eso ES el dato).
+ * NEXO — Resumen diario al desarrollador: si las funciones trabajan (F-92, dueño 25-12), no lo que hace la persona. En este teléfono se cuenta, por
+ * día, cuánto de lo mandado llegó (✓✓), la rapidez y los fallos de cada camino; no se cuenta lo recibido, lo leído, los tipos ni los chats. Al
+ * abrir la app un día nuevo, el resumen del último día completo sale por el mismo canal cifrado del diagnóstico automático (`nexo_diag`, síntoma
+ * «resumen_diario»), una vez al día, con el MISMO interruptor (Ajustes → Diagnóstico) y sin cuentas de uso: en porcentajes (core/diag/sin_uso.js).
  * Los contadores viven en localStorage (`nexo_usage`, últimos 14 días).
  * Perillas de prueba (tests/sim/usage.js): window.__nexoUsage.
  */
 import { vaultSetUsageHook } from '../vault/vault_manager.js';
-import { _getBLEContacts, _showToast } from './ble_helpers.js';
+import { _showToast } from './ble_helpers.js';
 import { autoDiagSendSummary, autoDiagBuild } from './autodiag.js';
 import { t } from './i18n.js';
 import { linkStatsCompact, linkStatsLines } from './ble_base.js'; // M9c: medidas del nativo en el resumen diario
@@ -29,14 +27,14 @@ function _save(o) {
   while (keys.length > KEEP_DAYS) delete o[keys.shift()];
   _lsSet(KEY, JSON.stringify(o));
 }
+// F-92: lo que contaban las versiones de antes (recibidos, leídos, tipos, chats, si se abrió) se borra de este teléfono
+function _limpia(o) { Object.keys(o).forEach(function(k) { ['o', 'r', 'rd', 't', 'c'].forEach(function(x) { delete o[k][x]; }); }); }
 /** Día LOCAL del teléfono (AAAA-MM-DD): «ayer» es el de quien lo usa. */
 export function usageDayKey(ms) {
   var d = new Date(ms == null ? Date.now() : ms), p = function(n) { return (n < 10 ? '0' : '') + n; };
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
 }
-function _hash(s) { var h = 5381; s = String(s || ''); for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }
-function _day(o, key) { return o[key] || (o[key] = { o: 0, s: 0, r: 0, d: 0, rd: 0, t: {}, c: [] }); }
-function _kind(m) { var a = m && m.attachmentType; return !a ? 'texto' : (/^(image|video|audio|file|location|contact)$/.test(a) ? a : 'otro'); }
+function _day(o, key) { return o[key] || (o[key] = { s: 0, d: 0 }); }
 
 /** Gancho del almacén: un mensaje NUEVO (kind 'msg') o un cambio de estado de uno propio (kind 'status'). */
 function _hook(kind, cid, m, prevStatus) {
@@ -52,14 +50,11 @@ function _hook(kind, cid, m, prevStatus) {
     // ya se informó, ya no suma: el resumen sale al día siguiente y casi todo llega antes).
     var o = _load(), day = _day(o, usageDayKey(m.timestamp || Date.now()));
     if (kind === 'msg') {
-      if (m._own) day.s++; else day.r++;
-      var k = _kind(m); day.t[k] = (day.t[k] || 0) + 1;
-      _actNote(m); // COLA 7
-      var h = _hash(cid); if (day.c.indexOf(h) < 0) day.c.push(h);
+      if (!m._own) return;
+      day.s++; _actNote(m); // COLA 7
     } else if (kind === 'status' && m._own) {
       var st = m.status;
       if ((st === 'delivered' || st === 'read') && prevStatus !== 'delivered' && prevStatus !== 'read') { day.d++; _dlCloseSoon(usageDayKey(m.timestamp || Date.now()), m.msgId || m.messageId || m.id); }
-      if (st === 'read' && prevStatus !== 'read') day.rd++;
     } else return;
     _save(o);
   } catch (e) {}
@@ -342,22 +337,18 @@ export function usageSpeedLines(key) {
 }
 if (typeof window !== 'undefined') { window.NEXO_recentSpeed = usageRecentSpeed; window.NEXO_noteSpeed = usageNoteSpeed; window.NEXO_noteConnect = usageNoteConnect; window.NEXO_recentConnect = usageRecentConnect; window.NEXO_noteWd = usageNoteWd; window.NEXO_noteSent = usageNoteSent; window.NEXO_noteDelivered = usageNoteDelivered; window.NEXO_speedLines = usageSpeedLines; window.NEXO_noteLog = usageNoteLog; window.NEXO_notePathFail = usageNotePathFail; window.NEXO_noteLinkStats = usageNoteLinkStats; }
 
-/** Texto del resumen de un día (solo números). */
+/** Texto del resumen de un día: qué tal trabajó la app. Las cuentas de uso que traen las líneas de abajo las quita sin_uso.js al mandarlo (autodiag.js). */
+function _pc(a, b) { var p = 100 * Math.min(a, b) / b; return (p > 99 && p < 100 ? 99 : Math.round(p)) + ' %'; }
 export function usageSummaryText(key) {
   var d = _load()[key]; if (!d) return null;
-  var tipos = ['image', 'video', 'audio', 'file', 'location', 'contact', 'otro'].filter(function(k) { return d.t && d.t[k]; }).map(function(k) { return k + ' ' + d.t[k]; }).join(' · ') || 'ninguno';
-  var contactos = 0, grupos = 0; try { contactos = (_getBLEContacts() || []).length; } catch (e) {}
-  try { var gs = window.bleInterface && window.bleInterface.groups; grupos = gs && typeof gs.all === 'function' ? (gs.all() || []).length : 0; } catch (e) {}
-  var nc = d.c ? d.c.length : 0; // diag_cuadre_13-12: el numerador cuenta chats (grupos y no-contactos incluidos): el denominador también
-  return 'abierta la app: ' + (d.o ? 'sí' : 'no') + '\n' +
-    'mensajes enviados: ' + d.s + ' · recibidos: ' + d.r + '\n' +
-    'de los enviados: llegaron (✓✓) ' + d.d + ' · leídos ' + d.rd + '\n' + // i18n-ok: texto para el desarrollador
-    (d.ho || d.hd ? 'acciones ocultas (reacciones y demás), aparte: enviadas ' + (d.ho || 0) + ' · ✓✓ ' + (d.hd || 0) + '\n' : '') + // i18n-ok: F-142
-    'por tipo (enviados y recibidos): texto ' + (d.t.texto || 0) + ' · adjuntos: ' + tipos + '\n' +
-    'chats con actividad: ' + nc + ' de ' + Math.max(nc, contactos + grupos) + ' chats (' + contactos + ' contactos, ' + grupos + ' grupos)' + // i18n-ok
-    (function() { var sl = usageSpeedLines(key); return sl.length ? '\nvelocidad por camino:\n' + sl.join('\n') : ''; })() + // i18n-ok: 3081
-    (function() { var pw = powerLines(key); return pw.length ? '\n' + pw.join('\n') : ''; })() +
-    (function() { var md = []; try { md = medidaLineas(new Date(key + 'T12:00:00').getTime()); } catch (e) {} return md.length ? '\nrelés y red:\n' + md.join('\n').substring(0, 1800) : ''; })(); // i18n-ok i18n-ok: 3119 tiempo de uso y batería
+  var l = [], sl = usageSpeedLines(key), pw = powerLines(key), md = [];
+  if (d.s) l.push('llegó el ' + _pc(d.d, d.s) + ' de lo mandado'); // i18n-ok: texto para el desarrollador
+  if (d.ho) l.push('acciones ocultas (reacciones y demás), aparte: llegó el ' + _pc(d.hd || 0, d.ho)); // i18n-ok: F-142
+  if (sl.length) l.push('velocidad por camino:\n' + sl.join('\n')); // i18n-ok: 3081
+  if (pw.length) l.push(pw.join('\n')); // 3119: batería y datos
+  try { md = medidaLineas(new Date(key + 'T12:00:00').getTime()); } catch (e) {}
+  if (md.length) l.push('relés y red:\n' + md.join('\n').substring(0, 1800)); // i18n-ok
+  return l.join('\n') || 'sin nada que medir'; // i18n-ok: texto para el desarrollador
 }
 
 /** Manda el resumen del último día COMPLETO sin enviar (el de hoy no: está a medias). Devuelve el estado, p. ej. 'enviado', 'ya_enviado', 'sin_datos'. */
@@ -374,7 +365,7 @@ export function usageMaybeSend(force) {
   if (r === 'enviado' || r === 'local') {
     _lsSet(KEY_SENT, key);
     console.log('[USO] resumen de ' + key + ' mandado (' + r + ')');
-    if (!_lsGet(KEY_FIRST) && r === 'enviado') { _lsSet(KEY_FIRST, '1'); try { _showToast(t('usage_first_toast', 'Una vez al día se manda al desarrollador un resumen de uso: solo números, sin mensajes ni nombres. Puedes apagarlo en Perfil.'), 'info'); } catch (e) {} }
+    if (!_lsGet(KEY_FIRST) && r === 'enviado') { _lsSet(KEY_FIRST, '1'); try { _showToast(t('usage_first_toast', 'Una vez al día se manda al desarrollador un resumen técnico: rapidez de las conexiones, fallos, batería y datos que gasta la app. Puedes apagarlo en Perfil.'), 'info'); } catch (e) {} }
     return r === 'local' ? 'enviado' : r;
   }
   console.log('[USO] resumen de ' + key + ' no se mandó: ' + r);
@@ -388,10 +379,10 @@ export function usageInit() {
   try { window.addEventListener('nexo:diag:reporte', function(e) { usageNoteSymptom(e && e.detail && e.detail.kind); }); } catch (e0) {} // 3259 · F-92: TODOS los síntomas (autoDiagReport), no solo los que llegan por evento
   try {
     vaultSetUsageHook(_hook);
-    var o = _load(); _day(o, usageDayKey()).o = 1; _save(o);
+    var o = _load(); _day(o, usageDayKey()); _limpia(o); _save(o);
     setTimeout(function() { usageMaybeSend(false); }, 25000);
     document.addEventListener('visibilitychange', function() {
-      if (document.visibilityState === 'visible') { var o2 = _load(); _day(o2, usageDayKey()).o = 1; _save(o2); usageMaybeSend(false); }
+      if (document.visibilityState === 'visible') { var o2 = _load(); _day(o2, usageDayKey()); _save(o2); usageMaybeSend(false); }
     });
   } catch (e) {}
 }

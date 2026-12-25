@@ -31,10 +31,15 @@
 import { wakePost } from './wake_post.js';
 import { netEventValid } from './net_link.js';
 import { BLOB_KIND, FETCH_BATCH } from './blob_mailbox.js';
-import { helped, noteHelp, GW_TEXT_MAX } from './gw_helpers.js';
+import { noteHelp, GW_TEXT_MAX } from './gw_helpers.js';
 import { GW_PASO } from './gw_paso.js';
+import { GwRecorte } from './gw_recorte.js';
+import { GwPresta } from './gw_presta.js';
+import { GwMegas } from './gw_megas.js';
 import { GW_WD_METHODS, GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH, SRV_BYTES_MIN } from './gw_wd.js';
 export { GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH };
+import { GW_FILE_MAX_B64, SRV_BLOB_PER_HOUR, SRV_BLOB_PER_DAY, SRV_WIFI_PER_HOUR, SRV_WIFI_PER_DAY, SRV_TOTAL_BLOB_PER_DAY, SRV_TOTAL_WIFI_PER_DAY } from './gw_topes.js';
+export { GW_FILE_MAX_B64 };
 
 var GW_KIND = 1059;                 // mensajes privados (el KIND de net_link)
 var GW_PRES_KIND = 30078;           // 06-12: avisos de presencia de mis contactos (PRES_KIND de net_pres.js; aquí sin importarlo)
@@ -77,20 +82,15 @@ var TX_TRIES = 3;
 // Parte 3 (dueño 13-11): FOTOS PEQUEÑAS por el puente. Los trozos del buzón de archivos (BLOB_KIND, ≤ 60 KB cada uno) pasan
 // en los dos sentidos con un tope de BYTES por teléfono que pide; un adjunto de hasta GW_FILE_MAX_B64 caracteres (≈ 300 KB:
 // una foto o una nota de voz del chat) sale por el puente; vídeos y archivos grandes siguen ⏳ hasta tener internet propio.
-export var GW_FILE_MAX_B64 = 400 * 1024;
-var SRV_BLOB_PER_HOUR = 2 * 1024 * 1024;  // bytes (subida + bajada) por teléfono que pide, por hora: todo lo que sube y lo que
-var SRV_BLOB_PER_DAY = 10 * 1024 * 1024;  // baja de más de SRV_BYTES_MIN (un texto no cuenta; una foto, sí: buzón o en línea)
 var TX_GAP_MS = 35;
 var TX_BUSY_MS = 400, TX_BUSY_MAX_MS = 60000; // Bluetooth con la cola llena: se espera y se reintenta EN ORDEN (no se pierde)
 var TX_QUEUE_MAX = 400;             // tope de la fila por vecino
 // 06-12 (auditoría, hallazgo 3): los mismos tiempos en el nativo sin la app (GwServe.kt); vector común tests/vectores/gw_puente.json
 export var GW_SRV_CONF = Object.freeze({ SRV_BLIP_MS: SRV_BLIP_MS, TX_BUSY_MS: TX_BUSY_MS, TX_BUSY_MAX_MS: TX_BUSY_MAX_MS, TX_QUEUE_MAX: TX_QUEUE_MAX, SRV_MAX_SESSIONS: SRV_MAX_SESSIONS, SRV_IDLE_MS: SRV_IDLE_MS });
-var SRV_WIFI_PER_HOUR = 20 * 1024 * 1024, SRV_WIFI_PER_DAY = 100 * 1024 * 1024; // el que presta está en Wi-Fi (no gasta datos)
 // Auditoría 23-11 (T-G1): los topes de arriba van por el `from` que DICE el paquete; alguien cerca podía decir ser 50 teléfonos
 // distintos y multiplicarlos. Ahora cuentan también por ENLACE (el mismo tope que un teléfono: un enlace = un teléfono) y hay un
 // TOPE DIARIO TOTAL de lo que este teléfono presta a todos juntos (holgado: ~4 teléfonos usando el puente a fondo todo el día).
 var SRV_TOTAL_EV_PER_DAY = 4 * SRV_EV_PER_DAY;
-var SRV_TOTAL_BLOB_PER_DAY = 4 * SRV_BLOB_PER_DAY, SRV_TOTAL_WIFI_PER_DAY = 4 * SRV_WIFI_PER_DAY;
 var SRV_TOTAL_WAKE_PER_DAY = 500;
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -173,6 +173,9 @@ VSock.prototype._end = function() {
 export class GwLink {
   constructor(net) {
     this.net = net;
+    this.rec = new GwRecorte(net); // F-150: lo que puedo pedir prestado si no presto
+    this.pre = new GwPresta();     // F-150: lo que presto, contado aquí
+    this.mb = new GwMegas(net); this.mb.arranca(); // F-178: mis megas para archivos
     // lado del que NO tiene internet (cliente)
     this.offers = new Map();   // nx del vecino → { dev, urls, at }
     this.asked = new Map();    // nx → hasta cuándo no se le vuelve a preguntar
@@ -359,17 +362,20 @@ export class GwLink {
     // decirle el mío sin saber que es él se lo diría a cualquiera
     if (z && p.op === 'q' && p.pa !== 1 && !rel._duenoReal(deviceId) && rel._isContact(from)) {
       var ps = this._porSaber || (this._porSaber = new Map());
-      ps.set(_mac(deviceId), { from: from, at: Date.now() }); if (ps.size > 50) ps.delete(ps.keys().next().value);
+      ps.set(_mac(deviceId), { from: from, at: Date.now(), n: p.n === 1 }); if (ps.size > 50) ps.delete(ps.keys().next().value);
       return true;
     }
     if (z) from = z.n;
     switch (p.op) {
-      case 'q': this._srvAsk(from, deviceId); break;
+      case 'q': this._srvAsk(from, deviceId, p.n === 1); break;
       case 'o': this._srvOpen(from, deviceId, p); break;
       case 'f': this._srvUp(from, deviceId, p); break;
       case 'c': { var kc = this._srvKey(from, deviceId, p.s), sc = this.sess.get(kc); if (sc && this._sameLink(sc.dev, deviceId)) this._srvClose(kc, 'el otro la cerró', true); break; } // T-G1: solo desde su enlace
       case 'w': this._srvWake(from, p, deviceId); break;
       case 'a': this._cliOffer(from, deviceId, p); break;
+      case 'r': if (!z) this.pre.oyeRed(from, deviceId, p.d); break; // F-150: cómo va su compañía
+      case 'ct': if (!z) this.pre.reto(this, from, deviceId, p.d); break; // F-150: comprobante de app oficial
+      case 'cp': if (!z) this.pre.comprueba(this, from, deviceId, p.d); break;
       case 'k': this._cliOpened(p); break;
       case 'e': this._cliFrame(p); break;
       case 'x': { var vs = this.socks.get(String(p.s)); if (vs) { console.log('[GW] El puente ' + from + ' cerró la sesión' + (p.r ? ': se le cayó el relé, la reabro ya' : '')); vs._end(); if (p.r) this._cliReopen(vs); } break; }
@@ -388,6 +394,7 @@ export class GwLink {
     if (this._held && this._held.size && this._canShare() === 'ok') this._srvReleaseHeld('ya hay internet'); // 06-12 (hallazgo 13): respaldo del aviso
     var real = this._realOpen();
     if (real > 0) {
+      this.pre.rele(now); // F-150
       this._realOffSince = 0; this._seekAt = 0; this._bridgeAt = 0; this._chainSince = 0; this.askAt.clear();
       if (this.askedBy.size) this._offerAskers(now);
       if (!this._realOnSince) this._realOnSince = now;
@@ -397,6 +404,7 @@ export class GwLink {
       }
       return;
     }
+    this.rec.repasa(now); this.mb.repasa(); // F-150, F-182
     this._realOnSince = 0;
     if (!this._realOffSince) this._realOffSince = now;
     // Sin contactos por internet no hay nada que recoger ni mandar
@@ -434,6 +442,7 @@ export class GwLink {
     });
     if (this.bridges.size >= GW_MAX) return;
     // Preguntar a los vecinos
+    var rel = this.ble() && this.ble().relay, need = !!(rel && now - (rel.needAt || 0) < GW_NEED_MS);
     var askedNow = 0;
     nb.forEach(function(dev, nx) {
       if (self.bridges.has(nx)) return;
@@ -442,7 +451,8 @@ export class GwLink {
       var n = self.unanswered.get(qn) || 0;
       self.unanswered.set(qn, n + 1);
       self.asked.set(qn, now + Math.min(GW_ASK_MAX_MS, GW_ASK_MS * Math.pow(2, n)));
-      self._tx(dev, { op: 'q' });
+      self._tx(dev, need ? { op: 'q', n: 1 } : { op: 'q' }); // F-150: n = tengo algo mío que mandar (solo así cuenta como falla no prestármelo)
+      self.pre.diceRed(self, nx, dev, false);
       self.askAt.set(nx, now); askedNow++;
       console.log('[GW] Sin internet propio: pregunto a ' + nx + ' si me presta el suyo');
     });
@@ -453,7 +463,6 @@ export class GwLink {
     // vecino conectado presta internet → NEXO desconocidos cercanos, de paso. Con algo mío esperando, cada 30 s (Jump ya
     // conecta de paso por eso mismo); sin nada que mandar pero con un puente usado hace poco —espero la respuesta, que
     // quedó en MI buzón—, cada minuto; si no, cada 10 min. Por teléfono rige además la espera por fallos de Jump (1, 2, 4… min).
-    var rel = this.ble() && this.ble().relay, need = !!(rel && now - (rel.needAt || 0) < GW_NEED_MS);
     var recent = !!this._bridgeAt && now - this._bridgeAt < GW_RECENT_MS;
     var every = need ? GW_SEEK_MS : recent ? GW_SEEK_RECENT_MS : GW_SEEK_IDLE_MS;
     var since = this._seekAt || (need || recent ? 0 : this._realOffSince);
@@ -592,8 +601,9 @@ export class GwLink {
       return;
     }
     // parte 4: ¿puede recibir/mandar lo pesado por Wi-Fi Direct? ¿está en Wi-Fi (no gasta sus datos)?
-    this.offers.set(from, { dev: dev, urls: urls, at: Date.now(), wd: p.wd === 1, wifi: p.w === 1, files: p.f !== 0 }); // 3323: sin f (versión anterior) como antes
-    var br0 = this.bridges.get(from); if (br0) br0.files = p.f !== 0 && !br0.paso; // 3323: una oferta nueva de un puente en uso (p. ej. ya me pasa archivos)
+    this.offers.set(from, { dev: dev, urls: urls, at: Date.now(), wd: p.wd === 1, wifi: p.w === 1, files: p.f !== 0, f1: p.f === 1 }); // 3323: sin f (versión anterior) como antes
+    this.pre.oyeHora(p.h); // F-150
+    var br0 = this.bridges.get(from); if (br0) this.mb.dice(br0, br0.paso ? p.f === 1 : p.f !== 0); // 3323: una oferta nueva de un puente en uso (p. ej. ya me pasa archivos)
     if (!this.bridges.has(from) && this.bridges.size < GW_MAX && !this._realOpen()) this.tick();
   }
 
@@ -617,7 +627,7 @@ export class GwLink {
     this.bridges.set(nx, b);
     this._chainSince = 0; this.askAt.clear();
     var r = net.relays.get(key) || { backoff: 2000, waits: new Map() };
-    r.gw = nx; r.realUrl = url; r.paso = !!b.paso; if (b.paso) b.wd = b.files = false; // F-124: por un desconocido, solo textos
+    r.gw = nx; r.realUrl = url; r.paso = !!b.paso; if (b.paso) { b.wd = false; b.files = of.f1 === true; } // F-178: por un desconocido también archivos, si dice que sí (uno de antes no lo dice)
     // 3344 (diag. S23 3155 25-11 17:19–17:21: por el puente de Yael, el relé nos.lol «no contesta a un envío» cada ~13 s y se reabría el MISMO
     // relé 7 veces: lo de recibir llegaba, lo mío no salía). Una sesión que muere a menos de 40 s de abrirse dos veces seguidas → la siguiente,
     // por el mismo puente, a otro de los relés que ofreció
@@ -672,7 +682,7 @@ export class GwLink {
       return;
     }
     vs._opened = true; vs._openAt = Date.now(); clearTimeout(vs._openTimer);
-    if (p.f === 0 || p.f === 1) vs.br.files = p.f === 1 && !vs.br.paso; // 3323: lo que dice el puente al abrir manda sobre la oferta
+    this.mb.dice(vs.br, p.f === 0 || p.f === 1 ? p.f === 1 : vs.br.files, true); // 3323: lo que dice el puente al abrir manda sobre la oferta
     if (!vs.br.paso) noteHelp(vs.br.nx, 'me prestó su internet'); // 3323
     console.log('[GW] Conectado a internet por el puente ' + vs.br.nx + ' (relé ' + _host(vs.url) + ')');
     var fn = vs.onopen; if (typeof fn === 'function') { try { fn(); } catch (e) {} }
@@ -712,8 +722,8 @@ export class GwLink {
   fileMaxB64() {
     var self = this, big = false;
     var any = false;
-    this.bridges.forEach(function(b) { if (b.files === false) return; any = true; if (b.wifi && self.wdUp(b)) big = true; });
-    if (!any && this.bridges.size) return 0; // 3323: ningún puente me pasa archivos (no le he ayudado): quedan ⏳ hasta otro camino
+    this.bridges.forEach(function(b) { if (!self._pasaArch(b)) return; any = true; if (b.wifi && self.wdUp(b)) big = true; });
+    if (!any && this.bridges.size) return 0; // ningún puente me pasa archivos: quedan ⏳ hasta otro camino
     return big ? GW_WD_FILE_MAX_B64 : GW_FILE_MAX_B64;
   }
 
@@ -721,23 +731,35 @@ export class GwLink {
   _canShare() {
     if (_disabled()) return '';
     if (!this._realOpen()) return 'sin internet';
+    if (this.roaming) return 'roaming';
     var rel = this.ble() && this.ble().relay;
     if (rel && typeof rel.canRelay === 'function' && !rel.canRelay()) return 'batería baja';
     return 'ok';
   }
+  // F-150 (dueño 25-12): en roaming con datos no presto, para que no me cobren de más (con Wi-Fi sí; lo dice el nativo: GwServe.roamingPaga). No es falla mía
+  ponRoaming(si) {
+    if (!!this.roaming === si) return;
+    this.roaming = si;
+    console.log('[GW] ' + (si ? 'En roaming con datos: no presto internet' : 'Ya no estoy en roaming con datos: vuelvo a prestar internet')); // i18n-ok: registro
+    this._srvTick(Date.now());
+    if (!si && this._canShare() === 'ok') this._offerAskers(Date.now());
+  }
   _realUrls() { var out = []; this.net.relays.forEach(function(r, u) { if (r.open && !r.gw) out.push(u); }); return out; }
 
-  _srvAsk(from, dev) {
-    var why = this._canShare();
+  _srvAsk(from, dev, conAlgo) {
+    var why = this._canShare(), corte = this._srvBlip(why, Date.now());
+    this.pre.pregunta(from); this.pre.tope(this, from, dev, 0);
+    if (conAlgo && why === 'sin internet' && !corte) this.pre.falla(); // F-150
     // 3050: quien me preguntó y le dije «no» se entera en cuanto tenga internet (antes no volvía a preguntar en 2 min)
     if (why !== 'ok') { this.askedBy.set(from, { dev: dev, at: Date.now() }); if (this.askedBy.size > 50) this.askedBy.delete(this.askedBy.keys().next().value); }
     else this.askedBy.delete(from);
     var ok = why === 'ok';
-    // 3323 (reciprocidad, decisión B del dueño 24-11): f:1 = también fotos y audios (me ayudó); f:0 = solo textos
+    // F-178 (dueño 25-12: todos con todos): f:1 = también fotos y audios; f:0 = hoy ya no me caben más (gw_presta.js)
     var urls = ok ? this._realUrls() : [];
     // 29-11 (contrato G.3): lo que le ofrecí, para aceptárselo aunque ese relé ya no esté abierto cuando pida la sesión
     if (ok) { var m = this._offeredTo || (this._offeredTo = new Map()); m.delete(from); m.set(from, { urls: urls, at: Date.now() }); if (m.size > 50) m.delete(m.keys().next().value); }
-    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && helped(from) ? 1 : 0 });
+    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok ? this.pre.ofrece(this, from, dev) : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined }); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
+    if (ok || (why === 'sin internet' && !corte)) this.pre.diceRed(this, from, dev, ok);
   }
   // 29-11 (contrato G.3; diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido»): la oferta es una foto
   // de los relés abiertos en ese momento y al pedir la sesión se exigía que el relé siguiera abierto AHORA; pero la sesión abre su PROPIA
@@ -785,13 +807,16 @@ export class GwLink {
     s.wd = p.wd === 1 && !s.paso;
     this.sess.set(key, s);
     this.stats.sessions++;
-    ws.onopen = function() { s.open = true; s.rxAt = Date.now(); console.log('[GW] Presto internet a ' + from + ' (relé ' + _host(url) + ')'); self._tx(dev, { op: 'k', s: sid, ok: 1, f: helped(from) ? 1 : 0 }); }; // 3323: f al abrir (la oferta pudo ser de antes)
+    this.pre.tope(this, from, dev, 0); // F-184: lo que ya se le prestó hoy con la app cerrada
+    ws.onopen = function() { s.open = true; s.rxAt = Date.now(); console.log('[GW] Presto internet a ' + from + ' (relé ' + _host(url) + ')'); self._tx(dev, { op: 'k', s: sid, ok: 1, f: self.pre.dice(self, s) }); self.pre.pideComprobante(self, from, dev); }; // f al abrir (la oferta pudo ser de antes)
     ws.onmessage = function(ev) {
       var d = ev && ev.data;
       if (typeof d !== 'string' || d.length > SRV_DOWN_MAX) return;
-      if (d.length > GW_TEXT_MAX && !helped(from)) { self.stats.rejected++; return; } // 3323: lo grande que baja, solo a quien me ayudó
+      self.pre.baja(s, d); // F-150
       // parte 3: lo grande que baja (una foto, un trozo de archivo) también gasta del tope de bytes de quien lo pidió
-      if (d.length > SRV_BYTES_MIN && !self._blobSpend(from, d.length, s.dev)) { self.stats.rejected++; return; }
+      var pesa = d.length > GW_TEXT_MAX; // F-178: y si no es un texto, de lo que presto para archivos
+      if ((pesa && !self.pre.pasa(self, from, s.dev, d.length)) || (d.length > SRV_BYTES_MIN && !self._blobSpend(from, d.length, s.dev))) { self.stats.rejected++; return; }
+      if (pesa) self.pre.gasta(self, from, s.dev, d.length);
       self.stats.down++;
       if (s.bulk.size && self._bulkDown(s, d)) return; // parte 4: trozos pedidos «por Wi-Fi Direct»: se juntan
       self._tx(s.dev, { op: 'e', s: sid, d: d });
@@ -822,19 +847,17 @@ export class GwLink {
     }
     if (kind === 'REQ' && p.b === 1 && !s.paso) { s.wd = true; this._bulkMark(s, p.d); } // lo pide «por Wi-Fi Direct»: ahora sí puede
     else if (kind === 'CLOSE' && s.bulk.size) { try { this._bulkEnd(s, JSON.parse(p.d)[1], true); } catch (e) {} }
-    // 3323: quien no me ha ayudado solo pasa textos (ni trozos de archivo ni eventos grandes)
-    if (!helped(from) && (kind === 'BLOB' || (kind === 'EVENT' && p.d.length > GW_TEXT_MAX))) {
-      var rid = ''; try { rid = JSON.parse(p.d)[1].id; } catch (e) {}
-      this.stats.rejected++;
-      this._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', rid, false, 'restricted: solo textos (reciprocidad del puente)']) });
-      return;
-    }
-    if ((kind === 'BLOB' || (kind === 'EVENT' && p.d.length > SRV_BYTES_MIN)) && !this._blobSpend(from, p.d.length, dev)) {
+    // F-178: lo pesado, a cualquiera, con lo que le quede en mi cuenta de hoy y de este mes (gw_presta.js) y los topes de siempre
+    // La raya entre texto y archivo es GW_TEXT_MAX, la misma del nativo (GwServe.TEXT_MAX); un texto largo solo gasta del tope por hora y día
+    var pesado = kind === 'BLOB' || (kind === 'EVENT' && p.d.length > GW_TEXT_MAX);
+    if ((pesado && !this.pre.pasa(this, from, dev, p.d.length)) || ((pesado || (kind === 'EVENT' && p.d.length > SRV_BYTES_MIN)) && !this._blobSpend(from, p.d.length, dev))) {
       var bid = ''; try { bid = JSON.parse(p.d)[1].id; } catch (e) {}
       this.stats.rejected++;
       this._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', bid, false, 'rate-limited: tope de archivos del puente']) });
+      this.pre.avisa(this, s); // F-182: y que ya no me caben, para que no insista
       return;
     }
+    if (pesado) { this.pre.gasta(this, from, dev, p.d.length); this.pre.subido(s, _evId(p.d), p.d.length); }
     // los trozos de fotos/archivos los acota el tope de BYTES (parte 4: un archivo de 5 MB son ~95 trozos); los mensajes, esto
     if (kind === 'EVENT') {
       var now = Date.now(), id = '';
@@ -849,6 +872,12 @@ export class GwLink {
         this._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', id, false, 'rate-limited: tope del puente']) });
         return;
       }
+      if (!pesado && !this.pre.sube(from, lk, p.d.length, this, dev)) { // F-150: no me ha ayudado y ya gastó sus 50 KB de hoy
+        this.stats.rejected++;
+        this._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', id, false, 'rate-limited: tope de textos del puente']) });
+        return;
+      }
+      if (!pesado) this.pre.subido(s, id);
       s.evMin.push(now); d.n++;
       this._dayCount(this.linkDaily, lk, 1, Infinity); this._dayCount(this.totals, 'ev', 1, Infinity);
     }
@@ -857,20 +886,21 @@ export class GwLink {
 
   // Parte 3: ¿le queda tope de bytes de archivos a este teléfono? (lo gasta si sí)
   // T-G1: el mismo tope por `from` y por ENLACE (dev), y uno diario total de todo lo que presta este teléfono
-  _blobSpend(from, n, dev) {
+  _blobSpend(from, n, dev, mira) { // mira = sin gastarlo
     var now = Date.now(), day = _today(), self = this, keys = [from];
     if (dev) keys.push('link|' + this._linkKey(dev));
     var wifi = !!(this.net && this.net.wifi && !this.net._datos); // parte 4 (F-86: con el Wi-Fi sin internet sí los gasta): en Wi-Fi no gasta datos del que presta: tope más alto
     var bs = keys.map(function(k) {
       var b = self.blobBytes.get(k);
-      if (!b) { b = { h0: now, h: 0, day: day, d: 0 }; self.blobBytes.set(k, b); }
-      if (now - b.h0 >= 3600000) { b.h0 = now; b.h = 0; }
+      if (!b) { b = { h0: now, h: 0, day: day, d: 0 }; if (!mira) self.blobBytes.set(k, b); }
+      if (now - b.h0 >= 3600000 || now < b.h0) { b.h0 = now; b.h = 0; } // (o el reloj iba adelantado)
       if (b.day !== day) { b.day = day; b.d = 0; }
       return b;
     });
     var over = bs.filter(function(b) { return b.h + n > (wifi ? SRV_WIFI_PER_HOUR : SRV_BLOB_PER_HOUR) || b.d + n > (wifi ? SRV_WIFI_PER_DAY : SRV_BLOB_PER_DAY); })[0];
     var td = this.totals.get('blob');
     if (!over && td && td.day === day && td.n + n > (wifi ? SRV_TOTAL_WIFI_PER_DAY : SRV_TOTAL_BLOB_PER_DAY)) over = { h: 0, d: td.n, total: true };
+    if (mira) return !over;
     if (over) {
       var b0 = bs[0];
       if (!b0.said || now - b0.said > 600000) { b0.said = now; console.log('[GW] ' + from + ' llegó al tope de datos por el puente' + (over.total ? ' (tope diario total)' : '') + ' (' + Math.round(over.h / 1024) + ' KB esta hora, ' + Math.round(over.d / 1024) + ' KB hoy)'); }
@@ -878,6 +908,7 @@ export class GwLink {
     }
     bs.forEach(function(b) { b.h += n; b.d += n; });
     this._dayCount(this.totals, 'blob', n, Infinity);
+    this.pre.tope(this, from, dev, n); // F-184
     if (this.blobBytes.size > 400) this.blobBytes.delete(this.blobBytes.keys().next().value);
     return true;
   }
@@ -919,13 +950,14 @@ export class GwLink {
 
   _srvTick(now) {
     var self = this;
+    var share = this._canShare(), blip = this._srvBlip(share, now); // antes de mirar si hay sesiones: el corte se mide siempre (F-150)
     if (!this.sess.size) return;
-    var share = this._canShare(), blip = this._srvBlip(share, now);
     var nb = this._neighbors();
     this.sess.forEach(function(s, k) {
       if (share !== 'ok' && !blip) self._srvClose(k, share, false);
       else if (now - s.rxAt > SRV_IDLE_MS) self._srvClose(k, 'sin actividad', false);
       else if (!nb.has(s.from) && now - s.rxAt > 60000) self._srvClose(k, 'ya no está cerca', true);
+      else if (share === 'ok') self.pre.avisa(self, s); // F-182
     });
   }
 

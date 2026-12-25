@@ -9,7 +9,10 @@
 //  Lectura en frío: G14 reconocida la firma pero no salió el trozo: sale al repetirse la petición (y no si entretanto hay pregunta sin contestar); G15 quitar la pregunta mientras se
 //  espera a saber si uno nuevo la entiende no deposita sin la firma; G16 un fallo al guardar la cuenta no cierra la firma para toda la petición; G17 si le cambia el depósito a mitad, no
 //  se queda esperando; G18 lo que se confirma en persona no da por buena una firma sin comprobar; G19 sin poder leer el estado no se pone el PIN; G20 el contador nunca baja de cero
-// Uso: node firmaguardian.js
+// La app la lleva APAGADA (dueño 25-12): aquí se enciende para probar el motor. Con --apagada, tal como va en la app:
+//  N1 no se puede guardar y Ajustes no la ofrece; N2 aunque el dueño tuviera una, el depósito sale sin ella y la puerta no la exige; N3 el guardián no guarda la que le llegue;
+//  N4 un guardián que ya la tenía entrega con el código, sin pedirla; N5 con pregunta, basta la respuesta; N6 si alguien se la pide al teléfono nuevo, no se enseña nada
+// Uso: node firmaguardian.js [<dir_build>] [--apagada]
 'use strict';
 const nodeCrypto = require('crypto');
 const { JSDOM } = require('jsdom');
@@ -40,6 +43,7 @@ const T0 = Date.now();
   const FM = await importSrc('fenix/fenix_firma.js').catch(() => ({ fenixFirmaMixin: {} })), FX = await importSrc('fenix/fenix.js');
   const { fenixPurgaMixin } = await importSrc('fenix/fenix_purga.js'), E2E = await importSrc('vault/e2e_crypto.js'); await E2E.initE2E();
   const MIPK = E2E.e2eMyPublicKey(), DU = 'nxduenno01', C = 'nxguarda0c', D = 'nxguarda0d', E = 'nxguarda0e', N = 'nxnuevo001', ok = {}, info = {}, vistos = []; w.addEventListener('nexo:fenix:firma', (e) => vistos.push(e.detail.como));
+  const APAGADA = process.argv.includes('--apagada'), SW = FM.FIRMA || {}, DEFAB = SW.activa; SW.activa = true;
   const MIXIN = (FX.Fenix.prototype.setFirma ? FM.fenixFirmaMixin : {}); // lo que lleva de verdad la app
   const buena = () => { for (;;) { const p = persona(), l = [0, 1, 2, 3, 4, 5].map(() => F.firmaMuestra(traza(p))); if (l.every(Boolean) && !F.firmaPerfil(l.slice(0, 3)).err) return p; } }; // (las muy cortas no son firma)
   const yo = buena(), otra = buena(), ref = {}, crudo = traza;
@@ -76,6 +80,16 @@ const T0 = Date.now();
   const trozos = (n) => Object.values((n.recovery && n.recovery.pieces[DU]) || {}).map((p) => p.by).sort().join(','), hubo = (n, s) => n.ev.some((e) => e.state === s), firma = async (n, p) => (n.recoveryFirma ? n.recoveryFirma(limpia(p)) : 'falta'), nF = (g) => (g._opc[DU + '_f'] || {}).n || 0;
   const rec = (g) => g.store.owners[DU];
 
+  if (APAGADA) {
+    const deserie = (v) => { SW.activa = v; }, como = () => deserie(DEFAB), con = async (preg) => { deserie(true); const m = await monta(preg); como(); return m; };
+    { como(); const du = dueno([]), a = await du.setFirma(ms()), e = du.firmaEstado(); info.N1 = [a, e.posible]; ok.N1_no_se_guarda = a === 'no_activo' && !du.state.fm && e.posible === false; }
+    { const m = await con(false), du = m.du, tenia = !!du.state.fm && !!rec(m.c).fm, f = await du._fmPut(C, 9); deserie(true); du._fmReparto(du.state); const con1 = !!(await du._fmPut(C, 9)); como(); await vueltas(du); du._pgReparto(du.state); const sin = await du._fmPut(C, 9), e = await du.puertaEstado(), pasa = await du.puertaPasar();
+      info.N2 = [tenia, f, con1, sin, e.pide, pasa]; ok.N2_el_deposito_va_sin_ella = tenia && f === undefined && con1 && sin === undefined && e.pide === false && pasa === true; }
+    { const m = await con(false), x = {}; CA.fxPutExtras(x, { fm: rec(m.c).fm }); deserie(true); const y = {}; CA.fxPutExtras(y, { fm: rec(m.c).fm }); como(); info.N3 = [!!x.fm, !!y.fm]; ok.N3_no_la_guarda = !x.fm && !!y.fm; }
+    { const m = await con(false), habia = !!rec(m.c).fm, n = await recupera(m, [m.c, m.d]), sale = await hasta(() => trozos(n) === [C, D].join(), 5000); info.N4 = [habia, sale, hubo(n, 'need_firma')]; ok.N4_entrega_sin_pedirla = habia && sale && !hubo(n, 'need_firma'); }
+    { const m = await con(true), n = await recupera(m, [m.c, m.d]), pide = await hasta(() => hubo(n, 'need_pregunta'), 5000), nada = trozos(n) === ''; n.recoveryPregunta(A).catch(() => {}); const sale = await hasta(() => trozos(n) === [C, D].join(), 20000); info.N5 = [!!rec(m.c).fm, pide, nada, sale, hubo(n, 'need_firma')]; ok.N5_basta_la_respuesta = info.N5.slice(0, 4).every(Boolean) && !hubo(n, 'need_firma'); }
+    { const m = await con(false), h = rec(m.c).fm.h, n = await recupera(m, [m.c]), antes = n.ev.length; n.recovery.done = false; await n._fmDelGuardian(n.recovery, C, { s: MIPK, obj: { k: 'f', o: DU, h, w: 0, q: 3 } }, ''); await espera(100); info.N6 = n.ev.slice(antes).map((e) => e.state); ok.N6_no_se_ensena = !hubo(n, 'need_firma') && !hubo(n, 'firma_mal') && !n.recovery.fmQ; }
+  } else {
   { const m = await monta(false), f = rec(m.c).fm, f2 = rec(m.d).fm; let abre = null, solo = null;
     if (f && f2) { abre = await FM.fmAbre(f.d, FM.fmLlave(f2.p[C], '', DU, C), DU, C, rec(m.c).ep); solo = await FM.fmAbre(f.d, FM.fmLlave(f.p[D], '', DU, C), DU, C, rec(m.c).ep); info.G1 = [f.d.length, Object.keys(f.p)]; ok.G1b_atada = !(await FM.fmAbre(f.d, FM.fmLlave(f2.p[C], '', DU, C), DU, C, rec(m.c).ep + 1)); }
     ok.G1_no_la_abre_solo = !!f && !!f2 && !f.p[C] && !!f.p[D] && !!abre && abre.length === 3 && solo === null && f.d.length < 1500; }
@@ -110,7 +124,8 @@ const T0 = Date.now();
   { const m = await monta(false), n = await recupera(m, [m.c]); await hasta(() => hubo(n, 'need_firma'), 2000); red[C] = { onNet() {} }; firma(n, otra); await espera(50); n._fmLlego(n.recovery, C, n.recovery.fmQ[C].pk, false); const a = n.recovery.fmB || ''; info.G18 = a; ok.G18_en_persona_no_la_da_por_buena = a === '' && n.recovery.fmQ[C].ok === true; }
   { const du = telefono(DU, false); du.state = null; du.roto = { state: 'fallo' }; const no = await du.puertaPin(); du.roto = {}; const si = await du.puertaPin(); info.G19 = [no, si]; ok.G19_pin_sin_leer = no === false && si === true; }
   { const m = await monta(false), n = await recupera(m, [m.c]); await hasta(() => hubo(n, 'need_firma'), 2000); const g = m.c._opGuardar; m.c._opGuardar = async function () { const e = this._opc[DU + '_f']; if (e) e.n = 0; return g.call(this); }; await firma(n, yo); info.G20 = nF(m.c); ok.G20_no_baja_de_cero = info.G20 === 0; }
+  }
   console.log = lg; const mal = Object.keys(ok).filter((k) => ok[k] !== true); info.ms = Date.now() - T0;
-  console.log('FIRMAGUARDIAN ' + JSON.stringify({ resultado: mal.length ? 'FALLO' : 'OK', mal, info, ok })); process.exit(mal.length ? 1 : 0);
+  console.log((APAGADA ? 'FIRMAAPAGADA ' : 'FIRMAGUARDIAN ') + JSON.stringify({ resultado: mal.length ? 'FALLO' : 'OK', mal, info, ok })); process.exit(mal.length ? 1 : 0);
 })().catch((e) => { process.stdout.write('FIRMAGUARDIAN ' + JSON.stringify({ resultado: 'ERROR', e: String(e && e.stack).slice(0, 900) }) + '\n'); process.exit(1); });
 setInterval(() => {}, 1000);

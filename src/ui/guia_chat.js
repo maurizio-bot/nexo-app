@@ -57,7 +57,7 @@ function _styles() {
     '#nx-guia-fila .ga{width:48px;height:48px;flex-shrink:0;border-radius:50%;background:#fff url(assets/nexo_logo.png) center/cover no-repeat;box-shadow:0 0 0 2px rgba(0,200,255,.55);}',
     '#nx-guia-fila .gi{flex:1;min-width:0;}',
     '#nx-guia-fila .gn{font-size:16px;font-weight:700;color:var(--nx-text,#fff);display:flex;align-items:center;gap:6px;}',
-    '#nx-guia-fila .gn span{font-size:11px;font-weight:700;padding:1px 7px;border-radius:9px;color:#fff;background:linear-gradient(135deg,#00c8ff,#a855f7);}',
+    '#nx-guia-fila .gn span{font-size:12px;font-weight:700;padding:1px 7px;border-radius:9px;color:#fff;background:linear-gradient(135deg,#00c8ff,#a855f7);}',
     '#nx-guia-fila .gs{font-size:13.5px;color:var(--nx-muted,#aab);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px;}',
     '#nx-guia-fila .gx{background:none;border:none;color:var(--nx-muted,#aab);font-size:18px;padding:8px;cursor:pointer;font-family:inherit;}',
     '#nx-guia{position:fixed;inset:0;z-index:2147483645;background:var(--nx-bg,#000);color:var(--nx-text,#fff);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box;}',

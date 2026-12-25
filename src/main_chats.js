@@ -31,6 +31,7 @@ import { navidadArrancar } from './ui/navidad.js'; // dueño 22-12: saludo del 2
 import { copiaInstalar } from './fenix/copia_cuenta.js';
 import { cuentaTrasArrancar } from './ui/cuenta_inicio.js';
 import { cercanosInstall } from './ui/cercanos.js'; // D-17
+import { estadosLineaInstall } from './ui/estados_linea.js'; import { pistaOpcionesInstall } from './ui/pista_opciones.js'; // F-103
 import { primerosInstall, primeraVez, primeraVezHecha, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { _getBLEContacts } from './ui/ble_helpers.js';
 import { notifBannerInit } from './ui/notif_banner.js';
@@ -113,7 +114,6 @@ function _openRequestsWhenReady(n) {
 
 // Al abrir un chat desde un aviso se cierra lo que hubiera encima (Ajustes, perfiles, un estado): si no, el chat se abre DETRÁS y se ve la pantalla de antes
 function _closeSheetsForChat() {
-  var fmed = document.getElementById('nexo-firma-caja'); if (fmed && fmed.__nexoClose) fmed.__nexoClose(); // medir la firma: se cierra soltando los trazos
   ['nexo-settings-sheet', 'nexo-profile-sheet', 'nexo-contact-profile', 'estado-overlay'].forEach(function(id) {
     try { var el = document.getElementById(id); if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {}
   });
@@ -511,7 +511,7 @@ async function initializeNexoApp() {
     // Al arrancar, los contadores de la app mandan sobre las notificaciones que hubiera en el teléfono
     // La PRIMERA vez (vino de la portada): los permisos en fila y, si llegó por la invitación de un amigo, «X te está esperando» (primeros.js).
     try { navidadArrancar(); } catch (e) { console.warn('[NAVIDAD] ' + (e && e.message)); }
-    primerosInstall(); cercanosInstall(); guiaInstall(); // dueño 05-12: la guía interactiva salta lo que el usuario ya hizo de verdad
+    primerosInstall(); cercanosInstall(); estadosLineaInstall(); pistaOpcionesInstall(); guiaInstall(); // dueño 05-12: la guía interactiva salta lo que el usuario ya hizo de verdad
     // Fénix fase 3 (06-12): copia de la cuenta (teléfono con contraseña y Google Block Store), al día sola; la oferta, fuera de un chat
     // y pasada la bienvenida; Fénix si se pidió en la portada («Ya tengo cuenta» sin copia)
     copiaInstalar(window.bleInterface); cuentaTrasArrancar(window.bleInterface);

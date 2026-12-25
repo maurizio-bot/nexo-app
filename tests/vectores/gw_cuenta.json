@@ -1,0 +1,24 @@
+{
+ "_": "F-178 (dueño 25-12): la cuenta del internet prestado parejo en archivos. La corren la app (tests/sim/gwcuentavec.js → src/net/gw_cuenta.js) y el nativo (GwCuentaTest → GwCuenta.kt). Pasos: [op, …entradas, salida]; sin salida: mes, cierra, quedan, presta y guarda (pasar el estado por su texto). Bytes; mes = año×12+mes.",
+ "REGALO": 26214400,
+ "FAVOR_MAX": 78643200,
+ "DATOS_MES": 104857600,
+ "BOLSA_DIA": 10485760,
+ "ABIERTOS": 40,
+ "casos": [
+  { "n": "cuenta nueva: 25 MB", "pasos": [["mes", 24000, false], ["tiene", 26214400], ["prestado", 0], ["usado", 0]] },
+  { "n": "una foto se aparta entera, paga lo que sale y lo que no salió vuelve", "pasos": [["mes", 24000, true], ["abre", "a", 409600, true], ["tiene", 25804800], ["usa", "a", 102400, 102400], ["tiene", 25804800], ["cierra", "a"], ["tiene", 26112000], ["usado", 102400]] },
+  { "n": "reintentar no cuesta más que el archivo", "pasos": [["mes", 24000, true], ["abre", "a", 102400, true], ["usa", "a", 61440, 61440], ["usa", "a", 61440, 40960], ["usa", "a", 61440, 0], ["usado", 102400]] },
+  { "n": "dos a la vez no gastan los mismos megas", "pasos": [["mes", 24000, true], ["abre", "a", 20971520, true], ["abre", "b", 6291456, false], ["abre", "b", 5242880, true], ["tiene", 0], ["abre", "c", 1, false], ["abre", "a", 20971520, true]] },
+  { "n": "sin apartar no se paga nada", "pasos": [["mes", 24000, true], ["usa", "z", 5120, 0], ["usado", 0]] },
+  { "n": "prestar da saldo; se gasta primero el regalo", "pasos": [["mes", 24000, true], ["presta", 10485760], ["tiene", 36700160], ["prestado", 10485760], ["abre", "a", 31457280, true], ["usa", "a", 31457280, 31457280], ["cierra", "a"], ["tiene", 5242880], ["mes", 24001, true], ["tiene", 31457280], ["prestado", 0], ["usado", 0]] },
+  { "n": "se le acabó y vuelve a tener en cuanto presta", "pasos": [["mes", 24000, true], ["abre", "a", 26214400, true], ["usa", "a", 26214400, 26214400], ["cierra", "a"], ["tiene", 0], ["abre", "b", 26624, false], ["aviso", true], ["aviso", false], ["presta", 1048576], ["tiene", 1048576], ["abre", "b", 26624, true], ["guarda"], ["aviso", false], ["mes", 24001, true], ["aviso", true]] },
+  { "n": "lo prestado sin usar no caduca, hasta 75 MB", "pasos": [["mes", 24000, true], ["presta", 94371840], ["prestado", 94371840], ["tiene", 104857600], ["mes", 24001, true], ["tiene", 104857600], ["mes", 24002, true], ["tiene", 104857600], ["presta", 1048576], ["tiene", 104857600]] },
+  { "n": "sin hora comprobada no se renueva", "pasos": [["mes", 24000, true], ["abre", "a", 26214400, true], ["usa", "a", 26214400, 26214400], ["cierra", "a"], ["mes", 24001, false], ["tiene", 0], ["mes", 24001, true], ["tiene", 26214400]] },
+  { "n": "fecha adelantada y corregida: ni otros 25 ni clavada", "pasos": [["mes", 24048, false], ["abre", "a", 26214400, true], ["usa", "a", 26214400, 26214400], ["cierra", "a"], ["mes", 24000, true], ["tiene", 0], ["mes", 24000, true], ["tiene", 0], ["mes", 24001, true], ["tiene", 26214400]] },
+  { "n": "al arrancar solo siguen apartados los vivos; un mes nuevo no los suelta", "pasos": [["mes", 24000, true], ["abre", "a", 2097152, true], ["abre", "b", 3145728, true], ["usa", "b", 1048576, 1048576], ["guarda"], ["tiene", 20971520], ["quedan", ["b"]], ["tiene", 23068672], ["mes", 24001, true], ["tiene", 24117248], ["usa", "b", 2097152, 2097152], ["cierra", "b"], ["tiene", 24117248]] },
+  { "n": "mis datos para otros: 100 MB al mes", "pasos": [["mes", 24000, true], ["datos", 62914560, true], ["datos", 42991616, false], ["datos", 41943040, true], ["datos", 1, false], ["guarda"], ["datos", 1, false], ["mes", 24001, true], ["datos", 1, true]] },
+  { "n": "la bolsa de los que no dan comprobante: 10 MB al día y el día no vuelve atrás", "pasos": [["bolsa", 100, 6291456, true], ["bolsa", 100, 5242880, false], ["bolsa", 100, 4194304, true], ["bolsa", 99, 1, false], ["guarda"], ["bolsa", 100, 1, false], ["bolsa", 101, 1, true]] },
+  { "n": "tamaños que no valen", "pasos": [["mes", 24000, true], ["abre", "a", 0, false], ["abre", "b", -5, false], ["presta", -5], ["tiene", 26214400], ["prestado", 0]] }
+ ]
+}

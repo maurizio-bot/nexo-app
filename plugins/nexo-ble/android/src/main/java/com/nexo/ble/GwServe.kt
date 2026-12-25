@@ -31,7 +31,23 @@ class GwServe(
     private val known: () -> List<String> = { emptyList() },
     /** 06-12: esperar (hilo aparte). Inyectado para la prueba en JVM (reloj falso). */
     private val sleep: (Long) -> Unit = { Thread.sleep(it) },
+    /** F-150: la cuenta de lo que presto y de lo que no (GwRecipCaja). */
+    private val cuenta: Cuenta? = null,
+    /** F-150: desde cuándo está en marcha la escucha (0 = parada): sin relés porque acaba de arrancar no es «sin internet». */
+    private val escucha: () -> Long = { 0L },
+    /** F-150: lo que nos decimos un contacto y yo de nuestra compañía, cifrado (GwVecinos). */
+    private val vecinos: Vecinos? = null,
+    /** F-150 (dueño 25-12): ¿lo que preste ahora saldría por mis datos en roaming? Entonces no presto, para que no me cobren de más. */
+    private val roaming: () -> Boolean = { false },
+    /** F-184: lo gastado de los topes de archivos, uno para la app y para este puente. */
+    private val topes: GwTopes = GwTopes.suelta(),
 ) {
+    interface Vecinos { /** null = nada que decirle */ fun dice(a: String, abre: Boolean): String?; fun oye(de: String, enlace: String, d: String) }
+    interface Cuenta { fun falla(); fun presto(de: String); /** suma y devuelve lo que subió hoy esa persona */ fun sube(de: String, bytes: Int): Int
+        // El comprobante de app oficial (GwPrueba): ¿lo dio?; el reto para pedírselo, si toca; su respuesta (tarda: la implementación la lleva a otro hilo)
+        fun comprobado(de: String): Boolean; fun pide(de: String, archivo: Boolean = false): String?; /** ya = lo dio y vale */ fun comprueba(de: String, d: String, ya: () -> Unit)
+        // F-178: los archivos. Un trozo de otro que el relé aceptó; ¿cabe en mis datos móviles del mes?; ¿y en la bolsa de hoy de quien no dio el comprobante?
+        fun presta(bytes: Long) {}; fun datos(bytes: Long): Boolean = true; fun bolsa(bytes: Long): Boolean = true; /** la gastada hoy */ fun bolsaHoy(): Long = 0L; /** lo que me queda este mes */ fun datosQuedan(): Long = Long.MAX_VALUE }
     interface Sock { fun send(text: String): Boolean; fun close() }
 
     companion object {
@@ -54,7 +70,9 @@ class GwServe(
         const val SRV_WAKE_MIN_MS = 8000L
         const val SRV_WAKE_PER_HOUR = 60
         const val IDS_MAX = 48
-        const val TEXT_MAX = 16384 // 3323: lo que pasa para quien no me ha ayudado (un evento de texto, no un trozo de archivo)
+        const val VECINO_MS = 10 * 60_000L // F-150: cada cuánto le digo a un contacto cómo va mi compañía (GW_VECINO_MS de la app)
+        const val ESCUCHA_MS = 60_000L // F-150: lo que se le da a la escucha recién arrancada para abrir algún relé
+        const val TEXT_MAX = 16384 // hasta aquí es un texto; de ahí en adelante, y los trozos del buzón, archivo (F-178)
         // 06-12 (auditoría, hallazgo 3): los MISMOS tiempos que el puente de la app (gw_link.js GW_SRV_CONF; vector tests/vectores/gw_puente.json).
         // Antes el nativo cerraba las sesiones al primer «sin internet» (un cambio de Wi-Fi a datos: sus relés vuelven en < 1 s) y su cola
         // soltaba un frame a los 10 s de cola llena; la app espera 15 s y 60 s.
@@ -67,6 +85,8 @@ class GwServe(
         private val HEX128 = Regex("^[0-9a-f]{128}$")
         private val SID = Regex("^[0-9a-f]{12}$")
 
+        /** reserva = con un Wi-Fi sin internet, saliendo por los datos (F-86). Por Wi-Fi o cable no hay roaming que pagar. */
+        fun roamingPaga(roaming: Boolean, wifi: Boolean, cable: Boolean, reserva: Boolean) = roaming && (reserva || (!wifi && !cable))
         private fun evOk(ev: Any?, kinds: Set<Int>): Boolean {
             val e = ev as? JSONObject ?: return false
             return HEX64.matches(e.optString("id")) && HEX64.matches(e.optString("pubkey")) && HEX128.matches(e.optString("sig")) &&
@@ -113,25 +133,27 @@ class GwServe(
         var sock: Sock? = null
         @Volatile var open = false
         @Volatile var closed = false
-        var rxAt = 0L
+        var rxAt = 0L; var cabe = false // F-182: lo último que le dije de sus archivos (f)
         val evMin = ArrayList<Long>()
+        val subidos = LinkedHashSet<String>(); var prestoDia = -1L // F-150
+        val trozos = LinkedHashMap<String, Int>() // F-178: trozos de archivo que subí y el relé aún no contestó
     }
-    private class Budget(var h0: Long, var h: Long, var day: Long, var d: Long)
 
     private val sess = LinkedHashMap<String, Sess>()            // from|sid → sesión
     private val daily = HashMap<String, Pair<Long, Int>>()     // from o enlace → (día, eventos)
-    private val bytes = HashMap<String, Budget>()
     private val wakes = HashMap<String, ArrayList<Long>>()
     private val wakeAt = HashMap<String, Long>()
-    private val totals = HashMap<String, Pair<Long, Long>>() // tope diario de todo lo que presta este teléfono: "ev", "blob", "wake"
+    private val totals = HashMap<String, Pair<Long, Long>>() // tope diario de todo lo que presta este teléfono: "ev", "wake" (los bytes: GwTopes)
+    private fun totalHoy(k: String): Long = totals[k]?.takeIf { it.first == day(now()) }?.second ?: 0L
     private fun totalLeft(k: String, n: Long, max: Long): Boolean {
-        val dk = day(now()); val c = totals[k]?.takeIf { it.first == dk }?.second ?: 0L
-        if (c + n > max) return false
-        totals[k] = dk to c + n; return true
+        val c = totalHoy(k); if (c + n > max) return false
+        totals[k] = day(now()) to c + n; return true
     }
     @Volatile var served = 0; private set                       // frames subidos (registro y pruebas)
 
     private fun day(t: Long) = t / 86_400_000L
+    /** El día del teléfono: el de los topes por enlace, como en la app (gw_presta.js) y en lo guardado por persona. */
+    private fun diaLocal(t: Long) = Math.floorDiv(t + java.util.TimeZone.getDefault().getOffset(t), 86_400_000L)
     // EN ORDEN y sin perder por la cola llena (como _tx de la app): un EOSE no se adelanta a los trozos que bajan
     private val txq = HashMap<String, ArrayDeque<String>>()
     private val txBusy = HashSet<String>()
@@ -142,6 +164,11 @@ class GwServe(
     @Volatile var contacto: (String, String) -> Boolean = { _, _ -> true }
     /** SEG-S: (enlace, quién dice ser) → ¿le falta demostrar que es ese contacto? (y se le pide). Lo pone OutboxBle. */
     @Volatile var espera: (String, String) -> Boolean = { _, _ -> false }
+    /** F-150: quién demostró ser el del otro lado de ese enlace (null = nadie aún). Lo que diga el paquete no basta. Lo pone OutboxBle. */
+    @Volatile var dueno: (String) -> String? = { null }
+    private fun esEl(mac: String, from: String): Boolean = synchronized(paso) { mac !in paso } && dueno(mac) == from
+    /** 3323: ¿me ayudó quien está al otro lado de ese enlace? */
+    private fun ayudo(mac: String, from: String): Boolean = helped(from) && esEl(mac, from)
     private val porSaber = LinkedHashMap<String, ArrayList<Pair<String, Long>>>() // enlace → lo que preguntó mientras no lo demuestra
     private fun guardaPregunta(mac: String, json: String, t: Long) {
         if (mac !in porSaber) insiste(mac)
@@ -208,6 +235,7 @@ class GwServe(
     }
     private fun canShare(): String = when {
         urls().isEmpty() -> "sin internet"
+        roaming() -> "roaming"
         !relayOk() -> "batería baja"
         else -> "ok"
     }
@@ -230,10 +258,12 @@ class GwServe(
         if (o.optString("op") == "c") porSaber[mac]?.removeAll { (j, _) -> JSONObject(j).let { it.optString("op") == "o" && it.optString("s") == o.optString("s") } } // la cerró antes de abrirse
         if (o.optString("op") in setOf("q", "o")) dePaso(mac, from, o.optInt("pa", 0) == 1) // F-124
         when (o.optString("op")) {
-            "q" -> { ask(mac, from); return true }
+            "q" -> { ask(mac, from, o.optInt("n", 0) == 1); return true }
             "o" -> { open(mac, from, o); return true }
             "f" -> { val s = sess[clave(mac, from, o.optString("s"))] ?: return false; up(s, mac, o.optString("d"), t); return true }
             "c" -> { val k = clave(mac, from, o.optString("s")); val s = sess[k] ?: return false; if (s.mac == mac) close(k, "el otro la cerró", true); return true }
+            "r" -> { if (o.optInt("pa", 0) != 1 && synchronized(paso) { mac !in paso }) vecinos?.oye(from, mac, o.optString("d")); return true }
+            "cp" -> { if (o.optInt("pa", 0) != 1 && esEl(mac, from)) cuenta?.comprueba(from, o.optString("d")) { yaComprobado(mac, from) }; return true }
             "w" -> { wakeTok(mac, from, o.optString("t"), t); return true }
         }
         return false
@@ -249,15 +279,30 @@ class GwServe(
         return try { url in known() } catch (e: Throwable) { false }
     }
 
-    private fun ask(mac: String, from: String) {
-        val ok = canShare() == "ok"
+    private fun ask(mac: String, from: String, conAlgo: Boolean) {
+        val share = canShare(); val ok = share == "ok"; val t = now(); val corte = blip(share, t)
+        // F-150: me pide con algo que mandar y no tengo internet (pasado el margen de un cambio de red y con la escucha ya asentada)
+        if (conAlgo && share == "sin internet" && !corte) { val d = escucha(); if (d > 0 && t - d >= ESCUCHA_MS) cuenta?.falla() }
         val mine = if (ok) urls() else emptyList<String>()
         if (ok) synchronized(offered) { if (offered.size > 50) offered.clear(); offered[mac] = Pair(ArrayList(mine), now()) }
         val o = JSONObject().put("op", "a").put("u", JSONArray(mine)).put("wd", 0).put("w", if (ok && wifi()) 1 else 0)
-            .put("f", if (ok && helped(from)) 1 else 0) // 3323: f:0 = solo textos
+            .put("f", if (ok) diceSi(mac, from) else 0) // f:0 = solo textos (F-178: a todos, mientras quepa)
+        if (ok) o.put("h", t / 60_000L) // F-150: mi hora, en minutos: quien no tiene internet no puede comprobar la suya
         link.log("Puente a internet sin la app: $from pregunta; " + (if (ok) "le ofrezco ${urls().size} relé(s)" else "no puedo (${canShare()})"))
         tx(mac, o)
+        diceRed(mac, from, ok, t)
     }
+    private val dichoA = LinkedHashMap<String, Long>()
+    private fun diceRed(mac: String, from: String, abre: Boolean, t: Long) {
+        val v = vecinos ?: return
+        if (synchronized(paso) { mac in paso } || (!abre && aunNoSeSabe(t))) return
+        dichoA[from]?.let { if (t - it < VECINO_MS) return }
+        val d = v.dice(from, abre) ?: return
+        dichoA.remove(from); dichoA[from] = t; while (dichoA.size > 50) dichoA.remove(dichoA.keys.first())
+        tx(mac, JSONObject().put("op", "r").put("d", d))
+    }
+    /** ¿Aún no se puede decir que no abre ningún relé? (batería baja, un corte breve o la escucha recién arrancada) */
+    private fun aunNoSeSabe(t: Long): Boolean { val d = escucha(); return canShare() != "sin internet" || blip("sin internet", t) || d <= 0 || t - d < ESCUCHA_MS }
 
     private fun open(mac: String, from: String, p: JSONObject) {
         val sid = p.optString("s"); val url = p.optString("u")
@@ -289,7 +334,9 @@ class GwServe(
                 if (s.closed || sess[key] !== s) { try { sock.close() } catch (e: Throwable) { }; return@synchronized }
                 s.sock = sock; s.open = true; s.rxAt = now()
                 link.log("Puente a internet sin la app: presto internet a $from (relé ${NetBg.host(url)})")
-                tx(mac, JSONObject().put("op", "k").put("s", sid).put("ok", 1).put("f", if (helped(from)) 1 else 0)) // 3323
+                tx(mac, JSONObject().put("op", "k").put("s", sid).put("ok", 1).put("f", if (archivosPara(mac, from).also { s.cabe = it }) 1 else 0))
+                // F-178: al abrirle y no con su primer archivo, como la app: con la bolsa agotada se le dice f:0, no manda ninguno y nunca se le pediría
+                cuenta?.let { c -> if (esEl(mac, from) && !c.comprobado(from)) pideComprobante(c, s, mac, true) }
             }
         }
     }
@@ -297,8 +344,11 @@ class GwServe(
     private fun down(key: String, s: Sess, d: String) {
         synchronized(this) {
             if (sess[key] !== s || d.length > SRV_DOWN_MAX) return
-            if (d.length > TEXT_MAX && !helped(s.from)) return // 3323: lo grande que baja, solo a quien me ayudó
-            if (d.length > SRV_BYTES_MIN && !spend(s.from, s.mac, d.length.toLong())) return
+            baja(s, d)
+            val n = d.length.toLong()
+            if (n > SRV_BYTES_MIN && !hayTope(s.from, s.mac, n)) return
+            if (n > TEXT_MAX && !cabeArchivo(s, s.mac, n)) return // lo que baja también gasta (F-178)
+            if (n > SRV_BYTES_MIN) spend(s.from, s.mac, n)
             s.rxAt = now()
             // 06-12 (hallazgo 3): fila llena = contrapresión: la sesión se cierra con «reabre ya» y el que pide vuelve a suscribirse (el relé
             // le manda otra vez lo guardado). Antes el frame se tiraba en silencio y el mensaje no llegaba hasta otra suscripción.
@@ -313,31 +363,89 @@ class GwServe(
         if (kind.isEmpty()) return
         val id = { try { JSONArray(d).optJSONObject(1)?.optString("id") ?: "" } catch (e: Exception) { "" } }
         val refuse = { why: String -> tx(s.mac, JSONObject().put("op", "e").put("s", s.sid).put("d", JSONArray().put("OK").put(id()).put(false).put(why).toString())); Unit }
-        if (!helped(s.from) && (kind == "BLOB" || (kind == "EVENT" && d.length > TEXT_MAX))) return refuse("restricted: solo textos (reciprocidad del puente)")
-        if ((kind == "BLOB" || (kind == "EVENT" && d.length > SRV_BYTES_MIN)) && !spend(s.from, mac, d.length.toLong())) return refuse("rate-limited: tope de archivos del puente")
+        // Primero se mira todo y luego se gasta: lo que se niega no gasta nada (igual en la app: gw_link.js, _srvUp)
+        val n = d.length.toLong(); val archivo = kind == "BLOB" || (kind == "EVENT" && n > TEXT_MAX); val pesa = kind == "BLOB" || (kind == "EVENT" && n > SRV_BYTES_MIN)
+        val lleno = { refuse("rate-limited: tope de archivos del puente"); avisa(s) } // F-182: y que ya no me caben, para que no insista
+        if (pesa && !hayTope(s.from, mac, n)) return lleno()
+        val dk = day(t); val evs = { k: String -> daily[k]?.takeIf { it.first == dk }?.second ?: 0 }
         if (kind == "EVENT") {
             s.evMin.removeAll { t - it >= 60_000L }
-            val dk = day(t)
-            val a = daily[s.from]?.takeIf { it.first == dk }?.second ?: 0
-            val b = daily["l|$mac"]?.takeIf { it.first == dk }?.second ?: 0
-            if (s.evMin.size >= SRV_EV_PER_MIN || a >= SRV_EV_PER_DAY || b >= SRV_EV_PER_DAY || !totalLeft("ev", 1, 4L * SRV_EV_PER_DAY)) return refuse("rate-limited: tope del puente")
-            s.evMin.add(t); daily[s.from] = dk to a + 1; daily["l|$mac"] = dk to b + 1
-            if (daily.size > 400) daily.remove(daily.keys.first())
+            if (s.evMin.size >= SRV_EV_PER_MIN || evs(s.from) >= SRV_EV_PER_DAY || evs("l|$mac") >= SRV_EV_PER_DAY || totalHoy("ev") >= 4L * SRV_EV_PER_DAY) return refuse("rate-limited: tope del puente")
+        }
+        if (archivo) { if (!cabeArchivo(s, mac, n)) return lleno() }
+        else if (kind == "EVENT" && !cabe(s, mac, d.length, diaLocal(t))) return refuse("rate-limited: tope de textos del puente")
+        if (pesa) spend(s.from, mac, n)
+        if (archivo) id().let { if (it.isNotEmpty() && it !in pagados) { s.trozos[it] = d.length; if (s.trozos.size > 60) s.trozos.remove(s.trozos.keys.first()) } }
+        if (kind == "EVENT") {
+            if (!archivo) id().let { if (it.isNotEmpty()) { s.subidos.add(it); if (s.subidos.size > 60) s.subidos.remove(s.subidos.first()) } }
+            totalLeft("ev", 1, 4L * SRV_EV_PER_DAY); s.evMin.add(t); daily[s.from] = dk to evs(s.from) + 1; daily["l|$mac"] = dk to evs("l|$mac") + 1
+            while (daily.size > 400) daily.remove(daily.keys.first())
         }
         val sock = s.sock ?: return
         if (try { sock.send(d) } catch (e: Throwable) { false }) served++
     }
 
-    private fun spend(from: String, mac: String, n: Long): Boolean {
-        val t = now(); val dk = day(t); val w = wifi()
-        val bs = listOf(from, "link|$mac").map { k -> bytes.getOrPut(k) { Budget(t, 0, dk, 0) }.also { b -> if (t - b.h0 >= 3_600_000L) { b.h0 = t; b.h = 0 }; if (b.day != dk) { b.day = dk; b.d = 0 } } }
-        val ph = if (w) SRV_WIFI_PER_HOUR else SRV_BLOB_PER_HOUR; val pd = if (w) SRV_WIFI_PER_DAY else SRV_BLOB_PER_DAY
-        if (bs.any { it.h + n > ph || it.d + n > pd }) return false
-        if (!totalLeft("blob", n, 4L * pd)) return false
-        bs.forEach { it.h += n; it.d += n }
-        if (bytes.size > 400) bytes.remove(bytes.keys.first())
+    // F-150: a quien no me ha ayudado, 50 KB de textos al día, por persona (guardado) y por enlace (decir otro nombre no da otros 50). El que
+    // cruza el tope sale. Gemelo en la app: gw_presta.js
+    private val subeEnlace = HashMap<String, Pair<Long, Int>>()
+    private fun cabe(s: Sess, mac: String, n: Int, dk: Long): Boolean {
+        val c = cuenta ?: return true
+        if (ayudo(mac, s.from)) return true
+        val suyo = esEl(mac, s.from) // con el nombre de otro, o de paso: ni se le cree ni se le pide nada
+        if (suyo && c.comprobado(s.from)) return true
+        val e = subeEnlace[mac]?.takeIf { it.first == dk }?.second ?: 0
+        if (e >= GwRecip.BYTES_DIA || c.sube(s.from, 0) >= GwRecip.BYTES_DIA) { if (suyo) pideComprobante(c, s, mac); return false }
+        c.sube(s.from, n)
+        subeEnlace[mac] = dk to e + n; if (subeEnlace.size > 300) subeEnlace.remove(subeEnlace.keys.first())
+        if (suyo) pideComprobante(c, s, mac)
         return true
     }
+    // F-178 (dueño 25-12): los archivos se prestan a todos. A quien dio el comprobante de app oficial lo limita su propia cuenta, y aquí los topes de
+    // siempre; los demás (desconocidos, o un teléfono que no lo puede dar) salen de una bolsa común al día (10 MB), entera para uno si nadie más la usa. Con mis
+    // datos móviles, además, un máximo al mes entre todos. Gemelo en la app: gw_presta.js
+    private val pagados = LinkedHashSet<String>() // trozos ya contados como prestados: el mismo por dos sesiones es uno
+    private fun comprobado(mac: String, from: String): Boolean = esEl(mac, from) && cuenta?.comprobado(from) == true
+    /** ¿Me queda sitio este mes en mis datos móviles? En Wi-Fi no se gastan. */
+    private fun misDatos(c: Cuenta, n: Long): Boolean = wifi() || c.datosQuedan() >= n
+    /** ¿Le digo que le paso archivos? Si cabe al menos un trozo más: en los topes por hora y día (F-182), en mis datos del mes y, sin comprobante, en la bolsa. */
+    private fun archivosPara(mac: String, from: String): Boolean { if (!hayTope(from, mac, SRV_UP_MAX.toLong())) return false; val c = cuenta ?: return true; return misDatos(c, SRV_UP_MAX.toLong()) && (comprobado(mac, from) || c.bolsaHoy() + SRV_UP_MAX <= GwCuenta.BOLSA_DIA) }
+    private fun cabeArchivo(s: Sess, mac: String, n: Long): Boolean {
+        val c = cuenta ?: return true
+        if (!comprobado(mac, s.from)) {
+            if (esEl(mac, s.from)) pideComprobante(c, s, mac, true)
+            if (!misDatos(c, n) || !c.bolsa(n)) return false
+        }
+        return wifi() || c.datos(n)
+    }
+    /** Dio el comprobante: que sepa que ya le paso archivos, sin esperar a que vuelva a preguntar. */
+    @Synchronized private fun yaComprobado(mac: String, from: String) {
+        if (canShare() == "ok" && esEl(mac, from)) ofrece(mac, from)
+    }
+    /** F-182: con la sesión abierta, si cambió lo que le cabe, se le dice con otra oferta. Igual en la app: gw_presta.js, avisa. */
+    private fun avisa(s: Sess) { if (!s.open || canShare() != "ok") return; val c = archivosPara(s.mac, s.from); if (c != s.cabe) ofrece(s.mac, s.from) }
+    /** Lo que se le dice en una oferta queda apuntado en su sesión: ni se repite ni se calla si cambia. */
+    @Synchronized private fun diceSi(mac: String, from: String): Int { val c = archivosPara(mac, from); sess.values.forEach { if (it.mac == mac && it.from == from) it.cabe = c }; return if (c) 1 else 0 }
+    private fun ofrece(mac: String, from: String) {
+        tx(mac, JSONObject().put("op", "a").put("u", JSONArray(urls())).put("wd", 0).put("w", if (wifi()) 1 else 0).put("f", diceSi(mac, from)).put("h", now() / 60_000L))
+    }
+    private fun pideComprobante(c: Cuenta, s: Sess, mac: String, archivo: Boolean = false) { c.pide(s.from, archivo)?.let { tx(mac, JSONObject().put("op", "ct").put("d", it)) } }
+    // El préstamo cuenta cuando el relé ACEPTA lo que subí por él, no por abrir la sesión
+    private fun baja(s: Sess, d: String) {
+        if ((s.subidos.isEmpty() && s.trozos.isEmpty()) || !d.startsWith("[\"OK\"")) return
+        val a = try { JSONArray(d) } catch (e: Exception) { return }
+        s.trozos.remove(a.optString(1))?.let { n -> if (a.optBoolean(2, false) && pagados.add(a.optString(1))) { if (pagados.size > 2000) pagados.remove(pagados.first()); cuenta?.presta(n.toLong()); cuenta?.presto(s.from) }; return }
+        if (!s.subidos.remove(a.optString(1)) || !a.optBoolean(2, false)) return
+        val dk = day(now())
+        if (s.prestoDia != dk) { s.prestoDia = dk; cuenta?.presto(s.from) }
+    }
+
+    private fun quien(from: String, mac: String) = listOf(from, GwTopes.enlace(if (synchronized(paso) { mac in paso }) null else dueno(mac), mac))
+    /** ¿Caben n bytes en los topes por hora y por día de esa persona y ese enlace, y en el total del día? Sin gastarlos. */
+    private fun hayTope(from: String, mac: String, n: Long): Boolean {
+        val w = wifi(); val ph = if (w) SRV_WIFI_PER_HOUR else SRV_BLOB_PER_HOUR; val pd = if (w) SRV_WIFI_PER_DAY else SRV_BLOB_PER_DAY
+        return topes.cabe(quien(from, mac), n, ph, pd, now())
+    }
+    private fun spend(from: String, mac: String, n: Long) { topes.gasta(quien(from, mac), n, now()) }
 
     private fun wakeTok(mac: String, from: String, tok: String, t: Long) {
         if (tok.length < 20 || tok.length > 4096 || canShare() != "ok") return
@@ -402,6 +510,7 @@ class GwServe(
         sess.entries.toList().forEach { (k, s) ->
             if (share != "ok" && !blipping) close(k, share, false)
             else if (t - s.rxAt > SRV_IDLE_MS) close(k, "sin actividad", false)
+            else if (share == "ok") avisa(s)
         }
     }
 

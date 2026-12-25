@@ -54,13 +54,18 @@ private fun NexoBlePlugin.almacenDesde(): Long {
     val now = System.currentTimeMillis(); p.edit().putLong("desde2", now).apply(); return now
 }
 internal fun NexoBlePlugin.almacenTotales(): String = synchronized(NombresWeb) { "desde=" + almacenDesde() + " " + NombresWeb.totales(almacenPrefs().getString("n2", null)) }
-private fun NexoBlePlugin.almacenSombra(op: String, filename: String) {
-    try {
+// Devuelve el tipo (null = pasa) para NombresWeb.negado; si no se pudo comprobar, «sin_comprobar»: con la etapa encendida tampoco pasa.
+private fun NexoBlePlugin.almacenSombra(op: String, filename: String): String? {
+    return try {
         val f = File(context.filesDir, filename)
         val tipo = NombresWeb.motivo(filename)
             ?: if (NombresWeb.esEnlace(f)) "enlace" else if (!NombresWeb.enDirectorio(f, context.filesDir)) "fuera_dir" else null
         if (tipo != null) { almacenSuma(tipo); remLog("WARN", "ALMACEN", "negado=$tipo op=$op clase=${NombresWeb.clase(filename)}") }
-    } catch (e: Throwable) { /* la sombra nunca estorba */ }
+        tipo
+    } catch (e: Throwable) { // apagada, la sombra nunca estorba; pero se cuenta: con un 0 falso se encendería y ese teléfono no guardaría nada
+        try { almacenSuma("sin_comprobar"); remLog("WARN", "ALMACEN", "negado=sin_comprobar op=$op error=${e.javaClass.simpleName}") } catch (_: Throwable) { }
+        "sin_comprobar"
+    }
 }
 
 internal fun NexoBlePlugin.saveToFileImpl(call: PluginCall) {
@@ -68,7 +73,7 @@ internal fun NexoBlePlugin.saveToFileImpl(call: PluginCall) {
         call.reject("filename requerido")
         return
     }
-    almacenSombra("guardar", filename)
+    NombresWeb.negado(almacenSombra("guardar", filename))?.let { call.reject(it); return }
     if (moveFrozen) { call.resolve(JSObject().put("success", true).put("frozen", true)); return } // pasando la cuenta
     val content = call.getString("content") ?: run {
         call.reject("content requerido")
@@ -86,7 +91,7 @@ internal fun NexoBlePlugin.loadFromFileImpl(call: PluginCall) {
         call.reject("filename requerido")
         return
     }
-    almacenSombra("leer", filename)
+    NombresWeb.negado(almacenSombra("leer", filename))?.let { call.reject(it); return }
     val path = File(context.filesDir, filename).absolutePath
     ioRun(filename, "leyendo", call) {
         val content = atRest().read(filename)
@@ -100,7 +105,7 @@ internal fun NexoBlePlugin.deleteFileImpl(call: PluginCall) {
         call.reject("filename requerido")
         return
     }
-    almacenSombra("borrar", filename)
+    NombresWeb.negado(almacenSombra("borrar", filename))?.let { call.reject(it); return }
     if (moveFrozen) { call.resolve(JSObject().put("deleted", false).put("frozen", true)); return }
     ioRun(filename, "borrando", call) {
         call.resolve(JSObject().put("deleted", atRest().delete(filename)))

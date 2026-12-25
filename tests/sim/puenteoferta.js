@@ -13,14 +13,14 @@ const { importSrc } = require('./srcmod');
 (async () => {
   const r = { prueba: 'puenteoferta' };
   global.window = global.window || {};
-  const { GwLink } = await importSrc('net/gw_link.js');
+  const { GwLink } = await importSrc('net/gw_link.js'), { GwPresta } = await importSrc('net/gw_presta.js');
   const A = 'wss://a.example', B = 'wss://b.example', C = 'wss://c.example', X = 'wss://x.example';
   const mk = (abiertos, lista) => {
     const relays = new Map(); abiertos.forEach((u) => relays.set(u, { open: true }));
     const tx = [], socks = [];
     const g = Object.create(GwLink.prototype);
     Object.assign(g, { net: { relays, relayUrls: () => lista, wifi: true, _newSocket: (u) => { const ws = { url: u, close() {} }; socks.push(ws); return ws; } },
-      askedBy: new Map(), sess: new Map(), stats: { rejected: 0, sessions: 0, up: 0 }, _canShare: () => 'ok', _wdCan: () => false, _sameLink: () => false,
+      askedBy: new Map(), blobBytes: new Map(), totals: new Map(), sess: new Map(), stats: { rejected: 0, sessions: 0, up: 0 }, _canShare: () => 'ok', _wdCan: () => false, _sameLink: () => false, pre: new GwPresta(),
       _tx: (dev, o) => tx.push(o) });
     return { g, tx, socks, relays };
   };

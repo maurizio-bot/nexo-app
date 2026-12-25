@@ -1,6 +1,6 @@
 // SEG-M2 (25-12; el porqué, en el repo privado): quien olvidó la respuesta de su pregunta personal recupera su cuenta en SU MISMO teléfono, con todos sus
 // contactos delante. La app entera, por donde pasa la persona, sin tocar nada por dentro. A tiene 3 contactos (B, C y D: hacen falta los 3).
-//  O1 la pregunta está puesta y protege, y una respuesta equivocada no abre; O2 «Recuperar mi cuenta» en Ajustes busca a los contactos en el mismo teléfono;
+//  O1 la pregunta está puesta y protege, y una respuesta equivocada no abre; O2 «No la recuerdo» dice que hacen falta los 3 y «Recuperar mi cuenta» los busca desde el mismo teléfono;
 //  O3 los tres confirman por Bluetooth, escribiendo el código, y la cuenta vuelve sin contestar la pregunta; O4 tras cerrar y abrir: mismo NEXO ID y los tres
 //  contactos con su nombre; O5 los mensajes de antes, de los dos lados, y las notas para ti; O6 la pregunta olvidada ya no está; O7 se puede poner otra y protege;
 //  O8 se escriben después de recuperar, en los dos sentidos. Por internet no se confirma nada: esas tarjetas se quedan sin tocar.
@@ -108,7 +108,10 @@ const tiene = async (p, con, t) => ((await p.win.vaultLoadMessages(con)) || []).
   w.addEventListener('nexo:fenix:recovery', (e) => { ev.push(e.detail); if (e.detail.state === 'code' && !e.detail.gnet) cods[e.detail.g] = e.detail.sas; });
   let vuelta = false; w.addEventListener('nexo:fenix:restored', () => { vuelta = true; });
   w.dispatchEvent(new w.CustomEvent('nexo:ui:settings')); await sleep(600);
-  const rec = d.getElementById('nexo-fenix-recover'); r.O2_boton_en_el_mismo = !!rec && rec.style.display !== 'none'; click(w, rec);
+  // «No la recuerdo», al ir a quitarla, dice cuántos hacen falta y lleva a recuperarla aquí mismo
+  const PU = '#nexo-fenix-preg-puerta'; click(w, d.getElementById('nexo-fenix-preg-quita')); await waitFor(() => d.querySelector(PU + ' .preg-no'), 8000); click(w, d.querySelector(PU + ' .preg-no'));
+  const dice = (d.querySelector(PU) || {}).textContent || ''; r.O2_dice_cuantos = /en este mismo teléfono con 3 contactos en persona/.test(dice) && !/puede confirmarte/.test(dice); click(w, d.querySelector(PU + ' .preg-rec')); await sleep(300);
+  r.O2_empieza = !!fa.recovery && /Cancelar/.test((d.getElementById('nexo-fenix-recover') || {}).textContent || '') && !d.querySelector(PU);
   const dijo = new Set();
   const confirma = (x) => { // solo la tarjeta de cerca; la de internet no se toca
     for (const c of P[x].win.document.querySelectorAll('#nexo-fenix-ask .fenix-req')) {

@@ -24,7 +24,7 @@ import { e2eSealControl, e2eOpenControl } from '../vault/e2e_proto.js';
 import { ctlIs } from '../vault/e2e_ctl.js';
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js';
 import { _nid, _isNx, _rand, _hex, _unhex } from './fenix_util.js';
-import { fmW } from './fenix_firma.js';
+import { fmW, fmHay } from './fenix_firma.js';
 
 export var PG_Q_MAX = 120, PG_VIVE_MS = 24 * 3600000; // lo que espera el guardián a la respuesta, con el código ya escrito
 var PG_NO_MS = 24 * 3600000, PG_ALTA_MS = 3600000, PG_ALTA_CADA = 60000, PG_RESP_MS = 45000, PG_SOLA_G = 2, PG_SOLA = 24, PG_OTRA_MS = 15000, PG_RETEN_MS = 24 * 3600000, PG_PASE_MS = 5 * 60000;
@@ -103,7 +103,7 @@ export var fenixPreguntaMixin = {
   async quitarPregunta() {
     var s = this.state; if (!s || !s.pg) return '';
     if (!this._pasePuesto()) return 'puerta'; this._pase = null; var antes = Object.assign({}, s);
-    delete s.pgl; delete s.pg; delete s.pgx; if (!s.fm) { delete s.pgHer; delete s.pgHerT; } delete s.pgPrisa; // (con firma, la espera a saber si uno nuevo la entiende sigue)
+    delete s.pgl; delete s.pg; delete s.pgx; if (!fmHay(s)) { delete s.pgHer; delete s.pgHerT; } delete s.pgPrisa; // (con firma, la espera a saber si uno nuevo la entiende sigue)
     if ((await this._saveState()) === false) { ['pgl', 'pg', 'pgx', 'pgHer', 'pgHerT', 'pgPrisa'].forEach(function(k) { if (antes[k] !== undefined) s[k] = antes[k]; }); return 'fallo'; }
     setTimeout(this.tick.bind(this), 500);
     return '';
@@ -113,7 +113,7 @@ export var fenixPreguntaMixin = {
   async puertaEstado() {
     try { await this.init(); } catch (e) {}
     if (this.roto.state) return { pide: true, roto: true };
-    var s = this.state; return s && (s.pg || s.fm) ? { pide: true, q: s.pg ? s.pg.q : '', firma: !!s.fm } : { pide: false };
+    var s = this.state; return s && (s.pg || fmHay(s)) ? { pide: true, q: s.pg ? s.pg.q : '', firma: fmHay(s) } : { pide: false };
   },
   // La respuesta de ahora → { ok } (deja hacer UNA cosa, unos minutos) | { err: 'mal' | 'espera' | 'bloq' | 'no', until }. Se cuenta y se guarda ANTES de comprobar
   puertaPregunta(texto) { // de uno en uno: dos a la vez no se saltan la cuenta
@@ -133,16 +133,16 @@ export var fenixPreguntaMixin = {
   },
   // Cambiar o quitar una de las dos: con la pregunta contestada (sin pregunta, con la firma). todo (pasar la cuenta): las que haya puestas
   _pasePuesto(todo) {
-    var p = this._pase, s = this.state, t = p ? Date.now() - p.at : -1; if (!s) return false; if (!s.pg && !s.fm) return true;
-    return t >= 0 && t < PG_PASE_MS && (!s.pg || p.pg === s.pg.id) && (!s.fm || (!todo && !!s.pg) || p.fm === s.fm.id);
+    var p = this._pase, s = this.state, t = p ? Date.now() - p.at : -1; if (!s) return false; if (!s.pg && !fmHay(s)) return true;
+    return t >= 0 && t < PG_PASE_MS && (!s.pg || p.pg === s.pg.id) && (!fmHay(s) || (!todo && !!s.pg) || p.fm === s.fm.id);
   },
   // ¿Se puede pasar la cuenta? Gasta el permiso
   async puertaPasar() { var e = await this.puertaEstado(); if (!e.pide) return true; if (e.roto || !this._pasePuesto(true)) return false; this._pase = null; return true; },
   // El PIN de Fénix deja recuperar la cuenta con UN contacto en persona, y abre la copia de Google: cambiar de una protección a otra pide la puerta
-  async puertaPin() { var s = this.state; if (this.roto && this.roto.state) return false; if (!s || (!s.pg && !s.fm)) return true; if (!this._pasePuesto()) return false; this._pase = null; return true; },
+  async puertaPin() { var s = this.state; if (this.roto && this.roto.state) return false; if (!s || (!s.pg && !fmHay(s))) return true; if (!this._pasePuesto()) return false; this._pase = null; return true; },
   // Contactos que pueden ser guardianes. Con pregunta o firma, uno NUEVO cuya app no la entiende (o no se sabe) no entra mientras haya dos que sí: la quitaría para todos
   _pgElige(list) {
-    var self = this, s = this.state; if (!s || (!s.pg && !s.fm) || s.pin) return list;
+    var self = this, s = this.state; if (!s || (!s.pg && !fmHay(s)) || s.pin) return list;
     var l = list.filter(function(c) { var g = _nid(c.nexoId || c.deviceUUID), n = s.nodes && s.nodes[g]; return (n && !n.lost) || self._pgDice(g) === 1; });
     return l.length >= 2 ? l : list;
   },
@@ -215,7 +215,7 @@ export var fenixPreguntaMixin = {
   // los demás ya tienen, con la pregunta, sigue valiendo
   _pgRetiene(s, now) {
     var self = this, sabe = s.pgn || {}, no = this._pgVivos(s).filter(function(g) { return !sabe[g]; });
-    return !!(s.pg || s.fm) && !s.pin && no.length > 0 && now - (s.pgHerT || now) < PG_RETEN_MS && no.every(function(g) { return self._pgDice(g) === undefined; });
+    return !!(s.pg || fmHay(s)) && !s.pin && no.length > 0 && now - (s.pgHerT || now) < PG_RETEN_MS && no.every(function(g) { return self._pgDice(g) === undefined; });
   },
   // Pedazos nuevos (_resplit, con los guardianes ya elegidos): una pimienta por guardián y copia de la pregunta y las altas con que van
   _pgReparto(s) {

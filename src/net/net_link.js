@@ -216,7 +216,7 @@ export class NetLink {
     if (me && (typeof document === 'undefined' || document.visibilityState !== 'hidden') && this._wantReq !== false) {
       [0, -1].forEach(function(o) { var sk = _reqScalar(me, _day(o)), pb = _reqTagPub(me, _day(o)); reqTags.set(pb, sk); keys.push(sk); tagSk.set(pb, sk); });
     }
-    this.inTags = inTags; this._ayerPon(ayer); this.reqTags = reqTags; this.tagKeys = keys; if (reqTags.size) this._reqMias = new Set(reqTags.keys()); // F-85: con la app oculta no se escuchan, pero siguen siendo de todos los relés
+    this._viejasPon(reqTags.size ? me : '', tagSk); this.inTags = inTags; this._ayerPon(ayer); this.reqTags = reqTags; this.tagKeys = keys; if (reqTags.size) this._reqMias = new Set(Array.from(reqTags.keys()).concat(Array.from(this.reqViejas.keys()))); // F-85: con la app oculta no se escuchan, pero siguen siendo de todos los relés
     var pa = this._presAuthors(cs.filter(function(c) { return !c.miembro; })); // 06-12: los avisos de presencia de mis contactos (por firmante)
     var gt = { map: new Map(), keys: [] }; try { gt = this._grpTagsCalc(); } catch (e) {} // 06-12: las etiquetas de mis grupos (un sobre por mensaje)
     if (gt.keys.length) this.tagKeys = keys.concat(gt.keys);
@@ -235,7 +235,7 @@ export class NetLink {
     if (!self.me()) return;
     try { self.gw.tick(); } catch (e) { console.warn('[GW] ' + (e && e.message)); }
     // 3193: ni Wi-Fi ni cable = datos móviles (escuchar en 2 relés y subir 2 copias); sin la consulta (sin la parte nativa) no se sabe: como siempre
-    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st) self._onNetDatos(st.datos, st.wifi ? 'wifi' : '', st.sigue === true, st.solapa === true); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
+    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st) self.gw.ponRoaming(st.roaming === true); if (st) self._onNetDatos(st.datos, st.wifi ? 'wifi' : '', st.sigue === true, st.solapa === true); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
     var changed = await self._refreshTags();
     if (changed) self._bgConfig(); if (self.online()) avisaPendientes(self.ble); self._salidaTick(); self._medLatido(); self._teTick(); // F-BTSINRED-b, F-85
     if (!self.inTags.size && !self.reqTags.size) { self._closeAll(); return; }
@@ -366,7 +366,7 @@ export class NetLink {
     if (!this.mailboxOk(nexoId)) return false;
     if (!this.gwOnly()) return true;
     var max = this.gw && typeof this.gw.fileMaxB64 === 'function' ? this.gw.fileMaxB64() : GW_FILE_MAX_B64;
-    return typeof b64len === 'number' && b64len > 0 && b64len <= max;
+    return typeof b64len === 'number' && b64len > 0 && b64len <= max && this.gw.mb.cabe(b64len);
   }
   // Parte 4 del puente: una foto/archivo con este contacto por internet va al BUZÓN DE ARCHIVOS aunque esté en línea (yo sin
   // internet propio, o él está por un puente): sus trozos el puente los acota por bytes y los lleva en un paquete por Wi-Fi
@@ -679,7 +679,7 @@ export class NetLink {
     // pida quien lo pida (acuse corto, vuelta de pendientes, red de seguridad…), salvo por una causa (net_cal.js). No por Tor directo.
     var calId = (!hello0 && typeof content === 'string' && !(this._preferTor(opts) || this._torPreferred(nx)) && this._ttlFor(content) === TTL_MSG) ? this._calId(content) : '';
     if (calId) {
-      var per = this.calPermiso(nx, calId, Date.now());
+      var per = this.calPermiso(nx, calId, Date.now(), content, !!(opts && opts.calCausa));
       if (!per.ok) {
         this._calFreno(nx, calId, per);
         // CAMBIOS (3) a2cf74b: frenado por «en vuelo», quien pidió recibe el resultado de ESE sobre (si falla, su catch reintenta)
@@ -693,10 +693,10 @@ export class NetLink {
       if (gEv) { var nowG = Date.now(); this.calSale(nx, calId, content.length, nowG); this.calGuardado(nx, calId, nowG, gEv, content); return true; }
     }
     var prio = this._prioPaquete(nx, content, opts, calId); // 06-12 (condición 5): la prioridad en el cupo de cada relé
-    var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now()); }, calOut = function(pubP, evId) {
+    var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now(), content); }, calOut = function(pubP, evId) {
       if (!calId) return;
       selfC._calVueloPon(nx, calId, pubP);
-      pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now()); });
+      pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now(), content); });
     };
     var repOk = !hello0 && typeof content === 'string' && content.length > 0 && this._ttlFor(content) !== TTL_RT && !(this._preferTor(opts) || this._torPreferred(nx));
     var rep = repOk ? this._repub.buscar(nx, content, rdia, Date.now()) : null;
@@ -760,7 +760,7 @@ export class NetLink {
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', tag.pub], ['expiration', String(Math.floor(Date.now() / 1000) + ttl)]], b64);
     // 3151: lo pesado (parte de llamada, trozo de un archivo en vivo) solo al relé propio si los dos leemos de él (net_own.js)
     if (repOk) this._repub.guardar(nx, content, rdia, ev, ttl, Date.now());
-    if (!viaJoin) calPre();
+    if (!viaJoin) calPre(); this.gw.rec.marca(ev, [content]); // F-150
     this._marcar(ev, hello0 ? 'saludo' : (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : this._claseDe(content)), prio);
     // fase 1: lo demás, a los relés que él lee. El saludo iba a TODOS (aún no sé dónde lee); 02-12 (damus «noting too much»): si ya sé dónde
     // lee (su anuncio vigente), el saludo va solo ahí: es donde lo va a leer, y a 27 contactos × todos los relés se pasaba el tope de damus
@@ -785,7 +785,7 @@ export class NetLink {
   _joinable(nx, content, opts) {
     if ((opts && (opts.hello || opts.tor)) || typeof content !== 'string' || !content.length || content.length > JOIN_ITEM_MAX) return false;
     if (typeof window !== 'undefined' && window.NEXO_NO_JOIN) return false;
-    if (!this.state || !this.state.peerJv || !this.state.peerJv[nx]) return false;
+    if (!this.state || !this.state.peerJv || !this.state.peerJv[nx] || this.gw.rec.solo(content)) return false; // F-150: recortado, un texto mío va solo
     if (this._ttlFor(content) !== TTL_MSG || this._preferTor(opts) || this._torPreferred(nx)) return false;
     if (this._isCallOffer(content) || /"g?cs[0-9a-f]{12}"/.test(content.slice(0, 300)) || /"ce":"cs[0-9a-f]{12}"/.test(content) || /"cs":"gr[0-9a-z]{8}\./.test(content) || content.indexOf('nexo_call') >= 0 || content.indexOf('nexo_gcall') >= 0) return false;
     return true;
@@ -823,11 +823,11 @@ export class NetLink {
     contents.forEach(function(p) { self._repub.guardar(nx, p, rdia, ev, TTL_MSG, now); });
     console.log('[NET] junto ' + contents.length + ' paquetes a ' + nx + ' en un sobre (' + String(ev.id || '').slice(0, 8) + ', ' + b64.length + ' car.)'); // i18n-ok: registro
     contents.forEach(function(p) { var cid0 = self._calId(p); if (cid0) self.calSale(nx, cid0, p.length, now); }); // el calendario: salen
-    this._marcar(ev, 'juntos (' + contents.map(function(p) { return self._claseDe(p); }).join('+').slice(0, 40) + ')');
+    this.gw.rec.marca(ev, contents); this._marcar(ev, 'juntos (' + contents.map(function(p) { return self._claseDe(p); }).join('+').slice(0, 40) + ')');
     var pub = this._publishOwn(ev, null, nx);
     pub.then(function() { contents.forEach(function(p) { self._repub.guardado(nx, p, rdia); }); if (wake) self._wake(nx, false); }, function() {});
     // el calendario: cada mensaje juntado queda guardado con este mismo sobre
-    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; self._calVueloPon(nx, cid, pub); pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now()); }); });
+    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; self._calVueloPon(nx, cid, pub); pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now(), p); }); });
     return pub;
   }
 

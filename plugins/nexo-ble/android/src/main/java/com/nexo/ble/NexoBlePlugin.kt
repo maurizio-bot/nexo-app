@@ -985,12 +985,12 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun caminoCancel(call: PluginCall) = caminoCancelImpl(call)
     @PluginMethod fun haptic(call: PluginCall) = hapticImpl(call)
     @PluginMethod fun hapticCaps(call: PluginCall) = hapticCapsImpl(call)
-    // M2 (paquete multimedia): foto JPEG → AVIF (PluginAvif.kt)
-    @PluginMethod fun encodeAvif(call: PluginCall) = encodeAvifImpl(call)
+    @PluginMethod fun encodeAvif(call: PluginCall) = encodeAvifImpl(call) // M2 (paquete multimedia): foto JPEG → AVIF (PluginAvif.kt)
     // P3·F3: previa 240p y HD 720p de vídeo por hardware (Media3, PluginVideo.kt); la entrada va en trozos a la caché propia
     @PluginMethod fun transcodePut(call: PluginCall) = transcodePutImpl(call)
     @PluginMethod fun transcodeVideo(call: PluginCall) = transcodeVideoImpl(call)
     @PluginMethod fun cancelTranscode(call: PluginCall) = cancelTranscodeImpl(call)
+    @PluginMethod fun gwRecip(call: PluginCall) = gwRecipImpl(call) // F-150 (GwRecipHome.kt)
 }
 
 // 3118: desde las extensiones (PluginXxx.kt) el notifyListeners protected de Capacitor no se ve; Kotlin elige entonces

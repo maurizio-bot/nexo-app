@@ -205,7 +205,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
         override fun log(msg: String) = nlog(ctx, "INFO", msg)
         override fun porEscritura(mac: String) = (if (SinAppLinks.isClient(mac)) links.mtuDe(mac) else mtu[mac] ?: 23) - 3
     }, relayOk = { relayPowerOk(ctx) }).also { ob -> // 3315: el puente nativo, con la misma regla de batería que la app
-        ob.gw = gwServeFor({ me }, object : OutboxBle.Link { // 3321: el puente a internet sin la app
+        ob.gw = gwServeFor(ctx, { me }, object : OutboxBle.Link { // 3321: el puente a internet sin la app
             override fun ready(mac: String) = listo(mac)
             override fun send(mac: String, json: String) = enqueue(mac, json)
             override fun log(msg: String) = nlog(ctx, "INFO", msg)
@@ -353,6 +353,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
                 dialStep() // sin nadie a quien buscar: cierra la racha y quita el despertador
                 links.closeIdle { nx -> val o = NetBgHome.peek()?.outbox; o?.hasFor(nx) == true || (o != null && nx in o.nearNxs() && outBle.enlacesDe(nx).isNotEmpty() && !sobra(nx)) }
             } catch (e: Throwable) { }
+            GwRecipHome.apunta(ctx) // F-150
             handler.postDelayed(this, if (pending) 10_000L else 30_000L)
         }
     }
@@ -441,12 +442,13 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
     // Bluetooth apagado: el servidor muere (se suelta); encendido otra vez: se rehace y el servicio vuelve a anunciar
     private fun watchBluetooth() {
         if (btReceiver != null) return
+        GwRecipHome.arranca(ctx) // F-150
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED || stopped) return
                 when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
-                    BluetoothAdapter.STATE_OFF -> { closeServer(); stopScan(); ScanRunner.btOff(); try { links.closeAll("el Bluetooth se apagó") } catch (e: Throwable) { } }
-                    BluetoothAdapter.STATE_ON -> { ScanRunner.btOn(); NetBgHome.peek()?.outboxKick("Bluetooth encendido"); closeServer(); if (openServer()) nlog(ctx, "INFO", "Bluetooth sin la app: Bluetooth encendido otra vez, recibiendo"); try { onBluetoothOn() } catch (e: Throwable) { } }
+                    BluetoothAdapter.STATE_OFF -> { GwRecipHome.bt(ctx, false); closeServer(); stopScan(); ScanRunner.btOff(); try { links.closeAll("el Bluetooth se apagó") } catch (e: Throwable) { } }
+                    BluetoothAdapter.STATE_ON -> { GwRecipHome.bt(ctx, true); ScanRunner.btOn(); NetBgHome.peek()?.outboxKick("Bluetooth encendido"); closeServer(); if (openServer()) nlog(ctx, "INFO", "Bluetooth sin la app: Bluetooth encendido otra vez, recibiendo"); try { onBluetoothOn() } catch (e: Throwable) { } }
                 }
             }
         }

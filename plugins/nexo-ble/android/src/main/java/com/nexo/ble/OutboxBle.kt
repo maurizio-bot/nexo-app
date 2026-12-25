@@ -183,7 +183,7 @@ class OutboxBle(
     // Decisión del dueño 23-11 (3A, auditoría puntos 3/4/8 y S-B4): antes de escribir lo pendiente por un enlace que no identificó la app,
     // un RETO: el enlace tiene que contestar con la firma de la pareja (solo el contacto de verdad la tiene). Antes bastaba con que el
     // enlace DIJERA ser el contacto (o copiara su código del aire) para recibir el paquete cifrado y ver el sobre (de quién, para quién).
-    private val proven = HashMap<String, String>()                 // enlace → NEXO ID ya comprobado (la app o el reto)
+    private val proven = java.util.concurrent.ConcurrentHashMap<String, String>() // enlace → NEXO ID ya comprobado (la app o el reto); sin cerrojo: el puente lo lee con el suyo puesto (F-150)
     private val asked = HashMap<String, Pair<String, Long>>()      // enlace → (reto, cuándo se mandó)
     // F-157: el último, sin cerrojo. PORQUÉ: BlePerfil lo pregunta con el del plugin o el de la bandeja puestos, y desde aquí se piden esos dos: se cruzaban
     @Volatile private var retoAt = 0L
@@ -210,12 +210,12 @@ class OutboxBle(
     @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); retos(); gw?.linkClosed(mac) }
     /** 3321: el puente a internet sin la app (lo pone quien crea esta bandeja). */
     @Volatile var gw: GwServe? = null
-        set(v) { field = v; v?.contacto = { mac, from -> esDeContacto(mac, from) }; v?.espera = { mac, from -> sinProbar(mac, from) } }
+        set(v) { field = v; v?.contacto = { mac, from -> esDeContacto(mac, from) }; v?.espera = { mac, from -> sinProbar(mac, from) }; v?.dueno = { mac -> proven[mac] } }
     /** SEG-S: dice ser un contacto que entiende el reto nuevo y no lo ha demostrado: se le pide (true) y hasta entonces no se le contesta. */
     @Synchronized private fun sinProbar(mac: String, from: String): Boolean {
         val nx = linkNx[mac] ?: from
-        if (nx !in OutboxChallenge.nuevos || b2Key(nx) == null || proven[mac] == nx) return false
-        learn(mac, nx); return !challenge(mac, nx, now())
+        if (b2Key(nx) == null || proven[mac] == nx) return false
+        learn(mac, nx); return !challenge(mac, nx, now()) && nx in OutboxChallenge.nuevos // F-150: a uno de antes se le pide, pero no se le hace esperar
     }
     // F-124: el dueño que se le conoce al enlace; si aún no se sabe, quien dice ser
     @Synchronized private fun esDeContacto(mac: String, from: String) = b2Key(linkNx[mac] ?: from) != null

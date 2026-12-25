@@ -15,7 +15,7 @@ object NombresWeb {
 
     /** Sombra (I3 E1): tipos de operación que la lista blanca habría negado, y su total «tipo=n tipo=n …» (se guarda y sale en el diagnóstico;
      *  solo estos tipos, nunca un nombre de archivo). */
-    val TIPOS: List<String> = listOf("lista_negra", "nativo", "fuera_tabla", "enlace", "fuera_dir")
+    val TIPOS: List<String> = listOf("lista_negra", "nativo", "fuera_tabla", "enlace", "fuera_dir", "sin_comprobar")
     fun totales(guardado: String?): String {
         val m = HashMap<String, Long>()
         (guardado ?: "").split(' ').forEach { p -> val i = p.indexOf('='); if (i > 0) p.substring(i + 1).toLongOrNull()?.let { if (it >= 0) m[p.substring(0, i)] = it } }
@@ -26,13 +26,13 @@ object NombresWeb {
 
     /** UNA regex por plantilla; ninguna regla general se aplica como segunda comprobación. */
     val TABLA: List<Pair<String, String>> = listOf(
-        "fijos" to """^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|leidos|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|name_fix|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|presencia|prof_sent|programados|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|topes|vault_contacts|vault_contacts_copia|wp_chat|wp_list)(\.bak)?\.json$""",
+        "fijos" to """^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|leidos|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|name_fix|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|presencia|prof_sent|programados|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|rx_atendidos|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|topes|vault_contacts|vault_contacts_copia|wp_chat|wp_list)(\.bak)?\.json$""",
         "diag_log" to """^nexo_diag_log2?\.txt$""",
         "vault_msgs_v2" to """^nexo_vault_msgs_v2_[A-Za-z0-9_-]{1,80}(\.(idx|pend|tail)|\.b[0-9]{1,6})?\.json$""",
         "vault_msgs_v2_roto" to """^nexo_vault_msgs_v2_[A-Za-z0-9_-]{1,80}\.pend\.json\.roto$""",
         "vault_transfers_v2" to """^nexo_vault_transfers_v2_[A-Za-z0-9_-]{1,80}(\.bak)?\.json$""",
         "vault_outgoing_v2" to """^nexo_vault_outgoing_v2_[A-Za-z0-9_-]{1,80}(\.bak)?\.json$""",
-        "historico_roto" to """^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|leidos|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|name_fix|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|presencia|prof_sent|programados|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|topes|vault_contacts|vault_contacts_copia|wp_chat|wp_list|vault_(msgs|transfers|outgoing)_v2_[A-Za-z0-9_-]{1,80})\.roto\.[0-9]{1,16}\.json$""",
+        "historico_roto" to """^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|leidos|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|name_fix|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|presencia|prof_sent|programados|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|rx_atendidos|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|topes|vault_contacts|vault_contacts_copia|wp_chat|wp_list|vault_(msgs|transfers|outgoing)_v2_[A-Za-z0-9_-]{1,80})\.roto\.[0-9]{1,16}\.json$""",
         "att" to """^nexo_att_[A-Za-z0-9_-]{1,120}\.b64$""",
         "att_bigx" to """^nexo_att_bigx[oi]_[0-9a-zA-Z_-]{0,80}_[0-9]+\.dat$""",
         "thumb" to """^nexo_thumb_[A-Za-z0-9_-]{1,120}\.b64$""",
@@ -67,6 +67,12 @@ object NombresWeb {
     /** SEG-A 1b: de qué familia es (para el registro): una de estas palabras fijas o «otra»; nunca un trozo del nombre, que puede llevar un NEXO ID. */
     private val FAMILIAS = setOf("att", "av", "avb", "evid", "evida", "fenix", "game", "gavb", "groups", "grpav", "grpw", "mios", "my", "prof", "psi", "ratchet", "relay", "stc", "stm", "status", "thumb", "vault", "wp")
     fun clase(name: String): String = (Regex("^nexo_([a-z]{1,12})(?![a-z0-9])").find(name)?.groupValues?.get(1)?.takeIf { it in FAMILIAS } ?: "otra") + (if (name.endsWith("_copia.json")) "+copia" else if (name.contains("roto")) "+roto" else "")
+
+    /** SEG-A etapa 2, APAGADA: se enciende solo con la sombra en 0 en diagnósticos reales de varios teléfonos y días. */
+    const val NIEGA = false
+    /** El error de una operación con un nombre que no pasa ([tipo] de la sombra), o null si sigue. Error y nunca «no existe»: la app empezaría
+     *  de cero encima del archivo de verdad. */
+    fun negado(tipo: String?, niega: Boolean = NIEGA): String? = if (niega && tipo != null) "nombre no permitido ($tipo)" else null
 
     fun motivo(name: String): String? {
         if (listaNegra(name)) return "lista_negra"

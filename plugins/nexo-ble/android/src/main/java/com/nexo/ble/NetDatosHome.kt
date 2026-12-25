@@ -34,7 +34,7 @@ object NetDatosHome {
                 override fun onBlockedStatusChanged(network: Network, blocked: Boolean) { d.bloqueo(blocked) } // F-146 (Android 10 o más)
                 override fun onLost(network: Network) { try { if (cm.activeNetwork == null) { d.red("", "none", false, false); medida(null) } } catch (e: Exception) { } }
             })
-            datos = d
+            datos = d; GwCulpaHome.app = app
             TorRoute.alCambiar = { d.revisa() }
             d
         } catch (e: Throwable) { NetBgHome.log(app, "Internet por datos móviles: sin aviso de la red (${e.javaClass.simpleName})", "WARN"); null }
@@ -43,6 +43,7 @@ object NetDatosHome {
     private fun avisa(d: NetDatos, n: Network, c: NetworkCapabilities) {
         d.red(n.toString(), tipoDe(c), conVpn(c), c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
         if (tipoDe(c) == "cell") ultimaMovil = n
+        if (tipoDe(c) == "cell" && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) GwCulpaHome.datosVan()
     }
     /** F-88: quien mira la red por defecto lo dice aquí ANTES de sacar conclusiones: Android no asegura a quién avisa primero. */
     fun aviso(n: Network, c: NetworkCapabilities) { try { datos?.let { avisa(it, n, c) } } catch (e: Throwable) { } }

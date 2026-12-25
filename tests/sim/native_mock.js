@@ -1995,7 +1995,7 @@ class NativePhone {
     const wrap = (name, fn) => (args = {}) => {
       self.calls.push({ name, args: JSON.parse(JSON.stringify(args || {})) });
       const run = (resolve, reject) => {
-        const call = { resolve, reject: (msg, code) => { const e = new Error(msg); e.code = code; reject(e); }, getString: (k) => (args && typeof args[k] === 'string' ? args[k] : null) };
+        const call = { resolve, reject: (msg, code) => { const e = new Error(msg); e.code = code; reject(e); }, getInt: (k) => (args && typeof args[k] === 'number' ? args[k] : null), getString: (k) => (args && typeof args[k] === 'string' ? args[k] : null), getBoolean: (k, d) => (args && typeof args[k] === 'boolean' ? args[k] : d) };
         try { fn(call, args || {}); } catch (e) { reject(e); }
       };
       // proceso congelado (setProcFrozen): lo que el JS pida al nativo se queda parado hasta que el proceso vuelve
@@ -2567,6 +2567,41 @@ class NativePhone {
         const m = Buffer.from(b64, 'base64').toString('latin1').match(/\/Count (\d+)/);
         c.resolve({ thumb: Buffer.from('JPEG-1a-pagina').toString('base64'), pages: m ? Number(m[1]) : 1 });
       }),
+      // F-150: la cuenta del internet recíproco (GwRecipHome.kt), con la regla de la app (mismos vectores que GwRecip.kt). La prueba la prepara en
+      // self.recip = { regla: GwRecip, texto, dia }; sin eso, sin recorte
+      gwRecip: wrap('gwRecip', (c, a) => {
+        const R = self.recip, op = c.getString('op') || '';
+        if (!R) return c.resolve({ recortado: false, queda: -1, semanas: 0, aviso: false });
+        const g = new R.regla(R.texto), d = R.dia;
+        if (op === 'falla') g.falla(d, d); else if (op === 'presto') { g.presto(d, c.getString('id') || ''); R.prestoA = c.getString('id') || ''; } else if (op === 'pidio') g.pidio(d); else if (op === 'abre') g.abre(d);
+        else if (op === 'gasta') g.gasta(d, c.getString('id') || '', c.getInt('bytes') || 0); else if (op === 'visto') g.visto(); else if (op === 'nace' && g.nace) g.nace(d, (c.getString('id') || '').toLowerCase());
+        else if (op === 'sube') { const G = R.gente = R.gente || {}, q = c.getString('id') || ''; G[q] = (G[q] || 0) + (c.getInt('bytes') || 0); }
+        else if (op === 'comprobante' || op === 'comprueba') { (R.red = R.red || []).push({ op, id: c.getString('id') || '', d: c.getString('d') || '' }); if (op === 'comprueba' && R.vale) (R.probados = R.probados || new Set()).add(c.getString('id') || ''); }
+        else if (op === 'red' || op === 'oye' || op === 'rele' || op === 'hora') (R.red = R.red || []).push({ op, id: c.getString('id') || '', abre: c.getBoolean('abre', false), enlace: c.getString('enlace') || '', red: c.getString('red') || '', ms: c.getInt('ms') });
+        else if (/^(cuenta|tope|archivo[A-Z])/.test(op)) { /* F-178 y F-184: abajo */ }
+        else if (op) return c.reject('operación desconocida');
+        if (g.soy) g.soy(String(self.advertisingId || '').toLowerCase());
+        const out = { recortado: g.limitado ? g.limitado(d) : g.recortado(d), nueva: !!(g.nueva && g.nueva(d)), queda: g.queda(d), semanas: g.semanas(), aviso: g.aviso(d) };
+        if (op === 'sube' || op === 'comprueba') out.comprobado = !!(R.probados && R.probados.has(c.getString('id') || ''));
+        if (op === 'sube') { const q = c.getString('id') || ''; out.sube = R.gente[q]; if (R.reto && c.getBoolean('suyo', false) && out.sube >= 25600 && !out.comprobado && R.pedido !== q) { R.pedido = q; out.ct = R.reto; } }
+        if (op === 'comprobante' && R.cp) out.cp = R.cp;
+        // F-178: la cuenta de los archivos (GwCuenta.kt), con la regla de la app: self.recip.cuenta = { regla: GwCuenta, texto, mes }
+        if (R.cuenta) {
+          const K = R.cuenta, q = new K.regla(K.texto), id = c.getString('id') || '', n = c.getInt('bytes') || 0;
+          q.mes(K.mes, true);
+          if (op === 'archivoAbre') out.ok = q.abre(id, n); else if (op === 'archivoUsa') q.usa(id, n); else if (op === 'archivoCierra') q.cierra(id); else if (op === 'archivoQuedan') q.quedan((a && a.ids) || []);
+          else if (op === 'archivoPresta') q.presta(n); else if (op === 'archivoDatos') out.ok = q.datos(n); else if (op === 'archivoBolsa') out.ok = q.bolsa(d, n); else if (op === 'archivoAviso') out.ok = q.aviso();
+          K.texto = q.texto(); out.cuenta = { tiene: q.tiene(), prestado: q.prestado(), usado: q.usado(), datos: q.datosMes(), bolsa: q.bolsaHoy(d), mes: K.mes };
+        }
+        // F-184: lo gastado de los topes por hora y día, uno para la app y para el puente sin la app (GwTopes.kt)
+        if (op === 'tope') {
+          const P = R.topes = R.topes || { q: {}, t: 0 }, n = c.getInt('bytes') || 0, ya = Date.now();
+          const suma = (k) => { const x = P.q[k] || [ya, 0, 0]; if (ya - x[0] >= 3600000) { x[0] = ya; x[1] = 0; } x[1] += n; x[2] += n; if (n) P.q[k] = x; return x.slice(); };
+          out.tope = { de: suma(c.getString('id') || ''), enlace: suma('link|' + (c.getString('enlace') || '')), t: P.t += n, dia: P.dia === undefined ? Math.floor(ya / 86400000) : P.dia };
+        }
+        if (op === 'red' && R.dice) out.red = R.dice;
+        R.texto = g.texto(); (R.ops = R.ops || []).push(op); c.resolve(out);
+      }),
       saveToFile: wrap('saveToFile', function guardar(c) { const f = c.getString('filename'); const t = c.getString('content'); if (f == null) return c.reject('filename requerido'); if (t == null) return c.reject('content requerido'); if (self.moveFrozen) { self.stats.frozenSaves = (self.stats.frozenSaves || 0) + 1; return c.resolve({ success: true, frozen: true }); } if (self.failSaves && self.failSaves.test(f)) { self.stats.failedSaves = (self.stats.failedSaves || 0) + 1; return self._io(() => c.reject('Keystore no disponible (simulado)', 'KEYSTORE_UNAVAILABLE')); } /* S-29: slowSaves = { re, ms }: el archivo llega al disco tras ms; si la app muere antes, no llega */ if (self.slowSaves && self.slowSaves.re.test(f) && !c.__lento) { c.__lento = true; const v0 = self.vida || 0; return void setTimeout(() => { if ((self.vida || 0) === v0) guardar(c); }, self.slowSaves.ms); } self.files.set(f, t); self.stats.saves++; self.stats.saveBytes += t.length; self.stats.maxSave = Math.max(self.stats.maxSave, t.length); self._io(() => c.resolve({ success: true, path: '/data/' + f })); }),
       loadFromFile: wrap('loadFromFile', function cargar(c) { const f = c.getString('filename'); if (f == null) return c.reject('filename requerido'); /* F-ROTID: slowLoads = { re, ms } retrasa la lectura de ESOS archivos (almacén lento con el teléfono cargado) */ if (self.slowLoads && self.slowLoads.re.test(f) && !c.__lento) { c.__lento = true; self.stats.slowLoads = (self.stats.slowLoads || 0) + 1; return void setTimeout(() => cargar(c), self.slowLoads.ms); } if (self.failLoads && self.failLoads.test(f)) { self.stats.failedLoads = (self.stats.failedLoads || 0) + 1; return self._io(() => c.reject('Keystore no disponible (simulado)', 'KEYSTORE_UNAVAILABLE')); } /* 07-12 (Fénix A3): lectura que FALLA (≠ no existe) */ if (f === 'nexo_display_name.json' && !self.files.has(f) && !self.opts.bleUngranted && !self.opts.sinNombre) { const nm = String(self.name || '').trim(); if (/^[A-Za-zÀ-ÿ' -]+$/.test(nm)) return self._io(() => c.resolve({ exists: true, content: JSON.stringify({ name: nm, locked: true }), path: '/data/' + f })); } /* 05-12 (seguro del nombre): un teléfono que ya usaba la app trae su nombre (el del teléfono); el nuevo (bleUngranted) no */ if (!self.files.has(f)) return self._io(() => c.resolve({ exists: false, content: '' })); const content = self.files.get(f); self._io(() => c.resolve({ exists: true, content, path: '/data/' + f })); }),
       deleteFile: wrap('deleteFile', (c) => { if (self.moveFrozen) return c.resolve({ deleted: false, frozen: true }); c.resolve({ deleted: self.files.delete(c.getString('filename')) }); }),
@@ -2641,7 +2676,7 @@ class NativePhone {
           const alive = p.wifiNet && p.wifiNet === self.wifiNet && p.lanConns && self.lan && p.lanConns.get(self.lan.nx) === self;
           peers.push({ nx, rtt: alive ? (self.opts.lanRtt || 5) : -1, idle: alive ? 0 : now - ((self.lanStale && self.lanStale[nx]) || now) });
         });
-        c.resolve({ supported: true, wifi: !!self.wifiNet, datos: !!self.datos, sigue: !!self.sigue, solapa: !!self.solapa, ...(self.datos ? { noMedida: false } : {}), running: !!self.lan, port: self.lan ? self.lan.port : 0, peers });
+        c.resolve({ supported: true, wifi: !!self.wifiNet, roaming: !!self.roaming, datos: !!self.datos, sigue: !!self.sigue, solapa: !!self.solapa, ...(self.datos ? { noMedida: false } : {}), running: !!self.lan, port: self.lan ? self.lan.port : 0, peers });
       }),
       lanStart: wrap('lanStart', (c, a) => {
         const nx = String(a.nexoId || '').toLowerCase(), token = a.token;
