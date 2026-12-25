@@ -932,10 +932,11 @@ export const netPublish = {
       if (!open.some(function(r) { return r.gw; })) early = setTimeout(function() {
         // (b)9: «dijo algo» = contestó ESTE sobre; que llegue otra cosa (rxAt) no prueba que lo que mando le llegue
         if (done || contestaron) return;
-        self._sendProbe(enviados.slice(), tSent, function(alive) {
+        var preguntados = enviados.slice(); // el de reserva que salga después (a los 4 s) no tuvo la pregunta: no se corta por no contestarla
+        self._sendProbe(preguntados, tSent, function(alive) {
           if (done || alive) return;
           done = true; terminar();
-          self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', sentTo, true);
+          self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', preguntados.map(function(r) { return r.url; }), true);
           reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
         });
       }, SEND_SILENT_MS);

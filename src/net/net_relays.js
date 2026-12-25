@@ -1,4 +1,4 @@
-import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event, UP_MS } from './net_link_shared.js';
+import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_SILENT_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event, UP_MS } from './net_link_shared.js';
 import { medAbre, medCierra, medAuth, medLimite, medRed, medLatido } from './net_medida.js'; // F-85 paso 1: solo cuenta
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { PRES_KIND } from './net_pres.js';
@@ -388,7 +388,8 @@ export const netRelays = {
   },
   // T-RELEMUDO: lo que prueba que la conexión SACA lo que mando es la respuesta a algo que salió desde `since`. El OK de un envío anterior,
   // llegado tarde, no: tras un cambio de red tapaba el corte de los ~5 s y el mensaje esperaba 12 s sin reconectar
-  _saca(r, since) { return (r.sacaAt || 0) >= since; },
+  // Línea lenta (subiendo un archivo, lo nuevo hace cola detrás): una respuesta a algo anterior que llega pasados SEND_SILENT_MS sí cuenta: aún saca
+  _saca(r, since) { return (r.sacaAt || 0) >= since || Math.max(r.okAt || 0, r.probeOkAt || 0) >= since + SEND_SILENT_MS; },
   _contesta(r, since) { return (r.probeOkAt || 0) >= since || (r.okAt || 0) >= since; },
   // 3085 (dueño 14-11: «el S24 cambia de Wi-Fi a datos en automático y muy rápido, ¿por qué nosotros somos lentos?»): la app solo
   // escuchaba «entré a un Wi-Fi»; al pasar de Wi-Fi a datos (o al revés) sus conexiones a los relés quedaban colgadas de la red vieja
@@ -456,10 +457,11 @@ export const netRelays = {
   },
   // 3011: los relés que no dijeron nada desde `since` (a un envío sin respuesta de ninguno) se dan por muertos
   // only (3151): el envío iba solo a esos (el relé propio): los demás no tenían por qué contestar
-  // porOk ((b)9): tras una pregunta sin respuesta, muerto = no contestó ni la pregunta ni a nada de lo mandado desde `since` (aunque siga recibiendo cosas)
+  // porOk ((b)9): tras una pregunta sin respuesta, muerto = no contestó ni la pregunta ni a nada de lo mandado desde `since` (aunque siga recibiendo cosas).
+  // La que se abrió después de `since` (relevo por cambio de red) no: el sobre salió por la de antes
   _dropSilent(since, why, only, porOk) {
     var self = this;
-    self.relays.forEach(function(r, u) { if (r.open && r.ws && (porOk ? !self._saca(r, since) : (r.rxAt || 0) < since) && (!only || only.indexOf(u) >= 0)) self._dropDead(u, r, why); });
+    self.relays.forEach(function(r, u) { if (r.open && r.ws && (porOk ? !self._saca(r, since) && !((r.openedAt || 0) > since) : (r.rxAt || 0) < since) && (!only || only.indexOf(u) >= 0)) self._dropDead(u, r, why); });
     if (!self._realOpenCount() && typeof self._sospechaWifi === 'function') self._sospechaWifi('mensaje'); // F-86
   },
   // F-88 (dueño 24-12): de datos a un Wi-Fi ya estable, con los datos aún puestos (NetDatos.SOLAPA_MS): la conexión nueva se abre al lado y la
