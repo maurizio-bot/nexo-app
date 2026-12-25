@@ -45,8 +45,11 @@ const { importSrc } = require('./srcmod');
   r.B5_telefono = /teléfono despierto 25 %/.test(f) && /pantalla encendida 15 min/.test(f);
   r.B5_radios = /Wi-Fi despierta 2 h/.test(f) && /escaneo normal 1,9 h/.test(f) && /escaneo rápido 6 min/.test(f);
   r.B5_candados = /candados 5 min \(recibir 5 min, 20 veces\)/.test(f);
-  r.B5_datos = /datos 50 MB/.test(f) && r.lineas.some((l) => /datos de NEXO .*50 MB.* actualizaciones de la app 40 MB/.test(l));
-  const ok = r.B5_rato && r.B5_procesador && r.B5_telefono && r.B5_radios && r.B5_candados && r.B5_datos && r.B1_tiempo && r.B1_vista && r.B2_fondo && r.B3_carga_no_cuenta;
+  r.B5_datos = /datos 50 MB \(40 MB de actualizaciones de la app\)/.test(f) && r.lineas.some((l) => /datos de NEXO .*50 MB.* actualizaciones de la app 40 MB/.test(l));
+  // B5b: la bajada se anota entera al acabar: lo de un rato no puede ser más que lo que se movió en ese rato (10 de 60 MB detrás, y otro rato de 20)
+  const F = await importSrc('ui/usage_fondo.js'), rato = { ms: H, cpu: 0, desp: 0, k: {} };
+  r.B5_recorte = / datos 30 MB \(10 MB de actualizaciones/.test(F.fondoLinea(F.fondoSuma(F.fondoSuma(null, rato, 10 * MB, 60 * MB), rato, 20 * MB, 0), (b) => Math.round(b / MB) + ' MB'));
+  const ok = r.B5_recorte && r.B5_rato && r.B5_procesador && r.B5_telefono && r.B5_radios && r.B5_candados && r.B5_datos && r.B1_tiempo && r.B1_vista && r.B2_fondo && r.B3_carga_no_cuenta;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BATERIA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Pick a game",
-  game_c4_name: "Connect 4",
-  chat_c4_title: "Connect 4",
-  chat_c4_you_paren: "You (",
-  chat_c4_invited: " invited you to Connect 4",
-  chat_c4_with: "🔴 Connect 4 with ",
-  chat_c4_your_turn_toast: ": your turn in Connect 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "Score ",
   game_tetris_lines: "Lines ",

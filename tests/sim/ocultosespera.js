@@ -1,15 +1,15 @@
 // F-22 tope y espera (22-12): lo OCULTO (eliminar para todos, editar, reaccionar) no caduca a las 24 h (ocultos24h.js), pero hay teléfonos con
 // ~10 contactos ausentes desde hace semanas: sin tope ni espera se reintentaría en cada vuelta, para siempre. Desde 24 h, cada vuelta que no
-// lo saca lo deja esperando 10 min → 1 h → 6 h → 24 h (guardado en el propio mensaje: sobrevive a cerrar la app); a los 30 días deja de salir
+// lo saca lo deja esperando 10 min → 1 h → 6 h → 24 h (guardado en el propio mensaje: sobrevive a cerrar la app); a los 3 días (dueño 25-12: «a 30 días no quiero nada») deja de salir
 // solo. Si el contacto da señal de vida la espera se salta.
 // Camino real (el de ocultos24h.js): A y B se conocen en persona, se corta el Bluetooth y hablan por internet (relés Nostr locales). B se va
-// (sin red). A, sin red, elimina M1 para todos (reloj 25 h atrás), reacciona a M3 (reloj 31 días atrás). A reabre la app y
+// (sin red). A, sin red, elimina M1 para todos (reloj 25 h atrás), reacciona a M3 (reloj 4 días atrás). A reabre la app y
 // vuelve la red; B sigue ausente. Cada vuelta de reenvío se espera a que TERMINE (hecho) y se cuenta con cuántos pendientes fue.
 //  P1  la acción de 25 h entra en pocas vueltas (≤ 2) aunque haya muchas;   P2  tras cerrar y reabrir A, sigue esperando (0 vueltas con ella)
 //  P3  mientras espera no cuenta como pendiente;   P4  cumplida la espera entra UNA vez más, y la siguiente espera es de 1 h
 //  P5  una hora guardada muy en el futuro (reloj cambiado) se ignora: vuelve a intentarse
 //  P6  B vuelve con la acción EN ESPERA: le llega en segundos desde que A lo ve en línea
-//  P7  la de 31 días no sale ni con B presente, sigue guardada en A y se anota en el registro una vez por sesión
+//  P7  la de 4 días no sale ni con B presente, sigue guardada en A y se anota en el registro una vez por sesión
 // Uso: node ocultosespera.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -73,7 +73,7 @@ const PTAG = (p) => 'p=' + p.name + '_';
 let relays = [];
 function offline(p) { p.noNet = true; p.native.setNetwork('none'); relays.forEach((x) => x.muteTag(PTAG(p))); }
 function online(p) { p.noNet = false; relays.forEach((x) => x.wakeTag(PTAG(p))); p.native.setNetwork('cell'); }
-const HORAS25 = 25 * 3600 * 1000, DIAS31 = 31 * 24 * 3600 * 1000, MIN = 60 * 1000;
+const HORAS25 = 25 * 3600 * 1000, DIAS4 = 4 * 24 * 3600 * 1000, MIN = 60 * 1000;
 
 (async () => {
   const r1 = new NostrRelay(), r2 = new NostrRelay();
@@ -114,12 +114,12 @@ const HORAS25 = 25 * 3600 * 1000, DIAS31 = 31 * 24 * 3600 * 1000, MIN = 60 * 100
   const accion = async (act, id) => (await vA()).find((m) => m._own && m.hidden === true && String(m.content).indexOf('"act":"' + act + '"') >= 0 && m.content.indexOf('"id":"' + id + '"') >= 0) || null;
   const conReloj = async (atras, fn) => { const real = A.win.Date.now; A.win.Date.now = function () { return real.call(A.win.Date) - atras; }; try { return await fn(); } finally { A.win.Date.now = real; } };
   await conReloj(HORAS25, async () => { click(A.win, await menu(id1, '.mm-del-all')); await waitFor(() => accion('del', id1), 8000); });
-  await conReloj(DIAS31, async () => { click(A.win, await menu(id3, '.mm-react')); await waitFor(() => accion('react', id3), 8000); });
+  await conReloj(DIAS4, async () => { click(A.win, await menu(id3, '.mm-react')); await waitFor(() => accion('react', id3), 8000); });
   await sleep(1500);
   const horas = (m) => { const x = /^msg_?(\d{13})/.exec(String(idDe(m))); return x ? Math.round((Date.now() - Number(x[1])) / 3600000) : 0; };
   const d0 = await accion('del', id1), re0 = await accion('react', id3);
   r.edades_h = [horas(d0), horas(re0)];
-  if (!(d0 && re0 && r.edades_h[0] === 25 && r.edades_h[1] === 31 * 24)) { r.error = 'A no guardó las dos acciones ocultas con su edad'; return fin(false); }
+  if (!(d0 && re0 && r.edades_h[0] === 25 && r.edades_h[1] === 4 * 24)) { r.error = 'A no guardó las dos acciones ocultas con su edad'; return fin(false); }
   const idDel = idDe(d0), idReact = idDe(re0);
   // Vueltas de reenvío de A hacia B que encontraron algo pendiente y ningún camino: con cuántos pendientes iba cada una
   const vueltas = () => logs.map((l) => new RegExp('\\[A\\] log: \\[BLEInterface\\] (\\d+) pending para ' + idB + ': sin enlace ni ruta').exec(l)).filter(Boolean).map((m) => Number(m[1]));
@@ -178,12 +178,12 @@ const HORAS25 = 25 * 3600 * 1000, DIAS31 = 31 * 24 * 3600 * 1000, MIN = 60 * 100
   r.A_ve_a_B_s = await waitFor(() => A.win.bleInterface.linkOf(idB) === 'internet', 90000);
   r.P6_borrado_llega_s = await waitFor(borrado, 20000);
   r.P6_al_volver_llega_en_segundos = r.A_ve_a_B_s !== null && !r.B_antes_borrado && r.P6_borrado_llega_s !== null;
-  // con B presente y el camino probado (NUEVO llega), otra vuelta más: la de 31 días no sale
+  // con B presente y el camino probado (NUEVO llega), otra vuelta más: la de 4 días no sale
   sendText(A, NUEVO);
   r.nuevo_llega_s = await waitFor(async () => !!(await enB(NUEVO)), 30000);
   A.win.bleInterface._avisar(idB, 'tirar_refrescar'); await waitFor(() => !A.win.bleInterface._resendRun.has(idB), 20000); await sleep(1500);
   const m3 = (await vB()).find((x) => idDe(x) === id3), re1 = await accion('react', id3);
-  const avisos = logs.filter((l) => l.indexOf(idReact) >= 0 && /30 días/.test(l));
+  const avisos = logs.filter((l) => l.indexOf(idReact) >= 0 && /3 días/.test(l));
   r.avisos_30_dias = avisos.length;
   r.P7_31_dias_no_sale = r.nuevo_llega_s !== null && !(m3 && m3.reactions && m3.reactions[idA]) && !!re1 && !/sent|delivered|read/.test(re1.status) && avisos.length === 2; // dos sesiones de A
   const conds = ['P1_pocos_intentos', 'P2_espera_sobrevive_a_reabrir', 'P3_en_espera_no_es_pendiente', 'P4_espera_crece', 'P5_hora_futura_se_ignora', 'P6_al_volver_llega_en_segundos', 'P7_31_dias_no_sale'];

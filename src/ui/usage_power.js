@@ -113,9 +113,9 @@ function _sample() {
     });
     var da = dataAccount(_last, cur);
     if (da && da.bytes > 0) _note(function(d) { if (da.net === 'wifi') d.nw += da.bytes; else if (da.net === 'movil') d.nm += da.bytes; else d.no += da.bytes; });
-    var fr = a && a.fgMs === 0 && _last ? fondoResta(_last.med, cur.med) : null; // F-32: solo el rato entero detrás y sin cargar
-    if (fr) _note(function(d) { d.f = fondoSuma(d.f, fr, da ? da.bytes : 0); });
     var ac = usoActToma(); if (ac > 0) _note(function(d) { d.act = (d.act || 0) + ac; });
+    var fr = a && a.fgMs === 0 && _last ? fondoResta(_last.med, cur.med) : null; // F-32: solo el rato entero detrás y sin cargar
+    if (fr) _note(function(d) { d.f = fondoSuma(d.f, fr, da ? da.bytes : 0, ac); });
     var us = usoToma(); if (Object.keys(us).length) _note(function(d) { d.mu = d.mu || {}; Object.keys(us).forEach(function(k) { d.mu[k] = (d.mu[k] || 0) + us[k]; }); }); // F-82
     _last = cur;
     return a;

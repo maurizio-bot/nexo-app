@@ -80,7 +80,7 @@ function _dibuja(g, c, w, h) {
     c.fillStyle = '#d9f84a'; c.beginPath(); c.arc(X(x), y - alto * 16, 8 + alto * 4, 0, 7); c.fill();
   }
 }
-var J = { id: 'tenis', emoji: '🎾', nombre: function() { return t('game_ten_t', 'Tenis'); }, arranca: arranca, llega: llega, monta: monta, desmonta: desmonta, para: para, sigue: sigue,
+var J = { id: 'tenis', emoji: '🎾', nombre: function() { return t('game_ten_t', 'Tenis versus'); }, arranca: arranca, llega: llega, monta: monta, desmonta: desmonta, para: para, sigue: sigue,
   marcador: function(g) { return g.fase === 'juego' || g.st.yo !== undefined ? t('game_you', 'Tú') + ' ' + (g.st.yo | 0) + ' – ' + (g.st.el | 0) + ' ' + g.oppName : ''; } };
 export function openTenis(cid) { return abreDuelo(J, cid); }
 export function tenisLlega(de, act) { dueloLlega(J, de, act); }

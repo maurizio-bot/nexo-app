@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 اختر لعبة",
-  game_c4_name: "أربعة في صف",
-  chat_c4_title: "أربعة في صف",
-  chat_c4_you_paren: "أنت (",
-  chat_c4_invited: " دعاك للعب أربعة في صف",
-  chat_c4_with: "🔴 أربعة في صف مع ",
-  chat_c4_your_turn_toast: ": دورك في أربعة في صف",
   game_tetris_name: "تتريس",
   game_tetris_score: "النقاط ",
   game_tetris_lines: "الصفوف ",

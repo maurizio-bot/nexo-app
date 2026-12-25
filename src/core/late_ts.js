@@ -15,7 +15,7 @@ export function lateTs(msgId, rxTs) {
 export var VENCE_MS = 3 * 24 * 3600 * 1000, VENCE_ARCHIVO_MS = 24 * 3600 * 1000;
 var DIA_MS = 24 * 3600 * 1000;
 var OWN_TS_RE = /^msg_?(\d{13})/;
-export var OCULTO_TOPE_MS = 30 * DIA_MS; // F-22: edad a la que lo oculto deja de reenviarse solo
+export var OCULTO_TOPE_MS = VENCE_MS; // F-22: edad a la que lo oculto deja de reenviarse solo; 3 días como un texto (dueño 25-12: «a 30 días no quiero nada»)
 var PENDIENTE = { pending: 1, failed: 1, sending: 1, queued: 1 }, _topeDicho = new Set();
 function _idDe(m) { return String(m.msgId || m.messageId || m.id || ''); }
 export function esArchivo(m) {
@@ -36,11 +36,11 @@ export function vencido(m, now) {
   if (!m) return false;
   var x = OWN_TS_RE.exec(_idDe(m)), w = x ? Number(x[1]) : 0, n = Number(now) || Date.now();
   // F-22: una acción OCULTA (eliminar para todos, editar, reaccionar…) no tiene burbuja donde poner la ✕: no caduca a las 24 h (dejaba de
-  // salir sin aviso y el otro conservaba lo borrado), sino a los 30 días, y mientras espera cada vez más entre intentos (ocultoEspera). Las
+  // salir sin aviso y el otro conservaba lo borrado), sino a los 3 días, y mientras espera cada vez más entre intentos (ocultoEspera). Las
   // copias viejas de estados las corta staleStatusCopy. Las copias de mensajes de GRUPO (id gm…) son mensajes que el otro lee: como siempre.
   if (m.hidden === true) {
     if (!(w > 0 && n - w > OCULTO_TOPE_MS)) return false;
-    if (PENDIENTE[m.status] && !_topeDicho.has(_idDe(m))) { _topeDicho.add(_idDe(m)); console.log('[BLEInterface] ' + _idDe(m) + ': acción oculta de más de 30 días sin entregar: ya no se reenvía sola (sigue guardada)'); } // i18n-ok: registro
+    if (PENDIENTE[m.status] && !_topeDicho.has(_idDe(m))) { _topeDicho.add(_idDe(m)); console.log('[BLEInterface] ' + _idDe(m) + ': acción oculta de más de 3 días sin entregar: ya no se reenvía sola (sigue guardada)'); } // i18n-ok: registro
     return true;
   }
   var plazo = plazoDe(m);

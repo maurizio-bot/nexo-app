@@ -14,6 +14,111 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Internet prestado, hoy por ti y mañana por mí: si te lo piden cerca varios días y tu teléfono no lo presta, por el internet de otros solo te salen mensajes de texto (unos 50 KB al día). Se quita en cuanto prestes el tuyo.
+- Las cuentas nuevas empiezan así sus primeros 7 días. Se quita antes si prestas el tuyo una vez.
+</es-419>
+<it-IT>
+- Internet prestato, oggi a te e domani a me: se te lo chiedono da vicino per più giorni e il tuo telefono non lo presta, con l’internet degli altri invii solo messaggi di testo (circa 50 KB al giorno). Finisce appena presti il tuo.
+- Gli account nuovi iniziano così i primi 7 giorni. Finisce prima se presti il tuo una volta.
+</it-IT>
+<en-US>
+- Borrowed internet goes both ways: if people nearby ask for it on several days and your phone doesn’t lend it, you can only send text messages over others’ internet (about 50 KB a day). It ends as soon as you lend yours.
+- New accounts start this way for their first 7 days. It ends sooner if you lend yours once.
+</en-US>
+<pt-BR>
+- Internet emprestada, hoje por você e amanhã por mim: se pedirem por perto em vários dias e seu celular não emprestar, pela internet dos outros você só envia mensagens de texto (uns 50 KB por dia). Acaba assim que você emprestar a sua.
+- Contas novas começam assim nos primeiros 7 dias. Acaba antes se você emprestar a sua uma vez.
+</pt-BR>
+<fr-FR>
+- Internet prêté, chacun son tour : si on vous le demande à proximité plusieurs jours et que votre téléphone ne le prête pas, vous n’envoyez que des messages texte par l’internet des autres (environ 50 Ko par jour). Cela cesse dès que vous prêtez le vôtre.
+- Les nouveaux comptes commencent ainsi pendant 7 jours. Cela cesse plus tôt si vous prêtez le vôtre une fois.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3850 (F-170, F-173 y F-175; 25-12-2026)
+
+<es-419>
+- Con Bluetooth y Wi-Fi a la vez, un mensaje que ya llegó no se vuelve a mandar por Bluetooth: gasta menos batería.
+- Un texto largo para alguien que se fue ya no gasta datos preguntando a cada rato. Llega cuando vuelve.
+</es-419>
+<it-IT>
+- Con Bluetooth e Wi-Fi insieme, un messaggio già arrivato non viene più rimandato via Bluetooth: meno batteria.
+- Un testo lungo per chi si è disconnesso non consuma più dati controllando di continuo. Arriva quando torna.
+</it-IT>
+<en-US>
+- With Bluetooth and Wi-Fi on together, a message that already arrived is no longer sent again over Bluetooth: less battery use.
+- A long text to someone who left no longer uses data by checking again and again. It arrives when they’re back.
+</en-US>
+<pt-BR>
+- Com Bluetooth e Wi-Fi ao mesmo tempo, uma mensagem que já chegou não é mais reenviada por Bluetooth: gasta menos bateria.
+- Um texto longo para quem saiu não gasta mais dados verificando toda hora. Ele chega quando a pessoa volta.
+</pt-BR>
+<fr-FR>
+- Avec le Bluetooth et le Wi-Fi en même temps, un message déjà arrivé n’est plus renvoyé en Bluetooth : moins de batterie.
+- Un long texte pour une personne partie n’utilise plus de données à vérifier sans cesse. Il arrive à son retour.
+</fr-FR>
+
+### APK 3846 (F-174, acuse y tope de 3 días; 25-12-2026)
+
+<es-419>
+- Juegos: Conecta 4 ya no está, el tenis se llama «Tenis versus» y el Reto de hoy muestra la fecha del día.
+- Archivos: si uno cambiaba de Bluetooth a Wi-Fi a medio envío, a veces salía ✓✓ sin haber llegado. Ya no pasa.
+- Lo que no se pudo entregar deja de reintentarse a los 3 días, y si borras un mensaje antes de que salga, ya no se envía.
+</es-419>
+<it-IT>
+- Giochi: Forza 4 non c’è più, il tennis si chiama «Tennis versus» e la Sfida di oggi mostra la data del giorno.
+- File: se uno passava dal Bluetooth al Wi-Fi a metà invio, a volte compariva ✓✓ senza essere arrivato. Ora non succede più.
+- Ciò che non si riesce a consegnare smette di essere ritentato dopo 3 giorni, e se elimini un messaggio prima che parta non viene più inviato.
+</it-IT>
+<en-US>
+- Games: Connect 4 is gone, tennis is now “Tennis versus”, and Today’s challenge shows today’s date.
+- Files: when one switched from Bluetooth to Wi-Fi mid-send, it could show ✓✓ without having arrived. Fixed.
+- Anything that can’t be delivered stops retrying after 3 days, and if you delete a message before it goes out, it’s no longer sent.
+</en-US>
+<pt-BR>
+- Jogos: o Conecta 4 saiu, o tênis agora se chama «Tênis versus» e o Desafio de hoje mostra a data do dia.
+- Arquivos: se um passava do Bluetooth para o Wi-Fi no meio do envio, às vezes aparecia ✓✓ sem ter chegado. Corrigido.
+- O que não pôde ser entregue para de ser reenviado após 3 dias, e se você apagar uma mensagem antes de ela sair, ela não é mais enviada.
+</pt-BR>
+<fr-FR>
+- Jeux : Puissance 4 n’est plus là, le tennis s’appelle « Tennis versus » et le Défi du jour affiche la date du jour.
+- Fichiers : un envoi qui passait du Bluetooth au Wi-Fi pouvait afficher ✓✓ sans être arrivé. C’est corrigé.
+- Ce qui n’a pas pu être remis n’est plus relancé après 3 jours, et un message supprimé avant son départ n’est plus envoyé.
+</fr-FR>
+
+### APK 3844 (F-32 parte 2; 25-12-2026)
+
+<es-419>
+- Batería: con la app en segundo plano, el procesador trabaja menos.
+- Un mensaje escrito justo cuando el Bluetooth se reconecta sale enseguida; antes podía esperar medio minuto.
+- Espacio de cada chat (desde la versión anterior): en su información puedes poner un tope. Al pasarlo se quitan de tu teléfono los archivos más viejos que ya viste, nunca los textos.
+</es-419>
+<it-IT>
+- Batteria: con l’app in secondo piano, il processore lavora meno.
+- Un messaggio scritto proprio mentre il Bluetooth si riconnette parte subito; prima poteva aspettare mezzo minuto.
+- Spazio di ogni chat (dalla versione precedente): nelle sue informazioni puoi mettere un limite. Oltre il limite si tolgono dal tuo telefono i file più vecchi già visti, mai i testi.
+</it-IT>
+<en-US>
+- Battery: the processor works less while the app is in the background.
+- A message typed right as Bluetooth reconnects now goes out at once; before, it could wait half a minute.
+- Storage for each chat (since the last version): you can set a limit in the chat’s info. Over it, the oldest files you’ve already seen are removed from your phone, never texts.
+</en-US>
+<pt-BR>
+- Bateria: com o app em segundo plano, o processador trabalha menos.
+- Uma mensagem escrita bem na hora em que o Bluetooth se reconecta sai logo; antes podia esperar meio minuto.
+- Espaço de cada conversa (desde a versão anterior): nas informações dela você pode pôr um limite. Ao passar dele, saem do celular os arquivos mais antigos que você já viu, nunca os textos.
+</pt-BR>
+<fr-FR>
+- Batterie : quand l’app est en arrière-plan, le processeur travaille moins.
+- Un message écrit pendant que le Bluetooth se reconnecte part aussitôt ; avant, il pouvait attendre une demi-minute.
+- Espace de chaque discussion (depuis la version précédente) : vous pouvez fixer une limite dans ses infos. Au-delà, les fichiers les plus anciens déjà vus sont retirés du téléphone, jamais les textes.
+</fr-FR>
+
+### APK 3841 (25-12-2026; con lo de «junta-tope» de abajo)
+
+<es-419>
 - Cerca de ti: la lista de chats dice cuánta gente con Nexbeat tienes cerca. Al tocarlo se abre la misma pantalla del «+».
 - El botón «+» ya no lleva número.
 </es-419>
@@ -33,11 +138,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Près de vous : la liste des discussions indique combien de personnes avec Nexbeat sont proches. Touchez pour ouvrir le même écran que « + ».
 - Le bouton « + » n’affiche plus de nombre.
 </fr-FR>
-<!-- /APK -->
 
-## Historial
-
-### APK por numerar (junta-tope, rev/a6ef06e: D-13 y F-171; 25-12-2026)
+### APK 3841, segunda parte (D-13 y F-171; 25-12-2026)
 
 <es-419>
 - Espacio de cada chat: en su información pones un tope, si quieres. Al pasarlo se quitan de tu teléfono los archivos más viejos que ya viste. Nunca los textos, lo que no has visto, lo destacado, lo fijado ni lo de las últimas 24 horas.
@@ -60,7 +162,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Les anciens longs textes pour un absent ne sont plus relancés à chaque ouverture : moins de batterie.
 </fr-FR>
 
-### APK por numerar (f170-reles: F-170, F-172; 25-12-2026)
+### APK 3838 (f170-reles: F-170, F-172; 25-12-2026)
 
 <es-419>
 - Internet: algunos servidores frenaban a la app hasta 10 minutos y lo de un contacto recién agregado podía tardar. Ya no pasa, y se gastan menos datos al reconectar.

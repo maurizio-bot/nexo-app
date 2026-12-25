@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Выберите игру",
-  game_c4_name: "4 в ряд",
-  chat_c4_title: "4 в ряд",
-  chat_c4_you_paren: "Вы (",
-  chat_c4_invited: " приглашает вас в «4 в ряд»",
-  chat_c4_with: "🔴 «4 в ряд» с ",
-  chat_c4_your_turn_toast: ": ваш ход в «4 в ряд»",
   game_tetris_name: "Тетрис",
   game_tetris_score: "Очки ",
   game_tetris_lines: "Линии ",

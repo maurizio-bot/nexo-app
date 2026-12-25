@@ -758,7 +758,7 @@ export function _isGroupCopy(m) {
   return typeof m.content === 'string' && m.content.indexOf('"type":"nexo_grp"') >= 0;
 }
 // F-172 (dueño 25-12): lo interno de un grupo (pedir o dar su estado o sus claves: gs:1 sin texto) también es copia de grupo, pero no es un mensaje
-export function _isGroupCtl(m) { try { var w = _isGroupCopy(m) && JSON.parse(JSON.parse(m.content).c); return !!(w && w.gs === 1 && !w.t); } catch (e) { return false; } }
+export function _isGroupCtl(m) { try { var w = _isGroupCopy(m) && m.content.indexOf('gs') > 0 && JSON.parse(JSON.parse(m.content).c); return !!(w && w.gs === 1 && !w.t); } catch (e) { return false; } }
 export function _isQuietHidden(m) { return !!m && m.hidden === true && (!_isGroupCopy(m) || _isGroupCtl(m)); }
 // Id del grupo de una copia de grupo (para el aviso con la app del otro cerrada: BgInbox lee env.g); '' si no es copia
 export function _groupCopyGid(m) {

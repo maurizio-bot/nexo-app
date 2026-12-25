@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 选择游戏",
-  game_c4_name: "四子棋",
-  chat_c4_title: "四子棋",
-  chat_c4_you_paren: "你（",
-  chat_c4_invited: " 邀请你玩四子棋",
-  chat_c4_with: "🔴 四子棋 vs ",
-  chat_c4_your_turn_toast: "：四子棋轮到你了",
   game_tetris_name: "俄罗斯方块",
   game_tetris_score: "得分 ",
   game_tetris_lines: "行数 ",

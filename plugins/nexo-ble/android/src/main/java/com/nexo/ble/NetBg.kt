@@ -229,14 +229,14 @@ class NetBg(
         } catch (e: Exception) { false }
         // Evento Nostr firmado (NIP-01); el id es el sha256 de [0,pubkey,created_at,kind,tags,content] como lo escribe JSON.stringify
         fun event(sk: ByteArray, kind: Int, tags: List<List<String>>, content: String, createdAt: Long = System.currentTimeMillis() / 1000): JSONObject {
-            val pub = Secp256k1.hex(Secp256k1.xOnly(sk))
+            val par = Secp256k1.Par(sk); val pub = Secp256k1.hex(par.pub)
             val tagsJson = tags.joinToString(",", "[", "]") { t -> t.joinToString(",", "[", "]") { q(it) } }
             val ser = "[0,${q(pub)},$createdAt,$kind,$tagsJson,${q(content)}]"
             val id = Secp256k1.sha256(ser.toByteArray(Charsets.UTF_8))
             val ev = JSONObject()
             ev.put("id", Secp256k1.hex(id)); ev.put("pubkey", pub); ev.put("created_at", createdAt); ev.put("kind", kind)
             ev.put("tags", JSONArray(tags.map { JSONArray(it) })); ev.put("content", content)
-            ev.put("sig", Secp256k1.hex(Secp256k1.sign(id, sk)))
+            ev.put("sig", Secp256k1.hex(Secp256k1.sign(id, par)))
             return ev
         }
     }
@@ -740,7 +740,7 @@ class NetBg(
             "AUTH" -> { r.nuevoReto(m.optString(1)); r.repide = (auth(r) == 0 && r.authHasta(System.currentTimeMillis()) > 0) || r.porLotes }
             "NOTICE" -> if (NetBgRele.esLimiteAuth(m.optString(1))) authLimite(r, m.optString(1))
             // «auth-required»: se resuscribe tras identificarse
-            "CLOSED" -> if (m.optString(1) == SUB) { r.cerro(); if (NetBgRele.esLimiteAuth(m.optString(2))) { r.deja(since, sincePiso); r.repide = true; authLimite(r, m.optString(2)) } }
+            "CLOSED" -> if (m.optString(1) == SUB) { val ya = r.soloAceptadas; r.cerro(m.optString(2))?.let { r.deja(since, sincePiso); r.repide = true; authLimite(r, it); if (!ya && r.soloAceptadas) subscribe(r) } }
             "OK" -> {
                 // Fase 1 (28-11): un «no» de límite, castigo o política pone a ESTE relé en pausa para publicar (como la app; antes se ignoraba)
                 val deAuth = r.esAuth(m.optString(1)); val limA = !m.optBoolean(2) && NetBgRele.esLimiteAuth(m.optString(3)) // F-33: ni cuenta ni frena lo que publico
@@ -764,10 +764,10 @@ class NetBg(
 
     // NIP-42: se firma el reto del relé con las claves de mis etiquetas (no con el NEXO ID); cuántas se firmaron
     private fun auth(r: NetBgRele): Int {
-        val now = System.currentTimeMillis(); val mine = pubsFor(r.url); val sks = synchronized(lock) { tagSkByPub } // `lock` nunca dentro del de r
+        val now = System.currentTimeMillis(); val tandas = r.porTandas(now); val mine = pubsFor(r.url); val sks = synchronized(lock) { tagSkByPub } // `lock` nunca dentro del de r
         // elegir y apuntar, de una vez (el bucle y el que lee coinciden), y todas antes de mandar la primera: su respuesta no parece la última
         val evs = synchronized(r) { r.porFirmar(mine.filter { it in sks }, now).map { p -> event(sks.getValue(p), 22242, listOf(listOf("relay", r.url), listOf("challenge", r.reto)), "").also { r.firmada(p, it.optString("id"), now) } } }
-        MedidaRed.auth(r.url, evs.size, r.trasLimite(now)); evs.forEach { r.ws?.send(JSONArray(listOf("AUTH", it)).toString()) }
+        MedidaRed.auth(r.url, evs.size, tandas); evs.forEach { r.ws?.send(JSONArray(listOf("AUTH", it)).toString()) }
         return evs.size
     }
     private fun authLimite(r: NetBgRele, msg: String, evId: String = "") {

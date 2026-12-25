@@ -4,13 +4,12 @@
  *
  * Local y persistente (plugin saveToFile/loadFromFile, cifrado en reposo como el perfil y los fondos). NO viaja por la
  * red: cada teléfono lleva su propia cuenta desde SU punto de vista. Como cada jugada lleva el tablero completo y es
- * determinista (ttt.js/connect4.js validan todo al recibir), los dos teléfonos ven el mismo final y cuentan igual: el
+ * determinista (ttt.js valida todo al recibir), los dos teléfonos ven el mismo final y cuentan igual: el
  * que gana suma 1 victoria, el que pierde 1 derrota. Sin servidor ni sincronización.
  * Dueño 07-12: PUNTAJE por partida y CLASIFICACIÓN con selector (por ganadas / por puntaje, por juego). Por contacto y juego se
  * guarda también mi mejor puntaje contra él (b) y el mejor suyo contra mí (ob). En la clasificación salgo yo como una fila más:
  * mis ganadas/perdidas de todos y mi mejor puntaje; cada contacto con SUS ganadas contra mí (= mis derrotas) y su mejor puntaje.
  * Dueño 24-12: una tabla por juego, solo por mejor puntaje y con todos los contactos (game_records.js); sin «Todos».
- * Conecta 4: ganar 100 + 3 por hueco vacío, empate 50, perder 2 por ficha propia (los dos teléfonos calculan igual).
  * Tetris versus: los puntos de cada tablero; el del rival llega en su evento de fin (tetris_versus.js).
  */
 import { _normId } from './ble_helpers.js';
@@ -60,7 +59,7 @@ export function gameStatsInit() {
 }
 
 // Registrar el resultado de UNA partida terminada. La idempotencia (no contar dos veces la misma partida) la hace el
-// llamador con un flag por gid (connect4.js: g.recorded). result: 'win' | 'loss' | 'draw'.
+// llamador con un flag por gid (ttt.js: g.recorded). result: 'win' | 'loss' | 'draw'.
 // myScore/oppScore (opcionales): puntos de esta partida; se guarda el máximo de cada uno.
 var MAX_SCORE = 10000000;
 function _sc(v) { return (typeof v === 'number' && isFinite(v) && v >= 0) ? Math.min(MAX_SCORE, Math.floor(v)) : -1; }
@@ -131,14 +130,6 @@ function _une(de, a) {
   delete _stats[de]; _save();
 }
 try { if (typeof window !== 'undefined') window.addEventListener('nexo:contacto:unido', function (e) { var d = (e && e.detail) || {}; gameStatsReady().then(function (ok) { if (ok) _une(_normId(d.de), _normId(d.a)); }); }); } catch (e) {}
-// Conecta 4 (dueño 07-12): puntos de un color al terminar. board: 42 casillas '' | 'R' | 'Y'; winner: 'R' | 'Y' | '' (empate).
-export function c4Score(board, color, winner) {
-  var empty = 0, mine = 0;
-  for (var i = 0; i < board.length; i++) { if (!board[i]) empty++; else if (board[i] === color) mine++; }
-  if (!winner) return 50;
-  return winner === color ? 100 + 3 * empty : 2 * mine;
-}
-
 // Cabeza a cabeza contra un contacto en un juego: { w, l, d }.
 export function headToHead(nx, gameId) {
   nx = _normId(nx);

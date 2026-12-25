@@ -160,8 +160,13 @@ jobs:
         if: steps.reuso.outputs.sim != 'reusa'
         timeout-minutes: 20
         run: |
-          # normal: ~40 s. 25-12: el espejo se atoró 18 min en una parte (rev/1bf201c) y retrasó la APK: 3 min y otra vez, y si no, solo Chromium
-          timeout -k 10 180 npx playwright install --with-deps chromium || { sudo pkill apt-get; sleep 3; timeout -k 10 180 npx playwright install --with-deps chromium; } || {
+          # normal: ~40 s. 25-12: el espejo de Azure se atoró 18 min en una parte (rev/1bf201c) y 6 en otra (rev/4a7d9a2): 90 s por intento, el 2.º
+          # por el espejo principal de Ubuntu, y si no, solo Chromium
+          timeout -k 10 90 npx playwright install --with-deps chromium || {
+            sudo pkill apt-get; sleep 2
+            sudo sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
+            timeout -k 10 90 npx playwright install --with-deps chromium
+          } || {
             sudo pkill apt-get; echo "apt falló o se atoró (espejo de Ubuntu); instalo solo Chromium"
             npx playwright install chromium
           }

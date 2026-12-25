@@ -88,7 +88,7 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
 
   // ---------- P1: tenis ----------
   {
-    const [gA, gB] = await reta('Tenis', 'tenis'); let juega = true;
+    const [gA, gB] = await reta('Tenis versus', 'tenis'); let juega = true;
     const mano = setInterval(() => [gA, gB].forEach((g) => { const s = g.st; if (s.p && !s.p.va) s.r = juega ? s.p.z : (s.p.z > 500 ? 0 : 1000); }), 40);
     r.P1_van_s = await waitFor(() => (gB.st.toques | 0) >= 2, 15000);
     const foto = () => [gA, gB].map((g) => [g.st.yo, g.st.el, g.st.toques, g.st.golYo].join('/')).join(' ');
