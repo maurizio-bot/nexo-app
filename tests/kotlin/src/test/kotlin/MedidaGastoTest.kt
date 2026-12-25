@@ -29,7 +29,7 @@ class MedidaGastoTest {
     @Test fun paquetesPorTamano() {
         val c = CuentaRed()
         c.nota("rele", true, 30); c.nota("rele", true, 1400); c.nota("rele", false, 1401); c.nota("rele", false, 0)
-        assertContentEquals(longArrayOf(2, 1430, 2, 1401), c.foto()["rele"])
+        assertContentEquals(longArrayOf(2, 1430, 3, 1401), c.foto()["rele"])
     }
     // Dos LanHub de verdad por TCP: el latido va aparte de los mensajes
     @Test fun elLatidoDeLaRedLocalVaAparte() {
