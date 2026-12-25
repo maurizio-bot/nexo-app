@@ -14,6 +14,50 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Fotos, audios y archivos por internet: si uno se perdía por el camino y se volvía a subir, a veces no llegaba hasta mucho después. Ahora llega en ese intento.
+</es-419>
+<it-IT>
+- Foto, audio e file via Internet: se uno si perdeva per strada e veniva ricaricato, a volte arrivava solo molto dopo. Ora arriva a quel tentativo.
+</it-IT>
+<en-US>
+- Photos, voice notes and files over the internet: if one got lost on the way and was uploaded again, it sometimes arrived only much later. Now it arrives on that try.
+</en-US>
+<pt-BR>
+- Fotos, áudios e arquivos pela internet: se um se perdia no caminho e era enviado de novo, às vezes só chegava muito depois. Agora chega nessa tentativa.
+</pt-BR>
+<fr-FR>
+- Photos, audios et fichiers par Internet : si l’un se perdait en route et était renvoyé, il n’arrivait parfois que bien plus tard. Il arrive maintenant dès cet essai.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3850 (F-173, F-175, F-170 y F-177; 25-12-2026)
+
+<es-419>
+- Con Bluetooth y Wi-Fi a la vez, un mensaje que ya llegó no se vuelve a mandar por Bluetooth: gasta menos batería.
+- Un texto largo para alguien que se fue ya no gasta datos preguntando a cada rato. Llega cuando vuelve.
+</es-419>
+<it-IT>
+- Con Bluetooth e Wi-Fi insieme, un messaggio già arrivato non viene più rimandato via Bluetooth: meno batteria.
+- Un testo lungo per chi si è disconnesso non consuma più dati controllando di continuo. Arriva quando torna.
+</it-IT>
+<en-US>
+- With Bluetooth and Wi-Fi on together, a message that already arrived is no longer sent again over Bluetooth: less battery use.
+- A long text to someone who left no longer uses data by checking again and again. It arrives when they’re back.
+</en-US>
+<pt-BR>
+- Com Bluetooth e Wi-Fi ao mesmo tempo, uma mensagem que já chegou não é mais reenviada por Bluetooth: gasta menos bateria.
+- Um texto longo para quem saiu não gasta mais dados verificando toda hora. Ele chega quando a pessoa volta.
+</pt-BR>
+<fr-FR>
+- Avec le Bluetooth et le Wi-Fi en même temps, un message déjà arrivé n’est plus renvoyé en Bluetooth : moins de batterie.
+- Un long texte pour une personne partie n’utilise plus de données à vérifier sans cesse. Il arrive à son retour.
+</fr-FR>
+
+### APK 3846 (F-174, acuse y tope de 3 días; 25-12-2026)
+
+<es-419>
 - Juegos: Conecta 4 ya no está, el tenis se llama «Tenis versus» y el Reto de hoy muestra la fecha del día.
 - Archivos: si uno cambiaba de Bluetooth a Wi-Fi a medio envío, a veces salía ✓✓ sin haber llegado. Ya no pasa.
 - Lo que no se pudo entregar deja de reintentarse a los 3 días, y si borras un mensaje antes de que salga, ya no se envía.
@@ -38,11 +82,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Fichiers : un envoi qui passait du Bluetooth au Wi-Fi pouvait afficher ✓✓ sans être arrivé. C’est corrigé.
 - Ce qui n’a pas pu être remis n’est plus relancé après 3 jours, et un message supprimé avant son départ n’est plus envoyé.
 </fr-FR>
-<!-- /APK -->
 
-## Historial
-
-### APK por numerar (batería F-32, rev/5f51b2e; 25-12-2026)
+### APK 3844 (F-32 parte 2; 25-12-2026)
 
 <es-419>
 - Batería: con la app en segundo plano, el procesador trabaja menos.

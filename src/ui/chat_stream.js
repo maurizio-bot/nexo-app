@@ -443,7 +443,7 @@ ChatStream.prototype._sendWindow = function() {
       // textos del usuario se quedaban en «!»): lo de FONDO cede internet mientras dure la calma tras un límite; queda pendiente y Fénix
       // lo reintenta luego (lo del usuario va primero).
       if (self.type === 'file' && _isNetDevice(self.deviceId) && _grandeCorteTor(self.ble && self.ble.net, self.ackSystem && self.ackSystem._resolveNexoId ? self.ackSystem._resolveNexoId(self.deviceId) : null, self.total * self.chunkSize)) { console.log('[ChatStream] «Usar Tor siempre» a mitad: el archivo grande deja los relés normales y queda pendiente msgId=' + self.msgId); self._giveUpPending(); return; } // i18n-ok: registro. F14 c2
-      if (self._bgShouldYieldNet()) { console.log('[ChatStream] Respaldo Fénix cede (app a la vista o relés limitando): queda pendiente msgId=' + self.msgId); self._giveUpPending(!!self.ble && self.ble._foreground === true); return; } // i18n-ok: registro
+      if (self._bgShouldYieldNet()) { console.log('[ChatStream] Respaldo Fénix cede (app a la vista o relés limitando): queda pendiente msgId=' + self.msgId); self._giveUpPending(); return; } // i18n-ok: registro
       if (self._netStoredRecently(idx)) { // 3353: un relé ya lo tiene: no se republica (se espera el ✓✓)
         self.sentMask[idx] = true;
         if (!self._storedSkipLogged) { self._storedSkipLogged = true; console.log('[ChatStream] Ya guardado en un relé hace poco: no se republica, espero ✓✓ msgId=' + self.msgId); } // i18n-ok: registro
@@ -545,8 +545,8 @@ ChatStream.prototype._busyBackoff = function() {
   return _busyBackoffMs(n);
 };
 // #129: dejar el envío pendiente (se reanuda al volver a haber camino). Reutilizado por _sendFailed y por la contrapresión.
-ChatStream.prototype._giveUpPending = function(frente) { // frente (F-170): cedió a la persona; el contacto no falló
-  var self = this;
+ChatStream.prototype._giveUpPending = function() {
+  var self = this, frente = !!self.ble && self.ble._foreground === true && _isFenixTx(self.meta); // F-170: respaldo que acaba con la app a la vista (también por tiempo agotado): cedió a la persona, el contacto no falló
   var e = new Error('Contacto no disponible: queda pendiente'); e.code = 'PEER_ABSENT'; if (frente) e.cede = 'frente';
   var rej = self.reject; self.reject = null;
   self.abort();
@@ -644,8 +644,8 @@ ChatStream.prototype._onWindowTimeout = function() {
   for (var i = self._windowStartAtSend; i < self._windowEndAtSend; i++) {
     if (!self.ackedMask[i]) { allAcked = false; break; }
   }
-  // 17: por internet, una ventana sin confirmar puede ser que los relés perdieran lo que nos repartían en vivo: se les vuelve a pedir lo reciente
-  if (!allAcked && self.type === 'chat' && _isNetDevice(self.deviceId) && self.ble && self.ble.net && typeof self.ble.net.resync === 'function') { try { self.ble.net.resync(self.msgId, self.startTime - 5000); } catch (e) {} }
+  // 17: por internet, una ventana sin confirmar puede ser que los relés perdieran lo que nos repartían en vivo: se les vuelve a pedir lo reciente. F-175: con el contacto fuera, solo en la primera vuelta caída (una confirmación perdida justo antes de irse); las siguientes no gastan datos: al volver él, su aviso reanuda el envío
+  if (!allAcked && self.type === 'chat' && _isNetDevice(self.deviceId) && self.ble && self.ble.net && typeof self.ble.net.resync === 'function' && (!self._downWaitMs || self._linkUp())) { try { self.ble.net.resync(self.msgId, self.startTime - 5000); } catch (e) {} }
   console.log('[ChatStream] _onWindowTimeout. ventanaOriginal=[' + self._windowStartAtSend + ',' + self._windowEndAtSend + ') allAcked=' + allAcked + ' windowStartActual=' + self.windowStart + ' msgId=' + self.msgId);
   if (allAcked) {
     console.log('[ChatStream] Ventana original completa por ACKs tardios. Resolviendo. msgId=' + self.msgId);

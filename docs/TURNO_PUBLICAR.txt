@@ -1,1 +1,1 @@
-claude/junta-f173-f175 rev/fe686fb 2026-12-25T08:59:59.008Z
+claude/d23b-sin-gorro rev/e7f8864 2026-12-25T11:02:17.564Z

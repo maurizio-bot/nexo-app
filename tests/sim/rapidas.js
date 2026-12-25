@@ -2,7 +2,7 @@
 // revisiones rojas del día fueron e6b.js, que dura 0 s y --cambio no había elegido). Los segundos son los del CI (ci_rapidas.json), no los de esta
 // máquina: un contenedor nuevo no tiene los suyos. Si entre todas pasan de TOPE_S, primero las que leen src/ como texto (ni el grafo de imports ni el
 // mapa de cobertura las ven) y luego las más cortas, hasta el tope.
-// Poner al día la tabla: node tests/sim/rapidas.js <carpeta con los registros .log de las 12 partes de una revisión verde> <número de la corrida>
+// Poner al día la tabla: node tests/sim/rapidas.js <carpeta con los registros .log de todas las partes de una revisión verde> <número de la corrida>
 'use strict';
 const fs = require('fs');
 const path = require('path');

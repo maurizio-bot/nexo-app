@@ -262,6 +262,8 @@ function pageHelpers(SEL) {
     await ev(() => { window.__paMide = true; });
     await touch('touchStart', c.cx, c.cy);
     await ev((p) => window.__pa.asentado(p), c.path); // la onda ya llenó y el hundido terminó
+    // 25-12 (rev/fe686fb): el símbolo del camino se repinta con el dedo encima (llega una medida de señal). El hecho a propósito, no por suerte del reloj
+    if (/chat-via-ico/.test(c.name)) await ev(() => window.NEXO_pintaSubtitulo());
     const m = await ev((p) => window.__pa.pressed(p), c.path);
     let fp = null;
     if (m && !m.error && m.presionado && m.onda) {
