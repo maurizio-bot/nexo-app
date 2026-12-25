@@ -46,7 +46,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
 var BACK_GRACE_MS = 15000; // 30-11: al volver a la app, margen para que contesten al saludo antes de dar a nadie por caído
 var OFFLINE_RETRY_MS = 120000; // 02-12: sin red en el teléfono, un relé cerrado se reintenta cada 2 min (red de seguridad)
-import { netRelays } from './net_relays.js';
+import { netRelays } from './net_relays.js'; import { netUna } from './net_una.js';
 import { costoDeRed } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
 import { netTor } from './net_tor.js';
 import { netWake } from './net_wake.js';
@@ -387,7 +387,7 @@ export class NetLink {
     return this.online() && this._netContacts(true).some(function(c) { return _nid(c.nexoId || c.deviceUUID) === nx; });
   }
 
-  async _onEvent(ev, src) { // src (F-25): el relé que lo entregó, si vino de uno
+  async _onEvent(ev, src, tn) { // src (F-25): el relé que lo entregó, si vino de uno; tn (F-168): de qué tanda del nativo sale
     if (!ev || typeof ev.id !== 'string' || this.seen.has(ev.id)) return;
     if (!netEventValid(ev)) { this._badSig = (this._badSig || 0) + 1; if (this._badSig <= 3 || this._badSig % 50 === 0) console.warn('[NET] Evento con id o firma inválidos: descartado (' + this._badSig + ')'); return; }
     this.seen.set(ev.id, Date.now());
@@ -410,7 +410,7 @@ export class NetLink {
     // al futuro y el teléfono dejaba de recibir CUALQUIER mensaje por internet, para siempre. Se acota a «ahora» (igual
     // que el Estado con fecha futura, EST1).
     this._seenEv(src, ev); // F-25: sube la marca común y la del relé que lo entregó (net_relays.js), siempre acotada a «ahora»
-    this._deliver(nx, o);
+    this._deliver(nx, o, tn || { at: Number(ev.created_at) * 1000 || 0 });
   }
 
   // 3033 (dueño 12-11: «si me llega un mensaje ya debe de quedarse en el chat y no cargarse cuando yo abro el chat»): con la
@@ -466,7 +466,7 @@ export class NetLink {
       try { ev = typeof evs[i] === 'string' ? JSON.parse(evs[i]) : evs[i]; } catch (e) { ev = null; }
       if (!ev || typeof ev !== 'object') continue;
       if (tandaVa(this, tanda, ev.id)) { dup++; continue; }
-      try { await this._onEvent(ev); n++; } catch (e) {}
+      try { await this._onEvent(ev, undefined, { t: tanda.rx, ev: ev.id, at: Number(ev.created_at) * 1000 || 0 }); n++; } catch (e) {}
     }
     tandaFin(this, tanda, pl, res); // F-73: el nativo lo borra cuando está guardado
     if (n) console.log('[NET] ' + n + ' sobre(s) que el teléfono recibió en segundo plano: entran ya (sin esperar a los relés)' + (dup ? '; ' + dup + ' repetido(s) ya vistos' : ''));
@@ -503,7 +503,7 @@ export class NetLink {
 
   // 3190 (dueño 17-11): ¿etiqueta de MI buzón de solicitudes (hoy o ayer)? También con la app oculta (reqTags vacío): lo que la parte
   // nativa recibió en segundo plano entra por _drainBg y, si no se reconociera aquí, quedaría «visto» sin pasar a la bandeja.
-  _deliver(nx, o) {
+  _deliver(nx, o, tn) {
     var peer = this._peer(nx);
     // Concierto: la ubicación que manda el NATIVO del buscado (app dormida): solo la abre la app del que busca (concierto.ccNativeLoc)
     if (typeof o.ccl === 'string' && o.ccl.length < 400 && typeof window !== 'undefined' && typeof window.__nexoCCLoc === 'function') { try { window.__nexoCCLoc(nx, o.ccl); } catch (e) {} }
@@ -560,10 +560,10 @@ export class NetLink {
       return;
     }
     if (!peer.up && now - t < UP_MS) this.tick();
-    if (typeof o.p === 'string' && this.ble && typeof this.ble._onNetPayload === 'function') this.ble._onNetPayload(nx, o.p);
+    if (typeof o.p === 'string' && this.ble && typeof this.ble._onNetPayload === 'function') this.ble._onNetPayload(nx, o.p, false, tn);
     // Fase 1b (29-11, contrato B.4.3): un sobre con VARIOS paquetes juntos (pp): cada uno entra como si hubiera llegado solo, en su orden
     else if (Array.isArray(o.pp) && this.ble && typeof this.ble._onNetPayload === 'function') {
-      for (var ji = 0; ji < o.pp.length && ji < JOIN_RX_MAX; ji++) { var jp = o.pp[ji]; if (jp && typeof jp.p === 'string' && jp.p) { try { this.ble._onNetPayload(nx, jp.p); } catch (e) { console.warn('[NET] paquete ' + (ji + 1) + ' de un sobre juntado de ' + nx + ' no se pudo procesar (' + ((e && e.message) || e) + ')'); } } } // i18n-ok: registro
+      for (var ji = 0; ji < o.pp.length && ji < JOIN_RX_MAX; ji++) { var jp = o.pp[ji]; if (jp && typeof jp.p === 'string' && jp.p) { try { this.ble._onNetPayload(nx, jp.p, false, tn); } catch (e) { console.warn('[NET] paquete ' + (ji + 1) + ' de un sobre juntado de ' + nx + ' no se pudo procesar (' + ((e && e.message) || e) + ')'); } } } // i18n-ok: registro
     }
   }
 
@@ -622,16 +622,16 @@ export class NetLink {
     // Fase 1 (28-11, contrato B.5): la parte nativa escucha LO MISMO que la app (los de reserva que yo solo escucho, lo) y publica con la
     // misma política: dónde lee cada contacto (lee) y las pausas de los relés que limitan (cool), compartidas en los dos sentidos
     var lo = [], self0 = this; this.relays.forEach(function(r, u) { if (r.lo && !r.gw && self0.relayUrls().indexOf(u) < 0) lo.push(u); });
-    var cool = this.relayPauses(), nowS = Date.now();
+    var cool = this.relayPauses(), nowS = Date.now(), una = this._unaBg();
     var gt = []; try { gt = this._bgGrpTags(); } catch (e) {} // 07-12: etiquetas PÚBLICAS de los sobres de mis grupos → grupo y quién (aviso sin la app)
     this._repNote(this.relayUrls()); // SEG-3: lo que leerá mi parte nativa también es una lista que alguien puede tener
     var rh = []; try { rh = this._repHist(); } catch (e) {} // SEG-3 (07-12): la parte nativa escucha repartido como la app (escuchaEn)
-    var sig = list.map(function(c) { return c.nx + c.kraw + (c.lee || []).join(';') + (c.rep ? 'r' : '') + (c.rf ? 'f' : '') + (c.gm ? 'g' : ''); }).sort().join(',') + '|' + this._repU().join(',') + '|' + this.relayUrls().join(',') + '|' + lo.join(',') + '|' + Object.keys(cool).filter(function(u) { return cool[u].hasta > nowS; }).map(function(u) { return u + cool[u].hasta; }).join(',') + '|' + known.map(function(k) { return k.nx + ':' + k.name; }).join(',') + '|' + reqOut.join(',') + '|' + helperList().join(',') + '|' + gt.map(function(x) { return x.p; }).join(',') + '|' + rh.map(function(l) { return l.join(','); }).join(';'); // 3323; 07-12 gt y rh
+    var sig = list.map(function(c) { return c.nx + c.kraw + (c.lee || []).join(';') + (c.rep ? 'r' : '') + (c.rf ? 'f' : '') + (c.gm ? 'g' : ''); }).sort().join(',') + '|' + this._repU().join(',') + '|' + this.relayUrls().join(',') + '|' + lo.join(',') + '|' + Object.keys(cool).filter(function(u) { return cool[u].hasta > nowS; }).map(function(u) { return u + cool[u].hasta; }).join(',') + '|' + known.map(function(k) { return k.nx + ':' + k.name; }).join(',') + '|' + reqOut.join(',') + '|' + helperList().join(',') + '|' + gt.map(function(x) { return x.p; }).join(',') + '|' + rh.map(function(l) { return l.join(','); }).join(';') + '|' + JSON.stringify(una); // 3323; 07-12 gt y rh
     // Desde justo después de lo último que recogió la app (lo ya visto no vuelve a avisar)
     var since = this.state.lastSeen ? this.state.lastSeen + 1000 : Date.now() - 600000;
     if (sig === this._bgSig && !this._bgSinceDirty) return;
     this._bgSig = sig; this._bgSinceDirty = false; var sb = this._seenLag(since); // F-25: los relés que no iba oyendo, hasta dónde los oí
-    try { await pl.netBgConfig({ me: me, relays: this.relayUrls(), ru: this._repU(), rh: rh, lo: lo, cool: cool, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt, sb: sb, vis: this._seenIds(sb) }); } catch (e) {}
+    try { await pl.netBgConfig({ me: me, relays: this.relayUrls(), ru: this._repU(), rh: rh, lo: lo, cool: cool, una: una, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt, sb: sb, vis: this._seenIds(sb) }); } catch (e) {}
   }
 
   _saveState() {
@@ -643,7 +643,7 @@ export class NetLink {
   // ---------- enviar ----------
   _ttlFor(content) {
     if (/^\{"type":"vf"/.test(content)) return TTL_RT; // 3128: parte de llamada (1-a-1 o de grupo)
-    if (/^\{"type":"cq"/.test(content)) return TTL_RT; // E2 cambio de caminos: aviso de calidad, solo vale al momento
+    if (/^\{"type":"cq"|^\{"v":1,"type":"pv"/.test(content)) return TTL_RT; // E2 cambio de caminos: aviso de calidad, solo vale al momento
     if (/^\{"v":1,"t":"[cf]"/.test(content)) return TTL_CHUNK;
     return TTL_MSG;
   }
@@ -679,7 +679,7 @@ export class NetLink {
     // pida quien lo pida (acuse corto, vuelta de pendientes, red de seguridad…), salvo por una causa (net_cal.js). No por Tor directo.
     var calId = (!hello0 && typeof content === 'string' && !(this._preferTor(opts) || this._torPreferred(nx)) && this._ttlFor(content) === TTL_MSG) ? this._calId(content) : '';
     if (calId) {
-      var per = this.calPermiso(nx, calId, Date.now());
+      var per = this.calPermiso(nx, calId, Date.now(), content, !!(opts && opts.calCausa));
       if (!per.ok) {
         this._calFreno(nx, calId, per);
         // CAMBIOS (3) a2cf74b: frenado por «en vuelo», quien pidió recibe el resultado de ESE sobre (si falla, su catch reintenta)
@@ -693,10 +693,10 @@ export class NetLink {
       if (gEv) { var nowG = Date.now(); this.calSale(nx, calId, content.length, nowG); this.calGuardado(nx, calId, nowG, gEv, content); return true; }
     }
     var prio = this._prioPaquete(nx, content, opts, calId); // 06-12 (condición 5): la prioridad en el cupo de cada relé
-    var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now()); }, calOut = function(pubP, evId) {
+    var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now(), content); }, calOut = function(pubP, evId) {
       if (!calId) return;
       selfC._calVueloPon(nx, calId, pubP);
-      pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now()); });
+      pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now(), content); });
     };
     var repOk = !hello0 && typeof content === 'string' && content.length > 0 && this._ttlFor(content) !== TTL_RT && !(this._preferTor(opts) || this._torPreferred(nx));
     var rep = repOk ? this._repub.buscar(nx, content, rdia, Date.now()) : null;
@@ -827,7 +827,7 @@ export class NetLink {
     var pub = this._publishOwn(ev, null, nx);
     pub.then(function() { contents.forEach(function(p) { self._repub.guardado(nx, p, rdia); }); if (wake) self._wake(nx, false); }, function() {});
     // el calendario: cada mensaje juntado queda guardado con este mismo sobre
-    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; self._calVueloPon(nx, cid, pub); pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now()); }); });
+    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; self._calVueloPon(nx, cid, pub); pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now(), p); }); });
     return pub;
   }
 
@@ -992,7 +992,7 @@ export class NetLink {
 
 // Reestructuración 15-11: métodos de NetLink repartidos en net_relays.js, net_tor.js, net_wake.js, net_publish.js (y net_own.js, 3151; net_req.js, 3247); se unen a la clase como sus métodos normales.
 function _mixNetLink(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(NetLink.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixNetLink(netRelays); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
+_mixNetLink(netRelays); _mixNetLink(netUna); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
 export function createNet(ble) { return new NetLink(ble); }
 
 // Lo que otros archivos importan de aquí (ahora en net_link_shared.js)

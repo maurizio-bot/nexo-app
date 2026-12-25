@@ -114,14 +114,14 @@ function _slideEl(pg, it, j) {
   col.appendChild(who); col.appendChild(meta); row.appendChild(av); row.appendChild(col); info.appendChild(row);
   if (mine) {
     // mis estados: cuántos me gusta y comentarios; tocarlo abre «Mis estados» (quién, los comentarios y quitar uno)
-    var ms = document.createElement('div'); ms.className = 'nx-est-mystats'; _mineStats(ms, it.sid);
+    var ms = document.createElement('div'); ms.className = 'nx-est-mystats'; ms.setAttribute('role', 'button'); _mineStats(ms, it.sid);
     ms.addEventListener('click', function(e) { e.stopPropagation(); _above(openMyStatuses); });
     info.appendChild(ms);
   } else {
     // 2999: tocar el nombre (o su círculo) abre el chat con él
     who.title = t('est_open_chat', 'Abrir el chat');
     var chat = function(e) { e.stopPropagation(); var bi = window.bleInterface; try { if (bi && typeof bi.openChat === 'function') bi.openChat(pg.nx).catch(function() {}); } catch (err) {} };
-    who.addEventListener('click', chat); av.addEventListener('click', chat);
+    who.addEventListener('click', chat); av.addEventListener('click', chat); [who, av].forEach(function(x) { x.setAttribute('role', 'button'); });
     // comentario: le llega SOLO al dueño del estado; se manda con la tecla de enviar del teclado (sin botón)
     var f = document.createElement('form'); f.className = 'nx-est-cform'; f.setAttribute('action', '#');
     var cin = document.createElement('input'); cin.className = 'nx-est-cin'; cin.type = 'text'; cin.maxLength = 280; cin.autocomplete = 'off';

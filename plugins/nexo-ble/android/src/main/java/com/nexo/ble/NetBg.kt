@@ -229,14 +229,14 @@ class NetBg(
         } catch (e: Exception) { false }
         // Evento Nostr firmado (NIP-01); el id es el sha256 de [0,pubkey,created_at,kind,tags,content] como lo escribe JSON.stringify
         fun event(sk: ByteArray, kind: Int, tags: List<List<String>>, content: String, createdAt: Long = System.currentTimeMillis() / 1000): JSONObject {
-            val pub = Secp256k1.hex(Secp256k1.xOnly(sk))
+            val par = Secp256k1.Par(sk); val pub = Secp256k1.hex(par.pub)
             val tagsJson = tags.joinToString(",", "[", "]") { t -> t.joinToString(",", "[", "]") { q(it) } }
             val ser = "[0,${q(pub)},$createdAt,$kind,$tagsJson,${q(content)}]"
             val id = Secp256k1.sha256(ser.toByteArray(Charsets.UTF_8))
             val ev = JSONObject()
             ev.put("id", Secp256k1.hex(id)); ev.put("pubkey", pub); ev.put("created_at", createdAt); ev.put("kind", kind)
             ev.put("tags", JSONArray(tags.map { JSONArray(it) })); ev.put("content", content)
-            ev.put("sig", Secp256k1.hex(Secp256k1.sign(id, sk)))
+            ev.put("sig", Secp256k1.hex(Secp256k1.sign(id, par)))
             return ev
         }
     }
@@ -373,7 +373,7 @@ class NetBg(
     @Volatile var repHist: List<List<String>> = emptyList(); private set // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (la app)
     fun configure(me: String, relayUrls: List<String>, since: Long, list: List<Contact>, known: Map<String, String> = emptyMap(), reqOut: Set<String> = emptySet(), reqSince: Long = 0L,
                   lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap(), ru: List<String> = emptyList(),
-                  rh: List<List<String>> = emptyList(), sb: Map<String, Long> = emptyMap(), vis: Set<String> = emptySet()) {
+                  rh: List<List<String>> = emptyList(), sb: Map<String, Long> = emptyMap(), vis: Set<String> = emptySet(), una: List<String> = emptyList()) {
         synchronized(lock) {
             this.repU = ru; this.repHist = rh
             // 3204: otra cuenta: lo pendiente de pedir a los relés soltados era de la anterior
@@ -392,6 +392,7 @@ class NetBg(
             old.values.forEach { val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "fuera"); ws?.close() }
             // F-25: los que la app aún no había oído hasta ahí (al que va en vivo aquí no se le vuelve a pedir)
             sb.forEach { (u, t) -> relays[u]?.let { if (t in 1 until this.since && !(running && it.ws?.open == true && it.gapSince < 0)) it.debe(t) } }
+            una.forEach { relays[it]?.esUna() } // F-170: lo que la app sabe de cada relé
             // fase 1: las pausas de la app y las mías, juntas (la más larga manda)
             val now = System.currentTimeMillis()
             val mine = HashMap<String, RelayPolicy.Pause>(); relays.values.forEach { r -> r.pause?.let { mine[r.url] = it } }
@@ -738,7 +739,7 @@ class NetBg(
             "AUTH" -> { r.nuevoReto(m.optString(1)); r.repide = (auth(r) == 0 && r.authHasta(System.currentTimeMillis()) > 0) || r.porLotes }
             "NOTICE" -> if (NetBgRele.esLimiteAuth(m.optString(1))) authLimite(r, m.optString(1))
             // «auth-required»: se resuscribe tras identificarse
-            "CLOSED" -> if (m.optString(1) == SUB) { r.cerro(); if (NetBgRele.esLimiteAuth(m.optString(2))) { r.deja(since, sincePiso); r.repide = true; authLimite(r, m.optString(2)) } }
+            "CLOSED" -> if (m.optString(1) == SUB) { val ya = r.soloAceptadas; r.cerro(m.optString(2))?.let { r.deja(since, sincePiso); r.repide = true; authLimite(r, it); if (!ya && r.soloAceptadas) subscribe(r) } }
             "OK" -> {
                 // Fase 1 (28-11): un «no» de límite, castigo o política pone a ESTE relé en pausa para publicar (como la app; antes se ignoraba)
                 val deAuth = r.esAuth(m.optString(1)); val limA = !m.optBoolean(2) && NetBgRele.esLimiteAuth(m.optString(3)) // F-33: ni cuenta ni frena lo que publico
@@ -752,7 +753,7 @@ class NetBg(
                 }
                 copiaRespuesta(r, m.optString(1), m.optBoolean(2)) // 06-12: 2 copias (un «no» deja sitio a la reserva)
                 if (m.optBoolean(2)) { outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1), r.url) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
-                if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2))) subscribe(r) } else if (!vieja && !r.authed && m.optBoolean(2)) { r.authed = true; subscribe(r) }
+                if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2), m.optString(3))) subscribe(r) } else if (!vieja && !r.authed && m.optBoolean(2)) { r.authed = true; subscribe(r) }
             }
             "EVENT" -> if (m.optString(1) == SUB) onEvent(m.optJSONObject(2) ?: return)
             // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: queda al día
@@ -762,10 +763,10 @@ class NetBg(
 
     // NIP-42: se firma el reto del relé con las claves de mis etiquetas (no con el NEXO ID); cuántas se firmaron
     private fun auth(r: NetBgRele): Int {
-        val now = System.currentTimeMillis(); val mine = pubsFor(r.url); val sks = synchronized(lock) { tagSkByPub } // `lock` nunca dentro del de r
+        val now = System.currentTimeMillis(); val tandas = r.porTandas(now); val mine = pubsFor(r.url); val sks = synchronized(lock) { tagSkByPub } // `lock` nunca dentro del de r
         // elegir y apuntar, de una vez (el bucle y el que lee coinciden), y todas antes de mandar la primera: su respuesta no parece la última
         val evs = synchronized(r) { r.porFirmar(mine.filter { it in sks }, now).map { p -> event(sks.getValue(p), 22242, listOf(listOf("relay", r.url), listOf("challenge", r.reto)), "").also { r.firmada(p, it.optString("id"), now) } } }
-        MedidaRed.auth(r.url, evs.size); evs.forEach { r.ws?.send(JSONArray(listOf("AUTH", it)).toString()) }
+        MedidaRed.auth(r.url, evs.size, tandas); evs.forEach { r.ws?.send(JSONArray(listOf("AUTH", it)).toString()) }
         return evs.size
     }
     private fun authLimite(r: NetBgRele, msg: String, evId: String = "") {

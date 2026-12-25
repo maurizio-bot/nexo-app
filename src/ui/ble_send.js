@@ -12,6 +12,7 @@ import { btFalla } from './bt_fallos.js';
 import { _isFenixTx, _netArchivo, UPGRADE_MIN_LEFT, UPGRADE_NET_RATE } from './ble_ack_shared.js'; // 14 E4a
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js';
 import { t } from './i18n.js';
+import { esNotas } from './notas.js'; // D-2
 var LAN_ALT_RATE = 200000;  // 14 E4a: car./s que se dan por buenos al Wi-Fi local para comparar con un Bluetooth a cuentagotas
 var FLUJO_SANO_MS = 30000;   // 14 E4a: con un ACK en estos ms el flujo sigue «sano» (= CAL.RESPALDO_VENTANA_MS)
 // Build 2836 (pedido del dueño): la «red de seguridad de entrega» (10 s sin ✓✓ → buzón + toque). Desde Grande 14 E3 el plazo es
@@ -427,6 +428,7 @@ export const BLE_SEND_METHODS = {
   },
 
   sendChatMessage(deviceUUID, content, messageId, seq) {
+    if (esNotas(deviceUUID)) return Promise.resolve(); // D-2: una nota para mí se queda en este teléfono
     var self = this, ackY = self.ackSystem;
     var sinYo = ackY && ackY._sinMyNx && ackY._sinMyNx(function() { return self.sendChatMessage(deviceUUID, content, messageId, seq); }, messageId);
     if (sinYo) return sinYo; // F-ROTID2: el camino, el puente y el cifrado necesitan mi ID

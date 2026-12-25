@@ -14,9 +14,12 @@ export var SHEET_ICONS = {
   'chat-mute': '<path d="M13.7 21a2 2 0 0 1-3.4 0"/><path d="M18.6 13A17.9 17.9 0 0 1 18 8"/><path d="M6.3 6.3A6 6 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.3-5"/><path d="M2 2l20 20"/>',
   'chat-unmute': '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
   'chat-starred': '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  'chat-capl': '<path d="M7 3H5a2 2 0 0 0-2 2v2M17 3h2a2 2 0 0 1 2 2v2M7 21H5a2 2 0 0 1-2-2v-2M17 21h2a2 2 0 0 0 2-2v-2"/><path d="M12 7v10M9 10l3-3 3 3M9 14l3 3 3-3"/>', // D-18
   'chat-search': '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
   'chat-find': '<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4M7.8 16.2a6 6 0 0 1 0-8.4M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/>', // 3345: buscar entre la gente
   'chat-disappear': '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/>', // 27-11: mensajes temporales (antes sin icono)
+  'chat-tope': '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 13h18"/><path d="M7 16h.01M11 16h2"/>', // D-13: espacio de este chat (disco)
+  'chat-latigo': '<path d="M5 21c0-7 2-9 6-10s6-3 5-6-5-2.5-4.5.2"/>', // D-9: tentáculo
   'chat-block': '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>', // bloquear contacto (24-11)
   'mm-cancel': '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/>',
   // B-EST (26-11): los de las demás hojas (grupo, fondo, responder llamada) con el mismo trazo, en vez de emojis

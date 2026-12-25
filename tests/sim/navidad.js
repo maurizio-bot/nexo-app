@@ -4,7 +4,7 @@
 //  N2 sale con el pulpito, el gorro, el título y el botón; se cierra con el botón y no vuelve a salir.
 //  N3 con algo encima (bienvenida) espera y no se da por visto; con la app oculta, tampoco.
 //  N4 los textos están en los 18 idiomas y sin textos en otro idioma repetidos de español.
-//  N5 no usa red, mensajes ni permisos (solo i18n y pistas).
+//  N5 no usa red, mensajes ni permisos (solo i18n, pistas y el trazo del pulpo, que es un texto).
 // Uso: node navidad.js
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -57,7 +57,7 @@ const { importSrc } = require('./srcmod');
   ok('N4_18_idiomas', langs.length === 18 && !faltan.length && Object.keys(vistos).length === 18, faltan.join(' '));
   const src = fs.readFileSync(path.join(SRC, 'ui/navidad.js'), 'utf8');
   const imps = (src.match(/from '([^']+)'/g) || []).join(' ');
-  ok('N5_sin_red', /^from '\.\/i18n\.js' from '\.\/pistas\.js'$/.test(imps) && !/fetch|WebSocket|send[A-Z(]|Capacitor/.test(src), imps);
+  ok('N5_sin_red', /^from '\.\/i18n\.js' from '\.\/pistas\.js' from '\.\/pulpo_trazo\.js'$/.test(imps) && /^(\/\/[^\n]*\n)+export var PULPO = '[MCLZ\d ]+';\n$/.test(require('fs').readFileSync(require('path').join(__dirname, '../../src/ui/pulpo_trazo.js'), 'utf8')) && !/fetch|WebSocket|send[A-Z(]|Capacitor/.test(src), imps);
   ok('N5_arranque', /navidadArrancar\(\)/.test(fs.readFileSync(path.join(SRC, 'main_chats.js'), 'utf8')));
   fin();
 })().catch((e) => { console.log('NAVIDAD ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 500) })); process.exit(1); });

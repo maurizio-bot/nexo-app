@@ -19,6 +19,7 @@ import { historyAllowed, requestHistory } from './group_history.js'; // 24-11: h
 import { sheetRow } from './chat_sheet.js'; // B-EST (26-11): filas de hoja comunes
 import { ccStart } from './concierto.js'; // modo concierto (dueño 25-11, docs/MODO_CONCIERTO.md)
 import { ccSwitch, installCcUi } from './concierto_ui.js';
+import { corta } from './corta.js'; // F-167
 
 function _bi() { return window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface) || null; }
 function _groups() { var b = _bi(); return b && b.groups; }
@@ -143,7 +144,7 @@ export function sendGroupText(gid, wire, plain, msgId, cards, opt) {
   var vm = { msgId: msgId, messageId: msgId, contactNexoId: gid, content: wire, _own: true, status: 'sending', timestamp: Date.now(), seq: seq };
   // Se dibuja si el chat del grupo está abierto y se guarda en su historial
   _renderMessage(vm);
-  if (bi && typeof bi.noteContactMessage === 'function') bi.noteContactMessage(gid, String(plain || '').substring(0, 50), vm.timestamp);
+  if (bi && typeof bi.noteContactMessage === 'function') bi.noteContactMessage(gid, corta(plain, 50), vm.timestamp);
   gs.sendText(gid, wire, msgId, seq, opt.to || null, cards, opt.extra || null);
   return msgId;
 }

@@ -1,3 +1,4 @@
+import { corta } from './corta.js'; // F-167
 import { nfVale } from './sello_nombre.js';
 import { rxApunta, rxFallo, rxSiLoTengo, rxTrasGuardar, rxTandaEspera, rxTandaListo } from './rx_disco.js'; // S-29
 import { _isBLEContact } from './ble_helpers.js';
@@ -179,6 +180,14 @@ export const ackResume = {
     // ventanas de confirmación (ver _sendFileBest). Los ≤ 5 MB a un ausente van por el buzón de archivos desde el reenvío de pendientes.
     if (_isNetDevice(devId) && !(net && typeof net.canReach === 'function' && (typeof self.ble._caminoListo === 'function' ? self.ble._caminoListo(cid, 'net') : net.canReach(cid)) && (tx.type === 'file' ? _netArchivo(net, cid) : true))) devId = contactDeviceId; // 07-12 (C1): lo decide elegir.js
     if (!devId) return null;
+    // F-171 (diagnóstico S23 24-12, resumeausente.js): sin camino con él no arranca, tampoco si la dirección guardada del contacto es un Wi-Fi o un
+    // internet que ya no está, ni por un puente sin enlace. Sigue guardado: sale al volver su camino, o por el puente de ahora (_resendPendingMessages)
+    if (_isLanDevice(devId) && !(self.ble && self.ble.lan && self.ble.lan.canReach(cid))) return null;
+    if (devId === contactDeviceId && _isNetDevice(devId) && !(net && typeof net.canReach === 'function' && (typeof self.ble._netLlego === 'function' ? self.ble._netLlego(cid) : net.canReach(cid)))) return null;
+    if (tx.meta && tx.meta.dst && !tx.meta.fwd && !_isLanDevice(devId) && !_isNetDevice(devId) && self.ble && typeof self.ble._bleReadyFor === 'function' && !self.ble._bleReadyFor(cid)) {
+      var hop = _normId(self._resolveNexoId(devId));
+      if (!hop || !self.ble._bleReadyFor(hop)) return null;
+    }
     // #dueño 09-11 (diagnóstico S24 12:15, APK de 35 MB a la tablet por Bluetooth): un archivo que NO cabe por Bluetooth y cuyo
     // único camino de AHORA es un Bluetooth queda ⏳ SIN sellarlo ni partirlo (antes: sendFile lo sellaba entero para que
     // ChatStream lo aplazara igual, en CADA reanudación → memoria y CPU en cada vuelta). Lo re-rutea el evento de enlace
@@ -235,9 +244,13 @@ export const ackResume = {
         // Bluetooth atascado): la copia vieja del estado ya se había borrado del historial (3033) pero su transferencia quedó
         // HUÉRFANA y, sin mensaje con qué compararla, se reanudaba siempre. Una transferencia de un estado sin su mensaje se borra.
         if (!done && !m && !isHd && _isStatusTx(tx)) { console.log('[ESTADO] Transferencia huérfana de un estado para ' + cid + ' (' + tx.transferId + '): se borra sin reanudar'); done = true; }
+        // Tope del dueño (3 días un texto, 24 h un archivo), también si su mensaje ya no está en el chat (S24 25-12: tres del 14-12 arrancaban cada
+        // vez que el contacto aparecía): sin mensaje no hay ✕ ni «Intentar ya», así que se quita
+        if (!done && !m && !isHd && !(tx.meta && tx.meta.fwd) && vencido({ msgId: tx.transferId, attachmentType: tx.type === 'file' ? 'file' : null })) { console.log('[BleAckSystem] ' + tx.transferId + ': pasó su plazo y su mensaje ya no está: se borra sin reanudar'); done = true; } // i18n-ok: registro
+        if (!done && m && !isHd && m.hidden === true && vencido(m)) done = true; // un aviso oculto no tiene ✕ ni «Intentar ya»: pasado su plazo, fuera
         if (done && window.vaultRemoveOutgoingTransfer) window.vaultRemoveOutgoingTransfer(cid, tx.transferId).catch(function(){});
         // F-GRANDE: un texto largo de más de 24 h (✕ «No entregado», F-11c) no se reanuda solo; se guarda para «Intentar ya» (manualAt)
-        if (!done && m && !isHd && vencido(m)) return false; // F-22: lo oculto, a los 30 días
+        if (!done && m && !isHd && vencido(m)) return false;
         return !done;
       });
     });
@@ -314,6 +327,7 @@ export const ackResume = {
   // Solicitudes, sin ✓✓ hasta aceptarlo.
   // Con la lista de grupos sin leer, lo de un grupo (y un aviso) espera a leerla. → promesa de true si entró
   _deNoContacto(from, text, dm, key, name, id, go, nf) {
+    if (this.ble && _normId(from) === _normId(this.ble.localNexoId)) { console.warn('[E2E] Texto o archivo que dice ser mío: descartado'); return Promise.resolve(true); } // D-2 // i18n-ok: registro
     var self = this, bi = this.ble, nx = _normId(from), gs = bi && bi.groups, entra = function() { go(); return true; };
     if (!bi || typeof bi._msgRequest !== 'function' || !/^nx[0-9a-z]{8}$/.test(nx) || _isBLEContact(nx) || nx === _normId(bi.localNexoId)) return Promise.resolve(entra());
     if (dm && /^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) return Promise.resolve(entra());
@@ -404,7 +418,7 @@ export const ackResume = {
         dm.name = r[2] || undefined;
         delete dm.caption; delete dm.rp; _LOCALES.forEach(function(k) { delete dm[k]; }); // el comentario y la cita, solo sellados (abajo); lo de cada teléfono no viene de fuera
         // 4A (23-11): comentario y «ver una vez» sellados (lo de la cabecera en claro, si lo hubiera, se ignora)
-        if (r[3]) { try { var xo = JSON.parse(r[3]); opDentro(dm, xo); opOido(from, r[0].senderKey, xo.d, fileId); _xmApply(dm, xo.xm); dm.caption = (typeof xo.cp === 'string' && xo.cp) ? xo.cp.substring(0, 1000) : undefined; dm.once = xo.o1 === 1; if (xo.rp && typeof xo.rp === 'object' && typeof xo.rp.id === 'string' && xo.rp.id && xo.rp.id.length <= 120) dm.rp = { id: xo.rp.id, a: String(xo.rp.a || '').substring(0, 40), s: String(xo.rp.s || '').substring(0, 200), k: String(xo.rp.k || '').substring(0, 20) }; } catch (e) {} }
+        if (r[3]) { try { var xo = JSON.parse(r[3]); opDentro(dm, xo); opOido(from, r[0].senderKey, xo.d, fileId); _xmApply(dm, xo.xm); dm.caption = (typeof xo.cp === 'string' && xo.cp) ? corta(xo.cp, 1000) : undefined; dm.once = xo.o1 === 1; if (xo.rp && typeof xo.rp === 'object' && typeof xo.rp.id === 'string' && xo.rp.id && xo.rp.id.length <= 120) dm.rp = { id: xo.rp.id, a: corta(xo.rp.a, 40), s: corta(xo.rp.s, 200), k: String(xo.rp.k || '').substring(0, 20) }; } catch (e) {} }
         else if (dm.xs) { opSinSello(dm, from, r[0].senderKey, fileId, r[0].b64); dm.once = true; } // no se pudo abrir: por si era «ver una vez», se trata como tal (nunca al revés)
         else opSinSello(dm, from, r[0].senderKey, fileId, r[0].b64);
         delete dm.xs;

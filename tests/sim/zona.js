@@ -42,7 +42,7 @@ if (cambios.length || SOLO.length === 1 || CAMBIO) {
   // compileTestKotlin; el resto lo corre el CI»): pasada la hora ci.js no empieza ninguna prueba más (CI_TOPE_HASTA); van primero las
   // que ejecutan lo cambiado y las rápidas (orden de prepush). Las que quedan sin correr las corre la revisión del CI (rev/*, 12 partes).
   const env = Object.assign({}, process.env, { CI_TOPE_HASTA: String(Date.now() + (Number(process.env.ZONA_TOPE_MIN) || (CAMBIO ? 10 : 5)) * 60e3) });
-  if (CAMBIO) { env.PREPUSH_SIGUE = '1'; env.ZONA_CAMBIO = '1'; } // todas las rojas de una vez, no solo la primera
+  if (CAMBIO) { env.PREPUSH_SIGUE = '1'; env.ZONA_CAMBIO = '1'; if (!cambios.length) env.ZONA_RONDA = path.resolve(ROOT, execSync('git rev-parse --git-dir', { cwd: ROOT, encoding: 'utf8' }).trim(), 'nexo_ronda.json'); } // todas las rojas de una vez, no solo la primera
   if (SOLO.length === 1) { env.PREPUSH_SOLO = SOLO[0]; env.PREPUSH_SIN_CACHE = '1'; delete env.CI_TOPE_HASTA; } // la prueba nombrada corre siempre (sin tope)
   const r = spawnSync(process.execPath, [path.join(__dirname, 'prepush.js'), '--base', base], { cwd: ROOT, stdio: 'inherit', env });
   ok = r.status === 0;

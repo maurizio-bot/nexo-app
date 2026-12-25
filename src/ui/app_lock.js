@@ -59,6 +59,8 @@ function _save(k) {
 var _secHolds = {};
 var _secApplied = false;   // el nativo arranca sin FLAG_SECURE
 function _secWanted() { return !!_prefs.secure || _locked || Object.keys(_secHolds).length > 0; }
+/** D-18: ¿están bloqueadas ahora las capturas? (lo pidió el usuario, app bloqueada o un «ver una vez» a la vista) */
+export function capturasBloqueadas() { return _secWanted(); }
 function _applySecure() {
   var w = _secWanted();
   if (w === _secApplied) return Promise.resolve(null);

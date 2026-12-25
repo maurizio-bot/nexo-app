@@ -30,8 +30,8 @@ export default {
   view_once: "Bir kez görüntüle",
   add_contacts: "Kişi ekle",
   ph_search_contact: "Ad veya Nexbeat ID ile ara",
-  ph_search_name: "Ada göre ara",
-  contacts_search: "Kişilerde ara",
+  ph_search_name: "Sohbet ve mesaj ara",
+  contacts_search: "Sohbet ve mesaj ara",
   contacts_no_match: "Eşleşen kişi yok",
   add_by_id: "Nexbeat ID ile ekle (uzaktaki)",
   add: "Ekle",
@@ -96,7 +96,7 @@ export default {
   chat_error: "Hata",
   chat_edited: "Düzenlendi",
   chat_edit_late_a: "Artık düzenlenemez: ",
-  chat_edit_late_b: " dakikadan fazla geçti",
+  chat_edit_late_b: " saatten fazla geçti",
   chat_star: "⭐  Yıldızla", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Yıldızı kaldır",
   chat_pin: "📌  Sabitle",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Oyun seçin",
-  game_c4_name: "Dört Bağla",
-  chat_c4_title: "Dört Bağla",
-  chat_c4_you_paren: "Siz (",
-  chat_c4_invited: " sizi Dört Bağla oynamaya davet etti",
-  chat_c4_with: "🔴 Dört Bağla: ",
-  chat_c4_your_turn_toast: ": Dört Bağla'da sıra sizde",
   game_tetris_name: "Tetris",
   game_tetris_score: "Puan ",
   game_tetris_lines: "Satır ",

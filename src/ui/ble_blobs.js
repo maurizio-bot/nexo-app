@@ -1,3 +1,4 @@
+import { esNotas } from './notas.js'; // D-2
 import { rxClave } from '../core/id_autor.js';
 import { rxTrasGuardar, rxTandaEspera } from './rx_disco.js'; import { ptrGuarda, ptrQuita, ptrVuelve } from './ble_blobs_disco.js'; // S-29, F-73
 import { _normId, _vaultLoadMessages, _vaultAppendMessage, _safeDispatchEvent, _netNx, BLE_STATES, BT_FILE_MAX_CHARS, _isPathDev, _hasNativeMethod, _safeNativeCall } from './ble_helpers.js';
@@ -209,7 +210,7 @@ export const BLE_BLOB_METHODS = {
     console.log('[CITA] ' + nx + ' tiene un archivo de ' + Math.round(att.cita.bytes / 1048576) + ' MB para mí (' + fileId + '): marcador en el chat, le aviso que ya estoy y lo toco si hace falta');
     _vaultLoadMessages(nx).then(function(list) {
       var cur = (list || []).find(function(x) { return (x.messageId || x.msgId) === fileId; });
-      if (cur && (cur.attachmentPayload || cur.attachmentRef)) { inMap.delete(fileId); saveCitaIn(inMap); return; } // ya lo tengo
+      if (cur && (cur.attachmentPayload || cur.attachmentRef || cur.attQuitado)) { inMap.delete(fileId); saveCitaIn(inMap); return; } // ya lo tengo (o lo tuve: D-13)
       if (!cur) _vaultAppendMessage(nx, vaultMsg, false);
       self.noteContactMessage(nx, '📦 ' + (meta.name || 'archivo'), ts, fileId); // 3183: con su id
       _safeDispatchEvent('nexo:ble:messageReceived', { deviceId: deviceId, deviceUUID: nx, content: vaultMsg.content, messageId: fileId, senderName: '', senderNexoId: nx, seq: 0, timestamp: ts, attachmentType: 'file', attachmentPayload: null, attachmentMeta: meta });
@@ -253,6 +254,7 @@ export const BLE_BLOB_METHODS = {
   },
 
   sendFile(deviceUUID, fileId, base64Data, meta) {
+    if (esNotas(deviceUUID)) return Promise.resolve(); // D-2
     var self = this;
     // 3197 (hallazgo del ayudante de la 3193, 17-11): en vuelo desde ya hasta que lo toma el sistema de envío (flujo por trozos o buzón
     // de archivos, que tienen su propia marca) o falla. Antes, en el margen de 0,5 s de abajo el reenvío de pendientes lo mandaba por

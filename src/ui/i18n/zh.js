@@ -30,8 +30,8 @@ export default {
   view_once: "阅后即焚",
   add_contacts: "添加联系人",
   ph_search_contact: "按名字或 Nexbeat ID 搜索",
-  ph_search_name: "按名字搜索",
-  contacts_search: "搜索联系人",
+  ph_search_name: "搜索聊天和消息",
+  contacts_search: "搜索聊天和消息",
   contacts_no_match: "没有匹配的联系人",
   add_by_id: "通过 Nexbeat ID 添加（远距离）",
   add: "添加",
@@ -96,7 +96,7 @@ export default {
   chat_error: "错误",
   chat_edited: "已编辑",
   chat_edit_late_a: "无法再编辑：已超过 ",
-  chat_edit_late_b: " 分钟",
+  chat_edit_late_b: " 小时",
   chat_star: "⭐  收藏", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  取消收藏",
   chat_pin: "📌  置顶",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 选择游戏",
-  game_c4_name: "四子棋",
-  chat_c4_title: "四子棋",
-  chat_c4_you_paren: "你（",
-  chat_c4_invited: " 邀请你玩四子棋",
-  chat_c4_with: "🔴 四子棋 vs ",
-  chat_c4_your_turn_toast: "：四子棋轮到你了",
   game_tetris_name: "俄罗斯方块",
   game_tetris_score: "得分 ",
   game_tetris_lines: "行数 ",

@@ -10,7 +10,7 @@ import { _normId } from './chat_format.js';
 import { _isBLEContact } from './ble_helpers.js';
 import { rxApunta } from './rx_disco.js'; import { idxDe } from '../core/id_autor.js'; // S-29
 import { _showPermissionError, _wdReach } from './ui_bits.js';
-import { isGroupWire, registerGroupHd, videoGroupChatOf } from './group_media.js';
+import { isGroupWire, registerGroupHd, videoGroupChatOf } from './group_media.js'; import { esNotas } from './notas.js'; // D-2
 import { vaultBorradoPorMi, vaultHdFileName, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultReplaceAttachment, vaultSaveFile, vaultSetMessageFields } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
 import { videoNeedsAsk, askVideoQuality } from './video_calidad.js'; // F29: selector Original / Ahorro
@@ -117,6 +117,19 @@ export function _sendVideo(blob, meta, chat) {
     }).catch(function(e) { _showOwnPreparing(false); console.warn('[VIDEO] Error preparando vídeo:', e && e.message); _showPermissionError(t('media_video_fail_a', 'No se pudo preparar el vídeo (') + ((e && e.message) || 'error') + t('media_video_fail_b', '). Prueba con uno más corto, o envía una foto.')); });
   });
   function _sendVideoPreviewPath() {
+  if (esNotas(contactId)) { // D-2: en mis notas, el original entero (nada de previa y HD aparte); limpio, por si luego se reenvía
+    if (Math.ceil(blob.size / 3) * 4 > _maxB64For(contactId)) { _showOwnPreparing(false); _showPermissionError(_tooBigMessage(blob.size, contactId)); return Promise.resolve(); }
+    return cleanVideoBlob(blob).catch(function() { return null; }).then(function(cl) {
+      if (!cl && /mp4|quicktime/i.test(mime)) throw new Error('sin limpiar'); // i18n-ok: registro
+      return Promise.all([_blobToB64(cl || blob), thumbOf(blob)]);
+    }).then(function(r) {
+      _showOwnPreparing(false);
+      _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }), { chat: chat });
+    }).catch(function(e) {
+      _showOwnPreparing(false); console.warn('[VIDEO] Nota:', e && e.message); // i18n-ok: registro
+      _showPermissionError(t('media_video_fail_a', 'No se pudo preparar el vídeo (') + ((e && e.message) || 'error') + t('media_video_fail_b', '). Prueba con uno más corto, o envía una foto.'));
+    });
+  }
   if (ready && blob.size <= MAX_BLE_FILE_BYTES) {
     console.log('[VIDEO] Foto con música: va tal cual (' + Math.round(blob.size / 1024) + ' KB)');
     return Promise.all([_blobToB64(blob), thumbOf(blob)]).then(function(r) {
@@ -326,6 +339,7 @@ export function _applyHdUpgrade(cid, msgId, payload, meta, rxId, de) {
     return vaultReplaceAttachment(chat, msgId, payload, { mime: mime, format: _videoFormat(mime), hd: true, preview: false });
   }).then(function(ok) {
     if (ok === 'onceSeen') { console.log('[VIDEO] HD de ' + msgId + ' descartado: era «ver una vez» y ya se abrió'); return; }
+    if (ok === 'quitado') { console.log('[VIDEO] HD de ' + msgId + ' descartado: su archivo se quitó para liberar espacio'); return; } // D-13 · i18n-ok: registro
     if (ok === 'ajeno') return;
     if (ok === 'deleted') { console.log('[VIDEO] HD de ' + msgId + ' descartado: el otro lo eliminó para todos'); return; } // 3175
     if (!ok && meta.once) { console.log('[VIDEO] HD «ver una vez» de ' + msgId + ' sin su previa: no se guarda'); return 'fuera'; }

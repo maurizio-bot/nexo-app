@@ -32,7 +32,8 @@ export function exitsLines() {
   out.push('Cierres de la app (7 días): ' + list.length + (bad.length ? ', ' + bad.length + ' con problema' : ', ninguno con problema') + // i18n-ok
     (iso ? ' (+' + iso + ' del proceso que dibuja la pantalla, normales)' : '') + // i18n-ok
     (_res.maxMemMb ? ' · memoria máx. de la app ' + _res.maxMemMb + ' MB' : '') + (_res.error ? ' · error al leerlos: ' + _res.error : '')); // i18n-ok
-  list.slice(0, MAX_ROWS).forEach(function(e) { out.push('  ' + (e.problem ? '⚠ ' : '') + _row(e)); });
+  var nowX = _now();
+  list.slice(0, MAX_ROWS).forEach(function(e) { out.push('  ' + (e.problem ? (nowX - (e.t || 0) <= NEW_MS ? '⚠ ' : '⚠ antes: ') : '') + _row(e)); }); // F-92: la firma «cierre_con_problema» (firmas.js) es solo la de las últimas 24 h
   if (list.length > MAX_ROWS) out.push('  … y ' + (list.length - MAX_ROWS) + ' más'); // i18n-ok
   var anr = list.filter(function(e) { return e.trace; })[0];
   if (anr) { out.push('  ' + (anr.reason === 5 ? 'Pistas del fallo nativo' : 'Hilo principal en la congelada') + ' del ' + _when(anr.t) + ':'); String(anr.trace).split('\n').slice(0, 25).forEach(function(l) { out.push('    ' + l); }); } // i18n-ok

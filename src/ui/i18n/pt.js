@@ -30,8 +30,8 @@ export default {
   view_once: "Ver uma vez",
   add_contacts: "Adicionar contatos",
   ph_search_contact: "Buscar por nome ou Nexbeat ID",
-  ph_search_name: "Busque por nome",
-  contacts_search: "Buscar contatos",
+  ph_search_name: "Busque conversas e mensagens",
+  contacts_search: "Busque conversas e mensagens",
   contacts_no_match: "Nenhum contato corresponde",
   add_by_id: "Adicionar por Nexbeat ID (está longe)",
   add: "Adicionar",
@@ -96,7 +96,7 @@ export default {
   chat_error: "Erro",
   chat_edited: "Editada",
   chat_edit_late_a: "Não dá mais para editar: já passaram mais de ",
-  chat_edit_late_b: " minutos",
+  chat_edit_late_b: " horas",
   chat_star: "⭐  Favoritar", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Desfavoritar",
   chat_pin: "📌  Fixar",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Escolha um jogo",
-  game_c4_name: "Lig 4",
-  chat_c4_title: "Lig 4",
-  chat_c4_you_paren: "Você (",
-  chat_c4_invited: " convidou você para o Lig 4",
-  chat_c4_with: "🔴 Lig 4 com ",
-  chat_c4_your_turn_toast: ": sua vez no Lig 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "Pontos ",
   game_tetris_lines: "Linhas ",

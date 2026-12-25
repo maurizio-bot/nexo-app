@@ -18,7 +18,7 @@ import { _pickContact } from './ui_bits.js';
 import { _getGradientForUUID, _getInitials } from './ble_helpers.js';
 import { _hideCameraPreviewOverlay } from './camera.js';
 import { vaultAppendMessage, vaultFindContactByNexoId } from '../vault/vault_manager.js';
-import { t } from './i18n.js';
+import { t } from './i18n.js'; import { esNotas } from './notas.js';
 import { isBlocked } from './bloqueo.js'; import { sinMi } from './sin_mi.js';
 import { openCallReply, closeCallReply } from './call_reply.js';
 import { registerCallBar, minimizeCall, canMinimize, callInfo } from './call_bar.js';
@@ -924,7 +924,7 @@ var CALL_CONNECT_WAIT_MS = 15000;
 var _connecting = {};
 if (typeof window !== 'undefined') window.NEXO_startCall = function(nx, video) { _startCall(nx, video); }; // 27-11: «Llamar» de la tarjeta de un miembro (member_card.js)
 function _refreshButton() {
-  var cid = _getCurrentContactId(), gs = _bi() && _bi().groups, show = cid && !(gs && gs.isGroup(cid)) ? '' : 'none';
+  var cid = _getCurrentContactId(), gs = _bi() && _bi().groups, show = cid && !(gs && gs.isGroup(cid)) && !esNotas(cid) ? '' : 'none';
   var full = callCount() >= 2; // #222: con dos llamadas, apagados (se ven, y al tocarlos dicen por qué)
   ['nexo-call-btn', 'nexo-video-btn'].forEach(function(id) {
     var b = document.getElementById(id); if (!b) return;

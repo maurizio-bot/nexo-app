@@ -1,6 +1,6 @@
 import { _notaCamb, FILE_CHUNK_SIZE, CHAT_CHUNK_SIZE, FILE_WINDOW_SIZE, CHAT_WINDOW_SIZE, FILE_WINDOW_TIMEOUT_MS, CHAT_WINDOW_TIMEOUT_MS, _isLanDevice, _isNetDevice, _grandeCorteTor, LAN_PSEUDO_MTU, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, NET_FILE_CHUNK, NET_CHAT_CHUNK, SMALL_MTU_MIN_CHUNK, FILE_PACING_DELAY_MS, CHAT_PACING_DELAY_MS, GLOBAL_TIMEOUT_MS, INTERACTIVE_MAX_CHARS, MAX_WINDOW_RETRIES, BT_RECHUNK_WRITES, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _noResumeTx, NET_TOR_PREFER_CHUNKS, FILE_GLOBAL_TIMEOUT_MS, PEER_SAFE_MAX_MS, BULK_PRIO, BULK_YIELD_MAX_MS, BULK_YIELD_STEP_MS, _b64BodyStart, _normMac, _isBusyErr, _busyBackoffMs, _fenixYieldBle, _netFileAutoRetry, NET_FILE_AUTORETRY_BUDGET_MS, _binOk, PROTOCOL_VERSION, _nxOf, _chunkCheck, _headCheck, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, TEXT_BUSY_GRACE_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, FENIX_SILENT_RETRIES, BRIDGE_STALL_RETRIES, _normId, BRIDGE_STALL_MS, NET_BIG_MIN_CHUNKS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _isFenixTx } from './ble_ack_shared.js';
 import { MARCA } from './sello_marcas.js'; import { nfLee, nfPone, nomTrozo } from './sello_nombre.js'; import { streamPath, _bleMax } from './chat_stream_path.js';
-import { streamYield, NET_STORED_WAIT_FIRST_MS, NET_STORED_WAIT_CAP_MS, NET_STORED_WAIT_MAX_MS } from './chat_stream_yield.js';
+import { streamYield, NET_STORED_WAIT_FIRST_MS, NET_STORED_WAIT_CAP_MS, NET_STORED_WAIT_MAX_MS } from './chat_stream_yield.js'; import { corta } from './corta.js';
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): etapas y causas de cada archivo (diag. v2 ARCH)
 
 // 17: hasta cuántos trozos de internet (8000 letras c/u) sale un texto en una sola ventana (~200 KB; más largo, por ventanas como siempre)
@@ -546,8 +546,8 @@ ChatStream.prototype._busyBackoff = function() {
 };
 // #129: dejar el envío pendiente (se reanuda al volver a haber camino). Reutilizado por _sendFailed y por la contrapresión.
 ChatStream.prototype._giveUpPending = function() {
-  var self = this;
-  var e = new Error('Contacto no disponible: queda pendiente'); e.code = 'PEER_ABSENT';
+  var self = this, frente = !!self.ble && self.ble._foreground === true && _isFenixTx(self.meta); // F-170: respaldo que acaba con la app a la vista (también por tiempo agotado): cedió a la persona, el contacto no falló
+  var e = new Error('Contacto no disponible: queda pendiente'); e.code = 'PEER_ABSENT'; if (frente) e.cede = 'frente';
   var rej = self.reject; self.reject = null;
   self.abort();
   self.ackSystem.outgoingStreams.delete(self.msgId);
@@ -611,7 +611,7 @@ ChatStream.prototype._buildChunk = function(idx) {
     else if (this.meta.once) obj.o1 = 1; // #94 «ver una vez»: el medio se consume al abrirlo en el receptor
     if (this.meta.thumb) obj.th = this.meta.thumb; // miniatura JPEG del vídeo (poster) o 1.ª página del PDF
     if (this.meta.pages) obj.pg = this.meta.pages;
-    if (!this.meta.xs && typeof this.meta.caption === 'string' && this.meta.caption) obj.cp = this.meta.caption.substring(0, 1000); // 3242: comentario
+    if (!this.meta.xs && typeof this.meta.caption === 'string' && this.meta.caption) obj.cp = corta(this.meta.caption, 1000); // 3242: comentario
     if (this.meta.dst) obj.dt = this.meta.dst;
     if (this.meta.hp) obj.hp = this.meta.hp;
     if (this._so) obj.so = this._so; else if (this.meta.dst && this.meta.so) Object.assign(obj, this.meta.so); // de paso: como vino
@@ -644,8 +644,8 @@ ChatStream.prototype._onWindowTimeout = function() {
   for (var i = self._windowStartAtSend; i < self._windowEndAtSend; i++) {
     if (!self.ackedMask[i]) { allAcked = false; break; }
   }
-  // 17: por internet, una ventana sin confirmar puede ser que los relés perdieran lo que nos repartían en vivo: se les vuelve a pedir lo reciente
-  if (!allAcked && self.type === 'chat' && _isNetDevice(self.deviceId) && self.ble && self.ble.net && typeof self.ble.net.resync === 'function') { try { self.ble.net.resync(self.msgId, self.startTime - 5000); } catch (e) {} }
+  // 17: por internet, una ventana sin confirmar puede ser que los relés perdieran lo que nos repartían en vivo: se les vuelve a pedir lo reciente. F-175: con el contacto fuera, solo en la primera vuelta caída (una confirmación perdida justo antes de irse); las siguientes no gastan datos: al volver él, su aviso reanuda el envío
+  if (!allAcked && self.type === 'chat' && _isNetDevice(self.deviceId) && self.ble && self.ble.net && typeof self.ble.net.resync === 'function' && (!self._downWaitMs || self._linkUp())) { try { self.ble.net.resync(self.msgId, self.startTime - 5000); } catch (e) {} }
   console.log('[ChatStream] _onWindowTimeout. ventanaOriginal=[' + self._windowStartAtSend + ',' + self._windowEndAtSend + ') allAcked=' + allAcked + ' windowStartActual=' + self.windowStart + ' msgId=' + self.msgId);
   if (allAcked) {
     console.log('[ChatStream] Ventana original completa por ACKs tardios. Resolviendo. msgId=' + self.msgId);
@@ -756,6 +756,7 @@ ChatStream.prototype._onWindowTimeout = function() {
     // escritura nativa: un Bluetooth que el nativo del otro sí contesta (pings) pero cuya app no confirma se martillaba 8 ventanas aunque
     // el contacto ya estuviera en línea por internet (salió por Bluetooth porque en ese instante los relés reconectaban).
     if (self.windowStart === 0 && !(self.lastAckAt && Date.now() - self.lastAckAt < 2 * self.windowTimeoutMs) && self.windowRetryCount >= BT_SILENT_SWITCH_RETRIES && self._betterPathNow()) return;
+    if (self.windowStart === 0 && !self._ackAt && self.windowRetryCount >= (self._lanDormida() ? 1 : BT_SILENT_SWITCH_RETRIES) && self._lanSinApp()) return; // F-169: igual por Wi-Fi local con su app dormida
     // M10c: el otro no confirma ni un trozo (su app duerme; solo su nativo, que guarda mensajes enteros): el texto va una vez ENTERO (chat_stream_path)
     if (self.windowStart === 0 && !self._ackAt && self.windowRetryCount >= BT_SILENT_SWITCH_RETRIES && !(self.meta && (self.meta.dst || self.meta.fwd || _isFenixTx(self.meta))) && self.ackSystem._btIsBt && self.ackSystem._btIsBt(self.deviceId) && self._btWholeRescue()) return;
     // 3044: respaldo Fénix con el enlace vivo y ni un trozo confirmado → la app del otro duerme: se rinde (ver FENIX_SILENT_RETRIES)
@@ -789,8 +790,7 @@ ChatStream.prototype._onWindowTimeout = function() {
         var nxS = self._peerNexoId();
         self._etapa('dormido');
         console.log('[ChatStream] Archivo sin un trozo confirmado en ' + self.windowRetryCount + ' ventanas con el enlace vivo: la app del otro duerme; la despierto y pruebo con 1 trozo cada ' + Math.round(SLEEP_PROBE_MS / 1000) + ' s msgId=' + self.msgId);
-        try { if (nxS && self.ble && typeof self.ble._wakeSleepingPeer === 'function') self.ble._wakeSleepingPeer(nxS, 'archivo sin confirmar'); } catch (e) {}
-        try { if (nxS && self.ble && typeof self.ble._noteWakePending === 'function') self.ble._noteWakePending(nxS); } catch (e) {}
+        self._despierta(nxS, 'archivo sin confirmar');
       }
       if (nowS - self._sleepSince < SLEEP_PROBE_MAX_MS) {
         self.windowRetryCount = SLEEP_FILE_RETRIES;
@@ -841,7 +841,7 @@ ChatStream.prototype._onWindowTimeout = function() {
       if (self._netFileAutoRetryNow()) { self.windowRetryCount = 0; try { self.ackSystem._dispatchStatus(self.msgId, 'pending'); } catch (e) {} self._retransmitWindow(); return; }
       console.warn('[ChatStream] Max window retries alcanzado para', self.msgId);
       self._etapa('reintentos');
-      try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'reintentos', info: self.type + ' ' + self.msgId } })); } catch (e) {} // 2974: síntoma → diagnóstico automático
+      try { var nxR = self.ackSystem && self.ackSystem._resolveNexoId ? self.ackSystem._resolveNexoId(self.deviceId) : ''; window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'reintentos', info: (nxR ? nxR + ' ' : '') + self.type + ' ' + self.msgId } })); } catch (e) {} // 2974: síntoma → diagnóstico automático
       self.abort();
       if (self._windowReject) {
         self._windowReject(new Error('Max window retries'));

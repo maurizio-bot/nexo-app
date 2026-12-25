@@ -77,6 +77,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
         trozoDormida(link, if (datos != null) TrozosBt.conDatos(json, datos) else json, info, sealGood(json, info))
     }
     if (info.msgId.isEmpty()) return
+    val link = deviceId ?: lanNx?.let { "lan:$it" }
     // 3034 (diagnóstico S24 12-11 17:54, «reenvio_sin_fin» con …db61): una acción OCULTA (estado, foto de perfil, me gusta;
     // marca q:1) que llega con la app en segundo plano/congelada no se avisa, pero tampoco se CONFIRMABA (solo los textos,
     // al avisar, desde 2833) → el otro la reenviaba sin fin hasta que esta app volviera. Ahora se confirma igual, sin aviso
@@ -84,11 +85,10 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
     if (info.quiet) {
         // 3087: el que llama colgó (la app dormida no lo puede leer) → deja de sonar ya
         if (info.kind == BgInbox.Kind.MESSAGE && info.callEnd.isNotEmpty()) MsgNotifier.get(ctx).cancelCallFor(info.from, info.callEnd)
-        if (info.kind == BgInbox.Kind.MESSAGE && !info.call) mainHandler.postDelayed({
-            if (!appInBackground) return@postDelayed
-            if (deviceId != null) { if (frozenKeep(deviceId, json, info)) sendDeliveredAck(deviceId, info) }
-            else if (lanNx != null) { if (frozenKeep("lan:$lanNx", json, info)) sendDeliveredAckLan(lanNx, info) }
-        }, BG_NOTIFY_DELAY_MS)
+        if (info.kind == BgInbox.Kind.MESSAGE && !info.call && link != null) {
+            enteroDormida(link, json, info)
+            mainHandler.postDelayed({ enteroDormida(link, json, info, repaso = true) }, BG_NOTIFY_DELAY_MS)
+        }
         return
     }
     // #dueño 08-11: si tenés ABIERTO el chat de este remitente (o grupo), NO avisar: lo estás leyendo. Solo acá (aviso de
@@ -99,6 +99,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
     if (info.kind != BgInbox.Kind.MESSAGE && info.kind != BgInbox.Kind.NOTIFY_ONLY) return
     // Llamada: suena ya (si la app está viva también la avisa: es el mismo aviso, no sale dos veces)
     if (info.call || info.what == "call") { callVia(info, deviceId, lanNx); if (!silent) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId); return }
+    if (info.kind == BgInbox.Kind.MESSAGE && link != null) enteroDormida(link, json, info) // F-173
     mainHandler.postDelayed({
         // M10c (03-12): un aviso ya dado por un TROZO de ese mensaje (solo-aviso, sin texto) no frena el mensaje ENTERO que llega luego
         // (el rescate de chat_stream_path._btWholeRescue): se guarda y se confirma sin avisar otra vez. Antes «ya avisado» lo tiraba y
@@ -114,8 +115,8 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
             // ENTREGA firmada por Bluetooth, para que el emisor vea el ✓✓ sin esperar a que la app vuelva.
             // 3016 (diagnóstico S23 del dueño 12-11): por Wi-Fi local NO se confirmaba («esa vía confirma por su cuenta»
             // era falso con el JS congelado) y el emisor reenviaba sin fin; ahora vuelve por la misma conexión Wi-Fi.
-            if (deviceId != null) { if (frozenKeep(deviceId, json, info)) sendDeliveredAck(deviceId, info) }
-            else if (lanNx != null) { if (frozenKeep("lan:$lanNx", json, info)) sendDeliveredAckLan(lanNx, info) }
+            // F-173: la confirmación ya no espera al aviso (enteroDormida, arriba); aquí solo un repaso, por si se congeló entretanto.
+            if (link != null) enteroDormida(link, json, info, repaso = true)
         } else if (!silent) { notifyOnly(ctx, info); synchronized(bgOnlyIds) { bgOnlyIds.add(SeenMsgs.clave(info.from, info.msgId)); if (bgOnlyIds.size > 200) bgOnlyIds.remove(bgOnlyIds.first()) } }
     }, BG_NOTIFY_DELAY_MS)
 }
@@ -406,7 +407,7 @@ internal fun NexoBlePlugin.netBgConfigImpl(call: PluginCall) {
     // solicitud de contacto (NetBg.onReqEvent): todos mis contactos (NEXO ID → nombre: «ya es contacto» y el aviso de posible impostor),
     // a quién mandé yo una solicitud y desde cuándo la app ya no escucha su buzón
     val cfg = try { NetBgSaved.fromApp(call.data) } catch (e: NetBgSaved.BadConfig) { call.reject(e.message); return }
-    netBg().configure(cfg.me, cfg.relays, cfg.since, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags, cfg.ru, cfg.rh, cfg.sb, cfg.vis)
+    netBg().configure(cfg.me, cfg.relays, cfg.since, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags, cfg.ru, cfg.rh, cfg.sb, cfg.vis, cfg.una)
     netBg().gwHelp = cfg.gwHelp // 3323
     netBg().setAckKeys(HashMap(ackKeys))   // #87: para confirmar la ENTREGA (✓✓) con la app cerrada
     // 3192 (#87, dueño 17-11 «Ok»): y se guarda CIFRADA en el teléfono (solo si cambió) para que la escucha arranque aunque Android haya
@@ -628,6 +629,7 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
         val b = if (call.data.has("blocked")) MutedChats.blockedFromApp(call.getArray("blocked")) else MutedChats.blocked()
         if (call.data.has("removed")) MutedChats.setRemoved(MutedChats.blockedFromApp(call.getArray("removed")), MutedChats.blockedFromApp(call.getArray("removedGrp"))) // F-90
         if (call.data.has("comun")) MutedChats.setComun(MutedChats.comunFromApp(call.getArray("comun"))) // SEG-R 10
+        if (call.data.has("sinMn")) MutedChats.setSinMn(MutedChats.gruposFromApp(call.getArray("sinMn"))) // D-1
         if (call.data.has("sinSello")) MutedChats.sinSello = call.getBoolean("sinSello", true) != false
         if (call.data.has("blockedPast")) MutedChats.setPast(MutedChats.pastFromApp(call.getArray("blockedPast")))
         if (call.data.has("evid")) MutedChats.setEvid(MutedChats.blockedFromApp(call.getArray("evid"))) // F-91
@@ -722,4 +724,14 @@ internal fun NexoBlePlugin.netBgPresImpl(call: PluginCall) {
     if (presK.isNullOrEmpty()) { call.resolve(JSObject().put("sub", NetBgPresKs.subPub() ?: "")); return }
     val ok = NetBgPres.config(presK, call.getString("sub") ?: "", call.getString("cert") ?: "", call.getLong("desde") ?: 0L, call.getLong("hasta") ?: 0L)
     call.resolve(JSObject().put("ok", ok))
+}
+
+// D-5: la app da los mensajes programados que siguen esperando ([{id, chat, name, at}], sin su texto) al arrancar y cada vez que cambian. A su
+// hora los manda ella; si no pudo, avisa el nativo (ProgramadosHome). Los chats que ya no tienen ninguno vencido pierden su aviso.
+internal fun NexoBlePlugin.setProgramadosImpl(call: PluginCall) {
+    val ctx = appCtx ?: context
+    val l = try { Programados.leer(call.getArray("lista")) } catch (e: Exception) { call.reject("lista de programados ilegible"); return }
+    if (moveFrozen) { call.resolve(JSObject().put("ok", false)); return }
+    val fuera = call.getArray("fuera")?.let { a -> (0 until a.length()).map { a.optString(it).lowercase() } } ?: emptyList()
+    ProgramadosHome.pon(ctx, l, fuera) { ok -> call.resolve(JSObject().put("ok", ok)) }
 }

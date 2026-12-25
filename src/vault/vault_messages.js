@@ -1,12 +1,12 @@
 import { idEnLista, idxDe, idArchivo } from '../core/id_autor.js'; import { lateTs, vencido, ocultoEspera } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado, histChoque, histCoser } from '../core/firma_forma.js'; // F-11a, F-11c, F-22 · SEG-F
-import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
+import { sinEnvio } from './vault_transfers.js'; import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
 import { vaultBigxBorra } from './vault_big.js'; import { miosQuita } from './vault_mios.js';
 import { vaultEarlyReady, vaultEarlyLoaded, vaultEarlyQueue, vaultEarlyApply } from './vault_early_acts.js';
 import { pendIdxNote } from './vault_pend_idx.js'; // EDC_LIMITES cambio 3: índice de pendientes por chat
 import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop, pendDurable } from './vault_msgs_pend.js';
-import { attSave, attNota, attOlvida, attFalta, msgDurable, discoSave as _save } from './vault_disk.js'; // S-29
+import { quitadoFuera } from './vault_quita.js'; import { attSave, attNota, attOlvida, attFalta, msgDurable, discoSave as _save } from './vault_disk.js'; // S-29
 // vault_manager.js — MENSAJES y adjuntos: cargar, guardar, estados, editar, borrar, miniaturas.
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
 // v2.3.0: los adjuntos grandes van en su propio archivo (nexo_att_<msgId>.b64) y el historial guarda
@@ -20,7 +20,7 @@ var _pendingAttachments = Object.create(null);
 function _b64Valido(s) {
   return typeof s === 'string' && s.length <= 200000000 && s.length % 4 !== 1 && /^[A-Za-z0-9+/_-]*={0,2}$/.test(s);
 }
-function _attFileName(msgId) {
+export function _attFileName(msgId) {
   return 'nexo_att_' + String(msgId).replace(/[^A-Za-z0-9_-]/g, '_') + '.b64';
 }
 // Saca el payload grande del mensaje (sin await: no abrir carreras de lectura-escritura del historial)
@@ -162,7 +162,7 @@ async function _loadIdx(plugin, cid) {
 // Lee del disco índice, bloques y vivo. Devuelve { idx, blocks: [{ f, lv, n, msgs|null }], live: [] | null (no existe), liveRaw }.
 // Lanza si el índice o el vivo no se pudieron LEER, o si el índice no es JSON (chat «no leído», vault_msgs_pend.js). A2 (07-12): un
 // bloque que no se lee o no es JSON queda «opaco» (se conserva tal cual); un vivo que no es JSON vuelve en liveRaw (ver _keepRawLive).
-async function _readDisk(plugin, cid) {
+export async function _readDisk(plugin, cid) {
   var idx = await _loadIdx(plugin, cid);
   var list = idx ? idx.blocks.filter(function(b) { return b && typeof b.f === 'string'; }) : [];
   var reads = list.map(function(b) {
@@ -196,7 +196,7 @@ async function _keepRawLive(plugin, cid, d) {
   d.live = []; d.liveRaw = null; d.rawKept = f;
 }
 // Une lo leído (sin repetidos; gana el vivo, luego el bloque más nuevo) y arma el estado de segmentos
-function _mergeDisk(cid, d) {
+export function _mergeDisk(cid, d) {
   var byId = new Map(), owner = new Map();
   d.blocks.forEach(function(b) { if (b.msgs) { b.n = b.msgs.length; b.msgs.forEach(function(m) { byId.set(m.msgId, m); owner.set(m.msgId, b); }); } });
   (d.live || []).forEach(function(m) { byId.set(m.msgId, m); owner.delete(m.msgId); });
@@ -334,7 +334,7 @@ export function vaultRetryUnsaved() {
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('nexo:atrest:back', function() { try { vaultRetryUnsaved(); } catch (e) {} });
 export var _msgRetry = new Map();
  // R2 (auditoría 03-11): cid -> {timer,tries} para reintentar una escritura de mensajes que FALLÓ (sin tragarse el error)
-function _persistMessages(contactNexoId, messages, immediate) {
+export function _persistMessages(contactNexoId, messages, immediate) {
   var cid = _normId(contactNexoId);
   // A2: una lista sacada de un chat «no leído» va a sus pendientes, nunca sobre sus archivos; si entretanto ya se leyó, se UNE a lo
   // leído (no lo sustituye: le faltaría todo el historial)
@@ -463,7 +463,7 @@ export async function vaultSaveMessages(contactNexoId, messages) {
   return _withMsgLock(cid, function() { return _saveMessagesNow(cid, messages); });
 }
 // Guarda la lista ENTERA (unir contactos, Fénix): es la verdad del chat; lo que no esté en ella sale también de los bloques.
-async function _saveMessagesNow(cid, messages) {
+export async function _saveMessagesNow(cid, messages) {
   var plugin = _nativePlugin();
   if (!plugin) return false;
   if (!_segs.has(cid)) await vaultLoadMessages(cid); // para saber qué bloques tiene ya en el disco
@@ -514,7 +514,7 @@ export async function vaultAppendMessage(contactNexoId, message) {
   var cid = _normId(contactNexoId);
   // F10: el reintento visible/automático del envío nace aquí (envio_estado.js), con o sin chat abierto
   if (message._own && !message.hidden && !message.recuperado) { try { var _eid = message.msgId || message.messageId || message.id; if (_eid && typeof window !== 'undefined' && typeof window.NEXO_envioNace === 'function') window.NEXO_envioNace(cid, _eid, message.timestamp); } catch (e) { /* */ } }
-  return _withMsgLock(cid, function() { return _appendMessageNow(cid, message); });
+  if (!message._own && typeof window !== 'undefined' && window.bleInterface && window.bleInterface.localNexoId && cid === _normId(window.bleInterface.localNexoId)) return false; /* D-2: con mi propio ID, solo lo que escribo yo */ return _withMsgLock(cid, function() { return _appendMessageNow(cid, message); });
 }
 async function _appendMessageNow(cid, message) {
   var messages = _msgCache.has(cid) ? _msgCache.get(cid).slice() : (await vaultLoadMessages(cid));
@@ -563,6 +563,7 @@ async function _appendMessageNow(cid, message) {
     if (!vaultEarlyLoaded()) await vaultEarlyReady();
     early = vaultEarlyApply(cid, normalized, existing); if (ajeno) normalized.msgId = normalized.messageId = ajeno;
   }
+  if (existing && existing.attQuitado) quitadoFuera(normalized, existing); // D-13 (el de verdad que corrige a uno sin comprobar trae su archivo)
   var merged = null, ext = _externalizeAttachment(normalized, existing, cid, !!(existing && existing.attachmentRef && !existing._own && normalized.attachmentPayload) && await attFalta(_nativePlugin(), existing.attachmentRef, _pendingAttachments));
   if (existing) {
     merged = Object.assign({}, existing, normalized);
@@ -713,7 +714,6 @@ export async function vaultSetMessageFields(contactNexoId, msgId, patch) {
     return true;
   });
 }
-
 // v2.3.6: archivos de un mensaje (adjunto y HD)
 export function _deleteMessageFiles(m, msgId) {
   vaultBigxBorra(msgId, !!(m && m._own)).catch(function() {}); // 3007 y F-82: lo que iba a medias, también su HD y las copias del grupo
@@ -735,7 +735,7 @@ export async function vaultDeleteMessage(contactNexoId, msgId) {
     _persistMessages(cid, messages);
     _noteGone(msgId); if (m._own) miosQuita(cid, msgId); // 3173; F-24: lo mío borrado no vuelve
     if (!m.hidden) _tombAdd(cid, msgId, m); // S1: lo borrado por mí cuenta como «lo tengo» y la sincronía no lo trae de vuelta
-    _deleteMessageFiles(m, msgId);
+    _deleteMessageFiles(m, msgId); if (m._own) sinEnvio(cid, msgId); // borrado antes de salir: su envío a medias también (seguía arrancando sin plazo, dueño 25-12)
     return true;
   });
 }
@@ -857,10 +857,10 @@ export async function vaultReplaceAttachment(contactNexoId, msgId, payload, meta
     var idx = messages.findIndex(function(m) { return m.msgId === msgId; });
     if (idx < 0) return false;
     // 3163: un «ver una vez» ya abierto no revive: el HD que llega después se tira sin guardarlo
-    if (messages[idx].onceSeen) return 'onceSeen';
+    if (messages[idx].onceSeen) return 'onceSeen'; if (messages[idx].attQuitado) return 'quitado'; // D-13
     // 3175: tampoco uno que el otro eliminó para todos (antes o después de llegar): el HD que llega tarde se tira
     if (messages[idx].deleted && !messages[idx]._own) return 'deleted';
-    var m = Object.assign({}, messages[idx]);
+    var m = Object.assign({}, messages[idx], { attVisto: null, attCambio: Date.now() }); // D-13: este archivo aún no lo vio nadie
     var ref = m.attachmentRef || _attFileName(idArchivo(m, msgId));
     attNota(cid, ref, vaultSaveFile(ref, payload));
     m.attachmentRef = ref;

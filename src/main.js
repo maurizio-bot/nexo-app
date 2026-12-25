@@ -117,15 +117,16 @@ import { initPerf } from './ui/perf.js';
 import { initPress } from './ui/press.js'; // NEXO Touch (build 2968): un motor de presionado + háptica del sistema
 import { welcomeGuide } from './ui/welcome_guide.js'; // #dueño 05-11: guía de bienvenida la primera vez (antes del aviso de batería)
 import { nameGate, loadDisplayName, applyDisplayName } from './ui/display_name.js'; // #dueño 06-11: nombre fijo (pedido 1 vez, no se cambia)
-import { createNotifier } from './ui/notify.js';
+import { createNotifier } from './ui/notify.js'; import { presenciaTexto, presenciaEscribiendo } from './ui/presencia_viva.js'; import { pulpito } from './ui/pulpito.js'; // D-10
 import { isPreviewHidden, loadHidePreview } from './ui/chat_hide_preview.js';
 import { loadApariencia } from './ui/apariencia.js';
 import { loadModoSol } from './ui/modo_sol.js'; // 01-12 (dueño): modo sol (colores claros al sol) // cola 33: color de burbujas y letra elegidos en Ajustes → Apariencia
 import { isMuted, loadMuted } from './ui/chat_mute.js'; import { fijaCallado } from './ui/wifi_tarjeta.js';
 import { loadListView } from './ui/contacts_listview.js'; // 3219: silenciar un chat o grupo
-import { loadPins } from './ui/chat_pin.js'; // 3219: mensajes fijados arriba del chat
+import { loadTopes } from './ui/tope_chat.js'; import { loadPins } from './ui/chat_pin.js'; // 3219: mensajes fijados arriba del chat
 import { installChatMenu } from './ui/chat_menu.js'; // 3219: opciones del chat (hoy dentro de «Información», chat_info.js)
 import { installChatInfo, openChatInfo } from './ui/chat_info.js'; // dueño 27-11 (propuesta B): foto = ver la foto; nombre › = «Información»
+import { esNotas, installNotas } from './ui/notas.js'; // D-2
 import { installMemberCard } from './ui/member_card.js'; // dueño 27-11: tarjeta de un miembro del grupo
 import { initE2E } from './vault/e2e_crypto.js';
 import { ratchetInit, ratchetSafetyNumber, ratchetPeerBundle, ratchetSessionPq } from './vault/e2e_ratchet.js';
@@ -179,7 +180,7 @@ import { videoSendUse, MAX_HD_B64_BYTES, _videoTimes, _hdOutbox, _hdInFlight, _s
 import { _renderE2EBanner, _onSafetyQr } from './ui/e2e_banner.js';
 import { _msgContactMap, readReceiptsOn } from './ui/chat_state.js';
 import { _closeFullscreenMedia, _openFullscreenMedia, _thumbsInProgress, _buildFileCard, _openingFile, _openAttachmentFile, _ensurePdfThumb, _ensureVideoThumb } from './ui/file_card.js';
-import { _clearMessageContainer, _setupBackButton, _setupSwipeBack, _chatNavToken, _doChatBack } from './ui/chat_nav.js';
+import { _clearMessageContainer, _setupBackButton, _chatNavToken, _doChatBack } from './ui/chat_nav.js';
 import { pickersUse, _pendingPicker, _pickFile, _readFailed, _handleGallery, _handleFile, _reviewAndSendPhotos } from './ui/pickers.js';
 import { _renderedMessageCount, _getContactStorageKey, _saveMessageToStorage, _updateMessageStorageStatus, HISTORY_PAGE, _olderMessages, _olderContactId, _loadingOlder, _suppressAutoScroll, _olderArmed, _bindOlderMessagesScroll, _loadOlderMessages, _loadPersistedMessages, _scrollPending, _scheduleScrollToBottom, _renderMessage, _removeIncomingPlaceholder, _hdProgress, _onFileProgress, _updateMessageStatus } from './ui/render.js';
 import { _waitForBLEReady, _sendAttachment, _sendFileFor, _sendTextTo, _noteContactMessage, _sendBigFile, _photoFast, _photoBridgeOnly } from './ui/send.js';
@@ -230,7 +231,7 @@ initPress(); // NEXO Touch (build 2968, dueño 09-11): hundirse/onda/pulso + tic
 initPerf(); // ronda 2808: medición de rendimiento (pasiva: escucha eventos ya existentes)
 // v9.9.52: mensajes sin leer y notificaciones (todas las vías de llegada pasan por _handleIncomingMessage)
 loadHidePreview(); // opción por chat «Ocultar el texto en los avisos»
-loadApariencia(); loadModoSol(); loadMuted(); loadPins(); loadListView(); // 3219: silenciados (también para la parte nativa) y fijados; 01-12: quitados y archivados de la lista
+loadApariencia(); loadModoSol(); loadMuted(); loadPins(); loadTopes(); loadListView(); // 3219: silenciados (también para la parte nativa) y fijados; 01-12: quitados y archivados de la lista
 evidArranca(); // F-91: evidencia de un bloqueado
 loadBlocked(); // bloqueo (24-11): la lista también para la parte nativa (app cerrada o congelada)
 // Al DESBLOQUEAR, se le manda otra vez lo mío (foto, estados, datos) y el saludo de internet (vuelve a verme en línea)
@@ -341,7 +342,12 @@ function _viaSlot(html, text) {
   if (!html) { if (el) el.remove(); if (hd) hd.classList.remove('has-via'); _viaLastHtml = ''; return; }
   if (!el && hd) { el = document.createElement('div'); el.id = 'chat-via-ico'; el.addEventListener('click', _viaTap); hd.appendChild(el); }
   if (!el) return;
-  el.innerHTML = html; el.title = text || ''; // SVG estático (sin datos del remitente)
+  if (el._html !== html) { // 25-12: igual que antes → no se toca; si cambia con el dedo encima, la onda del toque sigue (antes cada repintado la borraba)
+    var ondas = Array.from(el.querySelectorAll('.nx-ripple, .nx-pulse'));
+    el.innerHTML = html; el._html = html; // SVG estático (sin datos del remitente)
+    ondas.forEach(function(o) { el.appendChild(o); });
+  }
+  el.title = text || '';
   el.setAttribute('role', 'button'); el.dataset.via = _viaNow || ''; el.dataset.q = _viaQ || ''; // F5 e5: b azul · i amarillo · m rojo
   hd.classList.add('has-via');
   _viaFade(el, html);
@@ -349,6 +355,8 @@ function _viaSlot(html, text) {
 function _refreshLinkSubtitle() {
   var sub = document.getElementById('chat-contact-subtitle');
   var bi = window.bleInterface, cid = _getCurrentContactId();
+  pulpito(!!cid && presenciaEscribiendo(cid)); // D-10: el pulpito teclea junto al nombre
+  if (sub && esNotas(cid)) { _viaSlot(''); sub.textContent = _t('notas_s', 'Solo tú las ves'); return; } // D-2
   if (sub && bi && bi.groups && bi.groups.isGroup(cid)) { _viaSlot(''); sub.textContent = groupSubtitle(bi.groups.get(cid)); return; } // ronda 2758
   if (!sub || !bi || typeof bi.linkOf !== 'function' || !cid) { _viaSlot(''); return; }
   var via = bi.linkOf(cid, true); // P4·F4: la vista de la cabecera cuenta el buzón/FCM de quien se fue («me voy»)
@@ -374,7 +382,10 @@ function _refreshLinkSubtitle() {
   _viaQ = q;
   _viaNow = via;
   _viaSlot(r.ico, r.text);
+  var viva = presenciaTexto(cid); // D-10: en línea, última vez (el aviso de señal débil va antes)
+  if (viva && !r.note) { r.note = '<span class="nx-viva"></span>'; r.viva = viva; }
   sub.innerHTML = r.note;       // solo texto fijo (sin datos del remitente)
+  if (r.viva) sub.firstChild.textContent = r.viva;
   sub.title = r.text;           // tooltip accesible con la palabra completa (Wi-Fi/Internet/Bluetooth)
 }
 // Ronda 2826 (pedido del dueño): un nombre de contacto largo se parte en DOS líneas en vez de cortarse. El nombre es un
@@ -501,6 +512,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 // 3219: opciones del chat al tocar el círculo de la cabecera (buscar, destacados, silenciar) y el altavoz tachado
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatMenu); else installChatMenu();
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatInfo); else installChatInfo();
+installNotas(); // D-2
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installMemberCard); else installMemberCard();
 window.NEXO_openChatInfo = openChatInfo; // la tarjeta de un miembro («Info») abre su página
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatHeadFit); else installChatHeadFit(); // dueño 25-11: cabecera que no se encima
@@ -708,7 +720,7 @@ window.addEventListener('nexo:e2e:held', function(e) {
   var d = (e && e.detail) || {};
   if (d.nexoId && d.nexoId === _normId(_getCurrentContactId())) _renderE2EBanner();
   // En la lista de chats: aviso en el último mensaje del contacto
-  if (d.nexoId) _noteContactMessage(d.nexoId, '⚠️ Mensaje retenido: clave cambiada', Date.now());
+  if (d.nexoId && !d.callado) _noteContactMessage(d.nexoId, '⚠️ Mensaje retenido: clave cambiada', Date.now());
 });
 
 
@@ -752,5 +764,6 @@ window.NEXO_sendVideo = _sendVideo; // pruebas (tests/sim/video.js)
 window.NEXO_sendAttachment = _sendAttachment; // pruebas (tests/sim/once.js: foto de una vez)
 if (typeof module !== 'undefined' && module && module.hot) module.hot.accept();
 // Para main_chats.js (reestructuración 15-11)
+window.NEXO_pintaSubtitulo = _refreshLinkSubtitle; // D-10
 export { _notifier, _autoScan, _refreshLinkSubtitle };
 arranquePaso('código'); // F-156: al final del archivo: todo lo de arriba corrió

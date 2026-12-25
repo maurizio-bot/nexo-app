@@ -37,9 +37,15 @@ const stOf = async (p, chat, text) => { const m = await own(p, chat, text); retu
   const upAB = () => { netA.tick(); const p = netA.peers.get(idB); return !!(p && p.up); };
   r.E1_llaves_s = llaves;
   r.E1_en_linea = await waitFor(upAB, 30000) !== null;
+  // D-10: lo que A ve debajo del nombre, por internet: «en línea», y al irse B, «última vez» (sin un solo sobre más de B)
+  await openChatWith(A, ['A', 'B']);
+  const sub = () => (A.win.document.getElementById('chat-contact-subtitle') || {}).textContent || '';
+  r.E2c_ve_en_linea_s = await waitFor(() => /^en línea/.test(sub()), 12000); await sleep(6000); // lo que se piden al abrir el chat, terminado
   // E2: B se va
-  B.setVis('hidden');
+  const nH = ((netB._pubStats && netB._pubStats.t) || []).length; B.setVis('hidden');
   r.E2_ido_s = await waitFor(() => !upAB(), 15000);
+  r.E2c_ve_ultima_vez_s = await waitFor(() => /^última vez/.test(sub()), 8000); await closeChat(A);
+  r.E2_sobres_tras_irse = ((netB._pubStats && netB._pubStats.t) || []).slice(nH).map((x) => x[1]);
   // E2b (P4·F4): el «me voy» firmado de B + su token del toque: A lo sigue alcanzando por buzón/FCM (canReach sigue false)
   const biA = A.win.bleInterface, pB2 = netA.peers.get(idB) || {};
   pB2.fcmToken = pB2.fcmToken || ('F'.repeat(40));
@@ -104,7 +110,7 @@ const stOf = async (p, chat, text) => { const m = await own(p, chat, text); retu
   await sleep(200);
   r.E6_viejo_descartado = r.E6_hay_aviso && !((netA.peers.get(idB) || {}).presT > 0);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.E1_llaves_s !== null && r.E1_en_linea && r.E2_ido_s !== null && r.E2b_firmado && r.E2b_canReach_false && r.E2b_alcanza && r.E2b_hechos && r.E2b_cabecera_internet && r.E2b_sin_token_ni_buzon && r.E2b_sin_firma_no_cuenta && r.E2b_sin_vaiven && r.E3_vuelve_s !== null && r.E3_sin_saludos && r.E4_no_saluda && r.E5_falso_rechazado && r.E6_viejo_descartado && !r.errores.length;
+  const ok = r.E1_llaves_s !== null && r.E1_en_linea && r.E2_ido_s !== null && r.E2c_ve_en_linea_s !== null && r.E2c_ve_ultima_vez_s !== null && r.E2b_firmado && r.E2b_canReach_false && r.E2b_alcanza && r.E2b_hechos && r.E2b_cabecera_internet && r.E2b_sin_token_ni_buzon && r.E2b_sin_firma_no_cuenta && r.E2b_sin_vaiven && r.E3_vuelve_s !== null && r.E3_sin_saludos && r.E4_no_saluda && r.E5_falso_rechazado && r.E6_viejo_descartado && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PRESENCIAE2E ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_presenciae2e.txt'), logs.join('\n'));

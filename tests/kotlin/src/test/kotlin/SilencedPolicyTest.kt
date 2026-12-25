@@ -47,4 +47,12 @@ class SilencedPolicyTest {
         val varios = SilencedPolicy.alertVerdict("quiet", 3, false, 0, true)
         assertTrue(varios.startsWith("NO suena: ") && varios.contains("sin sonido") && varios.contains("total") && varios.contains("en silencio"))
     }
+
+    // F-170: Android tarda en publicarlo: se mira 1 s después, no en el mismo instante; si ya se quitó por leerlo, no se culpa al sistema
+    @Test fun elAvisoSeCompruebaUnSegundoDespues() {
+        val cola = ArrayList<Pair<Long, () -> Unit>>(); var publicado = false; var sigue = true; val dicho = ArrayList<Boolean?>()
+        fun mira() = SilencedPolicy.quedo({ ms, f -> cola.add(Pair(ms, f)) }, { publicado }, { sigue }, { dicho.add(it) })
+        mira(); assertTrue(dicho.isEmpty(), "aún no"); assertEquals(1000L, cola[0].first); publicado = true; cola[0].second(); assertEquals(listOf<Boolean?>(true), dicho)
+        publicado = false; mira(); cola[1].second(); assertEquals(false, dicho.last(), "de verdad no quedó"); sigue = false; mira(); cola[2].second(); assertEquals(null, dicho.last(), "se leyó antes")
+    }
 }

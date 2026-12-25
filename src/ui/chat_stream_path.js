@@ -1,4 +1,4 @@
-import { _netArchivo, _isLanDevice, _isNetDevice, _normMac, _normId, _isFenixTx, NET_SILENT_PROBE_MS, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS } from './ble_ack_shared.js';
+import { _netArchivo, _isLanDevice, _isNetDevice, _normMac, _normId, _isFenixTx, NET_SILENT_PROBE_MS, NET_TEXT_ONE, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS } from './ble_ack_shared.js';
 
 // Métodos de ChatStream sobre el CAMINO del envío: enlace muerto, sondeo, camino mejor ya listo, quién es el otro extremo.
 // 30-11: movidos TAL CUAL desde chat_stream.js (pasaba de 1.000 líneas); chat_stream.js los une a la clase (como métodos normales).
@@ -86,6 +86,45 @@ P._btWholeRescue = function() {
   var p = ack._sendWithRetryRaw(self.deviceId, self.content, id, seq, undefined, undefined, (self.meta && self.meta.fwd) ? { claro: 'puente' } : undefined);
   var e0 = ack.pendingAcks.get(id); if (e0) e0.rescue = true;
   p.then(function(v) { if (res) res(v); }, function(e) { if (rej) rej(e); });
+  return true;
+};
+// Toque a quien no confirma un archivo, y se apunta para repetirlo. F-169: sin decírselo antes a lan, por Wi-Fi no se le tocaba.
+P._despierta = function(nx, why) {
+  var bi = this.ble; if (!nx || !bi) return;
+  try { if (_isLanDevice(this.deviceId) && bi.lan && typeof bi.lan.appCalla === 'function') bi.lan.appCalla(nx); } catch (e) {}
+  try { if (typeof bi._wakeSleepingPeer === 'function') bi._wakeSleepingPeer(nx, why); } catch (e) {}
+  try { if (typeof bi._noteWakePending === 'function') bi._noteWakePending(nx); } catch (e) {}
+};
+// F-169 (S23 3812): el Wi-Fi local puede avalarlo solo el teléfono del otro (reto F-69) o seguir vivo con su app dormida. Un texto en trozos
+// (también una edición o una reacción larga) del que nadie confirma ni un trozo no sigue insistiendo por ahí: se le toca y, si hay internet,
+// va a su buzón con el mismo sobre y el mismo id (llega una vez). Sin internet sigue por el Wi-Fi, como siempre. Quien guarda los trozos sin
+// la app (F-37) confirma antes de la primera espera: no pasa por aquí.
+P._lanDormida = function() { var l = this.ble && this.ble.lan; return _isLanDevice(this.deviceId) && !!(l && typeof l.sinApp === 'function' && l.sinApp(this._peerNexoId())); };
+P._lanSinApp = function() {
+  var self = this, bi = self.ble, ack = self.ackSystem;
+  if (self.type !== 'chat' || !_isLanDevice(self.deviceId) || !bi || !ack || (self.meta && (self.meta.dst || self.meta.fwd || _isFenixTx(self.meta)))) return false;
+  var nx = self._peerNexoId(), lan = bi.lan, net = bi.net;
+  if (!/^nx[0-9a-z]{8}$/.test(nx) || !lan || typeof lan.appCalla !== 'function') return false;
+  if (!self._sinAppAt) {
+    self._sinAppAt = Date.now(); lan.appCalla(nx);
+    try { if (typeof bi._wakeSleepingPeer === 'function') bi._wakeSleepingPeer(nx, 'texto sin confirmar por Wi-Fi'); } catch (e) {} // i18n-ok: registro
+  }
+  if (!net || typeof net.mailboxOk !== 'function' || !net.mailboxOk(nx)) return false;
+  // Uno que no cabe en un solo paquete necesita que él conteste por internet: si no se le oye por ahí, sigue por el Wi-Fi hasta que despierte
+  var largo = String(self.content || '').length > NET_TEXT_ONE;
+  if (largo && !(typeof bi._netLlego === 'function' ? bi._netLlego(nx) : net.canReach(nx))) return false;
+  console.log('[ChatStream] ' + self.msgId + ': su app no confirma por Wi-Fi ni un trozo en ' + self.windowRetryCount + ' ventanas: va por internet'); // i18n-ok: registro
+  var dev = 'net:' + nx, id = self.msgId;
+  if (largo) { ack._restartStream(self, id, dev, false, 'wl_sin_app'); return true; }
+  var res = self.resolve, rej = self.reject, seq = self.meta && self.meta.seq;
+  self.resolve = null; self.reject = null;
+  self.abort();
+  if (ack.outgoingStreams.get(id) === self) ack.outgoingStreams.delete(id);
+  // sin ✓✓ a tiempo (el toque tarda, está en el buzón): es una espera (⏳), no un fallo
+  ack._sendWithRetryRaw(dev, self.content, id, seq).then(function(v) { if (res) res(v); }, function(e) {
+    if (e && !e.code) e.code = 'PEER_ABSENT';
+    if (rej) rej(e);
+  });
   return true;
 };
 // 3124: el NEXO ID del otro extremo de este flujo (para despertarlo): el destinatario del archivo o el dueño del enlace

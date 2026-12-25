@@ -57,7 +57,7 @@ class TrozosDormida {
   constructor(pregunta, atiende) { this.pregunta = pregunta; this.atiende = atiende; this.cola = []; this.vivaAt = 0; }
   llega(t) {
     if (this.congelada) { this.atiende(t); return; }
-    if (!this.preguntando && Date.now() - this.vivaAt <= VALE_MS) return;
+    if (!t.entero && !this.preguntando && Date.now() - this.vivaAt <= VALE_MS) return;
     this.cola.push(t);
     if (this.preguntando) return;
     const v = this.preguntando = {};

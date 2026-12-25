@@ -4,7 +4,8 @@ package com.nexo.ble
  * F-37 parte 2 y F-68 (bloque «tres estados»): la app está en segundo plano y llega un trozo de una foto, voz, archivo o texto largo.
  * Si la app sigue viva lo recibe y lo confirma ella; si el teléfono la congeló, nadie contestaba y el envío se quedaba parado.
  * Antes de decidir se le pregunta a la web ([pregunta]: una orden mínima que solo contesta si corre de verdad):
- *  - contesta: es cosa suya, y no se vuelve a preguntar en VALE_MS;
+ *  - contesta: es cosa suya, y no se vuelve a preguntar en VALE_MS (por un mensaje entero sí, F-173: es uno solo, y si el teléfono la
+ *    congeló justo después de contestar se quedaba sin ✓✓ y el otro lo repetía);
  *  - no contesta en PLAZO_MS: congelada. Lo que llegó mientras tanto y lo que siga va a [atiende] (TrozosBt: disco y luego confirmar)
  *    hasta que la web conteste. La app recibe además los mismos trozos al descongelarse; los repetidos los descarta ella.
  * Equivocarse es inofensivo: guardar de más es un repetido, y lo que falte en disco TrozosBt lo vuelve a pedir.
@@ -17,7 +18,8 @@ class TrozosDormida(
     private val log: (msg: String) -> Unit,
     private val now: () -> Long
 ) {
-    class Trozo(val link: String, val json: String, val info: BgInbox.Info, val sello: Boolean)
+    /** [entero]: no es un trozo sino un mensaje completo (F-173). */
+    class Trozo(val link: String, val json: String, val info: BgInbox.Info, val sello: Boolean, val entero: Boolean = false)
     companion object {
         const val PLAZO_MS = 1500L
         const val VALE_MS = 2000L
@@ -31,7 +33,7 @@ class TrozosDormida(
 
     @Synchronized fun llega(t: Trozo) {
         if (congelada) { atiende(t); return }
-        if (!preguntando && now() - vivaAt in 0..VALE_MS) return
+        if (!t.entero && !preguntando && now() - vivaAt in 0..VALE_MS) return
         if (pesa + t.json.length <= MAX_COLA) { cola.add(t); pesa += t.json.length }
         if (preguntando) return
         preguntando = true
@@ -51,6 +53,29 @@ class TrozosDormida(
         l.forEach { atiende(it) }
     }
     private fun suelta() { cola.clear(); pesa = 0 }
+}
+
+/**
+ * F-173 (S23 3838: 49 repetidos por Bluetooth en 31 min): los mensajes enteros que llegan con la app congelada. Antes se confirmaban a los
+ * 4 s, con el aviso, y las copias que llegaban después no se contestaban: quien manda repite al cabo de 1 s y salían 4 de cada uno.
+ * Primero al disco y luego la ✓✓; una copia igual a lo ya guardado solo se confirma otra vez (la ✓✓ anterior se pudo perder).
+ */
+class EnterosDormida(private val guarda: (TrozosDormida.Trozo) -> Boolean, private val confirma: (TrozosDormida.Trozo) -> Unit) {
+    companion object { const val MAX = 500 }
+    private val hechos = LinkedHashSet<String>()
+    // La misma copia = lo mismo que ata el sello `s2` (texto y marcas). La hora y el número del sobre cambian en cada reenvío y nadie los firma:
+    // contando con ellos se guardaba cada reenvío, y quien repitiera un mensaje cambiándolos llenaba el buzón.
+    private fun clave(t: TrozosDormida.Trozo) = "${t.info.from.lowercase()}|${t.info.msgId}|" +
+        try { SelloMarcas.campos(org.json.JSONObject(t.json), t.info.from, "") } catch (e: Exception) { "${t.json.length}|${t.json.hashCode()}" }
+    @Synchronized fun tiene(t: TrozosDormida.Trozo): Boolean = clave(t) in hechos
+    @Synchronized fun llega(t: TrozosDormida.Trozo) {
+        val k = clave(t)
+        if (k !in hechos) {
+            if (!guarda(t)) return // buzón lleno: sin ✓✓, el otro reintenta
+            hechos.add(k); if (hechos.size > MAX) hechos.remove(hechos.first())
+        }
+        confirma(t)
+    }
 }
 
 /** Lo que atiende los trozos es de UNA instancia del plugin (la de la vieja se quedaría con sus enlaces y su web ya cerrados). */

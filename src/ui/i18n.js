@@ -155,7 +155,8 @@ export function applyStaticI18n(root) {
     r.querySelectorAll('[data-i18n]').forEach(function(el) { var k = el.getAttribute('data-i18n'); if (k) el.textContent = t(k); });
     r.querySelectorAll('[data-i18n-ph]').forEach(function(el) { var k = el.getAttribute('data-i18n-ph'); if (k) el.setAttribute('placeholder', t(k)); });
     r.querySelectorAll('[data-i18n-title]').forEach(function(el) { var k = el.getAttribute('data-i18n-title'); if (k) el.setAttribute('title', t(k)); });
-    r.querySelectorAll('[data-i18n-label]').forEach(function(el) { var k = el.getAttribute('data-i18n-label'); if (k) el.setAttribute('data-label', t(k)); }); // etiqueta que el CSS pinta con attr(data-label) (menú «+»)
+    r.querySelectorAll('[data-i18n-aria]').forEach(function(el) { var k = el.getAttribute('data-i18n-aria'); if (k) el.setAttribute('aria-label', t(k)); });
+    r.querySelectorAll('[data-i18n-label]').forEach(function(el) { var k = el.getAttribute('data-i18n-label'); if (k) { el.setAttribute('data-label', t(k)); el.setAttribute('aria-label', t(k)); el.setAttribute('role', 'button'); } }); // etiqueta que el CSS pinta con attr(data-label) (menú «+»)
   } catch (e) {}
 }
 

@@ -172,7 +172,7 @@ if (mode === 'vectors') {
 if (mode === 'relay') {
   const require = createRequire(import.meta.url);
   const { NostrRelay } = require(path.join(here, '../sim/nostr_relay.js'));
-  const relay = new NostrRelay({ authRequired: true, latencyMs: 5 });
+  const relay = new NostrRelay(process.argv[3] === 'una' ? { unaPorConexion: 20, latencyMs: 5 } : { authRequired: true, latencyMs: 5 }); // F-170: una clave por conexión
   const url = await relay.start();
   say('URL ' + url);
   const WS = createRequire(path.join(here, '../sim/nostr_relay.js'))('ws');

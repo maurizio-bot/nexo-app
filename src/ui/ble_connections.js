@@ -7,7 +7,6 @@ import { t } from './i18n.js';
 import { BLE_STATES, _getBLEContacts, _showToast, _netNx, _lanNx, _getContactByDeviceId, _getContactByUUID, _hasNativeMethod, _isBLEContact, _isResendable, _normId, _normMac, _safeDispatchEvent, _safeNativeCall, _vNx, _vaultLoadMessages, _wakeShouldFire, _wakeAdvance, _wakeNewEntry, WAKE_GIVEUP_MS, _isQuietHidden, _isPathDev, _pendMaybe } from './ble_helpers.js';
 import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
-import { baseTick } from './ble_base.js';
 import { ScanCal, SCAN_CAL_NONET, SCAN_CAL_NET_RESTART_MS } from './scan_cal.js';
 import { btBuscarAlEncender } from './bt_aviso.js';
 
@@ -111,7 +110,6 @@ const _BLE_CONNECTION_METHODS_BASE = {
 
   _runSupervisorCycle() {
     var self = this;
-    baseTick(self); // fase 2, paso 0: línea de base (solo cuenta)
     try { if (self.ackSystem && typeof self.ackSystem.upgradeAll === 'function') self.ackSystem.upgradeAll('repaso'); } catch (e) {} // 3080
     // Build 2967 (Fase A, entrega offline): tocar (wake FCM) a los contactos con PENDIENTES, ANTES de la compuerta de abajo
     // (que corta si no hay enlaces vivos — justo el caso offline). El propio tick tiene su freno de 30 s.
@@ -161,12 +159,13 @@ const _BLE_CONNECTION_METHODS_BASE = {
     self._lastWakeTick = now;
     self._pendingWake.forEach(function(entry, nx) {
       var via = (typeof self.linkOf === 'function') ? self.linkOf(nx) : null;
-      if (via === 'wifi') { self._pendingWake.delete(nx); return; } // Wi-Fi comprobado: su app contestó → lo entrega el camino normal
+      var sinApp = via === 'wifi' && !!(self.lan && typeof self.lan.sinApp === 'function' && self.lan.sinApp(nx)); // F-169: por Wi-Fi contesta su teléfono, no su app
+      if (via === 'wifi' && !sinApp) { self._pendingWake.delete(nx); return; } // Wi-Fi comprobado: su app contestó → lo entrega el camino normal
       // 3088 (idea del dueño 14-11: «cada mensaje a un teléfono dormido lleva su despertador hasta que haya confirmación»): con un
       // enlace Bluetooth o internet que PARECE vivo, la app del otro puede estar dormida (el vivo del 14-11: Bluetooth sano, nativo
       // contestando, 40 min sin confirmar y sin nadie que lo despertara). Ya no sale de la lista por verse alcanzable: sale cuando
       // no queda nada suyo sin confirmar desde hace un rato; mientras, se le sigue tocando con el mismo freno creciente.
-      var reach = (via === 'bluetooth' || via === 'internet');
+      var reach = (via === 'bluetooth' || via === 'internet' || sinApp);
       var d = _wakeShouldFire(entry, now, WAKE_GIVEUP_MS);
       // F-100: el toque anterior no salió: se repite pronto, sin esperar el turno siguiente (hasta 6 h) ni gastar un intento
       var otraVez = d === 'wait' && !!(self.net && typeof self.net.toqueRepetir === 'function' && self.net.toqueRepetir(nx));
@@ -465,7 +464,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
   // la vez, para saber si está cerca. Después solo si falla (pendiente sin ✓✓ pasado el margen).
   _calOnSent(nexoId) {
     var self = this, nx = _normId(nexoId);
-    if (!/^nx[0-9a-z]{8}$/.test(nx) || self.isDummyMode || !self.nativePlugin) return;
+    if (!/^nx[0-9a-z]{8}$/.test(nx) || nx === _normId(self.localNexoId) || self.isDummyMode || !self.nativePlugin) return; // D-2: una nota para mí no busca a nadie
     var now = Date.now();
     if (!self._calLastTalk) self._calLastTalk = new Map();
     var last = self._calLastTalk.get(nx) || 0;

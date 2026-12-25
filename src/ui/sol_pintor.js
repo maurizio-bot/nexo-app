@@ -18,6 +18,7 @@
 export var SOL_KEEP = ['.message.own', '.nx-btn-p', '.send-btn', '#ble-fab-btn', '.ble-unread-badge', '.nx-btn-primary', '.ble-btn-add-small',
   '.ble-btn-scan-round', '#ble-addid-btn', '#nexo-group-create', '#nexo-share-send', '.fw-send', '.emoji-jumbo', '.msg-sticker',
   '.ble-contact-avatar', '.nx-person-av', '.chat-contact-avatar',
+  '#nx-pulpito', // D-10: el pulpito que teclea, con sus colores; sus teclas al sol, en nexo_theme.css
   // 03-12 (dueño, foto del modo concierto al sol: «los colores se ven afectados y no es posible entender»): los colores que SON un
   // significado (🔵 juntos 🟢 cerca 🟡 intermedio 🔴 lejos, avisos amarillos) no se invierten: el amarillo salía café y el rojo rosa.
   // Se quedan como en oscuro; al sol llevan un aro oscuro para verse sobre el fondo claro (nexo_theme.css, html.nx-sol .nx-sem).

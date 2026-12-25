@@ -30,8 +30,8 @@ export default {
   view_once: "Xem một lần",
   add_contacts: "Thêm liên hệ",
   ph_search_contact: "Tìm theo tên hoặc Nexbeat ID",
-  ph_search_name: "Tìm theo tên",
-  contacts_search: "Tìm liên hệ",
+  ph_search_name: "Tìm trò chuyện và tin nhắn",
+  contacts_search: "Tìm trò chuyện và tin nhắn",
   contacts_no_match: "Không có liên hệ phù hợp",
   add_by_id: "Thêm bằng Nexbeat ID (ở xa)",
   add: "Thêm",
@@ -96,7 +96,7 @@ export default {
   chat_error: "Lỗi",
   chat_edited: "Đã sửa",
   chat_edit_late_a: "Không thể sửa nữa: đã quá ",
-  chat_edit_late_b: " phút",
+  chat_edit_late_b: " giờ",
   chat_star: "⭐  Gắn sao", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Bỏ gắn sao",
   chat_pin: "📌  Ghim",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Chọn trò chơi",
-  game_c4_name: "Connect 4",
-  chat_c4_title: "Connect 4",
-  chat_c4_you_paren: "Bạn (",
-  chat_c4_invited: " đã mời bạn chơi Connect 4",
-  chat_c4_with: "🔴 Connect 4 với ",
-  chat_c4_your_turn_toast: ": đến lượt bạn trong Connect 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "Điểm ",
   game_tetris_lines: "Hàng ",

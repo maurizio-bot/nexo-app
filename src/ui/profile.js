@@ -21,8 +21,9 @@ import { ponerBotonAdorno } from './adorno_ui.js'; // D-22: «+» sobre mi foto 
 import { personAvatar, personAvatarHtml, paintPersonAvatars } from './person_avatar.js'; // 3140: el círculo de color de Contactos
 import { hasListWallpaper, hasChatWallpaper, setListWallpaper, clearListWallpaper, setChatWallpaper, clearChatWallpaper, makeWallpaper } from './wallpaper.js';
 import { mirrorPeerPref, setMirrorPeerPref } from './calls_ui.js';
-import { readReceiptsOn, setReadReceiptsOn } from './chat_state.js';
-import { t, getLang, setLang, LANGS, langName } from './i18n.js';
+import { readReceiptsOn, setReadReceiptsOn } from './chat_state.js'; import { presenciaOn, setPresencia } from './presencia_viva.js'; // D-10
+import { tecladoAjusteHtml, tecladoAjuste } from './teclado_privado.js'; // D-3
+import { t, getLang, setLang, LANGS, langName } from './i18n.js'; import { NOTAS_ICONO, notasNombre, abrirNotas } from './notas.js'; // D-2
 function _photoQ() { try { var m = localStorage.getItem('nexo_photo_quality'); return m === 'alta' || m === 'ahorro' ? m : 'auto'; } catch (e) { return 'auto'; } } // G1: igual que camera.js photoQualityMode
 import { attachNexoUnlockGesture } from './nexo_game.js';
 import { perfSectionHtml, renderPerfSection } from './perf.js';
@@ -31,7 +32,7 @@ import { blockMenuLabel, openBlockSheet, blockedListHtml, paintBlockedList } fro
 import { blockedIds } from './bloqueo.js';
 import { welcomeGuide } from './welcome_guide.js';
 import { copiaAjustes } from './cuenta_inicio.js'; // Fénix fase 3 (06-12)
-import { nameGate, displayNameLocked } from './display_name.js'; // 05-12: sin nombre elegido, se pone aquí (una vez)
+import { nameGate, displayNameLocked, nombreQueda, myDisplayName } from './display_name.js'; import { avisaNombre } from './nombre_corrige.js'; // D-12 // 05-12: sin nombre elegido, se pone aquí (una vez)
 import { fenixPinSetup, fenixAvisosRender as _renderFenixAvisos, fenixPinEsperaTexto } from './fenix_aviso_ui.js'; // Fénix fase 3: PIN, aviso tras recuperar y «No fue él»
 import { aboutCardHtml, aboutBind } from './about.js'; // dueño 28-11: «Más sobre Nexbeat» y agradecimientos // #dueño 05-11: «ver la guía de bienvenida otra vez»
 
@@ -81,6 +82,7 @@ function _openProfileSheet() {
     // Ronda 2807: el resto (seguridad, avisos, llamadas, internet, diagnóstico, cuenta) se abre en Ajustes. 3218 (dueño 17-11: «separar
     // ajustes de perfil»): Ajustes ya se abre DIRECTO con la ruedita de la cabecera; aquí queda solo como atajo discreto (una fila como
     // las de la lista de Ajustes, no el botón de degradado: lo principal de Perfil es tu identidad). Abierto desde aquí, su «atrás» vuelve aquí.
+    '<button id="nexo-open-notas" class="nx-set-row" style="margin-top:4px;"><span class="nx-set-ico">' + NOTAS_ICONO + '</span><span class="nx-set-txt"><span class="nx-set-t">' + notasNombre() + '</span><span class="nx-set-d">' + t('notas_d', 'Guarda aquí ideas, listas, fotos o archivos. No se mandan a nadie.') + '</span></span><svg class="nx-set-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>' + // D-2
     '<button id="nexo-open-settings" class="nx-set-row" style="margin-top:4px;"><span class="nx-set-ico">' + _GEAR_SVG + '</span>' +
     '<span class="nx-set-txt"><span class="nx-set-t">' + t('settings_title', 'Ajustes') + '</span><span class="nx-set-d">' + t('prof_settings_sub', 'Seguridad, avisos, llamadas, internet, diagnóstico y tu cuenta (Fénix, cambiar de teléfono).') + '</span></span>' +
     '<svg class="nx-set-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>' +
@@ -96,6 +98,14 @@ function _openProfileSheet() {
   var seenEl = sheet.querySelector('#nexo-profile-seen');
   var paintSeen = function() {
     myName = String(bi.localDeviceName || '').trim();
+    var queda = nombreQueda();
+    if (queda) { // D-12: una corrección en los primeros 7 días
+      var dias = Math.ceil(queda / 86400000), fx = document.createElement('button'); fx.id = 'nexo-name-fix'; fx.className = 'nx-link'; fx.textContent = t('prof_name_fix', 'Corregir mi nombre');
+      seenEl.textContent = t('prof_seen_fix', 'Tus contactos te ven como «{name}». Puedes corregirlo una vez; días que quedan: {n}.').replace(/\{name\}|\{n\}/g, function(k) { return k === '{n}' ? String(dias) : myName; }) + ' ';
+      fx.onclick = function() { nameGate(bi, { corrige: true, prefill: myName, onCancel: function() {}, onDone: function(antes) { avisaNombre(antes, myDisplayName(), Date.now()); paintSeen(); try { paintMine(); } catch (e) {} } }); };
+      seenEl.appendChild(fx);
+      return;
+    }
     if (displayNameLocked()) { seenEl.textContent = myName ? t('prof_seen_pre', 'Tus contactos te ven como «') + myName + t('prof_seen_post', '» (no se puede cambiar)') : ''; return; }
     // 05-12 (bienvenida ≤ 40 s: identidad automática): sin nombre elegido, lo ven con el del teléfono; aquí se pone el suyo (una vez, fijo)
     seenEl.textContent = myName ? t('prof_seen_auto', 'Tus contactos te ven como «{name}» (el nombre de tu teléfono).').replace(/\{name\}/g, function() { return myName; }) + ' ' : '';
@@ -150,6 +160,7 @@ function _openProfileSheet() {
   };
   clr.onclick = function() { clearMyAvatar(); paintMine(); };
   sheet.querySelector('#nexo-profile-close').onclick = function() { sheet.remove(); };
+  sheet.querySelector('#nexo-open-notas').onclick = function() { sheet.remove(); abrirNotas(); }; // D-2
   sheet.querySelector('#nexo-open-settings').onclick = function() { _openSettings(true); }; // 3218: atajo; su «atrás» vuelve a Perfil
   // Juego secreto (pedido del dueño): dibujar la «N» de NEXO en el espacio negro de abajo abre el mini-arcade oculto.
   var gz = sheet.querySelector('#nexo-gesture-zone');
@@ -348,6 +359,8 @@ function _openSettings(fromProfile) {
     // Build 2835 (pedido del dueño): encender/apagar las confirmaciones de lectura (el ✓✓ azul que mandás)
     card('🔏', t('privacy'), '<label style="display:flex;align-items:center;gap:10px;font-size:14px;"><input type="checkbox" id="nexo-read-receipts"> ' + t('read_receipts') + '</label>' +
       '<div class="nx-sub" style="margin-top:6px;">' + t('prof_read_receipts_sub', 'Si lo apagas, tus contactos no ven el ✓✓ azul cuando lees sus mensajes. El «entregado» (dos palomitas grises) sigue igual.') + '</div>' +
+      '<label style="display:flex;align-items:center;gap:10px;font-size:14px;margin-top:14px;"><input type="checkbox" id="nexo-presencia"> ' + t('viva_ajuste', 'Escribiendo, en línea y última vez') + '</label>' + // D-10
+      '<div class="nx-sub" style="margin-top:6px;">' + t('viva_ajuste_sub', 'Si lo apagas, tus contactos no ven cuándo escribes ni cuándo estás, y tú tampoco ves lo suyo. Solo en los chats de dos.') + '</div>' + tecladoAjusteHtml() +
       blockedListHtml()) +
     aboutCardHtml() +   // dueño 28-11: «Más sobre Nexbeat» (versión, web, política, agradecimientos)
     '</div>' +
@@ -473,6 +486,9 @@ function _openSettings(fromProfile) {
   { var pr = sheet.querySelector('#nexo-perf-refresh'); if (pr) pr.onclick = function () { renderPerfSection(); }; }
   var rrBox = sheet.querySelector('#nexo-read-receipts');
   if (rrBox) { rrBox.checked = readReceiptsOn(); rrBox.onchange = function() { setReadReceiptsOn(rrBox.checked); }; }
+  var pvBox = sheet.querySelector('#nexo-presencia'); // D-10
+  if (pvBox) { pvBox.checked = presenciaOn(); pvBox.onchange = function() { setPresencia(pvBox.checked); }; }
+  tecladoAjuste(sheet); // D-3
   // Bloqueo (24-11): la lista de contactos bloqueados, con «Desbloquear» en cada uno
   paintBlockedList(sheet.querySelector('#nexo-blocked-list'), blockedIds(), function (nx) {
     var c = _getBLEContacts().find(function (x) { return _normId(x.nexoId || x.deviceUUID) === nx; });

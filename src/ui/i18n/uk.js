@@ -30,8 +30,8 @@ export default {
   view_once: "Переглянути один раз",
   add_contacts: "Додати контакти",
   ph_search_contact: "Пошук за ім'ям або Nexbeat ID",
-  ph_search_name: "Пошук за ім'ям",
-  contacts_search: "Пошук контактів",
+  ph_search_name: "Пошук чатів і повідомлень",
+  contacts_search: "Пошук чатів і повідомлень",
   contacts_no_match: "Контактів не знайдено",
   add_by_id: "Додати за Nexbeat ID (здалеку)",
   add: "Додати",
@@ -96,7 +96,7 @@ export default {
   chat_error: "Помилка",
   chat_edited: "Змінено",
   chat_edit_late_a: "Редагувати вже не можна: минуло понад ",
-  chat_edit_late_b: " хв",
+  chat_edit_late_b: " год",
   chat_star: "⭐  Позначити", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Зняти позначку",
   chat_pin: "📌  Закріпити",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Виберіть гру",
-  game_c4_name: "4 в ряд",
-  chat_c4_title: "4 в ряд",
-  chat_c4_you_paren: "Ви (",
-  chat_c4_invited: " запрошує вас у «4 в ряд»",
-  chat_c4_with: "🔴 «4 в ряд» з ",
-  chat_c4_your_turn_toast: ": ваш хід у «4 в ряд»",
   game_tetris_name: "Тетріс",
   game_tetris_score: "Рахунок ",
   game_tetris_lines: "Лінії ",

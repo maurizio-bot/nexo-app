@@ -30,8 +30,8 @@ export default {
   view_once: "ดูครั้งเดียว",
   add_contacts: "เพิ่มรายชื่อติดต่อ",
   ph_search_contact: "ค้นหาด้วยชื่อหรือ Nexbeat ID",
-  ph_search_name: "ค้นหาด้วยชื่อ",
-  contacts_search: "ค้นหารายชื่อติดต่อ",
+  ph_search_name: "ค้นหาแชทและข้อความ",
+  contacts_search: "ค้นหาแชทและข้อความ",
   contacts_no_match: "ไม่พบรายชื่อติดต่อที่ตรงกัน",
   add_by_id: "เพิ่มด้วย Nexbeat ID (อยู่ไกล)",
   add: "เพิ่ม",
@@ -96,7 +96,7 @@ export default {
   chat_error: "ข้อผิดพลาด",
   chat_edited: "แก้ไขแล้ว",
   chat_edit_late_a: "แก้ไขไม่ได้แล้ว: ผ่านไปเกิน ",
-  chat_edit_late_b: " นาที",
+  chat_edit_late_b: " ชั่วโมง",
   chat_star: "⭐  ติดดาว", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  เลิกติดดาว",
   chat_pin: "📌  ปักหมุด",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 เลือกเกม",
-  game_c4_name: "Connect 4",
-  chat_c4_title: "Connect 4",
-  chat_c4_you_paren: "คุณ (",
-  chat_c4_invited: " ชวนคุณเล่น Connect 4",
-  chat_c4_with: "🔴 Connect 4 กับ ",
-  chat_c4_your_turn_toast: ": ถึงตาคุณใน Connect 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "คะแนน ",
   game_tetris_lines: "แถว ",

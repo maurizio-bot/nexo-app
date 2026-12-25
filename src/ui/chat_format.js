@@ -3,6 +3,7 @@
  * chat abierto, tipo de mensaje (respuesta, reenviado, acción), texto plano y vista previa sin partir emojis, nombres,
  * buscar un mensaje en pantalla y orden de los estados (enviando → enviado → entregado → leído).
  */
+import { corta } from './corta.js';
 import { vaultLoadContacts, vaultLoadMessages } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
 
@@ -66,11 +67,11 @@ export function _contactName(nx) {
 
 export function _peerUnderstands(cid) {
   var c = (vaultLoadContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(cid); });
-  return !!(c && c.fx);
+  return !!(c && c.fx) || (!!_myNexoId() && _normId(cid) === _myNexoId()); // D-2: mis notas las entiende este teléfono
 }
 
 // Recortar texto sin partir un emoji ni otro carácter de dos unidades (quedaría "�")
-export function _cut(s, n) { s = String(s == null ? '' : s); if (s.length <= n) return s; var c = s.charCodeAt(n - 1); return s.substring(0, (c >= 0xD800 && c <= 0xDBFF) ? n - 1 : n); }
+export { corta as _cut }; // corta.js
 
 // Etiqueta de vista previa de un adjunto. Para un ARCHIVO se usa su NOMBRE (meta.name, como lo lee file_card.js), no la
 // palabra genérica «Archivo» (informe del dueño 29-10: al responder a un archivo salía «Archivo» en vez del nombre).
@@ -98,7 +99,7 @@ export function _msgSummary(msg) {
   //    muestra «🎟️ Sticker», nunca el JSON crudo.
   var k = _chatKind(msg.content);
   if (k && k.type === 'nexo_sticker') return { k: 'sticker', s: t('chat_sticker', '🎟️ Sticker') };
-  if (k) return { k: 'text', s: _cut(String(k.t || ''), 100) };
+  if (k) return { k: 'text', s: corta(String(k.t || ''), 100) };
   // 4) Cualquier OTRO JSON de protocolo (descriptor de archivo, trozo, control…): NUNCA mostrar el «código» crudo. Se
   //    intenta sacar un nombre de archivo; si no, etiqueta genérica. (El archivo del dueño caía aquí y salía como código.)
   if (typeof msg.content === 'string' && msg.content.charAt(0) === '{') {
@@ -110,7 +111,7 @@ export function _msgSummary(msg) {
     return { k: 'file', s: t('chat_file', '📎 Archivo') };
   }
   // 5) Texto suelto (sin envoltorio).
-  return { k: 'text', s: _cut(_plainText(msg.content), 100) };
+  return { k: 'text', s: corta(_plainText(msg.content), 100) };
 }
 
 export function _findMessage(cid, id) {
@@ -126,7 +127,7 @@ export var _PREVIEW_BY_TYPE = { contact: t('chat_prev_contact', '👤 Contacto')
 // contacto): se dice qué es, nunca su código.
 export function _vista(msg, n) {
   if (msg.attachmentType) return _PREVIEW_BY_TYPE[msg.attachmentType] || t('chat_file', '📎 Archivo');
-  return _sinCodigo(_cut(_plainText(msg.content), n));
+  return _sinCodigo(corta(_plainText(msg.content), n));
 }
 // Un texto ya recortado (así quedó guardado en los teléfonos), solo o tras «Ana: » en un grupo. Un texto normal con llaves no se toca.
 export function _sinCodigo(s) {

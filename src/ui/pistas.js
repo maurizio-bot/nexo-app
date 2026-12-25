@@ -14,7 +14,7 @@
 import { t } from './i18n.js';
 
 var PRE = 'nexbeat_pista_', GAP_MS = 2 * 60 * 1000, SHOW_MS = 8000, TRY_MS = 1500, TRIES = 60;
-var _cur = null, _curT = null, _last = 0, _pend = {};
+var _cur = null, _curT = null, _curV = null, _last = 0, _pend = {};
 
 function _get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function _set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -69,13 +69,20 @@ function _styles() {
 
 function _hide() {
   if (!_cur) return;
-  var h = _cur; _cur = null; clearTimeout(_curT);
+  var h = _cur; _cur = null; clearTimeout(_curT); clearInterval(_curV);
   try { document.removeEventListener('pointerdown', _hide, true); document.removeEventListener('touchstart', _hide, true); } catch (e) {}
   h.classList.add('out');
   setTimeout(function() { try { h.remove(); } catch (e) {} }, 280);
 }
 
-function _show(id, icono, texto) {
+// F-127: el consejo no tapa el aviso de cifrado del chat: si está a la vista, va debajo de él (sin pasar de media pantalla)
+function _bajo(d) {
+  var b = document.getElementById('e2e-banner'), r = b && b.isConnected && b.getBoundingClientRect(), alto = window.innerHeight || 0;
+  var top = r && r.height > 0 && r.bottom > 60 && r.top < alto / 2 && _enChat() ? Math.round(r.bottom) + 8 : 0;
+  d.style.top = top && top <= alto / 2 ? top + 'px' : '';
+}
+
+function _show(id, icono, texto, cuando) {
   _styles();
   var d = document.createElement('div'); d.id = 'nx-pista'; d.setAttribute('role', 'status'); d.setAttribute('data-pista', id);
   var i = document.createElement('span'); i.className = 'pi'; i.textContent = icono || '💡';
@@ -83,12 +90,19 @@ function _show(id, icono, texto) {
   var c = document.createElement('span'); c.className = 'pc'; c.textContent = t('pista_cerrar', 'Toca para cerrar');
   b.appendChild(c); d.appendChild(i); d.appendChild(b);
   document.body.appendChild(d);
+  if (id === 'chat' || id === 'actualizar') _bajo(d);
   _cur = d; _last = _now();
   _set(PRE + id, '1');
   // el toque que la cierra no se come: el gesto que se está enseñando sigue funcionando (CI 3203: la burbuja tapaba la cabecera y
   // se tragaba el toque de la ✕ de la búsqueda o del nombre → pointer-events:none, el toque pasa a lo de abajo y la cierra igual)
   setTimeout(function() { if (_cur === d) { document.addEventListener('pointerdown', _hide, true); document.addEventListener('touchstart', _hide, true); } }, 400);
   _curT = setTimeout(_hide, SHOW_MS);
+  // F-127: si su momento pasó (se salió del chat), se va; y si el aviso de cifrado aparece o crece después, se aparta
+  clearInterval(_curV);
+  _curV = setInterval(function() {
+    var ok = true; try { ok = typeof cuando !== 'function' || !!cuando(); } catch (e) {}
+    if (!ok) _hide(); else if (id === 'chat' || id === 'actualizar') _bajo(d);
+  }, 250);
   console.log('[PISTA] ' + id);
 }
 
@@ -112,7 +126,7 @@ export function pista(id, texto, opts) {
       setTimeout(go, TRY_MS); return;
     }
     delete _pend[id];
-    _show(id, opts.icono, texto);
+    _show(id, opts.icono, texto, opts.cuando);
   };
   setTimeout(go, opts.espera == null ? 1200 : opts.espera);
   return true;

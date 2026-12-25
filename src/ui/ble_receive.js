@@ -1,3 +1,4 @@
+import { presenciaRecibe, presenciaSabe } from './presencia_viva.js'; // D-10
 import { rxClave } from '../core/id_autor.js';
 import { rxApunta, rxTrasGuardar, rxMarca, rxTandaCaja, rxTandaFin, rxTandaEspera, rxTandaListo, rxConfirma } from './rx_disco.js'; // S-29, F-73
 import { lateTs } from '../core/late_ts.js'; // F-11a
@@ -104,6 +105,11 @@ export const BLE_RECEIVE_METHODS = {
       try { pcq = JSON.parse(raw); } catch (e) {}
       if (pcq && pcq.type === 'cq') { try { self.calidad.onPeer(pcq, data.deviceId); } catch (e) {} return Promise.resolve(null); }
     }
+    if (raw.indexOf('"type":"pv"') >= 0) { // D-10: escribiendo, en línea, última vez (sellado)
+      var ppv = null;
+      try { ppv = JSON.parse(raw); } catch (e) {}
+      if (ppv && ppv.type === 'pv') { presenciaRecibe(ppv); return Promise.resolve(null); }
+    }
     // Wi-Fi Direct: control de una transferencia (por Bluetooth)
     if (/"type":"w[qanfxsk]"/.test(raw) && self.wifiDirect) {
       var pw = null;
@@ -196,6 +202,7 @@ export const BLE_RECEIVE_METHODS = {
       try { pc = JSON.parse(raw); } catch (e) {}
       if (pc && pc.payload && typeof pc.payload.text === 'string' && e2eAnyEncrypted(pc.payload.text)) pc = null;
       var claimed = pc && pc.type === 'chat' && pc.payload ? _normId(pc.from || pc.payload.senderNexoId || '') : '';
+      if (claimed && claimed === _normId(self.localNexoId)) { console.warn('[E2E] Mensaje sin cifrar que dice ser mío: descartado'); return Promise.resolve(null); } // D-2 // i18n-ok: registro
       // 06-12 (group_sobre.js): salvo el de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda
       if (claimed && self._isKnownSender(claimed) && !(data.grpSobre && data.source === 'net')) {
         console.warn('[E2E] Mensaje sin cifrar que dice ser de ' + claimed + ': descartado');
@@ -219,6 +226,7 @@ export const BLE_RECEIVE_METHODS = {
         // Seguridad 07-12: con la firma del kx comprobada (una firma falsa no fija nada)
         var kxR = self._kxKeyStep(p, true).then(function() { if (p.from && p.b2) self._notePeerBundle(p.from, p.b2); });
         if (p.ss && p.from) self._noteSealPeer(p.from);
+        if (p.from && p.pv === 1) presenciaSabe(p.from, true); // D-10: un puente enciende la marca, nunca la quita
         if (p.nt && p.from) self._noteNetPeer(p.from);
         if (p.from && p.bd) diagNotePeerBuild(p.from, p.bd); // 3020: su build, para el diagnóstico
         if (p.from) self._pqHave.set(_normId(p.from), Number(p.ph) || 0);
@@ -267,6 +275,7 @@ export const BLE_RECEIVE_METHODS = {
       if (p.fo && p.from && self.fenix && typeof self.fenix.notaOprf === 'function') self.fenix.notaOprf(p.from, p.fo); // seguridad 07-12
       if (p.from && typeof self._noteMediaCaps === 'function') self._noteMediaCaps(p.from, Number(p.md) || 0); // M2: ¿muestra AVIF?
       if (p.ss && p.from) self._noteSealPeer(p.from);
+      if (p.from && !p.nk) presenciaSabe(p.from, p.pv === 1); // D-10
       if (p.nt && p.from) self._noteNetPeer(p.from);
       if (p.from && p.bd) diagNotePeerBuild(p.from, p.bd); // 3020: su build, para el diagnóstico
       if (self.ackSystem && /^nx[0-9a-z]{8}$/i.test(p.from || '') && typeof self.ackSystem.markAckBatch === 'function') self.ackSystem.markAckBatch(p.from, p.ab === 1); // esperas eternas, punto 4
@@ -423,7 +432,7 @@ export const BLE_RECEIVE_METHODS = {
         } catch (e) {}
         if (isProtocol) {
           if (self.ackSystem) {
-            var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: trimmedContent, ts: data.timestamp, entero: data.entero === true });
+            var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: trimmedContent, ts: data.timestamp, entero: data.entero === true, at: data.rxAt, medio: data.medio === true });
             if (fragmentHandled) return;
           }
           // (el ping/pong de la app ya no existe —paso 2 de la fase 2 de Bluetooth: la prueba de vida es del nativo—; uno que
@@ -431,7 +440,7 @@ export const BLE_RECEIVE_METHODS = {
           return;
         }
         if (self.ackSystem) {
-          var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: content, ts: data.timestamp, entero: data.entero === true });
+          var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: content, ts: data.timestamp, entero: data.entero === true, at: data.rxAt, medio: data.medio === true });
           if (fragmentHandled) return;
         }
         var ctrl = null;
@@ -485,6 +494,8 @@ export const BLE_RECEIVE_METHODS = {
           var contactByDevice = _getContactByDeviceId(deviceId);
           if (contactByDevice) senderUUID = contactByDevice.nexoId || contactByDevice.deviceUUID;
         }
+        // D-2: nada de fuera es mío. Mi propio ID es el chat de mis notas: sin esto, cualquiera cerca podía escribir o borrar en ellas
+        if (!isControl && senderUUID && _normId(senderUUID) === _normId(self.localNexoId)) { console.warn('[E2E] Llega algo que dice ser mío: descartado sin guardar'); return; } // i18n-ok: registro
         // Ronda 2768 (seguridad): un mensaje de un contacto que no llegó cifrado lo escribió otro (ver _prePayload): ni se
         // guarda, ni se muestra, ni cambia la dirección del contacto (antes la pasaba a la del intruso)
         // (06-12: o lo de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda: group_sobre.js)
@@ -621,11 +632,12 @@ export const BLE_RECEIVE_METHODS = {
         var rxK = rxClave(senderUUID, messageId); // SEG-M5b: lo ya recibido va por autor
         if (messageId && self._receivedMessageIds.has(rxK) && !isControl && self.ackSystem && typeof self.ackSystem.syncBypassDedup === 'function') self.ackSystem.syncBypassDedup(messageId, senderUUID); // S1
         if (messageId && self._receivedMessageIds.has(rxK)) {
+          // F-173: 'frozen' = la copia que guardó este mismo teléfono con la app congelada: no la repitió el otro, no cuenta como repetido
           // S-19: el repetido de algo que aún se está guardando espera al disco; si falló, no hay ✓✓ (el próximo reenvío lo guarda)
           var rxW = self._rxDurable && self._rxDurable.get(rxK);
           if (!isControl && self.ackSystem) { if (rxW) rxW.then(function(ok) { if (ok) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); }); else self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); }
-          if (!isControl && senderUUID && typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(senderUUID), _rxVia(deviceId), true, false); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)
-          if (!isControl && senderUUID && typeof window.NEXO_anom === 'function') { try { window.NEXO_anom({ tipo: 'DUP', nx: _normId(senderUUID), id: messageId }); } catch (eD) {} } // D1: ANOM dup (tope 1 cada 5 min)
+          if (!isControl && senderUUID && data.source !== 'frozen' && typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(senderUUID), _rxVia(deviceId), true, false); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)
+          if (!isControl && senderUUID && data.source !== 'frozen' && typeof window.NEXO_anom === 'function') { try { window.NEXO_anom({ tipo: 'DUP', nx: _normId(senderUUID), id: messageId }); } catch (eD) {} } // D1: ANOM dup (tope 1 cada 5 min)
           return;
         }
         if (messageId) {

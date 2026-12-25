@@ -110,6 +110,10 @@ const RF = process.env.PREPUSH_SOLO ? { elegidas: [] } : ZM.respaldoFuera({ scen
 for (const [f, r] of RF.elegidas) add(f, r);
 if (RF.aviso) console.log(RF.aviso);
 
+// --cambio (24-12, coordinación): las de 1 s o menos en el CI van SIEMPRE y no gastan el tope: lo que tardan se le suma (rapidas.js)
+const RAP = process.env.ZONA_CAMBIO === '1' && !process.env.PREPUSH_SOLO ? require('./rapidas').elige(files, (f) => text[f], require('./rapidas').tabla()) : { archivos: [], suma: 0 };
+for (const f of RAP.archivos) add(f, 'dura 1 s o menos (siempre)');
+if (RAP.archivos.length) console.log('Rápidas, siempre: ' + RAP.archivos.length + ' pruebas, ' + RAP.suma + ' s en el CI');
 // PREPUSH_SOLO=a.js|b.js: solo para probar el propio prepush (que retome tras un reinicio) sin correr cientos de pruebas
 let sel = process.env.PREPUSH_SOLO ? process.env.PREPUSH_SOLO.split('|') : files.filter((f) => why.has(f));
 // ZONA P2 — contraprueba (fugas): 4 no elegidas al azar en cada zona y, una vez al día, 10 más; roja ahí = la regla se quedó corta
@@ -136,14 +140,43 @@ if (!process.env.PREPUSH_SOLO && !process.env.CI_TOPE_HASTA && sel.length) {
 // CACHÉ: verde con el mismo código que ejecuta → no se repite (nunca las inestables del CI ni las rojas de los últimos 7 días)
 const saltadas = sel.filter(cacheVale);
 if (saltadas.length) { console.log('Caché: ' + saltadas.length + ' ya pasaron con este mismo código (no se repiten)'); sel = sel.filter((f) => !saltadas.includes(f)); }
+// SOLO LO ROJO (dueño 24-12 22:11 MX: «se ataca lo rojo y se deja lo verde»): la vuelta anterior de --cambio en esta rama deja aquí sus verdes y sus
+// rojas (también si se cortó a medias). En la siguiente, lo verde que el arreglo no toca (solo_rojo.js) no se repite, y el tope es lo que quedaba.
+const RONDA = process.env.ZONA_RONDA && !process.env.PREPUSH_SOLO ? process.env.ZONA_RONDA : null, SR = require('./solo_rojo');
+const ronda = { sha: '', base, ms: 0, verdes: [], rojas: [] }; let rojasAntes = new Set();
+if (RONDA) {
+  ronda.sha = sh('git rev-parse HEAD');
+  let a = null; try { a = JSON.parse(fs.readFileSync(RONDA, 'utf8')); } catch (e) { /* primera vuelta */ }
+  if (a && Date.now() - Date.parse(a.at) < SR.MAX_H * 36e5) {
+    const g = (c) => { try { return execSync(c, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 }); } catch (e) { return null; } };
+    const af = g('git merge-base --is-ancestor ' + a.sha + ' HEAD') === null ? { todas: 'la rama ya no viene de la vuelta anterior' }
+      : SR.afectadas({ guiones: files, cambiados: (g('git diff --name-only ' + a.sha) || '').split('\n').filter(Boolean), mapa: cob && cob.mapa, base: a.sha, edadH: cob ? cob.edadH : 99, arreglo: true,
+        leer: (f) => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return null; } }, leerBase: (f) => g('git show ' + a.sha + ':' + f), elige: ZM.elige });
+    if (af.todas) console.log('Vuelta entera: ' + af.todas);
+    else {
+      const queda = new Set(a.verdes.filter((f) => !af.cuales.has(f))); rojasAntes = new Set(a.rojas.filter((f) => files.includes(f)));
+      ronda.verdes = [...queda]; ronda.ms = a.ms; ronda.rojas = [...rojasAntes];
+      for (const f of rojasAntes) add(f, 'roja en la vuelta anterior');
+      const n0 = sel.length; sel = files.filter((f) => rojasAntes.has(f) || (sel.includes(f) && (!queda.has(f) || RAP.archivos.includes(f)))); // las de 1 s o menos leen el código como texto: van siempre
+      console.log('SOLO LO ROJO: ' + queda.size + ' conservan su verde de la vuelta anterior · rojas que vuelven: ' + rojasAntes.size + ' · tocadas por el arreglo: ' + af.cuales.size + ' · quedaban ' + n0 + ', ahora ' + sel.length);
+    }
+  }
+}
+const apuntaRonda = (f, estado) => {
+  if (!RONDA || !f) return;
+  ronda.verdes = ronda.verdes.filter((x) => x !== f); ronda.rojas = ronda.rojas.filter((x) => x !== f);
+  (estado === 'verde' ? ronda.verdes : ronda.rojas).push(f);
+  try { fs.writeFileSync(RONDA, JSON.stringify(Object.assign({}, ronda, { ms: ronda.ms + (Date.now() - T_RONDA), at: new Date().toISOString() }))); } catch (e) { /* disco: la próxima, entera */ }
+};
+const T_RONDA = Date.now();
 // ORDEN: primero lo que ejecuta la función cambiada y lo que falló hace poco; dentro, las rápidas antes
-const prio = (f) => (siempre(f) ? -1 : [...(why.get(f) || [])].some((r) => /función cambiada|nivel superior|la prueba misma/.test(r)) || rojaReciente(f) ? 0 : 1);
+const prio = (f) => (siempre(f) || rojasAntes.has(f) ? -1 : [...(why.get(f) || [])].some((r) => /función cambiada|nivel superior|la prueba misma/.test(r)) || rojaReciente(f) ? 0 : 1);
 // Exentas del tope (14-12): baratas, la prueba misma, rojas recientes y las que EJECUTAN la función cambiada. NO «nivel superior»
 // (un import arriba del archivo elige a TODAS las que lo cargan: 404 en S8, y por eso el tope cortaba identidad3247 entre ellas)
 // --cambio (23-12): en una rama grande «función cambiada» eligió 468 de 767 y el tope de 10 min no cortaba nada; ahí van primero, pero con tope
 // (23-12 tarde: tocar native_mock.js, un ayudante, eximía a todas las que lo cargan: 30 a 40 min en vez de 10; también con tope, y las rojas recientes)
 const EXENTAS = process.env.ZONA_CAMBIO === '1' ? /la prueba misma/ : /función cambiada|la prueba misma|carga el ayudante/;
-const exentaTope = (f) => siempre(f) || (process.env.ZONA_CAMBIO !== '1' && rojaReciente(f)) || [...(why.get(f) || [])].some((r) => EXENTAS.test(r)); // F1 #27: la roja de un caso nuevo del simulador (ayudante) no la corta el tope
+const exentaTope = (f) => siempre(f) || rojasAntes.has(f) || (process.env.ZONA_CAMBIO !== '1' && rojaReciente(f)) || [...(why.get(f) || [])].some((r) => EXENTAS.test(r)); // F1 #27: la roja de un caso nuevo del simulador (ayudante) no la corta el tope
 const dur = (f) => cache.secs[f] || 120;
 if (process.env.ZONA_CAMBIO === '1') console.log('Sin tope: ' + sel.filter(exentaTope).length + ' de ' + sel.length + ' (las demás, hasta los 10 min; el resto, el CI)');
 sel.sort((a, b) => prio(a) - prio(b) || dur(a) - dur(b));
@@ -178,12 +211,12 @@ if (ud.status !== 0) { console.log('✗ prepush: hay nombres sin definir en el c
 const b = spawnSync('bash', [path.join(SIM, 'build.sh'), 'wip'], { cwd: ROOT, stdio: 'inherit' });
 if (b.status !== 0) { console.error('✗ NO COMPILA: no subir.'); process.exit(1); }
 // ci.js con su salida al momento en la pantalla Y en el registro que sobrevive al reinicio (de ahí se retoma)
-const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: process.env.PREPUSH_SIGUE === '1' ? '0' : '1', CI_TOPE_EXENTAS: sel.filter(exentaTope).join('|') }, retoma ? { CI_RESUME: logPath } : {});
+const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: process.env.PREPUSH_SIGUE === '1' ? '0' : '1', CI_TOPE_EXENTAS: sel.filter(exentaTope).join('|') }, process.env.CI_TOPE_HASTA && ronda.ms ? { CI_TOPE_HASTA: String(Date.now() + Math.max(0, 10 * 60e3 - ronda.ms) + RAP.suma * 1000) } : RAP.suma && process.env.CI_TOPE_HASTA ? { CI_TOPE_HASTA: String(Number(process.env.CI_TOPE_HASTA) + RAP.suma * 1000) } : {}, retoma ? { CI_RESUME: logPath } : {});
 const status = await new Promise((res) => {
   const ch = require('child_process').spawn('node', ['ci.js', 'builds/wip'], { cwd: SIM, env, stdio: ['ignore', 'pipe', 'pipe'] });
   // 11-12: cada resultado entra en la caché al momento (una zona cortada o relanzada con otro código no repite lo ya verde)
   const porNombre0 = new Map(scen.map((sc) => [sc.name, sc.file])); let resto0 = ''; cache.rojasRun = {};
-  const alMomento = (d) => { resto0 += d; const ls = resto0.split('\n'); resto0 = ls.pop(); let c = false; for (const l of ls) if (ZM.apuntaLinea(cache, l, porNombre0, claveCache)) c = true; if (c) try { ZM.guardaCache(cache); } catch (e) { /* disco */ } };
+  const alMomento = (d) => { resto0 += d; const ls = resto0.split('\n'); resto0 = ls.pop(); let c = false; for (const l of ls) { const x = ZM.apuntaLinea(cache, l, porNombre0, claveCache); if (x) { c = true; apuntaRonda(x.f, x.estado); } } if (c) try { ZM.guardaCache(cache); } catch (e) { /* disco */ } };
   const out = (d) => { process.stdout.write(d); try { fs.appendFileSync(logPath, d); } catch (e) { /* disco: la pantalla sigue */ } try { alMomento(String(d)); } catch (e) { /* la caché no frena la zona */ } };
   ch.stdout.on('data', out); ch.stderr.on('data', out);
   ch.on('close', (code) => res(code));

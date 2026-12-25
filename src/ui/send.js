@@ -14,7 +14,7 @@ import { bigToGroup } from './group_media.js';
 import { bigPipeOffer, bigActH } from './big_pipe.js'; // F13a-2: archivo grande por tubería (se manda mientras se cifra)
 import { _failStatus } from './ble_helpers.js';
 import { blobMailboxEligible, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js'; // Fase C (2971): adjuntos de grupo por referencia
-import { t } from './i18n.js';
+import { t } from './i18n.js'; import { esNotas } from './notas.js'; // D-2
 import { _takeReplyFor, _takeChatReply } from './chat_actions.js'; // 27-11: responder con un adjunto (nota de voz, foto…)
 import { feHoldSends } from '../fenix/fenix_entorno.js';
 
@@ -79,6 +79,7 @@ export function _groupBlobCap() {
 // sí; si no, va dentro del sobre a cada miembro por su camino y manda el PEOR miembro (uno solo por Bluetooth → 1280).
 export function _photoFast(cid) {
   var gs = window.bleInterface && window.bleInterface.groups;
+  if (esNotas(cid)) return true; // D-2
   if (!cid || !gs || typeof gs.isGroup !== 'function' || !gs.isGroup(cid)) return _fastReach(cid);
   if (_groupBlobCap() > 0) return true;
   var g = gs.get(cid), me = typeof gs._me === 'function' ? gs._me() : null;
@@ -250,7 +251,7 @@ export function _sendAttachment(type, payload, meta, opts) {
 // archivo a cada miembro (group_media.js)
 export function _sendBigFile(contactId, file, mime) {
   var bi = window.bleInterface, bigs = bi && bi.bigFiles;
-  if (!bigs || !contactId) return null;
+  if (!bigs || !contactId || esNotas(contactId)) return null;
   if (_feHeld(contactId)) return null;
   var gs = bi.groups, inGroup = !!(gs && gs.isGroup(contactId));
   var msgId = (inGroup ? 'gm' : 'msg') + Date.now() + rndId(5);
@@ -371,10 +372,11 @@ export function _sendFileFor(contactId, msgId, type, payload, meta, opts) {
 }
 
 // Texto a cualquier chat (el abierto u otro). hidden: acción del chat (no se muestra ni cuenta como último)
-export function _sendTextTo(cid, wire, plain, hidden) {
+export function _sendTextTo(cid, wire, plain, hidden, conId) { // conId (D-5): el id ya fijado de un mensaje programado
+  if (hidden && esNotas(cid)) return null; // D-2: editar, borrar o fijar una nota no se le manda a nadie
   var bi = window.bleInterface;
   if (!cid || !bi || typeof bi.sendChatMessage !== 'function') return null;
-  var msgId = 'msg' + Date.now() + '' + rndId(9);
+  var msgId = conId || 'msg' + Date.now() + '' + rndId(9);
   var seq = typeof bi.getNextSeq === 'function' ? bi.getNextSeq() : 0;
   _msgContactMap[msgId] = cid;
   var vm = { msgId: msgId, messageId: msgId, contactNexoId: cid, content: wire, _own: true, status: 'sending', timestamp: Date.now(), seq: seq };

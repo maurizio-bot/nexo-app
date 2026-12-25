@@ -30,8 +30,8 @@ export default {
   view_once: "1回だけ表示",
   add_contacts: "連絡先を追加",
   ph_search_contact: "名前または Nexbeat ID で検索",
-  ph_search_name: "名前で検索",
-  contacts_search: "連絡先を検索",
+  ph_search_name: "チャットとメッセージを検索",
+  contacts_search: "チャットとメッセージを検索",
   contacts_no_match: "一致する連絡先はありません",
   add_by_id: "Nexbeat ID で追加（遠くの相手）",
   add: "追加",
@@ -96,7 +96,7 @@ export default {
   chat_error: "エラー",
   chat_edited: "編集済み",
   chat_edit_late_a: "編集できません：",
-  chat_edit_late_b: "分以上経過しました",
+  chat_edit_late_b: "時間以上経過しました",
   chat_star: "⭐  スター", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  スターを外す",
   chat_pin: "📌  ピン留め",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 ゲームを選ぶ",
-  game_c4_name: "四目並べ",
-  chat_c4_title: "四目並べ",
-  chat_c4_you_paren: "あなた（",
-  chat_c4_invited: " さんから四目並べに招待されました",
-  chat_c4_with: "🔴 四目並べ：",
-  chat_c4_your_turn_toast: "：四目並べであなたの番です",
   game_tetris_name: "テトリス",
   game_tetris_score: "スコア ",
   game_tetris_lines: "ライン ",

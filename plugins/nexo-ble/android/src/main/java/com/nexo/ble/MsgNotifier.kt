@@ -39,6 +39,7 @@ class MsgNotifier(private val ctx: Context) {
         @JvmStatic val callIntentToken: String = java.util.UUID.randomUUID().toString()
         private const val CALL_NOTIF_ID = 3999 // F-29: un aviso por llamada que suena, con etiqueta = su contacto (se encuentra aunque el proceso sea otro)
         private const val MISSED_NOTIF_ID = 3998
+        private const val PROG_NOTIF_ID = 3897 // D-5 (con la etiqueta del chat: uno por chat)
         // 2995: los avisos de mensaje y de actualización abren la pantalla con una acción PROPIA (no MAIN/LAUNCHER): un intent igual al
         // de arranque del icono puede hacer que Android solo traiga la app al frente SIN entregar los extras (onNewIntent), y entonces
         // tocar el aviso no abría el chat. Con acción propia (y componente explícito) siempre llega al plugin.
@@ -420,6 +421,20 @@ class MsgNotifier(private val ctx: Context) {
         logNative("INFO", "Llamada perdida de …${c.from.takeLast(4)}: aviso puesto")
     }
 
+    /** D-5: un mensaje programado que no salió a su hora (Nexbeat cerrada): tocarlo abre su chat y se manda. false = sin notificaciones. */
+    fun programado(chat: String, name: String): Boolean {
+        val nm = NotificationManagerCompat.from(ctx)
+        if (!nm.areNotificationsEnabled()) return false
+        val launch = notifLaunchIntent(ctx)?.putExtra(EXTRA_CHAT, chat)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP) ?: return false
+        val pi = PendingIntent.getActivity(ctx, notifId(chat) xor 0x20000000, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        fun base(title: String) = NotificationCompat.Builder(ctx, CHANNEL_ID).setSmallIcon(msgIcon(ctx)).setContentTitle(title).setContentText(NativeLang.t(ctx, "prog_due"))
+        val b = base(name.ifBlank { "Nexbeat" }).setCategory(NotificationCompat.CATEGORY_REMINDER).setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(base("Nexbeat").build()).setAutoCancel(true).setContentIntent(pi)
+        avatarBitmap(chat)?.let { b.setLargeIcon(it) }
+        return try { nm.notify(chat, PROG_NOTIF_ID, b.build()); true } catch (e: SecurityException) { false }
+    }
+    fun quitaProgramado(chat: String) { try { NotificationManagerCompat.from(ctx).cancel(chat, PROG_NOTIF_ID) } catch (e: Exception) { } }
+
     // Contestada o rechazada: fuera su aviso. F-29: solo la de ese contacto (con dos sonando, la otra sigue); sin contacto, todas.
     fun cancelCall(from: String = "") {
         ringing.attended(from)
@@ -588,9 +603,12 @@ class MsgNotifier(private val ctx: Context) {
             }
             val filter = try { sys?.currentInterruptionFilter ?: SilencedPolicy.FILTER_ALL } catch (e: Exception) { SilencedPolicy.FILTER_ALL }
             val id = notifId(chatId)
-            val active: Boolean? = try { sys?.activeNotifications?.any { it.id == id } } catch (e: Exception) { null }
-            val verdict = SilencedPolicy.alertVerdict(chState, filter, bypass, am.ringerMode, active)
-            logNative(if (verdict == "suena") "INFO" else "WARN", "Aviso de mensaje publicado (pantalla ${if (pm.isInteractive) "encendida" else "apagada"}): $verdict")
+            val timbre = am.ringerMode; val pantalla = if (pm.isInteractive) "encendida" else "apagada" // como estaban al publicarlo
+            SilencedPolicy.quedo({ ms, f -> android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ try { f() } catch (e: Throwable) { } }, ms) },
+                { try { sys?.activeNotifications?.any { it.id == id } } catch (e: Exception) { null } }, { book.get(chatId) != null }) { active ->
+                val verdict = SilencedPolicy.alertVerdict(chState, filter, bypass, timbre, active)
+                logNative(if (verdict == "suena") "INFO" else "WARN", "Aviso de mensaje publicado (pantalla $pantalla): $verdict")
+            }
         } catch (e: Throwable) { }
     }
     internal fun logNative(level: String, msg: String) {

@@ -1,4 +1,3 @@
-import { baseLink } from './ble_base.js';
 import { _hasNativeMethod, _normMac, _normId, _getContactByDeviceId, BLE_STATES, _getBLEContacts, _saveBLEContacts, _autoScanUnregister, _safeDispatchEvent, _autoScanRegister, _autoScanStart, _safeNativeCall } from './ble_helpers.js';
 import { CODED_ONLY_MS, CODED_HOLD_MS, CODED_NEAR_RSSI, CODED_HOLD_NEAR_MS } from './ble_interface_shared.js';
 // 3203: una ráfaga de desconexiones pide UN solo startAdvertising (ver _kickAdvertising)
@@ -305,8 +304,7 @@ export const bleNativeEvents = {
     var stateObj = Object.assign({}, meta, { state: state, timestamp: Date.now() });
     // 3081: cuánto tarda una conexión Bluetooth en quedar lista (desde «conectando» hasta lista para hablar), para el diagnóstico
     var prevC = this._deviceStates.get(_normMac(deviceId));
-    baseLink(this, deviceId, prevC && prevC.state, state);
-    if (!/^(lan|net|wd|gw)/i.test(String(deviceId)) && (!prevC || prevC.state !== state) && typeof window !== 'undefined' && typeof window.NEXO_tConn === 'function') { try { window.NEXO_tConn(this, _normMac(deviceId), state); } catch (e) {} } // D1: flujo T de la conexión // fase 2, paso 0: línea de base (solo cuenta)
+    if (!/^(lan|net|wd|gw)/i.test(String(deviceId)) && (!prevC || prevC.state !== state) && typeof window !== 'undefined' && typeof window.NEXO_tConn === 'function') { try { window.NEXO_tConn(this, _normMac(deviceId), state); } catch (e) {} } // D1: flujo T de la conexión
     if (!/^(lan|net)/i.test(String(deviceId))) {
       if (state === BLE_STATES.CONNECTING) stateObj.connAt = (prevC && prevC.state === BLE_STATES.CONNECTING && prevC.connAt) || Date.now();
       else if (prevC && prevC.connAt && (state === BLE_STATES.READY_TO_CHAT || state === BLE_STATES.NOTIFICATIONS_READY)) { try { if (typeof window.NEXO_noteConnect === 'function') window.NEXO_noteConnect('bluetooth', Date.now() - prevC.connAt); } catch (e) {} }

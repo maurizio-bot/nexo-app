@@ -30,8 +30,8 @@ export default {
   view_once: "عرض مرة واحدة",
   add_contacts: "إضافة جهات اتصال",
   ph_search_contact: "ابحث بالاسم أو Nexbeat ID",
-  ph_search_name: "ابحث بالاسم",
-  contacts_search: "البحث في جهات الاتصال",
+  ph_search_name: "ابحث في الدردشات والرسائل",
+  contacts_search: "ابحث في الدردشات والرسائل",
   contacts_no_match: "لا توجد جهات اتصال مطابقة",
   add_by_id: "الإضافة عبر Nexbeat ID (عن بُعد)",
   add: "إضافة",
@@ -96,7 +96,7 @@ export default {
   chat_error: "خطأ",
   chat_edited: "معدّلة",
   chat_edit_late_a: "لم يعد التعديل ممكنًا: مرّت أكثر من ",
-  chat_edit_late_b: " دقيقة",
+  chat_edit_late_b: " ساعة",
   chat_star: "⭐  تمييز بنجمة", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  إلغاء التمييز",
   chat_pin: "📌  تثبيت",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 اختر لعبة",
-  game_c4_name: "أربعة في صف",
-  chat_c4_title: "أربعة في صف",
-  chat_c4_you_paren: "أنت (",
-  chat_c4_invited: " دعاك للعب أربعة في صف",
-  chat_c4_with: "🔴 أربعة في صف مع ",
-  chat_c4_your_turn_toast: ": دورك في أربعة في صف",
   game_tetris_name: "تتريس",
   game_tetris_score: "النقاط ",
   game_tetris_lines: "الصفوف ",

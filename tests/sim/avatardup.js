@@ -153,7 +153,7 @@ const avFile = async (p, nx) => { try { const r0 = await p.win.Capacitor.Plugins
   A.win.close(); nA.destroyActivity(); await sleep(1500); nA.load(); A = await boot('A', nA);
   await sleep(2500); A.win.bleInterface.renderContactsList(); await sleep(300);
   r.A_fila_C_tras_cambiar_y_reiniciar = whose(rowStyle(A, 'C'));
-  r.diag_foto_C = typeof A.win.NEXO_avatarDiag === 'function' ? A.win.NEXO_avatarDiag(idC) : null;
+  r.C_sigue_escondida = !A.win.NEXO_avatarOf(idC);
   // 6. C (versión nueva) ya tiene la foto actual de A (R_A); se reinicia y, nada más abrir, con las fotos de sus contactos aún
   //    cargándose (8 s), elige en Perfil una copia de R_A: rechazada
   const idA = A.win.bleInterface.localNexoId.toLowerCase();
@@ -224,7 +224,7 @@ const avFile = async (p, nx) => { try { const r0 = await p.win.Capacitor.Plugins
     r.A_fila_B_reinicio === 'ninguna' && r.A_fila_C_reinicio === 'ninguna' && r.A_mi_perfil_reinicio === 'P' && r.A_huella_lenta_ocultas && r.A_ve_foto_nueva_B && r.A_fila_C_sigue_oculta === 'ninguna' &&
     r.C_mi_perfil_tras_rechazo === 'P_C' && r.C_rechazo_log && r.visor_abre && r.visor_sin_guardar &&
     r.A_mi_perfil_nuevo === 'R_A' && r.A_fila_C_tras_cambiar_mi_foto === 'ninguna' && r.A_fila_B_tras_cambiar_mi_foto === 'Q_B' && r.A_fila_C_tras_cambiar_y_reiniciar === 'ninguna' &&
-    /escondida/.test(r.diag_foto_C || '') && r.C_tiene_foto_nueva_de_A && r.C_perfil_al_abrir === 'P_C' && r.C_rechazo_al_abrir_log &&
+    r.C_sigue_escondida && r.C_tiene_foto_nueva_de_A && r.C_perfil_al_abrir === 'P_C' && r.C_rechazo_al_abrir_log &&
     r.B_sin_foto && r.A_fila_B_final === 'ninguna' && r.A_archivo_B_final === 'ninguna' &&
     r.C_perfil_foto_vieja_de_A === 'P_C' && r.A_vuelve_a_su_foto === 'P' &&
     r.A_ve_Z_B && r.boton_es_mi_foto && r.A_fila_B_tras_es_mi_foto === 'ninguna' && r.A_fila_B_es_mi_foto_reinicio === 'ninguna' && r.A_6MB_rechazada && r.A_4MB_aceptada && !r.errores.length;

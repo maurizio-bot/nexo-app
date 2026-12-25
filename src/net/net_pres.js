@@ -303,6 +303,7 @@ export const netPres = {
     // viejo de su ventana —p. ej. su «me voy»— repetido por quien lo guardó se aceptaba como nuevo)
     var st = this.state || {}, ptG = st.peerPresT || (st.peerPresT = {});
     if (!(t > Math.max(p.presT || 0, Number(ptG[nx]) || 0))) return; // uno viejo (el relé puede mandar el anterior, o repetido)
+    p.presFue = o.v === 1 ? 0 : now; // con MI reloj: presencia_viva.js
     p.presT = t; p.presV = o.v === 1; p.presBgT = o.bg === 1 && o.v === 0 ? t : 0; // F1 E3 n4: bg = su nativo con la app oculta
     p.presSig = !!(st.peerPi && st.peerPi[nx]); // P4·F4: ¿su aviso viene FIRMADO por su identidad? (con peerPi, uno sin firma ya se descartó arriba)
     ptG[nx] = t; this._saveState();

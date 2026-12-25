@@ -324,7 +324,7 @@ class NexoBlePlugin : Plugin() {
     internal fun notifyMessage(ctx: Context, info: BgInbox.Info) {
         val who = netBgShared?.nameOf(info.from)
         val gname = groupName(info.group); conSuTexto(ctx, info) // D-8b
-        if (mutedNotice(info, gname != null)) return // 3219: chat o grupo silenciado: sin aviso (las llamadas no pasan por aquí)
+        if (mutedNotice(info, gname != null)) return AvisoLector.mencion(ctx, info.from, info.msgId, info.group) { info.paquete } // 3219: silenciado: sin aviso, salvo una mención (D-1)
         if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else "$who: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from, info.dudoso) } // D-8b
         else AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete) { MsgNotifier.get(ctx).message(SobreOculto.chat(info, who != null), who ?: "Nexbeat", info.msgId, it, true, info.from, info.dudoso) } // D-8
     }
@@ -349,7 +349,7 @@ class NexoBlePlugin : Plugin() {
         CrashLog.install(appCtx) // 3120: guardar las primeras líneas de un fallo al caer (diagnóstico)
         try { ConciertoNative.init(appCtx!!); ConciertoNative.visible(true) } catch (e: Throwable) {}
         live = this
-        tcSweepOnLoad() // P3·F3 (c2): barrer la caché propia de recodificación (restos de un cierre a medias)
+        tcSweepOnLoad(); capturaBarre() // P3·F3 (c2): barrer la caché propia de recodificación (restos de un cierre a medias)
         ScanRunner.attach(appCtx!!); ScanRunner.listen(scanSinkKey(), scanSink()) // M1c paso B: los resultados del único escáner, también con la app oculta
         // 3335 (diag. S23 24-11 22:10 y 23:04, 3 veces: llamada sin sonido 5–10 s al arrancar, «audio suspended»): el WebView pide un toque
         // del usuario DENTRO de la página para dejar sonar el audio; contestando desde el aviso (o con la app recién reiniciada) no lo hay
@@ -723,7 +723,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun netOutboxList(call: PluginCall) = netOutboxListImpl(call)
     @PluginMethod fun setAckKeys(call: PluginCall) = setAckKeysImpl(call)
     @PluginMethod fun setAddKeys(call: PluginCall) = setAddKeysImpl(call) // diag. 3232: agregados de cerca en curso (solo prueba de vida)
-    @PluginMethod fun setMutedChats(call: PluginCall) = setMutedChatsImpl(call); @PluginMethod fun evidCaja(call: PluginCall) = evidCajaImpl(call); @PluginMethod fun evidFirma(call: PluginCall) = evidFirmaImpl(call) // F-91; 3219: chats silenciados (MutedChats)
+    @PluginMethod fun setProgramados(call: PluginCall) = setProgramadosImpl(call); @PluginMethod fun setMutedChats(call: PluginCall) = setMutedChatsImpl(call); @PluginMethod fun evidCaja(call: PluginCall) = evidCajaImpl(call); @PluginMethod fun evidFirma(call: PluginCall) = evidFirmaImpl(call) // F-91; 3219: chats silenciados (MutedChats)
 
     @PluginMethod fun notifyCall(call: PluginCall) = notifyCallImpl(call)
 
@@ -776,8 +776,8 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun dropMsgNotification(call: PluginCall) = dropMsgNotificationImpl(call)
 
     @PluginMethod fun syncUnread(call: PluginCall) = syncUnreadImpl(call)
-
     @PluginMethod fun setSecureScreen(call: PluginCall) = setSecureScreenImpl(call)
+    @PluginMethod fun setPrivateKeyboard(call: PluginCall) { TecladoPrivado.on = call.getBoolean("on") ?: false; call.resolve(JSObject().put("on", TecladoPrivado.on)) } // D-3
 
     @PluginMethod fun listFiles(call: PluginCall) = listFilesImpl(call)
 
@@ -945,7 +945,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun getExitReasons(call: PluginCall) = getExitReasonsImpl(call)
     @PluginMethod fun setAppLang(call: PluginCall) = setAppLangImpl(call)
     @PluginMethod fun shareText(call: PluginCall) = shareTextImpl(call) // 3129: invitación por WhatsApp/TikTok/menú (PluginShare.kt)
-
+    @PluginMethod fun shareImage(call: PluginCall) = shareImageImpl(call) // D-18: captura larga (PluginShare.kt)
     @PluginMethod fun openUrl(call: PluginCall) = openUrlImpl(call) // 3161: enlace del chat abierto fuera de NEXO (PluginShare.kt)
     @PluginMethod fun linkPreview(call: PluginCall) = linkPreviewImpl(call) // COLA 31: vista previa real por Tor (PluginLinkPreview.kt)
 

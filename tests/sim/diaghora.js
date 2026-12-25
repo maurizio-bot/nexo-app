@@ -46,6 +46,11 @@ const hhmmss = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(
   const A = await boot('A', n);
   const r = { build: path.basename(buildDir) };
 
+  // F-92 (C40): una línea clave reciente sale UNA vez (antes en «eventos clave» y en «últimas líneas»); la que ya no cabe en las últimas 400, arriba
+  const pal = (i) => 'abcdefghij'[i % 10] + 'klmnopqrst'[Math.floor(i / 10) % 10] + 'uvwxyzabcd'[Math.floor(i / 100) % 10];
+  A.win.console.log('[SEND] CLAVEVIEJA uno'); await sleep(30);
+  for (let i = 0; i < 450; i++) A.win.console.log('[RELLENO] ' + pal(i));
+  await sleep(30); ['roja', 'verde', 'azul'].forEach((x) => A.win.console.log('[SEND] CLAVENUEVA ' + x));
   // Abrir Perfil → Ajustes (ahí vive el diagnóstico desde la 2807)
   A.win.dispatchEvent(new A.win.CustomEvent('nexo:ui:profile'));
   await sleep(200);
@@ -59,11 +64,13 @@ const hhmmss = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(
   r.mantiene_la_reciente = txt.indexOf('[TESTRECIENTE]') >= 0;  // la de hace 10 min SÍ
   r.cabecera_sesion_anterior = /SESIÓN ANTERIOR \(últimos 30 min\)/.test(txt);
   r.cabecera_sesion_actual = /SESIÓN ACTUAL \(últimos 30 min\)/.test(txt);
+  const act = txt.slice(txt.indexOf('SESIÓN ACTUAL')), cla = act.slice(act.indexOf('--- eventos clave'), act.indexOf('--- últimas líneas'));
+  r.clave_una_vez = (act.match(/CLAVENUEVA/g) || []).length === 3 && (act.match(/CLAVEVIEJA/g) || []).length === 1 && /CLAVEVIEJA/.test(cla);
   r.total_lineas = txt.split('\n').length;
   r.bajo_tope = r.total_lineas <= 5000;   // tope duro de líneas (pedido del dueño)
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
 
-  const ok = r.hay_textarea && r.recorta_la_vieja && r.recorta_la_media && r.mantiene_la_reciente && r.cabecera_sesion_anterior && r.cabecera_sesion_actual && r.bajo_tope && !r.errores.length;
+  const ok = r.clave_una_vez && r.hay_textarea && r.recorta_la_vieja && r.recorta_la_media && r.mantiene_la_reciente && r.cabecera_sesion_anterior && r.cabecera_sesion_actual && r.bajo_tope && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DIAGHORA ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_diaghora.txt'), logs.join('\n'));

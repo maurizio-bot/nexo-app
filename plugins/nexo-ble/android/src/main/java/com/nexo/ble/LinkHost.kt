@@ -15,7 +15,8 @@ package com.nexo.ble
  * La máquina decide y el plugin ejecuta: aquí no hay Bluetooth.
  */
 object LinkHost {
-    @Volatile private var core = LinkCore("", System.nanoTime() and 0xffffffffL)
+    private fun nueva(my: String, seed: Long, azar: () -> Double = { Math.random() }) = LinkCore(my, seed, azar).also { c -> c.diaDe { t -> diaDe(t) } }
+    @Volatile private var core = nueva("", System.nanoTime() and 0xffffffffL)
     /** Quien quiere enterarse de los cambios (la app a la vista). Sin nadie enganchado no se pierde nada: la foto sigue al día. */
     @Volatile var sink: ((LinkCore.Snap) -> Unit)? = null
     /** Quien ejecuta las decisiones (LinkCore.Out.SendLp, Cut y Connect). */
@@ -27,6 +28,13 @@ object LinkHost {
     /** Quien guarda la memoria del reconector: se le avisa cuando cambió (un texto pequeño; él decide cuándo escribirlo). */
     @Volatile var saver: ((String) -> Unit)? = null
     private var memSaved = ""
+    /** F-92 C33: de la hora de la máquina al número del día del teléfono (sin nadie que lo ponga, no hay días). */
+    @Volatile var diaDe: (Long) -> Long = { -1L }
+    /** Algo pudo cambiar la cuenta del día: quien la guarda pide el texto (`diaTexto`) cuando le venga bien. */
+    @Volatile var diaSaver: (() -> Unit)? = null
+    /** Quien cuenta los escaneos del día. */
+    @Volatile var hubDia: ScanHub = ScanHub.shared
+    @Volatile private var diaBase = LinkDia.VACIO
 
     private fun out(acts: List<LinkCore.Out>, now: Long) {
         for (a in acts) try {
@@ -35,6 +43,7 @@ object LinkHost {
         arm(now)
         try { awake?.invoke(core.lpInFlight()) } catch (e: Throwable) { } // F1 E2b: CPU despierta solo con una `lp` en vuelo
         saver?.let { sv -> try { val m = core.memSig(now); if (m != memSaved) { memSaved = m; sv(core.memJson(now, System.currentTimeMillis())) } } catch (e: Throwable) { } }
+        try { diaSaver?.invoke() } catch (e: Throwable) { }
     }
 
     private fun arm(now: Long) {
@@ -70,18 +79,31 @@ object LinkHost {
     fun contactOf(mac: String): String = core.contactOf(mac)
 
     /**
-     * M9c (plan §5.7): las medidas para el diagnóstico tal como cruzan a la app. `since` = desde cuándo cuenta (hora de pared);
+     * F-92 C33: la cuenta de HOY = lo guardado de los procesos anteriores del mismo día + lo de este.
+     */
+    private fun hoy(now: Long, wall: (Long) -> Long): Pair<LinkDia, Map<String, Int>> {
+        val (s, fr) = core.stats(now); val e = hubDia.hoy(wall(now))
+        val mismo = e.dia == s.dia || s.dia < 0
+        return Pair(diaBase.mas(LinkDia(s.dia, if (s.since > 0) wall(s.since) else 0L, s.readyMs, s.reconn, s.cuts, s.dupMs, if (mismo) e.n else 0, if (mismo) e.max else 0)), fr)
+    }
+    /** Lo que contaron los procesos anteriores (una vez, al arrancar). */
+    fun diaLoad(text: String?) { diaBase = LinkDia.lee(text) }
+    fun diaTexto(now: Long, wall: (Long) -> Long = { it }): String = hoy(now, wall).first.texto()
+
+    /**
+     * M9c (plan §5.7): las medidas de HOY para el diagnóstico tal como cruzan a la app. `since` = desde cuándo cuenta (hora de pared);
      * `readyMs` = de conectado a listo (las últimas 50); `reconn` = { contacto: [veces, máx/min] }; `cuts` = { motivo: n } (cortes
-     * NUESTROS de enlaces listos); `dupS` = { contacto: segundos con dos enlaces listos }; `frozen` = { contacto: congelaciones seguidas }.
+     * NUESTROS de enlaces listos); `dupS` = { contacto: segundos con dos enlaces listos }; `frozen` = { contacto: congelaciones seguidas };
+     * `escHoy` y `escMax` = escaneos de hoy y el máximo en 30 s.
      */
     fun statsMap(now: Long, wall: (Long) -> Long = { it }): Map<String, Any> {
-        val (s, fr) = core.stats(now)
-        return linkedMapOf("since" to (if (s.since > 0) wall(s.since) else 0L), "readyMs" to s.readyMs,
+        val (s, fr) = hoy(now, wall)
+        return linkedMapOf("since" to s.since, "readyMs" to s.readyMs,
             "reconn" to s.reconn.mapValues { listOf(it.value[0], it.value[1]) }, "cuts" to s.cuts,
-            "dupS" to s.dupMs.mapValues { Math.round(it.value / 1000.0) }, "frozen" to fr)
+            "dupS" to s.dupMs.mapValues { Math.round(it.value / 1000.0) }, "frozen" to fr, "escHoy" to s.esc, "escMax" to s.escMax)
     }
     /** Solo para las pruebas: una máquina nueva (el objeto es uno por proceso y las pruebas comparten proceso). */
-    fun resetForTest(azar: () -> Double = { 0.5 }) { core = LinkCore("", 0L, azar); memSaved = "" }
+    fun resetForTest(azar: () -> Double = { 0.5 }) { core = nueva("", 0L, azar); memSaved = ""; diaDe = { -1L }; diaSaver = null; hubDia = ScanHub(); diaBase = LinkDia.VACIO }
 
     /**
      * La foto de un contacto tal como CRUZA a la app (campo → valor; `all` es una lista de textos). Está aquí, y no en el plugin, para

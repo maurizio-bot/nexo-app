@@ -14,35 +14,377 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En llamadas de grupo, al acercar el teléfono al oído el sonido pasa al auricular.
-- Si borras un mensaje escrito nada más abrir la app antes de que salga, ya no se manda.
+- Fotos, audios y archivos por internet: si uno se perdía por el camino y se volvía a subir, a veces no llegaba hasta mucho después. Ahora llega en ese intento.
 </es-419>
 <it-IT>
-- Nelle chiamate di gruppo, avvicinando il telefono all'orecchio l'audio passa all'auricolare.
-- Se elimini un messaggio scritto appena aperta l'app prima che parta, non viene più inviato.
+- Foto, audio e file via Internet: se uno si perdeva per strada e veniva ricaricato, a volte arrivava solo molto dopo. Ora arriva a quel tentativo.
 </it-IT>
 <en-US>
-- In group calls, holding the phone to your ear moves the sound to the earpiece.
-- If you delete a message written right after opening the app before it leaves, it is no longer sent.
+- Photos, voice notes and files over the internet: if one got lost on the way and was uploaded again, it sometimes arrived only much later. Now it arrives on that try.
 </en-US>
 <pt-BR>
-- Nas chamadas em grupo, ao aproximar o celular do ouvido o som passa para o alto-falante de ouvido.
-- Se você apagar uma mensagem escrita logo ao abrir o app antes de ela sair, ela não é mais enviada.
+- Fotos, áudios e arquivos pela internet: se um se perdia no caminho e era enviado de novo, às vezes só chegava muito depois. Agora chega nessa tentativa.
 </pt-BR>
 <fr-FR>
-- Dans les appels de groupe, quand vous approchez le téléphone de l'oreille, le son passe dans l'écouteur.
-- Si vous supprimez un message écrit dès l'ouverture de l'app avant son départ, il n'est plus envoyé.
+- Photos, audios et fichiers par Internet : si l’un se perdait en route et était renvoyé, il n’arrivait parfois que bien plus tard. Il arrive maintenant dès cet essai.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK de rev/86a589c (F-ROTID2, F-84c, F-84d, F-7c y F-1; 24-12-2026)
+### APK 3850 (F-173, F-175, F-170 y F-177; 25-12-2026)
+
+<es-419>
+- Con Bluetooth y Wi-Fi a la vez, un mensaje que ya llegó no se vuelve a mandar por Bluetooth: gasta menos batería.
+- Un texto largo para alguien que se fue ya no gasta datos preguntando a cada rato. Llega cuando vuelve.
+</es-419>
+<it-IT>
+- Con Bluetooth e Wi-Fi insieme, un messaggio già arrivato non viene più rimandato via Bluetooth: meno batteria.
+- Un testo lungo per chi si è disconnesso non consuma più dati controllando di continuo. Arriva quando torna.
+</it-IT>
+<en-US>
+- With Bluetooth and Wi-Fi on together, a message that already arrived is no longer sent again over Bluetooth: less battery use.
+- A long text to someone who left no longer uses data by checking again and again. It arrives when they’re back.
+</en-US>
+<pt-BR>
+- Com Bluetooth e Wi-Fi ao mesmo tempo, uma mensagem que já chegou não é mais reenviada por Bluetooth: gasta menos bateria.
+- Um texto longo para quem saiu não gasta mais dados verificando toda hora. Ele chega quando a pessoa volta.
+</pt-BR>
+<fr-FR>
+- Avec le Bluetooth et le Wi-Fi en même temps, un message déjà arrivé n’est plus renvoyé en Bluetooth : moins de batterie.
+- Un long texte pour une personne partie n’utilise plus de données à vérifier sans cesse. Il arrive à son retour.
+</fr-FR>
+
+### APK 3846 (F-174, acuse y tope de 3 días; 25-12-2026)
+
+<es-419>
+- Juegos: Conecta 4 ya no está, el tenis se llama «Tenis versus» y el Reto de hoy muestra la fecha del día.
+- Archivos: si uno cambiaba de Bluetooth a Wi-Fi a medio envío, a veces salía ✓✓ sin haber llegado. Ya no pasa.
+- Lo que no se pudo entregar deja de reintentarse a los 3 días, y si borras un mensaje antes de que salga, ya no se envía.
+</es-419>
+<it-IT>
+- Giochi: Forza 4 non c’è più, il tennis si chiama «Tennis versus» e la Sfida di oggi mostra la data del giorno.
+- File: se uno passava dal Bluetooth al Wi-Fi a metà invio, a volte compariva ✓✓ senza essere arrivato. Ora non succede più.
+- Ciò che non si riesce a consegnare smette di essere ritentato dopo 3 giorni, e se elimini un messaggio prima che parta non viene più inviato.
+</it-IT>
+<en-US>
+- Games: Connect 4 is gone, tennis is now “Tennis versus”, and Today’s challenge shows today’s date.
+- Files: when one switched from Bluetooth to Wi-Fi mid-send, it could show ✓✓ without having arrived. Fixed.
+- Anything that can’t be delivered stops retrying after 3 days, and if you delete a message before it goes out, it’s no longer sent.
+</en-US>
+<pt-BR>
+- Jogos: o Conecta 4 saiu, o tênis agora se chama «Tênis versus» e o Desafio de hoje mostra a data do dia.
+- Arquivos: se um passava do Bluetooth para o Wi-Fi no meio do envio, às vezes aparecia ✓✓ sem ter chegado. Corrigido.
+- O que não pôde ser entregue para de ser reenviado após 3 dias, e se você apagar uma mensagem antes de ela sair, ela não é mais enviada.
+</pt-BR>
+<fr-FR>
+- Jeux : Puissance 4 n’est plus là, le tennis s’appelle « Tennis versus » et le Défi du jour affiche la date du jour.
+- Fichiers : un envoi qui passait du Bluetooth au Wi-Fi pouvait afficher ✓✓ sans être arrivé. C’est corrigé.
+- Ce qui n’a pas pu être remis n’est plus relancé après 3 jours, et un message supprimé avant son départ n’est plus envoyé.
+</fr-FR>
+
+### APK 3844 (F-32 parte 2; 25-12-2026)
+
+<es-419>
+- Batería: con la app en segundo plano, el procesador trabaja menos.
+- Un mensaje escrito justo cuando el Bluetooth se reconecta sale enseguida; antes podía esperar medio minuto.
+- Espacio de cada chat (desde la versión anterior): en su información puedes poner un tope. Al pasarlo se quitan de tu teléfono los archivos más viejos que ya viste, nunca los textos.
+</es-419>
+<it-IT>
+- Batteria: con l’app in secondo piano, il processore lavora meno.
+- Un messaggio scritto proprio mentre il Bluetooth si riconnette parte subito; prima poteva aspettare mezzo minuto.
+- Spazio di ogni chat (dalla versione precedente): nelle sue informazioni puoi mettere un limite. Oltre il limite si tolgono dal tuo telefono i file più vecchi già visti, mai i testi.
+</it-IT>
+<en-US>
+- Battery: the processor works less while the app is in the background.
+- A message typed right as Bluetooth reconnects now goes out at once; before, it could wait half a minute.
+- Storage for each chat (since the last version): you can set a limit in the chat’s info. Over it, the oldest files you’ve already seen are removed from your phone, never texts.
+</en-US>
+<pt-BR>
+- Bateria: com o app em segundo plano, o processador trabalha menos.
+- Uma mensagem escrita bem na hora em que o Bluetooth se reconecta sai logo; antes podia esperar meio minuto.
+- Espaço de cada conversa (desde a versão anterior): nas informações dela você pode pôr um limite. Ao passar dele, saem do celular os arquivos mais antigos que você já viu, nunca os textos.
+</pt-BR>
+<fr-FR>
+- Batterie : quand l’app est en arrière-plan, le processeur travaille moins.
+- Un message écrit pendant que le Bluetooth se reconnecte part aussitôt ; avant, il pouvait attendre une demi-minute.
+- Espace de chaque discussion (depuis la version précédente) : vous pouvez fixer une limite dans ses infos. Au-delà, les fichiers les plus anciens déjà vus sont retirés du téléphone, jamais les textes.
+</fr-FR>
+
+### APK 3841 (25-12-2026; con lo de «junta-tope» de abajo)
+
+<es-419>
+- Cerca de ti: la lista de chats dice cuánta gente con Nexbeat tienes cerca. Al tocarlo se abre la misma pantalla del «+».
+- El botón «+» ya no lleva número.
+</es-419>
+<it-IT>
+- Vicino a te: l’elenco delle chat dice quante persone con Nexbeat hai vicino. Toccalo per aprire la stessa schermata del «+».
+- Il pulsante «+» non ha più il numero.
+</it-IT>
+<en-US>
+- Near you: the chat list shows how many people with Nexbeat are nearby. Tap it to open the same screen as the “+” button.
+- The “+” button no longer shows a number.
+</en-US>
+<pt-BR>
+- Perto de você: a lista de conversas mostra quantas pessoas com Nexbeat estão por perto. Toque para abrir a mesma tela do «+».
+- O botão «+» não mostra mais número.
+</pt-BR>
+<fr-FR>
+- Près de vous : la liste des discussions indique combien de personnes avec Nexbeat sont proches. Touchez pour ouvrir le même écran que « + ».
+- Le bouton « + » n’affiche plus de nombre.
+</fr-FR>
+
+### APK 3841, segunda parte (D-13 y F-171; 25-12-2026)
+
+<es-419>
+- Espacio de cada chat: en su información pones un tope, si quieres. Al pasarlo se quitan de tu teléfono los archivos más viejos que ya viste. Nunca los textos, lo que no has visto, lo destacado, lo fijado ni lo de las últimas 24 horas.
+- Los textos largos viejos para alguien que no está ya no se reintentan cada vez que abres la app: gasta menos batería.
+</es-419>
+<it-IT>
+- Spazio di ogni chat: nelle sue informazioni puoi mettere un limite. Oltre il limite, dal tuo telefono si tolgono i file più vecchi già visti. Mai i testi, ciò che non hai visto, i messaggi importanti o fissati, né le ultime 24 ore.
+- I vecchi testi lunghi per chi non c’è non vengono più ritentati a ogni apertura: meno batteria.
+</it-IT>
+<en-US>
+- Storage for each chat: you can set a limit in the chat’s info. Over the limit, the oldest files you’ve already seen are removed from your phone. Never texts, anything you haven’t seen, starred or pinned messages, or the last 24 hours.
+- Old long texts to someone who’s away are no longer retried every time you open the app: less battery use.
+</en-US>
+<pt-BR>
+- Espaço de cada conversa: nas informações dela você pode pôr um limite. Ao passar dele, saem do seu celular os arquivos mais antigos que você já viu. Nunca os textos, o que você não viu, os favoritos, os fixados nem as últimas 24 horas.
+- Textos longos antigos para quem está ausente não são mais reenviados a cada abertura: menos bateria.
+</pt-BR>
+<fr-FR>
+- Espace de chaque discussion : dans ses infos, vous pouvez fixer une limite. Au-delà, les fichiers les plus anciens déjà vus sont retirés de votre téléphone. Jamais les textes, ce que vous n’avez pas vu, les favoris, les messages épinglés ni les dernières 24 heures.
+- Les anciens longs textes pour un absent ne sont plus relancés à chaque ouverture : moins de batterie.
+</fr-FR>
+
+### APK 3838 (f170-reles: F-170, F-172; 25-12-2026)
+
+<es-419>
+- Internet: algunos servidores frenaban a la app hasta 10 minutos y lo de un contacto recién agregado podía tardar. Ya no pasa, y se gastan menos datos al reconectar.
+- Grupos: ya no llegan avisos de un grupo cuando no hay ningún mensaje nuevo.
+</es-419>
+<it-IT>
+- Internet: alcuni server frenavano l’app fino a 10 minuti e i messaggi di un contatto appena aggiunto potevano tardare. Ora non succede più, e si usano meno dati quando si riconnette.
+- Gruppi: non arrivano più avvisi di un gruppo quando non c’è nessun messaggio nuovo.
+</it-IT>
+<en-US>
+- Internet: some servers were slowing the app down for up to 10 minutes, so messages from a newly added contact could be late. That’s fixed, and reconnecting uses less data.
+- Groups: you no longer get notifications from a group when there’s no new message.
+</en-US>
+<pt-BR>
+- Internet: alguns servidores freavam o app por até 10 minutos e o que vinha de um contato recém-adicionado podia demorar. Isso não acontece mais, e reconectar gasta menos dados.
+- Grupos: não chegam mais avisos de um grupo quando não há nenhuma mensagem nova.
+</pt-BR>
+<fr-FR>
+- Internet : certains serveurs freinaient l’appli jusqu’à 10 minutes et les messages d’un contact tout juste ajouté pouvaient tarder. C’est corrigé, et la reconnexion consomme moins de données.
+- Groupes : plus de notifications d’un groupe quand il n’y a aucun nouveau message.
+</fr-FR>
+
+### APK 3836 (latigo-sin-tope, rev/bdc62c1: látigo, F-169, T-RELEMUDO y demás; 25-12-2026)
+
+<es-419>
+- Pausa en todos los juegos: en tenis, laberinto y Tetris versus se para para los dos.
+- Botones más fáciles de tocar en toda la app, y con nombre para el lector de pantalla.
+- Lo que llega con la app cerrada entra a la primera, también los textos largos que se mandaron dos veces.
+- Látigo: ahora hasta 10 seguidos, uno cada 0,3 s, y luego una pausa de 5 s.
+- El aviso de «mensaje retenido» cuenta solo los mensajes de verdad.
+- Con tu contacto dormido en tu Wi-Fi, lo largo sale por internet.
+</es-419>
+<it-IT>
+- Pausa in tutti i giochi: in tennis, labirinto e Tetris versus si ferma per entrambi.
+- Pulsanti più facili da toccare in tutta l'app, con nome per il lettore di schermo.
+- Ciò che arriva ad app chiusa entra subito, anche i testi lunghi inviati due volte.
+- Frusta: ora fino a 10 di fila, uno ogni 0,3 s, poi una pausa di 5 s.
+- L’avviso «messaggio trattenuto» conta solo i messaggi veri.
+- Contatto inattivo sullo stesso Wi-Fi: testi lunghi e modifiche passano da internet.
+</it-IT>
+<en-US>
+- Pause in every game: in tennis, maze and Tetris versus it stops for both players.
+- Buttons are easier to tap across the app, and named for screen readers.
+- What arrives while the app is closed shows up right away, including long texts that were sent twice.
+- Whip: now up to 10 in a row, one every 0.3 s, then a 5 s pause.
+- The “message on hold” notice now counts real messages only.
+- Contact asleep on the same Wi-Fi: long texts and edits go over the internet.
+</en-US>
+<pt-BR>
+- Pausa em todos os jogos: no tênis, no labirinto e no Tetris versus, para os dois.
+- Botões mais fáceis de tocar em todo o app, e com nome para o leitor de tela.
+- O que chega com o app fechado entra de primeira, também os textos longos enviados duas vezes.
+- Chicote: agora até 10 seguidos, um a cada 0,3 s, e depois uma pausa de 5 s.
+- O aviso de «mensagem retida» conta só as mensagens de verdade.
+- Contato inativo no mesmo Wi-Fi: textos longos e edições vão pela internet.
+</pt-BR>
+<fr-FR>
+- Pause dans tous les jeux : au tennis, au labyrinthe et à Tetris versus, elle vaut pour les deux.
+- Boutons plus faciles à toucher dans toute l'app, nommés pour le lecteur d'écran.
+- Ce qui arrive app fermée s’affiche tout de suite, y compris les longs textes envoyés deux fois.
+- Fouet : jusqu’à 10 de suite, un toutes les 0,3 s, puis une pause de 5 s.
+- L’avis « message retenu » ne compte que les vrais messages.
+- Contact en veille sur votre Wi-Fi : les longs textes passent par internet.
+</fr-FR>
+
+### APK 3828 (d18-captura, rev/beeac06: D-18; 25-12-2026)
+
+<es-419>
+- Captura larga: en la información del chat, o al marcar dos o más mensajes, elige el primero y el último. Todo lo de en medio sale en una sola imagen para guardar o compartir.
+</es-419>
+<it-IT>
+- Screenshot lungo: nelle informazioni della chat, o selezionando due o più messaggi, scegli il primo e l’ultimo. Tutto quello in mezzo esce in un’unica immagine da salvare o condividere.
+</it-IT>
+<en-US>
+- Long screenshot: from the chat’s info, or by selecting two or more messages, pick the first and the last. Everything in between comes out as a single image to save or share.
+</en-US>
+<pt-BR>
+- Captura longa: nas informações da conversa, ou ao marcar duas ou mais mensagens, escolha a primeira e a última. Tudo o que está no meio sai em uma única imagem para salvar ou compartilhar.
+</pt-BR>
+<fr-FR>
+- Capture longue : dans les infos de la discussion, ou en sélectionnant deux messages ou plus, choisissez le premier et le dernier. Tout ce qui est entre les deux sort en une seule image à enregistrer ou à partager.
+</fr-FR>
+
+### APK 3828, también (f167-arreglo: F-167; 25-12-2026)
+
+<es-419>
+- Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.
+</es-419>
+<it-IT>
+- I testi accorciati non spezzano più un’emoji a metà: niente più «�» nell’elenco, nei commenti alle foto o nei nomi.
+</it-IT>
+<en-US>
+- Shortened texts no longer cut an emoji in half: no more “�” in the list, photo captions or names.
+</en-US>
+<pt-BR>
+- Os textos encurtados não cortam mais um emoji ao meio: acabou o “�” na lista, nas legendas de fotos e nos nomes.
+</pt-BR>
+<fr-FR>
+- Les textes raccourcis ne coupent plus un emoji en deux : fini le « � » dans la liste, les légendes de photos ou les noms.
+</fr-FR>
+
+### APK 3824 (junta-b15, rev/7aa820f: F-164; 25-12-2026)
+
+<es-419>
+- Sin internet, tus mensajes pueden pasar por un teléfono cercano. Si esa conexión se corta, ahora se vuelve a pedir más rápido.
+- Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.
+</es-419>
+<it-IT>
+- Senza internet, i tuoi messaggi possono passare da un telefono vicino. Se quella connessione cade, ora viene richiesta di nuovo più in fretta.
+- I testi accorciati non spezzano più un’emoji a metà: niente più «�» nell’elenco, nei commenti alle foto o nei nomi.
+</it-IT>
+<en-US>
+- Without internet, your messages can travel through a nearby phone. If that connection drops, it's now requested again faster.
+- Shortened texts no longer cut an emoji in half: no more “�” in the list, photo captions or names.
+</en-US>
+<pt-BR>
+- Sem internet, suas mensagens podem passar por um celular próximo. Se essa conexão cair, agora ela é pedida de novo mais rápido.
+- Os textos encurtados não cortam mais um emoji ao meio: acabou o “�” na lista, nas legendas de fotos e nos nomes.
+</pt-BR>
+<fr-FR>
+- Sans internet, vos messages peuvent passer par un téléphone proche. Si cette connexion se coupe, elle est maintenant redemandée plus vite.
+- Les textes raccourcis ne coupent plus un emoji en deux : fini le « � » dans la liste, les légendes de photos ou les noms.
+</fr-FR>
+
+### APK 3823 (junta-s14, rev/e875502: D-9, D-10, D-14, D-21 y deslizar; 24-12-2026)
+
+<es-419>
+- Cuando te escriben, un pulpito teclea junto al nombre; debajo, «en línea» o la última vez. Se apaga en Ajustes.
+- Desliza desde el borde izquierdo para regresar, en casi todas las pantallas.
+- Látigo: un tentáculo sacude la conversación del otro. Está en la barra de escribir; se puede apagar en cada chat.
+- Juegos nuevos: tenis y un laberinto en vivo con un contacto, y el reto de hoy en Tetris. Clasificación con tus contactos.
+</es-419>
+<it-IT>
+- Quando ti scrivono, un polipetto digita accanto al nome; sotto, «è online» o l'ultima volta. Si spegne in Impostazioni.
+- Scorri dal bordo sinistro per tornare indietro, in quasi tutte le schermate.
+- Frusta: un tentacolo scuote la conversazione dell'altro. È nella barra di scrittura; si disattiva in ogni chat.
+- Nuovi giochi: tennis e un labirinto dal vivo con un contatto, e la sfida di oggi in Tetris. Classifica con i tuoi contatti.
+</it-IT>
+<en-US>
+- When someone writes to you, a little octopus types next to the name; below it, “online” or last seen. Turn it off in Settings.
+- Swipe from the left edge to go back, on almost every screen.
+- Whip: a tentacle shakes the other person's chat. It's in the typing bar; can be turned off in each chat.
+- New games: live tennis and a maze with a contact, and today's Tetris challenge. Rankings with your contacts.
+</en-US>
+<pt-BR>
+- Quando escrevem para você, um polvinho digita ao lado do nome; embaixo, «on-line» ou a última vez. Desligue em Ajustes.
+- Deslize da borda esquerda para voltar, em quase todas as telas.
+- Chicote: um tentáculo sacode a conversa da outra pessoa. Fica na barra de escrever; dá para desligar em cada conversa.
+- Jogos novos: tênis e um labirinto ao vivo com um contato, e o desafio de hoje no Tetris. Classificação com seus contatos.
+</pt-BR>
+<fr-FR>
+- Quand on vous écrit, un petit poulpe tape à côté du nom ; dessous, « en ligne » ou la dernière fois. Désactivable dans Réglages.
+- Glissez depuis le bord gauche pour revenir, sur presque tous les écrans.
+- Fouet : un tentacule secoue la discussion de l'autre. Dans la barre de saisie ; désactivable par discussion.
+- Nouveaux jeux : tennis et labyrinthe en direct avec un contact, défi du jour dans Tetris. Classement avec vos contacts.
+</fr-FR>
+
+### APK 3818 (rev/4041217: D-1, D-2 y D-5; 24-12-2026)
+
+<es-419>
+- En un grupo, escribe @ para mencionar a alguien: su nombre sale resaltado y le avisa aunque tenga el grupo silenciado (se puede apagar).
+- Notas para ti, en tu Perfil: un chat contigo para guardar ideas, listas, fotos o archivos. No se mandan a nadie.
+- Programa un mensaje: mantén pulsado el botón de enviar y elige cuándo. Si Nexbeat está cerrada a esa hora, te avisa.
+</es-419>
+<it-IT>
+- In un gruppo, scrivi @ per menzionare qualcuno: il suo nome è evidenziato e riceve l'avviso anche se il gruppo è silenziato (si può disattivare).
+- Note per te, nel tuo Profilo: una chat con te per salvare idee, liste, foto o file. Non vengono inviate a nessuno.
+- Programma un messaggio: tieni premuto il tasto di invio e scegli quando. Se Nexbeat è chiusa a quell'ora, ti avvisa.
+</it-IT>
+<en-US>
+- In a group, type @ to mention someone: their name is highlighted and they get notified even if the group is muted (can be turned off).
+- Notes to self, in your Profile: a chat with yourself to save ideas, lists, photos or files. They aren't sent to anyone.
+- Schedule a message: hold the send button and pick when. If Nexbeat is closed at that time, it lets you know.
+</en-US>
+<pt-BR>
+- Em um grupo, digite @ para mencionar alguém: o nome aparece destacado e a pessoa é avisada mesmo com o grupo silenciado (dá para desligar).
+- Notas para você, no seu Perfil: uma conversa com você para guardar ideias, listas, fotos ou arquivos. Não são enviadas a ninguém.
+- Programe uma mensagem: segure o botão de enviar e escolha quando. Se o Nexbeat estiver fechado nessa hora, ele avisa.
+</pt-BR>
+<fr-FR>
+- Dans un groupe, tapez @ pour mentionner quelqu'un : son nom est mis en valeur et il est averti même si le groupe est en sourdine (désactivable).
+- Notes pour toi, dans ton Profil : une discussion avec toi pour garder idées, listes, photos ou fichiers. Rien n'est envoyé à personne.
+- Programmez un message : maintenez le bouton d'envoi et choisissez quand. Si Nexbeat est fermée à cette heure, elle vous prévient.
+</fr-FR>
+
+### APK 3815 (junta-f3, rev/cc756ed: D-3 y D-12; 24-12-2026)
+
+<es-419>
+- Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
+- Si te equivocaste al poner tu nombre, puedes corregirlo una vez en los primeros 7 días.
+</es-419>
+<it-IT>
+- Tastiera privata: chiede alla tastiera di non imparare da ciò che scrivi (Impostazioni → Privacy).
+- Se hai sbagliato il tuo nome, puoi correggerlo una volta nei primi 7 giorni.
+</it-IT>
+<en-US>
+- Private keyboard: asks your keyboard not to learn from what you type (Settings → Privacy).
+- If you got your name wrong, you can correct it once within the first 7 days.
+</en-US>
+<pt-BR>
+- Teclado privado: pede ao teclado que não aprenda com o que você escreve (Ajustes → Privacidade).
+- Se errou seu nome, pode corrigi-lo uma vez nos primeiros 7 dias.
+</pt-BR>
+<fr-FR>
+- Clavier privé : demande au clavier de ne pas apprendre de ce que vous écrivez (Réglages → Confidentialité).
+- Si vous vous êtes trompé de nom, vous pouvez le corriger une fois dans les 7 premiers jours.
+</fr-FR>
+
+### APK 3812 (junta-c1, rev/8e7a531: F-105 y D-4; 24-12-2026)
+- Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
+- Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
+
+### APK 3809 (F-162 y F-163; 24-12-2026)
+- Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
+
+### APK 3807 (junta-b10, rev/5e983eb: F-99, F-160 y F-161; 24-12-2026)
+- Si escribes sin conexión, el mensaje te lo dice en una línea: «Sin conexión. Se enviará solo.»
+- Si alguien cerca te presta su internet y se corta un momento, vuelve en segundos y no al minuto.
+
+### APK 3804 y 3805 (junta-s6, rev/40cfe15; junta-b9, rev/7bd18a4; 24-12-2026)
 - Lo que escribes nada más abrir la app sale a la primera, también en grupos.
 - En grupos, el video en alta calidad llega siempre a su video y los archivos grandes se comprueban al recibirlos.
 - Si la conexión se corta justo al salir un mensaje, sale en cuanto vuelve, sin esperar de más.
+- En llamadas de grupo, al acercar el teléfono al oído el sonido pasa al auricular.
+- La guía de bienvenida cabe entera en la pantalla en los 18 idiomas, sin deslizar.
 
-### APK de junta-b6 (F-88 y F-17b; 24-12-2026)
+### APK de junta-b6 (F-88, F-17b y F-101; 24-12-2026)
 - Al pasar de datos móviles a Wi-Fi, Nexbeat espera a que el Wi-Fi esté estable y abre lo nuevo antes de soltar lo de antes: sin cortes al entrar y salir de casa.
 - Al volver a la app, el camino por Wi-Fi ya no se da por malo con una medida vieja.
 - Un mensaje que esperaba a poder ir por internet sale en cuanto se puede.

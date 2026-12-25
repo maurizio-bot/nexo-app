@@ -343,6 +343,8 @@ export async function vaultRemoveOutgoingTransfer(contactNexoId, transferId) {
     return true;
   });
 }
+/** Se borró el mensaje: fuera su envío a medias, y el del original en HD de un vídeo. */
+export function sinEnvio(cid, id) { [id, id + '_hd'].forEach(function(x) { vaultRemoveOutgoingTransfer(cid, x).catch(function() {}); }); }
 export async function vaultSetOutgoingStatus(contactNexoId, transferId, status) {
   if (!contactNexoId || !transferId) return false;
   var cid = _normId(contactNexoId);

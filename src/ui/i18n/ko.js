@@ -30,8 +30,8 @@ export default {
   view_once: "한 번만 보기",
   add_contacts: "연락처 추가",
   ph_search_contact: "이름 또는 Nexbeat ID로 검색",
-  ph_search_name: "이름으로 검색",
-  contacts_search: "연락처 검색",
+  ph_search_name: "채팅과 메시지 검색",
+  contacts_search: "채팅과 메시지 검색",
   contacts_no_match: "일치하는 연락처가 없어요",
   add_by_id: "Nexbeat ID로 추가 (멀리 있는 사람)",
   add: "추가",
@@ -96,7 +96,7 @@ export default {
   chat_error: "오류",
   chat_edited: "수정됨",
   chat_edit_late_a: "더 이상 수정할 수 없어요: ",
-  chat_edit_late_b: "분이 지났어요",
+  chat_edit_late_b: "시간이 지났어요",
   chat_star: "⭐  별표", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  별표 해제",
   chat_pin: "📌  고정",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 게임 선택",
-  game_c4_name: "사목",
-  chat_c4_title: "사목",
-  chat_c4_you_paren: "나 (",
-  chat_c4_invited: "님이 사목에 초대했어요",
-  chat_c4_with: "🔴 사목 상대: ",
-  chat_c4_your_turn_toast: ": 사목 내 차례예요",
   game_tetris_name: "테트리스",
   game_tetris_score: "점수 ",
   game_tetris_lines: "줄 ",

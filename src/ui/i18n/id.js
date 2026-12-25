@@ -30,8 +30,8 @@ export default {
   view_once: "Sekali lihat",
   add_contacts: "Tambah kontak",
   ph_search_contact: "Cari nama atau Nexbeat ID",
-  ph_search_name: "Cari nama",
-  contacts_search: "Cari kontak",
+  ph_search_name: "Cari chat dan pesan",
+  contacts_search: "Cari chat dan pesan",
   contacts_no_match: "Tidak ada kontak yang cocok",
   add_by_id: "Tambah lewat Nexbeat ID (jauh)",
   add: "Tambah",
@@ -96,7 +96,7 @@ export default {
   chat_error: "Error",
   chat_edited: "Diedit",
   chat_edit_late_a: "Tidak bisa diedit lagi: sudah lewat ",
-  chat_edit_late_b: " menit",
+  chat_edit_late_b: " jam",
   chat_star: "⭐  Bintangi", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Hapus bintang",
   chat_pin: "📌  Sematkan",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Pilih permainan",
-  game_c4_name: "Connect 4",
-  chat_c4_title: "Connect 4",
-  chat_c4_you_paren: "Anda (",
-  chat_c4_invited: " mengajak Anda main Connect 4",
-  chat_c4_with: "🔴 Connect 4 dengan ",
-  chat_c4_your_turn_toast: ": giliran Anda di Connect 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "Skor ",
   game_tetris_lines: "Baris ",

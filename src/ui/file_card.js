@@ -11,7 +11,7 @@ import { haptic } from './haptics.js'; // 3129: el botón de guardar vibra al te
 import { vaultLoadFile, vaultSetMessageFields } from '../vault/vault_manager.js';
 import { isGroupId } from './groups.js';
 import { bigToGroup } from './group_media.js';
-import { t } from './i18n.js';
+import { alVerlo } from './visto_archivo.js'; import { t } from './i18n.js';
 import { bigPctOut } from './big_pct.js'; // F13a: una sola barra al enviar
 import { isStoreBuild, isApkFile, displayFileName } from './store_flag.js'; // COLA 26: en Google Play no se instalan APK
 import { blobForUrl } from './blob_registry.js'; // 3162: el vídeo se guarda sin fetch de su blob: (la CSP no lo deja)
@@ -53,6 +53,7 @@ export function _openFullscreenMedia(src, type, noSave, fromEl, onClose) {
     if (ty === 'image') slide.appendChild(_viewerImage(s));
     else if (ty === 'video') slide.appendChild(_viewerVideo(s, noSave));
     if (noSave) return;
+    if (el && slide.firstChild) slide.firstChild.addEventListener(ty === 'video' ? 'playing' : 'load', alVerlo(el), { once: true }); // D-13
     leave();
     var key = el || overlay, had = saveBtns.get(key);
     saveBtn = (had && had.src === s) ? had.btn : _viewerSaveBtn(s, ty);
@@ -80,7 +81,7 @@ function _viewerSaveBtn(src, type) {
   dlBtn.innerHTML = _ICON_DL;
   dlBtn.title = t('media_save_gallery', 'Guardar en galería');
   var bottom = type === 'video' ? 'max(calc(7.5vh + 64px), calc(20px + env(safe-area-inset-bottom,0px)))' : 'calc(20px + env(safe-area-inset-bottom,0px))';
-  dlBtn.style.cssText = 'position:absolute;bottom:' + bottom + ';right:calc(18px + env(safe-area-inset-right,0px));width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.08);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:5001;padding:0;';
+  dlBtn.style.cssText = 'position:absolute;bottom:' + bottom + ';right:calc(18px + env(safe-area-inset-right,0px));width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.08);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:5001;padding:0;';
   dlBtn.onclick = function(e) { if (e) e.stopPropagation(); _saveMediaToGallery(src, type, dlBtn); };
   return dlBtn;
 }
@@ -192,6 +193,7 @@ function _saveBtnState(btn, st) {
   if (!btn) return;
   btn.setAttribute('data-state', st);
   if (!document.getElementById('nx-spin-style')) { var stl = document.createElement('style'); stl.id = 'nx-spin-style'; stl.textContent = '@keyframes nxspin{to{transform:rotate(360deg)}}'; document.head.appendChild(stl); }
+  if (btn.hasAttribute('data-palabra')) { btn.textContent = st === 'saving' ? t('ci_guardando', 'Guardando…') : st === 'ok' ? t('media_saved_ok', 'Guardada en tu galería') : t('media_save_gallery', 'Guardar en galería'); return; } // D-18: con palabra, sin icono
   btn.innerHTML = st === 'saving' ? _ICON_SPIN : st === 'ok' ? _ICON_OK : st === 'fail' ? _ICON_FAIL : _ICON_DL;
   btn.style.background = st === 'ok' ? 'rgba(34,197,94,0.95)' : st === 'fail' ? 'rgba(239,68,68,0.95)' : 'rgba(255,255,255,0.1)';
   btn.style.opacity = '1';
@@ -293,12 +295,12 @@ export function _buildFileCard(msg, attachment, mime) {
   card.appendChild(row);
   if (bigId) _bigSub(card);
   card.onclick = function(e) {
-    e.stopPropagation();
+    e.stopPropagation(); var visto = alVerlo(card); // D-13
     if (citaWait) { _showPermissionError(t('media_cita_tap', 'Llega solo cuando los dos estén en línea; ya le avisé que estoy')); return; } // Fase D
-    if (bigId) { _bigTap(msg, m.big, name, mime); return; }
+    if (bigId) { _bigTap(msg, m.big, name, mime, visto); return; }
     // 2988: el archivo no se leyó al abrir el chat (payload 'L'): se carga ahora, al tocar
-    if (m.lazyRef) { vaultLoadFile(m.lazyRef).then(function(b64) { _openAttachmentFile(b64, name, mime); }).catch(function() { _openAttachmentFile(null, name, mime); }); return; }
-    _openAttachmentFile(attachment.payload, name, mime);
+    if (m.lazyRef) { vaultLoadFile(m.lazyRef).then(function(b64) { _openAttachmentFile(b64, name, mime, visto); }).catch(function() { _openAttachmentFile(null, name, mime); }); return; }
+    _openAttachmentFile(attachment.payload, name, mime, visto);
   };
   return card;
 }
@@ -336,7 +338,7 @@ function _bigWatch() {
   });
 }
 function inGroupEarly(cid) { return isGroupId(cid); }
-function _bigTap(msg, big, name, mime) {
+function _bigTap(msg, big, name, mime, visto) {
   var b = _bigs(), id = String(big.id), cid = (msg && (_msgContactMap[msg.msgId || msg.messageId] || msg.contactNexoId)) || _getCurrentContactId();
   if (!b) { _showPermissionError(t('media_file_cant_open_ver', 'Archivo: esta versión no puede abrirlo')); return; }
   var s = b.state(id) || {};
@@ -363,7 +365,7 @@ function _bigTap(msg, big, name, mime) {
       else if (r.reason === 'missing') _showPermissionError(fileGoneText(mime) + (own ? '' : t('media_tap_request_again', ' · Toca otra vez para pedirlo')));
       else _showPermissionError(t('media_file_no_app', 'Archivo: no hay ninguna app en el teléfono para abrir este tipo de archivo'));
       if (r.reason === 'missing' && !own) { b.saved[id] = undefined; b._set(id, { dir: 'in', state: 'failed' }); }
-    }
+    } else if (visto) visto();
   }).catch(function(e) { _showPermissionError(t('media_file_open_fail_a', 'Archivo: no se pudo abrir (') + ((e && e.message) || 'error') + ')'); })
     .then(function() { _openingFile = false; });
 }
@@ -375,7 +377,7 @@ export function fileGoneText(mime) {
 
 export var _openingFile = false;
 
-export function _openAttachmentFile(b64, name, mime) {
+export function _openAttachmentFile(b64, name, mime, visto) {
   var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
   if (!b64) { _showPermissionError(/^video\//i.test(String(mime || '')) ? t('media_video_unavailable', 'Vídeo no disponible') : t('media_file_not_available', 'Archivo: todavía no está disponible')); return; }
   if (!pl || typeof pl.openFile !== 'function') { _showPermissionError(t('media_file_cant_open_ver', 'Archivo: esta versión no puede abrirlo')); return; }
@@ -390,7 +392,7 @@ export function _openAttachmentFile(b64, name, mime) {
       if (r.reason === 'install_permission') _showPermissionError(t('media_file_install_perm', 'Archivo: permite a Nexbeat instalar apps y vuelve a tocar la APK'));
       else if (r.reason === 'store_apk') _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de Nexbeat no instala apps. Guárdalo y ábrelo desde tus archivos.'));
       else _showPermissionError(t('media_file_no_app', 'Archivo: no hay ninguna app en el teléfono para abrir este tipo de archivo'));
-    }
+    } else if (visto) visto();
   }).catch(function(e) {
     console.warn('[ATTACH] Error abriendo archivo: ' + (e && e.message));
     _showPermissionError(t('media_file_open_fail_a', 'Archivo: no se pudo abrir (') + ((e && e.message) || 'error') + ')');

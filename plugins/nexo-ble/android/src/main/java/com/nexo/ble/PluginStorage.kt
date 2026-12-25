@@ -189,7 +189,9 @@ internal fun NexoBlePlugin.listFilesImpl(call: PluginCall) {
         for (name in fileNames) {
             arr.put(name)
         }
-        call.resolve(JSObject().put("files", arr))
+        val sizes = JSArray() // D-13: lo que ocupa cada uno, en el mismo orden
+        fileArray?.forEach { sizes.put(it.length()) }
+        call.resolve(JSObject().put("files", arr).put("sizes", sizes))
     } catch (e: Exception) {
         call.reject("Error listando archivos: ${e.message}")
     }

@@ -208,7 +208,18 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   visor.remove();
   r.P10_ok = r.P10_chat && r.P10_chat_txt === 'sale' && r.P10_tapada_espera && r.P10_sale_al_quitar && r.P10_hueco && r.P10_visor_pide && r.P10_visor && r.P10_visor_al_frente && r.P10_una_vez && r.P10_quitar;
 
-  const ok = r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok && r.P10_ok && r.P11_ok && r.P12_ok;
+  // P13 (F-127): con el aviso de cifrado a la vista, el consejo del chat va DEBAJO (no lo tapa) y, al salir del chat, se va con él
+  await waitFor(() => !$(M, 'nx-pista'), 12000); M.win.localStorage.removeItem('nexbeat_pista_chat');
+  const av0 = $(M, 'e2e-banner'); if (av0) av0.remove();
+  const av = dM.createElement('div'); av.id = 'e2e-banner'; av.getBoundingClientRect = () => ({ top: 70, bottom: 150, height: 80, left: 20, right: 320, width: 300 }); dM.body.appendChild(av);
+  const enChat = dM.body.classList.contains('chat-view-active'); dM.body.classList.add('chat-view-active');
+  ps.chat(); r.P13_sale = (await waitFor(() => /responder/.test(txt(M, 'nx-pista')), 6000)) === true;
+  r.P13_top = $(M, 'nx-pista') ? $(M, 'nx-pista').style.top : null;
+  dM.body.classList.remove('chat-view-active'); await sleep(1000); const pq = $(M, 'nx-pista'); r.P13_queda = pq ? pq.getAttribute('data-pista') : ''; r.P13_se_va = r.P13_queda !== 'chat'; // en la lista puede salir ya la suya («quitar», pedida en P10)
+  if (enChat) dM.body.classList.add('chat-view-active'); av.remove();
+  r.P13_ok = r.P13_sale && r.P13_top === '158px' && r.P13_se_va;
+
+  const ok = r.P13_ok && r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok && r.P10_ok && r.P11_ok && r.P12_ok;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PRIMEROS ' + JSON.stringify(r));
   if (!ok) logs.filter((l) => /PRIMEROS|INVITE|NOTIF|error/i.test(l)).slice(-30).forEach((l) => console.log(l));

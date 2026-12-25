@@ -30,8 +30,8 @@ export default {
   view_once: "एक बार देखें",
   add_contacts: "संपर्क जोड़ें",
   ph_search_contact: "नाम या Nexbeat ID से खोजें",
-  ph_search_name: "नाम से खोजें",
-  contacts_search: "संपर्क खोजें",
+  ph_search_name: "चैट और संदेश खोजें",
+  contacts_search: "चैट और संदेश खोजें",
   contacts_no_match: "कोई संपर्क नहीं मिला",
   add_by_id: "Nexbeat ID से जोड़ें (दूर वाले)",
   add: "जोड़ें",
@@ -96,7 +96,7 @@ export default {
   chat_error: "गड़बड़ी",
   chat_edited: "एडिट किया गया",
   chat_edit_late_a: "अब एडिट नहीं हो सकता: ",
-  chat_edit_late_b: " मिनट से ज़्यादा हो गए",
+  chat_edit_late_b: " घंटे से ज़्यादा हो गए",
   chat_star: "⭐  स्टार करें", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  स्टार हटाएँ",
   chat_pin: "📌  पिन करें",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 गेम चुनें",
-  game_c4_name: "कनेक्ट 4",
-  chat_c4_title: "कनेक्ट 4",
-  chat_c4_you_paren: "आप (",
-  chat_c4_invited: " ने आपको कनेक्ट 4 के लिए बुलाया",
-  chat_c4_with: "🔴 कनेक्ट 4, इनके साथ: ",
-  chat_c4_your_turn_toast: ": कनेक्ट 4 में आपकी बारी",
   game_tetris_name: "टेट्रिस",
   game_tetris_score: "स्कोर ",
   game_tetris_lines: "लाइनें ",

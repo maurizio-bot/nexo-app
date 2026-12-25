@@ -225,3 +225,78 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
 #nx-wifi-card .no { align-self: start; width: 40px; height: 40px; margin: -6px 0 0; border: none; background: transparent; color: var(--nx-muted); font-size: 22px; line-height: 1; cursor: pointer; }
 #nx-wifi-card .si { grid-column: 1 / -1; margin: 8px 6px 0 0; min-height: 44px; padding: 10px 14px; border: none; border-radius: 14px; background: var(--nx-grad); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 #nx-wifi-card .si:disabled { opacity: 0.55; cursor: default; }
+/* D-1: menciones con @ en grupos (menciones.js): el nombre en la burbuja y la lista de miembros encima de la caja de escribir */
+.nx-mn { font-weight: 600; color: var(--nx-cyan, #00c8ff); overflow-wrap: anywhere; }
+.message.own .nx-mn { color: #fff; }
+.nx-mn[role="button"] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nx-mn-yo { padding: 0 5px; border-radius: 6px; background: rgba(0, 200, 255, 0.2); }
+#nx-mn-lista { position: absolute; left: 10px; right: 10px; bottom: 100%; margin: 0 0 4px; z-index: 3; max-height: min(40vh, 260px); overflow-y: auto; box-sizing: border-box;
+  padding: 4px; border: 1px solid var(--nx-line); border-radius: 16px; background: linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08)), var(--nx-bg, #000); }
+#nx-mn-lista .nx-mn-item { width: 100%; min-height: 48px; padding: 6px 10px; border: none; background: transparent; color: var(--nx-text); font-size: 15px; text-align: start; }
+#nx-mn-lista .nx-mn-item:active { background: var(--nx-surface); }
+/* D-2: notas para ti (notas.js): sin ✓ (no van a nadie) ni lo que necesita a otra persona */
+body.nx-notas .msg-status, body.nx-notas .nx-blk-status, body.nx-notas .nx-grev-eye, body.nx-notas #cam-review-once,
+body.nx-notas .attach-menu-item[data-type="cobro"], body.nx-notas .attach-menu-item[data-type="poll"], body.nx-notas .attach-menu-item[data-type="games"],
+body.nx-notas .attach-menu-item[data-type="programar"] { display: none !important; }
+#chat-contact-avatar > svg, .ble-contact-avatar > svg { display: block; }
+/* D-5: mensajes programados (programados_ui.js) */
+#nx-prog-bar { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border-left: 2px solid var(--nx-cyan, #00c8ff); border-radius: 8px; color: var(--nx-text); font-size: 13px; }
+#nx-prog-bar.tarde { border-left-color: #fbbf24; }
+.nx-prog-que { font-weight: 600; flex-shrink: 0; max-width: 60%; }
+.nx-prog-ve { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nx-muted); }
+.nx-prog-uno { padding: 10px 14px; }
+.nx-prog-uno + .nx-prog-uno { border-top: 1px solid var(--nx-line); }
+.nx-prog-cuando { font-size: 13px; font-weight: 600; color: var(--nx-cyan, #00c8ff); }
+.nx-prog-cuando.tarde { color: #fbbf24; }
+.nx-prog-txt { margin: 4px 0 8px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; max-height: 5.4em; overflow: hidden; }
+.nx-prog-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.nx-chat-sheet .prog-fecha { display: block; width: calc(100% - 28px); margin: 6px 14px 10px; box-sizing: border-box; color-scheme: dark; }
+
+/* D-18: captura larga: se enseña entera y se desliza para verla */
+.nx-capl { position: fixed; inset: 0; z-index: 2147483590; } /* debajo de las llamadas (2147483600 y más) */
+.nx-capl-body { display: flex; justify-content: center; align-items: flex-start; padding: 4px 0 12px; }
+.nx-capl-img { display: block; width: min(100%, 420px); height: auto; border-radius: 14px; border: 1px solid var(--nx-line); }
+#nexo-select-bar .nx-sel-hint { padding: 0 6px 6px; font-size: 13px; line-height: 1.35; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nx-capl .nx-page-title { flex: 1 1 auto; min-width: 0; }
+.nx-capl-x { flex: 0 0 auto; min-width: 44px; min-height: 44px; margin: 0; padding: 0 16px; border: 0; border-radius: 22px; background: var(--nx-surface-2); color: var(--nx-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.nx-capl-pie { display: flex; gap: 10px; padding-top: 12px; }
+.nx-capl-pie .nx-btn { flex: 1 1 0; min-width: 0; margin: 0; padding-left: 8px; padding-right: 8px; }
+/* D-9: el botón del látigo, dentro de la barra de escribir, mientras no haya nada escrito */
+#latigo-btn { flex: 0 0 44px; width: 44px; height: 44px; margin: 0; padding: 0; display: flex; align-items: center; justify-content: center; border: none; border-radius: 50%; background: transparent; color: #a78bfa; cursor: pointer; }
+#latigo-btn[hidden], #message-input:not(:placeholder-shown) ~ #latigo-btn { display: none; }
+/* D-9: látigo (latigo.js): la conversación se sacude una vez */
+@keyframes nx-latigo { 0%, 100% { transform: none; } 12% { transform: translateX(-14px) rotate(-1.2deg); } 26% { transform: translateX(12px) rotate(1deg); } 42% { transform: translateX(-9px) rotate(-.7deg); } 58% { transform: translateX(6px) rotate(.4deg); } 76% { transform: translateX(-3px); } }
+#messages-container.nx-latigo { animation: nx-latigo .8s cubic-bezier(.3, .6, .4, 1) 1; }
+@media (prefers-reduced-motion: reduce) { #messages-container.nx-latigo { animation: none; } }
+/* D-21: juegos de dos en vivo (duelo.js) */
+.duelo-campo { width: 100%; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.duelo-aviso { padding: 24px 16px; font-size: 18px; font-weight: 600; line-height: 1.4; text-align: center; color: #fff; }
+.duelo-ayuda { padding: 10px 12px 0; font-size: 13px; line-height: 1.35; text-align: center; color: var(--nx-muted); }
+.duelo-mando { width: 100%; box-sizing: border-box; min-height: 112px; margin-top: 8px; padding: 0 16px; display: flex; align-items: center; justify-content: center; border-radius: 14px; background: rgba(255,255,255,.05); touch-action: none; user-select: none; -webkit-user-select: none; }
+#duelo-overlay .tetris-head, #tvs-overlay .tetris-head, #tetris-overlay .tetris-head { position: relative; min-height: 44px; padding: 0 48px; }
+#duelo-overlay .tetris-foot:empty { display: none; }
+/* D-17: cuánta gente hay cerca (línea sobre la lista de chats) */
+.nx-cerca-pill { flex: none; align-self: flex-start; min-height: 44px; margin: 8px 16px 0; padding: 8px 14px 8px 32px; position: relative; border: 1px solid var(--nx-line); border-radius: 20px; background: var(--nx-surface); color: #fff; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: start; cursor: pointer; }
+.nx-cerca-pill::before { content: ''; position: absolute; inset-inline-start: 14px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #3b82f6; }
+[dir="rtl"] .nx-cerca-pill { padding: 8px 32px 8px 14px; }
+.nx-capl-prep { position: fixed; z-index: 2147483645; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box; padding: 12px 20px; border-radius: 12px; background: var(--nx-surface-2); border: 1px solid var(--nx-line); color: #fff; font-size: 14px; font-weight: 600; pointer-events: none; animation: nx-capl-late 0.9s ease-in-out infinite alternate; }
+@keyframes nx-capl-late { to { opacity: 0.6; } }
+.duelo-x, .duelo-p { position: absolute; top: 0; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--nx-surface-2); color: var(--nx-text); font-size: 18px; line-height: 1; cursor: pointer; }
+.duelo-x { right: 0; width: auto; min-width: 44px; max-width: 104px; padding: 0 12px; border-radius: 14px; font-size: 14px; font-weight: 600; }
+#duelo-overlay .tetris-head { padding: 0 86px; }
+.duelo-p { left: 0; }
+/* Los Tetris: título entre los dos botones y la cuenta debajo, a todo el ancho; el pie («Nueva partida», «Cerrar») solo al terminar */
+#tvs-overlay .tetris-title, #tetris-overlay .tetris-title { line-height: 44px; padding: 0 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tvs-overlay .tetris-stat, #tetris-overlay .tetris-stat { margin: 0 -48px; }
+#tvs-overlay:not(.juego-fin) .tetris-foot, #tetris-overlay:not(.juego-fin) .tetris-foot, .juego-fin .duelo-x, .juego-fin .duelo-p { display: none !important; }
+.duelo-p:disabled { opacity: .35; }
+/* Pausa a mano (dueño 24-12): tapa el juego, no la ✕ ni el título */
+.duelo-campo, #tvs-overlay .tetris-board-wrap { position: relative; }
+.pausa-capa { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; box-sizing: border-box; border-radius: 14px; background: rgba(5,8,20,.86); color: #fff; text-align: center; }
+.pausa-txt { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.pausa-num { font-size: 72px; font-weight: 800; line-height: 1; }
+.pausa-capa button { flex: 0 0 auto; min-width: 160px; min-height: 44px; }
+.pausa-quieto { opacity: .35; pointer-events: none; }
+/* D-13: el archivo se quitó por el tope de espacio del chat */
+.nx-quitado { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; font-size: 14px; line-height: 1.35; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nx-quitado b { color: var(--nx-text); font-weight: 600; }

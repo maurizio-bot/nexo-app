@@ -99,7 +99,7 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
 }
 #nexo-contacts-search-input::placeholder { color: var(--nx-muted); }
 #nexo-contacts-search-close {
-  width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; background: var(--nx-surface-2); border: 1px solid var(--nx-line);
+  width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; background: var(--nx-surface-2); border: 1px solid var(--nx-line);
   color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
 }
 #nexo-contacts-search-close svg { width: 18px; height: 18px; }
@@ -121,6 +121,20 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
   align-items: center; gap: 14px; max-width: 92vw; padding: 10px 10px 10px 16px; border-radius: 14px; background: rgba(28, 32, 48, 0.97); color: #fff;
   font-size: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }
 #nx-lv-undo button { border: none; background: transparent; color: #00c8ff; font-weight: 700; font-size: 14px; padding: 8px 10px; cursor: pointer; }
+/* F-105: «Mensajes», debajo de los chats que coinciden (order: la lista se pinta por partes y lo suyo se agrega después) */
+#main-contacts-list.nx-busca-on { display: flex; flex-direction: column; }
+#main-contacts-list.nx-busca-on > * { flex-shrink: 0; }
+#nx-busca { order: 1; }
+.nx-busca-hay #main-contacts-nomatch { display: none; }
+.nx-bus-tit { color: var(--nx-muted); font-size: 13px; font-weight: 600; padding: 12px 6px 8px; }
+#nx-busca .nx-bus-row { display: block; width: 100%; box-sizing: border-box; text-align: start; font-family: inherit; color: var(--nx-text); cursor: pointer; padding: 10px 12px; margin: 0 0 6px;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--nx-line); border-radius: 14px; }
+.nx-bus-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.nx-bus-chat { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nx-bus-when { font-size: 12px; color: var(--nx-muted); flex-shrink: 0; }
+.nx-bus-txt { margin-top: 3px; font-size: 14px; line-height: 1.35; color: var(--nx-muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+.nx-bus-hit { color: var(--nx-cyan); font-weight: 700; }
+.nx-bus-mas { color: var(--nx-muted); font-size: 13px; text-align: center; padding: 8px 16px; }
 #main-contacts-nomatch { text-align: center; color: var(--nx-muted); font-size: 15px; line-height: 1.5; padding: 40px 24px; }
 
 /* #dueño 05-11: padding-bottom amplio para que el ÚLTIMO contacto se pueda subir por encima del botón flotante
@@ -174,7 +188,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
   background: transparent !important; backdrop-filter: none; -webkit-backdrop-filter: none;
   border-bottom: none !important; min-height: 64px;
 }
-#chat-contact-avatar { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; min-width: 42px; font-size: 15px; flex-shrink: 0; }
+#chat-contact-avatar { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; min-width: 44px; font-size: 15px; flex-shrink: 0; }
 .chat-back-btn { background: var(--nx-surface-2) !important; box-shadow: none !important; border: 1px solid var(--nx-line) !important; }
 /* Dueño 01-11: atrás SOLO por gestos — se ocultan los botones de «atrás»/«cerrar» de las pantallas a pantalla
    completa (chat, Perfil, Ajustes, panel Agregar). El gesto del sistema (window.__nexoHandleBack) y el deslizar
@@ -194,7 +208,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 /* Sin botón «atrás» a la izquierda, el nombre del contacto se centra de verdad (se quita el hueco de 44px). */
 /* 3140: el nombre va a la izquierda, junto al círculo (16 de la cabecera + 52 = 14 + 42 + 12, el hueco de la lista de
    Contactos); a la derecha, el hueco de llamada + videollamada (16 + 96 = 14 + 42 + 6 + 42 + 8) */
-#chat-contact-info { padding: 4px 96px 4px 52px !important; align-items: flex-start !important; text-align: left !important; }
+#chat-contact-info { padding: 4px 100px 4px 54px !important; align-items: flex-start !important; text-align: left !important; }
 #chat-contact-name { text-align: left !important; font-size: 20px !important; font-weight: 800 !important; letter-spacing: -0.3px; color: #fff !important; }
 #chat-contact-subtitle { font-size: 12px !important; text-transform: none !important; letter-spacing: 0 !important; font-weight: 500; color: var(--nx-muted) !important; }
 /* dueño 25-11: la línea de abajo (p. ej. «6 personas: Roberto, Alex…») se corta con «…» antes de los botones; en un grupo se toca (lista) */
@@ -206,7 +220,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
    llevan el mismo «look NEXO» que los del chat de contacto 1-a-1 (antes se quedaban con su estilo inline: 38px, sin
    borde, SVG sin tamaño). El `display` va SIN !important a propósito: así el show/hide inline (según isGroup) gana. */
 #nexo-call-btn, #nexo-video-btn, #nexo-gcall-btn, #nexo-gvideo-btn, #nexo-gset-btn { /* B-EST: también la ruedita del grupo (antes 38 px y sin aro) */
-  width: 42px !important; height: 42px !important; background: var(--nx-surface-2) !important; border: 1px solid var(--nx-line) !important;
+  width: 44px !important; height: 44px !important; background: var(--nx-surface-2) !important; border: 1px solid var(--nx-line) !important;
   display: inline-flex; align-items: center; justify-content: center; padding: 0 !important; /* sin !important: en un grupo se ocultan */
 }
 #nexo-call-btn svg, #nexo-video-btn svg, #nexo-gcall-btn svg, #nexo-gvideo-btn svg, #nexo-gset-btn svg { width: 21px; height: 21px; } /* 3140: 42/21 como los de Contactos */
@@ -283,29 +297,32 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 .ttt-cell.ttt-x { color: #38bdf8; }
 .ttt-cell.ttt-o { color: #fb7185; }
 .ttt-foot { display: flex; gap: 10px; margin-top: 14px; }
-.ttt-again, .ttt-close { flex: 1; padding: 11px; border: none; border-radius: 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ttt-again, .ttt-close { flex: 1; min-height: 44px; padding: 11px; border: none; border-radius: 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .ttt-again { background: var(--nx-grad); color: #fff; box-shadow: 0 3px 10px rgba(0, 200, 255, 0.35); }
 .ttt-close { background: var(--nx-surface-2); border: 1px solid var(--nx-line); color: var(--nx-text); }
 
-/* Conecta 4 (connect4.js) — reusa .ttt-overlay/.ttt-panel/.ttt-head/.ttt-foot; solo el tablero es propio. */
-.c4-panel { max-width: 400px; }
-.c4-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; padding: 8px; border-radius: 14px;
-  background: linear-gradient(160deg, rgba(0,200,255,0.16), rgba(168,85,247,0.16)); border: 1px solid var(--nx-line); }
-.c4-cell { aspect-ratio: 1 / 1; border: none; border-radius: 50%; padding: 0; cursor: pointer;
-  background: rgba(0,0,0,0.38); box-shadow: inset 0 2px 5px rgba(0,0,0,0.5); transition: transform .08s; }
-.c4-cell:disabled { cursor: default; }
-.c4-cell.c4-r { background: radial-gradient(circle at 35% 30%, #ff8a8a, #e11d48 70%); box-shadow: inset 0 2px 4px rgba(0,0,0,0.3), 0 0 6px rgba(225,29,72,0.5); }
-.c4-cell.c4-y { background: radial-gradient(circle at 35% 30%, #ffe08a, #f59e0b 70%); box-shadow: inset 0 2px 4px rgba(0,0,0,0.3), 0 0 6px rgba(245,158,11,0.5); }
 
+/* D-15b: con la barra de concierto o de llamada arriba, los juegos empiezan debajo de ella (les tapaba el título y la pausa) */
+html.nx-cctop { --nx-arriba: var(--nx-cct-h, 46px); }
+html.nx-callbar { --nx-arriba: var(--nx-cb-h, 52px); }
+html.nx-callbar.nx-cctop { --nx-arriba: calc(var(--nx-cb-h, 52px) + var(--nx-cct-h, 46px)); }
+.ttt-overlay { padding-top: calc(var(--nx-arriba, 0px) + 6px); padding-bottom: 6px; }
+.tetris-overlay { padding-top: calc(var(--nx-arriba, 0px) + 6px) !important; }
+.tetris-panel { max-height: calc(100vh - 12px - var(--nx-arriba, 0px)) !important; }
 /* Salón de juegos (game_menu.js) — reusa .ttt-overlay/.ttt-panel/.ttt-head/.ttt-foot. */
-.game-pick-list { display: flex; flex-direction: column; gap: 10px; }
-.game-pick-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: none;
-  border-radius: 14px; background: var(--nx-surface); color: var(--nx-text, #e8f0f2); font-size: 15px; font-weight: 600; cursor: pointer; text-align: left; }
+.game-pick-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; max-height: calc(100vh - 160px - var(--nx-arriba, 0px)); overflow-y: auto; scrollbar-width: none; }
+@media (max-height: 740px) { .game-pick-list .game-pick-item { min-height: 92px; padding: 8px 6px; gap: 4px; } .game-pick-list .game-pick-emoji { font-size: 30px; } } /* D-14: cuatro botones con símbolo */
+.game-pick-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 116px; min-width: 0; padding: 14px 8px; border: none;
+  border-radius: 14px; background: var(--nx-surface); color: var(--nx-text, #e8f0f2); font-size: 15px; font-weight: 600; cursor: pointer; text-align: center; }
 .game-pick-item.is-pressed { background: var(--nx-surface-2); }
-.game-pick-emoji { font-size: 24px; line-height: 1; }
+.game-pick-emoji { font-size: 38px; line-height: 1; }
 /* #dueño 05-11: marcador cabeza a cabeza a la derecha del juego, y hoja de ranking. */
-.game-pick-name { flex: 1 1 auto; }
-.game-pick-score { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--nx-cyan); white-space: nowrap; flex-shrink: 0; }
+.game-dia { display: inline-flex; flex-direction: column; width: 1em; height: 1em; border-radius: 0.16em; overflow: hidden; background: #f4f4f6; color: #1c1c24; font-weight: 700; text-align: center; vertical-align: middle; } /* la hoja del calendario con el día de hoy */
+.game-dia-m { flex: none; background: #e5364b; color: #fff; font-size: 0.24em; line-height: 1.35; white-space: nowrap; }
+.game-dia-n { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 0.52em; line-height: 1; }
+.game-pick-emoji .game-dia { display: flex; }
+.game-pick-name { overflow-wrap: anywhere; }
+.game-pick-score { font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--nx-cyan); max-width: 100%; overflow-wrap: anywhere; }
 .game-rank-list { display: flex; flex-direction: column; gap: 3px; max-height: 60vh; overflow-y: auto; }
 .game-rank-row { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: var(--nx-radius); background: transparent; }
 .game-rank-pos { min-width: 28px; text-align: center; font-size: 16px; font-weight: 700; color: var(--nx-muted); flex-shrink: 0; }
@@ -316,8 +333,11 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 .game-rank-segs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .game-rank-seg { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .game-rank-seg::-webkit-scrollbar { display: none; }
-.game-rank-segbtn { flex: 1 0 auto; padding: 8px 12px; border: none; border-radius: 999px; background: var(--nx-surface); color: var(--nx-muted);
+.game-rank-segbtn { flex: 1 0 auto; min-height: 44px; padding: 8px 14px; border: none; border-radius: 999px; background: var(--nx-surface); color: var(--nx-muted);
   font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* todos los juegos a la vista (dueño 24-12): en una fila que se deslizaba, tres quedaban escondidos */
+.game-rank-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+.game-rank-games .game-rank-segbtn { min-height: 44px; padding: 6px 4px; border-radius: 14px; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
 .game-rank-segbtn.on { background: var(--nx-cyan); color: #04121a; }
 .game-rank-empty { text-align: center; color: var(--nx-muted); padding: 24px 12px; font-size: 14px; line-height: 1.4; }
 
@@ -332,12 +352,12 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 .tetris-board-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .tetris-canvas { border-radius: 8px; background: #0a1020; box-shadow: 0 0 0 1px rgba(0,200,255,0.2), 0 6px 20px rgba(0,0,0,0.4); touch-action: manipulation; max-width: 100%; }
 .tetris-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
-.tetris-btn { padding: 9px 0; border: 1px solid var(--nx-line); border-radius: 14px; background: var(--nx-surface); color: var(--nx-text); font-size: 18px; font-weight: 700; cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.tetris-btn { padding: 9px 0; min-height: 44px; border: 1px solid var(--nx-line); border-radius: 14px; background: var(--nx-surface); color: var(--nx-text); font-size: 18px; font-weight: 700; cursor: pointer; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 .tetris-btn.is-pressed { background: var(--nx-surface-2); }
 .tetris-btn.td { grid-column: 1 / 2; }
 .tetris-btn.thd { grid-column: 2 / 4; background: var(--nx-grad); color: #fff; border: none; }
 .tetris-foot { display: flex; gap: 10px; }
-.tetris-again, .tetris-close { flex: 1; padding: 11px; border: none; border-radius: 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tetris-again, .tetris-close { flex: 1; min-height: 44px; padding: 11px; border: none; border-radius: 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .tetris-again { background: var(--nx-grad); color: #fff; box-shadow: 0 3px 10px rgba(0, 200, 255, 0.35); }
 .tetris-close { background: var(--nx-surface-2); border: 1px solid var(--nx-line); color: var(--nx-text); }
 /* Ronda 2789 (informe del dueño): entregado (llegó, sin leer) y leído se veían casi igual porque los dos son ✓✓ y el
@@ -357,7 +377,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 
 /* Buscar en el chat (lupa de la cabecera): ocultar los que no coinciden y resaltar los que sí */
 #nexo-search-btn {
-  width: 42px !important; height: 42px !important; background: var(--nx-surface-2) !important; border: 1px solid var(--nx-line) !important;
+  width: 44px !important; height: 44px !important; background: var(--nx-surface-2) !important; border: 1px solid var(--nx-line) !important;
   display: inline-flex; align-items: center; justify-content: center; padding: 0 !important;
 }
 #nexo-search-btn svg { width: 21px; height: 21px; } /* 3140: 42/21 como llamada y videollamada */
@@ -381,14 +401,14 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 .attach-menu {
   background: rgba(24, 25, 34, 0.94) !important; border: 1px solid var(--nx-line) !important;
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
-  display: grid !important; grid-template-columns: repeat(4, 40px); justify-items: center; align-items: center;
+  display: grid !important; grid-template-columns: repeat(4, 60px); justify-items: center; align-items: start;
   gap: 6px !important; padding: 8px !important; width: auto !important; right: auto !important; left: 12px; box-sizing: border-box;
   border-radius: 20px !important; overflow: visible;
 }
 .attach-menu-item { background: none !important; width: 40px !important; height: 40px !important; padding: 0 !important; display: flex; align-items: center; justify-content: center; }
 .attach-menu-item svg { width: 40px !important; height: 40px !important; padding: 10px; box-sizing: border-box; border-radius: 50%; fill: #fff !important;
   background: var(--nx-surface-2); border: 1px solid var(--nx-line); }
-.attach-menu-item[data-type="games"] svg { fill: none !important; stroke: #fff; }
+.attach-menu-item[data-type="poll"] svg, .attach-menu-item[data-type="games"] svg, .attach-menu-item[data-type="programar"] svg { fill: none !important; stroke: #fff; }
 /* la pestañita: asoma por arriba, al centro; chica (no un botón más) */
 .attach-menu-item.attach-more { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); width: 46px !important; height: 16px !important;
   background: rgba(24, 25, 34, 0.94) !important; border: 1px solid var(--nx-line); border-bottom: none; border-radius: 10px 10px 0 0; }
@@ -420,7 +440,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
   content: ''; position: absolute; top: 9px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: rgba(255, 255, 255, 0.25);
 }
 @keyframes nxUp { from { transform: translateY(40px); opacity: 0.4; } to { transform: none; opacity: 1; } }
-.mm-item { border-radius: 14px !important; padding: 13px 14px !important; font-size: 15px !important; }
+.mm-item { min-height: 44px; border-radius: 14px !important; padding: 13px 14px !important; font-size: 15px !important; }
 .mm-item.is-pressed { background: var(--nx-surface-2) !important; }
 /* 3140 (zona chat): menú de un mensaje con radio 22 y solo el borde de arriba; cada opción con su icono de trazo (chat_actions.js) */
 #nexo-msg-menu > div { border-radius: 22px 22px 0 0 !important; border-left: none !important; border-right: none !important; }
@@ -479,7 +499,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 .nx-h { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; margin: 0 0 8px; }
 .nx-h .nx-ico { width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--nx-surface-2); border: 1px solid var(--nx-line); box-sizing: border-box; font-size: 15px; flex-shrink: 0; } /* 3140: redondo y neutro, como los botones de Contactos */
 .nx-sub { font-size: 12px; color: var(--nx-muted); margin-bottom: 10px; white-space: pre-line; line-height: 1.45; }
-.nx-btn { width: 100%; min-height: 43px; padding: 12px; border-radius: 14px; border: 1px solid var(--nx-line); background: var(--nx-surface-2); color: #fff; font-size: 14px; font-weight: 600; margin-bottom: 8px; cursor: pointer; }
+.nx-btn { width: 100%; min-height: 44px; padding: 12px; border-radius: 14px; border: 1px solid var(--nx-line); background: var(--nx-surface-2); color: #fff; font-size: 14px; font-weight: 600; margin-bottom: 8px; cursor: pointer; }
 .nx-btn-primary { background: var(--nx-grad); border: 1px solid transparent; box-shadow: 0 10px 30px rgba(0, 200, 255, 0.35), 0 4px 12px rgba(168, 85, 247, 0.35); }
 .nx-id-card { display: flex; align-items: center; gap: 14px; }
 .nx-id-card .nx-av { width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; flex-shrink: 0; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.35); } /* 3140: el color lo da .ble-gradient-N (como en Contactos) */
@@ -520,8 +540,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
   50% { box-shadow: 0 10px 30px rgba(0, 200, 255, 0.35), 0 4px 12px rgba(168, 85, 247, 0.35), 0 0 0 10px rgba(0, 200, 255, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .ble-btn-scan-round.scanning { animation: none !important; } }
-.ble-btn-scan-round::before { content: 'BUSCAR' !important; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; }
-.ble-btn-scan-round.scanning::before { content: 'PARAR' !important; }
+.ble-btn-scan-round::before { content: none !important; } /* D-15b: el texto es del botón (en su idioma), no del CSS */
 .ble-btn-visibility-round { background: var(--nx-surface-2) !important; border: 1px solid var(--nx-line) !important; }
 .ble-btn-visibility-round.active { background: var(--nx-grad) !important; }
 .ble-btn-visibility-round::before { content: 'VER' !important; }
@@ -584,7 +603,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 .nx-pulse { position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgba(0, 200, 255, .45); pointer-events: none; animation: nxPulse 320ms cubic-bezier(.2, 0, 0, 1) forwards; }
 @keyframes nxPulse { from { transform: scale(1); opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
 /* Área de toque invisible (hit slop): press.js calcula cuánto crece cada lado SIN pisar a los vecinos */
-.nx-hit::before { content: ''; position: absolute; top: calc(-1 * var(--hs-t, 0px)); right: calc(-1 * var(--hs-r, 0px)); bottom: calc(-1 * var(--hs-b, 0px)); left: calc(-1 * var(--hs-l, 0px)); }
+.nx-hit::before { content: ''; position: absolute; top: calc(-1 * var(--hs-t, 0px) - var(--hb-t, 0px)); right: calc(-1 * var(--hs-r, 0px) - var(--hb-r, 0px)); bottom: calc(-1 * var(--hs-b, 0px) - var(--hb-b, 0px)); left: calc(-1 * var(--hs-l, 0px) - var(--hb-l, 0px)); }
 @media (prefers-reduced-motion: reduce) {
   .nx-ripple, .nx-ripple.on { transition: opacity 80ms ease; clip-path: none; }
   .nx-pulse { display: none; }
@@ -726,20 +745,20 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 .apar-seg button, .apar-fonts button { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--nx-line); background: var(--nx-surface); color: var(--nx-text); font-size: 14px; }
 .apar-fonts button { flex: 1 1 40%; }
 .apar-seg button.on, .apar-fonts button.on { border-color: var(--nx-cyan); background: rgba(0, 200, 255, 0.14); }
-.apar-pick { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.apar-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
 .apar-k { flex: 0 0 64px; font-size: 13px; color: var(--nx-muted); }
-.apar-sw { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
-.apar-sw button { width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 2px solid transparent; box-shadow: 0 0 0 1px var(--nx-line); }
-.apar-sw button.on { border-color: #fff; }
+.apar-sw { display: flex; flex-wrap: wrap; gap: 2px; flex: 1 0 100%; order: 3; min-width: 0; }
+.apar-sw button { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 5px solid transparent; background-clip: padding-box !important; } /* se ve de 34, se toca de 44 */
+.apar-sw button.on { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px rgba(0, 0, 0, .35); }
 .apar-pick input[type=color] { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 1px solid var(--nx-line); border-radius: 12px; background: none; }
-#apar-reset { margin-top: 14px; }
+#apar-reset { margin-top: 4px; min-height: 44px; }
 
 /* ---------- Botones parejos (cola 32, botonesparejos.js) ----------
    Los de texto con relleno miden igual en todas las pantallas: .nx-btn y .nx-btn-primary 43 px (el primario no tenía borde y salía 2 px más
    bajo: ahora lleva un borde transparente del mismo grosor; los compactos de una fila, como «Ocultar», subían solo a 35 px) y, en Agregar
    contactos, los chips de invitar y «Agregar» con la misma altura, letra de 14 px y esquina de 14 px (están en línea en ble_ui.js, que
    no se toca: por eso !important). */
-#ble-inv-whatsapp, #ble-inv-tiktok, #ble-inv-more, #ble-addid-btn { box-sizing: border-box; min-height: 43px; font-size: 14px !important; border-radius: 14px !important; }
+#ble-inv-whatsapp, #ble-inv-tiktok, #ble-inv-more, #ble-addid-btn { box-sizing: border-box; min-height: 44px; font-size: 14px !important; border-radius: 14px !important; }
 /* 24-11 (dueño): el símbolo del camino (Wi-Fi, Bluetooth, internet, Jump, internet prestado) entre la foto y el nombre; sin «En línea» */
 #chat-via-ico { position: absolute; left: 60px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; color: var(--nx-cyan); }
 #chat-via-ico { transition: opacity 0.5s ease; cursor: pointer; min-width: 36px; height: 36px; margin-left: 0; }
@@ -750,6 +769,18 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 #chat-via-ico .via-ico svg[viewBox="0 0 30 24"] { width: 21px; }
 #chat-header.has-via #chat-contact-info { padding-left: 100px !important; }
 @media (max-width: 340px) { #chat-via-ico { left: 58px; } #chat-header.has-via #chat-contact-info { padding-left: 94px !important; } }
+
+/* D-10 (dueño 24-12): el pulpito que teclea junto al nombre mientras el contacto escribe (pulpito.js pone su sitio) */
+#nx-pulpito { position: absolute; top: 50%; width: 42px; height: 41px; margin-top: -20.5px; opacity: 0; transform: translateY(8px) scale(.6); transition: opacity .22s, transform .3s cubic-bezier(.3,1.5,.5,1); pointer-events: none; }
+#nx-pulpito.on { opacity: 1; transform: none; }
+#chat-header.pulpo-izq #chat-via-ico { opacity: 0; }
+#chat-header.pulpo-izq #chat-contact-info { padding-left: 100px !important; }
+@media (max-width: 340px) { #chat-header.pulpo-izq #chat-contact-info { padding-left: 94px !important; } }
+#nx-pulpito rect { fill: #2f363d; }
+#nx-pulpito rect.ya { fill: #00FFFF; }
+html.nx-sol #nx-pulpito rect { fill: #9aa1aa; }
+html.nx-sol #nx-pulpito rect.ya { fill: #007a87; }
+@media (prefers-reduced-motion: reduce) { #nx-pulpito { transition: none; } }
 
 /* 26-11: botón de Estados en la cabecera (la casilla «group» de la cuadrícula estaba libre); puntito cuando hay estados sin ver */
 
@@ -859,9 +890,7 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 @keyframes nx-radar { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #ble-panel .nx-add-near.on .nx-add-radar i { animation: none; opacity: .6; } }
 /* el botón BUSCAR/PARAR vive ahora en la tarjeta: píldora, no círculo flotante */
-#ble-panel .nx-add-near .ble-btn-scan-round { width: auto !important; height: 40px !important; min-width: 88px; padding: 0 16px; border-radius: 999px !important; box-shadow: 0 6px 18px rgba(0, 200, 255, 0.3) !important; }
-#ble-panel .nx-add-near .ble-btn-scan-round::before { font-size: 13px !important; letter-spacing: 0 !important; content: 'Buscar' !important; }
-#ble-panel .nx-add-near .ble-btn-scan-round.scanning::before { content: 'Parar' !important; }
+#ble-panel .nx-add-near .ble-btn-scan-round { width: auto !important; height: 44px !important; font-size: 13px; font-weight: 700; color: #fff; min-width: 88px; padding: 0 16px; border-radius: 999px !important; box-shadow: 0 6px 18px rgba(0, 200, 255, 0.3) !important; }
 #ble-panel .nx-add-apps { display: flex; gap: 8px; margin-top: 10px; }
 #ble-panel .nx-add-app { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgba(255, 255, 255, 0.04); color: var(--nx-text); font-size: 12.5px; font-weight: 600; font-family: inherit; cursor: pointer; }
 #ble-panel .nx-add-ico { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
@@ -898,3 +927,10 @@ html.nx-sol .message, html.nx-sol .nx-btn-s, html.nx-sol .nx-card { box-shadow: 
 html.nx-sol #chat-via-ico[data-via="bluetooth"] .via-ico { color: #0037b0; }
 #chat-via-ico[data-via][data-q="i"] .via-ico, html.nx-sol #chat-via-ico[data-via][data-q="i"] .via-ico { color: #ffc861; }
 #chat-via-ico[data-via][data-q="m"] .via-ico, html.nx-sol #chat-via-ico[data-via][data-q="m"] .via-ico { color: #ff6b6b; }
+
+/* D-15b (dueño 24-12: «todos los botones completos»): 44 px de toque donde press.js no puede crecer hacia fuera */
+label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 44px; }
+.nx-est-who[role="button"] { padding: 12px 0; margin: -12px 0; cursor: pointer; } .nx-est-iav[role="button"] { cursor: pointer !important; }
+#chat-via-ico { height: 44px; min-width: 40px; }
+.nx-chip, .e2e-verify, .e2e-qr-show, .e2e-qr-scan, .ble-req-accept, .ble-req-reject, #nexo-move-screen .move-close, .nx-add-empty-retry, .nx-add-empty-invite { min-height: 44px !important; }
+#chat-contact-info { min-height: 44px; box-sizing: border-box; justify-content: center; }

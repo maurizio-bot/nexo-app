@@ -86,15 +86,14 @@ async function ownStatus(p, peer, text) { const m = (await p.win.vaultLoadMessag
   const s1 = await ownStatus(A, idB, 'mientras miro');
   const o1 = await waitFor(async () => /delivered|read/.test((await ownStatus(A, idB, 'mientras miro')).st || ''), 10000);
   r.O1_entregado_s = o1;
-  r.O1_aviso_en_b = s1.id ? notifHas(nB, s1.id) : null;
   // pasado el parpadeo
   await sleep(Math.max(0, 20000 - 2300 - (o1 || 10) * 1000));
+  r.O1_aviso_en_b = s1.id ? notifHas(nB, s1.id) : null; // F-173: la ✓✓ ya no espera a los 4 s del aviso: se mira cuando el aviso ya habría salido
   sendText(A, 'te escribo dormido');
   await sleep(300);
   const s2 = await ownStatus(A, idB, 'te escribo dormido');
   r.O2_entregado_s = await waitFor(async () => /delivered|read/.test((await ownStatus(A, idB, 'te escribo dormido')).st || ''), 10000);
-  await sleep(500);
-  r.O2_aviso_en_b = s2.id ? notifHas(nB, s2.id) : null;
+  r.O2_aviso_en_b = s2.id ? await waitFor(() => notifHas(nB, s2.id), 6000) !== null : null; // el aviso, a los 4 s como siempre
   // B despierta
   nB.setFrozen(false); B.setActive(true);
   await sleep(6000);

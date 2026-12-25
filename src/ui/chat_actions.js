@@ -3,6 +3,8 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
+import { cortaEnvio } from './ble_borrado.js';
+import { corta } from './corta.js'; // F-167
 import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenvío de fotos AVIF
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
@@ -10,17 +12,20 @@ import { applyAvatar, avatarQueryReceived, avatarBigRequested } from './avatar.j
 import { adornoPedido, aplicarAdorno } from './adornos.js';
 import { groupPhotoBigRequested } from './group_photo_big.js';
 import { applyContactProfile } from './profile_share.js';
+import { nombreLlega } from './nombre_corrige.js'; // D-12
 import { psiOnAction } from './psi.js';
 import { applyChatWallpaper, onWallpaperAck } from './wallpaper.js';
 import { applyStatus, likeReceived, commentReceived, statusQueryReceived, statusMediaRequested } from './estados.js';
 import { tttOnAction } from './ttt.js';
-import { connect4OnAction } from './connect4.js';
 import { tetrisVersusOnAction } from './tetris_versus.js';
 import { _chatKind, _contactName, _cut, _findMessage, _getCurrentContactId, _msgSummary, _myNexoId, _normId, _peerUnderstands, _plainText, _vista } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
 import { _videoFormat } from './video_tools.js';
 import { stickerAsset, isValidStickerImg, isValidStickerVid, stickerVideoEl, addReceivedSticker } from './stickers.js';
 import { vaultBlankMessage, vaultDeleteMessage, vaultEditMessage, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultSaveContacts } from '../vault/vault_manager.js';
+import { pintaMenciones } from './menciones.js'; // D-1
+import { esNotas, notasRelee, notasNombre, notasAvatar } from './notas.js'; // D-2
+import { recordOnAction } from './game_records.js'; import { tenisLlega } from './tenis.js'; import { laberintoLlega } from './laberinto.js'; // D-14, D-21
 import { _editableText } from '../vault/vault_shared.js'; // 3195: qué contenido es un texto que se edita
 import { t } from './i18n.js';
 import { _pickAvatar, SHEET_CLOSE_SVG } from './share_contacts.js';
@@ -56,8 +61,8 @@ var _replyCid = '';                     // 24-11 (dueño): de qué chat es la re
 export var _replyTo = null;               // { id, a: autor (NEXO ID), s: resumen, k: tipo }
 
 export var DELETE_ALL_MS = 24 * 3600000;  // "eliminar para todos" hasta 24 h después de enviarlo
-export var EDIT_MS = 15 * 60000;           // ronda 2782: editar un mensaje propio hasta 15 min después de enviarlo
-export var EDIT_GRACE_MS = 2 * 60000;      // 3195: margen para escribir la edición si se abrió justo antes de los 15 min
+export var EDIT_MS = 24 * 3600000;         // D-4 (dueño 22-12; antes 15 min): editar un mensaje propio hasta 24 h después de enviarlo
+export var EDIT_GRACE_MS = 2 * 60000;      // 3195: margen para escribir la edición si se abrió justo antes de las 24 h
 export var _editing = null;                // ronda 2782: { id, cid, ts, orig } del mensaje que se está editando (lo lee _doSend)
 export var QUICK_REACTION = '❤️';           // ronda 2783: doble toque en un mensaje = reaccionar con este emoji
 export var REACTION_SET = ['👍', '❤️', '😂', '😮', '😢', '🙏']; // emojis del menú "Reaccionar"
@@ -140,6 +145,7 @@ export function _fillTextBubble(contentDiv, msg, isOwn) {
   var ts = document.createElement('span');
   ts.className = 'msg-text';
   if (!paintTextWithLinks(ts, k.t)) ts.textContent = String(k.t || ''); // 3161: enlaces que se tocan
+  pintaMenciones(ts, raw); // D-1: «@Nombre» resaltado, abre su ficha
   // Emoji grande sin burbuja: solo si el mensaje es 1–3 emojis sueltos (no reenviado, no respuesta citada). El CSS quita
   // la burbuja con :has(.msg-text.emoji-jumbo), igual que ya hace con las fotos/vídeos.
   var ej = (!k.fw && !(k.rp && k.rp.id)) ? _emojiOnly(k.t) : 0;
@@ -158,7 +164,7 @@ export function _replyQuoteEl(rp) {
   who.textContent = _normId(rp.a) === _myNexoId() ? t('chat_you', 'Tú') : _contactName(rp.a);
   var what = document.createElement('div');
   what.style.cssText = 'opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;';
-  what.textContent = String(rp.s || '').slice(0, 200);
+  what.textContent = corta(rp.s, 200);
   q.appendChild(who); q.appendChild(what);
   var rid = String(rp.id || '');
   q.onclick = function(e) { e.stopPropagation(); _scrollToMessage(rid); };
@@ -247,6 +253,7 @@ export function _setupMessageActions() {
   var domMsg = function(div) {
     var tx = div.querySelector('.msg-text'), own = div.classList.contains('own');
     var att = div.querySelector('img:not(.nx-loc-map),video,audio,.audio-player,[data-fullscreen-type]'); // 3201: el mapa de una ubicación no es una foto
+    if (tx && tx.querySelector('.nx-mn')) { tx = tx.cloneNode(true); tx.querySelectorAll('.nx-mn').forEach(function(m) { m.textContent = m.dataset.t; }); } // D-1
     var txt = tx ? tx.textContent : (div.querySelector('.msg-content') || div).textContent;
     return { msgId: div.dataset.msgId, _own: own, content: att && !tx ? '' : String(txt || ''), attachmentType: (!tx && att) ? (att.tagName === 'VIDEO' ? 'video' : (att.tagName === 'AUDIO' || (att.className || '').indexOf('audio') > -1 ? 'audio' : 'image')) : undefined };
   };
@@ -288,7 +295,7 @@ export function _setupMessageActions() {
     lastDx = dx; lastDy = dy;
     if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearTimeout(timer);
     // Deslizar la burbuja: a la derecha = responder; 28-11 (dueño): a la izquierda = reenviar. 3223: también desde su parte izquierda (antes, a menos de
-    // 40 px del borde se dejaba para «volver» y deslizar un mensaje recibido desde ahí cerraba el chat; ver chat_nav._setupSwipeBack).
+    // 40 px del borde se dejaba para «volver» y deslizar un mensaje recibido desde ahí cerraba el chat; ver swipe_back.js).
     // 3143: antes exigía |dx| > 1,5·|dy| en CADA movimiento (un pulgar siempre se desvía un poco hacia abajo y el gesto no
     // arrancaba) y, una vez arrancado, volvía a perderse si el dedo bajaba. Ahora basta |dx| > |dy| para empezar y,
     // empezado, el gesto queda fijado como horizontal hasta soltar.
@@ -358,6 +365,7 @@ export var _MM_ICONS = {
   'mm-forward': '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   'mm-select': '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M8 12.5l2.8 2.8L16.5 9"/>',
   'mm-sticker-add': '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  'mm-capl': '<path d="M7 3H5a2 2 0 0 0-2 2v2M17 3h2a2 2 0 0 1 2 2v2M7 21H5a2 2 0 0 1-2-2v-2M17 21h2a2 2 0 0 0 2-2v-2"/><path d="M12 7v10M9 10l3-3 3 3M9 14l3 3 3-3"/>', // D-18
   'mm-copy': '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   'mm-edit': '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   'mm-star': '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>', // 3219
@@ -385,7 +393,7 @@ export function _msgActions(cid, msg) {
   var add = function(label, cls, fn, danger) { out.push({ label: label, cls: cls, fn: fn, danger: !!danger }); };
   // Responder también se hace deslizando la burbuja a la derecha (3143); aquí, como en WhatsApp, también está en la barra
   if (!deleted) add(t('chat_reply', 'Responder'), 'mm-reply', function() { _startReply(id, msg); });
-  // Editar: mensajes propios de texto, hasta 15 min (3195)
+  // Editar: mensajes propios de texto, hasta 24 h (3195, D-4)
   if (_canEdit(cid, msg)) add(t('chat_edit', '✏️  Editar'), 'mm-edit', function() { _startEdit(id, msg); });
   // 3164: una foto o un vídeo de «ver una vez» (propio o recibido, visto o no) no se reenvía: el otro lo mandó para verse una vez
   var onceMsg = !!(msg.onceSeen || (msg.attachmentMeta && msg.attachmentMeta.once));
@@ -407,7 +415,7 @@ export function _msgActions(cid, msg) {
   add(t('chat_delete_me', '🗑  Eliminar para mí'), 'mm-del-me', function() { _deleteForMe(cid, id); }, true);
   // 28-11 (dueño: «a grupos falta el botón eliminar para todos»): también en un grupo (a cada miembro, como editar, 3195)
   var gsDel = window.bleInterface && window.bleInterface.groups, inGroup = !!(gsDel && typeof gsDel.isGroup === 'function' && gsDel.isGroup(cid));
-  if (isOwn && !deleted && Date.now() - (msg.timestamp || 0) < DELETE_ALL_MS && (inGroup || _peerUnderstands(cid))) {
+  if (isOwn && !deleted && Date.now() - (msg.timestamp || 0) < DELETE_ALL_MS && (inGroup || _peerUnderstands(cid)) && !esNotas(cid)) {
     add(t('chat_delete_all', '🗑  Eliminar para todos'), 'mm-del-all', function() { _deleteForAll(cid, msg); }, true);
   }
   return out;
@@ -448,7 +456,7 @@ try {
 // Antes se metían en la página DETRÁS de esa barra (fija y opaca desde la 3140) y no se veían: medido en Chromium a 360 px, las
 // dos quedaban bajo la barra de escribir y su ✕ bajo el botón enviar (el dueño no veía «Editando mensaje»). Mientras hay una, el
 // chat deja sitio abajo para que no tape el último mensaje.
-function _mountInputBar(bar) {
+export function _mountInputBar(bar) {
   var area = document.getElementById('input-area');
   if (!area) return false;
   bar.style.position = 'absolute'; bar.style.left = '10px'; bar.style.right = '10px'; bar.style.bottom = '100%';
@@ -458,10 +466,10 @@ function _mountInputBar(bar) {
   _inputBarSpace();
   return true;
 }
-function _inputBarSpace() {
+export function _inputBarSpace() {
   var mc = document.getElementById('messages-container');
   if (!mc) return;
-  var on = !!(document.getElementById('reply-bar') || document.getElementById('edit-bar'));
+  var on = !!(document.getElementById('reply-bar') || document.getElementById('edit-bar') || document.getElementById('nx-prog-bar')); // D-5
   var atEnd = mc.scrollHeight - mc.scrollTop - mc.clientHeight < 60;
   // F-140: la tarjeta del Wi-Fi (wifi_tarjeta.js) va encima de esas dos y también pide sitio
   var card = document.querySelector('#input-area > #nx-wifi-card'), alto = 0;
@@ -478,6 +486,7 @@ function _inputBarSpace() {
 export function _renderReplyBar() {
   var old = document.getElementById('reply-bar');
   if (old) { old.remove(); _inputBarSpace(); }
+  try { window.dispatchEvent(new CustomEvent('nexo:barra')); } catch (eB) {} // D-5: la barra de programados deja el sitio a esta
   if (!_replyTo) return;
   var area = document.getElementById('input-area');
   if (!area) { console.log('[RESPONDER] sin barra de escribir: no se muestra «Respondiendo a»'); return; } // i18n-ok: registro
@@ -537,7 +546,7 @@ export function _cancelEdit(keepInput) {
 }
 
 // 3195: el botón enviar con una edición en curso (app_setup._doSend). 'sent' = edición mandada; 'same' = el texto no cambió (no se
-// manda nada); 'late' = pasaron los 15 min (avisa; el texto se queda en la caja para mandarlo como mensaje nuevo); 'other' = la
+// manda nada); 'late' = pasaron las 24 h (avisa; el texto se queda en la caja para mandarlo como mensaje nuevo); 'other' = la
 // edición era de otro chat (se olvida y el texto sale como mensaje nuevo de este chat)
 export function _submitEdit(text) {
   var e = _editing;
@@ -545,7 +554,7 @@ export function _submitEdit(text) {
   if (e.cid !== _normId(_getCurrentContactId())) { _cancelEdit(true); return 'other'; }
   if (Date.now() - (e.ts || 0) > EDIT_MS + EDIT_GRACE_MS) {
     _cancelEdit(true);
-    _showInfoToast(t('chat_edit_late_a', 'Ya no se puede editar: pasaron más de ') + Math.round(EDIT_MS / 60000) + t('chat_edit_late_b', ' minutos'), 3000);
+    _showInfoToast(t('chat_edit_late_a', 'Ya no se puede editar: pasaron más de ') + Math.round(EDIT_MS / 3600000) + t('chat_edit_late_b', ' horas'), 3000);
     return 'late';
   }
   _editing = null;
@@ -560,6 +569,7 @@ if (typeof window !== 'undefined') ['nexo:ble:openChat', 'nexo:ble:closeChat'].f
 export function _renderEditBar() {
   var old = document.getElementById('edit-bar');
   if (old) { old.remove(); _inputBarSpace(); }
+  try { window.dispatchEvent(new CustomEvent('nexo:barra')); } catch (eB) {} // D-5: la barra de programados deja el sitio a esta
   if (!_editing) return;
   var area = document.getElementById('input-area');
   if (!area) return;
@@ -594,6 +604,7 @@ export function _openForwardSheet(msg, onSent) {
   var old = document.getElementById('nexo-forward-sheet');
   if (old) old.remove();
   var all = (vaultLoadContacts() || []).filter(function(c) { return c && (c.nexoId || c.deviceUUID); });
+  if (esNotas(_myNexoId())) all.unshift({ nexoId: _myNexoId(), name: notasNombre(), isNotas: true }); // D-2: guardar en mis notas
   var chosen = {};
   var box = document.createElement('div');
   box.id = 'nexo-forward-sheet';
@@ -627,7 +638,8 @@ export function _openForwardSheet(msg, onSent) {
     var nm = document.createElement('span');
     nm.className = 'fw-name nx-pick-name';
     nm.textContent = c.name || id.toUpperCase();
-    row.appendChild(cb); row.appendChild(_pickAvatar(id, c.name || id)); row.appendChild(nm);
+    var fav = _pickAvatar(id, c.name || id); if (c.isNotas) notasAvatar(fav);
+    row.appendChild(cb); row.appendChild(fav); row.appendChild(nm);
     list.appendChild(row);
   });
   send.onclick = function() {
@@ -727,6 +739,7 @@ export function _refreshChatPreview(cid, msgId) {
       if (bg && typeof bg.renderContactsList === 'function') bg.renderContactsList();
     }).catch(function() {});
   }
+  if (esNotas(cid)) return notasRelee(); // D-2
   return vaultLoadMessages(cid).then(function(list) {
     var last = null;
     (list || []).forEach(function(m) { if (!m.hidden && (!last || (m.timestamp || 0) >= (last.timestamp || 0))) last = m; });
@@ -748,7 +761,7 @@ export function _deleteForMe(cid, id) {
   if (el) el.remove();
   _renderedMessageIds.delete(id);
   if (_replyTo && _replyTo.id === id) _cancelReply();
-  _outboxForget(id);
+  _outboxForget(id); try { cortaEnvio(window.bleInterface && window.bleInterface.ackSystem, id, Object.assign(new Error('Mensaje borrado'), { code: 'PEER_ABSENT' })); } catch (e) {} // i18n-ok: si estaba saliendo, se para
   vaultDeleteMessage(cid, id).then(function() { return _refreshChatPreview(cid); }).catch(function() {});
   unpinId(cid, id, true); // dueño 23-11: un mensaje fijado que se borra deja de estar fijado (aquí; el otro sigue con el suyo)
   console.log('[CHAT] Mensaje eliminado para mí');
@@ -860,6 +873,7 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'gavg') { groupPhotoBigRequested(senderId, act); return; } // 30-11: un miembro me pide la foto del grupo en grande
   if (act && act.act === 'avg') { avatarBigRequested(senderId, typeof act.h === 'string' ? act.h.substring(0, 20) : ''); return; } // 29-11: me piden mi foto de perfil en grande
   if (act && act.act === 'sm') { statusMediaRequested(senderId, act); return; } // 3032: me piden la media grande de un estado
+  if (act && act.act === 'nom') { nombreLlega(senderId, act); return; } // D-12: corrigió su nombre (una vez)
   if (act && act.act === 'prof') { applyContactProfile(senderId, act); return; } // #dueño 04-11: datos de perfil completos (profile_share.js)
   if (act && act.act === 'psi') { psiOnAction(senderId, act); return; } // #dueño 04-11 paso 3: contactos en común (PSI, psi.js)
   // S3 (E-5, CONFIRMADO 13-12): en un grupo «solo los administradores escriben», editar, fijar y poner temporales es escribir: con el
@@ -876,9 +890,11 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'ghq') { onHistoryQuery(senderId, act); return; } // 24-11: un nuevo del grupo me pide los mensajes anteriores
   if (act && act.act === 'ghr') { onHistoryReply(senderId, act); return; } // 24-11: llegan los mensajes anteriores del grupo
   if (act && act.act === 'mio') { miosLlega(senderId, act); return; } if (act && act.act === 'gsy') { onGroupSyncItems(senderId, act); return; } // S3 (07-12): llegan mensajes de un grupo que me faltaban
+  if (act && act.act === 'rec') { recordOnAction(senderId, act); return; } // D-14: récord de un contacto en un juego de uno
   if (act && act.act === 'game') { // ronda 2830+: juegos por turnos; se enruta por act.g
-    if (act.g === 'c4') connect4OnAction(senderId, act);   // Conecta 4 (connect4.js)
-    else if (act.g === 'tetvs') tetrisVersusOnAction(senderId, act); // Tetris versus por eventos (tetris_versus.js)
+    if (act.g === 'c4') return; // Conecta 4 ya no existe (dueño 25-12): lo que mande una versión vieja se ignora
+    if (act.g === 'tetvs') tetrisVersusOnAction(senderId, act); // Tetris versus por eventos (tetris_versus.js)
+    else if (act.g === 'tenis') tenisLlega(senderId, act); else if (act.g === 'lab') laberintoLlega(senderId, act); // D-21
     else tttOnAction(senderId, act);                        // Tres en raya (ttt.js)
     return;
   }

@@ -57,7 +57,7 @@ function _injectStyles() {
     O + ' .wel-dot::after{background:linear-gradient(90deg,#00c8ff,#a855f7);transform:scaleX(0);transform-origin:left;transition:transform .45s ease;}',
     O + ' .wel-dot.past::after,' + O + ' .wel-dot.on::after{transform:scaleX(1);}',
     O + ' .wel-dot.on::after{box-shadow:0 0 10px rgba(0,200,255,.6);}',
-    O + ' .wel-skip{background:rgba(255,255,255,.09);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:999px;font-size:13px;font-weight:600;padding:0 14px;min-height:36px;min-width:64px;cursor:pointer;backdrop-filter:blur(8px);}',
+    O + ' .wel-skip{background:rgba(255,255,255,.09);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:999px;font-size:13px;font-weight:600;padding:0 14px;min-height:44px;min-width:64px;cursor:pointer;backdrop-filter:blur(8px);}',
     O + ' .wel-kicker{margin-top:6px;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:rgba(255,255,255,.55);}',
     // escenario y texto
     O + ' .wel-stage{flex:1;display:flex;flex-direction:column;min-height:0;}',
@@ -274,7 +274,7 @@ function _slides() {
       title: t('welcome_sm_title', 'Tus mensajes, a tu manera'),
       tag: t('welcome_sm_tag', 'Gestos rápidos para no perder el ritmo.'),
       tips: [['👉', t('welcome_sm_t1', '<b>Desliza</b> un mensaje para responderlo. <b>Dos toques</b> le ponen ❤️.')],
-        ['✋', t('welcome_sm_t2', '<b>Mantenlo presionado</b>: reaccionar, editar (15 min), reenviar, seleccionar varios, destacar, fijar o borrar.')],
+        ['✋', t('welcome_sm_t2', '<b>Mantenlo presionado</b>: reaccionar, editar (24 h), reenviar, seleccionar varios, destacar, fijar o borrar.')],
         ['1️⃣', t('welcome_sm_t3', 'Al revisar una foto o vídeo, el ojo <b>«1»</b> la manda para verse <b>una sola vez</b>.')],
         ['⏳', t('welcome_sm_t4', 'Toca su foto arriba: buscar, destacados, <b>mensajes temporales</b> y silenciar.')]] },
     { c: ['#22c55e', '#06b6d4'], sc: 'group', k: t('welcome_k3', 'Trucos'),
@@ -385,6 +385,7 @@ export function welcomeGuide(opts) {
 
   function render(dir) {
     var s = slides[i];
+    overlay.dataset.lamina = String(i);               // swipe_back.js: desde la segunda, deslizar es la lámina anterior
     overlay.style.setProperty('--wa', s.c[0]);
     overlay.style.setProperty('--wb', s.c[1]);
     b1.style.backgroundColor = s.c[0];

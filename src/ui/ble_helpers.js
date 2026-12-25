@@ -1,5 +1,5 @@
+import { corta } from './corta.js';
 import { idDeAqui } from '../core/id_autor.js';
-import { baseScan } from './ble_base.js';
 import { storeGuard } from '../vault/carga_segura.js';
 import { initE2E, e2eMyPublicKey } from '../vault/e2e_crypto.js'; // seguridad 07-12: el NEXO ID de una cuenta nueva sale de la clave
 import { t } from './i18n.js'; // 10-12: hora relativa de la lista de chats
@@ -353,7 +353,7 @@ export function _tooBigForBt(m) {
 }
 
 // Recortar texto sin partir un emoji ni otro carácter de dos unidades (quedaría "�")
-export function _cut(s, n) { s = String(s == null ? '' : s); if (s.length <= n) return s; var c = s.charCodeAt(n - 1); return s.substring(0, (c >= 0xD800 && c <= 0xDBFF) ? n - 1 : n); }
+export { corta as _cut }; // corta.js
 
 // Fase 2 de Bluetooth, paso 3: aquí estaba `_jitteredBackoff` (la espera con azar de los reintentos de la app). La app ya no
 // reintenta conexiones: la espera (Full Jitter) y la memoria de fallos son del nativo (LinkMemory).
@@ -405,7 +405,7 @@ export function _messagePreview(content, attachmentType) {
   var k = !t ? _chatKind(content) : null;
   if (k && (k.type === 'nexo_act' || k.type === 'nexo_diag')) return null; // 2974: el diagnóstico automático tampoco es un mensaje
   if (k && k.type === 'nexo_sticker') return '🎟️ Sticker';
-  if (k) return _cut(k.t, 50);
+  if (k) return corta(k.t, 50);
   if (!t && typeof content === 'string' && content.charAt(0) === '{') {
     try { var p = JSON.parse(content); if (p && p.attachmentType) t = p.attachmentType; } catch (e) {}
   }
@@ -415,7 +415,7 @@ export function _messagePreview(content, attachmentType) {
   if (t === 'location') return '📍 Ubicación';
   if (t === 'contact') return '👤 Contacto';
   if (t) return '📎 Archivo';
-  return _cut(content, 50);
+  return corta(content, 50);
 }
 
 // Dueño 09-12: la hora del último mensaje en la lista de chats, relativa: < 1 h «hace N min»; < 24 h «hace 3 h 20 min»; luego días
@@ -697,7 +697,6 @@ export function _safeNativeCall(plugin, method, args) {
   return new Promise(function(resolve, reject) {
     if (!plugin) { reject(new Error('Plugin nativo no disponible')); return; }
     if (typeof plugin[method] !== 'function') { reject(new Error('Metodo ' + method + ' no disponible')); return; }
-    if (method === 'startScan') baseScan(); // fase 2, paso 0: línea de base (solo cuenta)
     try {
       var result = plugin[method](args);
       if (result && typeof result.then === 'function') {
@@ -728,7 +727,7 @@ export function _isControlPacket(content) {
   try {
     var obj = JSON.parse(content);
     if (obj.type === 'ack' || obj.type === 'acks' || obj.type === 'read_receipt' || obj.type === 'ping' || obj.type === 'pong' || obj.type === 'kx' || obj.type === 'nq' || obj.type === 'ni' || obj.type === 'rt' || obj.type === 'rk' || obj.type === 'rq' || obj.type === 'rp' ||
-        obj.type === 'wq' || obj.type === 'wa' || obj.type === 'wn' || obj.type === 'wf' || obj.type === 'wx' || obj.type === 'ws' || obj.type === 'wk' || obj.type === 'cq' ||
+        obj.type === 'wq' || obj.type === 'wa' || obj.type === 'wn' || obj.type === 'wf' || obj.type === 'wx' || obj.type === 'ws' || obj.type === 'wk' || obj.type === 'cq' || obj.type === 'pv' ||
         obj.type === 'lq' || obj.type === 'la' || obj.type === 'ln' || obj.type === 'lx' ||
         /^y[qankx]$/.test(obj.type || '') ||   // B.2.10 (07-12): caminos nuevos (caminos_nuevos.js)
         obj.type === 'gq' || obj.type === 'ga' || obj.type === 'gn' || obj.type === 'gf' || obj.type === 'gr' || obj.type === 'vf' ||
@@ -756,7 +755,9 @@ export function _isGroupCopy(m) {
   if (/^gm[0-9a-z]+_[0-9a-z]{8}$/.test(id)) return true;
   return typeof m.content === 'string' && m.content.indexOf('"type":"nexo_grp"') >= 0;
 }
-export function _isQuietHidden(m) { return !!m && m.hidden === true && !_isGroupCopy(m); }
+// F-172 (dueño 25-12): lo interno de un grupo (pedir o dar su estado o sus claves: gs:1 sin texto) también es copia de grupo, pero no es un mensaje
+export function _isGroupCtl(m) { try { var w = _isGroupCopy(m) && m.content.indexOf('gs') > 0 && JSON.parse(JSON.parse(m.content).c); return !!(w && w.gs === 1 && !w.t); } catch (e) { return false; } }
+export function _isQuietHidden(m) { return !!m && m.hidden === true && (!_isGroupCopy(m) || _isGroupCtl(m)); }
 // Id del grupo de una copia de grupo (para el aviso con la app del otro cerrada: BgInbox lee env.g); '' si no es copia
 export function _groupCopyGid(m) {
   if (!_isGroupCopy(m) || typeof m.content !== 'string') return '';

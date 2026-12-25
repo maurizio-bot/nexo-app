@@ -30,8 +30,8 @@ export default {
   view_once: "Voir une fois",
   add_contacts: "Ajouter des contacts",
   ph_search_contact: "Rechercher par nom ou Nexbeat ID",
-  ph_search_name: "Cherchez par nom",
-  contacts_search: "Rechercher des contacts",
+  ph_search_name: "Cherchez chats et messages",
+  contacts_search: "Cherchez chats et messages",
   contacts_no_match: "Aucun contact ne correspond",
   add_by_id: "Ajouter par Nexbeat ID (il est loin)",
   add: "Ajouter",
@@ -96,7 +96,7 @@ export default {
   chat_error: "Erreur",
   chat_edited: "Modifié",
   chat_edit_late_a: "Impossible de modifier : plus de ",
-  chat_edit_late_b: " minutes se sont écoulées",
+  chat_edit_late_b: " heures se sont écoulées",
   chat_star: "⭐  Marquer comme important", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Retirer des importants",
   chat_pin: "📌  Épingler",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Choisissez un jeu",
-  game_c4_name: "Puissance 4",
-  chat_c4_title: "Puissance 4",
-  chat_c4_you_paren: "Vous (",
-  chat_c4_invited: " vous invite à jouer au Puissance 4",
-  chat_c4_with: "🔴 Puissance 4 avec ",
-  chat_c4_your_turn_toast: ": à vous de jouer au Puissance 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "Points ",
   game_tetris_lines: "Lignes ",

@@ -30,8 +30,8 @@ export default {
   view_once: "Einmal ansehen",
   add_contacts: "Kontakte hinzufügen",
   ph_search_contact: "Nach Name oder Nexbeat-ID suchen",
-  ph_search_name: "Nach Name suchen",
-  contacts_search: "Kontakte suchen",
+  ph_search_name: "Chats und Nachrichten suchen",
+  contacts_search: "Chats und Nachrichten suchen",
   contacts_no_match: "Keine passenden Kontakte",
   add_by_id: "Per Nexbeat-ID hinzufügen (weit weg)",
   add: "Hinzufügen",
@@ -96,7 +96,7 @@ export default {
   chat_error: "Fehler",
   chat_edited: "Bearbeitet",
   chat_edit_late_a: "Bearbeiten nicht mehr möglich: Es sind mehr als ",
-  chat_edit_late_b: " Minuten vergangen",
+  chat_edit_late_b: " Stunden vergangen",
   chat_star: "⭐  Markieren", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Markierung entfernen",
   chat_pin: "📌  Anheften",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Spiel wählen",
-  game_c4_name: "Vier gewinnt",
-  chat_c4_title: "Vier gewinnt",
-  chat_c4_you_paren: "Du (",
-  chat_c4_invited: " hat dich zu Vier gewinnt eingeladen",
-  chat_c4_with: "🔴 Vier gewinnt mit ",
-  chat_c4_your_turn_toast: ": Du bist dran bei Vier gewinnt",
   game_tetris_name: "Tetris",
   game_tetris_score: "Punkte ",
   game_tetris_lines: "Reihen ",

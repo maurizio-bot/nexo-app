@@ -36,6 +36,7 @@ import { btFalla } from './bt_fallos.js';
 import { esperaReenvio } from '../core/ruta/calendario.js'; // Z dormido: la espera de la prueba (15 s → 2 min)
 import { estTxt } from './calidad_live.js'; // P1: estado del otro en los cortes
 import { reglaP3 } from '../core/ruta/elegir.js'; // P3: la regla común (07-12, C1: en el módulo del mando único)
+import { passListo } from './ble_relay_pass.js'; // F-164
 
 var RECONCILE_MS = 150;   // margen para juntar los avisos de un mismo cambio (el anónimo que pasa a contacto son dos avisos seguidos)
 var OWN_CUT_MS = 5000;    // un enlace que la app acaba de mandar cortar no se vuelve a dar por listo mientras el corte llega
@@ -292,6 +293,7 @@ export var BLE_LINK_VIEW_METHODS = {
     self._setDeviceState(deviceId, BLE_STATES.READY_TO_CHAT, { role: e.role, notificationsEnabled: true, deviceUUID: peer, seeded: seeded || undefined });
     if (!fresh) return; // la misma vida del enlace (p. ej. cayó el otro papel de esa dirección): ya se saludó
     self._linkEpoch.set(e.link, e.since);
+    if (self.relay && self.relay.transient) passListo(self.relay, deviceId); // F-164
     // (3330: un enlace heredado ya no queda «sin comprobar»: el nativo lo ha seguido vigilando mientras la app no miraba)
     if (seeded) console.log('[BLEInterface] Conexión existente recuperada al arrancar:', deviceId, peer || '(sin id)', '(' + e.role + ')');
     try { self._resolveReadyToChat(deviceId); } catch (e1) {}
@@ -324,11 +326,11 @@ export var BLE_LINK_VIEW_METHODS = {
       var mac = g[0], e = g[1], wasReady = g[2], deviceId = self._linkRawId(mac);
       if (e) { self._setDeviceState(deviceId, BLE_STATES.CONNECTING, { role: e.role }); return; } // sigue conectado pero ya no listo (apagó su suscripción, o vuelve a verificarse)
       if (wasReady) {
-        // paso 2: si lo cortó el nativo por medio muerto, se cuenta como corte nuestro (línea de base) y se reintenta como antes el «zombi»
+        // paso 2: si lo cortó el nativo por medio muerto, es un corte nuestro (baseCut) y se reintenta como antes el «zombi»
         var nxG = _normId(self._macToNexoId.get(mac) || '') || ('a:' + mac), note = self._linkLostNote.get(nxG);
         var why = note && Date.now() - note.t < LOST_NOTE_MS ? note.why : '';
         console.log('[BLEInterface] Enlace ' + mac.slice(-4) + ': el nativo ya no lo tiene' + (why ? ' (' + why + ')' : ''));
-        if (why === 'medio_muerto') baseCut(self, deviceId, 'medio_muerto');
+        if (why === 'medio_muerto') baseCut(self, deviceId);
         self._onNativeDisconnected({ deviceId: deviceId, reason: why || 'vista' });
         // (paso 3: aquí la app reintentaba la conexión; ahora reconecta el nativo, con su memoria de fallos)
         // 3239: si a ese contacto le queda OTRO enlace listo (el nativo cortó el repetido), lo que iba por el cortado sigue por él

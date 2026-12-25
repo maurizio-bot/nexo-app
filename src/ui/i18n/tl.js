@@ -30,8 +30,8 @@ export default {
   view_once: "View once",
   add_contacts: "Magdagdag ng contact",
   ph_search_contact: "Maghanap ayon sa pangalan o Nexbeat ID",
-  ph_search_name: "Maghanap ayon sa pangalan",
-  contacts_search: "Maghanap ng contact",
+  ph_search_name: "Maghanap ng chat at mensahe",
+  contacts_search: "Maghanap ng chat at mensahe",
   contacts_no_match: "Walang tugmang contact",
   add_by_id: "Magdagdag gamit ang Nexbeat ID (malayo)",
   add: "Idagdag",
@@ -96,7 +96,7 @@ export default {
   chat_error: "Error",
   chat_edited: "Na-edit",
   chat_edit_late_a: "Hindi na ma-edit: lumipas na ang mahigit ",
-  chat_edit_late_b: " minuto",
+  chat_edit_late_b: " oras",
   chat_star: "⭐  I-star", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Alisin ang star",
   chat_pin: "📌  I-pin",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Pumili ng laro",
-  game_c4_name: "Connect 4",
-  chat_c4_title: "Connect 4",
-  chat_c4_you_paren: "Ikaw (",
-  chat_c4_invited: " ay nag-imbita sa iyo sa Connect 4",
-  chat_c4_with: "🔴 Connect 4 kasama si ",
-  chat_c4_your_turn_toast: ": ikaw na sa Connect 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "Score ",
   game_tetris_lines: "Linya ",

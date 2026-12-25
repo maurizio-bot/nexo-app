@@ -149,7 +149,7 @@ function _reset() { if (_active) _toggle(); }
 export function openChatSearch() { _buildBar(); if (!_active) _toggle(); }
 // 3035 (dueño 13-11: «¿los gestos de regreso están en todas las pantallas?»): el gesto atrás cierra la búsqueda abierta
 export function closeChatSearch() { if (!_active) return false; _toggle(); return true; }
-if (typeof window !== 'undefined') window.__nexoCloseSearch = closeChatSearch;
+if (typeof window !== 'undefined') { window.__nexoCloseSearch = closeChatSearch; window.__nexoSearchOn = function() { return _active; }; } // capas.js
 
 export function installSearchUi() {
   // Ya NO se instala el botón en la cabecera (menos amontonamiento; el nombre queda centrado). Se conserva el reset.

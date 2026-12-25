@@ -1,6 +1,6 @@
 import { loadRemoved } from './ui/eliminados.js'; // F-90
-import { initSinSello } from './ui/sello_oculto.js';
-import { rxClave } from './core/id_autor.js';
+import { initSinSello } from './ui/sello_oculto.js'; import { esNotas } from './ui/notas.js'; import { programadosInstala } from './ui/programados.js'; import { installProgramadosUi } from './ui/programados_ui.js'; import { latigoLlega, installLatigo } from './ui/latigo.js'; // D-2, D-5, D-9
+import { rxClave } from './core/id_autor.js'; import { meMenciona } from './ui/menciones_texto.js'; import { mencionesOn } from './ui/chat_mute.js'; import { isBlocked } from './ui/bloqueo.js'; // D-1
 import { rxMarca, rxTrasGuardar } from './ui/rx_disco.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
 import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId, _vista } from './ui/chat_format.js';
@@ -30,6 +30,7 @@ import { guiaInstall } from './ui/guia_chat.js';
 import { navidadArrancar } from './ui/navidad.js'; // dueño 22-12: saludo del 24-12 al 6-1, una vez
 import { copiaInstalar } from './fenix/copia_cuenta.js';
 import { cuentaTrasArrancar } from './ui/cuenta_inicio.js';
+import { cercanosInstall } from './ui/cercanos.js'; // D-17
 import { primerosInstall, primeraVez, primeraVezHecha, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { _getBLEContacts } from './ui/ble_helpers.js';
 import { notifBannerInit } from './ui/notif_banner.js';
@@ -39,7 +40,8 @@ import { adornoInit } from './ui/adornos.js';
 import { updaterInit } from './ui/updater.js';
 import { usageInit } from './ui/usage_stats.js';
 import { profileInit } from './ui/profile_data.js';
-import { profileShareInit } from './ui/profile_share.js';
+import { profileShareInit } from './ui/profile_share.js'; import { nombreCorrigeInit } from './ui/nombre_corrige.js'; import { tecladoInit } from './ui/teclado_privado.js';
+import { presenciaInit } from './ui/presencia_viva.js'; // D-10
 import { psiInit } from './ui/psi.js';
 import { gameStatsInit } from './ui/game_stats.js';
 import { wallpaperInit } from './ui/wallpaper.js';
@@ -215,6 +217,7 @@ function _handleIncomingMessage(msg) {
     // v9.9.45: acción del chat (eliminar para todos): se aplica, no se muestra
     var chatAct = _chatKind(msg.content);
     if (chatAct && chatAct.type === 'nexo_act') {
+      if (esNotas(msg.senderNexoId || msg.deviceUUID)) { console.warn('[MAIN] Acción que dice ser mía: ignorada'); return; } // D-2: borraría o cambiaría mis notas // i18n-ok: registro
       // F-23b: una acción de grupo con la lista aún sin leer se atiende al leerla (la larga; la corta ya esperó en ble_receive)
       if (bgs && bgs.loaded === false && typeof bgs.whenLoaded === 'function' && pideGrupos(msg.content)) { var bid = msg.messageId || msg.msgId; bgs.whenLoaded(bid ? rxClave(msg.senderNexoId || msg.deviceUUID, bid) : null, function() {
         _handleIncomingMessage(msg);
@@ -270,6 +273,7 @@ function _handleIncomingMessage(msg) {
     // archivos, que no pasan por ble_messages): si el otro lo reenvía con esta app cerrada, no sale «Mensaje nuevo»
     if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId, senderUUID); } catch (e) {} }
     _renderMessage(msg);
+    latigoLlega(senderUUID, msg); // D-9
     if (window.NEXO.app && typeof window.NEXO.app.onMessage === 'function') {
       try { window.NEXO.app.onMessage(msg); } catch (omErr) {}
     }
@@ -291,7 +295,7 @@ function _handleIncomingMessage(msg) {
       // 02-12 (dueño, S24↔S23 3204: «veo el aviso y en la lista el mensaje nuevo, pero en el chat no hay nada»): lo que la sincronía
       // recupera es VIEJO y se coloca en su fecha (arriba en el chat): ni aviso ni no-leído, que no parezca un mensaje nuevo
       if (msg._syncOld) quiet = true;
-      _notifier.incoming(grpN ? { cid: grpN.id, msgId: nId, name: grpN.name, preview: who + ': ' + pvw, quiet: quiet }
+      _notifier.incoming(grpN ? { cid: grpN.id, msgId: nId, name: grpN.name, preview: who + ': ' + pvw, quiet: quiet, mencion: mencionesOn(grpN.id) && !isBlocked(senderId) && meMenciona(msg.content, localUUID) } // D-1
         : { cid: senderId, msgId: nId, name: who, preview: pvw, quiet: quiet });
     }
   } catch (err) {
@@ -425,6 +429,7 @@ async function initializeNexoApp() {
   arranquePaso('permisos');
   try {
     await initVault(); arranquePaso('contactos');
+    installLatigo(); // D-9
     loadRemoved(); // F-90: a quién eliminé (también para la parte nativa)
     initSinSello();
     NEXO_CONFIG.assert(typeof NexoApp === 'function', 'NexoApp debe ser una clase valida');
@@ -466,6 +471,8 @@ async function initializeNexoApp() {
         var ackEarly = createAckSystem(biEarly);
         biEarly.setAckSystem(ackEarly);
         console.log('[MAIN] BleAckSystem vinculado EARLY');
+        installProgramadosUi(); // D-5
+        programadosInstala(ackEarly._whenMyNx().then(function() { var g = biEarly.groups; return !g || g.loaded !== false ? null : new Promise(function(si) { g.whenLoaded('programados', si); }); }));
       } else {
         console.warn('[MAIN] BleAckSystem NO vinculado: bleInterface no disponible');
       }
@@ -504,7 +511,7 @@ async function initializeNexoApp() {
     // Al arrancar, los contadores de la app mandan sobre las notificaciones que hubiera en el teléfono
     // La PRIMERA vez (vino de la portada): los permisos en fila y, si llegó por la invitación de un amigo, «X te está esperando» (primeros.js).
     try { navidadArrancar(); } catch (e) { console.warn('[NAVIDAD] ' + (e && e.message)); }
-    primerosInstall(); guiaInstall(); // dueño 05-12: la guía interactiva salta lo que el usuario ya hizo de verdad
+    primerosInstall(); cercanosInstall(); guiaInstall(); // dueño 05-12: la guía interactiva salta lo que el usuario ya hizo de verdad
     // Fénix fase 3 (06-12): copia de la cuenta (teléfono con contraseña y Google Block Store), al día sola; la oferta, fuera de un chat
     // y pasada la bienvenida; Fénix si se pidió en la portada («Ya tengo cuenta» sin copia)
     copiaInstalar(window.bleInterface); cuentaTrasArrancar(window.bleInterface);
@@ -562,7 +569,10 @@ async function initializeNexoApp() {
     autoDiagInit(); // 2974: diagnóstico automático al desarrollador (síntomas → mensaje oculto nexo_diag)
     profileInit(); // ronda 2910: datos de mi perfil (nombre y apellido, teléfono, correo — opcionales)
     loadDisplayName().then(function() { applyDisplayName(window.bleInterface); }); // #dueño 06-11: el nombre fijo elegido pisa el del teléfono (lo ven los contactos)
+    nombreCorrigeInit(); // D-12
     profileShareInit(); // #dueño 04-11: compartir mis datos COMPLETOS con los contactos por E2E + guardar los suyos (perfil 2b/3)
+    presenciaInit(); // D-10
+    tecladoInit(); // D-3
     psiInit(); // #dueño 04-11 paso 3: «contactos en común» por PSI (psi.js) — al conectar, el ID menor inicia el cálculo
     gameStatsInit(); // #dueño 05-11: ranking cabeza a cabeza de los juegos (Fase A)
     wallpaperInit(); // ronda 2889: fondo de pantalla (lista + chats)

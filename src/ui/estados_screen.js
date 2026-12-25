@@ -66,7 +66,7 @@ function _settle(open) {
   void scr.offsetWidth;
   _setPos(open ? 1 : 0);
   scr.setAttribute('aria-hidden', open ? 'false' : 'true');
-  if (open) { _hintHide(); _edgeHide(); console.log('[ESTADOS] Pantalla de estados abierta'); }
+  if (open) { _hintHide(true); _edgeHide(); console.log('[ESTADOS] Pantalla de estados abierta'); }
   _anim = setTimeout(function() {
     _anim = null;
     scr.classList.remove('nx-est-anim'); if (app) app.classList.remove('nx-est-anim');
@@ -109,7 +109,8 @@ function _onStart(e) {
   }
   var from = _open ? (inScr ? 'scr' : null) : (_fromList(e) ? 'list' : null);
   var W = window.innerWidth || document.documentElement.clientWidth || 360;
-  if (!from || p.clientX < EDGE_PX || p.clientX > W - EDGE_PX) return;   // bordes: el «atrás» del sistema
+  // bordes: el «atrás» del sistema. D-15: volver de Estados vale desde el borde izquierdo (con el gesto de Android llega un touchcancel y no cuenta)
+  if (!from || (p.clientX < EDGE_PX && from !== 'scr') || p.clientX > W - EDGE_PX) return;
   _g = { from: from, x0: p.clientX, y0: p.clientY, x: p.clientX, t: Date.now(), v: 0, on: false, W: W };
 }
 function _onMove(e) {
@@ -151,13 +152,14 @@ function _onCancel() {
 // ---------- El aviso de una vez («Desliza a la izquierda para ver los estados») ----------
 var _hint = null, _hintT = null;
 function _hintDone() { try { return localStorage.getItem(HINT_KEY) === '1'; } catch (e) { return false; } }
+// (!_anim: mientras la pantalla de estados aún se está cerrando, el aviso saldría debajo de ella)
 function _hintFree() {
   var b = document.body, bp = document.getElementById('ble-panel');
   // 05-12 (dueño: la pista de estados tapaba la tarjeta del chat de prueba): con la lista VACÍA no sale. Los estados son de los contactos:
   // sin ninguno no hay nada que ver deslizando, y abajo están las tarjetas para empezar. Espera al primer contacto (o a la próxima vez).
   var ev = document.getElementById('main-contacts-empty-msg');
   if (ev && ev.classList.contains('visible')) return false;
-  return !!b && !_open && !_g && !b.classList.contains('chat-view-active') && !(bp && bp.classList.contains('active')) && !!document.getElementById('contacts-view') &&
+  return !!b && !_open && !_anim && !_g && !b.classList.contains('chat-view-active') && !(bp && bp.classList.contains('active')) && !!document.getElementById('contacts-view') &&
     // 29-11 (revisión de capas): también la pantalla del nombre de un teléfono nuevo y cualquier ventana modal: el aviso salía DEBAJO de
     // ellas, se daba por visto y el usuario nunca lo veía
     !document.querySelector('#nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #nexo-permisos, #estado-overlay, #nexo-profile-sheet, #nexo-settings-sheet, #fullscreen-media-overlay, [aria-modal="true"]') && document.visibilityState !== 'hidden';
@@ -189,10 +191,13 @@ function _hintMaybe(tries) {
   _hintT = setTimeout(_hintHide, HINT_MS);
   console.log('[ESTADOS] Aviso de una vez: desliza a la izquierda para ver los estados');
 }
-function _hintHide() {
+// ya = sin desvanecerse: la pantalla de estados lo tapa entero (deslizaratras.js, 24-12)
+function _hintHide(ya) {
+  if (ya === true) { var v = document.getElementById('nexo-est-hint'); if (v) v.remove(); } // también si el toque ya lo estaba desvaneciendo
   if (!_hint) return;
   var h = _hint; _hint = null; clearTimeout(_hintT);
   document.removeEventListener('touchstart', _hintHide, { capture: true });
+  if (ya === true) { h.remove(); return; }
   h.classList.add('out');
   setTimeout(function() { try { h.remove(); } catch (e) {} }, 300);
 }
@@ -246,6 +251,7 @@ export function estadosScreenInit() {
   window.addEventListener('nexo:estado', function() { _render(false); setTimeout(_edgeCheck, 400); });
   window.addEventListener('nexo:ble:closeChat', function() { setTimeout(function() { _render(false); _edgeCheck(); }, 60); });
   window.addEventListener('nexo:ble:openChat', function() { _hintHide(); _edgeHide(); if (_open || _g) _closeNow(); });
+  window.__nexoEstadosOn = function() { return _open || (!!_anim && !!_scr && _scr.classList.contains('nx-est-anim')); }; // capas.js: también mientras sale (un atrás a la vez no cierra otra cosa)
   window.__nexoEstadosBack = closeEstadosScreen;   // el «atrás» de Android (chat_nav.js)
   // 3230: abrir Estados (y, con nx, ir a los de ese contacto): openStatusViewer (estados.js) y las pruebas
   window.__nexoEstadosOpen = function(nx) { if (!_open) _settle(true); if (nx) feedGoNx(nx); return _open; };
@@ -253,4 +259,5 @@ export function estadosScreenInit() {
   setTimeout(_edgeCheck, 2500);
   document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') setTimeout(_edgeCheck, 600); });
   window.__nexoEdgeCheck = _edgeCheck;
+  window.__nexoEstHint = function() { _hintMaybe(60); return !!_hint; };   // pruebas: ¿saldría ahora el consejo?
 }

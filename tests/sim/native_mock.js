@@ -1125,7 +1125,7 @@ class NativePhone {
   _groupName(gid) { if (!gid) return null; try { const g = (JSON.parse(this.files.get('nexo_groups.json') || '{}').groups || {})[gid]; return (g && g.name) || null; } catch (e) { return null; } }
   // Kotlin 2763 notifyMessage: en un grupo, en el chat del grupo con su nombre
   _notifyMsg(info, flags) {
-    if (this._mutedInfo(info)) return; // Kotlin 3219 (MutedChats.silences): chat o grupo silenciado → sin aviso
+    if (this._mutedInfo(info)) { this._mencion(info, info.paquete, flags); return; } // Kotlin 3219 (MutedChats.silences): chat o grupo silenciado → sin aviso, salvo una mención (D-1)
     const gname = this._groupName(info.group), who = this._notifName(info.from);
     if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'Nexbeat' ? who + ': ' + (this._textoAviso(info) || 'Mensaje nuevo') : '', Object.assign({}, flags, { from: info.from }));
     else this._postNotif(this._chatDe(info), who, info.msgId, this._textoAviso(info), Object.assign({}, flags, { from: info.from }));
@@ -1147,6 +1147,9 @@ class NativePhone {
       const lee = (f) => require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8');
       NativePhone._largo = (lee('PluginTrozos.kt').match(/AvisoLector\.largo\(/g) || []).length >= 2 && /AvisoLector\.largo\(/.test((lee('PluginBackground.kt').split('fun NexoBlePlugin.notifyOnly(')[1] || '').split('\n}')[0]);
     }
+    if (NativePhone._largo && info.what === 'text' && info.group && this._mutedInfo(info) && !(this.appActive !== false && !this.closedMode)) { // D-1 (AvisoLector.largo → mencion)
+      this._mencion(info, require('./aviso_descifra').junta((this.bgInbox || []).map((x) => x.c).filter((c) => parece(c) && JSON.parse(c).m === info.msgId)), flags); return;
+    }
     if (!NativePhone._largo || info.what !== 'text' || !this.msgChat || !this.msgChat.has(String(info.msgId)) || this._mutedInfo(info)) return;
     if (this.appActive !== false && !this.closedMode) return;
     const p = require('./aviso_descifra').junta((this.bgInbox || []).map((x) => x.c).filter((c) => parece(c) && JSON.parse(c).m === info.msgId));
@@ -1154,6 +1157,14 @@ class NativePhone {
     if (!t || (info.group && who === 'Nexbeat') || this.msgChat.get(String(info.msgId)) !== chat) return;
     const n = this.notifications.get(chat), x = info.group ? who + ': ' + t : t;
     if (n && n.ids.has(String(info.msgId)) && n.text !== x) { n.text = x; this.notifLog.push(Object.assign({ t: Date.now(), chatId: chat, name: n.name, text: x, count: n.base + n.ids.size, msgId: info.msgId, update: true }, flags)); }
+  }
+  // D-1 (Kotlin AvisoLector.mencion): lo de un grupo silenciado avisa solo si, abierto, me menciona. Se lee del Kotlin que de verdad lo haga
+  _mencion(info, paquete, flags) {
+    if (NativePhone._conMencion === undefined) NativePhone._conMencion = /mencion\(ctx, from, msgId, grupo, paquete\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/AvisoLector.kt'), 'utf8'));
+    const a = this.avisos, nx = String(info.from || '').toLowerCase(), g = info.group, gname = this._groupName(g), who = this._notifName(nx);
+    if (!NativePhone._conMencion || !g || !gname || !paquete || (this.sinMn && this.sinMn.has(g)) || (this.blocked && this.blocked.has(nx)) || !a || !a.yo || !(a.k || {})[nx] || who === 'Nexbeat') return;
+    const t = require('./aviso_descifra').texto(this.files.get('nexo_ratchet.json'), nx, a.yo, info.msgId, paquete, a.k[nx], g, this.files.get('nexo_groups.json'), a.yo);
+    if (t) this._postNotif(g, gname, info.msgId, who + ': ' + (a.all || a.hid.has(g) ? 'Mensaje nuevo' : t), Object.assign({}, flags, { from: info.from }));
   }
   // Kotlin 3219 (MutedChats.silences): el chat del aviso (el grupo si se conoce su nombre, si no quien lo manda) está silenciado
   // hasta una hora futura (o siempre, 0). Las llamadas nunca. NEXO_OLD_MUTE=1: nativo de antes (sin silenciar, contraprueba)
@@ -1212,9 +1223,29 @@ class NativePhone {
     if (NativePhone._lanGuarda === undefined) {
       const kt = require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginBackground.kt'), 'utf8');
       const l = kt.split('\n').filter((x) => /sendDeliveredAckLan\(lanNx/.test(x));
-      NativePhone._lanGuarda = l.length === 2 && l.every((x) => /frozenKeep\("lan:\$/.test(x));
+      NativePhone._lanGuarda = NativePhone.enteraDormida() || l.length === 2 && l.every((x) => /frozenKeep\("lan:\$/.test(x));
     }
     return NativePhone._lanGuarda;
+  }
+  // F-173 (Kotlin enteroDormida/EnterosDormida): un mensaje entero con la app congelada, guardado y con ✓✓ en cuanto se sabe, y cada copia
+  static enteraDormida() {
+    if (NativePhone._entera === undefined) {
+      const lee = (f) => require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8');
+      NativePhone._entera = (lee('PluginBackground.kt').match(/enteroDormida\(link, json, info/g) || []).length === 4 && /if \(t\.entero\) enteros\.llega\(t\)/.test(lee('PluginTrozos.kt'));
+    }
+    return NativePhone._entera;
+  }
+  // Kotlin EnterosDormida.clave: lo que ata s2 (texto y marcas), sin la hora ni el número del sobre
+  static claveEntera(json) {
+    if (NativePhone._claveS2 === undefined) NativePhone._claveS2 = /SelloMarcas\.campos\(org\.json\.JSONObject\(t\.json\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/TrozosDormida.kt'), 'utf8'));
+    if (!NativePhone._claveS2) return json;
+    const o = JSON.parse(json);
+    return JSON.stringify([o.type, o.to, o.q, o.cl, o.cv, o.ce, o.g, o.cs, o.tp, o.payload && o.payload.text]);
+  }
+  _enteroDormida(link, json, info, repaso) {
+    if (this.appActive !== false || this.closedMode) return;
+    const d = this._laDormida(), k = String(info.from).toLowerCase() + '|' + info.msgId + '|' + NativePhone.claveEntera(json);
+    if (!repaso || !d.enteros.has(k)) d.llega({ link, json, info, entero: k });
   }
   // F-37 y F-68 (PluginTrozos.kt): solo si el Kotlin lo hace en cada camino (se lee de él, como lanGuarda)
   static trozosSinApp() {
@@ -1249,13 +1280,21 @@ class NativePhone {
   _trozoDormida(link, json, info) {
     const lan = /^lan:/.test(link), k = NativePhone.trozosSinApp();
     if (this.opts.sinTrozosDormida || !(lan ? k.wifi : k.dormida)) return; // sinTrozosDormida = teléfono con una versión anterior a F-37
-    if (!this._dormida) {
-      const tr = this._trozosBt();
-      this._dormida = new TrozosDormida((viva) => { if (this.jsFrozen) (this._evalQ = this._evalQ || []).push(viva); else setTimeout(viva, 1); },
-        (x) => { if (this.appActive === false && !this.closedMode) tr.llega(x.link, x.json, x.info, x.sello); });
-    }
+    this._laDormida();
     const sello = info.kind === 'NOTIFY_ONLY' && this._sealCheck(json, info) === true && (!lan || link.slice(4) === info.from);
     this._dormida.llega({ link, json, info: info.kind === 'NOTIFY_ONLY' ? info : null, sello });
+  }
+  _laDormida() {
+    if (this._dormida) return this._dormida;
+    const tr = this._trozosBt(), enteros = new Set();
+    this._dormida = new TrozosDormida((viva) => { if (this.jsFrozen) (this._evalQ = this._evalQ || []).push(viva); else setTimeout(viva, 1); }, (x) => {
+      if (this.appActive !== false || this.closedMode) return;
+      if (!x.entero) { tr.llega(x.link, x.json, x.info, x.sello); return; }
+      if (!enteros.has(x.entero)) { this._frozenKeep(x.link, x.json); enteros.add(x.entero); }
+      if (/^lan:/.test(x.link)) this._sendDeliveredAckLan(x.link.slice(4), x.info); else this._sendDeliveredAck(x.link, x.info);
+    });
+    this._dormida.enteros = enteros;
+    return this._dormida;
   }
   _frozenKeep(dev, json) {
     if (NativePhone.lanGuarda()) (this.bgInbox = this.bgInbox || []).push({ d: dev, c: json, t: Date.now() });
@@ -1294,10 +1333,12 @@ class NativePhone {
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A
     if (parece(json)) this._trozoDormida(fromAddress || 'lan:' + lanNx, conDatos(json, datos), info); // F-37 y F-68
     if (!info.msgId) return;
+    const link = fromAddress || 'lan:' + lanNx, entera = NativePhone.enteraDormida() && !(lanNx && process.env.NEXO_OLD_LANACK);
     // Kotlin 3034: una acción oculta (q:1) no se avisa pero SÍ se confirma (contraprueba: NEXO_OLD_QUIETACK=1, nativo ≤ 3033)
     if (info.quiet) {
       if (info.kind === 'MESSAGE' && info.callEnd) this._callEnded(info.from, info.callEnd); // Kotlin 3087
-      if (info.kind === 'MESSAGE' && !info.call && process.env.NEXO_OLD_QUIETACK !== '1') this._uptimeTimeout(() => {
+      if (info.kind === 'MESSAGE' && !info.call && process.env.NEXO_OLD_QUIETACK !== '1' && entera) { this._enteroDormida(link, json, info); this._uptimeTimeout(() => this._enteroDormida(link, json, info, true), 4000); }
+      else if (info.kind === 'MESSAGE' && !info.call && process.env.NEXO_OLD_QUIETACK !== '1') this._uptimeTimeout(() => {
         if (this.appActive !== false || this.closedMode) return;
         if (fromAddress) this._sendDeliveredAck(fromAddress, info);
         else if (lanNx && this._frozenKeep('lan:' + lanNx, json)) this._sendDeliveredAckLan(lanNx, info);
@@ -1316,6 +1357,7 @@ class NativePhone {
     if (info.kind !== 'MESSAGE' && info.kind !== 'NOTIFY_ONLY') return;
     // Kotlin 2763: una llamada suena ya (aviso de llamada del teléfono)
     if (info.call || info.what === 'call') { this._callVia(info, fromAddress, lanNx); if (!silent) this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { bg: true }); return; }
+    if (info.kind === 'MESSAGE' && entera) this._enteroDormida(link, json, info);
     this._uptimeTimeout(() => {
       // Kotlin M10c (03-12): ya avisado por un TROZO (solo aviso) no frena el mensaje ENTERO que llega luego: se confirma sin avisar otra vez
       const cl = (info.from ? String(info.from).toLowerCase() + '|' : '') + info.msgId, seen = this._esDe(info.msgId, info.from), soloAviso = seen && this._esta(this.bgOnlyIds, String(info.msgId), String(info.from || '').toLowerCase()) && !process.env.NEXO_OLD_BGONLY;
@@ -1325,7 +1367,8 @@ class NativePhone {
         // #87 / dueño 29-10 (2833): al avisar con el JS congelado (el Vivo lo congela y no pudo confirmar), mandar
         // también la confirmación de ENTREGA firmada, para que el emisor vea el ✓✓ sin esperar a que la app vuelva.
         // 3016: si llegó por Wi-Fi local (lanNx), la confirmación vuelve por esa misma conexión Wi-Fi
-        if (fromAddress) this._sendDeliveredAck(fromAddress, info);
+        if (entera) this._enteroDormida(link, json, info, true);
+        else if (fromAddress) this._sendDeliveredAck(fromAddress, info);
         else if (lanNx && !process.env.NEXO_OLD_LANACK && this._frozenKeep('lan:' + lanNx, json)) this._sendDeliveredAckLan(lanNx, info);   // contraprueba: NEXO_OLD_LANACK=1 (nativo ≤ 3015)
       }
       else if (silent) { /* 3086: chat abierto en un parpadeo: sin aviso */ }
@@ -2567,7 +2610,7 @@ class NativePhone {
           c.resolve({ ok: true, files: pack.length, bytes });
         }, ms);
       }),
-      listFiles: wrap('listFiles', (c) => c.resolve({ files: Array.from(self.files.keys()) })),
+      listFiles: wrap('listFiles', (c) => c.resolve({ files: Array.from(self.files.keys()), sizes: Array.from(self.files.values()).map((v) => String(v).length) })),
       // Seguridad fase 3 (Kotlin: AtRestStore + Keystore, BiometricPrompt, FLAG_SECURE). Aquí los archivos ya se
       // guardan "cifrados" de forma transparente. opts.noBiometric: el teléfono no tiene huella ni PIN.
       // self.bioAnswer: lo que responde el diálogo de huella (true = huella correcta; por defecto true).
@@ -2848,6 +2891,8 @@ class NativePhone {
       }),
       netBgConfig: wrap('netBgConfig', (c, a) => { self.netBg = a; self.netBgCalls = (self.netBgCalls || 0) + 1; c.resolve({ contacts: (a.contacts || []).length, running: false }); }),
       // 3219 (Kotlin setMutedChats → MutedChats): la app da los chats silenciados [{id, until}] (until ms; 0 = siempre)
+      // D-5 (Kotlin setProgramados → Programados): para quién y cuándo, sin el texto
+      setProgramados: wrap('setProgramados', (c, a) => { self.programados = (a && a.lista) || []; self.programadosFuera = (self.programadosFuera || []).concat((a && a.fuera) || []); c.resolve({ ok: true }); }),
       setMutedChats: wrap('setMutedChats', (c, a) => {
         // Bloqueo (24-11): lo que no viene (chats o blocked) se queda como estaba
         if (a && Array.isArray(a.blocked)) { self.blocked = new Set(); a.blocked.forEach((x) => { const id = String(x || '').toLowerCase(); if (/^nx[0-9a-z]{8}$/.test(id)) self.blocked.add(id); }); self.blockedCalls = (self.blockedCalls || 0) + 1; }
@@ -2860,6 +2905,7 @@ class NativePhone {
           self.muted = new Map(); self.mutedCalls = (self.mutedCalls || 0) + 1;
           a.chats.forEach((x) => { const id = String((x && x.id) || '').toLowerCase(), u = Number(x && x.until); if (/^(nx|gr)[0-9a-z]{8}$/.test(id) && isFinite(u) && u >= 0) self.muted.set(id, u); });
         }
+        if (a && Array.isArray(a.sinMn)) self.sinMn = new Set(a.sinMn.map((x) => String(x).toLowerCase())); // D-1
         if (a && a.avisos) self.avisos = { all: a.avisos.all !== false, hid: new Set((a.avisos.hid || []).map((x) => String(x).toLowerCase())), yo: String(a.avisos.yo || '').toLowerCase(), k: a.avisos.k || {} }; // F-72 y D-8
         c.resolve({ chats: self.muted ? self.muted.size : 0, blocked: self.blocked ? self.blocked.size : 0 });
       }),
@@ -2870,6 +2916,7 @@ class NativePhone {
         const j = self.evidKey.publicKey.export({ format: 'jwk' });
         c.resolve({ sig: nodeCrypto.sign('sha256', Buffer.from('nexo-evid|' + a.h), { key: self.evidKey.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64'), pub: Buffer.concat([Buffer.from([4]), Buffer.from(j.x, 'base64url'), Buffer.from(j.y, 'base64url')]).toString('base64') });
       }),
+      shareImage: wrap('shareImage', (c, a) => { (self.shared = self.shared || []).push(a); c.resolve({ shared: true }); }),
       saveToGallery: wrap('saveToGallery', (c, a) => { (self.gallery = self.gallery || []).push(a); c.resolve({ saved: true }); }),
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
       // diag. 3232 (Kotlin setAddKeysImpl): claves de los agregados de cerca en curso; solo firman/comprueban la prueba de vida del enlace

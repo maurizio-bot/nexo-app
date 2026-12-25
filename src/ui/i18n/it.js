@@ -30,8 +30,8 @@ export default {
   view_once: "Vedi una volta",
   add_contacts: "Aggiungi contatti",
   ph_search_contact: "Cerca per nome o Nexbeat ID",
-  ph_search_name: "Cerca per nome",
-  contacts_search: "Cerca contatti",
+  ph_search_name: "Cerca chat e messaggi",
+  contacts_search: "Cerca chat e messaggi",
   contacts_no_match: "Nessun contatto corrisponde",
   add_by_id: "Aggiungi tramite Nexbeat ID (è lontano)",
   add: "Aggiungi",
@@ -96,7 +96,7 @@ export default {
   chat_error: "Errore",
   chat_edited: "Modificato",
   chat_edit_late_a: "Non si può più modificare: sono passati più di ",
-  chat_edit_late_b: " minuti",
+  chat_edit_late_b: " ore",
   chat_star: "⭐  Aggiungi a importanti", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Togli da importanti",
   chat_pin: "📌  Fissa",
@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Scegli un gioco",
-  game_c4_name: "Forza 4",
-  chat_c4_title: "Forza 4",
-  chat_c4_you_paren: "Tu (",
-  chat_c4_invited: " ti ha invitato a Forza 4",
-  chat_c4_with: "🔴 Forza 4 con ",
-  chat_c4_your_turn_toast: ": tocca a te in Forza 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "Punti ",
   game_tetris_lines: "Linee ",

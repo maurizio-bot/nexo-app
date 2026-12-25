@@ -203,7 +203,7 @@ export const BLE_CONN_SCAN = {
   disconnect(deviceId) {
     var self = this;
     if (self.isDummyMode || !deviceId) return Promise.resolve();
-    baseCut(self, deviceId, 'app');
+    baseCut(self, deviceId);
     self._dropLinkMac(deviceId, 'la app'); // paso 3: se suelta; el nativo corta los dos papeles
     if (self._activeChatDeviceId) { self._activeChatDeviceId = null; self._activeChatDeviceIdNative = null; self.updateBadge(); }
     return Promise.resolve();

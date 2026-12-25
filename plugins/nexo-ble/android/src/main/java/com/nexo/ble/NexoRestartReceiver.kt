@@ -133,8 +133,10 @@ class NexoRestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         // 3280: el despertador de la bandeja de salida por Bluetooth (OutboxWake): un repaso ya, con el teléfono despierto unos segundos
         if (intent?.action == OutboxWake.ACTION) { try { OutboxWake.fired(context.applicationContext ?: context) } catch (e: Throwable) { }; return }
-        val reason = RestartPolicy.reasonOf(intent?.action) ?: return
         val ctx = context.applicationContext ?: context
+        if (intent?.action == ProgramadosHome.ACTION) { val r = goAsync(); ProgramadosHome.toca(ctx) { try { r.finish() } catch (e: Throwable) { } }; return } // D-5
+        val reason = RestartPolicy.reasonOf(intent?.action) ?: return
+        if (reason != RestartPolicy.Reason.WATCHDOG) ProgramadosHome.rearma(ctx) // D-5: al encender o actualizar, las alarmas se pierden
         CrashLog.install(ctx) // como el toque FCM: el proceso puede nacer aquí, sin pantalla ni servicio
         val alive = BleService.live != null || NexoBlePlugin.live != null || NexoBlePlugin.orphan != null
         when (RestartPolicy.receivePlan(configured(ctx), userOff(ctx), alive, reason)) {

@@ -91,6 +91,9 @@ const MIN = 60000, PLAZO_MS = 10000;
   if (!paired) { r.error = 'no empareja'; return fin(false); }
   await openChatWith(A, ['B', 'A']); sendText(A, 'hola B'); await sleep(2000);
   await openChatWith(B, ['A', 'B']); sendText(B, 'hola A'); await sleep(2000);
+  // (24-12) el corte del Bluetooth, con los dos saludos ya ✓✓: con carga, 2 s no bastaban y se cortaba antes del intercambio de llaves (2 de 12)
+  const saludos = async () => [[A, idB, 'hola B'], [B, idA, 'hola A']].reduce(async (si, [p, cid, t]) => (await si) && (await p.win.vaultLoadMessages(cid)).some((m) => m._own && m.content === t && /^(delivered|read)$/.test(m.status)), Promise.resolve(true));
+  r.saludos_s = await waitFor(saludos, 60000);
   radio.block(A.native, B.native);
   A.win.bleInterface.net.tick(); B.win.bleInterface.net.tick();
   const enLinea = () => A.win.bleInterface.linkOf(idB) === 'internet' && B.win.bleInterface.linkOf(idA) === 'internet';
@@ -121,6 +124,10 @@ const MIN = 60000, PLAZO_MS = 10000;
   const adjB = async (tipo) => (await carga(B, idA)).filter((m) => !m._own && m.attachmentType === tipo);
   const grB = async (t) => (await carga(B, gid)).filter((m) => !m._own && m.content === t);
   const grA = (id) => { const e = ga.st[id]; return e ? e.m[idB] : null; };
+  // T-REOF (24-12): un ✓✓ de B que aún no salía cuando se le corta la red (con carga, 8 de 12) llega al volver, con los relés todavía tragando: dispara el
+  // reenvío antes de N1, se pierde también, y la espera de ese reenvío (1 min) pasa del plazo. Antes de cortar, nada en camino entre los dos
+  const quieto = async (menos) => (await carga(A, idB)).every((m) => !m._own || ok2(m.status) || m.attachmentType === menos) && (await carga(B, idA)).every((m) => !m._own || ok2(m.status));
+  r.quieto_s = await waitFor(() => quieto(), 30000);
   offline(B); await sleep(3000);
   relays.forEach((x) => x.tragaTag(PTAG(A)));
   const real = A.win.Date.now, viejo = (min, f) => { A.win.Date.now = function () { return real.call(A.win.Date) - min * MIN; }; try { return f(); } finally { A.win.Date.now = real; } };
@@ -134,6 +141,9 @@ const MIN = 60000, PLAZO_MS = 10000;
   r.estados = [(await adjA('image')).status, (await adjA('audio')).status, grA(g1), grA(gx)];
   if (r.todo_en_una_palomita_s === null) return fin(false);
   await sleep(9000);
+  // (24-12) el salto, con B sabiendo ya que no tiene relés: si aún los da por buenos (con carga, 1 de 12), el rato sin red cuenta como silencio de A, lo da
+  // por ido, y lo que A dice para volver a verse se lo tragan los relés: B_vuelve no llega nunca
+  r.B_sin_reles_s = await waitFor(() => !B.win.bleInterface.net.online(), 60000);
   adelanta(A, 11 * MIN); adelanta(B, 11 * MIN); // más que los 150 s de «en línea» y que los 10 min en que un puntero en su buzón aún puede bajarse
   await waitFor(() => !enLinea(), 30000);
   online(B);
@@ -183,6 +193,7 @@ const MIN = 60000, PLAZO_MS = 10000;
   // vez y B baja la nueva (no se queda con el aviso viejo hasta que caduque); con más ✓✓ no se vuelve a subir
   if (r.O5) {
     const foto2 = '/9j/' + 'REVG'.repeat(1500), kind = 1064, subidas = () => logs.filter((l) => l.indexOf('[A]') >= 0 && /\(image, \d+ KB\) → buzón de archivos: cifro/.test(l)).length;
+    r.O6_quieto_s = await waitFor(() => quieto('image'), 30000); // menos la foto de O5: su ✓ lo puso la prueba a mano y así se queda (29 de 29 vueltas)
     offline(B); await sleep(3000); adelanta(A, 3 * MIN); adelanta(B, 3 * MIN); await waitFor(() => !enLinea(), 30000);
     const s0 = subidas(); A.win.NEXO_sendAttachment('image', foto2, { format: 'jpeg', mime: 'image/jpeg' }, { contactId: idB });
     const nueva = async () => (await carga(A, idB)).filter((m) => m._own && m.attachmentType === 'image').pop() || {};
