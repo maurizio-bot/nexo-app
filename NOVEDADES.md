@@ -14,6 +14,55 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Cerca de ti: la lista de chats dice cuánta gente con Nexbeat tienes cerca. Al tocarlo se abre la misma pantalla del «+».
+- El botón «+» ya no lleva número.
+</es-419>
+<it-IT>
+- Vicino a te: l’elenco delle chat dice quante persone con Nexbeat hai vicino. Toccalo per aprire la stessa schermata del «+».
+- Il pulsante «+» non ha più il numero.
+</it-IT>
+<en-US>
+- Near you: the chat list shows how many people with Nexbeat are nearby. Tap it to open the same screen as the “+” button.
+- The “+” button no longer shows a number.
+</en-US>
+<pt-BR>
+- Perto de você: a lista de conversas mostra quantas pessoas com Nexbeat estão por perto. Toque para abrir a mesma tela do «+».
+- O botão «+» não mostra mais número.
+</pt-BR>
+<fr-FR>
+- Près de vous : la liste des discussions indique combien de personnes avec Nexbeat sont proches. Touchez pour ouvrir le même écran que « + ».
+- Le bouton « + » n’affiche plus de nombre.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK por numerar (junta-tope, rev/a6ef06e: D-13 y F-171; 25-12-2026)
+
+<es-419>
+- Espacio de cada chat: en su información pones un tope, si quieres. Al pasarlo se quitan de tu teléfono los archivos más viejos que ya viste. Nunca los textos, lo que no has visto, lo destacado, lo fijado ni lo de las últimas 24 horas.
+- Los textos largos viejos para alguien que no está ya no se reintentan cada vez que abres la app: gasta menos batería.
+</es-419>
+<it-IT>
+- Spazio di ogni chat: nelle sue informazioni puoi mettere un limite. Oltre il limite, dal tuo telefono si tolgono i file più vecchi già visti. Mai i testi, ciò che non hai visto, i messaggi importanti o fissati, né le ultime 24 ore.
+- I vecchi testi lunghi per chi non c’è non vengono più ritentati a ogni apertura: meno batteria.
+</it-IT>
+<en-US>
+- Storage for each chat: you can set a limit in the chat’s info. Over the limit, the oldest files you’ve already seen are removed from your phone. Never texts, anything you haven’t seen, starred or pinned messages, or the last 24 hours.
+- Old long texts to someone who’s away are no longer retried every time you open the app: less battery use.
+</en-US>
+<pt-BR>
+- Espaço de cada conversa: nas informações dela você pode pôr um limite. Ao passar dele, saem do seu celular os arquivos mais antigos que você já viu. Nunca os textos, o que você não viu, os favoritos, os fixados nem as últimas 24 horas.
+- Textos longos antigos para quem está ausente não são mais reenviados a cada abertura: menos bateria.
+</pt-BR>
+<fr-FR>
+- Espace de chaque discussion : dans ses infos, vous pouvez fixer une limite. Au-delà, les fichiers les plus anciens déjà vus sont retirés de votre téléphone. Jamais les textes, ce que vous n’avez pas vu, les favoris, les messages épinglés ni les dernières 24 heures.
+- Les anciens longs textes pour un absent ne sont plus relancés à chaque ouverture : moins de batterie.
+</fr-FR>
+
+### APK por numerar (f170-reles: F-170, F-172; 25-12-2026)
+
+<es-419>
 - Internet: algunos servidores frenaban a la app hasta 10 minutos y lo de un contacto recién agregado podía tardar. Ya no pasa, y se gastan menos datos al reconectar.
 - Grupos: ya no llegan avisos de un grupo cuando no hay ningún mensaje nuevo.
 </es-419>
@@ -33,11 +82,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Internet : certains serveurs freinaient l’appli jusqu’à 10 minutes et les messages d’un contact tout juste ajouté pouvaient tarder. C’est corrigé, et la reconnexion consomme moins de données.
 - Groupes : plus de notifications d’un groupe quand il n’y a aucun nouveau message.
 </fr-FR>
-<!-- /APK -->
 
-## Historial
-
-### APK por numerar (latigo-sin-tope: látigo, F-169, T-RELEMUDO y demás; 25-12-2026)
+### APK 3836 (latigo-sin-tope, rev/bdc62c1: látigo, F-169, T-RELEMUDO y demás; 25-12-2026)
 
 <es-419>
 - Pausa en todos los juegos: en tenis, laberinto y Tetris versus se para para los dos.

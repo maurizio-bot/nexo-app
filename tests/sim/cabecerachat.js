@@ -79,7 +79,7 @@ const NX = 'nxcabcht01';
     opciones: Array.from(document.querySelectorAll('#nexo-chat-info .nx-info-opt')).map((b) => Array.from(b.classList).filter((c) => /^chat-/.test(c))[0]),
     foco: document.activeElement && document.activeElement.id === 'chat-contact-name' }));
   await shot('3_informacion_contacto');
-  const want = ['chat-search', 'chat-starred', 'chat-capl', 'chat-disappear', 'chat-mute', 'chat-latigo', 'chat-block'];
+  const want = ['chat-search', 'chat-starred', 'chat-capl', 'chat-disappear', 'chat-tope', 'chat-mute', 'chat-latigo', 'chat-block'];
   check('N1_nombre_abre_informacion', r.N1.info && !r.N1.visor && /^(Información|Info|Informações|Infos)$/.test(r.N1.titulo) && r.N1.nombre === 'Carla Méndez' && r.N1.id === 'Nexbeat ID: ' + NX.toUpperCase() &&
     JSON.stringify(r.N1.opciones) === JSON.stringify(want) && !r.N1.foco, JSON.stringify(r.N1));
   await tap('#nexo-chat-info .nx-info-opt.chat-mute');
@@ -137,7 +137,7 @@ const NX = 'nxcabcht01';
   r.G1_info.atras = !(await has('#nexo-gset')) && (await ev(() => document.body.classList.contains('chat-view-active')));
   check('G1_sin_rueda', r.G1_rueda === false);
   check('G1_foto_visor_con_cambiar', r.G1_visor.visor && r.G1_visor.cambiar && !r.G1_visor.gset, JSON.stringify(r.G1_visor));
-  check('G1_nombre_abre_informacion', r.G1_info.gset && /^(Información|Info|Informações|Infos)$/.test(r.G1_info.titulo) && JSON.stringify(r.G1_info.opciones) === JSON.stringify(['chat-search', 'chat-starred', 'chat-capl', 'chat-disappear', 'chat-mute']) &&
+  check('G1_nombre_abre_informacion', r.G1_info.gset && /^(Información|Info|Informações|Infos)$/.test(r.G1_info.titulo) && JSON.stringify(r.G1_info.opciones) === JSON.stringify(['chat-search', 'chat-starred', 'chat-capl', 'chat-disappear', 'chat-tope', 'chat-mute']) &&
     r.G1_info.miembros === 3 && r.G1_info.fondo && r.G1_info.salir && r.G1_info.nombre && r.G1_info.atras, JSON.stringify(r.G1_info));
   r.gid = gid;
   r.errores = logs.filter((l) => /PAGEERROR|TypeError|is not a function/.test(l)).slice(0, 5);

@@ -145,6 +145,7 @@ export const BLE_UI_METHODS = {
     hint.className = 'ble-empty';
     hint.textContent = this.isScanning ? t('add_near_list_on', 'Los teléfonos que encuentre aparecerán aquí.')
       : t('add_near_list_off', 'Toca «Buscar» para encontrar teléfonos con Nexbeat cerca. Tus contactos están en Chats.');
+    hint.style.display = this._conFilas ? 'none' : ''; // solo con la lista vacía (renderNewDeviceBar dice si hay filas)
     list.appendChild(hint);
   },
   toggleVisibility() {
@@ -848,6 +849,9 @@ export const BLE_UI_METHODS = {
       if (uuid && inBook.has(_normId(uuid))) agEtapa(uuid, 'en_libreta'); // chico 9: visto pero ya es contacto (sin fila)
       if (uuid && !inBook.has(_normId(uuid)) && self._panelMatch(_niceName(device.name, uuid), uuid)) newDevices.push({ deviceId: deviceId, device: device, k: k++ });
     });
+    this._conFilas = newDevices.length > 0;
+    var pista = this.elements.contactsList && this.elements.contactsList.querySelector('.ble-empty');
+    if (pista) pista.style.display = this._conFilas ? 'none' : '';
     // 3184: como mucho NEW_BAR_MAX_ROWS filas: las vistas hace poco y con mejor señal, mostradas en su orden de aparición (la lista no
     // se reordena sola, #dueño 08-11); a los demás se los encuentra con el buscador (aviso «Y N más…» al final)
     var more = 0;
@@ -927,9 +931,8 @@ export const BLE_UI_METHODS = {
     if (!fabBtn) return;
     if (this._activeChatDeviceId) { fabBtn.style.display = 'none'; return; }
     fabBtn.style.display = 'flex';
-    // Ronda 2771: teléfonos nuevos cerca: el icono se queda y el número va en una burbuja (antes, un número suelto)
-    fabBtn.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' +
-      (this.newDevicesCount > 0 ? '<span class="ble-fab-badge" style="position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;background:#ff6b35;border:2px solid #0a0a15;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;">' + Math.min(this.newDevicesCount, 99) + '</span>' : '');
+    // D-17 (dueño 25-12): sin número (lo ponía la ronda 2771): cuánta gente hay cerca lo dice solo el encabezado (cercanos.js)
+    fabBtn.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   },
 
   updateStatusBar(text) {

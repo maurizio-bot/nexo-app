@@ -210,7 +210,7 @@ export const BLE_BLOB_METHODS = {
     console.log('[CITA] ' + nx + ' tiene un archivo de ' + Math.round(att.cita.bytes / 1048576) + ' MB para mí (' + fileId + '): marcador en el chat, le aviso que ya estoy y lo toco si hace falta');
     _vaultLoadMessages(nx).then(function(list) {
       var cur = (list || []).find(function(x) { return (x.messageId || x.msgId) === fileId; });
-      if (cur && (cur.attachmentPayload || cur.attachmentRef)) { inMap.delete(fileId); saveCitaIn(inMap); return; } // ya lo tengo
+      if (cur && (cur.attachmentPayload || cur.attachmentRef || cur.attQuitado)) { inMap.delete(fileId); saveCitaIn(inMap); return; } // ya lo tengo (o lo tuve: D-13)
       if (!cur) _vaultAppendMessage(nx, vaultMsg, false);
       self.noteContactMessage(nx, '📦 ' + (meta.name || 'archivo'), ts, fileId); // 3183: con su id
       _safeDispatchEvent('nexo:ble:messageReceived', { deviceId: deviceId, deviceUUID: nx, content: vaultMsg.content, messageId: fileId, senderName: '', senderNexoId: nx, seq: 0, timestamp: ts, attachmentType: 'file', attachmentPayload: null, attachmentMeta: meta });
