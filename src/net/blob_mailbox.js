@@ -268,7 +268,8 @@ export async function stageBlob(net, dataB64, opts) {
     // 3042: con 2 relés que lo guardaron se sigue (1,5 s de margen para los demás): un relé muerto ya no frena cada tanda 10 s
     if (!ok.length) ok = await net.publishEach(ev, tms, { enough: PUBLISH_ENOUGH, graceMs: PUBLISH_GRACE_MS });
     if (!ok.length) ok = await net.publishEach(ev, tms, { enough: PUBLISH_ENOUGH, graceMs: PUBLISH_GRACE_MS }); // un reintento (el mismo evento: mismo id)
-    if (!ok.length) throw Object.assign(new Error('Ningún relé guardó el trozo ' + i), { code: 'NET_DOWN' });
+    // F-182: y si es que a ningún puente le cabe, no se insiste: espera (⏳) como sin megas
+    if (!ok.length) throw Object.assign(new Error('Ningún relé guardó el trozo ' + i), { code: 'NET_DOWN', sinMegas: !!mb && net.gw.fileMaxB64() === 0 });
     if (mb) mb.paga(mbId, JSON.stringify(['EVENT', ev]).length);
     ok.forEach(function(u) { if (relays.indexOf(u) < 0) relays.push(u); });
     chunks[i] = { i: i, n: pieces[i].length, id: ev.id, r: ok.map(function(u) { return relays.indexOf(u); }) };

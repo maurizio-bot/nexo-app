@@ -10,6 +10,7 @@ import { GW_CUENTA } from './gw_cuenta.js';
 var GW_VECINO_MS = 600000; // cada cuánto le digo a un contacto cómo va mi compañía (GwServe.VECINO_MS)
 var OFICIAL_MS = 6 * 3600000; // el nativo guarda el comprobante 30 días; aquí, este rato desde la última vez que lo dijo
 var GENTE_MAX = 300, SUBIDOS_MAX = 60;
+var TROZO_MAX = 70000; // lo más que ocupa un trozo al subir (SRV_UP_MAX de gw_link.js)
 var BOLSA_ENLACE = 2 * 1048576; // F-178: de la bolsa común de quien no da el comprobante, lo de un solo enlace al día (reparto: quien la quiera entera reconecta)
 
 function _pide(op, extra) {
@@ -86,6 +87,11 @@ GwPresta.prototype = {
     if (this._oficial(gw, from, dev)) return true;
     return this._cta.bolsa + n <= GW_CUENTA.BOLSA_DIA && (this._de('l|' + gw._linkKey(dev)).a || 0) + n <= BOLSA_ENLACE;
   },
+  // F-182: ¿le cabe un trozo más, con TODOS los topes? Es lo que se le dice (f:1 / f:0): sin los de por hora y día insistía sin parar
+  quepa: function(gw, from, dev) { return this.pasa(gw, from, dev, TROZO_MAX) && gw._blobSpend(from, TROZO_MAX, dev, true); },
+  dice: function(gw, s) { s.cabe = this.quepa(gw, s.from, s.dev); return s.cabe ? 1 : 0; },
+  // Con la sesión abierta, si cambió se le dice con otra oferta
+  avisa: function(gw, s) { if (!s.open) return; var antes = s.cabe; if (this.dice(gw, s) !== (antes ? 1 : 0)) gw._srvAsk(s.from, s.dev); },
   _oyeCta: function(o) { if (o && o.cuenta) this._cta = { datos: o.cuenta.datos || 0, bolsa: o.cuenta.bolsa || 0 }; },
   gasta: function(gw, from, dev, n) {
     var self = this, oye = function(o) { self._oyeCta(o); };

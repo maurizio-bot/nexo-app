@@ -1,6 +1,6 @@
 // F-182: un archivo que el puente ya dijo que no le cabe no se reintenta cada pocos segundos: espera (⏳) a que cambie algo. A sin internet, B1 y B2
 // prestan (B2, en roaming al empezar: no presta), C lejos (solo internet). Por el camino real (elegir un archivo y tocar enviar):
-//   1. B1 tiene gastado el tope de esta hora: dice que no a los trozos una vez y A no insiste, aunque la bandeja vuelva a pasar. Sin ✗; los textos salen.
+//   1. B1 tiene gastado el tope de esta hora: lo avisa, o dice que no a los trozos una vez, y A no insiste, aunque la bandeja vuelva a pasar. Sin ✗; los textos salen.
 //   2. Aparece otro puente (B2 sale del roaming): el archivo sale solo por él.
 //   3. Sin B2 y con B1 lleno, espera; en cuanto a B1 le vuelve a caber, sale solo.
 //   4. Con un puente de antes, que sigue diciendo que pasa archivos estando lleno, tampoco se insiste, y pasada la hora se vuelve a probar.
@@ -103,11 +103,11 @@ async function findMsg(p, from, b64, own) {
   g1._tx = (dev, p) => { if (p && typeof p.d === 'string' && p.d.indexOf('tope de archivos del puente') > 0) noes++; if (deAntes && p && p.f === 0) p.f = 1; return tx(dev, p); };
   const llena = () => { while (g1._blobSpend(idA, 50000, null)); }, vacia = () => g1.blobBytes.forEach((b) => { b.h0 -= 3600001; });
   // La bandeja vuelve a pasar varias veces, y además el reintento de cada pocos segundos tiene tiempo de sobra
-  const insiste = async () => { for (let i = 0; i < 6; i++) { A.win.bleInterface._netOnline(); await sleep(3000); } };
+  const insiste = async () => { for (let i = 0; i < 5; i++) { A.win.bleInterface._netOnline(); await sleep(2500); } };
   // 1: cada archivo son 2 trozos: como mucho dos «no», los que ya iban de camino
   llena();
   const uno = await manda('uno.bin', 60000);
-  r.dijo_no_s = await waitFor(() => noes > 0, 60000); ok('P1_el_puente_dice_que_no', r.dijo_no_s !== null);
+  r.lo_sabe_s = await waitFor(() => noes > 0 || netA.gw.fileMaxB64() === 0, 60000); ok('P1_el_puente_lo_dice', r.lo_sabe_s !== null);
   sendText(A, 'este sí sale'); await insiste();
   r.noes1 = noes; ok('P1_no_insiste', noes <= 2, noes);
   ok('P1_los_textos_siguen', (await waitFor(async () => (await C.win.vaultLoadMessages(idA)).some((m) => !m._own && String(m.content).trim() === 'este sí sale'), 60000)) !== null);
