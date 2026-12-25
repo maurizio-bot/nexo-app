@@ -404,7 +404,7 @@ export class GwLink {
       }
       return;
     }
-    this.rec.repasa(now); // F-150
+    this.rec.repasa(now); this.mb.repasa(); // F-150, F-182
     this._realOnSince = 0;
     if (!this._realOffSince) this._realOffSince = now;
     // Sin contactos por internet no hay nada que recoger ni mandar
@@ -603,7 +603,7 @@ export class GwLink {
     // parte 4: ¿puede recibir/mandar lo pesado por Wi-Fi Direct? ¿está en Wi-Fi (no gasta sus datos)?
     this.offers.set(from, { dev: dev, urls: urls, at: Date.now(), wd: p.wd === 1, wifi: p.w === 1, files: p.f !== 0, f1: p.f === 1 }); // 3323: sin f (versión anterior) como antes
     this.pre.oyeHora(p.h); // F-150
-    var br0 = this.bridges.get(from); if (br0) br0.files = br0.paso ? p.f === 1 : p.f !== 0; // 3323: una oferta nueva de un puente en uso (p. ej. ya me pasa archivos)
+    var br0 = this.bridges.get(from); if (br0) this.mb.dice(br0, br0.paso ? p.f === 1 : p.f !== 0); // 3323: una oferta nueva de un puente en uso (p. ej. ya me pasa archivos)
     if (!this.bridges.has(from) && this.bridges.size < GW_MAX && !this._realOpen()) this.tick();
   }
 
@@ -682,7 +682,7 @@ export class GwLink {
       return;
     }
     vs._opened = true; vs._openAt = Date.now(); clearTimeout(vs._openTimer);
-    if (p.f === 0 || p.f === 1) vs.br.files = p.f === 1; // 3323: lo que dice el puente al abrir manda sobre la oferta
+    if (p.f === 0 || p.f === 1) this.mb.dice(vs.br, p.f === 1, true); // 3323: lo que dice el puente al abrir manda sobre la oferta
     if (!vs.br.paso) noteHelp(vs.br.nx, 'me prestó su internet'); // 3323
     console.log('[GW] Conectado a internet por el puente ' + vs.br.nx + ' (relé ' + _host(vs.url) + ')');
     var fn = vs.onopen; if (typeof fn === 'function') { try { fn(); } catch (e) {} }
@@ -722,7 +722,7 @@ export class GwLink {
   fileMaxB64() {
     var self = this, big = false;
     var any = false;
-    this.bridges.forEach(function(b) { if (b.files === false) return; any = true; if (b.wifi && self.wdUp(b)) big = true; });
+    this.bridges.forEach(function(b) { if (!self._pasaArch(b)) return; any = true; if (b.wifi && self.wdUp(b)) big = true; });
     if (!any && this.bridges.size) return 0; // ningún puente me pasa archivos: quedan ⏳ hasta otro camino
     return big ? GW_WD_FILE_MAX_B64 : GW_FILE_MAX_B64;
   }
@@ -758,7 +758,7 @@ export class GwLink {
     var urls = ok ? this._realUrls() : [];
     // 29-11 (contrato G.3): lo que le ofrecí, para aceptárselo aunque ese relé ya no esté abierto cuando pida la sesión
     if (ok) { var m = this._offeredTo || (this._offeredTo = new Map()); m.delete(from); m.set(from, { urls: urls, at: Date.now() }); if (m.size > 50) m.delete(m.keys().next().value); }
-    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && this.pre.pasa(this, from, dev, SRV_UP_MAX) ? 1 : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined }); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
+    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && this.pre.quepa(this, from, dev) ? 1 : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined }); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
     if (ok || (why === 'sin internet' && !corte)) this.pre.diceRed(this, from, dev, ok);
   }
   // 29-11 (contrato G.3; diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido»): la oferta es una foto
@@ -807,7 +807,7 @@ export class GwLink {
     s.wd = p.wd === 1 && !s.paso;
     this.sess.set(key, s);
     this.stats.sessions++;
-    ws.onopen = function() { s.open = true; s.rxAt = Date.now(); console.log('[GW] Presto internet a ' + from + ' (relé ' + _host(url) + ')'); self._tx(dev, { op: 'k', s: sid, ok: 1, f: self.pre.pasa(self, from, dev, SRV_UP_MAX) ? 1 : 0 }); self.pre.pideComprobante(self, from, dev); }; // f al abrir (la oferta pudo ser de antes)
+    ws.onopen = function() { s.open = true; s.rxAt = Date.now(); console.log('[GW] Presto internet a ' + from + ' (relé ' + _host(url) + ')'); self._tx(dev, { op: 'k', s: sid, ok: 1, f: self.pre.dice(self, s) }); self.pre.pideComprobante(self, from, dev); }; // f al abrir (la oferta pudo ser de antes)
     ws.onmessage = function(ev) {
       var d = ev && ev.data;
       if (typeof d !== 'string' || d.length > SRV_DOWN_MAX) return;
@@ -853,6 +853,7 @@ export class GwLink {
       var bid = ''; try { bid = JSON.parse(p.d)[1].id; } catch (e) {}
       this.stats.rejected++;
       this._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', bid, false, 'rate-limited: tope de archivos del puente']) });
+      this.pre.avisa(this, s); // F-182: y que ya no me caben, para que no insista
       return;
     }
     if (pesado) { this.pre.gasta(this, from, dev, p.d.length); this.pre.subido(s, _evId(p.d), p.d.length); }
@@ -884,13 +885,13 @@ export class GwLink {
 
   // Parte 3: ¿le queda tope de bytes de archivos a este teléfono? (lo gasta si sí)
   // T-G1: el mismo tope por `from` y por ENLACE (dev), y uno diario total de todo lo que presta este teléfono
-  _blobSpend(from, n, dev) {
+  _blobSpend(from, n, dev, mira) { // mira = sin gastarlo
     var now = Date.now(), day = _today(), self = this, keys = [from];
     if (dev) keys.push('link|' + this._linkKey(dev));
     var wifi = !!(this.net && this.net.wifi && !this.net._datos); // parte 4 (F-86: con el Wi-Fi sin internet sí los gasta): en Wi-Fi no gasta datos del que presta: tope más alto
     var bs = keys.map(function(k) {
       var b = self.blobBytes.get(k);
-      if (!b) { b = { h0: now, h: 0, day: day, d: 0 }; self.blobBytes.set(k, b); }
+      if (!b) { b = { h0: now, h: 0, day: day, d: 0 }; if (!mira) self.blobBytes.set(k, b); }
       if (now - b.h0 >= 3600000) { b.h0 = now; b.h = 0; }
       if (b.day !== day) { b.day = day; b.d = 0; }
       return b;
@@ -898,6 +899,7 @@ export class GwLink {
     var over = bs.filter(function(b) { return b.h + n > (wifi ? SRV_WIFI_PER_HOUR : SRV_BLOB_PER_HOUR) || b.d + n > (wifi ? SRV_WIFI_PER_DAY : SRV_BLOB_PER_DAY); })[0];
     var td = this.totals.get('blob');
     if (!over && td && td.day === day && td.n + n > (wifi ? SRV_TOTAL_WIFI_PER_DAY : SRV_TOTAL_BLOB_PER_DAY)) over = { h: 0, d: td.n, total: true };
+    if (mira) return !over;
     if (over) {
       var b0 = bs[0];
       if (!b0.said || now - b0.said > 600000) { b0.said = now; console.log('[GW] ' + from + ' llegó al tope de datos por el puente' + (over.total ? ' (tope diario total)' : '') + ' (' + Math.round(over.h / 1024) + ' KB esta hora, ' + Math.round(over.d / 1024) + ' KB hoy)'); }
@@ -953,6 +955,7 @@ export class GwLink {
       if (share !== 'ok' && !blip) self._srvClose(k, share, false);
       else if (now - s.rxAt > SRV_IDLE_MS) self._srvClose(k, 'sin actividad', false);
       else if (!nb.has(s.from) && now - s.rxAt > 60000) self._srvClose(k, 'ya no está cerca', true);
+      else if (share === 'ok') self.pre.avisa(self, s); // F-182
     });
   }
 
