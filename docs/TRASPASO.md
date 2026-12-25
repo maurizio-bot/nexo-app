@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · APK 3871 publicada y verde (25-12 20:25 UTC, rev/b2ea84a: F-162, F-187 y F-101) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (sucesora de S-25dic-bl, la abre coordinación; B es F87-25dic, session_011rdCWVSffv14CXS3i6pbQw)
+## S = A en TANDAS (S-25dic-bm, la abre coordinación 25-12 20:40 UTC; S-25dic-bl relevada; B es F88-25dic, session_011rdCWUzFBxcxbFxDEh7icc)
 - FUERA «Medir la firma»: claude/quita-medir-firma @ 8b2ae5295. --cambio verde sin rojas, cortado por su tope (671 pruebas las corre el CI). Coordinación la juntó con F-186 en claude/junta-f186-firma: la sube y la publica ella
 - 1º SEG-M2 SIN FIRMA: claude/segm2-sin-firma @ 54bf3fb11 (lleva ya NEXOCHAT y la de arriba). Capturas APROBADAS por el dueño (25-12 20:22 UTC, las cuatro de arriba). VERDE: firmaguardian (con --apagada roja si se enciende la firma), preguntapantalla, preguntaolvido. FALTA CORRER: preguntapersona.js --agotados y --vieja (nueva, nunca corrida; a mano también con NEXO_VIEJA=<build de la 3868>), pregunta, preguntafrio, preguntapuerta. Luego lectura en frío, web/privacidad.html y --cambio
 - 1º b, decidido hoy: «intentos agotados» debe decir que se reabre a los 7 días, con prueba, en los 18 idiomas (fxp_bloq y fxp_pu_bloq)
