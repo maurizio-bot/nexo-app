@@ -68,7 +68,7 @@ export function medidaNativa(txt) { try { var o = JSON.parse(txt); if (o && Arra
 
 // ===== Lo que se lee =====
 var NOM = { abrir: 'al abrir', volver: 'al volver a la app', caida: 'tras caerse', red: 'cambio de red', reparto: 'reparto', costo: 'cambio de costo', tor: 'cambio Tor', mudo: 'sin respuesta', rele: 'la cerró el relé o la red', // i18n-ok: diagnóstico
-  proceso: 'Android mató el proceso', app: 'paso a la app', nativo: 'paso al nativo', etiquetas: 'etiquetas nuevas', lotes: 'poco a poco tras un límite', datos: 'por datos', fuera: 'relé quitado' }; // i18n-ok: diagnóstico
+  proceso: 'Android mató el proceso', app: 'paso a la app', nativo: 'paso al nativo', etiquetas: 'etiquetas nuevas', lotes: 'poco a poco', datos: 'por datos', fuera: 'relé quitado' }; // i18n-ok: diagnóstico
 function dur(s) { s = Math.round(s); return s < 90 ? s + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1).replace('.', ',') + ' h'; }
 function hora(s) { var x = new Date(s * 1000), p = function(n) { return ('0' + n).slice(-2); }; return p(x.getHours()) + ':' + p(x.getMinutes()) + ':' + p(x.getSeconds()); }
 function cuenta(l, de, n) { var o = {}; l.forEach(function(x) { o[de(x)] = (o[de(x)] || 0) + (n ? n(x) : 1); }); return Object.keys(o).sort(function(a, b) { return o[b] - o[a]; }).map(function(k) { return (NOM[k] || k) + ' ' + o[k]; }).join(', '); }
