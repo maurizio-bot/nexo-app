@@ -427,6 +427,14 @@ jobs:
         continue-on-error: true
         run: python3 tools/pagina16k.py android/app/build/outputs/apk/debug/app-debug.apk
 
+      # F-109: «publicada» dentro de la APK, solo en NEXOCHAT (una de rev/ no se puede pasar de un teléfono a otro)
+      - name: Marca de publicada
+        run: |
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          if [ "${{ github.ref }}" = "refs/heads/NEXOCHAT" ]; then QUIERO=si; else QUIERO=no; fi
+          "$AAPT2" dump xmltree --file AndroidManifest.xml android/app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/man.txt"
+          grep -A1 '"com.nexo.publicada"' "$RUNNER_TEMP/man.txt" | grep -q "\"$QUIERO\"" || { echo "::error::La marca com.nexo.publicada no es «$QUIERO»"; exit 1; }
+
       - name: Rename APK
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk

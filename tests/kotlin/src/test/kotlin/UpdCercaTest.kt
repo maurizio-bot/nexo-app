@@ -18,7 +18,7 @@ class UpdCercaTest {
 
     @Test fun igualOMenorNo() {
         no("version", buena.copy(version = 3824)); no("version", buena.copy(version = 3823)); no("version", buena.copy(version = null))
-        no("version", buena, yo.copy(version = 1))   // compilación local: sin número propio no se sabe qué es más nuevo
+        no("version", buena, yo.copy(version = 0)); no("version", buena, yo.copy(version = 1))   // compilación local: sin número propio no se sabe qué es más nuevo
     }
 
     @Test fun otroPaqueteNo() { no("paquete", buena.copy(paquete = "com.otra.app")); no("paquete", buena.copy(paquete = null)); no("ilegible", null) }
@@ -46,6 +46,11 @@ class UpdCercaTest {
         no("firma", buena.copy(firmantes = setOf(k2), historial = setOf(k3, k2)))
         no("firma", rotada.copy(firmantes = setOf(k2, k3)))                // con varios firmantes no hay rotación
         no("firma", rotada, yo.copy(firmantes = setOf(k1, k3)))
+        val tres = setOf(k1, k2, k3)                                       // con todas en el historial: manda el número de firmantes
+        no("firma", rotada.copy(firmantes = setOf(k2, k3), historial = tres))
+        no("firma", rotada.copy(historial = tres), yo.copy(firmantes = setOf(k1, k3)))
+        no("firma", rotada.copy(historial = setOf(k1)))                    // el historial tiene que incluir al firmante del archivo
+        si(rotada.copy(firmantes = setOf(k3), historial = tres)); si(rotada.copy(firmantes = setOf(k3), historial = tres), yo.copy(firmantes = setOf(k2)))
     }
 
     @Test fun soloPublicadas() { no("sin_publicar", buena.copy(publicada = false)); no("sin_publicar", buena.copy(publicada = null)) }
@@ -56,6 +61,18 @@ class UpdCercaTest {
         no("android", buena.copy(minSdk = 35)); no("android", buena.copy(minSdk = null)); si(buena.copy(minSdk = 34))
         no("procesador", buena.copy(abis = setOf("x86_64"))); no("procesador", buena.copy(abis = null))
         si(buena.copy(abis = setOf("armeabi-v7a"))); si(buena.copy(abis = emptySet()))
+    }
+
+    @Test fun procesadoresDeLaApk() {
+        assertEquals(setOf("arm64-v8a", "armeabi-v7a"), UpdCerca.abisDe(sequenceOf("AndroidManifest.xml", "lib/arm64-v8a/libtor.so", "lib/arm64-v8a/libz.so", "lib/armeabi-v7a/libtor.so")))
+        assertEquals(emptySet<String>(), UpdCerca.abisDe(sequenceOf("classes.dex", "assets/lib/x86/a.so", "lib/x86/", "lib/a.so", "lib//a.so", "lib/x86/leeme.txt")))
+    }
+
+    // La marca se pone al compilar: solo en NEXOCHAT (lo comprueba además el CI sobre la APK ya hecha)
+    @Test fun laMarcaSaleDelManifiesto() {
+        val raiz = java.io.File("../..")
+        assertTrue(raiz.resolve("android/app/src/main/AndroidManifest.xml").readText().contains("<meta-data android:name=\"${UpdCerca.MARCA}\" android:value=\"\${nexoPublicada}\" />"))
+        assertTrue(raiz.resolve("android/app/build.gradle").readText().contains("System.getenv('GITHUB_REF') == 'refs/heads/NEXOCHAT' ? '${UpdCerca.MARCA_SI}' : 'no'"))
     }
 
     @Test fun tope() {

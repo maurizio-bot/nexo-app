@@ -8,6 +8,9 @@ package com.nexo.ble
 object UpdCerca {
     /** Variante de tienda: no ofrece ni acepta, y lo decide el nativo, no la página. */
     const val PAQUETE_TIENDA = "com.nexbeat.app"
+    /** Marca del manifiesto (android/app/build.gradle): «si» solo en lo que se compila en NEXOCHAT; las pruebas de rev/ llevan «no». */
+    const val MARCA = "com.nexo.publicada"
+    const val MARCA_SI = "si"
 
     /** Lo leído de la APK. firmantes = huellas SHA-256 de los firmantes actuales; historial = las de su rotación de llave, YA verificada por
      *  Android (signingCertificateHistory), vacío si no hay; abis vacío = no trae código nativo; null = no se pudo leer. */
@@ -38,6 +41,9 @@ object UpdCerca {
     // Los mismos firmantes, o mi único firmante en la rotación de una APK de un solo firmante. Al revés (yo con la nueva, el archivo con la vieja) no.
     private fun mismaLlave(a: Archivo, y: Aqui): Boolean =
         a.firmantes == y.firmantes || (a.firmantes.size == 1 && y.firmantes.size == 1 && a.historial.containsAll(a.firmantes + y.firmantes))
+
+    /** Procesadores para los que la APK trae código («lib/<abi>/x.so»). */
+    fun abisDe(entradas: Sequence<String>): Set<String> = emptySet()
 
     /** ¿Esta app puede ofrecer o recibir por aquí? */
     fun permitida(paquete: String?): Boolean = !paquete.isNullOrEmpty() && paquete != PAQUETE_TIENDA
