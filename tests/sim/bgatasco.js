@@ -131,7 +131,8 @@ function caso() {
   // B lo recibe todo una vez, para que A saque sus sobres de verdad; después su disco vuelve a como estaba
   const disco = new Map(nB.files), k1 = r1.events.length, k2 = r2.events.length;
   const largo = 'L' + Array.from({ length: 90000 }, (_, i) => 'abcdefghijklmnopqrstuvwxyz0123456789'[((i * 7919) ^ (i >> 3)) % 36]).join('');
-  sendText(A, 'suelto uno'); await sleep(1500); sendText(A, 'suelto dos'); r.sueltos_s = await waitFor(estan(['suelto uno', 'suelto dos']), 30000);
+  sendText(A, 'suelto uno'); r.uno_s = await waitFor(estan(['suelto uno']), 30000); await sleep(1000); // cada uno en su sobre
+  sendText(A, 'suelto dos'); r.sueltos_s = await waitFor(estan(['suelto uno', 'suelto dos']), 30000);
   sendText(A, largo); r.sale_s = await waitFor(estan([largo]), 60000);
   const vistos = new Set(), evs = [], netB = B.win.bleInterface.net;
   r1.events.slice(k1).concat(r2.events.slice(k2)).forEach((e) => { if (e && !vistos.has(e.id)) { vistos.add(e.id); evs.push(e); } });
@@ -139,7 +140,7 @@ function caso() {
   for (const e of evs) {
     const o = await netB._open(idA, e.content).catch(() => null), p = o && typeof o.p === 'string' ? o.p : '';
     if (/"t":"c"/.test(p)) { const c = JSON.parse(p); if (!trozos.some((t) => t.c.i === c.i)) trozos.push({ c, e, ev: JSON.stringify(e) }); }
-    else if (/"type":"chat"/.test(p)) sueltos.push(JSON.stringify(e));
+    else if (/"type":"chat"/.test(p) || (o && Array.isArray(o.pp) && o.pp.some((x) => /"type":"chat"/.test(x.p)))) sueltos.push(JSON.stringify(e));
   }
   trozos.sort((a, b) => a.c.i - b.c.i);
   const total = r.trozos = trozos.length ? trozos[0].c.n : 0, mitad = Math.ceil(total / 2);
