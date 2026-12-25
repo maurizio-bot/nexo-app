@@ -399,7 +399,7 @@ class GwServeTest {
     }
     @Test fun conUnaVersionAnteriorComoSiempre() {
         val f = Fake(); val o = bandeja(f, false); o.heard("s24", ig("q"))
-        assertEquals("a", f.sent.single().second.optString("op")); assertEquals(T, f.sent.single().second.optString("from"))
+        val x = f.sent.filter { it.second.optString("type") == "ig" }.single().second; assertEquals("a", x.optString("op")); assertEquals(T, x.optString("from")) // (y además se le pide que lo demuestre)
     }
     private val C = "nxcccccccc"
 

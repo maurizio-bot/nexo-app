@@ -64,7 +64,7 @@ GwPresta.prototype = {
   sube: function(from, link, bytes, gw, dev) {
     if (ayudo(gw, from, dev) || (this._de(from).ok && _suyo(gw, from, dev))) return true;
     var l = this._de('l|' + link);
-    if (this._de(from).n >= GW_RECIP.BYTES_DIA || l.n >= GW_RECIP.BYTES_DIA) return false;
+    if (this._de(from).n >= GW_RECIP.BYTES_DIA || l.n >= GW_RECIP.BYTES_DIA) { this._anota(from, 0, gw, dev); return false; } // (por si toca pedirle otra vez el comprobante)
     l.n += bytes; this._anota(from, bytes, gw, dev);
     return true;
   },

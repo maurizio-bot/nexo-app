@@ -112,7 +112,7 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
         val mas = JSObject()
         fun fin() = call.resolve(JSObject(c.foto(yo.lowercase().take(12)).toString()).also { it.put("propio", GwRecipHome.propio(ctx)); mas.keys().forEach { k -> it.put(k, mas.get(k)) } })
         when (call.getString("op") ?: "") {
-            "sube" -> { val n = call.getInt("bytes") ?: 0; mas.put("sube", c.sube(de, n)).put("comprobado", c.comprobado(de)); if (n > 0 && call.getBoolean("suyo", false) == true) GwPruebaHome.pide(c, yo, de)?.let { mas.put("ct", it) } }
+            "sube" -> { val n = call.getInt("bytes") ?: 0; mas.put("sube", c.sube(de, n)).put("comprobado", c.comprobado(de)); if (call.getBoolean("suyo", false) == true) GwPruebaHome.pide(c, yo, de)?.let { mas.put("ct", it) } }
             // Tardan: en su hilo
             "comprobante", "comprueba" -> {
                 val pide = call.getString("op") == "comprobante"

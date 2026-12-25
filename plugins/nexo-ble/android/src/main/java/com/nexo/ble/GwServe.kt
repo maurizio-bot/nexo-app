@@ -375,12 +375,13 @@ class GwServe(
         val suyo = esEl(mac, s.from) // con el nombre de otro, o de paso: ni se le cree ni se le pide nada
         if (suyo && c.comprobado(s.from)) return true
         val e = subeEnlace[mac]?.takeIf { it.first == dk }?.second ?: 0
-        if (e >= GwRecip.BYTES_DIA || c.sube(s.from, 0) >= GwRecip.BYTES_DIA) return false
+        if (e >= GwRecip.BYTES_DIA || c.sube(s.from, 0) >= GwRecip.BYTES_DIA) { if (suyo) pideComprobante(c, s, mac); return false }
         c.sube(s.from, n)
         subeEnlace[mac] = dk to e + n; if (subeEnlace.size > 300) subeEnlace.remove(subeEnlace.keys.first())
-        if (suyo) c.pide(s.from)?.let { tx(mac, JSONObject().put("op", "ct").put("d", it)) }
+        if (suyo) pideComprobante(c, s, mac)
         return true
     }
+    private fun pideComprobante(c: Cuenta, s: Sess, mac: String) { c.pide(s.from)?.let { tx(mac, JSONObject().put("op", "ct").put("d", it)) } }
     // El préstamo cuenta cuando el relé ACEPTA lo que subí por él, no por abrir la sesión
     private fun baja(s: Sess, d: String) {
         if (s.subidos.isEmpty() || !d.startsWith("[\"OK\"")) return
