@@ -93,7 +93,7 @@ export function fxOprfPuede(c, now) {
 export function fxOprfCuenta(c, now) {
   c = c || { n: 0 };
   var t = Math.max(now, Number(c.seen) || 0);
-  c.n = (Number(c.n) || 0) + 1; c.seen = t; c.until = t + fxPinEspera(c.n);
+  c.n = (Number(c.n) || 0) + 1; delete c.z; c.seen = t; c.until = t + fxPinEspera(c.n);
   return c;
 }
 
@@ -147,12 +147,12 @@ export var fenixOprfMixin = {
   },
   // 14-12 (revisora, menor c): ¿gastó usos del CHIP? Tras el alta le quedan FX_OPRF_MAX (el alta del dueño gasta 1); menos = gastada.
   // Lo que dice KeyMint, no el contador del archivo (n vuelve a 0 con cada reset). Sin poder leerlo, como antes: n > 0.
-  async _opGastada(from, e) {
+  async _opGastada(from, e, llena) {
     var pl = this._opPl();
     try {
       var r = pl && typeof pl.fxOprfLlave === 'function' ? await pl.fxOprfLlave({ alias: this._opAlias(from), usos: FX_OPRF_USOS, soloLeer: true }) : null;
       if (r && r.existe === false) return true;
-      if (r && typeof r.quedan === 'number') return r.quedan < FX_OPRF_MAX;
+      if (r && typeof r.quedan === 'number') return r.quedan < (llena || FX_OPRF_MAX);
     } catch (err) { /* sin leerlo: el contador del archivo */ }
     return (Number(e.n) || 0) > 0;
   },
@@ -181,6 +181,9 @@ export var fenixOprfMixin = {
       // (B va dentro de lo firmado: n = azar.huella(B))
       if (!(await self._ctlOk(p, from)) || _nid(p.o) !== from || String(p.n || '').split('.')[1] !== fxOprfHuella(B)) return no('no');
       // un KeyMint que no aplica el límite en una llave recién creada no lo hará en la siguiente: no se crea otra cada minuto
+      if (String(p.n).split('.')[2] === 'pg') { // SEG-M2: la pregunta personal, con sus llaves (la marca va en n, que va firmada)
+        return self._pgAltaChip(from, B).then(function(z) { return self._ctl(deviceId, { type: 'fr', n: p.n, x: z.x, kid: z.kid }); }, function(e) { console.warn('[FENIX] Pregunta personal: sin alta en el chip (' + (e && e.message) + ')'); return no('no'); });
+      }
       if (c[from] && c[from].sinLim && Date.now() - c[from].sinLim < SIN_LIM_MS) return no('no');
       try {
         var k = await pl.fxOprfLlave({ alias: self._opAlias(from), usos: FX_OPRF_USOS });

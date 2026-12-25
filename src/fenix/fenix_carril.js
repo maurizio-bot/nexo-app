@@ -3,6 +3,7 @@
  * Se mezcla en Fenix.prototype. Usa this.ble, this.cfg, this._segCold, this._contacts(), this.me(), this._readyDevice().
  */
 'use strict';
+import { pgDeposito } from './fenix_pregunta.js'; import { fmDeposito } from './fenix_firma.js';
 import { _nid, _isNx } from './fenix_util.js';
 import { FX_RULE } from './fenix_regla.js';
 import { kwGuardar } from './copia_kw.js';
@@ -46,7 +47,7 @@ export async function fxPutMismaEp(self, cur, p, from) {
   if (cur.share !== p.share || cur.idx !== p.idx) { console.warn('[FENIX] ' + from + ': otro fragmento con la misma época: ignorado'); return; }
   var x = { ts: cur.ts, lastPing: Date.now() }, viejo = Object.assign({}, cur);
   fxPutExtras(cur, p);
-  ['r', 'kb', 'gs', 'pz', 'op', 'vk', 'ros'].forEach(function(k) { if (viejo[k] !== undefined) cur[k] = viejo[k]; });
+  ['r', 'kb', 'gs', 'pz', 'op', 'vk', 'ros', 'pg', 'fm'].forEach(function(k) { if (viejo[k] !== undefined) cur[k] = viejo[k]; });
   if (viejo.pz) { if (viejo.op === undefined) delete cur.op; if (viejo.vk === undefined) delete cur.vk; } // op/vk van con su pz
   if (p.rv === 'net' || p.rv === 'bt') cur.rv = p.rv; // por dónde llegó la última entrega (cercano/internet): solo informa, no es dato de seguridad
   var kwG = kwGuardar(viejo, p); if (kwG) cur.kw = kwG; // S #6: misma época sin kw previo lo rellena; nunca a una época menor
@@ -60,5 +61,6 @@ export function fxPutExtras(rec, p) {
   if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) rec.pz = { s: p.pz.s, i: Number(p.pz.i) };
   if (rec.pz && p.pz && (p.pz.kdf === 'argon2id' || p.pz.kdf === 'pbkdf2')) rec.pz.kdf = p.pz.kdf; // 07-12 (el perfil manda: va en i)
   if (rec.pz && p.pz && /^[0-9a-f]{16}$/.test(p.pz.op || '') && /^[0-9a-f]{64}$/.test(p.vk || '')) { rec.op = rec.pz.op = p.pz.op; rec.vk = p.vk; } // seguridad 07-12 (OPRF)
+  var pg = pgDeposito(p.pg); if (pg) rec.pg = pg; var fm = fmDeposito(p.fm); if (fm) rec.fm = fm; // SEG-M2: la pregunta personal y la firma
   if (p.ros && typeof p.ros === 'object' && JSON.stringify(p.ros).length < 12000) rec.ros = p.ros;
 }

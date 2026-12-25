@@ -35,6 +35,8 @@ function _kxSigText(p) { return 'nexo-kx-2|' + _normId(p.from) + '|' + p.pk + '|
 // S2 (seguridad 3341, condición 2 de la revisora): la firma de arriba NO cubre las banderas (se quitan de un kx firmado sin romperlo).
 // 'c1' (hablo el sobre de control C1, e2e_ctl.js) va con su PROPIA firma 'kf' sobre este texto; una build vieja sigue comprobando 'ks'.
 function _kxFlagText(p) { return 'nexo-kx-3|' + _normId(p.from) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn + '|c1=' + (p.c1 === 1 ? 1 : 0); }
+// SEG-M2: que entiende la pregunta personal (pg), también con firma propia ('kp'): si no, cualquiera cerca lo diría por otro
+function _kxPgText(p) { return 'nexo-kx-4|' + _normId(p.from) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn + '|pg=1'; }
 function _u8b64(u) { var bs = ''; for (var i = 0; i < u.length; i++) bs += String.fromCharCode(u[i]); return btoa(bs); }
 function _b64u8(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 
@@ -50,6 +52,7 @@ export const BLE_KEY_METHODS = {
     var pkt = { v: 1, type: 'kx', from: self.localNexoId, pk: pk, j: 1 };
     pkt.fx = 3; // Fénix: 1 = la cuenta; 2 = también los mensajes (segmentos); 3 = también fotos y archivos (2757)
     pkt.fo = (self.fenix && typeof self.fenix.oprfNivel === 'function') ? self.fenix.oprfNivel() : 1; // seguridad 07-12: 1 = entiende 'fe'/'fr'/'fk' y 'fd' con hasta; 2 = PIN con su Keystore (OPRF)
+    pkt.pg = 1; // SEG-M2: entiende la pregunta personal al recuperar una cuenta (fenix_pregunta.js)
     pkt.pv = 1; // D-10: entiende «escribiendo», en línea y última vez (presencia_viva.js)
     pkt.ss = 1; // entiende el remitente sellado (sobres 'sx' por Jump)
     pkt.c1 = 1; // S2: los paquetes de control van en C1 (e2e_ctl.js); firmado aparte en 'kf' (_kxSign)
@@ -148,7 +151,9 @@ export const BLE_KEY_METHODS = {
     pkt.nn = _u8b64(nn);
     return e2eSign(new TextEncoder().encode(_kxSigText(pkt))).then(function(sg) {
       if (sg) pkt.ks = _u8b64(sg); else { delete pkt.ts; delete pkt.nn; return pkt; }
-      if (pkt.c1 !== 1) return pkt;
+      return pkt.pg !== 1 ? null : e2eSign(new TextEncoder().encode(_kxPgText(pkt))).then(function(kp) { if (kp) pkt.kp = _u8b64(kp); }, function() {});
+    }).then(function() {
+      if (pkt.c1 !== 1 || !pkt.ks) return pkt;
       return e2eSign(new TextEncoder().encode(_kxFlagText(pkt))).then(function(kf) { if (kf) pkt.kf = _u8b64(kf); return pkt; }, function() { return pkt; });
     }, function() { delete pkt.ts; delete pkt.nn; return pkt; });
   },
@@ -241,6 +246,20 @@ export const BLE_KEY_METHODS = {
   // S2 (condición 2): 'c1' solo cuenta con su firma 'kf' válida de la clave GUARDADA del contacto, y queda fija una vez vista (como el
   // protocolo 2): un kx sin firma, uno firmado sin 'c1' o uno viejo no la quitan. Con 'c1' ya no se acepta de él el E1 de control.
   _kxC1Note(p, st) {
+    var self = this, sig = function() { return self._kxC1Nota(p, st); };
+    return self._kxPgNota(p, st).then(sig, sig);
+  },
+  // Lo mismo con 'pg' y su firma 'kp'. Un kx sin ella no dice nada (ni que no: se la pudieron quitar por el camino)
+  _kxPgNota(p, st) {
+    if (st === 'bad' || !p || p.pg !== 1 || typeof p.kp !== 'string' || p.kp.length > 200 || !(Number(p.ts) > 0) || typeof p.nn !== 'string') return Promise.resolve(false);
+    var self = this, nx = _normId(p.from), mio = function() { return _getBLEContacts().some(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx && x.publicKey === p.pk && x.pg !== 1; }); }, sg, pkb;
+    if (!mio() || typeof crypto === 'undefined' || !crypto.subtle) return Promise.resolve(false);
+    try { sg = _b64u8(p.kp); pkb = _b64u8(p.pk); } catch (e) { return Promise.resolve(false); }
+    return crypto.subtle.importKey('raw', pkb, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']).then(function(k) {
+      return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, sg, new TextEncoder().encode(_kxPgText(p)));
+    }).then(function(ok) { if (!ok || !mio()) return false; self._notePgPeer(nx, 1); return true; }).catch(function() { return false; });
+  },
+  _kxC1Nota(p, st) {
     if (st === 'bad' || !p || p.c1 !== 1 || typeof p.kf !== 'string' || p.kf.length > 200 || !(Number(p.ts) > 0) || typeof p.nn !== 'string') return Promise.resolve(false);
     var nx = _normId(p.from);
     var c0 = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
@@ -468,10 +487,18 @@ export const BLE_KEY_METHODS = {
   },
 
   // 02-12: lo que entiende su app, dicho en el saludo de internet (sin enlace Bluetooth: no toca Fénix)
-  _noteNetCaps(nexoId, fx, bd, md) {
-    if (fx > 0) this._noteFenixPeer(nexoId, null, fx, true);
+  _noteNetCaps(nexoId, fx, bd, md, pg) {
+    if (fx > 0) { this._noteFenixPeer(nexoId, null, fx, true); this._notePgPeer(nexoId, pg); }
     if (typeof md === 'number') this._noteMediaCaps(nexoId, md);
     if (/^\d{1,6}$/.test(String(bd || ''))) { try { diagNotePeerBuild(nexoId, String(bd)); } catch (e) {} }
+  },
+
+  // SEG-M2: ¿su app entiende la pregunta personal? Queda en el contacto (al abrir la app ya se sabe, sin esperar a verlo) y nunca baja
+  _notePgPeer(nexoId, pg) {
+    if (pg === undefined) return; // un saludo guardado de hace rato no dice que no
+    var nx = _normId(nexoId), contacts = _getBLEContacts(), c = pg ? contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }) : null;
+    if (c && c.pg !== 1) { c.pg = 1; _saveBLEContacts(contacts); }
+    if (this.fenix && typeof this.fenix.notaPg === 'function') this.fenix.notaPg(nx, pg ? 1 : 0);
   },
 
   // M2 (paquete multimedia): qué medios muestra su app (md: 1 = AVIF). Se guarda en el contacto; si aún no lo es, se recuerda y se le

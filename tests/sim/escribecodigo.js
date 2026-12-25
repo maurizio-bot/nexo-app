@@ -52,7 +52,7 @@ async function persona(nx) {
   Object.defineProperty(w, 'crypto', { value: globalThis.crypto, configurable: true });
   ['nexo:fenix:request', 'nexo:fenix:aviso', 'nexo:fenix:vetoed'].forEach((n) => w.addEventListener(n, (e) => eventos.push({ n, d: e.detail })));
   const ok = {}, info = {};
-  const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js'), P = await importSrc('fenix/fenix_pure.js'), R = await importSrc('fenix/fenix_regla.js');
+  const fenixRecMixin = Object.assign({}, (await importSrc('fenix/fenix_rec.js')).fenixRecMixin, (await importSrc('fenix/fenix_pregunta.js')).fenixPreguntaMixin, (await importSrc('fenix/fenix_firma.js')).fenixFirmaMixin), P = await importSrc('fenix/fenix_pure.js'), R = await importSrc('fenix/fenix_regla.js');
   const { FenixAviso } = await importSrc('fenix/fenix_aviso.js'), V = await importSrc('fenix/fenix_rev.js'), FE = await importSrc('fenix/fenix_entorno.js');
   const E2E = await importSrc('vault/e2e_crypto.js'); await E2E.initE2E();
   await importSrc('ui/fenix_aviso_ui.js');

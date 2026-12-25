@@ -733,7 +733,7 @@ export function _isControlPacket(content) {
         obj.type === 'lq' || obj.type === 'la' || obj.type === 'ln' || obj.type === 'lx' ||
         /^y[qankx]$/.test(obj.type || '') ||   // B.2.10 (07-12): caminos nuevos (caminos_nuevos.js)
         obj.type === 'gq' || obj.type === 'ga' || obj.type === 'gn' || obj.type === 'gf' || obj.type === 'gr' || obj.type === 'vf' ||
-        /^(f[poqdsvanerkcywz]|fq[crn])$/.test(obj.type || '') || // (SEG-0: faltaban fs, fv, fc, fy, fw y fz: salían como un chat y el otro los tiraba)
+        /^(f[poqdsvanerkcywz]|fq[crnp])$/.test(obj.type || '') || // (SEG-0: faltaban fs, fv, fc, fy, fw y fz: salían como un chat y el otro los tiraba)
         obj.type === 'ig' || obj.type === 'oc' || obj.type === 'or' ||
         obj.type === 'chat_meta' || obj.type === 'chat_chunk' || obj.type === 'block_ack' ||
         obj.type === 'file_meta' || obj.type === 'file_chunk' || obj.type === 'file_resume') return true;
