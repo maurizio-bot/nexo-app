@@ -36,5 +36,12 @@ export const SALTO_GW = {
     if (!item.gwDicho) { item.gwDicho = true; console.log('[JUMP] ' + item.id + ' de ' + de + ': gastó lo que le presto hoy; espera a que haya Bluetooth'); }
     return false;
   },
+  // Por dónde sale. Si no le cabe más por mi internet y el destino está listo por Bluetooth, por ahí, que es libre (con los dos en Wi-Fi se quedaba
+  // esperando); si no, null: espera
+  _saltoHop(item, hop) {
+    if (this._saltoPaga(item, hop)) return hop;
+    var bt = this.ble && typeof this.ble._bleReadyFor === 'function' && this.ble._bleReadyFor(item.dst);
+    return bt ? { deviceId: bt, direct: true } : null;
+  },
   _saltoPresto(item) { var pre = item.gwDe && this._gwPre(); if (pre) pre.salto(item.gwDe, item.gwN); }
 };

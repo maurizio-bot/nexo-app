@@ -485,11 +485,7 @@ export class BleRelay {
     }
     // Nunca de vuelta al teléfono del que llegó (evita bucles con rutas viejas)
     if (item.prev && _mac(hop.deviceId) === item.prev) return;
-    if (!self._saltoPaga(item, hop)) { // F-150: no le cabe más por mi internet; si el destino está listo por Bluetooth, por ahí es libre (con los dos en Wi-Fi se quedaba esperando)
-      var bt = self.ble && typeof self.ble._bleReadyFor === 'function' && self.ble._bleReadyFor(item.dst); if (!bt) return;
-      hop = { deviceId: bt, direct: true };
-    }
-    if (self._pasoSella(item, hop)) return; // F-120
+    hop = self._saltoHop(item, hop); if (!hop || self._pasoSella(item, hop)) return; // F-150, F-120
     var btHop = !/^(lan|net)/i.test(String(hop.deviceId));
     // 3058 (diagnóstico del dueño 13-11 07:28): en llamada, lo que este teléfono guarda para otro (custodia) no sale por Bluetooth
     // hasta colgar (la radio es de la llamada; al colgar ble_messages._afterCallRadio vacía la cola)
