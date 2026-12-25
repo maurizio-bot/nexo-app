@@ -1,15 +1,14 @@
 # Pendientes (cuenta única; la lleva coordinación) · corte 25-12 05:33 UTC, APK 3838
-Por hacer: **19** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **14** · total: **33**. El detalle de cada una, en COLA_S y COLA_F.
+Por hacer: **20** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **13** · total: **33**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (5):** SEG-M2 partes 2 y 3 (con SEG-N) · SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (6):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-161 (desplegar el servicio) · F-171
+- **Mensajes, llamadas y caminos (7):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-161 (desplegar el servicio) · F-171 · F-173
 - **Pantallas, medidas y textos (7):** F-92 resto (una frase de Ajustes y un conteo) · F-96 · F-102 (medir en teléfonos) · F-103 · F-10 · F-32 parte 2 · D-23b (26-12)
 - **Pruebas inestables, sin efecto visto en la app (1):** T-REOF (arreglada en parte; espera registro)
-- **Funciones nuevas, en marcha (14; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-7 · D-11 · D-13 · D-16 · D-17 · D-19 · D-20 · F-39 · F-104 · F-106 · F-150 (internet prestado recíproco) · F-159 (guardar y llevar copias)
+- **Funciones nuevas, en marcha (13; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-11 · D-13 · D-16 · D-17 · D-19 · D-20 · F-39 · F-104 · F-106 · F-150 (internet prestado recíproco) · F-159 (guardar y llevar copias)
 
 Al publicar una APK se quita de aquí lo que salió y se corrige la cuenta; lo nuevo entra aquí y en su cola a la vez.
 
 ## Funciones nuevas sin empezar, en palabras sencillas · revisadas con el dueño 24-12 20:31 UTC: se pueden empezar, pero DESPUÉS de terminar los otros pendientes (D-15 ya está asignada)
-1. **D-7 Enlace para invitar a una llamada:** hay una llamada en curso y con un enlace se invita a alguien a entrar (nota del dueño); quien llama acepta a cada persona.
 2. **D-11 Chats ocultos:** chats que no salen en la lista y se abren con un dibujo propio; el aviso llega sin nombre.
 3. **D-13 Tope de espacio por contacto:** cuánto puede ocupar cada chat; al llenarse borra archivos viejos ya vistos, nunca textos.
 5. **D-16 Sonidos propios:** tonos de Nexbeat para mensajes y llamadas; los elige el dueño.
