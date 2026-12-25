@@ -15,6 +15,7 @@
  * el miembro lo LEE o pasan 6 h: su nativo puede dar ✓✓ con la app cerrada sin poder descifrarlo (atasco del cifrado) y el
  * desatasco (resync.js) la reenvía desde ahí. Sin copia, ese mensaje de grupo se perdía para él.
  */
+import { corta } from './corta.js'; // F-167
 import { vaultDeleteMessage, vaultPatchMessage } from '../vault/vault_manager.js';
 import { _failStatus, _isBLEContact } from './ble_helpers.js';
 import { vaultContactosLeidos } from '../vault/vault_contacts.js'; import { retGuarda } from './rx_retenidos.js';
@@ -315,7 +316,7 @@ export class Groups {
     if (m.length < 2) throw new Error(t('grp_pick_one', 'Elige al menos un contacto'));
     if (m.length > MAX_MEMBERS) throw new Error(t('grp_max_a', 'Máximo ') + MAX_MEMBERS + t('grp_max_people', ' personas'));
     var id = 'gr' + _rnd(8);
-    var g = { id: id, name: String(name || '').trim().substring(0, 60) || t('grp_default_name', 'Grupo'), members: m, createdBy: me, createdAt: Date.now(), lastMessageAt: Date.now(), unreadCount: 0 };
+    var g = { id: id, name: corta(String(name || '').trim(), 60) || t('grp_default_name', 'Grupo'), members: m, createdBy: me, createdAt: Date.now(), lastMessageAt: Date.now(), unreadCount: 0 };
     this.list[id] = g;
     this._save();
     _emit('nexo:groups', { id: id });
@@ -526,7 +527,7 @@ export class Groups {
     try { var inner = JSON.parse(env.c); leaving = !!(inner && inner.gl); } catch (e) {}
     if (!g) {
       if (members.indexOf(me) < 0) return null;
-      g = this.list[gid] = { id: gid, name: String(env.n || t('grp_default_name', 'Grupo')).substring(0, 60), members: members, createdBy: nx, createdAt: Date.now(), lastMessageAt: 0, unreadCount: 0 };
+      g = this.list[gid] = { id: gid, name: corta(env.n || t('grp_default_name', 'Grupo'), 60), members: members, createdBy: nx, createdAt: Date.now(), lastMessageAt: 0, unreadCount: 0 };
       console.log('[GROUP] Nuevo grupo ' + gid + ' (de ' + nx + ', ' + members.length + ' personas)');
       if (typeof this._adminCreated === 'function') this._adminCreated(g, env, nx);
       this._invited(g, nx); // dueño 24-11: entrar es aceptar una invitación
@@ -540,7 +541,7 @@ export class Groups {
       // 22-11: con estado firmado, la lista y el nombre solo cambian por el estado (group_admin.js)
       if (g.s) {}
       else if (leaving) g.members = g.members.filter(function(x) { return x !== nx; });
-      else if (env.n) g.name = String(env.n).substring(0, 60);
+      else if (env.n) g.name = corta(env.n, 60);
     }
     // Tarjetas de los miembros (solo de miembros de la lista y no la propia): ayudan a tener su clave para escribirles.
     // Al no poder ampliarse la lista de un grupo ya conocido desde un sobre (ver arriba), un atacante ya no puede colar
@@ -549,7 +550,7 @@ export class Groups {
       var cards = env.k.filter(function(c) { var id = _nid(c && c.nexoId); return id !== me && id !== nx && g.members.indexOf(id) >= 0; });
       if (cards.length) this.ble.addSharedContacts(cards, nx, { quiet: true });
     }
-    if (typeof env.u === 'string') { var suyo = env.u.replace(/[\u0000-\u001f<>@]/g, '').trim().substring(0, 40); if (suyo) (g.nom = g.nom || {})[nx] = suyo; } // D-1: lo dice él, por su canal cifrado
+    if (typeof env.u === 'string') { var suyo = corta(env.u.replace(/[\u0000-\u001f<>@]/g, '').trim(), 40); if (suyo) (g.nom = g.nom || {})[nx] = suyo; } // D-1: lo dice él, por su canal cifrado
     try { this._sobreRx(g, nx, env); } catch (eR) {} // 06-12: su llave de remitente del grupo y si su build sabe de sobres de grupo
     if (wireId) { this.senders.set(wireId, nx); if (this.senders.size > 500) this.senders.delete(this.senders.keys().next().value); }
     this._save();
@@ -561,7 +562,7 @@ export class Groups {
 
   // Cambiar el nombre (desde la cabecera del chat): los demás lo ven con el siguiente mensaje
   rename(id, name) {
-    var g = this.get(id), n = String(name || '').trim().substring(0, 60);
+    var g = this.get(id), n = corta(String(name || '').trim(), 60);
     if (!g || !n) return;
     // 22-11 (COLA 4b): con estado firmado, el nombre es un cambio firmado (y solo si tengo permiso)
     if (g.s && typeof this.renameSigned === 'function') return this.renameSigned(id, n);
@@ -574,7 +575,7 @@ export class Groups {
   noteMessage(gid, preview, ts) {
     var g = this.get(gid);
     if (!g) return;
-    g.lastMessage = String(preview || '').substring(0, 80);
+    g.lastMessage = corta(preview, 80);
     var now = Date.now();
     g.lastMessageAt = Math.max(g.lastMessageAt || 0, Math.min(ts || now, now)); // 3183: una hora del futuro (reloj adelantado) se acota a ahora
     this._save();
@@ -584,7 +585,7 @@ export class Groups {
   setPreview(gid, preview) {
     var g = this.get(gid);
     if (!g) return;
-    g.lastMessage = String(preview || '').substring(0, 80);
+    g.lastMessage = corta(preview, 80);
     this._save();
     _emit('nexo:groups', { id: g.id });
   }

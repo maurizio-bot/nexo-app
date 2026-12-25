@@ -3,6 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
+import { corta } from './corta.js'; // F-167
 import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenvío de fotos AVIF
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
@@ -163,7 +164,7 @@ export function _replyQuoteEl(rp) {
   who.textContent = _normId(rp.a) === _myNexoId() ? t('chat_you', 'Tú') : _contactName(rp.a);
   var what = document.createElement('div');
   what.style.cssText = 'opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;';
-  what.textContent = String(rp.s || '').slice(0, 200);
+  what.textContent = corta(rp.s, 200);
   q.appendChild(who); q.appendChild(what);
   var rid = String(rp.id || '');
   q.onclick = function(e) { e.stopPropagation(); _scrollToMessage(rid); };

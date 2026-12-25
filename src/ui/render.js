@@ -3,6 +3,7 @@
  * mensaje (texto, foto, vídeo, audio, ubicación, archivo, contacto), estados ✓/✓✓, historial por páginas, progreso
  * de archivos que llegan y guardar el estado de cada mensaje. Lo que usa del resto de la app se lo da main.js.
  */
+import { corta } from './corta.js'; // F-167
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { bigTickCap, bigTicksSetApply } from './big_ticks.js';
 import { _b64ToBlob, _vidNoDisp } from './video_tools.js';
@@ -778,7 +779,7 @@ export function _renderMessage(msg, skipSave) {
     if (attachment && attachment.meta && typeof attachment.meta.caption === 'string' && attachment.meta.caption.trim() && !attachment.meta.once) {
       var capEl = document.createElement('div');
       capEl.className = 'msg-caption';
-      capEl.textContent = attachment.meta.caption.substring(0, 1000);
+      capEl.textContent = corta(attachment.meta.caption, 1000);
       contentDiv.appendChild(capEl);
     }
     // 27-11 (dueño): un adjunto que responde a un mensaje (nota de voz, foto, archivo…) lleva la cita arriba, como el texto
