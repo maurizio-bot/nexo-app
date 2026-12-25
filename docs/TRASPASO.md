@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (releva a S-25dic-as, 25-12 03:37 UTC, tope de contexto)
+## S = A en TANDAS (S-25dic-at, session_011rdCWW7w65buFmuNDt3ofM, releva a S-25dic-as, 25-12 03:37 UTC)
 - F-170 PRIMERO (orden de coordinación): relés que frenan por identificarse y las tres medidas que engañan; SIN conexión única app/nativo; nexo-private diagnosticos/ANALISIS_S23_3812_24-12.md. Toca net_relays.js, que B tiene por T-RELEMUDO (_contesta; también net_publish.js): preguntarle antes de editarlo
 - D-13: claude/d13-tope @ aee0b123e, látigo d0bb992cd junto. Código cerrado (3.ª y 4.ª lectura). Falta: correr topevisto.js, tope.js y topegrupo.js tras juntar, NOVEDADES (5 idiomas), --cambio, rev/* cuando coordinación diga que la del látigo no está roja, y el visto del dueño, que pide coordinación. Qué decirle, en su fila; detalle al final de nexo-private docs/D-13_ESTUDIO_25-12.md
 - LUEGO F-110 (botón tipo radio: primero diseño y capturas). Sin rev/* mía en vuelo
@@ -7,8 +7,8 @@
 - Regla del dueño 25-12: todo tope o límite que se note y no haya pedido se le dice antes de publicar; anotarlo en la fila
 - NO tocar sin orden: F-159, F-10, SEG-M1, encender la rotación de SEG-Q, SEG-A etapa 2, D-6, D-11, D-16, D-20, F-39, F-106. F-96 y F-103 esperan al dueño; F-38, F-107 y F-126, teléfonos o datos
 - MÁQUINA: git fetch --unshallow origin NEXOCHAT; npm ci en raíz y tests/sim, enlaces en los demás worktrees; ANTES de zona.js, kotlin.daemon.jvmargs=-Xmx2500m en /root/.gradle/gradle.properties (sin eso Kotlin se atasca). Letra del CI: FONTCONFIG_FILE con un fonts.conf que rechace la familia Inter. A NEXOCHAT: commit y fetch en una orden, push en otra
-## F = B y C en TANDAS (la sucesora releva a F73-25dic, 25-12 ~03:50 UTC; tope de contexto; la abre coordinación, el linaje de F73 va en 7 de 8)
-- F-169 y T-RELEMUDO PRIMERO, juntas: claude/f169-wifi-dormida @ b43abdf48 (látigo ac192fc17 dentro). --cambio corriendo en F73 al escribir esto (el resultado va en la fila de F-169). NO subida. Falta: subir ENCIMA de la rev/* del látigo cuando coordinación diga que no está roja (mirarlo justo antes). Verde → publicar sin visto del dueño. Sin topes para el usuario
+## F = B y C en TANDAS (F74-25dic releva a F73-25dic, 25-12 03:46 UTC; la abrió coordinación: linaje nuevo)
+- F-169 y T-RELEMUDO PRIMERO, juntas: claude/f169-wifi-dormida @ b43abdf48 (látigo ac192fc17 dentro; punta nueva 8f98c2ee7, solo cambia tests/sim/latigo.js). --cambio corriendo en F73 al escribir esto (el resultado va en la fila de F-169). NO subida. Falta: subir ENCIMA de la rev/* del látigo cuando coordinación diga que no está roja (mirarlo justo antes). Verde → publicar sin visto del dueño. Sin topes para el usuario
 - T-RELEMUDO: claude/t-relemudo, con causa, roja y arreglo; lectura en frío arreglada, sin segunda lectura. Queda sin arreglar, BAJO: el mismo sobre reenviado por la misma conexión puede dar por viva una muerta (espera 12 s, como antes)
 - F-109 parte 3: claude/f109-decision @ b67513323. Página escrita y conectada, SIN ninguna prueba, ni siquiera compilada, y sin idiomas; lo que falta, en su fila. Capturas al dueño antes de publicar
 - D-17: claude/d17-cercanos @ ac3694f8f. Espera a coordinación (visto del dueño y punta del látigo); no rehacerlo antes. Lleva los dos arreglos de T-MEDIO
