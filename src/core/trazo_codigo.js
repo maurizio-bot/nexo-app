@@ -27,7 +27,7 @@ export function trazoCodigo(lugar, trazos) {
   if (!lugar || !ts.length) return '';
   var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   ts.forEach(function(t) { t.forEach(function(p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }); });
-  var tam = Math.max(x1 - x0, y1 - y0); if (!(tam > 0)) return '';
+  var w = x1 - x0, h = y1 - y0, tam = Math.max(Math.sqrt(w * h), 0.4 * Math.max(w, h)); if (!(tam > 0)) return ''; // un zigzag ancho y bajo también tiene esquinas
   var n = 0, partes = ts.map(function(t) {
     var e = _esquinas(t, tam * DOBLA), s = '';
     for (var i = 1; i < e.length; i++) {
