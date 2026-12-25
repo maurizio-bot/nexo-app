@@ -1,8 +1,9 @@
 /**
  * D-9 (dueño 22-12): LÁTIGO. Un botón con un tentáculo le da un latigazo al chat del otro: su conversación se sacude, suena y vibra. Solo
  * uno a uno. Va como un mensaje más (mismo cifrado, mismos caminos, su aviso normal): una versión vieja lee «🐙 ¡Latigazo!».
- *  - Topes en los DOS lados: quien lo da, uno cada 30 s y 5 por hora por contacto; quien lo recibe no se fía de eso: como mucho una
- *    sacudida cada 20 s por contacto (lo demás se queda en texto);
+ *  - Ritmo (dueño 24-12 19:26 MX: «uno cada 0.3 segundos, hasta 3 segundos, y después una pausa de 5»): 10 en cualquier tramo de 8 s, sin
+ *    límite por hora; se sienten y suenan todos. Quien los recibe pone el mismo freno (con holgura), por si el otro lleva la app cambiada;
+ *  - por internet, los de una ráfaga salen juntos cada 1,5 s (un sobre), para que los relés no nos frenen; de cerca, uno a uno;
  *  - se calla por contacto (Información → «Látigo sin sacudida ni sonido») y con el chat silenciado o el teléfono en silencio no suena ni
  *    vibra; con «reducir movimiento» del teléfono no se mueve nada;
  *  - con el chat cerrado no pasa nada raro: es un mensaje nuevo, y al abrir el chat se sacude una vez si llegó hace poco.
@@ -16,9 +17,11 @@ import { sacaTentaculo, TRUENO_MS } from './latigo_tentaculo.js'; import { esNot
 import { haptic } from './haptics.js'; import { _isRecording } from './voice.js';
 import { vaultFindContactByNexoId, vaultLoadContacts, vaultSaveContacts } from '../vault/vault_manager.js';
 
-export var LAT_CADA_MS = 30000, LAT_HORA = 5, LAT_RX_MS = 20000, LAT_AL_ABRIR_MS = 10 * 60000;
-var _dados = {};    // contacto → horas de los que le di (última hora)
-var _sentido = {};  // contacto → cuándo se sacudió su chat por última vez
+export var LAT_CADA_MS = 300, LAT_RAFAGA = 10, LAT_TRAMO_MS = 8000, LAT_JUNTA_MS = 1500, LAT_AL_ABRIR_MS = 10 * 60000;
+var _dados = {};    // contacto → horas de los que le di (último tramo)
+var _porSalir = {}; // contacto → { n, t }: los de esta ráfaga que esperan a salir juntos por internet
+var _sentido = {};  // contacto → horas de los que sentí de él (último tramo)
+var _fila = [], _andando = false; // los que llegan a la vez se sienten uno tras otro
 var _espera = {};   // contacto → { id, at }: llegó con el chat cerrado
 var NX_RE = /^nx[0-9a-z]{8}$/;
 
@@ -28,25 +31,33 @@ export function ponLatigoCallado(cid, on) { var c = vaultFindContactByNexoId(cid
 
 /** Cuánto falta (ms) para poder dar otro; 0 = ya. */
 export function latigoFalta(cid, ahora) {
-  var l = (_dados[cid] || []).filter(function(x) { return x <= ahora && ahora - x < 3600000; }); // de una hora futura: el reloj se atrasó
-  _dados[cid] = l;
-  var f = l.length ? LAT_CADA_MS - (ahora - l[l.length - 1]) : 0;
-  if (l.length >= LAT_HORA) f = Math.max(f, 3600000 - (ahora - l[l.length - LAT_HORA]));
-  return Math.max(0, f);
+  var l = _dados[cid] = _tramo(_dados[cid], ahora);
+  return Math.max(0, l.length ? LAT_CADA_MS - (ahora - l[l.length - 1]) : 0, l.length >= LAT_RAFAGA ? LAT_TRAMO_MS - (ahora - l[l.length - LAT_RAFAGA]) : 0);
 }
+function _tramo(l, ahora) { return (l || []).filter(function(x) { return x <= ahora && ahora - x < LAT_TRAMO_MS; }); } // de una hora futura: el reloj se atrasó
 
 export function daLatigo(cid) {
   cid = _normId(cid || _getCurrentContactId());
-  if (!NX_RE.test(cid) || !vaultFindContactByNexoId(cid)) { _showInfoToast(t('lat_uno', 'El látigo es entre dos personas (abre el chat de un contacto)'), 2500); return null; }
+  if (!NX_RE.test(cid) || !vaultFindContactByNexoId(cid)) { _showInfoToast(t('lat_uno', 'El látigo es entre dos personas (abre el chat de un contacto)'), 2500); return false; }
   var ahora = Date.now(), f = latigoFalta(cid, ahora);
-  if (f > 0) {
-    _showInfoToast(f > 60000 ? t('lat_min', 'Ya le diste bastante: prueba en {n} min').replace('{n}', Math.ceil(f / 60000)) : t('lat_seg', 'Espera {n} s para otro latigazo').replace('{n}', Math.ceil(f / 1000)), 2500);
-    return null;
-  }
+  if (f > LAT_CADA_MS) _showInfoToast(t('lat_seg', 'Espera {n} s para otro latigazo').replace('{n}', Math.ceil(f / 1000)), 1500);
+  if (f > 0) return false;
   _dados[cid].push(ahora);
   haptic('confirm'); if (!_quieto() && !_ocupado()) sacaTentaculo(null); // el suyo también sale, sin sonar ni sacudir
-  var txt = t('lat_txt', '🐙 ¡Latigazo!');
-  return _sendTextTo(cid, JSON.stringify({ type: 'nexo_txt', t: txt, lat: 1 }), txt);
+  var p = _porSalir[cid];
+  if (p) { p.n++; return true; }
+  _manda(cid);
+  if (!_deCerca(cid)) _porSalir[cid] = { n: 0, t: setTimeout(function() { _salen(cid); }, LAT_JUNTA_MS) };
+  return true;
+}
+function _manda(cid) { var txt = t('lat_txt', '🐙 ¡Latigazo!'); return _sendTextTo(cid, JSON.stringify({ type: 'nexo_txt', t: txt, lat: 1 }), txt); }
+function _deCerca(cid) { try { return /^(bluetooth|wifi)/.test(window.bleInterface.linkOf(cid) || ''); } catch (e) { return false; } }
+function _salen(cid) {
+  var p = _porSalir[cid]; if (!p) return;
+  clearTimeout(p.t); delete _porSalir[cid];
+  if (!p.n) return;
+  for (var i = 0; i < p.n; i++) _manda(cid); // en el mismo instante: la capa de internet los junta en un sobre
+  _porSalir[cid] = { n: 0, t: setTimeout(function() { _salen(cid); }, LAT_JUNTA_MS) };
 }
 
 function _quieto() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
@@ -81,14 +92,21 @@ function _ocupado() {
   try { var b = window.bleInterface, s = b && b.calls && typeof b.calls.state === 'function' ? b.calls.state() : null; return _isRecording || !!(s && s.nx) || !!(b && b.gcall && b.gcall.gc); } catch (e) { return false; }
 }
 function _sacude(cid) {
-  var ahora = Date.now();
-  if (latigoCallado(cid) || Math.abs(ahora - (_sentido[cid] || 0)) < LAT_RX_MS) return false;
-  _sentido[cid] = ahora;
+  var ahora = Date.now(), l = _sentido[cid] = _tramo(_sentido[cid], ahora);
+  if (latigoCallado(cid) || l.length >= LAT_RAFAGA * 1.5) return false;
+  l.push(ahora); _fila.push(cid); if (!_andando) _sigue();
+  return true;
+}
+function _sigue() {
+  var cid = _fila.shift(); while (cid && (!_aLaVista(cid) || latigoCallado(cid))) cid = _fila.shift(); // salió del chat: los que quedaban, no
+  _andando = !!cid; if (!cid) return;
+  _uno(cid); setTimeout(_sigue, LAT_CADA_MS);
+}
+function _uno(cid) {
   var libre = !_ocupado(), sale = !_quieto() && libre && sacaTentaculo(function() { _mueve(cid); }); // con menos movimiento, en llamada o grabando: sin tentáculo
   if (libre && !isMuted(cid)) _suena(sale ? TRUENO_MS : 0);
   if (!sale) _mueve(cid);
   console.log('[LATIGO] El chat de ' + cid + ' se sacude'); // i18n-ok: registro
-  return true;
 }
 function _mueve(cid) {
   var mc = document.getElementById('messages-container');
@@ -113,7 +131,7 @@ function _alAbrir() {
   if (Date.now() - at < LAT_AL_ABRIR_MS) setTimeout(function() { if (_aLaVista(cid)) _sacude(cid); }, 350);
 }
 // El botón (dueño 24-12 21:07 UTC): dentro de la barra de escribir, junto al micrófono. Se va al escribir algo (CSS, con la caja vacía o no) y no
-// sale en grupos, notas, ni respondiendo, editando o grabando. Los topes son los de daLatigo: un toque de más no manda otro.
+// sale en grupos, notas, ni respondiendo, editando o grabando. El ritmo es el de daLatigo.
 export function pintaBotonLatigo() {
   var b = document.getElementById('latigo-btn'); if (!b) return;
   var cid = _normId(_getCurrentContactId()), vb = document.getElementById('voice-bar');
@@ -129,5 +147,5 @@ export function installLatigo() {
     pintaBotonLatigo();
   }
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(_alAbrir, 0); });
-  document.addEventListener('visibilitychange', _alAbrir);
+  document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') Object.keys(_porSalir).forEach(_salen); _alAbrir(); });
 }

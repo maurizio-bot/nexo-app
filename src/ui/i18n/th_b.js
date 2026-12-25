@@ -869,7 +869,6 @@ export default {
   lat_t: "แส้", // D-9: látigo
   lat_txt: "🐙 เพี๊ยะ!",
   lat_uno: "แส้ใช้ได้ระหว่างสองคน (เปิดแชทของผู้ติดต่อ)",
-  lat_min: "พอก่อนนะ ลองใหม่ใน {n} นาที",
   lat_seg: "รอ {n} วินาทีสำหรับครั้งถัดไป",
   lat_off: "แส้: ไม่สั่นและไม่มีเสียง",
   lat_on: "แส้: กลับมารู้สึกอีกครั้ง",
@@ -946,6 +945,7 @@ export default {
   duelo_ahora_no: "ไว้ก่อน",
   duelo_ido: "{n} ออกจากเกมแล้ว",
   duelo_pausa: "หยุดชั่วคราว: {n} ออกไปครู่หนึ่ง",
+  duelo_pausa_el: "{n} หยุดเกมชั่วคราว",
   // D-12
   name_gate_7d: "หากพิมพ์ผิด แก้ไขได้หนึ่งครั้งภายใน 7 วันแรก",
   name_fix_title: "แก้ไขชื่อของคุณ",
@@ -966,4 +966,11 @@ export default {
   capl_share_fail: "แชร์รูปภาพไม่สำเร็จ",
   add_scan: "ค้นหา", // el botón de «Cerca de ti»
   add_scan_stop: "หยุด",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "ซ้าย",
+  game_k_gir: "หมุน",
+  game_k_der: "ขวา",
+  game_k_baj: "ลง",
+  game_k_sol: "ปล่อยลง",
+  game_c4_col: "คอลัมน์ {n}",
 };

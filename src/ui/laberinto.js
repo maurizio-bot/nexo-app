@@ -4,7 +4,7 @@
  * solo viajan los efectos:   fan   te mando una medusa;   over {s}   perdí, con mis puntos;   fin {s}   gané, con los míos.
  * Si los dos pierden a la vez, decide el puntaje. El resultado se apunta cuando llega la respuesta del otro.
  */
-import { abreDuelo, dueloLlega, manda, acaba, enPantalla, pintaMarcador, lienzo } from './duelo.js';
+import { abreDuelo, dueloLlega, manda, acaba, corre, pintaMarcador, lienzo } from './duelo.js';
 import { haptic } from './haptics.js';
 import { t } from './i18n.js';
 
@@ -120,7 +120,7 @@ function monta(g, campo) {
   campo.ontouchmove = function(e) { e.preventDefault(); var q = e.touches[0]; if (ini && hacia(q.clientX - ini[0], q.clientY - ini[1])) ini = [q.clientX, q.clientY]; };
   var tecla = function(e) { var d = { ArrowRight: 0, ArrowDown: 1, ArrowLeft: 2, ArrowUp: 3 }[e.key]; if (d !== undefined) s.G.y.q = d; };
   window.addEventListener('keydown', tecla);
-  (function cuadro(ts) { if (!vivo) return; if (antes && ts && !g.pausaEl && enPantalla(g)) pasa(g, ts - antes); antes = ts || 0; v.pinta(); window.requestAnimationFrame(cuadro); })();
+  (function cuadro(ts) { if (!vivo) return; if (antes && ts && corre(g)) pasa(g, ts - antes); antes = ts || 0; v.pinta(); window.requestAnimationFrame(cuadro); })();
   g.quita = function() { vivo = false; window.removeEventListener('keydown', tecla); campo.ontouchstart = campo.ontouchmove = null; };
 }
 function desmonta(g) { if (g.quita) { g.quita(); g.quita = null; } }

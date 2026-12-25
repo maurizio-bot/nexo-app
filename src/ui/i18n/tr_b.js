@@ -869,7 +869,6 @@ export default {
   lat_t: "Kırbaç", // D-9: látigo
   lat_txt: "🐙 Şrak!",
   lat_uno: "Kırbaç iki kişi arasındadır (bir kişinin sohbetini aç)",
-  lat_min: "Şimdilik yeter: {n} dk sonra dene",
   lat_seg: "Bir sonraki için {n} sn bekle",
   lat_off: "Kırbaç: sarsıntı ve ses yok",
   lat_on: "Kırbaç: yeniden hisset",
@@ -946,6 +945,7 @@ export default {
   duelo_ahora_no: "Şimdi değil",
   duelo_ido: "{n} oyundan ayrıldı",
   duelo_pausa: "Duraklatıldı: {n} kısa süre uzakta",
+  duelo_pausa_el: "{n} oyunu duraklattı",
   // D-12
   name_gate_7d: "Yanlış yazarsanız ilk 7 gün içinde bir kez düzeltebilirsiniz.",
   name_fix_title: "Adınızı düzeltin",
@@ -966,4 +966,11 @@ export default {
   capl_share_fail: "Görsel paylaşılamadı",
   add_scan: "Ara", // el botón de «Cerca de ti»
   add_scan_stop: "Durdur",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Sol",
+  game_k_gir: "Döndür",
+  game_k_der: "Sağ",
+  game_k_baj: "Aşağı",
+  game_k_sol: "Bırak",
+  game_c4_col: "Sütun {n}",
 };

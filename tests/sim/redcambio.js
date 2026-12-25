@@ -6,8 +6,8 @@
 //  W1  B le escribe: a A le llega en ≤ 10 s;
 //  W2  A le escribe a B: le llega en ≤ 10 s;
 //  W3  en el diagnóstico de A queda el cambio y cuánto tardaron los relés en volver;
-//  W5  (F-88) de datos a un Wi-Fi ya estable, con los datos aún puestos: las conexiones nuevas (tardan 1,5 s) se abren antes de soltar las de
-//      antes: A nunca se queda sin relés, y lo que se escriben en ese rato llega en ≤ 1,4 s, una sola vez;
+//  W5  (F-88) de datos a un Wi-Fi ya estable, con los datos aún puestos: las conexiones nuevas (tardan 3 s) se abren antes de soltar las de
+//      antes: A nunca se queda sin relés, y lo que se escriben en ese rato llega antes que ellas (≤ 2,7 s), una sola vez;
 //  W4  (3109) una ráfaga de avisos de red (como al volver la app) reabre los relés una sola vez y lo siguiente llega igual.
 // Uso: node redcambio.js <dir_build>
 'use strict';
@@ -131,7 +131,7 @@ function pickFile(p, name, b) {
   await sleep(3000);
   nA.datos = nA.sigue = true; nA.setWifi('casa'); nA.emit('onNetDatos', { on: true, type: '', sigue: true });
   await sleep(1500);
-  r1.opts.connectDelayMs = r2.opts.connectDelayMs = 1500;
+  r1.opts.connectDelayMs = r2.opts.connectDelayMs = 3000; // bastante más de lo que tarda un texto con la máquina lenta: si esperara a las nuevas, se vería
   const c5 = r1.stats.conns + r2.stats.conns; let sin5 = 0; const mira5 = setInterval(() => { if (!netA().online()) sin5++; }, 20);
   nA.datos = nA.sigue = false; nA.solapa = true; nA.netType = 'wifi';
   nA.emit('onNetDatos', { on: false, type: '', solapa: true }); nA.emit('onNetChange', { type: 'wifi', prev: 'cell' });
@@ -140,12 +140,12 @@ function pickFile(p, name, b) {
   const w5a = waitFor(() => vaultMsgs(A, idB).then((l) => l.some((m) => m.content === 'durante el relevo')), 30000).then(() => Date.now() - t5);
   const w5b = waitFor(() => vaultMsgs(B, idA).then((l) => l.some((m) => m.content === 'yo tambien durante')), 30000).then(() => Date.now() - t5);
   r.W5_a_recibe_ms = await w5a; r.W5_b_recibe_ms = await w5b;
-  await sleep(6000); clearInterval(mira5); nA.solapa = false; r1.opts.connectDelayMs = r2.opts.connectDelayMs = 1;
+  await sleep(9000); clearInterval(mira5); nA.solapa = false; r1.opts.connectDelayMs = r2.opts.connectDelayMs = 1;
   r.W5_veces_sin_reles = sin5; r.W5_conexiones_nuevas = r1.stats.conns + r2.stats.conns - c5;
   r.W5_abiertas_de_A = [r1, r2].map((x) => Array.from(x.wss.clients).filter((c) => c.tag.indexOf('p=A') >= 0 && c.readyState === 1).length).join();
   r.W5_repetidos = await vaultMsgs(A, idB).then((l) => l.filter((m) => m.content === 'durante el relevo').length);
   sendText(B, 'tras el relevo'); r.W5_despues = await waitFor(() => vaultMsgs(A, idB).then((l) => l.some((m) => m.content === 'tras el relevo')), 10000) !== null;
-  const w5 = r.W5_veces_sin_reles === 0 && r.W5_a_recibe_ms <= 1400 && r.W5_b_recibe_ms <= 1400 && r.W5_conexiones_nuevas === 2 && r.W5_abiertas_de_A === '1,1' && r.W5_repetidos === 1 && r.W5_despues;
+  const w5 = r.W5_veces_sin_reles === 0 && r.W5_a_recibe_ms <= 2700 && r.W5_b_recibe_ms <= 2700 && r.W5_conexiones_nuevas === 2 && r.W5_abiertas_de_A === '1,1' && r.W5_repetidos === 1 && r.W5_despues;
   r.W3_registro = logs.slice(k0).filter((l) => /\[A\].*\[NET\] (Cambio de red|Relés listos tras el cambio)/.test(l)).map((l) => l.replace(/^.*\[NET\] /, '').substring(0, 110));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = w5 && r.en_internet && r.mudas > 0 && r.W1_a_recibe_s !== null && r.W1_a_recibe_s <= 10 && r.W2_b_recibe_s !== null && r.W2_b_recibe_s <= 10 &&

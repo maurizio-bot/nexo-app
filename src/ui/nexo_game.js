@@ -156,12 +156,12 @@ export function openNexoGame() {
   ov.appendChild(canvas);
   var closeBtn = document.createElement('button');
   closeBtn.className = 'nexo-game-close'; closeBtn.textContent = '✕'; closeBtn.setAttribute('aria-label', t('misc_close_game', 'Cerrar juego'));
-  closeBtn.style.cssText = 'position:absolute;top:10px;right:12px;width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,0.12);color:#fff;font-size:18px;z-index:3;cursor:pointer;';
+  closeBtn.style.cssText = 'position:absolute;top:10px;right:12px;width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,255,255,0.12);color:#fff;font-size:18px;z-index:3;cursor:pointer;';
   ov.appendChild(closeBtn);
   // Dueño 08-12: «no había forma de pausar»: botón ⏸ (y pausa sola al salir de la app); tocar la pantalla o ▶ sigue
   var pauseBtn = document.createElement('button');
   pauseBtn.className = 'nexo-game-pause'; pauseBtn.textContent = '⏸'; pauseBtn.setAttribute('aria-label', t('game_pause', 'Pausa'));
-  pauseBtn.style.cssText = 'position:absolute;top:10px;right:60px;width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,0.12);color:#fff;font-size:16px;z-index:3;cursor:pointer;';
+  pauseBtn.style.cssText = 'position:absolute;top:10px;right:62px;width:44px;height:44px;border-radius:50%;border:none;background:rgba(255,255,255,0.12);color:#fff;font-size:16px;z-index:3;cursor:pointer;';
   ov.appendChild(pauseBtn);
   document.body.appendChild(ov);
 

@@ -36,7 +36,7 @@ export function showThanks() {
   o.id = 'nexo-thanks';
   o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;';
   var c = document.createElement('div');
-  c.style.cssText = 'width:100%;max-width:380px;max-height:86vh;overflow:auto;border-radius:22px;padding:24px 20px 18px;box-sizing:border-box;text-align:center;color:#fff;' +
+  c.style.cssText = 'width:100%;max-width:380px;max-height:86vh;display:flex;flex-direction:column;overflow:hidden;border-radius:22px;padding:24px 20px 18px;box-sizing:border-box;text-align:center;color:#fff;' +
     'background:linear-gradient(160deg,rgba(47,123,255,.18),rgba(138,61,255,.22));border:1px solid rgba(255,255,255,.16);';
   var h = document.createElement('div'); h.style.cssText = 'font-size:40px;line-height:1;margin-bottom:8px;'; h.textContent = '🙏';
   var ti = document.createElement('div'); ti.style.cssText = 'font-size:22px;font-weight:800;margin-bottom:6px;'; ti.textContent = t('about_thanks_title', '¡Gracias!');
@@ -52,7 +52,10 @@ export function showThanks() {
   });
   var sig = document.createElement('div'); sig.style.cssText = 'font-size:13px;color:rgba(255,255,255,.6);margin-bottom:14px;'; sig.textContent = t('about_thanks_sign', '— Con cariño, el creador de Nexbeat');
   var ok = document.createElement('button'); ok.className = 'nx-btn nx-btn-primary'; ok.id = 'nexo-thanks-close'; ok.textContent = t('close', 'Cerrar');
-  c.append(h, ti, p, ul, sig, ok);
+  ok.style.flex = '0 0 auto'; ok.style.marginTop = '12px';
+  var rueda = document.createElement('div'); rueda.style.cssText = 'flex:1 1 auto;min-height:0;overflow:auto;'; // rueda el texto; «Cerrar» queda siempre entero (25-12: con letra ancha salía cortado abajo)
+  rueda.append(h, ti, p, ul, sig);
+  c.append(rueda, ok);
   o.appendChild(c);
   var close = function () { if (o.parentNode) o.parentNode.removeChild(o); };
   ok.onclick = close;

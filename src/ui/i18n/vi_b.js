@@ -869,7 +869,6 @@ export default {
   lat_t: "Roi", // D-9: látigo
   lat_txt: "🐙 Vút!",
   lat_uno: "Roi chỉ dành cho hai người (mở đoạn chat của một liên hệ)",
-  lat_min: "Tạm đủ rồi: thử lại sau {n} phút",
   lat_seg: "Đợi {n} giây cho lần tiếp theo",
   lat_off: "Roi: không rung lắc, không âm thanh",
   lat_on: "Roi: cảm nhận lại",
@@ -946,6 +945,7 @@ export default {
   duelo_ahora_no: "Để sau",
   duelo_ido: "{n} đã rời ván chơi",
   duelo_pausa: "Tạm dừng: {n} ra ngoài một lát",
+  duelo_pausa_el: "{n} đã tạm dừng trò chơi",
   // D-12
   name_gate_7d: "Nếu nhập sai, bạn có thể sửa một lần trong 7 ngày đầu.",
   name_fix_title: "Sửa tên của bạn",
@@ -966,4 +966,11 @@ export default {
   capl_share_fail: "Không chia sẻ được ảnh",
   add_scan: "Tìm", // el botón de «Cerca de ti»
   add_scan_stop: "Dừng",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Trái",
+  game_k_gir: "Xoay",
+  game_k_der: "Phải",
+  game_k_baj: "Xuống",
+  game_k_sol: "Thả",
+  game_c4_col: "Cột {n}",
 };

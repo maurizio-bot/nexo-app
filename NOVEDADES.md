@@ -14,6 +14,52 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Pausa en todos los juegos: en tenis, laberinto y Tetris versus se para para los dos.
+- Botones más fáciles de tocar en toda la app, y con nombre para el lector de pantalla.
+- Lo que llega con la app cerrada entra a la primera, también los textos largos que se mandaron dos veces.
+- Látigo: ahora hasta 10 seguidos, uno cada 0,3 s, y luego una pausa de 5 s.
+- El aviso de «mensaje retenido» cuenta solo los mensajes de verdad.
+- Con tu contacto dormido en tu Wi-Fi, lo largo sale por internet.
+</es-419>
+<it-IT>
+- Pausa in tutti i giochi: in tennis, labirinto e Tetris versus si ferma per entrambi.
+- Pulsanti più facili da toccare in tutta l'app, con nome per il lettore di schermo.
+- Ciò che arriva ad app chiusa entra subito, anche i testi lunghi inviati due volte.
+- Frusta: ora fino a 10 di fila, uno ogni 0,3 s, poi una pausa di 5 s.
+- L’avviso «messaggio trattenuto» conta solo i messaggi veri.
+- Contatto inattivo sullo stesso Wi-Fi: testi lunghi e modifiche passano da internet.
+</it-IT>
+<en-US>
+- Pause in every game: in tennis, maze and Tetris versus it stops for both players.
+- Buttons are easier to tap across the app, and named for screen readers.
+- What arrives while the app is closed shows up right away, including long texts that were sent twice.
+- Whip: now up to 10 in a row, one every 0.3 s, then a 5 s pause.
+- The “message on hold” notice now counts real messages only.
+- Contact asleep on the same Wi-Fi: long texts and edits go over the internet.
+</en-US>
+<pt-BR>
+- Pausa em todos os jogos: no tênis, no labirinto e no Tetris versus, para os dois.
+- Botões mais fáceis de tocar em todo o app, e com nome para o leitor de tela.
+- O que chega com o app fechado entra de primeira, também os textos longos enviados duas vezes.
+- Chicote: agora até 10 seguidos, um a cada 0,3 s, e depois uma pausa de 5 s.
+- O aviso de «mensagem retida» conta só as mensagens de verdade.
+- Contato inativo no mesmo Wi-Fi: textos longos e edições vão pela internet.
+</pt-BR>
+<fr-FR>
+- Pause dans tous les jeux : au tennis, au labyrinthe et à Tetris versus, elle vaut pour les deux.
+- Boutons plus faciles à toucher dans toute l'app, nommés pour le lecteur d'écran.
+- Ce qui arrive app fermée s’affiche tout de suite, y compris les longs textes envoyés deux fois.
+- Fouet : jusqu’à 10 de suite, un toutes les 0,3 s, puis une pause de 5 s.
+- L’avis « message retenu » ne compte que les vrais messages.
+- Contact en veille sur votre Wi-Fi : les longs textes passent par internet.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3828 (d18-captura, rev/beeac06: D-18; 25-12-2026)
+
+<es-419>
 - Captura larga: en la información del chat, o al marcar dos o más mensajes, elige el primero y el último. Todo lo de en medio sale en una sola imagen para guardar o compartir.
 - Internet: algunos servidores frenaban a la app hasta 10 minutos y lo de un contacto recién agregado podía tardar. Ya no pasa, y se gastan menos datos al reconectar.
 </es-419>
@@ -33,11 +79,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Capture longue : dans les infos de la discussion, ou en sélectionnant deux messages ou plus, choisissez le premier et le dernier. Tout ce qui est entre les deux sort en une seule image à enregistrer ou à partager.
 - Internet : certains serveurs freinaient l’appli jusqu’à 10 minutes et les messages d’un contact tout juste ajouté pouvaient tarder. C’est corrigé, et la reconnexion consomme moins de données.
 </fr-FR>
-<!-- /APK -->
 
-## Historial
-
-### APK de f167-arreglo (F-167; 25-12-2026)
+### APK 3828, también (f167-arreglo: F-167; 25-12-2026)
 
 <es-419>
 - Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.

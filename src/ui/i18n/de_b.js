@@ -869,7 +869,6 @@ export default {
   lat_t: "Peitsche", // D-9: látigo
   lat_txt: "🐙 Peitschenhieb!",
   lat_uno: "Die Peitsche geht nur zu zweit (öffne den Chat eines Kontakts)",
-  lat_min: "Das reicht erst mal: Versuch es in {n} Min. wieder",
   lat_seg: "Warte {n} s bis zum nächsten Hieb",
   lat_off: "Peitsche: ohne Wackeln und Ton",
   lat_on: "Peitsche: wieder spüren",
@@ -946,6 +945,7 @@ export default {
   duelo_ahora_no: "Nicht jetzt",
   duelo_ido: "{n} hat das Spiel verlassen",
   duelo_pausa: "Pause: {n} ist kurz weg",
+  duelo_pausa_el: "{n} hat pausiert",
   // D-12
   name_gate_7d: "Bei einem Fehler kannst du ihn in den ersten 7 Tagen einmal korrigieren.",
   name_fix_title: "Korrigiere deinen Namen",
@@ -966,4 +966,11 @@ export default {
   capl_share_fail: "Das Bild konnte nicht geteilt werden",
   add_scan: "Suchen", // el botón de «Cerca de ti»
   add_scan_stop: "Stopp",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Links",
+  game_k_gir: "Drehen",
+  game_k_der: "Rechts",
+  game_k_baj: "Runter",
+  game_k_sol: "Fallen lassen",
+  game_c4_col: "Spalte {n}",
 };

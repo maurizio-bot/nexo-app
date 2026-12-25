@@ -161,3 +161,9 @@ export function _showPermissionError(permName, ms) {
 // v9.9.43: aviso informativo (no de error) arriba de la pantalla; ms = cuánto se ve
 // 07-12 (CI 3237): el aviso pasó a toast.js (sin dependencias) para que el arranque del Bluetooth lo use sin cargar toda la pantalla
 export { _showInfoToast, _hideInfoToast } from './toast.js';
+/** Alto de pantalla libre para un juego: la ventana menos las barras fijas de arriba (concierto, llamada minimizada). */
+export function _altoLibre() {
+  var h = window.innerHeight || 720;
+  ['nexo-cc-top', 'nexo-call-bar'].forEach(function(id) { var b = document.getElementById(id); if (b) h -= b.offsetHeight || 0; });
+  return h;
+}
