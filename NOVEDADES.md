@@ -15,35 +15,35 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Internet prestado: los teléfonos cercanos con Nexbeat se lo prestan. Salen tus textos y también fotos, audios y archivos pequeños: 25 MB al mes, más lo que preste el tuyo.
-- Si el tuyo no presta pudiendo, solo salen tus textos, con un límite al día.
+- Si el tuyo no presta pudiendo, tus textos tienen un límite al día.
 - En roaming no se prestan tus datos. Con Wi-Fi, sí.
 - Lo explica Ajustes → Seguridad y privacidad → «Cómo funciona el internet prestado».
 - «Aceptó tu solicitud» y «te escribió» se quitan a los 3 días de verlas.
 </es-419>
 <it-IT>
 - Internet prestato: i telefoni vicini con Nexbeat se lo prestano. Partono i tuoi testi e anche foto, audio e file piccoli: 25 MB al mese, più quello che presta il tuo.
-- Se il tuo non presta pur potendo, partono solo i testi, con un limite al giorno.
+- Se il tuo non presta pur potendo, i tuoi testi hanno un limite al giorno.
 - In roaming i tuoi dati non si prestano. Con il Wi-Fi, sì.
 - Lo spiega Impostazioni → Sicurezza e privacy → «Come funziona l'internet prestato».
 - «Ha accettato la tua richiesta» e «ti ha scritto» spariscono 3 giorni dopo averli visti.
 </it-IT>
 <en-US>
 - Borrowed internet: nearby phones with Nexbeat lend it to each other. Your texts go out, and photos, voice notes and small files too: 25 MB a month, plus whatever your phone lends.
-- If yours doesn’t lend when it could, only texts go out, with a daily limit.
+- If yours doesn’t lend when it could, your texts have a daily limit.
 - When roaming, your data isn’t lent. On Wi-Fi, it is.
 - See Settings → Security and privacy → “How borrowed internet works”.
 - “Accepted your request” and “wrote to you” go away 3 days after you see them.
 </en-US>
 <pt-BR>
 - Internet emprestada: os celulares próximos com Nexbeat emprestam entre si. Saem seus textos e também fotos, áudios e arquivos pequenos: 25 MB por mês, mais o que o seu emprestar.
-- Se o seu não emprestar podendo, só saem seus textos, com um limite por dia.
+- Se o seu não emprestar podendo, seus textos têm um limite por dia.
 - Em roaming, seus dados não são emprestados. Com Wi-Fi, sim.
 - Veja em Configurações → Segurança e privacidade → “Como funciona a internet emprestada”.
 - “Aceitou sua solicitação” e “escreveu para você” somem 3 dias depois de vistos.
 </pt-BR>
 <fr-FR>
 - Internet prêté : les téléphones proches avec Nexbeat se le prêtent. Tes textes partent, photos, audios et petits fichiers : 25 Mo par mois, plus ce que le tien prête.
-- S’il ne prête pas alors qu’il peut, seuls tes textes partent, avec une limite par jour.
+- S’il ne prête pas alors qu’il peut, tes textes ont une limite par jour.
 - En itinérance, tes données ne sont pas prêtées. En Wi-Fi, oui.
 - Voir Paramètres → Sécurité et confidentialité → « Comment fonctionne l'internet prêté ».
 - « A accepté ta demande » et « t’a écrit » partent 3 jours après lecture.
