@@ -1,0 +1,54 @@
+import com.nexo.ble.CuentaRed
+import com.nexo.ble.LanHub
+import com.nexo.ble.MedidaHilos
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.test.*
+
+// F-191 (b): de qué son los paquetes que manda y recibe la parte nativa, y qué hilos gastan el procesador. Solo números.
+class MedidaGastoTest {
+    private fun hilo(tid: Int, nombre: String, u: Int, s: Int, nace: Long) =
+        "$tid ($nombre) S 1 1 0 0 -1 1077936448 10 0 0 0 $u $s 0 0 20 0 40 0 $nace 123 456"
+
+    @Test fun losHilosSeSumanPorNombreSinNumeros() {
+        val h = MedidaHilos(1)
+        val f = h.foto(listOf(hilo(1, "com.nexo.app", 100, 20, 5), hilo(7, "pool-3-thread-1", 10, 0, 9), hilo(8, "pool-4-thread-2", 5, 5, 9)), 10)
+        assertEquals(1200L, f["principal"]); assertEquals(200L, f["pool-thread"])
+    }
+    @Test fun unHiloQueAcabaNoRestaYUnoNuevoConElMismoNumeroCuenta() {
+        val h = MedidaHilos(1)
+        h.foto(listOf(hilo(7, "nexo-ws", 50, 0, 9)), 10)
+        assertEquals(500L, h.foto(emptyList(), 10)["nexo-ws"])
+        assertEquals(530L, h.foto(listOf(hilo(7, "nexo-ws", 3, 0, 77)), 10)["nexo-ws"]) // otro hilo: nació después
+        assertEquals(550L, h.foto(listOf(hilo(7, "nexo-ws", 5, 0, 77)), 10)["nexo-ws"])
+    }
+    @Test fun nombreRaroOLineaRotaNoRompe() {
+        val f = MedidaHilos(1).foto(listOf("", "x", hilo(4, "a) (b", 1, 1, 3), "9 (corto) S 1"), 10)
+        assertEquals(mapOf("a) (b" to 20L), f)
+    }
+    @Test fun paquetesPorTamano() {
+        val c = CuentaRed()
+        c.nota("rele", true, 30); c.nota("rele", true, 1400); c.nota("rele", false, 1401); c.nota("rele", false, 0)
+        assertContentEquals(longArrayOf(2, 1430, 2, 1401), c.foto()["rele"])
+    }
+    // Dos LanHub de verdad por TCP: el latido va aparte de los mensajes
+    @Test fun elLatidoDeLaRedLocalVaAparte() {
+        val antes = CuentaRed.shared.foto(); val sube = CountDownLatch(2); val llega = CountDownLatch(1)
+        fun oye() = object : LanHub.Listener {
+            override fun onUp(nx: String) { sube.countDown() }
+            override fun onDown(nx: String) {}
+            override fun onMessage(nx: String, text: String) { llega.countDown() }
+        }
+        val a = LanHub({ "nxaaaaaaaa" }, oye(), autoPing = false); val b = LanHub({ "nxbbbbbbbb" }, oye(), autoPing = false)
+        try {
+            a.start(); a.connect("127.0.0.1", b.start())
+            assertTrue(sube.await(20, TimeUnit.SECONDS))
+            fun d(k: String, i: Int) = (CuentaRed.shared.foto()[k]?.get(i) ?: 0L) - (antes[k]?.get(i) ?: 0L)
+            repeat(5) { a.tick(1000L * it, 4000L) }
+            assertTrue(a.send("nxbbbbbbbb", "x".repeat(3000))); assertTrue(llega.await(20, TimeUnit.SECONDS))
+            // detrás del mensaje no queda ningún latido sin leer: b ya leyó los 5 y a ya mandó los 5
+            assertTrue(d("latido", 0) >= 5, "latidos mandados ${d("latido", 0)}"); assertTrue(d("latido", 2) >= 5)
+            assertTrue(d("local", 0) >= 3 && d("local", 1) >= 3000); assertTrue(d("local", 2) >= 3 && d("local", 3) >= 3000)
+        } finally { a.stop(); b.stop() }
+    }
+}

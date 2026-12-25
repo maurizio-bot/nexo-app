@@ -5,6 +5,9 @@
 //  B3  un rato cargando (sube) no cuenta como gasto;
 //  B5  (F-32) qué puso Nexbeat de ese gasto: procesador, teléfono despierto, pantalla, Wi-Fi, escaneo y candados por nombre, SOLO del rato
 //      detrás y sin cargar (lo de a la vista y lo de cargando no entra); y los MB de actualizaciones de la app aparte del uso;
+//  B6  (F-191 b) procesador con la app a la vista y detrás, con los hilos que más gastan (también cargando);
+//  B7  (F-191 b) paquetes por Wi-Fi y por datos móviles, enviados y recibidos, y los de cada red repartidos por causa; lo demás, «resto»;
+//  B8  (F-191 b) lo que gasta el servicio con la app cerrada también cuenta;
 //  B4  el resumen diario y el diagnóstico llevan esas líneas.
 // Uso: node bateria.js [dir_build]
 'use strict';
@@ -49,7 +52,32 @@ const { importSrc } = require('./srcmod');
   // B5b: la bajada se anota entera al acabar: lo de un rato no puede ser más que lo que se movió en ese rato (10 de 60 MB detrás, y otro rato de 20)
   const F = await importSrc('ui/usage_fondo.js'), rato = { ms: H, cpu: 0, desp: 0, k: {} };
   r.B5_recorte = / datos 30 MB \(10 MB de actualizaciones/.test(F.fondoLinea(F.fondoSuma(F.fondoSuma(null, rato, 10 * MB, 60 * MB), rato, 20 * MB, 0), (b) => Math.round(b / MB) + ' MB'));
-  const ok = r.B5_recorte && r.B5_rato && r.B5_procesador && r.B5_telefono && r.B5_radios && r.B5_candados && r.B5_datos && r.B1_tiempo && r.B1_vista && r.B2_fondo && r.B3_carga_no_cuenta;
+  // B6 y B7: otro día, con el módulo recién arrancado y una muestra guardada de la vez anterior
+  vis = 'visible'; ls.clear(); now = Date.parse('2026-11-16T08:00:00'); level = 90; charging = false; let ini = 0, hilos = {}, red = {}, px = [1000, 1000], net = 'Wi-Fi', real = 0, cpu = 0;
+  window.Capacitor.Plugins.NexoBLE.getPowerStatus = async () => ({ level, charging, rx, tx: 0, prx: px[0], ptx: px[1], net, med: { cpu, desp: real, real, ini, k: {}, hilos: Object.assign({}, hilos), red: JSON.parse(JSON.stringify(red)) } });
+  const R = await importSrc('core/diag/uso_red.js'), muestra = async () => { await window.__nexoPower.sample(); await tick(); };
+  const min = 60000; real = 10 * H; cpu = 2 * min; hilos = { principal: min }; red = { latido: [100, 6500, 100, 6500] };
+  await muestra();
+  // 30 min a la vista, Wi-Fi: 45 min de procesador; 9.000 latidos, 600 por el relé de la app y 40 del buzón
+  now += 30 * min; real += 30 * min; cpu += 45 * min; hilos = { principal: 11 * min, RenderThread: 20 * min, 'nexo-ws': 1000 }; red = { latido: [4600, 299000, 4600, 299000], rele: [50, 9000, 150, 20000] }; px = [7000, 6000];
+  R.redRele({}, 'x'.repeat(3000), true); R.redRele({}, 'y', false); R.redRele({ gw: true }, 'y'.repeat(99999), true); R.redRele({}, '["EVENT",{"id":"a","kind":1064,"content":"' + 'z'.repeat(28000) + '"}]', true);
+  R.redNota('llamada', true, 500, 90000);
+  await setVis('hidden'); await setVis('hidden');
+  // 2 h detrás, con datos móviles, y el proceso arrancó de nuevo entre medio (sus cuentas vuelven a empezar)
+  net = 'datos móviles'; now += min; real += min; await muestra(); // el cambio de red: ni una ni otra
+  now += 2 * H; real += 2 * H; ini = real - H; cpu = 6 * min; hilos = { 'nexo-ws': 5 * min }; red = { rele: [200, 40000, 300, 60000] }; px = [7600, 6400]; charging = true;
+  await muestra();
+  const g = P.powerLines('2026-11-16'); r.gasto = g.filter((l) => /^(procesador|paquetes)/.test(l));
+  const lc = g.find((l) => /^procesador de Nexbeat/.test(l)) || '', lw = g.find((l) => /^paquetes por Wi-Fi/.test(l)) || '', lm = g.find((l) => /^paquetes por datos móviles/.test(l)) || '';
+  r.B6_vista = /a la vista 45 min en 30 min \(RenderThread 20 min, principal 10 min/.test(lc);
+  r.B6_detras = /detrás 6 min en 1 h \(nexo-ws 5 min/.test(lc);
+  r.B7_wifi = /enviados 5000, recibidos 6000/.test(lw) && /latido de la red local 9000 \(571 KB\)/.test(lw) && /llamadas 500/.test(lw) && /buzón de archivos 21/.test(lw) && /relés del nativo 200/.test(lw) && /relés de la app 4 /.test(lw) && /resto 1275/.test(lw);
+  r.B7_movil = /enviados 400, recibidos 600/.test(lm) && /relés del nativo 500/.test(lm) && /resto 500/.test(lm) && !/latido/.test(lm);
+  // B8: la app se cierra y se abre otra vez (módulo nuevo): lo gastado entre medio por el servicio no se pierde
+  now += 60 * min; real += 60 * min; cpu += 3 * min; px[1] += 100;
+  const P2 = await import(require('url').pathToFileURL(require('path').join(require('./srcmod').buildDir, 'src/ui/usage_power.js')).href + '?otra'); vis = 'visible'; P2.powerInit(); await tick(); await tick();
+  r.B8_cerrada = P2.powerLines('2026-11-16').some((l) => /detrás 9 min en 2 h/.test(l)) && P2.powerLines('2026-11-16').some((l) => /datos móviles: enviados 500,/.test(l));
+  const ok = r.B8_cerrada && r.B6_vista && r.B6_detras && r.B7_wifi && r.B7_movil && r.B5_recorte && r.B5_rato && r.B5_procesador && r.B5_telefono && r.B5_radios && r.B5_candados && r.B5_datos && r.B1_tiempo && r.B1_vista && r.B2_fondo && r.B3_carga_no_cuenta;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BATERIA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
