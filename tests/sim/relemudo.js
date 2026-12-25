@@ -9,6 +9,8 @@
 //  C5 (T-RELEMUDO) lo mismo con el OK de OTRO envío anterior (el aviso de presencia al conectar) todavía en camino: llega después de mandar el sobre y no prueba que ese
 //     sobre salga. Pasaba por viva: 12 s sin aviso y sin reconectar. El OK viejo se suelta a mano, justo tras mandar (sin tiempos fijos)
 //  C6 un relé lento pero vivo (contesta a los 4 s) no se reconecta: el sobre se confirma
+//  C7 (lectura en frío) línea lenta pero viva: el OK de algo anterior llega pasados los 3 s y el del sobre a los 6 s: no se corta
+//  C8 (lectura en frío) la conexión se relevó (cambio de red) después de mandar el sobre: la nueva, recién abierta, no se corta
 // Uso: node relemudo.js [dir_build]   (roja antes: node relemudo.js builds/<anterior>)
 'use strict';
 const { NostrRelay } = require('./nostr_relay');
@@ -101,6 +103,30 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   await net4._publish(net4._marcar(ev('c6'), 'chat')).catch((e) => { err6 = e; });
   ok('C6_lento_pero_vivo_no_se_corta', !err6 && ml.stats.conns === conns2, 'err=' + (err6 && err6.code) + ' conexiones ' + conns2 + '→' + ml.stats.conns);
   ml.stop();
+  // C7 y C8: una conexión propia cada una
+  const abre = async (nx) => {
+    const m = new NostrRelay(), U = await m.start(), n = new NetLink({ localNexoId: nx, getBLEContacts: () => [], _onNetPayload: () => {} });
+    n._saveState = () => {}; window.NEXO_NET_RELAYS = [U]; n._connect(U);
+    for (let i = 0; i < 100 && n.openRelayUrls().length < 1; i++) await sleep(50);
+    return { m, U, n, x: n.relays.get(U), c: m.stats.conns };
+  };
+  const c7 = async () => {
+    const a = await abre('nxa0000005'), previo = ev('c7previo');
+    a.m.opts.latencyMs = 3500; a.n._publish(a.n._marcar(previo, 'chat')).catch(() => {}); // su OK llega a los 3,5 s
+    await sleep(100); a.m.opts.latencyMs = 6000;
+    let e = null; await a.n._publish(a.n._marcar(ev('c7'), 'chat')).catch((q) => { e = q; });
+    ok('C7_linea_lenta_no_se_corta', !e && a.m.stats.conns === a.c, 'err=' + (e && e.code) + ' conexiones ' + a.c + '→' + a.m.stats.conns);
+    a.m.stop();
+  };
+  const c8 = async () => {
+    const a = await abre('nxa0000006'); a.m.medioCerrar(500);
+    const p = a.n._publish(a.n._marcar(ev('c8'), 'chat')).catch(() => {});
+    await sleep(3500); a.n._relevo(a.U, a.x);
+    await p; await sleep(300);
+    ok('C8_la_recien_relevada_no_se_corta', a.m.stats.conns === a.c + 1, 'conexiones ' + a.c + '→' + a.m.stats.conns);
+    a.m.stop();
+  };
+  await Promise.all([c7(), c8()]);
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('RELEMUDO ' + JSON.stringify(r));
   [mudo, s1, s2].forEach((q) => q.stop());
