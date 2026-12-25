@@ -20,9 +20,11 @@ const vaultDeleteMessage = () => Promise.resolve();
 const _failStatus = () => 'failed';
 // (SEG-F: la forma de la firma de cada texto, la de verdad)
 const grpFirmaForma = new Function(fs.readFileSync(path.join(buildDir, 'src', 'core', 'firma_forma.js'), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '') + '\nreturn grpFirmaForma;')();
-const make = new Function('window', 'crypto', 'CustomEvent', 'vaultDeleteMessage', '_failStatus', 'grpFirmaForma',
+// (F-167: el corte por carácter completo, el de verdad)
+const corta = new Function(fs.readFileSync(path.join(buildDir, 'src', 'ui', 'corta.js'), 'utf8').replace(/^export /gm, '') + '\nreturn corta;')();
+const make = new Function('window', 'crypto', 'CustomEvent', 'vaultDeleteMessage', '_failStatus', 'grpFirmaForma', 'corta',
   src + '\nreturn { Groups };');
-const { Groups } = make(win, webcrypto, CustomEvent, vaultDeleteMessage, _failStatus, grpFirmaForma);
+const { Groups } = make(win, webcrypto, CustomEvent, vaultDeleteMessage, _failStatus, grpFirmaForma, corta);
 
 // Contactos de mentira: registra lo que groups pide guardar como contactos compartidos (para ver si cuela claves)
 const shared = [];
