@@ -86,6 +86,7 @@ export var fenixGuardaMixin = {
   },
   // Queda uno y ya pasaron los 7 días: se deja poner el PIN del respaldo sin contestar (si no, quien olvidó la respuesta quedaría atado al apartado)
   _gdPinLibre() { if (this.pz || !this._gdHay()) return false; var el = this._eligible(); return el.length === 1 && this._gdBaja(el) && !this._gdPara(el); },
+  _gdDe(nx) { return this._contacts().filter(function(c) { return _id(c) === nx; })[0]; },
   _gdHecho(s) { if (s.gd) { delete s.gd.b; delete s.gd.ya; } }, // reparto nuevo: lo pendiente ya está
   // La vuelta de un respaldo que espera: los mensajes, y la copia de AHORA y los pingeos a quien no está apartado
   async _gdVuelta(el) {
@@ -93,7 +94,9 @@ export var fenixGuardaMixin = {
     if (!s.blob && await this._maybeBackup()) await this._saveState(); // (rehecho justo antes y sin copia todavía)
     if (!this.roto.msgs) { if (s.segPend) await this._segRecifrar(); await this._segRehacer(); await this._fxSoltar(); await this._msgTick(el); }
     for (var i = 0; i < list.length; i++) {
-      var nx = list[i], n = s.nodes[nx]; if (n.lost || g.ap[nx] || isBlocked(nx)) continue;
+      var nx = list[i], n = s.nodes[nx]; if (n.lost) continue;
+      // Al bloqueado no se le manda nada, salvo la parte de la copia que espera si aún le falta: sin ella no se juntaría (no lo nota: ya guardaba una)
+      if ((g.ap[nx] || isBlocked(nx)) && (n.ep === s.ep || !isBlocked(nx) || g.a[nx] !== _k(this._gdDe(nx)))) continue;
       var devF = this._devArchivo(nx), dev = this._readyDevice(nx); if (!devF && !dev) continue;
       if (!this._esPar(nx, devF, dev)) { this._askKx(nx, devF || dev); continue; }
       if (n.ep !== s.ep) { if (devF) await this._put(nx, devF, n); } else if (this._tocaPrueba(n, dev, now)) this._ping(nx, dev || devF, n);

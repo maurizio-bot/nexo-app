@@ -1,0 +1,105 @@
+// SEG-M2 (dueño 25-12; el porqué, en el repo privado): quién guarda el respaldo con pregunta personal puesta. El motor del dueño, sin radio; la app entera va en
+// guardianborrado.js. Cada caso: contactos de antes con su parte y la pregunta puesta; se mira qué partes tiene cada teléfono y quiénes juntan las que hacen falta.
+//  L1 otro agrega 2 y borra a todos: los suyos no reciben nada en 30 días; L2 agrega 10 y pasan los días: algunos guardan parte, pero nunca bastan entre ellos, ni con uno de antes;
+//  L3 adelantar la fecha no acorta nada; L4 el ID de un amigo con otra clave es alguien nuevo: 7 días, y no recibe nada antes; L5 contestar lo hace al momento; mal contestada, no
+//  P1 queda uno: hasta los 7 días el PIN del respaldo pide la respuesta, después no, y el respaldo sale con él; P2 borrar y bloquear con 1 a 5 contactos: 4 o 3 al momento, menos a los
+//  7 días, sin nadie de antes hasta contestar; P3 desbloquear: vuelve sin esperar y sin copia nueva; P4 durante la espera los de antes juntan lo que hace falta; P5 apartar a dos seguidos
+//  con una parte a medio entregar: la copia que espera se acaba de entregar; P6 apartar a otro no alarga ni acorta el plazo del primero.
+// El tiempo es el que cuenta el teléfono (tel.ms); la fecha va aparte. Uso: node guardianfrio.js [caso]
+'use strict';
+const { JSDOM } = require('jsdom');
+const { importSrc } = require('./srcmod');
+const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', DIA = 86400000, solo = process.argv.slice(2).filter((a) => /^[LP]\d/.test(a));
+(async () => {
+  const lg = console.log; if (!process.argv.includes('--ver')) { console.log = () => {}; console.warn = () => {}; }
+  const realNow = Date.now; let salto = 0; Date.now = () => realNow() + salto;
+  const w = new JSDOM('<!doctype html><body></body>', { url: 'https://g.nexo.test/' }).window; global.window = w; global.document = w.document; global.CustomEvent = w.CustomEvent; global.localStorage = w.localStorage;
+  Object.defineProperty(w, 'crypto', { value: globalThis.crypto, configurable: true });
+  const tel = { ms: 1000, arranque: 1 }, files = new Map();
+  w.Capacitor = { Plugins: { NexoBLE: { fxTiempo: async () => Object.assign({}, tel), loadFromFile: async ({ filename: f }) => (files.has(f) ? { exists: true, content: files.get(f) } : { exists: false }), saveToFile: async ({ filename: f, content }) => { files.set(f, content); return {}; }, deleteFile: async ({ filename: f }) => { files.delete(f); return {}; } } } };
+  global.Capacitor = w.Capacitor;
+  const F = await importSrc('fenix/fenix.js'), B = await importSrc('ui/bloqueo.js'), ME = 'nxzzzzzzzz', nx = (l) => 'nx' + l.repeat(8), ok = {}, info = {};
+  const con = (l, k) => ({ nexoId: nx(l), publicKey: 'pk-' + (k || l), proto: 2, fx: 9, pg: 1, name: l });
+  // El dueño con `letras` de contactos; tl = lo que guarda cada teléfono; lejos = sin conexión
+  const monta = async (letras) => {
+    B.blockedIds().forEach((id) => B.setBlocked(id, false)); salto = 0; tel.ms = 1000; files.clear();
+    const m = { cs: letras.split('').map((l) => con(l)), tl: {}, lejos: {} };
+    const f = m.f = F.createFenix({ localNexoId: ME, localDeviceName: 'Ana', _foreground: false, getBLEContacts: () => m.cs, ackSystem: { sendFile: async (dev, id, data) => {
+      const o = JSON.parse(Buffer.from(data, 'base64').toString('utf8')), g = dev.slice(3); if (o.share) m.tl[g] = { ep: o.ep, idx: o.idx, t: o.t, pg: !!o.pg }; } } });
+    f.roto = {}; f.ent = null; f._ros = async () => null; f._account = async () => ({ identity: { x: 1 }, contacts: m.cs.map((c) => c.nexoId + c.publicKey) }); f.tick = () => {}; f._msgTick = async () => {};
+    f._devArchivo = f._readyDevice = (g) => (m.cs.some((c) => c.nexoId === g) && !m.lejos[g] ? 'BT:' + g : null); f._esPar = () => true;
+    f._ping = (g, dev, n) => { n.lastPing = n.lastPingBt = Date.now(); if (m.tl[g] && m.tl[g].ep === n.ep) n.lastProof = Date.now(); };
+    f._ctlSigned = async (dev, g, o) => { if (o.type === 'fd') { const h = /^hasta:(\d+)/.exec(o.n || ''); if (m.tl[g] && (!h || m.tl[g].ep <= Number(h[1]))) delete m.tl[g]; } };
+    letras.split('').forEach((l) => { f.opPeers.set(nx(l), 1); f.notaPg(nx(l), 1); });
+    m.v = async (n) => { for (let i = 0; i < (n || 3); i++) { f.cfg.rebuildMs = 0; f._pgUlt = {}; await f._ownerTick(); await new Promise((r) => setTimeout(r, 0)); } };
+    m.pasa = async (dias, fecha) => { for (let i = 0; i < Math.ceil(dias); i++) { const d = Math.min(1, dias - i) * DIA; tel.ms += d; if (fecha !== false) salto += d; await m.v(2); } };
+    m.borra = async (l) => { m.cs = m.cs.filter((c) => c.nexoId !== nx(l)); await f.onContactRemoved(nx(l)); await m.v(); };
+    m.bloquea = async (l, si) => { B.setBlocked(nx(l), si !== false); await m.v(); };
+    m.agrega = async (l, k) => { m.cs = m.cs.concat(con(l, k)); f.opPeers.set(nx(l), 1); f.notaPg(nx(l), 1); await m.v(); };
+    // ¿Estos teléfonos juntan las partes de una misma copia?
+    m.juntan = (letras2) => { const e = {}; letras2.split('').forEach((l) => { const g = m.tl[nx(l)]; if (g) { (e[g.ep] = e[g.ep] || { t: g.t, i: {} }).i[g.idx] = 1; } }); return Object.keys(e).some((x) => Object.keys(e[x].i).length >= e[x].t); };
+    m.foto = () => [f.state.ep, f.state.t, f.state.n, f.state.k, f.state.redo || ''].join('|'); m.quien = () => Object.keys(m.tl).filter((g) => m.tl[g].ep === f.state.ep).map((g) => g[2]).sort().join('');
+    await m.v(); const e = await f.setPregunta(Q, A); if (!f.state) return m; for (let i = 0; i < 40 && m.quien() !== letras; i++) await m.v(1); await m.v(2); m.F0 = m.foto(); if (letras.length > 1 && (e || !f.state.pg || m.quien() !== letras)) info['monta_' + letras] = [e, m.quien(), m.foto().slice(0, 9)];
+    return m;
+  };
+  const caso = async (n, fn) => { if (solo.length && !solo.some((s) => n.indexOf(s) === 0)) return; try { const x = await fn(); ok[n] = x === true; if (x !== true) info[n] = x; } catch (e) { ok[n] = false; info[n] = String((e && e.stack) || e).slice(0, 300); } };
+
+  await caso('L1_agrega_2_y_borra_a_todos', async () => {
+    const m = await monta('bcd'); await m.agrega('x'); await m.agrega('y'); m.F0 = m.foto(); for (const l of 'bcd') await m.borra(l); await m.pasa(30);
+    return (m.foto() === m.F0 && !m.tl[nx('x')] && !m.tl[nx('y')] && m.juntan('bcd') && !m.juntan('xy')) || [m.F0.slice(0, 9), m.foto().slice(0, 9), m.tl];
+  });
+  await caso('L2_agrega_10_y_pasan_los_dias', async () => {
+    const m = await monta('bcd'), N = 'efghijkmnp'; for (const l of N) await m.agrega(l); const antes = N.split('').some((l) => m.tl[nx(l)]); await m.pasa(6.5); const seis = N.split('').some((l) => m.tl[nx(l)]); await m.pasa(1); const guardan = N.split('').filter((l) => m.tl[nx(l)]).length; let solos = m.juntan(N);
+    for (const l of 'bcd') { await m.borra(l); await m.pasa(8); solos = solos || m.juntan(N); } await m.pasa(30);
+    return (!antes && !seis && guardan > 0 && !solos && !m.juntan(N)) || [antes, seis, guardan, solos, m.tl, m.foto().slice(0, 9)];
+  });
+  await caso('L3_adelantar_la_fecha', async () => {
+    const m = await monta('bcd'); await m.agrega('x'); await m.agrega('y'); salto += 400 * DIA; await m.v(); const x1 = !!m.tl[nx('x')]; await m.borra('d'); salto += 400 * DIA; await m.v(4); const F1 = m.foto(); m.lejos[nx('b')] = 1; salto += 400 * DIA; await m.v(4);
+    return (!x1 && !m.tl[nx('x')] && m.foto() === F1 && m.f.state.t === 3 && m.juntan('bcd')) || [x1, m.F0.slice(0, 9), F1.slice(0, 9), m.foto().slice(0, 9), m.tl];
+  });
+  await caso('L4_ID_de_un_amigo_con_otra_clave', async () => {
+    const m = await monta('bcd'); delete m.tl[nx('d')]; m.cs[2] = con('d', 'otra'); m.f.state.accHash = null; await m.v(4); const luego = !!m.tl[nx('d')], F1 = m.foto() === m.F0; await m.pasa(6.5); const seis = !!m.tl[nx('d')]; await m.pasa(1);
+    return (!luego && F1 && !seis && m.f.state.t === 3 && m.quien() === 'bcd') || [luego, F1, seis, m.foto().slice(0, 9), m.tl];
+  });
+  await caso('L5_contestar_durante_la_espera', async () => {
+    const m = await monta('bcd'); await m.agrega('x'); m.F0 = m.foto(); await m.borra('d'); await m.borra('c'); await m.f.puertaPregunta('un plato'); await m.v(); const mala = m.foto() === m.F0; salto += 3600000; const p = await m.f.puertaPregunta(A); await m.v(4);
+    return (mala && p.ok === true && m.f.state.t === 2 && m.f.state.n === 2 && m.quien() === 'bx' && m.foto() !== m.F0) || [mala, p, m.foto().slice(0, 9), m.quien()];
+  });
+  await caso('P1_PIN_con_uno_solo', async () => {
+    const m = await monta('bc'); await m.borra('c'); const ya = await m.f.puertaPin(); await m.pasa(6.5); const seis = await m.f.puertaPin(); await m.pasa(1); const luego = await m.f.puertaPin(), pide = m.f.status ? m.f.status().needPin : null;
+    await m.f.setPin('48392071'); await m.v(5); const s = m.f.state; await m.pasa(1);
+    return (!ya && !seis && luego && pide === true && s.pin === true && s.t === 1 && m.quien() === 'b') || [ya, seis, luego, pide, m.foto().slice(0, 9), m.tl];
+  });
+  for (const via of ['borra', 'bloquea']) await caso('P2_' + via + '_con_1_a_5', async () => {
+    const r = {};
+    for (const L of ['b', 'bc', 'bcd', 'bcde', 'bcdef']) {
+      const m = await monta(L); if (L === 'b') { await m.f.setPin('48392071'); await m.v(6); m.F0 = m.foto(); }
+      const u = L.slice(-1); await m[via](u); await m.v(4); const ya = m.foto() !== m.F0; await m.pasa(7.5); await m.v(3); r[L.length] = [ya, m.foto() !== m.F0, m.f.state.t, m.quien().indexOf(u) < 0 || !m.foto || m.foto() === m.F0];
+    }
+    const t = (k) => r[k].slice(0, 3).join(); // con 5, el último no guardaba parte; con 2, a los 7 días falta el PIN y la copia de los dos sigue
+    return (t(1) === 'true,true,1' && t(2) === 'false,true,2' && t(3) === 'false,true,2' && t(4) === 'true,true,3' && r[5][2] === 4 && r[3][3] && r[4][3] && r[5][3]) || r;
+  });
+  await caso('P3_desbloquear_vuelve_sin_esperar', async () => {
+    const m = await monta('bcd'); await m.bloquea('d'); await m.pasa(3); const para = m.f._gdPara(m.f._eligible()); await m.bloquea('d', false); const libre = !m.f._gdPara(m.f._eligible()) && m.f._eligible().length === 3; await m.pasa(5);
+    return (para && libre && m.f.state.t === 3 && m.f.state.k === m.F0.split('|')[3] && m.quien() === 'bcd') || [para, libre, m.F0.slice(0, 9), m.foto().slice(0, 9), m.tl];
+  });
+  await caso('P4_recuperar_durante_la_espera', async () => {
+    const m = await monta('bcd'); await m.borra('d'); await m.pasa(3); await m.agrega('x'); await m.pasa(3);
+    return (m.juntan('bcd') && m.quien() === 'bcd' && !m.juntan('bc')) || [m.foto().slice(0, 9), m.tl];
+  });
+  await caso('P5_dos_seguidos_a_medio_entregar', async () => {
+    const r = [];
+    for (const via of ['bloquea', 'borra']) { // al bloqueado le falta su parte de la copia que espera: se le entrega (no lo nota, ya guardaba una); al borrado ya no se puede, y contestar lo arregla
+      const m = await monta('bcde'); m.lejos[nx('c')] = m.lejos[nx('d')] = 1; await m[via]('e'); r.push(m.quien()); await m[via]('d'); m.lejos = {}; await m.v(4); r.push(via === 'borra' || m.juntan('bcd'));
+      if (via === 'borra') { await m.f.puertaPregunta(A); await m.v(4); } else await m.pasa(7.5); r.push(m.f.state.t, m.juntan('bc'));
+    }
+    return JSON.stringify(r) === '["b",true,2,true,"b",true,2,true]' || r;
+  });
+  await caso('P6_cada_uno_con_su_plazo', async () => {
+    const m = await monta('bcd'); await m.borra('d'); await m.pasa(4); await m.agrega('x'); await m.bloquea('x'); await m.pasa(3.5); const uno = m.f.state.t;
+    return uno === 2 || [uno, m.foto().slice(0, 9), JSON.stringify(m.f.state.gd)];
+  });
+
+  const FALLOS = Object.keys(ok).filter((k) => !ok[k]); console.log = lg;
+  console.log('GUARDIANFRIO ' + JSON.stringify({ prueba: 'guardianfrio', ok, FALLOS, info })); process.exit(FALLOS.length ? 1 : 0);
+})().catch((e) => { process.stdout.write('GUARDIANFRIO ' + JSON.stringify({ prueba: 'guardianfrio', FALLOS: ['error'], error: String((e && e.stack) || e).slice(0, 600) }) + '\n'); process.exit(1); });
