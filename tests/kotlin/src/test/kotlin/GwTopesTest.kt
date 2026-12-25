@@ -37,6 +37,6 @@ class GwTopesTest {
         assertEquals(0, w().uso("nx0", t0).d); assertEquals(1, w().uso("nx${GwTopes.GENTE_MAX + 4}", t0).d); assertEquals(GwTopes.GENTE_MAX + 5L, w().total(t0))
     }
     @Test fun elNombreDelEnlaceEsElDeLaApp() {
-        assertEquals("link|nxaaaaaaaa", GwTopes.enlace("nxaaaaaaaa", "AA:BB")); assertEquals("link|mac:aabb", GwTopes.enlace(null, "AA:BB"))
+        assertEquals("link|nxaaaaaaaa", GwTopes.enlace("nxaaaaaaaa", "AA:BB")); assertEquals("link|mac:aabb", GwTopes.enlace(null, "AA:BB")); assertEquals("link|nxaaaaaaaa", GwTopes.enlace(null, "lan:nxaaaaaaaa"), "por Wi-Fi local")
     }
 }

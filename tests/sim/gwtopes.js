@@ -4,6 +4,7 @@
 //   2. A ya gastó su día con la app de B1 cerrada: al volver la app no hay otro tanto; el archivo espera, sin ✗, y los textos salen.
 //   3. Al día siguiente (el nativo ya no lo tiene apuntado, y la app tampoco) el archivo sale solo.
 //   4. Lo mismo con el total del día de B1 gastado con otros.
+//   5 y 6. Una respuesta de ayer no cuenta como de hoy, y un reloj adelantado que se corrige no deja puesto el tope por hora.
 // Contraprueba: la build anterior no apunta nada y presta otra vez el día entero. Uso: node gwtopes.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -125,5 +126,13 @@ async function findMsg(p, from, b64, own) {
   const tres = await manda('tres.bin', 50000); ok('P4_los_textos_salen', await texto('y este también'));
   await sleep(8000);
   ok('P4_el_total_es_uno', !(await llego(tres)()));
+  // 5: la respuesta del nativo es de ayer (cruzó la medianoche): no cuenta como gasto de hoy
+  T.q = { [idA]: [Date.now() - 2 * 3600000, 0, 100 * MB] }; T.dia = Math.floor(Date.now() / 86400000) - 1; r.reabre5_s = await reabre();
+  r.tres_s = await waitFor(llego(tres), 60000); ok('P5_lo_de_ayer_no_es_de_hoy', r.tres_s !== null);
+  // 6: el reloj iba adelantado y se corrigió: la hora que empezó «en el futuro» no deja el tope puesto
+  T.q = {}; T.t = 0; delete T.dia; r.reabre6_s = await reabre();
+  gB.blobBytes.set(idA, { h0: Date.now() + 5 * 3600000, h: 100 * MB, day: new Date().toISOString().substring(0, 10), d: 0 });
+  const cuatro = await manda('cuatro.bin', 50000);
+  r.cuatro_s = await waitFor(llego(cuatro), 60000); ok('P6_reloj_corregido', r.cuatro_s !== null);
   sal();
 })().catch((e) => { console.log('GWTOPES ' + JSON.stringify({ prueba: 'gwtopes', resultado: 'FALLO', fallos: [String(e && e.stack).slice(0, 400)] })); process.exit(1); });

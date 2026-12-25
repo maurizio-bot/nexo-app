@@ -892,7 +892,7 @@ export class GwLink {
     var bs = keys.map(function(k) {
       var b = self.blobBytes.get(k);
       if (!b) { b = { h0: now, h: 0, day: day, d: 0 }; self.blobBytes.set(k, b); }
-      if (now - b.h0 >= 3600000) { b.h0 = now; b.h = 0; }
+      if (now - b.h0 >= 3600000 || now < b.h0) { b.h0 = now; b.h = 0; } // (o el reloj iba adelantado)
       if (b.day !== day) { b.day = day; b.d = 0; }
       return b;
     });

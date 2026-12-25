@@ -2597,7 +2597,7 @@ class NativePhone {
         if (op === 'tope') {
           const P = R.topes = R.topes || { q: {}, t: 0 }, n = c.getInt('bytes') || 0, ya = Date.now();
           const suma = (k) => { const x = P.q[k] || [ya, 0, 0]; if (ya - x[0] >= 3600000) { x[0] = ya; x[1] = 0; } x[1] += n; x[2] += n; if (n) P.q[k] = x; return x.slice(); };
-          out.tope = { de: suma(c.getString('id') || ''), enlace: suma('link|' + (c.getString('enlace') || '')), t: P.t += n };
+          out.tope = { de: suma(c.getString('id') || ''), enlace: suma('link|' + (c.getString('enlace') || '')), t: P.t += n, dia: P.dia === undefined ? Math.floor(ya / 86400000) : P.dia };
         }
         if (op === 'red' && R.dice) out.red = R.dice;
         R.texto = g.texto(); (R.ops = R.ops || []).push(op); c.resolve(out);

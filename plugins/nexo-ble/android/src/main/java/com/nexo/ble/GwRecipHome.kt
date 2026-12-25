@@ -152,9 +152,9 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
             "archivoBolsa" -> mas.put("ok", c.bolsa(tam))
             // F-184: {id, enlace (gw_link.js, _linkKey), bytes} → lo gastado por esa persona y por ese enlace [empezó la hora, esa hora, hoy] y el total de hoy
             "tope" -> {
-                val t = System.currentTimeMillis(); val ks = listOf(de, "link|" + (call.getString("enlace") ?: "").lowercase().take(64)); val w = GwRecipHome.topes(ctx); w.gasta(ks, tam, t)
-                val u = ks.map { k -> w.uso(k, t).let { org.json.JSONArray().put(it.h0).put(it.h).put(it.d) } }
-                mas.put("tope", org.json.JSONObject().put("de", u[0]).put("enlace", u[1]).put("t", w.total(t)))
+                val t = System.currentTimeMillis(); val ks = listOf(de, "link|" + (call.getString("enlace") ?: "").lowercase().take(64)); val w = GwRecipHome.topes(ctx); val (usos, total) = w.gasta(ks, tam, t)
+                val u = usos.map { org.json.JSONArray().put(it.h0).put(it.h).put(it.d) }
+                mas.put("tope", org.json.JSONObject().put("de", u[0]).put("enlace", u[1]).put("t", total).put("dia", w.dia(t)))
             }
             "" -> { }
             else -> { call.reject("operación desconocida"); return }

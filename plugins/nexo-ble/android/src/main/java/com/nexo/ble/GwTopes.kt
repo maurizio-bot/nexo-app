@@ -39,16 +39,18 @@ class GwTopes(private val lee: () -> String, private val guarda: (String) -> Uni
         ks.none { k -> x.q[k]?.let { it.h + n > porHora || it.d + n > porDia } ?: (n > porHora || n > porDia) } && x.total + n <= TOTAL * porDia
     }
 
-    fun gasta(ks: Collection<String>, n: Long, t: Long) {
-        if (n <= 0) return
-        synchronized(CANDADO) {
-            val x = Hoja(lee(), t)
+    /** Lo gasta (n = 0: nada) y dice cómo quedan esos, en su orden, y el total de hoy. */
+    fun gasta(ks: List<String>, n: Long, t: Long): Pair<List<Uso>, Long> = synchronized(CANDADO) {
+        val x = Hoja(lee(), t)
+        if (n > 0) {
             ks.toSet().forEach { k -> val u = x.q.remove(k) ?: Uso(t, 0L, 0L); x.q[k] = Uso(u.h0, u.h + n, u.d + n) } // al final: el último en usarse
             x.total += n
             while (x.q.size > GENTE_MAX) x.q.remove(x.q.keys.first())
             guarda(x.texto())
         }
+        Pair(ks.map { x.q[it] ?: Uso(t, 0L, 0L) }, x.total)
     }
+    fun dia(t: Long): Long = Math.floorDiv(t, DIA_MS)
 
     companion object {
         private val CANDADO = Any()
@@ -59,6 +61,6 @@ class GwTopes(private val lee: () -> String, private val guarda: (String) -> Uni
         /** Sin guardar: para las pruebas en JVM. */
         fun suelta(): GwTopes { var s = ""; return GwTopes({ s }, { s = it }) }
         /** El enlace, con el mismo nombre que en la app (_linkKey): quién demostró ser; si nadie, su dirección. */
-        fun enlace(dueno: String?, mac: String) = "link|" + (dueno ?: ("mac:" + mac.lowercase().replace(":", "").replace("-", "")))
+        fun enlace(dueno: String?, mac: String) = "link|" + (dueno ?: if (mac.startsWith("lan:")) mac.substring(4).lowercase() else ("mac:" + mac.lowercase().replace(":", "").replace("-", "")))
     }
 }

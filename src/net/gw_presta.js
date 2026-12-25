@@ -28,16 +28,16 @@ export function ayudo(gw, from, dev) { return helped(from) && _suyo(gw, from, de
 
 // F-184: lo que dice el nativo que ya se prestó. u = [cuándo empezó la hora, bytes de esa hora, bytes de hoy]; sin llave, el total de hoy (día UTC,
 // como _blobSpend). Nunca baja lo de aquí: puede haber algo recién gastado que el nativo aún no ha apuntado
-function _topeOye(gw, k, u) {
+function _topeOye(gw, k, u, hoy) {
   var day = new Date().toISOString().substring(0, 10), now = Date.now();
-  if (k === null) { var td = gw.totals.get('blob'); if (u > (td && td.day === day ? td.n : 0)) gw.totals.set('blob', { day: day, n: u }); return; }
+  if (k === null) { var td = gw.totals.get('blob'); if (hoy && u > (td && td.day === day ? td.n : 0)) gw.totals.set('blob', { day: day, n: u }); return; }
   if (!Array.isArray(u) || (!u[1] && !u[2])) return;
   var b = gw.blobBytes.get(k);
   if (!b) { b = { h0: now, h: 0, day: day, d: 0 }; gw.blobBytes.set(k, b); }
   if (b.day !== day) { b.day = day; b.d = 0; }
-  if (now - b.h0 >= 3600000) { b.h0 = now; b.h = 0; }
-  if (u[1] >= b.h) { b.h0 = u[0]; b.h = u[1]; }
-  if (u[2] > b.d) b.d = u[2];
+  if (now - b.h0 >= 3600000 || now < b.h0) { b.h0 = now; b.h = 0; }
+  if (u[1] && u[1] >= b.h) { b.h0 = u[0]; b.h = u[1]; }
+  if (hoy && u[2] > b.d) b.d = u[2];
 }
 
 /** Para el diagnóstico: si ESTE teléfono podría dar el comprobante y, si no, por qué (el nativo lo mira cada semana). Nada que lo identifique. */
@@ -114,7 +114,8 @@ GwPresta.prototype = {
     var lk = gw._linkKey(dev);
     _pide('tope', { id: from, enlace: lk, bytes: n }).then(function(o) {
       if (!o || !o.tope) return;
-      _topeOye(gw, from, o.tope.de); _topeOye(gw, 'link|' + lk, o.tope.enlace); _topeOye(gw, null, o.tope.t);
+      var hoy = o.tope.dia === Math.floor(Date.now() / 86400000); // una respuesta de antes de la medianoche no es gasto de hoy
+      _topeOye(gw, from, o.tope.de, hoy); _topeOye(gw, 'link|' + lk, o.tope.enlace, hoy); _topeOye(gw, null, o.tope.t, hoy);
     });
   },
   // Al abrirle la sesión, y no a los 25 KB: su primer archivo ya se reconoce. A un desconocido no se le pide (los certificados lo distinguirían)
