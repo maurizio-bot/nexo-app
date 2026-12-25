@@ -35,7 +35,7 @@ class GwServeTest {
         val probados = HashSet<String>(); val llegaron = ArrayList<Pair<String, String>>()
         override fun comprobado(de: String) = de in probados
         override fun pide(de: String, archivo: Boolean): String? = if ((archivo || (gente[de] ?: 0) >= 25_600) && pedidos.add(de)) "reto" else null
-        override fun comprueba(de: String, d: String, ya: () -> Unit) { llegaron.add(de to d); if (d == "bien") ya() }
+        override fun comprueba(de: String, d: String, ya: () -> Unit) { llegaron.add(de to d); if (d == "bien") { probados.add(de); ya() } }
         var prestado = 0L; var bolsa = 0L; var bolsaMax = 10L * 1024 * 1024; private var datos = 0L; var datosMax = 100L * 1024 * 1024
         override fun presta(bytes: Long) { prestado += bytes }
         override fun datos(bytes: Long) = (datos + bytes <= datosMax).also { if (it) datos += bytes }
@@ -279,6 +279,13 @@ class GwServeTest {
         r.gw.handle("s24", ig("q")); assertEquals(listOf(0, 0), dichas(), "si pregunta, lo mismo")
         repeat(12) { r.clock += 300_000L; r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1059)) }) }; r.gw.tick(); assertEquals(listOf(0, 0, 1), dichas(), "pasada la hora, sin que pregunte")
         assertTrue(sube())
+    }
+    // Lo dicho con otra oferta también cuenta como dicho: no se repite, y si después no cabe, se avisa
+    @Test fun loDichoConOtraOfertaNoSeRepite() {
+        val r = Rig(helpers = mutableSetOf()); r.cuenta.bolsaMax = 0; opened(r)
+        val dichas = { r.f.sent.filter { it.second.optString("op") == "a" }.map { it.second.optInt("f", 9) } }
+        r.gw.handle("s24", ig("cp") { it.put("d", "bien") }); r.gw.tick(); assertEquals(listOf(1), dichas())
+        r.cuenta.probados.clear(); r.gw.tick(); r.gw.tick(); assertEquals(listOf(1, 0), dichas())
     }
     @Test fun preguntarConNombresInventadosNoCreaCuentas() {
         val r = Rig(); val n = { GwServe::class.java.getDeclaredField("bytes").let { it.isAccessible = true; (it.get(r.gw) as Map<*, *>).size } }
