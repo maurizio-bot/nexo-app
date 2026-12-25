@@ -4,6 +4,7 @@
 // Sin importar net_link_shared.js (trae la criptografía): la hoja del puente y la guía cargan esto y no la necesitan
 function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 
+var LLENO_MS = 3600000; // F-182: el tope de un puente que se libera antes es el de la hora (gw_topes.js)
 var TROZO = 40 * 1024, SOBRE = 700; // lo que añade cada trozo al pasar: el sobre firmado del relé
 
 /** Lo que pesará al pasar por el puente un archivo de b64len caracteres */
@@ -13,6 +14,7 @@ export function GwMegas(net) {
   this.net = net;
   this.c = null;            // { tiene, prestado, usado, … }; null = el nativo aún no lo dijo o no lleva la cuenta
   this._ab = new Map();     // archivo → la promesa de su sitio
+  this._llenos = new Map(); // F-182: puente → { at, dia }: dijo que no a un trozo y todavía no ha vuelto a decir si le caben
 }
 GwMegas.prototype = {
   // Toda respuesta del nativo trae la cuenta (también las de gw_recorte.js y gw_presta.js)
@@ -38,6 +40,21 @@ GwMegas.prototype = {
   },
   paga: function(id, bytes) { if (this._ab.has(id)) this.pide('archivoUsa', { id: id, bytes: bytes }); },
   cierra: function(id) { if (this._ab.delete(id)) this.pide('archivoCierra', { id: id }); },
+  // F-182: el puente dijo que un trozo no le cabe. Insistir gasta su Bluetooth y el mío para nada: por él no va ninguno hasta que cambie algo. Uno de
+  // ahora lo dice (f:0 y, cuando le vuelve a caber, f:1); uno de antes sigue diciendo f:1 estando lleno, y con ese se espera una hora u otro día
+  noCabe: function(nx) { this._llenos.set(nx, { at: Date.now(), dia: new Date().toDateString() }); },
+  lleno: function(nx) {
+    var x = this._llenos.get(nx); if (!x) return false;
+    var va = Date.now() - x.at; if (va >= 0 && va < LLENO_MS && x.dia === new Date().toDateString()) return true;
+    this._llenos.delete(nx); return false;
+  },
+  // Lo que dice el puente b de si le caben archivos (al ofrecerse, al abrir o cuando cambia)
+  dice: function(b, si) {
+    var antes = b.files; b.files = si;
+    if (!si) this._llenos.delete(b.nx); else if (antes === false) this.reintenta();
+  },
+  repasa: function() { var self = this, libre = false; Array.from(this._llenos.keys()).forEach(function(nx) { if (!self.lleno(nx)) libre = true; }); if (libre) this.reintenta(); },
+  reintenta: function() { if (this.net && this.net.gwOnly()) { try { this.net.ble._netOnline(); } catch (e) {} } },
   // Al arrancar no hay ninguno saliendo: lo apartado por la vez anterior vuelve
   arranca: function() { this.pide('archivoQuedan', { ids: [] }); }
 };

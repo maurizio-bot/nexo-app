@@ -269,6 +269,17 @@ class GwServeTest {
         r.cuenta.probados.add(A); r.gw.handle("s24", ig("cp") { it.put("d", "bien") }); assertEquals(1, r.f.sent.last().second.optInt("f")); assertEquals("a", r.f.sent.last().second.optString("op"))
         val antes = r.cuenta.bolsa; assertTrue(sube(1)); assertEquals(antes, r.cuenta.bolsa)
     }
+    // F-182: el que pide no insiste si se le dice que no caben; y se entera solo cuando vuelven a caber
+    @Test fun conElTopeDeLaHoraDiceQueNoCabenYAvisaCuandoCaben() {
+        val r = Rig(); r.cuenta.probados.add(A); r.wifi = false; val sid = opened(r); val z = "z".repeat(59_000); var i = 0
+        val sube = { val a = r.socks.single().up.size; r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1064, (i++).toString().padStart(64, '0')).replace("\"content\":\"x\"", "\"content\":\"$z\"")) }); r.socks.single().up.size > a }
+        val dichas = { r.f.sent.filter { it.second.optString("op") == "a" }.map { it.second.optInt("f", 9) } }
+        while (i < 60 && sube()) { }; assertTrue(i in 30..40, "el tope por hora: $i trozos"); assertEquals(listOf(0), dichas(), "con el no, que ya no le caben")
+        assertFalse(sube()); r.gw.tick(); assertEquals(listOf(0), dichas(), "una vez")
+        r.gw.handle("s24", ig("q")); assertEquals(listOf(0, 0), dichas(), "si pregunta, lo mismo")
+        repeat(12) { r.clock += 300_000L; r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1059)) }) }; r.gw.tick(); assertEquals(listOf(0, 0, 1), dichas(), "pasada la hora, sin que pregunte")
+        assertTrue(sube())
+    }
     @Test fun elComprobanteSePideAlAbrir() {
         val r = Rig(helpers = mutableSetOf()); r.gw.handle("s24", ig("o") { it.put("s", "0123456789ab").put("u", R) }); r.runLater()
         assertEquals(1, r.f.sent.count { it.second.optString("op") == "ct" })

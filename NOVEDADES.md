@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Un archivo que no cabe en el internet prestado espera sin gastar batería ni datos en reintentos, y sale solo cuando hay otro camino.
+- Dos teléfonos ya no se piden una y otra vez un aviso interno que ya habían recibido.
+- Menos resúmenes técnicos automáticos cuando solo se cortó tu internet un momento.
+</es-419>
+<it-IT>
+- Un file che non entra nell'internet prestato aspetta senza consumare batteria né dati in nuovi tentativi, e parte da solo quando c'è un'altra via.
+- Due telefoni non si richiedono più di continuo un avviso interno già ricevuto.
+- Meno riepiloghi tecnici automatici quando si è interrotto solo per un attimo il tuo internet.
+</it-IT>
+<en-US>
+- A file that doesn’t fit in borrowed internet waits without wasting battery or data on retries, and goes out by itself when there’s another way.
+- Two phones no longer keep asking each other for an internal notice they already received.
+- Fewer automatic technical summaries when only your internet dropped for a moment.
+</en-US>
+<pt-BR>
+- Um arquivo que não cabe na internet emprestada espera sem gastar bateria nem dados em novas tentativas, e sai sozinho quando há outro caminho.
+- Dois celulares não ficam mais pedindo um ao outro um aviso interno já recebido.
+- Menos resumos técnicos automáticos quando só a sua internet caiu por um instante.
+</pt-BR>
+<fr-FR>
+- Un fichier qui ne tient pas dans l’internet prêté attend sans gaspiller batterie ni données en nouveaux essais, et part seul dès qu’il y a une autre voie.
+- Deux téléphones ne se redemandent plus sans cesse un avis interne déjà reçu.
+- Moins de résumés techniques automatiques quand seul ton internet a coupé un instant.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3862 (F-150, F-178, F-126 y SEG-A; 25-12-2026)
+
+<es-419>
 - Internet prestado: los teléfonos cercanos con Nexbeat se lo prestan. Salen tus textos y también fotos, audios y archivos pequeños: 25 MB al mes, más lo que preste el tuyo.
 - Si el tuyo no presta pudiendo, tus textos tienen un límite al día.
 - En roaming no se prestan tus datos.
@@ -53,9 +84,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - « A accepté ta demande » et « t’a écrit » partent en 3 jours.
 - Le résumé d’un appel dit combien de voix a manqué.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3858 (F-103, F-92 y F-176; 25-12-2026)
 
