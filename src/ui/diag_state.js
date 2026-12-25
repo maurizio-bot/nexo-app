@@ -125,7 +125,7 @@ function _onStatus(e) {
   try {
     if (bi && bi._quietOut && bi._quietOut.has(id)) {
       if (cuadreAbierto(id)) cuadreStatus(id, d.status, Infinity); // Infinity: lo que tardó no es del camino
-      else if (!(bi._syncOut && bi._syncOut.has(id))) cuadreOculto(_nxOfMsg(bi, id), id, d.status);
+      else if (d.status === 'delivered' || d.status === 'read' || !(bi._syncOut && bi._syncOut.has(id))) cuadreOculto(_nxOfMsg(bi, id), id, d.status);
       return;
     }
   } catch (eq) {}

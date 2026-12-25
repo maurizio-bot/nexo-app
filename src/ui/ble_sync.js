@@ -73,6 +73,13 @@ function _isAtt(m) {
 // Adjunto que ya no se puede volver a mandar (_syncSendAtt lo rechaza siempre)
 function _attNoSale(m) { return !!(m.attachmentMeta && m.attachmentMeta.once) || m.attMissing === true || !!m.onceSeen || !!m.attQuitado; }
 // Lo que pesa (F-21): un adjunto, o la copia de un mensaje de grupo que lo lleva dentro
+// F-190 (diagnóstico 25-12): una acción oculta (reaccionar, eliminar para todos, editar…) en ✓ sin ✓✓. Un relé la aceptó y no la entregó: no es
+// «pendiente», la comparación del chat no mira lo oculto y F-21 la saltaba, así que no salía nunca más y el otro seguía viendo lo borrado.
+// No entran las copias de grupo (gm…, tienen su regla) ni las copias viejas de estados. Prueba reofreceoculta.js
+function _esAccion(m, cid) {
+  if (!m || m.hidden !== true || GM_RE.test(String(m.msgId || m.messageId || '')) || String(m.content || '').indexOf('"type":"nexo_act"') < 0) return false;
+  return !(typeof window !== 'undefined' && typeof window.NEXO_staleStatusCopy === 'function' && window.NEXO_staleStatusCopy(m, cid || ''));
+}
 function _pesa(m) { return _isAtt(m) || (m.hidden === true && String(m.content || '').length > 16384); }
 // Lo que entra en la comparación (las mismas reglas en los dos teléfonos)
 // x (S2, 07-12): con x ≥ 2 los adjuntos también entran
@@ -579,11 +586,13 @@ export const ackSync = Object.assign({
         if (!id || m._own !== true || m.status !== 'sent' || m.deleted || age > (m.hidden ? REOF_OCULTO_MS : REOF_MAX_MS) || (why === 'tiene' && !archivoAMedias(m, ts, now))) return false;
         // F-21 (resto, 23-12): al ✓✓ de uno más nuevo también salen las fotos, audios y archivos, y la copia de este miembro de un mensaje de GRUPO
         var gm = why === 'acuse' && m.hidden === true && GM_RE.test(id);
+        var oc = (why === 'acuse' || why === 'enlace') && _esAccion(m, k); // F-190
+        if (oc && vencido(m, now)) return false;
         if (!gm && (_isAtt(m) && why !== 'acuse' && why !== 'tiene')) return false;
         if (dsp && ts >= dsp.ts && age >= dsp.ttl) return false; // temporal vencido: lo borra el barrido, no se manda
-        if (why === 'acuse') { if (age < REOF_ACUSE_MIN_MS || (m.hidden && !gm) || !(ts < antesDe) || vencido(m, now)) return false; }
+        if (why === 'acuse') { if (age < REOF_ACUSE_MIN_MS || (m.hidden && !gm && !oc) || !(ts < antesDe) || vencido(m, now)) return false; }
         else if (why === 'tiene') { if (!solo || !solo[id] || m.hidden) return false; } // F-80: adjuntos cuyo mensaje tiene (_syncHasIt)
-        else if (why === 'sr' ? !((m.seq || 0) > (peerLastSeq || 0)) : (age < REOF_ENLACE_MS || m.hidden)) {
+        else if (why === 'sr' ? !((m.seq || 0) > (peerLastSeq || 0)) : (age < REOF_ENLACE_MS || (m.hidden && !oc))) {
           // F-80b: al volver un enlace ya no se compara el chat otra vez, y lo recién salido (✓ de un relé o de un puente que ya no le llega) solo lo
           // cubría eso: lo de más de 20 s sin ✓✓ sale ya, y lo que aún no los cumple, en cuanto los cumpla
           if (why === 'enlace' && !m.hidden && age >= 0) joven = Math.max(joven, REOF_ENLACE_MS - age);
@@ -613,7 +622,7 @@ export const ackSync = Object.assign({
       while (recent.size > SYNC_RESENT_MAX) recent.delete(recent.keys().next().value);
       self._syncResentSave();
       // callado si es viejo (el otro no avisa «mensaje nuevo» por algo de hace rato); lo recién escrito que el «sr» reenvía, como siempre
-      if (bi) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { if (now - x.ts >= REOF_MIN_MS) { bi._quietOut.add(x.id); (bi._syncOut = bi._syncOut || new Set()).add(x.id); if (x.m && x.m.hidden !== true) apuntaTexto(bi, x.id); } }); }
+      if (bi) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { if (_esAccion(x.m)) bi._quietOut.add(x.id); if (now - x.ts >= REOF_MIN_MS) { bi._quietOut.add(x.id); (bi._syncOut = bi._syncOut || new Set()).add(x.id); if (x.m && x.m.hidden !== true) apuntaTexto(bi, x.id); } }); }
       console.log('[SYNC] ' + k + ': ' + send.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por ' + (why === 'sr' ? 'la sincronía «sr»' : why === 'acuse' ? 'el ✓✓ de uno más nuevo' : why === 'tiene' ? 'la comparación (tiene el mensaje; su archivo, sin comprobar)' : 'el enlace directo') + ' (' + String(deviceId).slice(0, 4) + '…)'); // i18n-ok: registro
       var i = 0, porNet = /^net/i.test(String(deviceId));
       // no salió: su espera queda como estaba antes de esta tanda
@@ -625,7 +634,7 @@ export const ackSync = Object.assign({
         return window.vaultLoadMessages(k).then(function(l) {
           var m = (l || []).find(function(y) { return y && (y.msgId || y.messageId) === x.id; });
           if (!m || m.deleted || m.status !== 'sent') return false;
-          if (!m.hidden) return true;
+          if (!m.hidden || _esAccion(m)) return true;
           var g = /"g":"(gr[0-9a-z]{8})"/.exec(m.content || ''), base = x.id.split('_')[0];
           if (!g) return false;
           if (bi && bi._groupOut) bi._groupOut.set(x.id, g[1]); // de qué grupo es (aviso con la app cerrada)
