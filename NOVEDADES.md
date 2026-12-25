@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si se corta el Bluetooth justo al mandar un mensaje y los dos tienen internet, sale enseguida por internet, sin quedarse esperando.
+</es-419>
+<it-IT>
+- Se il Bluetooth si interrompe proprio mentre invii un messaggio e avete entrambi internet, parte subito via internet, senza restare in attesa.
+</it-IT>
+<en-US>
+- If Bluetooth drops just as you send a message and you both have internet, it goes out over the internet right away instead of waiting.
+</en-US>
+<pt-BR>
+- Se o Bluetooth cair bem na hora de enviar uma mensagem e os dois tiverem internet, ela sai logo pela internet, sem ficar esperando.
+</pt-BR>
+<fr-FR>
+- Si le Bluetooth coupe juste au moment d’envoyer un message et que vous avez tous les deux internet, il part aussitôt par internet, sans rester en attente.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3868 (F-184, F-182, F-181 y F-185; 25-12-2026)
+
+<es-419>
 - Internet prestado: si al teléfono que presta ya no le cabe un archivo, el tuyo deja de insistir y lo manda solo cuando vuelve a caber o aparece otro que pueda.
 </es-419>
 <it-IT>
@@ -28,9 +49,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Internet prêté : si le téléphone qui prête n’a plus de place pour un fichier, le tien cesse d’insister et l’envoie tout seul dès qu’il y a de la place ou qu’un autre peut aider.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3865 (F-180 y F-183; 25-12-2026)
 

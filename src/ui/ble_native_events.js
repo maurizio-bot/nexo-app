@@ -240,6 +240,8 @@ export const bleNativeEvents = {
           _autoScanRegister(peerUUID);
           _autoScanStart();
         } else if (lostNx && !(typeof self._bleReadyFor === 'function' && self._bleReadyFor(lostNx))) self._markPeerLost(lostNx); // sin otro enlace listo con él: si tiene algo pendiente, se le busca ya
+        // F-187 (btcorte.js): los textos que esperaban su acuse por este enlace no lo esperan más si el contacto tiene otro camino
+        if (cutNx && self.ackSystem && typeof self.ackSystem._btCaido === 'function' && !(typeof self._bleReadyFor === 'function' && self._bleReadyFor(cutNx))) self.ackSystem._btCaido(deviceId, cutNx);
         if (self.l2Fast) self.l2Fast.sinEnlace(); // F-6: lo que esperaba turno en el canal rápido con él
         if (self.relay) self.relay.onLinkChange();
         _safeDispatchEvent('nexo:ble:deviceDisconnected', { deviceId: deviceId, deviceUUID: peerUUID });
