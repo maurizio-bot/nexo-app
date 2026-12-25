@@ -545,9 +545,8 @@ ChatStream.prototype._busyBackoff = function() {
   return _busyBackoffMs(n);
 };
 // #129: dejar el envío pendiente (se reanuda al volver a haber camino). Reutilizado por _sendFailed y por la contrapresión.
-// F-170: un respaldo Fénix que acaba con la app a la vista (también por tiempo agotado) cedió a la persona; el contacto no falló
 ChatStream.prototype._giveUpPending = function() {
-  var self = this, frente = !!self.ble && self.ble._foreground === true && _isFenixTx(self.meta);
+  var self = this, frente = !!self.ble && self.ble._foreground === true && _isFenixTx(self.meta); // F-170: respaldo que acaba con la app a la vista (también por tiempo agotado): cedió a la persona, el contacto no falló
   var e = new Error('Contacto no disponible: queda pendiente'); e.code = 'PEER_ABSENT'; if (frente) e.cede = 'frente';
   var rej = self.reject; self.reject = null;
   self.abort();

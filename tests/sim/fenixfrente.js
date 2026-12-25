@@ -127,8 +127,8 @@ function alFrente(p, si) {
       const ack = P.A.win.bleInterface.ackSystem, sf = ack.sendFile;
       // Abrir y cerrar la app cada poco: a la tercera vez seguida que cede, descansa (si no, repetía el mismo envío en cada vuelta)
       { const fx = P.A.win.bleInterface.fenix, g = segs()[0], cede = Object.assign(new Error('cede'), { cede: 'frente' }); ack.sendFile = () => Promise.reject(cede);
-        const van = []; for (let i = 0; i < 3; i++) { await fx._putSeg(P.idB, 'net:' + P.idB, { id: g.id, ts: g.ts, bh: g.bh, blob: 'x', holders: {} }); van.push(cold[P.idB] > Date.now()); }
-        r.cede_descansa = van.join() === 'false,false,true'; delete cold[P.idB]; ack.sendFile = sf; }
+        const van = []; for (let i = 0; i < 3; i++) { await waitFor(() => !fx.inflight.has(P.idB), 20000); await fx._putSeg(P.idB, 'net:' + P.idB, { id: g.id, ts: g.ts, bh: g.bh, blob: 'x', holders: {} }); van.push(cold[P.idB] > Date.now()); }
+        r.cede_van = van; r.cede_descansa = van.join() === 'false,false,true'; delete cold[P.idB]; ack.sendFile = sf; }
       // Contraprueba: el que falla es el contacto
       ack.sendFile = (d, id, x, m) => (m && m.type === 'fenix' ? Promise.reject(Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' })) : sf.call(ack, d, id, x, m));
       await openChatWith(P.A, 'D'); pickFile(P.A, 'dos.bin', mk(37));

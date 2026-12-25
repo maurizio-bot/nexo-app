@@ -80,8 +80,8 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   rele.opts.unaPorConexion = 0; rele.dropAll(); emisores[otros[7]] = null; delete emisores[otros[7]]; await sleep(300); await manda(otros[7], 'exige');
   r.U6 = (await hasta(() => ll2.has(otros[7] + '|exige'), 12000)) !== null; clearInterval(reloj2);
   // U13: conexión nueva que aún no se identificó y cierra la petición: lo aceptado era de la conexión de antes
-  { const x = n2.relays.get(url), ws = x.ws, aw = x.authWs, au = x.authed, sb = x.sub; n2._unaMapa()[url] = Date.now(); x.authLim = null; x.authed = true; x.authWs = {}; x.ws = ws; x.sub = 'nueva';
-    n2._onRelayMsg(url, x, JSON.stringify(['CLOSED', 'nueva', 'auth-required: identifícate'])); r.U13 = !x.authLim && !n2._enEspera(x) && x.needSub === true; n2._authSuelta(x); x.authLim = null; x.authWs = aw; x.authed = au; x.sub = sb; }
+  { const x = n2.relays.get(url), ws = x.ws, aw = x.authWs, au = x.authed, sb = x.sub; n2._unaMapa()[url] = Date.now(); n2._authSuelta(x); x.authLim = null; x.authed = true; x.authWs = {}; x.ws = ws; x.needSub = false; x.sub = 'nueva';
+    n2._onRelayMsg(url, x, JSON.stringify(['CLOSED', 'nueva', 'auth-required: identifícate'])); r.U13_ve = [!x.authLim, !n2._enEspera(x), x.needSub === true, x.open, !!x.ws].join(); r.U13 = !x.authLim && !n2._enEspera(x) && x.needSub === true; n2._authSuelta(x); x.authLim = null; x.authWs = aw; x.authed = au; x.sub = sb; }
   // U14: por un puente contesta el vecino: que acepte la segunda no dice nada del relé de verdad
   { const real = 'wss://real.test', ws = { send() {}, close() {} }, g = Object.assign({}, { url: 'gw:nxc0000105', realUrl: real, gw: true, ws, open: true, waits: new Map(), sub: null, challenge: 'z' });
     const tg = n2._tagsOn(n2.relays.get(url)); n2._unaMapa()[real] = Date.now(); const t0 = n2._tagsOn, s0 = n2._subscribe; let pidio = 0; n2._tagsOn = () => tg; n2._subscribe = () => { pidio++; };
