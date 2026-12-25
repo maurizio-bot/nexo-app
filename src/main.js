@@ -342,7 +342,12 @@ function _viaSlot(html, text) {
   if (!html) { if (el) el.remove(); if (hd) hd.classList.remove('has-via'); _viaLastHtml = ''; return; }
   if (!el && hd) { el = document.createElement('div'); el.id = 'chat-via-ico'; el.addEventListener('click', _viaTap); hd.appendChild(el); }
   if (!el) return;
-  el.innerHTML = html; el.title = text || ''; // SVG estático (sin datos del remitente)
+  if (el._html !== html) { // 25-12: igual que antes → no se toca; si cambia con el dedo encima, la onda del toque sigue (antes cada repintado la borraba)
+    var ondas = Array.from(el.querySelectorAll('.nx-ripple, .nx-pulse'));
+    el.innerHTML = html; el._html = html; // SVG estático (sin datos del remitente)
+    ondas.forEach(function(o) { el.appendChild(o); });
+  }
+  el.title = text || '';
   el.setAttribute('role', 'button'); el.dataset.via = _viaNow || ''; el.dataset.q = _viaQ || ''; // F5 e5: b azul · i amarillo · m rojo
   hd.classList.add('has-via');
   _viaFade(el, html);

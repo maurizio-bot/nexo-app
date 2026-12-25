@@ -875,11 +875,11 @@ export const netRelays = {
     else if (m[0] === 'NOTICE') { if (AUTH_LIM.test(String(m[1] || ''))) this._authLimite(url, r, m[1]); }
     else if (m[0] === 'CLOSED' && m[1] === r.sub) {
       // Algunos relés piden identificarse (NIP-42) para leer mensajes privados: tras hacerlo, se vuelve a pedir
-      var noA = AUTH_LIM.test(String(m[2] || '')), esp; if (noA) this._authLimite(url, r, m[2]);
-      if (!noA && r.authed && this._unaId(r)) { noA = true; this._authLimite(url, r, 'rate-limited: ' + m[2]); } // F-170: de una clave y la quiere de todas: sin insistir en cada vuelta
+      var noA = AUTH_LIM.test(String(m[2] || '')), si = r.authed && r.authWs === r.ws, esp; if (noA) this._authLimite(url, r, m[2]);
+      if (!noA && si && (this._unaId(r) || /^auth-required/.test(String(m[2] || '')))) { noA = true; this._authLimite(url, r, 'rate-limited: auth'); } // F-170: aceptó alguna y la quiere de todas: sin insistir en cada vuelta (si = identificado en ESTA conexión); lo que escriba no alarga la pausa
       if (noA || /^auth-required/.test(String(m[2] || ''))) {
         r.sub = null; esp = this._enEspera(r) ? r.hold : null; if (esp) esp.p = [];
-        if (r.authed && !(esp && esp.cerrada)) { if (esp) esp.cerrada = true; this._subscribe(r); } else r.needSub = true; // en espera, una vez y solo con las aceptadas
+        if (si && !(esp && esp.cerrada)) { if (esp) esp.cerrada = true; this._subscribe(r); } else r.needSub = true; // en espera, una vez y solo con las aceptadas
       }
     }
   },
@@ -941,7 +941,7 @@ export const netRelays = {
     var self = this, ws = r.ws; if (!ws) return;
     var on = self._tagsOn(r), now = Date.now(), lim = self._authNoHasta(r); // SEG-3: solo las claves de las etiquetas que escucho en ESTE relé
     if (r.authWs !== ws) { r.authWs = ws; r.authP = new Set(); r.authCh = null; self._authSuelta(r); if (r.loteMas) { r.loteMas = false; r.loteAt = 0; } }
-    if (r.authCh !== challenge) { r.authCh = challenge; r.authIn = new Set(); r.authOk = new Set(); r.authNo = new Set(); r.subOk = null; r.unaN = 0; } // authP: firmadas aquí (el relé ya las vio); authIn: sin un «no»; authOk: aceptadas
+    if (r.authCh !== challenge) { r.authCh = challenge; r.authIn = new Set(); r.authOk = new Set(); r.authNo = new Set(); r.subOk = null; r.unaN = 0; r.authed = false; } // authP: firmadas aquí (el relé ya las vio); authIn: sin un «no»; authOk: aceptadas
     // SEG-3: si en ESTA conexión ya firmé con claves que ahora no le tocan (antes del reparto), conexión nueva: el relé no suma las de antes
     var sobran = Array.from(r.authP).some(function(p) { return on.p.indexOf(p) < 0 && !(self._reqMias && self._reqMias.has(p)); }); // F-85: mi buzón de solicitudes no sobra
     if (sobran || lim) {
@@ -955,7 +955,7 @@ export const netRelays = {
       self._dropDead(url, r, 'reparto'); return;
     }
     var firmar = on.p.filter(function(p) { return self.tagSk && self.tagSk.get(p); }).filter(function(p) { return !r.authIn.has(p) && !r.authNo.has(p); }); var todas = firmar; firmar = self._unaRecorta(r, todas); // F-170
-    var gr = self._authLote(r, now), lote = gr || AUTH_MAX; // F-152: AUTH_MAX por vez, las primeras (chats recientes) delante; antes, de la 41 en adelante no se firmaba ninguna
+    var gr = self._authLote(r, now), lote = gr || AUTH_MAX, tandas = gr > 0 || !!r.loteMas; // F-152: AUTH_MAX por vez, las primeras (chats recientes) delante; antes, de la 41 en adelante no se firmaba ninguna
     // por lotes (F-85): la conexión sigue «en espera» (r.hold): se le piden solo las aceptadas y, al acabar, todo lo de desde que empezó
     var luego = firmar.length && now >= (r.loteAt || 0) && now - (r.loteAt || 0) < LOTE_MS ? r.loteAt + LOTE_MS : 0;
     if (luego || firmar.length > lote) {
@@ -968,7 +968,7 @@ export const netRelays = {
     if ((gr || r.loteMas) && firmar.length) r.loteAt = now;
     var pending = firmar.length;
     if (!pending) { self._authFin(r); return; }
-    r.authed = false; medAuth(r, pending, gr > 0);
+    r.authed = false; medAuth(r, pending, tandas);
     // Un relé que no contesta a alguna no deja sin pedir las demás (como NetBgRele.authTarda); si contesta tarde, se vuelve a pedir
     var tarde = null, masT = false, cerrado = false, mira = setTimeout(function() { if (cerrado || r.ws !== ws || r.authCh !== challenge) return; cerrado = true; if (r.authOk.size) { r.needSub = true; self._authFin(r); } }, AUTH_TARDA_MS);
     if (mira && mira.unref) mira.unref();

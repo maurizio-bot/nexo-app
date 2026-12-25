@@ -34,6 +34,7 @@ export const netUna = {
   },
   // Aceptó la de sonda: ya admite varias. Las que no se firmaron, ahora
   _unaOlvida(url, r) {
+    if (r.gw) { r.needSub = true; this._authFin(r); return; } // lo aceptó el vecino que hace de puente: no dice nada del relé de verdad
     delete this._unaMapa()[r.realUrl || url]; this._unaGuarda();
     r.authIn = new Set(r.authOk); r.needSub = true; this._auth(url, r, r.authCh);
   },

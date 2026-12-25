@@ -1,6 +1,6 @@
 // Rojo de rev/a6ef06e (eliminargrupo H2, parte 9): B escribe a A justo cuando su Bluetooth se está rehaciendo y el enlace aún no probó de quién
 // es. El texto se quedaba «en vuelo» sin salir hasta el reintento de los 30 s. A borró a B mientras estaban lejos y comparten un grupo.
-//  T1  escrito en ese hueco, A lo recibe por radio y B se entera de que falta agregarse en ≤ 12 s (con el enlace ya listo).
+//  T1  escrito en ese hueco, A lo recibe por radio en cuanto el enlace queda listo (no a los 30 s) y B se entera de que falta agregarse.
 // Imprime TEXTOREHACE {json} y escribe last_logs_textorehace.txt. Uso: node textorehace.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -64,7 +64,7 @@ const enGrupo = async (p, gid, t) => (await msgsOf(p, gid)).some((m) => !m.delet
 (async () => {
   const r = { prueba: 'textorehace', build: path.basename(buildDir) };
   const radio = new Radio();
-  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base)), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base));
+  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base)), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { dialWaitsRange: true }));
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
   let A = await boot('A', nA); const B = await boot('B', nB);
   const idA = A.win.bleInterface.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
@@ -91,12 +91,22 @@ const enGrupo = async (p, gid, t) => (await msgsOf(p, gid)).some((m) => !m.delet
   const bi = B.win.bleInterface, k = logs.length;
   const llama = nA._connectClient; let abre = false; // el que llama es B (papel c); A llama cuando B ya escribió
   nA._connectClient = function (...a) { if (!abre) return; return llama.apply(this, a); };
-  radio.unblock(nA, nB); await sleep(500);
-  if (!nB.clients.has('aaaaaaaaaa01')) nB._connectClient(nA); // quién llama lo decide el NEXO ID (al azar): aquí siempre B (rojo suelto de rev/5f51b2e)
+  // Quién llama lo decide el NEXO ID (al azar): aquí siempre B. Si al volver a verse B ya tenía una llamada en el aire (dialWaitsRange), esa se
+  // completa, como en Android; antes el montaje la dejaba muerta, se cortaba sola y todo colgaba de cuándo volviera a llamar B (F-177)
+  radio.unblock(nA, nB);
+  r.llama_B_s = await waitFor(() => { const c = nB.clients.get('aaaaaaaaaa01'); if (!c) nB._connectClient(nA); return !!c && c.state === 'connected'; }, 60000);
   r.hueco_s = await waitFor(() => logs.slice(k).some((l) => /\[B\].*no probó ser de ese contacto/.test(l)), 60000);
-  await sleep(1500); typeSend(B, '[T1] en el hueco'); abre = true;
-  r.T1_barra_s = await waitFor(() => !!barra(B), 40000);
-  const ok = r.hueco_s !== null && r.T1_barra_s !== null && r.T1_barra_s <= 12;
+  await sleep(1500); r.sin_dueno = !bi._macToNexoId.get('aaaaaaaaaa01');
+  // El hecho, sin reloj: T1 vuelve a salir EN el aviso de enlace listo. Sin el arreglo lo salvaba el rodeo por otro teléfono a los 8 s (aquí A
+  // hace también de ese otro: el rodeo se apaga) o el reintento de los 30 s, y según el azar la prueba no lo notaba (F-177)
+  bi.relay.discover = () => {}; r.sale_al_listo = false; let listo = 0;
+  const npr = bi._notifyPeerReady, scm = bi.sendChatMessage;
+  bi._notifyPeerReady = function (...a) { listo++; try { return npr.apply(this, a); } finally { listo--; } };
+  bi.sendChatMessage = function (...a) { if (listo && String(a[1]).indexOf('[T1]') >= 0) r.sale_al_listo = true; return scm.apply(this, a); };
+  typeSend(B, '[T1] en el hueco'); await waitFor(async () => (await msgsOf(B, idA)).some((m) => String(m.content).indexOf('[T1]') >= 0), 20000);
+  abre = true; if (!nA.clients.has('bbbbbbbbbb02')) nA._connectClient(nB); // ahora llama A: con este enlace B sabe que es él
+  r.T1_barra_s = await waitFor(() => !!barra(B), 60000);
+  const ok = r.llama_B_s !== null && r.hueco_s !== null && r.sin_dueno && r.sale_al_listo && r.T1_barra_s !== null;
   r.resultado = ok ? 'OK' : 'FALLO';
   out(r, ok ? 0 : 1);
 })().catch((e) => { console.error(e && e.stack); out({ prueba: 'textorehace', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") }, 1); });
