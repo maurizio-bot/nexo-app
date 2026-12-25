@@ -876,7 +876,7 @@ export const netRelays = {
     else if (m[0] === 'CLOSED' && m[1] === r.sub) {
       // Algunos relés piden identificarse (NIP-42) para leer mensajes privados: tras hacerlo, se vuelve a pedir
       var noA = AUTH_LIM.test(String(m[2] || '')), si = r.authed && r.authWs === r.ws, esp; if (noA) this._authLimite(url, r, m[2]);
-      if (!noA && si && this._unaId(r)) { noA = true; this._authLimite(url, r, 'rate-limited: ' + m[2]); } // F-170: de una clave y la quiere de todas: sin insistir en cada vuelta (si = identificado en ESTA conexión)
+      if (!noA && si && (this._unaId(r) || /^auth-required/.test(String(m[2] || '')))) { noA = true; this._authLimite(url, r, 'rate-limited: auth'); } // F-170: aceptó alguna y la quiere de todas: sin insistir en cada vuelta (si = identificado en ESTA conexión); lo que escriba no alarga la pausa
       if (noA || /^auth-required/.test(String(m[2] || ''))) {
         r.sub = null; esp = this._enEspera(r) ? r.hold : null; if (esp) esp.p = [];
         if (si && !(esp && esp.cerrada)) { if (esp) esp.cerrada = true; this._subscribe(r); } else r.needSub = true; // en espera, una vez y solo con las aceptadas
