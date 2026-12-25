@@ -4,7 +4,10 @@
 //  R3  en cuanto B entrega de verdad, los dos mensajes llegan.
 //  --perdida (F-139, 24-12): el puente dice que lo guarda, se va sin entregarlo y vuelve; la búsqueda de camino que tocaba no salió (freno de 45 s):
 //      R4 el mensaje llega igual en pocos minutos (antes no se volvía a buscar y esperaba al siguiente plazo, de 3 a 30 min).
-// Uso: node reenviopuente.js <dir_build> [--perdida]
+//  --tarde (F-194, 25-12: 156 «no llegó la confirmación» en un día): C recibe el mensaje, pero su confirmación a B sale cuando B ya dejó de esperarla:
+//      R5 la primera confirmación tardía basta: B lo quita de su cola y no lo manda más;  R6 la misma confirmación por otro teléfono no quita nada;
+//      R7 con dos paquetes distintos del mismo id entregados a C no se sabe cuál confirma: no se quita ninguno.
+// Uso: node reenviopuente.js <dir_build> [--perdida | --tarde]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -105,6 +108,38 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     r.registro_A = logs.filter((l) => /\[A\]/.test(l) && /\[JUMP\]/.test(l)).slice(-20).map((l) => l.slice(0, 150));
     r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK'; console.log('REENVIOPUENTE ' + JSON.stringify(r));
     fs.writeFileSync(path.join(__dirname, 'last_logs_reenviopuente_perdida.txt'), logs.join('\n')); process.exit(mal.length ? 1 : 0);
+  }
+  if (process.argv.includes('--tarde')) {
+    modo = 'bien';
+    const rel = P.B.win.bleInterface.relay, ack = P.B.win.bleInterface.ackSystem, relC = P.C.win.bleInterface.relay, dadas = [], tardias = [], espera = new Set();
+    const idC = id('C').toLowerCase(), enCola = (x) => rel.queue.filter((q) => q.id === x).length;
+    const manda = ack.sendRawWithRetry.bind(ack); ack.sendRawWithRetry = (d, pk, x, o) => { dadas.push({ x, d }); return manda(d, pk, x, o); };
+    // la confirmación de C se retiene hasta que B se cansa de esperarla (el hecho, no un reloj)
+    const cust = relC._sendCustody.bind(relC);
+    relC._sendCustody = (dev, x) => { if (espera.has(x)) return; espera.add(x); (async () => { await waitFor(() => dadas.some((v) => v.x === x) && !ack.pendingAcks.has(x) && !rel._sending.has('pkt:' + x + ':' + idC), 60000); espera.delete(x); cust(dev, x); })(); };
+    const entra = rel.intercept.bind(rel); let ultima = null, antes = 0;
+    rel.intercept = (p, raw, dev) => {
+      if (!p || p.type !== 'rk' || deA(dev) || !dadas.some((v) => v.x === p.msgId)) return entra(p, raw, dev);
+      if (ultima === null && enCola(p.msgId)) { // la primera, antes de la buena: por el teléfono de A, que no lo tiene
+        const deOtro = salidas.length && Array.from(P.B.win.bleInterface._deviceStates.keys()).find((k) => deA(k));
+        entra(Object.assign({}, p), raw, deOtro || nat.A.address); r.R6 = enCola(p.msgId) === 1;
+        const q = rel.queue.find((v) => v.id === p.msgId), falso = Object.assign({}, q, { h: 'otra', prev: 'otro' }); // otra variante con el mismo id, dada al mismo teléfono
+        rel.queue.push(falso); entra(Object.assign({}, p), raw, dev); r.R7 = rel.queue.includes(q) && rel.queue.includes(falso);
+        rel.queue = rel.queue.filter((v) => v !== falso); if (!rel.queue.includes(q)) rel.queue.push(q);
+        antes = dadas.filter((v) => v.x === p.msgId).length; ultima = p.msgId;
+      }
+      const v = entra(p, raw, dev); tardias.push({ x: p.msgId, quedan: enCola(p.msgId) }); return v;
+    };
+    await openChatWith(P.A, 'C'); await sendText(P.A, 'uno');
+    r.llega_s = await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'uno'), 90000); ok('llega', r.llega_s !== null, false);
+    ok('hubo_tardia', await waitFor(() => tardias.some((v) => v.x === ultima), 60000) !== null, false);
+    // roja: seguía en la cola y volvía a salir; se espera a que vuelva a salir (primer plazo del puente: 15 s) y no debe
+    r.vuelve_a_salir_s = await waitFor(() => dadas.filter((v) => v.x === ultima).length > antes, 25000);
+    r.tardias = tardias.slice(0, 6); ok('R5_basta_una', !!ultima && enCola(ultima) === 0 && r.vuelve_a_salir_s === null, false);
+    ok('R6_otro_enlace_no', r.R6 === true, false); ok('R7_dos_variantes_no', r.R7 === true, false);
+    r.registro_B = logs.filter((l) => /\[B\]/.test(l) && /\[JUMP\]/.test(l)).slice(-14).map((l) => l.slice(0, 150));
+    r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK'; console.log('REENVIOPUENTE ' + JSON.stringify(r));
+    fs.writeFileSync(path.join(__dirname, 'last_logs_reenviopuente_tarde.txt'), logs.join('\n')); process.exit(mal.length ? 1 : 0);
   }
   await openChatWith(P.A, 'C'); await sendText(P.A, 'uno');
   r.sale_1 = await waitFor(() => salidas.length > 0, 60000); await sleep(70000);
