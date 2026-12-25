@@ -4,6 +4,7 @@
 //  O3 los tres confirman por Bluetooth, escribiendo el código, y la cuenta vuelve sin contestar la pregunta; O4 tras cerrar y abrir: mismo NEXO ID y los tres
 //  contactos con su nombre; O5 los mensajes de antes, de los dos lados, y las notas para ti; O6 la pregunta olvidada ya no está; O7 se puede poner otra y protege;
 //  O8 se escriben después de recuperar, en los dos sentidos. Por internet no se confirma nada: esas tarjetas se quedan sin tocar.
+//  O4 también vuelve la lista de bloqueados.
 // Uso: node preguntaolvido.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -22,6 +23,7 @@ const logs = [];
 const T0 = Date.now();
 const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
 let RELAYS = [];
+const AJENO = 'nxajeno001'; let T0A = 0; // alguien que A tenía bloqueado
 async function boot(name, native) {
   native.listeners = new Map();
   const vc = new VirtualConsole();
@@ -29,6 +31,7 @@ async function boot(name, native) {
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
+      if (name === 'A' && !T0A) { T0A = 1; win.localStorage.setItem('nexo_blocked', JSON.stringify({ [AJENO]: 5 })); }
       win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } };
       win.HTMLElement.prototype.scrollTo = function () {}; win.HTMLElement.prototype.scrollIntoView = function () {}; win.NEXO_FENIX_TEST = FX; win.confirm = () => true;
     },
@@ -103,6 +106,7 @@ const tiene = async (p, con, t) => ((await p.win.vaultLoadMessages(con)) || []).
   const mala = await fa.puertaPregunta('no me acuerdo');
   r.O1_puesta_y_no_abre = r.creada === '' && r.protege_s !== null && !!mala && mala.err === 'mal' && (await fa.puertaPasar()) === false;
 
+  nat.A.files.delete('nexo_blocked.json'); // su lista de bloqueados, como en un teléfono sin ella: tiene que volver con la cuenta
   // Ajustes → «Recuperar mi cuenta», en el mismo teléfono
   const w = P.A.win, d = w.document, cods = {}, ev = [];
   w.addEventListener('nexo:fenix:recovery', (e) => { ev.push(e.detail); if (e.detail.state === 'code' && !e.detail.gnet) cods[e.detail.g] = e.detail.sas; });
@@ -129,6 +133,7 @@ const tiene = async (p, con, t) => ((await p.win.vaultLoadMessages(con)) || []).
   P.A.win.close(); nat.A.destroyActivity(); await sleep(1500); nat.A.load(); P.A = await boot('A', nat.A); fa = P.A.bi.fenix;
   const cs = P.A.win.vaultLoadContacts() || [];
   r.O4_mismo_id = P.A.bi.localNexoId.toLowerCase() === idA; r.O4_contactos = cs.length === 3 && contacts.every((x) => cs.some((c) => String(c.nexoId).toLowerCase() === ids[x] && c.name === x));
+  r.O4_bloqueados = Object.keys(JSON.parse(P.A.win.localStorage.getItem('nexo_blocked') || '{}')).join() === AJENO;
   const faltan = [];
   for (const x of contacts) { if (!(await tiene(P.A, ids[x], 'hola ' + x))) faltan.push('mio_' + x); if (!(await tiene(P.A, ids[x], 'soy ' + x + ', de antes'))) faltan.push('suyo_' + x); }
   r.faltan_mensajes = faltan; r.O5_mensajes = faltan.length === 0; r.O5_notas = await tiene(P.A, idA, 'mi nota de antes');
