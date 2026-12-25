@@ -134,5 +134,20 @@ const MIN = 60000, PLAZO_MS = 10000;
   const l = await suya(), h = l.length ? await B.win.vaultHydrateAttachments([l[0]]) : null;
   r.V1 = r.viejo_repetido > 0 && r.otra_subida_s !== null && l.length === 1 && !!(h && h[0]) && h[0].attachmentPayload === foto;
   r.V2 = r.V1 && (await waitFor(async () => /^(delivered|read)$/.test((await mia()).status), 10000)) !== null;
-  return fin(r.palomita_s !== null && r.no_se_baja_s !== null && r.V1 && r.V2);
+  // V3 (lectura en frío), sobre el calendario de verdad de A: el aviso que un relé rechazó y sale en el reintento, con otro sobre, queda apuntado;
+  // V4 lo que el calendario repite del aviso anterior no pasa por nuevo, ni su rechazo toca el registro del nuevo
+  const est = (x) => (net._cal().get(net._calKey(idB, x)) || {}).estado, ahora = () => A.win.Date.now(), pasa = (x, p, rep) => net.calPermiso(idB, x, ahora(), p, rep).ok;
+  net.calAvisoNuevo(idB, 'v3'); const p1 = pasa('v3', 'uno', false); net.calSale(idB, 'v3', 3, ahora()); net.calRechazo(idB, 'v3', ahora(), 'uno');
+  const p2 = pasa('v3', 'dos', false); net.calSale(idB, 'v3', 3, ahora()); net.calGuardado(idB, 'v3', ahora(), 'ev2', 'dos');
+  r.V3 = p1 && p2 && est('v3') === 'GUARDADO';
+  net.calAvisoNuevo(idB, 'v4'); const v1 = pasa('v4', 'viejo', false); net.calSale(idB, 'v4', 5, ahora()); net.calGuardado(idB, 'v4', ahora(), 'ev3', 'viejo');
+  net.calAvisoNuevo(idB, 'v4'); const v2 = pasa('v4', 'viejo', true), v3 = pasa('v4', 'nuevo', false); net.calSale(idB, 'v4', 5, ahora());
+  net.calRechazo(idB, 'v4', ahora(), 'viejo'); net.calGuardado(idB, 'v4', ahora(), 'ev3', 'viejo'); const v4 = est('v4') === 'EN_CAMINO'; net.calGuardado(idB, 'v4', ahora(), 'ev4', 'nuevo');
+  r.V4 = v1 && !v2 && v3 && v4 && est('v4') === 'GUARDADO' && pasa('v4', 'viejo', true) === false;
+  // V5 lo que repite porque «el relé lo perdió» va con su causa: sin ella pasaba por aviso nuevo
+  const causas = []; const res = net._calResend; net._calResend = function (k, s2, c) { causas.push(c || ''); return res.apply(this, arguments); };
+  const rc = net._cal().get(net._calKey(idB, 'v4')), xc = net._calX.get(net._calKey(idB, 'v4')); xc.ev = 'f'.repeat(64); xc.chk = 0; rc.guardadoAt = ahora() - 20 * MIN;
+  await Promise.resolve(net.calCheck(ahora())); await waitFor(() => causas.length > 0, 10000); net._calResend = res;
+  r.V5 = causas.length > 0 && causas.every((c) => c === 'RELE_PERDIO');
+  return fin(r.palomita_s !== null && r.no_se_baja_s !== null && r.V1 && r.V2 && r.V3 && r.V4 && r.V5);
 })().catch((e) => { console.log(TAG + ' ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(LOGF, logs.join('\n')); process.exit(1); });
