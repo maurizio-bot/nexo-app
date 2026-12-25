@@ -20,7 +20,7 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
 
     /** Me pidieron y no presté pudiendo (GwCulpa). true = empieza un recorte. */
     fun falla(): Boolean = con { r, hoy -> r.falla(hoy, hoy) }
-    fun presto() = con { r, hoy -> r.presto(hoy) }
+    fun presto(de: String = "") = con { r, hoy -> r.presto(hoy, de) }
     fun pidio(): Boolean = con { r, hoy -> r.pidio(hoy) }
     fun abre(): Boolean = con { r, hoy -> r.abre(hoy) }
     fun bt(encendido: Boolean, baja: Boolean, aLaVista: Boolean) = con { r, _ -> r.bt(encendido, baja, aLaVista) }

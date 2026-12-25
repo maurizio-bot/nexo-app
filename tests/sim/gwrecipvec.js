@@ -11,7 +11,7 @@ const fin = (o) => { console.log('GWRECIPVEC ' + JSON.stringify(Object.assign({ 
   const v = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vectores', 'gw_recip.json'), 'utf8'));
   const malos = [];
   let pasos = 0;
-  for (const k of ['FALLAS', 'VENTANA_DIAS', 'SEMANAS_MAX', 'BYTES_DIA']) if (m.GW_RECIP[k] !== v[k]) malos.push({ n: k, dio: m.GW_RECIP[k], toca: v[k] });
+  for (const k of ['FALLAS', 'VENTANA_DIAS', 'SEMANAS_MAX', 'BYTES_DIA', 'LEVANTA_DIAS']) if (m.GW_RECIP[k] !== v[k]) malos.push({ n: k, dio: m.GW_RECIP[k], toca: v[k] });
   for (const c of v.casos) {
     let r = new m.GwRecip('');
     c.pasos.forEach((p, i) => {

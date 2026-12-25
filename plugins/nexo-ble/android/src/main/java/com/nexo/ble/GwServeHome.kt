@@ -25,7 +25,7 @@ internal fun gwServeFor(ctx: android.content.Context, me: () -> String, link: Ou
     cuenta = object : GwServe.Cuenta { // F-150
         private fun <T> con(si: T, f: (GwRecipCaja) -> T): T = try { f(GwRecipHome.caja(ctx)) } catch (e: Throwable) { android.util.Log.w("NEXO_NET", "cuenta de lo que presto: ${e.javaClass.simpleName}"); si }
         override fun falla() { con(Unit) { if (GwCulpaHome.cuenta(ctx, it)) it.falla() } }
-        override fun presto(de: String) = con(Unit) { it.presto() }
+        override fun presto(de: String) = con(Unit) { it.presto(de) }
         override fun sube(de: String, bytes: Int) = con(0) { it.sube(de, bytes) }
     },
     vecinos = object : GwServe.Vecinos {

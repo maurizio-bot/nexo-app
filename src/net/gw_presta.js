@@ -63,6 +63,8 @@ GwPresta.prototype = {
     _pide('red', { id: nx, abre: abre }).then(function(o) { if (o && o.red) { if (!gw._paso(dev)) gw._tx(dev, { op: 'r', d: o.red }); } else if (self._dicho.get(nx) === t) self._dicho.delete(nx); });
   },
   oyeRed: function(nx, dev, d) { if (typeof d === 'string' && d.length <= 400) _pide('oye', { id: nx, enlace: String(dev), red: d }); },
+  // La hora de quien me presta, para contar los días sin fiarse de la fecha de este teléfono (GwHora.kt)
+  oyeHora: function(min) { if (Number.isSafeInteger(min) && min > 0 && min < 1e9) _pide('hora', { ms: min * 60000 }); },
   // Tengo relés propios abiertos: el nativo apunta si es por los datos o por Wi-Fi
   rele: function(now) { if (now - (this._releAt || 0) < GW_VECINO_MS) return; this._releAt = now; _pide('rele'); },
   // Lo que me dieron por salto (Jump) salió por mi internet y llegó: también es prestar

@@ -601,6 +601,7 @@ export class GwLink {
     }
     // parte 4: ¿puede recibir/mandar lo pesado por Wi-Fi Direct? ¿está en Wi-Fi (no gasta sus datos)?
     this.offers.set(from, { dev: dev, urls: urls, at: Date.now(), wd: p.wd === 1, wifi: p.w === 1, files: p.f !== 0 }); // 3323: sin f (versión anterior) como antes
+    this.pre.oyeHora(p.h); // F-150
     var br0 = this.bridges.get(from); if (br0) br0.files = p.f !== 0 && !br0.paso; // 3323: una oferta nueva de un puente en uso (p. ej. ya me pasa archivos)
     if (!this.bridges.has(from) && this.bridges.size < GW_MAX && !this._realOpen()) this.tick();
   }
@@ -748,7 +749,7 @@ export class GwLink {
     var urls = ok ? this._realUrls() : [];
     // 29-11 (contrato G.3): lo que le ofrecí, para aceptárselo aunque ese relé ya no esté abierto cuando pida la sesión
     if (ok) { var m = this._offeredTo || (this._offeredTo = new Map()); m.delete(from); m.set(from, { urls: urls, at: Date.now() }); if (m.size > 50) m.delete(m.keys().next().value); }
-    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && helped(from) ? 1 : 0 });
+    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && helped(from) ? 1 : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined }); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
     if (ok || (why === 'sin internet' && !corte)) this.pre.diceRed(this, from, dev, ok);
   }
   // 29-11 (contrato G.3; diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido»): la oferta es una foto

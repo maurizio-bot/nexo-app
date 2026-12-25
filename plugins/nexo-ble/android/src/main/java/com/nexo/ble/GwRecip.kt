@@ -18,6 +18,7 @@ class GwRecip(texto: String?) {
     private var b = -1                    // Bluetooth: 1 encendido, 0 apagado, -1 no se sabe
     private var p = 0                     // día en que pidió en esta vuelta
     private var a = 0                     // 1 = recorte sin decir todavía a la persona
+    private val l = HashMap<String, Int>() // a quién le presté para quitar un recorte, y qué día
     private var q = 0                     // pidió ese día y luego lo apagó: pendiente de ver si sigue así
 
     init {
@@ -26,12 +27,13 @@ class GwRecip(texto: String?) {
         u = pos(d.opt("u")); h = pos(d.opt("h")); s = minOf(pos(d.opt("s")), SEMANAS_MAX)
         gd = pos(d.opt("gd")); gb = pos(d.opt("gb"))
         d.optJSONArray("gi")?.let { a -> for (i in 0 until a.length()) gi.add(a.optString(i)) }
+        d.optJSONObject("l")?.let { o -> for (k in o.keys()) pos(o.opt(k)).let { if (it > 0) l[k] = it } }
         b = (d.opt("b") as? Number)?.toInt()?.takeIf { it == 0 || it == 1 } ?: -1
         p = pos(d.opt("p")); q = pos(d.opt("q")); a = if (pos(d.opt("a")) == 1) 1 else 0
     }
 
     fun texto(): String = JSONObject().put("f", JSONArray(f)).put("u", u).put("h", h).put("s", s).put("gd", gd).put("gb", gb)
-        .put("gi", JSONArray(gi)).put("b", b).put("p", p).put("q", q).put("a", a).toString()
+        .put("gi", JSONArray(gi)).put("b", b).put("p", p).put("q", q).put("a", a).put("l", JSONObject(l as Map<*, *>)).toString()
 
     fun semanas(): Int = s
 
@@ -54,7 +56,15 @@ class GwRecip(texto: String?) {
         return true
     }
 
-    fun presto(dia: Int) { f.clear(); u = dia; h = 0; s = 0; gd = 0; gb = 0; gi.clear(); p = 0; q = 0; a = 0 }
+    /** La misma persona (de) solo quita un recorte una vez al mes; si no lo quita, tampoco cuenta como préstamo. */
+    fun presto(dia: Int, de: String = "") {
+        if (de.isNotEmpty() && recortado(dia)) {
+            l.values.removeAll { it <= dia - LEVANTA_DIAS || it > dia + 1 }
+            if (de in l) return
+            l[de] = dia
+        }
+        f.clear(); u = dia; h = 0; s = 0; gd = 0; gb = 0; gi.clear(); p = 0; q = 0; a = 0
+    }
     /** ¿Usó hoy internet de otros? (GwCulpa: hoy no le valen las excusas) */
     fun usoHoy(hoy: Int): Boolean = p == hoy
     fun aviso(hoy: Int): Boolean = a == 1 && recortado(hoy)
@@ -91,6 +101,7 @@ class GwRecip(texto: String?) {
         const val VENTANA_DIAS = 7
         const val SEMANAS_MAX = 8
         const val BYTES_DIA = 50 * 1024
+        const val LEVANTA_DIAS = 30
         private const val ID_MAX = 16
 
         /** El día del calendario del teléfono, como número. */

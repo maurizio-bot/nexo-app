@@ -19,7 +19,7 @@ class GwRecipTest {
         assertEquals(v.getInt("FALLAS"), GwRecip.FALLAS)
         assertEquals(v.getInt("VENTANA_DIAS"), GwRecip.VENTANA_DIAS)
         assertEquals(v.getInt("SEMANAS_MAX"), GwRecip.SEMANAS_MAX)
-        assertEquals(v.getInt("BYTES_DIA"), GwRecip.BYTES_DIA)
+        assertEquals(v.getInt("BYTES_DIA"), GwRecip.BYTES_DIA); assertEquals(v.getInt("LEVANTA_DIAS"), GwRecip.LEVANTA_DIAS)
     }
 
     @Test fun vectores() {
@@ -33,7 +33,7 @@ class GwRecipTest {
                 when (p.getString(0)) {
                     "guarda" -> r = GwRecip(r.texto())
                     "bt" -> r.bt(p.getBoolean(1), p.getBoolean(2), p.getBoolean(3))
-                    "presto" -> r.presto(p.getInt(1))
+                    "presto" -> r.presto(p.getInt(1), p.optString(2))
                     "visto" -> r.visto()
                     "aviso" -> assertEquals(p.getBoolean(2), r.aviso(p.getInt(1)), n)
                     "falla" -> assertEquals(p.getBoolean(3), r.falla(p.getInt(1), p.getInt(2)), n)

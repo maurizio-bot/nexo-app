@@ -5,7 +5,7 @@
 //
 // Solo la REGLA: sin red, disco ni reloj (quien llama pasa el día LOCAL como número, y guarda `texto()`). Gemelo en Kotlin: GwRecip.kt,
 // con los mismos vectores (tests/vectores/gw_recip.json). Qué es una falla (señal, modo avión, batería, tope) lo decide quien llama.
-export var GW_RECIP = { FALLAS: 3, VENTANA_DIAS: 7, SEMANAS_MAX: 8, BYTES_DIA: 50 * 1024 };
+export var GW_RECIP = { FALLAS: 3, VENTANA_DIAS: 7, SEMANAS_MAX: 8, BYTES_DIA: 50 * 1024, LEVANTA_DIAS: 30 };
 var ID_MAX = 16; // del id del sobre basta el principio: solo distingue los de un mismo día
 
 function _n(x) { return typeof x === 'number' && isFinite(x) && x > 0 ? Math.floor(x) : 0; }
@@ -23,10 +23,11 @@ export function GwRecip(texto) {
   this.b = d.b === 1 || d.b === 0 ? d.b : -1;         // Bluetooth: 1 encendido, 0 apagado, -1 no se sabe
   this.p = _n(d.p);                                   // día en que pidió en esta vuelta
   this.a = d.a === 1 ? 1 : 0;                         // recorte sin decir todavía a la persona
+  this.l = {}; if (d.l && typeof d.l === 'object') for (var k in d.l) if (_n(d.l[k])) this.l[k] = _n(d.l[k]); // a quién le presté para quitar un recorte, y qué día
   this.q = _n(d.q);                                   // pidió ese día y luego lo apagó: pendiente de ver si sigue así
 }
 GwRecip.prototype = {
-  texto: function() { return JSON.stringify({ f: this.f, u: this.u, h: this.h, s: this.s, gd: this.gd, gb: this.gb, gi: this.gi, b: this.b, p: this.p, q: this.q, a: this.a }); },
+  texto: function() { return JSON.stringify({ f: this.f, u: this.u, h: this.h, s: this.s, gd: this.gd, gb: this.gb, gi: this.gi, b: this.b, p: this.p, q: this.q, a: this.a, l: this.l }); },
   semanas: function() { return this.s; },
   recortado: function(hoy) {
     // Si el reloj estaba adelantado y vuelve a su hora, el recorte no puede durar más de lo suyo.
@@ -47,7 +48,16 @@ GwRecip.prototype = {
     this.gd = 0; this.gb = 0; this.gi = []; this.a = 1;
     return true;
   },
-  presto: function(dia) { this.f = []; this.u = dia; this.h = 0; this.s = 0; this.gd = 0; this.gb = 0; this.gi = []; this.p = 0; this.q = 0; this.a = 0; },
+  // La misma persona (de) solo quita un recorte una vez al mes: con un segundo teléfono propio bastaba prestarse a uno mismo. Si no lo quita,
+  // tampoco cuenta como préstamo. Fuera de un recorte, prestar vale siempre.
+  presto: function(dia, de) {
+    if (de && this.recortado(dia)) {
+      var l = this.l; Object.keys(l).forEach(function(k) { if (l[k] <= dia - GW_RECIP.LEVANTA_DIAS || l[k] > dia + 1) delete l[k]; });
+      if (l[de]) return;
+      l[de] = dia;
+    }
+    this.f = []; this.u = dia; this.h = 0; this.s = 0; this.gd = 0; this.gb = 0; this.gi = []; this.p = 0; this.q = 0; this.a = 0;
+  },
   aviso: function(hoy) { return this.a === 1 && this.recortado(hoy); },
   visto: function() { this.a = 0; },
   // La vuelta del Bluetooth. `queda pendiente` (q) se resuelve la siguiente vez que lo usa: al abrir la app o al volver a pedir.

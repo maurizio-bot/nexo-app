@@ -35,6 +35,7 @@ class WsClient(
         const val MAX_LINE = 8192             // una línea de la respuesta HTTP
         const val MAX_HEADERS = 100           // líneas de cabecera
         const val MAX_MESSAGE = 4_000_000     // un mensaje entero (todas sus tramas): lo mismo que una trama sola
+        @Volatile var alDarHora: ((Long) -> Unit)? = null // GwRecipHome.horaRele
         fun urlOk(url: String): Boolean = try {
             val u = URI(url)
             u.scheme == "wss" || (u.scheme == "ws" && (u.host == "127.0.0.1" || u.host == "localhost" || u.host == "[::1]"))
@@ -84,8 +85,9 @@ class WsClient(
         val inp = BufferedInputStream(s.getInputStream())
         val status = readLine(inp)
         if (!status.startsWith("HTTP/1.1 101")) { try { s.close() } catch (e: Exception) { }; throw IllegalStateException("el relé no aceptó: ${status.take(80)}") }
-        var n = 0
-        while (readLine(inp).isNotEmpty()) { if (++n > MAX_HEADERS) throw IllegalStateException("demasiadas cabeceras") }
+        var n = 0; var fecha = 0L
+        while (true) { val l = readLine(inp); if (l.isEmpty()) break; if (++n > MAX_HEADERS) throw IllegalStateException("demasiadas cabeceras"); if (fecha == 0L) fecha = GwHora.cabecera(l) }
+        if (fecha > 0L && secure) alDarHora?.invoke(fecha) // F-150: su hora
         s.soTimeout = 0
         if (closed) { try { s.close() } catch (e: Exception) { }; throw IllegalStateException("cerrada") }
         sock = s; out = o; open = true; connecting = null

@@ -269,6 +269,7 @@ class GwServe(
         if (ok) synchronized(offered) { if (offered.size > 50) offered.clear(); offered[mac] = Pair(ArrayList(mine), now()) }
         val o = JSONObject().put("op", "a").put("u", JSONArray(mine)).put("wd", 0).put("w", if (ok && wifi()) 1 else 0)
             .put("f", if (ok && helped(from)) 1 else 0) // 3323: f:0 = solo textos
+        if (ok) o.put("h", t / 60_000L) // F-150: mi hora, en minutos: quien no tiene internet no puede comprobar la suya
         link.log("Puente a internet sin la app: $from pregunta; " + (if (ok) "le ofrezco ${urls().size} relé(s)" else "no puedo (${canShare()})"))
         tx(mac, o)
         diceRed(mac, from, ok, t)

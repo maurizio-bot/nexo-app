@@ -4,7 +4,10 @@
  "VENTANA_DIAS": 7,
  "SEMANAS_MAX": 8,
  "BYTES_DIA": 51200,
+ "LEVANTA_DIAS": 30,
  "casos": [
+  { "n": "la misma persona solo quita el recorte una vez al mes; otra persona, sí", "pasos": [["falla", 100, 100, false], ["falla", 101, 101, false], ["falla", 102, 102, true], ["presto", 102, "nxa"], ["recortado", 102, false], ["falla", 103, 103, false], ["falla", 104, 104, false], ["falla", 105, 105, true], ["guarda"], ["presto", 105, "nxa"], ["recortado", 105, true], ["presto", 106, "nxb"], ["recortado", 106, false], ["falla", 130, 130, false], ["falla", 131, 131, false], ["falla", 132, 132, true], ["presto", 132, "nxa"], ["recortado", 132, false]] },
+  { "n": "sin recorte, prestar a la misma persona vale siempre", "pasos": [["falla", 100, 100, false], ["falla", 101, 101, false], ["presto", 101, "nxa"], ["falla", 102, 102, false], ["falla", 103, 103, false], ["presto", 103, "nxa"], ["falla", 104, 104, false], ["recortado", 104, false]] },
   { "n": "nunca le piden: nada, por muchos días que pasen", "pasos": [["recortado", 100, false], ["queda", 100, -1], ["recortado", 500, false], ["semanas", 0]] },
   { "n": "tres días distintos en siete → recorte de una semana, que se quita solo", "pasos": [["falla", 100, 100, false], ["falla", 102, 102, false], ["recortado", 102, false], ["falla", 106, 106, true], ["semanas", 1], ["recortado", 106, true], ["queda", 106, 51200], ["recortado", 112, true], ["recortado", 113, false], ["queda", 113, -1]] },
   { "n": "tres fallas seguidas el mismo día son una", "pasos": [["falla", 100, 100, false], ["falla", 100, 100, false], ["falla", 100, 100, false], ["recortado", 100, false], ["falla", 101, 101, false], ["falla", 101, 101, false], ["falla", 102, 102, true]] },

@@ -353,6 +353,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
                 dialStep() // sin nadie a quien buscar: cierra la racha y quita el despertador
                 links.closeIdle { nx -> val o = NetBgHome.peek()?.outbox; o?.hasFor(nx) == true || (o != null && nx in o.nearNxs() && outBle.enlacesDe(nx).isNotEmpty() && !sobra(nx)) }
             } catch (e: Throwable) { }
+            GwRecipHome.apunta(ctx) // F-150
             handler.postDelayed(this, if (pending) 10_000L else 30_000L)
         }
     }

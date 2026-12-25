@@ -2541,10 +2541,10 @@ class NativePhone {
         const R = self.recip, op = c.getString('op') || '';
         if (!R) return c.resolve({ recortado: false, queda: -1, semanas: 0, aviso: false });
         const g = new R.regla(R.texto), d = R.dia;
-        if (op === 'falla') g.falla(d, d); else if (op === 'presto') { g.presto(d); R.prestoA = c.getString('id') || ''; } else if (op === 'pidio') g.pidio(d); else if (op === 'abre') g.abre(d);
+        if (op === 'falla') g.falla(d, d); else if (op === 'presto') { g.presto(d, c.getString('id') || ''); R.prestoA = c.getString('id') || ''; } else if (op === 'pidio') g.pidio(d); else if (op === 'abre') g.abre(d);
         else if (op === 'gasta') g.gasta(d, c.getString('id') || '', c.getInt('bytes') || 0); else if (op === 'visto') g.visto();
         else if (op === 'sube') { const G = R.gente = R.gente || {}, q = c.getString('id') || ''; G[q] = (G[q] || 0) + (c.getInt('bytes') || 0); }
-        else if (op === 'red' || op === 'oye' || op === 'rele') (R.red = R.red || []).push({ op, id: c.getString('id') || '', abre: c.getBoolean('abre', false), enlace: c.getString('enlace') || '', red: c.getString('red') || '' });
+        else if (op === 'red' || op === 'oye' || op === 'rele' || op === 'hora') (R.red = R.red || []).push({ op, id: c.getString('id') || '', abre: c.getBoolean('abre', false), enlace: c.getString('enlace') || '', red: c.getString('red') || '', ms: c.getInt('ms') });
         else if (op) return c.reject('operación desconocida');
         const out = { recortado: g.recortado(d), queda: g.queda(d), semanas: g.semanas(), aviso: g.aviso(d) };
         if (op === 'sube') out.sube = R.gente[c.getString('id') || ''];

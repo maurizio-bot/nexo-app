@@ -11,11 +11,39 @@ internal object GwRecipHome {
     private const val DATOS = "v" // último día en que le funcionaron los datos móviles
     private const val RELE = "a" // cuándo le abrieron los relés por datos y por Wi-Fi
     private const val GENTE = "g" // lo que subió hoy cada persona por mi internet
+    private const val HORA = "h" // GwHora
+    private const val MARCA = "m" // arranque y versión en que se dejó la señal del cierre a la fuerza (solo Android 8 a 10)
+
+    private fun prefs(ctx: Context) = (ctx.applicationContext ?: ctx).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun arranque(ctx: Context) = android.provider.Settings.Global.getInt(ctx.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+
+    private val relojLock = Any()
+    @Volatile private var redAt = 0L
+    /** La hora que no se mueve cambiando la fecha (GwHora). Se guarda si cambió algo o cada 10 min. */
+    private fun <T> hora(ctx: Context, f: (GwHora, Long, Long, Int) -> T): T = synchronized(relojLock) {
+        val p = prefs(ctx); val h = GwHora(p.getString(HORA, "")); val antes = h.marca(); val u = h.sabida()
+        val tel = System.currentTimeMillis(); val el = android.os.SystemClock.elapsedRealtime(); val boot = arranque(ctx)
+        // Android 13+: la hora que el sistema sacó de la red, que la persona no puede cambiar
+        if (android.os.Build.VERSION.SDK_INT >= 33 && (redAt == 0L || el - redAt > GwHora.APUNTA_MS)) {
+            redAt = el
+            try { h.comprobada(android.os.SystemClock.currentNetworkTimeClock().millis(), tel, el, boot) } catch (_: java.time.DateTimeException) { }
+        }
+        val out = f(h, tel, el, boot)
+        if (h.marca() != antes || h.sabida() - u > GwHora.APUNTA_MS) p.edit().putString(HORA, h.texto()).apply()
+        out
+    }
+    private fun hoy(ctx: Context): Int = hora(ctx) { h, tel, el, boot -> h.dia(tel, el, boot, java.util.TimeZone.getDefault()) }
+    /** La cabecera Date de un relé. */
+    fun horaRele(ctx: Context, ms: Long) { try { hora(ctx) { h, tel, el, boot -> h.comprobada(ms, tel, el, boot) } } catch (e: Throwable) { android.util.Log.w("NEXO_NET", "hora del relé: ${e.javaClass.simpleName}") } }
+    /** Me la dijo quien me presta internet. */
+    fun horaDicha(ctx: Context, ms: Long) = hora(ctx) { h, tel, el, boot -> h.dicha(ms, tel, el, boot) }
+    /** Con la app cerrada: que la última hora sabida no se quede atrás. */
+    fun apunta(ctx: Context) { try { hoy(ctx) } catch (e: Throwable) { android.util.Log.w("NEXO_NET", "hora: ${e.javaClass.simpleName}") } }
 
     fun caja(ctx: Context): GwRecipCaja {
-        val p = (ctx.applicationContext ?: ctx).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val p = prefs(ctx)
         return GwRecipCaja({ p.getString(KEY, "") ?: "" }, { p.edit().putString(KEY, it).apply() },
-            { GwRecip.dia(System.currentTimeMillis(), java.util.TimeZone.getDefault()) },
+            { hoy(ctx) },
             { p.getString(GENTE, "") ?: "" }, { p.edit().putString(GENTE, it).apply() },
             { p.getInt(DATOS, 0) }, { p.edit().putInt(DATOS, it).apply() },
             { p.getString(RELE, "") ?: "" }, { p.edit().putString(RELE, it).apply() })
@@ -32,20 +60,38 @@ internal object GwRecipHome {
      */
     fun arranca(ctx: Context) {
         if (!mirado.compareAndSet(false, true)) return
+        val app = ctx.applicationContext ?: ctx
+        WsClient.alDarHora = { horaRele(app, it) }
         try {
+            // Antes de avanzar la hora: el último día que contó el proceso anterior. Con la fecha del teléfono movida no se puede creer la del cierre
+            val (ultimo, movida) = hora(ctx) { h, tel, el, boot -> val d = h.ultimoDia(); Pair(d, kotlin.math.abs(tel - h.ahora(tel, el, boot)) > 3_600_000L) }
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 val e = (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull()
                 val sinPermiso = android.os.Build.VERSION.SDK_INT >= 31 && ctx.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                if (e != null && ExitReasons.aPosta(e.reason, e.description, sinPermiso)) caja(ctx).cierre(GwRecip.dia(e.timestamp, java.util.TimeZone.getDefault()))
-            }
+                if (e != null && ExitReasons.aPosta(e.reason, e.description, sinPermiso)) caja(ctx).cierre(if (movida) ultimo else GwRecip.dia(e.timestamp, java.util.TimeZone.getDefault()))
+            } else if (cerradaSinMotivo(ctx)) caja(ctx).cierre(ultimo)
             (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter?.let { bt(ctx, it.isEnabled) }
         } catch (e: Throwable) { android.util.Log.w("NEXO_NET", "cierre anterior: ${e.javaClass.simpleName}") }
     }
 
+    /**
+     * Android 8 a 10 no dicen por qué acabó el proceso. Cerrarla a la fuerza borra las alarmas de la app y nada más lo hace (que la cierre el
+     * sistema, no): se deja una a diez años que nadie recibe y, si falta sin haber reiniciado ni actualizado, la cerraron a la fuerza.
+     */
+    private fun cerradaSinMotivo(ctx: Context): Boolean {
+        val i = android.content.Intent("com.nexo.ble.F150_MARCA").setPackage(ctx.packageName)
+        fun pi(f: Int) = android.app.PendingIntent.getBroadcast(ctx, 0, i, f or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val ahora = "${arranque(ctx)},${ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime}"
+        val p = prefs(ctx); val falta = pi(android.app.PendingIntent.FLAG_NO_CREATE) == null
+        val cerrada = falta && p.getString(MARCA, "") == ahora
+        if (falta) (ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 315_360_000_000L, pi(android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+        p.edit().putString(MARCA, ahora).apply()
+        return cerrada
+    }
 }
 
 // La app: {op, id, bytes} → {recortado, queda, semanas, aviso}. Sin op, solo lo lee.
-// Los vecinos (GwVecinos): {op:'red', id, abre} → red = lo que le digo a ese contacto, cifrado, o nada; {op:'oye', id, enlace, red}; {op:'rele'}
+// Los vecinos (GwVecinos): {op:'red', id, abre} → red = lo que le digo a ese contacto, cifrado, o nada; {op:'oye', id, enlace, red}; {op:'rele'}; {op:'hora', ms} = la de quien me presta
 internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
     try {
         val ctx = appCtx ?: context
@@ -54,10 +100,11 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
         when (call.getString("op") ?: "") {
             "sube" -> sube = c.sube((call.getString("id") ?: "").take(12), call.getInt("bytes") ?: 0)
             "falla" -> if (GwCulpaHome.cuenta(ctx, c)) c.falla()
-            "presto" -> c.presto()
+            "presto" -> c.presto((call.getString("id") ?: "").take(12))
             "red" -> red = GwCulpaHome.dice(ctx, nexoAdvertisingId ?: "", call.getString("id") ?: "", call.getBoolean("abre", false) == true)
             "oye" -> GwCulpaHome.oye(nexoAdvertisingId ?: "", call.getString("id") ?: "", call.getString("enlace") ?: "", call.getString("red") ?: "")
             "rele" -> GwCulpaHome.rele(ctx)
+            "hora" -> GwRecipHome.horaDicha(ctx, call.data.optLong("ms"))
             "pidio" -> c.pidio()
             "abre" -> c.abre()
             "gasta" -> c.gasta(call.getString("id") ?: "", call.getInt("bytes") ?: 0)

@@ -104,6 +104,8 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   r.texto_llega_s = await waitFor(llega(C, idA, 'ayuda, estoy bien'), 90000);
   r.presto_s = await waitFor(() => ops('presto') > 0, 5000);
   r.presto_a_quien = nB1.recip.prestoA === idA;
+  // al ofrecerlo dice su hora: la fecha de A no se puede creer y sin internet no tiene otra
+  r.dice_la_hora = (nA.recip.red || []).some((x) => x.op === 'hora' && Math.abs(x.ms - Date.now()) < 600000);
   // 4. textos hasta el tope de B1 (la app de A no se frena: no tiene la cuenta)
   let n = 0;
   for (; n < 12; n++) { const t = 'n' + n + ' ' + 'abcdefgh '.repeat(330).trim(); sendText(A, t); if ((await waitFor(llega(C, idA, t), 15000)) === null) break; }
@@ -120,7 +122,7 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   B1.win.__nexoGwHelp.noteHelp(idA, 'prueba');
   r.luego_llega_s = await waitFor(llega(C, idA, ult), 150000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.pregunto && r.vecino_oye && r.vecino_dice && r.sin_nada_no_cuenta && r.falla_s !== null && r.sin_prestar_no_anota && r.texto_llega_s !== null && r.presto_s !== null && r.presto_a_quien && r.textos_largos >= 3 && r.pasa_del_tope &&
+  const ok = r.pregunto && r.vecino_oye && r.vecino_dice && r.sin_nada_no_cuenta && r.falla_s !== null && r.sin_prestar_no_anota && r.texto_llega_s !== null && r.presto_s !== null && r.presto_a_quien && r.dice_la_hora && r.textos_largos >= 3 && r.pasa_del_tope &&
     r.espera_no_llega && r.espera_estado && r.espera_estado !== 'failed' && r.vuelta_s !== null && r.luego_llega_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GWPRESTA ' + JSON.stringify(r));
