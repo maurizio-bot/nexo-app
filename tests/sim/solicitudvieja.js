@@ -5,6 +5,9 @@
 // entonces, como en la vida real, y el relé lo sigue guardando).
 //   horas   12 h (control: ya llegaba; prueba que el montaje sirve)
 //   dias3   3 días · dias6 6 días: dentro de lo que guarda el relé
+//   si_12h / si_3d        lo mismo con el «sí»: A pide y se apaga; B acepta; A vuelve después y B tiene que quedar de contacto
+//   fenix_12h / fenix_3d  un sobre de Fénix por el mismo buzón (net.sendFenix, lo que usan sus avisos): tiene que llegar a _onFenix. Solo el
+//                         buzón: los avisos de Fénix además se repiten a diario mientras quien los manda abra la app
 // Uso: node solicitudvieja.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -35,41 +38,76 @@ async function boot(p, relays, atraso, ls) {
     },
   });
   p.win = dom.window;
+  if (p.al) await waitFor(() => { if (!(p.win.bleInterface && p.win.bleInterface.net)) return false; p.al(p.win); return true; }, 20000);
   await waitFor(() => p.win.NEXO && p.win.NEXO.initialized, 20000);
   p.bi = p.win.bleInterface;
   return waitFor(() => p.bi.net.online(), 20000);
 }
 function cierra(p) { const ls = Object.keys(p.win.localStorage).map((k) => [k, p.win.localStorage.getItem(k)]); try { p.bi.net._closeAll(); } catch (e) {} p.win.close(); return ls; }
 
-async function caso(nombre, atraso, shared) {
-  const r = { caso: nombre }, r1 = new NostrRelay(), r2 = new NostrRelay({ authRequired: true });
+// Dos teléfonos que solo se ven por internet, con el reloj atrasado
+async function monta(nombre, atraso) {
+  const r1 = new NostrRelay(), r2 = new NostrRelay({ authRequired: true }), reles = [r1, r2];
   const relays = [await r1.start(), await r2.start()], radio = new Radio();
-  const mk = (n, mac, wifi) => ({ name: n + nombre, native: new NativePhone(n, mac, Object.assign({}, base, { wifi })) });
+  const mk = (n, mac, wifi) => ({ name: n + nombre.replace(/[^a-z0-9]/g, ''), native: new NativePhone(n, mac, Object.assign({}, base, { wifi })) });
   const A = mk('A', 'AA:AA:AA:AA:AA:01', 'casa'), B = mk('B', 'BB:BB:BB:BB:BB:02', 'oficina');
   [A, B].forEach((p) => { radio.add(p.native); p.native.load(); });
   radio.block(A.native, B.native); // solo por internet: no se conocen
-  r.en_internet = (await boot(A, relays, atraso)) && (await boot(B, relays, atraso));
-  const idA = A.bi.localNexoId.toLowerCase(), idB = B.bi.localNexoId.toLowerCase();
+  const en_internet = (await boot(A, relays, atraso)) && (await boot(B, relays, atraso));
+  return { A, B, reles, relays, en_internet, idA: A.bi.localNexoId.toLowerCase(), idB: B.bi.localNexoId.toLowerCase() };
+}
+// ¿Está en los dos relés algo nuevo para el buzón de `id` con la etiqueta de aquel día?
+const buzon = (m, shared, id, atraso) => { const tag = shared._reqTagPub(id, new Date(Date.now() - atraso).toISOString().slice(0, 10)); return m.reles.map((x) => x.events.filter((e) => (e.tags || []).some((t) => t[0] === 'p' && t[1] === tag)).length); };
+// El que vuelve, con la hora de verdad, ya tiene todo lo guardado: cada relé abierto dio su «no hay más»
+async function vuelve(p, m, ls, r) {
+  r.vuelve = await boot(p, m.relays, 0, ls);
+  r.leido = await waitFor(() => { const l = Array.from(p.bi.net.relays.values()).filter((x) => x.open); return l.length === 2 && l.every((x) => x.eoseAt > 0 && x.liveSub === x.sub); }, 20000);
+}
+const fin = async (r, m, p) => { cierra(p); await Promise.all(m.reles.map((x) => x.stop())); r.ok = Object.keys(r).every((k) => r[k] !== false); return r; };
+
+async function caso(nombre, atraso, shared) {
+  const r = { caso: nombre }, m = await monta(nombre, atraso), { A, B, idA, idB } = m;
+  r.en_internet = m.en_internet;
   const lsB = cierra(B);
   try { await A.bi.addByNexoId(idB); r.enviada = true; } catch (e) { r.enviada = false; r.error = e && e.message; }
-  const dia = new Date(Date.now() - atraso).toISOString().slice(0, 10), tag = shared._reqTagPub(idB, dia);
-  const guardada = (x) => x.events.some((e) => (e.tags || []).some((t) => t[0] === 'p' && t[1] === tag));
-  r.en_los_reles = await waitFor(() => guardada(r1) && guardada(r2), 10000);
+  r.en_los_reles = await waitFor(() => buzon(m, shared, idB, atraso).every((n) => n > 0), 10000);
   cierra(A);
-  r.vuelve = await boot(B, relays, 0, lsB);
+  await vuelve(B, m, lsB, r);
   r.mismo_id = B.bi.localNexoId.toLowerCase() === idB;
-  // B ya tiene todo lo guardado: cada relé abierto dio su «no hay más»
-  r.leido = await waitFor(() => { const l = Array.from(B.bi.net.relays.values()).filter((x) => x.open); return l.length === 2 && l.every((x) => x.eoseAt > 0 && x.liveSub === x.sub); }, 20000);
   r.llega = await waitFor(() => B.bi.pendingRequests().some((x) => x.id === idA), 6000);
   r.una_sola = B.bi.pendingRequests().filter((x) => x.id === idA).length === 1;
-  cierra(B); await r1.stop(); await r2.stop();
-  r.ok = Object.keys(r).every((k) => r[k] !== false);
-  return r;
+  return fin(r, m, B);
+}
+async function casoSi(nombre, atraso, shared) {
+  const r = { caso: nombre }, m = await monta(nombre, atraso), { A, B, idA, idB } = m;
+  r.en_internet = m.en_internet;
+  await A.bi.addByNexoId(idB);
+  r.pedida = await waitFor(() => B.bi.pendingRequests().some((x) => x.id === idA), 15000);
+  const lsA = cierra(A), antes = buzon(m, shared, idA, atraso);
+  await B.bi.acceptRequest(idA);
+  r.en_los_reles = await waitFor(() => buzon(m, shared, idA, atraso).every((n, i) => n > antes[i]), 10000);
+  cierra(B);
+  await vuelve(A, m, lsA, r);
+  r.llega = await waitFor(() => A.bi.getBLEContacts().some((c) => String(c.nexoId || c.deviceUUID).toLowerCase() === idB), 6000);
+  return fin(r, m, A);
+}
+async function casoFenix(nombre, atraso, shared) {
+  const r = { caso: nombre }, m = await monta(nombre, atraso), { A, B, idB } = m;
+  r.en_internet = m.en_internet;
+  const lsB = cierra(B);
+  await A.bi.net.sendFenix(idB, { k: 'fa', p: { prueba: nombre } });
+  r.en_los_reles = await waitFor(() => buzon(m, shared, idB, atraso).every((n) => n > 0), 10000);
+  cierra(A);
+  let llego = false; B.al = (win) => { const net = win.bleInterface.net, f = net._onFenix; net._onFenix = function (o) { if (o && o.p && o.p.prueba === nombre) llego = true; return f.apply(this, arguments); }; };
+  await vuelve(B, m, lsB, r);
+  r.llega = await waitFor(() => llego, 6000);
+  return fin(r, m, B);
 }
 
 (async () => {
   const shared = await importSrc('net/net_link_shared.js');
-  const casos = await Promise.all([caso('horas', 12 * HORA, shared), caso('dias3', 72 * HORA, shared), caso('dias6', 144 * HORA, shared)]);
+  const casos = (await Promise.all([caso('horas', 12 * HORA, shared), caso('dias3', 72 * HORA, shared), caso('dias6', 144 * HORA, shared)])).concat(
+    await Promise.all([casoSi('si_12h', 12 * HORA, shared), casoSi('si_3d', 72 * HORA, shared), casoFenix('fenix_12h', 12 * HORA, shared), casoFenix('fenix_3d', 72 * HORA, shared)]));
   const ok = casos.every((c) => c.ok);
   fs.writeFileSync(path.join(__dirname, 'last_logs_solicitudvieja.txt'), logs.join('\n'));
   console.log('SOLICITUDVIEJA ' + JSON.stringify({ prueba: 'solicitudvieja', casos, resultado: ok ? 'OK' : 'FALLO' }));
