@@ -31,7 +31,7 @@
 import { wakePost } from './wake_post.js';
 import { netEventValid } from './net_link.js';
 import { BLOB_KIND, FETCH_BATCH } from './blob_mailbox.js';
-import { noteHelp } from './gw_helpers.js';
+import { noteHelp, GW_TEXT_MAX } from './gw_helpers.js';
 import { GW_PASO } from './gw_paso.js';
 import { GwRecorte } from './gw_recorte.js';
 import { GwPresta } from './gw_presta.js';
@@ -759,7 +759,7 @@ export class GwLink {
     var urls = ok ? this._realUrls() : [];
     // 29-11 (contrato G.3): lo que le ofrecí, para aceptárselo aunque ese relé ya no esté abierto cuando pida la sesión
     if (ok) { var m = this._offeredTo || (this._offeredTo = new Map()); m.delete(from); m.set(from, { urls: urls, at: Date.now() }); if (m.size > 50) m.delete(m.keys().next().value); }
-    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && this.pre.pasa(this, from, dev, 1) ? 1 : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined }); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
+    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && this.pre.pasa(this, from, dev, SRV_UP_MAX) ? 1 : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined }); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
     if (ok || (why === 'sin internet' && !corte)) this.pre.diceRed(this, from, dev, ok);
   }
   // 29-11 (contrato G.3; diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido»): la oferta es una foto
@@ -808,14 +808,15 @@ export class GwLink {
     s.wd = p.wd === 1 && !s.paso;
     this.sess.set(key, s);
     this.stats.sessions++;
-    ws.onopen = function() { s.open = true; s.rxAt = Date.now(); console.log('[GW] Presto internet a ' + from + ' (relé ' + _host(url) + ')'); self._tx(dev, { op: 'k', s: sid, ok: 1, f: self.pre.pasa(self, from, dev, 1) ? 1 : 0 }); self.pre.pideComprobante(self, from, dev); }; // f al abrir (la oferta pudo ser de antes)
+    ws.onopen = function() { s.open = true; s.rxAt = Date.now(); console.log('[GW] Presto internet a ' + from + ' (relé ' + _host(url) + ')'); self._tx(dev, { op: 'k', s: sid, ok: 1, f: self.pre.pasa(self, from, dev, SRV_UP_MAX) ? 1 : 0 }); self.pre.pideComprobante(self, from, dev); }; // f al abrir (la oferta pudo ser de antes)
     ws.onmessage = function(ev) {
       var d = ev && ev.data;
       if (typeof d !== 'string' || d.length > SRV_DOWN_MAX) return;
       self.pre.baja(s, d); // F-150
       // parte 3: lo grande que baja (una foto, un trozo de archivo) también gasta del tope de bytes de quien lo pidió
-      if (d.length > SRV_BYTES_MIN && !(self.pre.pasa(self, from, s.dev, d.length) && self._blobSpend(from, d.length, s.dev))) { self.stats.rejected++; return; }
-      if (d.length > SRV_BYTES_MIN) self.pre.gasta(self, from, s.dev, d.length); // F-178
+      var pesa = d.length > GW_TEXT_MAX; // F-178: y si no es un texto, de lo que presto para archivos
+      if ((pesa && !self.pre.pasa(self, from, s.dev, d.length)) || (d.length > SRV_BYTES_MIN && !self._blobSpend(from, d.length, s.dev))) { self.stats.rejected++; return; }
+      if (pesa) self.pre.gasta(self, from, s.dev, d.length);
       self.stats.down++;
       if (s.bulk.size && self._bulkDown(s, d)) return; // parte 4: trozos pedidos «por Wi-Fi Direct»: se juntan
       self._tx(s.dev, { op: 'e', s: sid, d: d });
@@ -847,8 +848,9 @@ export class GwLink {
     if (kind === 'REQ' && p.b === 1 && !s.paso) { s.wd = true; this._bulkMark(s, p.d); } // lo pide «por Wi-Fi Direct»: ahora sí puede
     else if (kind === 'CLOSE' && s.bulk.size) { try { this._bulkEnd(s, JSON.parse(p.d)[1], true); } catch (e) {} }
     // F-178: lo pesado, a cualquiera, con lo que le quede en mi cuenta de hoy y de este mes (gw_presta.js) y los topes de siempre
-    var pesado = kind === 'BLOB' || (kind === 'EVENT' && p.d.length > SRV_BYTES_MIN);
-    if (pesado && !(this.pre.pasa(this, from, dev, p.d.length) && this._blobSpend(from, p.d.length, dev))) {
+    // La raya entre texto y archivo es GW_TEXT_MAX, la misma del nativo (GwServe.TEXT_MAX); un texto largo solo gasta del tope por hora y día
+    var pesado = kind === 'BLOB' || (kind === 'EVENT' && p.d.length > GW_TEXT_MAX);
+    if ((pesado && !this.pre.pasa(this, from, dev, p.d.length)) || ((pesado || (kind === 'EVENT' && p.d.length > SRV_BYTES_MIN)) && !this._blobSpend(from, p.d.length, dev))) {
       var bid = ''; try { bid = JSON.parse(p.d)[1].id; } catch (e) {}
       this.stats.rejected++;
       this._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', bid, false, 'rate-limited: tope de archivos del puente']) });

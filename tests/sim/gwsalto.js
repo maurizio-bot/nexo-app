@@ -63,8 +63,10 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   const r1 = new NostrRelay(), r2 = new NostrRelay();
   RELAYS = [await r1.start(), await r2.start()];
   const radio = new Radio();
-  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', base), nB1 = new NativePhone('B1', 'BB:BB:BB:BB:BB:02', base), nC = new NativePhone('C', 'CC:CC:CC:CC:CC:04', base);
-  nB1.recip = { regla: GwRecip, texto: '', dia: 20003, ops: [], gente: {} };
+  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', base), nB1 = new NativePhone('B1', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { wifi: 'casa' })), nC = new NativePhone('C', 'CC:CC:CC:CC:CC:04', Object.assign({}, base, { wifi: 'oficina' }));
+  const { GwCuenta } = await importSrc('net/gw_cuenta.js'), pon = (n) => { n.recip = { regla: GwRecip, texto: '', dia: 20003, ops: [], gente: {}, cuenta: { regla: GwCuenta, texto: '', mes: 24000 } }; }, cta = (n) => new GwCuenta(n.recip.cuenta.texto);
+  pon(nB1); pon(nA);
+  // por internet, un archivo pasa de B1 a C solo con los dos en Wi-Fi (net.filesOk); cada uno en la suya
   [nA, nB1, nC].forEach((n) => { radio.add(n); n.load(); });
   const [A, B1, C] = await Promise.all([boot('A', nA, { hay: false }), boot('B1', nB1), boot('C', nC)]);
   // nadie hace de puente, desde el principio (si no, A se engancha mientras se emparejan): solo queda el salto
@@ -95,7 +97,7 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   let n = 0;
   const largo = (k) => 'n' + k + ' ' + 'abcdefgh '.repeat(330).trim();
   for (; n < 25; n++) { sendText(A, largo(n)); if ((await waitFor(llega(C, idA, largo(n)), 15000)) === null) break; }
-  const ult = largo(n), topado = cuenta();
+  const ult = largo(n), topado = cuenta(); // (lo de A, en la cuenta de textos de B1)
   r.textos_largos = n; r.cuenta = topado;
   r.pasa_del_tope = topado >= GW_RECIP.BYTES_DIA && topado < GW_RECIP.BYTES_DIA + 16384;
   r.lo_dice = logs.some((l) => /\[B1\].*\[JUMP\].*gastó lo que le presto hoy/.test(l));
@@ -104,6 +106,16 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   await openChatWith(C, 'A'); sendText(C, 'te contesto');
   r.vuelta_s = await waitFor(llega(A, idC, 'te contesto'), 60000);
   r.espera_no_llega = n < 25 && !(await llega(C, idA, ult)());
+  // F-178: con los textos agotados, un archivo por el mismo salto pasa, gasta de la cuenta de archivos (no de la de textos) y A lo paga igual
+  const pre = B1.win.bleInterface.net.gw.pre, t0 = cuenta();
+  click(A.win, A.win.document.querySelector('.attach-menu-item[data-type="file"]')); await sleep(100);
+  const fin = Array.from(A.win.document.querySelectorAll('input[type=file]')).pop();
+  Object.defineProperty(fin, 'files', { configurable: true, value: [new A.win.File([Buffer.alloc(15000, 7)], 'nota.bin', { type: 'application/octet-stream' })] });
+  fin.dispatchEvent(new A.win.Event('change'));
+  r.archivo_s = await waitFor(async () => (await C.win.vaultLoadMessages(idA)).some((x) => !x._own && x.attachmentType === 'file'), 60000);
+  await waitFor(() => cta(nB1).prestado() > 0 && cta(nA).usado() > 0, 5000);
+  r.archivo_cuentas = [cta(nB1).prestado(), cta(nA).usado(), cta(nB1).bolsaHoy(20003), cuenta() - t0];
+  r.archivo_bien = r.archivo_s !== null && r.archivo_cuentas[0] >= 20000 && r.archivo_cuentas[0] < 24000 && Math.abs(r.archivo_cuentas[1] - r.archivo_cuentas[0]) < 2000 && r.archivo_cuentas[3] === 0; void pre;
   // 3. C vuelve al alcance de B1 (A sigue lejos de C)
   radio.unblock(nB1, nC);
   // (con internet los dos, B1 no busca a C por Bluetooth por su cuenta: la persona abre el panel y busca)
@@ -113,7 +125,7 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   r.luego_llega_s = await waitFor(llega(C, idA, ult), 120000);
   r.bluetooth_no_cuenta = cuenta() === topado;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.ruta_net_s !== null && r.texto_llega_s !== null && r.cuenta_s !== null && r.presto_s !== null && r.presto_a_quien && r.textos_largos >= 3 && r.pasa_del_tope && r.lo_dice &&
+  const ok = r.archivo_bien && r.ruta_net_s !== null && r.texto_llega_s !== null && r.cuenta_s !== null && r.presto_s !== null && r.presto_a_quien && r.textos_largos >= 3 && r.pasa_del_tope && r.lo_dice &&
     r.espera_no_llega && r.espera_estado && r.espera_estado !== 'failed' && r.vuelta_s !== null && r.bt_vuelve_s !== null && r.luego_llega_s !== null && r.bluetooth_no_cuenta && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GWSALTO ' + JSON.stringify(r));
