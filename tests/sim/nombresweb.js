@@ -74,6 +74,22 @@ function cadenas(linea, v) {
   const armados = [VM._tailFileName('nx1n36c283'), VM._tailFileName('gr1n36c283'), GR._lateFile('nx1n36c283|m1'), GR._lateFile(GR.claveEspera('nx1n36c283', 'm'.repeat(80), 'K'.repeat(88)))];
   deFenix.forEach((n) => armados.push(FA.fxCopiaDe(n), FA._rotoDe(n)));
   armados.forEach((n) => { const r = N.motivo(n); if (r !== null) fallo('armado_negado', { n: n.slice(0, 70), r }); });
+  // SEG-A etapa 2: el id de un mensaje de grupo que espera lo pone quien lo manda; con puntos seguidos (o uno al final, junto a «.json») el
+  // nombre caía en la lista negra y, al negar, ese mensaje no se podría guardar. Dos ids distintos de los normales no se pisan.
+  const largo = 'm'.repeat(88) + '.' + 'z'.repeat(20); // el corte a 100 deja el punto al final
+  ['nx1n36c283|a..b', 'nx1n36c283|..', 'nx1n36c283|a...b', 'nx1n36c283|a.', 'nx1n36c283|.', 'nx1n36c283|' + largo, GR.claveEspera('nx1n36c283', 'a..b', 'K'.repeat(88))].forEach((id) => {
+    const n = GR._lateFile(id), r = N.motivo(n); if (r !== null) fallo('espera_con_puntos_negada', { id: id.slice(0, 40), n: n.slice(0, 60), r });
+  });
+  if (GR._lateFile('nx1n36c283|m1.2_x-3') !== 'nexo_grpw_nx1n36c283m1.2_x-3.json') fallo('espera_normal_cambia', { n: GR._lateFile('nx1n36c283|m1.2_x-3') });
+  // SEG-A etapa 2 (apagada): guardar, leer y borrar preguntan si el nombre se niega ANTES de tocar el disco, y negar es reject (error)
+  const ps = fs.readFileSync(path.join(ROOT, 'plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginStorage.kt'), 'utf8');
+  [['saveToFileImpl', 'guardar'], ['loadFromFileImpl', 'leer'], ['deleteFileImpl', 'borrar']].forEach(([f, op]) => {
+    const c = (ps.split('fun NexoBlePlugin.' + f + '(')[1] || '').split('\ninternal fun ')[0], niega = c.indexOf('NombresWeb.negado(almacenSombra("' + op + '", filename))?.let { call.reject(it); return }'), disco = c.search(/ioRun\(|moveFrozen/);
+    if (niega < 0 || disco < 0 || niega > disco) fallo('negar_sin_error', { f, niega, disco });
+  });
+  // si la comprobación falla, también se cuenta: encendida se negaría, y un 0 en los diagnósticos no lo diría
+  const sombra = (ps.split('fun NexoBlePlugin.almacenSombra(')[1] || '').split('\ninternal fun ')[0];
+  if (!/catch \(e: Throwable\)[\s\S]*almacenSuma\("sin_comprobar"\)/.test(sombra)) fallo('sin_comprobar_no_se_cuenta', {});
   ['nexo_netbg_cfg.json', 'nexo_netbg_out.jsonl', 'nexo_netbg_blob_x.dat', 'nexo_netbg_mute.json', 'nexo_big/a'].forEach((n) => { if (N.motivo(n) === null) fallo('nativo_pasa', { n }); });
   // cada regla de la tabla se ejerce: al menos un bueno encaja con ella y solo con ella (UNA regex por plantilla; sin segunda regla general)
   V.tabla.forEach((x) => { if (!V.buenos.some((n) => new RegExp(x.re).test(n))) fallo('plantilla_sin_vector', { t: x.t }); });

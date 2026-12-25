@@ -24,6 +24,9 @@
 //  timbre            (2770) Llamada entrante con el teléfono en silencio, en "No molestar", en vibración, normal y con la
 //                    app oculta: antes la app pitaba siempre (como multimedia, también en silencio) y, oculta, se sumaba
 //                    al aviso del sistema; ahora sin tono en silencio, solo vibra en vibración, y oculta suena el aviso.
+//  tramas            (F-126) El diagnóstico de la llamada cuenta TRAMAS de voz (20 ms), no solo paquetes: las repetidas de la
+//                    redundancia no se cuentan dos veces, dos paquetes perdidos en el aire salen como «faltan» y uno que llega
+//                    tarde no. Antes solo había paquetes y no se sabía si faltaba voz.
 //  wifi-uno          Llamada por Wi-Fi; a B se le va el Wi-Fi sin cierre limpio (siguen a alcance de Bluetooth): antes
 //                    la voz de A no le volvía a llegar y B cortaba a los 12 s; debe volver enseguida.
 // Uso: node calls2.js <dir_build> --case=<caso> [--io-delay=25]
@@ -607,6 +610,45 @@ const CASES = {
     await sleep(1500);
     r.oidos_otra_vez = B.media.played.filter((x) => x.from === 'A').slice(before.length).filter((x) => heard.has(x.n)).length;
     r.ok = r.en_llamada && r.grabados >= 10 && r.oidos_otra_vez === 0;
+    return r;
+  },
+  async 'tramas'() {
+    const { A, B } = await setup();
+    callBtn(A);
+    await wait(() => st(B) === 'ringing', 20);
+    accept(B);
+    const r = { en_llamada: await wait(() => st(A) === 'active' && st(B) === 'active', 15) };
+    // Los micrófonos falsos callan: desde aquí solo sale lo que manda la prueba, con el formato 3 de call_media.js (2 tramas repetidas + 3 nuevas)
+    A.media.cur.stop(); B.media.cur.stop(); await sleep(1500);
+    const calls = B.win.bleInterface.calls, real = calls.onFrame.bind(calls);
+    let nVoz = 0, tarde = null; const base = () => calls.stats.got, g0 = base();
+    calls.onFrame = (p, via, bin) => { // el aire: pierde el 5.º y el 6.º, y el 9.º llega después del 10.º
+      if (p.k) return real(p, via, bin);
+      const i = nVoz++;
+      if (i === 4 || i === 5) return undefined;
+      if (i === 8) { tarde = [p, via, bin]; return undefined; }
+      real(p, via, bin);
+      if (tarde) { const x = tarde; tarde = null; setTimeout(() => real(...x), 100); }
+      return undefined;
+    };
+    const antes = (nombre) => { const l = logs.filter((x) => x.includes('[' + nombre + ']') && /\[CALL\] \d+ s: voz enviada/.test(x)); return l[l.length - 1] || ''; };
+    const cuenta = (l) => { const m = /tramas de voz mandadas (\d+)(?: \(faltan (\d+)\))?, recibidas (\d+)(?: \(faltan (\d+)\))?/.exec(l); return m ? { mandadas: +m[1], sinSalir: +(m[2] || 0), recibidas: +m[3], faltan: +(m[4] || 0) } : null; };
+    A.win.bleInterface.calls._diag(A.win.bleInterface.calls.call); calls._diag(calls.call); await sleep(50);
+    const a0 = cuenta(antes('A')), b0 = cuenta(antes('B'));
+    for (let i = 0; i < 10; i++) {
+      const ini = Math.max(0, i * 3 - 2), n = i * 3 + 3 - ini, p = new Uint8Array(6 + n * 22);
+      p[0] = 3; p[1] = n; p[5] = ini;
+      for (let k = 0; k < n; k++) { p[6 + k * 22 + 1] = 20; p.fill(ini + k + 1, 6 + k * 22 + 2, 6 + (k + 1) * 22); }
+      A.media.cur.opts.onPacket(p); await sleep(150);
+    }
+    r.llegaron = await wait(() => nVoz >= 10 && base() - g0 >= 8, 10);
+    A.win.bleInterface.calls._diag(A.win.bleInterface.calls.call); calls._diag(calls.call); await sleep(50);
+    const a1 = cuenta(antes('A')), b1 = cuenta(antes('B'));
+    r.linea_B = antes('B').slice(0, 200);
+    r.A_mandadas = a0 && a1 ? a1.mandadas - a0.mandadas : null;
+    r.B_recibidas = b0 && b1 ? b1.recibidas - b0.recibidas : null;
+    r.B_faltan = b0 && b1 ? b1.faltan - b0.faltan : null;
+    r.ok = r.en_llamada && r.llegaron && r.A_mandadas === 30 && a1.sinSalir === 0 && r.B_recibidas === 26 && r.B_faltan === 4;
     return r;
   },
   async 'wifi-uno'() {

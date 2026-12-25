@@ -20,6 +20,7 @@ import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo v
 import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 import { corta } from './corta.js'; // F-167
+import { sumaTramas, tramasTexto } from './call_tramas.js'; // F-126
 
 var RING_MS = 45000;
 var NOREACH_MS = 15000; // P2·F2: sin 'ring' del otro en esto → «No le llega» (la llamada sigue sonando hasta RING_MS)
@@ -603,7 +604,7 @@ export class Calls {
     var link = this._link(c.nx), pct = function(x) { return Math.round((x || 0) * 1000) / 10 + ' %'; };
     this._vpTick(c);
     console.log('[CALL] ' + (prefix || Math.round((Date.now() - c.startedAt) / 1000) + ' s') + ': voz enviada ' + st.sent + ', recibida ' + st.got +
-      (st.bad ? ' (' + st.bad + ' ilegibles)' : '') + (st.sentKeep || st.gotKeep ? ', sin voz ("sigo aquí") enviados ' + (st.sentKeep || 0) + ' / recibidos ' + (st.gotKeep || 0) : '') + (c.video ? ', vídeo enviado ' + (st.sentV || 0) + ' / recibido ' + (st.gotV || 0) : '') + (st.sentS || st.gotS ? ', diapositivas de pantalla (partes) enviadas ' + (st.sentS || 0) + ' / recibidas ' + (st.gotS || 0) : '') +
+      (st.bad ? ' (' + st.bad + ' ilegibles)' : '') + tramasTexto(st.tx, st.rx) + (st.sentKeep || st.gotKeep ? ', sin voz ("sigo aquí") enviados ' + (st.sentKeep || 0) + ' / recibidos ' + (st.gotKeep || 0) : '') + (c.video ? ', vídeo enviado ' + (st.sentV || 0) + ' / recibido ' + (st.gotV || 0) : '') + (st.sentS || st.gotS ? ', diapositivas de pantalla (partes) enviadas ' + (st.sentS || 0) + ' / recibidas ' + (st.gotS || 0) : '') +
       (m ? ', reproducido ' + Math.round(m.playedS) + ' s (nivel ' + pct(m.playedLevel) + '), micrófono ' + (m.mic ? 'activo' : 'NO') + ' nivel ' + pct(m.micLevel) +
         ' pico ' + pct(m.micPeak) + ', audio ' + m.ctx + ', ' + m.codec + (c.peerCodecs ? ' (el otro: ' + c.peerCodecs + ')' : '') +
         // ronda 2772: filtros de voz: tiempo con el micrófono bajado por la voz del otro, hablando los dos, en silencio; eco medido
@@ -677,7 +678,7 @@ export class Calls {
     if (kind === 'v' && !self._videoLinkOk(link, c.nx)) return;
     // Ronda 2769: 'k' (pide imagen completa) y 'c' (estado de cámara y micrófono) con su propia numeración
     var seq = kind === 'v' ? c.vSeq++ : kind === 's' ? (c.sSeq = (c.sSeq || 0) + 1) : kind === 'e' ? 0 : (kind === 'k' || kind === 'c') ? (c.cSeq = (c.cSeq || 0) + 1) : (kind === 'p' || kind === 'q') ? (c.pSeq = (c.pSeq || 0) + 1) : c.sendSeq++;
-    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var iv = crypto.getRandomValues(new Uint8Array(12)), st = self.stats;
     var ad = new TextEncoder().encode(c.id + '|' + (c.dir === 'out' ? 'o' : 'i') + '|' + (kind || '') + seq);
     crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, c.cryptoKey, bytes).then(function(ct) {
       var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
@@ -688,6 +689,7 @@ export class Calls {
         var cam = gastoCamino(link);
         c.txBytes = c.txBytes || {}; c.txBytes[cam] = (c.txBytes[cam] || 0) + x.length;
         c.gasto = gastoSuma(c.gasto, cam, kind, x.length, false);
+        if (!kind && bytes.length > 2) st.tx = sumaTramas(st.tx, bytes); // F-126: solo lo que sale de verdad
       };
       if (String(link).indexOf('p2p:') === 0) {
         var x = (self.p2p.bin(c.nx) && vfPack(c.id, seq, kind, out)) || enTexto();
@@ -754,6 +756,7 @@ export class Calls {
         }
         return;
       }
+      if (!k && pt.byteLength > 2) self.stats.rx = sumaTramas(self.stats.rx, new Uint8Array(pt)); // F-126: también en espera (llegó; si no, saldría como que falta)
       if (cc.held && (vid || !k)) return; // #222: llamada en espera: ni su voz ni su imagen (el enlace sigue vivo)
       if (vid) {
         // F-19: al cambiar de camino llegan juntas las del viejo y las del nuevo: una atrasada ya no sirve y estropea las siguientes; si faltan

@@ -49,15 +49,26 @@ class NombresWebTest {
             assertTrue(NombresWeb.enDirectorio(real, d)); assertFalse(NombresWeb.enDirectorio(File(File(d, "sub"), "a.json"), d))
         } finally { d.deleteRecursively() }
     }
+    // SEG-A etapa 2 (apagada): negar es un ERROR con su tipo, nunca «no existe» (la app empezaría de cero encima del archivo de verdad)
+    @Test fun negarEsUnErrorConSuTipoYSigueApagado() {
+        assertFalse(NombresWeb.NIEGA, "la etapa que niega se enciende solo con la sombra en 0 en diagnósticos reales")
+        assertTrue("sin_comprobar" in NombresWeb.TIPOS, "lo que no se pudo comprobar también se cuenta: encendida, se negaría")
+        for (t in NombresWeb.TIPOS) {
+            assertNull(NombresWeb.negado(t), "apagada: $t pasa")
+            assertEquals("nombre no permitido ($t)", NombresWeb.negado(t, niega = true))
+        }
+        assertNull(NombresWeb.negado(null, niega = true)) // un nombre bueno pasa también encendida
+        assertEquals("nombre no permitido (lista_negra)", NombresWeb.negado(NombresWeb.motivo("../x"), niega = true))
+    }
     @Test fun laClaseNuncaLlevaElNombre() {
         assertEquals("fenix+copia", NombresWeb.clase("nexo_fenix_nueva_copia.json")); assertEquals("vault", NombresWeb.clase("nexo_vault_msgs_v2_nx1n36c283.otro.json"))
         assertEquals("otra", NombresWeb.clase("nexo_nxabcdefgh.json")); assertEquals("otra", NombresWeb.clase("nexo_ana.json")); assertEquals("otra", NombresWeb.clase("../nexo_fenix"))
     }
     @Test fun totalPorTipoDeLaSombra() {
         val cero = NombresWeb.totales(null)
-        assertEquals("lista_negra=0 nativo=0 fuera_tabla=0 enlace=0 fuera_dir=0", cero)
+        assertEquals("lista_negra=0 nativo=0 fuera_tabla=0 enlace=0 fuera_dir=0 sin_comprobar=0", cero)
         val t = NombresWeb.suma(NombresWeb.suma(NombresWeb.suma(null, "nativo"), "fuera_tabla"), "nativo")
-        assertEquals("lista_negra=0 nativo=2 fuera_tabla=1 enlace=0 fuera_dir=0", t)
+        assertEquals("lista_negra=0 nativo=2 fuera_tabla=1 enlace=0 fuera_dir=0 sin_comprobar=0", t)
         assertEquals(t, NombresWeb.totales(t)) // lo guardado se lee igual
         assertEquals(t, NombresWeb.suma(t, "nexo_av_nxabcdefgh.json")) // un tipo que no existe (o un nombre) nunca entra
         assertEquals(cero, NombresWeb.totales("basura x=1 nativo=abc nativo=-4"))
