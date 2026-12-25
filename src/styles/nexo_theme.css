@@ -885,10 +885,10 @@ html.nx-sol #nx-pulpito rect.ya { fill: #007a87; }
 #ble-panel .nx-add-txt { flex: 1; min-width: 0; }
 #ble-panel .nx-add-radar { position: relative; width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; background: rgba(0, 200, 255, 0.12); display: flex; align-items: center; justify-content: center; font-size: 22px; }
 #ble-panel .nx-add-radar i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(0, 200, 255, 0.55); opacity: 0; }
-#ble-panel .nx-add-near.on .nx-add-radar i { animation: nx-radar 2s ease-out infinite; }
-#ble-panel .nx-add-near.on .nx-add-radar i + i { animation-delay: 1s; }
+#ble-panel.active .nx-add-near.on .nx-add-radar i { animation: nx-radar 2s ease-out infinite; }
+#ble-panel.active .nx-add-near.on .nx-add-radar i + i { animation-delay: 1s; }
 @keyframes nx-radar { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #ble-panel .nx-add-near.on .nx-add-radar i { animation: none; opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { #ble-panel.active .nx-add-near.on .nx-add-radar i { animation: none; opacity: .6; } }
 /* el botón BUSCAR/PARAR vive ahora en la tarjeta: píldora, no círculo flotante */
 #ble-panel .nx-add-near .ble-btn-scan-round { width: auto !important; height: 44px !important; font-size: 13px; font-weight: 700; color: #fff; min-width: 88px; padding: 0 16px; border-radius: 999px !important; box-shadow: 0 6px 18px rgba(0, 200, 255, 0.3) !important; }
 #ble-panel .nx-add-apps { display: flex; gap: 8px; margin-top: 10px; }
