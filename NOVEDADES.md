@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Espacio de cada chat: en su información pones un tope, si quieres. Al pasarlo se quitan de tu teléfono los archivos más viejos que ya viste. Nunca los textos, lo que no has visto, lo destacado, lo fijado ni lo de las últimas 24 horas.
+</es-419>
+<it-IT>
+- Spazio di ogni chat: nelle sue informazioni puoi mettere un limite. Oltre il limite, dal tuo telefono si tolgono i file più vecchi già visti. Mai i testi, ciò che non hai visto, i messaggi importanti o fissati, né le ultime 24 ore.
+</it-IT>
+<en-US>
+- Storage for each chat: you can set a limit in the chat’s info. Over the limit, the oldest files you’ve already seen are removed from your phone. Never texts, anything you haven’t seen, starred or pinned messages, or the last 24 hours.
+</en-US>
+<pt-BR>
+- Espaço de cada conversa: nas informações dela você pode pôr um limite. Ao passar dele, saem do seu celular os arquivos mais antigos que você já viu. Nunca os textos, o que você não viu, os favoritos, os fixados nem as últimas 24 horas.
+</pt-BR>
+<fr-FR>
+- Espace de chaque discussion : dans ses infos, vous pouvez fixer une limite. Au-delà, les fichiers les plus anciens déjà vus sont retirés de votre téléphone. Jamais les textes, ce que vous n’avez pas vu, les favoris, les messages épinglés ni les dernières 24 heures.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK por numerar (f170-reles: F-170, F-172; 25-12-2026)
+
+<es-419>
 - Internet: algunos servidores frenaban a la app hasta 10 minutos y lo de un contacto recién agregado podía tardar. Ya no pasa, y se gastan menos datos al reconectar.
 - Grupos: ya no llegan avisos de un grupo cuando no hay ningún mensaje nuevo.
 </es-419>
@@ -33,9 +54,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Internet : certains serveurs freinaient l’appli jusqu’à 10 minutes et les messages d’un contact tout juste ajouté pouvaient tarder. C’est corrigé, et la reconnexion consomme moins de données.
 - Groupes : plus de notifications d’un groupe quand il n’y a aucun nouveau message.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK por numerar (latigo-sin-tope: látigo, F-169, T-RELEMUDO y demás; 25-12-2026)
 
