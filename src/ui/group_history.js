@@ -120,7 +120,7 @@ export function onHistoryQuery(from, act) {
         if (pl && pl.length > 16 && pl.length <= HIST_ATT_MAX * 4 / 3) o.ap = pl;
         else { o.at = null; o.am = null; o.c = '📎 ' + t('grp_hist_big', 'Archivo grande no incluido en el historial') + ((m.attachmentMeta && m.attachmentMeta.name) ? ': ' + corta(m.attachmentMeta.name, 80) : ''); }
       }
-      if (o.c.length > HIST_PART) o.c = o.c.substring(0, 2000);
+      if (o.c.length > HIST_PART) o.c = corta(o.c, 2000);
       if (!o.at && !m._own) o.gf = grpFirmaForma(m.gf);
       return o;
     }).filter(function(o) { return NX_RE.test(o.f); });

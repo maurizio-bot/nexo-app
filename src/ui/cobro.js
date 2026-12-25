@@ -7,6 +7,7 @@
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { _closeAttachMenu, _showPermissionError, _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
+import { corta } from './corta.js'; // F-167
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
 var _sendAttachment;
@@ -72,8 +73,8 @@ export function _openCobroSheet() {
     var importe = parseFloat(String(imp.value).replace(',', '.'));
     if (!(importe > 0)) { imp.style.borderColor = '#ff3b30'; haptic('reject'); _showInfoToast(t('media_cobro_min', 'Pon un importe mayor que 0.'), 3000); return; }
     var moneda = ov.querySelector('#cobro-moneda').value || 'ARS';
-    var concepto = String(ov.querySelector('#cobro-concepto').value || '').slice(0, 80);
-    var metodo = String(ov.querySelector('#cobro-metodo').value || '').slice(0, 120);
+    var concepto = corta(ov.querySelector('#cobro-concepto').value, 80);
+    var metodo = corta(ov.querySelector('#cobro-metodo').value, 120);
     _remember(COBRO_METODO_KEY, metodo);
     _remember(COBRO_MONEDA_KEY, moneda);
     close();
