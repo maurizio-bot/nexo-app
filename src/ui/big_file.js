@@ -97,8 +97,13 @@ function _bigDeGrupo(from, id) {
     });
   }, Promise.resolve(null));
 }
+// F-109: una actualización pedida a un contacto (id «upd-…») no es un archivo del chat: solo se recibe la que YO pedí a ESE contacto y solo se
+// manda a quien dije que sí. Lo responde upd_cerca.js, que rellena esto al cargar; sin él, ninguna
+export var bigUpd = { oferta: function() { return null; }, puedePedir: function() { return false; } };
+export function bigEsUpd(id) { return String(id || '').indexOf('upd-') === 0; }
 export var OFERTA_ESPERA_MS = 6000;
 export function bigOfertaDe(from, id, esperar, ms) {
+  if (bigEsUpd(id)) return Promise.resolve(bigUpd.oferta(from, id));
   var hasta = Date.now() + (ms == null ? OFERTA_ESPERA_MS : ms);
   var mira = function() {
     return bigBigDe(from, id).then(function(r) { return r || _bigDeGrupo(from, id).then(function(b) { return b ? { big: b, own: false } : null; }); }).then(function(r) {
@@ -458,6 +463,8 @@ export class BigFiles {
     if (p.type === 'ga') { if (o && o.onAccept && (p.port > 0 || p.psm > 0) && typeof p.token === 'string' && self.st[id] && (deviceId === self._dev(self.st[id].nx, self.st[id].via) || _nid(self.ble && self.ble._macToNexoId && self.ble._macToNexoId.get(String(deviceId || '').toLowerCase().replace(/[:-]/g, ''))) === _nid(self.st[id].nx))) o.onAccept(p); return true; } // T-E1: solo del enlace ofrecido
     if (p.type === 'gn') { if (o && o.onNo && self.st[id] && (deviceId === self._dev(self.st[id].nx, self.st[id].via) || _nid(self.ble && self.ble._macToNexoId && self.ble._macToNexoId.get(String(deviceId || '').toLowerCase().replace(/[:-]/g, ''))) === _nid(self.st[id].nx))) o.onNo(p.why); return true; }
     if (p.type === 'gf') return true;
+    var linkGr = bigEsUpd(id) && self.ble && self.ble._macToNexoId ? _nid(self.ble._macToNexoId.get(String(deviceId || '').toLowerCase().replace(/[:-]/g, ''))) : '';
+    if (p.type === 'gr' && bigEsUpd(id) && !(bigUpd.puedePedir(from, id) && (linkGr === from || String(deviceId) === 'lan:' + from))) { console.warn('[BIG] ' + id + ': pedida por ' + (from || '?') + ' sin permiso: no se manda'); return true; }
     if (p.type === 'gr') {
       // El otro lo pide otra vez (se cortó) o, en un grupo, lo pide quien no tenía camino: solo si es nuestro y aún lo
       // tenemos; si ya va hacia él, nada (si va hacia otro miembro, se pone en cola)
@@ -468,6 +475,7 @@ export class BigFiles {
     var no = function(why) { self._ctl(deviceId, { type: 'gn', id: id, why: why }).catch(function() {}); };
     var l2 = p.via === 'l2';
     if (!pl || typeof (l2 ? pl.bigServeL2 : pl.bigServe) !== 'function' || (l2 && !self.l2Ok)) { no('no soportado'); return true; }
+    if (bigEsUpd(id) && !bigUpd.oferta(from, id)) { console.warn('[BIG] Actualización de ' + (from || '?') + ' que no pedí: rechazada'); no('no pedida'); return true; } // i18n-ok: motivo de protocolo
     if (!(p.size > 0) || p.size > BIG_MAX_BYTES * 1.1) { no('tamaño'); return true; }
     // Auditoría 23-11 (T-D1): cualquiera cerca podía ofrecer un «archivo grande» (hasta 1,1 GB por id, un canal y un hilo por oferta)
     // y llenar el disco. Ahora: solo de un contacto con clave; uno a la vez de cada contacto y como mucho BIG_IN_MAX a la vez; y un

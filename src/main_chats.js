@@ -223,7 +223,7 @@ function _handleIncomingMessage(msg) {
         // atendida: si el disco no la pudo guardar mientras esperaba, ya no cuenta como «sin guardar» (sin esto, nunca su ✓✓ y el otro la reenviaba sin fin)
         if (bid) { var bde = msg.senderNexoId || msg.deviceUUID; var bbi = window.bleInterface; rxTrasGuardar(bbi, bid, function(okD) { if (!okD) { rxMarca(bbi, bid, true, bde); rxTrasGuardar(bbi, bid, function() {}, bde); } }, bde); }
       }); return; }
-      _applyChatAction(msg.senderNexoId || msg.deviceUUID, chatAct);
+      _applyChatAction(msg.senderNexoId || msg.deviceUUID, chatAct, msg.e2e === true);
       // 06-12: una acción (builds viejas, sin la marca de callado) no es un mensaje: fuera el aviso nativo que pudo dar
       try { var bdn = window.bleInterface; if (bdn && typeof bdn._dropNotif === 'function') bdn._dropNotif(msg.messageId || msg.msgId, msg.senderNexoId || msg.deviceUUID); } catch (eDn) {}
       return;

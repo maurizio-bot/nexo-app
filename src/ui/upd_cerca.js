@@ -15,6 +15,7 @@ import { isBlocked } from './bloqueo.js';
 import { openSheet } from './chat_sheet.js';
 import { isStoreBuild } from './store_flag.js';
 import { updaterBuildNum } from './updater.js';
+import { bigUpd, bigEsUpd } from './big_file.js';
 import { vaultDeleteMessage } from '../vault/vault_manager.js';
 
 var ID_RE = /^upd-[A-Za-z0-9_-]{1,60}$/, HEX64 = /^[0-9a-f]{64}$/i;
@@ -72,13 +73,10 @@ function _doy(nx, id) {
 }
 /** big_file: ¿puede `nx` pedir (gr) este archivo? Solo aquel a quien dije que sí, y mientras dure. */
 export function updCercaPuedePedir(nx, id) { return !!(_paso && _paso.fase === 'manda' && _paso.id === id && _paso.nx === _normId(nx)); }
-/** big_file: el otro lo tiene entero. */
-export function updCercaEntregada(nx, id) { if (updCercaPuedePedir(nx, id)) _pasoFuera(true); }
 
 // ---- Quien la quiere ----
 /** big_file: la oferta sellada de un id de actualización (null = no la pedí a ese contacto o aún no contestó). */
 export function updCercaOferta(from, id) { return _pido && _pido.id === id && _pido.nx === _normId(from) && _pido.sha ? { h: _pido.sha } : null; }
-export function esUpdCerca(id) { return String(id || '').indexOf('upd-') === 0; }
 function _pidoFuera(avisa) {
   var p = _pido; if (!p) return;
   _pido = null;
@@ -195,14 +193,16 @@ export function renderUpdCerca(sheet) {
   _pinta();
 }
 
+bigUpd.oferta = updCercaOferta; bigUpd.puedePedir = updCercaPuedePedir;
 if (typeof window !== 'undefined') {
   window.addEventListener('nexo:ble:ackStatus', function(e) {
     var d = e && e.detail, nx = d && _outIds.get(d.msgId);
     if (nx && (d.status === 'delivered' || d.status === 'read')) { _outIds.delete(d.msgId); vaultDeleteMessage(nx, d.msgId).catch(function() {}); }
   });
   window.addEventListener('nexo:big', function(e) {
-    var d = e && e.detail, id = d && d.id; if (!id || !esUpdCerca(id)) return;
+    var d = e && e.detail, id = d && d.id; if (!id || !bigEsUpd(id)) return;
     if (_pido && _pido.id === id) { if (d.state === 'done' && _pido.fase === 'baja') _llego(_pido); else _pinta(); }
-    if (_paso && _paso.id === id && _paso.fase === 'manda' && d.state === 'failed') { var p = _paso; _pasoFuera(true); _manda(p.nx, { op: 'x', id: id }); }
+    if (_paso && _paso.id === id && _paso.fase === 'manda' && d.state === 'done') _pasoFuera(true); // el otro la tiene entera: fuera la copia cifrada
+    else if (_paso && _paso.id === id && _paso.fase === 'manda' && d.state === 'failed') { var p = _paso; _pasoFuera(true); _manda(p.nx, { op: 'x', id: id }); }
   });
 }

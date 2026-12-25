@@ -7,6 +7,7 @@
 import { haptic, hapticMode, setHapticMode } from './haptics.js'; // NEXO Touch (2968): ajuste «Vibración al tocar»
 import { securitySectionHtml, renderSecuritySection } from './app_lock.js';
 import { _diagnosticText } from './diag.js';
+import { updCercaInnerHtml, renderUpdCerca } from './upd_cerca.js'; // F-109
 import { updaterInnerHtml, renderUpdaterSection, updaterAvailable, updaterEnabled } from './updater.js'; // 2986: actualizador automático
 import { firmaMedirAbre, firmaMedirHtml } from './firma_medir.js';
 import { isStoreBuild } from './store_flag.js'; // COLA 26: la versión de Google Play oculta «Actualizaciones»
@@ -341,7 +342,7 @@ function _openSettings(fromProfile) {
     '<div class="nx-set-pane" data-sec="app">' +
     // 2986: actualizaciones (interruptor + «Buscar ahora»). 3035 (dueño 13-11: «la parte de actualización debería de estar
     // encima de todo porque entrando uno actualiza»): es la PRIMERA tarjeta de Ajustes.
-    (isStoreBuild() ? '' : card('⬆️', t('upd_title', 'Actualizaciones'), updaterInnerHtml())) +
+    (isStoreBuild() ? '' : card('⬆️', t('upd_title', 'Actualizaciones'), updaterInnerHtml() + updCercaInnerHtml())) +
     // #132 (pedido del dueño): selección de idioma (es/it/en). Por defecto el del teléfono; al cambiarlo se guarda y la app recarga para aplicarlo en todas las pantallas.
     card('🗣️', t('language'), '<div class="nx-sub" style="margin-bottom:8px;">' + t('language_hint') + '</div>' +
       '<select id="nexo-lang-select" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;font-size:16px;background:#111;color:#fff;border:1px solid #2a2a2a;">' +
@@ -541,6 +542,7 @@ function _openSettings(fromProfile) {
   };
   renderAutoDiagSection(sheet); // 2974
   renderUpdaterSection(sheet); // 2986
+  renderUpdCerca(sheet); // F-109
   _refreshProfileBadge(); // dueño 07-12: el puntito también en la fila y la tarjeta de lo nuevo
 }
 window.addEventListener('nexo:ui:settings', function(e) { _openSettings(!!(e && e.detail && e.detail.from === 'profile')); });

@@ -3,6 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
+import { updCercaAccion } from './upd_cerca.js';
 import { corta } from './corta.js'; // F-167
 import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenvío de fotos AVIF
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
@@ -858,7 +859,8 @@ export function _rerenderEdited(cid, id) {
 }
 
 // Recibido: el contacto eliminó para todos uno de SUS mensajes
-export function _applyChatAction(senderId, act) {
+export function _applyChatAction(senderId, act, cifrada) {
+  if (act && act.act === 'uc') { updCercaAccion(senderId, act, cifrada === true); return; } // F-109: actualizar desde un contacto cercano
   if (act && act.act === 'bh') { bigOnActH(senderId, act).catch(function() {}); return; } // F13a-2: h del .enc de un grande de tubería
   if (act && act.act === 'av') { applyAvatar(senderId, act); return; } // ronda 2765: foto de perfil (avatar.js)
   if (act && act.act === 'ad') { aplicarAdorno(senderId, act); return; } // D-22: adorno de Navidad (adornos.js)
