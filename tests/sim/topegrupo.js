@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
+const ojos = require('./tope_ojos');
 
 const buildDir = path.resolve(process.argv[2]);
 const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noL2: true };
@@ -24,7 +25,7 @@ async function boot(name, native) {
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
     resources: new DistLoader(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); const pl = native.plugin(), lf = pl.listFiles; pl.listFiles = async (x) => { const q = await lf(x); return { files: q.files, sizes: q.files.map((f, i) => (/^nexo_att_/.test(f) ? 60 * 1048576 : q.sizes ? q.sizes[i] : 0)) }; }; win.Capacitor = { Plugins: { NexoBLE: pl } }; win.HTMLElement.prototype.scrollTo = function () {}; win.HTMLElement.prototype.scrollIntoView = function () {}; },
+    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); ojos(win); const pl = native.plugin(), lf = pl.listFiles; pl.listFiles = async (x) => { const q = await lf(x); return { files: q.files, sizes: q.files.map((f, i) => (/^nexo_att_/.test(f) ? 60 * 1048576 : q.sizes ? q.sizes[i] : 0)) }; }; win.Capacitor = { Plugins: { NexoBLE: pl } }; win.HTMLElement.prototype.scrollTo = function () {}; win.HTMLElement.prototype.scrollIntoView = function () {}; },
   });
   const win = dom.window;
   for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
@@ -88,6 +89,6 @@ function fin() {
   T().pon(gid, 100 * 1048576); await T().aplica(gid); r.nadie_las_vio_hoy = (await vistas()) === 0;
   await conReloj(2 * D, () => T().aplica(gid)); r.nadie_las_vio_dos_dias = (await vistas()) === 0;
   try { await B.win.bleInterface.openChat(gid); } catch (e) {}
-  await sleep(1000); await conReloj(2 * D, () => T().aplica(gid)); r.vistas_si = await vistas(); if (r.vistas_si < 1) r.contraprueba = false;
+  await sleep(5500); await conReloj(2 * D, () => T().aplica(gid)); r.vistas_si = await vistas(); if (r.vistas_si < 1) r.contraprueba = false;
   fin();
 })().catch((e) => { r.error = String(e && e.stack).slice(0, 300); fin(); });

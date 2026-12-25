@@ -463,7 +463,7 @@ export async function vaultSaveMessages(contactNexoId, messages) {
   return _withMsgLock(cid, function() { return _saveMessagesNow(cid, messages); });
 }
 // Guarda la lista ENTERA (unir contactos, Fénix): es la verdad del chat; lo que no esté en ella sale también de los bloques.
-async function _saveMessagesNow(cid, messages) {
+export async function _saveMessagesNow(cid, messages) {
   var plugin = _nativePlugin();
   if (!plugin) return false;
   if (!_segs.has(cid)) await vaultLoadMessages(cid); // para saber qué bloques tiene ya en el disco
@@ -548,7 +548,7 @@ async function _appendMessageNow(cid, message) {
   if (!existing && !normalized._own) { await _tombsLoad(); if (vaultBorradoPorMi(cid, msgId, normalized.senderNexoId)) { console.log('[CHAT] ' + msgId + ' vuelve a llegar y lo borré: se confirma y no vuelve al chat'); return null; } } // S-29 (i18n-ok: registro)
   var ajeno = idEnLista(messages, existing, normalized, cid); /* SEG-M5b: ese id ya es de otro en este chat: entra aparte, con su id de aquí */ if (ajeno) { msgId = message.msgId = message.messageId = ajeno; _gone.delete(ajeno); existingIdx = idxDe(messages, ajeno); existing = messages[existingIdx] || null; if (!existing && vaultBorradoPorMi(cid, ajeno)) return null; }
   // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
-  if (!existing && !normalized._own) { normalized.llego = Date.now(); // D-13: cuándo entró en este teléfono, sea por donde sea (la hora del mensaje puede ser de hace días)
+  if (!existing && !normalized._own) {
     try { var sa = window.bleInterface && window.bleInterface.ackSystem, wantTs = sa && typeof sa.syncPlaceIncoming === 'function' ? sa.syncPlaceIncoming(msgId) : 0; if (wantTs) normalized.timestamp = wantTs; } catch (e) {}
     // F-11a (dueño 21-12, diag 3566: 5 audios del 25-11 entraron al final del chat): lo que el emisor tuvo en cola llega tarde. Entra por la
     // hora en que se ESCRIBIÓ (la del msgId: va en el AAD del cifrado E2E, el relé no la cambia), en su lugar y con la marca «llegó tarde»
@@ -563,7 +563,7 @@ async function _appendMessageNow(cid, message) {
     if (!vaultEarlyLoaded()) await vaultEarlyReady();
     early = vaultEarlyApply(cid, normalized, existing); if (ajeno) normalized.msgId = normalized.messageId = ajeno;
   }
-  if ((existing || cambia || {}).attQuitado) quitadoFuera(normalized, existing || cambia); // D-13
+  if (existing && existing.attQuitado) quitadoFuera(normalized, existing); // D-13 (el de verdad que corrige a uno sin comprobar trae su archivo)
   var merged = null, ext = _externalizeAttachment(normalized, existing, cid, !!(existing && existing.attachmentRef && !existing._own && normalized.attachmentPayload) && await attFalta(_nativePlugin(), existing.attachmentRef, _pendingAttachments));
   if (existing) {
     merged = Object.assign({}, existing, normalized);
@@ -860,7 +860,7 @@ export async function vaultReplaceAttachment(contactNexoId, msgId, payload, meta
     if (messages[idx].onceSeen) return 'onceSeen'; if (messages[idx].attQuitado) return 'quitado'; // D-13
     // 3175: tampoco uno que el otro eliminó para todos (antes o después de llegar): el HD que llega tarde se tira
     if (messages[idx].deleted && !messages[idx]._own) return 'deleted';
-    var m = Object.assign({}, messages[idx]);
+    var m = Object.assign({}, messages[idx], { attVisto: null, attCambio: Date.now() }); // D-13: este archivo aún no lo vio nadie
     var ref = m.attachmentRef || _attFileName(idArchivo(m, msgId));
     attNota(cid, ref, vaultSaveFile(ref, payload));
     m.attachmentRef = ref;

@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
+const ojos = require('./tope_ojos');
 
 const buildDir = path.resolve(process.argv[2]);
 const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noL2: true };
@@ -26,7 +27,7 @@ async function boot(name, native) {
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
     resources: new DistLoader(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); const pl = native.plugin(), lf = pl.listFiles; pl.listFiles = async (x) => { const r = await lf(x); return { files: r.files, sizes: r.files.map((f, i) => (/^nexo_att_/.test(f) ? 60 * 1048576 : r.sizes ? r.sizes[i] : 0)) }; }; win.Capacitor = { Plugins: { NexoBLE: pl } }; win.HTMLElement.prototype.scrollTo = function () {}; },
+    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); ojos(win); const pl = native.plugin(), lf = pl.listFiles; pl.listFiles = async (x) => { const r = await lf(x); return { files: r.files, sizes: r.files.map((f, i) => (/^nexo_att_/.test(f) ? 60 * 1048576 : r.sizes ? r.sizes[i] : 0)) }; }; win.Capacitor = { Plugins: { NexoBLE: pl } }; win.HTMLElement.prototype.scrollTo = function () {}; },
   });
   const win = dom.window;
   for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
@@ -72,9 +73,16 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await pon('msgestre', 7.5); await B.win.vaultPatchMessage(idA, 'msgestre', { starred: true });
   await pon('msghoy', 1 / 24);
   // grandes (van aparte de su mensaje): uno que recibí y aún no bajé, y uno mío que el otro aún puede pedir: ni cuentan ni se quitan
-  const grande = (id, dias, x) => pon(id, dias, Object.assign({ attachmentType: 'video', attachmentPayload: null, attachmentMeta: { name: id + '.mp4', size: 900 * 1048576, big: { id: id, k: 'k' } } }, x));
+  const grande = (id, dias, x) => pon(id, dias, Object.assign({ attachmentType: null, attachmentPayload: null, attachmentMeta: null, content: JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: 'big', meta: { name: id + '.zip', size: 900 * 1048576, big: { id: id, key: 'k' } } }) }, x));
   await grande('msggrande1', 20); await grande('msggrande2', 19, { _own: true, senderNexoId: undefined });
   await sleep(1000);
+  // hace dos días abrí el chat: las fotos se vieron y el documento se abrió; el audio no se oyó (visto_archivo.js; lo que no se vio: topevisto.js)
+  B.win.Capacitor.Plugins.NexoBLE.openFile = async () => ({ opened: true });
+  await conReloj(-2 * D, async () => {
+    await openChat(B); await waitFor(() => !!B.win.document.querySelector('.message[data-msg-id="msgfoto1"] img'), 5000);
+    click(B.win, B.win.document.querySelector('.message[data-msg-id="msgdoc1"] .file-attachment')); await sleep(5500);
+    B.win.dispatchEvent(new B.win.CustomEvent('nexo:ble:closeChat', { detail: {} })); await sleep(300);
+  });
   const lee = async () => B.win.vaultLoadMessages(idA), de = async (id) => (await lee()).find((m) => m.msgId === id) || {};
   const quitados = async () => (await lee()).filter((m) => m.attQuitado).map((m) => m.msgId).join();
   const suyos = (id) => Array.from(nB.files.keys()).filter((f) => /^nexo_(att|thumb)_/.test(f) && f.includes(id)).length;
@@ -122,14 +130,16 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await openChat(B); await sleep(500);
   // el grande que sí bajé cuenta y se quita, con su archivo
   const bd = [], pl = B.win.Capacitor.Plugins.NexoBLE, bd0 = pl.bigDelete; let falla = true; pl.bigDelete = (x) => { if (falla) return Promise.reject(new Error('la app murió')); bd.push(x.id + '|' + x.from); return bd0(x); };
-  B.win.bleInterface.bigFiles.saved.msggrande1 = 'got';
+  B.win.bleInterface.bigFiles.saved.msggrande1 = 'got'; pl.bigOpen = async () => ({ opened: true });
+  await T().aplica(idA); r.grande_sin_abrir = !(await de('msggrande1')).attQuitado;
+  await conReloj(-2 * D, async () => { click(B.win, B.win.document.querySelector('.message[data-msg-id="msggrande1"] .file-attachment')); await sleep(4000); });
   await T().aplica(idA); await sleep(800); r.grande_pendiente = !!(await de('msggrande1')).attQuitado && !bd.length;
   falla = false; await T().aplica(idA); await sleep(800); await T().aplica(idA); await sleep(300); // la pasada siguiente lo recoge, una vez
-  r.grande_bajado = !!(await de('msggrande1')).attQuitado && bd.join() === 'msggrande1|' + idA && !(await de('msggrande2')).attQuitado && !!((await de('msggrande2')).attachmentMeta || {}).big;
+  r.grande_bajado = !!(await de('msggrande1')).attQuitado && bd.join() === 'msggrande1|' + idA && !(await de('msggrande2')).attQuitado && /"big"/.test((await de('msggrande2')).content);
   // la foto de verdad, que además tuvo su aviso de «cita»: se quita a los tres días y ni el aviso ni el paquete repetidos la piden otra vez
   const fid = paq[0], marca = JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: 'cita', meta: {} });
   await B.win.vaultAppendMessage(idA, { msgId: fid, messageId: fid, _own: false, senderNexoId: idA, status: 'delivered', timestamp: ahora, content: marca, attachmentType: 'image', attachmentMeta: { format: 'jpeg' } });
-  await openChat(B); await sleep(500); B.win.NEXO_notifier.unreadIds.delete(idA);
+  await openChat(B); await sleep(5500); B.win.NEXO_notifier.unreadIds.delete(idA);
   T().pon(idA, 1048576); await conReloj(3 * D, () => T().aplica(idA));
   r.cita_quitada = !!(await de(fid)).attQuitado && String((await de(fid)).content).includes('"cita"');
   const otraVez = []; B.win.addEventListener('nexo:ble:messageReceived', (e) => { if (e.detail && e.detail.messageId === fid) otraVez.push(1); });

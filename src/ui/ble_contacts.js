@@ -2,7 +2,7 @@
  * NEXO — Contactos y no leídos (métodos de BLEInterface sacados de ble_interface.js en la ronda 2752, sin cambios):
  * contadores de no leídos, último mensaje de cada chat, contactos compartidos, quitar y consultar contactos.
  */
-import { borraLoSuyo, noteRemoved } from './eliminados.js'; import { avisaFuera } from './sin_mi.js'; import { isBlocked } from './bloqueo.js'; import { olvidaTope } from './tope_chat.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
+import { borraLoSuyo, noteRemoved } from './eliminados.js'; import { avisaFuera } from './sin_mi.js'; import { isBlocked } from './bloqueo.js'; import { olvidaTope } from './tope_chat.js'; import { vaultUneMensajes } from '../vault/vault_quita.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
 import { t } from './i18n.js'; import { esNotas, notasAnota } from './notas.js';
 import { colaDeBorrado, cortaEnvio } from './ble_borrado.js';
@@ -288,14 +288,13 @@ export const BLE_CONTACT_METHODS = {
     var self = this, oldNx = _normId(oldNexoId), nx = _normId(newNexoId);
     if (!oldNx || !nx || oldNx === nx || !window.vaultSaveMessages) return false;
     var a = (await _vaultLoadMessages(oldNx)) || [], b = (await _vaultLoadMessages(nx)) || [];
-    var seen = new Set();
-    var merged = a.concat(b).filter(function(m) {
+    var seen, une = function(ya) { seen = new Set(); return a.concat(ya).filter(function(m) {
       var id = m && (m.msgId || m.messageId || m.id);
       if (!m) return false;
       if (!id) return true;
       if (seen.has(id)) return false;
       seen.add(id); return true;
-    }).sort(function(x, y) { return (x.timestamp || 0) - (y.timestamp || 0); });
+    }).sort(function(x, y) { return (x.timestamp || 0) - (y.timestamp || 0); }); }, merged = une(b);
     // Lo propio aún no entregado vuelve a «pendiente» y se cortan sus envíos en curso hacia el viejo (iban a una dirección/clave
     // que ya no existe y, al fallar, apuntaban su estado en el chat viejo: el mensaje se quedaba «enviando» para siempre en el
     // nuevo). Lo reenvía la vuelta de pendientes del contacto nuevo, cifrado con su clave.
@@ -317,7 +316,13 @@ export const BLE_CONTACT_METHODS = {
       });
     }
     // primero se guarda el chat unido en el contacto nuevo; solo si se guardó, se vacía el viejo (nada se pierde a medias)
-    var saved = await window.vaultSaveMessages(nx, merged);
+    // (con las listas de ahora: lo que se apuntó mientras se cortaban sus envíos no se pierde)
+    a = (await _vaultLoadMessages(oldNx)) || a;
+    var saved = await vaultUneMensajes(nx, function(ya) {
+      merged = une(ya);
+      merged.forEach(function(m) { if (m._own && gone.has(m.msgId || m.messageId || m.id) && m.status !== 'delivered' && m.status !== 'read') m.status = 'pending'; });
+      return merged;
+    });
     if (saved === false) throw new Error('no se pudo guardar el chat unido');
     await window.vaultSaveMessages(oldNx, []);
     var all = _getBLEContacts(), oc = all.find(function(c) { return _normId(c.nexoId || c.deviceUUID) === oldNx; }), nc = all.find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });

@@ -29,7 +29,7 @@ import { vaultAppendMessage, vaultChatUnreadable, vaultHydrateAttachments, vault
 import { _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
 import { dudaDe, dudaFuera } from './hist_duda.js'; // SEG-F
-import { pintaQuitado } from './tope_chat.js'; import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
+import { pintaQuitado } from './tope_chat.js'; import { alVerlo, vigilaVisto } from './visto_archivo.js'; import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
 import { chatLayoutNow, chatLayoutSchedule, chatLayoutHold } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
 import { armEnvio, envioProgress, setEnvioLayout } from './envio_estado.js'; // dueño 07-12: el envio en vez de «Reintentar»
 import { paintRejected } from './group_reject.js'; // dueño 05-12: «No se entregó» en grupos de solo administradores
@@ -397,7 +397,7 @@ export function _renderMessage(msg, skipSave) {
         var gvMime = (attachment.meta.mime && String(attachment.meta.mime).indexOf('video/') === 0) ? String(attachment.meta.mime).split(';')[0] : 'video/' + (attachment.meta.format || 'webm');
         try { var gvUrl = URL.createObjectURL(_b64ToBlob(attachment.payload, gvMime)); _objectURLRegistry.push(gvUrl); gv.src = gvUrl; } catch (gvErr) { console.warn('[VIDEO] GIF hecho vídeo: ' + (gvErr && gvErr.message)); }
         try { var gvP = gv.play(); if (gvP && gvP.catch) gvP.catch(function() {}); } catch (e) {}
-        contentDiv.appendChild(gv);
+        contentDiv.appendChild(gv); vigilaVisto(gv, msg);
       } else if (attachment.type === 'image') {
         var img = document.createElement('img');
         var _thumbOnly = !!(attachment.meta && attachment.meta.thumbOnly && attachment.meta.fullRef);
@@ -434,7 +434,7 @@ export function _renderMessage(msg, skipSave) {
           imgSrc(function(s) { _openFullscreenMedia(s, 'image', false, img); });
         };
         img.onload = function() { _scheduleScrollToBottom(); }; // 02-12: antes bajaba siempre (también al subir y cargar fotos de arriba)
-        contentDiv.appendChild(img);
+        contentDiv.appendChild(img); vigilaVisto(img, msg); // D-13
       } else if (attachment.type === 'video') {
         // v9.9.32: la burbuja NO crea un reproductor <video> (en Android cada uno retiene un
         // decodificador de hardware y tras el primero el visor ya no podía reproducir). Muestra la
@@ -525,7 +525,7 @@ export function _renderMessage(msg, skipSave) {
             fimg.style.cssText = 'width:100%;height:auto;max-height:280px;display:block;';
             fimg.dataset.fullscreenSrc = fimg.src;
             fimg.dataset.fullscreenType = 'image';
-            mediaWrapper.appendChild(fimg);
+            mediaWrapper.appendChild(fimg); vigilaVisto(fimg, msg);
           } else {
             var fvideo = document.createElement('video');
             var fvSrc = _b64BlobUrl(attachment.payload, fileMime);
@@ -736,7 +736,8 @@ export function _renderMessage(msg, skipSave) {
               _stopVoicePlayback(); // para cualquier otra nota de voz que esté sonando
               onRate(); // 3131: a la velocidad elegida
               if (!isOwn) { markHeard(msgId); paintHeard(false); } // dueño 23-11: ya escuchada
-              audioEl.play().then(function() {
+              var oido = alVerlo(btn);
+              audioEl.play().then(function() { oido();
                 btn.innerHTML = '⏸';
                 playing = true;
                 _curVoiceStop = _pausePlayback;
