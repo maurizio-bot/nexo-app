@@ -74,7 +74,6 @@ async function corre(browser, parte) {
     { n: 'stickers', chat: 1, abre: js('__nexoOpenStickerPicker()'), sel: '#sticker-sheet', hoja: 1 },
     { n: 'juegos', chat: 1, abre: js("__nexoOpenGamePicker('" + NX + "')"), sel: '#game-picker-overlay', hoja: 1 },
     { n: 'gato', chat: 1, abre: js("__nexoTttStart('" + NX + "')"), sel: '#ttt-overlay', hoja: 1 },
-    { n: 'conecta4', chat: 1, abre: js("__nexoC4Start('" + NX + "')"), sel: '#c4-overlay', hoja: 1 },
     { n: 'tetris', chat: 1, abre: js('__nexoOpenTetris()'), sel: '#tetris-overlay', hoja: 1 },
     { n: 'camara', chat: 1, abre: js("document.getElementById('camera-preview-overlay').classList.remove('hidden')"), sel: '#camera-preview-overlay' },
   ];
@@ -210,14 +209,14 @@ async function corre(browser, parte) {
     const p = ov.querySelector('.game-rank-panel').getBoundingClientRect(), bs = Array.from(ov.querySelectorAll('.game-rank-segbtn')).map((x) => x.getBoundingClientRect());
     return { juegos, n: bs.length, dentro: bs.filter((q) => q.left >= p.left && q.right <= p.right && q.top >= p.top && q.bottom <= p.bottom && q.height >= 36).length };
   }, NX);
-  check('N_clasif_todos', cl.n === 6 && cl.dentro === 6, cl);
+  check('N_clasif_todos', cl.n === 5 && cl.dentro === 5, cl);
   if (shots) await A.screenshot({ path: path.join(shots, 'clasif_360.png') });
   await ev(() => window.__nexoCloseGamePicker()); await sleep(200);
 
   // Tetris, Reto de hoy y Tetris versus: jugando, «Cerrar» y ⏸ van ARRIBA, lejos de los botones de bajar; abajo solo al terminar. Y cabe.
   for (const [n, sel, abre, acaba, cierra] of [
     ['tetris', '#tetris-overlay', () => { window.__nexoOpenTetris(); }, () => window.__nexoTetrisAcaba(), () => window.__nexoCloseTetris()],
-    ['reto', '#tetris-overlay', (id) => { window.__nexoOpenGamePicker(id); Array.from(document.querySelectorAll('.game-pick-item')).find((x) => /📅/.test(x.textContent)).click(); }, () => window.__nexoTetrisAcaba(), () => window.__nexoCloseTetris()],
+    ['reto', '#tetris-overlay', (id) => { window.__nexoOpenGamePicker(id); Array.from(document.querySelectorAll('.game-pick-item')).find((x) => /Reto de hoy/.test(x.textContent)).click(); }, () => window.__nexoTetrisAcaba(), () => window.__nexoCloseTetris()],
     ['tvs', '#tvs-overlay', (id) => { window.__tvs = window.__nexoTvsStart(id); window.__nexoTvsOnAction(id, { g: 'tetvs', gid: window.__tvs, seq: 1, e: 'hola' }); }, () => window.__nexoTvsTopOut(window.__tvs), () => window.__nexoCloseTvs()]]) {
     const mide = () => ev((q) => { const o = document.querySelector(q), pa = o.querySelector('.tetris-panel').getBoundingClientRect(), pad = o.querySelector('.tetris-pad').getBoundingClientRect(); return { arr: pa.top, aba: pa.bottom, alto: innerHeight, pad: pad.top, bot: Array.from(o.querySelectorAll('button:not(.tetris-btn)')).map((b) => { const c = b.getBoundingClientRect(); return { t: b.textContent, a: c.top, b: c.bottom, w: c.width, h: c.height }; }).filter((b) => b.w > 0) }; }, sel);
     await ev(abre, NX); await waitFor(() => ve(sel)); await sleep(400); const j = await mide(); if (shots) await A.screenshot({ path: path.join(shots, n + '_360.png') });

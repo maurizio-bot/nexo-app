@@ -3,6 +3,9 @@
 // Un teléfono y contactos AUSENTES (sin Bluetooth, Wi-Fi ni internet con ellos), cada uno con un texto largo guardado a medias por un camino que
 // ya no existe. La app se va y vuelve 3 veces:
 //  A1  ninguno arranca; A2 ninguno se borra ni se da por fallido; A3 con el camino de vuelta, el suyo sí arranca.
+//  A4  uno de hace 11 días cuyo mensaje ya no está en el chat (S24 25-12 01:07, tope de 3 días del dueño): no sale ni con camino, y se quita.
+//  A5  un mensaje mío que se borra antes de salir se lleva su envío a medias: no sale aunque vuelva el camino (dueño 25-12).
+//  A6  un aviso oculto (el fondo compartido, una foto de estado) de hace 4 días no sale y su envío a medias se quita: tope de 3 días para todo.
 // Uso: node resumeausente.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -51,7 +54,8 @@ async function espera(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < 
     { k: 'puente_internet', dev: () => 'net:' + hop, meta: (n) => ({ dst: n }) },
     { k: 'puente_wifi', dev: () => 'lan:' + hop, mac: 'DD:DD:DD:DD:DD:07', meta: (n) => ({ dst: n }) },
   ];
-  casos.forEach((c, i) => { c.nx = X(i); c.id = 'msg17972285342' + (50 + i) + 'f171ausen'; });
+  const vieja = { k: 'huerfana', dev: (n) => 'lan:' + n, mac: (n) => 'lan:' + n, meta: (n) => ({ to: n }) }; casos.push(vieja);
+  casos.forEach((c, i) => { c.nx = X(i); c.id = 'msg' + (Date.now() - (c === vieja ? 11 * 86400000 : 3600000) + i) + 'f171ausen'; });
   // la lista del vault es la de verdad; solo se añaden los contactos ausentes
   const real = bi.getBLEContacts.bind(bi);
   bi.getBLEContacts = () => real().concat(casos.map((c) => ({ nexoId: c.nx, deviceUUID: c.nx, name: c.k, deviceId: typeof c.mac === 'function' ? c.mac(c.nx) : (c.mac || null) })));
@@ -68,22 +72,34 @@ async function espera(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < 
     activa(false); await sleep(300); activa(true);
     const antes = repasos(); AS._resumeScanAt = 0; // el hueco entre repasos no es lo que se prueba
     bi._netOnline(); // lo que hace volver el internet al volver a la app
-    if (!await espera(() => repasos() >= antes + casos.length, 10000)) r.sin_repaso = (r.sin_repaso || 0) + 1;
+    // (la huérfana vieja se borra en la primera vuelta: ya no se repasa)
+    if (!await espera(() => repasos() >= antes + casos.length - 1, 10000)) r.sin_repaso = (r.sin_repaso || 0) + 1;
     await espera(() => AS._resumeActive === 0 && AS._resumeQueue.length === 0, 3000);
   }
   r.A1_arranques = {}; casos.forEach((c) => { r.A1_arranques[c.k] = arranques(c, k0); });
   const quedan = await Promise.all(casos.map((c) => win.vaultGetPendingOutgoingTransfers(c.nx)));
-  r.A2_guardados = quedan.filter((l, i) => l.some((t) => t.transferId === casos[i].id)).length;
+  r.A2_guardados = quedan.filter((l, i) => casos[i] !== vieja && l.some((t) => t.transferId === casos[i].id)).length;
   // vuelve el camino: el Wi-Fi con uno y el enlace Bluetooth con el puente del otro
   const de = (k) => casos.find((c) => c.k === k), k1 = logs.length;
   const lanOk = bi.lan.canReach.bind(bi.lan), btOk = bi._bleReadyFor.bind(bi);
-  bi.lan.canReach = (nx) => nx === de('wifi_guardado').nx || lanOk(nx);
+  bi.lan.canReach = (nx) => nx === de('wifi_guardado').nx || nx === vieja.nx || lanOk(nx);
   bi._macToNexoId.set('eeeeeeeeee02', hop); bi._bleReadyFor = (nx) => (nx === hop ? 'eeeeeeeeee02' : btOk(nx));
   AS._resumeScanAt = 0; AS.resumeOutgoingTransfers();
   r.A3_con_camino = await espera(() => arranques(de('wifi_guardado'), k1) >= 1 && arranques(de('puente_bt'), k1) >= 1, 10000);
+  await sleep(1500);
+  r.A4_vieja = [arranques(vieja, 0), (await win.vaultGetPendingOutgoingTransfers(vieja.nx)).length];
+  const suelto = async (nx, id, extra) => {
+    await win.vaultAppendMessage(nx, Object.assign({ msgId: id, content: 'x'.repeat(48000), _own: true, status: 'pending', timestamp: Date.now(), senderNexoId: bi.localNexoId }, extra));
+    const ch = []; for (let i = 0; i < sello.length; i += 8000) ch.push(sello.slice(i, i + 8000));
+    await win.vaultCreateOutgoingTransfer(nx, id, 'chat', ch.length, ch, { to: nx }, 'lan:' + nx); return { id };
+  };
+  const nxS = de('wifi_guardado').nx, borrado = await suelto(nxS, 'msg' + (Date.now() - 60000) + 'f171borra', {}), aviso = await suelto(nxS, 'msg' + (Date.now() - 4 * 86400000) + 'f171avisa', { hidden: true });
+  await win.vaultDeleteMessage(nxS, borrado.id); await sleep(300); AS._resumeScanAt = 0; AS.resumeOutgoingTransfers(); await sleep(2500);
+  const sigue = (await win.vaultGetPendingOutgoingTransfers(nxS)).map((t) => t.transferId);
+  r.A5_borrado = [arranques(borrado, 0), sigue.includes(borrado.id) ? 1 : 0]; r.A6_aviso = [arranques(aviso, 0), sigue.includes(aviso.id) ? 1 : 0];
   fs.writeFileSync(path.join(__dirname, 'last_logs_resumeausente.txt'), logs.join('\n'));
   r.errores = logs.filter(errDe).slice(0, 5);
-  const ok = !r.sin_repaso && Object.values(r.A1_arranques).every((n) => n === 0) && r.A2_guardados === casos.length && r.A3_con_camino && !r.errores.length;
+  const ok = !r.sin_repaso && Object.values(r.A1_arranques).every((n) => n === 0) && r.A2_guardados === casos.length - 1 && r.A3_con_camino && r.A4_vieja.join() === '0,0' && r.A5_borrado.join() === '0,0' && r.A6_aviso.join() === '0,0' && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('RESUMEAUSENTE ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

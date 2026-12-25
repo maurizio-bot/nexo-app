@@ -24,6 +24,15 @@ export function huellaUniverso(u) { return bytesToHex(sha256(enc('nexo-rep1|' + 
 export function repartoDe(tag, u) {
   u = (u || []).slice(0, 12);
   if (u.length <= REPARTO_K) return u.slice();
+  // F-32: depende solo de la etiqueta y la lista: se saca una vez (el repaso de los relés lo pide cada 15 s por etiqueta y por relé)
+  var de = u.join('\n'), r = sacadosDe === de ? sacados.get(tag) : null;
+  if (r) return r.slice();
+  if (sacadosDe !== de || sacados.size >= 4000) { sacados.clear(); sacadosDe = de; }
+  r = saca(tag, u); sacados.set(tag, r);
+  return r.slice();
+}
+var sacados = new Map(), sacadosDe = '';
+function saca(tag, u) {
   return u.map(function(url) { return { url: url, h: bytesToHex(sha256(enc('nexo-rep1|' + tag + '|' + url))) }; })
     .sort(function(a, b) { return a.h < b.h ? 1 : a.h > b.h ? -1 : (a.url < b.url ? -1 : 1); })
     .slice(0, REPARTO_K).map(function(x) { return x.url; });

@@ -244,9 +244,13 @@ export const ackResume = {
         // Bluetooth atascado): la copia vieja del estado ya se había borrado del historial (3033) pero su transferencia quedó
         // HUÉRFANA y, sin mensaje con qué compararla, se reanudaba siempre. Una transferencia de un estado sin su mensaje se borra.
         if (!done && !m && !isHd && _isStatusTx(tx)) { console.log('[ESTADO] Transferencia huérfana de un estado para ' + cid + ' (' + tx.transferId + '): se borra sin reanudar'); done = true; }
+        // Tope del dueño (3 días un texto, 24 h un archivo), también si su mensaje ya no está en el chat (S24 25-12: tres del 14-12 arrancaban cada
+        // vez que el contacto aparecía): sin mensaje no hay ✕ ni «Intentar ya», así que se quita
+        if (!done && !m && !isHd && !(tx.meta && tx.meta.fwd) && vencido({ msgId: tx.transferId, attachmentType: tx.type === 'file' ? 'file' : null })) { console.log('[BleAckSystem] ' + tx.transferId + ': pasó su plazo y su mensaje ya no está: se borra sin reanudar'); done = true; } // i18n-ok: registro
+        if (!done && m && !isHd && m.hidden === true && vencido(m)) done = true; // un aviso oculto no tiene ✕ ni «Intentar ya»: pasado su plazo, fuera
         if (done && window.vaultRemoveOutgoingTransfer) window.vaultRemoveOutgoingTransfer(cid, tx.transferId).catch(function(){});
         // F-GRANDE: un texto largo de más de 24 h (✕ «No entregado», F-11c) no se reanuda solo; se guarda para «Intentar ya» (manualAt)
-        if (!done && m && !isHd && vencido(m)) return false; // F-22: lo oculto, a los 30 días
+        if (!done && m && !isHd && vencido(m)) return false;
         return !done;
       });
     });

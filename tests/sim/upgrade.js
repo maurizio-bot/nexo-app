@@ -5,7 +5,9 @@
 //               Bluetooth y llega por el Wi-Fi (U1 el cambio queda escrito; U2 llega en < 30 s desde que lo elige);
 //  --caso=net   Bluetooth lento (sin L2CAP, ~8 KB/s) y sin internet; A manda 300 KB; a los 3 s vuelve internet (B con datos móviles) →
 //               medido el Bluetooth lento, el archivo sigue por internet (U1, U2 < 60 s).
-// Uso: node upgrade.js <dir_build> --caso=wifi|net
+//  --caso=acuse como wifi, pero la confirmación de un trozo que iba por Bluetooth llega justo al cambiar (rojo suelto del 25-12: el intento nuevo aún
+//               no tenía trozos, 0 de 0 = «completo»: el archivo quedaba con ✓✓ en A y nunca llegaba a B)
+// Uso: node upgrade.js <dir_build> --caso=wifi|net|acuse
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -105,19 +107,27 @@ const caso = (process.argv.find((a) => a.startsWith('--caso=')) || '--caso=wifi'
   await openChatWith(A, 'B');
   const mark = logs.length;
   const size = caso === 'net' ? 300000 : 600000;
+  if (caso === 'acuse') {
+    const AS = A.win.bleInterface.ackSystem, reinicia = AS._restartStream;
+    AS._restartStream = function (st, id, ...x) {
+      const total = st.total, hasta = st.windowStart, dev = st.deviceId, v = reinicia.call(this, st, id, ...x);
+      if (!r.acuse_tarde) { r.acuse_tarde = hasta; this._handleBlockAck({ v: 2, t: 'ba', m: id, r: '0-' + (hasta + 3), n: total }, dev); }
+      return v;
+    };
+  }
   const t0 = Date.now();
   pickFile(A, 'grande.bin', Buffer.alloc(size, 5));
   r.empieza_por_bluetooth_s = await waitFor(() => logs.slice(mark).some((l) => /\[A\].*sendFile START .*deviceId=(?!lan|net)/.test(l) || /\[A\].*\[ChatStream\] START .*type=file/.test(l)), 30000);
   await sleep(caso === 'net' ? 3000 : 4000);
-  if (caso === 'wifi') { nA.setWifi('casa'); nB.setWifi('casa'); }
+  if (caso !== 'net') { nA.setWifi('casa'); nB.setWifi('casa'); }
   else { await relays[0].start(ports[0]); await relays[1].start(ports[1]); }
-  r.U2_llega_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.attachmentType && !m._own && (m.attachmentMeta || {}).name === 'grande.bin'), caso === 'net' ? 150000 : 150000);
+  r.U2_llega_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.attachmentType && !m._own && (m.attachmentMeta || {}).name === 'grande.bin'), caso === 'net' ? 150000 : caso === 'acuse' ? 45000 : 150000);
   if (r.U2_llega_s !== null) r.U2_llega_s = Math.round((Date.now() - t0) / 100) / 10;
   const cambio = logs.slice(mark).find((l) => /\[A\].*el archivo deja el Bluetooth y sigue por/.test(l));
   r.U1_cambio = cambio ? cambio.replace(/^.*\[ChatStream\] /, '').substring(0, 200) : null;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
   const limite = caso === 'net' ? 60 : 30;
-  const ok = r.solo_bluetooth && !!r.U1_cambio && r.U2_llega_s !== null && r.U2_llega_s < limite && !r.errores.length;
+  const ok = r.solo_bluetooth && (caso !== 'acuse' || r.acuse_tarde > 0) && !!r.U1_cambio && r.U2_llega_s !== null && r.U2_llega_s < limite && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('UPGRADE ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_upgrade_' + caso + '.txt'), logs.join('\n'));

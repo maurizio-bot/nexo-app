@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Scegli un gioco",
-  game_c4_name: "Forza 4",
-  chat_c4_title: "Forza 4",
-  chat_c4_you_paren: "Tu (",
-  chat_c4_invited: " ti ha invitato a Forza 4",
-  chat_c4_with: "🔴 Forza 4 con ",
-  chat_c4_your_turn_toast: ": tocca a te in Forza 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "Punti ",
   game_tetris_lines: "Linee ",
