@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Espacio de cada chat: en su información pones un tope, si quieres. Al pasarlo se quitan de tu teléfono los archivos más viejos que ya viste. Nunca los textos, lo que no has visto, lo destacado, lo fijado ni lo de las últimas 24 horas.
+- Textos largos para alguien sin conexión: la app ya no los vuelve a empezar cada vez que la abres; salen cuando hay por dónde llegarle.
 </es-419>
 <it-IT>
 - Spazio di ogni chat: nelle sue informazioni puoi mettere un limite. Oltre il limite, dal tuo telefono si tolgono i file più vecchi già visti. Mai i testi, ciò che non hai visto, i messaggi importanti o fissati, né le ultime 24 ore.
+- Testi lunghi per chi non è raggiungibile: l’app non li ricomincia più ogni volta che la apri; partono quando c’è un modo per raggiungerlo.
 </it-IT>
 <en-US>
 - Storage for each chat: you can set a limit in the chat’s info. Over the limit, the oldest files you’ve already seen are removed from your phone. Never texts, anything you haven’t seen, starred or pinned messages, or the last 24 hours.
+- Long texts to someone out of reach: the app no longer restarts them every time you open it; they go out when there’s a way to reach that person.
 </en-US>
 <pt-BR>
 - Espaço de cada conversa: nas informações dela você pode pôr um limite. Ao passar dele, saem do seu celular os arquivos mais antigos que você já viu. Nunca os textos, o que você não viu, os favoritos, os fixados nem as últimas 24 horas.
+- Textos longos para quem está fora de alcance: o app não os recomeça mais cada vez que você o abre; eles saem quando há como chegar à pessoa.
 </pt-BR>
 <fr-FR>
 - Espace de chaque discussion : dans ses infos, vous pouvez fixer une limite. Au-delà, les fichiers les plus anciens déjà vus sont retirés de votre téléphone. Jamais les textes, ce que vous n’avez pas vu, les favoris, les messages épinglés ni les dernières 24 heures.
+- Textes longs pour quelqu’un d’injoignable : l’appli ne les relance plus à chaque ouverture ; ils partent dès qu’il y a un moyen de le joindre.
 </fr-FR>
 <!-- /APK -->
 
