@@ -145,6 +145,7 @@ export const BLE_UI_METHODS = {
     hint.className = 'ble-empty';
     hint.textContent = this.isScanning ? t('add_near_list_on', 'Los teléfonos que encuentre aparecerán aquí.')
       : t('add_near_list_off', 'Toca «Buscar» para encontrar teléfonos con Nexbeat cerca. Tus contactos están en Chats.');
+    hint.style.display = this._conFilas ? 'none' : ''; // solo con la lista vacía (renderNewDeviceBar dice si hay filas)
     list.appendChild(hint);
   },
   toggleVisibility() {
@@ -848,6 +849,9 @@ export const BLE_UI_METHODS = {
       if (uuid && inBook.has(_normId(uuid))) agEtapa(uuid, 'en_libreta'); // chico 9: visto pero ya es contacto (sin fila)
       if (uuid && !inBook.has(_normId(uuid)) && self._panelMatch(_niceName(device.name, uuid), uuid)) newDevices.push({ deviceId: deviceId, device: device, k: k++ });
     });
+    this._conFilas = newDevices.length > 0;
+    var pista = this.elements.contactsList && this.elements.contactsList.querySelector('.ble-empty');
+    if (pista) pista.style.display = this._conFilas ? 'none' : '';
     // 3184: como mucho NEW_BAR_MAX_ROWS filas: las vistas hace poco y con mejor señal, mostradas en su orden de aparición (la lista no
     // se reordena sola, #dueño 08-11); a los demás se los encuentra con el buscador (aviso «Y N más…» al final)
     var more = 0;
