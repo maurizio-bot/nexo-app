@@ -7,7 +7,7 @@
 - Esperan al dueño: F-165, F-104 y F-110 (sus _DECISIONES en nexo-private); total diario de textos para desconocidos «de paso», también
 - NO tocar sin orden: F-159, SEG-M1, encender la rotación de SEG-Q, SEG-A etapa 2, D-6, D-11 (espera al dueño), D-16, D-20, F-39, F-106, el vigilante de paros. F-38, F-107 y F-126, teléfonos o datos
 - MÁQUINA: git fetch --unshallow origin NEXOCHAT; npm ci en raíz y tests/sim, y enlaces de node_modules y copia de tests/sim/.deps en cada worktree; kotlin.daemon.jvmargs=-Xmx2500m en /root/.gradle/gradle.properties. Maven contesta 429: repetir gradle en bucle ANTES de la primera zona.js con Kotlin (9 vueltas hoy). zona.js y gradle, nunca a la vez. Con .kt sin commit, cada zona.js repite el Kotlin (NetBg: 7 min): commit en cuanto selle. Capturas: Playwright con plugin de mentira propio · Una sola zona.js a la vez en toda la máquina (B20), aunque sea otro worktree; gradle suelto en otro worktree sí puede ir a la vez
-## F = B y C en TANDAS (F89-25dic pide relevo 25-12, lo abre coordinación)
+## F = B y C en TANDAS (F90-25dic, la abre coordinación 25-12 21:15 UTC; F89-25dic relevada). Coordinación autoriza el arreglo del latido local en rama aparte; no se publica sin su aviso
 - D-23b (icono sin gorro): rev/e7f8864 VERDE. **NO PUBLICAR ANTES DEL 26-12 06:00 UTC**; T-LENTA, que iba con él, ya salió: al publicarlo, juntar el NEXOCHAT del día y revisar otra vez. Publicadas hoy: 3855 (F-96, F-10, T-LENTA2) y 3858 (F-103, F-92, F-176)
 - F-165 y F-166: el dueño está decidiendo hoy (nexo-private docs/F-165_DECISIONES_25-12.md, final); hay que rehacer el diseño: no programar todavía
 - 3871 publicada (F-162 + F-187 + F-101). Lo que F-162 no arregla: nexo-private docs/F-162_RESTO_25-12.md (espera al dueño)
