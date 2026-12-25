@@ -215,11 +215,14 @@ export class GwLink {
     if (d.indexOf('lan:') === 0) return _nid(d.slice(4));
     var ble = this.ble(), nx = '';
     try { nx = _nid(ble && ble._macToNexoId && ble._macToNexoId.get(_mac(d))); } catch (e) {}
+    if (!nx) { try { nx = _nid(ble.relay._duenoReal(d)); } catch (e2) {} } // F-186: o el que comprobó el nativo, que en sus cuentas lo apunta así
     return nx || ('mac:' + _mac(d));
   }
   // F-186: con qué nombre se apunta un enlace en los topes de archivos, que son una cuenta con la del puente sin la app: el de un desconocido, por su
   // dirección aunque se sepa su ID (GwServe.kt, quien). Con dos nombres se le prestaba el día dos veces
   _topeKey(dev) { return this._paso(dev) ? 'mac:' + _mac(dev) : this._linkKey(dev); }
+  // Y la persona, por su ID si se sabe: el nombre de paso cambia con cada enlace, y al resultar un contacto empezaría otra cuenta
+  _topeDe(from, dev) { var k = this._paso(dev) ? this._linkKey(dev) : ''; return _isNx(k) ? k : from; }
   _sameLink(a, b) { return String(a || '') === String(b || '') || (!!a && !!b && this._linkKey(a) === this._linkKey(b)); }
   // T-L1 (wifi_direct.js): ¿esperamos un paquete del puente por Wi-Fi Direct de `from` por este enlace? 'u' = soy el que presta y
   // tengo su sesión abierta; 'd' = soy el que pidió y `from` es mi puente. Solo así se le monta el grupo a alguien que no es
@@ -603,10 +606,11 @@ export class GwLink {
       if (!this.bridges.size && !this._realOpen()) { console.log('[GW] ' + from + ' no tiene internet para prestar: pruebo con otro NEXO cercano'); var self = this; setTimeout(function() { self._chainNext(); }, 50); }
       return;
     }
+    var br0 = this.bridges.get(from); if (br0 && !this._sameLink(br0.dev, dev)) return; // F-186: de un puente en uso solo se cree lo que llega por su enlace
     // parte 4: ¿puede recibir/mandar lo pesado por Wi-Fi Direct? ¿está en Wi-Fi (no gasta sus datos)?
     this.offers.set(from, { dev: dev, urls: urls, at: Date.now(), wd: p.wd === 1, wifi: p.w === 1, files: p.f !== 0, f1: p.f === 1 }); // 3323: sin f (versión anterior) como antes
     this.pre.oyeHora(p.h); // F-150
-    var br0 = this.bridges.get(from); if (br0 && this._sameLink(br0.dev, dev)) this.mb.dice(br0, br0.paso ? p.f === 1 : p.f !== 0); // 3323: una oferta nueva de un puente en uso (p. ej. ya me pasa archivos)
+    if (br0) this.mb.dice(br0, br0.paso ? p.f === 1 : p.f !== 0); // 3323: una oferta nueva de un puente en uso (p. ej. ya me pasa archivos)
     if (!this.bridges.has(from) && this.bridges.size < GW_MAX && !this._realOpen()) this.tick();
   }
 
@@ -818,8 +822,8 @@ export class GwLink {
       self.pre.baja(s, d); // F-150
       // parte 3: lo grande que baja (una foto, un trozo de archivo) también gasta del tope de bytes de quien lo pidió
       var pesa = d.length > GW_TEXT_MAX; // F-178: y si no es un texto, de lo que presto para archivos
-      if ((pesa && !self.pre.pasa(self, from, s.dev, d.length)) || (d.length > SRV_BYTES_MIN && !self._blobSpend(from, d.length, s.dev))) { self.stats.rejected++; return; }
-      if (pesa) self.pre.gasta(self, from, s.dev, d.length);
+      if ((pesa && !self.pre.pasa(self, s.from, s.dev, d.length)) || (d.length > SRV_BYTES_MIN && !self._blobSpend(s.from, d.length, s.dev))) { self.stats.rejected++; return; }
+      if (pesa) self.pre.gasta(self, s.from, s.dev, d.length); // F-186: s.from, que a mitad puede resultar ser un contacto
       self.stats.down++;
       if (s.bulk.size && self._bulkDown(s, d)) return; // parte 4: trozos pedidos «por Wi-Fi Direct»: se juntan
       self._tx(s.dev, { op: 'e', s: sid, d: d });
@@ -879,6 +883,7 @@ export class GwLink {
   // Parte 3: ¿le queda tope de bytes de archivos a este teléfono? (lo gasta si sí)
   // T-G1: el mismo tope por `from` y por ENLACE (dev), y uno diario total de todo lo que presta este teléfono
   _blobSpend(from, n, dev, mira) { // mira = sin gastarlo
+    if (dev) from = this._topeDe(from, dev);
     var now = Date.now(), day = _today(), self = this, keys = [from];
     if (dev) keys.push('link|' + this._topeKey(dev));
     var wifi = !!(this.net && this.net.wifi && !this.net._datos); // parte 4 (F-86: con el Wi-Fi sin internet sí los gasta): en Wi-Fi no gasta datos del que presta: tope más alto

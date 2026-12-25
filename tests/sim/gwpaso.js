@@ -234,7 +234,8 @@ const { importSrc } = require('./srcmod');
   t = await prestaA(AMIGO); const antesA = t.sale.length; t.gw.blobBytes.set(OTRO, { h0: Date.now(), h: 0, day: new Date().toISOString().substring(0, 10), d: 1e9 }); t.f(pesa(30000), OTRO);
   ok('P24_si_se_niega_se_avisa', !noes(t) || t.sale.slice(antesA).some((y) => y.p.op === 'a' && y.p.f === 0));
   t = await prestaA(AMIGO); const antesB = t.sale.length; t.gw.blobBytes.set(AMIGO, { h0: Date.now(), h: 0, day: new Date().toISOString().substring(0, 10), d: 1e9 }); t.f(pesa(30000), OTRO);
-  ok('P24_sin_sitio_se_niega_y_se_avisa', noes(t) === 1 && t.sale.slice(antesB).some((y) => y.p.op === 'a' && y.p.f === 0));
+  const avisado = () => t.sale.slice(antesB).some((y) => y.p.op === 'a' && y.p.f === 0); for (let i = 0; i < 400 && !avisado(); i++) await sleep(5); // va en la fila, detrás del «no»
+  ok('P24_sin_sitio_se_niega_y_se_avisa', noes(t) === 1 && avisado());
   // la sesión la abrió de paso y a mitad resultó ser un contacto: lo que baja también lo paga él
   t = await prestaA(OTRO); t.rel._isContact = (n) => n === OTRO; t.f(pesa(30000)); pide2.length = 0; t.socks[0].onmessage({ data: pesa(30000) });
   ok('P24_lo_que_baja', gasto().some((o) => o.op === 'tope' && o.id === OTRO), gasto());
