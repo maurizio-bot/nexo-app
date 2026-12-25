@@ -760,7 +760,7 @@ export class NetLink {
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', tag.pub], ['expiration', String(Math.floor(Date.now() / 1000) + ttl)]], b64);
     // 3151: lo pesado (parte de llamada, trozo de un archivo en vivo) solo al relé propio si los dos leemos de él (net_own.js)
     if (repOk) this._repub.guardar(nx, content, rdia, ev, ttl, Date.now());
-    if (!viaJoin) calPre();
+    if (!viaJoin) calPre(); this.gw.rec.marca(ev, [content]); // F-150
     this._marcar(ev, hello0 ? 'saludo' : (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : this._claseDe(content)), prio);
     // fase 1: lo demás, a los relés que él lee. El saludo iba a TODOS (aún no sé dónde lee); 02-12 (damus «noting too much»): si ya sé dónde
     // lee (su anuncio vigente), el saludo va solo ahí: es donde lo va a leer, y a 27 contactos × todos los relés se pasaba el tope de damus
@@ -785,7 +785,7 @@ export class NetLink {
   _joinable(nx, content, opts) {
     if ((opts && (opts.hello || opts.tor)) || typeof content !== 'string' || !content.length || content.length > JOIN_ITEM_MAX) return false;
     if (typeof window !== 'undefined' && window.NEXO_NO_JOIN) return false;
-    if (!this.state || !this.state.peerJv || !this.state.peerJv[nx]) return false;
+    if (!this.state || !this.state.peerJv || !this.state.peerJv[nx] || this.gw.rec.solo(content)) return false; // F-150: recortado, un texto mío va solo
     if (this._ttlFor(content) !== TTL_MSG || this._preferTor(opts) || this._torPreferred(nx)) return false;
     if (this._isCallOffer(content) || /"g?cs[0-9a-f]{12}"/.test(content.slice(0, 300)) || /"ce":"cs[0-9a-f]{12}"/.test(content) || /"cs":"gr[0-9a-z]{8}\./.test(content) || content.indexOf('nexo_call') >= 0 || content.indexOf('nexo_gcall') >= 0) return false;
     return true;
@@ -823,7 +823,7 @@ export class NetLink {
     contents.forEach(function(p) { self._repub.guardar(nx, p, rdia, ev, TTL_MSG, now); });
     console.log('[NET] junto ' + contents.length + ' paquetes a ' + nx + ' en un sobre (' + String(ev.id || '').slice(0, 8) + ', ' + b64.length + ' car.)'); // i18n-ok: registro
     contents.forEach(function(p) { var cid0 = self._calId(p); if (cid0) self.calSale(nx, cid0, p.length, now); }); // el calendario: salen
-    this._marcar(ev, 'juntos (' + contents.map(function(p) { return self._claseDe(p); }).join('+').slice(0, 40) + ')');
+    this.gw.rec.marca(ev, contents); this._marcar(ev, 'juntos (' + contents.map(function(p) { return self._claseDe(p); }).join('+').slice(0, 40) + ')');
     var pub = this._publishOwn(ev, null, nx);
     pub.then(function() { contents.forEach(function(p) { self._repub.guardado(nx, p, rdia); }); if (wake) self._wake(nx, false); }, function() {});
     // el calendario: cada mensaje juntado queda guardado con este mismo sobre

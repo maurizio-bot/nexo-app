@@ -33,6 +33,7 @@ import { netEventValid } from './net_link.js';
 import { BLOB_KIND, FETCH_BATCH } from './blob_mailbox.js';
 import { helped, noteHelp, GW_TEXT_MAX } from './gw_helpers.js';
 import { GW_PASO } from './gw_paso.js';
+import { GwRecorte } from './gw_recorte.js';
 import { GW_WD_METHODS, GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH, SRV_BYTES_MIN } from './gw_wd.js';
 export { GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH };
 
@@ -173,6 +174,7 @@ VSock.prototype._end = function() {
 export class GwLink {
   constructor(net) {
     this.net = net;
+    this.rec = new GwRecorte(net); // F-150: lo que puedo pedir prestado si no presto
     // lado del que NO tiene internet (cliente)
     this.offers = new Map();   // nx del vecino → { dev, urls, at }
     this.asked = new Map();    // nx → hasta cuándo no se le vuelve a preguntar
@@ -397,6 +399,7 @@ export class GwLink {
       }
       return;
     }
+    this.rec.repasa(now); // F-150
     this._realOnSince = 0;
     if (!this._realOffSince) this._realOffSince = now;
     // Sin contactos por internet no hay nada que recoger ni mandar
@@ -710,6 +713,7 @@ export class GwLink {
   // Tamaño máximo de un adjunto por el puente: con Wi-Fi Direct y el que presta en Wi-Fi, lo del buzón de archivos (5 MB);
   // si no, fotos pequeñas (sus datos móviles no se gastan en vídeos)
   fileMaxB64() {
+    if (this.rec.recortado) return 0; // F-150: recortado, ningún archivo por el internet de otro
     var self = this, big = false;
     var any = false;
     this.bridges.forEach(function(b) { if (b.files === false) return; any = true; if (b.wifi && self.wdUp(b)) big = true; });
