@@ -12,6 +12,7 @@ internal object GwRecipHome {
     private const val RELE = "a" // cuándo le abrieron los relés por datos y por Wi-Fi
     private const val GENTE = "g" // lo que subió hoy cada persona por mi internet
     private const val HORA = "h" // GwHora
+    private const val CUENTA = "f" // la cuenta de archivos (GwCuenta)
     private const val PRUEBA = "c" // quién probó tener la app oficial (GwPrueba)
     private const val LLAVE = "k" // última llave de prueba
     private const val PROPIO = "p" // si este teléfono podría dar el comprobante
@@ -58,7 +59,9 @@ internal object GwRecipHome {
             { p.getInt(DATOS, 0) }, { p.edit().putInt(DATOS, it).apply() },
             { p.getString(RELE, "") ?: "" }, { p.edit().putString(RELE, it).apply() },
             { p.getString(PRUEBA, "") ?: "" }, { p.edit().putString(PRUEBA, it).apply() },
-            segura = { hora(ctx) { h, _, _, _ -> h.segura() } })
+            segura = { hora(ctx) { h, _, _, _ -> h.segura() } },
+            leeCuenta = { p.getString(CUENTA, "") ?: "" }, guardaCuenta = { p.edit().putString(CUENTA, it).apply() },
+            mes = { hora(ctx) { h, tel, el, boot -> java.util.Calendar.getInstance().apply { timeInMillis = h.ahora(tel, el, boot) }.let { Pair(it.get(java.util.Calendar.YEAR) * 12 + it.get(java.util.Calendar.MONTH) + 1, h.dichaPorOtro()) } } })
     }
 
     private fun aLaVista() = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true
@@ -110,10 +113,10 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
         val ctx = appCtx ?: context
         val c = GwRecipHome.caja(ctx)
         val yo = nexoAdvertisingId ?: ""; val de = (call.getString("id") ?: "").lowercase().take(12); val d = call.getString("d") ?: ""
-        val mas = JSObject()
-        fun fin() = call.resolve(JSObject(c.foto(yo.lowercase().take(12)).toString()).also { it.put("propio", GwRecipHome.propio(ctx)); mas.keys().forEach { k -> it.put(k, mas.get(k)) } })
+        val mas = JSObject(); val archivo = (call.getString("id") ?: "").take(64); val tam = call.data.optLong("bytes")
+        fun fin() = call.resolve(JSObject(c.foto(yo.lowercase().take(12)).toString()).also { it.put("propio", GwRecipHome.propio(ctx)); it.put("cuenta", JSObject(c.cuenta().toString())); mas.keys().forEach { k -> it.put(k, mas.get(k)) } })
         when (call.getString("op") ?: "") {
-            "sube" -> { val n = call.getInt("bytes") ?: 0; mas.put("sube", c.sube(de, n)).put("comprobado", c.comprobado(de)); if (call.getBoolean("suyo", false) == true) GwPruebaHome.pide(c, yo, de)?.let { mas.put("ct", it) } }
+            "sube" -> { val n = call.getInt("bytes") ?: 0; mas.put("sube", c.sube(de, n)).put("comprobado", c.comprobado(de)); if (call.getBoolean("suyo", false) == true) GwPruebaHome.pide(c, yo, de, call.getBoolean("archivo", false) == true)?.let { mas.put("ct", it) } }
             // Tardan: en su hilo
             "comprobante", "comprueba" -> {
                 val pide = call.getString("op") == "comprobante"
@@ -133,6 +136,16 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
             "gasta" -> c.gasta(call.getString("id") ?: "", call.getInt("bytes") ?: 0)
             "nace" -> c.nace((call.getString("id") ?: "").lowercase().take(12))
             "visto" -> c.visto()
+            // F-178, los archivos: ok = cabe. Lo de quien manda va por id de archivo; lo de quien presta, solo por bytes
+            "cuenta" -> { }
+            "archivoAbre" -> mas.put("ok", c.archivoAbre(archivo, tam))
+            "archivoUsa" -> mas.put("pago", c.archivoUsa(archivo, tam))
+            "archivoCierra" -> c.archivoCierra(archivo)
+            "archivoQuedan" -> { val l = call.getArray("ids"); c.archivoQuedan((0 until (l?.length() ?: 0)).map { l.optString(it) }) }
+            "archivoAviso" -> mas.put("ok", c.archivoAviso())
+            "archivoPresta" -> c.presta(tam)
+            "archivoDatos" -> mas.put("ok", c.datos(tam))
+            "archivoBolsa" -> mas.put("ok", c.bolsa(tam))
             "" -> { }
             else -> { call.reject("operación desconocida"); return }
         }
