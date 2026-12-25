@@ -60,6 +60,8 @@ const P = [
   ['crear grupo', '#nexo-group-sheet', 'lista', () => window.NEXO_newGroupWith(), () => c('#nexo-group-cancel')],
   ['chat', '#chat-header, #input-area, #messages-container, #e2e-banner', 'chat', () => {}, () => {}],
   ['chat: aviso de cifrado', '#e2e-banner', 'chat', async () => { c('#e2e-banner'); await z(800); }, () => {}],
+  // 25-12: un botón de 40 px con borde se quedaba en 42 de toque (el área se medía desde dentro del borde); según la letra del teléfono, «Cerrar» mide eso
+  ['medida: botón con borde', '#prueba-borde', 'chat', () => { const d = document.createElement('div'); d.id = 'prueba-borde'; d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#000;display:flex;align-items:center;justify-content:center'; d.innerHTML = '<button type="button" style="box-sizing:border-box;height:40px;width:90px;padding:0;border:1px solid #fff">Cerrar</button>'; d.firstChild.onclick = () => {}; document.body.appendChild(d); }, () => fuera('#prueba-borde')],
   ['chat: mostrar QR', '#qr-show-overlay', 'chat', async () => { if (!document.querySelector('.e2e-qr-show')) { c('#e2e-banner'); await z(800); } c('.e2e-qr-show'); await z(400); }, () => fuera('#qr-show-overlay')],
   ['chat: foto del contacto', '#nexo-photo-view', 'chat', () => c('#chat-contact-avatar'), () => window.__nexoHandleBack()],
   ['chat: información', '#nexo-chat-info', 'chat', () => info(), () => window.__nexoHandleBack()],
