@@ -11,7 +11,7 @@
 ## F = B y C en TANDAS (F82-25dic, session_011rdCWTyFdkDwSjk4RdT5ct)
 - D-23b (icono sin gorro): rev/e7f8864 VERDE. **NO PUBLICAR ANTES DEL 26-12 06:00 UTC**; T-LENTA, que iba con él, ya salió: al publicarlo, juntar el NEXOCHAT del día y revisar otra vez. Publicadas hoy: 3855 (F-96, F-10, T-LENTA2) y 3858 (F-103, F-92, F-176)
 - F-165: el paso 1 salió con T-REOF (rev/889dc17). Pasos 2 a 8 esperan al dueño: no programar. nexo-private docs/F-165_FRIO_Y_PASOS_25-12.md
-- F-178 + F-150 + bandeja de 3 días: una sola rama, claude/f178-parejo, con A (que la junta en claude/f178-nativo). Falta --cambio y rev/*. NO PUBLICAR sin el sí del dueño a los topes (75 MB a favor, 100 MB al mes) y a la frase nueva; lo lleva coordinación. Diseño: nexo-private docs/F-178_DISENO_25-12.md
+- F-178 + F-150 + bandeja de 3 días: claude/f178-parejo, rev/0f4a84e (run 51799003035). NO PUBLICAR sin el sí del dueño a los topes (75 MB a favor, 100 MB al mes) y a la frase nueva; lo lleva coordinación. Diseño: nexo-private docs/F-178_DISENO_25-12.md
 - F-92, regla para lo que venga: todo lo que se manda solo pasa por src/core/diag/sin_uso.js; una línea nueva con cuentas de uso se quita ahí y la vigila sinuso.js · F-179 (big.js intermitente): la prueba ya espera el hecho; la causa, sin comprobar
 - D-7 y D-11: diseños hechos, esperan al dueño (nexo-private docs/D-7_DISENO_25-12.md y D-11_DISENO_25-12.md). F-109 PARADA por el dueño: claude/f109-decision queda sin tocar
 - T-LENTA: ci_partes_hacer.js rehace el reparto con los registros. Con build_rev son 20 trabajos, el tope: dos revisiones a la vez se esperan. Coordinación dijo NO a 4 pruebas a la vez y «no ahora» a afinar solo_rojo.js con los .kt. Lo que solo toca herramientas no entra en rev/* (B27): viaja con un cambio de la app
