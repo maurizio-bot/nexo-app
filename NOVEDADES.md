@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.
+- Lo que llega con la app cerrada entra a la primera, también los textos largos que se mandaron dos veces.
 </es-419>
 <it-IT>
 - I testi accorciati non spezzano più un’emoji a metà: niente più «�» nell’elenco, nei commenti alle foto o nei nomi.
+- Ciò che arriva ad app chiusa entra subito, anche i testi lunghi inviati due volte.
 </it-IT>
 <en-US>
 - Shortened texts no longer cut an emoji in half: no more “�” in the list, photo captions or names.
+- What arrives while the app is closed shows up right away, including long texts that were sent twice.
 </en-US>
 <pt-BR>
 - Os textos encurtados não cortam mais um emoji ao meio: acabou o “�” na lista, nas legendas de fotos e nos nomes.
+- O que chega com o app fechado entra de primeira, também os textos longos enviados duas vezes.
 </pt-BR>
 <fr-FR>
 - Les textes raccourcis ne coupent plus un emoji en deux : fini le « � » dans la liste, les légendes de photos ou les noms.
+- Ce qui arrive app fermée s’affiche tout de suite, y compris les longs textes envoyés deux fois.
 </fr-FR>
 <!-- /APK -->
 
