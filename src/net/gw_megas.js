@@ -1,7 +1,8 @@
 // F-178, quien PIDE prestado: sus megas para fotos, audios y archivos pequeños por el internet de otro. La cuenta vive en el nativo (GwRecipCaja con
 // la regla GwCuenta.kt, gemela de gw_cuenta.js), una para la app abierta y cerrada; aquí, lo último que dijo y las preguntas. Con internet propio,
 // Bluetooth o Wi-Fi no se cuenta nada. Sin saldo el archivo espera (⏳): los textos siguen con lo suyo (gw_recorte.js).
-import { _plugin } from './net_link_shared.js';
+// Sin importar net_link_shared.js (trae la criptografía): la hoja del puente y la guía cargan esto y no la necesitan
+function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 
 var TROZO = 40 * 1024, SOBRE = 700; // lo que añade cada trozo al pasar: el sobre firmado del relé
 

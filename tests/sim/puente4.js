@@ -82,8 +82,8 @@ async function findMsg(p, from, b64, own) {
   const A = await boot('A', nA, true), B = await boot('B', nB), C = await boot('C', nC);
   const id = (p) => p.win.bleInterface.localNexoId.toLowerCase();
   const idA = id(A), idB = id(B), idC = id(C);
-  // 3323 (reciprocidad del puente): A ya le ayudó antes al puente (si no, por él solo pasan textos: gwreciproco.js)
-  B.win.__nexoGwHelp.noteHelp(idA, 'prueba');
+  // F-178: A ya le probó a B que lleva la app oficial (gwpresta.js). Sin eso, un archivo de 2 MB no cabe en lo que B da a quien no lo prueba (gwparejo.js)
+  const { GwRecip } = await importSrc('net/gw_recip.js'); nB.recip = { regla: GwRecip, texto: '', dia: 20003, probados: new Set([idA]) };
   A.win.bleInterface.togglePanel();
   const paired = (await addFound(A, 'B')) && (await addFound(A, 'C'));
   A.win.bleInterface.togglePanel();

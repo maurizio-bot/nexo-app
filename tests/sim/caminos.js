@@ -183,7 +183,8 @@ function makeFile(name, bytes) { let h = 0; for (const ch of name) h = (h * 33 +
     Array.from(nat.A.serverConnected.entries()).some(([m, p]) => p === nat.B && nat.A.serverNotif.get(m));
   re.bluetooth_vuelve_s = await waitFor(btAB, 90000);
   mark('7 puente Bluetooth');
-  P.B.win.__nexoGwHelp.noteHelp(id('A'), 'prueba'); // 3323 (reciprocidad): A ya le ayudó a B (si no, por B solo pasan textos)
+  // F-178: A ya le probó a B que lleva la app oficial; si no, B le da 2 MB al día por enlace (gwparejo.js) y no cabe lo que se mide
+  nat.B.recip = { regla: (await require('./srcmod').importSrc('net/gw_recip.js')).GwRecip, texto: '', dia: 20003, probados: new Set([id('A')]) };
   // 7. Puente Bluetooth → internet: A pierde su internet; C lejos de los dos (solo por internet); B (en Wi-Fi) presta
   radio.block(nat.B, nat.C);
   P.A.win.bleInterface.wifiDirect.denied = true; // primero sin Wi-Fi Direct: todo por Bluetooth
