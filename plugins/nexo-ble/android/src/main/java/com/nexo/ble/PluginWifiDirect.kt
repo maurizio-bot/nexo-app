@@ -230,7 +230,7 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
                 try { try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
                     BigNet.serve(server, BigFile.safeId(transferId), bigToken, BigFile.recvFile(bigDir(), bigFrom, transferId), bigTope(BigFile.safeId(transferId)), bigProgress(BigFile.safeId(transferId), "in"), sha = bigSha, pipe = bigPipe)
                     if (bigPipe != null) bigTerminar(bigFrom, BigFile.safeId(transferId), BigFile.recvFile(bigDir(), bigFrom, transferId), true)
-                    else { BigFile.instalar(bigDir(), bigFrom, transferId); bigDone(BigFile.safeId(transferId), "in", null) } }
+                    else { bigInstalar(bigFrom, BigFile.safeId(transferId)); bigDone(BigFile.safeId(transferId), "in", null) } }
                 catch (e: Exception) { bigDone(BigFile.safeId(transferId), "in", if (wdCancelledId == transferId) "cancelado por quien envía" else e.message ?: "error") }
                 finally { try { server.close() } catch (e: Exception) {}; if (wdServer === server) { wdServer = null; wdServerFor = null }; wdTurno.soltar("in", transferId); wdTearDown() }
             }.start()

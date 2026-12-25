@@ -362,11 +362,11 @@ class NexoBlePlugin : Plugin() {
         watchDefaultNetwork() // 3085: avisar a la app de Wi-Fi ↔ datos al momento
         // Seguridad fase 3: cifrar en segundo plano (prioridad baja) lo que aún esté en claro; de lo ya cifrado solo se lee la cabecera
         Thread {
+            if (UpdCerca.permitida(appCtx?.packageName)) updCercaBarrer() // F-109: la actualización recibida se borra a las 24 h o ya instalada
             try {
                 val t0 = System.currentTimeMillis()
                 loadNexoMappings() // 07-12: va cifrado (necesita la clave del Keystore): aquí, fuera del hilo principal
                 atRestStartup(t0) // S5/I2: PluginStorage.kt
-                if (UpdCerca.permitida(appCtx?.packageName)) updCercaBarrer() // F-109: la actualización recibida se borra a las 24 h o ya instalada
             } catch (e: Throwable) { remLog("WARN", "AT_REST", "Migración: ${e.message}") }
         }.apply { priority = Thread.MIN_PRIORITY }.start()
         checkNotificationIntent()

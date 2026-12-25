@@ -15,11 +15,12 @@ class UpdError(val motivo: String, causa: Throwable? = null) : Exception(motivo,
 class UpdPedidos {
     data class Pedido(val de: String, val id: String, val hasta: Long, val size: Long = -1L, val sha: String? = null)
     @Volatile private var uno: Pedido? = null
+    @Volatile private var abriendo: String? = null   // la que ya llegó entera y se está comprobando
 
     /** Pide a `de`: devuelve el id. Lo pedido antes, a quien fuera, deja de valer. */
     @Synchronized fun pedir(de: String, ahora: Long): String {
         require(de.isNotEmpty()) { "contacto requerido" }
-        return (PREFIJO + BigFile.token()).also { uno = Pedido(de, it, ahora + VALE_MS) }
+        return (PREFIJO + BigFile.token()).also { uno = Pedido(de, it, ahora + VALE_MS); abriendo = null }
     }
     /** Lo que dijo el contacto al aceptar. Una sola vez: repetir lo mismo vale, cambiarlo no. */
     @Synchronized fun oferta(de: String, id: String, size: Long, sha: String, ahora: Long): Boolean {
@@ -30,7 +31,15 @@ class UpdPedidos {
     }
     fun vigente(de: String, id: String, ahora: Long): Pedido? = uno?.takeIf { it.id == id && it.de == de && de.isNotEmpty() && ahora < it.hasta }
     fun actual(ahora: Long): Pedido? = uno?.takeIf { ahora < it.hasta }
-    @Synchronized fun quitar(id: String) { if (uno?.id == id) uno = null }
+    @Synchronized fun quitar(id: String) { if (uno?.id == id) uno = null; if (abriendo == id) abriendo = null }
+    @Synchronized fun vaciar() { uno = null; abriendo = null }
+    /** Llegó entera: se la queda quien la abre, una sola vez. Deja de valer para abrir canal. */
+    @Synchronized fun tomar(de: String, id: String, ahora: Long): Pedido? {
+        val p = vigente(de, id, ahora)?.takeIf { it.sha != null } ?: return null
+        uno = null; abriendo = id; return p
+    }
+    /** ¿Aún se quiere la que se está abriendo? (no si se canceló o se pidió otra) */
+    fun sigue(id: String): Boolean = abriendo == id
 
     /** null = se puede abrir el canal. Lo que no es una actualización no se mira aquí. */
     fun rechazoCanal(de: String, id: String, sha: String?, ahora: Long): String? {
@@ -81,7 +90,7 @@ object UpdCaja {
     }
 
     /** Lo recibido → APK lista para instalar. `rechazo` y `version` leen el ARCHIVO descifrado (UpdCercaLee). Si algo no cuadra no queda nada. */
-    fun abrir(p: UpdPedidos.Pedido, enc: File, key: ByteArray, updDir: File, rechazo: (File) -> String?, version: (File) -> Long?): File = synchronized(candado) {
+    fun abrir(p: UpdPedidos.Pedido, enc: File, key: ByteArray, updDir: File, rechazo: (File) -> String?, version: (File) -> Long?, sigue: () -> Boolean = { true }): File = synchronized(candado) {
         if (!enc.isFile) throw UpdError("falta")
         val parte = File(updDir, "$NOMBRE.part")
         try {
@@ -95,6 +104,7 @@ object UpdCaja {
             }
             rechazo(parte)?.let { throw UpdError(it) }
             val v = version(parte) ?: throw UpdError("ilegible")
+            if (!sigue()) throw UpdError("cancelada")
             propios(updDir).forEach { if (it != parte) it.delete() }
             val lista = File(updDir, "$NOMBRE-$v.apk")
             if (!parte.renameTo(lista)) throw UpdError("guardar")

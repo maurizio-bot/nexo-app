@@ -51,7 +51,7 @@ private fun NexoBlePlugin.writeCacheFile(dirName: String, name: String, b64: Str
     dir.mkdirs()
     // Los abiertos hace más de un día ya no hacen falta
     val old = System.currentTimeMillis() - 86400000L
-    dir.listFiles()?.forEach { if (it.lastModified() < old) it.delete() }
+    dir.listFiles()?.forEach { if (it.isFile && it.lastModified() < old) it.delete() }
     val file = File(dir, name)
     FileOutputStream(file).use { it.write(Base64.decode(b64, Base64.DEFAULT)) }
     return file
@@ -170,6 +170,7 @@ internal fun NexoBlePlugin.bigDir() = File(context.filesDir, "nexo_big").also { 
 internal fun NexoBlePlugin.bigProgress(id: String, dir: String): BigNet.Progress {
     var last = 0L
     return BigNet.Progress { b, t ->
+        if (dir == "in") updCercaCorta(id)   // F-109: cancelada a mitad → se corta
         val now = System.currentTimeMillis()
         if (now - last >= 400 || b >= t) { last = now; notifyListeners("onBigProgress", JSObject().put("id", id).put("dir", dir).put("bytes", b).put("total", t)) }
     }
@@ -216,7 +217,7 @@ internal fun NexoBlePlugin.bigTerminar(from: String, id: String, recv: File, tra
         }
         BigFin.Fin.INSTALAR -> {}
     }
-    BigFile.instalar(bigDir(), from, id); bigDone(id, "in", null)
+    bigInstalar(from, id); bigDone(id, "in", null)
     return true
 }
 
@@ -254,6 +255,7 @@ internal fun NexoBlePlugin.bigSetHImpl(call: PluginCall) {
 // Emisor: la app pasa el archivo a trozos (base64) y aquí se cifra a disco con la clave del archivo
 internal fun NexoBlePlugin.bigBeginImpl(call: PluginCall) {
     val id = BigFile.safeId(call.getString("id") ?: "")
+    if (UpdPedidos.esId(id)) { call.reject("id de actualización", "UPD_NO"); return }   // F-109: solo por updCerca
     val key = try { BigFile.key(call.getString("key") ?: "") } catch (e: Exception) { call.reject("clave no válida"); return }
     if (id.isEmpty()) { call.reject("id requerido"); return }
     bigWriters.remove(id)?.abort(); bigTails.remove(id)
@@ -335,7 +337,7 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
         Thread {
             BigLanBusy.empieza()
             try { BigNet.serve(server, id, token, recv, bigTope(id), bigProgress(id, "in"), sha = sha, pipe = pipe)
-                  if (pipe != null) bigTerminar(from, id, recv, true) else { BigFile.instalar(bigDir(), from, id); bigDone(id, "in", null) } }
+                  if (pipe != null) bigTerminar(from, id, recv, true) else { bigInstalar(from, id); bigDone(id, "in", null) } }
             catch (e: Exception) { bigDone(id, "in", e.message ?: "error") }
             finally { try { server.close() } catch (e: Exception) {}; BigLanBusy.termina() }
         }.start()
@@ -445,7 +447,7 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
                     } finally { mainHandler.removeCallbacks(headGuard); mainHandler.removeCallbacks(guard); try { sock.close() } catch (e: Exception) {} }
                     if (ok) break
                 }
-                if (pipe != null) bigTerminar(from, id, recv, true) else { BigFile.instalar(bigDir(), from, id); bigDone(id, "in", null) }
+                if (pipe != null) bigTerminar(from, id, recv, true) else { bigInstalar(from, id); bigDone(id, "in", null) }
             } catch (e: Exception) { bigDone(id, "in", "L2CAP: " + (e.message ?: "error")) }
             finally { try { server.close() } catch (e: Exception) {} }
         }.start()
@@ -462,6 +464,7 @@ internal const val L2_PAYLOAD_MAX = 4L * 1024 * 1024
 
 internal fun NexoBlePlugin.l2PayloadHostImpl(call: PluginCall) {
     val id = call.getString("transferId") ?: run { call.reject("transferId requerido"); return }
+    if (UpdPedidos.esId(id)) { call.reject("id de actualización", "UPD_NO"); return }   // F-109: solo por updCerca
     val expect = (call.getInt("size") ?: 0).toLong()
     // Auditoría 23-11 (T-L1): token de esta transferencia (lo pone la app y viaja en «la» por el enlace del contacto)
     val token = call.getString("token") ?: ""
@@ -625,6 +628,7 @@ internal fun NexoBlePlugin.bigCancelImpl(call: PluginCall) {
 // Abrir: se descifra a la caché y se abre como cualquier archivo (instalador de APK, lector de PDF…)
 internal fun NexoBlePlugin.bigOpenImpl(call: PluginCall) {
     val id = BigFile.safeId(call.getString("id") ?: "")
+    if (UpdPedidos.esId(id)) { call.reject("id de actualización", "UPD_NO"); return }   // F-109: solo por updCerca
     val name = safeFileName(call.getString("name"))
     val mime = openMime(name, call.getString("mime"))   // I-S1/T-A1: igual que openFileImpl
     if (storeRefusesApk(call, mime)) return
@@ -640,7 +644,7 @@ internal fun NexoBlePlugin.bigOpenImpl(call: PluginCall) {
         try {
             val dir = File(activity.cacheDir, "nexo_open").also { it.mkdirs() }
             val old = System.currentTimeMillis() - 86400000L
-            dir.listFiles()?.forEach { if (it.lastModified() < old) it.delete() }
+            dir.listFiles()?.forEach { if (it.isFile && it.lastModified() < old) it.delete() }
             val out = File(dir, name)
             FileOutputStream(out).use { BigReader.decrypt(enc, key, id, it, (call.getDouble("len") ?: -1.0).toLong()) }   // F13a-2: largo sellado si fue por tubería
             mainHandler.post {

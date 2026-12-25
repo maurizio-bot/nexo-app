@@ -30,6 +30,8 @@ object AccountMove {
     const val MAX_TEXT_TOTAL = 256L * 1024 * 1024         // suma de los de texto (evita un manifiesto malicioso que agote RAM)
     private val NAME = Regex("^nexo_[A-Za-z0-9_.:-]{1,200}$")
     private val BIG_NAME = Regex("^[A-Za-z0-9_-]{1,64}\\.enc$")
+    /** Los archivos grandes que van con la cuenta. Una actualización de otro teléfono (F-109) no: allí no sirve. */
+    fun grandesQueViajan(dir: File?): List<File> = (dir?.listFiles() ?: emptyArray()).filter { it.isFile && BIG_NAME.matches(it.name) && !UpdPedidos.esId(it.name) }.sortedBy { it.name }
 
     /** Qué archivos de la carpeta de la app viajan (los propios del teléfono, no: buzón con la app cerrada, mapas de
      *  direcciones Bluetooth, registros de diagnóstico, temporales).
@@ -71,7 +73,7 @@ object AccountMove {
             d.writeByte(1); d.writeUTF(f.name); d.writeInt(b.size); d.write(b)
             st.files++; st.bytes += b.size
         }
-        (bigDir?.listFiles() ?: emptyArray()).filter { it.isFile && BIG_NAME.matches(it.name) }.sortedBy { it.name }.forEach { f ->
+        grandesQueViajan(bigDir).forEach { f ->
             d.writeByte(2); d.writeUTF(f.name); d.writeLong(f.length())
             FileInputStream(f).use { it.copyTo(d, 1 shl 16) }
             st.bigFiles++; st.bytes += f.length()

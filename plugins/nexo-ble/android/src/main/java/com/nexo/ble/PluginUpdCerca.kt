@@ -32,6 +32,16 @@ internal fun NexoBlePlugin.updCercaNoCanal(from: String, id: String, sha: String
 /** Lo más que ese canal puede escribir en disco. */
 internal fun bigTope(id: String): Long = UpdCercaVivo.pedidos.tope(id, UpdCercaVivo.ahora())
 
+/** Mientras llega: si ya no la quiero (cancelada, caducada o pedida a otro), se corta. */
+internal fun updCercaCorta(id: String) {
+    if (UpdPedidos.esId(id) && UpdCercaVivo.pedidos.actual(UpdCercaVivo.ahora())?.id != id) throw UpdError("cancelada")
+}
+/** Lo recibido entero pasa a su nombre final (BigFile.instalar); una actualización que ya no se quiere, no: se borra. */
+internal fun NexoBlePlugin.bigInstalar(from: String, id: String) {
+    try { updCercaCorta(id) } catch (e: UpdError) { BigFile.recvFile(bigDir(), from, id).delete(); throw e }
+    BigFile.instalar(bigDir(), from, id)
+}
+
 internal fun NexoBlePlugin.updCercaBarrer() {
     try { UpdCaja.barrer(updCercaDir(), bigDir(), UpdCercaLee.aqui(context).version) } catch (e: Exception) { remLog("WARN", "UPDATE", "Limpieza de actualizaciones: ${e.message}") }
 }
@@ -50,20 +60,21 @@ internal fun NexoBlePlugin.updCercaImpl(call: PluginCall) {
                 .put("lista", UpdCaja.versionLista(updCercaDir()) ?: 0L).put("pedida", v.pedidos.actual(v.ahora())?.id ?: ""))
         }.start()
         // quien recibe: 1) pide a un contacto, 2) apunta lo que contestó, 3) abre lo que llegó, 4) instala
-        "pedir" -> { if (de.isEmpty()) no("contacto") else call.resolve(JSObject().put("ok", true).put("id", v.pedidos.pedir(de, v.ahora()))) }
+        "pedir" -> { if (de.isEmpty()) no("contacto") else { Thread { updCercaBarrer() }.start(); call.resolve(JSObject().put("ok", true).put("id", v.pedidos.pedir(de, v.ahora()))) } }
         "oferta" -> {
             val size = (call.getDouble("size") ?: 0.0).toLong()
+            val primera = v.pedidos.vigente(de, id, v.ahora())?.sha == null   // repetida: el sitio ya se miró, y parte ya puede estar bajada
             if (!v.pedidos.oferta(de, id, size, call.getString("sha") ?: "", v.ahora())) no("no_pedida")
-            else if (!UpdCaja.cabe(size, context.filesDir.usableSpace)) { v.pedidos.quitar(id); no("espacio") }
+            else if (primera && !UpdCaja.cabe(size, context.filesDir.usableSpace)) { v.pedidos.quitar(id); no("espacio") }
             else call.resolve(JSObject().put("ok", true))
         }
         "recibida" -> {
             val key = try { BigFile.key(call.getString("key") ?: "") } catch (e: Exception) { no("clave"); return }
             Thread {
-                val p = v.pedidos.vigente(de, id, v.ahora())
-                if (p == null) { no("no_pedida"); return@Thread }
+                val p = v.pedidos.tomar(de, id, v.ahora())
+                if (p == null) { if (UpdPedidos.esId(id) && !v.pedidos.sigue(id)) BigFile.encFile(bigDir(), id).delete(); no("no_pedida"); return@Thread }
                 try {
-                    val apk = UpdCaja.abrir(p, BigFile.encFile(bigDir(), id), key, updCercaDir(), { UpdCercaLee.rechazo(context, it) }, { UpdCercaLee.archivo(context, it)?.version })
+                    val apk = UpdCaja.abrir(p, BigFile.encFile(bigDir(), id), key, updCercaDir(), { UpdCercaLee.rechazo(context, it) }, { UpdCercaLee.archivo(context, it)?.version }, { v.pedidos.sigue(id) })
                     val version = UpdCaja.versionLista(updCercaDir()) ?: 0L
                     remLog("INFO", "UPDATE", "Actualización $version recibida de otro teléfono (${apk.length()} bytes): lista para instalar")
                     call.resolve(JSObject().put("ok", true).put("version", version))
@@ -79,6 +90,7 @@ internal fun NexoBlePlugin.updCercaImpl(call: PluginCall) {
             if (!v.cifrando.compareAndSet(false, true)) { no("ocupado"); return }
             Thread {
                 try {
+                    updCercaBarrer()
                     val apk = UpdCercaLee.instaladaParaPasar(context) ?: throw UpdError("no_se_puede_pasar")
                     val enc = BigFile.encFile(bigDir(), id)
                     if (enc.exists()) throw UpdError("ya_existe")

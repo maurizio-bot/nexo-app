@@ -25,6 +25,7 @@ object OpenType {
             .replace(INVISIBLE, "")
             .replace(Regex("[^A-Za-z0-9._ ()\\-]"), "_").trim().trimStart('.')
         val n = if (clean.isEmpty()) "archivo" else clean
+        if (n == "upd") return "upd_"   // F-109: nexo_open/upd es la carpeta de las actualizaciones; un archivo con ese nombre la dejaba sin sitio
         if (n.length <= 80) return n
         val ext = n.substringAfterLast('.', "")
         return if (ext.length in 1..10 && ext.length < n.length - 1) n.take(80 - ext.length - 1).trimEnd() + "." + ext else n.take(80)
