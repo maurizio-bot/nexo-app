@@ -5,6 +5,7 @@
 //  H4 un guardián con el aviso dentro (aún no me había llegado) → se aplica; H5 un guardián, con el aviso ya visto → se aplica;
 //  H6 una lista de guardianes firmada por otro → nada.
 //  H7 un guardián, meses después, con la hora de aquellos días puesta a mano → nada; H8 el «No fue él» se repite por internet a diario.
+//  H9 y H10 (dueño 25-12): a un contacto bloqueado no le llega «recuperé mi cuenta», ni al conectar ni por el buzón; a los demás sí, y a él, cuando se desbloquea.
 // Uso: node nofue.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -34,6 +35,13 @@ async function persona(nx) {
   e = nuevo(); await e.llega({ type: 'fa', a: await aviso(rd('1')) }); e.d.seen[D.nx].at = now - 60 * 86400000;
   { const v = await veto(G, rd('1'), ros); v.ts = now - 60 * 86400000 + 3600000; v.sig = await G.firma(R.fxVetoBody(v)); await e.llega({ type: 'fn', v }); } ok.H7_meses_despues = !e.fuera(rd('1'));
   e = nuevo(); { const van = []; e.ble.net = { sendFenix: async (a, b) => { van.push(b.k); } }; const v = await veto(G, rd('2'), ros); e.d.out = [{ v, to: [X.nx], done: { [X.nx]: Date.now() - 25 * 3600000 } }]; await e._pump(); await e._pump(); ok.H8_se_repite_a_diario = van.length === 1; }
+  { const B = await importSrc('ui/bloqueo.js'), hecho = async (fn) => { for (let i = 0; i < 400 && !fn(); i++) await espera(10); }, yo = 'nxyosoyyo1';
+    const recuperado = () => { const f = nuevo(); f.van = []; f.fx._ctl = (dev, o) => { if (o.type === 'fa') f.van.push(dev); }; f.d.mine = { nx: yo, rs: Date.now() - 60000, rd: rd('3'), ms: 86400000, sig: 'x', done: {} }; return f; };
+    B.setBlocked(X.nx, true);
+    e = recuperado(); e.onPeer(X.nx, 'BT:x'); e.onPeer(G.nx, 'BT:g'); await hecho(() => e.van.includes('BT:g')); const cerca = e.van.join(); // (X va antes: cuando sale el de G, el suyo ya habría salido)
+    B.setBlocked(X.nx, false); e.onPeer(X.nx, 'BT:x'); await hecho(() => e.van.includes('BT:x')); ok.H9_bloqueado_al_conectar = cerca === 'BT:g' && e.van.join() === 'BT:g,BT:x';
+    B.setBlocked(X.nx, true); e = recuperado(); const red = []; e.ble.net = { sendFenix: async (a, b) => { red.push(b.k + ':' + a); } }; await e._pump(); const todos = red.slice(); B.setBlocked(X.nx, false); await e._pump();
+    ok.H10_bloqueado_por_el_buzon = todos.sort().join() === ['fa:' + D.nx, 'fa:' + G.nx, 'fa:' + yo].sort().join() && red.slice(3).join() === 'fa:' + X.nx; }
   const fallan = Object.keys(ok).filter((k) => !ok[k]);
   lg('NOFUE ' + JSON.stringify({ prueba: 'nofue', ok, fallan, resultado: fallan.length ? 'FALLO' : 'OK' }));
   process.exit(fallan.length ? 1 : 0);
