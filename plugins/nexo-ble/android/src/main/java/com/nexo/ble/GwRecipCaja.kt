@@ -9,7 +9,8 @@ import org.json.JSONObject
  */
 class GwRecipCaja(private val lee: () -> String, private val guarda: (String) -> Unit, private val dia: () -> Int,
     private val leeGente: () -> String = { "" }, private val guardaGente: (String) -> Unit = { },
-    private val leeDatos: () -> Int = { 0 }, private val guardaDatos: (Int) -> Unit = { }) {
+    private val leeDatos: () -> Int = { 0 }, private val guardaDatos: (Int) -> Unit = { },
+    private val leeRele: () -> String = { "" }, private val guardaRele: (String) -> Unit = { }) {
     private fun <T> con(f: (GwRecip, Int) -> T): T = synchronized(CANDADO) {
         val antes = lee(); val r = GwRecip(antes); val nuevo = r.texto(); val out = f(r, dia())
         val t = r.texto()
@@ -34,6 +35,18 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     fun diasSinDatos(): Int = synchronized(CANDADO) {
         val v = leeDatos(); val hoy = dia()
         if (v in 1..hoy) hoy - v else { guardaDatos(hoy); 0 }
+    }
+
+    // [desde cuándo la red funciona y por datos no abre ningún relé, último día que abrió uno por datos, último por Wi-Fi]
+    private fun rele(): IntArray { val x = leeRele().split(","); return IntArray(3) { x.getOrNull(it)?.toIntOrNull() ?: 0 } }
+    private fun pon(r: IntArray) { val t = r.joinToString(","); if (t != leeRele()) guardaRele(t) }
+    /** Abrió un relé con internet propio. */
+    fun rele(porDatos: Boolean) { synchronized(CANDADO) { val r = rele(); r[if (porDatos) 1 else 2] = dia(); pon(r) } }
+    /** La red del teléfono funciona y por datos no abre ninguno: cuántos días van, y si en ese tiempo por Wi-Fi sí. */
+    fun sinRele(): Pair<Int, Boolean> = synchronized(CANDADO) {
+        val r = rele(); val hoy = dia()
+        if (r[0] !in 1..hoy || r[1] >= r[0]) { r[0] = hoy; if (r[1] > hoy) r[1] = 0; if (r[2] > hoy) r[2] = 0; pon(r) }
+        Pair(hoy - r[0], r[2] >= r[0])
     }
 
     /** Lo que esa persona ha subido HOY por mi internet, sumando estos bytes (0 = solo leer). De cada día no queda nada al siguiente. */

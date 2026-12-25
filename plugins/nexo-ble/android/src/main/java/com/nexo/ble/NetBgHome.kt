@@ -447,7 +447,7 @@ object NetBgHome {
     fun forget(ctx: Context) {
         writer.forget()
         shared?.let { bg -> try { bg.stop(); bg.configure("", emptyList(), 0L, emptyList()); bg.setAckKeys(emptyMap()); bg.outbox.clear() } catch (e: Throwable) { } }
-        SobreOculto.olvida(); SelloMarcas.desde.clear(); OutboxChallenge.nuevos.clear() // (NexoBlePlugin.ackKeys es SobreOculto.claves)
+        SobreOculto.olvida(); GwVecinos.olvida(); SelloMarcas.desde.clear(); OutboxChallenge.nuevos.clear() // (NexoBlePlugin.ackKeys es SobreOculto.claves)
         NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
         AvisoTexto.clear(); ProgramadosHome.olvida(ctx) // F-72; D-5

@@ -374,6 +374,7 @@ export class GwLink {
       case 'c': { var kc = this._srvKey(from, deviceId, p.s), sc = this.sess.get(kc); if (sc && this._sameLink(sc.dev, deviceId)) this._srvClose(kc, 'el otro la cerró', true); break; } // T-G1: solo desde su enlace
       case 'w': this._srvWake(from, p, deviceId); break;
       case 'a': this._cliOffer(from, deviceId, p); break;
+      case 'r': if (!z) this.pre.oyeRed(from, deviceId, p.d); break; // F-150: cómo va su compañía
       case 'k': this._cliOpened(p); break;
       case 'e': this._cliFrame(p); break;
       case 'x': { var vs = this.socks.get(String(p.s)); if (vs) { console.log('[GW] El puente ' + from + ' cerró la sesión' + (p.r ? ': se le cayó el relé, la reabro ya' : '')); vs._end(); if (p.r) this._cliReopen(vs); } break; }
@@ -392,6 +393,7 @@ export class GwLink {
     if (this._held && this._held.size && this._canShare() === 'ok') this._srvReleaseHeld('ya hay internet'); // 06-12 (hallazgo 13): respaldo del aviso
     var real = this._realOpen();
     if (real > 0) {
+      this.pre.rele(now); // F-150
       this._realOffSince = 0; this._seekAt = 0; this._bridgeAt = 0; this._chainSince = 0; this.askAt.clear();
       if (this.askedBy.size) this._offerAskers(now);
       if (!this._realOnSince) this._realOnSince = now;
@@ -449,6 +451,7 @@ export class GwLink {
       self.unanswered.set(qn, n + 1);
       self.asked.set(qn, now + Math.min(GW_ASK_MAX_MS, GW_ASK_MS * Math.pow(2, n)));
       self._tx(dev, need ? { op: 'q', n: 1 } : { op: 'q' }); // F-150: n = tengo algo mío que mandar (solo así cuenta como falla no prestármelo)
+      self.pre.diceRed(self, nx, dev, false);
       self.askAt.set(nx, now); askedNow++;
       console.log('[GW] Sin internet propio: pregunto a ' + nx + ' si me presta el suyo');
     });
@@ -746,6 +749,7 @@ export class GwLink {
     // 29-11 (contrato G.3): lo que le ofrecí, para aceptárselo aunque ese relé ya no esté abierto cuando pida la sesión
     if (ok) { var m = this._offeredTo || (this._offeredTo = new Map()); m.delete(from); m.set(from, { urls: urls, at: Date.now() }); if (m.size > 50) m.delete(m.keys().next().value); }
     this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && helped(from) ? 1 : 0 });
+    if (ok || (why === 'sin internet' && !corte)) this.pre.diceRed(this, from, dev, ok);
   }
   // 29-11 (contrato G.3; diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido»): la oferta es una foto
   // de los relés abiertos en ese momento y al pedir la sesión se exigía que el relé siguiera abierto AHORA; pero la sesión abre su PROPIA

@@ -35,7 +35,10 @@ class GwServe(
     private val cuenta: Cuenta? = null,
     /** F-150: desde cuándo está en marcha la escucha (0 = parada): sin relés porque acaba de arrancar no es «sin internet». */
     private val escucha: () -> Long = { 0L },
+    /** F-150: lo que nos decimos un contacto y yo de nuestra compañía, cifrado (GwVecinos). */
+    private val vecinos: Vecinos? = null,
 ) {
+    interface Vecinos { /** null = nada que decirle */ fun dice(a: String, abre: Boolean): String?; fun oye(de: String, enlace: String, d: String) }
     interface Cuenta { fun falla(); fun presto(de: String); /** suma y devuelve lo que subió hoy esa persona */ fun sube(de: String, bytes: Int): Int }
     interface Sock { fun send(text: String): Boolean; fun close() }
 
@@ -59,6 +62,7 @@ class GwServe(
         const val SRV_WAKE_MIN_MS = 8000L
         const val SRV_WAKE_PER_HOUR = 60
         const val IDS_MAX = 48
+        const val VECINO_MS = 10 * 60_000L // F-150: cada cuánto le digo a un contacto cómo va mi compañía (GW_VECINO_MS de la app)
         const val ESCUCHA_MS = 60_000L // F-150: lo que se le da a la escucha recién arrancada para abrir algún relé
         const val TEXT_MAX = 16384 // 3323: lo que pasa para quien no me ha ayudado (un evento de texto, no un trozo de archivo)
         // 06-12 (auditoría, hallazgo 3): los MISMOS tiempos que el puente de la app (gw_link.js GW_SRV_CONF; vector tests/vectores/gw_puente.json).
@@ -241,6 +245,7 @@ class GwServe(
             "o" -> { open(mac, from, o); return true }
             "f" -> { val s = sess[clave(mac, from, o.optString("s"))] ?: return false; up(s, mac, o.optString("d"), t); return true }
             "c" -> { val k = clave(mac, from, o.optString("s")); val s = sess[k] ?: return false; if (s.mac == mac) close(k, "el otro la cerró", true); return true }
+            "r" -> { if (o.optInt("pa", 0) != 1 && synchronized(paso) { mac !in paso }) vecinos?.oye(from, mac, o.optString("d")); return true }
             "w" -> { wakeTok(mac, from, o.optString("t"), t); return true }
         }
         return false
@@ -266,7 +271,19 @@ class GwServe(
             .put("f", if (ok && helped(from)) 1 else 0) // 3323: f:0 = solo textos
         link.log("Puente a internet sin la app: $from pregunta; " + (if (ok) "le ofrezco ${urls().size} relé(s)" else "no puedo (${canShare()})"))
         tx(mac, o)
+        diceRed(mac, from, ok, t)
     }
+    private val dichoA = LinkedHashMap<String, Long>()
+    private fun diceRed(mac: String, from: String, abre: Boolean, t: Long) {
+        val v = vecinos ?: return
+        if (synchronized(paso) { mac in paso } || (!abre && aunNoSeSabe(t))) return
+        dichoA[from]?.let { if (t - it < VECINO_MS) return }
+        val d = v.dice(from, abre) ?: return
+        dichoA.remove(from); dichoA[from] = t; while (dichoA.size > 50) dichoA.remove(dichoA.keys.first())
+        tx(mac, JSONObject().put("op", "r").put("d", d))
+    }
+    /** ¿Aún no se puede decir que no abre ningún relé? (batería baja, un corte breve o la escucha recién arrancada) */
+    private fun aunNoSeSabe(t: Long): Boolean { val d = escucha(); return canShare() != "sin internet" || blip("sin internet", t) || d <= 0 || t - d < ESCUCHA_MS }
 
     private fun open(mac: String, from: String, p: JSONObject) {
         val sid = p.optString("s"); val url = p.optString("u")

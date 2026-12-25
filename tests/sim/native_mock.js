@@ -2544,9 +2544,11 @@ class NativePhone {
         if (op === 'falla') g.falla(d, d); else if (op === 'presto') { g.presto(d); R.prestoA = c.getString('id') || ''; } else if (op === 'pidio') g.pidio(d); else if (op === 'abre') g.abre(d);
         else if (op === 'gasta') g.gasta(d, c.getString('id') || '', c.getInt('bytes') || 0); else if (op === 'visto') g.visto();
         else if (op === 'sube') { const G = R.gente = R.gente || {}, q = c.getString('id') || ''; G[q] = (G[q] || 0) + (c.getInt('bytes') || 0); }
+        else if (op === 'red' || op === 'oye' || op === 'rele') (R.red = R.red || []).push({ op, id: c.getString('id') || '', abre: c.getBoolean('abre', false), enlace: c.getString('enlace') || '', red: c.getString('red') || '' });
         else if (op) return c.reject('operación desconocida');
         const out = { recortado: g.recortado(d), queda: g.queda(d), semanas: g.semanas(), aviso: g.aviso(d) };
         if (op === 'sube') out.sube = R.gente[c.getString('id') || ''];
+        if (op === 'red' && R.dice) out.red = R.dice;
         R.texto = g.texto(); (R.ops = R.ops || []).push(op); c.resolve(out);
       }),
       saveToFile: wrap('saveToFile', function guardar(c) { const f = c.getString('filename'); const t = c.getString('content'); if (f == null) return c.reject('filename requerido'); if (t == null) return c.reject('content requerido'); if (self.moveFrozen) { self.stats.frozenSaves = (self.stats.frozenSaves || 0) + 1; return c.resolve({ success: true, frozen: true }); } if (self.failSaves && self.failSaves.test(f)) { self.stats.failedSaves = (self.stats.failedSaves || 0) + 1; return self._io(() => c.reject('Keystore no disponible (simulado)', 'KEYSTORE_UNAVAILABLE')); } /* S-29: slowSaves = { re, ms }: el archivo llega al disco tras ms; si la app muere antes, no llega */ if (self.slowSaves && self.slowSaves.re.test(f) && !c.__lento) { c.__lento = true; const v0 = self.vida || 0; return void setTimeout(() => { if ((self.vida || 0) === v0) guardar(c); }, self.slowSaves.ms); } self.files.set(f, t); self.stats.saves++; self.stats.saveBytes += t.length; self.stats.maxSave = Math.max(self.stats.maxSave, t.length); self._io(() => c.resolve({ success: true, path: '/data/' + f })); }),

@@ -28,6 +28,10 @@ internal fun gwServeFor(ctx: android.content.Context, me: () -> String, link: Ou
         override fun presto(de: String) = con(Unit) { it.presto() }
         override fun sube(de: String, bytes: Int) = con(0) { it.sube(de, bytes) }
     },
+    vecinos = object : GwServe.Vecinos {
+        override fun dice(a: String, abre: Boolean) = GwCulpaHome.dice(ctx, me(), a, abre)
+        override fun oye(de: String, enlace: String, d: String) = GwCulpaHome.oye(me(), de, enlace, d)
+    },
     escucha = { NetBgHome.peek()?.desde ?: 0L },
 ).also { NetBgHome.gwListen(it) } // 06-12 (hallazgo 3): al volver internet, lo que esperaba sale ya
 

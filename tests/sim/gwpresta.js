@@ -65,6 +65,7 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', base), nB1 = new NativePhone('B1', 'BB:BB:BB:BB:BB:02', base), nC = new NativePhone('C', 'CC:CC:CC:CC:CC:04', base);
   nB1.recip = { regla: GwRecip, texto: '', dia: 20003, ops: [], gente: {} };
+  nA.recip = { regla: GwRecip, texto: '', dia: 20003, dice: 'sellado' };
   const ops = (op) => nB1.recip.ops.filter((x) => x === op).length;
   [nA, nB1, nC].forEach((n) => { radio.add(n); n.load(); });
   radio.block(nB1, nC);
@@ -90,6 +91,10 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   r.pregunto = (await otra(preguntas + 1, 60000)) !== null;
   await sleep(300);
   r.sin_nada_no_cuenta = ops('falla') === 0;
+  // al preguntarse se dicen, sellado por el nativo, cómo va su compañía
+  const red = (x) => (nB1.recip.red || []).some(x);
+  r.vecino_oye = red((x) => x.op === 'oye' && x.id === idA && x.red === 'sellado' && x.enlace);
+  r.vecino_dice = red((x) => x.op === 'red' && x.id === idA && x.abre === false);
   // 2. con algo mío esperando
   await openChatWith(A, 'C'); sendText(A, 'ayuda, estoy bien');
   r.falla_s = await waitFor(() => { gA.asked.clear(); return ops('falla') > 0; }, 90000);
@@ -115,7 +120,7 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   B1.win.__nexoGwHelp.noteHelp(idA, 'prueba');
   r.luego_llega_s = await waitFor(llega(C, idA, ult), 150000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.pregunto && r.sin_nada_no_cuenta && r.falla_s !== null && r.sin_prestar_no_anota && r.texto_llega_s !== null && r.presto_s !== null && r.presto_a_quien && r.textos_largos >= 3 && r.pasa_del_tope &&
+  const ok = r.pregunto && r.vecino_oye && r.vecino_dice && r.sin_nada_no_cuenta && r.falla_s !== null && r.sin_prestar_no_anota && r.texto_llega_s !== null && r.presto_s !== null && r.presto_a_quien && r.textos_largos >= 3 && r.pasa_del_tope &&
     r.espera_no_llega && r.espera_estado && r.espera_estado !== 'failed' && r.vuelta_s !== null && r.luego_llega_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GWPRESTA ' + JSON.stringify(r));

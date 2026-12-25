@@ -5,15 +5,18 @@ package com.nexo.ble
  * Se mira en este orden:
  *  1. Excusas (modo avión, sin señal, poca batería): protegen solo a quien HOY no usó internet de otros. Dos vecinos de mi compañía pesan
  *     más: si a ellos les va, mi falta de señal cuenta; si a ellos tampoco, es una caída y no cuenta.
- *  2. Los datos apagados por mí, cortados por la compañía (sin saldo) o bloqueados a Nexbeat: cuenta. Si la durmió Android, no.
- *  3. Datos encendidos y con señal, pero sin internet: lo dicen dos vecinos de mi compañía; si no los hay, mi historial.
+ *  2. Android dice que le corté la red a Nexbeat: cuenta. Si la durmió Android, no.
+ *  3. La red del teléfono funciona y ningún relé abre: por sí solo NO cuenta (pueden estar caídos, o tapados en el país). Cuenta si a dos
+ *     vecinos de mi compañía sí les abren por datos, o si llevo más de 7 días sin abrir ninguno por datos y por Wi-Fi sí.
+ *  4. Los datos apagados por mí o cortados por la compañía (sin saldo): cuenta.
+ *  5. Datos encendidos y con señal, pero sin internet: lo dicen dos vecinos de mi compañía; si no los hay, mi historial.
  * Lo que no se pueda saber va a favor de la persona.
  */
 object GwCulpa {
     const val VECINOS = 2
     const val HISTORIAL_DIAS = 7
 
-    /** enlace = por dónde lo dijo (no el nombre que da, que puede cambiar); compania = MCC-MNC; va = le funcionan los datos. */
+    /** enlace = por dónde lo dijo (no el nombre que da, que puede cambiar); compania = MCC-MNC; va = por sus datos abre algún relé. */
     data class Vecino(val enlace: String, val compania: String, val va: Boolean)
 
     data class Estado(
@@ -23,7 +26,10 @@ object GwCulpa {
         val datos: Boolean,                 // datos móviles encendidos por la persona
         val portadora: Boolean = true,      // false = la compañía no se los da
         val cautivo: Boolean = false,       // la red móvil pide pagar o entrar en una página
-        val bloqueado: Boolean = false,     // el teléfono tiene internet que funciona y a Nexbeat no la dejan usarlo
+        val cortado: Boolean = false,       // Android dice que la persona no deja a Nexbeat usar la red que hay
+        val validada: Boolean = false,      // la red del teléfono funciona (y ningún relé abre: si no, habría prestado)
+        val diasSinRele: Int = 0,           // con esa red y por datos, días sin abrir ningún relé
+        val wifiAbre: Boolean = false,      // y en esos días por Wi-Fi sí abrió alguno
         val dormido: Boolean = false,       // Android tiene la app en reposo: es él quien le corta la red
         val bateria: Boolean = true,
         val usoHoy: Boolean = false,        // hoy usó internet de otros
@@ -35,8 +41,9 @@ object GwCulpa {
     fun cuenta(e: Estado): Boolean {
         if (e.avion || !e.bateria) return e.usoHoy
         if (e.dormido) return false
-        if (e.bloqueado) return true
+        if (e.cortado) return true
         val v = vecinos(e)
+        if (e.validada) return v ?: (e.wifiAbre && e.diasSinRele > HISTORIAL_DIAS)
         if (!e.senal) return v ?: e.usoHoy
         if (!e.datos || !e.portadora || e.cautivo) return true
         return v ?: ((e.diasSinDatos ?: 0) > HISTORIAL_DIAS)

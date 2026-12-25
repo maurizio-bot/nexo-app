@@ -6,6 +6,7 @@ import { _plugin } from './net_link_shared.js';
 import { helped } from './gw_helpers.js';
 import { GW_RECIP } from './gw_recip.js';
 
+var GW_VECINO_MS = 600000; // cada cuánto le digo a un contacto cómo va mi compañía (GwServe.VECINO_MS)
 var GENTE_MAX = 300, SUBIDOS_MAX = 60;
 
 function _pide(op, extra) {
@@ -53,6 +54,17 @@ GwPresta.prototype = {
     if (s.prestoDia === dia) return; // una vez por sesión y día basta
     s.prestoDia = dia; _pide('presto', { id: s.from });
   },
+  // Al preguntarse por internet, un contacto y yo nos decimos la compañía y si por los datos abre algún relé (GwVecinos.kt): dice si no
+  // prestar es una caída o no. Lo cifra el nativo con la clave de la pareja; a un desconocido, nada. abre = tengo relés propios abiertos
+  diceRed: function(gw, nx, dev, abre) {
+    var self = this, d = this._dicho = this._dicho || new Map(), t = Date.now();
+    if (gw._paso(dev) || t - (d.get(nx) || 0) < GW_VECINO_MS) return;
+    d.delete(nx); d.set(nx, t); if (d.size > 50) d.delete(d.keys().next().value);
+    _pide('red', { id: nx, abre: abre }).then(function(o) { if (o && o.red) { if (!gw._paso(dev)) gw._tx(dev, { op: 'r', d: o.red }); } else if (self._dicho.get(nx) === t) self._dicho.delete(nx); });
+  },
+  oyeRed: function(nx, dev, d) { if (typeof d === 'string' && d.length <= 400) _pide('oye', { id: nx, enlace: String(dev), red: d }); },
+  // Tengo relés propios abiertos: el nativo apunta si es por los datos o por Wi-Fi
+  rele: function(now) { if (now - (this._releAt || 0) < GW_VECINO_MS) return; this._releAt = now; _pide('rele'); },
   // Lo que me dieron por salto (Jump) salió por mi internet y llegó: también es prestar
   salto: function(from) { var dia = new Date().toDateString(); if (this._saltoDia !== dia) { this._saltoDia = dia; _pide('presto', { id: from }); } }
 };
