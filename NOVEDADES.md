@@ -14,6 +14,52 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Con la pregunta personal puesta, si borras o bloqueas a quien guardaba una parte de tu respaldo, verás cuándo cambia. Contestando, cambia ya.
+- Ajustes muestra el cambio pendiente y cuántos contactos nuevos pueden guardarlo.
+- Recuperar tu cuenta funciona aunque haya muchos teléfonos cerca.
+- Un contacto bloqueado ya no recibe el aviso de que recuperaste tu cuenta.
+- Los mensajes que pasan por otro teléfono ya no se repiten de más.
+- En segundo plano por Wi-Fi, menos señales entre teléfonos.
+</es-419>
+<it-IT>
+- Con la domanda personale attiva, se elimini o blocchi chi custodiva una parte del backup, vedi quando cambia. Se rispondi, cambia subito.
+- Impostazioni mostra il cambio in sospeso e quanti contatti nuovi possono custodirlo.
+- Recuperare l’account funziona anche con molti telefoni vicini.
+- Un contatto bloccato non riceve più l’avviso che hai recuperato l’account.
+- I messaggi che passano da un altro telefono non si ripetono inutilmente.
+- In background via Wi-Fi, meno segnali tra telefoni.
+</it-IT>
+<en-US>
+- With a personal question set, if you delete or block someone who kept a part of your backup, you’ll see when it changes. Answer: it changes at once.
+- Settings shows the pending change and how many new contacts can keep it.
+- Recovering your account works even with many phones nearby.
+- A blocked contact no longer gets the notice that you recovered your account.
+- Messages going through another phone no longer repeat needlessly.
+- In the background over Wi-Fi, fewer signals between phones.
+</en-US>
+<pt-BR>
+- Com a pergunta pessoal definida, se você apagar ou bloquear quem guardava uma parte do backup, verá quando ele muda. Respondendo, muda na hora.
+- Ajustes mostra a mudança pendente e quantos contatos novos podem guardá-lo.
+- Recuperar sua conta funciona mesmo com muitos celulares por perto.
+- Um contato bloqueado não recebe mais o aviso de que você recuperou sua conta.
+- Mensagens que passam por outro celular não se repetem à toa.
+- Em segundo plano por Wi-Fi, menos sinais entre celulares.
+</pt-BR>
+<fr-FR>
+- Avec votre question personnelle, si vous supprimez ou bloquez qui gardait une partie de la sauvegarde, vous voyez quand elle change. Répondez : c’est immédiat.
+- Les Réglages montrent ce changement et combien de nouveaux contacts peuvent la garder.
+- Récupérer le compte marche même avec bien des téléphones proches.
+- Un contact bloqué n’en est plus averti.
+- Les messages passant par un autre téléphone ne se répètent plus inutilement.
+- En arrière-plan en Wi-Fi, moins de signaux.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3879 y 3877 (SEG-M2 pregunta personal, F-191 (b) y F-194; 25-12-2026)
+
+<es-419>
 - Nuevo en Ajustes, Protección de tu cuenta: una pregunta personal. Quien pida tu cuenta por internet tendrá que contestarla.
 - Recuperar tu cuenta con cuatro contactos en persona ya no se queda a medias.
 </es-419>
@@ -33,9 +79,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Nouveau dans Réglages, protection de votre compte : une question personnelle. Qui demande votre compte par internet devra y répondre.
 - Récupérer votre compte avec quatre contacts en personne ne s’arrête plus à mi-chemin.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3874 (F-186, F-190, F-191 (a) y «Medir la firma» fuera; 25-12-2026)
 
