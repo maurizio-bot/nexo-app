@@ -72,7 +72,15 @@ GwRecorte.prototype = {
     return this.queda > 0 || m.ids.every(function(id) { return self._empezo.has(id); });
   },
   // ¿Este mensaje no cabe ya hoy por el internet de otro? (quien elige el camino lo quita y busca otro: Jump)
-  agotado: function() { return this.recortado && this.queda <= 0 && this.net.gwOnly(); },
+  agotado: function() { return this.recortado && this.queda <= 0 && !this.net._realOpenCount(); },
+  // Un salto que acaba en el internet de otro también es internet prestado: ni archivos ni, agotado, textos
+  sinSalto: function(archivo) { return this.agotado() || !!(archivo && this.recortado && !this.net._realOpenCount()); },
+  salto: function(id, n) {
+    if (this.net._realOpenCount() || this._empezo.has(id) || this._callado(id)) return;
+    this._empezo.add(id); _tope(this._empezo);
+    if (this.recortado) this.queda = Math.max(0, this.queda - n);
+    this._pide('pidio'); this._pide('gasta', { id: id, bytes: n });
+  },
   frena: function(id) { return this.agotado() && !this._empezo.has(id) && !this._callado(id); },
   // Salió por un puente: una vez por sobre, aunque vaya por tres puentes o se vuelva a publicar
   salio: function(ev) {

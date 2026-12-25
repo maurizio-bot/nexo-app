@@ -55,7 +55,7 @@ export const BLE_JUMP_METHODS = {
     var hop = self.relay && self.relay.relayHop(nx);
     if (!hop || !self.ackSystem) return Promise.reject(Object.assign(new Error('Sin ruta'), { code: 'PEER_ABSENT' }));
     console.log('[JUMP] Enviando ' + msgId + ' a ' + nx + ' por ' + hop.via + ' (' + hop.hops + ' saltos)');
-    self._noteRelayedOut(msgId, nx);
+    self._noteRelayedOut(msgId, nx); if (hop.net && self.net && self.net.gw && self.net.gw.rec) self.net.gw.rec.salto(msgId, content.length); // F-150
     var pr = content.length > 180 ? self.ackSystem.sendChunkedMessage(hop.deviceId, content, { dst: nx }, msgId, seq) : self.ackSystem.sendWithRetry(hop.deviceId, content, msgId, seq, Object.assign({ dst: nx }, /^net/i.test(String(hop.deviceId)) ? null : PUENTE_CORTO));
     // Seguridad 07-12 (hueco 5): sin custodia de ese puente, la ruta queda castigada (otra ruta o difusión); con ella, limpia
     var rel = self.relay;

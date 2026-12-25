@@ -52,5 +52,7 @@ GwPresta.prototype = {
     var dia = new Date().toDateString();
     if (s.prestoDia === dia) return; // una vez por sesión y día basta
     s.prestoDia = dia; _pide('presto', { id: s.from });
-  }
+  },
+  // Lo que me dieron por salto (Jump) salió por mi internet y llegó: también es prestar
+  salto: function(from) { var dia = new Date().toDateString(); if (this._saltoDia !== dia) { this._saltoDia = dia; _pide('presto', { id: from }); } }
 };
