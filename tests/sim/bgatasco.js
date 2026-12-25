@@ -7,7 +7,8 @@
 //  V: lo que entró en vivo del intento nuevo no se pierde porque el nativo vuelva a dar la mitad del intento viejo.
 //  E: y lo que entró en vivo antes de que el nativo diera nada, tampoco.
 //  L: el nativo da los primeros trozos y el resto llega en vivo mientras se recoge la tanda: se juntan.
-// Uso: node bgatasco.js <dir_build> [I|P|R|D|V|E|L]  (sin caso: todos a la vez, un proceso cada uno)
+//  G: medio intento viejo no tira un archivo a medias guardado en el disco.
+// Uso: node bgatasco.js <dir_build> [I|P|R|D|V|E|L|G]  (sin caso: todos a la vez, un proceso cada uno)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -145,10 +146,10 @@ function caso() {
   if (trozos.length !== total || total < 4 || sueltos.length < 2) throw new Error('trozos ' + trozos.length + '/' + total + ', sueltos ' + sueltos.length);
   // un sobre de A con otro contenido: su cifrado de pareja y una firma válida
   const cA = A.win.vaultLoadContacts().find((x) => String(x.nexoId).toLowerCase() === idB), par = await A.win.bleInterface.net._pair(idB, cA.publicKey);
-  const sobre = async (t, cambia) => {
+  const sobre = async (t, cambia, dt = 60) => {
     const c = Object.assign({}, t.c, cambia); delete c.k; delete c.kc; // (sin sumas: valen como las de quien no las manda)
     const iv = A.win.crypto.getRandomValues(new Uint8Array(12)), ct = Buffer.from(await A.win.crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: u8('NEXO-NET|' + idA + '|' + idB) }, par.aes, u8(JSON.stringify({ t: Date.now(), w: 1, p: JSON.stringify(c) }))));
-    const sk = schnorr.utils.randomSecretKey(), e = { pubkey: hex(schnorr.getPublicKey(sk)), created_at: t.e.created_at - 60, kind: t.e.kind, tags: t.e.tags, content: Buffer.concat([Buffer.from(iv), ct]).toString('base64') };
+    const sk = schnorr.utils.randomSecretKey(), e = { pubkey: hex(schnorr.getPublicKey(sk)), created_at: t.e.created_at - dt, kind: t.e.kind, tags: t.e.tags, content: Buffer.concat([Buffer.from(iv), ct]).toString('base64') };
     const id = sha256(u8(JSON.stringify([0, e.pubkey, e.created_at, e.kind, e.tags, e.content])));
     return JSON.stringify(Object.assign({ id: hex(id), sig: hex(schnorr.sign(id, sk)) }, e));
   };
@@ -199,6 +200,24 @@ function caso() {
     r.L_vacio_s = await waitFor(mismos([]), 15000);
     r.L_en_medio = !!enMedio;
   }
+  if (CASO === 'G') { // un archivo a medias en el disco (los de Fénix van por bloques de 4 trozos)
+    const id = 'fxs_prueba168', arch = (a, dt) => Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => sobre(trozos[0], { t: 'f', m: id, i, n: 12, a, d: String(i % 10).repeat(400), fn: 'x.bin', tp: 'fenix' }, dt)));
+    const nueva = await arch('nueva', 0), vieja = await arch('vieja', 600), disco = () => { try { return (JSON.parse(nB.files.get('nexo_bigx_in.json')) || {}); } catch (e) { return {}; } };
+    const guardada = () => JSON.stringify(disco()).includes('"a":"nueva"'), buf = () => B.win.bleInterface.ackSystem.incomingBuffers.get(id);
+    nB.netBgInbox = [];
+    await reabre();
+    r.G_escucha_s = await waitFor(() => B.win.bleInterface.net._openCount() > 0, 20000);
+    for (const e of nueva.slice(0, 8)) await publica(r1.url, e);
+    r.G_guardada_s = await waitFor(guardada, 10000); await sleep(1000);
+    r1.events = []; await mata(); nB._netBase = 0; nB.netBgInbox = vieja.slice(0, 4);
+    await reabre(); await sleep(3000);
+    r.G_sigue_en_disco = guardada();
+    r.G_escucha2_s = await waitFor(() => B.win.bleInterface.net._openCount() > 0, 20000);
+    await publica(r1.url, nueva[8]);
+    r.G_sigue_s = await waitFor(() => buf() && buf().a === 'nueva' && buf().received === 9, 10000);
+    await sleep(4500); await vuelve(); await sleep(3000);
+    r.G_no_la_tira = guardada() && !!buf() && buf().a === 'nueva' && buf().received === 9;
+  }
   if (CASO === 'E') {
     nB.netBgInbox = [];
     await reabre();
@@ -228,7 +247,7 @@ function caso() {
   r.en_nativo = enNativo().length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket|disco lleno/.test(l)).slice(0, 5);
   const ok = Object.keys(r).filter((k) => /_s$/.test(k)).every((k) => r[k] !== null) && !r.errores.length && ({
-    I: () => r.veces === '1,1,1', P: () => r.veces === '1,1,1', L: () => r.L_en_medio && r.veces === '1,1,1', E: () => r.E_sigue_la_mitad && r.veces === '0,0,1', R: () => r.R_siguen && r.veces === '1,1,0', D: () => r.D_dos_veces && r.veces === '1,1,0', V: () => r.V_sigue_la_mitad && r.veces === '0,0,1',
+    I: () => r.veces === '1,1,1', P: () => r.veces === '1,1,1', G: () => r.G_sigue_en_disco && r.G_no_la_tira, L: () => r.L_en_medio && r.veces === '1,1,1', E: () => r.E_sigue_la_mitad && r.veces === '0,0,1', R: () => r.R_siguen && r.veces === '1,1,0', D: () => r.D_dos_veces && r.veces === '1,1,0', V: () => r.V_sigue_la_mitad && r.veces === '0,0,1',
   })[CASO]();
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BGATASCO ' + JSON.stringify(r));
@@ -238,7 +257,7 @@ function caso() {
 }
 function todos() {
   const { spawn } = require('child_process');
-  Promise.all(['I', 'P', 'R', 'D', 'V', 'E', 'L'].map((c) => new Promise((res) => {
+  Promise.all(['I', 'P', 'R', 'D', 'V', 'E', 'L', 'G'].map((c) => new Promise((res) => {
     let sal = ''; const p = spawn(process.execPath, [__filename, buildDir, c], { stdio: ['ignore', 'pipe', 'inherit'] });
     p.stdout.on('data', (d) => { sal += d; });
     p.on('close', (code) => { const l = sal.split('\n').find((x) => x.startsWith('BGATASCO ')); let o = null; try { o = JSON.parse(l.slice(9)); } catch (e) {} res(Object.assign({ caso: c, error: o ? undefined : 'sin resultado' }, o, { ok: code === 0 })); });
