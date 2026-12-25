@@ -387,7 +387,7 @@ export class NetLink {
     return this.online() && this._netContacts(true).some(function(c) { return _nid(c.nexoId || c.deviceUUID) === nx; });
   }
 
-  async _onEvent(ev, src) { // src (F-25): el relé que lo entregó, si vino de uno
+  async _onEvent(ev, src, tn) { // src (F-25): el relé que lo entregó, si vino de uno; tn (F-168): de qué tanda del nativo sale
     if (!ev || typeof ev.id !== 'string' || this.seen.has(ev.id)) return;
     if (!netEventValid(ev)) { this._badSig = (this._badSig || 0) + 1; if (this._badSig <= 3 || this._badSig % 50 === 0) console.warn('[NET] Evento con id o firma inválidos: descartado (' + this._badSig + ')'); return; }
     this.seen.set(ev.id, Date.now());
@@ -410,7 +410,7 @@ export class NetLink {
     // al futuro y el teléfono dejaba de recibir CUALQUIER mensaje por internet, para siempre. Se acota a «ahora» (igual
     // que el Estado con fecha futura, EST1).
     this._seenEv(src, ev); // F-25: sube la marca común y la del relé que lo entregó (net_relays.js), siempre acotada a «ahora»
-    this._deliver(nx, o);
+    this._deliver(nx, o, tn);
   }
 
   // 3033 (dueño 12-11: «si me llega un mensaje ya debe de quedarse en el chat y no cargarse cuando yo abro el chat»): con la
@@ -466,7 +466,7 @@ export class NetLink {
       try { ev = typeof evs[i] === 'string' ? JSON.parse(evs[i]) : evs[i]; } catch (e) { ev = null; }
       if (!ev || typeof ev !== 'object') continue;
       if (tandaVa(this, tanda, ev.id)) { dup++; continue; }
-      try { await this._onEvent(ev); n++; } catch (e) {}
+      try { await this._onEvent(ev, undefined, { t: tanda.rx, ev: ev.id, at: Number(ev.created_at) * 1000 || 0 }); n++; } catch (e) {}
     }
     tandaFin(this, tanda, pl, res); // F-73: el nativo lo borra cuando está guardado
     if (n) console.log('[NET] ' + n + ' sobre(s) que el teléfono recibió en segundo plano: entran ya (sin esperar a los relés)' + (dup ? '; ' + dup + ' repetido(s) ya vistos' : ''));
@@ -503,7 +503,7 @@ export class NetLink {
 
   // 3190 (dueño 17-11): ¿etiqueta de MI buzón de solicitudes (hoy o ayer)? También con la app oculta (reqTags vacío): lo que la parte
   // nativa recibió en segundo plano entra por _drainBg y, si no se reconociera aquí, quedaría «visto» sin pasar a la bandeja.
-  _deliver(nx, o) {
+  _deliver(nx, o, tn) {
     var peer = this._peer(nx);
     // Concierto: la ubicación que manda el NATIVO del buscado (app dormida): solo la abre la app del que busca (concierto.ccNativeLoc)
     if (typeof o.ccl === 'string' && o.ccl.length < 400 && typeof window !== 'undefined' && typeof window.__nexoCCLoc === 'function') { try { window.__nexoCCLoc(nx, o.ccl); } catch (e) {} }
@@ -560,10 +560,10 @@ export class NetLink {
       return;
     }
     if (!peer.up && now - t < UP_MS) this.tick();
-    if (typeof o.p === 'string' && this.ble && typeof this.ble._onNetPayload === 'function') this.ble._onNetPayload(nx, o.p);
+    if (typeof o.p === 'string' && this.ble && typeof this.ble._onNetPayload === 'function') this.ble._onNetPayload(nx, o.p, false, tn);
     // Fase 1b (29-11, contrato B.4.3): un sobre con VARIOS paquetes juntos (pp): cada uno entra como si hubiera llegado solo, en su orden
     else if (Array.isArray(o.pp) && this.ble && typeof this.ble._onNetPayload === 'function') {
-      for (var ji = 0; ji < o.pp.length && ji < JOIN_RX_MAX; ji++) { var jp = o.pp[ji]; if (jp && typeof jp.p === 'string' && jp.p) { try { this.ble._onNetPayload(nx, jp.p); } catch (e) { console.warn('[NET] paquete ' + (ji + 1) + ' de un sobre juntado de ' + nx + ' no se pudo procesar (' + ((e && e.message) || e) + ')'); } } } // i18n-ok: registro
+      for (var ji = 0; ji < o.pp.length && ji < JOIN_RX_MAX; ji++) { var jp = o.pp[ji]; if (jp && typeof jp.p === 'string' && jp.p) { try { this.ble._onNetPayload(nx, jp.p, false, tn); } catch (e) { console.warn('[NET] paquete ' + (ji + 1) + ' de un sobre juntado de ' + nx + ' no se pudo procesar (' + ((e && e.message) || e) + ')'); } } } // i18n-ok: registro
     }
   }
 
