@@ -2,7 +2,7 @@ package com.nexo.ble
 
 // 3321: el puente a internet sin la app (GwServe) con lo del teléfono: los relés de la escucha nativa (NetBgHome) y conexiones propias
 // a ese relé (WsClient; con «Usar Tor siempre», por Tor, y si Tor aún no está, «no conecta»: nunca directo).
-internal fun gwServeFor(me: () -> String, link: OutboxBle.Link, relayOk: () -> Boolean): GwServe = GwServe(
+internal fun gwServeFor(ctx: android.content.Context, me: () -> String, link: OutboxBle.Link, relayOk: () -> Boolean): GwServe = GwServe(
     me = me,
     urls = { NetBgHome.peek()?.openUrls() ?: emptyList() },
     wifi = { NetBgHome.peek()?.onWifi() == true },
@@ -22,6 +22,13 @@ internal fun gwServeFor(me: () -> String, link: OutboxBle.Link, relayOk: () -> B
         }
     },
     known = { NetBgHome.peek()?.allRelays() ?: emptyList() }, // 29-11 (contrato G.3): mi lista de relés (abiertos o no)
+    cuenta = object : GwServe.Cuenta { // F-150
+        private fun <T> con(si: T, f: (GwRecipCaja) -> T): T = try { f(GwRecipHome.caja(ctx)) } catch (e: Throwable) { android.util.Log.w("NEXO_NET", "cuenta de lo que presto: ${e.javaClass.simpleName}"); si }
+        override fun falla() { con(Unit) { if (GwRecipHome.podia(ctx)) it.falla() } }
+        override fun presto(de: String) = con(Unit) { it.presto() }
+        override fun sube(de: String, bytes: Int) = con(0) { it.sube(de, bytes) }
+    },
+    escucha = { NetBgHome.peek()?.desde ?: 0L },
 ).also { NetBgHome.gwListen(it) } // 06-12 (hallazgo 3): al volver internet, lo que esperaba sale ya
 
 // F-124: el Bluetooth de ese enlace cayó (por los dos papeles): sus sesiones, lo que esperaba y su nombre de paso se olvidan. En el hilo principal:

@@ -31,7 +31,12 @@ class GwServe(
     private val known: () -> List<String> = { emptyList() },
     /** 06-12: esperar (hilo aparte). Inyectado para la prueba en JVM (reloj falso). */
     private val sleep: (Long) -> Unit = { Thread.sleep(it) },
+    /** F-150: la cuenta de lo que presto y de lo que no (GwRecipCaja). */
+    private val cuenta: Cuenta? = null,
+    /** F-150: desde cuándo está en marcha la escucha (0 = parada): sin relés porque acaba de arrancar no es «sin internet». */
+    private val escucha: () -> Long = { 0L },
 ) {
+    interface Cuenta { fun falla(); fun presto(de: String); /** suma y devuelve lo que subió hoy esa persona */ fun sube(de: String, bytes: Int): Int }
     interface Sock { fun send(text: String): Boolean; fun close() }
 
     companion object {
@@ -54,6 +59,7 @@ class GwServe(
         const val SRV_WAKE_MIN_MS = 8000L
         const val SRV_WAKE_PER_HOUR = 60
         const val IDS_MAX = 48
+        const val ESCUCHA_MS = 60_000L // F-150: lo que se le da a la escucha recién arrancada para abrir algún relé
         const val TEXT_MAX = 16384 // 3323: lo que pasa para quien no me ha ayudado (un evento de texto, no un trozo de archivo)
         // 06-12 (auditoría, hallazgo 3): los MISMOS tiempos que el puente de la app (gw_link.js GW_SRV_CONF; vector tests/vectores/gw_puente.json).
         // Antes el nativo cerraba las sesiones al primer «sin internet» (un cambio de Wi-Fi a datos: sus relés vuelven en < 1 s) y su cola
@@ -115,6 +121,7 @@ class GwServe(
         @Volatile var closed = false
         var rxAt = 0L
         val evMin = ArrayList<Long>()
+        val subidos = LinkedHashSet<String>(); var prestoDia = -1L // F-150
     }
     private class Budget(var h0: Long, var h: Long, var day: Long, var d: Long)
 
@@ -230,7 +237,7 @@ class GwServe(
         if (o.optString("op") == "c") porSaber[mac]?.removeAll { (j, _) -> JSONObject(j).let { it.optString("op") == "o" && it.optString("s") == o.optString("s") } } // la cerró antes de abrirse
         if (o.optString("op") in setOf("q", "o")) dePaso(mac, from, o.optInt("pa", 0) == 1) // F-124
         when (o.optString("op")) {
-            "q" -> { ask(mac, from); return true }
+            "q" -> { ask(mac, from, o.optInt("n", 0) == 1); return true }
             "o" -> { open(mac, from, o); return true }
             "f" -> { val s = sess[clave(mac, from, o.optString("s"))] ?: return false; up(s, mac, o.optString("d"), t); return true }
             "c" -> { val k = clave(mac, from, o.optString("s")); val s = sess[k] ?: return false; if (s.mac == mac) close(k, "el otro la cerró", true); return true }
@@ -249,8 +256,10 @@ class GwServe(
         return try { url in known() } catch (e: Throwable) { false }
     }
 
-    private fun ask(mac: String, from: String) {
-        val ok = canShare() == "ok"
+    private fun ask(mac: String, from: String, conAlgo: Boolean) {
+        val share = canShare(); val ok = share == "ok"; val t = now(); val corte = blip(share, t)
+        // F-150: me pide con algo que mandar y no tengo internet (pasado el margen de un cambio de red y con la escucha ya asentada)
+        if (conAlgo && share == "sin internet" && !corte) { val d = escucha(); if (d > 0 && t - d >= ESCUCHA_MS) cuenta?.falla() }
         val mine = if (ok) urls() else emptyList<String>()
         if (ok) synchronized(offered) { if (offered.size > 50) offered.clear(); offered[mac] = Pair(ArrayList(mine), now()) }
         val o = JSONObject().put("op", "a").put("u", JSONArray(mine)).put("wd", 0).put("w", if (ok && wifi()) 1 else 0)
@@ -297,6 +306,7 @@ class GwServe(
     private fun down(key: String, s: Sess, d: String) {
         synchronized(this) {
             if (sess[key] !== s || d.length > SRV_DOWN_MAX) return
+            baja(s, d)
             if (d.length > TEXT_MAX && !helped(s.from)) return // 3323: lo grande que baja, solo a quien me ayudó
             if (d.length > SRV_BYTES_MIN && !spend(s.from, s.mac, d.length.toLong())) return
             s.rxAt = now()
@@ -321,11 +331,34 @@ class GwServe(
             val a = daily[s.from]?.takeIf { it.first == dk }?.second ?: 0
             val b = daily["l|$mac"]?.takeIf { it.first == dk }?.second ?: 0
             if (s.evMin.size >= SRV_EV_PER_MIN || a >= SRV_EV_PER_DAY || b >= SRV_EV_PER_DAY || !totalLeft("ev", 1, 4L * SRV_EV_PER_DAY)) return refuse("rate-limited: tope del puente")
+            if (!cabe(s, mac, d.length, dk)) return refuse("rate-limited: tope de textos del puente")
+            id().let { if (it.isNotEmpty()) { s.subidos.add(it); if (s.subidos.size > 60) s.subidos.remove(s.subidos.first()) } }
             s.evMin.add(t); daily[s.from] = dk to a + 1; daily["l|$mac"] = dk to b + 1
             if (daily.size > 400) daily.remove(daily.keys.first())
         }
         val sock = s.sock ?: return
         if (try { sock.send(d) } catch (e: Throwable) { false }) served++
+    }
+
+    // F-150: a quien no me ha ayudado, 50 KB de textos al día, por persona (guardado) y por enlace (decir otro nombre no da otros 50). El que
+    // cruza el tope sale. Gemelo en la app: gw_presta.js
+    private val subeEnlace = HashMap<String, Pair<Long, Int>>()
+    private fun cabe(s: Sess, mac: String, n: Int, dk: Long): Boolean {
+        val c = cuenta ?: return true
+        if (helped(s.from)) return true
+        val e = subeEnlace[mac]?.takeIf { it.first == dk }?.second ?: 0
+        if (e >= GwRecip.BYTES_DIA || c.sube(s.from, 0) >= GwRecip.BYTES_DIA) return false
+        c.sube(s.from, n)
+        subeEnlace[mac] = dk to e + n; if (subeEnlace.size > 300) subeEnlace.remove(subeEnlace.keys.first())
+        return true
+    }
+    // El préstamo cuenta cuando el relé ACEPTA lo que subí por él, no por abrir la sesión
+    private fun baja(s: Sess, d: String) {
+        if (s.subidos.isEmpty() || !d.startsWith("[\"OK\"")) return
+        val a = try { JSONArray(d) } catch (e: Exception) { return }
+        if (!s.subidos.remove(a.optString(1)) || !a.optBoolean(2, false)) return
+        val dk = day(now())
+        if (s.prestoDia != dk) { s.prestoDia = dk; cuenta?.presto(s.from) }
     }
 
     private fun spend(from: String, mac: String, n: Long): Boolean {

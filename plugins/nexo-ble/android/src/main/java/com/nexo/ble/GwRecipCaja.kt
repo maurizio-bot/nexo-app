@@ -7,7 +7,8 @@ import org.json.JSONObject
  * y la app cuenta lo suyo aparte; cada una con su memoria contaría una parte. Aquí nada se queda en memoria: cada operación lee, aplica la
  * regla (GwRecip) y guarda solo si cambió, bajo un candado de todo el proceso. Así, además, borrar la cuenta lo borra de verdad.
  */
-class GwRecipCaja(private val lee: () -> String, private val guarda: (String) -> Unit, private val dia: () -> Int) {
+class GwRecipCaja(private val lee: () -> String, private val guarda: (String) -> Unit, private val dia: () -> Int,
+    private val leeGente: () -> String = { "" }, private val guardaGente: (String) -> Unit = { }) {
     private fun <T> con(f: (GwRecip, Int) -> T): T = synchronized(CANDADO) {
         val antes = lee(); val r = GwRecip(antes); val nuevo = r.texto(); val out = f(r, dia())
         val t = r.texto()
@@ -24,10 +25,23 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     fun gasta(id: String, bytes: Int): Int = con { r, hoy -> r.gasta(hoy, id, bytes) }
     fun visto() = con { r, _ -> r.visto() }
 
+    /** Lo que esa persona ha subido HOY por mi internet, sumando estos bytes (0 = solo leer). De cada día no queda nada al siguiente. */
+    fun sube(de: String, bytes: Int): Int = synchronized(CANDADO) {
+        val hoy = dia(); val j = try { JSONObject(leeGente()) } catch (_: Exception) { JSONObject() }
+        val m = if (j.optInt("d") == hoy) j.optJSONObject("m") ?: JSONObject() else JSONObject()
+        val n = m.optInt(de, 0).coerceAtLeast(0) + bytes.coerceIn(0, 1_000_000)
+        if (bytes > 0) {
+            m.put(de, n)
+            if (m.length() > GENTE_MAX) m.keys().asSequence().filter { it != de }.minByOrNull { m.optInt(it) }?.let { m.remove(it) }
+            guardaGente(JSONObject().put("d", hoy).put("m", m).toString())
+        }
+        n
+    }
+
     /** Lo que la app necesita saber: queda = bytes de textos suyos por internet prestado hoy (-1 = sin tope). */
     fun foto(): JSONObject = con { r, hoy ->
         JSONObject().put("recortado", r.recortado(hoy)).put("queda", r.queda(hoy)).put("semanas", r.semanas()).put("aviso", r.aviso(hoy))
     }
 
-    private companion object { val CANDADO = Any() }
+    private companion object { val CANDADO = Any(); const val GENTE_MAX = 300 }
 }

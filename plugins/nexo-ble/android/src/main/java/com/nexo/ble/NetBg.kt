@@ -259,6 +259,7 @@ class NetBg(
     private var tagSkByPub: Map<String, ByteArray> = emptyMap() // SEG-3 (07-12): la clave de cada etiqueta (AUTH solo con las de ese relé)
     private var tagDay = ""; private var tagsAyer: Set<String> = emptySet() // F-152
     @Volatile var running = false; private set
+    @Volatile var desde = 0L; private set // F-150: desde cuándo escucha (0 = parada)
     private var thread: Thread? = null
     // 3204: vuelta del bucle en marcha (un bucle viejo, aún atascado conectando tras stop/start, se retira solo: nunca dos decidiendo)
     @Volatile private var gen = 0
@@ -547,14 +548,14 @@ class NetBg(
     // el servicio y la app; así nunca quedan dos hilos escuchando
     @Synchronized fun start() {
         if (running || !configured()) return
-        running = true; MedidaRed.inicio()
+        running = true; desde = System.currentTimeMillis(); MedidaRed.inicio()
         val g = ++gen
         thread = Thread({ loop(g) }, "nexo-netbg").apply { isDaemon = true; start() }
         log("Internet en segundo plano: escuchando ${contacts.size} contacto(s) y el buzón de solicitudes en ${relays.size} relé(s)")
     }
     @Synchronized fun stop() {
         if (!running) return
-        running = false
+        running = false; desde = 0L
         // 3204: la conexión se suelta ANTES de cerrarla: su aviso de cierre ya no es de este relé (no cuenta como caída; ver connect). Y
         // lo pendiente de los relés soltados se olvida: escucha la app (con su propio orden de datos móviles) y, al volver a segundo plano,
         // se empieza desde lo último que ella vio (si no, se volverían a bajar y confirmar horas de mensajes que ella ya recibió)

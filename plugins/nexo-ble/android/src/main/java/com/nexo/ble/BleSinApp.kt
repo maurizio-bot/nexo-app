@@ -205,7 +205,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
         override fun log(msg: String) = nlog(ctx, "INFO", msg)
         override fun porEscritura(mac: String) = (if (SinAppLinks.isClient(mac)) links.mtuDe(mac) else mtu[mac] ?: 23) - 3
     }, relayOk = { relayPowerOk(ctx) }).also { ob -> // 3315: el puente nativo, con la misma regla de batería que la app
-        ob.gw = gwServeFor({ me }, object : OutboxBle.Link { // 3321: el puente a internet sin la app
+        ob.gw = gwServeFor(ctx, { me }, object : OutboxBle.Link { // 3321: el puente a internet sin la app
             override fun ready(mac: String) = listo(mac)
             override fun send(mac: String, json: String) = enqueue(mac, json)
             override fun log(msg: String) = nlog(ctx, "INFO", msg)

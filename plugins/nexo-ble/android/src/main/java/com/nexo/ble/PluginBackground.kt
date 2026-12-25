@@ -521,7 +521,7 @@ internal fun NexoBlePlugin.outBle(): OutboxBle = outBleRef ?: synchronized(this)
         }
         val rok = { appCtx?.let { relayPowerOk(it) } ?: true }
         OutboxBle({ nexoAdvertisingId ?: "" }, { netBgShared }, { NexoBlePlugin.ackKeys[it] }, lk, relayOk = rok)
-            .also { it.gw = gwServeFor({ nexoAdvertisingId ?: "" }, lk, rok) } // 3321: el puente a internet sin la app
+            .also { it.gw = gwServeFor(appCtx ?: context, { nexoAdvertisingId ?: "" }, lk, rok) } // 3321: el puente a internet sin la app
             .also { outBleRef = it }
     }
 }

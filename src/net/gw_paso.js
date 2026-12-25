@@ -59,7 +59,7 @@ export var GW_PASO = {
     this._pasoRoto(dev);
     if (!q || !rel) return;
     this._porSaber.delete(m);
-    if (Date.now() - q.at < GW_REPITE_MS && !this._paso(dev) && rel._duenoReal(dev) === q.from) this._srvAsk(q.from, dev);
+    if (Date.now() - q.at < GW_REPITE_MS && !this._paso(dev) && rel._duenoReal(dev) === q.from) this._srvAsk(q.from, dev, q.n);
   },
   // Con qué nombre se recuerda a quién ya se preguntó: el suyo si se sabe (el de paso cambia con cada enlace)
   _quien(nx, dev) { var rel = this.ble() && this.ble().relay, o = this._paso(dev) && typeof rel._duenoReal === 'function' ? rel._duenoReal(dev) : ''; return _isNx(o) ? o : nx; },

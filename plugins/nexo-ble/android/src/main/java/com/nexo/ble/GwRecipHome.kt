@@ -8,11 +8,13 @@ import com.getcapacitor.PluginCall
 internal object GwRecipHome {
     private const val PREFS = "nexo_gw_recip" // se borra con la cuenta (AccountMove.WIPE_PREFS)
     private const val KEY = "r"
+    private const val GENTE = "g" // lo que subió hoy cada persona por mi internet
 
     fun caja(ctx: Context): GwRecipCaja {
         val p = (ctx.applicationContext ?: ctx).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return GwRecipCaja({ p.getString(KEY, "") ?: "" }, { p.edit().putString(KEY, it).apply() },
-            { GwRecip.dia(System.currentTimeMillis(), java.util.TimeZone.getDefault()) })
+            { GwRecip.dia(System.currentTimeMillis(), java.util.TimeZone.getDefault()) },
+            { p.getString(GENTE, "") ?: "" }, { p.edit().putString(GENTE, it).apply() })
     }
 
     /** ¿Podía prestar internet ahora? (señal o Wi-Fi, sin modo avión y con batería). Si algo no se puede leer, a favor de la persona. */
@@ -35,7 +37,9 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
     try {
         val ctx = appCtx ?: context
         val c = GwRecipHome.caja(ctx)
+        var sube = -1
         when (call.getString("op") ?: "") {
+            "sube" -> sube = c.sube((call.getString("id") ?: "").take(12), call.getInt("bytes") ?: 0)
             "falla" -> if (GwRecipHome.podia(ctx)) c.falla()
             "presto" -> c.presto()
             "pidio" -> c.pidio()
@@ -45,6 +49,6 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
             "" -> { }
             else -> { call.reject("operación desconocida"); return }
         }
-        call.resolve(JSObject(c.foto().toString()))
+        call.resolve(JSObject(c.foto().also { if (sube >= 0) it.put("sube", sube) }.toString()))
     } catch (e: Throwable) { call.reject("gwRecip: ${e.message}") }
 }
