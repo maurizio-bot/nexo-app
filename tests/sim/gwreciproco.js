@@ -1,13 +1,13 @@
 // F-178 (dueño 25-12, sustituye a la reciprocidad por persona del 24-11): el que presta su internet da textos y también archivos a CUALQUIERA. A
-// quien probó que lleva la app oficial, con los topes de siempre (ya se limita él); a los demás, de una bolsa común de 10 MB al día, 2 por enlace; y
+// quien probó que lleva la app oficial, con los topes de siempre (ya se limita él); a los demás, de una bolsa común de 10 MB al día (entera para uno si nadie más la usa); y
 // con sus datos móviles, 100 MB al mes. Prueba del lado que presta (GwLink), sin red:
 //  oferta_f1      a quien nunca me ayudó le ofrezco con f:1, también a un desconocido
 //  pasa           su trozo del buzón (1064) sube, y lo grande que pide baja
 //  presta         cuento como prestado lo que el relé aceptó, una vez; lo que rechazó, no
-//  bolsa_enlace   gastados sus 2 MB: «no» como un relé, f:0, y otro enlace sigue pudiendo
+//  bolsa_entera   un solo enlace puede gastar los 10 MB; gastados, «no» como un relé y f:0
 //  textos_siguen  y sus textos siguen subiendo
 //  repetido_no_suma, bolsa_otro_dia
-//  bolsa_todos    gastados los 10 MB entre todos: f:0 para uno nuevo
+//  bolsa_todos    es una para todos: gastada por uno, f:0 también para otro
 //  oficial        quien probó ser la app oficial no gasta de la bolsa; quien dice su nombre por otro enlace, sí
 //  datos_mes      gastados mis 100 MB de datos móviles: nadie, tampoco el oficial; en Wi-Fi, sí
 //  cliente        el que pide: con un puente f:0 los archivos no salen por él (quedan ⏳); con f:1 o sin f (versión anterior), sí; por un desconocido,
@@ -60,12 +60,10 @@ const { importSrc } = require('./srcmod');
   chk('presta', cta.prestado() === t1.n);
   gw.handle({ v: 1, type: 'ig', op: 'f', from: A, s: S, d: t1.d }, 'devA'); await sleep(5); ws.onmessage({ data: JSON.stringify(['OK', t1.id, true, '']) }); await sleep(5);
   chk('repetido_no_suma', cta.prestado() === t1.n && ws.up.length === 3);
-  let subio = 0; for (let i = 0; i < 45; i++) { const antes = ws.up.length; await sube(A, 'devA', S, 1064, 60000); if (ws.up.length === antes) break; subio++; }
+  let subio = 0; for (let i = 0; i < 250; i++) { const antes = ws.up.length; await sube(A, 'devA', S, 1064, 60000); if (ws.up.length === antes) break; subio++; }
   const no = dice(), gastado = cta.bolsaHoy(DIA);
-  chk('bolsa_enlace', subio > 30 && gastado <= 2 * 1048576 && gastado > 1.9 * 1048576 && no[0] === 'OK' && no[2] === false && /^rate-limited/.test(no[3]) && (await q(A, 'devA')) === 0 && (await q(B, 'devB')) === 1);
+  chk('bolsa_entera', gastado <= 10 * 1048576 && gastado > 9.9 * 1048576 && subio > 150 && no[0] === 'OK' && no[2] === false && /^rate-limited/.test(no[3]) && (await q(A, 'devA')) === 0);
   const antesT = ws.up.length; await sube(A, 'devA', S, 1059, 400); chk('textos_siguen', ws.up.length === antesT + 1);
-  // otros se llevan el resto de la bolsa
-  cta.bolsa(DIA, 10 * 1048576 - cta.bolsaHoy(DIA) - 100); gw.pre.gasta(gw, 'nxdddddddd', 'devD', 10); await sleep(5);
   chk('bolsa_todos', (await q(B, 'devB')) === 0);
   DIA++; await q(B, 'devB'); chk('bolsa_otro_dia', (await q(B, 'devB')) === 1); DIA--; cta.bn = 10 * 1048576 - 50; cta.b = DIA; await q(B, 'devB'); // el día siguiente vuelve a haber, sin reabrir la app
   // B prueba que lleva la app oficial

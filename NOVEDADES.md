@@ -50,7 +50,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - S’il ne prête pas alors qu’il peut, tes textes ont une limite par jour.
 - En itinérance, tes données ne sont pas prêtées.
 - Voir Paramètres → Sécurité et confidentialité → « Comment fonctionne l'internet prêté ».
-- « A accepté ta demande » et « t’a écrit » partent après 3 jours.
+- « A accepté ta demande » et « t’a écrit » partent en 3 jours.
 - Le résumé d’un appel dit combien de voix a manqué.
 </fr-FR>
 <!-- /APK -->
