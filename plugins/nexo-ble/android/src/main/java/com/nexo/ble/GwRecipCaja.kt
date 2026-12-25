@@ -8,7 +8,8 @@ import org.json.JSONObject
  * regla (GwRecip) y guarda solo si cambió, bajo un candado de todo el proceso. Así, además, borrar la cuenta lo borra de verdad.
  */
 class GwRecipCaja(private val lee: () -> String, private val guarda: (String) -> Unit, private val dia: () -> Int,
-    private val leeGente: () -> String = { "" }, private val guardaGente: (String) -> Unit = { }) {
+    private val leeGente: () -> String = { "" }, private val guardaGente: (String) -> Unit = { },
+    private val leeDatos: () -> Int = { 0 }, private val guardaDatos: (Int) -> Unit = { }) {
     private fun <T> con(f: (GwRecip, Int) -> T): T = synchronized(CANDADO) {
         val antes = lee(); val r = GwRecip(antes); val nuevo = r.texto(); val out = f(r, dia())
         val t = r.texto()
@@ -16,7 +17,7 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
         out
     }
 
-    /** Me pidieron y no presté pudiendo (GwRecip.podia). true = empieza un recorte. */
+    /** Me pidieron y no presté pudiendo (GwCulpa). true = empieza un recorte. */
     fun falla(): Boolean = con { r, hoy -> r.falla(hoy, hoy) }
     fun presto() = con { r, hoy -> r.presto(hoy) }
     fun pidio(): Boolean = con { r, hoy -> r.pidio(hoy) }
@@ -24,6 +25,16 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     fun bt(encendido: Boolean, baja: Boolean, aLaVista: Boolean) = con { r, _ -> r.bt(encendido, baja, aLaVista) }
     fun gasta(id: String, bytes: Int): Int = con { r, hoy -> r.gasta(hoy, id, bytes) }
     fun visto() = con { r, _ -> r.visto() }
+
+    fun usoHoy(): Boolean = con { r, hoy -> r.usoHoy(hoy) }
+
+    /** Los datos móviles funcionan hoy. Se guarda el día, una vez por día. */
+    fun datosVan() { synchronized(CANDADO) { val hoy = dia(); if (leeDatos() != hoy) guardaDatos(hoy) } }
+    /** Días desde entonces; si nunca se vio, se empieza a contar hoy. */
+    fun diasSinDatos(): Int = synchronized(CANDADO) {
+        val v = leeDatos(); val hoy = dia()
+        if (v in 1..hoy) hoy - v else { guardaDatos(hoy); 0 }
+    }
 
     /** Lo que esa persona ha subido HOY por mi internet, sumando estos bytes (0 = solo leer). De cada día no queda nada al siguiente. */
     fun sube(de: String, bytes: Int): Int = synchronized(CANDADO) {

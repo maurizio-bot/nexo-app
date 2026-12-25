@@ -55,6 +55,8 @@ class GwRecip(texto: String?) {
     }
 
     fun presto(dia: Int) { f.clear(); u = dia; h = 0; s = 0; gd = 0; gb = 0; gi.clear(); p = 0; q = 0; a = 0 }
+    /** ¿Usó hoy internet de otros? (GwCulpa: hoy no le valen las excusas) */
+    fun usoHoy(hoy: Int): Boolean = p == hoy
     fun aviso(hoy: Int): Boolean = a == 1 && recortado(hoy)
     fun visto() { a = 0 }
 
@@ -87,10 +89,6 @@ class GwRecip(texto: String?) {
         const val SEMANAS_MAX = 8
         const val BYTES_DIA = 50 * 1024
         private const val ID_MAX = 16
-
-        /** ¿Podía prestar? Solo entonces no haber prestado es una falla. El modo avión, primero: Android puede seguir dando las barras de
-         *  antes. barras = null (no se sabe) va a favor de la persona. */
-        fun podia(avion: Boolean, barras: Int?, wifi: Boolean, bateria: Boolean): Boolean = !avion && bateria && (wifi || (barras ?: 0) >= 1)
 
         /** El día del calendario del teléfono, como número. */
         fun dia(ms: Long, tz: java.util.TimeZone): Int = Math.floorDiv(ms + tz.getOffset(ms), 86_400_000L).toInt()

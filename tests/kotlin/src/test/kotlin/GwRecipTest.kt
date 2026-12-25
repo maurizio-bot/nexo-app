@@ -94,16 +94,6 @@ class GwRecipTest {
         assertEquals(GwRecip.BYTES_DIA - 1000, a.foto().getInt("queda"))
     }
 
-    // ---- lo que dice el teléfono: solo es falla si podía prestar ----
-    @Test fun soloEsFallaPudiendo() {
-        assertTrue(GwRecip.podia(avion = false, barras = 1, wifi = false, bateria = true))
-        assertTrue(GwRecip.podia(avion = false, barras = 0, wifi = true, bateria = true))
-        assertFalse(GwRecip.podia(avion = true, barras = 4, wifi = true, bateria = true), "modo avión: Android puede seguir dando las barras de antes")
-        assertFalse(GwRecip.podia(avion = false, barras = 0, wifi = false, bateria = true), "sin señal")
-        assertFalse(GwRecip.podia(avion = false, barras = null, wifi = false, bateria = true), "señal desconocida: a favor de la persona")
-        assertFalse(GwRecip.podia(avion = false, barras = 4, wifi = true, bateria = false), "batería baja")
-    }
-
     @Test fun elDiaEsElDelCalendarioLocal() {
         val mx = java.util.TimeZone.getTimeZone("America/Mexico_City")
         val t = java.time.ZonedDateTime.of(2026, 12, 25, 23, 59, 0, 0, mx.toZoneId()).toInstant().toEpochMilli()

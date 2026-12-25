@@ -5,7 +5,7 @@ package com.nexo.ble
  * Se mira en este orden:
  *  1. Excusas (modo avión, sin señal, poca batería): protegen solo a quien HOY no usó internet de otros. Dos vecinos de mi compañía pesan
  *     más: si a ellos les va, mi falta de señal cuenta; si a ellos tampoco, es una caída y no cuenta.
- *  2. Los datos apagados por mí, o cortados por la compañía (sin saldo): cuenta.
+ *  2. Los datos apagados por mí, cortados por la compañía (sin saldo) o bloqueados a Nexbeat: cuenta. Si la durmió Android, no.
  *  3. Datos encendidos y con señal, pero sin internet: lo dicen dos vecinos de mi compañía; si no los hay, mi historial.
  * Lo que no se pueda saber va a favor de la persona.
  */
@@ -23,6 +23,8 @@ object GwCulpa {
         val datos: Boolean,                 // datos móviles encendidos por la persona
         val portadora: Boolean = true,      // false = la compañía no se los da
         val cautivo: Boolean = false,       // la red móvil pide pagar o entrar en una página
+        val bloqueado: Boolean = false,     // el teléfono tiene internet que funciona y a Nexbeat no la dejan usarlo
+        val dormido: Boolean = false,       // Android tiene la app en reposo: es él quien le corta la red
         val bateria: Boolean = true,
         val usoHoy: Boolean = false,        // hoy usó internet de otros
         val compania: String = "",
@@ -32,6 +34,8 @@ object GwCulpa {
 
     fun cuenta(e: Estado): Boolean {
         if (e.avion || !e.bateria) return e.usoHoy
+        if (e.dormido) return false
+        if (e.bloqueado) return true
         val v = vecinos(e)
         if (!e.senal) return v ?: e.usoHoy
         if (!e.datos || !e.portadora || e.cautivo) return true

@@ -29,7 +29,7 @@ GwPresta.prototype = {
   },
   // Me preguntó: se lee su cuenta para tenerla cuando suba algo
   pregunta: function(from) { this._anota(from, 0); },
-  // Me pidió con algo que mandar y no tengo internet (pasado el margen de un cambio de red). Si podía o no, lo mira el nativo (GwRecipHome.podia)
+  // Me pidió con algo que mandar y no tengo internet (pasado el margen de un cambio de red). Si podía o no, lo mira el nativo (GwCulpaHome)
   falla: function() { _pide('falla'); },
   // ¿Le subo este sobre? (y lo cuenta). Por persona y por enlace: decir otro nombre no da otros 50 KB
   sube: function(from, link, bytes) {
