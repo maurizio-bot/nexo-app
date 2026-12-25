@@ -11,7 +11,6 @@ var GW_VECINO_MS = 600000; // cada cuánto le digo a un contacto cómo va mi com
 var OFICIAL_MS = 6 * 3600000; // el nativo guarda el comprobante 30 días; aquí, este rato desde la última vez que lo dijo
 var GENTE_MAX = 300, SUBIDOS_MAX = 60;
 var TROZO_MAX = 70000; // lo más que ocupa un trozo al subir (SRV_UP_MAX de gw_link.js)
-var BOLSA_ENLACE = 2 * 1048576; // F-178: de la bolsa común de quien no da el comprobante, lo de un solo enlace al día (reparto: quien la quiera entera reconecta)
 
 function _pide(op, extra) {
   var pl = _plugin();
@@ -33,7 +32,7 @@ var _propio = '';
 export function comprobanteTexto() { return 'comprobante de app oficial: ' + (_propio || 'sin mirar aún') + '\n'; } // i18n-ok: diagnóstico
 
 export function GwPresta() {
-  this._m = new Map(); // persona o enlace → { dia, n: bytes subidos hoy, a: bytes de archivos de la bolsa }
+  this._m = new Map(); // persona o enlace → { dia, n: bytes subidos hoy }
   this._cta = { datos: 0, bolsa: 0 }; // F-178: mis datos móviles de este mes para otros y la bolsa de hoy, según el nativo
   this._ofi = new Map(); // quién probó llevar la app oficial → hasta cuándo se le cree sin volver a preguntar al nativo
   this._ya = new Set();  // trozos ya contados como prestados
@@ -85,7 +84,7 @@ GwPresta.prototype = {
   pasa: function(gw, from, dev, n) {
     if (this._conDatos(gw) && this._cta.datos + n > GW_CUENTA.DATOS_MES) return false;
     if (this._oficial(gw, from, dev)) return true;
-    return this._cta.bolsa + n <= GW_CUENTA.BOLSA_DIA && (this._de('l|' + gw._linkKey(dev)).a || 0) + n <= BOLSA_ENLACE;
+    return this._cta.bolsa + n <= GW_CUENTA.BOLSA_DIA; // entera para un enlace si nadie más la usa: un archivo de 5 MB cabe, como dice la hoja
   },
   // F-182: ¿le cabe un trozo más, con TODOS los topes? Es lo que se le dice (f:1 / f:0): sin los de por hora y día insistía sin parar
   quepa: function(gw, from, dev) { return this.pasa(gw, from, dev, TROZO_MAX) && gw._blobSpend(from, TROZO_MAX, dev, true); },
@@ -97,7 +96,7 @@ GwPresta.prototype = {
     var self = this, oye = function(o) { self._oyeCta(o); };
     if (this._conDatos(gw)) { this._cta.datos += n; _pide('archivoDatos', { bytes: n }).then(oye); }
     if (this._oficial(gw, from, dev)) return;
-    var l = this._de('l|' + gw._linkKey(dev)); l.a = (l.a || 0) + n; this._cta.bolsa += n;
+    this._cta.bolsa += n;
     _pide('archivoBolsa', { bytes: n }).then(oye);
   },
   // Al abrirle la sesión, y no a los 25 KB: su primer archivo ya se reconoce. A un desconocido no se le pide (los certificados lo distinguirían)

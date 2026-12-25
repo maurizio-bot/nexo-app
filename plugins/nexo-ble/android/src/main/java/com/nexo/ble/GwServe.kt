@@ -71,7 +71,6 @@ class GwServe(
         const val VECINO_MS = 10 * 60_000L // F-150: cada cuánto le digo a un contacto cómo va mi compañía (GW_VECINO_MS de la app)
         const val ESCUCHA_MS = 60_000L // F-150: lo que se le da a la escucha recién arrancada para abrir algún relé
         const val TEXT_MAX = 16384 // hasta aquí es un texto; de ahí en adelante, y los trozos del buzón, archivo (F-178)
-        const val BOLSA_ENLACE = 2L * 1024 * 1024 // F-178: de la bolsa común de quien no da el comprobante, lo que se lleva un enlace al día
         // 06-12 (auditoría, hallazgo 3): los MISMOS tiempos que el puente de la app (gw_link.js GW_SRV_CONF; vector tests/vectores/gw_puente.json).
         // Antes el nativo cerraba las sesiones al primer «sin internet» (un cambio de Wi-Fi a datos: sus relés vuelven en < 1 s) y su cola
         // soltaba un frame a los 10 s de cola llena; la app espera 15 s y 60 s.
@@ -402,22 +401,19 @@ class GwServe(
         return true
     }
     // F-178 (dueño 25-12): los archivos se prestan a todos. A quien dio el comprobante de app oficial lo limita su propia cuenta, y aquí los topes de
-    // siempre; los demás (desconocidos, o un teléfono que no lo puede dar) salen de una bolsa común al día, y ninguno se la lleva entera. Con mis
+    // siempre; los demás (desconocidos, o un teléfono que no lo puede dar) salen de una bolsa común al día (10 MB), entera para uno si nadie más la usa. Con mis
     // datos móviles, además, un máximo al mes entre todos. Gemelo en la app: gw_presta.js
-    private val bolsaEnlace = HashMap<String, Pair<Long, Long>>()
     private val pagados = LinkedHashSet<String>() // trozos ya contados como prestados: el mismo por dos sesiones es uno
     private fun comprobado(mac: String, from: String): Boolean = esEl(mac, from) && cuenta?.comprobado(from) == true
-    private fun deLaBolsa(mac: String): Long = bolsaEnlace[mac]?.takeIf { it.first == diaLocal(now()) }?.second ?: 0L
     /** ¿Me queda sitio este mes en mis datos móviles? En Wi-Fi no se gastan. */
     private fun misDatos(c: Cuenta, n: Long): Boolean = wifi() || c.datosQuedan() >= n
     /** ¿Le digo que le paso archivos? Si cabe al menos un trozo más: en los topes por hora y día (F-182), en mis datos del mes y, sin comprobante, en la bolsa. */
-    private fun archivosPara(mac: String, from: String): Boolean { if (!hayTope(from, mac, SRV_UP_MAX.toLong())) return false; val c = cuenta ?: return true; return misDatos(c, SRV_UP_MAX.toLong()) && (comprobado(mac, from) || (deLaBolsa(mac) + SRV_UP_MAX <= BOLSA_ENLACE && c.bolsaHoy() + SRV_UP_MAX <= GwCuenta.BOLSA_DIA)) }
+    private fun archivosPara(mac: String, from: String): Boolean { if (!hayTope(from, mac, SRV_UP_MAX.toLong())) return false; val c = cuenta ?: return true; return misDatos(c, SRV_UP_MAX.toLong()) && (comprobado(mac, from) || c.bolsaHoy() + SRV_UP_MAX <= GwCuenta.BOLSA_DIA) }
     private fun cabeArchivo(s: Sess, mac: String, n: Long): Boolean {
         val c = cuenta ?: return true
         if (!comprobado(mac, s.from)) {
             if (esEl(mac, s.from)) pideComprobante(c, s, mac, true)
-            val e = deLaBolsa(mac); if (e + n > BOLSA_ENLACE || !misDatos(c, n) || !c.bolsa(n)) return false
-            bolsaEnlace[mac] = diaLocal(now()) to e + n; if (bolsaEnlace.size > 300) bolsaEnlace.remove(bolsaEnlace.keys.first())
+            if (!misDatos(c, n) || !c.bolsa(n)) return false
         }
         return wifi() || c.datos(n)
     }
