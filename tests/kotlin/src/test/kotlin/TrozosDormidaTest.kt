@@ -43,6 +43,11 @@ class TrozosDormidaTest {
         assertEquals(listOf("disco x", "ok x", "ok x"), e2)
         assertEquals(true, en.tiene(entero("x"))); assertEquals(false, en.tiene(entero("x", id = "m2")))
     }
+    @Test fun entero_recienContestadaYYaCongelada_noSeQuedaSinAtender() {
+        llega("a"); viva!!(); pasa(500)
+        d.llega(entero("z")); assertEquals(2, preguntas); pasa(1500)
+        assertEquals(listOf("z"), hechos)
+    }
     @Test fun entero_sinSitio_noSeConfirma_yLaCopiaSiguienteSiCuandoCabe() {
         sitio = false; en.llega(entero("x")); assertEquals(emptyList<String>(), e2)
         sitio = true; en.llega(entero("x")); assertEquals(listOf("disco x", "ok x"), e2)

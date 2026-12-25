@@ -4,7 +4,8 @@ package com.nexo.ble
  * F-37 parte 2 y F-68 (bloque «tres estados»): la app está en segundo plano y llega un trozo de una foto, voz, archivo o texto largo.
  * Si la app sigue viva lo recibe y lo confirma ella; si el teléfono la congeló, nadie contestaba y el envío se quedaba parado.
  * Antes de decidir se le pregunta a la web ([pregunta]: una orden mínima que solo contesta si corre de verdad):
- *  - contesta: es cosa suya, y no se vuelve a preguntar en VALE_MS;
+ *  - contesta: es cosa suya, y no se vuelve a preguntar en VALE_MS (por un mensaje entero sí, F-173: es uno solo, y si el teléfono la
+ *    congeló justo después de contestar se quedaba sin ✓✓ y el otro lo repetía);
  *  - no contesta en PLAZO_MS: congelada. Lo que llegó mientras tanto y lo que siga va a [atiende] (TrozosBt: disco y luego confirmar)
  *    hasta que la web conteste. La app recibe además los mismos trozos al descongelarse; los repetidos los descarta ella.
  * Equivocarse es inofensivo: guardar de más es un repetido, y lo que falte en disco TrozosBt lo vuelve a pedir.
@@ -32,7 +33,7 @@ class TrozosDormida(
 
     @Synchronized fun llega(t: Trozo) {
         if (congelada) { atiende(t); return }
-        if (!preguntando && now() - vivaAt in 0..VALE_MS) return
+        if (!t.entero && !preguntando && now() - vivaAt in 0..VALE_MS) return
         if (pesa + t.json.length <= MAX_COLA) { cola.add(t); pesa += t.json.length }
         if (preguntando) return
         preguntando = true
