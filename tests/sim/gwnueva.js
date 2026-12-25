@@ -108,14 +108,15 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   const fin = Array.from(A.win.document.querySelectorAll('input[type=file]')).pop();
   Object.defineProperty(fin, 'files', { configurable: true, value: [new A.win.File([Buffer.alloc(3000, 7)], 'nota.bin', { type: 'application/octet-stream' })] });
   fin.dispatchEvent(new A.win.Event('change'));
-  r.hoja_archivo_s = await waitFor(() => hoja() && /archivo está guardado.*primeros 7 días/.test(hoja().textContent), 15000);
-  click(A.win, A.win.document.getElementById('nx-gwaviso-ok')); r.hoja_cierra = !hoja();
+  // F-178: la cuenta nueva tiene límite en sus textos, no en sus archivos: sale, sin aviso
+  r.archivo_s = await waitFor(async () => (await C.win.vaultLoadMessages(idA)).some((m) => !m._own && m.attachmentType === 'file'), 60000);
+  r.sin_hoja_archivo = !hoja();
   r.espera_no_llega = !(await llega(C, idA, 'este espera')());
   const g1 = new GwRecip(nA.recip.texto); g1.presto(DIA, idB); nA.recip.texto = g1.texto();
   r.tras_prestar_s = await waitFor(llega(C, idA, 'este espera'), 150000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const ok = r.v_su_cuenta && r.v_no_es_nueva && r.apuntada_nueva && r.hola_s !== null && r.puente_s !== null && r.sin_ruta_s !== null && r.texto_llega_s !== null && r.pesa_un_texto > 0 && r.lo_sabe_s !== null &&
-    r.vuelta_s !== null && r.espera_no_llega && r.sin_hoja_de_recorte && r.hoja_archivo_s !== null && r.hoja_cierra && r.tras_prestar_s !== null && !r.errores.length;
+    r.vuelta_s !== null && r.espera_no_llega && r.sin_hoja_de_recorte && r.archivo_s !== null && r.sin_hoja_archivo && r.tras_prestar_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GWNUEVA ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_gwnueva.txt'), logs.join('\n'));
