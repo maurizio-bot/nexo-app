@@ -739,7 +739,7 @@ class NetBg(
             "AUTH" -> { r.nuevoReto(m.optString(1)); r.repide = (auth(r) == 0 && r.authHasta(System.currentTimeMillis()) > 0) || r.porLotes }
             "NOTICE" -> if (NetBgRele.esLimiteAuth(m.optString(1))) authLimite(r, m.optString(1))
             // «auth-required»: se resuscribe tras identificarse
-            "CLOSED" -> if (m.optString(1) == SUB) { r.cerro(); if (NetBgRele.esLimiteAuth(m.optString(2))) { r.deja(since, sincePiso); r.repide = true; authLimite(r, m.optString(2)) } }
+            "CLOSED" -> if (m.optString(1) == SUB) r.cerro(m.optString(2))?.let { r.deja(since, sincePiso); r.repide = true; authLimite(r, it) }
             "OK" -> {
                 // Fase 1 (28-11): un «no» de límite, castigo o política pone a ESTE relé en pausa para publicar (como la app; antes se ignoraba)
                 val deAuth = r.esAuth(m.optString(1)); val limA = !m.optBoolean(2) && NetBgRele.esLimiteAuth(m.optString(3)) // F-33: ni cuenta ni frena lo que publico
@@ -763,10 +763,10 @@ class NetBg(
 
     // NIP-42: se firma el reto del relé con las claves de mis etiquetas (no con el NEXO ID); cuántas se firmaron
     private fun auth(r: NetBgRele): Int {
-        val now = System.currentTimeMillis(); val mine = pubsFor(r.url); val sks = synchronized(lock) { tagSkByPub } // `lock` nunca dentro del de r
+        val now = System.currentTimeMillis(); val tandas = r.porTandas(now); val mine = pubsFor(r.url); val sks = synchronized(lock) { tagSkByPub } // `lock` nunca dentro del de r
         // elegir y apuntar, de una vez (el bucle y el que lee coinciden), y todas antes de mandar la primera: su respuesta no parece la última
         val evs = synchronized(r) { r.porFirmar(mine.filter { it in sks }, now).map { p -> event(sks.getValue(p), 22242, listOf(listOf("relay", r.url), listOf("challenge", r.reto)), "").also { r.firmada(p, it.optString("id"), now) } } }
-        MedidaRed.auth(r.url, evs.size, r.trasLimite(now)); evs.forEach { r.ws?.send(JSONArray(listOf("AUTH", it)).toString()) }
+        MedidaRed.auth(r.url, evs.size, tandas); evs.forEach { r.ws?.send(JSONArray(listOf("AUTH", it)).toString()) }
         return evs.size
     }
     private fun authLimite(r: NetBgRele, msg: String, evId: String = "") {

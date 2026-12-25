@@ -817,10 +817,11 @@ export class Fenix {
     try {
       await self.ble.ackSystem.sendFile(dev, await self._idEnvio(nx, g), _jsonB64(payload), { type: 'fenix', fx: 'put' });
       if (g.holders[nx]) { delete g.holders[nx].fid; g.holders[nx].proofAt = Date.now(); if (g.bh === payload.bh) g.holders[nx].ok = true; } // (S-15c: re-cifrado a mitad del envío: le falta el nuevo)
+      if (self._cede) delete self._cede[nx];
       if (self._segCold[nx]) delete self._segCold[nx]; // funcionó: el custodio ya no está atascado
       console.log('[FENIX] Segmento ' + g.id + ' entregado a ' + nx);
       await self._saveMsgs();
-    } catch (e) { if (e && e.cede === 'frente') { console.log('[FENIX] ' + g.id + ' a ' + nx + ': cede a la persona; sigue al dejar la app'); return; } // F-170: el contacto no falló (el finally suelta inflight)
+    } catch (e) { if (e && e.cede === 'frente') { console.log('[FENIX] ' + g.id + ' a ' + nx + ': cede a la persona; sigue al dejar la app'); var cd = self._cede || (self._cede = {}); if ((cd[nx] = (cd[nx] || 0) + 1) < 3) return; cd[nx] = 0; } // F-170: el contacto no falló (el finally suelta inflight); al tercero seguido, descansa: repetía el mismo envío en cada vuelta a la app
       // Lentitud en Bluetooth (#dueño 07-11): falló (enlace atascado) → no reintentar a este custodio por segColdMs (la
       // redundancia cubre el respaldo; no se martilla la radio ni se retrasan los chats).
       self._segCold[nx] = Date.now() + self.cfg.segColdMs; (self._segColdCarril || (self._segColdCarril = {}))[nx] = _claseCarril(dev); // 3448: qué clase de carril falló
