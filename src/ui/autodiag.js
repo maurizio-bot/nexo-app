@@ -26,6 +26,7 @@ import { diagPeerBuild, diagPeerBuildChangedAt } from './diag_state.js'; // 01-1
 import { cuadreLines } from './diag_cuadre.js'; // 01-12: ¿cuadra el transporte?
 import { anonimizarDiag } from './diag_anon.js'; // DECISIÓN 1 (01-12): en la tienda, sin nombres ni IDs de contactos y grupos
 import { armarDiag, firmaDe } from '../core/diag/compose.js'; // D1b (13-12): diagnóstico en 3 capas y firmas abiertas (foco.js)
+import { sinUso } from '../core/diag/sin_uso.js'; // F-92: lo que sale no lleva cuentas de uso
 import { agruparPorFirma } from '../core/diag/agrupar.js'; // D1b resto: «Copiar los nuevos» agrupado por firma
 
 export var DIAG_DEV_NX = 'nx1n36c283'; // el S24 del dueño (Fénix conserva el NEXO ID al cambiar de teléfono)
@@ -66,7 +67,7 @@ function _outdated() { try { return !!updaterAvailable(); } catch (e) { return f
 function _olderThanMine(build) { var me = autoDiagBuild(); return /^\d+$/.test(String(build || '')) && me !== 'dev' && parseInt(build, 10) < parseInt(me, 10); }
 // 2991 (B, dueño 10-11: «el sentido por defecto»): en estas builds de prueba va ENCENDIDO por defecto. Para probadores externos / Google Play
 // la compilación fija window.NEXO_DIAG_DEFAULT = 'ask': apagado hasta que la persona conteste una pregunta única («Aceptar» / «Ahora no»).
-// Lo que la persona eligió (nexo_autodiag 1/0) manda siempre. El resumen diario de uso (usage_stats.js) usa este mismo interruptor.
+// Lo que la persona eligió (nexo_autodiag 1/0) manda siempre. El resumen diario (usage_stats.js) usa este mismo interruptor.
 // S6 P-31 (dueño 13-12): la APK de GitHub (build numérica) también pregunta antes de mandar nada; solo el simulador («dev») va encendido.
 function _defaultAsk() { return (typeof window !== 'undefined') && (window.NEXO_DIAG_DEFAULT === 'ask' || isStoreBuild() || autoDiagBuild() !== 'dev'); } // 25-11: la versión de tienda siempre pregunta
 // S6 CAMBIOS (revisora 06:35, b): que la APK de GitHub ahora pregunte (P-31) no cambia cómo se tapa: sigue con colas «…1234»; alias solo
@@ -119,7 +120,7 @@ export function autoDiagAskOnce(onDone) {
     var box = document.createElement('div');
     box.className = 'nx-ask-card';
     var h = document.createElement('div'); h.className = 'nx-ask-title'; h.textContent = t('diag_ask_title', 'Ayúdanos a mejorar Nexbeat');
-    var p = document.createElement('div'); p.className = 'nx-ask-text'; p.textContent = t('diag_ask_text', 'Si aceptas, Nexbeat enviará al equipo de desarrollo solo información técnica sobre el funcionamiento de la app: errores, por qué camino viajó cada envío (Bluetooth, Wi-Fi o internet), si llegó y cuánto tardó, el modelo de tu teléfono, la versión de la app y tu Nexbeat ID (para poder borrar estos datos si lo pides). Nunca se envían tus mensajes, fotos, archivos, audios ni llamadas, ni los nombres o datos de tus contactos y grupos. Todo viaja cifrado. Puedes cambiarlo cuando quieras en Ajustes.');
+    var p = document.createElement('div'); p.className = 'nx-ask-text'; p.textContent = t('diag_ask_text', 'Si aceptas, Nexbeat enviará al equipo de desarrollo solo información técnica sobre el funcionamiento de la app: errores, por qué camino viajó cada envío (Bluetooth, Wi-Fi o internet), si llegó y cuánto tardó, el modelo de tu teléfono, la versión de la app y tu Nexbeat ID (para poder borrar estos datos si lo pides). Una vez al día va también un resumen técnico: rapidez de las conexiones, fallos, batería y datos que gasta la app. Nunca se envían tus mensajes, fotos, archivos, audios ni llamadas, ni los nombres o datos de tus contactos y grupos. Todo viaja cifrado. Puedes cambiarlo cuando quieras en Ajustes.');
     var row = document.createElement('div'); row.className = 'nx-ask-actions';
     var no = document.createElement('button'); no.id = 'nexo-diag-ask-no'; no.textContent = t('diag_ask_no', 'Ahora no'); no.className = 'nx-btn';
     var yes = document.createElement('button'); yes.id = 'nexo-diag-ask-yes'; yes.textContent = t('diag_ask_yes', 'Aceptar'); yes.className = 'nx-btn nx-btn-primary';
@@ -192,7 +193,7 @@ export function autoDiagReport(kind, info) {
     return 'silenciado';
   }
   // S6 (E-6, hermano de autodiag.js:157): el TIPO de síntoma también sale por la red de salida (p. ej. «zombi_nx…» llevaba el ID entero)
-  var text = _salida(_compose(kind, info, full, fm)), infoOut = _salida(info), symOut = _salida(kind);
+  var text = _salida(sinUso(_compose(kind, info, full, fm))), infoOut = _salida(info), symOut = _salida(kind);
   if (viaCh) { try { diagChannelSend(symOut, infoOut, text, autoDiagBuild()); } catch (e) {} }
   if (isDev) {
     _store({ from: me, at: now, sym: symOut, info: infoOut, build: autoDiagBuild(), text: text, seen: false, local: true });
@@ -217,7 +218,7 @@ export function autoDiagReport(kind, info) {
   return isDev ? 'local' : 'enviado';
 }
 
-// 2989: resumen diario de uso (usage_stats.js): mismo canal cifrado y mismo interruptor; no gasta el cupo de síntomas (2 h / 3 por día).
+// 2989: resumen diario (usage_stats.js): mismo canal cifrado y mismo interruptor; no gasta el cupo de síntomas (2 h / 3 por día).
 // Devuelve 'enviado' | 'local' (soy el desarrollador) | 'apagado' | 'sin_contacto' | 'no_envio'.
 export function autoDiagSendSummary(day, text) {
   if (!autoDiagEnabled()) return 'apagado';
@@ -227,7 +228,7 @@ export function autoDiagSendSummary(day, text) {
   if (!devOk && !viaCh) return 'sin_contacto';
   // D1b: los silenciados del día (firmas abiertas, cambios de camino sobre el tope) van aquí como conteo y se reinician
   var sl = Object.assign({}, _state().silenciados || {}), slTxt = Object.keys(sl).map(function(k) { return k + '×' + sl[k]; }).join(', ');
-  var full = _salida('NEXO RESUMEN DIARIO de uso · ' + day + ' · build ' + autoDiagBuild() + '\n' + (slTxt ? 'silenciados: ' + slTxt + '\n' : '') + String(text || '').substring(0, 4000));
+  var full = _salida('NEXO RESUMEN DIARIO · ' + day + ' · build ' + autoDiagBuild() + '\n' + (slTxt ? 'silenciados: ' + slTxt + '\n' : '') + sinUso(text).substring(0, 4000));
   var sym = 'resumen_diario';
   if (viaCh) { try { diagChannelSend(sym, day, full, autoDiagBuild()); } catch (e) {} }
   if (isDev) { _store({ from: me, at: now, sym: sym, info: day, build: autoDiagBuild(), text: full, seen: false, local: true }); }
@@ -393,7 +394,7 @@ export function autoDiagInnerHtml() {
   var on = autoDiagEnabled(), isDev = !!_me() && _me() === autoDiagDevNx();
   var sent = autoDiagSentList(), inbox = autoDiagInbox(), nuevos = autoDiagNewCount();
   var h = '<label style="display:flex;align-items:center;gap:10px;font-size:14px;"><input type="checkbox" id="nexo-autodiag-on"' + (on ? ' checked' : '') + '> ' + t('autodiag_toggle', 'Mandar un diagnóstico técnico al desarrollador cuando la app detecta un fallo') + '</label>' +
-    '<div class="nx-sub" style="margin-top:6px;">' + t('autodiag_sub', 'Se manda solo (enlace Bluetooth muerto, un envío que no sale, un error). Va cifrado de extremo a extremo al desarrollador, sin el contenido de tus mensajes; como mucho uno cada 2 horas y 3 por día. Además, una vez al día se manda un resumen de uso: solo números (cuántos mensajes y de qué tipo), sin contenido ni nombres.') + '</div>' +
+    '<div class="nx-sub" style="margin-top:6px;">' + t('autodiag_sub', 'Nos ayuda a saber si las funciones de Nexbeat trabajan bien. Se manda cuando algo falla o cambia la conexión, y una vez al día va un resumen técnico: rapidez de las conexiones, fallos, batería y datos que gasta la app. Nunca lleva tus mensajes, fotos ni archivos. Va cifrado, y son como mucho {n} avisos al día más el resumen.').replace('{n}', String(MAX_PER_DAY + CAM_MAX_DAY)) + '</div>' +
     '<div class="nx-sub" id="nexo-autodiag-sent" style="margin-top:6px;">' + (sent.length
       ? _esc(t('autodiag_sent_last', 'Últimos envíos:') + ' ' + sent.slice(0, 3).map(function(x) { return _fmtDate(x.at) + ' ' + x.sym + ' ' + x.kb + ' KB' + (x.ok ? ' ✓' : ' ⏳'); }).join(' · '))
       : _esc(t('autodiag_sent_none', 'Todavía no se mandó ninguno'))) + '</div>';

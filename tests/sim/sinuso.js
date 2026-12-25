@@ -51,7 +51,7 @@ const { importSrc } = require('./srcmod');
     if (process.env.SINUSO_VER) ol(res);
     ok('U1_resumen_sin_uso', e1 === 'local' && res.length > 200 && !lleva(res).length, lleva(res).join(' | ') || e1 + ' ' + res);
     const pide = [/llegó el \d+ %/, /llegó el 91 %/, /en menos de 1 s \d+ %, de 5 s \d+ %/, /buzón de archivos: al mandar, media/, /conexión lista en/, /sin relés ×1/, /cambio_camino ×1/, /en segundo plano 8,9 %\/h/, /a la vista 17,1 %\/h/, /40,0 °C/,
-      /datos de NEXO [^\n]*MB/, /datos móviles por uso[^\n]*mensajes \d+ %/, /salió el 67 % \(fallos: el otro no llegó a conectar \(90 s\) ×1\)/, /procesador 4 %/, /recibir 3 %, 45 veces por hora/, /preparado al abrir el chat: se usó el 50 %/];
+      /datos de NEXO [^\n]*MB/, /datos móviles por uso[^\n]*mensajes \d+ %/, /salió el 67 % \(fallos: el otro no llegó a conectar \(90 s\) ×1\)/, /procesador 4 %/, /recibir 3 %, 45 por hora/, /preparado al abrir el chat: se usó el 50 %/];
     ok('U2_lo_tecnico', pide.every((x) => x.test(res)), pide.filter((x) => !x.test(res)).join(' | ') + '\n' + res);
     // U3: un aviso suelto, con uno que de verdad no llegó
     const e3 = AD.autoDiagReport('error', 'prueba'), av = (AD.autoDiagInbox()[0] || {}).text || '';
