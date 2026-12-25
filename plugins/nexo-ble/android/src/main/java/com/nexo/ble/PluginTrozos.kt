@@ -49,7 +49,7 @@ private fun NexoBlePlugin.laDormida(): Dormida = dormida.de(this) {
         pregunta = { viva -> mainHandler.post { try { bridge?.webView?.evaluateJavascript("1") { hilo.luego(0) { viva() } } } catch (e: Throwable) { } } },
         luego = hilo::luego,
         // de vuelta a la vista (o ya cerrada) no se guarda nada más: lo que esperaba la app ya le llega a ella
-        atiende = { t -> if (appInBackground && !closedMode) if (t.entero) enteros.llega(t) else trozos.llega(t.link, t.json, t.info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, t.sello) },
+        atiende = { t -> if (appInBackground && !closedMode && !retired) if (t.entero) enteros.llega(t) else trozos.llega(t.link, t.json, t.info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, t.sello) },
         log = { msg -> remLog("INFO", "BG", msg) },
         now = { android.os.SystemClock.elapsedRealtime() }
     ))
@@ -62,7 +62,7 @@ internal fun NexoBlePlugin.trozoDormida(link: String, json: String, info: BgInbo
 }
 /** F-173: un mensaje entero con la app en segundo plano. Si está congelada, guardado y con ✓✓ ya, y también a cada copia. [repaso]: a los 4 s. */
 internal fun NexoBlePlugin.enteroDormida(link: String, json: String, info: BgInbox.Info, repaso: Boolean = false) {
-    if (!appInBackground || closedMode) return
+    if (!appInBackground || closedMode || retired) return // retirada: lo que guardara ya no lo recogería la app nueva
     val d = laDormida(); val t = TrozosDormida.Trozo(link, json, info, true, entero = true)
     if (!repaso || !d.enteros.tiene(t)) d.decide.llega(t)
 }

@@ -1235,9 +1235,16 @@ class NativePhone {
     }
     return NativePhone._entera;
   }
+  // Kotlin EnterosDormida.clave: lo que ata s2 (texto y marcas), sin la hora ni el número del sobre
+  static claveEntera(json) {
+    if (NativePhone._claveS2 === undefined) NativePhone._claveS2 = /SelloMarcas\.campos\(org\.json\.JSONObject\(t\.json\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/TrozosDormida.kt'), 'utf8'));
+    if (!NativePhone._claveS2) return json;
+    const o = JSON.parse(json);
+    return JSON.stringify([o.type, o.to, o.q, o.cl, o.cv, o.ce, o.g, o.cs, o.tp, o.payload && o.payload.text]);
+  }
   _enteroDormida(link, json, info, repaso) {
     if (this.appActive !== false || this.closedMode) return;
-    const d = this._laDormida(), k = String(info.from).toLowerCase() + '|' + info.msgId + '|' + json;
+    const d = this._laDormida(), k = String(info.from).toLowerCase() + '|' + info.msgId + '|' + NativePhone.claveEntera(json);
     if (!repaso || !d.enteros.has(k)) d.llega({ link, json, info, entero: k });
   }
   // F-37 y F-68 (PluginTrozos.kt): solo si el Kotlin lo hace en cada camino (se lee de él, como lanGuarda)

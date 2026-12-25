@@ -63,7 +63,10 @@ class TrozosDormida(
 class EnterosDormida(private val guarda: (TrozosDormida.Trozo) -> Boolean, private val confirma: (TrozosDormida.Trozo) -> Unit) {
     companion object { const val MAX = 500 }
     private val hechos = LinkedHashSet<String>()
-    private fun clave(t: TrozosDormida.Trozo) = "${t.info.from.lowercase()}|${t.info.msgId}|${t.json.length}|${t.json.hashCode()}"
+    // La misma copia = lo mismo que ata el sello `s2` (texto y marcas). La hora y el número del sobre cambian en cada reenvío y nadie los firma:
+    // contando con ellos se guardaba cada reenvío, y quien repitiera un mensaje cambiándolos llenaba el buzón.
+    private fun clave(t: TrozosDormida.Trozo) = "${t.info.from.lowercase()}|${t.info.msgId}|" +
+        try { SelloMarcas.campos(org.json.JSONObject(t.json), t.info.from, "") } catch (e: Exception) { "${t.json.length}|${t.json.hashCode()}" }
     @Synchronized fun tiene(t: TrozosDormida.Trozo): Boolean = clave(t) in hechos
     @Synchronized fun llega(t: TrozosDormida.Trozo) {
         val k = clave(t)
