@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Cerca de ti: la lista de chats dice cuánta gente con Nexbeat tienes cerca. Al tocarlo se abre la misma pantalla del «+».
+- El botón «+» ya no lleva número.
+</es-419>
+<it-IT>
+- Vicino a te: l’elenco delle chat dice quante persone con Nexbeat hai vicino. Toccalo per aprire la stessa schermata del «+».
+- Il pulsante «+» non ha più il numero.
+</it-IT>
+<en-US>
+- Near you: the chat list shows how many people with Nexbeat are nearby. Tap it to open the same screen as the “+” button.
+- The “+” button no longer shows a number.
+</en-US>
+<pt-BR>
+- Perto de você: a lista de conversas mostra quantas pessoas com Nexbeat estão por perto. Toque para abrir a mesma tela do «+».
+- O botão «+» não mostra mais número.
+</pt-BR>
+<fr-FR>
+- Près de vous : la liste des discussions indique combien de personnes avec Nexbeat sont proches. Touchez pour ouvrir le même écran que « + ».
+- Le bouton « + » n’affiche plus de nombre.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK por numerar (junta-tope, rev/a6ef06e: D-13 y F-171; 25-12-2026)
+
+<es-419>
 - Espacio de cada chat: en su información pones un tope, si quieres. Al pasarlo se quitan de tu teléfono los archivos más viejos que ya viste. Nunca los textos, lo que no has visto, lo destacado, lo fijado ni lo de las últimas 24 horas.
 - Los textos largos viejos para alguien que no está ya no se reintentan cada vez que abres la app: gasta menos batería.
 </es-419>
@@ -33,9 +59,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Espace de chaque discussion : dans ses infos, vous pouvez fixer une limite. Au-delà, les fichiers les plus anciens déjà vus sont retirés de votre téléphone. Jamais les textes, ce que vous n’avez pas vu, les favoris, les messages épinglés ni les dernières 24 heures.
 - Les anciens longs textes pour un absent ne sont plus relancés à chaque ouverture : moins de batterie.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK por numerar (f170-reles: F-170, F-172; 25-12-2026)
 
