@@ -1,4 +1,4 @@
-# TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · APK 3868 publicada y verde (25-12 18:18 UTC, rev/b9b6cd6: F-182, F-184, F-185 y F-181) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
+# TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · APK 3871 publicada y verde (25-12 20:25 UTC, rev/b2ea84a: F-162, F-187 y F-101) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
 ## S = A en TANDAS (S-25dic-bl, la abre coordinación 25-12 ~19:55 UTC; S-25dic-bk relevada; B es F87-25dic, session_011rdCWVSffv14CXS3i6pbQw)
 - 1º SEG-M2 SIN FIRMA (dueño 25-12: «déjala fuera»): nexo-private docs/SEG-M2_SIN_FIRMA_25-12.md, «Si dice que sí». Base claude/segm2-pregunta @ 5249796a6 (chocan los <idioma>_c.js: se suman). (a) quitar «Medir la firma» de Ajustes, sola y pronto; (b) la pregunta personal sin firma, con «No la recuerdo» corregido y captura a coordinación antes de publicar. F-182 y F-181 ya salieron (3868)
 - 2º SEG-A etapa 2: nada que encender; se miran los datos el 27-12
@@ -10,7 +10,7 @@
 ## F = B y C en TANDAS (F88-25dic, la abre coordinación 25-12 20:20 UTC; F87-25dic relevada)
 - D-23b (icono sin gorro): rev/e7f8864 VERDE. **NO PUBLICAR ANTES DEL 26-12 06:00 UTC**; T-LENTA, que iba con él, ya salió: al publicarlo, juntar el NEXOCHAT del día y revisar otra vez. Publicadas hoy: 3855 (F-96, F-10, T-LENTA2) y 3858 (F-103, F-92, F-176)
 - F-165 y F-166: el dueño está decidiendo hoy (nexo-private docs/F-165_DECISIONES_25-12.md, final); hay que rehacer el diseño: no programar todavía
-- EN REVISIÓN: rev/b2ea84a (F-162 + F-187 + F-101), run 51841925182; la publica coordinación. Lo que F-162 no arregla: nexo-private docs/F-162_RESTO_25-12.md (espera al dueño)
+- 3871 publicada (F-162 + F-187 + F-101). Lo que F-162 no arregla: nexo-private docs/F-162_RESTO_25-12.md (espera al dueño)
 - F-186 HECHA en claude/f186-resto (junta ya con F-162, b42e4e23f): --cambio lo corre coordinación y la sube con «quitar Medir la firma» de A. (5) cerrada sin tocar; su segundo arreglo no se ha vuelto a leer en frío. 1º de F88: F-190 y F-189 (causa primero); 2º D-11
 - F-92, regla para lo que venga: todo lo que se manda solo pasa por src/core/diag/sin_uso.js; una línea nueva con cuentas de uso se quita ahí y la vigila sinuso.js · F-179 (big.js intermitente): la prueba ya espera el hecho; la causa, sin comprobar
 - D-11 DECIDIDA por el dueño (25-12): se programa; manda «Decidido por el dueño» en nexo-private docs/D-11_DISENO_25-12.md. Por partes, capturas a coordinación antes de publicar. D-7 espera al dueño. F-109 PARADA: claude/f109-decision queda sin tocar
