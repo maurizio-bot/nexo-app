@@ -38,7 +38,7 @@ export var GW_WD_METHODS = {
   _wdCooling: function(nx) { return Date.now() < (this.wdUntil.get(nx) || 0); },
   // Cliente: ¿lo pesado con este puente va por Wi-Fi Direct?
   wdUp: function(b) { return !!(b && b.wd && b.sock && b.sock._opened && !b.sock._closed && !this._wdCooling(b.nx) && this._wdCan()); },
-  wdAny: function() { var self = this, any = false; this.bridges.forEach(function(b) { if (self.wdUp(b)) any = true; }); return any; },
+  wdAny: function() { var self = this, any = false; this.bridges.forEach(function(b) { if (self.wdUp(b) && self._pasaArch(b)) any = true; }); return any; }, // F-182: uno que hoy no pasa archivos no aparta a los demás
   _bridgeOfRelay: function(r) { return r && r.gw ? this.bridges.get(r.gw) || null : null; },
   // Para blob_mailbox (vía net_link): trozos a la vez y esperas cuando todo va por puentes
   blobPar: function() { return this.wdAny() ? GW_BULK_PAR : 0; },

@@ -3,6 +3,8 @@
 //   1. B1 tiene gastado el tope de esta hora: lo avisa, o dice que no a los trozos una vez, y A no insiste, aunque la bandeja vuelva a pasar. Sin ✗; los textos salen.
 //   2. Aparece otro puente (B2 sale del roaming): el archivo sale solo por él.
 //   3. Sin B2 y con B1 lleno, espera; en cuanto a B1 le vuelve a caber, sale solo.
+//   5. (lectura en frío) Un «no» que llega tarde, tras avisar B1, no tapa su aviso de que ya caben; B1 lleno con Wi-Fi Direct no tapa a B2; que pregunten
+//      con nombres inventados no hace crecer las cuentas de quien presta; un puente que cambia de idea sin parar no hace repasar la bandeja cada vez.
 //   4. Con un puente de antes, que sigue diciendo que pasa archivos estando lleno, tampoco se insiste, y pasada la hora se vuelve a probar.
 // Contraprueba: la build anterior repite los trozos (1).
 // Uso: node gwlleno.js <dir_build>
@@ -113,13 +115,20 @@ async function findMsg(p, from, b64, own) {
   ok('P1_los_textos_siguen', (await waitFor(async () => (await C.win.vaultLoadMessages(idA)).some((m) => !m._own && String(m.content).trim() === 'este sí sale'), 60000)) !== null);
   const mio = await findMsg(A, idC, uno, true);
   ok('P1_espera_sin_x', !!mio && ['pending', 'queued', 'sending'].includes(mio.status) && !(await llego(uno)()), mio && mio.status);
-  // 2
+  // 2 (B1, además, con Wi-Fi Direct)
+  let pasadas = 0; const bi = A.win.bleInterface, nol = bi._netOnline.bind(bi); bi._netOnline = (...a) => { pasadas++; return nol(...a); };
+  const wdc = netA.gw._wdCan; netA.gw._wdCan = () => true; netA.gw.bridges.get(idB1).wd = true;
   pon2(true);
+  await waitFor(() => { const b = netA.gw.bridges.get(idB2); return b && b.sock && b.sock._opened; }, 60000);
+  r.despierta_s = await waitFor(() => pasadas > 0, 6000); ok('P5_otro_puente_despierta_lo_que_espera', r.despierta_s !== null);
   r.uno_s = await waitFor(llego(uno), 120000); ok('P2_sale_por_otro_puente', r.uno_s !== null);
+  netA.gw._wdCan = wdc; netA.gw.bridges.get(idB1).wd = false;
   // 3
   pon2(false); await waitFor(() => !netA.gw.bridges.has(idB2), 60000); llena(); noes = 0;
   const dos = await manda('dos.bin', 61000); await insiste();
   r.noes3 = noes; ok('P3_espera', noes <= 2 && !(await llego(dos)()), noes);
+  await waitFor(() => netA.gw.bridges.get(idB1).files === false, 30000);
+  g1.sess.forEach((s) => g1._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', 'a'.repeat(64), false, 'rate-limited: tope de archivos del puente']) })); await sleep(1000);
   vacia(); r.dos_s = await waitFor(llego(dos), 90000); ok('P3_sale_en_cuanto_cabe', r.dos_s !== null);
   // 4
   deAntes = true; llena(); noes = 0;
@@ -128,5 +137,12 @@ async function findMsg(p, from, b64, own) {
   r.noes4 = noes; ok('P4_uno_de_antes_tampoco', noes > 0 && noes <= 2, noes);
   vacia(); const ll = netA.gw.mb._llenos; if (ll) ll.forEach((x) => { x.at -= 3600001; });
   r.tres_s = await waitFor(llego(tres), 90000); ok('P4_se_prueba_pasada_la_hora', r.tres_s !== null);
+  // 5
+  const cuentas = g1.blobBytes.size, s1 = Array.from(g1.sess.values())[0];
+  for (let i = 0; i < 30; i++) g1._srvAsk('nxfalso' + i, s1.dev);
+  ok('P5_preguntar_no_crea_cuentas', g1.blobBytes.size === cuentas, [cuentas, g1.blobBytes.size]);
+  pasadas = 0; const b1 = netA.gw.bridges.get(idB1);
+  for (let i = 0; i < 40; i++) { netA.gw._cliOffer(idB1, b1.dev, { u: [b1.url], f: i % 2 }); await sleep(50); }
+  await sleep(1500); r.pasadas = pasadas; ok('P5_cambiar_de_idea_no_da_rafagas', pasadas <= 4, pasadas);
   sal();
 })().catch((e) => { console.log('GWLLENO ' + JSON.stringify({ prueba: 'gwlleno', resultado: 'FALLO', fallos: [String(e && e.stack).slice(0, 400)] })); process.exit(1); });

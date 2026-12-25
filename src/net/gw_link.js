@@ -682,7 +682,7 @@ export class GwLink {
       return;
     }
     vs._opened = true; vs._openAt = Date.now(); clearTimeout(vs._openTimer);
-    if (p.f === 0 || p.f === 1) this.mb.dice(vs.br, p.f === 1); // 3323: lo que dice el puente al abrir manda sobre la oferta
+    if (p.f === 0 || p.f === 1) this.mb.dice(vs.br, p.f === 1, true); // 3323: lo que dice el puente al abrir manda sobre la oferta
     if (!vs.br.paso) noteHelp(vs.br.nx, 'me prestó su internet'); // 3323
     console.log('[GW] Conectado a internet por el puente ' + vs.br.nx + ' (relé ' + _host(vs.url) + ')');
     var fn = vs.onopen; if (typeof fn === 'function') { try { fn(); } catch (e) {} }
@@ -891,7 +891,7 @@ export class GwLink {
     var wifi = !!(this.net && this.net.wifi && !this.net._datos); // parte 4 (F-86: con el Wi-Fi sin internet sí los gasta): en Wi-Fi no gasta datos del que presta: tope más alto
     var bs = keys.map(function(k) {
       var b = self.blobBytes.get(k);
-      if (!b) { b = { h0: now, h: 0, day: day, d: 0 }; self.blobBytes.set(k, b); }
+      if (!b) { b = { h0: now, h: 0, day: day, d: 0 }; if (!mira) self.blobBytes.set(k, b); }
       if (now - b.h0 >= 3600000) { b.h0 = now; b.h = 0; }
       if (b.day !== day) { b.day = day; b.d = 0; }
       return b;

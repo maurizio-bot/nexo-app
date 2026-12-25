@@ -426,7 +426,7 @@ class GwServe(
         if (canShare() == "ok" && esEl(mac, from)) ofrece(mac, from)
     }
     /** F-182: con la sesión abierta, si cambió lo que le cabe, se le dice con otra oferta. Igual en la app: gw_presta.js, avisa. */
-    private fun avisa(s: Sess) { if (!s.open) return; val c = archivosPara(s.mac, s.from); if (c != s.cabe) { s.cabe = c; ofrece(s.mac, s.from) } }
+    private fun avisa(s: Sess) { if (!s.open || canShare() != "ok") return; val c = archivosPara(s.mac, s.from); if (c != s.cabe) { s.cabe = c; ofrece(s.mac, s.from) } }
     private fun ofrece(mac: String, from: String) {
         tx(mac, JSONObject().put("op", "a").put("u", JSONArray(urls())).put("wd", 0).put("w", if (wifi()) 1 else 0).put("f", if (archivosPara(mac, from)) 1 else 0).put("h", now() / 60_000L))
     }
@@ -441,14 +441,14 @@ class GwServe(
         if (s.prestoDia != dk) { s.prestoDia = dk; cuenta?.presto(s.from) }
     }
 
-    private fun gastado(from: String, mac: String): List<Budget> { val t = now(); val dk = day(t); return listOf(from, "link|$mac").map { k -> bytes.getOrPut(k) { Budget(t, 0, dk, 0) }.also { b -> if (t - b.h0 >= 3_600_000L) { b.h0 = t; b.h = 0 }; if (b.day != dk) { b.day = dk; b.d = 0 } } } }
+    private fun gastado(from: String, mac: String, crea: Boolean = false): List<Budget> { val t = now(); val dk = day(t); return listOf(from, "link|$mac").map { k -> (bytes[k] ?: Budget(t, 0, dk, 0).also { if (crea) bytes[k] = it }).also { b -> if (t - b.h0 >= 3_600_000L) { b.h0 = t; b.h = 0 }; if (b.day != dk) { b.day = dk; b.d = 0 } } } }
     /** ¿Caben n bytes en los topes por hora y por día de esa persona y ese enlace, y en el total del día? Sin gastarlos. */
     private fun hayTope(from: String, mac: String, n: Long): Boolean {
         val w = wifi(); val ph = if (w) SRV_WIFI_PER_HOUR else SRV_BLOB_PER_HOUR; val pd = if (w) SRV_WIFI_PER_DAY else SRV_BLOB_PER_DAY
         return gastado(from, mac).none { it.h + n > ph || it.d + n > pd } && totalHoy("blob") + n <= 4L * pd
     }
     private fun spend(from: String, mac: String, n: Long) {
-        gastado(from, mac).forEach { it.h += n; it.d += n }; totals["blob"] = day(now()) to totalHoy("blob") + n
+        gastado(from, mac, true).forEach { it.h += n; it.d += n }; totals["blob"] = day(now()) to totalHoy("blob") + n
         while (bytes.size > 400) bytes.remove(bytes.keys.first())
     }
 

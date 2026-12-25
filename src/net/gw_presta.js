@@ -91,7 +91,7 @@ GwPresta.prototype = {
   quepa: function(gw, from, dev) { return this.pasa(gw, from, dev, TROZO_MAX) && gw._blobSpend(from, TROZO_MAX, dev, true); },
   dice: function(gw, s) { s.cabe = this.quepa(gw, s.from, s.dev); return s.cabe ? 1 : 0; },
   // Con la sesión abierta, si cambió se le dice con otra oferta
-  avisa: function(gw, s) { if (!s.open) return; var antes = s.cabe; if (this.dice(gw, s) !== (antes ? 1 : 0)) gw._srvAsk(s.from, s.dev); },
+  avisa: function(gw, s) { if (!s.open || gw._canShare() !== 'ok') return; var antes = s.cabe; if (this.dice(gw, s) !== (antes ? 1 : 0)) gw._srvAsk(s.from, s.dev); },
   _oyeCta: function(o) { if (o && o.cuenta) this._cta = { datos: o.cuenta.datos || 0, bolsa: o.cuenta.bolsa || 0 }; },
   gasta: function(gw, from, dev, n) {
     var self = this, oye = function(o) { self._oyeCta(o); };

@@ -280,6 +280,10 @@ class GwServeTest {
         repeat(12) { r.clock += 300_000L; r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1059)) }) }; r.gw.tick(); assertEquals(listOf(0, 0, 1), dichas(), "pasada la hora, sin que pregunte")
         assertTrue(sube())
     }
+    @Test fun preguntarConNombresInventadosNoCreaCuentas() {
+        val r = Rig(); val n = { GwServe::class.java.getDeclaredField("bytes").let { it.isAccessible = true; (it.get(r.gw) as Map<*, *>).size } }
+        repeat(30) { r.gw.handle("s24", ig("q", "nxfals${it + 1000}")) }; assertEquals(0, n())
+    }
     @Test fun elComprobanteSePideAlAbrir() {
         val r = Rig(helpers = mutableSetOf()); r.gw.handle("s24", ig("o") { it.put("s", "0123456789ab").put("u", R) }); r.runLater()
         assertEquals(1, r.f.sent.count { it.second.optString("op") == "ct" })

@@ -871,7 +871,7 @@ export const netRelays = {
       var tardio = !!(r._sinOkIds && r._sinOkIds.delete(m[1])); // (b)9: ya contado como «sin OK» (no se cuenta dos veces)
       if (!tardio && !limA && !(r.authIds && r.authIds.has(m[1])) && typeof this._relayScore === 'function') this._relayScore(url, r, okD, m[3]); // fase 1 B.5.3: puntuar
       if (typeof this._relayResult === 'function') this._relayResult(r.realUrl || url, m[1], okD, m[3]); // dueño 06-12: conteo real para el diagnóstico
-      if (r.gw && !okD && /tope de archivos del puente/.test(String(m[3] || '')) && this.gw) this.gw.mb.noCabe(r.gw); // F-182
+      if (r.gw && !okD && /tope de archivos del puente/.test(String(m[3] || '')) && this.gw) this.gw.mb.noCabe(this.gw.bridges.get(r.gw)); // F-182
       var fn = r.waits.get(m[1]); if (fn) { r.waits.delete(m[1]); fn(okD, m[3]); }
     }
     else if (m[0] === 'AUTH' && typeof m[1] === 'string') { r.challenge = m[1]; this._auth(url, r, m[1]); }
