@@ -93,10 +93,11 @@ const enGrupo = async (p, gid, t) => (await msgsOf(p, gid)).some((m) => !m.delet
   nA._connectClient = function (...a) { if (!abre) return; return llama.apply(this, a); };
   radio.unblock(nA, nB); await sleep(500);
   if (!nB.clients.has('aaaaaaaaaa01')) nB._connectClient(nA); // quién llama lo decide el NEXO ID (al azar): aquí siempre B (rojo suelto de rev/5f51b2e)
+  { const c = nB.clients.get('aaaaaaaaaa01'); r.llamada_B = c ? c.state + (c.peer ? '' : ' (sin nadie al otro lado)') : 'ninguna'; }
   r.hueco_s = await waitFor(() => logs.slice(k).some((l) => /\[B\].*no probó ser de ese contacto/.test(l)), 60000);
   await sleep(1500); typeSend(B, '[T1] en el hueco'); abre = true;
   r.T1_barra_s = await waitFor(() => !!barra(B), 40000);
-  const ok = r.hueco_s !== null && r.T1_barra_s !== null && r.T1_barra_s <= 12;
+  const ok = r.llamada_B === 'connected' && r.hueco_s !== null && r.T1_barra_s !== null && r.T1_barra_s <= 12;
   r.resultado = ok ? 'OK' : 'FALLO';
   out(r, ok ? 0 : 1);
 })().catch((e) => { console.error(e && e.stack); out({ prueba: 'textorehace', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") }, 1); });
