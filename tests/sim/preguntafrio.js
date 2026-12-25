@@ -197,6 +197,10 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
   { // L26: un saludo de internet con la hora adelantada (guardado de antes, reloj mal puesto) no dice que su app no la entiende; uno de ahora, sí
     const { NetLink } = await importSrc('net/net_link.js'), dijo = []; const n = Object.assign(Object.create(NetLink.prototype), { peers: new Map(), state: {}, _saveState() {}, tick() {}, ble: { _noteNetCaps: (...a) => dijo.push(a[4]) } }), pon = (t) => { try { n._deliver('nxguarda0e', { h: 1, fx: 3, t }); } catch (e) { info.L26e = String(e && e.message); } };
     pon(Date.now() + 5 * 86400000); pon(Date.now()); info.L26 = dijo; ok.L26_hora_adelantada = dijo.length === 2 && dijo[0] === undefined && dijo[1] === 0; }
+  { // L27: el aviso de la pregunta por un enlace que no es Bluetooth directo ni internet (Wi-Fi, puente) sale como control, no como un chat, y si llega a la lista de chats no se guarda ni se pinta: las tres listas y la de recibir, con los mismos tipos
+    const { _isControlPacket } = await importSrc('ui/ble_helpers.js'), src = (f) => require('fs').readFileSync(require('path').join(__dirname, '../../src', f), 'utf8'); const tipos = ['fq', 'fqc', 'fqr', 'fqn', 'fqp'];
+    const listas = ['vault/vault_messages.js', 'main_chats.js', 'ui/ble_receive.js'].map((f) => { const x = src(f).match(/\(f\[poqdsvanerkcywz\]\|fq\[\w+\]\)/); return !!x && tipos.every((t) => new RegExp('^' + x[0] + '$').test(t)); });
+    info.L27 = [tipos.filter((t) => !_isControlPacket(JSON.stringify({ type: t, rid: 'r1' }))), listas]; ok.L27_sale_como_control = info.L27[0].length === 0 && listas.every(Boolean) && !_isControlPacket('hola'); }
   console.log = lg; const mal = Object.keys(ok).filter((k) => ok[k] !== true);
   console.log('PREGUNTAFRIO ' + JSON.stringify({ resultado: mal.length ? 'FALLO' : 'OK', mal, info, ok }));
   process.exit(mal.length ? 1 : 0);
