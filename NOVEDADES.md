@@ -15,22 +15,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Internet prestado: si se pierde el aviso de que el teléfono que presta está lleno, tu archivo ya no se queda esperando de más: sale en cuanto vuelve a caber.
+- Reacciones, ediciones y «eliminar para todos»: si una se quedaba por el camino, ahora sale otra vez sola en cuanto el otro teléfono vuelve a recibir.
+- Gasta menos batería: el dibujo que busca teléfonos cerca ya solo se mueve cuando lo estás viendo.
 - Se quitó «Medir la firma» de Ajustes.
 </es-419>
 <it-IT>
 - Internet in prestito: se si perde l’avviso che il telefono che presta è pieno, il tuo file non resta più in attesa del necessario: parte appena c’è di nuovo posto.
+- Reazioni, modifiche ed «elimina per tutti»: se una si perdeva per strada, ora riparte da sola appena l’altro telefono torna a ricevere.
+- Meno batteria: l’animazione che cerca telefoni vicini si muove solo quando la stai guardando.
 - Tolta «Misurare la firma» dalle Impostazioni.
 </it-IT>
 <en-US>
 - Borrowed internet: if the notice that the lending phone is full gets lost, your file no longer waits longer than needed: it goes out as soon as there’s room again.
+- Reactions, edits and “delete for everyone”: if one got lost on the way, it now goes out again by itself as soon as the other phone is receiving.
+- Uses less battery: the animation that looks for nearby phones now moves only while you’re looking at it.
 - Removed the signature measuring screen from Settings.
 </en-US>
 <pt-BR>
 - Internet emprestada: se o aviso de que o celular que empresta está cheio se perder, seu arquivo não fica mais esperando além do necessário: sai assim que couber de novo.
+- Reações, edições e “apagar para todos”: se uma se perdia no caminho, agora ela sai de novo sozinha assim que o outro celular volta a receber.
+- Gasta menos bateria: a animação que procura celulares por perto só se move quando você a está vendo.
 - A tela de medir a assinatura saiu dos Ajustes.
 </pt-BR>
 <fr-FR>
 - Internet prêté : si l’avis que le téléphone qui prête est plein se perd, ton fichier n’attend plus pour rien : il part dès qu’il y a de nouveau de la place.
+- Réactions, modifications et « supprimer pour tous » : si l’une se perdait en route, elle repart toute seule dès que l’autre téléphone reçoit de nouveau.
+- Moins de batterie : l’animation qui cherche les téléphones proches ne bouge que lorsque tu la regardes.
 - L’écran pour mesurer la signature a été retiré des Réglages.
 </fr-FR>
 <!-- /APK -->
