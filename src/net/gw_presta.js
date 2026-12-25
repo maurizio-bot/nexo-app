@@ -8,6 +8,7 @@ import { GW_RECIP } from './gw_recip.js';
 import { GW_CUENTA } from './gw_cuenta.js';
 
 var GW_VECINO_MS = 600000; // cada cuánto le digo a un contacto cómo va mi compañía (GwServe.VECINO_MS)
+var OFICIAL_MS = 6 * 3600000; // el nativo guarda el comprobante 30 días; aquí, este rato desde la última vez que lo dijo
 var GENTE_MAX = 300, SUBIDOS_MAX = 60;
 var BOLSA_ENLACE = 2 * 1048576; // F-178: de la bolsa común de quien no da el comprobante, lo de un solo enlace al día (reparto: quien la quiera entera reconecta)
 
@@ -33,6 +34,8 @@ export function comprobanteTexto() { return 'comprobante de app oficial: ' + (_p
 export function GwPresta() {
   this._m = new Map(); // persona o enlace → { dia, n: bytes subidos hoy, a: bytes de archivos de la bolsa }
   this._cta = { datos: 0, bolsa: 0 }; // F-178: mis datos móviles de este mes para otros y la bolsa de hoy, según el nativo
+  this._ofi = new Map(); // quién probó llevar la app oficial → hasta cuándo se le cree sin volver a preguntar al nativo
+  this._ya = new Set();  // trozos ya contados como prestados
 }
 GwPresta.prototype = {
   _de: function(k) {
@@ -42,10 +45,10 @@ GwPresta.prototype = {
   },
   _anota: function(from, n, gw, dev, ya) {
     var c = this._de(from), suyo = _suyo(gw, from, dev); c.n += n;
-    return _pide('sube', { id: from, bytes: n, suyo: suyo, archivo: !!ya }).then(function(o) {
+    var self = this; return _pide('sube', { id: from, bytes: n, suyo: suyo, archivo: !!ya }).then(function(o) {
       if (!o) return;
       if (o.sube > c.n) c.n = o.sube; // lo que subió con la app cerrada también cuenta
-      c.ok = o.comprobado === true;
+      c.ok = o.comprobado === true; self._cree(from, c.ok); self._oyeCta(o);
       if (o.ct && _suyo(gw, from, dev)) gw._tx(dev, { op: 'ct', d: o.ct });
     });
   },
@@ -56,11 +59,11 @@ GwPresta.prototype = {
     _pide('comprobante', { id: from, d: d }).then(function(o) { if (o && o.cp && !gw._paso(dev)) gw._tx(dev, { op: 'cp', d: o.cp }); });
   },
   comprueba: function(gw, from, dev, d) {
-    var c = this._de(from); if (typeof d !== 'string' || d.length > 40000 || !_suyo(gw, from, dev)) return;
-    _pide('comprueba', { id: from, d: d }).then(function(o) { if (!o || o.comprobado !== true || c.ok) return; c.ok = true; gw._srvAsk(from, dev); }); // y se lo digo con otra oferta
+    var self = this, c = this._de(from); if (typeof d !== 'string' || d.length > 40000 || !_suyo(gw, from, dev)) return;
+    _pide('comprueba', { id: from, d: d }).then(function(o) { if (!o || o.comprobado !== true) return; var nuevo = !c.ok; c.ok = true; self._cree(from, true); if (nuevo) gw._srvAsk(from, dev); }); // y se lo digo con otra oferta
   },
   // Me preguntó: se lee su cuenta para tenerla cuando suba algo
-  pregunta: function(from) { this._anota(from, 0); },
+  pregunta: function(from) { return this._anota(from, 0); },
   // Me pidió con algo que mandar y no tengo internet (pasado el margen de un cambio de red). Si podía o no, lo mira el nativo (GwCulpaHome)
   falla: function() { _pide('falla'); },
   // ¿Le subo este sobre? (y lo cuenta). Por persona y por enlace: decir otro nombre no da otros 50 KB
@@ -71,10 +74,12 @@ GwPresta.prototype = {
     l.n += bytes; this._anota(from, bytes, gw, dev);
     return true;
   },
+  // (no por día, como los textos: a medianoche un archivo a medias se cortaba)
+  _cree: function(from, si) { this._ofi.delete(from); if (si) { this._ofi.set(from, Date.now() + OFICIAL_MS); if (this._ofi.size > GENTE_MAX) this._ofi.delete(this._ofi.keys().next().value); } },
   // F-178 (dueño 25-12: todos con todos). ¿Le paso n bytes más de archivos? A quien probó que lleva la app oficial, con los topes de siempre
   // (_blobSpend): ya se limita él. A los demás (un desconocido, o un teléfono que no puede probarlo), de una bolsa pequeña entre todos ellos: así una
   // app modificada saca de cada teléfono, como mucho, eso. Y con mis datos móviles, hasta un tope al mes.
-  _oficial: function(gw, from, dev) { return this._de(from).ok === true && _suyo(gw, from, dev); },
+  _oficial: function(gw, from, dev) { return (this._ofi.get(from) || 0) > Date.now() && _suyo(gw, from, dev); },
   _conDatos: function(gw) { return !(gw.net && gw.net.wifi && !gw.net._datos); },
   pasa: function(gw, from, dev, n) {
     if (this._conDatos(gw) && this._cta.datos + n > GW_CUENTA.DATOS_MES) return false;
@@ -102,7 +107,7 @@ GwPresta.prototype = {
     if (!s.subidos || !s.subidos.size || d.slice(0, 5) !== '["OK"') return;
     var o; try { o = JSON.parse(d); } catch (e) { return; }
     var n = s.subidos.get(o[1]); if (!s.subidos.delete(o[1]) || o[2] !== true) return;
-    if (n) _pide('archivoPresta', { bytes: n });
+    if (n && !this._ya.has(o[1])) { this._ya.add(o[1]); if (this._ya.size > 2000) this._ya.delete(this._ya.values().next().value); _pide('archivoPresta', { bytes: n }); }
     var dia = new Date().toDateString();
     if (s.prestoDia === dia) return; // una vez por sesión y día basta
     s.prestoDia = dia; _pide('presto', { id: s.from });

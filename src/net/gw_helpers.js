@@ -8,7 +8,7 @@
  */
 export var GW_HELP_FILE = 'nexo_gw_help.json';
 export var GW_HELP_MS = 30 * 24 * 3600 * 1000;
-export var GW_TEXT_MAX = 16384;   // lo que pasa para quien no ha ayudado: un evento de texto (no un trozo de archivo)
+export var GW_TEXT_MAX = 16384;   // hasta aquí, un evento es de texto (no un trozo de archivo)
 var MAX = 500;
 var _m = null, _loading = null, _saveT = null;
 

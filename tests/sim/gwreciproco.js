@@ -6,6 +6,7 @@
 //  presta         cuento como prestado lo que el relé aceptó, una vez; lo que rechazó, no
 //  bolsa_enlace   gastados sus 2 MB: «no» como un relé, f:0, y otro enlace sigue pudiendo
 //  textos_siguen  y sus textos siguen subiendo
+//  repetido_no_suma, bolsa_otro_dia
 //  bolsa_todos    gastados los 10 MB entre todos: f:0 para uno nuevo
 //  oficial        quien probó ser la app oficial no gasta de la bolsa; quien dice su nombre por otro enlace, sí
 //  datos_mes      gastados mis 100 MB de datos móviles: nadie, tampoco el oficial; en Wi-Fi, sí
@@ -39,14 +40,14 @@ const { importSrc } = require('./srcmod');
   const frame = (kind, content) => JSON.stringify(['EVENT', netMakeEvent(sk, kind, [['p', 'ab'.repeat(32)]], content)]);
 
   // el nativo: una cuenta por teléfono, con la regla de verdad
-  const cta = new GwCuenta(''), DIA = 20003, vale = new Set(); cta.mes(24000, true);
+  let DIA = 20003; const cta = new GwCuenta(''), vale = new Set(); cta.mes(24000, true);
   window.Capacitor = { Plugins: { NexoBLE: { gwRecip: async ({ op, id, bytes }) => {
     const o = {}; if (op === 'archivoPresta') cta.presta(bytes); else if (op === 'archivoDatos') o.ok = cta.datos(bytes); else if (op === 'archivoBolsa') o.ok = cta.bolsa(DIA, bytes); else if (op === 'sube') { o.sube = 0; o.comprobado = vale.has(id); }
     return Object.assign(o, { cuenta: { tiene: cta.tiene(), prestado: cta.prestado(), usado: cta.usado(), datos: cta.datosMes(), bolsa: cta.bolsaHoy(DIA) } });
   } } } };
   const q = async (de, dev) => { gw.handle({ v: 1, type: 'ig', op: 'q', from: de }, dev); await sleep(5); return last('a').p.f; };
   const abre = async (de, dev, sid) => { gw.handle({ v: 1, type: 'ig', op: 'o', from: de, s: sid, u: R }, dev); await sleep(10); return sockets[sockets.length - 1]; };
-  const sube = async (de, dev, sid, kind, n) => { const d = frame(kind, 'x'.repeat(n)); gw.handle({ v: 1, type: 'ig', op: 'f', from: de, s: sid, d }, dev); await sleep(5); return { id: JSON.parse(d)[1].id, n: d.length }; };
+  const sube = async (de, dev, sid, kind, n) => { const d = frame(kind, 'x'.repeat(n)); gw.handle({ v: 1, type: 'ig', op: 'f', from: de, s: sid, d }, dev); await sleep(5); return { id: JSON.parse(d)[1].id, n: d.length, d }; };
   const dice = () => { const e = last('e'); try { return JSON.parse(e.p.d); } catch (x) { return []; } };
   const S = '0123456789ab';
   chk('oferta_f1', (await q(A, 'devA')) === 1);
@@ -57,6 +58,8 @@ const { importSrc } = require('./srcmod');
   chk('pasa', ws.up.length === 2 && /yyyy/.test(last('e').p.d));
   ws.onmessage({ data: JSON.stringify(['OK', t1.id, true, '']) }); ws.onmessage({ data: JSON.stringify(['OK', t1.id, true, '']) }); ws.onmessage({ data: JSON.stringify(['OK', t2.id, false, 'no']) }); await sleep(5);
   chk('presta', cta.prestado() === t1.n);
+  gw.handle({ v: 1, type: 'ig', op: 'f', from: A, s: S, d: t1.d }, 'devA'); await sleep(5); ws.onmessage({ data: JSON.stringify(['OK', t1.id, true, '']) }); await sleep(5);
+  chk('repetido_no_suma', cta.prestado() === t1.n && ws.up.length === 3);
   let subio = 0; for (let i = 0; i < 45; i++) { const antes = ws.up.length; await sube(A, 'devA', S, 1064, 60000); if (ws.up.length === antes) break; subio++; }
   const no = dice(), gastado = cta.bolsaHoy(DIA);
   chk('bolsa_enlace', subio > 30 && gastado <= 2 * 1048576 && gastado > 1.9 * 1048576 && no[0] === 'OK' && no[2] === false && /^rate-limited/.test(no[3]) && (await q(A, 'devA')) === 0 && (await q(B, 'devB')) === 1);
@@ -64,6 +67,7 @@ const { importSrc } = require('./srcmod');
   // otros se llevan el resto de la bolsa
   cta.bolsa(DIA, 10 * 1048576 - cta.bolsaHoy(DIA) - 100); gw.pre.gasta(gw, 'nxdddddddd', 'devD', 10); await sleep(5);
   chk('bolsa_todos', (await q(B, 'devB')) === 0);
+  DIA++; await q(B, 'devB'); chk('bolsa_otro_dia', (await q(B, 'devB')) === 1); DIA--; cta.bn = 10 * 1048576 - 50; cta.b = DIA; await q(B, 'devB'); // el día siguiente vuelve a haber, sin reabrir la app
   // B prueba que lleva la app oficial
   vale.add(B); await q(B, 'devB'); const wB = await abre(B, 'devB', 'ba9876543210'), b0 = cta.bolsaHoy(DIA); await sube(B, 'devB', 'ba9876543210', 1064, 30000);
   chk('oficial', (await q(B, 'devB')) === 1 && wB.up.length === 1 && cta.bolsaHoy(DIA) === b0 && (await q(B, 'devX')) === 0);
