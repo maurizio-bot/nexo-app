@@ -268,12 +268,14 @@ export const BLE_LINK_METHODS = {
   },
 
   // grp (06-12, group_sobre.js): llegó dentro del sobre de un grupo, con la firma de quien lo manda ya comprobada (va sin cifrar por pareja)
-  // tn (F-168): sale de una tanda del nativo. Sus trozos esperan a que esté entera y vuelven a entrar aquí con tz = { guardado, at, ts }
+  // tn (F-168) = { at: cuándo lo mandó el otro, y si sale de una tanda del nativo, t y ev }. Sus trozos esperan a que esté entera y vuelven a entrar
+  // aquí con tz = { guardado, at, ts }
   _onNetPayload(nexoId, content, grp, tn, tz) {
     var self = this;
-    if (tn && rxTandaRed(tn, nexoId, content)) return;
+    if (!tz && rxTandaRed(self, tn, nexoId, content)) return;
     var data = { deviceId: _netId(nexoId), content: content, data: content, source: 'net', timestamp: (tz && tz.ts) || Date.now(), reassembled: true };
-    if (tz) { data.entero = tz.guardado; data.rxAt = tz.at; }
+    if (tz) { data.entero = tz.guardado; data.medio = !tz.guardado; }
+    if (tz || tn) data.rxAt = (tz || tn).at;
     if (grp === true) data.grpSobre = true; else usoPaquete(content); // F-82
     self._payloadChain = (self._payloadChain || Promise.resolve())
       .then(function() { return self._prePayload(data); })

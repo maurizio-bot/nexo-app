@@ -205,7 +205,7 @@ export function vaultBigxInPutBlock(id, k, chunks, info) {
     var r = await _safeNativeCall(pl, 'saveToFile', { filename: bigxBlockName(id, k), content: JSON.stringify(chunks) }).catch(function() { return { frozen: true }; });
     if (r && r.frozen) return false;
     if (!_bigx.inn[id] && /^fxs_/.test(id)) _bigxFxTope(_bigx.inn, id, info.from || '').forEach(function(v) { _bigxDropInFiles(v, _bigx.inn[v]); delete _bigx.inn[v]; });
-    rec = _bigx.inn[id] || { a: info.a, total: info.total, meta: info.meta || {}, from: info.from || '', blocks: [] };
+    rec = _bigx.inn[id] || { a: info.a, total: info.total, meta: info.meta || {}, at: info.at || 0, from: info.from || '', blocks: [] };
     if (rec.blocks.indexOf(k) < 0) { rec.blocks.push(k); rec.len = (rec.len || 0) + peso; }
     rec.t = Date.now();
     _bigx.inn[id] = rec;

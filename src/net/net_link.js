@@ -410,7 +410,7 @@ export class NetLink {
     // al futuro y el teléfono dejaba de recibir CUALQUIER mensaje por internet, para siempre. Se acota a «ahora» (igual
     // que el Estado con fecha futura, EST1).
     this._seenEv(src, ev); // F-25: sube la marca común y la del relé que lo entregó (net_relays.js), siempre acotada a «ahora»
-    this._deliver(nx, o, tn);
+    this._deliver(nx, o, tn || { at: Number(ev.created_at) * 1000 || 0 });
   }
 
   // 3033 (dueño 12-11: «si me llega un mensaje ya debe de quedarse en el chat y no cargarse cuando yo abro el chat»): con la
