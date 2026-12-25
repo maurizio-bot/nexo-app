@@ -66,6 +66,7 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', base), nB1 = new NativePhone('B1', 'BB:BB:BB:BB:BB:02', base), nC = new NativePhone('C', 'CC:CC:CC:CC:CC:04', base);
   const { GwCuenta } = await importSrc('net/gw_cuenta.js'), pon = (n) => { n.recip = { regla: GwRecip, texto: '', dia: 20003, ops: [], gente: {}, cuenta: { regla: GwCuenta, texto: '', mes: 24000 } }; }, cta = (n) => new GwCuenta(n.recip.cuenta.texto);
   pon(nB1); pon(nA);
+  nB1.wifiNet = 'casa'; nC.wifiNet = 'oficina'; // por internet, un archivo pasa de B1 a C solo con los dos en Wi-Fi (net.filesOk); cada uno en la suya
   [nA, nB1, nC].forEach((n) => { radio.add(n); n.load(); });
   const [A, B1, C] = await Promise.all([boot('A', nA, { hay: false }), boot('B1', nB1), boot('C', nC)]);
   // nadie hace de puente, desde el principio (si no, A se engancha mientras se emparejan): solo queda el salto
@@ -111,7 +112,7 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   const fin = Array.from(A.win.document.querySelectorAll('input[type=file]')).pop();
   Object.defineProperty(fin, 'files', { configurable: true, value: [new A.win.File([Buffer.alloc(15000, 7)], 'nota.bin', { type: 'application/octet-stream' })] });
   fin.dispatchEvent(new A.win.Event('change'));
-  r.archivo_s = await waitFor(async () => (await C.win.vaultLoadMessages(idA)).some((x) => !x._own && x.attachmentType === 'file'), 90000);
+  r.archivo_s = await waitFor(async () => (await C.win.vaultLoadMessages(idA)).some((x) => !x._own && x.attachmentType === 'file'), 60000);
   await waitFor(() => cta(nB1).prestado() > 0 && cta(nA).usado() > 0, 5000);
   r.archivo_cuentas = [cta(nB1).prestado(), cta(nA).usado(), cta(nB1).bolsaHoy(20003), cuenta() - t0];
   r.archivo_bien = r.archivo_s !== null && r.archivo_cuentas[0] >= 20000 && r.archivo_cuentas[0] < 24000 && Math.abs(r.archivo_cuentas[1] - r.archivo_cuentas[0]) < 2000 && r.archivo_cuentas[3] === 0; void pre;
