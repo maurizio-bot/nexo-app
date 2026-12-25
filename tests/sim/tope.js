@@ -2,7 +2,8 @@
 // cada uno en el disco de la prueba) y un texto. T5: sin tope no se quita nada. T3: con algo sin leer, de lo recibido nada. Desde «Información» →
 // «Espacio de este chat» → 250 MB dice cuántos se van y, al aceptar, se van SOLO los vistos y viejos, del más viejo al más nuevo, y cabe. T2: textos
 // y pies intactos. T4: una copia repetida o un HD tardío no lo devuelven, y el ✓✓ no se queda pidiéndolo. T10: el archivo suelto de una muerte a
-// medias se recoge. T8: Notas para ti no tiene la opción.
+// medias se recoge. T8: Notas para ti no tiene la opción. 2.ª lectura en frío (25-12): un grande cuyo borrado falla (o la app muere antes) se recoge en
+// la pasada siguiente; al quitar con el chat abierto la respuesta citada sigue; lo que llegó con «cita» no se baja otra vez. (Grupos: topegrupo.js)
 // Uso: node tope.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -52,14 +53,21 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   A.win.bleInterface.togglePanel();
   const idA = A.win.bleInterface.localNexoId.toLowerCase();
   await openChat(A);
+  // una foto de verdad de A, con el paquete que llegó guardado (para que llegue repetido más abajo)
+  let paq = null; const ackB = B.win.bleInterface.ackSystem, dfc = ackB._dispatchFileComplete;
+  ackB._dispatchFileComplete = function (id, d, m) { if (!paq && m && m.type === 'image') paq = [id, d, JSON.parse(JSON.stringify(m))]; return dfc.apply(this, arguments); };
+  A.win.NEXO_sendAttachment('image', Buffer.alloc(3000, 9).toString('base64'), { format: 'jpeg', mime: 'image/jpeg' }, { contactId: B.win.bleInterface.localNexoId.toLowerCase() });
+  r.foto_real = await waitFor(async () => !!paq && ((await B.win.vaultLoadMessages(idA)).find((m) => m.msgId === paq[0]) || {}).attachmentRef, 40000);
 
   const H = 3600000, D = 24 * H, ahora = Date.now(), datos = Buffer.alloc(3000, 7).toString('base64');
-  const pon = (id, dias, x) => B.win.vaultAppendMessage(idA, Object.assign({ msgId: id, messageId: id, _own: false, senderNexoId: idA, status: 'delivered', timestamp: ahora - dias * D, content: '[adjunto]', attachmentType: 'image', attachmentPayload: datos, attachmentMeta: { format: 'jpeg', size: 2250, caption: 'pie de ' + id } }, x));
+  // (con el reloj de entonces: el almacén apunta cuándo llegó cada uno)
+  const reloj = B.win.Date.now, conReloj = async (ms, fn) => { B.win.Date.now = () => Date.now() + ms; try { return await fn(); } finally { B.win.Date.now = reloj; } };
+  const pon = (id, dias, x) => conReloj(-dias * D, () => B.win.vaultAppendMessage(idA, Object.assign({ msgId: id, messageId: id, _own: false, senderNexoId: idA, status: 'delivered', timestamp: ahora - dias * D, content: '[adjunto]', attachmentType: 'image', attachmentPayload: datos, attachmentMeta: { format: 'jpeg', size: 2250, caption: 'pie de ' + id } }, x)));
   await pon('msgtexto1', 14, { content: 'un texto viejo', attachmentType: null, attachmentPayload: null, attachmentMeta: null });
   await pon('msgaudio1', 13, { attachmentType: 'audio' });
   await pon('msgmiosin', 12, { _own: true, senderNexoId: undefined, status: 'sent' });
   await pon('msgmio1', 11, { _own: true, senderNexoId: undefined });
-  await pon('msgfoto1', 10); await pon('msgfoto2', 9);
+  await pon('msgfoto1', 10); await pon('msgfoto2', 9, { attachmentMeta: { format: 'jpeg', size: 2250, rp: { id: 'msgtexto1', a: idA, s: 'lo que cita' } } });
   await pon('msgdoc1', 8, { attachmentType: 'file', attachmentMeta: { name: 'contrato.pdf', size: 2250, caption: 'pie de msgdoc1' } });
   await pon('msgestre', 7.5, { starred: true });
   await pon('msghoy', 1 / 24);
@@ -93,6 +101,8 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   click(B.win, B.win.document.querySelector('#nexo-tope-ok .tope-ok'));
   r.se_van = await waitFor(async () => (await quitados()) === 'msgmio1,msgfoto1,msgfoto2,msgdoc1', 5000);
   r.quitados = await quitados(); await sleep(800);
+  const cita = () => !!B.win.document.querySelector('.message[data-msg-id="msgfoto2"] .nx-quitado') && /lo que cita/.test((B.win.document.querySelector('.message[data-msg-id="msgfoto2"] .msg-quote') || {}).textContent || '');
+  r.cita_sigue = cita();
   r.archivos_fuera = ['msgmio1', 'msgfoto1', 'msgfoto2', 'msgdoc1'].every((id) => suyos(id) === 0);
   r.los_demas_siguen = ['msgaudio1', 'msgmiosin', 'msgestre', 'msghoy'].every((id) => suyos(id) > 0);
   r.texto_intacto = (await de('msgtexto1')).content === 'un texto viejo' && ((await de('msgfoto1')).attachmentMeta || {}).caption === 'pie de msgfoto1';
@@ -110,10 +120,22 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await T().aplica(idA); r.recoge_suelto = await waitFor(() => !nB.files.has(suelto), 3000);
   r.tras_reabrir = (await quitados()) === 'msgmio1,msgfoto1,msgfoto2,msgdoc1';
   // el grande que sí bajé cuenta y se quita, con su archivo
-  const bd = [], pl = B.win.Capacitor.Plugins.NexoBLE, bd0 = pl.bigDelete; pl.bigDelete = (x) => { bd.push(x.id + '|' + x.from); return bd0(x); };
+  const bd = [], pl = B.win.Capacitor.Plugins.NexoBLE, bd0 = pl.bigDelete; let falla = true; pl.bigDelete = (x) => { if (falla) return Promise.reject(new Error('la app murió')); bd.push(x.id + '|' + x.from); return bd0(x); };
   B.win.bleInterface.bigFiles.saved.msggrande1 = 'got';
-  await T().aplica(idA); await sleep(500);
+  await T().aplica(idA); await sleep(800); r.grande_pendiente = !!(await de('msggrande1')).attQuitado && !bd.length;
+  falla = false; await T().aplica(idA); await sleep(800); await T().aplica(idA); await sleep(300); // la pasada siguiente lo recoge, una vez
   r.grande_bajado = !!(await de('msggrande1')).attQuitado && bd.join() === 'msggrande1|' + idA && !(await de('msggrande2')).attQuitado && !!((await de('msggrande2')).attachmentMeta || {}).big;
+  // la foto de verdad, que además tuvo su aviso de «cita»: se quita a los tres días y ni el aviso ni el paquete repetidos la piden otra vez
+  const fid = paq[0], marca = JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: 'cita', meta: {} });
+  await B.win.vaultAppendMessage(idA, { msgId: fid, messageId: fid, _own: false, senderNexoId: idA, status: 'delivered', timestamp: ahora, content: marca, attachmentType: 'image', attachmentMeta: { format: 'jpeg' } });
+  await openChat(B); await sleep(500); B.win.NEXO_notifier.unreadIds.delete(idA);
+  T().pon(idA, 1048576); await conReloj(3 * D, () => T().aplica(idA));
+  r.cita_quitada = !!(await de(fid)).attQuitado && String((await de(fid)).content).includes('"cita"');
+  const otraVez = []; B.win.addEventListener('nexo:ble:messageReceived', (e) => { if (e.detail && e.detail.messageId === fid) otraVez.push(1); });
+  B.win.bleInterface._citaReceived('x', idA, fid + '_c', { type: 'attachment', attachmentType: 'image', payload: 'cita', cita: { v: 1, id: fid, bytes: 9000000 }, meta: {} }, { timestamp: Date.now() }, null); await sleep(1200);
+  r.cita_no_vuelve = !otraVez.length;
+  const conf = await new Promise((ok) => { B.win.bleInterface.ackSystem._dispatchFileComplete(paq[0], paq[1], paq[2], ok); setTimeout(() => ok('nada'), 8000); });
+  r.repetido_confirmado = conf === true && !logs.some((l) => l.includes(fid + ' llega repetido y no'));
   T().pon(B.win.bleInterface.localNexoId, 250 * 1048576); r.notas_no = T().de(B.win.bleInterface.localNexoId) === 0;
   r.errores = logs.filter((l) => /TypeError|undefined is not|\[TOPE\] .*: (?!\d+ archivo)/.test(l)).slice(0, 4);
   const ok = r.con_sin_leer === 'msgmio1' && r.antes_de_aceptar === 'msgmio1' && !r.errores.length && Object.keys(r).every((k) => r[k] !== false);
