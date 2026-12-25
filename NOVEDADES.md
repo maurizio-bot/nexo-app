@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Si se corta el Bluetooth justo al mandar un mensaje y los dos tienen internet, sale enseguida por internet, sin quedarse esperando.
+- Cuando los servidores de internet están muy ocupados, tus mensajes de texto esperan menos para salir.
 </es-419>
 <it-IT>
 - Se il Bluetooth si interrompe proprio mentre invii un messaggio e avete entrambi internet, parte subito via internet, senza restare in attesa.
+- Quando i server di internet sono molto occupati, i tuoi messaggi di testo aspettano meno prima di partire.
 </it-IT>
 <en-US>
 - If Bluetooth drops just as you send a message and you both have internet, it goes out over the internet right away instead of waiting.
+- When the internet servers are very busy, your text messages wait less before going out.
 </en-US>
 <pt-BR>
 - Se o Bluetooth cair bem na hora de enviar uma mensagem e os dois tiverem internet, ela sai logo pela internet, sem ficar esperando.
+- Quando os servidores de internet estão muito ocupados, suas mensagens de texto esperam menos para sair.
 </pt-BR>
 <fr-FR>
 - Si le Bluetooth coupe juste au moment d’envoyer un message et que vous avez tous les deux internet, il part aussitôt par internet, sans rester en attente.
+- Quand les serveurs internet sont très occupés, vos messages texte attendent moins avant de partir.
 </fr-FR>
 <!-- /APK -->
 
