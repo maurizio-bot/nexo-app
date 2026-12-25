@@ -10,8 +10,8 @@
 
 ## F = B y C en TANDAS (releva a F68-24dic, 25-12 00:10 UTC). La sucesora la abre coordinación (F68 no puede: linaje 8 de 8, tampoco send_later)
 - APK 3823 publicada (24-12 23:57 UTC): D-9, D-10, D-14, D-21 y deslizar. F68 termina D-18; la sucesora (F69-24dic) lleva F-167 y luego D-17
-- EN CI: rev/7aa820f = claude/junta-b15 (F-92 tercer paso + F-164), run 51687797376; la vigila y publica coordinación. Roja: raíz y commit nuevo en junta-b15
-- D-18: claude/d18-captura @ f2cd07e2a (junta-b15 y NOVEDADES dentro). Verdes: captlarga, cabecerachat, silenciar, notas. Corriendo en F68: chatvista y --cambio. FALTA: --cambio verde, subir.js revisar; publicar solo con el visto del dueño, que pide coordinación. Nada probado en teléfono
+- rev/7aa820f (junta-b15: F-92 tercer paso + F-164) VERDE: la publica coordinación
+- EN CI: rev/6a0208f = claude/d18-captura (D-18, con junta-b15 dentro), run 51692425917. Verde: se publica solo con el visto del dueño, que pide coordinación. Roja: raíz y commit nuevo en claude/d18-captura. Pendiente ahí: numerar en NOVEDADES los bloques de junta-s14 y junta-b15 (aviso B26). Nada probado en teléfono
 - F-167 (cortes a media letra): la prueba cortes.js en claude/f167-cortes; el arreglo (src/ui/corta.js) en claude/f167-arreglo, encima. NINGUNO corrido al escribir esto: primero roja en f167-cortes, luego verde en f167-arreglo; después lectura en frío, NOVEDADES y --cambio. Sin tocar: link_preview, fenix_aviso_ui, sello_nombre, nombres de solicitudes (net_req, ble_links), Kotlin (NetBg, Programados)
 - LUEGO: D-17 (coordinación 24-12 23:56 UTC). F-32 parte 2, cuando llegue el resumen diario del dueño
 - «Cerrar» y no ✕ en las pantallas (dueño 03-12, nexo_theme.css; coordinación de acuerdo)
