@@ -87,6 +87,7 @@ export function _groupBlobCap() {
 // F-178: con solo internet prestado no va nunca en el sobre; lo que no sale espera (grupo_espera.js).
 function _grupoBlob(contactId, msgId, type, payload, meta) {
   var bi = window.bleInterface, gsA = bi.groups, gObj = gsA.get(contactId), gMe = typeof gsA._me === 'function' ? gsA._me() : null;
+  if (_soloPrestado(bi.net) && payload.length > bi.net.gw.fileMaxB64()) { grupoEspera(contactId, msgId); return Promise.resolve(); }
   var gMembers = ((gObj && gObj.members) || []).filter(function(m) { return m !== gMe; });
   var gMeta = Object.assign({ type: type }, meta || {}); delete gMeta.to;
   return bi.ackSystem.stageBlobFor(msgId, payload, gMeta, gMembers).then(function(ptr) {
@@ -194,7 +195,8 @@ export function _sendAttachment(type, payload, meta, opts) {
     var gstr = JSON.stringify(attachmentData);
     // 3348 (diag. 26-11: un adjunto de grupo de ~260 KB ENTERO dentro del sobre, a cada miembro, por internet en 45 trozos de 8000 con
     // reintentos de ventana → los relés limitaron y castigaron la dirección): la nota de voz también va al buzón (antes no entraba aquí)
-    var viaBlob = (type === 'image' || type === 'video' || type === 'file' || type === 'audio') && _groupBlobCap() > 0 && (gstr.length > GROUP_BLOB_MIN_CHARS || !!(meta && meta.blobPtr) || _soloPrestado(window.bleInterface.net)) && blobMailboxEligible(payload, meta);
+    var prest = _soloPrestado(window.bleInterface.net) && _photoBridgeOnly(contactId); // F-178: alguno solo por el internet de otro: nunca dentro del sobre
+    var viaBlob = (type === 'image' || type === 'video' || type === 'file' || type === 'audio') && (prest || (_groupBlobCap() > 0 && (gstr.length > GROUP_BLOB_MIN_CHARS || !!(meta && meta.blobPtr)))) && blobMailboxEligible(payload, meta);
     if (!viaBlob && gstr.length > GROUP_MAX_CHARS) {
       _showPermissionError(t('chat_too_big_group', 'Demasiado grande para un grupo (') + (gstr.length * 3 / 4 / 1048576).toFixed(1) + t('chat_max_mb', ' MB). Máximo ~') + (GROUP_MAX_CHARS * 3 / 4 / 1048576).toFixed(1) + t('chat_mb_for_now', ' MB por ahora.'));
       return;
