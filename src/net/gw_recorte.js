@@ -53,6 +53,8 @@ GwRecorte.prototype = {
   // Lo callado no gasta, salvo que lleve texto de la persona (gw_texto.js)
   _conTexto: function(id) { var t = this.net.ble && this.net.ble._textoOut; return !!t && t.has(id); },
   _callado: function(id) { var ble = this.net.ble || {}; return !this._conTexto(id) && ['_quietOut', '_callOut', '_estadoOut', '_syncOut'].some(function(k) { return !!(ble[k] && ble[k].has(id)); }); },
+  // El aviso de un archivo del buzón va con el archivo, no con los textos (gw_texto.js)
+  _aviso: function(id) { var a = this.net.ble && this.net.ble._avisoOut; return !!a && a.has(id); },
   // El id de un texto MÍO y visible en este paquete ('' si es otra cosa)
   _textoMio: function(p) {
     if (typeof p !== 'string' || p.charAt(0) !== '{') return '';
@@ -72,7 +74,7 @@ GwRecorte.prototype = {
   solo: function(p) { return this.recortado && !!this._textoMio(p); },
   marca: function(ev, paquetes) {
     var self = this, ids = [], arch = false;
-    paquetes.forEach(function(p) { var id = self._textoMio(p); if (id) ids.push(id); if (self._archivo(p)) arch = true; });
+    paquetes.forEach(function(p) { var id = self._textoMio(p), av = !!id && self._aviso(id); if (id && !av) ids.push(id); if (av || self._archivo(p)) arch = true; });
     if (ids.length || arch) this._ev.set(ev, { ids: ids, archivo: arch });
   },
   // ¿Puede salir este sobre por el internet de otro?
@@ -87,12 +89,12 @@ GwRecorte.prototype = {
   // Un salto que acaba en el internet de otro también es internet prestado: ni archivos ni, agotado, textos
   sinSalto: function(archivo) { return this.agotado() || !!(archivo && this.corte && !this.net._realOpenCount()); },
   salto: function(id, n) {
-    if (this.net._realOpenCount() || this._empezo.has(id) || this._callado(id)) return;
+    if (this.net._realOpenCount() || this._empezo.has(id) || this._callado(id) || this._aviso(id)) return;
     this._empezo.add(id); _tope(this._empezo);
     if (this.recortado) this.queda = Math.max(0, this.queda - n);
     this._pide('pidio'); this._pide('gasta', { id: id, bytes: n });
   },
-  frena: function(id) { return this.agotado() && !this._empezo.has(id) && !this._callado(id); },
+  frena: function(id) { if (this._aviso(id)) return this.corte && !this.net._realOpenCount(); return this.agotado() && !this._empezo.has(id) && !this._callado(id); },
   // Salió por un puente: una vez por sobre, aunque vaya por tres puentes o se vuelva a publicar
   salio: function(ev) {
     var m = this._ev.get(ev), self = this;

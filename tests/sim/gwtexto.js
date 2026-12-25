@@ -21,13 +21,20 @@ const fin = (o) => { console.log('GWTEXTO ' + JSON.stringify(Object.assign({ pru
     ['historial de otros', act({ act: 'ghr', g: 'g', it: [{ i: '1', f: OTRO, c: 'a' }] }), false],
   ];
   const malos = [];
-  const mira = (n, id, toca) => {
-    const uno = JSON.stringify({ v: 1, type: 'chat', msgId: id, from: YO, q: 1, payload: { text: 'cifrado' } }), trozo = JSON.stringify({ v: 1, t: 'c', m: id, i: 0, fr: YO, q: 1, d: 'x' });
+  const mira = (n, id, toca, q = 1) => {
+    const uno = JSON.stringify({ v: 1, type: 'chat', msgId: id, from: YO, q, payload: { text: 'cifrado' } }), trozo = JSON.stringify({ v: 1, t: 'c', m: id, i: 0, fr: YO, q, d: 'x' });
     [uno, trozo].forEach((p, k) => { const ev = { id: id + k }; rec.marca(ev, [p]); if (rec.deja(ev) === toca) malos.push(n + (k ? ' (troceado)' : '')); });
     if (rec.frena(id) !== toca) malos.push(n + ' (camino)');
   };
   casos.forEach(([n, wire, toca], i) => { const id = 'msg' + i; ble._quietOut.add(id); if (T) T.miraTexto(ble, id, wire); mira(n, id, toca); });
   ble._quietOut.add('sinc'); ble._syncOut.add('sinc'); if (T) T.apuntaTexto(ble, 'sinc'); mira('mensaje mío por la sincronía', 'sinc', true);
   ble._quietOut.add('sinc2'); ble._syncOut.add('sinc2'); mira('acción por la sincronía', 'sinc2', false);
-  fin({ casos: casos.length + 2, malos, resultado: malos.length ? 'FALLO' : 'OK' });
+  // F-178: el aviso de un archivo del buzón, suelto o en un grupo, va con el archivo: pasa con los textos gastados y no gasta de ellos; si no presté, ni él
+  const ptr = JSON.stringify({ type: 'attachment', attachmentType: 'image', payload: 'ptr', meta: { ptr: 1 }, ptr: { v: 1 } });
+  [['aviso de una foto', ptr], ['aviso en un grupo', JSON.stringify({ type: 'nexo_grp', g: 'g', c: ptr })]].forEach(([n, wire], i) => {
+    const id = 'foto' + i; if (T && T.miraAviso) T.miraAviso(ble, id, wire);
+    rec.corte = false; mira(n, id, false, 0); rec.corte = true; mira(n + ', sin prestar', id, true, 0); rec.corte = false;
+  });
+  if (T && T.miraAviso) T.miraAviso(ble, 'habla', 'mira el ptr'); mira('un texto que dice ptr', 'habla', true, 0);
+  fin({ casos: casos.length + 7, malos, resultado: malos.length ? 'FALLO' : 'OK' });
 })().catch((e) => fin({ resultado: 'FALLO', error: String((e && e.stack) || e).slice(0, 300) }));

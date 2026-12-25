@@ -14,6 +14,7 @@ import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-9
 import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; // F-90
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
 import { cuentaVieja } from './cuenta_vieja.js'; // F-79
+import { miraAviso } from '../net/gw_texto.js';
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
 import { rxTandaRed } from './rx_disco.js'; // F-73, F-168
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
@@ -613,6 +614,7 @@ export const BLE_LINK_METHODS = {
       try { if (this.net && this.ackSystem && typeof this.net.online === 'function' && this.net.online() && typeof this.net.alcFalla === 'function') this.net.alcFalla(nx); } catch (x) {}
       return Promise.reject(Object.assign(new Error('Sin internet'), { code: 'PEER_ABSENT' }));
     }
+    miraAviso(this, msgId, content); // F-178
     console.log('[NET] ' + msgId + ' al buzón de internet de ' + nx);
     var self = this;
     // P4·F4: si el buzón falla o no acusa en su plazo, «le llega por buzón/FCM» ya no se cree (net.alcanza false) hasta que llegue algo real suyo

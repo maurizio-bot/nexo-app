@@ -1,4 +1,5 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
+import { miraAviso } from '../net/gw_texto.js';
 import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _isResendable, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _vaultLoadMessages, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js'; import { nfPone } from './sello_nombre.js'; import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { sinAcuseVencido, vencido } from '../core/late_ts.js'; // F-119
@@ -452,6 +453,7 @@ export const BLE_SEND_METHODS = {
 
         // M11c (06-12): por dónde sale lo decide elegir() (src/core/ruta/elegir.js): directo listo (escalón 3: cerca, el texto por
         // Bluetooth) > Jump (v6.3.0: ruta por otro teléfono) > buzón de internet > en cola pidiendo el enlace. Aquí solo se ejecuta.
+        miraAviso(self, msgId, content); // F-178
         var relayHop = self.relay && self.relay.relayHop(uuid);
         var sinGw = !!(self.net && self.net.gw && self.net.gw.rec && self.net.gw.rec.frena(msgId)); // F-150: gastó sus textos de hoy por el internet de otro
         var ruta = typeof self._rutaElegir === 'function' && /^nx[0-9a-z]{8}$/.test(uuid)
