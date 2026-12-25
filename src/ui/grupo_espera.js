@@ -34,6 +34,7 @@ function _mira() {
 }
 /** manda(mensaje con su contenido | null si venció, {cid, id}, mensaje) → promesa */
 export function grupoEsperaInicia(manda) {
+  if (typeof window === 'undefined') return; // (pruebas sin navegador)
   _manda = manda;
   ['nexo:gwcuenta', 'nexo:net:change'].forEach(function(e) { window.addEventListener(e, function() { if (_iv) setTimeout(_mira, 1500); }); });
   setTimeout(_late, 5000);
