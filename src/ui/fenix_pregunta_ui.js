@@ -8,9 +8,10 @@
 import { t, getLang } from './i18n.js';
 import { appLockConfirm } from './app_lock.js';
 import { _showInfoToast } from './ui_bits.js';
+import { fenixGuardaAjustes } from './fenix_guarda_ui.js';
 
 function _fx() { return (typeof window !== 'undefined' && window.bleInterface && window.bleInterface.fenix) || null; }
-function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+export function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function _quita(id) { var e = document.getElementById(id); if (e) e.remove(); }
 function _hora(ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' (' + d.getDate() + '/' + (d.getMonth() + 1) + ')'; }
 // Cuánto falta, no qué día: la espera la cuenta el teléfono encendido y puede alargarse
@@ -18,7 +19,7 @@ function _dia(ms) { var n = Math.max(1, Math.min(7, Math.ceil(((ms > 0 ? ms : In
 var _titulo = function() { return t('fxp_t', '💬 Tu pregunta personal'); };
 
 // Tarjeta centrada (.nx-ask). partes: elementos ya hechos; botones: { label, cls, primary, go(btn) } (go cierra si hace falta)
-function _tarjeta(id, titulo, partes, botones) {
+export function _tarjeta(id, titulo, partes, botones) {
   _quita(id);
   var box = _el('div', 'nx-ask'), card = _el('div', 'nx-fenix-card nx-ask-card'), row = _el('div', 'nx-ask-actions');
   box.id = id; box.style.zIndex = '2147483647'; box.style.overflowY = 'auto';
@@ -40,7 +41,7 @@ function _campo(cls, ph, max) {
 }
 
 // ---------- Ajustes → Fénix ----------
-function _nombre(g) {
+export function _nombre(g) {
   var l = []; try { l = window.bleInterface.getBLEContacts() || []; } catch (e) {}
   var c = l.find(function(x) { return String(x.nexoId || x.deviceUUID || '').toLowerCase() === g; });
   return (c && c.name) || String(g).toUpperCase();
@@ -70,6 +71,7 @@ export function fenixPreguntaAjustes(cont) {
     }).then(function(m) { if (!m) { _showInfoToast(t('fxp_quitada', '💬 Pregunta personal quitada'), 3000); otra(); } });
   };
   cont.appendChild(x);
+  fenixGuardaAjustes(cont, otra);
 }
 function _desbloquea() {
   return appLockConfirm(_titulo()).then(function(r) {
@@ -110,13 +112,14 @@ export function fenixPuerta(para) {
   };
   return new Promise(function(fin) {
     if (!fx || !fx.puertaEstado) return no('roto', 0, fin);
+    if (para === 'pin' && fx._gdPinLibre && fx._gdPinLibre()) return fin(true); // queda uno y ya pasaron los 7 días (fenix_guarda.js)
     fx.puertaEstado().then(function(e) {
       if (!e.pide) return fin(true);
       if (e.roto) return no('roto', 0, fin);
       var q = _el('div', 'nx-ask-text preg-la', e.q), a = _campo('preg-a', t('fxp_ph_act', 'Tu respuesta actual'), 120);
       q.style.color = 'var(--nx-text)'; q.style.fontSize = '16px'; q.style.overflowWrap = 'anywhere';
       var nota = mover ? t('fxp_tomar', 'Así, a quien tome tu teléfono desbloqueado no le basta con su PIN.') : _persona(aqui);
-      var box = _tarjeta(PUERTA, _titulo(), (mover ? [] : [t('fxp_prim', 'Primero contesta la que tienes ahora.')]).concat([q, a, nota]), [
+      var box = _tarjeta(PUERTA, _titulo(), (mover || para === 'guarda' ? [] : [t('fxp_prim', 'Primero contesta la que tienes ahora.')]).concat([q, a, nota]), [
         { label: t('fxp_no', 'No la recuerdo'), cls: 'preg-no', go: function() { no('olvido', 0, fin); } },
         { label: t('fxp_seguir', 'Seguir'), primary: true, cls: 'preg-ok', go: function(b) {
           b.disabled = a.disabled = true; box.querySelector('.preg-no').disabled = true;

@@ -80,4 +80,13 @@ export default {
   gwc_tot: "Tu as prêté {a} · On t'a prêté {b}",
   gwc_fin_t: "Tu as utilisé ton internet prêté de ce mois",
   gwc_fin: "Dès que ton téléphone prête, tu en as de nouveau. Sinon, il se renouvelle le {f}. Tes messages texte continuent de partir.",
+  fxg_t: "Votre sauvegarde change dans {d}",
+  fxg_x: "{n} gardait une partie. D'ici là, si vous perdez ce téléphone, vous pourriez avoir besoin de son aide pour récupérer votre compte. Si vous répondez à votre question, le changement se fait maintenant.",
+  fxg_t2: "Votre sauvegarde reste comme avant",
+  fxg_x2: "{n} gardait une partie et, parmi les contacts d'avant, plus personne ne la garde. Votre sauvegarde changera quand vous répondrez à votre question.",
+  fxg_si: "Répondre",
+  fxg_ya: "C'est fait : votre sauvegarde change maintenant",
+  fxg_pend: "Changement en attente : {d}",
+  fxg_pend2: "Changement en attente : quand vous répondrez à votre question",
+  fxg_nuevos: "Nouveaux contacts pouvant garder votre sauvegarde : {n}",
 };

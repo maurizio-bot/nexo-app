@@ -80,4 +80,13 @@ export default {
   gwc_tot: "Verliehen: {a} · Geliehen: {b}",
   gwc_fin_t: "Du hast dein geliehenes Internet für diesen Monat verbraucht",
   gwc_fin: "Sobald dein Handy verleiht, hast du wieder welches. Sonst erneuert es sich am {f}. Deine Textnachrichten gehen weiter raus.",
+  fxg_t: "Deine Sicherung ändert sich. Verbleibend: {d}",
+  fxg_x: "{n} hat einen Teil aufbewahrt. Wenn du dieses Telefon bis dahin verlierst, brauchst du vielleicht die Hilfe dieser Person, um dein Konto wiederherzustellen. Wenn du deine Frage beantwortest, ändert sie sich jetzt.",
+  fxg_t2: "Deine Sicherung bleibt, wie sie war",
+  fxg_x2: "{n} hat einen Teil aufbewahrt, und von den bisherigen Kontakten ist niemand mehr da, der ihn aufbewahrt. Deine Sicherung ändert sich, sobald du deine Frage beantwortest.",
+  fxg_si: "Antworten",
+  fxg_ya: "Fertig: Deine Sicherung ändert sich jetzt",
+  fxg_pend: "Ausstehende Änderung: {d}",
+  fxg_pend2: "Ausstehende Änderung: sobald du deine Frage beantwortest",
+  fxg_nuevos: "Neue Kontakte, die deine Sicherung aufbewahren können: {n}",
 };

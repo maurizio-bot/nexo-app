@@ -2,7 +2,7 @@
 // inmediato, pero el respaldo cambia a los 7 días de teléfono encendido. La app entera, por la pantalla. A tiene 3 contactos: B, C y D.
 //  G1 la pregunta protege; G2 D sale en el acto y el respaldo sigue igual (3 de 3, la misma copia en B y C, y D conserva su parte); G3 ni cerrar la app,
 //  ni reiniciar el teléfono, ni 6 días lo cambian; G4 a los 7 días, copia nueva con B y C (2 de 2); G5 al bloqueado no se le pide que borre nada;
-//  G6 el aviso al borrado (pierde la caja de escribir, y podría borrar a su vez a A: su app tiraría la parte) espera a que su parte ya no haga falta; G7 y entonces le llega.
+//  G6 el aviso al borrado (pierde la caja de escribir, y podría borrar a su vez a A: su app tiraría la parte) espera a que su parte ya no haga falta; G7 y entonces le llega; G8 la tarjeta dice que cambia en 7 días; G9 y Ajustes, cuánto falta.
 // El tiempo es el que cuenta el teléfono (nat.A.reloj), no la fecha. Uso: node guardianborrado.js <dir_build> [--bloquear]
 'use strict';
 const fs = require('fs');
@@ -108,6 +108,13 @@ const tiene = async (p, con, t) => ((await p.win.vaultLoadMessages(con)) || []).
   r.G2_en_el_acto = BLOQ ? Object.keys(JSON.parse(P.A.win.localStorage.getItem('nexo_blocked') || '{}')).join() === ids.D : !(P.A.win.vaultLoadContacts() || []).some((c) => String(c.nexoId).toLowerCase() === ids.D);
   const sinCaja = () => !!((P.D.win.vaultLoadContacts() || []).find((c) => String(c.nexoId).toLowerCase() === idA) || {}).sinMi;
   r.G2_vueltas_s = await vueltas(4); r.G2_sigue_igual = igual(); r.G2_foto = [F0.slice(0, 12), foto().slice(0, 12)];
+  // Lo que se ve: la tarjeta, y la línea en Ajustes; «Ahora no» no cambia nada
+  const dA = () => P.A.win.document, tarj = () => dA().getElementById('nexo-fenix-guarda');
+  r.G8_tarjeta_s = await waitFor(tarj, 8000); const dice = (tarj() || {}).textContent || ''; r.G8_dice = /Tu respaldo cambia en 7 días/.test(dice) && /^.*D guardaba una parte/.test(dice) && !/✕/.test(dice);
+  click(P.A.win, tarj() && tarj().querySelector('.guarda-no')); await sleep(200);
+  P.A.win.dispatchEvent(new P.A.win.CustomEvent('nexo:ui:settings')); await waitFor(() => dA().querySelector('.guarda-linea'), 8000);
+  r.G9_ajustes = !tarj() && /Cambio pendiente: 7 días/.test((dA().getElementById('nexo-fenix-preg-box') || {}).textContent || '') && !!dA().getElementById('nexo-fenix-guarda-si');
+  for (let i = 0; i < 4 && dA().getElementById('nexo-settings-sheet'); i++) { click(P.A.win, dA().getElementById('nexo-settings-close')); await sleep(400); }
   const luego = async (ms) => { nat.A.reloj = nat.A.reloj || { ms: 1000, arranque: 1 }; await vueltas(2); nat.A.reloj.ms += ms; return vueltas(3); };
   r.G3_tres_dias_s = await luego(3 * DIA);
   P.A.win.close(); nat.A.destroyActivity(); await sleep(1500); nat.A.reloj = { ms: 1000, arranque: 2 }; nat.A.load(); P.A = await boot('A', nat.A); fa = P.A.bi.fenix;

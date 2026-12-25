@@ -80,4 +80,13 @@ export default {
   gwc_tot: "Has prestado {a} · Te han prestado {b}",
   gwc_fin_t: "Ya usaste tu internet prestado de este mes",
   gwc_fin: "En cuanto tu teléfono preste, vuelves a tener. Si no, se renueva el {f}. Tus mensajes de texto siguen saliendo.",
+  fxg_t: "Tu respaldo cambia en {d}",
+  fxg_x: "{n} guardaba una parte. Hasta entonces, si pierdes este teléfono podrías necesitar su ayuda para recuperar tu cuenta. Si contestas tu pregunta, cambia ahora.",
+  fxg_t2: "Tu respaldo sigue como estaba",
+  fxg_x2: "{n} guardaba una parte y no queda nadie de antes que la guarde. Tu respaldo cambiará cuando contestes tu pregunta.",
+  fxg_si: "Contestar",
+  fxg_ya: "Listo: tu respaldo cambia ahora",
+  fxg_pend: "Cambio pendiente: {d}",
+  fxg_pend2: "Cambio pendiente: cuando contestes tu pregunta",
+  fxg_nuevos: "Contactos nuevos que pueden guardar tu respaldo: {n}",
 };

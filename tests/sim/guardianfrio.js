@@ -2,7 +2,7 @@
 // guardianborrado.js. Cada caso: contactos de antes con su parte y la pregunta puesta; se mira qué partes tiene cada teléfono y quiénes juntan las que hacen falta.
 //  L1 otro agrega 2 y borra a todos: los suyos no reciben nada en 30 días; L2 agrega 10 y pasan los días: algunos guardan parte, pero nunca bastan entre ellos, ni con uno de antes;
 //  L3 adelantar la fecha no acorta nada; L4 el ID de un amigo con otra clave es alguien nuevo: 7 días, y no recibe nada antes; L5 contestar lo hace al momento; mal contestada, no
-//  P1 queda uno: hasta los 7 días el PIN del respaldo pide la respuesta, después no, y el respaldo sale con él; P2 borrar y bloquear con 1 a 5 contactos: 4 o 3 al momento, menos a los
+//  P1 queda uno: hasta los 7 días el PIN del respaldo pide la respuesta, después no (tampoco la pantalla), y el respaldo sale con él; P2 borrar y bloquear con 1 a 5 contactos: 4 o 3 al momento, menos a los
 //  7 días, sin nadie de antes hasta contestar; P3 desbloquear: vuelve sin esperar y sin copia nueva; P4 durante la espera los de antes juntan lo que hace falta; P5 apartar a dos seguidos
 //  con una parte a medio entregar: la copia que espera se acaba de entregar; P6 apartar a otro no alarga ni acorta el plazo del primero.
 // El tiempo es el que cuenta el teléfono (tel.ms); la fecha va aparte. Uso: node guardianfrio.js [caso]
@@ -18,7 +18,7 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', DIA = 8640000
   const tel = { ms: 1000, arranque: 1 }, files = new Map();
   w.Capacitor = { Plugins: { NexoBLE: { fxTiempo: async () => Object.assign({}, tel), loadFromFile: async ({ filename: f }) => (files.has(f) ? { exists: true, content: files.get(f) } : { exists: false }), saveToFile: async ({ filename: f, content }) => { files.set(f, content); return {}; }, deleteFile: async ({ filename: f }) => { files.delete(f); return {}; } } } };
   global.Capacitor = w.Capacitor;
-  const F = await importSrc('fenix/fenix.js'), B = await importSrc('ui/bloqueo.js'), ME = 'nxzzzzzzzz', nx = (l) => 'nx' + l.repeat(8), ok = {}, info = {};
+  const F = await importSrc('fenix/fenix.js'), B = await importSrc('ui/bloqueo.js'), U = await importSrc('ui/fenix_pregunta_ui.js'), ME = 'nxzzzzzzzz', nx = (l) => 'nx' + l.repeat(8), ok = {}, info = {};
   const con = (l, k) => ({ nexoId: nx(l), publicKey: 'pk-' + (k || l), proto: 2, fx: 9, pg: 1, name: l });
   // El dueño con `letras` de contactos; tl = lo que guarda cada teléfono; lejos = sin conexión
   const monta = async (letras) => {
@@ -66,9 +66,9 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', DIA = 8640000
     return (mala && p.ok === true && m.f.state.t === 2 && m.f.state.n === 2 && m.quien() === 'bx' && m.foto() !== m.F0) || [mala, p, m.foto().slice(0, 9), m.quien()];
   });
   await caso('P1_PIN_con_uno_solo', async () => {
-    const m = await monta('bc'); await m.borra('c'); const ya = await m.f.puertaPin(); await m.pasa(6.5); const seis = await m.f.puertaPin(); await m.pasa(1); const luego = await m.f.puertaPin(), pide = m.f.status ? m.f.status().needPin : null;
+    const m = await monta('bc'); await m.borra('c'); const ya = await m.f.puertaPin(); await m.pasa(6.5); const seis = await m.f.puertaPin(); await m.pasa(1); w.bleInterface = { fenix: m.f, getBLEContacts: () => m.cs }; const pant = await Promise.race([U.fenixPuerta('pin'), new Promise((r) => setTimeout(() => r('pregunta'), 1500))]); const luego = await m.f.puertaPin(), pide = m.f.status ? m.f.status().needPin : null;
     await m.f.setPin('48392071'); await m.v(5); const s = m.f.state; await m.pasa(1);
-    return (!ya && !seis && luego && pide === true && s.pin === true && s.t === 1 && m.quien() === 'b') || [ya, seis, luego, pide, m.foto().slice(0, 9), m.tl];
+    return (!ya && !seis && pant === true && luego && pide === true && s.pin === true && s.t === 1 && m.quien() === 'b') || [ya, seis, pant, luego, pide, m.foto().slice(0, 9), m.tl];
   });
   for (const via of ['borra', 'bloquea']) await caso('P2_' + via + '_con_1_a_5', async () => {
     const r = {};

@@ -80,4 +80,13 @@ export default {
   gwc_tot: "Kamu meminjamkan {a} · Kamu dipinjami {b}",
   gwc_fin_t: "Internet pinjamanmu bulan ini sudah terpakai",
   gwc_fin: "Begitu ponselmu meminjamkan, kamu punya lagi. Jika tidak, diperbarui pada {f}. Pesan teksmu tetap terkirim.",
+  fxg_t: "Cadanganmu berubah dalam {d}",
+  fxg_x: "{n} menyimpan satu bagian. Sampai saat itu, jika ponsel ini hilang, kamu mungkin memerlukan bantuannya untuk memulihkan akunmu. Jika kamu menjawab pertanyaanmu, cadangan berubah sekarang.",
+  fxg_t2: "Cadanganmu tetap seperti semula",
+  fxg_x2: "{n} menyimpan satu bagian dan tidak ada lagi kontak sebelumnya yang menyimpannya. Cadanganmu akan berubah saat kamu menjawab pertanyaanmu.",
+  fxg_si: "Jawab",
+  fxg_ya: "Selesai: cadanganmu berubah sekarang",
+  fxg_pend: "Perubahan tertunda: {d}",
+  fxg_pend2: "Perubahan tertunda: saat kamu menjawab pertanyaanmu",
+  fxg_nuevos: "Kontak baru yang bisa menyimpan cadanganmu: {n}",
 };

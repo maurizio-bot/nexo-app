@@ -80,4 +80,13 @@ export default {
   gwc_tot: "You've lent {a} · You've borrowed {b}",
   gwc_fin_t: "You've used your borrowed internet for this month",
   gwc_fin: "As soon as your phone lends, you'll have more. Otherwise, it renews on {f}. Your text messages keep going out.",
+  fxg_t: "Your backup changes in {d}",
+  fxg_x: "{n} was keeping a part. Until then, if you lose this phone you might need their help to recover your account. If you answer your question, it changes now.",
+  fxg_t2: "Your backup stays as it was",
+  fxg_x2: "{n} was keeping a part, and nobody from before is left to keep it. Your backup will change when you answer your question.",
+  fxg_si: "Answer",
+  fxg_ya: "Done: your backup changes now",
+  fxg_pend: "Pending change: {d}",
+  fxg_pend2: "Pending change: when you answer your question",
+  fxg_nuevos: "New contacts who can keep your backup: {n}",
 };
