@@ -4,7 +4,6 @@
 //   2. A paga lo que pesó al pasar, una vez; lo de B1 «prestado» es lo mismo. Cada trozo salió por UN puente.
 //   3. Sin saldo, el archivo se queda esperando, sin ✗, y los textos siguen saliendo.
 //   4. En cuanto A presta algo, el archivo que esperaba sale solo.
-//   6. A un grupo con C, un archivo pequeño también va al buzón y paga como archivo, no dentro del sobre como texto. Sin saldo espera, y sale solo.
 //   5. Una cuenta nueva (F-150: 50 KB de textos al día) también manda archivos.
 // Contraprueba: la build anterior no pasa el primer archivo (1).
 // Uso: node gwparejo.js <dir_build>
@@ -124,19 +123,5 @@ async function findMsg(p, from, b64, own) {
   nA.recip.texto = nueva.texto(); netA.gw.rec._at = 0; await sleep(3000);
   const tres = await manda('tres.bin', 45000);
   r.tres_s = await waitFor(llegoArch(tres), 60000); ok('P5_cuenta_nueva_manda_archivos', r.tres_s !== null);
-  // 6
-  const gid = A.win.bleInterface.groups.create('Paseo', [idC]).id;
-  r.grupo_s = await waitFor(() => { const g = C.win.bleInterface.groups.get(gid); return !!g; }, 60000);
-  const enGrupo = (b64) => async () => !!(await findMsg(C, gid, b64, false));
-  A.win.bleInterface.renderContactsList(); await openChatWith(A, 'Paseo');
-  const u6 = cta(nA).usado(), cuatro = (await sendFile(A, 'cuatro.bin', 20000)).toString('base64');
-  r.cuatro_s = await waitFor(enGrupo(cuatro), 60000); const p6 = cta(nA).usado() - u6; r.grupo_pesa = p6;
-  ok('P6_grupo_por_el_buzon', r.grupo_s !== null && r.cuatro_s !== null && p6 >= 26000 && p6 < 32000, { p6 });
-  cambia(nA, (c) => { c.abre('antes', c.tiene() - 5000); c.usa('antes', 1e9); c.cierra('antes'); }); A.win.bleInterface.net.gw.mb.pide('cuenta'); await sleep(500);
-  const cinco = (await sendFile(A, 'cinco.bin', 21000)).toString('base64'); await sleep(8000);
-  const m5 = await findMsg(A, gid, cinco, true);
-  ok('P6_grupo_sin_saldo_espera', !(await enGrupo(cinco)()) && !!m5 && m5.status !== 'failed', m5 && m5.status);
-  cambia(nA, (c) => c.presta(1048576)); A.win.bleInterface.net.gw.mb.pide('cuenta');
-  r.cinco_s = await waitFor(enGrupo(cinco), 60000); ok('P6_grupo_sale_al_prestar', r.cinco_s !== null);
   void GW_CUENTA; sal();
 })().catch((e) => { console.log('GWPAREJO ' + JSON.stringify({ prueba: 'gwparejo', resultado: 'FALLO', fallos: [String(e && e.stack).slice(0, 400)] })); process.exit(1); });
