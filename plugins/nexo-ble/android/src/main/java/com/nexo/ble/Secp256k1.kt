@@ -56,10 +56,15 @@ object Secp256k1 {
     // F-32: k·G con la tabla de siempre (base fija, 4 bits por vez): 64 sumas y ningún doblado, en vez de 256 doblados y ~128 sumas. La escucha
     // hace miles al día (identificarse ante cada relé, cada ✓✓, las etiquetas): el resultado es el mismo, bit a bit. TABLA[i][j-1] = j·16^i·G
     private val TABLA: Array<Array<J>> by lazy {
-        var b = G
-        Array(64) { var p = INF; val f = Array(15) { p = add(p, b); p }; b = plano(add(f[14], b)); Array(15) { plano(f[it]) } }
+        // todo en jacobianas y UNA sola inversión para las 960 (la de cada una sale multiplicando): se hace una vez por proceso
+        var b = G; val js = ArrayList<J>(960)
+        repeat(64) { var p = b; js.add(p); repeat(14) { p = add(p, b); js.add(p) }; b = add(p, b) }
+        val pre = ArrayList<BigInteger>(960); var m = BigInteger.ONE
+        for (j in js) { pre.add(m); m = m.multiply(j.z).mod(P) }
+        var inv = m.modInverse(P); val o = arrayOfNulls<J>(960)
+        for (i in 959 downTo 0) { val zi = inv.multiply(pre[i]).mod(P); inv = inv.multiply(js[i].z).mod(P); val z2 = zi.multiply(zi).mod(P); o[i] = J(js[i].x.multiply(z2).mod(P), js[i].y.multiply(z2).multiply(zi).mod(P), BigInteger.ONE) }
+        Array(64) { i -> Array(15) { j -> o[i * 15 + j]!! } }
     }
-    private fun plano(p: J): J { val (x, y) = affine(p); return J(x, y, BigInteger.ONE) }
     // add con q.z = 1
     private fun suma(p: J, q: J): J {
         if (p.z.signum() == 0) return q
