@@ -102,6 +102,29 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', DIA = 8640000
     return uno === 2 || [uno, m.foto().slice(0, 9), JSON.stringify(m.f.state.gd)];
   });
 
+  // Un teléfono que dice ser un amigo y no guarda nada contesta al pingeo «no lo tengo» (como _onPong), y entonces se le vuelve a entregar
+  const sinParte = (m) => { const p0 = m.f._ping; m.f._ping = (g, dev, n) => { p0(g, dev, n); if (!m.tl[g] || m.tl[g].ep !== n.ep) n.ep = -1; }; m.f._tocaPrueba = () => true; };
+  await caso('L7_borra_a_todos_y_vuelven_con_otra_clave', async () => {
+    const m = await monta('bcd'); for (const l of 'bcd') { await m.borra(l); delete m.tl[nx(l)]; } sinParte(m); for (const l of 'bcd') await m.agrega(l, l + '2'); await m.v(4); const ya = Object.keys(m.tl); await m.pasa(30);
+    return (!ya.length && !Object.keys(m.tl).length) || [ya, m.tl];
+  });
+  await caso('L8_uno_vuelve_con_otra_clave_y_no_guarda_nada', async () => {
+    const r = {}; for (const L of ['bcd', 'bcdef', 'bcdefg']) { const m = await monta(L); await m.borra('d'); delete m.tl[nx('d')]; sinParte(m); await m.agrega('d', 'otra'); await m.v(4); await m.pasa(6.5); const seis = !!m.tl[nx('d')]; await m.pasa(8); r[L] = [seis, m.juntan(L)]; }
+    return JSON.stringify(Object.values(r)) === '[[false,true],[false,true],[false,true]]' || r;
+  });
+  await caso('P7_uno_de_antes_vuelve_durante_la_espera', async () => {
+    const m = await monta('bcd'); m.f.state.nodes[nx('d')].lost = true; m.f.state.nodes[nx('d')].ep = -1; delete m.tl[nx('d')]; await m.borra('c'); const para = m.f._gdPara(m.f._eligible()); await m.v(4);
+    return (para && m.f.state.t === 3 && !m.f.state.nodes[nx('d')].lost && m.tl[nx('d')] && m.tl[nx('d')].ep === m.f.state.ep && m.juntan('bcd')) || [para, m.f.state.nodes, m.tl];
+  });
+  await caso('P8_contestada_con_uno_solo_y_sin_poner_el_PIN', async () => { // vale para ese rato, no para siempre
+    const m = await monta('bc'); await m.borra('c'); await m.f.puertaPregunta(A); m.f._pase = null; await m.v(); const ya = await m.f.puertaPin(); tel.ms += 3600000; await m.v(); const hora = await m.f.puertaPin(); await m.pasa(7.5); const siete = await m.f.puertaPin();
+    return (ya && !hora && siete) || [ya, hora, siete, m.f.state.gd];
+  });
+  await caso('P9_los_de_antes_se_guardan_al_momento', async () => {
+    const m = await monta('bcd'); delete m.f.state.gd; m.f._eligible(); let g = 0; const s0 = m.f._saveState; m.f._saveState = async function () { g++; return s0.apply(this, arguments); }; await m.f._gdMira();
+    return (g > 0 && !!m.f.state.gd) || g;
+  });
+
   // Por la pantalla: se pulsa lo que pulsa la persona, y detrás está el motor de verdad
   const d = w.document, hasta = async (fn) => { for (let i = 0; i < 400; i++) { const x = fn(); if (x) return x; await new Promise((r) => setTimeout(r, 25)); } return null; };
   const pulsa = (sel) => { const e = d.querySelector(sel); if (e) e.click(); return !!e; }, lineas = () => Array.from(d.querySelectorAll('.guarda-linea')).map((e) => e.textContent).join('|');

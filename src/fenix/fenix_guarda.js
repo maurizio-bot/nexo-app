@@ -7,7 +7,7 @@
  *     copia nueva y el apartado no, las partes no juntarían y nadie podría recuperar.
  * Contestar lo hace todo al momento. Sin pregunta ni firma, como siempre.
  * s.gd = { a: { nexoId: huella de su clave } de antes; nu: { nexoId: { k, z } } nuevos, con su plazo; ap: { nexoId: { z } } apartados, cada uno con el
- *          suyo; b: { z } desde que lo pendiente está pendiente; ya: 1 contestada, falta hacerlo }. Los plazos, los de fenix_plazo.js.
+ *          suyo; b: { z } desde que lo pendiente está pendiente; ya: { z } contestada, falta hacerlo }. Los plazos, los de fenix_plazo.js.
  */
 import { sha256 } from '@noble/hashes/sha2.js';
 import { _nid, _isNx, _hex, _utf8 } from './fenix_util.js';
@@ -15,7 +15,7 @@ import { fmHay } from './fenix_firma.js';
 import { fxMarca, fxFalta } from './fenix_plazo.js';
 import { isBlocked } from '../ui/bloqueo.js';
 
-export var GD_MS = 7 * 24 * 3600000, GD_PISO = 3, GD_NUEVOS = 2;
+export var GD_MS = 7 * 24 * 3600000, GD_PISO = 3, GD_NUEVOS = 2, GD_YA_MS = 600000;
 var GD_GUARDA_MS = 3600000;
 function _id(c) { return _nid(c.nexoId || c.deviceUUID); }
 function _k(c) { return c && c.publicKey && !c.pendingKey && !c.netHold ? _hex(sha256(_utf8(String(c.publicKey)))).slice(0, 16) : ''; }
@@ -30,13 +30,13 @@ export var fenixGuardaMixin = {
     return { a: a, nu: {}, ap: {} };
   },
   // Contestada: vale todo lo que hay, y lo pendiente se hace en la siguiente vuelta. Quien llama guarda
-  _gdBien() { if (this._gdHay()) { this.state.gd = this._gdTodos(); this.state.gd.ya = 1; setTimeout(this.tick.bind(this), 500); } },
+  _gdBien() { if (this._gdHay()) { this.state.gd = this._gdTodos(); this.state.gd.ya = {}; setTimeout(this.tick.bind(this), 500); } },
 
   // Quiénes pueden guardar una parte: sin los bloqueados y, con pregunta o firma, los de antes más los nuevos que ya cumplieron, con su tope
   _gdElige(list) {
     var self = this, l = list.filter(function(c) { return !isBlocked(_id(c)); });
     if (!self._gdHay()) return self._pgElige(l);
-    var g = self.state.gd || (self.state.gd = self._gdTodos()), nodes = self.state.nodes || {};
+    var g = self.state.gd || (self._gdSin = self.state.gd = self._gdTodos()), nodes = self.state.nodes || {};
     var antes = function(c) { return g.a[_id(c)] === _k(c); };
     l = l.filter(function(c) { var n = g.nu[_id(c)]; return antes(c) || (n && n.k === _k(c) && _cumplido(n)); });
     var tope = function(x) { // los nuevos, hasta 2 y solo con 2 o más de antes: siempre faltan 2 de antes para llegar a los necesarios
@@ -51,7 +51,8 @@ export var fenixGuardaMixin = {
   async _gdMira() {
     var s = this.state, self = this; if (!s || (this.roto && this.roto.state)) return;
     if (!this._gdHay()) { if (s.gd) { delete s.gd; await this._saveState(); } return; }
-    var g = s.gd, nuevo = !g; if (!g) g = s.gd = this._gdTodos();
+    var g = s.gd, nuevo = !g || this._gdSin === g; this._gdSin = null; // (_gdElige los puede poner antes, y no guarda)
+    if (!g) g = s.gd = this._gdTodos();
     var m = await fxMarca(), cs = {}, falta = false; if (this.state !== s || s.gd !== g) return;
     this._contacts().forEach(function(c) { var nx = _id(c); if (_isNx(nx)) cs[nx] = c; });
     var mal = function(nx) { var c = cs[nx], k = _k(c), n = g.nu[nx]; return !k || isBlocked(nx) || !(g.a[nx] === k || (n && n.k === k)); };
@@ -66,7 +67,9 @@ export var fenixGuardaMixin = {
     });
     var suma = function(o) { if (!_cumplido(o) && !fxFalta(o, m, GD_MS)) nuevo = true; if (!_cumplido(o)) falta = true; };
     Object.keys(g.nu).forEach(function(nx) { suma(g.nu[nx]); }); Object.keys(g.ap).forEach(function(nx) { suma(g.ap[nx]); }); if (g.b) suma(g.b);
-    if (this._gdBaja(this._eligible())) { if (!g.b) { g.b = {}; fxFalta(g.b, m, GD_MS); nuevo = true; } } else if (g.b || g.ya) { delete g.b; delete g.ya; nuevo = true; }
+    var el = this._eligible(); // contestada con uno solo y sin poner el PIN: no hay reparto que hacer, y vale un rato, no para siempre
+    if (g.ya) { if (!g.ya.z) nuevo = true; if (!fxFalta(g.ya, m, GD_YA_MS) && el.length < 2) { delete g.ya; nuevo = true; } }
+    if (this._gdBaja(el)) { if (!g.b) { g.b = {}; fxFalta(g.b, m, GD_MS); nuevo = true; } } else if (g.b || g.ya) { delete g.b; delete g.ya; nuevo = true; }
     // (a disco cada hora como mucho, si no hay más que contar: un reinicio pierde lo contado desde la última)
     var u = self._gdM; if (falta && m && !(u && u.b === m.b && m.e >= u.e && m.e - u.e < GD_GUARDA_MS)) nuevo = true;
     if (nuevo) { self._gdM = m; await self._saveState(); }
@@ -106,10 +109,14 @@ export var fenixGuardaMixin = {
   // La vuelta de un respaldo que espera: los mensajes, y la copia de AHORA y los pingeos a quien no está apartado
   async _gdVuelta(el) {
     var s = this.state, g = s.gd, now = Date.now(), list = Object.keys(s.nodes);
+    // Uno de antes que se daba por perdido y vuelve: su parte de la copia que espera
+    if (this._vuelven(el.filter(function(c) { return g.a[_id(c)] === _k(c); }))) await this._saveState();
     if (!s.blob && await this._maybeBackup()) await this._saveState(); // (rehecho justo antes y sin copia todavía)
     if (!this.roto.msgs) { if (s.segPend) await this._segRecifrar(); await this._segRehacer(); await this._fxSoltar(); await this._msgTick(el); }
     for (var i = 0; i < list.length; i++) {
       var nx = list[i], n = s.nodes[nx]; if (n.lost) continue;
+      // Con otra clave es alguien nuevo aunque traiga el mismo ID: nada mientras no le toque (ni pingeo: contestaría que no la tiene)
+      if (g.a[nx] !== _k(this._gdDe(nx)) && !el.some(function(c) { return _id(c) === nx; })) continue;
       // Al bloqueado no se le manda nada, salvo la parte de la copia que espera si aún le falta: sin ella no se juntaría (no lo nota: ya guardaba una)
       if ((g.ap[nx] || isBlocked(nx)) && (n.ep === s.ep || !isBlocked(nx) || g.a[nx] !== _k(this._gdDe(nx)))) continue;
       var devF = this._devArchivo(nx), dev = this._readyDevice(nx); if (!devF && !dev) continue;
