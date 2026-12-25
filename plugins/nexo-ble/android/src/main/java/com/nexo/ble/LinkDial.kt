@@ -191,21 +191,28 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             // sin clave suya («sinclave») quién es cada dirección solo se cree; si él sí tiene la mía, mi enlace no le prueba quién soy,
             // me llama por otra dirección y yo le cortaba esa llamada una y otra vez (tormenta sin fin). Se dejan los dos hasta que
             // lleguen las claves: entonces se vuelve a preguntar firmado y se queda uno.
-            if (keep != null && keep.proven) for (m in macs.sorted()) if (m != keep.mac) cut(m, "repetido")
-            // F-189 (diag. 24-12: un enlace repetido 22 min): si la regla no elige (él abrió las dos y su versión no corta), a los T_DUP_CUT se
-            // queda una. Solo entre las que llevan ese rato PROBADAS: así no vuelve la tormenta de arriba ni manda una recién nacida. Se le
-            // pregunta a la elegida y las demás se cortan en el momento en que contesta: si está muda no se toca nada, ya la corta la
-            // máquina del enlace. El orden es el de la regla de siempre (también lo usa el otro, sea cual sea su versión: con otro orden
-            // cada uno cortaba la suya); una que ya se mandó cortar no puede ser la elegida (`okAt` cambia al volver a probar). Si Android no hace caso, DUP_CUT_MAX intentos por conexión y se deja.
-            val pr = ls.filter { it.ok && it.proven && vivo(it) }
-            if (pr.map { it.mac }.distinct().size > 1 && !(keep != null && keep.proven)) {
+            // F-189: si las que valen las abrió ÉL y son varias, cuál se queda lo elige él, que las abrió: `mtu` y `okAt` no son iguales en los dos
+            // lados y, eligiendo los dos, cada uno podía cortar la suya. Yo corto solo las que sobran seguro (las que abrí yo).
+            val elige = (pref == 's' || ls.all { it.role == 's' }) && ls.filter { it.role == 's' }.map { it.mac }.distinct().size > 1
+            val suyas = if (elige) ls.filter { it.role == 's' }.map { it.mac }.toSet() else emptySet()
+            if (keep != null && keep.proven) for (m in macs.sorted()) if (m != keep.mac && m !in suyas) cut(m, "repetido")
+            // F-189 (diag. 24-12: un enlace repetido 22 min): si él no corta (versión vieja), a los T_DUP_CUT se queda una. Solo entre las que
+            // llevan ese rato PROBADAS: así no vuelve la tormenta de arriba ni manda una recién nacida. Se le pregunta a la elegida y las demás
+            // se cortan en el momento en que contesta: si está muda no se toca nada, ya la corta la máquina del enlace. Para no cruzarse con un
+            // corte suyo: él solo elige al probar una, y la prueba es nuestra respuesta; no se corta si preguntó hace menos de T_DUP_CALMA y por
+            // la que se corta ya no se le contesta (LinkFsm.contesta). Una que ya se mandó cortar no puede ser la elegida (`okAt` cambia al volver
+            // a probar). Si Android no hace caso, DUP_CUT_MAX intentos por conexión y se deja.
+            val pr = if (elige) ls.filter { it.mac in suyas && it.ok && it.proven && vivo(it) } else emptyList()
+            if (pr.map { it.mac }.distinct().size > 1) {
                 val hechas = pr.filter { now - it.okAt >= LinkConf.T_DUP_CUT_MS }
                 for (l in pr) if (now - l.okAt < LinkConf.T_DUP_CUT_MS) wakeAt(l.okAt + LinkConf.T_DUP_CUT_MS)
                 val menos = hechas.minOfOrNull { dupCut[it.mac] ?: 0 }
                 val k = mejor(hechas.filter { (dupCut[it.mac] ?: 0) == menos })
                 val sobran = if (k == null) emptyList() else hechas.map { it.mac }.distinct().sorted().filter { it != k.mac && (dupCut[it] ?: 0) < LinkConf.DUP_CUT_MAX }
+                val calma = (hechas.filter { it.mac in sobran && it.askAt > 0L }.maxOfOrNull { it.askAt } ?: -LinkConf.T_DUP_CALMA_MS) + LinkConf.T_DUP_CALMA_MS
                 if (k != null && sobran.isNotEmpty()) {
-                    if (k.ackAt == now && k.ackMs < LinkConf.T_DUP_ACK_MS) for (m in sobran) { dupCut[m] = (dupCut[m] ?: 0) + 1; cut(m, "repetido") }
+                    if (now < calma) wakeAt(calma)
+                    else if (k.ackAt == now && k.ackMs < LinkConf.T_DUP_ACK_MS) for (m in sobran) { dupCut[m] = (dupCut[m] ?: 0) + 1; cut(m, "repetido") }
                     else if (now - (dupAsk[k.mac] ?: -LinkConf.T_DUP_ASK_MS) >= LinkConf.T_DUP_ASK_MS) { dupAsk[k.mac] = now; acts.add(Action.Ask(k.mac)) }
                 }
             }

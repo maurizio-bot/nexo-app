@@ -194,6 +194,24 @@ caso('D7h (F-189) la primera que conecté fue la última en verificarse: se qued
   [['lpAck', MB2, '00000002', 'sinclave', true, 2100], {}],
   [['lpAck', MB, '00000001', 'ok', true, 2200], { [B]: ['state', 'link', 'links'] }],
 ]);
+caso('D7i (F-189) dos que abrió él, probadas, y él acaba de preguntar por la que sobra: no se corta (aún puede estar eligiendo él); a los 2,5 s sin preguntar, sí', YO, [0.5], [
+  [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+  [['sync', [], [up(MB, B)], 1100], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 1200], {}],
+  [['sync', [], [up(MB, B), up(MB2, B)], 2000], {}],
+  [['lpAck', MB2, '00000002', 'ok', true, 2100], {}],
+  [['asked', MB, 31000], {}], [['lpIn', 's', MB, B, true, 31000], {}], [['lpIn', 's', MB2, B, true, 31000], {}],
+  [['tick', 32100], { [B]: ['state', 'link', 'links'] }],
+  [['tick', 33500], { [B]: ['state', 'link', 'links'] }],
+  [['lpAck', MB2, '00000003', 'ok', true, 33600], { [B]: ['state', 'link', 'links'] }],
+]);
+caso('D7j (F-189) soy el de NEXO ID mayor y él (menor) abrió dos: cuál se queda lo elige él; yo corto al momento solo la que abrí yo', MAYOR, [0.5], [
+  [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+  [['sync', [up(MC, B)], [up(MB, B), up(MB2, B)], 1100], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 1200], { [B]: ['state', 'link', 'links'] }],
+  [['lpAck', MB2, '00000002', 'ok', true, 1300], { [B]: ['state', 'link', 'links'] }],
+  [['tick', 1400], { [B]: ['state', 'link', 'links'] }],
+]);
 caso('D7e (F-189) los dos papeles por la MISMA dirección son una sola conexión: no hay nada repetido que cortar', YO, [0.5], [
   [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
   [['sync', [up(MB, B)], [up(MB, B)], 1100], {}],

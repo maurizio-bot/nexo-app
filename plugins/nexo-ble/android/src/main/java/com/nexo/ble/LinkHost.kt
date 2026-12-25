@@ -148,7 +148,9 @@ object LinkHost {
             out(core.lpAck(mac, p.id, name, p.aw == 1 && chk != LinkLp.Check.MALA, now), now)
             return null
         }
+        core.asked(mac, now)
         if (LinkLp.proofOf(p, me, sign) == LinkLp.Proof.FIRMADO) out(core.lpIn(role, mac, p.fr, p.aw == 1, now), now)
+        if (!core.contesta(mac)) return null   // F-189
         return LinkLp.answer(p, me, awake, keysLoaded, sign)
     }
 }

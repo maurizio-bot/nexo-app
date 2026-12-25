@@ -12,7 +12,7 @@ const Cap = require('./link_cap.js');
 
 const CONF = {
   T_CONNECT_MS: 12000, T_SETUP_MS: 6000, T_HOLD_MS: 20000, T_YIELD_MS: 3000, T_YIELD_JITTER_MS: 1000, YIELD_CALM_X: 3, T_WANT_TTL_MS: 600000,
-  T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_BACK_MS: 20000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000, T_DUP_CUT_MS: 30000, T_DUP_ACK_MS: 1500, T_DUP_ASK_MS: 60000, DUP_CUT_MAX: 3,
+  T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_BACK_MS: 20000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000, T_DUP_CUT_MS: 30000, T_DUP_ACK_MS: 1500, T_DUP_CALMA_MS: 2500, T_DUP_ASK_MS: 60000, DUP_CUT_MAX: 3,
 };
 const PENDIENTE = 3, CHAT = 2;
 const normNx = (nx) => String(nx || '').trim().toLowerCase();
@@ -146,16 +146,20 @@ class LinkDial {
       let keep = mejor(ls.filter((l) => l.ok && l.role === pref));
       if (!keep && ls.every((l) => l.role === 'c')) keep = mejor(ls.filter((l) => l.ok));
       // solo se corta «por repetido» si el que se queda PROBÓ ser el contacto; sin clave suya se dejan los dos hasta que lleguen las claves (30-11, ver LinkDial.kt)
-      if (keep && keep.proven) for (const m of macs.sort()) if (m !== keep.mac) cut(m, 'repetido');
-      // F-189: la regla no elige y el otro no corta: a los T_DUP_CUT se queda una de las que probaron ser suyas (ver LinkDial.kt)
-      const pr = ls.filter((l) => l.ok && l.proven && vivo(l));
-      if (new Set(pr.map((l) => l.mac)).size > 1 && !(keep && keep.proven)) {
+      // F-189: varias abiertas por él → elige él; yo corto solo las que abrí yo y, si él no corta en T_DUP_CUT, me quedo con una (ver LinkDial.kt)
+      const deEl = [...new Set(ls.filter((l) => l.role === 's').map((l) => l.mac))];
+      const suyas = new Set(!this.antes && (pref === 's' || ls.every((l) => l.role === 's')) && deEl.length > 1 ? deEl : []);
+      if (keep && keep.proven) for (const m of macs.sort()) if (m !== keep.mac && !suyas.has(m)) cut(m, 'repetido');
+      const pr = ls.filter((l) => suyas.has(l.mac) && l.ok && l.proven && vivo(l));
+      if (new Set(pr.map((l) => l.mac)).size > 1) {
         const hechas = pr.filter((l) => now - l.okAt >= CONF.T_DUP_CUT_MS);
         for (const l of pr) if (now - l.okAt < CONF.T_DUP_CUT_MS) this._wakeAt(l.okAt + CONF.T_DUP_CUT_MS);
         const van = (l) => this.dupCut.get(l.mac) || 0, menos = Math.min(...hechas.map(van));
         const k = mejor(hechas.filter((l) => van(l) === menos)), sobran = k ? [...new Set(hechas.map((l) => l.mac))].sort().filter((m) => m !== k.mac && (this.dupCut.get(m) || 0) < CONF.DUP_CUT_MAX) : [];
+        const calma = Math.max(-CONF.T_DUP_CALMA_MS, ...hechas.filter((l) => sobran.includes(l.mac) && l.askAt > 0).map((l) => l.askAt)) + CONF.T_DUP_CALMA_MS;
         if (sobran.length) {
-          if (k.ackAt === now && k.ackMs < CONF.T_DUP_ACK_MS) for (const m of sobran) { this.dupCut.set(m, (this.dupCut.get(m) || 0) + 1); cut(m, 'repetido'); }
+          if (now < calma) this._wakeAt(calma);
+          else if (k.ackAt === now && k.ackMs < CONF.T_DUP_ACK_MS) for (const m of sobran) { this.dupCut.set(m, (this.dupCut.get(m) || 0) + 1); cut(m, 'repetido'); }
           else if (now - (this.dupAsk.has(k.mac) ? this.dupAsk.get(k.mac) : -CONF.T_DUP_ASK_MS) >= CONF.T_DUP_ASK_MS) { this.dupAsk.set(k.mac, now); acts.push({ t: 'ask', mac: k.mac }); }
         }
       }

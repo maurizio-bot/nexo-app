@@ -16,6 +16,8 @@ class LinkCore {
   identified(mac, nx, now) { return this._after(this.fsm.identified(mac, nx, now), now); }
   services(mac, ok, now) { return this._after(this.fsm.services(mac, ok, now), now); }
   heard(role, mac, now) { this.fsm.heard(role, mac, now); return []; }
+  asked(mac, now) { this.fsm.asked(mac, now); return []; }
+  contesta(mac) { return this.fsm.contesta(mac); }
   lpIn(role, mac, nx, aw, now) { return this._after(this.fsm.lpIn(role, mac, nx, aw, now), now); }
   lpTarget(mac, id) { return this.fsm.lpTarget(mac, id); }
   lpAck(mac, id, check, aw, now) { return this._after(this.fsm.lpAck(mac, id, check, aw, now), now); }

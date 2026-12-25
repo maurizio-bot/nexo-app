@@ -32,7 +32,7 @@ function corre({ myA, myB, abre, muda, mudas, sordoA, viejaB, sinClaveB, datos, 
         const id = o.id; if (q === 'A') preguntas++;
         pon(now + 50, () => { if (c.viva && !mudaAhora(c)) {
           // como LinkHost.lpRx: se apunta la pregunta y por una conexión que se está cortando no se contesta (las versiones de antes, sí)
-          const nueva = t[p].f.asked && !(vieja || '').includes(p); if (nueva) t[p].f.asked(c['mac' + p], now);
+          const nueva = t[p].f.asked && !(vieja || '').includes(p) && !(viejaB && p === 'B'); if (nueva) t[p].f.asked(c['mac' + p], now);
           haz(p, t[p].f.lpIn(c.ab === p ? 'c' : 's', c['mac' + p], t[q].my, true, now));
           if (nueva && !t[p].f.contesta(c['mac' + p])) return;
           if (pierde && pierde.q === q && pierde.i === c.i && perdidas < pierde.n) { perdidas++; return; }
@@ -70,6 +70,7 @@ let r;
 // el caso del diagnóstico: él abrió las dos y su versión no corta
 r = corre({ myA: A, myB: B, abre: dos, viejaB: true, hasta: 10 * 60000 });
 exige('queda_una', r.quedan.length === 1 && r.minVivas >= 1 && r.cortes.length === 1, r);
+ver.queda_una_a_los_s = Math.round((r.cortes[0] || { at: 0 }).at / 100) / 10;
 // una enmudece, a cualquier hora alrededor de los 30 s y sea cual sea: la que contesta no se corta nunca
 for (const i of [0, 1]) {
   const malos = [];
