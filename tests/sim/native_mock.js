@@ -2206,7 +2206,7 @@ class NativePhone {
         self.radio.wdGroups = self.radio.wdGroups || new Map();
         self.radio.wdGroups.set(ssid, { host: self, pass, port, id: a.transferId, bigToken: a.bigToken || null, token: a.token || null, size: a.size || 0 });
         self.stats.wdGroups = (self.stats.wdGroups || 0) + 1;
-        setTimeout(() => c.resolve({ ssid, passphrase: pass, port, groupMs: usa ? 20 : 1500, listo: usa, attempts: 1, reasons: '', apStart: 5180, groupMhz: 5180 }), usa ? 20 : 1500); // 3258: como el nativo
+        setTimeout(() => c.resolve({ ssid, passphrase: pass, port, groupMs: usa ? 20 : 1500, listo: usa, attempts: 1, reasons: '', apStart: 5180, groupMhz: 5180, have: a.bigToken && !self.opts.wdSinHave && self.bigPartial ? self.bigPartial.get(a.transferId) || 0 : 0 }), usa ? 20 : 1500); // 3258: como el nativo · F-109: have = lo ya bajado (wdSinHave: build anterior)
         setTimeout(() => { if (self.radio.wdGroups.get(ssid)) { self.radio.wdGroups.delete(ssid); if (a.bigToken) self.emit('onBigDone', { id: a.transferId, dir: 'in', ok: false, error: 'Accept timed out' }); else self.emit('onWifiDirectReceived', { transferId: a.transferId, error: 'Accept timed out' }); } }, 90000);
       }),
       // F-30: el grupo preparado (Kotlin wifiDirectPrepareImpl): para UN contacto, sin puerto ni transferencia hasta la oferta; se baja con off o al vencer.
@@ -2256,7 +2256,7 @@ class NativePhone {
           if (!b || !b.done) return c.reject('Nada que enviar', 'BIG_NONE');
           if (g.bigToken !== a.bigToken) return setTimeout(() => c.reject('Envío fallido: sin confirmación', 'WD_SEND'), 2000);
           self.radio.wdGroups.delete(a.ssid);
-          return setTimeout(() => self._bigPush(g.host, b, a.transferId, 2e6, () => self.radio.inRange(self, g.host) && !self.offline && !g.host.offline, c, { joinMs: 2000 }, 'WD_SEND'), 2000);
+          return setTimeout(() => self._bigPush(g.host, b, a.transferId, 2e6, () => self.radio.inRange(self, g.host) && !self.offline && !g.host.offline, c, { joinMs: 2000 }, 'WD_SEND', a.from), 2000);
         }
         const ms = 2000 + Math.round(data.length / 2000);
         // 3267: opts.wdDropMs = el grupo se cae a los N ms de haberse unido (el otro se aleja, Android lo baja): el nativo real avisa con WD_SEND

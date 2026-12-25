@@ -9,55 +9,12 @@
 // El nativo (updCerca) va simulado aquí con las mismas reglas que UpdPedidos/UpdCaja, probadas en tests/kotlin.
 // Uso: node updcerca.js <dir_build>
 'use strict';
-const fs = require('fs');
-const path = require('path');
-const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
-const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
-const updNativo = require('./updcerca_nativo');
-
-const buildDir = path.resolve(process.argv[2]);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const hasta = async (f, s) => { for (let i = 0; i < s * 10; i++) { if (f()) return true; await sleep(100); } return !!f(); };
-class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
-const logs = [], MB = 1048576;
-const click = (w, el) => { if (!el) return false; el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); return true; };
-
-async function boot(name, address, radio, version) {
-  const native = new NativePhone(name, address, { readsContentFallback: true, mtu: 512, pace: [15, 15], retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown', 'onBigDone'], asymmetric: true, wifi: 'casa', noTor: true });
-  radio.add(native); native.load();
-  const vc = new VirtualConsole(); ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(new Date().toISOString().slice(14, 23) + ` [${name}] ${l}: ` + a.map(String).join(' ').slice(0, 250))));
-  const html = fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8').replace(/__NEXO_BUILD__/g, String(version));
-  const pl = native.plugin(), upd = updNativo(native, pl, version);
-  const dom = new JSDOM(html, { url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.NEXO_UPDATER = false; win.NEXO_NET_RELAYS = []; win.Capacitor = { Plugins: { NexoBLE: pl } }; win.HTMLElement.prototype.scrollTo = function () {}; } });
-  const win = dom.window; await hasta(() => win.NEXO && win.NEXO.initialized, 20); await sleep(800);
-  return { name, native, win, upd, id: () => win.bleInterface.localNexoId.toLowerCase() };
-}
+const { prepara, fin, muere, logs, sleep, hasta, click, updNativo } = require('./updcerca_tel');
+const MB = 1048576;
 
 (async () => {
-  const r = {}, radio = new Radio();
-  const [A, B] = await Promise.all([boot('A', 'AA:AA:AA:AA:AA:01', radio, 4000), boot('B', 'BB:BB:BB:BB:BB:02', radio, 3900)]);
-  A.win.bleInterface.togglePanel(); let add = null;
-  for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !A.win.bleInterface.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
-  click(A.win, add); await sleep(1500); if (A.win.document.getElementById('ble-panel').classList.contains('active')) A.win.bleInterface.togglePanel();
-  const bfA = A.win.bleInterface.bigFiles, bfB = B.win.bleInterface.bigFiles;
-  const cerca = () => bfA.route(B.id()) === 'lan' && bfB.route(A.id()) === 'lan';
-  r.preparado = await hasta(cerca, 60);
-  const fiarse = (p, o) => { const c = p.win.vaultLoadContacts().find((x) => (x.nexoId || '').toLowerCase() === o.id()); return !!(c && c.publicKey && !c.pkHearsay && !c.pkNoSig); };
-  r.claves = await hasta(() => fiarse(A, B) && fiarse(B, A), 30);
-
-  const ajustes = async (p) => { const v = p.win.document.getElementById('nexo-settings-sheet'); if (v) v.remove(); p.win.dispatchEvent(new p.win.CustomEvent('nexo:ui:settings')); await sleep(200); };
-  const lista = () => (B.win.document.getElementById('nexo-updcerca-lista') || {}).textContent || '';
-  const boton = (txt) => Array.from(B.win.document.querySelectorAll('#nexo-updcerca-lista button')).find((b) => b.textContent === txt);
-  const hoja = () => A.win.document.getElementById('nexo-updcerca-dar');
-  const toast = (p, re) => vistos[p.name].some((x) => re.test(x));
-  const vistos = { A: [], B: [] };
-  [A, B].forEach((p) => new p.win.MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => vistos[p.name].push(n.textContent || '')))).observe(p.win.document.body, { childList: true, subtree: true }));
-  const limpia = () => { vistos.A.length = 0; vistos.B.length = 0; };
-  const envios = () => A.native.calls.filter((c) => c.name === 'bigSendLan' || c.name === 'bigSendL2').length;
-  const busca = async () => { await sleep(5200); await ajustes(B); click(B.win, B.win.document.getElementById('nexo-updcerca-busca')); return hasta(() => !!boton('Pedírsela'), 15); }; // 5 s: a la misma persona no se le contesta más seguido
-  const pide = async () => { if (!(await busca())) return false; const l = lista(); click(B.win, boton('Pedírsela')); r.lista = r.lista || l; return hasta(() => !!hoja(), 20); };
-
+  const { r, A, B, bfA, bfB, cerca, fiarse, ajustes, lista, boton, hoja, toast, limpia, envios, busca, pide } = await prepara();
+  A.win.NEXO_UPDC_MS = { descanso: 1 }; // el descanso tras un no lo mira updcerca2.js
   // K1
   A.upd.apk = updNativo.apk(4000, 12 * MB);
   await ajustes(B); r.k1_boton = !!B.win.document.getElementById('nexo-updcerca-busca');
@@ -79,9 +36,9 @@ async function boot(name, address, radio, version) {
   r.k2_no = await hasta(() => toast(B, /No la pasó esta vez/), 15) && envios() === e0 && !hoja() && !B.upd.lista;
 
   // K3
-  limpia(); A.win.NEXO_UPDC_MS = { pregunta: 1500 };
+  limpia(); A.win.NEXO_UPDC_MS = { pregunta: 1500, descanso: 1 };
   r.k3_pregunta = await pide(); r.k3_se_cancela = await hasta(() => !hoja(), 15) && await hasta(() => toast(B, /No la pasó esta vez/), 15) && envios() === e0;
-  A.win.NEXO_UPDC_MS = null;
+  A.win.NEXO_UPDC_MS = { descanso: 1 };
 
   // K4: A tiene preparada una para otro; B pide su archivo sin permiso
   const enc = updNativo.apk(4000, MB); A.native.big = A.native.big || new Map(); A.native.big.set('upd-ajena', { key: 'a'.repeat(64), parts: [enc], done: true });
@@ -101,6 +58,10 @@ async function boot(name, address, radio, version) {
   await sleep(5200);
   A.win.bleInterface._onLanPayload(B.id(), falsa({ op: 'v' }, 1)); A.win.bleInterface._onLanPayload(B.id(), falsa({ op: 'p', id: 'upd-clara' }, 2));
   await sleep(2500); r.k6_sin_cifrar_nada = !hoja() && pasos() === p0;
+  // y si las capas de recibir la dejaran pasar diciendo que no venía cifrada, tampoco (con la marca de cifrada, sí: contraprueba)
+  const suelta = (n, e2e) => A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:messageReceived', { detail: { deviceUUID: B.id(), senderNexoId: B.id(), senderName: 'B', messageId: 'usuelta' + n, timestamp: Date.now(), seq: 0, source: 'ble', e2e, content: JSON.stringify({ type: 'nexo_act', act: 'uc', op: 'v' }) } }));
+  suelta(1, false); await sleep(1500); r.k6_marcada_sin_cifrar_nada = pasos() === p0;
+  suelta(2, true); r.k6_marcada_cifrada_si = await hasta(() => pasos() > p0, 5);
 
   // K7: la clave de B, sin comprobar en A; y la de A, sin comprobar en B
   const marca = (p, o, v) => { const l = p.win.vaultLoadContacts(), c = l.find((x) => (x.nexoId || '').toLowerCase() === o.id()); if (v) c.pkNoSig = 1; else delete c.pkNoSig; p.win.vaultSaveContacts(l); };
@@ -134,14 +95,10 @@ async function boot(name, address, radio, version) {
   B.win.NEXO_STORE = '1'; await ajustes(B); r.k10_B_tienda_sin_seccion = !!B.win.document.getElementById('nexo-settings-sheet') && !B.win.document.getElementById('nexo-updcerca'); B.win.NEXO_STORE = '0';
   r.contraprueba_final = await busca(); // con todo como al principio, vuelve a salir
 
-  r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
   const siempre = Object.keys(r).filter((k) => typeof r[k] === 'boolean');
   const mal = siempre.filter((k) => r[k] !== (k !== 'k1_a_la_vista'));
   if (r.k1_en_chats !== 0) mal.push('k1_en_chats');
   if (!(r.k8_siguio_desde > 0)) mal.push('k8_siguio_desde');
   if (!/A · versión 4000 \(12 MB\)/.test(r.lista) || !/^.*B quiere tu versión de Nexbeat \(12 MB\)/.test(r.k1_hoja)) mal.push('k1_textos');
-  r.mal = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
-  console.log('UPDCERCA ' + JSON.stringify(r));
-  if (mal.length) fs.writeFileSync(path.join(__dirname, 'last_logs_updcerca.txt'), logs.join('\n'));
-  process.exit(0);
-})().catch((e) => { console.log('UPDCERCA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(path.join(__dirname, 'last_logs_updcerca.txt'), logs.join('\n')); process.exit(1); });
+  fin('UPDCERCA', r, mal);
+})().catch(muere('UPDCERCA'));

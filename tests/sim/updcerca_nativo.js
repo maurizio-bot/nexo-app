@@ -7,7 +7,7 @@ const apk = (version, bytes, firma) => { const b = Buffer.alloc(bytes, 7); b.wri
 const lee = (b) => { try { return JSON.parse(b.slice(0, 200).toString('latin1').split('\n')[0]); } catch (e) { return null; } };
 
 module.exports = function (native, pl, version) {
-  const u = { apk: null, pedido: null, lista: null, instaladas: 0, borraLista() { u.lista = null; } };
+  const u = { tarda: 0, mayus: false, apk: null, pedido: null, lista: null, instaladas: 0, borraLista() { u.lista = null; } };
   const big = () => (native.big = native.big || new Map());
   const no = (reason) => ({ ok: false, reason });
   const modos = {
@@ -17,9 +17,12 @@ module.exports = function (native, pl, version) {
       const p = u.pedido; if (!p || p.de !== a.from || p.id !== a.id || !(a.size > 0 && a.size <= 150 * 1048576) || (p.sha && p.sha !== a.sha)) return no('no_pedida');
       p.size = a.size; p.sha = a.sha; return { ok: true };
     },
-    recibida: (a) => {
+    recibida: async (a) => {
+      if (!/^[0-9a-f]{64}$/.test(a.key)) return no('clave'); // como BigFile.key
       const p = u.pedido, b = big().get(a.id); if (!p || !p.sha || p.de !== a.from || p.id !== a.id) return no('no_pedida');
-      u.pedido = null; big().delete(a.id);
+      u.pedido = null; big().delete(a.id); u.abriendo = a.id;
+      if (u.tarda) await new Promise((r) => setTimeout(r, u.tarda)); // comprobando…
+      if (u.abriendo !== a.id) return no('cancelada');
       const c = b && Buffer.concat(b.parts), m = c && lee(c);
       if (!c || sha(c) !== p.sha) return no('hash');
       if (b.key !== a.key) return no('descifrar');
@@ -27,9 +30,9 @@ module.exports = function (native, pl, version) {
       if (m.version <= version) return no('version');
       u.lista = { version: m.version, sha: sha(c) }; return { ok: true, version: m.version };
     },
-    preparar: (a) => { if (!u.apk) return no('no_se_puede_pasar'); const key = crypto.randomBytes(32).toString('hex'); big().set(a.id, { key, parts: [u.apk], done: true }); return { ok: true, key, sha: sha(u.apk), size: u.apk.length }; },
+    preparar: (a) => { if (!u.apk) return no('no_se_puede_pasar'); const key = crypto.randomBytes(32).toString('hex'); big().set(a.id, { key, parts: [u.apk], done: true }); return { ok: true, key: u.mayus ? key.toUpperCase() : key, sha: sha(u.apk), size: u.apk.length }; },
     instalar: () => { if (!u.lista) return no('missing'); u.instaladas++; return { ok: true }; },
-    quitar: (a) => { if (u.pedido && u.pedido.id === a.id) u.pedido = null; big().delete(a.id); if (native.bigPartial) native.bigPartial.delete(a.id); return { ok: true }; },
+    quitar: (a) => { if (u.pedido && u.pedido.id === a.id) u.pedido = null; if (u.abriendo === a.id) u.abriendo = null; big().delete(a.id); if (native.bigPartial) native.bigPartial.delete(a.id); return { ok: true }; },
   };
   pl.updCerca = async (a) => { native.calls.push({ name: 'updCerca', args: a, t: Date.now() }); await new Promise((r) => setTimeout(r, 20)); return modos[a.mode] ? modos[a.mode](a) : no('modo'); };
   // el nativo tampoco abre canal a lo no pedido (updCercaNoCanal)
