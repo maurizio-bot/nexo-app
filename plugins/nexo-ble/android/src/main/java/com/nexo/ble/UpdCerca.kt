@@ -19,8 +19,26 @@ object UpdCerca {
     data class Aqui(val paquete: String, val version: Long, val firmantes: Set<String>, val sdk: Int, val abis: Set<String>)
 
     /** null = se puede instalar; si no, el motivo (corto, para el registro). */
-    fun rechazo(a: Archivo?, y: Aqui): String? = null
+    fun rechazo(a: Archivo?, y: Aqui): String? = when {
+        !permitida(y.paquete) -> "tienda"
+        a == null -> "ilegible"
+        a.bytes <= 0L || a.bytes > UpdateSpec.MAX_APK_BYTES -> "tamano"
+        a.paquete != y.paquete -> "paquete"
+        a.firmantes.isEmpty() || y.firmantes.isEmpty() -> "firma_ilegible"
+        !mismaLlave(a, y) -> "firma"
+        a.publicada != true -> "sin_publicar"   // las APK de prueba del CI llevan la misma llave y el mismo contador
+        a.depurable != false -> "depurable"
+        // (version 1 = compilación local, sin número del CI: no se sabe qué es más nuevo)
+        a.version == null || y.version <= 1L || a.version <= y.version -> "version"
+        a.minSdk == null || a.minSdk > y.sdk -> "android"
+        a.abis == null || (a.abis.isNotEmpty() && a.abis.none { it in y.abis }) -> "procesador"
+        else -> null
+    }
+
+    // Los mismos firmantes, o mi único firmante en la rotación de una APK de un solo firmante. Al revés (yo con la nueva, el archivo con la vieja) no.
+    private fun mismaLlave(a: Archivo, y: Aqui): Boolean =
+        a.firmantes == y.firmantes || (a.firmantes.size == 1 && y.firmantes.size == 1 && a.historial.containsAll(a.firmantes + y.firmantes))
 
     /** ¿Esta app puede ofrecer o recibir por aquí? */
-    fun permitida(paquete: String?): Boolean = true
+    fun permitida(paquete: String?): Boolean = !paquete.isNullOrEmpty() && paquete != PAQUETE_TIENDA
 }
