@@ -59,7 +59,11 @@ object NetBgHome {
     private fun host(): NexoBlePlugin? = NexoBlePlugin.live ?: NexoBlePlugin.orphan
 
     private val largos = AvisoTrozos() // D-8b: textos que llegan en trozos por internet, para su aviso
-    private fun create(app: Context): NetBg = loadTor(app).also { loadMuted(app) }.also { medida(app) }.let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
+    private fun viejas(app: Context) { // F-176
+        val p = app.getSharedPreferences(MsgNotifier.PREFS, Context.MODE_PRIVATE)
+        NetBgViejas.lee = { p.getString("req_viejas", "") ?: "" }; NetBgViejas.guarda = { p.edit().putString("req_viejas", it).apply() }
+    }
+    private fun create(app: Context): NetBg = loadTor(app).also { viejas(app) }.also { loadMuted(app) }.also { medida(app) }.let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
         // 3087: el que llama colgó (sobre con ce, por internet) → deja de sonar ya
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },

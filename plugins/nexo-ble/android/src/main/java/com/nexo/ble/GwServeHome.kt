@@ -33,6 +33,7 @@ internal fun gwServeFor(ctx: android.content.Context, me: () -> String, link: Ou
         override fun presta(bytes: Long) = con(Unit) { it.presta(bytes) }
         override fun datos(bytes: Long) = con(false) { it.datos(bytes) }
         override fun bolsa(bytes: Long) = con(false) { it.bolsa(bytes) }
+        override fun datosQuedan() = con(0L) { it.datosQuedan() }
         override fun bolsaHoy() = con(GwCuenta.BOLSA_DIA) { it.bolsaHoy() }
     },
     vecinos = object : GwServe.Vecinos {

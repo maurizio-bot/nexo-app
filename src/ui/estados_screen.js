@@ -16,6 +16,7 @@ import { attachPullRefresh, activeStatusContacts, statusSeen } from './estados.j
 import { feedMount, feedRender, feedShow, feedGoNx } from './estados_feed.js';
 import { t } from './i18n.js';
 
+var SOLA_MS = 600;         // entrar tocando la línea (F-103)
 var EDGE_PX = 32;          // franja de cada borde reservada al gesto «atrás» del sistema
 var SLOP_PX = 10;          // lo que hay que mover el dedo para decidir si el gesto es de lado o vertical
 var PASS_FRAC = 0.25;      // al soltar, con un cuarto del ancho se cambia de pantalla…
@@ -52,7 +53,8 @@ function _setPos(p) {
   if (app) app.style.transform = p > 0 ? 'translate3d(' + (-p * 100).toFixed(2) + '%,0,0)' : '';
   if (scr) scr.style.transform = 'translate3d(' + ((1 - p) * 100).toFixed(2) + '%,0,0)';
 }
-function _settle(open) {
+// ms: lo que dura el deslizar cuando no lo lleva el dedo (F-103)
+function _settle(open, ms) {
   var scr = _screen(), app = _app(), b = document.body;
   if (!scr) return;
   clearTimeout(_anim);
@@ -63,6 +65,7 @@ function _settle(open) {
   b.classList.remove('nx-est-drag');
   b.classList.toggle('nx-est-on', open);
   scr.classList.add('nx-est-vis'); scr.classList.add('nx-est-anim'); if (app) app.classList.add('nx-est-anim');
+  document.documentElement.style.setProperty('--nx-est-ms', (ms || ANIM_MS) + 'ms');
   void scr.offsetWidth;
   _setPos(open ? 1 : 0);
   scr.setAttribute('aria-hidden', open ? 'false' : 'true');
@@ -71,7 +74,7 @@ function _settle(open) {
     _anim = null;
     scr.classList.remove('nx-est-anim'); if (app) app.classList.remove('nx-est-anim');
     if (!_open) { scr.classList.remove('nx-est-vis'); _setPos(0); }
-  }, ANIM_MS + 40);
+  }, (ms || ANIM_MS) + 40);
 }
 // Sin animación (se abrió un chat estando en Estados: el chat vive en #app y tiene que verse ya)
 function _closeNow() {
@@ -83,6 +86,9 @@ function _closeNow() {
   if (scr) { scr.classList.remove('nx-est-anim'); scr.classList.remove('nx-est-vis'); scr.style.transform = ''; scr.setAttribute('aria-hidden', 'true'); }
 }
 // El «atrás» de Android con Estados a la vista: vuelve a Contactos (true = lo manejó)
+// F-103 (dueño 25-12): desde la línea «N estados nuevos» entra deslizándose sola de derecha a izquierda, el mismo camino que con el dedo pero más despacio,
+// para que se aprenda el gesto. Con «menos movimiento» en el teléfono, sin animar (estados.css)
+export function estadosEntraSola() { if (!_open && !_anim) _settle(true, SOLA_MS); }
 export function closeEstadosScreen() { if (!_open) return false; _settle(false); return true; }
 
 // ---------- El gesto ----------

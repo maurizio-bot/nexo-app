@@ -509,6 +509,9 @@ export default {
   pri_c_link_s: "通过 WhatsApp 或任何你喜欢的应用：你会收到请求，接受即可。",
   env_espera: "等待对方接受",
   env_nota: "{name} 接受你的请求后，聊天会显示在这里。",
+  env_caduco: "已过期，对方未回应。点按重新发送",
+  env_otra: "已再次向 {name} 发送请求。",
+  env_fallo: "无法发送。请重试。",
   pri_c_cerca2: "附近的人",
   pri_c_cerca2_s: "你身边还没有人使用 Nexbeat。一旦有人靠近，就会显示在这里，即使没有网络。",
   pri_test_r1: "送达了！✓✓ 表示你的消息已送达。与联系人聊天时，消息会通过互联网、Wi-Fi 或蓝牙传送：有哪条路就走哪条，即使没有信号。",
@@ -721,7 +724,7 @@ export default {
   grp_leg_noroute: "无法连接到",
   grp_leg_unverified: "未验证",
   grp_leg_nomark: "无标记：需要更新 Nexbeat",
-  grp_leg_oldbridge: "无安全路径：需要更新 Nexbeat：",
+  grp_leg_oldbridge: "无安全连接：需要更新 Nexbeat：",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "更改你的 Fénix PIN",
   fx3_pinviejo_body: "你的 PIN 是旧格式,已无法保护你在 Google 中的账户副本,因此我们已将其删除。设置新的 PIN(8 位或以上),副本会自动恢复。",
@@ -982,4 +985,7 @@ export default {
   tope_ask_note: "这些是你已看过的最旧文件（{s}）。它们会从这部手机移除，且无法恢复。",
   tope_ask_ok: "移除并设置上限",
   tope_gone: "已移除以释放空间",
+  est_linea_uno: "1 条新状态",
+  est_linea_n: "{n} 条新状态",
+  chat_pista_op: "查看选项",
 };

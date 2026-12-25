@@ -45,7 +45,7 @@ class GwServe(
         // El comprobante de app oficial (GwPrueba): ¿lo dio?; el reto para pedírselo, si toca; su respuesta (tarda: la implementación la lleva a otro hilo)
         fun comprobado(de: String): Boolean; fun pide(de: String, archivo: Boolean = false): String?; /** ya = lo dio y vale */ fun comprueba(de: String, d: String, ya: () -> Unit)
         // F-178: los archivos. Un trozo de otro que el relé aceptó; ¿cabe en mis datos móviles del mes?; ¿y en la bolsa de hoy de quien no dio el comprobante?
-        fun presta(bytes: Long) {}; fun datos(bytes: Long): Boolean = true; fun bolsa(bytes: Long): Boolean = true; /** la gastada hoy */ fun bolsaHoy(): Long = 0L }
+        fun presta(bytes: Long) {}; fun datos(bytes: Long): Boolean = true; fun bolsa(bytes: Long): Boolean = true; /** la gastada hoy */ fun bolsaHoy(): Long = 0L; /** lo que me queda este mes */ fun datosQuedan(): Long = Long.MAX_VALUE }
     interface Sock { fun send(text: String): Boolean; fun close() }
 
     companion object {
@@ -145,14 +145,16 @@ class GwServe(
     private val wakes = HashMap<String, ArrayList<Long>>()
     private val wakeAt = HashMap<String, Long>()
     private val totals = HashMap<String, Pair<Long, Long>>() // tope diario de todo lo que presta este teléfono: "ev", "blob", "wake"
+    private fun totalHoy(k: String): Long = totals[k]?.takeIf { it.first == day(now()) }?.second ?: 0L
     private fun totalLeft(k: String, n: Long, max: Long): Boolean {
-        val dk = day(now()); val c = totals[k]?.takeIf { it.first == dk }?.second ?: 0L
-        if (c + n > max) return false
-        totals[k] = dk to c + n; return true
+        val c = totalHoy(k); if (c + n > max) return false
+        totals[k] = day(now()) to c + n; return true
     }
     @Volatile var served = 0; private set                       // frames subidos (registro y pruebas)
 
     private fun day(t: Long) = t / 86_400_000L
+    /** El día del teléfono: el de los topes por enlace, como en la app (gw_presta.js) y en lo guardado por persona. */
+    private fun diaLocal(t: Long) = Math.floorDiv(t + java.util.TimeZone.getDefault().getOffset(t), 86_400_000L)
     // EN ORDEN y sin perder por la cola llena (como _tx de la app): un EOSE no se adelanta a los trozos que bajan
     private val txq = HashMap<String, ArrayDeque<String>>()
     private val txBusy = HashSet<String>()
@@ -334,7 +336,8 @@ class GwServe(
                 s.sock = sock; s.open = true; s.rxAt = now()
                 link.log("Puente a internet sin la app: presto internet a $from (relé ${NetBg.host(url)})")
                 tx(mac, JSONObject().put("op", "k").put("s", sid).put("ok", 1).put("f", if (archivosPara(mac, from)) 1 else 0))
-                if (p.optInt("ar", 0) == 1) cuenta?.let { c -> if (esEl(mac, from) && !c.comprobado(from)) pideComprobante(c, s, mac, true) } // F-178: viene con un archivo
+                // F-178: al abrirle y no con su primer archivo, como la app: con la bolsa agotada se le dice f:0, no manda ninguno y nunca se le pediría
+                cuenta?.let { c -> if (esEl(mac, from) && !c.comprobado(from)) pideComprobante(c, s, mac, true) }
             }
         }
     }
@@ -343,8 +346,10 @@ class GwServe(
         synchronized(this) {
             if (sess[key] !== s || d.length > SRV_DOWN_MAX) return
             baja(s, d)
-            if (d.length > SRV_BYTES_MIN && !spend(s.from, s.mac, d.length.toLong())) return
-            if (d.length > TEXT_MAX && !cabeArchivo(s, s.mac, d.length.toLong())) return // lo que baja también gasta (F-178)
+            val n = d.length.toLong()
+            if (n > SRV_BYTES_MIN && !hayTope(s.from, s.mac, n)) return
+            if (n > TEXT_MAX && !cabeArchivo(s, s.mac, n)) return // lo que baja también gasta (F-178)
+            if (n > SRV_BYTES_MIN) spend(s.from, s.mac, n)
             s.rxAt = now()
             // 06-12 (hallazgo 3): fila llena = contrapresión: la sesión se cierra con «reabre ya» y el que pide vuelve a suscribirse (el relé
             // le manda otra vez lo guardado). Antes el frame se tiraba en silencio y el mensaje no llegaba hasta otra suscripción.
@@ -359,19 +364,22 @@ class GwServe(
         if (kind.isEmpty()) return
         val id = { try { JSONArray(d).optJSONObject(1)?.optString("id") ?: "" } catch (e: Exception) { "" } }
         val refuse = { why: String -> tx(s.mac, JSONObject().put("op", "e").put("s", s.sid).put("d", JSONArray().put("OK").put(id()).put(false).put(why).toString())); Unit }
-        if ((kind == "BLOB" || (kind == "EVENT" && d.length > SRV_BYTES_MIN)) && !spend(s.from, mac, d.length.toLong())) return refuse("rate-limited: tope de archivos del puente")
-        if ((kind == "BLOB" || (kind == "EVENT" && d.length > TEXT_MAX)) && !cabeArchivo(s, mac, d.length.toLong())) return refuse("rate-limited: tope de archivos del puente")
-        if (kind == "BLOB") id().let { if (it.isNotEmpty() && it !in pagados) { s.trozos[it] = d.length; if (s.trozos.size > 60) s.trozos.remove(s.trozos.keys.first()) } }
+        // Primero se mira todo y luego se gasta: lo que se niega no gasta nada (igual en la app: gw_link.js, _srvUp)
+        val n = d.length.toLong(); val archivo = kind == "BLOB" || (kind == "EVENT" && n > TEXT_MAX); val pesa = kind == "BLOB" || (kind == "EVENT" && n > SRV_BYTES_MIN)
+        if (pesa && !hayTope(s.from, mac, n)) return refuse("rate-limited: tope de archivos del puente")
+        val dk = day(t); val evs = { k: String -> daily[k]?.takeIf { it.first == dk }?.second ?: 0 }
         if (kind == "EVENT") {
             s.evMin.removeAll { t - it >= 60_000L }
-            val dk = day(t)
-            val a = daily[s.from]?.takeIf { it.first == dk }?.second ?: 0
-            val b = daily["l|$mac"]?.takeIf { it.first == dk }?.second ?: 0
-            if (s.evMin.size >= SRV_EV_PER_MIN || a >= SRV_EV_PER_DAY || b >= SRV_EV_PER_DAY || !totalLeft("ev", 1, 4L * SRV_EV_PER_DAY)) return refuse("rate-limited: tope del puente")
-            if (!cabe(s, mac, d.length, dk)) return refuse("rate-limited: tope de textos del puente")
-            id().let { if (it.isNotEmpty()) { s.subidos.add(it); if (s.subidos.size > 60) s.subidos.remove(s.subidos.first()) } }
-            s.evMin.add(t); daily[s.from] = dk to a + 1; daily["l|$mac"] = dk to b + 1
-            if (daily.size > 400) daily.remove(daily.keys.first())
+            if (s.evMin.size >= SRV_EV_PER_MIN || evs(s.from) >= SRV_EV_PER_DAY || evs("l|$mac") >= SRV_EV_PER_DAY || totalHoy("ev") >= 4L * SRV_EV_PER_DAY) return refuse("rate-limited: tope del puente")
+        }
+        if (archivo) { if (!cabeArchivo(s, mac, n)) return refuse("rate-limited: tope de archivos del puente") }
+        else if (kind == "EVENT" && !cabe(s, mac, d.length, diaLocal(t))) return refuse("rate-limited: tope de textos del puente")
+        if (pesa) spend(s.from, mac, n)
+        if (archivo) id().let { if (it.isNotEmpty() && it !in pagados) { s.trozos[it] = d.length; if (s.trozos.size > 60) s.trozos.remove(s.trozos.keys.first()) } }
+        if (kind == "EVENT") {
+            if (!archivo) id().let { if (it.isNotEmpty()) { s.subidos.add(it); if (s.subidos.size > 60) s.subidos.remove(s.subidos.first()) } }
+            totalLeft("ev", 1, 4L * SRV_EV_PER_DAY); s.evMin.add(t); daily[s.from] = dk to evs(s.from) + 1; daily["l|$mac"] = dk to evs("l|$mac") + 1
+            while (daily.size > 400) daily.remove(daily.keys.first())
         }
         val sock = s.sock ?: return
         if (try { sock.send(d) } catch (e: Throwable) { false }) served++
@@ -398,22 +406,24 @@ class GwServe(
     private val bolsaEnlace = HashMap<String, Pair<Long, Long>>()
     private val pagados = LinkedHashSet<String>() // trozos ya contados como prestados: el mismo por dos sesiones es uno
     private fun comprobado(mac: String, from: String): Boolean = esEl(mac, from) && cuenta?.comprobado(from) == true
-    private fun deLaBolsa(mac: String): Long = bolsaEnlace[mac]?.takeIf { it.first == day(now()) }?.second ?: 0L
-    /** ¿Le digo que le paso archivos? De la bolsa, si cabe al menos un trozo más. */
-    private fun archivosPara(mac: String, from: String): Boolean { val c = cuenta ?: return true; return comprobado(mac, from) || (deLaBolsa(mac) + SRV_UP_MAX <= BOLSA_ENLACE && c.bolsaHoy() + SRV_UP_MAX <= GwCuenta.BOLSA_DIA) }
+    private fun deLaBolsa(mac: String): Long = bolsaEnlace[mac]?.takeIf { it.first == diaLocal(now()) }?.second ?: 0L
+    /** ¿Me queda sitio este mes en mis datos móviles? En Wi-Fi no se gastan. */
+    private fun misDatos(c: Cuenta, n: Long): Boolean = wifi() || c.datosQuedan() >= n
+    /** ¿Le digo que le paso archivos? Si cabe al menos un trozo más: en mis datos del mes y, sin comprobante, en la bolsa. */
+    private fun archivosPara(mac: String, from: String): Boolean { val c = cuenta ?: return true; return misDatos(c, SRV_UP_MAX.toLong()) && (comprobado(mac, from) || (deLaBolsa(mac) + SRV_UP_MAX <= BOLSA_ENLACE && c.bolsaHoy() + SRV_UP_MAX <= GwCuenta.BOLSA_DIA)) }
     private fun cabeArchivo(s: Sess, mac: String, n: Long): Boolean {
         val c = cuenta ?: return true
         if (!comprobado(mac, s.from)) {
             if (esEl(mac, s.from)) pideComprobante(c, s, mac, true)
-            val e = deLaBolsa(mac); if (e + n > BOLSA_ENLACE || !c.bolsa(n)) return false
-            bolsaEnlace[mac] = day(now()) to e + n; if (bolsaEnlace.size > 300) bolsaEnlace.remove(bolsaEnlace.keys.first())
+            val e = deLaBolsa(mac); if (e + n > BOLSA_ENLACE || !misDatos(c, n) || !c.bolsa(n)) return false
+            bolsaEnlace[mac] = diaLocal(now()) to e + n; if (bolsaEnlace.size > 300) bolsaEnlace.remove(bolsaEnlace.keys.first())
         }
         return wifi() || c.datos(n)
     }
     /** Dio el comprobante: que sepa que ya le paso archivos, sin esperar a que vuelva a preguntar. */
     @Synchronized private fun yaComprobado(mac: String, from: String) {
         if (canShare() != "ok" || !esEl(mac, from)) return
-        tx(mac, JSONObject().put("op", "a").put("u", JSONArray(urls())).put("wd", 0).put("w", if (wifi()) 1 else 0).put("f", 1).put("h", now() / 60_000L))
+        tx(mac, JSONObject().put("op", "a").put("u", JSONArray(urls())).put("wd", 0).put("w", if (wifi()) 1 else 0).put("f", if (archivosPara(mac, from)) 1 else 0).put("h", now() / 60_000L))
     }
     private fun pideComprobante(c: Cuenta, s: Sess, mac: String, archivo: Boolean = false) { c.pide(s.from, archivo)?.let { tx(mac, JSONObject().put("op", "ct").put("d", it)) } }
     // El préstamo cuenta cuando el relé ACEPTA lo que subí por él, no por abrir la sesión
@@ -426,15 +436,15 @@ class GwServe(
         if (s.prestoDia != dk) { s.prestoDia = dk; cuenta?.presto(s.from) }
     }
 
-    private fun spend(from: String, mac: String, n: Long): Boolean {
-        val t = now(); val dk = day(t); val w = wifi()
-        val bs = listOf(from, "link|$mac").map { k -> bytes.getOrPut(k) { Budget(t, 0, dk, 0) }.also { b -> if (t - b.h0 >= 3_600_000L) { b.h0 = t; b.h = 0 }; if (b.day != dk) { b.day = dk; b.d = 0 } } }
-        val ph = if (w) SRV_WIFI_PER_HOUR else SRV_BLOB_PER_HOUR; val pd = if (w) SRV_WIFI_PER_DAY else SRV_BLOB_PER_DAY
-        if (bs.any { it.h + n > ph || it.d + n > pd }) return false
-        if (!totalLeft("blob", n, 4L * pd)) return false
-        bs.forEach { it.h += n; it.d += n }
-        if (bytes.size > 400) bytes.remove(bytes.keys.first())
-        return true
+    private fun gastado(from: String, mac: String): List<Budget> { val t = now(); val dk = day(t); return listOf(from, "link|$mac").map { k -> bytes.getOrPut(k) { Budget(t, 0, dk, 0) }.also { b -> if (t - b.h0 >= 3_600_000L) { b.h0 = t; b.h = 0 }; if (b.day != dk) { b.day = dk; b.d = 0 } } } }
+    /** ¿Caben n bytes en los topes por hora y por día de esa persona y ese enlace, y en el total del día? Sin gastarlos. */
+    private fun hayTope(from: String, mac: String, n: Long): Boolean {
+        val w = wifi(); val ph = if (w) SRV_WIFI_PER_HOUR else SRV_BLOB_PER_HOUR; val pd = if (w) SRV_WIFI_PER_DAY else SRV_BLOB_PER_DAY
+        return gastado(from, mac).none { it.h + n > ph || it.d + n > pd } && totalHoy("blob") + n <= 4L * pd
+    }
+    private fun spend(from: String, mac: String, n: Long) {
+        gastado(from, mac).forEach { it.h += n; it.d += n }; totals["blob"] = day(now()) to totalHoy("blob") + n
+        while (bytes.size > 400) bytes.remove(bytes.keys.first())
     }
 
     private fun wakeTok(mac: String, from: String, tok: String, t: Long) {

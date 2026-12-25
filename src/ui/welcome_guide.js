@@ -370,7 +370,7 @@ export function welcomeGuide(opts) {
   var tag = el('div', 'wel-tag');
   var tips = el('ul', 'wel-tips');
   text.append(title, tag, tips);
-  tips.addEventListener('click', function (e) { if (e.target && e.target.className === 'wel-mas') gwHoja(); });
+  tips.addEventListener('click', function (e) { if (e.target && e.target.classList && e.target.classList.contains('wel-mas')) gwHoja(); });
   var cv = el('div', 'wel-cv');
   var cvName = el('div', 'wel-cv-name'); cvName.textContent = t('welcome_cover_name', 'Nexbeat');
   var cvPhrase = el('div', 'wel-cv-phrase'); cvPhrase.innerHTML = t('welcome_cover_phrase', 'Una app, <b>todos los caminos.</b>');

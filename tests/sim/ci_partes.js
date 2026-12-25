@@ -1,6 +1,6 @@
 // En qué parte del CI corre cada prueba (dueño 23-12: «organices el trabajo para ahorrar tiempo»). Antes iba por su posición en ci.js y unas
 // partes tardaban 10 min y otras 18: la revisión espera a la más lenta. Ahora va por lo que tarda cada una (ci_partes.json). Una prueba nueva,
-// o un reparto que no sea de 12, va por la huella de su nombre: la suya no cambia al añadir o quitar otras (reuso_ci.js depende de eso).
+// o un reparto que no sea de la cuenta de la tabla, va por la huella de su nombre: la suya no cambia al añadir o quitar otras (reuso_ci.js depende de eso).
 'use strict';
 const crypto = require('crypto');
 let T = { partes: 0, de: {} }; try { T = require('./ci_partes.json'); } catch (e) { /* sin tabla: por huella */ }

@@ -39,6 +39,7 @@ class GwServeTest {
         var prestado = 0L; var bolsa = 0L; var bolsaMax = 10L * 1024 * 1024; private var datos = 0L; var datosMax = 100L * 1024 * 1024
         override fun presta(bytes: Long) { prestado += bytes }
         override fun datos(bytes: Long) = (datos + bytes <= datosMax).also { if (it) datos += bytes }
+        override fun datosQuedan() = datosMax - datos
         override fun bolsaHoy() = bolsa + 10L * 1024 * 1024 - bolsaMax
         override fun bolsa(bytes: Long) = (bolsa + bytes <= bolsaMax).also { if (it) bolsa += bytes }
         val pedidos = HashSet<String>()
@@ -65,13 +66,13 @@ class GwServeTest {
         return "0123456789ab"
     }
 
-    // F-150: al contacto que va por la mitad se le pide el comprobante una vez; con él, los 50 KB no van con él
+    // F-150: al contacto se le pide el comprobante una vez, al abrirle la sesión (F-178); con él, los 50 KB no van con él
     @Test fun conElComprobanteNoHayTopeDeTextos() {
         val r = Rig(helpers = mutableSetOf()); val sid = opened(r); val gordo = evFrame(1059).replace("\"content\":\"x\"", "\"content\":\"" + "y".repeat(10_000) + "\"")
         fun sube(n: Int) { repeat(n) { r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", gordo) }) } }
         fun cts() = r.f.sent.filter { it.second.optString("op") == "ct" }
-        sube(2); assertEquals(0, cts().size); sube(1); assertEquals("reto", cts().single().second.optString("d")); assertEquals("s24", cts().single().first)
-        sube(6); val antes = r.socks.single().up.size; assertTrue(antes in 5..6, "sin comprobante, se para: $antes"); assertEquals(1, cts().size)
+        assertEquals("reto", cts().single().second.optString("d")); assertEquals("s24", cts().single().first)
+        sube(9); val antes = r.socks.single().up.size; assertTrue(antes in 5..6, "sin comprobante, se para: $antes"); assertEquals(1, cts().size)
         assertTrue(r.gw.handle("s24", ig("cp") { it.put("d", "sellado") })); assertEquals(listOf(A to "sellado"), r.cuenta.llegaron)
         r.cuenta.pedidos.clear(); sube(1); assertEquals(2, cts().size, "al rechazar por el tope también se le pide")
         r.cuenta.probados.add(A); sube(3); assertEquals(antes + 3, r.socks.single().up.size)
@@ -157,7 +158,7 @@ class GwServeTest {
     @Test fun abreLaSesionYPasaLosFramesEnLosDosSentidos() {
         val r = Rig()
         val sid = opened(r)
-        val k = r.f.sent.last().second
+        val k = r.f.sent.last { it.second.optString("op") == "k" }.second
         assertEquals("k", k.optString("op")); assertEquals(1, k.optInt("ok")); assertEquals(sid, k.optString("s"))
         assertTrue(r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1059)) }))
         assertEquals(1, r.socks.single().up.size, "el mensaje privado sube al relé")
@@ -239,7 +240,7 @@ class GwServeTest {
         r.f.full = 1
         r.down.single()("[\"EVENT\",\"s\",{}]")
         r.down.single()("[\"EOSE\",\"s\"]")
-        assertEquals("k", r.f.sent.last().second.optString("op"), "el EOSE no se adelanta")
+        assertTrue(r.f.sent.none { it.second.optString("op") == "e" }, "el EOSE no se adelanta")
         r.runLater()
         val ds = r.f.sent.filter { it.second.optString("op") == "e" }.map { it.second.optString("d") }
         assertEquals(listOf("[\"EVENT\",\"s\",{}]", "[\"EOSE\",\"s\"]"), ds)
@@ -258,7 +259,7 @@ class GwServeTest {
     @Test fun archivosATodosYSinComprobanteDeLaBolsa() {
         val r = Rig(helpers = mutableSetOf()); r.gw.handle("s24", ig("q")); assertEquals(1, r.f.sent.last { it.second.optString("op") == "a" }.second.optInt("f", 9))
         val sid = opened(r); val sube = trozos(r, sid)
-        assertTrue(sube(1)); assertEquals("reto", r.f.sent.single { it.second.optString("op") == "ct" }.second.optString("d"), "con el primer archivo se le pide el comprobante")
+        assertTrue(sube(1)); assertEquals("reto", r.f.sent.single { it.second.optString("op") == "ct" }.second.optString("d"), "el comprobante se le pide una vez")
         var n = 1; while (n < 60 && sube(1)) n++
         assertTrue(n * 60_000L in 1_900_000L..2L * 1024 * 1024, "lo que se lleva un enlace: ${n * 60} KB"); assertTrue(JSONArray(r.f.sent.last { it.second.optString("op") == "e" }.second.optString("d")).getString(3).startsWith("rate-limited"))
         r.gw.handle("s24", ig("q")); assertEquals(0, r.f.sent.last { it.second.optString("op") == "a" }.second.optInt("f", 9), "agotado: solo textos")
@@ -268,14 +269,55 @@ class GwServeTest {
         r.cuenta.probados.add(A); r.gw.handle("s24", ig("cp") { it.put("d", "bien") }); assertEquals(1, r.f.sent.last().second.optInt("f")); assertEquals("a", r.f.sent.last().second.optString("op"))
         val antes = r.cuenta.bolsa; assertTrue(sube(1)); assertEquals(antes, r.cuenta.bolsa)
     }
-    @Test fun siVieneConUnArchivoElComprobanteSePideAlAbrir() {
-        val r = Rig(helpers = mutableSetOf()); r.gw.handle("s24", ig("o") { it.put("s", "0123456789ab").put("u", R).put("ar", 1) }); r.runLater()
+    @Test fun elComprobanteSePideAlAbrir() {
+        val r = Rig(helpers = mutableSetOf()); r.gw.handle("s24", ig("o") { it.put("s", "0123456789ab").put("u", R) }); r.runLater()
         assertEquals(1, r.f.sent.count { it.second.optString("op") == "ct" })
     }
     @Test fun laBolsaEsUnaParaTodosYLosDatosTienenTopeAlMes() {
         val r = Rig(helpers = mutableSetOf()); val sube = trozos(r, opened(r)); r.cuenta.bolsaMax = 100_000
         assertTrue(sube(1)); assertFalse(sube(1), "la agotó otro o él: no hay más hoy")
         r.cuenta.probados.add(A); r.wifi = false; r.cuenta.datosMax = 100_000; assertTrue(sube(1)); assertFalse(sube(1), "mis datos del mes"); r.wifi = true; assertTrue(sube(1), "en Wi-Fi no gasta datos")
+    }
+    // F-178: lo mismo que decide la app (gw_presta.js, gw_link.js)
+    @Test fun conLaBolsaAgotadaAlContactoSeLePideElComprobante() {
+        val r = Rig(helpers = mutableSetOf()); r.cuenta.bolsaMax = 0; opened(r)
+        assertEquals(0, r.f.sent.last { it.second.optString("op") == "k" }.second.optInt("f", 9)); assertEquals(1, r.f.sent.count { it.second.optString("op") == "ct" }, "si no, ya no mandaría archivos y nunca se le pediría")
+        opened(r, "bb02"); assertEquals(1, r.f.sent.count { it.second.optString("op") == "ct" }, "a un desconocido, no")
+    }
+    @Test fun loNegadoNoGastaNada() {
+        val r = Rig(helpers = mutableSetOf()); val sube = trozos(r, opened(r)); r.wifi = false; r.cuenta.datosMax = 0
+        repeat(40) { assertFalse(sube(1)) }; assertEquals(0L, r.cuenta.bolsa, "sin sitio en mis datos del mes no se gasta la bolsa")
+        r.cuenta.datosMax = 100L * 1024 * 1024; assertTrue(sube(1), "ni su tope por hora ni los 2 MB de su enlace")
+    }
+    @Test fun losTextosNegadosNoGastanElTotalDelDia() {
+        val r = Rig(helpers = mutableSetOf()); val sid = opened(r, "bb02"); r.cuenta.gente[A] = 60_000; var n = 0
+        val texto = { mac: String, s: String -> r.clock += 2_000; r.gw.handle(mac, ig("f") { it.put("s", s).put("d", evFrame(1059, (n++).toString().padStart(64, '0'))) }) }
+        repeat(6_100) { texto("bb02", sid) }; assertEquals(0, r.socks.single().up.size)
+        r.helpers.add(A); r.gw.handle("s24", ig("o") { it.put("s", "ca9876543210").put("u", R) }); r.runLater(); texto("s24", "ca9876543210"); assertEquals(1, r.socks.last().up.size, "el siguiente sí tiene sitio")
+    }
+    @Test fun conMisDatosDelMesAgotadosNoOfreceArchivos() {
+        val r = Rig(); r.cuenta.probados.add(A); r.wifi = false; r.cuenta.datosMax = 60_000
+        val f = { r.clock += 120_000; r.gw.handle("s24", ig("q")); r.f.sent.last { it.second.optString("op") == "a" }.second.optInt("f", 9) }
+        assertEquals(0, f()); r.wifi = true; assertEquals(1, f(), "en Wi-Fi no gasta datos")
+        r.wifi = false; r.gw.handle("s24", ig("cp") { it.put("d", "bien") }); assertEquals(0, r.f.sent.last().second.optInt("f", 9), "ni al dar el comprobante")
+    }
+    @Test fun unEventoGrandeEsArchivoYNoTexto() {
+        val r = Rig(helpers = mutableSetOf()); val sid = opened(r); val d = evFrame(1059).replace("\"content\":\"x\"", "\"content\":\"" + "z".repeat(20_000) + "\"")
+        r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", d) }); assertEquals(1, r.socks.single().up.size)
+        assertEquals(d.length.toLong(), r.cuenta.bolsa); assertEquals(0, r.cuenta.gente[A] ?: 0, "no paga dos veces")
+        r.down.single()("[\"OK\",\"${hex(64)}\",true,\"\"]"); assertEquals(d.length.toLong(), r.cuenta.prestado)
+    }
+    /** El día de cada enlace es el del teléfono, como en la app y en lo guardado, no el UTC. */
+    @Test fun losTopesDelEnlaceSonDelDiaLocal() {
+        val antes = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("GMT-6"))
+            val r = Rig(helpers = mutableSetOf()); r.clock = 20_000L * 86_400_000L + 2 * 3_600_000L // 20:00 aquí, 02:00 UTC
+            val sid = opened(r); var n = 0
+            val sube = { r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", JSONArray().put("EVENT").put(ev(1059, (n++).toString().padStart(64, '0')).put("content", "x".repeat(9_500))).toString()) }); r.socks.last().up.size }
+            repeat(7) { sube() }; assertEquals(6, r.socks.single().up.size)
+            r.clock += 5 * 3_600_000L; r.cuenta.gente.clear(); opened(r); assertEquals(1, sube(), "la 1:00 de aquí ya es otro día")
+        } finally { java.util.TimeZone.setDefault(antes) }
     }
     /** Lo prestado cuenta cuando el relé acepta el trozo, y el mismo trozo, una vez. */
     @Test fun loPrestadoCuentaPorTrozoAceptado() {
@@ -295,7 +337,7 @@ class GwServeTest {
         r.gw.handle("s24", ig("q"))                       // le ofrezco los dos
         r.urls.clear(); r.urls.add("wss://otro.example")  // el primero se me cierra (datos móviles, relé inestable)
         opened(r)                                         // pide la sesión con el primero
-        val k = r.f.sent.last().second
+        val k = r.f.sent.last { it.second.optString("op") == "k" }.second
         assertEquals("k", k.optString("op")); assertEquals(1, k.optInt("ok"), "la sesión abre su propia conexión: vale lo ofrecido")
         assertEquals(1, r.socks.size)
     }

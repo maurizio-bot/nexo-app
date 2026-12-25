@@ -14,33 +14,104 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Internet prestado: los teléfonos cercanos con Nexbeat se lo prestan. Mientras el tuyo no lo haya prestado, por el de otros salen tus textos, con un límite al día. Una cuenta nueva empieza así sus primeros 7 días.
+- Internet prestado: los teléfonos cercanos con Nexbeat se lo prestan. Salen tus textos y también fotos, audios y archivos pequeños: 25 MB al mes, más lo que preste el tuyo.
+- Si el tuyo no presta pudiendo, solo salen tus textos, con un límite al día.
 - En roaming no se prestan tus datos. Con Wi-Fi, sí.
 - Lo explica Ajustes → Seguridad y privacidad → «Cómo funciona el internet prestado».
+- «Aceptó tu solicitud» y «te escribió» se quitan a los 3 días de verlas.
 </es-419>
 <it-IT>
-- Internet prestato: i telefoni vicini con Nexbeat se lo prestano. Finché il tuo non lo ha prestato, con quello degli altri partono i tuoi testi, con un limite al giorno. Un account nuovo inizia così i primi 7 giorni.
+- Internet prestato: i telefoni vicini con Nexbeat se lo prestano. Partono i tuoi testi e anche foto, audio e file piccoli: 25 MB al mese, più quello che presta il tuo.
+- Se il tuo non presta pur potendo, partono solo i testi, con un limite al giorno.
 - In roaming i tuoi dati non si prestano. Con il Wi-Fi, sì.
 - Lo spiega Impostazioni → Sicurezza e privacy → «Come funziona l'internet prestato».
+- «Ha accettato la tua richiesta» e «ti ha scritto» spariscono 3 giorni dopo averli visti.
 </it-IT>
 <en-US>
-- Borrowed internet: nearby phones with Nexbeat lend it to each other. Until yours has lent it, your texts go out over others’ internet, with a daily limit. A new account starts this way for its first 7 days.
+- Borrowed internet: nearby phones with Nexbeat lend it to each other. Your texts go out, and photos, voice notes and small files too: 25 MB a month, plus whatever your phone lends.
+- If yours doesn’t lend when it could, only texts go out, with a daily limit.
 - When roaming, your data isn’t lent. On Wi-Fi, it is.
 - See Settings → Security and privacy → “How borrowed internet works”.
+- “Accepted your request” and “wrote to you” go away 3 days after you see them.
 </en-US>
 <pt-BR>
-- Internet emprestada: os celulares próximos com Nexbeat emprestam entre si. Enquanto o seu não tiver emprestado, pela dos outros saem seus textos, com um limite por dia. Uma conta nova começa assim nos primeiros 7 dias.
+- Internet emprestada: os celulares próximos com Nexbeat emprestam entre si. Saem seus textos e também fotos, áudios e arquivos pequenos: 25 MB por mês, mais o que o seu emprestar.
+- Se o seu não emprestar podendo, só saem seus textos, com um limite por dia.
 - Em roaming, seus dados não são emprestados. Com Wi-Fi, sim.
 - Veja em Configurações → Segurança e privacidade → “Como funciona a internet emprestada”.
+- “Aceitou sua solicitação” e “escreveu para você” somem 3 dias depois de vistos.
 </pt-BR>
 <fr-FR>
-- Internet prêté : les téléphones proches avec Nexbeat se le prêtent. Tant que le tien ne l’a pas prêté, tes textes partent par celui des autres, avec une limite par jour. Un nouveau compte commence ainsi ses 7 premiers jours.
+- Internet prêté : les téléphones proches avec Nexbeat se le prêtent. Tes textes partent, photos, audios et petits fichiers : 25 Mo par mois, plus ce que le tien prête.
+- S’il ne prête pas alors qu’il peut, seuls tes textes partent, avec une limite par jour.
 - En itinérance, tes données ne sont pas prêtées. En Wi-Fi, oui.
 - Voir Paramètres → Sécurité et confidentialité → « Comment fonctionne l'internet prêté ».
+- « A accepté ta demande » et « t’a écrit » partent 3 jours après lecture.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK siguiente a la 3855 (F-103, F-92 y F-176; 25-12-2026)
+
+<es-419>
+- «2 estados nuevos» encima de tus chats: tócalo y entra la pantalla de Estados.
+- «Ver opciones» bajo el nombre del chat, hasta que lo toques una vez.
+- Con el teléfono apagado hasta 3 días, las solicitudes de contacto de esos días ya llegan al volver.
+- Una solicitud sin respuesta caduca a los 3 días: la mandas otra vez con un toque.
+- El resumen técnico ya no dice cuántos mensajes, fotos o chats tienes.
+</es-419>
+<it-IT>
+- «2 nuovi stati» sopra le chat: tocca e si apre la schermata Stati.
+- «Vedi opzioni» sotto il nome della chat, finché non lo tocchi una volta.
+- Con il telefono spento fino a 3 giorni, le richieste di contatto di quei giorni arrivano al ritorno.
+- Una richiesta senza risposta scade dopo 3 giorni: la rimandi con un tocco.
+- Il riepilogo tecnico non dice più quanti messaggi, foto o chat hai.
+</it-IT>
+<en-US>
+- “2 new statuses” above your chats: tap it and the Status screen slides in.
+- “View options” under the chat name, until you tap it once.
+- If your phone was off for up to 3 days, contact requests from those days now arrive when you’re back.
+- An unanswered request expires after 3 days: send it again with one tap.
+- The technical summary no longer says how many messages, photos or chats you have.
+</en-US>
+<pt-BR>
+- “2 status novos” acima das conversas: toque e entra a tela de Status.
+- “Ver opções” abaixo do nome da conversa, até você tocar uma vez.
+- Com o celular desligado por até 3 dias, as solicitações de contato desses dias chegam quando você volta.
+- Uma solicitação sem resposta expira em 3 dias: envie de novo com um toque.
+- O resumo técnico não diz mais quantas mensagens, fotos ou conversas você tem.
+</pt-BR>
+<fr-FR>
+- « 2 nouveaux statuts » au-dessus des discussions : touchez et l’écran Statuts arrive.
+- « Voir les options » sous le nom, jusqu’au premier appui.
+- Téléphone éteint jusqu’à 3 jours : les demandes de contact de ces jours arrivent au retour.
+- Une demande sans réponse expire après 3 jours : renvoyez-la d’un geste.
+- Le résumé technique ne dit plus combien de messages, photos ou discussions vous avez.
+</fr-FR>
+
+### APK 3855 (F-96, F-10 y T-LENTA2; 25-12-2026)
+
+<es-419>
+- Videollamada de grupo: bajo el nombre de quien no se oye ahora dice por qué (sin conexión, a través de quién llega, sin señal, no contestó o salió). Antes ponía «Llamando…» aunque ya hubiera contestado.
+- Se lee mejor: la hora de los mensajes, más grande, y los botones de «Agregar», con la letra más clara.
+</es-419>
+<it-IT>
+- Videochiamata di gruppo: sotto il nome di chi non si sente ora c’è scritto perché (senza connessione, tramite chi arriva, senza segnale, non ha risposto o è uscito). Prima diceva «Chiamata…» anche se aveva già risposto.
+- Si legge meglio: l’ora dei messaggi è più grande e i pulsanti di «Aggiungi» hanno il testo più nitido.
+</it-IT>
+<en-US>
+- Group video call: under the name of anyone you can’t hear, it now says why (no connection, through whom it arrives, no signal, didn’t answer or left). Before, it said “Calling…” even if they had already answered.
+- Easier to read: message times are larger, and the “Add” buttons have clearer text.
+</en-US>
+<pt-BR>
+- Chamada de vídeo em grupo: abaixo do nome de quem não se ouve, agora aparece o motivo (sem conexão, por meio de quem chega, sem sinal, não atendeu ou saiu). Antes dizia “Chamando…” mesmo já tendo atendido.
+- Mais fácil de ler: a hora das mensagens está maior e os botões de «Adicionar», com a letra mais nítida.
+</pt-BR>
+<fr-FR>
+- Appel vidéo de groupe : sous le nom de la personne qu’on n’entend pas, la raison s’affiche (pas de connexion, par qui ça passe, pas de signal, n’a pas répondu ou est partie). Avant, « Appel en cours… » restait même après sa réponse.
+- Plus lisible : l’heure des messages est plus grande et le texte des boutons « Ajouter » plus net.
+</fr-FR>
 
 ### APK 3852 (T-REOF y F-165 paso 1; 25-12-2026)
 

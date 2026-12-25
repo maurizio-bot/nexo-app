@@ -13,7 +13,7 @@ import { _pickContact } from './ui_bits.js';
 import { _getCurrentContactId, _normId } from './chat_format.js';
 import { callButton, ensureCallStyle, fitCallLabels, syncCallSplit, callCount, holdButton, replyButton, dropHandedOffScreen } from './calls_ui.js';
 import { callToast } from './call_join_ui.js';
-import { stageWanted, renderStage, clearStage, stageCss } from './gcall_stage.js';
+import { stageWanted, renderStage, clearStage, stageCss, legTexto } from './gcall_stage.js';
 import { registerCallBar, minimizeCall, canMinimize, callInfo } from './call_bar.js';
 import { closeCallReply } from './call_reply.js';
 import { personAvatar } from './person_avatar.js';
@@ -23,18 +23,6 @@ function _gcall() { var b = _bi(); return b && b.gcall; }
 function _groups() { var b = _bi(); return b && b.groups; }
 function _me() { return _normId(_bi() && _bi().localNexoId); }
 function _memberName(nx) { var gs = _groups(); return (gs && typeof gs.memberName === 'function' && gs.memberName(nx)) || (nx || '').toUpperCase(); }
-
-// Texto del estado de un tramo (participante) de la malla. #130 (dueño 31-10): un tramo activo que pierde la voz muestra
-// «Reconectando…» (como la 1-a-1); a los 15 s pasa a «Sin señal» (la llamada sigue con los demás).
-function _legLabel(state, reconnecting) {
-  if (state === 'active') return reconnecting ? t('call_reconnecting', 'Reconectando…') : t('grp_leg_active', 'En la llamada');
-  if (state === 'offering' || state === 'waiting' || state === 'inviting' || state === 'new') return t('grp_leg_connecting', 'Conectando…');
-  if (state === 'lost') return t('grp_leg_lost', 'Sin señal');
-  if (state === 'gone') return t('grp_leg_gone', 'Salió');
-  if (state === 'noanswer') return t('grp_leg_noanswer', 'No contestó'); // 3100
-  if (state === 'held') return t('call_peer_hold', 'Te puso en espera'); // #222
-  return t('grp_leg_connecting', 'Conectando…');
-}
 
 var _GC_BTNS_CSS = 'display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:14px 0 6px;';
 function _screen() {
@@ -173,11 +161,7 @@ function _render(st) {
     var sub = document.createElement('span');
     // «Reconectando…» en ámbar, «Sin señal» en rojo (como los avisos de mala conexión de la 1-a-1); el resto, tenue
     sub.style.cssText = 'font-size:12px;opacity:0.8;color:' + (lg && (lg.state === 'lost' || lg.state === 'noroute' || lg.nomark || lg.oldvia) ? '#ff8a80' : (lg && lg.reconnecting ? '#ffc23d' : 'rgba(255,255,255,0.7)')) + ';';
-    sub.textContent = nx === me ? '' : (lg && lg.oldvia && lg.state !== 'active') ? t('grp_leg_oldbridge', 'Sin ruta segura: que actualice Nexbeat') + ' ' + _memberName(_normId(lg.oldvia)) // 08:42: el puente es versión vieja
-      : (lg && lg.nomark) ? t('grp_leg_nomark', 'Sin marca: que actualice Nexbeat') // CAMBIOS 07:10: tengo su llave y su voz llega sin su marca
-      : (lg && lg.state === 'relay' && lg.via) ? t('grp_leg_via', 'A través de') + ' ' + _memberName(_normId(lg.via)) + (lg.unv ? ' · ' + t('grp_leg_unverified', 'sin verificar') : '') // cola 13-12: puente (etapa 2: sin marca verificable)
-      : (lg && lg.state === 'noroute') ? t('grp_leg_noroute', 'Sin ruta con') + ' ' + _memberName(nx) // puente v2: lo oyen otros, pero nadie puede pasármelo
-      : _legLabel(lg && lg.state === 'active' && lg.peerHeld ? 'held' : lg && lg.state, lg && lg.reconnecting);
+    sub.textContent = nx === me ? '' : legTexto(lg, nx, _memberName); // el mismo texto que su baldosa (F-10)
     row.appendChild(personAvatar(nx, name.textContent)); row.appendChild(name); row.appendChild(sub);
     box.appendChild(row);
   });

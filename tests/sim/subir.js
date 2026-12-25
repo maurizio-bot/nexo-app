@@ -213,7 +213,7 @@ if (modo === 'revisar' || modo === 'previa') {
       RZ.sello(yo); console.log('✓ PREVIA sellada: ahora candado (--archivos de tu paquete) → `subir.js revisar` → soltar'); process.exit(0);
     }
     // 21-12 05:25 UTC (dueño: «mejor lo mandamos solo a CI y ahorramos tiempo y tenemos el problema real»; hoy 17 de 26 rev/* rojos con
-    // zona local verde): `revisar` ya NO corre roja + zona en local; el CI (12 partes, sin fail-fast) es la única revisión completa.
+    // zona local verde): `revisar` ya NO corre roja + zona en local; el CI (18 partes, sin fail-fast) es la única revisión completa.
     // En local queda solo la prueba de la tarea (roja antes, verde después), a cargo de quien programa. `previa` sigue por si se quiere.
     const v = RZ.verSello(yo);
     console.log(v.ok ? v.linea : '(sin previa local: la revisión completa es el CI)'); }
