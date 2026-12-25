@@ -25,12 +25,12 @@
  */
 import { haptic } from './haptics.js';
 
-export var PRESS_SELECTOR = 'button, [role="button"], .ble-contact-row, .attach-menu-item, .ble-menu-item, .mm-item, .sticker-cell, .nx-btn, .ble-nav-item, .game-pick-item, .nexo-pick-row, .fw-row, .input-btn, .nc-btn, .camera-btn, .nx-est-row';
+export var PRESS_SELECTOR = 'button, [role="button"], [role="switch"], .ble-contact-row, .attach-menu-item, .ble-menu-item, .mm-item, .sticker-cell, .nx-btn, .ble-nav-item, .game-pick-item, .nexo-pick-row, .fw-row, .input-btn, .nc-btn, .camera-btn, .nx-est-row';
 export var PRESS_SLOP_PX = 12;        // touch slop de Android = 8 dp, con margen
 export var PRESS_MIN_HOLD_MS = 120;   // el ojo necesita verlo aunque el toque sea fulminante
 export var PRESS_IN_MS = 70, PRESS_OUT_MS = 220, PRESS_RIPPLE_MS = 320, PRESS_PULSE_MS = 320;
 export var PRESS_SCALE = { round: 0.9, row: 0.985, btn: 0.96 };
-export var HIT_MIN_GAP = 8;
+export var HIT_MIN_GAP = 8, HIT_ALL = 44;
 // Controles a los que se les amplía el área de toque (tamaño objetivo en px). Lo del pulgar y en serie → 56 (Parhi 2006: 9,2–9,6 mm ≈ 58 dp).
 export var HIT_TARGETS = [
   { sel: '#send-btn', size: 56 }, { sel: '#attach-btn', size: 56 }, { sel: '#chat-back-btn', size: 56 }, { sel: '.ble-btn-back', size: 56 },
@@ -154,7 +154,7 @@ export function applyHitAreas(doc) {
   var d = doc || document, w = d.defaultView || window;
   if (!d.body) return 0;
   var vw = w.innerWidth || 360, vh = w.innerHeight || 800;
-  var all = Array.prototype.slice.call(d.querySelectorAll(PRESS_SELECTOR + ', input, textarea, select, a[href]'));
+  var all = Array.prototype.slice.call(d.querySelectorAll(PRESS_SELECTOR + ', input, textarea, select, a[href], label'));
   var rects = [];
   all.forEach(function(el) { var r = _rect(el); if (r.width > 0 && r.height > 0) rects.push({ el: el, r: r }); });
   var n = 0;
@@ -172,6 +172,37 @@ export function applyHitAreas(doc) {
       el.style.setProperty('--hs-b', s.b + 'px'); el.style.setProperty('--hs-l', s.l + 'px');
       n++;
     });
+  });
+  // D-15b (dueño 24-12: «todos los botones completos»): lo demás que se toca y mide menos de 44 px crece por fuera hasta 44, sin pasar de la
+  // mitad del hueco con cada vecino (dos chicos juntos se lo reparten) ni salirse de lo que lo recorta. No cambia cómo se ve.
+  var cambios = [];
+  rects.forEach(function(x) {
+    var el = x.el, me = x.r; if ((me.width >= HIT_ALL && me.height >= HIT_ALL) || !(el.matches(PRESS_SELECTOR) || (el.tagName === 'LABEL' && el.querySelector('input'))) || HIT_TARGETS.some(function(t) { return el.matches(t.sel); })) return;
+    var cs = w.getComputedStyle(el), antes = w.getComputedStyle(el, '::before').content;
+    if (/hidden|clip|auto|scroll/.test(cs.overflowX + cs.overflowY) || (!el.classList.contains('nx-hit') && antes && antes !== 'none' && antes !== 'normal')) return;
+    var b = { left: 0, right: vw, top: 0, bottom: vh }, SIN = 1e6;
+    for (var p = el.parentElement; p && p !== d.body; p = p.parentElement) {
+      var o = w.getComputedStyle(p); if (!/hidden|clip|auto|scroll/.test(o.overflowX + o.overflowY)) continue;
+      if (/auto|scroll/.test(o.overflowY) && p.scrollHeight > p.clientHeight + 1) { b.top = -SIN; b.bottom = SIN; break; } // dentro de una lista que rueda: aún puede no verse
+      if (/auto|scroll/.test(o.overflowX) && p.scrollWidth > p.clientWidth + 1) { b.left = -SIN; b.right = SIN; break; }
+      var q = _rect(p); b = { left: Math.max(b.left, q.left), right: Math.min(b.right, q.right), top: Math.max(b.top, q.top), bottom: Math.min(b.bottom, q.bottom) };
+    }
+    var ve = [];
+    rects.forEach(function(y) {
+      if (y.el === el || el.contains(y.el) || y.el.contains(el)) return;
+      var menu = el.closest('#attach-menu'); if (menu && !menu.contains(y.el)) return; // el menú «+» va encima del chat: lo de debajo no le quita sitio
+      var r = y.r; if (r.left > me.right + HIT_ALL || r.right < me.left - HIT_ALL || r.top > me.bottom + HIT_ALL || r.bottom < me.top - HIT_ALL) return;
+      var mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2, h = d.elementFromPoint && mx >= 0 && my >= 0 && mx < vw && my < vh ? d.elementFromPoint(mx, my) : null;
+      if (h && !y.el.contains(h) && !h.contains(y.el)) return; // está debajo de otra capa (un menú abierto encima): no le quita sitio
+      ve.push({ left: r.left >= me.right ? (r.left + me.right) / 2 : r.left, right: r.right <= me.left ? (r.right + me.left) / 2 : r.right,
+        top: r.top >= me.bottom ? (r.top + me.bottom) / 2 : r.top, bottom: r.bottom <= me.top ? (r.bottom + me.top) / 2 : r.bottom });
+    });
+    cambios.push([el, _hitSlop(me, b, ve, HIT_ALL, 0)]);
+  });
+  cambios.forEach(function(c) { // primero se mide todo y luego se escribe: un solo cálculo de la pantalla
+    var el = c[0], s = c[1]; _positioned(w, el); el.classList.add('nx-hit');
+    ['t', 'r', 'b', 'l'].forEach(function(k) { el.style.setProperty('--hs-' + k, s[k] + 'px'); });
+    n++;
   });
   return n;
 }
@@ -240,6 +271,7 @@ export function initPress(doc) {
   d.addEventListener('pointercancel', onCancel, { capture: true, passive: true });
   d.addEventListener('scroll', onCancel, { capture: true, passive: true });
   w.addEventListener('blur', onCancel);
+  d.addEventListener('click', scheduleHit, { capture: true, passive: true }); // un toque puede enseñar algo que ya estaba en la página, escondido (menú «+», secciones de Ajustes)
   w.addEventListener('resize', scheduleHit);
   w.addEventListener('orientationchange', scheduleHit);
   var start = function() {

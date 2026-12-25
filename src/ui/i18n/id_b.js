@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Nanti saja",
   duelo_ido: "{n} meninggalkan permainan",
   duelo_pausa: "Jeda: {n} keluar sebentar",
+  duelo_pausa_el: "{n} menjeda permainan",
   // D-12
   name_gate_7d: "Jika salah, Anda bisa memperbaikinya sekali dalam 7 hari pertama.",
   name_fix_title: "Perbaiki nama Anda",
@@ -966,4 +967,11 @@ export default {
   capl_share_fail: "Gambar tidak dapat dibagikan",
   add_scan: "Cari", // el botón de «Cerca de ti»
   add_scan_stop: "Berhenti",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Kiri",
+  game_k_gir: "Putar",
+  game_k_der: "Kanan",
+  game_k_baj: "Turun",
+  game_k_sol: "Jatuhkan",
+  game_c4_col: "Kolom {n}",
 };

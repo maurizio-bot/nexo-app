@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "ليس الآن",
   duelo_ido: "{n} غادر اللعبة",
   duelo_pausa: "إيقاف مؤقت: {n} خرج للحظة",
+  duelo_pausa_el: "{n} أوقف اللعبة مؤقتًا",
   // D-12
   name_gate_7d: "إذا أخطأت، يمكنك تصحيحه مرة واحدة خلال أول 7 أيام.",
   name_fix_title: "صحّح اسمك",
@@ -966,4 +967,11 @@ export default {
   capl_share_fail: "تعذّرت مشاركة الصورة",
   add_scan: "بحث", // el botón de «Cerca de ti»
   add_scan_stop: "إيقاف",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "يسار",
+  game_k_gir: "تدوير",
+  game_k_der: "يمين",
+  game_k_baj: "أسفل",
+  game_k_sol: "إسقاط",
+  game_c4_col: "العمود {n}",
 };

@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "あとで",
   duelo_ido: "{n}がゲームを離れました",
   duelo_pausa: "一時停止中：{n}が少し離れています",
+  duelo_pausa_el: "{n}さんが一時停止しました",
   // D-12
   name_gate_7d: "間違えた場合は、最初の7日間に1回だけ修正できます。",
   name_fix_title: "名前を修正",
@@ -966,4 +967,11 @@ export default {
   capl_share_fail: "画像を共有できませんでした",
   add_scan: "さがす", // el botón de «Cerca de ti»
   add_scan_stop: "停止",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "左",
+  game_k_gir: "回転",
+  game_k_der: "右",
+  game_k_baj: "下",
+  game_k_sol: "落とす",
+  game_c4_col: "{n}列目",
 };

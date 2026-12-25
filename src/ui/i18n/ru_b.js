@@ -946,6 +946,7 @@ export default {
   duelo_ahora_no: "Не сейчас",
   duelo_ido: "{n} покидает игру",
   duelo_pausa: "Пауза: {n} ненадолго отсутствует",
+  duelo_pausa_el: "{n}: пауза в игре",
   // D-12
   name_gate_7d: "Если ошиблись, имя можно исправить один раз в первые 7 дней.",
   name_fix_title: "Исправьте имя",
@@ -966,4 +967,11 @@ export default {
   capl_share_fail: "Не удалось поделиться изображением",
   add_scan: "Искать", // el botón de «Cerca de ti»
   add_scan_stop: "Стоп",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Влево",
+  game_k_gir: "Повернуть",
+  game_k_der: "Вправо",
+  game_k_baj: "Вниз",
+  game_k_sol: "Сбросить",
+  game_c4_col: "Столбец {n}",
 };

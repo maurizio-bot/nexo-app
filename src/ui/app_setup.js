@@ -245,7 +245,7 @@ export function _setupMessageInput() {
     if (!charCounter && input.parentNode) {
       charCounter = document.createElement('span');
       charCounter.id = 'char-counter';
-      charCounter.style.cssText = 'position:absolute;right:60px;bottom:6px;font-size:11px;color:#888;pointer-events:none;transition:color 0.2s;';
+      charCounter.style.cssText = 'position:absolute;right:10px;bottom:calc(100% + 6px);padding:2px 8px;border-radius:10px;background:var(--nx-sheet,#14152a);font-size:12px;color:#FFC107;pointer-events:none;';
       input.parentNode.style.position = 'relative';
       input.parentNode.appendChild(charCounter);
     }
@@ -255,8 +255,8 @@ export function _setupMessageInput() {
       btn.classList.toggle('mic-mode', !hasText);
       if (charCounter) {
         var len = input.value.length;
-        charCounter.textContent = len > 0 ? len + t('chat_chars', ' chars') : '';
-        charCounter.style.color = len > 180 ? '#FFC107' : '#888';
+        charCounter.textContent = len > 180 ? len + t('chat_chars', ' caracteres') : ''; // D-15b: solo en un texto largo, encima de la caja (dentro tapaba lo escrito)
+        charCounter.style.display = len > 180 ? '' : 'none';
       }
     }
     _updateBtnState();

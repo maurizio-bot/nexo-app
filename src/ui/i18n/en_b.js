@@ -945,6 +945,7 @@ export default {
   duelo_ahora_no: "Not now",
   duelo_ido: "{n} left the game",
   duelo_pausa: "Paused: {n} stepped away",
+  duelo_pausa_el: "{n} paused the game",
   // D-12
   name_gate_7d: "If you make a mistake, you can correct it once within the first 7 days.",
   name_fix_title: "Correct your name",
@@ -965,4 +966,11 @@ export default {
   capl_share_fail: "Couldn't share the image",
   add_scan: "Search", // el botón de «Cerca de ti»
   add_scan_stop: "Stop",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Left",
+  game_k_gir: "Rotate",
+  game_k_der: "Right",
+  game_k_baj: "Down",
+  game_k_sol: "Drop",
+  game_c4_col: "Column {n}",
 };
