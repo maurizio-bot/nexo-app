@@ -34,6 +34,23 @@ class TrozosDormidaTest {
         llega("a"); pasa(1000); viva!!(); pasa(2100 - 1600 + 0); llega("b")
         assertEquals(emptyList<String>(), hechos)
     }
+    // F-173: mensajes enteros con la app congelada
+    private var sitio = true; private val e2 = mutableListOf<String>()
+    private val en = com.nexo.ble.EnterosDormida(guarda = { if (sitio) e2.add("disco ${it.json}"); sitio }, confirma = { e2.add("ok ${it.json}") })
+    private fun entero(j: String, de: String = "nx12345678", id: String = "m1") = TrozosDormida.Trozo("aa", j, BgInbox.Info(BgInbox.Kind.MESSAGE, de, id, false, "text"), true, true)
+    @Test fun entero_alDiscoYLuegoConfirmado_yLaCopiaSoloSeConfirma() {
+        en.llega(entero("x")); en.llega(entero("x"))
+        assertEquals(listOf("disco x", "ok x", "ok x"), e2)
+        assertEquals(true, en.tiene(entero("x"))); assertEquals(false, en.tiene(entero("x", id = "m2")))
+    }
+    @Test fun entero_sinSitio_noSeConfirma_yLaCopiaSiguienteSiCuandoCabe() {
+        sitio = false; en.llega(entero("x")); assertEquals(emptyList<String>(), e2)
+        sitio = true; en.llega(entero("x")); assertEquals(listOf("disco x", "ok x"), e2)
+    }
+    @Test fun entero_delMismoIdPeroOtroContenidoUOtroContacto_seGuardaTambien() {
+        en.llega(entero("x")); en.llega(entero("y")); en.llega(entero("x", de = "nx87654321"))
+        assertEquals(listOf("disco x", "ok x", "disco y", "ok y", "disco x", "ok x"), e2)
+    }
     @Test fun loQueEspera_tieneTope() {
         val g = "x".repeat(1_500_000); repeat(4) { llega(g) }; pasa(1500)
         assertEquals(2, hechos.size)

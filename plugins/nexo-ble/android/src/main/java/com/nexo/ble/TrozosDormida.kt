@@ -17,7 +17,8 @@ class TrozosDormida(
     private val log: (msg: String) -> Unit,
     private val now: () -> Long
 ) {
-    class Trozo(val link: String, val json: String, val info: BgInbox.Info, val sello: Boolean)
+    /** [entero]: no es un trozo sino un mensaje completo (F-173). */
+    class Trozo(val link: String, val json: String, val info: BgInbox.Info, val sello: Boolean, val entero: Boolean = false)
     companion object {
         const val PLAZO_MS = 1500L
         const val VALE_MS = 2000L
@@ -51,6 +52,26 @@ class TrozosDormida(
         l.forEach { atiende(it) }
     }
     private fun suelta() { cola.clear(); pesa = 0 }
+}
+
+/**
+ * F-173 (S23 3838: 49 repetidos por Bluetooth en 31 min): los mensajes enteros que llegan con la app congelada. Antes se confirmaban a los
+ * 4 s, con el aviso, y las copias que llegaban después no se contestaban: quien manda repite al cabo de 1 s y salían 4 de cada uno.
+ * Primero al disco y luego la ✓✓; una copia igual a lo ya guardado solo se confirma otra vez (la ✓✓ anterior se pudo perder).
+ */
+class EnterosDormida(private val guarda: (TrozosDormida.Trozo) -> Boolean, private val confirma: (TrozosDormida.Trozo) -> Unit) {
+    companion object { const val MAX = 500 }
+    private val hechos = LinkedHashSet<String>()
+    private fun clave(t: TrozosDormida.Trozo) = "${t.info.from.lowercase()}|${t.info.msgId}|${t.json.length}|${t.json.hashCode()}"
+    @Synchronized fun tiene(t: TrozosDormida.Trozo): Boolean = clave(t) in hechos
+    @Synchronized fun llega(t: TrozosDormida.Trozo) {
+        val k = clave(t)
+        if (k !in hechos) {
+            if (!guarda(t)) return // buzón lleno: sin ✓✓, el otro reintenta
+            hechos.add(k); if (hechos.size > MAX) hechos.remove(hechos.first())
+        }
+        confirma(t)
+    }
 }
 
 /** Lo que atiende los trozos es de UNA instancia del plugin (la de la vieja se quedaría con sus enlaces y su web ya cerrados). */

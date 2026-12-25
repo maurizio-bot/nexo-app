@@ -632,11 +632,12 @@ export const BLE_RECEIVE_METHODS = {
         var rxK = rxClave(senderUUID, messageId); // SEG-M5b: lo ya recibido va por autor
         if (messageId && self._receivedMessageIds.has(rxK) && !isControl && self.ackSystem && typeof self.ackSystem.syncBypassDedup === 'function') self.ackSystem.syncBypassDedup(messageId, senderUUID); // S1
         if (messageId && self._receivedMessageIds.has(rxK)) {
+          // F-173: 'frozen' = la copia que guardó este mismo teléfono con la app congelada: no la repitió el otro, no cuenta como repetido
           // S-19: el repetido de algo que aún se está guardando espera al disco; si falló, no hay ✓✓ (el próximo reenvío lo guarda)
           var rxW = self._rxDurable && self._rxDurable.get(rxK);
           if (!isControl && self.ackSystem) { if (rxW) rxW.then(function(ok) { if (ok) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); }); else self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); }
-          if (!isControl && senderUUID && typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(senderUUID), _rxVia(deviceId), true, false); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)
-          if (!isControl && senderUUID && typeof window.NEXO_anom === 'function') { try { window.NEXO_anom({ tipo: 'DUP', nx: _normId(senderUUID), id: messageId }); } catch (eD) {} } // D1: ANOM dup (tope 1 cada 5 min)
+          if (!isControl && senderUUID && data.source !== 'frozen' && typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(senderUUID), _rxVia(deviceId), true, false); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)
+          if (!isControl && senderUUID && data.source !== 'frozen' && typeof window.NEXO_anom === 'function') { try { window.NEXO_anom({ tipo: 'DUP', nx: _normId(senderUUID), id: messageId }); } catch (eD) {} } // D1: ANOM dup (tope 1 cada 5 min)
           return;
         }
         if (messageId) {
