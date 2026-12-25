@@ -145,9 +145,9 @@ const MIN = 60000, PLAZO_MS = 10000;
   net.calRechazo(idB, 'v4', ahora(), 'viejo'); net.calGuardado(idB, 'v4', ahora(), 'ev3', 'viejo'); const v4 = est('v4') === 'EN_CAMINO'; net.calGuardado(idB, 'v4', ahora(), 'ev4', 'nuevo');
   r.V4 = v1 && !v2 && v3 && v4 && est('v4') === 'GUARDADO' && pasa('v4', 'viejo', true) === false;
   // V5 lo que repite porque «el relé lo perdió» va con su causa: sin ella pasaba por aviso nuevo
-  const causas = []; const res = net._calResend; net._calResend = function (k, s2, c) { causas.push(c || ''); return res.apply(this, arguments); };
+  const porque = []; const res = net._calResend; net._calResend = function (k, s2, c) { porque.push(c || ''); return res.apply(this, arguments); };
   const rc = net._cal().get(net._calKey(idB, 'v4')), xc = net._calX.get(net._calKey(idB, 'v4')); xc.ev = 'f'.repeat(64); xc.chk = 0; rc.guardadoAt = ahora() - 20 * MIN;
-  await Promise.resolve(net.calCheck(ahora())); await waitFor(() => causas.length > 0, 10000); net._calResend = res;
-  r.V5 = causas.length > 0 && causas.every((c) => c === 'RELE_PERDIO');
+  await Promise.resolve(net.calCheck(ahora())); await waitFor(() => porque.length > 0, 10000); net._calResend = res;
+  r.V5 = porque.length > 0 && porque.every((c) => c === 'RELE_PERDIO');
   return fin(r.palomita_s !== null && r.no_se_baja_s !== null && r.V1 && r.V2 && r.V3 && r.V4 && r.V5);
 })().catch((e) => { console.log(TAG + ' ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(LOGF, logs.join('\n')); process.exit(1); });
