@@ -179,3 +179,9 @@ internal fun NexoBlePlugin.fxOprfBorrarImpl(call: PluginCall) {
     try { val k = ks(); if (k.containsAlias(alias)) k.deleteEntry(alias); call.resolve(JSObject().put("ok", true)) }
     catch (e: Exception) { call.reject("no se pudo borrar: ${e.message}") }
 }
+
+/** SEG-M2: tiempo desde que arrancó el teléfono (dormido incluido) y qué arranque es. Cambiar la fecha no lo mueve (src/fenix/fenix_plazo.js). */
+internal fun NexoBlePlugin.fxTiempoImpl(call: PluginCall) {
+    val arranque = android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+    call.resolve(JSObject().put("ms", android.os.SystemClock.elapsedRealtime()).put("arranque", arranque))
+}

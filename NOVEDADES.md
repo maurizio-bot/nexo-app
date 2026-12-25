@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Nuevo en Ajustes, Protección de tu cuenta: una pregunta personal. Quien pida tu cuenta por internet tendrá que contestarla.
+- Recuperar tu cuenta con cuatro contactos en persona ya no se queda a medias.
+</es-419>
+<it-IT>
+- Novità in Impostazioni, Protezione del tuo account: una domanda personale. Chi chiede il tuo account via internet dovrà rispondere.
+- Recuperare l’account con quattro contatti di persona non resta più a metà.
+</it-IT>
+<en-US>
+- New in Settings, account protection: a personal question. Anyone asking for your account over the internet has to answer it.
+- Recovering your account with four contacts in person no longer stops halfway.
+</en-US>
+<pt-BR>
+- Novo em Ajustes, proteção da sua conta: uma pergunta pessoal. Quem pedir sua conta pela internet terá que respondê-la.
+- Recuperar sua conta com quatro contatos pessoalmente não fica mais pela metade.
+</pt-BR>
+<fr-FR>
+- Nouveau dans Réglages, protection de votre compte : une question personnelle. Qui demande votre compte par internet devra y répondre.
+- Récupérer votre compte avec quatre contacts en personne ne s’arrête plus à mi-chemin.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3871 (F-162, F-187 y F-101; 25-12-2026)
+
+<es-419>
 - Si se corta el Bluetooth justo al mandar un mensaje y los dos tienen internet, sale enseguida por internet, sin quedarse esperando.
 - Cuando los servidores de internet están muy ocupados, tus mensajes de texto esperan menos para salir.
 </es-419>
@@ -33,9 +59,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Si le Bluetooth coupe juste au moment d’envoyer un message et que vous avez tous les deux internet, il part aussitôt par internet, sans rester en attente.
 - Quand les serveurs internet sont très occupés, vos messages texte attendent moins avant de partir.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3868 (F-184, F-182, F-181 y F-185; 25-12-2026)
 

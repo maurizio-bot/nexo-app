@@ -19,15 +19,18 @@ import { hkdf } from '@noble/hashes/hkdf.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { fxPinKey, fxPinEspera, FX_PIN_A2, fxPinA2 } from './fenix_regla.js';
-import { fxOprfCegar, fxOprfDescegar, fxOprfHuella, fxOprfPuede, fxOprfCuenta, fxOprfPuntoOk, fxOprfFalloLlave, fxOprfKid, FX_OPRF_MAX, FX_OPRF_USOS } from './fenix_oprf.js';
+import { fxOprfCegar, fxOprfDescegar, fxOprfHuella, fxOprfPuede, fxOprfCuenta, fxOprfPuntoOk, fxOprfFalloLlave, fxOprfKid, FX_OPRF_MAX } from './fenix_oprf.js';
 import { e2eSealControl, e2eOpenControl } from '../vault/e2e_proto.js';
 import { ctlIs } from '../vault/e2e_ctl.js';
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js';
 import { _nid, _isNx, _rand, _hex, _unhex } from './fenix_util.js';
 import { fmW, fmHay } from './fenix_firma.js';
+import { FX_REABRE_MS, fxMarca, fxFalta } from './fenix_plazo.js';
 
 export var PG_Q_MAX = 120, PG_VIVE_MS = 24 * 3600000; // lo que espera el guardián a la respuesta, con el código ya escrito
-var PG_NO_MS = 24 * 3600000, PG_ALTA_MS = 3600000, PG_ALTA_CADA = 60000, PG_RESP_MS = 45000, PG_SOLA_G = 2, PG_SOLA = 24, PG_OTRA_MS = 15000, PG_RETEN_MS = 24 * 3600000, PG_PASE_MS = 5 * 60000;
+var PG_NO_MS = 24 * 3600000, PG_ALTA_MS = 3600000, PG_ALTA_CADA = 60000, PG_RESP_MS = 45000, PG_SOLA_G = 2, PG_SOLA = 24, PG_OTRA_MS = 15000, PG_RETEN_MS = 24 * 3600000, PG_PASE_MS = 5 * 60000, PG_CUENTA_MS = 3600000;
+// Los diez intentos vuelven a los 7 días, y sin el dueño nadie puede dar otra llave al chip: la suya aguanta nueve tandas (noventa intentos; FenixOprf.kt no admite más de 100 usos); después, solo en persona
+var PG_USOS = 9 * FX_OPRF_MAX + 1;
 var H64 = /^[0-9a-f]{64}$/, H32 = /^[0-9a-f]{32}$/, H16 = /^[0-9a-f]{16}$/;
 function _te(s) { return new TextEncoder().encode(s); }
 function _cat() { var n = 0, i; for (i = 0; i < arguments.length; i++) n += arguments[i].length; var o = new Uint8Array(n), p = 0; for (i = 0; i < arguments.length; i++) { o.set(arguments[i], p); p += arguments[i].length; } return o; }
@@ -123,13 +126,29 @@ export var fenixPreguntaMixin = {
   async _puerta1(texto) {
     var s = this.state, pg = s && s.pg, now = Date.now(); this._pase = null;
     if (!pg || this.roto.state || !pgNorm(texto)) return { err: 'no' };
-    if (pgReloj(s.pgl, now)) await this._saveState(); var p = fxOprfPuede(s.pgl, now); if (p.bloq) return { err: 'bloq' }; if (p.espera) return { err: 'espera', until: now + p.espera };
-    s.pgl = fxOprfCuenta(s.pgl, now);
+    var falta = await this._pgReabre(s.pgl); if (falta) { await this._saveState(); return { err: 'bloq', until: now + falta }; }
+    if (pgReloj(s.pgl, now)) await this._saveState(); var p = fxOprfPuede(s.pgl, now); if (p.espera) return { err: 'espera', until: now + p.espera };
+    s.pgl = fxOprfCuenta(s.pgl, now); falta = await this._pgReabre(s.pgl);
     if ((await this._saveState()) === false) return { err: 'no' };
     var a2 = await pgA2(texto, pg.s, pg.i); if (!a2 || this.state !== s || s.pg !== pg) return { err: 'no' };
-    if (!_igual(_hex(a2), pg.a2)) { console.warn('[FENIX] Pregunta personal: respuesta equivocada en este teléfono (' + s.pgl.n + ')'); return s.pgl.n >= FX_OPRF_MAX ? { err: 'bloq' } : { err: 'mal', until: s.pgl.until }; }
+    if (!_igual(_hex(a2), pg.a2)) { console.warn('[FENIX] Pregunta personal: respuesta equivocada en este teléfono (' + s.pgl.n + ')'); return falta ? { err: 'bloq', until: now + falta } : { err: 'mal', until: s.pgl.until }; }
     delete s.pgl; await this._saveState(); this._pase = { pg: pg.id, at: Date.now() };
     return { ok: true };
+  },
+  // Agotados los diez: 7 días contados por el nativo (fenix_plazo.js) y vuelven otros diez. → lo que falta (0 = se puede). Quien llama guarda
+  async _pgReabre(c) {
+    if (!c || !(c.n >= FX_OPRF_MAX)) return 0;
+    var f = fxFalta(c, await fxMarca(), FX_REABRE_MS); if (f) return f;
+    c.n = 0; c.until = 0; delete c.z; console.log('[FENIX] Pregunta personal: pasaron los 7 días; otros ' + FX_OPRF_MAX + ' intentos');
+    return 0;
+  },
+  // Cada tanto se suma lo pasado (en mi puerta y en las cuentas que guardo): si no, un reinicio perdía los días de antes
+  async _pgSuma() {
+    var s = this.roto.state ? null : this.state, c = await this._opCont(), mio = s && s.pgl && s.pgl.n >= FX_OPRF_MAX ? s.pgl : null;
+    var ks = Object.keys(c || {}).filter(function(k) { return /_n$/.test(k) && c[k] && c[k].n >= FX_OPRF_MAX; }); if (!mio && !ks.length) return;
+    var m = await fxMarca(), u = this._pgSumaM; if (!m || (u && u.b === m.b && m.e >= u.e && m.e - u.e < PG_CUENTA_MS)) return;
+    this._pgSumaM = m; ks.forEach(function(k) { fxFalta(c[k], m, FX_REABRE_MS); }); if (ks.length) await this._opGuardar();
+    if (mio) { fxFalta(mio, m, FX_REABRE_MS); await this._saveState(); }
   },
   // Cambiar o quitar una de las dos: con la pregunta contestada (sin pregunta, con la firma). todo (pasar la cuenta): las que haya puestas
   _pasePuesto(todo) {
@@ -269,7 +288,7 @@ export var fenixPreguntaMixin = {
     var borra = async function() { try { await pl.fxOprfBorrar({ alias: al }); } catch (e) {} };
     delete c[h]; await borra();
     try {
-      var k = await pl.fxOprfLlave({ alias: al, usos: FX_OPRF_USOS }); if (!k || k.lim !== true) throw new Error('llave sin límite de usos');
+      var k = await pl.fxOprfLlave({ alias: al, usos: PG_USOS }); if (!k || k.lim !== true) throw new Error('llave sin límite de usos');
       var e = await pl.fxOprfEvaluar({ alias: al, punto: B }); c[h] = { kid: fxOprfKid(k.pub), lim: true };
       if (!c[o + '_n']) c[o + '_n'] = { n: 0, until: 0 };
       await this._opGuardar(); return { x: e.x, kid: c[h].kid };
@@ -279,7 +298,7 @@ export var fenixPreguntaMixin = {
   async _pgPing(o, enPersona) {
     var c = await this._opCont(); if (!c) return undefined;
     if (enPersona) {
-      var m = this._pgHuecos(c, o); for (var k in m) if (await this._opGastada(m[k], c[m[k]])) await this._opQuitar(m[k], 'ya gastó usos del chip');
+      var m = this._pgHuecos(c, o); for (var k in m) if (await this._opGastada(m[k], c[m[k]], PG_USOS - 1)) await this._opQuitar(m[k], 'ya gastó usos del chip');
       var e = c[o + '_n'], rec = this.store.owners[o]; if (!e && rec && rec.pg) { c[o + '_n'] = { n: 0, until: 0 }; await this._opGuardar(); }
       await this._opReset(o + '_n', 'el dueño, en persona'); await this._opReset(o + '_f', 'el dueño, en persona');
     }
@@ -332,6 +351,7 @@ export var fenixPreguntaMixin = {
       var K = pgClave(l, m.Y, l.sid);
       if (!K || !_igual(m.c, pgConf(K))) {
         console.warn('[FENIX] Pregunta personal: respuesta equivocada para ' + o);
+        var f0 = await self._pgReabre(c[key]); if (f0) return di({ k: 'n', err: 'bloq', falta: f0 });
         return di({ k: 'n', err: 'mal', until: (c[key] && c[key].until) || 0 });
       }
       req.pgOk = true; req.pgC = pgConfG(K);
@@ -342,11 +362,11 @@ export var fenixPreguntaMixin = {
     if (g.op && !fxOprfPuntoOk(m.B)) return di({ k: 'n', err: 'no' });
     // dañado o borrado con llave en el chip = bloqueado (P-24); sin chip, el contador empieza aquí
     if (!c[key]) { if (g.op) return di({ k: 'n', err: 'bloq' }); c[key] = { n: 0, until: 0 }; }
-    var now = Date.now(); if (pgReloj(c[key], now)) await self._opGuardar(); var puede = fxOprfPuede(c[key], now);
-    if (puede.bloq) return di({ k: 'n', err: 'bloq' });
+    var now = Date.now(), falta = await self._pgReabre(c[key]); if (falta) { await self._opGuardar(); return di({ k: 'n', err: 'bloq', falta: falta }); }
+    if (pgReloj(c[key], now)) await self._opGuardar(); var puede = fxOprfPuede(c[key], now);
     if (puede.espera) return di({ k: 'n', err: 'espera', until: now + puede.espera });
     var x = '', hueco = g.op && self._pgHuecos(c, o)[g.op]; if (g.op && !hueco) return di({ k: 'n', err: 'no' });
-    fxOprfCuenta(c[key], now); // cuenta YA, y se guarda antes de contestar
+    fxOprfCuenta(c[key], now); await self._pgReabre(c[key]); // cuenta YA, y se guarda antes de contestar
     if ((await self._opGuardar()) === false) return di({ k: 'n', err: 'no' }); // sin poder guardar la cuenta, no se contesta
     if (g.op) {
       try { x = (await self._opPl().fxOprfEvaluar({ alias: self._opAlias(hueco), punto: m.B })).x; } catch (e) {
@@ -398,7 +418,9 @@ export var fenixPreguntaMixin = {
     if (!st || b.s !== st.pk || !st.fase) return;
     if (m.k === 'n') {
       var err = m.err === 'mal' && st.fase === 'a' ? 'mal' : /^(espera|bloq)$/.test(m.err || '') ? m.err : 'no', until = Math.min(Number(m.until) || 0, Date.now() + 400 * 24 * 3600000);
-      st.hasta = err === 'bloq' ? Infinity : until;
+      // Cerrado: lo que falta según su teléfono (su fecha puede ir mal), entre 1 h (nadie nos hace repetir sin parar) y 7 días; sin plazo, solo en persona
+      if (err === 'bloq') until = m.falta > 0 ? Date.now() + Math.max(3600000, Math.min(Number(m.falta), FX_REABRE_MS)) : 0;
+      st.hasta = err === 'bloq' && !(until > 0) ? Infinity : until;
       return this._pgSale(r, g, { err: err, until: until });
     }
     if (m.k !== 'c' || !H32.test(m.ch || '')) return;
@@ -409,7 +431,7 @@ export var fenixPreguntaMixin = {
     st.w = fmW(_unhex(st.a.a2), pim, x, st.o, g); // para abrir la firma, si la hay
     var v = pgV(_unhex(st.a.a2), pim, x, st.o, g), sid = pgSid(m.ch, r.rid, r.pk, g, st.o), l = pgLado(v, sid), K = pgClave(l, m.Y, sid);
     if (!K) return this._pgSale(r, g, { err: 'no' });
-    st.fase = 'a'; st.K = K; st.ch = m.ch; st.Y = m.Y; st.ult = { k: 'a', Y: l.Y, c: pgConf(K) }; (r.pgC = r.pgC || {})[g] = (r.pgC[g] || 0) + 1;
+    st.fase = 'a'; st.K = K; st.ch = m.ch; st.Y = m.Y; st.ult = { k: 'a', Y: l.Y, c: pgConf(K) }; (r.pgC = r.pgC || {})[g] = (r.pgC[g] || 0) + 1; if (r.pgC[g] === 1) (r.pgC0 = r.pgC0 || {})[g] = Date.now();
     await this._pgManda(g, st.pk, r.rid, st.ult, st.dev).catch(function() {}); // (si no sale: se le vuelve a pedir, _pgTarda)
   },
   _pgFin(st, x) { clearTimeout(st.t); var f = st.res; st.res = null; st.fase = ''; st.tarde = false; if (f) f(x); },
@@ -423,6 +445,7 @@ export var fenixPreguntaMixin = {
   // Los que se pueden contestar (con su pimienta); libres: los que no están en marcha ni en espera
   _pgPendientes(r, libres) {
     var qs = r.pgQ || {}, pim = r.pgPim || {}, now = Date.now();
+    Object.keys(r.pgC || {}).forEach(function(g) { if (r.pgC[g] >= FX_OPRF_MAX && now - ((r.pgC0 || {})[g] || now) >= FX_REABRE_MS) r.pgC[g] = 0; }); // lo mismo aquí: diez pruebas a cada uno cada 7 días
     return Object.keys(qs).filter(function(g) { var q = qs[g]; return !q.ok && ((r.pgC || {})[g] || 0) < FX_OPRF_MAX && !!pim[q.o + '|' + g + '|' + q.h] && !(libres && (q.fase || q.hasta > now)); }).sort(function(a, b) { return (qs[b].idOk ? 1 : 0) - (qs[a].idOk ? 1 : 0); });
   },
   _pgEvento(r, x) {

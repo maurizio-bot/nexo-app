@@ -201,6 +201,24 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
     const { _isControlPacket } = await importSrc('ui/ble_helpers.js'), src = (f) => require('fs').readFileSync(require('path').join(__dirname, '../../src', f), 'utf8'); const tipos = ['fq', 'fqc', 'fqr', 'fqn', 'fqp'];
     const listas = ['vault/vault_messages.js', 'main_chats.js', 'ui/ble_receive.js'].map((f) => { const x = src(f).match(/\(f\[poqdsvanerkcywz\]\|fq\[\w+\]\)/); return !!x && tipos.every((t) => new RegExp('^' + x[0] + '$').test(t)); });
     info.L27 = [tipos.filter((t) => !_isControlPacket(JSON.stringify({ type: t, rid: 'r1' }))), listas]; ok.L27_sale_como_control = info.L27[0].length === 0 && listas.every(Boolean) && !_isControlPacket('hola'); }
+  { // L28: diez fallos con un guardián cierran 7 días contados por su teléfono (su fecha no cuenta); el nuevo sabe hasta cuándo y después hay otros diez, con el chip vivo
+    const DIA = 86400000, m = await monta(), n = await recupera(m, [m.c]), ha = {}, ult = () => n.ev.filter((e) => /^pregunta_/.test(e.state)).pop() || {}; await hasta(() => pide(n), 3000); m.c.nat.reloj = { ms: 1000, arranque: 1 };
+    const diez = async (q) => { const r = []; for (let i = 0; i < 10; i++) { r.push(await n.recoveryPregunta(q + i)); salto += 6 * DIA; } return r.join(); };
+    w.Capacitor = { Plugins: { NexoBLE: m.c.api } }; const DIEZ = Array(9).fill('mal').concat('bloq').join(); ha.diez = await diez('un vaso ');
+    const falta = (ult().until - Date.now() + 6 * DIA) / DIA; ha.cuando = Math.abs(falta - 7) < 0.01; salto += 60 * DIA; ha.fecha_no = await n.recoveryPregunta(A); ha.nada = trozos(n);
+    m.c.nat.reloj.ms += 7 * DIA; salto += 8 * DIA; ha.otros = await diez('un plato '); m.c.nat.reloj.ms += 7 * DIA; salto += 8 * DIA; ha.bien = await n.recoveryPregunta(A); ha.trozo = await hasta(() => trozos(n) === C, 5000); delete w.Capacitor;
+    info.L28 = ha; ok.L28_reabre = ha.diez === DIEZ && ha.cuando && ha.fecha_no === 'bloq' && ha.nada === '' && ha.otros === DIEZ && ha.bien === 'ok' && ha.trozo; }
+  { // L29: el alta de verdad llega al chip (con los usos que admite FenixOprf.kt); con usos gastados y el dueño en persona, se renueva
+    const m = await monta(), op = m.c.store.owners[DU].pg.op, g = '_pgPing' in m.c; const antes = await m.c._pgPing(DU, true); const n = await recupera(m, [m.c]); await hasta(() => pide(n), 3000); await n.recoveryPregunta('un vaso'); const tras = await m.c._pgPing(DU, true);
+    info.L29 = [op, antes, tras]; ok.L29_chip = g && /^[0-9a-f]{16}$/.test(op) && antes === op && tras === ''; }
+  { // L30: «cerrado» con la hora ya pasada, o a años vista: ni se repite sin parar ni se promete una fecha imposible; sin plazo, se dice sin fecha
+    const m = await monta(), n = await recupera(m, [m.c]), ha = {}; await hasta(() => pide(n), 3000); const st = n.recovery.pgQ[C], ult = () => n.ev.filter((e) => e.state === 'pregunta_bloq').pop() || {};
+    const manda = async (x) => { st.fase = 'r'; st.a = { q: Q, s: st.s, i: st.i, a2: hx(32) }; await n._pgDelGuardian(n.recovery, C, { obj: Object.assign({ k: 'n', err: 'bloq' }, x), s: st.pk }, ''); return [st.hasta - Date.now(), ult().until]; };
+    const H = 3600000; ha.pasada = (await manda({ falta: 1 }))[0] >= H - 5000; const l = await manda({ falta: 9e12 }); ha.lejos = l[0] <= 7 * 24 * H && l[0] > 6.9 * 24 * H; const s = await manda({ until: 1 }); ha.sin = s[0] === Infinity && !s[1]; clearTimeout(n.recovery.pgT);
+    info.L30 = ha; ok.L30_cerrado_sin_bucle = Object.values(ha).every(Boolean); }
+  { // L31: un trozo de cerca con un ID que no se ha probado no hace soltar al guardián de verdad
+    const { recDieron } = await importSrc('fenix/fenix_plazo.js'), g = () => ({ x: { nums: 1, t: 3 } }), r = (idOk) => ({ pz: {}, pieces: { [DU]: { a: { by: C, kb: true, net: false, idOk } } } });
+    ok.L31_id_sin_probar = recDieron(r(true), DU, g)(C) === true && recDieron(r(false), DU, g)(C) === false; }
   console.log = lg; const mal = Object.keys(ok).filter((k) => ok[k] !== true);
   console.log('PREGUNTAFRIO ' + JSON.stringify({ resultado: mal.length ? 'FALLO' : 'OK', mal, info, ok }));
   process.exit(mal.length ? 1 : 0);

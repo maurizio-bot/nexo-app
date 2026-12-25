@@ -264,7 +264,7 @@ export class Fenix {
     self._busy = true;
     return self.init().then(function() { return self._fxReintentar(); }).then(function() { return self._ownerTick(); })
       .catch(function(e) { console.warn('[FENIX] ' + (e && e.message)); })
-      .then(function() { self._busy = false; });
+      .then(function() { return self._pgSuma(); }).catch(function() {}).then(function() { self._busy = false; });
   }
 
   async _ownerTick() {

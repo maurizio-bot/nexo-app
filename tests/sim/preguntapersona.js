@@ -114,7 +114,12 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   const tarjeta = () => ['ask', 'sale'].map((k) => (N.win.document.getElementById('nexo-fenix-preg-' + k) || {}).textContent || '').join(' ');
   r.V2_por_internet_no_sale = dieron() === 'B' && !vuelta;
   if (VIEJA) r.V3_no_se_ensena_nada = !tarjeta().trim();
-  else { r.V3_dice_agotados_s = await waitFor(() => /ya no se puede contestar/.test(tarjeta()), 60000); r.dice = tarjeta().slice(0, 200); r.V3_dice_cuantos = /Tienen que confirmarte en persona 4 contactos/.test(tarjeta()); }
+  else {
+    // Contesta como la persona, y bien: ni así
+    const d = N.win.document, campo = () => d.querySelector('#nexo-fenix-preg-ask .preg-a'); r.V3_pregunta_s = await waitFor(campo, 60000);
+    if (campo()) { campo().value = 'El jarrón azul'; campo().dispatchEvent(new N.win.Event('input', { bubbles: true })); click(N.win, d.querySelector('#nexo-fenix-preg-ask .preg-ok')); }
+    r.V3_dice_agotados_s = await waitFor(() => /podrás contestar otra vez a partir del \d+ de/.test(tarjeta()), 60000); r.dice = tarjeta().slice(0, 260); r.V3_dice_cuantos = /4 contactos tienen que confirmarte en persona/.test(tarjeta()); r.V3_no_sale = dieron() === 'B' && !vuelta;
+  }
   ['C', 'D', 'E'].forEach((x) => radio.unblock(nN, nat[x]));
   r.V4_vuelve_s = await waitFor(() => { toca(); return vuelta; }, 240000); r.en_persona = cerca.slice().sort().join(''); r.V4_los_cuatro = r.en_persona === 'BCDE'; r.estados = [...new Set(ev.map((e) => e.state))].join(',');
   await sleep(2500); const cs = N.win.vaultLoadContacts() || []; r.V5_contactos = contacts.every((x) => cs.some((c) => String(c.nexoId).toLowerCase() === id(x)));

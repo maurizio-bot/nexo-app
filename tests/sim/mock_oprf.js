@@ -14,6 +14,8 @@ function oprfApi(self, wrap) {
   const ok = () => !self.opts.sinOprf;
   const ecdh = (alias) => { const e = nodeCrypto.createECDH('prime256v1'); e.setPrivateKey(Buffer.from(self.keystore.get(alias), 'hex')); return e; };
   return {
+    // FenixOprf.kt fxTiempo: tiempo desde que arrancó el teléfono y qué arranque es; cambiar la fecha no lo mueve (self.reloj: la prueba lo adelanta)
+    fxTiempo: wrap('fxTiempo', (c) => { const r = self.reloj = self.reloj || { ms: 1000, arranque: 1 }; c.resolve({ ms: r.ms, arranque: r.arranque }); }),
     fxOprfInfo: wrap('fxOprfInfo', (c) => lat(() => c.resolve({ disponible: ok(), sb: false }))),
     fxOprfLlave: wrap('fxOprfLlave', (c, a) => {
       if (!ok()) return lat(() => c.reject('Android < 12: sin PURPOSE_AGREE_KEY'));
@@ -22,7 +24,7 @@ function oprfApi(self, wrap) {
       if (a.soloLeer === true) return lat(() => c.resolve(self.keystore.has(alias) ? { existe: true, quedan: self.keyUsos.get(alias) || 0 } : { existe: false }));
       if (!self.keystore.has(alias)) {
         const usos = Number(a.usos);
-        if (!(Number.isInteger(usos) && usos > 0)) return lat(() => c.reject('usos no válidos'));
+        if (!(Number.isInteger(usos) && usos >= 2 && usos <= 100)) /* FenixOprf.kt: 2..100 */ return lat(() => c.reject('usos no válidos'));
         const e = nodeCrypto.createECDH('prime256v1'); e.generateKeys(); self.keystore.set(alias, e.getPrivateKey('hex').padStart(64, '0')); self.keyUsos.set(alias, usos); self.oprfStats.creadas++;
       }
       lat(() => c.resolve({ pub: ecdh(alias).getPublicKey('hex', 'uncompressed'), sb: false, lim: (self.keyUsos.get(alias) || 0) > 0, quedan: self.keyUsos.get(alias) || 0 }));

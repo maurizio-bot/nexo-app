@@ -18,10 +18,10 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', Q2 = '¿Cómo
   const realNow = Date.now; let salto = 0; Date.now = () => realNow() + salto;
   const w = new JSDOM('<!doctype html><body><div id="cont"></div></body>', { url: 'https://g.nexo.test/' }).window, d = w.document;
   global.window = w; global.document = d; global.CustomEvent = w.CustomEvent; global.localStorage = w.localStorage; Object.defineProperty(w, 'crypto', { value: globalThis.crypto, configurable: true });
-  let huella = true, manda = 0, camara = 0; w.confirm = () => true; w.NEXO_BUILD = '';
+  let huella = true, manda = 0, camara = 0; const tel = { ms: 1000, arranque: 1 }; w.confirm = () => true; w.NEXO_BUILD = '';
   w.navigator.mediaDevices = { getUserMedia: async () => { camara++; throw new Error('sin cámara'); } };
   Object.defineProperty(global, 'navigator', { value: w.navigator, configurable: true });
-  w.Capacitor = { Plugins: { NexoBLE: { biometricStatus: async () => ({ available: true }), biometricAuth: async () => ({ ok: huella }), addListener() { return { remove() {} }; }, moveSend: async () => { manda++; } } } };
+  w.Capacitor = { Plugins: { NexoBLE: { biometricStatus: async () => ({ available: true }), biometricAuth: async () => ({ ok: huella }), addListener() { return { remove() {} }; }, moveSend: async () => { manda++; }, fxTiempo: async () => Object.assign({}, tel) } } };
   const PG = await importSrc('fenix/fenix_pregunta.js'), REC = await importSrc('fenix/fenix_rec.js'), FM = await importSrc('fenix/fenix_firma.js');
   let guarda = true, disco = null;
   const fx = Object.assign({}, REC.fenixRecMixin, PG.fenixPreguntaMixin, FM.fenixFirmaMixin, { roto: {}, requests: new Map(), store: { owners: {} }, opPeers: new Map(), init: async () => {}, tick() {}, _contacts: () => [], _saveStore: async () => {}, me: () => 'nxduenno01', _readyDevice: () => null, _devArchivo: () => null,
@@ -41,7 +41,12 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', Q2 = '¿Cómo
   { const b = await P(A), e = await fx.setPregunta(Q2, A2), otra = await fx.setPregunta(Q, A); const b2 = await P(A2); salto = 6 * 60000; const tarde = await fx.setPregunta(Q, A); const b3 = await P(A2); await fx.quitarPregunta();
     info.D4 = [b, e, otra, b2, tarde, b3]; ok.D4_una_cosa_y_unos_minutos = b.ok === true && e === '' && !!otra && b2.ok === true && !!tarde && b3.ok === true && !fx.state.pg && !fx.state.pgl; }
   await limpio();
-  { let mal = 0; for (let i = 0; i < 10; i++) { const x = await P('un vaso ' + i); if (x.err === 'mal') mal++; salto += 400 * 86400000; } const x = await P(A); info.D5 = [mal, x]; ok.D5_diez = mal === 9 && x.err === 'bloq'; }
+  { // D5: diez fallos cierran 7 días; adelantar la fecha no los acorta, apagar y encender no los cuenta de más; después, otros diez
+    const DIA = 86400000, diez = async (q) => { let mal = 0; for (let i = 0; i < 10; i++) { const x = await P(q + i); if (x.err === 'mal') mal++; else if (i === 9 && x.err === 'bloq') mal += 100; salto += 400 * DIA; } return mal; };
+    tel.ms = 5 * DIA; const uno = await diez('un vaso '), x = await P(A), dias = (x.until - Date.now()) / DIA; tel.ms += 3 * DIA; const tres = await P(A); fx.state = JSON.parse(disco); tel.arranque++; tel.ms = 4 * DIA - 60000; const casi = await P(A);
+    const cuatro = tel.ms; for (let i = 0; i < 9; i++) { tel.arranque++; tel.ms += 1; await P(A); } const cambiado = await P(A); tel.ms = cuatro + 60000; const otra = await diez('un plato '), cierra = await P(A); tel.ms += 7 * DIA; const abre = await P(A);
+    info.D5 = [uno, x.err, dias, tres.err, casi.err, otra, cierra.err, abre]; ok.D5_diez = uno === 109 && x.err === 'bloq' && Math.abs(dias - 7) < 0.01 && tres.err === 'bloq'; ok.D5_reabre_a_los_7_dias = casi.err === 'bloq' && cambiado.err === 'bloq' && otra === 109 && cierra.err === 'bloq' && abre.ok === true;
+    await limpio(); await diez('un vaso '); const sin = w.Capacitor.Plugins.NexoBLE.fxTiempo; delete w.Capacitor.Plugins.NexoBLE.fxTiempo; salto += 30 * DIA; ok.D5_sin_saber_el_tiempo_no = (await P(A)).err === 'bloq'; w.Capacitor.Plugins.NexoBLE.fxTiempo = sin; }
   // ---- pantallas
   const ui = await importSrc('ui/fenix_pregunta_ui.js'), mv = await importSrc('ui/move_account.js'), cont = d.getElementById('cont');
   const $ = (s) => d.querySelector(s), txt = (s) => ($(s) || {}).textContent || '', toca = (e) => { if (e) e.click(); return !!e; };

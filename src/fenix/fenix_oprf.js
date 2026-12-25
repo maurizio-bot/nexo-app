@@ -93,7 +93,7 @@ export function fxOprfPuede(c, now) {
 export function fxOprfCuenta(c, now) {
   c = c || { n: 0 };
   var t = Math.max(now, Number(c.seen) || 0);
-  c.n = (Number(c.n) || 0) + 1; c.seen = t; c.until = t + fxPinEspera(c.n);
+  c.n = (Number(c.n) || 0) + 1; delete c.z; c.seen = t; c.until = t + fxPinEspera(c.n);
   return c;
 }
 
@@ -147,12 +147,12 @@ export var fenixOprfMixin = {
   },
   // 14-12 (revisora, menor c): ¿gastó usos del CHIP? Tras el alta le quedan FX_OPRF_MAX (el alta del dueño gasta 1); menos = gastada.
   // Lo que dice KeyMint, no el contador del archivo (n vuelve a 0 con cada reset). Sin poder leerlo, como antes: n > 0.
-  async _opGastada(from, e) {
+  async _opGastada(from, e, llena) {
     var pl = this._opPl();
     try {
       var r = pl && typeof pl.fxOprfLlave === 'function' ? await pl.fxOprfLlave({ alias: this._opAlias(from), usos: FX_OPRF_USOS, soloLeer: true }) : null;
       if (r && r.existe === false) return true;
-      if (r && typeof r.quedan === 'number') return r.quedan < FX_OPRF_MAX;
+      if (r && typeof r.quedan === 'number') return r.quedan < (llena || FX_OPRF_MAX);
     } catch (err) { /* sin leerlo: el contador del archivo */ }
     return (Number(e.n) || 0) > 0;
   },
