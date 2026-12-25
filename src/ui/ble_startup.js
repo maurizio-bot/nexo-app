@@ -276,7 +276,7 @@ export const bleStartup = {
     // APARTE (h.netGracia) que solo miran quienes deciden SOLTAR lo que ya iba (diag ENL-, _caminoListo: acuses, recibos, reanudar);
     // elegir() de lo nuevo ve internet como está (relés reales).
     if (gracia) { h.netGracia = inet && !(h.lan || h.ble); inet = false; } // (u2): con otro carril listo, ni para soltar
-    if (h.yoPrestado) h.gw = inet; else h.net = inet;
+    if (h.yoPrestado) h.gw = inet && !(opts && opts.sinGw); else h.net = inet;
     // Grande 14 E2 (cond. 4): internet propio por datos de PAGO (lo mide el sistema: NOT_METERED; net_link._metered) → «gratis primero»
     try { if (this.net && typeof this.net._metered === 'boolean') h.costo = { net: this.net._metered ? 1 : 0 }; } catch (e) {}
     // Grande 14 E2, CAMBIOS (1) a38bf0a: cuánto lleva el Bluetooth SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace):
@@ -303,7 +303,7 @@ export const bleStartup = {
     if (opts) { h.jump = !!opts.jump; h.buzon = !!opts.buzon; h.jumpBt = !!opts.jumpBt; if (opts.netArchivo === false) h.netArchivo = false; }
     // P4·F4: «me voy» del contacto con token del toque o buzón: no es camino VIVO (h.net sigue = canReach) pero el buzón de relés le entrega: h.buzon
     // (no quita ningún camino; elegir() ya sabe qué hacer con buzón)
-    try { if (!h.buzon && this.net && typeof this.net.alcanza === 'function' && !this.net.canReach(nx) && this.net.alcanza(nx)) h.buzon = true; } catch (e) { _rutaErr(this, 'alcanza', e); }
+    try { if (!h.buzon && !(opts && opts.sinGw) && this.net && typeof this.net.alcanza === 'function' && !this.net.canReach(nx) && this.net.alcanza(nx)) h.buzon = true; } catch (e) { _rutaErr(this, 'alcanza', e); }
     return h;
   },
   // Grande 14 E6a1 (cond. 2 de la revisora, 9 del validador): EL decisor de «¿este camino sirve ya para lo nuevo?» para todos los llamadores,
@@ -396,7 +396,7 @@ export const bleStartup = {
   // CAMB del diagnóstico v2 cuando la decisión con ese contacto cambia.
   _rutaElegir(nx, kind, opts) {
     // una pregunta con un camino quitado (sin) o sobre UN archivo (netArchivo) no es «la decisión con él»: no deja CAMB ni cambia el registro
-    var h = this._rutaHechos(nx, opts), e = elegir(h, kind), c = e.orden[0], id = null, solo = !!(opts && (opts.sin || opts.netArchivo === false));
+    var h = this._rutaHechos(nx, opts), e = elegir(h, kind), c = e.orden[0], id = null, solo = !!(opts && (opts.sin || opts.sinGw || opts.netArchivo === false));
     if (c === 'lan') id = _lanId(nx); else if (c === 'net' || c === 'gw') id = _netId(nx); else if (c === 'ble') id = h._bt;
     if (/MALO: sale por/.test(e.motivo)) {
       var k = e.motivo; this._calSkip = this._calSkip || {};

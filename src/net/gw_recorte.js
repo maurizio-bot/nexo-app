@@ -41,20 +41,20 @@ GwRecorte.prototype = {
     if (this._at && now - this._at < LEE_MS) return;
     this._at = now; this._pide('');
   },
+  _callado: function(id) { var ble = this.net.ble || {}; return ['_quietOut', '_callOut', '_estadoOut', '_syncOut'].some(function(k) { return !!(ble[k] && ble[k].has(id)); }); },
   // El id de un texto MÍO y visible en este paquete ('' si es otra cosa)
   _textoMio: function(p) {
     if (typeof p !== 'string' || p.charAt(0) !== '{') return '';
-    var ble = this.net.ble || {}, me = _nid(this.net.me()), o;
-    var callado = function(id) { return ['_quietOut', '_callOut', '_estadoOut', '_syncOut'].some(function(k) { return !!(ble[k] && ble[k].has(id)); }); };
+    var me = _nid(this.net.me()), o;
     if (/^\{"v":\d+,"t":"c"/.test(p.slice(0, 24))) {
       try { o = JSON.parse(p); } catch (e) { return ''; }
       if (!o.m) return '';
-      if (o.i === 0) { this._mios.set(o.m, _nid(o.fr) === me && !(o.q || o.cl || o.cs || o.ce || callado(o.m))); _tope(this._mios); }
+      if (o.i === 0) { this._mios.set(o.m, _nid(o.fr) === me && !(o.q || o.cl || o.cs || o.ce || this._callado(o.m))); _tope(this._mios); }
       return this._mios.get(o.m) ? o.m : '';
     }
     if (p.slice(0, 400).indexOf('"type":"chat"') < 0) return '';
     try { o = JSON.parse(p); } catch (e2) { return ''; }
-    return o.type === 'chat' && o.msgId && _nid(o.from) === me && !(o.q || o.cl || o.cs || o.ce || callado(o.msgId)) ? o.msgId : '';
+    return o.type === 'chat' && o.msgId && _nid(o.from) === me && !(o.q || o.cl || o.cs || o.ce || this._callado(o.msgId)) ? o.msgId : '';
   },
   _archivo: function(p) { return typeof p === 'string' && /^\{"v":\d+,"t":"f"/.test(p.slice(0, 24)); },
   // ¿Va solo en su sobre? Recortado, un texto mío no se junta con los ✓✓: frenarlo no puede frenarlos a ellos
@@ -71,6 +71,8 @@ GwRecorte.prototype = {
     if (m.archivo) return false;
     return this.queda > 0 || m.ids.every(function(id) { return self._empezo.has(id); });
   },
+  // ¿Este mensaje no cabe ya hoy por el internet de otro? (quien elige el camino lo quita y busca otro: Jump)
+  frena: function(id) { return this.recortado && this.queda <= 0 && this.net.gwOnly() && !this._empezo.has(id) && !this._callado(id); },
   // Salió por un puente: una vez por sobre, aunque vaya por tres puentes o se vuelva a publicar
   salio: function(ev) {
     var m = this._ev.get(ev), self = this;

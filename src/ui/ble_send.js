@@ -453,8 +453,9 @@ export const BLE_SEND_METHODS = {
         // M11c (06-12): por dónde sale lo decide elegir() (src/core/ruta/elegir.js): directo listo (escalón 3: cerca, el texto por
         // Bluetooth) > Jump (v6.3.0: ruta por otro teléfono) > buzón de internet > en cola pidiendo el enlace. Aquí solo se ejecuta.
         var relayHop = self.relay && self.relay.relayHop(uuid);
+        var sinGw = !!(self.net && self.net.gw && self.net.gw.rec && self.net.gw.rec.frena(msgId)); // F-150: gastó sus textos de hoy por el internet de otro
         var ruta = typeof self._rutaElegir === 'function' && /^nx[0-9a-z]{8}$/.test(uuid)
-          ? self._rutaElegir(uuid, 'text', { jump: !!(relayHop && !self._cameraBlePaused), buzon: !!(self.net && self.net.mailboxOk(uuid)),
+          ? self._rutaElegir(uuid, 'text', { jump: !!(relayHop && !self._cameraBlePaused), buzon: !sinGw && !!(self.net && self.net.mailboxOk(uuid)), sinGw: sinGw,
             jumpBt: !!(relayHop && !self._cameraBlePaused && !/^net:?nx/i.test(String(relayHop.deviceId || '')) && !(self._jumpFallo && self._jumpFallo.has(msgId))) }) : null; // 🔴 3: Jump por un salto local
         var deviceId = ruta ? (ruta.id || self._resolveFallback(uuid)) : self._resolveDeviceIdForNexoId(uuid, false, 'text');
         var porJump = ruta ? ruta.e.carril === 'jump' : !!(relayHop && !self._cameraBlePaused);

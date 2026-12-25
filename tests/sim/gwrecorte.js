@@ -103,6 +103,9 @@ async function findMsg(p, from, b64, own) {
   r.c_en_linea_para_A_s = await waitFor(() => netA.canReach(idC), 60000);
   const llega = (P, other, t) => async () => (await P.win.vaultLoadMessages(other)).some((m) => !m._own && String(m.content).trim() === t);
   const estado = async (P, other, t) => { const m = (await P.win.vaultLoadMessages(other)).find((x) => x._own && String(x.content).trim() === t); return m ? m.status : null; };
+  // C se fue también del alcance de B1: hasta que la ruta caiga, un texto o la foto podrían salir (bien) por salto y no se vería el recorte
+  const ruta = () => A.win.bleInterface.relay && A.win.bleInterface.relay.relayHop(idC);
+  r.sin_ruta_s = await waitFor(() => !ruta(), 90000);
   // 1. con sitio: llega y gasta
   await openChatWith(A, 'C');
   sendText(A, 'ayuda, estoy bien');
@@ -131,6 +134,10 @@ async function findMsg(p, from, b64, own) {
   r.foto_no_llega = !(await findMsg(C, idA, foto, false));
   // 5. B1 ve a C por Bluetooth: el texto sale por ahí, sin gastar ni esperar al día siguiente
   radio.unblock(nB1, nC);
+  // (con internet los dos, B1 no busca a C por Bluetooth por su cuenta: la persona abre el panel y busca)
+  B1.win.bleInterface.togglePanel();
+  r.ruta_vuelve_s = await waitFor(() => { if (!B1.win.bleInterface.isScanning) click(B1.win, B1.win.document.getElementById('ble-scan-btn')); return !!ruta(); }, 60000);
+  B1.win.bleInterface.togglePanel();
   r.por_salto_s = await waitFor(llega(C, idA, 'este espera'), 90000);
   r.sigue_recortado = queda() === 0;
   radio.block(nB1, nC);
@@ -139,7 +146,7 @@ async function findMsg(p, from, b64, own) {
   r.luego_foto_s = await waitFor(async () => !!(await findMsg(C, idA, foto, false)), 150000);
   r.pidio = nA.recip.ops.indexOf('pidio') >= 0;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.empieza_recortado && r.por_bluetooth_no_gasta && r.puente_s !== null && r.texto_llega_s !== null && r.pesa_un_texto > 0 && r.queda === 0 && r.espera_no_llega && r.espera_estado && r.espera_estado !== 'failed' &&
+  const ok = r.sin_ruta_s !== null && r.ruta_vuelve_s !== null && r.empieza_recortado && r.por_bluetooth_no_gasta && r.puente_s !== null && r.texto_llega_s !== null && r.pesa_un_texto > 0 && r.queda === 0 && r.espera_no_llega && r.espera_estado && r.espera_estado !== 'failed' &&
     r.vuelta_s !== null && r.vuelta_doble_check_s !== null && r.foto_escrita_s !== null && r.foto_no_llega && r.por_salto_s !== null && r.sigue_recortado && r.luego_foto_s !== null && r.pidio && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GWRECORTE ' + JSON.stringify(r));
