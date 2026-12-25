@@ -129,13 +129,13 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   nA.load(); A = await boot('A', nA);
   const t2 = Date.now();
   nB.rxClosed = [];
-  if (!nB._ocr) { nB._ocr = nB._closedReceive.bind(nB); nB._closedReceive = (from, json) => { try { const o = JSON.parse(json); nB.rxClosed.push({ type: o.type || o.t, id: o.msgId || o.m, q: o.q, to: o.to, dn: o.dn }); } catch (e) {} return nB._ocr(from, json); }; }
+  if (!nB._ocr) { nB._ocr = nB._closedReceive.bind(nB); nB._closedReceive = (from, json) => { try { const o = JSON.parse(json); nB.rxClosed.push({ type: o.type || o.t, id: o.msgId || o.m, i: o.i || 0, q: o.q, to: o.to, dn: o.dn }); } catch (e) {} return nB._ocr(from, json); }; }
   nB.setOffline(false);
   r.G5_grupo_avisa_s = await waitFor(() => nB.notifLog.some((n) => n.t >= t2 && !n.update && !n.call && String(n.msgId || '').indexOf(gmid) === 0), 90000);
   r.G5_llegado_a_B = (nB.rxClosed || []).filter((x) => String(x.id || '').indexOf(gmid) === 0).slice(0, 3);
   const llego = (id) => (nB.rxClosed || []).filter((x) => String(x.id || '').indexOf(id) === 0);
   r.G6_llegan_s = await waitFor(() => llego(c1).length > 0 && llego(c2).length > 0, 90000); await sleep(4000);
-  r.G6_sin_q = [c1, c2].map((id) => llego(id).filter((x) => x.q !== 1).length).join();
+  r.G6_sin_q = [c1, c2].map((id) => llego(id).filter((x) => x.i === 0 && x.q !== 1).length).join(); // la marca va en el primer trozo, que es el que avisa
   r.G6_avisos = nB.notifLog.filter((n) => n.t >= t2 && [c1, c2].some((id) => String(n.msgId || '').indexOf(id) === 0)).map((n) => n.chatId + ':' + (n.text || 'Mensaje nuevo'));
   r.G6_callados = r.G6_llegan_s !== null && r.G6_sin_q === '0,0' && !r.G6_avisos.length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);

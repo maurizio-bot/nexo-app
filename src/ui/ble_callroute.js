@@ -1,4 +1,4 @@
-import { _normId, _isGroupCopy, _groupCopyGid } from './ble_helpers.js';
+import { _normId, _isGroupCopy, _isGroupCtl, _groupCopyGid } from './ble_helpers.js';
 import { dejaId } from './bloqueo.js'; import { OFFER_MAX_AGE_MS } from './calls.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 // Métodos de BLE_MESSAGE_METHODS: LLAMADAS: cuántas hay, en espera, a qué línea va cada señal, la radio durante una llamada.
@@ -126,8 +126,7 @@ export const BLE_CALLROUTE_METHODS = {
       if (_isGroupCopy(m)) {
         var gid = _groupCopyGid(m);
         if (gid) { self._groupOut = self._groupOut || new Map(); self._groupOut.set(id, gid); if (self._groupOut.size > 500) self._groupOut.delete(self._groupOut.keys().next().value); }
-        if (self._quietOut) self._quietOut.delete(id);
-        return;
+        if (!_isGroupCtl(m)) { if (self._quietOut) self._quietOut.delete(id); return; } // F-172: lo interno del grupo sí va callado, como la primera vez
       }
       self._quietOut = self._quietOut || new Set(); self._quietOut.add(id);
     });
