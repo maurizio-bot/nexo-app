@@ -1,6 +1,6 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
 ## S = A en TANDAS (S-25dic-au releva a S-25dic-at, 25-12 04:04 UTC; la abrió coordinación: linaje nuevo)
-- F-170: claude/f170-reles @ e2e8a5d48, en vuelo; todo en su fila. Falta: --cambio verde (si no consta aquí, correrlo), rev/* encima de la de latigo-sin-tope cuando coordinación pase la suya y no esté roja. No se ve nada: sin capturas. Luego su resto de Fénix, chico
+- F-170: claude/f170-reles @ e2e8a5d48, --cambio VERDE (304) 25-12 04:15 UTC; junta con D-13 en claude/f170-d13 (S-25dic-au). Sin correr: batería Kotlin entera y tests/kotlin-android (MsgNotifier.kt), ni segunda lectura. No se ve nada: sin capturas. Luego su resto de Fénix, chico
 - D-13: claude/d13-tope @ aee0b123e, látigo d0bb992cd junto. Código cerrado (3.ª y 4.ª lectura). Falta: juntar NEXOCHAT nuevo, correr topevisto.js, tope.js y topegrupo.js, NOVEDADES (5 idiomas), --cambio, rev/* y el visto del dueño, que pide coordinación. Qué decirle, en su fila; detalle al final de nexo-private docs/D-13_ESTUDIO_25-12.md. Puede ir con F-170 si queda aprobada
 - LUEGO F-110 (botón tipo radio: primero diseño y capturas)
 - B es F74-25dic, session_011rdCWWgdM2mu3r8uUxymwA
