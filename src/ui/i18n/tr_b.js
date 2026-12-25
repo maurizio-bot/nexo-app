@@ -718,10 +718,10 @@ export default {
   rel_mons: "{n} ay önce",
   grp_leg_via: "Üzerinden",
   grp_bridging: "Köprü sensin: birbirlerini senin üzerinden duyuyorlar",
-  grp_leg_noroute: "Rota yok:",
+  grp_leg_noroute: "Bağlantı yok:",
   grp_leg_unverified: "doğrulanmadı",
   grp_leg_nomark: "İşaret yok: Nexbeat güncellenmeli",
-  grp_leg_oldbridge: "Güvenli yol yok: Nexbeat güncellemesi gerekiyor:",
+  grp_leg_oldbridge: "Güvenli bağlantı yok: Nexbeat güncellemesi gerekiyor:",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "Fénix PIN'ini değiştir",
   fx3_pinviejo_body: "PIN'in eski bir biçimde ve artık hesabının Google'daki yedeğini korumuyor, bu yüzden onu oradan kaldırdık. Yeni bir PIN belirle (8 rakam veya daha fazla), yedek kendiliğinden geri gelir.",

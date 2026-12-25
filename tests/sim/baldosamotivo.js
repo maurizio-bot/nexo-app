@@ -1,7 +1,7 @@
 // F-10 (dueño): en la videollamada de GRUPO, la baldosa de quien no se oye dice POR QUÉ. Antes decía «Llamando…» aunque ya hubiera contestado y
 // no hubiera camino hasta él (su red y la mía no se dejan conectar y nadie puede hacer de puente), se hubiera ido o se le oyera por un puente; la
 // lista de la llamada de voz sí lo decía. La app real (dist) y su pantalla; el estado (gcall.state) lo pone la prueba y llega por nexo:gcall:
-//  B1  sin camino: «Sin ruta con X», y si se arregla se quita;  B2  por un puente: «A través de Y» (y «sin verificar» si toca);
+//  B1  sin camino: «Sin conexión con X», y si se arregla se quita;  B2  por un puente: «A través de Y» (y «sin verificar» si toca);
 //  B3  sin señal, no contestó, salió, y el puente que tiene que actualizar;  B4  el que todavía suena sigue en «Llamando…» y con «Cancelar»;
 //  B5  la lista de la llamada de voz dice lo mismo que antes.
 // Uso: node baldosamotivo.js <dir_build>
@@ -34,16 +34,16 @@ class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(
   const nombre = (nx) => ((win.document.querySelector('#nexo-gcall-screen .gcs-tile[data-nx="' + nx + '"] .gcs-pname') || {}).textContent || '').trim();
   const v = {};
   await con({ state: 'noroute' }); const nX = nombre(X), nY = nombre(Y); v.sinruta = dice(X); v.otra = dice(Y);
-  r.B1_sin_ruta = !!nX && v.sinruta === 'Sin ruta con ' + nX && v.otra === 'Cámara apagada';
+  r.B1_sin_ruta = !!nX && v.sinruta === 'Sin conexión con ' + nX && v.otra === 'Cámara apagada';
   await con({ state: 'active', peerCam: false }); r.B1_se_quita = dice(X) === 'Cámara apagada';
   await con({ state: 'relay', via: Y }); v.puente = dice(X); await con({ state: 'relay', via: Y, unv: true }); v.puente_sv = dice(X);
   r.B2_puente = v.puente === 'A través de ' + nY && v.puente_sv === 'A través de ' + nY + ' · sin verificar';
   v.otros = []; for (const s of ['lost', 'noanswer', 'gone']) { await con({ state: s }); v.otros.push(dice(X)); }
   await con({ state: 'waiting', oldvia: Y }); v.otros.push(dice(X));
-  r.B3_otros = v.otros.join('|') === 'Sin señal|No contestó|Salió|Sin ruta segura: que actualice Nexbeat ' + nY;
+  r.B3_otros = v.otros.join('|') === 'Sin señal|No contestó|Salió|Sin conexión segura: que actualice Nexbeat ' + nY;
   await con({ state: 'inviting' }); r.B4_suena = dice(X) === 'Llamando…' && !!win.document.querySelector('.gcs-tile[data-nx="' + X + '"] .gcs-cancel');
   await con({ state: 'noroute' }, false); v.lista = (win.document.getElementById('nexo-gcall-screen') || {}).textContent || '';
-  r.B5_lista = v.lista.indexOf('Sin ruta con ' + nX) >= 0; v.lista = v.lista.slice(0, 160); r.vio = v;
+  r.B5_lista = v.lista.indexOf('Sin conexión con ' + nX) >= 0; v.lista = v.lista.slice(0, 160); r.vio = v;
   const ok = Object.keys(r).filter((k) => /^B\d/.test(k)).every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BALDOSAMOTIVO ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);

@@ -721,7 +721,7 @@ export default {
   grp_leg_noroute: "无法连接到",
   grp_leg_unverified: "未验证",
   grp_leg_nomark: "无标记：需要更新 Nexbeat",
-  grp_leg_oldbridge: "无安全路径：需要更新 Nexbeat：",
+  grp_leg_oldbridge: "无安全连接：需要更新 Nexbeat：",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "更改你的 Fénix PIN",
   fx3_pinviejo_body: "你的 PIN 是旧格式,已无法保护你在 Google 中的账户副本,因此我们已将其删除。设置新的 PIN(8 位或以上),副本会自动恢复。",

@@ -718,10 +718,10 @@ export default {
   rel_mons: "{n} bln lalu",
   grp_leg_via: "Melalui",
   grp_bridging: "Kamu jadi jembatan: mereka saling dengar lewat kamu",
-  grp_leg_noroute: "Tidak ada rute ke",
+  grp_leg_noroute: "Tidak ada koneksi dengan",
   grp_leg_unverified: "belum diverifikasi",
   grp_leg_nomark: "Tanpa tanda: perlu memperbarui Nexbeat",
-  grp_leg_oldbridge: "Tidak ada rute aman: perlu memperbarui Nexbeat",
+  grp_leg_oldbridge: "Tidak ada koneksi aman: perlu memperbarui Nexbeat",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "Ganti PIN Fénix kamu",
   fx3_pinviejo_body: "PIN kamu memakai format lama dan tidak lagi melindungi cadangan akunmu di Google, jadi kami menghapusnya dari sana. Buat PIN baru (8 digit atau lebih) dan cadangan akan kembali sendiri.",

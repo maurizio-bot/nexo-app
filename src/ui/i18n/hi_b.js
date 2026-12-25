@@ -718,10 +718,10 @@ export default {
   rel_mons: "{n} महीने पहले",
   grp_leg_via: "के ज़रिए",
   grp_bridging: "आप पुल हैं: वे आपके ज़रिए एक-दूसरे को सुनते हैं",
-  grp_leg_noroute: "कोई रास्ता नहीं:",
+  grp_leg_noroute: "कनेक्शन नहीं:",
   grp_leg_unverified: "असत्यापित",
   grp_leg_nomark: "चिह्न नहीं: Nexbeat अपडेट करना होगा",
-  grp_leg_oldbridge: "सुरक्षित रास्ता नहीं: Nexbeat अपडेट करे",
+  grp_leg_oldbridge: "सुरक्षित कनेक्शन नहीं: Nexbeat अपडेट करे",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "अपना Fénix PIN बदलें",
   fx3_pinviejo_body: "आपका PIN पुराने प्रारूप का है और अब Google में आपके खाते की कॉपी को सुरक्षित नहीं रखता, इसलिए हमने उसे वहाँ से हटा दिया है। नया PIN (8 या अधिक अंक) सेट करें, कॉपी अपने-आप वापस आ जाएगी।",

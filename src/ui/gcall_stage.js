@@ -36,10 +36,10 @@ function _legLabel(state, reconnecting) {
 
 // F-10: qué se dice de una persona de la llamada, igual en la lista (groupcall_ui.js) y en su baldosa: si no se le oye, por qué
 export function legTexto(l, nx, nameOf) {
-  if (l && l.oldvia && l.state !== 'active') return t('grp_leg_oldbridge', 'Sin ruta segura: que actualice Nexbeat') + ' ' + nameOf(_norm(l.oldvia)); // 08:42: el puente es versión vieja
+  if (l && l.oldvia && l.state !== 'active') return t('grp_leg_oldbridge', 'Sin conexión segura: que actualice Nexbeat') + ' ' + nameOf(_norm(l.oldvia)); // 08:42: el puente es versión vieja
   if (l && l.nomark) return t('grp_leg_nomark', 'Sin marca: que actualice Nexbeat'); // CAMBIOS 07:10: tengo su llave y su voz llega sin su marca
   if (l && l.state === 'relay' && l.via) return t('grp_leg_via', 'A través de') + ' ' + nameOf(_norm(l.via)) + (l.unv ? ' · ' + t('grp_leg_unverified', 'sin verificar') : ''); // cola 13-12: puente (etapa 2: sin marca verificable)
-  if (l && l.state === 'noroute') return t('grp_leg_noroute', 'Sin ruta con') + ' ' + nameOf(nx); // puente v2: lo oyen otros, pero nadie puede pasármelo
+  if (l && l.state === 'noroute') return t('grp_leg_noroute', 'Sin conexión con') + ' ' + nameOf(nx); // puente v2: lo oyen otros, pero nadie puede pasármelo
   return _legLabel(l && l.state === 'active' && l.peerHeld ? 'held' : l && l.state, l && l.reconnecting);
 }
 // En la baldosa, sin contestar aún: «Llamando…»; lo demás, su motivo

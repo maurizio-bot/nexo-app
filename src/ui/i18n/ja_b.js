@@ -718,10 +718,10 @@ export default {
   rel_mons: "{n}か月前",
   grp_leg_via: "経由",
   grp_bridging: "あなたが中継中：あなたを通して互いに聞こえています",
-  grp_leg_noroute: "経路なし:",
+  grp_leg_noroute: "接続なし:",
   grp_leg_unverified: "未確認",
   grp_leg_nomark: "印なし: Nexbeat の更新が必要",
-  grp_leg_oldbridge: "安全な経路なし: Nexbeat の更新が必要:",
+  grp_leg_oldbridge: "安全な接続なし: Nexbeat の更新が必要:",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "Fénix の PIN を変更してください",
   fx3_pinviejo_body: "PIN が古い形式のため、Google にあるアカウントのコピーを保護できなくなりました。そのためコピーを削除しました。新しい PIN(8 桁以上)を設定すると、コピーは自動で戻ります。",

@@ -718,10 +718,10 @@ export default {
   rel_mons: "{n} tháng trước",
   grp_leg_via: "Qua",
   grp_bridging: "Bạn là cầu nối: họ nghe nhau qua bạn",
-  grp_leg_noroute: "Không có đường tới",
+  grp_leg_noroute: "Không có kết nối với",
   grp_leg_unverified: "chưa xác minh",
   grp_leg_nomark: "Không có dấu: cần cập nhật Nexbeat",
-  grp_leg_oldbridge: "Không có đường an toàn: cần cập nhật Nexbeat",
+  grp_leg_oldbridge: "Không có kết nối an toàn: cần cập nhật Nexbeat",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "Đổi mã PIN Fénix",
   fx3_pinviejo_body: "Mã PIN của bạn có định dạng cũ và không còn bảo vệ bản sao tài khoản trên Google, nên chúng tôi đã gỡ nó khỏi đó. Đặt mã PIN mới (8 chữ số trở lên) và bản sao sẽ tự quay lại.",

@@ -718,10 +718,10 @@ export default {
   rel_mons: "منذ {n} أشهر",
   grp_leg_via: "عبر",
   grp_bridging: "أنت الجسر: يسمعون بعضهم عبرك",
-  grp_leg_noroute: "لا يوجد مسار إلى",
+  grp_leg_noroute: "لا يوجد اتصال مع",
   grp_leg_unverified: "غير موثّق",
   grp_leg_nomark: "بلا علامة: يجب تحديث Nexbeat",
-  grp_leg_oldbridge: "لا مسار آمن: يجب تحديث Nexbeat لدى",
+  grp_leg_oldbridge: "لا اتصال آمن: يجب تحديث Nexbeat لدى",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "غيّر رمز PIN الخاص بـ Fénix",
   fx3_pinviejo_body: "رمز PIN لديك بتنسيق قديم ولم يعد يحمي نسخة حسابك على Google، لذلك أزلناها من هناك. عيّن رمز PIN جديدًا (8 أرقام أو أكثر) وستعود النسخة تلقائيًا.",
