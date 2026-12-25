@@ -30,10 +30,17 @@ class GwServeTest {
     private class Rig(urls: List<String> = listOf("wss://relay.example"), power: Boolean = true, val helpers: MutableSet<String> = mutableSetOf("nxaaaaaaaa")) {
         val f = Fake(); val socks = ArrayList<Sock>(); val down = ArrayList<(String) -> Unit>(); val later = ArrayList<() -> Unit>()
         var clock = 1_000_000_000L
+        var escucha = 1L // desde cuándo está en marcha la escucha (0 = parada)
+        val cuenta = object : GwServe.Cuenta {
+            var fallas = 0; val presto = ArrayList<String>(); val gente = HashMap<String, Int>()
+            override fun falla() { fallas++ }
+            override fun presto(de: String) { presto.add(de) }
+            override fun sube(de: String, bytes: Int): Int { gente[de] = (gente[de] ?: 0) + bytes; return gente[de]!! }
+        }
         var wifi = true
         val urls = ArrayList(urls)
         val gw = GwServe({ "nxtttttttt" }, { this.urls }, { wifi }, f, { power }, { true }, { it in helpers },
-            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) }, sleep = { clock += it })
+            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) }, sleep = { clock += it }, cuenta = cuenta, escucha = { escucha })
         fun runLater() { while (later.isNotEmpty()) later.removeAt(0)() }
     }
     private fun ig(op: String, from: String = A, extra: (JSONObject) -> Unit = {}) = JSONObject().put("v", 1).put("type", "ig").put("op", op).put("from", from).also(extra).toString()
@@ -354,5 +361,53 @@ class GwServeTest {
         assertTrue(o.heard("s24", ig("q")))
         assertEquals("a", f.sent.last().second.optString("op"))
         assertFalse(o.heard("s24", ig("f") { it.put("s", "0123456789ab").put("d", evFrame(1059)) }), "una sesión que abrió la app: a la app")
+    }
+
+    // ---- F-150: quien presta lleva la cuenta (gemelo en la app: tests/sim/gwpresta.js) ----
+    private val conAlgo = { o: JSONObject -> o.put("n", 1); Unit }
+
+    @Test fun quePidanYNoHayaInternetCuentaUnaFalla() {
+        val r = Rig(urls = emptyList())
+        r.gw.handle("s24", ig("q", extra = conAlgo)); assertEquals(0, r.cuenta.fallas, "acaba de cortarse: puede ser un cambio de red")
+        r.clock += 20_000; r.gw.handle("s24", ig("q")); assertEquals(0, r.cuenta.fallas, "no tiene nada que mandar")
+        r.gw.handle("s24", ig("q", extra = conAlgo)); assertEquals(1, r.cuenta.fallas)
+    }
+
+    @Test fun sinBateriaConInternetOSinEscuchaNoEsFalla() {
+        for (r in listOf(Rig(urls = emptyList(), power = false), Rig(), Rig(urls = emptyList()).also { it.escucha = 0L })) {
+            for (i in 0..3) { r.gw.handle("s24", ig("q", extra = conAlgo)); r.clock += 20_000 }
+            assertEquals(0, r.cuenta.fallas)
+        }
+        val r = Rig(urls = emptyList()); r.gw.handle("s24", ig("q", extra = conAlgo))
+        r.clock += 3_600_000; r.escucha = r.clock - 5_000 // la escucha estuvo parada (la app a la vista) y acaba de volver a arrancar
+        r.gw.handle("s24", ig("q", extra = conAlgo)); assertEquals(0, r.cuenta.fallas, "aún no ha dado tiempo a abrir un relé")
+    }
+
+    @Test fun soloCuentaComoPrestadoLoQueElReleAcepta() {
+        val r = Rig(); val sid = opened(r); val id = hex(64, '1')
+        r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1059, id)) })
+        assertEquals(0, r.cuenta.presto.size, "abrir y subir no basta")
+        r.down.single()("[\"OK\",\"${hex(64, '2')}\",true,\"\"]"); r.down.single()("[\"OK\",\"$id\",false,\"blocked\"]")
+        assertEquals(0, r.cuenta.presto.size)
+        r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1059, id)) })
+        r.down.single()("[\"OK\",\"$id\",true,\"\"]"); assertEquals(listOf(A), r.cuenta.presto)
+    }
+
+    @Test fun aQuienNoMeAyudoLeSubo50KBAlDia() {
+        val r = Rig(helpers = mutableSetOf()); val sid = opened(r); var n = 0
+        val gordo = { i: Int -> JSONArray().put("EVENT").put(ev(1059, i.toString().padStart(64, '0')).put("content", "x".repeat(9_500))).toString() }
+        val sube = { r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", gordo(n++)) }); r.socks.last().up.size }
+        for (i in 1..6) assertEquals(i, sube()) // ~10 KB cada uno: el que cruza el tope sale
+        assertEquals(6, sube(), "el siguiente espera")
+        val no = r.f.sent.last().second.optString("d"); assertTrue(no.contains("false") && no.contains("rate-limited"), no)
+        assertTrue(r.cuenta.gente[A]!! in 50 * 1024..70 * 1024)
+        // otro nombre por el mismo enlace: el mismo teléfono
+        r.gw.handle("s24", ig("o", "nxotrootr0") { it.put("s", "ba9876543210").put("u", R) }); r.runLater()
+        r.gw.handle("s24", ig("f", "nxotrootr0") { it.put("s", "ba9876543210").put("d", gordo(90)) }); assertEquals(0, r.socks.last().up.size)
+        // el mismo nombre por otro enlace: la misma persona
+        r.gw.handle("dd04", ig("o") { it.put("s", "ca9876543210").put("u", R) }); r.runLater()
+        r.gw.handle("dd04", ig("f") { it.put("s", "ca9876543210").put("d", gordo(91)) }); assertEquals(0, r.socks.last().up.size)
+        r.helpers.add(A) // me ayudó: sin ese tope
+        r.gw.handle("dd04", ig("f") { it.put("s", "ca9876543210").put("d", gordo(92)) }); assertEquals(1, r.socks.last().up.size)
     }
 }
