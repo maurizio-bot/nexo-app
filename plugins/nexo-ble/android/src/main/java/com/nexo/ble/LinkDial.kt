@@ -41,6 +41,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
 
     private class W(val nx: String, var prio: Int, var since: Long)
     private class Hold(val until: Long, val why: String)
+    private class DupCut(var n: Int, var at: Long)
     private class Elig(val at: Long, val r: Double)
     private class Pending(val mac: String, val nx: String, val at: Long)
 
@@ -51,6 +52,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     private val manual = HashSet<String>()
     private val manualSeen = HashMap<String, Long>(); private val aliveSeen = HashMap<String, Long>()
     private val hold = HashMap<String, Hold>()
+    private val dupCut = HashMap<String, DupCut>()   // F-189: contacto → cortes de los 30 s que van y cuándo fue el último
     private val redial = HashMap<String, Long>()
     private val elig = HashMap<String, Elig>()
     private val seenLast = HashMap<String, Long>()   // contacto → último anuncio suyo que se ha mirado
@@ -111,7 +113,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     }
 
     /** Se encendió el Bluetooth: todo vuelve a cero (el problema podía ser nuestra radio). */
-    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); back.clear(); connFail.clear(); pending = null }
+    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); dupCut.clear(); back.clear(); connFail.clear(); pending = null }
     @Synchronized fun memJson(now: Long, wall: Long = now): String = mem.toJson(now, wall)
     @Synchronized fun memLoad(text: String?, now: Long, wall: Long = now): Int = mem.fromJson(text, now, wall)
     /** Una firma corta de lo recordado: cambia cuando cambia algo que merezca guardarse (un fallo nuevo, una congelación, un olvido). */
@@ -175,6 +177,8 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         val porNx = LinkedHashMap<String, ArrayList<LinkFsm.DialLink>>()
         for (l in live) if (vivo(l) && esNx(l.nx)) porNx.getOrPut(l.nx) { ArrayList() }.add(l)
         fun mejor(ls: List<LinkFsm.DialLink>) = ls.sortedWith(compareByDescending<LinkFsm.DialLink> { it.mtu }.thenByDescending { it.okAt }.thenBy { it.key }).firstOrNull()
+        // F-189: el corte funcionó (lleva T_STABLE sin repetidos): la cuenta vuelve a cero
+        dupCut.entries.removeAll { e -> now - e.value.at >= LinkConf.T_STABLE_MS && (porNx[e.key]?.map { it.mac }?.distinct()?.size ?: 0) < 2 }
         for (nx in porNx.keys.sorted()) {
             val ls = porNx[nx]!!; val macs = ls.map { it.mac }.distinct()
             if (macs.size < 2) continue
@@ -188,11 +192,15 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             if (keep != null && keep.proven) for (m in macs.sorted()) if (m != keep.mac) cut(m, "repetido")
             // F-189 (diag. 24-12: un enlace repetido 22 min): si la regla no elige (él abrió las dos y su versión no corta), a los T_DUP_CUT se
             // queda una. Solo entre las que PROBARON ser suyas: así no vuelve la tormenta de arriba. Contado desde que hay dos.
+            // Cuál: MTU y la conectada más tarde, que no cambian y los dos teléfonos ven igual (`okAt` cambia al volver a probar: cortaba una y
+            // otra). Y solo se cortan las demás cuando ESA acaba de contestar: si está muda no se toca nada, ya la corta la máquina del enlace.
             val pr = ls.filter { it.ok && it.proven && vivo(it) }; val prm = pr.map { it.mac }.distinct()
             if (prm.size > 1 && !(keep != null && keep.proven)) {
                 val desde = prm.map { m -> pr.filter { it.mac == m }.minOf { it.okAt } }.sorted()[1]
-                if (now - desde >= LinkConf.T_DUP_CUT_MS) { val k = mejor(pr)!!; for (m in prm.sorted()) if (m != k.mac) cut(m, "repetido") }
-                else wakeAt(desde + LinkConf.T_DUP_CUT_MS)
+                val k = pr.sortedWith(compareByDescending<LinkFsm.DialLink> { it.mtu }.thenByDescending { it.connAt }.thenBy { it.key }).first()
+                val dc = dupCut.getOrPut(nx) { DupCut(0, now) }
+                if (now - desde < LinkConf.T_DUP_CUT_MS) wakeAt(desde + LinkConf.T_DUP_CUT_MS)
+                else if (dc.n < LinkConf.DUP_CUT_MAX && now - k.ackAt < LinkConf.T_DUP_QUIET_MS) { dc.n++; dc.at = now; for (m in prm.sorted()) if (m != k.mac) cut(m, "repetido") }
             }
         }
         // 3. el tope: los enlaces por dirección (los dos papeles de una dirección son una sola conexión)

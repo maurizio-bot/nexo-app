@@ -154,9 +154,39 @@ caso('D7d (F-189) él me llamó por DOS direcciones y las dos probaron ser suyas
   [['lpAck', MB2, '00000002', 'ok', true, 2100], { [B]: ['state', 'link', 'links'] }],
   [['heard', MB, B, 30000], {}], [['heard', MB2, B, 30000], {}],
   [['tick', 32000], { [B]: ['state', 'link', 'links'] }],
-  [['tick', 32100], { [B]: ['state', 'link', 'links'] }],
+  [['lpAck', MB, '00000003', 'ok', true, 32090], { [B]: ['state', 'link', 'links'] }],
+  [['lpAck', MB2, '00000004', 'ok', true, 32100], { [B]: ['state', 'link', 'links'] }],
   [['sync', [], [up(MB2, B)], 32200], { [B]: ['state', 'link', 'links'] }],
 ]);
+caso('D7f (F-189) dos direcciones suyas probadas y la más nueva enmudece: a los 30 s no se corta la que contesta; la muda cae sola, por no contestar', YO, [0.5], [
+  [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+  [['sync', [], [up(MB, B)], 1100], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 1200], {}],
+  [['sync', [], [up(MB, B), up(MB2, B)], 2000], {}],
+  [['lpAck', MB2, '00000002', 'ok', true, 2100], {}],
+  [['heard', MB, B, 27000], {}], [['heard', MB2, B, 27000], {}],
+  [['heard', MB, B, 31900], {}],
+  [['tick', 32100], { [B]: ['state', 'link', 'links'] }],
+  [['lpAck', MB, '00000003', 'ok', true, 32200], { [B]: ['state', 'link', 'links'] }],
+  [['tick', 38100], { [B]: ['state', 'link', 'links'] }],
+  [['sync', [], [up(MB, B)], 38200], { [B]: ['state', 'link', 'links'] }],
+]);
+// el Android no hace caso del corte (las tablas no cambian): se corta siempre la misma, tres veces, y se deja
+(function () {
+  const pasos = [
+    [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+    [['sync', [], [up(MB, B)], 1100], {}],
+    [['lpAck', MB, '00000001', 'ok', true, 1200], {}],
+    [['sync', [], [up(MB, B), up(MB2, B)], 2000], {}],
+    [['lpAck', MB2, '00000002', 'ok', true, 2100], {}],
+  ];
+  const f = new LinkCore(YO, 0, azarDe([0.5])); for (const [[n, ...a]] of pasos) f[n](...a);
+  for (let t = 5000; t <= 190000; t += 5000) {
+    pasos.push([['tick', t], { [B]: ['links'] }]);
+    let d = 100; for (const o of f.tick(t)) if (o.t === 'lp') { const ev = ['lpAck', o.mac, o.id, 'ok', true, t + d++]; pasos.push([ev, {}]); f.lpAck(...ev.slice(1)); }
+  }
+  caso('D7g (F-189) el Android no hace caso del corte: se corta siempre la misma, tres veces, y se deja', YO, [0.5], pasos);
+})();
 caso('D7e (F-189) los dos papeles por la MISMA dirección son una sola conexión: no hay nada repetido que cortar', YO, [0.5], [
   [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
   [['sync', [up(MB, B)], [up(MB, B)], 1100], {}],
