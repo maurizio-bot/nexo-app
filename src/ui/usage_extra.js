@@ -12,18 +12,25 @@ function _n1(x) { return (Math.round(x * 10) / 10).toString().replace('.', ',');
 var PF_VIAS = { wifi: 'Wi-Fi local', internet: 'internet', jump: 'puente (Jump)', tor: 'Tor', bluetooth: 'Bluetooth' }; // i18n-ok: texto para el desarrollador
 var PF_ORDER = ['wifi', 'internet', 'jump', 'tor', 'bluetooth'];
 function _norm(s) { return String(s == null ? '' : s).replace(/nx[0-9a-z]{8}/g, 'nx…').replace(/"[^"]*"/g, '').replace(/\d+([.,]\d+)?/g, 'N').replace(/\s+/g, ' ').trim().slice(0, 60); }
-export function pfNote(day, via, cause) {
+// F-194: del puente se guardan también los envíos distintos (una marca corta, nunca su id): un solo paquete puede fallar 150 veces en un día
+var PI_MAX = 300;
+function _marca(id) { var h = 5381; for (var i = 0; i < id.length; i++) h = ((h * 33) ^ id.charCodeAt(i)) >>> 0; return h.toString(36); }
+export function pfNote(day, via, cause, id) {
   if (!PF_VIAS[via]) return false;
   var c = _norm(cause) || 'otro'; // i18n-ok: texto para el desarrollador
   day.pf = day.pf || {}; var m = day.pf[via] || (day.pf[via] = {});
   if (!(c in m) && Object.keys(m).length >= 12) c = 'otras'; // acotado: no crece sin fin si la causa lleva texto variable
   m[c] = (m[c] || 0) + 1;
+  if (id) { day.pi = day.pi || {}; var l = day.pi[via + '|' + c] || (day.pi[via + '|' + c] = []), k = _marca(String(id)); if (l.length < PI_MAX && l.indexOf(k) < 0) l.push(k); }
   return true;
 }
 export function pfLines(d) {
   var parts = PF_ORDER.filter(function(v) { return d.pf && d.pf[v]; }).map(function(v) {
     var m = d.pf[v], tot = 0; Object.keys(m).forEach(function(c) { tot += m[c]; });
-    return PF_VIAS[v] + ' ' + tot + ': ' + Object.keys(m).sort(function(a, b) { return m[b] - m[a]; }).map(function(c) { return c + ' ×' + m[c]; }).join(', ');
+    return PF_VIAS[v] + ' ' + tot + ': ' + Object.keys(m).sort(function(a, b) { return m[b] - m[a]; }).map(function(c) { 
+      var l = d.pi && d.pi[v + '|' + c]; if (!l) return c + ' ×' + m[c];
+      return c + ' ×' + m[c] + (m[c] === 1 ? ' intento de ' : ' intentos de ') + (l.length >= PI_MAX ? PI_MAX + ' o más envíos' : l.length + (l.length === 1 ? ' envío' : ' envíos')); // i18n-ok: texto para el desarrollador
+    }).join(', ');
   });
   return parts.length ? ['  fallos con causa por camino hoy: ' + parts.join(' · ')] : []; // i18n-ok: texto para el desarrollador
 }
@@ -46,7 +53,7 @@ export function pfClassify(text) {
   if (/^\[NET\] Conexión Tor de .* no se puede comprobar/.test(s)) return { via: 'tor', cause: 'conexión sin comprobar' }; // i18n-ok: causa para el desarrollador
   if (/^\[JUMP\] Sin confirmación del puente/.test(s)) return { via: 'jump', cause: 'sin confirmación del puente' }; // i18n-ok: causa para el desarrollador
   if (/^\[JUMP\] Caducado sin entregar/.test(s)) return { via: 'jump', cause: 'caducado sin entregar' }; // i18n-ok: causa para el desarrollador
-  if ((m = /^\[JUMP\] No se pudo reenviar \S+: (.*?) \(/.exec(s))) return { via: 'jump', cause: 'no se pudo reenviar: ' + m[1] }; // i18n-ok: causa para el desarrollador
+  if ((m = /^\[JUMP\] No se pudo reenviar (\S+): (.*?) \(/.exec(s))) return { via: 'jump', cause: 'no se pudo reenviar: ' + m[2], id: m[1] }; // i18n-ok: causa para el desarrollador
   if (/^\[JUMP\] Conexión de paso con .* sin éxito/.test(s)) return { via: 'jump', cause: 'conexión de paso sin éxito' }; // i18n-ok: causa para el desarrollador
   if (/^\[GW\] El puente .* no abrió la sesión/.test(s)) return { via: 'jump', cause: 'puente a internet: no abrió la sesión' }; // i18n-ok: causa para el desarrollador
   if (/^\[GW\] El puente .* no pudo abrir la sesión/.test(s)) return { via: 'jump', cause: 'puente a internet: no pudo abrir la sesión' }; // i18n-ok: causa para el desarrollador

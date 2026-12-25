@@ -14,44 +14,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la pregunta personal puesta, si borras o bloqueas a quien guardaba una parte de tu respaldo, la app te dice cuándo cambia. Contestando tu pregunta, cambia en ese momento.
-- En Ajustes ves si hay un cambio pendiente y cuántos contactos nuevos pueden guardar tu respaldo.
-- Recuperar tu cuenta encuentra a quien la guarda aunque haya muchos teléfonos cerca.
-- A un contacto bloqueado ya no le llega el aviso de que recuperaste tu cuenta.
-</es-419>
-<it-IT>
-- Con la domanda personale attiva, se elimini o blocchi chi custodiva una parte del tuo backup, l’app ti dice quando cambia. Se rispondi alla tua domanda, cambia subito.
-- In Impostazioni vedi se c’è un cambio in sospeso e quanti contatti nuovi possono custodire il tuo backup.
-- Il recupero dell’account trova chi lo custodisce anche con molti telefoni vicini.
-- A un contatto bloccato non arriva più l’avviso che hai recuperato l’account.
-</it-IT>
-<en-US>
-- With your personal question set, if you delete or block someone who kept a part of your backup, the app tells you when it changes. Answer your question and it changes right away.
-- Settings shows any pending change and how many new contacts can keep your backup.
-- Recovering your account finds who keeps it even with many phones nearby.
-- A blocked contact no longer gets the notice that you recovered your account.
-</en-US>
-<pt-BR>
-- Com a pergunta pessoal definida, se você apagar ou bloquear quem guardava uma parte do seu backup, o app diz quando ele muda. Respondendo à sua pergunta, muda na hora.
-- Em Ajustes você vê se há uma mudança pendente e quantos contatos novos podem guardar seu backup.
-- Recuperar sua conta encontra quem a guarda mesmo com muitos celulares por perto.
-- Um contato bloqueado não recebe mais o aviso de que você recuperou sua conta.
-</pt-BR>
-<fr-FR>
-- Avec votre question personnelle, si vous supprimez ou bloquez qui gardait une partie de votre sauvegarde, l’appli dit quand elle change. Répondez à votre question : elle change aussitôt.
-- Les Réglages montrent un changement en attente et combien de nouveaux contacts peuvent la garder.
-- La récupération du compte trouve qui le garde, même avec beaucoup de téléphones proches.
-- Un contact bloqué ne reçoit plus l’avis de récupération de votre compte.
-</fr-FR>
-<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
-  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
-- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
-  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
-  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
-- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
-
-<!-- APK -->
-<es-419>
 - Nuevo en Ajustes, Protección de tu cuenta: una pregunta personal. Quien pida tu cuenta por internet tendrá que contestarla.
 - Recuperar tu cuenta con cuatro contactos en persona ya no se queda a medias.
 </es-419>
@@ -74,10 +36,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- /APK -->
 
 ## Historial
-
-### APK 3877 (SEG-M2 pregunta personal y F-191 (b) medida; 25-12-2026)
-
-
 
 ### APK 3874 (F-186, F-190, F-191 (a) y «Medir la firma» fuera; 25-12-2026)
 

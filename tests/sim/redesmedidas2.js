@@ -105,6 +105,13 @@ const { importSrc, buildDir } = require('./srcmod');
     r.F2_internet = !!pf.internet && pf.internet['sin relés'] === 1 && Object.keys(pf.internet).length === 2;
     r.F2_tor = !!pf.tor && pf.tor['no disponible: timeout'] === 1;
     r.F2_jump = !!pf.jump && Object.keys(pf.jump).length === 4 && pf.jump['caducado sin entregar'] === 1;
+    // F4 (F-194): del puente se dice cuántos intentos y de cuántos envíos distintos son; con otro mensaje al día siguiente se empieza de cero
+    reset();
+    for (let i = 0; i < 150; i++) us.usageNoteLog('[JUMP] No se pudo reenviar sxaaa111: ACK timeout (queda en espera; por este camino otra vez en 15 s)');
+    for (let i = 0; i < 6; i++) us.usageNoteLog('[JUMP] No se pudo reenviar sxbbb222: ACK timeout (queda en espera; por este camino otra vez en 600 s)');
+    us.usageNoteLog('[JUMP] Caducado sin entregar: sxbbb222');
+    r.F4_linea = (lines().split('\n').find((x) => /fallos con causa/.test(x)) || '');
+    r.F4 = /no se pudo reenviar: ACK timeout ×156 intentos de 2 envíos/.test(r.F4_linea) && /caducado sin entregar ×1(?! intentos)/.test(r.F4_linea) && !/sxaaa|sxbbb/.test(JSON.stringify(window.__nexoUsage.load()));
     // F3: el registro (diag.js) llama a NEXO_noteLog con las líneas de esos prefijos
     const diagSrc = fs.readFileSync(path.join(buildDir, 'src/ui/diag.js'), 'utf8');
     r.F3_gancho_en_registro = /NEXO_noteLog/.test(diagSrc) && /WIFI\|NET\|JUMP\|GW/.test(diagSrc);

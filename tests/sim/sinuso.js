@@ -39,7 +39,7 @@ const { importSrc } = require('./srcmod');
     [900, 3000, 40000].forEach((ms, i) => { us.usageNoteSent('internet', ana, 'n' + i); us.usageNoteDelivered('internet', ms, 'n' + i); });
     us.usageNoteSpeed('buzon', 'out', 26000, 900); us.usageNoteSpeed('buzon', 'in', 90000, 800); us.usageNoteSpeed('buzon', 'in', 90000, 900);
     us.usageNoteConnect('internet', 800); us.usageNoteConnect('ruta', 700); us.usageNoteConnect('ruta', 900);
-    us.usageNotePathFail('internet', 'sin relés'); us.usageNoteSymptom('cambio_camino');
+    us.usageNotePathFail('internet', 'sin relés'); for (let i = 0; i < 30; i++) us.usageNoteLog('[JUMP] No se pudo reenviar sxab' + (i % 3) + ': ACK timeout (queda en espera)'); us.usageNoteSymptom('cambio_camino');
     ['try', 'try', 'try'].forEach((e) => us.usageNoteWd(e, { dir: 'out' })); us.usageNoteWd('ok', { dir: 'out', act: 60000 }); us.usageNoteWd('ok', { dir: 'out', act: 60000 }); us.usageNoteWd('fail', { dir: 'out', cause: 'el otro no llegó a conectar (90 s)' });
     us.usageNoteWd('use', { why: 'tamaño' }); us.usageNoteWd('ap', { before: 5180, after: 5180 }); us.usageNoteWd('listo', { ms: 60000, usado: true }); us.usageNoteWd('listo', { ms: 60000 });
     const hoy = window.__nexoUsage.key(), h = 3600000;
@@ -52,7 +52,7 @@ const { importSrc } = require('./srcmod');
     const e1 = AD.autoDiagSendSummary(hoy, us.usageSummaryText(hoy)), res = (AD.autoDiagInbox()[0] || {}).text || '';
     if (process.env.SINUSO_VER) ol(res);
     ok('U1_resumen_sin_uso', e1 === 'local' && res.length > 200 && !lleva(res).length, lleva(res).join(' | ') || e1 + ' ' + res);
-    const pide = [/llegó el \d+ %/, /llegó el 91 %/, /en menos de 1 s \d+ %, de 5 s \d+ %/, /buzón de archivos: al mandar, media/, /conexión lista en/, /sin relés ×1/, /cambio_camino ×1/, /en segundo plano 8,9 %\/h/, /a la vista 17,1 %\/h/, /40,0 °C/,
+    const pide = [/llegó el \d+ %/, /llegó el 91 %/, /en menos de 1 s \d+ %, de 5 s \d+ %/, /buzón de archivos: al mandar, media/, /conexión lista en/, /sin relés ×1/, /no se pudo reenviar: ACK timeout ×30 \(10 por envío\)/, /cambio_camino ×1/, /en segundo plano 8,9 %\/h/, /a la vista 17,1 %\/h/, /40,0 °C/,
       /datos de NEXO [^\n]*MB/, /datos móviles por uso[^\n]*mensajes \d+ %/, /salió el 67 % \(fallos: el otro no llegó a conectar \(90 s\) ×1\)/, /procesador 4 %/, /recibir 3 %, 45 por hora/, /preparado al abrir el chat: se usó el 50 %/,
       /procesador de Nexbeat[^\n]*a la vista 150 % \(RenderThread 50 %\) · detrás 5 % \(nexo-ws 2 %\)/, /paquetes por Wi-Fi: 1,4 millones[^\n]*latido de la red local 35 %[^\n]*mensajes, archivos y llamadas 2 %[^\n]*resto 5\d %/];
     ok('U2_lo_tecnico', pide.every((x) => x.test(res)), pide.filter((x) => !x.test(res)).join(' | ') + '\n' + res);
