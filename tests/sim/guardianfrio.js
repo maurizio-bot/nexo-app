@@ -125,6 +125,14 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', DIA = 8640000
     return (g > 0 && !!m.f.state.gd) || g;
   });
 
+  await caso('P10_el_aviso_que_espera_no_caduca_con_la_app_cerrada', async () => { // el aviso al borrado espera a que su parte no haga falta: los 7 días para mandarlo cuentan desde ahí
+    const E = await importSrc('ui/eliminados.js'), S = await importSrc('ui/sin_mi.js'), pend = (l) => E.removedPending().some((x) => x.nx === nx(l)), r = []; salto = 0; let falta = true, sale = [];
+    w.bleInterface = { getBLEContacts: () => [] }; const ble = { fenix: { _gdFalta: () => falta }, net: { online: () => true, sendRemoved: async (n) => { sale.push(n); return true; } } };
+    E.noteRemoved(nx('p'), 'pk-p'); E.noteRemoved(nx('q'), 'pk-q'); E.removedSent(nx('q')); S.avisaPendientes(ble); r.push(pend('p')); salto += 20 * DIA; r.push(pend('p')); falta = false;
+    try { S.avisaPendientes(ble); } catch (e) {} r.push(pend('p')); salto += 8 * DIA; r.push(pend('p'), pend('q'));
+    return JSON.stringify(r) === '[true,true,true,false,false]' || r;
+  });
+
   // Por la pantalla: se pulsa lo que pulsa la persona, y detrás está el motor de verdad
   const d = w.document, hasta = async (fn) => { for (let i = 0; i < 400; i++) { const x = fn(); if (x) return x; await new Promise((r) => setTimeout(r, 25)); } return null; };
   const pulsa = (sel) => { const e = d.querySelector(sel); if (e) e.click(); return !!e; }, lineas = () => Array.from(d.querySelectorAll('.guarda-linea')).map((e) => e.textContent).join('|');

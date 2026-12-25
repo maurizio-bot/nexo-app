@@ -33,7 +33,7 @@ export function avisaFuera(ble, nexoId, pk, dev, otra) {
   _avisa(ble, nx, pk, dev, otra);
 }
 // SEG-M2 (25-12): con pregunta personal, si aún hace falta la parte de mi respaldo que guarda, el aviso espera (fenix_guarda.js)
-function _espera(ble, nx) { var f = ble.fenix; if (!f || typeof f._gdFalta !== 'function' || !f._gdFalta(nx)) return false; removedEspera(nx); return true; }
+function _espera(ble, nx) { var f = ble.fenix, si = !!f && typeof f._gdFalta === 'function' && f._gdFalta(nx); removedEspera(nx, si); return si; }
 function _avisa(ble, nx, pk, dev, otra) {
   if (_espera(ble, nx)) return;
   // si vuelve a escribir es que no lo sabe (de cerca, «salió» no prueba que llegara): 5 s, 20 s, 80 s… hasta una vez por hora

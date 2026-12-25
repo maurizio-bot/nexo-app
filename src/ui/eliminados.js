@@ -43,10 +43,10 @@ export function noteRemoved(nexoId, pk, bloqueado) {
 var AVISO_MS = 7 * 24 * 3600000;
 export function removedPending() {
   var now = Date.now();
-  return Object.keys(_l).filter(function(nx) { return _l[nx].pk && !_l[nx].d && !_l[nx].nb && now - Math.max(_l[nx].at, _l[nx].h || 0) < AVISO_MS && !_esContacto(nx); }).map(function(nx) { return { nx: nx, pk: _l[nx].pk }; });
+  return Object.keys(_l).filter(function(nx) { return _l[nx].pk && !_l[nx].d && !_l[nx].nb && (_l[nx].es || now - Math.max(_l[nx].at, _l[nx].h || 0) < AVISO_MS) && !_esContacto(nx); }).map(function(nx) { return { nx: nx, pk: _l[nx].pk }; });
 }
-// El aviso aún no debe salir (sin_mi.js): los 7 días cuentan desde la última vez que hubo que esperar
-export function removedEspera(nexoId) { var e = _l[_normId(nexoId)], now = Date.now(); if (e && !(Math.abs(now - (e.h || 0)) < 3600000)) { e.h = now; _save(); } }
+// El aviso aún no debe salir (sin_mi.js): espera sin caducar, y los 7 días cuentan desde que se ve que ya puede (h)
+export function removedEspera(nexoId, si) { var e = _l[_normId(nexoId)]; if (!e || !!e.es === si) return; if (si) e.es = 1; else { delete e.es; e.h = Date.now(); } _save(); }
 export function removedSent(nexoId) { var e = _l[_normId(nexoId)]; if (e && !e.d) { e.d = 1; _save(); } }
 export function removedMudo(nexoId) { var e = _l[_normId(nexoId)]; return !!(e && e.nb); }
 export function removedKey(nexoId) { var e = _l[_normId(nexoId)]; return (e && e.pk) || ''; }
