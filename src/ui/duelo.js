@@ -193,7 +193,7 @@ function _pinta(g) {
   }
   if (aviso !== null) { if (g.rechazada || !campo.querySelector('canvas')) campo.textContent = ''; var v = campo.querySelector('.duelo-aviso') || campo.appendChild(_el('div', 'duelo-aviso')); v.textContent = aviso; }
   // Jugando, cerrar va ARRIBA (dueño 24-12): abajo está el pulgar, y un toque sin querer era perder la partida
-  if (g.fase === 'juego') { x = _boton('duelo-x', '✕', function() { cierraDuelo(); }); x.setAttribute('aria-label', t('chat_close', 'Cerrar')); ov.querySelector('.tetris-head').appendChild(x); ov.querySelector('.tetris-head').appendChild(botonPausa(function() { _pausa(g); })); _cambio(); }
+  if (g.fase === 'juego') { x = _boton('duelo-x', t('chat_close', 'Cerrar'), function() { cierraDuelo(); }); /* con texto: ninguna «x» en pantalla (dueño 03-12) */ ov.querySelector('.tetris-head').appendChild(x); ov.querySelector('.tetris-head').appendChild(botonPausa(function() { _pausa(g); })); _cambio(); }
   else pie.appendChild(_boton('tetris-close', g.fase === 'invitado' ? t('duelo_ahora_no', 'Ahora no') : t('chat_close', 'Cerrar'), function() { cierraDuelo(); }));
   pintaMarcador(g);
 }

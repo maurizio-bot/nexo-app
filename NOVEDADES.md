@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Pausa en todos los juegos: en tenis, laberinto y Tetris versus se para para los dos.
+- Botones más fáciles de tocar en toda la app, y con nombre para el lector de pantalla.
+</es-419>
+<it-IT>
+- Pausa in tutti i giochi: in tennis, labirinto e Tetris versus si ferma per entrambi.
+- Pulsanti più facili da toccare in tutta l'app, con nome per il lettore di schermo.
+</it-IT>
+<en-US>
+- Pause in every game: in tennis, maze and Tetris versus it stops for both players.
+- Buttons are easier to tap across the app, and named for screen readers.
+</en-US>
+<pt-BR>
+- Pausa em todos os jogos: no tênis, no labirinto e no Tetris versus, para os dois.
+- Botões mais fáceis de tocar em todo o app, e com nome para o leitor de tela.
+</pt-BR>
+<fr-FR>
+- Pause dans tous les jeux : au tennis, au labyrinthe et à Tetris versus, elle vaut pour les deux.
+- Boutons plus faciles à toucher dans toute l'app, nommés pour le lecteur d'écran.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3824 (junta-b15: F-164 y F-92; 24-12-2026)
+
+<es-419>
 - Sin internet, tus mensajes pueden pasar por un teléfono cercano. Si esa conexión se corta, ahora se vuelve a pedir más rápido.
 </es-419>
 <it-IT>
@@ -28,11 +54,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Sans internet, vos messages peuvent passer par un téléphone proche. Si cette connexion se coupe, elle est maintenant redemandée plus vite.
 </fr-FR>
-<!-- /APK -->
 
-## Historial
-
-### APK de junta-s14 (24-12-2026)
+### APK 3823 (junta-s14; 24-12-2026)
 
 <es-419>
 - Cuando te escriben, un pulpito teclea junto al nombre; debajo, «en línea» o la última vez. Se apaga en Ajustes.
