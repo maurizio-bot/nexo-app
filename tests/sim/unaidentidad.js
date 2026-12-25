@@ -82,6 +82,10 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   // U13: conexión nueva que aún no se identificó y cierra la petición: lo aceptado era de la conexión de antes
   { const x = n2.relays.get(url), ws = x.ws, aw = x.authWs, au = x.authed, sb = x.sub; n2._unaMapa()[url] = Date.now(); n2._authSuelta(x); x.authLim = null; x.authed = true; x.authWs = {}; x.ws = ws; x.needSub = false; x.sub = 'nueva';
     n2._onRelayMsg(url, x, JSON.stringify(['CLOSED', 'nueva', 'auth-required: identifícate'])); r.U13_ve = [!x.authLim, !n2._enEspera(x), x.needSub === true, x.open, !!x.ws].join(); r.U13 = !x.authLim && !n2._enEspera(x) && x.needSub === true; n2._authSuelta(x); x.authLim = null; x.authWs = aw; x.authed = au; x.sub = sb; }
+  // U16: conexión nueva que tiene que esperar la tanda para firmar: mientras, no está identificada (si no, el «identifícate» que el relé manda a la
+  // primera petición pasaba por un límite, y 20 s sin oír ese relé)
+  { const x = n2.relays.get(url), g = Object.assign({}, x, { ws: { send() {}, close() {} }, waits: new Map(), authWs: {}, authCh: 'viejo', authed: true, authLim: { hasta: Date.now() - 1000, n: 1 }, loteAt: Date.now(), loteMas: false, hold: null, holdT: null, sub: 'primera', authP: new Set(), unaN: 0 });
+    n2._auth(url, g, 'nuevo'); const espera = g.waits.size === 0; n2._onRelayMsg(url, g, JSON.stringify(['CLOSED', 'primera', 'auth-required: identifícate'])); r.U16 = espera && g.authed === false && !n2._authNoHasta(g); n2._authSuelta(g); }
   // U14: por un puente contesta el vecino: que acepte la segunda no dice nada del relé de verdad
   { const real = 'wss://real.test', ws = { send() {}, close() {} }, g = Object.assign({}, { url: 'gw:nxc0000105', realUrl: real, gw: true, ws, open: true, waits: new Map(), sub: null, challenge: 'z' });
     const tg = n2._tagsOn(n2.relays.get(url)); n2._unaMapa()[real] = Date.now(); const t0 = n2._tagsOn, s0 = n2._subscribe; let pidio = 0; n2._tagsOn = () => tg; n2._subscribe = () => { pidio++; };
@@ -93,7 +97,7 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
     n2._tagsOn = () => ({ p, keys: [] }); n2._subscribe = () => {}; M.medAbre(g); n2._auth(g.url, g, 'm'); for (const [id, fn] of Array.from(g.waits)) { g.waits.delete(id); fn(true, ''); }
     g.loteAt = Date.now() - 9000; n2._auth(g.url, g, 'm'); const m = M.medidaApp(), l = m.a.filter((x) => m.h[x[0]] === 'muchas.test');
     r.U15_tandas = l.map((x) => x[2] + ' ' + x[3]); r.U15 = l.length === 2 && l[0][2] === 40 && l[1][2] === 5 && l[1][3] === 'lotes'; n2._authSuelta(g); n2._tagsOn = t0; n2._subscribe = s0; p.forEach((h) => n2.tagSk.delete(h)); }
-  const ks = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8', 'U9', 'U10', 'U11', 'U12', 'U13', 'U14', 'U15'];
+  const ks = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8', 'U9', 'U10', 'U11', 'U12', 'U13', 'U14', 'U15', 'U16'];
   r.resultado = ks.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log = olog; if (r.resultado !== 'OK') console.log(logs.slice(-40).join('\n'));
   console.log('UNAIDENTIDAD ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
