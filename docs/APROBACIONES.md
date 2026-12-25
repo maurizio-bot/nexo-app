@@ -899,3 +899,4 @@ DESCARTADA rev/681bffe · 22-12 S-22dic-e: movelock.js roja en local (la pregunt
 DESCARTADA rev/903497d · 22-12 S-22dic-e: roja en movelock.js (parte 4), misma causa; la sustituye rev/0625bc4
 DESCARTADA rev/c403bca · 22-12 S-22dic-j: verde, pero el dueño la quiere en una sola APK con SEG-M3 a M6; va junta en claude/seg-m5-m3
 DESCARTADA rev/17fbe98 · 22-12 S-22dic-j: cancelada, le faltaba F-3b+F-6+F-18; la sustituye el rev/* siguiente de claude/seg-m5-m3
+DESCARTADA rev/6a0208f · 25-12 F69-24dic: verde, pero le faltan los arreglos de la lectura en frío de D-18; la sustituye el rev/* siguiente de claude/d18-captura

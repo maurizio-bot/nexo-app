@@ -1,8 +1,8 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ap sigue; escrito 24-12 21:40 UTC)
+## S = A en TANDAS (S-24dic-ap sigue; escrito 25-12 00:40 UTC)
 - APK 3818 publicada y verde (24-12 22:35 UTC): D-1, D-2 y D-5
 - PUBLICADA en la 3823: rev/e875502 = claude/junta-s14 (D-9, D-14, D-21, D-10, D-15 parte 1, F-92 C33 y los arreglos de presencia)
-- D-15b (botones completos): claude/d15b-botones @ 76a10e9ea, sobre junta-s14; botones.js verde (BOTONES_LISTA=<archivo> guarda la lista; BOTONES_SOLO=<pantalla,…>). Capturas enviadas a coordinación. Falta: --cambio y subir detrás de junta-s14. No tocar chat_nav.js (es de B)
+- D-15b (botones completos) + PAUSA en los juegos: claude/d15b-botones @ 9f68106ec, sobre NEXOCHAT con la 3824. Pruebas verdes; --cambio corriendo. Luego rev/* cuando haya turno; PUBLICAR solo con el visto de las capturas (d15b_1, 2 y 3 en claude/junta-s11-captura; lo pide coordinación). SIGUIENTE: D-13 (tope de espacio por contacto), sin empezar
 - D-6 FUERA. D-11 y demás funciones nuevas: no empezar. F-108 cerrada; F-38, F-107 y F-126 esperan teléfonos o datos
 - D-21 queda sin aviso del reto con la app cerrada
 - NO tocar sin orden: F-159, F-10, SEG-M1, SEG-Q, SEG-A etapa 2, D-16, D-20, F-39, F-106. T-REOF: solo O6 null, espera registro
