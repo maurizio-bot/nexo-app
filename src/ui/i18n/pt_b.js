@@ -869,7 +869,6 @@ export default {
   lat_t: "Chicote", // D-9: látigo
   lat_txt: "🐙 Chicotada!",
   lat_uno: "O chicote é entre duas pessoas (abra a conversa de um contato)",
-  lat_min: "Já deu o bastante: tente em {n} min",
   lat_seg: "Espere {n} s para outra chicotada",
   lat_off: "Chicote: sem tremor nem som",
   lat_on: "Chicote: voltar a sentir",

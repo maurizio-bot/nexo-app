@@ -869,7 +869,6 @@ export default {
   lat_t: "Cambuk", // D-9: látigo
   lat_txt: "🐙 Cetar!",
   lat_uno: "Cambuk hanya untuk dua orang (buka chat seorang kontak)",
-  lat_min: "Sudah cukup: coba lagi dalam {n} mnt",
   lat_seg: "Tunggu {n} dtk untuk cambukan berikutnya",
   lat_off: "Cambuk: tanpa guncangan dan suara",
   lat_on: "Cambuk: rasakan lagi",

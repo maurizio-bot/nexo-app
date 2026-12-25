@@ -868,7 +868,6 @@ export default {
   lat_t: "Whip", // D-9: látigo
   lat_txt: "🐙 Whip crack!",
   lat_uno: "The whip is between two people (open a contact's chat)",
-  lat_min: "That's plenty for now: try again in {n} min",
   lat_seg: "Wait {n} s before the next one",
   lat_off: "Whip: no shake or sound",
   lat_on: "Whip: feel it again",

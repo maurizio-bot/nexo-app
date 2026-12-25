@@ -869,7 +869,6 @@ export default {
   lat_t: "Kırbaç", // D-9: látigo
   lat_txt: "🐙 Şrak!",
   lat_uno: "Kırbaç iki kişi arasındadır (bir kişinin sohbetini aç)",
-  lat_min: "Şimdilik yeter: {n} dk sonra dene",
   lat_seg: "Bir sonraki için {n} sn bekle",
   lat_off: "Kırbaç: sarsıntı ve ses yok",
   lat_on: "Kırbaç: yeniden hisset",

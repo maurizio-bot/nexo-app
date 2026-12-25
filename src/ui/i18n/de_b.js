@@ -869,7 +869,6 @@ export default {
   lat_t: "Peitsche", // D-9: látigo
   lat_txt: "🐙 Peitschenhieb!",
   lat_uno: "Die Peitsche geht nur zu zweit (öffne den Chat eines Kontakts)",
-  lat_min: "Das reicht erst mal: Versuch es in {n} Min. wieder",
   lat_seg: "Warte {n} s bis zum nächsten Hieb",
   lat_off: "Peitsche: ohne Wackeln und Ton",
   lat_on: "Peitsche: wieder spüren",

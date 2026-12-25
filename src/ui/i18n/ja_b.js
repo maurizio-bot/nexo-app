@@ -869,7 +869,6 @@ export default {
   lat_t: "ムチ", // D-9: látigo
   lat_txt: "🐙 ピシッ！",
   lat_uno: "ムチは2人用です（連絡先のチャットを開いてください）",
-  lat_min: "もう十分です：{n}分後にどうぞ",
   lat_seg: "次まで{n}秒お待ちください",
   lat_off: "ムチ：揺れと音なし",
   lat_on: "ムチ：また感じる",
