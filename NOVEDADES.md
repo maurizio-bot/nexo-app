@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Fotos, audios y archivos por internet: si uno se perdía por el camino y se volvía a subir, a veces no llegaba hasta mucho después. Ahora llega en ese intento.
+</es-419>
+<it-IT>
+- Foto, audio e file via Internet: se uno si perdeva per strada e veniva ricaricato, a volte arrivava solo molto dopo. Ora arriva a quel tentativo.
+</it-IT>
+<en-US>
+- Photos, voice notes and files over the internet: if one got lost on the way and was uploaded again, it sometimes arrived only much later. Now it arrives on that try.
+</en-US>
+<pt-BR>
+- Fotos, áudios e arquivos pela internet: se um se perdia no caminho e era enviado de novo, às vezes só chegava muito depois. Agora chega nessa tentativa.
+</pt-BR>
+<fr-FR>
+- Photos, audios et fichiers par Internet : si l’un se perdait en route et était renvoyé, il n’arrivait parfois que bien plus tard. Il arrive maintenant dès cet essai.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3850 (F-173, F-175, F-170 y F-177; 25-12-2026)
+
+<es-419>
 - Con Bluetooth y Wi-Fi a la vez, un mensaje que ya llegó no se vuelve a mandar por Bluetooth: gasta menos batería.
 - Un texto largo para alguien que se fue ya no gasta datos preguntando a cada rato. Llega cuando vuelve.
 </es-419>
@@ -33,9 +54,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Avec le Bluetooth et le Wi-Fi en même temps, un message déjà arrivé n’est plus renvoyé en Bluetooth : moins de batterie.
 - Un long texte pour une personne partie n’utilise plus de données à vérifier sans cesse. Il arrive à son retour.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3846 (F-174, acuse y tope de 3 días; 25-12-2026)
 
