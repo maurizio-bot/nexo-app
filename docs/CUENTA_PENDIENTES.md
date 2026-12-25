@@ -1,7 +1,7 @@
 # Pendientes (cuenta única; la lleva coordinación) · corte 25-12 13:23 UTC, APK 3858
-Por hacer: **12** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **12** · total: **24**. El detalle de cada una, en COLA_S y COLA_F.
+Por hacer: **13** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **12** · total: **25**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (5):** SEG-M2 partes 2 y 3 (con SEG-N) · SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (5):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-161 (desplegar el servicio)
+- **Mensajes, llamadas y caminos (6):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-161 (desplegar el servicio) · F-179 (desatasco repetido)
 - **Pantallas, medidas y textos (2):** F-102 (medir en teléfonos) · D-23b (26-12)
 - **Funciones nuevas, en marcha (12; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-11 · D-16 · D-19 · D-20 · F-39 · F-104 · F-106 · F-150 (internet prestado recíproco) · F-178 (préstamo parejo en fotos y audios) · F-159 (guardar y llevar copias)
 
