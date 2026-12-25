@@ -55,7 +55,7 @@ function _pasoFuera(borra) {
   var p = _paso; if (!p) return;
   _paso = null; clearTimeout(p.timer);
   if (p.hoja) p.hoja.remove();
-  if (borra) { _corta(p.id); _nat({ mode: 'quitar', id: p.id }); }
+  if (borra) { _nat({ mode: 'quitar', id: p.id }).then(function() { _corta(p.id); }); } // primero se borra y luego se corta: así no queda un envío que empezó entre medias
   _pinta();
 }
 // Que nadie pueda llenar de hojas a quien la tiene: cada pregunta que no acaba en un «sí» alarga el descanso de ese contacto

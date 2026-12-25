@@ -753,7 +753,7 @@ export class WifiDirect {
       // Cortado a mitad (WD_SEND: se alejó, se apagó…): Wi-Fi Direct sí funciona con él; se puede reintentar ya
       // (3013: Wi-Fi apagado tampoco es un fallo de Wi-Fi Direct)
       if (e && (e.wifiOff || e.code === 'WD_WIFI_OFF')) self._wifiOffNote(e.wifiOff === 'peer', true, peer, grp ? 'grupo' : '');
-      else if (!(e && e.code === 'BIG_CANCELLED')) { self._avisoErr(e, true, Infinity, peer, grp ? 'grupo' : ''); if (!(e && e.code === 'WD_SEND')) self.noteFail(peer, e); } // F-109: cancelado por quien lo da no es un fallo
+      else if (!(e && (e.code === 'BIG_CANCELLED' || e.code === 'BIG_NONE'))) { self._avisoErr(e, true, Infinity, peer, grp ? 'grupo' : ''); if (!(e && e.code === 'WD_SEND')) self.noteFail(peer, e); } // F-109: cancelado por quien lo da no es un fallo
       throw e;
     });
   }

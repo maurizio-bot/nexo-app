@@ -389,7 +389,7 @@ internal fun NexoBlePlugin.wifiDirectSendImpl(call: PluginCall) {
         Thread {
             if (bigFile != null) {
                 val bid = BigFile.safeId(transferId); val sk = java.net.Socket()
-                bigOutSocks[bid] = sk   // F-109: bigCancel también corta este camino
+                bigOutCancelled.remove(bid); bigOutSocks[bid] = sk   // F-109: bigCancel también corta este camino
                 try {
                     val entero = sk.use { s ->
                         s.connect(java.net.InetSocketAddress(addr, port), 10000)
@@ -397,10 +397,10 @@ internal fun NexoBlePlugin.wifiDirectSendImpl(call: PluginCall) {
                         BigNet.send(s, BigFile.safeId(transferId), bigToken!!, bigFile, bigProgress(BigFile.safeId(transferId), "out"), from, tail = bigTails[BigFile.safeId(transferId)])
                     }
                     bigDone(BigFile.safeId(transferId), "out", null)
-                    ok(JSObject().put("ok", true).put("bytes", bigFile.length()).put("joinMs", tJoined - t0).put("xferMs", System.currentTimeMillis() - tJoined)
+                    ok(JSObject().put("ok", true).put("bytes", bigFile.length() - (if (from in 1 until bigFile.length()) from else 0L)).put("joinMs", tJoined - t0).put("xferMs", System.currentTimeMillis() - tJoined)
                         .put("apStart", apStart).put("apJoined", apJoined).put("esperaH", !entero))
                 } catch (e: Exception) {
-                    val cancelled = bigOutCancelled.remove(bid)
+                    val cancelled = bigOutCancelled.remove(bid) || !bigFile.exists()   // borrado mientras se unía = cancelado por quien envía
                     bigDone(bid, "out", if (cancelled) "cancelado" else e.message ?: "error")
                     if (cancelled) ko("Envío cancelado", "BIG_CANCELLED") else ko("Envío fallido: ${e.message}", "WD_SEND")
                 } finally { bigOutSocks.remove(bid, sk); wdTearDown() }

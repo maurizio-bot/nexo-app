@@ -26,7 +26,7 @@ const MB = 1048576;
   { const v = A.win.document.getElementById('nexo-settings-sheet'); if (v) v.remove(); }
   // el simulado corta cualquier envío; en Android solo se corta lo que está en bigOutSocks
   const kt = fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginWifiDirect.kt'), 'utf8'), envia = kt.slice(kt.indexOf('fun NexoBlePlugin.wifiDirectSendImpl'));
-  r.c6_nativo_wd_se_corta = /bigOutSocks\[[^\]]+\] = sk/.test(envia) && /bigOutSocks\.remove\(/.test(envia) && /BIG_CANCELLED/.test(envia);
+  r.c6_nativo_wd_se_corta = /bigOutSocks\[bid\] = sk/.test(envia) && /bigOutSocks\.remove\(/.test(envia) && /BIG_CANCELLED/.test(envia);
   r.c5_nativo_have = /put\("have", BigFile\.partHaveOf\(/.test(kt) && /getDouble\("from"\)/.test(envia);
 
   // C3: B pregunta y ya no espera (el mensaje sale de B, pero B no tiene nada pedido)
@@ -49,6 +49,10 @@ const MB = 1048576;
 
   // C5: sin Wi-Fi, por Wi-Fi Direct (2 MB/s); se corta a la mitad
   [A, B].forEach((p) => p.native.setWifi(null)); r.c5_por_wd = await hasta(() => bfA.route(B.id()) === 'wd' && bfB.route(A.id()) === 'wd', 40);
+  // cancelar mientras el grupo se monta no es un fallo de Wi-Fi Direct: sigue valiendo para lo demás con ese contacto
+  const wdA = () => A.win.bleInterface.wifiDirect.canReach(B.id()); A.upd.apk = updNativo.apk(4000, 24 * MB); limpia(); await pide(); const antesWd = wdA(); si(); await sleep(1200); await ajustes(A);
+  const cW = Array.from(A.win.document.querySelectorAll('#nexo-updcerca-lista button')).find((b) => b.textContent === 'Cancelar'); r.c6_wd_se_puede = antesWd && !!cW; click(A.win, cW);
+  await sleep(8000); r.c6_wd_sin_castigo = wdA(); { const v = A.win.document.getElementById('nexo-settings-sheet'); if (v) v.remove(); } await ajustes(B);
   const corte = async () => { B.native.offline = true; await sleep(700); B.native.offline = false; }; // solo se cae el grupo; el Bluetooth sigue
   A.upd.apk = updNativo.apk(4000, 24 * MB); limpia(); r.c5_pregunta = await pide(); si(); r.c5_iba = await bajando(8); const f0 = (A.native.stats.bigFrom || []).length;
   await corte(); r.c5_llega = await hasta(() => !!boton('Instalar'), 90); r.c5_siguio = (A.native.stats.bigFrom || []).slice(f0).some((x) => x > 6 * MB); B.upd.borraLista();

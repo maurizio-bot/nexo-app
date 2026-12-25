@@ -357,7 +357,7 @@ internal fun NexoBlePlugin.bigSendLanImpl(call: PluginCall) {
     Thread {
         BigLanBusy.empieza()
         val s = java.net.Socket()
-        bigOutSocks[id] = s
+        bigOutCancelled.remove(id); bigOutSocks[id] = s
         try {
             val entero = s.use {
                 s.connect(java.net.InetSocketAddress(addr, port), 10000)
