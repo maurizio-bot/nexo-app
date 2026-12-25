@@ -133,7 +133,16 @@ export const BLE_NEARREQ_METHODS = {
       if (kind === 'req') { self._nearNn = self._nearNn || {}; var l = self._nearNn[_normId(nx)] = (self._nearNn[_normId(nx)] || []).slice(-9); l.push(pkt.nn); }
       else if (rnEcho && typeof rnEcho === 'string' && rnEcho.length <= 40) pkt.rn = rnEcho;
       return Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt)))).then(function(sg) { if (sg) pkt.qs = _b64e(sg); }, function() {}).then(function() { return pkt.rn ? Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt, true)))).then(function(sg2) { if (sg2) pkt.qs2 = _b64e(sg2); }, function() {}) : null; }).then(function() {
-        return self._sendMessageNative(dev, JSON.stringify(pkt), null);
+        var txt = JSON.stringify(pkt);
+        return self._sendMessageNative(dev, txt, null).catch(function(e) {
+          // 25-12 (fotorenueva): la fila de «cerca» puede apuntar a una dirección ya sin enlace mientras hay otra conexión lista con ese MISMO
+          // teléfono (recién borrado y vuelto a agregar). _sendMessageNative solo la busca si es contacto, y aquí aún no lo es: la solicitud se
+          // quedaba en NOT_CONNECTED en todos sus reintentos. Se sigue por la conexión lista; el paquete va firmado y dice para quién es.
+          var otra = e && e.code === 'NOT_CONNECTED' && typeof self._bleReadyFor === 'function' ? self._bleReadyFor(nx) : null;
+          if (!otra || String(otra).toLowerCase() === String(dev).toLowerCase()) throw e;
+          console.log('[ADD] Sin enlace con la dirección de la fila de ' + nx + ': la solicitud sigue por su conexión lista'); // i18n-ok: registro
+          return self._sendMessageNative(otra, txt, null);
+        });
       }).then(function() { agEtapa(nx, ag, 'enviado'); if (kind === 'req' && typeof self._cercaSalio === 'function') self._cercaSalio(_normId(nx)); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
     }).catch(function(e) { agEtapa(nx, ag, 'fallo_e2e=' + String((e && (e.code || e.name)) || 'sin_codigo').slice(0, 24)); return false; });
   },
