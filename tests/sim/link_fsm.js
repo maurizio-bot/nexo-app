@@ -216,6 +216,12 @@ class LinkFsm {
     for (const [m, nx] of [...this.macNx]) if (!used.has(m) && !this.contacts.has(nx)) this.macNx.delete(m);
     return this._step(now);
   }
+  // F-189: el reconector necesita saber si esa dirección contesta AHORA. Con una pregunta ya en vuelo no manda otra.
+  ask(mac, now) {
+    const m = normMac(mac), p = this.peers.get(m); if (!p) return [];
+    if (!p.lpId && !(p.cutAt > 0) && this.macNx.has(m) && [...this.links.values()].some((l) => l.mac === m && this._setUp(l))) this._sendLp(m, p, now);
+    return this._step(now);
+  }
 
   // Paso 3: el reconector (link_dial.js) pide cortar los dos papeles de una dirección (tope, cede el paso, plazo, repetido, suelta).
   // No es un fallo del otro: lo que caiga por esto no se apunta.

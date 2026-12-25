@@ -8,15 +8,16 @@ const A = 'nxaaaaaaaa', B = 'nxbbbbbbbb';
 
 // abre: quién abrió cada conexión ('A' o 'B') y cuándo; muda: { i, at } = desde esa hora por esa conexión no pasa nada;
 // sordoA: el Android de A no hace caso de los cortes; viejaB: B no corta repetidos; sinClaveB: hasta esa hora B no puede probar a A
-function corre({ myA, myB, abre, muda, sordoA, viejaB, sinClaveB, hasta }) {
+// mudas(i, t): por la conexión i no pasa nada a la hora t; datos: B manda algo por todas cada tantos ms; suscribe[i]: a qué hora se suscribe
+function corre({ myA, myB, abre, muda, mudas, sordoA, viejaB, sinClaveB, datos, suscribe, hasta }) {
   let now = 1000;
   const t = { A: { my: myA, otro: myB, f: new LinkCore(myA, 0, () => 0.5) }, B: { my: myB, otro: myA, f: new LinkCore(myB, 0, () => 0.5) } };
   // cada lado ve la conexión por otra dirección, y en orden contrario: el desempate por dirección no puede ser lo que los ponga de acuerdo
   const con = abre.map((x, i) => ({ i, ab: x[0], at: x[1], viva: false, macA: 'aabbccddee0' + (i + 1), macB: 'aabbccddee1' + (9 - i) }));
   const cola = []; const cortes = []; let minVivas = 99, hubo = false;
   const pon = (at, fn) => { cola.push({ at, n: cola.n = (cola.n || 0) + 1, fn }); };
-  const mudaAhora = (c) => !!muda && muda.i === c.i && now >= muda.at;
-  const tabla = (q) => { const r = [[], []]; for (const c of con) if (c.viva) r[c.ab === q ? 0 : 1].push({ mac: c['mac' + q], connected: true, subscribed: true, mtu: 247, coded: false, nx: t[q].otro }); return r; };
+  const mudaAhora = (c) => (!!muda && muda.i === c.i && now >= muda.at) || (!!mudas && mudas(c.i, now));
+  const tabla = (q) => { const r = [[], []]; for (const c of con) if (c.viva) r[c.ab === q ? 0 : 1].push({ mac: c['mac' + q], connected: true, subscribed: !(suscribe && now < suscribe[c.i]), mtu: 247, coded: false, nx: t[q].otro }); return r; };
   const sync = (q) => haz(q, t[q].f.sync(...tabla(q), now));
   function haz(q, outs) {
     for (const o of outs || []) {
@@ -35,6 +36,8 @@ function corre({ myA, myB, abre, muda, sordoA, viejaB, sinClaveB, hasta }) {
     }
   }
   for (const c of con) pon(c.at, () => { c.viva = true; sync('A'); sync('B'); });
+  for (const at of suscribe || []) pon(at, () => { sync('A'); sync('B'); });
+  if (datos) { const manda = () => { for (const c of con) if (c.viva && !mudaAhora(c)) haz('A', t.A.f.heard(c.ab === 'A' ? 'c' : 's', c.macA, now)); pon(now + datos, manda); }; pon(3000, manda); }
   if (sinClaveB) pon(sinClaveB, () => haz('B', t.B.f.keys(now)));
   for (let k = 0; k < 200000; k++) {
     cola.sort((x, y) => x.at - y.at || x.n - y.n);
@@ -61,9 +64,25 @@ for (const i of [0, 1]) {
   for (let at = 20000; at <= 45000; at += 250) {
     const x = corre({ myA: A, myB: B, abre: dos, viejaB: true, muda: { i, at }, hasta: 5 * 60000 });
     // vale si, al enmudecer, ya se había cortado la otra (no había manera de saberlo)
-    if (x.cortes.some((c) => !c.muda && c.at >= at + 3000) || (x.minVivas < 1 && !x.cortes.some((c) => !c.muda && c.at < at + 3000))) malos.push([at, x]);
+    if (x.cortes.some((c) => !c.muda && c.at >= at + 150) || (x.minVivas < 1 && !x.cortes.some((c) => !c.muda && c.at < at + 150))) malos.push([at, x]);
   }
   exige('muda_' + i, !malos.length, malos.length ? malos[0][1] : r); if (malos.length) ver['muda_' + i + '_horas'] = malos.length;
+}
+// una tercera recién nacida que enmudece: no se cortan por ella las dos buenas
+{
+  const malos = [];
+  for (let at = 30200; at <= 70000; at += 100) { const x = corre({ myA: A, myB: B, abre: [...dos, ['B', 30000]], viejaB: true, muda: { i: 2, at }, hasta: 3 * 60000 }); if (x.minVivas < 1 && !x.cortes.some((c) => !c.muda && c.at < at + 150)) malos.push(x); }
+  exige('tercera_muda', !malos.length, malos[0] || r); if (malos.length) ver.tercera_muda_horas = malos.length;
+}
+// con datos entrando sin parar por las dos (aplazaban la pregunta sin fin), también queda una, y pronto
+for (const datos of [500, 1000, 2900]) { r = corre({ myA: A, myB: B, abre: dos, viejaB: true, datos, hasta: 60000 }); exige('datos_' + datos, r.quedan.length === 1 && r.minVivas >= 1, r); }
+// sordo y, además, una que enmudece 20 s cada 4 min: la cuenta de intentos no se rearma
+for (const i of [0, 1]) { r = corre({ myA: A, myB: B, abre: dos, viejaB: true, sordoA: true, mudas: (k, t) => k === i && t % 240000 < 20000 && t > 60000, hasta: 6 * H }); exige('sordo_y_muda_' + i, r.cortes.filter((c) => c.why === 'repetido').length <= 6, r); }
+// la primera se suscribe después que la segunda y las claves de B llegan justo cuando A decide: los dos eligen la misma
+{
+  const malos = [];
+  for (let k = 31000; k <= 36000; k += 20) { const x = corre({ myA: A, myB: B, abre: dos, suscribe: [2900, 2050], sinClaveB: k, hasta: 3 * 60000 }); if (x.minVivas < 1 || x.quedan.length !== 1) malos.push(x); }
+  exige('claves_justo', !malos.length, malos[0] || r); if (malos.length) ver.claves_justo_horas = malos.length;
 }
 // el Android de A no hace caso: se insiste pocas veces, siempre a la misma, y se deja
 r = corre({ myA: A, myB: B, abre: dos, viejaB: true, sordoA: true, hasta: H });

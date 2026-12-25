@@ -67,6 +67,7 @@ class LinkCore {
     take(acts);
     for (const d of this.dial.run(this.fsm.dialView(now), now)) {
       if (d.t === 'emit') emit(d.nx);
+      else if (d.t === 'ask') take(this.fsm.ask(d.mac, now));
       else if (d.t === 'cut') take(this.fsm.cutReq(d.mac, d.why, now));
       else rest.push(d);
     }

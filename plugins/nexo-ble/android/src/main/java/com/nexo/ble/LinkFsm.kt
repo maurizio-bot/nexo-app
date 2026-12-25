@@ -385,6 +385,13 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         return step(now)
     }
 
+    /** F-189: el reconector necesita saber si esa dirección contesta AHORA. Con una pregunta ya en vuelo no manda otra. */
+    @Synchronized fun ask(mac: String, now: Long): List<Action> {
+        val m = normMac(mac); val p = peers[m] ?: return emptyList()
+        if (p.lpId.isEmpty() && p.cutAt == 0L && macNx.containsKey(m) && links.values.any { it.mac == m && it.setUp }) sendLp(m, p, now)
+        return step(now)
+    }
+
     /** Paso 3: el reconector pide cortar los dos papeles de una dirección (tope, cede el paso, plazo vencido, repetido, suelta). No es
      *  un fallo del otro: lo que caiga por esto no se apunta. */
     @Synchronized fun cutReq(mac: String, why: String, now: Long): List<Action> {
