@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Choisissez un jeu",
-  game_c4_name: "Puissance 4",
-  chat_c4_title: "Puissance 4",
-  chat_c4_you_paren: "Vous (",
-  chat_c4_invited: " vous invite à jouer au Puissance 4",
-  chat_c4_with: "🔴 Puissance 4 avec ",
-  chat_c4_your_turn_toast: ": à vous de jouer au Puissance 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "Points ",
   game_tetris_lines: "Lignes ",

@@ -83,7 +83,7 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   if (!ok2) { r.error = 'no empareja'; fin(false); }
   await openChat(A, idB); typeSend(A, 'hola B'); await waitFor(() => has(B, idA, 'hola B'), 30000);
   await openChat(B, idA); typeSend(B, 'hola A'); await waitFor(() => has(A, idB, 'hola A'), 20000);
-  A.win.__nexoGameRecord(idB, 'c4', 'win', 120, 10); B.win.__nexoGameRecord(idA, 'c4', 'loss', 10, 120);
+  A.win.__nexoGameRecord(idB, 'tetvs', 'win', 120, 10); B.win.__nexoGameRecord(idA, 'tetvs', 'loss', 10, 120);
 
   // ---------- R1 ----------
   const piezas = (p) => { const l = []; for (let i = 0; i < 6; i++) { p.win.__nexoTetrisPlay('H'); p.win.__nexoTetrisPlay('D'); } l.push(p.win.__nexoTetrisOpenState().grid.map((x) => (Array.isArray(x) ? x.map((c) => c || '.').join('') : x)).join('|')); return l.join(); };

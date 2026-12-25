@@ -16,7 +16,6 @@ import { psiOnAction } from './psi.js';
 import { applyChatWallpaper, onWallpaperAck } from './wallpaper.js';
 import { applyStatus, likeReceived, commentReceived, statusQueryReceived, statusMediaRequested } from './estados.js';
 import { tttOnAction } from './ttt.js';
-import { connect4OnAction } from './connect4.js';
 import { tetrisVersusOnAction } from './tetris_versus.js';
 import { _chatKind, _contactName, _cut, _findMessage, _getCurrentContactId, _msgSummary, _myNexoId, _normId, _peerUnderstands, _plainText, _vista } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
@@ -892,8 +891,8 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'mio') { miosLlega(senderId, act); return; } if (act && act.act === 'gsy') { onGroupSyncItems(senderId, act); return; } // S3 (07-12): llegan mensajes de un grupo que me faltaban
   if (act && act.act === 'rec') { recordOnAction(senderId, act); return; } // D-14: récord de un contacto en un juego de uno
   if (act && act.act === 'game') { // ronda 2830+: juegos por turnos; se enruta por act.g
-    if (act.g === 'c4') connect4OnAction(senderId, act);   // Conecta 4 (connect4.js)
-    else if (act.g === 'tetvs') tetrisVersusOnAction(senderId, act); // Tetris versus por eventos (tetris_versus.js)
+    if (act.g === 'c4') return; // Conecta 4 ya no existe (dueño 25-12): lo que mande una versión vieja se ignora
+    if (act.g === 'tetvs') tetrisVersusOnAction(senderId, act); // Tetris versus por eventos (tetris_versus.js)
     else if (act.g === 'tenis') tenisLlega(senderId, act); else if (act.g === 'lab') laberintoLlega(senderId, act); // D-21
     else tttOnAction(senderId, act);                        // Tres en raya (ttt.js)
     return;

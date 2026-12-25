@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Spiel wählen",
-  game_c4_name: "Vier gewinnt",
-  chat_c4_title: "Vier gewinnt",
-  chat_c4_you_paren: "Du (",
-  chat_c4_invited: " hat dich zu Vier gewinnt eingeladen",
-  chat_c4_with: "🔴 Vier gewinnt mit ",
-  chat_c4_your_turn_toast: ": Du bist dran bei Vier gewinnt",
   game_tetris_name: "Tetris",
   game_tetris_score: "Punkte ",
   game_tetris_lines: "Reihen ",
