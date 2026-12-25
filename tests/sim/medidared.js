@@ -28,7 +28,8 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   const net = new NetLink({ localNexoId: 'nxa0000001', getBLEContacts: () => [{ nexoId: 'nxb0000002', nt: 1, publicKey: 'clave-b', lastSeen: Date.now() }], _onNetPayload() {} });
   net._saveState = () => {}; net._hello = () => {}; net._helloAll = () => {}; net._presPublish = () => Promise.resolve(false); net.pairs.set('nxb0000002', par);
   await net.tick();
-  { const M = await importSrc('net/net_medida.js'), x = { url: 'wss://ana:clave@propio.test:8443?token=abc', rxAt: Date.now() }; M.medAbre(x); M.medCierra(x, 'rele'); const t = M.medidaTexto(); r.sin_claves = /^propio\.test:8443:/m.test(t) && !/clave|token/.test(t); }
+  { const M = await importSrc('net/net_medida.js'), x = { url: 'wss://ana:clave@propio.test:8443?token=abc', rxAt: Date.now() }; M.medAbre(x); M.medAuth(x, 5); M.medAuth(x, 3); M.medAuth(x, 2, true); M.medCierra(x, 'rele'); const t = M.medidaTexto(); r.lotes_aparte = /etiquetas nuevas 3, poco a poco tras un límite 2/.test(t); // F-170
+     r.sin_claves = /^propio\.test:8443:/m.test(t) && !/clave|token/.test(t); }
   const texto = () => D._diagnosticText(), bloque = (h) => { const L = texto().split('\n'), i = L.findIndex((l) => l.indexOf(h + ':') === 0); if (i < 0) return ''; let j = i + 1; while (/^ {2}(app|nativo)/.test(L[j] || '')) j++; return L.slice(i, j).join('\n'); };
   r.M1_abre = await hasta(() => /app: 1 conexiones.*identificaciones \d+: al abrir \d+/.test(bloque(H[0])) && /app: 1 conexiones.*identificaciones/.test(bloque(H[1])), 8000);
   r.M1_cuadra = await hasta(() => new RegExp('identificaciones ' + R[0].stats.authTries + ':').test(bloque(H[0])), 5000);

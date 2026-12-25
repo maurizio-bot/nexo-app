@@ -4,6 +4,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { PRES_KIND } from './net_pres.js';
 import { NO_NET_AFTER_MS } from './net_link_shared.js';
 import { costoDeRed } from '../core/ruta/elegir.js'; // Grande 14 E2: el costo de la red, de NOT_METERED del sistema
+import { AUTH_UNA } from './net_una.js'; // F-170
 import { anotarLimite, LIMITES } from '../core/ruta/politica_reles.js'; // F-33: la misma pausa creciente, para la identificación
 import { limitesNip11, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: lo que anuncia cada relé (NIP-11) para el umbral de lo grande
 // Métodos de NetLink: RELÉS: conectar, caídas y relés inestables, cambios de red, comprobar los callados, suscribirse y lo que llega de ellos.
@@ -591,7 +592,7 @@ export const netRelays = {
   // Las pedidas que el relé atendió de verdad: si pide identificarse, solo las que ya estaban aceptadas AL PEDIRLAS (hay relés que a las demás
   // contestan «no hay más» sin decir que falta identificarse)
   _ayerValen(r) {
-    var pide = r.authWs === r.ws && r.authCh;
+    var una = this._unaId(r), pide = r.authWs === r.ws && r.authCh && !(una && !una.pide);
     return new Set((r.subPs || []).filter(function(t) { return !pide || (r.subOk && r.subOk.has(t)); }));
   },
   _ayerVence(r, t) {
@@ -863,7 +864,7 @@ export const netRelays = {
       var noA = AUTH_LIM.test(String(m[2] || '')), esp; if (noA) this._authLimite(url, r, m[2]);
       if (noA || /^auth-required/.test(String(m[2] || ''))) {
         r.sub = null; esp = this._enEspera(r) ? r.hold : null; if (esp) esp.p = [];
-        if (r.authed && !(esp && esp.cerrada)) { if (esp) esp.cerrada = true; this._subscribe(r); } else r.needSub = true; // en espera, una vez y solo con las aceptadas
+        if (r.authed && !(esp && esp.cerrada)) { if (esp) esp.cerrada = true; this._subscribe(r); } else { r.needSub = true; this._unaExige(url, r); } // en espera, una vez y solo con las aceptadas
       }
     }
   },
@@ -907,6 +908,7 @@ export const netRelays = {
   },
   // El relé dijo «too many auth attempts» (a un AUTH, a un EVENT, en un NOTICE o al cerrar la suscripción)
   _authLimite(url, r, msg) {
+    if (this._unaId(r)) return; // F-170: ese límite es de la conexión y para leer no hacen falta más
     if (!this._authNoHasta(r)) { // si no, el mismo límite (quizá en otra conexión, que también espera)
       var st = anotarLimite(r.authLim || null, msg, Date.now()); if (!st) return;
       r.authLim = st; medLimite(r);
@@ -938,7 +940,8 @@ export const netRelays = {
       self._authSuelta(r); r.repN = (r.repN || 0) + 1; r.repAt = now;
       self._dropDead(url, r, 'reparto'); return;
     }
-    var firmar = on.p.filter(function(p) { return self.tagSk && self.tagSk.get(p); }).filter(function(p) { return !r.authIn.has(p) && !r.authNo.has(p); }), gr = self._authLote(r, now), lote = gr || AUTH_MAX; // F-152: AUTH_MAX por vez, las primeras (chats recientes) delante; antes, de la 41 en adelante no se firmaba ninguna
+    var una = self._unaId(r); // F-170: ninguna; si exige identificarse, una y otra de sonda por conexión
+    var firmar = on.p.filter(function(p) { return self.tagSk && self.tagSk.get(p); }).filter(function(p) { return !r.authIn.has(p) && !r.authNo.has(p); }).slice(0, una ? (una.pide ? Math.max(0, 2 - r.authP.size) : 0) : undefined), gr = self._authLote(r, now), lote = gr || AUTH_MAX; // F-152: AUTH_MAX por vez, las primeras (chats recientes) delante; antes, de la 41 en adelante no se firmaba ninguna
     // por lotes (F-85): la conexión sigue «en espera» (r.hold): se le piden solo las aceptadas y, al acabar, todo lo de desde que empezó
     var luego = firmar.length && now >= (r.loteAt || 0) && now - (r.loteAt || 0) < LOTE_MS ? r.loteAt + LOTE_MS : 0;
     if (luego || firmar.length > lote) {
@@ -950,9 +953,9 @@ export const netRelays = {
     if ((gr || r.loteMas) && firmar.length) r.loteAt = now;
     var pending = firmar.length;
     if (!pending) { self._authFin(r); return; }
-    r.authed = false; medAuth(r, pending);
+    r.authed = false; medAuth(r, pending, gr > 0);
     // Un relé que no contesta a alguna no deja sin pedir las demás (como NetBgRele.authTarda); si contesta tarde, se vuelve a pedir
-    var tarde = null, cerrado = false, mira = setTimeout(function() { if (cerrado || r.ws !== ws || r.authCh !== challenge) return; cerrado = true; if (r.authOk.size) { r.needSub = true; self._authFin(r); } }, AUTH_TARDA_MS);
+    var tarde = null, masT = false, cerrado = false, mira = setTimeout(function() { if (cerrado || r.ws !== ws || r.authCh !== challenge) return; cerrado = true; if (r.authOk.size) { r.needSub = true; self._authFin(r); } }, AUTH_TARDA_MS);
     if (mira && mira.unref) mira.unref();
     firmar.forEach(function(p) {
       var ev = _event(self.tagSk.get(p), 22242, [['relay', r.realUrl || url], ['challenge', challenge]], ''); // por un puente: el relé de verdad
@@ -962,9 +965,11 @@ export const netRelays = {
       r.authP.add(p); r.authIn.add(p);
       r.waits.set(ev.id, function(ok, por) {
         if (r.ws !== ws || r.authCh !== challenge) return;
+        if (!ok && AUTH_UNA.test(String(por || '')) && r.authOk.size) self._unaAprende(url, r);
+        if (ok && r.authOk.size && !r.authOk.has(p) && self._unaId(r)) { delete self._unaMapa()[r.realUrl || url]; self._unaGuarda(); masT = true; } // ya acepta varias: las demás, como siempre
         if (ok) r.authOk.add(p); else { r.authIn.delete(p); if (!AUTH_LIM.test(String(por || '')) && r.ws) r.authNo.add(p); } // la rechazada por límite se firma otra vez cuando toque; la que no quiere (F-152), no en esta conexión: con más de AUTH_MAX, cada tanda repetía las mismas
         --pending; if (cerrado) { if (ok && !tarde) tarde = setTimeout(function() { tarde = null; if (r.ws === ws && r.authCh === challenge) { r.needSub = true; self._authFin(r); } }, 500); return; } // las tardías, juntas
-        if (pending === 0) { cerrado = true; clearTimeout(mira); self._authFin(r); }
+        if (pending === 0) { cerrado = true; clearTimeout(mira); if (masT) { r.needSub = true; self._auth(url, r, challenge); } else self._authFin(r); }
       });
       self._send(r, ['AUTH', ev]);
     });

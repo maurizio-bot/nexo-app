@@ -6,7 +6,8 @@
 //  U3  un contacto AÑADIDO después (etiqueta nueva) se oye enseguida (antes, hasta 10 min sin pedirla);
 //  U4  al reconectar no se le firma nada y lo de mientras tanto llega;   U5  otra sesión de la app ya lo sabe: ninguna identificación;
 //  U6  si un día exige identificarse para leer (y acepta varias), se vuelve a hacer como siempre y llega;
-//  U7  si lo exige y sigue aceptando UNA, se le firma una por conexión, sin límite.
+//  U8  se lo dice a la parte nativa;
+//  U7  si lo exige y sigue aceptando UNA, se le firma una por conexión (y otra de sonda), sin límite.
 // Uso: node unaidentidad.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -49,18 +50,19 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   firmas.length = 0; const c0 = rele.stats.conns; await manda(otros[3], 'entre'); emisores[otros[3]]._closeAll(); rele.dropAll();
   r.U4_llega = (await hasta(() => ll.has(otros[3] + '|entre'), 8000)) !== null; await hasta(() => re().open, 8000); await sleep(1500);
   r.U4_firmas = firmas.length; r.U4 = r.U4_llega && rele.stats.conns > c0 && r.U4_firmas === 0;
+  r.U8 = net._unaBg()[url] === 1; // y se lo dice a la parte nativa (_bgConfig → una)
   clearInterval(reloj); net._closeAll(); net._connect = () => {}; net.tick = () => Promise.resolve();
   firmas.length = 0; const ll2 = new Set(), n2 = crea(A, lista, ll2); await n2.tick(); r.U5_llega = (await hasta(() => ll2.has(otros[25] + '|guardado') && ll2.has(nuevo + '|nuevo'), 8000)) !== null; await sleep(1000);
   r.U5_firmas = firmas.length; r.U5 = r.U5_llega && r.U5_firmas === 0;
-  // desde hoy exige identificarse para leer, una clave por conexión: una por conexión y sin límite
+  // desde hoy exige identificarse para leer, una clave por conexión: dos por conexión como mucho y sin límite
   const reloj2 = setInterval(() => n2.tick(), 1000);
   const antes = rele.stats.authLimited || 0; rele.opts.authRequired = true; firmas.length = 0; const c1 = rele.stats.conns; rele.dropAll();
   await hasta(() => firmas.length > 0, 8000); await sleep(2500);
-  r.U7_firmas = firmas.length; r.U7_conns = rele.stats.conns - c1; r.U7 = r.U7_firmas > 0 && r.U7_firmas <= r.U7_conns && (rele.stats.authLimited || 0) === antes;
+  r.U7_firmas = firmas.length; r.U7_conns = rele.stats.conns - c1; r.U7 = r.U7_firmas > 0 && r.U7_firmas <= 2 * r.U7_conns && (rele.stats.authLimited || 0) === antes;
   // y luego acepta varias
   rele.opts.unaPorConexion = 0; rele.dropAll(); emisores[otros[7]] = null; delete emisores[otros[7]]; await sleep(300); await manda(otros[7], 'exige');
   r.U6 = (await hasta(() => ll2.has(otros[7] + '|exige'), 12000)) !== null; clearInterval(reloj2);
-  const ks = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7'];
+  const ks = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8'];
   r.resultado = ks.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log = olog; if (r.resultado !== 'OK') console.log(logs.slice(-40).join('\n'));
   console.log('UNAIDENTIDAD ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);

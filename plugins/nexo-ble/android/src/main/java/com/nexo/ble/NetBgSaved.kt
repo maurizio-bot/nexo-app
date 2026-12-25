@@ -47,7 +47,8 @@ object NetBgSaved {
                  val ru: List<String> = emptyList(), // SEG-3 (07-12): la lista común de relés con la que se reparten las etiquetas
                  val rh: List<List<String>> = emptyList(), // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (escuchaEn)
                  val sb: Map<String, Long> = emptyMap(), // F-25: hasta dónde oyó la app a los relés que no iban al día (url → ms)
-                 val vis: Set<String> = emptySet()) // y los sobres que ya abrió desde entonces (principio del id, VIS letras): no se avisan otra vez
+                 val vis: Set<String> = emptySet(), // y los sobres que ya abrió desde entonces (principio del id, VIS letras): no se avisan otra vez
+                 val una: Map<String, Long> = emptyMap()) // F-170: relés de una identificación por conexión (url → 1 ninguna, 2 una: la exige)
     class Saved(val cfg: Config, val ack: Map<String, ByteArray>, val out: String? = null, val desde: Map<String, Long> = emptyMap(), val miembros: Map<String, SobreOculto.Miembro> = emptyMap(), val retos: Set<String> = emptySet())
     class BadConfig(msg: String) : Exception(msg)
 
@@ -76,7 +77,7 @@ object NetBgSaved {
             o.optJSONArray("reqOut")?.let { for (i in 0 until it.length()) { val nx = it.optString(i).lowercase(); if (nx.isNotEmpty()) reqOut.add(nx) } }
         } catch (e: Exception) { }
         val gt = try { NetBgGrp.parse(o.optJSONArray("gt")) } catch (e: Exception) { emptyMap() }
-        return Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), cool, gt, urls(o.optJSONArray("ru")), hists(o.optJSONArray("rh")), marcas(o.optJSONObject("sb")), vistos(o.optJSONArray("vis")))
+        return Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), cool, gt, urls(o.optJSONArray("ru")), hists(o.optJSONArray("rh")), marcas(o.optJSONObject("sb")), vistos(o.optJSONArray("vis")), marcas(o.optJSONObject("una")))
     }
     // SEG-3 (07-12): las listas anunciadas en 24 h (como mucho 20)
     private fun hists(a: JSONArray?): List<List<String>> {
@@ -108,7 +109,7 @@ object NetBgSaved {
         .put("contacts", JSONArray(c.contacts.map { JSONObject().put("nx", it.nx).put("name", it.name).put("kraw", Secp256k1.hex(it.kraw)).put("lee", JSONArray(it.lee)).put("rep", if (it.rep) 1 else 0).put("rf", if (it.rf) 1 else 0).apply { if (it.gm) put("gm", 1) } }))
         .put("rh", JSONArray(c.rh.map { JSONArray(it) }))
         .put("ru", JSONArray(c.ru))
-        .put("sb", JSONObject(c.sb.toSortedMap() as Map<*, *>)).put("vis", JSONArray(c.vis.sorted()))
+        .put("una", JSONObject(c.una.toSortedMap() as Map<*, *>)).put("sb", JSONObject(c.sb.toSortedMap() as Map<*, *>)).put("vis", JSONArray(c.vis.sorted()))
         .put("lo", JSONArray(c.lo))
         .put("known", JSONArray(c.known.entries.sortedBy { it.key }.map { JSONObject().put("nx", it.key).put("name", it.value) }))
         .put("reqOut", JSONArray(c.reqOut.sorted()))
@@ -141,7 +142,7 @@ object NetBgSaved {
             val reqOut = HashSet<String>()
             o.optJSONArray("reqOut")?.let { for (i in 0 until it.length()) { val nx = it.optString(i).lowercase(); if (NX.matches(nx)) reqOut.add(nx) } }
             if (!NX.matches(me) || relays.isEmpty()) null
-            else Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), gtags = NetBgGrp.parse(o.optJSONArray("gt")), ru = urls(o.optJSONArray("ru")), rh = hists(o.optJSONArray("rh")), sb = marcas(o.optJSONObject("sb")), vis = vistos(o.optJSONArray("vis")))
+            else Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), gtags = NetBgGrp.parse(o.optJSONArray("gt")), ru = urls(o.optJSONArray("ru")), rh = hists(o.optJSONArray("rh")), sb = marcas(o.optJSONObject("sb")), vis = vistos(o.optJSONArray("vis")), marcas(o.optJSONObject("una")))
         }
     } catch (e: Exception) { null }
 
@@ -216,7 +217,7 @@ object NetBgSaved {
     /** La escucha con lo guardado, igual que netBgConfigImpl + setAckKeysImpl con la app (sin arrancarla). */
     fun apply(bg: NetBg, s: Saved, chunkLoader: ((String) -> List<String>?)? = null) {
         val c = s.cfg
-        bg.configure(c.me, c.relays, c.since, c.contacts, c.known, c.reqOut, c.reqSince, c.lo, gtags = c.gtags, ru = c.ru, rh = c.rh, sb = c.sb, vis = c.vis)
+        bg.configure(c.me, c.relays, c.since, c.contacts, c.known, c.reqOut, c.reqSince, c.lo, gtags = c.gtags, ru = c.ru, rh = c.rh, sb = c.sb, vis = c.vis, una = c.una)
         bg.gwHelp = c.gwHelp
         bg.setAckKeys(s.ack)
         bg.outboxLoad(s.out, chunkLoader) // 3268: lo que quedó pendiente de salir (se sube en cuanto haya un relé abierto); 3281: con los trozos de sus archivos
