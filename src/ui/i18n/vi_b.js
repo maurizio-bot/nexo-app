@@ -957,6 +957,13 @@ export default {
   // D-3
   kb_priv: "Bàn phím riêng tư",
   kb_priv_sub: "Yêu cầu bàn phím không học từ những gì bạn gõ trong Nexbeat. Mỗi bàn phím tự quyết định có làm theo hay không.",
+  // D-18
+  capl_title: "Ảnh chụp dài",
+  capl_hint: "Chọn tin nhắn đầu tiên và cuối cùng. Mọi thứ ở giữa đều được đưa vào.",
+  capl_empty: "Cuộc trò chuyện này chưa có tin nhắn nào",
+  capl_long: "Quá dài cho một ảnh. Hãy chọn đoạn ngắn hơn.",
+  capl_fail: "Không chụp được",
+  capl_share_fail: "Không chia sẻ được ảnh",
   add_scan: "Tìm", // el botón de «Cerca de ti»
   add_scan_stop: "Dừng",
 };

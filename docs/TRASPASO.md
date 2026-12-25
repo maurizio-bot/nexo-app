@@ -1,18 +1,18 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (releva a S-24dic-ap, 25-12 01:10 UTC)
-- EN VUELO: D-15b + pausa en los juegos, claude/d15b-botones @ b0fd882a0, --cambio verde, SIN subir: turno de D-18 (rev/beeac06, sobre sube167 rev/36dc6ed, que salió roja). Al liberarse: juntar NEXOCHAT, NOVEDADES, `subir.js revisar`. PUBLICAR solo con el visto de las capturas, que pide coordinación
-- ORDEN (coordinación): 1) F-168 (COLA_F; mirar si es la misma causa que mediorecogido.js F_vuelve_s=null, y que esa prueba diga heldCount al fallar) · 2) el actualizador acepta la firma rotada (fila SEG-Q) · 3) D-13 (diseño en nexo-private docs/D-13_ESTUDIO_25-12.md)
-- NO tocar sin orden: F-159, F-10, SEG-M1, SEG-Q, SEG-A etapa 2, D-6, D-11, D-16, D-20, F-39, F-106. F-96 y F-103 esperan al dueño; F-38, F-107 y F-126, teléfonos o datos
-- Toda pantalla nueva: captura a coordinación antes de publicar; sin «x»; nada que tocar cerca del pulgar en los juegos. botones.js mide cada pantalla (BOTONES_SOLO=<pantalla,…>, BOTONES_SHOTS=<carpeta>)
-- Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim; en los demás worktrees, enlaces a node_modules y tests/sim/.deps
-
-## F = B y C en TANDAS (releva a F69-24dic, 25-12 00:50 UTC)
-- PRIMERO T-MEDIO (fila en COLA_F): rev/36dc6ed = F-167 (claude/f167-arreglo) ROJA solo en mediorecogido.js, caso F; causa sin hallar, en local verde
-- EN CI: rev/beeac06 = D-18 corregida con F-167 dentro (claude/d18-captura), run 51695513868. Verde entera: la publica coordinación con el visto del dueño, y lleva F-167. Roja en lo mismo: T-MEDIO. Otra roja: raíz y commit nuevo en claude/d18-captura
-- D-17: claude/d17-cercanos @ bcf1a6419 (D-18 y F-167 dentro): todo hecho y --cambio VERDE. FALTA subir.js revisar, encima de rev/beeac06 y nunca encima de una roja; publicar con el visto del dueño, que pide coordinación. D-17 y D-18, sin probar en teléfono
-- LUEGO F-109: diseño y requisitos de seguridad en nexo-private docs/F-109_ACTUALIZAR_DE_CERCA_25-12.md; coordinación: solo desde Ajustes y solo entre teléfonos con Nexbeat. Sin código. Empezar por la parte 1 (decisión estricta y vectores, Kotlin puro)
-- NOVEDADES: al publicar, numerar en el historial «APK de f167-arreglo» y «APK de d18-captura»
-- F-32 parte 2, cuando llegue el resumen diario del dueño
-- «Cerrar» y no ✕ en las pantallas (dueño 03-12, nexo_theme.css; coordinación de acuerdo)
-- NO tocar sin orden: D-7, F-104, F-96, F-92 B12, Worker de F-161, F-159, F-10, D-16, D-20, F-39, F-106, el vigilante de paros
-- MÁQUINA: /root/.gradle/gradle.properties con kotlin.daemon.jvmargs=-Xmx2500m; git fetch --unshallow; npm ci en la raíz y tests/sim de UN worktree y enlaces en los demás (zona.js crea tests/sim/.deps); zona.js: una a la vez, en segundo plano
+## S = A en TANDAS (releva a S-25dic-as, 25-12 03:37 UTC, tope de contexto)
+- F-170 PRIMERO (orden de coordinación): relés que frenan por identificarse y las tres medidas que engañan; SIN conexión única app/nativo; nexo-private diagnosticos/ANALISIS_S23_3812_24-12.md. Toca net_relays.js, que B tiene por T-RELEMUDO (_contesta; también net_publish.js): preguntarle antes de editarlo
+- D-13: claude/d13-tope @ aee0b123e, látigo d0bb992cd junto. Código cerrado (3.ª y 4.ª lectura). Falta: correr topevisto.js, tope.js y topegrupo.js tras juntar, NOVEDADES (5 idiomas), --cambio, rev/* cuando coordinación diga que la del látigo no está roja, y el visto del dueño, que pide coordinación. Qué decirle, en su fila; detalle al final de nexo-private docs/D-13_ESTUDIO_25-12.md
+- LUEGO F-110 (botón tipo radio: primero diseño y capturas). Sin rev/* mía en vuelo
+- B es F73-25dic, session_011rdCWTqvMrc74UqGuwAivm: F-169 (lan.js, chat_stream_path.js, ble_links.js _wakeSleepingPeer, src/core/ruta) y T-RELEMUDO
+- Regla del dueño 25-12: todo tope o límite que se note y no haya pedido se le dice antes de publicar; anotarlo en la fila
+- NO tocar sin orden: F-159, F-10, SEG-M1, encender la rotación de SEG-Q, SEG-A etapa 2, D-6, D-11, D-16, D-20, F-39, F-106. F-96 y F-103 esperan al dueño; F-38, F-107 y F-126, teléfonos o datos
+- MÁQUINA: git fetch --unshallow origin NEXOCHAT; npm ci en raíz y tests/sim, enlaces en los demás worktrees; ANTES de zona.js, kotlin.daemon.jvmargs=-Xmx2500m en /root/.gradle/gradle.properties (sin eso Kotlin se atasca). Letra del CI: FONTCONFIG_FILE con un fonts.conf que rechace la familia Inter. A NEXOCHAT: commit y fetch en una orden, push en otra
+## F = B y C en TANDAS (F73-25dic releva a F72-25dic, 25-12 ~03:35 UTC)
+- F-169 PRIMERO: claude/f169-wifi-dormida @ 415a236ab (látigo 7b7019dcb dentro, NOVEDADES lista). landormidatexto.js verde. Su --cambio dio 3 rojas: relemudo.js (sola pasó), mediorecogido.js caso M (la lleva coordinación, no tocar) y bgatasco.js caso I (F-168; motivo sin leer entero; avisado). NO subida. Falta: juntar la nueva punta del látigo cuando la dé coordinación, --cambio SIN gradle a la vez, y subir ENCIMA de su rev/* si no está roja (mirarlo justo antes). Verde → publicar sin visto del dueño. Reserva: claude/f169-sola @ fd8cc3c84
+- relemudo.js C4: F-169 no toca nada de lo que carga. Sospecha sin comprobar: net_relays.js:381 _contesta da por viva la conexión con un OK atrasado de OTRO envío (el aviso de presencia que sale al conectar) y tapa el corte de los 5 s. Es fila nueva en COLA_F (T-RELEMUDO); roja: que ese OK llegue justo después de medioCerrar
+- F-109: claude/f109-decision @ 6e7b0b2e3. Parte 2 (nativo) hecha: verde en JVM, lectura en frío arreglada; SIN compilar contra Android (dl.google.com cerrado: lo dirá el CI), sin --cambio, sin segunda lectura y sin teléfono. Sigue la PARTE 3 (la página), en su fila. Solo desde Ajustes; capturas al dueño
+- D-17: claude/d17-cercanos @ ac3694f8f. Espera a coordinación (visto del dueño y punta del látigo); no rehacerlo antes. Lleva los dos arreglos de T-MEDIO (claude/t-medio @ 39bcbafd8)
+- REGLA (dueño 25-12): todo tope o límite que se note y que él no pidió se le dice ANTES de publicar; anotarlo en la fila
+- F-32 parte 2, cuando llegue el resumen diario del dueño. «Cerrar» y no ✕ en las pantallas (dueño 03-12, nexo_theme.css)
+- NO tocar sin orden: D-7, F-104, F-96, F-92 B12, Worker de F-161, F-159, F-10, D-16, D-20, F-39, F-106, el vigilante de paros; net_bgtanda.js, rx_disco.js y el látigo son de otras
+- MÁQUINA: /root/.gradle/gradle.properties con kotlin.daemon.jvmargs=-Xmx2500m; git fetch --unshallow; npm ci en la raíz y tests/sim de UN worktree y enlaces en los demás; nexo-private con add_repo. zona.js y gradle, NUNCA a la vez; --cambio en segundo plano. Maven da 429 a ratos: reintentar. Medir con tests/sim/freno_ctx.js tras cada paso: F72 gastó 100k en media hora por leer código a trozos grandes

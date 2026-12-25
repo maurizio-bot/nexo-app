@@ -957,6 +957,13 @@ export default {
   // D-3
   kb_priv: "隐私键盘",
   kb_priv_sub: "请求键盘不要学习你在 Nexbeat 中输入的内容。是否遵守由各键盘自行决定。",
+  // D-18
+  capl_title: "长截图",
+  capl_hint: "选择第一条和最后一条消息，中间的内容都会包含在内。",
+  capl_empty: "此聊天中还没有消息",
+  capl_long: "内容太长，无法放进一张图片。请选择更短的一段。",
+  capl_fail: "截图失败",
+  capl_share_fail: "无法分享图片",
   add_scan: "搜索", // el botón de «Cerca de ti»
   add_scan_stop: "停止",
 };

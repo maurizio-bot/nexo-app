@@ -19,6 +19,7 @@ import { createCallP2P } from './call_p2p.js';
 import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo veo en miniatura
 import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
+import { corta } from './corta.js'; // F-167
 
 var RING_MS = 45000;
 var NOREACH_MS = 15000; // P2·F2: sin 'ring' del otro en esto → «No le llega» (la llamada sigue sonando hasta RING_MS)
@@ -817,7 +818,7 @@ export class Calls {
     // 3217: el otro me unió por su teléfono (puente) con alguien más: quién (máx. 4, NEXO ID y el nombre que él le tiene); [] = ya no
     if (o.op === 'conf') {
       var who = (Array.isArray(o.who) ? o.who : []).slice(0, 4).filter(function(w) { return w && /^nx[0-9a-z]{8}$/.test(_nid(w.nx)) && _nid(w.nx) !== nx; })
-        .map(function(w) { return { nx: _nid(w.nx), n: String(w.n || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 32) }; });
+        .map(function(w) { return { nx: _nid(w.nx), n: corta(String(w.n || '').replace(/[\u0000-\u001f\u007f]/g, '').trim(), 32) }; });
       console.log('[CALL] ' + nx + (who.length ? ' me unió con ' + who.map(function(w) { return w.nx; }).join(', ') : ': ya no hay nadie más'));
       self._set({ conf: who });
       return;

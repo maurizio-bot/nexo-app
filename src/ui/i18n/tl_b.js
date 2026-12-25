@@ -957,6 +957,13 @@ export default {
   // D-3
   kb_priv: "Pribadong keyboard",
   kb_priv_sub: "Hinihiling sa keyboard mo na huwag matuto sa tina-type mo sa Nexbeat. Ang bawat keyboard ang nagpapasya kung susunod.",
+  // D-18
+  capl_title: "Mahabang screenshot",
+  capl_hint: "Markahan ang una at huling mensahe. Kasama ang lahat ng nasa pagitan.",
+  capl_empty: "Wala pang mensahe sa chat na ito",
+  capl_long: "Masyadong mahaba para sa isang larawan. Pumili ng mas maikling bahagi.",
+  capl_fail: "Hindi nakuha ang screenshot",
+  capl_share_fail: "Hindi naibahagi ang larawan",
   add_scan: "Hanapin", // el botón de «Cerca de ti»
   add_scan_stop: "Ihinto",
 };

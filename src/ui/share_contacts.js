@@ -2,6 +2,7 @@
  * NEXO — Compartir contactos (sacado de main.js en la ronda 2752, sin cambios en su código): hoja para elegir
  * contactos, envío como tarjeta y la tarjeta en el chat. _sendAttachment lo da main.js con shareContactsUse().
  */
+import { corta } from './corta.js'; // F-167
 import { _closeAttachMenu } from './ui_bits.js';
 import { _getCurrentContactId, _normId } from './chat_format.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
@@ -137,7 +138,7 @@ export function _renderContactCard(container, meta, msg) {
     row.className = 'nexo-card-row';
     var txt = document.createElement('div');
     txt.style.cssText = 'flex:1;min-width:0;';
-    var nm = document.createElement('div'); nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'; nm.textContent = String(c.name || '').substring(0, 40) || String(c.nexoId).toUpperCase();
+    var nm = document.createElement('div'); nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'; nm.textContent = corta(c.name, 40) || String(c.nexoId).toUpperCase();
     var sub = document.createElement('div'); sub.style.cssText = 'font-size:11px;opacity:0.6;'; sub.textContent = String(c.nexoId).toUpperCase();
     txt.appendChild(nm); txt.appendChild(sub);
     var go = document.createElement('button');
@@ -145,7 +146,7 @@ export function _renderContactCard(container, meta, msg) {
     go.style.cssText = 'background:var(--nx-surface-2,rgba(255,255,255,0.1));color:#fff;border:1px solid var(--nx-line,rgba(255,255,255,0.08));border-radius:14px;padding:4px 10px;font-size:12px;';
     go.textContent = t('media_write', 'Escribir');
     go.onclick = function(e) { e.stopPropagation(); if (bi && bi.openChat) bi.openChat(_normId(c.nexoId)).catch(function() {}); };
-    row.appendChild(_pickAvatar(String(c.nexoId), String(c.name || '').substring(0, 40) || String(c.nexoId), 36)); row.appendChild(txt); row.appendChild(go);
+    row.appendChild(_pickAvatar(String(c.nexoId), corta(c.name, 40) || String(c.nexoId), 36)); row.appendChild(txt); row.appendChild(go);
     card.appendChild(row);
     rows.push({ c: c, go: go });
   });

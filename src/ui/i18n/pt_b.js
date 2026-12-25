@@ -957,6 +957,13 @@ export default {
   // D-3
   kb_priv: "Teclado privado",
   kb_priv_sub: "Pede ao seu teclado que não aprenda com o que você escreve no Nexbeat. Cada teclado decide se respeita.",
+  // D-18
+  capl_title: "Captura longa",
+  capl_hint: "Marque a primeira e a última mensagem. Sai tudo o que há entre as duas.",
+  capl_empty: "Ainda não há mensagens nesta conversa",
+  capl_long: "É longo demais para uma só imagem. Escolha um trecho mais curto.",
+  capl_fail: "Não foi possível fazer a captura",
+  capl_share_fail: "Não foi possível compartilhar a imagem",
   add_scan: "Buscar", // el botón de «Cerca de ti»
   add_scan_stop: "Parar",
 };

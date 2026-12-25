@@ -957,6 +957,13 @@ export default {
   // D-3
   kb_priv: "Keyboard pribadi",
   kb_priv_sub: "Meminta keyboard Anda untuk tidak mempelajari yang Anda ketik di Nexbeat. Setiap keyboard menentukan sendiri apakah mematuhinya.",
+  // D-18
+  capl_title: "Tangkapan panjang",
+  capl_hint: "Tandai pesan pertama dan terakhir. Semua di antaranya ikut masuk.",
+  capl_empty: "Belum ada pesan di chat ini",
+  capl_long: "Terlalu panjang untuk satu gambar. Pilih bagian yang lebih pendek.",
+  capl_fail: "Tangkapan layar gagal dibuat",
+  capl_share_fail: "Gambar tidak dapat dibagikan",
   add_scan: "Cari", // el botón de «Cerca de ti»
   add_scan_stop: "Berhenti",
 };
