@@ -16,6 +16,7 @@ import { blockMenuLabel, openBlockSheet, paintBlockedBar } from './bloqueo_ui.js
 import { paintSinMiBar } from './sin_mi.js'; // F-90
 import { ccOn } from './concierto.js';
 import { openCcAll } from './concierto_ui.js';
+import { topeFila } from './tope_chat.js'; // D-13
 import { disappearOf, disappearLabel, openDisappearSheet, installDisappear } from './chat_disappear.js';
 
 function _name() { var n = document.getElementById('chat-contact-name'); return (n && n.value) || ''; }
@@ -36,6 +37,7 @@ export function chatOptionItems(cid, name) {
     busca, dest
   ], capl, [
     { label: t('dsp_title', 'Mensajes temporales'), sub: disappearOf(cid) ? disappearLabel(disappearOf(cid).ttl) : '', cls: 'chat-disappear', fn: function() { setTimeout(function() { openDisappearSheet(cid, openSheet); }, 0); } }, // 3360
+    topeFila(cid),
     { label: muteMenuLabel(cid), sub: muted ? mutedLabel(cid) : '', cls: muted ? 'chat-unmute' : 'chat-mute', fn: function() { openMuteSheet(cid); } }
   ].concat(/^nx[0-9a-z]{8}$/.test(cid) ? [{ label: latigoCallado(cid) ? t('lat_on', 'Látigo: volver a sentirlo') : t('lat_off', 'Látigo: sin sacudida ni sonido'), cls: 'chat-latigo', fn: function() { ponLatigoCallado(cid, !latigoCallado(cid)); } }, { label: blockMenuLabel(cid), cls: 'chat-block', danger: true, fn: function() { openBlockSheet(cid, name); } }] : [])); // bloqueo (24-11): solo de un contacto
 }

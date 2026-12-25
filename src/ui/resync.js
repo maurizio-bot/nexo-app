@@ -139,7 +139,7 @@ function _resend(nx, need, since, reply, nueva) {
     var byNeed = {}; need.forEach(function(id) { byNeed[id] = 1; });
     var pick = [], seen = {}, nWin = 0;
     (msgs || []).forEach(function(m) {
-      if (!m || m._own !== true) return;
+      if (!m || m._own !== true || m.attQuitado) return; // D-13: su archivo ya no está aquí; volver a mandarlo acabaría en ✗
       var id = m.msgId || m.messageId || m.id;
       if (!id || seen[id]) return;
       if (typeof m.content === 'string' && m.content.indexOf('"act":"e2e"') >= 0) return; // los propios avisos, nunca
