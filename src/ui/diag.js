@@ -3,6 +3,7 @@
  * sesión anterior) para Perfil → Copiar diagnóstico, con los eventos clave aparte.
  */
 import { almacenDiagText, nativeDiagText, nativeDesde } from './diag_native.js';
+import { comprobanteTexto } from '../net/gw_presta.js';
 import { medidaNativa, medidaTexto } from '../net/net_medida.js'; // F-85 paso 1 y F-88: medidas de relés y de red
 // S6 cond. 4 (validador 13-12): lo que escribieron builds anteriores (con nombres de quien no era contacto: la red de salida no los
 // conoce) no sale en ningún diagnóstico. Al primer arranque con esta build se anota la hora de corte; la SESIÓN ANTERIOR de ese arranque
@@ -138,7 +139,7 @@ export function _diagBuild() { var b = window.NEXO_BUILD; return /^\d+$/.test(St
 
 export function _diagnosticText() {
   var bi = window.bleInterface || {};
-  var head = 'NEXO diagnóstico ' + new Date().toISOString() + ' (' + DIAG_WINDOW_LABEL + ')\nNEXO ID: ' + (bi.localNexoId || '?') + '\nBuild: ' + _diagBuild() + '\nUA: ' + navigator.userAgent + '\n' + almacenDiagText(_almacen) + medidaTexto();
+  var head = 'NEXO diagnóstico ' + new Date().toISOString() + ' (' + DIAG_WINDOW_LABEL + ')\nNEXO ID: ' + (bi.localNexoId || '?') + '\nBuild: ' + _diagBuild() + '\nUA: ' + navigator.userAgent + '\n' + almacenDiagText(_almacen) + medidaTexto() + comprobanteTexto();
   // Tanto la sesión actual como la anterior se recortan a la ventana (28-10, pedido del dueño: «solo 30 minutos»)
   // Ronda 2785 (#87): el registro nativo (últimas ~150 líneas) muestra qué hizo el nativo con la app cerrada
   var nat = nativeDiagText(nativeDesde(_nativeLog, _diagCorte)); // 3245: + líneas clave anteriores (diag_native.js)

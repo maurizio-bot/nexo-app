@@ -12,11 +12,21 @@ var GENTE_MAX = 300, SUBIDOS_MAX = 60;
 function _pide(op, extra) {
   var pl = _plugin();
   if (!pl || typeof pl.gwRecip !== 'function') return Promise.resolve(null);
-  return Promise.resolve(pl.gwRecip(Object.assign({ op: op }, extra))).catch(function(e) { console.warn('[GW] cuenta de lo que presto: ' + (e && e.message)); return null; }); // i18n-ok: registro
+  return Promise.resolve(pl.gwRecip(Object.assign({ op: op }, extra))).then(function(o) { if (o && typeof o.propio === 'string') _propio = o.propio; return o; }).catch(function(e) { console.warn('[GW] cuenta de lo que presto: ' + (e && e.message)); return null; }); // i18n-ok: registro
 }
 
 // ¿El del otro lado de ese enlace es de verdad quien dice el paquete? (el código es público: cualquiera puede poner el nombre de otro)
-function _suyo(gw, from, dev) { var rel = gw && gw.ble() && gw.ble().relay; return !!rel && !gw._paso(dev) && typeof rel._duenoReal === 'function' && rel._duenoReal(dev) === from; }
+function _suyo(gw, from, dev) {
+  var ble = gw && gw.ble(), rel = ble && ble.relay;
+  if (!rel || gw._paso(dev) || typeof rel._duenoReal !== 'function' || rel._duenoReal(dev) !== from) return false;
+  return !(ble._linkIdFail && ble._linkIdFail.get(String(dev).toLowerCase().replace(/[:-]/g, '')) === from); // esa dirección no pudo probar que es él
+}
+/** 3323: ¿me ayudó quien está al otro lado de ese enlace? */
+export function ayudo(gw, from, dev) { return helped(from) && _suyo(gw, from, dev); }
+
+/** Para el diagnóstico: si ESTE teléfono podría dar el comprobante y, si no, por qué (el nativo lo mira cada semana). Nada que lo identifique. */
+var _propio = '';
+export function comprobanteTexto() { return 'comprobante de app oficial: ' + (_propio || 'sin mirar aún') + '\n'; } // i18n-ok: diagnóstico
 
 export function GwPresta() {
   this._m = new Map(); // persona o enlace → { dia, n: bytes subidos hoy }
@@ -52,7 +62,7 @@ GwPresta.prototype = {
   falla: function() { _pide('falla'); },
   // ¿Le subo este sobre? (y lo cuenta). Por persona y por enlace: decir otro nombre no da otros 50 KB
   sube: function(from, link, bytes, gw, dev) {
-    if (helped(from) || (this._de(from).ok && _suyo(gw, from, dev))) return true;
+    if (ayudo(gw, from, dev) || (this._de(from).ok && _suyo(gw, from, dev))) return true;
     var l = this._de('l|' + link);
     if (this._de(from).n >= GW_RECIP.BYTES_DIA || l.n >= GW_RECIP.BYTES_DIA) return false;
     l.n += bytes; this._anota(from, bytes, gw, dev);

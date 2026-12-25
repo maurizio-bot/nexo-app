@@ -14,6 +14,7 @@ internal object GwRecipHome {
     private const val HORA = "h" // GwHora
     private const val PRUEBA = "c" // quién probó tener la app oficial (GwPrueba)
     private const val LLAVE = "k" // última llave de prueba
+    private const val PROPIO = "p" // si este teléfono podría dar el comprobante
     private const val MARCA = "m" // arranque y versión en que se dejó la señal del cierre a la fuerza (solo Android 8 a 10)
 
     private fun prefs(ctx: Context) = (ctx.applicationContext ?: ctx).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -40,6 +41,8 @@ internal object GwRecipHome {
     fun toca(ctx: Context, ms: Long): Boolean = synchronized(relojLock) {
         val p = prefs(ctx); val t = System.currentTimeMillis(); (t - p.getLong(LLAVE, 0L) !in 0 until ms).also { if (it) p.edit().putLong(LLAVE, t).apply() }
     }
+    fun propio(ctx: Context, t: String) = prefs(ctx).edit().putString(PROPIO, t).apply()
+    fun propio(ctx: Context): String = prefs(ctx).getString(PROPIO, "") ?: ""
     /** La cabecera Date de un relé. */
     fun horaRele(ctx: Context, ms: Long) { try { hora(ctx) { h, tel, el, boot -> h.comprobada(ms, tel, el, boot) } } catch (e: Throwable) { android.util.Log.w("NEXO_NET", "hora del relé: ${e.javaClass.simpleName}") } }
     /** Me la dijo quien me presta internet. */
@@ -107,7 +110,7 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
         val c = GwRecipHome.caja(ctx)
         val yo = nexoAdvertisingId ?: ""; val de = (call.getString("id") ?: "").lowercase().take(12); val d = call.getString("d") ?: ""
         val mas = JSObject()
-        fun fin() = call.resolve(JSObject(c.foto(yo.lowercase().take(12)).toString()).also { mas.keys().forEach { k -> it.put(k, mas.get(k)) } })
+        fun fin() = call.resolve(JSObject(c.foto(yo.lowercase().take(12)).toString()).also { it.put("propio", GwRecipHome.propio(ctx)); mas.keys().forEach { k -> it.put(k, mas.get(k)) } })
         when (call.getString("op") ?: "") {
             "sube" -> { val n = call.getInt("bytes") ?: 0; mas.put("sube", c.sube(de, n)).put("comprobado", c.comprobado(de)); if (n > 0 && call.getBoolean("suyo", false) == true) GwPruebaHome.pide(c, yo, de)?.let { mas.put("ct", it) } }
             // Tardan: en su hilo

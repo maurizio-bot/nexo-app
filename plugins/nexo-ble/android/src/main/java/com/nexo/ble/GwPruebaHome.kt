@@ -68,10 +68,18 @@ internal object GwPruebaHome {
 
     /**
      * Desde Android 12 las llaves con que el chip firma las reparte Google por internet, y quien necesita el comprobante es justo quien no tiene:
-     * con internet propio, una de prueba cada semana para que ya esté.
+     * con internet propio, una de prueba cada semana para que ya esté. Se comprueba aquí mismo y el diagnóstico dice si vale o por qué no.
      */
     fun prepara(ctx: Context) {
-        if (android.os.Build.VERSION.SDK_INT < 31 || !GwRecipHome.toca(ctx, PRUEBA_MS)) return
-        aparte { certificados(ByteArray(32)) }
+        if (!GwRecipHome.toca(ctx, if (GwRecipHome.propio(ctx) == "sí") PRUEBA_MS else PRUEBA_MS / 7)) return
+        aparte {
+            val r = ByteArray(32)
+            val por = try { GwPrueba.comprueba(certificados(r), r, GwRecipHome.ahora(ctx)) } catch (e: Exception) { "el teléfono no lo da: ${motivo(e)}" }
+            GwRecipHome.propio(ctx, if (por.isEmpty()) "sí" else "no ($por)")
+        }
+    }
+    private fun motivo(e: Exception): String {
+        val c = generateSequence<Throwable>(e) { it.cause }.take(5).last()
+        return c.javaClass.simpleName + if (android.os.Build.VERSION.SDK_INT >= 33 && c is android.security.KeyStoreException) " " + c.numericErrorCode else ""
     }
 }

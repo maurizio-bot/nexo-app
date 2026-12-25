@@ -158,6 +158,8 @@ class GwServe(
     /** F-150: quién demostró ser el del otro lado de ese enlace (null = nadie aún). Lo que diga el paquete no basta. Lo pone OutboxBle. */
     @Volatile var dueno: (String) -> String? = { null }
     private fun esEl(mac: String, from: String): Boolean = synchronized(paso) { mac !in paso } && dueno(mac) == from
+    /** 3323: ¿me ayudó quien está al otro lado de ese enlace? */
+    private fun ayudo(mac: String, from: String): Boolean = helped(from) && esEl(mac, from)
     private val porSaber = LinkedHashMap<String, ArrayList<Pair<String, Long>>>() // enlace → lo que preguntó mientras no lo demuestra
     private fun guardaPregunta(mac: String, json: String, t: Long) {
         if (mac !in porSaber) insiste(mac)
@@ -274,7 +276,7 @@ class GwServe(
         val mine = if (ok) urls() else emptyList<String>()
         if (ok) synchronized(offered) { if (offered.size > 50) offered.clear(); offered[mac] = Pair(ArrayList(mine), now()) }
         val o = JSONObject().put("op", "a").put("u", JSONArray(mine)).put("wd", 0).put("w", if (ok && wifi()) 1 else 0)
-            .put("f", if (ok && helped(from)) 1 else 0) // 3323: f:0 = solo textos
+            .put("f", if (ok && ayudo(mac, from)) 1 else 0) // 3323: f:0 = solo textos
         if (ok) o.put("h", t / 60_000L) // F-150: mi hora, en minutos: quien no tiene internet no puede comprobar la suya
         link.log("Puente a internet sin la app: $from pregunta; " + (if (ok) "le ofrezco ${urls().size} relé(s)" else "no puedo (${canShare()})"))
         tx(mac, o)
@@ -322,7 +324,7 @@ class GwServe(
                 if (s.closed || sess[key] !== s) { try { sock.close() } catch (e: Throwable) { }; return@synchronized }
                 s.sock = sock; s.open = true; s.rxAt = now()
                 link.log("Puente a internet sin la app: presto internet a $from (relé ${NetBg.host(url)})")
-                tx(mac, JSONObject().put("op", "k").put("s", sid).put("ok", 1).put("f", if (helped(from)) 1 else 0)) // 3323
+                tx(mac, JSONObject().put("op", "k").put("s", sid).put("ok", 1).put("f", if (ayudo(mac, from)) 1 else 0)) // 3323
             }
         }
     }
@@ -331,7 +333,7 @@ class GwServe(
         synchronized(this) {
             if (sess[key] !== s || d.length > SRV_DOWN_MAX) return
             baja(s, d)
-            if (d.length > TEXT_MAX && !helped(s.from)) return // 3323: lo grande que baja, solo a quien me ayudó
+            if (d.length > TEXT_MAX && !ayudo(s.mac, s.from)) return // 3323: lo grande que baja, solo a quien me ayudó
             if (d.length > SRV_BYTES_MIN && !spend(s.from, s.mac, d.length.toLong())) return
             s.rxAt = now()
             // 06-12 (hallazgo 3): fila llena = contrapresión: la sesión se cierra con «reabre ya» y el que pide vuelve a suscribirse (el relé
@@ -347,7 +349,7 @@ class GwServe(
         if (kind.isEmpty()) return
         val id = { try { JSONArray(d).optJSONObject(1)?.optString("id") ?: "" } catch (e: Exception) { "" } }
         val refuse = { why: String -> tx(s.mac, JSONObject().put("op", "e").put("s", s.sid).put("d", JSONArray().put("OK").put(id()).put(false).put(why).toString())); Unit }
-        if (!helped(s.from) && (kind == "BLOB" || (kind == "EVENT" && d.length > TEXT_MAX))) return refuse("restricted: solo textos (reciprocidad del puente)")
+        if (!ayudo(mac, s.from) && (kind == "BLOB" || (kind == "EVENT" && d.length > TEXT_MAX))) return refuse("restricted: solo textos (reciprocidad del puente)")
         if ((kind == "BLOB" || (kind == "EVENT" && d.length > SRV_BYTES_MIN)) && !spend(s.from, mac, d.length.toLong())) return refuse("rate-limited: tope de archivos del puente")
         if (kind == "EVENT") {
             s.evMin.removeAll { t - it >= 60_000L }
@@ -369,7 +371,7 @@ class GwServe(
     private val subeEnlace = HashMap<String, Pair<Long, Int>>()
     private fun cabe(s: Sess, mac: String, n: Int, dk: Long): Boolean {
         val c = cuenta ?: return true
-        if (helped(s.from)) return true
+        if (ayudo(mac, s.from)) return true
         val suyo = esEl(mac, s.from) // con el nombre de otro, o de paso: ni se le cree ni se le pide nada
         if (suyo && c.comprobado(s.from)) return true
         val e = subeEnlace[mac]?.takeIf { it.first == dk }?.second ?: 0
