@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Sin internet, tus mensajes pueden pasar por un teléfono cercano. Si esa conexión se corta, ahora se vuelve a pedir más rápido.
+</es-419>
+<it-IT>
+- Senza internet, i tuoi messaggi possono passare da un telefono vicino. Se quella connessione cade, ora viene richiesta di nuovo più in fretta.
+</it-IT>
+<en-US>
+- Without internet, your messages can travel through a nearby phone. If that connection drops, it's now requested again faster.
+</en-US>
+<pt-BR>
+- Sem internet, suas mensagens podem passar por um celular próximo. Se essa conexão cair, agora ela é pedida de novo mais rápido.
+</pt-BR>
+<fr-FR>
+- Sans internet, vos messages peuvent passer par un téléphone proche. Si cette connexion se coupe, elle est maintenant redemandée plus vite.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK de junta-s14 (24-12-2026)
+
+<es-419>
 - Cuando te escriben, un pulpito teclea junto al nombre; debajo, «en línea» o la última vez. Se apaga en Ajustes.
 - Desliza desde el borde izquierdo para regresar, en casi todas las pantallas.
 - Látigo: un tentáculo sacude la conversación del otro. Está en la barra de escribir; se puede apagar en cada chat.
@@ -43,9 +64,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Fouet : un tentacule secoue la discussion de l'autre. Dans la barre de saisie ; désactivable par discussion.
 - Nouveaux jeux : tennis et labyrinthe en direct avec un contact, défi du jour dans Tetris. Classement avec vos contacts.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3818 (rev/4041217: D-1, D-2 y D-5; 24-12-2026)
 

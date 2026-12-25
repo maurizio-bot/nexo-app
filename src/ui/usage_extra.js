@@ -1,13 +1,12 @@
 /**
- * NEXO — Medidas extra del resumen diario (docs/REDES.md «Siguiente en medir»; COLA 7, 9 y 10): fallas por camino con causa, pico de enlaces
- * Bluetooth y de transferencias de Wi-Fi Direct a la vez, y cronómetro de actividades (foto/archivo de principio a fin). Solo números.
+ * NEXO — Medidas extra del resumen diario (docs/REDES.md «Siguiente en medir»; COLA 7 y 10): fallas por camino con causa
+ * y cronómetro de actividades (foto/archivo de principio a fin). Solo números.
  * Opera sobre el «día» que le pasa usage_stats.js (que es dueño del almacenamiento): sin estado propio ni imports de la app.
  * Se mide para ARREGLAR cada camino, nunca para cerrar ninguno (principio del dueño).
  */
 import { distPush, distStats } from './usage_dist.js';
 
 function _n1(x) { return (Math.round(x * 10) / 10).toString().replace('.', ','); }
-function _hhmm(ts) { var d = new Date(ts), p = function(n) { return (n < 10 ? '0' : '') + n; }; return p(d.getHours()) + ':' + p(d.getMinutes()); }
 
 // ---- COLA 10: fallas por camino con causa y conteo ----
 var PF_VIAS = { wifi: 'Wi-Fi local', internet: 'internet', jump: 'puente (Jump)', tor: 'Tor', bluetooth: 'Bluetooth' }; // i18n-ok: texto para el desarrollador
@@ -53,29 +52,6 @@ export function pfClassify(text) {
   if (/^\[GW\] El puente .* no pudo abrir la sesión/.test(s)) return { via: 'jump', cause: 'puente a internet: no pudo abrir la sesión' }; // i18n-ok: causa para el desarrollador
   if (/^\[GW\] .* no contestan?\b/.test(s)) return { via: 'jump', cause: 'puente a internet: no contesta' }; // i18n-ok: causa para el desarrollador
   return null;
-}
-
-// ---- COLA 9: capacidad (picos a la vez en el día) ----
-export function pkNote(day, kind, n, ts) {
-  if (!(n > 0) || (kind !== 'bt' && kind !== 'wd')) return false;
-  day.pk = day.pk || {};
-  var e = day.pk[kind];
-  if (e && e[0] >= n) return false;
-  day.pk[kind] = [n, ts || Date.now()];
-  return true;
-}
-/** Enlaces Bluetooth listos ahora en una interfaz (solo lee): claves de dispositivo (no «lan»/«net») en estado listo. */
-export function btLinksNow(bi) {
-  var n = 0;
-  try { bi._deviceStates.forEach(function(st, key) { if (!/^(lan|net)nx/.test(key) && st && (st.state === 'ready_to_chat' || st.state === 'notifications_ready')) n++; }); } catch (e) { return 0; }
-  return n;
-}
-export function pkLines(d) {
-  var p = d.pk, out = [];
-  if (!p) return out;
-  if (p.bt) out.push('  pico de enlaces Bluetooth a la vez: ' + p.bt[0] + ' (a las ' + _hhmm(p.bt[1]) + ')'); // i18n-ok: texto para el desarrollador
-  if (p.wd) out.push('  pico de transferencias de Wi-Fi Direct a la vez: ' + p.wd[0] + ' (a las ' + _hhmm(p.wd[1]) + ')'); // i18n-ok: texto para el desarrollador
-  return out;
 }
 
 /** « · mediana Y u · p90 Z u» (p10 para velocidades: lo malo es lo lento). Con pocas muestras no inventa: < 3 nada, < 10 solo la mediana. */

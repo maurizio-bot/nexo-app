@@ -6,6 +6,7 @@
 import { PASS_MIN_RSSI, PASS_FAIL_BASE_MS, PASS_FAIL_MAX_MS, PASS_RETRY_WINDOW_MS } from './ble_relay_conf.js';
 
 var PASS_NO_MARCADO_MS = 30000;
+var PASS_EN_CURSO_MS = 15000, PASS_CORTE_MS = 60000; // F-164
 var PASS_JUZGA_MS = 15 * 60000;
 // F-160 (prestadopaso.js en el CI: 77 s = 15 de intento + 60 de espera): quien sirvió hace poco (me prestó internet, contestó) existe y contesta. Si la
 // PRIMERA llamada de vuelta cae, se le llama otra vez enseguida; la siguiente que falle ya cuenta como siempre (1, 2, 4… min)
@@ -67,4 +68,29 @@ export function passDone(rel, deviceId, nx) {
 // El nativo sigue con ese intento (marca, prepara y verifica: hasta 24 s): ni se cuenta ni se suelta
 export function passVivo(rel, deviceId) {
   return !!(rel.ble && typeof rel.ble.linkPassVivo === 'function' && rel.ble.linkPassVivo(deviceId));
+}
+
+// F-164: el enlace de paso quedó listo y luego se cortó: su petición ya no está «en curso», aunque tenga menos de 15 s.
+// Quedó listo (ble_link_view.js, se sepa o no de quién es)
+export function passListo(rel, deviceId) {
+  var m = _mac(deviceId);
+  rel.transient.forEach(function(t) { if (t && _mac(t.deviceId) === m) { t.listo = true; t.libre = false; } });
+}
+// Algún enlace cambió (onLinkChange): los de paso que estaban listos y ya no lo están se pueden pedir ya, una vez por minuto y dirección: uno
+// que sube y cae sin parar no gasta batería
+export function passCortes(rel) {
+  var now = Date.now(), al = rel._passCorte = rel._passCorte || new Map();
+  rel.transient.forEach(function(t, k) {
+    if (!t || !t.listo || rel._isReady(t.deviceId)) return;
+    t.listo = false;
+    var m = _mac(t.deviceId);
+    if (now - (al.get(m) || 0) < PASS_CORTE_MS) return;
+    al.delete(m); al.set(m, now); if (al.size > 200) al.delete(al.keys().next().value);
+    t.libre = true;
+    if (rel._connecting) rel._connecting.delete(k); // si se pidió por su NEXO ID
+  });
+}
+// ¿Esa petición sigue en curso?
+export function passEnCurso(rel, t) {
+  return !!t && (passVivo(rel, t.deviceId) || (!t.libre && Date.now() - t.since < PASS_EN_CURSO_MS));
 }

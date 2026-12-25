@@ -26,7 +26,7 @@ import { vaultDeleteMessage } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
 import { pintarAdorno } from './adornos.js'; // D-22: adorno de Navidad encima del círculo
 import { openAvatarCrop, takeCropBig } from './avatar_crop.js';
-import { printOfImage, printSame, printScore, printValid } from './img_print.js';
+import { printOfImage, printSame, printValid } from './img_print.js';
 
 var MY_FILE = 'nexo_my_avatar.json', SENT_FILE = 'nexo_av_sent.json', HIST_FILE = 'nexo_av_hist.json';
 var IMG_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
@@ -233,18 +233,6 @@ export function avatarInit() {
   });
 }
 
-// 3060: para el diagnóstico: qué foto tiene este contacto aquí (se ve / copia escondida y por qué / sin foto) y a cuánto está de la mía
-export function avatarDiag(nx) {
-  nx = _normId(nx);
-  var o = _all.get(nx);
-  if (!o) return 'sin foto';
-  var d = '';
-  if (o.ph && _minePh && typeof o.ph.b === 'string' && typeof _minePh.b === 'string') { var n = 0; for (var i = 0; i < 64; i++) if (o.ph.b.charAt(i) !== _minePh.b.charAt(i)) n++; d = ', a ' + n + '/64 de la tuya'; } // i18n-ok: diagnóstico
-  else if (!o.ph) d = ', sin huella';
-  var sc = (o.ph && _minePh) ? printScore(o.ph, _minePh) : null;
-  if (sc) d += ', parecido ' + Math.round(sc.lum * 100) + '%' + (sc.color !== null ? ' color ' + Math.round(sc.color) : ''); // i18n-ok: diagnóstico
-  return (o.hid ? 'foto copiada (escondida)' : 'foto') + d + (_past.length ? ', fotos tuyas anteriores ' + _past.length : '');
-}
 export function avatarOf(nx) { return nx === 'me' ? myAvatar() : (_cache.get(_normId(nx)) || null); }
 export function myAvatar() { return (_mine && _mine.img) || null; }
 
@@ -501,4 +489,4 @@ export function makeAvatar(file) {
   });
 }
 
-if (typeof window !== 'undefined') { window.NEXO_applyAvatar = applyAvatar; window.NEXO_avatarOf = avatarOf; window.NEXO_avatarDiag = avatarDiag; window.NEXO_avatarMake = makeAvatar; window.NEXO_avatarBigIn = avatarBigIn; window.NEXO_avatarBig = avatarBig; } // pruebas (tests/sim/cola3033.js)
+if (typeof window !== 'undefined') { window.NEXO_applyAvatar = applyAvatar; window.NEXO_avatarOf = avatarOf; window.NEXO_avatarMake = makeAvatar; window.NEXO_avatarBigIn = avatarBigIn; window.NEXO_avatarBig = avatarBig; } // pruebas (tests/sim/cola3033.js)

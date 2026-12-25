@@ -133,12 +133,11 @@ export function setAutoDiagEnabled(on) { _lsSet(KEY_ON, on ? '1' : '0'); _lsSet(
 // S6 P-31 (cond. 2 revisora/validador 13-12): en una build real el desarrollador es la constante de la build; window.NEXO_DIAG_DEV solo en el simulador
 export function autoDiagDevNx() { return _normId((typeof window !== 'undefined' && autoDiagBuild() === 'dev' && window.NEXO_DIAG_DEV) || DIAG_DEV_NX); }
 
-// D1b (plan de diagnóstico 13-12 §3): ficha + eventos v2 + crudo solo alrededor de cada anomalía, tope 16 KB (core/diag/compose.js);
-// el texto completo de 40 KB solo con `crudo` (pedido del desarrollador). Devuelve { text, firma }.
+// D1b (plan de diagnóstico 13-12 §3): ficha + eventos v2 + crudo solo alrededor de cada anomalía, tope 16 KB (core/diag/compose.js). Devuelve { text, firma }.
 function _fullText() { try { return _diagnosticText(); } catch (e) { return 'NEXO diagnóstico (no se pudo armar: ' + (e && e.message) + ')'; } }
-function _compose(kind, info, full, firma, crudo) {
+function _compose(kind, info, full, firma) {
   var cq = ''; try { var cl = cuadreLines(); cq = ' · cuadre: ' + (cl.bad ? '⚠ algo no cuadra' : 'todo cuadra'); } catch (e) {} // i18n-ok: 01-12, plan de transporte §7
-  return armarDiag(full, { kind: kind, info: info, build: autoDiagBuild(), cuadre: cq, iso: new Date().toISOString(), firma: firma, par: /^par:/.test(kind), crudo: !!crudo });
+  return armarDiag(full, { kind: kind, info: info, build: autoDiagBuild(), cuadre: cq, iso: new Date().toISOString(), firma: firma, par: /^par:/.test(kind) });
 }
 // D1b: lo que no se manda entero (firma abierta, tope de cambios de camino) se cuenta y va en el resumen diario
 function _silenciar(all, k) { all.silenciados = all.silenciados || {}; all.silenciados[k] = (all.silenciados[k] || 0) + 1; }
@@ -155,9 +154,8 @@ function _salida(x) {
 }
 
 // Síntoma → diagnóstico al desarrollador. Devuelve por qué NO se mandó, o 'enviado' / 'local' (soy el desarrollador).
-// op.crudo (D1b resto): lo pidió el desarrollador con {req:1, crudo:1} → texto completo hasta 40 KB y sin silenciar por firma abierta
-export function autoDiagReport(kind, info, op) {
-  kind = String(kind || 'sintoma').substring(0, 40); info = String(info == null ? '' : info).substring(0, 120); var crudo = !!(op && op.crudo);
+export function autoDiagReport(kind, info) {
+  kind = String(kind || 'sintoma').substring(0, 40); info = String(info == null ? '' : info).substring(0, 120);
   // F-92: la cuenta «síntomas de hoy» se hace aquí, por donde pasan todos; antes faltaban los que llaman directo (cambio_camino, pendiente_viejo, error y promesa)
   if (!/^par:/.test(kind)) { try { window.dispatchEvent(new CustomEvent('nexo:diag:reporte', { detail: { kind: kind } })); } catch (e) {} }
   if (!autoDiagEnabled()) return 'apagado';
@@ -178,8 +176,8 @@ export function autoDiagReport(kind, info, op) {
   // 02-12 (dueño): los de CAMBIO DE CAMINO llevan su propio carril de límites (CAM_*): no gastan el cupo de los fallos ni al revés
   var cam = /^(par:)?cambio_camino/.test(kind), s = cam ? (all.cam = all.cam || {}) : all;
   var key = kind + '|' + info;
-  if (!crudo && s.same && s.same[key] && now - s.same[key] < (cam ? CAM_SAME_MS : SAME_MS)) return 'repetido'; // D1b resto: el pedido del desarrollador no espera (ya lo limita el emparejado: 1 cada 30 min)
-  if (!crudo && s.lastAt && now - s.lastAt < _knob(cam ? 'NEXO_AUTODIAG_CAM_GAP_MS' : 'NEXO_AUTODIAG_GAP_MS', cam ? CAM_GAP_MS : GAP_MS)) return 'espera';
+  if (s.same && s.same[key] && now - s.same[key] < (cam ? CAM_SAME_MS : SAME_MS)) return 'repetido';
+  if (s.lastAt && now - s.lastAt < _knob(cam ? 'NEXO_AUTODIAG_CAM_GAP_MS' : 'NEXO_AUTODIAG_GAP_MS', cam ? CAM_GAP_MS : GAP_MS)) return 'espera';
   var day = _dayKey(now); if (s.day !== day) { s.day = day; s.count = 0; }
   if ((s.count || 0) >= (cam ? CAM_MAX_DAY : _knob('NEXO_AUTODIAG_MAX_DAY', MAX_PER_DAY))) { if (cam) { _silenciar(all, kind.replace(/^par:/, '')); _saveState(all); } return 'tope'; }
   var isDev = !!me && me === dev;
@@ -188,13 +186,13 @@ export function autoDiagReport(kind, info, op) {
   if (!devOk && !viaCh) { console.log('[AUTODIAG] síntoma «' + kind + '»: el desarrollador no está entre los contactos → no se manda'); return 'sin_contacto'; }
   // D1b: una firma conocida y abierta (foco.js) con la build de antes de su arreglo no se manda: suma al resumen diario
   var full = _fullText(), fm = firmaDe(full, autoDiagBuild());
-  if (fm && fm.estado === 'silenciar' && !crudo) {
+  if (fm && fm.estado === 'silenciar') {
     _silenciar(all, kind); s.same = s.same || {}; s.same[key] = now; _saveState(all);
     console.log('[AUTODIAG] síntoma «' + kind + '»: firma conocida y abierta ' + fm.id + ' → no se manda (va al resumen diario)'); // i18n-ok: registro
     return 'silenciado';
   }
   // S6 (E-6, hermano de autodiag.js:157): el TIPO de síntoma también sale por la red de salida (p. ej. «zombi_nx…» llevaba el ID entero)
-  var text = _salida(_compose(kind, info, full, fm, crudo)), infoOut = _salida(info), symOut = _salida(kind);
+  var text = _salida(_compose(kind, info, full, fm)), infoOut = _salida(info), symOut = _salida(kind);
   if (viaCh) { try { diagChannelSend(symOut, infoOut, text, autoDiagBuild()); } catch (e) {} }
   if (isDev) {
     _store({ from: me, at: now, sym: symOut, info: infoOut, build: autoDiagBuild(), text: text, seen: false, local: true });
@@ -271,10 +269,6 @@ function _pairRequest(from, k, e2e) {
   if (!_isContact(from)) return 'no_contacto';
   if (now - (_pairGot[from] || 0) < _knob('NEXO_AUTODIAG_PAIR_MS', PAIR_ASK_MS)) return 'reciente';
   _pairGot[from] = now;
-  // S6 P-31 (cond. 2): el completo solo si lo pide el desarrollador (constante de la build) por E2E Y el probador dice «Aceptar» en ese
-  // pedido; sin «Aceptar» va el de 16 KB. La pregunta espera el texto del dueño: hasta entonces no hay «Aceptar» y siempre va el de 16 KB.
-  var op = (k.crudo === 1 && e2e === true && from === autoDiagDevNx() && _crudoConsentido(from)) ? { crudo: true } : null;
-  if (k.crudo === 1 && !op) console.log('[AUTODIAG] ' + from + ' pidió el diagnóstico completo: sin consentimiento en este pedido, va el de 16 KB');
   // 3172 (diag. automático del Motorola nx0x4029e6 3170 27-11 16:54, «par:zombi» pedido por el S24): el pedido llegó con la app recién
   // abierta (entre los 97 sobres guardados en segundo plano) y el diagnóstico se armó a los 0,6 s de arrancar: sin REGISTRO NATIVO ni
   // SESIÓN ANTERIOR (se leen del disco a los 0,5 s, en segundo plano) y con medio segundo de registro: no explicaba nada del zombi.
@@ -284,28 +278,17 @@ function _pairRequest(from, k, e2e) {
   var since = now - _bootAt, tope = _knob('NEXO_AUTODIAG_BOOT_MS', BOOT_WAIT_MS), minimo = Math.min(_knob('NEXO_AUTODIAG_MIN_MS', BOOT_MIN_MS), tope);
   if (since < tope && autoDiagEnabled() && (!diagRegistrosListos() || since < minimo)) {
     console.log('[AUTODIAG] ' + from + ' pidió mi diagnóstico (su síntoma «' + sym + '»): la app acaba de abrirse, lo armo en cuanto estén los registros (máx. ' + Math.round((tope - since) / 1000) + ' s)');
-    var hecho = false, armar = function() { if (hecho) return; hecho = true; clearTimeout(tt); var r2 = autoDiagReport('par:' + sym, 'pedido por ' + from, op); console.log('[AUTODIAG] ' + from + ' pidió mi diagnóstico (su síntoma «' + sym + '»): ' + r2); };
+    var hecho = false, armar = function() { if (hecho) return; hecho = true; clearTimeout(tt); var r2 = autoDiagReport('par:' + sym, 'pedido por ' + from); console.log('[AUTODIAG] ' + from + ' pidió mi diagnóstico (su síntoma «' + sym + '»): ' + r2); };
     var tt = setTimeout(armar, tope - since);
     diagRegistrosListos(function() { setTimeout(armar, Math.max(0, minimo - (Date.now() - _bootAt))); });
     return 'espera_arranque';
   }
-  var r = autoDiagReport('par:' + sym, 'pedido por ' + from, op);
+  var r = autoDiagReport('par:' + sym, 'pedido por ' + from);
   console.log('[AUTODIAG] ' + from + ' pidió mi diagnóstico (su síntoma «' + sym + '»): ' + r);
   return r;
 }
 
-// D1b resto: el DESARROLLADOR pide a un probador su diagnóstico COMPLETO (40 KB, con el registro crudo entero) cuando el de 16 KB no
-// basta. Mismo mensaje oculto cifrado que el emparejado, con crudo:1; el probador lo atiende solo si viene del desarrollador y con su
-// interruptor encendido (y sus límites del emparejado). Devuelve el id del mensaje o null.
-export function autoDiagPedirCrudo(nx) {
-  nx = _normId(nx); if (!/^nx[0-9a-z]{8}$/.test(nx) || _me() !== autoDiagDevNx() || !_isContact(nx)) return null;
-  var id = _sendTextTo(nx, JSON.stringify({ type: 'nexo_diag', v: 1, req: 1, crudo: 1, sym: 'pedido_crudo', at: Date.now() }), '', true);
-  console.log('[AUTODIAG] pido a ' + nx + ' su diagnóstico completo (crudo)' + (id ? '' : ': no salió')); // i18n-ok: registro
-  return id || null;
-}
-
 // Lo que llega de un probador (main.js, mensaje oculto nexo_diag ya descifrado): a la bandeja, nunca al chat
-function _crudoConsentido() { return false; } // S6: pregunta al probador en cada pedido completo (texto pendiente del dueño)
 export function autoDiagReceived(fromNx, k, e2e) {
   if (k && k.v === 1 && typeof k.fm === 'string') { try { window.dispatchEvent(new CustomEvent('nexo:firma:muestra', { detail: { from: _normId(fromNx), k: k, e2e: e2e === true } })); } catch (e) {} return true; } // la muestra para medir la firma (firma_medir.js): si nadie la espera, se pierde
   if (k && k.v === 1 && k.req === 1) { var fr = _normId(fromNx); if (/^nx[0-9a-z]{8}$/.test(fr)) _pairRequest(fr, k, e2e); return true; } // 3020 (B)
@@ -398,7 +381,7 @@ export function autoDiagInit() {
   });
   var scanMs = _knob('NEXO_AUTODIAG_SCAN_MS', SCAN_MS);
   setTimeout(function() { autoDiagScanPending(); setInterval(autoDiagScanPending, scanMs); }, Math.min(scanMs, 60000));
-  window.__nexoAutoDiag = { ask: autoDiagAskOnce, needsAsk: autoDiagNeedsAsk, report: autoDiagReport, inbox: autoDiagInbox, text: autoDiagInboxText, state: _state, enabled: autoDiagEnabled, setEnabled: setAutoDiagEnabled, clear: autoDiagClearInbox, markSeen: autoDiagMarkSeen, scan: autoDiagScanPending, newCount: autoDiagNewCount, dev: autoDiagDevNx, pedirCrudo: autoDiagPedirCrudo };
+  window.__nexoAutoDiag = { ask: autoDiagAskOnce, needsAsk: autoDiagNeedsAsk, report: autoDiagReport, inbox: autoDiagInbox, text: autoDiagInboxText, state: _state, enabled: autoDiagEnabled, setEnabled: setAutoDiagEnabled, clear: autoDiagClearInbox, markSeen: autoDiagMarkSeen, scan: autoDiagScanPending, newCount: autoDiagNewCount, dev: autoDiagDevNx };
   console.log('[AUTODIAG] activo (' + (autoDiagEnabled() ? 'encendido' : 'apagado') + '); desarrollador ' + autoDiagDevNx() + '; build ' + autoDiagBuild());
 }
 

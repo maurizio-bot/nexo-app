@@ -4,7 +4,7 @@
 //   F3 firmas: abierta con build < arreglo → 'silenciar'; abierta con build >= arreglo → 'REAPARECE' y la cabecera lo dice;
 //      síntoma «error» (en FOCO.crudo) → CRUDO con ±40 líneas alrededor del [ERROR]; sin firma → null y CRUDO con el final del registro;
 //      con firma y síntoma fuera de FOCO.crudo → sin crudo;
-//   F4 emparejado (par:) sin crudo; F5 pedido del desarrollador (crudo:1) → texto completo hasta 40 KB;
+//   F4 emparejado (par:) sin crudo; F5 no hay diagnóstico completo de 40 KB, ni pidiéndolo (F-92, B10);
 //   F6 lo conectado: autodiag usa armarDiag/firmaDe, cuenta los silenciados en el resumen diario y los topes son 12/día y 10 de camino.
 // Uso: node diagficha.js [dir_build]
 'use strict';
@@ -23,7 +23,7 @@ const { importSrc, buildDir } = require('./srcmod');
   const mk = (cola) => ['NEXO diagnóstico 2026-12-13T10:00:00.000Z (últimos 30 min)', 'NEXO ID: nx1n36c283', 'Build: 3330', 'UA: x']
     .concat(est, ['', '===== SESIÓN ACTUAL (últimos 30 min) ====='], relleno(500, 'ruido de relleno largo para llegar a muchos KB del registro crudo'), v2, cola, relleno(500, 'más ruido después')).join('\n');
   const sinFirma = mk(['03:44:00.000 [ERROR] TypeError: x is undefined']);
-  const conFirma = mk(Array.from({ length: 4 }, (_, i) => '03:45:0' + i + '.000 [BLEInterface] Dedup: cierro enlace repetido de nx0abcde12'));
+  const conFirma = mk(Array.from({ length: 4 }, (_, i) => '03:45:0' + i + '.000 [BLE] No se pudo descifrar el mensaje m1 de nx0abcde12 (protocolo 2)'));
   const o = { kind: 'zombi', info: '', build: '3330', iso: '2026-12-13T10:00:00.000Z' };
   // F1/F2/F3 sin firma
   const a = armarDiag(sinFirma, Object.assign({}, o, { kind: 'error', firma: firmaDe(sinFirma, '3330') }));
@@ -35,20 +35,20 @@ const { importSrc, buildDir } = require('./srcmod');
   const fA = firmaDe(conFirma, '3026'), fB = firmaDe(conFirma, '3330');
   const b = armarDiag(conFirma, Object.assign({}, o, { firma: fB }));
   r.F3_firmas = firmaDe(limpio, '3330') === null && /CRUDO/.test(n) && /más ruido después 499/.test(n) && /CRUDO/.test(a) && /\[ERROR\] TypeError/.test(a) &&
-    !!fA && fA.id === 'enlace_repetido_bucle' && fA.estado === 'silenciar' && !!fB && fB.estado === 'REAPARECE' &&
-    /· REAPARECE enlace_repetido_bucle \(arreglada en 3027\)/.test(b.split('\n')[0]) && !/CRUDO/.test(b);
+    !!fA && fA.id === 'repeticion_no_descifra' && fA.estado === 'silenciar' && !!fB && fB.estado === 'REAPARECE' &&
+    /· REAPARECE repeticion_no_descifra \(arreglada en 3029\)/.test(b.split('\n')[0]) && !/CRUDO/.test(b);
   // F4/F5
   const p = armarDiag(sinFirma, Object.assign({}, o, { kind: 'par:error', par: true }));
-  const c = armarDiag(sinFirma, Object.assign({}, o, { crudo: true }));
   r.F4_par_sin_crudo = !/CRUDO/.test(p) && /EVENTOS v2/.test(p);
-  r.F5_pedido_crudo = c.length > 30000 && c.length <= 40000 && /recortado: se manda lo más reciente/.test(c);
+  // F5 (F-92, B10): el pedido completo de 40 KB se quitó: aunque llegue pidiéndolo, no pasa del tope normal
+  r.F5_sin_completo = armarDiag(sinFirma, Object.assign({}, o, { crudo: true })).length <= 16000;
   // F6 lo conectado
   const ad = fs.readFileSync(path.join(buildDir, 'src/ui/autodiag.js'), 'utf8');
   r.F6_conectado = /armarDiag\(/.test(ad) && /firmaDe\(/.test(ad) && /silenciados/.test(ad) && /MAX_PER_DAY = 12\b/.test(ad) && /CAM_MAX_DAY = 10\b/.test(ad);
   // F7 (F-92, B18): lo que ya va en la ficha (zona, teléfono, contactos) no se repite en el ESTADO; lo demás del ESTADO sigue
   const veces = (t, x) => t.split(x).length - 1;
   r.F7_sin_repetir = [a, n, p].every((t) => veces(t, 'Zona horaria:') === 1 && veces(t, 'Teléfono: pantalla') === 1 && veces(t, '…de12: camino bluetooth') === 1 && veces(t, 'aaaa1111 → …de12') === 1);
-  const ok = ['F7_sin_repetir', 'F1_tamano', 'F2_eventos', 'F3_firmas', 'F4_par_sin_crudo', 'F5_pedido_crudo', 'F6_conectado'].every((k) => r[k]);
+  const ok = ['F7_sin_repetir', 'F1_tamano', 'F2_eventos', 'F3_firmas', 'F4_par_sin_crudo', 'F5_sin_completo', 'F6_conectado'].every((k) => r[k]);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DIAGFICHA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

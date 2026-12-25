@@ -6,8 +6,7 @@
 //  F1  fallas por camino: usageNotePathFail cuenta por causa (números normalizados); vía desconocida no cuenta
 //  F2  usageNoteLog clasifica líneas reales del registro de Wi-Fi local, relés, Jump y Tor; lo informativo y el duplicado «sin comprobar» no cuentan
 //  F3  diag.js pasa cada línea [WIFI]/[NET]/[JUMP]/[GW] por NEXO_noteLog (gancho en el registro; no se tocó lan.js, net/ ni ble_*)
-//  C1  pico de enlaces Bluetooth a la vez (lee bleInterface._deviceStates: no cuenta lan/net ni los no listos); con la app dormida no muestrea; el pico no baja
-//  C2  pico de transferencias de Wi-Fi Direct a la vez (try/ok/fail)
+//  C   (F-92, C24) sin picos de enlaces ni de Wi-Fi Direct «a la vez»: ni reloj ni línea
 //  A1  cronómetro: foto y archivo propios, desde que se crean hasta la primera ✓✓, por camino, con media y percentiles; lo que llega con la app dormida no cuenta
 //  G1  llamada de grupo: group_call.js mide batería y temperatura (empezar, cada minuto, colgar) y call_power etiqueta «de grupo»; la 1 a 1 queda igual
 // Uso: node redesmedidas2.js [dir_build]
@@ -111,28 +110,10 @@ const { importSrc, buildDir } = require('./srcmod');
     r.F3_gancho_en_registro = /NEXO_noteLog/.test(diagSrc) && /WIFI\|NET\|JUMP\|GW/.test(diagSrc);
     r.F3_expuesto = typeof window.NEXO_noteLog === 'function' && typeof window.NEXO_notePathFail === 'function';
 
-    // C1
+    // C (F-92, C24): los picos «a la vez» se quitaron (nadie los usaba): ni reloj ni línea
     reset();
-    const st = new Map([['aa:01', { state: 'ready_to_chat' }], ['aa:02', { state: 'notifications_ready' }], ['aa:03', { state: 'connecting' }], ['lannx1aaaaaaaa', { state: 'ready_to_chat' }], ['netnx1bbbbbbbb', { state: 'ready_to_chat' }]]);
-    window.bleInterface = { _deviceStates: st };
-    r.C1_cuenta = us.usageSampleBt() === 2;
-    st.set('aa:04', { state: 'ready_to_chat' }); st.set('aa:05', { state: 'ready_to_chat' });
-    r.C1_cuatro = us.usageSampleBt() === 4;
-    st.delete('aa:04'); st.delete('aa:05'); st.delete('aa:01');
-    us.usageSampleBt();
-    L = lines();
-    r.C1_linea = (L.split('\n').find((x) => /pico de enlaces/.test(x)) || '');
-    r.C1_pico_no_baja = /pico de enlaces Bluetooth a la vez: 4 \(a las \d\d:\d\d\)/.test(r.C1_linea);
-    doc.visibilityState = 'hidden'; st.set('aa:06', { state: 'ready_to_chat' }); st.set('aa:07', { state: 'ready_to_chat' }); st.set('aa:08', { state: 'ready_to_chat' }); st.set('aa:09', { state: 'ready_to_chat' });
-    r.C1_dormida = us.usageSampleBt() === 0 && /pico de enlaces Bluetooth a la vez: 4 /.test(lines());
-    doc.visibilityState = 'visible';
-    delete window.bleInterface;
-    r.C1_sin_interfaz = us.usageSampleBt() === 0;
-    // C2
-    us.usageNoteWd('try', { dir: 'out' }); us.usageNoteWd('try', { dir: 'in' }); us.usageNoteWd('ok', { dir: 'out' }); us.usageNoteWd('try', { dir: 'out' }); us.usageNoteWd('fail', { dir: 'in', cause: 'x' });
-    L = lines();
-    r.C2_linea = (L.split('\n').find((x) => /Wi-Fi Direct a la vez/.test(x)) || '');
-    r.C2 = /pico de transferencias de Wi-Fi Direct a la vez: 2 \(a las \d\d:\d\d\)/.test(r.C2_linea);
+    us.usageNoteWd('try', { dir: 'out' }); us.usageNoteWd('try', { dir: 'in' });
+    r.C_sin_picos = typeof us.usageSampleBt === 'undefined' && !/a la vez/.test(lines());
 
     // A1: foto por Bluetooth (10 muestras de 1 a 10 s) y archivo por Wi-Fi (1 muestra); una más con la app dormida no cuenta
     reset();
