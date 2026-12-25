@@ -1177,5 +1177,7 @@ function runOne(sc, repe) {
     console.log(t);
     if (process.env.GITHUB_STEP_SUMMARY) try { require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, '\n' + t + '\n'); } catch (e) { /* */ }
   }
+  // reuso_ci.js las lee en la revisión siguiente si no puede bajar el registro (GitHub guarda 10 avisos por paso)
+  if (process.env.GITHUB_ACTIONS) { const mal = bad.map((x) => x.sc.name).concat(SCENARIOS.filter((sc) => inestables.includes(sc.tag || sc.args[0])).map((sc) => sc.name)); (mal.length > 8 ? ['MUCHAS'] : mal).forEach((n) => console.log('::error title=ROJA::' + n.replace(/%/g, '%25'))); }
   process.exit(bad.length ? 1 : 0);
 })();

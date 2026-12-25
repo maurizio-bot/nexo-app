@@ -15,11 +15,11 @@ const { execSync } = require('child_process');
 const SIM = __dirname;
 const ROOT = path.resolve(SIM, '../..');
 const REPO = process.env.GITHUB_REPOSITORY || 'maurizio-bot/nexo-app';
-const sh = (c, o) => execSync(c, Object.assign({ cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 }, o || {}));
+const sh = (c, o) => execSync(c, Object.assign({ cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 }, o || {}));
 const lee = (f) => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return null; } };
 const PASO_SIM = 'Pruebas del simulador', PASO_KT = 'Pruebas Kotlin (JVM)';
 
-const { afectadas, verdesDe, reparte } = require('./solo_rojo');
+const { afectadas, verdesDe, verdesPorAvisos, reparte } = require('./solo_rojo');
 
 function decideKotlin(cambiados) {
   const f = cambiados.find((x) => /^plugins\/|^tests\/kotlin\/|^android\/|^tests\/sim\/(package(-lock)?\.json|net_bg|netbg)/i.test(x) || /\.(kt|kts|gradle)$/.test(x));
@@ -49,10 +49,21 @@ function base(head, parte, paso, partes) {
   return null;
 }
 // para el simulador: la última que terminó esa parte, verde o ROJA (de la roja valen sus verdes), con lo que dice su registro
-function baseSim(head, parte, partes) {
+const espera = (s) => { try { execSync('sleep ' + s); } catch (e) { /* */ } };
+const causa = (e) => (String((e && e.stderr) || '').trim().split('\n').pop() || String(e && e.message).split('\n')[0]).slice(0, 200);
+function verdesDeTrabajo(r, j, nombres) {
+  let por = '';
+  for (let i = 0; i < 2; i++) {
+    try { const v = verdesDe(sh('gh api repos/' + REPO + '/actions/jobs/' + j.id + '/logs'), r.head_branch, j.completed_at); if (v.size) return v; por = 'registro sin verdes'; break; } catch (e) { por = causa(e); espera(3); }
+  }
+  console.log('(sin el registro de ' + r.head_branch + ': ' + por + '; uso el resultado del trabajo y sus avisos)');
+  const avisos = api('repos/' + REPO + '/check-runs/' + j.id + '/annotations?per_page=100').map((a) => ({ title: a.title || '', message: a.message || '' }));
+  return verdesPorAvisos({ nombres, ciBase: sh('git show ' + r.head_sha + ':tests/sim/ci.js'), conclusion: j.conclusion, avisos, de: r.head_branch, at: j.completed_at });
+}
+function baseSim(head, parte, partes, nombres) {
   for (const { r, j } of anteriores(head, parte, partes)) {
     if (!/^(success|failure)$/.test(j.conclusion || '')) continue;
-    const verdes = verdesDe(sh('gh api repos/' + REPO + '/actions/jobs/' + j.id + '/logs'), r.head_branch, j.completed_at);
+    const verdes = verdesDeTrabajo(r, j, nombres);
     if (verdes.size) return { r, verdes };
   }
   return null;
@@ -69,11 +80,11 @@ function main() {
   const cambiadosDesde = (sha) => sh('git diff --name-only ' + sha + ' ' + head).split('\n').filter(Boolean);
   let sim = 'corre', kt = 'corre';
   try {
-    const b0 = baseSim(head, parte, partes);
+    const pruebas = JSON.parse(sh('node ci.js x', { cwd: SIM, env: Object.assign({}, process.env, { CI_LISTA: '2', CI_SHARD: parte + '/' + partes }) }).trim().split('\n').pop());
+    const b0 = baseSim(head, parte, partes, pruebas.map((p) => p.name));
     if (!b0) console.log('parte ' + parte + ': corre entera (sin revisión anterior de esta parte en el camino)');
     else {
       const rs = b0.r, cambiados = cambiadosDesde(rs.head_sha);
-      const pruebas = JSON.parse(sh('node ci.js x', { cwd: SIM, env: Object.assign({}, process.env, { CI_LISTA: '2', CI_SHARD: parte + '/' + partes }) }).trim().split('\n').pop());
       let mapa = null; try { mapa = bajaMapa(); } catch (e) { mapa = null; }
       const edadH = mapa && mapa.generado ? (Date.now() - Date.parse(mapa.generado)) / 36e5 : 99;
       const { elige } = require('./zona_mapa');
@@ -88,10 +99,11 @@ function main() {
       const de = {}; corre.forEach((c) => { (de[c.por] = de[c.por] || []).push(c.name.slice(0, 60)); });
       Object.keys(de).forEach((k) => console.log('  · ' + k + ': ' + de[k].length + ' (' + de[k].slice(0, 4).join(' | ') + (de[k].length > 4 ? ' …' : '') + ')'));
       salta.forEach((x) => console.log('↺ ' + x.name + ' · verde en ' + x.de + ' ' + x.at));
+      if (salta.length) console.log('::notice title=REUSO::' + salta.map((x) => x.at).sort()[0]);
       if (!corre.length) sim = 'reusa';
       else if (salta.length) { const f = path.join(process.env.RUNNER_TEMP || require('os').tmpdir(), 'nx_salta_' + parte + '.json'); fs.writeFileSync(f, JSON.stringify(salta.map((x) => x.name))); out('salta', f); }
     }
-  } catch (e) { console.log('parte ' + parte + ': corre entera (reuso: ' + e.message.split('\n')[0] + ')'); sim = 'corre'; }
+  } catch (e) { console.log('::warning title=SIN REUSO::parte ' + parte + ': corre entera (reuso: ' + causa(e) + ')'); sim = 'corre'; }
   if (parte === 1) {
     try {
       const rk = base(head, 1, PASO_KT, partes);

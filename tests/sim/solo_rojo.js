@@ -96,6 +96,17 @@ function verdesDe(registro, de, at) {
   for (const n of mal) v.delete(n);
   return v;
 }
+// Sin el registro (el CI no siempre deja bajarlo: rev/b58a8af, a6ef06e y 1bf201c repitieron las ~950 por eso): los mismos verdes por el resultado del
+// trabajo y sus avisos. `avisos` = [{ title, message }]: «ROJA» = una roja o inestable; «REUSO» = la hora del verde más viejo que traía. Una prueba
+// cuenta como verde si ya estaba en el ci.js de aquella revisión y no la nombra ninguna roja. Roja sin decir cuáles, o cortado: ninguno.
+function verdesPorAvisos(d) {
+  const v = new Map(), mal = new Set(d.avisos.filter((a) => a.title === 'ROJA').map((a) => a.message.trim()));
+  if (!/^(success|failure)$/.test(d.conclusion || '') || (d.conclusion === 'failure' && !mal.size) || mal.has('MUCHAS')) return v;
+  const viejo = d.avisos.filter((a) => a.title === 'REUSO').map((a) => a.message.trim()).filter((x) => Date.parse(x) < Date.parse(d.at)).sort()[0];
+  const plano = String(d.ciBase || '').replace(/\\(.)/g, '$1');
+  for (const n of d.nombres) if (!mal.has(n) && plano.includes("{ name: '" + n + "'")) v.set(n, { de: d.de, at: viejo || d.at });
+  return v;
+}
 const MAX_H = 24; // un verde vale un día: ninguna prueba se queda sin correr de verdad más que eso
 
 /** pruebas: [{ name, file }] · verdes: verdesDe(...) · af: afectadas(...) · siempre: Set de guiones baratos → { corre: [{name, por}], salta: [{name, de, at}] } */
@@ -108,4 +119,4 @@ function reparte(pruebas, verdes, af, siempre, ahora) {
   }
   return { corre, salta };
 }
-module.exports = { afectadas, cierre, leeApp, verdesDe, reparte, MAX_H };
+module.exports = { afectadas, cierre, leeApp, verdesDe, verdesPorAvisos, reparte, MAX_H };

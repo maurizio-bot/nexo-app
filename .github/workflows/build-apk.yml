@@ -91,6 +91,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      checks: read   # reuso_ci.js: los avisos de la revisión anterior
     # 03-12 (APK 3261, run 47046249929): las pruebas del simulador tardaron 98 min y el trabajo ~102 de los 120: se parte la batería en
     # 04-12 (dueño aprobó): CUATRO trabajos (~55 → ~30 min por APK; repo público = minutos gratis). Las MISMAS pruebas, solo repartidas
     # (reparto fijo por posición en ci.js); las Kotlin siguen solo en la parte 1.
@@ -159,8 +160,9 @@ jobs:
         if: steps.reuso.outputs.sim != 'reusa'
         timeout-minutes: 20
         run: |
-          npx playwright install --with-deps chromium || {
-            echo "apt falló (espejo de Ubuntu); instalo solo Chromium"
+          # normal: ~40 s. 25-12: el espejo se atoró 18 min en una parte (rev/1bf201c) y retrasó la APK: 3 min y otra vez, y si no, solo Chromium
+          timeout -k 10 180 npx playwright install --with-deps chromium || { sudo pkill apt-get; sleep 3; timeout -k 10 180 npx playwright install --with-deps chromium; } || {
+            sudo pkill apt-get; echo "apt falló o se atoró (espejo de Ubuntu); instalo solo Chromium"
             npx playwright install chromium
           }
 
