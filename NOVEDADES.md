@@ -50,7 +50,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Sans internet, vos messages peuvent passer par un téléphone proche. Si cette connexion se coupe, elle est maintenant redemandée plus vite.
 </fr-FR>
 
-### APK de junta-s14 (24-12-2026)
+### APK 3823 (junta-s14, rev/e875502: D-9, D-10, D-14, D-21 y deslizar; 24-12-2026)
 
 <es-419>
 - Cuando te escriben, un pulpito teclea junto al nombre; debajo, «en línea» o la última vez. Se apaga en Ajustes.
