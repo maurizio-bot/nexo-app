@@ -1,6 +1,19 @@
 # Novedades de NEXO
 
-> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->`<es-419>
+> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->` = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
+
+Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
+que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
+
+- El bloque entre `<!-- APK -->` y `<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
+- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
+  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
+  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
+- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
+
+<!-- APK -->
+<es-419>
 - Si la app de tu contacto está dormida y los dos están en el mismo Wi-Fi, las ediciones y los mensajes largos ya no se quedan esperando: si hay internet, salen por ahí.
 </es-419>
 <it-IT>
@@ -15,14 +28,12 @@
 <fr-FR>
 - Si l’app de votre contact est en veille et que vous êtes sur le même Wi-Fi, les modifications et les longs messages ne restent plus en attente : s’il y a internet, ils passent par là.
 </fr-FR>
-<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
-  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
-- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
-  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
-  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
-- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
+<!-- /APK -->
 
-<!-- APK -->
+## Historial
+
+### APK 3828 (d18-captura, rev/beeac06: D-18; 25-12-2026)
+
 <es-419>
 - Captura larga: en la información del chat, o al marcar dos o más mensajes, elige el primero y el último. Todo lo de en medio sale en una sola imagen para guardar o compartir.
 </es-419>
@@ -38,19 +49,8 @@
 <fr-FR>
 - Capture longue : dans les infos de la discussion, ou en sélectionnant deux messages ou plus, choisissez le premier et le dernier. Tout ce qui est entre les deux sort en une seule image à enregistrer ou à partager.
 </fr-FR>
-<!-- /APK -->
 
-## Historial
-
-### APK 3828 (d18-captura: D-18; 25-12-2026)
-
- = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
-
-Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
-que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
-
-- El bloque entre `<!-- APK -->` y `
-### APK 3828 (f167-arreglo: F-167; 25-12-2026)
+### APK 3828, también (f167-arreglo: F-167; 25-12-2026)
 
 <es-419>
 - Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.
