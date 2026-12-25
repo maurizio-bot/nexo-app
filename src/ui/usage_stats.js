@@ -41,9 +41,12 @@ function _hook(kind, cid, m, prevStatus) {
   try {
     if (!m) return;
     if (m.hidden) { // F-142: reacciones y demás acciones ocultas, aparte
-      var si = kind === 'msg' ? 'ho' : kind === 'status' && (m.status === 'delivered' || m.status === 'read') && prevStatus !== 'delivered' && prevStatus !== 'read' ? 'hd' : '';
+      // F-190: la copia para un miembro de un mensaje de grupo no es una acción (el cuadre tampoco la cuenta); hq: borradas o cambiadas por otra
+      // antes de llegar (una marca nueva, una petición vieja): nunca tendrán ✓✓ y no son una entrega fallida
+      if (/^gm/.test(String(m.msgId || m.messageId || ''))) return;
+      var si = kind === 'baja' ? 'hq' : kind === 'msg' ? 'ho' : kind === 'status' && (m.status === 'delivered' || m.status === 'read') && prevStatus !== 'delivered' && prevStatus !== 'read' ? 'hd' : '';
       if (!si || !m._own) return;
-      var oh = _load(), dh = _day(oh, usageDayKey(m.timestamp || Date.now())); dh[si] = (dh[si] || 0) + 1; _save(oh); return;
+      var oh = _load(), dh = _day(oh, usageDayKey(m.timestamp || Date.now())); dh[si] = (dh[si] || 0) + 1; if (si === 'hd' && m.baja && dh.hq > 0) dh.hq--; _save(oh); return;
     }
     // 3198 (resumen del 15-11 de nx0g6ef54e: «enviados 1 · llegaron (✓✓) 2»): la ✓✓ y el leído se contaban en el día en que LLEGABAN,
     // no en el del mensaje: lo enviado ayer y entregado hoy inflaba el «llegaron» de hoy. Ahora cuentan en el día del mensaje (si ese día
@@ -339,11 +342,20 @@ if (typeof window !== 'undefined') { window.NEXO_recentSpeed = usageRecentSpeed;
 
 /** Texto del resumen de un día: qué tal trabajó la app. Las cuentas de uso que traen las líneas de abajo las quita sin_uso.js al mandarlo (autodiag.js). */
 function _pc(a, b) { var p = 100 * Math.min(a, b) / b; return (p > 99 && p < 100 ? 99 : Math.round(p)) + ' %'; }
+// F-190: de las acciones de ese día que siguen sin ✓✓, cuántas son para alguien a quien no se ha vuelto a ver desde que salieron
+function _ausentes(key) {
+  try {
+    var oo = window.__nexoCuadre.state().openO || {}, vio = {}, n = 0, no = 0;
+    JSON.parse(_lsGet('nexo_ble_contacts') || '[]').forEach(function(c) { vio[String(c.nexoId || c.deviceUUID || '').toLowerCase()] = Number(c.lastSeen) || 0; });
+    Object.keys(oo).forEach(function(id) { if (usageDayKey(oo[id][1]) !== key) return; n++; if (!(vio[oo[id][0]] > oo[id][1])) no++; });
+    return n ? ' · de lo que falta, el ' + _pc(no, n) + ' es para contactos que no han vuelto' : ''; // i18n-ok: texto para el desarrollador
+  } catch (e) { return ''; }
+}
 export function usageSummaryText(key) {
   var d = _load()[key]; if (!d) return null;
   var l = [], sl = usageSpeedLines(key), pw = powerLines(key), md = [];
   if (d.s) l.push('llegó el ' + _pc(d.d, d.s) + ' de lo mandado'); // i18n-ok: texto para el desarrollador
-  if (d.ho) l.push('acciones ocultas (reacciones y demás), aparte: llegó el ' + _pc(d.hd || 0, d.ho)); // i18n-ok: F-142
+  if (d.ho > (d.hq || 0)) l.push('acciones ocultas (reacciones y demás), aparte: llegó el ' + _pc(d.hd || 0, d.ho - (d.hq || 0)) + _ausentes(key)); // i18n-ok: F-142
   if (sl.length) l.push('velocidad por camino:\n' + sl.join('\n')); // i18n-ok: 3081
   if (pw.length) l.push(pw.join('\n')); // 3119: batería y datos
   try { md = medidaLineas(new Date(key + 'T12:00:00').getTime()); } catch (e) {}

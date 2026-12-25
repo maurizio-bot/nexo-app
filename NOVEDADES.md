@@ -14,19 +14,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Internet prestado: si al teléfono que presta ya no le cabe un archivo, el tuyo deja de insistir y lo manda solo cuando vuelve a caber o aparece otro que pueda.
+- Reacciones, ediciones y «eliminar para todos»: si una se quedaba por el camino, ahora sale otra vez sola en cuanto el otro teléfono vuelve a recibir.
 </es-419>
 <it-IT>
-- Internet in prestito: se al telefono che presta non ci sta più un file, il tuo smette di insistere e lo invia da solo quando c’è di nuovo posto o se ne trova un altro.
+- Reazioni, modifiche ed «elimina per tutti»: se una si perdeva per strada, ora riparte da sola appena l’altro telefono torna a ricevere.
 </it-IT>
 <en-US>
-- Borrowed internet: if the lending phone has no room left for a file, yours stops insisting and sends it by itself when there’s room again or another phone can help.
+- Reactions, edits and “delete for everyone”: if one got lost on the way, it now goes out again by itself as soon as the other phone is receiving.
 </en-US>
 <pt-BR>
-- Internet emprestada: se no celular que empresta não cabe mais um arquivo, o seu para de insistir e o envia sozinho quando couber de novo ou surgir outro que possa.
+- Reações, edições e “apagar para todos”: se uma se perdia no caminho, agora ela sai de novo sozinha assim que o outro celular volta a receber.
 </pt-BR>
 <fr-FR>
-- Internet prêté : si le téléphone qui prête n’a plus de place pour un fichier, le tien cesse d’insister et l’envoie tout seul dès qu’il y a de la place ou qu’un autre peut aider.
+- Réactions, modifications et « supprimer pour tous » : si l’une se perdait en route, elle repart toute seule dès que l’autre téléphone reçoit de nouveau.
 </fr-FR>
 <!-- /APK -->
 

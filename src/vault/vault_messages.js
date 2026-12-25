@@ -1,3 +1,4 @@
+import { _noteGone, goneHay, goneVuelve, goneBorrado, goneAcuse } from './vault_gone.js';
 import { idEnLista, idxDe, idArchivo } from '../core/id_autor.js'; import { lateTs, vencido, ocultoEspera } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado, histChoque, histCoser } from '../core/firma_forma.js'; // F-11a, F-11c, F-22 · SEG-F
 import { sinEnvio } from './vault_transfers.js'; import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
@@ -520,7 +521,7 @@ async function _appendMessageNow(cid, message) {
   var messages = _msgCache.has(cid) ? _msgCache.get(cid).slice() : (await vaultLoadMessages(cid));
   var msgId = message.msgId || message.messageId || message.id || ('msg_' + Date.now() + '_' + rndId(6));
   message.msgId = msgId; message.messageId = msgId;
-  _gone.delete(msgId); // 3173: vuelve a estar en un chat
+  goneVuelve(msgId); // 3173: vuelve a estar en un chat
   var normalized = {
     msgId: msgId, messageId: msgId,
     text: message.text || message.content || '',
@@ -546,7 +547,7 @@ async function _appendMessageNow(cid, message) {
   try { var mTs = /^msg_?(\d{13})/.exec(msgId); if (!normalized._own && mTs && Date.now() - Number(mTs[1]) > 86400000) console.log('[SYNC] guardo un texto viejo de ' + cid + ' (' + msgId + '): ' + (existingIdx >= 0 ? 'ya estaba' : 'nuevo') + ', total ' + messages.length); } catch (eL) {} // i18n-ok: registro
   var existing = existingIdx >= 0 ? messages[existingIdx] : null, cambia = null, choque = histChoque(existing, normalized, message.directo === 1); if (choque === 'queda') return existing; if (choque === 'cambia') { cambia = existing; existing = null; } // SEG-F
   if (!existing && !normalized._own) { await _tombsLoad(); if (vaultBorradoPorMi(cid, msgId, normalized.senderNexoId)) { console.log('[CHAT] ' + msgId + ' vuelve a llegar y lo borré: se confirma y no vuelve al chat'); return null; } } // S-29 (i18n-ok: registro)
-  var ajeno = idEnLista(messages, existing, normalized, cid); /* SEG-M5b: ese id ya es de otro en este chat: entra aparte, con su id de aquí */ if (ajeno) { msgId = message.msgId = message.messageId = ajeno; _gone.delete(ajeno); existingIdx = idxDe(messages, ajeno); existing = messages[existingIdx] || null; if (!existing && vaultBorradoPorMi(cid, ajeno)) return null; }
+  var ajeno = idEnLista(messages, existing, normalized, cid); /* SEG-M5b: ese id ya es de otro en este chat: entra aparte, con su id de aquí */ if (ajeno) { msgId = message.msgId = message.messageId = ajeno; goneVuelve(ajeno); existingIdx = idxDe(messages, ajeno); existing = messages[existingIdx] || null; if (!existing && vaultBorradoPorMi(cid, ajeno)) return null; }
   // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
   if (!existing && !normalized._own) {
     try { var sa = window.bleInterface && window.bleInterface.ackSystem, wantTs = sa && typeof sa.syncPlaceIncoming === 'function' ? sa.syncPlaceIncoming(msgId) : 0; if (wantTs) normalized.timestamp = wantTs; } catch (e) {}
@@ -733,7 +734,7 @@ export async function vaultDeleteMessage(contactNexoId, msgId) {
     var m = messages[idx];
     messages.splice(idx, 1);
     _persistMessages(cid, messages);
-    _noteGone(msgId); if (m._own) miosQuita(cid, msgId); // 3173; F-24: lo mío borrado no vuelve
+    goneBorrado(cid, msgId, m, _usageNote); if (m._own) miosQuita(cid, msgId); // 3173; F-24: lo mío borrado no vuelve
     if (!m.hidden) _tombAdd(cid, msgId, m); // S1: lo borrado por mí cuenta como «lo tengo» y la sincronía no lo trae de vuelta
     _deleteMessageFiles(m, msgId); if (m._own) sinEnvio(cid, msgId); // borrado antes de salir: su envío a medias también (seguía arrancando sin plazo, dueño 25-12)
     return true;
@@ -872,11 +873,7 @@ export async function vaultReplaceAttachment(contactNexoId, msgId, payload, meta
   });
 }
 
-// 3173: ids borrados a propósito (copias ocultas que se borran al entregarse: foto de perfil, estados, perfil, copias de grupo). El
-// «enviado»/«entregado» que llega después ya no los busca en TODOS los chats (cada búsqueda cargaba el historial de cada contacto
-// del disco y, con más de 20, vaciaba la caché de historiales; ver _unsaved)
-var _gone = new Set();
-export function _noteGone(id) { _gone.add(id); if (_gone.size > 500) _gone.delete(_gone.values().next().value); }
+export { _noteGone };
 var _STATUS_RANK = { failed: 0, pending: 1, queued: 2, sending: 3, sent: 4, delivered: 5, read: 6 };
 function _statusRank(s) { return _STATUS_RANK[s] || 0; }
 // opts.onlyFrom: lista de estados desde los que se permite el cambio (3247: el «enviado» de respaldo no pisa un fallido)
@@ -908,7 +905,7 @@ export async function vaultUpdateMessageStatus(contactNexoId, msgId, status, opt
     });
   }
   if (await updateInContact(contactNexoId)) return true;
-  if (_gone.has(msgId)) return false; // 3173: se borró a propósito: no está en ningún chat
+  if (goneHay(msgId)) { goneAcuse(msgId, status, _usageNote); return false; } // 3173: se borró a propósito: no está en ningún chat; F-190: su ✓✓ cuenta
   var contacts = Array.isArray(_vaultContacts) ? _vaultContacts : [];
   for (var i = 0; i < contacts.length; i++) {
     var cid = _getContactIdentity(contacts[i]);

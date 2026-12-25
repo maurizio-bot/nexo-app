@@ -4,7 +4,7 @@
 // Camino real, como reofrece.js: A y B por internet; B se queda sin conexión; A reacciona y elimina para todos con el menú; el relé dice OK y
 // no lo guarda; B vuelve, el envío «APP» también se pierde; el relé se arregla y A escribe N1, que queda ✓✓. Desde ahí:
 //  G1  la reacción y el borrado llegan a B;  G2  sus copias quedan ✓✓ en A;  G3  no salen otra vez con el ✓✓ de N2;
-//  G4  B no enseña ninguna burbuja de más.
+//  G4  B no enseña ninguna burbuja de más;  G5  en el resumen del día cuenta como llegado todo lo que llegó, también lo que se borra al llegar.
 // Contraprueba (sin el arreglo): G1 y G2 fallan. Uso: node reofreceoculta.js <dir_build>
 const fs = require('fs');
 const path = require('path');
@@ -142,5 +142,13 @@ const MIN = 60000, PLAZO_MS = 10000;
   await sleep(6000);
   r.G3_no_se_repiten = r.G2_con_doble_palomita && r.N2_doble_palomita_s !== null && (causas().ACUSE || 0) === acu;
   r.G4_sin_burbujas_de_mas = (await visiblesB()) === visB0 + 2;
-  return fin(r.G1_llegan && r.G2_con_doble_palomita && r.G3_no_se_repiten && r.G4_sin_burbujas_de_mas);
+  // G5: mi marca de un juego va oculta a B y su copia se borra al llegar: su ✓✓ también cuenta en el resumen del día
+  const cuenta = () => { const u = A.win.__nexoUsage, d = u.load()[u.key()] || {}; return [d.ho || 0, d.hd || 0, d.hq || 0]; };
+  const c0 = cuenta();
+  A.win.localStorage.setItem('nexo_tetris_scores_v1', JSON.stringify([{ id: 'x1', score: 1500, lines: 1, ts: Date.now() }]));
+  A.win.dispatchEvent(new A.win.CustomEvent('nexo:tetris:fin'));
+  await waitFor(() => { const c = cuenta(); return c[0] >= c0[0] + 1 && c[0] - c[2] === c[1]; }, 15000);
+  r.cuenta = [c0, cuenta()];
+  r.G5_todo_lo_que_llego_cuenta = r.cuenta[1][0] >= c0[0] + 1 && r.cuenta[1][0] - r.cuenta[1][2] === r.cuenta[1][1];
+  return fin(r.G5_todo_lo_que_llego_cuenta && r.G1_llegan && r.G2_con_doble_palomita && r.G3_no_se_repiten && r.G4_sin_burbujas_de_mas);
 })().catch((e) => { console.log(TAG + ' error', e && e.stack || e); process.exit(1); });
