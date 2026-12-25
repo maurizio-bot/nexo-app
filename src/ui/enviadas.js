@@ -8,14 +8,14 @@ import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
 import { _showInfoToast } from './ui_bits.js';
 import { isBlocked } from './bloqueo.js';
-import { solicitudCaducada } from '../core/solicitud_dias.js';
+import { solicitudCaducada, solicitudOlvidada } from '../core/solicitud_dias.js';
 
-var DIAS = 30, MAX = 3; // las 3 más recientes: no empujan los chats fuera de la pantalla. A los 3 días la solicitud caduca (F-176) y la fila lo dice hasta los 30
+var MAX = 3; // las 3 más recientes: no empujan los chats fuera de la pantalla. A los 3 días la solicitud caduca, la fila lo dice otros 3 y se quita (F-176)
 var K_SALUDO = 'nexbeat_saludo';
 
-/** Las que siguen esperando: ni contactos, ni bloqueados, ni de hace más de 30 días. */
+/** Las que siguen esperando: ni contactos, ni bloqueados, ni olvidadas (6 días). */
 export function enviadasVivas(out, esContacto, ahora) {
-  return (out || []).filter(function(o) { return o && /^nx[0-9a-z]{8}$/.test(o.id) && !esContacto(o.id) && !isBlocked(o.id) && ahora - (o.at || 0) < DIAS * 86400000; });
+  return (out || []).filter(function(o) { return o && /^nx[0-9a-z]{8}$/.test(o.id) && !esContacto(o.id) && !isBlocked(o.id) && !!o.at && !solicitudOlvidada(o.at, ahora); });
 }
 
 /** Las filas, debajo de la guía y encima de los chats. Con la lista vacía, quita «Eres de los primeros» (invitar sigue). */

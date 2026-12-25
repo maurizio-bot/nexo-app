@@ -9,7 +9,7 @@ import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
-import { solicitudCaducada } from '../core/solicitud_dias.js'; // F-176
+import { solicitudCaducada, solicitudOlvidada } from '../core/solicitud_dias.js'; // F-176
 import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-90
 import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; // F-90
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
@@ -318,6 +318,7 @@ export const BLE_LINK_METHODS = {
     try {
       var a = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(key)) || '[]') || [];
       if (key === 'nexo_req_in' && Array.isArray(a)) { var lim = Date.now() - 30 * 86400000; a = a.filter(function(x) { return !x || !x.at || (x.at > lim && (x.acc || x.msg || !solicitudCaducada((x.sk && x.sk.ts) || x.at, Date.now()))); }); }
+      if (key === 'nexo_req_out' && Array.isArray(a)) a = a.filter(function(x) { return !x || !solicitudOlvidada(x.at, Date.now()); });
       return a;
     } catch (e) { return []; }
   },
@@ -366,7 +367,7 @@ export const BLE_LINK_METHODS = {
     var out = self._reqStore('nexo_req_out').filter(function(o) { return o.id !== nx; });
     var ent = extra.ic ? { id: nx, at: Date.now(), ic: extra.ic } : { id: nx, at: Date.now() }; // DOC2 #3: con su código (su «sí» viene con él)
     if (nombre) ent.name = String(nombre).replace(/[<>]/g, '').slice(0, 30);
-    if (xs) { ent.k = xs.pk; } // seguridad 07-12: la clave de su enlace (solo vale su «sí» con esta)
+    if (xs) { ent.k = xs.pk; ent.is = xs.s; } // seguridad 07-12: la clave de su enlace (solo vale su «sí» con esta); is, el secreto, para mandarla otra vez igual (F-176)
     out.unshift(ent);
     self._reqSave('nexo_req_out', out);
     return self.net.sendRequest(nx, 'req', self.localDeviceName || '', extra).catch(function(e) { // no salió: como estaba
@@ -386,13 +387,13 @@ export const BLE_LINK_METHODS = {
     });
   },
 
-  // F-176: mi solicitud caducó sin respuesta: la misma otra vez (su enlace y su clave se conservan: solo vale su «sí» con esa clave)
+  // F-176: mi solicitud caducó sin respuesta: la misma otra vez (su enlace se conserva entero: sigue siendo «aceptó tu invitación» y solo vale su «sí» con esa clave)
   reqOtraVez(id) {
     var self = this, nx = _normId(id), o = self._reqStore('nexo_req_out').find(function(x) { return x.id === nx; });
     if (!o || !self.net) return Promise.reject(new Error(t('add_err_nonet', 'Esta versión no tiene internet')));
     var mp = myProfile(), extra = { ph: maskPhone(mp.phone), em: maskEmail(mp.email) };
     if (o.ic) extra.ic = o.ic;
-    if (o.k) extra.sealTo = o.k;
+    if (o.k) { extra.sealTo = o.k; if (o.is) extra.is = o.is; }
     var pon = function(e) { self._reqSave('nexo_req_out', [e].concat(self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; }))); };
     pon(Object.assign({}, o, { at: Date.now() })); // apuntada ANTES de salir, como la primera (F-90)
     return self.net.sendRequest(nx, 'req', self.localDeviceName || '', extra).then(function() { _safeDispatchEvent('nexo:ble:reqSent', { id: nx }); }, function(e) { pon(o); throw e; });
