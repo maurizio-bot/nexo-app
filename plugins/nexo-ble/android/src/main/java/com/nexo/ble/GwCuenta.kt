@@ -43,6 +43,8 @@ class GwCuenta(texto: String?) {
     fun tiene(): Long = maxOf(0L, REGALO - g + f - a.sumOf { it.tam - it.pagado })
     fun prestado(): Long = p
     fun usado(): Long = t
+    fun datosMes(): Long = d
+    fun bolsaHoy(dia: Int): Long = if (dia > b) 0L else bn
 
     fun abre(id: String, bytes: Long): Boolean {
         if (a.any { it.id == id }) return true

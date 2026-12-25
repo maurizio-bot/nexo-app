@@ -47,6 +47,8 @@ GwCuenta.prototype = {
   tiene: function() { return Math.max(0, GW_CUENTA.REGALO - this.g + this.f - this._aparte()); },
   prestado: function() { return this.p; },
   usado: function() { return this.t; },
+  datosMes: function() { return this.d; },
+  bolsaHoy: function(dia) { return dia > this.b ? 0 : this.bn; },
   _de: function(id) { return this.a.filter(function(x) { return x[0] === id; })[0]; },
   // ¿Puede empezar a salir este archivo por el internet de otro? Si cabe, queda apartado
   abre: function(id, bytes) {
