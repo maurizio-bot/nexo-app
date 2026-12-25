@@ -6,7 +6,7 @@ import { vaultBigxBorra } from './vault_big.js'; import { miosQuita } from './va
 import { vaultEarlyReady, vaultEarlyLoaded, vaultEarlyQueue, vaultEarlyApply } from './vault_early_acts.js';
 import { pendIdxNote } from './vault_pend_idx.js'; // EDC_LIMITES cambio 3: índice de pendientes por chat
 import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop, pendDurable } from './vault_msgs_pend.js';
-import { attSave, attNota, attOlvida, attFalta, msgDurable, discoSave as _save } from './vault_disk.js'; // S-29
+import { quitadoFuera } from './vault_quita.js'; import { attSave, attNota, attOlvida, attFalta, msgDurable, discoSave as _save } from './vault_disk.js'; // S-29
 // vault_manager.js — MENSAJES y adjuntos: cargar, guardar, estados, editar, borrar, miniaturas.
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
 // v2.3.0: los adjuntos grandes van en su propio archivo (nexo_att_<msgId>.b64) y el historial guarda
@@ -20,7 +20,7 @@ var _pendingAttachments = Object.create(null);
 function _b64Valido(s) {
   return typeof s === 'string' && s.length <= 200000000 && s.length % 4 !== 1 && /^[A-Za-z0-9+/_-]*={0,2}$/.test(s);
 }
-function _attFileName(msgId) {
+export function _attFileName(msgId) {
   return 'nexo_att_' + String(msgId).replace(/[^A-Za-z0-9_-]/g, '_') + '.b64';
 }
 // Saca el payload grande del mensaje (sin await: no abrir carreras de lectura-escritura del historial)
@@ -334,7 +334,7 @@ export function vaultRetryUnsaved() {
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('nexo:atrest:back', function() { try { vaultRetryUnsaved(); } catch (e) {} });
 export var _msgRetry = new Map();
  // R2 (auditoría 03-11): cid -> {timer,tries} para reintentar una escritura de mensajes que FALLÓ (sin tragarse el error)
-function _persistMessages(contactNexoId, messages, immediate) {
+export function _persistMessages(contactNexoId, messages, immediate) {
   var cid = _normId(contactNexoId);
   // A2: una lista sacada de un chat «no leído» va a sus pendientes, nunca sobre sus archivos; si entretanto ya se leyó, se UNE a lo
   // leído (no lo sustituye: le faltaría todo el historial)
@@ -563,6 +563,7 @@ async function _appendMessageNow(cid, message) {
     if (!vaultEarlyLoaded()) await vaultEarlyReady();
     early = vaultEarlyApply(cid, normalized, existing); if (ajeno) normalized.msgId = normalized.messageId = ajeno;
   }
+  if ((existing || cambia || {}).attQuitado) quitadoFuera(normalized, existing || cambia); // D-13
   var merged = null, ext = _externalizeAttachment(normalized, existing, cid, !!(existing && existing.attachmentRef && !existing._own && normalized.attachmentPayload) && await attFalta(_nativePlugin(), existing.attachmentRef, _pendingAttachments));
   if (existing) {
     merged = Object.assign({}, existing, normalized);
@@ -713,7 +714,6 @@ export async function vaultSetMessageFields(contactNexoId, msgId, patch) {
     return true;
   });
 }
-
 // v2.3.6: archivos de un mensaje (adjunto y HD)
 export function _deleteMessageFiles(m, msgId) {
   vaultBigxBorra(msgId, !!(m && m._own)).catch(function() {}); // 3007 y F-82: lo que iba a medias, también su HD y las copias del grupo
@@ -857,7 +857,7 @@ export async function vaultReplaceAttachment(contactNexoId, msgId, payload, meta
     var idx = messages.findIndex(function(m) { return m.msgId === msgId; });
     if (idx < 0) return false;
     // 3163: un «ver una vez» ya abierto no revive: el HD que llega después se tira sin guardarlo
-    if (messages[idx].onceSeen) return 'onceSeen';
+    if (messages[idx].onceSeen) return 'onceSeen'; if (messages[idx].attQuitado) return 'quitado'; // D-13
     // 3175: tampoco uno que el otro eliminó para todos (antes o después de llegar): el HD que llega tarde se tira
     if (messages[idx].deleted && !messages[idx]._own) return 'deleted';
     var m = Object.assign({}, messages[idx]);

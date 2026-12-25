@@ -339,6 +339,7 @@ export function _applyHdUpgrade(cid, msgId, payload, meta, rxId, de) {
     return vaultReplaceAttachment(chat, msgId, payload, { mime: mime, format: _videoFormat(mime), hd: true, preview: false });
   }).then(function(ok) {
     if (ok === 'onceSeen') { console.log('[VIDEO] HD de ' + msgId + ' descartado: era «ver una vez» y ya se abrió'); return; }
+    if (ok === 'quitado') { console.log('[VIDEO] HD de ' + msgId + ' descartado: su archivo se quitó para liberar espacio'); return; } // D-13 · i18n-ok: registro
     if (ok === 'ajeno') return;
     if (ok === 'deleted') { console.log('[VIDEO] HD de ' + msgId + ' descartado: el otro lo eliminó para todos'); return; } // 3175
     if (!ok && meta.once) { console.log('[VIDEO] HD «ver una vez» de ' + msgId + ' sin su previa: no se guarda'); return 'fuera'; }

@@ -61,6 +61,8 @@ export function loadPins() {
   } catch (e) { return Promise.resolve(); }
 }
 
+export function pinsListos() { return _guard.ok; } // D-13: ya se sabe qué está fijado
+
 // Los fijados de un chat (ids), del más nuevo al más viejo; como mucho PIN_MAX
 export function pinsOf(cid) {
   var e = _all()[_normId(cid)] || {};

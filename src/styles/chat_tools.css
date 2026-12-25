@@ -293,3 +293,6 @@ body.nx-notas .attach-menu-item[data-type="programar"] { display: none !importan
 .pausa-num { font-size: 72px; font-weight: 800; line-height: 1; }
 .pausa-capa button { flex: 0 0 auto; min-width: 160px; min-height: 44px; }
 .pausa-quieto { opacity: .35; pointer-events: none; }
+/* D-13: el archivo se quitó por el tope de espacio del chat */
+.nx-quitado { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; font-size: 14px; line-height: 1.35; color: var(--nx-muted); overflow-wrap: anywhere; }
+.nx-quitado b { color: var(--nx-text); font-weight: 600; }

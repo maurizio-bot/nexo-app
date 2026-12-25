@@ -2,7 +2,7 @@
  * NEXO — Contactos y no leídos (métodos de BLEInterface sacados de ble_interface.js en la ronda 2752, sin cambios):
  * contadores de no leídos, último mensaje de cada chat, contactos compartidos, quitar y consultar contactos.
  */
-import { borraLoSuyo, noteRemoved } from './eliminados.js'; import { avisaFuera } from './sin_mi.js'; import { isBlocked } from './bloqueo.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
+import { borraLoSuyo, noteRemoved } from './eliminados.js'; import { avisaFuera } from './sin_mi.js'; import { isBlocked } from './bloqueo.js'; import { olvidaTope } from './tope_chat.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
 import { t } from './i18n.js'; import { esNotas, notasAnota } from './notas.js';
 import { colaDeBorrado, cortaEnvio } from './ble_borrado.js';
@@ -206,7 +206,7 @@ export const BLE_CONTACT_METHODS = {
       // F-90 (dueño 23-12): eliminar borra TODO lo suyo. Unido a su NEXO ID nuevo, no: su chat y sus archivos pasaron al otro
       if (!(o && o.unido)) {
         var pkF = (fuera && fuera.publicKey) || '', bloq = isBlocked(deviceUUID); // a un bloqueado, nada: ni ahora ni al desbloquearlo
-        noteRemoved(deviceUUID, pkF, bloq); olvidaPins(deviceUUID); avisaFuera(this, deviceUUID, pkF, devF);
+        noteRemoved(deviceUUID, pkF, bloq); olvidaPins(deviceUUID); olvidaTope(deviceUUID); avisaFuera(this, deviceUUID, pkF, devF);
         // (en un grupo común, o sin saber aún mis grupos, su sesión sigue haciendo falta)
         if (pkF && !(gsK && (gsK.loaded === false || (typeof gsK._comparte === 'function' && gsK._comparte(_normId(deviceUUID)))))) ratchetForget(deviceUUID, pkF).catch(function() {});
         finB = finB.then(function() { return borraLoSuyo(deviceUUID); });

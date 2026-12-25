@@ -29,7 +29,7 @@ import { vaultAppendMessage, vaultChatUnreadable, vaultHydrateAttachments, vault
 import { _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
 import { dudaDe, dudaFuera } from './hist_duda.js'; // SEG-F
-import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
+import { pintaQuitado } from './tope_chat.js'; import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
 import { chatLayoutNow, chatLayoutSchedule, chatLayoutHold } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
 import { armEnvio, envioProgress, setEnvioLayout } from './envio_estado.js'; // dueño 07-12: el envio en vez de «Reintentar»
 import { paintRejected } from './group_reject.js'; // dueño 05-12: «No se entregó» en grupos de solo administradores
@@ -363,6 +363,7 @@ export function _renderMessage(msg, skipSave) {
     if (!attachment && msg.attachmentType && msg.attachmentMeta && msg.attachmentMeta.once) {
       attachment = { type: msg.attachmentType, payload: msg.attachmentPayload || null, meta: msg.attachmentMeta };
     }
+    if (!attachment && msg.attQuitado) attachment = { type: msg.attachmentType || 'file', payload: null, meta: msg.attachmentMeta || {} }; // D-13
     if (msg.deleted) attachment = null;
     // FIX v9.9.28: antes se descartaba un mensaje recibido si su texto era igual a uno de los 5 últimos
     // ("ok", "si", "hola"...): no se veía aunque el otro recibía ✓✓. Los duplicados reales ya se
@@ -382,7 +383,8 @@ export function _renderMessage(msg, skipSave) {
     contentDiv.style.borderRadius = '12px';
     contentDiv.style.overflow = 'hidden';
     if (attachment) {
-      if (attachment.meta && attachment.meta.once) {
+      if (msg.attQuitado) pintaQuitado(contentDiv, msg);
+      else if (attachment.meta && attachment.meta.once) {
         _renderOnceBubble(contentDiv, msg, attachment, isOwn);
       } else if (attachment.type === 'video' && attachment.meta && (attachment.meta.gifv || /;\s*gifv/i.test(String(attachment.meta.mime || ''))) && typeof attachment.payload === 'string' && attachment.payload.length > 100) {
         // M3 (paquete multimedia): el GIF del teclado hecho vídeo se ve como un GIF: en bucle, mudo, sin controles ni miniatura. La marca va
