@@ -42,6 +42,7 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     fun datos(bytes: Long): Boolean = archivos { it.datos(bytes) }
     fun bolsa(bytes: Long): Boolean = archivos { it.bolsa(dia(), bytes) }
     fun bolsaHoy(): Long = archivos { it.bolsaHoy(dia()) }
+    fun datosQuedan(): Long = archivos { GwCuenta.DATOS_MES - it.datosMes() }
 
     /** Me pidieron y no presté pudiendo (GwCulpa). true = empieza un recorte. */
     fun falla(): Boolean = con { r, hoy -> r.falla(hoy, hoy) }

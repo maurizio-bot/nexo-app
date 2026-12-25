@@ -51,8 +51,12 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.boton = await wait(() => /Cómo funciona el internet prestado/.test(txt(A, 'nexo-about-gw')), 5);
   click(A.win, $(A, 'nexo-about-gw')); r.abre = await wait(() => !!hoja(), 3);
   const T = txt(A, 'nexo-gwhoja').replace(/\s+/g, ' ');
-  r.numeros = T.includes('Con tus datos: ' + mb('SRV_BLOB_PER_HOUR') + ' MB por hora y ' + mb('SRV_BLOB_PER_DAY') + ' MB al día') && T.includes('Con tu Wi-Fi: ' + mb('SRV_WIFI_PER_HOUR') + ' MB por hora y ' + mb('SRV_WIFI_PER_DAY') + ' MB al día') &&
-    T.includes('hasta 4 veces eso al día') && T.includes('con menos de ' + bat('LOW_BATTERY_PCT') + ' %, o de ' + bat('LOW_BATTERY_PCT_SAVER') + ' %') && T.includes('los primeros 7 días; sus fotos y audios sí salen') && T.includes('Cada uno, de hasta 300 KB; con Wi-Fi Direct y Wi-Fi, hasta 5 MB') && T.includes('Las fotos, audios y archivos pequeños, cuando tu teléfono preste.');
+  const mes = Number((leer('net/gw_cuenta.js').match(/DATOS_MES: (\d+) \* MB/) || [])[1]), veces = (n) => Number((leer('net/gw_topes.js').match(new RegExp(n + ' = (\\d+) \\* SRV')) || [])[1]);
+  const dia = mb('SRV_BLOB_PER_DAY'), diaW = mb('SRV_WIFI_PER_DAY'), tot = veces('SRV_TOTAL_BLOB_PER_DAY') * dia, totW = veces('SRV_TOTAL_WIFI_PER_DAY') * diaW;
+  r.gasta = T.includes('Un mensaje de texto gasta pocos kilobytes.') && T.includes('Para fotos, audios y archivos pequeños:') &&
+    T.includes('Con tus datos: hasta ' + dia + ' MB al día por persona. En total, tu teléfono no presta más de ' + tot + ' MB al día ni de ' + mes + ' MB al mes.') &&
+    T.includes('Con tu Wi-Fi: hasta ' + diaW + ' MB al día por persona, y ' + totW + ' MB al día en total.') && !/por hora|veces eso/.test(T);
+  r.numeros = T.includes('con menos de ' + bat('LOW_BATTERY_PCT') + ' %, o de ' + bat('LOW_BATTERY_PCT_SAVER') + ' %') && T.includes('los primeros 7 días; sus fotos y audios sí salen') && T.includes('Las fotos, audios y archivos pequeños, cuando tu teléfono preste.');
   r.apartados = ['Qué es', 'Cuánto gasta', 'Cuándo no presta', 'Si no has prestado'].every((x) => T.includes(x)) && T.includes('En roaming: no presta tus datos, para que no te cobren de más. Con Wi-Fi, sí.');
   r.sin_llaves = !!T && !/[{}]|<b>/.test(T);
   click(A.win, $(A, 'nexo-gwhoja-close')); r.cierra = !hoja();
@@ -80,10 +84,11 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   for (let i = 0; i < 15 && !qs(A, '#nexo-welcome-overlay .wel-mas'); i++) { const on = A.win.document.querySelectorAll('#nexo-welcome-overlay .wel-dot'); if (on[i]) click(A.win, on[i]); await sleep(60); }
   r.guia_boton = /Saber más/.test((qs(A, '#nexo-welcome-overlay .wel-mas') || {}).textContent || '');
   const antes = (qs(A, '#nexo-welcome-overlay .wel-title') || {}).textContent;
+  qs(A, '#nexo-welcome-overlay .wel-mas').classList.add('nx-pressable', 'is-pressed'); // press.js se las pone al tocarlo: con ellas el botón no abría nada
   click(A.win, qs(A, '#nexo-welcome-overlay .wel-mas')); r.guia_abre = !!hoja(); atras();
   r.guia_sigue = r.guia_abre && !hoja() && !!$(A, 'nexo-welcome-overlay') && (qs(A, '#nexo-welcome-overlay .wel-title') || {}).textContent === antes;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const pide = ['boton', 'abre', 'numeros', 'apartados', 'sin_llaves', 'cierra', 'atras', 'cuenta_nuevo', 'cuenta_presto', 'cuenta_fin', 'fin_aviso', 'fin_mas', 'fin_una_vez', 'aviso', 'aviso_mas', 'aviso_cierra', 'aviso_atras', 'guia_boton', 'guia_abre', 'guia_sigue'];
+  const pide = ['boton', 'abre', 'gasta', 'numeros', 'apartados', 'sin_llaves', 'cierra', 'atras', 'cuenta_nuevo', 'cuenta_presto', 'cuenta_fin', 'fin_aviso', 'fin_mas', 'fin_una_vez', 'aviso', 'aviso_mas', 'aviso_cierra', 'aviso_atras', 'guia_boton', 'guia_abre', 'guia_sigue'];
   r.resultado = pide.every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
   if (r.resultado !== 'OK') r.vio = { hoja: T.slice(0, 900), aviso: av.slice(0, 500) };
   console.log('GWHOJA ' + JSON.stringify(r));

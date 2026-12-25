@@ -5,7 +5,8 @@
  */
 import { t, getLang } from './i18n.js';
 import { pesaAlPasar } from '../net/gw_megas.js';
-import { GW_FILE_MAX_B64, GW_WD_FILE_MAX_B64, SRV_BLOB_PER_HOUR, SRV_BLOB_PER_DAY, SRV_WIFI_PER_HOUR, SRV_WIFI_PER_DAY, SRV_TOTAL_BLOB_PER_DAY } from '../net/gw_topes.js';
+import { SRV_BLOB_PER_DAY, SRV_WIFI_PER_DAY, SRV_TOTAL_BLOB_PER_DAY, SRV_TOTAL_WIFI_PER_DAY } from '../net/gw_topes.js';
+import { GW_CUENTA } from '../net/gw_cuenta.js';
 import { GW_RECIP } from '../net/gw_recip.js';
 import { LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER } from './ble_relay_conf.js';
 
@@ -53,11 +54,9 @@ export function gwHoja() {
     _tarjeta('🤝', t('gwp_que_t', 'Qué es'), [t('gwp_que', 'Si alguien cerca se queda sin internet, tu teléfono le ayuda a mandar y recibir sus mensajes. Cuando te pase a ti, otro te ayuda. Van cifrados: quien presta no puede leerlos.')]) +
     _tarjeta('📶', t('gwp_gasta_t', 'Cuánto gasta'), [
       t('gwp_gasta', 'Un mensaje de texto gasta <b>pocos kilobytes</b>.'),
-      t('gwp_max', 'Para fotos, audios y archivos pequeños, a cada persona se le presta como máximo:'),
-      _pon(t('gwp_datos', '<b>Con tus datos:</b> {h} MB por hora y {d} MB al día.'), { h: SRV_BLOB_PER_HOUR / MB, d: SRV_BLOB_PER_DAY / MB }) + '<br>' +
-        _pon(t('gwp_wifi', '<b>Con tu Wi-Fi:</b> {h} MB por hora y {d} MB al día.'), { h: SRV_WIFI_PER_HOUR / MB, d: SRV_WIFI_PER_DAY / MB }),
-      _pon(t('gwp_todos', 'Y entre todos, hasta {n} veces eso al día.'), { n: SRV_TOTAL_BLOB_PER_DAY / SRV_BLOB_PER_DAY }),
-      _pon(t('gwp_tam', 'Cada uno, de hasta {k} KB; con Wi-Fi Direct y Wi-Fi, hasta {g} MB.'), { k: Math.floor(GW_FILE_MAX_B64 * 3 / 4 / 1024), g: Math.floor(GW_WD_FILE_MAX_B64 * 3 / 4 / MB) })]) +
+      t('gwp_max', 'Para fotos, audios y archivos pequeños:'),
+      _pon(t('gwp_datos', '<b>Con tus datos:</b> hasta {d} MB al día por persona. En total, tu teléfono no presta más de {t} MB al día ni de {m} MB al mes.'), { d: SRV_BLOB_PER_DAY / MB, t: SRV_TOTAL_BLOB_PER_DAY / MB, m: GW_CUENTA.DATOS_MES / MB }),
+      _pon(t('gwp_wifi', '<b>Con tu Wi-Fi:</b> hasta {d} MB al día por persona, y {t} MB al día en total.'), { d: SRV_WIFI_PER_DAY / MB, t: SRV_TOTAL_WIFI_PER_DAY / MB })]) +
     _tarjeta('🔋', t('gwp_no_t', 'Cuándo no presta'), [
       _pon(t('gwp_bat', '<b>Batería baja:</b> con menos de {p} %, o de {s} % si tienes el ahorro de batería. Cargando, sí presta.'), { p: LOW_BATTERY_PCT, s: LOW_BATTERY_PCT_SAVER }),
       t('gwp_sin', '<b>Sin internet propio:</b> no hay nada que prestar.'),
