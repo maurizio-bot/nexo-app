@@ -1,4 +1,4 @@
-# TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
+# TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · APK 3836 publicada y verde (25-12 04:57 UTC, rev/bdc62c1) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
 ## S = A en TANDAS (S-25dic-av en marcha, 25-12)
 - F-170 + F-172 (SIN D-13): en rev/b58a8af (claude/f170-reles, run 51727905078), sobre lo publicado de bdc62c1. Todo verde en local (--cambio, Kotlin 1134, lectura en frío). La publica coordinación; si sale roja, arreglar solo eso
 - D-13: claude/f170-d13, espera el visto del dueño (lo pide coordinación); botones.js verde. Al ir, juntarla sobre lo publicado. Capturas en nexo-private capturas/D-13_capturas_25-12.png
