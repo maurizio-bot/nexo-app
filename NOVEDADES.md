@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Internet prestado: si se pierde el aviso de que el teléfono que presta está lleno, tu archivo ya no se queda esperando de más: sale en cuanto vuelve a caber.
+- Se quitó «Medir la firma» de Ajustes.
+</es-419>
+<it-IT>
+- Internet in prestito: se si perde l’avviso che il telefono che presta è pieno, il tuo file non resta più in attesa del necessario: parte appena c’è di nuovo posto.
+- Tolta «Misurare la firma» dalle Impostazioni.
+</it-IT>
+<en-US>
+- Borrowed internet: if the notice that the lending phone is full gets lost, your file no longer waits longer than needed: it goes out as soon as there’s room again.
+- Removed the signature measuring screen from Settings.
+</en-US>
+<pt-BR>
+- Internet emprestada: se o aviso de que o celular que empresta está cheio se perder, seu arquivo não fica mais esperando além do necessário: sai assim que couber de novo.
+- A tela de medir a assinatura saiu dos Ajustes.
+</pt-BR>
+<fr-FR>
+- Internet prêté : si l’avis que le téléphone qui prête est plein se perd, ton fichier n’attend plus pour rien : il part dès qu’il y a de nouveau de la place.
+- L’écran pour mesurer la signature a été retiré des Réglages.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3871 (F-162, F-187 y F-101; 25-12-2026)
+
+<es-419>
 - Si se corta el Bluetooth justo al mandar un mensaje y los dos tienen internet, sale enseguida por internet, sin quedarse esperando.
 - Cuando los servidores de internet están muy ocupados, tus mensajes de texto esperan menos para salir.
 </es-419>
@@ -33,9 +59,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Si le Bluetooth coupe juste au moment d’envoyer un message et que vous avez tous les deux internet, il part aussitôt par internet, sans rester en attente.
 - Quand les serveurs internet sont très occupés, vos messages texte attendent moins avant de partir.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3868 (F-184, F-182, F-181 y F-185; 25-12-2026)
 
