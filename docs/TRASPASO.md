@@ -7,14 +7,12 @@
 - B (F71) lleva F-169: lan.js, chat_stream_path.js, ble_links.js _wakeSleepingPeer, src/core/ruta. No tocarlos sin avisar
 - NO tocar sin orden: F-159, F-10, SEG-M1, encender la rotación de SEG-Q, SEG-A etapa 2, D-6, D-11, D-16, D-20, F-39, F-106. F-96 y F-103 esperan al dueño; F-38, F-107 y F-126, teléfonos o datos
 - Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; npm ci en raíz y tests/sim; en los demás worktrees, enlaces a node_modules. A NEXOCHAT: commit y fetch en una orden, push en otra
-## F = B y C en TANDAS (F71-25dic releva a F70-25dic, 25-12 01:57 UTC)
-- ORDEN DEL CI (coordinación 25-12): junta-s15 de A (D-15b, F-168, SEG-Q, T-MEDIO 1.ª versión) → látigo (coordinación) → D-17 encima de esas dos, con el visto del dueño
-- D-17: claude/d17-cercanos @ ac3694f8f. F70 la subió ANTES de su turno: rev/ac3694f, run 51705032030, sirve solo de comprobación, NO se publica; la vigila coordinación. Hay que juntarle esas dos, --cambio y otra rev/*. Lleva los dos arreglos nuevos de T-MEDIO (claude/t-medio @ 39bcbafd8), que a junta-s15 le faltan
-- T-MEDIO: causa hallada y arreglada (fila en COLA_F). D-18 y F-167 publicadas en la 3828. D-17 y D-18, sin probar en teléfono
-- PRIMERO F-169 (Wi-Fi con la app del otro dormida; nexo-private diagnosticos/ANALISIS_S23_3812_24-12.md), sin empezar. net_bgtanda.js, rx_disco.js y el látigo son de otras: no tocar
-- DESPUÉS F-109: claude/f109-decision @ 55165da1b. Parte 1 hecha y revisada; parte 2 empezada (lectura de la APK y marca «publicada»). Lo que falta, en su fila. Diseño en nexo-private docs/F-109_ACTUALIZAR_DE_CERCA_25-12.md: manda la sección de requisitos. Solo desde Ajustes y entre teléfonos con Nexbeat; capturas al dueño
-- NOVEDADES (aviso B26): numerar en el historial «APK de f167-arreglo» y «APK de d18-captura» como 3828; y al publicar D-17, la suya
-- F-32 parte 2, cuando llegue el resumen diario del dueño
-- «Cerrar» y no ✕ en las pantallas (dueño 03-12, nexo_theme.css; coordinación de acuerdo)
-- NO tocar sin orden: D-7, F-104, F-96, F-92 B12, Worker de F-161, F-159, F-10, D-16, D-20, F-39, F-106, el vigilante de paros
-- MÁQUINA: /root/.gradle/gradle.properties con kotlin.daemon.jvmargs=-Xmx2500m; git fetch --unshallow; npm ci en la raíz y tests/sim de UN worktree y enlaces en los demás; zona.js: una a la vez, en segundo plano (--cambio tarda ~20 min). El contexto se mide con tests/sim/freno_ctx.js: get_session da 0
+## F = B y C en TANDAS (F72-25dic releva a F71-25dic, 25-12 03:07 UTC)
+- F-169 PRIMERO: claude/f169-wifi-dormida @ af29f38b0 (F-169 + rev/3b4c0da, roja solo en botones.js). rev/af29f38 cancelada: no vale. Juntar claude/latigo-sin-tope @ 7b7019dcb, NOVEDADES (el bloque de F-169 arriba, el del látigo al historial), --cambio y subir ENCIMA cuando coordinación dé su nueva rev/*. Verde → publicar, sin visto del dueño. Reserva: claude/f169-sola @ fd8cc3c84, solo F-169 sobre NEXOCHAT, sin --cambio
+- mediorecogido.js (F-73b) cayó una vez con carga y pasó sola, con T-MEDIO dentro: nota en la fila T-MEDIO. Al reemplazar en NOVEDADES, la marca APK sale antes en el texto de arriba: usar la línea entera
+- DESPUÉS F-109: claude/f109-decision @ 55165da1b. Parte 1 hecha; parte 2 empezada. Lo que falta, en su fila. Diseño en nexo-private docs/F-109_ACTUALIZAR_DE_CERCA_25-12.md: manda la sección de requisitos. Solo desde Ajustes y entre teléfonos con Nexbeat; capturas al dueño
+- D-17: claude/d17-cercanos @ ac3694f8f. rev/ac3694f era solo comprobación, NO se publica. Se rehace sobre la punta del látigo cuando la dé coordinación, con --cambio, otra rev/* y el visto del dueño. Lleva los dos arreglos de T-MEDIO (claude/t-medio @ 39bcbafd8) que a junta-s15 le faltan
+- REGLA (dueño 25-12, vía coordinación): todo tope o límite que se note y que él no pidió se le dice ANTES de publicar; anotarlo en la fila
+- F-32 parte 2, cuando llegue el resumen diario del dueño. «Cerrar» y no ✕ en las pantallas (dueño 03-12, nexo_theme.css)
+- NO tocar sin orden: D-7, F-104, F-96, F-92 B12, Worker de F-161, F-159, F-10, D-16, D-20, F-39, F-106, el vigilante de paros; net_bgtanda.js, rx_disco.js y el látigo son de otras
+- MÁQUINA: /root/.gradle/gradle.properties con kotlin.daemon.jvmargs=-Xmx2500m; git fetch --unshallow; npm ci en la raíz y tests/sim de UN worktree y enlaces en los demás; zona.js: una a la vez, en segundo plano (--cambio ~20 min). Medir con tests/sim/freno_ctx.js TRAS CADA PASO grande: F71 llegó a 174k sin mirarlo por leer chat_stream.js, lan.js y ble_send.js a trozos grandes
