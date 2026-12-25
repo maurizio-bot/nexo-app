@@ -87,6 +87,9 @@ function cadenas(linea, v) {
     const c = (ps.split('fun NexoBlePlugin.' + f + '(')[1] || '').split('\ninternal fun ')[0], niega = c.indexOf('NombresWeb.negado(almacenSombra("' + op + '", filename))?.let { call.reject(it); return }'), disco = c.search(/ioRun\(|moveFrozen/);
     if (niega < 0 || disco < 0 || niega > disco) fallo('negar_sin_error', { f, niega, disco });
   });
+  // si la comprobación falla, también se cuenta: encendida se negaría, y un 0 en los diagnósticos no lo diría
+  const sombra = (ps.split('fun NexoBlePlugin.almacenSombra(')[1] || '').split('\ninternal fun ')[0];
+  if (!/catch \(e: Throwable\)[\s\S]*almacenSuma\("sin_comprobar"\)/.test(sombra)) fallo('sin_comprobar_no_se_cuenta', {});
   ['nexo_netbg_cfg.json', 'nexo_netbg_out.jsonl', 'nexo_netbg_blob_x.dat', 'nexo_netbg_mute.json', 'nexo_big/a'].forEach((n) => { if (N.motivo(n) === null) fallo('nativo_pasa', { n }); });
   // cada regla de la tabla se ejerce: al menos un bueno encaja con ella y solo con ella (UNA regex por plantilla; sin segunda regla general)
   V.tabla.forEach((x) => { if (!V.buenos.some((n) => new RegExp(x.re).test(n))) fallo('plantilla_sin_vector', { t: x.t }); });
