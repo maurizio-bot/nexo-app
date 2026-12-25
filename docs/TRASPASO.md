@@ -9,8 +9,9 @@
 - Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim; en los demás worktrees, enlaces a node_modules y tests/sim/.deps
 
 ## F = B y C en TANDAS (releva a F69-24dic, 25-12 00:50 UTC)
-- EN CI: rev/36dc6ed = F-167 (claude/f167-arreglo), run 51695211449. Encima, rev/beeac06 = D-18 corregida (claude/d18-captura), run 51695513868. Verdes: publica coordinación, primero la 36dc6ed; D-18, con el visto del dueño. Roja: raíz y commit nuevo en su rama
-- D-17: claude/d17-cercanos @ bcf1a6419 (D-18 y F-167 dentro). cercanos.js roja y verde, NOVEDADES y capturas hechas. FALTA: --cambio (el resultado, en su fila de COLA_F) y subir.js revisar, encima de rev/beeac06; publicar con el visto del dueño, que pide coordinación. Nada probado en teléfono
+- PRIMERO T-MEDIO (fila en COLA_F): rev/36dc6ed = F-167 (claude/f167-arreglo) ROJA solo en mediorecogido.js, caso F; causa sin hallar, en local verde
+- EN CI: rev/beeac06 = D-18 corregida con F-167 dentro (claude/d18-captura), run 51695513868. Verde entera: la publica coordinación con el visto del dueño, y lleva F-167. Roja en lo mismo: T-MEDIO. Otra roja: raíz y commit nuevo en claude/d18-captura
+- D-17: claude/d17-cercanos @ bcf1a6419 (D-18 y F-167 dentro): todo hecho y --cambio VERDE. FALTA subir.js revisar, encima de rev/beeac06 y nunca encima de una roja; publicar con el visto del dueño, que pide coordinación. D-17 y D-18, sin probar en teléfono
 - LUEGO F-109: diseño y requisitos de seguridad en nexo-private docs/F-109_ACTUALIZAR_DE_CERCA_25-12.md; coordinación: solo desde Ajustes y solo entre teléfonos con Nexbeat. Sin código. Empezar por la parte 1 (decisión estricta y vectores, Kotlin puro)
 - NOVEDADES: al publicar, numerar en el historial «APK de f167-arreglo» y «APK de d18-captura»
 - F-32 parte 2, cuando llegue el resumen diario del dueño
