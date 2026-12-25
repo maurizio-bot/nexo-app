@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si un contacto subió estados, encima de tus chats ves «2 estados nuevos»: tócalo y la pantalla de Estados entra sola.
+- Al abrir un chat, «Ver opciones» te recuerda bajo el nombre dónde están. Se quita cuando lo tocas una vez.
+- El resumen técnico que puedes mandarnos ya no dice cuántos mensajes, fotos o chats tienes: solo si la app trabaja bien.
+</es-419>
+<it-IT>
+- Se un contatto ha pubblicato degli stati, sopra le chat vedi «2 nuovi stati»: toccalo e la schermata Stati entra da sola.
+- Aprendo una chat, «Vedi opzioni» sotto il nome ti ricorda dove sono. Sparisce dopo averlo toccato una volta.
+- Il riepilogo tecnico che puoi inviarci non dice più quanti messaggi, foto o chat hai: solo se l’app lavora bene.
+</it-IT>
+<en-US>
+- If a contact posted statuses, “2 new statuses” shows above your chats: tap it and the Status screen slides in.
+- When you open a chat, “View options” under the name reminds you where they are. It goes away after you tap it once.
+- The technical summary you can send us no longer says how many messages, photos or chats you have: only whether the app works well.
+</en-US>
+<pt-BR>
+- Se um contato publicou status, acima das conversas aparece “2 status novos”: toque e a tela de Status entra sozinha.
+- Ao abrir uma conversa, “Ver opções” abaixo do nome lembra onde elas estão. Some depois que você toca uma vez.
+- O resumo técnico que você pode nos enviar não diz mais quantas mensagens, fotos ou conversas você tem: só se o app funciona bem.
+</pt-BR>
+<fr-FR>
+- Si un contact a publié des statuts, « 2 nouveaux statuts » s’affiche au-dessus des discussions : touchez et l’écran Statuts arrive.
+- À l’ouverture d’une discussion, « Voir les options » sous le nom rappelle où elles sont. Cela disparaît après un premier appui.
+- Le résumé technique que vous pouvez nous envoyer ne dit plus combien de messages, photos ou discussions vous avez : seulement si l’appli marche bien.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3855 (F-96, F-10 y T-LENTA2; 25-12-2026)
+
+<es-419>
 - Videollamada de grupo: bajo el nombre de quien no se oye ahora dice por qué (sin conexión, a través de quién llega, sin señal, no contestó o salió). Antes ponía «Llamando…» aunque ya hubiera contestado.
 - Se lee mejor: la hora de los mensajes, más grande, y los botones de «Agregar», con la letra más clara.
 </es-419>
@@ -33,9 +64,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Appel vidéo de groupe : sous le nom de la personne qu’on n’entend pas, la raison s’affiche (pas de connexion, par qui ça passe, pas de signal, n’a pas répondu ou est partie). Avant, « Appel en cours… » restait même après sa réponse.
 - Plus lisible : l’heure des messages est plus grande et le texte des boutons « Ajouter » plus net.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3852 (T-REOF y F-165 paso 1; 25-12-2026)
 
