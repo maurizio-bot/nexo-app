@@ -34,7 +34,10 @@ const logs = [], out = (r, c) => { console.log('ACCESOS ' + JSON.stringify(r)); 
   await B.evaluate(() => { window.NEXO_addMyStatus('hola desde Beto'); }); const uno = await espera(async () => (await linea()) === '1 estado nuevo', 20000);
   await B.evaluate(() => { window.NEXO_addMyStatus('otro más'); }); const dos = await espera(async () => (await linea()) === '2 estados nuevos', 20000);
   await A.waitForFunction(() => !Array.from(document.body.children).some((e) => getComputedStyle(e).position === 'fixed' && /solicitud|agregad/i.test(e.textContent) && e.getBoundingClientRect().height < 200), null, { timeout: 12000 }).catch(() => {});
-  await foto('lista'); ok('A1_linea', son && !nada && uno && dos, { son, nada, uno, dos, ahora: await linea() });
+  await A.touchscreen.tap(150, 28); await espera(() => A.evaluate(() => !document.getElementById('nexo-est-hint') && !document.getElementById('nexo-est-edge')), 5000);
+  const cerca = await espera(() => A.evaluate(() => !!document.getElementById('nx-cerca')), 10000);
+  const orden = await A.evaluate(() => { const e = document.getElementById('nx-est-linea'), c = document.getElementById('nx-cerca'); return !!e && !!c && e.nextElementSibling === c; });
+  await foto('lista'); ok('A1_linea', son && !nada && uno && dos && cerca && orden, { son, nada, uno, dos, cerca, orden, ahora: await linea() });
   // A2
   const caja = dos ? await A.locator('#nx-est-linea').boundingBox() : { height: 0 };
   if (dos) await A.locator('#nx-est-linea').click();
@@ -43,6 +46,7 @@ const logs = [], out = (r, c) => { console.log('ACCESOS ' + JSON.stringify(r)); 
   await sleep(900); const toca = (type, x) => phA.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 420 }] });
   await toca('touchStart', 280); for (let x = 265; x >= 70; x -= 15) { await sleep(16); await toca('touchMove', x); } await toca('touchEnd'); await sleep(900);
   await foto('estados'); await A.evaluate(() => window.__nexoEstadosBack());
+  await espera(() => A.evaluate(() => !document.body.classList.contains('nx-est-on') && document.getElementById('app').getBoundingClientRect().left === 0 && !document.querySelector('.nx-est-anim')), 5000);
   const fuera = await espera(async () => (await linea()) === '', 5000);
   ok('A2_abre_y_se_quita', dos && caja.height >= 44 && abre && fuera, { alto: caja.height, abre, fuera });
   // B1 y B2

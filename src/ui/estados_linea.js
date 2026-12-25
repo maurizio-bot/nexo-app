@@ -17,7 +17,7 @@ function _pinta() {
   if (!p) {
     p = document.createElement('button'); p.id = 'nx-est-linea'; p.type = 'button'; p.className = 'nx-cerca-pill';
     p.onclick = function() { if (window.__nexoEstadosOpen) window.__nexoEstadosOpen(); };
-    host.insertBefore(p, list);
+    host.insertBefore(p, document.getElementById('nx-cerca') || list); // siempre encima de la de «cerca de ti» (cercanos.js pone la suya pegada a la lista)
   }
   var s = n === 1 ? t('est_linea_uno', '1 estado nuevo') : t('est_linea_n', '{n} estados nuevos').replace('{n}', String(n));
   if (p.textContent !== s) p.textContent = s;
