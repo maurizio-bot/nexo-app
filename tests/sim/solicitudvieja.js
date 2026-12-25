@@ -5,7 +5,7 @@
 // entonces, como en la vida real, y el relé lo sigue guardando).
 //   horas   12 h (control: ya llegaba; prueba que el montaje sirve)
 //   dias3   3 días · dias6 6 días: dentro de lo que guarda el relé
-//   si_12h / si_3d        lo mismo con el «sí»: A pide y se apaga; B acepta; A vuelve después y B tiene que quedar de contacto
+//   si_12h / si_3d        lo mismo con el «sí»: A pide y se apaga; B acepta; A vuelve después y tiene que ver «aceptó tu solicitud»
 //   fenix_12h / fenix_3d  un sobre de Fénix por el mismo buzón (net.sendFenix, lo que usan sus avisos): tiene que llegar a _onFenix. Solo el
 //                         buzón: los avisos de Fénix además se repiten a diario mientras quien los manda abra la app
 // Uso: node solicitudvieja.js <dir_build>
@@ -88,7 +88,8 @@ async function casoSi(nombre, atraso, shared) {
   r.en_los_reles = await waitFor(() => buzon(m, shared, idA, atraso).every((n, i) => n > antes[i]), 10000);
   cierra(B);
   await vuelve(A, m, lsA, r);
-  r.llega = await waitFor(() => A.bi.getBLEContacts().some((c) => String(c.nexoId || c.deviceUUID).toLowerCase() === idB), 6000);
+  // sin enlace de invitación, el «sí» espera en la bandeja como «aceptó tu solicitud» hasta confirmarlo
+  r.llega = await waitFor(() => A.bi.pendingRequests().some((x) => x.id === idB && x.acc) || A.bi.getBLEContacts().some((c) => String(c.nexoId || c.deviceUUID).toLowerCase() === idB), 6000);
   return fin(r, m, A);
 }
 async function casoFenix(nombre, atraso, shared) {
