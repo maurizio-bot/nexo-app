@@ -154,6 +154,8 @@ internal fun NexoBlePlugin.getPowerStatusImpl(call: PluginCall) {
             val uid = android.os.Process.myUid()
             val rx = android.net.TrafficStats.getUidRxBytes(uid); val tx = android.net.TrafficStats.getUidTxBytes(uid)
             if (rx >= 0 && tx >= 0) out.put("rx", rx).put("tx", tx)
+            val prx = android.net.TrafficStats.getUidRxPackets(uid); val ptx = android.net.TrafficStats.getUidTxPackets(uid) // F-191 (b)
+            if (prx >= 0 && ptx >= 0) out.put("prx", prx).put("ptx", ptx)
         } catch (e: Throwable) {}
         try {
             val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager

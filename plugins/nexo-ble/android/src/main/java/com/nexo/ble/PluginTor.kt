@@ -161,7 +161,7 @@ private fun NexoBlePlugin.torWsOpen(call: PluginCall, url: String) {
     var self: WsClient? = null
     val ws = WsClient(url, { t -> notifyListeners("onTorWs", JSObject().put("ws", id).put("ev", "msg").put("data", t)) }, { why ->
         if (self != null && torWs.remove(id, self)) notifyListeners("onTorWs", JSObject().put("ws", id).put("ev", "close").put("data", why))
-    }, if (red != null) 15000 else 30000, via, red)
+    }, if (red != null) 15000 else 30000, via, red, causa = null) // sus paquetes los cuenta la app (uso_red.js)
     self = ws
     torWs[id] = ws
     call.resolve(JSObject().put("connecting", true))

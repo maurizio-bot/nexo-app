@@ -1,6 +1,6 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
 import { _event, BLOB_KIND, KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
-import { admiteSonda } from './net_sonda.js'; // F-162
+import { redRele } from '../core/diag/uso_red.js'; import { admiteSonda } from './net_sonda.js'; // F-162
 import { sinPaso } from './gw_paso.js'; // F-124
 var NO_SEGUIDOS = 10, NO_PAUSA_MS = 60000, NO_PAUSA_MAX_MS = 600000; // F-76: relé que dice que no a TODO (con un «no» que no es un límite)
 var SENAL_PAUSA_N = 12, SENAL_PAUSA_MS = 60000; // F-76: señales de llamada que pueden salir por minuto por un relé en pausa
@@ -663,7 +663,7 @@ export const netPublish = {
       f.ws = ws;
       self.fetchRelays.set(url, f);
       ws.onopen = function() { f.open = true; f.rxAt = Date.now(); };
-      ws.onmessage = function(ev) { f.rxAt = Date.now(); self._onFetchOnlyMsg(f, ev.data); };
+      ws.onmessage = function(ev) { f.rxAt = Date.now(); redRele(f, ev.data, false); self._onFetchOnlyMsg(f, ev.data); };
       ws.onclose = function() { f.open = false; f.ws = null; if (self.fetchRelays.get(url) === f) self.fetchRelays.delete(url); f.fetches.forEach(function(x) { try { x.done(); } catch (e) {} }); };
       ws.onerror = function() {};
       console.log('[NET] Relé ' + _relayHost(url) + ' (de un puntero de archivo, no es de los míos): lo abro solo para bajar por id'); // i18n-ok: registro

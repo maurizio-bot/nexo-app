@@ -56,11 +56,25 @@ function _datos(l) {
   return l.slice(0, i) + c.map(function(x) { return x[0] + ' ' + _pc(x[1], t); }).join(' · ');
 }
 
+function _gastoCpu(l) { // F-191 (b): minutos de procesador → parte del rato; cuánto duró el rato a la vista es uso
+  return l.replace(/(a la vista|detrás) ([\d.,]+) (min|s) en ([\d.,]+) (h|min|s)(?: \(([^)]*)\))?/g, function(x, q, n, u, r, v, hs) {
+    var t = _ms(r, v), pc = function(ms) { return Math.round(100 * ms / t) + ' %'; }; // más de 100 % = más de un núcleo entero
+    return q + ' ' + pc(_ms(n, u)) + (hs ? ' (' + hs.replace(/([\d.,]+) (min|s)(?=,|$)/g, function(y, a, b) { return pc(_ms(a, b)); }) + ')' : '');
+  });
+}
+function _gastoRed(l) { // paquetes: el total redondeado y cada causa en parte del total
+  var m = /^(\s*paquetes por [^:]+): enviados (\d+), recibidos (\d+)(.*)$/.exec(l); if (!m) return null;
+  var t = +m[2] + +m[3], tot = t >= 1e6 ? String(Math.round(t / 1e5) / 10).replace('.', ',') + ' millones' : t >= 1000 ? Math.round(t / 1000) + ' mil' : 'menos de mil';
+  return m[1] + ': ' + tot + m[4].replace(/ (\d+)(?: \([^)]*\))?(?= ·|$)/g, function(x, n) { return ' ' + _pc(+n, t); });
+}
+
 // [qué línea, qué se hace con ella]; null = no sale. La primera que coincide.
 var REGLAS = [
   [/^\s*tiempo con la app a la vista:/, null],
   [/^\s*batería sin cargar \(/, function(l) { return l.replace(/ \(en [\d.,]+ (min|h)\)/g, ''); }],
   [/^\s*Nexbeat en segundo plano \(/, _fondo],
+  [/^\s*procesador de Nexbeat \(/, _gastoCpu],
+  [/^\s*paquetes por /, _gastoRed],
   [/^\s*datos móviles por uso /, _datos],
   [/^\s+archivos por /, function(l) { return l.replace(/enviados \d+, /, 'al mandar, ').replace(/recibidos \d+, /, 'al recibir, '); }],
   [/^\s+conexión lista en /, function(l) { return l.replace(/(internet al abrir el chat [^(]*)\((?:1 vez|\d+ veces, (de [^)]*))\)/, function(x, a, b) { return b ? a + '(' + b + ')' : a.trim(); }); }],

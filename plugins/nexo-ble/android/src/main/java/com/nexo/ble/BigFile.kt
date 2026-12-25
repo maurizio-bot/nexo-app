@@ -211,7 +211,7 @@ object BigNet {
                 }
                 val r = input.read(buf, 0, want)
                 if (r < 0) { if (tail != null) throw Exception("el .enc es más corto que lo escrito"); break }
-                out.write(buf, 0, r); sent += r
+                out.write(buf, 0, r); sent += r; CuentaRed.shared.nota("directo", true, r)
                 progress?.on(sent, total)
             }
         }
@@ -273,7 +273,7 @@ object BigNet {
                         val r = input.read(buf, 0, minOf(buf.size.toLong(), len - got).toInt())
                         if (r < 0) throw Exception("conexión cortada (${got} de ${len} bytes)")
                         chk?.feed(buf, 0, r)   // antes de escribir: un registro inválido no llega al disco
-                        out.write(buf, 0, r); md?.update(buf, 0, r); got += r
+                        out.write(buf, 0, r); md?.update(buf, 0, r); got += r; CuentaRed.shared.nota("directo", false, r)
                         progress?.on(got, len)
                         if (got - synced >= BigFile.SYNC_EVERY) sincronizar(out)
                     }

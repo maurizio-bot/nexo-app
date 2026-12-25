@@ -28,11 +28,21 @@ internal object MedidaBatHome {
         pantalla = r
         marca("pantalla", (app.getSystemService(Context.POWER_SERVICE) as PowerManager).isInteractive)
     }
+    // F-191 (b): los hilos de este proceso (los demás no se pueden leer) y un tic del reloj del sistema
+    private val hilos = MedidaHilos(android.os.Process.myPid())
+    private val msTic: Long by lazy { try { 1000L / android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK) } catch (e: Throwable) { 10L } }
+    private fun hilos(): org.json.JSONObject {
+        val ls = java.io.File("/proc/self/task").list()?.mapNotNull { try { java.io.File("/proc/self/task/$it/stat").readText() } catch (e: Exception) { null } } ?: emptyList()
+        val o = org.json.JSONObject(); for ((n, ms) in hilos.foto(ls, msTic)) if (ms >= 1000L) o.put(n, ms); return o
+    }
+    private fun red(): org.json.JSONObject { val o = org.json.JSONObject(); for ((c, v) in CuentaRed.shared.foto()) o.put(c, org.json.JSONArray(v.toList())); return o }
     /** Lo que se manda a usage_power.js. `cpu` es la del proceso principal: la parte web corre en otro proceso y Android no deja leerla. */
     fun json(ctx: Context): org.json.JSONObject {
         try { miraPantalla(ctx) } catch (e: Throwable) { }
         val k = org.json.JSONObject()
         for ((n, v) in med.foto(now())) k.put(n, org.json.JSONArray().put(v[0]).put(v[1]))
-        return org.json.JSONObject().put("cpu", android.os.Process.getElapsedCpuTime()).put("desp", SystemClock.uptimeMillis()).put("real", now()).put("k", k)
+        val o = org.json.JSONObject().put("cpu", android.os.Process.getElapsedCpuTime()).put("desp", SystemClock.uptimeMillis()).put("real", now()).put("k", k)
+        try { o.put("ini", android.os.Process.getStartElapsedRealtime()).put("hilos", hilos()).put("red", red()) } catch (e: Throwable) { } // F-191 (b)
+        return o
     }
 }
