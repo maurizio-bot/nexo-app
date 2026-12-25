@@ -19,7 +19,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Lo que llega con la app cerrada entra a la primera, también los textos largos que se mandaron dos veces.
 - Látigo: ahora hasta 10 seguidos, uno cada 0,3 s, y luego una pausa de 5 s.
 - El aviso de «mensaje retenido» cuenta solo los mensajes de verdad.
-- Con tu contacto dormido en tu Wi-Fi, los textos largos salen por internet.
+- Con tu contacto dormido en tu Wi-Fi, lo largo sale por internet.
 </es-419>
 <it-IT>
 - Pausa in tutti i giochi: in tennis, labirinto e Tetris versus si ferma per entrambi.
