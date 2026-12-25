@@ -1,8 +1,8 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
 ## S = A en TANDAS (S-25dic-av en marcha, 25-12)
-- F-170 + F-172 (SIN D-13): claude/f170-reles @ 5d911967f sobre de06d87, con claude/solo-rojo @ 825932f4f junta y NOVEDADES. U12 y fenixfrente.js, rojas y verdes. --cambio corriendo; al salir verde, sha a coordinación, que lo sube. rev/de06d87 salió roja en reparto.js: la arregla coordinación en claude/latigo-sin-tope y pasa la punta
+- F-170 + F-172 (SIN D-13): en rev/b58a8af (claude/f170-reles, run 51727905078), sobre lo publicado de bdc62c1. Todo verde en local (--cambio, Kotlin 1134, lectura en frío). La publica coordinación; si sale roja, arreglar solo eso
 - D-13: claude/f170-d13, espera el visto del dueño (lo pide coordinación); botones.js verde. Al ir, juntarla sobre lo publicado. Capturas en nexo-private capturas/D-13_capturas_25-12.png
-- F-170, quedan 7 BAJAS en nexo-private diagnosticos/F-170_CAUSA_25-12.md. No editar ni hacer commit en un worktree con zona.js corriendo: anula el sello
+- F-170, quedan 10 BAJAS en nexo-private diagnosticos/F-170_CAUSA_25-12.md. No editar ni hacer commit en un worktree con zona.js corriendo: anula el sello. --cambio NO corre Kotlin si ya está en commits: gradle test en tests/kotlin a mano (7 min)
 - F-110: diseño y boceto en nexo-private docs/F-110_DISENO_25-12.md; espera al dueño, no programar
 - B es F75-25dic, session_011rdCWUG6exmkBnbRejmDo2. Todo tope o límite que se note y el dueño no haya pedido se le dice antes de publicar
 - NO tocar sin orden: F-159, F-10, SEG-M1, encender la rotación de SEG-Q, SEG-A etapa 2, D-6, D-11, D-16, D-20, F-39, F-106, el vigilante de paros. F-96 y F-103 esperan al dueño; F-38, F-107 y F-126, teléfonos o datos
