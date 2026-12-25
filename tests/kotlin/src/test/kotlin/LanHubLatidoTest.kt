@@ -21,8 +21,8 @@ class LanHubLatidoTest {
     private fun hub(id: String, red: CuentaRed, r: Rec = Rec()) = LanHub({ id }, r, pingMs = 4_000L, deadMs = 30_000L, clock = { t }, autoPing = false, red = red)
 
     /** El otro teléfono, a mano: contesta cuando la prueba lo dice, así que no hay carreras. */
-    private inner class Otro(puerto: Int, val nx: String = "nxbbbbbbbb") {
-        val s = Socket("127.0.0.1", puerto); val out = DataOutputStream(s.getOutputStream()); val inp = DataInputStream(s.getInputStream())
+    private inner class Otro(val s: Socket, val nx: String = "nxbbbbbbbb") {
+        val out = DataOutputStream(s.getOutputStream()); val inp = DataInputStream(s.getInputStream())
         init { s.soTimeout = 10_000; manda("""{"h":1,"nx":"$nx"}"""); lee() }
         fun manda(x: String) { val b = x.toByteArray(); out.writeInt(b.size); out.write(b); out.flush() }
         fun lee(): String { val b = ByteArray(inp.readInt()); inp.readFully(b); return String(b) }
@@ -36,8 +36,9 @@ class LanHubLatidoTest {
         if (contesta) { val r = latidos(c, 2); t += ida; o.manda("{\"h\":2," + p.substring(7)); espera("su respuesta") { latidos(c, 2) > r && a.quality().single().second >= 0 }; t -= ida }
         return true
     }
-    private fun listo(detras: Boolean): Triple<LanHub, CuentaRed, Pair<Otro, Rec>> {
-        val c = CuentaRed(); val r = Rec(); val a = hub("nxaaaaaaaa", c, r); val o = Otro(a.start())
+    private fun listo(detras: Boolean, abre: Boolean = false): Triple<LanHub, CuentaRed, Pair<Otro, Rec>> { // abre: la conexión la abre este teléfono
+        val c = CuentaRed(); val r = Rec(); val a = hub("nxaaaaaaaa", c, r); val puerto = a.start()
+        val o = if (!abre) Otro(Socket("127.0.0.1", puerto)) else java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { srv -> a.connect("127.0.0.1", srv.localPort); srv.soTimeout = 10_000; Otro(srv.accept()) }
         espera("conexión") { a.isUp(o.nx) }; a.markVerified(o.nx)
         if (detras) { a.setDozing(true); assertEquals("""{"h":3,"z":1}""", o.lee()); espera("aviso contado") { latidos(c, 0) >= 2 } } // saludo y aviso
         return Triple(a, c, o to r)
@@ -68,10 +69,12 @@ class LanHubLatidoTest {
     }
 
     // El contacto se va del Wi-Fi: a la vista (hoy) y detrás, con la misma vuelta; se vaya cuando se vaya, detrás no se nota más tarde
-    @Test fun siSeVaSeNotaIgualDePronto() {
+    @Test fun siSeVaSeNotaIgualDePronto() = siSeVa(abre = false)
+    @Test fun siSeVaYLaAbrioEsteTelefonoSeNotaIgualDePronto() = siSeVa(abre = true)
+    private fun siSeVa(abre: Boolean) {
         for (vueltas in 1..9) {
             val tiempos = listOf(false, true).map { detras ->
-                t = 1_000_000L; val (a, c, p) = listo(detras); val (o, r) = p
+                t = 1_000_000L; val (a, c, p) = listo(detras, abre); val (o, r) = p
                 vuelta(a, c, o); repeat(vueltas) { t += 4_000; vuelta(a, c, o) }
                 val seFue = t; var malo = -1L; var cae = -1L
                 while (cae < 0) {
@@ -83,7 +86,7 @@ class LanHubLatidoTest {
                 o.s.close(); a.stop(); malo to cae
             }
             val (hoy, ahora) = tiempos
-            println("F-191 (b) 2: se va tras $vueltas vueltas: malo a los ${hoy.first / 1000} s → ${ahora.first / 1000} s; cerrado a los ${hoy.second / 1000} s → ${ahora.second / 1000} s")
+            println("F-191 (b) 2: ${if (abre) "la abrió este" else "la abrió el otro"}: se va tras $vueltas vueltas: malo a los ${hoy.first / 1000} s → ${ahora.first / 1000} s; cerrado a los ${hoy.second / 1000} s → ${ahora.second / 1000} s")
             assertTrue(ahora.first <= hoy.first, "la app lo nota más tarde: $tiempos")
             assertTrue(ahora.second <= hoy.second, "se cierra más tarde: $tiempos")
         }
