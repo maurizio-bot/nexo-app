@@ -243,7 +243,7 @@ export const BLE_UI_METHODS = {
       '</div>' +
       '</div>' +
       '<div id="ble-status-bar" class="ble-status-bar"><span id="ble-status-text"></span></div>' +
-      '<div id="ble-visible-note" style="font-size:11px;color:var(--nx-muted);text-align:center;padding:0 16px calc(8px + env(safe-area-inset-bottom,0px))"></div>';
+      '<div id="ble-visible-note" style="font-size:12px;color:var(--nx-muted);text-align:center;padding:0 16px calc(8px + env(safe-area-inset-bottom,0px))"></div>';
     document.body.appendChild(panel);
     this.elements.panel = panel;
     var overlay = document.createElement('div');

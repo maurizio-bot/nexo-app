@@ -102,9 +102,12 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5 && !c(); i++) await sle
     await sleep(1500);
     // F-131 (--sinacuse): al volver, lo primero que A le manda no llega a la app de B (máquina cargada, enlace recién hecho): la oferta se queda sin
     // acuse a los 8 s. No salió ni un byte: el archivo espera y sale solo, sin otro toque
-    if (process.argv.includes('--sinacuse')) { B.native.setLoseRx(true); setTimeout(() => B.native.setLoseRx(false), 12000); }
+    // Lo que manda es el hecho, no 12 s fijos: B vuelve a oír cuando A ya dio la oferta por perdida. Con carga, la oferta salía tarde, B oía otra vez antes de
+    // los 8 s y nunca había «sin acuse» (rev/e7f8864, parte 4). BIG_TARDE=<ms>: retrasa el toque, para verlo rojo sin carga
+    if (process.argv.includes('--sinacuse')) B.native.setLoseRx(true);
+    if (process.env.BIG_TARDE) { if (process.env.BIG_VIEJO) setTimeout(() => B.native.setLoseRx(false), 12000); await sleep(Number(process.env.BIG_TARDE)); }
     click(A.win, card(A, 'corte.zip', true));
-    if (process.argv.includes('--sinacuse')) { r.oferta_sin_acuse = await wait(() => logs.some((l) => /la oferta no tuvo acuse/.test(l)), 40); await sleep(500); r.tras_sin_acuse_A = sub(card(A, 'corte.zip', true)); }
+    if (process.argv.includes('--sinacuse')) { r.oferta_sin_acuse = await wait(() => logs.some((l) => /la oferta no tuvo acuse/.test(l)), 40); B.native.setLoseRx(false); await sleep(500); r.tras_sin_acuse_A = sub(card(A, 'corte.zip', true)); }
     r.tras_reintentar_llega = await wait(() => /Toca para abrir/.test(sub(card(B, 'corte.zip', false))), 240);
   }
   // 5. G (11-12, CI #3303: 24 MB por L2CAP ≈ 250 s porque el Wi-Fi volvió 1,5 s tarde): sin el Wi-Fi de B sale por el Bluetooth (L2CAP,

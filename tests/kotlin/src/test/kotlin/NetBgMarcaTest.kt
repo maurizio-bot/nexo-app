@@ -128,11 +128,11 @@ class NetBgMarcaTest {
     @Test fun m5_alVolverUnReleNoSeFirmaOtraVezLoDeAyer() = Mesa().use { m ->
         m.arranca(System.currentTimeMillis() - 3_600_000)
         assertTrue(m.oye(0) && m.oye(1), "escucha los 2")
-        val t0 = m.stat(0).getInt("tries"); assertEquals(4, t0, "al empezar: Ana (hoy y ayer) y mi buzón de solicitudes (hoy y ayer)")
+        val t0 = m.stat(0).getInt("tries"); assertEquals(6, t0, "al empezar: Ana (hoy y ayer) y mi buzón de solicitudes (hoy y los 3 días anteriores, F-176)")
         m.manda("vivo", listOf(0), 0); assertTrue(waitFor(10000) { "vivo" in m.got }); Thread.sleep(6000) // una vuelta del bucle: consta que lo de ayer se oyó
         m.cae(0); m.vuelve(0); assertTrue(m.oye(0), "se vuelve a oír"); Thread.sleep(6000)
         val cerca = System.currentTimeMillis() % 86_400_000L < 900_000L // recién cambiado el día sí toca otra vez
-        if (!cerca) assertEquals(3, m.stat(0).getInt("tries") - t0, "al volver, sin lo de ayer de Ana")
+        if (!cerca) assertEquals(3, m.stat(0).getInt("tries") - t0, "al volver, sin lo de ayer de Ana ni las solicitudes de antes de ayer (una vez al día)")
         m.manda("luego", listOf(0), 0); assertTrue(waitFor(10000) { "luego" in m.got }, "lo de hoy, como siempre: ${m.got}")
     }
     // F-152: con más de 40, las de los chats recientes (las primeras de la lista) y a los 8 s las demás; antes, de la 41 en adelante, ninguna

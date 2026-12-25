@@ -94,10 +94,12 @@ jobs:
       checks: read   # reuso_ci.js: los avisos de la revisión anterior
     # 03-12 (APK 3261, run 47046249929): las pruebas del simulador tardaron 98 min y el trabajo ~102 de los 120: se parte la batería en
     # 04-12 (dueño aprobó): CUATRO trabajos (~55 → ~30 min por APK; repo público = minutos gratis). Las MISMAS pruebas, solo repartidas
-    # (reparto fijo por posición en ci.js); las Kotlin siguen solo en la parte 1.
+    # (reparto fijo por posición en ci.js); las Kotlin, solo en su trabajo.
     # 12-12 20:05 (ORDEN DEL DUEÑO: «meta < 12 min»): DOCE partes y fail-fast: el primer rojo corta las demás (se sabe en minutos;
     # rojo = revertir en el acto). El nombre lleva la cuenta: reuso_ci.js solo reusa el verde del mismo reparto. Si alguna sigue lenta, 16.
-    name: tests (${{ matrix.shard }}/12)
+    # 25-12 (T-LENTA; dueño: «hay que revisar la lentitud», meta < 12 min; medido ~19): DIECIOCHO partes, y Kotlin en su trabajo. Con build_rev son 20
+    # trabajos, el tope de la cuenta: no caben más. La cuenta va aquí, en `shard`, en reuso_ci.js, en CI_SHARD y en ci_partes.json (reusoci.js R13).
+    name: tests (${{ matrix.shard }}/18)
     strategy:
       # 14-12 16:22 MX (dueño: «al relanzar tras un rojo, que revise del rojo en adelante; lo que ya está bien, no»): fail-fast cancelaba
       # las otras 11 partes y una parte cancelada no tiene verde que reusar (reuso_ci.js) → el relanzamiento corría las 12 enteras
@@ -105,7 +107,93 @@ jobs:
       # y al relanzar solo corren la parte roja y las que toca el arreglo.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false   # I-U3: nada empuja con git; el token no se queda en .git/config
+          fetch-depth: 200             # CI incremental: ver si la revisión anterior es antepasada y qué cambió desde ella
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+
+      - name: Dependencias del simulador
+        working-directory: ./tests/sim
+        run: npm ci --no-audit --no-fund
+
+      # CI INCREMENTAL (dueño 12-12 19:53: «si da un error se corrige y la revisión se hace desde ese punto en adelante»; 24-12: «se ataca lo rojo
+      # y se deja lo verde»): prueba por prueba, corre lo que no quedó verde en la revisión anterior del mismo camino y lo que toca el arreglo
+      - name: Reusar lo ya verde
+        id: reuso
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # 25-12 (T-LENTA): Chromium se baja MIENTRAS se decide qué reusar (24 s y 25 s, medidos en las 18 partes: iban uno detrás de otro). Si la parte
+        # no corre nada, sobra y no pasa nada. Lo espera y lo comprueba el paso «Chromium»
+        run: |
+          (r=0; cd tests/sim; timeout -k 10 90 npx playwright install --with-deps chromium > "$RUNNER_TEMP/chromium.log" 2>&1 || r=$?; echo $r > "$RUNNER_TEMP/chromium.rc") > /dev/null 2>&1 &
+          node tests/sim/reuso_ci.js ${{ matrix.shard }} 18
+
+      # Ronda 2772: la videollamada de verdad (videoframe.js: espejo, forma y encuadre de la imagen) usa Chromium con
+      # Playwright (cámara falsa en vertical); sin esto la prueba no arrancaba en GitHub
+      # 3007: las builds 3006 (intentos 1 y 2) se cayeron aquí porque el servidor no resolvía el espejo de apt de Ubuntu
+      # («Temporary failure resolving 'azure.archive.ubuntu.com'») al bajar 9 paquetes de FUENTES opcionales; las librerías que
+      # Chromium necesita ya vienen en la imagen. Si --with-deps falla, se instala solo Chromium (su descarga es de otro sitio).
+      - name: Chromium para las pruebas de videollamada
+        working-directory: ./tests/sim
+        if: steps.reuso.outputs.sim != 'reusa'
+        timeout-minutes: 20
+        run: |
+          # normal: ~40 s. 25-12: el espejo de Azure se atoró 18 min en una parte (rev/1bf201c) y 6 en otra (rev/4a7d9a2): 90 s por intento, el 2.º
+          # por el espejo principal de Ubuntu, y si no, solo Chromium
+          for i in $(seq 110); do [ -s "$RUNNER_TEMP/chromium.rc" ] && break; sleep 1; done
+          cat "$RUNNER_TEMP/chromium.log" || true
+          [ "$(cat "$RUNNER_TEMP/chromium.rc" 2>/dev/null)" = 0 ] || {
+            sudo pkill apt-get; sleep 2
+            sudo sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
+            timeout -k 10 90 npx playwright install --with-deps chromium
+          } || {
+            sudo pkill apt-get; echo "apt falló o se atoró (espejo de Ubuntu); instalo solo Chromium"
+            npx playwright install chromium
+          }
+
+      - name: Compilar el bundle para el simulador
+        if: steps.reuso.outputs.sim != 'reusa'
+        run: bash tests/sim/build.sh wip
+
+      - name: Nada sin definir en el código de la app
+        if: steps.reuso.outputs.sim != 'reusa'
+        run: node tests/sim/undef.js
+
+      - name: Pruebas del simulador
+        working-directory: ./tests/sim
+        if: steps.reuso.outputs.sim != 'reusa'
+        env:
+          CI_SHARD: ${{ matrix.shard }}/18
+          # SOLO LO ROJO (dueño 24-12): las que conservan su verde de la revisión anterior no corren (reuso_ci.js, solo_rojo.js)
+          CI_SALTA: ${{ steps.reuso.outputs.salta }}
+          # 12-12 (dueño): la cobertura (más lenta) ya no se mide en la revisión: la mide NEXOCHAT en el trabajo `cobertura`
+        run: node ci.js builds/wip
+
+      - name: Registros de las pruebas (si alguna falla)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: registros-pruebas-${{ github.run_number }}-parte${{ matrix.shard }}
+          path: tests/sim/last_logs_*.txt
+          retention-days: 7
+
+  # 25-12 (T-LENTA): las pruebas Kotlin iban delante de las del simulador en la parte 1 (~8 min) y esa parte acababa la última. Aquí corren a la vez.
+  kotlin:
+    needs: sello
+    if: needs.sello.outputs.pruebas == 'si'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -133,69 +221,20 @@ jobs:
         working-directory: ./tests/sim
         run: npm ci --no-audit --no-fund
 
-      # CI INCREMENTAL (dueño 12-12 19:53: «si da un error se corrige y la revisión se hace desde ese punto en adelante»; 24-12: «se ataca lo rojo
-      # y se deja lo verde»): prueba por prueba, corre lo que no quedó verde en la revisión anterior del mismo camino y lo que toca el arreglo
       - name: Reusar lo ya verde
         id: reuso
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node tests/sim/reuso_ci.js ${{ matrix.shard }} 12
+        run: node tests/sim/reuso_ci.js kotlin
 
       # Después de instalar las librerías del simulador: NetBgTest las usa para comparar con la app. FALLA RÁPIDO (dueño 12-12: #3306
-      # falló Kotlin y se supo 33 min después): va antes de Chromium (~9 min), así un rojo de Kotlin sale en ~3 min.
+      # falló Kotlin y se supo 33 min después): por eso va en su propio trabajo.
       # #3309 (12-12, causa medida): NetBg* leen el código real de tests/sim/builds/wip (netbg_helper.mjs); sin el bundle compilado
       # antes, 12 pruebas «no llegó URLS». El bundle (segundos) se compila aquí mismo, antes de Gradle.
       - name: Pruebas Kotlin (JVM)
-        if: matrix.shard == 1 && steps.reuso.outputs.kotlin != 'reusa'
+        if: steps.reuso.outputs.kotlin != 'reusa'
         working-directory: ./tests/kotlin
         run: (cd ../.. && bash tests/sim/build.sh wip) && gradle --no-daemon test
-
-      # Ronda 2772: la videollamada de verdad (videoframe.js: espejo, forma y encuadre de la imagen) usa Chromium con
-      # Playwright (cámara falsa en vertical); sin esto la prueba no arrancaba en GitHub
-      # 3007: las builds 3006 (intentos 1 y 2) se cayeron aquí porque el servidor no resolvía el espejo de apt de Ubuntu
-      # («Temporary failure resolving 'azure.archive.ubuntu.com'») al bajar 9 paquetes de FUENTES opcionales; las librerías que
-      # Chromium necesita ya vienen en la imagen. Si --with-deps falla, se instala solo Chromium (su descarga es de otro sitio).
-      - name: Chromium para las pruebas de videollamada
-        working-directory: ./tests/sim
-        if: steps.reuso.outputs.sim != 'reusa'
-        timeout-minutes: 20
-        run: |
-          # normal: ~40 s. 25-12: el espejo de Azure se atoró 18 min en una parte (rev/1bf201c) y 6 en otra (rev/4a7d9a2): 90 s por intento, el 2.º
-          # por el espejo principal de Ubuntu, y si no, solo Chromium
-          timeout -k 10 90 npx playwright install --with-deps chromium || {
-            sudo pkill apt-get; sleep 2
-            sudo sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
-            timeout -k 10 90 npx playwright install --with-deps chromium
-          } || {
-            sudo pkill apt-get; echo "apt falló o se atoró (espejo de Ubuntu); instalo solo Chromium"
-            npx playwright install chromium
-          }
-
-      - name: Compilar el bundle para el simulador
-        if: steps.reuso.outputs.sim != 'reusa'
-        run: bash tests/sim/build.sh wip
-
-      - name: Nada sin definir en el código de la app
-        if: steps.reuso.outputs.sim != 'reusa'
-        run: node tests/sim/undef.js
-
-      - name: Pruebas del simulador
-        working-directory: ./tests/sim
-        if: steps.reuso.outputs.sim != 'reusa'
-        env:
-          CI_SHARD: ${{ matrix.shard }}/12
-          # SOLO LO ROJO (dueño 24-12): las que conservan su verde de la revisión anterior no corren (reuso_ci.js, solo_rojo.js)
-          CI_SALTA: ${{ steps.reuso.outputs.salta }}
-          # 12-12 (dueño): la cobertura (más lenta) ya no se mide en la revisión: la mide NEXOCHAT en el trabajo `cobertura`
-        run: node ci.js builds/wip
-
-      - name: Registros de las pruebas (si alguna falla)
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: registros-pruebas-${{ github.run_number }}-parte${{ matrix.shard }}
-          path: tests/sim/last_logs_*.txt
-          retention-days: 7
 
   # MAPA SOLO EN NEXOCHAT (dueño 12-12 20:05): tras publicar (en paralelo con `build`, que no lo espera) se mide qué funciones de la app
   # ejecuta cada prueba (cobertura_hook.js), en 12 partes. Lo usan la zona (cobertura_baja.js) y el CI incremental (reuso_ci.js).
@@ -291,9 +330,9 @@ jobs:
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/mapa-cobertura
 
   build:
-    needs: [sello, tests]
+    needs: [sello, tests, kotlin]
     # H1: compila si las pruebas pasaron aquí, o si se saltaron porque el mismo árbol ya salió verde en la revisión de rev/*
-    if: ${{ github.ref == 'refs/heads/NEXOCHAT' && !cancelled() && needs.sello.result == 'success' && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.sello.outputs.pruebas == 'no')) }}
+    if: ${{ github.ref == 'refs/heads/NEXOCHAT' && !cancelled() && needs.sello.result == 'success' && ((needs.tests.result == 'success' && needs.kotlin.result == 'success') || (needs.tests.result == 'skipped' && needs.kotlin.result == 'skipped' && needs.sello.outputs.pruebas == 'no')) }}
     # 2945: fijado a 24.04 igual que `tests` (ver nota arriba) — restaura el entorno con el que se armó la 2943.
     runs-on: ubuntu-24.04
     timeout-minutes: 30

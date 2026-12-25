@@ -934,3 +934,11 @@ label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-heig
 #chat-via-ico { height: 44px; min-width: 40px; }
 .nx-chip, .e2e-verify, .e2e-qr-show, .e2e-qr-scan, .ble-req-accept, .ble-req-reject, #nexo-move-screen .move-close, .nx-add-empty-retry, .nx-add-empty-invite { min-height: 44px !important; }
 #chat-contact-info { min-height: 44px; box-sizing: border-box; justify-content: center; }
+
+/* F-96 (dueño 23-12 «Sí, agrégalas»): la letra, 12 px o más (la hora del mensaje iba en 10), y letra blanca que se lea sobre los botones de «Agregar»:
+   el celeste baja un tono (3,2:1; con #00c8ff era 1,96:1). Burbujas, avatares y los demás botones no cambian. Los toques de 44 px, D-15b y press.js.
+   Prueba: tests/sim/tamanos.js */
+:root { --nx-grad-btn: linear-gradient(135deg, #0098df, #a855f7); }
+.ble-btn-add-small { width: 44px !important; height: 44px !important; background: var(--nx-grad-btn) !important; }
+.ble-btn-scan-round, .ble-btn-scan-round.scanning, #ble-addid-btn, .ble-unread-badge { background: var(--nx-grad-btn) !important; }
+.msg-meta, .msg-time, .msg-late, .msg-edited, .ble-status-bar, #ble-status-text, .ble-contact-time { font-size: 12px; }

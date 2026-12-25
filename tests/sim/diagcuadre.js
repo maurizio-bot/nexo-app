@@ -6,7 +6,7 @@
 //     queda «sin ✓✓» (un solo hecho cierra los dos libros)
 //  Q2 la ✓✓ que llega por los dos lados (almacén y _onStatus con traza) cuenta UNA vez en el camino
 //  Q3 Σ «salieron» por camino = enviados; si falta camino apuntado, el resumen lo dice («sin camino apuntado: N»)
-//  Q4 el denominador de «chats con actividad» cuenta los chats (contactos + grupos): nunca «3 de 2»
+//  (Q4, los chats con actividad: el resumen ya no los cuenta, F-92; lo comprueba sinuso.js)
 // Uso: node diagcuadre.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -48,9 +48,6 @@ const { importSrc } = require('./srcmod');
     const txt = us.usageSummaryText(key) || '';
     const q3 = dlNum();
     ok('Q3_suma_por_camino', q3.s === q3.n || /sin camino apuntado: ?\d/.test(txt), JSON.stringify(q3) + ' ' + txt.split('\n').filter((l) => /salieron|enviados/.test(l)).join(' | '));
-    // Q4: 3 chats con actividad (c1, c2, c3), 2 contactos → «de 2 contactos» es falso
-    const q4 = /chats con actividad: (\d+) de (\d+)/.exec(txt);
-    ok('Q4_denominador_chats', !!q4 && +q4[1] <= +q4[2], (txt.match(/chats con actividad[^\n]*/) || [''])[0]);
   } catch (e) { fallos.push('error ' + String(e && e.stack || e).slice(0, 400)); }
   console.log = ol; global.setInterval = realSI;
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
