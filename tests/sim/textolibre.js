@@ -3,7 +3,8 @@
 //  L1-L3  acepta un relé y rechazan los otros dos (así le toca a cada par): los textos llegan antes de que acabe la pausa, una vez cada uno
 //  L4     rechazan los tres: igual
 //  L5     rechazan los tres y dicen «slow down»: en esa pausa no sale NINGÚN texto hacia ellos
-//  L6     rechazan los tres sin reponerse: dos pruebas por teléfono y por pausa, como mucho
+//  L6     rechazan los tres sin reponerse: dos pruebas por pausa entre todos
+//  L7     a la prueba le contestan «slow down»: no hay segunda
 // Uso: node textolibre.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -75,23 +76,27 @@ const esPesado = (ev) => ev.kind === 1064 || String(ev.content || '').length >= 
   A.win.bleInterface.togglePanel(); r.empareja = await addFound(A, 'B'); A.win.bleInterface.togglePanel(); await openChatWith(A, 'B'); sendText(A, 'hola B');
   r.en_linea_s = await waitFor(() => net.canReach(idB) && B.win.bleInterface.net.canReach(idA), 40000);
   radio.block(nA, nB); r.reparto_s = await waitFor(() => net._repToV(idB) && (net.peerReads(idB) || []).length === 3, 40000);
+  const deA = [], manda = net._send; // lo que A manda a un relé que ya tiene en pausa
+  net._send = function (x, arr) { const ev = arr[0] === 'EVENT' && arr[1]; if (ev && ev.kind === 1059 && !esPesado(ev) && x.coolUntil > Date.now() && Date.now() - x.limitAt > 1500) deA.push(Date.now()); return manda.call(this, x, arr); };
   const calma = async () => { rechaza = []; desde = 0; [A, B].forEach((p) => p.win.bleInterface.net.relays.forEach((x) => { x.coolUntil = 0; x.limitKind = ''; x.sonda = null; })); await sleep(3000); };
   const tramo = async (t, quienes, msg, archivo) => {
-    await calma(); rechaza = quienes; dice = msg; const v0 = visto.length, sale = new Map(), llega = new Map();
+    await calma(); rechaza = quienes; dice = msg; const v0 = visto.length, d0 = deA.length, sale = new Map(), llega = new Map();
     if (archivo) { await sendFile(A, 'grande' + t + '.bin', 300 * 1024, 7 + t); await waitFor(() => desde > 0, 15000); }
     const mira = async () => { (await B.win.vaultLoadMessages(idA)).forEach((m) => { if (sale.has(m.content) && !llega.has(m.content)) llega.set(m.content, Date.now() - sale.get(m.content)); }); return llega.size === 4; };
     for (let i = 0; i < 4; i++) { const x = 'texto ' + t + '-' + i; sale.set(x, Date.now()); sendText(A, x); for (let k = 0; k < 6; k++) { await sleep(100); await mira(); } }
     if (msg === NO) await waitFor(mira, 60000); else await sleep(11000);
     const v = visto.slice(v0).filter((q) => q[2] === 'texto' && q[3]), pausas = [A, B].map((p) => Math.max(...Array.from(p.win.bleInterface.net.relays.values()).map((x) => x.limitAt || 0)));
     const cuantos = (await B.win.vaultLoadMessages(idA)).filter((m) => sale.has(m.content)).length;
-    return { ms: Array.from(llega.values()), no_a_textos: v.length, tarde: v.filter((q) => q[0] - desde > 1500).length, copias: cuantos, pausas: pausas.map((x) => x - desde) };
+    return { ms: Array.from(llega.values()), no_a_textos: v.length, tarde: deA.length - d0, copias: cuantos, pausas: pausas.map((x) => x - desde) };
   };
   const bien = (x) => x.ms.length === 4 && Math.max(...x.ms) < 14000 && x.copias === 4;
   for (let k = 0; k < 3; k++) { r['L' + (k + 1) + '_info'] = await tramo(k, [0, 1, 2].filter((i) => i !== k), NO, true); r['L' + (k + 1)] = bien(r['L' + (k + 1) + '_info']); }
   r.L4_info = await tramo(3, [0, 1, 2], NO, false); r.L4 = bien(r.L4_info);
   r.L5_info = await tramo(4, [0, 1, 2], 'rate-limited: slow down', false); r.L5 = r.L5_info.no_a_textos > 0 && r.L5_info.tarde === 0;
-  dura = 1e9; r.L6_info = await tramo(5, [0, 1, 2], NO + ' ', false); r.L6 = r.L6_info.tarde > 0 && r.L6_info.tarde <= 4; // dos por teléfono y por pausa, como mucho
-  r.resultado = r.reparto_s !== null && ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  dura = 1e9; const des0 = logs.filter((l) => /se prueba ahora/.test(l)).length; r.L6_info = await tramo(5, [0, 1, 2], NO + ' ', false); r.L6 = r.L6_info.tarde === 2; // dos por pausa
+  r.L6_info.despierta = logs.filter((l) => /se prueba ahora/.test(l)).length - des0; r.L6 = r.L6 && r.L6_info.despierta <= 16; // ocho por teléfono y pausa
+  setTimeout(() => { dice = 'rate-limited: slow down'; }, 3000 + 2000); r.L7_info = await tramo(6, [0, 1, 2], NO + '  ', false); r.L7 = r.L7_info.tarde === 1; // a la prueba le dijo «slow down»
+  r.resultado = r.reparto_s !== null && ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('TEXTOLIBRE ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_textolibre.txt'), 'TEXTOLIBRE ' + JSON.stringify(r) + '\n' + logs.join('\n'));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('TEXTOLIBRE ' + JSON.stringify({ resultado: 'FALLO', error: String((e && e.stack) || e) })); process.exit(1); });
