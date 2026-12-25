@@ -17,6 +17,7 @@
 import { _sendTextTo } from './send.js';
 import { _getBLEContacts, _normId } from './ble_helpers.js';
 import { ratchetResync } from '../vault/e2e_ratchet.js';
+import { rxNoVuelve } from './rx_disco.js';
 
 var NEED_MAX = 100;           // ids pedidos por contacto como mucho
 var WINDOW_MAX = 60;          // mensajes propios reenviados por la ventana de tiempo como mucho
@@ -119,6 +120,7 @@ export function resyncOnAct(senderId, act) {
   if (!act || !/^nx[0-9a-z]{8}$/.test(nx)) return;
   if (act.st === 'ok') {
     console.log('[E2E] Desatasco con ' + nx + ' completo: reenvió ' + (Number(act.n) || 0) + ' mensaje(s)');
+    if (Array.isArray(act.no)) rxNoVuelve(nx, act.no); // F-180
     if (Array.isArray(act.need) && act.need.length) _resend(nx, act.need, 0, false);
     return;
   }
@@ -137,12 +139,13 @@ function _resend(nx, need, since, reply, nueva) {
   window.vaultLoadMessages(nx).then(function(msgs) {
     var now = Date.now(), floor = since ? Math.max(since - SINCE_MARGIN_MS, now - WINDOW_MAX_MS) : 0;
     var byNeed = {}; need.forEach(function(id) { byNeed[id] = 1; });
-    var pick = [], seen = {}, nWin = 0;
+    var pick = [], seen = {}, nWin = 0, avisos = {}, hay = {};
     (msgs || []).forEach(function(m) {
+      if (m && m._own === true) hay[m.msgId || m.messageId || m.id] = 1;
       if (!m || m._own !== true || m.attQuitado) return; // D-13: su archivo ya no está aquí; volver a mandarlo acabaría en ✗
       var id = m.msgId || m.messageId || m.id;
       if (!id || seen[id]) return;
-      if (typeof m.content === 'string' && m.content.indexOf('"act":"e2e"') >= 0) return; // los propios avisos, nunca
+      if (typeof m.content === 'string' && m.content.indexOf('"act":"e2e"') >= 0) { avisos[id] = 1; return; } // los propios avisos, nunca
       var want = !!byNeed[id];
       if (!want && floor && (m.timestamp || 0) >= floor && m.status !== 'read' && nWin < WINDOW_MAX) { want = true; nWin++; }
       if (!want) return;
@@ -179,7 +182,9 @@ function _resend(nx, need, since, reply, nueva) {
         // «Listo»: también le pido lo que yo no pude leer de él (si había algo apuntado)
         var mine = _need[nx] ? Array.from(_need[nx]) : [];
         _need[nx] = new Set();
-        _sendTextTo(nx, JSON.stringify({ type: 'nexo_act', act: 'e2e', st: 'ok', n: pick.length, need: mine }), '', true);
+        // F-180: y qué de lo pedido no va a volver: un aviso mío, o algo que ya no tengo. Sin decírselo, lo pedía cada vez que le llegaba
+        var no = need.filter(function(id) { return avisos[id] || (/^msg\d/.test(id) && !/_hd$/.test(id) && (msgs || []).length && !hay[id]); }); // lo de un grupo no está en este chat: no se sabe
+        _sendTextTo(nx, JSON.stringify(Object.assign({ type: 'nexo_act', act: 'e2e', st: 'ok', n: pick.length, need: mine }, no.length ? { no: no } : {})), '', true);
       }
     });
   }).catch(function(e) { console.warn('[E2E] Desatasco con ' + nx + ': no se pudo preparar el reenvío: ' + (e && e.message)); });
