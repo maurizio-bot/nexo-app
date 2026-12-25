@@ -65,7 +65,7 @@ export const ackIncoming = {
       if (type === 'sr') { this._handleSessionSyncResponse(deviceId, msg); return true; }
       if (type === 'sd') { this._handleSyncDiff(deviceId, msg); return true; } // S1: sincronía por tramos (ble_sync.js)
       if (type === 'c' || type === 'f') {
-        this._handleIncomingChunk(deviceId, msg, type, dataObj.ts, dataObj.entero, dataObj.at);
+        this._handleIncomingChunk(deviceId, msg, type, dataObj.ts, dataObj.entero, dataObj.at, dataObj.medio);
         return true;
       }
       if (type === 'fm' || type === 'fd') {
@@ -79,8 +79,8 @@ export const ackIncoming = {
   },
   // rxTs: cuándo llegó este trozo (con la app cerrada, cuándo lo guardó la parte nativa)
   // guardado: el nativo lo tiene ENTERO en su buzón y ya lo confirmó (F-37): no se puede descartar esperando un reenvío
-  // at (F-168): cuándo lo mandó el otro, si sale de lo que el nativo guardó de internet; sin él, ahora
-  _handleIncomingChunk(deviceId, msg, type, rxTs, guardado, at) {
+  // at (F-168): cuándo lo mandó el otro (internet); sin él, ahora. medio: el nativo solo tiene parte de ese intento
+  _handleIncomingChunk(deviceId, msg, type, rxTs, guardado, at, medio) {
     var self = this;
     var msgId = msg.m || msg.msgId;
     var idx = (typeof msg.i === 'number') ? msg.i : msg.idx;
@@ -137,7 +137,10 @@ export const ackIncoming = {
     var buf = self.incomingBuffers.get(msgId);
     if (buf && buf._loading) return;   // 3007: se está trayendo del teléfono lo ya recibido para juntarlo
     // F-168: medio intento guardado por el nativo no tira lo que ya tengo de otro igual o más nuevo (el relé no lo repite)
-    if (buf && at && !guardado && ((msg.a || '') !== (buf.a || '') || total !== buf.total) && at <= (buf.at || 0)) return;
+    if (medio) {
+      var tengo = buf || (_isNetDevice(deviceId) && !self._bigxAjeno(self._bigxIn.get(msgId), deviceId) && self._bigxIn.get(msgId)); // o a medias en el disco
+      if (tengo && ((msg.a || '') !== (tengo.a || '') || total !== tengo.total) && !(at > (tengo.at || 0) && buf)) return;
+    }
     // 3007: archivo grande por internet a medias guardado en el teléfono (p. ej. tras reiniciarse la app) → seguir donde iba
     if (!buf && type !== 'c' && _isNetDevice(deviceId)) buf = self._bigxRestore(deviceId, msgId, msg, total);
     // M1b (06-12): el primer trozo de un intento que SIGUE (ro = desde qué carácter, ra = la marca del intento que tengo a medias): lo
@@ -150,7 +153,7 @@ export const ackIncoming = {
         buf._loading = true;
         self._bigxTrae(buf, msgId).then(function() {
           buf._loading = false;
-          if (self.incomingBuffers.get(msgId) === buf) self._handleIncomingChunk(deviceId, msg, type, rxTs, guardado, at);
+          if (self.incomingBuffers.get(msgId) === buf) self._handleIncomingChunk(deviceId, msg, type, rxTs, guardado, at, medio);
         }, function() { buf._loading = false; });
         return;
       }

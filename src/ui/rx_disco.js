@@ -123,11 +123,13 @@ export function rxTandaIni(bi, via) {
 function _abierta(bi, via) { var x = null; _tandas.forEach(function(t) { if (t.bi === bi && t.via === via && t.abierta) x = t; }); return x; }
 /** Un paquete de internet que da el nativo (tn = { t: su tanda, ev: su sobre, at: cuándo se mandó }). Un mensaje que llegó entero en trozos se
  *  guarda después de juntarlo: se cuentan, para esperarlo (los ocultos, q:1, no se guardan en un chat). true: es un trozo y espera a que la tanda
- *  esté recogida (rxTandaTrozos). F-168: entrando de uno en uno, medio intento viejo tapaba al nuevo entero, o al revés. */
-export function rxTandaRed(tn, nx, p) {
-  var t = tn.t, o = t.abierta ? _trozo(p) : null;
-  if (!o) return false;
-  _apunta(t, o, nx, tn.ev, tn.at).items.push({ nx: nx, p: p, at: tn.at, ts: Date.now() });
+ *  esté recogida (rxTandaTrozos). F-168: entrando de uno en uno, medio intento viejo tapaba al nuevo entero, o al revés. Lo que llega en vivo de un
+ *  envío que está esperando, espera con él. */
+export function rxTandaRed(bi, tn, nx, p) {
+  var t = (tn && tn.t) || _abierta(bi, 'red'), o = t && t.abierta ? _trozo(p) : null;
+  if (!o || (!(tn && tn.t) && !t.trozos.has(nx + '|' + o.m))) return false;
+  var at = (tn && tn.at) || Date.now();
+  _apunta(t, o, nx, tn && tn.ev, at).items.push({ i: o.i, nx: nx, p: p, at: at, ts: Date.now() });
   return true;
 }
 /** Recogida la tanda: de cada envío entra UN intento, el último que esté entero o, si no hay, el más nuevo (y antes, aquel del que sigue: ra). */
@@ -136,7 +138,7 @@ export function rxTandaTrozos(t) {
     var l = Array.from(x.ints.values()), nuevo = function(m, y) { return !m || y.at >= m.at ? y : m; };
     var ent = l.filter(_lleno).reduce(nuevo, null), y = ent || l.reduce(nuevo, null), fila = [];
     while (y && fila.indexOf(y) < 0) { fila.unshift(y); var ra = y.ra; y = ra === null ? null : l.filter(function(z) { return z.a === ra; }).reduce(nuevo, null); }
-    fila.forEach(function(z) { z.items.forEach(function(it) {
+    fila.forEach(function(z) { z.items.sort(function(a, b) { return a.i - b.i; }).forEach(function(it) {
       try { t.bi._onNetPayload(it.nx, it.p, false, null, { guardado: !!ent, at: it.at, ts: it.ts }); } catch (e) { console.warn('[NET] Trozo guardado por el teléfono sin procesar: ' + ((e && e.message) || e)); } // i18n-ok: registro
     }); z.items = []; });
     l.forEach(function(z) { z.items = []; });
@@ -149,8 +151,8 @@ function _trozo(p) {
 // Por quien lo manda y su id: otro con el mismo id no tapa ni completa el suyo
 function _apunta(t, o, nx, ev, at) {
   var kx = (nx || '') + '|' + o.m, x = t.trozos.get(kx) || { id: o.m, ints: new Map(), q: false, evs: new Set() }, k = (o.a || '') + '/' + o.n; // F-168: cada intento por su cuenta
-  var y = x.ints.get(k) || { a: o.a || '', n: o.n, i: new Set(), ra: null, at: 0, items: [] };
-  y.i.add(o.i); y.at = Math.max(y.at, at || 0); if (o.i === 0 && o.ro !== undefined) y.ra = String(o.ra || '');
+  var y = x.ints.get(k) || { a: o.a || '', n: o.n, i: new Set(), ra: null, at: Infinity, items: [] };
+  y.i.add(o.i); y.at = Math.min(y.at, at || 0); if (o.i === 0 && o.ro !== undefined) y.ra = String(o.ra || '');
   x.ints.set(k, y); if (ev) x.evs.add(ev); if (o.q === 1) x.q = true;
   t.trozos.set(kx, x);
   return y;
@@ -206,19 +208,19 @@ async function _asentada(t) {
   await rxSavesPending();
   while (bi._rxDurable && bi._rxDurable.size) await Promise.all(Array.from(bi._rxDurable.values()));
   await vaultFlushAll(); // estados y contactos, que se agrupan 300 ms
-  if ((bi._rxFallos || 0) !== t.fallos) { t.por = 'el disco no guardó'; return false; } // el disco falló: nunca se confirma
+  if ((bi._rxFallos || 0) !== t.fallos) { t.por = 'el disco no guardó'; return false; } // el disco falló: nunca se confirma; i18n-ok: registro
   // F-73b: medio envío en trozos (el resto no ha llegado) está solo en la memoria de la app: el nativo conserva su parte, como mucho un día
   // F-125: por internet se confirma lo demás de la tanda y se dice qué sobres siguen (los de ese medio envío). Antes no se confirmaba nada en
   // 24 h: lo guardado llegaba a su tope y, lleno, el nativo ya no guardaba ni confirmaba lo que llegaba con la app cerrada
   var medias = _medias(t);
-  if (medias.some(function(x) { return !x.evs.size; })) { t.por = 'medio envío'; return false; }
+  if (medias.some(function(x) { return !x.evs.size; })) { t.por = 'medio envío'; return false; } // i18n-ok: registro
   t.quedan = []; medias.forEach(function(x) { x.evs.forEach(function(e) { t.quedan.push(e); }); });
   if (_dudas(t)) duda = true;
   // Sin noticia de si algo se guardó, se vuelve a mirar en la próxima tanda; a la 3.ª se confirma, para que algo
   // que no va a llegar nunca no llene el disco del nativo (lleno, deja de recibir)
   var solo = Array.from(t.puntos).some(function(id) { return _retenido(bi, id, null, true); }), una = bi._rxUna || (bi._rxUna = {});
   if (!duda && !solo) { _vueltas(t.via, 0); return true; }
-  t.por = duda ? 'no se sabe si algo se guardó' : 'algo está solo en memoria';
+  t.por = duda ? 'no se sabe si algo se guardó' : 'algo está solo en memoria'; // i18n-ok: registro
   // lo que solo está en memoria cuenta una vez por arranque: mientras la app vive, sigue ahí
   if (!duda && una[t.via]) return false;
   una[t.via] = true;
@@ -230,7 +232,7 @@ export function rxTandaFin(t) {
   t.abierta = false;
   if (!t.bi) { _tandas.delete(t); return Promise.resolve(false); }
   var tope; // un guardado que no contesta: sin confirmar
-  return Promise.race([_asentada(t).catch(function() { return false; }), new Promise(function(r) { tope = setTimeout(function() { t.por = 'el disco no contesta'; r(false); }, TANDA_MS); })])
+  return Promise.race([_asentada(t).catch(function() { return false; }), new Promise(function(r) { tope = setTimeout(function() { t.por = 'el disco no contesta'; r(false); }, TANDA_MS); })]) // i18n-ok: registro
     .then(function(ok) { clearTimeout(tope); _tandas.delete(t); return ok; });
 }
 /** La app guardó lo que el nativo le dio hasta esas marcas. */
