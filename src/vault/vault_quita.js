@@ -1,6 +1,6 @@
 // vault_quita.js — D-13 (dueño 22-12): quitar del teléfono el ARCHIVO de un mensaje (el tope de espacio de un chat, src/ui/tope_chat.js) y dejar el
 // mensaje: su texto, su nombre y su hora siguen. La marca attQuitado va primero al disco y después se borran los archivos: si la app muere en
-// medio, el mensaje queda bien y el archivo suelto lo recoge la pasada siguiente. Con la marca puesta, una copia repetida, un HD tardío, Fénix o
+// medio, el mensaje queda bien y el archivo suelto lo recoge la pasada siguiente (el id de un grande queda en la marca hasta que se borre). Con la marca puesta, una copia repetida, un HD tardío, Fénix o
 // la sincronía no lo devuelven (vault_messages.js).
 import { idxDe } from '../core/id_autor.js';
 import { _nativePlugin, _safeNativeCall, _msgCache, _normId, _withMsgLock } from './vault_shared.js';
@@ -30,17 +30,28 @@ export async function vaultQuitaAdjunto(contactNexoId, msgId, vale) {
     if (i < 0 || l[i].attQuitado || !vale(l[i], l)) return false;
     var m = viejo = conMeta(l[i]), meta = Object.assign({}, m.attachmentMeta || {});
     ['thumb', 'blobPtr', 'cita', 'big', 'lazyRef', 'fullRef', 'thumbOnly'].forEach(function(k) { delete meta[k]; });
-    l[i] = Object.assign({}, m, { attQuitado: { t: Date.now(), s: Number(meta.size) || 0 }, attachmentPayload: null, attachmentRef: null, hdRef: null, hdStatus: null, attachmentMeta: meta });
+    var marca = { t: Date.now(), s: Number(meta.size) || 0 }, big = m.attachmentMeta && m.attachmentMeta.big;
+    if (big && big.id) marca.big = String(big.id);
+    l[i] = Object.assign({}, m, { attQuitado: marca, attachmentPayload: null, attachmentRef: null, hdRef: null, hdStatus: null, attachmentMeta: meta });
     _persistMessages(cid, l);
     return true;
   });
   if (!ok || !(await vaultMessagesDurable(cid, msgId))) return ok; // sin la marca en el disco no se borra nada
-  vaultQuitaArchivos(viejo);
+  vaultQuitaArchivos(cid, viejo);
   return true;
 }
 /** Sus archivos: el adjunto, el HD, la miniatura y el grande. */
-export function vaultQuitaArchivos(m) {
-  _deleteMessageFiles(m, m.msgId || m.messageId);
-  var big = m.attachmentMeta && m.attachmentMeta.big, pl = _nativePlugin();
-  if (big && big.id && pl && typeof pl.bigDelete === 'function') _safeNativeCall(pl, 'bigDelete', { id: big.id, from: m._own ? '' : _normId(m.senderNexoId || '') }).catch(function() {});
+export function vaultQuitaArchivos(cid, m) {
+  var id = m.msgId || m.messageId;
+  _deleteMessageFiles(m, id);
+  var big = (m.attQuitado && m.attQuitado.big) || ((m.attachmentMeta && m.attachmentMeta.big) || {}).id, pl = _nativePlugin();
+  if (!big || !pl || typeof pl.bigDelete !== 'function') return;
+  _safeNativeCall(pl, 'bigDelete', { id: big, from: m._own ? '' : _normId(m.senderNexoId || '') }).then(function() {
+    return _withMsgLock(cid, async function() {
+      var l = _msgCache.has(cid) ? _msgCache.get(cid).slice() : (await vaultLoadMessages(cid)), i = idxDe(l, id, '');
+      if (i < 0 || !l[i].attQuitado || !l[i].attQuitado.big) return;
+      l[i] = Object.assign({}, l[i], { attQuitado: { t: l[i].attQuitado.t, s: l[i].attQuitado.s } });
+      _persistMessages(cid, l);
+    });
+  }).catch(function() {}); // no se borró: la marca lo recuerda y se intenta en la pasada siguiente
 }

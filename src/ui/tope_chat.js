@@ -2,9 +2,10 @@
  * D-13 (dueño 22-12: «tope de espacio por contacto: borra primero archivos viejos ya vistos, nunca textos»). Información del chat → «Espacio de
  * este chat»: lo que ocupa y un tope que pone la persona (de fábrica, ninguno). Al pasarlo se quitan los archivos más viejos ya vistos hasta
  * volver a caber; el mensaje queda, con su nombre y su texto (vault_quita.js). Solo de este teléfono: al otro no se le quita nada.
- * NUNCA se quita: texto; lo no visto (con algo sin leer en el chat, nada de lo recibido) ni un audio sin escuchar; lo mío sin entregar o con su HD
+ * NUNCA se quita: texto; lo no visto (con algo sin leer en el chat, nada de lo recibido; ni lo que llegó después de la última vez que se abrió el
+ * chat: la sincronía de un grupo trae fotos viejas sin aviso) ni un audio sin escuchar; lo mío sin entregar o con su HD
  * por mandar; «ver una vez»; lo destacado o fijado; lo de las últimas 24 h; Notas para ti; la evidencia de un bloqueo (va en su almacén).
- * Se guarda en nexo_topes.json. Se mira al ponerlo, un minuto después de abrir la app y cada hora.
+ * Se guarda en nexo_topes.json: los topes y cuándo se vio cada chat. Se mira al ponerlo, un minuto después de abrir la app y cada hora.
  */
 import { t } from './i18n.js';
 import { openSheet } from './chat_sheet.js';
@@ -23,14 +24,14 @@ import { idArchivo } from '../core/id_autor.js';
 export var TOPE_FILE = 'nexo_topes.json';
 var MB = 1024 * 1024, OPCIONES = [100 * MB, 250 * MB, 500 * MB, 1024 * MB, 2048 * MB], RECIENTE_MS = 24 * 3600000;
 var ID_RE = /^(nx|gr)[0-9a-z]{8}$/;
-var _guard = storeGuard(TOPE_FILE, function() { _save(); }), _m = {}, _tocado = {}, _enMarcha = {};
+var _guard = storeGuard(TOPE_FILE, function() { _save(); }), _m = {}, _visto = {}, _tocado = {}, _enMarcha = {}, _abierto = '';
 
 function _n(id) { return String(id || '').toLowerCase().trim(); }
 function _pl() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _id(m) { return m && (m.msgId || m.messageId); }
 function _save() {
   var p = _pl();
-  if (p && typeof p.saveToFile === 'function' && !_guard.hold()) { try { Promise.resolve(p.saveToFile({ filename: TOPE_FILE, content: JSON.stringify({ topes: _m, savedAt: Date.now() }) })).catch(function() {}); } catch (e) {} }
+  if (p && typeof p.saveToFile === 'function' && !_guard.hold()) { try { Promise.resolve(p.saveToFile({ filename: TOPE_FILE, content: JSON.stringify({ topes: _m, visto: _visto, savedAt: Date.now() }) })).catch(function() {}); } catch (e) {} }
 }
 /** El tope del chat en bytes; 0 = sin tope. */
 export function topeDe(cid) { return _m[_n(cid)] || 0; }
@@ -41,13 +42,20 @@ export function ponTope(cid, bytes) {
   if (bytes > 0) _m[cid] = bytes; else delete _m[cid];
   _save();
 }
-export function olvidaTope(cid) { if (topeDe(cid)) ponTope(cid, 0); }
+export function olvidaTope(cid) { cid = _n(cid); if (!_m[cid] && !_visto[cid]) return; delete _visto[cid]; _tocado[cid] = 1; delete _m[cid]; _save(); }
+// El chat está a la vista ahora: lo que haya llegado hasta aquí cuenta como visto
+function _loVe(cid) {
+  if (!ID_RE.test(cid) || esNotas(cid) || document.visibilityState === 'hidden') return;
+  _visto[cid] = Date.now(); _save();
+}
 export function loadTopes() {
   var p = _pl();
   if (!p || typeof p.loadFromFile !== 'function') return Promise.resolve();
   return _guard.load(p, function(d) {
     var src = (d && d.topes) || {};
     Object.keys(src).forEach(function(k) { var v = Number(src[k]); if (ID_RE.test(k) && v > 0 && isFinite(v) && !_tocado[k]) _m[k] = v; });
+    var vi = (d && d.visto) || {};
+    Object.keys(vi).forEach(function(k) { var v = Number(vi[k]); if (ID_RE.test(k) && v > 0 && isFinite(v) && !_tocado[k]) _visto[k] = Math.max(v, _visto[k] || 0); });
   }).catch(function() {});
 }
 
@@ -67,16 +75,18 @@ function _grande(m) { var b = m.attachmentMeta && m.attachmentMeta.big, f = wind
 export function pesoDe(m, pesos) {
   return _refs(m).reduce(function(s, f) { return s + (pesos[f] || 0); }, 0) + (_grande(m) ? Number(m.attachmentMeta.size) || 0 : 0);
 }
-/** ¿Se puede quitar su archivo? c = { now, leido: nada sin leer en el chat, fijado(id), sinOir(id, ts) } */
+/** ¿Se puede quitar su archivo? c = { now, leido: nada sin leer en el chat, visto: cuándo se vio el chat por última vez, grupo, fijado(id), sinOir(id, ts) } */
 export function quitable(m, lista, c) {
   var meta = (m && m.attachmentMeta) || {}, id = _id(m);
   if (!id || m.attQuitado || m.deleted || m.hidden || m.onceSeen || meta.once || m.starred || c.fijado(id)) return false;
   if (meta.big && (m._own || _grande(m) !== 'got')) return false; // el mío puede que aún me lo pidan (su ✓✓ es de la tarjeta); el que no bajé, aún se puede pedir
   if (!m.attachmentRef && !meta.big) return false;
-  if (!(c.now - Math.max(Number(m.timestamp) || 0, Number(m.rxTs) || 0) >= RECIENTE_MS)) return false;
+  if (!(c.now - Math.max(Number(m.timestamp) || 0, Number(m.rxTs) || 0, Number(m.llego) || 0) >= RECIENTE_MS)) return false;
   if (m.attachmentRef && lista.some(function(x) { return _id(x) !== id && (x.attachmentRef === m.attachmentRef || x.hdRef === m.attachmentRef); })) return false;
   if (m._own) return (m.status === 'delivered' || m.status === 'read') && (!m.hdStatus || m.hdStatus === 'sent');
-  return c.leido && !(m.attachmentType === 'audio' && c.sinOir(id, m.rxTs || m.timestamp));
+  if (!c.leido || !(c.visto > (Number(m.llego) || 0))) return false; // (lo de antes de apuntar «llego»: basta haber abierto el chat desde entonces)
+  // un audio traído por la sincronía lleva su hora vieja; si no consta cuándo llegó, en un grupo solo vale que se haya oído
+  return !(m.attachmentType === 'audio' && c.sinOir(id, m.llego || m.rxTs || (c.grupo ? Infinity : m.timestamp)));
 }
 /** Los archivos que hay que quitar para caber en el tope, del más viejo al más nuevo. → { ocupa, quita: [m…], libera } */
 export function planTope(msgs, tope, pesos, c) {
@@ -98,7 +108,7 @@ async function _mira(cid, tope) {
   await loadHeard();
   var pesos = await _pesos(), msgs = await vaultLoadMessages(cid);
   if (!pesos || !msgs || vaultChatUnreadable(cid)) return null;
-  var c = { now: Date.now(), leido: _leido(cid), fijado: function(id) { return !pinsListos() || isPinned(cid, id); }, sinOir: isUnheard };
+  var c = { now: Date.now(), leido: _leido(cid), visto: _visto[cid] || 0, grupo: cid.indexOf('gr') === 0, fijado: function(id) { return !pinsListos() || isPinned(cid, id); }, sinOir: isUnheard };
   return Object.assign(planTope(msgs, tope, pesos, c), { c: c, msgs: msgs, pesos: pesos });
 }
 /** Aplica el tope del chat. → cuántos archivos quitó */
@@ -111,8 +121,8 @@ export async function aplicaTope(cid) {
     var r = await _mira(cid, topeDe(cid));
     if (!r) return 0;
     // la app murió entre marcar y borrar: su archivo sigue ahí
-    var sueltos = r.msgs.filter(function(m) { return m.attQuitado && _refs(Object.assign({}, m, { attachmentRef: vaultAttFileName(idArchivo(m)), hdRef: vaultHdFileName(idArchivo(m)) })).some(function(f) { return f in r.pesos; }); });
-    for (var k = 0; k < sueltos.length; k++) if (await vaultMessagesDurable(cid, _id(sueltos[k]))) vaultQuitaArchivos(sueltos[k]); // (con la marca ya en el disco)
+    var sueltos = r.msgs.filter(function(m) { return m.attQuitado && (m.attQuitado.big || _refs(Object.assign({}, m, { attachmentRef: vaultAttFileName(idArchivo(m)), hdRef: vaultHdFileName(idArchivo(m)) })).some(function(f) { return f in r.pesos; })); });
+    for (var k = 0; k < sueltos.length; k++) if (await vaultMessagesDurable(cid, _id(sueltos[k]))) vaultQuitaArchivos(cid, sueltos[k]); // (con la marca ya en el disco)
     for (var i = 0; i < r.quita.length && topeDe(cid); i++) {
       var id = _id(r.quita[i]);
       if (await vaultQuitaAdjunto(cid, id, function(m, l) { r.c.leido = _leido(cid); return quitable(conMeta(m), l, r.c); })) { n++; _repinta(id, r.quita[i]); }
@@ -124,7 +134,7 @@ export async function aplicaTope(cid) {
 function _repinta(id, m) {
   var el = document.querySelector('.message[data-msg-id="' + id + '"] .msg-content');
   if (!el) return;
-  var cap = el.querySelector('.msg-caption'); el.textContent = ''; pintaQuitado(el, m); if (cap) el.appendChild(cap);
+  var cap = el.querySelector('.msg-caption'), cita = el.querySelector('.msg-quote'); el.textContent = ''; if (cita) el.appendChild(cita); pintaQuitado(el, m); if (cap) el.appendChild(cap);
 }
 /** La burbuja de un mensaje con el archivo quitado: su nombre (si lo tenía) y por qué ya no está. */
 export function pintaQuitado(host, m) {
@@ -165,5 +175,11 @@ async function _elige(cid, b) {
 if (typeof window !== 'undefined') {
   var todos = function() { Object.keys(_m).reduce(function(p, c) { return p.then(function() { return aplicaTope(c); }); }, Promise.resolve()); };
   setTimeout(todos, 60000); setInterval(todos, 3600000); // lo de las últimas 24 h no se toca: basta mirar cada hora
+  window.addEventListener('nexo:ble:openChat', function(e) {
+    var d = (e && e.detail) || {}, c = d.contact || {};
+    _abierto = _n(d.contactId || c.nexoId || c.deviceUUID || c.id); _loVe(_abierto);
+  });
+  window.addEventListener('nexo:ble:closeChat', function() { if (_abierto) _loVe(_abierto); _abierto = ''; });
+  document.addEventListener('visibilitychange', function() { if (_abierto) _loVe(_abierto); });
   window.NEXO_tope = { pon: ponTope, de: topeDe, aplica: aplicaTope, abre: abreTope };
 }

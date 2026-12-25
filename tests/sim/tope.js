@@ -69,7 +69,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await pon('msgmio1', 11, { _own: true, senderNexoId: undefined });
   await pon('msgfoto1', 10); await pon('msgfoto2', 9, { attachmentMeta: { format: 'jpeg', size: 2250, rp: { id: 'msgtexto1', a: idA, s: 'lo que cita' } } });
   await pon('msgdoc1', 8, { attachmentType: 'file', attachmentMeta: { name: 'contrato.pdf', size: 2250, caption: 'pie de msgdoc1' } });
-  await pon('msgestre', 7.5, { starred: true });
+  await pon('msgestre', 7.5); await B.win.vaultPatchMessage(idA, 'msgestre', { starred: true });
   await pon('msghoy', 1 / 24);
   // grandes (van aparte de su mensaje): uno que recibí y aún no bajé, y uno mío que el otro aún puede pedir: ni cuentan ni se quitan
   const grande = (id, dias, x) => pon(id, dias, Object.assign({ attachmentType: 'video', attachmentPayload: null, attachmentMeta: { name: id + '.mp4', size: 900 * 1048576, big: { id: id, k: 'k' } } }, x));
@@ -119,6 +119,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.tope_sigue = T().de(idA) === 250 * 1048576;
   await T().aplica(idA); r.recoge_suelto = await waitFor(() => !nB.files.has(suelto), 3000);
   r.tras_reabrir = (await quitados()) === 'msgmio1,msgfoto1,msgfoto2,msgdoc1';
+  await openChat(B); await sleep(500);
   // el grande que sí bajé cuenta y se quita, con su archivo
   const bd = [], pl = B.win.Capacitor.Plugins.NexoBLE, bd0 = pl.bigDelete; let falla = true; pl.bigDelete = (x) => { if (falla) return Promise.reject(new Error('la app murió')); bd.push(x.id + '|' + x.from); return bd0(x); };
   B.win.bleInterface.bigFiles.saved.msggrande1 = 'got';

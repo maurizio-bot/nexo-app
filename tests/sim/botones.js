@@ -36,7 +36,8 @@ function base() {
     if (window.__fotos) return; window.__fotos = 1; const pl = window.Capacitor.Plugins.NexoBLE, lf = pl.listFiles.bind(pl), D = 86400000, cv = document.createElement('canvas'); cv.width = 320; cv.height = 240; const g = cv.getContext('2d');
     pl.listFiles = async (x) => { const l = await lf(x); return { files: l.files, sizes: l.files.map((f) => (/^nexo_att_/.test(f) ? 120 * 1048576 : 0)) }; };
     for (let i = 0; i < 4; i++) { for (let k = 0; k < 400; k++) { g.fillStyle = 'hsl(' + (i * 90 + k % 60) + ',60%,' + (30 + k % 40) + '%)'; g.fillRect((k * 37) % 320, (k * 53) % 240, 40, 30); }
-      await window.vaultAppendMessage(window.idB, { msgId: 'msgviejo' + i, messageId: 'msgviejo' + i, _own: false, senderNexoId: window.idB, status: 'delivered', timestamp: Date.now() - (9 - i) * D, content: '[adjunto]', attachmentType: i === 1 ? 'file' : 'image', attachmentPayload: cv.toDataURL('image/jpeg', 0.9).split(',')[1], attachmentMeta: Object.assign({ format: 'jpeg', size: 120 * 1048576 }, i === 1 ? { name: 'contrato.pdf', mime: 'application/pdf' } : { caption: 'Foto del viaje ' + (i + 1) }) }); }
+      const reloj = Date.now, cuando = reloj() - (9 - i) * D; Date.now = () => cuando; // (llegaron entonces)
+      await window.vaultAppendMessage(window.idB, { msgId: 'msgviejo' + i, messageId: 'msgviejo' + i, _own: false, senderNexoId: window.idB, status: 'delivered', timestamp: cuando, content: '[adjunto]', attachmentType: i === 1 ? 'file' : 'image', attachmentPayload: cv.toDataURL('image/jpeg', 0.9).split(',')[1], attachmentMeta: Object.assign({ format: 'jpeg', size: 120 * 1048576 }, i === 1 ? { name: 'contrato.pdf', mime: 'application/pdf' } : { caption: 'Foto del viaje ' + (i + 1) }) }); Date.now = reloj; }
   };
   window.sec = async (k) => { if (!document.getElementById('nexo-settings-sheet')) { c('#nexo-settings-btn'); await z(700); } c('.nx-set-row[data-sec="' + k + '"]'); await z(500); };
   window.llamada = (st) => {

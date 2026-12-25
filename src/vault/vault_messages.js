@@ -548,7 +548,7 @@ async function _appendMessageNow(cid, message) {
   if (!existing && !normalized._own) { await _tombsLoad(); if (vaultBorradoPorMi(cid, msgId, normalized.senderNexoId)) { console.log('[CHAT] ' + msgId + ' vuelve a llegar y lo borré: se confirma y no vuelve al chat'); return null; } } // S-29 (i18n-ok: registro)
   var ajeno = idEnLista(messages, existing, normalized, cid); /* SEG-M5b: ese id ya es de otro en este chat: entra aparte, con su id de aquí */ if (ajeno) { msgId = message.msgId = message.messageId = ajeno; _gone.delete(ajeno); existingIdx = idxDe(messages, ajeno); existing = messages[existingIdx] || null; if (!existing && vaultBorradoPorMi(cid, ajeno)) return null; }
   // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
-  if (!existing && !normalized._own) {
+  if (!existing && !normalized._own) { normalized.llego = Date.now(); // D-13: cuándo entró en este teléfono, sea por donde sea (la hora del mensaje puede ser de hace días)
     try { var sa = window.bleInterface && window.bleInterface.ackSystem, wantTs = sa && typeof sa.syncPlaceIncoming === 'function' ? sa.syncPlaceIncoming(msgId) : 0; if (wantTs) normalized.timestamp = wantTs; } catch (e) {}
     // F-11a (dueño 21-12, diag 3566: 5 audios del 25-11 entraron al final del chat): lo que el emisor tuvo en cola llega tarde. Entra por la
     // hora en que se ESCRIBIÓ (la del msgId: va en el AAD del cifrado E2E, el relé no la cambia), en su lugar y con la marca «llegó tarde»

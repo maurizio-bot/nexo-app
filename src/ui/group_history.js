@@ -118,7 +118,12 @@ export function onHistoryQuery(from, act) {
         o.at = m.attachmentType; o.am = _wireMeta(m.attachmentMeta);
         var pl = typeof m.attachmentPayload === 'string' ? m.attachmentPayload : '';
         if (pl && pl.length > 16 && pl.length <= HIST_ATT_MAX * 4 / 3) o.ap = pl;
-        else { o.at = null; o.am = null; o.c = '📎 ' + t('grp_hist_big', 'Archivo grande no incluido en el historial') + ((m.attachmentMeta && m.attachmentMeta.name) ? ': ' + corta(m.attachmentMeta.name, 80) : ''); }
+        else { // D-13: el quitado para liberar espacio no era «grande»; y el pie es texto: viaja siempre
+          var mm = m.attachmentMeta || {};
+          o.at = null; o.am = null;
+          o.c = '📎 ' + (m.attQuitado ? t('tope_gone', 'Se quitó para liberar espacio') : t('grp_hist_big', 'Archivo grande no incluido en el historial')) + (mm.name ? ': ' + corta(mm.name, 80) : '') +
+            (typeof mm.caption === 'string' && mm.caption.trim() && !mm.once ? '\n' + corta(mm.caption, 1000) : '');
+        }
       }
       if (o.c.length > HIST_PART) o.c = corta(o.c, 2000);
       if (!o.at && !m._own) o.gf = grpFirmaForma(m.gf);
