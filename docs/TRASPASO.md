@@ -1,7 +1,8 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · APK 3836 publicada y verde (25-12 04:57 UTC, rev/bdc62c1) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-25dic-av en marcha, 25-12)
+## S = A en TANDAS (la que sigue releva a S-25dic-av, 25-12)
 - F-170 + F-172 (SIN D-13): en rev/b58a8af (claude/f170-reles, run 51727905078), sobre lo publicado de bdc62c1. Todo verde en local (--cambio, Kotlin 1134, lectura en frío). La publica coordinación; si sale roja, arreglar solo eso
-- D-13: claude/f170-d13, espera el visto del dueño (lo pide coordinación); botones.js verde. Al ir, juntarla sobre lo publicado. Capturas en nexo-private capturas/D-13_capturas_25-12.png
+- D-13: claude/f170-d13 @ ea2bf4c13, sobre rev/b58a8af, NOVEDADES solo suyas; su --cambio lo corre S-25dic-av (resultado en la fila). Espera el visto del dueño (lo pide coordinación). Falta Kotlin a mano y rev/*. Capturas en nexo-private capturas/D-13_capturas_25-12.png
+- F-150 (internet recíproco): claude/f150-reciproco, SIN código. Diseño con archivo:línea y orden de pasos: nexo-private docs/F-150_DISENO_25-12.md. Empezar por el paso 1 (regla pura y vector, con su roja). El paso 3 (quien presta) espera una respuesta del dueño (caída general o sin saldo), que pide coordinación
 - F-170, quedan 10 BAJAS en nexo-private diagnosticos/F-170_CAUSA_25-12.md. No editar ni hacer commit en un worktree con zona.js corriendo: anula el sello. --cambio NO corre Kotlin si ya está en commits: gradle test en tests/kotlin a mano (7 min)
 - F-110: diseño y boceto en nexo-private docs/F-110_DISENO_25-12.md; espera al dueño, no programar
 - B es F75-25dic, session_011rdCWUG6exmkBnbRejmDo2. Todo tope o límite que se note y el dueño no haya pedido se le dice antes de publicar
