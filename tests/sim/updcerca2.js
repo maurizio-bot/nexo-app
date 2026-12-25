@@ -41,6 +41,6 @@ const MB = 1048576;
   await ajustes(B); B.upd.tarda = 3000; limpia(); r.c8_pregunta = await pide(); si(); r.c8_comprobando = await hasta(() => /Comprobando…/.test(lista()), 40);
   click(B.win, boton('Cancelar')); await sleep(4000); r.c8_sin_error = !toast(B, /No se pudo recibir/) && !boton('Instalar'); B.upd.tarda = 0;
 
-  const mal = Object.keys(r).filter((k) => r[k] !== true);
+  const mal = Object.keys(r).filter((k) => k !== 'lista' && r[k] !== true);
   fin('UPDCERCA2', r, mal);
 })().catch(muere('UPDCERCA2'));

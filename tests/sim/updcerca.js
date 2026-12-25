@@ -14,7 +14,7 @@ const MB = 1048576;
 
 (async () => {
   const { r, A, B, bfA, bfB, cerca, fiarse, ajustes, lista, boton, hoja, toast, limpia, envios, busca, pide } = await prepara();
-  A.win.NEXO_UPDC_MS = { descanso: 1 }; // el descanso tras un no lo mira updcerca2.js
+  A.win.NEXO_UPDC_MS = { version: 600, descanso: 1 }; B.win.NEXO_UPDC_MS = { version: 600 }; // el descanso tras un no lo mira updcerca2.js
   // K1
   A.upd.apk = updNativo.apk(4000, 12 * MB);
   await ajustes(B); r.k1_boton = !!B.win.document.getElementById('nexo-updcerca-busca');
@@ -36,9 +36,9 @@ const MB = 1048576;
   r.k2_no = await hasta(() => toast(B, /No la pasó esta vez/), 15) && envios() === e0 && !hoja() && !B.upd.lista;
 
   // K3
-  limpia(); A.win.NEXO_UPDC_MS = { pregunta: 1500, descanso: 1 };
+  limpia(); A.win.NEXO_UPDC_MS = { version: 600, pregunta: 1500, descanso: 1 };
   r.k3_pregunta = await pide(); r.k3_se_cancela = await hasta(() => !hoja(), 15) && await hasta(() => toast(B, /No la pasó esta vez/), 15) && envios() === e0;
-  A.win.NEXO_UPDC_MS = { descanso: 1 };
+  A.win.NEXO_UPDC_MS = { version: 600, descanso: 1 };
 
   // K4: A tiene preparada una para otro; B pide su archivo sin permiso
   const enc = updNativo.apk(4000, MB); A.native.big = A.native.big || new Map(); A.native.big.set('upd-ajena', { key: 'a'.repeat(64), parts: [enc], done: true });
@@ -71,7 +71,7 @@ const MB = 1048576;
   r.k7_ni_se_le_pregunta = pasos() === p0 && toast(B, /No hay contactos cerca/); marca(B, A, 0);
 
   // K8: corte a la mitad
-  A.upd.apk = updNativo.apk(4000, 60 * MB); B.win.NEXO_UPDC_MS = { otra: 2000 }; limpia();
+  A.upd.apk = updNativo.apk(4000, 60 * MB); B.win.NEXO_UPDC_MS = { version: 600, otra: 2000 }; limpia();
   r.k8_pregunta = await pide(); const f0 = (A.native.stats.bigFrom || []).length;
   click(A.win, hoja() && hoja().querySelector('.updc-si'));
   const idK8 = () => Object.keys(bfB.st).filter((k) => /^upd-/.test(k)).pop();
@@ -82,7 +82,7 @@ const MB = 1048576;
   B.native.setOffline(false); B.native.setWifi('casa'); A.win.bleInterface.lan.start(); B.win.bleInterface.lan.start();
   r.k8_llega = await hasta(() => !!boton('Instalar'), 150) && B.upd.lista.sha === updNativo.sha(A.upd.apk);
   r.k8_siguio_desde = (A.native.stats.bigFrom || []).slice(f0).filter((x) => x > 0)[0] || 0;
-  B.win.NEXO_UPDC_MS = null; B.upd.borraLista(); await hasta(cerca, 60);
+  B.win.NEXO_UPDC_MS = { version: 600 }; B.upd.borraLista(); await hasta(cerca, 60);
 
   // K9: lo que llega no vale (otra firma)
   A.upd.apk = updNativo.apk(4000, 2 * MB, 'otra'); limpia();

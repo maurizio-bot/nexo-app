@@ -219,6 +219,7 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
             // F-107: en qué canal quedó el grupo (Android lo elige). Si no contesta en 300 ms, se sigue sin ese dato
             val datos = JSObject().put("ssid", red).put("passphrase", clave).put("port", server.localPort)
                 .put("groupMs", System.currentTimeMillis() - tHost0).put("attempts", attempt + 1).put("reasons", failReasons.toString()).put("apStart", apStart).put("listo", listo)
+            if (bigToken != null) datos.put("have", BigFile.partHaveOf(BigFile.recvFile(bigDir(), bigFrom, transferId)))   // F-109: para seguir desde ahí
             val dicho = java.util.concurrent.atomic.AtomicBoolean(false)
             val contesta = { mhz: Int -> if (dicho.compareAndSet(false, true)) {
                 remLog("INFO", "WIFI_DIRECT", "Canal para $transferId: grupo $mhz MHz, Wi-Fi $apStart MHz")
@@ -357,6 +358,7 @@ internal fun NexoBlePlugin.wifiDirectSendImpl(call: PluginCall) {
     val bigFile = if (bigToken != null) BigFile.encFile(bigDir(), transferId) else null
     if (bigFile != null && !bigFile.exists()) { call.reject("Nada que enviar", "BIG_NONE"); return }
     val data = if (bigFile != null) "" else (call.getString("data") ?: run { call.reject("data requerido"); return })
+    val from = (call.getDouble("from") ?: 0.0).toLong()   // F-109: lo que el otro ya tiene (archivo grande)
     val token = call.getString("token") ?: ""   // T-L1: el de las credenciales (lo pone quien recibe)
     if (bigFile == null && token.length < 16) { call.reject("token requerido", "WD_SEND"); return }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !p2pInit() || !wdPermissionGranted()) {
@@ -386,19 +388,22 @@ internal fun NexoBlePlugin.wifiDirectSendImpl(call: PluginCall) {
         val apJoined = wdApMhz()   // 3258: y ya unido (si pasó a 0, Wi-Fi Direct tumbó el Wi-Fi normal)
         Thread {
             if (bigFile != null) {
+                val bid = BigFile.safeId(transferId); val sk = java.net.Socket()
+                bigOutSocks[bid] = sk   // F-109: bigCancel también corta este camino
                 try {
-                    val entero = java.net.Socket().use { s ->
+                    val entero = sk.use { s ->
                         s.connect(java.net.InetSocketAddress(addr, port), 10000)
                         s.soTimeout = 60000
-                        BigNet.send(s, BigFile.safeId(transferId), bigToken!!, bigFile, bigProgress(BigFile.safeId(transferId), "out"), tail = bigTails[BigFile.safeId(transferId)])
+                        BigNet.send(s, BigFile.safeId(transferId), bigToken!!, bigFile, bigProgress(BigFile.safeId(transferId), "out"), from, tail = bigTails[BigFile.safeId(transferId)])
                     }
                     bigDone(BigFile.safeId(transferId), "out", null)
                     ok(JSObject().put("ok", true).put("bytes", bigFile.length()).put("joinMs", tJoined - t0).put("xferMs", System.currentTimeMillis() - tJoined)
                         .put("apStart", apStart).put("apJoined", apJoined).put("esperaH", !entero))
                 } catch (e: Exception) {
-                    bigDone(BigFile.safeId(transferId), "out", e.message ?: "error")
-                    ko("Envío fallido: ${e.message}", "WD_SEND")
-                } finally { wdTearDown() }
+                    val cancelled = bigOutCancelled.remove(bid)
+                    bigDone(bid, "out", if (cancelled) "cancelado" else e.message ?: "error")
+                    if (cancelled) ko("Envío cancelado", "BIG_CANCELLED") else ko("Envío fallido: ${e.message}", "WD_SEND")
+                } finally { bigOutSocks.remove(bid, sk); wdTearDown() }
             } else try {
                 val bytes = data.toByteArray(Charsets.UTF_8)
                 java.net.Socket().use { s ->

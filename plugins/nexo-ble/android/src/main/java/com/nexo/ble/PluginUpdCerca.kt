@@ -69,7 +69,10 @@ internal fun NexoBlePlugin.updCercaImpl(call: PluginCall) {
             else call.resolve(JSObject().put("ok", true))
         }
         "recibida" -> {
-            val key = try { BigFile.key(call.getString("key") ?: "") } catch (e: Exception) { no("clave"); return }
+            val key = try { BigFile.key(call.getString("key") ?: "") } catch (e: Exception) {
+                if (v.pedidos.tomar(de, id, v.ahora()) != null) { v.pedidos.quitar(id); BigFile.encFile(bigDir(), id).delete() }   // no se podrá abrir nunca: fuera
+                no("clave"); return
+            }
             Thread {
                 val p = v.pedidos.tomar(de, id, v.ahora())
                 if (p == null) { if (UpdPedidos.esId(id) && !v.pedidos.sigue(id)) BigFile.encFile(bigDir(), id).delete(); no("no_pedida"); return@Thread }

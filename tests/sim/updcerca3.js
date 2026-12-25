@@ -26,7 +26,7 @@ const MB = 1048576;
   { const v = A.win.document.getElementById('nexo-settings-sheet'); if (v) v.remove(); }
   // el simulado corta cualquier envío; en Android solo se corta lo que está en bigOutSocks
   const kt = fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginWifiDirect.kt'), 'utf8'), envia = kt.slice(kt.indexOf('fun NexoBlePlugin.wifiDirectSendImpl'));
-  r.c6_nativo_wd_se_corta = /bigOutSocks\[[^\]]+\] = s/.test(envia) && /bigOutSocks\.remove\(/.test(envia) && /BIG_CANCELLED/.test(envia);
+  r.c6_nativo_wd_se_corta = /bigOutSocks\[[^\]]+\] = sk/.test(envia) && /bigOutSocks\.remove\(/.test(envia) && /BIG_CANCELLED/.test(envia);
   r.c5_nativo_have = /put\("have", BigFile\.partHaveOf\(/.test(kt) && /getDouble\("from"\)/.test(envia);
 
   // C3: B pregunta y ya no espera (el mensaje sale de B, pero B no tiene nada pedido)
@@ -44,12 +44,12 @@ const MB = 1048576;
   bloquea(A, B, true); r.c2_A_corta = await hasta(() => copiaA() === 0 && (bfB.st[idA] || {}).state !== 'receiving', 5);
   bloquea(A, B, false); if (boton('Cancelar')) click(B.win, boton('Cancelar')); await sleep(1500); await hasta(cerca, 30);
   limpia(); r.c2_pregunta2 = await pide(); si(); r.c2_iba2 = await bajando(5); const idB = id();
-  bloquea(B, A, true); r.c2_B_corta = await hasta(() => nat(B, 'quitar').some((c) => c.args.id === idB), 3) && !B.upd.pedido; await sleep(500);
+  bloquea(B, A, true); r.c2_B_corta = await hasta(() => nat(B, 'quitar').some((c) => c.args.id === idB) && !B.upd.pedido, 3); await sleep(500);
   bloquea(B, A, false); cierra(B); await sleep(1500); if (copiaA()) A.native.big.clear();
 
   // C5: sin Wi-Fi, por Wi-Fi Direct (2 MB/s); se corta a la mitad
   [A, B].forEach((p) => p.native.setWifi(null)); r.c5_por_wd = await hasta(() => bfA.route(B.id()) === 'wd' && bfB.route(A.id()) === 'wd', 40);
-  const corte = async () => { B.native.setOffline(true); await sleep(1500); B.native.setOffline(false); };
+  const corte = async () => { B.native.offline = true; await sleep(700); B.native.offline = false; }; // solo se cae el grupo; el Bluetooth sigue
   A.upd.apk = updNativo.apk(4000, 24 * MB); limpia(); r.c5_pregunta = await pide(); si(); r.c5_iba = await bajando(8); const f0 = (A.native.stats.bigFrom || []).length;
   await corte(); r.c5_llega = await hasta(() => !!boton('Instalar'), 90); r.c5_siguio = (A.native.stats.bigFrom || []).slice(f0).some((x) => x > 6 * MB); B.upd.borraLista();
   // el otro no sabe seguir: empieza de cero, y eso no es estar quieto
@@ -57,6 +57,6 @@ const MB = 1048576;
   A.upd.apk = updNativo.apk(4000, 40 * MB); r.c5b_pregunta = await pide(); si(); r.c5b_iba = await bajando(24); await corte();
   r.c5b_llega = await hasta(() => !!boton('Instalar'), 90);
 
-  const mal = Object.keys(r).filter((k) => r[k] !== true);
+  const mal = Object.keys(r).filter((k) => k !== 'lista' && r[k] !== true);
   fin('UPDCERCA3', r, mal);
 })().catch(muere('UPDCERCA3'));

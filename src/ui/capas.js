@@ -67,7 +67,7 @@ function _hojas() {
     if (!(e = $(SMALLS[i]))) continue;
     // 28-11: el menú de un mensaje va dentro de la barra de la selección (msg_select.js): atrás cierra la selección entera
     if (SMALLS[i] === 'nexo-msg-menu' && isSelecting()) break;
-    return { el: e, cerrar: _quita(e) };
+    return { el: e, cerrar: _suyo(e, '__nexoClose') }; // F-109: la que pide permiso cuenta «atrás» como un no; las demás se quitan
   }
   if (i >= SMALLS.length) {
     if ((e = $('nexo-pin-menu') || document.querySelector('.ble-contact-menu'))) return { el: e, cerrar: _quita(e) };

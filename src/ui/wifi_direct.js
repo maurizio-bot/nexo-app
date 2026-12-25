@@ -729,7 +729,7 @@ export class WifiDirect {
           st.onDone = function() {};
           self._openCreds(c, deviceId, peer, fileId).then(function(cr) {
             if (!cr.t) throw new Error('sin token'); gMhz = cr.f;
-            return _plugin().wifiDirectSend({ ssid: cr.s, passphrase: cr.p, port: cr.o, transferId: fileId, bigToken: cr.t, jsTs: Date.now() });
+            return _plugin().wifiDirectSend({ ssid: cr.s, passphrase: cr.p, port: cr.o, transferId: fileId, bigToken: cr.t, from: cr.h > 0 && cr.h < size ? Math.floor(cr.h) : 0, jsTs: Date.now() }); // F-109: h = lo que el otro ya tiene de un intento cortado
           }).then(function(res) {
             // 3258: lo mismo que en send(): unirse, velocidad pura, Wi-Fi normal, «conexión lista»
             if (res && res.joinMs >= 0) _noteWd('join', { ms: res.joinMs });
@@ -753,7 +753,7 @@ export class WifiDirect {
       // Cortado a mitad (WD_SEND: se alejó, se apagó…): Wi-Fi Direct sí funciona con él; se puede reintentar ya
       // (3013: Wi-Fi apagado tampoco es un fallo de Wi-Fi Direct)
       if (e && (e.wifiOff || e.code === 'WD_WIFI_OFF')) self._wifiOffNote(e.wifiOff === 'peer', true, peer, grp ? 'grupo' : '');
-      else { self._avisoErr(e, true, Infinity, peer, grp ? 'grupo' : ''); if (!(e && e.code === 'WD_SEND')) self.noteFail(peer, e); }
+      else if (!(e && e.code === 'BIG_CANCELLED')) { self._avisoErr(e, true, Infinity, peer, grp ? 'grupo' : ''); if (!(e && e.code === 'WD_SEND')) self.noteFail(peer, e); } // F-109: cancelado por quien lo da no es un fallo
       throw e;
     });
   }
@@ -867,6 +867,7 @@ export class WifiDirect {
       // el respaldo por si ese aviso se pierde, y suelta SOLO esta transferencia (antes soltaba el turno aunque fuera ya de otra)
       else setTimeout(function() { if (self.incoming.delete(id)) { console.warn('[WIFI-DIRECT] ' + id + ': sin aviso de fin del nativo en 120 s: libero su turno'); self._soltar('in', id); } }, 120000);
       var creds = { s: cr.ssid, p: cr.passphrase, o: cr.port, t: bigToken }; if (cr.groupMhz > 0) creds.f = cr.groupMhz; // F-107: en qué canal quedó
+      if (big && cr.have > 0) creds.h = cr.have; // F-109: se sigue desde aquí (una build anterior no lo lee y manda todo)
       return e2eSealControl('wa', _nid(self.ble.localNexoId), from, key, creds, { id: id }); // S2: atadas a quien las da, a quién y a esta transferencia
     }).then(function(c) {
       return self._ctl(deviceId, { type: 'wa', id: id, c: c });
