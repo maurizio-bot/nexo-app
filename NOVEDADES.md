@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Sin internet, tus mensajes pueden pasar por un teléfono cercano. Si esa conexión se corta, ahora se vuelve a pedir más rápido.
+- Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.
 </es-419>
 <it-IT>
 - Senza internet, i tuoi messaggi possono passare da un telefono vicino. Se quella connessione cade, ora viene richiesta di nuovo più in fretta.
+- I testi accorciati non spezzano più un’emoji a metà: niente più «�» nell’elenco, nei commenti alle foto o nei nomi.
 </it-IT>
 <en-US>
 - Without internet, your messages can travel through a nearby phone. If that connection drops, it's now requested again faster.
+- Shortened texts no longer cut an emoji in half: no more “�” in the list, photo captions or names.
 </en-US>
 <pt-BR>
 - Sem internet, suas mensagens podem passar por um celular próximo. Se essa conexão cair, agora ela é pedida de novo mais rápido.
+- Os textos encurtados não cortam mais um emoji ao meio: acabou o “�” na lista, nas legendas de fotos e nos nomes.
 </pt-BR>
 <fr-FR>
 - Sans internet, vos messages peuvent passer par un téléphone proche. Si cette connexion se coupe, elle est maintenant redemandée plus vite.
+- Les textes raccourcis ne coupent plus un emoji en deux : fini le « � » dans la liste, les légendes de photos ou les noms.
 </fr-FR>
 <!-- /APK -->
 
