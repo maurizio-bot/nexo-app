@@ -15,16 +15,25 @@ import { openSheet } from './chat_sheet.js';
 import { personAvatar } from './person_avatar.js';
 import { _sendTextTo } from './send.js';
 
-export var CERCA_VISTO_MS = 60000;            // sin enlace se le cuenta hasta 1 min después de oírlo
+export var CERCA_VISTO_MS = 6 * 60000;        // sin enlace se le cuenta hasta 6 min después de oírlo: sin internet se busca cada 5 (scan_cal.js)
 var REPASO_MS = 5000, OTRA_VEZ_MS = 10 * 60000; // un saludo por persona cada 10 min, al mandarlo y al verlo
-var VIEJO_MS = 5 * 60000;                     // uno que llega tarde ya no se enseña: dejó de estar cerca
+var VIEJO_MS = 10 * 60000;                    // uno que llega tarde ya no se enseña; es también lo que se aguanta de reloj desajustado, como en las solicitudes
 var K_SI = 'nexbeat_saludos', HOLA = '👋', ID = 'nx-cerca-hoja';
-var _ya = new Map(), _visto = new Map(), _tick = null, _prisa = null; // _ya: contacto → { at, ok }
+var _ya = new Map(), _visto = new Map(), _tick = null, _prisa = null; // _ya: contacto → { at, ok }; _visto: contacto → cuándo se enseñó el suyo
+var _oido = new Map(), _espera = new Map();   // _oido: desconocido → última vez oído (cada búsqueda vacía foundDevices); _espera: saludos con la app oculta o bloqueada
 
+function _ventana() { return typeof window.NEXO_CERCA_MS === 'number' ? window.NEXO_CERCA_MS : CERCA_VISTO_MS; } // pruebas
+function _aLaVista() { return document.visibilityState !== 'hidden' && !document.getElementById('nexo-lock'); }
 function _bi() { return window.bleInterface || null; }
 export function saludosSi() { try { return localStorage.getItem(K_SI) === '1'; } catch (e) { return false; } }
 export function ponSaludos(si) { try { localStorage.setItem(K_SI, si ? '1' : '0'); } catch (e) {} }
 
+function _oye(bi) {
+  [bi.foundDevices, bi._recentFound].forEach(function(m) { if (m) m.forEach(function(d) {
+    var nx = _normId(d && d.deviceUUID), at = (d && d.lastSeen) || 0;
+    if (nx && at > (_oido.get(nx) || 0) && nx !== _normId(bi.localNexoId)) _oido.set(nx, at);
+  }); });
+}
 /** Quién hay cerca ahora: { amigos: [{ nx, name }], otros: cuántos no son contactos }. */
 export function cercanos(now) {
   var bi = _bi(), out = { amigos: [], otros: 0 }, hay = {}; now = now || Date.now();
@@ -34,16 +43,15 @@ export function cercanos(now) {
     if (!nx || hay[nx]) return;
     hay[nx] = 1;
     if (isBlocked(nx)) return;
-    var v = now - nearInfo(nx, now).lastAt < CERCA_VISTO_MS;
+    var v = now - nearInfo(nx, now).lastAt < _ventana();
     try { v = v || !!bi._bleReadyFor(nx); } catch (e) {} // el enlace Bluetooth, aunque se hable por otro camino
     if (v) out.amigos.push({ nx: nx, name: c.name || nx.toUpperCase() });
   });
-  // buscar de nuevo vacía foundDevices; lo de la búsqueda anterior sigue en _recentFound
-  [bi.foundDevices, bi._recentFound].forEach(function(m) { if (m) m.forEach(function(d) {
-    var nx = _normId(d && d.deviceUUID);
-    if (!nx || hay[nx] || isBlocked(nx) || now - (d.lastSeen || 0) > CERCA_VISTO_MS) return;
-    hay[nx] = 1; out.otros++;
-  }); });
+  _oye(bi);
+  _oido.forEach(function(at, nx) {
+    if (now - at > _ventana()) { _oido.delete(nx); return; }
+    if (!hay[nx] && !isBlocked(nx)) out.otros++;
+  });
   return out;
 }
 function _cuantos(n) { return n === 1 ? t('pri_cerca_uno', '1 persona con Nexbeat cerca de ti') : t('pri_cerca_n', '{n} personas con Nexbeat cerca de ti').replace('{n}', String(n)); }
@@ -62,7 +70,9 @@ export function saludoLlega(sender, act) {
   var nx = _normId(sender), c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }), now = Date.now();
   if (!c || isBlocked(nx)) return;
   if (act.ok) { var y = _reciente(nx); if (y) { y.ok = true; _pintaHoja(); } return; }
-  if (!saludosSi() || !(Math.abs(now - Number(act.ts)) < VIEJO_MS) || now - (_visto.get(nx) || 0) < OTRA_VEZ_MS) return;
+  if (!saludosSi() || !(Math.abs(now - Number(act.ts)) < VIEJO_MS)) return;
+  if (!_aLaVista()) { _espera.set(nx, act); return; } // se enseña, y se confirma, cuando lo pueda ver
+  if (now - (_visto.get(nx) || 0) < OTRA_VEZ_MS) { _manda(nx, true); return; } // repetido (reinició la app): ya lo vio
   _visto.set(nx, now);
   _showToast(t('cer_te_saluda', '👋 {name} te saluda').replace('{name}', function() { return c.name || nx.toUpperCase(); }), 'info');
   _manda(nx, true);
@@ -112,6 +122,7 @@ export function abreCercanos() {
 
 function _total(c) { return c.amigos.length + c.otros; }
 function _pinta() {
+  if (_espera.size && _aLaVista()) { var l0 = Array.from(_espera); _espera.clear(); l0.forEach(function(x) { saludoLlega(x[0], x[1]); }); }
   if (document.visibilityState === 'hidden' || document.body.classList.contains('chat-view-active')) return;
   _pintaHoja();
   var list = document.getElementById('main-contacts-list'), host = list && list.parentNode, p = document.getElementById('nx-cerca');

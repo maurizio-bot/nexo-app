@@ -963,7 +963,7 @@ export default {
   cer_saludado: "Привет отправлен",
   cer_mandado: "Отправлено",
   cer_otros: "Не добавлены: {n}",
-  cer_te_saluda: "👋 {name} передаёт привет",
+  cer_te_saluda: "👋 {name} здоровается с вами",
   cer_opcion: "Приветствия между контактами",
   cer_opcion_s: "Видны, только если включены у вас обоих.",
 };

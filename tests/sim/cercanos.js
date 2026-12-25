@@ -4,7 +4,8 @@
 //  K3 encendido solo en Ana: «Saludar» no enseña nada a Beto y se queda en «Enviado»
 //  K4 encendido en los dos: a Beto le sale el saludo una vez, y Ana lo ve «Saludado»; en el chat no queda nada
 //  K5 un saludo de quien no es contacto no se enseña
-//  K6 «atrás» cierra la hoja y no la app; «Agregar» abre el panel de siempre; se van todos: al minuto la pastilla se quita
+//  K7 con la app oculta el saludo espera y sale al volver
+//  K6 «atrás» cierra la hoja y no la app; «Agregar» abre el panel de siempre; se van todos: al rato la pastilla se quita
 // Uso: node tests/sim/zona.js cercanos.js (CERCANOS_FOTOS=<carpeta> guarda capturas)
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -69,6 +70,12 @@ const out = (r, c) => { console.log('CERCANOS ' + JSON.stringify(r)); process.ex
   await PB.evaluate(() => document.querySelector('.nx-cerca-fila:not(.nx-cerca-otros) button').click()); await sleep(2000);
   const k4 = { abreB, llega, conf, veces: await A.evaluate(() => window.__saludos), chat: await A.evaluate(async (b) => ((await window.vaultLoadMessages(b)) || []).filter((m) => !m.hidden && /hola|👋/.test(m.content)).length, id.B) };
   ok('K4_los_dos', abreB && llega && conf && k4.chat === 0 && new Set(k4.veces).size === 1 && /Beto te saluda/.test(k4.veces[0]), k4);
+  // K7: con la app oculta ni se enseña ni se confirma; al volver, sí
+  await PB.evaluate(() => { window.__saludos.length = 0; window.__vis = 'hidden'; Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => window.__vis }); });
+  await PB.evaluate((a) => window.NEXO_saludoLlega(a, { act: 'hola', ts: Date.now() }), id.A); await sleep(1000);
+  const oculto = await saludos(); await PB.evaluate(() => { window.__vis = 'visible'; document.dispatchEvent(new Event('visibilitychange')); });
+  const alVolver = await espera(async () => (await saludos()) > 0, 8000);
+  ok('K7_oculta', oculto === 0 && alVolver, { oculto, alVolver });
   // K5: la misma puerta por la que entra toda acción
   const antes5 = (await A.evaluate(() => window.__saludos.length)), puerta = await A.evaluate((c) => { if (typeof window.NEXO_saludoLlega !== 'function') return false; window.NEXO_saludoLlega(c, { act: 'hola', ts: Date.now() }); return true; }, id.C); await sleep(800);
   ok('K5_desconocido', puerta && (await A.evaluate(() => window.__saludos.length)) === antes5);
@@ -77,6 +84,7 @@ const out = (r, c) => { console.log('CERCANOS ' + JSON.stringify(r)); process.ex
   await espera(async () => !!(await pastilla()), 8000); await abre(); await A.evaluate(() => { const b = document.querySelector('.nx-cerca-otros button'); if (b) b.click(); });
   const agrega = await espera(() => A.evaluate(() => document.getElementById('ble-panel').classList.contains('active') && !document.getElementById('nx-cerca-hoja')), 3000); await panel(A, false);
   const tres6 = await espera(async () => (await nums()) === '3', 15000);
+  await A.evaluate(() => { window.NEXO_CERCA_MS = 20000; }); // la ventana de verdad son 6 min
   ['B', 'C', 'D'].forEach((k) => nat[k].setOffline(true)); const cero = await espera(async () => (await pastilla()) === '', 90000);
   ok('K6_se_van', atras === true && agrega && tres6 && cero, { atras, agrega, tres6, cero, ahora: await pastilla() });
   r.resultado = mal.length ? 'FALLO' : 'OK'; r.mal = mal;
