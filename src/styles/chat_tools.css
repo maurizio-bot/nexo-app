@@ -253,7 +253,7 @@ body.nx-notas .attach-menu-item[data-type="programar"] { display: none !importan
 .nx-chat-sheet .prog-fecha { display: block; width: calc(100% - 28px); margin: 6px 14px 10px; box-sizing: border-box; color-scheme: dark; }
 
 /* D-18: captura larga: se enseña entera y se desliza para verla */
-.nx-capl { position: fixed; inset: 0; z-index: 2147483646; }
+.nx-capl { position: fixed; inset: 0; z-index: 2147483590; } /* debajo de las llamadas (2147483600 y más) */
 .nx-capl-body { display: flex; justify-content: center; align-items: flex-start; padding: 4px 0 12px; }
 .nx-capl-img { display: block; width: min(100%, 420px); height: auto; border-radius: 14px; border: 1px solid var(--nx-line); }
 #nexo-select-bar .nx-sel-hint { padding: 0 6px 6px; font-size: 13px; line-height: 1.35; color: var(--nx-muted); overflow-wrap: anywhere; }

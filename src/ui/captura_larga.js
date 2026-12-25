@@ -17,7 +17,7 @@ export var CAP_ALTO_MAX = 16000, CAP_PUNTOS_MAX = 24e6; // lo que aguanta un lie
 // Cada punto son 4 bytes en memoria: con poca RAM la imagen sale menos nítida, no se rechaza (a 480 px de ancho y todo el alto son 7,7 M)
 function _puntosMax() { var g = Number(navigator.deviceMemory) || 4; return g <= 2 ? 8e6 : g <= 4 ? 16e6 : CAP_PUNTOS_MAX; }
 var CAP_ID = 'nexo-captura', SVG = 'http://www.w3.org/2000/svg', XHTML = 'http://www.w3.org/1999/xhtml';
-var _enCurso = false;
+var _enCurso = false, _turno = 0; // _turno: la que venció su tope no sigue pintando mientras sale otra
 var TOPE_MS = 45000, TOPE_FOTO_MS = 8000; // toda la captura, y cada imagen suelta: una que no acaba de cargar no la deja a medias para siempre
 function _tope(p, ms, alFinal) {
   var h, fin = new Promise(function(ok, no) { h = setTimeout(function() { if (alFinal === undefined) no(new Error('tiempo')); else ok(alFinal); }, ms); });
@@ -193,7 +193,7 @@ export async function capturaHaz(ids, nombre) {
   // los que siguen en el chat, con su mensaje sin borrar
   var vivos = function() { return mids.filter(function(id) { return Array.prototype.some.call(mc.children, function(e) { return e.dataset.msgId === id && !e.querySelector('.msg-deleted'); }); }).length; }, antes = vivos();
   if (!mc || !tramo.length) throw new Error('vacio');
-  var w = mc.clientWidth, caja = mc.cloneNode(false);
+  var w = mc.clientWidth, caja = mc.cloneNode(false), mio = _turno, sigue = function() { if (mio !== _turno) throw new Error('vencida'); };
   // Con el mismo id valen las mismas reglas; va DESPUÉS del de verdad, así que quien lo busca encuentra el de siempre
   caja.setAttribute('aria-hidden', 'true');
   caja.style.cssText = 'position:fixed !important;left:-20000px !important;top:0 !important;right:auto !important;bottom:auto !important;width:' + w + 'px !important;height:auto !important;min-height:0 !important;max-height:none !important;overflow:visible !important;transform:none !important;opacity:1 !important;pointer-events:none !important;padding-top:12px !important;padding-bottom:12px !important;';
@@ -211,13 +211,14 @@ export async function capturaHaz(ids, nombre) {
     mc.parentNode.insertBefore(caja, mc.nextSibling);
     _bloques(caja);
     await Promise.all(Array.prototype.map.call(caja.querySelectorAll('img'), function(i) { return i.decode ? _tope(i.decode(), TOPE_FOTO_MS, null).catch(function() {}) : null; }));
-    await _cuadro();
+    await _cuadro(); sigue();
     var h = Math.ceil(caja.getBoundingClientRect().height), s = capturaEscala(w, h, window.devicePixelRatio);
     if (!s) throw new Error('largo');
     var p = _svg(caja, w, h, s); caja.remove(); // ya está leída: no se queda en la página mientras se pinta
-    var txt = await p;
+    var txt = await p; sigue();
     var img = await _imagen('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(txt));
     if (img.decode) await _tope(img.decode(), TOPE_FOTO_MS, null).catch(function() {});
+    sigue();
     var cv = document.createElement('canvas'); cv.width = Math.floor(w * s); cv.height = Math.floor(h * s);
     var g = cv.getContext('2d');
     g.fillStyle = (getComputedStyle(document.documentElement).getPropertyValue('--nx-bg') || '').trim() || '#000'; g.fillRect(0, 0, cv.width, cv.height);
@@ -232,14 +233,14 @@ export async function capturaHaz(ids, nombre) {
   } finally { caja.remove(); }
 }
 
-var _compartiendo = 0; // el menú del teléfono tarda en salir y otro envío borraría la imagen del primero
+var _compartiendo = 0; // el menú del teléfono tarda en salir y otro envío borraría la imagen del primero: hasta que conteste, y 3 s más
 function _comparte(url) {
-  if (Date.now() - _compartiendo < 3000) return;
-  _compartiendo = Date.now();
+  if (_compartiendo) return;
+  _compartiendo = 1;
   var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE, mal = function() { _compartiendo = 0; _showPermissionError(t('capl_share_fail', 'No se pudo compartir la imagen')); };
   if (!pl || typeof pl.shareImage !== 'function') { mal(); return; }
   var mime = url.substring(5, url.indexOf(';'));
-  Promise.resolve(pl.shareImage({ base64: url.substring(url.indexOf(',') + 1), mime: mime })).then(function(r) { if (!r || !r.shared) mal(); }).catch(mal);
+  Promise.resolve(pl.shareImage({ base64: url.substring(url.indexOf(',') + 1), mime: mime })).then(function(r) { if (!r || !r.shared) mal(); else setTimeout(function() { _compartiendo = 0; }, 3000); }).catch(mal);
 }
 
 function _ensena(r) {
@@ -271,11 +272,11 @@ export async function capturaLarga(ids, nombre) {
   if (!capturaPuede()) return false;
   _prepara(true); // también con una en marcha: el toque se contesta
   if (_enCurso) return false;
-  _enCurso = true;
+  _enCurso = true; _turno++;
   try {
     await _cuadro(); // que se vea antes de ponerse a pintar
     var r = await _tope(capturaHaz(ids, nombre), _topeTodo());
-    if (!capturaPuede()) return false; // se bloquearon mientras tanto
+    if (!capturaPuede()) throw new Error('bloqueada'); // mientras tanto
     _ensena(r); return true;
   }
   catch (e) {
@@ -283,5 +284,5 @@ export async function capturaLarga(ids, nombre) {
     if (e && e.message === 'largo') _showInfoToast(t('capl_long', 'Es demasiado largo para una sola imagen. Elige un tramo más corto.'));
     else _showPermissionError(t('capl_fail', 'No se pudo hacer la captura'));
     return false;
-  } finally { _enCurso = false; _prepara(false); }
+  } finally { _enCurso = false; _turno++; _prepara(false); }
 }
