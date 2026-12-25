@@ -115,6 +115,21 @@ class LanHubLatidoTest {
         o.s.close(); a.stop()
     }
 
+    // Lectura en frío: la app da por «intermedio» un Wi-Fi con más de 5 s sin oír (calidad.js). Callado porque se espació no es callado porque
+    // falla: sano, la app ve lo de siempre (≤ 4 s); si no contesta la pregunta, o hay algo mandado sin respuesta, ve el silencio de verdad
+    @Test fun elSilencioEsperadoNoEsMalaSenal() {
+        val (a, c, p) = listo(true); val (o, _) = p; vuelta(a, c, o)
+        t += 7_900; assertEquals(4_000L, a.idleApp(o.nx), "espaciado y sano"); assertEquals(7_900L, a.quality().single().third)
+        t += 100; assertTrue(vuelta(a, c, o, contesta = false)); t += 900; assertEquals(4_000L, a.idleApp(o.nx), "recién preguntado")
+        t += 200; assertEquals(9_100L, a.idleApp(o.nx), "no contesta: el silencio de verdad")
+        o.s.close(); a.stop()
+        t = 1_000_000L; val (b, d, q) = listo(true); val (u, _) = q; vuelta(b, d, u)
+        t += 1_000; b.send(u.nx, "{}"); t += 5_500; assertEquals(6_500L, b.idleApp(u.nx), "algo mandado sin respuesta: de verdad")
+        u.s.close(); b.stop()
+        t = 1_000_000L; val (v, e, w) = listo(false); val (x, _) = w; vuelta(v, e, x)
+        t += 6_000; assertEquals(6_000L, v.idleApp(x.nx), "a la vista, como hoy"); x.s.close(); v.stop()
+    }
+
     // Al volver a la app se pregunta en el acto (no se espera a la vuelta siguiente), y a la vista late como hoy
     @Test fun alVolverALaAppSePreguntaYa() {
         val (a, c, p) = listo(true); val (o, _) = p; vuelta(a, c, o); t += 5_000

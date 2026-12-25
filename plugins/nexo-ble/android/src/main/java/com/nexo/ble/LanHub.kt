@@ -61,7 +61,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         const val DOZE_PING_MS = 60_000L
         // F-191 (b) 2: con la app detrás y nada en curso (ver toca): la señal se vuelve a medir cada tanto, y una lenta se mide como siempre
         const val MEDIR_MS = 30_000L
-        const val RTT_SANO_MS = 500L
+        const val RTT_SANO_MS = 250L // por debajo de lo que la app llama «intermedio» (300 ms, calidad.js): una sola muestra mala ya la pasa
         private const val READ_BLOCK = 64 * 1024
         // Auditoría (ronda 2774): el saludo es un JSON diminuto ({"h":1,"nx":"nx········"}, unas decenas de bytes). Se
         // lee con este tope, no con MAX_FRAME: así alguien de la misma red no puede decir que su saludo mide 48 MB para
@@ -192,10 +192,9 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
      * conexión y el otro espera a oírlo. Los plazos no cambian (12 s la app, 30 s el cierre, siempre desde lo último que se oyó), así que si el
      * contacto se va se nota igual de pronto. Una versión vieja sigue preguntando cada 4 s y se le contesta: no corta.
      */
+    private fun espaciado(c: Conn): Boolean = (dozing && c.verified || siempreDuerme) && c.rtt in 0..RTT_SANO_MS && c.lastTx <= c.lastRx // (en el servicio sin la app nadie comprueba)
     private fun toca(c: Conn, now: Long): Boolean {
-        if (!dozing && !siempreDuerme) return true
-        if (!c.verified && !siempreDuerme) return true // comprobándose (en el servicio sin la app nadie comprueba)
-        if (c.rtt !in 0..RTT_SANO_MS || c.lastTx > c.lastRx) return true
+        if (!espaciado(c)) return true
         return now - c.lastRx >= (if (c.outbound) pingMs * 3 / 2 else pingMs * 2) || now - c.lastPing >= MEDIR_MS
     }
 
@@ -216,7 +215,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     /** Manda un mensaje al contacto. false si no hay conexión (o se acaba de caer). */
     fun send(nx: String, text: String): Boolean {
         val c = conns[nx.lowercase()] ?: return false
-        return try { c.lastTx = clock(); c.write(text); true } catch (e: Exception) { drop(c, "escritura: ${e.message}"); false }
+        return try { c.lastTx = clock(); c.write(text); c.lastTx = clock(); true } catch (e: Exception) { drop(c, "escritura: ${e.message}"); false }
     }
 
     /** Cierra la conexión con ese contacto (la app dejó de recibir de él: Wi-Fi caído sin aviso). */
@@ -242,6 +241,14 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     fun quality(): List<Triple<String, Long, Long>> {
         val now = clock()
         return conns.entries.map { Triple(it.key, it.value.rtt, now - it.value.lastRx) } // un dormido callado sale «sin recibir» N s: la app lo da por malo (último recurso)
+    }
+    /** F-191 (b) 2: ms sin oír que cuentan para la señal. Con el latido espaciado, callar entre dos preguntas es lo esperado y no pasa de una vuelta;
+     *  si la última pregunta lleva más de 1 s sin respuesta o ya son 3 vueltas (12 s, el límite de la app), el silencio de verdad. */
+    fun idleApp(nx: String): Long {
+        val c = conns[nx.lowercase()] ?: return -1L
+        val now = clock(); val idle = now - c.lastRx
+        val sinContestar = c.lastPing > c.lastRx && now - c.lastPing > 1_000L
+        return if (idle <= pingMs || !espaciado(c) || sinContestar || idle > pingMs * 3) idle else pingMs
     }
     fun peers(): List<String> = conns.keys().toList()
     // Dirección del contacto en la red (archivos grandes: BigFile va por un socket aparte, no por esta conexión)
