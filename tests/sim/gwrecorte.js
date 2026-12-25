@@ -105,7 +105,8 @@ async function findMsg(p, from, b64, own) {
   const estado = async (P, other, t) => { const m = (await P.win.vaultLoadMessages(other)).find((x) => x._own && String(x.content).trim() === t); return m ? m.status : null; };
   // C se fue también del alcance de B1: hasta que la ruta caiga, un texto o la foto podrían salir (bien) por salto y no se vería el recorte
   const ruta = () => A.win.bleInterface.relay && A.win.bleInterface.relay.relayHop(idC);
-  r.sin_ruta_s = await waitFor(() => !ruta(), 90000);
+  // (o hasta que B1 diga que a C ya solo llega por internet: eso también es prestado y no sirve de salto)
+  r.sin_ruta_s = await waitFor(() => { const rt = A.win.bleInterface.relay.routes.get(idC); return !rt || rt.net; }, 90000);
   // 1. con sitio: llega y gasta
   await openChatWith(A, 'C');
   sendText(A, 'ayuda, estoy bien');
