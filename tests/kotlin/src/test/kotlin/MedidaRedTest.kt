@@ -13,10 +13,10 @@ class MedidaRedTest {
 
     @Test fun conexionesConSuMotivoYSuUltimaSenal() {
         val u = "wss://uno.test"; val t0 = t; var vida = t
-        MedidaRed.inicio(); MedidaRed.abre(u) { vida }; MedidaRed.auth(u, 12); MedidaRed.auth(u, 3); MedidaRed.limite(u)
+        MedidaRed.inicio(); MedidaRed.abre(u) { vida }; MedidaRed.auth(u, 12); MedidaRed.auth(u, 3); MedidaRed.auth(u, 2, true); MedidaRed.limite(u)
         t += 600_000; vida = t - 90_000; MedidaRed.cierra(u, "rele"); MedidaRed.cierra(u, "rele")
         assertEquals(listOf(listOf<Any>(0, s(t0), s(), s() - 90, "nativo", "rele")).toString(), filas("c").toString(), "una vez, con cuándo dio señal por última vez")
-        assertEquals(listOf("nativo", "etiquetas"), filas("a").map { it[3] }); assertEquals(1, filas("l").size)
+        assertEquals(listOf("nativo", "etiquetas", "lotes"), filas("a").map { it[3] }); assertEquals(1, filas("l").size)
         t += 5000; vida = t; MedidaRed.abre(u) { vida }; assertEquals("caida", filas("k")[0][3]); MedidaRed.auth(u, 12); assertEquals("caida", filas("a").last()[3])
         MedidaRed.cierra(u, "red"); MedidaRed.abre(u) { vida }; assertEquals("red", filas("k")[0][3])
         MedidaRed.cierra(u, "app"); MedidaRed.inicio(); MedidaRed.abre(u) { vida }; assertEquals("nativo", filas("k")[0][3])

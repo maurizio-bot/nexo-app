@@ -64,6 +64,14 @@ object SilencedPolicy {
     const val RINGER_VIBRATE = 1  // AudioManager.RINGER_MODE_VIBRATE
 
     /**
+     * F-170: Android publica el aviso un rato después de pedírselo: mirarlo en el mismo instante decía «el sistema no lo dejó publicado» de avisos
+     * que el usuario tocó minutos después. Se mira pasado [QUEDO_MS]; si para entonces ya se quitó porque se leyó ([sigue] falso), no se sabe (null).
+     */
+    const val QUEDO_MS = 1000L
+    fun quedo(luego: (Long, () -> Unit) -> Unit, activo: () -> Boolean?, sigue: () -> Boolean, di: (Boolean?) -> Unit) =
+        luego(QUEDO_MS) { val a = activo(); di(if (a == false && !sigue()) null else a) }
+
+    /**
      * 23-11 (COLA 23: «con la app cerrada y la pantalla apagada a veces no suena»): para el registro, cómo va a tratar el teléfono un
      * aviso de mensaje que NEXO acaba de publicar. «suena» o «NO suena: motivos» (todos los que apliquen). [active]: si el sistema lo
      * tiene de verdad publicado (null = no se pudo saber). Así un «no sonó» se explica solo en el diagnóstico.

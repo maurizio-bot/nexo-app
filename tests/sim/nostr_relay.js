@@ -13,6 +13,10 @@
 //         F-33 (repartoauth.js): authLimit { max, winMs, castigoMs } = tope de IDENTIFICACIONES como nos.lol y nostr.mom: con más de max AUTH
 //         en winMs (de todas las conexiones: cuenta la dirección), durante castigoMs dice «rate-limited: too many auth attempts» a cada AUTH
 //         y a cada EVENT; cada AUTH de más lo alarga. castigaAuth(ms, cierra) lo provoca a mano; onAuth(ws, pubkey): cada AUTH que llega.
+//         (F-170: nos.lol y nostr.mom NO son así, son unaPorConexion; authLimit se queda para los que limiten por dirección)
+//         F-170 (unaidentidad.js): unaPorConexion: N = como nos.lol y nostr.mom DE VERDAD (código de strfry 3e54537 y 93f8692, los que
+//         anuncian en su NIP-11): dan reto a todos, pero leer no pide identificarse; UNA clave por conexión (a otra, «already authenticated
+//         as different pubkey»), y desde el AUTH N+1 de esa conexión (allí 20), «too many auth attempts» hasta que se cierre: esperar no sirve
 'use strict';
 const path = require('path');
 const WebSocket = require('ws');
@@ -142,7 +146,7 @@ class NostrRelay {
       if (ws.tokens < 1) { this.stats.rateLimited = (this.stats.rateLimited || 0) + 1; return false; }
       ws.tokens -= 1; return true;
     };
-    if (this.opts.authRequired) send(['AUTH', ws.challenge]);
+    if (this.opts.authRequired || this.opts.unaPorConexion) send(['AUTH', ws.challenge]);
     ws.inQ = []; ws.inFree = 0;
     const pumpIn = () => {
       if (ws.inT || !ws.inQ.length) return;
@@ -214,6 +218,12 @@ class NostrRelay {
       } else if (m[0] === 'AUTH') {
         const ev = m[1], bad = this._valid(ev);
         if (this.opts.onAuth) this.opts.onAuth(ws, ev && ev.pubkey);
+        const una = this.opts.unaPorConexion;
+        if (una) {
+          this.stats.authTries = (this.stats.authTries || 0) + 1; ws.authN = (ws.authN || 0) + 1;
+          if (ws.authN > una) { this.stats.authLimited = (this.stats.authLimited || 0) + 1; send(['OK', ev && ev.id, false, 'rate-limited: too many auth attempts']); return; }
+          if (!bad && ws.authed.size && !ws.authed.has(ev.pubkey)) { send(['OK', ev.id, false, 'auth failed: already authenticated as different pubkey']); return; }
+        } else
         if (this._authCuenta(ws)) { send(['OK', ev && ev.id, false, 'rate-limited: too many auth attempts']); return; } // F-33
         const tags = (ev && ev.tags) || [];
         const okCh = tags.some((t) => t[0] === 'challenge' && t[1] === ws.challenge);
