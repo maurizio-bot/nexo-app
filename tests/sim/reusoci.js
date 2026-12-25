@@ -112,6 +112,22 @@ const esp = fs.readFileSync(path.join(__dirname, 'espera.js'), 'utf8');
 ok('S7_registro_con_colores', /--allow-escape-sequences/.test(real('tests/sim/reuso_ci.js')));
 ok('S7_conectado', /verdesPorAvisos\(/.test(real('tests/sim/reuso_ci.js')) && /title=REUSO::/.test(real('tests/sim/reuso_ci.js')) && /title=ROJA::/.test(real('tests/sim/ci.js')) && /checks: read[\s\S]*name: Reusar lo ya verde/.test(wf));
 ok('R12_descarga_con_tope', (wf.match(/timeout -k 10 90 npx playwright install --with-deps/g) || []).length === 2);
+// R15: Chromium se baja mientras se decide qué reusar; el paso «Chromium» espera a que acabe y, si salió mal o no acabó, lo instala como antes. Se
+// corren los dos pasos de verdad del flujo con un npx de mentira
+{
+  const cp = require('child_process'), os = require('os'), paso = (n) => { const m = new RegExp('- name: ' + n + '\\n[\\s\\S]*?\\n        run: \\|\\n((?:          .*\\n|\\n)+)').exec(trabajo('tests')); return m ? m[1].replace(/^          /gm, '') : ''; };
+  const corre = (rc) => {
+    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'nx_r15_')), b = path.join(d, 'bin'); fs.mkdirSync(b); fs.mkdirSync(path.join(d, 'tests/sim'), { recursive: true });
+    const pon = (n, t) => fs.writeFileSync(path.join(b, n), '#!/bin/bash\n' + t, { mode: 0o755 });
+    pon('npx', 'echo x >> ' + d + '/veces; sleep 1; [ "$(wc -l < ' + d + '/veces)" -gt 1 ] && exit 0; exit ' + rc); pon('node', 'exit 0'); pon('sudo', 'exit 0');
+    const env = Object.assign({}, process.env, { PATH: b + ':' + process.env.PATH, RUNNER_TEMP: d }), sh = (t, cwd) => cp.spawnSync('bash', ['-e', '-c', t.replace(/\$\{\{ matrix\.shard \}\}/g, '1')], { cwd, env, encoding: 'utf8', timeout: 30000 });
+    const t0 = Date.now(), a = sh(paso('Reusar lo ya verde'), d), ms = Date.now() - t0, c = sh(paso('Chromium para las pruebas de videollamada'), path.join(d, 'tests/sim'));
+    let v = 0; try { v = fs.readFileSync(d + '/veces', 'utf8').trim().split('\n').length; } catch (e) { /* no se llamó */ }
+    fs.rmSync(d, { recursive: true, force: true }); return { a: a.status, espera: ms < 900, c: c.status, v };
+  };
+  const bien = corre(0), mal = corre(1);
+  ok('R15_chromium_a_la_vez', JSON.stringify(bien) === '{"a":0,"espera":true,"c":0,"v":1}' && JSON.stringify(mal) === '{"a":0,"espera":true,"c":0,"v":2}', JSON.stringify([bien, mal]));
+}
 ok('R8_rojo_temprano', /function trabajoRojo\(/.test(esp) && /ROJO TEMPRANO/.test(esp) && /actions\/runs\/" \+ id \+ "\/jobs/.test(esp));
 
 const { parteDe } = require('./ci_partes'), nombres = [...fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8').matchAll(/\{ name: '((?:[^'\\]|\\.)*)'[^\n]*?args: \[/g)].map((m) => m[1].replace(/\\(.)/g, '$1'));
