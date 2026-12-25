@@ -129,4 +129,31 @@ class UpdCajaTest {
         val apk = 43_000_000L
         assertFalse(UpdCaja.cabe(apk, apk * 2)); assertTrue(UpdCaja.cabe(apk, BigFile.encLen(apk) + apk * 2 + (32L shl 20)))
     }
+
+    // ---- lectura en frío 25-12 ----
+    @Test fun recibidaDosVecesSoloLaAbreUna() {
+        val p = UpdPedidos(); val id = p.pedir("ana", 0)
+        assertNull(p.tomar("ana", id, 1))                       // sin tamaño ni hash todavía
+        p.oferta("ana", id, 1000, h1, 1); assertNull(p.tomar("beto", id, 1))
+        assertNotNull(p.tomar("ana", id, 1)); assertNull(p.tomar("ana", id, 1)); assertTrue(p.sigue(id))
+        assertEquals("no_pedida", p.rechazoCanal("ana", id, h1, 1))   // ya llegó entera: no se abre otro canal
+        p.quitar(id); assertFalse(p.sigue(id))
+        val b = p.pedir("ana", 2); p.oferta("ana", b, 1000, h1, 2); p.tomar("ana", b, 2); p.pedir("beto", 3); assertFalse(p.sigue(b))
+    }
+
+    @Test fun canceladaMientrasSeAbreNoQuedaLista() {
+        val m = Mesa(); val p = UpdPedidos(); val (id, enc, _) = mandada(m, 700_000, p); val ped = p.tomar("ana", id, 1)!!
+        assertEquals("cancelada", motivo { UpdCaja.abrir(ped, enc, key, m.upd, { p.quitar(id); null }, { 3830L }, { p.sigue(id) }) })
+        assertFalse(enc.exists()); assertEquals(0, m.upd.list()!!.size)
+    }
+
+    @Test fun elNombreDeLaCarpetaNoSePuedeOcupar() {
+        assertEquals("upd_", com.nexo.ble.OpenType.safeName("upd")); assertEquals("upd_", com.nexo.ble.OpenType.safeName("a/../upd"))
+        assertEquals("upd.pdf", com.nexo.ble.OpenType.safeName("upd.pdf"))
+    }
+
+    @Test fun alPasarLaCuentaNoViaja() {
+        val m = Mesa(); File(m.big, "upd-aa.enc").writeText("x"); File(m.big, "m1.enc").writeText("x")
+        assertEquals(listOf("m1.enc"), com.nexo.ble.AccountMove.grandesQueViajan(m.big).map { it.name })
+    }
 }
