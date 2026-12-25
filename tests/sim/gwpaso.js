@@ -233,14 +233,25 @@ const { importSrc } = require('./srcmod');
   ok('P24_paga_quien_abrio', t.socks[0].up.length === 1 && gasto().some((o) => o.op === 'tope' && o.id === AMIGO) && !gasto().some((o) => o.id === OTRO), gasto());
   t = await prestaA(AMIGO); const antesA = t.sale.length; t.gw.blobBytes.set(OTRO, { h0: Date.now(), h: 0, day: new Date().toISOString().substring(0, 10), d: 1e9 }); t.f(pesa(30000), OTRO);
   ok('P24_si_se_niega_se_avisa', !noes(t) || t.sale.slice(antesA).some((y) => y.p.op === 'a' && y.p.f === 0));
+  t = await prestaA(AMIGO); const antesB = t.sale.length; t.gw.blobBytes.set(AMIGO, { h0: Date.now(), h: 0, day: new Date().toISOString().substring(0, 10), d: 1e9 }); t.f(pesa(30000), OTRO);
+  ok('P24_sin_sitio_se_niega_y_se_avisa', noes(t) === 1 && t.sale.slice(antesB).some((y) => y.p.op === 'a' && y.p.f === 0));
+  // la sesión la abrió de paso y a mitad resultó ser un contacto: lo que baja también lo paga él
+  t = await prestaA(OTRO); t.rel._isContact = (n) => n === OTRO; t.f(pesa(30000)); pide2.length = 0; t.socks[0].onmessage({ data: pesa(30000) });
+  ok('P24_lo_que_baja', gasto().some((o) => o.op === 'tope' && o.id === OTRO), gasto());
   // P25
+  t = await prestaA(OTRO); t.f(pesa(30000)); ok('P25_se_apunta_a_su_id_si_se_sabe', gasto().some((o) => o.op === 'tope' && o.id === OTRO), gasto());
+  t = nuevo(true); t.rel._nativeOwner = () => AMIGO; t.sube(D); ok('P25_dueno_segun_el_nativo', t.gw._linkKey(D) === AMIGO, t.gw._linkKey(D));
   t = await prestaA(OTRO); t.f(pesa(30000)); ok('P25_desconocido_por_direccion', gasto().some((o) => o.op === 'tope' && o.enlace === 'mac:aaaaaaaaaa01'), gasto());
   t = await prestaA(AMIGO); t.f(pesa(30000)); ok('P25_contacto_por_su_id', gasto().some((o) => o.op === 'tope' && o.enlace === AMIGO), gasto());
   window.Capacitor = capAntes;
   // P26
   t = nuevo(false); t.sube(D, AMIGO); t.sube(E, OTRO); t.gw._realOffSince = Date.now() - 60000; t.gw.tick(); t.gw.handle(ig({ op: 'a', from: AMIGO, u: [R], f: 1 }), D); await sleep(5);
   const pte = t.gw.bridges.get(AMIGO); ok('P26_puente', !!pte && pte.files === true);
-  if (pte) { t.gw._cliOffer(AMIGO, E, { u: [R], f: 0 }); ok('P26_por_otro_enlace_no', pte.files === true); t.gw.handle(ig({ op: 'a', from: AMIGO, u: [R], f: 0 }), D); ok('P26_por_el_suyo_si', pte.files === false); }
+  if (pte) {
+    t.rel._isContact = (n) => n === AMIGO || n === OTRO; const R2 = 'wss://otro.example', of = () => t.gw.offers.get(AMIGO);
+    t.gw.handle(ig({ op: 'a', from: AMIGO, u: [R2], f: 0 }), E); ok('P26_por_otro_enlace_no', pte.files === true); ok('P26_ni_sus_reles', of().urls[0] === R && of().dev === D, of());
+    t.gw.handle(ig({ op: 'a', from: AMIGO, u: [R], f: 0 }), D); ok('P26_por_el_suyo_si', pte.files === false);
+  }
 
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
   console.log('GWPASO ' + JSON.stringify(r));
