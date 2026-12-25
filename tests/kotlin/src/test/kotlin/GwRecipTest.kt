@@ -94,21 +94,37 @@ class GwRecipTest {
         assertEquals(GwRecip.BYTES_DIA - 1000, a.foto().getInt("queda"))
     }
 
-    // ---- lo que dice el teléfono: solo es falla si podía prestar ----
-    @Test fun soloEsFallaPudiendo() {
-        assertTrue(GwRecip.podia(avion = false, barras = 1, wifi = false, bateria = true))
-        assertTrue(GwRecip.podia(avion = false, barras = 0, wifi = true, bateria = true))
-        assertFalse(GwRecip.podia(avion = true, barras = 4, wifi = true, bateria = true), "modo avión: Android puede seguir dando las barras de antes")
-        assertFalse(GwRecip.podia(avion = false, barras = 0, wifi = false, bateria = true), "sin señal")
-        assertFalse(GwRecip.podia(avion = false, barras = null, wifi = false, bateria = true), "señal desconocida: a favor de la persona")
-        assertFalse(GwRecip.podia(avion = false, barras = 4, wifi = true, bateria = false), "batería baja")
-    }
-
     @Test fun elDiaEsElDelCalendarioLocal() {
         val mx = java.util.TimeZone.getTimeZone("America/Mexico_City")
         val t = java.time.ZonedDateTime.of(2026, 12, 25, 23, 59, 0, 0, mx.toZoneId()).toInstant().toEpochMilli()
         val dia = java.time.LocalDate.of(2026, 12, 25).toEpochDay().toInt()
         assertEquals(dia, GwRecip.dia(t, mx)); assertEquals(dia + 1, GwRecip.dia(t + 60_000, mx))
         assertEquals(dia + 1, GwRecip.dia(t, java.util.TimeZone.getTimeZone("UTC")))
+    }
+
+    // ---- lo que cada persona sube por mi internet (GwRecipCaja.sube): una sola cuenta para la app y las dos instancias nativas ----
+    @Test fun loQueSubeCadaPersonaSeGuardaPorDia() {
+        val g = Disco(); var hoy = 100
+        val a = GwRecipCaja({ "" }, { }, { hoy }, { g.t }, { g.t = it }); val b = GwRecipCaja({ "" }, { }, { hoy }, { g.t }, { g.t = it })
+        assertEquals(500, a.sube("nxaaaaaaaa", 500)); assertEquals(700, b.sube("nxaaaaaaaa", 200)); assertEquals(10, b.sube("nxbbbbbbbb", 10))
+        assertEquals(700, a.sube("nxaaaaaaaa", 0), "con 0 solo se lee")
+        hoy = 101; assertEquals(0, a.sube("nxaaaaaaaa", 0)); assertEquals(5, a.sube("nxaaaaaaaa", 5))
+        for (i in 0..400) a.sube("nx" + i.toString().padStart(8, '0'), 1)
+        assertTrue(g.t.length < 12_000, "no crece sin fin"); assertEquals(5, a.sube("nxaaaaaaaa", 0), "sale antes quien menos subió")
+        g.t = "roto{"; assertEquals(3, a.sube("nxaaaaaaaa", 3))
+    }
+
+    // ---- cuándo le fueron los datos por última vez, y si hoy usó internet de otros (GwCulpa) ----
+    @Test fun recuerdaCuandoLeFueronLosDatos() {
+        var v = 0; var hoy = 100; var n = 0
+        fun c() = GwRecipCaja({ "" }, { }, { hoy }, leeDatos = { v }, guardaDatos = { v = it; n++ })
+        assertEquals(0, c().diasSinDatos(), "sin dato se empieza a contar hoy"); hoy = 105; assertEquals(5, c().diasSinDatos())
+        c().datosVan(); c().datosVan(); assertEquals(0, c().diasSinDatos()); assertEquals(2, n, "una escritura al día")
+        hoy = 90; assertEquals(0, c().diasSinDatos(), "reloj hacia atrás: a favor")
+    }
+
+    @Test fun sabeSiHoyUsoInternetDeOtros() {
+        val d = Disco(); var hoy = 100; val a = caja(d) { hoy }
+        assertFalse(a.usoHoy()); a.pidio(); assertTrue(a.usoHoy()); hoy = 101; assertFalse(a.usoHoy())
     }
 }

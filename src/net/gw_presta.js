@@ -1,0 +1,56 @@
+// F-150, quien PRESTA internet: lleva SU cuenta de cada persona. PORQUÉ: el recorte de quien pide (gw_recorte.js) corre en su teléfono y el
+// código es público; aquí no lo puede cambiar. A quien no me ha ayudado (gw_helpers.js) le subo 50 KB al día; el sobre que cruza el tope
+// sale y el siguiente espera, como en su propia cuenta. Va cifrado: no se distinguen textos de ✓✓, cuentan todos.
+// La cuenta se guarda en el nativo (GwRecipCaja.sube), la misma del puente sin la app (GwServe.kt). Gemelo: GwServe.kt (GwServeTest).
+import { _plugin } from './net_link_shared.js';
+import { helped } from './gw_helpers.js';
+import { GW_RECIP } from './gw_recip.js';
+
+var GENTE_MAX = 300, SUBIDOS_MAX = 60;
+
+function _pide(op, extra) {
+  var pl = _plugin();
+  if (!pl || typeof pl.gwRecip !== 'function') return Promise.resolve(null);
+  return Promise.resolve(pl.gwRecip(Object.assign({ op: op }, extra))).catch(function(e) { console.warn('[GW] cuenta de lo que presto: ' + (e && e.message)); return null; }); // i18n-ok: registro
+}
+
+export function GwPresta() {
+  this._m = new Map(); // persona o enlace → { dia, n: bytes subidos hoy }
+}
+GwPresta.prototype = {
+  _de: function(k) {
+    var dia = new Date().toDateString(), c = this._m.get(k);
+    if (!c || c.dia !== dia) { c = { dia: dia, n: 0 }; this._m.delete(k); this._m.set(k, c); if (this._m.size > GENTE_MAX) this._m.delete(this._m.keys().next().value); }
+    return c;
+  },
+  _anota: function(from, n) {
+    var c = this._de(from); c.n += n;
+    return _pide('sube', { id: from, bytes: n }).then(function(o) { if (o && o.sube > c.n) c.n = o.sube; }); // lo que subió con la app cerrada también cuenta
+  },
+  // Me preguntó: se lee su cuenta para tenerla cuando suba algo
+  pregunta: function(from) { this._anota(from, 0); },
+  // Me pidió con algo que mandar y no tengo internet (pasado el margen de un cambio de red). Si podía o no, lo mira el nativo (GwCulpaHome)
+  falla: function() { _pide('falla'); },
+  // ¿Le subo este sobre? (y lo cuenta). Por persona y por enlace: decir otro nombre no da otros 50 KB
+  sube: function(from, link, bytes) {
+    if (helped(from)) return true;
+    var l = this._de('l|' + link);
+    if (this._de(from).n >= GW_RECIP.BYTES_DIA || l.n >= GW_RECIP.BYTES_DIA) return false;
+    l.n += bytes; this._anota(from, bytes);
+    return true;
+  },
+  // Subió por mí: el préstamo cuenta cuando el relé lo ACEPTA, no por abrir la sesión
+  subido: function(s, id) {
+    if (!id) return;
+    s.subidos = s.subidos || new Set(); s.subidos.add(id);
+    if (s.subidos.size > SUBIDOS_MAX) s.subidos.delete(s.subidos.values().next().value);
+  },
+  baja: function(s, d) {
+    if (!s.subidos || !s.subidos.size || d.slice(0, 5) !== '["OK"') return;
+    var o; try { o = JSON.parse(d); } catch (e) { return; }
+    if (!s.subidos.delete(o[1]) || o[2] !== true) return;
+    var dia = new Date().toDateString();
+    if (s.prestoDia === dia) return; // una vez por sesión y día basta
+    s.prestoDia = dia; _pide('presto', { id: s.from });
+  }
+};
