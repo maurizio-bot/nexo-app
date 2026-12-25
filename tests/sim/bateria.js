@@ -45,7 +45,7 @@ const { importSrc } = require('./srcmod');
   r.B5_telefono = /teléfono despierto 25 %/.test(f) && /pantalla encendida 15 min/.test(f);
   r.B5_radios = /Wi-Fi despierta 2 h/.test(f) && /escaneo normal 1,9 h/.test(f) && /escaneo rápido 6 min/.test(f);
   r.B5_candados = /candados 5 min \(recibir 5 min, 20 veces\)/.test(f);
-  r.B5_datos = /datos 50 MB/.test(f) && r.lineas.some((l) => /datos de NEXO .*50 MB.* actualizaciones de la app 40 MB/.test(l));
+  r.B5_datos = /datos 50 MB \(40 MB de actualizaciones de la app\)/.test(f) && r.lineas.some((l) => /datos de NEXO .*50 MB.* actualizaciones de la app 40 MB/.test(l));
   const ok = r.B5_rato && r.B5_procesador && r.B5_telefono && r.B5_radios && r.B5_candados && r.B5_datos && r.B1_tiempo && r.B1_vista && r.B2_fondo && r.B3_carga_no_cuenta;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BATERIA ' + JSON.stringify(r));
