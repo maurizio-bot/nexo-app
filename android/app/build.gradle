@@ -17,6 +17,8 @@ android {
         // y el actualizador nativo (PluginUpdate.apkNotOurs) rechaza una build menor o igual. En local, sin la variable: 1.
         def nexoRun = System.getenv('GITHUB_RUN_NUMBER')
         versionCode((nexoRun != null && nexoRun.isInteger()) ? nexoRun.toInteger() : 1)
+        // F-109: solo lo compilado en NEXOCHAT se puede pasar de un teléfono a otro (UpdCerca); las pruebas de rev/ llevan la misma llave
+        manifestPlaceholders = [nexoPublicada: (System.getenv('GITHUB_REF') == 'refs/heads/NEXOCHAT' ? 'si' : 'no')]
         versionName "1.0.0" // dueño 23-11: la primera versión para la tienda; la única fuente de versión (package.json la repite)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         // Solo los procesadores de los teléfonos Android (Tor trae ~7 MB por arquitectura; x86 es de emuladores)

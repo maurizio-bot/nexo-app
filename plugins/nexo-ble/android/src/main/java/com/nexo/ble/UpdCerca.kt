@@ -43,7 +43,8 @@ object UpdCerca {
         a.firmantes == y.firmantes || (a.firmantes.size == 1 && y.firmantes.size == 1 && a.historial.containsAll(a.firmantes + y.firmantes))
 
     /** Procesadores para los que la APK trae código («lib/<abi>/x.so»). */
-    fun abisDe(entradas: Sequence<String>): Set<String> = emptySet()
+    fun abisDe(entradas: Sequence<String>): Set<String> =
+        entradas.mapNotNull { Regex("^lib/([^/]+)/[^/]+\\.so$").find(it)?.groupValues?.get(1) }.toSet()
 
     /** ¿Esta app puede ofrecer o recibir por aquí? */
     fun permitida(paquete: String?): Boolean = !paquete.isNullOrEmpty() && paquete != PAQUETE_TIENDA
