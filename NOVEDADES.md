@@ -14,38 +14,56 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Látigo: ahora hasta 10 seguidos, uno cada 0,3 s, y luego una pausa de 5 s.
+- El aviso de «mensaje retenido» cuenta solo los mensajes de verdad.
+</es-419>
+<it-IT>
+- Frusta: ora fino a 10 di fila, uno ogni 0,3 s, poi una pausa di 5 s.
+- L’avviso «messaggio trattenuto» conta solo i messaggi veri.
+</it-IT>
+<en-US>
+- Whip: now up to 10 in a row, one every 0.3 s, then a 5 s pause.
+- The “message on hold” notice now counts real messages only.
+</en-US>
+<pt-BR>
+- Chicote: agora até 10 seguidos, um a cada 0,3 s, e depois uma pausa de 5 s.
+- O aviso de «mensagem retida» conta só as mensagens de verdade.
+</pt-BR>
+<fr-FR>
+- Fouet : jusqu’à 10 de suite, un toutes les 0,3 s, puis une pause de 5 s.
+- L’avis « message retenu » ne compte que les vrais messages.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK de junta-s15 (rev/0a668f3: D-15b, F-168, SEG-Q y T-MEDIO; 25-12-2026)
+
+<es-419>
 - Pausa en todos los juegos: en tenis, laberinto y Tetris versus se para para los dos.
 - Botones más fáciles de tocar en toda la app, y con nombre para el lector de pantalla.
 - Lo que llega con la app cerrada entra a la primera, también los textos largos que se mandaron dos veces.
-- Látigo: ahora hasta 10 seguidos, uno cada 0,3 s, y luego una pausa de 5 s.
 </es-419>
 <it-IT>
 - Pausa in tutti i giochi: in tennis, labirinto e Tetris versus si ferma per entrambi.
 - Pulsanti più facili da toccare in tutta l'app, con nome per il lettore di schermo.
 - Ciò che arriva ad app chiusa entra subito, anche i testi lunghi inviati due volte.
-- Frusta: ora fino a 10 di fila, uno ogni 0,3 s, poi una pausa di 5 s.
 </it-IT>
 <en-US>
 - Pause in every game: in tennis, maze and Tetris versus it stops for both players.
 - Buttons are easier to tap across the app, and named for screen readers.
 - What arrives while the app is closed shows up right away, including long texts that were sent twice.
-- Whip: now up to 10 in a row, one every 0.3 s, then a 5 s pause.
 </en-US>
 <pt-BR>
 - Pausa em todos os jogos: no tênis, no labirinto e no Tetris versus, para os dois.
 - Botões mais fáceis de tocar em todo o app, e com nome para o leitor de tela.
 - O que chega com o app fechado entra de primeira, também os textos longos enviados duas vezes.
-- Chicote: agora até 10 seguidos, um a cada 0,3 s, e depois uma pausa de 5 s.
 </pt-BR>
 <fr-FR>
 - Pause dans tous les jeux : au tennis, au labyrinthe et à Tetris versus, elle vaut pour les deux.
 - Boutons plus faciles à toucher dans toute l'app, nommés pour le lecteur d'écran.
 - Ce qui arrive app fermée s’affiche tout de suite, y compris les longs textes envoyés deux fois.
-- Fouet : jusqu’à 10 de suite, un toutes les 0,3 s, puis une pause de 5 s.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK de d18-captura (rev/beeac06: D-18; 25-12-2026)
 
