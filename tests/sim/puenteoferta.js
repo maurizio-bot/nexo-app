@@ -20,7 +20,7 @@ const { importSrc } = require('./srcmod');
     const tx = [], socks = [];
     const g = Object.create(GwLink.prototype);
     Object.assign(g, { net: { relays, relayUrls: () => lista, wifi: true, _newSocket: (u) => { const ws = { url: u, close() {} }; socks.push(ws); return ws; } },
-      askedBy: new Map(), sess: new Map(), stats: { rejected: 0, sessions: 0, up: 0 }, _canShare: () => 'ok', _wdCan: () => false, _sameLink: () => false, pre: new GwPresta(),
+      askedBy: new Map(), blobBytes: new Map(), totals: new Map(), sess: new Map(), stats: { rejected: 0, sessions: 0, up: 0 }, _canShare: () => 'ok', _wdCan: () => false, _sameLink: () => false, pre: new GwPresta(),
       _tx: (dev, o) => tx.push(o) });
     return { g, tx, socks, relays };
   };
