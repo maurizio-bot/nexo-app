@@ -123,4 +123,18 @@ class GwRecipTest {
         assertTrue(g.t.length < 12_000, "no crece sin fin"); assertEquals(5, a.sube("nxaaaaaaaa", 0), "sale antes quien menos subió")
         g.t = "roto{"; assertEquals(3, a.sube("nxaaaaaaaa", 3))
     }
+
+    // ---- cuándo le fueron los datos por última vez, y si hoy usó internet de otros (GwCulpa) ----
+    @Test fun recuerdaCuandoLeFueronLosDatos() {
+        var v = 0; var hoy = 100; var n = 0
+        fun c() = GwRecipCaja({ "" }, { }, { hoy }, leeDatos = { v }, guardaDatos = { v = it; n++ })
+        assertEquals(0, c().diasSinDatos(), "sin dato se empieza a contar hoy"); hoy = 105; assertEquals(5, c().diasSinDatos())
+        c().datosVan(); c().datosVan(); assertEquals(0, c().diasSinDatos()); assertEquals(2, n, "una escritura al día")
+        hoy = 90; assertEquals(0, c().diasSinDatos(), "reloj hacia atrás: a favor")
+    }
+
+    @Test fun sabeSiHoyUsoInternetDeOtros() {
+        val d = Disco(); var hoy = 100; val a = caja(d) { hoy }
+        assertFalse(a.usoHoy()); a.pidio(); assertTrue(a.usoHoy()); hoy = 101; assertFalse(a.usoHoy())
+    }
 }

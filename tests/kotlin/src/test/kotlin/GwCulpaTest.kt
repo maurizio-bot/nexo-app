@@ -50,4 +50,11 @@ class GwCulpaTest {
         no(e.copy(usoHoy = true, vecinos = v(yo to false, yo to false)), "caída comprobada: ni aunque pidiera")
         no(e.copy(avion = true, vecinos = v(yo to true, yo to true)), "en modo avión los vecinos no dicen nada de él")
     }
+
+    @Test fun bloquearleElInternetANexbeatEsComoApagarlo() {
+        si(base.copy(bloqueado = true), "ahorro de datos, cortafuegos o datos en segundo plano: el teléfono tiene internet y Nexbeat no")
+        no(base.copy(bloqueado = true, dormido = true), "Android la durmió: no es cosa suya")
+        no(base.copy(bloqueado = true, bateria = false), "ahorro de batería: excusa si hoy no pidió")
+        si(base.copy(bloqueado = true, senal = false), "con Wi-Fi que funciona, la señal no viene al caso")
+    }
 }
