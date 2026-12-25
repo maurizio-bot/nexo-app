@@ -52,9 +52,9 @@ function base(head, parte, paso, partes) {
 const espera = (s) => { try { execSync('sleep ' + s); } catch (e) { /* */ } };
 const causa = (e) => (String((e && e.stderr) || '').trim().split('\n').pop() || String(e && e.message).split('\n')[0]).slice(0, 200);
 function verdesDeTrabajo(r, j, nombres) {
-  let por = '';
+  let por = ''; // el gh nuevo del CI se niega a sacar registros con colores sin --allow-escape-sequences (por eso se repetía todo, 25-12); el viejo no la conoce
   for (let i = 0; i < 2; i++) {
-    try { const v = verdesDe(sh('gh api repos/' + REPO + '/actions/jobs/' + j.id + '/logs'), r.head_branch, j.completed_at); if (v.size) return v; por = 'registro sin verdes'; break; } catch (e) { por = causa(e); espera(3); }
+    try { const v = verdesDe(sh('gh api' + (i ? ' --allow-escape-sequences' : '') + ' repos/' + REPO + '/actions/jobs/' + j.id + '/logs'), r.head_branch, j.completed_at); if (v.size) return v; por = 'registro sin verdes'; break; } catch (e) { por = causa(e); espera(3); }
   }
   console.log('(sin el registro de ' + r.head_branch + ': ' + por + '; uso el resultado del trabajo y sus avisos)');
   const avisos = api('repos/' + REPO + '/check-runs/' + j.id + '/annotations?per_page=100').map((a) => ({ title: a.title || '', message: a.message || '' }));
