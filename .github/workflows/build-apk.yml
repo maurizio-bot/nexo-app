@@ -133,7 +133,7 @@ jobs:
         # 25-12 (T-LENTA): Chromium se baja MIENTRAS se decide qué reusar (24 s y 25 s, medidos en las 18 partes: iban uno detrás de otro). Si la parte
         # no corre nada, sobra y no pasa nada. Lo espera y lo comprueba el paso «Chromium»
         run: |
-          (cd tests/sim; timeout -k 10 90 npx playwright install --with-deps chromium > "$RUNNER_TEMP/chromium.log" 2>&1; echo $? > "$RUNNER_TEMP/chromium.rc") > /dev/null 2>&1 &
+          (r=0; cd tests/sim; timeout -k 10 90 npx playwright install --with-deps chromium > "$RUNNER_TEMP/chromium.log" 2>&1 || r=$?; echo $r > "$RUNNER_TEMP/chromium.rc") > /dev/null 2>&1 &
           node tests/sim/reuso_ci.js ${{ matrix.shard }} 18
 
       # Ronda 2772: la videollamada de verdad (videoframe.js: espejo, forma y encuadre de la imagen) usa Chromium con
