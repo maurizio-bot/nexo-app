@@ -277,5 +277,5 @@ if (typeof window !== 'undefined') {
   var _soon = function() { var c = _normId(_getCurrentContactId()); if (!c || !_missing[c] || _again) return; _again = setTimeout(function() { _again = null; renderPinBar(); }, 600); };
   window.addEventListener('nexo:ble:messageReceived', _soon);
   window.addEventListener('nexo:vault:earlyActs', _soon);
-  window.__nexoPins = { pinsOf: pinsOf, isPinned: isPinned, unpinId: unpinId, render: renderPinBar }; // gancho de pruebas (fijarmsg.js)
+  window.__nexoPins = { pinsOf: pinsOf, isPinned: isPinned, unpinId: unpinId, render: renderPinBar, toggle: togglePin }; // gancho de pruebas (fijarmsg.js)
 }

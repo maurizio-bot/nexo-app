@@ -5,6 +5,7 @@
 //  V5 un archivo de nombre viejo cuyo borrado se cortó se recoge en la pasada siguiente; V6 lo quitado de un historial sin comprobar no tapa el
 //     mensaje de verdad; V7 subir el tope a media limpieza la frena; V8 el desatasco del cifrado no vuelve a mandar lo mío quitado;
 //  V9 al unir el contacto a su NEXO ID nuevo el tope pasa; V10 unir y Fénix no pierden la marca de lo que se quita entretanto;
+//  V12 lo fijado sigue fijado al unir; V13 en una llamada nada cuenta como visto;
 //  V11 eliminar un contacto antes de leer los topes no deja el suyo puesto.
 // Uso: node topevisto.js <dir_build>
 'use strict';
@@ -153,6 +154,12 @@ function fin() {
   r.v9_no_pisa_el_suyo = T().de(idA) === MB && T().de(otro) === 0;
   T().pon(idA, 0); T().pon(otro, 100 * MB); await pon(otro, 'vt9', 2, texto); await B.win.bleInterface._mergeContactInto(otro, idA); await sleep(300);
   r.v9_pasa_el_tope = T().de(idA) === 100 * MB && T().de(otro) === 0;
+  // V12: lo fijado sigue fijado (y a salvo del tope) en el chat unido; V13: en una llamada (el teléfono puede ir a la oreja) nada cuenta como visto
+  await pon(otro, 'vfija', 4, mio); B.win.__nexoPins.toggle(otro, await de('vfija', otro)); await B.win.bleInterface._mergeContactInto(otro, idA); await sleep(300);
+  await limpia(); r.v12_fijado_pasa = B.win.__nexoPins.isPinned(idA, 'vfija') && !(await de('vfija')).attQuitado && !!(await de('vfija')).attachmentRef;
+  const bi = B.win.bleInterface, c2 = bi.calls2; await pon(idA, 'vllama', 1.5); await sleep(300); bi.calls2 = { call: {} };
+  await abre(idA); r.v13_pintada = await waitFor(() => !!bub('vllama'), 8000); await espera(); r.v13_en_llamada_no = !(await de('vllama')).attVisto;
+  bi.calls2 = c2; await espera(); r.v13_despues_si = !!(await de('vllama')).attVisto; await cierra();
   // V11
   T().pon(idA, 500 * MB); await sleep(400);
   B.win.close(); nB.destroyActivity(); await sleep(300); nB.load(); topesTarde = true; const B2 = await boot('B', nB); B.win = B2.win;
