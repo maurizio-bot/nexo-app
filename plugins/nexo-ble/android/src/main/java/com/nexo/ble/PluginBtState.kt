@@ -48,13 +48,15 @@ internal fun NexoBlePlugin.btEnableResultImpl(call: PluginCall?, result: Activit
 
 internal fun NexoBlePlugin.registerBluetoothStateReceiver() {
     if (bluetoothStateReceiver != null) return
+    (appCtx ?: context)?.let { GwRecipHome.arranca(it) } // F-150
     bluetoothStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED) return
             val state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)
+            if (state == BluetoothAdapter.STATE_ON) GwRecipHome.bt(context, true) // F-150
             when (state) {
                 BluetoothAdapter.STATE_OFF -> {
-                    remLog("WARN", "BT_STATE", "Bluetooth apagado")
+                    remLog("WARN", "BT_STATE", "Bluetooth apagado"); GwRecipHome.bt(context, false)
                     isAdvertisingActive = false
                     ScanRunner.btOff() // M1c paso B: el único escáner se para; lo de una vez se olvida, al encender sigue lo que dure
                     cleanupAllConnections()

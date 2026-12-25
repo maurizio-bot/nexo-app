@@ -138,4 +138,19 @@ class GwRecipTest {
         hoy += 9; assertEquals(9 to false, c().sinRele(), "lo de Wi-Fi era de antes")
         hoy -= 100; assertEquals(0 to false, c().sinRele(), "la fecha se movió hacia atrás")
     }
+
+    /** Cerrarla a la fuerza (o quitarle el permiso) el mismo día en que pidió y no ha prestado: como apagar el Bluetooth. */
+    @Test fun cerrarlaALaFuerzaTrasPedirCuenta() {
+        val d = Disco(); var hoy = 20000; val c = caja(d) { hoy }
+        c.bt(true, false, true)
+        assertFalse(c.cierre(20000)); assertFalse(d.t.contains("\"f\":[20000]"), "no había pedido")
+        for (i in 0..2) {
+            c.pidio(); assertFalse(c.cierre(hoy - 1), "ese cierre fue antes de pedir")
+            assertEquals(i == 2, c.cierre(hoy), "tres días distintos: recorte"); assertFalse(c.cierre(hoy), "el mismo cierre no cuenta dos veces"); hoy++
+        }
+    }
+    @Test fun siPrestoAntesDeCerrarlaNoCuenta() {
+        val d = Disco(); val c = caja(d) { 20000 }; c.bt(true, false, true); c.pidio(); c.presto(); c.cierre(20000)
+        assertTrue(d.t.contains("\"f\":[]"))
+    }
 }

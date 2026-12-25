@@ -441,12 +441,13 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
     // Bluetooth apagado: el servidor muere (se suelta); encendido otra vez: se rehace y el servicio vuelve a anunciar
     private fun watchBluetooth() {
         if (btReceiver != null) return
+        GwRecipHome.arranca(ctx) // F-150
         val r = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED || stopped) return
                 when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
-                    BluetoothAdapter.STATE_OFF -> { closeServer(); stopScan(); ScanRunner.btOff(); try { links.closeAll("el Bluetooth se apagó") } catch (e: Throwable) { } }
-                    BluetoothAdapter.STATE_ON -> { ScanRunner.btOn(); NetBgHome.peek()?.outboxKick("Bluetooth encendido"); closeServer(); if (openServer()) nlog(ctx, "INFO", "Bluetooth sin la app: Bluetooth encendido otra vez, recibiendo"); try { onBluetoothOn() } catch (e: Throwable) { } }
+                    BluetoothAdapter.STATE_OFF -> { GwRecipHome.bt(ctx, false); closeServer(); stopScan(); ScanRunner.btOff(); try { links.closeAll("el Bluetooth se apagó") } catch (e: Throwable) { } }
+                    BluetoothAdapter.STATE_ON -> { GwRecipHome.bt(ctx, true); ScanRunner.btOn(); NetBgHome.peek()?.outboxKick("Bluetooth encendido"); closeServer(); if (openServer()) nlog(ctx, "INFO", "Bluetooth sin la app: Bluetooth encendido otra vez, recibiendo"); try { onBluetoothOn() } catch (e: Throwable) { } }
                 }
             }
         }

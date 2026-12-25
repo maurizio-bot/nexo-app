@@ -21,6 +21,27 @@ internal object GwRecipHome {
             { p.getString(RELE, "") ?: "" }, { p.edit().putString(RELE, it).apply() })
     }
 
+    private fun aLaVista() = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true
+    /** El Bluetooth se encendió o se apagó. Con poca batería, apagarlo no cuenta. */
+    fun bt(ctx: Context, encendido: Boolean) { try { caja(ctx).bt(encendido, !relayPowerOk(ctx), aLaVista()) } catch (e: Throwable) { android.util.Log.w("NEXO_NET", "Bluetooth en la cuenta: ${e.javaClass.simpleName}") } }
+
+    private val mirado = java.util.concurrent.atomic.AtomicBoolean(false)
+    /**
+     * Una vez por proceso, al arrancar: cómo está el Bluetooth y cómo acabó el proceso anterior. Solo se mira el último cierre: uno de antes
+     * pudo ser anterior a lo que pidió. Quitarla de Recientes no es cerrarla a la fuerza.
+     */
+    fun arranca(ctx: Context) {
+        if (!mirado.compareAndSet(false, true)) return
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                val e = (ctx.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getHistoricalProcessExitReasons(ctx.packageName, 0, 1).firstOrNull()
+                val sinPermiso = android.os.Build.VERSION.SDK_INT >= 31 && ctx.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (e != null && ExitReasons.aPosta(e.reason, e.description, sinPermiso)) caja(ctx).cierre(GwRecip.dia(e.timestamp, java.util.TimeZone.getDefault()))
+            }
+            (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter?.let { bt(ctx, it.isEnabled) }
+        } catch (e: Throwable) { android.util.Log.w("NEXO_NET", "cierre anterior: ${e.javaClass.simpleName}") }
+    }
+
 }
 
 // La app: {op, id, bytes} → {recortado, queda, semanas, aviso}. Sin op, solo lo lee.

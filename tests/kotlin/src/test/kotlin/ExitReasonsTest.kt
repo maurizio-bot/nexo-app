@@ -69,4 +69,9 @@ class ExitReasonsTest {
         assertEquals(1, h.lines().count { it == "libc.so" }, h)
         assertFalse(h.contains("basura"))
     }
+
+    @Test fun cerradaAPosta() {
+        assertTrue(ExitReasons.aPosta(10, "stop com.nexo due to from pid 1", false)); assertFalse(ExitReasons.aPosta(10, "remove task", false), "quitarla de Recientes")
+        assertTrue(ExitReasons.aPosta(8, null, true)); assertFalse(ExitReasons.aPosta(8, null, false), "cambió otro permiso"); assertFalse(ExitReasons.aPosta(3, null, true))
+    }
 }

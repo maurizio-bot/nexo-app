@@ -64,6 +64,9 @@ class GwRecip(texto: String?) {
     fun pidio(hoy: Int): Boolean { val r = vuelta(hoy); if (b != 0) p = hoy; return r }
     fun abre(hoy: Int): Boolean = vuelta(hoy)
 
+    /** Cerró la app a la fuerza o le quitó el permiso ese día, después de pedir y sin haber prestado. Lo ve el siguiente arranque. */
+    fun cierre(dia: Int, hoy: Int): Boolean { if (p <= 0 || dia != p) return false; p = 0; return falla(dia, hoy) }
+
     fun bt(encendido: Boolean, baja: Boolean, aLaVista: Boolean) {
         val v = if (encendido) 1 else 0
         if (v == b) return

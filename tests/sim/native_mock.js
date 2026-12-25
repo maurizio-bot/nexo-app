@@ -1963,7 +1963,7 @@ class NativePhone {
     const wrap = (name, fn) => (args = {}) => {
       self.calls.push({ name, args: JSON.parse(JSON.stringify(args || {})) });
       const run = (resolve, reject) => {
-        const call = { resolve, reject: (msg, code) => { const e = new Error(msg); e.code = code; reject(e); }, getInt: (k) => (args && typeof args[k] === 'number' ? args[k] : null), getString: (k) => (args && typeof args[k] === 'string' ? args[k] : null) };
+        const call = { resolve, reject: (msg, code) => { const e = new Error(msg); e.code = code; reject(e); }, getInt: (k) => (args && typeof args[k] === 'number' ? args[k] : null), getString: (k) => (args && typeof args[k] === 'string' ? args[k] : null), getBoolean: (k, d) => (args && typeof args[k] === 'boolean' ? args[k] : d) };
         try { fn(call, args || {}); } catch (e) { reject(e); }
       };
       // proceso congelado (setProcFrozen): lo que el JS pida al nativo se queda parado hasta que el proceso vuelve

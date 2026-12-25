@@ -24,6 +24,7 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     fun pidio(): Boolean = con { r, hoy -> r.pidio(hoy) }
     fun abre(): Boolean = con { r, hoy -> r.abre(hoy) }
     fun bt(encendido: Boolean, baja: Boolean, aLaVista: Boolean) = con { r, _ -> r.bt(encendido, baja, aLaVista) }
+    fun cierre(dia: Int): Boolean = con { r, hoy -> r.cierre(dia, hoy) }
     fun gasta(id: String, bytes: Int): Int = con { r, hoy -> r.gasta(hoy, id, bytes) }
     fun visto() = con { r, _ -> r.visto() }
 
