@@ -84,6 +84,11 @@ export var fenixGuardaMixin = {
     var g = this.state.gd; if (g.ya) return false;
     return this._gdNadie(el) || !_cumplido(g.b) || Object.keys(g.ap).some(function(nx) { return !_cumplido(g.ap[nx]); });
   },
+  // Borrado, pero su parte aún hace falta: no se le dice que ya no lo tengo hasta que deje de hacerla. Si me borrara a su vez, su app la tiraría
+  _gdFalta(nx) {
+    if ((this.ready && !this._timer) || (this.roto && this.roto.state)) return true; // (sin saberlo todavía)
+    var s = this.state, n = s && s.nodes && s.nodes[_nid(nx)]; return !!n && !n.lost && this._gdPara(this._eligible());
+  },
   // Queda uno y ya pasaron los 7 días: se deja poner el PIN del respaldo sin contestar (si no, quien olvidó la respuesta quedaría atado al apartado)
   _gdPinLibre() { if (this.pz || !this._gdHay()) return false; var el = this._eligible(); return el.length === 1 && this._gdBaja(el) && !this._gdPara(el); },
   _gdDe(nx) { return this._contacts().filter(function(c) { return _id(c) === nx; })[0]; },

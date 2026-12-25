@@ -1,7 +1,8 @@
 // SEG-M2 (25-12; el porqué, en el repo privado): con pregunta personal puesta, borrar (o --bloquear) a quien guarda una parte del respaldo es
 // inmediato, pero el respaldo cambia a los 7 días de teléfono encendido. La app entera, por la pantalla. A tiene 3 contactos: B, C y D.
 //  G1 la pregunta protege; G2 D sale en el acto y el respaldo sigue igual (3 de 3, la misma copia en B y C, y D conserva su parte); G3 ni cerrar la app,
-//  ni reiniciar el teléfono, ni 6 días lo cambian; G4 a los 7 días, copia nueva con B y C (2 de 2); G5 al bloqueado no se le pide que borre nada.
+//  ni reiniciar el teléfono, ni 6 días lo cambian; G4 a los 7 días, copia nueva con B y C (2 de 2); G5 al bloqueado no se le pide que borre nada;
+//  G6 el aviso al borrado (pierde la caja de escribir, y podría borrar a su vez a A: su app tiraría la parte) espera a que su parte ya no haga falta; G7 y entonces le llega.
 // El tiempo es el que cuenta el teléfono (nat.A.reloj), no la fecha. Uso: node guardianborrado.js <dir_build> [--bloquear]
 'use strict';
 const fs = require('fs');
@@ -105,14 +106,16 @@ const tiene = async (p, con, t) => ((await p.win.vaultLoadMessages(con)) || []).
   const m = await menuDe('D'); click(P.A.win, m && m.querySelector('[data-action="' + (BLOQ ? 'block' : 'delete') + '"]')); await sleep(400);
   if (BLOQ) { click(P.A.win, P.A.win.document.querySelector('#nexo-block-menu .chat-block')); await waitFor(() => !P.A.win.document.getElementById('nexo-block-menu'), 5000); }
   r.G2_en_el_acto = BLOQ ? Object.keys(JSON.parse(P.A.win.localStorage.getItem('nexo_blocked') || '{}')).join() === ids.D : !(P.A.win.vaultLoadContacts() || []).some((c) => String(c.nexoId).toLowerCase() === ids.D);
+  const sinCaja = () => !!((P.D.win.vaultLoadContacts() || []).find((c) => String(c.nexoId).toLowerCase() === idA) || {}).sinMi;
   r.G2_vueltas_s = await vueltas(4); r.G2_sigue_igual = igual(); r.G2_foto = [F0.slice(0, 12), foto().slice(0, 12)];
   const luego = async (ms) => { nat.A.reloj = nat.A.reloj || { ms: 1000, arranque: 1 }; await vueltas(2); nat.A.reloj.ms += ms; return vueltas(3); };
   r.G3_tres_dias_s = await luego(3 * DIA);
   P.A.win.close(); nat.A.destroyActivity(); await sleep(1500); nat.A.reloj = { ms: 1000, arranque: 2 }; nat.A.load(); P.A = await boot('A', nat.A); fa = P.A.bi.fenix;
-  r.G3_reinicio_s = await luego(3 * DIA + 20 * 3600000); r.G3_sigue_igual = igual();
+  r.G3_reinicio_s = await luego(3 * DIA + 20 * 3600000); r.G3_sigue_igual = igual(); r.G6_aviso_espera = !sinCaja();
   r.G4_siete_dias_s = await luego(6 * 3600000);
   r.G4_cambia_s = await waitFor(() => { const s = est(); return s.t === 2 && s.n === 2 && !s.redo && s.ep > E0 && ['B', 'C'].every((x) => { const g = store(x); return g && g.ep === s.ep && g.n === 2; }); }, 120000);
   r.G4_con_pregunta = ['B', 'C'].every((x) => !!(store(x) || {}).pg);
+  if (!BLOQ) r.G7_aviso_llega_s = await waitFor(sinCaja, 120000);
   if (BLOQ) { r.G5_vueltas_s = await vueltas(4); r.G5_nada_al_bloqueado = (store('D') || {}).ep === E0; }
 
   const fails = Object.keys(r).filter((k) => (/^G\d/.test(k) && !/_s$|_foto$/.test(k) && r[k] !== true) || (/_s$/.test(k) && r[k] === null)); if (r.creada !== '') fails.push('creada'); if (r.error) fails.push('error');
