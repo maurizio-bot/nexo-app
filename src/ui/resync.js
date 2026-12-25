@@ -184,7 +184,9 @@ function _resend(nx, need, since, reply, nueva) {
         _need[nx] = new Set();
         // F-180: y qué de lo pedido no va a volver: un aviso mío, o algo que ya no tengo. Sin decírselo, lo pedía cada vez que le llegaba
         var no = need.filter(function(id) { return avisos[id] || (/^msg\d/.test(id) && !/_hd$/.test(id) && (msgs || []).length && !hay[id]); }); // lo de un grupo no está en este chat: no se sabe
-        _sendTextTo(nx, JSON.stringify(Object.assign({ type: 'nexo_act', act: 'e2e', st: 'ok', n: pick.length, need: mine }, no.length ? { no: no } : {})), '', true);
+        var lista = { type: 'nexo_act', act: 'e2e', st: 'ok', n: pick.length, need: mine };
+        if (no.length) lista.no = no;
+        _sendTextTo(nx, JSON.stringify(lista), '', true);
       }
     });
   }).catch(function(e) { console.warn('[E2E] Desatasco con ' + nx + ': no se pudo preparar el reenvío: ' + (e && e.message)); });
