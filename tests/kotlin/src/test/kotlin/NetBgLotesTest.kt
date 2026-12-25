@@ -57,14 +57,15 @@ class NetBgLotesTest {
     // F-170: de una clave por conexión y la quiere de todas: cierra la petición aunque aceptó una. Antes, sordo hasta que se cayera
     @Test fun siCierraTrasIdentificarmeSeVuelveAPedir() {
         val r = NetBgRele("wss://a"); r.esUna(); r.conecta(0L); r.nuevoReto("x"); assertNull(r.cerro("auth-required: identifícate"), "aún sin identificar: al aceptar se pide")
-        firma(r, 1_000L); val m = r.cerro("auth-required: todas"); assertNotNull(m); assertTrue(r.authLimita(m, 2_000L)); assertTrue(r.authHasta(2_000L) > 2_000L, "sin insistir")
+        val dos = r.porFirmar(pubs, 1_000L); dos.forEach { r.firmada(it, "z$it", 1_000L) }; r.authContesta("z${dos[0]}", true); r.authContesta("z${dos[1]}", false, "auth failed: already authenticated as different pubkey")
+        val m = r.cerro("auth-required: todas"); assertNotNull(m); assertTrue(r.authLimita(m, 2_000L)); assertTrue(r.authHasta(2_000L) > 2_000L, "sin insistir")
         val n = NetBgRele("wss://b"); n.conecta(0L); n.nuevoReto("x"); firma(n, 1_000L); assertNull(n.cerro("auth-required: x")); assertNotNull(n.cerro("rate-limited: too many auth attempts"))
     }
 
     // F-152: con más de 40 etiquetas, la segunda tanda no es «etiquetas nuevas» (medida)
     @Test fun laSegundaTandaEsPorTandas() {
-        val muchas = (1..45).map { "q$it" }; val r = NetBgRele("wss://a"); r.conecta(0L); r.nuevoReto("x"); assertFalse(r.porTandas(1_000L)); val l = r.porFirmar(muchas, 1_000L); assertEquals(40, l.size); l.forEach { r.firmada(it, "e$it", 1_000L) }
-        assertTrue(r.porTandas(10_000L)); assertEquals(5, r.porFirmar(muchas, 10_000L).size); assertFalse(r.porTandas(11_000L))
+        val muchas = (1..45).map { "q$it" }; val r = NetBgRele("wss://a"); r.conecta(0L); r.nuevoReto("x"); assertFalse(r.porTandas(101_000L)); val l = r.porFirmar(muchas, 101_000L); assertEquals(40, l.size); l.forEach { r.firmada(it, "e$it", 101_000L) }
+        assertTrue(r.porTandas(110_000L)); assertEquals(5, r.porFirmar(muchas, 110_000L).size); assertFalse(r.porTandas(1101_000L))
     }
 
     // F-152: cuándo toca otra vez la etiqueta de ayer en un relé
