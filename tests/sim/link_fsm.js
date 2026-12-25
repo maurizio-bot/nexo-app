@@ -109,7 +109,7 @@ class LinkFsm {
     const m = normMac(mac), p = this.peers.get(m); if (!p) return [];
     if (!p.lpId || p.lpId !== id || p.cutAt > 0) return [];
     const rtt = now - p.lpAt, asked = p.lpNx;
-    p.lpId = ''; p.fails = 0; p.jumps = 0; p.aliveAt = now; p.ackAt = now;
+    p.lpId = ''; p.fails = 0; p.jumps = 0; p.aliveAt = now; p.ackAt = now; p.ackMs = rtt;
     if (check === 'mala' && asked) {
       if (this.macNx.get(m) === asked) this._idFail(m, asked, now);
       return this._step(now);
@@ -216,6 +216,12 @@ class LinkFsm {
     for (const [m, nx] of [...this.macNx]) if (!used.has(m) && !this.contacts.has(nx)) this.macNx.delete(m);
     return this._step(now);
   }
+  // F-189: el reconector necesita saber si esa dirección contesta AHORA. Con una pregunta ya en vuelo no manda otra.
+  ask(mac, now) {
+    const m = normMac(mac), p = this.peers.get(m); if (!p) return [];
+    if (!p.lpId && !(p.cutAt > 0) && this.macNx.has(m) && [...this.links.values()].some((l) => l.mac === m && this._setUp(l))) this._sendLp(m, p, now);
+    return this._step(now);
+  }
 
   // Paso 3: el reconector (link_dial.js) pide cortar los dos papeles de una dirección (tope, cede el paso, plazo, repetido, suelta).
   // No es un fallo del otro: lo que caiga por esto no se apunta.
@@ -232,7 +238,7 @@ class LinkFsm {
   dialView(now) {
     const contacts = [...this.contacts].map(([nx, c]) => ({ nx, near: this._near(c, now), mac: c.seenMac || c.lastMac || '', coded: !!c.seenMac && c.seenCoded, seenAt: c.seenAt })).sort((a, b) => cmp(a.nx, b.nx));
     const links = [...this.links.values()].map((l) => ({ key: l.key, role: l.role, mac: l.mac, nx: this._nxOf(l.mac), connected: l.connected, setUp: this._setUp(l), ok: this._ok(l), noService: l.noService,
-      at: l.dialAt, connAt: l.connAt, okAt: l.okAt, heardAt: l.heardAt, mtu: this._mtuUse(l), cutting: l.cut || this._cutting(l.mac), proven: !!(this.peers.get(l.mac) || {}).proven, ackAt: (this.peers.get(l.mac) || {}).ackAt || 0 })).sort((a, b) => cmp(a.key, b.key));
+      at: l.dialAt, connAt: l.connAt, okAt: l.okAt, heardAt: l.heardAt, mtu: this._mtuUse(l), cutting: l.cut || this._cutting(l.mac), proven: !!(this.peers.get(l.mac) || {}).proven, ackAt: (this.peers.get(l.mac) || {}).ackAt || 0, ackMs: (this.peers.get(l.mac) || {}).ackMs || 0 })).sort((a, b) => cmp(a.key, b.key));
     return { on: this.on, my: this.my, contacts, links };
   }
 
@@ -251,7 +257,7 @@ class LinkFsm {
   }
   _peer(mac) {
     let p = this.peers.get(mac);
-    if (!p) { p = { lpId: '', lpAt: 0, lpNx: '', fails: 0, aliveAt: 0, ackAt: 0, rtts: [], awake: false, awakeAt: 0, idFailNx: '', idFailAt: 0, cutAt: 0, keyless: false, reprove: false, proven: false }; this.peers.set(mac, p); }
+    if (!p) { p = { lpId: '', lpAt: 0, lpNx: '', fails: 0, aliveAt: 0, ackAt: 0, ackMs: 0, rtts: [], awake: false, awakeAt: 0, idFailNx: '', idFailAt: 0, cutAt: 0, keyless: false, reprove: false, proven: false }; this.peers.set(mac, p); }
     return p;
   }
   _setUp(l) { return l.connected && l.subscribed; }

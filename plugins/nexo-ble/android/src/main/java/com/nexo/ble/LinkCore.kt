@@ -94,6 +94,7 @@ class LinkCore(myNx: String, seed: Long = 0L, azar: () -> Double = { Math.random
         take(acts)
         for (d in dial.run(fsm.dialView(now), now)) when (d) {
             is LinkDial.Action.Emit -> emits.add(d.nx)
+            is LinkDial.Action.Ask -> take(fsm.ask(d.mac, now))
             is LinkDial.Action.Cut -> take(fsm.cutReq(d.mac, d.why, now))
             is LinkDial.Action.Connect -> rest.add(Out.Connect(d.mac, d.nx, d.coded))
         }

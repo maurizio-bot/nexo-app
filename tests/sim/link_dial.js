@@ -12,7 +12,7 @@ const Cap = require('./link_cap.js');
 
 const CONF = {
   T_CONNECT_MS: 12000, T_SETUP_MS: 6000, T_HOLD_MS: 20000, T_YIELD_MS: 3000, T_YIELD_JITTER_MS: 1000, YIELD_CALM_X: 3, T_WANT_TTL_MS: 600000,
-  T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_BACK_MS: 20000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000, T_DUP_CUT_MS: 30000, T_DUP_QUIET_MS: 3000, DUP_CUT_MAX: 3,
+  T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_BACK_MS: 20000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000, T_DUP_CUT_MS: 30000, T_DUP_ACK_MS: 1500, T_DUP_ASK_MS: 60000, DUP_CUT_MAX: 3,
 };
 const PENDIENTE = 3, CHAT = 2;
 const normNx = (nx) => String(nx || '').trim().toLowerCase();
@@ -37,7 +37,8 @@ class LinkDial {
     this.elig = new Map();          // contacto → { at, r } desde cuándo se le podría llamar (el de NEXO ID mayor cede al menor)
     this.connFail = new Map();      // contacto → cuándo falló la CONEXIÓN: no se le llama hasta verlo en un anuncio posterior (30-11)
     this.seenLast = new Map();      // contacto → último anuncio suyo que se ha mirado
-    this.dupCut = new Map();        // F-189: contacto → { n, at }: cortes de los 30 s que van y cuándo fue el último
+    this.dupCut = new Map();        // F-189: dirección → cortes de los 30 s que lleva la conexión que tiene abierta
+    this.dupAsk = new Map();        // F-189: dirección → cuándo se le preguntó por última vez si contesta
     this.back = new Set();          // contactos que VOLVIERON (se dejó de verlos un rato y se les ve otra vez)
     this.drops = [];                // contactos que la app mandó soltar
     this.pending = null;            // { mac, nx, at }: llamada mandada que aún no sale en las tablas
@@ -78,7 +79,7 @@ class LinkDial {
     else { if (what === 'conexion' || !['conexion', 'sin_servicio', 'medio_muerto', 'vida_corta', 'a_medias', 'identidad'].includes(what)) this.connFail.set(k, now); this.mem.fail(k, what, now, prisa); }
     if (this.pending && this.pending.mac === normMac(mac)) this.pending = null;
   }
-  btOn() { this.mem.btOn(); this.hold.clear(); this.redial.clear(); this.elig.clear(); this.back.clear(); this.connFail.clear(); this.pending = null; }
+  btOn() { this.mem.btOn(); this.hold.clear(); this.redial.clear(); this.elig.clear(); this.back.clear(); this.connFail.clear(); this.dupCut.clear(); this.dupAsk.clear(); this.pending = null; }
   memJson(now, wall) { return this.mem.toJson(now, wall); }
   memLoad(text, now, wall) { return this.mem.fromJson(text, now, wall); }
 
@@ -135,7 +136,8 @@ class LinkDial {
     const porNx = new Map();
     for (const l of live) if (vivo(l) && esNx(l.nx)) { if (!porNx.has(l.nx)) porNx.set(l.nx, []); porNx.get(l.nx).push(l); }
     const mejor = (ls) => ls.slice().sort((a, b) => (b.mtu - a.mtu) || (b.okAt - a.okAt) || cmp(a.key, b.key))[0] || null;
-    for (const [nx, d] of [...this.dupCut]) if (now - d.at >= CONF.T_STABLE_MS && new Set((porNx.get(nx) || []).map((l) => l.mac)).size < 2) this.dupCut.delete(nx);
+    for (const m of [...this.dupCut.keys()]) if (!v.links.some((l) => l.mac === m)) this.dupCut.delete(m);
+    for (const m of [...this.dupAsk.keys()]) if (!v.links.some((l) => l.mac === m)) this.dupAsk.delete(m);
     for (const nx of [...porNx.keys()].sort()) {
       const ls = porNx.get(nx), macs = [...new Set(ls.map((l) => l.mac))];
       if (macs.length < 2) continue;
@@ -145,14 +147,16 @@ class LinkDial {
       // solo se corta «por repetido» si el que se queda PROBÓ ser el contacto; sin clave suya se dejan los dos hasta que lleguen las claves (30-11, ver LinkDial.kt)
       if (keep && keep.proven) for (const m of macs.sort()) if (m !== keep.mac) cut(m, 'repetido');
       // F-189: la regla no elige y el otro no corta: a los T_DUP_CUT se queda una de las que probaron ser suyas (ver LinkDial.kt)
-      const pr = ls.filter((l) => l.ok && l.proven && vivo(l)), prm = [...new Set(pr.map((l) => l.mac))];
-      if (prm.length > 1 && !(keep && keep.proven)) {
-        const desde = prm.map((m) => Math.min(...pr.filter((l) => l.mac === m).map((l) => l.okAt))).sort((a, b) => a - b)[1];
-        const k = pr.slice().sort((a, b) => (b.mtu - a.mtu) || (b.connAt - a.connAt) || cmp(a.key, b.key))[0];
-        if (!this.dupCut.has(nx)) this.dupCut.set(nx, { n: 0, at: now });
-        const dc = this.dupCut.get(nx);
-        if (now - desde < CONF.T_DUP_CUT_MS) this._wakeAt(desde + CONF.T_DUP_CUT_MS);
-        else if (dc.n < CONF.DUP_CUT_MAX && now - k.ackAt < CONF.T_DUP_QUIET_MS) { dc.n++; dc.at = now; for (const m of prm.sort()) if (m !== k.mac) cut(m, 'repetido'); }
+      const pr = ls.filter((l) => l.ok && l.proven && vivo(l));
+      if (new Set(pr.map((l) => l.mac)).size > 1 && !(keep && keep.proven)) {
+        const hechas = pr.filter((l) => now - l.okAt >= CONF.T_DUP_CUT_MS);
+        for (const l of pr) if (now - l.okAt < CONF.T_DUP_CUT_MS) this._wakeAt(l.okAt + CONF.T_DUP_CUT_MS);
+        const van = (l) => this.dupCut.get(l.mac) || 0, menos = Math.min(...hechas.map(van));
+        const k = mejor(hechas.filter((l) => van(l) === menos)), sobran = k ? [...new Set(hechas.map((l) => l.mac))].sort().filter((m) => m !== k.mac && (this.dupCut.get(m) || 0) < CONF.DUP_CUT_MAX) : [];
+        if (sobran.length) {
+          if (k.ackAt === now && k.ackMs < CONF.T_DUP_ACK_MS) for (const m of sobran) { this.dupCut.set(m, (this.dupCut.get(m) || 0) + 1); cut(m, 'repetido'); }
+          else if (now - (this.dupAsk.has(k.mac) ? this.dupAsk.get(k.mac) : -CONF.T_DUP_ASK_MS) >= CONF.T_DUP_ASK_MS) { this.dupAsk.set(k.mac, now); acts.push({ t: 'ask', mac: k.mac }); }
+        }
       }
     }
     // 3. el tope: los enlaces por dirección (los dos papeles de una dirección son una sola conexión)

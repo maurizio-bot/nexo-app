@@ -36,6 +36,8 @@ object LinkConf {
     const val T_REDIAL_MS = 2_000L      // paso 3: tras una caída, el primer reintento sale con un azar de hasta 2 s (un vagón que se corta a la vez no vuelve a llamar a la vez)
     const val T_TRIM_MS = 6_000L        // paso 3: repaso del tope, solo con los enlaces casi llenos
     const val T_DUP_CUT_MS = 30_000L    // F-189: dos conexiones probadas del mismo contacto y nadie corta: tras este rato se queda una
+    const val T_DUP_ACK_MS = 1_500L     // F-189: solo vale «contesta ahora» si la respuesta tardó menos que esto (más = estuvo en cola, quizá congelados nosotros)
+    const val T_DUP_ASK_MS = 60_000L    // F-189: a la elegida se le pregunta por esto a lo sumo una vez por minuto
     const val DUP_CUT_MAX = 3           // F-189: …y si Android no hace caso de esos cortes, a la tercera se deja (dos enlaces gastan algo; cortar sin fin, más)
     const val T_BACK_MS = 20_000L       // paso 3: «volvió» = se le ve otra vez tras este rato sin verle: si lo que fallaba era la conexión (lejos), se le llama ya
     const val T_DIAL_START_MS = 2_000L  // paso 3: una llamada mandada que no aparece en las tablas en este rato no arrancó: fallo de conexión

@@ -187,6 +187,13 @@ caso('D7f (F-189) dos direcciones suyas probadas y la más nueva enmudece: a los
   }
   caso('D7g (F-189) el Android no hace caso del corte: se corta siempre la misma, tres veces, y se deja', YO, [0.5], pasos);
 })();
+caso('D7h (F-189) la primera que conecté fue la última en verificarse: se queda ESA, como en las versiones de antes (con otro orden, un teléfono viejo y uno nuevo cortaban cada uno la suya)', YO, [0.5], [
+  [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+  [['sync', [up(MB, B)], [], 1100], {}],
+  [['sync', [up(MB, B), up(MB2, B)], [], 2000], {}],
+  [['lpAck', MB2, '00000002', 'sinclave', true, 2100], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 2200], { [B]: ['state', 'link', 'links'] }],
+]);
 caso('D7e (F-189) los dos papeles por la MISMA dirección son una sola conexión: no hay nada repetido que cortar', YO, [0.5], [
   [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
   [['sync', [up(MB, B)], [up(MB, B)], 1100], {}],
