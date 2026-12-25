@@ -83,7 +83,9 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
   r.D1b_wifi_y_rapidos = /Teléfono: app en (primer|segundo) plano/.test(txt) && /Wi-Fi (encendido|APAGADO|\?) · Wi-Fi Direct (sí|no)/.test(txt) && /rápidos: /.test(rowB); // 3023
   // 3046: el estado de Tor en la cabecera (videollamada por internet sin imagen y ni una línea de Tor en el registro)
   r.D1c_tor = (txt.match(/ · Tor (sin usar|pedido|arrancando|listo|APAGADO en Ajustes|falló \([^)]*\))/) || [''])[0];
-  r.D2_linea_de_tiempo = !!ownA && new RegExp(ownA.messageId.slice(-8) + ' → ' + tailB + '(?: \\([^)]*\\))? \\(camino al mandar bluetooth\\): .*(delivered|read)').test(txt);
+  // F-92 (dueño 25-12): lo que se manda solo no lleva la lista de lo que la persona mandó, solo lo que falló; completa, en el que copia a mano
+  const lineaB = !!ownA && new RegExp(ownA.messageId.slice(-8) + ' → ' + tailB + '(?: \\([^)]*\\))? \\(camino al mandar bluetooth\\): .*(delivered|read)');
+  const aMano = String(await A.win.NEXO_diagText()); r.D2_linea_de_tiempo = !!lineaB && lineaB.test(aMano) && !lineaB.test(txt) && !/salieron \d|llegaron \d|últ\. msj|Contactos \(\d/.test(txt);
   r.D3_compactado = /Re-búsqueda de contactos prueba intento 0\n\s+↳ ×39 más iguales hasta \d\d:\d\d:\d\d/.test(txt);
   r.estado_antes_del_registro = txt.indexOf('===== ESTADO') >= 0 && txt.indexOf('===== ESTADO') < txt.indexOf('===== SESIÓN ACTUAL');
 
