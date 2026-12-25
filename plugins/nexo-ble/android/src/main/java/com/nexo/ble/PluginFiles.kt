@@ -314,6 +314,7 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
     val from = BigFile.safeId(call.getString("from") ?: ""); val sha = call.getString("sha")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
     // S10 CAMBIOS (revisora 05:08, punto 2): un .enc ya instalado cuya app murió antes de anotar 'got' NO es «ya existe» para siempre: con el
     // SHA del .enc esperado se comprueba; coincide → «ya lo tengo» (bigDone repara 'got' y avisa al emisor); no coincide → no se borra nada (S10 v1) y se rechaza
+    updCercaNoCanal(from, id, sha)?.let { call.reject("actualización no pedida: $it", "UPD_NO"); return }   // F-109
     when (BigFile.revisarExistente(bigDir(), id, sha)) {
         BigFile.EXISTE_OK -> { bigDone(id, "in", null); call.resolve(JSObject().put("ya", true).put("have", 0)); return }
         BigFile.EXISTE_SIN_SHA, BigFile.EXISTE_DISTINTO -> { call.reject("ya existe", "BIG_EXISTS"); return }
@@ -333,7 +334,7 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
         call.resolve(JSObject().put("port", server.localPort).put("have", BigFile.partHaveOf(recv)))   // G: para reanudar
         Thread {
             BigLanBusy.empieza()
-            try { BigNet.serve(server, id, token, recv, BigFile.MAX_BYTES * 11 / 10, bigProgress(id, "in"), sha = sha, pipe = pipe)
+            try { BigNet.serve(server, id, token, recv, bigTope(id), bigProgress(id, "in"), sha = sha, pipe = pipe)
                   if (pipe != null) bigTerminar(from, id, recv, true) else { BigFile.instalar(bigDir(), from, id); bigDone(id, "in", null) } }
             catch (e: Exception) { bigDone(id, "in", e.message ?: "error") }
             finally { try { server.close() } catch (e: Exception) {}; BigLanBusy.termina() }
@@ -395,6 +396,7 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
     val from = BigFile.safeId(call.getString("from") ?: ""); val sha = call.getString("sha")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
     // S10 CAMBIOS (revisora 05:08, punto 2): un .enc ya instalado cuya app murió antes de anotar 'got' NO es «ya existe» para siempre: con el
     // SHA del .enc esperado se comprueba; coincide → «ya lo tengo» (bigDone repara 'got' y avisa al emisor); no coincide → no se borra nada (S10 v1) y se rechaza
+    updCercaNoCanal(from, id, sha)?.let { call.reject("actualización no pedida: $it", "UPD_NO"); return }   // F-109
     when (BigFile.revisarExistente(bigDir(), id, sha)) {
         BigFile.EXISTE_OK -> { bigDone(id, "in", null); call.resolve(JSObject().put("ya", true).put("have", 0)); return }
         BigFile.EXISTE_SIN_SHA, BigFile.EXISTE_DISTINTO -> { call.reject("ya existe", "BIG_EXISTS"); return }
@@ -433,7 +435,7 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
                     val headGuard = Runnable { if (lastAt.get() == 0L) try { sock.close() } catch (e: Exception) {} }
                     mainHandler.postDelayed(headGuard, PayloadNet.HEADER_MS.toLong())
                     val ok = try {
-                        BigNet.receive(sock.inputStream, sock.outputStream, id, token, recv, BigFile.MAX_BYTES * 11 / 10, sha = sha, pipe = pipe, progress = BigNet.Progress { done, total ->
+                        BigNet.receive(sock.inputStream, sock.outputStream, id, token, recv, bigTope(id), sha = sha, pipe = pipe, progress = BigNet.Progress { done, total ->
                             if (lastAt.getAndSet(System.currentTimeMillis()) == 0L) { mainHandler.removeCallbacks(headGuard); mainHandler.postDelayed(guard, 5000) }
                             pr.on(done, total)
                         })

@@ -166,6 +166,7 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
     val expect = (call.getInt("size") ?: 0).toLong()
     // S10 CAMBIOS (revisora 05:08, punto 2): como bigServe: un .enc ya instalado y completo (la app murió antes de anotar 'got') = ya lo tengo
     // (bigDone repara 'got'); distinto (S10 v1) o sin SHA con que comprobarlo → BIG_EXISTS, sin borrar nada
+    if (UpdPedidos.esId(BigFile.safeId(transferId))) (if (bigToken == null) "canal" else updCercaNoCanal(bigFrom, BigFile.safeId(transferId), bigSha))?.let { call.reject("actualización no pedida: $it", "UPD_NO"); return }   // F-109
     if (bigToken != null) when (BigFile.revisarExistente(bigDir(), BigFile.safeId(transferId), bigSha)) {
         BigFile.EXISTE_OK -> { bigDone(BigFile.safeId(transferId), "in", null); call.reject("ya lo tengo", "BIG_HAVE"); return }
         BigFile.EXISTE_SIN_SHA, BigFile.EXISTE_DISTINTO -> { call.reject("ya existe", "BIG_EXISTS"); return }
@@ -227,7 +228,7 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
             // Archivo grande (ronda 2756): del socket al disco, sin pasar por la app
             if (bigToken != null) Thread {
                 try { try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
-                    BigNet.serve(server, BigFile.safeId(transferId), bigToken, BigFile.recvFile(bigDir(), bigFrom, transferId), BigFile.MAX_BYTES * 11 / 10, bigProgress(BigFile.safeId(transferId), "in"), sha = bigSha, pipe = bigPipe)
+                    BigNet.serve(server, BigFile.safeId(transferId), bigToken, BigFile.recvFile(bigDir(), bigFrom, transferId), bigTope(BigFile.safeId(transferId)), bigProgress(BigFile.safeId(transferId), "in"), sha = bigSha, pipe = bigPipe)
                     if (bigPipe != null) bigTerminar(bigFrom, BigFile.safeId(transferId), BigFile.recvFile(bigDir(), bigFrom, transferId), true)
                     else { BigFile.instalar(bigDir(), bigFrom, transferId); bigDone(BigFile.safeId(transferId), "in", null) } }
                 catch (e: Exception) { bigDone(BigFile.safeId(transferId), "in", if (wdCancelledId == transferId) "cancelado por quien envía" else e.message ?: "error") }

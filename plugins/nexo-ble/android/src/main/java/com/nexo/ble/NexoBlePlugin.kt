@@ -316,6 +316,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun updateNotify(call: PluginCall) = updateNotifyImpl(call)
     @PluginMethod fun updateNotifyCancel(call: PluginCall) { MsgNotifier.get(context).cancelUpdate(); call.resolve() }
     @PluginMethod fun updateInstall(call: PluginCall) = updateInstallImpl(call)
+    @PluginMethod fun updCerca(call: PluginCall) = updCercaImpl(call) // F-109: desde un teléfono cercano (PluginUpdCerca.kt)
 
     // Ronda 2763: nombre de un grupo (nexo_groups.json, cifrado en reposo) para el aviso con la app cerrada
     @Volatile internal var groupNames: Pair<Long, Map<String, String>>? = null
@@ -365,6 +366,7 @@ class NexoBlePlugin : Plugin() {
                 val t0 = System.currentTimeMillis()
                 loadNexoMappings() // 07-12: va cifrado (necesita la clave del Keystore): aquí, fuera del hilo principal
                 atRestStartup(t0) // S5/I2: PluginStorage.kt
+                if (UpdCerca.permitida(appCtx?.packageName)) updCercaBarrer() // F-109: la actualización recibida se borra a las 24 h o ya instalada
             } catch (e: Throwable) { remLog("WARN", "AT_REST", "Migración: ${e.message}") }
         }.apply { priority = Thread.MIN_PRIORITY }.start()
         checkNotificationIntent()

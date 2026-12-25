@@ -139,7 +139,7 @@ internal fun NexoBlePlugin.updateInstallImpl(call: PluginCall) {
             val total = c!!.contentLengthLong
             if (total > UpdateSpec.MAX_APK_BYTES) { call.resolve(JSObject().put("opened", false).put("reason", "too_big")); return@Thread }
             val dir = updDir
-            dir.listFiles()?.forEach { if (it.name.startsWith("nexo-update")) it.delete() }
+            synchronized(UpdCaja.candado) { dir.listFiles()?.forEach { if (it.name.startsWith("nexo-update")) it.delete() } }
             val out = if (dlOnly) File(dir, "nexo-update-$build.part") else File(dir, "nexo-update.apk")
             var done = 0L; var lastPct = -1
             FileOutputStream(out).use { os ->
@@ -161,7 +161,7 @@ internal fun NexoBlePlugin.updateInstallImpl(call: PluginCall) {
             if (total > 0 && done != total) { out.delete(); call.resolve(JSObject().put("opened", false).put("reason", "incomplete")); return@Thread }
             if (dlOnly && readyFile != null) {
                 apkNotOurs(out)?.let { bad -> out.delete(); UpdDownload.build = 0; remLog("WARN", "UPDATE", "La actualización $build no es de NEXO ($bad): borrada"); call.resolve(JSObject().put("opened", false).put("reason", "not_ours")); return@Thread }
-                if (!out.renameTo(readyFile)) { out.delete(); call.resolve(JSObject().put("opened", false).put("reason", "rename")); return@Thread }
+                if (!synchronized(UpdCaja.candado) { out.renameTo(readyFile) }) { out.delete(); call.resolve(JSObject().put("opened", false).put("reason", "rename")); return@Thread }
                 UpdDownload.build = 0
                 remLog("INFO", "UPDATE", "Actualización $build descargada (${readyFile.length()} bytes): lista para instalar")
                 try { MsgNotifier.get(context).updateReady(build) } catch (e: Exception) {}
