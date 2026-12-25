@@ -276,5 +276,5 @@ body.nx-notas .attach-menu-item[data-type="programar"] { display: none !importan
 .nx-cerca-btn { flex: none; min-height: 44px; max-width: 55%; padding: 8px 14px; border: none; border-radius: 12px; background: var(--nx-grad); color: #fff; font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.2; cursor: pointer; }
 .nx-cerca-btn:disabled { background: transparent; color: var(--nx-muted); }
 .nx-cerca-hola { flex: none; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 14px; font-size: 14px; color: var(--nx-text, #fff); }
-.nx-cerca-hola[hidden] { display: none; }
+.nx-cerca-hola .nx-sheet-sub { display: block; }
 .nx-cerca-hola input { width: 20px; height: 20px; flex: none; accent-color: #3b82f6; }
