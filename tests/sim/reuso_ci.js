@@ -4,9 +4,9 @@
 // desde entonces (solo_rojo.js, la misma regla que la previa local). Hasta el 24-12 decidía por parte entera: un .css o una línea repetían las 12.
 //   · Lo que conserva su verde sale en el registro como «↺ nombre · verde en rev/x fecha»: así pasa a la siguiente revisión. Vale un día.
 //   · Ante CUALQUIER duda (sin corrida base, sin registro, sin mapa, error de la API, un archivo que no se sabe a quién toca) corre todo y dice por qué.
-//   · El paso Kotlin (parte 1) se salta si salió verde y no cambió nada nativo.
+//   · El trabajo Kotlin se salta sus pruebas si salió verde y no cambió nada nativo.
 // Uso en el CI: node tests/sim/reuso_ci.js <parte> <partes> → en $GITHUB_OUTPUT `sim=reusa|corre`, `salta=<archivo con las que no corren>` y
-// `kotlin=reusa|corre` (solo parte 1). El nombre del trabajo lleva la cuenta («tests (3/12)»): un verde de otro reparto no se reusa.
+// `kotlin=reusa|corre`: node tests/sim/reuso_ci.js kotlin (su propio trabajo). El nombre del trabajo lleva la cuenta («tests (3/18)»): un verde de otro reparto no se reusa.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -32,20 +32,20 @@ function antepasado(sha, head) {
   try { sh('git merge-base --is-ancestor ' + sha + ' ' + head); return true; } catch (e) { return false; }
 }
 const rutaRuns = 'repos/' + REPO + '/actions/workflows/build-apk.yml/runs?per_page=40';
-// las corridas rev/* terminadas y antepasadas de HEAD, de la más nueva a la más vieja, con su trabajo «tests (parte)»
+// las corridas rev/* terminadas y antepasadas de HEAD, de la más nueva a la más vieja, con su trabajo («tests (3/18)» o «kotlin»)
 // ¿ese árbol ya se publicó? (es antepasado de NEXOCHAT). Ante la duda, sí: se mira más
 function publicado(sha) { try { sh('git fetch -q --depth=300 origin +refs/heads/NEXOCHAT:refs/remotes/origin/NEXOCHAT'); return antepasado(sha, 'origin/NEXOCHAT'); } catch (e) { return true; } }
-function* anteriores(head, parte, partes) {
+function* anteriores(head, trabajo) {
   const runs = (api(rutaRuns).workflow_runs || []).filter((r) => /^rev\//.test(r.head_branch) && r.head_sha !== head && (r.event === 'push' || r.event === 'workflow_dispatch')); // arranque_ci: la lanzada a mano también
   for (const r of runs) {
     if (r.status !== 'completed' || !antepasado(r.head_sha, head)) continue;
-    const j = (api('repos/' + REPO + '/actions/runs/' + r.id + '/jobs?per_page=50').jobs || []).find((x) => x.name === 'tests (' + parte + '/' + partes + ')');
+    const j = (api('repos/' + REPO + '/actions/runs/' + r.id + '/jobs?per_page=50').jobs || []).find((x) => x.name === trabajo);
     if (j) yield { r, j };
   }
 }
 // para Kotlin: la última cuyo paso salió verde
-function base(head, parte, paso, partes) {
-  for (const { r, j } of anteriores(head, parte, partes)) { const s = (j.steps || []).find((x) => x.name === paso); if (s && s.conclusion === 'success') return r; }
+function base(head, trabajo, paso) {
+  for (const { r, j } of anteriores(head, trabajo)) { const s = (j.steps || []).find((x) => x.name === paso); if (s && s.conclusion === 'success') return r; }
   return null;
 }
 // para el simulador: la última que terminó esa parte, verde o ROJA (de la roja valen sus verdes), con lo que dice su registro
@@ -61,7 +61,7 @@ function verdesDeTrabajo(r, j, nombres) {
   return verdesPorAvisos({ nombres, ciBase: sh('git show ' + r.head_sha + ':tests/sim/ci.js'), conclusion: j.conclusion, avisos, de: r.head_branch, at: j.completed_at });
 }
 function baseSim(head, parte, partes, nombres) {
-  for (const { r, j } of anteriores(head, parte, partes)) {
+  for (const { r, j } of anteriores(head, 'tests (' + parte + '/' + partes + ')')) {
     if (!/^(success|failure)$/.test(j.conclusion || '')) continue;
     const verdes = verdesDeTrabajo(r, j, nombres);
     if (verdes.size) return { r, verdes };
@@ -75,10 +75,11 @@ function bajaMapa() {
 }
 
 function main() {
-  const parte = Number(process.argv[2]), partes = Number(process.argv[3]) || 12, head = process.env.GITHUB_SHA || sh('git rev-parse HEAD').trim();
+  const parte = Number(process.argv[2]), partes = Number(process.argv[3]) || require('./ci_partes.json').partes, head = process.env.GITHUB_SHA || sh('git rev-parse HEAD').trim();
   const out = (k, v) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, k + '=' + v + '\n'); };
   const cambiadosDesde = (sha) => sh('git diff --name-only ' + sha + ' ' + head).split('\n').filter(Boolean);
-  let sim = 'corre', kt = 'corre';
+  if (process.argv[2] === 'kotlin') return kotlin(head, out, cambiadosDesde);
+  let sim = 'corre';
   try {
     const pruebas = JSON.parse(sh('node ci.js x', { cwd: SIM, env: Object.assign({}, process.env, { CI_LISTA: '2', CI_SHARD: parte + '/' + partes }) }).trim().split('\n').pop());
     const b0 = baseSim(head, parte, partes, pruebas.map((p) => p.name));
@@ -104,14 +105,16 @@ function main() {
       else if (salta.length) { const f = path.join(process.env.RUNNER_TEMP || require('os').tmpdir(), 'nx_salta_' + parte + '.json'); fs.writeFileSync(f, JSON.stringify(salta.map((x) => x.name))); out('salta', f); }
     }
   } catch (e) { console.log('::warning title=SIN REUSO::parte ' + parte + ': corre entera (reuso: ' + causa(e) + ')'); sim = 'corre'; }
-  if (parte === 1) {
-    try {
-      const rk = base(head, 1, PASO_KT, partes);
-      if (rk) { const r = decideKotlin(cambiadosDesde(rk.head_sha)); console.log('Kotlin: ' + (r.reusa ? 'REUSA el verde de ' + rk.head_branch + ' #' + rk.run_number : 'corre') + ' · ' + r.porque); if (r.reusa) kt = 'reusa'; }
-      else console.log('Kotlin: corre (sin revisión anterior verde en el camino)');
-    } catch (e) { console.log('Kotlin: corre (reuso: ' + e.message.split('\n')[0] + ')'); kt = 'corre'; }
-  }
-  out('sim', sim); out('kotlin', kt);
+  out('sim', sim);
+}
+function kotlin(head, out, cambiadosDesde) {
+  let kt = 'corre';
+  try {
+    const rk = base(head, 'kotlin', PASO_KT);
+    if (rk) { const r = decideKotlin(cambiadosDesde(rk.head_sha)); console.log('Kotlin: ' + (r.reusa ? 'REUSA el verde de ' + rk.head_branch + ' #' + rk.run_number : 'corre') + ' · ' + r.porque); if (r.reusa) kt = 'reusa'; }
+    else console.log('Kotlin: corre (sin revisión anterior verde en el camino)');
+  } catch (e) { console.log('Kotlin: corre (reuso: ' + e.message.split('\n')[0] + ')'); kt = 'corre'; }
+  out('kotlin', kt);
 }
 
 module.exports = { decideKotlin };
