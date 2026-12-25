@@ -595,7 +595,7 @@ internal fun NexoBlePlugin.bigSendL2Impl(call: PluginCall) {
         var sock: android.bluetooth.BluetoothSocket? = null
         try {
             val t0 = System.currentTimeMillis()
-            val entero = device.createInsecureL2capChannel(psm).also { sock = it; bigOutSocks[id] = it }.use { s ->
+            val entero = device.createInsecureL2capChannel(psm).also { sock = it; bigOutCancelled.remove(id); bigOutSocks[id] = it }.use { s ->
                 s.connect()
                 remLog("INFO", "FILE_IO", "[L2CAP] Canal abierto con $mac en ${System.currentTimeMillis() - t0} ms" + if (from > 0) " (el otro ya tiene ${from / 1024} KB: solo el resto)" else "")
                 BigNet.send(s.inputStream, s.outputStream, id, token, file, bigProgress(id, "out"), from, bigTails[id])
