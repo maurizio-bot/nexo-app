@@ -71,6 +71,14 @@ async function hijoClientes() {
 if (arg('hijo')) process.on('disconnect', () => process.exit(0)); // sin padre, fuera
 if (arg('hijo') === 'rele') { hijoRele(); return; }
 if (arg('hijo') === 'clientes') { hijoClientes(); return; }
+// CARGA_VARIAS=60:30:20,300:60:100 (n:cap:gente): varias medidas a la vez en una sola corrida, cada una con sus relés; si se ahogan, simulador_ahogado_ms lo dice
+if (process.env.CARGA_VARIAS) {
+  Promise.all(process.env.CARGA_VARIAS.split(',').map((v) => new Promise((ok) => {
+    const [n, cap, gente] = v.split(':'), out = process.env.CARGA_OUT ? { CARGA_OUT: process.env.CARGA_OUT + '_' + v.replace(/:/g, '_') } : {};
+    fork(__filename, process.argv.slice(2), { env: Object.assign({}, process.env, { CARGA_VARIAS: '', CARGA_N: n, CARGA_CAP: cap, CARGA_GENTE: gente || '0' }, out) }).on('exit', (c) => ok(c));
+  }))).then((l) => process.exit(l.every((c) => c === 0) ? 0 : 1));
+  return;
+}
 
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
