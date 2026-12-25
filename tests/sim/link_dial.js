@@ -38,6 +38,7 @@ class LinkDial {
     this.connFail = new Map();      // contacto → cuándo falló la CONEXIÓN: no se le llama hasta verlo en un anuncio posterior (30-11)
     this.seenLast = new Map();      // contacto → último anuncio suyo que se ha mirado
     this.dupCut = new Map();        // F-189: dirección → cortes de los 30 s que lleva la conexión que tiene abierta
+    this.antes = false;             // solo pruebas: este lado hace de versión anterior a F-189
     this.dupAsk = new Map();        // F-189: dirección → cuándo se le preguntó por última vez si contesta
     this.back = new Set();          // contactos que VOLVIERON (se dejó de verlos un rato y se les ve otra vez)
     this.drops = [];                // contactos que la app mandó soltar

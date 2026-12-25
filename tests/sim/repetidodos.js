@@ -9,14 +9,15 @@ const A = 'nxaaaaaaaa', B = 'nxbbbbbbbb';
 // abre: quién abrió cada conexión ('A' o 'B') y cuándo; muda: { i, at } = desde esa hora por esa conexión no pasa nada;
 // sordoA: el Android de A no hace caso de los cortes; viejaB: B no corta repetidos; sinClaveB: hasta esa hora B no puede probar a A
 // mudas(i, t): por la conexión i no pasa nada a la hora t; datos: B manda algo por todas cada tantos ms; suscribe[i]: a qué hora se suscribe
-function corre({ myA, myB, abre, muda, mudas, sordoA, viejaB, sinClaveB, datos, suscribe, vieja, noContesta, helada, sinClaveA, corte, hasta }) {
+function corre({ myA, myB, abre, muda, mudas, sordoA, viejaB, sinClaveB, datos, suscribe, vieja, noContesta, helada, sinClaveA, corte, pierde, demora, hasta }) {
   // vieja: ese lado tiene la versión anterior (solo su regla de siempre); noContesta(i, t): A deja de recibir respuestas por i, aunque oiga
   // datos; helada: [desde, hasta] = A congelado: lo que le llega espera en cola y su reloj no corre
-  let now = 1000, preguntas = 0;
+  // pierde: { q, i, n } = las n primeras respuestas a q por la conexión i no llegan; demora: lo que tarda la respuesta (50 ms si no se dice)
+  let now = 1000, preguntas = 0, perdidas = 0;
   const t = { A: { my: myA, otro: myB, f: new LinkCore(myA, 0, () => 0.5) }, B: { my: myB, otro: myA, f: new LinkCore(myB, 0, () => 0.5) } };
   // cada lado ve la conexión por otra dirección, y en orden contrario: el desempate por dirección no puede ser lo que los ponga de acuerdo
   const con = abre.map((x, i) => ({ i, ab: x[0], at: x[1], viva: false, macA: 'aabbccddee0' + (i + 1), macB: 'aabbccddee1' + (9 - i) }));
-  for (const q of vieja || '') t[q].f.dial.dupCut.get = () => 99;
+  for (const q of vieja || '') { t[q].f.dial.dupCut.get = () => 99; t[q].f.dial.antes = true; }
   const cola = []; const cortes = []; let minVivas = 99, hubo = false;
   const pon = (at, fn) => { cola.push({ at, n: cola.n = (cola.n || 0) + 1, fn }); };
   const mudaAhora = (c) => (!!muda && muda.i === c.i && now >= muda.at) || (!!mudas && mudas(c.i, now));
@@ -29,8 +30,14 @@ function corre({ myA, myB, abre, muda, mudas, sordoA, viejaB, sinClaveB, datos, 
       if (!c) continue;
       if (o.t === 'lp') {
         const id = o.id; if (q === 'A') preguntas++;
-        pon(now + 50, () => { if (c.viva && !mudaAhora(c)) haz(p, t[p].f.lpIn(c.ab === p ? 'c' : 's', c['mac' + p], t[q].my, true, now)); });
-        pon(now + 100, () => { if (c.viva && !mudaAhora(c)) { const da = () => haz(q, t[q].f.lpAck(c['mac' + q], id, now < ((q === 'B' ? sinClaveB : sinClaveA) || 0) ? 'sinclave' : 'ok', true, now)); if (q === 'A' && noContesta && noContesta(c.i, now)) return; if (q === 'A' && fria()) pon(helada[1], da); else da(); } });
+        pon(now + 50, () => { if (c.viva && !mudaAhora(c)) {
+          // como LinkHost.lpRx: se apunta la pregunta y por una conexión que se está cortando no se contesta (las versiones de antes, sí)
+          const nueva = t[p].f.asked && !(vieja || '').includes(p); if (nueva) t[p].f.asked(c['mac' + p], now);
+          haz(p, t[p].f.lpIn(c.ab === p ? 'c' : 's', c['mac' + p], t[q].my, true, now));
+          if (nueva && !t[p].f.contesta(c['mac' + p])) return;
+          if (pierde && pierde.q === q && pierde.i === c.i && perdidas < pierde.n) { perdidas++; return; }
+          pon(now + (demora || 50), () => { if (c.viva && !mudaAhora(c)) { const da = () => haz(q, t[q].f.lpAck(c['mac' + q], id, now < ((q === 'B' ? sinClaveB : sinClaveA) || 0) ? 'sinclave' : 'ok', true, now)); if (q === 'A' && noContesta && noContesta(c.i, now)) return; if (q === 'A' && fria()) pon(helada[1], da); else da(); } });
+        } });
       } else if (o.t === 'cut') {
         if (q === 'B' && viejaB && o.why === 'repetido') continue;
         cortes.push({ q, i: c.i, why: o.why, at: now, muda: mudaAhora(c), otras: con.filter((k) => k !== c && k.viva && !mudaAhora(k)).length });
@@ -97,6 +104,18 @@ for (const vieja of ['A', 'B']) for (const [myA, myB] of [[A, B], [B, A]]) {
     if (x.minVivas < 1 && pon('AB').minVivas >= 1) malos.push(x);   // las que ya fallaban con la versión anterior en los dos no son de esta regla
   }
   exige('mezcla_vieja' + vieja + '_' + (myA < myB ? 'A' : 'B') + 'menor', !malos.length, malos[0] || r); if (malos.length) ver['mezcla_' + vieja + myA.slice(2, 3)] = malos.length;
+}
+// EL CASO ESTRECHO (coordinación 25-12): cada lado probó sus conexiones en otro orden (se perdió la primera respuesta de una) y las claves del que abrió
+// llegan justo cuando A va a cortar: nunca corta cada uno la suya, ni con las respuestas lentas, los dos nuevos o uno de antes
+for (const vieja of ['', 'B']) for (const [myA, myB] of [[A, B], [B, A]]) for (const abre of [dos, [['A', 1000], ['A', 2000]]]) {
+  if (vieja && abre !== dos) continue;   // si decide el de antes y el nuevo solo espera, abajo: antes_decide
+  const malos = []; let casos = 0;
+  for (const q of ['A', 'B']) for (const i of [0, 1]) for (const demora of [50, 700]) for (let k = 28000; k <= 52000; k += 100) {
+    casos++; const x = corre({ myA, myB, abre, vieja, pierde: { q, i, n: 1 }, demora, ['sinClave' + abre[0][0]]: k, corte: 200, hasta: 4 * 60000 });
+    if (x.minVivas < 1 || x.quedan.length !== 1) malos.push(x);
+  }
+  const nom = 'estrecho_' + (vieja ? 'viejaB_' : '') + (myA < myB ? 'A' : 'B') + 'menor_abre' + abre[0][0];
+  exige(nom, !malos.length, malos[0] || r); ver[nom + '_malos'] = malos.length + ' de ' + casos; ver[nom + '_sin_bt'] = malos.filter((x) => x.minVivas < 1).length;
 }
 // la elegida se oye pero no contesta: no se corta nada y no se le pregunta sin fin
 r = corre({ myA: A, myB: B, abre: dos, viejaB: true, datos: 1000, noContesta: (i, t) => i === 1 && t > 20000, hasta: H });
