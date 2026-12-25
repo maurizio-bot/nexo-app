@@ -54,16 +54,16 @@ export const ackBt = {
   _btCaido(mac, nx) {
     var self = this, nd = _normMac(mac), van = [];
     if (!nd || !this.ble || typeof this.ble._rutaElegir !== 'function') return 0;
-    this.pendingAcks.forEach(function(e) { if (e && !e.raw && !e.dst && self._btIsBt(e.deviceId) && _normMac(e.deviceId) === nd) van.push(e); });
+    this.pendingAcks.forEach(function(e) { if (e && !e.raw && !e.dst && self._btIsBt(e.deviceId) && (_normMac(e.deviceId) === nd || _normId(self._resolveNexoId(e.deviceId) || '') === nx)) van.push(e); }); // también lo de otra dirección suya, caída antes
     if (!van.length) return 0;
     var next = this.ble._rutaElegir(nx, 'text').id;
     if (!next || this._btIsBt(next)) return 0;
     van.forEach(function(e) {
+      e.vuelta = (e.vuelta || 0) + 1; // lo que aún conteste el envío por el enlace caído ya no arma otro reintento (_doSend)
       if (e.rescue && self._btMoveIfBetter(e)) return;
       clearTimeout(e.timer);
       _notaCamb(self, { ej: 'relink', id: e.msgId, de: e.deviceId, a: next, causa: 'bt_caido', tipo: 'texto' });
       e.deviceId = next;
-      e.vuelta = (e.vuelta || 0) + 1; // lo que aún conteste el envío por el enlace caído ya no arma otro reintento (_doSend)
       self._doSend(e);
     });
     console.log('[BleAckSystem] Bluetooth cortado con ' + nx + ': ' + van.length + ' texto(s) sin acuse siguen por ' + (_isLanDevice(next) ? 'el Wi-Fi' : 'internet')); // i18n-ok: registro
