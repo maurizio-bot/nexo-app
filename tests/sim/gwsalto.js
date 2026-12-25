@@ -67,6 +67,8 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   nB1.recip = { regla: GwRecip, texto: '', dia: 20003, ops: [], gente: {} };
   [nA, nB1, nC].forEach((n) => { radio.add(n); n.load(); });
   const [A, B1, C] = await Promise.all([boot('A', nA, { hay: false }), boot('B1', nB1), boot('C', nC)]);
+  // nadie hace de puente, desde el principio (si no, A se engancha mientras se emparejan): solo queda el salto
+  [A, B1, C].forEach((p) => { const g = p.win.bleInterface.net.gw; g._srvAsk = g._srvOpen = function() {}; });
   const id = (p) => p.win.bleInterface.localNexoId.toLowerCase();
   const idA = id(A), idC = id(C);
   A.win.bleInterface.togglePanel();
@@ -77,7 +79,6 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   const llega = (P, other, t) => async () => (await P.win.vaultLoadMessages(other)).some((m) => !m._own && String(m.content).trim() === t);
   for (const [P, n] of [[A, 'B1'], [A, 'C'], [B1, 'C']]) { await openChatWith(P, n); sendText(P, 'hola ' + n); await sleep(1500); }
   await waitFor(llega(C, idA, 'hola C'), 30000);
-  B1.win.bleInterface.net.gw._srvAsk = function() {}; // B1 no hace de puente: solo queda el salto
   radio.block(nA, nC); radio.block(nB1, nC);
   // A ya sabe que B1 llega a C por internet
   r.ruta_net_s = await waitFor(() => { const h = A.win.bleInterface.relay.relayHop(idC); return !!(h && h.net); }, 120000);
