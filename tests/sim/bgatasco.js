@@ -138,9 +138,11 @@ function caso() {
   r1.events.slice(k1).concat(r2.events.slice(k2)).forEach((e) => { if (e && !vistos.has(e.id)) { vistos.add(e.id); evs.push(e); } });
   const trozos = [], sueltos = [];
   for (const e of evs) {
-    const o = await netB._open(idA, e.content).catch(() => null), p = o && typeof o.p === 'string' ? o.p : '';
-    if (/"t":"c"/.test(p)) { const c = JSON.parse(p); if (!trozos.some((t) => t.c.i === c.i)) trozos.push({ c, e, ev: JSON.stringify(e) }); }
-    else if (/"type":"chat"/.test(p) || (o && Array.isArray(o.pp) && o.pp.some((x) => /"type":"chat"/.test(x.p)))) sueltos.push(JSON.stringify(e));
+    // T-MEDIO 2: un sobre puede traer varios paquetes juntos (o.pp); con carga, el primer trozo sale pegado a otro paquete
+    const o = await netB._open(idA, e.content).catch(() => null), ps = (!o ? [] : Array.isArray(o.pp) ? o.pp.map((x) => x && x.p) : [o.p]).filter((p) => typeof p === 'string');
+    const tr = ps.filter((p) => /"t":"c"/.test(p)).map((p) => JSON.parse(p));
+    if (tr.length) tr.forEach((c) => { if (!trozos.some((t) => t.c.i === c.i)) trozos.push({ c, e, ev: JSON.stringify(e) }); });
+    else if (ps.some((p) => /"type":"chat"/.test(p))) sueltos.push(JSON.stringify(e));
   }
   trozos.sort((a, b) => a.c.i - b.c.i);
   const total = r.trozos = trozos.length ? trozos[0].c.n : 0, mitad = Math.ceil(total / 2);
@@ -155,7 +157,7 @@ function caso() {
     return JSON.stringify(Object.assign({ id: hex(id), sig: hex(schnorr.sign(id, sk)) }, e));
   };
   const viejo = await Promise.all(trozos.slice(0, mitad).map((t) => sobre(t, { a: 'viejo1' })));
-  const nuevo = trozos.map((t) => t.ev);
+  const nuevo = Array.from(new Set(trozos.map((t) => t.ev)));
   shutdown(A); A.win.bleInterface.net._connect = function () {}; r1.events = []; r2.events = [];
   await mata(); nB.files = disco; nB._netBase = 0;
 
