@@ -18,7 +18,7 @@ const fin = (o) => { console.log('GWRECIPVEC ' + JSON.stringify(Object.assign({ 
       pasos++;
       const [op, ...a] = p;
       if (op === 'guarda') { r = new m.GwRecip(r.texto()); return; }
-      if (op === 'bt' || op === 'presto') { r[op](...a); return; }
+      if (op === 'bt' || op === 'presto' || op === 'visto') { r[op](...a); return; }
       const toca = a.pop();
       const dio = r[op](...a);
       if (dio !== toca) malos.push({ n: c.n, paso: i, op: p, dio });

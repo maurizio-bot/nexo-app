@@ -1,4 +1,5 @@
 import com.nexo.ble.GwRecip
+import com.nexo.ble.GwRecipCaja
 import org.json.JSONObject
 import java.io.File
 import kotlin.test.Test
@@ -33,6 +34,8 @@ class GwRecipTest {
                     "guarda" -> r = GwRecip(r.texto())
                     "bt" -> r.bt(p.getBoolean(1), p.getBoolean(2), p.getBoolean(3))
                     "presto" -> r.presto(p.getInt(1))
+                    "visto" -> r.visto()
+                    "aviso" -> assertEquals(p.getBoolean(2), r.aviso(p.getInt(1)), n)
                     "falla" -> assertEquals(p.getBoolean(3), r.falla(p.getInt(1), p.getInt(2)), n)
                     "pidio" -> assertEquals(p.getBoolean(2), r.pidio(p.getInt(1)), n)
                     "abre" -> assertEquals(p.getBoolean(2), r.abre(p.getInt(1)), n)
@@ -51,5 +54,61 @@ class GwRecipTest {
             val r = GwRecip(t)
             assertFalse(r.recortado(100), t); assertEquals(0, r.semanas(), t)
         }
+    }
+
+    // ---- el sitio guardado (GwRecipCaja): lo comparten las dos instancias del puente nativo y la app ----
+    private class Disco { @Volatile var t = ""; var escrituras = 0 }
+    private fun caja(d: Disco, dia: () -> Int) = GwRecipCaja({ d.t }, { d.t = it; d.escrituras++ }, dia)
+
+    @Test fun dosInstanciasCuentanLoMismo() {
+        val d = Disco(); var hoy = 100
+        val a = caja(d) { hoy }; val b = caja(d) { hoy }
+        a.falla(); b.falla(); hoy = 101; b.falla(); a.falla()
+        assertFalse(a.foto().getBoolean("recortado"))
+        hoy = 102; assertTrue(b.falla(), "el tercer día, lo apunte quien lo apunte")
+        val f = a.foto()
+        assertTrue(f.getBoolean("recortado")); assertTrue(f.getBoolean("aviso")); assertEquals(GwRecip.BYTES_DIA, f.getInt("queda")); assertEquals(1, f.getInt("semanas"))
+        a.presto()
+        assertFalse(b.foto().getBoolean("recortado")); assertEquals(-1, b.foto().getInt("queda"))
+    }
+
+    @Test fun borrarLaCuentaLoBorraTodo() {
+        val d = Disco(); var hoy = 100; val a = caja(d) { hoy }
+        a.falla(); hoy = 101; a.falla(); hoy = 102; a.falla()
+        d.t = "" // PluginMove vacía la preferencia
+        assertFalse(a.foto().getBoolean("recortado"), "nada de antes se queda en la memoria del proceso")
+    }
+
+    @Test fun noEscribeSiNadaCambia() {
+        val d = Disco(); val a = caja(d) { 100 }
+        a.falla(); val n = d.escrituras
+        repeat(50) { a.falla(); a.foto(); a.abre() }
+        assertEquals(n, d.escrituras)
+    }
+
+    @Test fun variosHilosNoPierdenGasto() {
+        val d = Disco(); var hoy = 100; val a = caja(d) { hoy }
+        a.falla(); hoy = 101; a.falla(); hoy = 102; a.falla()
+        val hilos = (0 until 4).map { h -> Thread { for (i in 0 until 25) a.gasta("h$h-$i", 10) } }
+        hilos.forEach { it.start() }; hilos.forEach { it.join() }
+        assertEquals(GwRecip.BYTES_DIA - 1000, a.foto().getInt("queda"))
+    }
+
+    // ---- lo que dice el teléfono: solo es falla si podía prestar ----
+    @Test fun soloEsFallaPudiendo() {
+        assertTrue(GwRecip.podia(avion = false, barras = 1, wifi = false, bateria = true))
+        assertTrue(GwRecip.podia(avion = false, barras = 0, wifi = true, bateria = true))
+        assertFalse(GwRecip.podia(avion = true, barras = 4, wifi = true, bateria = true), "modo avión: Android puede seguir dando las barras de antes")
+        assertFalse(GwRecip.podia(avion = false, barras = 0, wifi = false, bateria = true), "sin señal")
+        assertFalse(GwRecip.podia(avion = false, barras = null, wifi = false, bateria = true), "señal desconocida: a favor de la persona")
+        assertFalse(GwRecip.podia(avion = false, barras = 4, wifi = true, bateria = false), "batería baja")
+    }
+
+    @Test fun elDiaEsElDelCalendarioLocal() {
+        val mx = java.util.TimeZone.getTimeZone("America/Mexico_City")
+        val t = java.time.ZonedDateTime.of(2026, 12, 25, 23, 59, 0, 0, mx.toZoneId()).toInstant().toEpochMilli()
+        val dia = java.time.LocalDate.of(2026, 12, 25).toEpochDay().toInt()
+        assertEquals(dia, GwRecip.dia(t, mx)); assertEquals(dia + 1, GwRecip.dia(t + 60_000, mx))
+        assertEquals(dia + 1, GwRecip.dia(t, java.util.TimeZone.getTimeZone("UTC")))
     }
 }
