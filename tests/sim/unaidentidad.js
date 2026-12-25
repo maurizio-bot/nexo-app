@@ -1,0 +1,67 @@
+// F-170 (diagnósticos reales: nos.lol y nostr.mom, «too many auth attempts» y pausas de 20 s a 10 min que nunca servían). CAUSA, en su propio
+// código (strfry 3e54537 y 93f8692, los que anuncian): aceptan UNA clave por conexión, a las demás dicen «already authenticated as different
+// pubkey», y desde la 21.ª de esa conexión «too many auth attempts» hasta que se cierre. Y para leer no piden identificarse: no hacía falta ninguna.
+// NetLink de verdad con un relé que hace lo mismo (nostr_relay.js, unaPorConexion):
+//  U1  lo guardado para mí llega;   U2  ese relé no queda «en pausa por identificarse»;
+//  U3  un contacto AÑADIDO después (etiqueta nueva) se oye enseguida (antes, hasta 10 min sin pedirla);
+//  U4  al reconectar no se le firma nada y lo de mientras tanto llega;   U5  otra sesión de la app ya lo sabe: ninguna identificación;
+//  U6  si un día exige identificarse para leer (y acepta varias), se vuelve a hacer como siempre y llega;
+//  U7  si lo exige y sigue aceptando UNA, se le firma una por conexión, sin límite.
+// Uso: node unaidentidad.js [dir_build]
+'use strict';
+const { importSrc } = require('./srcmod');
+const { NostrRelay } = require('./nostr_relay');
+const { JSDOM } = require('jsdom');
+const sleep = (ms) => new Promise((x) => setTimeout(x, ms));
+const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Date.now() - t0; await sleep(50); } return null; };
+
+(async () => {
+  const r = { prueba: 'unaidentidad' }, logs = [], T0 = Date.now(), olog = console.log;
+  console.log = console.warn = (...a) => { logs.push(((Date.now() - T0) / 1000).toFixed(1) + ' ' + a.join(' ').slice(0, 240)); };
+  const dom = new JSDOM('<body></body>', { url: 'https://a.nexo.test/' }), w = dom.window;
+  for (const k of ['window', 'document', 'localStorage']) Object.defineProperty(global, k, { value: k === 'window' ? w : w[k], configurable: true, writable: true });
+  const rele = new NostrRelay({ unaPorConexion: 20 }), url = await rele.start();
+  w.NEXO_NET_RELAYS = [url]; w.NEXO_SPARE_RELAYS = [];
+  const { NetLink } = await importSrc('net/net_link.js');
+  const A = 'nxa0000001', otros = Array.from({ length: 27 }, (_, i) => 'nxc0000' + String(100 + i)), nuevo = otros.pop(), pares = {};
+  for (const nx of otros.concat(nuevo)) { const kraw = crypto.getRandomValues(new Uint8Array(32)); pares[nx] = { pub: 'clave-' + nx, kraw, aes: await crypto.subtle.importKey('raw', kraw, 'AES-GCM', false, ['encrypt', 'decrypt']) }; }
+  const crea = (yo, lista, llegados) => {
+    const n = new NetLink({ localNexoId: yo, getBLEContacts: () => lista.map((nx) => ({ nexoId: nx, nt: 1, publicKey: pares[yo === A ? nx : yo].pub, lastSeen: Date.now() })), _onNetPayload: (nx, p) => llegados && llegados.add(nx + '|' + p) });
+    n._saveState = () => {}; n._bgConfig = () => {}; n._hello = () => {}; n._helloAll = () => {}; n._presPublish = () => Promise.resolve(false); n._probeRelays = () => {};
+    lista.forEach((nx) => n.pairs.set(nx, pares[yo === A ? nx : yo])); return n;
+  };
+  const emisores = {};
+  const manda = async (nx, txt) => {
+    const n = emisores[nx] || (emisores[nx] = crea(nx, [A])); if (!n.openRelayUrls().length) { n._connect(url + '/?emi'); await hasta(() => n.openRelayUrls().length, 5000); }
+    return n.send(A, txt, { solo: true, noWake: true }).then(() => true, () => false);
+  };
+  const deA = (t) => { rele.opts.onAuth = (ws) => { if (!/emi/.test(ws.tag)) t.push(ws); }; };
+  await manda(otros[25], 'guardado'); await sleep(300);
+  let firmas = []; deA(firmas);
+  const lista = otros.slice(), ll = new Set(), net = crea(A, lista, ll), re = () => net.relays.get(url);
+  await net.tick(); r.U1 = (await hasta(() => ll.has(otros[25] + '|guardado'), 6000)) !== null; await sleep(1500);
+  r.etiquetas = net._tagsOn(re()).p.length; r.firmas1 = firmas.length;
+  r.U2 = r.etiquetas > 20 && !net._authNoHasta(re()) && !net._enEspera(re());
+  net.pairs.set(nuevo, pares[nuevo]); lista.push(nuevo); const reloj = setInterval(() => net.tick(), 1000); await net.tick();
+  await manda(nuevo, 'nuevo'); r.U3_ms = await hasta(() => ll.has(nuevo + '|nuevo'), 8000); r.U3 = r.U3_ms !== null;
+  // reconexión: solo la de A
+  for (const n of Object.values(emisores)) n._closeAll(); await sleep(200);
+  firmas.length = 0; const c0 = rele.stats.conns; await manda(otros[3], 'entre'); emisores[otros[3]]._closeAll(); rele.dropAll();
+  r.U4_llega = (await hasta(() => ll.has(otros[3] + '|entre'), 8000)) !== null; await hasta(() => re().open, 8000); await sleep(1500);
+  r.U4_firmas = firmas.length; r.U4 = r.U4_llega && rele.stats.conns > c0 && r.U4_firmas === 0;
+  clearInterval(reloj); net._closeAll(); net._connect = () => {}; net.tick = () => Promise.resolve();
+  firmas.length = 0; const ll2 = new Set(), n2 = crea(A, lista, ll2); await n2.tick(); r.U5_llega = (await hasta(() => ll2.has(otros[25] + '|guardado') && ll2.has(nuevo + '|nuevo'), 8000)) !== null; await sleep(1000);
+  r.U5_firmas = firmas.length; r.U5 = r.U5_llega && r.U5_firmas === 0;
+  // desde hoy exige identificarse para leer, una clave por conexión: una por conexión y sin límite
+  const reloj2 = setInterval(() => n2.tick(), 1000);
+  const antes = rele.stats.authLimited || 0; rele.opts.authRequired = true; firmas.length = 0; const c1 = rele.stats.conns; rele.dropAll();
+  await hasta(() => firmas.length > 0, 8000); await sleep(2500);
+  r.U7_firmas = firmas.length; r.U7_conns = rele.stats.conns - c1; r.U7 = r.U7_firmas > 0 && r.U7_firmas <= r.U7_conns && (rele.stats.authLimited || 0) === antes;
+  // y luego acepta varias
+  rele.opts.unaPorConexion = 0; rele.dropAll(); emisores[otros[7]] = null; delete emisores[otros[7]]; await sleep(300); await manda(otros[7], 'exige');
+  r.U6 = (await hasta(() => ll2.has(otros[7] + '|exige'), 12000)) !== null; clearInterval(reloj2);
+  const ks = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7'];
+  r.resultado = ks.every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  console.log = olog; if (r.resultado !== 'OK') console.log(logs.slice(-40).join('\n'));
+  console.log('UNAIDENTIDAD ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
+})().catch((e) => { process.stdout.write('UNAIDENTIDAD {"resultado":"FALLO","error":' + JSON.stringify(String(e && e.stack)) + '}\n'); process.exit(1); });
