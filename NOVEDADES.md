@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Internet: algunos servidores frenaban a la app hasta 10 minutos y lo de un contacto recién agregado podía tardar. Ya no pasa, y se gastan menos datos al reconectar.
+</es-419>
+<it-IT>
+- Internet: alcuni server frenavano l’app fino a 10 minuti e i messaggi di un contatto appena aggiunto potevano tardare. Ora non succede più, e si usano meno dati quando si riconnette.
+</it-IT>
+<en-US>
+- Internet: some servers were slowing the app down for up to 10 minutes, so messages from a newly added contact could be late. That’s fixed, and reconnecting uses less data.
+</en-US>
+<pt-BR>
+- Internet: alguns servidores freavam o app por até 10 minutos e o que vinha de um contato recém-adicionado podia demorar. Isso não acontece mais, e reconectar gasta menos dados.
+</pt-BR>
+<fr-FR>
+- Internet : certains serveurs freinaient l’appli jusqu’à 10 minutes et les messages d’un contact tout juste ajouté pouvaient tarder. C’est corrigé, et la reconnexion consomme moins de données.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK por numerar (latigo-sin-tope: látigo, F-169, T-RELEMUDO y demás; 25-12-2026)
+
+<es-419>
 - Pausa en todos los juegos: en tenis, laberinto y Tetris versus se para para los dos.
 - Botones más fáciles de tocar en toda la app, y con nombre para el lector de pantalla.
 - Lo que llega con la app cerrada entra a la primera, también los textos largos que se mandaron dos veces.
@@ -53,31 +74,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - L’avis « message retenu » ne compte que les vrais messages.
 - Contact en veille sur votre Wi-Fi : les longs textes passent par internet.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3828 (d18-captura, rev/beeac06: D-18; 25-12-2026)
 
 <es-419>
 - Captura larga: en la información del chat, o al marcar dos o más mensajes, elige el primero y el último. Todo lo de en medio sale en una sola imagen para guardar o compartir.
-- Internet: algunos servidores frenaban a la app hasta 10 minutos y lo de un contacto recién agregado podía tardar. Ya no pasa, y se gastan menos datos al reconectar.
 </es-419>
 <it-IT>
 - Screenshot lungo: nelle informazioni della chat, o selezionando due o più messaggi, scegli il primo e l’ultimo. Tutto quello in mezzo esce in un’unica immagine da salvare o condividere.
-- Internet: alcuni server frenavano l’app fino a 10 minuti e i messaggi di un contatto appena aggiunto potevano tardare. Ora non succede più, e si usano meno dati quando si riconnette.
 </it-IT>
 <en-US>
 - Long screenshot: from the chat’s info, or by selecting two or more messages, pick the first and the last. Everything in between comes out as a single image to save or share.
-- Internet: some servers were slowing the app down for up to 10 minutes, so messages from a newly added contact could be late. That’s fixed, and reconnecting uses less data.
 </en-US>
 <pt-BR>
 - Captura longa: nas informações da conversa, ou ao marcar duas ou mais mensagens, escolha a primeira e a última. Tudo o que está no meio sai em uma única imagem para salvar ou compartilhar.
-- Internet: alguns servidores freavam o app por até 10 minutos e o que vinha de um contato recém-adicionado podia demorar. Isso não acontece mais, e reconectar gasta menos dados.
 </pt-BR>
 <fr-FR>
 - Capture longue : dans les infos de la discussion, ou en sélectionnant deux messages ou plus, choisissez le premier et le dernier. Tout ce qui est entre les deux sort en une seule image à enregistrer ou à partager.
-- Internet : certains serveurs freinaient l’appli jusqu’à 10 minutes et les messages d’un contact tout juste ajouté pouvaient tarder. C’est corrigé, et la reconnexion consomme moins de données.
 </fr-FR>
 
 ### APK 3828, también (f167-arreglo: F-167; 25-12-2026)
