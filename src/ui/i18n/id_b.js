@@ -966,4 +966,22 @@ export default {
   capl_share_fail: "Gambar tidak dapat dibagikan",
   add_scan: "Cari", // el botón de «Cerca de ti»
   add_scan_stop: "Berhenti",
+  // F-109: actualizar desde un contacto cercano
+  updc_ask_title: "Bagikan versi Nexbeat-mu",
+  updc_ask: "{n} ingin versi Nexbeat-mu ({m}). Dikirim dari ponsel ke ponsel, tanpa internet.",
+  updc_give: "Bagikan",
+  updc_prep_fail: "Versimu tidak bisa disiapkan untuk dibagikan",
+  updc_sending: "Membagikan versi Nexbeat-mu…",
+  updc_no_space: "Ruang di ponsel tidak cukup",
+  updc_denied: "Kali ini tidak dibagikan",
+  updc_bad: "Pembaruan tidak bisa diterima",
+  updc_ready: "Pembaruan diterima: siap dipasang",
+  updc_has: "versi {v}",
+  updc_waiting: "Menunggu persetujuan…",
+  updc_checking: "Memeriksa…",
+  updc_request: "Minta",
+  updc_none: "Belum ada kontak di dekatmu yang punya versi lebih baru.",
+  updc_nobody: "Tidak ada kontak di dekatmu sekarang. Dekatkan kedua ponsel dan buka Nexbeat di keduanya.",
+  updc_sub: "Tanpa internet: kontak di dekatmu yang punya versi lebih baru bisa membagikannya dari ponsel ke ponsel.",
+  updc_find: "Cari di kontak terdekat",
 };

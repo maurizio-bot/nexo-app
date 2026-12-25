@@ -966,4 +966,22 @@ export default {
   capl_share_fail: "تعذّرت مشاركة الصورة",
   add_scan: "بحث", // el botón de «Cerca de ti»
   add_scan_stop: "إيقاف",
+  // F-109: actualizar desde un contacto cercano
+  updc_ask_title: "مشاركة إصدارك من Nexbeat",
+  updc_ask: "يريد {n} إصدارك من Nexbeat ‏({m}). يُرسل من هاتف إلى هاتف بلا إنترنت.",
+  updc_give: "مشاركة",
+  updc_prep_fail: "تعذّر تجهيز إصدارك للمشاركة",
+  updc_sending: "جارٍ مشاركة إصدارك من Nexbeat…",
+  updc_no_space: "لا توجد مساحة كافية على الهاتف",
+  updc_denied: "لم تتم المشاركة هذه المرة",
+  updc_bad: "تعذّر استلام التحديث",
+  updc_ready: "تم استلام التحديث: جاهز للتثبيت",
+  updc_has: "الإصدار {v}",
+  updc_waiting: "في انتظار الموافقة…",
+  updc_checking: "جارٍ التحقق…",
+  updc_request: "طلب",
+  updc_none: "لم يذكر أي جهة اتصال قريبة أن لديها إصدارًا أحدث.",
+  updc_nobody: "لا توجد جهات اتصال قريبة الآن. قرّب الهاتفين وافتح Nexbeat على كليهما.",
+  updc_sub: "بلا إنترنت: يمكن لجهة اتصال قريبة لديها إصدار أحدث أن تمرّره إليك من هاتف إلى هاتف.",
+  updc_find: "البحث في جهات الاتصال القريبة",
 };

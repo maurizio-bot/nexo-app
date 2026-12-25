@@ -14,15 +14,18 @@ import { _sendTextTo } from './send.js';
 import { isBlocked } from './bloqueo.js';
 import { openSheet } from './chat_sheet.js';
 import { isStoreBuild } from './store_flag.js';
-import { updaterBuildNum } from './updater.js';
+import { updaterBuildNum, updaterEnLlamada } from './updater.js';
 import { bigUpd, bigEsUpd } from './big_file.js';
 import { vaultDeleteMessage } from '../vault/vault_manager.js';
 
 var ID_RE = /^upd-[A-Za-z0-9_-]{1,60}$/, HEX64 = /^[0-9a-f]{64}$/i;
 var PREGUNTA_MS = 120000;                 // sin respuesta de quien la tiene en 2 min, se cancela
+var ESPERA_MS = 180000;                   // y quien la pide deja de esperar en 3 min (su pregunta, más lo que tarda en prepararse)
+var QUIETO_MS = 600000;                   // ya aceptada: sin moverse nada en 10 min, se suelta
+var OTRA_MS = 15000;                      // cortada o sin noticias: quien la recibe la pide otra vez y sigue desde lo que tiene
 var VERSION_GAP_MS = 5000;                // a la misma persona no se le contesta la versión más seguido que esto
 var _outIds = new Map(), _vistos = new Map(), _dichas = new Map();
-var _pido = null;                         // lo mío: { nx, id, key, fase:'espera'|'baja'|'abre' }
+var _pido = null;                         // lo mío: { nx, id, key, fase:'espera'|'baja'|'abre', timer, movio, bytes }
 var _paso = null;                         // lo que paso: { nx, id, fase:'pregunta'|'prepara'|'manda', timer, hoja }
 var _lista = 0;                           // versión recibida, comprobada y lista para instalar
 
@@ -36,6 +39,8 @@ function _contacto(nx) { return _getBLEContacts().find(function(c) { return _nor
 function _deFiar(nx) { var c = _contacto(nx); return !!(c && c.publicKey && !c.pkHearsay && !c.pkNoSig && !c.pendingKey && !isBlocked(nx)); }
 function _cerca(nx) { var b = _bigs(); return !!(b && b.route(nx)); }
 function _nombre(nx) { var c = _contacto(nx); return (c && c.name) || nx.toUpperCase(); }
+function _ms(k, v) { var o = typeof window !== 'undefined' && window.NEXO_UPDC_MS; return o && o[k] > 0 ? o[k] : v; } // solo pruebas
+function _corta(id) { var p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE; if (p && typeof p.bigCancel === 'function') Promise.resolve(p.bigCancel({ id: id })).catch(function() {}); }
 function _mb(n) { return Math.max(1, Math.round((Number(n) || 0) / 1048576)) + ' MB'; }
 function _manda(nx, o) {
   var id = _sendTextTo(nx, JSON.stringify(Object.assign({ type: 'nexo_act', act: 'uc' }, o)), '', true);
@@ -48,15 +53,17 @@ function _pasoFuera(borra) {
   var p = _paso; if (!p) return;
   _paso = null; clearTimeout(p.timer);
   if (p.hoja) p.hoja.remove();
-  if (borra) _nat({ mode: 'quitar', id: p.id });
+  if (borra) { _corta(p.id); _nat({ mode: 'quitar', id: p.id }); }
 }
+// Ya aceptada: cada movimiento (la pide, avanza) da otros 10 min; pasados, se suelta y se borra la copia
+function _pasoVive(p) { clearTimeout(p.timer); p.timer = setTimeout(function() { if (_paso === p) { _pasoFuera(true); _manda(p.nx, { op: 'x', id: p.id }); } }, _ms('quieto', QUIETO_MS)); }
 function _preguntan(nx, id, size) {
-  var hoja = openSheet('nexo-updcerca-dar', t('updc_ask_title', 'Pasar tu versión de Nexbeat'), _nombre(nx) + ' ' + t('updc_ask', 'quiere tu versión de Nexbeat. Se manda de teléfono a teléfono, sin internet.') + ' (' + _mb(size) + ')', [
-    { cls: 'updc-si', icon: 'check', label: t('updc_give', 'Pasársela'), fn: function() { _doy(nx, id); } },
-    { cls: 'updc-no', icon: 'close', label: t('upd_later', 'Ahora no'), fn: function() { _niego(nx, id); } }
+  var hoja = openSheet('nexo-updcerca-dar', t('updc_ask_title', 'Pasar tu versión de Nexbeat'), t('updc_ask', '{n} quiere tu versión de Nexbeat ({m}). Se manda de teléfono a teléfono, sin internet.').replace('{m}', _mb(size)).replace('{n}', function() { return _nombre(nx); }), [
+    { cls: 'updc-si', icon: 'nx-share', label: t('updc_give', 'Pasársela'), fn: function() { _doy(nx, id); } },
+    { cls: 'updc-no', icon: 'mute-8h', label: t('upd_later', 'Ahora no'), fn: function() { _niego(nx, id); } }
   ]);
   hoja.onclick = function(e) { if (e.target === hoja) _niego(nx, id); };
-  _paso = { nx: nx, id: id, fase: 'pregunta', hoja: hoja, timer: setTimeout(function() { _niego(nx, id); }, PREGUNTA_MS) };
+  _paso = { nx: nx, id: id, fase: 'pregunta', hoja: hoja, timer: setTimeout(function() { _niego(nx, id); }, _ms('pregunta', PREGUNTA_MS)) };
 }
 function _niego(nx, id) { if (_paso && _paso.id === id && _paso.fase === 'pregunta') { _pasoFuera(false); _manda(nx, { op: 'n', id: id }); } }
 function _doy(nx, id) {
@@ -66,7 +73,7 @@ function _doy(nx, id) {
   _nat({ mode: 'preparar', id: id }).then(function(r) {
     if (_paso !== p) { if (r.ok) _nat({ mode: 'quitar', id: id }); return; } // cancelada mientras se preparaba
     if (!r.ok) { _pasoFuera(true); _manda(nx, { op: 'n', id: id, w: r.reason === 'espacio' ? 'espacio' : 'fallo' }); _showToast(t('updc_prep_fail', 'No se pudo preparar tu versión para pasarla'), 'error'); return; }
-    p.fase = 'manda';
+    p.fase = 'manda'; _pasoVive(p);
     _manda(nx, { op: 'o', id: id, s: r.size, h: r.sha, k: r.key }); // el archivo sale cuando él dice que lo apuntó (gr)
     _showToast(t('updc_sending', 'Pasando tu versión de Nexbeat…'), 'info');
   });
@@ -79,17 +86,18 @@ export function updCercaPuedePedir(nx, id) { return !!(_paso && _paso.fase === '
 export function updCercaOferta(from, id) { return _pido && _pido.id === id && _pido.nx === _normId(from) && _pido.sha ? { h: _pido.sha } : null; }
 function _pidoFuera(avisa) {
   var p = _pido; if (!p) return;
-  _pido = null;
+  _pido = null; clearTimeout(p.timer);
   if (p.id) { _nat({ mode: 'quitar', from: p.nx, id: p.id }); if (avisa) _manda(p.nx, { op: 'x', id: p.id }); }
   _pinta();
 }
 function _pide(nx) {
   if (_pido || !_deFiar(nx) || !_cerca(nx)) { _pinta(); return; }
   var p = _pido = { nx: nx, id: '', fase: 'espera' };
+  p.timer = setTimeout(function() { if (_pido === p) { _pidoFuera(true); _falla('no'); } }, _ms('espera', ESPERA_MS));
   _pinta();
   _nat({ mode: 'pedir', from: nx }).then(function(r) {
     if (_pido !== p) return;
-    if (!r.ok || !ID_RE.test(String(r.id))) { _pido = null; _falla(''); return; }
+    if (!r.ok || !ID_RE.test(String(r.id))) { _pidoFuera(false); _falla(''); return; }
     p.id = r.id; _manda(nx, { op: 'p', id: r.id });
   });
 }
@@ -104,12 +112,21 @@ function _contesto(p, act) {
     if (_pido !== p) return;
     if (!r.ok) { _pidoFuera(true); _falla(r.reason); return; }
     p.sha = sha.toLowerCase(); p.key = key; p.fase = 'baja';
-    var b = _bigs(); if (!b || !b.request(p.nx, p.id)) { _pidoFuera(true); _falla(''); return; }
-    _pinta();
+    clearTimeout(p.timer); p.movio = Date.now();
+    _pideArchivo(p); _pinta();
   });
 }
+// Pide el archivo y vigila: si se corta o nadie contesta, lo pide otra vez en cuanto hay por dónde. Diez minutos sin que llegue nada: se deja.
+function _pideArchivo(p) {
+  if (_pido !== p || p.fase !== 'baja') return;
+  var b = _bigs(), s = b && b.state(p.id), otra = _ms('otra', OTRA_MS), va = !!(s && s.state === 'receiving');
+  if (va && (Number(s.bytes) || 0) > (p.bytes || 0)) { p.bytes = Number(s.bytes); p.movio = Date.now(); }
+  if (Date.now() - p.movio > _ms('quieto', QUIETO_MS)) { _pidoFuera(true); _falla(''); return; }
+  if (b && !va) b.request(p.nx, p.id);
+  p.timer = setTimeout(function() { _pideArchivo(p); }, otra);
+}
 function _llego(p) {
-  p.fase = 'abre'; _pinta();
+  clearTimeout(p.timer); p.fase = 'abre'; _pinta();
   _nat({ mode: 'recibida', from: p.nx, id: p.id, key: p.key }).then(function(r) {
     if (_pido === p) _pido = null;
     if (r.ok) { _lista = Number(r.version) || 0; _showToast(t('updc_ready', 'Actualización recibida: lista para instalar'), 'success'); _pinta(); } else _falla(r.reason);
@@ -138,6 +155,7 @@ export function updCercaAccion(sender, act, cifrada) {
   if (op === 'p') {
     if (_paso) { if (_paso.id !== id) _manda(nx, { op: 'n', id: id, w: 'ocupado' }); return; }
     if (!_cerca(nx)) { _manda(nx, { op: 'n', id: id }); return; }
+    if (updaterEnLlamada()) { _manda(nx, { op: 'n', id: id, w: 'ocupado' }); return; } // en una llamada no se le pregunta
     _paso = { nx: nx, id: id, fase: 'mira' }; var yo = _paso;
     _nat({ mode: 'estado' }).then(function(r) {
       if (_paso !== yo) return;
@@ -172,7 +190,7 @@ function _pinta() {
   if (_lista) fila(t('upd_ready_status', 'Descargada: lista para instalar') + ' (' + _lista + ')', t('upd_install', 'Instalar'), _instala, 'nx-btn-primary');
   if (_pido) { fila(_nombre(_pido.nx) + ' · ' + _estadoTexto(), t('chat_cancel', 'Cancelar'), function() { _pidoFuera(true); }, ''); return; }
   var me = updaterBuildNum(), hay = 0;
-  _vistos.forEach(function(v, nx) { if (v && v.b > me && v.b > _lista) { hay++; fila(_nombre(nx) + ' · ' + t('updc_has', 'tiene la versión') + ' ' + v.b + (v.s ? ' (' + _mb(v.s) + ')' : ''), t('updc_request', 'Pedírsela'), function() { _pide(nx); }, 'nx-btn-primary'); } });
+  _vistos.forEach(function(v, nx) { if (v && v.b > me && v.b > _lista) { hay++; fila(_nombre(nx) + ' · ' + t('updc_has', 'versión {v}').replace('{v}', v.b) + (v.s ? ' (' + _mb(v.s) + ')' : ''), t('updc_request', 'Pedírsela'), function() { _pide(nx); }, 'nx-btn-primary'); } });
   if (!hay && !_lista && _vistos.size) fila(t('updc_none', 'Ningún contacto cercano ha dicho que tenga una versión más nueva.'));
 }
 function _busca() {
@@ -202,7 +220,8 @@ if (typeof window !== 'undefined') {
   window.addEventListener('nexo:big', function(e) {
     var d = e && e.detail, id = d && d.id; if (!id || !bigEsUpd(id)) return;
     if (_pido && _pido.id === id) { if (d.state === 'done' && _pido.fase === 'baja') _llego(_pido); else _pinta(); }
-    if (_paso && _paso.id === id && _paso.fase === 'manda' && d.state === 'done') _pasoFuera(true); // el otro la tiene entera: fuera la copia cifrada
-    else if (_paso && _paso.id === id && _paso.fase === 'manda' && d.state === 'failed') { var p = _paso; _pasoFuera(true); _manda(p.nx, { op: 'x', id: id }); }
+    if (!_paso || _paso.id !== id || _paso.fase !== 'manda') return;
+    if (d.state === 'done') _pasoFuera(true); // el otro la tiene entera: fuera la copia cifrada
+    else if (d.state === 'sending' && Number(d.bytes) > (_paso.bytes || 0)) { _paso.bytes = Number(d.bytes); _pasoVive(_paso); } // cortada: él la pide otra vez
   });
 }

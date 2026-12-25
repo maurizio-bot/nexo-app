@@ -966,4 +966,22 @@ export default {
   capl_share_fail: "Không chia sẻ được ảnh",
   add_scan: "Tìm", // el botón de «Cerca de ti»
   add_scan_stop: "Dừng",
+  // F-109: actualizar desde un contacto cercano
+  updc_ask_title: "Chia sẻ phiên bản Nexbeat của bạn",
+  updc_ask: "{n} muốn nhận phiên bản Nexbeat của bạn ({m}). Gửi từ điện thoại sang điện thoại, không cần internet.",
+  updc_give: "Chia sẻ",
+  updc_prep_fail: "Không thể chuẩn bị phiên bản của bạn để chia sẻ",
+  updc_sending: "Đang chia sẻ phiên bản Nexbeat của bạn…",
+  updc_no_space: "Điện thoại không đủ dung lượng",
+  updc_denied: "Lần này chưa được chia sẻ",
+  updc_bad: "Không thể nhận bản cập nhật",
+  updc_ready: "Đã nhận bản cập nhật: sẵn sàng cài đặt",
+  updc_has: "phiên bản {v}",
+  updc_waiting: "Đang chờ đồng ý…",
+  updc_checking: "Đang kiểm tra…",
+  updc_request: "Xin",
+  updc_none: "Chưa có liên hệ nào ở gần báo có phiên bản mới hơn.",
+  updc_nobody: "Hiện không có liên hệ nào ở gần. Hãy đưa hai điện thoại lại gần và mở Nexbeat trên cả hai.",
+  updc_sub: "Không cần internet: một liên hệ ở gần có phiên bản mới hơn có thể gửi cho bạn từ điện thoại sang điện thoại.",
+  updc_find: "Tìm ở các liên hệ gần đây",
 };

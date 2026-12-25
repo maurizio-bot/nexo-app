@@ -966,4 +966,22 @@ export default {
   capl_share_fail: "Impossible de partager l'image",
   add_scan: "Chercher", // el botón de «Cerca de ti»
   add_scan_stop: "Arrêter",
+  // F-109: actualizar desde un contacto cercano
+  updc_ask_title: "Transmettre votre version de Nexbeat",
+  updc_ask: "{n} veut votre version de Nexbeat ({m}). Elle passe d’un téléphone à l’autre, sans internet.",
+  updc_give: "Transmettre",
+  updc_prep_fail: "Impossible de préparer votre version pour la transmettre",
+  updc_sending: "Transmission de votre version de Nexbeat…",
+  updc_no_space: "Espace insuffisant sur le téléphone",
+  updc_denied: "La version n’a pas été transmise cette fois",
+  updc_bad: "Impossible de recevoir la mise à jour",
+  updc_ready: "Mise à jour reçue : prête à installer",
+  updc_has: "version {v}",
+  updc_waiting: "En attente de son accord…",
+  updc_checking: "Vérification…",
+  updc_request: "Demander",
+  updc_none: "Aucun contact proche n’a indiqué avoir une version plus récente.",
+  updc_nobody: "Aucun contact à proximité pour le moment. Rapprochez les téléphones et ouvrez Nexbeat sur les deux.",
+  updc_sub: "Sans internet : un contact proche ayant une version plus récente peut vous la transmettre d’un téléphone à l’autre.",
+  updc_find: "Chercher parmi les contacts proches",
 };

@@ -966,4 +966,22 @@ export default {
   capl_share_fail: "无法分享图片",
   add_scan: "搜索", // el botón de «Cerca de ti»
   add_scan_stop: "停止",
+  // F-109: actualizar desde un contacto cercano
+  updc_ask_title: "分享你的 Nexbeat 版本",
+  updc_ask: "{n} 想要你的 Nexbeat 版本（{m}）。无需互联网，直接从手机传到手机。",
+  updc_give: "分享",
+  updc_prep_fail: "无法准备你的版本以供分享",
+  updc_sending: "正在分享你的 Nexbeat 版本…",
+  updc_no_space: "手机空间不足",
+  updc_denied: "对方这次没有分享",
+  updc_bad: "无法接收更新",
+  updc_ready: "已收到更新：可以安装",
+  updc_has: "版本 {v}",
+  updc_waiting: "正在等待对方同意…",
+  updc_checking: "正在检查…",
+  updc_request: "请求",
+  updc_none: "附近还没有联系人表示有更新的版本。",
+  updc_nobody: "现在附近没有联系人。请把手机靠近，并在两部手机上打开 Nexbeat。",
+  updc_sub: "无需互联网：附近有更新版本的联系人可以从手机到手机传给你。",
+  updc_find: "在附近联系人中查找",
 };

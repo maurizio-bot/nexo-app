@@ -317,7 +317,6 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun updateNotifyCancel(call: PluginCall) { MsgNotifier.get(context).cancelUpdate(); call.resolve() }
     @PluginMethod fun updateInstall(call: PluginCall) = updateInstallImpl(call)
     @PluginMethod fun updCerca(call: PluginCall) = updCercaImpl(call) // F-109: desde un teléfono cercano (PluginUpdCerca.kt)
-
     // Ronda 2763: nombre de un grupo (nexo_groups.json, cifrado en reposo) para el aviso con la app cerrada
     @Volatile internal var groupNames: Pair<Long, Map<String, String>>? = null
 
@@ -361,8 +360,7 @@ class NexoBlePlugin : Plugin() {
         NetBgHome.appTookOver(appCtx!!) // 3192: si la escucha de internet corría sin la app, ahora la maneja la app (la misma)
         watchDefaultNetwork() // 3085: avisar a la app de Wi-Fi ↔ datos al momento
         // Seguridad fase 3: cifrar en segundo plano (prioridad baja) lo que aún esté en claro; de lo ya cifrado solo se lee la cabecera
-        Thread {
-            if (UpdCerca.permitida(appCtx?.packageName)) updCercaBarrer() // F-109: la actualización recibida se borra a las 24 h o ya instalada
+        Thread { if (UpdCerca.permitida(appCtx?.packageName)) updCercaBarrer() // F-109: la actualización recibida se borra a las 24 h o ya instalada
             try {
                 val t0 = System.currentTimeMillis()
                 loadNexoMappings() // 07-12: va cifrado (necesita la clave del Keystore): aquí, fuera del hilo principal

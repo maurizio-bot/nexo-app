@@ -966,4 +966,22 @@ export default {
   capl_share_fail: "画像を共有できませんでした",
   add_scan: "さがす", // el botón de «Cerca de ti»
   add_scan_stop: "停止",
+  // F-109: actualizar desde un contacto cercano
+  updc_ask_title: "あなたのNexbeatのバージョンを渡す",
+  updc_ask: "{n}さんがあなたのNexbeatのバージョン（{m}）を希望しています。インターネットなしでスマホからスマホへ送ります。",
+  updc_give: "渡す",
+  updc_prep_fail: "渡すための準備ができませんでした",
+  updc_sending: "あなたのNexbeatのバージョンを渡しています…",
+  updc_no_space: "スマホの空き容量が足りません",
+  updc_denied: "今回は渡されませんでした",
+  updc_bad: "アップデートを受け取れませんでした",
+  updc_ready: "アップデートを受け取りました：インストールできます",
+  updc_has: "バージョン {v}",
+  updc_waiting: "承認を待っています…",
+  updc_checking: "確認中…",
+  updc_request: "お願いする",
+  updc_none: "新しいバージョンを持っている近くの連絡先はまだ見つかっていません。",
+  updc_nobody: "今、近くに連絡先がいません。スマホを近づけて、両方でNexbeatを開いてください。",
+  updc_sub: "インターネットなしでも、新しいバージョンを持つ近くの連絡先からスマホ同士で受け取れます。",
+  updc_find: "近くの連絡先から探す",
 };

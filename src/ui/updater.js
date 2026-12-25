@@ -139,6 +139,7 @@ function _inCall() {
     return !!((c && c.state !== 'ended') || (g && g.state !== 'ended'));
   } catch (e) { return false; }
 }
+export function updaterEnLlamada() { return _inCall(); } // F-109
 function _deferForCall(what) {
   if (!_inCall()) return false;
   if (!_afterCall) {

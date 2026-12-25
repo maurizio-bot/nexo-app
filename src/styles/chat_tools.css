@@ -204,7 +204,7 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
   display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
 
 /* F-91: evidencia de un bloqueado (evidencia_ui.js) */
-#nexo-evid { z-index: 2147483647; } /* se abre desde Ajustes (2147483646) */
+#nexo-evid, #nexo-updcerca-dar { z-index: 2147483647; } /* se abre desde Ajustes (2147483646) */
 #nexo-evid .nx-sheet-title, #nexo-evid .nx-chat-sheet-body > .mm-item { flex: 0 0 auto; }
 .nx-evid-op { padding: 4px 14px 8px; }
 .nx-evid-op .nx-sheet-note { padding: 6px 0 0; }

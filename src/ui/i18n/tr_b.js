@@ -966,4 +966,22 @@ export default {
   capl_share_fail: "Görsel paylaşılamadı",
   add_scan: "Ara", // el botón de «Cerca de ti»
   add_scan_stop: "Durdur",
+  // F-109: actualizar desde un contacto cercano
+  updc_ask_title: "Nexbeat sürümünü paylaş",
+  updc_ask: "{n}, Nexbeat sürümünü istiyor ({m}). İnternet olmadan telefondan telefona gönderilir.",
+  updc_give: "Paylaş",
+  updc_prep_fail: "Sürümün paylaşım için hazırlanamadı",
+  updc_sending: "Nexbeat sürümün paylaşılıyor…",
+  updc_no_space: "Telefonda yeterli yer yok",
+  updc_denied: "Bu kez paylaşmadı",
+  updc_bad: "Güncelleme alınamadı",
+  updc_ready: "Güncelleme alındı: yüklenmeye hazır",
+  updc_has: "sürüm {v}",
+  updc_waiting: "Onay bekleniyor…",
+  updc_checking: "Kontrol ediliyor…",
+  updc_request: "İste",
+  updc_none: "Yakındaki hiçbir kişi daha yeni bir sürümü olduğunu bildirmedi.",
+  updc_nobody: "Şu anda yakında kişi yok. Telefonları yaklaştır ve ikisinde de Nexbeat’i aç.",
+  updc_sub: "İnternet olmadan: daha yeni sürümü olan yakındaki bir kişi onu sana telefondan telefona verebilir.",
+  updc_find: "Yakındaki kişilerde ara",
 };

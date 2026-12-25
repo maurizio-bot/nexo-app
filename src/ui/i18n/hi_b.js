@@ -966,4 +966,22 @@ export default {
   capl_share_fail: "इमेज शेयर नहीं हो सकी",
   add_scan: "खोजें", // el botón de «Cerca de ti»
   add_scan_stop: "रोकें",
+  // F-109: actualizar desde un contacto cercano
+  updc_ask_title: "अपना Nexbeat वर्शन दें",
+  updc_ask: "{n} को आपका Nexbeat वर्शन ({m}) चाहिए। यह बिना इंटरनेट के, फ़ोन से फ़ोन पर जाता है।",
+  updc_give: "दें",
+  updc_prep_fail: "आपका वर्शन देने के लिए तैयार नहीं हो सका",
+  updc_sending: "आपका Nexbeat वर्शन भेजा जा रहा है…",
+  updc_no_space: "फ़ोन में पर्याप्त जगह नहीं है",
+  updc_denied: "इस बार वर्शन नहीं मिला",
+  updc_bad: "अपडेट नहीं मिल सका",
+  updc_ready: "अपडेट मिल गया: इंस्टॉल के लिए तैयार",
+  updc_has: "वर्शन {v}",
+  updc_waiting: "मंज़ूरी का इंतज़ार…",
+  updc_checking: "जाँच हो रही है…",
+  updc_request: "माँगें",
+  updc_none: "आस-पास के किसी संपर्क ने नया वर्शन होने की बात नहीं बताई है।",
+  updc_nobody: "अभी आस-पास कोई संपर्क नहीं है। दोनों फ़ोन पास लाएँ और दोनों में Nexbeat खोलें।",
+  updc_sub: "बिना इंटरनेट: आस-पास का कोई संपर्क, जिसके पास नया वर्शन है, उसे फ़ोन से फ़ोन पर आपको दे सकता है।",
+  updc_find: "आस-पास के संपर्कों में खोजें",
 };

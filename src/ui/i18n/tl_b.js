@@ -966,4 +966,22 @@ export default {
   capl_share_fail: "Hindi naibahagi ang larawan",
   add_scan: "Hanapin", // el botón de «Cerca de ti»
   add_scan_stop: "Ihinto",
+  // F-109: actualizar desde un contacto cercano
+  updc_ask_title: "Ibahagi ang bersyon mo ng Nexbeat",
+  updc_ask: "Gusto ni {n} ang bersyon mo ng Nexbeat ({m}). Ipinapasa ito mula telepono papunta sa telepono, walang internet.",
+  updc_give: "Ibahagi",
+  updc_prep_fail: "Hindi naihanda ang bersyon mo para ibahagi",
+  updc_sending: "Ibinabahagi ang bersyon mo ng Nexbeat…",
+  updc_no_space: "Kulang ang espasyo sa telepono",
+  updc_denied: "Hindi ito naibahagi ngayon",
+  updc_bad: "Hindi natanggap ang update",
+  updc_ready: "Natanggap ang update: handa nang i-install",
+  updc_has: "bersyon {v}",
+  updc_waiting: "Hinihintay ang pagpayag…",
+  updc_checking: "Sinusuri…",
+  updc_request: "Hingin",
+  updc_none: "Wala pang contact sa malapit na nagsabing may mas bagong bersyon.",
+  updc_nobody: "Walang contact sa malapit ngayon. Paglapitin ang mga telepono at buksan ang Nexbeat sa dalawa.",
+  updc_sub: "Walang internet: maipapasa sa iyo ng contact sa malapit ang mas bagong bersyon, mula telepono papunta sa telepono.",
+  updc_find: "Maghanap sa mga contact sa malapit",
 };
