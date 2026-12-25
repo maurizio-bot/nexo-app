@@ -40,7 +40,8 @@ function _lateSet(a) { try { if (a.length) localStorage.setItem(LATE_KEY, JSON.s
 export function claveEspera(de, id, key) { return rxClave(de, id) + '|' + String(key || '').replace(/[^0-9A-Za-z]/g, '').slice(-24); }
 export function _lateFile(id) {
   var p = /^([^|]*\|.*)\|([0-9A-Za-z]{0,24})$/.exec(String(id)), x = p ? p[1] : String(id);
-  return 'nexo_grpw_' + (p ? p[2] + '_' : '') + x.replace(/[^0-9A-Za-z_.-]/g, '').substring(0, 100) + '.json';
+  // SEG-A: un punto seguido de otro, o el último (junto a «.json»), pasa a «_»: con «..» el nombre cae en la lista negra del nativo
+  return 'nexo_grpw_' + (p ? p[2] + '_' : '') + x.replace(/[^0-9A-Za-z_.-]/g, '').substring(0, 100).replace(/\.(?=\.|$)/g, '_') + '.json';
 }
 var GID_RE = /^gr[0-9a-z]{8}$/;
 var NX_RE = /^nx[0-9a-z]{8}$/;
