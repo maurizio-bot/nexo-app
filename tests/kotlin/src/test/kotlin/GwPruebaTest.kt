@@ -118,11 +118,11 @@ class GwPruebaTest {
     // ----- cuándo se pide y se contesta -----
     @Test fun elRetoSeGastaSoloConLaSuya() {
         val r = GwPrueba.Retos(); val a = r.nuevo(PIDE, 1_000L); assertEquals(16, a.size)
-        assertFalse(r.gasta(PIDE, ByteArray(16), 2_000L), "una respuesta vieja repetida no lo gasta"); assertFalse(r.gasta(PRESTA, a, 2_000L)); assertTrue(r.gasta(PIDE, a, 3_000L)); assertFalse(r.gasta(PIDE, a, 3_100L), "una vez")
+        assertTrue(r.hay(PIDE, 2_000L)); assertFalse(r.hay(PRESTA, 2_000L)); assertFalse(r.gasta(PIDE, ByteArray(16), 2_000L), "una respuesta vieja repetida no lo gasta"); assertFalse(r.gasta(PRESTA, a, 2_000L)); assertTrue(r.gasta(PIDE, a, 3_000L)); assertFalse(r.gasta(PIDE, a, 3_100L), "una vez"); assertFalse(r.hay(PIDE, 3_100L))
         val b = r.nuevo(PIDE, 10_000L); assertFalse(b.contentEquals(a)); assertFalse(r.gasta(PIDE, b, 10_001L + GwPrueba.RETO_MS), "caducado"); val c = r.nuevo(PIDE, 20_000L); r.olvida(); assertFalse(r.gasta(PIDE, c, 20_001L))
     }
     @Test fun noSeCreanLlavesSinParar() {
-        val f = GwPrueba.Freno(); assertTrue(f.deja(PIDE, 0L)); assertFalse(f.deja(PIDE, 3_599_000L)); assertTrue(f.deja(PIDE, 3_600_000L))
-        val g = GwPrueba.Freno(); assertEquals(10, (0 until 40).count { g.deja("nxzzzzzz" + (10 + it), it * 1000L) }); assertTrue(g.deja("nxotrootro", 86_500_000L + 9_000L))
+        val f = GwPrueba.Freno(3_000_000L, 10); assertTrue(f.deja(PIDE, 0L)); assertFalse(f.deja(PIDE, 2_999_000L)); assertTrue(f.deja(PIDE, 3_000_000L))
+        val g = GwPrueba.Freno(3_000_000L, 10); assertEquals(10, (0 until 40).count { g.deja("nxzzzzzz" + (10 + it), it * 1000L) }); assertTrue(g.deja("nxotrootro", 86_500_000L + 9_000L))
     }
 }

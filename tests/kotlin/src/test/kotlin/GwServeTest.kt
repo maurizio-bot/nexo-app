@@ -46,7 +46,7 @@ class GwServeTest {
         var wifi = true
         val urls = ArrayList(urls)
         val gw = GwServe({ "nxtttttttt" }, { this.urls }, { wifi }, f, { power }, { true }, { it in helpers },
-            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) }, sleep = { clock += it }, cuenta = cuenta, escucha = { escucha })
+            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) }, sleep = { clock += it }, cuenta = cuenta, escucha = { escucha }).also { g -> g.dueno = { mac -> if (mac == "s24") "nxaaaaaaaa" else null } }
         fun runLater() { while (later.isNotEmpty()) later.removeAt(0)() }
     }
     private fun ig(op: String, from: String = A, extra: (JSONObject) -> Unit = {}) = JSONObject().put("v", 1).put("type", "ig").put("op", op).put("from", from).also(extra).toString()
@@ -67,9 +67,18 @@ class GwServeTest {
         fun cts() = r.f.sent.filter { it.second.optString("op") == "ct" }
         sube(2); assertEquals(0, cts().size); sube(1); assertEquals("reto", cts().single().second.optString("d")); assertEquals("s24", cts().single().first)
         sube(6); val antes = r.socks.single().up.size; assertTrue(antes in 5..6, "sin comprobante, se para: $antes"); assertEquals(1, cts().size)
-        assertTrue(r.gw.handle("s24", ig("cp") { it.put("d", "sellado") })); assertTrue(r.cuenta.llegaron.isEmpty(), "se comprueba en otro hilo"); r.runLater(); assertEquals(listOf(A to "sellado"), r.cuenta.llegaron)
+        assertTrue(r.gw.handle("s24", ig("cp") { it.put("d", "sellado") })); assertEquals(listOf(A to "sellado"), r.cuenta.llegaron)
         r.cuenta.probados.add(A); sube(3); assertEquals(antes + 3, r.socks.single().up.size)
         r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1064)) }); assertEquals(antes + 3, r.socks.single().up.size, "los archivos, solo a quien ayuda")
+    }
+    // El código es público: quien no se comprobó no puede decir por su enlace el nombre de otro contacto que sí
+    @Test fun conElNombreDeOtroNoVale() {
+        val r = Rig(helpers = mutableSetOf()); val otro = "nxoootrooo"; r.cuenta.probados.add(otro)
+        r.gw.handle("s24", ig("o", otro) { it.put("s", "0123456789ab").put("u", R) }); r.runLater()
+        val gordo = evFrame(1059).replace("\"content\":\"x\"", "\"content\":\"" + "y".repeat(10_000) + "\"")
+        repeat(9) { r.gw.handle("s24", ig("f", otro) { it.put("s", "0123456789ab").put("d", gordo) }) }
+        assertTrue(r.socks.single().up.size in 5..6); assertTrue(r.f.sent.none { it.second.optString("op") == "ct" }, "ni se gasta lo que se le pide al otro")
+        r.gw.handle("s24", ig("cp", otro) { it.put("d", "x") }); assertTrue(r.cuenta.llegaron.isEmpty())
     }
     @Test fun deUnDesconocidoNiSePideNiSeMira() {
         val r = Rig(helpers = mutableSetOf()); val pa = { o: JSONObject -> o.put("pa", 1); Unit }; r.cuenta.probados.add(A)

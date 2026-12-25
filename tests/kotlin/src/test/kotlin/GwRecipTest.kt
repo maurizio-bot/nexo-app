@@ -129,10 +129,11 @@ class GwRecipTest {
     }
 
     // ---- comprobante de app oficial ----
-    @Test fun elComprobanteDura30DiasYSePideUnaVezAlDia() {
+    @Test fun elComprobanteDura30DiasYSePideTresVecesAlDia() {
         val g = Disco(); val p = Disco(); var hoy = 100; val a = "nxaaaaaaaa"
         fun c() = GwRecipCaja({ "" }, { }, { hoy }, { g.t }, { g.t = it }, leePrueba = { p.t }, guardaPrueba = { p.t = it })
-        assertFalse(c().tocaPedir(a)); c().sube(a, 25_599); assertFalse(c().tocaPedir(a)); c().sube(a, 1); assertTrue(c().tocaPedir(a)); assertFalse(c().tocaPedir(a), "una vez al día")
+        fun GwRecipCaja.pide(x: String) = tocaPedir(x).also { if (it) pedido(x) }
+        assertFalse(c().tocaPedir(a)); c().sube(a, 25_599); assertFalse(c().tocaPedir(a)); c().sube(a, 1); assertTrue(c().tocaPedir(a), "mirar no gasta"); repeat(3) { assertTrue(c().pide(a)) }; assertFalse(c().pide(a), "tres al día")
         hoy = 101; assertFalse(c().tocaPedir(a), "otro día, otra cuenta"); c().sube(a, 30_000); assertTrue(c().tocaPedir(a)); assertFalse(c().comprobado(a))
         c().prueba(a); assertTrue(c().comprobado(a)); assertFalse(c().comprobado("nxbbbbbbbb")); hoy = 130; assertTrue(c().comprobado(a)); c().sube(a, 30_000); assertFalse(c().tocaPedir(a)); hoy = 131; assertFalse(c().comprobado(a))
         hoy = 50; assertFalse(c().comprobado(a), "apuntado en el futuro"); p.t = "roto{"; assertFalse(c().comprobado(a))

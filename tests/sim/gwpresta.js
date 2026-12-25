@@ -125,13 +125,16 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   r.pide_comprobante = cps(nA.recip, 'comprobante', idB1, 'reto-sellado'); r.manda_comprobante = cps(nB1.recip, 'comprueba', idA, 'cadena-sellada');
   nB1.recip.vale = true; gA._tx(gA.offers && gA.offers.get(idB1) ? gA.offers.get(idB1).dev : Array.from(gA.socks.values())[0].br.dev, { op: 'cp', d: 'cadena-sellada' });
   r.comprobado_llega_s = await waitFor(llega(C, idA, ult), 150000);
+  // decir por mi enlace el nombre de otro contacto que sí se comprobó no quita el tope
+  { const dA = (Array.from(gB.sess.values()).find((s) => s.from === idA) || {}).dev, lk = gB._linkKey(dA), P = gB.pre; P._de('l|' + lk).n = 60000; P._de(idC).ok = true;
+    r.otro_nombre = dA && P.sube(idC, lk, 100, gB, dA) === false && P.sube(idA, lk, 100, gB, dA) === true; }
   nB1.recip.vale = false; nB1.recip.probados.clear(); gB.pre._m.clear(); gB.pre._de(idA).n = 60000;
   await openChatWith(A, 'C'); sendText(A, 'otra vez sin comprobante'); await sleep(12000); r.sin_el_espera = !(await llega(C, idA, 'otra vez sin comprobante')());
   // 5. A le prestó a B1
   B1.win.__nexoGwHelp.noteHelp(idA, 'prueba');
   r.luego_llega_s = await waitFor(llega(C, idA, 'otra vez sin comprobante'), 150000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.pide_comprobante === 1 && r.manda_comprobante >= 1 && r.comprobado_llega_s !== null && r.sin_el_espera && r.pregunto && r.vecino_oye && r.vecino_dice && r.sin_nada_no_cuenta && r.falla_s !== null && r.sin_prestar_no_anota && r.texto_llega_s !== null && r.presto_s !== null && r.presto_a_quien && r.dice_la_hora && r.textos_largos >= 3 && r.pasa_del_tope &&
+  const ok = r.pide_comprobante === 1 && r.manda_comprobante >= 1 && r.comprobado_llega_s !== null && r.otro_nombre && r.sin_el_espera && r.pregunto && r.vecino_oye && r.vecino_dice && r.sin_nada_no_cuenta && r.falla_s !== null && r.sin_prestar_no_anota && r.texto_llega_s !== null && r.presto_s !== null && r.presto_a_quien && r.dice_la_hora && r.textos_largos >= 3 && r.pasa_del_tope &&
     r.espera_no_llega && r.espera_estado && r.espera_estado !== 'failed' && r.vuelta_s !== null && r.luego_llega_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GWPRESTA ' + JSON.stringify(r));
