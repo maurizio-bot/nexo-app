@@ -9,7 +9,7 @@
 //    retienen las dos cosas y el aviso del chat cuenta UN mensaje. Pasaba solo a veces, con lo de fondo (sincronía, renovación) retenido de más.
 //  N (F-125, diag. real 3740): con medio envío, dos textos ya guardados en la misma tanda: el nativo quita los textos y se queda SOLO con la mitad
 //    (antes no quitaba nada en 24 h: se llenaba y, lleno, dejaba de recibir). Con el resto se completa; nada sale dos veces.
-// Uso: node mediorecogido.js <dir_build> [M|N|H|J|K|F|L]  (sin caso: todos a la vez, un proceso cada uno)
+// Uso: node mediorecogido.js <dir_build> [M|N|H|J|K|F|L|S]  (sin caso: todos a la vez, un proceso cada uno)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -163,15 +163,15 @@ function caso() {
     c.publicKey = Buffer.from(await B.win.crypto.subtle.exportKey('spki', kp.publicKey)).toString('base64'); delete c.pendingKey; B.win.vaultSaveContacts(cs); await sleep(1500); };
   const enDisco = () => { const f = nB.files.get('nexo_retenidos.json'); return f === undefined || f === '{}'; };
   const enBuzon = (l) => new Set(l.map((x) => (/"msgId":"([^"]+)"/.exec(x.c) || [])[1]));
-  const retiene = async (textos, antes) => {
+  const retiene = async (textos, antes, despues) => {
     await r1.stop(); await r2.stop(); // solo por Bluetooth
     radio.unblock(nA, nB);
     const enl = await waitFor(() => A.win.bleInterface.linkOf(idB) === 'bluetooth', 90000);
     await otraClave();
     B.win.close(); nB.destroyActivity(); await sleep(1500);
     const n0 = (nB.bgInbox || []).length;
-    if (antes) await antes(() => (nB.bgInbox || []).slice(n0).filter((x) => /"type":"chat"/.test(x.c)));
     const chats = () => (nB.bgInbox || []).slice(n0).filter((x) => /"type":"chat"/.test(x.c)), varios = textos.length > 2;
+    if (antes) await antes(() => chats());
     // Con varios, los dos primeros ✓✓ de B se pierden y A los repite: en el buzón hay más paquetes que mensajes. Los dos últimos se escriben ya con
     // los repetidos dentro (F-116: pasaba solo con la máquina lenta, se contaban paquetes y el Bluetooth se cortaba con esos dos sin salir)
     let pierde = varios ? 2 : 0; const da = nB._sendDeliveredAck;
@@ -184,11 +184,20 @@ function caso() {
     const suyos = async () => (await A.win.vaultLoadMessages(idB)).filter((m) => m._own && textos.includes(m.content)).map((m) => m.msgId);
     const buz = await waitFor(async () => { const ms = await suyos(), en = enBuzon(chats()); return ms.length === textos.length && ms.every((m) => en.has(m)); }, 60000 + textos.length * 1500);
     const mios = await suyos();
+    if (despues) await despues(chats);
     radio.block(nA, nB);
     await reabre();
-    const ret = await waitFor(() => { const d = Object.values(JSON.parse(nB.files.get('nexo_retenidos.json') || '{}')).map((e) => e.id); return B.win.bleInterface.heldCount(idA) > 0 && mios.every((m) => d.includes(m)); }, 20000);
+    const ret = await waitFor(() => { const d = Object.values(JSON.parse(nB.files.get('nexo_retenidos.json') || '{}')).map((e) => e.id); return d.length && (!textos.length || B.win.bleInterface.heldCount(idA) > 0) && mios.every((m) => d.includes(m)); }, 20000);
     await sleep(4000);
     return enl !== null && buz !== null && ret !== null && !enDisco();
+  };
+  // A reacciona a «hola A» con doble toque: una acción oculta, sin nada que leer
+  const reacciona = async (chats) => {
+    const n = enBuzon(chats()).size, m = (await A.win.vaultLoadMessages(idB)).find((x) => x.content === 'hola A');
+    const el = m && A.win.document.querySelector('[data-msg-id="' + m.msgId + '"]');
+    const toca = () => ['pointerdown', 'pointerup'].forEach((t) => el.dispatchEvent(new A.win.MouseEvent(t, { bubbles: true, clientX: 120, clientY: 300 })));
+    if (el) { toca(); await sleep(60); toca(); }
+    r.reaccion_s = await waitFor(() => enBuzon(chats()).size > n, 15000);
   };
   // H: retenido por cambio de clave
   if (CASO === 'H') {
@@ -213,7 +222,8 @@ function caso() {
   }
   if (CASO === 'K') {
   const ks = Array.from({ length: 53 }, (_, i) => 'retenida ' + i);
-  r.K_retenidos = await retiene(ks);
+  r.K_retenidos = await retiene(ks, null, reacciona); // la reacción, la última: no le quita el sitio a un mensaje
+  r.K_cuenta = B.win.bleInterface.heldCount(idA);
   r.K_en_A = (await A.win.vaultLoadMessages(idB)).filter((m) => m._own && /^retenida/.test(m.content || '') && !/delivered|read/.test(m.status)).map((m) => m.content + ':' + m.status);
   r.K_buzon_vacio_s = await waitFor(() => (nB.bgInbox || []).length === 0, 30000);
   r.K_acepta = B.win.bleInterface.acceptContactKey(idA) === true;
@@ -222,21 +232,22 @@ function caso() {
   r.K_limpio_s = await waitFor(enDisco, 15000);
   }
   if (CASO === 'F') {
-  r.F_retenido = await retiene(['tras fallo'], async (chats) => {
-    const n = enBuzon(chats()).size, m = (await A.win.vaultLoadMessages(idB)).find((x) => x.content === 'hola A');
-    const el = m && A.win.document.querySelector('[data-msg-id="' + m.msgId + '"]');
-    const toca = () => ['pointerdown', 'pointerup'].forEach((t) => el.dispatchEvent(new A.win.MouseEvent(t, { bubbles: true, clientX: 120, clientY: 300 })));
-    if (el) { toca(); await sleep(60); toca(); } // doble toque: ❤️
-    r.F_reaccion_s = await waitFor(() => enBuzon(chats()).size > n, 15000);
-  });
+  r.F_retenido = await retiene(['tras fallo'], reacciona);
+  r.F_en_vivo = B.win.bleInterface.heldCount(idA); // antes de reiniciar
   await mata(); nB.fallaLeer = 1; await reabre();
   r.F_vuelve_s = await waitFor(() => B.win.bleInterface.heldCount(idA) === 1, 20000);
   r.F_en_disco = Object.keys(JSON.parse(nB.files.get('nexo_retenidos.json') || '{}')).length; // las dos cosas
   await openChatWith(B, 'A');
-  r.F_aviso = (/(\d+) mensajes? retenidos?/.exec((B.win.document.querySelector('.e2e-text') || {}).textContent || '') || [])[1] || null;
+  const avisa = () => (/(\d+) mensajes? retenidos?/.exec((B.win.document.querySelector('.e2e-text') || {}).textContent || '') || [])[1] || null;
+  r.F_aviso_s = await waitFor(avisa, 15000); r.F_aviso = avisa();
   r.F_acepta = B.win.bleInterface.acceptContactKey(idA) === true;
   r.F_esta_s = await waitFor(estan(['tras fallo']), 15000);
   r.F_reaccion_puesta_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'hola A' && m.reactions && m.reactions[idA]), 15000);
+  }
+  if (CASO === 'S') { // solo una acción oculta: ni cuenta ni sale «Mensaje retenido» en la lista de chats
+  r.S_retenido = await retiene([], reacciona);
+  r.S_cuenta = B.win.bleInterface.heldCount(idA);
+  r.S_lista = Array.from(B.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).map((x) => x.textContent).join('|');
   }
   if (CASO === 'L') {
   r.L_retenido = await retiene(['de un borrado']);
@@ -248,9 +259,10 @@ function caso() {
     M: () => r.M_total > 1 && r.M_trozos === r.M_total && r.M_mitad_en_nativo && 'M_esta_s' in r,
     N: () => r.M_total > 1 && r.M_trozos === r.M_total && r.N_sueltos >= 2 && r.N_sigue_la_mitad && r.N_veces === '1,1,1' && 'M_esta_s' in r,
     H: () => r.H_retenido && r.H_sigue_retenido === 1 && r.H_no_se_ve && r.H_acepta && r.H_veces === 1,
-    K: () => r.K_repetidos_s !== null && r.K_retenidos && r.K_acepta && r.K_faltan.length === 0,
-    F: () => r.F_retenido && r.F_en_disco >= 2 && r.F_aviso === '1' && r.F_acepta,
+    K: () => r.K_cuenta === 50 && r.K_repetidos_s !== null && r.K_retenidos && r.K_acepta && r.K_faltan.length === 0,
+    F: () => r.F_retenido && r.F_en_vivo === 1 && r.F_en_disco >= 2 && r.F_aviso === '1' && r.F_acepta,
     L: () => r.L_retenido,
+    S: () => r.S_retenido && r.S_cuenta === 0 && r.S_lista.length > 0 && !/retenido/i.test(r.S_lista),
     J: () => r.J_retenido && r.J_rechaza && r.J_no_se_ve,
   })[CASO]() && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
@@ -261,7 +273,7 @@ function caso() {
 }
 function todos() {
   const { spawn } = require('child_process');
-  Promise.all(['M', 'N', 'H', 'J', 'K', 'F', 'L'].map((c) => new Promise((res) => {
+  Promise.all(['M', 'N', 'H', 'J', 'K', 'F', 'L', 'S'].map((c) => new Promise((res) => {
     let sal = ''; const p = spawn(process.execPath, [__filename, buildDir, c], { stdio: ['ignore', 'pipe', 'inherit'] });
     p.stdout.on('data', (d) => { sal += d; });
     p.on('close', (code) => { const l = sal.split('\n').find((x) => x.startsWith('MEDIORECOGIDO ')); let o = null; try { o = JSON.parse(l.slice(14)); } catch (e) {} res(Object.assign({ caso: c, error: o ? undefined : 'sin resultado' }, o, { ok: code === 0 })); });
