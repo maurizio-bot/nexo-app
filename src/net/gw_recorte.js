@@ -36,7 +36,7 @@ GwRecorte.prototype = {
       self.recortado = o.recortado === true;
       self.queda = self.recortado && typeof o.queda === 'number' ? o.queda : -1;
       self.nueva = o.nueva === true;
-      self.corte = typeof o.corte === 'boolean' ? o.corte : self.recortado && !self.nueva;
+      self.corte = typeof o.sinArchivos === 'boolean' ? o.sinArchivos : self.recortado && !self.nueva;
       if (self.net.gw && self.net.gw.mb) self.net.gw.mb.oye(o);
       if (o.aviso === true && !self._dicho) { self._dicho = true; try { window.dispatchEvent(new CustomEvent('nexo:gwlimite')); } catch (e) {} } // la hoja: gw_aviso.js
       if (!o.aviso) self._dicho = false;

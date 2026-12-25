@@ -42,7 +42,7 @@ GwPresta.prototype = {
   },
   _anota: function(from, n, gw, dev, ya) {
     var c = this._de(from), suyo = _suyo(gw, from, dev); c.n += n;
-    return _pide('sube', { id: from, bytes: n, suyo: suyo, ya: !!ya }).then(function(o) {
+    return _pide('sube', { id: from, bytes: n, suyo: suyo, archivo: !!ya }).then(function(o) {
       if (!o) return;
       if (o.sube > c.n) c.n = o.sube; // lo que subió con la app cerrada también cuenta
       c.ok = o.comprobado === true;
@@ -84,10 +84,10 @@ GwPresta.prototype = {
   _oyeCta: function(o) { if (o && o.cuenta) this._cta = { datos: o.cuenta.datos || 0, bolsa: o.cuenta.bolsa || 0 }; },
   gasta: function(gw, from, dev, n) {
     var self = this, oye = function(o) { self._oyeCta(o); };
-    if (this._conDatos(gw)) { this._cta.datos += n; _pide('cta_datos', { bytes: n }).then(oye); }
+    if (this._conDatos(gw)) { this._cta.datos += n; _pide('archivoDatos', { bytes: n }).then(oye); }
     if (this._oficial(gw, from, dev)) return;
     var l = this._de('l|' + gw._linkKey(dev)); l.a = (l.a || 0) + n; this._cta.bolsa += n;
-    _pide('cta_bolsa', { bytes: n }).then(oye);
+    _pide('archivoBolsa', { bytes: n }).then(oye);
   },
   // Al abrirle la sesión, y no a los 25 KB: su primer archivo ya se reconoce. A un desconocido no se le pide (los certificados lo distinguirían)
   pideComprobante: function(gw, from, dev) { if (!this._oficial(gw, from, dev)) this._anota(from, 0, gw, dev, true); },
@@ -102,7 +102,7 @@ GwPresta.prototype = {
     if (!s.subidos || !s.subidos.size || d.slice(0, 5) !== '["OK"') return;
     var o; try { o = JSON.parse(d); } catch (e) { return; }
     var n = s.subidos.get(o[1]); if (!s.subidos.delete(o[1]) || o[2] !== true) return;
-    if (n) _pide('cta_presta', { bytes: n });
+    if (n) _pide('archivoPresta', { bytes: n });
     var dia = new Date().toDateString();
     if (s.prestoDia === dia) return; // una vez por sesión y día basta
     s.prestoDia = dia; _pide('presto', { id: s.from });

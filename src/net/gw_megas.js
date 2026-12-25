@@ -32,11 +32,11 @@ GwMegas.prototype = {
   // Aparta el archivo entero antes de empezar. Con otro a la vez, manda el nativo
   abre: function(id, bytes) {
     var self = this, p = this._ab.get(id);
-    if (!p) { p = this.pide('cta_abre', { id: id, bytes: bytes }).then(function(o) { var si = !o || o.cabe !== false; if (!si) self._ab.delete(id); return si; }); this._ab.set(id, p); }
+    if (!p) { p = this.pide('archivoAbre', { id: id, bytes: bytes }).then(function(o) { var si = !o || o.ok !== false; if (!si) self._ab.delete(id); return si; }); this._ab.set(id, p); }
     return p;
   },
-  paga: function(id, bytes) { if (this._ab.has(id)) this.pide('cta_usa', { id: id, bytes: bytes }); },
-  cierra: function(id) { if (this._ab.delete(id)) this.pide('cta_cierra', { id: id }); },
+  paga: function(id, bytes) { if (this._ab.has(id)) this.pide('archivoUsa', { id: id, bytes: bytes }); },
+  cierra: function(id) { if (this._ab.delete(id)) this.pide('archivoCierra', { id: id }); },
   // Al arrancar no hay ninguno saliendo: lo apartado por la vez anterior vuelve
-  arranca: function() { this.pide('cta_quedan', { ids: [] }); }
+  arranca: function() { this.pide('archivoQuedan', { ids: [] }); }
 };

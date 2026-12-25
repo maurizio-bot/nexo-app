@@ -2578,20 +2578,20 @@ class NativePhone {
         else if (op === 'sube') { const G = R.gente = R.gente || {}, q = c.getString('id') || ''; G[q] = (G[q] || 0) + (c.getInt('bytes') || 0); }
         else if (op === 'comprobante' || op === 'comprueba') { (R.red = R.red || []).push({ op, id: c.getString('id') || '', d: c.getString('d') || '' }); if (op === 'comprueba' && R.vale) (R.probados = R.probados || new Set()).add(c.getString('id') || ''); }
         else if (op === 'red' || op === 'oye' || op === 'rele' || op === 'hora') (R.red = R.red || []).push({ op, id: c.getString('id') || '', abre: c.getBoolean('abre', false), enlace: c.getString('enlace') || '', red: c.getString('red') || '', ms: c.getInt('ms') });
-        else if (/^cta/.test(op)) { /* F-178: abajo */ }
+        else if (/^(cuenta|archivo[A-Z])/.test(op)) { /* F-178: abajo */ }
         else if (op) return c.reject('operación desconocida');
         if (g.soy) g.soy(String(self.advertisingId || '').toLowerCase());
         const out = { recortado: g.limitado ? g.limitado(d) : g.recortado(d), nueva: !!(g.nueva && g.nueva(d)), queda: g.queda(d), semanas: g.semanas(), aviso: g.aviso(d) };
         if (op === 'sube' || op === 'comprueba') out.comprobado = !!(R.probados && R.probados.has(c.getString('id') || ''));
         if (op === 'sube') { const q = c.getString('id') || ''; out.sube = R.gente[q]; if (R.reto && c.getBoolean('suyo', false) && out.sube >= 25600 && !out.comprobado && R.pedido !== q) { R.pedido = q; out.ct = R.reto; } }
         if (op === 'comprobante' && R.cp) out.cp = R.cp;
-        out.corte = g.recortado(d);
+        out.sinArchivos = g.recortado(d);
         // F-178: la cuenta de los archivos (GwCuenta.kt), con la regla de la app: self.recip.cuenta = { regla: GwCuenta, texto, mes }
         if (R.cuenta) {
           const K = R.cuenta, q = new K.regla(K.texto), id = c.getString('id') || '', n = c.getInt('bytes') || 0;
           q.mes(K.mes, true);
-          if (op === 'cta_abre') out.cabe = q.abre(id, n); else if (op === 'cta_usa') q.usa(id, n); else if (op === 'cta_cierra') q.cierra(id); else if (op === 'cta_quedan') q.quedan((a && a.ids) || []);
-          else if (op === 'cta_presta') q.presta(n); else if (op === 'cta_datos') out.cabe = q.datos(n); else if (op === 'cta_bolsa') out.cabe = q.bolsa(d, n); else if (op === 'cta_aviso') out.dilo = q.aviso();
+          if (op === 'archivoAbre') out.ok = q.abre(id, n); else if (op === 'archivoUsa') q.usa(id, n); else if (op === 'archivoCierra') q.cierra(id); else if (op === 'archivoQuedan') q.quedan((a && a.ids) || []);
+          else if (op === 'archivoPresta') q.presta(n); else if (op === 'archivoDatos') out.ok = q.datos(n); else if (op === 'archivoBolsa') out.ok = q.bolsa(d, n); else if (op === 'archivoAviso') out.ok = q.aviso();
           K.texto = q.texto(); out.cuenta = { tiene: q.tiene(), prestado: q.prestado(), usado: q.usado(), datos: q.datosMes(), bolsa: q.bolsaHoy(d), mes: K.mes };
         }
         if (op === 'red' && R.dice) out.red = R.dice;
