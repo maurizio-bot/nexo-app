@@ -6,14 +6,16 @@
 //  En cada tramo A manda a B TXT textos (uno cada segundo). Se anota ✓✓, lo que tarda en llegar (mediana y peor), cuántas veces sale cada
 //  sobre y cuánto pasan A y B sin relé.
 //  FALLO si 120 s después del último tramo falta un texto en B o un ✓✓ en A, o si B guarda uno repetido.
-// Uso: node cargarele.js <dir_build> [--n=60] [--cap=30] [--txt=6] [--kb=0] (o CARGA_N, CARGA_CAP, CARGA_TXT y CARGA_KB, para medir con zona.js)
+//  GENTE > 0 (solo para medir, nunca en el CI de cada subida): además, desde S2, esos clientes suben a la vez un archivo de GKB cada uno,
+//  trozo a trozo (kind 1064, 40 KB), cada trozo a un relé, y ante un «no» o un silencio de 15 s esperan y lo repiten en el siguiente.
+// Uso: node cargarele.js <dir_build> [--n=60] [--cap=30] [--txt=6] [--kb=0] [--gente=0] [--gkb=300] (o CARGA_N, CARGA_CAP, CARGA_TXT, CARGA_KB, CARGA_GENTE y CARGA_GKB, para medir con zona.js)
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { fork } = require('child_process');
 const { NostrRelay } = require('./nostr_relay');
 const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(a.indexOf('=') + 1) : process.env['CARGA_' + k.toUpperCase()] || d; };
-const N = Number(arg('n', 60)), CAP = Number(arg('cap', 30)), TXT = Number(arg('txt', 6)), KB = Number(arg('kb', 0)); // kb > 0: además, un archivo de esos KB por tramo (buzón de archivos)
+const N = Number(arg('n', 60)), CAP = Number(arg('cap', 30)), TXT = Number(arg('txt', 6)), KB = Number(arg('kb', 0)), GENTE = Number(arg('gente', 0)), GKB = Number(arg('gkb', 300)); // kb > 0: además, un archivo de esos KB por tramo (buzón de archivos)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- un proceso por relé (24-12: los tres en uno se ahogaban con 1000 clientes y la medida era la del simulador) ----
@@ -35,17 +37,32 @@ async function hijoRele() {
 async function hijoClientes() {
   const WebSocket = require('ws'), { pathToFileURL } = require('url'), deps = path.join(__dirname, '.deps/node_modules');
   const { schnorr } = await import(pathToFileURL(path.join(deps, '@noble/curves/secp256k1.js')).href), { sha256 } = await import(pathToFileURL(path.join(deps, '@noble/hashes/sha2.js')).href), { bytesToHex } = await import(pathToFileURL(path.join(deps, '@noble/hashes/utils.js')).href);
-  const urls = JSON.parse(arg('urls', '[]')), azar = (n) => Math.floor(Math.random() * n), cl = [], st = { abiertas: 0, cerradas: 0, si: 0, no: 0 };
+  const urls = JSON.parse(arg('urls', '[]')), azar = (n) => Math.floor(Math.random() * n), cl = [], st = { abiertas: 0, cerradas: 0, si: 0, no: 0, trozos: 0, trozos_no: 0, archivos: 0 }, espera = new Map(); // espera: id del trozo → qué hacer con su OK
   const firma = (c, kind, tags, content) => { const ev = { pubkey: c.pub, created_at: Math.floor(Date.now() / 1000), kind, tags, content }; const h = sha256(new TextEncoder().encode(JSON.stringify([0, ev.pubkey, ev.created_at, kind, tags, content]))); ev.id = bytesToHex(h); ev.sig = bytesToHex(schnorr.sign(h, c.sk)); return ev; };
   const abre = (c, u) => { const ws = new WebSocket(u + '/?p=carga'); c.ws.set(u, ws);
     const pide = () => ws.readyState === 1 && ws.send(JSON.stringify(['REQ', 's', { kinds: [1059], '#p': [c.pub], since: Math.floor(Date.now() / 1000) - 60 }]));
     ws.on('open', () => { st.abiertas++; pide(); });
-    ws.on('message', (d) => { let m; try { m = JSON.parse(String(d)); } catch (e) { return; } if (m[0] === 'AUTH') { ws.send(JSON.stringify(['AUTH', firma(c, 22242, [['relay', u], ['challenge', m[1]]], '')])); setTimeout(pide, 400); } if (m[0] === 'OK') { if (m[2]) st.si++; else st.no++; } });
+    ws.on('message', (d) => { let m; try { m = JSON.parse(String(d)); } catch (e) { return; } if (m[0] === 'AUTH') { ws.send(JSON.stringify(['AUTH', firma(c, 22242, [['relay', u], ['challenge', m[1]]], '')])); setTimeout(pide, 400); } if (m[0] === 'OK') { if (m[2]) st.si++; else st.no++; const w = espera.get(m[1]); if (w) { espera.delete(m[1]); w(m[2] === true); } } });
     ws.on('error', () => {}); ws.on('close', () => { st.cerradas++; if (!c.fin) setTimeout(() => abre(c, u), 500 + azar(1500)); }); }; // vuelven casi todos a la vez
+  const duerme = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const subeArchivo = async (c, kb, k) => {
+    const nt = Math.ceil(kb / 40);
+    for (let i = 0; i < nt; i++) {
+      const ev = firma(c, 1064, [['expiration', String(Math.floor(Date.now() / 1000) + 3600)]], i + ':' + 'x'.repeat(Math.ceil(Math.min(40, kb - i * 40) * 1024 * 4 / 3)));
+      for (let v = 0; ; v++) {
+        const ws = c.ws.get(urls[(k + i + v) % urls.length]);
+        const si = ws && ws.readyState === 1 && await new Promise((ok) => { const t = setTimeout(() => { espera.delete(ev.id); ok(false); }, 15000); espera.set(ev.id, (x) => { clearTimeout(t); ok(x); }); ws.send(JSON.stringify(['EVENT', ev])); });
+        if (si) { st.trozos++; break; }
+        st.trozos_no++; await duerme(Math.min(20000, 2000 * 2 ** Math.min(v, 4)) * (0.5 + Math.random() / 2));
+      }
+    }
+    st.archivos++;
+  };
   let habla = null;
   process.on('message', (m) => {
     if (m.op === 'entran') for (let i = 0; i < N; i++) { const sk = schnorr.utils.randomSecretKey ? schnorr.utils.randomSecretKey() : schnorr.utils.randomPrivateKey(); const c = { sk, pub: bytesToHex(schnorr.getPublicKey(sk)), ws: new Map() }; cl.push(c); setTimeout(() => urls.forEach((u) => abre(c, u)), azar(m.ms)); }
     if (m.op === 'habla') habla = setInterval(() => { for (let k = 0; k < Math.max(1, Math.round(N / 20)); k++) { const c = cl[azar(cl.length)], a = cl[azar(cl.length)]; const ev = JSON.stringify(['EVENT', firma(c, 1059, [['p', a.pub], ['expiration', String(Math.floor(Date.now() / 1000) + 600)]], 'x'.repeat(700))]); c.ws.forEach((ws) => { if (ws.readyState === 1) ws.send(ev); }); } }, 100);
+    if (m.op === 'suben') cl.slice(0, m.gente).forEach((c, k) => subeArchivo(c, m.kb, k));
     if (m.op === 'calla') { clearInterval(habla); habla = null; }
     if (m.op === 'cuenta') process.send(Object.assign({ op: 'cuenta', vivas: cl.reduce((n, c) => n + Array.from(c.ws.values()).filter((w) => w.readyState === 1).length, 0) }, st));
   });
@@ -144,18 +161,20 @@ const una = (h, op, msg) => new Promise((ok) => { const f = (m) => { if (m.op ==
   };
   await tramo('S0');
   await tramo('S1', () => C.send({ op: 'entran', ms: 10000 }));
-  await tramo('S2', () => C.send({ op: 'habla' }));
+  if (GENTE > N) throw new Error('GENTE no puede pasar de N');
+  await tramo('S2', () => { C.send({ op: 'habla' }); CS.forEach((h, i) => { const g = Math.floor((GENTE + i) / NC); if (g) h.send({ op: 'suben', gente: g, kb: GKB }); }); });
   await tramo('S3', () => RS[0].send({ op: 'cae', ms: 10000 }));
   C.send({ op: 'calla' });
   const listo = async () => { const own = (await A.win.vaultLoadMessages(idB)).filter((m) => sale.has(m.content)); return llega.size === sale.size && own.filter((m) => /delivered|read/.test(m.status)).length === sale.size; };
   r.todo_a_los_s = await waitFor(listo, 120000, 500);
   if (KB) { r.archivos_todos_a_los_s = await waitFor(async () => Object.values(archivos).every((a) => a.llega), 300000, 500); clearInterval(oyeA); r.archivos_s = {}; Object.keys(archivos).forEach((t) => { r.archivos_s[t] = archivos[t].llega ? Math.round((archivos[t].llega - archivos[t].sale) / 100) / 10 : null; }); }
+  if (GENTE) { let c; r.gente = GENTE; r.gente_kb = GKB; r.gente_todos_a_los_s = await waitFor(async () => (c = await cuentaC()).archivos === GENTE, 300000, 1000); r.gente_archivos = c.archivos; r.gente_trozos = [c.trozos, c.trozos_no]; } // [guardados, repetidos]
   clearInterval(oye); clearInterval(mira);
   const enB = (await B.win.vaultLoadMessages(idA)).map((m) => m.content).filter((x) => sale.has(x)), enA = (await A.win.vaultLoadMessages(idB)).filter((m) => sale.has(m.content));
   Object.keys(r.tramos).forEach((t) => { const l = Array.from(sale.keys()).filter((x) => x.startsWith(t + ' ')), d = l.filter((x) => llega.has(x)).map((x) => llega.get(x) - sale.get(x)); Object.assign(r.tramos[t], { llegan: d.length + '/' + l.length, mediana_ms: median(d), peor_ms: d.length ? Math.max(...d) : null, sin_dos_palomitas: enA.filter((m) => m.content.startsWith(t + ' ') && !/delivered|read/.test(m.status)).length }); });
   r.simulador_ahogado_ms = Math.max(...Object.values(r.tramos).flatMap((t) => t.reles.map((x) => x.ahogo_ms))); // > 2000: la medida ya no es de la app
   r.repetidos = enB.length - new Set(enB).size; r.faltan = sale.size - new Set(enB).size;
-  r.resultado = r.todo_a_los_s !== null && !r.repetidos && !r.faltan && (!KB || r.archivos_todos_a_los_s !== null) ? 'OK' : 'FALLO';
+  r.resultado = r.todo_a_los_s !== null && !r.repetidos && !r.faltan && (!KB || r.archivos_todos_a_los_s !== null) && (!GENTE || r.gente_todos_a_los_s !== null) ? 'OK' : 'FALLO';
   console.log('CARGARELE ' + JSON.stringify(r)); if (process.env.CARGA_OUT) { fs.writeFileSync(process.env.CARGA_OUT, JSON.stringify(r, null, 1)); fs.writeFileSync(process.env.CARGA_OUT + '.txt', logs.join('\n')); } // en verde ci.js no enseña las cifras
   if (r.resultado !== 'OK') fs.writeFileSync(path.join(__dirname, 'last_logs_cargarele.txt'), logs.join('\n'));
   acaba(r.resultado === 'OK' ? 0 : 1);
