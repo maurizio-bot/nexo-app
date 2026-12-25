@@ -1,7 +1,7 @@
-# Pendientes (cuenta única; la lleva coordinación) · corte 25-12 18:18 UTC, APK 3868
-Por hacer: **14** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **10** · total: **24**. El detalle de cada una, en COLA_S y COLA_F.
-- **Seguridad (5):** SEG-M2 partes 2 y 3 (con SEG-N) · SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (7):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-161 (desplegar el servicio) · F-186 (archivo que espera hasta 1 h aunque ya quepa) · F-187 (texto 19 s parado al cortarse el Bluetooth)
+# Pendientes (cuenta única; la lleva coordinación) · corte 25-12 20:25 UTC, APK 3871
+Por hacer: **15** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **10** · total: **25**. El detalle de cada una, en COLA_S y COLA_F.
+- **Seguridad (5):** SEG-M2 partes 2 y 3 (sin firma: SEG-N fuera, dueño 25-12) · SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
+- **Mensajes, llamadas y caminos (8):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-161 (desplegar el servicio) · F-186 (archivo que espera hasta 1 h aunque ya quepa) · F-189 (dos enlaces Bluetooth a la vez con el mismo contacto) · F-190 (reacciones y ediciones que no llegan, o mal contadas)
 - **Pantallas, medidas y textos (2):** F-102 (medir en teléfonos) · D-23b (26-12)
 - **Funciones nuevas, en marcha (10; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-11 · D-16 · D-19 · D-20 · F-39 · F-104 · F-106 · F-159 (guardar y llevar copias)
 
