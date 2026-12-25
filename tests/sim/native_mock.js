@@ -2578,7 +2578,7 @@ class NativePhone {
         else if (op === 'sube') { const G = R.gente = R.gente || {}, q = c.getString('id') || ''; G[q] = (G[q] || 0) + (c.getInt('bytes') || 0); }
         else if (op === 'comprobante' || op === 'comprueba') { (R.red = R.red || []).push({ op, id: c.getString('id') || '', d: c.getString('d') || '' }); if (op === 'comprueba' && R.vale) (R.probados = R.probados || new Set()).add(c.getString('id') || ''); }
         else if (op === 'red' || op === 'oye' || op === 'rele' || op === 'hora') (R.red = R.red || []).push({ op, id: c.getString('id') || '', abre: c.getBoolean('abre', false), enlace: c.getString('enlace') || '', red: c.getString('red') || '', ms: c.getInt('ms') });
-        else if (/^(cuenta|archivo[A-Z])/.test(op)) { /* F-178: abajo */ }
+        else if (/^(cuenta|tope|archivo[A-Z])/.test(op)) { /* F-178 y F-184: abajo */ }
         else if (op) return c.reject('operación desconocida');
         if (g.soy) g.soy(String(self.advertisingId || '').toLowerCase());
         const out = { recortado: g.limitado ? g.limitado(d) : g.recortado(d), nueva: !!(g.nueva && g.nueva(d)), queda: g.queda(d), semanas: g.semanas(), aviso: g.aviso(d) };
@@ -2592,6 +2592,12 @@ class NativePhone {
           if (op === 'archivoAbre') out.ok = q.abre(id, n); else if (op === 'archivoUsa') q.usa(id, n); else if (op === 'archivoCierra') q.cierra(id); else if (op === 'archivoQuedan') q.quedan((a && a.ids) || []);
           else if (op === 'archivoPresta') q.presta(n); else if (op === 'archivoDatos') out.ok = q.datos(n); else if (op === 'archivoBolsa') out.ok = q.bolsa(d, n); else if (op === 'archivoAviso') out.ok = q.aviso();
           K.texto = q.texto(); out.cuenta = { tiene: q.tiene(), prestado: q.prestado(), usado: q.usado(), datos: q.datosMes(), bolsa: q.bolsaHoy(d), mes: K.mes };
+        }
+        // F-184: lo gastado de los topes por hora y día, uno para la app y para el puente sin la app (GwTopes.kt)
+        if (op === 'tope') {
+          const P = R.topes = R.topes || { q: {}, t: 0 }, n = c.getInt('bytes') || 0, ya = Date.now();
+          const suma = (k) => { const x = P.q[k] || [ya, 0, 0]; if (ya - x[0] >= 3600000) { x[0] = ya; x[1] = 0; } x[1] += n; x[2] += n; if (n) P.q[k] = x; return x.slice(); };
+          out.tope = { de: suma(c.getString('id') || ''), enlace: suma('link|' + (c.getString('enlace') || '')), t: P.t += n };
         }
         if (op === 'red' && R.dice) out.red = R.dice;
         R.texto = g.texto(); (R.ops = R.ops || []).push(op); c.resolve(out);
