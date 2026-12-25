@@ -14,6 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Espacio de cada chat: en su información pones un tope, si quieres. Al pasarlo se quitan de tu teléfono los archivos más viejos que ya viste. Nunca los textos, lo que no has visto, lo destacado, lo fijado ni lo de las últimas 24 horas. De fábrica no hay tope.
+</es-419>
+<it-IT>
+- Spazio di ogni chat: nelle sue informazioni puoi mettere un limite. Oltre il limite, dal tuo telefono si tolgono i file più vecchi già visti. Mai i testi, ciò che non hai visto, i messaggi importanti o fissati, né le ultime 24 ore. All’inizio non c’è alcun limite.
+</it-IT>
+<en-US>
+- Storage for each chat: you can set a limit in the chat’s info. Over the limit, the oldest files you’ve already seen are removed from your phone. Never texts, anything you haven’t seen, starred or pinned messages, or the last 24 hours. There is no limit unless you set one.
+</en-US>
+<pt-BR>
+- Espaço de cada conversa: nas informações dela você pode pôr um limite. Ao passar dele, saem do seu celular os arquivos mais antigos que você já viu. Nunca os textos, o que você não viu, os favoritos, os fixados nem as últimas 24 horas. De fábrica não há limite.
+</pt-BR>
+<fr-FR>
+- Espace de chaque discussion : dans ses infos, vous pouvez fixer une limite. Au-delà, les fichiers les plus anciens déjà vus sont retirés de votre téléphone. Jamais les textes, ce que vous n’avez pas vu, les favoris, les messages épinglés ni les dernières 24 heures. Sans limite au départ.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK por numerar (latigo-sin-tope: látigo, F-169, T-RELEMUDO y demás; 25-12-2026)
+
+<es-419>
 - Pausa en todos los juegos: en tenis, laberinto y Tetris versus se para para los dos.
 - Botones más fáciles de tocar en toda la app, y con nombre para el lector de pantalla.
 - Lo que llega con la app cerrada entra a la primera, también los textos largos que se mandaron dos veces.
@@ -53,9 +74,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - L’avis « message retenu » ne compte que les vrais messages.
 - Contact en veille sur votre Wi-Fi : les longs textes passent par internet.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3828 (d18-captura, rev/beeac06: D-18; 25-12-2026)
 
