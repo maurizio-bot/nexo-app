@@ -55,8 +55,8 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
   ok.U10_no_la_recuerdo = callada && cuantos && !!boton && !!$(P);
   sale = () => 'ok'; pon(P + ' .preg-a', A); toca(c()); await espera(60); const bien = !!dadas[2] && !$(P) && !$('#nexo-fenix-preg-otra');
   ev('need_pregunta', { q: Q }); const vuelve = !!$(P); ev('cancelled'); ok.U11_se_quita = bien && vuelve && !$(P) && !$(S);
-  ev('need_pregunta', { q: Q }); ev('pregunta_bloq', { until: new Date(2031, 2, 9, 12).getTime() }); ok.U12_bloqueada = /por internet podrás contestar otra vez a partir del 9 de marzo\./.test(txt(S)) && /3 contactos tienen que confirmarte en persona/.test(txt(S)); ev('cancelled');
-  ev('need_pregunta', { q: Q }); ev('pregunta_bloq', { until: 0 }); ok.U12_bloqueada_sin_fecha = /por internet ya no se puede contestar/.test(txt(S)) && !/a partir del/.test(txt(S)); ev('cancelled');
+  ev('need_pregunta', { q: Q }); ev('pregunta_bloq', { until: Date.now() + 5.5 * 86400000 }); ok.U12_bloqueada = /por internet podrás contestar otra vez dentro de 6 días, más o menos\./.test(txt(S)) && /3 contactos tienen que confirmarte en persona/.test(txt(S)); ev('cancelled');
+  ev('need_pregunta', { q: Q }); ev('pregunta_bloq', { until: 0 }); ok.U12_bloqueada_sin_fecha = /por internet ya no se puede contestar/.test(txt(S)) && !/otra vez/.test(txt(S)); ev('cancelled');
   ev('need_pregunta', { q: Q }); ev('pregunta_no'); ok.U12_sin_comprobar = /Prueba otra vez/.test(txt(S)) && /3 contactos tienen/.test(txt(S)); ev('cancelled');
   fx.recovery = null; delete fx.recoveryPregunta; fx.recoveryState = est;
   // ---- «No la recuerdo» en mi teléfono: dice cuántos hacen falta y lleva a recuperar la cuenta aquí
@@ -64,7 +64,7 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
   let paso = ui.fenixPuerta('quitar'); await hasta(() => $(U + ' .preg-no'), 1000); const nota = txt(U); toca($(U + ' .preg-no')); const lee = txt(U), abre = await paso; toca($(U + ' .preg-luego')); const nada = !$(U) && empezo === 0;
   ok.U13_olvido = /2 contactos tienen que confirmarte en persona/.test(nota) && /¿No recuerdas la respuesta\?/.test(lee) && /en este mismo teléfono con 2 contactos en persona/.test(lee) && abre === false && nada;
   paso = ui.fenixPuerta('quitar'); await hasta(() => $(U + ' .preg-no'), 1000); toca($(U + ' .preg-no')); toca($(U + ' .preg-rec')); await paso; ok.U13_lleva_a_recuperar = !$(U) && empezo === 1;
-  const pp = fx.puertaPregunta; fx.puertaPregunta = async () => ({ err: 'bloq', until: new Date(2031, 2, 9, 12).getTime() }); paso = ui.fenixPuerta('quitar'); await hasta(() => $(U + ' .preg-a'), 1000); pon(U + ' .preg-a', 'x'); toca($(U + ' .preg-ok')); await paso; ok.U13_agotada = /Demasiados intentos en este teléfono\. Podrás contestar otra vez a partir del 9 de marzo\./.test(txt(U)) && !!$(U + ' .preg-rec'); toca($(U + ' .preg-luego'));
+  const pp = fx.puertaPregunta; fx.puertaPregunta = async () => ({ err: 'bloq', until: Date.now() + 5.5 * 86400000 }); paso = ui.fenixPuerta('quitar'); await hasta(() => $(U + ' .preg-a'), 1000); pon(U + ' .preg-a', 'x'); toca($(U + ' .preg-ok')); await paso; ok.U13_agotada = /Demasiados intentos en este teléfono\. Podrás contestar otra vez dentro de 6 días, más o menos\./.test(txt(U)) && !!$(U + ' .preg-rec'); toca($(U + ' .preg-luego'));
   fx.puertaPregunta = pp; fx.startRecovery = inicia;
   // ---- guardián
   const req = { key: 'bb:n', rid0: 'bb', from: 'nxnuevo001', pk: 'x', net: true, sas: '123456', ts: Date.now(), choices: [{ nx: 'nxana00001', name: 'Ana' }] };

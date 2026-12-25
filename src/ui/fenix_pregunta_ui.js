@@ -13,7 +13,8 @@ function _fx() { return (typeof window !== 'undefined' && window.bleInterface &&
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function _quita(id) { var e = document.getElementById(id); if (e) e.remove(); }
 function _hora(ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' (' + d.getDate() + '/' + (d.getMonth() + 1) + ')'; }
-function _dia(ms) { var d = new Date(ms > 0 ? ms : Date.now() + 7 * 86400000); try { return d.toLocaleDateString(getLang(), { day: 'numeric', month: 'long' }); } catch (e) { return d.toLocaleDateString(); } }
+// Cuánto falta, no qué día: la espera la cuenta el teléfono encendido y puede alargarse
+function _dia(ms) { var n = Math.max(1, Math.min(7, Math.ceil(((ms > 0 ? ms : Infinity) - Date.now() - 60000) / 86400000))); try { return new Intl.RelativeTimeFormat(getLang()).format(n, 'day'); } catch (e) { return n + ' d'; } }
 var _titulo = function() { return t('fxp_t', '💬 Tu pregunta personal'); };
 
 // Tarjeta centrada (.nx-ask). partes: elementos ya hechos; botones: { label, cls, primary, go(btn) } (go cierra si hace falta)
@@ -98,7 +99,7 @@ function _olvido(n, porque) {
 export function fenixPuerta(para) {
   var fx = _fx(), mover = para === 'mover', aqui = _cuantosAqui();
   var no = function(e, until, fin) {
-    var h = until > Date.now() && _hora(until), porque = e === 'bloq' ? t('fxp_pu_bloq', 'Demasiados intentos en este teléfono. Podrás contestar otra vez a partir del {f}.').replace('{f}', _dia(until)) : e === 'roto' ? t('fxp_pu_roto', 'No se pudo comprobar si tienes una pregunta personal. Cierra y abre Nexbeat, y prueba otra vez.')
+    var h = until > Date.now() && _hora(until), porque = e === 'bloq' ? t('fxp_pu_bloq', 'Demasiados intentos en este teléfono. Podrás contestar otra vez {f}, más o menos.').replace('{f}', _dia(until)) : e === 'roto' ? t('fxp_pu_roto', 'No se pudo comprobar si tienes una pregunta personal. Cierra y abre Nexbeat, y prueba otra vez.')
       : e === 'mal' ? (h ? t('fxp_mal', 'Esa respuesta no es. Podrás probar otra vez a las {h}.').replace('{h}', h) : t('fxp_mal_otra', 'Esa respuesta no es. Puedes probar otra vez.'))
         : e === 'espera' && h ? t('fxp_espera', 'Por seguridad, espera: podrás contestar otra vez a las {h}.').replace('{h}', h) : e === 'olvido' ? '' : t('fxp_fallo', 'No se pudo guardar. Prueba otra vez.');
     var ps = mover ? [t('fxp_np1', 'Tu cuenta sigue en este teléfono, completa.'), t('fxp_np2', 'Para llevarla al nuevo sin la pregunta, recupérala en el teléfono nuevo con tus contactos, en persona.')] : [_persona(aqui)];
@@ -189,7 +190,7 @@ function _sale(d) {
   var e = d.state.slice(9), h = d.until > Date.now() && _hora(d.until), txt, persona = _persona(_cuantosNuevo());
   _quita(ASK);
   if (e === 'mal' && d.otra) { _pide(t('fxp_mal_otra', 'Esa respuesta no es. Puedes probar otra vez.')); return; }
-  if (e === 'bloq') txt = !(d.until > 0) ? t('fxp_bloq_sin', 'Demasiados intentos: por internet ya no se puede contestar.') : t('fxp_bloq', 'Demasiados intentos: por internet podrás contestar otra vez a partir del {f}.').replace('{f}', _dia(d.until));
+  if (e === 'bloq') txt = !(d.until > 0) ? t('fxp_bloq_sin', 'Demasiados intentos: por internet ya no se puede contestar.') : t('fxp_bloq', 'Demasiados intentos: por internet podrás contestar otra vez {f}, más o menos.').replace('{f}', _dia(d.until));
   else if (e === 'mal') txt = h ? t('fxp_mal', 'Esa respuesta no es. Podrás probar otra vez a las {h}.').replace('{h}', h) : t('fxp_mal_otra', 'Esa respuesta no es. Puedes probar otra vez.');
   else if (e === 'espera' && h) txt = t('fxp_espera', 'Por seguridad, espera: podrás contestar otra vez a las {h}.').replace('{h}', h);
   else if (e === 'tarda') txt = t('fxp_tarda', 'Tu contacto tarda en responder. Sigue solo en cuanto conteste; deja Nexbeat abierto.');
