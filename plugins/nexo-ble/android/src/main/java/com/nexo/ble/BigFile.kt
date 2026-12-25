@@ -184,14 +184,14 @@ object BigNet {
     fun interface Progress { fun on(bytes: Long, total: Long) }
 
     fun send(sock: Socket, id: String, token: String, file: File, progress: Progress? = null, from: Long = 0L, tail: BigTail? = null) =
-        send(sock.getInputStream(), sock.getOutputStream(), id, token, file, progress, from, tail)
+        send(sock.getInputStream(), sock.getOutputStream(), id, token, file, progress, from, tail, red = true) // red (F-191 b): sin Socket es Bluetooth, no se cuenta
 
     // Ronda 2758: con flujos, para el socket del Wi-Fi y para el canal L2CAP del Bluetooth (BluetoothSocket)
     // G (11-12): from = lo que el otro ya tiene de un intento cortado (lo dijo en «ga»): se manda solo el resto. Un receptor anterior
     // no lee «from» y espera el archivo entero: por eso solo se manda from > 0 cuando el otro lo pidió (dijo «have»).
     // F13a-2: con `tail` se manda MIENTRAS se cifra: `len` = largo previsto (sellado también en la oferta E2E) y nunca se lee más allá
     // de lo que el escritor ya vació (BigTail). Devuelve true = el otro lo tiene entero y comprobado; false = entero pero aún sin `h` (2).
-    fun send(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, file: File, progress: Progress? = null, from: Long = 0L, tail: BigTail? = null): Boolean {
+    fun send(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, file: File, progress: Progress? = null, from: Long = 0L, tail: BigTail? = null, red: Boolean = false): Boolean {
         val total = tail?.len ?: file.length()
         val off = if (from in 1 until total) from else 0L
         val out = DataOutputStream(rawOut.buffered(1 shl 16))
@@ -211,7 +211,7 @@ object BigNet {
                 }
                 val r = input.read(buf, 0, want)
                 if (r < 0) { if (tail != null) throw Exception("el .enc es más corto que lo escrito"); break }
-                out.write(buf, 0, r); sent += r
+                out.write(buf, 0, r); sent += r; if (red) CuentaRed.shared.corrido("directo", true, r)
                 progress?.on(sent, total)
             }
         }
@@ -224,7 +224,7 @@ object BigNet {
 
     // Lee una conexión: si la cabecera no es la esperada (id/token) devuelve false sin escribir nada
     fun receive(sock: Socket, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, beforeAck: (() -> Unit)? = null, sha: String? = null, pipe: BigPipe? = null): Boolean =
-        receive(sock.getInputStream(), sock.getOutputStream(), id, token, dest, maxLen, progress, beforeAck, sha, pipe)
+        receive(sock.getInputStream(), sock.getOutputStream(), id, token, dest, maxLen, progress, beforeAck, sha, pipe, red = true)
 
     // beforeAck (ronda 2759, pasar la cuenta): se hace antes de confirmar; si falla, no se confirma (el emisor no borra nada)
     // S10 (P-29, CONFIRMADO p2): `sha` = SHA-256 (hex) de TODO el .enc, que vino DENTRO de la oferta cifrada de extremo a extremo con el
@@ -233,7 +233,7 @@ object BigNet {
     // F13a-2 (`pipe`, de la oferta E2E sellada): `len` de la cabecera tiene que ser el sellado; los registros se verifican al llegar
     // (BigRecCheck: solo lo verificado cuenta para reanudar); otro token de corrida = el emisor reinició → el .part viejo se borra; al
     // final, sin `h` todavía → `.hpend` (no se entrega, se confirma con 2) y BigPipe.ponerH lo instala cuando llegue; `h` distinto → borra.
-    fun receive(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, beforeAck: (() -> Unit)? = null, sha: String? = null, pipe: BigPipe? = null): Boolean {
+    fun receive(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, beforeAck: (() -> Unit)? = null, sha: String? = null, pipe: BigPipe? = null, red: Boolean = false): Boolean {
         val input = DataInputStream(rawIn.buffered(1 shl 16))
         val h = JSONObject(input.readUTF())
         if (h.optInt("big") != 1 || h.optString("id") != id || h.optString("token") != token) return false
@@ -273,7 +273,7 @@ object BigNet {
                         val r = input.read(buf, 0, minOf(buf.size.toLong(), len - got).toInt())
                         if (r < 0) throw Exception("conexión cortada (${got} de ${len} bytes)")
                         chk?.feed(buf, 0, r)   // antes de escribir: un registro inválido no llega al disco
-                        out.write(buf, 0, r); md?.update(buf, 0, r); got += r
+                        out.write(buf, 0, r); md?.update(buf, 0, r); got += r; if (red) CuentaRed.shared.corrido("directo", false, r)
                         progress?.on(got, len)
                         if (got - synced >= BigFile.SYNC_EVERY) sincronizar(out)
                     }

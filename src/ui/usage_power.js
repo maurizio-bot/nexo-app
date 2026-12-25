@@ -14,8 +14,10 @@
  * Perillas de prueba: window.NEXO_POWER_NOW (reloj), window.NEXO_POWER_SAMPLE_MS.
  */
 import { usoToma, usoLinea, usoActToma } from '../core/diag/uso_datos.js';
+import { redToma, gastoResta, gastoSuma, gastoLineas } from '../core/diag/uso_red.js'; // F-191 (b)
 import { fondoResta, fondoSuma, fondoLinea } from './usage_fondo.js'; // F-32
 var CC_MAX_MA = 5000, CC_CHECK_PCT = 3; // D2: más de 5 A de media no es un teléfono; el cuadre con el % solo en tramos de ≥ 3 puntos
+var ULT = 'nexo_power_ult'; // F-191 (b): la última muestra, para contar también lo gastado con la app cerrada y el servicio trabajando
 var KEY = 'nexo_power', KEEP_DAYS = 14, SAMPLE_MS = 10 * 60 * 1000, MAX_GAP_MS = 12 * 3600 * 1000;
 var _vis = false, _visT = 0, _visAccum = 0, _last = null, _timer = null, _inited = false;
 
@@ -77,6 +79,7 @@ export function powerLines(key) {
   else if (d.ccx) out.push('contador de carga no usado: ' + d.ccx); // i18n-ok: texto para el desarrollador
   if (typeof d.tmx === 'number') out.push('temperatura máx. del teléfono: ' + (Math.round(d.tmx * 10) / 10).toFixed(1).replace('.', ',') + ' °C (a las ' + new Date(d.tmxAt || 0).toTimeString().substring(0, 5) + ')'); // i18n-ok: texto para el desarrollador; 3256
   var fl = fondoLinea(d.f, _mb); if (fl) out.push(fl); // F-32: qué parte de lo de atrás es de Nexbeat
+  out = out.concat(gastoLineas(d, _mb)); // F-191 (b)
   var nt = (d.nw || 0) + (d.nm || 0) + (d.no || 0);
   if (nt > 0) {
     var dp = [];
@@ -97,13 +100,22 @@ function _flushVis() {
   _visAccum += ms; _visT = now;
   _note(function(d) { d.fg += ms; });
 }
+// F-191 (b): procesador y paquetes desde la muestra anterior, también si fue antes de abrir la app y aunque esté cargando
+function _gasto(cur, vis) {
+  try {
+    var p = _last || JSON.parse(_lsGet(ULT) || 'null'), app = redToma(), dt = p ? cur.at - p.at : 0, g = dt > 0 && dt <= MAX_GAP_MS ? gastoResta(p, cur) : null;
+    var red = g && p.net === cur.net ? (cur.net === 'Wi-Fi' ? 'wifi' : cur.net === 'datos móviles' ? 'movil' : 'otra') : 'otra';
+    if (g) _note(function(d) { gastoSuma(d, g, vis >= dt / 2, red, app); });
+    _lsSet(ULT, JSON.stringify(cur));
+  } catch (e) {}
+}
 function _sample() {
   var pl = _plugin(); if (!pl || typeof pl.getPowerStatus !== 'function') return Promise.resolve(null);
   _flushVis();
   var vis = _visAccum; _visAccum = 0;
-  return Promise.resolve(pl.getPowerStatus()).then(function(r) {
+  return Promise.resolve(pl.getPowerStatus({ gasto: true })).then(function(r) {
     if (!r || typeof r.level !== 'number') return null;
-    var cur = { at: _now(), level: r.level, charging: !!r.charging, rx: r.rx, tx: r.tx, net: r.net, cc: r.cc, med: r.med };
+    var cur = { at: _now(), level: r.level, charging: !!r.charging, rx: r.rx, tx: r.tx, prx: r.prx, ptx: r.ptx, net: r.net, cc: r.cc, med: r.med };
     if (typeof r.temp === 'number') _note(function(d) { if (!(d.tmx >= r.temp)) { d.tmx = r.temp; d.tmxAt = _now(); } }); // 3256: temperatura máxima del día
     var a = powerAccount(_last, cur, vis);
     if (a) _note(function(d) {
@@ -117,6 +129,7 @@ function _sample() {
     var fr = a && a.fgMs === 0 && _last ? fondoResta(_last.med, cur.med) : null; // F-32: solo el rato entero detrás y sin cargar
     if (fr) _note(function(d) { d.f = fondoSuma(d.f, fr, da ? da.bytes : 0, ac); });
     var us = usoToma(); if (Object.keys(us).length) _note(function(d) { d.mu = d.mu || {}; Object.keys(us).forEach(function(k) { d.mu[k] = (d.mu[k] || 0) + us[k]; }); }); // F-82
+    _gasto(cur, vis);
     _last = cur;
     return a;
   }).catch(function() { return null; });

@@ -28,6 +28,7 @@ class WsClient(
     private val connectTimeoutMs: Int = 15000,
     private val proxy: java.net.Proxy? = null,
     private val red: NetDatos.Salida? = null,
+    private val causa: String? = "rele", // F-191 (b): a qué se apuntan sus paquetes; null = los cuenta otro
 ) {
     companion object {
         const val HANDSHAKE_MS = 15000
@@ -127,6 +128,7 @@ class WsClient(
                 if (len > 4_000_000) throw IllegalStateException("trama demasiado grande")
                 val mask = if ((h1 and 0x80) != 0) readFully(i, 4) else null
                 val data = readFully(i, len.toInt())
+                causa?.let { CuentaRed.shared.nota(it, false, data.size + 6) }
                 if (mask != null) for (k in data.indices) data[k] = (data[k].toInt() xor mask[k % 4].toInt()).toByte()
                 when (op) {
                     0x1, 0x0 -> { if (msg.size() + data.size > MAX_MESSAGE) throw IllegalStateException("mensaje demasiado grande"); msg.write(data); if (fin) { val t = msg.toString("UTF-8"); msg.reset(); try { onText(t) } catch (e: Exception) { } } }
@@ -156,6 +158,7 @@ class WsClient(
                 hdr.write(mask)
                 val body = ByteArray(n) { (payload[it].toInt() xor mask[it % 4].toInt()).toByte() }
                 o.write(hdr.toByteArray()); o.write(body); o.flush()
+                causa?.let { CuentaRed.shared.nota(it, true, n + 10) }
                 return true
             } catch (e: Exception) { return false }
         }

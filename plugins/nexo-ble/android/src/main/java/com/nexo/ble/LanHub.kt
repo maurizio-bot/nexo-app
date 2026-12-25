@@ -77,7 +77,11 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         const val WAKE_GRACE_MS = 8000L // ronda 2772: al despertar, margen para que el otro conteste antes de cerrar
     }
 
-    private class Conn(val socket: Socket, val outbound: Boolean) {
+    // F-191 (b): el latido (y el aviso de sueño) aparte de los mensajes; por Tor no: no es la red local
+    private val cuenta = proxy == null && bindHost == null
+    private fun nota(t: String, sale: Boolean) { if (cuenta) CuentaRed.shared.nota(if (t.startsWith("{\"h\":")) "latido" else "local", sale, t.length + 4) }
+
+    private inner class Conn(val socket: Socket, val outbound: Boolean) {
         val out = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), 65536))
         @Volatile var nx: String? = null
         @Volatile var lastRx = 0L
@@ -94,12 +98,12 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         private val lock = java.util.concurrent.locks.ReentrantLock()
         fun write(text: String) {
             val b = text.toByteArray(Charsets.UTF_8)
-            lock.lock(); try { escribeDesde = reloj(); out.writeInt(b.size); out.write(b); out.flush() } finally { escribeDesde = 0L; lock.unlock() }
+            lock.lock(); try { escribeDesde = reloj(); out.writeInt(b.size); out.write(b); out.flush(); nota(text, true) } finally { escribeDesde = 0L; lock.unlock() }
         }
         // F1 E4: el latido no espera detrás de una escritura grande (si hay una en curso, ya salen bytes): false = no se mandó
         fun tryWrite(text: String): Boolean {
             if (!lock.tryLock()) return false
-            try { val b = text.toByteArray(Charsets.UTF_8); out.writeInt(b.size); out.write(b); out.flush(); return true } finally { lock.unlock() }
+            try { val b = text.toByteArray(Charsets.UTF_8); out.writeInt(b.size); out.write(b); out.flush(); nota(text, true); return true } finally { lock.unlock() }
         }
         fun close() { try { socket.close() } catch (e: Exception) {} }
     }
@@ -273,7 +277,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                     val antes = c.lastRx
                     val f = readFrame(input, true, { c.lastRx = clock() }) { if (c.verified) MAX_FRAME else UNVERIFIED_FRAME }
                     if (f == null) { listener.onLog("INFO", "Wi-Fi: marco grande de ${c.nx} antes de comprobar la conexión: descartado"); continue }
-                    c.lastRx = clock()
+                    c.lastRx = clock(); nota(f, false)
                     if (f.startsWith("{\"h\":0,")) { c.write("{\"h\":2," + f.substring(7)); continue }
                     // F1 E4: aviso de sueño del otro; solo cuenta de una conexión ya comprobada (un extraño de la red no alarga plazos)
                     // e3: el aviso no es vida (z:1 repetido no alarga el tope de 10 min desde el último byte real); es por socket (Conn)

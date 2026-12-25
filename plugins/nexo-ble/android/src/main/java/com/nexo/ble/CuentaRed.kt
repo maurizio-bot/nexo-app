@@ -1,0 +1,23 @@
+package com.nexo.ble
+
+/**
+ * F-191 (b): cuántos paquetes manda y recibe la parte nativa, y por qué causa. Android solo da el total de la app; esto lo reparte. Cuenta lo que
+ * se escribe y se lee, a un paquete por cada MTU bytes: los acuses que pone la red por debajo no se ven y quedan en «resto» (uso_red.js). Solo
+ * números, desde que arrancó el proceso: ni con quién ni qué. Puro, para probarlo en la JVM (MedidaGastoTest).
+ */
+class CuentaRed {
+    private val m = LinkedHashMap<String, LongArray>()
+    @Synchronized fun nota(causa: String, sale: Boolean, bytes: Int) {
+        val v = m.getOrPut(causa) { LongArray(4) }; val i = if (sale) 0 else 2
+        v[i] += if (bytes <= 0) 1L else 1L + (bytes - 1) / MTU; v[i + 1] += maxOf(0, bytes).toLong()
+    }
+    private val pico = HashMap<String, Long>()
+    /** Un archivo que va seguido: los trozos en que se lee no son paquetes; se juntan los bytes y se cuenta uno por cada MTU. */
+    @Synchronized fun corrido(causa: String, sale: Boolean, bytes: Int) {
+        val v = m.getOrPut(causa) { LongArray(4) }; val i = if (sale) 0 else 2; val k = "$causa|$sale"
+        val t = (pico[k] ?: 0L) + bytes; v[i] += t / MTU; v[i + 1] += bytes.toLong(); pico[k] = t % MTU
+    }
+    /** causa → [paquetes mandados, bytes mandados, paquetes recibidos, bytes recibidos] */
+    @Synchronized fun foto(): Map<String, LongArray> = m.mapValues { it.value.copyOf() }
+    companion object { const val MTU = 1400; val shared = CuentaRed() } // una para todo el proceso
+}

@@ -13,7 +13,7 @@ internal fun gwServeFor(ctx: android.content.Context, me: () -> String, link: Ou
     sockOf = { url, onText, onClose ->
         val via = try { TorRoute.route() } catch (e: TorRoute.WaitTor) { null }
         if (via == null && TorRoute.always) null else {
-            val ws = WsClient(url, onText, { _ -> onClose() }, proxy = via, red = if (via == null) NetDatos.salida() else null)
+            val ws = WsClient(url, onText, { _ -> onClose() }, proxy = via, red = if (via == null) NetDatos.salida() else null, causa = "prestado")
             ws.connect()
             GwCola(object : GwServe.Sock {
                 override fun send(text: String) = ws.send(text)

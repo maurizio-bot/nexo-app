@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Nuevo en Ajustes, Protección de tu cuenta: una pregunta personal. Quien pida tu cuenta por internet tendrá que contestarla.
+- Recuperar tu cuenta con cuatro contactos en persona ya no se queda a medias.
+</es-419>
+<it-IT>
+- Novità in Impostazioni, Protezione del tuo account: una domanda personale. Chi chiede il tuo account via internet dovrà rispondere.
+- Recuperare l’account con quattro contatti di persona non resta più a metà.
+</it-IT>
+<en-US>
+- New in Settings, account protection: a personal question. Anyone asking for your account over the internet has to answer it.
+- Recovering your account with four contacts in person no longer stops halfway.
+</en-US>
+<pt-BR>
+- Novo em Ajustes, proteção da sua conta: uma pergunta pessoal. Quem pedir sua conta pela internet terá que respondê-la.
+- Recuperar sua conta com quatro contatos pessoalmente não fica mais pela metade.
+</pt-BR>
+<fr-FR>
+- Nouveau dans Réglages, protection de votre compte : une question personnelle. Qui demande votre compte par internet devra y répondre.
+- Récupérer votre compte avec quatre contacts en personne ne s’arrête plus à mi-chemin.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3874 (F-186, F-190, F-191 (a) y «Medir la firma» fuera; 25-12-2026)
+
+<es-419>
 - Internet prestado: si se pierde el aviso de que el teléfono que presta está lleno, tu archivo ya no se queda esperando de más: sale en cuanto vuelve a caber.
 - Reacciones, ediciones y «eliminar para todos»: si una se quedaba por el camino, ahora sale otra vez sola en cuanto el otro teléfono vuelve a recibir.
 - Gasta menos batería: el dibujo que busca teléfonos cerca ya solo se mueve cuando lo estás viendo.
@@ -43,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Moins de batterie : l’animation qui cherche les téléphones proches ne bouge que lorsque tu la regardes.
 - L’écran pour mesurer la signature a été retiré des Réglages.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3871 (F-162, F-187 y F-101; 25-12-2026)
 

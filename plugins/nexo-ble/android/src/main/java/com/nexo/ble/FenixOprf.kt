@@ -38,7 +38,7 @@ import javax.crypto.KeyAgreement
 // La cuenta de intentos la lleva el JS en su almacén cifrado en reposo (saveToFile → AtRestStore); el tope de verdad, los usos de la
 // llave en KeyMint. La privada nunca se devuelve.
 private const val KS = "AndroidKeyStore"
-private val ALIAS_OK = Regex("^nexo_fx_oprf_nx[0-9a-z]{8}$")
+private val ALIAS_OK = Regex("^nexo_fx_oprf_nx[0-9a-z]{8}(_[pq])?$")
 
 private fun hex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
 private fun unhex(s: String): ByteArray = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
@@ -178,4 +178,10 @@ internal fun NexoBlePlugin.fxOprfBorrarImpl(call: PluginCall) {
     if (!ALIAS_OK.matches(alias)) { call.reject("alias no válido"); return }
     try { val k = ks(); if (k.containsAlias(alias)) k.deleteEntry(alias); call.resolve(JSObject().put("ok", true)) }
     catch (e: Exception) { call.reject("no se pudo borrar: ${e.message}") }
+}
+
+/** SEG-M2: tiempo desde que arrancó el teléfono (dormido incluido) y qué arranque es. Cambiar la fecha no lo mueve (src/fenix/fenix_plazo.js). */
+internal fun NexoBlePlugin.fxTiempoImpl(call: PluginCall) {
+    val arranque = android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+    call.resolve(JSObject().put("ms", android.os.SystemClock.elapsedRealtime()).put("arranque", arranque))
 }

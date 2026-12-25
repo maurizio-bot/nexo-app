@@ -228,7 +228,7 @@ export function autoDiagSendSummary(day, text) {
   if (!devOk && !viaCh) return 'sin_contacto';
   // D1b: los silenciados del día (firmas abiertas, cambios de camino sobre el tope) van aquí como conteo y se reinician
   var sl = Object.assign({}, _state().silenciados || {}), slTxt = Object.keys(sl).map(function(k) { return k + '×' + sl[k]; }).join(', ');
-  var full = _salida('NEXO RESUMEN DIARIO · ' + day + ' · build ' + autoDiagBuild() + '\n' + (slTxt ? 'silenciados: ' + slTxt + '\n' : '') + sinUso(text).substring(0, 4000));
+  var full = _salida('NEXO RESUMEN DIARIO · ' + day + ' · build ' + autoDiagBuild() + '\n' + (slTxt ? 'silenciados: ' + slTxt + '\n' : '') + sinUso(text).substring(0, 5000));
   var sym = 'resumen_diario';
   if (viaCh) { try { diagChannelSend(sym, day, full, autoDiagBuild()); } catch (e) {} }
   if (isDev) { _store({ from: me, at: now, sym: sym, info: day, build: autoDiagBuild(), text: full, seen: false, local: true }); }

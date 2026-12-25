@@ -1,5 +1,5 @@
 import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_SILENT_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event, UP_MS } from './net_link_shared.js';
-import { medAbre, medCierra, medAuth, medLimite, medRed, medLatido } from './net_medida.js'; // F-85 paso 1: solo cuenta
+import { redRele } from '../core/diag/uso_red.js'; import { medAbre, medCierra, medAuth, medLimite, medRed, medLatido } from './net_medida.js'; // F-85 paso 1: solo cuenta
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { PRES_KIND } from './net_pres.js';
 import { NO_NET_AFTER_MS } from './net_link_shared.js';
@@ -145,7 +145,7 @@ export const netRelays = {
         if (self.ble && typeof self.ble._netOnline === 'function') setTimeout(function() { self.ble._netOnline(); }, 800);
       }
     };
-    ws.onmessage = function(ev) { r.rxAt = Date.now(); self._onRelayMsg(url, r, ev.data); };
+    ws.onmessage = function(ev) { r.rxAt = Date.now(); redRele(r, ev.data, false); self._onRelayMsg(url, r, ev.data); };
     ws.onclose = function() {
       var was = r.open; self._ayerOido(r); // F-152
       if (was) medCierra(r, 'rele'); else r.fails = (r.fails || 0) + 1; // 3114: intentos seguidos que no llegaron a abrir
@@ -345,7 +345,7 @@ export const netRelays = {
     return this._sparePool().filter(function(u) { return on.indexOf(u) < 0; });
   },
   _closeAll() { this.relays.forEach(function(r) { _sinRelevo(r); try { if (r.ws) r.ws.close(); } catch (e) {} }); },
-  _send(r, arr) { try { if (r.ws && r.open) { r.ws.send(JSON.stringify(arr)); if (arr[0] === 'EVENT') r._evAt = Date.now(); this._apuntaSalida(r, arr); return true; } } catch (e) {} return false; }, // _evAt: para puntuar el tiempo hasta el OK
+  _send(r, arr) { try { if (r.ws && r.open) { var s = JSON.stringify(arr); r.ws.send(s); redRele(r, s, true); if (arr[0] === 'EVENT') r._evAt = Date.now(); this._apuntaSalida(r, arr); return true; } } catch (e) {} return false; }, // _evAt: para puntuar el tiempo hasta el OK
   // T-RELEMUDO (25-12): cuándo salió cada sobre y cada pregunta mínima, para saber de QUÉ es la respuesta que llega
   _apuntaSalida(r, arr) {
     var id = arr[0] === 'EVENT' ? arr[1] && arr[1].id : (arr[0] === 'REQ' && String(arr[1]).indexOf('pb') === 0 ? arr[1] : null);

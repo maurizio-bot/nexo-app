@@ -63,7 +63,8 @@ export async function fxGuardarJson(name, obj, firma, conCopia) {
 // Lo importante de cada archivo (si cambia, la copia se refresca al momento)
 function _firma(campo, o) {
   if (!o) return '';
-  if (campo === 'state') return [o.k, o.ep, o.kb, o.n, o.t, o.pin, o.r, (o.oldKs || []).length, Object.keys(o.nodes || {}).sort().join(',')].join('|');
+  if (campo === 'state') return [o.k, o.ep, o.kb, o.n, o.t, o.pin, o.r, (o.oldKs || []).length, Object.keys(o.nodes || {}).sort().join(','),
+    (o.pg || {}).id, (o.fm || {}).id].concat([o.pgl, o.fml].map(function(c) { return c ? c.n + ':' + c.until : ''; })).join('|'); // SEG-M2: la pregunta, la firma y sus fallos
   if (campo === 'store') return Object.keys(o.owners || {}).sort().map(function(x) { return x + ':' + o.owners[x].ep; }).join(',') + '|' +
     Object.keys(o.segs || {}).sort().map(function(x) { return x + ':' + Object.keys(o.segs[x] || {}).length; }).join(',');
   if (campo === 'msgs') return (o.segs || []).map(function(g) { return g.id + ':' + Object.keys(g.holders || {}).length + ':' + String(g.bh || '').slice(0, 8); }).join(',') + '|' + o.lastTs; // (bh: el re-cifrado refresca la copia)

@@ -89,7 +89,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
             while (running && !s.isClosed) {
                 try {
                     val p = DatagramPacket(buf, buf.size)
-                    s.receive(p)
+                    s.receive(p); CuentaRed.shared.nota("busca", false, p.length)
                     handle(String(p.data, 0, p.length, Charsets.UTF_8), p.address, p.port)
                 } catch (e: Exception) { if (running) listener.onLog("WARN", "escaneo: ${e.message}") }
             }
@@ -119,7 +119,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
             }
             var n = 0
             targets.forEach { t ->
-                try { s.send(DatagramPacket(msg, msg.size, t, udpPort)); n++ } catch (e: Exception) {}
+                try { s.send(DatagramPacket(msg, msg.size, t, udpPort)); n++; CuentaRed.shared.nota("busca", true, msg.size) } catch (e: Exception) {}
                 if (n % 64 == 0) try { Thread.sleep(5) } catch (e: InterruptedException) {}
             }
             listener.onLog("INFO", "escaneo de la red: $n preguntas (${nets.size} red(es)${if (sweep) ", una a una" else ""})")
@@ -150,7 +150,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
         // Contestar a una pregunta (aunque ya lo conozcamos: el otro puede haberse reiniciado)
         if (f[0] == "NXQ1" && mine.isNotEmpty()) {
             val reply = "NXA1|$mine|$tcpPort".toByteArray(Charsets.UTF_8)
-            try { socket?.send(DatagramPacket(reply, reply.size, from, fromPort)) } catch (e: Exception) {}
+            try { socket?.send(DatagramPacket(reply, reply.size, from, fromPort)); CuentaRed.shared.nota("busca", true, reply.size) } catch (e: Exception) {}
         }
         val key = "$t|$host|$port"
         val fresh = synchronized(lastSeen) {

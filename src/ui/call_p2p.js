@@ -22,6 +22,7 @@
  * Los candidatos de otro intento se tiran y se cuentan (stats.candDropped); los que llegan antes de la remoteDescription del MISMO
  * intento se encolan y se aplican después; con «Usar Tor siempre» no sale ni entra ninguno; ≤600 caracteres, «candidate:», ≤40 por intento.
  */
+import { redNota } from '../core/diag/uso_red.js'; // F-191 (b)
 
 var STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 var GATHER_MS = 4000;     // como mucho esto juntando direcciones antes de mandar la oferta/respuesta
@@ -43,6 +44,12 @@ function _anota(p, lado, txt) {
   });
 }
 function _cuenta(s) { var n = {}; (s || new Map()).forEach(function(k) { n[k] = (n[k] || 0) + 1; }); return Object.keys(n).sort().map(function(k) { return k + ' ×' + n[k]; }).join(', ') || 'ninguna'; }
+// F-191 (b): los paquetes de la llamada directa, desde la última vez que se miró
+function _cuentaRed(p, r) {
+  var q = (r.packetsSent || 0) + (r.packetsReceived || 0), b = (r.bytesSent || 0) + (r.bytesReceived || 0), t = p._red || (p._red = {}), a = t[r.id] || { q: 0, b: 0 };
+  if (q > a.q) redNota('llamada', true, q - a.q, Math.max(0, b - a.b));
+  t[r.id] = { q: q, b: b }; // por par: puede haber dos elegidos a la vez
+}
 function _RTC() { return (typeof window !== 'undefined' && window.RTCPeerConnection) || null; }
 
 export class CallP2P {
@@ -62,7 +69,7 @@ export class CallP2P {
     if (!p || !p.open || !p.pc || typeof p.pc.getStats !== 'function') return Promise.resolve(null);
     return p.pc.getStats().then(function(st) {
       var ms = null;
-      st.forEach(function(r) { if (r && r.type === 'candidate-pair' && (r.nominated || r.selected) && r.state === 'succeeded' && typeof r.currentRoundTripTime === 'number') ms = Math.round(r.currentRoundTripTime * 1000); });
+      st.forEach(function(r) { if (r && r.type === 'candidate-pair' && (r.nominated || r.selected) && r.state === 'succeeded' && typeof r.currentRoundTripTime === 'number') { ms = Math.round(r.currentRoundTripTime * 1000); _cuentaRed(p, r); } });
       return ms;
     }).catch(function() { return null; });
   }
