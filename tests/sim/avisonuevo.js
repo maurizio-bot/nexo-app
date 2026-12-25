@@ -124,7 +124,9 @@ const MIN = 60000, PLAZO_MS = 10000;
   r.no_se_baja_s = await waitFor(() => logs.some((l) => l.indexOf('[B]') >= 0 && /no se pudo bajar/.test(l)), 40000);
   adelanta(A, 11 * MIN); adelanta(B, 11 * MIN);
   await waitFor(enLinea, 30000);
-  B.win.bleInterface.net.greet();
+  // B aparece con la app abierta: lo que hace A al recibir su saludo (net_link._deliver). Se llama aquí porque el saludo de verdad puede haber
+  // entrado antes del salto de reloj, cuando el aviso llevaba menos de 8 s guardado y aún no toca repetirlo
+  await net.calContactoApp(idB, A.win.Date.now());
   r.B_aparece_s = await waitFor(() => logs.some((l) => l.indexOf('[A]') >= 0 && /un envío más de cada uno/.test(l)), 30000);
   await openChatWith(A, ['B', 'A']); sendText(A, 'N nuevo'); // su ✓✓ hace que A vuelva a ofrecer lo que no llegó
   r.otra_subida_s = await waitFor(() => logs.some((l) => l.indexOf('[A]') >= 0 && l.indexOf(id) >= 0 && /se sube otra vez/.test(l)), 60000);
