@@ -15,7 +15,7 @@ object NombresWeb {
 
     /** Sombra (I3 E1): tipos de operación que la lista blanca habría negado, y su total «tipo=n tipo=n …» (se guarda y sale en el diagnóstico;
      *  solo estos tipos, nunca un nombre de archivo). */
-    val TIPOS: List<String> = listOf("lista_negra", "nativo", "fuera_tabla", "enlace", "fuera_dir")
+    val TIPOS: List<String> = listOf("lista_negra", "nativo", "fuera_tabla", "enlace", "fuera_dir", "sin_comprobar")
     fun totales(guardado: String?): String {
         val m = HashMap<String, Long>()
         (guardado ?: "").split(' ').forEach { p -> val i = p.indexOf('='); if (i > 0) p.substring(i + 1).toLongOrNull()?.let { if (it >= 0) m[p.substring(0, i)] = it } }

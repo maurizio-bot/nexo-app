@@ -62,7 +62,10 @@ private fun NexoBlePlugin.almacenSombra(op: String, filename: String): String? {
             ?: if (NombresWeb.esEnlace(f)) "enlace" else if (!NombresWeb.enDirectorio(f, context.filesDir)) "fuera_dir" else null
         if (tipo != null) { almacenSuma(tipo); remLog("WARN", "ALMACEN", "negado=$tipo op=$op clase=${NombresWeb.clase(filename)}") }
         tipo
-    } catch (e: Throwable) { "sin_comprobar" } // apagada, la sombra nunca estorba
+    } catch (e: Throwable) { // apagada, la sombra nunca estorba; pero se cuenta: con un 0 falso se encendería y ese teléfono no guardaría nada
+        try { almacenSuma("sin_comprobar"); remLog("WARN", "ALMACEN", "negado=sin_comprobar op=$op error=${e.javaClass.simpleName}") } catch (_: Throwable) { }
+        "sin_comprobar"
+    }
 }
 
 internal fun NexoBlePlugin.saveToFileImpl(call: PluginCall) {
