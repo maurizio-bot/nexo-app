@@ -17,11 +17,13 @@
 //  R9 el reparto (ci_partes.js): cada prueba de ci.js cae en UNA de las 12 partes, siempre la misma aunque se añadan otras; cambiar la tabla
 //     hace correr las 12 (R5_reparto_corre)
 //  R10 build-apk.yml: en rev/* la APK se compila a la vez que las pruebas (build_rev); en NEXOCHAT `build` sigue esperándolas
+//  S7 sin poder bajar el registro (tres revisiones repitieron las ~950 por eso, 25-12): los mismos verdes por el resultado del trabajo y sus avisos
+//  R12 bajar Chromium y sus letras tiene tope por intento (18 min atorado en una parte de rev/1bf201c)
 // Uso: node reusoci.js
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { decideKotlin } = require('./reuso_ci'), { afectadas, verdesDe, reparte } = require('./solo_rojo');
+const { decideKotlin } = require('./reuso_ci'), { afectadas, verdesDe, verdesPorAvisos, reparte } = require('./solo_rojo');
 
 const r = { prueba: 'reusoci' }, fallos = [];
 const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info ? ' ' + info : '')); };
@@ -67,6 +69,15 @@ ok('S2_el_verde_pasa_a_la_siguiente', JSON.stringify(reparte(P, v, { cuales: new
 ok('S2_vale_un_dia', /cuatro/.test(corren({ cuales: new Map() }, 18)) && !/uno/.test(corren({ cuales: new Map() }, 18)) && /uno/.test(corren({ cuales: new Map() }, 25)));
 ok('S2_ante_duda_todas', corren({ todas: 'x' }, 1).split(',').length === 6);
 
+// S7
+const cb = "  { name: 'uno', args: ['0.js'] },\n  { name: 'dos (con paréntesis)', args: ['1.js'] },\n  { name: 'tres \\'x\\'', args: ['2.js'] },";
+const VA = (conclusion, avisos) => [...verdesPorAvisos({ nombres: ['uno', 'dos (con paréntesis)', "tres 'x'", 'nueva'], ciBase: cb, conclusion, avisos, de: 'rev/b', at: H0 }).keys()].join();
+ok('S7_parte_verde_todas_menos_la_nueva', VA('success', []) === "uno,dos (con paréntesis),tres 'x'", VA('success', []));
+ok('S7_parte_roja_menos_la_roja', VA('failure', [{ title: 'ROJA', message: 'dos (con paréntesis)' }]) === "uno,tres 'x'");
+ok('S7_inestable_en_verde_se_repite', VA('success', [{ title: 'ROJA', message: 'uno' }]) === "dos (con paréntesis),tres 'x'");
+ok('S7_ante_duda_ninguna', VA('failure', []) === '' && VA('cancelled', []) === '' && VA('failure', [{ title: 'ROJA', message: 'MUCHAS' }]) === '');
+ok('S7_conserva_la_hora_vieja', verdesPorAvisos({ nombres: ['uno'], ciBase: cb, conclusion: 'success', avisos: [{ title: 'REUSO', message: '2020-01-01T00:00:00Z' }], de: 'rev/b', at: H0 }).get('uno').at === '2020-01-01T00:00:00Z');
+
 // S3: las pruebas de verdad de ci.js, todas verdes en la revisión anterior
 const ROOT = path.join(__dirname, '../..'), real = (f) => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return null; } };
 const todas = [...real('tests/sim/ci.js').matchAll(/\{ name: '((?:[^'\\]|\\.)*)'[^\n]*?args: \['([^']+)'/g)].map((m) => ({ name: m[1], file: m[2] })), segs = require('./rapidas').tabla();
@@ -98,6 +109,8 @@ ok('R7_flujo', pos('name: Reusar lo ya verde') > 0 && pos('name: Reusar lo ya ve
   /steps\.reuso\.outputs\.kotlin != 'reusa'/.test(wf) && (wf.match(/if: steps\.reuso\.outputs\.sim != 'reusa'/g) || []).length === 4 &&
   /actions: read[\s\S]*name: Reusar lo ya verde/.test(wf));
 const esp = fs.readFileSync(path.join(__dirname, 'espera.js'), 'utf8');
+ok('S7_conectado', /verdesPorAvisos\(/.test(real('tests/sim/reuso_ci.js')) && /title=REUSO::/.test(real('tests/sim/reuso_ci.js')) && /title=ROJA::/.test(real('tests/sim/ci.js')) && /checks: read[\s\S]*name: Reusar lo ya verde/.test(wf));
+ok('R12_descarga_con_tope', /timeout -k 10 180 npx playwright install --with-deps/.test(wf));
 ok('R8_rojo_temprano', /function trabajoRojo\(/.test(esp) && /ROJO TEMPRANO/.test(esp) && /actions\/runs\/" \+ id \+ "\/jobs/.test(esp));
 
 const { parteDe } = require('./ci_partes'), nombres = [...fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8').matchAll(/\{ name: '((?:[^'\\]|\\.)*)'[^\n]*?args: \[/g)].map((m) => m[1].replace(/\\(.)/g, '$1'));
