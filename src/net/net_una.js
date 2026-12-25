@@ -25,11 +25,12 @@ export const netUna = {
     var on = this._tagsOn(r).p; // si espera una conexión nueva porque sobra alguna (SEG-3), sigue esperándola
     if (this._enEspera(r) && !Array.from(r.authP).some(function(p) { return on.indexOf(p) < 0; })) { this._authSuelta(r); r.needSub = false; this._subscribe(r, 0, true); }
   },
-  // De las que tocaría firmar, las que se firman aquí
-  _unaFirmar(r, l) {
-    if (!this._unaId(r)) return l;
-    var si = l.slice(0, Math.max(0, UNA_POR - (r.unaN || 0))); r.unaN = (r.unaN || 0) + si.length;
-    l.forEach(function(p) { r.authP.add(p); r.authIn.add(p); }); return si;
+  // De las que tocaría firmar, las que se firman aquí. Solo mira: si hay que esperar la tanda no se gasta nada (antes esa conexión se quedaba sin firmar)
+  _unaRecorta(r, l) { return this._unaId(r) ? l.slice(0, Math.max(0, UNA_POR - (r.unaN || 0))) : l; },
+  // Se firman ya n de esas
+  _unaCuenta(r, l, n) {
+    if (!this._unaId(r)) return;
+    r.unaN = (r.unaN || 0) + n; l.forEach(function(p) { r.authP.add(p); r.authIn.add(p); });
   },
   // Aceptó la de sonda: ya admite varias. Las que no se firmaron, ahora
   _unaOlvida(url, r) {

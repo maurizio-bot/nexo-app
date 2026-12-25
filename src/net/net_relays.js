@@ -954,16 +954,17 @@ export const netRelays = {
       self._authSuelta(r); r.repN = (r.repN || 0) + 1; r.repAt = now;
       self._dropDead(url, r, 'reparto'); return;
     }
-    var firmar = on.p.filter(function(p) { return self.tagSk && self.tagSk.get(p); }).filter(function(p) { return !r.authIn.has(p) && !r.authNo.has(p); }); firmar = self._unaFirmar(r, firmar); // F-170
+    var firmar = on.p.filter(function(p) { return self.tagSk && self.tagSk.get(p); }).filter(function(p) { return !r.authIn.has(p) && !r.authNo.has(p); }); var todas = firmar; firmar = self._unaRecorta(r, todas); // F-170
     var gr = self._authLote(r, now), lote = gr || AUTH_MAX; // F-152: AUTH_MAX por vez, las primeras (chats recientes) delante; antes, de la 41 en adelante no se firmaba ninguna
     // por lotes (F-85): la conexión sigue «en espera» (r.hold): se le piden solo las aceptadas y, al acabar, todo lo de desde que empezó
     var luego = firmar.length && now >= (r.loteAt || 0) && now - (r.loteAt || 0) < LOTE_MS ? r.loteAt + LOTE_MS : 0;
     if (luego || firmar.length > lote) {
       self._authEspera(r); r.loteMas = !gr;
-      if (luego) { self._authReloj(url, r, luego); return; }
+      if (luego) { self._authReloj(url, r, luego); return; } // sin gastar aún las firmas del relé de una sola identificación
       if (!r.sub) r.needSub = true;
       firmar = firmar.slice(0, lote); self._authReloj(url, r, now + LOTE_MS);
     } else { if ((gr || r.loteMas) && self._enEspera(r) && firmar.length) r.needSub = true; self._authSuelta(r); if (!gr) { r.loteMas = false; r.loteAt = 0; } }
+    self._unaCuenta(r, todas, firmar.length);
     if ((gr || r.loteMas) && firmar.length) r.loteAt = now;
     var pending = firmar.length;
     if (!pending) { self._authFin(r); return; }

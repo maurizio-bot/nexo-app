@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Internet: algunos servidores frenaban a la app hasta 10 minutos y lo de un contacto recién agregado podía tardar. Ya no pasa, y se gastan menos datos al reconectar.
+- Grupos: ya no llegan avisos de un grupo cuando no hay ningún mensaje nuevo.
 </es-419>
 <it-IT>
 - Internet: alcuni server frenavano l’app fino a 10 minuti e i messaggi di un contatto appena aggiunto potevano tardare. Ora non succede più, e si usano meno dati quando si riconnette.
+- Gruppi: non arrivano più avvisi di un gruppo quando non c’è nessun messaggio nuovo.
 </it-IT>
 <en-US>
 - Internet: some servers were slowing the app down for up to 10 minutes, so messages from a newly added contact could be late. That’s fixed, and reconnecting uses less data.
+- Groups: you no longer get notifications from a group when there’s no new message.
 </en-US>
 <pt-BR>
 - Internet: alguns servidores freavam o app por até 10 minutos e o que vinha de um contato recém-adicionado podia demorar. Isso não acontece mais, e reconectar gasta menos dados.
+- Grupos: não chegam mais avisos de um grupo quando não há nenhuma mensagem nova.
 </pt-BR>
 <fr-FR>
 - Internet : certains serveurs freinaient l’appli jusqu’à 10 minutes et les messages d’un contact tout juste ajouté pouvaient tarder. C’est corrigé, et la reconnexion consomme moins de données.
+- Groupes : plus de notifications d’un groupe quand il n’y a aucun nouveau message.
 </fr-FR>
 <!-- /APK -->
 
