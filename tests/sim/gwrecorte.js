@@ -141,7 +141,6 @@ async function findMsg(p, from, b64, own) {
   B1.win.bleInterface.togglePanel();
   r.por_salto_s = await waitFor(llega(C, idA, 'este espera'), 90000);
   r.sigue_recortado = queda() === 0;
-  if (r.por_salto_s === null) { const R = A.win.bleInterface.relay, g = A.win.bleInterface.net.gw.rec, RB = B1.win.bleInterface; r.dbg = { ruta: R.routes.get(idC), hop: R.relayHop(idC), hopSin: R.nextHop(idC, { sinGw: true }), agot: g.agotado(), rec: g.recortado, q: g.queda, b1: [RB.relay.neighbors.get(idC), RB._bleReadyFor(idC), RB.relay._porNet({ [idC]: 1 })] }; }
   radio.block(nB1, nC);
   // 6. prestó: se levanta y lo que esperaba sale solo
   const g1 = new GwRecip(nA.recip.texto); g1.presto(20003); nA.recip.texto = g1.texto();

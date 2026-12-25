@@ -682,7 +682,17 @@ const _BLE_MESSAGE_METHODS_BASE = {
             sendNext();
             return;
           }
-          if (
+          // F-150/F-178: gastó sus textos de hoy por el internet de otro: por ahí no sale. Si alguien cerca llega al contacto, por él; si no, espera ⏳.
+          // PORQUÉ aquí también: escribirlo ya lo miraba (ble_send.js), pero lo que vuelve a salir iba siempre directo por internet y se quedaba
+          var gwR = !relayDst && /^(net|gw):/i.test(String(deviceId || '')) && self.net && self.net.gw && self.net.gw.rec;
+          if (gwR && gwR.frena(mid)) {
+            if (!(self.relay && self.relay.relayHop(nxKey))) {
+              _vaultUpdateMessageStatus(nexoId, mid, 'pending');
+              try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(mid, 'pending'); } catch (e9) {}
+              sendNext(); return;
+            }
+            doSend = function() { return self._sendViaRelay(nxKey, txt, mid, msgSeq); };
+          } else if (
             txt.length > 180 &&
             self.ackSystem &&
             typeof self.ackSystem.sendChunkedMessage === 'function'
