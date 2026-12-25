@@ -13,7 +13,7 @@
 }
 .nx-est-scr.nx-est-vis { visibility: visible; }
 /* al soltar el dedo, Contactos (#app) y Estados se acomodan juntos; mientras se arrastra, sin transición (siguen al dedo) */
-.nx-est-anim { transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1) !important; }
+.nx-est-anim { transition: transform var(--nx-est-ms, 260ms) cubic-bezier(0.2, 0.8, 0.2, 1) !important; }
 body.nx-est-drag #app, body.nx-est-drag .nx-est-scr { will-change: transform; }
 /* 3230 (dueño 17-11 23:40): los estados como TikTok (estados_feed.js). Fondo negro; cada estado ocupa TODA la pantalla. */
 .nx-est-scr { background: #000; color: #fff; }

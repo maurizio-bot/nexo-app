@@ -1,6 +1,7 @@
 // F-103 (dueño 23-12): lo que solo salía con gestos, también a la vista, sin flechas ni botones en la cabecera (los quitó él). Ana y Beto, por Bluetooth.
 //  A1 sin estados nuevos no hay línea; Beto sube dos: «2 estados nuevos» encima de la lista
 //  A2 tocarla abre la pantalla Estados; vistos los dos, la línea se quita
+//  A3 entra deslizándose de derecha a izquierda, por posiciones intermedias; con «menos movimiento», sin animar
 //  B1 al abrir un chat, «Ver opciones» debajo del nombre; se quita sola y vuelve lo de siempre
 //  B2 tocar el nombre abre las opciones, y desde entonces la pista no vuelve a salir
 // Uso: node tests/sim/zona.js accesos.js (ACCESOS_FOTOS=<carpeta> guarda capturas)
@@ -40,8 +41,13 @@ const logs = [], out = (r, c) => { console.log('ACCESOS ' + JSON.stringify(r)); 
   await foto('lista'); ok('A1_linea', son && !nada && uno && dos && cerca && orden, { son, nada, uno, dos, cerca, orden, ahora: await linea() });
   // A2
   const caja = dos ? await A.locator('#nx-est-linea').boundingBox() : { height: 0 };
-  if (dos) await A.locator('#nx-est-linea').click();
+  // el camino: la pantalla entra desde la derecha pasando por en medio, sin saltos ni vueltas
+  const mira = () => A.evaluate(() => { window.__pos = []; const f = () => { const s = document.getElementById('estados-screen'); if (s && document.body.classList.contains('nx-est-on')) window.__pos.push(Math.round(s.getBoundingClientRect().left)); if (window.__pos.length < 400) requestAnimationFrame(f); }; f(); });
+  await mira(); if (dos) await A.locator('#nx-est-linea').click();
   const abre = await espera(() => A.evaluate(() => document.body.classList.contains('nx-est-on')), 3000);
+  await espera(() => A.evaluate(() => window.__pos.length > 2 && window.__pos[window.__pos.length - 1] === 0), 5000);
+  const pos = await A.evaluate(() => window.__pos), medio = [...new Set(pos.filter((x) => x > 5 && x < 355))];
+  ok('A3_se_desliza', medio.length >= 5 && pos.every((x, i) => !i || x <= pos[i - 1]) && pos[pos.length - 1] === 0, medio.slice(0, 12));
   // se ven los dos como una persona: el primero ya está en pantalla; deslizar, el siguiente; y atrás
   await sleep(900); const toca = (type, x) => phA.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 420 }] });
   await toca('touchStart', 280); for (let x = 265; x >= 70; x -= 15) { await sleep(16); await toca('touchMove', x); } await toca('touchEnd'); await sleep(900);
@@ -61,5 +67,8 @@ const logs = [], out = (r, c) => { console.log('ACCESOS ' + JSON.stringify(r)); 
   await A.locator('#chat-contact-info').click(); const hoja = await espera(() => A.evaluate(() => !!document.getElementById('nexo-chat-info')), 3000), luego = await pista();
   await A.evaluate(() => { const h = window.__nexoHandleBack; if (h) h(); }); await sleep(400); await sale(); await entra(); const p3 = await pista();
   ok('B2_una_vez', hoja && luego === '' && p3 === '', { hoja, luego, p3 });
+  await sale(); await A.emulateMedia({ reducedMotion: 'reduce' }); await B.evaluate(() => { window.NEXO_addMyStatus('y uno más'); }); const otra = await espera(async () => (await linea()) === '1 estado nuevo', 20000);
+  await mira(); if (otra) await A.locator('#nx-est-linea').click(); await espera(() => A.evaluate(() => window.__pos.length > 5 && window.__pos[window.__pos.length - 1] === 0), 5000);
+  const quieto = await A.evaluate(() => [...new Set(window.__pos.filter((x) => x > 5 && x < 355))]); ok('A3_menos_movimiento', otra && quieto.length === 0, { otra, quieto });
   r.resultado = mal.length ? 'FALLO' : 'OK'; r.mal = mal; out(r, mal.length ? 1 : 0);
 })().catch((e) => out({ resultado: 'FALLO', error: String((e && e.stack) || e).slice(0, 500) }, 1));
