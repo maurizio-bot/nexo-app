@@ -5,7 +5,7 @@
 //  O2  una reacción no cuenta como mensaje; sale en su línea, pendiente hasta su ✓✓;
 //  O3  lo abierto se cuadra con el almacén: ya tenía ✓✓ → se cierra; borrado → se cierra; era una acción oculta → pasa a su línea;
 //  O4  uno pendiente de verdad sigue saliendo, con su id, su tipo y lo que dice el almacén;
-//  O5  el resumen del día lleva las ocultas aparte y no cambian «mensajes enviados».
+//  O5  el resumen del día lleva las ocultas aparte y no cambian lo que llegó de los mensajes.
 // Uso: node cuadreocultos.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -48,7 +48,7 @@ const { importSrc } = require('./srcmod');
     H('msg', nx, { msgId: 'v1', _own: true, timestamp: t, status: 'sent', text: 'hola' });
     const m2 = { msgId: 'v2', _own: true, hidden: true, timestamp: t, status: 'sent', text: 'r' }; H('msg', nx, m2); m2.status = 'delivered'; H('status', nx, m2, 'sent');
     const txt = us.usageSummaryText(window.__nexoUsage.key()) || '';
-    ok('O5', /mensajes enviados: 1 /.test(txt) && /acciones ocultas[^\n]*enviadas 1 · ✓✓ 1/.test(txt), txt.slice(0, 400));
+    ok('O5', /^llegó el 0 % de lo mandado$/m.test(txt) && /acciones ocultas[^\n]*llegó el 100 %/.test(txt), txt.slice(0, 400)); // (F-92: en porcentaje)
   } catch (e) { fallos.push('error ' + String((e && e.stack) || e).slice(0, 400)); }
   console.log = ol; global.setInterval = realSI;
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
