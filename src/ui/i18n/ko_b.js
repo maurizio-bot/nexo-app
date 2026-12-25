@@ -982,4 +982,7 @@ export default {
   tope_ask_note: "이미 본 파일 중 가장 오래된 것입니다({s}). 이 휴대폰에서 삭제되며 복구할 수 없습니다.",
   tope_ask_ok: "삭제하고 한도 설정",
   tope_gone: "공간 확보를 위해 삭제됨",
+  est_linea_uno: "새 상태 1개",
+  est_linea_n: "새 상태 {n}개",
+  chat_pista_op: "옵션 보기",
 };

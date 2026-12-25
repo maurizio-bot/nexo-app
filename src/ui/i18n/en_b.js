@@ -981,4 +981,7 @@ export default {
   tope_ask_note: "These are the oldest ones you've already seen ({s}). They'll be removed from this phone and can't be recovered.",
   tope_ask_ok: "Remove and set limit",
   tope_gone: "Removed to free up space",
+  est_linea_uno: "1 new status",
+  est_linea_n: "{n} new statuses",
+  chat_pista_op: "View options",
 };

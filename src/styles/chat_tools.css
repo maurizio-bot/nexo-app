@@ -279,6 +279,12 @@ body.nx-notas .attach-menu-item[data-type="programar"] { display: none !importan
 .nx-cerca-pill { flex: none; align-self: flex-start; min-height: 44px; margin: 8px 16px 0; padding: 8px 14px 8px 32px; position: relative; border: 1px solid var(--nx-line); border-radius: 20px; background: var(--nx-surface); color: #fff; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: start; cursor: pointer; }
 .nx-cerca-pill::before { content: ''; position: absolute; inset-inline-start: 14px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #3b82f6; }
 [dir="rtl"] .nx-cerca-pill { padding: 8px 32px 8px 14px; }
+/* F-103: estados sin ver, con el mismo estilo; el círculo es el aro de un estado nuevo */
+#nx-est-linea { padding-inline-start: 40px; }
+#nx-est-linea::before { width: 16px; height: 16px; margin-top: -8px; box-sizing: border-box; background: none; border: 2px solid var(--nx-cyan); }
+/* F-103: «Ver opciones» en el sitio de «en línea», 3 s (pista_opciones.js): no escribe en la línea de siempre, solo la tapa */
+#chat-contact-info.nx-pista-op #chat-contact-subtitle { display: none; }
+#chat-contact-info.nx-pista-op::after { content: attr(data-pista); display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; color: var(--nx-muted); }
 .nx-capl-prep { position: fixed; z-index: 2147483645; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box; padding: 12px 20px; border-radius: 12px; background: var(--nx-surface-2); border: 1px solid var(--nx-line); color: #fff; font-size: 14px; font-weight: 600; pointer-events: none; animation: nx-capl-late 0.9s ease-in-out infinite alternate; }
 @keyframes nx-capl-late { to { opacity: 0.6; } }
 .duelo-x, .duelo-p { position: absolute; top: 0; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--nx-surface-2); color: var(--nx-text); font-size: 18px; line-height: 1; cursor: pointer; }

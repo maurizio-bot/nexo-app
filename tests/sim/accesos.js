@@ -17,7 +17,7 @@ const logs = [], out = (r, c) => { console.log('ACCESOS ' + JSON.stringify(r)); 
   const browser = await PW.chromium.launch(), radio = new Radio(), o = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [5, 5], ioDelay: 10, asymmetric: true, noTor: true, nearAutoAccept: true };
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', o), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', o);
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
-  const A = (await bootPhone(browser, 'A', nA, dist, { phone: true, logs, seedName: 'Ana', lang: 'es' })).page, B = (await bootPhone(browser, 'B', nB, dist, { phone: true, logs, seedName: 'Beto', lang: 'es' })).page;
+  const phA = await bootPhone(browser, 'A', nA, dist, { phone: true, logs, seedName: 'Ana', lang: 'es' }), A = phA.page, B = (await bootPhone(browser, 'B', nB, dist, { phone: true, logs, seedName: 'Beto', lang: 'es' })).page;
   await A.setViewportSize({ width: 360, height: 740 });
   const id = async (p) => { await p.waitForFunction(() => !!(window.NEXO && window.NEXO.initialized && window.bleInterface && window.bleInterface.localNexoId), null, { timeout: 30000 }); return p.evaluate(() => window.bleInterface.localNexoId.toLowerCase()); };
   const idA = await id(A), idB = await id(B), foto = async (n) => { if (fotos) await A.screenshot({ path: path.join(fotos, 'tam_' + n + '.png') }); };
@@ -39,7 +39,10 @@ const logs = [], out = (r, c) => { console.log('ACCESOS ' + JSON.stringify(r)); 
   const caja = dos ? await A.locator('#nx-est-linea').boundingBox() : { height: 0 };
   if (dos) await A.locator('#nx-est-linea').click();
   const abre = await espera(() => A.evaluate(() => document.body.classList.contains('nx-est-on')), 3000);
-  await A.evaluate((n) => { window.NEXO_statusesOf(n).forEach((s) => window.__nexoEstadoVisto(n, s.sid)); window.__nexoEstadosBack(); }, idB).catch((e) => { r.err = String(e.message).slice(0, 120); });
+  // se ven los dos como una persona: el primero ya está en pantalla; deslizar, el siguiente; y atrás
+  await sleep(900); const toca = (type, x) => phA.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: 420 }] });
+  await toca('touchStart', 280); for (let x = 265; x >= 70; x -= 15) { await sleep(16); await toca('touchMove', x); } await toca('touchEnd'); await sleep(900);
+  await foto('estados'); await A.evaluate(() => window.__nexoEstadosBack());
   const fuera = await espera(async () => (await linea()) === '', 5000);
   ok('A2_abre_y_se_quita', dos && caja.height >= 44 && abre && fuera, { alto: caja.height, abre, fuera });
   // B1 y B2

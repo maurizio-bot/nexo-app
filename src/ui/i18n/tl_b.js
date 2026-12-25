@@ -982,4 +982,7 @@ export default {
   tope_ask_note: "Ito ang mga pinakalumang nakita mo na ({s}). Aalisin sa teleponong ito at hindi na maibabalik.",
   tope_ask_ok: "Alisin at itakda ang limitasyon",
   tope_gone: "Inalis para magbakante ng espasyo",
+  est_linea_uno: "1 bagong status",
+  est_linea_n: "{n} bagong status",
+  chat_pista_op: "Tingnan ang opsyon",
 };

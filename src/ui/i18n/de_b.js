@@ -982,4 +982,7 @@ export default {
   tope_ask_note: "Es sind die ältesten, die du schon gesehen hast ({s}). Sie werden von diesem Telefon entfernt und können nicht wiederhergestellt werden.",
   tope_ask_ok: "Entfernen und Limit setzen",
   tope_gone: "Entfernt, um Speicher freizugeben",
+  est_linea_uno: "1 neuer Status",
+  est_linea_n: "{n} neue Status",
+  chat_pista_op: "Optionen ansehen",
 };

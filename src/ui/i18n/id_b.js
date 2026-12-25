@@ -982,4 +982,7 @@ export default {
   tope_ask_note: "Ini file terlama yang sudah kamu lihat ({s}). File dihapus dari ponsel ini dan tidak bisa dipulihkan.",
   tope_ask_ok: "Hapus dan pasang batas",
   tope_gone: "Dihapus untuk mengosongkan ruang",
+  est_linea_uno: "1 status baru",
+  est_linea_n: "{n} status baru",
+  chat_pista_op: "Lihat opsi",
 };

@@ -982,4 +982,7 @@ export default {
   tope_ask_note: "Sono i più vecchi che hai già visto ({s}). Si tolgono da questo telefono e non si possono recuperare.",
   tope_ask_ok: "Togli e imposta il limite",
   tope_gone: "Tolto per liberare spazio",
+  est_linea_uno: "1 nuovo stato",
+  est_linea_n: "{n} nuovi stati",
+  chat_pista_op: "Vedi opzioni",
 };

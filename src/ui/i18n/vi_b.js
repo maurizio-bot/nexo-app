@@ -982,4 +982,7 @@ export default {
   tope_ask_note: "Đây là các tệp cũ nhất bạn đã xem ({s}). Chúng sẽ bị xóa khỏi điện thoại này và không thể khôi phục.",
   tope_ask_ok: "Xóa và đặt giới hạn",
   tope_gone: "Đã xóa để giải phóng dung lượng",
+  est_linea_uno: "1 trạng thái mới",
+  est_linea_n: "{n} trạng thái mới",
+  chat_pista_op: "Xem tùy chọn",
 };
