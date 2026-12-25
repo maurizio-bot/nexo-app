@@ -869,7 +869,6 @@ export default {
   lat_t: "Frusta", // D-9: látigo
   lat_txt: "🐙 Frustata!",
   lat_uno: "La frusta è tra due persone (apri la chat di un contatto)",
-  lat_min: "Ne hai già date abbastanza: riprova tra {n} min",
   lat_seg: "Aspetta {n} s per un'altra frustata",
   lat_off: "Frusta: senza scossa né suono",
   lat_on: "Frusta: sentirla di nuovo",

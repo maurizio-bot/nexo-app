@@ -41,7 +41,7 @@ export function retCallado(rec) {
   var tx = '';
   try { tx = rec.t === 'm' ? JSON.parse(rec.a[0].content).payload.text : rec.t === 'c' ? rec.a[1] : ''; } catch (e) {}
   var k = _chatKind(tx);
-  return !!k && (k.type === 'nexo_act' || k.type === 'nexo_diag');
+  return !!k && ((k.type === 'nexo_act' && k.act !== 'sc') || k.type === 'nexo_diag'); // sc: comentario a un estado, sí se lee
 }
 /** rec = { t: 'm' (paquete corto) | 'c' (texto largo) | 'f' (archivo), a: argumentos ya descifrados, sk: la clave que lo cifró } → true: en disco. */
 export function retGuarda(bi, nx, id, rec) {

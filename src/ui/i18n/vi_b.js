@@ -869,7 +869,6 @@ export default {
   lat_t: "Roi", // D-9: látigo
   lat_txt: "🐙 Vút!",
   lat_uno: "Roi chỉ dành cho hai người (mở đoạn chat của một liên hệ)",
-  lat_min: "Tạm đủ rồi: thử lại sau {n} phút",
   lat_seg: "Đợi {n} giây cho lần tiếp theo",
   lat_off: "Roi: không rung lắc, không âm thanh",
   lat_on: "Roi: cảm nhận lại",

@@ -869,7 +869,6 @@ export default {
   lat_t: "Fouet", // D-9: látigo
   lat_txt: "🐙 Coup de fouet !",
   lat_uno: "Le fouet se joue à deux (ouvrez la discussion d'un contact)",
-  lat_min: "Ça suffit pour l'instant : réessayez dans {n} min",
   lat_seg: "Attendez {n} s avant le prochain",
   lat_off: "Fouet : ni secousse ni son",
   lat_on: "Fouet : le ressentir à nouveau",

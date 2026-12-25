@@ -51,7 +51,7 @@ function _button(label, primary) {
   var b = document.createElement('button');
   b.textContent = label;
   // 3140 (dueño 16-11): fondo liso #070812 y botones redondeados como los de su pantalla de Contactos
-  b.style.cssText = 'padding:10px 18px;border-radius:14px;font-size:14px;cursor:pointer;color:#fff;' +
+  b.style.cssText = 'min-height:44px;padding:10px 18px;border-radius:14px;font-size:14px;cursor:pointer;color:#fff;' +
     (primary ? 'border:none;background:var(--nx-grad,#00c8ff);box-shadow:0 3px 10px rgba(0,200,255,0.35);' : 'border:1px solid var(--nx-line,rgba(255,255,255,0.08));background:var(--nx-surface-2,rgba(255,255,255,0.1));');
   return b;
 }

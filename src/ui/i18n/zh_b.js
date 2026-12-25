@@ -869,7 +869,6 @@ export default {
   lat_t: "鞭子", // D-9: látigo
   lat_txt: "🐙 啪！",
   lat_uno: "鞭子只能两个人玩（请打开某位联系人的聊天）",
-  lat_min: "先到这儿：{n} 分钟后再试",
   lat_seg: "请等 {n} 秒再来一下",
   lat_off: "鞭子：无晃动无声音",
   lat_on: "鞭子：重新感受",

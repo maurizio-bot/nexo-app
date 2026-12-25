@@ -869,7 +869,6 @@ export default {
   lat_t: "Latigo", // D-9: látigo
   lat_txt: "🐙 Hampas!",
   lat_uno: "Para sa dalawang tao ang latigo (buksan ang chat ng isang contact)",
-  lat_min: "Tama na muna: subukan sa loob ng {n} min",
   lat_seg: "Maghintay ng {n} s para sa susunod",
   lat_off: "Latigo: walang yugyog o tunog",
   lat_on: "Latigo: damhin ulit",

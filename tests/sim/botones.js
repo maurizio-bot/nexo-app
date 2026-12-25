@@ -149,7 +149,9 @@ const P = [
   const fin = (ok) => { if (process.env.BOTONES_LISTA) fs.appendFileSync(process.env.BOTONES_LISTA, lista.join('\n') + '\n=====\n'); r.resultado = ok ? 'OK' : 'FALLO'; fs.writeFileSync(path.join(__dirname, 'last_logs_botones.txt'), lista.join('\n') + '\n\n' + logs.slice(-300).join('\n')); console.log('BOTONES ' + JSON.stringify(Object.assign({}, r, { mal: r.mal.slice(0, 25) }))); process.exit(ok ? 0 : 1); };
   const browser = await PW.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const radio = new Radio(), N = ['A', 'B'].map((n, i) => new NativePhone(n, ['AA:AA:AA:AA:AA:01', 'BB:BB:BB:BB:BB:02'][i], o)); N.forEach((n) => { radio.add(n); n.load(); });
-  const nueva = browser.newPage.bind(browser); browser.newPage = async (x) => { const p = await nueva(x); await p.addInitScript('(' + instala.toString() + ')()'); return p; }; // antes que la app
+  const nueva = browser.newPage.bind(browser); browser.newPage = async (x) => { const p = await nueva(x); await p.addInitScript('(' + instala.toString() + ')()');
+    // con otra letra (la del CI, la del teléfono) un botón que mide 44 solo por su texto se queda en 38-43 (rev/0a668f3): aquí la letra no suma alto
+    await p.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'button { line-height: 1 !important; }'; document.head.appendChild(s); })); return p; }; // antes que la app
   const [A, B] = (await Promise.all(N.map((n, i) => bootPhone(browser, 'AB'[i], n, dist, { phone: true, logs, seedName: ['Ana', 'Beto'][i], lang: 'es' })))).map((x) => x.page);
   A.on('dialog', (d) => d.dismiss().catch(() => {}));
   const ev = (f, x) => Promise.race([A.evaluate(f, x), sleep(30000).then(() => { throw new Error('no contesta en 30 s'); })]);
