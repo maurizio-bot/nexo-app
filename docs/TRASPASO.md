@@ -6,9 +6,9 @@
 - Toda pantalla nueva: captura a coordinación antes de publicar; sin «x»; nada que tocar cerca del pulgar en los juegos. botones.js mide cada pantalla (BOTONES_SOLO=<pantalla,…>, BOTONES_SHOTS=<carpeta>)
 - Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim; en los demás worktrees, enlaces a node_modules y tests/sim/.deps
 
-## F = B y C en TANDAS (releva a F70-25dic, 25-12 02:00 UTC)
+## F = B y C en TANDAS (F71-25dic releva a F70-25dic, 25-12 01:57 UTC)
 - ORDEN DEL CI (coordinación 25-12): junta-s15 de A (D-15b, F-168, SEG-Q, T-MEDIO 1.ª versión) → látigo (coordinación) → D-17 encima de esas dos, con el visto del dueño
-- D-17: claude/d17-cercanos @ ac3694f8f. F70 la subió ANTES de su turno: rev/ac3694f, run 51705032030, sirve solo de comprobación, NO se publica. Hay que juntarle esas dos, --cambio y otra rev/*. Lleva los dos arreglos nuevos de T-MEDIO (claude/t-medio @ 39bcbafd8), que a junta-s15 le faltan
+- D-17: claude/d17-cercanos @ ac3694f8f. F70 la subió ANTES de su turno: rev/ac3694f, run 51705032030, sirve solo de comprobación, NO se publica; la vigila coordinación. Hay que juntarle esas dos, --cambio y otra rev/*. Lleva los dos arreglos nuevos de T-MEDIO (claude/t-medio @ 39bcbafd8), que a junta-s15 le faltan
 - T-MEDIO: causa hallada y arreglada (fila en COLA_F). D-18 y F-167 publicadas en la 3828. D-17 y D-18, sin probar en teléfono
 - PRIMERO F-169 (Wi-Fi con la app del otro dormida; nexo-private diagnosticos/ANALISIS_S23_3812_24-12.md), sin empezar. net_bgtanda.js, rx_disco.js y el látigo son de otras: no tocar
 - DESPUÉS F-109: claude/f109-decision @ 55165da1b. Parte 1 hecha y revisada; parte 2 empezada (lectura de la APK y marca «publicada»). Lo que falta, en su fila. Diseño en nexo-private docs/F-109_ACTUALIZAR_DE_CERCA_25-12.md: manda la sección de requisitos. Solo desde Ajustes y entre teléfonos con Nexbeat; capturas al dueño
