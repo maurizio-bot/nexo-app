@@ -1,10 +1,12 @@
 // F-168 (diag. real S23 3812, 24-12): lo recibido con la app cerrada no se daba por guardado y se volvía a leer entero en cada apertura.
 //  I: el nativo guardó MEDIO intento de un texto largo y detrás otro intento ENTERO del mismo texto: el segundo se tiraba (llegaba a menos de 4 s del
 //    primero) y la tanda no se confirmaba. DEBE verse el texto y vaciarse el nativo.
+//    P: igual, con el medio intento metido entre los trozos del entero.
 //  R: la tanda falla (el disco no guardó), uno de sus sobres vuelve por un relé, y la siguiente tanda DEBE confirmarse. Antes, nunca más, y sin decirlo.
 //  D: un envío entero que no se puede abrir no retiene a los demás: el nativo se queda SOLO con él, y a la 3.ª vez lo suelta.
 //  V: lo que entró en vivo del intento nuevo no se pierde porque el nativo vuelva a dar la mitad del intento viejo.
-// Uso: node bgatasco.js <dir_build> [I|R|D|V]  (sin caso: todos a la vez, un proceso cada uno)
+//  E: y lo que entró en vivo antes de que el nativo diera nada, tampoco.
+// Uso: node bgatasco.js <dir_build> [I|P|R|D|V|E]  (sin caso: todos a la vez, un proceso cada uno)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -51,6 +53,7 @@ async function boot(name, native) {
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
+      if (native.apuntes) Object.keys(native.apuntes).forEach((k) => win.localStorage.setItem(k, native.apuntes[k])); // el almacén sigue al reabrir
       win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
       const pl = native.plugin(); instrument(native, pl, name); mortal(native, pl);
       win.Capacitor = { Plugins: { NexoBLE: pl } }; win.HTMLElement.prototype.scrollTo = function () {};
@@ -110,7 +113,7 @@ function caso() {
   if (!paired) throw new Error('no empareja');
   const chat = async () => TXT(await B.win.vaultLoadMessages(idA));
   const estan = (l0) => async () => { const l = await chat(); return l0.every((t) => l.includes(t)); };
-  const mata = async () => { nB.vida.muerta = true; B.win.close(); nB.retained = new Map(); nB.destroyActivity(); await sleep(300); };
+  const mata = async () => { nB.apuntes = {}; ['nexo_rx_dudas', 'nexo_rx_medias', 'nexo_rx_vueltas'].forEach((k) => { const v = B.win.localStorage.getItem(k); if (v !== null) nB.apuntes[k] = v; }); nB.vida.muerta = true; B.win.close(); nB.retained = new Map(); nB.destroyActivity(); await sleep(300); };
   const reabre = async () => { nB.load(); B = await boot('B', nB); };
   const enNativo = () => (nB.netBgInbox || []).slice();
   const mismos = (l) => () => enNativo().length === l.length && enNativo().every((e) => l.includes(e));
@@ -153,8 +156,8 @@ function caso() {
   shutdown(A); A.win.bleInterface.net._connect = function () {}; r1.events = []; r2.events = [];
   await mata(); nB.files = disco; nB._netBase = 0;
 
-  if (CASO === 'I') {
-    nB.netBgInbox = sueltos.concat(viejo, nuevo);
+  if (CASO === 'I' || CASO === 'P') {
+    nB.netBgInbox = CASO === 'I' ? sueltos.concat(viejo, nuevo) : sueltos.concat(nuevo.slice(0, 2), viejo, nuevo.slice(2));
     await reabre();
     r.I_estan_s = await waitFor(estan(['suelto uno', 'suelto dos', largo]), 15000);
     r.I_vacio_s = await waitFor(mismos([]), 15000);
@@ -182,6 +185,20 @@ function caso() {
     await mata(); await reabre();
     r.D_a_la_tercera_s = await waitFor(mismos([]), 15000);
   }
+  if (CASO === 'E') {
+    nB.netBgInbox = [];
+    await reabre();
+    r.E_escucha_s = await waitFor(() => B.win.bleInterface.net._openCount() > 0, 20000);
+    for (const e of nuevo.slice(0, 3)) await publica(r1.url, e);
+    await sleep(5000);
+    nB.netBgInbox = viejo.slice(); nB._netBase = 0;
+    await vuelve(); await sleep(4000);
+    r.E_sigue_la_mitad = mismos(viejo)();
+    for (const e of nuevo.slice(3)) await publica(r1.url, e);
+    r.E_esta_s = await waitFor(estan([largo]), 15000);
+    await sleep(1000); await vuelve();
+    r.E_vacio_s = await waitFor(mismos([]), 20000);
+  }
   if (CASO === 'V') {
     nB.netBgInbox = viejo.concat(nuevo.slice(0, 2));
     await reabre(); await sleep(5000);
@@ -197,7 +214,7 @@ function caso() {
   r.en_nativo = enNativo().length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket|disco lleno/.test(l)).slice(0, 5);
   const ok = Object.keys(r).filter((k) => /_s$/.test(k)).every((k) => r[k] !== null) && !r.errores.length && ({
-    I: () => r.veces === '1,1,1', R: () => r.R_siguen && r.veces === '1,1,0', D: () => r.D_dos_veces && r.veces === '1,1,0', V: () => r.V_sigue_la_mitad && r.veces === '0,0,1',
+    I: () => r.veces === '1,1,1', P: () => r.veces === '1,1,1', E: () => r.E_sigue_la_mitad && r.veces === '0,0,1', R: () => r.R_siguen && r.veces === '1,1,0', D: () => r.D_dos_veces && r.veces === '1,1,0', V: () => r.V_sigue_la_mitad && r.veces === '0,0,1',
   })[CASO]();
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BGATASCO ' + JSON.stringify(r));
@@ -207,7 +224,7 @@ function caso() {
 }
 function todos() {
   const { spawn } = require('child_process');
-  Promise.all(['I', 'R', 'D', 'V'].map((c) => new Promise((res) => {
+  Promise.all(['I', 'P', 'R', 'D', 'V', 'E'].map((c) => new Promise((res) => {
     let sal = ''; const p = spawn(process.execPath, [__filename, buildDir, c], { stdio: ['ignore', 'pipe', 'inherit'] });
     p.stdout.on('data', (d) => { sal += d; });
     p.on('close', (code) => { const l = sal.split('\n').find((x) => x.startsWith('BGATASCO ')); let o = null; try { o = JSON.parse(l.slice(9)); } catch (e) {} res(Object.assign({ caso: c, error: o ? undefined : 'sin resultado' }, o, { ok: code === 0 })); });
