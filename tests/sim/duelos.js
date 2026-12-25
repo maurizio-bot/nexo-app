@@ -83,7 +83,7 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   if (!ok2) { r.error = 'no empareja'; fin(false); }
   await openChat(A, idB); typeSend(A, 'hola B'); await waitFor(() => has(B, idA, 'hola B'), 30000);
   await openChat(B, idA); typeSend(B, 'hola A'); await waitFor(() => has(A, idB, 'hola A'), 20000);
-  A.win.__nexoGameRecord(idB, 'c4', 'win', 120, 10); B.win.__nexoGameRecord(idA, 'c4', 'loss', 10, 120);
+  A.win.__nexoGameRecord(idB, 'tetvs', 'win', 120, 10); B.win.__nexoGameRecord(idA, 'tetvs', 'loss', 10, 120);
 
   // ---------- R1 ----------
   const piezas = (p) => { const l = []; for (let i = 0; i < 6; i++) { p.win.__nexoTetrisPlay('H'); p.win.__nexoTetrisPlay('D'); } l.push(p.win.__nexoTetrisOpenState().grid.map((x) => (Array.isArray(x) ? x.map((c) => c || '.').join('') : x)).join('|')); return l.join(); };
@@ -96,7 +96,7 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   r.R1_ok = r.R1_abre && r.R1_titulo === 'Reto de hoy' && r.R1_iguales && pts >= 5000 && r.R1_llega_s !== null && r.R1_rank.some((x) => x.indexOf('★ ' + pts) > 0) && r.R1_aparte && r.R1_vieja === 0;
 
   // ---------- R2 ----------
-  await elige(A, idB, 'Tenis'); r.R2_espera = ($(A, '.duelo-aviso') || {}).textContent;
+  await elige(A, idB, 'Tenis versus'); r.R2_espera = ($(A, '.duelo-aviso') || {}).textContent;
   r.R2_invita_s = await waitFor(() => !!pie(B), 20000); r.R2_texto = ($(B, '.duelo-aviso') || {}).textContent; click2(B, '#duelo-overlay .tetris-again');
   r.R2_empieza_s = await waitFor(() => { const g = A.win.__nexoDuelo(idB); return g && g.fase === 'juego'; }, 20000);
   const gA = A.win.__nexoDuelo(idB), gB = B.win.__nexoDuelo(idA); let toques = 0, juegaA = true;
@@ -122,7 +122,7 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   A.win.__nexoCloseDuelo(); B.win.__nexoCloseDuelo();
 
   // ---------- R5: ahora no ----------
-  await elige(A, idB, 'Tenis'); await waitFor(() => !!pie(B) && B.win.__nexoDuelo(idA).fase === 'invitado', 20000); click2(B, '#duelo-overlay .tetris-close');
+  await elige(A, idB, 'Tenis versus'); await waitFor(() => !!pie(B) && B.win.__nexoDuelo(idA).fase === 'invitado', 20000); click2(B, '#duelo-overlay .tetris-close');
   r.R5_dice_s = await waitFor(() => /no puede jugar/.test(($(A, '.duelo-aviso') || {}).textContent || ''), 15000); r.R5_ok = r.R5_dice_s !== null && !$(B, '#duelo-overlay'); A.win.__nexoCloseDuelo();
 
   // ---------- R4: lo falso (B recibe) ----------

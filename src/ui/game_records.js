@@ -13,7 +13,7 @@ import { vaultFindContactByNexoId, vaultLoadContacts, vaultDeleteMessage } from 
 import { gameStatsReady, misMejores, recordPeer, recordDia, recSentOf, noteRecSent, jugamos, tabla, diaBoard } from './game_stats.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/, TOPE = 10000000, ENTRE_MS = 4000, CADA_MS = 10 * 60000, CADA_RIVAL_MS = 60000, DIA_MS = 86400000;
-var JUEGOS = ['tetris', 'tetvs', 'c4', 'tenis', 'lab'];
+var JUEGOS = ['tetris', 'tetvs', 'tenis', 'lab'];
 var _cola = [], _reloj = null, _ult = {}, _ids = {};
 
 export function myTetrisBest() { return Math.min(TOPE, loadScores().reduce(function(m, e) { return Math.max(m, e.score | 0); }, 0)); }

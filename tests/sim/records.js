@@ -75,7 +75,7 @@ const recs = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"act":"rec"
   for (const x of [idB, idC]) { await openChat(A, x); typeSend(A, 'hola ' + x); await closeChat(A); }
   await waitFor(async () => (await has(B, idA, 'hola')) && (await has(C, idA, 'hola')), 30000);
   await openChat(B, idA); typeSend(B, 'hola A'); await waitFor(() => has(A, idB, 'hola A'), 20000); await closeChat(B);
-  A.win.__nexoGameRecord(idB, 'c4', 'win', 120, 10); B.win.__nexoGameRecord(idA, 'c4', 'loss', 10, 120);
+  A.win.__nexoGameRecord(idB, 'tenis', 'win', 120, 10); B.win.__nexoGameRecord(idA, 'tenis', 'loss', 10, 120);
   B.win.localStorage.setItem('nexo_tetris_scores_v1', JSON.stringify([{ id: 'b', score: 900, lines: 3, ts: 1 }]));
   C.win.localStorage.setItem('nexo_tetris_scores_v1', JSON.stringify([{ id: 'c', score: 700, lines: 3, ts: 1 }]));
 
@@ -83,25 +83,25 @@ const recs = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"act":"rec"
   r.J2_a_B_s = await waitFor(() => suyo(B, idA) === 1500, 30000); r.J2_vuelve_s = await waitFor(() => suyo(A, idB) === 900, 30000);
   r.J2_a_C_s = await waitFor(() => suyo(C, idA) === 1500, 30000); r.J2_C_vuelve_s = await waitFor(() => suyo(A, idC) === 700, 30000); await sleep(1000);
   r.J2_callado = [msgNotifs(N[1], idA, n0).length, unreadOf(B, idA) - sinLeer, (await recs(B, idA)).filter((m) => !m.hidden).length];
-  r.J2_c4 = [suyo(B, idA, 'c4'), suyo(C, idA, 'c4')];
-  r.J2_ok = [r.J2_a_B_s, r.J2_vuelve_s, r.J2_a_C_s, r.J2_C_vuelve_s].every((x) => x !== null) && r.J2_callado.join() === '0,0,0' && r.J2_c4.join() === '120,120';
+  r.J2_tenis = [suyo(B, idA, 'tenis'), suyo(C, idA, 'tenis')];
+  r.J2_ok = [r.J2_a_B_s, r.J2_vuelve_s, r.J2_a_C_s, r.J2_C_vuelve_s].every((x) => x !== null) && r.J2_callado.join() === '0,0,0' && r.J2_tenis.join() === '120,120';
 
   A.win.__nexoOpenGamePicker(idB); await sleep(200);
   const b4 = Array.from(A.win.document.querySelectorAll('#game-picker-overlay .game-pick-item')); r.J1 = b4.map((b) => [(b.querySelector('.game-pick-emoji') || {}).textContent, (b.querySelector('.game-pick-name') || {}).textContent, ((b.querySelector('.game-pick-score') || {}).textContent) || ''].join('|'));
-  r.J1_ok = b4.length === 7 && r.J1.every((x) => /^\S+\|[^|]+\|/.test(x)) && r.J1.some((x) => /Tetris\|★ 1500$/.test(x)) && /^🏆\|Clasificación\|/.test(r.J1[6]);
+  r.J1_ok = b4.length === 6 && r.J1.every((x) => /^\S+\|[^|]+\|/.test(x)) && r.J1.some((x) => /Tetris\|★ 1500$/.test(x)) && /^🏆\|Clasificación\|/.test(r.J1[5]) && r.J1.some((x) => /\|Tenis versus\|/.test(x)) && !/Conecta|📅/.test(r.J1.join()) && r.J1.some((x) => new RegExp('^\\D+' + new Date().getDate() + '\\|Reto de hoy\\|').test(x));
 
   click(A.win, A.win.document.querySelector('.game-rank-open')); await sleep(200);
   const txt = () => Array.from(A.win.document.querySelectorAll('#game-rank-overlay .game-rank-row')).map((e) => e.querySelector('.game-rank-name').textContent + ' ' + e.querySelector('.game-rank-score').textContent);
   const tab = async (v) => { click(A.win, A.win.document.querySelector('#game-rank-overlay .game-rank-segbtn[data-v="' + v + '"]')); await sleep(150); return txt(); };
-  r.J3_pestanas = Array.from(A.win.document.querySelectorAll('#game-rank-overlay .game-rank-segbtn')).map((b) => b.dataset.v); r.J3_tetris = txt(); r.J3_vs = await tab('tetvs'); r.J3_c4 = await tab('c4'); A.win.__nexoCloseGamePicker();
-  r.J3_ok = r.J3_pestanas[0] === 'tetris' && r.J3_pestanas.indexOf('tetvs') > 0 && r.J3_pestanas.indexOf('') < 0 && r.J3_tetris.join() === 'Tú ★ 1500,B ★ 900,C ★ 700' && !r.J3_vs.length && r.J3_c4.join() === 'Tú ★ 120  ·  1G · 0P,B ★ 10  ·  0G · 1P';
+  r.J3_pestanas = Array.from(A.win.document.querySelectorAll('#game-rank-overlay .game-rank-segbtn')).map((b) => b.dataset.v); r.J3_tetris = txt(); r.J3_vs = await tab('tetvs'); r.J3_tenis = await tab('tenis'); A.win.__nexoCloseGamePicker();
+  r.J3_ok = r.J3_pestanas[0] === 'tetris' && r.J3_pestanas.indexOf('tetvs') > 0 && r.J3_pestanas.indexOf('') < 0 && r.J3_tetris.join() === 'Tú ★ 1500,B ★ 900,C ★ 700' && !r.J3_vs.length && r.J3_tenis.join() === 'Tú ★ 120  ·  1G · 0P,B ★ 10  ·  0G · 1P';
 
   juega(A, 700); juega(A, 2000); await sleep(7000); r.J4_freno = [suyo(B, idA), suyo(C, idA)];
   const falso = (de, x) => A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:messageReceived', { detail: { content: JSON.stringify(Object.assign({ type: 'nexo_act', act: 'rec' }, x)), senderNexoId: de, deviceUUID: de, messageId: 'msg' + Date.now() + Math.random().toString(36).slice(2, 7), timestamp: Date.now(), e2e: true } }));
   falso(idB, { r: { tetris: -5 } }); falso(idB, { r: { tetris: '<b>9' } }); falso(idB, { r: 'tetris' }); falso('nx99999999', { r: { tetris: 99999 } }); falso(idB, { r: { otro: 99999, __proto__: 5 } }); falso(idB, { d: [20200101, 5] }); await sleep(500);
   r.J4_falso = [suyo(A, idB), Object.keys(A.win.__nexoGameStatsRaw()).sort().join() === [idB, idC].sort().join(), !!(A.win.__nexoGameStatsRaw()[idB].otro || A.win.__nexoGameStatsRaw()[idB].dia)];
   await sleep(500); A.win.close(); N[0].destroyActivity(); await sleep(600); N[0].load(); A = await boot('A', N[0]); await sleep(800); r.J4_reinicio = suyo(A, idB);
-  A.win.dispatchEvent(new A.win.CustomEvent('nexo:contacto:unido', { detail: { de: idB, a: idC } })); await sleep(300); r.J4_unido = [suyo(A, idB), suyo(A, idC), A.win.__nexoGameH2H(idC, 'c4').w];
+  A.win.dispatchEvent(new A.win.CustomEvent('nexo:contacto:unido', { detail: { de: idB, a: idC } })); await sleep(300); r.J4_unido = [suyo(A, idB), suyo(A, idC), A.win.__nexoGameH2H(idC, 'tenis').w];
   r.J4_ok = r.J4_unido.join() === '0,900,1' && r.J4_freno.join() === '1500,1500' && r.J4_falso.join() === '900,true,false' && r.J4_reinicio === 900;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
   fin(r.J1_ok && r.J2_ok && r.J3_ok && r.J4_ok && !r.errores.length);

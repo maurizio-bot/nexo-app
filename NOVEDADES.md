@@ -37,6 +37,34 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3846 (F-174, acuse y tope de 3 días; 25-12-2026)
+
+<es-419>
+- Juegos: Conecta 4 ya no está, el tenis se llama «Tenis versus» y el Reto de hoy muestra la fecha del día.
+- Archivos: si uno cambiaba de Bluetooth a Wi-Fi a medio envío, a veces salía ✓✓ sin haber llegado. Ya no pasa.
+- Lo que no se pudo entregar deja de reintentarse a los 3 días, y si borras un mensaje antes de que salga, ya no se envía.
+</es-419>
+<it-IT>
+- Giochi: Forza 4 non c’è più, il tennis si chiama «Tennis versus» e la Sfida di oggi mostra la data del giorno.
+- File: se uno passava dal Bluetooth al Wi-Fi a metà invio, a volte compariva ✓✓ senza essere arrivato. Ora non succede più.
+- Ciò che non si riesce a consegnare smette di essere ritentato dopo 3 giorni, e se elimini un messaggio prima che parta non viene più inviato.
+</it-IT>
+<en-US>
+- Games: Connect 4 is gone, tennis is now “Tennis versus”, and Today’s challenge shows today’s date.
+- Files: when one switched from Bluetooth to Wi-Fi mid-send, it could show ✓✓ without having arrived. Fixed.
+- Anything that can’t be delivered stops retrying after 3 days, and if you delete a message before it goes out, it’s no longer sent.
+</en-US>
+<pt-BR>
+- Jogos: o Conecta 4 saiu, o tênis agora se chama «Tênis versus» e o Desafio de hoje mostra a data do dia.
+- Arquivos: se um passava do Bluetooth para o Wi-Fi no meio do envio, às vezes aparecia ✓✓ sem ter chegado. Corrigido.
+- O que não pôde ser entregue para de ser reenviado após 3 dias, e se você apagar uma mensagem antes de ela sair, ela não é mais enviada.
+</pt-BR>
+<fr-FR>
+- Jeux : Puissance 4 n’est plus là, le tennis s’appelle « Tennis versus » et le Défi du jour affiche la date du jour.
+- Fichiers : un envoi qui passait du Bluetooth au Wi-Fi pouvait afficher ✓✓ sans être arrivé. C’est corrigé.
+- Ce qui n’a pas pu être remis n’est plus relancé après 3 jours, et un message supprimé avant son départ n’est plus envoyé.
+</fr-FR>
+
 ### APK 3844 (F-32 parte 2; 25-12-2026)
 
 <es-419>

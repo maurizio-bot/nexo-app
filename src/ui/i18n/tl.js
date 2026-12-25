@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Pumili ng laro",
-  game_c4_name: "Connect 4",
-  chat_c4_title: "Connect 4",
-  chat_c4_you_paren: "Ikaw (",
-  chat_c4_invited: " ay nag-imbita sa iyo sa Connect 4",
-  chat_c4_with: "🔴 Connect 4 kasama si ",
-  chat_c4_your_turn_toast: ": ikaw na sa Connect 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "Score ",
   game_tetris_lines: "Linya ",

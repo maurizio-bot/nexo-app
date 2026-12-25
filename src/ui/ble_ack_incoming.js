@@ -608,6 +608,9 @@ export const ackIncoming = {
     var stream = this.outgoingStreams.get(msgId);
     if (!stream) return;
     if (!this._ackFromStreamLink(stream, deviceId)) { console.warn('[BleAckSystem] Confirmación de ' + msgId + ' por otro enlace: ignorada'); return; }
+    // upgrade.js --caso=acuse (25-12): el intento nuevo (_restartStream) aún no partió sus trozos (total 0): lo que confirma un trozo es del intento
+    // de antes, por el otro camino. Pasaba el filtro y 0 de 0 contaba como «completo»: ✓✓ de un archivo que nunca llegaba
+    if (!isFinal && !(stream.total > 0)) return;
     if (!isFinal && total && stream.total && total !== stream.total) return;
     if (msg.bf) this.markBin(stream.deviceId);
     stream.lastAckAt = stream._ackAt = Date.now(); stream._downWaitMs = 0; stream._storedSince = 0; stream._storedWaitMs = 0; // 3353: el otro confirma: el calendario de «ya guardado» empieza de nuevo
@@ -697,6 +700,7 @@ export const ackIncoming = {
       stream.handleFinalAck();
       return;
     }
+    if (!(stream.total > 0)) return; // igual que en _handleBlockAck
     var mask = msg.r || '';
     for (var i = 0; i < Math.min(mask.length, stream.total); i++) {
       if (mask.charAt(i) === '1') stream.ackedMask[i] = true;

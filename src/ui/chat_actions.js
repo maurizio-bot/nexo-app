@@ -3,6 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
+import { cortaEnvio } from './ble_borrado.js';
 import { corta } from './corta.js'; // F-167
 import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenvío de fotos AVIF
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
@@ -16,7 +17,6 @@ import { psiOnAction } from './psi.js';
 import { applyChatWallpaper, onWallpaperAck } from './wallpaper.js';
 import { applyStatus, likeReceived, commentReceived, statusQueryReceived, statusMediaRequested } from './estados.js';
 import { tttOnAction } from './ttt.js';
-import { connect4OnAction } from './connect4.js';
 import { tetrisVersusOnAction } from './tetris_versus.js';
 import { _chatKind, _contactName, _cut, _findMessage, _getCurrentContactId, _msgSummary, _myNexoId, _normId, _peerUnderstands, _plainText, _vista } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
@@ -761,7 +761,7 @@ export function _deleteForMe(cid, id) {
   if (el) el.remove();
   _renderedMessageIds.delete(id);
   if (_replyTo && _replyTo.id === id) _cancelReply();
-  _outboxForget(id);
+  _outboxForget(id); try { cortaEnvio(window.bleInterface && window.bleInterface.ackSystem, id, Object.assign(new Error('Mensaje borrado'), { code: 'PEER_ABSENT' })); } catch (e) {} // i18n-ok: si estaba saliendo, se para
   vaultDeleteMessage(cid, id).then(function() { return _refreshChatPreview(cid); }).catch(function() {});
   unpinId(cid, id, true); // dueño 23-11: un mensaje fijado que se borra deja de estar fijado (aquí; el otro sigue con el suyo)
   console.log('[CHAT] Mensaje eliminado para mí');
@@ -892,8 +892,8 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'mio') { miosLlega(senderId, act); return; } if (act && act.act === 'gsy') { onGroupSyncItems(senderId, act); return; } // S3 (07-12): llegan mensajes de un grupo que me faltaban
   if (act && act.act === 'rec') { recordOnAction(senderId, act); return; } // D-14: récord de un contacto en un juego de uno
   if (act && act.act === 'game') { // ronda 2830+: juegos por turnos; se enruta por act.g
-    if (act.g === 'c4') connect4OnAction(senderId, act);   // Conecta 4 (connect4.js)
-    else if (act.g === 'tetvs') tetrisVersusOnAction(senderId, act); // Tetris versus por eventos (tetris_versus.js)
+    if (act.g === 'c4') return; // Conecta 4 ya no existe (dueño 25-12): lo que mande una versión vieja se ignora
+    if (act.g === 'tetvs') tetrisVersusOnAction(senderId, act); // Tetris versus por eventos (tetris_versus.js)
     else if (act.g === 'tenis') tenisLlega(senderId, act); else if (act.g === 'lab') laberintoLlega(senderId, act); // D-21
     else tttOnAction(senderId, act);                        // Tres en raya (ttt.js)
     return;

@@ -216,12 +216,6 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 เลือกเกม",
-  game_c4_name: "Connect 4",
-  chat_c4_title: "Connect 4",
-  chat_c4_you_paren: "คุณ (",
-  chat_c4_invited: " ชวนคุณเล่น Connect 4",
-  chat_c4_with: "🔴 Connect 4 กับ ",
-  chat_c4_your_turn_toast: ": ถึงตาคุณใน Connect 4",
   game_tetris_name: "Tetris",
   game_tetris_score: "คะแนน ",
   game_tetris_lines: "แถว ",
