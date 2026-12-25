@@ -6,7 +6,7 @@
 //  C3 un OK que llega tarde no se cuenta dos veces; el ÚLTIMO relé abierto no se pausa (que llegue manda)
 //  C4 aviso temprano por OK, no por lo que llega: una conexión que recibe (NOTICE cada 0,5 s) pero no saca lo que escribo se da por
 //     muerta en ~5 s (pregunta sin respuesta) y se reconecta; antes esperaba 12 s y no se reconectaba (rxAt fresco)
-//  C5 (T-RELEMUDO) lo mismo con la respuesta a OTRO envío anterior todavía en camino: llega después de mandar el sobre y no prueba que ese
+//  C5 (T-RELEMUDO) lo mismo con el OK de OTRO envío anterior (el aviso de presencia al conectar) todavía en camino: llega después de mandar el sobre y no prueba que ese
 //     sobre salga. Pasaba por viva: 12 s sin aviso y sin reconectar. El OK viejo se suelta a mano, justo tras mandar (sin tiempos fijos)
 //  C6 un relé lento pero vivo (contesta a los 4 s) no se reconecta: el sobre se confirma
 // Uso: node relemudo.js [dir_build]   (roja antes: node relemudo.js builds/<anterior>)
@@ -70,13 +70,13 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const net3 = new NetLink({ localNexoId: 'nxa0000003', getBLEContacts: () => [], _onNetPayload: () => {} });
   net3._saveState = () => {};
   window.NEXO_NET_RELAYS = [UV];
-  const viejo = ev('viejo'), alta = net3._onRelayMsg;
-  let guardado = null, soltar = null;
-  net3._onRelayMsg = function(u, x, d) { if (!guardado && String(d).indexOf('"OK","' + viejo.id) >= 0) { guardado = [u, x, d]; if (soltar) soltar(); return; } return alta.call(this, u, x, d); };
-  net3._connect(UV);
-  for (let i = 0; i < 100 && net3.openRelayUrls().length < 1; i++) await sleep(50);
+  // el envío anterior es el aviso de presencia que la app manda sola al conectar: su OK se retiene hasta que el sobre ya salió
+  const alta = net3._onRelayMsg, manda = net3._send;
+  let guardado = null, soltar = null, pres = null;
+  net3._send = function(x, m) { if (!pres && m[0] === 'EVENT' && m[1].kind === 30078) pres = m[1].id; return manda.apply(this, arguments); };
+  net3._onRelayMsg = function(u, x, d) { if (pres && !guardado && String(d).indexOf('"OK","' + pres) >= 0) { guardado = [u, x, d]; soltar(); return; } return alta.apply(this, arguments); };
   const retenido = new Promise((res) => { soltar = res; });
-  net3._publish(net3._marcar(viejo, 'chat')).catch(() => {});
+  net3._connect(UV);
   await Promise.race([retenido, sleep(10000)]);
   const conns1 = mv.stats.conns; mv.medioCerrar(500);
   const t5 = Date.now(); let err5 = null;
