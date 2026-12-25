@@ -20,7 +20,7 @@ const { importSrc } = require('./srcmod');
   const realSI = global.setInterval; global.setInterval = () => 0;
   const ol = console.log; console.log = noop;
   const USO = [/mensajes enviados|recibidos: \d/, /leídos \d/, /acciones ocultas[^\n]*(enviadas|salieron) \d/, /por tipo/, /\bimage\b|\bfotos? /, /\baudios? por|vídeo por/, /chats? con actividad|de \d+ chats/, /\d+ (contactos|grupos)\b/, /Contactos \(\d/,
-    /tiempo con la app/, /a la vista [^\n·]*\(en \d/, /pantalla encendida/, /salieron \d/, /(enviados|recibidos) \d/, /llegaron \d/, /\d+ de \d+ enviados/, /últ\. msj/, /mensajes [\d,]+ [KM]B/, /internet al abrir el chat[^·\n]*\d+ ve(z|ces)/, /abierta la app/, /elegido por [^\n]*×\d/, /(enviar|recibir) \d/];
+    /tiempo con la app/, /a la vista [^\n·]*\(en \d/, /pantalla encendida/, /salieron \d/, /(enviados|recibidos) \d/, /llegaron \d/, /\d+ de \d+ enviados/, /últ\. msj/, /mensajes [\d,]+ [KM]B/, /internet al abrir el chat[^·\n]*\d+ ve(z|ces)/, /abierta la app/, /elegido por [^\n]*×\d/, /(enviar|recibir) \d+ \(/];
   const lleva = (t) => USO.filter((x) => x.test(t)).map((x) => String(x) + ' → ' + x.exec(t)[0]);
   try {
     const AD = await importSrc('ui/autodiag.js'), us = await importSrc('ui/usage_stats.js'), ds = await importSrc('ui/diag_state.js'), pw = await importSrc('ui/usage_power.js');
