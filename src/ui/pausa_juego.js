@@ -8,14 +8,15 @@ function _el(tag, cls, txt) { var e = document.createElement(tag); e.className =
 function _boton(cls, txt, fn) { var b = _el('button', cls, txt); b.type = 'button'; b.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); fn(); }); return b; }
 /** ⏸ de 44 px, arriba a la izquierda, frente a la ✕. */
 export function botonPausa(fn) { var b = _boton('duelo-p', '⏸', fn); b.setAttribute('aria-label', t('game_pause', 'Pausa')); return b; }
-/** La capa encima del juego. o = null la quita; { texto, sigue: fn } con «Reanudar»; { texto, nueva: fn } con «Nueva partida»; { num } la cuenta. */
+/** La capa encima del juego. o = null la quita; { texto, sigue: fn } con «Reanudar»; { texto, nueva: fn } con «Nueva partida»; { num } la cuenta, que deja
+ *  pasar el dedo: si naciera en la capa, al quitarla el juego ya no lo oiría. */
 export function capaPausa(cont, o) {
   var v = cont && cont.querySelector('.pausa-capa'), k = o ? [o.texto || '', o.num || '', !!o.sigue, !!o.nueva].join('|') : '';
   if (v && o && v._k === k) return;
   if (v) v.remove();
   if (!cont || !o) return;
   v = _el('div', 'pausa-capa'); v._k = k; v.setAttribute('role', 'status');
-  if (o.num) v.appendChild(_el('div', 'pausa-num', String(o.num))); else v.appendChild(_el('div', 'pausa-txt', o.texto));
+  if (o.num) { v.style.pointerEvents = 'none'; v.appendChild(_el('div', 'pausa-num', String(o.num))); } else v.appendChild(_el('div', 'pausa-txt', o.texto));
   if (o.sigue) v.appendChild(_boton('tetris-again pausa-sigue', t('game_resume', '▶ Reanudar'), o.sigue));
   if (o.nueva) v.appendChild(_boton('tetris-close pausa-nueva', t('chat_ttt_new_game', 'Nueva partida'), o.nueva));
   cont.appendChild(v);

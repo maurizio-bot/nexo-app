@@ -4,7 +4,8 @@
 //  P2  laberinto: igual, y un «sig» viejo que llega tarde no lo echa a andar, ni un «pau» viejo lo deja parado;
 //  P3  los dos pausan a la vez: hasta que no reanudan los dos, no se sigue;  P4  el otro puede cerrar durante la pausa;
 //  P5  Tetris versus: igual que el tenis; al cerrar quien pausó, el otro sigue;  P6  con una versión vieja enfrente (no entiende la pausa) no sale el botón;
-//  P7  textos en los 18 idiomas.
+//  P7  textos en los 18 idiomas;  P8  salir de la app en plena cuenta: al volver, se cuenta otra vez en los dos;
+//  P9  «Nueva partida» de quien esperaba: la partida vieja no revive ni apunta una derrota.
 // Uso: node pausajuegos.js <dir_build>. Imprime PAUSAJUEGOS {json} y escribe last_logs_pausajuegos.txt
 'use strict';
 const fs = require('fs');
@@ -115,6 +116,11 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   r.P3_espera = await quieto([lA, lB], 1000); r.P3_capa_A = capa(A, D); clic(B, D + ' .pausa-sigue'); r.P3_sigue_s = await waitFor(async () => !capa(A, D) && !capa(B, D) && !(await quieto([lA], 300)), 12000);
   r.P3_ok = r.P3_botones && r.P3_espera && !!r.P3_capa_A && !r.P3_capa_A.boton && r.P3_sigue_s !== null;
 
+  // ---------- P8: salir de la app en plena cuenta: al volver, cuenta otra vez en los dos (nadie arranca de golpe) ----------
+  clic(A, D + ' .duelo-p'); await waitFor(() => capa(B, D), 10000); clic(A, D + ' .pausa-sigue'); await sleep(500); setVisible(A, false); await waitFor(() => (capa(B, D) || {}).texto, 10000); await sleep(3500); setVisible(A, true); await sleep(200);
+  r.P8_A = (capa(A, D) || {}).num; r.P8_B_s = await waitFor(() => /[123]/.test((capa(B, D) || {}).num || ''), 2500); r.P8_sigue_s = await waitFor(async () => !capa(A, D) && !capa(B, D) && !(await quieto([lA], 300)), 12000);
+  r.P8_ok = r.P8_A === '3' && r.P8_B_s !== null && r.P8_sigue_s !== null;
+
   // ---------- P4: cerrar en pausa ----------
   clic(A, D + ' .duelo-p'); await waitFor(() => capa(B, D), 10000); r.P4_cierra = clic(B, D + ' .duelo-x'); r.P4_lo_sabe_s = await waitFor(() => /dejó la partida/.test(($(A, '.duelo-aviso') || {}).textContent || '') && !capa(A, D), 15000);
   r.P4_ok = r.P4_cierra && r.P4_lo_sabe_s !== null; A.win.__nexoCloseDuelo(); B.win.__nexoCloseDuelo();
@@ -135,10 +141,19 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   // ---------- P6: enfrente, una versión que no entiende la pausa ----------
   inyecta(B, idA, { g: 'tetvs', gid: 'vvieja00001', seq: 1, e: 'start', seed: 7 }); await waitFor(() => $(B, T), 5000); await sleep(1500); r.P6_abre = !!$(B, T); r.P6_sin_boton = !verP(B); r.P6_ok = r.P6_abre && r.P6_sin_boton; B.win.__nexoCloseTvs();
 
+  await openChat(B, idA); inyecta(B, idA, { g: 'tenis', gid: 'dvieja00009', n: 1, e: 'inv', t: Date.now() }); await waitFor(() => pie(B), 5000); clic(B, D + ' .tetris-again'); await sleep(200);
+  { const b = $(B, D + ' .duelo-p'); r.P6_tenis = de(B, idA).fase === 'juego' && (!b || b.style.display === 'none'); } r.P6_ok = r.P6_ok && r.P6_tenis; B.win.__nexoCloseDuelo();
+
+  // ---------- P9: «Nueva partida» mientras el otro pausó: la vieja no revive ni cuenta como derrota ----------
+  { const cu = () => JSON.stringify([A, B].map((p, i) => { const h = p.win.__nexoGameH2H(i ? idA : idB, 'tetvs'); return [h.w, h.l]; })), c0 = cu(), v = A.win.__nexoTvsStart(idB);
+    await waitFor(() => $(B, T) && verP(A) && verP(B), 15000); clic(A, T + ' .duelo-p'); await waitFor(() => capa(B, T), 10000); r.P9_nueva = clic(B, T + ' .pausa-nueva');
+    r.P9_llega_s = await waitFor(() => A.win.__nexoTvsGidFor(idB) !== v && !capa(A, T), 15000); await sleep(500); r.P9_vieja_acabada = A.win.__nexoTvsState(v).over; r.P9_no_cuenta = cu() === c0;
+    r.P9_ok = r.P9_nueva && r.P9_llega_s !== null && r.P9_vieja_acabada && r.P9_no_cuenta; A.win.__nexoCloseTvs(); B.win.__nexoCloseTvs(); }
+
   // ---------- P7 ----------
   const { importSrc } = require('./srcmod'); r.P7_faltan = [];
   for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) { const X = (await importSrc('ui/i18n/' + l + '_b.js')).default; if (!/\{n\}/.test(X.duelo_pausa_el || '') || VOSEO.test(X.duelo_pausa_el)) r.P7_faltan.push(l); }
   r.P7_ok = !r.P7_faltan.length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
-  fin([1, 2, 3, 4, 5, 6, 7].every((n) => r['P' + n + '_ok']) && !r.errores.length);
+  fin([1, 2, 3, 4, 5, 6, 7, 8, 9].every((n) => r['P' + n + '_ok']) && !r.errores.length);
 })().catch((e) => { console.log('PAUSAJUEGOS ' + JSON.stringify({ prueba: 'pausajuegos', resultado: 'FALLO', error: String(e && e.stack).replace(/"/g, "'").slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_pausajuegos.txt'), logs.join('\n')); process.exit(1); });

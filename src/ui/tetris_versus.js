@@ -130,6 +130,7 @@ export function tetrisVersusOnAction(senderNx, act) {
     if (g) return;                                   // start solo crea una partida NUEVA
     var seed = (typeof act.seed === 'number' && isFinite(act.seed)) ? (act.seed >>> 0) : null;
     if (seed === null) return;
+    Object.keys(games).forEach(function (k) { var x = games[k]; if (x.opp === S && x.pausaYo && !x.over) { x.over = true; x.recorded = true; } }); // se cansó de mi pausa y empezó otra: aquella no cuenta
     g = games[gid] = _mkGame(gid, S, seed, 'Y');     // yo soy el invitado; la semilla la fijó el que invita
     if (seq >= 1) _seen(g, seq);
     if (act.pz === 1) { g.puede = true; _send(g, { e: 'hola' }); }
@@ -139,7 +140,7 @@ export function tetrisVersusOnAction(senderNx, act) {
   if (!g) return;                                    // garbage/over de una partida que no tengo → ignoro
   if (_normId(g.opp) !== S) return;                  // solo el rival de ESA partida
   if (!(seq >= 1) || Math.floor(seq) !== seq) return;
-  if ((g.seenIn && g.seenIn[seq]) || g.seenCount >= MAX_EVENTS_IN) return; // repetido (reenvío de relé) o antispam; desordenado SÍ entra (3223)
+  if ((g.seenIn && g.seenIn[seq]) || g.seenCount >= MAX_EVENTS_IN * (act.e === 'pau' || act.e === 'sig' ? 2 : 1)) return; // repetido (reenvío de relé) o antispam; desordenado SÍ entra (3223)
   if (g.over && act.e !== 'over' && act.e !== 'fin') return;   // ya terminó para mí (el «fin» con sus puntos llega después)
   // Importante: el seq se marca como visto SOLO con un evento VÁLIDO; así un evento mal formado no «quema» ese número.
 

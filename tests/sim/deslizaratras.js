@@ -219,16 +219,20 @@ async function corre(browser, parte) {
     window.__nexoOpenGamePicker(id);
     const b = Array.from(document.querySelectorAll('.game-pick-item')).find((x) => /🎾/.test(x.textContent)); if (!b) return null; b.click();
     const g = window.__nexoDuelo(id); if (!g) return null;
-    const pinta = document.querySelector('#duelo-overlay'); g.J.arranca(g); g.fase = 'juego'; window.__nexoDueloPinta(id);
+    const pinta = document.querySelector('#duelo-overlay'); g.puede = true; g.J.arranca(g); g.fase = 'juego'; window.__nexoDueloPinta(id);
     const k = pinta.querySelector('canvas').getBoundingClientRect(), panel = pinta.querySelector('.tetris-panel').getBoundingClientRect();
     const bot = Array.from(pinta.querySelectorAll('button')).map((x) => { const q = x.getBoundingClientRect(); return { abajo: q.bottom, arriba: q.top, w: q.width, h: q.height }; });
     g.st.r = 500; return { x: k.left + 20, y: k.bottom + 55, k: k.bottom, alto: innerHeight, panel: panel.bottom, panelAlto: panel.top, bot };
   }, NX);
-  check('N_tenis_cerrar_lejos', !!tn && tn.bot.length === 1 && tn.bot[0].abajo < tn.k - 200 && tn.bot[0].w >= 44 && tn.bot[0].h >= 44, tn);
+  check('N_tenis_cerrar_lejos', !!tn && tn.bot.length === 2 && tn.bot.every((b) => b.abajo < tn.k - 200 && b.w >= 44 && b.h >= 44), tn);
   check('N_tenis_cabe', !!tn && tn.panelAlto >= 0 && tn.panel <= tn.alto && tn.panel - tn.k >= 100, tn);
   if (tn) await dedo(tn.x, tn.x + 250, tn.y); await sleep(300);
   const rq = await ev((id) => { const g = window.__nexoDuelo(id); return g && g.st.r; }, NX);
   check('N_tenis_mando', rq > 700 && await ve('#duelo-overlay'), rq);
+  // Pausa: con la partida parada el dedo no coloca la raqueta; en el 3-2-1 sí, para estar listo
+  await ev((id) => { const g = window.__nexoDuelo(id); g.puede = true; window.__nexoDueloPinta(id); g.st.r = 200; document.querySelector('#duelo-overlay .duelo-p').click(); }, NX); await sleep(100);
+  await dedo(tn.x, tn.x + 250, tn.y); const rp = await ev((id) => window.__nexoDuelo(id).st.r, NX); await ev(() => document.querySelector('#duelo-overlay .pausa-sigue').click()); await sleep(100);
+  await dedo(tn.x, tn.x + 250, tn.y); const rc = await ev((id) => [window.__nexoDuelo(id).st.r, window.__nexoDuelo(id).cuenta], NX); check('N_tenis_cuenta', rp === 200 && rc[0] > 700, [rp, rc]);
   if (shots) await A.screenshot({ path: path.join(shots, 'tenis_360.png') });
   await ev(() => { if (document.getElementById('duelo-overlay')) window.__nexoCloseDuelo(); }); await sleep(300);
 
