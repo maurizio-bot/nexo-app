@@ -5,6 +5,7 @@
 //  R2 A ve ✓✓ en menos de 4 s con B aún congelada;
 //  R3 la 1.ª ✓✓ de un texto se pierde por el aire: la copia siguiente se confirma, sin esperar a que B vuelva;
 //  R4 B vuelve: los textos están una vez cada uno;
+//  R6 el buzón de B guarda cada texto una vez, aunque cada reenvío lleve otra hora y otro número;
 //  R5 B en segundo plano SIN congelar: lo confirma la app y su buzón queda vacío.
 // Uso: node repetidosbt.js <dir_build>
 'use strict';
@@ -88,11 +89,15 @@ const check = (id, ok, msg) => { res.push(!!ok); console.log((ok ? 'OK  ' : 'FAI
   sendText(A, 'cinco'); const t5 = await espera(visto('cinco'), 25000);
   check('R3', perdidas >= 2 && t5 !== null, 'con la 1.ª ✓✓ perdida: ' + (t5 === null ? 'sin ✓✓ en 25 s' : '✓✓ a los ' + t5 + ' ms') + ', copias ' + (await cuantas('cinco')));
 
+  // R6: cada reenvío lleva hora y número nuevos y es la misma copia: en el buzón, una vez cada texto
+  const caja = new Map(); (nB.bgInbox || []).forEach((x) => { try { const o = JSON.parse(x.c); if (o.type === 'chat' && !o.q) caja.set(o.msgId, (caja.get(o.msgId) || 0) + 1); } catch (e) {} });
+  check('R6', caja.size === 5 && [...caja.values()].every((x) => x === 1), 'en el buzón, veces cada uno: ' + [...caja.values()].join(', '));
+
   // R4: vuelve
   nB.setFrozen(false); nB.setAppActive(true); await sleep(6000);
   const veces = []; for (const t of T.concat('viva', 'cinco')) veces.push(await deB(t));
   check('R4', veces.every((x) => x === 1), 'en el chat de B, veces cada uno: ' + veces.join(', '));
-  const ok = res.length === 5 && res.every(Boolean);
+  const ok = res.length === 6 && res.every(Boolean);
   if (!ok || process.env.VER) console.log(logs.slice(-40).join('\n'));
   console.log('REPETIDOSBT ' + JSON.stringify({ prueba: 'repetidosbt', build: path.basename(buildDir), resultado: ok ? 'OK' : 'FALLO' }));
   process.exit(ok ? 0 : 1);

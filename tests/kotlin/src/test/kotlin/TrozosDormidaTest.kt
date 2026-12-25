@@ -43,6 +43,11 @@ class TrozosDormidaTest {
         assertEquals(listOf("disco x", "ok x", "ok x"), e2)
         assertEquals(true, en.tiene(entero("x"))); assertEquals(false, en.tiene(entero("x", id = "m2")))
     }
+    @Test fun entero_reenviadoConOtraHoraYOtroNumero_esLaMismaCopia_yConOtroTextoOMarcaNo() {
+        fun sobre(ts: Int, texto: String = "hola", q: Int = 0) = "{\"v\":1,\"type\":\"chat\",\"msgId\":\"m1\",\"to\":\"nx1\",\"ts\":$ts,\"seq\":$ts,\"q\":$q,\"payload\":{\"text\":\"$texto\",\"timestamp\":$ts}}"
+        en.llega(entero(sobre(1))); en.llega(entero(sobre(2))); assertEquals(1, e2.count { it.startsWith("disco") }); assertEquals(2, e2.count { it.startsWith("ok") })
+        en.llega(entero(sobre(3, texto = "otro"))); en.llega(entero(sobre(4, q = 1))); assertEquals(3, e2.count { it.startsWith("disco") })
+    }
     @Test fun entero_recienContestadaYYaCongelada_noSeQuedaSinAtender() {
         llega("a"); viva!!(); pasa(500)
         d.llega(entero("z")); assertEquals(2, preguntas); pasa(1500)
