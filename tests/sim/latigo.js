@@ -105,10 +105,11 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   r.L2_llegan_s = await waitFor(async () => (await cuantos(B, idA)) === 8, 20000);
   r.L2_se_sienten_s = await waitFor(() => sacudidas('B') - s2 === 7, 15000);
   r.L2_ok = r.L2_salen && !/Espera|prueba en/.test(r.L2_aviso) && r.L2_llegan_s !== null && r.L2_se_sienten_s !== null; await sleep(2000);
-  reloj(9000); for (let i = 0; i < 12; i++) { boton(A); await sleep(330); }
+  // doce toques cada 0,33 s por el reloj de la app, parado y movido a mano: con la máquina cargada, los toques tardaban más y la cuenta atrás bajaba de 3 s
+  reloj(9000); { const D = A.win.Date, sigue = D.now.bind(D); let f = sigue(); D.now = () => f; for (let i = 0; i < 12; i++) { boton(A); f += 330; await sleep(100); } const f0 = f, v0 = sigue(); D.now = () => f0 + sigue() - v0; }
   r.L2_pausa = aviso(A); r.L2_diez = await waitFor(async () => (await cuantos(A, idB)) === 18, 5000) !== null; await sleep(1800); r.L2_no_mas = await cuantos(A, idB);
   reloj(5500); boton(A); r.L2_tras_pausa = await waitFor(async () => (await cuantos(A, idB)) === 19, 4000) !== null; await waitFor(async () => (await cuantos(B, idA)) === 19, 20000); await sleep(2500);
-  r.L2_ok = r.L2_ok && /Espera [3-6] s/.test(r.L2_pausa) && r.L2_diez && r.L2_no_mas === 18 && r.L2_tras_pausa;
+  r.L2_ok = r.L2_ok && /Espera 5 s/.test(r.L2_pausa) && r.L2_diez && r.L2_no_mas === 18 && r.L2_tras_pausa;
 
   // ---------- L3 ----------
   reloj(31000); let s0 = sacudidas('B');
