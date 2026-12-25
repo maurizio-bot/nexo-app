@@ -718,10 +718,10 @@ export default {
   rel_mons: "{n} buwan ang nakalipas",
   grp_leg_via: "Sa pamamagitan ni",
   grp_bridging: "Ikaw ang tulay: nagkakarinigan sila sa iyo",
-  grp_leg_noroute: "Walang ruta kay",
+  grp_leg_noroute: "Walang koneksyon kay",
   grp_leg_unverified: "hindi beripikado",
   grp_leg_nomark: "Walang marka: kailangang i-update ang Nexbeat",
-  grp_leg_oldbridge: "Walang ligtas na ruta: kailangang i-update ang Nexbeat ni",
+  grp_leg_oldbridge: "Walang ligtas na koneksyon: kailangang i-update ang Nexbeat ni",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "Palitan ang iyong Fénix PIN",
   fx3_pinviejo_body: "Lumang format ang iyong PIN at hindi na nito pinoprotektahan ang kopya ng account mo sa Google, kaya inalis namin ito roon. Maglagay ng bagong PIN (8 digit o higit pa) at kusang babalik ang kopya.",

@@ -718,10 +718,10 @@ export default {
   rel_mons: "{n} міс тому",
   grp_leg_via: "Через",
   grp_bridging: "Ви міст: вони чують одне одного через вас",
-  grp_leg_noroute: "Немає маршруту до",
+  grp_leg_noroute: "Немає зв’язку з",
   grp_leg_unverified: "не перевірено",
   grp_leg_nomark: "Немає мітки: потрібно оновити Nexbeat",
-  grp_leg_oldbridge: "Немає безпечного шляху: оновити Nexbeat має",
+  grp_leg_oldbridge: "Немає безпечного зв’язку: оновити Nexbeat має",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "Змініть PIN Fénix",
   fx3_pinviejo_body: "Ваш PIN має старий формат і більше не захищає копію вашого акаунта в Google, тому ми її звідти прибрали. Встановіть новий PIN (8 цифр або більше), і копія повернеться сама.",

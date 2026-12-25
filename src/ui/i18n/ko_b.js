@@ -718,10 +718,10 @@ export default {
   rel_mons: "{n}개월 전",
   grp_leg_via: "경유",
   grp_bridging: "내가 중계 중: 나를 통해 서로 듣고 있어요",
-  grp_leg_noroute: "경로 없음:",
+  grp_leg_noroute: "연결 없음:",
   grp_leg_unverified: "확인 안 됨",
   grp_leg_nomark: "표시 없음: Nexbeat 업데이트 필요",
-  grp_leg_oldbridge: "안전한 경로 없음: Nexbeat 업데이트 필요:",
+  grp_leg_oldbridge: "안전한 연결 없음: Nexbeat 업데이트 필요:",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "Fénix PIN을 변경하세요",
   fx3_pinviejo_body: "PIN이 이전 형식이라 Google에 있는 계정 사본을 더 이상 보호하지 못해 그곳에서 삭제했습니다. 새 PIN(8자리 이상)을 설정하면 사본이 자동으로 돌아옵니다.",

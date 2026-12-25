@@ -718,10 +718,10 @@ export default {
   rel_mons: "il y a {n} mois",
   grp_leg_via: "Via",
   grp_bridging: "Vous faites le pont : ils s'entendent grâce à vous",
-  grp_leg_noroute: "Aucune route vers",
+  grp_leg_noroute: "Pas de connexion avec",
   grp_leg_unverified: "non vérifié",
   grp_leg_nomark: "Sans marque : doit mettre à jour Nexbeat",
-  grp_leg_oldbridge: "Pas de route sûre : doit mettre à jour Nexbeat",
+  grp_leg_oldbridge: "Pas de connexion sûre : doit mettre à jour Nexbeat",
   // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
   fx3_pinviejo_title: "Changez votre PIN Fénix",
   fx3_pinviejo_body: "Votre PIN est d'un ancien format et ne protège plus la copie de votre compte sur Google : nous l'avons donc retirée. Choisissez un nouveau PIN (8 chiffres ou plus) et la copie revient d'elle-même.",
