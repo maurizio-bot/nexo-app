@@ -31,7 +31,7 @@ import { t } from './i18n.js';
 // Núcleo PURO reutilizado del modo solo (exportado desde tetris.js sin tocar el solo):
 import { COLS, ROWS, COLORS, newGame, tryMove, tryRotate, step, hardDrop, softDrop, addGarbage, serializeGame, restoreGame } from './tetris.js';
 import { makeGameSaver, loadGameSaves } from './game_saves.js';
-import { botonPausa, capaPausa, cuentaAtras, paraCuenta } from './pausa_juego.js';
+import { botonPausa, botonCerrar, pieAlFinal, capaPausa, cuentaAtras, paraCuenta } from './pausa_juego.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var GARBAGE_FOR = [0, 1, 2, 3, 4];      // líneas que hago → filas de basura que mando (1→1, 2→2, 3→3, 4→4). #dueño 06-11:
@@ -226,7 +226,7 @@ function _openOverlay(gid) {
   var head = document.createElement('div'); head.className = 'tetris-head';
   var title = document.createElement('div'); title.className = 'tetris-title'; title.textContent = t('chat_tvs_title', 'Tetris versus');
   var stat = document.createElement('div'); stat.className = 'tetris-stat tvs-stat';
-  head.appendChild(title); head.appendChild(stat); head.appendChild(botonPausa(function() { _pausa(g); }));
+  head.appendChild(title); head.appendChild(stat); head.appendChild(botonPausa(function() { _pausa(g); })); head.appendChild(botonCerrar(_closeOverlay));
   var boardWrap = document.createElement('div'); boardWrap.className = 'tetris-board-wrap';
   var canvas = document.createElement('canvas'); canvas.className = 'tetris-canvas'; boardWrap.appendChild(canvas);
   var pad = document.createElement('div'); pad.className = 'tetris-pad';
@@ -270,7 +270,7 @@ function _sizeCanvas(canvas) {
   var vh = _altoLibre();
   var wrapW = wrap.clientWidth || 0;
   var availW = wrapW > 40 ? wrapW : Math.min(vw - 28, 460);
-  var availH = Math.max(260, vh - 234);     // un poco más de cromo (línea de estado del rival)
+  var ov = document.getElementById('tvs-overlay'), availH = Math.max(260, vh - (ov && ov.classList.contains('juego-fin') ? 256 : 206));
   var cell = Math.max(14, Math.floor(Math.min(availW / COLS, availH / ROWS)));
   var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
   canvas.width = cell * COLS * dpr; canvas.height = cell * ROWS * dpr;
@@ -279,6 +279,7 @@ function _sizeCanvas(canvas) {
 }
 function _render(g) {
   var ov = document.getElementById('tvs-overlay'); if (!ov || openGid !== g.gid) return;
+  if (pieAlFinal(ov, g.over)) _sizeCanvas(ov.querySelector('.tetris-canvas'));
   _capa(ov, g);
   var stat = ov.querySelector('.tvs-stat');
   if (stat) {

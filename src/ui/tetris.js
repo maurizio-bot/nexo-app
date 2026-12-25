@@ -11,6 +11,7 @@
  */
 import { _showInfoToast, _altoLibre } from './ui_bits.js';
 import { t } from './i18n.js';
+import { botonPausa, botonCerrar, pieAlFinal } from './pausa_juego.js';
 
 var COLS = 10, ROWS = 20;
 var LB_KEY = 'nexo_tetris_scores_v1';
@@ -226,11 +227,8 @@ function _openTetrisWith(G0, paused) {
   var head = document.createElement('div'); head.className = 'tetris-head';
   var title = document.createElement('div'); title.className = 'tetris-title'; title.textContent = G0.dia ? t('game_dia_t', 'Reto de hoy') : t('game_tetris_name', 'Tetris');
   var stat = document.createElement('div'); stat.className = 'tetris-stat';
-  var pauseBtn = document.createElement('button'); pauseBtn.type = 'button'; pauseBtn.className = 'tetris-pause-btn'; pauseBtn.textContent = '⏸';
-  pauseBtn.setAttribute('aria-label', t('game_pause', 'Pausa'));
-  pauseBtn.style.cssText = 'margin-left:auto;padding:6px 12px;border:none;border-radius:10px;font-size:18px;color:#fff;background:rgba(255,255,255,0.14);cursor:pointer;';
-  pauseBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); if (_paused) _resumeTetris(); else _pauseTetris('user'); });
-  head.appendChild(title); head.appendChild(stat); head.appendChild(pauseBtn);
+  var pauseBtn = botonPausa(function() { if (_paused) _resumeTetris(); else _pauseTetris('user'); }); pauseBtn.classList.add('tetris-pause-btn');
+  head.appendChild(title); head.appendChild(stat); head.appendChild(pauseBtn); head.appendChild(botonCerrar(_closeSaving));
   var boardWrap = document.createElement('div'); boardWrap.className = 'tetris-board-wrap';
   var canvas = document.createElement('canvas'); canvas.className = 'tetris-canvas'; boardWrap.appendChild(canvas);
   // Controles
@@ -311,14 +309,14 @@ function _sizeCanvas(canvas) {
   var wrap = canvas.parentNode; if (!wrap) return;
   // #dueño 05-11: el tablero salía MINÚSCULO. Causa: se medía wrap.clientHeight, pero el wrap es flex:1 dentro de un
   // panel de alto automático → su alto depende del canvas, que depende de su alto (círculo); a veces daba un valor chico
-  // y la celda colapsaba al mínimo. Ahora el ALTO se saca de la VENTANA menos el «cromo» (cabecera+controles+pie ≈ 212 px)
+  // y la celda colapsaba al mínimo. Ahora el ALTO se saca de la VENTANA menos el «cromo» (cabecera y controles; al terminar, también el pie)
   // y el ANCHO del contenedor (ese sí es fiable). Así el tablero usa casi toda la pantalla.
   var vw = (typeof window !== 'undefined' && window.innerWidth) || 360;
   var vh = _altoLibre();
   var wrapW = wrap.clientWidth || 0;
   var availW = wrapW > 40 ? wrapW : Math.min(vw - 28, 460);
-  var availH = Math.max(260, vh - 260);
-  var cell = Math.max(16, Math.floor(Math.min(availW / COLS, availH / ROWS)));
+  var ov = document.getElementById('tetris-overlay'), availH = Math.max(260, vh - (ov && ov.classList.contains('juego-fin') ? 256 : 206));
+  var cell = Math.max(14, Math.floor(Math.min(availW / COLS, availH / ROWS)));
   var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
   canvas.width = cell * COLS * dpr; canvas.height = cell * ROWS * dpr;
   canvas.style.width = (cell * COLS) + 'px'; canvas.style.height = (cell * ROWS) + 'px';
@@ -326,6 +324,7 @@ function _sizeCanvas(canvas) {
 }
 function _render(G, canvas, stat, list) {
   if (stat) stat.textContent = t('game_tetris_score', 'Puntos ') + G.score + ' · ' + t('game_tetris_lines', 'Líneas ') + G.lines + ' · ' + t('game_tetris_level', 'Nivel ') + (G.level + 1);
+  var ov = document.getElementById('tetris-overlay'); if (ov && pieAlFinal(ov, G.over)) _sizeCanvas(canvas);
   var ctx = canvas.getContext && canvas.getContext('2d'); if (!ctx) return;      // jsdom: sin canvas, solo lógica
   var cell = canvas._cell || 16, dpr = canvas._dpr || 1; ctx.save(); ctx.scale(dpr, dpr);
   ctx.fillStyle = '#0a1020'; ctx.fillRect(0, 0, COLS * cell, ROWS * cell);
@@ -442,6 +441,7 @@ try {
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() { try { if (document.visibilityState === 'hidden' && openG && !openG.over) { _pauseTetris('user'); saveRun(openG); } } catch (e) {} });
     window.__nexoTetrisOpenState = function() { var G = openG; return G ? { score: G.score, lines: G.lines, level: G.level, over: G.over, paused: _paused, grid: G.grid.map(function(row) { return row.map(function(c) { return c || '.'; }).join(''); }), piece: G.piece ? { type: G.piece.type, x: G.piece.x, y: G.piece.y } : null, next: G.nextType } : null; };
     window.__nexoTetrisSaved = function() { return _saved; };
+    window.__nexoTetrisAcaba = function() { if (openG) openG.over = true; };
     window.__nexoTetrisPlay = function(k) { var G = openG; if (!G || G.over || _paused) return false; if (k === 'L') tryMove(G, -1, 0); else if (k === 'R') tryMove(G, 1, 0); else if (k === 'U') tryRotate(G); else if (k === 'D') softDrop(G); else if (k === 'H') hardDrop(G); return true; };
     window.__nexoTetrisOpenAdd = function(n) { if (openG && !openG.over) openG.score += n | 0; };   // pruebas (puntajes.js)
   }

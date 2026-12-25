@@ -17,7 +17,7 @@ import { _showInfoToast, _altoLibre } from './ui_bits.js';
 import { recordGameResult } from './game_stats.js';
 import { isMuted } from './chat_mute.js';
 import { vaultDeleteMessage, vaultFindContactByNexoId } from '../vault/vault_manager.js';
-import { botonPausa, capaPausa, cuentaAtras, paraCuenta } from './pausa_juego.js';
+import { botonPausa, botonCerrar, capaPausa, cuentaAtras, paraCuenta } from './pausa_juego.js';
 import { t } from './i18n.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/, VIGE_MS = 15 * 60000, MAX_N = 4000, MAX_COLA = 200, MAX_PARTIDAS = 40, AVISO_MS = 20000, NO_MS = 5000;
@@ -193,7 +193,7 @@ function _pinta(g) {
   }
   if (aviso !== null) { if (g.rechazada || !campo.querySelector('canvas')) campo.textContent = ''; var v = campo.querySelector('.duelo-aviso') || campo.appendChild(_el('div', 'duelo-aviso')); v.textContent = aviso; }
   // Jugando, cerrar va ARRIBA (dueño 24-12): abajo está el pulgar, y un toque sin querer era perder la partida
-  if (g.fase === 'juego') { x = _boton('duelo-x', t('chat_close', 'Cerrar'), function() { cierraDuelo(); }); /* con texto: ninguna «x» en pantalla (dueño 03-12) */ ov.querySelector('.tetris-head').appendChild(x); ov.querySelector('.tetris-head').appendChild(botonPausa(function() { _pausa(g); })); _cambio(); }
+  if (g.fase === 'juego') { x = botonCerrar(function() { cierraDuelo(); }); ov.querySelector('.tetris-head').appendChild(x); ov.querySelector('.tetris-head').appendChild(botonPausa(function() { _pausa(g); })); _cambio(); }
   else pie.appendChild(_boton('tetris-close', g.fase === 'invitado' ? t('duelo_ahora_no', 'Ahora no') : t('chat_close', 'Cerrar'), function() { cierraDuelo(); }));
   pintaMarcador(g);
 }

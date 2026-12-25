@@ -8,6 +8,10 @@ function _el(tag, cls, txt) { var e = document.createElement(tag); e.className =
 function _boton(cls, txt, fn) { var b = _el('button', cls, txt); b.type = 'button'; b.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); fn(); }); return b; }
 /** ⏸ de 44 px, arriba a la izquierda, frente a la ✕. */
 export function botonPausa(fn) { var b = _boton('duelo-p', '⏸', fn); b.setAttribute('aria-label', t('game_pause', 'Pausa')); return b; }
+/** «Cerrar» arriba a la derecha mientras se juega: abajo está el pulgar (dueño 24-12). Con texto: ninguna «x» en pantalla (dueño 03-12). */
+export function botonCerrar(fn) { return _boton('duelo-x', t('chat_close', 'Cerrar'), fn); }
+/** Tetris: jugando, los botones van arriba y no hay pie; al terminar, al revés. true si cambió (hay que volver a medir el tablero). */
+export function pieAlFinal(ov, fin) { var ya = ov.classList.contains('juego-fin'); ov.classList.toggle('juego-fin', !!fin); return ya !== !!fin; }
 /** La capa encima del juego. o = null la quita; { texto, sigue: fn } con «Reanudar»; { texto, nueva: fn } con «Nueva partida»; { num } la cuenta, que deja
  *  pasar el dedo: si naciera en la capa, al quitarla el juego ya no lo oiría. */
 export function capaPausa(cont, o) {

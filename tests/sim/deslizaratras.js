@@ -214,6 +214,19 @@ async function corre(browser, parte) {
   if (shots) await A.screenshot({ path: path.join(shots, 'clasif_360.png') });
   await ev(() => window.__nexoCloseGamePicker()); await sleep(200);
 
+  // Tetris, Reto de hoy y Tetris versus: jugando, «Cerrar» y ⏸ van ARRIBA, lejos de los botones de bajar; abajo solo al terminar. Y cabe.
+  for (const [n, sel, abre, acaba, cierra] of [
+    ['tetris', '#tetris-overlay', () => { window.__nexoOpenTetris(); }, () => window.__nexoTetrisAcaba(), () => window.__nexoCloseTetris()],
+    ['reto', '#tetris-overlay', (id) => { window.__nexoOpenGamePicker(id); Array.from(document.querySelectorAll('.game-pick-item')).find((x) => /📅/.test(x.textContent)).click(); }, () => window.__nexoTetrisAcaba(), () => window.__nexoCloseTetris()],
+    ['tvs', '#tvs-overlay', (id) => { window.__tvs = window.__nexoTvsStart(id); window.__nexoTvsOnAction(id, { g: 'tetvs', gid: window.__tvs, seq: 1, e: 'hola' }); }, () => window.__nexoTvsTopOut(window.__tvs), () => window.__nexoCloseTvs()]]) {
+    const mide = () => ev((q) => { const o = document.querySelector(q), pa = o.querySelector('.tetris-panel').getBoundingClientRect(), pad = o.querySelector('.tetris-pad').getBoundingClientRect(); return { arr: pa.top, aba: pa.bottom, alto: innerHeight, pad: pad.top, bot: Array.from(o.querySelectorAll('button:not(.tetris-btn)')).map((b) => { const c = b.getBoundingClientRect(); return { t: b.textContent, a: c.top, b: c.bottom, w: c.width, h: c.height }; }).filter((b) => b.w > 0) }; }, sel);
+    await ev(abre, NX); await waitFor(() => ve(sel)); await sleep(400); const j = await mide(); if (shots) await A.screenshot({ path: path.join(shots, n + '_360.png') });
+    check('N_' + n + '_cerrar_lejos', j.bot.length === 2 && j.bot.some((b) => /Cerrar/.test(b.t)) && j.bot.every((b) => b.b < j.pad - 200 && b.w >= 44 && b.h >= 44) && j.arr >= 0 && j.aba <= j.alto, j);
+    await ev(acaba); await sleep(1200); const f = await mide();
+    check('N_' + n + '_fin', f.bot.length === 2 && f.bot.every((b) => b.a > f.pad && b.h >= 40) && f.bot.some((b) => /Cerrar/.test(b.t)) && f.arr >= 0 && f.aba <= f.alto, f);
+    await ev(cierra); await sleep(300);
+  }
+
   // Tenis (dueño 24-12 22:52 UTC): el pulgar va DEBAJO de la raqueta; ahí se mueve la raqueta y no hay ningún «Cerrar» que toque sin querer
   const tn = await ev((id) => {
     window.__nexoOpenGamePicker(id);
