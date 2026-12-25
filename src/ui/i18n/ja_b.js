@@ -982,4 +982,7 @@ export default {
   tope_ask_note: "見終わったファイルのうち最も古いものです（{s}）。この端末から削除され、元に戻せません。",
   tope_ask_ok: "削除して上限を設定",
   tope_gone: "空き容量を増やすため削除しました",
+  est_linea_uno: "新しいステータス1件",
+  est_linea_n: "新しいステータス{n}件",
+  chat_pista_op: "オプションを見る",
 };

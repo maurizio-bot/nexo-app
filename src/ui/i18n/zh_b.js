@@ -982,4 +982,7 @@ export default {
   tope_ask_note: "这些是你已看过的最旧文件（{s}）。它们会从这部手机移除，且无法恢复。",
   tope_ask_ok: "移除并设置上限",
   tope_gone: "已移除以释放空间",
+  est_linea_uno: "1 条新状态",
+  est_linea_n: "{n} 条新状态",
+  chat_pista_op: "查看选项",
 };

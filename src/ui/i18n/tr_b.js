@@ -982,4 +982,7 @@ export default {
   tope_ask_note: "Bunlar daha önce gördüğün en eski dosyalar ({s}). Bu telefondan kaldırılır ve geri getirilemez.",
   tope_ask_ok: "Kaldır ve sınırı ayarla",
   tope_gone: "Yer açmak için kaldırıldı",
+  est_linea_uno: "1 yeni durum",
+  est_linea_n: "{n} yeni durum",
+  chat_pista_op: "Seçenekleri gör",
 };
