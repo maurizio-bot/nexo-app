@@ -3,7 +3,7 @@
  * PORQUÉ: al que se le recorta el puente (gw_recorte.js) le bastaba con que Jump le dejara el texto a un vecino con internet.
  *  - Cada anuncio de rutas dice a quién llego por internet (`i`), para que quien pide lo sepa antes de darlo.
  *  - Quien presta lo cuenta en SU cuenta de esa persona (gw_presta.js): agotados sus 50 KB, el mensaje espera aquí hasta que haya Bluetooth
- *    o cambie el día. Los ✓✓ y lo demás que no es un mensaje no se frenan.
+ *    o cambie el día. Un archivo (F-178), de la cuenta de archivos. Los ✓✓ y lo demás que no es un mensaje no se frenan.
  *  - En roaming con datos no presto (dueño 25-12): no anuncio lo que solo alcanzo por internet y lo que ya tengo de otros espera, ✓✓ incluidos.
  */
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -29,9 +29,12 @@ export const SALTO_GW = {
     if (item.prev && !_esNet(item.prev) && _esNet(hop.deviceId) && this._enRoaming()) return false;
     if (!pre || !item.prev || item.gwDe || _esNet(item.prev) || !_esNet(hop.deviceId) || (item.kind === 'pkt' && !item.reliable)) return true;
     var de = _nid(this.ble._macToNexoId && this.ble._macToNexoId.get(_mac(item.prev))) || item.prev;
-    if (pre.sube(de, item.prev, item.size || (item.data || '').length)) { item.gwDe = de; return true; }
+    var gw = this.ble.net.gw, n = item.size || (item.data || '').length;
+    if (item.kind === 'file') { // F-178: un archivo gasta de lo de los archivos, no de sus textos
+      if (pre.pasa(gw, de, item.prev, n) && gw._blobSpend(de, n, item.prev)) { pre.gasta(gw, de, item.prev, n); item.gwDe = de; item.gwN = n; return true; }
+    } else if (pre.sube(de, item.prev, n, gw, item.prev)) { item.gwDe = de; return true; }
     if (!item.gwDicho) { item.gwDicho = true; console.log('[JUMP] ' + item.id + ' de ' + de + ': gastó lo que le presto hoy; espera a que haya Bluetooth'); }
     return false;
   },
-  _saltoPresto(item) { var pre = item.gwDe && this._gwPre(); if (pre) pre.salto(item.gwDe); }
+  _saltoPresto(item) { var pre = item.gwDe && this._gwPre(); if (pre) pre.salto(item.gwDe, item.gwN); }
 };

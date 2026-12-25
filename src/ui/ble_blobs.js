@@ -370,7 +370,11 @@ export const BLE_BLOB_METHODS = {
               console.log('[JUMP] ' + fileId + ' (' + Math.round(base64Data.length * 3 / 4 / 1024) + ' KB) no cabe por Bluetooth: no va por el puente ' + rh.via + ', espera Wi-Fi/internet con ' + uuid);
               rh = null;
             }
+            // F-178: un salto que acaba en el internet de otro, sin internet propio, también gasta de mis megas; sin sitio, espera
+            var mb = rh && rh.net && self.net && self.net.gw && !self.net._realOpenCount() ? self.net.gw.mb : null;
+            if (mb && !mb.cabe(base64Data.length)) { console.log('[JUMP] ' + fileId + ': sin megas de internet prestado, espera'); rh = null; } // i18n-ok: registro
             if (rh) {
+              if (mb) { var de0 = resolve, no0 = reject, mk = 's' + String(fileId).slice(-15); mb.abre(mk, base64Data.length); resolve = function(v) { mb.paga(mk, base64Data.length); mb.cierra(mk); de0(v); }; reject = function(e) { mb.cierra(mk); no0(e); }; }
               deviceId = rh.deviceId;
               meta = Object.assign({}, meta || {}, { dst: uuid });
               console.log('[JUMP] Adjunto ' + fileId + ' a ' + uuid + ' por ' + rh.via);

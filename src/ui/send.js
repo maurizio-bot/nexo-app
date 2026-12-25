@@ -4,6 +4,7 @@
  * cámara y anotar el último mensaje de cada chat.
  */
 import { gwAvisoArchivo } from './gw_aviso.js';
+import { grupoEspera, grupoEsperaInicia, grupoSale } from './grupo_espera.js'; // F-178
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { MAX_BLE_FILE_BYTES, _maxB64For, _tooBigMessage } from './media_limits.js';
 import { _PREVIEW_BY_TYPE, _canUpgradeStatus, _cut, _getCurrentContactId, _getDomMessageStatus, _normId } from './chat_format.js';
@@ -70,11 +71,41 @@ export var GROUP_MAX_BYTES = Math.floor(GROUP_MAX_CHARS * 3 / 4) - 4096; // lo q
 // Fase C (2971): con internet propio, una foto/vídeo/archivo al grupo se sube UNA vez al buzón de archivos (hasta 5 MB) y cada
 // miembro recibe un puntero dentro del sobre; por debajo de este tamaño sigue yendo dentro del sobre (más barato que los relés).
 var GROUP_BLOB_MIN_CHARS = 60000;
+// F-178: con solo internet prestado, los adjuntos de un grupo van también al buzón de archivos, del tamaño que sean: se sube UNA vez y se cuenta como
+// archivo. Dentro del sobre iría entero a cada miembro, como si fuera texto
+function _soloPrestado(net) { return typeof net.gwOnly === 'function' && net.gwOnly() && !!net.gw && !!net.gw.mb; }
 export function _groupBlobCap() {
   var bi = window.bleInterface, ack = bi && bi.ackSystem, net = bi && bi.net;
-  if (!ack || typeof ack.stageBlobFor !== 'function' || !net || typeof net.online !== 'function' || !net.online() || (typeof net.gwOnly === 'function' && net.gwOnly()) || window.NEXO_BLOB_MAILBOX === false) return 0;
+  if (!ack || typeof ack.stageBlobFor !== 'function' || !net || typeof net.online !== 'function' || !net.online() || window.NEXO_BLOB_MAILBOX === false) return 0;
+  if (_soloPrestado(net)) return Math.floor(net.gw.fileMaxB64() * 3 / 4); // F-178
   return BLOB_MAILBOX_MAX_BYTES;
 }
+
+// Fase C (2971): se cifra y sube UNA vez al buzón de archivos; cada miembro recibe dentro del sobre un puntero chiquito
+// (antes: el archivo entero dentro del sobre, una vez POR MIEMBRO, tope ~1 MB). Un adjunto con puntero vigente (reenvío)
+// va por referencia: 0 subidas. Si no hay relés, lo que cabe en el sobre va como siempre; lo demás, ✗ con aviso.
+// F-178: con solo internet prestado no va nunca en el sobre; lo que no sale espera (grupo_espera.js).
+function _grupoBlob(contactId, msgId, type, payload, meta) {
+  var bi = window.bleInterface, gsA = bi.groups, gObj = gsA.get(contactId), gMe = typeof gsA._me === 'function' ? gsA._me() : null;
+  var gMembers = ((gObj && gObj.members) || []).filter(function(m) { return m !== gMe; });
+  var gMeta = Object.assign({ type: type }, meta || {}); delete gMeta.to;
+  return bi.ackSystem.stageBlobFor(msgId, payload, gMeta, gMembers).then(function(ptr) {
+    grupoSale(msgId);
+    try { vaultSetMessageFields(contactId, msgId, { metaMerge: { blobPtr: ptr } }).catch(function() {}); } catch (e) {}
+    var wireMeta = Object.assign({}, gMeta, { ptr: 1, size: ptr.raw }); delete wireMeta.blobPtr;
+    gsA.sendText(contactId, JSON.stringify({ type: 'attachment', attachmentType: type, payload: 'ptr', meta: wireMeta, ptr: ptr }), msgId);
+  }).catch(function(e) {
+    if (e && e.sinMegas || _soloPrestado(bi.net)) { grupoEspera(contactId, msgId); return; }
+    var gstr = JSON.stringify({ type: 'attachment', attachmentType: type, payload: payload, meta: meta || {} }), cabe = gstr.length <= GROUP_MAX_CHARS;
+    console.warn('[BLOB] grupo ' + msgId + ': ' + (e && e.message) + (cabe ? ' → va dentro del sobre como siempre' : ' → no se pudo subir'));
+    grupoSale(msgId);
+    if (cabe) { gsA.sendText(contactId, gstr, msgId); return; }
+    _grupoNo(contactId, msgId);
+    _showPermissionError(t('chat_group_blob_fail', 'No se pudo subir el archivo al grupo (sin relés): prueba de nuevo con internet'));
+  });
+}
+function _grupoNo(cid, id) { _updateMessageStatus(id, 'failed'); _updateMessageStorageStatus(id, 'failed', cid); }
+grupoEsperaInicia(function(m, x) { return m ? _grupoBlob(x.cid, x.id, m.attachmentType, m.attachmentPayload, m.attachmentMeta) : _grupoNo(x.cid, x.id); });
 
 // 3170 (usuarios 17-11: «las fotos se ven mal»): ¿la foto a este chat sale por un camino rápido? (cámara.js _photoTarget: 1600 px
 // si sí, 1280 px si no). Un contacto: _fastReach. Un GRUPO: si va al buzón de archivos (internet propio: una subida a los relés),
@@ -163,7 +194,7 @@ export function _sendAttachment(type, payload, meta, opts) {
     var gstr = JSON.stringify(attachmentData);
     // 3348 (diag. 26-11: un adjunto de grupo de ~260 KB ENTERO dentro del sobre, a cada miembro, por internet en 45 trozos de 8000 con
     // reintentos de ventana → los relés limitaron y castigaron la dirección): la nota de voz también va al buzón (antes no entraba aquí)
-    var viaBlob = (type === 'image' || type === 'video' || type === 'file' || type === 'audio') && _groupBlobCap() > 0 && (gstr.length > GROUP_BLOB_MIN_CHARS || !!(meta && meta.blobPtr)) && blobMailboxEligible(payload, meta);
+    var viaBlob = (type === 'image' || type === 'video' || type === 'file' || type === 'audio') && _groupBlobCap() > 0 && (gstr.length > GROUP_BLOB_MIN_CHARS || !!(meta && meta.blobPtr) || _soloPrestado(window.bleInterface.net)) && blobMailboxEligible(payload, meta);
     if (!viaBlob && gstr.length > GROUP_MAX_CHARS) {
       _showPermissionError(t('chat_too_big_group', 'Demasiado grande para un grupo (') + (gstr.length * 3 / 4 / 1048576).toFixed(1) + t('chat_max_mb', ' MB). Máximo ~') + (GROUP_MAX_CHARS * 3 / 4 / 1048576).toFixed(1) + t('chat_mb_for_now', ' MB por ahora.'));
       return;
@@ -171,22 +202,7 @@ export function _sendAttachment(type, payload, meta, opts) {
     if (showHere) _renderMessage(localMsg, true);
     try { if (window.vaultAppendMessage) vaultAppendMessage(contactId, localMsg); } catch (e) {}
     if (viaBlob) {
-      // Fase C (2971): se cifra y sube UNA vez al buzón de archivos; cada miembro recibe dentro del sobre un puntero chiquito
-      // (antes: el archivo entero dentro del sobre, una vez POR MIEMBRO, tope ~1 MB). Un adjunto con puntero vigente (reenvío)
-      // va por referencia: 0 subidas. Si no hay relés, lo que cabe en el sobre va como siempre; lo demás, ✗ con aviso.
-      var ackB = window.bleInterface.ackSystem, gObj = gsA.get(contactId), gMe = typeof gsA._me === 'function' ? gsA._me() : null;
-      var gMembers = ((gObj && gObj.members) || []).filter(function(m) { return m !== gMe; });
-      var gMeta = Object.assign({ type: type }, meta || {}); delete gMeta.to;
-      ackB.stageBlobFor(msgId, payload, gMeta, gMembers).then(function(ptr) {
-        try { vaultSetMessageFields(contactId, msgId, { metaMerge: { blobPtr: ptr } }).catch(function() {}); } catch (e) {}
-        var wireMeta = Object.assign({}, gMeta, { ptr: 1, size: ptr.raw }); delete wireMeta.blobPtr;
-        gsA.sendText(contactId, JSON.stringify({ type: 'attachment', attachmentType: type, payload: 'ptr', meta: wireMeta, ptr: ptr }), msgId);
-      }).catch(function(e) {
-        console.warn('[BLOB] grupo ' + msgId + ': ' + (e && e.message) + (gstr.length <= GROUP_MAX_CHARS ? ' → va dentro del sobre como siempre' : ' → no se pudo subir'));
-        if (gstr.length <= GROUP_MAX_CHARS) { gsA.sendText(contactId, gstr, msgId); return; }
-        _updateMessageStatus(msgId, 'failed'); _updateMessageStorageStatus(msgId, 'failed', contactId);
-        _showPermissionError(t('chat_group_blob_fail', 'No se pudo subir el archivo al grupo (sin relés): prueba de nuevo con internet'));
-      });
+      _grupoBlob(contactId, msgId, type, payload, meta);
       return msgId;
     }
     gsA.sendText(contactId, gstr, msgId);
