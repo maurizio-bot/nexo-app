@@ -49,8 +49,8 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   await openChatWith(A, 'B'); sendText(A, 'hola');
   r.contactos_s = await wait(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'hola'), 40);
   radio.block(nA, nB);
-  const linea = () => wait(() => A.win.bleInterface.net.canReach(idB) && B.win.bleInterface.net.canReach(idA) && A.win.bleInterface.linkOf(idB) === 'net', 60);
-  r.en_linea_s = await linea(); if (r.en_linea_s === null) { fallos.push('no se ven por internet'); return fin(); }
+  const linea = () => wait(() => A.win.bleInterface.net.canReach(idB) && B.win.bleInterface.net.canReach(idA) && A.win.bleInterface.linkOf(idB) === 'internet', 60);
+  r.en_linea_s = await linea(); if (r.en_linea_s === null) { fallos.push('no se ven por internet ' + JSON.stringify([A.win.bleInterface.net.canReach(idB), B.win.bleInterface.net.canReach(idA), A.win.bleInterface.linkOf(idB)])); return fin(); }
   const pide = () => logs.filter((l) => /\[B\].*Desatasco con .*: le pido que reenvíe/.test(l)).length, vuelve = () => logs.filter((l) => /\[B\].*llega repetido y no está guardado/.test(l)).length;
   // la app se cierra y se abre: lo del teléfono sigue, salvo lo que ya no cabía en la lista de lo atendido (300)
   const reabrir = async (olvida) => {
