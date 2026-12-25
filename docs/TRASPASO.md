@@ -1,7 +1,7 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
 ## S = A en TANDAS (releva a S-25dic-aq, 25-12 02:06 UTC, tope de contexto)
 - EN CI: rev/0a668f3 = claude/junta-s15 (D-15b, F-168, SEG-Q actualizador, T-MEDIO 1.ª versión), run 51705416720 desde las 01:56. Verde: aviso a coordinación, que publica. Roja: raíz y commit nuevo en esa rama; reofreceotros.js O6 es T-REOF (COLA_S), sin causa hallada
-- D-13: claude/d13-tope (hecha y verde en local). FALTA: juntar claude/latigo-sin-tope (de coordinación, encima de rev/0a668f3) cuando suba, NOVEDADES (5 idiomas), --cambio, subir encima y el visto del dueño a las capturas, que lo pide coordinación. Lo de la 2.ª lectura en frío, en su fila
+- D-13: claude/d13-tope @ 526691ffe. PRIMERO: la 2.ª lectura halló una ALTA (borra archivos que nadie vio) y 4 menores, sin arreglar: final de nexo-private docs/D-13_ESTUDIO_25-12.md. Después: juntar claude/latigo-sin-tope (de coordinación, encima de rev/0a668f3) cuando suba, NOVEDADES (5 idiomas), --cambio, subir encima y el visto del dueño a las capturas, que lo pide coordinación
 - ORDEN (coordinación): F-170 (relés que frenan por identificarse y las tres medidas que engañan; SIN conexión única app/nativo; nexo-private diagnosticos/ANALISIS_S23_3812_24-12.md, C) → F-110 (botón tipo radio: primero diseño y capturas)
 - Regla del dueño 25-12: todo tope o límite que se note y no haya pedido se le dice antes de publicar; anotarlo en la fila
 - B (F71) lleva F-169: lan.js, chat_stream_path.js, ble_links.js _wakeSleepingPeer, src/core/ruta. No tocarlos sin avisar
