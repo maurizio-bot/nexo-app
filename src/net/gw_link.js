@@ -34,6 +34,7 @@ import { BLOB_KIND, FETCH_BATCH } from './blob_mailbox.js';
 import { helped, noteHelp, GW_TEXT_MAX } from './gw_helpers.js';
 import { GW_PASO } from './gw_paso.js';
 import { GwRecorte } from './gw_recorte.js';
+import { GwPresta } from './gw_presta.js';
 import { GW_WD_METHODS, GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH, SRV_BYTES_MIN } from './gw_wd.js';
 export { GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH };
 
@@ -175,6 +176,7 @@ export class GwLink {
   constructor(net) {
     this.net = net;
     this.rec = new GwRecorte(net); // F-150: lo que puedo pedir prestado si no presto
+    this.pre = new GwPresta();     // F-150: lo que presto, contado aquí
     // lado del que NO tiene internet (cliente)
     this.offers = new Map();   // nx del vecino → { dev, urls, at }
     this.asked = new Map();    // nx → hasta cuándo no se le vuelve a preguntar
@@ -361,12 +363,12 @@ export class GwLink {
     // decirle el mío sin saber que es él se lo diría a cualquiera
     if (z && p.op === 'q' && p.pa !== 1 && !rel._duenoReal(deviceId) && rel._isContact(from)) {
       var ps = this._porSaber || (this._porSaber = new Map());
-      ps.set(_mac(deviceId), { from: from, at: Date.now() }); if (ps.size > 50) ps.delete(ps.keys().next().value);
+      ps.set(_mac(deviceId), { from: from, at: Date.now(), n: p.n === 1 }); if (ps.size > 50) ps.delete(ps.keys().next().value);
       return true;
     }
     if (z) from = z.n;
     switch (p.op) {
-      case 'q': this._srvAsk(from, deviceId); break;
+      case 'q': this._srvAsk(from, deviceId, p.n === 1); break;
       case 'o': this._srvOpen(from, deviceId, p); break;
       case 'f': this._srvUp(from, deviceId, p); break;
       case 'c': { var kc = this._srvKey(from, deviceId, p.s), sc = this.sess.get(kc); if (sc && this._sameLink(sc.dev, deviceId)) this._srvClose(kc, 'el otro la cerró', true); break; } // T-G1: solo desde su enlace
@@ -437,6 +439,7 @@ export class GwLink {
     });
     if (this.bridges.size >= GW_MAX) return;
     // Preguntar a los vecinos
+    var rel = this.ble() && this.ble().relay, need = !!(rel && now - (rel.needAt || 0) < GW_NEED_MS);
     var askedNow = 0;
     nb.forEach(function(dev, nx) {
       if (self.bridges.has(nx)) return;
@@ -445,7 +448,7 @@ export class GwLink {
       var n = self.unanswered.get(qn) || 0;
       self.unanswered.set(qn, n + 1);
       self.asked.set(qn, now + Math.min(GW_ASK_MAX_MS, GW_ASK_MS * Math.pow(2, n)));
-      self._tx(dev, { op: 'q' });
+      self._tx(dev, need ? { op: 'q', n: 1 } : { op: 'q' }); // F-150: n = tengo algo mío que mandar (solo así cuenta como falla no prestármelo)
       self.askAt.set(nx, now); askedNow++;
       console.log('[GW] Sin internet propio: pregunto a ' + nx + ' si me presta el suyo');
     });
@@ -456,7 +459,6 @@ export class GwLink {
     // vecino conectado presta internet → NEXO desconocidos cercanos, de paso. Con algo mío esperando, cada 30 s (Jump ya
     // conecta de paso por eso mismo); sin nada que mandar pero con un puente usado hace poco —espero la respuesta, que
     // quedó en MI buzón—, cada minuto; si no, cada 10 min. Por teléfono rige además la espera por fallos de Jump (1, 2, 4… min).
-    var rel = this.ble() && this.ble().relay, need = !!(rel && now - (rel.needAt || 0) < GW_NEED_MS);
     var recent = !!this._bridgeAt && now - this._bridgeAt < GW_RECENT_MS;
     var every = need ? GW_SEEK_MS : recent ? GW_SEEK_RECENT_MS : GW_SEEK_IDLE_MS;
     var since = this._seekAt || (need || recent ? 0 : this._realOffSince);
@@ -731,8 +733,10 @@ export class GwLink {
   }
   _realUrls() { var out = []; this.net.relays.forEach(function(r, u) { if (r.open && !r.gw) out.push(u); }); return out; }
 
-  _srvAsk(from, dev) {
-    var why = this._canShare();
+  _srvAsk(from, dev, conAlgo) {
+    var why = this._canShare(), corte = this._srvBlip(why, Date.now());
+    this.pre.pregunta(from);
+    if (conAlgo && why === 'sin internet' && !corte) this.pre.falla(); // F-150
     // 3050: quien me preguntó y le dije «no» se entera en cuanto tenga internet (antes no volvía a preguntar en 2 min)
     if (why !== 'ok') { this.askedBy.set(from, { dev: dev, at: Date.now() }); if (this.askedBy.size > 50) this.askedBy.delete(this.askedBy.keys().next().value); }
     else this.askedBy.delete(from);
@@ -793,6 +797,7 @@ export class GwLink {
     ws.onmessage = function(ev) {
       var d = ev && ev.data;
       if (typeof d !== 'string' || d.length > SRV_DOWN_MAX) return;
+      self.pre.baja(s, d); // F-150
       if (d.length > GW_TEXT_MAX && !helped(from)) { self.stats.rejected++; return; } // 3323: lo grande que baja, solo a quien me ayudó
       // parte 3: lo grande que baja (una foto, un trozo de archivo) también gasta del tope de bytes de quien lo pidió
       if (d.length > SRV_BYTES_MIN && !self._blobSpend(from, d.length, s.dev)) { self.stats.rejected++; return; }
@@ -853,6 +858,12 @@ export class GwLink {
         this._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', id, false, 'rate-limited: tope del puente']) });
         return;
       }
+      if (!this.pre.sube(from, lk, p.d.length)) { // F-150: no me ha ayudado y ya gastó sus 50 KB de hoy
+        this.stats.rejected++;
+        this._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', id, false, 'rate-limited: tope de textos del puente']) });
+        return;
+      }
+      this.pre.subido(s, id);
       s.evMin.push(now); d.n++;
       this._dayCount(this.linkDaily, lk, 1, Infinity); this._dayCount(this.totals, 'ev', 1, Infinity);
     }
@@ -923,8 +934,8 @@ export class GwLink {
 
   _srvTick(now) {
     var self = this;
+    var share = this._canShare(), blip = this._srvBlip(share, now); // antes de mirar si hay sesiones: el corte se mide siempre (F-150)
     if (!this.sess.size) return;
-    var share = this._canShare(), blip = this._srvBlip(share, now);
     var nb = this._neighbors();
     this.sess.forEach(function(s, k) {
       if (share !== 'ok' && !blip) self._srvClose(k, share, false);

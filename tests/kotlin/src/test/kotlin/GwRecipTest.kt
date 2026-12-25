@@ -111,4 +111,16 @@ class GwRecipTest {
         assertEquals(dia, GwRecip.dia(t, mx)); assertEquals(dia + 1, GwRecip.dia(t + 60_000, mx))
         assertEquals(dia + 1, GwRecip.dia(t, java.util.TimeZone.getTimeZone("UTC")))
     }
+
+    // ---- lo que cada persona sube por mi internet (GwRecipCaja.sube): una sola cuenta para la app y las dos instancias nativas ----
+    @Test fun loQueSubeCadaPersonaSeGuardaPorDia() {
+        val g = Disco(); var hoy = 100
+        val a = GwRecipCaja({ "" }, { }, { hoy }, { g.t }, { g.t = it }); val b = GwRecipCaja({ "" }, { }, { hoy }, { g.t }, { g.t = it })
+        assertEquals(500, a.sube("nxaaaaaaaa", 500)); assertEquals(700, b.sube("nxaaaaaaaa", 200)); assertEquals(10, b.sube("nxbbbbbbbb", 10))
+        assertEquals(700, a.sube("nxaaaaaaaa", 0), "con 0 solo se lee")
+        hoy = 101; assertEquals(0, a.sube("nxaaaaaaaa", 0)); assertEquals(5, a.sube("nxaaaaaaaa", 5))
+        for (i in 0..400) a.sube("nx" + i.toString().padStart(8, '0'), 1)
+        assertTrue(g.t.length < 12_000, "no crece sin fin"); assertEquals(5, a.sube("nxaaaaaaaa", 0), "sale antes quien menos subió")
+        g.t = "roto{"; assertEquals(3, a.sube("nxaaaaaaaa", 3))
+    }
 }
