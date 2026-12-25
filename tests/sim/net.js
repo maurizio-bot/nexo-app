@@ -101,7 +101,8 @@ const tokenOf = (nx, day) => crypto.createHash('sha256').update('nexo-lan|' + nx
   const ble0 = nA.sent.length;
   sendText(A, 'SECRETO-corto por internet');
   r.texto_llega_s = await waitFor(() => has(B, idA, (m) => m.content === 'SECRETO-corto por internet'), 30000);
-  r.texto_estado_A = await waitFor(() => ['delivered', 'read'].includes(status(A, 'SECRETO-corto por internet')), 20000) !== null ? status(A, 'SECRETO-corto por internet') : status(A, 'SECRETO-corto por internet');
+  // F-181: B tiene el chat abierto, así que tras el ✓✓ llega el leído. Se espera a él: con carga, uno y otro caían entre dos miradas y salía «read» o «delivered» al azar
+  r.texto_estado_A = await waitFor(() => status(A, 'SECRETO-corto por internet') === 'read', 20000) !== null ? 'read' : status(A, 'SECRETO-corto por internet');
   const largo = 'SECRETO-largo ' + 'abcdefghij'.repeat(300);
   sendText(A, largo);
   r.texto_largo_llega_s = await waitFor(() => has(B, idA, (m) => m.content === largo), 30000);
