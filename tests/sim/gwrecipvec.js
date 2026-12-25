@@ -11,14 +11,14 @@ const fin = (o) => { console.log('GWRECIPVEC ' + JSON.stringify(Object.assign({ 
   const v = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vectores', 'gw_recip.json'), 'utf8'));
   const malos = [];
   let pasos = 0;
-  for (const k of ['FALLAS', 'VENTANA_DIAS', 'SEMANAS_MAX', 'BYTES_DIA', 'LEVANTA_DIAS']) if (m.GW_RECIP[k] !== v[k]) malos.push({ n: k, dio: m.GW_RECIP[k], toca: v[k] });
+  for (const k of ['FALLAS', 'VENTANA_DIAS', 'SEMANAS_MAX', 'BYTES_DIA', 'LEVANTA_DIAS', 'NUEVA_DIAS']) if (m.GW_RECIP[k] !== v[k]) malos.push({ n: k, dio: m.GW_RECIP[k], toca: v[k] });
   for (const c of v.casos) {
     let r = new m.GwRecip('');
     c.pasos.forEach((p, i) => {
       pasos++;
       const [op, ...a] = p;
       if (op === 'guarda') { r = new m.GwRecip(r.texto()); return; }
-      if (op === 'bt' || op === 'presto' || op === 'visto') { r[op](...a); return; }
+      if (op === 'bt' || op === 'presto' || op === 'visto' || op === 'nace' || op === 'soy') { r[op](...a); return; }
       const toca = a.pop();
       const dio = r[op](...a);
       if (dio !== toca) malos.push({ n: c.n, paso: i, op: p, dio });

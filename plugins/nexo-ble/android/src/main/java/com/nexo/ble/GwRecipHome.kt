@@ -90,7 +90,7 @@ internal object GwRecipHome {
     }
 }
 
-// La app: {op, id, bytes} → {recortado, queda, semanas, aviso}. Sin op, solo lo lee.
+// La app: {op, id, bytes} → {recortado (o cuenta nueva), nueva, queda, semanas, aviso}. Sin op, solo lo lee.
 // Los vecinos (GwVecinos): {op:'red', id, abre} → red = lo que le digo a ese contacto, cifrado, o nada; {op:'oye', id, enlace, red}; {op:'rele'}; {op:'hora', ms} = la de quien me presta
 internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
     try {
@@ -108,10 +108,11 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
             "pidio" -> c.pidio()
             "abre" -> c.abre()
             "gasta" -> c.gasta(call.getString("id") ?: "", call.getInt("bytes") ?: 0)
+            "nace" -> c.nace((call.getString("id") ?: "").lowercase().take(12))
             "visto" -> c.visto()
             "" -> { }
             else -> { call.reject("operación desconocida"); return }
         }
-        call.resolve(JSObject(c.foto().also { if (sube >= 0) it.put("sube", sube); red?.let { x -> it.put("red", x) } }.toString()))
+        call.resolve(JSObject(c.foto((nexoAdvertisingId ?: "").lowercase().take(12)).also { if (sube >= 0) it.put("sube", sube); red?.let { x -> it.put("red", x) } }.toString()))
     } catch (e: Throwable) { call.reject("gwRecip: ${e.message}") }
 }

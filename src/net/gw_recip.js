@@ -3,9 +3,12 @@
 // cuanto presta, se levanta todo; si reincide sin prestar, 2, 4 y hasta 8 semanas. También es falla pedir, apagar el Bluetooth y dejarlo
 // apagado hasta la siguiente vez que lo usa. Si nadie le pide y no hace eso, nunca pasa nada.
 //
+// Una cuenta NUEVA (creada en este teléfono, no recuperada) empieza con los mismos 50 KB al día, entre todos los que le presten, hasta su
+// primer préstamo o siete días: si no, borrar los datos y crear otra devolvía el internet sin tope. Quien ya tenía cuenta no es nuevo.
+//
 // Solo la REGLA: sin red, disco ni reloj (quien llama pasa el día LOCAL como número, y guarda `texto()`). Gemelo en Kotlin: GwRecip.kt,
 // con los mismos vectores (tests/vectores/gw_recip.json). Qué es una falla (señal, modo avión, batería, tope) lo decide quien llama.
-export var GW_RECIP = { FALLAS: 3, VENTANA_DIAS: 7, SEMANAS_MAX: 8, BYTES_DIA: 50 * 1024, LEVANTA_DIAS: 30 };
+export var GW_RECIP = { FALLAS: 3, VENTANA_DIAS: 7, SEMANAS_MAX: 8, BYTES_DIA: 50 * 1024, LEVANTA_DIAS: 30, NUEVA_DIAS: 7 };
 var ID_MAX = 16; // del id del sobre basta el principio: solo distingue los de un mismo día
 
 function _n(x) { return typeof x === 'number' && isFinite(x) && x > 0 ? Math.floor(x) : 0; }
@@ -25,15 +28,23 @@ export function GwRecip(texto) {
   this.a = d.a === 1 ? 1 : 0;                         // recorte sin decir todavía a la persona
   this.l = {}; if (d.l && typeof d.l === 'object') for (var k in d.l) if (_n(d.l[k])) this.l[k] = _n(d.l[k]); // a quién le presté para quitar un recorte, y qué día
   this.q = _n(d.q);                                   // pidió ese día y luego lo apagó: pendiente de ver si sigue así
+  this.n = _n(d.n); this.ni = typeof d.ni === 'string' ? d.ni : ''; // cuenta creada aquí: qué día y cuál
 }
 GwRecip.prototype = {
-  texto: function() { return JSON.stringify({ f: this.f, u: this.u, h: this.h, s: this.s, gd: this.gd, gb: this.gb, gi: this.gi, b: this.b, p: this.p, q: this.q, a: this.a, l: this.l }); },
+  texto: function() { return JSON.stringify({ f: this.f, u: this.u, h: this.h, s: this.s, gd: this.gd, gb: this.gb, gi: this.gi, b: this.b, p: this.p, q: this.q, a: this.a, l: this.l, n: this.n, ni: this.ni }); },
   semanas: function() { return this.s; },
   recortado: function(hoy) {
     // Si el reloj estaba adelantado y vuelve a su hora, el recorte no puede durar más de lo suyo.
     if (this.h > hoy + 7 * this.s) this.h = hoy + 7 * this.s;
     return hoy < this.h;
   },
+  nace: function(hoy, id) { this.n = hoy; this.ni = String(id || ''); this.gd = 0; this.gb = 0; this.gi = []; },
+  soy: function(id) { if (id && this.n && id !== this.ni) { this.n = 0; this.ni = ''; } }, // recuperada o traída de otro teléfono: no es nueva
+  nueva: function(hoy) {
+    if (this.n > hoy + 1) this.n = hoy; // la fecha estaba adelantada
+    return this.n > 0 && this.u < this.n && hoy < this.n + GW_RECIP.NUEVA_DIAS;
+  },
+  limitado: function(hoy) { return this.recortado(hoy) || this.nueva(hoy); },
   // Me pidieron y no presté pudiendo. dia = el de la falla; hoy = el de ahora. Devuelve si empieza un recorte.
   falla: function(dia, hoy) {
     if (this.recortado(hoy)) return false; // el recorte dura lo suyo y se quita solo: lo de dentro no cuenta para el siguiente
@@ -45,7 +56,8 @@ GwRecip.prototype = {
     this.f = [];
     this.s = this.s ? Math.min(this.s * 2, GW_RECIP.SEMANAS_MAX) : 1;
     this.h = hoy + 7 * this.s;
-    this.gd = 0; this.gb = 0; this.gi = []; this.a = 1;
+    if (!this.nueva(hoy)) { this.gd = 0; this.gb = 0; this.gi = []; } // la nueva ya gastaba: no se le devuelve
+    this.a = 1;
     return true;
   },
   // La misma persona (de) solo quita un recorte una vez al mes: con un segundo teléfono propio bastaba prestarse a uno mismo. Si no lo quita,
@@ -71,10 +83,10 @@ GwRecip.prototype = {
     else if (aLaVista && this.q) { this.p = this.q; this.q = 0; } // apagar y encender sin salir de la app: sigue la misma vuelta
   },
   abre: function(hoy) { return this._vuelta(hoy); },
-  // Bytes que le quedan hoy para textos suyos por internet prestado; -1 = sin recorte, sin tope.
-  queda: function(hoy) { if (!this.recortado(hoy)) return -1; return this.gd === hoy ? Math.max(0, GW_RECIP.BYTES_DIA - this.gb) : GW_RECIP.BYTES_DIA; },
+  // Bytes que le quedan hoy para textos suyos por internet prestado; -1 = sin recorte ni cuenta nueva, sin tope.
+  queda: function(hoy) { if (!this.limitado(hoy)) return -1; return this.gd === hoy ? Math.max(0, GW_RECIP.BYTES_DIA - this.gb) : GW_RECIP.BYTES_DIA; },
   gasta: function(hoy, id, bytes) {
-    if (!this.recortado(hoy)) return -1;
+    if (!this.limitado(hoy)) return -1;
     if (this.gd !== hoy) { this.gd = hoy; this.gb = 0; this.gi = []; }
     var k = String(id).slice(0, ID_MAX);
     if (this.gi.indexOf(k) < 0) { this.gi.push(k); this.gb += _n(bytes); }

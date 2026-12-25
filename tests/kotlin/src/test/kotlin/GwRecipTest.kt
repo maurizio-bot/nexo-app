@@ -19,7 +19,7 @@ class GwRecipTest {
         assertEquals(v.getInt("FALLAS"), GwRecip.FALLAS)
         assertEquals(v.getInt("VENTANA_DIAS"), GwRecip.VENTANA_DIAS)
         assertEquals(v.getInt("SEMANAS_MAX"), GwRecip.SEMANAS_MAX)
-        assertEquals(v.getInt("BYTES_DIA"), GwRecip.BYTES_DIA); assertEquals(v.getInt("LEVANTA_DIAS"), GwRecip.LEVANTA_DIAS)
+        assertEquals(v.getInt("BYTES_DIA"), GwRecip.BYTES_DIA); assertEquals(v.getInt("LEVANTA_DIAS"), GwRecip.LEVANTA_DIAS); assertEquals(v.getInt("NUEVA_DIAS"), GwRecip.NUEVA_DIAS)
     }
 
     @Test fun vectores() {
@@ -35,6 +35,9 @@ class GwRecipTest {
                     "bt" -> r.bt(p.getBoolean(1), p.getBoolean(2), p.getBoolean(3))
                     "presto" -> r.presto(p.getInt(1), p.optString(2))
                     "visto" -> r.visto()
+                    "nace" -> r.nace(p.getInt(1), p.getString(2))
+                    "soy" -> r.soy(p.getString(1))
+                    "limitado" -> assertEquals(p.getBoolean(2), r.limitado(p.getInt(1)), n)
                     "aviso" -> assertEquals(p.getBoolean(2), r.aviso(p.getInt(1)), n)
                     "falla" -> assertEquals(p.getBoolean(3), r.falla(p.getInt(1), p.getInt(2)), n)
                     "pidio" -> assertEquals(p.getBoolean(2), r.pidio(p.getInt(1)), n)
@@ -70,6 +73,17 @@ class GwRecipTest {
         assertTrue(f.getBoolean("recortado")); assertTrue(f.getBoolean("aviso")); assertEquals(GwRecip.BYTES_DIA, f.getInt("queda")); assertEquals(1, f.getInt("semanas"))
         a.presto()
         assertFalse(b.foto().getBoolean("recortado")); assertEquals(-1, b.foto().getInt("queda"))
+    }
+
+    /** La cuenta nueva la dice la app al crearla; con otra cuenta puesta después (recuperada o pasada de otro teléfono) ya no es nueva. */
+    @Test fun cuentaNuevaHastaElPrimerPrestamo() {
+        val d = Disco(); var hoy = 100; val a = caja(d) { hoy }; val b = caja(d) { hoy }
+        assertFalse(a.foto().getBoolean("recortado"), "la de quien ya la tenía al actualizar")
+        a.nace("nxa"); val f = b.foto("nxa")
+        assertTrue(f.getBoolean("recortado")); assertTrue(f.getBoolean("nueva")); assertFalse(f.getBoolean("aviso")); assertEquals(0, f.getInt("semanas")); assertEquals(GwRecip.BYTES_DIA, f.getInt("queda"))
+        b.gasta("x", 200); assertEquals(GwRecip.BYTES_DIA - 200, a.foto("nxa").getInt("queda"))
+        assertFalse(a.foto("nxvieja").getBoolean("recortado")); assertFalse(b.foto("nxa").getBoolean("recortado"), "queda guardado")
+        a.nace("nxa"); b.presto("nxb"); assertFalse(a.foto("nxa").getBoolean("recortado"))
     }
 
     @Test fun borrarLaCuentaLoBorraTodo() {

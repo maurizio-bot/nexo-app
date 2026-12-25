@@ -26,6 +26,7 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     fun bt(encendido: Boolean, baja: Boolean, aLaVista: Boolean) = con { r, _ -> r.bt(encendido, baja, aLaVista) }
     fun cierre(dia: Int): Boolean = con { r, hoy -> r.cierre(dia, hoy) }
     fun gasta(id: String, bytes: Int): Int = con { r, hoy -> r.gasta(hoy, id, bytes) }
+    fun nace(id: String) = con { r, hoy -> r.nace(hoy, id) }
     fun visto() = con { r, _ -> r.visto() }
 
     fun usoHoy(): Boolean = con { r, hoy -> r.usoHoy(hoy) }
@@ -64,8 +65,9 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
     }
 
     /** Lo que la app necesita saber: queda = bytes de textos suyos por internet prestado hoy (-1 = sin tope). */
-    fun foto(): JSONObject = con { r, hoy ->
-        JSONObject().put("recortado", r.recortado(hoy)).put("queda", r.queda(hoy)).put("semanas", r.semanas()).put("aviso", r.aviso(hoy))
+    fun foto(yo: String = ""): JSONObject = con { r, hoy ->
+        r.soy(yo)
+        JSONObject().put("recortado", r.limitado(hoy)).put("nueva", r.nueva(hoy)).put("queda", r.queda(hoy)).put("semanas", r.semanas()).put("aviso", r.aviso(hoy))
     }
 
     private companion object { val CANDADO = Any(); const val GENTE_MAX = 300 }

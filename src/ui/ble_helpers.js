@@ -228,6 +228,8 @@ async function _nxAttempt() {
       function() { if (n < 6) setTimeout(function() { save(n + 1); }, 5000 * (n + 1)); });
   };
   save(0);
+  // F-150: cuenta creada aquí (no recuperada ni rehecha por un archivo dañado): la cuenta del internet prestado empieza como nueva
+  if (main.st === 'none' && bak.st === 'none') _safeNativeCall(_nxPlugin(), 'gwRecip', { op: 'nace', id: _normId(id) }).catch(function(e) { console.warn('[GW] cuenta nueva sin apuntar: ' + (e && e.message)); }); // i18n-ok: registro
   return id;
 }
 // NEXO ID nuevo porque el guardado y su copia estaban dañados: { at, nx, why } hasta que se avisa (nexoIdNoticeDone)

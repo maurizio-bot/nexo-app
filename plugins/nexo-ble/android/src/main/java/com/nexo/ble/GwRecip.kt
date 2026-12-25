@@ -20,6 +20,8 @@ class GwRecip(texto: String?) {
     private var a = 0                     // 1 = recorte sin decir todavía a la persona
     private val l = HashMap<String, Int>() // a quién le presté para quitar un recorte, y qué día
     private var q = 0                     // pidió ese día y luego lo apagó: pendiente de ver si sigue así
+    private var n = 0                     // día en que se creó aquí la cuenta (0 = ya la tenía)
+    private var ni = ""                   // y cuál
 
     init {
         val d = try { JSONObject(texto ?: "") } catch (_: Exception) { JSONObject() }
@@ -30,10 +32,11 @@ class GwRecip(texto: String?) {
         d.optJSONObject("l")?.let { o -> for (k in o.keys()) pos(o.opt(k)).let { if (it > 0) l[k] = it } }
         b = (d.opt("b") as? Number)?.toInt()?.takeIf { it == 0 || it == 1 } ?: -1
         p = pos(d.opt("p")); q = pos(d.opt("q")); a = if (pos(d.opt("a")) == 1) 1 else 0
+        n = pos(d.opt("n")); ni = d.optString("ni")
     }
 
     fun texto(): String = JSONObject().put("f", JSONArray(f)).put("u", u).put("h", h).put("s", s).put("gd", gd).put("gb", gb)
-        .put("gi", JSONArray(gi)).put("b", b).put("p", p).put("q", q).put("a", a).put("l", JSONObject(l as Map<*, *>)).toString()
+        .put("gi", JSONArray(gi)).put("b", b).put("p", p).put("q", q).put("a", a).put("l", JSONObject(l as Map<*, *>)).put("n", n).put("ni", ni).toString()
 
     fun semanas(): Int = s
 
@@ -41,6 +44,16 @@ class GwRecip(texto: String?) {
         if (h > hoy + 7 * s) h = hoy + 7 * s // el reloj estaba adelantado
         return hoy < h
     }
+
+    /** Se creó esa cuenta en este teléfono: 50 KB al día entre todos los que le presten, hasta su primer préstamo o siete días. */
+    fun nace(hoy: Int, id: String) { n = hoy; ni = id; gd = 0; gb = 0; gi.clear() }
+    /** La cuenta de ahora: si no es la que nació aquí (recuperada o traída de otro teléfono), no es nueva. */
+    fun soy(id: String) { if (id.isNotEmpty() && n > 0 && id != ni) { n = 0; ni = "" } }
+    fun nueva(hoy: Int): Boolean {
+        if (n > hoy + 1) n = hoy // la fecha estaba adelantada
+        return n > 0 && u < n && hoy < n + NUEVA_DIAS
+    }
+    fun limitado(hoy: Int): Boolean = recortado(hoy) || nueva(hoy)
 
     /** Me pidieron y no presté pudiendo. dia = el de la falla; hoy = el de ahora. Devuelve si empieza un recorte. */
     fun falla(dia: Int, hoy: Int): Boolean {
@@ -52,7 +65,8 @@ class GwRecip(texto: String?) {
         f.clear()
         s = if (s > 0) minOf(s * 2, SEMANAS_MAX) else 1
         h = hoy + 7 * s
-        gd = 0; gb = 0; gi.clear(); a = 1
+        if (!nueva(hoy)) { gd = 0; gb = 0; gi.clear() } // la nueva ya gastaba: no se le devuelve
+        a = 1
         return true
     }
 
@@ -85,11 +99,11 @@ class GwRecip(texto: String?) {
         else if (aLaVista && q > 0) { p = q; q = 0 }
     }
 
-    /** Bytes que le quedan hoy para textos suyos por internet prestado; -1 = sin recorte, sin tope. */
-    fun queda(hoy: Int): Int = if (!recortado(hoy)) -1 else if (gd == hoy) maxOf(0, BYTES_DIA - gb) else BYTES_DIA
+    /** Bytes que le quedan hoy para textos suyos por internet prestado; -1 = sin recorte ni cuenta nueva, sin tope. */
+    fun queda(hoy: Int): Int = if (!limitado(hoy)) -1 else if (gd == hoy) maxOf(0, BYTES_DIA - gb) else BYTES_DIA
 
     fun gasta(hoy: Int, id: String, bytes: Int): Int {
-        if (!recortado(hoy)) return -1
+        if (!limitado(hoy)) return -1
         if (gd != hoy) { gd = hoy; gb = 0; gi.clear() }
         val k = id.take(ID_MAX)
         if (k !in gi) { gi.add(k); gb += maxOf(0, bytes) }
@@ -102,6 +116,7 @@ class GwRecip(texto: String?) {
         const val SEMANAS_MAX = 8
         const val BYTES_DIA = 50 * 1024
         const val LEVANTA_DIAS = 30
+        const val NUEVA_DIAS = 7
         private const val ID_MAX = 16
 
         /** El día del calendario del teléfono, como número. */
