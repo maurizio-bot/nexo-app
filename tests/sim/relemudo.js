@@ -6,6 +6,9 @@
 //  C3 un OK que llega tarde no se cuenta dos veces; el ÚLTIMO relé abierto no se pausa (que llegue manda)
 //  C4 aviso temprano por OK, no por lo que llega: una conexión que recibe (NOTICE cada 0,5 s) pero no saca lo que escribo se da por
 //     muerta en ~5 s (pregunta sin respuesta) y se reconecta; antes esperaba 12 s y no se reconectaba (rxAt fresco)
+//  C5 (T-RELEMUDO) lo mismo con el OK de OTRO envío anterior (el aviso de presencia al conectar) todavía en camino: llega después de mandar el sobre y no prueba que ese
+//     sobre salga. Pasaba por viva: 12 s sin aviso y sin reconectar. El OK viejo se suelta a mano, justo tras mandar (sin tiempos fijos)
+//  C6 un relé lento pero vivo (contesta a los 4 s) no se reconecta: el sobre se confirma
 // Uso: node relemudo.js [dir_build]   (roja antes: node relemudo.js builds/<anterior>)
 'use strict';
 const { NostrRelay } = require('./nostr_relay');
@@ -62,6 +65,42 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   ok('C4_aviso_temprano_por_ok', !!err4 && dt4 < 8000, 'ms=' + dt4 + ' err=' + (err4 && err4.code));
   ok('C4_reconecta_la_conexion_medio_cerrada', md.stats.conns > conns0, 'conexiones ' + conns0 + '→' + md.stats.conns);
   md.stop();
+  // C5: el OK de un envío anterior llega con el sobre ya mandado
+  const mv = new NostrRelay(), UV = await mv.start();
+  const net3 = new NetLink({ localNexoId: 'nxa0000003', getBLEContacts: () => [], _onNetPayload: () => {} });
+  net3._saveState = () => {};
+  window.NEXO_NET_RELAYS = [UV];
+  // el envío anterior es el aviso de presencia que la app manda sola al conectar: su OK se retiene hasta que el sobre ya salió
+  const alta = net3._onRelayMsg, manda = net3._send;
+  let guardado = null, soltar = null, pres = null;
+  net3._send = function(x, m) { if (!pres && m[0] === 'EVENT' && m[1].kind === 30078) pres = m[1].id; return manda.apply(this, arguments); };
+  net3._onRelayMsg = function(u, x, d) { if (pres && !guardado && String(d).indexOf('"OK","' + pres) >= 0) { guardado = [u, x, d]; soltar(); return; } return alta.apply(this, arguments); };
+  const retenido = new Promise((res) => { soltar = res; });
+  net3._connect(UV);
+  await Promise.race([retenido, sleep(10000)]);
+  const conns1 = mv.stats.conns; mv.medioCerrar(500);
+  const t5 = Date.now(); let err5 = null;
+  const p5 = net3._publish(net3._marcar(ev('c5'), 'chat')).catch((e) => { err5 = e; });
+  await sleep(20);
+  if (guardado) alta.apply(net3, guardado);
+  await p5;
+  const dt5 = Date.now() - t5;
+  for (let i = 0; i < 60 && mv.stats.conns === conns1; i++) await sleep(50);
+  ok('C5_ok_viejo_no_prueba_nada', !!guardado && !!err5 && dt5 < 8000, 'retenido=' + !!guardado + ' ms=' + dt5 + ' err=' + (err5 && err5.code));
+  ok('C5_reconecta', mv.stats.conns > conns1, 'conexiones ' + conns1 + '→' + mv.stats.conns);
+  mv.stop();
+  // C6: lento pero vivo
+  const ml = new NostrRelay(), UL = await ml.start();
+  const net4 = new NetLink({ localNexoId: 'nxa0000004', getBLEContacts: () => [], _onNetPayload: () => {} });
+  net4._saveState = () => {};
+  window.NEXO_NET_RELAYS = [UL];
+  net4._connect(UL);
+  for (let i = 0; i < 100 && net4.openRelayUrls().length < 1; i++) await sleep(50);
+  const conns2 = ml.stats.conns; ml.opts.latencyMs = 4000;
+  let err6 = null;
+  await net4._publish(net4._marcar(ev('c6'), 'chat')).catch((e) => { err6 = e; });
+  ok('C6_lento_pero_vivo_no_se_corta', !err6 && ml.stats.conns === conns2, 'err=' + (err6 && err6.code) + ' conexiones ' + conns2 + '→' + ml.stats.conns);
+  ml.stop();
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('RELEMUDO ' + JSON.stringify(r));
   [mudo, s1, s2].forEach((q) => q.stop());
