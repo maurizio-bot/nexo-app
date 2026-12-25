@@ -22,10 +22,11 @@ export function GwRecip(texto) {
   this.gi = Array.isArray(d.gi) ? d.gi.map(String) : []; // sobres ya contados ese día
   this.b = d.b === 1 || d.b === 0 ? d.b : -1;         // Bluetooth: 1 encendido, 0 apagado, -1 no se sabe
   this.p = _n(d.p);                                   // día en que pidió en esta vuelta
+  this.a = d.a === 1 ? 1 : 0;                         // recorte sin decir todavía a la persona
   this.q = _n(d.q);                                   // pidió ese día y luego lo apagó: pendiente de ver si sigue así
 }
 GwRecip.prototype = {
-  texto: function() { return JSON.stringify({ f: this.f, u: this.u, h: this.h, s: this.s, gd: this.gd, gb: this.gb, gi: this.gi, b: this.b, p: this.p, q: this.q }); },
+  texto: function() { return JSON.stringify({ f: this.f, u: this.u, h: this.h, s: this.s, gd: this.gd, gb: this.gb, gi: this.gi, b: this.b, p: this.p, q: this.q, a: this.a }); },
   semanas: function() { return this.s; },
   recortado: function(hoy) {
     // Si el reloj estaba adelantado y vuelve a su hora, el recorte no puede durar más de lo suyo.
@@ -43,10 +44,12 @@ GwRecip.prototype = {
     this.f = [];
     this.s = this.s ? Math.min(this.s * 2, GW_RECIP.SEMANAS_MAX) : 1;
     this.h = hoy + 7 * this.s;
-    this.gd = 0; this.gb = 0; this.gi = [];
+    this.gd = 0; this.gb = 0; this.gi = []; this.a = 1;
     return true;
   },
-  presto: function(dia) { this.f = []; this.u = dia; this.h = 0; this.s = 0; this.gd = 0; this.gb = 0; this.gi = []; this.p = 0; this.q = 0; },
+  presto: function(dia) { this.f = []; this.u = dia; this.h = 0; this.s = 0; this.gd = 0; this.gb = 0; this.gi = []; this.p = 0; this.q = 0; this.a = 0; },
+  aviso: function(hoy) { return this.a === 1 && this.recortado(hoy); },
+  visto: function() { this.a = 0; },
   // La vuelta del Bluetooth. `queda pendiente` (q) se resuelve la siguiente vez que lo usa: al abrir la app o al volver a pedir.
   _vuelta: function(hoy) { var q = this.q; this.q = 0; return q ? this.falla(q, hoy) : false; },
   pidio: function(hoy) { var r = this._vuelta(hoy); if (this.b !== 0) this.p = hoy; return r; },

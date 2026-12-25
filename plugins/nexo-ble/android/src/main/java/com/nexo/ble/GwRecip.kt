@@ -17,6 +17,7 @@ class GwRecip(texto: String?) {
     private var gi = ArrayList<String>()  // sobres ya contados ese día
     private var b = -1                    // Bluetooth: 1 encendido, 0 apagado, -1 no se sabe
     private var p = 0                     // día en que pidió en esta vuelta
+    private var a = 0                     // 1 = recorte sin decir todavía a la persona
     private var q = 0                     // pidió ese día y luego lo apagó: pendiente de ver si sigue así
 
     init {
@@ -26,11 +27,11 @@ class GwRecip(texto: String?) {
         gd = pos(d.opt("gd")); gb = pos(d.opt("gb"))
         d.optJSONArray("gi")?.let { a -> for (i in 0 until a.length()) gi.add(a.optString(i)) }
         b = (d.opt("b") as? Number)?.toInt()?.takeIf { it == 0 || it == 1 } ?: -1
-        p = pos(d.opt("p")); q = pos(d.opt("q"))
+        p = pos(d.opt("p")); q = pos(d.opt("q")); a = if (pos(d.opt("a")) == 1) 1 else 0
     }
 
     fun texto(): String = JSONObject().put("f", JSONArray(f)).put("u", u).put("h", h).put("s", s).put("gd", gd).put("gb", gb)
-        .put("gi", JSONArray(gi)).put("b", b).put("p", p).put("q", q).toString()
+        .put("gi", JSONArray(gi)).put("b", b).put("p", p).put("q", q).put("a", a).toString()
 
     fun semanas(): Int = s
 
@@ -49,11 +50,13 @@ class GwRecip(texto: String?) {
         f.clear()
         s = if (s > 0) minOf(s * 2, SEMANAS_MAX) else 1
         h = hoy + 7 * s
-        gd = 0; gb = 0; gi.clear()
+        gd = 0; gb = 0; gi.clear(); a = 1
         return true
     }
 
-    fun presto(dia: Int) { f.clear(); u = dia; h = 0; s = 0; gd = 0; gb = 0; gi.clear(); p = 0; q = 0 }
+    fun presto(dia: Int) { f.clear(); u = dia; h = 0; s = 0; gd = 0; gb = 0; gi.clear(); p = 0; q = 0; a = 0 }
+    fun aviso(hoy: Int): Boolean = a == 1 && recortado(hoy)
+    fun visto() { a = 0 }
 
     private fun vuelta(hoy: Int): Boolean { val x = q; q = 0; return x > 0 && falla(x, hoy) }
     fun pidio(hoy: Int): Boolean { val r = vuelta(hoy); if (b != 0) p = hoy; return r }
@@ -84,6 +87,14 @@ class GwRecip(texto: String?) {
         const val SEMANAS_MAX = 8
         const val BYTES_DIA = 50 * 1024
         private const val ID_MAX = 16
+
+        /** ¿Podía prestar? Solo entonces no haber prestado es una falla. El modo avión, primero: Android puede seguir dando las barras de
+         *  antes. barras = null (no se sabe) va a favor de la persona. */
+        fun podia(avion: Boolean, barras: Int?, wifi: Boolean, bateria: Boolean): Boolean = !avion && bateria && (wifi || (barras ?: 0) >= 1)
+
+        /** El día del calendario del teléfono, como número. */
+        fun dia(ms: Long, tz: java.util.TimeZone): Int = Math.floorDiv(ms + tz.getOffset(ms), 86_400_000L).toInt()
+
         private fun pos(x: Any?): Int = (x as? Number)?.toInt()?.takeIf { it > 0 } ?: 0
     }
 }

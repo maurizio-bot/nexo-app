@@ -129,7 +129,7 @@ object AccountMove {
      *  hay Android). Se quedan las del teléfono que no son de la cuenta: el idioma de los avisos (nexo_native_lang) y el plan de
      *  reinicio (nexo_restart). Seguridad 07-12: también la clave del cifrado en reposo (nexo_at_rest; PluginMove borra además su
      *  alias del Keystore con AtRestKey.forget): quien recupere un respaldo del teléfono no puede descifrar restos de la cuenta. */
-    val WIPE_PREFS = listOf("nexo_seen_msgs", "nexo_prefs", "nexo_ble_prefs", "nexo_fcm", "nexo_at_rest")
+    val WIPE_PREFS = listOf("nexo_seen_msgs", "nexo_prefs", "nexo_ble_prefs", "nexo_fcm", "nexo_at_rest", "nexo_gw_recip")
     /** Carpeta de la caché con las copias DESCIFRADAS de lo abierto (archivos del chat y la actualización). */
     const val OPEN_CACHE = "nexo_open"
 
