@@ -31,6 +31,12 @@ class CerrojosTest {
         assertTrue(fin.await(5, TimeUnit.SECONDS), "los dos hilos se esperan el uno al otro para siempre")
     }
 
+    // F-150: el puente pregunta de quién es un enlace con SU cerrojo puesto (lo que baja del relé); la bandeja llama al puente con el suyo
+    @Test fun elPuentePreguntaDeQuienEsElEnlaceSinEsperarALaBandeja() {
+        val ob = OutboxBle({ "nxbbbbbbbb" }, { null }, { ByteArray(32) }, enlace); val gw = GwServe({ "nxbbbbbbbb" }, { emptyList() }, { false }, enlace); ob.gw = gw; ob.seed("aa", "nxaaaaaaaa")
+        synchronized(ob) { enTiempo("espera a la bandeja") { assertEquals("nxaaaaaaaa", gw.dueno("aa")) } }
+    }
+
     @Test fun elRetoPendienteSigueSubiendoElModo() {
         var t = 1_000_000L; val clave = ByteArray(32) { 7 }; val a = "nxaaaaaaaa"
         fun conReto(): OutboxBle {

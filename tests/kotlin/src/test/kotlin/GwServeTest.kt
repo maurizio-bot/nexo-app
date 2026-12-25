@@ -36,7 +36,7 @@ class GwServeTest {
         override fun comprobado(de: String) = de in probados
         override fun pide(de: String): String? = if ((gente[de] ?: 0) >= 25_600 && pedidos.add(de)) "reto" else null
         override fun comprueba(de: String, d: String) { llegaron.add(de to d) }
-        private val pedidos = HashSet<String>()
+        val pedidos = HashSet<String>()
     }
     private class Rig(urls: List<String> = listOf("wss://relay.example"), power: Boolean = true, val helpers: MutableSet<String> = mutableSetOf("nxaaaaaaaa")) {
         val f = Fake(); val socks = ArrayList<Sock>(); val down = ArrayList<(String) -> Unit>(); val later = ArrayList<() -> Unit>()
@@ -68,6 +68,7 @@ class GwServeTest {
         sube(2); assertEquals(0, cts().size); sube(1); assertEquals("reto", cts().single().second.optString("d")); assertEquals("s24", cts().single().first)
         sube(6); val antes = r.socks.single().up.size; assertTrue(antes in 5..6, "sin comprobante, se para: $antes"); assertEquals(1, cts().size)
         assertTrue(r.gw.handle("s24", ig("cp") { it.put("d", "sellado") })); assertEquals(listOf(A to "sellado"), r.cuenta.llegaron)
+        r.cuenta.pedidos.clear(); sube(1); assertEquals(2, cts().size, "al rechazar por el tope también se le pide")
         r.cuenta.probados.add(A); sube(3); assertEquals(antes + 3, r.socks.single().up.size)
         r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1064)) }); assertEquals(antes + 3, r.socks.single().up.size, "los archivos, solo a quien ayuda")
     }
@@ -364,6 +365,14 @@ class GwServeTest {
         assertTrue(o.heard("bb02", ig("q"))); assertTrue(o.heard("bb02", ig("o") { it.put("s", "0123456789ab").put("u", R) }))
         nadaMio(f); val reto = f.sent.single().second; assertEquals("oc", reto.getString("type")); assertFalse(reto.has("from"))
         o.heard("bb02", JSONObject().put("v", 1).put("type", "or").put("n", reto.getString("n")).put("a", "AAAAAAAAAAAAAAAA").toString()); nadaMio(f); assertEquals(1, f.sent.size)
+    }
+    // F-150: a uno de una versión anterior se le contesta ya, como siempre, y a la vez se le pide que lo demuestre: sin eso, con la app cerrada, quien
+    // me ayudó se quedaba en solo textos
+    @Test fun aUnoDeAntesSeLeContestaYSeLePideQueLoDemuestre() {
+        val f = Fake(); val o = bandeja(f, false); assertTrue(o.heard("s24", ig("q")))
+        assertEquals(0, f.sent.single { it.second.optString("op") == "a" }.second.optInt("f")); val reto = f.sent.single { it.second.optString("type") == "oc" }.second
+        val r = OutboxChallenge.answer(reto.toString(), A, ids = { listOf(C, T) }) { nx, x -> if (nx == T) NetBg.ackMac(clave, x) else NetBg.ackMac(ByteArray(32) { 9 }, x) }
+        assertNotNull(r); o.heard("s24", r); o.heard("s24", ig("q")); assertEquals(1, f.sent.last { it.second.optString("op") == "a" }.second.optInt("f"), "ya se sabe que es él")
     }
     @Test fun elContactoDeVerdadLoDemuestraYSeLeContestaLoQuePregunto() {
         val f = Fake(); val o = bandeja(f, true); o.heard("s24", ig("q"))
