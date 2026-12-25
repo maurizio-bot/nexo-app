@@ -694,9 +694,12 @@ export const BLE_KEY_METHODS = {
     var self = this;
     this._held.push({ nx: nx, release: function() { retSuelto(self, nx, id); release(); }, id: id || null, ts: Date.now(), callado: retCallado(rec) });
     rxTandaEspera(this, retGuarda(this, nx, id, rec).then(function(ok) { if (ok) rxTandaListo(self, id, true); return true; })); // sin sitio: como antes (rxTandaPunto)
-    if (this._held.length > 50) (this._heldFuera || (this._heldFuera = new Set())).add((function(h) { return rxClave(h.nx, h.id); })(this._held.shift())); // S-29: sin ✓✓
+    if (this._held.length > 50) { // S-29: sin ✓✓. Sale antes una acción oculta que un mensaje (T-MEDIO)
+      var sale = this._held.splice(Math.max(0, this._held.findIndex(function(h) { return h.callado; })), 1)[0];
+      (this._heldFuera || (this._heldFuera = new Set())).add(rxClave(sale.nx, sale.id));
+    }
     console.warn('[E2E] Mensaje de ' + nx + ' retenido: clave cambiada sin aceptar');
-    _safeDispatchEvent('nexo:e2e:held', { nexoId: nx, count: this.heldCount(nx) });
+    _safeDispatchEvent('nexo:e2e:held', { nexoId: nx, count: this.heldCount(nx), callado: retCallado(rec) });
   },
 
   setContactVerified(nexoId, on) {
