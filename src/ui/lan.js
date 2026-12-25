@@ -45,6 +45,7 @@ var VERIFY_LIMIT_MS = 30000;  // una conexión sin comprobar se cierra (impostor
 // está vivo se espera más (sin usar el enlace: sigue sin ser camino) y a los 8 s se le manda un «toque» FCM para que su app
 // despierte y conteste. Sin latido (impostor o nativo caído), los 30 s de siempre.
 var VERIFY_ALIVE_LIMIT_MS = 180000, VERIFY_WAKE_MS = 2500; // 3235: antes 8 s (el toque tarda en llegar: cuanto antes se pide, antes está su app)
+var SIN_APP_MS = 30000; // F-169: cada cuánto se le vuelve a preguntar a una app que no contesta
 var BAD_RTT_MS = 1500, GOOD_RTT_MS = 800, BAD_IDLE_MS = 12000, SILENT_MS = 31000; // mala señal (latido nativo cada 4 s)
 // Ronda 2760 (regla del dueño: que no brinque): mala 3 latidos seguidos (~12 s) para dejarlo; buena 8 (~30 s) para volver
 var BAD_TICKS = 3, GOOD_TICKS = 8;
@@ -148,6 +149,14 @@ export class LanLink {
   // Grande 14 E6a1 (un decisor; diseño ac28173 + fc3dad4): el Wi-Fi solo da HECHOS. «Llego» = Wi-Fi local COMPROBADO del contacto
   // (`routable`; cond. 9 del validador: `up` sin comprobar es «no llego»), también en recheck o en el margen de un corte.
   llego(nexoId) { var l = this.links.get(_nid(nexoId)); return !!(l && l.routable && !l.callado); } // F-26: dormido y mudo, no llego
+  // F-169: ¿este Wi-Fi lo avala solo su teléfono (reto F-69), o su app dejó de contestar? Sigue siendo camino (lo guarda y confirma su
+  // teléfono), pero no quiere decir que su app esté despierta. Se quita en cuanto su app contesta la comprobación o manda la suya.
+  sinApp(nexoId) { var l = this.links.get(_nid(nexoId)); return !!(l && l.up && l.verified && l.sinApp); }
+  appCalla(nexoId) {
+    var nx = _nid(nexoId), l = this.links.get(nx);
+    if (!l || !l.up || !l.verified || l.sinApp) return;
+    l.sinApp = true; this._verify(nx); // si está despierta, contesta y se quita
+  }
   // Su estado para elegir(): recheck (3069) y gracia (3022) → h.prueba.lan; degradado (2760) → h.malo.lan (ble_startup._rutaHechos)
   estado(nexoId) {
     var l = this.links.get(_nid(nexoId)); if (!l) return null;
@@ -268,7 +277,7 @@ export class LanLink {
     // F8 (CAMBIOS 2): con la gracia abierta el motivo del PRIMER corte se conserva a través de las reconexiones; se borra al quedar routable
     if (this._motivos && !(l && l.graceUntil)) this._motivos.delete(nx);
     if (!l) { l = { routable: false }; this.links.set(nx, l); }
-    l.up = true; l.callado = false; l.verified = false; l.nonce = null; l.retoN = null; l.retoAt = 0; l.upAt = Date.now(); l.verifyAt = 0;
+    l.up = true; l.callado = false; l.sinApp = false; l.verified = false; l.nonce = null; l.retoN = null; l.retoAt = 0; l.upAt = Date.now(); l.verifyAt = 0;
     this._verify(nx);
   }
 
@@ -392,6 +401,7 @@ export class LanLink {
       try {
         var r = await e2eOpenText(nx, o.c, e2eOuterAd(nx, me, o.id));
         if (r.proto !== 2 && e1Retired()) throw Object.assign(new Error('protocolo 1 retirado'), { code: 'E1' }); // SEG-4
+        l.sinApp = false; // F-169: su app corre
         var t = ack && ack._target(null, nx);
         if (!t) return;
         var id2 = 'lw' + _rand();
@@ -411,7 +421,7 @@ export class LanLink {
       try {
         var r2 = await e2eOpenText(nx, o.c, e2eOuterAd(nx, me, o.id));
         if (r2.proto !== 2 && e1Retired()) throw Object.assign(new Error('protocolo 1 retirado'), { code: 'E1' }); // SEG-4
-        if (l.nonce && r2.text === l.nonce) l.vistoAt = Date.now(); // F-87
+        if (l.nonce && r2.text === l.nonce) { l.vistoAt = Date.now(); l.sinApp = false; } // F-87, F-169
         if (l.nonce && r2.text === l.nonce && l.verified && l.rechecking) { l.rechecking = 0; console.log('[WIFI] Wi-Fi con ' + nx + ' comprobado otra vez tras el desfase de cifrado'); }
         else if (l.nonce && r2.text === l.nonce && !l.verified) {
           this._comprobado(nx, l);
@@ -460,7 +470,7 @@ export class LanLink {
     if (!a || a !== o.s || l.retoN !== n || !l.up || l.verified || this.links.get(nx) !== l) return;
     l.retoN = null;
     console.log('[WIFI] ' + nx + ': su app no contesta, pero su teléfono demostró quién es'); // i18n-ok: registro
-    this._comprobado(nx, l);
+    this._comprobado(nx, l); l.sinApp = true;
   }
 
   async _tick() {
@@ -488,6 +498,7 @@ export class LanLink {
         }
         return;
       }
+      if (l.sinApp && now - (l.verifyAt || 0) > SIN_APP_MS) self._verify(nx); // F-169: ¿despertó su app?
       var p = q[nx];
       if (!p) return;
       l.rtt = p.rtt; l.idle = p.idle; self._oido(l, p.idle);

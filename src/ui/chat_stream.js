@@ -756,6 +756,7 @@ ChatStream.prototype._onWindowTimeout = function() {
     // escritura nativa: un Bluetooth que el nativo del otro sí contesta (pings) pero cuya app no confirma se martillaba 8 ventanas aunque
     // el contacto ya estuviera en línea por internet (salió por Bluetooth porque en ese instante los relés reconectaban).
     if (self.windowStart === 0 && !(self.lastAckAt && Date.now() - self.lastAckAt < 2 * self.windowTimeoutMs) && self.windowRetryCount >= BT_SILENT_SWITCH_RETRIES && self._betterPathNow()) return;
+    if (self.windowStart === 0 && !self._ackAt && self.windowRetryCount >= (self._lanDormida() ? 1 : BT_SILENT_SWITCH_RETRIES) && self._lanSinApp()) return; // F-169: igual por Wi-Fi local con su app dormida
     // M10c: el otro no confirma ni un trozo (su app duerme; solo su nativo, que guarda mensajes enteros): el texto va una vez ENTERO (chat_stream_path)
     if (self.windowStart === 0 && !self._ackAt && self.windowRetryCount >= BT_SILENT_SWITCH_RETRIES && !(self.meta && (self.meta.dst || self.meta.fwd || _isFenixTx(self.meta))) && self.ackSystem._btIsBt && self.ackSystem._btIsBt(self.deviceId) && self._btWholeRescue()) return;
     // 3044: respaldo Fénix con el enlace vivo y ni un trozo confirmado → la app del otro duerme: se rinde (ver FENIX_SILENT_RETRIES)
@@ -789,8 +790,7 @@ ChatStream.prototype._onWindowTimeout = function() {
         var nxS = self._peerNexoId();
         self._etapa('dormido');
         console.log('[ChatStream] Archivo sin un trozo confirmado en ' + self.windowRetryCount + ' ventanas con el enlace vivo: la app del otro duerme; la despierto y pruebo con 1 trozo cada ' + Math.round(SLEEP_PROBE_MS / 1000) + ' s msgId=' + self.msgId);
-        try { if (nxS && self.ble && typeof self.ble._wakeSleepingPeer === 'function') self.ble._wakeSleepingPeer(nxS, 'archivo sin confirmar'); } catch (e) {}
-        try { if (nxS && self.ble && typeof self.ble._noteWakePending === 'function') self.ble._noteWakePending(nxS); } catch (e) {}
+        self._despierta(nxS, 'archivo sin confirmar');
       }
       if (nowS - self._sleepSince < SLEEP_PROBE_MAX_MS) {
         self.windowRetryCount = SLEEP_FILE_RETRIES;

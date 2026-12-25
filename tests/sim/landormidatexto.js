@@ -152,12 +152,15 @@ if (CASO) {
     console.log('CASO ' + JSON.stringify(r)); process.exit(0);
   });
 } else {
-  const { spawnSync } = require('child_process'), casos = [];
-  CASOS.forEach((c) => {
-    const o = String(spawnSync(process.execPath, [__filename, buildDir, c], { encoding: 'utf8', timeout: 240000, maxBuffer: 1 << 26 }).stdout || ''), m = /CASO (\{.*\})/.exec(o);
-    casos.push(m ? JSON.parse(m[1]) : { caso: c, ok: false, error: 'sin salida: ' + o.slice(-200) });
+  // casos independientes: de tres en tres
+  const { execFile } = require('child_process'), casos = [], cola = CASOS.map((c, i) => [c, i]);
+  const uno = ([c, i]) => new Promise((fin) => execFile(process.execPath, [__filename, buildDir, c], { encoding: 'utf8', timeout: 240000, maxBuffer: 1 << 26 }, (e, o) => {
+    const m = /CASO (\{.*\})/.exec(String(o || '')); casos[i] = m ? JSON.parse(m[1]) : { caso: c, ok: false, error: 'sin salida: ' + String(o || '').slice(-200) }; fin();
+  }));
+  const sigue = async () => { while (cola.length) await uno(cola.shift()); };
+  Promise.all([sigue(), sigue(), sigue()]).then(() => {
+    const ok = casos.every((c) => c.ok);
+    console.log('LANDORMIDATEXTO ' + JSON.stringify({ prueba: 'landormidatexto', build: path.basename(buildDir), casos, resultado: ok ? 'OK' : 'FALLO' }));
+    process.exit(ok ? 0 : 1);
   });
-  const ok = casos.every((c) => c.ok);
-  console.log('LANDORMIDATEXTO ' + JSON.stringify({ prueba: 'landormidatexto', build: path.basename(buildDir), casos, resultado: ok ? 'OK' : 'FALLO' }));
-  process.exit(ok ? 0 : 1);
 }
