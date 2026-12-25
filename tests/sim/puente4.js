@@ -82,8 +82,7 @@ async function findMsg(p, from, b64, own) {
   const A = await boot('A', nA, true), B = await boot('B', nB), C = await boot('C', nC);
   const id = (p) => p.win.bleInterface.localNexoId.toLowerCase();
   const idA = id(A), idB = id(B), idC = id(C);
-  // F-178: A ya le probó a B que lleva la app oficial (gwpresta.js). Sin eso, un archivo de 2 MB no cabe en lo que B da a quien no lo prueba (gwparejo.js)
-  const { GwRecip } = await importSrc('net/gw_recip.js'); nB.recip = { regla: GwRecip, texto: '', dia: 20003, probados: new Set([idA]) };
+  // F-178: A no ha ayudado a B ni le ha probado que lleva la app oficial: sus archivos salen de la bolsa del día (10 MB), y caben
   A.win.bleInterface.togglePanel();
   const paired = (await addFound(A, 'B')) && (await addFound(A, 'C'));
   A.win.bleInterface.togglePanel();

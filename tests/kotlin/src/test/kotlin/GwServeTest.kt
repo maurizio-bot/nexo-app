@@ -255,13 +255,13 @@ class GwServeTest {
         assertEquals(1, r.socks.single().up.size)
     }
 
-    // F-178 (dueño 25-12: «todos con todos»; antes, solo a quien me ayudó): archivos a todos. Sin comprobante, de una bolsa común al día, 2 MB por enlace
+    // F-178 (dueño 25-12: «todos con todos»; antes, solo a quien me ayudó): archivos a todos. Sin comprobante, de una bolsa común al día (10 MB), entera para un enlace si nadie más la usa
     @Test fun archivosATodosYSinComprobanteDeLaBolsa() {
         val r = Rig(helpers = mutableSetOf()); r.gw.handle("s24", ig("q")); assertEquals(1, r.f.sent.last { it.second.optString("op") == "a" }.second.optInt("f", 9))
         val sid = opened(r); val sube = trozos(r, sid)
         assertTrue(sube(1)); assertEquals("reto", r.f.sent.single { it.second.optString("op") == "ct" }.second.optString("d"), "el comprobante se le pide una vez")
-        var n = 1; while (n < 60 && sube(1)) n++
-        assertTrue(n * 60_000L in 1_900_000L..2L * 1024 * 1024, "lo que se lleva un enlace: ${n * 60} KB"); assertTrue(JSONArray(r.f.sent.last { it.second.optString("op") == "e" }.second.optString("d")).getString(3).startsWith("rate-limited"))
+        var n = 1; while (n < 300 && sube(1)) n++
+        assertTrue(n * 60_000L in 10_200_000L..10L * 1024 * 1024, "lo que se lleva un enlace: ${n * 60} KB"); assertTrue(JSONArray(r.f.sent.last { it.second.optString("op") == "e" }.second.optString("d")).getString(3).startsWith("rate-limited"))
         r.gw.handle("s24", ig("q")); assertEquals(0, r.f.sent.last { it.second.optString("op") == "a" }.second.optInt("f", 9), "agotado: solo textos")
         r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", evFrame(1059)) }); assertEquals(n + 1, r.socks.single().up.size, "los textos siguen")
         val m = r.f.sent.size; r.down.single()("[\"EVENT\",\"s\",{\"content\":\"" + "y".repeat(60000) + "\"}]"); assertEquals(m, r.f.sent.size, "lo grande que baja sale de lo mismo")
@@ -287,7 +287,7 @@ class GwServeTest {
     @Test fun loNegadoNoGastaNada() {
         val r = Rig(helpers = mutableSetOf()); val sube = trozos(r, opened(r)); r.wifi = false; r.cuenta.datosMax = 0
         repeat(40) { assertFalse(sube(1)) }; assertEquals(0L, r.cuenta.bolsa, "sin sitio en mis datos del mes no se gasta la bolsa")
-        r.cuenta.datosMax = 100L * 1024 * 1024; assertTrue(sube(1), "ni su tope por hora ni los 2 MB de su enlace")
+        r.cuenta.datosMax = 100L * 1024 * 1024; assertTrue(sube(1), "ni su tope por hora ni la bolsa")
     }
     @Test fun losTextosNegadosNoGastanElTotalDelDia() {
         val r = Rig(helpers = mutableSetOf()); val sid = opened(r, "bb02"); r.cuenta.gente[A] = 60_000; var n = 0
