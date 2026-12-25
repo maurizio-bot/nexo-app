@@ -21,6 +21,8 @@ async function vuelta(br, dA, dB, lang, entera, r) {
   // cabe entero en la pantalla, sin texto cortado, y lo que hay en su centro es él mismo (nada encima)
   const cabe = (p, l) => p.evaluate((l) => l.every((q) => { const e = document.querySelector(q); if (!e) return false; const b = e.getBoundingClientRect(), t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
     return b.width > 0 && b.left >= -1 && b.right <= innerWidth + 1 && b.top >= -1 && b.bottom <= innerHeight + 1 && e.scrollWidth <= e.clientWidth + 1 && !!t && (e.contains(t)); }), l);
+  // el botón de la fila no tapa el texto, y el texto tiene sitio (al menos 100 px de ancho)
+  const sinTapar = (p) => p.evaluate(() => { const f = Array.from(document.querySelectorAll('#nexo-updcerca-lista .nx-updc-fila')); return f.length > 0 && f.every((x) => { const s = x.querySelector('span'), b = x.querySelector('button'); if (!b) return true; const q = s.getBoundingClientRect(), k = b.getBoundingClientRect(); return q.width >= 100 && s.scrollWidth <= s.clientWidth + 1 && (q.right <= k.left + 1 || k.right <= q.left + 1); }); });
   const foto = async (p, n) => { await sleep(400); await p.screenshot({ path: path.join(out, lang + '_' + n + '.png') }); };
   const ver = (p, q) => p.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'center' }), q);
   await A.evaluate(() => window.bleInterface.togglePanel());
@@ -34,13 +36,13 @@ async function vuelta(br, dA, dB, lang, entera, r) {
   await ajustes(A); await ajustes(B); // A también tiene Ajustes abierto: la hoja tiene que salir por encima
   await ver(B, '#nexo-updcerca'); r[lang + '_boton'] = await cabe(B, ['#nexo-updcerca-busca']); if (entera) await foto(B, '1_ajustes');
   await click(B, '#nexo-updcerca-busca'); await B.waitForSelector('#nexo-updcerca-lista button', { timeout: 30000 });
-  await ver(B, '#nexo-updcerca-lista'); r[lang + '_encontrada'] = await cabe(B, ['#nexo-updcerca-lista .nx-updc-fila', '#nexo-updcerca-lista button']); await foto(B, '2_encontrada');
+  await ver(B, '#nexo-updcerca-lista'); r[lang + '_encontrada'] = await cabe(B, ['#nexo-updcerca-lista .nx-updc-fila', '#nexo-updcerca-lista button']); r[lang + '_fila'] = await sinTapar(B); await foto(B, '2_encontrada');
   await click(B, '#nexo-updcerca-lista button'); await A.waitForSelector('#nexo-updcerca-dar', { timeout: 30000 }); await sleep(500);
   r[lang + '_permiso'] = await cabe(A, ['#nexo-updcerca-dar .nx-chat-sheet-body', '#nexo-updcerca-dar .updc-si', '#nexo-updcerca-dar .updc-no']); await foto(A, '3_permiso');
   if (entera) {
-    await foto(B, '4_esperando'); await click(A, '#nexo-updcerca-dar .updc-si'); await sleep(1200); await foto(B, '5_bajando');
+    r.fila_esperando = await sinTapar(B); await foto(B, '4_esperando'); await click(A, '#nexo-updcerca-dar .updc-si'); await sleep(1200); await foto(B, '5_bajando');
     await B.waitForFunction(() => /4000/.test(document.getElementById('nexo-updcerca-lista').textContent), null, { timeout: 60000 }); await sleep(8000);
-    await ver(B, '#nexo-updcerca-lista'); r[lang + '_instalar'] = await cabe(B, ['#nexo-updcerca-lista .nx-updc-fila', '#nexo-updcerca-lista .nx-btn-primary']); await foto(B, '6_instalar');
+    await ver(B, '#nexo-updcerca-lista'); r[lang + '_instalar'] = await cabe(B, ['#nexo-updcerca-lista .nx-updc-fila', '#nexo-updcerca-lista .nx-btn-primary']); r.fila_instalar = await sinTapar(B); await foto(B, '6_instalar');
   }
   await A.close(); await B.close();
 }

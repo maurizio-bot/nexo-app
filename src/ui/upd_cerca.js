@@ -203,7 +203,7 @@ function _pinta() {
   var fila = function(txt, btn, fn, cls) {
     var d = document.createElement('div'); d.className = 'nx-updc-fila'; d.style.cssText = 'display:flex;align-items:center;gap:10px;margin:8px 0;';
     var s = document.createElement('span'); s.style.cssText = 'flex:1;min-width:0;font-size:14px;'; s.textContent = txt; d.appendChild(s);
-    if (btn) { var b = document.createElement('button'); b.className = 'nx-btn ' + cls; b.textContent = btn; b.onclick = fn; d.appendChild(b); }
+    if (btn) { var b = document.createElement('button'); b.className = 'nx-btn ' + cls; b.textContent = btn; b.style.cssText = 'width:auto;flex:none;margin:0;'; b.onclick = fn; d.appendChild(b); }
     box.appendChild(d);
   };
   if (_lista) fila(t('upd_ready_status', 'Descargada: lista para instalar') + ' (' + _lista + ')', t('upd_install', 'Instalar'), _instala, 'nx-btn-primary');
