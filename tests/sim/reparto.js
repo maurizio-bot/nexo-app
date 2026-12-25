@@ -132,12 +132,16 @@ function subsOf(relay, who) {
   const tagsA = Array.from((netB.inTags || new Map()).entries()).filter((e) => e[1] === idA).map((e) => e[0]);
   const vistas = relays.map((x) => subsOf(x, 'B'));
   r.R1_etiquetas_de_A = tagsA.length;
+  // F-152 (24-12): la de AYER no se pide otra vez en un relé que ya la oyó hace menos de 1 h (el que pide identificarse abre una conexión nueva al
+  // confirmarse el reparto): según qué par tocara, salía en 1 relé y esta prueba caía a veces (rev/3b4c0da, rev/de06d87). La de hoy, siempre en los 2.
+  const oida = (t, u) => { const x = Array.from(netB.relays.values()).find((q) => q.url === u), at = x && x.oido && x.oido.get(t); return !!(netB.tagAyer && netB.tagAyer.has(t) && at && Date.now() - at < 3600000); };
+  r.R1_hoy = tagsA.filter((t) => !(netB.tagAyer && netB.tagAyer.has(t))).length;
   r.R1_relés_por_etiqueta = tagsA.map((t) => vistas.filter((v) => v.p.has(t)).length);
-  r.R1_par_correcto = tagsA.every((t) => { const par = rep(t, RELAYS); return RELAYS.every((u, i) => vistas[i].p.has(t) === (par.indexOf(u) >= 0)); });
+  r.R1_par_correcto = tagsA.every((t) => { const par = rep(t, RELAYS); return RELAYS.every((u, i) => vistas[i].p.has(t) === (par.indexOf(u) >= 0) || (par.indexOf(u) >= 0 && oida(t, u))); });
   r.R1_ninguno_con_todas = tagsA.length > 0 && vistas.every((v) => !tagsA.every((t) => v.p.has(t)));
   const v4 = vistas[3];
   r.R1_auth_solo_las_suyas = v4.authed.size > 0 && Array.from(v4.authed).every((k) => v4.p.has(k)) && tagsA.every((t) => v4.p.has(t) || !v4.authed.has(t));
-  r.R1 = r.R1_tk_s !== null && r.R1_relés_por_etiqueta.length > 0 && r.R1_relés_por_etiqueta.every((n) => n === 2) && r.R1_par_correcto && r.R1_auth_solo_las_suyas;
+  r.R1 = r.R1_tk_s !== null && r.R1_relés_por_etiqueta.length > 0 && r.R1_hoy >= 1 && tagsA.every((t, i) => r.R1_relés_por_etiqueta[i] === 2 || (netB.tagAyer && netB.tagAyer.has(t) && r.R1_relés_por_etiqueta[i] < 2)) && r.R1_par_correcto && r.R1_auth_solo_las_suyas;
   // R2: entrega en los dos sentidos
   const t2 = Date.now();
   await openChatWith(A, ['B', 'A']); for (let i = 0; i < 10; i++) { sendText(A, 'AB-' + i); await sleep(150); } await closeChat(A);
