@@ -109,8 +109,9 @@ ok('R7_flujo', pos('name: Reusar lo ya verde') > 0 && pos('name: Reusar lo ya ve
   /steps\.reuso\.outputs\.kotlin != 'reusa'/.test(wf) && (wf.match(/if: steps\.reuso\.outputs\.sim != 'reusa'/g) || []).length === 4 &&
   /actions: read[\s\S]*name: Reusar lo ya verde/.test(wf));
 const esp = fs.readFileSync(path.join(__dirname, 'espera.js'), 'utf8');
+ok('S7_registro_con_colores', /--allow-escape-sequences/.test(real('tests/sim/reuso_ci.js')));
 ok('S7_conectado', /verdesPorAvisos\(/.test(real('tests/sim/reuso_ci.js')) && /title=REUSO::/.test(real('tests/sim/reuso_ci.js')) && /title=ROJA::/.test(real('tests/sim/ci.js')) && /checks: read[\s\S]*name: Reusar lo ya verde/.test(wf));
-ok('R12_descarga_con_tope', /timeout -k 10 180 npx playwright install --with-deps/.test(wf));
+ok('R12_descarga_con_tope', (wf.match(/timeout -k 10 90 npx playwright install --with-deps/g) || []).length === 2);
 ok('R8_rojo_temprano', /function trabajoRojo\(/.test(esp) && /ROJO TEMPRANO/.test(esp) && /actions\/runs\/" \+ id \+ "\/jobs/.test(esp));
 
 const { parteDe } = require('./ci_partes'), nombres = [...fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8').matchAll(/\{ name: '((?:[^'\\]|\\.)*)'[^\n]*?args: \[/g)].map((m) => m[1].replace(/\\(.)/g, '$1'));
