@@ -13,6 +13,7 @@ import { sinAcuseVencido, VENCE_MS } from '../core/late_ts.js';
 //   RELE_PERDIO  se pide por id a sus relés a los 10 min, 1 h y 6 h y ninguno lo tiene (F3: «✓ que miente»);
 //   CADUCA       está por caducar en el relé (7 días);
 //   USUARIO      «Reintentar» a mano;
+//   AVISO        el archivo se subió otra vez: sale su aviso nuevo (calAvisoNuevo, T-REOF).
 //   SINCRO       la sincronía (ble_sync.js) comprobó que el otro NO lo tiene aunque dio ✓✓ (calSincro, 02-12).
 // Los toques que despiertan al que duerme siguen como siempre (net_wake). Otros caminos (Bluetooth, Wi-Fi local, Tor directo) no pasan
 // por aquí: no se cierra ningún camino. Lo que el nativo subió con la app oculta se une al volver (su bandeja dice cuándo lo guardó).
@@ -48,6 +49,20 @@ export const netCal = {
     var st = this._calStats; st.causas[causa] = (st.causas[causa] || 0) + 1;
     return true;
   },
+  // T-REOF (avisonuevo.js): el archivo se subió otra vez y su aviso (puntero) es OTRO, con el mismo msgId. Lo apuntado del aviso viejo no cuenta
+  // (la compuerta daba el nuevo por guardado y no salía) ni se vuelve a mandar: apunta a trozos que ya no están. `marca`: la huella del nuevo.
+  calAvisoNuevo(nexoId, id, marca) {
+    var cal = this._cal(), k = this._calKey(_nid(nexoId), id), r = cal.get(k), m = this._calAviso || (this._calAviso = new Map());
+    var antes = m.get(k), x = this._calX.get(k);
+    m.delete(k); m.set(k, marca); if (m.size > 200) m.delete(m.keys().next().value);
+    if (!r || r.estado === 'ENTREGADO' || r.estado === 'LEIDO') return false;
+    if (antes === marca || (x && typeof x.p === 'string' && x.p.indexOf(marca) >= 0)) return false; // el mismo aviso: como siempre
+    cal.m.delete(k); this._calX.delete(k);
+    var st = this._calStats; st.causas.AVISO = (st.causas.AVISO || 0) + 1;
+    this._calSave();
+    return true;
+  },
+  _calAvisoViejo(k, p) { var h = this._calAviso && this._calAviso.get(k); return !!(h && typeof p === 'string' && p.indexOf(h) < 0); },
   // Un sobre de ese mensaje sale ahora
   calSale(nx, id, chars, now) {
     var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
@@ -59,7 +74,7 @@ export const netCal = {
   // Un relé lo aceptó (✓): GUARDADO. ev = id del evento (para pedirlo por id); p = el paquete (para un envío nuevo si hace falta)
   calGuardado(nx, id, now, ev, p) {
     var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
-    if (!r) return;
+    if (!r || this._calAvisoViejo(k, p)) return; // el aviso viejo, que acaba de llegar al relé: el que cuenta es el nuevo
     var url = (ev && this._okBy && this._okBy.get(ev)) || '';
     cal.resultado(k, CARRIL, { aceptado: true, donde: { tipo: 'rele', url: url } }, now);
     var x = this._calX.get(k) || { chk: 0, urls: [] };
@@ -234,7 +249,7 @@ export const netCal = {
     var self = this, r = this._cal().get(k), x = this._calX.get(k);
     if (!r || !x || typeof x.p !== 'string') return;   // sin el paquete (muy largo o de antes de reiniciar): lo sube quien lo tenga pendiente
     var o = sinToque ? { solo: true, noWake: true } : { solo: true }; if (causa) o.calCausa = causa; // 02-12: la causa, para la cuenta del diagnóstico
-    var sube = function() { setTimeout(function() { try { self.send(r.nx, x.p, o).catch(function() {}); } catch (e) {} }, 50); };
+    var sube = function() { setTimeout(function() { if (self._calAvisoViejo(k, x.p)) return; try { self.send(r.nx, x.p, o).catch(function() {}); } catch (e) {} }, 50); };
     // F-80b (regla 6): sea cual sea la causa, un texto 1 a 1 con ✓ hace más de 3 días y sin ✓✓ no se sube más (lo oculto y las copias de grupo, sí)
     var id = k.slice(k.indexOf('|') + 1), w = Number((/^msg_?(\d{13})/.exec(id) || [])[1]) || 0, vl = typeof window !== 'undefined' && window && window.vaultLoadMessages;
     if (!w || Date.now() - w <= VENCE_MS || typeof vl !== 'function') return sube();

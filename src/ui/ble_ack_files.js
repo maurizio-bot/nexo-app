@@ -410,6 +410,7 @@ export const ackFiles = {
       delete att.meta.thumb;
     }
     console.log('[BLOB] ' + fileId + ': mando el puntero al buzón de ' + cid);
+    try { var net = self.ble.net; if (net && typeof net.calAvisoNuevo === 'function' && rec.ptr.hash) net.calAvisoNuevo(cid, fileId, String(rec.ptr.hash)); } catch (eA) {} // T-REOF: que el aviso viejo no frene a este
     return self.ble._sendViaNetMailbox(cid, JSON.stringify(att), fileId).then(function() {
       var cur = self._blobOut.get(fileId);
       // diag. nx1e50c95d (08-12): con su hora por contacto: la sincronía solo cede «ya está en su buzón» si el puntero es reciente
