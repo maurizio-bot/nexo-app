@@ -42,7 +42,8 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
              // misma Wi-Fi abría el puerto y se llevaba el NEXO ID de todos (y los seguía de red en red).
              private val knows: ((String) -> Boolean?)? = null,
              // F-26: el servicio sin la app (LanSinApp): siempre está «dormido» y allí nadie comprueba conexiones; lo dice al conectar
-             private val siempreDuerme: Boolean = false) {
+             private val siempreDuerme: Boolean = false,
+             private val red: CuentaRed = CuentaRed.shared) {
     interface Listener {
         fun onUp(nx: String)
         fun onDown(nx: String)
@@ -79,7 +80,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
 
     // F-191 (b): el latido (y el aviso de sueño) aparte de los mensajes; por Tor no: no es la red local
     private val cuenta = proxy == null && bindHost == null
-    private fun nota(t: String, sale: Boolean) { if (cuenta) CuentaRed.shared.nota(if (t.startsWith("{\"h\":")) "latido" else "local", sale, t.length + 4) }
+    private fun nota(t: String, sale: Boolean) { if (cuenta) red.nota(if (t.startsWith("{\"h\":")) "latido" else "local", sale, t.length + 4) }
 
     private inner class Conn(val socket: Socket, val outbound: Boolean) {
         val out = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), 65536))
@@ -98,12 +99,14 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         private val lock = java.util.concurrent.locks.ReentrantLock()
         fun write(text: String) {
             val b = text.toByteArray(Charsets.UTF_8)
-            lock.lock(); try { escribeDesde = reloj(); out.writeInt(b.size); out.write(b); out.flush(); nota(text, true) } finally { escribeDesde = 0L; lock.unlock() }
+            lock.lock(); try { escribeDesde = reloj(); out.writeInt(b.size); out.write(b); out.flush() } finally { escribeDesde = 0L; lock.unlock() }
+            nota(text, true) // ya suelto el candado: contado = se puede volver a escribir
         }
         // F1 E4: el latido no espera detrás de una escritura grande (si hay una en curso, ya salen bytes): false = no se mandó
         fun tryWrite(text: String): Boolean {
             if (!lock.tryLock()) return false
-            try { val b = text.toByteArray(Charsets.UTF_8); out.writeInt(b.size); out.write(b); out.flush(); nota(text, true); return true } finally { lock.unlock() }
+            try { val b = text.toByteArray(Charsets.UTF_8); out.writeInt(b.size); out.write(b); out.flush() } finally { lock.unlock() }
+            nota(text, true); return true
         }
         fun close() { try { socket.close() } catch (e: Exception) {} }
     }
