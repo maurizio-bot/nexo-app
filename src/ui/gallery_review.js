@@ -11,6 +11,7 @@
  * hace al elegirlo; el original de Android puede dejar de leerse a los pocos segundos) y se liberan al cerrar. 03-12: tocar una FOTO
  * la abre en el editor (photo_edit.js: dibujar, texto, girar, recortar); «Listo» la cambia en `files` (pickers.js manda ese arreglo). El aspecto vive en nexo_theme.css (.nx-grev…).
  */
+import { corta } from './corta.js'; // F-167
 import { t } from './i18n.js';
 import { _releaseMedia } from './ui_bits.js';
 import { SHEET_CLOSE_SVG } from './share_contacts.js';
@@ -145,7 +146,7 @@ export function _openGalleryReview(files, opts, onSend) {
     e.stopPropagation();
     if (closed) return;
     var res = once.slice();
-    var capIn = ov.querySelector('#nexo-grev-cap'), cap = capIn ? String(capIn.value || '').trim().substring(0, 1000) : '';
+    var capIn = ov.querySelector('#nexo-grev-cap'), cap = capIn ? corta(String(capIn.value || '').trim(), 1000) : '';
     close();
     console.log('[ATTACH] Galería: envío ' + files.length + ' (' + res.filter(Boolean).length + ' «ver una vez»)');
     try { onSend(res, cap); } catch (err) { console.warn('[ATTACH] Galería: ' + (err && err.message)); }

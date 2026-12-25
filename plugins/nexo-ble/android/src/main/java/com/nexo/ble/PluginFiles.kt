@@ -46,7 +46,7 @@ private fun storeRefusesApk(call: PluginCall, mime: String): Boolean {
     return true
 }
 
-private fun NexoBlePlugin.writeCacheFile(dirName: String, name: String, b64: String): File {
+internal fun NexoBlePlugin.writeCacheFile(dirName: String, name: String, b64: String): File {
     val dir = File(activity.cacheDir, dirName)
     dir.mkdirs()
     // Los abiertos hace más de un día ya no hacen falta

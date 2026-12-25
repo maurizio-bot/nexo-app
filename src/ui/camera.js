@@ -3,6 +3,7 @@
  * temporizador de grabación, revisión antes de enviar y pausa del Bluetooth mientras la cámara está abierta.
  * Lo que usa del resto de la app (enviar, galería…) se lo da main.js al arrancar con cameraUse().
  */
+import { corta } from './corta.js'; // F-167
 import { photoForSend } from './avif.js'; // M2 (paquete multimedia): fotos en AVIF
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { PREVIEW_MAX_SECONDS, _videoFormat } from './video_tools.js';
@@ -395,7 +396,7 @@ export function _retakeReview() {
 export function _sendReview() {
   var r = _cameraReview;
   if (!r) return;
-  var capEl = document.getElementById('cam-review-cap'), cap = capEl ? String(capEl.value || '').trim().substring(0, 1000) : ''; // 3242
+  var capEl = document.getElementById('cam-review-cap'), cap = capEl ? corta(String(capEl.value || '').trim(), 1000) : ''; // 3242
   if (capEl) capEl.value = '';
   var once = !!_cameraReviewOnce; // #94 «ver una vez» (foto y, desde la 3163, vídeo)
   _cameraReview = null; // la URL del vídeo se libera al cerrar; el blob sigue vivo para enviarlo

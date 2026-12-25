@@ -9,6 +9,7 @@
  * cifrada como cualquier mensaje y pintada como <img> (nunca innerHTML). El simulador no tiene canvas: si existe
  * window.NEXO_makeStickerImage se usa esa (shim de tests/sim).
  */
+import { corta } from './corta.js'; // F-167
 import { addUserSticker, addUserVideoSticker, isValidStickerImg, STICKER_SIZE, STICKER_MAX_LEN } from './stickers.js';
 import { makeStickerVideo, canMakeStickerVideo, clampTrim } from './sticker_video.js';
 import { _showInfoToast } from './ui_bits.js';
@@ -55,7 +56,7 @@ function drawSticker(ctx, S, o) {
     // #dueño 02-11: más solidez (se veía tenue): sombra suave para que el emoji resalte sobre cualquier fondo.
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = Math.round(ef * 0.14); ctx.shadowOffsetY = Math.round(ef * 0.03);
-    ctx.fillText(emoji.slice(0, 4), ecx, ecy);
+    ctx.fillText(corta(emoji, 4), ecx, ecy);
     ctx.restore();
     boxes.emojiBox = { cx: ecx, cy: ecy, w: ef, h: ef };
   }

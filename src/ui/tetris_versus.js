@@ -10,6 +10,7 @@
  *   {e:'start', seed}     el que invita; PRIMER evento de un gid nuevo; fija la semilla compartida.
  *   {e:'garbage', n, h}   «te mando n filas de basura con huecos h[]» (n 1..4, h[k] en 0..9, h.length==n).
  *   {e:'over'}            «perdí (se me llenó el tablero)».
+ *   {e:'hola'}, {e:'pau'}, {e:'sig', c}   pausa a mano (abajo); «start» lleva pz:1 si quien invita la entiende.
  *
  * ROBUSTEZ / anti-trampa (se VALIDA SIEMPRE al recibir, nunca se confía en el otro):
  *   - seq por emisor: cada número se acepta UNA vez (deduplica reenvíos de relé). 3223 (dueño 17-11, partida por internet: «envié
@@ -24,12 +25,13 @@
 import { _normId } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { _contactName, _getCurrentContactId } from './chat_format.js';
-import { _showInfoToast } from './ui_bits.js';
+import { _showInfoToast, _altoLibre } from './ui_bits.js';
 import { recordGameResult, recordOppScore, recordMyScore } from './game_stats.js';
 import { t } from './i18n.js';
 // Núcleo PURO reutilizado del modo solo (exportado desde tetris.js sin tocar el solo):
 import { COLS, ROWS, COLORS, newGame, tryMove, tryRotate, step, hardDrop, softDrop, addGarbage, serializeGame, restoreGame } from './tetris.js';
 import { makeGameSaver, loadGameSaves } from './game_saves.js';
+import { botonPausa, botonCerrar, pieAlFinal, capaPausa, cuentaAtras, paraCuenta } from './pausa_juego.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var GARBAGE_FOR = [0, 1, 2, 3, 4];      // líneas que hago → filas de basura que mando (1→1, 2→2, 3→3, 4→4). #dueño 06-11:
@@ -44,7 +46,7 @@ var loopTimer = null;
 // contacto la retoma donde iba. El rival sigue jugando en tiempo real: lo que mandó mientras tanto llega y se aplica al volver.
 var _saver = makeGameSaver('nexo_game_tetvs.json', games, function(g) {
   return { opp: g.opp, seed: g.seed, me: g.me, over: !!g.over, winner: g.winner || '', oppOver: !!g.oppOver, recorded: !!g.recorded, seqOut: g.seqOut | 0,
-    seenIn: Object.keys(g.seenIn || {}).slice(-MAX_EVENTS_IN).map(Number), sent: g.sent | 0, recv: g.recv | 0, G: serializeGame(g.G) };
+    seenIn: Object.keys(g.seenIn || {}).slice(-MAX_EVENTS_IN).map(Number), sent: g.sent | 0, recv: g.recv | 0, puede: !!g.puede, pausaYo: !!g.pausaYo, pausaEl: !!g.pausaEl, nPau: g.nPau | 0, G: serializeGame(g.G) };
 });
 
 function _newGid() { return 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -56,6 +58,25 @@ function _send(g, ev) {
   ev.type = 'nexo_act'; ev.act = 'game'; ev.g = 'tetvs'; ev.gid = g.gid; ev.seq = (g.seqOut = (g.seqOut || 0) + 1);
   try { _sendTextTo(g.opp, JSON.stringify(ev), '', true); } catch (e) {}
 }
+// ---- Pausa a mano (dueño 24-12): se paran los dos tableros y solo reanuda quien pausó. Eventos: pau | sig {c}. Una versión vieja no los
+// entiende y seguiría jugando: por eso el que invita dice pz en «start», el invitado contesta «hola», y sin eso el botón no sale (g.puede).
+function _parado(g) { return !!(g.pausaYo || g.pausaEl || g.cuenta); }
+function _pausa(g) {
+  if (g.over || !g.puede || (g.pausaEl && !g.pausaYo)) return;
+  g.pausaYo = !g.pausaYo; _send(g, g.pausaYo ? { e: 'pau' } : { e: 'sig', c: 1 });
+  if (g.pausaYo) paraCuenta(g); else if (!g.pausaEl) _cuenta(g);
+  _saver.now(); _render(g);
+}
+function _cuenta(g) { if (openGid === g.gid) cuentaAtras(g, function() { _render(g); }); }
+function _capa(ov, g) {
+  var o = g.over ? null : g.pausaYo ? { texto: t('game_paused', '⏸ En pausa'), sigue: function() { _pausa(g); } }
+    : g.pausaEl ? { texto: t('duelo_pausa_el', '{n} puso pausa').replace('{n}', function() { return g.oppName; }), nueva: function() { g.over = true; g.recorded = true; _closeOverlay(); _startFresh(g.opp); } }
+    : g.cuenta ? { num: g.cuenta } : null;
+  capaPausa(ov.querySelector('.tetris-board-wrap'), o);
+  ov.querySelector('.tetris-pad').classList.toggle('pausa-quieto', !!o);
+  var b = ov.querySelector('.duelo-p'); b.style.display = g.puede && !g.over ? '' : 'none';
+  b.textContent = g.pausaYo ? '▶' : '⏸'; b.disabled = !!g.pausaEl && !g.pausaYo; b.setAttribute('aria-label', g.pausaYo ? t('game_resume', '▶ Reanudar') : t('game_pause', 'Pausa'));
+}
 function _dropInterval(level) { return Math.max(140, 800 - level * 70); }
 
 // ---- Loop de caída de MI tablero ----
@@ -63,7 +84,7 @@ function _startLoop() {
   if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
   var tick = function () {
     var g = games[openGid]; if (!g || g.over) { if (loopTimer) { clearInterval(loopTimer); loopTimer = null; } return; }
-    _afterPlay(g, function () { step(g.G); });
+    if (!_parado(g)) _afterPlay(g, function () { step(g.G); });
     clearInterval(loopTimer); loopTimer = setInterval(tick, _dropInterval(g.G.level));
   };
   var g0 = games[openGid]; if (g0 && !g0.over) loopTimer = setInterval(tick, _dropInterval(g0.G.level));
@@ -109,18 +130,27 @@ export function tetrisVersusOnAction(senderNx, act) {
     if (g) return;                                   // start solo crea una partida NUEVA
     var seed = (typeof act.seed === 'number' && isFinite(act.seed)) ? (act.seed >>> 0) : null;
     if (seed === null) return;
+    Object.keys(games).forEach(function (k) { var x = games[k]; if (x.opp === S && x.pausaYo && !x.over) { x.over = true; x.recorded = true; } }); // se cansó de mi pausa y empezó otra: aquella no cuenta
     g = games[gid] = _mkGame(gid, S, seed, 'Y');     // yo soy el invitado; la semilla la fijó el que invita
     if (seq >= 1) _seen(g, seq);
+    if (act.pz === 1) { g.puede = true; _send(g, { e: 'hola' }); }
     _notify(g, true);
     return;
   }
   if (!g) return;                                    // garbage/over de una partida que no tengo → ignoro
   if (_normId(g.opp) !== S) return;                  // solo el rival de ESA partida
   if (!(seq >= 1) || Math.floor(seq) !== seq) return;
-  if ((g.seenIn && g.seenIn[seq]) || g.seenCount >= MAX_EVENTS_IN) return; // repetido (reenvío de relé) o antispam; desordenado SÍ entra (3223)
+  if ((g.seenIn && g.seenIn[seq]) || g.seenCount >= MAX_EVENTS_IN * (act.e === 'pau' || act.e === 'sig' ? 2 : 1)) return; // repetido (reenvío de relé) o antispam; desordenado SÍ entra (3223)
   if (g.over && act.e !== 'over' && act.e !== 'fin') return;   // ya terminó para mí (el «fin» con sus puntos llega después)
   // Importante: el seq se marca como visto SOLO con un evento VÁLIDO; así un evento mal formado no «quema» ese número.
 
+  if (act.e === 'hola') { _seen(g, seq); g.puede = true; _saver.soon(3000); _render(g); return; }
+  if (act.e === 'pau' || act.e === 'sig') {
+    _seen(g, seq); if (seq <= (g.nPau | 0)) return;   // llegó tarde: manda el último
+    g.nPau = seq; g.pausaEl = act.e === 'pau';
+    if (g.pausaEl) paraCuenta(g); else if (act.c === 1 && !g.pausaYo) _cuenta(g);
+    _saver.now(); _render(g); return;
+  }
   if (act.e === 'garbage') {
     var n = act.n;
     if (typeof n !== 'number' || n < 1 || n > 4) return;
@@ -196,20 +226,20 @@ function _openOverlay(gid) {
   var head = document.createElement('div'); head.className = 'tetris-head';
   var title = document.createElement('div'); title.className = 'tetris-title'; title.textContent = t('chat_tvs_title', 'Tetris versus');
   var stat = document.createElement('div'); stat.className = 'tetris-stat tvs-stat';
-  head.appendChild(title); head.appendChild(stat);
+  head.appendChild(title); head.appendChild(stat); head.appendChild(botonPausa(function() { _pausa(g); })); head.appendChild(botonCerrar(_closeOverlay));
   var boardWrap = document.createElement('div'); boardWrap.className = 'tetris-board-wrap';
   var canvas = document.createElement('canvas'); canvas.className = 'tetris-canvas'; boardWrap.appendChild(canvas);
   var pad = document.createElement('div'); pad.className = 'tetris-pad';
-  function mkBtn(label, cls, fn) {
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'tetris-btn ' + cls; b.textContent = label;
-    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var gg = games[openGid]; if (!gg || gg.over) return; _afterPlay(gg, fn.bind(null, gg)); });
+  function mkBtn(label, cls, voz, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'tetris-btn ' + cls; b.textContent = label; b.setAttribute('aria-label', voz);
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var gg = games[openGid]; if (!gg || gg.over || _parado(gg)) return; _afterPlay(gg, fn.bind(null, gg)); });
     return b;
   }
-  pad.appendChild(mkBtn('◀', 'tl', function (gg) { tryMove(gg.G, -1, 0); }));
-  pad.appendChild(mkBtn('⟳', 'tr', function (gg) { tryRotate(gg.G); }));
-  pad.appendChild(mkBtn('▶', 'tl', function (gg) { tryMove(gg.G, 1, 0); }));
-  pad.appendChild(mkBtn('⬇', 'td', function (gg) { softDrop(gg.G); }));
-  pad.appendChild(mkBtn('⤓', 'thd', function (gg) { hardDrop(gg.G); }));
+  pad.appendChild(mkBtn('◀', 'tl', t('game_k_izq', 'Izquierda'), function (gg) { tryMove(gg.G, -1, 0); }));
+  pad.appendChild(mkBtn('⟳', 'tr', t('game_k_gir', 'Girar'), function (gg) { tryRotate(gg.G); }));
+  pad.appendChild(mkBtn('▶', 'tl', t('game_k_der', 'Derecha'), function (gg) { tryMove(gg.G, 1, 0); }));
+  pad.appendChild(mkBtn('⬇', 'td', t('game_k_baj', 'Bajar'), function (gg) { softDrop(gg.G); }));
+  pad.appendChild(mkBtn('⤓', 'thd', t('game_k_sol', 'Soltar'), function (gg) { hardDrop(gg.G); }));
   var foot = document.createElement('div'); foot.className = 'tetris-foot';
   var again = document.createElement('button'); again.type = 'button'; again.className = 'tetris-again'; again.style.display = 'none'; again.textContent = t('chat_ttt_new_game', 'Nueva partida');
   again.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); var opp = g.opp; _closeOverlay(); _startFresh(opp); });
@@ -221,7 +251,7 @@ function _openOverlay(gid) {
   ov.addEventListener('click', function (e) { if (e.target === ov) _closeOverlay(); });
   document.body.appendChild(ov);
   ov._key = function (e) {
-    var gg = games[openGid]; if (!gg || gg.over) return;
+    var gg = games[openGid]; if (!gg || gg.over || _parado(gg)) return;
     if (e.key === 'ArrowLeft') _afterPlay(gg, function () { tryMove(gg.G, -1, 0); });
     else if (e.key === 'ArrowRight') _afterPlay(gg, function () { tryMove(gg.G, 1, 0); });
     else if (e.key === 'ArrowUp') _afterPlay(gg, function () { tryRotate(gg.G); });
@@ -237,10 +267,10 @@ function _openOverlay(gid) {
 function _sizeCanvas(canvas) {
   var wrap = canvas.parentNode; if (!wrap) return;
   var vw = (typeof window !== 'undefined' && window.innerWidth) || 360;
-  var vh = (typeof window !== 'undefined' && window.innerHeight) || 720;
+  var vh = _altoLibre();
   var wrapW = wrap.clientWidth || 0;
   var availW = wrapW > 40 ? wrapW : Math.min(vw - 28, 460);
-  var availH = Math.max(260, vh - 230);     // un poco más de cromo (línea de estado del rival)
+  var ov = document.getElementById('tvs-overlay'), availH = Math.max(260, vh - (ov && ov.classList.contains('juego-fin') ? 256 : 206));
   var cell = Math.max(14, Math.floor(Math.min(availW / COLS, availH / ROWS)));
   var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
   canvas.width = cell * COLS * dpr; canvas.height = cell * ROWS * dpr;
@@ -249,6 +279,8 @@ function _sizeCanvas(canvas) {
 }
 function _render(g) {
   var ov = document.getElementById('tvs-overlay'); if (!ov || openGid !== g.gid) return;
+  if (pieAlFinal(ov, g.over)) _sizeCanvas(ov.querySelector('.tetris-canvas'));
+  _capa(ov, g);
   var stat = ov.querySelector('.tvs-stat');
   if (stat) {
     var rival = g.oppOver ? (t('chat_tvs_rival', 'Rival: ') + '💀') : (t('chat_tvs_rival', 'Rival: ') + '🎮');
@@ -271,7 +303,7 @@ function _render(g) {
   ctx.restore();
   _renderAgain(ov, g);
 }
-function _renderAgain(ov, g) { var again = ov.querySelector('.tetris-again'); if (again) again.style.display = g.over ? '' : 'none'; }
+function _renderAgain(ov, g) { var again = ov.querySelector('.tetris-foot .tetris-again'); if (again) again.style.display = g.over ? '' : 'none'; }
 function _cell(ctx, c, r, cell, color) {
   if (r < 0) return;
   ctx.fillStyle = color; ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
@@ -281,7 +313,8 @@ function _cell(ctx, c, r, cell, color) {
 // cuentan para MI mejor puntaje contra ese rival; ganada/perdida se apunta solo al terminar.
 function _keepMyScore(g) { if (g && !g.over && _myScore(g) > 0) { try { recordMyScore(g.opp, 'tetvs', _myScore(g)); } catch (e) {} } }
 function _closeOverlay() {
-  if (openGid) _keepMyScore(games[openGid]);
+  var gc = openGid && games[openGid];
+  if (gc) { _keepMyScore(gc); paraCuenta(gc); if (gc.pausaYo && !gc.over) { gc.pausaYo = false; _send(gc, { e: 'sig' }); } } // cerrar no deja al otro parado
   if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
   if (openGid) _saver.now();
   var ov = document.getElementById('tvs-overlay');
@@ -295,7 +328,7 @@ function _startFresh(cid) {
   if (!NX_RE.test(cid)) { _showInfoToast(t('chat_ttt_two_people', 'Los juegos son entre dos personas (abre el chat de un contacto)'), 2500); return; }
   var gid = _newGid(), seed = _seed();
   var g = games[gid] = _mkGame(gid, cid, seed, 'R');
-  _send(g, { e: 'start', seed: seed });     // invito: le mando la semilla compartida
+  _send(g, { e: 'start', seed: seed, pz: 1 });     // invito: le mando la semilla compartida
   _openOverlay(gid);
 }
 export function openTetrisVersusForContact(cid) {
@@ -313,6 +346,7 @@ function _fromPlain(gid, o) {
   var g = _mkGame(gid, opp, o.seed >>> 0, o.me);
   g.G = G; g.over = !!o.over; g.winner = typeof o.winner === 'string' ? o.winner : ''; g.oppOver = !!o.oppOver; g.recorded = !!o.recorded;
   g.seqOut = Math.max(0, o.seqOut | 0); g.sent = Math.max(0, o.sent | 0); g.recv = Math.max(0, Math.min(MAX_GARBAGE_ROWS, o.recv | 0));
+  g.puede = o.puede === true; g.pausaYo = o.pausaYo === true; g.pausaEl = o.pausaEl === true; g.nPau = Math.max(0, o.nPau | 0);
   (Array.isArray(o.seenIn) ? o.seenIn : []).slice(-MAX_EVENTS_IN).forEach(function(q) { if (typeof q === 'number' && q >= 1) _seen(g, q); });
   return g;
 }
@@ -345,6 +379,7 @@ try {
     window.__nexoTvsClearLines = function (gid, k) { var g = games[gid]; if (!g) return; _afterPlay(g, function () { g.G.lines += k; }); };
     window.__nexoTvsTopOut = function (gid) { var g = games[gid]; if (!g) return; _afterPlay(g, function () { g.G.over = true; }); };
     window.__nexoTvsPendingFor = function (cid) { var r = false; Object.keys(games).forEach(function (k) { var g = games[k]; if (_normId(g.opp) === _normId(cid) && !g.over && g.autoOpenPending) r = true; }); return r; };
+    window.__nexoTvsPieza = function (gid) { var g = games[gid]; return g ? [g.G.piece, g.G.grid] : null; };
     window.__nexoTvsOnAction = tetrisVersusOnAction;  // inyectar un evento crudo (prueba de la validación anti-trampa)
     window.__nexoCloseTvs = function () { _closeOverlay(); };
   }

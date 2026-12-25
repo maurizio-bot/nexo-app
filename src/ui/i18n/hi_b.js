@@ -945,6 +945,7 @@ export default {
   duelo_ahora_no: "अभी नहीं",
   duelo_ido: "{n} ने खेल छोड़ दिया",
   duelo_pausa: "रुका हुआ: {n} थोड़ी देर के लिए बाहर",
+  duelo_pausa_el: "{n} ने खेल रोका है",
   // D-12
   name_gate_7d: "गलती हो जाए तो पहले 7 दिनों में इसे एक बार ठीक कर सकते हैं।",
   name_fix_title: "अपना नाम ठीक करें",
@@ -956,6 +957,20 @@ export default {
   // D-3
   kb_priv: "निजी कीबोर्ड",
   kb_priv_sub: "आपके कीबोर्ड से कहता है कि Nexbeat में लिखी बातों से न सीखे। इसे मानना है या नहीं, यह हर कीबोर्ड खुद तय करता है।",
+  // D-18
+  capl_title: "लंबा स्क्रीनशॉट",
+  capl_hint: "पहला और आखिरी मैसेज चुनें। इनके बीच का सब कुछ शामिल होगा।",
+  capl_empty: "इस चैट में अभी कोई मैसेज नहीं है",
+  capl_long: "यह एक ही इमेज के लिए बहुत लंबा है। छोटा हिस्सा चुनें।",
+  capl_fail: "स्क्रीनशॉट नहीं लिया जा सका",
+  capl_share_fail: "इमेज शेयर नहीं हो सकी",
   add_scan: "खोजें", // el botón de «Cerca de ti»
   add_scan_stop: "रोकें",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "बाएँ",
+  game_k_gir: "घुमाएँ",
+  game_k_der: "दाएँ",
+  game_k_baj: "नीचे",
+  game_k_sol: "गिराएँ",
+  game_c4_col: "कॉलम {n}",
 };

@@ -3,6 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
+import { corta } from './corta.js'; // F-167
 import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenvío de fotos AVIF
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
@@ -163,7 +164,7 @@ export function _replyQuoteEl(rp) {
   who.textContent = _normId(rp.a) === _myNexoId() ? t('chat_you', 'Tú') : _contactName(rp.a);
   var what = document.createElement('div');
   what.style.cssText = 'opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;';
-  what.textContent = String(rp.s || '').slice(0, 200);
+  what.textContent = corta(rp.s, 200);
   q.appendChild(who); q.appendChild(what);
   var rid = String(rp.id || '');
   q.onclick = function(e) { e.stopPropagation(); _scrollToMessage(rid); };
@@ -364,6 +365,7 @@ export var _MM_ICONS = {
   'mm-forward': '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   'mm-select': '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M8 12.5l2.8 2.8L16.5 9"/>',
   'mm-sticker-add': '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  'mm-capl': '<path d="M7 3H5a2 2 0 0 0-2 2v2M17 3h2a2 2 0 0 1 2 2v2M7 21H5a2 2 0 0 1-2-2v-2M17 21h2a2 2 0 0 0 2-2v-2"/><path d="M12 7v10M9 10l3-3 3 3M9 14l3 3 3-3"/>', // D-18
   'mm-copy': '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   'mm-edit': '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   'mm-star': '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>', // 3219

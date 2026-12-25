@@ -945,6 +945,7 @@ export default {
   duelo_ahora_no: "Ahora no",
   duelo_ido: "{n} dejó la partida",
   duelo_pausa: "En pausa: {n} salió un momento",
+  duelo_pausa_el: "{n} puso pausa",
   // D-12
   name_gate_7d: "Si te equivocas, puedes corregirlo una vez en los primeros 7 días.",
   name_fix_title: "Corrige tu nombre",
@@ -956,6 +957,20 @@ export default {
   // D-3
   kb_priv: "Teclado privado",
   kb_priv_sub: "Le pide a tu teclado que no aprenda de lo que escribes en Nexbeat. Cada teclado decide si lo cumple.",
+  // D-18
+  capl_title: "Captura larga",
+  capl_hint: "Marca el primer y el último mensaje. Sale todo lo que hay entre los dos.",
+  capl_empty: "Aún no hay mensajes en este chat",
+  capl_long: "Es demasiado largo para una sola imagen. Elige un tramo más corto.",
+  capl_fail: "No se pudo hacer la captura",
+  capl_share_fail: "No se pudo compartir la imagen",
   add_scan: "Buscar", // el botón de «Cerca de ti»
   add_scan_stop: "Parar",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Izquierda",
+  game_k_gir: "Girar",
+  game_k_der: "Derecha",
+  game_k_baj: "Bajar",
+  game_k_sol: "Soltar",
+  game_c4_col: "Columna {n}",
 };

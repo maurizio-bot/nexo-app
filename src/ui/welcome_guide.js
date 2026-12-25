@@ -57,7 +57,7 @@ function _injectStyles() {
     O + ' .wel-dot::after{background:linear-gradient(90deg,#00c8ff,#a855f7);transform:scaleX(0);transform-origin:left;transition:transform .45s ease;}',
     O + ' .wel-dot.past::after,' + O + ' .wel-dot.on::after{transform:scaleX(1);}',
     O + ' .wel-dot.on::after{box-shadow:0 0 10px rgba(0,200,255,.6);}',
-    O + ' .wel-skip{background:rgba(255,255,255,.09);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:999px;font-size:13px;font-weight:600;padding:0 14px;min-height:36px;min-width:64px;cursor:pointer;backdrop-filter:blur(8px);}',
+    O + ' .wel-skip{background:rgba(255,255,255,.09);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:999px;font-size:13px;font-weight:600;padding:0 14px;min-height:44px;min-width:64px;cursor:pointer;backdrop-filter:blur(8px);}',
     O + ' .wel-kicker{margin-top:6px;font-size:12px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:rgba(255,255,255,.55);}',
     // escenario y texto
     O + ' .wel-stage{flex:1;display:flex;flex-direction:column;min-height:0;}',

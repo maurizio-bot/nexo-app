@@ -1,3 +1,4 @@
+import { corta } from './corta.js'; // F-167
 import { modoAviso } from './wifi_aviso.js'; // F-140
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
 import { _LOCALES, _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js';
@@ -47,7 +48,7 @@ export const ackFiles = {
       // Decisión del dueño 23-11 (4A, auditoría T-T1): el COMENTARIO y «ver una vez» también van sellados (antes viajaban en claro en
       // la cabecera: un puente los leía, o quitaba «ver una vez» para que la foto se quedara)
       // 27-11 (dueño): la cita de un adjunto que responde a un mensaje (rp) también va sellada: lleva el resumen del mensaje citado
-      var rpX = (m.rp && typeof m.rp.id === 'string') ? { id: m.rp.id.substring(0, 120), a: String(m.rp.a || '').substring(0, 40), s: String(m.rp.s || '').substring(0, 200), k: String(m.rp.k || '').substring(0, 20) } : null;
+      var rpX = (m.rp && typeof m.rp.id === 'string') ? { id: m.rp.id.substring(0, 120), a: corta(m.rp.a, 40), s: corta(m.rp.s, 200), k: String(m.rp.k || '').substring(0, 20) } : null;
       // Seguridad 07-12 (hueco 4): por Jump (m.dst) a quien lo entiende, el tipo, las medidas, las páginas… también van sellados
       // (el puente solo necesita a quién va y el tamaño); a una build anterior, en claro como antes
       xm = null;
@@ -56,7 +57,7 @@ export const ackFiles = {
         if (!Object.keys(xm).length) xm = null;
       }
       // Un adjunto del chat lleva SIEMPRE su sello, con todas sus opciones y desde cuándo lo hace este teléfono (adj_opciones.js)
-      var chat = opDeChat(m.type), cp0 = typeof m.caption === 'string' ? m.caption.substring(0, 1000) : '', d0 = chat ? opDesde() : 0;
+      var chat = opDeChat(m.type), cp0 = typeof m.caption === 'string' ? corta(m.caption, 1000) : '', d0 = chat ? opDesde() : 0;
       var xtra = (chat || m.caption || m.once || rpX || xm) ? function(cp) {
         return e2eSealText(t, JSON.stringify(Object.assign({ cp: cp, o1: m.once ? 1 : 0 }, rpX ? { rp: rpX } : {}, xm ? { xm: xm } : chat ? { xm: opCampos(m) } : {}, chat ? { ty: m.type || 'file', sz: m.size } : {}, d0 ? { d: d0 } : {})), self._outAd(t, fileId + '#x'));
       } : null;

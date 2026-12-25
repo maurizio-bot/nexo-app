@@ -12,6 +12,7 @@
  *   (estados_screen.js). Aquí quedan el visor y «Mis estados»; publicar (la ventana «Mi estado») está en estados_compose.js
  *   desde la reestructuración del 17-11. La pantalla los abre con lo que se exporta abajo.
  */
+import { corta } from './corta.js'; // F-167
 import { _getBLEContacts, _normId, _saveBLEContacts } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { isBlocked } from './bloqueo.js';
@@ -142,7 +143,7 @@ function _newSid() { return Date.now().toString(36) + Math.random().toString(36)
 function _item(o, sid) {
   if (!o || typeof o !== 'object') return null;
   var img = _validImg(o.img) ? o.img : '', aud = _validAud(o.aud) ? o.aud : '', vid = _validVid(o.vid) ? o.vid : '';
-  return { sid: sid || (SID_RE.test(String(o.sid || '')) ? String(o.sid) : 'l' + Number(o.ts || 0).toString(36)), t: typeof o.t === 'string' ? o.t.substring(0, MAX_LEN) : '', ts: Number(o.ts) || 0,
+  return { sid: sid || (SID_RE.test(String(o.sid || '')) ? String(o.sid) : 'l' + Number(o.ts || 0).toString(36)), t: typeof o.t === 'string' ? corta(o.t, MAX_LEN) : '', ts: Number(o.ts) || 0,
     img: img, mime: img ? (o.mime || 'image/jpeg') : '', aud: aud, amime: aud ? (o.amime || 'audio/webm') : '', vid: vid, vmime: vid ? (o.vmime || 'video/webm') : '',
     big: _validBig(o.big) ? { k: o.big.k, mime: o.big.mime, size: Number(o.big.size) } : null, ptr: (_validBig(o.big) && o.ptr && !validatePointer(o.ptr)) ? o.ptr : null };
 }
@@ -342,7 +343,7 @@ export function myStatuses() { return _activeList(_mine.items); }
 // ---- Publicar / quitar ----
 // Publica un estado NUEVO (texto y/o una media). Devuelve su sid, o null (vacío, o ya hay MAX_ITEMS activos).
 export function addMyStatus(text, img, mime, aud, amime, vid, vmime) {
-  text = String(text == null ? '' : text).substring(0, MAX_LEN);
+  text = corta(text, MAX_LEN);
   // 3032: una media que no cabe en línea pero sí hasta 5 MB va aparte («big»)
   var bigData = '', big = null;
   // 3032 (diagnósticos 12-11 15:07: el Honor publicó un estado con una foto de 112 KB y salió EN LÍNEA a 6 contactos por
@@ -660,7 +661,7 @@ export function whoLiked(sid) {
 // Comento un estado de nx: le llega SOLO al dueño (decisión del dueño 12-11)
 export function commentStatus(nx, sid, text) {
   nx = _normId(nx);
-  text = String(text == null ? '' : text).trim().substring(0, MAX_LEN);
+  text = corta(String(text == null ? '' : text).trim(), MAX_LEN);
   var it = _sidOrLatest(statusesOf(nx), sid);
   if (!NX_RE.test(nx) || !it || !text) return false;
   return !!_sendAct(nx, { type: 'nexo_act', act: 'sc', sid: it.sid, t: text, ts: Date.now() });
@@ -669,13 +670,13 @@ export function commentStatus(nx, sid, text) {
 export function commentReceived(senderNx, act) {
   if (_mineP) { _mineP.then(function() { commentReceived(senderNx, act); }); return; }   // 3062: tras leer mis estados
   var nx = _normId(senderNx);
-  var text = act && typeof act.t === 'string' ? act.t.trim().substring(0, MAX_LEN) : '';
+  var text = act && typeof act.t === 'string' ? corta(act.t.trim(), MAX_LEN) : '';
   var it = _sidOrLatest(myStatuses(), act && SID_RE.test(String(act.sid || '')) ? String(act.sid) : '');
   if (!NX_RE.test(nx) || !it || !text) return;
   var now = Date.now(), ts = (typeof act.ts === 'number' && act.ts > 0) ? Math.min(act.ts, now) : now;
   it.comments = (it.comments || []).concat([{ nx: nx, t: text, ts: ts }]).slice(-MAX_COMMENTS);
   _saveMine();
-  _toast('💬 ' + _contactName(nx) + ' ' + t('est_commented_your', 'comentó tu estado') + ': ' + text.substring(0, 60));
+  _toast('💬 ' + _contactName(nx) + ' ' + t('est_commented_your', 'comentó tu estado') + ': ' + corta(text, 60));
   _emit('me');
 }
 // Comentarios de uno de mis estados: [{ nx, name, t, ts }]

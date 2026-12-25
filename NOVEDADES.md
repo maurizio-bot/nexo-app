@@ -14,25 +14,94 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin internet, tus mensajes pueden pasar por un teléfono cercano. Si esa conexión se corta, ahora se vuelve a pedir más rápido.
+- Pausa en todos los juegos: en tenis, laberinto y Tetris versus se para para los dos.
+- Botones más fáciles de tocar en toda la app, y con nombre para el lector de pantalla.
+- Lo que llega con la app cerrada entra a la primera, también los textos largos que se mandaron dos veces.
 </es-419>
 <it-IT>
-- Senza internet, i tuoi messaggi possono passare da un telefono vicino. Se quella connessione cade, ora viene richiesta di nuovo più in fretta.
+- Pausa in tutti i giochi: in tennis, labirinto e Tetris versus si ferma per entrambi.
+- Pulsanti più facili da toccare in tutta l'app, con nome per il lettore di schermo.
+- Ciò che arriva ad app chiusa entra subito, anche i testi lunghi inviati due volte.
 </it-IT>
 <en-US>
-- Without internet, your messages can travel through a nearby phone. If that connection drops, it's now requested again faster.
+- Pause in every game: in tennis, maze and Tetris versus it stops for both players.
+- Buttons are easier to tap across the app, and named for screen readers.
+- What arrives while the app is closed shows up right away, including long texts that were sent twice.
 </en-US>
 <pt-BR>
-- Sem internet, suas mensagens podem passar por um celular próximo. Se essa conexão cair, agora ela é pedida de novo mais rápido.
+- Pausa em todos os jogos: no tênis, no labirinto e no Tetris versus, para os dois.
+- Botões mais fáceis de tocar em todo o app, e com nome para o leitor de tela.
+- O que chega com o app fechado entra de primeira, também os textos longos enviados duas vezes.
 </pt-BR>
 <fr-FR>
-- Sans internet, vos messages peuvent passer par un téléphone proche. Si cette connexion se coupe, elle est maintenant redemandée plus vite.
+- Pause dans tous les jeux : au tennis, au labyrinthe et à Tetris versus, elle vaut pour les deux.
+- Boutons plus faciles à toucher dans toute l'app, nommés pour le lecteur d'écran.
+- Ce qui arrive app fermée s’affiche tout de suite, y compris les longs textes envoyés deux fois.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK de junta-s14 (24-12-2026)
+### APK de d18-captura (rev/beeac06: D-18; 25-12-2026)
+
+<es-419>
+- Captura larga: en la información del chat, o al marcar dos o más mensajes, elige el primero y el último. Todo lo de en medio sale en una sola imagen para guardar o compartir.
+</es-419>
+<it-IT>
+- Screenshot lungo: nelle informazioni della chat, o selezionando due o più messaggi, scegli il primo e l’ultimo. Tutto quello in mezzo esce in un’unica immagine da salvare o condividere.
+</it-IT>
+<en-US>
+- Long screenshot: from the chat’s info, or by selecting two or more messages, pick the first and the last. Everything in between comes out as a single image to save or share.
+</en-US>
+<pt-BR>
+- Captura longa: nas informações da conversa, ou ao marcar duas ou mais mensagens, escolha a primeira e a última. Tudo o que está no meio sai em uma única imagem para salvar ou compartilhar.
+</pt-BR>
+<fr-FR>
+- Capture longue : dans les infos de la discussion, ou en sélectionnant deux messages ou plus, choisissez le premier et le dernier. Tout ce qui est entre les deux sort en une seule image à enregistrer ou à partager.
+</fr-FR>
+
+### APK de f167-arreglo (F-167; 25-12-2026)
+
+<es-419>
+- Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.
+</es-419>
+<it-IT>
+- I testi accorciati non spezzano più un’emoji a metà: niente più «�» nell’elenco, nei commenti alle foto o nei nomi.
+</it-IT>
+<en-US>
+- Shortened texts no longer cut an emoji in half: no more “�” in the list, photo captions or names.
+</en-US>
+<pt-BR>
+- Os textos encurtados não cortam mais um emoji ao meio: acabou o “�” na lista, nas legendas de fotos e nos nomes.
+</pt-BR>
+<fr-FR>
+- Les textes raccourcis ne coupent plus un emoji en deux : fini le « � » dans la liste, les légendes de photos ou les noms.
+</fr-FR>
+
+### APK 3824 (junta-b15, rev/7aa820f: F-164; 25-12-2026)
+
+<es-419>
+- Sin internet, tus mensajes pueden pasar por un teléfono cercano. Si esa conexión se corta, ahora se vuelve a pedir más rápido.
+- Los textos recortados ya no parten un emoji por la mitad: no verás más el signo «�» en la lista, los comentarios de fotos o los nombres.
+</es-419>
+<it-IT>
+- Senza internet, i tuoi messaggi possono passare da un telefono vicino. Se quella connessione cade, ora viene richiesta di nuovo più in fretta.
+- I testi accorciati non spezzano più un’emoji a metà: niente più «�» nell’elenco, nei commenti alle foto o nei nomi.
+</it-IT>
+<en-US>
+- Without internet, your messages can travel through a nearby phone. If that connection drops, it's now requested again faster.
+- Shortened texts no longer cut an emoji in half: no more “�” in the list, photo captions or names.
+</en-US>
+<pt-BR>
+- Sem internet, suas mensagens podem passar por um celular próximo. Se essa conexão cair, agora ela é pedida de novo mais rápido.
+- Os textos encurtados não cortam mais um emoji ao meio: acabou o “�” na lista, nas legendas de fotos e nos nomes.
+</pt-BR>
+<fr-FR>
+- Sans internet, vos messages peuvent passer par un téléphone proche. Si cette connexion se coupe, elle est maintenant redemandée plus vite.
+- Les textes raccourcis ne coupent plus un emoji en deux : fini le « � » dans la liste, les légendes de photos ou les noms.
+</fr-FR>
+
+### APK 3823 (junta-s14, rev/e875502: D-9, D-10, D-14, D-21 y deslizar; 24-12-2026)
 
 <es-419>
 - Cuando te escriben, un pulpito teclea junto al nombre; debajo, «en línea» o la última vez. Se apaga en Ajustes.

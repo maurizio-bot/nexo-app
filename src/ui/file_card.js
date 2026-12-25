@@ -80,7 +80,7 @@ function _viewerSaveBtn(src, type) {
   dlBtn.innerHTML = _ICON_DL;
   dlBtn.title = t('media_save_gallery', 'Guardar en galería');
   var bottom = type === 'video' ? 'max(calc(7.5vh + 64px), calc(20px + env(safe-area-inset-bottom,0px)))' : 'calc(20px + env(safe-area-inset-bottom,0px))';
-  dlBtn.style.cssText = 'position:absolute;bottom:' + bottom + ';right:calc(18px + env(safe-area-inset-right,0px));width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.08);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:5001;padding:0;';
+  dlBtn.style.cssText = 'position:absolute;bottom:' + bottom + ';right:calc(18px + env(safe-area-inset-right,0px));width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.08);cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:5001;padding:0;';
   dlBtn.onclick = function(e) { if (e) e.stopPropagation(); _saveMediaToGallery(src, type, dlBtn); };
   return dlBtn;
 }
@@ -192,6 +192,7 @@ function _saveBtnState(btn, st) {
   if (!btn) return;
   btn.setAttribute('data-state', st);
   if (!document.getElementById('nx-spin-style')) { var stl = document.createElement('style'); stl.id = 'nx-spin-style'; stl.textContent = '@keyframes nxspin{to{transform:rotate(360deg)}}'; document.head.appendChild(stl); }
+  if (btn.hasAttribute('data-palabra')) { btn.textContent = st === 'saving' ? t('ci_guardando', 'Guardando…') : st === 'ok' ? t('media_saved_ok', 'Guardada en tu galería') : t('media_save_gallery', 'Guardar en galería'); return; } // D-18: con palabra, sin icono
   btn.innerHTML = st === 'saving' ? _ICON_SPIN : st === 'ok' ? _ICON_OK : st === 'fail' ? _ICON_FAIL : _ICON_DL;
   btn.style.background = st === 'ok' ? 'rgba(34,197,94,0.95)' : st === 'fail' ? 'rgba(239,68,68,0.95)' : 'rgba(255,255,255,0.1)';
   btn.style.opacity = '1';

@@ -67,7 +67,7 @@ export function requestRow(self, req) {
   var row = document.createElement('div');
   row.className = 'ble-req-row';
   row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px;border-radius:var(--nx-radius);margin:2px 0;';
-  var info = document.createElement('div'); info.style.cssText = 'flex:1;min-width:0;';
+  var info = document.createElement('div'); info.style.cssText = 'flex:1 1 calc(100% - 64px);min-width:0;'; // D-15b: los botones, debajo: a su lado dejaban el texto en una palabra por renglón
   var nm = document.createElement('div'); nm.className = 'ble-contact-name'; nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
   nm.textContent = req.name || String(req.id || '').toUpperCase();
   var sub = document.createElement('div'); sub.style.cssText = 'font-size:12px;color:var(--nx-muted);margin-top:2px;';
@@ -103,9 +103,9 @@ export function requestRow(self, req) {
     info.appendChild(det);
   }
   var ok = document.createElement('button'); ok.className = 'ble-req-accept'; ok.textContent = req.acc ? t('req_btn_confirm', 'Confirmar') : t('req_btn_accept', 'Aceptar');
-  ok.style.cssText = 'flex-shrink:0;padding:7px 12px;border-radius:14px;border:none;background:var(--nx-grad);box-shadow:0 3px 10px rgba(0,200,255,.35);color:#fff;font-weight:600;cursor:pointer;';
+  ok.style.cssText = 'flex:2 1 0;padding:7px 12px;border-radius:14px;border:none;background:var(--nx-grad);box-shadow:0 3px 10px rgba(0,200,255,.35);color:#fff;font-weight:600;cursor:pointer;';
   var no = document.createElement('button'); no.className = 'ble-req-reject'; no.textContent = t('req_btn_delete', 'Eliminar');
-  no.style.cssText = 'flex-shrink:0;padding:7px 10px;border-radius:14px;border:1px solid var(--nx-line);background:var(--nx-surface-2);color:#fff;cursor:pointer;';
+  no.style.cssText = 'flex:1 1 0;padding:7px 10px;border-radius:14px;border:1px solid var(--nx-line);background:var(--nx-surface-2);color:#fff;cursor:pointer;';
   ok.addEventListener('click', function(e) {
     if (e && e.stopPropagation) e.stopPropagation();
     ok.disabled = no.disabled = true;
@@ -119,7 +119,7 @@ export function requestRow(self, req) {
     self.rejectRequest(req.id); self.renderRequests(); self.renderContactsList();
   });
   row.appendChild(personAvatar(req.id, req.name || String(req.id || '')));
-  row.appendChild(info); row.appendChild(ok); row.appendChild(no);
+  row.style.flexWrap = 'wrap'; row.appendChild(info); row.appendChild(ok); row.appendChild(no);
   return row;
 }
 

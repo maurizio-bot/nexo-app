@@ -945,6 +945,7 @@ export default {
   duelo_ahora_no: "Şimdi değil",
   duelo_ido: "{n} oyundan ayrıldı",
   duelo_pausa: "Duraklatıldı: {n} kısa süre uzakta",
+  duelo_pausa_el: "{n} oyunu duraklattı",
   // D-12
   name_gate_7d: "Yanlış yazarsanız ilk 7 gün içinde bir kez düzeltebilirsiniz.",
   name_fix_title: "Adınızı düzeltin",
@@ -956,6 +957,20 @@ export default {
   // D-3
   kb_priv: "Gizli klavye",
   kb_priv_sub: "Klavyenizden Nexbeat'te yazdıklarınızdan öğrenmemesini ister. Buna uyup uymayacağına her klavye kendi karar verir.",
+  // D-18
+  capl_title: "Uzun ekran görüntüsü",
+  capl_hint: "İlk ve son mesajı işaretle. Aradaki her şey dahil edilir.",
+  capl_empty: "Bu sohbette henüz mesaj yok",
+  capl_long: "Tek bir görsel için çok uzun. Daha kısa bir bölüm seç.",
+  capl_fail: "Ekran görüntüsü alınamadı",
+  capl_share_fail: "Görsel paylaşılamadı",
   add_scan: "Ara", // el botón de «Cerca de ti»
   add_scan_stop: "Durdur",
+  // D-15b: lo que dice el lector de pantalla en los controles de los juegos
+  game_k_izq: "Sol",
+  game_k_gir: "Döndür",
+  game_k_der: "Sağ",
+  game_k_baj: "Aşağı",
+  game_k_sol: "Bırak",
+  game_c4_col: "Sütun {n}",
 };

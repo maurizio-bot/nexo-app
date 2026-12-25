@@ -14,6 +14,7 @@ import { storeGuard } from '../vault/carga_segura.js';
 import { vaultLoadMessages, vaultFindContactByNexoId, vaultMessagesDurable } from '../vault/vault_manager.js';
 import { _sendTextTo } from './send.js';
 import { isBlocked } from './bloqueo.js';
+import { corta } from './corta.js'; // F-167
 
 export var PROG_FILE = 'nexo_programados.json';
 export var TARDE_MS = 12 * 3600000, PROG_MAX = 100;
@@ -63,7 +64,7 @@ function _cambio() { var g = _guarda(); _avisa(); return g; }
 /** Programa un texto. wire = lo que saldrá (texto, o envuelto con su cita). Promesa: el elemento, o null si no vale o no se pudo guardar. */
 export function programar(cid, wire, plain, at) {
   cid = _normId(cid);
-  var x = { id: 'p' + Date.now().toString(36) + rndId(9), cid: cid, t: String(wire || ''), p: String(plain || '').slice(0, 200), at: at };
+  var x = { id: 'p' + Date.now().toString(36) + rndId(9), cid: cid, t: String(wire || ''), p: corta(plain, 200), at: at };
   if (!_vale(x) || at <= Date.now() || _l.length >= PROG_MAX || !programadoPuede(cid)) return Promise.resolve(null);
   _l.push(x);
   return _cambio().then(function() { console.log('[PROG] Mensaje programado para ' + new Date(at).toISOString()); return x; }, function() { // i18n-ok: registro
