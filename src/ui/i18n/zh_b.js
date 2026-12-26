@@ -452,6 +452,8 @@ export default {
   cc_not_in: "未加入该模式",
   cc_sought_n: "{names} 正在找你",
   cc_sought: "{names} 正在找你",
+  cc_sought_x: "有人正在找你",
+  cc_sought_y: "还有其他人正在找你",
   cc_sought_ph: "给群组发消息…",
   cc_q_near: "我在 … 附近",
   cc_q_near_txt: "我在 ",

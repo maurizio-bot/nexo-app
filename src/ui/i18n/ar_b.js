@@ -452,6 +452,8 @@ export default {
   cc_not_in: "ليس في الوضع",
   cc_sought_n: "{names} يبحثون عنك",
   cc_sought: "{names} يبحث عنك",
+  cc_sought_x: "هناك من يبحث عنك",
+  cc_sought_y: "شخص آخر يبحث عنك",
   cc_sought_ph: "اكتب للمجموعة…",
   cc_q_near: "أنا قرب …",
   cc_q_near_txt: "أنا قرب ",

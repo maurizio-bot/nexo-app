@@ -452,6 +452,8 @@ export default {
   cc_not_in: "Nicht im Modus",
   cc_sought_n: "{names} suchen dich",
   cc_sought: "{names} sucht dich",
+  cc_sought_x: "Du wirst gesucht",
+  cc_sought_y: "Noch jemand sucht dich",
   cc_sought_ph: "An die Gruppe schreiben…",
   cc_q_near: "Ich bin bei …",
   cc_q_near_txt: "Ich bin bei ",
