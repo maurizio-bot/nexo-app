@@ -54,6 +54,8 @@ class BuscaPide(lee: () -> String, guarda: (String) -> Boolean) {
     fun abiertas(t: BuscaHora): List<ByteArray> = synchronized(CANDADO) { hoja(t).l.filter { !it.cancelada && it.edad.viva }.map { Secp256k1.unhex(it.rid) } }
     /** Las que aún necesitan sus llaves, también lo escondido: las de las demás se tiran. */
     fun guardadas(t: BuscaHora): List<ByteArray> = synchronized(CANDADO) { hoja(t).l.map { Secp256k1.unhex(it.rid) } }
+    /** Lo mismo, y [f] con el candado cogido: mientras tanto no se crea ninguna. */
+    fun conGuardadas(t: BuscaHora, f: (List<ByteArray>) -> Unit) = synchronized(CANDADO) { f(guardadas(t)) }
     /** El `tope` de GwPrueba.comprueba al mirar una respuesta: ¿queda para esa búsqueda? Y lo gasta. PORQUÉ ahí y no antes: quien sepa el correo puede cerrar respuestas
      *  falsas para esa búsqueda, y con 20 taparía la buena. La misma otra vez ([contenido] igual) no gasta: puede llegar por varios relés y repetida. */
     fun comprueba(rid: ByteArray, contenido: String, t: BuscaHora): Boolean = synchronized(CANDADO) {
