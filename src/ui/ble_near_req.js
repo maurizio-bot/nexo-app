@@ -132,10 +132,11 @@ export const BLE_NEARREQ_METHODS = {
       pkt.to = _normId(nx); pkt.ts = Date.now();
       var nn = new Uint8Array(12); try { crypto.getRandomValues(nn); } catch (e) { /* */ }
       pkt.nn = _b64e(nn);
+      var kx = self._kxPeers && self._kxPeers.get(pkt.to), kxPk = kx && !kx.cf ? kx.pk : ''; // F-104: la clave que dijo de cerca
       if (kind === 'gone') { delete pkt.nm; delete pkt.ph; delete pkt.em; }
       if (kind === 'req') { self._nearNn = self._nearNn || {}; var l = self._nearNn[_normId(nx)] = (self._nearNn[_normId(nx)] || []).slice(-9); l.push(pkt.nn); }
       else if (rnEcho && typeof rnEcho === 'string' && rnEcho.length <= 40) pkt.rn = rnEcho;
-      return Promise.resolve(kind === 'req' ? ponExtra(pkt, pkt.to) : null).then(function() { return e2eSign(new TextEncoder().encode(_nqSigText(pkt))); }).then(function(sg) { if (sg) pkt.qs = _b64e(sg); }, function() {}).then(function() { return pkt.rn ? Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt, true)))).then(function(sg2) { if (sg2) pkt.qs2 = _b64e(sg2); }, function() {}) : null; }).then(function() {
+      return Promise.resolve(kind === 'req' ? ponExtra(pkt, pkt.to, kxPk && self.net && self.net.comunMarcas ? { sella: kxPk, mc: self.net.comunMarcas(pkt.to, pkt.ts) } : null) : null).then(function() { return e2eSign(new TextEncoder().encode(_nqSigText(pkt))); }).then(function(sg) { if (sg) pkt.qs = _b64e(sg); }, function() {}).then(function() { return pkt.rn ? Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt, true)))).then(function(sg2) { if (sg2) pkt.qs2 = _b64e(sg2); }, function() {}) : null; }).then(function() {
         var txt = JSON.stringify(pkt);
         return self._sendMessageNative(dev, txt, null).catch(function(e) {
           // 25-12 (fotorenueva): la fila de «cerca» puede apuntar a una dirección ya sin enlace mientras hay otra conexión lista con ese MISMO
@@ -267,7 +268,7 @@ export const BLE_NEARREQ_METHODS = {
           return;
         }
         // S-6 (frío): pf = llegó con prueba de posesión y la llave no choca con su kx: aceptarla a mano sí es «de cerca»
-        self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'req', n4: !!p.x, va: (p.x && p.x.va) || null, near: 1, dev: deviceId, pf: proof && (!kxp || !kxp.pk || kxp.pk === pk) ? 1 : 0 });
+        self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'req', n4: !!p.x, va: (p.x && p.x.va) || null, mc: (p.x && p.x.mc) || null, near: 1, dev: deviceId, pf: proof && (!kxp || !kxp.pk || kxp.pk === pk) ? 1 : 0 });
       });
       return;
     }

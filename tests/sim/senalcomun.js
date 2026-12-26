@@ -35,9 +35,9 @@ const LOG = console.log;
     llega(tb, V, 77); ok('C2_V_lo_quita_y_B_ve_uno_menos', num(e1) === 1 && num(e7) === 0, [num(e1), num(e7)]); llega(tb, V, 1);
     skew = 2.9 * DIA; const antes3 = num(e1); skew = 3.05 * DIA; ok('C3_a_los_3_dias_sin_saber', antes3 === 2 && num(e1) === 0, [antes3, num(e1)]);
     skew = 0; ok('C3b_un_aviso_suyo_abierto_con_esa_llave_la_renueva', (tb.state.peerPresT = { [V]: real() + 2 * DIA }, skew = 4 * DIA, num(e1) === 1), num(e1)); skew = 0;
-    ok('C4_copiada_de_otra', num(Object.assign({}, e1, { id: W })) === 0 && num(Object.assign({}, e1, { mc: { d: (e1.mc || {}).d, ts: 5 } })) === 0);
+    ok('C4_copiada_de_otra', num(Object.assign({}, e1, { id: 'nxbbbbbbb5' })) === 0 && num(Object.assign({}, e1, { mc: { d: (e1.mc || {}).d, ts: 5 } })) === 0);
     libreta = cs([V, W]); ok('C5_con_menos_de_3_no_se_dice', num(e1) === null, num(e1)); libreta = cs(ids);
-    BK.setBlocked(V, true); ok('C8_bloqueado_no_cuenta', num(e1) === 1, num(e1)); BK.setBlocked(V, false);
+    libreta = cs(ids.concat('nxyyyyyyy1')); BK.setBlocked(V, true); ok('C8_bloqueado_no_cuenta', num(e1) === 1, num(e1)); BK.setBlocked(V, false);
     ok('C10_sin_marcas_nada', num({ id: A, pk: PK }) === null, num({ id: A }));
     // de cerca
     const cable = [], dePide = Object.assign(Object.create(BN.BLE_NEARREQ_METHODS), { localNexoId: A, localDeviceName: 'Ana', net: ta, _kxPeers: new Map(), _sendMessageNative: async (d, t) => { cable.push(t); } });

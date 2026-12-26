@@ -178,7 +178,7 @@ export const netReq = {
     var sic = typeof o.ic === 'string' ? o.ic : '', sis = typeof o.is === 'string' ? o.is : '';
     if (!sealed) { delete o.ph; delete o.em; delete o.ic; delete o.is; }
     if (this.ble && typeof this.ble._onNetRequest === 'function') {
-      var entro = this.ble._onNetRequest({ fr: fr, n3: f3, n4: !!x4, va: (x4 && x4.va) || null, id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
+      var entro = this.ble._onNetRequest({ fr: fr, n3: f3, n4: !!x4, va: (x4 && x4.va) || null, mc: (x4 && x4.mc) || null, id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
         is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, sgK: sigOk && !fr && _sgFresh(o.ts, nowSg), idk: idk, sgv: sgOk ? o.sg : '', sic: sgOk ? sic : '', sis: sgOk ? sis : '', ts: Number(o.ts) || 0 });
       if (entro === false) return; // frenada por ir muy seguida: no cuenta como vista
       if (sgKey4 || sgKey3) _sgNote(sgKey4 || sgKey3, o.ts, Date.now()); // una sola: con el vale, la suya vale por las dos
@@ -271,7 +271,7 @@ export const netReq = {
     }
     payload.sl = 1; // «sé abrir lo sellado»
     try { var sg = await e2eSign(_utf8(_reqSigText(payload, to))); if (sg) payload.sg = _b64(sg); var sg3 = await e2eSign(_utf8(_req3Text(payload, to))); if (sg3) payload.sg3 = _b64(sg3); } catch (e) {}
-    if (payload.t === 'req') await ponExtra(payload, to); // F-104
+    if (payload.t === 'req') await ponExtra(payload, to, { mc: sealTo && this.comunMarcas ? this.comunMarcas(to, payload.ts) : '' }); // F-104: sin sellar la abre quien sepa el ID: sin marcas
     var b64;
     payload.to = to; // va dentro del sellado: quien lo abre comprueba que era para él
     if (sealTo) b64 = await e2eSealAnon(sealTo, JSON.stringify(payload));

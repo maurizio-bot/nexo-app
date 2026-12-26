@@ -6,7 +6,8 @@
  */
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { e2eIdentityDH, e2eMyPublicKey, e2eSign } from '../../vault/e2e_crypto.js';
+import { marcasOk } from './comun.js';
+import { e2eIdentityDH, e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, e2eSign } from '../../vault/e2e_crypto.js';
 
 var S_RE = /^[A-Za-z0-9+/]{22}==$/, F_RE = /^[A-Za-z0-9+/]{86}==$/, PK_RE = /^[A-Za-z0-9+/=]{80,100}$/, X4_MAX = 4000;
 function _u(s) { return new TextEncoder().encode(s); }
@@ -47,23 +48,27 @@ export function valePublico(va, yo) {
 /** Lo que cubre la firma aparte: también la firma del nombre (sg3), para que no se le pueda quitar dejando esta. */
 export function textoExtra(o, para) { return 'nexo-req-4|' + JSON.stringify([_nx(o.from), _nx(para), o.pk, Number(o.ts), o.x4, o.sg3 || '']); }
 
-/** Le pone a una solicitud mía lo de F-104 y su firma aparte. Si algo falla sale sin ello, como la de una versión de antes. */
-export async function ponExtra(o, para) {
+/** Le pone a una solicitud mía lo de F-104 y su firma aparte. Si algo falla sale sin ello, como la de una versión de antes.
+ *  mas.mc = las marcas de contactos en común; mas.sella = la clave con la que se cierra (de cerca el paquete va a la vista). */
+export async function ponExtra(o, para, mas) {
   try {
     var v = await _miVale(para);
     if (!v) return;
-    var x4 = JSON.stringify(v), sg = await e2eSign(_u(textoExtra({ from: o.from, pk: o.pk, ts: o.ts, x4: x4, sg3: o.sg3 }, para)));
+    if (mas && mas.mc) v = { s: v.s, f: v.f, mc: mas.mc };
+    var x4 = JSON.stringify(v); if (mas && mas.sella) x4 = await e2eSealAnon(mas.sella, x4);
+    var sg = await e2eSign(_u(textoExtra({ from: o.from, pk: o.pk, ts: o.ts, x4: x4, sg3: o.sg3 }, para)));
     if (sg) { o.x4 = x4; o.sg4 = _b64(sg); }
   } catch (e) { console.warn('[SENAL] La solicitud sale sin vale: ' + ((e && e.message) || e)); } // i18n-ok: registro
 }
 
-/** Lo de F-104 que trae una solicitud: null = no trae (versión de antes); false = lo tocaron por el camino; si no, { va } (va puede faltar). */
+/** Lo de F-104 que trae una solicitud: null = no trae (versión de antes); false = lo tocaron por el camino; si no, { va, mc } (los dos pueden faltar). */
 export async function leeExtra(o, yo) {
   if (o.x4 === undefined && o.sg4 === undefined) return null;
   if (typeof o.x4 !== 'string' || o.x4.length > X4_MAX || typeof o.sg4 !== 'string' || !F_RE.test(o.sg4) || !(await firmaVale(o.pk, o.sg4, textoExtra(o, yo)))) return false;
-  var x = null; try { x = JSON.parse(o.x4); } catch (e) {}
+  var x = null; try { x = JSON.parse(o.x4.indexOf('S1:') === 0 ? await e2eOpenAnon(o.x4) : o.x4); } catch (e) {}
   var va = x && { k: o.pk, s: x.s, f: x.f }, p = valePublico(va, yo);
-  return p && (await firmaVale(p.k, p.f, _texto(p.k, p.m))) ? { va: va } : {};
+  // las marcas valen con la hora firmada de esta solicitud
+  return { va: p && (await firmaVale(p.k, p.f, _texto(p.k, p.m))) ? va : null, mc: x && marcasOk(x.mc) ? { d: x.mc, ts: Number(o.ts) } : null };
 }
 
 /** El vale de su solicitud se queda con el contacto (lista = la libreta): puede hacer falta semanas después. true = cambió. */
