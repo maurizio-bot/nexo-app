@@ -379,6 +379,47 @@ async function turnReply(env, body) {
   return reply({ ok: true, iceServers: c.ice, ttl: TURN_TTL_S }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
+// F-104 (dueño 26-12): LA SEÑAL.
+//   { fecha: <huella de la cuenta, 64 hex> } → { ok, d, f, p }: sello de fecha. d = el día de hoy, o 'antes' los primeros 14 días desde la
+//   primera petición (las cuentas que ya existían no son nuevas); f = firma del servicio sobre 'nexo-fecha-1|huella|d'; p = su clave pública.
+// No se guarda nada de quien pide: solo, una vez, cuándo empezó. La clave de firma sale de la del servicio: no hay que poner otro secreto.
+const SENAL_ANTES_MS = 14 * 86400000, SENAL_IP_MAX = 100, HUELLA_RE = /^[0-9a-f]{64}$/;
+let senalFirma = null, senalIni = 0; // { de, priv, p }
+const b64De = (u) => btoa(String.fromCharCode(...u));
+async function senalClave(env) {
+  const de = await claveServicio(env); if (!de) return null;
+  if (senalFirma && senalFirma.de === de) return senalFirma;
+  const alg = { name: 'ECDSA', namedCurve: 'P-256' }, cab = Uint8Array.from('3041020100301306072a8648ce3d020106082a8648ce3d030107042730250201010420'.match(/../g), (x) => parseInt(x, 16));
+  for (let i = 0; i < 9; i++) { // un número fuera del rango de la curva (1 de 4.000 millones) no entra: el siguiente
+    try {
+      const pk8 = new Uint8Array(cab.length + 32); pk8.set(cab); pk8.set(await hmacRaw(bytesFromB64(de), 'nexo-senal-firma1|' + i), cab.length);
+      const priv = await crypto.subtle.importKey('pkcs8', pk8, alg, true, ['sign']), j = await crypto.subtle.exportKey('jwk', priv);
+      senalFirma = { de, priv, p: b64De([4, ...bytesFromB64(j.x), ...bytesFromB64(j.y)]) };
+      return senalFirma;
+    } catch (e) {}
+  }
+  return null;
+}
+async function senalDo(env, name, op) {
+  return (await env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName(name)).fetch('https://guard/', { method: 'POST', body: JSON.stringify(op) })).json();
+}
+export async function senalOp(st, op, now) {
+  if (op.sn === 'ini') { let v = await st.get('ini'); if (!v) await st.put('ini', v = now); return { ok: true, ini: v }; }
+  return { ok: false };
+}
+async function senalReply(env, body, ip) {
+  if (!env || !env.WAKE_GUARD) return reply({ error: 'sin señal' }, { status: 503 });
+  if (rateLimitedMem('ip:' + ip, SENAL_IP_MAX)) return reply({ error: 'demasiadas peticiones; espera' }, { status: 429 });
+  const now = Date.now(), h = body.fecha;
+  if (typeof h !== 'string' || !HUELLA_RE.test(h)) return reply({ error: 'petición no válida' }, { status: 400 });
+  const c = await senalClave(env); if (!c) return reply({ error: 'sin señal' }, { status: 503 });
+  if (!senalIni) senalIni = (await senalDo(env, 'nexo-senal-v1', { sn: 'ini' })).ini || 0;
+  if (!senalIni) return reply({ error: 'sin señal' }, { status: 503 });
+  const d = now - senalIni < SENAL_ANTES_MS ? 'antes' : diaDe(now);
+  const f = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, c.priv, enc('nexo-fecha-1|' + h + '|' + d)));
+  return reply({ ok: true, d, f: b64De(f), p: c.p }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
 // El Durable Object: uno por token (por su huella), con su almacenamiento propio. Declarado en wrangler.toml (se crea al publicar).
 export class WakeGuard {
   constructor(state, env) { this.state = state; this.env = env; }
@@ -389,6 +430,7 @@ export class WakeGuard {
   async fetch(request) {
     let op = {}; try { op = await request.json(); } catch (e) {}
     const st = this.state.storage;
+    if (op.sn) return Response.json(await senalOp(st, op, Date.now()));
     if (op.stats || op.statsGet) return Response.json(await statsOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
     if (op.t) {
       const t = await turnOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op);
@@ -483,6 +525,7 @@ export default {
     try {
       // 14A: pedir el sello → va SOLO al teléfono dueño del token (nunca en la respuesta). SEG-1: con su llave de boletos (k).
       if (body.stats !== undefined) return reply(await cuenta(env, { statsGet: 1 }));
+      if (body.fecha !== undefined) return await senalReply(env, body, request.headers.get('CF-Connecting-IP') || '');
       if (body.turn !== undefined || body.turnEnd !== undefined) {
         const p = turnReply(env, body);
         if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p.catch(() => {})); // si el teléfono corta, la cuenta se termina igual

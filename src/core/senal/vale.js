@@ -7,20 +7,14 @@
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { marcasOk } from './comun.js';
+import { firmaVale, selloMio, selloOk } from './servicio.js';
 import { e2eIdentityDH, e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, e2eSign } from '../../vault/e2e_crypto.js';
 
 var S_RE = /^[A-Za-z0-9+/]{22}==$/, F_RE = /^[A-Za-z0-9+/]{86}==$/, PK_RE = /^[A-Za-z0-9+/=]{80,100}$/, X4_MAX = 4000;
 function _u(s) { return new TextEncoder().encode(s); }
 function _b64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
-function _unb64(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 function _nx(id) { return String(id || '').toLowerCase().trim(); }
 
-export async function firmaVale(pk, sg, txt) {
-  try {
-    var k = await crypto.subtle.importKey('raw', _unb64(pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _unb64(sg), _u(txt));
-  } catch (e) { return false; }
-}
 function _marca(s, para) { return _b64(sha256(_u('nexo-vale-m|' + _nx(para) + '|' + s))); }
 function _texto(k, m) { return 'nexo-vale-1|' + k + '|' + m; }
 
@@ -54,21 +48,21 @@ export async function ponExtra(o, para, mas) {
   try {
     var v = await _miVale(para);
     if (!v) return;
-    if (mas && mas.mc) v = { s: v.s, f: v.f, mc: mas.mc };
+    v = { s: v.s, f: v.f, sd: selloMio(o.pk) || undefined, mc: (mas && mas.mc) || undefined };
     var x4 = JSON.stringify(v); if (mas && mas.sella) x4 = await e2eSealAnon(mas.sella, x4);
     var sg = await e2eSign(_u(textoExtra({ from: o.from, pk: o.pk, ts: o.ts, x4: x4, sg3: o.sg3 }, para)));
     if (sg) { o.x4 = x4; o.sg4 = _b64(sg); }
   } catch (e) { console.warn('[SENAL] La solicitud sale sin vale: ' + ((e && e.message) || e)); } // i18n-ok: registro
 }
 
-/** Lo de F-104 que trae una solicitud: null = no trae (versión de antes); false = lo tocaron por el camino; si no, { va, mc } (los dos pueden faltar). */
+/** Lo de F-104 que trae una solicitud: null = no trae (versión de antes); false = lo tocaron por el camino; si no, { va, mc, sd } (cualquiera puede faltar). */
 export async function leeExtra(o, yo) {
   if (o.x4 === undefined && o.sg4 === undefined) return null;
   if (typeof o.x4 !== 'string' || o.x4.length > X4_MAX || typeof o.sg4 !== 'string' || !F_RE.test(o.sg4) || !(await firmaVale(o.pk, o.sg4, textoExtra(o, yo)))) return false;
   var x = null; try { x = JSON.parse(o.x4.indexOf('S1:') === 0 ? await e2eOpenAnon(o.x4) : o.x4); } catch (e) {}
   var va = x && { k: o.pk, s: x.s, f: x.f }, p = valePublico(va, yo);
   // las marcas valen con la hora firmada de esta solicitud
-  return { va: p && (await firmaVale(p.k, p.f, _texto(p.k, p.m))) ? va : null, mc: x && marcasOk(x.mc) ? { d: x.mc, ts: Number(o.ts) } : null };
+  return { va: p && (await firmaVale(p.k, p.f, _texto(p.k, p.m))) ? va : null, mc: x && marcasOk(x.mc) ? { d: x.mc, ts: Number(o.ts) } : null, sd: x && selloOk(x.sd) ? { d: x.sd.d, f: x.sd.f } : null };
 }
 
 /** El vale de su solicitud se queda con el contacto (lista = la libreta): puede hacer falta semanas después. true = cambió. */

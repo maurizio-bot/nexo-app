@@ -5,7 +5,7 @@ import { e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_
 import { sha256 } from '@noble/hashes/sha2.js';
 import { aSuBuzon } from './gw_paso.js'; // F-124
 import { SOLICITUD_DIAS } from '../core/solicitud_dias.js';
-import { ponExtra, leeExtra } from '../core/senal/vale.js'; // F-104
+import { ponExtra, leeExtra } from '../core/senal/vale.js'; import { pideFecha } from '../core/senal/servicio.js'; // F-104
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
 // D1 (diag. 3479/3483 «Sin clave pública» con NET bueno; diseño docs/diseños_grandes/D1_kx_net.md r2): la clave pública por el buzón de
 // solicitudes. 'kq' = te doy la mía y pido la tuya; 'kx' = la respuesta. Firmada y ligada al destino (kx|from|to|pk|ts|nonce), ±10 min,
@@ -178,7 +178,7 @@ export const netReq = {
     var sic = typeof o.ic === 'string' ? o.ic : '', sis = typeof o.is === 'string' ? o.is : '';
     if (!sealed) { delete o.ph; delete o.em; delete o.ic; delete o.is; }
     if (this.ble && typeof this.ble._onNetRequest === 'function') {
-      var entro = this.ble._onNetRequest({ fr: fr, n3: f3, n4: !!x4, va: (x4 && x4.va) || null, mc: (x4 && x4.mc) || null, id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
+      var entro = this.ble._onNetRequest({ fr: fr, n3: f3, n4: !!x4, va: (x4 && x4.va) || null, mc: (x4 && x4.mc) || null, sd: (x4 && x4.sd) || null, id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
         is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, sgK: sigOk && !fr && _sgFresh(o.ts, nowSg), idk: idk, sgv: sgOk ? o.sg : '', sic: sgOk ? sic : '', sis: sgOk ? sis : '', ts: Number(o.ts) || 0 });
       if (entro === false) return; // frenada por ir muy seguida: no cuenta como vista
       if (sgKey4 || sgKey3) _sgNote(sgKey4 || sgKey3, o.ts, Date.now()); // una sola: con el vale, la suya vale por las dos
@@ -285,4 +285,6 @@ export const netReq = {
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64);
     return this._publish(aSuBuzon(ev));
   },
+  // F-104: mi sello de fecha, si aún no lo tengo
+  senalPide() { return pideFecha(this, e2eMyPublicKey()); },
 };

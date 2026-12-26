@@ -6,7 +6,7 @@
  *    ANTES de arrancar la app: los contactos van directos a su archivo porque el vault aún no está abierto).
  */
 import { _plugin, _nid, _load, _save } from './fenix_util.js';
-import { valeDeCopia } from '../core/senal/vale.js'; // F-104
+import { valeDeCopia } from '../core/senal/vale.js'; import { selloCopia, selloDeCopia } from '../core/senal/servicio.js'; import { e2eMyPublicKey } from '../vault/e2e_crypto.js'; // F-104
 import { blockedIds, traeBloqueados } from '../ui/bloqueo.js';
 
 var IDENTITY_FILE = 'nexo_e2e_identity.json';
@@ -54,6 +54,7 @@ export async function cuentaLeer(ble, list) {
   try { var r = JSON.parse(await _load(RATCHET_FILE) || 'null'); if (r) rat = { ik: r.ik, sign: r.sign, spks: r.spks }; } catch (e) {}
   var acc = { v: 1, nexoId: String((ble && ble.localNexoId) || ''), name: (ble && ble.localDeviceName) || '', identity: id, ratchet: rat, contacts: cuentaContactos(list), rid2g: _ridLeer() };
   var bl = blockedIds().slice(0, 500); if (bl.length) acc.blq = bl; // los bloqueados (25-12): al final y solo si hay, para no cambiar la copia de los demás
+  var sn = selloCopia(e2eMyPublicKey()); if (sn) acc.sn = sn; // F-104: su sello de fecha (otro diría que la cuenta es nueva)
   return acc;
 }
 
@@ -95,6 +96,7 @@ export async function cuentaEscribirLlaves(acc, save, o) {
   await save(NEXO_ID_BAK, nx); // 07-12: su copia también (si al arrancar el archivo tarda en leerse, la copia no debe dar el NEXO ID viejo)
   if (Array.isArray(acc.blq)) traeBloqueados(acc.blq);
   if (o && o.sinLlaves) return;
+  selloDeCopia(acc.sn); // F-104: es de esta identidad
   await save(IDENTITY_FILE, acc.identity);
   await save(IDENTITY_FILE.replace(/\.json$/, '.bak.json'), acc.identity); // igual su copia (e2e_crypto la usa si el archivo no se lee)
   // seguridad 07-12: mi g del código v2 (misma identidad + sal fija + mismo g → la misma llave v2 que ya tienen mis contactos)

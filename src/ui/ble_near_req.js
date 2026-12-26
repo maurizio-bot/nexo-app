@@ -268,7 +268,7 @@ export const BLE_NEARREQ_METHODS = {
           return;
         }
         // S-6 (frío): pf = llegó con prueba de posesión y la llave no choca con su kx: aceptarla a mano sí es «de cerca»
-        self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'req', n4: !!p.x, va: (p.x && p.x.va) || null, mc: (p.x && p.x.mc) || null, near: 1, dev: deviceId, pf: proof && (!kxp || !kxp.pk || kxp.pk === pk) ? 1 : 0 });
+        self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'req', n4: !!p.x, va: (p.x && p.x.va) || null, mc: (p.x && p.x.mc) || null, sd: (p.x && p.x.sd) || null, near: 1, dev: deviceId, pf: proof && (!kxp || !kxp.pk || kxp.pk === pk) ? 1 : 0 });
       });
       return;
     }
