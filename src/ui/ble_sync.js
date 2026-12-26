@@ -23,7 +23,7 @@
 //     chat 1 a 1 (group_sync.js); se guarda con el id que tendría, su autor y la hora del id. Lo de un tercero, al sincronizar con él.
 //     Grupos iguales → no se vuelven a comparar con él en GRP_EQ_MS; distintos o no, no más de una vez por GRP_GAP_MS.
 // Lo mío que perdí yo en 1 a 1 (el otro lo tiene como recibido): sync_mios.js (F-24). Fuera (siguen en el plan): adjuntos de grupo de más de GSY_ATT_MAX.
-import { hayAvisos, avisoDeGrupo, avisoToca, avisoManda, avisoUsado } from './ble_aviso_otra.js'; // F-208
+import { hayAvisos, esAvisoGrupo, avisoDecide, avisoManda, avisoApunta, avisoServido } from './ble_aviso_otra.js'; // F-208
 import { apuntaTexto } from '../net/gw_texto.js';
 import { rxClave } from '../core/id_autor.js';
 import { _normId, PROTOCOL_VERSION, _ctEq } from './ble_ack_shared.js';
@@ -575,7 +575,7 @@ export const ackSync = Object.assign({
   // (acciones y copias de grupo) sigue en 7 días: no tiene burbuja donde decir que no llegó.
   // Lo que ya no vale no sale (5.ª condición, coordinador 15:40): borrado para todos, o temporal vencido (chat_disappear); lo editado
   // sale como está HOY en el almacén.
-  _syncReofrecer(deviceId, nx, why, peerLastSeq, antesDe, solo) {
+  _syncReofrecer(deviceId, nx, why, peerLastSeq, antesDe, solo) { // con 'acuse', solo = 'avisos': además, los avisos de archivo que toquen (F-208)
     var self = this, bi = self.ble, k = _normId(nx), now = Date.now();
     if (!deviceId || !k || typeof window.vaultLoadMessages !== 'function') return Promise.resolve(0);
     return window.vaultLoadMessages(k).then(function(msgs) {
@@ -591,8 +591,9 @@ export const ackSync = Object.assign({
         if (oc && vencido(m, now)) return false;
         if (!gm && (_isAtt(m) && why !== 'acuse' && why !== 'tiene')) return false;
         if (dsp && ts >= dsp.ts && age >= dsp.ttl) return false; // temporal vencido: lo borra el barrido, no se manda
-        if (solo === 'avisos' && !(gm ? avisoDeGrupo(self, id, k, m) : _isAtt(m) && avisoToca(self, id, k))) return false; // F-208
-        if (why === 'acuse') { if (age < REOF_ACUSE_MIN_MS || (m.hidden && !gm && !oc) || !(ts < antesDe) || vencido(m, now)) return false; }
+        var av = why === 'acuse' && (gm ? esAvisoGrupo(m) : _isAtt(m)) ? avisoDecide(self, id, k) : ''; // F-208
+        if (gm && av === 'espera') return false;
+        if (why === 'acuse') { if (age < REOF_ACUSE_MIN_MS || (m.hidden && !gm && !oc) || !(ts < antesDe || (solo === 'avisos' && av === 'aviso')) || vencido(m, now)) return false; }
         else if (why === 'tiene') { if (!solo || !solo[id] || m.hidden) return false; } // F-80: adjuntos cuyo mensaje tiene (_syncHasIt)
         else if (why === 'sr' ? !((m.seq || 0) > (peerLastSeq || 0)) : (age < REOF_ENLACE_MS || (m.hidden && !oc))) {
           // F-80b: al volver un enlace ya no se compara el chat otra vez, y lo recién salido (✓ de un relé o de un puente que ya no le llega) solo lo
@@ -604,7 +605,7 @@ export const ackSync = Object.assign({
         if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(id)) return false;
         // lo que el «sr» sacó por los relés pudo quedarse en la compuerta («ya está guardado»): no gasta la espera del ✓✓ de uno más nuevo
         var r = recent.get(k + '|' + id);
-        return !r || (why === 'acuse' && (r.sr === 1 || (!gm && _isAtt(m) && avisoToca(self, id, k)))) || now - r.at >= r.wait;
+        return !r || (why === 'acuse' && (r.sr === 1 || av === 'aviso')) || now - r.at >= r.wait;
       }).map(function(m) { return { id: m.msgId || m.messageId, ts: Number(m.timestamp) || _idTs(m.msgId || m.messageId), m: m }; });
       if (joven) { var tj = self._reofJoven || (self._reofJoven = {}); if (!tj[k]) tj[k] = setTimeout(function() { delete tj[k]; if (bi && typeof bi._bleReadyFor === 'function' && (/^lan/i.test(String(deviceId)) || bi._bleReadyFor(k))) self._syncReofrecer(deviceId, k, 'enlace'); }, joven + 500); }
       send.sort(function(a, b) { return a.ts - b.ts; });
@@ -617,7 +618,7 @@ export const ackSync = Object.assign({
         bi._callHeldSync = bi._callHeldSync || new Map();
         // «tiene»: al colgar, otra comparación (que los vuelve a encontrar), sin pisar lo que ya esperaba
         if (why === 'tiene') { if (!bi._callHeldSync.has(k)) bi._callHeldSync.set(k, function(dev) { self._syncLater(dev || deviceId, k, 0); }); return 0; }
-        bi._callHeldSync.set(k, function(dev) { return self._syncReofrecer(dev || deviceId, k, why, peerLastSeq, antesDe); }); // al colgar (_afterCallRadio)
+        bi._callHeldSync.set(k, function(dev) { return self._syncReofrecer(dev || deviceId, k, why, peerLastSeq, antesDe, solo); }); // al colgar (_afterCallRadio)
         return 0;
       }
       send.forEach(function(x) { var kk = k + '|' + x.id, r = recent.get(kk); x.antes = r || null; recent.set(kk, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS, sr: why === 'sr' && /^net/i.test(String(deviceId)) ? 1 : 0 }); });
@@ -625,7 +626,7 @@ export const ackSync = Object.assign({
       self._syncResentSave();
       // callado si es viejo (el otro no avisa «mensaje nuevo» por algo de hace rato); lo recién escrito que el «sr» reenvía, como siempre
       if (bi) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { if (_esAccion(x.m)) bi._quietOut.add(x.id); if (now - x.ts >= REOF_MIN_MS) { bi._quietOut.add(x.id); (bi._syncOut = bi._syncOut || new Set()).add(x.id); if (x.m && x.m.hidden !== true) apuntaTexto(bi, x.id); } }); }
-      console.log('[SYNC] ' + k + ': ' + send.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por ' + (why === 'sr' ? 'la sincronía «sr»' : solo === 'avisos' ? 'verlo en línea (avisos de archivo)' : why === 'acuse' ? 'el ✓✓ de uno más nuevo' : why === 'tiene' ? 'la comparación (tiene el mensaje; su archivo, sin comprobar)' : 'el enlace directo') + ' (' + String(deviceId).slice(0, 4) + '…)'); // i18n-ok: registro
+      console.log('[SYNC] ' + k + ': ' + send.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por ' + (why === 'sr' ? 'la sincronía «sr»' : solo === 'avisos' ? 'verlo en línea (y el ✓✓ de uno más nuevo, si lo hubo)' : why === 'acuse' ? 'el ✓✓ de uno más nuevo' : why === 'tiene' ? 'la comparación (tiene el mensaje; su archivo, sin comprobar)' : 'el enlace directo') + ' (' + String(deviceId).slice(0, 4) + '…)'); // i18n-ok: registro
       var i = 0, porNet = /^net/i.test(String(deviceId));
       // no salió: su espera queda como estaba antes de esta tanda
       var devuelve = function(x) { var kk = k + '|' + x.id; if (x.antes) recent.set(kk, x.antes); else recent.delete(kk); };
@@ -658,9 +659,11 @@ export const ackSync = Object.assign({
         // un adjunto que no salió ahora (su aviso sigue reciente en su buzón, sin camino…) no gasta su espera; con «tiene» sí: no hay prisa y uno que
         // no cabe se leería y cifraría en cada comparación, tapando a los demás
         if (esAdj) return self._syncSendAtt(deviceId, k, m, abre, why === 'tiene').then(function(ok) { if (!ok && why !== 'tiene') { devuelve(x); self._syncResentSave(); } seguir(); }, seguir);
-        abre(); if (why === 'acuse' && m.hidden === true) avisoUsado(self, x.id, k);
+        if (why === 'acuse' && esAvisoGrupo(m)) { var dec = avisoDecide(self, x.id, k); if (dec === 'espera') { devuelve(x); return next(); } var pon = dec === 'aviso' ? avisoApunta(self, x.id, k) : null; } // F-208
+        abre();
         var p = txt.length <= 150 ? self.sendWithRetry(deviceId, txt, m.msgId, m.seq, { to: k }) : self.sendChunkedMessage(deviceId, txt, { to: k }, m.msgId, m.seq);
-        Promise.resolve(p).then(seguir, function(e) {
+        Promise.resolve(p).then(function() { if (pon) avisoServido(self, x.id, k); seguir(); }, function(e) {
+          if (pon && !(e && e.code === 'IN_MAILBOX')) pon();
           // F-21 (frío 22-12): si no sale (límite de los relés, sin red…), la tanda para; los que faltan no gastan su espera y vuelven con
           // el próximo ✓✓. «Ya en el buzón» sí salió.
           if (why !== 'acuse') self._syncNoSalio(k, x, e); // F-1 (con «acuse» el que falló sí la gasta: si no, taparía a los demás en cada ✓✓)
@@ -691,7 +694,8 @@ export const ackSync = Object.assign({
       // Nunca la dirección Bluetooth guardada (_resolveFallback): no contesta y el mensaje se quedaba en ✓ (frío 22-12, reofrecebuzon.js)
       try { dev = (bi && typeof bi._rutaElegir === 'function' && bi._rutaElegir(k, 'text').id) || (bi && bi.net && bi.net.mailboxOk(k) ? _netId(k) : null); } catch (eD) {}
       var av = e.av; e.av = false;
-      if (dev) Promise.resolve(hasta ? self._syncReofrecer(dev, k, 'acuse', 0, hasta) : 0).then(function() { if (av && /^net/i.test(String(dev))) self._syncReofrecer(dev, k, 'acuse', 0, Date.now(), 'avisos'); });
+      av = av && /^net/i.test(String(dev)); // F-208: el ✓✓ y verlo en línea, en UNA tanda
+      if (dev && (hasta || av)) self._syncReofrecer(dev, k, 'acuse', 0, hasta, av ? 'avisos' : undefined);
     }, Math.max(REOF_ACUSE_WAIT_MS, e.at + REOF_ACUSE_GAP_MS - Date.now()));
   },
   // F-208: se le ve en línea por internet y hay avisos de archivo suyos sin contestar: salen otra vez, solo ellos (ble_aviso_otra.js)
@@ -706,13 +710,14 @@ export const ackSync = Object.assign({
     // su puntero en el buzón del otro sin ✓✓ todavía (al volver lo baja de ahí), o un envío en curso. Si el otro lo confirmó (✓✓) y
     // después lo perdió, sí se reenvía.
     var kA = String(nx || '').toLowerCase();
-    if (!tiene && avisoToca(self, id, kA)) return avisoManda(self, id, kA, m).then(function(r) { return r === null ? self._syncSendAtt(deviceId, nx, m, alSalir, tiene) : r; }); // F-208
+    var dec = tiene ? '' : avisoDecide(self, id, kA);
+    if (dec === 'aviso') return avisoManda(self, id, kA, m).then(function(r) { return r === null ? self._syncSendAtt(deviceId, nx, m, alSalir, tiene) : r; }); // F-208
     try {
       var rec = typeof self._blobRecord === 'function' ? self._blobRecord(id) : null, k = String(nx || '').toLowerCase();
       var why = (self._blobOutRunning && self._blobOutRunning.has(id)) ? 'subiendo al buzón de archivos' // i18n-ok: registro
         // diag. nx1e50c95d (08-12, S24→S23: 71 h esperando con Wi-Fi local entre los dos): solo si su puntero es RECIENTE (< 10 min); uno
         // más viejo o sin hora (build anterior) ya no lo va a bajar de ahí → se le manda por el camino que haya
-        : (!tiene && rec && rec.to && rec.to[k] && rec.to[k] !== 'delivered' && rec.at && Date.now() - (rec.at[k] || 0) < SYNC_PTR_FRESH_MS) ? 'ya está en su buzón de archivos' // i18n-ok: registro
+        : (dec === 'espera' || (!tiene && rec && rec.to && rec.to[k] && rec.to[k] !== 'delivered' && rec.at && Date.now() - (rec.at[k] || 0) < SYNC_PTR_FRESH_MS)) ? 'ya está en su buzón de archivos' // i18n-ok: registro
         : (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(id)) ? 'se está enviando' : '';
       if (why) { console.log('[SYNC] ' + nx + ': ' + id + ' le falta pero ' + why + ': no se manda por otro camino'); return Promise.resolve(false); }
     } catch (eB) {}

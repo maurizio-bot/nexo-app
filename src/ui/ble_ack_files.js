@@ -332,13 +332,18 @@ export const ackFiles = {
   },
   _blobGuarda() { saveBlobOut(this._blobOut); },
   // F-208: un toque al EMPEZAR a subir (con señal débil la subida tarda minutos y el del final llega tarde). Solo si de verdad se sube; uno por
-  // archivo cada 10 min, con el freno de 8 s de _wake. A quien los toques le llegan degradados (uno por minuto) no: le gastaría el del final.
+  // archivo y contacto cada 10 min si de verdad salió, y uno por contacto cada 8 s. No gasta el turno del toque del final (_wakeAt vuelve a como
+  // estaba). A quien los toques le llegan degradados (uno por minuto) no.
   _toqueAlSubir(cids, fileId, meta) {
     var net = this.ble && this.ble.net, rec = this._blobRecord(fileId), m = this._toqueSube || (this._toqueSube = new Map()), now = Date.now();
     if (!net || typeof net.wakeFor !== 'function' || (rec && rec.ptr) || pointerReusable(meta && meta.blobPtr)) return;
-    if (m.has(fileId) && Math.abs(now - m.get(fileId)) < 600000) return;
-    m.set(fileId, now); if (m.size > 200) m.delete(m.keys().next().value);
-    cids.forEach(function(c) { var p = net.peers && net.peers.get(_normId(c)); if (p && !p.fcmDeg) net.wakeFor(c, 'empieza a subir un archivo'); }); // i18n-ok: registro
+    cids.forEach(function(c) {
+      var k = _normId(c), p = net.peers && net.peers.get(k), kk = k + '|' + fileId, antes = p && p._wakeAt;
+      if (!p || p.fcmDeg || Math.abs(now - (m.get(kk) || 0)) < 600000 || Math.abs(now - (p._subeAt || 0)) < 8000) return;
+      net.wakeFor(c, 'empieza a subir un archivo'); // i18n-ok: registro
+      if (p._wakeAt === antes) return; // no salió (hubo otro toque hace un momento, sin sello…)
+      p._wakeAt = antes; p._subeAt = now; m.set(kk, now); if (m.size > 200) m.delete(m.keys().next().value);
+    });
   },
   _stageBlobOnce(fileId, data, meta) {
     var self = this, net = self.ble && self.ble.net;

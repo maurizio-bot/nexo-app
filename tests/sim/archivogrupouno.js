@@ -17,24 +17,26 @@ arnes('archivogrupouno', async ({ r, relays, A, B, BLOB, texto, nota, tiene, con
   await sleep(1500); traga(false); const wid = (await copia()).msgId, subidos = () => relays[0].events.filter((e) => e.kind === BLOB).length, s0 = subidos();
   // por el aire: lo del calendario y lo que manda la tanda. Se pierde: no llega a salir, pero queda apuntado como guardado hace un momento
   let aire = 0; const cr = A.net._calResend, sr = ack.sendWithRetry, sc = ack.sendChunkedMessage, cal = () => A.net.calDe(B.id, wid);
-  const perdido = () => { aire++; const c = cal(); if (c) { c.estado = 'GUARDADO'; c.guardadoAt = A.win.Date.now(); } };
-  A.net._calResend = function (k) { if (k.indexOf(wid) >= 0) return perdido(); return cr.apply(this, arguments); };
-  ack.sendWithRetry = function (d, x, id) { if (id === wid) { perdido(); return Promise.resolve(); } return sr.apply(this, arguments); };
-  ack.sendChunkedMessage = function (d, x, o, id) { if (id === wid) { perdido(); return Promise.resolve(); } return sc.apply(this, arguments); };
+  const salidas = [], perdido = (q) => { aire++; salidas.push(q + ((A.bi._despertares || new Map()).get(B.id) || 0)); const c = cal(); if (c) { c.estado = 'GUARDADO'; c.guardadoAt = A.win.Date.now(); } };
+  A.net._calResend = function (k) { if (k.indexOf(wid) >= 0) return perdido('c'); return cr.apply(this, arguments); };
+  ack.sendWithRetry = function (d, x, id) { if (id === wid) { perdido('t'); return Promise.resolve(); } return sr.apply(this, arguments); };
+  ack.sendChunkedMessage = function (d, x, o, id) { if (id === wid) { perdido('t'); return Promise.resolve(); } return sc.apply(this, arguments); };
   const tanda = async () => { await waitFor(() => { const e = ack._reofAcuse && ack._reofAcuse.get(B.id); return !e || !e.timer; }, 15000); await sleep(1500); };
   const saluda = async (dormido) => {
-    if (dormido) { peer.lastRx = 0; peer.up = false; }
     const f = A.net.calContactoApp; let visto = false; A.net.calContactoApp = function () { visto = true; return f.apply(this, arguments); };
-    A.adelanta(30000); peer.lastRx = 0; B.net._hello(A.id); await waitFor(() => { A.net.tick(); return visto; }, 20000); A.net.calContactoApp = f; await sleep(1800); await tanda(); return visto;
+    if (dormido) { A.adelanta(30000); peer.lastRx = 0; peer.up = false; } else { A.adelanta(21000); peer.lastRx = A.win.Date.now(); } // despierto: solo otro saludo
+    B.net._hello(A.id); await waitFor(() => { A.net.tick(); return visto; }, 20000); A.net.calContactoApp = f; await sleep(1800); await tanda(); return visto;
   };
-  await A.bi.openChat(B.id); await sleep(500); const porDespertar = [];
+  await A.bi.openChat(B.id); await sleep(500); A.adelanta(30000); await sleep(4000); await tanda(); // la red de seguridad del primer envío (una vez) ya pasó
+  { const c = cal(); r.pre_calendario = !!c && c.estado === 'GUARDADO' && !c.reenvioApp; r.antes = salidas.splice(0).join(','); }
+  const porDespertar = [];
   for (let i = 0; i < 2; i++) {
-    const a0 = aire; r['pre_despierta' + i] = await saluda(true);
+    const a0 = aire, d0 = A.bi._despertares.get(B.id) || 0; r['pre_despierta' + i] = await saluda(true);
     await saluda(false);
-    A.adelanta(30000); texto(A, 'otro' + i); r['pre_texto' + i] = (await confirmado(A, B, 'otro' + i)) !== null; await tanda();
-    porDespertar.push(aire - a0);
+    A.adelanta(21000); peer.lastRx = A.win.Date.now(); texto(A, 'otro' + i); r['pre_texto' + i] = (await confirmado(A, B, 'otro' + i)) !== null; await tanda();
+    r['pre_un_despertar' + i] = A.bi._despertares.get(B.id) - d0 === 1; porDespertar.push(aire - a0);
   }
-  r.por_despertar = porDespertar.join(','); r.una_por_despertar = porDespertar.every((x) => x === 1);
+  r.por_despertar = porDespertar.join(','); r.salidas = salidas.join(','); r.una_por_despertar = porDespertar.every((x) => x === 1); // c = calendario, t = tanda, con el número de despertar
   r.sin_subir_otra_vez = subidos() <= s0;
   return Object.keys(r).every((k) => typeof r[k] !== 'boolean' || r[k] === true);
 });
