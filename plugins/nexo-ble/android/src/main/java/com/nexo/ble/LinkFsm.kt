@@ -51,7 +51,9 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     data class DialLink(val key: String, val role: Char, val mac: String, val nx: String, val connected: Boolean, val setUp: Boolean, val ok: Boolean,
         val noService: Boolean, val at: Long, val connAt: Long, val okAt: Long, val heardAt: Long, val mtu: Int, val cutting: Boolean,
         /** La dirección PROBÓ ser de ese contacto (respuesta con firma de pareja); false = solo se cree (aún sin clave suya). */
-        val proven: Boolean = false)
+        val proven: Boolean = false,
+        /** F-189: la última vez que contestó a tiempo por esa dirección. */
+        val ackAt: Long = 0L)
     data class DialView(val on: Boolean, val my: String, val contacts: List<DialContact>, val links: List<DialLink>)
 
     /** Lo que se cuenta de un contacto (§5.6). */
@@ -102,6 +104,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     /** Lo que es de la DIRECCIÓN (sus dos papeles comparten radio y el plugin escribe por dirección): la pregunta en vuelo y lo que dijo la última respuesta. */
     private class Peer {
         var lpId = ""; var lpAt = 0L; var lpNx = ""; var fails = 0; var jumps = 0   // jumps: gracias seguidas por salto de reloj sin oír nada (tope JUMP_MAX, #48)
+        var ackAt = 0L                      // F-189: la última respuesta a tiempo
         var aliveAt = 0L                    // última señal de vida por esa dirección (algo oído o una respuesta)
         val rtts = ArrayList<Long>(); var awake = false; var awakeAt = 0L
         var idFailNx = ""; var idFailAt = 0L
@@ -244,7 +247,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         val m = normMac(mac); val p = peers[m] ?: return emptyList()
         if (p.lpId.isEmpty() || p.lpId != id || p.cutAt > 0L) return emptyList()
         val rtt = now - p.lpAt; val asked = p.lpNx
-        p.lpId = ""; p.fails = 0; p.jumps = 0; p.aliveAt = now
+        p.lpId = ""; p.fails = 0; p.jumps = 0; p.aliveAt = now; if (rtt <= LinkConf.T_VERIFY_MS) p.ackAt = now   // F-189: oírlo no prueba que él me oiga; esto sí
         if (check == "mala" && asked.isNotEmpty()) {
             if (macNx[m] == asked) idFail(m, asked, now)
             return step(now)
@@ -382,6 +385,13 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         return step(now)
     }
 
+    /** F-189: pregunta ya por esa dirección (si hay una pregunta en el aire, vale esa). */
+    @Synchronized fun askReq(mac: String, now: Long): List<Action> {
+        val p = peers[normMac(mac)] ?: return emptyList()
+        if (p.lpId.isNotEmpty() || p.cutAt > 0) return emptyList()
+        p.reprove = true; return step(now)
+    }
+
     /** Paso 3: el reconector pide cortar los dos papeles de una dirección (tope, cede el paso, plazo vencido, repetido, suelta). No es
      *  un fallo del otro: lo que caiga por esto no se apunta. */
     @Synchronized fun cutReq(mac: String, why: String, now: Long): List<Action> {
@@ -398,7 +408,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     /** Paso 3: lo que el reconector necesita ver: los contactos (cerca o no, por dónde llamarlos) y TODOS los enlaces. */
     @Synchronized fun dialView(now: Long): DialView = DialView(btOn, my,
         contacts.entries.map { (nx, c) -> DialContact(nx, near(c, now), c.seenMac ?: c.lastMac ?: "", c.seenMac != null && c.seenCoded, c.seenAt) }.sortedBy { it.nx },
-        links.values.map { DialLink(it.key, it.role, it.mac, nxOf(it.mac), it.connected, it.setUp, it.setUp && it.ok, it.noService, it.dialAt, it.connAt, it.okAt, it.heardAt, it.mtuUse, it.cut || cutting(it.mac), peers[it.mac]?.proven == true) }.sortedBy { it.key })
+        links.values.map { DialLink(it.key, it.role, it.mac, nxOf(it.mac), it.connected, it.setUp, it.setUp && it.ok, it.noService, it.dialAt, it.connAt, it.okAt, it.heardAt, it.mtuUse, it.cut || cutting(it.mac), peers[it.mac]?.proven == true, peers[it.mac]?.ackAt ?: 0L) }.sortedBy { it.key })
 
     // ── lectura ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
