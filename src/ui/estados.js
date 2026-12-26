@@ -652,12 +652,12 @@ export function likeReceived(senderNx, act) {
 // Cuántos me gusta (de un estado, o de todos los activos)
 export function myLikes(sid) {
   var l = myStatuses().filter(function(x) { return !sid || x.sid === sid; });
-  return l.reduce(function(n, x) { return n + Object.keys(x.likes || {}).length; }, 0);
+  return l.reduce(function(n, x) { return n + sinOcultos(Object.keys(x.likes || {}), _normId).length; }, 0);
 }
 // Quién le dio me gusta a uno de mis estados: [{ nx, name, ts }]
 export function whoLiked(sid) {
   var it = myStatuses().find(function(x) { return x.sid === sid; });
-  return it ? Object.keys(it.likes || {}).map(function(nx) { return { nx: nx, name: _contactName(nx), ts: it.likes[nx] }; }).sort(function(a, b) { return a.ts - b.ts; }) : [];
+  return it ? sinOcultos(Object.keys(it.likes || {}), _normId).map(function(nx) { return { nx: nx, name: _contactName(nx), ts: it.likes[nx] }; }).sort(function(a, b) { return a.ts - b.ts; }) : [];
 }
 // Comento un estado de nx: le llega SOLO al dueño (decisión del dueño 12-11)
 export function commentStatus(nx, sid, text) {
@@ -683,7 +683,7 @@ export function commentReceived(senderNx, act) {
 // Comentarios de uno de mis estados: [{ nx, name, t, ts }]
 export function myComments(sid) {
   var it = myStatuses().find(function(x) { return x.sid === sid; });
-  return it ? (it.comments || []).map(function(c) { return { nx: c.nx, name: _contactName(c.nx), t: c.t, ts: c.ts }; }) : [];
+  return it ? sinOcultos(it.comments, function(c) { return c.nx; }).map(function(c) { return { nx: c.nx, name: _contactName(c.nx), t: c.t, ts: c.ts }; }) : [];
 }
 
 function _toast(msg) {

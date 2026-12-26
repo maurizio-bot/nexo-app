@@ -26,10 +26,13 @@ var JUEGOS = [['game-picker-overlay', '__nexoCloseGamePicker'], ['game-rank-over
 
 // 1) Lo que va por encima de cualquier pantalla: llamada, avisos a pantalla completa, bienvenida, editores
 function _encima() {
-  var e, b;
   // 3155 (dueño 16-11): con la pantalla de una llamada a la vista, «atrás» la minimiza (barra arriba, call_bar.js)
   var call = typeof window.__nexoCallTop === 'function' ? window.__nexoCallTop() : null;
   if (call) return { el: call, cerrar: function() { window.__nexoCallBack(); } };
+  return _sobre();
+}
+function _sobre() {
+  var e, b;
   // D-15: estas tapaban la pantalla y atrás cerraba lo de DEBAJO
   if ((e = $('nexo-call-reply'))) return { el: e, cerrar: _quita(e) };
   if ((e = $('nexo-move-screen'))) { // sin botón a la vista, la cuenta está pasando: no se corta
@@ -111,4 +114,11 @@ function _pantallas(cierraChat) {
   return { el: $('app'), chat: true, cerrar: cierraChat };
 }
 
+// D-11: todo lo que hay encima del chat, fuera (una llamada en curso no se toca)
+export function cierraEncima() {
+  for (var i = 0; i < 20; i++) {
+    var c = _sobre() || _hojas() || _pantallas(null); if (!c || c.chat || c.fijo) return;
+    try { c.cerrar(); } catch (e) { if (c.el) c.el.remove(); }
+  }
+}
 export function capaDeArriba(cierraChat) { return _encima() || _hojas() || _pantallas(cierraChat); }

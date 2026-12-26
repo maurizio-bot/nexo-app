@@ -8,6 +8,7 @@ import { photoForSend } from './avif.js'; // M2 (paquete multimedia): fotos en A
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { PREVIEW_MAX_SECONDS, _videoFormat } from './video_tools.js';
 import { _getCurrentContactId } from './chat_format.js';
+import { salidaPropia } from './chats_ocultos.js';
 import { _fixChat } from './chat_actions.js'; // cola 13-12: chat y cita fijos al tocar «Enviar»
 import { t } from './i18n.js';
 import { _showInfoToast } from './ui_bits.js';
@@ -499,9 +500,10 @@ function _phonePhotoFile(b64) {
 
 // 'foto' (tomada: ya está la revisión) | 'cancelada' (salió sin tomar foto) | 'error'
 function _phonePhoto(cam) {
-  var side = _photoTarget(_getCurrentContactId()).max * 2;
+  var cid = _getCurrentContactId(), side = _photoTarget(cid).max * 2;
   console.log('[CAMERA] Cámara del teléfono (lado ≤ ' + side + ' px)');
   return Promise.resolve().then(function() {
+    salidaPropia(); // D-11
     return cam.getPhoto({ source: 'CAMERA', resultType: 'base64', quality: PHONE_CAM_QUALITY, width: side, height: side,
       correctOrientation: true, saveToGallery: false, allowEditing: false });
   }).then(function(res) {
@@ -509,6 +511,7 @@ function _phonePhoto(cam) {
     if (!b64) throw new Error('la cámara del teléfono no devolvió la foto');
     var file = _phonePhotoFile(b64);
     console.log('[CAMERA] Foto del teléfono: ' + Math.round(file.size / 1024) + ' KB');
+    if (_getCurrentContactId() !== cid) { console.log('[CAMERA] Ya no estás en ese chat: la foto no sale'); return 'cancelada'; }
     _reviewAndSendPhotos([file]);
     return 'foto';
   }).catch(function(e) {

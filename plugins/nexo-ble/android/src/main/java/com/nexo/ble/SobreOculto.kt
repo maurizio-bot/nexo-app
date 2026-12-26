@@ -85,6 +85,8 @@ object SobreOculto {
         if (t != null) { if (!dadas && claves.isEmpty()) { SelloMarcas.desde.putAll(NetBgSaved.desdeFrom(t)); OutboxChallenge.nuevos.addAll(NetBgSaved.retosFrom(t)); claves.putAll(NetBgSaved.ackFrom(t)) }; if (miembros.isEmpty()) miembros = NetBgSaved.miembrosFrom(t) }
         leidas = true
     }
+    /** La clave con quien llama: la de un contacto o, si no lo es, la de alguien de un grupo mío (la marca de su llamada va con ella). */
+    fun claveDe(from: String): ByteArray? = from.lowercase().let { claves[it] ?: miembros[it]?.clave }
     private val GCALL = Regex("^gcs[0-9a-f]{12}$") // la señal de una llamada de grupo (group_call.js)
 
     // Lo del grupo, con sus dos sellos (el segundo ata el grupo y la marca de llamada)

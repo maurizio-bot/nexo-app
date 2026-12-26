@@ -109,6 +109,12 @@ export function quitarOculto(id, nuevo) {
 export function vibrarAvisos(on) { if (!_ab) return Promise.resolve(false); _ab.vib = !!on; _avisa(); return _save(); }
 /** Sin nada en pantalla ni que suene: oculto y cerrado, o la app no está a la vista. */
 export function ocultoMudo(id) { return ocultoCerrado(id) || (esOculto(id) && typeof document !== 'undefined' && document.visibilityState === 'hidden'); }
+/** Lo que se puede tener en pantalla en este momento: fuera lo oculto que esté cerrado (dentro de «Solo tú» sí sale). */
+export function aLaVista(l, idDe) { var listos = ocultosListos(); return (l || []).filter(function(x) { return listos && !ocultoCerrado(idDe(x)); }); }
+/** La app abre el selector o la cámara del teléfono: que la tape no es salir de ella (ocultos_ui.js) */
+var _propia = 0;
+export function salidaPropia() { _propia = Date.now(); }
+export function fueSalidaPropia() { var x = Date.now() - _propia; _propia = 0; return x >= 0 && x < 5000; }
 export function ocultoVibra(id) { var g = _grupoDe(id); return !!(g && g.vib); }
 /** Al recuperar la cuenta con Fénix todos vuelven a la vista: es la única salida de un dibujo olvidado. */
 export function olvidarOcultos() { _olvida = true; _g = []; _ab = null; _lk = { n: 0, until: 0, seen: 0 }; _sal = ''; _avisa(); return _save(); }

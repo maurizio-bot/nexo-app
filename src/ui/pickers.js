@@ -192,7 +192,8 @@ async function _copyPicked(files) {
 // mal»; opción A): la foto tomada con la cámara del propio teléfono (camera.js, _handleCamera) entra por aquí igual que una de la
 // galería: misma revisión, mismo tamaño por camino (_photoTarget), mismo tope de 5 MB y misma miniatura.
 export function _reviewAndSendPhotos(files) {
-  return _openGalleryReview(files, { eyes: true }, function(once, cap) { _sendGalleryItems(files, 0, once, cap, _fixChat()); });
+  var cid = _getCurrentContactId(); // el chat es el que había al elegir: si se cerró entretanto, no va a otro
+  return _openGalleryReview(files, { eyes: true }, function(once, cap) { _sendGalleryItems(files, 0, once, cap, _fixChat(cid)); });
 }
 
 // Build 2961: mandar las fotos elegidas DE A UNA por dentro — leer → comprimir → mandar la actual, y recién ENTONCES la
@@ -275,6 +276,7 @@ export function _handleFile() {
   var cid0 = _getCurrentContactId(), route0 = cid0 && !isGroupId(cid0) ? _bigRoute(cid0) : null;
   _pickFile('*/*', 'Archivo', function(file) {
     var cidW = _getCurrentContactId();
+    if (cidW !== cid0) { console.log('[ATTACH] Archivo: ya no estás en ese chat, no sale'); return; }
     if (route0 && cidW === cid0 && file && file.size > MAX_BLE_FILE_BYTES && !_bigRoute(cidW)) {
       console.log('[ATTACH] Al volver del selector el enlace con ' + cidW + ' se está rehaciendo (antes: ' + route0 + '): espero para mandarlo como archivo grande');
       _waitBigRoute(cidW, BIG_ROUTE_WAIT_MS).then(function(r) {
@@ -291,7 +293,8 @@ export function _handleFile() {
 function _fileChosen(file) {
   // Interruptor de las pruebas automáticas (NEXO_FILE_REVIEW = false): el archivo sale directo, sin la revisión
   if (typeof window !== 'undefined' && window.NEXO_FILE_REVIEW === false) { _fileChosenSend(file, ''); return; }
-  _openGalleryReview([file], { eyes: false, file: true }, function(once, cap) { _fileChosenSend(file, cap); });
+  var cid = _getCurrentContactId();
+  _openGalleryReview([file], { eyes: false, file: true }, function(once, cap) { _fileChosenSend(file, cap, _fixChat(cid)); });
 }
 function _fileChosenSend(file, cap, chat) {
     // Comprobar antes de leer: leer un archivo enorme ya congela el WebView

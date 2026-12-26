@@ -71,9 +71,10 @@ const PNG = 'data:image/jpeg;base64,' + Buffer.alloc(300, 7).toString('base64');
     nB.load(); nB.setAppActive(true); vis.B = 'visible'; B = await boot('B', nB); await waitFor(() => A.win.bleInterface.linkOf(idB), 60000);
   };
   const ESPERA = { fondo: /compartió el fondo de este chat/, fondo_ok: /aplicó el fondo|ya tenía este fondo/, me_gusta: /le gustó tu estado/, comentario: /comentó tu estado/, raya: /Tres en raya/, tetris: /Tetris versus/, duelo: /te reta/,
-    cerca: /está cerca/, concierto_busca: /pide que lo busquen/, concierto_hallo: /te encontró/, fondo_grupo: /compartió (el|un) fondo del grupo/ };
+    cerca: /está cerca/, concierto_busca: /pide que lo busquen/, concierto_hallo: /te encontró/, fondo_grupo: /compartió (el|un) fondo del grupo/,
+    concierto_barra: /Modo concierto activo · Viaje|· Viaje/, concierto_me_busca: /te está buscando/, concierto_sigue: /En «Viaje» se apaga/ };
   // En un grupo A LA VISTA todo sigue normal aunque lo haga un contacto oculto (dueño 26-12); en un grupo oculto, nada
-  const GRUPO = ['concierto_busca', 'concierto_hallo', 'fondo_grupo'], delGrupo = (x) => GRUPO.some((k) => ESPERA[k].test(x));
+  const GRUPO = ['concierto_busca', 'concierto_hallo', 'fondo_grupo', 'concierto_barra', 'concierto_me_busca', 'concierto_sigue'], delGrupo = (x) => GRUPO.some((k) => ESPERA[k].test(x));
   // Todo lo suyo, por el camino de siempre; devuelve los letreros que salieron y los avisos del teléfono
   const todo = async (vuelta) => {
     const w = B.win, visto = [];
@@ -91,24 +92,31 @@ const PNG = 'data:image/jpeg;base64,' + Buffer.alloc(300, 7).toString('base64');
     await manda({ act: 'game', g: 'tenis', gid: 'd' + vuelta + 'abcdefgh', n: 1, e: 'inv', t: Date.now(), pz: 1 });
     w.dispatchEvent(new w.CustomEvent('nexo:ble:linkChange', { detail: { via: 'bluetooth', nexoId: idA } }));
     w.dispatchEvent(new w.CustomEvent('nexo:cc', { detail: { call: idA, g: gid } })); w.dispatchEvent(new w.CustomEvent('nexo:cc', { detail: { g: gid, sought: idA, end: 1, found: 1 } }));
+    // El modo concierto de verdad: los dos en él y Secreta busca a B; después, mis estados abiertos (quién dio me gusta y comentó)
+    const cc = (o) => manda(Object.assign({ act: 'cc', g: gid }, o)); await waitFor(() => w.bleInterface.groups.get(gid), 5000); w.__nexoCC.start(gid);
+    await cc({ op: 'on', u: Date.now() + 36e5, r: 1, ts: Date.now() }); await cc({ op: 'seek', u: Date.now() + 6e5, ts: Date.now() });
+    r['me_busca' + vuelta] = (await waitFor(() => w.__nexoCC.sought().length, 20000)) !== null; if (!r['me_busca' + vuelta]) fallos.push('me_busca' + vuelta);
+    w.dispatchEvent(new w.CustomEvent('nexo:cc', { detail: { ask: 1, g: gid } })); await sleep(300);
     const fg = PNG.slice(0, -4) + 'EFGH'[vuelta].repeat(4); A.win.bleInterface.groups.sendText(gid, JSON.stringify({ type: 'nexo_act', act: 'gwp', img: fg }), null, null, null, null, { wp: 1 });
     r['llega_fondo_grupo' + vuelta] = (await waitFor(() => w.chatWallpaperFor(gid) === fg, 40000)) !== null; if (!r['llega_fondo_grupo' + vuelta]) fallos.push('llega_fondo_grupo' + vuelta);
     A.win.bleInterface.sendChatMessage(idB, 'fin ' + vuelta, 'msg_fin' + vuelta + Date.now()); await waitFor(() => tiene(B, idA, 'fin ' + vuelta), 40000);
     const salio = (k) => visto.some((x) => ESPERA[k].test(x));
     if (vuelta === 2) await waitFor(() => Object.keys(ESPERA).every(salio), 20000); else { if (vuelta === 1) await waitFor(() => GRUPO.every(salio), 10000); await waitFor(() => false, 3000); }
+    ['#nexo-cc-ask .cc-ask-yes', '#nexo-cc-call .cc-call-close'].forEach((q) => click(w, w.document.querySelector(q))); // se contestan antes, como haría la persona: tapan la pantalla
+    w.NEXO_openMyStatuses(); await sleep(300); const est = Array.from(w.document.querySelectorAll('.estado-likes, .estado-comentario')).map((e) => e.textContent).join(' | ');
     mo.disconnect(); const fuera = Object.keys(ESPERA).filter(salio), nombran = [...new Set(visto.filter((x) => /Secreta|Viaje/.test(x) && !(vuelta === 1 && delGrupo(x))))];
     // detrás: el aviso «enciende tu Wi-Fi»; cerrada: solicitud y programado
     const n0 = nB.notifLog.length; setVisible(B, false); const tj = w.bleInterface.wifiDirect && w.bleInterface.wifiDirect.tarjeta; if (tj) tj._aviso(idA); r['tarjeta' + vuelta] = !!tj; await sleep(500);
     B.win.close(); nB.destroyActivity(); await sleep(500);
     nB.tocaSolicitud(idA, 'Secreta'); nB.tocaProgramado({ id: 'p' + vuelta, chat: idA, name: 'Secreta' });
     const av = nB.notifLog.slice(n0).filter((n) => /Secreta/.test((n.name || '') + (n.text || '')) || n.chatId === idA).map((n) => n.solicitud ? 'solicitud' : n.programado ? 'programado' : n.text && /Wi-Fi/.test(n.text) ? 'wifi' : 'otro:' + (n.text || ''));
-    return { fuera, nombran, av: [...new Set(av)].sort() };
+    return { est, fuera, nombran, av: [...new Set(av)].sort() };
   };
   await reabre([idA]); const o = await todo(1); r.oculta = o;
-  di('oculta_ningun_letrero_la_nombra', !o.nombran.length); di('oculta_ningun_aviso', !o.av.length); di('grupo_a_la_vista_normal', GRUPO.every((k) => o.fuera.includes(k)));
+  di('oculta_ningun_letrero_la_nombra', !o.nombran.length); di('mis_estados_no_la_nombran', !/Secreta|qué bien/.test(o.est) && /Aún sin/.test(o.est)); di('oculta_ningun_aviso', !o.av.length); di('grupo_a_la_vista_normal', GRUPO.every((k) => o.fuera.includes(k)));
   await reabre([]); const v = await todo(2); r.faltan = Object.keys(ESPERA).filter((k) => !v.fuera.includes(k)); r.av_a_la_vista = v.av;
-  di('a_la_vista_salen_todos', !r.faltan.length); di('a_la_vista_avisa', ['programado', 'solicitud', 'wifi'].every((x) => v.av.includes(x)));
-  await reabre([gid]); const h = await todo(3); r.grupo_oculto = h.fuera.filter((k) => GRUPO.includes(k)); di('grupo_oculto_calla', !r.grupo_oculto.length);
+  di('a_la_vista_salen_todos', !r.faltan.length); di('mis_estados_la_nombran', /Secreta/.test(v.est) && /qué bien/.test(v.est)); di('a_la_vista_avisa', ['programado', 'solicitud', 'wifi'].every((x) => v.av.includes(x)));
+  await reabre([gid]); const h = await todo(3); r.grupo_oculto = h.fuera.filter((k) => GRUPO.includes(k)); r.nombra_grupo = h.nombran.filter((x) => /Viaje/.test(x)); di('grupo_oculto_calla', !r.grupo_oculto.length && !r.nombra_grupo.length);
   r.fallos = fallos; r.ok = !fallos.length;
   console.log('OCULTOSDENTRO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_ocultosdentro.txt'), logs.concat(JSON.stringify(r)).join('\n')); process.exit(r.ok ? 0 : 1);

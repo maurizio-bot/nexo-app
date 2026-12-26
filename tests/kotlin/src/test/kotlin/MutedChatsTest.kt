@@ -1,3 +1,4 @@
+import com.nexo.ble.SobreOculto
 import com.nexo.ble.AtRestStore
 import com.nexo.ble.BgInbox
 import com.nexo.ble.MutedChats
@@ -169,5 +170,16 @@ class MutedChatsTest {
         MutedChats.ensureLoaded({ AtRestStore(d) { k }.read(MutedChats.FILE) }, now)
         assertTrue(MutedChats.ocultoCallado(G, false)); assertTrue(MutedChats.ocultoVibra(G)); assertTrue(MutedChats.ocultoCallado(A, true), "abierto no se guarda")
         MutedChats.clear()
+    }
+
+    // D-11: la llamada de un grupo OCULTO tampoco suena si quien llama está en el grupo pero no es contacto mío
+    @Test fun llamadaDeGrupoOcultoDeQuienNoEsContacto() {
+        val k = ByteArray(32) { 5 }; val azar = "a1b2c3"
+        SobreOculto.olvida(); SobreOculto.pon(emptyMap(), mapOf(B to SobreOculto.Miembro(k, setOf(G))))
+        MutedChats.clear(); MutedChats.setOcultos(mapOf(G to false), emptySet())
+        val marca = java.util.Base64.getDecoder().decode(NetBg.ackMac(k, "gcall|$azar|$G")).take(3).joinToString("") { "%02x".format(it) }
+        val g = MutedChats.grupoDeLlamada("gcs$azar$marca", SobreOculto.claveDe(B.uppercase()))
+        assertEquals(G, g); assertTrue(MutedChats.ocultoCallado(MutedChats.mandaLlamada(B, g, true), false))
+        SobreOculto.olvida(); MutedChats.clear()
     }
 }

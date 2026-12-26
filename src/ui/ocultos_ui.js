@@ -3,11 +3,12 @@
 // (aquí solo se mira pasar el dedo, nunca se detiene). «Solo tú» se cierra al salir de ella o de la app.
 import { t } from './i18n.js';
 import { trazoCodigo } from '../core/trazo_codigo.js';
-import { ocultarChat, abrirOcultos, cambiarDibujo, cerrarOcultos, ocultosAbiertos, mostrarChat, olvidarOcultos, vibrarAvisos, ocultoVibra, esOculto, quitarOculto } from './chats_ocultos.js';
+import { ocultarChat, abrirOcultos, cambiarDibujo, cerrarOcultos, ocultosAbiertos, mostrarChat, olvidarOcultos, vibrarAvisos, ocultoVibra, esOculto, quitarOculto, salidaPropia, fueSalidaPropia } from './chats_ocultos.js';
 import { _getBLEContacts, _normId, _formatTime } from './ble_helpers.js';
 import { _sinCodigo } from './chat_format.js';
 import { personAvatarHtml } from './person_avatar.js';
 import { _doChatBack } from './chat_nav.js';
+import { cierraEncima } from './capas.js';
 import { closeEstadosScreen } from './estados_screen.js';
 var MAX_PUNTOS = 3000;
 // Dónde se dibuja: [clave, dónde empieza el dedo, etiqueta]. Son sitios de la lista que se ven en todos los teléfonos.
@@ -103,12 +104,20 @@ function _openSolo() {
   o.appendChild(f); document.body.appendChild(o); _pintaSolo();
 }
 export function closeSoloTu() { ['nx-solotu', 'nx-ocultar'].forEach(function(i) { var o = document.getElementById(i); if (o) o.remove(); }); cerrarOcultos(); }
-// Al salir de la app: se cierra también el chat oculto que estuviera abierto
+// Al salir de la app: se cierra también el chat oculto que estuviera abierto, con lo que tenga encima (ficha, foto, revisión, juego)
 function _alSalir() {
   if (!ocultosAbiertos()) return;
-  var bi = window.bleInterface, id = bi && bi._activeChatDeviceId; closeSoloTu();
-  if (id && esOculto(id) && document.body.classList.contains('chat-view-active')) _doChatBack();
+  var bi = window.bleInterface, id = bi && bi._activeChatDeviceId, dentro = id && esOculto(id) && document.body.classList.contains('chat-view-active'); closeSoloTu();
+  if (dentro) { cierraEncima(); _doChatBack(); }
 }
+// El selector de fotos o archivos y la cámara del teléfono también tapan la app: si los abrió ella, no es salir. Hasta 5 minutos: más, se cierra
+var FUERA_MAX = 5 * 60000, _desde = 0, _tFuera = null;
+function _alTapar() {
+  if (!ocultosAbiertos()) return;
+  if (!fueSalidaPropia()) { _alSalir(); return; }
+  _desde = Date.now(); clearTimeout(_tFuera); _tFuera = setTimeout(function() { if (_desde) { _desde = 0; _alSalir(); } }, FUERA_MAX);
+}
+function _alVolver() { if (!_desde) return; var x = Date.now() - _desde; _desde = 0; clearTimeout(_tFuera); if (x < 0 || x > FUERA_MAX) _alSalir(); }
 
 // ---------- El dibujo que los abre ----------
 export function installOcultos() {
@@ -120,7 +129,8 @@ export function installOcultos() {
   document.addEventListener('touchmove', suma, o);
   document.addEventListener('touchcancel', function() { ps = null; }, o);
   document.addEventListener('touchend', function() { var c = ps ? trazoCodigo(lugar, [ps]) : ''; ps = null; if (c) abrirOcultos(c).then(function(si) { if (si) _openSolo(); }); }, o);
-  document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') _alSalir(); });
+  document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') _alTapar(); else _alVolver(); });
+  document.addEventListener('click', function(e) { if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'file') salidaPropia(); }, true);
   window.addEventListener('nexo:ocultos', function() { if (ocultosAbiertos()) _pintaSolo(); else if (document.getElementById('nx-solotu')) closeSoloTu(); });
   window.addEventListener('nexo:fenix:restored', function() { olvidarOcultos(); }); // la única salida de un dibujo olvidado
   window.addEventListener('nexo:groups', function(e) { // al dejar un grupo oculto, su marca se va con él

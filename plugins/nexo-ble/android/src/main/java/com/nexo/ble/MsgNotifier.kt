@@ -325,7 +325,7 @@ class MsgNotifier(private val ctx: Context) {
     }
     fun incomingCall(from: String, nombre: String, video: Boolean, offerId: String = "", grupo: String = "") {
         NetBgHome.loadMuted(ctx)
-        val g = grupo.lowercase().ifEmpty { MutedChats.grupoDeLlamada(offerId, SobreOculto.claves[from.lowercase()], NetBgHome.gruposMios(ctx)) }
+        val g = grupo.lowercase().ifEmpty { MutedChats.grupoDeLlamada(offerId, SobreOculto.claveDe(from), NetBgHome.gruposMios(ctx)) }
         if (callaLlamada(from, g)) return
         val delGrupo = if (MutedChats.esOculto(from) && !MutedChats.esOculto(g)) NetBgHome.groupNameOf(ctx, g) else null
         val name = delGrupo ?: nombre

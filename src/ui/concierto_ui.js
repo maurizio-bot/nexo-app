@@ -15,7 +15,7 @@
  *    grupo con el modo activo va en ÁMBAR (fila .nx-cc-row) para distinguirlo de los demás.
  *  - 15 min antes de las 12 h: «¿Sigues en modo concierto?»; sin respuesta, se apaga solo a esa persona (concierto.js).
  */
-import { ocultoMudo } from './chats_ocultos.js'; // D-11
+import { ocultoMudo, aLaVista } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { _normId } from './ble_helpers.js';
 import { _getCurrentContactId } from './chat_format.js';
@@ -190,7 +190,7 @@ function _topStyles() {
 }
 export function renderCcTop() {
   if (typeof document === 'undefined') return null;
-  var gs = ccGroups() || [], top = document.getElementById('nexo-cc-top'), root = document.documentElement;
+  var gs = aLaVista(ccGroups(), function(g) { return g.id; }), top = document.getElementById('nexo-cc-top'), root = document.documentElement;
   // chat abierto = hay contacto activo (chat_nav lo pone a null al cerrar, justo después del evento: por eso el setTimeout de abajo)
   var cur = _normId(_getCurrentContactId());
   var show = gs.filter(function(g) { return !(cur && _normId(g.id) === cur); });
@@ -202,7 +202,7 @@ export function renderCcTop() {
     top.addEventListener('click', function() { var g = top.dataset.g, b = _bi(); if (g && b && typeof b.openChat === 'function') b.openChat(g); });
     document.body.appendChild(top);
   }
-  var g0 = show[0], sb = ccSoughtBy();
+  var g0 = show[0], sb = _meBuscan();
   top.dataset.g = g0.id;
   top.querySelector('.cct-n').textContent = t('cc_top', 'Modo concierto activo') + ' · ' + (show.length > 1 ? t('cc_top_n', '{n} grupos').replace('{n}', show.length) : (g0.name || _gname(g0.id)));
   top.querySelector('.cct-s').textContent = sb.length ? (sb.length > 1 ? t('cc_sought_n', '{names} te están buscando') : t('cc_sought', '{names} te está buscando')).replace('{names}', sb.map(function(x) { return findName(x.nx); }).join(', '))
@@ -281,9 +281,10 @@ export function openCcAll(gid) {
 }
 
 // ─── al buscado: «Ana te está buscando» (fijo y silencioso) ───
+function _meBuscan() { return aLaVista(ccSoughtBy(), function(s) { return s.g; }); } // D-11
 export function renderSought() {
   if (typeof document === 'undefined') return null;
-  var who = ccSoughtBy(), box = document.getElementById('nexo-cc-sought');
+  var who = _meBuscan(), box = document.getElementById('nexo-cc-sought');
   if (!who.length) { if (box) box.remove(); return null; }
   _styles();
   var key = who.map(function(s) { return s.nx; }).sort().join(',');
@@ -323,7 +324,7 @@ export function renderSought() {
 
 // ─── «¿Sigues en modo concierto?» ───
 function _askRenew(gid) {
-  if (!ccOn(gid) || document.getElementById('nexo-cc-ask')) return;
+  if (!ccOn(gid) || ocultoMudo(gid) || document.getElementById('nexo-cc-ask')) return;
   _styles();
   var ov = _el('div'); ov.id = 'nexo-cc-ask'; ov.dataset.g = gid;
   ov.appendChild(_el('div', 'cc-all-title', '🎵 ' + t('cc_ask', '¿Sigues en modo concierto?')));
@@ -351,6 +352,7 @@ export function installCcUi() {
   if (typeof window === 'undefined' || window.__nexoCcUi) return;
   window.__nexoCcUi = true;
   installConcierto();
+  window.addEventListener('nexo:ocultos', function() { renderSought(); renderCcTop(); var a = document.getElementById('nexo-cc-ask'); if (a && ocultoMudo(a.dataset.g)) a.remove(); }); // D-11
   window.addEventListener('nexo:cc', function(e) {
     var d = (e && e.detail) || {};
     renderCcBar(); renderSought(); renderCcTop();
