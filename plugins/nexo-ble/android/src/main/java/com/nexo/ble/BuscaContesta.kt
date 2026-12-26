@@ -29,7 +29,7 @@ class BuscaContesta(lee: () -> String, guarda: (String) -> Boolean) {
         init {
             try {
                 val j = JSONObject(texto.ifEmpty { "{}" }); d = BuscaDia(j.optJSONObject("d")); d.pasa(t); j.optJSONArray("n")?.let { n -> for (i in 0 until n.length()) hoy.add(n.getLong(i)) }; h0 = j.optLong("h0"); h = j.optInt("h")
-                for (x in filas(j, "p")) p.add(P(Pendiente(x.getString(0), un(x.getString(1)), x.getString(2), x.getString(3), un(x.getString(4)), un(x.getString(5)), un(x.getString(6))), edad(x, 7) ?: continue, minOf(x.getLong(9), ms), x.getInt(10), x.getLong(11), x.getInt(12)))
+                for (x in filas(j, "p")) p.add(P(Pendiente(x.getString(0), un(x.getString(1)), x.getString(2), x.getString(3), un(x.getString(4)), un(x.getString(5)), un(x.getString(6))), edad(x, 7) ?: continue, x.getLong(9).let { if (it > ms) { d.apunta = true; ms } else it }, x.getInt(10), x.getLong(11), x.getInt(12)))
                 for (x in filas(j, "c")) c[x.getString(0)] = edad(x, 1) ?: continue
                 for (x in filas(j, "e")) { val q = Espera(x.getString(0), x.getString(1), x.getString(2), x.getLong(3)); val v = BuscaEdad(0L, x.getLong(4)); if (d.cuenta(v, ms >= q.hasta, ms, llego = false)) e.add(Pair(q, v)) }
                 for (x in filas(j, "u")) u[Pair(x.getString(0), x.getString(1))] = edad(x, 2, PUERTA_MS) ?: continue
@@ -114,7 +114,7 @@ class BuscaContesta(lee: () -> String, guarda: (String) -> Boolean) {
     fun saca(id: String, t: BuscaHora): Boolean = hoja(t) { x -> if (x.e.removeAll { it.first.id == id }) disco.guarda(x.texto()) else true }
 
     /** Apagó que lo encuentren por esa clase: lo que faltaba no se contesta, tampoco si lo vuelve a encender. */
-    fun olvida(clase: String, t: BuscaHora): Boolean = hoja(t) { x -> x.p.filter { it.p.clase == clase }.forEach { x.acaba(it) }; x.e.removeAll { it.first.clase == clase }; x.u.keys.removeAll { it.first == clase }; disco.guarda(x.texto()) }
+    fun olvida(clase: String, t: BuscaHora): Boolean = hoja(t) { x -> x.p.filter { it.p.clase == clase }.forEach { x.acaba(it) }; x.e.removeAll { (q, _) -> (q.clase == clase).also { if (it) x.c[q.id] = BuscaEdad(t.ms) } }; x.u.keys.removeAll { it.first == clase }; disco.guarda(x.texto()) }
 
     companion object {
         const val CONTESTA_YA = 20; const val CONTESTA_DIA = 100; const val COMPRUEBA_HORA = 200

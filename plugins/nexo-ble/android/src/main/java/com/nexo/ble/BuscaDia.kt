@@ -18,15 +18,15 @@ internal class BuscaDia(j: JSONObject?) {
     /** Lo gastado en [desde] o después cuenta; lo de antes de [viejas] ya no contará nunca. */
     var desde = 0L; private set
     /** Hay algo que apuntar aunque no se cambie nada más: ver [cuenta]. */
-    var apunta = false; private set
+    var apunta = false
     private var mucho = false
     val viejas get() = minOf(ini, total - DIA_MS + 1)
     fun json(): JSONObject = JSONObject().put("d", d).put("e", e).put("b", b).put("i", ini).put("t", total)
 
-    /** Suma lo encendido hasta [h]. Repetirlo con la misma hora no suma. */
+    /** Suma lo encendido hasta [h]. Repetirlo con la misma hora no suma, y una tomada antes que otra ya vista (otro hilo) tampoco: no es un reinicio. */
     fun pasa(h: BuscaHora) {
-        val otro = h.boot != b || h.el < e; val paso = if (otro) h.el else h.el - e
-        total += paso; e = h.el; b = h.boot; if (otro || paso >= APUNTA_MS) mucho = true
+        val otro = h.boot != b || (h.boot < 0 && h.el < e); val paso = if (otro) h.el else maxOf(0L, h.el - e)
+        total += paso; e = if (otro) h.el else maxOf(e, h.el); b = h.boot; if (otro || paso >= APUNTA_MS) mucho = true
     }
     /**
      * ¿Se conserva? PORQUÉ: la hora puede dar un salto (un relé con la fecha mal, un reinicio) y corregirse después; lo que se borra por ella ya no vuelve. Lo
@@ -45,7 +45,8 @@ internal class BuscaDia(j: JSONObject?) {
     fun mira(h: BuscaHora): Boolean {
         pasa(h); val atras = h.hoy < d
         if (h.hoy > d) { d = h.hoy; total++; ini = total }
-        desde = if (atras) maxOf(0L, total - DIA_MS + 1) else ini // nunca negativo: -1 es «sin contar»
+        // Nunca más atrás de 24 horas encendido: si la fecha se adelantó un rato, ini es de entonces y al llegar ese día contaría lo de todos los de en medio
+        desde = maxOf(0L, total - DIA_MS + 1, if (atras) 0L else ini) // nunca negativo: -1 es «sin contar»
         return atras && mucho
     }
     private companion object { const val DIA_MS = 86_400_000L; const val APUNTA_MS = 600_000L }

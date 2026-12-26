@@ -3,7 +3,7 @@ package com.nexo.ble
 /**
  * F-165/F-166, pieza 5: lo que hace el teléfono buscado con una pregunta, en orden, y la respuesta. Lo que no vale se tira en silencio; lo que es bueno pero
  * aún no se puede terminar de mirar espera en disco. Sin Android: lo del teléfono entra por [Telefono]. De una en una: quien llama usa un solo hilo, y nunca
- * el principal (crear la llave del chip tarda).
+ * el principal (crear la llave del chip tarda). Si el disco no se puede abrir, [repasa] y [contesta] pueden dar excepción: se deja para luego.
  */
 class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) {
     /** Lo que se enseña. [fotos]: la misma, de mejor a peor; la última puede ser vacía. [cm] y [nm]: a medias; lo apagado, "". */
@@ -28,7 +28,7 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
         fun certifica(reto: ByteArray): List<ByteArray>?
         fun secreto(): ByteArray
         fun azar(n: Int): ByteArray
-        /** Desde cuándo hay algún relé abierto (GwRecipHome.ahora de entonces), o null si no hay. Sin él no se empieza: crear la llave del chip cuesta. */
+        /** Desde cuándo hay algún relé abierto (elapsedRealtime de entonces: la hora pudo corregirse después), o null si no hay. Sin él no se empieza: crear la llave del chip cuesta. */
         fun conectado(): Long?
         fun publica(buzon: ByteArray, contenido: String): Salida
     }
@@ -61,7 +61,7 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
         if (nueva && cuenta.esperan(t).any { it.id == id }) return Triple(ESPERA, id, hasta)
         val retiradas = tel.retiradas(); val ya = retiradas != null && !p.futura && cuenta.puede(t)
         // A la hora de la pregunta, no a la de aquí: pudo esperar días, y los certificados de en medio duran poco
-        when (tel.comprueba(p.cert, p.reto, p.ts * 1000, retiradas ?: emptySet()) { ya && cuenta.tope(t) }) {
+        when (tel.comprueba(p.cert, p.reto, p.ts * 1000, retiradas ?: emptySet()) { ya && try { cuenta.tope(t) } catch (_: Exception) { false } }) {
             "" -> {}
             GwPrueba.ESPERA -> return Triple(ESPERA, id, hasta)
             else -> { while (malas.size >= MALAS) malas.remove(malas.first()); malas.add(que); return nada }
@@ -85,7 +85,7 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
         val ms = t.ms; val fase = try { BuscaFormato.fase(tel.secreto(), BuscaPide.utc(ms)) } catch (_: Exception) { return 0 }
         var n = 0
         while (true) {
-            val red = tel.conectado() ?: break; val p = cuenta.toma(t, fase, enLinea, red) ?: break
+            val red = ms - maxOf(0L, t.el - (tel.conectado() ?: break)); val p = cuenta.toma(t, fase, enLinea, red) ?: break
             // Un fallo del teléfono (llaves o disco sin abrir) no es culpa de la pregunta: se deja para luego
             val s = try { val f = tel.ficha(p.clase); if (f == null) { cuenta.olvida(p.clase, t); continue }; una(p, f, t) } catch (_: Exception) { Salida.NO }
             if (s != null && s != Salida.SI) { cuenta.noSalio(p.id, s == Salida.SIN_OK, t); return n }

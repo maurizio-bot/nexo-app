@@ -208,7 +208,7 @@ class BuscaTopesTest {
     }
 
     @Test fun laHoraCorregidaHaciaAtrasNoLasGuardaParaSiempre() {
-        val lejos = T + 400 * D; con().apunta(pend(1), lejos); con().contestada(assertNotNull(toma(lejos)).id, lejos); con().apunta(pend(2), lejos)
+        val lejos = salto(T + 400 * D, 0); con().apunta(pend(1), lejos); con().contestada(assertNotNull(con().toma(lejos, 0, true)).id, lejos); con().apunta(pend(2), lejos)
         assertNotNull(toma(T)); con().contestada(k(2), T); for (n in listOf(9L, 10L)) assertTrue(con().vista(k(1), T + n * D), "$n"); assertFalse(con().vista(k(1), T + 11 * D), "9 días desde que se vio que era de más tarde, y uno escondida")
     }
 
@@ -246,5 +246,16 @@ class BuscaTopesTest {
             val t = salto(T + 3 * H, 3 * H); assertTrue(pide().abiertas(t).any { it.contentEquals(rid) }, "$dias"); assertTrue(pide().publicables(t).any { it.contentEquals(rid) }); assertTrue(pide().comprueba(rid, "r", t))
             val y = pide().busca("correo", id(2, 32), t, id(78)) { true }; assertEquals(BuscaPide.YA, y.como, "la cancelada de hoy sigue: no le llegan dos"); assertContentEquals(otra, y.rid)
         }
+    }
+
+    @Test fun unaFechaAdelantadaUnRatoNoBloqueaElDiaCuandoLlega() {
+        for (salto in 1..3) { disco = ""; busca(9000, T + H, hoy = 10 + salto); val n = (0..4).map { d -> (1..60).count { busca(100 * d + it, T + d * D + 2 * H + it * 3000L, hoy = 10 + d).como == BuscaPide.NUEVA } }; assertTrue(n.all { it >= 48 }, "salto $salto: $n") }
+    }
+    @Test fun unaHoraTomadaAntesQueOtraNoSumaTodoLoEncendido() {
+        llena(); val lejos = salto(T + 20 * D, H); con().puede(lejos); con().puede(salto(T + 20 * D, H - 1)); assertEquals(2, con().pendientes(lejos, todas = true).size); estaTodo(salto(T + 2 * H, 2 * H))
+    }
+    @Test fun apagarloTambienValeParaLoQueEspera() { con().espera(BuscaContesta.Espera(k(1), "correo", "2026-12-27", T + 7 * D), T); con().olvida("correo", T); assertTrue(con().vista(k(1), T)); assertFalse(con().apunta(pend(1), T)) }
+    @Test fun loIntentadoConLaHoraAdelantadaNoEsperaDeMas() {
+        con().apunta(pend(1), T); val p = assertNotNull(con().toma(salto(T + 18 * H, H), 0, false)); con().noSalio(p.id, false, salto(T + 18 * H, H)); assertNull(con().toma(salto(T + H, H), 0, false)); assertNotNull(con().toma(salto(T + 2 * H, 2 * H), 0, false))
     }
 }

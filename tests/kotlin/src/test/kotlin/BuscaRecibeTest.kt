@@ -32,15 +32,15 @@ class BuscaRecibeTest : FabricaChip() {
 
     // ----- el teléfono de mentira -----
     private var disco = ""; private val cajon = LinkedHashMap<String, String>(); private var retiradas: Set<String>? = setOf("ab"); private var malo = ""; private var miradas = 0
-    private var red = BuscaRecibe.Salida.SI; private var conectado = true; private var desdeRed = 0L; private var sinLlaves = false; private var escribe = true; private var cuando = 0L; private var deVerdad = false; private var falla = false; private var rompe = false; private var guardada = ""; private val publicado = ArrayList<Pair<String, String>>(); private val retos = ArrayList<String>(); private var certs = listOf(ByteArray(900)); private var fichas: BuscaRecibe.Ficha? = BuscaRecibe.Ficha("Ana", listOf(ByteArray(3000), ByteArray(0)), "a…@example.com", "")
+    private var red = BuscaRecibe.Salida.SI; private var conectado = true; private var desdeRed = 0L; private var sinLlaves = false; private var escribe = true; private var cuando = 0L; private var deVerdad = false; private var falla = false; private var rompe = false; private var lanza = false; private var mirando = false; private var guardada = ""; private val publicado = ArrayList<Pair<String, String>>(); private val retos = ArrayList<String>(); private var certs = listOf(ByteArray(900)); private var fichas: BuscaRecibe.Ficha? = BuscaRecibe.Ficha("Ana", listOf(ByteArray(3000), ByteArray(0)), "a…@example.com", "")
     private var azares = 0; private val azar = { n: Int -> sha("azar ${azares++}").copyOf(n) }
-    private val cuenta get() = BuscaContesta({ disco }, { if (escribe) disco = it; escribe })
+    private val cuenta get() = BuscaContesta({ if (lanza && mirando) throw IllegalStateException("disco sin abrir"); disco }, { if (escribe) disco = it; escribe })
     private val tel = object : BuscaRecibe.Telefono {
         override fun base(clase: String, dia: String) = if (sinLlaves) throw IllegalStateException("llaves sin abrir") else if (dia.startsWith("2026-12")) BASE else null
         override fun retiradas() = this@BuscaRecibeTest.retiradas
         override fun comprueba(cert: List<ByteArray>, reto: ByteArray, cuando: Long, retiradas: Set<String>, tope: () -> Boolean): String {
             miradas++; this@BuscaRecibeTest.cuando = cuando
-            if (deVerdad) return GwPrueba.comprueba(cert, reto, AHORA, listOf(raiz.public), NUESTRAS, retiradas, tope = tope)
+            if (deVerdad) { mirando = true; try { return GwPrueba.comprueba(cert, reto, AHORA, listOf(raiz.public), NUESTRAS, retiradas, tope = tope) } finally { mirando = false } }
             return malo.ifEmpty { if (!tope()) GwPrueba.ESPERA else "" }
         }
         override fun guarda(id: String, contenido: String): Boolean { cajon[id] = contenido; if (id.startsWith("r-")) guardada = contenido; return true }
@@ -187,5 +187,13 @@ class BuscaRecibeTest : FabricaChip() {
         val p = BuscaFormato.puerta(ByteArray(32) { 5 }, "correo", dia); val x = BuscaFormato.Respuesta(rid, "Ana", ByteArray(3000), "a…@example.com", "", p.pb, p.pk, BuscaFormato.boleto(ByteArray(32) { 5 }, "correo", dia, rid))
         val et = BuscaFormato.etiqueta("correo", BASE, FECHA).second; assertEquals(a64(BuscaFormato.reto(x, et, un(claro.getString("pkR")), un(claro.getString("buzR")))), retos.single())
         assertEquals(BuscaFormato.cierraRespuesta(x, certs, un(claro.getString("pkR")), un(claro.getString("buzR")), sha("azar 0"), sha("azar 1").copyOf(12)), publicado.single().second)
+    }
+
+    // La red se cuenta con el tiempo encendido, no con la hora: pudo corregirse después de conectar
+    @Test fun corregirLaHoraAlConectarNoDelataLaRed() {
+        r.llega(pregunta(1), "correo", FECHA, h(T, 0)); desdeRed = 5 * H; assertEquals(0, r.contesta(h(T + 5 * H + 1000, 5 * H + 1000), false), "acaba de conectar"); assertEquals(1, r.contesta(h(T + 6 * H + 1000, 6 * H + 1000), false))
+    }
+    @Test fun unFalloDelDiscoAlGastarDelTopeNoTiraLaPregunta() {
+        deVerdad = true; lanza = true; val p = pregunta(1) { cadena(it) }; assertEquals(BuscaRecibe.ESPERA, r.llega(p, "correo", FECHA, T)); lanza = false; r.repasa(T); assertEquals(1, contesta())
     }
 }
