@@ -292,10 +292,10 @@ export var groupAdminMethods = {
         if (okFrom && typeof inner.img === 'string') {
           ensureChatWallpaperFor(gid).then(function(cur) {
             if (cur.img && !cur.from && cur.img !== inner.img) {
-              if (setGroupWpOffer(gid, inner.img, from)) { console.log('[GROUP] Fondo del grupo ' + gid + ' compartido por ' + from + ': tengo uno propio, queda para usarlo si quiero'); if (!ocultoMudo(gid) && !ocultoMudo(from)) _toast('🎨 ' + who + ' ' + t('grp_wp_got_offer', 'compartió un fondo del grupo. El tuyo se queda; para usarlo: ⚙️ → Fondo del grupo')); }
+              if (setGroupWpOffer(gid, inner.img, from)) { console.log('[GROUP] Fondo del grupo ' + gid + ' compartido por ' + from + ': tengo uno propio, queda para usarlo si quiero'); if (!ocultoMudo(gid)) _toast('🎨 ' + who + ' ' + t('grp_wp_got_offer', 'compartió un fondo del grupo. El tuyo se queda; para usarlo: ⚙️ → Fondo del grupo')); }
             } else if (setChatWallpaperFor(gid, inner.img, from)) {
               console.log('[GROUP] Fondo del grupo ' + gid + ' compartido por ' + from);
-              if (!ocultoMudo(gid) && !ocultoMudo(from)) _toast('🎨 ' + who + ' ' + t('grp_wp_got', 'compartió el fondo del grupo'));
+              if (!ocultoMudo(gid)) _toast('🎨 ' + who + ' ' + t('grp_wp_got', 'compartió el fondo del grupo'));
             } else console.warn('[GROUP] Fondo del grupo ' + gid + ' de ' + from + ' descartado (no válido)');
           }).catch(function() {});
         } else console.warn('[GROUP] Fondo del grupo ' + gid + ' de ' + from + ' descartado (sin permiso o no válido)');

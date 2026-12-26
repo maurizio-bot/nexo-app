@@ -356,8 +356,9 @@ export function installCcUi() {
     renderCcBar(); renderSought(); renderCcTop();
     var bi = _bi(); if (bi && typeof bi.renderContactsList === 'function' && d.g && !d.seek && !d.unseek && !d.sought) { try { bi.renderContactsList(); } catch (er) {} }
     if (d.ask && d.g) _askRenew(d.g);
-    if (d.call && d.g && !ocultoMudo(d.g) && !ocultoMudo(d.call)) _callShow(d.call, d.g);
-    if (d.sought && d.end && d.found && !ocultoMudo(d.sought)) _toast(t('cc_found_you', '{name} te encontró 🎉').replace('{name}', findName(d.sought)));
+    // D-11: manda el grupo; en uno a la vista todo sigue normal aunque quien lo haga esté oculto (dueño 26-12)
+    if (d.call && d.g && !ocultoMudo(d.g)) _callShow(d.call, d.g);
+    if (d.sought && d.end && d.found && !ocultoMudo(d.g)) _toast(t('cc_found_you', '{name} te encontró 🎉').replace('{name}', findName(d.sought)));
     if (d.off && d.why === 'venció' && !ocultoMudo(d.g)) _toast(t('cc_expired', 'El modo concierto de «{group}» se apagó (12 h).').replace('{group}', _gname(d.g)));
     if (d.off) { var a = document.getElementById('nexo-cc-ask'); if (a && a.dataset.g === d.g) a.remove(); }
   });

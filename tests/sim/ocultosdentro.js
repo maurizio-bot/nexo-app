@@ -1,5 +1,6 @@
 // D-11: lo que nadie probaba de un contacto oculto. Dentro de la app de B, a la vista: ni un letrero nombra a Secreta aunque llegue de ella un fondo,
-// un «me gusta», un comentario, retos a los juegos, la confirmación de un fondo, su «está cerca» y lo del modo concierto. Con la app detrás: ni su
+// un «me gusta», un comentario, retos a los juegos, la confirmación de un fondo y su «está cerca»; lo que hace
+// en un grupo a la vista (fondo del grupo, modo concierto) SÍ sale, como con cualquiera, y en un grupo oculto no. Con la app detrás: ni su
 // «enciende tu Wi-Fi». Con B cerrada, en el teléfono: ni su solicitud de contacto ni el mensaje programado para ella. Después, lo MISMO con Secreta a
 // la vista: cada letrero y cada aviso SÍ salen (si no, la prueba no diría nada). Dos teléfonos, app real en jsdom; todo llega por el camino de
 // siempre (Secreta lo manda de verdad). Uso: node ocultosdentro.js <dir_build>
@@ -62,14 +63,17 @@ const PNG = 'data:image/jpeg;base64,' + Buffer.alloc(300, 7).toString('base64');
   const tiene = (p, nx, x) => p.win.vaultLoadMessages(nx).then((l) => l.some((m) => m.content === x));
   await openChatWith(A, 'B'); sendText(A, 'hola B'); await waitFor(() => tiene(B, idA, 'hola B'), 30000);
   await openChatWith(B, 'Secreta'); sendText(B, 'hola A'); await waitFor(() => tiene(A, idB, 'hola A'), 30000); await closeChat(B);
-  const gid = B.win.bleInterface.groups.create('Viaje', [idA]).id; await sleep(500);
+  const gid = B.win.bleInterface.groups.create('Viaje', [idA]).id; B.win.bleInterface.groups.sendText(gid, JSON.stringify({ type: 'nexo_txt', t: 'hola grupo' }));
+  di('grupo', (await waitFor(() => A.win.bleInterface.groups.get(gid), 40000)) !== null);
   const reabre = async (ocultos) => {
     B.win.close(); nB.destroyActivity(); await sleep(500);
     nB.files.set('nexo_ocultos.json', JSON.stringify({ v: 1, s: 'ab'.repeat(16), g: ocultos.length ? [{ h: 'cd'.repeat(32), ids: ocultos, vib: false }] : [] }));
     nB.load(); nB.setAppActive(true); vis.B = 'visible'; B = await boot('B', nB); await waitFor(() => A.win.bleInterface.linkOf(idB), 60000);
   };
   const ESPERA = { fondo: /compartió el fondo de este chat/, fondo_ok: /aplicó el fondo|ya tenía este fondo/, me_gusta: /le gustó tu estado/, comentario: /comentó tu estado/, raya: /Tres en raya/, tetris: /Tetris versus/, duelo: /te reta/,
-    cerca: /está cerca/, concierto_busca: /pide que lo busquen/, concierto_hallo: /te encontró/ };
+    cerca: /está cerca/, concierto_busca: /pide que lo busquen/, concierto_hallo: /te encontró/, fondo_grupo: /compartió (el|un) fondo del grupo/ };
+  // En un grupo A LA VISTA todo sigue normal aunque lo haga un contacto oculto (dueño 26-12); en un grupo oculto, nada
+  const GRUPO = ['concierto_busca', 'concierto_hallo', 'fondo_grupo'], delGrupo = (x) => GRUPO.some((k) => ESPERA[k].test(x));
   // Todo lo suyo, por el camino de siempre; devuelve los letreros que salieron y los avisos del teléfono
   const todo = async (vuelta) => {
     const w = B.win, visto = [];
@@ -86,11 +90,13 @@ const PNG = 'data:image/jpeg;base64,' + Buffer.alloc(300, 7).toString('base64');
     await manda({ act: 'game', g: 'tetvs', gid: 'tvs' + vuelta + 'abcdef', e: 'start', seed: 5, seq: 1 });
     await manda({ act: 'game', g: 'tenis', gid: 'd' + vuelta + 'abcdefgh', n: 1, e: 'inv', t: Date.now(), pz: 1 });
     w.dispatchEvent(new w.CustomEvent('nexo:ble:linkChange', { detail: { via: 'bluetooth', nexoId: idA } }));
-    w.dispatchEvent(new w.CustomEvent('nexo:cc', { detail: { call: idA, g: gid } })); w.dispatchEvent(new w.CustomEvent('nexo:cc', { detail: { sought: idA, end: 1, found: 1 } }));
+    w.dispatchEvent(new w.CustomEvent('nexo:cc', { detail: { call: idA, g: gid } })); w.dispatchEvent(new w.CustomEvent('nexo:cc', { detail: { g: gid, sought: idA, end: 1, found: 1 } }));
+    const fg = PNG.slice(0, -4) + 'EFGH'[vuelta].repeat(4); A.win.bleInterface.groups.sendText(gid, JSON.stringify({ type: 'nexo_act', act: 'gwp', img: fg }), null, null, null, null, { wp: 1 });
+    r['llega_fondo_grupo' + vuelta] = (await waitFor(() => w.chatWallpaperFor(gid) === fg, 40000)) !== null; if (!r['llega_fondo_grupo' + vuelta]) fallos.push('llega_fondo_grupo' + vuelta);
     A.win.bleInterface.sendChatMessage(idB, 'fin ' + vuelta, 'msg_fin' + vuelta + Date.now()); await waitFor(() => tiene(B, idA, 'fin ' + vuelta), 40000);
     const salio = (k) => visto.some((x) => ESPERA[k].test(x));
-    if (vuelta === 2) await waitFor(() => Object.keys(ESPERA).every(salio), 20000); else await waitFor(() => false, 3000);
-    mo.disconnect(); const fuera = Object.keys(ESPERA).filter(salio), nombran = [...new Set(visto.filter((x) => /Secreta/.test(x)))];
+    if (vuelta === 2) await waitFor(() => Object.keys(ESPERA).every(salio), 20000); else { if (vuelta === 1) await waitFor(() => GRUPO.every(salio), 10000); await waitFor(() => false, 3000); }
+    mo.disconnect(); const fuera = Object.keys(ESPERA).filter(salio), nombran = [...new Set(visto.filter((x) => /Secreta|Viaje/.test(x) && !(vuelta === 1 && delGrupo(x))))];
     // detrás: el aviso «enciende tu Wi-Fi»; cerrada: solicitud y programado
     const n0 = nB.notifLog.length; setVisible(B, false); const tj = w.bleInterface.wifiDirect && w.bleInterface.wifiDirect.tarjeta; if (tj) tj._aviso(idA); r['tarjeta' + vuelta] = !!tj; await sleep(500);
     B.win.close(); nB.destroyActivity(); await sleep(500);
@@ -99,9 +105,10 @@ const PNG = 'data:image/jpeg;base64,' + Buffer.alloc(300, 7).toString('base64');
     return { fuera, nombran, av: [...new Set(av)].sort() };
   };
   await reabre([idA]); const o = await todo(1); r.oculta = o;
-  di('oculta_ningun_letrero_la_nombra', !o.nombran.length); di('oculta_ningun_aviso', !o.av.length);
+  di('oculta_ningun_letrero_la_nombra', !o.nombran.length); di('oculta_ningun_aviso', !o.av.length); di('grupo_a_la_vista_normal', GRUPO.every((k) => o.fuera.includes(k)));
   await reabre([]); const v = await todo(2); r.faltan = Object.keys(ESPERA).filter((k) => !v.fuera.includes(k)); r.av_a_la_vista = v.av;
   di('a_la_vista_salen_todos', !r.faltan.length); di('a_la_vista_avisa', ['programado', 'solicitud', 'wifi'].every((x) => v.av.includes(x)));
+  await reabre([gid]); const h = await todo(3); r.grupo_oculto = h.fuera.filter((k) => GRUPO.includes(k)); di('grupo_oculto_calla', !r.grupo_oculto.length);
   r.fallos = fallos; r.ok = !fallos.length;
   console.log('OCULTOSDENTRO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_ocultosdentro.txt'), logs.concat(JSON.stringify(r)).join('\n')); process.exit(r.ok ? 0 : 1);
