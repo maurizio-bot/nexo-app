@@ -42,7 +42,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK de idiomas (F-204 y F-205; 26-12-2026)
+### APK 3905 (F-204 y F-205; 26-12-2026)
 <es-419>
 - 11 idiomas nuevos: persa, urdu, birmano, suajili, amárico, bengalí, pastún, nepalí, hausa, criollo haitiano y malgache.
 - El pulpito de cuando alguien escribe se va a los 3 segundos de que deja de escribir.
