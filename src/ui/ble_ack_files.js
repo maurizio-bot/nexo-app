@@ -317,12 +317,32 @@ export const ackFiles = {
       saveBlobOut(self._blobOut);
       console.log('[BLOB] ' + fileId + ' no le llegó a ' + k + ': ' + (todo ? 'se sube otra vez' : 'se le manda otra vez el aviso')); // i18n-ok: registro
     };
-    var urls = (rec.ptr.relays || []).filter(function(u) { var r = typeof net._relayFor === 'function' ? net._relayFor(u) : null; return r && r.open; });
     if (rec.rn >= 1) { olvida(true); return Promise.resolve(); }
-    if (!puede || !urls.length || typeof net.fetchEvents !== 'function') { olvida(false); return Promise.resolve(); }
-    var c = rec.ptr.chunks[rec.ptr.chunks.length - 1]; // el último: el más chico
+    if (!puede) { olvida(false); return Promise.resolve(); }
+    return self._blobSigue(rec).then(function(si) { olvida(!si); });
+  },
+  // ¿Los relés aún tienen lo subido? Se pide un solo trozo. Sin relés a quien preguntar, se da por bueno
+  _blobSigue(rec) {
+    var net = this.ble && this.ble.net, c = rec.ptr.chunks[rec.ptr.chunks.length - 1]; // el último: el más chico
+    var urls = (rec.ptr.relays || []).filter(function(u) { var r = typeof net._relayFor === 'function' ? net._relayFor(u) : null; return r && r.open; });
+    if (!urls.length || typeof net.fetchEvents !== 'function') return Promise.resolve(true);
     return Promise.all(urls.map(function(u) { return net.fetchEvents(u, [c.id], 6000).catch(function() { return []; }); })).then(function(l) {
-      olvida(!l.some(function(evs) { return (evs || []).some(function(e) { return e && e.id === c.id; }); }));
+      return l.some(function(evs) { return (evs || []).some(function(e) { return e && e.id === c.id; }); });
+    });
+  },
+  _blobGuarda() { saveBlobOut(this._blobOut); },
+  // F-208: un toque al EMPEZAR a subir (con señal débil la subida tarda minutos y el del final llega tarde). Solo si de verdad se sube; uno por
+  // archivo y contacto cada 10 min si de verdad salió, y uno por contacto cada 8 s. No gasta el turno del toque del final (_wakeAt vuelve a como
+  // estaba). A quien los toques le llegan degradados (uno por minuto) no.
+  _toqueAlSubir(cids, fileId, meta) {
+    var net = this.ble && this.ble.net, rec = this._blobRecord(fileId), m = this._toqueSube || (this._toqueSube = new Map()), now = Date.now();
+    if (!net || typeof net.wakeFor !== 'function' || (rec && rec.ptr) || pointerReusable(meta && meta.blobPtr)) return;
+    cids.forEach(function(c) {
+      var k = _normId(c), p = net.peers && net.peers.get(k), kk = k + '|' + fileId, antes = p && p._wakeAt;
+      if (!p || p.fcmDeg || Math.abs(now - (m.get(kk) || 0)) < 600000 || Math.abs(now - (p._subeAt || 0)) < 8000) return;
+      net.wakeFor(c, 'empieza a subir un archivo'); // i18n-ok: registro
+      if (p._wakeAt === antes) return; // no salió (hubo otro toque hace un momento, sin sello…)
+      p._wakeAt = antes; p._subeAt = now; m.set(kk, now); if (m.size > 200) m.delete(m.keys().next().value);
     });
   },
   _stageBlobOnce(fileId, data, meta) {
@@ -430,6 +450,7 @@ export const ackFiles = {
     var live = self._blobRecord(fileId);
     if (live && live.to && live.to[cid]) { console.log('[BLOB] ' + fileId + ' ya está en el buzón de ' + cid + ' (puntero vigente hasta ' + new Date(live.expires).toISOString() + '): no se vuelve a mandar'); return Promise.resolve(); }
     if (data && self.ble && typeof self.ble._outboxFile === 'function') self.ble._outboxFile(cid, data); // F-36: también al reenviarlo
+    self._toqueAlSubir([cid], fileId, meta);
     return self._stageBlobOnce(fileId, data, meta).then(function(rec) {
       self._rememberBlobPtr(cid, fileId, rec.ptr);
       // 3281: el nativo ya dejó también el aviso en su buzón con la app dormida: ✓ y nada más que mandar
@@ -448,6 +469,7 @@ export const ackFiles = {
   // (groups.sendText). Devuelve el puntero. `members` = a quién se le manda (se espera a TODOS antes de borrar los trozos).
   stageBlobFor(msgId, data, meta, members) {
     var self = this;
+    self._toqueAlSubir(members || [], msgId, meta);
     return self._stageBlobOnce(msgId, data, meta).then(function(rec) {
       rec.to = rec.to || {}; rec.at = rec.at || {}; (members || []).forEach(function(nx) { var k = _normId(nx); if (k && !rec.to[k]) { rec.to[k] = 'sent'; rec.at[k] = Date.now(); } });
       rec.group = true; saveBlobOut(self._blobOut);
