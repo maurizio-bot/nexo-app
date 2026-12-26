@@ -64,7 +64,7 @@ export async function leeExtra(o, yo) {
   // La app nunca manda esta parte sin el vale: si falta, o no es el mío, la cambiaron para que no se la pueda señalar
   if (!p || !(await firmaVale(p.k, p.f, _texto(p.k, p.m)))) return false;
   // las marcas valen con la hora firmada de esta solicitud
-  return { va: va, mc: x && marcasOk(x.mc) ? { d: x.mc, ts: Number(o.ts) } : null, sd: x && selloOk(x.sd) ? { d: x.sd.d, f: x.sd.f } : null };
+  return { va: va, mc: x && marcasOk(x.mc) ? { d: x.mc, ts: Number(o.ts) } : null, sd: x && selloOk(x.sd) ? { d: x.sd.d, f: x.sd.f, n: x.sd.n } : null };
 }
 
 /** El vale de su solicitud se queda con el contacto (lista = la libreta): puede hacer falta semanas después. true = cambió. */

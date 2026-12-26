@@ -1,6 +1,7 @@
 /**
  * F-104 — LO QUE ESTE TELÉFONO SABE DEL SERVICIO DE LA SEÑAL (push-sender/cloudflare/worker.js) y el SELLO DE FECHA. El servicio firma una
- * vez «huella de mi cuenta + día» y no guarda nada; el sello va dentro de mis solicitudes y quien las recibe ve desde cuándo tengo cuenta.
+ * vez «resumen + día» y no guarda nada. El resumen es de la huella de mi cuenta y un número al azar: no sabe de quién es; el número va con el
+ * sello y así lo comprueba solo quien recibe mi solicitud. El sello va dentro de mis solicitudes y quien las recibe ve desde cuándo tengo cuenta.
  * Pedir otro solo da un día más nuevo, por eso vuelve con la cuenta recuperada. Sin respuesta del servicio no se dice nada y todo sigue igual.
  */
 import { sha256 } from '@noble/hashes/sha2.js';
@@ -8,7 +9,7 @@ import { storeGuard } from '../../vault/carga_segura.js';
 
 var KEY = 'nexo_senal', FILE = 'nexo_senal.json', DIA = 86400000, NUEVA_DIAS = 30, TOPE_MS = 20000;
 var ESPERA_NO_MS = DIA, ESPERA_RED_MS = 3600000; // contestó que no (sin publicar) / no contestó
-var F_RE = /^[A-Za-z0-9+/]{86}==$/, P_RE = /^[A-Za-z0-9+/]{87}=$/, H_RE = /^[0-9a-f]{64}$/, D_RE = /^(antes|\d{4}-\d\d-\d\d)$/;
+var F_RE = /^[A-Za-z0-9+/]{86}==$/, P_RE = /^[A-Za-z0-9+/]{87}=$/, H_RE = /^[0-9a-f]{64}$/, N_RE = /^[A-Za-z0-9+/]{22}==$/, D_RE = /^(antes|\d{4}-\d\d-\d\d)$/;
 var _st = null, _guard = null, _carga = null, _pide = null;
 
 function _u(s) { return new TextEncoder().encode(s); }
@@ -21,9 +22,10 @@ export async function firmaVale(pk, sg, txt) {
   } catch (e) { return false; }
 }
 var _huellas = new Map();
+function _hex(s) { return Array.from(sha256(_u(s)), function(b) { return (b + 256).toString(16).slice(1); }).join(''); }
 /** Huella de una cuenta (de su clave pública), en hexadecimal: la misma que calcula el servicio. */
 export function huella(pk) {
-  if (!_huellas.has(pk)) { if (_huellas.size > 200) _huellas.clear(); _huellas.set(pk, Array.from(sha256(_u('nexo-huella-1|' + pk)), function(b) { return (b + 256).toString(16).slice(1); }).join('')); }
+  if (!_huellas.has(pk)) { if (_huellas.size > 200) _huellas.clear(); _huellas.set(pk, _hex('nexo-huella-1|' + pk)); }
   return _huellas.get(pk);
 }
 
@@ -59,10 +61,11 @@ export async function senalPregunta(net, cuerpo) {
   } catch (e) { return { status: 0, d: {} }; } finally { clearTimeout(corta); }
 }
 
-export function selloOk(x) { return !!x && typeof x.d === 'string' && D_RE.test(x.d) && typeof x.f === 'string' && F_RE.test(x.f); }
-function _firmado(p, pk, x) { return firmaVale(p, x.f, 'nexo-fecha-1|' + huella(pk) + '|' + x.d); }
-/** Mi sello { d, f }, si es de esta identidad. null = no hay. */
-export function selloMio(pk) { var x = _s().sd; return pk && selloOk(x) && x.h === huella(pk) ? { d: x.d, f: x.f } : null; }
+export function selloOk(x) { return !!x && typeof x.d === 'string' && D_RE.test(x.d) && typeof x.f === 'string' && F_RE.test(x.f) && typeof x.n === 'string' && N_RE.test(x.n); }
+function _tapada(pk, n) { return _hex('nexo-sello-1|' + huella(pk) + '|' + n); }
+function _firmado(p, pk, x) { return firmaVale(p, x.f, 'nexo-fecha-1|' + _tapada(pk, x.n) + '|' + x.d); }
+/** Mi sello { d, f, n: el número al azar }, si es de esta identidad. null = no hay. */
+export function selloMio(pk) { var x = _s().sd; return pk && selloOk(x) && x.h === huella(pk) ? { d: x.d, f: x.f, n: x.n } : null; }
 
 /** Pide mi sello si falta. Una vez: con él ya no pregunta; sin publicar, una vez al día. desde: cuándo se creó mi identidad. Si el sello dice
  *  un día bastante posterior, diría que mi cuenta es nueva sin serlo: no se usa ni se vuelve a pedir, y quien reciba verá que no se sabe. */
@@ -74,15 +77,15 @@ export function pideFecha(net, pk, desde) {
 async function _pideYa(net, pk, desde) {
   _s(); await _carga;
   var st = _s(), ya = Date.now(); if (selloMio(pk) || st.tarde === huella(pk) || (st.no && ya < st.no && st.no - ya <= ESPERA_NO_MS)) return;
-  var r = await senalPregunta(net, { fecha: huella(pk) }); if (!r) return;
-  var x = { d: r.d.d, f: r.d.f, h: huella(pk) }, p = r.d.p; st = _s();
+  var n = btoa(String.fromCharCode.apply(null, crypto.getRandomValues(new Uint8Array(16)))), r = await senalPregunta(net, { fecha: _tapada(pk, n) }); if (!r) return;
+  var x = { d: r.d.d, f: r.d.f, n: n, h: huella(pk) }, p = r.d.p; st = _s();
   if (selloOk(x) && P_RE.test(p) && await _firmado(p, pk, x)) { if (x.d !== 'antes' && !(desde >= Date.parse(x.d) - 2 * DIA)) st.tarde = x.h; else st.sd = x; st.p = p; delete st.no; } else st.no = Date.now() + (r.status ? ESPERA_NO_MS : ESPERA_RED_MS);
   _guarda();
 }
 
 /** Para la copia de la cuenta (undefined si no hay) y de vuelta. */
-export function selloCopia(pk) { var x = selloMio(pk); return x ? { d: x.d, f: x.f, h: _s().sd.h, p: _s().p } : undefined; }
-export function selloDeCopia(o) { if (selloOk(o) && H_RE.test(o.h) && P_RE.test(o.p)) { _s().sd = { d: o.d, f: o.f, h: o.h }; _s().p = o.p; _guarda(); } }
+export function selloCopia(pk) { var x = selloMio(pk); return x ? { d: x.d, f: x.f, n: x.n, h: _s().sd.h, p: _s().p } : undefined; }
+export function selloDeCopia(o) { if (selloOk(o) && H_RE.test(o.h) && P_RE.test(o.p)) { _s().sd = { d: o.d, f: o.f, n: o.n, h: o.h }; _s().p = o.p; _guarda(); } }
 
 // Sellos de otros ya comprobados: firma → vale o no (se pinta muchas veces y se comprueba una)
 var _vistos = new Map(), _van = new Set();
@@ -91,7 +94,7 @@ var _vistos = new Map(), _van = new Set();
 export function fechaDe(e, alSaber) {
   var p = _s().p; if (!e || e.acc || !p) return null;
   if (!selloOk(e.sd)) return 'nose';
-  var id = [p, e.pk, e.sd.d, e.sd.f].join('|');
+  var id = [p, e.pk, e.sd.d, e.sd.n, e.sd.f].join('|');
   if (!_vistos.has(id)) {
     if (_vistos.size > 200) _vistos.clear();
     _vistos.set(id, null);

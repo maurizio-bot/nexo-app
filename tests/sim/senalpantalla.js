@@ -29,7 +29,7 @@ const LOG = console.log, sub = globalThis.crypto.subtle, DIA = 86400000, b64 = (
     const S = await importSrc('core/senal/servicio.js'), K = await importSrc('core/senal/comun.js'), n = await nube();
     const cuenta = async (nx) => { const p = await sub.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']), k = b64(await sub.exportKey('raw', p.publicKey)); return { nx, p, k, h: S.huella(k) }; };
     const vale = async (c, para, i) => { const s = b64(Buffer.alloc(16, i || 5)), m = b64(await sub.digest('SHA-256', te('nexo-vale-m|' + para + '|' + s))); return { k: c.k, s, m, f: b64(await sub.sign({ name: 'ECDSA', hash: 'SHA-256' }, c.p.privateKey, te('nexo-vale-1|' + c.k + '|' + m))) }; };
-    const sello = (c, t) => en(t, async () => { const d = await (await n.pide({ fecha: c.h })).json(); return { d: d.d, f: d.f }; });
+    const sello = (c, t) => en(t, async () => { const az = b64(Buffer.alloc(16, 9)), d = await (await n.pide({ fecha: Buffer.from(await sub.digest('SHA-256', te('nexo-sello-1|' + c.h + '|' + az))).toString('hex') })).json(); return { d: d.d, f: d.f, n: az }; });
     const R = await cuenta('nx4k7m2q9a'), C = await cuenta('nx8d3f6h1z'), L = await cuenta('nx2b5n8v1c');
     const sdC = await sello(C, hoy - 60 * DIA), sdR = await sello(R, hoy - 2 * DIA);
     for (let i = 1; i <= 3; i++) { const v = await vale(R, 'nxq' + i, i); await n.pide({ senal: { k: v.k, m: v.m, f: v.f }, c: b64(Buffer.alloc(32, i)) }); }

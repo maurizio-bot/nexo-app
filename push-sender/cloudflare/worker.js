@@ -380,8 +380,8 @@ async function turnReply(env, body) {
 }
 
 // F-104 (dueño 26-12): LA SEÑAL.
-//   { fecha: <huella de la cuenta, 64 hex> } → { ok, d, f, p }: sello de fecha. d = el día de hoy, o 'antes' hasta SENAL_ANTES_HASTA (las cuentas
-//   que ya existían no son nuevas; sin esa fecha, 503); f = firma del servicio sobre 'nexo-fecha-1|huella|d'; p = su clave pública.
+//   { fecha: <resumen de la huella de la cuenta y un número al azar, 64 hex: aquí no se sabe de quién es> } → { ok, d, f, p }: sello de fecha. d = el día de hoy, o 'antes' hasta SENAL_ANTES_HASTA (las cuentas
+//   que ya existían no son nuevas; sin esa fecha, 503); f = firma del servicio sobre 'nexo-fecha-1|resumen|d'; p = su clave pública.
 //   { senal: { k, m, f }, c } → señalar. k = clave de la cuenta señalada; m = marca de la pareja; f = firma de k sobre 'nexo-vale-1|k|m' (la dio ella
 //   misma en su solicitud: sin haber recibido una no se puede). c = candado, el resumen de un secreto. Cada marca cuenta una sola vez.
 //   { quita: { k, m }, s } → quitarla con el secreto s de su candado. Las dos contestan lo mismo hubiera o no: no sirven para averiguar nada.

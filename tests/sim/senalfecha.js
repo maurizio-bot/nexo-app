@@ -1,7 +1,8 @@
-// F-104, paso 3: el sello de fecha. El servicio de verdad firma «huella + día»; el teléfono lo pide UNA vez y va dentro de la solicitud.
+// F-104, paso 3: el sello de fecha. El servicio de verdad firma «resumen de la huella + día»; el teléfono lo pide UNA vez y va dentro de la solicitud.
 //  F1 firmado, y el servicio no guarda nada de la cuenta · F2 hasta la fecha puesta al desplegar dice «de antes», y sin fecha puesta no da sellos · F3 se pide una sola vez, también tras reiniciar
 //  F4 servicio sin publicar, sin red o con «Usar Tor siempre»: la solicitud sale igual, no se insiste y NO se dice nada · F5 días, y nada desde los 30
 //  F6 sin sello: «no se sabe» (solo si mi teléfono puede comprobar sellos) · F7 el de otra cuenta, o con el día cambiado, no vale
+//  F11 lo que se le pide no dice de qué cuenta es
 //  F10 cuenta que ya existía y pide pasada la fecha: no manda sello (diría que es nueva) y no insiste
 //  F8 vuelve con la cuenta recuperada · F9 con otra identidad se pide otro
 'use strict';
@@ -39,6 +40,8 @@ const LOG = console.log;
     const inicio = T0 + 3 * DIA; e = await recibe(await manda());
     ok('F2_los_primeros_14_dias_de_antes', !!e.sd && e.sd.d === 'antes' && (await dice(e)) === null, JSON.stringify([e.sd, await dice(e)]));
     ok('F1_no_guarda_nada_de_la_cuenta', pedidos.length === 3 && !n.guardado().includes(pedidos[2].fecha), n.guardado());
+    // F11: lo que se pide no es la huella (el servicio no sabe de qué cuenta es), y solo quien recibe la solicitud puede comprobarlo
+    ok('F11_el_servicio_no_recibe_la_huella', pedidos.every((q) => q.fecha !== S.huella(PK)) && new Set(pedidos.map((q) => q.fecha)).size === 3 && !!e.sd.n && !JSON.stringify(pedidos).includes(e.sd.n), JSON.stringify(pedidos));
     const firmado = async (h, t) => { ahora = t; return (await n.pide({ fecha: h })).json(); }, h = (pedidos[2] || {}).fecha || 'a'.repeat(64);
     const a13 = await firmado(h, inicio + 13.9 * DIA), a14 = await firmado(h, inicio + 14.1 * DIA);
     ok('F2b_luego_el_dia', a13.d === 'antes' && a14.d === new Date(inicio + 14.1 * DIA).toISOString().slice(0, 10), JSON.stringify([a13.d, a14.d]));
@@ -57,7 +60,7 @@ const LOG = console.log;
     ok('F5_dias_y_nada_desde_los_30', d0 === 0 && d2 === 2 && d29 === 29 && d30 === null, [d0, d2, d29, d30]);
     ok('F6_sin_sello_no_se_sabe', (await dice(Object.assign({}, e, { sd: null }))) === 'nose' && (await dice({ id: YO, pk: PK })) === 'nose');
     const otra = await firmado('b'.repeat(64), ahora);
-    ok('F7_de_otra_o_cambiado_no_vale', (await dice(Object.assign({}, e, { sd: { d: otra.d, f: otra.f } }))) === 'nose' && (await dice(Object.assign({}, e, { sd: Object.assign({}, e.sd, { d: 'antes' }) }))) === 'nose');
+    ok('F7_de_otra_o_cambiado_no_vale', (await dice(Object.assign({}, e, { sd: { d: otra.d, f: otra.f, n: e.sd.n } }))) === 'nose' && (await dice(Object.assign({}, e, { sd: Object.assign({}, e.sd, { d: 'antes' }) }))) === 'nose' && (await dice(Object.assign({}, e, { sd: Object.assign({}, e.sd, { n: 'AAAAAAAAAAAAAAAAAAAAAA==' }) }))) === 'nose');
     ok('F6b_a_quien_ya_acepto_no', (await dice(Object.assign({}, e, { acc: true }))) === null);
     // F9: otra identidad en este teléfono
     if (S.selloMio) ok('F9_con_otra_identidad_no_se_usa', !!S.selloMio(PK) && S.selloMio(a14.p) === null); else ok('F9_con_otra_identidad_no_se_usa', false);
