@@ -1020,7 +1020,20 @@ class NativePhone {
   _esta(s, mid, de) { return !!s && (de ? s.has(de + '|' + mid) || s.has(mid) : [...s].some((x) => x === mid || x.endsWith('|' + mid))); } // SeenMsgs.esta
   _esNx(c) { return String(c).length === 10 && String(c).startsWith('nx'); }
   _esDe(mid, from) { const c = this.msgChat && this.msgChat.get(String(mid)); return !!c && (!from || !this._esNx(c) || c === String(from || '').toLowerCase()); } // UnreadBook.esDe
+  // D-11 (Kotlin MsgNotifier.callaOculto → MutedChats.ocultoCallado): de un chat oculto y cerrado no sale nada; si se eligió, un toque de
+  // vibración por mensaje. Se lee del Kotlin: si uno de los avisos no lo mira, aquí tampoco.
+  _callaOculto(fun, chat, from, msgId) {
+    if (!NativePhone._ocFun) NativePhone._ocFun = {};
+    if (NativePhone._ocFun[fun] === undefined) NativePhone._ocFun[fun] = /callaOculto\(/.test((require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/MsgNotifier.kt'), 'utf8').split('fun ' + fun + '(')[1] || '').split(/\n    (?:private |internal )?fun |\n    \}/)[0]);
+    if (!NativePhone._ocFun[fun] || !this.ocultos) return false;
+    const aLaVista = this.appActive !== false && !this.closedMode && !this.jsFrozen;
+    const id = [chat, chat === 'nexo_jump' ? from : ''].map((x) => String(x || '').toLowerCase()).find((x) => this.ocultos.has(x) && !(aLaVista && this.ocultosAb && this.ocultosAb.has(x)));
+    if (!id) return false;
+    if (msgId && this.ocultos.get(id)) { this.vibrados = this.vibrados || new Set(); this.vibrados.add(id + '|' + msgId); }
+    return true;
+  }
   _postNotif(chatId, name, msgId, text, flags) {
+    if (this._callaOculto('mensaje', String(chatId || '').toLowerCase(), flags && flags.from, msgId)) return 0;
     const id = String(chatId || '').toLowerCase(), real = String(msgId), mid = id === 'nexo_jump' && flags && flags.from ? String(flags.from).toLowerCase() + '|' + real : real; // Kotlin MsgNotifier.message
     // Kotlin 3008 (SeenMsgs + MsgNotifier.message dedupe): los avisos que da el NATIVO (app cerrada o en segundo plano) no avisan
     // de un mensaje que el teléfono ya tiene (reenvío); todos los ids avisados quedan apuntados
@@ -1050,6 +1063,7 @@ class NativePhone {
   // Kotlin 2763 MsgNotifier.incomingCall; ronda 2768 (CallDedupe): un aviso por oferta (mismo remitente y mismo id de la
   // oferta en 2 min: nada; los reenvíos del primer trozo ya no vuelven a sonar, tampoco tras "Rechazar")
   _incomingCall(from, name, video, offerId, flags) {
+    if (this._callaOculto('incomingCall', from)) return;
     const f = String(from || '').toLowerCase(), now = Date.now();
     if (!this.callSeen) this.callSeen = new Map();
     for (const [k, t] of this.callSeen) if (now - t > 120000) this.callSeen.delete(k);
@@ -1063,6 +1077,7 @@ class NativePhone {
   }
   // Kotlin F-67 (CallMiss + MsgNotifier.postMissed): aviso «Llamada perdida», uno por contacto y una vez por oferta
   _missedCall(c) {
+    if (this._callaOculto('postMissed', c.from)) return;
     this.missed = this.missed || new Map(); this.missTold = this.missTold || new Set();
     const k = c.from + '|' + c.offer; if (c.offer && this.missTold.has(k)) return; if (c.offer) this.missTold.add(k);
     this.missed.set(c.from, { name: c.name, video: !!c.video }); this.notifLog.push({ t: Date.now(), chatId: c.from, name: c.name, missedCall: true, video: !!c.video });
@@ -2931,6 +2946,7 @@ class NativePhone {
       setMutedChats: wrap('setMutedChats', (c, a) => {
         // Bloqueo (24-11): lo que no viene (chats o blocked) se queda como estaba
         if (a && Array.isArray(a.blocked)) { self.blocked = new Set(); a.blocked.forEach((x) => { const id = String(x || '').toLowerCase(); if (/^nx[0-9a-z]{8}$/.test(id)) self.blocked.add(id); }); self.blockedCalls = (self.blockedCalls || 0) + 1; }
+        if (a && Array.isArray(a.ocultos)) { self.ocultos = new Map(a.ocultos.map((x) => [String(x.id).toLowerCase(), !!x.vib])); self.ocultosAb = new Set(a.ocultosAb || []); } // D-11
         if (a && Array.isArray(a.evid)) self.evid = new Set(a.evid.map((x) => String(x).toLowerCase())); // F-91
         if (a && Array.isArray(a.blockedPast)) self.blockedPast = new Map(a.blockedPast.map((x) => [String(x.id).toLowerCase(), x.p])); // F-90
         if (a && Array.isArray(a.removed)) { self.removed = new Set(a.removed); self.removedGrp = new Set(a.removedGrp || []); } // F-90

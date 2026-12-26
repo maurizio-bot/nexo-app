@@ -137,4 +137,20 @@ class MutedChatsTest {
         MutedChats.set(MutedChats.all(), setOf(A)); assertFalse(MutedChats.avisaMencion(A, G), "de un bloqueado")
         MutedChats.clear()
     }
+
+    // D-11, parte 2: los ocultos callan siempre salvo abiertos Y con la app a la vista; se recuerdan sin la app (abiertos, no) y se olvidan con la cuenta
+    @Test fun ocultos() {
+        fun oc(vararg p: Pair<String, Boolean>) = JSONArray(p.map { org.json.JSONObject().put("id", it.first).put("vib", it.second) })
+        MutedChats.clear(); assertFalse(MutedChats.ocultoCallado(A, false))
+        MutedChats.setOcultos(MutedChats.ocultosFromApp(oc(A.uppercase() to false, G to true, "raro" to true)), MutedChats.gruposYPersonas(JSONArray(listOf(A, "x"))))
+        assertTrue(MutedChats.ocultoCallado(A, false), "abierto, pero la app no está a la vista"); assertFalse(MutedChats.ocultoCallado(A.uppercase(), true), "abierto y a la vista")
+        assertTrue(MutedChats.ocultoCallado(G, true), "cerrado"); assertFalse(MutedChats.ocultoCallado(B, false), "no es oculto"); assertFalse(MutedChats.ocultoCallado("", false))
+        assertTrue(MutedChats.ocultoVibra(G)); assertFalse(MutedChats.ocultoVibra(A))
+        assertEquals("", MutedChats.firma(A, "Secreta"), "en el aviso de un grupo a la vista, sin su nombre"); assertEquals("Ana: ", MutedChats.firma(B, "Ana"))
+        val d = tmp(); val k = key()
+        MutedChats.save(AtRestStore(d) { k }, NetBgSaved.Writer(), MutedChats.all()); MutedChats.clear(); assertFalse(MutedChats.ocultoCallado(G, false))
+        MutedChats.ensureLoaded({ AtRestStore(d) { k }.read(MutedChats.FILE) }, now)
+        assertTrue(MutedChats.ocultoCallado(G, false)); assertTrue(MutedChats.ocultoVibra(G)); assertTrue(MutedChats.ocultoCallado(A, true), "abierto no se guarda")
+        MutedChats.clear()
+    }
 }
