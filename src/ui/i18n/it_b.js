@@ -847,12 +847,12 @@ export default {
   evid_export_ask: "Il file viene salvato in Download e non è cifrato: chiunque lo apra potrà leggerlo. Esportare?",
   evid_export_fail: "Impossibile esportare.",
   evid_exported: "Salvato in Download/Nexbeat.",
-  lat_t: "Frusta", // D-9: látigo
-  lat_txt: "🐙 Frustata!",
-  lat_uno: "La frusta è tra due persone (apri la chat di un contatto)",
-  lat_seg: "Aspetta {n} s per un'altra frustata",
-  lat_off: "Frusta: senza scossa né suono",
-  lat_on: "Frusta: sentirla di nuovo",
+  lat_t: "Scrollone", // D-9: látigo
+  lat_txt: "🐙 Scrollone!",
+  lat_uno: "Lo scrollone è tra due persone (apri la chat di un contatto)",
+  lat_seg: "Aspetta {n} s per un altro scrollone",
+  lat_off: "Scrollone: senza movimento né suono",
+  lat_on: "Scrollone: sentirlo di nuovo",
   evid_cmp: "Deve essere la stessa che si vede nell’app.",
   prog_t: "Programma messaggio", // D-5: mensajes programados
   prog_b: "Programma",

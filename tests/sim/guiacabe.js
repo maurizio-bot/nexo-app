@@ -9,7 +9,7 @@ const path = require('path');
 require('./solo_ci');
 const { chromium } = require('playwright');
 const src = path.join(path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip')), 'src');
-const LANGS = ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh'];
+const LANGS = ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh', 'fa', 'ur', 'my', 'sw', 'am', 'bn', 'ps', 'ne', 'ha', 'ht', 'mg'];
 const PANTALLAS = [[360, 740], [393, 851]];
 const css = ['critical.css', 'nexo_theme.css'].map((f) => fs.readFileSync(path.join(src, 'styles', f), 'utf8')).join('\n');
 const HTML = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + css + '</style></head><body></body></html>';

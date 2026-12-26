@@ -847,12 +847,12 @@ export default {
   evid_export_ask: "El archivo se guarda en Descargas y no va cifrado: cualquiera que lo abra podrá leerlo. ¿Exportar?",
   evid_export_fail: "No se pudo exportar.",
   evid_exported: "Guardado en Descargas/Nexbeat.",
-  lat_t: "Látigo", // D-9: látigo
-  lat_txt: "🐙 ¡Latigazo!",
-  lat_uno: "El látigo es entre dos personas (abre el chat de un contacto)",
-  lat_seg: "Espera {n} s para otro latigazo",
-  lat_off: "Látigo: sin sacudida ni sonido",
-  lat_on: "Látigo: volver a sentirlo",
+  lat_t: "Sacudida", // D-9: látigo
+  lat_txt: "🐙 ¡Sacudida!",
+  lat_uno: "La sacudida es entre dos personas (abre el chat de un contacto)",
+  lat_seg: "Espera {n} s para otra sacudida",
+  lat_off: "Sacudida: sin movimiento ni sonido",
+  lat_on: "Sacudida: volver a sentirla",
   evid_cmp: "Debe ser la misma que se ve en la app.",
   prog_t: "Programar mensaje", // D-5: mensajes programados
   prog_b: "Programar",

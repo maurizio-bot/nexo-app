@@ -63,7 +63,7 @@ object AvisoDescifra {
     private fun tiene(a: org.json.JSONArray?, nx: String): Boolean = a != null && (0 until a.length()).any { a.optString(it).lowercase() == nx }
 
     /** F-203: el latigazo, en el idioma de este teléfono (lo pone AvisoLector), no en el de quien lo da. */
-    @Volatile var latigo = "🐙 ¡Latigazo!"
+    @Volatile var latigo = "🐙 ¡Sacudida!"
 
     /** Lo que se enseña de un texto ya abierto: el texto suelto o el de `nexo_txt`; cualquier otra cosa (acción, grupo, sticker…), null. */
     fun visible(s: String): String? {

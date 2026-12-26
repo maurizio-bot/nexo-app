@@ -1,10 +1,10 @@
 /**
  * D-9 (dueño 22-12): LÁTIGO. Un botón con un tentáculo le da un latigazo al chat del otro: su conversación se sacude, suena y vibra. Solo
- * uno a uno. Va como un mensaje más (mismo cifrado, mismos caminos, su aviso normal): una versión vieja lee «🐙 ¡Latigazo!».
+ * uno a uno. Va como un mensaje más (mismo cifrado, mismos caminos, su aviso normal): una versión vieja lee «🐙 ¡Sacudida!».
  *  - Ritmo (dueño 24-12 19:26 MX: «uno cada 0.3 segundos, hasta 3 segundos, y después una pausa de 5»): 10 en cualquier tramo de 8 s, sin
  *    límite por hora; se sienten y suenan todos. Quien los recibe pone el mismo freno (con holgura), por si el otro lleva la app cambiada;
  *  - por internet, los de una ráfaga salen juntos cada 1,5 s (un sobre), para que los relés no nos frenen; de cerca, uno a uno;
- *  - se calla por contacto (Información → «Látigo sin sacudida ni sonido») y con el chat silenciado o el teléfono en silencio no suena ni
+ *  - se calla por contacto (Información → «Sacudida: sin movimiento ni sonido») y con el chat silenciado o el teléfono en silencio no suena ni
  *    vibra; con «reducir movimiento» del teléfono no se mueve nada;
  *  - con el chat cerrado no pasa nada raro: es un mensaje nuevo, y al abrir el chat se sacude una vez si llegó hace poco.
  */
@@ -38,9 +38,9 @@ function _tramo(l, ahora) { return (l || []).filter(function(x) { return x <= ah
 
 export function daLatigo(cid) {
   cid = _normId(cid || _getCurrentContactId());
-  if (!NX_RE.test(cid) || !vaultFindContactByNexoId(cid)) { _showInfoToast(t('lat_uno', 'El látigo es entre dos personas (abre el chat de un contacto)'), 2500); return false; }
+  if (!NX_RE.test(cid) || !vaultFindContactByNexoId(cid)) { _showInfoToast(t('lat_uno', 'La sacudida es entre dos personas (abre el chat de un contacto)'), 2500); return false; }
   var ahora = Date.now(), f = latigoFalta(cid, ahora);
-  if (f > LAT_CADA_MS) _showInfoToast(t('lat_seg', 'Espera {n} s para otro latigazo').replace('{n}', Math.ceil(f / 1000)), 1500);
+  if (f > LAT_CADA_MS) _showInfoToast(t('lat_seg', 'Espera {n} s para otra sacudida').replace('{n}', Math.ceil(f / 1000)), 1500);
   if (f > 0) return false;
   _dados[cid].push(ahora);
   haptic('confirm'); if (!_quieto() && !_ocupado()) sacaTentaculo(null); // el suyo también sale, sin sonar ni sacudir
@@ -50,7 +50,7 @@ export function daLatigo(cid) {
   if (!_deCerca(cid)) _porSalir[cid] = { n: 0, t: setTimeout(function() { _salen(cid); }, LAT_JUNTA_MS) };
   return true;
 }
-function _manda(cid) { var txt = t('lat_txt', '🐙 ¡Latigazo!'); return _sendTextTo(cid, JSON.stringify({ type: 'nexo_txt', t: txt, lat: 1 }), txt); }
+function _manda(cid) { var txt = t('lat_txt', '🐙 ¡Sacudida!'); return _sendTextTo(cid, JSON.stringify({ type: 'nexo_txt', t: txt, lat: 1 }), txt); }
 function _deCerca(cid) { try { return /^(bluetooth|wifi)/.test(window.bleInterface.linkOf(cid) || ''); } catch (e) { return false; } }
 function _salen(cid) {
   var p = _porSalir[cid]; if (!p) return;

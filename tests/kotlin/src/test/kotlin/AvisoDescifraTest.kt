@@ -43,8 +43,8 @@ class AvisoDescifraTest {
     }
     @Test fun `D6 lo que no es un texto no se ensena`() {
         assertNull(AvisoDescifra.visible("""{"type":"nexo_grp","g":"gr1","c":"hola"}""")); assertNull(AvisoDescifra.visible("  ")); assertNull(AvisoDescifra.visible("""{"type":"nexo_txt","t":5}"""))
-        AvisoDescifra.latigo = NativeText.t("it", "lat_txt"); assertEquals("🐙 Frustata!", AvisoDescifra.visible("""{"type":"nexo_txt","t":"🐙 ¡Latigazo!","lat":1}"""), "F-203: en el idioma de este teléfono")
-        assertEquals("🐙 ¡Latigazo!", AvisoDescifra.visible("""{"type":"nexo_txt","t":"🐙 ¡Latigazo!"}"""), "escrito a mano, tal cual")
+        AvisoDescifra.latigo = NativeText.t("it", "lat_txt"); assertEquals("🐙 Scrollone!", AvisoDescifra.visible("""{"type":"nexo_txt","t":"🐙 ¡Sacudida!","lat":1}"""), "F-203: en el idioma de este teléfono")
+        assertEquals("🐙 ¡Sacudida!", AvisoDescifra.visible("""{"type":"nexo_txt","t":"🐙 ¡Sacudida!"}"""), "escrito a mano, tal cual")
         assertEquals("{hola}", AvisoDescifra.visible("{hola}"))
     }
     /** D-1: en un grupo silenciado, solo el texto que me menciona (y con las mismas comprobaciones que cualquier otro del grupo). */

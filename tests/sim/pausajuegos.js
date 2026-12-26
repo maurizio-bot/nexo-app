@@ -152,7 +152,7 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
 
   // ---------- P7 ----------
   const { importSrc } = require('./srcmod'); r.P7_faltan = [];
-  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) { const X = (await importSrc('ui/i18n/' + l + '_b.js')).default; if (!/\{n\}/.test(X.duelo_pausa_el || '') || VOSEO.test(X.duelo_pausa_el)) r.P7_faltan.push(l); }
+  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh', 'fa', 'ur', 'my', 'sw', 'am', 'bn', 'ps', 'ne', 'ha', 'ht', 'mg']) { const X = (await importSrc('ui/i18n/' + l + '_b.js')).default; if (!/\{n\}/.test(X.duelo_pausa_el || '') || VOSEO.test(X.duelo_pausa_el)) r.P7_faltan.push(l); }
   r.P7_ok = !r.P7_faltan.length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
   fin([1, 2, 3, 4, 5, 6, 7, 8, 9].every((n) => r['P' + n + '_ok']) && !r.errores.length);
