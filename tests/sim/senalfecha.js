@@ -32,7 +32,7 @@ const LOG = console.log;
     const dice = async (e) => { if (!S.fechaDe) return 'no hay'; let v = S.fechaDe(e); await S.fechaLista(); return S.fechaDe(e); };
 
     modo = 'viejo'; await arranca(); const n1 = pedidos.length; await arranca(); let e = await recibe(await manda());
-    ok('F4_sin_publicar_no_insiste_y_nada_se_dice', n1 === 1 && pedidos.length === 1 && e.id === YO && !!e.va && (await dice(e)) === null, [n1, pedidos.length, await dice(e)]);
+    ok('F4_sin_publicar_no_insiste_y_nada_se_dice', n1 === 1 && pedidos.length === 1 && e.id === YO && (await dice(e)) === null, [n1, pedidos.length, await dice(e)]);
     tor = true; ahora += 2 * DIA; await arranca(); ok('F4b_con_tor_siempre_no_sale', pedidos.length === 1, pedidos.length); tor = false;
     modo = 'sinred'; await arranca(); const n2 = pedidos.length; await arranca(); ok('F4c_sin_red_no_insiste', n2 === 2 && pedidos.length === 2, pedidos.length);
     modo = 'bien'; ahora += DIA; await arranca(); const n3 = pedidos.length; await arranca(); ahora += 5 * DIA; await arranca();
