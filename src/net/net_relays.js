@@ -146,7 +146,7 @@ export const netRelays = {
         if (self.ble && typeof self.ble._netOnline === 'function') setTimeout(function() { self.ble._netOnline(); }, 800);
       }
     };
-    ws.onmessage = function(ev) { r.rxAt = Date.now(); redRele(r, ev.data, false); self._onRelayMsg(url, r, ev.data); };
+    ws.onmessage = function(ev) { r.rxAt = Date.now(); if (!r.gw) self._rxB = (self._rxB || 0) + String(ev.data).length; redRele(r, ev.data, false); self._onRelayMsg(url, r, ev.data); };
     ws.onclose = function() {
       var was = r.open; self._ayerOido(r); // F-152
       if (was) medCierra(r, 'rele'); else r.fails = (r.fails || 0) + 1; // 3114: intentos seguidos que no llegaron a abrir
@@ -413,7 +413,7 @@ export const netRelays = {
     var nm = function(x) { return NAMES[x] || x || '?'; };
     var burst = seq.length > 1 ? ' (' + seq.length + ' avisos seguidos: ' + [prev].concat(seq).map(nm).join(' → ') + '; una sola vez)' : ''; // i18n-ok: registro
     console.log('[NET] Cambio de red: ' + nm(prev) + ' → ' + nm(t) + burst + (t === 'none' ? ': espero a que vuelva' : ': reconecto los relés ya')); // i18n-ok: registro para el diagnóstico
-    medRed(); self._lastNetChangeAt = Date.now(); // escalón 3: «primer mensaje tras un cambio de red» y reinicio del calendario Bluetooth
+    medRed(); self._subeRitmo = 0; self._lastNetChangeAt = Date.now(); // escalón 3: «primer mensaje tras un cambio de red» y reinicio del calendario Bluetooth
     try { if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new CustomEvent('nexo:net:change', { detail: { type: t } })); } catch (e) {}
     if (t === 'none') { self._netChangeAt = 0; self._netTryAt = 0; self._noNet = true; self._sinRed(); return; } // 3185: el reloj se para sin red
     self._noNet = false; self._sinSalidaAt = 0; // F-BTSINRED-b: la red nueva tiene su margen
