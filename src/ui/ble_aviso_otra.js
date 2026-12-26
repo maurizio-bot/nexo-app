@@ -43,7 +43,7 @@ export function avisoDecide(ack, id, k) {
   var hace = now - Math.max((rec.avAt && rec.avAt[k]) || 0, (rec.at && rec.at[k]) || 0), cal = _cal(ack, id, k);
   if (hace >= 0 && hace < AVISO_MIN_MS) return 'espera';
   // el calendario ya lo repitió al verlo con la app abierta (net_cal.calContactoApp), o lo está repitiendo: este despertar ya está servido
-  if (cal && cal.reenvioApp && (cal.estado !== 'GUARDADO' || now - cal.guardadoAt < AVISO_MIN_MS)) { _gasta(ack, id, k); return 'espera'; }
+  if (cal && cal.reenvioApp && now - Math.max(cal.guardadoAt || 0, cal.estado === 'GUARDADO' ? 0 : cal.proximoAt || 0) < AVISO_MIN_MS) { _gasta(ack, id, k); return 'espera'; }
   if (((rec.avN && rec.avN[k]) || 0) < AVISO_MAX && _mapa(ack, '_avisoEn').get(k + '|' + id) !== (_mapa(bi, '_despertares').get(k) || 0)) return 'aviso';
   return hace >= 0 && hace < AVISO_FRESCO_MS ? 'espera' : 'otro';
 }
