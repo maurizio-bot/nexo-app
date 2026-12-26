@@ -148,11 +148,16 @@ const online = (p) => p.win.bleInterface.net.online();
   r.G1_otra_tarjeta_s = await waitFor(() => has(A, gid, 'antes de entrar'), 20000);
   await sleep(1000); corta(B); await waitFor(() => !online(B), 10000);
   gA.acceptInvite(gid); gC.acceptInvite(gid);
-  await sleep(3000);
+  // Cada uno escribe cuando ya alcanza al otro por internet: antes, lo que sale por B caído espera a B (F-195: también sin bloqueo).
+  // C no ve a A hasta que A le escribe (A no lo tiene de contacto): primero A, y con eso C.
+  const alcanza = (p, id) => p.win.bleInterface.net.canReach(id);
+  r.G1_A_alcanza_s = await waitFor(() => alcanza(A, idC), 60000);
   r.G1_no_entra = limpia();
-  await abre(A, gid); sendText(A, 'uno de A'); await abre(C, gid); sendText(C, 'uno de C');
-  r.G2_a_C_s = await waitFor(() => has(C, gid, 'uno de A'), 150000);
-  r.G2_a_A_s = await waitFor(() => has(A, gid, 'uno de C'), 150000);
+  await abre(A, gid); sendText(A, 'uno de A');
+  r.G2_a_C_s = await waitFor(() => has(C, gid, 'uno de A'), 60000);
+  r.G2_C_alcanza_s = await waitFor(() => alcanza(C, idA), 30000);
+  await abre(C, gid); sendText(C, 'uno de C');
+  r.G2_a_A_s = await waitFor(() => has(A, gid, 'uno de C'), 60000);
   r.G2_no_entra = limpia() && bloq();
 
   // G3: el chat 1 a 1 de C (a él A sí le entró por el grupo) sigue sin entrar; control: lo del grupo escrito después sí
@@ -172,9 +177,12 @@ const online = (p) => p.win.bleInterface.net.online();
   await gB.addMembers(gid2, [idC], B.win.NEXO_groupCards({ members: [idA, idB, idC] }));
   r.G4_sumado_s = await waitFor(() => { const g = gA.get(gid2); return g && g.members.indexOf(idC) >= 0 && !!gC.get(gid2); }, 60000);
   await sleep(1000); corta(B); await waitFor(() => !online(B), 10000);
-  gC.acceptInvite(gid2); await sleep(2000);
-  await abre(A, gid2); sendText(A, 'tres de A'); await abre(C, gid2); sendText(C, 'tres de C');
+  gC.acceptInvite(gid2);
+  r.G4_A_alcanza_s = await waitFor(() => alcanza(A, idC), 60000);
+  await abre(A, gid2); sendText(A, 'tres de A');
   r.G4_a_C_s = await waitFor(() => has(C, gid2, 'tres de A'), 30000);
+  r.G4_C_alcanza_s = await waitFor(() => alcanza(C, idA), 30000);
+  await abre(C, gid2); sendText(C, 'tres de C');
   r.G4_a_A_s = await waitFor(() => has(A, gid2, 'tres de C'), 30000);
   r.G4_no_entra = limpia();
 
@@ -207,7 +215,12 @@ const online = (p) => p.win.bleInterface.net.online();
   A.win.bleInterface.togglePanel(); await sleep(300); porId(); await waitFor(() => !!hoja(), 4000);
   click(A.win, hoja() && hoja().querySelector('.chat-unblock')); await sleep(800);
   r.G5_desbloquea = !hoja() && !bloq() && !pedida();
-  porId(); r.G5_ahora_si_s = await waitFor(() => pedida() || libreta(A).includes(idC), 15000); r.G5_nota = 'nota: ' + dA.getElementById('ble-addid-note').textContent;
+  // C conserva a A de contacto y contesta «sí» en el acto: la solicitud pasa de enviada a «aceptó tu solicitud» y A la confirma (SEC-2)
+  const acepto = () => JSON.parse(A.win.localStorage.getItem('nexo_req_in') || '[]').find((x) => String(x.id).toLowerCase() === idC);
+  porId(); r.G5_ahora_si_s = await waitFor(() => { const x = acepto(); return !!x && x.acc === true; }, 30000); r.G5_nota = 'nota: ' + dA.getElementById('ble-addid-note').textContent;
+  A.win.bleInterface.renderRequests(); await waitFor(() => !!dA.querySelector('#ble-requests-list .ble-req-accept'), 5000);
+  click(A.win, dA.querySelector('#ble-requests-list .ble-req-accept'));
+  r.G5_agregado_s = await waitFor(() => libreta(A).includes(idC) && !pedida() && !acepto(), 15000);
 
   const mal = Object.keys(r).filter((k) => r[k] === null || r[k] === undefined || r[k] === false);
   if (mal.length) r.mal = mal;

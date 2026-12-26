@@ -331,7 +331,8 @@ export const BLE_LINK_METHODS = {
   // de un flood: (1) por ORIGEN, no más de una cada REQ_MIN_MS; (2) GLOBAL, no más de REQ_MAX por ventana REQ_WIN_MS.
   // Una 'acc' que responde a una solicitud MÍA saliente queda EXENTA del tope global (la inicié yo), pero sí se throttlea
   // por origen. Solo DESCARTA el exceso: no toca claves, ni cifrado, ni el envío. Umbrales configurables para la prueba.
-  _reqFlood(nx, exemptGlobal) {
+  // F-104: el «sí» a una solicitud que mandé DESPUÉS de lo último suyo (pedida) no es repetición: pasa una vez (al entrar queda visto)
+  _reqFlood(nx, exemptGlobal, pedida) {
     var cfg = (typeof window !== 'undefined' && window.NEXO_REQ_FLOOD) || {};
     var MIN = cfg.min != null ? cfg.min : 30000;        // 30 s entre solicitudes del mismo origen
     var WIN = cfg.win != null ? cfg.win : 3600000;      // ventana de 1 h para el tope global
@@ -339,7 +340,8 @@ export const BLE_LINK_METHODS = {
     var now = Date.now();
     this._reqSeen = this._reqSeen || new Map();
     this._reqWin = (this._reqWin || []).filter(function(t) { return now - t < WIN; });
-    if (now - (this._reqSeen.get(nx) || 0) < MIN) return false;     // mismo origen martillando → descartar
+    var visto = this._reqSeen.get(nx) || 0;
+    if (now - visto < MIN && !(pedida >= visto)) return false;     // mismo origen martillando → descartar
     if (!exemptGlobal && this._reqWin.length >= MAX) return false;  // inundación global → descartar
     this._reqSeen.set(nx, now);                                     // solo se registra lo ACEPTADO (el flood ni llega aquí)
     if (!exemptGlobal) this._reqWin.push(now);
@@ -439,7 +441,7 @@ export const BLE_LINK_METHODS = {
     // SEG-E: la firmada entera (n3) que corrige una copia sin esa firma de la MISMA solicitud no cuenta para el freno (pasa una vez)
     var _p0 = self._reqStore('nexo_req_in').find(function(x) { return x.id === nx; }), corrige = !!(info.n3 && info.sgOk && _p0 && !_p0.n3 && _p0.pk === pk && _p0.sk && Number(_p0.sk.ts) === Number(info.ts));
     // (frenada: solo queda por ver si trae el nombre firmado que le falta a la copia de la bandeja; si no, vista, para que no vuelva tras rechazarla)
-    if (!corrige && !self._reqFlood(nx, isMyAcc)) return info.n3 && _p0 && !_p0.near && !_p0.n3 && _p0.pk === pk ? false : undefined;
+    if (!corrige && !self._reqFlood(nx, isMyAcc, isMyAcc ? Number((out.find(function(x) { return x.id === nx; }) || {}).at) : undefined)) return info.n3 && _p0 && !_p0.near && !_p0.n3 && _p0.pk === pk ? false : undefined;
     // 3207: aceptó por internet una solicitud que le mandé DE CERCA, con la misma llave que me dijo de cerca → agregado (dueño 17-11)
     var outE = out.find(function(x) { return x.id === nx; });
     if (isMyAcc && outE && outE.near && outE.pk && outE.pk === pk && typeof self._nearAddContact === 'function') {
