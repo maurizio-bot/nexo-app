@@ -332,10 +332,14 @@ class NetOutbox {
     @Synchronized fun bigDone(id: String): List<Int>? = items[id]?.takeIf { it.big }?.chunks?.filter { it.ok }?.map { it.k }
     /** El evento de ese trozo, de la memoria o del disco. */
     fun chunkEv(c: Chunk): String? = c.ev ?: spool?.read(c.own, c.k, c.id)
+    /** F-102: el trozo de ese evento, si su mensaje sigue en la bandeja. */
+    fun chunkTexto(id: String): String? = synchronized(this) { items.values.firstNotNullOfOrNull { x -> x.chunks.firstOrNull { it.id == id } } }?.let { chunkEv(it) }
     /** Para la app: cuántos trozos tiene ese archivo y cuántos están ya en los relés. */
     @Synchronized fun chunkState(id: String): Pair<Int, Int> { val x = items[id] ?: return 0 to 0; return x.chunks.size to (x.chunks.size - x.chunksLeft()) }
 
     /** Se subió a los relés abiertos (aún sin saber si lo aceptaron). */
+    /** Va a salir con ese evento (se anota ANTES: el relé puede contestar antes de que acabe el envío). Devuelve el de antes, por si no sale. */
+    @Synchronized fun sale(id: String, evId: String): String { val x = items[id] ?: return ""; val antes = x.evId; x.evId = evId; return antes }
     @Synchronized fun published(id: String, evId: String, t: Long) {
         val x = items[id] ?: return
         x.tries++

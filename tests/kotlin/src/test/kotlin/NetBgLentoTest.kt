@@ -117,27 +117,59 @@ class NetBgLentoTest {
         } finally { vivo.fin() }
     }
 
+    // ----- lectura en frío (26-12) -----
+    @Test fun unReleLentoSeQuedaTambienConTodosLosTrozos() { // si no, casi toda la foto queda en un solo relé: si ese falla, no se puede bajar
+        val vivo = Rele(); vivo.aire.countDown()
+        try {
+            conFoto(10, otro = vivo); espera("entera, por el rápido") { bg.outbox.chunkState("foto_1") == (10 to 10) }
+            r.aire.countDown(); espera("y por el lento, cuando puede") { r.trozos() == 10 }
+            assertEquals(10, r.evs.filter(::esTrozo).map { it.getString("id") }.toSet().size, "ninguno dos veces")
+        } finally { vivo.fin() }
+    }
+    @Test fun variosRepasosConUnaSubidaEsperanEnUnSoloHilo() {
+        conFoto(); repeat(5) { assertFalse(NetBgVida.repasa(bg, -1, 50)) }
+        assertEquals(1, Thread.getAllStackTraces().keys.count { it.name == "nexo-subida" && it.isAlive })
+        r.aire.countDown(); espera("la foto") { r.sobres() == 1 }; espera("y el hilo termina") { Thread.getAllStackTraces().keys.none { it.name == "nexo-subida" } }
+    }
+    @Test fun conElUltimoTrozoYaEscritoUnReleMuertoTampocoParaLosTextos() {
+        val vivo = Rele(); vivo.aire.countDown()
+        try {
+            conFoto(3, otro = vivo); val largo = "x".repeat(39_000) // lo que siga a los trozos llena la salida del teléfono
+            repeat(14) { v -> // de a pocos, como los reparte la bandeja (y sin pasar de lo que admite un relé por minuto)
+                val l = (0 until OutboxRitmo.TOPE_PASE).map { NetOutbox.Item("txt_${v}_$it", A, """{"v":1,"type":"chat","msgId":"txt_${v}_$it","payload":{"text":"e2:$largo"}}""", System.currentTimeMillis()) }
+                espera("tanda $v, por el vivo") { bg.outboxSet(l, "", ""); l.all { (bg.outbox.get(it.id)?.okAt ?: 1L) > 0 } }
+            }
+        } finally { vivo.fin() }
+    }
+
+    @Test fun elAcuseQueLlegaAntesDeAnotarElEnvioNoSePierde() { // si se pierde, el mensaje se sube otra vez y el toque al otro sale tarde
+        val o = NetOutbox(); o.set(listOf(texto("txt_1"))); o.sale("txt_1", "ev1")
+        assertNotNull(o.accepted("ev1", 1_000), "contestó con el envío a medias"); o.published("txt_1", "ev1", 1_001)
+        assertEquals(1_000L, o.get("txt_1")!!.okAt); assertEquals(1, o.get("txt_1")!!.tries)
+        o.sale("txt_1", o.sale("txt_1", "ev2")); assertEquals("ev1", o.get("txt_1")!!.evId, "si no salió, vale el de antes")
+    }
+
     // ----- las cuentas, sin reloj -----
     @Test fun elPlazoEmpiezaCuandoElReleYaLoTiene() {
-        val w = WsCarga(); val l = w.sale("a", 54_000, 1_000).second
+        val w = WsCarga(); val l = w.sale("a", 54_000, 1_000)
         assertTrue(w.sigue("a", 41_000)); assertTrue(w.saliendo(41_000)); assertFalse(w.sigue("b", 41_000), "otro trozo")
         w.contesta(l, 41_000); assertFalse(w.saliendo(41_000)); assertTrue(w.sigue("a", 56_000)); assertFalse(w.sigue("a", 56_001), "llegó y el relé no dijo nada")
     }
     @Test fun losQueVanDetrasEsperanSuTurnoYNadaEsperaSinFin() {
-        val w = WsCarga(); val l1 = w.sale("a", 30_720, 0).second; w.sale("b", 30_720, 0)
+        val w = WsCarga(); val l1 = w.sale("a", 30_720, 0); w.sale("b", 30_720, 0)
         assertFalse(w.saliendo(30_001), "el primero, a 1 KB/s"); assertTrue(w.sigue("b", 60_000)); assertFalse(w.sigue("b", 60_001))
         w.contesta(l1, 20_000); assertTrue(w.saliendo(50_000), "al avanzar, su plazo empieza ahí"); assertFalse(w.saliendo(50_001))
         val g = WsCarga(); g.sale("c", 3_000_000, 0); assertTrue(g.saliendo(90_000)); assertFalse(g.saliendo(90_001), "el tope")
     }
     @Test fun conLaRedRapidaUnaMuertaSeVePronto() {
-        val w = WsCarga(); w.contesta(w.sale("a", 54_000, 0).second, 200); w.sale("b", 54_000, 1_000)
+        val w = WsCarga(); w.contesta(w.sale("a", 54_000, 0), 200); w.sale("b", 54_000, 1_000)
         assertTrue(w.saliendo(5_000)); assertFalse(w.saliendo(5_001)); w.contesta(ByteArray(0), 6_000); w.contesta("nx-x".toByteArray(), 6_000); assertFalse(w.saliendo(6_000))
         assertFalse(w.saliendo(500), "el reloj hacia atrás no deja esperando")
     }
     @Test fun losTrozosVanDeUnoEnUnoSalvoConRedRapida() {
-        val w = WsCarga(); assertTrue(w.cabe(50_000, 0)); val (n, l) = w.sale("a", 50_000, 0); assertTrue(w.cabe(50_000, 0), "aún en la cola"); w.escrito(n)
+        val w = WsCarga(); assertTrue(w.cabe(50_000, 0)); val l = w.sale("a", 50_000, 0); assertTrue(w.enAire("a"))
         assertFalse(w.cabe(50_000, 10_000), "sin saber el ritmo, de uno en uno"); assertTrue(w.cabe(50_000, 60_000), "vencido: no se queda parada para siempre")
-        w.contesta(l, 10_000); w.escrito(w.sale("b", 50_000, 10_000).first); assertFalse(w.cabe(50_000, 10_100), "5 KB/s")
-        val r = WsCarga(); val (k, m) = r.sale("a", 50_000, 0); r.escrito(k); r.contesta(m, 100); r.escrito(r.sale("b", 50_000, 100).first); assertTrue(r.cabe(50_000, 150), "500 KB/s: seguidos")
+        w.contesta(l, 10_000); assertFalse(w.enAire("a")); w.sale("b", 50_000, 10_000); assertFalse(w.cabe(50_000, 10_100), "5 KB/s")
+        val r = WsCarga(); val m = r.sale("a", 50_000, 0); r.contesta(m, 100); r.sale("b", 50_000, 100); assertTrue(r.cabe(50_000, 150), "500 KB/s: seguidos")
     }
 }

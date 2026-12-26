@@ -492,9 +492,8 @@ class NetBg(
         if (!blobChunkOk(ev, expectId)) { log("Bandeja de salida: un trozo guardado no cuadra con su huella ($expectId): no se sube"); return false }
         val rl = outbox.relesDeTrozo(expectId); val open = targetRelays(null, false).sortedBy { it.url !in rl }.take(3) // fase 1: no a los que están en pausa ni a los de solo escucha (02-12: ni a los llenos). F-75b: primero los de su puntero
         if (open.isEmpty() || (rl.isNotEmpty() && open[0].url !in rl)) return false
-        val frame = "[\"EVENT\",$ev]"
         var sent = false
-        for (r in open) try { val w = r.ws; if (w?.sendGrande(frame, expectId) == true) { sent = true; outbox.chunkPor(expectId) { w.sigue(expectId, it) }; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
+        for (r in open) try { val w = r.ws; if (w?.sendGrande(expectId, ev.length) { if ((r.pause?.hasta ?: 0L) > System.currentTimeMillis()) null else outbox.chunkTexto(expectId)?.let { "[\"EVENT\",$it]" } } == true) { sent = true; outbox.chunkPor(expectId) { w.sigue(expectId, it) }; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
         return sent
     }
 
@@ -525,7 +524,7 @@ class NetBg(
                         log("Bandeja de salida: ${x.id} para ${x.nx} es demasiado grande para internet: lo manda la app al abrirse")
                         continue
                     }
-                    if (!publishEvent(ev, x.nx)) { fallos.marcar(x.id, now, Math.random()); continue } // fase 1: sus relés en pausa, cerrados o con límite: sigue en la bandeja con espera propia (sin hambre ni salto a otro relé)
+                    val antes = outbox.sale(x.id, ev.optString("id")); if (!publishEvent(ev, x.nx)) { outbox.sale(x.id, antes); fallos.marcar(x.id, now, Math.random()); continue } // fase 1: sus relés en pausa, cerrados o con límite: sigue en la bandeja con espera propia (sin hambre ni salto a otro relé)
                     fallos.bien(x.id); outbox.published(x.id, ev.optString("id"), now)
                     log("Bandeja de salida: ${x.id} para ${x.nx} sale por internet sin la app" + if (x.tries > 1) " (intento nº ${x.tries})" else ""); if (x.tries > 1 && x.okAt == 0L) sinSalida(emptyList(), true)
                 } catch (e: Exception) { fallos.marcar(x.id, now, Math.random()); log("Bandeja de salida: ${x.id} no se pudo subir (${e.javaClass.simpleName})") }

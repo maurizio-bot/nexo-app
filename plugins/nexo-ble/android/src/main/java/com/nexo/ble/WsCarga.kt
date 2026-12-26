@@ -7,18 +7,19 @@ package com.nexo.ble
  * detrás de él hacía cortar la conexión a medio trozo. La espera tiene tope, por si está muerta de verdad.
  */
 internal class WsCarga {
-    private class Trozo(val de: String, val n: Int, val bytes: Int, val t0: Long) { var llego = 0L; var escrito = false }
+    private class Trozo(val de: String, val n: Int, val bytes: Int, val t0: Long) { var llego = 0L }
     private val l = ArrayDeque<Trozo>(); private var n = 0; private var ultimo = 0L; private var ritmo = 0L // bytes por segundo, el último visto
 
-    /** Va a salir [de]. Devuelve su número y lo que lleva el latido que va detrás. */
-    @Synchronized fun sale(de: String, bytes: Int, t: Long): Pair<Int, ByteArray> {
+    /** Se escribe [de] ya. Devuelve lo que lleva el latido que va detrás. */
+    @Synchronized fun sale(de: String, bytes: Int, t: Long): ByteArray {
         l.removeAll { it.llego > 0 && t - it.llego !in 0..RESPUESTA_MS }; if (l.size >= MAX) l.removeFirst()
-        l.addLast(Trozo(de, ++n, bytes, t)); return Pair(n, (MARCA + n).toByteArray())
+        l.addLast(Trozo(de, ++n, bytes, t)); return (MARCA + n).toByteArray()
     }
-    @Synchronized fun escrito(k: Int) { l.firstOrNull { it.n == k }?.escrito = true }
+    /** ¿[de] ya se escribió y el relé aún no lo tiene? (escribirlo otra vez detrás de sí mismo no sirve: una conexión entrega en orden y todo) */
+    @Synchronized fun enAire(de: String) = l.any { it.de == de && it.llego == 0L }
     /** ¿Se puede escribir otro? Si no hay ninguno en el aire, si todo junto son menos de SEGUIDO_MS a su ritmo, o si el de delante ya venció. */
     @Synchronized fun cabe(bytes: Int, t: Long): Boolean {
-        val aire = l.filter { it.llego == 0L && it.escrito }; if (aire.isEmpty() || !espera(aire[0], t)) return true
+        val aire = l.filter { it.llego == 0L }; if (aire.isEmpty() || !espera(aire[0], t)) return true
         return ritmo > 0 && (aire.sumOf { it.bytes.toLong() } + bytes) * 1000 / ritmo <= SEGUIDO_MS
     }
     @Synchronized fun ocupada() = l.any { it.llego == 0L }
