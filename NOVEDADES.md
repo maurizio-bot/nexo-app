@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- En las llamadas, la voz se corta menos cuando el teléfono está muy ocupado.
+- Si queda una conexión Bluetooth de más con un contacto, Nexbeat cierra la que sobra: gasta menos batería.
+</es-419>
+<it-IT>
+- Nelle chiamate la voce si interrompe meno quando il telefono è molto occupato.
+- Se resta una connessione Bluetooth di troppo con un contatto, Nexbeat chiude quella in più: consuma meno batteria.
+</it-IT>
+<en-US>
+- On calls, voices cut out less when the phone is very busy.
+- If an extra Bluetooth connection to a contact is left open, Nexbeat closes it: it uses less battery.
+</en-US>
+<pt-BR>
+- Nas chamadas, a voz corta menos quando o telefone está muito ocupado.
+- Se sobrar uma conexão Bluetooth repetida com um contato, o Nexbeat fecha a que está a mais: gasta menos bateria.
+</pt-BR>
+<fr-FR>
+- Pendant les appels, la voix se coupe moins quand le téléphone est très occupé.
+- S’il reste une connexion Bluetooth en trop avec un contact, Nexbeat la ferme : il consomme moins de batterie.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3907 (F-191 y F-197; 26-12-2026)
+<es-419>
 - Nexbeat gasta menos datos y batería cuando no lo usas.
 - Al salir de la app y volver, los mensajes siguen llegando sin hueco.
 - Si alguien cuelga antes de que tu teléfono suene, queda «Llamada perdida» y ya no suena después.
@@ -38,9 +63,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Quand tu quittes l’app et y reviens, les messages continuent d’arriver sans trou.
 - Si quelqu’un raccroche avant que ton téléphone sonne, il reste « Appel manqué » et il ne sonne plus ensuite.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3905 (F-204 y F-205; 26-12-2026)
 <es-419>
