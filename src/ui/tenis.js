@@ -6,6 +6,7 @@
  * punto (el primero, quien invitó). Gana el primero que llega a 7.
  * Puntaje (clasificación): 100 por punto y 10 por pelota devuelta; los dos teléfonos cuentan lo mismo.
  */
+import { porCuadros } from './freno_vista.js'; // F-191
 import { abreDuelo, dueloLlega, manda, acaba, enPantalla, corre, pintaMarcador, lienzo } from './duelo.js';
 import { t } from './i18n.js';
 
@@ -54,15 +55,15 @@ function sigue(g) {
 function _tras(g) { g.st.toques = 0; pintaMarcador(g); if (g.st.yo >= META || g.st.el >= META) { clearTimeout(g.st.timer); acaba(g, g.st.yo > g.st.el, g.st.yo * 100 + g.st.golYo * 10, g.st.el * 100 + g.st.golEl * 10); } }
 
 function monta(g, campo) {
-  var s = g.st, v = lienzo(campo, 1.45, function(c, w, h) { _dibuja(g, c, w, h); }, 222), vivo = true;
+  var s = g.st, v = lienzo(campo, 1.45, function(c, w, h) { _dibuja(g, c, w, h); }, 222);
   var ay = document.createElement('div'); ay.className = 'duelo-ayuda duelo-mando'; ay.textContent = t('game_ten_a', 'Arrastra para mover la raqueta'); campo.appendChild(ay);
   var mueve = function(e) { e.preventDefault(); if (g.pausaYo || g.pausaEl) return; // en el 3-2-1 sí: es para estar listo
      var q = e.touches ? e.touches[0] : e; if (!q) return; var r = v.lienzo.getBoundingClientRect(); s.r = Math.max(0, Math.min(1000, (q.clientX - r.left) / (r.width || 1) * 1000)); };
   [v.lienzo, ay].forEach(function(z) { ['touchstart', 'touchmove'].forEach(function(n) { z.addEventListener(n, mueve, { passive: false }); }); z.addEventListener('mousemove', mueve); }); // debajo de la cancha está el pulgar: ahí también se mueve
   var tecla = function(e) { if (g.pausaYo || g.pausaEl) return; if (e.key === 'ArrowLeft') s.r = Math.max(0, s.r - 60); else if (e.key === 'ArrowRight') s.r = Math.min(1000, s.r + 60); };
   window.addEventListener('keydown', tecla);
-  (function cuadro() { if (!vivo) return; v.pinta(); window.requestAnimationFrame(cuadro); })();
-  g.quita = function() { vivo = false; window.removeEventListener('keydown', tecla); };
+  v.pinta(); var para = porCuadros(v.lienzo, v.pinta);
+  g.quita = function() { para(); window.removeEventListener('keydown', tecla); };
 }
 function desmonta(g) { if (g.quita) { g.quita(); g.quita = null; } }
 function _dibuja(g, c, w, h) {
