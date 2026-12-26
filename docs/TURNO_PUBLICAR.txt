@@ -1,1 +1,1 @@
-claude/segm2-borrar-guardian rev/958165d 2026-12-25T23:53:37.789Z
+claude/segm2-borrar-guardian rev/628fa8d 2026-12-26T00:17:29.907Z
