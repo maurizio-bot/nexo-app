@@ -55,6 +55,13 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     }
 
     companion object {
+        // F-38: comprobaciones y avisos de fondo de la app (rutas, calidad, claves): no son uso (CONTROL de aware_enlace.js, igual)
+        private val FONDO = setOf("lp", "lv", "lw", "oc", "or", "rt", "rk", "rq", "rp", "cq", "kx")
+        fun fondo(t: String): Boolean {
+            if (!t.startsWith("{")) return false
+            val i = t.substring(0, minOf(t.length, 100)).indexOf("\"type\":\"")
+            return i >= 0 && t.length > i + 10 && t[i + 10] == '"' && t.substring(i + 8, i + 10) in FONDO
+        }
         const val ENLACE_QUIETO_MS = 90_000L // F-38: respaldo del cierre por falta de uso (la app lo hace a los 60 s)
         const val MAX_FRAME = 48 * 1024 * 1024
         // F1 E4 (#28/#36): tope duro del plazo para un par que avisó que se duerme, y su latido espaciado (no despertarlo cada 4 s)
@@ -176,6 +183,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
             fin(true, "")
         }, "nexo-lan-connect").apply { isDaemon = true }.start()
     }
+    @Volatile var cuentaUso = false // F-38: solo mientras hay enlace Aware
     private fun connSi(nx: String, addr: InetAddress): Conn? = conns[nx.lowercase()]?.takeIf { it.socket.inetAddress == addr }
     /** F-38: cierra la conexión con ese contacto solo si va por esa dirección. */
     fun closeSi(nx: String, addr: InetAddress): Boolean { drop(connSi(nx, addr) ?: return false, "cierre propio"); return true }
@@ -238,7 +246,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     /** Manda un mensaje al contacto. false si no hay conexión (o se acaba de caer). */
     fun send(nx: String, text: String): Boolean {
         val c = conns[nx.lowercase()] ?: return false
-        return try { c.lastTx = clock(); c.usoAt = c.lastTx; c.write(text); c.lastTx = clock(); true } catch (e: Exception) { drop(c, "escritura: ${e.message}"); false }
+        return try { c.lastTx = clock(); if (cuentaUso && !fondo(text)) c.usoAt = c.lastTx; c.write(text); c.lastTx = clock(); true } catch (e: Exception) { drop(c, "escritura: ${e.message}"); false }
     }
 
     /** Cierra la conexión con ese contacto (la app dejó de recibir de él: Wi-Fi caído sin aviso). */
@@ -347,7 +355,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                     }
                     // F-26: un mensaje suyo no lo da por despierto: con la app cerrada también los manda su nativo (✓✓, F-69) y vuelve a dormirse.
                     // Lo despierta su z:0 (por TCP llega, o la conexión ya cayó)
-                    c.usoAt = c.lastRx
+                    if (cuentaUso && !fondo(f)) c.usoAt = c.lastRx
                     listener.onMessage(nx, f)
                 }
             } catch (e: Exception) {

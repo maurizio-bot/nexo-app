@@ -263,7 +263,7 @@ export class LanLink {
     if (!prev || prev.host !== ev.host || prev.port !== ev.port) console.log('[WIFI] ' + nx + ' está en la misma red (' + (ev.src === 'scan' ? 'escaneo de la red' : 'anuncio mDNS') + ')');
     this.addr.set(nx, { host: ev.host, port: ev.port });
     var l = this.links.get(nx);
-    if (l && l.up) return;
+    if (l && l.up) { var ae = l.aw && this._enlace(); if (ae) ae.hayWifi(nx); return; } // F-38: al cerrarse el enlace, _onDown conecta por el Wi-Fi
     this._connect(nx);
   }
 

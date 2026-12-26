@@ -333,10 +333,12 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
         call.resolve(JSObject().put("port", server.localPort).put("have", BigFile.partHaveOf(recv)))   // G: para reanudar
         Thread {
             BigLanBusy.empieza()
-            try { BigNet.serve(server, id, token, recv, BigFile.MAX_BYTES * 11 / 10, bigProgress(id, "in"), sha = sha, pipe = pipe)
+            var dentro: java.net.Socket? = null   // F-38: por el enlace Aware, se cierran con él
+            awareEnlaceEspera(from, server)
+            try { BigNet.serve(server, id, token, recv, BigFile.MAX_BYTES * 11 / 10, bigProgress(id, "in"), sha = sha, pipe = pipe, entra = { s -> dentro?.let { awareEnlaceSuelta(it) }; dentro = s; awareEnlaceEspera(from, s) })
                   if (pipe != null) bigTerminar(from, id, recv, true) else { BigFile.instalar(bigDir(), from, id); bigDone(id, "in", null) } }
             catch (e: Exception) { bigDone(id, "in", e.message ?: "error") }
-            finally { try { server.close() } catch (e: Exception) {}; BigLanBusy.termina() }
+            finally { try { server.close() } catch (e: Exception) {}; awareEnlaceSuelta(server); dentro?.let { awareEnlaceSuelta(it) }; BigLanBusy.termina() }
         }.start()
     } catch (e: Exception) { call.reject("Puerto no disponible: ${e.message}", "BIG_SOCKET") }
 }

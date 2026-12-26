@@ -14,7 +14,7 @@ export var AE_SIN_USO_MS = 60000;
 export var AE_MONTAR_MS = 45000;   // de la oferta a la conexión: acuerdo, encontrarse y enlace de datos
 export var AE_ACUSE_MS = 8000;     // sin 'yk' en esto: el otro duerme o no lo entiende
 export var AE_GRANDE_MAL_MS = 600000; // un archivo grande falló por el enlace: los siguientes, por los otros caminos este rato
-var CONTROL = /^\{[^{]{0,80}"type":"(l[pvw]|o[cr])"/; // comprobaciones del propio enlace: no son uso
+var CONTROL = /^\{[^{]{0,80}"type":"(l[pvw]|o[cr]|r[tkqp]|cq|kx)"/; // comprobaciones del enlace y avisos de fondo (rutas, calidad, claves): no son uso (LanHub.fondo, igual)
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
@@ -26,7 +26,7 @@ export class AwareEnlace {
     this.ble = ble; this.aw = aw; this.castigo = castigo;
     this.pares = new Set();      // NEXO ID que anuncian aw: 2
     this.act = null;             // { id, nx, dir: 'out'|'in', dev, t0, uso, visto, t }
-    this.failUntil = {}; this._racha = {}; this._sinGrandes = {};
+    this.failUntil = {}; this._racha = {}; this._sinGrandes = {}; this._wifiHasta = {};
     this.sinUsoMs = AE_SIN_USO_MS;
   }
   on() { try { return localStorage.getItem('nexo_aware_enlace') === '1'; } catch (e) { return false; } }
@@ -49,11 +49,20 @@ export class AwareEnlace {
     return Object.keys(st).some(function(k) { var x = st[k]; return !!x && x.via === 'lan' && (x.state === 'sending' || x.state === 'receiving') && _nid(x.nx) === nx; });
   }
 
+  // Una llamada con ese contacto por este enlace (o que aún no ha elegido camino). Las demás no lo necesitan
+  _llamadaAqui(nx) {
+    var b = this.ble, g = b.gcall;
+    try {
+      if ([b.calls, b.calls2].some(function(x) { var c = x && x.call; return !!c && _nid(c.nx) === nx && (!c.camino || c.camino === 'lan'); })) return true;
+      return !!(g && g.gc && g.gc.legs && g.gc.legs.has(nx) && /^lan:/.test(String(g._link(nx))));
+    } catch (e) { return false; }
+  }
+
   // ¿Lo usa ahora algo que no se puede cortar? (una llamada o una transferencia por este enlace)
   fijo() {
     var a = this.act, b = this.ble;
     if (!a || !a.visto) return false;
-    try { if (typeof b._callBusy === 'function' && b._callBusy()) return true; } catch (e) {}
+    if (this._llamadaAqui(a.nx)) return true;
     if (this._grandeAhora(a.nx)) return true; // va por otro socket: ni el acuse ni LanHub lo ven
     try { var k = b.ackSystem; return !!(k && typeof k.hasActiveTransferOn === 'function' && k.hasActiveTransferOn('lan:' + a.nx)); } catch (e) { return false; }
   }
@@ -92,6 +101,7 @@ export class AwareEnlace {
     a.t = setTimeout(function() {
       if (self.act !== a) return;
       if (!a.visto) { self._falla(a, 'no se montó', 'AW_NDP'); return; } // i18n-ok: registro
+      if (a.wifi && !self.fijo()) { self.cierra('ya hay Wi-Fi local'); return; } // i18n-ok: registro
       if (Date.now() - a.uso < self.sinUsoMs || self.fijo()) { if (self.fijo()) a.uso = Date.now(); self._vigila(a); return; }
       self.cierra('sin uso'); // i18n-ok: registro
     }, Math.max(50, falta));
@@ -108,6 +118,14 @@ export class AwareEnlace {
     delete this.failUntil[nx]; delete this._racha[nx];
     console.log('[AWARE] Enlace con ' + nx + ' listo en ' + Math.round((Date.now() - a.t0) / 100) / 10 + ' s: los textos van por él'); // i18n-ok: registro
     this._vigila(a);
+  }
+  /** lan.js: el contacto se ve en el mismo Wi-Fi local, que va antes: el enlace sobra (en cuanto no lleve nada que no se pueda cortar).
+   *  Una vez cada 10 min: si por ese Wi-Fi no se llegan (red que aísla), no se cierra y abre sin parar. */
+  hayWifi(nx) {
+    var a = this.act;
+    if (!a || a.nx !== nx || !a.visto || a.wifi || (this._wifiHasta[nx] || 0) > Date.now()) return;
+    this._wifiHasta[nx] = Date.now() + 600000;
+    if (this.fijo()) a.wifi = true; else this.cierra('ya hay Wi-Fi local'); // i18n-ok: registro
   }
   /** lan.js: cayó la conexión por Aware con nx: no vuelve sola */
   caido(nx) { var a = this.act; if (a && a.nx === nx && a.visto) { this._suelta(a); this._nativo(a); } }

@@ -38,10 +38,16 @@ internal class AwareEnlace(val id: String, val nx: String, val dir: String) {
     @Volatile var peer: PeerHandle? = null
     @Volatile var addr: InetAddress? = null      // la dirección del otro en esta red
     @Volatile var red: Network? = null           // la red del enlace: por ella va también el socket de un archivo grande
-    val grandes = java.util.concurrent.CopyOnWriteArraySet<java.net.Socket>()
+    val grandes = java.util.concurrent.CopyOnWriteArraySet<java.io.Closeable>()
     val fin = AtomicBoolean(false)
     val resuelto = AtomicBoolean(false)
-    companion object { @Volatile var act: AwareEnlace? = null }
+    companion object {
+        @Volatile var act: AwareEnlace? = null
+        // La app canceló antes de que empezara (se esperaba a bajar el Wi-Fi Direct preparado): al empezar, no
+        private val cancelados = LinkedHashSet<String>()
+        fun cancela(id: String) = synchronized(cancelados) { cancelados.add(id); if (cancelados.size > 8) cancelados.remove(cancelados.first()) }
+        fun cancelado(id: String) = synchronized(cancelados) { cancelados.remove(id) }
+    }
 }
 
 private fun NexoBlePlugin.aeCm() = context.applicationContext.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -56,7 +62,7 @@ internal fun NexoBlePlugin.awareEnlaceFin(e: AwareEnlace?, why: String): Boolean
     try { e.disc?.close() } catch (x: Exception) {}
     try { e.session?.close() } catch (x: Exception) {}
     CaminoNuevo.turno(CaminoNuevo.AWARE).soltar(e.dir, e.id)
-    synchronized(AwareEnlace) { if (AwareEnlace.act === e) AwareEnlace.act = null }
+    synchronized(AwareEnlace) { if (AwareEnlace.act === e) { AwareEnlace.act = null; lanHub?.cuentaUso = false } }
     return true
 }
 
@@ -64,7 +70,11 @@ internal fun NexoBlePlugin.awareEnlaceFin(e: AwareEnlace?, why: String): Boolean
 internal fun NexoBlePlugin.awareEnlaceEs(nx: String): Boolean {
     val e = AwareEnlace.act?.takeIf { it.nx == nx.lowercase() } ?: return false
     val a = lanHub?.address(nx) ?: return false
-    return a == e.addr || (a as? java.net.Inet6Address)?.scopedInterface?.name?.startsWith("aware") == true
+    if (a == e.addr) return true
+    // La conexión que entra puede traer solo el número de la interfaz, sin su nombre
+    val a6 = a as? java.net.Inet6Address ?: return false
+    val ifn = a6.scopedInterface ?: try { if (a6.scopeId > 0) java.net.NetworkInterface.getByIndex(a6.scopeId) else null } catch (x: Exception) { null }
+    return ifn?.name?.startsWith("aware") == true
 }
 
 /** Archivo grande: si la conexión con ese contacto va por el enlace, su socket se ata a esa red (por otra, esa dirección no lleva a nadie). */
@@ -76,11 +86,19 @@ internal fun NexoBlePlugin.awareEnlaceAta(nx: String, s: java.net.Socket) {
     e.grandes.add(s)
     if (e.fin.get()) { e.grandes.remove(s); throw java.io.IOException("enlace Wi-Fi Aware cerrado") }
 }
-internal fun awareEnlaceSuelta(s: java.net.Socket) { AwareEnlace.act?.grandes?.remove(s) }
+/** Quien recibe un archivo grande por el enlace: su espera y su conexión se cierran con él (si no, seguirían leyendo un archivo que ya va por otro camino). */
+internal fun NexoBlePlugin.awareEnlaceEspera(nx: String, s: java.io.Closeable) {
+    if (!awareEnlaceEs(nx)) return
+    val e = AwareEnlace.act?.takeIf { it.nx == nx.lowercase() } ?: return
+    e.grandes.add(s)
+    if (e.fin.get()) try { s.close() } catch (x: Exception) {}
+}
+internal fun awareEnlaceSuelta(s: java.io.Closeable) { AwareEnlace.act?.grandes?.remove(s) }
 
 internal fun NexoBlePlugin.awareEnlaceCancelImpl(call: PluginCall) {
     val id = call.getString("transferId") ?: run { call.reject("transferId requerido"); return }
     val e = AwareEnlace.act
+    if (e == null || e.id != id) AwareEnlace.cancela(id)
     call.resolve(JSObject().put("cancelled", e != null && e.id == id && awareEnlaceFin(e, "lo pide la app")))
 }
 
@@ -88,11 +106,12 @@ private fun NexoBlePlugin.aeEmpieza(call: PluginCall, dir: String): Pair<AwareEn
     val id = call.getString("transferId") ?: run { call.reject("transferId requerido"); return null }
     val nx = call.getString("nx")?.lowercase() ?: run { call.reject("nx requerido"); return null }
     if ((lanHub?.port ?: 0) <= 0) { call.reject("Wi-Fi local sin iniciar", "AW_UNAVAILABLE"); return null }
+    if (AwareEnlace.cancelado(id)) { call.reject("cancelado", "AW_BUSY"); return null }
     val m = awNo(call) ?: return null
     val turno = CaminoNuevo.turno(CaminoNuevo.AWARE)
     if (!turno.tomar(dir, id)) { call.reject("Wi-Fi Aware ocupado con ${turno.quien()}", "AW_BUSY"); return null }
     val e = AwareEnlace(id, nx, dir)
-    AwareEnlace.act = e
+    AwareEnlace.act = e; lanHub?.cuentaUso = true
     return Pair(e, m)
 }
 
@@ -116,6 +135,7 @@ private fun NexoBlePlugin.aeRed(e: AwareEnlace, spec: WifiAwareNetworkSpecifier,
     }
     e.netCb = cb
     aeCm().requestNetwork(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI_AWARE).setNetworkSpecifier(spec).build(), cb, AE_NDP_MS)
+    if (e.fin.get()) try { aeCm().unregisterNetworkCallback(cb) } catch (x: Exception) {}   // se cerró mientras se pedía
 }
 
 // Respaldo del cierre por falta de uso: la app congelada no lo hace. Mira cada 30 s, y solo mientras hay enlace.

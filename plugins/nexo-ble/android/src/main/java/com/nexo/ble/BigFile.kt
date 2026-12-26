@@ -305,9 +305,10 @@ object BigNet {
     // por separado y, si da error (otra persona de la misma red manda basura, una cabecera ajena o no manda nada hasta
     // que vence soTimeoutMs), se descarta y se sigue esperando la del contacto. Antes una sola conexión ajena lanzaba la
     // excepción fuera de serve y la espera del archivo moría: el archivo legítimo nunca llegaba.
-    fun serve(server: ServerSocket, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, soTimeoutMs: Int = 30000, sha: String? = null, pipe: BigPipe? = null, beforeAck: (() -> Unit)? = null) {
+    fun serve(server: ServerSocket, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, soTimeoutMs: Int = 30000, sha: String? = null, pipe: BigPipe? = null, entra: ((Socket) -> Unit)? = null, beforeAck: (() -> Unit)? = null) {
         while (true) {
             val s = server.accept()
+            entra?.invoke(s)
             val done = try {
                 s.soTimeout = soTimeoutMs
                 receive(s, id, token, dest, maxLen, progress, beforeAck, sha, pipe)

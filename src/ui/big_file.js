@@ -555,6 +555,8 @@ export class BigFiles {
         console.log('[BIG] Recibido ' + ev.id);
         var s = this.st[ev.id];
         if (s && s.nx) { var rt = this.route(s.nx), dev = (rt && this._dev(s.nx, rt)) || this._anyDev(s.nx); if (dev) this._ctl(dev, { type: 'gf', id: ev.id }).catch(function() {}); }
+      } else if (this.saved[ev.id] === 'got') { // un intento anterior que acaba tarde: ya lo tengo entero
+        console.log('[BIG] ' + ev.id + ': acaba tarde un intento anterior (' + ev.error + '); ya lo tengo'); // i18n-ok: registro
       } else {
         this._set(ev.id, { dir: 'in', state: 'failed', error: ev.error });
         console.warn('[BIG] Recepción de ' + ev.id + ' fallida: ' + ev.error);

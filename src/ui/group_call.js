@@ -176,8 +176,9 @@ export class GroupCall {
   // F12: el orden de la voz de grupo es Wi-Fi > conexión directa por internet (WebRTC por tramo) > Bluetooth; por los relés nunca.
   _link(nx, preferBle) {
     var base = this._linkBase(nx, preferBle);
-    if (base && /^lan:/i.test(String(base))) return base;
-    var p = this._p2p; if (p && typeof p.ready === 'function' && p.ready(nx)) return 'p2p:' + nx;
+    var p = this._p2p, c1 = this.ble && this.ble.calls, porAw = !!(c1 && c1._porAware && c1._porAware(nx)); // F-38: el enlace Aware va detrás de la directa
+    if (base && /^lan:/i.test(String(base)) && !porAw) return base;
+    if (p && typeof p.ready === 'function' && p.ready(nx)) return 'p2p:' + nx;
     return base;
   }
   _linkBase(nx, preferBle) {

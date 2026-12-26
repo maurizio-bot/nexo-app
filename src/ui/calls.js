@@ -127,7 +127,7 @@ export class Calls {
     var p2p = this.p2p, ble = this.ble;
     if (!c || c.state !== 'active' || c.dir !== 'out' || !p2p || !p2p.enabled() || p2p.ready(c.nx) || p2p.trying(c.nx)) return;
     if (Date.now() < (c.p2pRetryAt || 0)) return;
-    var lan = ble && ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(c.nx);
+    var lan = ble && ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(c.nx) && !this._porAware(c.nx); // F-38: el enlace Aware va detrás de la directa
     var net = ble && ble.net && typeof ble.net.canReach === 'function' && (typeof ble._netLlego === 'function' ? ble._netLlego(c.nx) : ble.net.canReach(c.nx));
     if ((lan && !this._flojo(c)) || !net) return; // misma Wi-Fi BUENA: ya va directo (E4: floja, se prepara); sin internet con él: nada
     p2p.start(c.nx);

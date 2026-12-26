@@ -37,10 +37,14 @@ class LanHubEnlaceTest {
         val ra = Rec(); val a = hub("nxaaaaaaaa", ra); val rb = Rec(); val b = hub("nxbbbbbbbb", rb); a.start()
         a.connectPor(lo, b.start(), {}) { _, _ -> }
         assertTrue(espera { a.isUp("nxbbbbbbbb") && b.isUp("nxaaaaaaaa") })
+        a.cuentaUso = true; b.cuentaUso = true
         val otra = InetAddress.getByName("127.0.0.9")
         assertEquals(-1L, a.quietoSi("nxbbbbbbbb", otra)); assertFalse(a.closeSi("nxbbbbbbbb", otra)); assertTrue(a.isUp("nxbbbbbbbb"))
         hora += 20_000; a.tick(hora, 4_000) // el latido no es uso
         assertEquals(20_000L, a.quietoSi("nxbbbbbbbb", lo))
+        val rt = "{\"type\":\"rt\",\"v\":1}" // un aviso de fondo tampoco, ni para quien manda ni para quien recibe
+        assertTrue(a.send("nxbbbbbbbb", rt)); assertTrue(espera { rb.msgs.contains(rt) })
+        assertEquals(20_000L, a.quietoSi("nxbbbbbbbb", lo)); assertEquals(20_000L, b.quietoSi("nxaaaaaaaa", lo))
         assertTrue(a.send("nxbbbbbbbb", "x")); assertEquals(0L, a.quietoSi("nxbbbbbbbb", lo))
         assertTrue(espera { rb.msgs.contains("x") }); assertEquals(0L, b.quietoSi("nxaaaaaaaa", lo))
         assertTrue(a.closeSi("nxbbbbbbbb", lo)); assertTrue(espera { !b.isUp("nxaaaaaaaa") }); assertEquals(listOf("nxbbbbbbbb"), ra.down.toList())

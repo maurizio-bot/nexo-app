@@ -4,6 +4,7 @@
 //   falla       Aware no se monta: los textos llegan igual por Bluetooth
 //   encendido   (sigue) sin uso se cierra solo y lo siguiente llega por Bluetooth; con una llamada no se cierra
 //   conwifi     ya hay Wi-Fi local: no se abre
+//   wifiluego   aparece Wi-Fi local con el enlace abierto: pasan a él
 //   cruce       los dos escriben a la vez: queda un enlace
 //   archivo     otro archivo pide la radio de Aware: el enlace se quita y los textos siguen
 //   otroviejo   el otro no lo anuncia: ni se le ofrece
@@ -80,11 +81,19 @@ async function caso(nombre, on, extra, red) {
   chk('anuncia', anuncia !== null); chk('llega_1', s1 !== null); chk('llega_2', s2 !== null);
   if (nombre === 'encendido') {
     // con una llamada, aunque no se use, no se cierra; al acabar, sí
-    let hablando = true; [A, B].forEach((x) => { const b = x.win.bleInterface, o0 = b._callBusy.bind(b); b._callBusy = () => hablando || o0(); enl(x).sinUsoMs = 1200; if (enl(x).act) enl(x)._vigila(enl(x).act); });
+    // (la llamada de verdad, en el caso «llamada»); una llamada con OTRO contacto no lo sostiene, ni los avisos de fondo (rutas, calidad, claves)
+    let hablando = true; [A, B].forEach((x) => { const b = x.win.bleInterface; b._callBusy = () => true; enl(x)._llamadaAqui = () => hablando; enl(x).sinUsoMs = 1200; if (enl(x).act) enl(x)._vigila(enl(x).act); });
     await sleep(5000); chk('en_llamada_no_se_cierra', arriba(A, nxB) && !!enl(A).act && !!enl(B).act);
     hablando = false;
+    const fondo = setInterval(() => [[A, nxB], [B, idA.toLowerCase()]].forEach(([x, n]) => { if (enl(x).act) x.win.bleInterface.lan.send(n, '{"type":"rt","v":1}').catch(() => {}); }), 300);
     chk('sin_uso_se_cierra', (await waitFor(() => !enl(A).act && !enl(B).act && !A.win.bleInterface.lan.links.has(nxB) && !B.win.bleInterface.lan.links.has(idA.toLowerCase()), 20000)) !== null);
+    clearInterval(fondo);
     const n3 = nA.stats.awTextos || 0; chk('llega_3', (await manda('tercero tras cerrar')) !== null); chk('el_tercero_por_bluetooth', (nA.stats.awTextos || 0) === n3);
+  }
+  if (nombre === 'wifiluego') { // entran los dos a la misma red con el enlace abierto: pasan al Wi-Fi local, que va antes
+    chk('enlace', listo !== null); nA.setWifi('casa'); nB.setWifi('casa');
+    const wf = (x, n) => { const l = x.win.bleInterface.lan.links.get(n); return !!(l && l.up && l.routable && !l.aw); };
+    chk('pasa_al_wifi', (await waitFor(() => wf(A, nxB) && wf(B, idA.toLowerCase()) && !enl(A).act && !enl(B).act, 40000)) !== null); chk('llega_3', (await manda('tercero por el Wi-Fi')) !== null);
   }
   if (nombre === 'conwifi') { chk('no_se_abre', pedidos === 0 && !enl(A).act && !enl(B).act); chk('sigue_el_wifi', arriba(A, nxB)); }
   if (nombre === 'cruce') { chk('uno_solo', listo !== null && pedidos === 1 && !!enl(A).act && !!enl(B).act && enl(A).act.id === enl(B).act.id); chk('por_aware', porAw > 0); }
@@ -104,6 +113,7 @@ async function caso(nombre, on, extra, red) {
     if (nombre === 'grandeapagado') chk('como_hoy', n === 0 && vias.size === 1 && vias.has('l2') && !(nA.stats.awEnlaces || nB.stats.awEnlaces));
     else chk('sale_ya_por_bluetooth', vias.has('l2'));
     if (nombre === 'grande') { chk('pasa_al_enlace', n === 1 && st().via === 'lan'); chk('sin_uso_se_cierra', (await waitFor(() => !enl(A).act && !enl(B).act, 15000)) !== null); }
+    { const gB = B.win.bleInterface.bigFiles, id = Object.keys(gB.st)[0]; gB._done({ id, dir: 'in', ok: false, error: 'Accept timed out' }); chk('lo_recibido_no_pasa_a_fallido', (gB.state(id) || {}).state === 'done'); }
     if (nombre === 'grandecorte') { chk('hubo_corte', cortado); chk('sigue_desde_lo_recibido ' + nA.stats.bigFrom, (nA.stats.bigFrom || []).slice(-1)[0] > 8e6); }
     if (nombre === 'grandeno') { chk('no_por_el_enlace', n === 0 && st().via === 'l2'); chk('no_insiste', logs.filter((l) => /por el enlace.*no pasa/.test(l)).length === 1); }
     chk('llega_3', (await manda('tercero tras el grande')) !== null);
@@ -120,7 +130,11 @@ async function caso(nombre, on, extra, red) {
     else {
       chk('pasa_al_enlace ' + cam(A) + cam(B), (await waitFor(() => cam(A) === 'lan' && cam(B) === 'lan' && enl(A).va(nxB), 20000)) !== null);
       await sleep(3000); chk('no_se_cierra', !!enl(A).act && !!enl(B).act && cam(A) === 'lan'); chk('se_oyen', (await voz(A)) && (await voz(B)));
-      const e = A.win.bleInterface.calls, p1 = e.p2p; e.p2p = { ready: () => true }; chk('directa_por_internet_antes', /^p2p:/.test(String(e._link(nxB)))); e.p2p = p1;
+      const e = A.win.bleInterface.calls, p1 = e.p2p; e.p2p = { ready: () => true }; chk('directa_por_internet_antes', /^p2p:/.test(String(e._link(nxB)))); 
+      const g = A.win.bleInterface.gcall, gp = g._p2p; g._p2p = { ready: () => true }; e.p2p = null; chk('directa_antes_en_grupo', /^p2p:/.test(String(g._link(nxB)))); g._p2p = gp;
+      let abre = null; const bA = A.win.bleInterface, nl = bA._netLlego, cr = bA.net && bA.net.canReach; if (bA.net) bA.net.canReach = () => true; bA._netLlego = () => true;
+      e.p2p = { enabled: () => true, ready: () => false, trying: () => false, start: (n) => { abre = n; } }; const ra = e.call.p2pRetryAt; e.call.p2pRetryAt = 0; e._p2pTick(e.call); chk('prueba_la_directa', abre === nxB);
+      e.call.p2pRetryAt = ra; bA._netLlego = nl; if (bA.net) bA.net.canReach = cr; e.p2p = p1;
       nA.awCorta(); chk('sigue_por_bluetooth', (await waitFor(() => cam(A) === 'ble' && cam(B) === 'ble', 8000)) !== null && (await voz(A)) && (await voz(B)));
     }
     chk('misma_llamada', (A.win.bleInterface.calls.call || {}).state === 'active' && (B.win.bleInterface.calls.call || {}).state === 'active');
@@ -136,11 +150,12 @@ async function caso(nombre, on, extra, red) {
   [A, B].forEach((x) => { try { x.win.close(); } catch (e) {} });
   return { caso: nombre, anuncia, s1, listo, s2, porAw, pedidos, fallos: mal, resultado: mal.length ? 'FALLO' : 'OK' };
 }
-const CASOS = [['encendido', true], ['apagado', false], ['falla', true, { awFail: true }], ['conwifi', true, null, true], ['cruce', true], ['archivo', true], ['otroviejo', true],
+const CASOS = [['encendido', true], ['wifiluego', true], ['apagado', false], ['falla', true, { awFail: true }], ['conwifi', true, null, true], ['cruce', true], ['archivo', true], ['otroviejo', true],
   ['llamada', true, {}], ['llamadaapagado', false, {}], ['grande', true, { awBps: 4e6 }], ['grandecorte', true, { awBps: 4e6, l2Bps: 3e6 }], ['grandeno', true, { awPuertoNo: true, l2Bps: 3e6 }], ['grandeapagado', false, { l2Bps: 3e6 }]];
 // Cada caso en su proceso (cada uno tiene su aire y sus teléfonos), de cuatro en cuatro
+const MALOS = [];
 const aparte = (n) => new Promise((ok) => { let out = ''; const h = require('child_process').spawn(process.execPath, [__filename, buildDir, '--solo=' + n]);
-  h.stdout.on('data', (d) => { out += d; }); h.stderr.on('data', (d) => { out += d; }); h.on('close', (c) => { console.log(out.trim()); ok(c !== 0); }); });
+  h.stdout.on('data', (d) => { out += d; }); h.stderr.on('data', (d) => { out += d; }); h.on('close', (c) => { console.log(out.trim()); const m = /"fallos":(\[.+?\]),"resultado"/.exec(out); if (c !== 0) MALOS.push(n + ' ' + (m ? m[1] : 'sin resultado').slice(0, 300)); ok(c !== 0); }); });
 (async () => {
   let mal = 0;
   if (solo) {
@@ -150,5 +165,5 @@ const aparte = (n) => new Promise((ok) => { let out = ''; const h = require('chi
   }
   const cola = CASOS.map((c) => c[0]);
   await Promise.all([0, 1, 2, 3].map(async () => { while (cola.length) if (await aparte(cola.shift())) mal++; }));
-  console.log('AWAREENLACE ' + JSON.stringify({ resultado: mal ? 'FALLO' : 'OK' })); process.exit(mal ? 1 : 0);
+  MALOS.forEach((m) => console.log('MAL ' + m)); console.log('AWAREENLACE ' + JSON.stringify({ resultado: mal ? 'FALLO' : 'OK' })); process.exit(mal ? 1 : 0);
 })().catch((e) => { console.log('FALLO ' + (e && e.stack)); process.exit(1); });
