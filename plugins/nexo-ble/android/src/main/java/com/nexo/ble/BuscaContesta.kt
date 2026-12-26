@@ -8,95 +8,109 @@ import java.util.Base64
  * F-165/F-166, pieza 5: a quién se contesta y cuándo. Cada pregunta se contesta una vez aunque la app se cierre a mitad: se apunta como pendiente antes
  * de contestar. 20 al momento; desde ahí, cada hora las de la hora anterior, hasta 100 al día (dueño 26-12); lo que sobra, al día siguiente. 200
  * comprobaciones de certificados por hora; lo que no cabe espera en disco, con límite. Lo que no se guarda no se pierde: quien busca lo repite cada día.
- * Sin disco ni reloj: [lee] y [guarda] (true = quedó escrito); hoy = GwRecipHome.hoy y ms = GwRecipHome.ahora, que no se mueven cambiando la fecha.
+ * Sin disco ni reloj: [lee] y [guarda] (true = quedó escrito); la hora, en [BuscaHora], y ms = GwRecipHome.ahora.
  */
-class BuscaContesta(private val lee: () -> String, private val guarda: (String) -> Boolean) {
-    /** Lo necesario para contestar. [etiqueta] y [dia]: los de la pregunta. */
-    class Pendiente(val rid: ByteArray, val clase: String, val dia: String, val etiqueta: ByteArray, val pkR: ByteArray, val buzR: ByteArray)
-    /** Sin comprobar todavía. [id]: el resumen de su contenido. PORQUÉ no la rid: aún no se sabe si es de verdad, y otra con la misma no puede quitarle el sitio. */
+class BuscaContesta(lee: () -> String, guarda: (String) -> Boolean) {
+    private val disco = BuscaDisco(lee, guarda)
+    /** Lo necesario para contestar. [id]: su reto, en hexadecimal. PORQUÉ no la rid: otro puede copiarla en una suya; el reto lo firma un chip y ata la
+     *  pregunta entera. [etiqueta] y [dia]: los de la pregunta. */
+    class Pendiente(val id: String, val rid: ByteArray, val clase: String, val dia: String, val etiqueta: ByteArray, val pkR: ByteArray, val buzR: ByteArray)
+    /** Buena, menos lo que aún no se puede mirar. [id]: su reto, como en [Pendiente]: la misma, vuelta a cerrar, no ocupa otro sitio. */
     class Espera(val id: String, val clase: String, val dia: String)
 
-    /** [n]: veces empezada sin acabar. [gastada]: ya cuenta en el día. */
-    private class P(val p: Pendiente, var at: Long, var n: Int, var gastada: Boolean)
+    /** [at]: cuándo llegó. [desde]: cuándo llegó o se intentó por última vez. [n]: veces empezada sin acabar. [cuenta]: la del día en que se contó
+     *  (BuscaDia.n), o 0. [env]: veces enviada sin que ningún relé contestara. */
+    private class P(val p: Pendiente, val at: Long, var desde: Long, var n: Int, var cuenta: Int, var env: Int)
     private class Hoja(texto: String, val ms: Long) {
-        var d = 0; var hoy = 0; var h0 = 0L; var h = 0
+        var d = BuscaDia(null); var hoy = 0; var h0 = 0L; var h = 0
         val p = ArrayList<P>(); val c = LinkedHashMap<String, Long>(); val e = ArrayList<Pair<Espera, Long>>(); val u = LinkedHashMap<Pair<String, String>, Long>()
         init {
             try {
-                val j = JSONObject(texto.ifEmpty { "{}" }); d = j.optInt("d"); hoy = j.optInt("n"); h0 = j.optLong("h0"); h = j.optInt("h")
-                for (x in filas(j, "p")) p.add(P(Pendiente(un(x.getString(0)), x.getString(1), x.getString(2), un(x.getString(3)), un(x.getString(4)), un(x.getString(5))), viva(x.getLong(6)) ?: continue, x.getInt(7), x.getInt(8) == 1))
+                val j = JSONObject(texto.ifEmpty { "{}" }); d = BuscaDia(j.optJSONObject("d")); hoy = j.optInt("n"); h0 = j.optLong("h0"); h = j.optInt("h")
+                for (x in filas(j, "p")) p.add(P(Pendiente(x.getString(0), un(x.getString(1)), x.getString(2), x.getString(3), un(x.getString(4)), un(x.getString(5)), un(x.getString(6))), viva(x.getLong(7)) ?: continue, minOf(x.getLong(8), ms), x.getInt(9), x.getInt(10), x.getInt(11)))
                 for (x in filas(j, "c")) c[x.getString(0)] = viva(x.getLong(1)) ?: continue
                 for (x in filas(j, "e")) e.add(Pair(Espera(x.getString(0), x.getString(1), x.getString(2)), viva(x.getLong(3)) ?: continue))
                 for (x in filas(j, "u")) u[Pair(x.getString(0), x.getString(1))] = viva(x.getLong(2), PUERTA_MS) ?: continue
-            } catch (_: Exception) { d = 0; hoy = 0; h0 = 0L; h = 0; p.clear(); c.clear(); e.clear(); u.clear() }
+            } catch (_: Exception) { d = BuscaDia(null); hoy = 0; h0 = 0L; h = 0; p.clear(); c.clear(); e.clear(); u.clear() }
         }
         /** Cuándo llegó, o null si ya no cuenta. Si la hora estaba adelantada y se corrigió, desde ahora. */
         private fun viva(at: Long, vive: Long = VISTA_MS): Long? = minOf(at, ms).takeIf { ms - it < vive }
         private fun filas(j: JSONObject, k: String): List<JSONArray> = j.optJSONArray(k)?.let { l -> List(l.length()) { l.getJSONArray(it) } } ?: emptyList()
         fun texto(): String {
-            val lp = JSONArray(); p.forEach { x -> x.p.let { lp.put(JSONArray().put(b64(it.rid)).put(it.clase).put(it.dia).put(b64(it.etiqueta)).put(b64(it.pkR)).put(b64(it.buzR)).put(x.at).put(x.n).put(if (x.gastada) 1 else 0)) } }
+            val lp = JSONArray(); p.forEach { x -> x.p.let { lp.put(JSONArray().put(it.id).put(b64(it.rid)).put(it.clase).put(it.dia).put(b64(it.etiqueta)).put(b64(it.pkR)).put(b64(it.buzR)).put(x.at).put(x.desde).put(x.n).put(x.cuenta).put(x.env)) } }
             val lc = JSONArray(); c.forEach { (k, at) -> lc.put(JSONArray().put(k).put(at)) }
             val le = JSONArray(); e.forEach { (x, at) -> le.put(JSONArray().put(x.id).put(x.clase).put(x.dia).put(at)) }
             val lu = JSONArray(); u.forEach { (k, at) -> lu.put(JSONArray().put(k.first).put(k.second).put(at)) }
-            return JSONObject().put("d", d).put("n", hoy).put("h0", h0).put("h", h).put("p", lp).put("c", lc).put("e", le).put("u", lu).toString()
+            return JSONObject().put("d", d.json()).put("n", hoy).put("h0", h0).put("h", h).put("p", lp).put("c", lc).put("e", le).put("u", lu).toString()
         }
-        fun una(rid: ByteArray): P? = p.firstOrNull { it.p.rid.contentEquals(rid) }
-        fun vista(rid: ByteArray) = c.containsKey(b64(rid)) || una(rid) != null
-        fun acaba(x: P) { p.remove(x); c[b64(x.p.rid)] = x.at }
+        fun una(id: String): P? = p.firstOrNull { it.p.id == id }
+        fun vista(id: String) = c.containsKey(id) || una(id) != null
+        fun acaba(x: P) { p.remove(x); c[x.p.id] = x.at }
+        fun gastadas() = if (ms - h0 in 0 until HORA_MS) h else 0
     }
-    private inline fun <T> hoja(ms: Long, f: (Hoja) -> T): T = synchronized(CANDADO) { f(Hoja(lee(), ms)) }
+    private inline fun <T> hoja(ms: Long, f: (Hoja) -> T): T = synchronized(CANDADO) { f(Hoja(disco.lee(), ms)) }
 
     /** ¿Ya se contestó o está por contestar? */
-    fun vista(rid: ByteArray, ms: Long): Boolean = hoja(ms) { it.vista(rid) }
+    fun vista(id: String, ms: Long): Boolean = hoja(ms) { it.vista(id) }
+    /** ¿Cabe otra por contestar y queda del tope de la hora? Si no, comprobarla no sirve de nada todavía. */
+    fun puede(ms: Long): Boolean = hoja(ms) { x -> x.p.size < PENDIENTES && x.gastadas() < COMPRUEBA_HORA }
 
     /** ¿Se puede comprobar otro certificado en esta hora? Y lo gasta. */
     fun tope(ms: Long): Boolean = hoja(ms) { x ->
-        if (ms - x.h0 !in 0 until HORA_MS) { x.h0 = ms; x.h = 0 }
-        if (x.h >= COMPRUEBA_HORA) false else { x.h++; guarda(x.texto()) }
+        val van = x.gastadas(); if (van == 0) x.h0 = ms
+        if (van >= COMPRUEBA_HORA) false else { x.h = van + 1; disco.guarda(x.texto()) }
     }
 
     /** Comprobada: queda por contestar. false = ya estaba, no caben más o no se pudo escribir. */
     fun apunta(p: Pendiente, ms: Long): Boolean = hoja(ms) { x ->
-        if (x.vista(p.rid) || x.p.size >= PENDIENTES) false else { x.p.add(P(p, ms, 0, false)); guarda(x.texto()) }
+        if (x.vista(p.id) || x.p.size >= PENDIENTES) false else { x.p.add(P(p, ms, ms, 0, 0, 0)); disco.guarda(x.texto()) }
     }
 
     /**
-     * La siguiente que toca contestar ahora, o null. Al darla ya cuenta en el día; si el proceso muere, vuelve a salir sin contar otra vez, y a la tercera
-     * se deja. Quien llama va de una en una y cierra cada una con [contestada] o [noSalio].
-     * [enLinea]: false = tiene apagado «en línea»: nada al momento. [fase]: dónde empieza la hora de este teléfono, sin que nadie de fuera lo sepa:
+     * La siguiente que toca contestar ahora, o null. Al darla ya cuenta en el día; si el proceso muere o no sale, vuelve a salir ese día sin contar otra
+     * vez (otro día sí: cuenta el día en que sale), y a la tercera caída se deja. Quien llama va de una en una y cierra cada una con [contestada] o [noSalio].
+     * [enLinea]: false = tiene apagado «en línea»: nada al momento, tampoco lo que se quedó a medias. [fase]: dónde empieza la hora de este teléfono, sin que nadie de fuera lo sepa:
      * si no, preguntando un minuto antes de la hora se vería si está conectado.
      */
-    fun toma(ms: Long, hoy: Int, fase: Long, enLinea: Boolean): Pendiente? = hoja(ms) { x ->
-        if (BuscaPide.otroDia(x.d, hoy)) { x.d = hoy; x.hoy = 0 }
+    fun toma(t: BuscaHora, fase: Long, enLinea: Boolean): Pendiente? = hoja(t.ms) { x ->
+        val ms = t.ms; val va = x.d.mira(t); if (va == BuscaDia.Va.OTRA) x.hoy = 0
         x.p.filter { it.n >= INTENTOS }.forEach { x.acaba(it) }
         val hora = Math.floorDiv(ms + fase, HORA_MS)
-        val s = x.p.firstOrNull { it.gastada || (enLinea && x.hoy < CONTESTA_YA) || (x.hoy < CONTESTA_DIA && Math.floorDiv(it.at + fase, HORA_MS) < hora) }
-        if (s != null) { s.n++; if (!s.gastada) { s.gastada = true; x.hoy++ } }
-        if (s != null && guarda(x.texto())) s.p else null
+        val s = x.p.firstOrNull {
+            val paso = Math.floorDiv(it.desde + fase, HORA_MS) < hora
+            if (it.cuenta == x.d.n) enLinea || paso else (enLinea && x.hoy < CONTESTA_YA) || (paso && x.hoy < CONTESTA_DIA)
+        }
+        if (s == null) { if (va == BuscaDia.Va.APUNTA) disco.guarda(x.texto()); return@hoja null }
+        s.n++; s.desde = ms; if (s.cuenta != x.d.n) { s.cuenta = x.d.n; x.hoy++ }
+        if (disco.guarda(x.texto())) s.p else null
     }
-    fun contestada(rid: ByteArray, ms: Long): Boolean = hoja(ms) { x -> x.una(rid)?.let { x.acaba(it); guarda(x.texto()) } ?: true }
-    /** No se pudo publicar (sin internet): sigue pendiente, detrás de las demás, y no cuenta como caída. */
-    fun noSalio(rid: ByteArray, ms: Long): Boolean = hoja(ms) { x -> x.una(rid)?.let { it.n = maxOf(0, it.n - 1); x.p.remove(it); x.p.add(it); guarda(x.texto()) } ?: true }
+    fun contestada(id: String, ms: Long): Boolean = hoja(ms) { x -> x.una(id)?.let { x.acaba(it); disco.guarda(x.texto()) } ?: true }
+    /** No se pudo publicar: sigue pendiente, detrás de las demás, y no cuenta como caída. [enviada]: salió, pero ningún relé dijo que sí; a la quinta se da
+     *  por contestada: lo normal es que la tengan. */
+    fun noSalio(id: String, enviada: Boolean, ms: Long): Boolean = hoja(ms) { x -> x.una(id)?.let { it.n = maxOf(0, it.n - 1); if (enviada) it.env++; x.p.remove(it); if (it.env >= ENVIOS) x.acaba(it) else x.p.add(it); disco.guarda(x.texto()) } ?: true }
+
+    /** Las que están por contestar (su id). */
+    fun pendientes(ms: Long): List<String> = hoja(ms) { x -> x.p.map { it.p.id } }
 
     /** Antes de dar un boleto de la puerta de ese día: que quede dicho que hay que escucharla. */
-    fun abrePuerta(clase: String, dia: String, ms: Long): Boolean = hoja(ms) { x -> x.u[Pair(clase, dia)] = ms; guarda(x.texto()) }
+    fun abrePuerta(clase: String, dia: String, ms: Long): Boolean = hoja(ms) { x -> x.u[Pair(clase, dia)] = ms; disco.guarda(x.texto()) }
     /** Las puertas (clase y día) que se escuchan: 15 días desde su último boleto. */
     fun puertas(ms: Long): List<Pair<String, String>> = hoja(ms) { x -> x.u.keys.toList() }
 
-    /** Se deja esperando (tope de la hora, o lista de retiradas vieja). true = quien llama guarda su contenido. */
+    /** Se deja esperando (tope de la hora, no caben más por contestar, lista de retiradas vieja o la hora de aquí atrasada). true = quien llama guarda su contenido. */
     fun espera(q: Espera, ms: Long): Boolean = hoja(ms) { x ->
-        if (x.e.any { it.first.id == q.id }) true else if (x.e.size >= ESPERAN) false else { x.e.add(Pair(q, ms)); guarda(x.texto()) }
+        if (x.e.any { it.first.id == q.id }) true else if (x.e.size >= ESPERAN) false else { x.e.add(Pair(q, ms)); disco.guarda(x.texto()) }
     }
     /** Las que esperan, la más antigua primero. Lo guardado que no esté aquí se tira. */
     fun esperan(ms: Long): List<Espera> = hoja(ms) { x -> x.e.map { it.first } }
-    fun saca(id: String, ms: Long): Boolean = hoja(ms) { x -> if (x.e.removeAll { it.first.id == id }) guarda(x.texto()) else true }
+    fun saca(id: String, ms: Long): Boolean = hoja(ms) { x -> if (x.e.removeAll { it.first.id == id }) disco.guarda(x.texto()) else true }
 
     /** Apagó que lo encuentren por esa clase: lo que faltaba no se contesta, tampoco si lo vuelve a encender. */
-    fun olvida(clase: String, ms: Long): Boolean = hoja(ms) { x -> x.p.filter { it.p.clase == clase }.forEach { x.acaba(it) }; x.e.removeAll { it.first.clase == clase }; x.u.keys.removeAll { it.first == clase }; guarda(x.texto()) }
+    fun olvida(clase: String, ms: Long): Boolean = hoja(ms) { x -> x.p.filter { it.p.clase == clase }.forEach { x.acaba(it) }; x.e.removeAll { it.first.clase == clase }; x.u.keys.removeAll { it.first == clase }; disco.guarda(x.texto()) }
 
     companion object {
         const val CONTESTA_YA = 20; const val CONTESTA_DIA = 100; const val COMPRUEBA_HORA = 200
-        const val PENDIENTES = 300; const val ESPERAN = 50; const val INTENTOS = 3
+        const val PENDIENTES = 300; const val ESPERAN = 50; const val INTENTOS = 3; const val ENVIOS = 5
         const val VISTA_MS = 9 * 86_400_000L // una pregunta vale 7 días: más tarde ya no se abre
         const val PUERTA_MS = 15 * 86_400_000L
         private const val HORA_MS = 3_600_000L

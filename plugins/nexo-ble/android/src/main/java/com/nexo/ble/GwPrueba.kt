@@ -28,7 +28,8 @@ object GwPrueba {
     const val PIDE_DESDE = 25_600   // se pide cuando ya lleva esto del día: no a quien solo manda un texto
     const val ESPERA = "espera"     // sin terminar de mirar: se gastó el tope
     const val RETO_MS = 180_000L
-    private const val MAX_CERTS = 6
+    private const val MAX_CERTS = 6 // los que caben en un comprobante de internet prestado
+    private const val MAX_CADENA = 10 // F-165/F-166: el formato de buscar deja hasta 10
     private const val MAX = 24_576
     private const val EXT = "1.3.6.1.4.1.11129.2.1.17"
 
@@ -89,10 +90,10 @@ object GwPrueba {
     // ----- comprobar -----
     /** "" = es la app oficial en un teléfono sin modificar, y contesta a este reto; si no, por qué no (para el registro).
      *  [revocadas]: las de [leeRevocadas]; null = no se mira (internet prestado). [minima]: la versión de la app más vieja que vale.
-     *  Primero lo que se ve sin comprobar firmas; luego las firmas, desde la raíz. [tope]: se pregunta una vez, con la primera firma buena y antes de seguir; false = [ESPERA]. PORQUÉ ahí: lo que no
-     *  viene de la raíz de Google se cae en la primera firma, sin gastar de lo que se puede comprobar por hora. */
+     *  Primero lo que se ve sin comprobar firmas; luego las firmas, desde la raíz. [tope]: se pregunta una vez y al final, con todo bueno; false = [ESPERA]. PORQUÉ ahí: los certificados
+     *  de encima son públicos, y con ellos pegados a una hoja falsa se gastaba lo que se puede comprobar por hora. */
     fun comprueba(cadena: List<ByteArray>, reto: ByteArray, ahora: Long, raices: List<PublicKey> = RAICES, oficiales: Map<String, Set<String>> = OFICIALES, revocadas: Set<String>? = null, minima: Long = 0, tope: (() -> Boolean)? = null): String {
-        if (cadena.size !in 2..MAX_CERTS) return "cadena de ${cadena.size}"
+        if (cadena.size !in 2..MAX_CADENA) return "cadena de ${cadena.size}"
         return try {
             val f = CertificateFactory.getInstance("X.509"); val c = cadena.map { f.generateCertificate(ByteArrayInputStream(it)) as X509Certificate }
             // Lo que dice el chip, solo en el primero: quien tenga una llave buena podría firmar con ella otra que diga lo que quiera
@@ -104,11 +105,10 @@ object GwPrueba {
             // Hasta aquí nada está comprobado: solo sirve para decir que no sin gastar. Las firmas, desde la raíz
             val esRaiz = raices.firstOrNull { it.encoded.contentEquals(c.last().publicKey.encoded) }
             val raiz = esRaiz ?: raices.firstOrNull { r -> try { c.last().verify(r); true } catch (_: Exception) { false } } ?: return "raíz desconocida"
-            if (esRaiz == null && tope?.invoke() == false) return ESPERA
-            for (i in c.size - 2 downTo 0) { c[i].verify(c[i + 1].publicKey); if (esRaiz != null && i == c.size - 2 && tope?.invoke() == false) return ESPERA }
+            for (i in c.size - 2 downTo 0) c[i].verify(c[i + 1].publicKey)
             // Fechas: con la raíz RSA hay cadenas vencidas que Google da por buenas; con la nueva, sí. La del primero la pone la app
             if (raiz.algorithm != "RSA" && (1 until c.size).any { ahora < c[it].notBefore.time - DIA_MS || ahora > c[it].notAfter.time + DIA_MS }) return "vencida"
-            ""
+            if (tope?.invoke() == false) ESPERA else ""
         } catch (e: Exception) { "no se puede leer: ${e.javaClass.simpleName}" }
     }
 

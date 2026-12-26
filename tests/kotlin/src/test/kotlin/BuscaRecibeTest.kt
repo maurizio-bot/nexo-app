@@ -1,5 +1,6 @@
 import com.nexo.ble.BuscaContesta
 import com.nexo.ble.BuscaFormato
+import com.nexo.ble.BuscaHora
 import com.nexo.ble.BuscaRecibe
 import com.nexo.ble.GwPrueba
 import org.json.JSONObject
@@ -11,90 +12,155 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.test.*
 
-/** F-165/F-166, pieza 5: lo que hace el nativo con una pregunta, en orden. El comprobante, el disco y el relé son de mentira. */
-class BuscaRecibeTest {
+/** F-165/F-166, pieza 5: lo que hace el nativo con una pregunta, en orden. El disco y el relé son de mentira; el comprobante, también, salvo donde se dice. */
+class BuscaRecibeTest : FabricaChip() {
     private val v = JSONObject(java.io.File("../vectores/busca_formato.json").readText()); private val q = v.getJSONObject("pregunta")
-    private val claro = JSONObject(q.getString("claro")); private val H = 3_600_000L
-    private val BASE = ByteArray(32) { 7 }; private val DIA = q.getString("dia"); private val T = claro.getLong("ts") * 1000
+    private val claro = JSONObject(q.getString("claro")); private val H = 3_600_000L; private val D = 24 * H
+    private val BASE = ByteArray(32) { 7 }; private val FECHA = q.getString("dia"); private val T = claro.getLong("ts") * 1000
     private fun un(s: String) = Base64.getDecoder().decode(s)
     private fun a64(b: ByteArray) = Base64.getEncoder().encodeToString(b)
     private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray())
 
-    private fun pregunta(i: Int, clase: String = "correo", dia: String = DIA, iv: Int = i): String {
-        val texto = q.getString("claro").replace(claro.getString("rid"), a64(sha("rid $i").copyOf(16))).toByteArray()
+    /** [ts]: su hora. [cert]: los del chip para su reto; null = los del ejemplo. */
+    private fun pregunta(i: Int, clase: String = "correo", dia: String = FECHA, iv: Int = i, ts: Long = T / 1000, buz: String = claro.getString("buzR"), cert: ((ByteArray) -> List<ByteArray>)? = null): String {
+        val rid = sha("rid $i").copyOf(16); var t = q.getString("claro").replace(claro.getString("rid"), a64(rid)).replace("\"ts\":${T / 1000},", "\"ts\":$ts,").replace(claro.getString("buzR"), buz)
+        if (cert != null) t = t.substringBefore("\"cert\":") + "\"cert\":[" + cert(MessageDigest.getInstance("SHA-256").digest(BuscaFormato.lv("nexo-bq-1", BuscaFormato.etiqueta(clase, BASE, dia).second, dia, rid, ts, un(claro.getString("pkR")), un(buz)))).joinToString(",") { "\"" + a64(it) + "\"" } + "]}"
+        val texto = t.toByteArray()
         val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(BuscaFormato.llave(clase, BASE), "AES"), GCMParameterSpec(128, sha("iv $iv").copyOf(12))); updateAAD(BuscaFormato.lv("nexo-bq-1", BuscaFormato.etiqueta(clase, BASE, dia).second, dia)) }
         return a64(byteArrayOf(1) + sha("iv $iv").copyOf(12) + c.doFinal(ByteBuffer.allocate(24576).putInt(texto.size).put(texto).array()))
     }
 
     // ----- el teléfono de mentira -----
-    private var disco = ""; private val cajon = LinkedHashMap<String, String>(); private var retiradas: Set<String>? = setOf("ab"); private var malo = ""; private var primeraMala = false; private var miradas = 0
-    private var red = true; private val publicado = ArrayList<Pair<String, String>>(); private val retos = ArrayList<String>(); private var certs = listOf(ByteArray(900)); private var fichas: BuscaRecibe.Ficha? = BuscaRecibe.Ficha("Ana", listOf(ByteArray(3000), ByteArray(0)), "a…@example.com", "")
+    private var disco = ""; private val cajon = LinkedHashMap<String, String>(); private var retiradas: Set<String>? = setOf("ab"); private var malo = ""; private var miradas = 0
+    private var red = BuscaRecibe.Salida.SI; private var conectado = true; private var cuando = 0L; private var deVerdad = false; private var falla = false; private var guardada = ""; private val publicado = ArrayList<Pair<String, String>>(); private val retos = ArrayList<String>(); private var certs = listOf(ByteArray(900)); private var fichas: BuscaRecibe.Ficha? = BuscaRecibe.Ficha("Ana", listOf(ByteArray(3000), ByteArray(0)), "a…@example.com", "")
     private var azares = 0; private val azar = { n: Int -> sha("azar ${azares++}").copyOf(n) }
     private val cuenta get() = BuscaContesta({ disco }, { disco = it; true })
     private val tel = object : BuscaRecibe.Telefono {
         override fun base(clase: String, dia: String) = if (dia.startsWith("2026-12")) BASE else null
         override fun retiradas() = this@BuscaRecibeTest.retiradas
-        override fun comprueba(cert: List<ByteArray>, reto: ByteArray, retiradas: Set<String>, tope: () -> Boolean): String { miradas++; if (primeraMala) return "raíz desconocida"; if (!tope()) return GwPrueba.ESPERA; return malo }
-        override fun guarda(id: String, contenido: String): Boolean { cajon[id] = contenido; return true }
+        override fun comprueba(cert: List<ByteArray>, reto: ByteArray, cuando: Long, retiradas: Set<String>, tope: () -> Boolean): String {
+            miradas++; this@BuscaRecibeTest.cuando = cuando
+            if (deVerdad) return GwPrueba.comprueba(cert, reto, AHORA, listOf(raiz.public), NUESTRAS, retiradas, tope = tope)
+            return malo.ifEmpty { if (!tope()) GwPrueba.ESPERA else "" }
+        }
+        override fun guarda(id: String, contenido: String): Boolean { cajon[id] = contenido; if (id.startsWith("r-")) guardada = contenido; return true }
         override fun lee(id: String) = cajon[id]
         override fun tira(id: String) { cajon.remove(id) }
         override fun cajon() = cajon.keys.toList()
-        override fun ficha(clase: String) = fichas
-        override fun certifica(reto: ByteArray): List<ByteArray>? { retos.add(a64(reto)); return certs.ifEmpty { null } }
+        override fun ficha(clase: String) = if (falla) throw IllegalStateException("llaves sin abrir") else fichas
+        override fun certifica(reto: ByteArray): List<ByteArray>? { retos.add(a64(reto)); return certs }
         override fun secreto() = ByteArray(32) { 5 }
         override fun azar(n: Int) = this@BuscaRecibeTest.azar(n)
-        override fun publica(buzon: ByteArray, contenido: String): Boolean { if (red) publicado.add(a64(buzon) to contenido); return red }
+        override fun conectado() = this@BuscaRecibeTest.conectado
+        override fun publica(buzon: ByteArray, contenido: String): BuscaRecibe.Salida { if (red != BuscaRecibe.Salida.NO) publicado.add(a64(buzon) to contenido); return red }
     }
-    private val r get() = BuscaRecibe(cuenta, tel)
-    private fun contesta(ms: Long = T, enLinea: Boolean = true) = r.contesta(ms, 10, 0, enLinea)
+    private var r = BuscaRecibe(cuenta, tel)
+    private fun contesta(ms: Long = T, enLinea: Boolean = true) = r.contesta(BuscaHora(Math.floorDiv(ms, D).toInt(), ms, ms, 1), enLinea)
 
     @Test fun laBuenaQuedaPendienteYSeContestaUnaVez() {
-        assertEquals(BuscaRecibe.PENDIENTE, r.llega(pregunta(1), "correo", DIA, T)); assertEquals(1, contesta()); assertEquals(claro.getString("buzR"), publicado.single().first)
-        assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(1), "correo", DIA, T)); assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(1, iv = 99), "correo", DIA, T), "la misma, vuelta a cerrar"); assertEquals(1, miradas, "ni se comprueba"); assertEquals(0, contesta())
+        assertEquals(BuscaRecibe.PENDIENTE, r.llega(pregunta(1), "correo", FECHA, T)); assertEquals(1, contesta()); assertEquals(claro.getString("buzR"), publicado.single().first)
+        assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(1), "correo", FECHA, T)); assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(1, iv = 99), "correo", FECHA, T), "la misma, vuelta a cerrar"); assertEquals(1, miradas, "ni se comprueba"); assertEquals(0, contesta())
         assertEquals(listOf("correo" to java.time.Instant.ofEpochMilli(T).toString().substring(0, 10)), cuenta.puertas(T))
     }
 
     @Test fun loQueNoValeSeTiraSinDejarRastro() {
-        malo = "otro reto"; assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(1), "correo", DIA, T)); malo = ""
-        assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(1), "numero", DIA, T), "otra clase"); assertEquals(BuscaRecibe.FUERA, r.llega("AAAA", "correo", DIA, T)); assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(1), "correo", "2027-01-05", T), "sin la base de ese mes")
-        assertEquals(1, miradas); assertTrue(cajon.isEmpty()); assertEquals(0, contesta()); assertEquals(BuscaRecibe.PENDIENTE, r.llega(pregunta(1), "correo", DIA, T), "la buena con esa rid no se pierde")
+        malo = "otro reto"; assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(1), "correo", FECHA, T)); malo = ""
+        assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(1), "numero", FECHA, T), "otra clase"); assertEquals(BuscaRecibe.FUERA, r.llega("AAAA", "correo", FECHA, T)); assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(1), "correo", "2027-01-05", T), "sin la base de ese mes")
+        assertEquals(1, miradas); assertTrue(cajon.isEmpty()); assertEquals(0, contesta()); assertEquals(BuscaRecibe.PENDIENTE, r.llega(pregunta(1, iv = 5), "correo", FECHA, T), "la buena con esa rid no se pierde")
     }
 
     @Test fun sinListaDeRetiradasEsperaYNoGasta() {
-        retiradas = null; assertEquals(BuscaRecibe.ESPERA, r.llega(pregunta(1), "correo", DIA, T)); assertEquals(BuscaRecibe.ESPERA, r.llega(pregunta(1), "correo", DIA, T)); assertEquals(1, cajon.size); assertEquals(0, miradas)
+        retiradas = null; repeat(3) { assertEquals(BuscaRecibe.ESPERA, r.llega(pregunta(1), "correo", FECHA, T)) }; assertEquals(1, cajon.size); assertTrue(cuenta.tope(T)); assertEquals(1, miradas, "la que ya espera no se mira otra vez")
         r.repasa(T); assertEquals(1, cajon.size); retiradas = setOf("ab"); r.repasa(T); assertTrue(cajon.isEmpty()); assertTrue(cuenta.esperan(T).isEmpty()); assertEquals(1, contesta())
     }
 
+    @Test fun sinListaDeRetiradasLaBasuraNoLlenaLaCola() {
+        retiradas = null; malo = "otro reto"; for (i in 0 until 60) assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(i), "correo", FECHA, T)); malo = ""
+        for (i in 0 until 60) assertEquals(BuscaRecibe.ESPERA, r.llega(pregunta(1, iv = 100 + i), "correo", FECHA, T)); assertEquals(1, cajon.size, "la misma, vuelta a cerrar, no ocupa otro sitio")
+        assertEquals(BuscaRecibe.ESPERA, r.llega(pregunta(2, iv = 200), "correo", FECHA, T))
+    }
+
     @Test fun conElTopeDeLaHoraEsperaYLuegoSigue() {
-        repeat(199) { cuenta.tope(T) }; for (i in 0 until 3) r.llega(pregunta(i), "correo", DIA, T)
-        assertEquals(2, cajon.size); miradas = 0; r.repasa(T + 1000); assertEquals(1, miradas, "gastado: no se prueban las demás"); assertEquals(2, cajon.size)
+        repeat(199) { cuenta.tope(T) }; for (i in 0 until 3) r.llega(pregunta(i), "correo", FECHA, T)
+        assertEquals(2, cajon.size); miradas = 0; r.repasa(T + 1000); assertEquals(0, miradas, "gastado: no se prueban"); assertEquals(2, cajon.size)
         r.repasa(T + H); assertTrue(cajon.isEmpty()); assertEquals(3, contesta(T + H))
     }
 
-    @Test fun laBasuraNoGastaDelTope() { primeraMala = true; for (i in 0 until 250) assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(i), "correo", DIA, T)); primeraMala = false; assertEquals(BuscaRecibe.PENDIENTE, r.llega(pregunta(300), "correo", DIA, T)) }
-
-    @Test fun conLaColaLlenaNoSeGuardaMas() {
-        retiradas = null; for (i in 0 until BuscaContesta.ESPERAN) r.llega(pregunta(i), "correo", DIA, T); assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(200), "correo", DIA, T)); assertEquals(BuscaContesta.ESPERAN, cajon.size)
-        cajon["huérfana"] = "x"; r.repasa(T); assertEquals(BuscaContesta.ESPERAN, cajon.size, "lo que no está en la lista se tira")
-        r.repasa(T + 9 * 24 * H); assertTrue(cajon.isEmpty())
+    private fun cadena(reto: ByteArray, firma: java.security.KeyPair = medio, serie: Long = 7) = listOf(cert(hoja, firma, desc(reto)), cert(medio, raiz, serie = serie), cert(raiz, raiz))
+    // Con GwPrueba de verdad: una hoja falsa con el reto exacto y los de encima buenos, que son públicos
+    @Test fun laBasuraNoGastaDelTope() {
+        deVerdad = true; val falsa = ec(); for (i in 0 until 210) assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(i) { cadena(it, falsa) }, "correo", FECHA, T))
+        assertEquals(BuscaRecibe.PENDIENTE, r.llega(pregunta(300) { cadena(it) }, "correo", FECHA, T)); assertEquals(1, contesta())
+    }
+    @Test fun laBasuraRepetidaNoSeMiraOtraVez() { malo = "otro reto"; repeat(20) { for (i in 0 until 5) r.llega(pregunta(i), "correo", FECHA, T) }; assertEquals(5, miradas) }
+    @Test fun laRetiradaQueEsperabaNoSeContesta() {
+        deVerdad = true; retiradas = null; assertEquals(BuscaRecibe.ESPERA, r.llega(pregunta(1) { cadena(it, serie = 0xabcd) }, "correo", FECHA, T)); assertEquals(BuscaRecibe.ESPERA, r.llega(pregunta(2) { cadena(it) }, "correo", FECHA, T))
+        retiradas = setOf("abcd"); r.repasa(T); assertEquals(1, contesta())
     }
 
-    @Test fun siLaClaseSeApagaNoSeContesta() { r.llega(pregunta(1), "correo", DIA, T); fichas = null; assertEquals(0, contesta()); fichas = BuscaRecibe.Ficha("Ana", listOf(ByteArray(0)), "", ""); assertEquals(0, contesta(), "tampoco si lo vuelve a encender"); assertTrue(publicado.isEmpty()) }
+    @Test fun conTrescientasPorContestarLasQueEsperanNoSePierden() {
+        for (i in 0 until BuscaContesta.PENDIENTES) assertTrue(cuenta.apunta(BuscaContesta.Pendiente("x$i", ByteArray(16), "correo", FECHA, ByteArray(32), ByteArray(65), ByteArray(32)), T))
+        assertEquals(BuscaRecibe.ESPERA, r.llega(pregunta(1), "correo", FECHA, T)); r.repasa(T + H); assertEquals(1, cajon.size)
+        for (i in 0 until BuscaContesta.PENDIENTES) cuenta.contestada("x$i", T); r.repasa(T + 2 * H); assertTrue(cajon.isEmpty()); assertEquals(1, contesta(T + 2 * H))
+    }
 
-    @Test fun sinInternetSeParaYSigueLuego() {
-        for (i in 0 until 3) r.llega(pregunta(i), "correo", DIA, T); red = false; assertEquals(0, contesta()); assertEquals(1, retos.size, "a la primera que no sale se deja"); red = true; assertEquals(3, contesta())
-        certs = emptyList(); r.llega(pregunta(9), "correo", DIA, T); assertEquals(0, contesta(), "el chip no pudo"); certs = listOf(ByteArray(900)); assertEquals(1, contesta())
+    @Test fun conLaHoraDeAquiAtrasadaEsperaYNoSePierde() {
+        val antes = T - 20 * H; assertEquals(BuscaRecibe.ESPERA, r.llega(pregunta(1), "correo", FECHA, antes)); r.repasa(antes + H); assertEquals(1, cajon.size); assertEquals(0, contesta(antes + H))
+        r.repasa(T); assertTrue(cajon.isEmpty()); assertEquals(1, contesta())
+    }
+
+    @Test fun losCertificadosSeMiranALaHoraDeLaPregunta() { retiradas = null; r.llega(pregunta(1), "correo", FECHA, T); retiradas = setOf("ab"); r.repasa(T + 5 * D); assertEquals(T, cuando); assertEquals(1, contesta(T + 5 * D)) }
+
+    @Test fun otraConLaMismaRidNoTapaLaBuena() { // con una llave filtrada se copia la rid en una pregunta propia
+        val mia = a64(ByteArray(32) { 9 }); r.llega(pregunta(1, buz = mia), "correo", FECHA, T); assertEquals(BuscaRecibe.PENDIENTE, r.llega(pregunta(1), "correo", FECHA, T)); assertEquals(2, contesta()); assertEquals(setOf(mia, claro.getString("buzR")), publicado.map { it.first }.toSet())
+    }
+
+    @Test fun conLaColaLlenaNoSeGuardaMas() {
+        retiradas = null; for (i in 0 until BuscaContesta.ESPERAN) r.llega(pregunta(i), "correo", FECHA, T); assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(200), "correo", FECHA, T)); assertEquals(BuscaContesta.ESPERAN, cajon.size)
+        cajon["huérfana"] = "x"; r.repasa(T); assertEquals(BuscaContesta.ESPERAN, cajon.size, "lo que no está en la lista se tira")
+        r.repasa(T + 9 * D); assertTrue(cajon.isEmpty())
+    }
+
+    @Test fun siLaClaseSeApagaNoSeContesta() { r.llega(pregunta(1), "correo", FECHA, T); fichas = null; assertEquals(0, contesta()); fichas = BuscaRecibe.Ficha("Ana", listOf(ByteArray(0)), "", ""); assertEquals(0, contesta(), "tampoco si lo vuelve a encender"); assertTrue(publicado.isEmpty()) }
+
+    @Test fun sinInternetNoSeEmpiezaYSigueLuego() {
+        for (i in 0 until 3) r.llega(pregunta(i), "correo", FECHA, T); conectado = false; assertEquals(0, contesta()); assertEquals(0, retos.size, "ni se crea la llave"); conectado = true
+        red = BuscaRecibe.Salida.NO; assertEquals(0, contesta()); assertEquals(1, retos.size, "a la primera que no sale se deja"); red = BuscaRecibe.Salida.SI; assertEquals(3, contesta())
+    }
+
+    @Test fun siElChipNoPuedeNoSePierde() {
+        r.llega(pregunta(9), "correo", FECHA, T); for (c in listOf(emptyList(), listOf(ByteArray(0)), List(11) { ByteArray(9) })) { certs = c; repeat(4) { assertEquals(0, contesta()) } }
+        certs = listOf(ByteArray(900)); assertEquals(1, contesta())
+    }
+
+    @Test fun unFalloDelTelefonoNoPierdeLaPregunta() { r.llega(pregunta(1), "correo", FECHA, T); falla = true; repeat(5) { assertEquals(0, contesta()) }; falla = false; assertEquals(1, contesta()) }
+
+    @Test fun unaFichaQueNoCabeSeRecorta() {
+        fichas = BuscaRecibe.Ficha("ñ".repeat(59) + "a😀b\ud83d", listOf(ByteArray(9000), ByteArray(100)), "a".repeat(400), "1".repeat(99)); r.llega(pregunta(1), "correo", FECHA, T); assertEquals(1, contesta())
+        assertEquals("ñ".repeat(59) + "a", BuscaFormato.corta("ñ".repeat(59) + "a😀b", 120)); assertEquals("a😀", BuscaFormato.corta("a\udc00😀\ud83d", 120)); assertEquals("ab", BuscaFormato.corta("abc", 2))
+    }
+
+    @Test fun siElReleNoContestaSeMandaLaMismaYConTope() {
+        r.llega(pregunta(1), "correo", FECHA, T); red = BuscaRecibe.Salida.SIN_OK; repeat(3) { contesta() }; r = BuscaRecibe(cuenta, tel); r.repasa(T); repeat(9) { contesta() }
+        assertEquals(5, publicado.size); assertEquals(1, publicado.toSet().size, "otra distinta gastaría de lo que comprueba quien busca"); assertEquals(1, retos.size); r.repasa(T); assertTrue(cajon.isEmpty())
+    }
+    @Test fun siSeCierraEntrePublicarYApuntarSaleLaMisma() {
+        r.llega(pregunta(1), "correo", FECHA, T); val antes = disco; contesta(); val tomada = publicado.single(); disco = antes; cajon["r-" + cuenta.pendientes(T).single()] = guardada
+        assertEquals(1, contesta(T + D)); assertEquals(tomada, publicado.last())
+    }
+    @Test fun siApagaAlgoMientrasNoSeMandaLaVieja() {
+        r.llega(pregunta(1), "correo", FECHA, T); red = BuscaRecibe.Salida.SIN_OK; contesta(); fichas = BuscaRecibe.Ficha("Ana", listOf(ByteArray(0)), "", ""); contesta(); assertEquals(2, publicado.toSet().size); assertEquals(2, retos.toSet().size)
     }
 
     @Test fun siNoCabeBajaLaFotoYSiNoSeDeja() {
-        certs = listOf(ByteArray(16_000)); r.llega(pregunta(1), "correo", DIA, T); assertEquals(1, contesta()); assertEquals(2, retos.toSet().size, "otro comprobante: ata la ficha entera")
-        certs = listOf(ByteArray(20_000)); r.llega(pregunta(2), "correo", DIA, T); assertEquals(0, contesta()); certs = listOf(ByteArray(900)); assertEquals(0, contesta(), "no se queda dando vueltas")
+        certs = listOf(ByteArray(16_000)); r.llega(pregunta(1), "correo", FECHA, T); assertEquals(1, contesta()); assertEquals(2, retos.toSet().size, "otro comprobante: ata la ficha entera")
+        certs = listOf(ByteArray(20_000)); r.llega(pregunta(2), "correo", FECHA, T); assertEquals(0, contesta()); certs = listOf(ByteArray(900)); assertEquals(0, contesta(), "no se queda dando vueltas")
     }
 
     @Test fun laRespuestaSeAbreConLaLlaveDeQuienBusca() { // el mismo cierre que los ejemplos, con el azar de aquí
-        r.llega(pregunta(1), "correo", DIA, T); contesta(); val dia = java.time.Instant.ofEpochMilli(T).toString().substring(0, 10); val rid = sha("rid 1").copyOf(16)
+        r.llega(pregunta(1), "correo", FECHA, T); contesta(); val dia = java.time.Instant.ofEpochMilli(T).toString().substring(0, 10); val rid = sha("rid 1").copyOf(16)
         val p = BuscaFormato.puerta(ByteArray(32) { 5 }, "correo", dia); val x = BuscaFormato.Respuesta(rid, "Ana", ByteArray(3000), "a…@example.com", "", p.pb, p.pk, BuscaFormato.boleto(ByteArray(32) { 5 }, "correo", dia, rid))
-        val et = BuscaFormato.etiqueta("correo", BASE, DIA).second; assertEquals(a64(BuscaFormato.reto(x, et, un(claro.getString("pkR")), un(claro.getString("buzR")))), retos.single())
+        val et = BuscaFormato.etiqueta("correo", BASE, FECHA).second; assertEquals(a64(BuscaFormato.reto(x, et, un(claro.getString("pkR")), un(claro.getString("buzR")))), retos.single())
         assertEquals(BuscaFormato.cierraRespuesta(x, certs, un(claro.getString("pkR")), un(claro.getString("buzR")), sha("azar 0"), sha("azar 1").copyOf(12)), publicado.single().second)
     }
 }

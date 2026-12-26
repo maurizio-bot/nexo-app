@@ -62,11 +62,14 @@ object BuscaFormato {
     fun llave(clase: String, base: ByteArray): ByteArray { require(base.size == 32); return sha(b("${nombre(clase)}-ENC-v1|${Secp256k1.hex(base)}")) }
 
     // ----- la pregunta: llega a la etiqueta del día, cerrada con la llave de la clase y del mes -----
-    class Pregunta(val rid: ByteArray, val ts: Long, val pkR: ByteArray, val buzR: ByteArray, val cert: List<ByteArray>, val reto: ByteArray)
+    class Pregunta(val rid: ByteArray, val ts: Long, val pkR: ByteArray, val buzR: ByteArray, val cert: List<ByteArray>, val reto: ByteArray, val futura: Boolean)
+    /** Lo que mide el contenido de cualquier pregunta. */
+    const val LARGO = (PREGUNTA + 2) / 3 * 4
 
-    /** null = no vale (no se dice por qué). [llave] = la del mes de [dia]. */
-    fun abrePregunta(contenido: String, llave: ByteArray, etiqueta: ByteArray, dia: String, ahoraMs: Long): Pregunta? {
-        if (contenido.length != (PREGUNTA + 2) / 3 * 4 || llave.size != 32 || etiqueta.size != 32) return null
+    /** null = no vale (no se dice por qué). [llave] = la del mes de [dia]. [futuras]: las que solo fallan por ser de más tarde que la hora de aquí se dan
+     *  con [Pregunta.futura]: puede ser la de aquí la atrasada. */
+    fun abrePregunta(contenido: String, llave: ByteArray, etiqueta: ByteArray, dia: String, ahoraMs: Long, futuras: Boolean = false): Pregunta? {
+        if (contenido.length != LARGO || llave.size != 32 || etiqueta.size != 32) return null
         val n = dia(dia) ?: return null
         val x = de64(contenido)?.takeIf { it.size == PREGUNTA && it[0].toInt() == 1 } ?: return null
         val claro = try { aes(Cipher.DECRYPT_MODE, llave, x.copyOfRange(1, 13), lv("nexo-bq-1", etiqueta, dia), x.copyOfRange(13, x.size)) } catch (_: GeneralSecurityException) { return null }
@@ -78,8 +81,8 @@ object BuscaFormato {
         val cert = certs.split(',').map { de64(it.substring(1, it.length - 1)) ?: return null }
         if (GwMarca.publica(pkR) == null) return null
         val ts = ts10.toLong(); val s = Math.floorDiv(ahoraMs, 1000L)
-        if (ts > s + PRONTO_S || ts < s - TARDE_S || Math.abs(ts / 86400 - n) > 1) return null
-        return Pregunta(rid, ts, pkR, buzR, cert, sha(lv("nexo-bq-1", etiqueta, dia, rid, ts, pkR, buzR)))
+        val futura = ts > s + PRONTO_S; if ((futura && !futuras) || ts < s - TARDE_S || Math.abs(ts / 86400 - n) > 1) return null
+        return Pregunta(rid, ts, pkR, buzR, cert, sha(lv("nexo-bq-1", etiqueta, dia, rid, ts, pkR, buzR)), futura)
     }
 
     // ----- la puerta del día y el boleto: salen del secreto, no hay que guardarlos -----
@@ -100,6 +103,9 @@ object BuscaFormato {
         mira(secreto, clase, dia); require(rid.size == 16)
         return hmac(secreto, lv("nexo-boleto-1", clase, dia, rid)).copyOf(16)
     }
+
+    /** Dónde empieza ese día la hora de este teléfono (BuscaContesta.toma): de 0 a 1 h. PORQUÉ cambia cada día: con una respuesta se podría deducir. */
+    fun fase(secreto: ByteArray, dia: String): Long { require(secreto.size == 32); return Math.floorMod(ByteBuffer.wrap(hmac(secreto, lv("nexo-fase-1", dia))).long, 3_600_000L) }
 
     /** ¿Sirve como privada de P-256? */
     fun vale(sk: ByteArray): Boolean = sk.size == 32 && BigInteger(1, sk).let { it.signum() > 0 && it < GwMarca.P256.order }
@@ -136,6 +142,15 @@ object BuscaFormato {
         var i = 0
         while (i < s.length) { val c = s[i++]; if (c.isLowSurrogate()) return false; if (c.isHighSurrogate() && (i == s.length || !s[i++].isLowSurrogate())) return false }
         return b(s).size <= max
+    }
+    /** El texto cortado a [max] bytes, en un carácter entero y sin medias letras: así siempre [cabe]. */
+    fun corta(s: String, max: Int): String {
+        val o = StringBuilder(); var i = 0; var n = 0
+        while (i < s.length) {
+            val c = s.codePointAt(i); i += Character.charCount(c); if (c in 0xd800..0xdfff) continue
+            n += if (c < 0x80) 1 else if (c < 0x800) 2 else if (c < 0x10000) 3 else 4; if (n > max) break; o.appendCodePoint(c)
+        }
+        return o.toString()
     }
     /** Un texto como lo escribe JSON.stringify: la otra parte solo acepta esa forma. */
     internal fun comillas(s: String): String = buildString {
