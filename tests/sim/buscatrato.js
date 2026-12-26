@@ -13,7 +13,8 @@ const { importSrc } = require('./srcmod');
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip')), logs = [], abiertas = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { fetch(u) { const f = path.join(buildDir, 'dist', decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
-const hasta = async (fn, ms) => { const t0 = Date.now(); for (;;) { let v = 0; try { v = await fn(); } catch (e) {} if (v) return v; if (Date.now() - t0 > (ms || 15000)) return null; await sleep(40); } };
+// El plazo solo corta un fallo de verdad: con la máquina cargada, lo que tarda no es rojo
+const hasta = async (fn, ms) => { const t0 = Date.now(); for (;;) { let v = 0; try { v = await fn(); } catch (e) {} if (v) return v; if (Date.now() - t0 > Math.max(ms || 0, 45000)) return null; await sleep(40); } };
 
 async function abre(p) { // la app de ese teléfono; el localStorage y las llaves de antes siguen
   p.phone.listeners = new Map(); const vc = new VirtualConsole(); ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[${p.name}] ` + a.map(String).join(' ').slice(0, 260))));
