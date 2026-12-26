@@ -34,6 +34,7 @@ import { chatLayoutNow, chatLayoutSchedule, chatLayoutHold } from './chat_layout
 import { armEnvio, envioProgress, setEnvioLayout } from './envio_estado.js'; // dueño 07-12: el envio en vez de «Reintentar»
 import { paintRejected } from './group_reject.js'; // dueño 05-12: «No se entregó» en grupos de solo administradores
 import { _locMapOk } from '../vault/vault_shared.js'; // 3201: la miniatura del mapa de una ubicación (solo imagen en base64)
+import { horaBurbuja } from './cita_audio.js'; // F-198
 
 
 export var _renderedMessageCount = 0;
@@ -796,7 +797,7 @@ export function _renderMessage(msg, skipSave) {
     metaDiv.className = 'msg-meta';
     var timeSpan = document.createElement('span');
     timeSpan.className = 'msg-time';
-    timeSpan.textContent = new Date(msg.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    timeSpan.textContent = horaBurbuja(msg.timestamp || Date.now());
     if (msg.starred && !msg.deleted) metaDiv.appendChild(starMark()); // 3219: destacado (antes de la hora, como WhatsApp)
     metaDiv.appendChild(timeSpan);
     if (msg.late && !msg.deleted && !isOwn) metaDiv.appendChild(_lateMark(msg.rxTs)); // F-11a: escrito a esta hora, llegó después
