@@ -338,6 +338,8 @@ class NetOutbox {
     @Synchronized fun chunkState(id: String): Pair<Int, Int> { val x = items[id] ?: return 0 to 0; return x.chunks.size to (x.chunks.size - x.chunksLeft()) }
 
     /** Se subió a los relés abiertos (aún sin saber si lo aceptaron). */
+    /** Va a salir con ese evento (se anota ANTES: el relé puede contestar antes de que acabe el envío). Devuelve el de antes, por si no sale. */
+    @Synchronized fun sale(id: String, evId: String): String { val x = items[id] ?: return ""; val antes = x.evId; x.evId = evId; return antes }
     @Synchronized fun published(id: String, evId: String, t: Long) {
         val x = items[id] ?: return
         x.tries++

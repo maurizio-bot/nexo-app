@@ -524,7 +524,7 @@ class NetBg(
                         log("Bandeja de salida: ${x.id} para ${x.nx} es demasiado grande para internet: lo manda la app al abrirse")
                         continue
                     }
-                    if (!publishEvent(ev, x.nx)) { fallos.marcar(x.id, now, Math.random()); continue } // fase 1: sus relés en pausa, cerrados o con límite: sigue en la bandeja con espera propia (sin hambre ni salto a otro relé)
+                    val antes = outbox.sale(x.id, ev.optString("id")); if (!publishEvent(ev, x.nx)) { outbox.sale(x.id, antes); fallos.marcar(x.id, now, Math.random()); continue } // fase 1: sus relés en pausa, cerrados o con límite: sigue en la bandeja con espera propia (sin hambre ni salto a otro relé)
                     fallos.bien(x.id); outbox.published(x.id, ev.optString("id"), now)
                     log("Bandeja de salida: ${x.id} para ${x.nx} sale por internet sin la app" + if (x.tries > 1) " (intento nº ${x.tries})" else ""); if (x.tries > 1 && x.okAt == 0L) sinSalida(emptyList(), true)
                 } catch (e: Exception) { fallos.marcar(x.id, now, Math.random()); log("Bandeja de salida: ${x.id} no se pudo subir (${e.javaClass.simpleName})") }

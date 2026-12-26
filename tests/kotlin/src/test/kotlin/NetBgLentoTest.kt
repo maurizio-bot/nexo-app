@@ -142,6 +142,13 @@ class NetBgLentoTest {
         } finally { vivo.fin() }
     }
 
+    @Test fun elAcuseQueLlegaAntesDeAnotarElEnvioNoSePierde() { // si se pierde, el mensaje se sube otra vez y el toque al otro sale tarde
+        val o = NetOutbox(); o.set(listOf(texto("txt_1"))); o.sale("txt_1", "ev1")
+        assertNotNull(o.accepted("ev1", 1_000), "contestó con el envío a medias"); o.published("txt_1", "ev1", 1_001)
+        assertEquals(1_000L, o.get("txt_1")!!.okAt); assertEquals(1, o.get("txt_1")!!.tries)
+        o.sale("txt_1", o.sale("txt_1", "ev2")); assertEquals("ev1", o.get("txt_1")!!.evId, "si no salió, vale el de antes")
+    }
+
     // ----- las cuentas, sin reloj -----
     @Test fun elPlazoEmpiezaCuandoElReleYaLoTiene() {
         val w = WsCarga(); val l = w.sale("a", 54_000, 1_000)
