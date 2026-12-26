@@ -33,6 +33,14 @@ class CallMiss {
         return first
     }
 
+    // F-197: las que su dueño colgó, suenen o no: su aviso puede ir por detrás (espera a la app al volver, o el relé da lo nuevo antes)
+    private val colgadas = LinkedHashSet<String>()
+    @Synchronized fun colgo(from: String, offer: String) {
+        if (offer.isEmpty()) return
+        colgadas.add(from.lowercase() + "|" + offer); if (colgadas.size > 100) colgadas.remove(colgadas.first())
+    }
+    @Synchronized fun yaColgada(from: String, offer: String): Boolean = (from.lowercase() + "|" + offer) in colgadas
+
     /** Empieza a sonar: en su aviso, en uno libre o en el de la que lleva más tiempo. Devuelve la que lo pierde (perdida), si seguía sonando. */
     @Synchronized fun ring(from: String, name: String, video: Boolean, offer: String, now: Long): Call? {
         var i = slot(from)

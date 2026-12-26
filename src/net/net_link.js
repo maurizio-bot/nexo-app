@@ -156,7 +156,7 @@ export class NetLink {
     if (pl && typeof pl.addListener === 'function') {
       // Entró a una red Wi-Fi: si no tengo internet propio, reconectar YA (antes se esperaba la pausa de reintento, hasta 2 min)
       // 13-12 (colacruzada, cond. 7): el nativo soltó la cola de una dirección sin enlace: las sesiones del puente por ella se reabren
-      pl.addListener('onNetBgNuevo', function() { self._bgNuevo(); }); pl.addListener('onLinkQueueLost', function(ev) { try { self.gw.onLinkQueueLost(ev); } catch (e) {} });
+      pl.addListener('onNetBgNuevo', function() { self._bgNuevo(); }); pl.addListener('onAppStateChange', function(st) { if (st && st.isActive) self._vueltaIni(); }); pl.addListener('onLinkQueueLost', function(ev) { try { self.gw.onLinkQueueLost(ev); } catch (e) {} });
       pl.addListener('onLanNet', function() { if (!self._realOpenCount()) self.relays.forEach(function(r) { if (!r.gw && !r.ws) { r.retryAt = 0; r.backoff = 2000; } }); self.tick(); });
       // 3085: cambió la red por defecto del teléfono (Wi-Fi ↔ datos móviles; Kotlin watchDefaultNetwork)
       pl.addListener('onNetChange', function(ev) { try { self._onNetChange(ev); } catch (e) {} });
@@ -174,7 +174,7 @@ export class NetLink {
     try { self._presInit(); } catch (e) {} // 06-12: llave de presencia nueva al borrar un contacto
     // Fase 1b (calendario): la ✓✓ o el «leído» de un mensaje cierra su calendario (llegue por el camino que llegue)
     try { if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !self._calEv) { self._calEv = true; window.addEventListener('nexo:ble:ackStatus', function(e) { var d = e && e.detail; if (d && d.msgId && (d.status === 'delivered' || d.status === 'read')) { try { self.calAcuse(d.msgId, d.status === 'read'); } catch (e2) {} } }); } } catch (e) {}
-    await self.tick();
+    self._vueltaIni(); await self.tick();
   }
 
   // Contactos con los que se puede ir por internet: lo anunciaron (nt) y su clave está aceptada
@@ -418,9 +418,6 @@ export class NetLink {
   // app en segundo plano la parte nativa (NetBg) recibe y AVISA, pero el mensaje se volvía a pedir a los relés al volver (17 s
   // o más si un relé no contestaba). Ahora la parte nativa guarda los eventos que recibió y aquí entran en el acto, por el
   // mismo camino que los del relé (firma, pareja, repetidos: _onEvent). Lo que luego mande el relé ya está visto.
-  async _drainBg() {
-    try { return await this._drainBg0(); } finally { this._arrDrained = true; this._arrDrainAt = Date.now(); } // puerta de llegadas: lo de la parte nativa ya entró
-  }
   // PUERTA DE LLEGADAS (dueño 09-12, src/ui/llegadas.js): desde el arranque o la vuelta a la app, ¿ya entró lo recibido? = drenado
   // nativo hecho y un relé respondió (EOSE) desde entonces (lo que el relé mandó antes por esa conexión ya llegó: va en orden). Los
   // relés abiertos sin EOSE nuevo reciben una pregunta mínima (REQ por un id que no existe: contestan EOSE). Sin red o sin relés, no

@@ -8,6 +8,8 @@ export const netVuelta = {
   _vueltaIni(ocultaMs) {
     var self = this, pl = _plugin();
     if (!pl || typeof pl.netBgSuelta !== 'function') return;
+    // Sin cambio de visibilidad también se vuelve: arranque con el teléfono ya escuchando, un diálogo encima (init y onAppStateChange)
+    if (self._vuelta || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
     var v = self._vuelta = { at: Date.now() };
     // Tras 10 s oculta ya se comprueban todos (_probeRelays). Si fue menos, basta preguntar a dos; si callan, a todos
     if (!(ocultaMs >= POCO_MS)) {
@@ -33,6 +35,17 @@ export const netVuelta = {
   _bgNuevo() {
     if (this.inTags.size || this.reqTags.size) { this._drainPending = false; return this._drainBg(); }
     this._drainPending = true;
+  },
+  // Una recogida en curso y, como mucho, otra detrás, que ya ve lo último: una ráfaga no lanza una por mensaje. Si la de ahora no acaba
+  // (el puente con el teléfono no contestó), pasado el tope la siguiente no la espera
+  _drainBg() {
+    var self = this, d = self._drena;
+    if (d && Date.now() - d.at < TOPE_MS) return d.luego || (d.luego = d.fin.then(function() { return self._drainBg(); }));
+    d = self._drena = { at: Date.now(), luego: null };
+    var acaba = function() { if (self._drena === d) self._drena = null; };
+    var p = self._drainBg0().finally(function() { self._arrDrained = true; self._arrDrainAt = Date.now(); }); // puerta de llegadas: lo de la parte nativa ya entró
+    d.fin = p.then(acaba, acaba);
+    return p;
   },
   // Cerrado mientras la app dormía y visto al volver: no es un relé que falla, se reintenta sin la espera
   _cerroDormido(ms) { var d = this._backAt ? Date.now() - this._backAt : -1; return d >= 0 && d < DORMIDO_MS && ms > d; }

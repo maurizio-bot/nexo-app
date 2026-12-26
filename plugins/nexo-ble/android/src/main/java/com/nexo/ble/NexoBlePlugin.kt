@@ -452,7 +452,7 @@ class NexoBlePlugin : Plugin() {
     }
     private fun goBackground() {
         remLog("INFO", "LIFECYCLE", "handleOnPause")
-        appInBackground = true; NetBgPres.oculta = true; relevoOlvida()
+        appInBackground = true; NetBgPres.oculta = true; relevoSeOculta()
         bgSinceMs = System.currentTimeMillis() // 3086: desde cuándo (BgNotifyPolicy)
         energyLog("En segundo plano")
         // La app deja de estar a la vista: la escucha nativa de internet toma el relevo (la app la reconfigura al

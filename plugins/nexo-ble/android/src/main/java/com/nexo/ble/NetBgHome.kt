@@ -306,7 +306,12 @@ object NetBgHome {
     private const val PREF_REQ_NOTIFY = "req_notify_state"
     fun requestNotify(ctx: Context, req: NetBg.Req) {
         val lv = NexoBlePlugin.live
+        // F-197: oída con la app recién vuelta: que la recoja ya; si sigue congelada, avisa el teléfono
+        if (lv != null && !lv.closedMode && lv.relevoOyo { avisaSolicitud(ctx, req) }) return
         if (lv != null && !lv.appInBackground && !lv.closedMode) { log(ctx, "Solicitud de ${req.from}: la app está a la vista: sin aviso del teléfono"); return }
+        avisaSolicitud(ctx, req)
+    }
+    private fun avisaSolicitud(ctx: Context, req: NetBg.Req) {
         if (MsgNotifier.get(ctx).callaOculto(req.from, req.from)) return // D-11: ni aviso, ni cuenta en el agrupado, ni su ID en el registro
         val now = System.currentTimeMillis()
         val (verdict, grouped) = synchronized(ReqNotifyPolicy) {

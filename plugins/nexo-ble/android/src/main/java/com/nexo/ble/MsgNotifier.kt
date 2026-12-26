@@ -332,6 +332,7 @@ class MsgNotifier(private val ctx: Context) {
         val name = delGrupo ?: nombre
         if (delGrupo != null) { if (deGrupo.size > 50) deGrupo.clear(); deGrupo["${from.lowercase()}|$offerId"] = g }
         if (!calls.first(from, offerId)) { Log.i(TAG, "Oferta de llamada ya avisada: sin aviso nuevo"); return }
+        if (ringing.yaColgada(from, offerId)) { if (ringing.offerOf(from) == null) callMissed(from, name, video, offerId, true); return } // F-197: colgó antes de sonar: queda perdida, una vez
         ringing.ring(from, name, video, offerId, android.os.SystemClock.elapsedRealtime())?.let { quitaAviso(it.from); postMissed(it) }
         val nm = NotificationManagerCompat.from(ctx)
         val avisos = nm.areNotificationsEnabled() // F-132: sin ellos no hay aviso, pero con «sobre otras aplicaciones» la llamada se abre igual
@@ -422,6 +423,7 @@ class MsgNotifier(private val ctx: Context) {
 
     // 3087: el que llama colgó (marca ce): si es la llamada que suena, deja de sonar ya (antes, hasta 45 s con la app cerrada)
     fun cancelCallFor(from: String, offerId: String): Boolean {
+        if (BgInbox.CALL_ID.matches(offerId)) ringing.colgo(from, offerId) // F-197: aunque aún no suene
         val offer = ringing.offerOf(from) ?: return false
         if (!BgInbox.endsRinging(from.lowercase(), offer, from, offerId)) return false
         callMissed(from, "", false, "", false)

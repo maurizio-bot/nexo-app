@@ -38,7 +38,7 @@ class NativeLog(private val file: File, private val maxBytes: Long = 48_000) {
     // haber un fallo o un cambio de la app, al leer el registro o a los CUENTA_MS. Si mueren los procesos, se pierde como mucho esa cuenta
     private class Cuenta(val desde: Long) { var hasta = desde; var rx = 0; var enteros = 0; var tx = 0; var bytes = 0L }
     private val cuentas = LinkedHashMap<String, Cuenta>()
-    private val rutina = Regex("^(RX chunk from|JSON extraído de|GATT Server chunk sent to) ([0-9A-Fa-f:]{12,17}?):? len=(\\d{1,9})$")
+    private val rutina = Regex("^(RX chunk from|Received chunk \\([^)]{1,20}\\) from|JSON extraído de|GATT Server chunk sent to|GATT Client chunk sent \\([^)]{1,30}\\) to) ([0-9A-Fa-f:]{12,17}?):? len=(\\d{1,9})$")
 
     private fun cuenta(message: String, now: Long): Boolean {
         val m = rutina.find(message) ?: return false

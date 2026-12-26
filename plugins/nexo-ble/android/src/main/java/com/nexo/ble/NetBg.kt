@@ -299,7 +299,7 @@ class NetBg(
         val out = HashMap<String, Long>()
         synchronized(lock) {
             out.putAll(gapsForApp); gapsForApp.clear()
-            relays.values.forEach { if (it.gapSince >= 0) out[it.url] = minOf(out[it.url] ?: Long.MAX_VALUE, it.gapSince) }
+            if (!relevo) /* F-197: aún escucha él; al parar los guarda */ relays.values.forEach { if (it.gapSince >= 0) out[it.url] = minOf(out[it.url] ?: Long.MAX_VALUE, it.gapSince) }
         }
         return out
     }

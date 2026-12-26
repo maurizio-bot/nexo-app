@@ -20,7 +20,7 @@ internal fun NexoBlePlugin.relevoAlVolver() {
     if (n == null || !n.running || BleService.inCall || closedMode) { relevo.olvida(); paraEscucha(); wifiLockHold(false); return }
     n.relevo = true; relevo.pide()
 }
-internal fun NexoBlePlugin.relevoOlvida() { relevo.olvida(); NexoBlePlugin.netBgShared?.relevo = false }
+internal fun NexoBlePlugin.relevoSeOculta() { relevo.seOculta(BleService.inCall); NexoBlePlugin.netBgShared?.relevo = false }
 internal fun NexoBlePlugin.relevoOyo(avisa: () -> Unit): Boolean = !appInBackground && relevo.oyo(avisa)
 internal fun relevoRecoge() = relevo.recogio()
 internal fun NexoBlePlugin.netBgSueltaImpl(call: PluginCall) {

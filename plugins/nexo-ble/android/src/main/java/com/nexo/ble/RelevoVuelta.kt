@@ -16,8 +16,10 @@ class RelevoVuelta(private val luego: (ms: Long, f: () -> Unit) -> Unit, private
     }
     /** La app tiene un relé vivo. @return si la escucha seguía */
     fun suelta(): Boolean { if (!cierra(-1)) return false; para(); return true }
-    /** Se oculta otra vez, o para por otra causa: la escucha queda como la deje quien llama. */
+    /** Para por otra causa: la escucha queda como la deje quien llama. */
     fun olvida() { cierra(-1) }
+    /** Se oculta otra vez: la escucha sigue; en llamada no, que la app sigue viva y recibe ella (3318). */
+    fun seOculta(enLlamada: Boolean) { if (cierra(-1) && enLlamada) { para(); avisaApp() } }
     /** La app se llevó lo guardado. */
     fun recogio() { synchronized(this) { recogidas++ } }
     /** Llegó algo que avisaría. false = no hay relevo: avisa quien llama. */

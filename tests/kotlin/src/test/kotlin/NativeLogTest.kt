@@ -85,4 +85,16 @@ class NativeLogTest {
         assertTrue(ls[0].contains("1 recibidos") && ls[0].contains("0 enteros"), ls[0]); assertTrue(ls[1].contains("FAILED"), ls[1])
         f.delete()
     }
+
+    // Vivo 3902, 26-12: al agregar un contacto, más de 100 líneas en 1,3 s: los trozos por el lado que marca no entraban en la cuenta
+    @Test fun losTrozosDelLadoQueMarcaTambienSeCuentan() {
+        val f = tmp(); val log = NativeLog(f); val t0 = 1_800_000_000_000L
+        for (i in 0 until 50) {
+            log.add("INFO", "GATT_CLIENT_CB", "Received chunk (${if (i % 2 == 0) "API 33+" else "legacy"}) from 59:47:62:57:BE:CE: len=100", t0 + i * 20)
+            log.add("INFO", "SEND", "GATT Client chunk sent (${listOf("NO_RESPONSE", "DEFAULT fallback", "DEFAULT fallback legacy", "NO_RESPONSE legacy")[i % 4]}) to 59476257bece len=10", t0 + i * 20 + 5)
+        }
+        log.add("WARN", "SEND", "GATT Client chunk FAILED to 59476257bece", t0 + 2000)
+        val ls = log.read().trim().split("\n"); assertEquals(2, ls.size, ls.take(4).toString())
+        assertTrue(ls[0].contains("50 recibidos") && ls[0].contains("50 enviados") && ls[0].contains("5500 B"), ls[0]); f.delete()
+    }
 }
