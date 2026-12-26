@@ -413,7 +413,7 @@ function _registerCriticalListeners() {
               console.log('[VIDEO] Previa entregada en ' + _videoTimes[sid].previewS + ' s (' + _videoTimes[sid].previewKB + ' KB)');
             }
             if (_hdOutbox[sid]) _startHd(_hdOutbox[sid].cid, sid);
-            else _resumeHdForMsg(sid);
+            else _resumeHdForMsg(sid, _msgContactMap[sid]);
           }
         }
       } catch (err) {
