@@ -20,6 +20,7 @@ import { _deQuien } from '../core/id_autor.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { e2eAnyEncrypted, e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js'; // S2: credenciales en C1
 import { elegir } from '../core/ruta/elegir.js';
+import { AwareEnlace } from './aware_enlace.js'; // F-38 (apagado)
 import { conTurno, cruce, cede, alAcabar } from './turno_cruce.js'; // F-89
 
 // min/max en letras del contenido cifrado (base64). Aware: lo mismo que Wi-Fi Direct (~75 KB de archivo: montar cuesta ~3 s); punto de
@@ -93,12 +94,13 @@ export class CaminoNuevo {
   }
   // ¿Este archivo, a este enlace Bluetooth, puede ir por aquí ahora? (si VA PRIMERO lo decide elegir())
   eligible(deviceId, chars) {
+    if (this.fijo && this.fijo()) return false; // F-38: una llamada o un archivo van por el enlace Aware
     if (!this.ok || this.turno || this.incoming.size || !(chars >= this.cfg.min) || chars > this.cfg.max || !this._directReady(deviceId)) return false;
     var nx = this._nexoOf(deviceId);
     return !!nx && this.peers.has(nx) && !this._cooling(nx) && !this._wifiOff(nx);
   }
   _ctl(deviceId, obj) { obj.v = 1; obj.k = this.cfg.k; obj.from = _nid(this.ble.localNexoId); return this.ble._sendMessageNative(deviceId, JSON.stringify(obj), null); }
-  _tomar(dir, id, nx) { var t = this.turno; if (t && !(t.dir === dir && t.id === id)) return false; this.turno = { dir: dir, id: id, nx: _nid(nx) }; if (dir === 'in' && this._alEntrar) this._alEntrar(); return true; }
+  _tomar(dir, id, nx) { var t = this.turno; if (t && !(t.dir === dir && t.id === id)) return false; if (!t && this.alTomar && !this.alTomar()) return false; this.turno = { dir: dir, id: id, nx: _nid(nx) }; if (dir === 'in' && this._alEntrar) this._alEntrar(); return true; }
   _soltar(dir, id) { var t = this.turno; if (!t || t.dir !== dir || t.id !== id) return; this.turno = null; if (!this.incoming.size) { var l = this._libres; this._libres = []; l.forEach(function(f) { f(); }); } }
   // F-89: true cuando no hay turno ni recepción; false si vence `ms`
   _onLibre(ms) {
@@ -277,6 +279,8 @@ export class CaminosNuevos {
     this.ble = ble;
     this.aw = new CaminoNuevo(ble, CAMINOS.aw); this.hs = new CaminoNuevo(ble, CAMINOS.hs); this.rf = new CaminoNuevo(ble, CAMINOS.rf);
     this.status = null;
+    var enlace = this.enlace = new AwareEnlace(ble, this.aw, castigoMs); // F-38
+    this.aw.alTomar = function() { return enlace.cede(); }; this.aw.fijo = function() { return enlace.fijo(); };
     var self = this, pl = _plugin();
     if (pl && typeof pl.addListener === 'function' && typeof pl.caminosStatus === 'function') {
       try { pl.addListener('onCaminoReceived', function(ev) { var c = self.porK(ev && ev.k); if (c) c._onReceived(ev); }); } catch (e) {}
@@ -298,10 +302,11 @@ export class CaminosNuevos {
       return antes !== [self.aw.ok, self.hs.ok, self.rf.ok].join();
     }).catch(function() { return false; });
   }
-  kx(pkt) { if (this.aw.ok) pkt.aw = 1; if (this.hs.ok) pkt.hs = 1; if (this.rf.ok) pkt.rf = 1; return pkt; }
-  onKx(p) { if (!p || !p.from) return; this.aw.markPeer(p.from, !!p.aw); this.hs.markPeer(p.from, !!p.hs); this.rf.markPeer(p.from, !!p.rf); }
+  kx(pkt) { if (this.aw.ok) pkt.aw = this.enlace.on() ? 2 : 1; if (this.hs.ok) pkt.hs = 1; if (this.rf.ok) pkt.rf = 1; return pkt; }
+  onKx(p) { if (!p || !p.from) return; this.aw.markPeer(p.from, !!p.aw); this.enlace.markPeer(p.from, p.aw === 2); this.hs.markPeer(p.from, !!p.hs); this.rf.markPeer(p.from, !!p.rf); }
   handle(p, deviceId) {
     if (!p || !/^y[qankx]$/.test(p.type || '')) return false;
+    if (p.k === 'ae') return this.enlace.handle(p, deviceId); // F-38
     var c = this.porK(p.k);
     return c ? c.handle(p, deviceId) : true;
   }

@@ -166,6 +166,7 @@ export class NexoApp {
           return;
         }
         if (self.bleInterface && self.bleInterface.sendChatMessage) {
+          if (self.bleInterface.caminos) self.bleInterface.caminos.enlace.alMandar(contactId); // F-38 (apagado): este texto no espera
           self.bleInterface.sendChatMessage(contactId, content, messageId, seq)
             .then(function() {
               self._updateMessageStatus(messageId, 'sent');

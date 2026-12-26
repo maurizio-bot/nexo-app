@@ -1,0 +1,108 @@
+// F-38 parte 1 (dueño 26-12): enlace sostenido por Wi-Fi Aware para los TEXTOS, tras un interruptor apagado (localStorage nexo_aware_enlace = '1').
+//   encendido   sin Wi-Fi, los dos con Aware: el 1.er texto no espera (Bluetooth); se abre el enlace y el siguiente va por él, con acuse
+//   apagado     ni se pide el enlace: todo como siempre
+//   falla       Aware no se monta: los textos llegan igual por Bluetooth
+//   encendido   (sigue) sin uso se cierra solo y lo siguiente llega por Bluetooth; con una llamada no se cierra
+//   conwifi     ya hay Wi-Fi local: no se abre
+//   cruce       los dos escriben a la vez: queda un enlace
+//   archivo     otro archivo pide la radio de Aware: el enlace se quita y los textos siguen
+//   otroviejo   el otro no lo anuncia: ni se le ofrece
+// Uso: node awareenlace.js [dir_build] [--solo=caso]
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
+const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
+
+const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
+const solo = ((process.argv.find((x) => x.startsWith('--solo=')) || '').split('=')[1]) || '';
+const base = { wifiDirect: false, readsContentFallback: true, retain: ['onPayloadReceived', 'onCaminoReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 0, asymmetric: true };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
+let air = [];
+const orig = NativePhone.prototype._processReceivedChunk;
+NativePhone.prototype._processReceivedChunk = function (from, chunk, source) { air.push(String(chunk)); return orig.call(this, from, chunk, source); };
+const logs = [];
+async function boot(name, native) {
+  native.listeners = new Map();
+  const vc = new VirtualConsole(); ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
+  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), { url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.NEXO_FILE_REVIEW = false; win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; } });
+  const win = dom.window; for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100); await sleep(800);
+  return { name, native, win };
+}
+const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+async function pickFile(p, file) {
+  click(p.win, p.win.document.querySelector('.attach-menu-item[data-type="file"]')); await sleep(300);
+  const fin = Array.from(p.win.document.querySelectorAll('input[type=file]')).pop();
+  Object.defineProperty(fin, 'files', { value: [file], configurable: true });
+  fin.dispatchEvent(new p.win.Event('change'));
+}
+const bytes = (n, k) => { const b = Buffer.alloc(n); for (let i = 0; i < n; i++) b[i] = (i * k + 7) & 255; return b; };
+async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Math.round((Date.now() - t0) / 100) / 10; await sleep(200); } return null; }
+
+async function caso(nombre, on, extra, red) {
+  air = []; logs.length = 0;
+  const radio = new Radio(), o = Object.assign({}, base, { aware: true }, extra);
+  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', o), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, o));
+  if (red) { nA.setWifi('casa'); nB.setWifi('casa'); }
+  radio.add(nA); radio.add(nB); nA.load(); nB.load();
+  const [A, B] = await Promise.all([boot('A', nA), boot('B', nB)]);
+  if (on) (nombre === 'otroviejo' ? [A] : [A, B]).forEach((x) => x.win.localStorage.setItem('nexo_aware_enlace', '1'));
+  A.win.bleInterface.togglePanel();
+  let add = null;
+  for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !A.win.bleInterface.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
+  if (!add) throw new Error('no empareja');
+  click(A.win, add); await sleep(2500);
+  if (A.win.document.getElementById('ble-panel').classList.contains('active')) A.win.bleInterface.togglePanel();
+  click(A.win, A.win.document.querySelector('#main-contacts-list .ble-contact-row'));
+  const idA = A.win.bleInterface.localNexoId, nxB = B.win.bleInterface.localNexoId.toLowerCase();
+  const anuncia = await waitFor(() => A.win.bleInterface.caminos.aw.peers.has(nxB), 20000);
+  const manda = async (t) => { const i = A.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new A.win.Event('input', { bubbles: true })); click(A.win, A.win.document.getElementById('send-btn'));
+    return waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => JSON.stringify(m).indexOf(t) >= 0), 30000); };
+  const mal = [], chk = (k, v) => { if (!v) mal.push(k); };
+  const arriba = (x, nx) => { const l = x.win.bleInterface.lan.links.get(nx); return !!(l && l.routable && l.up); }, enl = (x) => x.win.bleInterface.caminos.enlace;
+  if (red) chk('wifi_listo', (await waitFor(() => arriba(A, nxB), 40000)) !== null);
+  if (nombre === 'cruce') B.win.bleInterface.sendChatMessage(idA, 'a la vez', 'msg_cruce_1', 1).catch(() => {});
+  const s1 = await manda('primero sin esperar');
+  const listo = on && !extra && !red && nombre !== 'otroviejo' ? await waitFor(() => { const l = A.win.bleInterface.lan.links.get(nxB); return !!(l && l.routable); }, 20000) : (await sleep(6000), null);
+  const antes = nA.stats.awTextos || 0, s2 = await manda('segundo por el enlace'), porAw = (nA.stats.awTextos || 0) - antes, pedidos = (nA.stats.awEnlaces || 0) + (nB.stats.awEnlaces || 0);
+  chk('anuncia', anuncia !== null); chk('llega_1', s1 !== null); chk('llega_2', s2 !== null);
+  if (nombre === 'encendido') {
+    // con una llamada, aunque no se use, no se cierra; al acabar, sí
+    let hablando = true; [A, B].forEach((x) => { const b = x.win.bleInterface, o0 = b._callBusy.bind(b); b._callBusy = () => hablando || o0(); enl(x).sinUsoMs = 1200; if (enl(x).act) enl(x)._vigila(enl(x).act); });
+    await sleep(5000); chk('en_llamada_no_se_cierra', arriba(A, nxB) && !!enl(A).act && !!enl(B).act);
+    hablando = false;
+    chk('sin_uso_se_cierra', (await waitFor(() => !enl(A).act && !enl(B).act && !A.win.bleInterface.lan.links.has(nxB) && !B.win.bleInterface.lan.links.has(idA.toLowerCase()), 20000)) !== null);
+    const n3 = nA.stats.awTextos || 0; chk('llega_3', (await manda('tercero tras cerrar')) !== null); chk('el_tercero_por_bluetooth', (nA.stats.awTextos || 0) === n3);
+  }
+  if (nombre === 'conwifi') { chk('no_se_abre', pedidos === 0 && !enl(A).act && !enl(B).act); chk('sigue_el_wifi', arriba(A, nxB)); }
+  if (nombre === 'cruce') { chk('uno_solo', listo !== null && pedidos === 1 && !!enl(A).act && !!enl(B).act && enl(A).act.id === enl(B).act.id); chk('por_aware', porAw > 0); }
+  if (nombre === 'archivo') {
+    const aw = A.win.bleInterface.caminos.aw; chk('toma_la_radio', listo !== null && aw._tomar('out', 'f1', 'nxotro0001') === true && !enl(A).act);
+    chk('se_quita', (await waitFor(() => !A.win.bleInterface.lan.links.has(nxB), 10000)) !== null); chk('llega_3', (await manda('tercero sin enlace')) !== null); chk('no_se_reabre', !enl(A).act); aw._soltar('out', 'f1');
+  }
+  if (nombre === 'otroviejo') chk('ni_se_pide', pedidos === 0 && !air.some((x) => x.indexOf('"k":"ae"') >= 0));
+  if (nombre === 'apagado') { const malos = air.filter((x) => /"aw":2|"k":"ae"/.test(x)); chk('kx_igual ' + [enl(A).pares.size, enl(B).pares.size, malos.slice(0, 2)].join(), !enl(A).pares.size && !enl(B).pares.size && !malos.length); }
+  if (nombre === 'encendido') { chk('se_abre_el_enlace', listo !== null && pedidos === 1); chk('el_segundo_va_por_aware', porAw > 0); }
+  if (nombre === 'apagado') { chk('ni_se_pide', pedidos === 0); chk('nada_por_aware', !nA.stats.awTextos); }
+  if (nombre === 'falla') { chk('se_intento', pedidos > 0 || logs.some((l) => /AW_/.test(l))); chk('nada_por_aware', !nA.stats.awTextos); }
+  [A, B].forEach((x) => { try { x.win.close(); } catch (e) {} });
+  return { caso: nombre, anuncia, s1, listo, s2, porAw, pedidos, fallos: mal, resultado: mal.length ? 'FALLO' : 'OK' };
+}
+const CASOS = [['encendido', true], ['apagado', false], ['falla', true, { awFail: true }], ['conwifi', true, null, true], ['cruce', true], ['archivo', true], ['otroviejo', true]];
+// Cada caso en su proceso (cada uno tiene su aire y sus teléfonos), de tres en tres
+const aparte = (n) => new Promise((ok) => { let out = ''; const h = require('child_process').spawn(process.execPath, [__filename, buildDir, '--solo=' + n]);
+  h.stdout.on('data', (d) => { out += d; }); h.stderr.on('data', (d) => { out += d; }); h.on('close', (c) => { console.log(out.trim()); ok(c !== 0); }); });
+(async () => {
+  let mal = 0;
+  if (solo) {
+    const c = CASOS.find((x) => x[0] === solo), r = await caso(...c); console.log('CASO ' + JSON.stringify(r));
+    if (r.resultado !== 'OK') { mal = 1; console.log(logs.filter((l) => /AWARE|WIFI|Error/.test(l)).slice(-25).join('\n')); }
+    process.exit(mal);
+  }
+  const cola = CASOS.map((c) => c[0]);
+  await Promise.all([0, 1, 2].map(async () => { while (cola.length) if (await aparte(cola.shift())) mal++; }));
+  console.log('AWAREENLACE ' + JSON.stringify({ resultado: mal ? 'FALLO' : 'OK' })); process.exit(mal ? 1 : 0);
+})().catch((e) => { console.log('FALLO ' + (e && e.stack)); process.exit(1); });

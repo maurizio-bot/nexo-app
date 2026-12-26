@@ -16,7 +16,7 @@ private fun NexoBlePlugin.wdListoAntes(haz: () -> Unit) { if (wdListo == null) h
 
 internal fun NexoBlePlugin.caminoHostImpl(call: PluginCall) {
     when (call.getString("k")) {
-        CaminoNuevo.AWARE -> wdListoAntes { awareHostImpl(call) }
+        CaminoNuevo.AWARE -> wdListoAntes { if (call.getInt("enlace") == 1) awareEnlaceHostImpl(call) else awareHostImpl(call) } // enlace: F-38
         CaminoNuevo.HOTSPOT -> wdListoAntes { hsHostImpl(call) }
         CaminoNuevo.RFCOMM -> rfHostImpl(call)
         else -> call.reject("camino desconocido", "CN_KIND")
@@ -25,7 +25,7 @@ internal fun NexoBlePlugin.caminoHostImpl(call: PluginCall) {
 
 internal fun NexoBlePlugin.caminoSendImpl(call: PluginCall) {
     when (call.getString("k")) {
-        CaminoNuevo.AWARE -> wdListoAntes { awareSendImpl(call) }
+        CaminoNuevo.AWARE -> wdListoAntes { if (call.getInt("enlace") == 1) awareEnlaceSendImpl(call) else awareSendImpl(call) }
         CaminoNuevo.HOTSPOT -> wdListoAntes { hsSendImpl(call) }
         CaminoNuevo.RFCOMM -> rfSendImpl(call)
         else -> call.reject("camino desconocido", "CN_KIND")
@@ -35,6 +35,7 @@ internal fun NexoBlePlugin.caminoSendImpl(call: PluginCall) {
 // Con `ack` (1 / 0): la app dice si pudo descifrar lo recibido (sale o no el byte de «recibido», T-E1). Sin él: quien envía se rindió y
 // se cierra ya la espera de esa transferencia (eso termina PayloadNet.serve con error: aviso a la app y se desmonta el camino).
 internal fun NexoBlePlugin.caminoCancelImpl(call: PluginCall) {
+    if (call.getInt("enlace") == 1) { awareEnlaceCancelImpl(call); return } // F-38
     val k = call.getString("k") ?: ""
     val id = call.getString("transferId") ?: run { call.reject("transferId requerido"); return }
     val ack = call.getInt("ack")

@@ -55,6 +55,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     }
 
     companion object {
+        const val ENLACE_QUIETO_MS = 90_000L // F-38: respaldo del cierre por falta de uso (la app lo hace a los 60 s)
         const val MAX_FRAME = 48 * 1024 * 1024
         // F1 E4 (#28/#36): tope duro del plazo para un par que avisó que se duerme, y su latido espaciado (no despertarlo cada 4 s)
         const val DOZE_DEAD_MS = 10 * 60_000L
@@ -90,6 +91,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         val out = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), 65536))
         @Volatile var nx: String? = null
         @Volatile var lastRx = 0L
+        @Volatile var usoAt = 0L // F-38: último mensaje de la app, de ida o de vuelta (sin el latido)
         @Volatile var graceUntil = 0L
         @Volatile var rtt = -1L
         @Volatile var verified = false
@@ -160,6 +162,27 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     }
 
     /**
+     * F-38: conectar por una red concreta (Wi-Fi Aware), no por el Wi-Fi: `ata` pone el socket en ella y, si no puede, no se conecta (por
+     * otra red esa dirección no lleva a nadie). `fin`: si se abrió, y si no por qué. Lo demás, como cualquier conexión.
+     */
+    fun connectPor(addr: InetAddress, port: Int, ata: (Socket) -> Unit, fin: (Boolean, String) -> Unit) {
+        Thread({
+            val sock = Socket()
+            try {
+                ata(sock)
+                sock.connect(InetSocketAddress(addr, port), CONNECT_TIMEOUT_MS)
+                handle(Conn(sock, true))
+            } catch (e: Exception) { try { sock.close() } catch (x: Exception) {}; fin(false, e.message ?: e.javaClass.simpleName); return@Thread }
+            fin(true, "")
+        }, "nexo-lan-connect").apply { isDaemon = true }.start()
+    }
+    private fun connSi(nx: String, addr: InetAddress): Conn? = conns[nx.lowercase()]?.takeIf { it.socket.inetAddress == addr }
+    /** F-38: cierra la conexión con ese contacto solo si va por esa dirección. */
+    fun closeSi(nx: String, addr: InetAddress): Boolean { drop(connSi(nx, addr) ?: return false, "cierre propio"); return true }
+    /** F-38: ms sin mensajes de la app en la conexión que va por esa dirección (-1: no hay). */
+    fun quietoSi(nx: String, addr: InetAddress): Long { val c = connSi(nx, addr) ?: return -1L; return clock() - maxOf(c.usoAt, c.adoptedAt) }
+
+    /**
      * Una vuelta del latido (la hace el hilo del latido cada pingMs; las pruebas la llaman con horas simuladas): cierra lo
      * que lleva deadMs sin recibir nada y manda un ping a lo demás. Ronda 2772: con la pantalla apagada el teléfono
      * duerme y este hilo no corre (Thread.sleep no avanza dormido), pero clock sí; la vuelta llega mucho más tarde de lo
@@ -215,7 +238,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     /** Manda un mensaje al contacto. false si no hay conexión (o se acaba de caer). */
     fun send(nx: String, text: String): Boolean {
         val c = conns[nx.lowercase()] ?: return false
-        return try { c.lastTx = clock(); c.write(text); c.lastTx = clock(); true } catch (e: Exception) { drop(c, "escritura: ${e.message}"); false }
+        return try { c.lastTx = clock(); c.usoAt = c.lastTx; c.write(text); c.lastTx = clock(); true } catch (e: Exception) { drop(c, "escritura: ${e.message}"); false }
     }
 
     /** Cierra la conexión con ese contacto (la app dejó de recibir de él: Wi-Fi caído sin aviso). */
@@ -324,6 +347,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                     }
                     // F-26: un mensaje suyo no lo da por despierto: con la app cerrada también los manda su nativo (✓✓, F-69) y vuelve a dormirse.
                     // Lo despierta su z:0 (por TCP llega, o la conexión ya cayó)
+                    c.usoAt = c.lastRx
                     listener.onMessage(nx, f)
                 }
             } catch (e: Exception) {

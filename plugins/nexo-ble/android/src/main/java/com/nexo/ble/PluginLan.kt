@@ -78,7 +78,7 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
         lanMyId = nx
         // (ronda 2772: tiempos con elapsedRealtime, que cuenta con el teléfono dormido; ver LanHub.tick)
         val hub = lanHub ?: LanHub({ lanMyId }, object : LanHub.Listener {
-            override fun onUp(nx: String) { remLog("INFO", "LAN", "Conectado con $nx por Wi-Fi"); outboxLanUp(nx); if (!closedMode) notifyListeners("onLanUp", JSObject().put("nx", nx), true) }
+            override fun onUp(nx: String) { remLog("INFO", "LAN", "Conectado con $nx por Wi-Fi"); outboxLanUp(nx); if (!closedMode) notifyListeners("onLanUp", JSObject().put("nx", nx).also { if (awareEnlaceEs(nx)) it.put("aw", true) }, true) }
             override fun onDown(nx: String) { onDown(nx, "") }
             override fun onDown(nx: String, motivo: String) { remLog("INFO", "LAN", "Sin Wi-Fi con $nx ($motivo)"); outboxLanDown(nx); if (!closedMode) notifyListeners("onLanDown", JSObject().put("nx", nx).put("motivo", motivo), true) }
             override fun onMessage(nx: String, text: String) {
@@ -310,5 +310,6 @@ internal fun NexoBlePlugin.lanStopAll() {
     nsdReg = null; nsdDisc = null
     try { lanMcLock?.release() } catch (e: Exception) {}
     lanMcLock = null
+    awareEnlaceFin(AwareEnlace.act, "se para el Wi-Fi local") // F-38 (apagado: nunca hay)
     lanHub?.stop(); lanHub = null
 }

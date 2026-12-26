@@ -656,13 +656,13 @@ class NativePhone {
     return null;
   }
   _lanEmit(ev, d) { if (!this.closedMode) this.emit(ev, d); } // con la app cerrada no hay a quién avisar (ni se guarda para después)
-  _lanLink(t) {
+  _lanLink(t, aw) { // aw (F-38): por la red de Wi-Fi Aware
     if (!this.lanConns) this.lanConns = new Map();
     if (!t.lanConns) t.lanConns = new Map();
     if (this.lanConns.get(t.lan.nx) === t && t.lanConns.get(this.lan.nx) === this) return;
     this.lanConns.set(t.lan.nx, t); t.lanConns.set(this.lan.nx, this);
     if (this.lanStale) delete this.lanStale[t.lan.nx]; if (t.lanStale) delete t.lanStale[this.lan.nx];
-    this._lanEmit('onLanUp', { nx: t.lan.nx }); t._lanEmit('onLanUp', { nx: this.lan.nx });
+    this._lanEmit('onLanUp', { nx: t.lan.nx, ...(aw ? { aw: true } : {}) }); t._lanEmit('onLanUp', { nx: this.lan.nx, ...(aw ? { aw: true } : {}) });
   }
   // silent: el otro no se entera (cable cortado / Wi-Fi perdido sin cierre limpio)
   _lanClose(nx, silent) {
@@ -2359,6 +2359,13 @@ class NativePhone {
         const k = a.k, has = { aw: self.opts.aware, hs: self.opts.hotspot, rf: self.opts.rfcomm }[k], K = String(k || '').toUpperCase();
         if (!has) return c.reject('no disponible', K + '_UNAVAILABLE');
         if (k === 'aw' && (self.opts.awOff || self.opts.wifiOff)) return c.reject('Wi-Fi Aware apagado ahora', 'AW_OFF');
+        // F-38: enlace Aware sostenido (k 'aw', enlace: 1): se publica y, cuando el otro entra, LanHub conecta por esa red (sin Wi-Fi local)
+        if (k === 'aw' && a.enlace) {
+          if (self.opts.awFail) return setTimeout(() => c.reject('no se pudo publicar', 'AW_PUBLISH'), 300);
+          const cr = { svc: 'nxb-enlace' + (self.stats.awEnlaces = (self.stats.awEnlaces || 0) + 1) + String(a.transferId).slice(-6).replace(/[^0-9A-Za-z]/g, '0'), pass: 'claveDeEnlaceDeMentira24' };
+          self.radio.cnServers = self.radio.cnServers || new Map(); self.radio.cnServers.set('aw:' + cr.svc, { host: self, k, id: a.transferId, enlace: 1 });
+          return setTimeout(() => c.resolve(cr), 800);
+        }
         if (String(a.token || '').length < 16 || !(a.size > 0)) return c.reject('token y tamaño requeridos', K + '_UNAVAILABLE');
         self.radio.cnServers = self.radio.cnServers || new Map();
         const rnd = (n) => Array.from({ length: n }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
@@ -2373,6 +2380,12 @@ class NativePhone {
         const k = a.k, has = { aw: self.opts.aware, hs: self.opts.hotspot, rf: self.opts.rfcomm }[k], K = String(k || '').toUpperCase();
         if (!has) return c.reject('no disponible', K + '_UNAVAILABLE');
         const key = k + ':' + (a.svc || a.ssid || a.uuid), srv = self.radio.cnServers && self.radio.cnServers.get(key), data = String(a.data || '');
+        if (k === 'aw' && a.enlace) return setTimeout(() => {
+          if (!srv || !srv.enlace || srv.id !== a.transferId || self.opts.awFail || !self.lan || !srv.host.lan || !self.radio.inRange(self, srv.host)) return c.reject('no se formó el enlace', 'AW_NDP');
+          self.awRed = self.awRed || new Map(); srv.host.awRed = srv.host.awRed || new Map();
+          self.awRed.set(srv.host.lan.nx, a.transferId); srv.host.awRed.set(self.lan.nx, a.transferId);
+          self._lanLink(srv.host, true); c.resolve({ ok: true });
+        }, 1500);
         const failCode = k === 'aw' ? 'AW_DISCOVER' : k === 'hs' ? 'HS_JOIN' : 'RF_CONNECT';
         const mac = norm(a.deviceId || ''), peerOk = !srv || k !== 'rf' || norm(srv.host.address) === mac || norm(srv.host.initAddress) === mac;
         if (!srv || srv.id !== a.transferId || !self.radio.inRange(self, srv.host) || srv.host.offline || self.offline || !peerOk ||
@@ -2396,6 +2409,12 @@ class NativePhone {
       }),
       caminoCancel: wrap('caminoCancel', (c, a) => {
         if (a.ack === 0 || a.ack === 1) { const w = self.cnAckWait && self.cnAckWait.get(a.transferId); if (!w) return c.resolve({ acked: false }); self.cnAckWait.delete(a.transferId); w(a.ack === 1); return c.resolve({ acked: true }); }
+        if (a.enlace) { // F-38: quien lo pide quita su lado; la conexión que iba por esa red se cierra en los dos
+          (self.radio.cnServers || new Map()).forEach((s, key) => { if (s.host === self && s.enlace && s.id === a.transferId) self.radio.cnServers.delete(key); });
+          let nx = null; (self.awRed || new Map()).forEach((id, n) => { if (id === a.transferId) nx = n; });
+          if (nx) { const peer = self.lanConns && self.lanConns.get(nx); self.awRed.delete(nx); if (peer && peer.awRed) peer.awRed.delete(self.lan.nx); self.stats.awCierres = (self.stats.awCierres || 0) + 1; self._lanClose(nx, false); }
+          return c.resolve({ cancelled: !!nx });
+        }
         let hit = null;
         (self.radio.cnServers || new Map()).forEach((s, key) => { if (s.host === self && s.k === a.k && s.id === a.transferId) hit = key; });
         if (hit === null) return c.resolve({ cancelled: false });
@@ -2715,7 +2734,7 @@ class NativePhone {
       lanStatus: wrap('lanStatus', (c) => {
         const now = Date.now(), peers = [];
         if (self.lanConns) self.lanConns.forEach((p, nx) => {
-          const alive = p.wifiNet && p.wifiNet === self.wifiNet && p.lanConns && self.lan && p.lanConns.get(self.lan.nx) === self;
+          const alive = ((self.awRed && self.awRed.has(nx)) || (p.wifiNet && p.wifiNet === self.wifiNet)) && p.lanConns && self.lan && p.lanConns.get(self.lan.nx) === self;
           peers.push({ nx, rtt: alive ? (self.opts.lanRtt || 5) : -1, idle: alive ? 0 : now - ((self.lanStale && self.lanStale[nx]) || now) });
         });
         c.resolve({ supported: true, wifi: !!self.wifiNet, roaming: !!self.roaming, datos: !!self.datos, sigue: !!self.sigue, solapa: !!self.solapa, ...(self.datos ? { noMedida: false } : {}), running: !!self.lan, port: self.lan ? self.lan.port : 0, peers });
@@ -2739,12 +2758,13 @@ class NativePhone {
       lanSend: wrap('lanSend', (c, a) => {
         const peer = self.lanConns && self.lanConns.get(String(a.nx || '').toLowerCase());
         const content = String(a.content || '');
-        if (!peer || !self.wifiNet) return c.reject('Sin conexión Wi-Fi con ' + a.nx, 'LAN_DOWN');
+        const porAw = !!(peer && self.awRed && self.awRed.has(peer.lan && peer.lan.nx)); // F-38
+        if (!peer || (!self.wifiNet && !porAw)) return c.reject('Sin conexión Wi-Fi con ' + a.nx, 'LAN_DOWN');
         self.stats.lanOut = (self.stats.lanOut || 0) + 1; self.stats.lanOutBytes = (self.stats.lanOutBytes || 0) + content.length;
         const from = self.lan.nx;
         self._lanQ = (self._lanQ || Promise.resolve()).then(() => new Promise((done) => setTimeout(() => {
           // Llega solo si los dos siguen en la misma red y el otro aún tiene la conexión
-          if (peer.wifiNet && peer.wifiNet === self.wifiNet && peer.lanConns && peer.lanConns.get(from) === self) peer._lanLlega(from, content);
+          if ((porAw || (peer.wifiNet && peer.wifiNet === self.wifiNet)) && peer.lanConns && peer.lanConns.get(from) === self) { if (porAw) self.stats.awTextos = (self.stats.awTextos || 0) + 1; peer._lanLlega(from, content); }
           else self.stats.lanLost = (self.stats.lanLost || 0) + 1;
           done();
         }, 2 + content.length / ((self.opts.lanBps || 20e6) / 1000))));

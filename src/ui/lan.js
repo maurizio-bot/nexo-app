@@ -244,9 +244,11 @@ export class LanLink {
   }
   quality(nexoId) { var l = this.links.get(_nid(nexoId)); return l ? { rtt: l.rtt, idle: l.idle, degraded: !!l.degraded, up: !!l.up } : null; }
 
+  _enlace() { var c = this.ble && this.ble.caminos; return (c && c.enlace) || null; } // F-38: el enlace por Wi-Fi Aware (apagado: nunca hay)
   send(nexoId, content) {
-    var nx = _nid(nexoId), pl = _plugin(), l = this.links.get(nx);
+    var nx = _nid(nexoId), pl = _plugin(), l = this.links.get(nx), ae = this._enlace();
     if (!pl || !l || !l.up) return Promise.reject(Object.assign(new Error('Sin Wi-Fi con ' + nx), { code: 'LAN_DOWN' }));
+    if (ae) ae.uso(nx, content);
     return pl.lanSend({ nx: nx, content: content });
   }
 
@@ -277,6 +279,7 @@ export class LanLink {
     // F8 (CAMBIOS 2): con la gracia abierta el motivo del PRIMER corte se conserva a través de las reconexiones; se borra al quedar routable
     if (this._motivos && !(l && l.graceUntil)) this._motivos.delete(nx);
     if (!l) { l = { routable: false }; this.links.set(nx, l); }
+    l.aw = ev.aw === true; // F-38: por la red de Wi-Fi Aware
     l.up = true; l.callado = false; l.sinApp = false; l.verified = false; l.nonce = null; l.retoN = null; l.retoAt = 0; l.upAt = Date.now(); l.verifyAt = 0;
     this._verify(nx);
   }
@@ -297,13 +300,15 @@ export class LanLink {
   _oido(l, idle) { if (l.up && l.verified && idle >= 0) l.vistoAt = Math.max(l.vistoAt || 0, Date.now() - idle); }
   motivoCorte(nx) { var m = this._motivos && this._motivos.get(_nid(nx)); return m || ''; }
   _onDown(ev) {
-    var nx = _nid(ev && ev.nx), l = this.links.get(nx);
+    var nx = _nid(ev && ev.nx), l = this.links.get(nx), ae = this._enlace(), eraAe = !!(l && l.aw);
+    if (eraAe && ae) ae.caido(nx);
     // F8 (diag 3513): el MOTIVO del cierre (nativo: silencio N s | escritura | lectura | cierre propio…) llega al diagnóstico ENL-
     if (ev && ev.motivo && !(l && l.graceUntil)) { this._motivos = this._motivos || new Map(); this._motivos.set(nx, String(ev.motivo).slice(0, 80)); if (this._motivos.size > 100) this._motivos.delete(this._motivos.keys().next().value); }
     if (!l) return;
     l.up = false; l.verified = false;
     // F-26: ya no era camino (lo suyo se movió al callar): sin margen de espera; al volver entra como uno nuevo y avisa (_lanUp)
     if (l.callado) { this.links.delete(nx); this._reintentoSilencio(nx, this.addr.get(nx)); return; }
+    if (eraAe && l.routable) { this._giveUp(nx, 'enlace Wi-Fi Aware cerrado'); this._connect(nx); return; } // F-38: no vuelve solo; si hay Wi-Fi local, por él // i18n-ok: registro
     if (!l.routable) {
       this.links.delete(nx);
       // F8 (CAMBIOS 1): el TCP subió pero el saludo no se verificó (par dormido) y cayó: si había un reintento en curso se re-arma (sigue el backoff)
@@ -430,6 +435,7 @@ export class LanLink {
       return;
     }
     if (!l.verified) return; // nada más hasta comprobar quién es
+    var ae = this._enlace(); if (ae) ae.uso(nx, content);
     if (this.ble && typeof this.ble._onLanPayload === 'function') this.ble._onLanPayload(nx, content);
   }
 
@@ -440,7 +446,8 @@ export class LanLink {
     try { var plv = _plugin(); if (plv && typeof plv.lanVerified === 'function') plv.lanVerified({ nx: nx }).catch(function() {}); } catch (e) {} // auditoría 23-11 (T-D2)
     var again = l.routable;
     l.routable = true; l.graceUntil = 0; if (this._motivos) this._motivos.delete(nx); if (this._reint && this._reint.get(nx)) { clearTimeout(this._reint.get(nx).t); this._reint.delete(nx); } // F8 B: vuelve a 5 s
-    var recMs = this._noteRecovery(nx);
+    var recMs = this._noteRecovery(nx), ae = this._enlace();
+    if (ae) ae.listo(nx, l.aw === true);
     if (again) {
       console.log('[WIFI] Wi-Fi con ' + nx + ' recuperado' + (recMs ? ' en ' + (recMs / 1000).toFixed(1) + ' s' : ''));
     } else {

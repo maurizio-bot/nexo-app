@@ -50,7 +50,7 @@ internal fun NexoBlePlugin.awareEstado(): JSObject {
 }
 
 // Lo que impide usarlo ahora (null = se puede)
-private fun NexoBlePlugin.awNo(call: PluginCall): WifiAwareManager? {
+internal fun NexoBlePlugin.awNo(call: PluginCall): WifiAwareManager? {
     val m = awManager() ?: run { call.reject("Wi-Fi Aware no disponible en este teléfono", "AW_UNAVAILABLE"); return null }
     if (!wdPermissionGranted()) { call.reject("sin permiso «Dispositivos cercanos»", "AW_PERM"); return null }
     if (!m.isAvailable) { call.reject("Wi-Fi Aware apagado ahora (¿Wi-Fi o ubicación apagados, o el punto de acceso encendido?)", "AW_OFF"); return null }
