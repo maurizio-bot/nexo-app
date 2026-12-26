@@ -46,7 +46,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
 var BACK_GRACE_MS = 15000; // 30-11: al volver a la app, margen para que contesten al saludo antes de dar a nadie por caído
 var OFFLINE_RETRY_MS = 120000; // 02-12: sin red en el teléfono, un relé cerrado se reintenta cada 2 min (red de seguridad)
-import { netRelays } from './net_relays.js'; import { netUna } from './net_una.js'; import { netCallado } from './net_callado.js'; import { netVuelta } from './net_vuelta.js'; import { netRelevo } from './net_relevo.js'; import { netLento } from './net_lento.js';
+import { netRelays } from './net_relays.js'; import { netUna } from './net_una.js'; import { netCallado } from './net_callado.js'; import { netVuelta } from './net_vuelta.js'; import { netRelevo } from './net_relevo.js'; import { netAtraso } from './net_atraso.js'; import { netLento } from './net_lento.js';
 import { costoDeRed } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
 import { netTor } from './net_tor.js';
 import { netWake } from './net_wake.js';
@@ -410,7 +410,7 @@ export class NetLink {
     // reenvía un sobre cambiándole la fecha— podía ponerlo en el futuro y envenenar lastSeen → el filtro `since` saltaba
     // al futuro y el teléfono dejaba de recibir CUALQUIER mensaje por internet, para siempre. Se acota a «ahora» (igual
     // que el Estado con fecha futura, EST1).
-    this._seenEv(src, ev); // F-25: sube la marca común y la del relé que lo entregó (net_relays.js), siempre acotada a «ahora»
+    this._atrOye(nx, ev, src); this._seenEv(src, ev); // F-25: sube la marca común y la del relé que lo entregó (net_relays.js), siempre acotada a «ahora»
     this._deliver(nx, o, tn || { at: Number(ev.created_at) * 1000 || 0 });
   }
 
@@ -451,7 +451,7 @@ export class NetLink {
     if (!pl || typeof pl.netBgDrain !== 'function') return 0;
     var res = null;
     try { res = await pl.netBgDrain(); } catch (e) { this._oidoFin(); return 0; }
-    try { this._bgOido(res && res.oido); this._bgGaps(res && res.gaps); } catch (e) {} this._oidoFin(); // 3205: y a qué relés que soltó con datos hay que pedirles desde cuándo
+    try { this._atrDe(res && res.atr); this._bgOido(res && res.oido); this._bgGaps(res && res.gaps); } catch (e) {} this._oidoFin(); // 3205: y a qué relés que soltó con datos hay que pedirles desde cuándo
     try { if (res && res.cool && typeof res.cool === 'object') this.mergeRelayPauses(res.cool); } catch (e) {} // fase 1: las pausas que puso el nativo
     this._mergeBgRx(res && res.rx); // 06-12 (auditoría, hallazgo 8)
     try { this._mergeBgSent(res && res.sent, res && res.cupo); } catch (e) {} // 10-12 ((b)8): la cuenta y el tope de cada relé del nativo
@@ -989,7 +989,7 @@ export class NetLink {
 }
 // Reestructuración 15-11: métodos de NetLink repartidos en net_relays.js, net_tor.js, net_wake.js, net_publish.js (y net_own.js, 3151; net_req.js, 3247); se unen a la clase como sus métodos normales.
 function _mixNetLink(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(NetLink.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixNetLink(netRelays); _mixNetLink(netUna); _mixNetLink(netCallado); _mixNetLink(netVuelta); _mixNetLink(netRelevo); _mixNetLink(netLento); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netSonda); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
+_mixNetLink(netRelays); _mixNetLink(netUna); _mixNetLink(netCallado); _mixNetLink(netVuelta); _mixNetLink(netRelevo); _mixNetLink(netAtraso); _mixNetLink(netLento); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netSonda); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
 export function createNet(ble) { return new NetLink(ble); }
 
 // Lo que otros archivos importan de aquí (ahora en net_link_shared.js)

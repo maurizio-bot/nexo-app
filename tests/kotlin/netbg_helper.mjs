@@ -304,9 +304,9 @@ if (mode === 'multi') {
   // Cada REQ que llega (antes de que el relé mire si se identificó)
   const sirve = []; // F-215: sobres (y sus bytes) que cada relé mandó, repetidos incluidos
   const calla = []; // F-215: calla[i] = acepta la conexión y no dice nada; {"muda":i} = las que ya están abiertas dejan de recibir, sin cerrarse
-  const watch = (i) => relays[i].wss.on('connection', (ws) => { if (calla[i] && ws.tag.indexOf('pub') < 0) ws.mute = true; const manda = ws.send.bind(ws), c = sirve[i] || (sirve[i] = { ev: 0, by: 0 }); ws.send = (d, ...a) => { if (String(d).startsWith('["EVENT"')) { c.ev++; c.by += String(d).length; } return manda(d, ...a); }; ws.on('message', (d) => { try { if (JSON.parse(String(d))[0] === 'REQ') reqs[i]++; } catch (e) {} }); });
+  const watch = (i) => relays[i].wss.on('connection', (ws) => { if (calla[i] && ws.tag.indexOf('pub') < 0) ws.mute = true; const manda = ws.send.bind(ws), c = sirve[i] || (sirve[i] = { ev: 0, by: 0 }); ws.send = (d, ...a) => { if (String(d).startsWith('["EVENT","at')) c.at = (c.at || 0) + 1; else if (String(d).startsWith('["EVENT"')) { c.ev++; c.by += String(d).length; } return manda(d, ...a); }; ws.on('message', (d) => { try { if (JSON.parse(String(d))[0] === 'REQ') reqs[i]++; } catch (e) {} }); });
   for (let i = 0; i < n; i++) {
-    const r = new NostrRelay({ authRequired: true, latencyMs: 5 });
+    const r = new NostrRelay({ authRequired: true, latencyMs: 5, honraLimit: true });
     const u = await r.start();
     relays.push(r); ports.push(Number(new URL(u).port)); reqs.push(0); down.push(false); watch(i);
   }
@@ -329,7 +329,7 @@ if (mode === 'multi') {
     if (t === 'STATS') {
       q(async () => say('STATS ' + JSON.stringify(relays.map((r, i) => {
         let subs = 0; if (!down[i]) r.wss.clients.forEach((c) => { subs += c.subs ? c.subs.size : 0; });
-        return { reqs: reqs[i], subs, open: down[i] ? 0 : r.wss.clients.size, conns: r.stats.conns, auths: r.stats.auths, tries: r.stats.authTries || 0, ev: (sirve[i] || {}).ev || 0, by: (sirve[i] || {}).by || 0 };
+        return { reqs: reqs[i], subs, open: down[i] ? 0 : r.wss.clients.size, conns: r.stats.conns, auths: r.stats.auths, tries: r.stats.authTries || 0, ev: (sirve[i] || {}).ev || 0, by: (sirve[i] || {}).by || 0, at: (sirve[i] || {}).at || 0 };
       }))));
       return;
     }

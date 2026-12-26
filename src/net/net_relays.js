@@ -39,7 +39,7 @@ var _pgHiddenAt = 0, _pgVisibleAt = 0;
 if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
   try { document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') _pgHiddenAt = Date.now(); else _pgVisibleAt = Date.now(); }); } catch (e) {}
 }
-function _pageAwakeSince(t0) {
+export function _pageAwakeSince(t0) {
   if (typeof document !== 'undefined' && document && document.visibilityState === 'hidden') return false;
   return _pgHiddenAt < t0 && _pgVisibleAt < t0;
 }
@@ -571,6 +571,7 @@ export const netRelays = {
     // va en su propia suscripción (un puente anterior la rechaza sola y los mensajes siguen llegando)
     if (pf && r.gw && on.p.length) { this._send(r, req); r.subP = r.sub + 'p'; this._send(r, ['REQ', r.subP, pf]); return; }
     if (ay) req.push(ay);
+    this._atrMas(r, req, on.p, since); // F-215: quien tiene el reloj atrasado
     if (pf) req.push(pf);
     this._send(r, req);
     r.subPs = on.p.slice(); r.subOk = new Set(r.authWs === r.ws ? r.authOk : []); r.subAs = pf ? pf.authors.join(',') : ''; r.subAtS = Math.floor(Date.now() / 1000);
@@ -654,6 +655,7 @@ export const netRelays = {
     if (ay) { added = added.filter(function(t) { return ay['#p'].indexOf(t) < 0; }); req.push(ay); }
     if (vj) { added = added.filter(function(t) { return vj['#p'].indexOf(t) < 0; }); req.push(vj); }
     if (added.length) req.push(full0.lim ? { kinds: [KIND], '#p': added, since: full, limit: full0.lim } : { kinds: [KIND], '#p': added, since: full });
+    this._atrMas(r, req, on.p, recent);
     if (pf) req.push(as === r.subAs ? Object.assign({}, pf, { since: Math.max(pf.since, (r.subAtS || 0) - 10) }) : pf);
     this._send(r, req);
     r.subPs = on.p.slice(); r.subOk = new Set(r.authWs === r.ws ? r.authOk : []); r.subAs = as; r.subAtS = Math.floor(Date.now() / 1000);
@@ -836,10 +838,11 @@ export const netRelays = {
     }
     // (b)9: la respuesta a la pregunta mínima de un envío (sub «pb…») prueba que lo que YO mando llega; rxAt solo prueba que recibo
     if ((m[0] === 'EOSE' || m[0] === 'CLOSED') && typeof m[1] === 'string' && m[1].indexOf('pb') === 0) { r.probeOkAt = Date.now(); this._respondio(r, m[1]); return; }
+    if (this._atrMsg(r, m)) return; // F-215
     if (m[0] === 'EOSE' && r.repSub && m[1] === r.repSub) { r.repFrom = 0; r.repSub = null; } // F-33: lo de la espera ya entró
     if (m[0] === 'EOSE') { r.eoseAt = Date.now(); if (typeof m[1] === 'string' && m[1].indexOf('pa') === 0) { this._send(r, ['CLOSE', m[1]]); return; } } // puerta de llegadas (net_link.arrivalsSettled)
     if (m[0] === 'EVENT' && m[2] && r.subP && m[1] === r.subP) { if (m[2].kind === PRES_KIND) this._onEvent(m[2]); } // 06-12: la de presencia (puente)
-    else if (m[0] === 'EVENT' && m[1] === r.sub && m[2]) { if (r.liveSub === r.sub) this._noteLag(m[2]); var okAt = this._okAt && this._okAt.get(m[2].id); if (okAt) this._seenRel(r, okAt); this._onEvent(m[2], r); } // F-25: un repetido ya abierto también cuenta para la marca de ESTE relé
+    else if (m[0] === 'EVENT' && m[1] === r.sub && m[2]) { if (r.liveSub === r.sub) this._noteLag(m[2]); this._atrLlega(r, m[2]); var okAt = this._okAt && this._okAt.get(m[2].id); if (okAt) this._seenRel(r, okAt); this._onEvent(m[2], r); } // F-25: un repetido ya abierto también cuenta para la marca de ESTE relé
     else if (m[0] === 'EOSE' && m[1] === r.sub) { if (r.histS && r.histS.sub === r.sub && this._histM) { r.histS.nxs.forEach(function(nx) { var x = this._histM.get(nx); if (x) x.ya.add(r.url); }, this); r.histS = null; } r.liveSub = r.sub; this._seenEose(r); this._viejasEose(r); if (!r.eoseOnce) { r.eoseOnce = true; this._ownSync(); } } // 3151: suscripción confirmada; 3212: desde aquí, en vivo
     else if (m[0] === 'OK') {
       r.okAt = Date.now(); // (b)9: contestó a algo que publiqué (sí o no): lo que mando le llega

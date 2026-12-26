@@ -124,6 +124,6 @@ export const netGrp = {
     var ok = false;
     try { ok = (await gs.onSobre(gid, ev.content, from, tn && tn.rx ? { rx: tn.rx } : undefined)) === true; } catch (e) { console.warn('[GROUP] Sobre de grupo ilegible: ' + ((e && e.message) || e)); } // i18n-ok: registro
     if (!ok) return;
-    this._seenEv(src, ev); // F-25: y la marca del relé que lo entregó
+    this._atrOye(from, ev, src); this._seenEv(src, ev); // F-25: y la marca del relé que lo entregó
   },
 };

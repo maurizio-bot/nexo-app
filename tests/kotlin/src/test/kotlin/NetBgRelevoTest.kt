@@ -53,6 +53,7 @@ class NetBgRelevoTest {
             val o = JSONObject().apply { if (hola) put("hola", id) }.put("from", A).put("to", B).put("toPk", pkB).put("ago", ago).put("only", JSONArray(en)).put("p", JSONObject().put("type", "chat").put("msgId", id).put("content", "hola $id " + "x".repeat(400)).toString())
             assertEquals(en.size, JSONArray(relay.ask(JSONObject().put("send", o).toString(), "PUBLISHED ")).length(), id) }
         fun sirvio(): Pair<Int, Int> = JSONArray(relay.ask("STATS", "STATS ")).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.let { l -> Pair(l.sumOf { it.getInt("ev") }, l.sumOf { it.getInt("by") }) } }
+        fun delAtraso(): Int = JSONArray(relay.ask("STATS", "STATS ")).let { a -> (0 until a.length()).sumOf { a.getJSONObject(it).getInt("at") } } // lo que se pidió aparte por tener A el reloj atrasado
         fun quieto() { var a = sirvio(); Hecho.espera { Thread.sleep(250); val b = sirvio(); (a == b).also { a = b } } } // el otro relé también acabó de mandar
         fun entra(id: String, que: String) = assertTrue(Hecho.espera(20_000) { id in got() }, "$que: ${got()}")
         fun avisa(id: String) = assertTrue(Hecho.espera(20_000) { id in avisos }, "el teléfono avisa de $id: $avisos")
@@ -66,17 +67,17 @@ class NetBgRelevoTest {
         m.manda("solo2", 9500, listOf(2)); m.relay.ask("{\"down\":2}", "DOWN ")
         for (i in 0 until 14) m.manda("viejo$i".also { todos.add(it) }, 10_600 - i * 100, dos)
         m.abre(180); m.appOye(2); assertTrue(Hecho.espera { m.got().containsAll(todos) }, "lo guardado entra"); m.quieto()
-        val rep = ArrayList<Pair<Int, Int>>()
+        val rep = ArrayList<Pair<Int, Int>>(); val atr = ArrayList<Int>()
         for (p in 0 until 5) {
-            val (e0, b0) = m.sirvio()
+            val (e0, b0) = m.sirvio(); val a0 = m.delAtraso()
             m.oculta(2)
             val nuevos = (0 until 10).map { "p${p}n$it" }; nuevos.forEachIndexed { i, id -> m.manda(id, 7800 - p * 1200 - i * 100, dos) }
             assertTrue(Hecho.espera { m.avisos.containsAll(nuevos) }, "el teléfono avisa: ${m.avisos}")
             m.vuelve(2); assertTrue(Hecho.espera { m.got().containsAll(nuevos) }, "lo del teléfono entra"); todos.addAll(nuevos); m.quieto()
             val (e1, b1) = m.sirvio(); val utiles = nuevos.size * 2
-            rep.add(Pair(e1 - e0 - utiles, (b1 - b0) * (e1 - e0 - utiles) / maxOf(1, e1 - e0)))
+            rep.add(Pair(e1 - e0 - utiles, (b1 - b0) * (e1 - e0 - utiles) / maxOf(1, e1 - e0))); atr.add(m.delAtraso() - a0)
         }
-        println("F215 repetidos por paso (sobres, bytes): $rep")
+        println("F215 repetidos por paso (sobres, bytes): $rep; por el reloj atrasado: $atr")
         // el relé que volvió se pone al día una vez
         m.relay.ask("{\"up\":2}", "UP "); m.oculta(3); assertTrue(Hecho.espera { "solo2" in m.avisos }, "lo que solo tenía el caído"); m.vuelve(3)
         assertTrue(Hecho.espera { "solo2" in m.got() }, "y entra en la app"); todos.add("solo2")
@@ -85,6 +86,8 @@ class NetBgRelevoTest {
         // margen de 2 min y un sobre cada 100 s: como mucho 2 por relé en cada cambio de manos (ida y vuelta): 8 por paso.
         // Si un relé acepta la primera etiqueta mientras el teléfono aún se identifica, le sirve esos 2 otra vez: según la carga de la máquina. Antes del arreglo, 24 a 36
         assertTrue(rep.all { it.first <= 12 } && rep.sumOf { it.first } <= 50, "sobres repetidos por paso: $rep")
+        // Con fechas de hace horas, A es aquí un contacto con el reloj atrasado: al oírle, lo suyo se pide aparte (la primera vez, sin saber hasta dónde se le oyó)
+        assertTrue(atr.drop(1).all { it <= 8 } && atr[0] <= 40, "sobres pedidos aparte por paso: $atr")
     }
 
     private val dos = listOf(0, 1)
@@ -128,5 +131,22 @@ class NetBgRelevoTest {
         m.oculta(2); m.manda("b", 4000, dos); m.avisa("b"); m.vuelve(2); m.entra("b", "lo del teléfono"); assertTrue(m.dadas.any { it.isNotEmpty() }, "con ella, sí")
         assertTrue(Hecho.espera { !m.bg.running }); NetBgOido.paraApp(m.bg)
         m.bg.start(); assertTrue(Hecho.escucha(m.bg, 2)); assertTrue(NetBgOido.paraApp(m.bg).oido.isEmpty(), "sin ella, ninguna"); m.bg.stop(); assertTrue(NetBgOido.paraApp(m.bg).oido.isEmpty(), "ni al parar")
+    }
+    // R9: con la marca ya al día, un contacto con el reloj 10 min atrás (y del que no se sabía) escribe al teléfono y luego a la app: en vivo, a los dos
+    @Test fun r9_relojAtrasadoEnVivo() = mesa { m ->
+        m.manda("b", 5, dos); m.entra("b", "en vivo"); m.oculta(2); m.manda("lento1", 600, dos); m.avisa("lento1")
+        m.vuelve(2); m.entra("lento1", "lo del teléfono"); m.manda("lento2", 595, dos); m.entra("lento2", "a la app, en vivo")
+    }
+    // R10: escribe con nadie escuchando (el cambio de manos), a un solo relé: llega en cuanto se le oye cualquier cosa (aquí, su saludo)
+    @Test fun r10_relojAtrasadoEnElCambioDeManos() = mesa { m ->
+        m.manda("b", 5, dos); m.entra("b", "en vivo"); m.app.ask("{\"oculta\":1}", "OCULTA"); m.manda("hueco1", 600, listOf(1))
+        m.bg.setNet("wifi"); m.bg.start(); assertTrue(Hecho.escucha(m.bg, 2)); m.manda("s1", 595, listOf(0), hola = true); m.avisa("hueco1")
+        m.vuelve(2); m.entra("hueco1", "y entra en la app")
+        assertEquals(m.avisos.distinct(), m.avisos.toList(), "sin avisos repetidos"); assertEquals(1, m.got().count { it == "hueco1" }, "una vez")
+    }
+    // R11: de quien ya se sabe que va atrasado, lo del cambio de manos entra sin que vuelva a escribir
+    @Test fun r11_deUnAtrasadoConocidoNoHaceFaltaOirleOtraVez() = mesa { m ->
+        m.manda("b", 5, dos); m.entra("b", "en vivo"); m.app.ask("{\"oculta\":1}", "OCULTA"); m.bg.atraso.deLaApp(mapOf(A to com.nexo.ble.NetBgAtraso.De(System.currentTimeMillis() - 600_000L, 600_000L, System.currentTimeMillis())))
+        m.manda("hueco1", 600, listOf(1)); m.bg.setNet("wifi"); m.bg.start(); m.avisa("hueco1")
     }
 }
