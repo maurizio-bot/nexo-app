@@ -42,7 +42,6 @@ import { createCapture } from './call_capture.js';
 import { crearVq, VQ_NIVELES } from './call_video_q.js'; // F20: calidad de vídeo por calor y atasco
 import { CHICO_LADO } from './call_chico.js'; // F-141
 import { readPower } from './call_power.js';
-import { creaRitmo } from './call_ritmo.js'; // F-126
 var VW = 320, VH = 240, FPS = 15;
 var VLONG = 480;                               // ronda 2772: lado largo de la imagen que se manda (la otra, según la cámara)
 var RATE = 48000;
@@ -176,7 +175,7 @@ export function createCallMedia(opts) {
   var red = _hasRed(peerCodecs), redHist = [], txIdx = 0, rxIdx = -1; // P1·F1a: RED (índice de trama al mandar / siguiente esperada al recibir)
   var ulawBuf = [];
   // P1·F1b: colchón adaptativo (como NetEQ, simplificado): jitter de llegada de los últimos 50 paquetes de voz; PLC de una trama perdida
-  var jit = [], lastArr = -1, rxCodec = 0, lastPcm = null, plcN = 0, recortes = 0, vozTirada = 0, jp95 = 0, held = null, heldTimer = null, tardeN = 0, ritmo = creaRitmo(); // P1·F1b r2: jp95 en caché; held = paquete con hueco esperando a los que faltan
+  var jit = [], lastArr = -1, rxCodec = 0, lastPcm = null, plcN = 0, recortes = 0, vozTirada = 0, jp95 = 0, held = null, heldTimer = null, tardeN = 0; // P1·F1b r2: jp95 en caché; held = paquete con hueco esperando a los que faltan
   function _nowMs() { return typeof opts.now === 'function' ? opts.now() : (typeof performance !== 'undefined' ? performance.now() : Date.now()); }
   function _calcP95() { if (!jit.length) return 0; var a = jit.slice().sort(function(x, y) { return x - y; }); return a[Math.min(a.length - 1, Math.ceil(0.95 * a.length) - 1)]; }
   function jitterP95() { return jp95; } // P1·F1b r2: se recalcula solo al añadir una muestra
@@ -259,11 +258,10 @@ export function createCallMedia(opts) {
   // P1·F1b r2: procesa un paquete RED (codec 3) en orden de índice; conceal = hay hueco ya vencido → PLC una vez
   function rx3go(p, conceal) {
     var fr = p.frames;
-    if (rxIdx >= 0 && p.idx + fr.length + 250 < rxIdx) { rxIdx = -1; ritmo.reinicia(); } // el otro reinició
+    if (rxIdx >= 0 && p.idx + fr.length + 250 < rxIdx) rxIdx = -1; // el otro reinició
     if (conceal && rxIdx >= 0 && p.idx > rxIdx) plc1();
     fr = fr.slice(Math.min(rxIdx < 0 ? 0 : Math.max(0, rxIdx - p.idx), fr.length));
     if (!fr.length) { tardeN++; return; } // llegó tarde: ya sonó o se tapó
-    ritmo.llega(p.idx + p.frames.length - fr.length, _nowMs(), decTs / 1000);
     rxIdx = Math.max(rxIdx, p.idx + p.frames.length);
     decFr(fr);
   }
@@ -285,7 +283,7 @@ export function createCallMedia(opts) {
     rx3go(p, false);
     if (held && held.p.idx <= rxIdx) heldFlush(false); // lo que faltaba llegó a tiempo: en orden y sin PLC
   }
-  function playPcm(f32, rate, decMs) {
+  function playPcm(f32, rate) {
     if (!ctx) return;
     if (tap) try { tap(f32, rate); } catch (e) {} // 3217: la voz del otro también va a mi otra llamada (puente)
     // Para el diagnóstico (y las pruebas): cuánto audio llegó a reproducirse y con qué volumen medio
@@ -297,12 +295,13 @@ export function createCallMedia(opts) {
     var s = ctx.createBufferSource();
     s.buffer = buf; s.connect(outputNode() || ctx.destination);
     var now = ctx.currentTime;
-    if (playAt > now + 0.6) return; // ronda 2768: demasiado adelantado (ráfaga tras un atasco): se descarta (antes sonaban varios a la vez)
+    if (playAt > now + 0.6) { vozTirada++; return; } // ronda 2768: demasiado adelantado (ráfaga tras un atasco): se descarta (antes sonaban varios a la vez)
     var adapt = rxCodec !== 2, cj = adapt ? colchon() : 0.15;
     // P1·F1b: crece rápido, baja lento: con más adelanto que el colchón + 80 ms, solo se tira un trozo casi en silencio (la voz no se corta)
-    if (adapt && playAt > now + 0.4) { recortes++; vozTirada++; return; } // P1·F1b r2: latencia acotada: más de 0,4 s por delante se tira aunque suene
+    // F-126: aquí se tiraba voz desde 0,4 s de adelanto: tras un parón de 0,3 s (teléfono cargado) el colchón más lo atrasado ya pasaba de ahí.
+    // El tope es el de arriba (0,6 s); el retraso se recupera en los silencios, con la línea siguiente
     if (adapt && playAt - now > cj + 0.08 && Math.sqrt(e2 / (f32.length || 1)) < 0.01) { recortes++; return; }
-    if (playAt < now + (adapt ? Math.min(0.05, cj / 2) : 0.05)) playAt = Math.max(playAt, now + Math.max(0.02, cj - (rxCodec === 3 ? ritmo.atraso(decMs, _nowMs()) : 0))); // F-126: lo ya atrasado cuenta como colchón (P1·F1b: adaptativo; μ-law 150 ms)
+    if (playAt < now + (adapt ? Math.min(0.05, cj / 2) : 0.05)) playAt = now + cj; // colchón (P1·F1b: adaptativo; μ-law 150 ms)
     s.start(playAt);
     // Ronda 2772: el filtro del micrófono sabe cuándo y cuán fuerte suena el otro (para bajar su eco)
     if (vfx) try { vfx.far(Math.sqrt(e2 / (f32.length || 1)), playAt, playAt + buf.duration); } catch (e) {}
@@ -926,7 +925,7 @@ export function createCallMedia(opts) {
               var f = new Float32Array(ad.numberOfFrames);
               try { ad.copyTo(f, { planeIndex: 0, format: 'f32-planar' }); } catch (e) { try { ad.copyTo(f, { planeIndex: 0 }); } catch (e2) {} }
               lastPcm = { f: f, rate: ad.sampleRate, at: _nowMs() };
-              playPcm(f, ad.sampleRate, ad.timestamp / 1000); ad.close();
+              playPcm(f, ad.sampleRate); ad.close();
             },
             error: function(e) { console.warn('[CALL] Opus (recibir): ' + (e && e.message)); }
           });

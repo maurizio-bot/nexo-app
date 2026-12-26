@@ -204,7 +204,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             // suscribir y en la misma dirección que mi «c» (el eco). Con el NEXO ID mayor, «todas las abrí yo» era falso siempre y no elegía
             // nadie: el otro solo ve llamadas mías.
             val ecos = ls.filter { l -> l.role == 's' && !l.setUp && ls.any { it.role == 'c' && it.connected && it.mac == l.mac } }
-            if (keep == null && ls.all { it.role == 'c' || it in ecos }) keep = if (ecos.isEmpty()) mejor(ls.filter { it.ok }) else sinEco(ls, ecos, acts, now)
+            if (keep == null && ls.all { it.role == 'c' || it in ecos }) keep = if (ecos.isEmpty()) mejor(ls.filter { it.ok }) else sinEco(ls, ecos, acts, ::cut, now)
             // 30-11 (resumeciego.js): solo se corta «por repetido» cuando el que se queda PROBÓ ser el contacto (firma de pareja). PORQUÉ:
             // sin clave suya («sinclave») quién es cada dirección solo se cree; si él sí tiene la mía, mi enlace no le prueba quién soy,
             // me llama por otra dirección y yo le cortaba esa llamada una y otra vez (tormenta sin fin). Se dejan los dos hasta que
@@ -311,14 +311,15 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
      * elegiría él: hasta T_ECO no se decide. Se queda la misma siempre (a igual MTU, la más nueva por su hora de CONEXIÓN, que no cambia;
      * la de «listo» sí), y solo si acaba de contestar: haberla oído no prueba que él me oiga. Si no, se le pregunta y no se corta ninguna.
      */
-    private fun sinEco(ls: List<LinkFsm.DialLink>, ecos: List<LinkFsm.DialLink>, acts: ArrayList<Action>, now: Long): LinkFsm.DialLink? {
+    private fun sinEco(ls: List<LinkFsm.DialLink>, ecos: List<LinkFsm.DialLink>, acts: ArrayList<Action>, cut: (String, String) -> Unit, now: Long): LinkFsm.DialLink? {
         val desde = ecos.maxOf { it.connAt } + LinkConf.T_ECO_MS
         if (now < desde) { wakeAt(desde); return null }
-        val k = ls.filter { it.ok && it.proven }.sortedWith(compareByDescending<LinkFsm.DialLink> { it.mtu }.thenByDescending { it.connAt }.thenBy { it.key }).firstOrNull() ?: return null
-        val otras = ls.filter { it.role == 'c' && it.mac != k.mac }.map { eco.getOrPut(idCon(it)) { Eco() } }
+        // la que ya mandé cortar puede revivir (Android tarda): no se elige nunca, o se cortarían las dos
+        val k = ls.filter { it.ok && it.proven && (eco[idCon(it)]?.c ?: 0) == 0 }.sortedWith(compareByDescending<LinkFsm.DialLink> { it.mtu }.thenByDescending { it.connAt }.thenBy { it.key }).firstOrNull() ?: return null
+        val otras = ls.filter { it.role == 'c' && it.mac != k.mac }.sortedBy { it.mac }.map { it.mac to eco.getOrPut(idCon(it)) { Eco() } }.filter { it.second.c < LinkConf.ECO_MAX }
         val e = eco.getOrPut(idCon(k)) { Eco() }
-        if (otras.any { it.c >= LinkConf.ECO_MAX }) return null
-        if (now - k.ackAt <= LinkConf.T_ECO_VIVO_MS) { for (o in otras) o.c++; e.n = 0; e.at = 0L; return k }
+        if (otras.isEmpty()) return null
+        if (now - k.ackAt <= LinkConf.T_ECO_VIVO_MS) { for ((mac, o) in otras) { o.c++; cut(mac, "repetido") }; e.n = 0; e.at = 0L; return null }
         if (e.n >= LinkConf.ECO_MAX) return null
         if (e.at == 0L || now - e.at >= LinkConf.T_SETUP_MS) { e.n++; e.at = now; acts.add(Action.Ask(k.mac)) }
         wakeAt(e.at + LinkConf.T_SETUP_MS)

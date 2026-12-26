@@ -43,7 +43,7 @@ function corre({ myA, myB, abre, vieja = '', suscribe, claves = {}, demora = 50,
       const c = con.find((k) => k['mac' + q] === o.mac), p = q === 'A' ? 'B' : 'A'; if (!c) continue;
       if (o.t === 'lp') pon(now + 50, () => { if (!c.viva || calla(c)) return;
         haz(p, t[p].f.lpIn(c.ab === p ? 'c' : 's', c['mac' + p], t[q].my, true, now));
-        pon(now + demora, () => { if (c.viva && !calla(c)) haz(q, t[q].f.lpAck(c['mac' + q], o.id, now < (claves[q] || 0) ? 'sinclave' : 'ok', true, now)); });
+        pon(now + (typeof demora === 'function' ? demora(c.i) : demora), () => { if (c.viva && !calla(c)) haz(q, t[q].f.lpAck(c['mac' + q], o.id, now < (claves[q] || 0) ? 'sinclave' : 'ok', true, now)); });
       });
       else if (o.t === 'cut') { cortes.push({ q, i: c.i, why: o.why, at: now }); if (!sordo.includes(q)) pon(now + corte, () => { if (!c.viva) return; c.viva = false; sync('A'); sync('B'); }); }
     }
@@ -112,6 +112,14 @@ for (const i of [0, 1]) for (const demora of [50, 700, 2600]) for (let at = 2500
   if (r.minVivas < 1) { const c = r.cortes.find((x) => x.i !== i); if (!c || c.at >= at) mudasMal++; if (!c || c.at > at + 1000 + 50 + demora) exige('muda ' + i + ' ' + demora + ' ' + at, false, r); }
 }
 Object.assign(ver, { mudas, mudas_justo_al_decidir: mudasMal });
+// 6. las claves llegan después del plazo del eco y Android tarda en cortar: la que ya mandé cortar revive, pero no se elige nunca (se cortarían las dos)
+let tarde = 0;
+const SERIE = [50, 900, 300, 700, 120, 500, 850]; // lo que tarda cada respuesta, por orden: unas veces contesta antes la vieja y otras la nueva
+for (const ks of [9500, 12500]) for (const corte of [20, 4000, 5500, 8000]) for (let ini = 0; ini < SERIE.length; ini++) for (const paso of [1, 2, 3, 4, 5]) {
+  const mk = () => { let k = ini; return () => SERIE[(k += paso) % SERIE.length]; }, o = { myA: A, myB: B, abre: [['B', 1000], ['B', 2000]], claves: { B: ks }, corte, hasta: MIN };
+  const r = corre({ ...o, demora: mk() }); if (r.minVivas < 1 && corre({ ...o, demora: mk(), vieja: 'AB' }).minVivas >= 1) { tarde++; exige('claves_tarde ' + JSON.stringify({ ks, corte, ini, paso }), false, r); }
+}
+ver.claves_tarde_sin_bt = tarde;
 // 5. Android no hace caso del corte: se insiste tres veces, siempre con la misma, y se deja
 { const r = corre({ myA: A, myB: B, abre: [['B', 1000], ['B', 2000]], sordo: 'B', hasta: 60 * MIN }); exige('sordo', r.cortes.length === 3 && new Set(r.cortes.map((c) => c.i)).size === 1 && r.quedan.length === 2, r); }
 console.log('REPETIDODOS ' + JSON.stringify({ ok: !fallos.length, ver, fallos: fallos.slice(0, 6), nfallos: fallos.length }));

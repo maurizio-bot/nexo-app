@@ -11,7 +11,7 @@ const { LinkMemory } = require('./link_memory.js');
 const Cap = require('./link_cap.js');
 
 const CONF = {
-  T_CONNECT_MS: 12000, T_SETUP_MS: 6000, T_ECO_MS: 7000, T_ECO_VIVO_MS: 1000, ECO_MAX: 3, T_JUMP_MS: 10000, JUMP_MAX: 3, T_HOLD_MS: 20000, T_YIELD_MS: 3000, T_YIELD_JITTER_MS: 1000, YIELD_CALM_X: 3, T_WANT_TTL_MS: 600000,
+  T_CONNECT_MS: 12000, T_SETUP_MS: 6000, T_ECO_MS: 10000, T_ECO_VIVO_MS: 1000, ECO_MAX: 3, T_JUMP_MS: 10000, JUMP_MAX: 3, T_HOLD_MS: 20000, T_YIELD_MS: 3000, T_YIELD_JITTER_MS: 1000, YIELD_CALM_X: 3, T_WANT_TTL_MS: 600000,
   T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_BACK_MS: 20000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000,
 };
 const PENDIENTE = 3, CHAT = 2;
@@ -156,7 +156,7 @@ class LinkDial {
       let keep = mejor(ls.filter((l) => l.ok && l.role === pref));
       // F-189: Android repite como «del otro» las que abrí yo (el eco): ver LinkDial.kt
       const eco = (l) => l.role === 's' && !l.setUp && ls.some((c) => c.role === 'c' && c.connected && c.mac === l.mac), reales = ls.filter((l) => !eco(l));
-      if (!keep && reales.every((l) => l.role === 'c')) keep = reales.length === ls.length ? mejor(ls.filter((l) => l.ok)) : this._sinEco(ls, eco, acts, now);
+      if (!keep && reales.every((l) => l.role === 'c')) keep = reales.length === ls.length ? mejor(ls.filter((l) => l.ok)) : this._sinEco(ls, eco, acts, cut, now);
       // solo se corta «por repetido» si el que se queda PROBÓ ser el contacto; sin clave suya se dejan los dos hasta que lleguen las claves (30-11, ver LinkDial.kt)
       if (keep && keep.proven) for (const m of macs.sort()) if (m !== keep.mac) cut(m, 'repetido');
     }
@@ -253,15 +253,16 @@ class LinkDial {
 
   // ── por dentro ──
   // F-189: abrí yo las dos (lo demás es eco). Se queda la misma siempre, y solo después de que conteste ahora mismo; si no, no se corta ninguna
-  _sinEco(ls, eco, acts, now) {
+  _sinEco(ls, eco, acts, cut, now) {
     const desde = Math.max(...ls.filter(eco).map((l) => l.connAt)) + CONF.T_ECO_MS;
     if (now < desde) { this._wakeAt(desde); return null; }
-    const k = ls.filter((l) => l.ok && l.proven).sort((a, b) => (b.mtu - a.mtu) || (b.connAt - a.connAt) || cmp(a.key, b.key))[0];
+    const cortada = (l) => (this.eco.get(idCon(l)) || {}).c > 0; // la que ya mandé cortar puede revivir: no se elige nunca
+    const k = ls.filter((l) => l.ok && l.proven && !cortada(l)).sort((a, b) => (b.mtu - a.mtu) || (b.connAt - a.connAt) || cmp(a.key, b.key))[0];
     if (!k) return null;
     const de = (l) => { const x = idCon(l); if (!this.eco.has(x)) this.eco.set(x, { c: 0, n: 0, at: 0 }); return this.eco.get(x); };
-    const otras = ls.filter((l) => l.role === 'c' && l.mac !== k.mac), e = de(k);
-    if (otras.some((l) => de(l).c >= CONF.ECO_MAX)) return null;
-    if (now - k.ackAt <= CONF.T_ECO_VIVO_MS) { for (const l of otras) de(l).c++; e.n = 0; e.at = 0; return k; }
+    const otras = ls.filter((l) => l.role === 'c' && l.mac !== k.mac && de(l).c < CONF.ECO_MAX).sort((a, b) => cmp(a.mac, b.mac)), e = de(k);
+    if (!otras.length) return null;
+    if (now - k.ackAt <= CONF.T_ECO_VIVO_MS) { for (const l of otras) { de(l).c++; cut(l.mac, 'repetido'); } e.n = 0; e.at = 0; return null; }
     if (e.n >= CONF.ECO_MAX) return null;
     if (!e.at || now - e.at >= CONF.T_SETUP_MS) { e.n++; e.at = now; acts.push({ t: 'ask', mac: k.mac }); }
     this._wakeAt(e.at + CONF.T_SETUP_MS);
