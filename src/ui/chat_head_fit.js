@@ -13,7 +13,7 @@ import { openChatInfo } from './chat_info.js'; // dueño 27-11: la página «Inf
 
 function $(id) { return document.getElementById(id); }
 
-export function fitChatHead() {
+export function fitChatHead(todo) { // todo: medir el nombre aunque no haya cambiado (al abrir el chat o cambiar la pantalla)
   var hdr = $('chat-header'), info = $('chat-contact-info'), nm = $('chat-contact-name'), act = $('chat-head-actions');
   if (!hdr || !info || !nm) return;
   var right = 12;
@@ -22,7 +22,7 @@ export function fitChatHead() {
     right = Math.max(12, Math.round(hr.right - ar.left + 8));
   }
   info.style.setProperty('padding-right', right + 'px', 'important');
-  if (typeof window.NEXO_fitContactName === 'function') window.NEXO_fitContactName(); // el tamaño de letra lo ajusta main.js (22-11) con el hueco ya medido
+  if (typeof window.NEXO_fitContactName === 'function') window.NEXO_fitContactName(todo === true); // el tamaño de letra lo ajusta main.js (22-11) con el hueco ya medido
   if (pulpitoOn()) pulpitoSitio(Math.max(_finNombre(hdr, nm), _finAbajo(hdr)), hdr.clientWidth - right, _camino(hdr));
 }
 // el sitio del símbolo del camino (justo después de la foto)
@@ -38,10 +38,17 @@ function _finNombre(hdr, nm) {
   return nm.getBoundingClientRect().left - hdr.getBoundingClientRect().left + pi + Math.min(txt, w);
 }
 
-function _soon() { setTimeout(fitChatHead, 0); setTimeout(fitChatHead, 350); } // los botones de la derecha se ponen un instante después
+function _todo() { fitChatHead(true); }
+function _soon() { setTimeout(_todo, 0); setTimeout(_todo, 350); } // los botones de la derecha se ponen un instante después
+// F-191: cambió algo dentro de la cabecera (el pulpito, «en línea», un botón): una sola vez por ráfaga, y el nombre solo se mide si cambió
+var _t0 = null, _t1 = null;
+function _luego() {
+  if (!_t0) _t0 = setTimeout(function() { _t0 = null; fitChatHead(); }, 0);
+  clearTimeout(_t1); _t1 = setTimeout(function() { _t1 = null; fitChatHead(); }, 350);
+}
 
 export function installChatHeadFit() {
-  pulpitoAlCambiar(fitChatHead);
+  pulpitoAlCambiar(function() { fitChatHead(); });
   window.addEventListener('nexo:ble:openChat', _soon);
   window.addEventListener('nexo:groups', _soon);
   window.addEventListener('resize', _soon);
@@ -56,5 +63,5 @@ export function installChatHeadFit() {
       setTimeout(function() { var m = document.querySelector('.gset-member'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' }); }, 60);
     });
   }
-  if (typeof MutationObserver === 'function') new MutationObserver(_soon).observe($('chat-header') || document.body, { childList: true, subtree: true });
+  if (typeof MutationObserver === 'function') new MutationObserver(_luego).observe($('chat-header') || document.body, { childList: true, subtree: true });
 }

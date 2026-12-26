@@ -8,7 +8,7 @@ import { t } from './i18n.js';
 import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
-import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
+import { isBlocked, unblockAskText } from './bloqueo.js'; // bloquear contacto (24-11)
 import { solicitudCaducada, solicitudOlvidada, vistaCaducada } from '../core/solicitud_dias.js'; // F-176
 import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-90
 import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; // F-90
@@ -331,7 +331,8 @@ export const BLE_LINK_METHODS = {
   // de un flood: (1) por ORIGEN, no más de una cada REQ_MIN_MS; (2) GLOBAL, no más de REQ_MAX por ventana REQ_WIN_MS.
   // Una 'acc' que responde a una solicitud MÍA saliente queda EXENTA del tope global (la inicié yo), pero sí se throttlea
   // por origen. Solo DESCARTA el exceso: no toca claves, ni cifrado, ni el envío. Umbrales configurables para la prueba.
-  _reqFlood(nx, exemptGlobal) {
+  // F-104: el «sí» a una solicitud que mandé DESPUÉS de lo último suyo (pedida) no es repetición: pasa una vez (al entrar queda visto)
+  _reqFlood(nx, exemptGlobal, pedida) {
     var cfg = (typeof window !== 'undefined' && window.NEXO_REQ_FLOOD) || {};
     var MIN = cfg.min != null ? cfg.min : 30000;        // 30 s entre solicitudes del mismo origen
     var WIN = cfg.win != null ? cfg.win : 3600000;      // ventana de 1 h para el tope global
@@ -339,7 +340,8 @@ export const BLE_LINK_METHODS = {
     var now = Date.now();
     this._reqSeen = this._reqSeen || new Map();
     this._reqWin = (this._reqWin || []).filter(function(t) { return now - t < WIN; });
-    if (now - (this._reqSeen.get(nx) || 0) < MIN) return false;     // mismo origen martillando → descartar
+    var visto = this._reqSeen.get(nx) || 0;
+    if (now - visto < MIN && !(pedida >= visto)) return false;     // mismo origen martillando → descartar
     if (!exemptGlobal && this._reqWin.length >= MAX) return false;  // inundación global → descartar
     this._reqSeen.set(nx, now);                                     // solo se registra lo ACEPTADO (el flood ni llega aquí)
     if (!exemptGlobal) this._reqWin.push(now);
@@ -357,6 +359,7 @@ export const BLE_LINK_METHODS = {
     if (!/^nx[0-9a-z]{8}$/.test(nx)) return Promise.reject(new Error(t('add_err_badid', 'Ese no parece un Nexbeat ID (empieza por NX y 8 más)')));
     if (nx === _normId(self.localNexoId)) return Promise.reject(new Error(t('add_err_self', 'Ese es tu propio ID')));
     if (_getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; })) return Promise.reject(new Error(t('add_err_dup', 'Ya tienes a ese contacto')));
+    if (isBlocked(nx)) { var eB = new Error(unblockAskText(nx, nombre)); eB.bloqueado = nx; return Promise.reject(eB); } // F-104: no sale; quien llama ofrece desbloquear
     if (!self.net) return Promise.reject(new Error(t('add_err_nonet', 'Esta versión no tiene internet')));
     var _mp = myProfile(); // perfil 2b: mando mis datos ENMASCARADOS (los completos van al aceptar, por E2E)
     var extra = { ph: maskPhone(_mp.phone), em: maskEmail(_mp.email) };
@@ -438,7 +441,7 @@ export const BLE_LINK_METHODS = {
     // SEG-E: la firmada entera (n3) que corrige una copia sin esa firma de la MISMA solicitud no cuenta para el freno (pasa una vez)
     var _p0 = self._reqStore('nexo_req_in').find(function(x) { return x.id === nx; }), corrige = !!(info.n3 && info.sgOk && _p0 && !_p0.n3 && _p0.pk === pk && _p0.sk && Number(_p0.sk.ts) === Number(info.ts));
     // (frenada: solo queda por ver si trae el nombre firmado que le falta a la copia de la bandeja; si no, vista, para que no vuelva tras rechazarla)
-    if (!corrige && !self._reqFlood(nx, isMyAcc)) return info.n3 && _p0 && !_p0.near && !_p0.n3 && _p0.pk === pk ? false : undefined;
+    if (!corrige && !self._reqFlood(nx, isMyAcc, isMyAcc ? Number((out.find(function(x) { return x.id === nx; }) || {}).at) : undefined)) return info.n3 && _p0 && !_p0.near && !_p0.n3 && _p0.pk === pk ? false : undefined;
     // 3207: aceptó por internet una solicitud que le mandé DE CERCA, con la misma llave que me dijo de cerca → agregado (dueño 17-11)
     var outE = out.find(function(x) { return x.id === nx; });
     if (isMyAcc && outE && outE.near && outE.pk && outE.pk === pk && typeof self._nearAddContact === 'function') {
@@ -513,6 +516,7 @@ export const BLE_LINK_METHODS = {
     // F-90: a quien eliminé, lo que escriba no le abre una solicitud ni se guarda, y sin ✓✓ (para volver, que me agregue)
     if (!removedLoaded()) { removedReady().then(function() { self._msgRequest(nx, name, pk, release, msgId, dev); }); return; }
     if (isRemoved(nx)) { console.log('[ADD] Llega algo de ' + nx + ', eliminado de mis contactos: descartado sin ✓✓'); avisaFuera(self, nx, pk, dev, true); return; } // i18n-ok: registro
+    if (isBlocked(nx)) return; // F-104: lo bloqueé mientras se miraba esto
     var all = self._reqStore('nexo_req_in'), prev = all.find(function(x) { return x.id === nx; });
     if (!prev && !self._reqFlood(nx, false)) return;
     if (prev && prev.pk && prev.pk !== pk) { console.warn('[REQ] ' + nx + ' escribe con otra clave que su solicitud: retenido sin cambiarla'); return; }
@@ -573,7 +577,7 @@ export const BLE_LINK_METHODS = {
       // 14-12 (diag. 3323): guardar → nativo con su llave → aceptar (ver _nearAddContact)
       return keysP.then(function() {
         self._sendNear(nx, 'acc', req.dev || null);
-        if (!self.net) return;
+        if (!self.net || isBlocked(nx)) return; // F-104: lo bloqueé mientras se guardaba su llave
         var _mpn = myProfile();
         return self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { ph: maskPhone(_mpn.phone), em: maskEmail(_mpn.email) }).catch(function() {});
       });
@@ -594,11 +598,11 @@ export const BLE_LINK_METHODS = {
     accX.sealTo = req.pk; // S8 (validador, condición 1): mi «sí» va SELLADO a la clave de la solicitud (ya re-verificada si venía firmada)
     // 14-12 (diag. 3323): la aceptación sale cuando el nativo ya tiene su llave (guardar → nativo → aceptar)
     return Promise.resolve(typeof self._keysNow === 'function' ? self._keysNow() : null).then(function() {
-      return self.net ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : null;
+      return self.net && !isBlocked(nx) ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : null;
     }).catch(function() {});
   },
 
-  // Eliminar una solicitud entrante (no se agrega nada)
+  // Rechazar una solicitud entrante (no se agrega nada)
   rejectRequest(id) {
     var self = this, nx = _normId(id);
     self._held = (self._held || []).filter(function(h) { return !(h.nx === nx && h.req); }); // 7A: lo que escribió se tira

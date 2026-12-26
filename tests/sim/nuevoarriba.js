@@ -59,7 +59,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   ok('N1_bluetooth_B', los2 && await wait(() => fila(B, 'A').nuevo === true, 6), JSON.stringify(filas(B)).slice(0, 200));
   // N10: la animación está en los estilos cargados, sin abrir la hoja de compartir
   const css = Array.from(w.document.querySelectorAll('style')).map((s) => s.textContent).join('') + fs.readdirSync(path.join(buildDir, 'dist'), { recursive: true }).filter((f) => /\.css$/.test(f)).map((f) => fs.readFileSync(path.join(buildDir, 'dist', f), 'utf8')).join('');
-  ok('N10_parpadeo_cargado', !w.document.getElementById('nexo-share-styles') && /\.ble-contact-new\s*\{[^}]*animation/.test(css) && /@keyframes nexoNewContact/.test(css));
+  ok('N10_parpadeo_cargado', !w.document.getElementById('nexo-share-styles') && /\.ble-contact-new(::after)?\s*\{[^}]*animation/.test(css) && /@keyframes nexoNewContact/.test(css));
   // N8: abrir su chat lo quita
   bi.openChat(idB); await sleep(600); w.dispatchEvent(new w.CustomEvent('nexo:ble:closeChat', { detail: {} })); await sleep(300);
   ok('N8_abrir_el_chat_lo_quita', (await sin('B')) && !(de(A, idB) || {}).isNewShared);

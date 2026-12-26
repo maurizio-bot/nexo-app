@@ -921,7 +921,6 @@ export default {
   req_sub_in: "gusto kang i-add",
   req_btn_accept: "Tanggapin",
   req_btn_confirm: "Kumpirmahin",
-  req_btn_delete: "Burahin",
   req_sub_acc: "tinanggap ang request mo — kumpirmahin",
   link_open_in: "Buksan sa {site}",
   link_open_fail: "Hindi mabuksan ang link",

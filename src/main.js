@@ -388,18 +388,25 @@ function _refreshLinkSubtitle() {
   _viaSlot(r.ico, r.text);
   var viva = presenciaTexto(cid); // D-10: en línea, última vez (el aviso de señal débil va antes)
   if (viva && !r.note) { r.note = '<span class="nx-viva"></span>'; r.viva = viva; }
-  sub.innerHTML = r.note;       // solo texto fijo (sin datos del remitente)
-  if (r.viva) sub.firstChild.textContent = r.viva;
+  var dice = r.note + '|' + (r.viva || '');
+  if (sub._dice !== dice || sub._queda !== sub.innerHTML) { // F-191: igual que estaba → no se toca (cada retoque volvía a medir la cabecera entera)
+    sub.innerHTML = r.note;       // solo texto fijo (sin datos del remitente)
+    if (r.viva) sub.firstChild.textContent = r.viva;
+    sub._dice = dice; sub._queda = sub.innerHTML;
+  }
   sub.title = r.text;           // tooltip accesible con la palabra completa (Wi-Fi/Internet/Bluetooth)
 }
 // Ronda 2826 (pedido del dueño): un nombre de contacto largo se parte en DOS líneas en vez de cortarse. El nombre es un
 // <textarea> (editable); aquí se ajusta su alto real a 1–2 líneas (el CSS lo acota a 2). Se llama al abrir el chat y al
 // escribir.
-function _fitContactName() {
+function _fitContactName(todo) { // todo === true: medir aunque nada haya cambiado
   try {
     var el = document.getElementById('chat-contact-name');
     if (!el || el.tagName !== 'TEXTAREA') return;
     var cs = window.getComputedStyle ? getComputedStyle(el) : null;
+    // F-191: mismo nombre, mismo hueco y misma letra que la última vez → ya está ajustado (se medía varias veces con cada mensaje recibido)
+    var como = function() { return [el.value, el.clientWidth, cs.fontSize, cs.lineHeight, cs.fontFamily, el.style.height, el.style.fontSize].join('|'); };
+    if (todo !== true && cs && el.clientWidth > 0 && el.__fitComo === como()) return;
     // 22-11 (cola 32): con letra al 160 % en 320 px, «Maximiliano» solo ya no cabía en 2 líneas y se cortaba. Si a 2 líneas no cabe,
     // se baja el tamaño de letra del nombre de 1 en 1 px (mínimo 13 px, legible) hasta que quepa SIN partir ninguna palabra; solo si una
     // palabra no cabe ni al mínimo se vuelve a partir por letras (CSS: overflow-wrap:anywhere). Antes de medir se deshace lo que puso
@@ -443,6 +450,7 @@ function _fitContactName() {
       m = medir(); h = el.scrollHeight || 0;
     }
     el.style.height = (h ? Math.min(h, m.max) : Math.ceil(m.lh + m.pad)) + 'px';
+    el.__fitComo = cs && el.clientWidth > 0 ? como() : null;
   } catch (e) {}
 }
 window.addEventListener('nexo:ble:closeChat', function() { _viaSlot(''); }); // 24-11: el símbolo del camino se va con el chat

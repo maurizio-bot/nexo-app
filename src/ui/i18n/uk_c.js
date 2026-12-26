@@ -90,6 +90,10 @@ export default {
   fxg_pend: "Очікувана зміна: {d}",
   fxg_pend2: "Очікувана зміна: коли ви відповісте на своє запитання",
   fxg_nuevos: "Нові контакти, які можуть зберігати вашу резервну копію: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Ця людина не зможе писати вам, телефонувати й знову надсилати запит.",
+  unblock_ask_t: "{name} у вас у списку заблокованих",
+  unblock_ask_n: "Щоб надіслати запит, спочатку розблокуйте цей контакт.",
   // D-11: ocultar un chat (ocultos_ui.js)
   oc_titulo: "Приховати чат",
   oc_boton: "Приховати",

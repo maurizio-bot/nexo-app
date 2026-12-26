@@ -90,6 +90,10 @@ export default {
   fxg_pend: "बाकी बदलाव: {d}",
   fxg_pend2: "बाकी बदलाव: जब आप अपने सवाल का जवाब देंगे",
   fxg_nuevos: "आपका बैकअप रख सकने वाले नए संपर्क: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "यह व्यक्ति आपको संदेश या कॉल नहीं कर पाएगा और दोबारा अनुरोध भी नहीं भेज पाएगा।",
+  unblock_ask_t: "{name} आपकी ब्लॉक सूची में है",
+  unblock_ask_n: "रिक्वेस्ट भेजने के लिए पहले इस संपर्क को अनब्लॉक करें।",
   // D-11: ocultar un chat (ocultos_ui.js)
   oc_titulo: "चैट छिपाएँ",
   oc_boton: "छिपाएँ",

@@ -150,8 +150,11 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
 /* Dueño 27-11: cada chat y grupo de la lista como una TARJETA, el rectángulo de Ajustes (.nx-card) pero sutil para no restar filas:
    fondo al 4 %, aro de 1 px, esquinas de 14 y 6 px entre tarjetas (cada fila ~8 px más alta que antes). Al tocarla, un poco más clara. */
 /* Recién agregado: parpadea hasta el primer mensaje o abrir su chat (dueño 22-12: por cualquier camino; antes el estilo solo se cargaba con la hoja de compartir) */
-@keyframes nexoNewContact { 0%, 100% { background: rgba(0, 200, 255, 0.05); box-shadow: none; } 50% { background: rgba(0, 200, 255, 0.25); box-shadow: 0 0 12px rgba(0, 200, 255, 0.6); } }
-.ble-contact-new { animation: nexoNewContact 1.2s ease-in-out infinite; border-radius: 12px; }
+/* F-191: parpadea un velo encima (solo su transparencia, a pasos); antes cambiaban fondo y sombra y se repintaba la fila en cada cuadro de la pantalla */
+@keyframes nexoNewContact { 0%, 100% { opacity: 0; animation-timing-function: steps(8, end); } 50% { opacity: 1; animation-timing-function: steps(8, end); } }
+.ble-contact-new { position: relative; border-radius: 12px; }
+.ble-contact-new::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: rgba(0, 200, 255, 0.22); box-shadow: 0 0 12px rgba(0, 200, 255, 0.6);
+  opacity: 0; will-change: opacity; animation: nexoNewContact 1.2s infinite; }
 #main-contacts-list .ble-contact-row { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--nx-line); border-radius: 14px; margin: 0 0 6px; }
 #main-contacts-list .ble-contact-row.is-pressed { background: var(--nx-surface-2) !important; }
 .ble-contact-avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.35); }
@@ -932,7 +935,7 @@ html.nx-sol #chat-via-ico[data-via="bluetooth"] .via-ico { color: #0037b0; }
 label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 44px; }
 .nx-est-who[role="button"] { padding: 12px 0; margin: -12px 0; cursor: pointer; } .nx-est-iav[role="button"] { cursor: pointer !important; }
 #chat-via-ico { height: 44px; min-width: 40px; }
-.nx-chip, .e2e-verify, .e2e-qr-show, .e2e-qr-scan, .ble-req-accept, .ble-req-reject, #nexo-move-screen .move-close, .nx-add-empty-retry, .nx-add-empty-invite { min-height: 44px !important; }
+.nx-chip, .e2e-verify, .e2e-qr-show, .e2e-qr-scan, .ble-req-accept, .ble-req-reject, .ble-req-block, #nexo-move-screen .move-close, .nx-add-empty-retry, .nx-add-empty-invite { min-height: 44px !important; }
 #chat-contact-info { min-height: 44px; box-sizing: border-box; justify-content: center; }
 
 /* F-96 (dueño 23-12 «Sí, agrégalas»): la letra, 12 px o más (la hora del mensaje iba en 10), y letra blanca que se lea sobre los botones de «Agregar»:

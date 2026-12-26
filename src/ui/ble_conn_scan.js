@@ -2,7 +2,7 @@ import { baseCut } from './ble_base.js';
 import { _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isBLEContact, _getBLEContacts, _isGenericName, _saveBLEContacts, _showToast, _niceName } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { nearNote } from './find_near.js';
-import { btOffAviso } from './bt_aviso.js';
+import { btOffAviso } from './bt_aviso.js'; import { isBlocked } from './bloqueo.js';
 import { agEtapa, agTiene, agCorto } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
 // Métodos de BLE_CONNECTION_METHODS: búsqueda de contactos conocidos, ventanas de escaneo, teléfonos encontrados y conexión GATT automática.
 // Reestructuración 23-11: movidos TAL CUAL desde ble_connections.js, que los une en BLE_CONNECTION_METHODS.
@@ -175,6 +175,7 @@ export const BLE_CONN_SCAN = {
       // 3207 (dueño 17-11: «el mismo protocolo de aceptar un contacto como en dispositivos lejanos»): ya no se agrega al momento:
       // se le manda una SOLICITUD y queda agregado cuando la acepta (ble_near_req.js)
       this._nearRequest(nexoId, name, device);
+      if (isBlocked(nexoId)) return; // F-104: no salió nada: ni enlace ni llave, y «Agregar» se queda como está
     } else {
       var contacts = _getBLEContacts();
       var idx = contacts.findIndex(function(c) {
