@@ -27,6 +27,7 @@ object BuscaFormato {
     const val CLARO = 24576          // todos los mensajes miden lo mismo por dentro: largo (4) + texto + ceros
     private const val PUNTO = 65
     private const val PREGUNTA = 1 + 12 + CLARO + 16
+    private const val RESPUESTA = 1 + PUNTO + 12 + CLARO + 16
     private const val TARDE_S = 3 * 86400L; private const val PRONTO_S = 600L
     private val N_K1 = BigInteger("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141", 16) // orden de secp256k1 (los buzones)
     private val b64 = "[A-Za-z0-9+/]"
@@ -66,6 +67,9 @@ object BuscaFormato {
     /** Lo que mide el contenido de cualquier pregunta. */
     const val LARGO = (PREGUNTA + 2) / 3 * 4
 
+    /** Y el de cualquier respuesta. */
+    const val LARGO_R = (RESPUESTA + 2) / 3 * 4
+
     /** Desde qué milisegundo una pregunta de esa hora ya no la abre [abrePregunta], por vieja. */
     fun hasta(ts: Long): Long = (ts + TARDE_S + 1) * 1000
 
@@ -76,16 +80,33 @@ object BuscaFormato {
         val n = dia(dia) ?: return null
         val x = de64(contenido)?.takeIf { it.size == PREGUNTA && it[0].toInt() == 1 } ?: return null
         val claro = try { aes(Cipher.DECRYPT_MODE, llave, x.copyOfRange(1, 13), lv("nexo-bq-1", etiqueta, dia), x.copyOfRange(13, x.size)) } catch (_: GeneralSecurityException) { return null }
-        val largo = ByteBuffer.wrap(claro).int
-        if (claro.size != CLARO || largo < 0 || largo > CLARO - 4 || (largo + 4 until CLARO).any { claro[it].toInt() != 0 }) return null
-        val (rid64, ts10, pk64, buz64, certs) = (TEXTO.matchEntire(String(claro, 4, largo, Charsets.ISO_8859_1)) ?: return null).destructured
+        val t = desrellena(claro) ?: return null
+        val (rid64, ts10, pk64, buz64, certs) = (TEXTO.matchEntire(String(t, Charsets.ISO_8859_1)) ?: return null).destructured
         if (certs.endsWith(",") || certs.contains("\"\"")) return null
         val rid = de64(rid64) ?: return null; val pkR = de64(pk64) ?: return null; val buzR = de64(buz64) ?: return null
         val cert = certs.split(',').map { de64(it.substring(1, it.length - 1)) ?: return null }
         if (GwMarca.publica(pkR) == null) return null
         val ts = ts10.toLong(); val s = Math.floorDiv(ahoraMs, 1000L)
         val futura = ts > s + PRONTO_S; if ((futura && !futuras) || ts < s - TARDE_S || Math.abs(ts / 86400 - n) > 1) return null
-        return Pregunta(rid, ts, pkR, buzR, cert, sha(lv("nexo-bq-1", etiqueta, dia, rid, ts, pkR, buzR)), futura)
+        return Pregunta(rid, ts, pkR, buzR, cert, retoPregunta(rid, ts, pkR, buzR, etiqueta, dia), futura)
+    }
+
+    /** La pregunta, cerrada por quien busca. [iv]: 12 bytes al azar y nuevos cada vez. null = no cabe. [llave] y [etiqueta]: las de [dia], que es el de [ts]. */
+    fun cierraPregunta(rid: ByteArray, ts: Long, pkR: ByteArray, buzR: ByteArray, cert: List<ByteArray>, llave: ByteArray, etiqueta: ByteArray, dia: String, iv: ByteArray): String? {
+        val n = requireNotNull(dia(dia)); require(rid.size == 16 && buzR.size == 32 && iv.size == 12 && llave.size == 32 && GwMarca.publica(pkR) != null && ts >= 0 && Math.abs(ts / 86400 - n) <= 1)
+        val texto = b("{\"v\":1,\"rid\":\"${a64(rid)}\",\"ts\":$ts,\"pkR\":\"${a64(pkR)}\",\"buzR\":\"${a64(buzR)}\",\"cert\":[${certs(cert)}]}")
+        return rellena(texto)?.let { a64(byteArrayOf(1) + iv + aes(Cipher.ENCRYPT_MODE, llave, iv, lv("nexo-bq-1", etiqueta, dia), it)) }
+    }
+    private fun certs(l: List<ByteArray>): String { require(l.size in 1..10 && l.all { it.isNotEmpty() }); return l.joinToString(",") { "\"" + a64(it) + "\"" } }
+    private fun rellena(t: ByteArray): ByteArray? = if (t.size > CLARO - 4) null else ByteBuffer.allocate(CLARO).putInt(t.size).put(t).array()
+    /** null si el largo no cuadra o lo que sobra no son ceros. */
+    private fun desrellena(c: ByteArray): ByteArray? {
+        val largo = ByteBuffer.wrap(c).int
+        return if (c.size != CLARO || largo < 0 || largo > CLARO - 4 || (largo + 4 until CLARO).any { c[it].toInt() != 0 }) null else c.copyOfRange(4, 4 + largo)
+    }
+    /** Lo que se le pide firmar al chip de quien busca. */
+    fun retoPregunta(rid: ByteArray, ts: Long, pkR: ByteArray, buzR: ByteArray, etiqueta: ByteArray, dia: String): ByteArray {
+        require(etiqueta.size == 32 && rid.size == 16 && pkR.size == PUNTO && buzR.size == 32); return sha(lv("nexo-bq-1", etiqueta, dia, rid, ts, pkR, buzR))
     }
 
     // ----- la puerta del día y el boleto: salen del secreto, no hay que guardarlos -----
@@ -171,16 +192,33 @@ object BuscaFormato {
         return sha(lv("nexo-br-1", etiqueta, r.rid, pkR, buzR, r.pb, r.pk, r.bol, sha(lv(r.nombre, r.foto, r.cm, r.nm))))
     }
 
+    private fun texto(r: Respuesta, cert: List<ByteArray>): ByteArray = b("{\"v\":1,\"rid\":\"${a64(r.rid)}\",\"nombre\":${comillas(r.nombre)},\"foto\":\"${a64(r.foto)}\",\"cm\":${comillas(r.cm)},\"nm\":${comillas(r.nm)}," +
+        "\"pb\":\"${a64(r.pb)}\",\"pk\":\"${a64(r.pk)}\",\"bol\":\"${a64(r.bol)}\",\"cert\":[${certs(cert)}]}")
+    private fun llaveR(rid: ByteArray, z: ByteArray, buzR: ByteArray, pkR: ByteArray, pkE: ByteArray) = hmac(hmac(sha(rid), z), lv("nexo-br-1", buzR, pkR, pkE) + 1) // HKDF-SHA256, un solo bloque
+
     /** null = no cabe (quien llama baja la foto o la quita). [e] (llave P-256) e [iv] (12 bytes): al azar y nuevos en cada mensaje. */
     fun cierraRespuesta(r: Respuesta, cert: List<ByteArray>, pkR: ByteArray, buzR: ByteArray, e: ByteArray, iv: ByteArray): String? {
-        require(cert.size in 1..10 && cert.all { it.isNotEmpty() } && buzR.size == 32 && iv.size == 12)
+        require(buzR.size == 32 && iv.size == 12)
         val destino = requireNotNull(GwMarca.publica(pkR))
-        val texto = b("{\"v\":1,\"rid\":\"${a64(r.rid)}\",\"nombre\":${comillas(r.nombre)},\"foto\":\"${a64(r.foto)}\",\"cm\":${comillas(r.cm)},\"nm\":${comillas(r.nm)},\"pb\":\"${a64(r.pb)}\",\"pk\":\"${a64(r.pk)}\"," +
-            "\"bol\":\"${a64(r.bol)}\",\"cert\":[${cert.joinToString(",") { "\"" + a64(it) + "\"" }}]}")
-        if (texto.size > CLARO - 4) return null
-        val claro = ByteBuffer.allocate(CLARO).putInt(texto.size).put(texto).array()
+        val claro = rellena(texto(r, cert)) ?: return null
         val pkE = publicaDe(e)
-        val llave = hmac(hmac(sha(r.rid), ecdh(e, destino)), lv("nexo-br-1", buzR, pkR, pkE) + 1) // HKDF-SHA256, un solo bloque
+        val llave = llaveR(r.rid, ecdh(e, destino), buzR, pkR, pkE)
         return a64(byteArrayOf(1) + pkE + iv + aes(Cipher.ENCRYPT_MODE, llave, iv, lv("nexo-br-1", buzR, pkE), claro))
+    }
+
+    class Abierta(val r: Respuesta, val cert: List<ByteArray>, val reto: ByteArray)
+    /** Quien busca abre lo que le llegó a su buzón. [skR], [buzR], [rid], [etiqueta]: los de SU pregunta. null = no vale. */
+    fun abreRespuesta(contenido: String, rid: ByteArray, skR: ByteArray, buzR: ByteArray, etiqueta: ByteArray): Abierta? {
+        if (contenido.length != LARGO_R || !vale(skR) || rid.size != 16 || buzR.size != 32 || etiqueta.size != 32) return null
+        val x = de64(contenido)?.takeIf { it.size == RESPUESTA && it[0].toInt() == 1 } ?: return null
+        val pkE = x.copyOfRange(1, 1 + PUNTO); val punto = GwMarca.publica(pkE) ?: return null; val pkR = publicaDe(skR); val iv = x.copyOfRange(1 + PUNTO, 13 + PUNTO)
+        val claro = try { aes(Cipher.DECRYPT_MODE, llaveR(rid, ecdh(skR, punto), buzR, pkR, pkE), iv, lv("nexo-br-1", buzR, pkE), x.copyOfRange(13 + PUNTO, x.size)) } catch (_: GeneralSecurityException) { return null }
+        val t = desrellena(claro) ?: return null; val s = String(t, Charsets.UTF_8); if (SafeJson.reject(s)) return null
+        return try {
+            val j = org.json.JSONObject(s); val c = j.getJSONArray("cert"); fun bin(k: String) = requireNotNull(de64(j.getString(k)))
+            val r = Respuesta(bin("rid"), j.getString("nombre"), bin("foto"), j.getString("cm"), j.getString("nm"), bin("pb"), bin("pk"), bin("bol")); val cert = (0 until c.length()).map { requireNotNull(de64(c.getString(it))) }
+            // Solo vale escrita como la escribe la otra parte, letra por letra: se vuelve a escribir y se compara
+            if (r.rid.contentEquals(rid) && texto(r, cert).contentEquals(t)) Abierta(r, cert, reto(r, etiqueta, pkR, buzR)) else null
+        } catch (_: org.json.JSONException) { null } catch (_: IllegalArgumentException) { null }
     }
 }

@@ -123,4 +123,43 @@ class BuscaFormatoTest {
         BuscaFormato.reto(r, et, pkR, buzR)
         for (f in listOf<() -> Any>({ BuscaFormato.reto(r, et.copyOf(31), pkR, buzR) }, { BuscaFormato.reto(r, et, pkR.copyOf(64), buzR) }, { BuscaFormato.reto(r, et, pkR, buzR.copyOf(33)) })) assertFails { f() }
     }
+
+    // ----- quien busca -----
+    private fun preg(dia: String = q.getString("dia"), t: Long = ts, cert: List<ByteArray> = m.getJSONArray("cert").map { un(it as String) }, iv: ByteArray = q.b("iv")) =
+        BuscaFormato.cierraPregunta(m.b("rid"), t, m.b("pkR"), m.b("buzR"), cert, q.b("llave"), q.b("etiqueta"), dia, iv)
+    @Test fun quienBuscaCierraLaMismaPreguntaQueLosEjemplos() {
+        assertEquals(q.getString("cerrado"), resumen(assertNotNull(preg()))); assertEquals(q.getString("reto"), a64(BuscaFormato.retoPregunta(m.b("rid"), ts, m.b("pkR"), m.b("buzR"), q.b("etiqueta"), q.getString("dia"))))
+        assertNull(preg(cert = listOf(ByteArray(18300))), "no cabe"); assertNotNull(abre(assertNotNull(preg(cert = List(10) { ByteArray(1000) }))))
+        for (f in listOf<() -> Any?>({ preg(cert = emptyList()) }, { preg(cert = List(11) { ByteArray(1) }) }, { preg(iv = ByteArray(11)) }, { preg(dia = "2026-02-30") }, { preg(t = ts + 2 * 86400) })) assertFails { f() }
+    }
+
+    private fun abreR(c: String, x: JSONObject = v.getJSONObject("respuesta"), rid: ByteArray = m.b("rid"), sk: ByteArray = x.b("skR"), buz: ByteArray = buzR, et: ByteArray = q.b("etiqueta")) = BuscaFormato.abreRespuesta(c, rid, sk, buz, et)
+    private fun certs(claro: String) = JSONObject(claro).getJSONArray("cert").map { un(it as String) }
+    @Test fun quienBuscaAbreLaRespuestaDeLosEjemplos() {
+        for (k in listOf("respuesta", "respuestaNumero")) {
+            val x = v.getJSONObject(k); val claro = x.getString("claro"); val c = assertNotNull(BuscaFormato.cierraRespuesta(respuesta(claro), certs(claro), pkR, buzR, x.b("e"), x.b("iv"))); assertEquals(x.getString("cerrado"), resumen(c))
+            val a = assertNotNull(abreR(c, x), k); val j = JSONObject(claro); assertEquals(x.getString("reto"), a64(a.reto)); assertEquals(j.getString("nombre"), a.r.nombre); assertEquals(j.getString("cm"), a.r.cm); assertEquals(j.getString("nm"), a.r.nm)
+            assertEquals(j.getString("foto"), a64(a.r.foto)); assertEquals(j.getString("pb"), a64(a.r.pb)); assertEquals(j.getString("pk"), a64(a.r.pk)); assertEquals(j.getString("bol"), a64(a.r.bol)); assertEquals(certs(claro).map { a64(it) }, a.cert.map { a64(it) })
+        }
+    }
+    /** Cierra un texto cualquiera como respuesta, con las llaves buenas. */
+    private fun cierraR(t: ByteArray): String {
+        val x = v.getJSONObject("respuesta"); val pkE = BuscaFormato.publicaDe(x.b("e")); val f = java.security.KeyFactory.getInstance("EC")
+        val z = javax.crypto.KeyAgreement.getInstance("ECDH").run { init(f.generatePrivate(java.security.spec.ECPrivateKeySpec(java.math.BigInteger(1, x.b("e")), com.nexo.ble.GwMarca.P256))); doPhase(com.nexo.ble.GwMarca.publica(pkR)!!, true); generateSecret() }
+        fun mac(k: ByteArray, d: ByteArray) = javax.crypto.Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(k, "HmacSHA256")); doFinal(d) }
+        val k = mac(mac(MessageDigest.getInstance("SHA-256").digest(m.b("rid")), z), BuscaFormato.lv("nexo-br-1", buzR, pkR, pkE) + 1)
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, x.b("iv"))); updateAAD(BuscaFormato.lv("nexo-br-1", buzR, pkE)) }
+        return a64(byteArrayOf(1) + pkE + x.b("iv") + c.doFinal(ByteBuffer.allocate(24576).putInt(t.size).put(t).array()))
+    }
+    @Test fun laRespuestaTocadaODeOtraBusquedaNoSeAbre() {
+        val t = v.getJSONObject("respuesta").getString("claro"); val c = cierraR(t.toByteArray()); assertNotNull(abreR(c)); val otro = ByteArray(32) { 7 }
+        for (i in listOf(0, 1, 40, 66, 78, 20000, 24669)) assertNull(abreR(a64(un(c).also { it[i] = (it[i].toInt() xor 1).toByte() })), "byte $i")
+        assertNull(abreR(c, rid = ByteArray(16)), "otra búsqueda"); assertNull(abreR(c, sk = otro)); assertNull(abreR(c, buz = otro)); assertNull(abreR(c, sk = ByteArray(32)), "llave que no vale")
+        assertNotEquals(a64(abreR(c)!!.reto), a64(abreR(c, et = otro)!!.reto), "el reto ata la etiqueta")
+        for (x in listOf("", "AAAA", c.dropLast(4), c + "AAAA", "*".repeat(c.length))) assertNull(abreR(x))
+        val pb = JSONObject(t).getString("pb"); val pk = JSONObject(t).getString("pk"); val rid = JSONObject(t).getString("rid")
+        for ((que, y) in listOf("espacio" to t.replace("{\"v\"", "{ \"v\""), "versión" to t.replace("\"v\":1", "\"v\":2"), "versión con decimales" to t.replace("\"v\":1", "\"v\":1.0"), "campo de más" to t.dropLast(1) + ",\"x\":1}", "repetido" to t.replace("{\"v\":1", "{\"v\":1,\"v\":1"), "sin certificados" to t.replace(Regex("\"cert\":.*"), "\"cert\":[]}"),
+            "once certificados" to t.replace(Regex("\"cert\":.*"), "\"cert\":[" + List(11) { "\"AAAA\"" }.joinToString(",") + "]}"), "certificado vacío" to t.replace(Regex("\"cert\":.*"), "\"cert\":[\"\"]}"), "buzón corto" to t.replace(pb, "AAAA"), "llave fuera de la curva" to t.replace(pk, a64(un(pk).also { it[64] = (it[64].toInt() xor 1).toByte() })),
+            "otra rid dentro" to t.replace(rid, a64(ByteArray(16))), "nombre largo" to t.replace(Regex("\"nombre\":\"[^\"]*\""), "\"nombre\":\"" + "a".repeat(121) + "\""), "nombre que no es texto" to t.replace(Regex("\"nombre\":\"[^\"]*\""), "\"nombre\":5"), "nada" to "", "lista" to "[]", "muy hondo" to "[".repeat(5000))) { assertNotEquals(t, y, que); assertNull(abreR(cierraR(y.toByteArray())), que) }
+    }
 }
