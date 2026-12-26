@@ -129,6 +129,7 @@ export const netRelays = {
         try { if (typeof window.NEXO_noteConnect === 'function') window.NEXO_noteConnect('internet', Date.now() - self._netChangeAt); } catch (e) {}
         self._netChangeAt = 0;
       }
+      self._sinRedFin(); // F-191
       if (self._openCount() === 1) {
         self._deafEnd(Date.now()); // a0 (diag. S24 3239 16:49): fin del rato sin relés (no cuenta como silencio de nadie)
         console.log('[NET] Conectado a internet por ' + (self._isOwn(url) ? 'el relé propio ' + _relayHost(url) : 'relés públicos')); // i18n-ok: registro
@@ -414,7 +415,7 @@ export const netRelays = {
     console.log('[NET] Cambio de red: ' + nm(prev) + ' → ' + nm(t) + burst + (t === 'none' ? ': espero a que vuelva' : ': reconecto los relés ya')); // i18n-ok: registro para el diagnóstico
     medRed(); self._lastNetChangeAt = Date.now(); // escalón 3: «primer mensaje tras un cambio de red» y reinicio del calendario Bluetooth
     try { if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new CustomEvent('nexo:net:change', { detail: { type: t } })); } catch (e) {}
-    if (t === 'none') { self._netChangeAt = 0; self._netTryAt = 0; self._noNet = true; return; } // 3185: el reloj se para sin red
+    if (t === 'none') { self._netChangeAt = 0; self._netTryAt = 0; self._noNet = true; self._sinRed(); return; } // 3185: el reloj se para sin red
     self._noNet = false; self._sinSalidaAt = 0; // F-BTSINRED-b: la red nueva tiene su margen
     // 3193: el tipo de red manda ya en las suscripciones que se rehacen ahora (sin esperar a la consulta del latido)
     // Grande 14 E2, CAMBIOS (2) a38bf0a: el COSTO no se adivina por el tipo (el hotspot de otro teléfono es Wi-Fi de pago; unos datos
@@ -532,7 +533,7 @@ export const netRelays = {
     var prevLive = !!r.sub && r.liveSub === r.sub;
     this._ayerOido(r); var subia = prevLive ? this._ayerValen(r) : null;
     r.sub = 'nx' + bytesToHex(_rnd(6));
-    var full0 = this._seenFrom(r), from = full0.from; // F-25: desde la marca de ESTE relé (antes, una marca común a todos)
+    var on = this._tagsConn(r), full0 = this._seenFrom(r), from = full0.from; // F-25: desde la marca de ESTE relé (antes, una marca común a todos)
     // 3193: un relé que no se escuchó con datos móviles, al volver a escucharlo con Wi-Fi, desde que se dejó de escuchar (lo que un
     // contacto dejó solo en él mientras tanto, p. ej. si a él no le abrían los 2 que yo escuchaba). Con datos, lo de siempre.
     var gap = (this._unread && r.url && !(fromMs > 0)) ? this._unread.get(r.url) : undefined;   // 17: un resync no gasta el hueco pendiente
@@ -546,10 +547,9 @@ export const netRelays = {
       if (r.resyncAtS) since = Math.max(since, r.resyncAtS - 10);
       r.resyncAtS = Math.floor(Date.now() / 1000);
     }
-    // F-33: tras una espera, desde que empezó (hasta su EOSE)
+    else if (!full0.lim && on.p.length) since = this._desdeOido(r, on.p, since); // F-191: desde lo último que se le oyó; lo que se salta, después
     if (r.repFrom && !this._enEspera(r)) { since = Math.min(since, Math.max(0, Math.floor(Math.max(r.repFrom, Date.now() - TTL_MSG * 1000) / 1000) - this._sinceMarginS())); r.repSub = r.sub; }
     // SEG-3 (07-12): en este relé, solo las etiquetas que le tocan (src/core/ruta/reparto.js); antes, TODAS en cada relé
-    var on = this._tagsConn(r);
     // 06-12 (docs/PRESENCIA_RELES.md): y los avisos de presencia de mis contactos (por firmante; reemplazables: el relé da el último)
     var pf = this.presAuth && this.presAuth.size ? { kinds: [PRES_KIND], authors: Array.from(this.presAuth.keys()), since: Math.floor(Date.now() / 1000) - 1200 } : null;
     if (!on.p.length && !pf) { r.sub = null; return; }
@@ -764,7 +764,7 @@ export const netRelays = {
     return l.sort(function(a, b) { return b[0] - a[0]; }).slice(0, 1000).map(function(x) { return x[1].slice(0, 16); });
   },
   _seenUp(r, at) {
-    if (!r || !r.url || r.gw || !(at > 0) || this._enEspera(r) || (r.repFrom && r.sub !== r.repSub)) return; // F-33: en espera (o recién acabada) no se le pidió todo lo que le toca: la marca no sube
+    if (!r || !r.url || r.gw || r.hueco || !(at > 0) || this._enEspera(r) || (r.repFrom && r.sub !== r.repSub)) return; // F-33: en espera (o recién acabada) no se le pidió todo lo que le toca: la marca no sube
     var st = this.state || (this.state = {}), m = st.seenBy || (st.seenBy = {}), self = this;
     at = Math.min(at, Date.now());
     if (at <= (Number(m[r.url]) || 0)) return;
@@ -853,6 +853,7 @@ export const netRelays = {
     if (m[0] === 'EOSE' && r.repSub && m[1] === r.repSub) { r.repFrom = 0; r.repSub = null; } // F-33: lo de la espera ya entró
     if (m[0] === 'EOSE') { r.eoseAt = Date.now(); if (typeof m[1] === 'string' && m[1].indexOf('pa') === 0) { this._send(r, ['CLOSE', m[1]]); return; } } // puerta de llegadas (net_link.arrivalsSettled)
     if (m[0] === 'EVENT' && m[2] && r.subP && m[1] === r.subP) { if (m[2].kind === PRES_KIND) this._onEvent(m[2]); } // 06-12: la de presencia (puente)
+    else if (this._huecoEs(r, m[1])) { if (m[0] === 'EVENT') { if (m[2]) this._onEvent(m[2], r); } else this._huecoFin(r, m[0] === 'EOSE'); } // F-191
     else if (m[0] === 'EVENT' && m[1] === r.sub && m[2]) { if (r.liveSub === r.sub) this._noteLag(m[2]); var okAt = this._okAt && this._okAt.get(m[2].id); if (okAt) this._seenRel(r, okAt); this._onEvent(m[2], r); } // F-25: un repetido ya abierto también cuenta para la marca de ESTE relé
     else if (m[0] === 'EOSE' && m[1] === r.sub) { if (r.histS && r.histS.sub === r.sub && this._histM) { r.histS.nxs.forEach(function(nx) { var x = this._histM.get(nx); if (x) x.ya.add(r.url); }, this); r.histS = null; } r.liveSub = r.sub; this._seenEose(r); this._viejasEose(r); if (!r.eoseOnce) { r.eoseOnce = true; this._ownSync(); } } // 3151: suscripción confirmada; 3212: desde aquí, en vivo
     else if (m[0] === 'OK') {
