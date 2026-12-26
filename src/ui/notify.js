@@ -32,7 +32,9 @@ function _visible() { return typeof document === 'undefined' || document.visibil
 // Dueño 14-11 (APK 3052: «a pantalla apagada no suena ni hay notificaciones; a pantalla encendida llegan puntuales»): el chat
 // ABIERTO calla su aviso solo en un PARPADEO a segundo plano, como el nativo (BgNotifyPolicy.OPEN_CHAT_GRACE_MS, 3086). Pasado ese
 // margen (pantalla apagada, otra app encima) avisa como cualquier otro chat.
-var OPEN_CHAT_GRACE_MS = 15000;
+// F-200 (dueño 26-12: «Este no me llegó notificación», un audio a los 9 s de salir): eran 15 s y lo callado no avisaba NUNCA. Ahora 5, y callar
+// es esperar: si al acabar el margen la app sigue detrás, avisa entonces; si volvió antes, ya lo está leyendo.
+var OPEN_CHAT_GRACE_MS = 5000;
 
 export class Notifier {
   constructor(opts) {
@@ -40,11 +42,13 @@ export class Notifier {
     this.currentChat = opts.currentChat;       // () => NEXO ID del chat abierto (o null)
     this.hidePreview = opts.hidePreview || function() { return false; };
     this.muted = opts.muted || function() { return false; };   // 3219: chat silenciado (chat_mute.js): cuenta como no leído, sin aviso
+    this.suave = opts.suave || function() {};  // F-202: con la app a la vista y sin usarse, un sonido leve
     this.sendRead = opts.sendRead;             // (nexoId, msgId) => confirmación de leído
     this.seen = new Map();                     // msgId de lo ya contado
     this.notified = new Set();                 // chats con notificación puesta
     this.unreadIds = new Map();                // chat → msgId sin leer (al abrirlo se confirma su lectura)
     this._yaVistos = new Map();                // F-196: chat|msgId que ya leí en su aviso (contesté) y aún no han entrado
+    this._porAvisar = new Set();               // F-200: chat|msgId callado al salir de su chat, que avisará al acabar el margen
     this._seenWait = null;                     // 3069: lo que llega antes de leer lo guardado espera (un instante)
     var self = this;
     this._loadSeen();
@@ -136,21 +140,35 @@ export class Notifier {
     // sumaba no-leído y mandaba notificación de ese chat. Ahora: con el chat abierto se corta (a la vista o en un parpadeo, abajo). La confirmación de
     // leído sale al toque si la app está a la vista; en segundo plano se guarda y se manda al volver (onVisible → _onUnread).
     // 14-11: «siempre» era demasiado: con la pantalla apagada y la app aún despierta, el chat abierto callaba para siempre (el
-    // vivo recibió y confirmó 10 textos sin un solo aviso). Ahora solo a la vista o en un parpadeo (< 15 s) a segundo plano.
+    // vivo recibió y confirmó 10 textos sin un solo aviso). Ahora solo a la vista o en un parpadeo (OPEN_CHAT_GRACE_MS) a segundo plano.
     var open = _nid(this.currentChat()) === cid && (_visible() || (this._hiddenAt > 0 && Date.now() - this._hiddenAt < OPEN_CHAT_GRACE_MS));
     if (open) {
       if (m.msgId) {
         if (_visible() && this.sendRead) this.sendRead(cid, m.msgId);
         else if (this.sendRead) this._keepUnread(cid, m.msgId);
       }
+      if (!_visible()) this._luego(cid, m); else this._suave(cid, m);
       return;
     }
     if (m.msgId) this._keepUnread(cid, m.msgId);
+    this._avisa(cid, m);
+  }
+  _luego(cid, m) {
+    var self = this, desde = this._hiddenAt;
+    var k = cid + '|' + (m.msgId || ''); if (m.msgId) this._porAvisar.add(k);
+    setTimeout(function() {
+      if (m.msgId && !self._porAvisar.delete(k)) return; // F-196: su aviso, puesto por el teléfono, ya se contestó
+      if (!_visible() && self._hiddenAt === desde) self._avisa(cid, m);
+    }, Math.max(0, OPEN_CHAT_GRACE_MS - (Date.now() - desde)) + 50);
+  }
+  _suave(cid, m) { if (!m.quiet && !m.yaSuena && !ocultoMudo(cid) && (m.mencion || !this.muted(cid))) this.suave(); } // F-202: los mismos que avisarían con la app detrás
+  _avisa(cid, m) {
     if (m.quiet) return; // 26-11: aviso informativo (p. ej. «Se unió al grupo»): su «leído» sale al abrir, pero no suma ni avisa
     var bi = this.ble();
     var count = bi && typeof bi.bumpUnread === 'function' ? bi.bumpUnread(cid) : 0;
     // Notificación del teléfono solo con la app en segundo plano (a la vista ya se ve la burbuja numerada)
     // 3219: un chat SILENCIADO no avisa (ni suena ni vibra); el número de no leídos sí sube (en gris en la lista)
+    if (_visible()) { this._suave(cid, m); return; }
     if (!_visible() && this.muted(cid) && !m.mencion /* D-1: lo que me menciona sí avisa */) { console.log('[NOTIF] ' + cid + ' está silenciado: sin aviso'); return; }
     if (!_visible() && ocultoMudo(cid)) { // D-11: ni aviso ni nombre; si se eligió, el nativo da un toque de vibración
       if (ocultoVibra(cid)) _call('notifyMessage', { chatId: cid, name: '', msgId: m.msgId || String(Date.now()), text: '', count: count });
@@ -158,7 +176,7 @@ export class Notifier {
     }
     if (!_visible()) {
       this.notified.add(cid);
-      _call('notifyMessage', { chatId: cid, name: m.name || 'NEXO', msgId: m.msgId || String(Date.now()), text: this.hidePreview(cid) ? '' : (m.preview || ''), count: count });
+      _call('notifyMessage', { chatId: cid, name: m.name || 'NEXO', msgId: m.msgId || String(Date.now()), text: this.hidePreview(cid) ? '' : (m.preview || ''), count: count, mencion: !!m.mencion }); // F-196: silenciado en su aviso y aún sin saberlo aquí, lo para el teléfono
     }
   }
 
@@ -200,12 +218,14 @@ export class Notifier {
     cid = _nid(cid); vistos = vistos || [];
     var self = this, bi = this.ble(), ids = this.unreadIds.get(cid) || [];
     if (this._seenWait) { setTimeout(function() { self.contestado(cid, vistos, at); }, 200); return; }
-    var leido = function(id) { return vistos.indexOf(id) >= 0 || !((self.seen.get(cid + '|' + id) || 0) > at); }, quedan = ids.filter(function(id) { return !leido(id); });
+    vistos.forEach(function(id) { self._porAvisar.delete(cid + '|' + id); });
+    var espera = function(id) { return self._porAvisar.has(cid + '|' + id); }; // F-200: callado al salir del chat, aún sin aviso: nadie lo ha visto
+    var leido = function(id) { return vistos.indexOf(id) >= 0 || !(espera(id) || (self.seen.get(cid + '|' + id) || 0) > at); }, quedan = ids.filter(function(id) { return !leido(id); });
     this.unreadIds.delete(cid);
     if (bi && typeof bi.clearUnread === 'function') bi.clearUnread(cid);
     if (this.sendRead) ids.filter(leido).forEach(function(id) { self.sendRead(cid, id); });
     vistos.forEach(function(id) { if (!self.seen.has(cid + '|' + id)) self._yaVistos.set(cid + '|' + id, 1); });
-    if (quedan.length) { this.unreadIds.set(cid, quedan); quedan.forEach(function() { if (bi && typeof bi.bumpUnread === 'function') bi.bumpUnread(cid); }); }
+    if (quedan.length) { this.unreadIds.set(cid, quedan); quedan.forEach(function(id) { if (!espera(id) && bi && typeof bi.bumpUnread === 'function') bi.bumpUnread(cid); }); }
     this._saveUnreadSoon();
   }
 

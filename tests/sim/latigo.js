@@ -157,7 +157,13 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
     const T = (await importSrc('ui/i18n/' + l + '_b.js')).default;
     ['lat_t', 'lat_txt', 'lat_uno', 'lat_seg', 'lat_off', 'lat_on'].forEach((k) => { if (!T[k] || VOSEO.test(T[k]) || (/min|seg/.test(k) && !/\{n\}/.test(T[k]))) r.L6_faltan.push(l + '.' + k); });
   }
-  r.L6_ok = !r.L6_faltan.length;
+  // F-203: lo dio alguien con la app en inglés; aquí se lee en español, en el chat, la lista y el aviso
+  const ing = JSON.stringify({ type: 'nexo_txt', t: '🐙 Whip crack!', lat: 1 }); r.L6_mi_idioma = true;
+  for (const m of ['ui/chat_format.js', 'ui/ble_helpers.js']) if ((await importSrc(m))._chatKind(ing).t !== '🐙 ¡Latigazo!') r.L6_mi_idioma = false;
+  const vs = await importSrc('vault/vault_shared.js'), ca = await importSrc('ui/chat_actions.js');
+  r.L6_no_se_edita = vs._editableText(ing) === null && !/lat/.test(vs._editedContent(ing, 'hola')) && vs._editableText(JSON.stringify({ type: 'nexo_txt', t: 'hola' })) === 'hola';
+  { const d0 = global.document, w0 = global.window; global.document = B.win.document; global.window = B.win; try { r.L6_cita = /¡Latigazo!/.test(ca._replyQuoteEl({ id: 'x', a: idA, s: '🐙 Whip crack!', k: 'lat' }).textContent); } finally { global.document = d0; global.window = w0; } }
+  r.L6_ok = !r.L6_faltan.length && r.L6_mi_idioma && r.L6_no_se_edita && r.L6_cita;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
   fin([1, 2, 3, 4, 5, 6, 7, 8].every((n) => r['L' + n + '_ok']) && !r.errores.length);
 })().catch((e) => { console.log('LATIGO ' + JSON.stringify({ prueba: 'latigo', resultado: 'FALLO', error: String(e && e.stack).replace(/"/g, "'").slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_latigo.txt'), logs.join('\n')); process.exit(1); });

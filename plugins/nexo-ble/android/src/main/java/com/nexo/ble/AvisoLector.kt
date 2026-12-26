@@ -67,7 +67,7 @@ object AvisoLector {
         if (p.isNullOrEmpty() || fuera()) return
         val quien = NetBgHome.peek()?.nameOf(from) ?: return; val nombre = NetBgHome.groupNameOf(app, g) ?: return
         val t = abre(app, from, msgId, p, g, true) ?: return
-        if (!fuera()) MsgNotifier.get(app).message(g, nombre, msgId, MutedChats.firma(from, quien) + if (AvisoTexto.oculto(g)) NativeLang.t(app, "msg_new") else t, true, from)
+        if (!fuera()) MsgNotifier.get(app).message(g, nombre, msgId, MutedChats.firma(from, quien) + if (AvisoTexto.oculto(g)) NativeLang.t(app, "msg_new") else t, AvisoBotones.Viene.TELEFONO, from)
     }
 
     internal fun aLaVista(): Boolean = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true
@@ -86,7 +86,7 @@ object AvisoLector {
     private fun abre(ctx: Context, from: String, msgId: String, paquete: String, grupo: String, soloMencion: Boolean): String? {
         AvisoTexto.ensureLoaded { NetBgHome.lee(ctx, AvisoTexto.FILE) }
         val clave = AvisoTexto.clave(from); val yo = AvisoTexto.yo
-        if (clave.isEmpty() || yo.isEmpty()) return null
+        if (clave.isEmpty() || yo.isEmpty()) return null; AvisoDescifra.latigo = NativeLang.t(ctx, "lat_txt") // F-203
         return AvisoDescifra.texto(NetBgHome.lee(ctx, AvisoDescifra.FILE), from, yo, msgId, paquete, clave, grupo, if (grupo.isEmpty()) null else NetBgHome.lee(ctx, "nexo_groups.json"), if (soloMencion) yo else "")
     }
 }

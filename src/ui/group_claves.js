@@ -178,9 +178,9 @@ export var groupClavesMethods = {
 
   // Un sobre de grupo (group_sobre.onSobre) de un miembro sin clave para comprobar su firma: se guarda (en memoria) y se vuelve a mirar al
   // tenerla. PORQUÉ: quien lo mandó da ese miembro por cubierto y no sube su copia aparte
-  _sobreEspera(gid, b64, from) {
+  _sobreEspera(gid, b64, from, tn) {
     var l = this._sobresSin || (this._sobresSin = []);
-    if (!l.some(function(x) { return x.b === b64; })) l.push({ g: gid, b: b64, f: from });
+    if (!l.some(function(x) { return x.b === b64; })) l.push({ g: gid, b: b64, f: from, tn: tn });
     if (l.length > 100) l.shift();
     this.pideClavesPronto();
   },
@@ -188,7 +188,7 @@ export var groupClavesMethods = {
     var self = this, l = this._sobresSin || [], mios = l.filter(function(x) { return x.f === nx; });
     if (!mios.length) return;
     this._sobresSin = l.filter(function(x) { return x.f !== nx; });
-    mios.reduce(function(p, x) { return p.then(function() { return self.onSobre(x.g, x.b, nx); }).catch(function() {}); }, Promise.resolve());
+    mios.reduce(function(p, x) { return p.then(function() { return self.onSobre(x.g, x.b, nx, x.tn); }).catch(function() {}); }, Promise.resolve());
   },
 
   // ---- qué sale hacia un miembro que no es contacto ---- Solo lo del grupo: sendChatMessage pregunta con el texto aún sin cifrar y apunta el

@@ -49,6 +49,9 @@ object AvisoBotones {
     /** ¿Puede este mensaje no ser del chat donde sale su aviso? [grupo] = el grupo que trae por fuera. */
     fun inseguro(chat: String, msgId: String, grupo: String, dudoso: Boolean): Boolean =
         dudoso || (grupo.isNotEmpty() && !grupo.equals(chat, true)) || (msgId.startsWith("gm") && !chat.startsWith("gr", true)) // gm = de un grupo, aunque por un puente no diga cuál
+    /** Quién pide el aviso: la app (ya abrió el mensaje), el teléfono al recibirlo, o el teléfono otra vez al acabar el margen (F-200; ya consta como llegado). */
+    enum class Viene { APP, TELEFONO, REPASO }
+    fun duda(chat: String, msgId: String, grupo: String, dudoso: Boolean, v: Viene): Boolean = v != Viene.APP && inseguro(chat, msgId, grupo, dudoso)
     fun llevaResponder(chat: String): Boolean = !AvisoTexto.sinResponder(chat)
 
     /** Lo que enseña el aviso tras contestar: lo que ya enseñaba y lo mío. */

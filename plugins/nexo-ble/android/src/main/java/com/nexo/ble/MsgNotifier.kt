@@ -278,13 +278,13 @@ class MsgNotifier(private val ctx: Context) {
         try { nm.notify(REQ_GROUP_NOTIF_ID, b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones") }
     }
 
-    // 3008: dedupe = true en los avisos que da el NATIVO con la app cerrada (internet/Bluetooth): si el mensaje ya estaba en el
+    // 3008: TELEFONO en los avisos que da el NATIVO con la app cerrada (internet/Bluetooth): si el mensaje ya estaba en el
     // teléfono (SeenMsgs), es un reenvío de algo que ya llegó → sin aviso. Los que pide la app (notifyMessage) ya vienen filtrados.
     // En el aviso común, lo que dice ser de alguien se cuenta con quién lo dice: con el id de un mensaje de otro no toca el aviso de ese otro
-    fun message(chatId: String, name: String, msgId: String, text: String, dedupe: Boolean = false, from: String = "", dudoso: Boolean = false, grupo: String = ""): Int =
-        mensaje(chatId, name, msgId, if (chatId == "nexo_jump" && from.isNotEmpty()) "${from.lowercase()}|$msgId" else msgId, text, dedupe, from, dudoso, grupo)
-    private fun mensaje(chatId: String, name: String, idReal: String, msgId: String, text: String, dedupe: Boolean, from: String, dudoso: Boolean, grupo: String): Int {
-        if (dedupe && SeenMsgs.has(ctx, idReal, from)) { Log.i(TAG, "Sin aviso: el mensaje ya estaba en el teléfono (reenvío)"); return book.get(chatId)?.count ?: 0 }
+    fun message(chatId: String, name: String, msgId: String, text: String, v: AvisoBotones.Viene = AvisoBotones.Viene.APP, from: String = "", dudoso: Boolean = false, grupo: String = ""): Int =
+        mensaje(chatId, name, msgId, if (chatId == "nexo_jump" && from.isNotEmpty()) "${from.lowercase()}|$msgId" else msgId, text, v, from, dudoso, grupo)
+    private fun mensaje(chatId: String, name: String, idReal: String, msgId: String, text: String, v: AvisoBotones.Viene, from: String, dudoso: Boolean, grupo: String): Int {
+        if (v == AvisoBotones.Viene.TELEFONO && SeenMsgs.has(ctx, idReal, from)) { Log.i(TAG, "Sin aviso: el mensaje ya estaba en el teléfono (reenvío)"); return book.get(chatId)?.count ?: 0 }
         if (callaOculto(chatId, from, idReal)) return 0
         // SEG-M5b: con quien lo manda; un aviso de la app para un grupo no lo trae (la app ya lo anotó: markMsgsSeen)
         val de = from.ifEmpty { if (chatId == "nexo_jump") "" else chatId }
@@ -294,8 +294,8 @@ class MsgNotifier(private val ctx: Context) {
             if (book.get(other) == null) quitaLeido(other)
             else post(other, alert = false)
         }
-        if (!book.add(chatId, name, msgId, text, AvisoBotones.inseguro(chatId, idReal, grupo, dudoso) && dedupe)) { // F-196: sin dedupe lo dice la app, que ya lo abrió
-            val claro = !dedupe && book.aclara(chatId, msgId)
+        if (!book.add(chatId, name, msgId, text, AvisoBotones.duda(chatId, idReal, grupo, dudoso, v))) { // F-196
+            val claro = v == AvisoBotones.Viene.APP && book.aclara(chatId, msgId)
             if (book.refreshText(chatId, msgId, text) || claro) post(chatId.lowercase(), alert = false)
             return book.get(chatId)?.count ?: 0
         }

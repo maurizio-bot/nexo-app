@@ -50,6 +50,11 @@ class AvisoLibroTest {
     private fun T.resp() = l.recoge(emptyList(), emptyList()).filterIsInstance<AvisoBotones.Resp>()
     private fun T.nota(c: String = A) = avisos[c]?.nota
 
+    @Test fun `L16 silenciado en el aviso, la app que aun no lo sabe no avisa, salvo una mencion`() {
+        val t = tel(); t.llega(A, "msg1", "uno"); assertFalse(t.l.callaApp(A, false)); t.l.silencia(A, "Ana")
+        assertTrue(t.l.callaApp(A, false)); assertTrue(t.l.callaApp(A.uppercase(), false)); assertFalse(t.l.callaApp(A, true), "mención"); assertFalse(t.l.callaApp(B, false), "otro chat")
+        t.l.deshace(A, t.botones[A]!!); assertFalse(t.l.callaApp(A, false), "deshecho")
+    }
     @Test fun `L0 contestar con la app viva sale y el aviso lo enseña sin nota`() {
         val t = tel(); t.llega(A, "msg1", "¿Vienes?"); t.contesta(A, "voy")
         val r = t.resp().single(); assertEquals("voy", r.t); assertEquals(listOf("msg1"), r.vistos); assertEquals(1, t.disco.size)

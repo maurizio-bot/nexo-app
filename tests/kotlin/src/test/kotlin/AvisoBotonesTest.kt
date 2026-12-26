@@ -71,4 +71,12 @@ class AvisoBotonesTest {
         b.add(p, "Ana", "m4", "x"); b.sync(mapOf(p to 4)); b.add(p, "Ana", "m5", "y"); b.leidos(p, emptyList()); assertEquals(listOf("m5"), b.ids(p)); assertEquals(1, b.get(p)!!.count)
         b.leidos(p, listOf("m0", "m5")); assertNull(b.get(p))
     }
+
+    @Test fun elRepasoDelTelefonoNoHaAbiertoNada() { // F-200 con F-196: callado con el chat abierto, sale al acabar el margen
+        val p = "nx00000000000000aa"; val g = "grbbbbbbbb"; fun d(id: String, gr: String, du: Boolean, v: AvisoBotones.Viene) = AvisoBotones.duda(p, id, gr, du, v)
+        for (v in listOf(AvisoBotones.Viene.TELEFONO, AvisoBotones.Viene.REPASO)) {
+            assertTrue(d("gm1", g, false, v), "$v: de un grupo que no conoce, sin Responder en privado"); assertTrue(d("gm1", "", false, v), "$v, por un puente"); assertTrue(d("msg1", "", true, v), "$v, sin comprobar"); assertFalse(d("msg1", "", false, v), "$v")
+        }
+        assertFalse(d("gm1", g, true, AvisoBotones.Viene.APP), "la app ya lo abrió")
+    }
 }

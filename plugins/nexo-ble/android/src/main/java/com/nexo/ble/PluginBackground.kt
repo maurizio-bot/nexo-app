@@ -48,8 +48,8 @@ private fun NexoBlePlugin.notifyOnly(ctx: Context, info: BgInbox.Info) {
     val gname = groupName(info.group) // ronda 2763: de un grupo, en el chat del grupo con su nombre
     AvisoTexto.ensureLoaded { atRest().read(AvisoTexto.FILE) }
     val what = when (info.what) { "image" -> NativeLang.t(ctx, "msg_photo"); "video" -> NativeLang.t(ctx, "msg_video"); "audio" -> NativeLang.t(ctx, "msg_voice"); "call" -> NativeLang.t(ctx, "call_in"); "text" -> ""; else -> NativeLang.t(ctx, "msg_file") }.takeUnless { (AvisoTexto.oculto(if (gname != null) info.group else info.from) || (gname == null && info.group.isNotEmpty() && AvisoTexto.oculto(info.group))) } ?: "" // 3122: en el idioma de la app; F-72: con el texto oculto, genérico
-    if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) MutedChats.firma(info.from, who) + what.ifEmpty { NativeLang.t(ctx, "msg_new") } else what, true, info.from, info.dudoso, info.group) }
-    else MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, true, info.from, info.dudoso, info.group)
+    if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) MutedChats.firma(info.from, who) + what.ifEmpty { NativeLang.t(ctx, "msg_new") } else what, AvisoBotones.Viene.TELEFONO, info.from, info.dudoso, info.group) }
+    else MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, AvisoBotones.Viene.TELEFONO, info.from, info.dudoso, info.group)
     AvisoLector.largo(ctx, info, false) // D-8b: si ya está entero, el aviso dice su texto
 }
 
@@ -109,6 +109,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
         if (!appInBackground || (seen && !(soloAviso && info.kind == BgInbox.Kind.MESSAGE))) return@postDelayed
         if (info.kind == BgInbox.Kind.MESSAGE) {
             if (!silent && !seen) notifyMessage(ctx, info)
+            else if (!seen) luegoDelMargen { if (!MsgNotifier.get(ctx).book.esDe(info.msgId, info.from)) notifyMessage(ctx, info, repaso = true) } // F-200
             else if (seen) conSuTexto(ctx, info) // D-8b
             // #87 / dueño 29-10 (2833): el JS no confirmó en 4 s (lo normal: lo confirma él, pero algunos teléfonos —
             // el Vivo del dueño— congelan la app y el JS no corre). Al avisar, mandar también la confirmación de
@@ -117,7 +118,8 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
             // era falso con el JS congelado) y el emisor reenviaba sin fin; ahora vuelve por la misma conexión Wi-Fi.
             // F-173: la confirmación ya no espera al aviso (enteroDormida, arriba); aquí solo un repaso, por si se congeló entretanto.
             if (link != null) enteroDormida(link, json, info, repaso = true)
-        } else if (!silent) { notifyOnly(ctx, info); synchronized(bgOnlyIds) { bgOnlyIds.add(SeenMsgs.clave(info.from, info.msgId)); if (bgOnlyIds.size > 200) bgOnlyIds.remove(bgOnlyIds.first()) } }
+        } else if (silent) luegoDelMargen { if (!MsgNotifier.get(ctx).book.esDe(info.msgId, info.from)) notifyOnly(ctx, info) } // F-200
+        else { notifyOnly(ctx, info); synchronized(bgOnlyIds) { bgOnlyIds.add(SeenMsgs.clave(info.from, info.msgId)); if (bgOnlyIds.size > 200) bgOnlyIds.remove(bgOnlyIds.first()) } }
     }, BG_NOTIFY_DELAY_MS)
 }
 
@@ -397,7 +399,19 @@ internal fun NexoBlePlugin.netBgOnMessage(nx: String, name: String, msgId: Strin
     // BgNotifyPolicy): lo está leyendo y la app lo muestra al volver. Pasado ese margen (pantalla apagada) avisa como siempre.
     // Las llamadas suenan igual (perder una es peor que un aviso de más; la app no la duplica).
     val silent = !closedMode && BgNotifyPolicy.silentFor(activeChatNx, nx, group, System.currentTimeMillis() - bgSinceMs)
+    // F-200: callado, no perdido. Lo que ya estaba en el teléfono (reenvío) no; después la app viva ya lo habrá guardado, y eso no cuenta
+    if (silent && !isCall && !SeenMsgs.has(appCtx ?: context, msgId, nx)) luegoDelMargen {
+        if (!MsgNotifier.get(appCtx ?: context).book.esDe(msgId, nx)) /* F-196: la app pudo avisarlo ya en su grupo, y haberse contestado */ NetBgHome.notifyMessage(appCtx ?: context, nx, name, msgId, false, group, video, false, paquete = paquete, repaso = true) { groupName(it) }
+    }
     NetBgHome.notifyMessage(appCtx ?: context, nx, name, msgId, isCall, group, video, silent, paquete = paquete) { groupName(it) }
+}
+
+// F-200: lo que se calló por tener su chat abierto en un parpadeo a segundo plano avisa al acabar el margen, si la app no volvió. El
+// candado de recibir (rxWake, 15 s) cubre la espera.
+internal fun NexoBlePlugin.luegoDelMargen(avisa: () -> Unit) {
+    val desde = bgSinceMs
+    mainHandler.postDelayed({ val v = NexoBlePlugin.live ?: this /* cerrada y vuelta a abrir: manda la ventana nueva */; if (BgNotifyPolicy.avisaLuego(v.appInBackground, v.closedMode, desde, v.bgSinceMs)) try { avisa() } catch (e: Exception) { remLog("WARN", "AVISO", "aviso al acabar el margen: ${e.message}") } },
+        BgNotifyPolicy.faltaMs(System.currentTimeMillis() - desde))
 }
 
 // 3190: el aviso de una solicitud de contacto (con su freno) está en NetBgHome.requestNotify (3192: también sin la app)

@@ -86,6 +86,8 @@ class AvisoLibro(private val t: Tel) {
     @Synchronized fun entero(): Boolean = leido
     /** Lo elegido en los avisos, encima de la lista que acaba de dar la app: con el cerrojo, para no poner una vieja sobre lo que se toca a la vez. */
     @Synchronized fun otraVezMudos() { mudos().let { if (it.isNotEmpty()) t.mudos(it) } }
+    /** La app pide un aviso y aún no sabe que ese chat se silenció en un aviso (D-1: lo que me menciona sí avisa). */
+    @Synchronized fun callaApp(chat: String, mencion: Boolean): Boolean = !mencion && t.ahora().let { now -> mudos().filter { it.chat.equals(chat, true) }.maxByOrNull { it.at }?.let { it.until == 0L || it.until > now } == true }
     @Synchronized fun mudos(): List<AvisoBotones.Mudo> { lee(); return pend.values.filterIsInstance<AvisoBotones.Mudo>() }
 
     /** Lo que la app recoge; hechas = respuestas ya guardadas en su chat; noSalen = las que no pueden salir y ya están en la barra de su chat;

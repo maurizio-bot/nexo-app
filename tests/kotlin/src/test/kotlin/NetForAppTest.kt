@@ -18,6 +18,14 @@ class NetForAppTest {
         assertEquals(emptyList(), NetForApp.drainFile(dir), "recogido una sola vez")
     }
 
+    // F-201: la hora en que lo recibió el teléfono va fuera de lo firmado; ni el id ni lo demás cambian
+    @Test fun conLaHoraEnQueLoRecibioElTelefono() {
+        val x = NetForApp.conHora(org.json.JSONObject(ev(1)), 1798268416000).toString()
+        assertEquals(1798268416000, org.json.JSONObject(x).getLong("_rx"))
+        assertEquals(NetForApp.idDe(ev(1)), NetForApp.idDe(x))
+        assertEquals(5L, NetForApp.conHora(org.json.JSONObject(x), 5).getLong("_rx"), "la del teléfono manda sobre una que traiga")
+        assertTrue(NetForApp(File(tmp(), NetForApp.FILE)).add(x))
+    }
     @Test fun conTopeSaleLoMasViejo() {
         val k = NetForApp(File(tmp(), NetForApp.FILE), maxCount = 3, maxChars = 1_000_000)
         for (i in 1..5) assertTrue(k.add(ev(i)))
