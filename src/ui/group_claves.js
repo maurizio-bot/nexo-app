@@ -140,6 +140,15 @@ export var groupClavesMethods = {
       self._guardaClave(nx, pk, { nt: c.nt ? 1 : undefined, ss: c.ss ? 1 : undefined, por: from }, b2, falta);
     });
   },
+  // F-104: las tarjetas de quien tengo BLOQUEADO y no es contacto: su clave queda solo en el grupo, no en la libreta (addSharedContacts las
+  // salta). De una invitación aún sin contestar se apartan (g.kb) hasta aceptarla: quien invitó puede no estar para volver a darlas
+  _tarjetasBloq(g, cards, from) {
+    var self = this, l = cards.filter(function(c) { var nx = _nid(c && c.nexoId); return isBlocked(nx) && !_contacto(nx) && (typeof self.tarjetaVale !== 'function' || self.tarjetaVale(nx, c.publicKey, from)); }).slice(0, PIDE_MAX);
+    if (!l.length) return;
+    if (g.inv) { g.kb = { de: from, k: l }; return; }
+    this._tomaClaves(g, l, from);
+  },
+  _tarjetasAlEntrar(g) { var x = g.kb; if (!x) return; delete g.kb; if (Array.isArray(x.k)) this._tomaClaves(g, x.k, _nid(x.de)); },
   // Guarda la clave si da su NEXO ID → promesa de true si quedó
   _guardaClave(nx, pk, extra, b2, falta) {
     var self = this, bi = this.ble;

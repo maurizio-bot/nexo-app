@@ -291,6 +291,7 @@ export class Groups {
     if (!g || !g.inv) return false;
     g.joinedAt = Date.now(); g.joinBy = g.invBy || ''; // historial para los nuevos (24-11): el botón y a quién pedírselo primero
     g.inv = 0; delete g.invBy; delete g.invAt;
+    if (typeof this._tarjetasAlEntrar === 'function') this._tarjetasAlEntrar(g); // F-104
     this._save();
     _emit('nexo:groups', { id: g.id });
     _emit('nexo:mute:refresh', {});
@@ -303,7 +304,7 @@ export class Groups {
     var g = this.get(id), sg = this, yo = this._esperaYo();
     if (!g || !g.inv) return false;
     if (yo) { yo.then(function(n) { if (n) sg.rejectInvite(id); }); return true; } // F-ROTID2: hasta poder avisar, sigue siendo una invitación
-    g.inv = 0; delete g.invBy; delete g.invAt;
+    delete g.kb; g.inv = 0; delete g.invBy; delete g.invAt;
     console.log('[GROUP] Invitación a ' + g.id + ' rechazada: salgo del grupo');
     var r = this.leave(id, t('grp_reject_msg', '🚫 No aceptó la invitación'), true);
     _emit('nexo:mute:refresh', {});
@@ -549,7 +550,7 @@ export class Groups {
     // la clave de un tercero que no sea miembro de verdad. (Riesgo residual en la creación: ver H3 en docs/AUDITORIA.md.)
     if (Array.isArray(env.k) && this.ble && typeof this.ble.addSharedContacts === 'function') {
       var cards = env.k.filter(function(c) { var id = _nid(c && c.nexoId); return id !== me && id !== nx && g.members.indexOf(id) >= 0; });
-      if (cards.length) this.ble.addSharedContacts(cards, nx, { quiet: true });
+      if (cards.length) { if (typeof this._tarjetasBloq === 'function') this._tarjetasBloq(g, cards, nx); this.ble.addSharedContacts(cards, nx, { quiet: true }); }
     }
     if (typeof env.u === 'string') { var suyo = corta(env.u.replace(/[\u0000-\u001f<>@]/g, '').trim(), 40); if (suyo) (g.nom = g.nom || {})[nx] = suyo; } // D-1: lo dice él, por su canal cifrado
     try { this._sobreRx(g, nx, env); } catch (eR) {} // 06-12: su llave de remitente del grupo y si su build sabe de sobres de grupo
