@@ -626,7 +626,7 @@ internal fun NexoBlePlugin.mutedNotice(info: BgInbox.Info, groupKnown: Boolean):
 internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
     try {
         MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) })
-        val m = AvisoBotones.conMudos(if (call.data.has("chats")) MutedChats.fromApp(call.getArray("chats"), System.currentTimeMillis()) else MutedChats.all(), AvisoBotonesHome.mudos(appCtx ?: context)) // F-196
+        val m = AvisoBotones.conMudos(if (call.data.has("chats")) MutedChats.fromApp(call.getArray("chats"), System.currentTimeMillis()) else MutedChats.all(), AvisoBotonesHome.libro(appCtx ?: context).mudos()) // F-196
         val b = if (call.data.has("blocked")) MutedChats.blockedFromApp(call.getArray("blocked")) else MutedChats.blocked()
         if (call.data.has("removed")) MutedChats.setRemoved(MutedChats.blockedFromApp(call.getArray("removed")), MutedChats.blockedFromApp(call.getArray("removedGrp"))) // F-90
         if (call.data.has("comun")) MutedChats.setComun(MutedChats.comunFromApp(call.getArray("comun"))) // SEG-R 10
@@ -642,7 +642,7 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
         MutedChats.set(m, b)
         if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), m)
         var avisos = true // F-72; D-8: sin guardar, la app lo vuelve a dar
-        AvisoTexto.fromApp(call.getObject("avisos"))?.let { AvisoTexto.set(it); MsgNotifier.get(appCtx ?: context).book.ocultar(AvisoTexto::oculto); avisos = !moveFrozen && NetBgHome.saveAviso(appCtx ?: context, atRest(), it) }
+        AvisoTexto.fromApp(call.getObject("avisos"))?.let { AvisoTexto.set(it); MsgNotifier.get(appCtx ?: context).book.ocultar(AvisoTexto::oculto); AvisoBotonesHome.cambianAvisos(appCtx ?: context); avisos = !moveFrozen && NetBgHome.saveAviso(appCtx ?: context, atRest(), it) }
         call.resolve(JSObject().put("chats", m.size).put("blocked", b.size).put("avisos", avisos))
     } catch (e: Exception) { call.reject("lista de silenciados ilegible") }
 }
@@ -735,7 +735,7 @@ internal fun NexoBlePlugin.netBgPresImpl(call: PluginCall) {
 // F-196: la app recoge lo tocado en los avisos (respuestas y silencios) y dice cuáles ya cuida ella
 internal fun NexoBlePlugin.avisoBotonesImpl(call: PluginCall) {
     fun ids(k: String) = call.getArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
-    val l = AvisoBotonesHome.recoge(appCtx ?: context, ids("hechas"), ids("mudosHechos"))
+    val l = AvisoBotonesHome.libro(appCtx ?: context).recoge(ids("hechas"), ids("mudosHechos"), ids("noSalen"))
     fun arr(c: List<AvisoBotones.Cosa>) = org.json.JSONArray(c.map { org.json.JSONObject(AvisoBotones.json(it)) })
     call.resolve(JSObject().put("resp", arr(l.filterIsInstance<AvisoBotones.Resp>())).put("mudos", arr(l.filterIsInstance<AvisoBotones.Mudo>())))
 }

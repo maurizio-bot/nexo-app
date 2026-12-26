@@ -119,6 +119,8 @@ class UnreadBook(private val maxSeen: Int = 3000) {
     }
     @Synchronized fun lines(chatId: String): List<Pair<Long, String>> = chats[chatId.lowercase()]?.lines() ?: emptyList()
     @Synchronized fun get(chatId: String): Chat? = chats[chatId.lowercase()]
+    /** F-196: los mensajes sin leer de ese chat; null = ninguno. */
+    @Synchronized fun ids(chatId: String): List<String>? = chats[chatId.lowercase()]?.ids?.toList()
     @Synchronized fun total(): Int = chats.values.sumOf { it.count }
     @Synchronized fun chatIds(): List<String> = chats.keys.toList()
 }

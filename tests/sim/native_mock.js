@@ -2970,10 +2970,11 @@ class NativePhone {
       // 3219 (Kotlin setMutedChats → MutedChats): la app da los chats silenciados [{id, until}] (until ms; 0 = siempre)
       // D-5 (Kotlin setProgramados → Programados): para quién y cuándo, sin el texto
       setProgramados: wrap('setProgramados', (c, a) => { self.programados = (a && a.lista) || []; self.programadosFuera = (self.programadosFuera || []).concat((a && a.fuera) || []); c.resolve({ ok: true }); }),
-      // F-196 (Kotlin avisoBotones → AvisoBotonesHome): lo tocado en los avisos que la app aún no recogió. hechas/mudosHechos: ya lo cuida la app
+      // F-196 (Kotlin avisoBotones → AvisoBotonesHome): lo tocado en los avisos que la app aún no recogió. hechas/mudosHechos: ya lo cuida la app; noSalen: no puede salir (AvisoLibro.noSale: el aviso lo dice)
       avisoBotones: wrap('avisoBotones', (c, a) => {
         const p = self._pend(); self.avisoHechas = (self.avisoHechas || []).concat((a && a.hechas) || []);
-        ((a && a.hechas) || []).forEach((id) => p.resp.delete(id)); ((a && a.mudosHechos) || []).forEach((id) => p.mudos.delete(id));
+        self.avisoNo = (self.avisoNo || []).concat((a && a.noSalen) || []);
+        ((a && a.hechas) || []).concat((a && a.noSalen) || []).forEach((id) => p.resp.delete(id)); ((a && a.mudosHechos) || []).forEach((id) => p.mudos.delete(id));
         c.resolve({ resp: Array.from(p.resp.values()), mudos: Array.from(p.mudos.values()) });
       }),
       setMutedChats: wrap('setMutedChats', (c, a) => {

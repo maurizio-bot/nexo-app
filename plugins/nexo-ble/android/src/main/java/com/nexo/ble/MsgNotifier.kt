@@ -557,7 +557,7 @@ class MsgNotifier(private val ctx: Context) {
     }
 
     fun clear(chatId: String) {
-        book.clear(chatId); AvisoBotonesHome.fuera(chatId.lowercase())
+        book.clear(chatId); AvisoBotonesHome.libro(ctx).nuevo(chatId.lowercase())
         try { NotificationManagerCompat.from(ctx).run { cancel(notifId(chatId.lowercase())); cancel(chatId.lowercase(), MISSED_NOTIF_ID); cancel(chatId.lowercase(), reqNotifId(chatId)) } } catch (e: Exception) { }
     }
 
@@ -569,7 +569,7 @@ class MsgNotifier(private val ctx: Context) {
         try { nm.cancel(NexoFcmService.WAKE_NOTIF_ID) } catch (e: Exception) { }
         remove.forEach { try { nm.cancel(notifId(it)) } catch (e: Exception) { } }
         update.forEach { post(it, alert = false) }
-        if (AvisoLector.aLaVista()) AvisoBotonesHome.aLaVista(ctx) // F-196
+        if (AvisoLector.aLaVista()) AvisoBotonesHome.libro(ctx).aLaVista() // F-196
     }
 
     private fun avatarBitmap(chatId: String): android.graphics.Bitmap? {
@@ -590,7 +590,8 @@ class MsgNotifier(private val ctx: Context) {
     // F-196: el aviso de un chat después de tocar un botón: lo que ya enseñaba, lo contestado (o «Silenciado 8 horas») y una nota. Nunca suena.
     internal fun quitaAvisoDe(chatId: String) { try { NotificationManagerCompat.from(ctx).cancel(notifId(chatId)) } catch (e: Exception) { } }
     internal fun repinta(chatId: String) { if (book.get(chatId) == null) quitaAvisoDe(chatId) else post(chatId, alert = false) }
-    internal fun avisoDe(chatId: String, name: String, lineas: List<String>, nota: String, mas: (NotificationCompat.Builder) -> Unit) {
+    internal fun avisoDe(p: AvisoLibro.Puesto, mas: (NotificationCompat.Builder) -> Unit) {
+        val chatId = p.chat; val name = p.nombre; val lineas = p.lineas; val nota = if (p.nota.isEmpty()) "" else NativeLang.t(ctx, p.nota)
         val launch = notifLaunchIntent(ctx)?.putExtra(EXTRA_CHAT, chatId)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP) ?: return
         fun base(texto: String) = NotificationCompat.Builder(ctx, CHANNEL_ID).setSmallIcon(msgIcon(ctx)).setContentText(texto)
         val b = base(nota.ifEmpty { lineas.lastOrNull() ?: "" }).setContentTitle(name.ifBlank { "Nexbeat" })
@@ -599,15 +600,14 @@ class MsgNotifier(private val ctx: Context) {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(base("").setContentTitle("Nexbeat").build())
             .setGroup(GROUP).setAutoCancel(true).setOnlyAlertOnce(true).setSilent(true)
             .setContentIntent(PendingIntent.getActivity(ctx, notifId(chatId), launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-            .addExtras(android.os.Bundle().apply { putStringArray(AvisoBotonesHome.LINEAS, lineas.toTypedArray()); putBoolean("nexo_nota", nota.isNotEmpty()) })
-        avatarBitmap(chatId)?.let { b.setLargeIcon(it) }
+        AvisoBotonesHome.apunta(b, p); avatarBitmap(chatId)?.let { b.setLargeIcon(it) }
         mas(b)
         try { NotificationManagerCompat.from(ctx).notify(notifId(chatId), b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones") }
     }
 
     private fun post(chatId: String, alert: Boolean, callado: Boolean = false) {
         val c = book.get(chatId) ?: return
-        if (alert) AvisoBotonesHome.nuevo(chatId) else if (AvisoBotonesHome.tapa(chatId)) return // F-196
+        AvisoBotonesHome.libro(ctx).let { if (alert) it.nuevo(chatId) else if (it.tapa(chatId)) return } // F-196
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) { Log.w(TAG, "Notificaciones desactivadas por el usuario"); if (alert) logNative("WARN", "Aviso NO publicado: las notificaciones de NEXO están apagadas en el teléfono"); return }
         val n = c.count
@@ -650,7 +650,7 @@ class MsgNotifier(private val ctx: Context) {
             if (n > lines.size) st.setConversationTitle(c.name.ifBlank { "Nexbeat" } + " · " + NativeLang.t(ctx, "msg_new_n", "n" to n))
             b.setStyle(st).setContentText(lines.last().second.ifBlank { NativeLang.t(ctx, "msg_new") })
         } catch (e: Throwable) { Log.w(TAG, "Aviso con varios mensajes: ${e.message}") }
-        b.addExtras(android.os.Bundle().apply { putStringArray(AvisoBotonesHome.LINEAS, lines.map { it.second.ifBlank { NativeLang.t(ctx, "msg_new") } }.ifEmpty { listOf(text) }.toTypedArray()) }) // F-196: al contestar, el aviso las conserva
+        AvisoBotonesHome.apunta(b, AvisoLibro.Puesto(chatId, c.name, lines.map { it.second.ifBlank { NativeLang.t(ctx, "msg_new") } }.ifEmpty { listOf(text) }, book.ids(chatId) ?: emptyList())) // F-196
         AvisoBotonesHome.pon(ctx, b, chatId, c.name)
         try { nm.notify(notifId(chatId), b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones"); logNative("WARN", "Aviso NO publicado: sin permiso de notificaciones"); return }
         if (alert) logAlert(chatId)

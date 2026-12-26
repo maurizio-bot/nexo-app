@@ -92,11 +92,12 @@ export async function mandaUna(x) {
   }
   return (await _guardado(x)) && !!(await vaultMessagesDurable(x.cid, x.sid));
 }
-/** F-196: una respuesta que ya no puede salir (bloqueado, grupo donde no puedo escribir): se queda en la barra del chat. true = guardada. */
+/** F-196: una respuesta del aviso que no puede salir (bloqueado, grupo donde no puedo escribir): se queda en la barra del chat, que dice
+ *  «No se envió» (no: 2). true = guardada. */
 export function programadoSinSalir(cid, t, p, sid) {
   if (!_leido) return Promise.resolve(false);
   var id = 'p' + sid.replace(/^(msg|gm)/, '');
-  if (!_uno(id)) { var x = { id: id, cid: cid, t: t, p: corta(p, 200), at: Date.now(), no: 1 }; if (!_vale(x)) return Promise.resolve(false); _l.push(x); }
+  if (!_uno(id)) { var x = { id: id, cid: cid, t: t, p: corta(p, 200), at: Date.now(), no: 2 }; if (!_vale(x)) return Promise.resolve(false); _l.push(x); }
   return _cambio().then(function() { return true; }, function() { return false; });
 }
 async function _manda(x) {
@@ -140,7 +141,7 @@ function _sinChat(ids) { var l = _l.filter(function(x) { return ids.indexOf(x.ci
 export function programadosInstala(listo) {
   var p = _pl(), pon = function(o) {
     ((o && Array.isArray(o.l)) ? o.l : []).forEach(function(x) {
-      if (_vale(x) && !_borrados[x.id] && !_uno(x.id)) _l.push({ id: x.id, cid: x.cid, t: x.t, p: String(x.p || ''), at: x.at, sid: SID_RE.test(x.sid || '') ? x.sid : undefined, no: x.no ? 1 : undefined });
+      if (_vale(x) && !_borrados[x.id] && !_uno(x.id)) _l.push({ id: x.id, cid: x.cid, t: x.t, p: String(x.p || ''), at: x.at, sid: SID_RE.test(x.sid || '') ? x.sid : undefined, no: x.no === 2 ? 2 : x.no ? 1 : undefined });
     });
     _leido = true;
     if (_listo) { _avisa(); repasaProgramados(); }

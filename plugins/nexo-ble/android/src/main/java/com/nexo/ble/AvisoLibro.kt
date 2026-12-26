@@ -1,0 +1,188 @@
+package com.nexo.ble
+
+/**
+ * F-196: qué pasa al tocar «Responder», «Silenciar» o «Deshacer» en el aviso de un mensaje y qué enseña ese aviso después. Lo que hay que
+ * recordar va en el propio aviso ([Puesto]) y en el disco, no solo en memoria: Android cierra el proceso cuando quiere y el aviso sigue ahí.
+ * Lo de Android está detrás de [Tel] (AvisoBotonesHome): esto se prueba en JVM (AvisoLibroTest). Nunca registra lo escrito.
+ */
+class AvisoLibro(private val t: Tel) {
+    enum class Que { MENSAJE, CONTESTADO, CALLADO }
+    /** Lo que enseña el aviso de un chat. ids = mensajes sin leer que muestra; nota = clave de NativeText o "". */
+    data class Puesto(val chat: String, val nombre: String, val lineas: List<String>, val ids: List<String> = emptyList(), val nota: String = "", val que: Que = Que.MENSAJE)
+    /** Lo que «Deshacer» devuelve: hasta cuándo estaba silenciado y el aviso que había. */
+    data class Antes(val until: Long, val p: Puesto?)
+
+    interface Tel {
+        fun ahora(): Long
+        fun azar(n: Int): Int
+        fun archivos(): List<String>
+        fun lee(f: String): String?
+        fun escribe(f: String, texto: String)
+        fun borra(f: String)
+        /** false = la app no vive en este proceso. */
+        fun avisaApp(): Boolean
+        fun puestos(): List<Puesto>
+        /** deshacer != null: el aviso lleva solo ese botón; si no, los de siempre. */
+        fun pinta(p: Puesto, deshacer: Antes? = null)
+        fun quita(chat: String)
+        /** Vuelve a poner, sin sonar, el aviso de los mensajes sin leer que este proceso conoce. */
+        fun repinta(chat: String)
+        /** Los mensajes sin leer de ese chat que conoce este proceso; null = ninguno. */
+        fun ids(chat: String): List<String>?
+        fun leido(chat: String)
+        fun oculto(chat: String): Boolean
+        /** Bloqueado y sin que Android pida desbloquear él mismo. */
+        fun bloqueado(): Boolean
+        fun texto(clave: String): String
+        fun mudo(chat: String): Long?
+        fun mudos(m: List<AvisoBotones.Mudo>)
+        fun enHilo(ms: Long, f: () -> Unit)
+        fun despierto(ms: Long)
+        fun log(s: String)
+        fun falla(que: String, e: Throwable)
+    }
+    companion object { const val ESPERA_APP_MS = 6_000L; private val NO_SALIO = setOf("nb_no", "nb_locked") } // la app viva tiene este rato para mandarla; si duerme, el aviso dice cuándo sale
+
+    private val pend = LinkedHashMap<String, AvisoBotones.Cosa>() // lo que la app aún no cuida (en el disco, salvo lo de sinDisco)
+    private val sinDisco = HashSet<String>(); private val dadas = HashSet<String>() // dadas: la app ya las tiene en la mano
+    private val contestados = HashSet<String>(); private val callados = HashSet<String>()
+    private val fines = HashMap<String, () -> Unit>() // respuesta → soltar el teléfono
+    private var leido = false; private var mirado = false
+
+    /** Los avisos que dejó puestos un proceso anterior: contestados o silenciados. */
+    private fun mira() {
+        if (mirado) return
+        mirado = true; t.puestos().forEach { if (it.que == Que.CONTESTADO) contestados.add(it.chat) else if (it.que == Que.CALLADO) callados.add(it.chat) }
+    }
+    /** Lo guardado por un proceso anterior. Lo que hoy no se puede leer se queda en el disco y se intenta la próxima vez. */
+    private fun lee() {
+        mira(); if (leido) return
+        var todo = true
+        t.archivos().mapNotNull { AvisoBotones.idDe(it) }.filter { it !in pend }.forEach { id ->
+            try { AvisoBotones.de(t.lee(AvisoBotones.archivo(id)))?.let { pend[id] = it } } catch (e: Throwable) { todo = false; t.falla("leer", e) }
+        }
+        leido = todo
+    }
+    /** false = no quedó en el disco (sin la llave no se escribe en claro): solo en memoria. */
+    private fun guarda(c: AvisoBotones.Cosa): Boolean {
+        pend[c.id] = c
+        if (c is AvisoBotones.Mudo) pend.values.filter { it is AvisoBotones.Mudo && it.chat == c.chat && it.id != c.id }.forEach { borra(it.id) }
+        return try { t.escribe(AvisoBotones.archivo(c.id), AvisoBotones.json(c)); true } catch (e: Throwable) { sinDisco.add(c.id); t.falla("guardar", e); false }
+    }
+    private fun borra(id: String) {
+        // si no se puede borrar se queda en la lista: la app lo vuelve a ver, comprueba que ya está en su chat y lo pide otra vez
+        try { if (!sinDisco.remove(id)) t.borra(AvisoBotones.archivo(id)); pend.remove(id); dadas.remove(id) } catch (e: Throwable) { t.falla("borrar", e) }
+    }
+    private fun puesto(chat: String) = t.puestos().firstOrNull { it.chat == chat }
+    private fun esperan(chat: String) = pend.values.any { it is AvisoBotones.Resp && it.chat == chat }
+
+    @Synchronized fun mudos(): List<AvisoBotones.Mudo> { lee(); return pend.values.filterIsInstance<AvisoBotones.Mudo>() }
+
+    /** Lo que la app recoge; hechas = respuestas ya guardadas en su chat; noSalen = las que no pueden salir (bloqueado, sin su chat);
+     *  mudosHechos = silencios ya en su lista. */
+    @Synchronized fun recoge(hechas: List<String>, mudosHechos: List<String>, noSalen: List<String> = emptyList()): List<AvisoBotones.Cosa> {
+        lee()
+        (hechas + noSalen + mudosHechos).forEach { id ->
+            val c = pend[id] ?: return@forEach
+            borra(id)
+            if (c is AvisoBotones.Resp) t.enHilo(0) { try { if (id in noSalen) noSale(c) else saleYa(c.chat) } catch (e: Throwable) { t.falla("poner al día", e) } finally { suelta(id) } }
+        }
+        return pend.values.toList().also { l -> dadas.addAll(l.map { it.id }) }
+    }
+    @Synchronized private fun saleYa(chat: String) { val p = puesto(chat); if (!esperan(chat) && p != null && p.nota == "nb_later") pinta(p.copy(nota = "")) }
+    /** No puede salir (bloqueado, o ya no hay chat): lo escrito se queda a la vista en su aviso, aunque el aviso ya no estuviera. La de un
+     *  teléfono bloqueado ya lo dijo. */
+    @Synchronized private fun noSale(c: AvisoBotones.Resp) {
+        if (c.no || t.ids(c.chat) != null) return
+        val p = puesto(c.chat)?.takeIf { it.que == Que.CONTESTADO } ?: Puesto(c.chat, "", AvisoBotones.lineas(emptyList(), t.texto("me"), c.t), que = Que.CONTESTADO)
+        callados.remove(c.chat); contestados.add(c.chat); pinta(p.copy(nota = "nb_no"))
+    }
+    private fun suelta(id: String) { val f = synchronized(this) { fines.remove(id) }; f?.invoke() }
+
+    /** La cuenta se borra de este teléfono. */
+    @Synchronized fun olvida() {
+        lee()
+        pend.keys.toList().forEach { borra(it) }; pend.clear(); sinDisco.clear(); dadas.clear(); val f = fines.values.toList(); fines.clear(); f.forEach { it() }
+        (contestados + callados).forEach { t.quita(it) }; contestados.clear(); callados.clear()
+    }
+
+    /** Un aviso nuevo de verdad deja atrás lo que enseñaba el de antes. */
+    @Synchronized fun nuevo(chat: String) { mira(); contestados.remove(chat); callados.remove(chat) }
+    /** «Silenciado 8 horas» no lo tapa una puesta al día callada del mismo aviso. */
+    @Synchronized fun tapa(chat: String): Boolean { mira(); return chat in callados }
+    /** La app a la vista puso al día sus avisos: lo ya contestado no hace falta. Lo que no salió se queda: puede ser lo único que lo dice. */
+    @Synchronized fun aLaVista() {
+        lee(); if (contestados.isEmpty()) return
+        val no = t.puestos().filter { it.nota in NO_SALIO }.map { it.chat }
+        contestados.filter { !esperan(it) && it !in no }.forEach { t.quita(it); contestados.remove(it) }
+    }
+    /** Cambió qué chats enseñan su texto en el aviso. */
+    @Synchronized fun cambianAvisos() {
+        mira(); t.puestos().filter { t.oculto(it.chat) }.forEach { p -> when (p.que) {
+            Que.MENSAJE -> if (t.ids(p.chat) != null) t.repinta(p.chat) else pinta(p)
+            Que.CONTESTADO -> if (p.nota.isEmpty()) { t.quita(p.chat); contestados.remove(p.chat) } else pinta(p)
+            Que.CALLADO -> { } // no enseña nada de lo que llegó
+        } }
+    }
+
+    /** Se llama en el hilo de los avisos. fin se llama una sola vez, cuando el teléfono ya puede dormirse. */
+    fun responde(chat: String, nombre: String, escrito: String, fin: () -> Unit) {
+        var espera = false
+        try { espera = contesta(chat, nombre, escrito, fin) } catch (e: Throwable) { t.falla("contestar", e) } finally { if (!espera) fin() }
+    }
+    @Synchronized private fun contesta(chat: String, nombre: String, escrito: String, fin: () -> Unit): Boolean {
+        lee()
+        val antes = puesto(chat)
+        if (escrito.isEmpty()) { if (antes != null) t.pinta(antes); return false } // sin esto el aviso se queda «enviando»
+        val lin = (antes?.lineas ?: emptyList()) + listOfNotNull(antes?.nota?.takeIf { it in NO_SALIO }?.let { t.texto(it) }) // la de antes no salió: se sigue diciendo
+        val p = Puesto(chat, nombre, AvisoBotones.lineas(lin, t.texto("me"), escrito), que = Que.CONTESTADO)
+        // Android 12+ pide desbloquear él mismo (setAuthenticationRequired); antes, quien no lo desbloqueó no escribe en mi nombre
+        val now = t.ahora()
+        if (t.bloqueado()) { // no sale, pero no se pierde: la app la deja en la barra del chat
+            guarda(AvisoBotones.Resp(AvisoBotones.id(chat, now, t::azar), chat, escrito, now, emptyList(), true)); t.avisaApp()
+            pinta(p.copy(ids = vistos(chat, antes), nota = "nb_locked")); return false
+        }
+        val r = AvisoBotones.Resp(AvisoBotones.id(chat, now, t::azar), chat, escrito, now, vistos(chat, antes))
+        val enDisco = guarda(r)
+        t.leido(chat); callados.remove(chat); contestados.add(chat)
+        t.despierto(ESPERA_APP_MS + 4_000L)
+        val viva = t.avisaApp()
+        t.log("Aviso: respuesta ${r.id} guardada (disco: ${if (enDisco) "sí" else "no"}; app ${if (viva) "viva" else "cerrada"})")
+        pinta(p.copy(nota = if (viva) "" else nota(r.id)))
+        if (!viva) return false
+        fines[r.id] = fin
+        t.enHilo(ESPERA_APP_MS) { try { tarda(r.id, p) } catch (e: Throwable) { t.falla("avisar", e) } finally { suelta(r.id) } }
+        return true
+    }
+    /** Los mensajes que enseñaba el aviso: los que conoce este proceso y los que el aviso lleva apuntados (de uno que Android ya cerró). */
+    private fun vistos(chat: String, p: Puesto?): List<String> = ((p?.ids ?: emptyList()) + (t.ids(chat) ?: emptyList())).distinct()
+    @Synchronized private fun tarda(id: String, p: Puesto) {
+        if (id !in pend || t.ids(p.chat) != null) return
+        val n = nota(id); if (p.chat in callados) return
+        if (n.isNotEmpty()) pinta((puesto(p.chat) ?: p).copy(nota = n))
+    }
+    /** Qué decir de una que no ha salido. La que no quedó en el disco y la app no recogió se da por no enviada, y se olvida para que no salga dos veces. */
+    private fun nota(id: String): String = if (id !in sinDisco) "nb_later" else if (id in dadas) "" else { sinDisco.remove(id); pend.remove(id); "nb_no" }
+
+    @Synchronized fun silencia(chat: String, nombre: String) {
+        lee()
+        val now = t.ahora(); val antes = t.mudo(chat)
+        val p = puesto(chat); val a = Antes(antes ?: AvisoBotones.QUITAR, p?.copy(ids = vistos(chat, p)))
+        calla(chat, AvisoBotones.hasta(antes, now), now)
+        callados.add(chat); contestados.remove(chat)
+        t.pinta(Puesto(chat, nombre, listOf(t.texto("nb_muted")), que = Que.CALLADO), a)
+        t.log("Aviso: $chat silenciado 8 horas")
+    }
+    @Synchronized fun deshace(chat: String, a: Antes) {
+        lee(); calla(chat, a.until, t.ahora()); nuevo(chat)
+        if (t.ids(chat) != null) t.repinta(chat) else if (a.p == null) t.quita(chat)
+        else { if (a.p.que == Que.CONTESTADO) contestados.add(chat); pinta(if (a.p.nota == "nb_later" && !esperan(chat)) a.p.copy(nota = "") else a.p) }
+        t.log("Aviso: $chat vuelve a sonar")
+    }
+    private fun calla(chat: String, until: Long, now: Long) {
+        guarda(AvisoBotones.Mudo(AvisoBotones.id(chat, now, t::azar, true), chat, until, now))
+        t.mudos(pend.values.filterIsInstance<AvisoBotones.Mudo>()); t.avisaApp()
+    }
+    /** Con el contenido oculto (o la app con bloqueo) no sale nada de lo que llegó ni de lo que escribí. */
+    private fun pinta(p: Puesto) = t.pinta(if (!t.oculto(p.chat)) p else p.copy(lineas = if (p.que == Que.MENSAJE) listOf(t.texto("msg_new")) else emptyList()))
+}

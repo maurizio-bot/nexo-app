@@ -6,15 +6,30 @@
 import { mandaUna, programadoPuede, programadoSinSalir } from './programados.js';
 import { textoDeGrupo } from './menciones.js';
 import { setMutedHasta } from './chat_mute.js';
+import { vaultLoadContacts, vaultFindContactByNexoId } from '../vault/vault_manager.js';
 
-var _corre = false, _otra = false, _listo = false, _t = null, _leidos = {};
+var _corre = false, _otra = false, _listo = false, _t = null, _leidos = {}, _fallos = 0;
 function _pl() { var p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE; return p && typeof p.avisoBotones === 'function' ? p : null; }
 
+/** El chat de ahora: un contacto que reinstaló y se unió a su NEXO ID nuevo sigue siendo él, y su aviso podía ser del viejo. */
+function _chat(id) {
+  if (/^gr/.test(id) || vaultFindContactByNexoId(id)) return id;
+  var c = vaultLoadContacts().filter(function(x) { return (x.antes || []).indexOf(id) >= 0; })[0];
+  return c ? String(c.nexoId || c.deviceUUID).toLowerCase() : id;
+}
+function _hayChat(cid) {
+  if (!/^gr/.test(cid)) return !!vaultFindContactByNexoId(cid);
+  var b = window.bleInterface, g = b && b.groups && b.groups.get(cid); return !!g && !g.left;
+}
+
+/** true = ya la cuida su chat; 'no' = no puede salir (el aviso lo dice; si hay chat, queda además en su barra); false = se vuelve a intentar. */
 async function _responde(x) {
-  if (!_leidos[x.id] && window.NEXO_notifier) { _leidos[x.id] = 1; window.NEXO_notifier.contestado(x.chat, x.vistos, x.at); } // como al abrir el chat
-  var t = /^gr/.test(x.chat) ? textoDeGrupo(x.chat, x.t, null, true) : x.t;
-  if (!programadoPuede(x.chat)) return programadoSinSalir(x.chat, t, x.t, x.id);
-  return mandaUna({ cid: x.chat, t: t, p: x.t, sid: x.id });
+  var cid = _chat(x.chat);
+  if (!_hayChat(cid)) return 'no';
+  if (!x.no && !_leidos[x.id] && window.NEXO_notifier) { _leidos[x.id] = 1; window.NEXO_notifier.contestado(cid, x.vistos, x.at); } // como al abrir el chat
+  var t = /^gr/.test(cid) ? textoDeGrupo(cid, x.t, null, true) : x.t;
+  if (x.no || !programadoPuede(cid)) return (await programadoSinSalir(cid, t, x.t, x.id)) && 'no'; // x.no: escrita con el teléfono bloqueado
+  return mandaUna({ cid: cid, t: t, p: x.t, sid: x.id });
 }
 
 /** Recoge lo tocado y lo atiende en orden. Lo que falle sigue en el teléfono y se vuelve a intentar. */
@@ -25,19 +40,21 @@ export async function repasaAvisoBotones() {
   _corre = true; _otra = false; clearTimeout(_t); _t = null;
   var falta = false;
   try {
-    var l = await p.avisoBotones({}), hechas = [], mudos = [];
-    for (var m of (l && l.mudos) || []) { if (await setMutedHasta(m.chat, m.until)) mudos.push(m.id); else falta = true; }
+    var l = await p.avisoBotones({}), mudos = [], espera = {};
+    for (var m of (l && l.mudos) || []) { if (await setMutedHasta(_chat(m.chat), m.until)) mudos.push(m.id); else falta = true; }
     if (mudos.length) await p.avisoBotones({ mudosHechos: mudos });
     for (var x of (l && l.resp) || []) {
-      var ok = false; hechas = [];
+      if (espera[x.chat]) continue; // la de antes de este chat no salió: esta no se le adelanta
+      var ok = false;
       try { ok = await _responde(x); } catch (e) { console.warn('[AVISO] ' + x.id + ': ' + (e && e.name)); } // i18n-ok: registro, sin el texto
-      if (!ok) { falta = true; continue; }
-      hechas.push(x.id); await p.avisoBotones({ hechas: hechas });
-      console.log('[AVISO] ' + x.id + ' contestado desde el aviso'); // i18n-ok: registro
+      if (!ok) { falta = espera[x.chat] = true; continue; }
+      await p.avisoBotones(ok === 'no' ? { noSalen: [x.id] } : { hechas: [x.id] });
+      console.log('[AVISO] ' + x.id + (ok === 'no' ? ' escrito en el aviso no puede salir' : ' contestado desde el aviso')); // i18n-ok: registro
     }
   } catch (e) { falta = true; console.warn('[AVISO] sin recoger: ' + (e && e.name)); } finally { _corre = false; } // i18n-ok: registro
   if (_otra) { repasaAvisoBotones(); return; }
-  if (falta) _t = setTimeout(repasaAvisoBotones, 5000);
+  _fallos = falta ? _fallos + 1 : 0;
+  if (falta) _t = setTimeout(repasaAvisoBotones, Math.min(60000, 5000 * _fallos));
 }
 
 /** listo = promesa: contactos, grupos y programados leídos. */

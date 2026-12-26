@@ -3,9 +3,13 @@
 //      (contador a 0 y el «leído» al otro); un mensaje llegado DESPUÉS de contestar sigue sin leer;
 //  B2  con la app cerrada no se pierde: sale al abrirla, una sola vez, y su chat queda leído aunque el mensaje entre después;
 //  B3  la app murió entre mandarlo y borrarlo del teléfono: no sale dos veces;
-//  B4  en un grupo;  B5  bloqueado: no sale ni se pierde (queda en la barra del chat);
+//  B4  en un grupo;  B5  bloqueado: no sale ni se pierde (queda en la barra del chat, que dice «No se envió») y el aviso se entera;
 //  B6  «Silenciar» y «Deshacer», con la app viva y cerrada: lo que da la app al arrancar no lo borra;
-//  B7  lo escrito no sale en ningún registro.
+//  B7  lo escrito no sale en ningún registro;
+//  B8  el contacto se unió a su NEXO ID nuevo: lo contestado en el aviso viejo le llega (también tras cerrar la app); sin su chat, no se da por
+//      hecho en silencio: el aviso dice que no salió;
+//  B9  dos al mismo chat y la primera falla: la segunda no se le adelanta;
+//  B10 escrita con el teléfono bloqueado (antes de Android 12): no sale sola, queda en la barra y el chat sigue sin leer.
 // Uso: node avisobotones.js <dir_build>. Imprime AVISOBOTONES {json} y escribe last_logs_avisobotones.txt
 'use strict';
 const fs = require('fs');
@@ -114,23 +118,51 @@ const barra = (p) => { const b = $(p, '#nx-prog-bar'); return b ? b.textContent 
   const s2 = nA.tocaResponder(idB, 'cerrada secreto5 [R2]'), u2 = Date.now() + H8; nA._pend().resp.get(s2).vistos = ['msgtardio00000001'];
   nA._pend().resp.set(ya.msgId, { id: ya.msgId, chat: idB, t: 'hola B', at: Date.now(), vistos: [] }); nA.tocaSilenciar(gid, u2);
   await sleep(1500); r.B2_cerrada = await cuantos(B, idA, '[R2]');
+  let mud = nA.muted; const vioSinSilencio = []; Object.defineProperty(nA, 'muted', { configurable: true, get: () => mud, set: (v) => { mud = v; } }); // durante el arranque el silencio del aviso no se pierde ni un momento
+  const mira = setInterval(() => { if (nA.muted.get(gid) !== u2) vioSinSilencio.push(ts()); }, 5); const nLog = logs.length;
   nA.load(); A = await boot('A', nA);
   r.B2_sale_s = await waitFor(() => has(B, idA, '[R2]'), 30000); await waitFor(() => !pend(), 15000); await sleep(1500);
   r.B2_veces = await cuantos(B, idA, '[R2]'); r.B3_veces = await cuantos(B, idA, 'hola B'); r.B2_quedan = pend();
   setVisible(A, false); const n0 = unreadOf(A, idB); A.win.NEXO_notifier.incoming({ cid: idB, name: 'B', msgId: 'msgtardio00000001', preview: 'x' }); r.B2_tardio = unreadOf(A, idB) - n0;
   r.B2_ok = r.B2_cerrada === 0 && r.B2_sale_s !== null && r.B2_veces === 1 && r.B2_quedan === 0 && r.B2_tardio === 0 && ((await msgsOf(B, idA)).find((m) => /\[R2\]/.test(m.content)) || {}).msgId === s2;
-  r.B3_ok = r.B3_veces === 1;
-  r.B6_cerrada = [(await waitFor(() => A.win.__nexoMute.until(gid) === u2, 5000)) !== null, nA.muted.get(gid) === u2, nA._pend().mudos.size];
+  r.B3_reenvios = logs.slice(nLog).filter((l) => l.includes('[A]') && l.includes(ya.msgId) && !/contestado desde el aviso/.test(l)).map((l) => l.slice(0, 160)); r.B3_ok = r.B3_veces === 1 && !r.B3_reenvios.length;
+  r.B6_cerrada = [(await waitFor(() => A.win.__nexoMute.until(gid) === u2, 5000)) !== null, nA.muted.get(gid) === u2, nA._pend().mudos.size]; clearInterval(mira); r.B6_arranque = vioSinSilencio.length;
   const guardado = JSON.parse((await nA.plugin().loadFromFile({ filename: 'nexo_muted.json' })).content || '{}'); r.B6_disco = !!guardado.muted && guardado.muted[gid] === u2;
-  r.B6_ok = r.B6_vivo && r.B6_nativo && r.B6_deshace && r.B6_fuera && JSON.stringify(r.B6_cerrada) === '[true,true,0]' && r.B6_disco;
+  r.B6_ok = r.B6_vivo && r.B6_nativo && r.B6_deshace && r.B6_fuera && JSON.stringify(r.B6_cerrada) === '[true,true,0]' && r.B6_disco && !r.B6_arranque;
+
+  // ---------- B9: dos al grupo y la primera falla ----------
+  const env = A.win.NEXO_sendGroupText; let falla = 1; A.win.NEXO_sendGroupText = function () { if (falla-- > 0) throw new Error('prueba'); return env.apply(this, arguments); };
+  nA._avisoToca = () => {}; nA.tocaResponder(gid, 'primera [R9a]'); await sleep(5); delete nA._avisoToca; nA.tocaResponder(gid, 'segunda [R9b]');
+  await waitFor(async () => (await has(B, gid, '[R9a]')) && has(B, gid, '[R9b]'), 40000); await waitFor(() => !pend(), 8000); A.win.NEXO_sendGroupText = env;
+  r.B9_orden = (await msgsOf(A, gid)).map((m) => (String(m.content).match(/R9./) || [])[0]).filter(Boolean).join(); r.B9_falla = falla < 0; r.B9_ok = r.B9_orden === 'R9a,R9b' && r.B9_falla && !pend();
+
+  // ---------- B8: contacto unido a su NEXO ID nuevo, y contacto borrado ----------
+  const pon = (id, name) => { const c = A.win.vaultLoadContacts(); c.push({ nexoId: id, deviceUUID: id, name, addedAt: Date.now() }); return A.win.vaultSaveContacts(c); };
+  const v1 = 'nxviejo001', v2 = 'nxviejo002', v3 = 'nxborrado1'; await pon(v1, 'B viejo'); await pon(v3, 'Otro');
+  await A.win.bleInterface._mergeContactInto(v1, idB); nA.tocaResponder(v1, 'al unido [R8a]');
+  r.B8_unido_s = await waitFor(() => has(B, idA, '[R8a]'), 15000); await waitFor(() => !pend(), 8000);
+  await pon(v2, 'B otra vez'); await A.win.bleInterface._mergeContactInto(v2, idB); await A.win.vaultFlushAll(); await sleep(300);
+  A.win.close(); nA.destroyActivity(); await sleep(300); nA.tocaResponder(v2, 'al unido y cerrada [R8b]'); nA.tocaResponder(v1, 'dos veces unido [R8c]'); nA.load(); A = await boot('A', nA);
+  r.B8_cerrada_s = await waitFor(async () => (await has(B, idA, '[R8b]')) && has(B, idA, '[R8c]'), 30000); await waitFor(() => !pend(), 8000);
+  A.win.bleInterface.removeContact(v3, 'prueba'); const s8 = nA.tocaResponder(v3, 'a nadie [R8d]'); await waitFor(() => !pend(), 8000); r.B8_borrado = (nA.avisoNo || []).includes(s8) && !(nA.avisoHechas || []).includes(s8);
+  r.B8_veces = [await cuantos(B, idA, '[R8a]'), await cuantos(B, idA, '[R8b]'), await cuantos(B, idA, '[R8c]')].join(); r.B8_ok = r.B8_unido_s !== null && r.B8_cerrada_s !== null && r.B8_borrado && r.B8_veces === '1,1,1';
+
+  // ---------- B10: con el teléfono bloqueado ----------
+  setVisible(A, true); await openChat(A, idB); await closeChat(A); setVisible(A, false);
+  typeSend(B, 'sin leer [B10]'); await waitFor(() => unreadOf(A, idB) === 1, 20000);
+  nA._avisoToca = () => {}; const s10 = nA.tocaResponder(idB, 'bloqueada secreto8 [R10]'); delete nA._avisoToca; Object.assign(nA._pend().resp.get(s10), { no: 1, vistos: [] }); nA._avisoToca();
+  await waitFor(() => !pend(), 8000); r.B10_leer = unreadOf(A, idB); setVisible(A, true); await openChat(A, idB); await waitFor(() => barra(A), 5000);
+  r.B10_barra = barra(A); r.B10_ok = /\[R10\]/.test(r.B10_barra || '') && /No se envió/.test(r.B10_barra || '') && r.B10_leer === 1 && (await cuantos(B, idA, '[R10]')) === 0 && (nA.avisoNo || []).includes(s10);
 
   // ---------- B5: bloqueado ----------
   setVisible(A, true); await openChat(A, idB);
   click(A.win, $(A, '#chat-contact-info')); await sleep(300); click(A.win, $(A, '.nx-panel .chat-block')); await sleep(300); click(A.win, $(A, '#nexo-block-menu .chat-block')); await sleep(400);
-  nA.tocaResponder(idB, 'bloqueado secreto6 [R5]'); await waitFor(() => !pend() && barra(A), 8000); await sleep(500);
-  r.B5_barra = barra(A); r.B5_no_sale = await cuantos(B, idA, '[R5]'); r.B5_ok = /\[R5\]/.test(r.B5_barra || '') && r.B5_no_sale === 0 && !pend();
+  const s5 = nA.tocaResponder(idB, 'bloqueado secreto6 [R5]'); await waitFor(() => !pend() && barra(A), 8000);
+  const enBarra = async () => ((JSON.parse((await nA.plugin().loadFromFile({ filename: 'nexo_programados.json' })).content || '{}')).l || []).some((x) => /\[R5\]/.test(x.t) && x.no === 2 && x.cid === idB);
+  r.B5_guardado = (await waitFor(enBarra, 5000)) !== null; r.B5_barra = barra(A); // la barra enseña el primero (el de B10); los dos están en su lista
+  r.B5_no_sale = await cuantos(B, idA, '[R5]'); r.B5_ok = r.B5_guardado && r.B5_no_sale === 0 && !pend() && /No se envió/.test(r.B5_barra) && (nA.avisoNo || []).includes(s5);
 
   r.B7_ok = !logs.some((l) => /secreto\d/.test(l));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
-  fin([1, 2, 3, 4, 5, 6, 7].every((n) => r['B' + n + '_ok']) && !r.errores.length);
+  fin([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every((n) => r['B' + n + '_ok']) && !r.errores.length);
 })().catch((e) => { console.log('AVISOBOTONES ' + JSON.stringify({ prueba: 'avisobotones', resultado: 'FALLO', error: String(e && e.stack).replace(/"/g, "'").slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_avisobotones.txt'), logs.join('\n')); process.exit(1); });

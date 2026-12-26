@@ -456,7 +456,7 @@ object NetBgHome {
         SobreOculto.olvida(); GwVecinos.olvida(); SelloMarcas.desde.clear(); OutboxChallenge.nuevos.clear() // (NexoBlePlugin.ackKeys es SobreOculto.claves)
         NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
-        AvisoTexto.clear(); ProgramadosHome.olvida(ctx); AvisoBotonesHome.olvida(ctx) // F-72; D-5; F-196
+        AvisoTexto.clear(); ProgramadosHome.olvida(ctx); AvisoBotonesHome.libro(ctx).olvida() // F-72; D-5; F-196
         if (withoutApp) { withoutApp = false; wifiHold(ctx, false) }; NetDatosHome.revisa()
     }
 

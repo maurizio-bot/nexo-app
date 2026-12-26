@@ -17,7 +17,7 @@ object AvisoBotones {
 
     sealed class Cosa { abstract val id: String; abstract val chat: String; abstract val at: Long }
     /** vistos = los mensajes que enseñaba el aviso al contestar: quedan leídos. */
-    data class Resp(override val id: String, override val chat: String, val t: String, override val at: Long, val vistos: List<String>) : Cosa()
+    data class Resp(override val id: String, override val chat: String, val t: String, override val at: Long, val vistos: List<String>, val no: Boolean = false) : Cosa() // no = escrita con el teléfono bloqueado: no se manda, va a la barra del chat
     data class Mudo(override val id: String, override val chat: String, val until: Long, override val at: Long) : Cosa()
 
     fun esChat(c: String): Boolean = CHAT.matches(c)
@@ -29,13 +29,13 @@ object AvisoBotones {
     fun idDe(archivo: String): String? = archivo.removePrefix(PREF).removeSuffix(".json").takeIf { archivo.startsWith(PREF) && archivo.endsWith(".json") && ID.matches(it) }
 
     fun json(c: Cosa): String = JSONObject().put("v", 1).put("id", c.id).put("chat", c.chat).put("at", c.at).also {
-        when (c) { is Resp -> it.put("t", c.t).put("vistos", JSONArray(c.vistos)); is Mudo -> it.put("until", c.until) } }.toString()
+        when (c) { is Resp -> { it.put("t", c.t).put("vistos", JSONArray(c.vistos)); if (c.no) it.put("no", 1) } is Mudo -> it.put("until", c.until) } }.toString()
     fun de(text: String?): Cosa? = try {
         val o = if (text == null || SafeJson.reject(text)) null else JSONObject(text)
         val id = o?.optString("id") ?: ""; val chat = o?.optString("chat") ?: ""
         if (o == null || !ID.matches(id) || !CHAT.matches(chat)) null
         else if (id.startsWith("mu")) o.optLong("until", -2L).let { u -> if (u < QUITAR) null else Mudo(id, chat, u, o.optLong("at")) }
-        else o.optString("t").let { t -> if (t.isEmpty()) null else Resp(id, chat, t, o.optLong("at"), o.optJSONArray("vistos")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()) }
+        else o.optString("t").let { t -> if (t.isEmpty()) null else Resp(id, chat, t, o.optLong("at"), o.optJSONArray("vistos")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(), o.optInt("no") == 1) }
     } catch (e: Exception) { null }
 
     /** La app da su lista entera de silenciados: lo elegido en un aviso que aún no recogió gana (si no, al arrancar lo borraría). */

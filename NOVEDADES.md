@@ -14,6 +14,39 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Contesta desde el aviso: toca «Responder» y escribe ahí mismo, sin abrir la app. Si Nexbeat está cerrado del todo, tu respuesta sale al abrirlo.
+- «Silenciar» en el aviso calla ese chat 8 horas, y puedes deshacerlo.
+- Al responder a un audio se ve a cuál: su duración y su hora.
+</es-419>
+<it-IT>
+- Rispondi dalla notifica: tocca «Rispondi» e scrivi lì, senza aprire l’app. Se Nexbeat è del tutto chiuso, la risposta parte quando lo apri.
+- «Silenzia» nella notifica zittisce quella chat per 8 ore, e puoi annullare.
+- Quando rispondi a un audio si vede a quale: durata e ora.
+</it-IT>
+<en-US>
+- Reply from the notification: tap “Reply” and type right there, without opening the app. If Nexbeat is fully closed, your reply goes out when you open it.
+- “Mute” in the notification silences that chat for 8 hours, and you can undo it.
+- When you reply to a voice message, you can see which one: its length and time.
+</en-US>
+<pt-BR>
+- Responda pela notificação: toque em “Responder” e escreva ali mesmo, sem abrir o app. Se o Nexbeat estiver totalmente fechado, a resposta sai quando você o abrir.
+- “Silenciar” na notificação cala essa conversa por 8 horas, e dá para desfazer.
+- Ao responder a um áudio, dá para ver qual: duração e hora.
+</pt-BR>
+<fr-FR>
+- Réponds depuis la notification : touche « Répondre » et écris sur place, sans ouvrir l’app. Si Nexbeat est complètement fermé, ta réponse part à son ouverture.
+- « Silencieux » dans la notification coupe ce chat pendant 8 heures, et tu peux annuler.
+- En réponse à un audio, on voit lequel : sa durée et son heure.
+</fr-FR>
+<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
+- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
+  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
+  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
+- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
+
+<!-- APK -->
+<es-419>
 - El icono de la app vuelve a ser el de siempre.
 - Lo que se mueve en la app se detiene cuando no lo estás viendo: menos gasto de batería.
 </es-419>
@@ -36,6 +69,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- /APK -->
 
 ## Historial
+
+### APK 3895 (D-23b y freno de F-191; 26-12-2026)
 
 ### APK 3893 (F-104 «Bloquear» y parte de F-191; 26-12-2026)
 <es-419>
