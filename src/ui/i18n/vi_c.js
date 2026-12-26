@@ -114,4 +114,12 @@ export default {
   oc_mostrar: "Hiện trong danh sách",
   oc_av_vibra: "Thông báo: một lần rung ngắn",
   oc_av_nada: "Thông báo: không",
+  bmd_t: "Kiểm tra cho tìm kiếm",
+  bmd_d: "Kiểm tra kỹ thuật để tìm bằng email hoặc số điện thoại. Google sẽ hiện các số của bạn: hãy chọn một số. Số không được lưu hay gửi đi.",
+  bmd_medir: "Kiểm tra",
+  bmd_cuantos: "Google đã hiện bao nhiêu số?",
+  bmd_ninguno: "Không có",
+  bmd_dos: "2 trở lên",
+  bmd_otro: "Thử số khác",
+  bmd_copiar: "Sao chép kết quả",
 };

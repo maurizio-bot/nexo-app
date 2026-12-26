@@ -5,6 +5,7 @@
  * gesto secreto (dibujar la «N») vive ahora en AJUSTES. Lo que usa del resto de la app se lo da main.js con profileUse().
  */
 import { sinOcultos } from './chats_ocultos.js'; // D-11
+import { buscaMedirHtml, buscaMedirPon } from './busca_medir.js'; // F-165, temporal
 import { haptic, hapticMode, setHapticMode } from './haptics.js'; // NEXO Touch (2968): ajuste «Vibración al tocar»
 import { securitySectionHtml, renderSecuritySection } from './app_lock.js';
 import { _diagnosticText } from './diag.js';
@@ -416,6 +417,7 @@ function _openSettings(fromProfile) {
     (isStoreBuild() ? '' : card('🩺', t('diagnostics'), '<div class="nx-sub">' + t('prof_diag_sub', 'Registro de lo que hace la app (incluye la sesión anterior). Cópialo y pégalo para revisar un fallo.') + '</div>' +
       '<button id="nexo-diag-copy" class="nx-btn nx-btn-primary">' + t('prof_diag_copy', 'Copiar diagnóstico') + '</button>' +
       '<textarea id="nexo-diag-text" readonly style="min-height:220px;width:100%;box-sizing:border-box;color:var(--nx-muted);font-size:10px;font-family:monospace;padding:8px;"></textarea>')) +
+    buscaMedirHtml(card) + // F-165: medir en teléfonos el chip y la hoja de números (temporal)
     // 2974: diagnóstico automático al desarrollador (interruptor, últimos envíos; en el teléfono del desarrollador, la bandeja)
     card('📡', t('autodiag_title', 'Diagnóstico automático'), autoDiagInnerHtml()) +
     '</div>' +
@@ -539,6 +541,7 @@ function _openSettings(fromProfile) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok).catch(fallback);
     else fallback();
   };
+  buscaMedirPon(sheet);
   renderAutoDiagSection(sheet); // 2974
   renderUpdaterSection(sheet); // 2986
   _refreshProfileBadge(); // dueño 07-12: el puntito también en la fila y la tarjeta de lo nuevo

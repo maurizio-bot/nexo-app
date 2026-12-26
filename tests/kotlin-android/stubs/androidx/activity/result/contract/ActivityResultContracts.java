@@ -1,0 +1,2 @@
+package androidx.activity.result.contract;
+public final class ActivityResultContracts { public static final class StartIntentSenderForResult { public static final String ACTION_INTENT_SENDER_REQUEST = "androidx.activity.result.contract.action.INTENT_SENDER_REQUEST"; public android.content.Intent createIntent(android.content.Context c, androidx.activity.result.IntentSenderRequest r) { return null; } } }

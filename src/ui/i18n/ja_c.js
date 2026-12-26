@@ -114,4 +114,12 @@ export default {
   oc_mostrar: "リストに表示",
   oc_av_vibra: "通知：短い振動1回",
   oc_av_nada: "通知：なし",
+  bmd_t: "検索のためのテスト",
+  bmd_d: "メールや番号で検索するための技術テストです。Googleがあなたの番号を表示するので、1つ選んでください。番号は保存も送信もされません。",
+  bmd_medir: "テストする",
+  bmd_cuantos: "Googleはいくつ番号を表示しましたか？",
+  bmd_ninguno: "なし",
+  bmd_dos: "2つ以上",
+  bmd_otro: "別の番号で試す",
+  bmd_copiar: "結果をコピー",
 };

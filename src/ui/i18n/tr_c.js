@@ -114,4 +114,12 @@ export default {
   oc_mostrar: "Listede göster",
   oc_av_vibra: "Bildirimler: kısa bir titreşim",
   oc_av_nada: "Bildirimler: yok",
+  bmd_t: "Arama için test",
+  bmd_d: "E-posta veya numarayla arama için teknik test. Google numaralarını gösterecek: birini seç. Numara kaydedilmez ve gönderilmez.",
+  bmd_medir: "Test et",
+  bmd_cuantos: "Google kaç numara gösterdi?",
+  bmd_ninguno: "Hiç",
+  bmd_dos: "2 veya daha fazla",
+  bmd_otro: "Başka numara dene",
+  bmd_copiar: "Sonucu kopyala",
 };

@@ -114,4 +114,12 @@ export default {
   oc_mostrar: "在列表中显示",
   oc_av_vibra: "提醒：短振动一次",
   oc_av_nada: "提醒：无",
+  bmd_t: "搜索测试",
+  bmd_d: "用于按邮箱或号码搜索的技术测试。Google 会显示你的号码：选择一个。号码不会被保存或发送。",
+  bmd_medir: "测试",
+  bmd_cuantos: "Google 显示了几个号码？",
+  bmd_ninguno: "没有",
+  bmd_dos: "2 个或更多",
+  bmd_otro: "试试另一个号码",
+  bmd_copiar: "复制结果",
 };

@@ -114,4 +114,12 @@ export default {
   oc_mostrar: "Afficher dans la liste",
   oc_av_vibra: "Notifications : une brève vibration",
   oc_av_nada: "Notifications : aucune",
+  bmd_t: "Test pour la recherche",
+  bmd_d: "Test technique pour chercher par e-mail ou par numéro. Google affichera vos numéros : choisissez-en un. Le numéro n’est ni enregistré ni envoyé.",
+  bmd_medir: "Tester",
+  bmd_cuantos: "Combien de numéros Google a-t-il affichés ?",
+  bmd_ninguno: "Aucun",
+  bmd_dos: "2 ou plus",
+  bmd_otro: "Essayer un autre numéro",
+  bmd_copiar: "Copier le résultat",
 };

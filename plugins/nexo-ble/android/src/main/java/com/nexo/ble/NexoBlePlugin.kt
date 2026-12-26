@@ -583,8 +583,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun isBluetoothEnabled(call: PluginCall) = isBluetoothEnabledImpl(call)
     @PluginMethod fun requestEnableBluetooth(call: PluginCall) = requestEnableBluetoothImpl(call) // 05-12: «Activar Bluetooth» (PluginBtState.kt)
     @ActivityCallback private fun btEnableResult(call: PluginCall?, result: ActivityResult) = btEnableResultImpl(call, result)
-    // Fénix fase 3 (06-12): copia de la cuenta en el teléfono y en Google Block Store (PluginCopia.kt). Dueño 07-12: lugar automático
-    // (Android 10+ MediaStore en Documentos/Nexbeat; 8–9 con el permiso de almacenamiento y, si lo niega, el selector como último recurso)
+    // Fénix fase 3 (06-12): copia de la cuenta en el teléfono (lugar automático, dueño 07-12) y en Google Block Store: detalle en PluginCopia.kt
     @PluginMethod fun copiaGuardar(call: PluginCall) = copiaGuardarImpl(call)
     @PermissionCallback private fun copiaPermiso(call: PluginCall) = copiaPermisoImpl(call)
     internal fun copiaPedirAlmacen(call: PluginCall) = requestPermissionForAlias("almacen", call, "copiaPermiso") // (protegido en Plugin)
@@ -991,6 +990,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun transcodeVideo(call: PluginCall) = transcodeVideoImpl(call)
     @PluginMethod fun cancelTranscode(call: PluginCall) = cancelTranscodeImpl(call)
     @PluginMethod fun gwRecip(call: PluginCall) = gwRecipImpl(call) // F-150 (GwRecipHome.kt)
+    @PluginMethod fun medirBusca(call: PluginCall) = medirBuscaImpl(call); @ActivityCallback private fun numeroMedido(call: PluginCall?, result: ActivityResult) = numeroMedidoImpl(call, result) // F-165, temporal (MedidaBuscarHome.kt)
 }
 
 // 3118: desde las extensiones (PluginXxx.kt) el notifyListeners protected de Capacitor no se ve; Kotlin elige entonces

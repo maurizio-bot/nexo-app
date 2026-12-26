@@ -114,4 +114,12 @@ export default {
   oc_mostrar: "Ipakita sa listahan",
   oc_av_vibra: "Mga abiso: isang maikling vibration",
   oc_av_nada: "Mga abiso: wala",
+  bmd_t: "Pagsubok para sa paghahanap",
+  bmd_d: "Teknikal na pagsubok para maghanap gamit ang email o numero. Ipapakita ng Google ang mga numero mo: pumili ng isa. Hindi sine-save o ipinapadala ang numero.",
+  bmd_medir: "Subukan",
+  bmd_cuantos: "Ilang numero ang ipinakita ng Google?",
+  bmd_ninguno: "Wala",
+  bmd_dos: "2 o higit pa",
+  bmd_otro: "Subukan ang ibang numero",
+  bmd_copiar: "Kopyahin ang resulta",
 };

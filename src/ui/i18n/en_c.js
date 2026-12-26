@@ -114,4 +114,12 @@ export default {
   oc_mostrar: "Show in the list",
   oc_av_vibra: "Alerts: one short vibration",
   oc_av_nada: "Alerts: none",
+  bmd_t: "Test for search",
+  bmd_d: "Technical test for searching by email or number. Google will show you your numbers: choose one. The number isn't saved or sent.",
+  bmd_medir: "Test",
+  bmd_cuantos: "How many numbers did Google show you?",
+  bmd_ninguno: "None",
+  bmd_dos: "2 or more",
+  bmd_otro: "Try another number",
+  bmd_copiar: "Copy the result",
 };
