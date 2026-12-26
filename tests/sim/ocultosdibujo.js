@@ -55,6 +55,9 @@ const ok = (k, v, info) => { r[k] = v === true; if (v !== true) fallos.push(k + 
     await lienzo(CUADRO); await lienzo(CUADRO); await P.evaluate(() => document.querySelector('#nx-ocultar .oc-ok').click()); await espera(() => !document.querySelector('#nx-ocultar')); await P.evaluate(() => document.querySelector('#nx-solotu .oc-cerrar').click());
     await dibuja(120, 480, CUADRO); ok('desde_el_fondo', !!(await espera(() => !!document.querySelector('#nx-solotu'))));
     await P.evaluate(() => document.querySelectorAll('#nx-solotu .oc-mostrar')[0].click()); ok('vuelve_a_la_lista', !!(await espera(() => /Lucía/.test(document.querySelector('#main-contacts-list').textContent))));
+    // Queda el grupo oculto: al recuperar la cuenta con Fénix vuelve a la vista (la única salida de un dibujo olvidado), también tras reabrir
+    ok('sigue_oculto_el_grupo', !/Sorpresa/.test(await nombres())); await P.evaluate(() => window.dispatchEvent(new CustomEvent('nexo:fenix:restored', { detail: { nexoId: 'NXYO', contacts: 1 } })));
+    ok('fenix_los_devuelve', !!(await espera(() => /Sorpresa/.test(document.querySelector('#main-contacts-list').textContent)))); await sleep(200); ok('fenix_guardado', JSON.parse(nA.files.get('nexo_ocultos.json')).g.length === 0);
   } catch (e) { fallos.push('error: ' + String(e && e.message || e).slice(0, 250)); }
   await browser.close();
   console.log('OCULTOSDIBUJO ' + JSON.stringify({ ok: !fallos.length, n: Object.keys(r).length, fallos })); process.exit(fallos.length ? 1 : 0);
