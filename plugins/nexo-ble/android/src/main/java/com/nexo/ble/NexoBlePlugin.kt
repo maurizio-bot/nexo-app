@@ -935,6 +935,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
     @PluginMethod fun pdfThumbnail(call: PluginCall) = pdfThumbnailImpl(call)
 
     @PluginMethod fun getPowerStatus(call: PluginCall) = getPowerStatusImpl(call)
+    @PluginMethod fun callHz(call: PluginCall) = callHzImpl(call) // F-210 (PluginPantalla.kt)
     @PluginMethod fun getExitReasons(call: PluginCall) = getExitReasonsImpl(call)
     @PluginMethod fun setAppLang(call: PluginCall) = setAppLangImpl(call)
     @PluginMethod fun shareText(call: PluginCall) = shareTextImpl(call) // 3129: invitación por WhatsApp/TikTok/menú (PluginShare.kt)
