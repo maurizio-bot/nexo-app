@@ -19,12 +19,15 @@
 //  R10 build-apk.yml: en rev/* la APK se compila a la vez que las pruebas (build_rev); en NEXOCHAT `build` sigue esperándolas
 //  S7 sin poder bajar el registro (tres revisiones repitieron las ~950 por eso, 25-12): los mismos verdes por el resultado del trabajo y sus avisos
 //  R13 el flujo corre las 18 partes de la tabla, una vez cada una; R14 Kotlin en su propio trabajo, y sin su verde no se publica (T-LENTA, 25-12)
+//  K1-K8 Kotlin, solo lo rojo (dueño 26-12; rev/3fd61ec: una clase roja, arreglo en ella, y se repetían las 196): la roja y lo que toca lo
+//     cambiado; ante la duda todas; lo que conserva su verde pasa a la siguiente revisión y vale un día; el flujo usa lo que se eligió
 //  R12 bajar Chromium y sus letras tiene tope por intento (18 min atorado en una parte de rev/1bf201c)
 // Uso: node reusoci.js
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { decideKotlin } = require('./reuso_ci'), { afectadas, verdesDe, verdesPorAvisos, reparte } = require('./solo_rojo');
+const { eligeKotlin, lineaVerde, DIR: KD } = require('./kotlin_rojo');
 
 const r = { prueba: 'reusoci' }, fallos = [];
 const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info ? ' ' + info : '')); };
@@ -143,6 +146,43 @@ ok('R13_todas_las_partes', PARTES === 18 && lista.join() === Array.from({ length
 // R14: Kotlin en su trabajo: no espera a ninguna parte, corre cuando corren las pruebas y sin su verde no se publica
 ok('R14_kotlin_aparte', /needs: sello\n/.test(trabajo('kotlin')) && /if: needs\.sello\.outputs\.pruebas == 'si'/.test(trabajo('kotlin')) && /reuso_ci\.js kotlin/.test(trabajo('kotlin')) && !/gradle/i.test(sinNotas(tj)) && !/continue-on-error/.test(sinNotas(trabajo('kotlin') + tj)));
 ok('R10_nexochat_espera', /needs: \[sello, tests, kotlin\]/.test(trabajo('build')) && /needs\.kotlin\.result == 'success'/.test(trabajo('build')) && /github\.ref == 'refs\/heads\/NEXOCHAT' && !cancelled\(\)/.test(trabajo('build')) && /needs\.tests\.result == 'success'/.test(trabajo('build')));
+
+// K: el trabajo Kotlin, clase por clase, con registros de mentira iguales a los de Gradle en el CI
+{
+  const T = (c, x) => 'import com.nexo.ble.*\nclass ' + c + ' {\n    @Test fun uno() { ' + (x || '') + ' }\n}\n', PL = 'plugins/nexo-ble/android/src/main/java/com/nexo/ble/';
+  const kf = {
+    [KD + 'ATest.kt']: T('ATest', 'Alfa.hace()'), [KD + 'BTest.kt']: T('BTest', 'sueltaDeBeta(File("../vectores/v.json"))') + T('BDosTest', ''),
+    [KD + 'CTest.kt']: T('CTest', 'File("netbg_helper.mjs")'), [KD + 'DTest.kt']: T('DTest', 'File("../../plugins/nexo-ble/android/src/main").walkTopDown()'),
+    [KD + 'Hecho.kt']: 'internal object Hecho { }\n', [PL + 'Alfa.kt']: 'object Alfa {\n}\n', [PL + 'Beta.kt']: 'class Beta\ninternal fun sueltaDeBeta(f: File) = 1\n', [PL + 'Gama.kt']: 'class Gama\n', [PL + 'PluginZ.kt']: 'class PluginZ\n',
+    'tests/kotlin/build.gradle.kts': 'include("Alfa.kt", "Beta.kt", "Gama.kt")', 'src/net/net_link.js': "import { x } from './hondo.js';", 'src/net/hondo.js': '', 'src/ui/x.js': '',
+    '.github/workflows/build-apk.yml': 'jobs:\n  kotlin:\n    a: 1\n  build:\n    b: 1\n',
+  };
+  const L = (f) => (f in kf ? kf[f] : null), ts = '2026-12-26T21:21:42.2540792Z ', AT = '2026-12-26T21:30:54Z', TODAS5 = ['ATest', 'BTest', 'BDosTest', 'CTest', 'DTest'];
+  const reg = (rojas, o) => { const q = Object.assign({ corren: TODAS5, traen: [], fin: true }, o || {}); return q.traen.concat(q.corren.map((c) => c + ' > uno ' + (rojas.includes(c) ? 'FAILED' : 'PASSED')), ['    java.lang.NullPointerException'],
+    !q.fin ? [] : rojas.length ? [q.corren.length + ' tests completed, ' + rojas.length + ' failed', 'BUILD FAILED in 11m 47s'] : ['BUILD SUCCESSFUL in 11m']).map((l) => ts + l).join('\r\n'); };
+  const E = (cambiados, rojas, o) => eligeKotlin(Object.assign({ conclusion: rojas.length ? 'failure' : 'success', registro: reg(rojas), de: 'rev/base', at: AT, ahora: Date.parse(AT) + 36e5, cambiados, archivos: Object.keys(kf).filter((f) => f.startsWith(KD)).map((f) => path.basename(f)), leer: L, leerBase: L }, o || {}));
+  const C = (...a) => { const e = E(...a); return e.todo ? 'TODO ' + e.todo : e.corre.map((c) => c.clase).join(); }, todo = (x, re) => /^TODO /.test(x) && re.test(x);
+  ok('K1_roja_y_su_arreglo_solo_esa', C([KD + 'ATest.kt', 'docs/a.md', 'src/ui/x.js'], ['ATest']) === 'ATest', C([KD + 'ATest.kt'], ['ATest']));
+  ok('K1_la_roja_corre_aunque_se_toque_otra', C([KD + 'BTest.kt'], ['ATest']) === 'ATest,BTest,BDosTest');
+  ok('K2_kt_cambiado_sus_pruebas', C([PL + 'Alfa.kt'], []) === 'ATest,DTest' && C([PL + 'Beta.kt'], []) === 'BTest,BDosTest,DTest' && C([PL + 'PluginZ.kt'], ['CTest']) === 'CTest,DTest', C([PL + 'Beta.kt'], []));
+  ok('K2_vector_quien_lo_lee', C(['tests/vectores/v.json'], ['ATest']) === 'ATest,BTest,BDosTest');
+  ok('K2_codigo_de_la_app', C(['src/net/hondo.js'], ['ATest']) === 'ATest,CTest');
+  const dudas = { gradle: C(['tests/kotlin/build.gradle.kts'], ['ATest']), ayudante: C([KD + 'Hecho.kt'], ['ATest']), androidmentira: C(['tests/kotlin/src/androidmentira/kotlin/Os.kt'], ['ATest']), helper: C(['tests/kotlin/netbg_helper.mjs'], ['ATest']),
+    nadie: C([PL + 'Gama.kt'], ['ATest']), res: C(['plugins/nexo-ble/android/src/main/res/x.xml'], ['ATest']), muchos: C(Array.from({ length: 13 }, (_, i) => PL + 'P' + i + '.kt'), ['ATest']), regla: C(['tests/sim/kotlin_rojo.js'], ['ATest']),
+    flujo: C(['.github/workflows/build-apk.yml'], ['ATest'], { leerBase: (f) => (/^\.github/.test(f) ? L(f).replace('a: 1', 'a: 2') : L(f)) }) };
+  const sin = Object.keys(dudas).filter((k) => !todo(dudas[k], /./)); ok('K3_duda_todo', !sin.length, sin.join());
+  ok('K3_otro_trabajo_del_flujo_no', C(['.github/workflows/build-apk.yml'], ['ATest'], { leerBase: (f) => (/^\.github/.test(f) ? L(f).replace('b: 1', 'b: 2') : L(f)) }) === 'ATest');
+  ok('K4_sin_registro_o_cortada', todo(C([], ['ATest'], { registro: '' }), /sin decir/) && todo(C([], [], { registro: null }), /completo/) && todo(C([], ['ATest'], { conclusion: 'cancelled' }), /cort/) && todo(C([], ['ATest'], { registro: reg(['ATest'], { fin: false }) }), /sin decir/) &&
+    todo(C([], ['ATest'], { registro: reg(['ATest']).replace('BTest > uno PASSED', 'pega') }), /no cuadra/) && todo(C([], ['ATest'], { registro: ts + "e: file.kt:3 Unresolved reference\n" + ts + 'BUILD FAILED in 40s' }), /sin decir/) && todo(C([], [], { registro: reg([], { fin: false }) }), /completo/));
+  ok('K5_base_de_mas_de_un_dia', todo(C([], ['ATest'], { ahora: Date.parse(AT) + 25 * 36e5 }), /día/));
+  // el verde pasa a la siguiente: la base corrió solo ATest (otra vez roja) y las demás las traía escritas, con su fecha
+  const e1 = E([KD + 'ATest.kt'], ['ATest']), traen = e1.salta.map(lineaVerde), e2 = E([KD + 'ATest.kt'], ['ATest'], { registro: reg(['ATest'], { corren: ['ATest'], traen }), de: 'rev/dos', at: '2026-12-27T10:00:00Z', ahora: Date.parse('2026-12-27T11:00:00Z') });
+  ok('K6_el_verde_pasa', e1.salta.length === 4 && e2.corre.length === 1 && e2.salta.length === 4 && e2.salta.every((x) => x.de === 'rev/base' && x.at === AT));
+  ok('K6_y_vale_un_dia', E([], ['ATest'], { registro: reg(['ATest'], { corren: ['ATest'], traen }), de: 'rev/dos', at: '2026-12-27T21:00:00Z', ahora: Date.parse('2026-12-27T22:00:00Z') }).corre.length === 5);
+  ok('K7_clase_nueva_corre', C([PL + 'PluginZ.kt'], [], { registro: reg([], { corren: ['ATest', 'BTest', 'CTest', 'DTest'] }) }) === 'BDosTest,DTest');
+  const kj = trabajo('kotlin');
+  ok('K8_flujo_usa_lo_elegido', /KT_PRUEBAS: \$\{\{ steps\.reuso\.outputs\.pruebas \}\}/.test(kj) && /build\.sh wip\) && gradle --no-daemon test \$KT_PRUEBAS\n/.test(kj));
+}
 
 r.fallos = fallos;
 r.resultado = fallos.length ? 'FALLO' : 'OK';

@@ -4,9 +4,10 @@
 // desde entonces (solo_rojo.js, la misma regla que la previa local). Hasta el 24-12 decidía por parte entera: un .css o una línea repetían las 12.
 //   · Lo que conserva su verde sale en el registro como «↺ nombre · verde en rev/x fecha»: así pasa a la siguiente revisión. Vale un día.
 //   · Ante CUALQUIER duda (sin corrida base, sin registro, sin mapa, error de la API, un archivo que no se sabe a quién toca) corre todo y dice por qué.
-//   · El trabajo Kotlin se salta sus pruebas si salió verde y no cambió nada nativo.
+//   · El trabajo Kotlin se salta sus pruebas si salió verde y no cambió nada nativo; si no, corre solo sus clases rojas y las que toca lo
+//     cambiado (kotlin_rojo.js, dueño 26-12), y las demás salen como «↺ kotlin Clase · verde en rev/x fecha».
 // Uso en el CI: node tests/sim/reuso_ci.js <parte> <partes> → en $GITHUB_OUTPUT `sim=reusa|corre`, `salta=<archivo con las que no corren>` y
-// `kotlin=reusa|corre`: node tests/sim/reuso_ci.js kotlin (su propio trabajo). El nombre del trabajo lleva la cuenta («tests (3/18)»): un verde de otro reparto no se reusa.
+// `kotlin=reusa|corre` y `pruebas=--tests A --tests B` (vacío = todas): node tests/sim/reuso_ci.js kotlin (su propio trabajo). El nombre del trabajo lleva la cuenta («tests (3/18)»): un verde de otro reparto no se reusa.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -20,6 +21,7 @@ const lee = (f) => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); }
 const PASO_SIM = 'Pruebas del simulador', PASO_KT = 'Pruebas Kotlin (JVM)';
 
 const { afectadas, verdesDe, verdesPorAvisos, reparte } = require('./solo_rojo');
+const { eligeKotlin, lineaVerde, DIR: KT_DIR } = require('./kotlin_rojo');
 
 function decideKotlin(cambiados) {
   const f = cambiados.find((x) => /^plugins\/|^tests\/kotlin\/|^android\/|^tests\/sim\/(package(-lock)?\.json|net_bg|netbg)/i.test(x) || /\.(kt|kts|gradle)$/.test(x));
@@ -107,14 +109,39 @@ function main() {
   } catch (e) { console.log('::warning title=SIN REUSO::parte ' + parte + ': corre entera (reuso: ' + causa(e) + ')'); sim = 'corre'; }
   out('sim', sim);
 }
+// la última corrida del camino en que Gradle llegó a correr (saltado = no dice nada: se mira la anterior) y su registro
+function baseKotlin(head) {
+  for (const { r, j } of anteriores(head, 'kotlin')) {
+    const s = (j.steps || []).find((x) => x.name === PASO_KT);
+    if (!s || s.conclusion === 'skipped') continue;
+    let registro = null;
+    if (/^(success|failure)$/.test(s.conclusion || '')) for (let i = 0; i < 2 && !registro; i++) { // como en verdesDeTrabajo
+      try { registro = sh('gh api' + (i ? ' --allow-escape-sequences' : '') + ' repos/' + REPO + '/actions/jobs/' + j.id + '/logs'); } catch (e) { console.log('(sin el registro de ' + r.head_branch + ': ' + causa(e) + ')'); espera(3); }
+    }
+    return { sha: r.head_sha, num: r.run_number, conclusion: s.conclusion, registro, de: r.head_branch, at: j.completed_at };
+  }
+  return null;
+}
 function kotlin(head, out, cambiadosDesde) {
-  let kt = 'corre';
+  let kt = 'corre', pruebas = '';
+  const di = (t) => { console.log(t); if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, t + '\n'); };
   try {
-    const rk = base(head, 'kotlin', PASO_KT);
-    if (rk) { const r = decideKotlin(cambiadosDesde(rk.head_sha)); console.log('Kotlin: ' + (r.reusa ? 'REUSA el verde de ' + rk.head_branch + ' #' + rk.run_number : 'corre') + ' · ' + r.porque); if (r.reusa) kt = 'reusa'; }
-    else console.log('Kotlin: corre (sin revisión anterior verde en el camino)');
-  } catch (e) { console.log('Kotlin: corre (reuso: ' + e.message.split('\n')[0] + ')'); kt = 'corre'; }
-  out('kotlin', kt);
+    const rk = base(head, 'kotlin', PASO_KT), r = rk && decideKotlin(cambiadosDesde(rk.head_sha));
+    if (r && r.reusa) { kt = 'reusa'; di('Kotlin: REUSA el verde de ' + rk.head_branch + ' #' + rk.run_number + ' · ' + r.porque); }
+    else {
+      const b = baseKotlin(head);
+      const e = !b ? { todo: 'sin revisión anterior en el camino' } : b.registro === null && b.conclusion !== 'cancelled' ? { todo: 'sin el registro de ' + b.de } :
+        eligeKotlin(Object.assign({ ahora: Date.now(), cambiados: cambiadosDesde(b.sha), archivos: fs.readdirSync(path.join(ROOT, KT_DIR)), leer: lee, leerBase: (f) => { try { return sh('git show ' + b.sha + ':' + f); } catch (x) { return null; } } }, b));
+      if (e.todo) di('Kotlin: corre TODO · ' + e.todo);
+      else {
+        di('SOLO LO ROJO · Kotlin: corren ' + e.corre.length + ' de ' + (e.corre.length + e.salta.length) + ' clases (base ' + b.de + ' #' + b.num + ')');
+        e.corre.forEach((c) => console.log('  · ' + c.clase + ': ' + c.por));
+        e.salta.forEach((x) => console.log(lineaVerde(x)));
+        pruebas = e.corre.map((c) => '--tests ' + c.clase).join(' ');
+      }
+    }
+  } catch (e) { console.log('::warning title=SIN REUSO::Kotlin: corre TODO (reuso: ' + causa(e) + ')'); kt = 'corre'; pruebas = ''; }
+  out('kotlin', kt); out('pruebas', pruebas);
 }
 
 module.exports = { decideKotlin };
