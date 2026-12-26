@@ -46,6 +46,7 @@ var DIAG_EVERY_MS = 5000;
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 // E4: los caminos en rango MALO con ese contacto ({ lan, ble, p2p, net }); sin medida, ninguno (función suelta: _link se usa también sin
 // la clase completa, mandounico.js)
+function _porAware(ble, nx) { var k = ble && ble.caminos; return !!(k && k.enlace && k.enlace.va(nx)); } // F-38: ¿el enlace local va por Wi-Fi Aware?
 function _malosDe(ble, nx) {
   var cal = ble && ble.calidad, m = {};
   if (!cal || typeof cal.malo !== 'function') return m;
@@ -178,12 +179,12 @@ export class Calls {
     // cualquier camino. Lo de antes (preferBle: «la voz del otro dejó de llegar por Wi-Fi») sigue como red de seguridad.
     // F-38 (apagado: nunca hay): el enlace por Wi-Fi Aware no va antes que la conexión directa por internet, solo antes que el Bluetooth
     var malos = _malosDe(ble, nx), p2p = !!(this.p2p && this.p2p.ready(nx));
-    if (wifi && p2p && !malos.p2p && this._porAware(nx)) wifi = false;
+    if (wifi && p2p && !malos.p2p && _porAware(ble, nx)) wifi = false;
     var e = elegir({ lan: !!wifi, p2p: p2p, ble: !!bt, net: net, sin: preferBle && bt ? 'lan' : undefined, malo: malos }, 'call'), c = e.orden[0];
     this._ultElegir = e;
     return c === 'lan' ? 'lan:' + nx : c === 'p2p' ? 'p2p:' + nx : c === 'ble' ? bt : c === 'net' ? 'net:' + nx : null;
   }
-  _porAware(nx) { var k = this.ble && this.ble.caminos; return !!(k && k.enlace && k.enlace.va(nx)); } // F-38
+  _porAware(nx) { return _porAware(this.ble, nx); }
   // E4: por qué camino salen de verdad las tramas de la llamada; cada cambio queda en el diagnóstico (y cuántos hubo)
   _notaCamino(c, link) {
     var k = /^lan:/.test(link) ? 'lan' : /^p2p:/.test(link) ? 'p2p' : /^net:/.test(link) ? 'net' : 'ble';
