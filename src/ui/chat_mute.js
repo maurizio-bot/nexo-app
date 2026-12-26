@@ -69,11 +69,12 @@ try {
   }
 } catch (e) {}
 
+function _json() { return JSON.stringify({ muted: _all(), sinMn: Object.keys(_sinMn), savedAt: Date.now() }); }
 function _save() {
   _clean();
   var p = _plugin();
   if (p && typeof p.saveToFile === 'function' && !_guard.hold()) {
-    try { Promise.resolve(p.saveToFile({ filename: MUTE_FILE, content: JSON.stringify({ muted: _all(), sinMn: Object.keys(_sinMn), savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
+    try { Promise.resolve(p.saveToFile({ filename: MUTE_FILE, content: _json() })).catch(function() {}); } catch (e) {}
   }
   _pushNative();
 }
@@ -104,6 +105,16 @@ export function setMuted(chatId, ms) {
   console.log('[MUTE] ' + id + (isMuted(id) ? ' silenciado ' + (ms === 0 ? 'siempre' : 'durante ' + Math.round(ms / 60000) + ' min') : ': sonido activado'));
   _changed(id);
   return isMuted(id);
+}
+
+/** F-196: silenciado desde el aviso: hasta esa hora (0 = siempre; < 0 = vuelve a sonar). Promesa: ¿quedó guardado? Espera a tener leído lo de antes. */
+export function setMutedHasta(chatId, until) {
+  var id = _n(chatId), p = _plugin();
+  if (!ID_RE.test(id)) return Promise.resolve(true);
+  if (!_guard.ok || !p) return Promise.resolve(false);
+  if (until < 0) delete _all()[id]; else _all()[id] = until;
+  _clean(); _schedule(); _changed(id);
+  return Promise.resolve(p.saveToFile({ filename: MUTE_FILE, content: _json() })).then(function() { _pushNative(); return true; }, function() { return false; });
 }
 
 // D-1: ¿me avisa una mención en este grupo aunque esté silenciado? Sí, salvo que se apague en sus ajustes o que aún no lo haya aceptado

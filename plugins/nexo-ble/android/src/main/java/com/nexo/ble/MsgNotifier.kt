@@ -62,6 +62,7 @@ class MsgNotifier(private val ctx: Context) {
         private const val OLD_REQ_CHANNEL_ID = "nexo_requests"
         const val REQ_TARGET = "nexo_requests"
         private const val REQ_GROUP_NOTIF_ID = 3899
+        internal fun notifId(chatId: String) = 4000 + (chatId.hashCode() and 0x7ffff)
         private fun reqNotifId(from: String) = 3900 + (from.lowercase().hashCode() and 0x3f)
         // Lo que el dueño tocó en el aviso; la app lo recoge al abrirse (NexoBlePlugin.callAction). Ronda 2768: con la
         // oferta a la que se refiere (si no, valía para la siguiente llamada de ese contacto y se contestaba sola)
@@ -143,7 +144,6 @@ class MsgNotifier(private val ctx: Context) {
         }
     }
 
-    private fun notifId(chatId: String) = 4000 + (chatId.hashCode() and 0x7ffff)
 
     // Aviso de actualización disponible: tocarlo abre NEXO; «Actualizar» abre NEXO e inicia la descarga + instalador (el sistema pide
     // su confirmación; Android no deja instalar sin ese toque). Un solo aviso (id fijo): si llega otro número, sustituye al anterior.
@@ -278,24 +278,25 @@ class MsgNotifier(private val ctx: Context) {
         try { nm.notify(REQ_GROUP_NOTIF_ID, b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones") }
     }
 
-    // 3008: dedupe = true en los avisos que da el NATIVO con la app cerrada (internet/Bluetooth): si el mensaje ya estaba en el
+    // 3008: TELEFONO en los avisos que da el NATIVO con la app cerrada (internet/Bluetooth): si el mensaje ya estaba en el
     // teléfono (SeenMsgs), es un reenvío de algo que ya llegó → sin aviso. Los que pide la app (notifyMessage) ya vienen filtrados.
     // En el aviso común, lo que dice ser de alguien se cuenta con quién lo dice: con el id de un mensaje de otro no toca el aviso de ese otro
-    fun message(chatId: String, name: String, msgId: String, text: String, dedupe: Boolean = false, from: String = "", dudoso: Boolean = false): Int =
-        mensaje(chatId, name, msgId, if (chatId == "nexo_jump" && from.isNotEmpty()) "${from.lowercase()}|$msgId" else msgId, text, dedupe, from, dudoso)
-    private fun mensaje(chatId: String, name: String, idReal: String, msgId: String, text: String, dedupe: Boolean, from: String, dudoso: Boolean): Int {
-        if (dedupe && SeenMsgs.has(ctx, idReal, from)) { Log.i(TAG, "Sin aviso: el mensaje ya estaba en el teléfono (reenvío)"); return book.get(chatId)?.count ?: 0 }
+    fun message(chatId: String, name: String, msgId: String, text: String, v: AvisoBotones.Viene = AvisoBotones.Viene.APP, from: String = "", dudoso: Boolean = false, grupo: String = ""): Int =
+        mensaje(chatId, name, msgId, if (chatId == "nexo_jump" && from.isNotEmpty()) "${from.lowercase()}|$msgId" else msgId, text, v, from, dudoso, grupo)
+    private fun mensaje(chatId: String, name: String, idReal: String, msgId: String, text: String, v: AvisoBotones.Viene, from: String, dudoso: Boolean, grupo: String): Int {
+        if (v == AvisoBotones.Viene.TELEFONO && SeenMsgs.has(ctx, idReal, from)) { Log.i(TAG, "Sin aviso: el mensaje ya estaba en el teléfono (reenvío)"); return book.get(chatId)?.count ?: 0 }
         if (callaOculto(chatId, from, idReal)) return 0
         // SEG-M5b: con quien lo manda; un aviso de la app para un grupo no lo trae (la app ya lo anotó: markMsgsSeen)
         val de = from.ifEmpty { if (chatId == "nexo_jump") "" else chatId }
         if (from.isNotEmpty() || !chatId.startsWith("gr", true)) try { SeenMsgs.add(ctx, listOf(SeenMsgs.clave(de, idReal))) } catch (e: Exception) { }
         // Ronda 2760: si ya se avisó en otro chat (el nativo, con quien lo manda), pasa a este (el grupo)
         book.takeFromOthers(chatId, msgId).forEach { other ->
-            if (book.get(other) == null) try { NotificationManagerCompat.from(ctx).cancel(notifId(other)) } catch (e: Exception) { }
+            if (book.get(other) == null) quitaLeido(other)
             else post(other, alert = false)
         }
-        if (!book.add(chatId, name, msgId, text)) {
-            if (book.refreshText(chatId, msgId, text)) post(chatId.lowercase(), alert = false)
+        if (!book.add(chatId, name, msgId, text, AvisoBotones.duda(chatId, idReal, grupo, dudoso, v))) { // F-196
+            val claro = v == AvisoBotones.Viene.APP && book.aclara(chatId, msgId)
+            if (book.refreshText(chatId, msgId, text) || claro) post(chatId.lowercase(), alert = false)
             return book.get(chatId)?.count ?: 0
         }
         val suena = (chatId != "nexo_jump" && !dudoso) || SobreOculto.avisos.pasa(if (de.isEmpty()) idReal else "$de|$idReal") // sin saber de quién es: no suena una y otra vez
@@ -550,14 +551,14 @@ class MsgNotifier(private val ctx: Context) {
         try { SeenMsgs.add(ctx, listOf(SeenMsgs.clave(from, msgId))) } catch (e: Exception) { }
         if (from.isNotEmpty() && !book.esDe(msgId, from)) return false
         val chat = book.drop(msgId) ?: return false
-        if (book.get(chat) == null) try { NotificationManagerCompat.from(ctx).cancel(notifId(chat)) } catch (e: Exception) { }
+        if (book.get(chat) == null) quitaLeido(chat)
         else post(chat, alert = false)
         Log.i(TAG, "Aviso de un sobre de control quitado (no era un mensaje)")
         return true
     }
 
     fun clear(chatId: String) {
-        book.clear(chatId)
+        book.clear(chatId); AvisoBotonesHome.libro(ctx).nuevo(chatId.lowercase())
         try { NotificationManagerCompat.from(ctx).run { cancel(notifId(chatId.lowercase())); cancel(chatId.lowercase(), MISSED_NOTIF_ID); cancel(chatId.lowercase(), reqNotifId(chatId)) } } catch (e: Exception) { }
     }
 
@@ -567,8 +568,9 @@ class MsgNotifier(private val ctx: Context) {
         // 3076: el aviso genérico del toque FCM (builds anteriores: «NEXO · Mensaje nuevo» en cada despertar) no es de ningún chat:
         // los contadores de la app mandan, así que al sincronizar se quita (si había mensajes, ya tienen su propio aviso)
         try { nm.cancel(NexoFcmService.WAKE_NOTIF_ID) } catch (e: Exception) { }
-        remove.forEach { try { nm.cancel(notifId(it)) } catch (e: Exception) { } }
+        remove.forEach { quitaLeido(it) }
         update.forEach { post(it, alert = false) }
+        if (AvisoLector.aLaVista()) AvisoBotonesHome.libro(ctx).aLaVista() // F-196
     }
 
     private fun avatarBitmap(chatId: String): android.graphics.Bitmap? {
@@ -586,13 +588,42 @@ class MsgNotifier(private val ctx: Context) {
         } catch (e: Exception) { Log.w(TAG, "Foto del aviso ilegible: ${e.message}"); null }
     }
 
-    private fun post(chatId: String, alert: Boolean, callado: Boolean = false) {
-        val c = book.get(chatId) ?: return
+    // F-196: el aviso de un chat después de tocar un botón: lo que ya enseñaba, lo contestado (o «Silenciado 8 horas») y una nota. Nunca suena.
+    internal fun quitaAvisoDe(chatId: String) { try { NotificationManagerCompat.from(ctx).cancel(notifId(chatId)) } catch (e: Exception) { } }
+    internal fun repinta(chatId: String) { if (book.get(chatId) == null) quitaAvisoDe(chatId) else post(chatId, alert = false) }
+    internal fun avisoDe(p: AvisoLibro.Puesto, mas: (NotificationCompat.Builder) -> Unit): Boolean { // false = Android no lo enseña
+        val chatId = p.chat; val name = p.nombre; val nota = if (p.nota.isEmpty()) "" else NativeLang.t(ctx, p.nota); val lineas = AvisoBotones.caben(p.lineas, nota)
+        val launch = notifLaunchIntent(ctx)?.putExtra(EXTRA_CHAT, chatId)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP) ?: return false
+        fun base(texto: String) = NotificationCompat.Builder(ctx, CHANNEL_ID).setSmallIcon(msgIcon(ctx)).setContentText(texto)
+        val b = base(nota.ifEmpty { lineas.lastOrNull() ?: "" }).setContentTitle(name.ifBlank { "Nexbeat" })
+            .setStyle(NotificationCompat.BigTextStyle().bigText((lineas + listOf(nota).filter { it.isNotEmpty() }).joinToString("\n")))
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE).setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(base("").setContentTitle("Nexbeat").build())
+            .setGroup(GROUP).setAutoCancel(true).setOnlyAlertOnce(true).setSilent(true)
+            .setContentIntent(PendingIntent.getActivity(ctx, notifId(chatId), launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        AvisoBotonesHome.apunta(b, p); avatarBitmap(chatId)?.let { b.setLargeIcon(it) }
+        mas(b)
         val nm = NotificationManagerCompat.from(ctx)
-        if (!nm.areNotificationsEnabled()) { Log.w(TAG, "Notificaciones desactivadas por el usuario"); if (alert) logNative("WARN", "Aviso NO publicado: las notificaciones de NEXO están apagadas en el teléfono"); return }
+        if (!nm.areNotificationsEnabled() || (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE)) return false
+        return try { nm.notify(notifId(chatId), b.build()); true } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones"); false }
+    }
+
+    // con el cerrojo del libro: si otro hilo lo está poniendo, se quita después
+    private fun quitaLeido(chatId: String) = AvisoBotonesHome.fueraDeLaPantalla(ctx) { AvisoBotonesHome.libro(ctx).quita(chatId.lowercase()) { if (book.get(chatId) == null) quitaAvisoDe(chatId) } }
+
+    private fun post(chatId: String, alert: Boolean, callado: Boolean = false) = AvisoBotonesHome.fueraDeLaPantalla(ctx) { ponlo(chatId, alert, callado) }
+    private fun ponlo(chatId: String, alert: Boolean, callado: Boolean) {
+        if (book.get(chatId) == null) return
+        var puesto = false; AvisoBotonesHome.libro(ctx).pone(chatId, alert) { puesto = postYa(chatId, alert, callado) } // F-196: con su cerrojo, para no tapar lo que se acaba de contestar
+        if (puesto && alert) { logAlert(chatId); if (wakeOnMsg()) wakeScreen(5000) }
+    }
+    private fun postYa(chatId: String, alert: Boolean, callado: Boolean): Boolean {
+        val c = book.get(chatId) ?: return false
+        val nm = NotificationManagerCompat.from(ctx)
+        if (!nm.areNotificationsEnabled()) { Log.w(TAG, "Notificaciones desactivadas por el usuario"); if (alert) logNative("WARN", "Aviso NO publicado: las notificaciones de NEXO están apagadas en el teléfono"); return false }
         val n = c.count
         val text = if (n > 1) NativeLang.t(ctx, "msg_new_n", "n" to n) else c.last.ifBlank { NativeLang.t(ctx, "msg_new") }
-        val launch = notifLaunchIntent(ctx) ?: return
+        val launch = notifLaunchIntent(ctx) ?: return false
         launch.putExtra(EXTRA_CHAT, chatId)
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pi = PendingIntent.getActivity(ctx, notifId(chatId), launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -630,9 +661,10 @@ class MsgNotifier(private val ctx: Context) {
             if (n > lines.size) st.setConversationTitle(c.name.ifBlank { "Nexbeat" } + " · " + NativeLang.t(ctx, "msg_new_n", "n" to n))
             b.setStyle(st).setContentText(lines.last().second.ifBlank { NativeLang.t(ctx, "msg_new") })
         } catch (e: Throwable) { Log.w(TAG, "Aviso con varios mensajes: ${e.message}") }
-        try { nm.notify(notifId(chatId), b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones"); logNative("WARN", "Aviso NO publicado: sin permiso de notificaciones"); return }
-        if (alert) logAlert(chatId)
-        if (alert && wakeOnMsg()) wakeScreen(5000)
+        AvisoBotonesHome.apunta(b, AvisoLibro.Puesto(chatId, c.name, lines.map { it.second.ifBlank { NativeLang.t(ctx, "msg_new") } }.ifEmpty { listOf(text) }, book.ids(chatId) ?: emptyList(), dudoso = book.dudoso(chatId))) // F-196
+        AvisoBotonesHome.pon(ctx, b, chatId, c.name, book.dudoso(chatId))
+        try { nm.notify(notifId(chatId), b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones"); logNative("WARN", "Aviso NO publicado: sin permiso de notificaciones"); return false }
+        return true
     }
 
     // 23-11 (COLA 23): al publicar un aviso que debe sonar se apunta en el registro nativo (el del diagnóstico) cómo lo va a tratar

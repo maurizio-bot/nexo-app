@@ -67,7 +67,7 @@ object AvisoLector {
         if (p.isNullOrEmpty() || fuera()) return
         val quien = NetBgHome.peek()?.nameOf(from) ?: return; val nombre = NetBgHome.groupNameOf(app, g) ?: return
         val t = abre(app, from, msgId, p, g, true) ?: return
-        if (!fuera()) MsgNotifier.get(app).message(g, nombre, msgId, MutedChats.firma(from, quien) + if (AvisoTexto.oculto(g)) NativeLang.t(app, "msg_new") else t, true, from)
+        if (!fuera()) MsgNotifier.get(app).message(g, nombre, msgId, MutedChats.firma(from, quien) + if (AvisoTexto.oculto(g)) NativeLang.t(app, "msg_new") else t, AvisoBotones.Viene.TELEFONO, from)
     }
 
     internal fun aLaVista(): Boolean = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true

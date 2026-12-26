@@ -8,6 +8,7 @@ import com.nexo.ble.NetBgSaved.Notice
 import org.json.JSONArray
 import java.io.File
 import java.io.IOException
+import com.nexo.ble.AvisoBotones
 import java.nio.file.Files
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -181,5 +182,21 @@ class MutedChatsTest {
         val g = MutedChats.grupoDeLlamada("gcs$azar$marca", SobreOculto.claveDe(B.uppercase()))
         assertEquals(G, g); assertTrue(MutedChats.ocultoCallado(MutedChats.mandaLlamada(B, g, true), false))
         SobreOculto.olvida(); MutedChats.clear()
+    }
+
+    // F-196: «Silenciar» en un aviso con el archivo ilegible no lo escribe encima: se perderían los bloqueados y los ocultos
+    @Test fun silenciarConElArchivoIlegible() {
+        val mu = AvisoBotones.Mudo("mu1", A, now + h8, now)
+        for (malo in listOf<() -> String?>({ throw IOException("Keystore") }, { "roto" })) {
+            MutedChats.clear(); MutedChats.ensureLoaded(malo, now); MutedChats.deAviso(listOf(mu))
+            assertTrue(MutedChats.isMuted(A, now), "se calla igual"); assertFalse(MutedChats.segura, "no se guarda")
+            MutedChats.ensureLoaded({ """{"v":1,"chats":[],"blocked":["$B"]}""" }, now)
+        }
+        // en cuanto se puede leer, los bloqueados vuelven, el silencio sigue y ya se guarda
+        MutedChats.clear(); MutedChats.ensureLoaded({ throw IOException("Keystore") }, now); MutedChats.deAviso(listOf(mu)); assertFalse(MutedChats.loaded)
+        MutedChats.ensureLoaded({ """{"v":1,"chats":[],"blocked":["$B"]}""" }, now); assertTrue(MutedChats.isBlocked(B)); assertTrue(MutedChats.isMuted(A, now)); assertTrue(MutedChats.segura)
+        // la app da su lista por partes: hasta tenerlas todas, tampoco
+        MutedChats.clear(); MutedChats.ensureLoaded({ "roto" }, now); for (c in listOf("chats", "blocked", "removed")) { MutedChats.dio(c); assertFalse(MutedChats.segura, c) }; MutedChats.dio("ocultos"); assertTrue(MutedChats.segura)
+        MutedChats.clear(); MutedChats.ensureLoaded({ null }, now); assertTrue(MutedChats.segura, "sin archivo no hay nada que perder"); MutedChats.clear()
     }
 }

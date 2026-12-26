@@ -53,6 +53,14 @@ const { importSrc } = require('./srcmod');
   var s7 = mkSelf('wifi', true);
   r.chat_wifi_no_toca = BLE_LINK_METHODS._wakeSleepingPeer.call(s7, 'nxb0000002', 'al abrir el chat') === 'wifi' && s7._calls.length === 0;
 
+  // F-161: ABRIR el chat (sin haber escrito nada) solo toca si no hay enlace vivo o si le queda algo sin confirmar: un toque sin mensaje
+  // detrás hace que Google baje la prioridad de los que sí lo llevan. Adjuntar y grabar siguen tocando siempre (arriba).
+  const alAbrir = async (via, pend) => { const s = mkSelf(via, true); s._wakeSleepingPeer = BLE_LINK_METHODS._wakeSleepingPeer; s._wakeStuckPending = () => Promise.resolve(pend);
+    if (typeof BLE_LINK_METHODS._wakeAlAbrir === 'function') await BLE_LINK_METHODS._wakeAlAbrir.call(s, 'nxb0000002'); else s._wakeSleepingPeer('nxb0000002', 'al abrir el chat'); return s._calls.length; };
+  r.abrir_con_enlace_no_toca = (await alAbrir('internet', false)) === 0 && (await alAbrir('bluetooth', false)) === 0;
+  r.abrir_con_pendiente_toca = (await alAbrir('internet', true)) === 1 && (await alAbrir('bluetooth', true)) === 1;
+  r.abrir_sin_enlace_toca = (await alAbrir('none', false)) === 1 && (await alAbrir('jump', false)) === 1;
+
   // --- 2) NetLink.wakeFor: solo con token + internet; reusa _wake (toque FCM) ---
   var fetches = 0;
   var realFetch = global.fetch;
@@ -90,7 +98,8 @@ const { importSrc } = require('./srcmod');
   const ok = r.dormido_toca && r.dormido_marca_waking && r.isWaking_otro_no && r.con_wifi_no_toca &&
     r.con_internet_no_toca && r.con_bt_no_toca && r.sin_token_no_waking && r.waking_caduca &&
     r.wakefor_con_token && r.wakefor_manda_toque && r.wakefor_sin_token && r.wakefor_offline_no &&
-    r.chat_internet_toca && r.chat_bt_toca && r.chat_wifi_no_toca && r.motivo_en_diagnostico && r.freno_8s;
+    r.chat_internet_toca && r.chat_bt_toca && r.chat_wifi_no_toca && r.motivo_en_diagnostico && r.freno_8s &&
+    r.abrir_con_enlace_no_toca && r.abrir_con_pendiente_toca && r.abrir_sin_enlace_toca;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('WAKEOPEN ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

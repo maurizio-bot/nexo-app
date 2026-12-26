@@ -46,7 +46,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
 var BACK_GRACE_MS = 15000; // 30-11: al volver a la app, margen para que contesten al saludo antes de dar a nadie por caído
 var OFFLINE_RETRY_MS = 120000; // 02-12: sin red en el teléfono, un relé cerrado se reintenta cada 2 min (red de seguridad)
-import { netRelays } from './net_relays.js'; import { netUna } from './net_una.js';
+import { netRelays } from './net_relays.js'; import { netUna } from './net_una.js'; import { netCallado } from './net_callado.js';
 import { costoDeRed } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
 import { netTor } from './net_tor.js';
 import { netWake } from './net_wake.js';
@@ -280,7 +280,7 @@ export class NetLink {
       if (!up && p.up && oidoR && !p.torUp && typeof self.reconnecting === 'function' && self.reconnecting()) up = true;
       // Pasó a Wi-Fi estando en línea: lo que esperaba (archivos) puede salir ya
       if (up && p.up && p.wifi && !p.wifiWas && self.wifi && self.ble && typeof self.ble._netUp === 'function') self.ble._netUp(nx);
-      p.wifiWas = !!p.wifi;
+      p.wifiWas = !!p.wifi; self._preguntaCallado(nx, p, sil, up); // F-191
       if (up !== !!p.up) {
         p.up = up;
         console.log('[NET] ' + nx + (up ? ' en línea por internet' + (p.wifi ? ' (Wi-Fi)' : ' (datos móviles)') : ' ya no está en línea por internet'));
@@ -531,7 +531,7 @@ export class NetLink {
     if (o.h && !o.r && now - t < UP_MS) { var td = o.td === 1; if (td !== !!peer.fcmDeg) { peer.fcmDeg = td; console.log('[WAKE] ' + nx + (td ? ': sus toques llegan DEGRADADOS (Android): solo se le toca para llamadas y el primer pendiente' : ': sus toques vuelven a llegar bien')); } } // i18n-ok: registro
     if (o.h && Array.isArray(o.lr) && t > 0 && now - t < 86400000) this._notePeerReads(nx, o.lr, t, o.lv);
     // Fase 1b (29-11, calendario): apareció con su APP abierta: lo guardado sin ✓✓ hace ≥ 8 s sale una vez más
-    if (o.h && !o.r && !(o.ps && o.v !== 1) && now - t < UP_MS) { try { this.calContactoApp(nx, now); } catch (e) {} } // 06-12: su aviso «me voy» no es «apareció»
+    if (o.h && !o.r && !(o.ps && o.v !== 1) && now - t < UP_MS) { try { this.calContactoApp(nx, now); if (this.ble && typeof this.ble._kickPeer === 'function') this.ble._kickPeer('net:' + nx, nx); } catch (e) {} } // 06-12: su aviso «me voy» no es «apareció»
     // Fase 1b (29-11): ¿su app sabe leer sobres juntados? (jv en el saludo de su APP; el de su parte nativa —r— no lo dice: no cambia nada)
     if (o.h && !o.r && now - t < 86400000) { var jv = o.jv === 1; if (!this.state.peerJv) this.state.peerJv = {}; if (!!this.state.peerJv[nx] !== jv) { if (jv) this.state.peerJv[nx] = 1; else delete this.state.peerJv[nx]; this._saveState(); } } // fase 1 (28-11): dónde lee (saludo de su app o de su nativo)
     // 02-12 (dueño: responder no salía a Patricio, contacto agregado y hablado SOLO por internet): qué entiende su app (fx: respuestas,
@@ -560,7 +560,7 @@ export class NetLink {
       if (!peer.up && now - t < UP_MS) this.tick();
       return;
     }
-    if (!peer.up && now - t < UP_MS) this.tick();
+    if (!peer.up && now - t < UP_MS) this.tick(); if (now - t < UP_MS) this._charlaPon(nx, Array.isArray(o.pp) ? 'pp' : o.p); // F-191
     if (typeof o.p === 'string' && this.ble && typeof this.ble._onNetPayload === 'function') this.ble._onNetPayload(nx, o.p, false, tn);
     // Fase 1b (29-11, contrato B.4.3): un sobre con VARIOS paquetes juntos (pp): cada uno entra como si hubiera llegado solo, en su orden
     else if (Array.isArray(o.pp) && this.ble && typeof this.ble._onNetPayload === 'function') {
@@ -670,7 +670,7 @@ export class NetLink {
     var c = this._netContacts(true).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
     var tp = this.peers.get(nx);
     if (!c || (c.miembro && !this.ble.groups.dejaSalir(content)) || !(this.online() || (tp && tp.torUp))) throw Object.assign(new Error('Sin internet con ' + nx), { code: 'NET_DOWN' });
-    usoPaquete(content); var pair = await this._pair(nx, c.publicKey); // F-82: datos móviles por uso
+    usoPaquete(content); this._charlaPon(nx, content); var pair = await this._pair(nx, c.publicKey); // F-82: datos móviles por uso
     // Fase 1 (contrato B.4.2/D.2): el MISMO paquete al mismo contacto (un reintento: ventana que venció, vuelta de pendientes, buzón) se
     // republica con el evento YA firmado y cifrado (mismo id): el relé que lo tenía dice «duplicate» y no cuenta otro sobre para su
     // límite, y el otro lo cuenta una vez. No el saludo, ni las partes de llamada, ni por Tor; con otra clave del contacto u otro día, nuevo.
@@ -992,7 +992,7 @@ export class NetLink {
 }
 // Reestructuración 15-11: métodos de NetLink repartidos en net_relays.js, net_tor.js, net_wake.js, net_publish.js (y net_own.js, 3151; net_req.js, 3247); se unen a la clase como sus métodos normales.
 function _mixNetLink(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(NetLink.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixNetLink(netRelays); _mixNetLink(netUna); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netSonda); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
+_mixNetLink(netRelays); _mixNetLink(netUna); _mixNetLink(netCallado); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netSonda); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
 export function createNet(ble) { return new NetLink(ble); }
 
 // Lo que otros archivos importan de aquí (ahora en net_link_shared.js)

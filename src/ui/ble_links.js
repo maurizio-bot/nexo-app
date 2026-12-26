@@ -683,6 +683,15 @@ export const BLE_LINK_METHODS = {
     return woke ? 'waking' : via;
   },
 
+  // F-161: al abrir el chat, sin haber escrito nada: se toca si no hay enlace vivo o si le queda algo mío sin confirmar. Con Bluetooth o internet
+  // vivos y nada pendiente no hay nada que entregar (al adjuntar o grabar, y con cada mensaje, se toca igual), y Google baja la prioridad de los
+  // toques que no acaban en un aviso.
+  _wakeAlAbrir(nexoId) {
+    var self = this, via = self.linkOf(_normId(nexoId)), why = 'al abrir el chat'; // i18n-ok: registro
+    if (via !== 'bluetooth' && via !== 'internet') { self._wakeSleepingPeer(nexoId, why); return Promise.resolve(); }
+    return Promise.resolve(self._wakeStuckPending(_normId(nexoId))).then(function(p) { if (p) self._wakeSleepingPeer(nexoId, why); });
+  },
+
   // P2: ¿estamos esperando que ESTE contacto despierte (toque lanzado hace poco y aún sin enlace)? La interfaz lo usa para
   // mostrar «Conectando…» en el subtítulo mientras llega la presencia del otro; al formarse el enlace, el via real manda.
   isWaking(nexoId) {

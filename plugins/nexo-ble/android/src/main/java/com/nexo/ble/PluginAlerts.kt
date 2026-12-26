@@ -291,6 +291,7 @@ internal fun NexoBlePlugin.setNotifAvatarImpl(call: PluginCall) {
 
 internal fun NexoBlePlugin.notifyMessageImpl(call: PluginCall) {
     val chatId = call.getString("chatId") ?: run { call.reject("falta chatId"); return }
+    if (AvisoBotonesHome.libro(context).callaApp(chatId, call.getBoolean("mencion") == true)) { call.resolve(JSObject().put("count", MsgNotifier.get(context).book.get(chatId)?.count ?: 0)); return } // F-196
     val count = MsgNotifier.get(context).message(chatId, call.getString("name") ?: "Nexbeat", call.getString("msgId") ?: System.currentTimeMillis().toString(), call.getString("text") ?: "")
     call.resolve(JSObject().put("count", count))
 }

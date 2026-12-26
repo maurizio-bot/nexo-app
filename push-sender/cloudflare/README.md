@@ -55,7 +55,7 @@ Qué cambia: cada teléfono pide su «sello» y el servicio se lo manda **solo a
 no con el token. Un desconocido con un token no podrá gastarle batería a nadie (cuando se active el paso 3). Prueba: `node test_seal.mjs`.
 1. **Código nuevo:** Worker `nexo-wake` → **Edit code** → pegar TODO `push-sender/cloudflare/worker.js` (botón «Raw» en GitHub) → **Deploy**.
    *(Por terminal: `cd push-sender/cloudflare && npx wrangler deploy`.)*
-2. **Secreto `WAKE_KEY`** (32 bytes al azar en base64): sacarlo con `openssl rand -base64 32` (Cloud Shell o cualquier terminal) y
+2. **NO hace falta `WAKE_KEY`** (F-161): sin ella la clave sale de `SA_B64`. No ponerla ni cambiar `SA_B64` con sellos ya repartidos: dejarían de abrirse y la app no pide otro. Solo en un servicio nuevo: (32 bytes al azar en base64): sacarlo con `openssl rand -base64 32` (Cloud Shell o cualquier terminal) y
    ponerlo en **Settings → Variables and Secrets → Add → Secret**, nombre exactamente **`WAKE_KEY`**. *(Terminal: `openssl rand -base64 32 | npx wrangler secret put WAKE_KEY`.)*
    No cambiarlo después: los sellos ya repartidos dejarían de servir (cada teléfono pediría otro, como mucho en 6 h).
 3. **Más adelante** (cuando todos tengan la APK con sello): secreto **`ONLY_SEALED`** = `1`. Desde ahí los toques sin sello se rechazan.

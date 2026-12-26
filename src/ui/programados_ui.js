@@ -50,6 +50,7 @@ function _otra(pon) {
   b.appendChild(i); b.appendChild(ok);
 }
 
+function _porque(x) { return x.no === 2 ? t('gst_failed', 'No se envió') : t('prog_tarde', 'No salió a su hora'); } // 2: escrita en un aviso (F-196)
 function _no() { _showInfoToast(t('prog_no', 'Ahora no puedes escribir en este chat'), 3000); }
 function _fallo() { _showInfoToast(t('prog_fallo', 'No se pudo guardar. Inténtalo otra vez.'), 3000); }
 
@@ -73,7 +74,7 @@ function _lista(cid) {
   var box = openSheet('nexo-prog-lista', t('prog_varios', 'Mensajes programados'), '', []), b = box.querySelector('.nx-chat-sheet-body');
   programadosDe(cid).forEach(function(x) {
     var r = _el('div', 'nx-prog-uno'), tarde = programadoTarde(x);
-    r.appendChild(_el('div', 'nx-prog-cuando' + (tarde ? ' tarde' : ''), (tarde ? t('prog_tarde', 'No salió a su hora') + ' · ' : '') + _may(cuando(x.at))));
+    r.appendChild(_el('div', 'nx-prog-cuando' + (tarde ? ' tarde' : ''), (tarde ? _porque(x) + ' · ' : '') + _may(cuando(x.at))));
     r.appendChild(_el('div', 'nx-prog-txt', x.p));
     var f = _el('div', 'nx-prog-acc');
     var acc = function(cls, txt, fn) { var a = _el('button', 'nx-chip ' + cls, txt); a.type = 'button'; a.addEventListener('click', function(e) { e.stopPropagation(); box.remove(); fn(); }); f.appendChild(a); };
@@ -91,7 +92,7 @@ function _barra() {
   if (!l.length || document.getElementById('reply-bar') || document.getElementById('edit-bar')) { if (old) _inputBarSpace(); return; }
   var b = _el('div'), tarde = l.some(programadoTarde); b.id = 'nx-prog-bar'; b.setAttribute('role', 'button'); b.className = tarde ? 'tarde' : '';
   b.appendChild(_el('span', 'nx-prog-reloj', '⏰'));
-  b.appendChild(_el('span', 'nx-prog-que', tarde ? t('prog_tarde', 'No salió a su hora') : l.length > 1 ? t('prog_n', '{n} mensajes programados').replace('{n}', l.length) : t('prog_uno', 'Programado {c}').replace('{c}', cuando(l[0].at))));
+  b.appendChild(_el('span', 'nx-prog-que', tarde ? _porque(l.filter(programadoTarde)[0]) : l.length > 1 ? t('prog_n', '{n} mensajes programados').replace('{n}', l.length) : t('prog_uno', 'Programado {c}').replace('{c}', cuando(l[0].at))));
   b.appendChild(_el('span', 'nx-prog-ve', l[0].p));
   b.addEventListener('click', function(e) { e.stopPropagation(); _lista(cid); });
   _mountInputBar(b);

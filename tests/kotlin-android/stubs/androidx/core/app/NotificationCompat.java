@@ -41,11 +41,13 @@ public class NotificationCompat {
     }
     public static class Action {
         public Action(int icon, CharSequence title, PendingIntent intent) {}
+        public static final int SEMANTIC_ACTION_REPLY = 1, SEMANTIC_ACTION_MUTE = 6;
         public static class Builder {
             public Builder(int icon, CharSequence title, PendingIntent intent) {}
             public Builder addRemoteInput(androidx.core.app.RemoteInput r) { return this; }
             public Builder setAllowGeneratedReplies(boolean b) { return this; }
             public Builder setSemanticAction(int a) { return this; }
+            public Builder setAuthenticationRequired(boolean b) { return this; }
             public Builder setShowsUserInterface(boolean b) { return this; }
             public Action build() { return null; }
         }

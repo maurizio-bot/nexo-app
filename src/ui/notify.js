@@ -47,6 +47,8 @@ export class Notifier {
     this.seen = new Map();                     // msgId de lo ya contado
     this.notified = new Set();                 // chats con notificación puesta
     this.unreadIds = new Map();                // chat → msgId sin leer (al abrirlo se confirma su lectura)
+    this._yaVistos = new Map();                // F-196: chat|msgId que ya leí en su aviso (contesté) y aún no han entrado
+    this._porAvisar = new Set();               // F-200: chat|msgId callado al salir de su chat, que avisará al acabar el margen
     this._seenWait = null;                     // 3069: lo que llega antes de leer lo guardado espera (un instante)
     var self = this;
     this._loadSeen();
@@ -131,6 +133,7 @@ export class Notifier {
       if (this.seen.size > MAX_SEEN) this.seen.delete(this.seen.keys().next().value);
       this._saveSeenSoon();
     }
+    if (m.msgId && this._yaVistos.delete(key)) { if (this.sendRead) this.sendRead(cid, m.msgId); return; } // F-196
     // #dueño 08-11: el chat que tenés ABIERTO nunca avisa ni suma no-leídos, AUNQUE la app esté un instante en segundo plano
     // (un parpadeo del sistema). Al volver ya ves el mensaje, así que una notificación de la persona que estás leyendo no
     // tiene sentido y molesta. Antes el corte solo valía con la app A LA VISTA (open && _visible): abierto + app oculta
@@ -152,7 +155,11 @@ export class Notifier {
   }
   _luego(cid, m) {
     var self = this, desde = this._hiddenAt;
-    setTimeout(function() { if (!_visible() && self._hiddenAt === desde) self._avisa(cid, m); }, Math.max(0, OPEN_CHAT_GRACE_MS - (Date.now() - desde)) + 50);
+    var k = cid + '|' + (m.msgId || ''); if (m.msgId) this._porAvisar.add(k);
+    setTimeout(function() {
+      if (m.msgId && !self._porAvisar.delete(k)) return; // F-196: su aviso, puesto por el teléfono, ya se contestó
+      if (!_visible() && self._hiddenAt === desde) self._avisa(cid, m);
+    }, Math.max(0, OPEN_CHAT_GRACE_MS - (Date.now() - desde)) + 50);
   }
   _suave(cid, m) { if (!m.quiet && !m.yaSuena && !ocultoMudo(cid) && (m.mencion || !this.muted(cid))) this.suave(); } // F-202: los mismos que avisarían con la app detrás
   _avisa(cid, m) {
@@ -169,7 +176,7 @@ export class Notifier {
     }
     if (!_visible()) {
       this.notified.add(cid);
-      _call('notifyMessage', { chatId: cid, name: m.name || 'NEXO', msgId: m.msgId || String(Date.now()), text: this.hidePreview(cid) ? '' : (m.preview || ''), count: count });
+      _call('notifyMessage', { chatId: cid, name: m.name || 'NEXO', msgId: m.msgId || String(Date.now()), text: this.hidePreview(cid) ? '' : (m.preview || ''), count: count, mencion: !!m.mencion }); // F-196: silenciado en su aviso y aún sin saberlo aquí, lo para el teléfono
     }
   }
 
@@ -203,6 +210,23 @@ export class Notifier {
     this.notified.delete(cid);
     _call('clearChatNotification', { chatId: cid });
     this.syncNative();
+  }
+
+  // F-196: contesté desde el aviso: el chat queda leído como al abrirlo, hasta ese momento. vistos = lo que enseñaba el aviso (la app pudo no
+  // haberlo recibido aún); lo que llegó después de contestar (hora de entrada > at) sigue sin leer
+  contestado(cid, vistos, at) {
+    cid = _nid(cid); vistos = vistos || [];
+    var self = this, bi = this.ble(), ids = this.unreadIds.get(cid) || [];
+    if (this._seenWait) { setTimeout(function() { self.contestado(cid, vistos, at); }, 200); return; }
+    vistos.forEach(function(id) { self._porAvisar.delete(cid + '|' + id); });
+    var espera = function(id) { return self._porAvisar.has(cid + '|' + id); }; // F-200: callado al salir del chat, aún sin aviso: nadie lo ha visto
+    var leido = function(id) { return vistos.indexOf(id) >= 0 || !(espera(id) || (self.seen.get(cid + '|' + id) || 0) > at); }, quedan = ids.filter(function(id) { return !leido(id); });
+    this.unreadIds.delete(cid);
+    if (bi && typeof bi.clearUnread === 'function') bi.clearUnread(cid);
+    if (this.sendRead) ids.filter(leido).forEach(function(id) { self.sendRead(cid, id); });
+    vistos.forEach(function(id) { if (!self.seen.has(cid + '|' + id)) self._yaVistos.set(cid + '|' + id, 1); });
+    if (quedan.length) { this.unreadIds.set(cid, quedan); quedan.forEach(function(id) { if (!espera(id) && bi && typeof bi.bumpUnread === 'function') bi.bumpUnread(cid); }); }
+    this._saveUnreadSoon();
   }
 
   // Los contadores de la app mandan: el teléfono ajusta o quita las notificaciones que haya (también las que puso
