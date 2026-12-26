@@ -28,7 +28,7 @@ class NetBgAtraso {
     /** Un sobre de [nx] que se abrió bien, de hora [ts], por la petición de siempre de [r]. Devuelve la petición de lo suyo a mandar a los relés
      *  (etiquetas → texto), o null. */
     @Synchronized internal fun oye(r: NetBgRele, nx: String, ts: Long, now: Long, kind: Int): ((List<String>) -> String)? {
-        val lag = now - ts; if (ts <= 0 || !r.alDia()) return null
+        val lag = now - ts; if (ts <= 0 || !r.enVivo()) return null
         if (lag !in ATRASO_MS until NetBgOido.DIA_MS) { sube(nx, minOf(ts, now), 0L, now); return null }
         // Lo que esperó en una conexión mientras el teléfono dormía parece atrasado y no lo es: hace falta verlo dos veces, con más de 1 min entre ellas
         val v = visto[nx]?.takeIf { Math.abs(it.lag - lag) <= PARECE_MS } ?: Visto(lag, now, visto[nx]?.corte ?: -1).also { visto[nx] = it }
@@ -57,7 +57,7 @@ class NetBgAtraso {
 
     /** Ese sobre guardado que trae el filtro de lo vivo, si es de antes de lo que se le pide al relé: ya se oyó, y avisaría otra vez. */
     internal fun sobra(r: NetBgRele, ev: JSONObject): Boolean {
-        if (r.alDia() || ev.optLong("created_at") * 1000 >= r.desdeMin - 1000) return false
+        if (r.enVivo() || ev.optLong("created_at") * 1000 >= r.desdeMin - 1000) return false
         val t = ev.optJSONArray("tags") ?: return false
         return (0 until t.length()).any { i -> t.optJSONArray(i)?.let { it.optString(0) == "p" && it.optString(1) in r.soloVivo } == true }
     }

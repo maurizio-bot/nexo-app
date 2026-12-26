@@ -84,7 +84,7 @@ internal class NetBgRele(val url: String) {
     @Synchronized fun pedidasSi(f: (String) -> Boolean): List<String> = pedidas.toList().filter(f)
     @Volatile var soloVivo: Set<String> = emptySet(); @Volatile var desdeMin = -1L // lo más atrás que se le pidió en esta escucha (NetBgAtraso)
     /** Ya dio lo guardado: lo que llegue ahora es en vivo. */
-    @Synchronized fun alDia() = porEose == 0 && gapSince < 0
+    @Synchronized fun enVivo() = porEose == 0 && gapSince < 0
     @Synchronized fun empieza() { desdeMin = -1L; base = -1L; tocado = false; quiere = null }
     @Synchronized fun toca() { if (quiere != null) tocado = true }
     /** Las etiquetas que le tocan. Una que gana a medias (cambió el reparto, un contacto nuevo) solo se le pide desde hace poco: no se da por oída.
