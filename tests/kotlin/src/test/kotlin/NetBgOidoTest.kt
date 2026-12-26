@@ -36,6 +36,8 @@ class NetBgOidoTest {
         assertEquals(setOf("x1"), o.tomaPerdidos(), "y si el relé lo da otra vez, entra") }
     @Test fun loOidoAlPararEsperaASerRecogido() { val r = rele(); r.pideYaCaba(); val o = oido(); o.para(listOf(r), since); assertEquals(since, o.entrega(emptyList(), since).first["wss://uno"]); assertTrue(o.entrega(emptyList(), since).first.isEmpty()) }
     @Test fun unSaludoQueNoCabeSePideOtraVez() { val r = rele(); r.pideYaCaba(); val o = oido()
-        for (i in 0..NetBgOido.SALUDOS) o.saludo(JSONObject().put("id", "s$i").put("created_at", (ahora - 60 * min) / 1000 + i))
-        assertEquals((ahora - 60 * min) / 1000 * 1000, o.entrega(listOf(r), since).first["wss://uno"]); assertEquals(NetBgOido.SALUDOS, o.daSaludos().size) }
+        for (i in 0..NetBgOido.SALUDOS) o.saludo(JSONObject().put("id", "s$i").put("created_at", (ahora - 7 * min) / 1000 + i / 100))
+        assertEquals((ahora - 7 * min) / 1000 * 1000, o.entrega(listOf(r), since).first["wss://uno"]); assertEquals(NetBgOido.SALUDOS, o.daSaludos().size)
+        val p = oido(); for (i in 0..NetBgOido.SALUDOS) p.saludo(JSONObject().put("id", "s$i").put("created_at", (ahora - 60 * min) / 1000))
+        assertEquals(since, p.entrega(listOf(r), since).first["wss://uno"], "uno que en el relé ya caducó, no") }
 }

@@ -82,8 +82,9 @@ class NetBgRelevoTest {
         assertTrue(Hecho.espera { "solo2" in m.got() }, "y entra en la app"); todos.add("solo2")
         assertEquals(todos.sorted(), m.got().filter { !it.startsWith("saludo") }.sorted(), "todo, una vez")
         assertEquals(m.avisos.distinct(), m.avisos.toList(), "sin avisos repetidos")
-        // margen de 2 min y un sobre cada 100 s: como mucho 2 por relé en cada cambio de manos (ida y vuelta)
-        assertTrue(rep.all { it.first <= 8 }, "sobres repetidos por paso: $rep")
+        // margen de 2 min y un sobre cada 100 s: como mucho 2 por relé en cada cambio de manos (ida y vuelta): 8 por paso.
+        // Si un relé acepta la primera etiqueta mientras el teléfono aún se identifica, le sirve esos 2 otra vez: según la carga de la máquina. Antes del arreglo, 24 a 36
+        assertTrue(rep.all { it.first <= 12 } && rep.sumOf { it.first } <= 50, "sobres repetidos por paso: $rep")
     }
 
     private val dos = listOf(0, 1)

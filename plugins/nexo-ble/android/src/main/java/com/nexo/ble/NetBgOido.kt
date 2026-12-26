@@ -27,7 +27,7 @@ internal class NetBgOido {
     private val saludos = ArrayDeque<Pair<Long, String>>(); private var saludosN = 0L
     @Synchronized fun saludo(ev: JSONObject) {
         val s = ev.toString(); saludos.addLast(Pair(ev.optLong("created_at") * 1000, s)); saludosN += s.length
-        while (saludos.size > SALUDOS || saludosN > SALUDOS_CHARS) saludos.removeFirst().let { (t, x) -> saludosN -= x.length; pierde(t, NetForApp.idDe(x)) }
+        while (saludos.size > SALUDOS || saludosN > SALUDOS_CHARS) saludos.removeFirst().let { (t, x) -> saludosN -= x.length; if (System.currentTimeMillis() - t < SALUDO_VIVE_MS) pierde(t, NetForApp.idDe(x)) }
     }
     @Synchronized fun daSaludos(): List<String> = saludos.map { it.second }.also { saludos.clear(); saludosN = 0 }
 
@@ -75,6 +75,7 @@ internal class NetBgOido {
         const val DIA_MS = 86_400_000L
         const val MARGEN_MAX_MS = 600_000L
         const val SALUDOS = 400
+        const val SALUDO_VIVE_MS = 600_000L // TTL_HELLO de la app: pasado eso el relé ya no lo tiene, no hay nada que volver a pedir
         const val SALUDOS_CHARS = 1_500_000L
 
         /** Todo lo que se le da a la app al volver, en su orden (netBgDrain). null sin escucha viva. */

@@ -526,7 +526,7 @@ export const netRelays = {
     return n;
   },
   _subscribe(r, fromMs, tagsOnly) {
-    if (this._oidoEspera(r, fromMs)) return; // F-215
+    if (this._oidoEspera(r, fromMs, tagsOnly)) return; // F-215
     // Seguridad 07-12 (revisión previa, releprop M4): al cambiar mis etiquetas (llave de presencia nueva, reparto…), solo lo que cambió
     if (tagsOnly && this._subDelta(r)) return;
     if (r.sub) this._send(r, ['CLOSE', r.sub]);

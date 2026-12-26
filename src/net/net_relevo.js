@@ -38,18 +38,18 @@ export const netRelevo = {
   _oidoIni() {
     var pl = _plugin(), self = this;
     if (!pl || typeof pl.netBgDrain !== 'function') return;
-    if (this._oidoP) clearTimeout(this._oidoP.t); else this._oidoP = { rs: new Set() };
+    if (this._oidoP) clearTimeout(this._oidoP.t); else this._oidoP = { rs: new Map() };
     this._oidoP.t = setTimeout(function() { self._oidoFin(); }, OIDO_MS);
   },
-  _oidoEspera(r, fromMs) {
+  _oidoEspera(r, fromMs, tagsOnly) {
     if (!this._oidoP || !r || r.gw || fromMs > 0) return false;
-    this._oidoP.rs.add(r);
+    var rs = this._oidoP.rs; rs.set(r, !!tagsOnly && rs.get(r) !== false);
     return true;
   },
   _oidoFin() {
     var p = this._oidoP, self = this; if (!p) return;
     this._oidoP = null; clearTimeout(p.t);
-    p.rs.forEach(function(r) { if (r.open && r.ws && self.relays.get(r.url) === r) self._subscribe(r); });
+    p.rs.forEach(function(solo, r) { if (r.open && r.ws && self.relays.get(r.url) === r) self._subscribe(r, 0, solo); });
   },
   // Lo que él oyó de cada relé está ya en lo que da esta misma recogida: la marca sube, y no se le vuelve a pedir. Solo a los que ya tenían
   // marca: a uno nunca oído hay que pedirle los 7 días
