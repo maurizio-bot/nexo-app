@@ -77,10 +77,10 @@ const PNG = 'data:image/jpeg;base64,' + Buffer.alloc(300, 7).toString('base64');
     w.localStorage.removeItem('nexbeat_magia_cerca'); w.NEXO_setMyStatus('mi estado ' + vuelta); await sleep(600);
     const manda = (o) => A.win.bleInterface.sendChatMessage(idB, JSON.stringify(Object.assign({ type: 'nexo_act' }, o)), 'act' + vuelta + Math.random().toString(36).slice(2, 10));
     // mi fondo para su chat, para que su confirmación cuente
-    const miFondo = PNG.slice(0, -4) + (vuelta === 1 ? 'AAAA' : 'BBBB');
+    const suyo = PNG.slice(0, -4) + (vuelta === 1 ? 'CCCC' : 'DDDD'), miFondo = PNG.slice(0, -4) + (vuelta === 1 ? 'AAAA' : 'BBBB');
     mo.observe(w.document.body, { childList: true, subtree: true, characterData: true });
-    w.setChatWallpaperFor(idA, miFondo); w.shareChatWallpaper(idA);
-    await manda({ act: 'wp', h: 'x', img: PNG.slice(0, -4) + (vuelta === 1 ? 'CCCC' : 'DDDD') });
+    await manda({ act: 'wp', h: 'x', img: suyo });
+    await waitFor(() => w.chatWallpaperFor(idA) === suyo, 20000); w.setChatWallpaperFor(idA, miFondo); w.shareChatWallpaper(idA); // el suyo ya entró: el mío queda encima y su «lo tengo» cuenta
     await manda({ act: 'sl', ts: Date.now() }); await manda({ act: 'sc', t: 'qué bien', ts: Date.now() });
     await manda({ act: 'game', g: 'ttt', gid: 'ttt' + vuelta + 'abcdef', b: ['X', '', '', '', '', '', '', '', ''] });
     await manda({ act: 'game', g: 'tetvs', gid: 'tvs' + vuelta + 'abcdef', e: 'start', seed: 5, seq: 1 });
@@ -92,7 +92,7 @@ const PNG = 'data:image/jpeg;base64,' + Buffer.alloc(300, 7).toString('base64');
     if (vuelta === 2) await waitFor(() => Object.keys(ESPERA).every(salio), 20000); else await waitFor(() => false, 3000);
     mo.disconnect(); const fuera = Object.keys(ESPERA).filter(salio), nombran = [...new Set(visto.filter((x) => /Secreta/.test(x)))];
     // detrás: el aviso «enciende tu Wi-Fi»; cerrada: solicitud y programado
-    const n0 = nB.notifLog.length; setVisible(B, false); const tj = w.bleInterface.wifiTarjeta || (w.bleInterface.wd && w.bleInterface.wd.tarjeta); if (tj) tj._aviso(idA); r['tarjeta' + vuelta] = !!tj; await sleep(500);
+    const n0 = nB.notifLog.length; setVisible(B, false); const tj = w.bleInterface.wifiDirect && w.bleInterface.wifiDirect.tarjeta; if (tj) tj._aviso(idA); r['tarjeta' + vuelta] = !!tj; await sleep(500);
     B.win.close(); nB.destroyActivity(); await sleep(500);
     nB.tocaSolicitud(idA, 'Secreta'); nB.tocaProgramado({ id: 'p' + vuelta, chat: idA, name: 'Secreta' });
     const av = nB.notifLog.slice(n0).filter((n) => /Secreta/.test((n.name || '') + (n.text || '')) || n.chatId === idA).map((n) => n.solicitud ? 'solicitud' : n.programado ? 'programado' : n.text && /Wi-Fi/.test(n.text) ? 'wifi' : 'otro:' + (n.text || ''));
