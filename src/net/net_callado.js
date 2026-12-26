@@ -4,11 +4,13 @@
 // eso la marca pasa del último mensaje más el margen, y ya callados pueden espaciarse. Desde dónde se pide al volver NO cambia.
 export var CHARLA_MS = 5 * 60000;
 var CALLADO_MS = 112000, SIN_RED_MAX_MS = 10 * 60000;
-var SOLOS_RE = /"type":"(rt|pv)"/; // salen solos: ni rutas ni «¿estás?» son charla
+// Salen solos y no son charla: rutas, «¿estás?», la puesta al día de cada rato (ss y sr: si falta algo, lo que falta sí cuenta), calidad y llaves
+var SOLOS_RE = /"(type|t)":"(rt|pv|ss|sr|cq|kx)"/;
+function _solo(p) { return typeof p !== 'string' || !p || SOLOS_RE.test(p.slice(0, 80)); }
 
 export const netCallado = {
   _charlaPon(nx, p) {
-    if (typeof p !== 'string' || !p || SOLOS_RE.test(p.slice(0, 80))) return;
+    if (Array.isArray(p) ? p.every(function(x) { return _solo(x && x.p); }) : _solo(p)) return; // varios en un sobre: basta uno que lo sea
     (this._charla || (this._charla = new Map())).set(nx, Date.now());
   },
   /** ¿Se ha hablado con él hace poco (un paquete suyo o mío que no salió solo)? Con el reloj atrasado de golpe, sí */

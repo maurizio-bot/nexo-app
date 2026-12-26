@@ -90,7 +90,7 @@ const { NostrRelay } = require('./nostr_relay');
     p5.up = true; p5.lastRx = p5.appAt = Date.now(); off += 115000; await net5.tick(); await net5.tick(); r.S6_pregunta_una_vez = preg === 1 && p5.up === true;
     p5.lastRx = Date.now(); preg = 0; off += 115000; await net5.tick(); r.S7_al_nativo_no = preg === 0;
     // S8: charla = lo que se manda o llega, no lo que sale solo
-    net5._charlaPon && ['{"v":1,"type":"rt","from":"x"}', '{"v":1,"type":"pv","from":"x"}'].forEach((x) => net5._charlaPon(P, x)); const solos = !!net5.charlaCon && !net5.charlaCon(P);
+    net5._charlaPon && ['{"v":1,"type":"rt","from":"x"}', '{"v":1,"type":"pv","from":"x"}', '{"v":2,"t":"ss","fr":"X","l":0}', '{"v":2,"t":"sr","fr":"X","l":0}', '{"v":1,"type":"cq","n":1}', '{"v":1,"type":"kx","k":"x"}'].forEach((x) => net5._charlaPon(P, x)); if (net5._charlaPon) net5._deliver(P, { t: Date.now(), pp: [{ p: '{"v":1,"type":"rt"}' }, { p: '{"v":2,"t":"ss"}' }] }); const solos = !!net5.charlaCon && !net5.charlaCon(P);
     net5._deliver(P, { t: Date.now(), p: '{"v":1,"type":"chat"}' }); r.S8_charla = solos && net5.charlaCon(P) === true; off += 6 * 60000; r.S8_se_acaba = r.S8_charla && !net5.charlaCon(P);
     // S9: su aviso «estoy» reactiva lo que esperaba para él (antes lo hacía su anuncio de rutas, que callados tarda 5 min); su «me voy», no
     const kick = []; net5.ble._kickPeer = (d, n) => kick.push(d + ' ' + n); net5._deliver(P, { t: Date.now(), h: 1, ps: 1, v: 0 }); const deIda = kick.length; off += 1000;

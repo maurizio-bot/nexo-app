@@ -560,7 +560,7 @@ export class NetLink {
       if (!peer.up && now - t < UP_MS) this.tick();
       return;
     }
-    if (!peer.up && now - t < UP_MS) this.tick(); if (now - t < UP_MS) this._charlaPon(nx, Array.isArray(o.pp) ? 'pp' : o.p); // F-191
+    if (!peer.up && now - t < UP_MS) this.tick(); if (now - t < UP_MS) this._charlaPon(nx, Array.isArray(o.pp) ? o.pp : o.p); // F-191
     if (typeof o.p === 'string' && this.ble && typeof this.ble._onNetPayload === 'function') this.ble._onNetPayload(nx, o.p, false, tn);
     // Fase 1b (29-11, contrato B.4.3): un sobre con VARIOS paquetes juntos (pp): cada uno entra como si hubiera llegado solo, en su orden
     else if (Array.isArray(o.pp) && this.ble && typeof this.ble._onNetPayload === 'function') {
