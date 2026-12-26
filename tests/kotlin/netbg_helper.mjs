@@ -286,7 +286,7 @@ if (mode === 'app') {
         const a = o.abre; globalThis.window.NEXO_NET_RELAYS = a.relays;
         nl = new NetLink({ localNexoId: a.me, getBLEContacts: () => a.contacts.map((c) => ({ nexoId: c.nx, name: c.name, publicKey: c.pk, nt: 1 })), _onNetPayload: (nx, p) => got.push(JSON.parse(p).msgId) });
         nl._hello = nl._helloAll = () => {}; nl._wake = () => {}; nl.online = () => true; if (a.oye) { const d = nl._deliver; nl._deliver = function(nx, b, t) { if (b && b.h) got.push('saludo:' + (b.x || '')); return d.call(this, nx, b, t); }; }
-        nl.state.lastSeen = a.lastSeen; nl.state.seenBy = Object.fromEntries(a.relays.map((u) => [u, a.lastSeen]));
+        nl.state.lastSeen = a.lastSeen; if (a.lagS) { nl.state.lagS = a.lagS; nl.state.lagAt = Date.now(); } nl.state.seenBy = Object.fromEntries(a.relays.map((u) => [u, a.lastSeen]));
         tick = nl.tick; await nl.init(); await nl.tick(); say('ABIERTA');
       } else if (o.oculta) { pon('hidden'); await nl._bgConfig(); nl.tick = async () => {}; nl.relays.forEach((r) => { if (r.ws) { const w = r.ws; r.retryAt = Date.now() + 9e6; w.close(); } }); say('OCULTA'); }
       else if (o.vuelve) { delete nl.tick; nl.relays.forEach((r) => { r.retryAt = 0; }); pon('visible'); say('VUELVE'); }
@@ -303,7 +303,8 @@ if (mode === 'multi') {
   const relays = [], ports = [], reqs = [], down = [];
   // Cada REQ que llega (antes de que el relé mire si se identificó)
   const sirve = []; // F-215: sobres (y sus bytes) que cada relé mandó, repetidos incluidos
-  const watch = (i) => relays[i].wss.on('connection', (ws) => { const manda = ws.send.bind(ws), c = sirve[i] || (sirve[i] = { ev: 0, by: 0 }); ws.send = (d, ...a) => { if (String(d).startsWith('["EVENT"')) { c.ev++; c.by += String(d).length; } return manda(d, ...a); }; ws.on('message', (d) => { try { if (JSON.parse(String(d))[0] === 'REQ') reqs[i]++; } catch (e) {} }); });
+  const calla = []; // F-215: calla[i] = acepta la conexión y no dice nada; {"muda":i} = las que ya están abiertas dejan de recibir, sin cerrarse
+  const watch = (i) => relays[i].wss.on('connection', (ws) => { if (calla[i] && ws.tag.indexOf('pub') < 0) ws.mute = true; const manda = ws.send.bind(ws), c = sirve[i] || (sirve[i] = { ev: 0, by: 0 }); ws.send = (d, ...a) => { if (String(d).startsWith('["EVENT"')) { c.ev++; c.by += String(d).length; } return manda(d, ...a); }; ws.on('message', (d) => { try { if (JSON.parse(String(d))[0] === 'REQ') reqs[i]++; } catch (e) {} }); });
   for (let i = 0; i < n; i++) {
     const r = new NostrRelay({ authRequired: true, latencyMs: 5 });
     const u = await r.start();
@@ -312,7 +313,7 @@ if (mode === 'multi') {
   const urls = relays.map((r) => r.url);
   say('URLS ' + JSON.stringify(urls));
   const publishOn = (ev, i) => new Promise((resolve) => {
-    const ws = new WS(urls[i]);
+    const ws = new WS(urls[i] + '/pub'); // (el relé que calla sí guarda lo que le publican)
     const done = (ok) => { try { ws.close(); } catch (e) {} resolve(ok); };
     ws.on('open', () => ws.send(JSON.stringify(['EVENT', ev])));
     ws.on('message', (d) => { const m = JSON.parse(String(d)); if (m[0] === 'OK') done(!!m[2]); });
@@ -338,6 +339,8 @@ if (mode === 'multi') {
     if (o.refuse !== undefined) { q(async () => { const msg = o.msg || null; relays[o.refuse].opts.refuse = msg ? () => msg : undefined; say('REFUSE ' + o.refuse); }); return; }
     // F-33: ese relé dice «too many auth attempts» a cada identificación durante ms
     if (o.authlim !== undefined) { q(async () => { relays[o.authlim].castigaAuth(o.ms); say('AUTHLIM ' + o.authlim); }); return; }
+    if (o.muda !== undefined) { q(async () => { relays[o.muda].muteAll(); say('MUDA ' + o.muda); }); return; }
+    if (o.calla !== undefined) { q(async () => { calla[o.calla] = o.si; say('CALLA ' + o.calla); }); return; }
     if (o.down !== undefined) { q(async () => { const i = o.down; down[i] = true; await relays[i].stop(); say('DOWN ' + i); }); return; }
     if (o.up !== undefined) { q(async () => { const i = o.up; await relays[i].start(ports[i]); watch(i); down[i] = false; say('UP ' + i); }); return; }
     if (o.send) {
@@ -350,7 +353,8 @@ if (mode === 'multi') {
         nl._publishOwn = (e) => { ev = e; return Promise.resolve(true); };
         const realNow = Date.now;
         if (s.ago) Date.now = () => realNow() - s.ago * 1000;
-        try { await nl.send(s.to, s.p); } finally { Date.now = realNow; }
+        if (s.hola) nl._helloFields = (b) => { b.x = s.hola; }; // F-215: un saludo (lo que trae, en x)
+        try { await nl.send(s.to, s.p, s.hola ? { hello: true } : undefined); } finally { Date.now = realNow; }
         const on = [];
         for (const i of (s.only || urls.map((u, k) => k))) if (!down[i] && await publishOn(ev, i)) on.push(i);
         say('EVID ' + ev.id);
