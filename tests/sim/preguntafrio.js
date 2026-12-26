@@ -24,12 +24,12 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
   const lg = console.log; console.log = () => {}; console.warn = () => {};
   const w = new JSDOM('<!doctype html><body></body>', { url: 'https://g.nexo.test/' }).window, realNow = Date.now; let salto = 0; Date.now = () => realNow() + salto;
   global.window = w; global.document = w.document; global.CustomEvent = w.CustomEvent; global.localStorage = w.localStorage; Object.defineProperty(w, 'crypto', { value: globalThis.crypto, configurable: true });
-  const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js'), O = await importSrc('fenix/fenix_oprf.js'), PG = await importSrc('fenix/fenix_pregunta.js'), CA = await importSrc('fenix/fenix_carril.js'), FM = await importSrc('fenix/fenix_firma.js');
+  const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js'), O = await importSrc('fenix/fenix_oprf.js'), PG = await importSrc('fenix/fenix_pregunta.js'), GD = await importSrc('fenix/fenix_guarda.js'), CA = await importSrc('fenix/fenix_carril.js'), FM = await importSrc('fenix/fenix_firma.js');
   const { fenixPurgaMixin } = await importSrc('fenix/fenix_purga.js'), E2E = await importSrc('vault/e2e_crypto.js'), PR = await importSrc('vault/e2e_proto.js'); await E2E.initE2E();
   const MIPK = E2E.e2eMyPublicKey(), DU = 'nxduenno01', C = 'nxguarda0c', D = 'nxguarda0d', N = 'nxnuevo001';
   const ok = {}, info = {};
   const telefono = (nx, chip) => {
-    const nat = { opts: {} }, t = Object.assign({}, fenixPurgaMixin, fenixRecMixin, O.fenixOprfMixin, PG.fenixPreguntaMixin, FM.fenixFirmaMixin, { nx, nat, store: { owners: {}, segs: {} }, requests: new Map(), cfg: {}, roto: {}, opPeers: new Map(), opNivel: chip ? 2 : 1, ent: null, _opc: {}, ev: [],
+    const nat = { opts: {} }, t = Object.assign({}, fenixPurgaMixin, fenixRecMixin, O.fenixOprfMixin, PG.fenixPreguntaMixin, GD.fenixGuardaMixin, FM.fenixFirmaMixin, { nx, nat, store: { owners: {}, segs: {} }, requests: new Map(), cfg: {}, roto: {}, opPeers: new Map(), opNivel: chip ? 2 : 1, ent: null, _opc: {}, ev: [],
       me: () => nx, init: async () => {}, tick() {}, _contacts: () => [], _saveState: async () => {}, _saveStore: async () => {}, _opGuardar: async () => {}, _opCont: async function () { return this._opc; }, _ctlOk: async () => true,
       _recoveryEvent(s, x) { this.ev.push(Object.assign({ state: s }, x || {})); } });
     const api = oprfApi(nat, (n, f) => (a) => new Promise((res, rej) => f({ resolve: res, reject: (m, c) => rej(Object.assign(new Error(m), { code: c })) }, a || {})));

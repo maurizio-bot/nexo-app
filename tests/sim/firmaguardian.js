@@ -39,7 +39,7 @@ const T0 = Date.now();
   const lg = console.log; console.log = () => {}; console.warn = () => {};
   const w = new JSDOM('<!doctype html><body></body>', { url: 'https://g.nexo.test/' }).window;
   global.window = w; global.document = w.document; global.CustomEvent = w.CustomEvent; global.localStorage = w.localStorage; Object.defineProperty(w, 'crypto', { value: globalThis.crypto, configurable: true });
-  const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js'), O = await importSrc('fenix/fenix_oprf.js'), PG = await importSrc('fenix/fenix_pregunta.js'), CA = await importSrc('fenix/fenix_carril.js'), F = await importSrc('fenix/firma_trazo.js');
+  const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js'), O = await importSrc('fenix/fenix_oprf.js'), PG = await importSrc('fenix/fenix_pregunta.js'), GD = await importSrc('fenix/fenix_guarda.js'), CA = await importSrc('fenix/fenix_carril.js'), F = await importSrc('fenix/firma_trazo.js');
   const FM = await importSrc('fenix/fenix_firma.js').catch(() => ({ fenixFirmaMixin: {} })), FX = await importSrc('fenix/fenix.js');
   const { fenixPurgaMixin } = await importSrc('fenix/fenix_purga.js'), E2E = await importSrc('vault/e2e_crypto.js'); await E2E.initE2E();
   const MIPK = E2E.e2eMyPublicKey(), DU = 'nxduenno01', C = 'nxguarda0c', D = 'nxguarda0d', E = 'nxguarda0e', N = 'nxnuevo001', ok = {}, info = {}, vistos = []; w.addEventListener('nexo:fenix:firma', (e) => vistos.push(e.detail.como));
@@ -52,7 +52,7 @@ const T0 = Date.now();
   const ms = () => [limpia(yo), limpia(yo), limpia(yo)];
   { let bien = 0; const p = ms().map(F.firmaMuestra); for (let i = 0; i < 20; i++) if (F.firmaCompara(p, F.firmaMuestra(limpia(yo))).ok) bien++; info.control = [bien, F.firmaCompara(p, F.firmaMuestra(traza(otra))).ok]; ok.G0_control = bien >= 18 && !info.control[1]; }
   const telefono = (nx, chip) => {
-    const nat = { opts: {} }, t = Object.assign({}, fenixPurgaMixin, fenixRecMixin, O.fenixOprfMixin, PG.fenixPreguntaMixin, MIXIN, { nx, nat, store: { owners: {}, segs: {} }, requests: new Map(), cfg: {}, roto: {}, opPeers: new Map(), opNivel: chip ? 2 : 1, ent: null, _opc: {}, ev: [],
+    const nat = { opts: {} }, t = Object.assign({}, fenixPurgaMixin, fenixRecMixin, O.fenixOprfMixin, PG.fenixPreguntaMixin, GD.fenixGuardaMixin, MIXIN, { nx, nat, store: { owners: {}, segs: {} }, requests: new Map(), cfg: {}, roto: {}, opPeers: new Map(), opNivel: chip ? 2 : 1, ent: null, _opc: {}, ev: [],
       me: () => nx, init: async () => {}, tick() {}, _contacts: () => [], _saveState: async () => {}, _saveStore: async () => {}, _opGuardar: async function () { this.disco = JSON.stringify(this._opc); }, _opCont: async function () { return this._opc; }, _ctlOk: async () => true,
       _recoveryEvent(s, x) { this.ev.push(Object.assign({ state: s }, x || {})); } });
     const api = oprfApi(nat, (n, f) => (a) => new Promise((res, rej) => f({ resolve: res, reject: (m, c) => rej(Object.assign(new Error(m), { code: c })) }, a || {}))); t._opPl = () => (chip ? api : null); return t;

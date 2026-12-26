@@ -22,9 +22,9 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', Q2 = '¿Cómo
   w.navigator.mediaDevices = { getUserMedia: async () => { camara++; throw new Error('sin cámara'); } };
   Object.defineProperty(global, 'navigator', { value: w.navigator, configurable: true });
   w.Capacitor = { Plugins: { NexoBLE: { biometricStatus: async () => ({ available: true }), biometricAuth: async () => ({ ok: huella }), addListener() { return { remove() {} }; }, moveSend: async () => { manda++; }, fxTiempo: async () => Object.assign({}, tel) } } };
-  const PG = await importSrc('fenix/fenix_pregunta.js'), REC = await importSrc('fenix/fenix_rec.js'), FM = await importSrc('fenix/fenix_firma.js');
+  const PG = await importSrc('fenix/fenix_pregunta.js'), GD = await importSrc('fenix/fenix_guarda.js'), REC = await importSrc('fenix/fenix_rec.js'), FM = await importSrc('fenix/fenix_firma.js');
   let guarda = true, disco = null;
-  const fx = Object.assign({}, REC.fenixRecMixin, PG.fenixPreguntaMixin, FM.fenixFirmaMixin, { roto: {}, requests: new Map(), store: { owners: {} }, opPeers: new Map(), init: async () => {}, tick() {}, _contacts: () => [], _saveStore: async () => {}, me: () => 'nxduenno01', _readyDevice: () => null, _devArchivo: () => null,
+  const fx = Object.assign({}, REC.fenixRecMixin, PG.fenixPreguntaMixin, GD.fenixGuardaMixin, FM.fenixFirmaMixin, { roto: {}, requests: new Map(), store: { owners: {} }, opPeers: new Map(), init: async () => {}, tick() {}, _contacts: () => [], _eligible: () => [], _tierFor: () => null, _saveStore: async () => {}, me: () => 'nxduenno01', _readyDevice: () => null, _devArchivo: () => null,
     async _saveState() { if (!guarda) return false; disco = JSON.stringify(this.state); return true; } });
   const limpio = async () => { fx.state = { v: 1, ep: 1, nodes: { nxana00001: { ep: 1 }, nxluis0001: { ep: 1 } }, pgn: { nxana00001: 1, nxluis0001: 1 } }; fx._pase = null; salto = 0; guarda = true; return fx.setPregunta(Q, A); };
   w.bleInterface = { fenix: fx, getBLEContacts: () => [] };
