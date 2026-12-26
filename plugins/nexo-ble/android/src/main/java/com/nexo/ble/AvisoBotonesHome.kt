@@ -90,7 +90,12 @@ object AvisoBotonesHome {
     fun mudosPendientes(ctx: Context) {
         if (vistos.getAndSet(true)) return
         val app = ctx.applicationContext ?: ctx
-        hilo.execute { try { libro(app).mudos().let { if (it.isNotEmpty()) MutedChats.deAviso(it) } } catch (e: Throwable) { falla(app, "leer los silencios", e) } }
+        hilo.execute { try { libro(app).mudos().let { if (it.isNotEmpty()) MutedChats.deAviso(it) }; if (!libro(app).entero()) vistos.set(false) /* otra vez con el siguiente aviso */ } catch (e: Throwable) { falla(app, "leer los silencios", e) } }
+    }
+    /** Lo que toma el cerrojo del libro (disco y llave) no para la pantalla: desde su hilo se pasa al de los avisos, en orden. */
+    fun fueraDeLaPantalla(ctx: Context, f: () -> Unit) {
+        if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) return f()
+        hilo.execute { try { f() } catch (e: Throwable) { falla(ctx, "poner el aviso", e) } }
     }
     /** Cambió qué chats enseñan su texto: los avisos puestos también. Fuera del hilo de la app: pregunta a Android por cada uno. */
     fun cambianAvisos(ctx: Context) = hilo.execute { try { libro(ctx).cambianAvisos() } catch (e: Throwable) { falla(ctx, "ocultar", e) } }

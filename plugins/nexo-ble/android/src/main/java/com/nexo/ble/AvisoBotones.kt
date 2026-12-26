@@ -60,5 +60,4 @@ object AvisoBotones {
     const val CABE = 1000 // Android corta el texto de un aviso a 1024
     /** Las últimas líneas que caben enteras: lo que se cortaría es lo último, lo mío y la nota. */
     fun caben(l: List<String>, nota: String): List<String> { var n = nota.length; return l.takeLastWhile { n += it.length + 1; n <= CABE }.ifEmpty { l.takeLast(1) } }
-    fun cabe(tu: String, t: String, nota: String): Boolean = tu.length + 2 + t.length + 1 + nota.length <= CABE
 }

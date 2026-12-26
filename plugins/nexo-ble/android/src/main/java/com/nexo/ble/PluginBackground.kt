@@ -639,8 +639,9 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
             val av = MsgNotifier.get(appCtx ?: context); val v = AvisoLector.aLaVista()
             MutedChats.ocultos().forEach { if (MutedChats.ocultoCallado(it, v)) { av.clear(it); av.quitaProgramado(it) } }
         }
-        MutedChats.set(m, b); listOf("chats", "blocked", "removed", "ocultos").forEach { if (call.data.has(it)) MutedChats.dio(it) }
-        if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), m)
+        MutedChats.set(m, b); AvisoBotonesHome.libro(appCtx ?: context).mudos().let { if (it.isNotEmpty()) MutedChats.deAviso(it) } // F-196: «Silenciar» tocado mientras tanto
+        listOf("chats", "blocked", "removed", "ocultos").forEach { if (call.data.has(it)) MutedChats.dio(it) }
+        if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), MutedChats.all())
         var avisos = true // F-72; D-8: sin guardar, la app lo vuelve a dar
         AvisoTexto.fromApp(call.getObject("avisos"))?.let { AvisoTexto.set(it); MsgNotifier.get(appCtx ?: context).book.ocultar(AvisoTexto::oculto); AvisoBotonesHome.cambianAvisos(appCtx ?: context); avisos = !moveFrozen && NetBgHome.saveAviso(appCtx ?: context, atRest(), it) }
         call.resolve(JSObject().put("chats", m.size).put("blocked", b.size).put("avisos", avisos))

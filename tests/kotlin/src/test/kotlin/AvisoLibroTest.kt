@@ -127,7 +127,15 @@ class AvisoLibroTest {
         t.l.recoge(emptyList(), emptyList(), listOf(r.id)); t.pasa(1); assertEquals("nb_locked", t.nota())
     }
     @Test fun `L7 sin llave y sin app no sale luego por su cuenta`() {
-        val t = tel(); t.viva = false; t.sinLlave = true; t.llega(A, "msg1", "¿Vienes?"); t.contesta(A, "voy"); assertEquals(NO, t.nota()); assertTrue(t.resp().isEmpty())
+        val t = tel(); t.viva = false; t.sinLlave = true; t.llega(A, "msg1", "¿Vienes?"); t.contesta(A, "voy"); assertEquals(NO, t.nota())
+        assertTrue(t.resp().single().no, "no se pierde: la app la deja en la barra de su chat"); t.sinLlave = false; t.resp(); assertEquals(1, t.disco.size, "en cuanto se puede, al disco")
+        t.proceso(); assertTrue(t.resp().single().no)
+    }
+    @Test fun `L7b sin poder guardar y con la app dormida, lo escrito se queda entero y un mensaje nuevo no se lo lleva`() {
+        val t = tel(); t.sinLlave = true; t.llega(A, "msg1", "uno"); val l = "voy" + "x".repeat(700); t.contesta(A, l); t.pasa(7_000)
+        assertEquals(NO, t.nota()); assertEquals("Tú: $l", t.avisos[A]!!.lineas.last()); t.llega(A, "msg2", "dos")
+        val r = t.resp().single(); assertEquals(l, r.t); assertTrue(r.no, "dijo que no salió: ya no sale sola")
+        t.l.recoge(emptyList(), emptyList(), listOf(r.id)); t.pasa(1); assertTrue(t.resp().isEmpty())
     }
     @Test fun `L8 al borrar la cuenta no queda ningún aviso contestado ni silenciado`() {
         val t = tel(); t.viva = false; t.llega(A, "msg1", "x"); t.contesta(A, "voy"); t.llega(B, "msg2", "y"); t.l.silencia(B, "Ana"); t.proceso(); t.l.olvida()
@@ -152,19 +160,38 @@ class AvisoLibroTest {
     @Test fun `L12 sin chat, lo escrito no se borra hasta que el aviso lo enseña`() {
         val t = tel(); t.llega(A, "msg1", "¿Vienes?"); t.contesta(A, "voy"); t.sinPermiso = true; t.sinChat()
         assertTrue(t.resp().single().no, "ya no sale sola, aunque el contacto vuelva"); assertEquals(1, t.disco.size)
-        t.proceso(); t.carga(); t.sinPermiso = false; t.sinChat(); assertEquals(NO, t.nota()); assertEquals("Tú: voy", t.avisos[A]!!.lineas.last()); assertTrue(t.disco.isEmpty())
+        t.proceso(); t.carga(); t.sinPermiso = false; t.sinChat(); assertEquals(NO, t.nota()); assertEquals("Tú: voy", t.avisos[A]!!.lineas.last())
+        assertTrue(t.resp().single().di, "dicho una vez, y guardado por si el chat vuelve")
     }
     @Test fun `L12b sin chat y con un mensaje nuevo sin leer también lo dice`() {
         val t = tel(); t.llega(A, "msg1", "uno"); t.contesta(A, "voy"); t.llega(A, "msg2", "dos"); t.sinChat()
         assertEquals(NO, t.nota()); assertEquals(listOf("dos", "Tú: voy"), t.avisos[A]!!.lineas); assertEquals(listOf("msg2"), t.avisos[A]!!.ids)
     }
     @Test fun `L12c sin chat, larga sale entera, y la que no cabe u oculta se queda guardada y se dice una vez`() {
-        val t = tel(); t.llega(A, "msg1", "uno"); val l = "x".repeat(800); t.contesta(A, l); t.sinChat(); assertEquals("Tú: $l", t.avisos[A]!!.lineas.last()); assertTrue(t.disco.isEmpty())
+        val t = tel(); t.llega(A, "msg1", "uno"); val l = "x".repeat(800); t.contesta(A, l); t.sinChat(); assertEquals("Tú: $l", t.avisos[A]!!.lineas.last())
         for (caso in listOf("larga", "oculta")) {
             val o = tel(); o.llega(A, "msg1", "uno"); val s = if (caso == "larga") "y".repeat(3000) else "voy"; if (caso == "oculta") o.ocultos.add(A); o.contesta(A, s); o.sinChat()
             assertEquals(NO, o.nota(), caso); val r = o.resp().single(); assertEquals(s, r.t, caso); assertTrue(r.no && r.di, caso)
             o.avisos.clear(); o.proceso(); o.carga(); o.sinChat(); assertTrue(o.avisos.isEmpty(), "$caso: una vez"); assertEquals(1, o.disco.size)
             o.l.recoge(emptyList(), emptyList(), listOf(r.id)); o.pasa(1); assertTrue(o.disco.isEmpty(), "$caso: el chat volvió y quedó en su barra")
         }
+    }
+    @Test fun `L12d sin chat, dos largas - la que ya no cabe en el aviso no se borra`() {
+        val t = tel(); t.viva = false; t.llega(A, "msg1", "uno"); val a = "a".repeat(900); val b = "b".repeat(200); t.contesta(A, a); t.contesta(A, b); t.proceso()
+        t.l.recoge(emptyList(), emptyList(), emptyList(), t.resp().map { it.id }); t.pasa(1); t.proceso()
+        assertEquals(listOf(a, b), t.resp().map { it.t }); assertTrue(t.resp().all { it.no && it.di })
+    }
+    @Test fun `L13 dicho que no salió, no sale luego aunque el disco fallara al apuntarlo`() {
+        val t = tel(); t.llega(A, "msg1", "uno"); t.contesta(A, "voy"); t.sinLlave = true; t.sinChat(); val dijo = t.nota() == NO; t.sinLlave = false; t.proceso()
+        assertFalse(dijo && t.resp().any { !it.no }, "el aviso dijo «No se envió» y en el disco sigue para salir")
+        t.sinChat(); assertEquals(NO, t.nota()); t.sinLlave = true; val id = t.resp().single().id; t.l.recoge(emptyList(), emptyList(), listOf(id)); t.proceso(); assertTrue(t.resp().isEmpty(), "ya está en su barra")
+    }
+    @Test fun `L13b lo que falla al reescribirse se borra igual del disco`() {
+        val t = tel(); t.cerrado = true; t.llega(A, "msg1", "uno"); t.contesta(A, "voy"); t.sinLlave = true; t.sinChat() // apuntar «dicho» falla: el archivo de antes sigue
+        t.l.recoge(emptyList(), emptyList(), listOf(t.resp().single().id)); t.proceso(); assertTrue(t.resp().isEmpty())
+    }
+    @Test fun `L14 contestar un aviso con uno que puede ser de un grupo no le devuelve Responder`() {
+        val t = tel(); t.llega(A, "msg1", "uno"); t.avisos[A] = t.avisos[A]!!.copy(lineas = listOf("uno", "del grupo"), ids = listOf("msg1", "gm2"), dudoso = true)
+        t.contesta(A, "voy"); assertTrue(t.avisos[A]!!.dudoso); t.pasa(7_000); assertTrue(t.avisos[A]!!.dudoso)
     }
 }

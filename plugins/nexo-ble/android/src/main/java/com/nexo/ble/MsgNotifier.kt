@@ -291,7 +291,7 @@ class MsgNotifier(private val ctx: Context) {
         if (from.isNotEmpty() || !chatId.startsWith("gr", true)) try { SeenMsgs.add(ctx, listOf(SeenMsgs.clave(de, idReal))) } catch (e: Exception) { }
         // Ronda 2760: si ya se avisó en otro chat (el nativo, con quien lo manda), pasa a este (el grupo)
         book.takeFromOthers(chatId, msgId).forEach { other ->
-            if (book.get(other) == null) try { NotificationManagerCompat.from(ctx).cancel(notifId(other)) } catch (e: Exception) { }
+            if (book.get(other) == null) quitaLeido(other)
             else post(other, alert = false)
         }
         if (!book.add(chatId, name, msgId, text, AvisoBotones.inseguro(chatId, idReal, grupo, dudoso) && dedupe)) { // F-196: sin dedupe lo dice la app, que ya lo abrió
@@ -551,7 +551,7 @@ class MsgNotifier(private val ctx: Context) {
         try { SeenMsgs.add(ctx, listOf(SeenMsgs.clave(from, msgId))) } catch (e: Exception) { }
         if (from.isNotEmpty() && !book.esDe(msgId, from)) return false
         val chat = book.drop(msgId) ?: return false
-        if (book.get(chat) == null) try { NotificationManagerCompat.from(ctx).cancel(notifId(chat)) } catch (e: Exception) { }
+        if (book.get(chat) == null) quitaLeido(chat)
         else post(chat, alert = false)
         Log.i(TAG, "Aviso de un sobre de control quitado (no era un mensaje)")
         return true
@@ -568,7 +568,7 @@ class MsgNotifier(private val ctx: Context) {
         // 3076: el aviso genérico del toque FCM (builds anteriores: «NEXO · Mensaje nuevo» en cada despertar) no es de ningún chat:
         // los contadores de la app mandan, así que al sincronizar se quita (si había mensajes, ya tienen su propio aviso)
         try { nm.cancel(NexoFcmService.WAKE_NOTIF_ID) } catch (e: Exception) { }
-        remove.forEach { try { nm.cancel(notifId(it)) } catch (e: Exception) { } }
+        remove.forEach { quitaLeido(it) }
         update.forEach { post(it, alert = false) }
         if (AvisoLector.aLaVista()) AvisoBotonesHome.libro(ctx).aLaVista() // F-196
     }
@@ -608,7 +608,11 @@ class MsgNotifier(private val ctx: Context) {
         return try { nm.notify(notifId(chatId), b.build()); true } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones"); false }
     }
 
-    private fun post(chatId: String, alert: Boolean, callado: Boolean = false) {
+    // con el cerrojo del libro: si otro hilo lo está poniendo, se quita después
+    private fun quitaLeido(chatId: String) = AvisoBotonesHome.fueraDeLaPantalla(ctx) { AvisoBotonesHome.libro(ctx).quita { if (book.get(chatId) == null) quitaAvisoDe(chatId) } }
+
+    private fun post(chatId: String, alert: Boolean, callado: Boolean = false) = AvisoBotonesHome.fueraDeLaPantalla(ctx) { ponlo(chatId, alert, callado) }
+    private fun ponlo(chatId: String, alert: Boolean, callado: Boolean) {
         if (book.get(chatId) == null) return
         var puesto = false; AvisoBotonesHome.libro(ctx).pone(chatId, alert) { puesto = postYa(chatId, alert, callado) } // F-196: con su cerrojo, para no tapar lo que se acaba de contestar
         if (puesto && alert) { logAlert(chatId); if (wakeOnMsg()) wakeScreen(5000) }
