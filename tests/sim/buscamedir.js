@@ -2,6 +2,7 @@
 //  B1 la tarjeta está y dice que el número no se guarda ni se manda; B2 el chip que vale y el que no, con el motivo; B3 la hoja de Google: número elegido, con o sin país,
 //  hoja cerrada y teléfono sin números; B4 cuántos enseñó lo dice la persona (Google no se lo dice a la app); B5 se copia lo que se ve;
 //  B6 el número no aparece en la pantalla, lo copiado, el registro, el diagnóstico ni el almacén, aunque el nativo lo diera por error; B7 no se manda nada solo;
+//  B10 cerrar Ajustes a medias no abre después la hoja de Google, y nunca hay dos medidas a la vez;
 //  B8 si el nativo falla o no lo tiene, lo dice y el botón vuelve; B9 en la versión de tienda no sale.
 // Uso: node buscamedir.js <dir_build>
 'use strict';
@@ -59,14 +60,21 @@ const NUM = '5512345678', RE = /55\s?1234\s?5678|5512345678/;
   ok.B3_otro = pedidos.slice(antes).join() === 'numero' && /1\.º con país, 2\.º sin país/.test(sale());
   click(w, $('copiar')); await sleep(100); info.copiado = copiado; ok.B5_copia = copiado === sale() && copiado.split('\n').length >= 4;
 
-  await mide({ vale: false, motivo: 'teléfono abierto', ms: 900, tel: 'X' }, { hoja: 'ninguno', prefijo: false, sims: 1 });
-  ok.B2_chip_no = /Chip: no sirve \(teléfono abierto\)/.test(sale()); ok.B3_ninguno = /Números en la hoja: ninguno/.test(sale()) && !$('n1') && !$('otro');
+  await mide({ vale: false, motivo: 'teléfono abierto', ms: 900, tel: 'X' }, { hoja: 'ninguno', prefijo: false, sims: 1, motivo: 'ApiException 16' });
+  ok.B2_chip_no = /Chip: no sirve \(teléfono abierto\)/.test(sale()); ok.B3_ninguno = /Google no enseñó números \(ApiException 16\)/.test(sale()) && /Números en la hoja: ninguno/.test(sale()) && !$('n1') && !$('otro');
   await mide({ vale: true, motivo: '', ms: 10, tel: 'X' }, { hoja: 'cerrada', prefijo: false, sims: 1 });
   ok.B3_cerrada = /no se eligió ninguno/.test(sale()) && !!$('n1'); click(w, $('n1')); await sleep(50); ok.B4_uno = /Números en la hoja: 1(\n|$)/.test(sale());
 
   await mide(new Error('Error +52 ' + NUM), { hoja: 'error', motivo: 'ApiException 8', prefijo: false, sims: 0 });
   ok.B8_falla = /Chip: no se pudo medir/.test(sale()) && /la hoja no se abrió \(ApiException 8\)/.test(sale()) && !$('medir').disabled;
   delete pl.medirBusca; pl.medirBusca = undefined; await mide(); ok.B8_sin_nativo = /Chip: no se pudo medir/.test(sale()) && !$('medir').disabled;
+
+  // cerrar Ajustes con el chip a medias: la hoja de Google no salta después; y al reabrir no hay dos medidas a la vez
+  let suelta; pedidos.length = 0; pl.medirBusca = (o) => { pedidos.push(o.que); return new Promise((r) => { suelta = r; }); };
+  await abre(); click(w, $('medir')); await sleep(50); w.document.getElementById('nexo-settings-sheet').remove(); await abre();
+  click(w, $('medir')); await sleep(50); ok.B10_una_a_la_vez = pedidos.join() === 'chip';
+  suelta({ vale: true, motivo: '', ms: 10, tel: 'X' }); await sleep(100); ok.B10_no_salta = pedidos.join() === 'chip' && !$('medir').disabled;
+  click(w, $('medir')); await sleep(50); ok.B10_vuelve = pedidos.join() === 'chip,chip'; suelta(null); await sleep(50); suelta({ hoja: 'cerrada', sims: 1 }); await sleep(100);
 
   const h2 = await abre(), ta = h2.querySelector('#nexo-diag-text');
   const sitios = { pantalla: w.document.body.textContent, copiado, registro: logs.join('\n'), diag: ta ? ta.value : '', local: JSON.stringify(Object.entries(w.localStorage)), sesion: JSON.stringify(Object.entries(w.sessionStorage)) };
