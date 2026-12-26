@@ -114,6 +114,10 @@ export default {
   oc_mostrar: "Tampilkan di daftar",
   oc_av_vibra: "Notifikasi: satu getaran singkat",
   oc_av_nada: "Notifikasi: tidak ada",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Orang ini tidak bisa mengirimimu pesan, meneleponmu, atau mengirim permintaan lagi.",
+  unblock_ask_t: "{name} ada di daftar blokir Anda",
+  unblock_ask_n: "Untuk mengirim permintaan, buka dulu blokir kontak ini.",
   bmd_t: "Uji untuk pencarian",
   bmd_d: "Uji teknis untuk mencari lewat email atau nomor. Google akan menampilkan nomormu: pilih satu. Nomor tidak disimpan atau dikirim.",
   bmd_medir: "Uji",

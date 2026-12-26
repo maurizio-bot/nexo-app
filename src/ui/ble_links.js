@@ -8,7 +8,7 @@ import { t } from './i18n.js';
 import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
-import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
+import { isBlocked } from './bloqueo.js'; import { unblockAskText } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { solicitudCaducada, solicitudOlvidada, vistaCaducada } from '../core/solicitud_dias.js'; // F-176
 import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-90
 import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; // F-90
@@ -357,6 +357,7 @@ export const BLE_LINK_METHODS = {
     if (!/^nx[0-9a-z]{8}$/.test(nx)) return Promise.reject(new Error(t('add_err_badid', 'Ese no parece un Nexbeat ID (empieza por NX y 8 más)')));
     if (nx === _normId(self.localNexoId)) return Promise.reject(new Error(t('add_err_self', 'Ese es tu propio ID')));
     if (_getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; })) return Promise.reject(new Error(t('add_err_dup', 'Ya tienes a ese contacto')));
+    if (isBlocked(nx)) { var eB = new Error(unblockAskText(nx, nombre)); eB.bloqueado = nx; return Promise.reject(eB); } // F-104: no sale; quien llama ofrece desbloquear
     if (!self.net) return Promise.reject(new Error(t('add_err_nonet', 'Esta versión no tiene internet')));
     var _mp = myProfile(); // perfil 2b: mando mis datos ENMASCARADOS (los completos van al aceptar, por E2E)
     var extra = { ph: maskPhone(_mp.phone), em: maskEmail(_mp.email) };
@@ -513,6 +514,7 @@ export const BLE_LINK_METHODS = {
     // F-90: a quien eliminé, lo que escriba no le abre una solicitud ni se guarda, y sin ✓✓ (para volver, que me agregue)
     if (!removedLoaded()) { removedReady().then(function() { self._msgRequest(nx, name, pk, release, msgId, dev); }); return; }
     if (isRemoved(nx)) { console.log('[ADD] Llega algo de ' + nx + ', eliminado de mis contactos: descartado sin ✓✓'); avisaFuera(self, nx, pk, dev, true); return; } // i18n-ok: registro
+    if (isBlocked(nx)) return; // F-104: lo bloqueé mientras se miraba esto
     var all = self._reqStore('nexo_req_in'), prev = all.find(function(x) { return x.id === nx; });
     if (!prev && !self._reqFlood(nx, false)) return;
     if (prev && prev.pk && prev.pk !== pk) { console.warn('[REQ] ' + nx + ' escribe con otra clave que su solicitud: retenido sin cambiarla'); return; }
@@ -573,7 +575,7 @@ export const BLE_LINK_METHODS = {
       // 14-12 (diag. 3323): guardar → nativo con su llave → aceptar (ver _nearAddContact)
       return keysP.then(function() {
         self._sendNear(nx, 'acc', req.dev || null);
-        if (!self.net) return;
+        if (!self.net || isBlocked(nx)) return; // F-104: lo bloqueé mientras se guardaba su llave
         var _mpn = myProfile();
         return self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { ph: maskPhone(_mpn.phone), em: maskEmail(_mpn.email) }).catch(function() {});
       });
@@ -594,11 +596,11 @@ export const BLE_LINK_METHODS = {
     accX.sealTo = req.pk; // S8 (validador, condición 1): mi «sí» va SELLADO a la clave de la solicitud (ya re-verificada si venía firmada)
     // 14-12 (diag. 3323): la aceptación sale cuando el nativo ya tiene su llave (guardar → nativo → aceptar)
     return Promise.resolve(typeof self._keysNow === 'function' ? self._keysNow() : null).then(function() {
-      return self.net ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : null;
+      return self.net && !isBlocked(nx) ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : null;
     }).catch(function() {});
   },
 
-  // Eliminar una solicitud entrante (no se agrega nada)
+  // Rechazar una solicitud entrante (no se agrega nada)
   rejectRequest(id) {
     var self = this, nx = _normId(id);
     self._held = (self._held || []).filter(function(h) { return !(h.nx === nx && h.req); }); // 7A: lo que escribió se tira

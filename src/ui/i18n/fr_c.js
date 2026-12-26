@@ -114,6 +114,10 @@ export default {
   oc_mostrar: "Afficher dans la liste",
   oc_av_vibra: "Notifications : une brève vibration",
   oc_av_nada: "Notifications : aucune",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Cette personne ne pourra plus t’écrire, t’appeler ni t’envoyer une autre demande.",
+  unblock_ask_t: "{name} est dans vos contacts bloqués",
+  unblock_ask_n: "Pour envoyer une demande, débloquez d'abord ce contact.",
   bmd_t: "Test pour la recherche",
   bmd_d: "Test technique pour chercher par e-mail ou par numéro. Google affichera vos numéros : choisissez-en un. Le numéro n’est ni enregistré ni envoyé.",
   bmd_medir: "Tester",

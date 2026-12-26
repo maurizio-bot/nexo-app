@@ -114,6 +114,10 @@ export default {
   oc_mostrar: "Hiện trong danh sách",
   oc_av_vibra: "Thông báo: một lần rung ngắn",
   oc_av_nada: "Thông báo: không",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Người này sẽ không thể nhắn tin, gọi hay gửi lại lời mời cho bạn.",
+  unblock_ask_t: "{name} đang trong danh sách chặn của bạn",
+  unblock_ask_n: "Để gửi lời mời, hãy bỏ chặn liên hệ này trước.",
   bmd_t: "Kiểm tra cho tìm kiếm",
   bmd_d: "Kiểm tra kỹ thuật để tìm bằng email hoặc số điện thoại. Google sẽ hiện các số của bạn: hãy chọn một số. Số không được lưu hay gửi đi.",
   bmd_medir: "Kiểm tra",

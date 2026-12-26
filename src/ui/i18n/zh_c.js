@@ -114,6 +114,10 @@ export default {
   oc_mostrar: "在列表中显示",
   oc_av_vibra: "提醒：短振动一次",
   oc_av_nada: "提醒：无",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "对方将无法给你发消息、打电话或再次发送请求。",
+  unblock_ask_t: "{name} 在你的屏蔽名单中",
+  unblock_ask_n: "要发送请求，请先取消屏蔽该联系人。",
   bmd_t: "搜索测试",
   bmd_d: "用于按邮箱或号码搜索的技术测试。Google 会显示你的号码：选择一个。号码不会被保存或发送。",
   bmd_medir: "测试",

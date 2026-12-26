@@ -520,7 +520,7 @@ export var groupAdminMethods = {
     var me = this._me();
     if (!Array.isArray(env.k) || !this.ble || typeof this.ble.addSharedContacts !== 'function') return;
     var cards = env.k.filter(function(c) { var id = _nid(c && c.nexoId); return id !== me && id !== nx && g.members.indexOf(id) >= 0; });
-    if (cards.length) this.ble.addSharedContacts(cards, nx, { quiet: true });
+    if (cards.length) { if (typeof this._tarjetasBloq === 'function') this._tarjetasBloq(g, cards, nx); this.ble.addSharedContacts(cards, nx, { quiet: true }); }
   },
 
   // ---- ponerse al día ----

@@ -3,6 +3,7 @@
  * contactos, envío como tarjeta y la tarjeta en el chat. _sendAttachment lo da main.js con shareContactsUse().
  */
 import { sinOcultos } from './chats_ocultos.js'; // D-11
+import { ofreceDesbloquear } from './bloqueo_ui.js'; // F-104
 import { corta } from './corta.js'; // F-167
 import { _closeAttachMenu } from './ui_bits.js';
 import { _getCurrentContactId, _normId } from './chat_format.js';
@@ -163,6 +164,7 @@ export function _renderContactCard(container, meta, msg) {
       if (e) e.stopPropagation();
       if (!bi || typeof bi.addSharedContacts !== 'function') return;
       var r = bi.addSharedContacts(list, msg.senderNexoId);
+      if (r.blocked && r.blocked.length) { ofreceDesbloquear(r.blocked[0].nexoId, r.blocked[0].name); if (!r.added.length) return; } // F-104
       addBtn.textContent = r.added.length ? (t('media_added_n', 'Agregados: ') + r.added.length + ' ✓') : t('media_already_contacts', 'Ya en tus contactos ✓');
       refresh();
     };

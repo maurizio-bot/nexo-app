@@ -921,7 +921,6 @@ export default {
   req_sub_in: "يريد إضافتك",
   req_btn_accept: "قبول",
   req_btn_confirm: "تأكيد",
-  req_btn_delete: "حذف",
   req_sub_acc: "قبل طلبك — أكّده",
   link_open_in: "فتح في {site}",
   link_open_fail: "تعذّر فتح الرابط",

@@ -114,6 +114,10 @@ export default {
   oc_mostrar: "Mostrar en la lista",
   oc_av_vibra: "Avisos: un toque de vibración",
   oc_av_nada: "Avisos: ninguno",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "No podrá escribirte ni llamarte ni volver a mandarte solicitud.",
+  unblock_ask_t: "Tienes a {name} en tus bloqueados",
+  unblock_ask_n: "Para mandarle una solicitud, desbloquea primero este contacto.",
   // F-165, temporal (busca_medir.js)
   bmd_t: "Medir para la búsqueda",
   bmd_d: "Prueba técnica para buscar por correo o por número. Google te enseñará tus números: elige uno. El número no se guarda ni se manda.",

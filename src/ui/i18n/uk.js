@@ -921,7 +921,6 @@ export default {
   req_sub_in: "хоче додати вас",
   req_btn_accept: "Прийняти",
   req_btn_confirm: "Підтвердити",
-  req_btn_delete: "Видалити",
   req_sub_acc: "приймає ваш запит — підтвердьте",
   link_open_in: "Відкрити в {site}",
   link_open_fail: "Не вдалося відкрити посилання",

@@ -5,7 +5,7 @@
 import { t } from './i18n.js';
 import { openSheet } from './chat_sheet.js';
 import { _showInfoToast } from './ui_bits.js';
-import { isBlocked, setBlocked } from './bloqueo.js';
+import { blockedName, isBlocked, setBlocked } from './bloqueo.js';
 import { evidCasilla, openEvid } from './evidencia_ui.js'; // F-91
 import { evidSet } from './evidencia.js';
 
@@ -14,8 +14,22 @@ var NX_RE = /^nx[0-9a-z]{8}$/;
 
 export function blockMenuLabel(nx) { return isBlocked(nx) ? t('block_off', 'Desbloquear') : t('block_on', 'Bloquear'); }
 
-// Confirmación (como WhatsApp): «¿Bloquear a X?» con lo que pasa; desbloquear es directo
-export function openBlockSheet(nx, name, done) {
+// F-104: pedí agregar a quien tengo bloqueado: no se le manda nada y se ofrece desbloquearlo (después, se le puede pedir otra vez)
+export function unblockAskText(nx, name) { var who = String(name || '').trim() || blockedName(nx) || _n(nx).toUpperCase(); return t('unblock_ask_t', 'Tienes a {name} en tus bloqueados').replace(/\{name\}/g, function() { return who; }); }
+// El panel «Agregar» (#ble-overlay) va por encima de las hojas del chat: estas dos, por encima de él
+function _encima(box) { if (box && box.style) box.style.zIndex = '2147483646'; return box; }
+export function ofreceDesbloquear(nx, name) {
+  var id = _n(nx);
+  if (!isBlocked(id)) return null;
+  return _encima(openSheet('nexo-unblock-menu', unblockAskText(id, name), t('unblock_ask_n', 'Para mandarle una solicitud, desbloquea primero este contacto.'), [
+    { label: t('block_off', 'Desbloquear'), cls: 'chat-unblock', icon: 'chat-block', fn: function() { if (isBlocked(id)) openBlockSheet(id, name || blockedName(id)); } },
+    { label: t('chat_cancel', 'Cancelar'), cls: 'mm-cancel', fn: function() {} }
+  ]));
+}
+
+// Confirmación (como WhatsApp): «¿Bloquear a X?» con lo que pasa; desbloquear es directo.
+// solicitud (F-104): alguien que no es contacto. Su nota es otra y no se ofrece guardar evidencia (de quien no es contacto no se guarda nada)
+export function openBlockSheet(nx, name, done, solicitud) {
   var id = _n(nx);
   if (!NX_RE.test(id)) return null;
   var who = String(name || '').trim() || id.toUpperCase();
@@ -26,15 +40,15 @@ export function openBlockSheet(nx, name, done) {
     return null;
   }
   var evid = false, op = openSheet('nexo-block-menu', t('block_ask', '¿Bloquear a ') + who + '?',
-    t('block_note', 'No recibirás sus mensajes, llamadas ni estados, y no verá tu foto ni tus estados. No se le avisa. En los grupos se le sigue viendo.'), [
+    solicitud ? t('block_note_req', 'No podrá escribirte ni llamarte ni volver a mandarte solicitud.') : t('block_note', 'No recibirás sus mensajes, llamadas ni estados, y no verá tu foto ni tus estados. No se le avisa. En los grupos se le sigue viendo.'), [
     { label: t('block_on', 'Bloquear'), cls: 'chat-block', danger: true, fn: function() {
-      setBlocked(id, true); evidSet(id, evid).catch(function() {}); // F-91
+      setBlocked(id, true, String(name || '').trim()); evidSet(id, evid).catch(function() {}); // F-91
       _showInfoToast(t('block_on_done', 'Bloqueaste a ') + who, 2200);
       if (typeof done === 'function') done(true);
     } },
     { label: t('chat_cancel', 'Cancelar'), cls: 'mm-cancel', fn: function() {} }
-  ]), antes = document.querySelector('#nexo-block-menu .chat-block');
-  if (antes) antes.parentNode.insertBefore(evidCasilla(false, function(v) { evid = v; }), antes);
+  ]), antes = document.querySelector('#nexo-block-menu .chat-block'); _encima(op);
+  if (antes && !solicitud) antes.parentNode.insertBefore(evidCasilla(false, function(v) { evid = v; }), antes);
   return op;
 }
 
@@ -75,7 +89,7 @@ export function paintBlockedList(box, ids, nameOf) {
     var row = document.createElement('div');
     row.className = 'nx-blocked-row';
     var nm = document.createElement('span');
-    nm.textContent = (nameOf && nameOf(nx)) || nx.toUpperCase();
+    nm.textContent = (nameOf && nameOf(nx)) || blockedName(nx) || nx.toUpperCase();
     var b = document.createElement('button');
     b.className = 'nx-link';
     b.type = 'button';
