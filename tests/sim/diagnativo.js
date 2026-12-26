@@ -15,6 +15,9 @@ const fs = require('fs'), path = require('path'), os = require('os');
   const r = {
     toque: /Despierta recibido/.test(t), vuelve: /vuelve sola/.test(t), escucha: /Internet sin la app/.test(t), sobre: /sobre de nx1n36c283/.test(t),
     cola_150: (t.match(/RX chunk/g) || []).length === 150, vacio: nativeDiagText('') === '',
+    // dueño 26-12: el diagnóstico no crece. Con el latido Bluetooth contado en una línea, las 150 últimas son más largas: también hay tope de letras
+    no_crece: nativeDiagText(Array.from({ length: 300 }, (_, i) => '12-26 01:09:40.524 [INFO][NET] linea ' + i + ' ' + 'x'.repeat(90)).join('\n')).length < 11500,
+    la_ultima_siempre: /linea 299 /.test(nativeDiagText(Array.from({ length: 300 }, (_, i) => '12-26 01:09:40.524 [INFO][NET] linea ' + i + ' ' + 'x'.repeat(90)).join('\n'))),
     corto_sin_cabecera_extra: !/--- antes/.test(nativeDiagText(L.slice(0, 4).join('\n'))),
   };
   r.resultado = Object.keys(r).every(k => r[k] === true) ? 'OK' : 'FALLO';

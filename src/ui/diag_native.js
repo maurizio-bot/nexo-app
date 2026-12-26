@@ -2,7 +2,7 @@
 // 150 líneas, y los latidos del Bluetooth (4 líneas cada 18 s) empujaban fuera justo lo que hacía falta: si llegó el toque
 // (FCM), si NEXO volvió sola, cuándo empezó a escuchar internet sin la app. Ahora, de lo anterior a esas 150 líneas, se
 // conservan las líneas clave (despertares, arranques, red y sobres), hasta 60.
-var NAT_TAIL = 150, NAT_KEY_MAX = 60, NAT_ALM_MAX = 10;
+var NAT_TAIL = 150, NAT_TAIL_LETRAS = 10000, NAT_KEY_MAX = 60, NAT_ALM_MAX = 10;
 var NAT_KEY = /\[(FCM|VUELVE|AUTO_START|FILE_IO|AVISO)\]|\[CC\]|\[LIFECYCLE\] load|Internet sin la app|escuchando \d+ contacto|sobre de |Red por defecto|No se pudo|\[WARN\]\[NET\]/;
 // S6 cond. 4: solo las líneas desde `corte` (epoch ms). La línea nativa empieza con «MM-dd HH:mm:ss» en hora local y sin año: se toma
 // el año de hoy (o el anterior si quedaría en el futuro). Una línea sin hora sigue a la de antes; antes de la primera con hora, fuera.
@@ -41,8 +41,11 @@ export function nativeDiagText(log) {
     lines = lines.filter(function(l) { return !FL.test(l) && !CN.test(l) && !/Reanudando advertising tras desconexion/.test(l); });
     head = 'Teléfonos sin identificar que entran y salen (frenados 5 min cada vez): ' + tails.map(function(k) { return '…' + k + ' ×' + flap[k].n + ' frenos (' + flap[k].a.trim() + ' → ' + flap[k].z.trim() + ')'; }).join('; ') + ' · ' + (n0 - lines.length) + ' líneas quitadas\n'; // i18n-ok: diagnóstico
   }
-  var tail = lines.slice(-NAT_TAIL);
-  var antes = lines.slice(0, Math.max(0, lines.length - NAT_TAIL)), clave = antes.filter(function(l) { return NAT_KEY.test(l); }).slice(-NAT_KEY_MAX);
+  // Dueño 26-12: el diagnóstico no crece. 150 líneas o NAT_TAIL_LETRAS, lo que se llene antes (el latido Bluetooth ya va en una con la cuenta)
+  var desde = lines.length, letras = 0;
+  while (desde > 0 && lines.length - desde < NAT_TAIL && (desde === lines.length || letras + lines[desde - 1].length < NAT_TAIL_LETRAS)) letras += lines[--desde].length + 1;
+  var tail = lines.slice(desde);
+  var antes = lines.slice(0, desde), clave = antes.filter(function(l) { return NAT_KEY.test(l); }).slice(-NAT_KEY_MAX);
   // SEG-A: las [ALMACEN] se conservan con su propio tope, sin quitarle sitio a las demás
   var alm = antes.filter(function(l) { return /\[ALMACEN\]/.test(l); }).slice(-NAT_ALM_MAX);
   var old = antes.filter(function(l) { return clave.indexOf(l) >= 0 || alm.indexOf(l) >= 0; });

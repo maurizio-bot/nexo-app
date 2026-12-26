@@ -27,6 +27,36 @@ class NativeLog(private val file: File, private val maxBytes: Long = 48_000) {
 
     fun add(level: String, tag: String, message: String, now: Long = System.currentTimeMillis()) {
         synchronized(lock) {
+            if (level == "INFO" && cuenta(message, now)) return
+            // Un aviso o un fallo, o un cambio de la app: primero lo contado hasta ahí, para que se vea en su orden. Lo demás no corta la cuenta
+            if (level != "INFO" || tag == "LIFECYCLE") sueltaCuenta()
+            escribe(level, tag, message, now)
+        }
+    }
+
+    // El trozo Bluetooth que sale bien (llega, está entero, se contesta) eran dos de cada tres líneas: se cuenta por dirección y sale en UNA, al
+    // haber un fallo o un cambio de la app, al leer el registro o a los CUENTA_MS. Si mueren los procesos, se pierde como mucho esa cuenta
+    private class Cuenta(val desde: Long) { var hasta = desde; var rx = 0; var enteros = 0; var tx = 0; var bytes = 0L }
+    private val cuentas = LinkedHashMap<String, Cuenta>()
+    private val rutina = Regex("^(RX chunk from|JSON extraído de|GATT Server chunk sent to) ([0-9A-Fa-f:]{12,17}?):? len=(\\d{1,9})$")
+
+    private fun cuenta(message: String, now: Long): Boolean {
+        val m = rutina.find(message) ?: return false
+        val mac = m.groupValues[2].replace(":", "").lowercase(Locale.US)
+        val v = cuentas[mac]
+        if (v != null && (now - v.desde >= CUENTA_MS || now < v.hasta) || v == null && cuentas.size >= CUENTAS_MAX) sueltaCuenta()
+        val c = cuentas.getOrPut(mac) { Cuenta(now) }
+        c.hasta = now
+        when (message[0]) { 'R' -> { c.rx++; c.bytes += m.groupValues[3].toLong() }; 'J' -> c.enteros++; else -> { c.tx++; c.bytes += m.groupValues[3].toLong() } }
+        return true
+    }
+
+    private fun sueltaCuenta() {
+        val l = cuentas.toList(); cuentas.clear()
+        l.forEach { (mac, c) -> escribe("INFO", "BT", "$mac: ${c.rx} recibidos, ${c.enteros} enteros, ${c.tx} enviados, ${c.bytes} B desde ${fmt.format(Date(c.desde)).substring(6)}", c.hasta) }
+    }
+
+    private fun escribe(level: String, tag: String, message: String, now: Long) {
             try {
                 // Auditoría 23-11 (S-B6): una línea enorme (p. ej. un id elegido por otro) ya no puede vaciar el diagnóstico entero
                 val msg1 = message.replace('\n', ' ').replace('\r', ' ').let { if (it.length > MAX_LINE) it.substring(0, MAX_LINE) + "…" else it }
@@ -34,7 +64,6 @@ class NativeLog(private val file: File, private val maxBytes: Long = 48_000) {
                 file.appendText(line + "\n")
                 if (file.length() > maxBytes) trim()
             } catch (e: Exception) { }
-        }
     }
 
     // Deja ~75% del tope (las líneas más recientes); si una sola línea pasara del tope, se recorta.
@@ -55,7 +84,9 @@ class NativeLog(private val file: File, private val maxBytes: Long = 48_000) {
         try { AtRestStore.replaceSynced(file, medir = false) { it.write(keep.joinToString("\n", postfix = "\n").toByteArray(Charsets.UTF_8)) } } catch (e: Throwable) { }
     }
 
-    fun read(): String = synchronized(lock) { try { if (file.exists()) file.readText() else "" } catch (e: Exception) { "" } }
+    fun read(): String = synchronized(lock) { sueltaCuenta(); try { if (file.exists()) file.readText() else "" } catch (e: Exception) { "" } }
 
-    fun clear() { synchronized(lock) { try { file.delete() } catch (e: Exception) { } } }
+    fun clear() { synchronized(lock) { cuentas.clear(); try { file.delete() } catch (e: Exception) { } } }
+
+    companion object { private const val CUENTA_MS = 300_000L; private const val CUENTAS_MAX = 20 }
 }
