@@ -392,7 +392,7 @@ async function turnReply(env, body) {
 // cuenta a la que era. Ni quién señala ni la IP. Del sello de fecha no se guarda
 // nada. La clave de firma sale de la del servicio: no hay que poner otro secreto.
 // AL PEGAR ESTE ARCHIVO: poner aquí la fecha de ese día + 14 días ('2027-01-15'). Hasta ella los sellos dicen «de antes»; ya no se cambia. Vacía: no da sellos.
-const SENAL_ANTES_HASTA = '';
+const SENAL_ANTES_HASTA = '2027-01-09';
 const SENAL_IP_MAX = 100, HUELLA_RE = /^[0-9a-f]{64}$/, SENAL_N_MAX = 1e8;
 const SENAL_MIN = 3, SENAL_MIRA_MS = 5 * 60000, SENAL_LISTA_MAX = 5000, CLAVE_RE = /^[A-Za-z0-9+/]{87}=$/, FIRMA_RE = /^[A-Za-z0-9+/]{86}==$/;
 const senalMirado = new Map(); // grupo → { t, l }: preguntas seguidas no gastan objeto
