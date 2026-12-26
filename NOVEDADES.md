@@ -14,6 +14,75 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al cerrar y abrir la app, ya no se vuelven a bajar los mensajes que tu teléfono ya tenía: menos datos y batería.
+</es-419>
+<it-IT>
+- Quando chiudi e riapri l'app, non si riscaricano più i messaggi che il telefono aveva già: meno dati e batteria.
+</it-IT>
+<en-US>
+- When you close and reopen the app, messages your phone already had are no longer downloaded again: less data and battery.
+</en-US>
+<pt-BR>
+- Ao fechar e abrir o app, as mensagens que seu celular já tinha não são baixadas de novo: menos dados e bateria.
+</pt-BR>
+<fr-FR>
+- Quand tu fermes et rouvres l'app, les messages que ton téléphone avait déjà ne sont plus retéléchargés : moins de données et de batterie.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3926 (F-211, F-213 y F-214; 26-12-2026)
+<es-419>
+- Con contactos lejos y mensajes pendientes, la app deja de releer los chats cada segundo: menos procesador, batería y calor.
+- El teléfono se duerme antes después de recibir un mensaje.
+- Las actualizaciones siguientes pesan unos 12 MB menos en teléfonos de 64 bits (casi todos).
+</es-419>
+<it-IT>
+- Con contatti lontani e messaggi in attesa, l'app non rilegge più le chat ogni secondo: meno processore, batteria e calore.
+- Il telefono torna a dormire prima dopo aver ricevuto un messaggio.
+- I prossimi aggiornamenti pesano circa 12 MB in meno sui telefoni a 64 bit (quasi tutti).
+</it-IT>
+<en-US>
+- With faraway contacts and pending messages, the app no longer rereads your chats every second: less processor, battery and heat.
+- The phone goes back to sleep sooner after receiving a message.
+- Future updates are about 12 MB smaller on 64-bit phones (almost all of them).
+</en-US>
+<pt-BR>
+- Com contatos longe e mensagens pendentes, o app deixa de reler as conversas a cada segundo: menos processador, bateria e calor.
+- O celular volta a dormir mais cedo depois de receber uma mensagem.
+- As próximas atualizações pesam cerca de 12 MB a menos em celulares de 64 bits (quase todos).
+</pt-BR>
+<fr-FR>
+- Avec des contacts éloignés et des messages en attente, l'app ne relit plus les chats chaque seconde : moins de processeur, de batterie et de chaleur.
+- Le téléphone se rendort plus tôt après avoir reçu un message.
+- Les prochaines mises à jour pèsent environ 12 Mo de moins sur les téléphones 64 bits (presque tous).
+</fr-FR>
+
+### APK 3924 (F-208 y F-210; 26-12-2026)
+<es-419>
+- Las notas de voz, fotos y stickers llegan en cuanto el otro teléfono despierta, igual que los textos.
+- La videollamada puede usar la pieza de video del teléfono, que gasta menos batería. En esta versión se turna cada 2 minutos con la forma de antes para medir cuál gasta menos.
+</es-419>
+<it-IT>
+- Messaggi vocali, foto e sticker arrivano appena l'altro telefono si sveglia, come i testi.
+- La videochiamata può usare il chip video del telefono, che consuma meno batteria. In questa versione si alterna ogni 2 minuti con il modo di prima per misurare quale consuma meno.
+</it-IT>
+<en-US>
+- Voice notes, photos and stickers arrive as soon as the other phone wakes up, just like texts.
+- Video calls can use the phone's video chip, which uses less battery. In this version it alternates every 2 minutes with the previous way to measure which one uses less.
+</en-US>
+<pt-BR>
+- Áudios, fotos e figurinhas chegam assim que o outro celular acorda, como os textos.
+- A videochamada pode usar o chip de vídeo do celular, que gasta menos bateria. Nesta versão ela alterna a cada 2 minutos com o modo anterior para medir qual gasta menos.
+</pt-BR>
+<fr-FR>
+- Les vocaux, photos et stickers arrivent dès que l'autre téléphone se réveille, comme les textes.
+- L'appel vidéo peut utiliser la puce vidéo du téléphone, qui consomme moins de batterie. Dans cette version, il alterne toutes les 2 minutes avec l'ancienne méthode pour mesurer laquelle consomme le moins.
+</fr-FR>
+
+### APK 3922 (F-209 y la huella; 26-12-2026)
+<es-419>
 - Los avisos internos entre teléfonos ya no aparecen como un mensaje raro en el chat.
 - Para decir «Sí, soy yo» cuando alguien recupera tu cuenta, ahora hace falta tu huella. Una huella nueva espera 3 días.
 - En el modo concierto se ve de hace cuánto es la ubicación de tu amigo.
@@ -38,9 +107,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Pour dire « Oui, c'est moi » quand quelqu'un récupère ton compte, il faut maintenant ton empreinte. Une nouvelle empreinte attend 3 jours.
 - En mode concert, tu vois de quand date la position de ton ami.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3919 (F-102 y F-207; 26-12-2026)
 <es-419>

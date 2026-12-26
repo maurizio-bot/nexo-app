@@ -149,7 +149,7 @@ export class NetLink {
         if (!self._hiddenAt || Date.now() - self._hiddenAt >= ENTRY_MS) self._entry = (self._entry || 0) + 1; // 06-12: entrada nueva (≥ 10 min fuera)
         var fuera = self._hiddenAt ? Date.now() - self._hiddenAt : 0; self._hiddenAt = 0;
         self._drainPending = true; self._arrBegin(); // 3033: lo que llegó en segundo plano entra al chat ya, sin esperar a los relés; puerta de llegadas (dueño 09-12)
-        self._backAt = Date.now(); // 30-11: margen al volver (ver «En línea / desconectado»)
+        self._backAt = Date.now(); try { self.ble._blobPrisa(); } catch (e) {} // F-208 · 30-11: margen al volver (ver «En línea / desconectado»)
         self.tick().then(function() { self._helloAll(!re); }); self._vueltaIni(fuera); // F-197
       }
     });
@@ -161,7 +161,7 @@ export class NetLink {
       // 3085: cambió la red por defecto del teléfono (Wi-Fi ↔ datos móviles; Kotlin watchDefaultNetwork)
       pl.addListener('onNetChange', function(ev) { try { self._onNetChange(ev); } catch (e) {} });
       // 3334: un toque FCM con la app viva (oculta: sus relés no se comprueban en segundo plano y un archivo se quedaba a medias)
-      pl.addListener('onWakeTouch', function(x) { try { if (x && typeof x.deg === 'boolean') self._setFcmDeg(x.deg); self.refresh('toque FCM'); self.tick(); } catch (e) {} });
+      pl.addListener('onWakeTouch', function(x) { try { if (x && typeof x.deg === 'boolean') self._setFcmDeg(x.deg); self.refresh('toque FCM'); self.tick(); self.ble._blobPrisa(); } catch (e) {} });
       if (typeof pl.torStart === 'function') {
         pl.addListener('onTorReady', function(ev) { self._onTorReady(ev); });
         pl.addListener('onTorUp', function(ev) { var p = self._peer(_nid(ev && ev.nx)); p.torUp = true; p.torOk = false; self._hello(_nid(ev.nx)); });
@@ -238,7 +238,7 @@ export class NetLink {
     // 3193: ni Wi-Fi ni cable = datos móviles (escuchar en 2 relés y subir 2 copias); sin la consulta (sin la parte nativa) no se sabe: como siempre
     try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st) self.gw.ponRoaming(st.roaming === true); if (st) self._onNetDatos(st.datos, st.wifi ? 'wifi' : '', st.sigue === true, st.solapa === true); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
     var changed = await self._refreshTags();
-    if (changed) self._bgConfig(); if (self.online()) avisaPendientes(self.ble); self._salidaTick(); self._medLatido(); self._teTick(); // F-BTSINRED-b, F-85
+    if (changed) self._bgConfig(); if (self.online()) { avisaPendientes(self.ble); self.senalPide(); } self._salidaTick(); self._medLatido(); self._teTick(); // F-BTSINRED-b, F-85
     if (!self.inTags.size && !self.reqTags.size) { self._closeAll(); return; }
     // 3266 (COLA 27): Wi-Fi sin internet (ningún relé abre) → que Android lo compruebe ya y pase a datos móviles
     if (noNetStep(self._noNetSt || (self._noNetSt = {}), self.online(), self.wifi === true && !self._datos, now)) self._sospechaWifi('reles');
@@ -506,6 +506,7 @@ export class NetLink {
     // Concierto: la ubicación que manda el NATIVO del buscado (app dormida): solo la abre la app del que busca (concierto.ccNativeLoc)
     if (typeof o.ccl === 'string' && o.ccl.length < 400 && typeof window !== 'undefined' && typeof window.__nexoCCLoc === 'function') { try { window.__nexoCCLoc(nx, o.ccl); } catch (e) {} }
     var t = Number(o.t) || 0, now = Date.now();
+    try { this.ble._blobPrisa(nx); } catch (eB) {} // F-208: llega algo suyo: hay red, lo que esperaba bajar, ya
     try { this._repRx(nx, o); } catch (eR) {} // SEG-3: reparto de etiquetas (ts / tk)
     try { this._nlRx(nx, o); } catch (eN) {} // (b)7: «a tu relé X no llego» (nl) y «lo tuyo lo escucho en todos» (te)
     var faltaLlave = false; try { faltaLlave = this._presRx(nx, o); } catch (e) {} // 06-12: su llave de presencia / ¿sabe de presencia? / ¿tiene la mía?

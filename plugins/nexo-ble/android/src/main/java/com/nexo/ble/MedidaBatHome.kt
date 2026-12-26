@@ -14,6 +14,7 @@ internal object MedidaBatHome {
     private var pantalla: BroadcastReceiver? = null
 
     fun candado(k: String, ms: Long, aparte: Boolean = false) { try { med.candado(k, ms, now(), aparte) } catch (e: Throwable) { } }
+    fun queda(k: String, ms: Long) { try { med.queda(k, ms, now()) } catch (e: Throwable) { } }
     fun suelta(k: String) { try { med.suelta(k, now()) } catch (e: Throwable) { } }
     fun marca(k: String, on: Boolean) { try { med.marca(k, on, now()) } catch (e: Throwable) { } }
     /** El escaneo en marcha y su modo; null = parado. */

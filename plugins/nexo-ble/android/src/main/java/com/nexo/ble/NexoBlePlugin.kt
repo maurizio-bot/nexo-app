@@ -303,7 +303,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
 
     // Mantener despierto al recibir (2772), la Wi-Fi para internet (2785) y en transferencias grandes (06-11): rxWake, wifiLockHold y
     // xferAwakeHold están en PluginAwake.kt (extensiones; synchronized(this) como antes @Synchronized). Sus campos, aquí:
-    internal var rxWakeLock: android.os.PowerManager.WakeLock? = null
+    internal var rxDespierto: RxDespierto? = null
     @Volatile internal var rxWakes = 0
     internal var xferWakeLock: android.os.PowerManager.WakeLock? = null
     internal var xferLogAt = 0L
@@ -628,8 +628,8 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
     // así guardar o leer un vídeo no hace esperar a sendMessage ni a los guardados pequeños (claves, historial).
     // Cada archivo va siempre al mismo hilo (el orden de guardar/leer un mismo archivo se mantiene); los grandes
     // (adjuntos, HD y cola de Jump) tienen el suyo.
-    internal val ioSmall = java.util.concurrent.Executors.newSingleThreadExecutor()
-    internal val ioBig = java.util.concurrent.Executors.newSingleThreadExecutor()
+    internal val ioSmall = java.util.concurrent.Executors.newSingleThreadExecutor(hilosDe("nexo-archivos"))
+    internal val ioBig = java.util.concurrent.Executors.newSingleThreadExecutor(hilosDe("nexo-adjuntos"))
 
     @PluginMethod fun saveToFile(call: PluginCall) = saveToFileImpl(call)
 
@@ -792,7 +792,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
     internal var lanServiceName = ""
     internal val nsdResolveQueue = java.util.concurrent.ConcurrentLinkedQueue<android.net.nsd.NsdServiceInfo>()
     @Volatile internal var nsdResolving = false
-    internal val lanSendExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    internal val lanSendExec = java.util.concurrent.Executors.newSingleThreadExecutor(hilosDe("nexo-lan-envio"))
 
     @PluginMethod fun lanStatus(call: PluginCall) = lanStatusImpl(call)
     @PluginMethod fun reportNoInternet(call: PluginCall) = reportNoInternetImpl(call) // 3266 (COLA 27)
@@ -829,7 +829,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
     @Volatile internal var torOnion = ""
     @Volatile internal var torStarting = false
     @Volatile internal var torArranque = -1 // TorKeep.paradas al pedir el arranque en curso
-    internal val torSendExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+    internal val torSendExec = java.util.concurrent.Executors.newSingleThreadExecutor(hilosDe("nexo-tor-envio"))
     internal val TOR_PORT = 9878
     internal val TOR_KEY_FILE = "nexo_tor_key.json"
 

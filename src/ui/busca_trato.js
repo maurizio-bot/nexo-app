@@ -9,6 +9,7 @@ import { buscaFoto, buscaMioPon } from './busca_mio.js';
 import { e2eMyPublicKey, e2eSign, initE2E } from '../vault/e2e_crypto.js';
 import { _getBLEContacts, _normId, _safeDispatchEvent, _showToast } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
+import { valeFalta, valePende } from './senal_vale.js';
 
 var OTRA_MS = 60000; // lo que quedó sin recoger se vuelve a mirar
 function _b64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
@@ -53,6 +54,7 @@ async function _acepto(ble, x, nx) {
   var c = _contacto(nx), nombre = String(x.nombre || '').replace(/[<>]/g, '').slice(0, 40);
   if (c && c.publicKey) { if (c.publicKey !== x.k) ble._onNetRequest({ id: nx, pk: x.k, name: nombre, kind: 'acc', sgOk: true, sgK: true, idk: true, ts: x.ts * 1000 }); return true; } // otra llave: «clave cambiada», nunca se pisa
   ble.addSharedContacts([{ nexoId: nx, name: nombre, publicKey: x.k, nt: 1 }], null); if (!_contacto(nx)) return false;
+  if (valeFalta(ble, nx)) valePende(ble, nx, true); // F-104
   ['nexo_req_in', 'nexo_req_out'].forEach(function(q) { ble._reqSave(q, ble._reqStore(q).filter(function(y) { return y.id !== nx; })); });
   if (ble.net) ble.net.greet();
   _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: nombre }); return true;

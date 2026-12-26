@@ -3,7 +3,8 @@
 #  · .aab (Google Play): paquete com.nexbeat.app, SIN el actualizador (ni nativo ni web), sin los permisos que la tienda quita y con BleService
 #    sin tipo «ubicación». Escribe la lista de permisos en el registro.
 #  · .apk (la de siempre): que el actualizador SIGA dentro.
-# Uso: python3 tools/revisa_paquete.py x.aab|x.apk   → sale 1 si algo no cuadra. No escribe secretos.
+#  · F-214: con un 2.º paquete (la de siempre), el primero es la de 64 bits: lo mismo por dentro, byte por byte, menos lib/armeabi-v7a.
+# Uso: python3 tools/revisa_paquete.py x.aab|x.apk [la_de_siempre.apk]   → sale 1 si algo no cuadra. No escribe secretos.
 import re, sys, zipfile
 
 QUITADOS = ['android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
@@ -52,6 +53,20 @@ def con_ubicacion(texto, num):
     if re.fullmatch(r'0x[0-9a-fA-F]+|\d+', texto): return bool(int(texto, 0) & UBICACION)
     return 'location' in texto
 
+def contenido(ruta):
+    """{archivo: (huella, tamaño)} sin la firma, que es de cada paquete."""
+    with zipfile.ZipFile(ruta) as z:
+        return {i.filename: (i.CRC, i.file_size) for i in z.infolist() if not re.fullmatch(r'META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC))', i.filename)}
+
+def compara(chica, normal):
+    tiene, todo = contenido(chica), contenido(normal)
+    debe = {n: v for n, v in todo.items() if not n.startswith('lib/armeabi-v7a/')}
+    mal = ['a la de 64 bits le sobra ' + n for n in sorted(set(tiene) - set(debe))] + ['a la de 64 bits le falta ' + n for n in sorted(set(debe) - set(tiene))]
+    mal += ['la de 64 bits trae distinto ' + n for n in sorted(debe) if n in tiene and tiene[n] != debe[n]]
+    if not any(n.startswith('lib/arm64-v8a/') for n in tiene): mal.append('la de 64 bits no trae librerías de 64 bits')
+    if not mal: print('La de 64 bits es la de siempre sin las librerías de 32 bits (%d archivos iguales)' % len(tiene))
+    return mal
+
 def revisa(ruta):
     mal = []
     with zipfile.ZipFile(ruta) as z:
@@ -88,6 +103,6 @@ def revisa(ruta):
     return mal
 
 if __name__ == '__main__':
-    m = revisa(sys.argv[1])
+    m = revisa(sys.argv[1]) + (compara(sys.argv[1], sys.argv[2]) if len(sys.argv) > 2 else [])
     for x in m: print('::error::Paquete: ' + x)
     print('PAQUETE ' + ('MAL' if m else 'OK') + ': ' + sys.argv[1].split('/')[-1]); sys.exit(1 if m else 0)

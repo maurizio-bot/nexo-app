@@ -53,7 +53,7 @@ internal fun NexoBlePlugin.updateCheckImpl(call: PluginCall) {
                 }
             }
             val json = buf.toString("UTF-8")
-            val l = UpdateSpec.pickLatest(json)
+            val l = UpdateSpec.pickLatest(json, UpdateSpec.esArm64(Build.SUPPORTED_64_BIT_ABIS))
             val cur = UpdateSpec.notesOf(json, current)
             if (l == null) call.resolve(JSObject().put("build", JSONObject.NULL).put("reason", "none").put("curNotes", cur))
             else call.resolve(JSObject().put("build", l.build).put("tag", l.tag).put("url", l.url).put("size", l.size).put("notes", l.notes).put("curNotes", cur))
@@ -116,51 +116,12 @@ internal fun NexoBlePlugin.updateInstallImpl(call: PluginCall) {
         call.resolve(JSObject().put("opened", false).put("reason", "install_permission")); return
     }
     Thread {
-        var c: java.net.HttpURLConnection? = null
         try {
-            var url = url0 as String
-            var hops = 0
-            while (true) {
-                c = updAbrir(url).apply {
-                    connectTimeout = 15_000 + updMasPlazo(); readTimeout = 30_000 + updMasPlazo(); instanceFollowRedirects = false
-                    setRequestProperty("User-Agent", "NEXO-updater")
-                }
-                val code = c.responseCode
-                if (code in 300..399) {
-                    val loc = c.getHeaderField("Location")
-                    val next = try { java.net.URL(java.net.URL(url), loc ?: "").toString() } catch (e: Exception) { "" }
-                    c.disconnect()
-                    if (++hops > 5 || !UpdateSpec.isAllowedRedirect(next)) { call.resolve(JSObject().put("opened", false).put("reason", "bad_redirect")); return@Thread }
-                    url = next; continue
-                }
-                if (code != 200) { call.resolve(JSObject().put("opened", false).put("reason", "http_$code")); return@Thread }
-                break
-            }
-            val total = c!!.contentLengthLong
-            if (total > UpdateSpec.MAX_APK_BYTES) { call.resolve(JSObject().put("opened", false).put("reason", "too_big")); return@Thread }
-            val dir = updDir
-            dir.listFiles()?.forEach { if (it.name.startsWith("nexo-update")) it.delete() }
-            val out = if (dlOnly) File(dir, "nexo-update-$build.part") else File(dir, "nexo-update.apk")
-            var done = 0L; var lastPct = -1
-            FileOutputStream(out).use { os ->
-                c!!.inputStream.use { ins ->
-                    val chunk = ByteArray(64 * 1024)
-                    while (true) {
-                        val n = ins.read(chunk); if (n < 0) break
-                        done += n; CuentaRed.shared.corrido("app", false, n)
-                        if (done > UpdateSpec.MAX_APK_BYTES) throw java.io.IOException("demasiado grande")
-                        os.write(chunk, 0, n)
-                        val pct = if (total > 0) (done * 100 / total).toInt() else -1
-                        if (pct >= 0 && pct != lastPct && pct % 5 == 0) {
-                            lastPct = pct
-                            mainHandler.post { try { notifyListeners("onUpdateProgress", JSObject().put("pct", pct).put("done", done).put("total", total)) } catch (e: Exception) {} }
-                        }
-                    }
-                }
-            }
-            if (total > 0 && done != total) { out.delete(); call.resolve(JSObject().put("opened", false).put("reason", "incomplete")); return@Thread }
+            // F-214: si la de 64 bits no se puede bajar (o no pasa la comprobación), la normal del mismo lanzamiento
+            val out = if (dlOnly) File(updDir, "nexo-update-$build.part") else File(updDir, "nexo-update.apk")
+            val mal = UpdateSpec.conRespaldo(url0 as String) { u -> bajaApk(u, updDir, out, build).also { if (it != null) remLog("WARN", "UPDATE", "No sirvió ${u.substringAfterLast('/')}: $it") } }
+            if (mal != null) { if (dlOnly) UpdDownload.build = 0; call.resolve(JSObject().put("opened", false).put("reason", mal)); return@Thread }
             if (dlOnly && readyFile != null) {
-                apkNotOurs(out)?.let { bad -> out.delete(); UpdDownload.build = 0; remLog("WARN", "UPDATE", "La actualización $build no es de NEXO ($bad): borrada"); call.resolve(JSObject().put("opened", false).put("reason", "not_ours")); return@Thread }
                 if (!out.renameTo(readyFile)) { out.delete(); call.resolve(JSObject().put("opened", false).put("reason", "rename")); return@Thread }
                 UpdDownload.build = 0
                 remLog("INFO", "UPDATE", "Actualización $build descargada (${readyFile.length()} bytes): lista para instalar")
@@ -169,7 +130,6 @@ internal fun NexoBlePlugin.updateInstallImpl(call: PluginCall) {
                 call.resolve(JSObject().put("ready", true))
                 return@Thread
             }
-            apkNotOurs(out)?.let { bad -> out.delete(); remLog("WARN", "UPDATE", "La actualización bajada no es de NEXO ($bad): borrada"); call.resolve(JSObject().put("opened", false).put("reason", "not_ours")); return@Thread }
             mainHandler.post {
                 try { launchView(out, "application/vnd.android.package-archive"); call.resolve(JSObject().put("opened", true)) }
                 catch (e: ActivityNotFoundException) { call.resolve(JSObject().put("opened", false).put("reason", "no_app")) }
@@ -179,10 +139,62 @@ internal fun NexoBlePlugin.updateInstallImpl(call: PluginCall) {
             remLog("WARN", "UPDATE", "No se pudo bajar la actualización: ${e.message}")
             call.resolve(JSObject().put("opened", false).put("reason", "net"))
         } finally {
-            try { c?.disconnect() } catch (e: Exception) {}
             if (dlOnly && UpdDownload.build == build) UpdDownload.build = 0
         }
     }.start()
+}
+
+// Baja `url0` a `out` y comprueba que es de NEXO (paquete, firma y número). null = lista en `out`; si no, el motivo, y `out` queda borrado.
+private fun NexoBlePlugin.bajaApk(url0: String, dir: File, out: File, build: Int): String? {
+    var c: java.net.HttpURLConnection? = null
+    try {
+        if (!UpdateSpec.isAllowedStartUrl(url0)) return "bad_url"
+        var url = url0
+        var hops = 0
+        while (true) {
+            c = updAbrir(url).apply {
+                connectTimeout = 15_000 + updMasPlazo(); readTimeout = 30_000 + updMasPlazo(); instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "NEXO-updater")
+            }
+            val code = c.responseCode
+            if (code in 300..399) {
+                val loc = c.getHeaderField("Location")
+                val next = try { java.net.URL(java.net.URL(url), loc ?: "").toString() } catch (e: Exception) { "" }
+                c.disconnect()
+                if (++hops > 5 || !UpdateSpec.isAllowedRedirect(next)) return "bad_redirect"
+                url = next; continue
+            }
+            if (code != 200) return "http_$code"
+            break
+        }
+        val total = c!!.contentLengthLong
+        if (total > UpdateSpec.MAX_APK_BYTES) return "too_big"
+        dir.listFiles()?.forEach { if (it.name.startsWith("nexo-update")) it.delete() }
+        var done = 0L; var lastPct = -1
+        FileOutputStream(out).use { os ->
+            c!!.inputStream.use { ins ->
+                val chunk = ByteArray(64 * 1024)
+                while (true) {
+                    val n = ins.read(chunk); if (n < 0) break
+                    done += n; CuentaRed.shared.corrido("app", false, n)
+                    if (done > UpdateSpec.MAX_APK_BYTES) throw java.io.IOException("demasiado grande")
+                    os.write(chunk, 0, n)
+                    val pct = if (total > 0) (done * 100 / total).toInt() else -1
+                    if (pct >= 0 && pct != lastPct && pct % 5 == 0) {
+                        lastPct = pct
+                        mainHandler.post { try { notifyListeners("onUpdateProgress", JSObject().put("pct", pct).put("done", done).put("total", total)) } catch (e: Exception) {} }
+                    }
+                }
+            }
+        }
+        if (total > 0 && done != total) { out.delete(); return "incomplete" }
+        val bad = apkNotOurs(out) ?: return null
+        out.delete(); remLog("WARN", "UPDATE", "La actualización $build no es de NEXO ($bad): borrada")
+        return "not_ours"
+    } catch (e: Exception) {
+        out.delete(); remLog("WARN", "UPDATE", "No se pudo bajar la actualización: ${e.message}")
+        return "net"
+    } finally { try { c?.disconnect() } catch (e: Exception) {} }
 }
 
 // Auditoría 23-11 (I-U1): antes de abrir el instalador se comprueba que el APK es de NEXO: mismo paquete y misma firma que la app

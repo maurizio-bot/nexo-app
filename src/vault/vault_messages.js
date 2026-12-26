@@ -7,7 +7,7 @@ import { vaultBigxBorra } from './vault_big.js'; import { miosQuita } from './va
 import { vaultEarlyReady, vaultEarlyLoaded, vaultEarlyQueue, vaultEarlyApply } from './vault_early_acts.js';
 import { pendIdxNote } from './vault_pend_idx.js'; // EDC_LIMITES cambio 3: índice de pendientes por chat
 import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop, pendDurable } from './vault_msgs_pend.js';
-import { quitadoFuera } from './vault_quita.js'; import { attSave, attNota, attOlvida, attFalta, msgDurable, discoSave as _save } from './vault_disk.js'; // S-29
+import { lecturaNota } from '../core/diag/uso_red.js'; import { quitadoFuera } from './vault_quita.js'; import { attSave, attNota, attOlvida, attFalta, msgDurable, discoSave as _save } from './vault_disk.js'; // S-29
 // vault_manager.js — MENSAJES y adjuntos: cargar, guardar, estados, editar, borrar, miniaturas.
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
 // v2.3.0: los adjuntos grandes van en su propio archivo (nexo_att_<msgId>.b64) y el historial guarda
@@ -261,7 +261,7 @@ export async function vaultLoadMessages(contactNexoId) {
 }
 function _loadOnce(cid) {
   if (_msgLoading.has(cid)) return _msgLoading.get(cid);
-  var loading = _loadMessagesFromDisk(cid);
+  var loading = _loadMessagesFromDisk(cid); lecturaNota(); // F-211: lecturas por minuto en el diagnóstico
   _msgLoading.set(cid, loading);
   var done = function() { if (_msgLoading.get(cid) === loading) _msgLoading.delete(cid); };
   loading.then(done, done);

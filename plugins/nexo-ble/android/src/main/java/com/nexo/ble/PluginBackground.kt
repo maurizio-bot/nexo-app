@@ -63,20 +63,21 @@ internal fun NexoBlePlugin.conSuTexto(ctx: Context, info: BgInbox.Info) {
 // a los 4 s la app no ha avisado de ese mensaje, avisa él (sin texto: va cifrado). Mismo msgId = un solo aviso.
 // 3016: lanNx = llegó por Wi-Fi local desde ese NEXO ID (la confirmación vuelve por esa misma conexión)
 // datos: los de un trozo binario (json es entonces su cabecera)
-internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = null, lanNx: String? = null, datos: ByteArray? = null) {
-    if (!appInBackground || closedMode) return
-    val ctx = appCtx ?: return
+// F-213: true = un mensaje entero del que aquí se sabrá si acabó (su turno espera por él); false = no se sabe
+internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = null, lanNx: String? = null, datos: ByteArray? = null): Boolean {
+    if (!appInBackground || closedMode) return false
+    val ctx = appCtx ?: return false
     MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) }) // bloqueo (24-11): classify ignora lo de un bloqueado
     NetBgHome.loadAck(ctx)
     val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
     val trozo = TrozosBt.parece(json)
     if (info.kind == BgInbox.Kind.IGNORE) (deviceId ?: lanNx?.let { "lan:$it" })?.let { evidLlega(it, json) } // F-91
-    if (info.msgId.isEmpty() && !trozo) return
-    if (!sealOk(json, info)) { remLog("WARN", "BG", "Mensaje que dice ser de ${info.from} sin su sello de pareja: sin aviso ni ✓✓"); return } // 2A (23-11)
+    if (info.msgId.isEmpty() && !trozo) return false
+    if (!sealOk(json, info)) { remLog("WARN", "BG", "Mensaje que dice ser de ${info.from} sin su sello de pareja: sin aviso ni ✓✓"); return false } // 2A (23-11)
     if (trozo) (deviceId ?: lanNx?.let { "lan:$it" })?.let { link -> // F-37 parte 2 y F-68: con la app congelada, guardado y confirmado sin ella
         trozoDormida(link, if (datos != null) TrozosBt.conDatos(json, datos) else json, info, sealGood(json, info))
     }
-    if (info.msgId.isEmpty()) return
+    if (info.msgId.isEmpty()) return false
     val link = deviceId ?: lanNx?.let { "lan:$it" }
     // 3034 (diagnóstico S24 12-11 17:54, «reenvio_sin_fin» con …db61): una acción OCULTA (estado, foto de perfil, me gusta;
     // marca q:1) que llega con la app en segundo plano/congelada no se avisa, pero tampoco se CONFIRMABA (solo los textos,
@@ -89,24 +90,25 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
             enteroDormida(link, json, info)
             mainHandler.postDelayed({ enteroDormida(link, json, info, repaso = true) }, BG_NOTIFY_DELAY_MS)
         }
-        return
+        return false
     }
     // #dueño 08-11: si tenés ABIERTO el chat de este remitente (o grupo), NO avisar: lo estás leyendo. Solo acá (aviso de
     // respaldo de 2.º plano); con la app CERRADA (closedReceive) sí se avisa, porque ahí no hay un chat abierto a la vista.
     // 3086 (diagnósticos S24 08:09 y vivo 08:49 del 14-11): solo en un parpadeo a segundo plano (BgNotifyPolicy) y solo el AVISO:
     // la confirmación de entrega sale siempre (antes se saltaba todo, para siempre, y el otro reenviaba sin fin).
     val silent = BgNotifyPolicy.silentFor(activeChatNx, info.from, info.group, System.currentTimeMillis() - bgSinceMs)
-    if (info.kind != BgInbox.Kind.MESSAGE && info.kind != BgInbox.Kind.NOTIFY_ONLY) return
+    if (info.kind != BgInbox.Kind.MESSAGE && info.kind != BgInbox.Kind.NOTIFY_ONLY) return false
     // Llamada: suena ya (si la app está viva también la avisa: es el mismo aviso, no sale dos veces)
-    if (info.call || info.what == "call") { callVia(info, deviceId, lanNx); if (!silent) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId, info.group); return }
+    if (info.call || info.what == "call") { callVia(info, deviceId, lanNx); if (!silent) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId, info.group); return false }
     if (info.kind == BgInbox.Kind.MESSAGE && link != null) enteroDormida(link, json, info) // F-173
+    val hecho = RxTurno.otra()
     mainHandler.postDelayed({
         // M10c (03-12): un aviso ya dado por un TROZO de ese mensaje (solo-aviso, sin texto) no frena el mensaje ENTERO que llega luego
         // (el rescate de chat_stream_path._btWholeRescue): se guarda y se confirma sin avisar otra vez. Antes «ya avisado» lo tiraba y
         // el otro no veía nunca la ✓✓ de su texto largo hasta que esta app abría.
         val seen = MsgNotifier.get(ctx).book.esDe(info.msgId, info.from)
         val soloAviso = seen && synchronized(bgOnlyIds) { SeenMsgs.esta(bgOnlyIds, info.msgId, info.from) }
-        if (!appInBackground || (seen && !(soloAviso && info.kind == BgInbox.Kind.MESSAGE))) return@postDelayed
+        if (!appInBackground || (seen && !(soloAviso && info.kind == BgInbox.Kind.MESSAGE))) { if (seen && link != null && enteroHecho(link, json, info)) hecho(); return@postDelayed }
         if (info.kind == BgInbox.Kind.MESSAGE) {
             if (!silent && !seen) notifyMessage(ctx, info)
             else if (!seen) luegoDelMargen { if (!MsgNotifier.get(ctx).book.esDe(info.msgId, info.from)) notifyMessage(ctx, info, repaso = true) } // F-200
@@ -117,10 +119,11 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
             // 3016 (diagnóstico S23 del dueño 12-11): por Wi-Fi local NO se confirmaba («esa vía confirma por su cuenta»
             // era falso con el JS congelado) y el emisor reenviaba sin fin; ahora vuelve por la misma conexión Wi-Fi.
             // F-173: la confirmación ya no espera al aviso (enteroDormida, arriba); aquí solo un repaso, por si se congeló entretanto.
-            if (link != null) enteroDormida(link, json, info, repaso = true)
+            if (link != null) { enteroDormida(link, json, info, repaso = true); if ((!silent || seen) && enteroHecho(link, json, info)) hecho() } // F-213: con la app congelada; si la recibe ella, no se sabe: hasta el tope
         } else if (silent) luegoDelMargen { if (!MsgNotifier.get(ctx).book.esDe(info.msgId, info.from)) notifyOnly(ctx, info) } // F-200
         else { notifyOnly(ctx, info); synchronized(bgOnlyIds) { bgOnlyIds.add(SeenMsgs.clave(info.from, info.msgId)); if (bgOnlyIds.size > 200) bgOnlyIds.remove(bgOnlyIds.first()) } }
     }, BG_NOTIFY_DELAY_MS)
+    return true
 }
 
 // 3333 (🔴 1, Bluetooth en el servicio): con la app congelada el nativo da la ✓✓ por ella, pero el mensaje solo estaba en la cola
@@ -186,21 +189,22 @@ private fun NexoBlePlugin.sealGood(json: String, info: BgInbox.Info): Boolean {
 }
 
 // Lo que llega con la app cerrada: al buzón, confirmación de entrega y notificación (ver BgInbox)
-internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
+// F-213: true = ya no queda nada por hacer con ello (salvo lo apuntado en su turno); false = no se sabe, no se pudo, o es una llamada
+internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String): Boolean {
     MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) }) // bloqueo (24-11): classify ignora lo de un bloqueado
-    val ctx = appCtx ?: return
+    val ctx = appCtx ?: return false
     NetBgHome.loadAck(ctx)
     val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
-    if (!sealOk(json, info)) { nlog()?.add("WARN", "BT_CERRADA", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return } // 2A (23-11)
+    if (!sealOk(json, info)) { nlog()?.add("WARN", "BT_CERRADA", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return false } // 2A (23-11)
     val lan = porLan(deviceId) // F-69: por Wi-Fi, las respuestas solo al mismo contacto de esa conexión
     val trozo = trozoCerrada(deviceId, json, info, sealGood(json, info) && lan?.equals(info.from, true) != false) // F-37: guardado y confirmado sin la app
     if (info.kind == BgInbox.Kind.IGNORE) evidLlega(deviceId, json) // F-91
-    if (trozo && info.kind == BgInbox.Kind.IGNORE) return
+    if (trozo && info.kind == BgInbox.Kind.IGNORE) return false
     // Ronda 2785 (#87): dejar constancia en el registro nativo (persiste con la app cerrada; sin contenido)
     nlog()?.add("INFO", "BT_CERRADA", "llega por ${if (lan != null) "Wi-Fi" else "Bluetooth"}: ${info.kind} de ${info.from.ifEmpty { "?" }}${if (info.msgId.isNotEmpty()) " (msgId ${info.msgId})" else ""}${if (info.call) " [llamada]" else ""}")
-    when (info.kind) {
+    return when (info.kind) {
         BgInbox.Kind.MESSAGE -> {
-            if (!inbox().add(deviceId, json)) { Log.w("NEXO_REM", "Buzón lleno: mensaje de ${info.from} sin guardar"); return }
+            if (!inbox().add(deviceId, json)) { Log.w("NEXO_REM", "Buzón lleno: mensaje de ${info.from} sin guardar"); return false }
             sendDeliveredAck(deviceId, info)
             // 3087: el que llama colgó → deja de sonar ya
             if (info.callEnd.isNotEmpty() && MsgNotifier.get(ctx).cancelCallFor(info.from, info.callEnd)) nlog()?.add("INFO", "BT_CERRADA", "${info.from} colgó: la llamada deja de sonar")
@@ -208,10 +212,11 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
             if (info.call) callVia(info, deviceId.takeIf { lan == null }, lan)
             if (info.call) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId, info.group)
             else if (!info.quiet) notifyMessage(ctx, info)
+            !info.call
         }
         BgInbox.Kind.RECEIPT -> inbox().add(deviceId, json)
-        BgInbox.Kind.NOTIFY_ONLY -> { if (info.what == "call") callVia(info, deviceId.takeIf { lan == null }, lan); notifyOnly(ctx, info) }
-        BgInbox.Kind.IGNORE -> {}
+        BgInbox.Kind.NOTIFY_ONLY -> { if (info.what == "call") callVia(info, deviceId.takeIf { lan == null }, lan); notifyOnly(ctx, info); false }
+        BgInbox.Kind.IGNORE -> !trozo && !TrozosBt.parece(json)
     }
 }
 
@@ -288,12 +293,13 @@ internal fun NexoBlePlugin.sendDeliveredAck(deviceId: String, info: BgInbox.Info
 // 3016: confirmación de entrega por Wi-Fi local, solo al mismo NEXO que lo mandó por esa conexión (remitente = par)
 internal fun NexoBlePlugin.sendDeliveredAckLan(nx: String, info: BgInbox.Info) {
     val peer = nx.lowercase()
-    if (peer.isEmpty() || info.from.lowercase() != peer) return
-    lanManda(peer, deliveredAckJson(info) ?: return)
+    val json = if (peer.isEmpty() || info.from.lowercase() != peer) null else deliveredAckJson(info)
+    if (json == null) RxTurno.falla() else lanManda(peer, json)
 }
 internal fun NexoBlePlugin.lanManda(nx: String, json: String) {
+    val hecho = RxTurno.otra() // F-213: hasta que esté escrito
     val hub = lanHub ?: return
-    lanSendExec.execute { try { hub.send(nx, json) } catch (e: Exception) { } }
+    lanSendExec.execute { try { if (hub.send(nx, json)) hecho() } catch (e: Exception) { } }
 }
 
 // La app se abre: la instancia anterior (si siguió recibiendo) se retira y lo guardado se entrega a la app
@@ -394,7 +400,7 @@ internal fun NexoBlePlugin.netBgOnMessage(nx: String, name: String, msgId: Strin
     // Ronda 2774 (el dueño: con la pantalla apagada no llegan por Wi-Fi/internet): al recibir por internet en segundo
     // plano se renueva el wakelock (rxWake), igual que por Bluetooth y Wi-Fi, para que dé tiempo a avisar antes de que
     // el teléfono vuelva a dormir.
-    if (appInBackground) rxWake()
+    if (appInBackground) rxWake(isCall)
     if (relevoOyo { netBgAvisa(nx, name, msgId, isCall, group, video, paquete) }) return // F-197: la app está a la vista: que lo recoja ella
     netBgAvisa(nx, name, msgId, isCall, group, video, paquete)
 }
@@ -404,9 +410,10 @@ private fun NexoBlePlugin.netBgAvisa(nx: String, name: String, msgId: String, is
     // Las llamadas suenan igual (perder una es peor que un aviso de más; la app no la duplica).
     val silent = !closedMode && BgNotifyPolicy.silentFor(activeChatNx, nx, group, System.currentTimeMillis() - bgSinceMs)
     // F-200: callado, no perdido. Lo que ya estaba en el teléfono (reenvío) no; después la app viva ya lo habrá guardado, y eso no cuenta
-    if (silent && !isCall && !SeenMsgs.has(appCtx ?: context, msgId, nx)) luegoDelMargen {
+    if (silent && !isCall && !SeenMsgs.has(appCtx ?: context, msgId, nx)) { val hecho = RxTurno.otra(); luegoDelMargen { // F-213: hasta entonces, despierto
         if (!MsgNotifier.get(appCtx ?: context).book.esDe(msgId, nx)) /* F-196: la app pudo avisarlo ya en su grupo, y haberse contestado */ NetBgHome.notifyMessage(appCtx ?: context, nx, name, msgId, false, group, video, false, paquete = paquete, repaso = true) { groupName(it) }
-    }
+        hecho()
+    } }
     NetBgHome.notifyMessage(appCtx ?: context, nx, name, msgId, isCall, group, video, silent, paquete = paquete) { groupName(it) }
 }
 
@@ -597,10 +604,11 @@ internal fun NexoBlePlugin.outboxDialStep() {
     // de siempre (PluginScan → LinkHost.seen) y el repaso de cuando acaba lo pone a conectar.
     try {
         ScanRunner.listen(scanSinkKey(), scanSink())
-        ScanRunner.request(ctx, ScanPlan.Who.BANDEJA, OutboxDial.SCAN_MS)
+        val ya = ScanRunner.request(ctx, ScanPlan.Who.BANDEJA, OutboxDial.SCAN_MS) == 0L
         outScanUntil = now + OutboxDial.SCAN_MS
-        if (cerca.size == want.size) OutboxWake.busyScan(ctx) else OutboxWake.busy(ctx) // 3280: despierto lo que dura el escaneo
-        mainHandler.postDelayed({ try { outboxDialStep() } catch (e: Throwable) { } }, OutboxDial.SCAN_MS + 200) // lo que se vio en este escaneo: a conectar
+        val acabo = OutboxWake.escanea(ctx, cerca.size == want.size, want) // 3280: despierto lo que dura el escaneo
+        // F-213: después de lo que la máquina mande hacer (va por esta misma cola); si le queda algo por hacer pronto, hasta el tope
+        mainHandler.postDelayed({ try { outboxDialStep() } catch (e: Throwable) { }; mainHandler.post { if (ya && !LinkHost.esperaAlgo(OutboxWake.AWAKE_MS, linkNow())) acabo() } }, OutboxDial.SCAN_MS + 200) // lo que se vio en este escaneo: a conectar
     } catch (e: Throwable) { nlog()?.add("WARN", "BANDEJA", "no se pudo buscar por Bluetooth (${e.javaClass.simpleName})") }
 }
 // El enlace de cliente quedó listo (MTU y notificaciones): si lo abrió la bandeja, es de ese contacto y lo suyo sale ya

@@ -133,6 +133,7 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
     }
 
     // Lo pendiente de confirmar (trozos guardados sin acuse aún): para el repaso de la escucha, así no espera al siguiente trozo
+    fun debeAcuse(): Boolean = synchronized(lock) { txs.values.any { it.unacked > 0 } }
     fun pendingAcks(): List<Pair<String, String>> = synchronized(lock) { txs.values.filter { it.unacked > 0 }.map { it.unacked = 0; it.nx to ackJson(it.msgId, ranges(it.have), it.total) } }
 
     // F-73: los archivos que se le dieron a la app, por marca: se borran cuando ella dice que lo guardó (guardado), no al dárselos

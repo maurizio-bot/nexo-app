@@ -111,6 +111,8 @@ internal class NetBgRele(val url: String) {
         gapAsked = false; gapSince = -1L
         if (reto.isNotEmpty() && authed && pend.isEmpty() && !repide && !porLotes && !soloAceptadas) gapConn = -1L
     }
+    /** F-213: abierto y con todo lo guardado ya entregado (si pide identificarse, también lo de después). */
+    @Synchronized fun alDia() = ws?.open == true && gapSince < 0 && !repide && porEose == 0 && (reto.isEmpty() || gapConn < 0)
     @Synchronized fun olvida() { gapSince = -1L; gapConn = -1L; gapAsked = false }
 
     /** Toca firmarle lo que falte y volver a pedirle (cambiaron las etiquetas, hubo un límite o contestó tarde); con un límite en marcha, espera. */

@@ -24,28 +24,35 @@ function _rutaEnl(self, nx, h) {
 }
 // D1 (13-12): ANOM hueco = > 20 s sin NINGÚN camino con el contacto (ni Bluetooth, Wi-Fi, internet, puente de internet ni Jump) y algo suyo
 // en cola. Desde los mismos hechos de elegir(): al quedar sin camino se anota desde cuándo y se mira otra vez a los 20 s (una espera por
-// contacto, sin repaso periódico); al volver un camino se olvida. La cola es la de verdad (lo pendiente en el almacén).
+// contacto); al volver un camino se olvida. La cola es la de verdad (lo pendiente en el almacén).
+// F-211: después de mirar, la siguiente es a los 5 min (el tope que ya tiene el aviso). ANTES, relayHop() volvía a entrar aquí por _rutaElegir y
+// se armaba otra vez a 1 s: con 24 contactos lejos y algo pendiente, miles de lecturas de historial por minuto con la app quieta.
 function _huecoVigila(self, nx, sinCamino, ahora) {
   var m = self._huecoSin || (self._huecoSin = new Map()), e = m.get(nx);
   if (!sinCamino) { if (e) { clearTimeout(e.timer); m.delete(nx); } return; }
   if (!e) { e = { desde: typeof ahora === 'number' ? ahora : Date.now(), timer: null }; m.set(nx, e); if (m.size > 400) { var k0 = m.keys().next().value; clearTimeout(m.get(k0).timer); m.delete(k0); } }
   if (e.timer) return;
-  e.timer = setTimeout(function() {
-    e.timer = null;
+  var arma = function(ms) { clearTimeout(e.timer); e.timer = setTimeout(mira, ms); };
+  var mira = function() {
     if (m.get(nx) !== e) return;
+    arma(dv2.ANOM_TOPE_MS + 500); // antes de mirar la ruta: con reloj puesto, volver a entrar no arma otro
     try {
       var hh = self._rutaHechos(nx);
-      if (hh.ble || hh.lan || hh.net || hh.gw || (self.relay && typeof self.relay.relayHop === 'function' && self.relay.relayHop(nx))) return;
+      if (hh.ble || hh.lan || hh.net || hh.gw) { clearTimeout(e.timer); m.delete(nx); return; }
+      if (self.relay && typeof self.relay.relayHop === 'function' && self.relay.relayHop(nx)) return;
       // lo pendiente, como lo carga la vuelta de reenvío (ble_messages._resendPendingMessages)
       _pendMaybe(nx).then(function(tiene) { // F-191: con cada contacto lejos y cada 20 s se leía su historial entero solo para esta línea
         if (!tiene) return null;
         return typeof window !== 'undefined' && typeof window.vaultGetPendingMessages === 'function' ? window.vaultGetPendingMessages(nx)
           : _vaultLoadMessages(nx).then(function(ms) { return (ms || []).filter(function(x) { return _isResendable(x, nx); }); });
       }).then(function(p) {
-        if (m.get(nx) === e && p && p.length) _anom({ tipo: 'HUECO', nx: nx, sinCaminoMs: Date.now() - e.desde, cola: p.length });
+        if (m.get(nx) !== e || !p || !p.length) return;
+        _anom({ tipo: 'HUECO', nx: nx, sinCaminoMs: Date.now() - e.desde, cola: p.length });
+        arma(dv2.ANOM_TOPE_MS + 500); // desde el aviso, no desde que se empezó a leer: si no, el tope se comería el siguiente
       }).catch(function() {});
     } catch (er) {}
-  }, Math.max(1000, e.desde + dv2.ANOM_HUECO_MS + 500 - Date.now()));
+  };
+  arma(Math.max(1000, e.desde + dv2.ANOM_HUECO_MS + 500 - Date.now()));
 }
 // D1 (13-12, DIAGNOSTICO.md §2.3): las anomalías que la app marca sola salen al registro como línea v2 ANOM (diag_v2.anomalias, con su
 // tope); el diagnóstico las lleva en la capa de eventos con ±20 líneas del crudo alrededor (compose.js). window.NEXO_anom para los demás.

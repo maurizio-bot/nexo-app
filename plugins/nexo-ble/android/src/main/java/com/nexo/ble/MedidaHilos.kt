@@ -1,6 +1,12 @@
 package com.nexo.ble
 
 /**
+ * F-211: hilos con nombre propio para un grupo (sin él, todos salen juntos como «pool-thread»). Lo demás, como los de Executors: ni demonio ni prioridad
+ * heredados de quien lo crea. Hasta 15 letras: el sistema corta el nombre ahí.
+ */
+internal fun hilosDe(nombre: String) = java.util.concurrent.ThreadFactory { r -> Thread(r, nombre).apply { isDaemon = false; priority = Thread.NORM_PRIORITY } }
+
+/**
  * F-191 (b): qué hilos de Nexbeat gastan el procesador. Lee las líneas de /proc/self/task/N/stat y suma por nombre, sin los números («pool-3-thread-1» y
  * «pool-4-thread-2» son lo mismo). Un hilo que acaba no resta lo que gastó; lo que gastó entre su última lectura y su final no se ve. La parte web
  * va en otro proceso y Android no deja leerla. Puro, para probarlo en la JVM (MedidaGastoTest).

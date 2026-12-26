@@ -17,13 +17,12 @@ import com.nexo.ble.NexoBlePlugin.Companion.RX_WAKE_MS
 // pantalla. Ahora, al llegar un mensaje con la app en segundo plano, el teléfono se queda despierto 15 s (se renueva
 // con cada mensaje). Android lo permite en reposo (Doze) a las apps con servicio en primer plano (BleService); Google
 // Play vigila que no pase de 2 h al día: aquí son 15 s por mensaje. Reproducido en tests/sim/notify.js (fase 1c).
-internal fun NexoBlePlugin.rxWake() {
+// F-213: 15 s es el tope; se suelta antes si consta que lo recibido está guardado, avisado y confirmado (RxDespierto, RxTurno).
+internal fun NexoBlePlugin.rxWake(llamada: Boolean = false) {
     synchronized(this) {
         val ctx = appCtx ?: return
         try {
-            val wl = rxWakeLock ?: (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
-                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "nexo:recibir").also { it.setReferenceCounted(false); rxWakeLock = it }
-            wl.acquire(RX_WAKE_MS); MedidaBatHome.candado("recibir", RX_WAKE_MS)
+            (rxDespierto ?: RxDespierto(despiertoDe(ctx, "nexo:recibir", "recibir"), RX_WAKE_MS, NetBgHome::quieto, AvisoLector::tras).also { rxDespierto = it }).llega(llamada)
             rxWakes++
         } catch (e: Exception) { Log.w(TAG, "Despertar al recibir: ${e.message}") }
     }

@@ -226,6 +226,8 @@ class NetOutbox {
     @Synchronized fun busca(t: Long = System.currentTimeMillis()): Boolean = items.isNotEmpty() || seekNxs(t).isNotEmpty() || nearNxs().isNotEmpty()
 
     @Synchronized fun size() = items.size
+    /** F-213: lo que va por internet lo guardó ya algún relé y no toca repetirlo. */
+    @Synchronized fun nadaPorSubir(t: Long) = items.values.all { it.soloBt || (it.okAt > 0L && it.nextAt > t) }
     @Synchronized fun ids(): List<String> = items.keys.toList()
     @Synchronized fun get(id: String): Item? = items[id]
 

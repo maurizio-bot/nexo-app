@@ -57,7 +57,7 @@ const vuelta = async () => { for (let i = 0; i < 20; i++) await new Promise((x) 
   di('C_la_que_llega_tarde_no_pisa', lejosDe.test(nueva) && tras === nueva);
   await abre(); C.ccOnAction(el, { g: G, op: 'loc', la: 19.4317, lo: -99.1343, ac: 9, ts: t - 15 * MIN, ag: 0, s: t - 1 }); 
   di('C_la_de_otra_busqueda_no_vale', espera.test(await ve()));
-  { const u = mandado.find((m) => m.op === 'seek').u; t += 4 * S; C.ccOnAction(el, { g: G, op: 'loc', la: 19.4317, lo: -99.1343, ac: 9, ts: t - 62 * MIN, ag: 2 * MIN, s: u }); }
+  { const busca = () => mandado.find((m) => m.op === 'seek'); for (let i = 0; i < 2000 && !busca(); i++) await vuelta(); const u = busca().u; t += 4 * S; C.ccOnAction(el, { g: G, op: 'loc', la: 19.4317, lo: -99.1343, ac: 9, ts: t - 62 * MIN, ag: 2 * MIN, s: u }); }
   di('C_la_de_esta_con_reloj_atrasado_si', /hace 2 min/.test(await ve()));
 
   await abre(); C.ccOnAction(el, { g: G, op: 'loc', la: 19.4317, lo: -99.1343, ac: 9, ts: t - 2 * MIN }); const e1 = await ve(); t += 9 * MIN; const e2 = await ve();
