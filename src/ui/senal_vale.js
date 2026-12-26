@@ -13,7 +13,7 @@ var ESPERA_MS = 60000; // la aceptación de siempre, que ya lo lleva, sale en es
 var MAX_MS = 6 * 3600000, _van = new Set(), _luego = new Map(); // nx → { n, t }: si no sale, se espera cada vez más
 
 function _c(all, nx) { return (all || []).find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; }) || null; }
-function _sal(ble, nx) { return ble._reqStore('nexo_req_out').find(function(x) { return x.id === nx; }) || null; }
+function _sal(ble, nx) { return ((ble && typeof ble._reqStore === 'function') ? ble._reqStore('nexo_req_out') : []).find(function(x) { return x.id === nx; }) || null; }
 
 /** ¿Le debo el vale? (mi solicitud salió sin él) */
 export function valeFalta(ble, id) {
