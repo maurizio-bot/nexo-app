@@ -117,6 +117,7 @@ object ConciertoNative {
     /** La app pasa a la vista (manda su JS) o se oculta (si alguien me busca, sigue el nativo). */
     fun visible(v: Boolean) {
         appVisible = v
+        if (!v && android.os.Build.VERSION.SDK_INT >= 36) main.post { UwbSesion.cerrar("oculta") } // D-19
         main.post { if (v) stopGps("la app a la vista") else if (core.active().isNotEmpty()) startGps() }
     }
 
