@@ -23,6 +23,8 @@ internal class MedidaBat {
         avanza(now); val u = m.getOrPut(k) { Uno(true) }
         u.fin = if (aparte) maxOf(u.fin, now + ms) else now + ms; u.n++; todos.n++
     }
+    /** El mismo candado, ahora le quedan ms (sin otra toma). */
+    @Synchronized fun queda(k: String, ms: Long, now: Long) { avanza(now); m[k]?.let { if (it.fin > now) it.fin = now + ms } }
     @Synchronized fun suelta(k: String, now: Long) { avanza(now); m[k]?.let { if (it.fin > now) it.fin = now } }
     /** Algo encendido hasta que se apague (Wi-Fi, escaneo, pantalla). Repetir lo mismo no cuenta otra vez. */
     @Synchronized fun marca(k: String, on: Boolean, now: Long) {

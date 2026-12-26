@@ -1,0 +1,135 @@
+import com.nexo.ble.*
+import org.json.JSONObject
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.test.*
+
+/** F-213: los candados de recibir y de la bandeja se sueltan al acabar el trabajo; su plazo de siempre es solo el tope. Reloj de mentira. */
+class DespiertoTest {
+    /** El candado de Android de mentira: apunta cuándo se toma y se suelta, y cuenta con el medidor de verdad (MedidaBat). */
+    private class Candado(val pasos: MutableList<String> = CopyOnWriteArrayList()) {
+        @Volatile var t = 1_000L; var fin = 0L; val m = MedidaBat()
+        val d = Despierto({ t }, { ms, nueva -> fin = t + ms; if (nueva) m.candado("k", ms, t) else m.queda("k", ms, t); pasos.add(if (nueva) "toma" else "acorta") }, { fin = t; m.suelta("k", t); pasos.add("suelta") })
+        val tomado get() = fin > t
+        fun ms() = m.foto(9_999_999)["k"]!![0]; fun n() = m.foto(9_999_999)["k"]!![1]
+    }
+
+    @Test fun seSueltaAlAcabar() {
+        val c = Candado(); val a = c.d.abre(15_000); c.t += 40; assertTrue(c.tomado); a.listo()
+        assertFalse(c.tomado); assertEquals(40, c.ms(), "el medidor cuenta lo de verdad"); assertEquals(1, c.n())
+        a.listo(); assertEquals(1, c.pasos.count { it == "suelta" }, "una sola vez")
+    }
+    @Test fun dosALaVezHastaElUltimo() {
+        val c = Candado(); val a = c.d.abre(15_000); c.t += 10; val b = c.d.abre(15_000); c.t += 10
+        b.listo(); assertTrue(c.tomado, "falta el primero"); c.t += 30; a.listo(); assertFalse(c.tomado)
+        assertEquals(50, c.ms()); assertEquals(2, c.n(), "acortar no es otra toma")
+    }
+    @Test fun elQueNoConfirmaLlegaASuTope() {
+        val c = Candado(); c.d.abre(15_000); c.t += 14_999; assertTrue(c.tomado); c.t += 1; assertFalse(c.tomado); assertEquals(15_000, c.ms())
+        val b = c.d.abre(15_000); c.t += 5; b.listo(); assertFalse(c.tomado, "el vencido no cuenta para el siguiente")
+    }
+    @Test fun elQueSigueConservaSuTopeEntero() {
+        val c = Candado(); c.d.abre(15_000); c.t += 10_000; val b = c.d.abre(15_000); c.t += 100; b.listo()
+        c.t = 15_999; assertTrue(c.tomado, "le quedaba hasta sus 15 s"); c.t = 16_000; assertFalse(c.tomado); assertEquals(15_000, c.ms())
+    }
+    @Test fun unPlazoCortoNoRecortaOtroMasLargo() {
+        val c = Candado(); c.d.abre(12_000); c.d.abre(2_000); c.t += 11_999; assertTrue(c.tomado)
+    }
+    @Test fun conUnaLlamadaSonandoNoSeAcortaNada() {
+        val c = Candado(); val rx = RxDespierto(c.d, 15_000) { it() }
+        RxTurno.corre { rx.llega(true) }; c.t += 10_000; RxTurno.corre { rx.llega() }; c.t += 10
+        c.t = 1_000 + 24_999; assertTrue(c.tomado, "como siempre: 15 s desde lo último"); assertFalse("suelta" in c.pasos || "acorta" in c.pasos)
+    }
+    @Test fun fueraDeUnTurnoLlegaAlTope() { val c = Candado(); RxDespierto(c.d, 15_000) { it() }.llega(); assertFalse("suelta" in c.pasos) }
+    @Test fun siProcesarloFallaLlegaAlTope() {
+        val c = Candado(); val rx = RxDespierto(c.d, 15_000) { it() }
+        assertFails { RxTurno.corre { rx.llega(); throw IllegalStateException() } }; assertFalse("suelta" in c.pasos)
+    }
+    @Test fun esperaATodoLoQueFalta() {
+        val c = Candado(); val rx = RxDespierto(c.d, 15_000) { it() }; var hecho = {}
+        RxTurno.corre { rx.llega(); hecho = RxTurno.otra(); RxTurno.espera("ev_f213"); hecho(); hecho() }
+        assertFalse("suelta" in c.pasos, "falta el relé"); RxTurno.llego("ev_f213"); assertTrue("suelta" in c.pasos)
+    }
+    @Test fun laBandejaSeSueltaConLoSuyoEntregadoOElEnlaceCerrado() {
+        val c = Candado(); val b = BandejaDespierto(c.d); val hay = hashSetOf("nxa", "nxb")
+        b.enlace("nxa", 12_000, true); b.enlace("nxb", 12_000, true); c.t += 300
+        b.revisa { it in hay }; assertTrue(c.tomado); hay.remove("nxa"); b.revisa { it in hay }; assertTrue(c.tomado, "falta nxb")
+        b.cerrado("nxb"); assertFalse(c.tomado); assertEquals(300, c.ms())
+        b.enlace("nxc", 12_000, false); b.revisa { false }; assertTrue(c.tomado, "buscado sin nada suyo: no se sabe cuándo acaba")
+        c.t += 12_000; val s = b.abre(12_000); c.t += 4_200; s.listo(); assertFalse(c.tomado, "acabó el escaneo")
+    }
+
+    // ===== Por el camino real: la escucha (NetBg) contra un relé que contesta cuando se le deja; el aviso, en su hilo, como AvisoLector =====
+    private val A = "nxaaaaaaaa"; private val B = "nxbbbbbbbb"; private val k = ByteArray(32) { 7 }
+    private val pasos = CopyOnWriteArrayList<String>(); private val c = Candado(pasos); private val reles = ArrayList<ReleCorte>()
+    private val hilo = Executors.newSingleThreadExecutor { r -> Thread(r).apply { isDaemon = true } }
+    @Volatile private var aviso = CountDownLatch(0)
+    private val rx = RxDespierto(c.d, 15_000) { f -> hilo.execute(f) }
+    private val bg = NetBg({ _, _, id, llama, _, _ -> rx.llega(llama); hilo.execute { aviso.await(); pasos.add("aviso $id") } })
+    private val dir: File = Files.createTempDirectory("f213").toFile()
+    private fun escucha(vararg rs: ReleCorte, keep: File = File(dir, NetForApp.FILE)) {
+        reles.addAll(rs); val l = rs.map { it.url() }; bg.keep = NetForApp(keep); bg.spool = NetChunkSpool(File(dir, "tr"))
+        bg.configure(B, l, System.currentTimeMillis() - 60_000, listOf(NetBg.Contact(A, "Ana", k, if (l.size == 1) emptyList() else l))); bg.setNet("wifi"); bg.start()
+        assertTrue(Hecho.espera { rs.all { r -> r.cons.any { it.sub.isNotEmpty() } } })
+    }
+    private fun deAna(id: String, llama: Boolean = false, p: String = """{"v":1,"type":"chat","msgId":"$id"}"""): JSONObject {
+        val pub = Secp256k1.hex(Secp256k1.xOnly(NetBg.tagKey(k, B, NetBg.day(0)))); val o = JSONObject().put("t", System.currentTimeMillis()).put("p", p).put("n", id); if (llama) o.put("cl", 1)
+        return NetBg.event(NetBg.randomSk(), NetBg.KIND, listOf(listOf("p", pub)), NetBg.seal(k, A, B, o.toString()))
+    }
+    private fun acuse(r: ReleCorte, id: String) = r.evs().firstOrNull { e -> NetBg.open(k, B, A, e.optString("content"))?.let { """"msgId":"$id"""" in it.optString("p") } == true }
+    private fun contesta(r: ReleCorte, id: String) { pasos.add("relé $id"); acuse(r, id)!!.let { e -> r.cons.last { !it.fuera }.dice("OK", e.getString("id"), true, "") } }
+    /** Todo lo que el teléfono tenía a medias ya pasó. */
+    private fun quieto() { Thread.sleep(150); hilo.submit { }.get(5, TimeUnit.SECONDS) }
+    @BeforeTest fun antes() { TorRoute.always = false }
+    @AfterTest fun fin() { aviso.countDown(); bg.stop(); reles.forEach { it.fin() }; hilo.shutdownNow(); dir.deleteRecursively() }
+
+    @Test fun unMensaje_guardadoAvisadoYConSuAcuse_yEntoncesSeSuelta() {
+        val r = ReleCorte(); r.calla = true; escucha(r); aviso = CountDownLatch(1); val t0 = System.nanoTime()
+        r.entra(deAna("m1")); assertTrue(Hecho.espera { acuse(r, "m1") != null }); assertEquals(1, NetForApp(File(dir, NetForApp.FILE)).size(), "en disco antes de su ✓✓")
+        contesta(r, "m1"); quieto(); assertFalse("suelta" in pasos, "sin su aviso puesto, no: $pasos")
+        c.t += 80; aviso.countDown(); assertTrue(Hecho.espera(5_000) { "suelta" in pasos }, "se quedó hasta el tope: $pasos")
+        assertEquals(listOf("toma", "relé m1", "aviso m1", "suelta"), pasos.toList()); assertEquals(80, c.ms())
+        println("F-213: una toma de recibir, antes 15.000 ms; ahora lo que tarda: ${(System.nanoTime() - t0) / 1_000_000} ms en este banco (con las esperas de la prueba)")
+    }
+    @Test fun sinElSiDelReleLlegaAlTope() {
+        val r = ReleCorte(); r.calla = true; escucha(r); r.entra(deAna("m1")); assertTrue(Hecho.espera { "aviso m1" in pasos && acuse(r, "m1") != null })
+        quieto(); assertFalse("suelta" in pasos); c.t += 14_999; assertTrue(c.tomado); c.t += 1; assertFalse(c.tomado)
+    }
+    @Test fun dosMensajesHastaElUltimo() {
+        val r = ReleCorte(); r.calla = true; escucha(r); r.entra(deAna("m1")); r.entra(deAna("m2")); assertTrue(Hecho.espera { acuse(r, "m1") != null && acuse(r, "m2") != null })
+        contesta(r, "m2"); quieto(); assertFalse("suelta" in pasos, "falta m1"); assertTrue(c.tomado)
+        contesta(r, "m1"); assertTrue(Hecho.espera(5_000) { "suelta" in pasos }, "$pasos"); assertTrue("aviso m1" in pasos && "aviso m2" in pasos)
+    }
+    @Test fun conDosReles_esperaALasDosCopiasOALaDeReserva() {
+        val l = List(3) { ReleCorte().also { x -> x.calla = true } }; escucha(*l.toTypedArray()); l[0].entra(deAna("m1"))
+        assertTrue(Hecho.espera { l.count { acuse(it, "m1") != null } == 2 }); val (a, b) = l.filter { acuse(it, "m1") != null }
+        contesta(a, "m1"); quieto(); assertFalse("suelta" in pasos, "aún puede tocar mandar la de reserva")
+        contesta(b, "m1"); assertTrue(Hecho.espera(5_000) { "suelta" in pasos }, "$pasos")
+    }
+    @Test fun unaLlamadaIgualQueSiempre() {
+        val r = ReleCorte(); escucha(r); r.entra(deAna("ll1", llama = true)); assertTrue(Hecho.espera { "aviso ll1" in pasos && acuse(r, "ll1") != null })
+        quieto(); assertEquals(listOf("toma", "aviso ll1"), pasos.toList()); c.t += 14_999; assertTrue(c.tomado)
+    }
+    @Test fun sinPoderGuardarloLlegaAlTope() {
+        val r = ReleCorte(); val f = File(dir, "f").also { it.writeText("x") }; escucha(r, keep = File(f, "no/" + NetForApp.FILE)); r.entra(deAna("m1"))
+        assertTrue(Hecho.espera { "aviso m1" in pasos }); quieto(); assertFalse("suelta" in pasos)
+    }
+    @Test fun unArchivoAMediasLlegaAlTope() { // los trozos que faltan vienen detrás
+        val r = ReleCorte(); escucha(r); r.entra(deAna("f1", p = """{"v":1,"t":"f","m":"f1","i":0,"n":3,"d":"QUJD","a":"aaa"}""")); assertTrue(Hecho.espera { "aviso f1" in pasos })
+        quieto(); assertFalse("suelta" in pasos)
+    }
+
+    // Lo que solo corre en un teléfono: que use esto y en este orden
+    private fun lee(f: String) = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/$f").readText()
+    @Test fun elTelefonoLoUsa() {
+        val avisa = lee("NetBgHome.kt").substringAfter("private fun avisa(").substringBefore("\n    }\n")
+        assertTrue(avisa.indexOf("rxWake(app, isCall)") in 0 until avisa.indexOf("notifyMessage("), "tomado antes de avisar, y la llamada marcada")
+        assertTrue("rxWake(isCall)" in lee("PluginBackground.kt").substringAfter("fun NexoBlePlugin.netBgOnMessage(").substringBefore("\n}\n"))
+        for (f in listOf("NetBgHome.kt", "PluginAwake.kt")) assertTrue("AvisoLector::tras" in lee(f) && "\"nexo:recibir\"" in lee(f), f)
+        assertTrue("OutboxWake.revisa(" in lee("NetBgHome.kt").substringAfter("fun saveOutbox(").substringBefore("\n    }\n"))
+    }
+}
