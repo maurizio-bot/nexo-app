@@ -55,14 +55,16 @@ export async function ponExtra(o, para, mas) {
   } catch (e) { console.warn('[SENAL] La solicitud sale sin vale: ' + ((e && e.message) || e)); } // i18n-ok: registro
 }
 
-/** Lo de F-104 que trae una solicitud: null = no trae (versión de antes); false = lo tocaron por el camino; si no, { va, mc, sd } (cualquiera puede faltar). */
+/** Lo de F-104 que trae una solicitud: null = no trae (versión de antes); false = alterada (firma mala, o sin un vale para mí); si no, { va, mc, sd } (mc y sd pueden faltar). */
 export async function leeExtra(o, yo) {
   if (o.x4 === undefined && o.sg4 === undefined) return null;
   if (typeof o.x4 !== 'string' || o.x4.length > X4_MAX || typeof o.sg4 !== 'string' || !F_RE.test(o.sg4) || !(await firmaVale(o.pk, o.sg4, textoExtra(o, yo)))) return false;
   var x = null; try { x = JSON.parse(o.x4.indexOf('S1:') === 0 ? await e2eOpenAnon(o.x4) : o.x4); } catch (e) {}
   var va = x && { k: o.pk, s: x.s, f: x.f }, p = valePublico(va, yo);
+  // La app nunca manda esta parte sin el vale: si falta, o no es el mío, la cambiaron para que no se la pueda señalar
+  if (!p || !(await firmaVale(p.k, p.f, _texto(p.k, p.m)))) return false;
   // las marcas valen con la hora firmada de esta solicitud
-  return { va: p && (await firmaVale(p.k, p.f, _texto(p.k, p.m))) ? va : null, mc: x && marcasOk(x.mc) ? { d: x.mc, ts: Number(o.ts) } : null, sd: x && selloOk(x.sd) ? { d: x.sd.d, f: x.sd.f } : null };
+  return { va: va, mc: x && marcasOk(x.mc) ? { d: x.mc, ts: Number(o.ts) } : null, sd: x && selloOk(x.sd) ? { d: x.sd.d, f: x.sd.f } : null };
 }
 
 /** El vale de su solicitud se queda con el contacto (lista = la libreta): puede hacer falta semanas después. true = cambió. */

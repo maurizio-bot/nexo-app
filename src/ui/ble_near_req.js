@@ -225,7 +225,10 @@ export const BLE_NEARREQ_METHODS = {
     // S9: la prueba se mira UNA vez por paquete (su nonce queda gastado); la vuelta «tarde» (late) trae la ya mirada
     if (proof === undefined) {
       return self._nqProof(p).then(function(ok) {
-        return (ok && p.k === 'req' ? leeExtra(p, self.localNexoId) : Promise.resolve(null)).then(function(x) { p.x = x || null; self._onNearReq(deviceId, p, late, !!ok); }); // F-104: su vale, ya comprobado
+        return (ok && p.k === 'req' ? leeExtra(p, self.localNexoId) : Promise.resolve(null)).then(function(x) {
+          if (x === false) { console.warn('[REQ] ' + _normId(p.from) + ': su vale de cerca no es el que firmó: descartada'); return; } // i18n-ok: registro
+          p.x = x; self._onNearReq(deviceId, p, late, !!ok); // F-104: su vale, ya comprobado
+        });
       });
     }
     var nx = _normId(p && p.from), pk = p && p.pk;

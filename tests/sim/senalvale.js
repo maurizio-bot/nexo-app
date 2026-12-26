@@ -1,7 +1,8 @@
 // F-104, paso 1: el vale va dentro de la solicitud, con su firma aparte, y se queda con el contacto al aceptar.
 //  V1 lo que comprueban las versiones de antes (sg y sg3, copiadas aquí tal cual) sigue valiendo · V2 llega y es el mío · V3 el mismo en cada
 //  envío · V4 a otra persona, otro · V5 tocado por el camino no entra y la buena sí · V6 sin él (versión de antes) entra sin vale ·
-//  V7 quitado por el camino: la buena lo repone · V8 el de otro destinatario no vale · V9 aceptar lo guarda en el contacto y va en la copia ·
+//  V7 quitado por el camino: la buena lo repone · V8 la parte nueva bien firmada pero sin un vale mío
+//  (el de otro destinatario, sin vale, o cerrada sin que se pueda abrir) no entra, ni de cerca, y la buena sí después · V9 aceptar lo guarda en el contacto y va en la copia ·
 //  V10 de cerca, igual · V11 lo que sale para señalar lo puede comprobar cualquiera con la clave y no dice para quién era
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -54,10 +55,11 @@ const LOG = console.log;
     b._reqSeen = new Map(); M._sgReset(); await red(b)._onReq(await cierra(viejo)); ok('V7b_y_la_copia_no_se_lo_quita', !!bandeja(b).va);
     M._sgReset(); await red(b)._onReq(p1); const cuantas = []; const espia = Object.assign({}, netReq, { me: () => RID, online: () => true, ble: { _onNetRequest: (e) => { cuantas.push(e); } } });
     await espia._onReq(p1); await espia._onReq(await cierra(viejo)); const sin3 = Object.assign({}, viejo); delete sin3.sg3; await espia._onReq(await cierra(sin3)); ok('V7c_repetida_se_ignora', cuantas.length === 0, 'n=' + cuantas.length);
-    // el vale que ella le dio a otro, metido por ella misma en la mía (con todo bien firmado): entra la solicitud, sin vale
-    b = nuevo(); const falsa = Object.assign({}, o1, { x4: o3.x4 || '' });
-    if (V) falsa.sg4 = SH._b64(await C.e2eSign(new TextEncoder().encode(V.textoExtra(falsa, RID))));
-    await red(b)._onReq(await cierra(falsa)); ok('V8_el_de_otro_no_vale', !!V && bandeja(b).id === SID && !bandeja(b).va, JSON.stringify(bandeja(b)));
+    // el vale que ella le dio a otro, metido por ella misma en la mía (con todo bien firmado): es alterada, no entra
+    const sinSuyo = async (o, x4) => { const f = Object.assign({}, o, { x4 }); f.sg4 = SH._b64(await C.e2eSign(new TextEncoder().encode(V.textoExtra(f, RID)))); return f; };
+    const { s: _s1, f: _f1, ...sinVale } = JSON.parse(o1.x4), malas = { otro: o3.x4, sin: JSON.stringify(sinVale), cerrada: 'S1:' + 'A'.repeat(200) }, entran = [];
+    for (const k in malas) { b = nuevo(); await red(b)._onReq(await cierra(await sinSuyo(o1, malas[k]))); entran.push(k + b._reqStore('nexo_req_in').length); await red(b)._onReq(p1); entran.push(bandeja(b).va ? 'buena' : 'nada'); }
+    ok('V8_sin_un_vale_mio_no_entra', entran.join() === 'otro0,buena,sin0,buena,cerrada0,buena', entran.join());
     libreta = []; b = nuevo(); await red(b)._onReq(p1); await b.acceptRequest(SID).catch(() => {});
     const c9 = libreta[0] || {}, enCopia = CD.cuentaContactos(libreta), vuelta = CD.cuentaContactosRecuperados({ contacts: JSON.parse(JSON.stringify(enCopia)) }, 1)[0] || {};
     ok('V9_aceptar_lo_guarda_y_va_en_la_copia', !!c9.va && c9.va.s === s.s && !!vuelta.va && vuelta.va.s === s.s && vuelta.va.f === s.f && vuelta.va.k === PK, JSON.stringify([c9.va, vuelta.va]));
@@ -68,6 +70,10 @@ const LOG = console.log;
     libreta = []; b = nuevo(); b._nearAuto = async () => false; const llego = new Promise((res) => { const f = b._onNetRequest; b._onNetRequest = function(e) { const q = f.call(this, e); res(); return q; }; });
     b._onNearReq('AA:BB', nq); await llego;
     ok('V10_de_cerca_igual', !!bandeja(b).va && bandeja(b).va.s === s.s && bandeja(b).near === 1, JSON.stringify(bandeja(b)));
+    // de cerca, sin vale: se manda de verdad y se le quita antes de cerrar el paquete (con todo bien firmado, como haría una app cambiada)
+    libreta = []; b = nuevo(); b._nearAuto = async () => false; let paso = 0, sigue = 0; const g = b._nqProof, on = b._onNearReq;
+    b._nqProof = function(q) { return g.call(this, q).then((si) => { paso = si ? 1 : 0; return si; }); }; b._onNearReq = function(d, q, t, si) { if (si !== undefined) sigue++; return on.call(this, d, q, t, si); };
+    await b._onNearReq('AA:BB', await sinSuyo(nq, malas.sin)); ok('V10b_de_cerca_sin_vale_no_entra', paso === 1 && sigue === 0 && b._reqStore('nexo_req_in').length === 0, paso + ' ' + sigue);
     const p = V && V.valePublico(s, RID);
     ok('V11_lo_que_sale_se_comprueba_y_no_dice_para_quien', !!p && p.k === PK && await firma('nexo-vale-1|' + p.k + '|' + p.m, p.f) && Object.keys(p).sort().join() === 'f,k,m' && JSON.stringify(p).indexOf(s.s) < 0 && JSON.stringify(p).toLowerCase().indexOf(RID) < 0, JSON.stringify(p));
   } catch (e) { ok('sin_excepcion', false, (e && e.stack) || e); }
