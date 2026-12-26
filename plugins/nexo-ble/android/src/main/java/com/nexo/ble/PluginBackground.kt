@@ -395,6 +395,10 @@ internal fun NexoBlePlugin.netBgOnMessage(nx: String, name: String, msgId: Strin
     // plano se renueva el wakelock (rxWake), igual que por Bluetooth y Wi-Fi, para que dé tiempo a avisar antes de que
     // el teléfono vuelva a dormir.
     if (appInBackground) rxWake()
+    if (relevoOyo { netBgAvisa(nx, name, msgId, isCall, group, video, paquete) }) return // F-197: la app está a la vista: que lo recoja ella
+    netBgAvisa(nx, name, msgId, isCall, group, video, paquete)
+}
+private fun NexoBlePlugin.netBgAvisa(nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean, paquete: String) {
     // 3172 (dueño 17-11): como por Bluetooth (backgroundNotify), el chat ABIERTO no avisa en un parpadeo a segundo plano (< 15 s,
     // BgNotifyPolicy): lo está leyendo y la app lo muestra al volver. Pasado ese margen (pantalla apagada) avisa como siempre.
     // Las llamadas suenan igual (perder una es peor que un aviso de más; la app no la duplica).
@@ -436,6 +440,7 @@ internal fun NexoBlePlugin.netBgConfigImpl(call: PluginCall) {
 // al volver sin esperar a los relés (ver NetBg.daForApp)
 internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
     // 03-12: sin escucha viva (el proceso murió y la app arranca en frío) lo guardado en disco se recoge igual
+    relevoRecoge() // antes de leer: lo que entre después cuenta como no recogido
     val tanda = try { netBgShared?.daForApp() ?: NetForApp.daFile((appCtx ?: activity.applicationContext).filesDir) } catch (e: Exception) { NetForApp.Tanda(emptyList()) }
     val arr = JSArray()
     for (s in tanda.evs) arr.put(s)

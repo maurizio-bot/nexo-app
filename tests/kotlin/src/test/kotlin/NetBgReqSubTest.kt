@@ -49,13 +49,16 @@ class NetBgReqSubTest {
         try {
             for (q in listOf("nxaaaaaaaa" to 3, "nxdddddddd" to 6)) {
                 w.write("{\"req\":{\"from\":\"${q.first}\",\"to\":\"nxbbbbbbbb\",\"t\":\"req\",\"name\":\"Luis\",\"ago\":${q.second * 86_400}}}\n"); w.flush()
-                while (true) { val l = rd.readLine() ?: fail("el relé se cerró"); if (l.startsWith("PUBLISHED ")) break }
+                while (true) { val l = rd.readLine() ?: fail("el relé se cerró"); if (l.startsWith("ERROR")) fail(l); if (l.startsWith("PUBLISHED ")) { assertEquals("PUBLISHED true", l.trim()); break } }
             }
-            val avisos = CopyOnWriteArrayList<String>(); val bg = NetBg({ _, _, _, _, _, _ -> }, onRequest = { avisos.add(it.from) })
+            NetBgViejas.etiquetas("nxbbbbbbbb"); NetBgViejas.hecho(url, System.currentTimeMillis()) // peor caso: a otra prueba le tocó este mismo puerto, y «una vez al día» ya estaba gastada
+            NetBgViejas.olvida()
+            val dicho = CopyOnWriteArrayList<String>(); val avisos = CopyOnWriteArrayList<String>(); val bg = NetBg({ _, _, _, _, _, _ -> }, { dicho.add(it) }, onRequest = { avisos.add(it.from) })
             // la marca va por delante (oyó otras cosas hace 10 min): lo de esos días se pide con la suya
             bg.configure("nxbbbbbbbb", listOf(url), System.currentTimeMillis() - 600_000, emptyList()); bg.start()
-            val t0 = System.currentTimeMillis(); while (avisos.isEmpty() && System.currentTimeMillis() - t0 < 10_000) Thread.sleep(100)
-            Thread.sleep(1000); bg.stop(); assertEquals(listOf("nxaaaaaaaa"), avisos.toList())
+            // el hecho, no un rato: el relé da lo guardado del más viejo al más nuevo, así que al llegar la de 3 días la de 6 ya habría llegado. El minuto, para no colgarse
+            val t0 = System.nanoTime(); while (avisos.isEmpty() && System.nanoTime() - t0 < 60_000_000_000L) Thread.sleep(20)
+            bg.stop(); assertEquals(listOf("nxaaaaaaaa"), avisos.toList(), "$dicho")
         } finally { try { w.close() } catch (e: Exception) { }; p.destroy() }
     }
 

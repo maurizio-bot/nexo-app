@@ -14,6 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Nexbeat gasta menos datos y batería cuando no lo usas.
+- Al salir de la app y volver, los mensajes siguen llegando sin hueco.
+- Si alguien cuelga antes de que tu teléfono suene, queda «Llamada perdida» y ya no suena después.
+</es-419>
+<it-IT>
+- Nexbeat consuma meno dati e batteria quando non lo usi.
+- Quando esci dall’app e torni, i messaggi continuano ad arrivare senza vuoti.
+- Se qualcuno riattacca prima che il telefono squilli, resta «Chiamata persa» e non squilla dopo.
+</it-IT>
+<en-US>
+- Nexbeat uses less data and battery when you’re not using it.
+- When you leave the app and come back, messages keep arriving without a gap.
+- If someone hangs up before your phone rings, you see “Missed call” and it no longer rings afterwards.
+</en-US>
+<pt-BR>
+- O Nexbeat gasta menos dados e bateria quando você não está usando.
+- Ao sair do app e voltar, as mensagens continuam chegando sem intervalo.
+- Se alguém desligar antes de o telefone tocar, fica “Chamada perdida” e ele não toca depois.
+</pt-BR>
+<fr-FR>
+- Nexbeat consomme moins de données et de batterie quand tu ne l’utilises pas.
+- Quand tu quittes l’app et y reviens, les messages continuent d’arriver sans trou.
+- Si quelqu’un raccroche avant que ton téléphone sonne, il reste « Appel manqué » et il ne sonne plus ensuite.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3905 (F-204 y F-205; 26-12-2026)
+<es-419>
 - 11 idiomas nuevos: persa, urdu, birmano, suajili, amárico, bengalí, pastún, nepalí, hausa, criollo haitiano y malgache.
 - El pulpito de cuando alguien escribe se va a los 3 segundos de que deja de escribir.
 - El latigazo ahora se llama «Sacudida».
@@ -38,9 +68,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Le petit poulpe de saisie disparaît 3 secondes après que la personne arrête d’écrire.
 - Le coup de fouet s’appelle maintenant « Secousse ».
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3902 (F-161 y F-196; 26-12-2026)
 <es-419>

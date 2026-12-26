@@ -114,4 +114,29 @@ class OutboxRitmoCableadoTest {
             assertEquals(1, pubs[1].getInt("ok"), "al otro relé llega una sola vez (sin ráfaga): ${pubs[1]}")
         } finally { try { bg?.stop() } catch (e: Throwable) { }; relays.close(); peer.close() }
     }
+
+    // F-197: con la app a la vista y el nativo aún escuchando, la bandeja la lleva la app: nada sale dos veces
+    @Test fun enElRelevoDeVueltaPublicaLaAppNoElNativo() {
+        val relays = node("multi", "2"); val peer = node("peer")
+        var bg: NetBg? = null
+        try {
+            val urls = JSONArray(relays.await("URLS ")).let { a -> (0 until a.length()).map { a.getString(it) } }
+            val pkA = relays.ask("PK", "PK "); val pkB = peer.await("PK ")
+            val n0 = peer.lines.size
+            peer.send(JSONObject().put("cfg", JSONObject().put("me", B).put("relays", JSONArray(urls)).put("lastSeen", System.currentTimeMillis() - 60_000)
+                .put("contacts", JSONArray().put(JSONObject().put("nx", A).put("name", "Ana").put("pk", pkA)))).toString())
+            val cfg = NetBgSaved.fromApp(JSONObject(peer.await("CFG ", n0)))
+            val logs = CopyOnWriteArrayList<String>()
+            val b = NetBg({ _, _, _, _, _, _ -> }, { logs.add(it) }); bg = b
+            b.configure(cfg.me, cfg.relays, cfg.since, cfg.contacts)
+            val p = """{"v":1,"type":"chat","from":"$B","to":"","ts":1,"seq":7,"msgId":"msg_1","payload":{"text":"e2:AAAA"},"ss":1,"nt":1,"dn":"$A"}"""
+            b.outboxSet(listOf(NetOutbox.Item("msg_1", A, p, System.currentTimeMillis(), "tok")), "tokB", "https://toque.example/despierta")
+            b.relevo = true; b.setNet("wifi"); b.start(); b.outboxKick("internet validado")
+            fun ok() = JSONArray(relays.ask("PUBS", "PUBS ")).let { a -> (0 until a.length()).sumOf { a.getJSONObject(it).getInt("ok") } }
+            Thread.sleep(6_000L) // más de una vuelta del bucle (5 s)
+            assertEquals(0, ok(), "en el relevo no publica: $logs"); assertEquals(0L, b.outbox.get("msg_1")?.okAt ?: 0L)
+            b.relevo = false; b.outboxKick("se ocultó otra vez")
+            assertTrue(until(15000) { (b.outbox.get("msg_1")?.okAt ?: 0L) > 0 }, "de nuevo oculta, sale: $logs")
+        } finally { try { bg?.stop() } catch (e: Throwable) { }; relays.close(); peer.close() }
+    }
 }

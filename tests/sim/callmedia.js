@@ -553,14 +553,14 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
       x.avance(1000); x.m.play(pk[9]); x.avance(60); x.m.play(pk[10]);
       r.f1b_plc_fresco = { plc: x.m.stats().plc }; x.m.stop();
     }
-    // (g) recorte forzado: > 0,4 s por delante se tira aunque suene (acotado)
+    // (g) tope: la voz se guarda hasta 0,6 s por delante (F-126); lo que pase de ahí se tira aunque suene (el retraso queda acotado)
     {
       const x = rx(); await x.m.start().catch(() => ({}));
       x.avance(40); x.m.play(pk[0]); const c = x.ctx(); c.currentTime = 100;
-      let rec0 = x.m.stats().recortes;
-      for (let k = 1; k < 12; k++) { x.avance(1); x.m.play(pk[k]); } // ráfaga con voz: se acumula por delante
+      const vt0 = x.m.stats().vozTirada, manda = Math.min(pk.length - 1, 24);
+      for (let k = 1; k <= manda; k++) { x.avance(1); x.m.play(pk[k]); } // ráfaga con voz: se acumula por delante
       const maxAdel = Math.max.apply(null, x.e.starts.map((q) => q.t - 100).filter((v) => v > -50));
-      r.f1b_recorte_forzado = { recortes: x.m.stats().recortes - rec0, max_adelanto: maxAdel }; x.m.stop();
+      r.f1b_recorte_forzado = { mandados: manda, tirados: x.m.stats().vozTirada - vt0, max_adelanto: maxAdel }; x.m.stop();
     }
   }
   // --- 2772 ---
@@ -768,7 +768,7 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
     f1b_desorden: r.f1b_desorden.plc_orden === 0 && r.f1b_desorden.tarde_orden === 0 && r.f1b_desorden.plc_final === 1 && r.f1b_desorden.tarde_final >= 1,
     f1b_keepalive: r.f1b_keepalive.j1 <= r.f1b_keepalive.j0 + 5,
     f1b_plc_fresco: r.f1b_plc_fresco.plc === 0,
-    f1b_recorte_forzado: r.f1b_recorte_forzado.recortes >= 1 && r.f1b_recorte_forzado.max_adelanto <= 0.41,
+    f1b_recorte_forzado: r.f1b_recorte_forzado.tirados >= 1 && r.f1b_recorte_forzado.max_adelanto > 0.41 && r.f1b_recorte_forzado.max_adelanto <= 0.61,
     f1c_worklet: r.f1c_worklet.usa_worklet && r.f1c_worklet.modulo === 1 && r.f1c_worklet.sin_script && r.f1c_worklet.lotes.length === 2 && r.f1c_worklet.lotes.every((n) => n === 960) && r.f1c_worklet.puerto_cerrado && r.f1c_worklet.desconectado,
     f1c_respaldo_512: r.f1c_respaldo_512.tamanos.length === 1 && r.f1c_respaldo_512.tamanos[0] === 512 && r.f1c_respaldo_512.lotes.length === 2 && r.f1c_respaldo_512.lotes.every((n) => n === 960) && r.f1c_respaldo_512.falla_modulo_tamanos[0] === 512,
     f1c_processorerror: r.f1c_processorerror.tenia_manejador && r.f1c_processorerror.tamanos.length === 1 && r.f1c_processorerror.tamanos[0] === 512 && r.f1c_processorerror.lotes_tras === 1 && r.f1c_processorerror.nodo_muerto_desconectado && r.f1c_processorerror.puerto_cerrado,

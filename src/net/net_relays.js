@@ -129,6 +129,7 @@ export const netRelays = {
         try { if (typeof window.NEXO_noteConnect === 'function') window.NEXO_noteConnect('internet', Date.now() - self._netChangeAt); } catch (e) {}
         self._netChangeAt = 0;
       }
+      self._sinRedFin(); // F-191
       if (self._openCount() === 1) {
         self._deafEnd(Date.now()); // a0 (diag. S24 3239 16:49): fin del rato sin relés (no cuenta como silencio de nadie)
         console.log('[NET] Conectado a internet por ' + (self._isOwn(url) ? 'el relé propio ' + _relayHost(url) : 'relés públicos')); // i18n-ok: registro
@@ -152,7 +153,7 @@ export const netRelays = {
       var stableFor = r.openedAt ? (Date.now() - r.openedAt) : 0; r.openedAt = 0;
       r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.eoseOnce = false;
       // P5: decide el retraso (reintento normal con backoff, o apartar el relé si flapea y quedan otros)
-      var delay = self._noteRelayClose(r, url, stableFor);
+      var delay = self._noteRelayClose(r, url, stableFor); if (!r.gw && !r._sidelined && self._cerroDormido(stableFor)) { delay = 0; r.retryAt = 0; setTimeout(function() { if (!r.ws && self.relays.get(url) === r) self._connect(url); }, 0); } r.reintentoMs = delay; // F-197
       if (r._sidelined) { if (!r._sidelinedLog) { console.log('[NET] Relé inestable ' + _relayHost(url) + ': lo aparto ~' + Math.round(delay / 60000) + ' min (' + (self._neverOpens(r) ? 'no abre: ' + r.fails + ' intentos seguidos' : 'se cae sin parar') + ')'); r._sidelinedLog = true; } }
       else { r._sidelinedLog = false; }
       // 01-12 (dueño 28-11 «el diagnóstico debe salir completo»; diag. S24 3190 30-11 21:44: 6 de 9 relés cerrados con buen Wi-Fi y ninguna
@@ -414,7 +415,7 @@ export const netRelays = {
     console.log('[NET] Cambio de red: ' + nm(prev) + ' → ' + nm(t) + burst + (t === 'none' ? ': espero a que vuelva' : ': reconecto los relés ya')); // i18n-ok: registro para el diagnóstico
     medRed(); self._lastNetChangeAt = Date.now(); // escalón 3: «primer mensaje tras un cambio de red» y reinicio del calendario Bluetooth
     try { if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new CustomEvent('nexo:net:change', { detail: { type: t } })); } catch (e) {}
-    if (t === 'none') { self._netChangeAt = 0; self._netTryAt = 0; self._noNet = true; return; } // 3185: el reloj se para sin red
+    if (t === 'none') { self._netChangeAt = 0; self._netTryAt = 0; self._noNet = true; self._sinRed(); return; } // 3185: el reloj se para sin red
     self._noNet = false; self._sinSalidaAt = 0; // F-BTSINRED-b: la red nueva tiene su margen
     // 3193: el tipo de red manda ya en las suscripciones que se rehacen ahora (sin esperar a la consulta del latido)
     // Grande 14 E2, CAMBIOS (2) a38bf0a: el COSTO no se adivina por el tipo (el hotspot de otro teléfono es Wi-Fi de pago; unos datos
