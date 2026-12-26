@@ -94,6 +94,16 @@ internal fun relayPowerOk(ctx: Context): Boolean = try {
 internal fun NexoBlePlugin.getPowerStatusImpl(call: PluginCall) {
     try {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager
+        // F-210 (medida del vídeo por formato, call_chip.js: cada 10 s como mucho en videollamada): solo corriente, temperatura y si carga; nada más se lee
+        if (call.getBoolean("corriente", false) == true) {
+            val st = try { context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) } catch (e: Throwable) { null }
+            val o = JSObject().put("charging", bm.isCharging || (st?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0)
+            val ua = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+            if (ua != Int.MIN_VALUE) o.put("ua", ua)
+            val t = st?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+            if (t > -500 && t < 1500) o.put("temp", t / 10.0)
+            call.resolve(o); return
+        }
         val level = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
         val charging = bm.isCharging
         val pm = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager

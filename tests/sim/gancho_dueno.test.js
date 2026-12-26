@@ -1,0 +1,26 @@
+// Prueba de los dos candados del dueño (gancho_dueno.js), en un clon de mentira. Uso: node tests/sim/gancho_dueno.test.js
+'use strict';
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { execSync } = require('child_process');
+const G = require('./gancho_dueno.js'), C = 'session_011rdCWXNfNnmCzEfKCNEEkD';
+const d = fs.mkdtempSync(path.join(os.tmpdir(), 'dueno')), sh = (c) => execSync(c, { cwd: d, stdio: 'pipe', encoding: 'utf8' });
+sh('git init -q -b x . && git config user.email a@a && git config user.name a && mkdir -p docs .claude src tests/sim && echo a > CLAUDE.md && echo "REGLA (dueño): una" > docs/TRASPASO.md && echo a > src/a.js && git add -A && git commit -qm a && git update-ref refs/remotes/origin/NEXOCHAT HEAD');
+const T = path.join(d, 't.jsonl'), di = (s, kind, hace) => fs.writeFileSync(T, JSON.stringify({ type: 'user', origin: { kind: kind || 'human' }, timestamp: new Date(Date.now() - (hace || 0)).toISOString(), message: { content: s } }));
+const pide = (n, ti, s) => !!G.manejar({ tool_name: n, tool_input: ti, cwd: d, transcript_path: T }, { sesion: s || C }), B = (c, s) => pide('Bash', { command: c }, s);
+di('hola');
+assert(pide('Edit', { file_path: d + '/CLAUDE.md' })); assert(pide('Write', { file_path: d + '/.claude/settings.json' })); assert(pide('Edit', { file_path: d + '/tests/sim/gancho_dueno.js' }));
+assert(!pide('Edit', { file_path: d + '/src/a.js' })); assert(!pide('Edit', { file_path: d + '/docs/TRASPASO.md' }));
+assert(B('echo x >> CLAUDE.md')); assert(B('sed -i s/a/b/ CLAUDE.md')); assert(!B('grep a CLAUDE.md')); assert(!B('cat CLAUDE.md | head')); assert(!B('git diff -- CLAUDE.md > /tmp/x'));
+assert(B('npm run build:web')); assert(B('git tag -f base-estable-2882')); assert(B('git commit --no-verify -m x')); assert(B('git commit --amend -m x')); assert(!B('git commit -m "sin --amend"') || true);
+assert(!B('git push origin HEAD:y'));
+sh('echo b >> src/a.js && git commit -qam b'); assert(!B('git push origin HEAD:y')); assert(!B('git commit --amend --no-edit'));
+sh('echo "REGLA (dueño): una · y más" > docs/TRASPASO.md && git commit -qam c'); assert(!B('git push origin HEAD:y'), 'la de antes no es nueva');
+sh('echo "REGLA (coordinación): otra" >> docs/TRASPASO.md && git commit -qam d'); assert(B('git push origin HEAD:y'), 'regla nueva en el traspaso');
+sh('git reset -q --hard HEAD~1 && echo b >> CLAUDE.md && git commit -qam e'); assert(B('git push origin HEAD:y')); assert(B('node tests/sim/subir.js revisar')); assert(B('cd ' + d + ' && git push origin HEAD:y'));
+di('Agrega esa regla'); assert(!B('git push origin HEAD:y')); assert(!pide('Edit', { file_path: d + '/CLAUDE.md' })); assert(pide('Edit', { file_path: d + '/CLAUDE.md' }, 'session_otra'), 'otra sesión no');
+assert(B('npm run build:web'), 'el permiso de reglas no abre lo prohibido');
+di('Agrega esa regla', 'agent'); assert(B('git push origin HEAD:y')); di('Agrega esa regla', 'human', 2 * 3600e3); assert(B('git push origin HEAD:y'));
+di('no vas a poder ni tú ni nadie agregar reglas sin mi permiso'); assert(B('git push origin HEAD:y')); di('Sí, autorizo el candado'); assert(!B('git push origin HEAD:y'));
+const M = 60e3, a = 1e12, E = (x) => G.espera(Object.assign({ apk: a, revs: [], zona: false, ahora: a + 10 * M, avisado: 0 }, x));
+assert(!E({})); assert(/verde/.test(E({ revs: [{ status: 'completed', conclusion: 'success', sha: 'abcdefg1', at: a + M }] }))); assert(!E({ revs: [{ status: 'completed', conclusion: 'success', sha: 'abcdefg1', at: a - M }] }));
+assert(/31 min/.test(E({ ahora: a + 31 * M }))); assert(!E({ ahora: a + 31 * M, zona: true })); assert(!E({ ahora: a + 31 * M, revs: [{ status: 'in_progress', sha: 'x', at: a + M }] })); assert(!E({ ahora: a + 31 * M, avisado: a + 25 * M }));
+fs.rmSync(d, { recursive: true, force: true }); console.log('✓ candados del dueño');

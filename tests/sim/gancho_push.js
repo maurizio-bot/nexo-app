@@ -106,6 +106,7 @@ if (require.main === module) {
   process.stdin.on('end', () => {
     let r = null;
     try { r = manejar(JSON.parse(s)); } catch (e) { /* entrada rara: no estorba */ }
+    if (!r) try { r = require('./gancho_dueno').manejar(JSON.parse(s)); } catch (e) { /* candados del dueño (26-12): un fallo suyo no estorba */ }
     if (r) process.stdout.write(JSON.stringify(r));
     process.exit(0);
   });

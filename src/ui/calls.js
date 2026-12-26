@@ -21,6 +21,7 @@ import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo v
 import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 import { corta } from './corta.js'; // F-167
+import { claveDiag, tocaDiag } from './call_ritmo.js'; // F-210: el diagnóstico, una tanda por minuto o cuando algo cambia
 import { sumaTramas, tramasTexto } from './call_tramas.js'; // F-126
 
 var RING_MS = 45000;
@@ -513,6 +514,9 @@ export class Calls {
         wantSlides: function() { return self.call === c && self._slidesLink(c); },
         wantCamSlides: function() { return self.call === c && self._camSlidesLinkOk(self._link(c.nx), c.nx); },
         camSlideMs: function() { return self._camSlideMs(self._link(c.nx), c.nx); },
+        // F-210: vídeo por el chip: reloj de la llamada (turnos), solo por conexión directa, y decirle al otro que siga en VP8 (en el estado 'c')
+        chip: { desde: function() { return self.call === c && c.state === 'active' ? c.startedAt : 0; }, directa: function() { return /^(lan|p2p):/.test(String(self._link(c.nx))); },
+          aviso: function() { c.sinChip = true; var di = function() { if (self.call === c) self._sendState(c); }; di(); setTimeout(di, 400); } },
         // Ronda 2769: la imagen del otro se paró: que mande una completa ('k'); estado de mi cámara y micrófono ('c')
         onNeedKey: function() { if (self.call === c) self._sendPacket(new Uint8Array([1]), 'k'); },
         onState: function(s) {
@@ -584,7 +588,7 @@ export class Calls {
       if (gap > rmax) { self._signal(cc.nx, 'end'); self._finish('lost', false); return; }
       var recon = gap > wmin;
       if (recon !== !!cc.reconnecting) self._set({ reconnecting: recon });
-      if (Date.now() - (cc.diagAt || cc.startedAt) >= DIAG_EVERY_MS) { cc.diagAt = Date.now(); self._diag(cc, ''); }
+      if (Date.now() - (cc.diagAt || cc.startedAt) >= DIAG_EVERY_MS) { cc.diagAt = Date.now(); self._diagRitmo(cc); }
       // Ronda 2769: el estado se repite cada 5 s (un aviso perdido no deja al otro con lo de antes)
       if (cc.camState && Date.now() - (cc.stateAt || 0) >= DIAG_EVERY_MS) self._sendState(cc);
     }, 1000);
@@ -596,17 +600,22 @@ export class Calls {
     // (ronda 2772: front = cámara de delante: el otro la ve en espejo, si lo tiene puesto)
     // (13-11: scr = estoy compartiendo la pantalla; las versiones anteriores lo ignoran)
     // (3155: vid = es videollamada; si el otro la tenía de voz, pasa a vídeo sin colgar)
-    this._sendPacket(new TextEncoder().encode(JSON.stringify({ cam: c.camState || 'none', mic: c.micState || 'on', front: (c.facing || 'user') === 'user', scr: !!c.screen, vid: !!c.video, ch: !!c.chica })), 'c');
+    this._sendPacket(new TextEncoder().encode(JSON.stringify({ cam: c.camState || 'none', mic: c.micState || 'on', front: (c.facing || 'user') === 'user', scr: !!c.screen, vid: !!c.video, ch: !!c.chica, nh: c.sinChip ? true : undefined })), 'c');
   }
 
   // ¿Se ve la imagen del otro? (si no, la pantalla muestra su foto y el motivo en vez de negro)
   remoteVideoLive() { var m = this.call && this.call.media; return !m || typeof m.remoteLive !== 'function' || m.remoteLive(); }
 
+  // F-210: se mira cada 5 s y se escribe una vez por minuto, o en el momento si algo cambió o va mal (call_ritmo.js)
+  _diagRitmo(c) {
+    try { callPowerTick(c); } catch (e) {} // 3256: una muestra de batería y temperatura por minuto
+    var m = c.media && typeof c.media.stats === 'function' ? c.media.stats() : null, q = tocaDiag(c, Date.now(), claveDiag(c, m, this.stats, this._link(c.nx)));
+    if (q === 'si') this._diag(c, ''); else if (q === 'eco') this._vpTick(c);
+  }
   // Ronda 2761 (informe del dueño: en una videollamada un teléfono no oía nada): al diagnóstico cada 5 s y al colgar,
   // para ver dónde se pierde la voz: enviada / recibida / reproducida, nivel del micrófono, camino y estado del audio
   _diag(c, prefix) {
     var m = c.media && typeof c.media.stats === 'function' ? c.media.stats() : null, st = this.stats;
-    try { callPowerTick(c); } catch (e) {} // 3256: una muestra de batería y temperatura por minuto
     _outDiag(); // 3278: por qué volumen de Android suena de verdad la llamada (llamada / multimedia)
     var link = this._link(c.nx), pct = function(x) { return Math.round((x || 0) * 1000) / 10 + ' %'; };
     this._vpTick(c);
@@ -755,6 +764,7 @@ export class Calls {
         var ch = !!(s2 && s2.ch === true); // F-141: me ve en miniatura
         var nueva = Number(p.s) > (cc.cMax || 0); if (nueva) cc.cMax = Number(p.s); // uno atrasado (otro camino, sin orden) no la devuelve a pequeña
         if (s2 && nueva && ch !== !!cc.peerChica) { cc.peerChica = ch; if (cc.media && typeof cc.media.achica === 'function') cc.media.achica(ch); }
+        if (s2 && s2.nh === true && !cc.peerSinChip) { cc.peerSinChip = true; if (cc.media && typeof cc.media.sinChip === 'function') cc.media.sinChip(); } // F-210: no puede con H.264
         var front = s2 && typeof s2.front === 'boolean' ? s2.front : null; // ronda 2772 (las versiones anteriores no lo mandan)
         var scr = !!(s2 && s2.scr === true); // 13-11: el otro comparte su pantalla
         if (s2 && s2.vid === true && !cc.video) { self._peerToVideo(cc); _emit(self._ev, self.state()); } // 3155

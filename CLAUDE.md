@@ -12,10 +12,13 @@ App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/ne
 ## Comandos
 - Probar en local: solo la prueba de la tarea, `node tests/sim/zona.js <prueba>.js` (una sola prueba nombrada; sin argumento zona.js se niega fuera del CI) (roja antes, verde después). La zona completa no se corre en local: la hace el CI.
 - Antes de cada subida a `rev/*` (dueño 23-12): `git fetch origin NEXOCHAT` y `node tests/sim/zona.js --cambio`: las rápidas y las que toca la rama, tope 10 min, todas las rojas de una vez. Con roja no se sube. Se corre mientras el turno está ocupado, no después.
+- Tras un rojo se revisa SOLO lo rojo (dueño 26-12: «la revisión completa va en contra de mi regla»): corregido, se corre esa prueba y se sube; `--cambio` no se repite.
 - Revisar en CI: `node tests/sim/subir.js revisar` (rama `rev/*`). Publicar un verde: `node tests/sim/subir.js publicar <sha>`.
 - Una APK cuenta solo si sale en `gh api repos/maurizio-bot/nexo-app/releases`. Detalle: skills `subir` y `relevo`.
 
 ## Prohibiciones duras
+- Agregar, cambiar o quitar reglas o candados sin permiso escrito del dueño: «no vas a poder ni tú ni nadie agregar reglas sin mi permiso» (26-12).
+- Brincarse las reglas: «no pueden brincarse las reglas» (26-12). Los dos candados: `tests/sim/gancho_dueno.js`.
 - Apagar, cambiar, quitar o rodear el vigilante de paros o su candado, por ningún medio (tampoco con un programa aparte). Nadie: ni coordinación ni ejecutoras; solo el dueño (24-12).
 - Arreglo sin prueba roja previa por el camino real; publicar sin rev/* verde; amend tras un rojo; apilar sobre un rev/* rojo.
 - Bajar AES, reutilizar IV/nonces, quitar AAD, firma o sincronización. Cerrar o recortar caminos (BT, Wi-Fi, Wi-Fi Direct, internet, puente).

@@ -68,6 +68,7 @@ export const netCal = {
     this._calStats.causas.AVISO = (this._calStats.causas.AVISO || 0) + 1;
     this._calSave();
   },
+  calDe(nexoId, id) { return this._cal().get(this._calKey(_nid(nexoId), id)); }, // F-208: lo apuntado de ese mensaje
   _calAvisoViejo(k, p) { var a = typeof p === 'string' && this._calAviso && this._calAviso.get(k); return !!(a && a.p !== p); }, // ¿lleva el aviso anterior?
   // Un sobre de ese mensaje sale ahora
   calSale(nx, id, chars, now, p) {

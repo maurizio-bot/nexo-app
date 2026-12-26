@@ -234,7 +234,10 @@ jobs:
       - name: Pruebas Kotlin (JVM)
         if: steps.reuso.outputs.kotlin != 'reusa'
         working-directory: ./tests/kotlin
-        run: (cd ../.. && bash tests/sim/build.sh wip) && gradle --no-daemon test
+        # 26-12 (dueño: «se revisa solo la parte roja»): KT_PRUEBAS = las clases rojas y las que toca lo cambiado (kotlin_rojo.js); vacío = todas
+        env:
+          KT_PRUEBAS: ${{ steps.reuso.outputs.pruebas }}
+        run: (cd ../.. && bash tests/sim/build.sh wip) && gradle --no-daemon test $KT_PRUEBAS
 
   # MAPA SOLO EN NEXOCHAT (dueño 12-12 20:05): tras publicar (en paralelo con `build`, que no lo espera) se mide qué funciones de la app
   # ejecuta cada prueba (cobertura_hook.js), en 12 partes. Lo usan la zona (cobertura_baja.js) y el CI incremental (reuso_ci.js).

@@ -3,6 +3,7 @@
  * el contacto aparece o desaparece por Wi-Fi (lan:) o internet (net:), paquetes que llegan por ahí, buzón de
  * internet y por dónde va cada contacto (linkOf).
  */
+import { desperto } from './ble_aviso_otra.js'; // F-208
 import { usoPaquete } from '../core/diag/uso_datos.js';
 import { t } from './i18n.js';
 import { valeAlContacto } from '../core/senal/vale.js'; // F-104
@@ -228,6 +229,7 @@ export const BLE_LINK_METHODS = {
     if (this.relay) this.relay.onLinkChange();
     this._processPendingMessages(id);
     this._avisar(nx, 'enlace_nuevo');
+    desperto(this, nx); if (this.ackSystem && typeof this.ackSystem._reofAvisos === 'function') this.ackSystem._reofAvisos(nx); // F-208
     if (this.ackSystem && typeof this.ackSystem.repiteLeidos === 'function') this.ackSystem.repiteLeidos(nx); // F-113
     try { if (typeof this._p2Upgrade === 'function') this._p2Upgrade(nx, id); } catch (eP) {} // SEG-4: ¿sigue en el protocolo 1? se le pide el 2
     try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'en línea por internet'); } catch (e) { _rutaErr(this, 'upgradeLinks.net', e); } // 3080

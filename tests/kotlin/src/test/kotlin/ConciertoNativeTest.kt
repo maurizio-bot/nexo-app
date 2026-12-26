@@ -21,7 +21,9 @@ class ConciertoNativeTest {
     private val kA = ByteArray(32) { 1 }; private val kB = ByteArray(32) { 2 }
     private val salio = ArrayList<JSONObject>()
 
-    private fun busca() { val u = System.currentTimeMillis() + 600_000L; ConciertoNative.onMark(a, "$g.$u." + ConciertoCore.mark(kA, g, a, b, u).substringAfterLast('.')) }
+    private fun busca() { val u = System.currentTimeMillis() + 600_000L; ConciertoNative.onMark(a, "$g.$u." + ConciertoCore.mark(kA, g, a, b, u).substringAfterLast('.')); leido() }
+    // Lo primero que llega espera a que otro hilo lea lo guardado (PrimeroLee, F-157): la prueba sigue cuando ese hilo acaba, no antes
+    private fun leido() { Thread.getAllStackTraces().keys.filter { it.name == "nexo-primero-lee" }.forEach { it.join() } }
     private fun repaso() { val r = synchronized(Handler.luego) { Handler.luego.first { it.second == ConciertoCore.LOC_MS }.also { Handler.luego.remove(it) } }; r.first.run() }
     private fun gps(tomadaHace: Long) = LocationManager.unico.oye!!.onLocationChanged(Location("gps", 19.4326, -99.1332, 8f, 0L, (SystemClock.ahora - tomadaHace) * 1_000_000L))
 
@@ -40,7 +42,7 @@ class ConciertoNativeTest {
         val hasta = System.currentTimeMillis() + 3_600_000L
         fun k(x: ByteArray) = Base64.getEncoder().encodeToString(x)
         ConciertoNative.setModes(Context(), JSONObject().put("me", b).put("modes", JSONArray().put(JSONObject().put("g", g).put("u", hasta).put("k", k(kB))
-            .put("mem", JSONArray().put(JSONObject().put("nx", a).put("u", hasta).put("k", k(kA)))))).toString())
+            .put("mem", JSONArray().put(JSONObject().put("nx", a).put("u", hasta).put("k", k(kA)))))).toString()); leido()
         salio.clear()
     }
     @AfterTest fun quita() { ConciertoNative.setModes(Context(), "{}"); OutboxBle.current = null; OutboxBle.ccHook = null; com.nexo.ble.NetBg.ccHook = null; MutedChats.clear() }
