@@ -27,6 +27,6 @@ const fs = require('fs'); const path = require('path'); const { importSrc } = re
   ok('6a_hoja_existe', fs.existsSync(path.join(root, 'src/ui/group_estado_ui.js')), 0);
   ok('6b_main_la_instala', /installGroupStatusSheet\(\)|installGroupStatusSheet\);/.test(fs.readFileSync(path.join(root, 'src/main.js'), 'utf8')), 0);
   const langs = fs.readdirSync(path.join(root, 'src/ui/i18n')).filter((x) => /_b\.js$/.test(x));
-  ok('6c_18_idiomas', langs.length === 18 && langs.every((x) => /gst_title/.test(fs.readFileSync(path.join(root, 'src/ui/i18n', x), 'utf8'))), langs.length);
+  ok('6c_18_idiomas', langs.length === 29 && langs.every((x) => /gst_title/.test(fs.readFileSync(path.join(root, 'src/ui/i18n', x), 'utf8'))), langs.length);
   process.stdout.write('L6GRUPOLISTA ' + JSON.stringify({ fallos: f, resultado: f.length ? 'FALLO' : 'OK' }) + '\n'); process.exit(f.length ? 1 : 0);
 })().catch((e) => { process.stdout.write('L6GRUPOLISTA FALLO ' + (e && e.stack) + '\n'); process.exit(1); });

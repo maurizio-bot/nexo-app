@@ -847,12 +847,12 @@ export default {
   evid_export_ask: "O arquivo é salvo em Downloads e não é criptografado: qualquer pessoa que abrir poderá ler. Exportar?",
   evid_export_fail: "Não foi possível exportar.",
   evid_exported: "Salvo em Downloads/Nexbeat.",
-  lat_t: "Chicote", // D-9: látigo
-  lat_txt: "🐙 Chicotada!",
-  lat_uno: "O chicote é entre duas pessoas (abra a conversa de um contato)",
-  lat_seg: "Espere {n} s para outra chicotada",
-  lat_off: "Chicote: sem tremor nem som",
-  lat_on: "Chicote: voltar a sentir",
+  lat_t: "Sacudida", // D-9: látigo
+  lat_txt: "🐙 Sacudida!",
+  lat_uno: "A sacudida é entre duas pessoas (abra a conversa de um contato)",
+  lat_seg: "Espere {n} s para outra sacudida",
+  lat_off: "Sacudida: sem movimento nem som",
+  lat_on: "Sacudida: voltar a sentir",
   evid_cmp: "Deve ser a mesma que aparece no app.",
   prog_t: "Programar mensagem", // D-5: mensajes programados
   prog_b: "Programar",

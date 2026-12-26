@@ -119,7 +119,7 @@ const SHOTS = process.env.ENVIO_SHOTS || '';
   // la frase cabe en una línea en los 18 idiomas (se pone cada una en la misma burbuja, solo para medirla)
   const frases = fs.readdirSync(path.join(__dirname, '../../src/ui/i18n')).filter((f) => /^[a-z]{2}_b\.js$/.test(f)).map((f) => [f.slice(0, 2), (/\n  envio_por: "([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, '../../src/ui/i18n', f), 'utf8')) || [])[1]]);
   r.P8_dos_lineas = await A.evaluate((l) => { const e = document.querySelector('.nx-env-por'); if (!e) return ['sin frase']; const antes = e.textContent, m = []; l.forEach(([k, x]) => { e.textContent = x || ''; const g = document.createRange(); g.selectNodeContents(e); if (!x || new Set(Array.from(g.getClientRects()).map((c) => Math.round(c.top))).size !== 1) m.push(k); }); e.textContent = antes; return m; }, frases);
-  r.P8_18_idiomas = frases.length === 18 && r.P8_dos_lineas.length === 0;
+  r.P8_18_idiomas = frases.length === 29 && r.P8_dos_lineas.length === 0;
   // ---- P5: vuelve B ----
   radio.unblock(nA, nB);
   await B.evaluate(() => { if (!window.bleInterface.isScanning) { const b = document.getElementById('ble-scan-btn'); if (b) b.click(); } });

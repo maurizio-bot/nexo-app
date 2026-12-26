@@ -847,12 +847,12 @@ export default {
   evid_export_ask: "ファイルはダウンロードに保存され、暗号化されません。開いた人は誰でも読めます。書き出しますか？",
   evid_export_fail: "書き出せませんでした。",
   evid_exported: "ダウンロード/Nexbeat に保存しました。",
-  lat_t: "ムチ", // D-9: látigo
-  lat_txt: "🐙 ピシッ！",
-  lat_uno: "ムチは2人用です（連絡先のチャットを開いてください）",
+  lat_t: "シェイク", // D-9: látigo
+  lat_txt: "🐙 ゆさゆさ！",
+  lat_uno: "シェイクは2人用です（連絡先のチャットを開いてください）",
   lat_seg: "次まで{n}秒お待ちください",
-  lat_off: "ムチ：揺れと音なし",
-  lat_on: "ムチ：また感じる",
+  lat_off: "シェイク：動きと音なし",
+  lat_on: "シェイク：また感じる",
   evid_cmp: "アプリに表示されるものと同じはずです。",
   prog_t: "メッセージを予約", // D-5: mensajes programados
   prog_b: "予約",

@@ -1,6 +1,6 @@
 // D-9 (dueño 22-12): LÁTIGO. El botón del tentáculo sacude la conversación del otro, con sonido y vibración; cifrado, sin tope y
 // se puede silenciar.
-//  L1  el botón (clip) lo manda: en A sale «🐙 ¡Latigazo!»; en B, con el chat abierto, se sacude, suena y vibra; viaja cifrado como un texto
+//  L1  el botón (clip) lo manda: en A sale «🐙 ¡Sacudida!»; en B, con el chat abierto, se sacude, suena y vibra; viaja cifrado como un texto
 //      ({type:'nexo_txt', t, lat:1}: una versión vieja lee el texto);
 //  L2  uno cada 0,3 s: siete seguidos salen y se sienten los siete; en 8 s, diez: el undécimo dice cuánto falta y al pasar la pausa sale;
 //  L3  tres que llegan a la vez se sienten uno tras otro;
@@ -64,7 +64,7 @@ const unreadOf = (p, cid) => { try { const u = (p.win.bleInterface.unreadSummary
 // avisos de mensaje (no de llamada) de un chat desde la marca n0
 const msgNotifs = (n, chat, n0) => n.notifLog.slice(n0).filter((x) => x.chatId === chat && !x.call && !x.callEnd && !x.update);
 
-const LAT = (n) => JSON.stringify({ type: 'nexo_txt', t: '🐙 ¡Latigazo!' + (n || ''), lat: 1 });
+const LAT = (n) => JSON.stringify({ type: 'nexo_txt', t: '🐙 ¡Sacudida!' + (n || ''), lat: 1 });
 const sacudidas = (n) => logs.filter((l) => l.indexOf('[' + n + '] log: [LATIGO]') >= 0).length;
 const boton = (p) => { const b = $(p, '#latigo-btn'); if (b && !b.hidden) click(p.win, b); };
 const aviso = (p) => (($(p, '#perm-error-toast') || {}).textContent) || '';
@@ -95,7 +95,7 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   r.L7_archivo = B.win.__wav === fs.statSync(path.join(buildDir, 'dist/assets/latigo.wav')).size; await sleep(2000); r.L7_se_quita = !$(B, '#nx-tentaculo') && !$(A, '#nx-tentaculo');
   r.L1_viaja = m1 && JSON.parse(m1.content); r.L1 = [sacudidas('B'), B.win.__sones, vibra, sacudidas('A')];
   r.L1_clase = r.L1[0] === 1;
-  r.L1_burbuja = Array.from(B.win.document.querySelectorAll('.message .msg-content')).some((e) => e.textContent === '🐙 ¡Latigazo!');
+  r.L1_burbuja = Array.from(B.win.document.querySelectorAll('.message .msg-content')).some((e) => e.textContent === '🐙 ¡Sacudida!');
   r.L1_ok = r.L1_llega_s !== null && !!r.L1_viaja && r.L1_viaja.type === 'nexo_txt' && r.L1.join() === '1,1,2,0' && r.L1_clase && r.L1_burbuja;
 
   // ---------- L2 ----------
@@ -125,11 +125,11 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   // dueño 24-12: con sonido, suena y vibra; en vibración, solo vibra; en silencio o No molestar, solo se ve
   const como = async (m, d, n) => { modo = m; dnd = d; reloj(31000); s0 = sacudidas('B'); v0 = vibra; n0 = B.win.__sones; await manda(n); return [sacudidas('B') - s0, B.win.__sones - n0, vibra - v0].join(); };
   r.L4_modos = [await como('vibrate', false, 'v'), await como('normal', true, 'd'), await como('normal', false, 'n')];
-  r.L4_ok = /sin sacudida/.test(r.L4_opcion || '') && r.L4_callado === '0,0,0' && /volver a sentirlo/.test(r.L4_vuelve || '') && r.L4_silencio === '1,0,0' && r.L4_modos.join(' ') === '1,0,2 1,0,0 1,1,2';
+  r.L4_ok = /sin movimiento ni sonido/.test(r.L4_opcion || '') && r.L4_callado === '0,0,0' && /volver a sentirla/.test(r.L4_vuelve || '') && r.L4_silencio === '1,0,0' && r.L4_modos.join(' ') === '1,0,2 1,0,0 1,1,2';
 
   // ---------- L5 ----------
   await closeChat(B); reloj(31000); setVisible(B, false); await sleep(200); s0 = sacudidas('B'); const a0 = nB.notifLog.length; await manda('x');
-  r.L5_avisa_s = await waitFor(() => msgNotifs(nB, idA, a0).some((x) => /Latigazo/.test(x.text || '')), 10000); r.L5_cerrado = sacudidas('B') - s0;
+  r.L5_avisa_s = await waitFor(() => msgNotifs(nB, idA, a0).some((x) => /Sacudida/.test(x.text || '')), 10000); r.L5_cerrado = sacudidas('B') - s0;
   setVisible(B, true); await openChat(B, idA); await sleep(300); r.L5_al_abrir = sacudidas('B') - s0;
   await closeChat(B); await openChat(B, idA); await sleep(300); r.L5_otra_vez = sacudidas('B') - s0;
   r.L5_ok = r.L5_avisa_s !== null && r.L5_cerrado === 0 && r.L5_al_abrir === 1 && r.L5_otra_vez === 1;
@@ -153,16 +153,16 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   r.L8_ok = r.L8_primero_ya && r.L8_solo_uno && r.L8_todos;
 
   const { importSrc } = require('./srcmod'); r.L6_faltan = [];
-  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
+  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh', 'fa', 'ur', 'my', 'sw', 'am', 'bn', 'ps', 'ne', 'ha', 'ht', 'mg']) {
     const T = (await importSrc('ui/i18n/' + l + '_b.js')).default;
     ['lat_t', 'lat_txt', 'lat_uno', 'lat_seg', 'lat_off', 'lat_on'].forEach((k) => { if (!T[k] || VOSEO.test(T[k]) || (/min|seg/.test(k) && !/\{n\}/.test(T[k]))) r.L6_faltan.push(l + '.' + k); });
   }
   // F-203: lo dio alguien con la app en inglés; aquí se lee en español, en el chat, la lista y el aviso
   const ing = JSON.stringify({ type: 'nexo_txt', t: '🐙 Whip crack!', lat: 1 }); r.L6_mi_idioma = true;
-  for (const m of ['ui/chat_format.js', 'ui/ble_helpers.js']) if ((await importSrc(m))._chatKind(ing).t !== '🐙 ¡Latigazo!') r.L6_mi_idioma = false;
+  for (const m of ['ui/chat_format.js', 'ui/ble_helpers.js']) if ((await importSrc(m))._chatKind(ing).t !== '🐙 ¡Sacudida!') r.L6_mi_idioma = false;
   const vs = await importSrc('vault/vault_shared.js'), ca = await importSrc('ui/chat_actions.js');
   r.L6_no_se_edita = vs._editableText(ing) === null && !/lat/.test(vs._editedContent(ing, 'hola')) && vs._editableText(JSON.stringify({ type: 'nexo_txt', t: 'hola' })) === 'hola';
-  { const d0 = global.document, w0 = global.window; global.document = B.win.document; global.window = B.win; try { r.L6_cita = /¡Latigazo!/.test(ca._replyQuoteEl({ id: 'x', a: idA, s: '🐙 Whip crack!', k: 'lat' }).textContent); } finally { global.document = d0; global.window = w0; } }
+  { const d0 = global.document, w0 = global.window; global.document = B.win.document; global.window = B.win; try { r.L6_cita = /¡Sacudida!/.test(ca._replyQuoteEl({ id: 'x', a: idA, s: '🐙 Whip crack!', k: 'lat' }).textContent); } finally { global.document = d0; global.window = w0; } }
   r.L6_ok = !r.L6_faltan.length && r.L6_mi_idioma && r.L6_no_se_edita && r.L6_cita;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
   fin([1, 2, 3, 4, 5, 6, 7, 8].every((n) => r['L' + n + '_ok']) && !r.errores.length);
