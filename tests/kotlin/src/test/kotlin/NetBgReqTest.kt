@@ -131,4 +131,9 @@ class NetBgReqTest {
             bg.stop()
         } finally { MutedChats.clear(); try { w.close() } catch (e: Exception) { }; p.destroy() }
     }
+    @Test fun deUnaBusquedaNiMiPropioIdNiElDeOtroEnElRegistro() {
+        val bg = NetBg({ _, _, _, _, _, _ -> }); bg.configure("NXbbbbbbbb", emptyList(), 0L, emptyList(), mapOf("nxcccccccc" to "Ana"))
+        assertTrue(bg.conocido("nxbbbbbbbb"), "mi propio ID no se avisa"); assertTrue(bg.conocido("nxcccccccc")); assertFalse(bg.conocido("nxdddddddd"))
+        assertFalse("nxdddddddd" in NetBg.Req("nxdddddddd", "Ana", "acc", busca = true).quien); assertEquals("nxdddddddd", NetBg.Req("nxdddddddd", "Ana", "acc").quien)
+    }
 }

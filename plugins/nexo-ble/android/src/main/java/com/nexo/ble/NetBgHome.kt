@@ -308,7 +308,7 @@ object NetBgHome {
         val lv = NexoBlePlugin.live
         // F-197: oída con la app recién vuelta: que la recoja ya; si sigue congelada, avisa el teléfono
         if (lv != null && !lv.closedMode && lv.relevoOyo { avisaSolicitud(ctx, req) }) return
-        if (lv != null && !lv.appInBackground && !lv.closedMode) { log(ctx, "Solicitud de ${req.from}: la app está a la vista: sin aviso del teléfono"); return }
+        if (lv != null && !lv.appInBackground && !lv.closedMode) { log(ctx, "Solicitud de ${req.quien}: la app está a la vista: sin aviso del teléfono"); return }
         avisaSolicitud(ctx, req)
     }
     private fun avisaSolicitud(ctx: Context, req: NetBg.Req) {
@@ -325,13 +325,13 @@ object NetBgHome {
         when (verdict) {
             ReqNotifyPolicy.Verdict.NOTIFY -> {
                 val ok = MsgNotifier.get(ctx).contactRequest(req.from, ReqNotifyPolicy.body(NativeLang.get(ctx), req.name, req.from, req.kind == "acc", req.twin))
-                log(ctx, "Solicitud de ${req.from} ($what${if (req.twin.isNotEmpty()) ", nombre de otro contacto" else ""}): " + if (ok) "aviso puesto" else "sin aviso (notificaciones desactivadas)")
+                log(ctx, "Solicitud de ${req.quien} ($what${if (req.twin.isNotEmpty()) ", nombre de otro contacto" else ""}): " + if (ok) "aviso puesto" else "sin aviso (notificaciones desactivadas)")
             }
             ReqNotifyPolicy.Verdict.GROUP -> {
                 MsgNotifier.get(ctx).contactRequestsGrouped(ReqNotifyPolicy.groupBody(NativeLang.get(ctx), grouped))
-                log(ctx, "Solicitud de ${req.from} ($what): frenado (tope de ${ReqNotifyPolicy.MAX_PER_WINDOW} por hora): va en el aviso agrupado ($grouped)")
+                log(ctx, "Solicitud de ${req.quien} ($what): frenado (tope de ${ReqNotifyPolicy.MAX_PER_WINDOW} por hora): va en el aviso agrupado ($grouped)")
             }
-            ReqNotifyPolicy.Verdict.SAME_SENDER -> log(ctx, "Solicitud de ${req.from} ($what): frenado (ya hubo aviso suyo en las últimas 24 h)")
+            ReqNotifyPolicy.Verdict.SAME_SENDER -> log(ctx, "Solicitud de ${req.quien} ($what): frenado (ya hubo aviso suyo en las últimas 24 h)")
         }
     }
 

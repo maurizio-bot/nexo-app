@@ -17,6 +17,7 @@ private fun NexoBlePlugin.moveEvent(name: String, o: JSObject) = notifyListeners
 // (AccountMove.WIPE_PREFS). Las preferencias se vacían por la API (clear+commit) y luego se borra el archivo: el proceso sigue
 // vivo tras pasar la cuenta (solo se rehace la pantalla) y una copia en memoria volvería a escribir lo de antes.
 private fun NexoBlePlugin.wipeAccountHere(): Int {
+    BuscaHome.olvida()
     SobreOculto.claves.clear(); GwPrueba.retos.olvida() // antes que las preferencias: una comprobación en marcha ya no apunta nada
     val n = AccountMove.wipe(context.filesDir, moveSkip, bigDir(), context.cacheDir)
     for (p in AccountMove.WIPE_PREFS) {
@@ -24,6 +25,7 @@ private fun NexoBlePlugin.wipeAccountHere(): Int {
         try { context.deleteSharedPreferences(p) } catch (e: Exception) {}
     }
     TapToken.forget(); GwPruebaHome.borra()
+    BuscaHome.olvida() // otra vez: algo pudo empezar mientras se borraba
     atRestForget() // seguridad 07-12: clave del cifrado en reposo (preferencias + alias del Keystore + copia en memoria)
     return n
 }

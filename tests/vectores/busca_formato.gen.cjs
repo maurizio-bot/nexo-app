@@ -66,7 +66,7 @@ function genera() {
     ['rid corta', otra({ rid: 'AAAA' })], ['rid con salto', otra({ rid: o.rid + '\n' })], ['sin rid', otra({ rid: undefined })], ['buzón corto', otra({ buzR: 'AAAA' })], ['llave corta', otra({ pkR: b64(pkR.subarray(0, 64)) })], ['llave fuera de la curva', otra({ pkR: b64(Buffer.concat([pkR.subarray(0, 64), Buffer.from([pkR[64] ^ 1])])) })],
     ['llave en otra forma', otra({ pkR: b64(Buffer.concat([Buffer.from([6 + (pkR[64] & 1)]), pkR.subarray(1)])) })], ['sin certificados', otra({ cert: [] })], ['certificado vacío', otra({ cert: [''] })], ['certificado que no es base64', otra({ cert: ['*'] })], ['certificado no canónico', otra({ cert: ['AAB='] })], ['rid no canónica', otra({ rid: o.rid.slice(0, 21) + String.fromCharCode(o.rid.charCodeAt(21) + 1) + '==' })], ['once certificados', otra({ cert: Array(11).fill('AAAA') })], ['una lista', '[]'], ['nada', ''], ['null', 'null'], ['marca delante', '\ufeff' + claroQ]];
   // Milisegundos entre la hora de la pregunta y la de quien la abre (se compara en segundos enteros)
-  const horas = [[7 * 86400000, true], [7 * 86400000 + 999, true], [7 * 86400000 + 1000, false], [-600000, true], [-600001, false], [-601000, false]];
+  const horas = [[3 * 86400000, true], [3 * 86400000 + 999, true], [3 * 86400000 + 1000, false], [-600000, true], [-600001, false], [-601000, false]];
   return {
     _: 'Sale de busca_formato.gen.cjs. Llaves e IV de ejemplo: no son de nadie. «cerrado» = SHA-256 (hex) del contenido en base64.',
     lv: { campos: ['nexo-bq-1', '', 'ñ', 1798549200], sale: b64(LV('nexo-bq-1', '', 'ñ', 1798549200)) },

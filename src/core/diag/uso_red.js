@@ -9,7 +9,7 @@ var MTU = 1400, BLOB = '"kind":1064'; // el de net_link_shared.js (los trozos de
 var CAUSAS = { latido: 'latido de la red local', local: 'mensajes por la red local', busca: 'buscar en la red local', directo: 'archivos de teléfono a teléfono', rele_app: 'relés de la app', rele: 'relés del nativo', prestado: 'internet prestado', buzon: 'buzón de archivos', app: 'actualizaciones', llamada: 'llamadas' }; // i18n-ok: texto para el desarrollador
 var DENTRO = { respaldo: 'respaldo', llamadas: 'llamadas' }; // i18n-ok: texto para el desarrollador
 var LOCALES = { latido: 1, local: 1, busca: 1, directo: 1 }; // siempre por Wi-Fi, aunque la red del teléfono sean los datos (un Wi-Fi sin internet)
-var acu = {}, tope = 5;
+var acu = {}, tope = 3;
 function _suma(o, c, paq, bytes) { var a = o[c] || (o[c] = [0, 0]); a[0] += paq; a[1] += bytes; }
 function _paq(bytes) { return 1 + Math.floor(Math.max(0, bytes - 1) / MTU); }
 
@@ -65,8 +65,8 @@ function _cpu(o, que) {
 /** Las líneas del día */
 export function gastoLineas(d, mb) {
   var out = [], c = d.c || {}, cs = [_cpu(c.v, 'a la vista'), _cpu(c.a, 'detrás')].filter(Boolean); // i18n-ok: texto para el desarrollador
-  if (cs.length) out.push('procesador de Nexbeat (sin la parte web): ' + cs.join(' · ')); // i18n-ok: texto para el desarrollador
-  [['w', 'Wi-Fi'], ['m', 'datos móviles'], ['o', 'otra red o al cambiar']].forEach(function(x) { // i18n-ok: texto para el desarrollador
+  if (cs.length) out.push('procesador de Nexbeat (sin la web): ' + cs.join(' · ')); // i18n-ok: texto para el desarrollador
+  [['w', 'Wi-Fi'], ['m', 'datos móviles']].forEach(function(x) { // i18n-ok: texto para el desarrollador
     var t = (d.r || {})[x[0]]; if (!t || !(t.e + t.r > 0)) return;
     var ks = Object.keys(t.c).filter(function(n) { return CAUSAS[n] && t.c[n][0] > 0; }).sort(function(a, b) { return t.c[b][0] - t.c[a][0]; });
     var ds = Object.keys(DENTRO).filter(function(n) { return t.c[n] && t.c[n][0] > 0; });

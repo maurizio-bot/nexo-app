@@ -945,3 +945,38 @@ label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-heig
 .ble-btn-add-small { width: 44px !important; height: 44px !important; background: var(--nx-grad-btn) !important; }
 .ble-btn-scan-round, .ble-btn-scan-round.scanning, #ble-addid-btn, .ble-unread-badge { background: var(--nx-grad-btn) !important; }
 .msg-meta, .msg-time, .msg-late, .msg-edited, .ble-status-bar, #ble-status-text, .ble-contact-time { font-size: 12px; }
+
+/* F-165/F-166 (apagado): buscar por correo o número, «Que me encuentren» y su tarjeta */
+.nx-bg-b { display: block; width: 100%; min-height: 46px; margin-top: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgba(255, 255, 255, 0.06); color: var(--nx-text); font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
+.nx-bg-b.g { background: var(--nx-grad); border: none; color: #fff; }
+.nx-bg-b:disabled { opacity: 0.55; cursor: default; }
+/* Con esta casilla «Agregar» ya no cabe en una pantalla: baja entera, con el título quieto */
+#ble-panel.nx-bg-on { overflow-y: auto; overscroll-behavior: contain; }
+#ble-panel.nx-bg-on > * { flex-shrink: 0; }
+#ble-panel.nx-bg-on > .ble-contacts-list { flex: 1 0 auto; }
+#ble-panel.nx-bg-on > .ble-header { position: sticky !important; top: 0; z-index: 2; background: var(--nx-bg) !important; }
+#ble-panel #nx-bg-in { min-height: 46px; box-sizing: border-box; }
+#nx-bg-sale { display: flex; flex-direction: column; gap: 10px; }
+#nx-bg-sale .nx-bg-manda, .nx-bg-nada { scroll-margin-bottom: 16px; }
+#nx-bg-sale:empty, .nx-bg-nota:empty { display: none; }
+#ble-panel .nx-bg-nota, #ble-panel .nx-bg-nada .nx-add-s { margin-top: 8px; font-size: 13.5px; }
+.nx-bg-f { display: flex; align-items: center; gap: 14px; }
+.nx-bg-f .nx-person-av { width: 56px; height: 56px; flex: none; overflow: hidden; }
+.nx-bg-f .nx-person-av img, .nx-bg-yo .nx-person-av img { width: 100%; height: 100%; object-fit: cover; }
+.nx-bg-d { min-width: 0; flex: 1; }
+.nx-bg-n { font-size: 18px; font-weight: 700; color: var(--nx-text); overflow-wrap: anywhere; }
+.nx-bg-chats { margin: 10px 14px; padding: 16px; border-radius: 18px; border: 1px solid var(--nx-line); background: var(--nx-surface); color: var(--nx-text); }
+.nx-bg-tar p, .nx-bg-chats p { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: var(--nx-muted); }
+.nx-bg-th { font-size: 16px; font-weight: 700; line-height: 1.3; }
+#nx-bg-av { position: fixed; inset: 0; z-index: 2147483646; overflow-y: auto; background: var(--nx-bg, #000); padding: calc(18px + env(safe-area-inset-top, 0px)) 0 calc(18px + env(safe-area-inset-bottom, 0px)); }
+#nx-bg-av .nx-page-title { padding: 0 18px; }
+.nx-bg-yo { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 14px; line-height: 1.4; }
+.nx-bg-yo .nx-person-av { overflow: hidden; }
+.nx-bg-no { color: var(--nx-muted); }
+.nx-bg-l { display: block; width: 100%; min-height: 44px; padding: 8px; border: none; background: none; color: var(--nx-muted); font-size: 14px; font-family: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.nx-bg-nadie { background: rgba(255, 176, 32, 0.1); border-color: rgba(255, 176, 32, 0.6); }
+.nx-bg-nadie .nx-bg-b { margin-top: 14px; }
+#nx-bg-dejar { position: fixed; inset: 0; z-index: 2147483646; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.65); }
+.nx-bg-hoja { width: 100%; max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 22px 18px calc(20px + env(safe-area-inset-bottom, 0px)); border: 1px solid var(--nx-line); border-radius: 20px 20px 0 0; background: #141416; color: var(--nx-text); }
+.nx-bg-hoja .nx-bg-th { font-size: 18px; }
+.nx-bg-hoja p { margin: 8px 0 14px; font-size: 14.5px; line-height: 1.45; color: var(--nx-muted); }

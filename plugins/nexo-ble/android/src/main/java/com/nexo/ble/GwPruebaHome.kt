@@ -27,7 +27,7 @@ internal object GwPruebaHome {
     fun borra() { try { almacen().deleteEntry(ALIAS) } catch (e: Throwable) { Log.w(TAG, "llave del comprobante: ${e.javaClass.simpleName}") } }
 
     /** Los certificados que da el chip a una llave atada a este reto. La llave se borra en cuanto se leen: solo sirve para esto. */
-    private fun certificados(reto: ByteArray): List<ByteArray> = try {
+    internal fun certificados(reto: ByteArray): List<ByteArray> = try {
         borra()
         KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore").run {
             initialize(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN).setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))

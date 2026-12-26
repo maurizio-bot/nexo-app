@@ -16,7 +16,7 @@ import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_au
 import { cuentaVieja } from './cuenta_vieja.js'; // F-79
 import { miraAviso } from '../net/gw_texto.js';
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
-import { rxTandaRed } from './rx_disco.js'; import { rxTelefono } from '../core/late_ts.js'; // F-73, F-168; F-201
+import { buscaAcepta, buscaNoAhora } from './busca_puerto.js'; import { rxTandaRed } from './rx_disco.js'; import { rxTelefono } from '../core/late_ts.js'; // F-73, F-168; F-201
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
 import { causaCambio as dv2c } from '../core/ruta/diag_v2.js'; // Grande 17 E1: causa corta (error:<tipo>) para la línea CAMB ej=relink
 // S8 (seguridad, P-16): ¿el secreto (is) que trae la solicitud es el de MI enlace con ese código? Comparación en tiempo constante.
@@ -416,7 +416,7 @@ export const BLE_LINK_METHODS = {
     if (cur) { // ya es contacto
       // F-90: firmado con la clave que tengo suya: me tiene, o quiere agregarme otra vez. Yo lo conservo: eso es mi «sí» (de cerca ya era así)
       if (cur.publicKey && pk === cur.publicKey && info.sgK) {
-        if (info.kind === 'req' && !isBlocked(nx) && !info.near && self.net && self._reqFlood(nx, true)) self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { sealTo: pk }).catch(function() {});
+        if (info.kind === 'req' && !info.bc && !isBlocked(nx) && !info.near && self.net && self._reqFlood(nx, true)) self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { sealTo: pk }).catch(function() {});
         meTiene(self, nx, pk, info.ts, info.kind === 'req');
         return;
       }
@@ -499,7 +499,7 @@ export const BLE_LINK_METHODS = {
     if (!n3 && !(info && info.near) && prev && prev.n3 && prev.pk === pk) { n3 = 1; name = prev.name; ph = prev.ph; em = prev.em; }
     // la copia por internet de una que llegó de cerca no le quita esa marca (aceptarla sigue siendo «de cerca»)
     if (!(info && info.near) && prev && prev.near && prev.pk === pk) info = Object.assign({}, info, { near: 1, pf: prev.pf, dev: prev.dev });
-    inbox.unshift({ id: nx, pk: pk, name: name, n3: n3, ph: ph, em: em, at: Date.now(), v: (isMyAcc && prev && prev.acc && prev.pk === pk && prev.v) || 0, acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
+    inbox.unshift({ id: nx, pk: pk, name: name, n3: n3, ph: ph, em: em, at: Date.now(), v: (isMyAcc && prev && prev.acc && prev.pk === pk && prev.v) || 0, acc: isMyAcc, inv: inv, bc: info && info.sgOk && (info.bc === 'correo' || info.bc === 'numero') ? info.bc : (prev && prev.pk === pk && prev.bc) || '', near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
       sg: info && info.sgOk ? 1 : 0, sl: info && info.sl ? 1 : 0, ic: inv && info.ic ? info.ic : ((prev && prev.ic) || ''),
       // S8: si llegó sellada y lo firmado, para volver a comprobarlo al aceptar (reqSigCheck)
       sealed: info && info.sealed ? 1 : 0, sgv: info && info.sgOk && typeof info.sgv === 'string' ? info.sgv : '',
@@ -541,6 +541,12 @@ export const BLE_LINK_METHODS = {
   acceptRequest(id) {
     var self = this, nx = _normId(id);
     var req0 = self._reqStore('nexo_req_in').find(function(x) { return x.id === nx; });
+    // F-165: me encontró por mi correo o mi número: mi sí vuelve por ahí, y se guarda ANTES de agregar. Si ahora no se puede, la solicitud se queda
+    if (req0 && req0.bc && !req0.acc && !req0.sgv && !req0.near) return buscaAcepta(self, req0.pk).then(function(como) {
+      if (como === 'ok') return self._acceptRequestNow(nx, true);
+      if (como === 'no está') { self.rejectRequest(nx); throw new Error(t('add_err_gone', 'Esa solicitud ya no está')); }
+      buscaNoAhora(); throw new Error('bg_no_ahora');
+    });
     // S8 (seguridad): lo firmado que guardó la bandeja se vuelve a comprobar antes de agregar (una entrada cambiada o mal guardada no entra)
     if (req0 && req0.sgv && req0.sk && self.net && typeof self.net.reqSigCheck === 'function') {
       return self.net.reqSigCheck({ id: nx, pk: req0.pk, t: req0.sk.t, ts: req0.sk.ts, ic: req0.sk.ic, is: req0.sk.is, sg: req0.sgv }).then(function(ok) {
@@ -553,7 +559,7 @@ export const BLE_LINK_METHODS = {
     }
     return self._acceptRequestNow(nx);
   },
-  _acceptRequestNow(id) {
+  _acceptRequestNow(id, porBusca) {
     var self = this, nx = _normId(id);
     var inbox = self._reqStore('nexo_req_in'), req = inbox.find(function(x) { return x.id === nx; });
     if (!req || !req.pk) return Promise.reject(new Error(t('add_err_gone', 'Esa solicitud ya no está')));
@@ -591,6 +597,7 @@ export const BLE_LINK_METHODS = {
     // SEC-2: si esto CONFIRMA la aceptación de MI solicitud (req.acc), el otro ya me agregó al aceptar: no hace falta
     // devolverle otra 'acc' (evita un ida y vuelta infinito). El canal seguro se enciende con el saludo/greet de arriba.
     if (req.acc) { _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: req.name || '' }); return Promise.resolve(); }
+    if (porBusca) return Promise.resolve(typeof self._keysNow === 'function' ? self._keysNow() : null).catch(function() {}); // F-165: su sí ya va por donde me buscó
     var _mp = myProfile(); // perfil 2b: al aceptar también mando mis datos enmascarados en la respuesta
     var accX = { ph: maskPhone(_mp.phone), em: maskEmail(_mp.email) };
     // 3248 (decisión C): entró con mi enlace y lo acepté a mano → le devuelvo el código (me agrega solo: lo pidió él) y, si sabe abrir lo

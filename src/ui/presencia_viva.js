@@ -168,6 +168,7 @@ export function setPresencia(on) {
     [_oye, _de, _escAt, _pregAt, _preg].forEach(function(m) { m.clear(); }); _guarda();
   } else _pregunta(_normId(_getCurrentContactId()), true);
   _pinta();
+  try { window.dispatchEvent(new CustomEvent('nexo:presencia')); } catch (e) {} // F-165: busca_mio.js
 }
 
 export function presenciaInit() {

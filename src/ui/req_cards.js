@@ -14,6 +14,7 @@ import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
 import { miraVista } from './req_vistas.js'; // F-176
 import { openBlockSheet } from './bloqueo_ui.js'; // F-104
+import { buscaReq } from './busca_ajustes.js';
 import './req_bloqueo.js';
 
 var SHOWN_MAX = 3;
@@ -80,7 +81,7 @@ export function requestRow(self, req) {
     var nu = document.createElement('div'); nu.className = 'ble-req-nameunv'; nu.style.cssText = 'font-size:11px;color:var(--nx-muted);margin-top:1px;font-style:italic;';
     nu.textContent = t('req_name_unv', 'Nombre sin comprobar'); info.appendChild(nu);
   }
-  info.appendChild(sub);
+  info.appendChild(sub); buscaReq(req, info); // F-165 (apagado)
   // 3135 (anti-suplantación, dueño 15-11): ya tengo a alguien con este nombre → es OTRO teléfono (o un impostor)
   var twin = (typeof self._twinByName === 'function' && !req.acc) ? self._twinByName(req.name, req.id) : null;
   if (twin) {

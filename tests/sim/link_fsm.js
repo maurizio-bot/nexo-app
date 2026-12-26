@@ -109,7 +109,7 @@ class LinkFsm {
     const m = normMac(mac), p = this.peers.get(m); if (!p) return [];
     if (!p.lpId || p.lpId !== id || p.cutAt > 0) return [];
     const rtt = now - p.lpAt, asked = p.lpNx;
-    p.lpId = ''; p.fails = 0; p.jumps = 0; p.aliveAt = now;
+    p.lpId = ''; p.fails = 0; p.jumps = 0; p.aliveAt = now; if (rtt <= CONF.T_VERIFY_MS) p.ackAt = now; // F-189: contestó a tiempo (oírlo no prueba que él me oiga)
     if (check === 'mala' && asked) {
       if (this.macNx.get(m) === asked) this._idFail(m, asked, now);
       return this._step(now);
@@ -217,6 +217,9 @@ class LinkFsm {
     return this._step(now);
   }
 
+  /** F-189: pregunta ya por esa dirección (si hay una pregunta en el aire, vale esa) */
+  askReq(mac, now) { const p = this.peers.get(normMac(mac)); if (!p || p.lpId || p.cutAt > 0) return []; p.reprove = true; return this._step(now); }
+
   // Paso 3: el reconector (link_dial.js) pide cortar los dos papeles de una dirección (tope, cede el paso, plazo, repetido, suelta).
   // No es un fallo del otro: lo que caiga por esto no se apunta.
   cutReq(mac, why, now) {
@@ -232,7 +235,7 @@ class LinkFsm {
   dialView(now) {
     const contacts = [...this.contacts].map(([nx, c]) => ({ nx, near: this._near(c, now), mac: c.seenMac || c.lastMac || '', coded: !!c.seenMac && c.seenCoded, seenAt: c.seenAt })).sort((a, b) => cmp(a.nx, b.nx));
     const links = [...this.links.values()].map((l) => ({ key: l.key, role: l.role, mac: l.mac, nx: this._nxOf(l.mac), connected: l.connected, setUp: this._setUp(l), ok: this._ok(l), noService: l.noService,
-      at: l.dialAt, connAt: l.connAt, okAt: l.okAt, heardAt: l.heardAt, mtu: this._mtuUse(l), cutting: l.cut || this._cutting(l.mac), proven: !!(this.peers.get(l.mac) || {}).proven })).sort((a, b) => cmp(a.key, b.key));
+      at: l.dialAt, connAt: l.connAt, okAt: l.okAt, heardAt: l.heardAt, mtu: this._mtuUse(l), cutting: l.cut || this._cutting(l.mac), proven: !!(this.peers.get(l.mac) || {}).proven, ackAt: (this.peers.get(l.mac) || {}).ackAt || 0 })).sort((a, b) => cmp(a.key, b.key));
     return { on: this.on, my: this.my, contacts, links };
   }
 
@@ -251,7 +254,7 @@ class LinkFsm {
   }
   _peer(mac) {
     let p = this.peers.get(mac);
-    if (!p) { p = { lpId: '', lpAt: 0, lpNx: '', fails: 0, aliveAt: 0, rtts: [], awake: false, awakeAt: 0, idFailNx: '', idFailAt: 0, cutAt: 0, keyless: false, reprove: false, proven: false }; this.peers.set(mac, p); }
+    if (!p) { p = { lpId: '', lpAt: 0, lpNx: '', fails: 0, aliveAt: 0, ackAt: 0, rtts: [], awake: false, awakeAt: 0, idFailNx: '', idFailAt: 0, cutAt: 0, keyless: false, reprove: false, proven: false }; this.peers.set(mac, p); }
     return p;
   }
   _setUp(l) { return l.connected && l.subscribed; }

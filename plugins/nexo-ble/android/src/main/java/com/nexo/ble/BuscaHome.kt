@@ -1,0 +1,109 @@
+package com.nexo.ble
+
+import android.content.Context
+import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+
+/**
+ * F-165/F-166, pieza 6: las búsquedas ([BuscaNodo]) con lo del teléfono: el disco cifrado, la hora, el chip, los avisos y los relés. APAGADAS las dos partes:
+ * buscar ([BUSCAR]) y que me encuentren ([ENCONTRAR]). Así no hay hilo, conexión, archivo ni llave del chip, aunque se llame a [mira] o a [pide]. Antes de
+ * encender hay que medir en teléfonos la batería y lo que aguantan los relés, y si Android reanuda la sesión TLS entre conexiones (el relé las uniría).
+ */
+internal object BuscaHome {
+    private const val TAG = "NEXO_NET"
+    @Volatile private var una: Una? = null
+    /** Buscar a otros, y que me encuentren. No se encienden sin el sí del dueño. */
+    private val BUSCAR = false; private val ENCONTRAR = false
+    private val va get() = BUSCAR || ENCONTRAR
+
+    fun mira(ctx: Context) { if (va) deLaCuenta(ctx.applicationContext ?: ctx)?.nodo?.mira() }
+    /** null = se está pasando la cuenta a otro teléfono. */
+    private fun deLaCuenta(app: Context): Una? = if ((NexoBlePlugin.live ?: NexoBlePlugin.orphan)?.moveFrozen == true) null else una ?: synchronized(this) { una ?: Una(app).also { una = it; it.cadaRato() } }
+    /** Lo que pide la pantalla; el contrato, en src/ui/busca_puerto.js. [sale] se llama siempre, una vez. */
+    fun pide(ctx: Context, que: String, o: JSONObject, sale: (JSONObject) -> Unit) {
+        if (!va) return sale(JSONObject().put("chip", false))
+        deLaCuenta(ctx.applicationContext ?: ctx)?.nodo?.pide(que, o, sale) ?: sale(JSONObject().put("como", BuscaPide.NO_PUDO).put("ok", false))
+    }
+    /** La cuenta sale de este teléfono: antes de borrar los archivos, para que lo que esté a medias no los vuelva a escribir. */
+    fun olvida() { synchronized(this) { una.also { una = null } }?.para() }
+
+    /** Lo de una cuenta. Al borrarla se tira entero, con lo que recuerda en memoria. */
+    private class Una(private val app: Context) : BuscaNodo.Tel, BuscaCaja.Disco {
+        private fun plugin() = NexoBlePlugin.live ?: NexoBlePlugin.orphan
+        private fun almacen() = plugin()?.atRest() ?: AtRestKey.store(app)
+        override fun lee(n: String): String? = almacen().read(n)
+        override fun escribe(n: String, t: String) {
+            if (plugin()?.moveFrozen == true) throw java.io.IOException("pasando la cuenta")
+            if (!llave()) throw java.io.IOException("sin cifrado") // aquí van llaves: nunca en claro
+            almacen().write(n, t)
+        }
+        override fun llave(): Boolean = try { AtRestKey.get(app, create = false) != null } catch (e: Throwable) { false }
+
+        override val busca get() = BUSCAR; override val encontrar get() = ENCONTRAR
+        // Uno para los relés y el chip, y otro para lo que solo mira el disco. Con límite: lo que no cabe vuelve a pedirse al relé
+        private fun hilo(n: String) = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(64), { Thread(it, n).apply { isDaemon = true } }, ThreadPoolExecutor.AbortPolicy())
+        private val lento = hilo("nexo-busca"); private val rapido = hilo("nexo-busca-ve")
+        private fun haz(h: ThreadPoolExecutor, f: () -> Unit): Boolean = try { h.execute { try { f() } catch (e: Throwable) { nota("búsquedas: ${e.javaClass.simpleName}") } }; true } catch (e: java.util.concurrent.RejectedExecutionException) { false }
+        override fun lento(f: () -> Unit) = haz(lento, f)
+        override fun rapido(f: () -> Unit) = haz(rapido, f)
+        init { TorRoute.load(app.filesDir) } // sin la app nadie lo ha leído, y saldría directo
+        val nodo = BuscaNodo(this, this)
+
+        override fun hora() = BuscaHora(GwRecipHome.hoy(app), GwRecipHome.ahora(app), android.os.SystemClock.elapsedRealtime(), android.provider.Settings.Global.getInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1))
+        private val principal = android.os.Handler(android.os.Looper.getMainLooper()); private val rato = Runnable { BuscaHome.mira(app); cadaRato() }; @Volatile private var parada = false
+        /** Cada minuto, mientras el proceso viva; con el teléfono dormido no lo despierta. */
+        fun cadaRato() { principal.removeCallbacks(rato); if (!parada) principal.postDelayed(rato, 60_000L) }
+        fun para() { parada = true; principal.removeCallbacks(rato); nodo.para(); lento.shutdownNow(); rapido.shutdownNow() }
+
+        override fun nota(t: String) { Log.w(TAG, t) }
+        override fun azar(n: Int) = ByteArray(n).also { java.security.SecureRandom().nextBytes(it) }
+        /** Se mira solo cada cierto tiempo (GwPruebaHome.prepara). */
+        override fun chip(): Boolean? = GwRecipHome.propio(app).let { if (it.isEmpty()) null else it == "sí" }
+        override fun pais(): String = app.getSystemService(android.telephony.TelephonyManager::class.java)?.let { m -> m.simCountryIso.orEmpty().ifEmpty { m.networkCountryIso.orEmpty() } }.orEmpty().uppercase(java.util.Locale.ROOT)
+        override fun cambio() { NexoBlePlugin.live?.buscaGenteAvisa() }
+        /** Como los de las demás solicitudes (NetBg): ni de lo bloqueado, ni de quien ya tengo, ni de mí. El ID de los avisos va en minúsculas. */
+        override fun aviso(acepta: Boolean, id: String, nombre: String) {
+            val nx = id.lowercase(java.util.Locale.ROOT); if (MutedChats.isBlocked(nx) || NetBgHome.peek()?.conocido(nx) == true) return
+            NetBgHome.requestNotify(app, NetBg.Req(nx, nombre.replace(Regex("[<>]"), "").take(40), if (acepta) "acc" else "req", busca = true))
+        }
+        // PUNTOS DE CONEXIÓN con Google (falta su consola): la hoja de la cuenta y la del número, el testigo del correo y `aud`, el id de la consola
+        override fun elige(clase: String): String? = null
+        override fun testigo(correo: String, k: ByteArray): String? = null
+        private val aud = ""
+        private var llaves: Pair<Long, JSONArray>? = null
+        /** Las llaves con que Google firma. Por el hilo lento. */
+        override fun google(nuevas: Boolean): JSONObject? {
+            val ya = llaves; val hace = if (ya == null) Long.MAX_VALUE else hora().el - ya.first
+            val l = if (ya != null && hace < (if (nuevas) 60_000L else 3_600_000L)) ya.second else baja("https://www.googleapis.com/oauth2/v3/certs", 100_000)?.let { JSONObject(it).getJSONArray("keys") }?.also { llaves = Pair(hora().el, it) } ?: return null
+            return JSONObject().put("aud", aud).put("keys", l)
+        }
+        override fun reles() = NetBgHome.peek()?.allRelays() ?: emptyList()
+        /** Con «Usar Tor siempre», por Tor o nada; nunca por internet prestado. */
+        override fun abre(url: String, texto: (String) -> Unit, cierra: () -> Unit): BuscaRed.Sock? {
+            val via = try { TorRoute.route() } catch (e: TorRoute.WaitTor) { null }; if (via == null && TorRoute.always) return null
+            val ws = WsClient(url, texto, { _ -> cierra() }, proxy = via, red = if (via == null) NetDatos.salida() else null, causa = "buscar")
+            return BuscaRed.Aparte(object : BuscaRed.Sock { override fun conecta(lista: (Boolean) -> Unit) { ws.connect(); lista(true) }; override fun send(t: String) = ws.send(t); override fun close() { if (ws.open) ws.close() else ws.corta() }; override fun ping() { ws.ping() }
+                override fun callado() = System.currentTimeMillis() - ws.vida; override fun vale() = via != null || !TorRoute.always })
+        }
+
+        /** null = no se pudo. */
+        private fun baja(url: String, tope: Int): String? { try {
+                val h = TorRoute.abrir(url, 10_000L); h.connectTimeout = 15_000; h.readTimeout = 15_000
+                return try { if (h.responseCode != 200) return null; h.inputStream.use { i -> val b = java.io.ByteArrayOutputStream(); val q = ByteArray(16_384); while (true) { val n = i.read(q); if (n < 0) break; b.write(q, 0, n); if (b.size() > tope) return null }; b.toString("UTF-8") } } finally { h.disconnect() }
+        } catch (e: Exception) { nota("búsquedas, bajar: ${e.javaClass.simpleName}"); return null } }
+        override fun bajaRetiradas(): Set<String>? = baja("https://android.googleapis.com/attestation/status", 4_000_000)?.let { GwPrueba.leeRevocadas(it) }
+
+        override fun comprueba(cert: List<ByteArray>, reto: ByteArray, cuando: Long, retiradas: Set<String>, tope: () -> Boolean) = GwPrueba.comprueba(cert, reto, cuando, revocadas = retiradas, tope = tope)
+        /** Por el hilo del comprobante: usan la misma llave del chip, y dos a la vez se la borrarían. */
+        override fun certifica(reto: ByteArray): List<ByteArray>? {
+            val f = CompletableFuture<List<ByteArray>?>()
+            if (!GwPruebaHome.aparte { try { f.complete(GwPruebaHome.certificados(reto)) } catch (e: Throwable) { f.complete(null); throw e } }) return null
+            return try { f.get(60, TimeUnit.SECONDS) } catch (e: java.util.concurrent.TimeoutException) { null }
+        }
+    }
+}

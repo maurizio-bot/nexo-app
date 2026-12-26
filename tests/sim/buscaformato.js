@@ -50,8 +50,8 @@ const con = (o, x) => Object.assign({}, o, x);
     for (const i of [0, 1, 13, 20000, 24604]) await abreQ('byte ' + i, toca(cq, i));
     await abreQ('otra llave', cq, { llave: un(Q.etiqueta) }); await abreQ('otra etiqueta', cq, { etiqueta: un(Q.llave) }); await abreQ('otro día', cq, { dia: '2026-12-30' }); await abreQ('día que no existe', cq, { dia: '2026-02-30' });
     await abreQ('más corta', cq.slice(0, -4)); await abreQ('más larga', cq + 'AAAA'); await abreQ('con espacio', ' ' + cq.slice(0, -1)); await abreQ('no es texto', null); await abreQ('vacía', '');
-    const s7 = 7 * 86400;
-    for (const [que, d, va] of [['de hace 7 días justos', s7, true], ['un segundo más vieja', s7 + 1, false], ['10 min por delante', -600, true], ['10 min y 1 s por delante', -601, false], ['sin hora', NaN, false]])
+    const s3 = 3 * 86400;
+    for (const [que, d, va] of [['de hace 3 días justos', s3, true], ['un segundo más vieja', s3 + 1, false], ['10 min por delante', -600, true], ['10 min y 1 s por delante', -601, false], ['sin hora', NaN, false]])
       ig('pregunta ' + que, !!(await M.preguntaAbre(cq, con(dq, { ahora: (q.ts + d) * 1000 }))), va);
     // cerrada por fuera de la app con la misma llave: así se prueba lo que se mira DENTRO
     const armaQ = (o, dia) => { const e = dia || Q.dia; return b64(Buffer.concat([Buffer.from([1]), Buffer.from(Q.iv, 'base64'), G.aes(Buffer.from(Q.llave, 'base64'), Buffer.from(Q.iv, 'base64'), G.LV('nexo-bq-1', Buffer.from(Q.etiqueta, 'base64'), e), G.relleno(typeof o === 'string' ? o : JSON.stringify(o)))])); };
@@ -109,7 +109,7 @@ const con = (o, x) => Object.assign({}, o, x);
     const abreS = async (que, c, d) => ig('solicitud, no se abre: ' + que, await M.solicitudAbre(c, con(ds, d)), null);
     for (const i of [0, 40, 70, 24000]) await abreS('byte ' + i, toca(cs.contenido, i));
     await abreS('puerta de otro día', cs.contenido, { dia: Q.dia }); await abreS('otra clase', cs.contenido, { clase: 'numero' }); await abreS('otro secreto', cs.contenido, { secreto: un(Q.llave) });
-    await abreS('de hace más de 7 días', cs.contenido, { ahora: (s.ts + s7 + 1) * 1000 }); await abreS('del futuro', cs.contenido, { ahora: (s.ts - 601) * 1000 });
+    await abreS('de hace más de 3 días', cs.contenido, { ahora: (s.ts + s3 + 1) * 1000 }); await abreS('del futuro', cs.contenido, { ahora: (s.ts - 601) * 1000 });
     const armaS = (o) => G.cierra('nexo-bs-1', JSON.stringify(o), sha(ps.pb), Buffer.from(ps.pb), Buffer.from(ps.pk), Buffer.from(S.e, 'base64'), Buffer.from(S.iv, 'base64'));
     ig('solicitud armada por fuera: se abre', !!(await M.solicitudAbre(armaS(s), ds)), true);
     for (const [que, x] of [['nombre cambiado', { nombre: 'Eva' }], ['foto cambiada', { foto: 'AAAA' }], ['otra rid', { rid: s.bol }], ['otro boleto', { bol: s.rid }], ['otra hora', { ts: s.ts + 1 }], ['otro ID', { id: a.id }], ['ID en minúsculas', { id: s.id.toLowerCase() }], ['otra cuenta entera', { id: a.id, k: a.k }],
@@ -134,7 +134,7 @@ const con = (o, x) => Object.assign({}, o, x);
     ig('aceptación: la de los ejemplos', res(ca), A.cerrado); ig('aceptación: se abre', JSON.stringify(await M.aceptacionAbre(ca, miS, hoy)), A.claro);
     const abreA = async (que, c, d, t) => ig('aceptación, no se abre: ' + que, await M.aceptacionAbre(c, con(miS, d), t === undefined ? hoy : t), null);
     for (const i of [0, 40, 70, 24000]) await abreA('byte ' + i, toca(ca, i));
-    await abreA('otra llave', ca, { skA: un(R.skR) }); await abreA('de otra solicitud', ca, { claro: JSON.stringify(con(s, { nombre: 'Eva' })) }); await abreA('vieja', ca, {}, hoy + (s7 + 1) * 1000); await abreA('del futuro', ca, {}, hoy - 601000);
+    await abreA('otra llave', ca, { skA: un(R.skR) }); await abreA('de otra solicitud', ca, { claro: JSON.stringify(con(s, { nombre: 'Eva' })) }); await abreA('vieja', ca, {}, hoy + (s3 + 1) * 1000); await abreA('del futuro', ca, {}, hoy - 601000);
     const armaA = (o) => G.cierra('nexo-ba-1', JSON.stringify(o), sha(un(s.rid)), Buffer.from(s.buzA, 'base64'), Buffer.from(s.pkA, 'base64'), Buffer.from(A.e, 'base64'), Buffer.from(A.iv, 'base64'));
     ig('aceptación armada por fuera: se abre', !!(await M.aceptacionAbre(armaA(a), miS, hoy)), true);
     for (const [que, x] of [['otro testigo', { jwt: 'aaa.bbb.ccc' }], ['sin testigo', { jwt: '' }], ['testigo null', { jwt: null }], ['testigo con otros signos', { jwt: 'a b' }], ['otro nombre', { nombre: 'Eva' }], ['otra hora', { ts: a.ts + 1 }], ['otra cuenta', { id: s.id, k: s.k }], ['firma de otro', { sg: s.sg }]]) {

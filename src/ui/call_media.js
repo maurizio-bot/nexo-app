@@ -175,7 +175,7 @@ export function createCallMedia(opts) {
   var red = _hasRed(peerCodecs), redHist = [], txIdx = 0, rxIdx = -1; // P1·F1a: RED (índice de trama al mandar / siguiente esperada al recibir)
   var ulawBuf = [];
   // P1·F1b: colchón adaptativo (como NetEQ, simplificado): jitter de llegada de los últimos 50 paquetes de voz; PLC de una trama perdida
-  var jit = [], lastArr = -1, rxCodec = 0, lastPcm = null, plcN = 0, recortes = 0, jp95 = 0, held = null, heldTimer = null, tardeN = 0; // P1·F1b r2: jp95 en caché; held = paquete con hueco esperando a los que faltan
+  var jit = [], lastArr = -1, rxCodec = 0, lastPcm = null, plcN = 0, recortes = 0, vozTirada = 0, jp95 = 0, held = null, heldTimer = null, tardeN = 0; // P1·F1b r2: jp95 en caché; held = paquete con hueco esperando a los que faltan
   function _nowMs() { return typeof opts.now === 'function' ? opts.now() : (typeof performance !== 'undefined' ? performance.now() : Date.now()); }
   function _calcP95() { if (!jit.length) return 0; var a = jit.slice().sort(function(x, y) { return x - y; }); return a[Math.min(a.length - 1, Math.ceil(0.95 * a.length) - 1)]; }
   function jitterP95() { return jp95; } // P1·F1b r2: se recalcula solo al añadir una muestra
@@ -295,10 +295,11 @@ export function createCallMedia(opts) {
     var s = ctx.createBufferSource();
     s.buffer = buf; s.connect(outputNode() || ctx.destination);
     var now = ctx.currentTime;
-    if (playAt > now + 0.6) return; // ronda 2768: demasiado adelantado (ráfaga tras un atasco): se descarta (antes sonaban varios a la vez)
+    if (playAt > now + 0.6) { vozTirada++; return; } // ronda 2768: demasiado adelantado (ráfaga tras un atasco): se descarta (antes sonaban varios a la vez)
     var adapt = rxCodec !== 2, cj = adapt ? colchon() : 0.15;
     // P1·F1b: crece rápido, baja lento: con más adelanto que el colchón + 80 ms, solo se tira un trozo casi en silencio (la voz no se corta)
-    if (adapt && playAt > now + 0.4) { recortes++; return; } // P1·F1b r2: latencia acotada: más de 0,4 s por delante se tira aunque suene
+    // F-126: aquí se tiraba voz desde 0,4 s de adelanto: tras un parón de 0,3 s (teléfono cargado) el colchón más lo atrasado ya pasaba de ahí.
+    // El tope es el de arriba (0,6 s); el retraso se recupera en los silencios, con la línea siguiente
     if (adapt && playAt - now > cj + 0.08 && Math.sqrt(e2 / (f32.length || 1)) < 0.01) { recortes++; return; }
     if (playAt < now + (adapt ? Math.min(0.05, cj / 2) : 0.05)) playAt = now + cj; // colchón (P1·F1b: adaptativo; μ-law 150 ms)
     s.start(playAt);
@@ -951,7 +952,7 @@ export function createCallMedia(opts) {
       var out = { ctx: ctx ? ctx.state : 'sin audio', codec: codec === 1 ? 'opus' : codec === 2 ? 'ulaw' : '?', micLevel: mic.blocks ? mic.energy / mic.blocks : 0, micPeak: mic.peak,
         playedS: st.seconds || 0, playedLevel: st.samples ? Math.sqrt(st.energy / st.samples) : 0, mic: !!(at && at.readyState === 'live' && at.enabled && !at.muted),
         micTrack: trk(at), micState: micState, micErr: micErr, micReopens: micReopens, fx: vfx ? vfx.stats() : null, aec: aecInfo,
-        jitterMs: Math.round(jitterP95() * 1000), colchonMs: Math.round(colchon() * 1000), plc: plcN, recortes: recortes, tarde: tardeN, // P1·F1b
+        jitterMs: Math.round(jitterP95() * 1000), colchonMs: Math.round(colchon() * 1000), plc: plcN, recortes: recortes, vozTirada: vozTirada, tarde: tardeN, // P1·F1b
         opus: codec === 1 ? (opusCfg.opus ? 'voz' : 'normal') : '',
         bridge: tap || mixStat.s ? { mixedS: Math.round(mixStat.s * 10) / 10, droppedS: Math.round(mixStat.drop / RATE * 10) / 10 } : null }; // 3217
       if (wantVideo || rxVideoAt) {

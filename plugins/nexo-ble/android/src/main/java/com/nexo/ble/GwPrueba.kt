@@ -27,6 +27,8 @@ object GwPrueba {
     const val DIAS = 30             // lo que vale un comprobante
     const val PIDE_DESDE = 25_600   // se pide cuando ya lleva esto del día: no a quien solo manda un texto
     const val ESPERA = "espera"     // sin terminar de mirar: se gastó el tope
+    /** Lo único que puede cambiar mirando a otra hora: las fechas de los certificados de encima. */
+    const val VENCIDA = "vencida"
     const val RETO_MS = 180_000L
     private const val MAX_CERTS = 6 // los que caben en un comprobante de internet prestado
     private const val MAX_CADENA = 10 // F-165/F-166: el formato de buscar deja hasta 10
@@ -107,7 +109,7 @@ object GwPrueba {
             val raiz = esRaiz ?: raices.firstOrNull { r -> try { c.last().verify(r); true } catch (_: Exception) { false } } ?: return "raíz desconocida"
             for (i in c.size - 2 downTo 0) c[i].verify(c[i + 1].publicKey)
             // Fechas: con la raíz RSA hay cadenas vencidas que Google da por buenas; con la nueva, sí. La del primero la pone la app
-            if (raiz.algorithm != "RSA" && (1 until c.size).any { ahora < c[it].notBefore.time - DIA_MS || ahora > c[it].notAfter.time + DIA_MS }) return "vencida"
+            if (raiz.algorithm != "RSA" && (1 until c.size).any { ahora < c[it].notBefore.time - DIA_MS || ahora > c[it].notAfter.time + DIA_MS }) return VENCIDA
             if (tope?.invoke() == false) ESPERA else ""
         } catch (e: Exception) { "no se puede leer: ${e.javaClass.simpleName}" }
     }
