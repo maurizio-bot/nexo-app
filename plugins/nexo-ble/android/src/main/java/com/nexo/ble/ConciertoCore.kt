@@ -144,13 +144,13 @@ class ConciertoCore(private val now: () -> Long = { System.currentTimeMillis() }
 
     /**
      * Con una ubicación nueva: lo que toca mandar ya (cada 15 s por persona), cifrado con la clave del modo de cada uno que me busca.
-     * Devuelve (nx, grupo, sobre en base64).
+     * ts: la hora en que se tomó; ag: cuánto hace, en ms (no depende de la hora del teléfono). Devuelve (nx, grupo, sobre en base64).
      */
-    fun locFor(la: Double, lo: Double, ac: Double, ts: Long): List<Triple<String, String, String>> = synchronized(lock) {
+    fun locFor(la: Double, lo: Double, ac: Double, ts: Long, ag: Long): List<Triple<String, String, String>> = synchronized(lock) {
         prune()
         val t = now()
         val out = ArrayList<Triple<String, String, String>>()
-        val plain = JSONObject().put("la", Math.round(la * 1e6) / 1e6).put("lo", Math.round(lo * 1e6) / 1e6).put("ac", Math.round(ac)).put("ts", ts).toString()
+        val plain = JSONObject().put("la", Math.round(la * 1e6) / 1e6).put("lo", Math.round(lo * 1e6) / 1e6).put("ac", Math.round(ac)).put("ts", ts).put("ag", ag).toString()
         for (s in seeks.values) {
             if (t - (locAt[s.nx] ?: 0L) < LOC_MS) continue
             val k = modes[s.g]?.mem?.get(s.nx)?.key ?: continue

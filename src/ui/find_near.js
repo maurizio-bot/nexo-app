@@ -15,7 +15,7 @@ export var NEAR_LOST_MS = 10000;   // sin oírlo en 10 s: «dejé de verlo»
 export var LOC_MAX_AGE_MS = 10 * 60000; // una ubicación de más de 10 min ya no sirve para encontrarse
 
 var _sig = new Map();   // nx → [{t, r}]
-var _loc = new Map();   // nx → {la, lo, ac, ts, at}
+var _loc = new Map();   // nx → {la, lo, ac, ts: cuándo la tomó, at: su última señal (las dos en MI hora), dif: mi reloj menos el suyo}
 
 function _now() { return Date.now(); }
 function _med(a) {
@@ -71,23 +71,42 @@ export function nearList(ids, now) {
 }
 
 // ─── Ubicación compartida para encontrarse ───
-/** Llegó la ubicación de `nx` (de su acción 'loc'). Se valida: coordenadas reales, precisión con sentido y hora no del futuro. */
-export function locNote(nx, o, now) {
+/**
+ * Llegó la ubicación de `nx` (de su acción 'loc'). Se valida: coordenadas reales, precisión con sentido y hora no del futuro.
+ * Con `ag` (cuánto hace que la tomó, medido en su teléfono) su reloj no importa: lo que va de su envío a mi hora es viaje más diferencia de
+ * relojes, y el viaje no pasa de `max`; si pasa, la diferencia es del reloj. La más rápida que llegó da esa diferencia.
+ */
+export function locNote(nx, o, now, max) {
   now = now || _now();
   if (!nx || !o) return false;
   var la = Number(o.la), lo = Number(o.lo), ac = Number(o.ac) || 0, ts = Number(o.ts) || now;
   if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180 || (la === 0 && lo === 0)) return false;
+  var prev = _loc.get(nx);
+  if (o.ag !== undefined) {
+    var ag = Number(o.ag);
+    if (!isFinite(ag) || ag < 0) return false;
+    var d = now - (ts + ag), dif = prev && prev.dif !== undefined ? prev.dif : Math.min(d, 0);
+    if (d < dif || d - dif > max) { if (prev && d < dif) { prev.ts -= dif - d; prev.at -= dif - d; } dif = d; }
+    var at = now - (d - dif);
+    if (now - at > LOC_MAX_AGE_MS) return false;
+    if (prev && prev.ts > at - ag) { // la misma o una más vieja: la posición no cambia, pero sigue ahí
+      prev.dif = dif;
+      if (at <= prev.at) return false;
+      prev.at = at; return true;
+    }
+    _loc.set(nx, { la: la, lo: lo, ac: Math.max(0, Math.min(ac, 5000)), ts: at - ag, at: at, dif: dif });
+    return true;
+  }
   if (ts > now + 120000) ts = now; // reloj del otro adelantado
   if (now - ts > LOC_MAX_AGE_MS) return false;
-  var prev = _loc.get(nx);
   if (prev && prev.ts > ts) return false; // llegó una más vieja después (otro camino)
-  _loc.set(nx, { la: la, lo: lo, ac: Math.max(0, Math.min(ac, 5000)), ts: ts, at: now });
+  _loc.set(nx, { la: la, lo: lo, ac: Math.max(0, Math.min(ac, 5000)), ts: ts, at: ts });
   return true;
 }
 export function locOf(nx, now) {
   var l = _loc.get(nx);
   if (!l) return null;
-  if ((now || _now()) - l.ts > LOC_MAX_AGE_MS) return null;
+  if ((now || _now()) - l.at > LOC_MAX_AGE_MS) return null; // quieto y mandando señal: sigue, con la edad de su posición
   return l;
 }
 export function locForget(nx) { _loc.delete(nx); }

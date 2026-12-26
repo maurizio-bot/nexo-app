@@ -8,6 +8,7 @@ import android.location.LocationManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.getcapacitor.PluginCall
 import org.json.JSONObject
 
@@ -152,7 +153,9 @@ object ConciertoNative {
         if (me.isEmpty()) return
         // F-155: esto corre en el hilo principal: si aún no se saben los bloqueados, se leen en otro y entonces sale
         if (!MutedChats.loaded) { primero.cuando("loc") { main.post { if (gpsOn) sendLoc(l) } }; return }
-        for ((nx, g, b64) in core.locFor(l.latitude, l.longitude, l.accuracy.toDouble(), System.currentTimeMillis())) {
+        // La posición puede ser de hace rato (el repaso repite la última): va con cuándo se tomó, según el reloj que no salta
+        val edad = maxOf(0L, (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000L)
+        for ((nx, g, b64) in core.locFor(l.latitude, l.longitude, l.accuracy.toDouble(), System.currentTimeMillis() - edad, edad)) {
             val ccl = "$g.$b64"
             val bt = try { OutboxBle.current?.sendRaw(nx, JSONObject().put("type", "ccl").put("from", me).put("to", nx).put("ccl", ccl).toString()) == true } catch (e: Throwable) { false }
             val net = try { NetBgHome.peek()?.sendCcLoc(nx, ccl) == true } catch (e: Throwable) { false }
