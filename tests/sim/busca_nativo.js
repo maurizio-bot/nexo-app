@@ -30,7 +30,7 @@ class BuscaNativo {
   }
   _avisa() { if (this.vivo()) this.phone.emit('buscaGente', {}); }
   async pide(o) {
-    this.pedidos.push(o); const F = this.F || (this.F = await importSrc('core/busca_formato.js')), P = this.P || (this.P = (await import(require.resolve('@noble/curves/nist.js', { paths: [require('path').join(__dirname, '../..')] }))).p256), D = this.disco;
+    this.pedidos.push(o); const F = this.F || (this.F = await importSrc('core/busca_formato.js')), P = this.P || (this.P = (await import(require('url').pathToFileURL(require('path').join(__dirname, '.deps/node_modules/@noble/curves/nist.js')).href)).p256), D = this.disco;
     const l = Object.entries(D.tratos), guarda = (ref, x) => { D.tratos[ref] = JSON.parse(JSON.stringify(x)); };
     switch (o.que) {
       case 'estado': return { chip: true, pais: 'MX', correo: !!D.mio.correo, numero: !!D.mio.numero, mio: D.mio };
