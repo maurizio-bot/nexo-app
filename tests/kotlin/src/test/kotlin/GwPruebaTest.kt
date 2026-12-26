@@ -45,8 +45,8 @@ class GwPruebaTest {
     private val H1 = ByteArray(32) { 1 }; private val H2 = ByteArray(32) { 2 }
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
     private val NUESTRAS = mapOf("com.nexo.app" to setOf(hex(H1)))
-    private fun appId(paquetes: List<String> = listOf("com.nexo.app"), huellas: List<ByteArray> = listOf(H1)) =
-        ctx(709, oct(seq(set(*paquetes.map { seq(oct(it.toByteArray()), num(3900)) }.toTypedArray()), set(*huellas.map { oct(it) }.toTypedArray()))))
+    private fun appId(paquetes: List<String> = listOf("com.nexo.app"), huellas: List<ByteArray> = listOf(H1), version: Long = 3900) =
+        ctx(709, oct(seq(set(*paquetes.map { seq(oct(it.toByteArray()), num(version)) }.toTypedArray()), set(*huellas.map { oct(it) }.toTypedArray()))))
     private fun arranque(cerrado: Boolean = true, estado: Long = 0, conHuella: Boolean = true) =
         ctx(704, seq(*listOfNotNull(oct(ByteArray(32)), t(0x01, byteArrayOf(if (cerrado) -1 else 0)), num(estado, 0x0a), if (conHuella) oct(ByteArray(32)) else null).toTypedArray()))
     private fun desc(reto: ByteArray = GwPrueba.reto(PIDE, PRESTA, n), nivel: Long = 1, nivelKm: Long = nivel, soft: ByteArray = appId(), chip: ByteArray = arranque()) =
@@ -146,5 +146,26 @@ class GwPruebaTest {
     @Test fun unaVersionViejaNoPasa() {
         val v = 3900L
         for ((min, sale) in listOf(0L to "", v - 1 to "", v to "", v + 1 to "versión vieja", 5_000_000_000L to "versión vieja")) assertEquals(sale, buscar(cadena(), null, min), "$min")
+    }
+
+    // F-165/F-166: lo que falla antes de la primera firma buena no gasta del tope; se mira desde la raíz
+    private fun gastos(c: List<ByteArray>, deja: Boolean = true, revocadas: Set<String>? = null): Pair<String, Int> {
+        var v = 0; val r = GwPrueba.comprueba(c, GwPrueba.reto(PIDE, PRESTA, n), AHORA, listOf(raiz.public, raizEc.public), NUESTRAS, revocadas, tope = { v++; deja }); return r to v
+    }
+    @Test fun soloGastaDelTopeLoQueFirmoLaRaiz() {
+        val otra = rsa(); val b = cadena()
+        for (c in listOf(b, b.dropLast(1), listOf(cert(hoja, medio, desc()), cert(medio, raizEc), cert(raizEc, raizEc)), listOf(cert(hoja, raiz, desc()), cert(raiz, raiz)))) assertEquals("" to 1, gastos(c))
+        for ((que, c) in listOf("otra raíz" to listOf(cert(hoja, medio, desc()), cert(medio, otra), cert(otra, otra)), "la raíz buena, pegada" to listOf(cert(hoja, medio, desc()), cert(medio, otra), cert(raiz, raiz)),
+            "sin la raíz" to listOf(cert(hoja, medio, desc()), cert(medio, otra)), "basura" to listOf(ByteArray(50), ByteArray(50)), "una" to b.take(1), "un eslabón ilegible" to listOf(ByteArray(50), b[1], b[2]))) {
+            val (por, v) = gastos(c); assertNotEquals("", por, que); assertEquals(0, v, que)
+        }
+        for ((que, c) in listOf("la hoja no la firmó el medio" to listOf(cert(hoja, ec(), desc()), b[1], b[2]), "otro reto" to cadena(desc(ByteArray(32))), "sin chip" to cadena(null))) { val (por, v) = gastos(c); assertNotEquals("", por, que); assertEquals(1, v, que) }
+    }
+    @Test fun conElTopeGastadoEsperaYNoSigue() {
+        assertEquals(GwPrueba.ESPERA to 1, gastos(cadena(), deja = false)); assertEquals(GwPrueba.ESPERA to 1, gastos(cadena(null), deja = false), "aún no se sabe si es buena")
+    }
+    @Test fun laVersionDeMasDeCuatroBytesSeLee() {
+        val v = 5_000_000_000L; val c = cadena(desc(soft = appId(version = v)))
+        for ((min, sale) in listOf(v to "", v + 1 to "versión vieja")) assertEquals(sale, buscar(c, null, min), "$min")
     }
 }

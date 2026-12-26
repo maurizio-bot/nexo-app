@@ -105,4 +105,22 @@ class BuscaFormatoTest {
         assertFails { va(emptyList()) }; assertFails { va(List(11) { ByteArray(1) }) }; assertFails { va(listOf(ByteArray(0))) }
         assertFails { va(listOf(ByteArray(1)), pk = pkR.copyOf().also { it[64] = (it[64].toInt() xor 1).toByte() }) }; assertFails { va(listOf(ByteArray(1)), e = ByteArray(32)) }; assertFails { va(listOf(ByteArray(1)), e = ByteArray(32) { -1 }) }
     }
+
+    @Test fun elTopeAlCerrarEsExacto() {
+        val x = v.getJSONObject("respuesta"); val c = x.getString("claro")
+        // Lo que mide sin el nombre y con un certificado vacío; de ahí a [largo], letras del nombre (0 a 3) y un certificado de grupos de 4
+        val fijo = c.substringBefore("\"cert\":").toByteArray().size - BuscaFormato.comillas(JSONObject(c).getString("nombre")).toByteArray().size + "\"\"\"cert\":[\"\"]}".length
+        fun va(largo: Int) = BuscaFormato.cierraRespuesta(respuesta(c, nombre = "a".repeat((largo - fijo) % 4)), listOf(ByteArray((largo - fijo) / 4 * 3)), pkR, buzR, x.b("e"), x.b("iv"))
+        assertNotNull(va(24572), "justo"); assertNotNull(va(24571)); assertNull(va(24573), "uno de más")
+    }
+
+    @Test fun conMedidasQueNoSonNoSeCierra() {
+        val x = v.getJSONObject("respuesta"); val c = x.getString("claro"); val r = respuesta(c); val et = q.b("etiqueta"); val e = x.b("e")
+        for (n in listOf(0, 11, 13, 16)) assertFails("iv de $n") { BuscaFormato.cierraRespuesta(r, listOf(ByteArray(1)), pkR, buzR, e, ByteArray(n)) }
+        for (n in listOf(31, 33)) assertFails("buzón de $n") { BuscaFormato.cierraRespuesta(r, listOf(ByteArray(1)), pkR, ByteArray(n), e, x.b("iv")) }
+        fun con(pk: ByteArray) = BuscaFormato.Respuesta(r.rid, r.nombre, r.foto, r.cm, r.nm, r.pb, pk, r.bol)
+        con(r.pk); assertFails("fuera de la curva") { con(r.pk.copyOf().also { it[64] = (it[64].toInt() xor 1).toByte() }) }; assertFails { con(r.pk.copyOf(64)) }; assertFails { con(byteArrayOf(2) + r.pk.copyOfRange(1, 65)) }
+        BuscaFormato.reto(r, et, pkR, buzR)
+        for (f in listOf<() -> Any>({ BuscaFormato.reto(r, et.copyOf(31), pkR, buzR) }, { BuscaFormato.reto(r, et, pkR.copyOf(64), buzR) }, { BuscaFormato.reto(r, et, pkR, buzR.copyOf(33)) })) assertFails { f() }
+    }
 }
