@@ -62,12 +62,15 @@ object AvisoDescifra {
     private fun si(o: JSONObject, k: String): Boolean = when (val v = o.opt(k)) { null, JSONObject.NULL, false, "" -> false; is Number -> v.toDouble() != 0.0; else -> true }
     private fun tiene(a: org.json.JSONArray?, nx: String): Boolean = a != null && (0 until a.length()).any { a.optString(it).lowercase() == nx }
 
+    /** F-203: el latigazo, en el idioma de este teléfono (lo pone AvisoLector), no en el de quien lo da. */
+    @Volatile var latigo = "🐙 ¡Latigazo!"
+
     /** Lo que se enseña de un texto ya abierto: el texto suelto o el de `nexo_txt`; cualquier otra cosa (acción, grupo, sticker…), null. */
     fun visible(s: String): String? {
         var t = s
         if (s.trimStart().startsWith("{")) {
             val o = try { JSONObject(s) } catch (e: Exception) { null }
-            if (o != null && o.has("type")) { if (o.optString("type") != "nexo_txt" || o.opt("t") !is String) return null; t = o.getString("t") }
+            if (o != null && o.has("type")) { if (o.optString("type") != "nexo_txt" || o.opt("t") !is String) return null; t = if (o.opt("lat") == 1) latigo else o.getString("t") }
         }
         t = t.trim()
         if (t.isEmpty()) return null

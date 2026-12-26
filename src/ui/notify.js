@@ -42,6 +42,7 @@ export class Notifier {
     this.currentChat = opts.currentChat;       // () => NEXO ID del chat abierto (o null)
     this.hidePreview = opts.hidePreview || function() { return false; };
     this.muted = opts.muted || function() { return false; };   // 3219: chat silenciado (chat_mute.js): cuenta como no leído, sin aviso
+    this.suave = opts.suave || function() {};  // F-202: con la app a la vista y sin usarse, un sonido leve
     this.sendRead = opts.sendRead;             // (nexoId, msgId) => confirmación de leído
     this.seen = new Map();                     // msgId de lo ya contado
     this.notified = new Set();                 // chats con notificación puesta
@@ -143,7 +144,7 @@ export class Notifier {
         if (_visible() && this.sendRead) this.sendRead(cid, m.msgId);
         else if (this.sendRead) this._keepUnread(cid, m.msgId);
       }
-      if (!_visible()) this._luego(cid, m);
+      if (!_visible()) this._luego(cid, m); else this._suave(cid, m);
       return;
     }
     if (m.msgId) this._keepUnread(cid, m.msgId);
@@ -153,12 +154,14 @@ export class Notifier {
     var self = this, desde = this._hiddenAt;
     setTimeout(function() { if (!_visible() && self._hiddenAt === desde) self._avisa(cid, m); }, Math.max(0, OPEN_CHAT_GRACE_MS - (Date.now() - desde)) + 50);
   }
+  _suave(cid, m) { if (!m.quiet && !m.yaSuena && !ocultoMudo(cid) && (m.mencion || !this.muted(cid))) this.suave(); } // F-202: los mismos que avisarían con la app detrás
   _avisa(cid, m) {
     if (m.quiet) return; // 26-11: aviso informativo (p. ej. «Se unió al grupo»): su «leído» sale al abrir, pero no suma ni avisa
     var bi = this.ble();
     var count = bi && typeof bi.bumpUnread === 'function' ? bi.bumpUnread(cid) : 0;
     // Notificación del teléfono solo con la app en segundo plano (a la vista ya se ve la burbuja numerada)
     // 3219: un chat SILENCIADO no avisa (ni suena ni vibra); el número de no leídos sí sube (en gris en la lista)
+    if (_visible()) { this._suave(cid, m); return; }
     if (!_visible() && this.muted(cid) && !m.mencion /* D-1: lo que me menciona sí avisa */) { console.log('[NOTIF] ' + cid + ' está silenciado: sin aviso'); return; }
     if (!_visible() && ocultoMudo(cid)) { // D-11: ni aviso ni nombre; si se eligió, el nativo da un toque de vibración
       if (ocultoVibra(cid)) _call('notifyMessage', { chatId: cid, name: '', msgId: m.msgId || String(Date.now()), text: '', count: count });

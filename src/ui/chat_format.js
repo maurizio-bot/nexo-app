@@ -51,9 +51,10 @@ export function _getCurrentContactId() {
   return null;
 }
 
+// F-203 (dueño 26-12): el latigazo viaja con el texto en el idioma de quien lo da; cada quien lo lee en el suyo
 export function _chatKind(content) {
   if (typeof content !== 'string' || content.charAt(0) !== '{' || content.indexOf('"nexo_') < 0) return null;
-  try { var p = JSON.parse(content); return (p && (p.type === 'nexo_txt' || p.type === 'nexo_act' || p.type === 'nexo_sticker' || p.type === 'nexo_cita' || p.type === 'nexo_diag')) ? p : null; } catch (e) { return null; }
+  try { var p = JSON.parse(content); return (p && (p.type === 'nexo_txt' || p.type === 'nexo_act' || p.type === 'nexo_sticker' || p.type === 'nexo_cita' || p.type === 'nexo_diag')) ? (p.type === 'nexo_txt' && p.lat === 1 && (p.t = t('lat_txt', '🐙 ¡Latigazo!')), p) : null; } catch (e) { return null; }
 }
 
 export function _plainText(content) { var k = _chatKind(content); return k ? String(k.t || '') : String(content || ''); }

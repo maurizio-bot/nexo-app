@@ -44,6 +44,7 @@ export var _renderedMessageCount = 0;
 // que suena ahora; _stopVoicePlayback la llama. voice.js la usa por window.__nexoStopVoice; las llamadas, por el evento
 // 'nexo:call' (calls.js lo emite en 'calling'/'ringing'/'active').
 var _curVoiceStop = null;
+export function oyendoNota() { return !!_curVoiceStop; }
 // 2977 (pedido del dueño 09-11): notas de voz SEGUIDAS se reproducen una tras otra (como WhatsApp). Al terminar una, si la
 // burbuja siguiente del chat también es una nota de voz, arranca sola (un toque en ⏸ la para, como siempre). Un texto, una
 // foto o cualquier otra cosa en medio corta la cadena.
