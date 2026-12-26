@@ -90,4 +90,12 @@ export default {
   fxg_pend: "Bekleyen değişiklik: {d}",
   fxg_pend2: "Bekleyen değişiklik: sorunuzu yanıtladığınızda",
   fxg_nuevos: "Yedeğinizi saklayabilecek yeni kişiler: {n}",
+  bmd_t: "Arama için test",
+  bmd_d: "E-posta veya numarayla arama için teknik test. Google numaralarını gösterecek: birini seç. Numara kaydedilmez ve gönderilmez.",
+  bmd_medir: "Test et",
+  bmd_cuantos: "Google kaç numara gösterdi?",
+  bmd_ninguno: "Hiç",
+  bmd_dos: "2 veya daha fazla",
+  bmd_otro: "Başka numara dene",
+  bmd_copiar: "Sonucu kopyala",
 };

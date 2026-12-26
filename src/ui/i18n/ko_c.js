@@ -90,4 +90,12 @@ export default {
   fxg_pend: "대기 중인 변경: {d}",
   fxg_pend2: "대기 중인 변경: 나만의 질문에 답할 때",
   fxg_nuevos: "백업을 보관할 수 있는 새 연락처: {n}",
+  bmd_t: "검색을 위한 테스트",
+  bmd_d: "이메일이나 번호로 검색하기 위한 기술 테스트입니다. Google이 내 번호를 보여주면 하나를 선택하세요. 번호는 저장되거나 전송되지 않습니다.",
+  bmd_medir: "테스트",
+  bmd_cuantos: "Google이 번호를 몇 개 보여줬나요?",
+  bmd_ninguno: "없음",
+  bmd_dos: "2개 이상",
+  bmd_otro: "다른 번호로 시도",
+  bmd_copiar: "결과 복사",
 };

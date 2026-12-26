@@ -90,4 +90,13 @@ export default {
   fxg_pend: "Cambio pendiente: {d}",
   fxg_pend2: "Cambio pendiente: cuando contestes tu pregunta",
   fxg_nuevos: "Contactos nuevos que pueden guardar tu respaldo: {n}",
+  // F-165, temporal (busca_medir.js)
+  bmd_t: "Medir para la búsqueda",
+  bmd_d: "Prueba técnica para buscar por correo o por número. Google te enseñará tus números: elige uno. El número no se guarda ni se manda.",
+  bmd_medir: "Medir",
+  bmd_cuantos: "¿Cuántos números te enseñó Google?",
+  bmd_ninguno: "Ninguno",
+  bmd_dos: "2 o más",
+  bmd_otro: "Probar con otro número",
+  bmd_copiar: "Copiar el resultado",
 };

@@ -90,4 +90,12 @@ export default {
   fxg_pend: "Changement en attente : {d}",
   fxg_pend2: "Changement en attente : quand vous répondrez à votre question",
   fxg_nuevos: "Nouveaux contacts pouvant garder votre sauvegarde : {n}",
+  bmd_t: "Test pour la recherche",
+  bmd_d: "Test technique pour chercher par e-mail ou par numéro. Google affichera vos numéros : choisissez-en un. Le numéro n’est ni enregistré ni envoyé.",
+  bmd_medir: "Tester",
+  bmd_cuantos: "Combien de numéros Google a-t-il affichés ?",
+  bmd_ninguno: "Aucun",
+  bmd_dos: "2 ou plus",
+  bmd_otro: "Essayer un autre numéro",
+  bmd_copiar: "Copier le résultat",
 };
