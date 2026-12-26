@@ -1,7 +1,7 @@
 # Pendientes (cuenta única; la lleva coordinación) · corte 26-12 09:39 UTC, APK 3902
-Por hacer: **13** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **9** · total: **22**. El detalle de cada una, en COLA_S y COLA_F.
+Por hacer: **12** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **9** · total: **21**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (8):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-161 (código en la 3902; el dueño lo está desplegando) · F-189 (dos enlaces Bluetooth a la vez: cuenta corregida, en espera de datos) · F-197 (salir de la app y volver) · F-191 (bajar datos y batería; la medida salió en la 3877 y el latido del Wi-Fi en la 3879; el círculo de «esperando» y las lecturas de más en la 3889; ráfagas y lista quieta en la 3893; el freno de animaciones que no se ven en la 3895; faltan los datos)
+- **Mensajes, llamadas y caminos (7):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-189 (dos enlaces Bluetooth a la vez: cuenta corregida, en espera de datos) · F-197 (salir de la app y volver) · F-191 (bajar datos y batería; la medida salió en la 3877 y el latido del Wi-Fi en la 3879; el círculo de «esperando» y las lecturas de más en la 3889; ráfagas y lista quieta en la 3893; el freno de animaciones que no se ven en la 3895; faltan los datos)
 - **Pantallas, medidas y textos (1):** F-102 (medir en teléfonos)
 - **Funciones nuevas, en marcha (9; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-104 (falta la señal; «Bloquear» salió en la 3893) · F-106 · F-159 (guardar y llevar copias)
 
