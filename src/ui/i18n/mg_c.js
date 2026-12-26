@@ -163,4 +163,11 @@ export default {
   bg_av_1: "Tsy ny e-mail na ny laharanao no kaontinao: ao amin'ny findainao ny kaontinao, ary afaka mampiasa Nexbeat ianao na tsy misy azy ireo aza. Tsy angatahinay sy tsy alefanay na aiza na aiza koa ny lisitry ny olona ao amin'ny findainao.",
   bg_av_2: "Ny e-mail-nao dia hanamarinana amin'i Google fa tena ianao. Ny laharanao dia hahitan'ny namanao sy ny akaikinao anao.",
   bg_av_3: "Izay efa manana ny e-mail na laharanao dia afaka mitady anao, ary ny anaranao sy ny sarinao ihany no hitany. Azonao atsahatra amin'ny Fikirana izany na oviana na oviana.",
+  find_uwb_at: "{d} miala aminao i {name}",
+  find_uwb_front: "Eo anoloanao indrindra",
+  find_uwb_right: "Eo ankavananao",
+  find_uwb_left: "Eo ankavianao",
+  find_uwb_back: "Ao ambadikao",
+  find_uwb_hint_dir: "Tazony mijoro ny finday, toy ny haka sary.",
+  find_uwb_hint_m: "Mihodìna moramora ary jereo raha mihena ny elanelana.",
 };

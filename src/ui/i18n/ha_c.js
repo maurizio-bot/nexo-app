@@ -163,4 +163,11 @@ export default {
   bg_av_1: "Imel da lambarka ba su ne asusunka ba: asusunka yana cikin wayarka, kuma za ka iya amfani da Nexbeat ba tare da su ba. Ba ma neman jerin lambobin da ke wayarka, kuma ba ma aika shi ko'ina.",
   bg_av_2: "Imel ɗinka yana taimakawa a tabbatar, ta Google, cewa kai ne. Lambarka tana taimaka wa abokanka da na kusa da kai su same ka.",
   bg_av_3: "Wanda yake da imel ko lambarka tun da farko zai iya nemanka ya ga sunanka da hotonka kawai. Za ka iya daina fitowa duk lokacin da kake so a Saituna.",
+  find_uwb_at: "Nisan {name} daga gare ka: {d}",
+  find_uwb_front: "Kai tsaye a gabanka",
+  find_uwb_right: "A damanka",
+  find_uwb_left: "A hagunka",
+  find_uwb_back: "A bayanka",
+  find_uwb_hint_dir: "Riƙe wayar a tsaye, kamar za ka ɗauki hoto.",
+  find_uwb_hint_m: "Juya a hankali ka ga ko nisan yana raguwa.",
 };

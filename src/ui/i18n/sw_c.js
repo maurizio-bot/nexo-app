@@ -163,4 +163,11 @@ export default {
   bg_av_1: "Barua pepe na namba yako si akaunti yako: akaunti yako iko kwenye simu yako na unaweza kutumia Nexbeat bila hivyo. Pia hatuombi wala hatutumi popote orodha ya watu walio kwenye simu yako.",
   bg_av_2: "Barua pepe yako inatumika kuhakikisha, kupitia Google, kuwa ni wewe. Namba yako inasaidia marafiki na watu wako wa karibu wakupate.",
   bg_av_3: "Mtu ambaye tayari ana barua pepe au namba yako anaweza kukutafuta na kuona jina na picha yako tu. Unaweza kuacha kuonekana wakati wowote kwenye Mipangilio.",
+  find_uwb_at: "{name} yuko umbali wa {d}",
+  find_uwb_front: "Mbele yako moja kwa moja",
+  find_uwb_right: "Kulia kwako",
+  find_uwb_left: "Kushoto kwako",
+  find_uwb_back: "Nyuma yako",
+  find_uwb_hint_dir: "Shika simu wima, kama unapopiga picha.",
+  find_uwb_hint_m: "Geuka polepole uone kama umbali unapungua.",
 };

@@ -173,4 +173,11 @@ export default {
   bg_av_1: "邮箱和号码不是你的账号：你的账号保存在你的手机上，没有它们也可以使用 Nexbeat。我们也不会索取或上传你的联系人列表。",
   bg_av_2: "邮箱用于通过 Google 验证是你本人。号码用于让你的朋友和亲近的人找到你。",
   bg_av_3: "已有你邮箱或号码的人可以搜索你，并且只能看到你的名字和照片。你可以随时在设置中选择不再出现。",
+  find_uwb_at: "{name} 距你 {d}",
+  find_uwb_front: "正前方",
+  find_uwb_right: "在你右边",
+  find_uwb_left: "在你左边",
+  find_uwb_back: "在你身后",
+  find_uwb_hint_dir: "像拍照一样把手机竖直拿好。",
+  find_uwb_hint_m: "慢慢转身，看看距离是否变小。",
 };

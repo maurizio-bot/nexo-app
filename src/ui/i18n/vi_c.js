@@ -173,4 +173,11 @@ export default {
   bg_av_1: "Email và số điện thoại không phải là tài khoản của bạn: tài khoản nằm trên điện thoại của bạn và bạn có thể dùng Nexbeat mà không cần chúng. Chúng tôi cũng không yêu cầu hay tải lên danh bạ của bạn.",
   bg_av_2: "Email dùng để xác minh với Google rằng đó là bạn. Số điện thoại dùng để bạn bè và người thân tìm thấy bạn.",
   bg_av_3: "Người đã có email hoặc số điện thoại của bạn có thể tìm bạn và chỉ thấy tên và ảnh của bạn. Bạn có thể ngừng xuất hiện bất cứ lúc nào trong Cài đặt.",
+  find_uwb_at: "{name} cách bạn {d}",
+  find_uwb_front: "Ngay phía trước",
+  find_uwb_right: "Bên phải bạn",
+  find_uwb_left: "Bên trái bạn",
+  find_uwb_back: "Phía sau bạn",
+  find_uwb_hint_dir: "Giữ điện thoại thẳng đứng như khi chụp ảnh.",
+  find_uwb_hint_m: "Xoay người từ từ và xem khoảng cách có giảm không.",
 };

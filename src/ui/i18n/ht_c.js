@@ -165,4 +165,11 @@ export default {
   bg_av_1: "Imèl ou ak nimewo w se pa kont ou: kont ou sou telefòn ou, epi ou ka sèvi ak Nexbeat san yo. Nou pa mande lis kontak ki sou telefòn ou ni nou pa voye l okenn kote.",
   bg_av_2: "Imèl ou sèvi pou verifye, ak Google, se ou menm vre. Nimewo w sèvi pou zanmi w ak moun pwòch ou yo jwenn ou.",
   bg_av_3: "Moun ki gen imèl ou oswa nimewo w deja ka chèche w epi wè sèlman non ou ak foto w. Ou ka sispann parèt nenpòt lè nan Paramèt.",
+  find_uwb_at: "{name} a {d} de ou",
+  find_uwb_front: "Tou dwat devan w",
+  find_uwb_right: "Sou bò dwat ou",
+  find_uwb_left: "Sou bò goch ou",
+  find_uwb_back: "Dèyè w",
+  find_uwb_hint_dir: "Kenbe telefòn nan dwat, tankou w ap pran yon foto.",
+  find_uwb_hint_m: "Vire dousman epi gade si distans lan ap bese.",
 };

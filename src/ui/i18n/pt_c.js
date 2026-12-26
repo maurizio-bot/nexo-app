@@ -173,4 +173,11 @@ export default {
   bg_av_1: "Seu e-mail e seu número não são sua conta: sua conta fica no seu celular e você pode usar o Nexbeat sem eles. Também não pedimos nem enviamos sua lista de contatos.",
   bg_av_2: "Seu e-mail serve para verificar, com o Google, que é você. Seu número serve para que seus amigos e pessoas próximas encontrem você.",
   bg_av_3: "Quem já tem seu e-mail ou seu número pode buscar você e ver só seu nome e sua foto. Você pode deixar de aparecer quando quiser em Configurações.",
+  find_uwb_at: "{name} está a {d} de você",
+  find_uwb_front: "À sua frente",
+  find_uwb_right: "À sua direita",
+  find_uwb_left: "À sua esquerda",
+  find_uwb_back: "Atrás de você",
+  find_uwb_hint_dir: "Segure o telefone em pé, como para tirar uma foto.",
+  find_uwb_hint_m: "Gire devagar e veja se a distância diminui.",
 };

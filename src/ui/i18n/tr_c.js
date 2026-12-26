@@ -173,4 +173,11 @@ export default {
   bg_av_1: "E-postanız ve numaranız hesabınız değildir: hesabınız telefonunuzda durur ve Nexbeat uygulamasını onlar olmadan da kullanabilirsiniz. Kişi listenizi de istemeyiz ve yüklemeyiz.",
   bg_av_2: "E-postanız, Google ile siz olduğunuzu doğrulamaya yarar. Numaranız, arkadaşlarınızın ve yakınlarınızın sizi bulmasına yarar.",
   bg_av_3: "E-postanızı veya numaranızı zaten bilen kişiler sizi arayabilir ve yalnızca adınızı ve fotoğrafınızı görebilir. İstediğiniz zaman Ayarlar bölümünden aramalarda görünmeyi bırakabilirsiniz.",
+  find_uwb_at: "{name} {d} uzakta",
+  find_uwb_front: "Tam karşında",
+  find_uwb_right: "Sağında",
+  find_uwb_left: "Solunda",
+  find_uwb_back: "Arkanda",
+  find_uwb_hint_dir: "Telefonu fotoğraf çeker gibi dik tut.",
+  find_uwb_hint_m: "Yavaşça dön ve mesafenin azalıp azalmadığına bak.",
 };

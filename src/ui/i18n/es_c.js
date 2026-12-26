@@ -174,4 +174,11 @@ export default {
   bg_av_1: "Tu correo y tu número no son tu cuenta: tu cuenta vive en tu teléfono y puedes usar Nexbeat sin ellos. Tampoco pedimos ni subimos tu lista de contactos.",
   bg_av_2: "Tu correo sirve para comprobar, con Google, que eres tú. Tu número sirve para que tus amigos y personas cercanas te encuentren.",
   bg_av_3: "Quien ya tenga tu correo o tu número puede buscarte y ver solo tu nombre y tu foto. Puedes dejar de aparecer cuando quieras en Ajustes.",
+  find_uwb_at: "{name} está a {d}",
+  find_uwb_front: "De frente",
+  find_uwb_right: "A tu derecha",
+  find_uwb_left: "A tu izquierda",
+  find_uwb_back: "Detrás de ti",
+  find_uwb_hint_dir: "Lleva el teléfono derecho, como para tomar una foto.",
+  find_uwb_hint_m: "Gira despacio y mira si baja la distancia.",
 };

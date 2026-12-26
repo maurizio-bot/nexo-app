@@ -173,4 +173,11 @@ export default {
   bg_av_1: "Deine E-Mail und deine Nummer sind nicht dein Konto: Dein Konto liegt auf deinem Handy und du kannst Nexbeat ohne sie nutzen. Wir fragen auch nicht nach deiner Kontaktliste und laden sie nicht hoch.",
   bg_av_2: "Mit deiner E-Mail wird über Google geprüft, dass du es bist. Über deine Nummer können dich deine Freunde und Menschen, die dir nahestehen, finden.",
   bg_av_3: "Wer deine E-Mail oder deine Nummer schon hat, kann dich suchen und sieht nur deinen Namen und dein Foto. In den Einstellungen kannst du jederzeit festlegen, dass du nicht mehr erscheinst.",
+  find_uwb_at: "{name} ist {d} entfernt",
+  find_uwb_front: "Geradeaus",
+  find_uwb_right: "Rechts von dir",
+  find_uwb_left: "Links von dir",
+  find_uwb_back: "Hinter dir",
+  find_uwb_hint_dir: "Halte das Telefon aufrecht, wie beim Fotografieren.",
+  find_uwb_hint_m: "Dreh dich langsam und schau, ob die Entfernung kleiner wird.",
 };

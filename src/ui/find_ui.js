@@ -11,7 +11,7 @@
  * Datos y cuentas: find_near.js.
  */
 import { alVerse } from './freno_vista.js'; // F-191
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 import { scanPedir, scanSoltar, scanRelanzar } from '../core/scan_usuario.js';
 import { _normId, _getBLEContacts, _hasNativeMethod, _safeNativeCall, _getInitials } from './ble_helpers.js';
 import { paintAvatar } from './avatar.js';
@@ -20,7 +20,7 @@ import { myDisplayName } from './display_name.js';
 import { haptic } from './haptics.js';
 import { nearInfo, locOf, distM, bearingDeg, bearingWord, distShow } from './find_near.js';
 import { ccSeek, ccUnseek, ccColor, ccSetGeo, CC_COLORS, FOUND_MS } from './concierto.js';
-import { uwbTick } from './uwb_cerca.js';
+import { uwbTick, uwbNow } from './uwb_cerca.js';
 
 export var FIND_SCAN_MS = 90000;        // escaneo largo que pide la pantalla
 export var FIND_RESCAN_MS = 60000;      // y se relanza cada minuto (Android degrada un escaneo largo)
@@ -157,7 +157,7 @@ export function openFind(nx, name, gid) {
   var seek = ccSeek(nx, gid);
   if (!seek) { console.warn('[FIND] ' + nx + ' no está en el modo concierto contigo'); return null; }
   var nm = name || findName(nx);
-  var ov = _el('div', 'position:fixed;inset:0;' + Z + 'background:var(--nx-bg,#0b0c1a);color:#fff;display:flex;flex-direction:column;align-items:stretch;padding:16px;box-sizing:border-box;overflow-y:auto;text-align:center;');
+  var ov = _el('div', 'position:fixed;inset:0;' + Z + 'background:var(--nx-bg,#0b0c1a);color:#fff;display:flex;flex-direction:column;align-items:stretch;padding:calc(16px + var(--nx-arriba,0px)) 16px 16px;box-sizing:border-box;overflow-y:auto;text-align:center;');
   ov.id = 'nexo-find'; ov.__nexoClose = function() { closeFind(); }; // 03-12: sin ✕, el gesto de atrás (chat_nav.js)
   var head = _el('div', 'display:flex;align-items:center;gap:12px;text-align:left;margin-bottom:8px;');
   var av = _el('div', 'width:44px;height:44px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.12);font-weight:700;position:relative;');
@@ -180,7 +180,7 @@ export function openFind(nx, name, gid) {
   ov.appendChild(_btn('💡 ' + t('find_light', 'Pantalla de luz'), openLight, 'find-light'));
   ov.appendChild(_btn(t('find_end', 'Terminar la búsqueda'), function() { closeFind(); }, 'find-end'));
   document.body.appendChild(ov);
-  _st = { nx: nx, g: seek.g, until: seek.until, name: nm, el: ov, dot: dot, arrow: arrow, lv: lv, tr: tr, geoEl: geo, hint: hint, left: left, stopGeo: null, me: null, geoErr: '', lastLevel: -1, nearSince: 0, askAt: 0 };
+  _st = { nx: nx, g: seek.g, until: seek.until, name: nm, el: ov, dot: dot, arrow: arrow, lv: lv, tr: tr, geoEl: geo, hint: hint, left: left, stopGeo: null, me: null, geoErr: '', lastLevel: -1, nearSince: 0, askAt: 0, um: [], rot: 0 };
   if (typeof window !== 'undefined') { window.addEventListener('deviceorientationabsolute', _onOrient); window.addEventListener('deviceorientation', _onOrient); }
   _st.timer = setInterval(_paint, 1000);
   scanHold(); _paint();
@@ -217,6 +217,36 @@ function _foundAsk(st) {
   document.body.appendChild(ov);
 }
 
+// D-19 (dueño 26-12): con UWB, «Ana está a 12 metros» y la flecha hacia donde está; sin dirección fiable, solo los metros
+function _metros(m) {
+  var n = Math.max(1, Math.round(m)), l = getLang(), u = { style: 'unit', unit: 'meter', unitDisplay: 'long', maximumFractionDigits: 0 };
+  try { if (Intl.NumberFormat.supportedLocalesOf([l]).length) return new Intl.NumberFormat(l, u).format(n); } catch (e) {}
+  return n + ' m'; // Android no trae ese idioma
+}
+function _uwbDir(az) {
+  var a = Math.abs(az);
+  return a <= 30 ? t('find_uwb_front', 'De frente') : a >= 135 ? t('find_uwb_back', 'Detrás de ti') : az > 0 ? t('find_uwb_right', 'A tu derecha') : t('find_uwb_left', 'A tu izquierda');
+}
+// te acercas o te alejas: la distancia de ahora contra la de hace 2 a 6 s (medio metro o más)
+function _uwbTrend(st, u, now) {
+  st.um = st.um.filter(function(x) { return now - x.t <= 6000; });
+  var old = st.um.filter(function(x) { return now - x.t >= 2000; })[0];
+  st.um.push({ t: now, m: u.m });
+  return !old ? 0 : old.m - u.m >= 0.5 ? 1 : u.m - old.m >= 0.5 ? -1 : 0;
+}
+function _paintUwb(st, u, now) {
+  st.lv.textContent = t('find_uwb_at', '{name} está a {d}').replace('{d}', _metros(u.m)).replace('{name}', function() { return st.name; });
+  var tr = _uwbTrend(st, u, now), con = typeof u.az === 'number';
+  st.tr.textContent = con ? _uwbDir(u.az) : tr > 0 ? t('find_up', 'Te estás acercando ▲') : tr < 0 ? t('find_down', 'Te estás alejando ▼') : '';
+  if (con) {
+    st.rot += ((u.az - st.rot) % 360 + 540) % 360 - 180; // gira por el lado corto
+    st.arrow.style.transform = 'rotate(' + Math.round(st.rot) + 'deg)';
+  }
+  st.arrow.style.display = con ? 'flex' : 'none';
+  st.geoEl.textContent = '';
+  st.hint.textContent = con ? t('find_uwb_hint_dir', 'Lleva el teléfono derecho, como para tomar una foto.') : t('find_uwb_hint_m', 'Gira despacio y mira si baja la distancia.');
+}
+
 function _paint() {
   var st = _st;
   if (!st) return;
@@ -224,9 +254,10 @@ function _paint() {
   if (now >= st.until) { closeFind(); return; }
   var i = nearInfo(st.nx, now), rl = locOf(st.nx, now);
   uwbTick(st.nx, st.g, i.level >= 0); // D-19 (apagado: no hace nada)
+  var u = uwbNow(st.nx);
   // su ubicación llegó: también hace falta la mía (distancia y flecha); sin ella, el GPS no se enciende
   if (rl && !st.stopGeo) st.stopGeo = geoWatch(function(me) { if (_st === st) { st.me = me; st.geoErr = ''; } }, function(e) { if (_st === st) st.geoErr = e; });
-  var col = ccColor(st.nx, st.me, now);
+  var col = u ? (u.m <= 3 ? 'blue' : u.m <= 10 ? 'green' : 'yellow') : ccColor(st.nx, st.me, now); // los metros medidos mandan sobre la señal
   var size = { blue: 100, green: 78, yellow: 56, red: 40, grey: 22 }[col];
   st.dot.style.width = st.dot.style.height = size + '%';
   st.dot.style.background = CC_COLORS[col];
@@ -259,6 +290,7 @@ function _paint() {
   st.geoEl.textContent = g;
   st.arrow.style.display = showArrow ? 'flex' : 'none';
   st.hint.textContent = i.level >= 0 ? t('find_hint', 'Camina despacio y mira si sube. La gente y el cuerpo tapan la señal: gira despacio sobre ti.') : showArrow ? t('find_hint_8', 'Si la flecha no responde, mueve el teléfono en forma de 8.') : '';
+  if (u) _paintUwb(st, u, now);
   st.left.textContent = t('find_left', 'La búsqueda termina sola en {t}').replace('{t}', Math.max(1, Math.ceil((st.until - now) / 60000)) + ' min');
   // encontrado: «juntos» (azul) sostenido 10 s
   if (col === 'blue') { if (!st.nearSince) st.nearSince = now; } else st.nearSince = 0;

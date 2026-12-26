@@ -173,4 +173,11 @@ export default {
   bg_av_1: "Hindi ang email at numero mo ang account mo: nasa telepono mo ang account mo at magagamit mo ang Nexbeat nang wala ang mga ito. Hindi rin namin hinihingi o ina-upload ang listahan mo ng contact.",
   bg_av_2: "Ginagamit ang email mo para tiyakin, sa pamamagitan ng Google, na ikaw nga ito. Ginagamit ang numero mo para mahanap ka ng mga kaibigan at malalapit sa iyo.",
   bg_av_3: "Puwede kang hanapin ng sinumang may email o numero mo na, at ang pangalan at larawan mo lang ang makikita niya. Puwede kang tumigil sa paglabas kahit kailan sa Settings.",
+  find_uwb_at: "{name}: {d} ang layo",
+  find_uwb_front: "Diretso sa harap mo",
+  find_uwb_right: "Sa kanan mo",
+  find_uwb_left: "Sa kaliwa mo",
+  find_uwb_back: "Sa likod mo",
+  find_uwb_hint_dir: "Hawakan nang patayo ang telepono, parang kukuha ng litrato.",
+  find_uwb_hint_m: "Dahan-dahang umikot at tingnan kung lumiliit ang distansya.",
 };

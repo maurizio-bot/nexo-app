@@ -173,4 +173,11 @@ export default {
   bg_av_1: "Email dan nomor Anda bukan akun Anda: akun Anda ada di ponsel Anda dan Anda bisa memakai Nexbeat tanpa keduanya. Kami juga tidak meminta atau mengunggah daftar kontak Anda.",
   bg_av_2: "Email Anda dipakai untuk memastikan, lewat Google, bahwa ini memang Anda. Nomor Anda dipakai agar teman dan orang dekat bisa menemukan Anda.",
   bg_av_3: "Orang yang sudah punya email atau nomor Anda bisa mencari Anda dan hanya melihat nama dan foto Anda. Anda bisa berhenti muncul kapan saja di Setelan.",
+  find_uwb_at: "{name} berjarak {d}",
+  find_uwb_front: "Lurus di depan",
+  find_uwb_right: "Di sebelah kananmu",
+  find_uwb_left: "Di sebelah kirimu",
+  find_uwb_back: "Di belakangmu",
+  find_uwb_hint_dir: "Pegang ponsel tegak, seperti saat memotret.",
+  find_uwb_hint_m: "Berputarlah perlahan dan lihat apakah jaraknya berkurang.",
 };
