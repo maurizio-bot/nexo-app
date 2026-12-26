@@ -18,10 +18,10 @@ import ES from './i18n/es.js';
 // 22-11: segunda parte de cada idioma (la primera llegó al tope de 1000 líneas por archivo); 25-12: y la tercera, por lo mismo; los textos nuevos van en <idioma>_c.js
 import ES_B from './i18n/es_b.js'; import ES_C from './i18n/es_c.js';
 
-export var LANGS = ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh'];
-export var LANG_NAMES = { es: 'Español', it: 'Italiano', en: 'English', pt: 'Português (Brasil)', fr: 'Français', de: 'Deutsch', id: 'Bahasa Indonesia', hi: 'हिन्दी', uk: 'Українська', ru: 'Русский', tr: 'Türkçe', vi: 'Tiếng Việt', th: 'ไทย', tl: 'Filipino', ar: 'العربية', ja: '日本語', ko: '한국어', zh: '中文（简体）' };
+export var LANGS = ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh', 'fa', 'ur', 'my', 'sw', 'am', 'bn', 'ps', 'ne', 'ha', 'ht', 'mg'];
+export var LANG_NAMES = { es: 'Español', it: 'Italiano', en: 'English', pt: 'Português (Brasil)', fr: 'Français', de: 'Deutsch', id: 'Bahasa Indonesia', hi: 'हिन्दी', uk: 'Українська', ru: 'Русский', tr: 'Türkçe', vi: 'Tiếng Việt', th: 'ไทย', tl: 'Filipino', ar: 'العربية', ja: '日本語', ko: '한국어', zh: '中文（简体）', fa: 'فارسی', ur: 'اردو', my: 'မြန်မာ', sw: 'Kiswahili', am: 'አማርኛ', bn: 'বাংলা', ps: 'پښتو', ne: 'नेपाली', ha: 'Hausa', ht: 'Kreyòl ayisyen', mg: 'Malagasy' };
 // Idiomas que se escriben de derecha a izquierda (el documento lleva dir="rtl")
-export var RTL_LANGS = ['ar'];
+export var RTL_LANGS = ['ar', 'fa', 'ur', 'ps'];
 
 // Textos: un archivo por idioma en src/ui/i18n/ (reestructuración 15-11, tools/partir_i18n.cjs). El español es el texto original
 // (el simulador se fija a español, así que las pruebas que comprueban textos en español siguen pasando) y el respaldo de todos.
@@ -49,6 +49,17 @@ var LOADERS = {
   ja: function() { return Promise.all([import(/* webpackChunkName: "i18n-ja" */ './i18n/ja.js'), import(/* webpackChunkName: "i18n-ja" */ './i18n/ja_b.js'), import(/* webpackChunkName: "i18n-ja" */ './i18n/ja_c.js')]); },
   ko: function() { return Promise.all([import(/* webpackChunkName: "i18n-ko" */ './i18n/ko.js'), import(/* webpackChunkName: "i18n-ko" */ './i18n/ko_b.js'), import(/* webpackChunkName: "i18n-ko" */ './i18n/ko_c.js')]); },
   zh: function() { return Promise.all([import(/* webpackChunkName: "i18n-zh" */ './i18n/zh.js'), import(/* webpackChunkName: "i18n-zh" */ './i18n/zh_b.js'), import(/* webpackChunkName: "i18n-zh" */ './i18n/zh_c.js')]); },
+  fa: function() { return Promise.all([import(/* webpackChunkName: "i18n-fa" */ './i18n/fa.js'), import(/* webpackChunkName: "i18n-fa" */ './i18n/fa_b.js'), import(/* webpackChunkName: "i18n-fa" */ './i18n/fa_c.js')]); },
+  ur: function() { return Promise.all([import(/* webpackChunkName: "i18n-ur" */ './i18n/ur.js'), import(/* webpackChunkName: "i18n-ur" */ './i18n/ur_b.js'), import(/* webpackChunkName: "i18n-ur" */ './i18n/ur_c.js')]); },
+  my: function() { return Promise.all([import(/* webpackChunkName: "i18n-my" */ './i18n/my.js'), import(/* webpackChunkName: "i18n-my" */ './i18n/my_b.js'), import(/* webpackChunkName: "i18n-my" */ './i18n/my_c.js')]); },
+  sw: function() { return Promise.all([import(/* webpackChunkName: "i18n-sw" */ './i18n/sw.js'), import(/* webpackChunkName: "i18n-sw" */ './i18n/sw_b.js'), import(/* webpackChunkName: "i18n-sw" */ './i18n/sw_c.js')]); },
+  am: function() { return Promise.all([import(/* webpackChunkName: "i18n-am" */ './i18n/am.js'), import(/* webpackChunkName: "i18n-am" */ './i18n/am_b.js'), import(/* webpackChunkName: "i18n-am" */ './i18n/am_c.js')]); },
+  bn: function() { return Promise.all([import(/* webpackChunkName: "i18n-bn" */ './i18n/bn.js'), import(/* webpackChunkName: "i18n-bn" */ './i18n/bn_b.js'), import(/* webpackChunkName: "i18n-bn" */ './i18n/bn_c.js')]); },
+  ps: function() { return Promise.all([import(/* webpackChunkName: "i18n-ps" */ './i18n/ps.js'), import(/* webpackChunkName: "i18n-ps" */ './i18n/ps_b.js'), import(/* webpackChunkName: "i18n-ps" */ './i18n/ps_c.js')]); },
+  ne: function() { return Promise.all([import(/* webpackChunkName: "i18n-ne" */ './i18n/ne.js'), import(/* webpackChunkName: "i18n-ne" */ './i18n/ne_b.js'), import(/* webpackChunkName: "i18n-ne" */ './i18n/ne_c.js')]); },
+  ha: function() { return Promise.all([import(/* webpackChunkName: "i18n-ha" */ './i18n/ha.js'), import(/* webpackChunkName: "i18n-ha" */ './i18n/ha_b.js'), import(/* webpackChunkName: "i18n-ha" */ './i18n/ha_c.js')]); },
+  ht: function() { return Promise.all([import(/* webpackChunkName: "i18n-ht" */ './i18n/ht.js'), import(/* webpackChunkName: "i18n-ht" */ './i18n/ht_b.js'), import(/* webpackChunkName: "i18n-ht" */ './i18n/ht_c.js')]); },
+  mg: function() { return Promise.all([import(/* webpackChunkName: "i18n-mg" */ './i18n/mg.js'), import(/* webpackChunkName: "i18n-mg" */ './i18n/mg_b.js'), import(/* webpackChunkName: "i18n-mg" */ './i18n/mg_c.js')]); }
 };
 var _loading = {};
 // Carga los textos de un idioma (una vez). Si no se puede (archivo que falta), el idioma queda con el respaldo en español. Nunca rechaza.
@@ -84,7 +95,7 @@ export function pickLang(list) {
   for (var i = 0; i < arr.length; i++) {
     var low = String(arr[i] || '').toLowerCase(), two = low.slice(0, 2);
     // 06-12: códigos que no son las 2 primeras letras: filipino «fil» (no es finés «fi») → tl; indonesio antiguo «in» → id
-    if (/^fil\b/.test(low)) two = 'tl'; else if (/^in\b/.test(low)) two = 'id';
+    if (/^fil\b/.test(low)) two = 'tl'; else if (/^in\b/.test(low)) two = 'id'; else if (/^prs\b/.test(low)) two = 'fa'; // F-205: el darí de Afganistán se lee en persa
     if (LANGS.indexOf(two) >= 0) return two;
   }
   return 'en';

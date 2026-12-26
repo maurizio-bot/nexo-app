@@ -113,7 +113,7 @@ const { sleep } = S;
   ok('R14_al_sol_se_lee', sol[1].color === sol[2].color && new Set(sol.map((x) => x.color)).size === 3 && sol.every((x, i) => /^#[0-9a-f]{6}$/.test(x.color) && luz(x.color) < luz(noche[i].color) && contraste(x.color) >= 3), sol);
   const SM = await require('./srcmod').importSrc('ui/i18n.js'), langs = SM.LANGS || [];
   const claves = langs.map((l) => (/aro_via:\s*"([^"]*)"/.exec(fs.readFileSync(path.join(__dirname, '../../src/ui/i18n', l + '_b.js'), 'utf8')) || [])[1]);
-  ok('R15_18_idiomas', langs.length === 18 && claves.every((c) => c && c.indexOf('{via}') >= 0), claves);
+  ok('R15_18_idiomas', langs.length === 29 && claves.every((c) => c && c.indexOf('{via}') >= 0), claves);
   const reglas = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+\{[^{}]*\}/g) || [], deHora = reglas.filter((x) => /\.msg-time\b/.test(x.split('{')[0]) && /[^-]color\s*:/.test('{' + x.split('{')[1]));
   const CA = fs.readFileSync(path.join(__dirname, '../../src/ui/chat_actions.js'), 'utf8'), marcas = CA.slice(CA.indexOf('export function _lateMark'), CA.indexOf('export function _rerenderEdited'));
   ok('L1_marcas_como_la_hora', deHora.length > 3 && deHora.every((x) => /\.msg-late\b/.test(x) && /\.msg-edited\b/.test(x)) && !/opacity/.test(marcas), deHora.filter((x) => !/\.msg-late\b/.test(x)).join(' ').slice(0, 280));

@@ -847,12 +847,12 @@ export default {
   evid_export_ask: "文件会保存到“下载”，且未加密：任何打开它的人都能阅读。要导出吗？",
   evid_export_fail: "无法导出。",
   evid_exported: "已保存到 下载/Nexbeat。",
-  lat_t: "鞭子", // D-9: látigo
-  lat_txt: "🐙 啪！",
-  lat_uno: "鞭子只能两个人玩（请打开某位联系人的聊天）",
+  lat_t: "晃一晃", // D-9: látigo
+  lat_txt: "🐙 晃一晃！",
+  lat_uno: "晃一晃只能两个人玩（请打开某位联系人的聊天）",
   lat_seg: "请等 {n} 秒再来一下",
-  lat_off: "鞭子：无晃动无声音",
-  lat_on: "鞭子：重新感受",
+  lat_off: "晃一晃：无动作无声音",
+  lat_on: "晃一晃：重新感受",
   evid_cmp: "应与应用中显示的一致。",
   prog_t: "定时发送", // D-5: mensajes programados
   prog_b: "定时",

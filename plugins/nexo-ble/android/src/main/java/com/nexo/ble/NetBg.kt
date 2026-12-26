@@ -298,7 +298,7 @@ class NetBg(
         val out = HashMap<String, Long>()
         synchronized(lock) {
             out.putAll(gapsForApp); gapsForApp.clear()
-            relays.values.forEach { if (it.gapSince >= 0) out[it.url] = minOf(out[it.url] ?: Long.MAX_VALUE, it.gapSince) }
+            if (!relevo) /* F-197: aún escucha él; al parar los guarda */ relays.values.forEach { if (it.gapSince >= 0) out[it.url] = minOf(out[it.url] ?: Long.MAX_VALUE, it.gapSince) }
         }
         return out
     }
@@ -502,7 +502,7 @@ class NetBg(
     private val pumpLock = Any() // 3281: lo llaman el repaso de la escucha y el hilo que lee del relé (al guardarse un trozo): de a uno
     private fun pumpOutbox(now: Long) = synchronized(pumpLock) { pumpOutboxLocked(now) }
     private fun pumpOutboxLocked(now: Long) {
-        if (outbox.size() == 0) return
+        if (outbox.size() == 0 || relevo) return // F-197: en el relevo publica la app
         var changed = false
         for (c in outbox.chunksDue(now, if (outbox.chunkFiles().isEmpty()) null else targetRelays(null, false).map { it.url }.toSet())) { if (!running) break; val ev = outbox.chunkEv(c); if (ev != null && !publishRaw(ev, c.id)) break; outbox.chunkSent(c, now) } // 3281: primero los trozos de los archivos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted)
         for (x in outbox.chunkStuck(now)) {
@@ -546,7 +546,7 @@ class NetBg(
 
     // 3192: start/stop sincronizados: la escucha es una por proceso (NetBgHome) y la pueden arrancar a la vez el toque FCM (su hilo),
     // el servicio y la app; así nunca quedan dos hilos escuchando
-    @Synchronized fun start() {
+    @Volatile var relevo = false; @Synchronized fun start() {
         if (running || !configured()) return
         running = true; desde = System.currentTimeMillis(); MedidaRed.inicio()
         val g = ++gen
@@ -555,7 +555,7 @@ class NetBg(
     }
     @Synchronized fun stop() {
         if (!running) return
-        running = false; desde = 0L
+        relevo = false; running = false; desde = 0L
         // 3204: la conexión se suelta ANTES de cerrarla: su aviso de cierre ya no es de este relé (no cuenta como caída; ver connect). Y
         // lo pendiente de los relés soltados se olvida: escucha la app (con su propio orden de datos móviles) y, al volver a segundo plano,
         // se empieza desde lo último que ella vio (si no, se volverían a bajar y confirmar horas de mensajes que ella ya recibió)

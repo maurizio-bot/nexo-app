@@ -176,7 +176,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 
   // ---------- N7: textos ----------
   const { importSrc } = require('./srcmod'); r.N7_faltan = [];
-  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
+  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh', 'fa', 'ur', 'my', 'sw', 'am', 'bn', 'ps', 'ne', 'ha', 'ht', 'mg']) {
     const T = Object.assign({}, (await importSrc('ui/i18n/' + l + '.js')).default, (await importSrc('ui/i18n/' + l + '_b.js')).default);
     ['notas_t', 'notas_s', 'notas_d'].forEach((k) => { if (!T[k] || VOSEO.test(T[k])) r.N7_faltan.push(l + '.' + k); });
   }

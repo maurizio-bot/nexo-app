@@ -8,7 +8,7 @@ import { BLE_STATES, _getBLEContacts, _showToast, _netNx, _lanNx, _getContactByD
 import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
 import { ScanCal, SCAN_CAL_NONET, SCAN_CAL_NET_RESTART_MS } from './scan_cal.js';
-import { btBuscarAlEncender } from './bt_aviso.js';
+import { btBuscarAlEncender } from './bt_aviso.js'; import { juntaLinea } from '../core/diag/junta_linea.js';
 
 // 03-12 (robustez.json «escaneo»): en Android 8–11 sin la ubicación encendida el Bluetooth no encuentra a nadie y no se avisaba. Lo avisa
 // el permiso (NexoPermissionShim, evento nexo:ble:locationOff); como mucho una vez cada 10 min
@@ -305,7 +305,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
     if (!this._scanCal) this._scanCal = new ScanCal();
     var had = this._scanCal.has(nx);
     this._scanCal.start(nx, Date.now(), why);
-    console.log('[BLEInterface] Calendario de búsqueda ' + (had ? 'reiniciado' : 'arrancado') + ' para ' + nx + ' (' + why + ')'); // i18n-ok: registro para el diagnóstico
+    juntaLinea('[BLEInterface] Calendario de búsqueda ' + (had ? 'reiniciado' : 'arrancado') + ' para ', nx, ' (' + why + ')'); // i18n-ok: registro para el diagnóstico
     this._calArm(true);
   },
 
@@ -349,7 +349,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
   _calStop(nx, why) {
     if (!this._scanCal || !this._scanCal.has(nx)) return;
     this._scanCal.stop(nx);
-    console.log('[BLEInterface] Calendario de búsqueda parado para ' + nx + ' (' + why + ')'); // i18n-ok: registro para el diagnóstico
+    juntaLinea('[BLEInterface] Calendario de búsqueda parado para ', nx, ' (' + why + ')'); // i18n-ok: registro para el diagnóstico
   },
 
   // UN solo temporizador para todos los calendarios (lleva el nombre del bucle viejo para que lo encuentren las pruebas).

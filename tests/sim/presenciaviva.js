@@ -87,6 +87,12 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // ---- 2b
   escribe(A, 'y otra');
   r.sigue_escribiendo = await waitFor(() => sub(B) === 'escribiendo…', 3000);
+  // ---- 2c (F-204, dueño 26-12: «si dejo de escribir sigue ahí tecleando»)
+  r.para_y_se_quita = await waitFor(() => sub(B) === 'en línea', 7000);
+  let zz = 'y otra', fijo = true; escribe(A, zz += 'a'); r.vuelve_a_teclear = await waitFor(() => sub(B) === 'escribiendo…', 3000);
+  for (let i = 0; i < 6; i++) { await sleep(1500); escribe(A, zz += 'a'); if (sub(B) !== 'escribiendo…') fijo = false; } r.tecleando_no_parpadea = fijo;
+  escribe(A, ''); r.borra_todo_y_se_quita = await waitFor(() => sub(B) === 'en línea', 4000);
+  escribe(A, 'x'); await waitFor(() => sub(B) === 'escribiendo…', 3000); A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:closeChat', { detail: {} })); r.sale_del_chat_y_se_quita = await waitFor(() => sub(B) === 'en línea', 3000);
   escribe(A, ''); B.win.NEXO_vivaLlega(idA, { v: 0 }, Date.now()); B.win.NEXO_vivaLlega(idA, { v: 1 }, Date.now());
   // ---- 9: A escribió y salió; el «salió» llega antes
   B.win.NEXO_vivaLlega(idA, { v: 0 }, Date.now()); B.win.NEXO_vivaLlega(idA, { e: 1 }, Date.now() - 2000);

@@ -406,9 +406,8 @@ class NexoBlePlugin : Plugin() {
             callFgs = callForeground(true)
             remLog("INFO", "CALL", "Servicio en llamada al volver a la app: $callFgs")
         }
-        try { netBgShared?.stop() } catch (e: Exception) { }
+        try { relevoAlVolver() } catch (e: Exception) { } // F-197
         try { frozenDeliver() } catch (e: Throwable) { }
-        wifiLockHold(false) // la app vuelve al primer plano: suelta la Wi-Fi (la app vuelve a encargarse)
         checkNotificationIntent(); CallFront.alVolver(activity)
         remLog("INFO", "LIFECYCLE", "handleOnResume")
         energyLog("Al volver")
@@ -453,7 +452,7 @@ class NexoBlePlugin : Plugin() {
     }
     private fun goBackground() {
         remLog("INFO", "LIFECYCLE", "handleOnPause")
-        appInBackground = true; NetBgPres.oculta = true
+        appInBackground = true; NetBgPres.oculta = true; relevoSeOculta()
         bgSinceMs = System.currentTimeMillis() // 3086: desde cuándo (BgNotifyPolicy)
         energyLog("En segundo plano")
         // La app deja de estar a la vista: la escucha nativa de internet toma el relevo (la app la reconfigura al
@@ -711,7 +710,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun biometricStatus(call: PluginCall) = biometricStatusImpl(call)
     @PluginMethod fun biometricAuth(call: PluginCall) = biometricAuthImpl(call)
     @PluginMethod fun netBgConfig(call: PluginCall) = netBgConfigImpl(call)
-    @PluginMethod fun netBgDrain(call: PluginCall) = netBgDrainImpl(call); @PluginMethod fun rxGuardado(call: PluginCall) = rxGuardadoImpl(call) // F-73
+    @PluginMethod fun netBgDrain(call: PluginCall) = netBgDrainImpl(call); @PluginMethod fun rxGuardado(call: PluginCall) = rxGuardadoImpl(call); @PluginMethod fun netBgSuelta(call: PluginCall) = netBgSueltaImpl(call) // F-73, F-197
     @PluginMethod fun netBgPres(call: PluginCall) = netBgPresImpl(call) // F1 E3
     // 3268 (fase 3, COLA 29): bandeja de salida nativa (los textos pendientes salen por internet aunque la app se duerma)
     @PluginMethod fun netOutboxSet(call: PluginCall) = netOutboxSetImpl(call)
@@ -792,7 +791,6 @@ class NexoBlePlugin : Plugin() {
     // Escaneo activo de la red (LanBeacon): por si el router no deja pasar el anuncio mDNS
     internal var lanBeacon: LanBeacon? = null
     internal var lanNetCb: android.net.ConnectivityManager.NetworkCallback? = null
-    @Volatile internal var lanLastSweep = 0L
     @Volatile internal var lanMyId = ""
     internal var lanToken = ""
     internal var lanServiceName = ""

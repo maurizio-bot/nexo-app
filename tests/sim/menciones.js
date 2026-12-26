@@ -197,7 +197,7 @@ const burbuja = (p, marca) => Array.from(p.win.document.querySelectorAll('.messa
 
   // ---------- M6: textos ----------
   r.M6_faltan = [];
-  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
+  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh', 'fa', 'ur', 'my', 'sw', 'am', 'bn', 'ps', 'ne', 'ha', 'ht', 'mg']) {
     const T = Object.assign({}, (await importSrc('ui/i18n/' + l + '.js')).default, (await importSrc('ui/i18n/' + l + '_b.js')).default);
     ['mn_lista', 'mn_avisar', 'mute_note_grp'].forEach((k) => { if (!T[k] || VOSEO.test(T[k])) r.M6_faltan.push(l + '.' + k); });
   }

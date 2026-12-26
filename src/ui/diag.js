@@ -2,7 +2,7 @@
  * NEXO — Registro de diagnóstico (sacado de main.js en la ronda 2752, sin cambios): copia la consola (también la
  * sesión anterior) para Perfil → Copiar diagnóstico, con los eventos clave aparte.
  */
-import { almacenDiagText, nativeDiagText, nativeDesde } from './diag_native.js';
+import { almacenDiagText, nativeDiagText, nativeDesde, desdeCola } from './diag_native.js';
 import { comprobanteTexto } from '../net/gw_presta.js';
 import { medidaNativa, medidaTexto } from '../net/net_medida.js'; // F-85 paso 1 y F-88: medidas de relés y de red
 // S6 cond. 4 (validador 13-12): lo que escribieron builds anteriores (con nombres de quien no era contacto: la red de salida no los
@@ -24,6 +24,7 @@ var DIAG_WINDOW_LABEL = 'últimos 30 min';
 // «eventos clave» por sesión (así el total queda holgadamente por debajo del tope, con el registro nativo y las
 // cabeceras intactos) y, como garantía dura, nunca se pasa de MAX_DIAG_LINES (se queda la cabecera y lo más reciente).
 var MAX_DIAG_LINES = 5000;
+var DIAG_ULT_LETRAS = 32000; // dueño 26-12: el diagnóstico no crece (las líneas juntadas dejan sitio a otras más viejas)
 var DIAG_KEY_MAX = 1500; // «eventos clave» por sesión (actual y anterior)
 // Ronda 2785 (#87): registro nativo persistente (NativeLog.kt). La parte nativa (NetBg por internet, Bluetooth con la
 // app cerrada, WifiLock, energía, ciclo de vida) lo escribe en disco; aquí lo recogemos al abrir la app para ver qué
@@ -101,7 +102,7 @@ function _diagSessionText(hourOnly) {
     kt = _diagKeyTimes.filter(rec(_diagKeyTimes)); lt = _diagTimes.filter(rec(_diagTimes));
   }
   // F-92 (C40): lo clave que ya va en «últimas líneas» no se repite arriba: salía dos veces y las cuentas (y los mínimos de las firmas) se doblaban
-  var ult = lines.slice(-400), t0 = lt.length ? lt[Math.max(0, lt.length - 400)] : Infinity;
+  var de = desdeCola(lines, 400, DIAG_ULT_LETRAS), ult = lines.slice(de), t0 = lt.length ? lt[de] : Infinity;
   key = key.filter(function(l, i) { return kt[i] < t0 || (kt[i] === t0 && ult.indexOf(l) < 0); });
   // 3020: las líneas seguidas iguales (salvo hora y números) se compactan: un bucle se ve como bucle y no se come el resto
   return '--- eventos clave ---\n' + diagCompactLines(key.slice(-DIAG_KEY_MAX)).join('\n') + '\n--- últimas líneas ---\n' + diagCompactLines(ult).join('\n');

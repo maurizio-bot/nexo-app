@@ -54,7 +54,7 @@ const { importSrc } = require('./srcmod');
   ok('N2_otro_anio_si', M.navidadIntentar(d(2027, 12, 25)) === true);
   const I = path.join(SRC, 'ui/i18n'), langs = fs.readdirSync(I).filter((f) => /_b\.js$/.test(f)), faltan = [], vistos = {};
   langs.forEach((f) => { const s = fs.readFileSync(path.join(I, f), 'utf8'); ['nav_titulo', 'nav_texto', 'nav_ok'].forEach((k) => { const m = new RegExp('\\n  ' + k + ': "([^"]+)"').exec(s); if (!m) faltan.push(f + ':' + k); else if (k === 'nav_texto') vistos[m[1]] = 1; }); });
-  ok('N4_18_idiomas', langs.length === 18 && !faltan.length && Object.keys(vistos).length === 18, faltan.join(' '));
+  ok('N4_18_idiomas', langs.length === 29 && !faltan.length && Object.keys(vistos).length === 29, faltan.join(' '));
   const src = fs.readFileSync(path.join(SRC, 'ui/navidad.js'), 'utf8');
   const imps = (src.match(/from '([^']+)'/g) || []).join(' ');
   ok('N5_sin_red', /^from '\.\/i18n\.js' from '\.\/pistas\.js' from '\.\/pulpo_trazo\.js'$/.test(imps) && /^(\/\/[^\n]*\n)+export var PULPO = '[MCLZ\d ]+';\n$/.test(require('fs').readFileSync(require('path').join(__dirname, '../../src/ui/pulpo_trazo.js'), 'utf8')) && !/fetch|WebSocket|send[A-Z(]|Capacitor/.test(src), imps);

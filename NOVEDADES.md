@@ -14,6 +14,63 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Nexbeat gasta menos datos y batería cuando no lo usas.
+- Al salir de la app y volver, los mensajes siguen llegando sin hueco.
+- Si alguien cuelga antes de que tu teléfono suene, queda «Llamada perdida» y ya no suena después.
+</es-419>
+<it-IT>
+- Nexbeat consuma meno dati e batteria quando non lo usi.
+- Quando esci dall’app e torni, i messaggi continuano ad arrivare senza vuoti.
+- Se qualcuno riattacca prima che il telefono squilli, resta «Chiamata persa» e non squilla dopo.
+</it-IT>
+<en-US>
+- Nexbeat uses less data and battery when you’re not using it.
+- When you leave the app and come back, messages keep arriving without a gap.
+- If someone hangs up before your phone rings, you see “Missed call” and it no longer rings afterwards.
+</en-US>
+<pt-BR>
+- O Nexbeat gasta menos dados e bateria quando você não está usando.
+- Ao sair do app e voltar, as mensagens continuam chegando sem intervalo.
+- Se alguém desligar antes de o telefone tocar, fica “Chamada perdida” e ele não toca depois.
+</pt-BR>
+<fr-FR>
+- Nexbeat consomme moins de données et de batterie quand tu ne l’utilises pas.
+- Quand tu quittes l’app et y reviens, les messages continuent d’arriver sans trou.
+- Si quelqu’un raccroche avant que ton téléphone sonne, il reste « Appel manqué » et il ne sonne plus ensuite.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3905 (F-204 y F-205; 26-12-2026)
+<es-419>
+- 11 idiomas nuevos: persa, urdu, birmano, suajili, amárico, bengalí, pastún, nepalí, hausa, criollo haitiano y malgache.
+- El pulpito de cuando alguien escribe se va a los 3 segundos de que deja de escribir.
+- El latigazo ahora se llama «Sacudida».
+</es-419>
+<it-IT>
+- 11 lingue nuove: persiano, urdu, birmano, swahili, amarico, bengalese, pashto, nepalese, hausa, creolo haitiano e malgascio.
+- Il polpetto di chi scrive sparisce 3 secondi dopo che la persona smette.
+- La frustata ora si chiama «Scrollone».
+</it-IT>
+<en-US>
+- 11 new languages: Persian, Urdu, Burmese, Swahili, Amharic, Bengali, Pashto, Nepali, Hausa, Haitian Creole and Malagasy.
+- The little typing octopus goes away 3 seconds after the person stops typing.
+- The whip is now called “Shake”.
+</en-US>
+<pt-BR>
+- 11 idiomas novos: persa, urdu, birmanês, suaíli, amárico, bengali, pastó, nepalês, hauçá, crioulo haitiano e malgaxe.
+- O polvinho de quem está digitando some 3 segundos depois que a pessoa para.
+- A chicotada agora se chama “Sacudida”.
+</pt-BR>
+<fr-FR>
+- 11 nouvelles langues : persan, ourdou, birman, swahili, amharique, bengali, pachto, népalais, haoussa, créole haïtien et malgache.
+- Le petit poulpe de saisie disparaît 3 secondes après que la personne arrête d’écrire.
+- Le coup de fouet s’appelle maintenant « Secousse ».
+</fr-FR>
+
+### APK 3902 (F-161 y F-196; 26-12-2026)
+<es-419>
 - Contesta desde el aviso: toca «Responder» y escribe ahí mismo, sin abrir la app. Si Nexbeat está cerrado del todo, tu respuesta sale al abrirlo.
 - «Silenciar» en el aviso calla ese chat 8 horas, y puedes deshacerlo.
 - La app gasta menos en avisos repetidos para despertarse.
@@ -38,9 +95,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - « Silencieux » dans la notification coupe ce chat pendant 8 heures, et tu peux annuler.
 - L’app gaspille moins en réveils répétés.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3900 (F-198, F-200, F-201, F-202 y F-203; 26-12-2026)
 <es-419>
