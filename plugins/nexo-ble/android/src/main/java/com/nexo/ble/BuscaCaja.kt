@@ -90,7 +90,7 @@ class BuscaCaja(private val d: Disco, private val el: () -> Long = { 0L }) {
 
 /** Qué etiquetas escucha quien es buscado: hoy y los 7 días de antes (una pregunta más vieja ya no la abre nadie), por cada clase encendida. */
 object BuscaEscucha {
-    data class Etiqueta(val clase: String, val dia: String, val pub: String)
+    data class Etiqueta(val clase: String, val dia: String, val pub: String, val sk: ByteArray)
     /** [faltan]: las clases encendidas de las que ahora no se pudo saber alguna etiqueta: hay que volver a mirar pronto, y no darlas por apagadas. */
     class Escucha(val oye: List<Etiqueta>, val faltan: List<String>)
     private const val DIA_MS = 86_400_000L; private const val DIAS = 8
@@ -99,7 +99,7 @@ object BuscaEscucha {
         val faltan = LinkedHashSet<String>()
         val oye = encendidas.flatMap { c -> (0 until DIAS).mapNotNull { n ->
             val dia = BuscaPide.utc(ms - n * DIA_MS); val b = try { base(c, dia) } catch (_: Exception) { null }
-            if (b == null) { faltan.add(c); null } else Etiqueta(c, dia, Secp256k1.hex(BuscaFormato.etiqueta(c, b, dia).second)) } }
+            if (b == null) { faltan.add(c); null } else BuscaFormato.etiqueta(c, b, dia).let { Etiqueta(c, dia, Secp256k1.hex(it.second), it.first) } } }
         return Escucha(oye, faltan.toList())
     }
     /** Cuánto falta para que cambien (el día es UTC; un respiro para caer ya en el nuevo). */

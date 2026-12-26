@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 /**
  * F-165/F-166, pieza 6: las búsquedas con lo del teléfono: el disco cifrado, la hora, el chip y los relés. APAGADA: [quien] no tiene ninguna clase encendida y
  * nada lo cambia todavía. Con ella apagada no hay hilo, conexión, archivo ni llave del chip, y [mira] no la llama nadie: antes hay que medir en teléfonos la
- * batería y lo que aguantan los relés.
+ * batería y lo que aguantan los relés, y si Android reanuda la sesión TLS entre las dos clases y el buzón (el relé las uniría).
  */
 internal object BuscaHome {
     private const val TAG = "NEXO_NET"; private const val DIA_MS = 86_400_000L
@@ -23,6 +23,7 @@ internal object BuscaHome {
     fun mira(ctx: Context) {
         val app = ctx.applicationContext ?: ctx
         if (quien.encendidas().isEmpty()) { synchronized(this) { una.also { una = null } }?.para(); return }
+        if ((NexoBlePlugin.live ?: NexoBlePlugin.orphan)?.moveFrozen == true) return
         (una ?: synchronized(this) { una ?: Una(app).also { una = it } }).mira()
     }
     /** La cuenta sale de este teléfono: antes de borrar los archivos, para que lo que esté a medias no los vuelva a escribir. */
@@ -46,33 +47,36 @@ internal object BuscaHome {
         // Uno solo (BuscaRecibe) y con límite: lo que no cabe vuelve a pedirse al relé
         private val hilo = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, ArrayBlockingQueue(64), { Thread(it, "nexo-busca").apply { isDaemon = true } }, ThreadPoolExecutor.AbortPolicy())
         private fun haz(f: () -> Unit): Boolean = try { hilo.execute { try { f() } catch (e: Throwable) { Log.w(TAG, "búsquedas: ${e.javaClass.simpleName}") } }; true } catch (e: java.util.concurrent.RejectedExecutionException) { false }
-        private val redes = HashMap<String, BuscaRed>()
+        private val redes = HashMap<String, BuscaRed>(); private var parada = false // las dos, con redes cogido
+        init { TorRoute.load(app.filesDir) } // sin la app nadie lo ha leído, y saldría directo
         private var cambia = 0L; private var repaso = 0L; private var listaAt = 0L; private var lista: Pair<Long, Set<String>>? = null
 
         private fun reloj() = android.os.SystemClock.elapsedRealtime()
         private fun hora() = BuscaHora(GwRecipHome.hoy(app), GwRecipHome.ahora(app), reloj(), android.provider.Settings.Global.getInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1))
 
-        fun para() { caja.olvida(); hilo.shutdownNow(); synchronized(redes) { redes.values.toList().also { redes.clear() } }.forEach { it.cierra() } }
+        fun para() { caja.olvida(); hilo.shutdownNow(); synchronized(redes) { parada = true; redes.values.toList().also { redes.clear() } }.forEach { it.cierra() } }
 
         /** Lo de cada rato. Barato si no toca nada. */
         fun mira() { haz {
             val t = hora(); val van = quien.encendidas()
             synchronized(redes) { redes.keys.filter { it !in van }.mapNotNull { redes.remove(it) } }.forEach { it.cierra() }
             if (t.ms >= cambia || t.ms < cambia - DIA_MS || van.any { it !in redes }) {
-                val x = BuscaEscucha.etiquetas(t.ms, van, quien::base); cambia = if (x.faltan.isEmpty()) t.ms + BuscaEscucha.cambiaEn(t.ms) else 0L
-                for (c in van) red(c).escucha(x.oye.filter { it.clase == c }.map { BuscaRed.Oye(it.dia, it.pub, BuscaFormato.etiqueta(c, quien.base(c, it.dia) ?: return@haz, it.dia).first) })
+                val x = BuscaEscucha.etiquetas(t.ms, van, quien::base)
+                for (c in van) red(c).escucha(x.oye.filter { it.clase == c }.map { BuscaRed.Oye(it.dia, it.pub, it.sk) })
+                cambia = if (x.faltan.isEmpty()) t.ms + BuscaEscucha.cambiaEn(t.ms) else 0L
             }
             synchronized(redes) { redes.values.toList() }.forEach { it.mantiene() }
             val nueva = bajaLista(t)
             if (nueva || repaso == 0L || t.el - repaso >= 3_600_000L) { repaso = t.el; recibe.repasa(t) }
             recibe.contesta(t, quien.enLinea())
         } }
-        private fun red(c: String) = synchronized(redes) { redes.getOrPut(c) { BuscaRed({ NetBgHome.peek()?.allRelays() ?: emptyList() }, ::abre, { GwRecipHome.ahora(app) }, ::reloj, ::haz) { dia, t -> recibe.llega(t, c, dia, hora()) } } }
+        private fun red(c: String) = synchronized(redes) { if (parada) throw IllegalStateException("la cuenta se borró"); redes.getOrPut(c) { BuscaRed({ NetBgHome.peek()?.allRelays() ?: emptyList() }, ::abre, { GwRecipHome.ahora(app) }, ::reloj, ::haz) { dia, t -> recibe.llega(t, c, dia, hora()) != BuscaRecibe.LUEGO } } }
         /** Con «Usar Tor siempre», por Tor o nada; nunca por internet prestado. */
         private fun abre(url: String, texto: (String) -> Unit, cierra: () -> Unit): BuscaRed.Sock? {
             val via = try { TorRoute.route() } catch (e: TorRoute.WaitTor) { null }; if (via == null && TorRoute.always) return null
             val ws = WsClient(url, texto, { _ -> cierra() }, proxy = via, red = if (via == null) NetDatos.salida() else null, causa = "buscar"); ws.connect()
-            return object : BuscaRed.Sock { override fun send(t: String) = ws.send(t); override fun close() = ws.close() }
+            return object : BuscaRed.Sock { override fun send(t: String) = ws.send(t); override fun close() = ws.close(); override fun ping() { ws.ping() }
+                override fun callado() = System.currentTimeMillis() - ws.vida; override fun vale() = via != null || !TorRoute.always }
         }
 
         /** La de Google, una vez al día. true = hay una nueva. */

@@ -43,13 +43,13 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
         return BuscaFormato.etiqueta(clase, base, dia).second.also { etiquetas[k] = it }
     }
 
-    /** Llegó una pregunta a la etiqueta de ese día. */
+    /** Llegó una pregunta a la etiqueta de ese día. [LUEGO] = ahora no se pudo ni guardar: quien llama la vuelve a pedir. */
     fun llega(contenido: String, clase: String, dia: String, t: BuscaHora): String {
-        val (como, id, hasta) = try { mira(contenido, clase, dia, t, true) } catch (_: Exception) { return FUERA }; if (como != ESPERA) return como
+        val (como, id, hasta) = try { mira(contenido, clase, dia, t, true) } catch (_: Exception) { return LUEGO }; if (como != ESPERA) return como
         val e = cuenta.esperan(t); if (e.any { it.id == id }) return ESPERA
-        if (e.size >= BuscaContesta.ESPERAN) return FUERA // no cabe: volverá a llegar
+        if (e.size >= BuscaContesta.ESPERAN) return LUEGO // no cabe: volverá a llegar
         if (tel.guarda(id, contenido) && cuenta.espera(BuscaContesta.Espera(id, clase, dia, hasta), t)) return ESPERA
-        tel.tira(id); return FUERA
+        tel.tira(id); return LUEGO
     }
 
     /** Qué hacer con ella, su id y hasta cuándo se abre. Lo que espera ya ha pasado todo lo que se podía mirar: la basura no ocupa sitio. */
@@ -117,7 +117,7 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
         Secp256k1.hex(Secp256k1.sha256(BuscaFormato.lv("nexo-cerrada-1", secreto, dia, f.nombre, f.cm, f.nm, *f.fotos.toTypedArray())))
 
     companion object {
-        const val FUERA = "fuera"; const val ESPERA = "espera"; const val PENDIENTE = "pendiente"
+        const val FUERA = "fuera"; const val LUEGO = "luego"; const val ESPERA = "espera"; const val PENDIENTE = "pendiente"
         private const val CERRADA = "r-"; private const val MALAS = 2000
     }
 }

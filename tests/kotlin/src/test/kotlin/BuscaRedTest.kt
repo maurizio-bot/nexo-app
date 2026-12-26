@@ -8,12 +8,12 @@ class BuscaRedTest {
     private class S(val url: String, val texto: (String) -> Unit, val cierra: () -> Unit) : BuscaRed.Sock {
         val dicho = ArrayList<JSONArray>(); var cerrado = false; var alEnviar: (JSONArray) -> Unit = {}; var va = true
         override fun send(t: String): Boolean { if (!va) return false; val j = JSONArray(t); dicho.add(j); alEnviar(j); return true }
-        override fun close() { cerrado = true }
+        override fun close() { cerrado = true }; var pings = 0; var mudo = 0L; var sirve = true; override fun ping() { pings++ }; override fun callado() = mudo; override fun vale() = sirve
         fun de(q: String) = dicho.filter { it.getString(0) == q }
         fun ok(id: String, si: Boolean) = texto(JSONArray(listOf("OK", id, si, "")).toString())
     }
-    private var ms = 1_800_000_000_000L; private var el = 5_000L; private var urls = listOf("wss://a", "wss://b"); private val ss = ArrayList<S>(); private val llego = ArrayList<String>(); private var alAbrir: (S) -> Unit = {}; private var cabe = true
-    private val red = BuscaRed({ urls }, { u, t, c -> S(u, t, c).also { ss.add(it); alAbrir(it) } }, { ms }, { el }, { f -> if (cabe) f(); cabe }, { d, c -> llego.add("$d:$c") })
+    private var ms = 1_800_000_000_000L; private var el = 5_000L; private var urls = listOf("wss://a", "wss://b"); private val ss = ArrayList<S>(); private val llego = ArrayList<String>(); private var alAbrir: (S) -> Unit = {}; private var cabe = true; private var luego = false
+    private val red = BuscaRed({ urls }, { u, t, c -> S(u, t, c).also { ss.add(it); alAbrir(it) } }, { ms }, { el }, { f -> if (cabe) f(); cabe }, { d, c -> llego.add("$d:$c"); !luego })
     private fun oye(n: Int): BuscaRed.Oye { val sk = ByteArray(32) { n.toByte() }; return BuscaRed.Oye("dia$n", Secp256k1.hex(Secp256k1.xOnly(sk)), sk) }
     private fun ev(a: String, c: String, n: Int = 1) = JSONObject(NetBg.event(ByteArray(32) { n.toByte() }, 1059, listOf(listOf("p", a)), c, ms / 1000).toString())
     private fun S.manda(e: JSONObject, sub: String = BuscaRed.SUB) = texto(JSONArray(listOf("EVENT", sub)).put(e).toString())
@@ -51,7 +51,7 @@ class BuscaRedTest {
         assertEquals(BuscaRecibe.Salida.SI, va { s, id -> s.ok(id, s.url == "wss://b") }); val e = ss[0].de("EVENT").single().getJSONObject(1)
         assertEquals(Secp256k1.hex(Secp256k1.xOnly(sk)), e.getString("pubkey")); assertEquals(1059, e.getInt("kind")); assertEquals("c", e.getString("content")); assertEquals(ms / 1000, e.getLong("created_at"))
         assertEquals(listOf("p", Secp256k1.hex(b)), e.getJSONArray("tags").getJSONArray(0).toList()); assertEquals(listOf("p", "expiration"), List(e.getJSONArray("tags").length()) { e.getJSONArray("tags").getJSONArray(it).getString(0) })
-        assertEquals(BuscaRecibe.Salida.SIN_OK, va { s, id -> s.ok(id, false) }, "todos dijeron que no: sin esperar"); assertEquals(BuscaRecibe.Salida.SIN_OK, va { s, _ -> s.cierra() }, "se cayeron con ella dentro")
+        assertEquals(BuscaRecibe.Salida.NO, va { s, id -> s.ok(id, false) }, "todos dijeron que no: no la tiene nadie"); assertEquals(BuscaRecibe.Salida.SIN_OK, va { s, _ -> s.cierra() }, "se cayeron con ella dentro")
         assertEquals(BuscaRecibe.Salida.NO, red.publica(b, "c", sk)); assertNull(red.conectado())
         el += 1_000_000; red.mantiene(); ss.forEach { it.va = false }; assertEquals(BuscaRecibe.Salida.NO, red.publica(b, "c", sk))
     }
@@ -64,5 +64,33 @@ class BuscaRedTest {
     @Test fun `R7 lo que el rele diga mientras se abre no se pierde`() {
         urls = listOf("wss://a"); alAbrir = { it.texto("[\"AUTH\",\"pronto\"]") }; red.escucha(listOf(oye(1))); assertEquals(1, ss[0].de("AUTH").size)
         urls = listOf("wss://b"); alAbrir = { it.cierra() }; red.mantiene(); assertNull(red.conectado(), "se cerró antes de acabar de abrir"); assertTrue(ss.last().cerrado)
+    }
+    private val S.todo get() = de("REQ").last().getJSONObject(2).getLong("since") <= ms / 1000 - 8 * 86_400
+    @Test fun `R8 otra con el id de la buena no la tapa, y lo enorme no entra`() {
+        red.escucha(listOf(oye(1))); val e = ev(oye(1).pub, "buena"); ss[0].manda(JSONObject(e.toString()).put("content", "basura")); ss[1].manda(e); assertEquals(listOf("dia1:basura", "dia1:buena"), llego)
+        ss[0].manda(ev(oye(1).pub, "x".repeat(60_001))); assertEquals(2, llego.size)
+    }
+    @Test fun `R9 lo que ahora no cabe se vuelve a pedir a la hora, entero, aunque el rele diga que ya acabo`() {
+        for (como in listOf("cola", "luego")) { ss.clear(); llego.clear(); val red = BuscaRed({ listOf("wss://a") }, { u, t, c -> S(u, t, c).also { ss.add(it) } }, { ms }, { el }, { f -> if (cabe) f(); cabe }, { d, c -> llego.add("$d:$c"); !luego })
+            red.escucha(listOf(oye(1))); if (como == "cola") cabe = false else luego = true; val s = ss[0]; val f = ev(oye(1).pub, "llena"); s.manda(f); s.texto("[\"EOSE\",\"nxb\"]"); cabe = true; luego = false; llego.clear()
+            el += 3_000_000; s.mudo = 0; red.mantiene(); assertEquals(1, s.de("REQ").size, como); el += 700_000; red.mantiene(); assertEquals(2, s.de("REQ").size, como); assertTrue(s.todo, como); s.manda(f); assertEquals(listOf("dia1:llena"), llego, como)
+            s.texto("[\"EOSE\",\"nxb\"]"); el += 7_200_000; red.mantiene(); assertEquals(2, s.de("REQ").size, "una vez") }
+    }
+    @Test fun `R10 un acabe antes de identificarse no cuenta`() {
+        urls = listOf("wss://a"); red.escucha(listOf(oye(1))); val s = ss[0]; s.texto("[\"AUTH\",\"r\"]"); s.texto("[\"EOSE\",\"nxb\"]"); s.ok(s.de("AUTH").single().getJSONObject(1).getString("id"), true); assertEquals(2, s.de("REQ").size); assertTrue(s.todo)
+        s.texto("[\"EOSE\",\"nxb\"]"); s.cierra(); el += 600_000; ms += 600_000; red.mantiene(); assertFalse(ss.last().todo, "después sí")
+    }
+    @Test fun `R11 cerrada del todo no vuelve a abrir`() { red.escucha(listOf(oye(1))); red.cierra(); el += 1_000_000; red.mantiene(); red.escucha(listOf(oye(2))); assertEquals(2, ss.size); assertNull(red.conectado()) }
+    @Test fun `R12 si ya no vale por donde sale, se corta antes de mandar nada mas`() {
+        urls = listOf("wss://a"); red.escucha(listOf(oye(1))); val s = ss[0]; s.sirve = false; assertEquals(BuscaRecibe.Salida.NO, red.publica(ByteArray(32) { 4 }, "c", ByteArray(32) { 9 })); assertTrue(s.de("EVENT").isEmpty()); red.mantiene(); assertTrue(s.cerrado)
+        red.escucha(listOf(oye(1), oye(2))); assertEquals(1, s.de("REQ").size)
+    }
+    @Test fun `R13 si el rele cierra la suscripcion se repite con espera, y la conexion callada se corta`() {
+        urls = listOf("wss://a"); red.escucha(listOf(oye(1))); val s = ss[0]; s.texto("[\"CLOSED\",\"nxb\",\"error\"]"); red.mantiene(); assertEquals(1, s.de("REQ").size); el += 40_000; red.mantiene(); assertEquals(2, s.de("REQ").size)
+        el += 60_000; red.mantiene(); assertTrue(s.pings >= 1); assertFalse(s.cerrado); s.mudo = 200_000; el += 60_000; red.mantiene(); assertTrue(s.cerrado); assertNull(red.conectado())
+    }
+    @Test fun `R14 sin camino todavia no es un fallo del rele`() {
+        var hay = false; val red = BuscaRed({ listOf("wss://a") }, { u, t, c -> if (hay) S(u, t, c).also { ss.add(it) } else null }, { ms }, { el }, { true }, { _, _ -> true })
+        red.escucha(listOf(oye(1))); repeat(20) { el += 30_000; red.mantiene() }; hay = true; el += 30_000; red.mantiene(); assertEquals(1, ss.size)
     }
 }

@@ -25,6 +25,7 @@ private fun NexoBlePlugin.wipeAccountHere(): Int {
         try { context.deleteSharedPreferences(p) } catch (e: Exception) {}
     }
     TapToken.forget(); GwPruebaHome.borra()
+    BuscaHome.olvida() // otra vez: algo pudo empezar mientras se borraba
     atRestForget() // seguridad 07-12: clave del cifrado en reposo (preferencias + alias del Keystore + copia en memoria)
     return n
 }

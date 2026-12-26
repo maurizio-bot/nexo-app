@@ -129,7 +129,7 @@ class BuscaRecibeTest : FabricaChip() {
     }
 
     @Test fun conLaColaLlenaNoSeGuardaMas() {
-        retiradas = null; for (i in 0 until BuscaContesta.ESPERAN) r.llega(pregunta(i), "correo", FECHA, T); assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(200), "correo", FECHA, T)); assertEquals(BuscaContesta.ESPERAN, cajon.size)
+        retiradas = null; for (i in 0 until BuscaContesta.ESPERAN) r.llega(pregunta(i), "correo", FECHA, T); assertEquals(BuscaRecibe.LUEGO, r.llega(pregunta(200), "correo", FECHA, T)); assertEquals(BuscaContesta.ESPERAN, cajon.size)
         cajon["huérfana"] = "x"; r.repasa(T); assertEquals(BuscaContesta.ESPERAN, cajon.size, "lo que no está en la lista se tira")
         r.repasa(T + 9 * D); assertEquals(BuscaContesta.ESPERAN, cajon.size, "escondidas"); r.repasa(T + 10 * D); assertTrue(cajon.isEmpty())
     }
@@ -154,7 +154,7 @@ class BuscaRecibeTest : FabricaChip() {
     }
     @Test fun sinFotoVaciaEnLaListaTambienSePruebaSinFoto() { fichas = BuscaRecibe.Ficha("Ana", listOf(ByteArray(8000)), "", ""); certs = listOf(ByteArray(12_000)); r.llega(pregunta(1), "correo", FECHA, T); assertEquals(1, contesta()) }
     @Test fun conLasLlavesSinAbrirLoQueEsperaSigue() {
-        retiradas = null; r.llega(pregunta(1), "correo", FECHA, T); retiradas = setOf("ab"); sinLlaves = true; try { r.repasa(T) } catch (_: IllegalStateException) {}; assertEquals(1, cajon.size); assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(2), "correo", FECHA, T))
+        retiradas = null; r.llega(pregunta(1), "correo", FECHA, T); retiradas = setOf("ab"); sinLlaves = true; try { r.repasa(T) } catch (_: IllegalStateException) {}; assertEquals(1, cajon.size); assertEquals(BuscaRecibe.LUEGO, r.llega(pregunta(2), "correo", FECHA, T))
         sinLlaves = false; r.repasa(T); assertEquals(1, contesta())
     }
 
