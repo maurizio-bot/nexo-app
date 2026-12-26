@@ -28,17 +28,24 @@ class BuscaNodoTest {
             var lista: ((Boolean) -> Unit)? = null; override fun conecta(lista: (Boolean) -> Unit) { if (gota) this.lista = lista else lista(true) }
             override fun close() { cerrado = true } } }
     private val rele = Rele()
+    private val rsa = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair(); private val rsaP = rsa.public as java.security.interfaces.RSAPublicKey
+    private fun b64u(x: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(x)
+    private fun testigoDe(correo: String, k: ByteArray): String { val nonce = b64u(Secp256k1.sha256(("NEXBEAT-CORREO-NONCE-v1|" + a64(k)).toByteArray()))
+        val t = b64u("""{"alg":"RS256","kid":"k1"}""".toByteArray()) + "." + b64u(JSONObject().put("iss", "accounts.google.com").put("aud", "x").put("email", correo).put("email_verified", true).put("nonce", nonce).put("iat", ms / 1000).toString().toByteArray())
+        return t + "." + b64u(Signature.getInstance("SHA256withRSA").run { initSign(rsa.private); update(t.toByteArray()); sign() }) }
     private inner class Tel(val yo: String, val nombre: String) : BuscaNodo.Tel, BuscaCaja.Disco {
         val cta = Cuenta(); val disco = HashMap<String, String>(); val cola = ArrayDeque<() -> Unit>(); val avisos = ArrayList<String>(); var cambios = 0; var jwt: String? = null; val notas = ArrayList<String>(); var muertos = false
         val elegido = HashMap<String, String>(); override var busca = true; override var encontrar = true; var n = BuscaNodo(this, this); var parada = false; var chipVale: Boolean? = true
-        var rota = ""; override fun lee(n: String): String? { if (rota.isNotEmpty() && n.startsWith(rota)) throw java.io.IOException("sin llave"); return disco[n] }; override fun escribe(n: String, t: String) { disco[n] = t }; override fun llave() = true
+        var rota = ""; override fun lee(n: String): String? { if (rota.isNotEmpty() && n.startsWith(rota)) throw java.io.IOException("sin llave"); return disco[n] }; val orden = ArrayList<String>(); override fun escribe(n: String, t: String) { orden.add(n); disco[n] = t }; override fun llave() = true
         override fun hora() = BuscaHora(20_000 + Math.floorDiv(ms - T0, D).toInt(), ms, ms - T0 + 1_000, 1)
         override fun azar(n: Int) = ByteArray(n).also { SecureRandom().nextBytes(it) }
         override fun certifica(reto: ByteArray) = listOf(reto)
         override fun comprueba(cert: List<ByteArray>, reto: ByteArray, cuando: Long, retiradas: Set<String>, tope: () -> Boolean) = if (!cert[0].contentEquals(reto)) "no" else if (tope()) "" else GwPrueba.ESPERA
         override fun bajaRetiradas() = emptySet<String>()
-        override fun testigo(correo: String, k: ByteArray) = jwt
-        override fun google(nuevas: Boolean): JSONObject = JSONObject().put("aud", "x").put("keys", JSONArray())
+        /** "suyo" = el de verdad para esa llave. */
+        var dado = ""; override fun testigo(correo: String, k: ByteArray) = if (jwt == "suyo") testigoDe(correo, k).also { dado = it } else jwt
+        /** Las llaves de Google que hay guardadas, y las que da al bajarlas otra vez. */
+        var guardadas = "k1"; var bajo = 0; var hayGoogle = true; override fun google(nuevas: Boolean): JSONObject? { bajo++; if (!hayGoogle) return null; if (nuevas) guardadas = "k1"; return JSONObject().put("aud", "x").put("keys", JSONArray(listOf(JSONObject().put("kid", guardadas).put("kty", "RSA").put("n", b64u(rsaP.modulus.toByteArray().let { if (it[0] == 0.toByte()) it.drop(1).toByteArray() else it })).put("e", b64u(rsaP.publicExponent.toByteArray()))))) }
         override fun elige(clase: String) = elegido[clase]
         override fun reles() = listOf("wss://a")
         override fun abre(url: String, texto: (String) -> Unit, cierra: () -> Unit) = if (rele.va) rele.C(yo, texto, cierra).also { rele.cs.add(it) } else null
@@ -60,13 +67,13 @@ class BuscaNodoTest {
     private fun mueren() { ana.muere(); beto.muere() }
     private fun aparece(clase: String, a: Int = 1, b: String = base, en: Int = 1) = beto.pide("ajustes", "a" to a, "en" to en, "ficha" to mapOf("nombre" to "Beto", "fotos" to listOf(a64(ByteArray(9) { 1 }))), "bases" to mapOf(clase to mapOf(mes to b)))
     private fun hay() = ana.pide("lista").getJSONArray("l").let { l -> if (l.length() == 0) JSONArray() else l.getJSONObject(0).getJSONArray("hay") }
-    private fun busca(clase: String) = ana.pide("busca", "clase" to clase, "base" to base, "mes" to mes, "valor" to "beto@x").also { assertEquals("nueva", it.getString("como")) }.getString("rid")
+    private fun busca(clase: String) = ana.pide("busca", "clase" to clase, "base" to base, "mes" to mes, "valor" to "beto@gmail.com").also { assertEquals("nueva", it.getString("como")) }.getString("rid")
     private fun manda(rid: String) = ana.pide("manda", "rid" to rid, "n" to 1, "k" to a64(ana.cta.k), "nombre" to "Ana", "foto" to "")
     private fun acepta() = beto.pide("acepta", "suK" to a64(ana.cta.k), "k" to a64(beto.cta.k), "nombre" to "Beto")
 
     @Test fun `N1 busca, encuentra, solicita, acepta y se tienen, muriendo el proceso entre paso y paso`() {
         for (clase in listOf("numero", "correo")) {
-            ana.disco.clear(); beto.disco.clear(); mueren(); rele.evs.clear(); ana.avisos.clear(); beto.avisos.clear(); beto.jwt = "a.b.c"; beto.elegido["correo"] = "beto@x"
+            ana.disco.clear(); beto.disco.clear(); mueren(); rele.evs.clear(); ana.avisos.clear(); beto.avisos.clear(); beto.jwt = "suyo"; beto.elegido["correo"] = "beto@gmail.com"
             if (clase == "correo") assertTrue(beto.pide("elige", "clase" to "correo").getBoolean("ok"))
             assertTrue(aparece(clase).getBoolean("ok")); mueren(); val rid = busca(clase); mueren(); pasa(2); mueren(); pasa(2)
             val x = hay().getJSONObject(0); assertEquals("Beto", x.getString("nombre")); assertEquals(a64(ByteArray(9) { 1 }), x.getString("foto")); assertFalse(x.getBoolean("enviada")); assertFalse(x.has("cm") || x.has("nm")); mueren()
@@ -74,7 +81,7 @@ class BuscaNodoTest {
             assertEquals(listOf("false ${ana.cta.id} Ana"), beto.avisos); mueren(); val s = beto.pide("llegadas").getJSONArray("l").getJSONObject(0); assertEquals(clase, s.getString("clase")); assertEquals(a64(ana.cta.k), s.getString("k")); assertFalse(s.getBoolean("acepta"))
             assertTrue(beto.pide("recogido", "ref" to s.getString("ref")).getBoolean("ok")); assertEquals(0, beto.pide("llegadas").getJSONArray("l").length()); mueren()
             assertTrue(beto.firma(acepta())); mueren(); assertTrue(acepta().getBoolean("ok"), "murió antes de apuntarlo: ya está dado"); pasa(2); assertEquals(listOf("true ${beto.cta.id} Beto"), ana.avisos); mueren()
-            val y = ana.pide("llegadas").getJSONArray("l").getJSONObject(0); assertTrue(y.getBoolean("acepta")); assertEquals(a64(beto.cta.k), y.getString("k")); assertEquals("beto@x", y.getString("valor")); assertEquals(if (clase == "correo") "a.b.c" else "", y.getString("jwt"))
+            val y = ana.pide("llegadas").getJSONArray("l").getJSONObject(0); assertTrue(y.getBoolean("acepta")); assertEquals(a64(beto.cta.k), y.getString("k")); assertEquals("beto@gmail.com", y.getString("valor")); assertEquals(if (clase == "correo") beto.dado else "", y.getString("jwt"))
             assertTrue(ana.pide("recogido", "ref" to y.getString("ref")).getBoolean("ok")); mueren(); pasa(2); assertEquals(0, ana.pide("llegadas").getJSONArray("l").length()); assertEquals(1, ana.avisos.size); assertEquals(1, beto.avisos.size)
             assertTrue(ana.notas.isEmpty() && beto.notas.isEmpty(), "${ana.notas} ${beto.notas}")
         }
@@ -98,7 +105,7 @@ class BuscaNodoTest {
         assertEquals(1, ana.avisos.size); assertTrue(rele.cs.none { it.de == "beto" && !it.cerrado }, "y luego cierra")
     }
     @Test fun `N5 sin testigo o ya caducada lo dice, y apagado no hace nada`() {
-        beto.elegido["correo"] = "beto@x"; beto.pide("elige", "clase" to "correo"); assertEquals("beto@x", beto.pide("estado").getJSONObject("mio").getString("correo")); aparece("correo"); val rid = busca("correo"); pasa(2); ana.firma(manda(rid)); pasa(2)
+        beto.elegido["correo"] = "beto@gmail.com"; beto.pide("elige", "clase" to "correo"); assertEquals("beto@gmail.com", beto.pide("estado").getJSONObject("mio").getString("correo")); aparece("correo"); val rid = busca("correo"); pasa(2); ana.firma(manda(rid)); pasa(2)
         assertEquals("testigo", acepta().getString("falta")); ms += 4 * D; assertEquals("solicitud", acepta().getString("falta"))
         val c = Tel("caro", "Caro"); c.busca = false; c.encontrar = false; c.n.mira(); c.corre(); c.n.mira(); c.corre(); assertTrue(rele.cs.none { it.de == "caro" }); assertFalse(c.disco.keys.any { "secreto" in it }); assertEquals("no aquí", c.pide("busca", "clase" to "correo", "base" to base, "mes" to mes, "valor" to "x@y").getString("como"))
     }
@@ -116,6 +123,20 @@ class BuscaNodoTest {
         aparece("numero"); val rid = busca("numero"); pasa(2); ana.firma(manda(rid)); pasa(2); ana.muere(); ana.rota = "nexo_busca_t_"; pasa(); ana.rota = ""; beto.firma(acepta()); pasa(3); assertEquals(1, ana.avisos.size)
     }
     @Test fun `N10 por correo, un si sin testigo ni se avisa`() {
-        beto.elegido["correo"] = "beto@x"; beto.pide("elige", "clase" to "correo"); aparece("correo"); beto.jwt = ""; val rid = busca("correo"); pasa(2); ana.firma(manda(rid)); pasa(2); beto.firma(acepta()); pasa(2); assertTrue(ana.avisos.isEmpty())
+        beto.elegido["correo"] = "beto@gmail.com"; beto.pide("elige", "clase" to "correo"); aparece("correo"); beto.jwt = ""; val rid = busca("correo"); pasa(2); ana.firma(manda(rid)); pasa(2); beto.firma(acepta()); pasa(2); assertTrue(ana.avisos.isEmpty())
+    }
+    private fun porCorreo() { beto.elegido["correo"] = "beto@gmail.com"; beto.pide("elige", "clase" to "correo"); aparece("correo"); val rid = busca("correo"); pasa(2); ana.firma(manda(rid)); pasa(2) }
+    @Test fun `N12 por correo se avisa solo cuando Google dice que es suyo, aunque haya que esperarlo`() {
+        beto.jwt = "suyo"; porCorreo(); ana.hayGoogle = false; ana.guardadas = "vieja"; beto.firma(acepta()); pasa(3); assertTrue(ana.avisos.isEmpty()); assertEquals(1, ana.pide("llegadas").getJSONArray("l").length()); mueren(); pasa(2); assertTrue(ana.avisos.isEmpty())
+        ana.hayGoogle = true; pasa(5); assertEquals(listOf("true ${beto.cta.id} Beto"), ana.avisos); assertEquals("k1", ana.guardadas, "con la lista vieja, la baja otra vez"); val n = ana.bajo; pasa(5); assertEquals(1, ana.avisos.size); assertEquals(n, ana.bajo)
+    }
+    @Test fun `N13 el testigo de otra cuenta no se avisa, y la app se entera`() {
+        beto.jwt = testigoDe("beto@gmail.com", ana.cta.k); porCorreo(); beto.firma(acepta()); val n = ana.cambios; pasa(4); assertTrue(ana.avisos.isEmpty()); assertTrue(ana.cambios > n); assertEquals(1, ana.pide("llegadas").getJSONArray("l").length())
+    }
+    @Test fun `N14 al apagar o cambiar se olvida lo de antes, y luego se apunta`() {
+        aparece("numero"); pasa(); beto.orden.clear(); aparece("numero", a = 0); val i = beto.orden.indexOfFirst { "contesta" in it }; assertTrue(i >= 0 && i < beto.orden.indexOfFirst { "ajustes" in it }, "${beto.orden}")
+    }
+    @Test fun `N15 lo que se pidio y no llego a hacerse tambien contesta, una vez`() {
+        var n = 0; var r: JSONObject? = null; ana.n.pide("busca", JSONObject()) { n++; r = it }; assertEquals(0, n); ana.n.para(); assertEquals(1, n); assertFalse(r!!.getBoolean("ok")); ana.corre(); assertEquals(1, n); ana.n.pide("busca", JSONObject()) { n++ }; assertEquals(2, n)
     }
 }

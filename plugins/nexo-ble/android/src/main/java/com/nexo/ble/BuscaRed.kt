@@ -11,7 +11,10 @@ import org.json.JSONObject
 class BuscaRed(private val urls: () -> List<String>, private val abre: (String, (String) -> Unit, () -> Unit) -> Sock?, private val ms: () -> Long, private val el: () -> Long,
                private val hilo: (() -> Unit) -> Boolean, private val alLlegar: (String, String) -> Boolean, private val alAbrir: () -> Unit = {}) {
     /** Al crearla no toca la red: eso es [Sock.conecta]. */
-    interface Sock { fun send(t: String): Boolean; fun close(); fun ping() {}
+    interface Sock { fun send(t: String): Boolean
+        /** Y avisa cuando de verdad salió: con cola, el true solo dice que cabe. */
+        fun manda(t: String, salio: () -> Unit): Boolean = send(t).also { if (it) salio() }
+        fun close(); fun ping() {}
         /** Conecta y lo dice, una vez. Excepción = no se pudo. */
         fun conecta(lista: (Boolean) -> Unit) = lista(true)
         /** Milisegundos desde lo último que dijo el relé. */
@@ -25,6 +28,7 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
         private fun haz(f: () -> Boolean): Boolean = !fin && try { h.execute { if (!fin && !(try { f() } catch (_: Exception) { false })) close() }; true } catch (_: java.util.concurrent.RejectedExecutionException) { close(); false }
         override fun conecta(lista: (Boolean) -> Unit) { if (!haz { var va = false; try { s.conecta { va = it } } catch (_: Exception) {}; lista(va); va }) lista(false) }
         override fun send(t: String) = haz { s.send(t) }
+        override fun manda(t: String, salio: () -> Unit) = haz { s.manda(t, salio) }
         override fun ping() { haz { s.ping(); true } }
         override fun close() { fin = true; h.shutdown(); s.close() }
         override fun callado() = s.callado()
@@ -39,7 +43,7 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
         var vez = 0; var abierto = 0L; var fallos = 0; var luego = 0L; var reto = ""; val auth = HashSet<String>(); val firmadas = HashSet<String>(); val hechas = HashMap<String, Long>(); var pedidas = emptyList<String>(); var pedidoAt = 0L; val antes = ArrayList<String>()
         /** [debe]: etiquetas de las que algo no cupo: enteras otra vez, en [otra]. [previas]: lo hecho antes de esta conexión. */
         val debe = HashSet<String>(); var otra = 0L; var cierres = 0; var previas = emptyMap<String, Long>(); val tanda = HashSet<String>(); var ping = 0L }
-    private class Sale(val faltan: HashSet<R>) { val si = HashSet<String>(); var callo = false }
+    private class Sale(val faltan: HashSet<R>) { val si = HashSet<String>(); var callo = false; var salio = false }
     private val candado = Object()
     private val rs = LinkedHashMap<String, R>(); private var oye = emptyList<Oye>(); private var desde: Long? = null; private var parada = false
     private val vistos = LinkedHashSet<String>(); private val salen = HashMap<String, Sale>()
@@ -90,13 +94,13 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     /** Manda a [buzon] con una llave de usar y tirar, y espera a que alguno diga que sí. Nunca en el hilo principal. */
     fun publica(buzon: ByteArray, contenido: String, sk: ByteArray): BuscaRecibe.Salida {
         val x = manda(abiertos(), buzon, contenido, sk, ms() / 1000 + VIVE_S, true) ?: return BuscaRecibe.Salida.NO
-        return synchronized(candado) { if (x.si.isNotEmpty()) BuscaRecibe.Salida.SI else if (x.callo || x.faltan.isNotEmpty()) BuscaRecibe.Salida.SIN_OK else BuscaRecibe.Salida.NO }
+        return synchronized(candado) { if (x.si.isNotEmpty()) BuscaRecibe.Salida.SI else if (x.salio && (x.callo || x.faltan.isNotEmpty())) BuscaRecibe.Salida.SIN_OK else BuscaRecibe.Salida.NO }
     }
     /** A todos los abiertos menos los de [ya], y cuáles dijeron que sí. [hasta]: en segundos, cuándo caduca allí. null = no salió por ninguno. */
     fun publicaEn(buzon: ByteArray, contenido: String, sk: ByteArray, ya: Set<String>, hasta: Long): Set<String>? {
         val l = abiertos(); if (l.isEmpty()) return null
         val van = l.filter { it.url !in ya }; if (van.isEmpty()) return emptySet()
-        return manda(van, buzon, contenido, sk, hasta, false)?.let { x -> synchronized(candado) { x.si.toSet() } }
+        return manda(van, buzon, contenido, sk, hasta, false)?.let { x -> synchronized(candado) { if (x.salio) x.si.toSet() else null } }
     }
     /** null = no salió. [uno]: basta con que uno diga que sí. */
     private fun manda(l: List<R>, buzon: ByteArray, contenido: String, sk: ByteArray, hasta: Long, uno: Boolean): Sale? {
@@ -104,7 +108,7 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
         val e = NetBg.event(sk, KIND, listOf(listOf("p", Secp256k1.hex(buzon)), listOf("expiration", "$hasta")), contenido, ms() / 1000)
         val id = e.getString("id"); val t = JSONArray(listOf("EVENT", e)).toString(); val x = Sale(HashSet(l)); synchronized(candado) { salen[id] = x }
         try {
-            val salio = l.map { r -> (try { r.s?.send(t) == true } catch (_: Exception) { false }).also { if (!it) synchronized(candado) { x.faltan.remove(r) } } }.any { it }
+            val salio = l.map { r -> (try { r.s?.manda(t) { synchronized(candado) { x.salio = true } } == true } catch (_: Exception) { false }).also { if (!it) synchronized(candado) { x.faltan.remove(r) } } }.any { it }
             if (!salio) return null
             val fin = System.nanoTime() + ESPERA_MS * 1_000_000
             synchronized(candado) { while (!(uno && x.si.isNotEmpty()) && x.faltan.isNotEmpty()) { val q = (fin - System.nanoTime()) / 1_000_000; if (q <= 0) break; candado.wait(q) } }
