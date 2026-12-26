@@ -564,6 +564,7 @@ export default {
   prof_net_off: "mati",
   est_open_chat: "Buka chat",
   bt_off_hint: "Nyalakan Bluetooth untuk berkomunikasi dengan ponsel di sekitar. Anda tetap terhubung lewat internet.",
+  bt_off_hint_corto: "Nyalakan Bluetooth untuk berkomunikasi dengan ponsel di sekitar.",
   loc_off_hint: "Nyalakan lokasi ponsel untuk menemukan ponsel di sekitar lewat Bluetooth. Anda tetap terhubung lewat internet.",
   bt_frozen_note: "Bluetooth-nya sedang tidak merespons. Kami akan mencoba lagi nanti; pesan Anda tetap dikirim lewat jalur lain atau menunggu.",
   prof_net_ready: "siap",

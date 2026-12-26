@@ -306,3 +306,14 @@ body.nx-notas .attach-menu-item[data-type="programar"] { display: none !importan
 /* D-13: el archivo se quitó por el tope de espacio del chat */
 .nx-quitado { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; font-size: 14px; line-height: 1.35; color: var(--nx-muted); overflow-wrap: anywhere; }
 .nx-quitado b { color: var(--nx-text); font-weight: 600; }
+
+/* F-207 (dueño 26-12): el letrero de «Bluetooth apagado» de la lista (.nx-aviso-warn, nexo_theme.css), dentro del chat: mismo aspecto, arriba y
+   centrado, pero en su propio sitio (no flota) para no tapar la cabecera ni los mensajes */
+#nx-btchat { flex-shrink: 0; align-self: center; box-sizing: border-box; width: fit-content; max-width: calc(100% - 24px); margin: 4px auto 6px; padding: 10px 16px 6px; text-align: center; font-size: 14px; font-weight: 600; line-height: 1.35; }
+body:not(.chat-view-active) #nx-btchat, body.vault-visible #nx-btchat { display: none; }
+#nx-btchat .bc-t { max-width: 300px; margin: 0 auto; }
+#nx-btchat .bc-b { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; margin-top: 4px; }
+#nx-btchat button { min-height: 40px; padding: 0 12px; border: none; background: transparent; font: inherit; cursor: pointer; }
+#nx-btchat .bc-on { color: var(--nx-cyan, #00c8ff); font-weight: 700; }
+#nx-btchat .bc-on:disabled { opacity: 0.55; }
+#nx-btchat .bc-no { color: var(--nx-muted, #aab); }
