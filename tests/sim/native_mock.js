@@ -509,7 +509,7 @@ class NativePhone {
   }
   setAppActive(active) {
     if (!active && this.appActive !== false) this.bgSince = Date.now(); // Kotlin 3086 (bgSinceMs)
-    this.appActive = !!active;
+    this.appActive = !!active; if (typeof this.linkFsm.visible === 'function') this.linkFsm.visible(!!active, Date.now()); // Kotlin handleOnResume / goBackground: LinkHost.visible
     if (active) this._frozenDeliver();
     if (this.opts.appStateEvents) this.emit('onAppStateChange', { isActive: !!active });
   }

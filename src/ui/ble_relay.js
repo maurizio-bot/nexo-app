@@ -627,7 +627,7 @@ export class BleRelay {
     self.transient.set(key, { deviceId: deviceId, since: Date.now(), lastUse: Date.now() });
     noteProbe(self, _mac(deviceId)); // 3332
     console.log('[JUMP] Conectando con un NEXO anónimo (de paso) para saber quién es');
-    ble._linkPassWant(deviceId); // paso 3: se PIDE la conexión de paso; la abre el nativo (si cabe y nadie con prisa espera)
+    ble._linkPassWant(deviceId, !forJump); // paso 3: se PIDE la conexión de paso; la abre el nativo (si cabe y nadie con prisa espera)
     return true;
   }
 

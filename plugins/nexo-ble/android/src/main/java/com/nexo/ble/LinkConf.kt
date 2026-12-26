@@ -41,6 +41,11 @@ object LinkConf {
     const val T_BACK_MS = 20_000L       // paso 3: «volvió» = se le ve otra vez tras este rato sin verle: si lo que fallaba era la conexión (lejos), se le llama ya
     const val T_DIAL_START_MS = 2_000L  // paso 3: una llamada mandada que no aparece en las tablas en este rato no arrancó: fallo de conexión
     const val T_WANT_TTL_MS = 600_000L  // paso 3: deseos de una app que dejó de llamar
+    const val PASO_BASE_MS = 60_000L    // conexión de paso que falla (los números de la app, PASS_FAIL_*): 1 min, 2, 4…
+    const val PASO_MAX_MS = 900_000L    // …hasta 15 min
+    const val PASO_SIRVIO_MS = 600_000L // el que quedó listo hace menos de esto y cae: su vuelta, y la primera llamada de vuelta que falla…
+    const val PASO_VUELTA_MS = 3_000L   // …espera solo esto (F-160, F-164)
+    const val PASO_VUELTAS = 3          // …hasta estos cortes cortos en ese rato: el que sube y cae sin parar también espera
     const val CAP_LINKS = 6             // paso 3: tope de enlaces (dueño 22-11)
     const val CAP_NEAR = 4              // paso 3: de ellos, por simple cercanía
     const val SCAN_PER_30S = 4          // paso 4: arranques de escaneo por ventana de 30 s (el 5.º, del usuario)

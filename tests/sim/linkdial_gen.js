@@ -379,6 +379,50 @@ caso('D16 conexiones de paso (a:<dirección>, prioridad PASO): se llama a la dir
   [['sync', [up(MC, ''), up(MB, B)], [], 3200], {}],
 ]);
 
+// ───────────── S24 3909 (26-12): la espera de las conexiones de paso la lleva el nativo, por equipo ─────────────
+const P1 = 'a:' + MC, P2 = 'a:' + MD, FP = ['state', 'pausedUntil', 'why', 'fails', 'want'];
+const falla = (mac, at) => [[['sync', [dialing(mac, '')], [], at + 50], {}], [['sync', [], [], at + 10050], { ['a:' + mac]: FP }]];
+caso('P1 de paso, la app se congela detrás con algo esperando: 1.er fallo → 1 min, 2.º → 2 min, 3.º → 4 min (no la espera sorteada); al volver, lo que lleva algo sigue con su espera', YO, [0.1], [
+  [['setWants', 'app', [want(P1, 0, { why: 'paso', carga: true, eq: 'Rabc' })], 1000, 0], {}],
+  [['visible', false, 1010], {}],
+  ...falla(MC, 1000),
+  [['tick', 71049], {}], [['tick', 71050], {}],
+  ...falla(MC, 71050),
+  [['tick', 201099], {}], [['tick', 201100], {}],
+  ...falla(MC, 201100),
+  [['tick', 451149], {}], [['visible', true, 451149], {}], [['tick', 451150], {}],
+]);
+caso('P2 de paso, app detrás y nada esperando: no se le llama, ni al volver por lo pedido antes; con la lista nueva, sí', YO, [0.1], [
+  [['visible', false, 900], {}],
+  [['setWants', 'app', [want(P1, 0, { why: 'paso', eq: 'Rabc' })], 1000, 0], { [P1]: FP }],
+  [['tick', 60000], {}],
+  [['visible', true, 70000], {}],
+  [['tick', 70010], {}],
+  [['setWants', 'app', [want(P1, 0, { why: 'paso', eq: 'Rabc' })], 70500, 0], {}],
+]);
+caso('P3 de paso, el mismo código con otra dirección sigue en su espera; «Agregar» a la vista no espera ni la alarga; otro código, tampoco espera', YO, [0.1], [
+  [['setWants', 'app', [want(P1, 0, { why: 'paso', carga: true, eq: 'Rabc' })], 1000, 0], {}],
+  ...falla(MC, 1000),
+  [['setWants', 'app', [want(P2, 0, { why: 'paso', carga: true, eq: 'RABC' })], 12000, 0], { [P2]: FP }],
+  [['setWants', 'app', [want(P2, 0, { why: 'agregar', carga: true, eq: 'Rabc' })], 13000, 0], { [P2]: FP }],
+  ...falla(MD, 13000),
+  [['setWants', 'app', [want(P2, 0, { why: 'paso', carga: true, eq: 'Rabc' })], 24000, 0], { [P2]: FP }],
+  [['setWants', 'app', [want('a:' + MB, 0, { why: 'paso', eq: 'Rotro' })], 25000, 0], {}],
+]);
+const cae4 = (t) => [[['sync', [up(MC, '')], [], t + 300], {}], [['tick', t + 700], {}], [['sync', [], [], t + 5000], { [P1]: FP }]];
+caso('P4 de paso, el que quedó listo y cae se vuelve a llamar a los 3 s, y también si esa vuelta no conecta (F-160: acababa de prestar internet); la siguiente, 1 min. Al 4.º corte corto en 10 min, espera creciente. Si vivió más de 1 min, se olvida', YO, [0.1], [
+  [['setWants', 'app', [want(P1, 0, { why: 'paso', carga: true, eq: 'Rabc' })], 1000, 0], {}],
+  ...cae4(1000), [['tick', 9000], {}],
+  ...falla(MC, 9000), [['tick', 22050], {}],
+  ...falla(MC, 22050), [['tick', 92100], {}],
+  ...cae4(92100), [['tick', 100100], {}],
+  ...cae4(100100), [['tick', 108300], {}],
+  ...cae4(108300), [['tick', 233300], {}],
+  [['sync', [up(MC, '')], [], 233400], {}], [['tick', 233800], {}],
+  [['sync', [], [], 300000], { [P1]: FP }],
+  [['tick', 302000], {}],
+]);
+
 // ───────────── se calcula lo esperado ─────────────
 const ver = process.argv.includes('--ver');
 const outCasos = casos.map((c) => {

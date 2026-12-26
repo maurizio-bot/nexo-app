@@ -330,7 +330,7 @@ internal fun NexoBlePlugin.setPeerEstImpl(call: PluginCall) {
 /**
  * La app manda su lista ENTERA de deseos cada vez que cambia: `wants` = [{ nx, prio, why, manual, alive }] (`nx` = contacto o
  * «a:<dirección>» para una conexión de paso; `prio` 0–4 como LinkCap; `manual` y `alive` = la hora del gesto del usuario / de la
- * última vez que se le oyó por otro camino, 0 si no) y `addOpenUntil` = hasta cuándo está «Agregar» abierto (hora de pared, 0 = no).
+ * última vez que se le oyó por otro camino, 0 si no; `carga` y `eq`, solo en las de paso: LinkDial.WantIn) y `addOpenUntil` = hasta cuándo está «Agregar» abierto (hora de pared, 0 = no).
  */
 internal fun NexoBlePlugin.setLinkWantsImpl(call: PluginCall) {
     val now = linkNow()
@@ -340,7 +340,7 @@ internal fun NexoBlePlugin.setLinkWantsImpl(call: PluginCall) {
         val arr = call.getArray("wants")
         if (arr != null) for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            list.add(LinkDial.WantIn(o.optString("nx"), o.optInt("prio"), o.optString("why"), o.optLong("manual"), o.optLong("alive")))
+            list.add(LinkDial.WantIn(o.optString("nx"), o.optInt("prio"), o.optString("why"), o.optLong("manual"), o.optLong("alive"), o.optBoolean("carga"), o.optString("eq")))
         }
     } catch (e: Throwable) { }
     // «Agregar» abierto hasta: de hora de pared al reloj de la máquina

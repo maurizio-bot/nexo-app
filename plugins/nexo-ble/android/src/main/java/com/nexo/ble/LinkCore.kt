@@ -47,6 +47,8 @@ class LinkCore(myNx: String, seed: Long = 0L, azar: () -> Double = { Math.random
 
     // ── entradas del reconector ──
     @Synchronized fun setWants(src: String, list: List<LinkDial.WantIn>, now: Long, addOpenUntil: Long = 0): List<Out> { dial.setWants(src, list, now, addOpenUntil); return after(emptyList(), now) }
+    /** La app está a la vista o no: solo se apunta (LinkDial.visible). */
+    @Synchronized fun visible(on: Boolean, now: Long): List<Out> { dial.visible(on, now); return emptyList() }
     @Synchronized fun drop(nx: String, why: String, now: Long): List<Out> { dial.drop(nx, why, now); return after(emptyList(), now) }
     fun memJson(now: Long, wall: Long = now): String = dial.memJson(now, wall)
     fun memLoad(text: String?, now: Long, wall: Long = now): Int = dial.memLoad(text, now, wall)

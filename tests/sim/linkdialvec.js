@@ -94,8 +94,8 @@ for (const m of Object.keys(METODOS)) {
 }
 // 2. los campos de cada deseo: los que manda la app = los que lee el Kotlin = los del gemelo
 const wantKt = [...new Set([...((ktLinks.match(/fun NexoBlePlugin\.setLinkWantsImpl[\s\S]*?\n\}/) || [''])[0]).matchAll(/o\.opt\w+\("(\w+)"/g)].map((x) => x[1]))];
-const wantApp = [...new Set([...((view.match(/_linkWantOf\([\s\S]*?\n  \},/) || [''])[0]).matchAll(/\b(nx|prio|why|manual|alive):/g)].map((x) => x[1]))];
-const WANT = ['nx', 'prio', 'why', 'manual', 'alive'];
+const wantApp = [...new Set([...((view.match(/_linkWantOf\([\s\S]*?\n  \},/) || [''])[0]).matchAll(/\b(nx|prio|why|manual|alive):/g), ...((view.match(/_linkPassOf\([\s\S]*?\n  \},/) || [''])[0]).matchAll(/\bw\.(\w+) =/g)].map((x) => x[1]))];
+const WANT = ['nx', 'prio', 'why', 'manual', 'alive', 'carga', 'eq'];
 if (!igual(wantKt, WANT)) pegamento.push('campos de un deseo: el Kotlin lee [' + wantKt + '] y se esperaba [' + WANT + ']');
 if (!igual(wantApp, WANT)) pegamento.push('campos de un deseo: la app manda [' + wantApp + '] y se esperaba [' + WANT + ']');
 // 3. los campos de la foto: los que manda el Kotlin (LinkHost.snapMap) = los del gemelo (V.campos) ⊇ los que lee la app
@@ -110,6 +110,10 @@ if (!['frozenUntil', 'state', 'want'].every((k) => leeLaApp.includes(k))) pegame
 for (const st of ['EN_PAUSA', 'CONGELADO']) { if (ktCore.indexOf('"' + st + '"') < 0) pegamento.push('LinkCore.kt no da el estado ' + st); if (view.indexOf("'" + st + "'") < 0 && st === 'CONGELADO') pegamento.push('la app no conoce el estado ' + st); }
 for (const why of ['conexion', 'a_medias', 'repetido', 'tope', 'cede', 'suelta']) if (ktDial.indexOf('"' + why + '"') < 0) pegamento.push('LinkDial.kt no usa el motivo de corte ' + why);
 for (const [quien, txt, pat] of [['PluginLinks.kt', ktLinks, 'is LinkCore.Out.Connect'], ['el nativo simulado', mock, "a.t === 'connect'"]]) if (txt.indexOf(pat) < 0) pegamento.push(quien + ' no ejecuta la llamada que manda el reconector');
+// la app a la vista o detrás la dice el Kotlin en los dos sitios donde cambia (y el simulado en el suyo): sin eso el nativo llamaría de paso sin nada que llevar
+for (const [on, seg] of [[true, 'false'], [false, 'true']]) if (!new RegExp('appInBackground = ' + seg + ';[^\\n]*LinkHost\\.visible\\(' + on).test(ktPlugin)) pegamento.push('NexoBlePlugin.kt no dice al reconector que la app ' + (on ? 'volvió' : 'está detrás'));
+if (!/linkFsm\.visible\(!!active/.test(mock)) pegamento.push('el nativo simulado no dice al reconector si la app está a la vista');
+if (view.indexOf("'agregar'") < 0 || ktDial.indexOf('"agregar"') < 0) pegamento.push('«agregar»: la app y el Kotlin no usan la misma palabra');
 // 5. lo que el paso 3 QUITA no vuelve: la app no conecta ni corta por su cuenta y el nativo no reconecta solo
 const src = (f) => fs.readFileSync(path.join(__dirname, '../../src/ui', f), 'utf8');
 const quitado = [];
