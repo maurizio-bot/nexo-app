@@ -206,7 +206,7 @@ export const BLE_CONTACT_METHODS = {
       // F-90 (dueño 23-12): eliminar borra TODO lo suyo. Unido a su NEXO ID nuevo, no: su chat y sus archivos pasaron al otro
       if (!(o && o.unido)) {
         var pkF = (fuera && fuera.publicKey) || '', bloq = isBlocked(deviceUUID); // a un bloqueado, nada: ni ahora ni al desbloquearlo
-        noteRemoved(deviceUUID, pkF, bloq); olvidaPins(deviceUUID); olvidaTope(deviceUUID); avisaFuera(this, deviceUUID, pkF, devF);
+        noteRemoved(deviceUUID, pkF, bloq); olvidaPins(deviceUUID); olvidaTope(deviceUUID); avisaFuera(this, deviceUUID, pkF, devF); _safeDispatchEvent('nexo:fenix:apartado', { nexoId: _normId(deviceUUID), name: (fuera && fuera.name) || '' });
         // (en un grupo común, o sin saber aún mis grupos, su sesión sigue haciendo falta)
         if (pkF && !(gsK && (gsK.loaded === false || (typeof gsK._comparte === 'function' && gsK._comparte(_normId(deviceUUID)))))) ratchetForget(deviceUUID, pkF).catch(function() {});
         finB = finB.then(function() { return borraLoSuyo(deviceUUID); });

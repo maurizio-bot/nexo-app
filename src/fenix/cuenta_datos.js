@@ -6,6 +6,7 @@
  *    ANTES de arrancar la app: los contactos van directos a su archivo porque el vault aún no está abierto).
  */
 import { _plugin, _nid, _load, _save } from './fenix_util.js';
+import { blockedIds, traeBloqueados } from '../ui/bloqueo.js';
 
 var IDENTITY_FILE = 'nexo_e2e_identity.json';
 var RATCHET_FILE = 'nexo_ratchet.json';
@@ -50,7 +51,9 @@ function _contactos(ble) {
 export async function cuentaLeer(ble, list) {
   var id = await _load(IDENTITY_FILE), rat = null;
   try { var r = JSON.parse(await _load(RATCHET_FILE) || 'null'); if (r) rat = { ik: r.ik, sign: r.sign, spks: r.spks }; } catch (e) {}
-  return { v: 1, nexoId: String((ble && ble.localNexoId) || ''), name: (ble && ble.localDeviceName) || '', identity: id, ratchet: rat, contacts: cuentaContactos(list), rid2g: _ridLeer() };
+  var acc = { v: 1, nexoId: String((ble && ble.localNexoId) || ''), name: (ble && ble.localDeviceName) || '', identity: id, ratchet: rat, contacts: cuentaContactos(list), rid2g: _ridLeer() };
+  var bl = blockedIds().slice(0, 500); if (bl.length) acc.blq = bl; // los bloqueados (25-12): al final y solo si hay, para no cambiar la copia de los demás
+  return acc;
 }
 
 /** La cuenta de este teléfono para la copia (null si aún no hay identidad o NEXO ID): la de Fénix con el NEXO ID normalizado + dn. */
@@ -89,6 +92,7 @@ export async function cuentaEscribirLlaves(acc, save, o) {
   var nx = JSON.stringify({ nexoId: String(acc.nexoId).trim().toUpperCase(), createdAt: Date.now(), restored: true });
   await save(NEXO_ID_FILE, nx);
   await save(NEXO_ID_BAK, nx); // 07-12: su copia también (si al arrancar el archivo tarda en leerse, la copia no debe dar el NEXO ID viejo)
+  if (Array.isArray(acc.blq)) traeBloqueados(acc.blq);
   if (o && o.sinLlaves) return;
   await save(IDENTITY_FILE, acc.identity);
   await save(IDENTITY_FILE.replace(/\.json$/, '.bak.json'), acc.identity); // igual su copia (e2e_crypto la usa si el archivo no se lee)

@@ -82,7 +82,7 @@ export var fenixFirmaMixin = {
     var ms = firmaDesempaca(_unb64(f.d), FIRMA_MUESTRAS); if (this.state !== s || s.fm !== f || !ms) return { err: 'no' };
     if (!firmaCompara(ms, m).ok) { console.warn('[FENIX] Firma: no la reconozco en este teléfono (' + s.fml.n + ')'); return s.fml.n >= FM_TOTAL ? { err: 'bloq' } : s.fml.n >= FM_PETICION ? { err: 'mal', quedan: 0, until: s.fml.until } : { err: 'mal', quedan: FM_PETICION - s.fml.n }; }
     delete s.fml; await this._saveState();
-    var v = this._pase; this._pase = { pg: (v && v.pg) || '', fm: f.id, at: v && v.pg ? v.at : Date.now() }; return { ok: true };
+    if (!this.state.pg) { this._gdBien(); await this._saveState(); } var v = this._pase; this._pase = { pg: (v && v.pg) || '', fm: f.id, at: v && v.pg ? v.at : Date.now() }; return { ok: true };
   },
   // Con qué firma y guardianes van los pedazos ('' = sin firma): cuando todos la entienden (las apps que entienden la pregunta traen también la firma)
   _fmSig(s) { var gs = this._pgVivos(s), sabe = s.pgn || {}; return fmHay(s) && !s.pin && gs.length && gs.every(function(g) { return sabe[g]; }) ? s.fm.id + '|' + gs.join(',') : ''; },

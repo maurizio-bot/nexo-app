@@ -132,7 +132,7 @@ export var fenixPreguntaMixin = {
     if ((await this._saveState()) === false) return { err: 'no' };
     var a2 = await pgA2(texto, pg.s, pg.i); if (!a2 || this.state !== s || s.pg !== pg) return { err: 'no' };
     if (!_igual(_hex(a2), pg.a2)) { console.warn('[FENIX] Pregunta personal: respuesta equivocada en este teléfono (' + s.pgl.n + ')'); return falta ? { err: 'bloq', until: now + falta } : { err: 'mal', until: s.pgl.until }; }
-    delete s.pgl; await this._saveState(); this._pase = { pg: pg.id, at: Date.now() };
+    delete s.pgl; this._gdBien(); await this._saveState(); this._pase = { pg: pg.id, at: Date.now() };
     return { ok: true };
   },
   // Agotados los diez: 7 días contados por el nativo (fenix_plazo.js) y vuelven otros diez. → lo que falta (0 = se puede). Quien llama guarda
@@ -158,7 +158,7 @@ export var fenixPreguntaMixin = {
   // ¿Se puede pasar la cuenta? Gasta el permiso
   async puertaPasar() { var e = await this.puertaEstado(); if (!e.pide) return true; if (e.roto || !this._pasePuesto(true)) return false; this._pase = null; return true; },
   // El PIN de Fénix deja recuperar la cuenta con UN contacto en persona, y abre la copia de Google: cambiar de una protección a otra pide la puerta
-  async puertaPin() { var s = this.state; if (this.roto && this.roto.state) return false; if (!s || (!s.pg && !fmHay(s))) return true; if (!this._pasePuesto()) return false; this._pase = null; return true; },
+  async puertaPin() { var s = this.state; if (this.roto && this.roto.state) return false; if (!s || (!s.pg && !fmHay(s)) || this._gdPinLibre()) return true; if (!this._pasePuesto()) return false; this._pase = null; return true; },
   // Contactos que pueden ser guardianes. Con pregunta o firma, uno NUEVO cuya app no la entiende (o no se sabe) no entra mientras haya dos que sí: la quitaría para todos
   _pgElige(list) {
     var self = this, s = this.state; if (!s || (!s.pg && !fmHay(s)) || s.pin) return list;

@@ -70,6 +70,7 @@ export async function copiaInstalar(bi) {
   window.addEventListener('nexo:ble:contactAdded', kick);
   window.addEventListener('nexo:ble:contactRemoved', kick);
   window.addEventListener('nexo:copia:cambio', kick);
+  window.addEventListener('nexo:block', kick); // los bloqueados van en la cuenta
   clearInterval(_timer); _timer = setInterval(function() { copiaSync().catch(function() {}); }, TICK_MS);
   setTimeout(function() { copiaSync().catch(function() {}); }, 5000);
 }

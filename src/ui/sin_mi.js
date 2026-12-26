@@ -12,7 +12,7 @@ import { t } from './i18n.js';
 import { nexoIdMatchesPk, _getBLEContacts, _normId, _safeDispatchEvent, _saveBLEContacts } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
 import { ratchetResetPeer } from '../vault/e2e_ratchet.js';
-import { removedKey, removedMudo, removedPending, removedSent } from './eliminados.js';
+import { removedEspera, removedKey, removedMudo, removedPending, removedSent } from './eliminados.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js';
 
 var RECIEN_MS = 120000, REQ_AGAIN_MS = 24 * 3600000, TELL_MIN_MS = 5000, TELL_MAX_MS = 3600000;
@@ -32,7 +32,10 @@ export function avisaFuera(ble, nexoId, pk, dev, otra) {
   }
   _avisa(ble, nx, pk, dev, otra);
 }
+// SEG-M2 (25-12): con pregunta personal, si aún hace falta la parte de mi respaldo que guarda, el aviso espera (fenix_guarda.js)
+function _espera(ble, nx) { var f = ble.fenix, si = !!f && typeof f._gdFalta === 'function' && f._gdFalta(nx); removedEspera(nx, si); return si; }
 function _avisa(ble, nx, pk, dev, otra) {
+  if (_espera(ble, nx)) return;
   // si vuelve a escribir es que no lo sabe (de cerca, «salió» no prueba que llegara): 5 s, 20 s, 80 s… hasta una vez por hora
   var u = (otra && _told.get(nx)) || { n: 0, at: 0 }, now = Date.now();
   if (otra && now - u.at < Math.min(TELL_MAX_MS, TELL_MIN_MS * Math.pow(4, u.n - 1))) return;
@@ -47,7 +50,7 @@ function _porNet(ble, nx, pk) {
 }
 // Se eliminó sin internet: sale cuando lo haya (7 días). La llama el latido de net_link
 export function avisaPendientes(ble) {
-  removedPending().forEach(function(x) { if (!isBlocked(x.nx)) _porNet(ble, x.nx, x.pk); });
+  removedPending().forEach(function(x) { if (!isBlocked(x.nx) && !_espera(ble, x.nx)) _porNet(ble, x.nx, x.pk); });
 }
 
 // ---------- quien deja de estar en su lista ----------

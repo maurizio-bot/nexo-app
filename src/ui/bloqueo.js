@@ -103,6 +103,14 @@ export function setBlocked(nx, on) {
   return isBlocked(id);
 }
 
+// Los de la cuenta recuperada, a los que ya haya aquí (cuenta_datos.js)
+export function traeBloqueados(ids) {
+  var a = _all(), n = 0;
+  (ids || []).slice(0, 500).forEach(function(k) { var nx = _n(k); if (NX_RE.test(nx) && !a[nx]) { a[nx] = Date.now(); n++; } });
+  if (!Object.keys(a).length) return;
+  _persist(); pushBlockedNative(); if (n) _changed('');
+}
+
 function _bg() { return _guard || (_guard = storeGuard(BLOCK_FILE, _persist)); }
 function _persist() {
   var s = JSON.stringify(_all());

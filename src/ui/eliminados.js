@@ -43,8 +43,10 @@ export function noteRemoved(nexoId, pk, bloqueado) {
 var AVISO_MS = 7 * 24 * 3600000;
 export function removedPending() {
   var now = Date.now();
-  return Object.keys(_l).filter(function(nx) { return _l[nx].pk && !_l[nx].d && !_l[nx].nb && now - _l[nx].at < AVISO_MS && !_esContacto(nx); }).map(function(nx) { return { nx: nx, pk: _l[nx].pk }; });
+  return Object.keys(_l).filter(function(nx) { return _l[nx].pk && !_l[nx].d && !_l[nx].nb && (_l[nx].es || now - Math.max(_l[nx].at, _l[nx].h || 0) < AVISO_MS) && !_esContacto(nx); }).map(function(nx) { return { nx: nx, pk: _l[nx].pk }; });
 }
+// El aviso aún no debe salir (sin_mi.js): espera sin caducar, y los 7 días cuentan desde que se ve que ya puede (h)
+export function removedEspera(nexoId, si) { var e = _l[_normId(nexoId)]; if (!e || !!e.es === si) return; if (si) e.es = 1; else { delete e.es; e.h = Date.now(); } _save(); }
 export function removedSent(nexoId) { var e = _l[_normId(nexoId)]; if (e && !e.d) { e.d = 1; _save(); } }
 export function removedMudo(nexoId) { var e = _l[_normId(nexoId)]; return !!(e && e.nb); }
 export function removedKey(nexoId) { var e = _l[_normId(nexoId)]; return (e && e.pk) || ''; }
@@ -79,7 +81,7 @@ export function loadRemoved() {
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:block', function(ev) { var d = (ev && ev.detail) || {}, e = _l[_normId(d.id)]; if (e && d.blocked && !e.nb) { e.nb = 1; _save(); } pushRemoved(); });
   return _g().load(_plugin(), function(o) {
     var l = o && o.l;
-    if (l && typeof l === 'object') Object.keys(l).forEach(function(k) { var nx = _normId(k); var e = l[k]; if (NX_RE.test(nx) && !_l[nx] && e && typeof e === 'object') { _l[nx] = { at: Number(e.at) || 1 }; if (typeof e.pk === 'string') _l[nx].pk = e.pk; ['d', 'nb', 'b'].forEach(function(m) { if (e[m]) _l[nx][m] = 1; }); } });
+    if (l && typeof l === 'object') Object.keys(l).forEach(function(k) { var nx = _normId(k); var e = l[k]; if (NX_RE.test(nx) && !_l[nx] && e && typeof e === 'object') { _l[nx] = { at: Number(e.at) || 1 }; if (typeof e.pk === 'string') _l[nx].pk = e.pk; if (Number(e.h) > 0) _l[nx].h = Number(e.h); ['d', 'nb', 'b', 'es'].forEach(function(m) { if (e[m]) _l[nx][m] = 1; }); } });
     else if (!o && typeof window.vaultRemovedLog === 'function') {
       (window.vaultRemovedLog().removed || []).forEach(function(x) { if (NX_RE.test(x.nx) && /^el usuario lo borró/.test(x.why || '') && !_esContacto(x.nx)) _l[x.nx] = { at: x.at || 1 }; });
       if (Object.keys(_l).length) _save();

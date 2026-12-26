@@ -74,6 +74,7 @@ export var fenixPurgaMixin = {
     if (M && M.segs) M.segs.forEach(function(g) { if (g.holders && g.holders[nx]) { delete g.holders[nx]; changed = true; } });
     if (changed) await this._saveMsgs();
     if (!s || !s.nodes || !s.nodes[nx] || (this.roto && this.roto.state)) return;
+    await this._gdMira(); if (this._gdPara(this._eligible())) return; // SEG-M2 (fenix_guarda.js): el respaldo espera; su parte aún hace falta
     var nd = s.nodes[nx], now = Date.now();
     if (!nd.lost) { nd.lost = true; nd.lostAt = now; nd.why = 'borrado'; }
     var el = this._eligible().filter(function(c) { return _nid(c.nexoId || c.deviceUUID) !== nx; });

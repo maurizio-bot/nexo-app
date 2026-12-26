@@ -17,6 +17,7 @@ import { fxAvisoBody, fxVetoBody, fxRosBody, FX_AVISO_LONG, FX_AVISO_SHORT } fro
 import { fxRevLoad, fxRevNoteLink } from './fenix_rev.js';
 import { _nid, _isNx, _rand, _hex, _utf8, _b64, _unb64, _plugin, _save } from './fenix_util.js';
 import { storeGuard } from '../vault/carga_segura.js';
+import { isBlocked } from '../ui/bloqueo.js';
 
 var FILE = 'nexo_fenix_aviso.json';
 var RD_KEY = 'nexo_fenix_rd'; // copia inmediata del rd (el kx puede salir antes de leer el archivo)
@@ -126,7 +127,8 @@ export class FenixAviso {
     if (!dev || !self.fx || typeof self.fx._ctl !== 'function') return;
     var s = self.sent[nx + '|' + dev] = self.sent[nx + '|' + dev] || {};
     self.init().then(function() { return self._aviso(); }).then(function(a) {
-      if (a && !s.fa) { s.fa = 1; self.fx._ctl(dev, Object.assign({ type: 'fa', a: a }, self._miRegistro())); }
+      if (a && !s.fa && !isBlocked(nx)) { // al bloqueado, nada (dueño 25-12): si se desbloquea, le llega
+        s.fa = 1; self.fx._ctl(dev, Object.assign({ type: 'fa', a: a }, self._miRegistro())); }
       self.d.out.forEach(function(o) { if (o.to.indexOf(nx) >= 0 && !s['fn' + o.v.rd]) { s['fn' + o.v.rd] = 1; self.fx._ctl(dev, { type: 'fn', v: o.v }); } });
     }).catch(function() {});
   }
@@ -145,7 +147,7 @@ export class FenixAviso {
       if (a) {
         var m = this.d.mine, to = this._contacts().map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).filter(_isNx).concat([m.nx]);
         for (var i = 0; i < to.length; i++) {
-          if (m.done[to[i]] && Date.now() - m.done[to[i]] < REPITE_MS) continue; // a diario: su buzón solo mira hoy y ayer (quien ya lo vio lo ignora)
+          if (m.done[to[i]] && Date.now() - m.done[to[i]] < REPITE_MS || isBlocked(to[i])) continue; // a diario: su buzón solo mira hoy y ayer (quien ya lo vio lo ignora)
           // con el registro solo si va sellado (lleva la lista de guardianes): al contacto con clave, o a mi teléfono anterior con la suya
           var reg = this._miRegistro(), ct = this._contact(to[i]), sella = to[i] === m.nx ? (reg && reg.r.old.ik) : (ct && ct.publicKey);
           try { await net.sendFenix(to[i], { k: 'fa', p: Object.assign({ a: a }, sella ? reg : null) }, sella || undefined); m.done[to[i]] = Date.now(); } catch (e) { break; } // sin red: la próxima vuelta
