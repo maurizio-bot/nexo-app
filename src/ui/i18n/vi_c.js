@@ -128,7 +128,7 @@ export default {
   bmd_copiar: "Sao chép kết quả",
   // F-165/F-166 (apagado): buscar por correo o número
   bg_tit: "Bằng email hoặc số điện thoại",
-  bg_ph: "Email hoặc số điện thoại của người đó",
+  bg_ph: "Email hoặc số của người đó",
   bg_revisa: "Hãy kiểm tra xem đã viết đúng chưa.",
   bg_buscar: "Tìm",
   bg_buscando: "Đang tìm…",
