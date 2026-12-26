@@ -564,6 +564,7 @@ export default {
   prof_net_off: "tắt",
   est_open_chat: "Mở trò chuyện",
   bt_off_hint: "Bật Bluetooth để liên lạc với điện thoại ở gần. Bạn vẫn kết nối qua Internet.",
+  bt_off_hint_corto: "Bật Bluetooth để liên lạc với điện thoại ở gần.",
   loc_off_hint: "Bật vị trí của điện thoại để tìm điện thoại ở gần qua Bluetooth. Bạn vẫn kết nối qua Internet.",
   bt_frozen_note: "Bluetooth của họ hiện không phản hồi. Chúng tôi sẽ thử lại sau; tin nhắn của bạn vẫn đi đường khác hoặc chờ.",
   prof_net_ready: "sẵn sàng",

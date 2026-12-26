@@ -542,6 +542,7 @@ export default {
   prof_net_off: "etenn",
   est_open_chat: "Louvri konvèsasyon an",
   bt_off_hint: "Limen Bluetooth pou w pale ak telefòn ki toupre. Ou toujou konekte pa entènèt.",
+  bt_off_hint_corto: "Limen Bluetooth pou w pale ak telefòn ki toupre.",
   loc_off_hint: "Limen pozisyon telefòn nan pou w jwenn telefòn ki toupre pa Bluetooth. Ou toujou konekte pa entènèt.",
   bt_frozen_note: "Bluetooth li pa reponn kounye a. N ap eseye ankò pita; mesaj ou yo ap pase yon lòt kote oswa y ap tann.",
   prof_net_ready: "pare",

@@ -2,7 +2,7 @@ import { baseCut } from './ble_base.js';
 import { _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isBLEContact, _getBLEContacts, _isGenericName, _saveBLEContacts, _showToast, _niceName } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { nearNote } from './find_near.js';
-import { btOffAviso } from './bt_aviso.js'; import { isBlocked } from './bloqueo.js';
+import { btOffAviso, btChatMira } from './bt_aviso.js'; import { isBlocked } from './bloqueo.js';
 import { agEtapa, agTiene, agCorto } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
 // Métodos de BLE_CONNECTION_METHODS: búsqueda de contactos conocidos, ventanas de escaneo, teléfonos encontrados y conexión GATT automática.
 // Reestructuración 23-11: movidos TAL CUAL desde ble_connections.js, que los une en BLE_CONNECTION_METHODS.
@@ -37,7 +37,7 @@ export const BLE_CONN_SCAN = {
     return _safeNativeCall(self.nativePlugin, 'startScan', { filtered: true, who: who, xfer: xfer })
       .then(function(r) {
         if (self._btOffLogged) { console.log('[BLEInterface] Bluetooth encendido otra vez'); }
-        self._btOffUntil = 0; self._btOffLogged = false;
+        self._btOffUntil = 0; self._btOffLogged = false; btChatMira(self);
         if (self._scanCal && self._scanCal.sigue(Date.now())) self._calArm(false); // F-34
         if (r && r.started === false) {
           if (r.motivo === 'transferencia') console.log('[BLEInterface] Búsqueda aplazada: transferencia en curso; el nativo la arranca en ' + Math.round((Number(r.retryInMs) || 0) / 1000) + ' s'); // i18n-ok: registro

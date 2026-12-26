@@ -8,7 +8,7 @@ import { BLE_STATES, _getBLEContacts, _showToast, _netNx, _lanNx, _getContactByD
 import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
 import { ScanCal, SCAN_CAL_NONET, SCAN_CAL_NET_RESTART_MS } from './scan_cal.js';
-import { btBuscarAlEncender } from './bt_aviso.js'; import { juntaLinea } from '../core/diag/junta_linea.js';
+import { btBuscarAlEncender, btOffTexto, btChatMira, btChatContacto, btChatInstall } from './bt_aviso.js'; import { juntaLinea } from '../core/diag/junta_linea.js';
 
 // 03-12 (robustez.json «escaneo»): en Android 8–11 sin la ubicación encendida el Bluetooth no encuentra a nadie y no se avisaba. Lo avisa
 // el permiso (NexoPermissionShim, evento nexo:ble:locationOff); como mucho una vez cada 10 min
@@ -43,6 +43,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
     // Escalón 3 (DECISIONES_30-11 §3): lo que arranca o reinicia el calendario de búsqueda Bluetooth
     if (!self._calListeners && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       self._calListeners = true;
+      btChatInstall(self); // F-207: el letrero de Bluetooth apagado, también en el chat
       window.addEventListener('nexo:msg:sent', function(e) { try { self._calOnSent(e && e.detail && e.detail.cid); } catch (er) {} });
       window.addEventListener('nexo:ble:openChat', function(e) {
         var d = (e && e.detail) || {}, c = d.contact || {};
@@ -330,6 +331,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
   // Una red que parpadea no reinicia la ráfaga de 30 s: si volvió a faltar antes de 5 min, sigue donde iba.
   _calNoNet(why) {
     var self = this;
+    btChatMira(self); // F-207
     if (self.isDummyMode || !self.nativePlugin) return;
     if (!self._scanCal) self._scanCal = new ScanCal();
     var cal = self._scanCal, now = Date.now(), has = cal.has(SCAN_CAL_NONET);
@@ -590,7 +592,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
     if (!self._btOffLogged) {
       self._btOffLogged = true;
       console.log('[BLEInterface] Bluetooth apagado: no se busca ni se comprueban enlaces Bluetooth (se vuelve a mirar cada minuto)');
-      try { _showToast(t('bt_off_hint', 'Enciende el Bluetooth para hablar con teléfonos cercanos. Por internet sigues conectado.'), 'warn'); } catch (e) {}
+      try { if (!btChatMira(self)) _showToast(btOffTexto(self), 'warn'); } catch (e) {} // F-207: en un chat, el suyo; si no, el corto
     }
     self._btOffUntil = Date.now() + BT_OFF_MS;
     if (self._scanCal) self._scanCal.pausa(Date.now()); // F-34
@@ -605,6 +607,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
     if (!on) { self._noteBtOff(); self._dropBtLinks(); return; }
     var wasOff = self._btOffLogged || self._btIsOff();
     self._btOffUntil = 0; self._btOffLogged = false;
+    btChatMira(self); // F-207: encendido: se quita
     try { if (typeof self._dormidoVida === 'function') self._dormidoVida('*', 'bt'); } catch (e) {} // Z dormido d5 (u6): BT encendido = otra prueba ya
     if (!wasOff && !self._btScanWanted) return; // con una búsqueda esperando (bt_aviso.js) se sigue aunque no constara «apagado»
     console.log('[BLEInterface] Bluetooth encendido otra vez: busco y reintento lo pendiente'); // i18n-ok: registro para el diagnóstico
@@ -613,6 +616,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
       // escalón 3: con el Bluetooth apagado lo pendiente ya FALLÓ por Bluetooth: su calendario arranca ya (sin esperar el margen del ✓✓)
       try { if (self._scanCal && self._scanCal.sigue(Date.now())) self._calArm(false); self._calRestartPending('bt'); } catch (e) {} // F-34: y los demás siguen donde iban
       try { self._flushAllPendingMessages(); } catch (e) {}
+      try { var nx = btChatContacto(); if (nx) self._calScanOnce([nx]); } catch (e) {} // F-207: el del chat abierto se busca ya, tenga o no algo pendiente
       // dueño 05-12 (bt_aviso.js): se tocó «Buscar» con el Bluetooth apagado: al encenderse, la búsqueda arranca sola
       // F-34: también con «Agregar» abierto. Se PIDE (_startUserScan), no se alterna: si el calendario ya busca, alternar lo apagaba
       try { if (btBuscarAlEncender(self) || self.elements.panel.classList.contains('active')) self._startUserScan(); } catch (e) {}

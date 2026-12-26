@@ -75,11 +75,14 @@ function _hide() {
   setTimeout(function() { try { h.remove(); } catch (e) {} }, 280);
 }
 
-// F-127: el consejo no tapa el aviso de cifrado del chat: si está a la vista, va debajo de él (sin pasar de media pantalla)
+// F-127: el consejo no tapa el aviso de cifrado del chat ni (F-207) el letrero de Bluetooth apagado: si están a la vista, va debajo (sin pasar de media pantalla)
 function _bajo(d) {
-  var b = document.getElementById('e2e-banner'), r = b && b.isConnected && b.getBoundingClientRect(), alto = window.innerHeight || 0;
-  var top = r && r.height > 0 && r.bottom > 60 && r.top < alto / 2 && _enChat() ? Math.round(r.bottom) + 8 : 0;
-  d.style.top = top && top <= alto / 2 ? top + 'px' : '';
+  var alto = window.innerHeight || 0, top = 0;
+  if (_enChat()) ['nx-btchat', 'e2e-banner'].forEach(function(id) {
+    var b = document.getElementById(id), r = b && b.isConnected && b.getBoundingClientRect(), y = r && r.height > 0 && r.bottom > 60 && r.top < alto / 2 ? Math.round(r.bottom) + 8 : 0;
+    if (y <= alto / 2) top = Math.max(top, y);
+  });
+  d.style.top = top ? top + 'px' : '';
 }
 
 function _show(id, icono, texto, cuando) {
