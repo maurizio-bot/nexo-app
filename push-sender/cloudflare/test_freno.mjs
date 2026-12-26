@@ -82,13 +82,15 @@ const r = {};
   let ok = true;
   for (const conf of [{ sinObjeto: true }, { objetoCaido: true }, { sinAlarma: true }]) {
     const c = nube(conf), a = nuevo(), b = nuevo(), tb = tel(b); tb.linea = false; const sa = await c.pide({ to: a }), sb = await c.pide({ to: b }); await c.pasa(3600); tb.linea = true; await c.pasa(1);
-    ok = ok && sa === 200 && sb === 200 && tel(a).llega.some((x) => !x.ck) && tb.llega.length === 1;
+    ok = ok && sa === 200 && sb === 200 && tel(a).llega.some((x) => !x.ck) && tb.llega.length === 1 && tel(a).llega.some((x) => x.data.n) && !!tb.llega[0].data.g;
   }
   r.sin_nube_tambien = ok;
 }
 { // 7 · Google falla al mandar el guardado: se repite hasta que sale; un teléfono que ya no existe no se repite
   const c = nube(), a = nuevo(), t = tel(a); t.linea = false; await c.pide({ to: a }); await c.pasa(100); falla = 8; await c.pasa(14400); t.linea = true; await c.pasa(5);
   r.google_falla = falla === 0 && t.llega.length === 1; falla = 0;
+  const d = nuevo(), td = tel(d); td.linea = false; await c.pide({ to: d }); await c.pasa(100); falla = 6; await c.pasa(500); falla = 0; const dt = ahora; await c.pide({ to: d }); await c.pasa(400); td.linea = true; await c.pasa(1);
+  r.vuelve_google_no_espera_1h = td.llega.some((x) => x.ck && x.at >= dt);
   const b = nuevo(); await c.pide({ to: b }); tel(b).fuera = true; await c.pasa(300); const f = c.filas(); await c.pasa(3600); r.ya_no_existe = c.filas() === f;
 }
 { // 8 · pasado el tope (8 en 5 min) se contesta 429, pero queda uno guardado

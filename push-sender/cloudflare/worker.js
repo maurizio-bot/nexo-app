@@ -150,6 +150,7 @@ const tocaGuardado = (env, to, g) => fcmSend(env, { token: to, data: g ? { t: 'w
 export async function guardaToque(st, env, tok, now, frenado, vuela) {
   try {
     const p = await st.get('p');
+    if (p && p.at > now + GUARDADO_MS) { p.at = now + GUARDADO_MS; await st.setAlarm(p.at); await st.put('p', p); } // Google fallaba y se dejó para más tarde: este toque no espera tanto
     // vencido y sin mandar todavía (la alarma se atrasó): vale por este toque; no se le empuja la alarma
     if (p && (p.at > now || (!vuela && now - p.at < GUARDADO_MS))) { if (frenado && !p.f) await st.put('p', { ...p, f: 1 }); return true; }
     const s = await sealToken(env, tok); if (!s) return false;
@@ -225,7 +226,7 @@ async function guard(env, tok, op) {
   }
   if (op.op === 'revoke') { const k = tok + '|' + op.cid; if (!(memRevoked.get(k) >= op.ep)) memRevoked.set(k, op.ep); return { ok: true }; }
   if (op.cid && op.ep < (memRevoked.get(tok + '|' + op.cid) || 0)) return { ok: false, why: 'retirado' };
-  return rateLimitedMem((op.kind === 'seal' ? 'seal:' : '') + tok + '|' + (op.cid || '')) || (op.kind === 'wake' && rateLimitedMem('tel:' + tok, MAX_TEL)) ? { ok: false, why: 'tope' } : { ok: true };
+  return rateLimitedMem((op.kind === 'seal' ? 'seal:' : '') + tok + '|' + (op.cid || '')) || (op.kind === 'wake' && rateLimitedMem('tel:' + tok, MAX_TEL)) ? { ok: false, why: 'tope' } : { ok: true, n: Date.now() };
 }
 // F-76b (dueño 22-12): SERVIDOR DE PASO (TURN de Cloudflare) para las llamadas cuya red no deja la conexión directa. Aquí solo se dan
 // credenciales de vida corta; la llamada va cifrada de punta a punta igual que en la directa. Secretos: TURN_KEY_ID y TURN_API_TOKEN.
