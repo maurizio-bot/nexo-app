@@ -953,7 +953,7 @@ export const netPublish = {
       timer = setTimeout(function vence() {
         if (fin) return;
         if (done) { terminar(); return; }
-        if (!lados.length && ocupadaT()) { timer = setTimeout(vence, SEND_SILENT_MS); return; } // F-102
+        if (ocupadaT()) { timer = setTimeout(vence, SEND_SILENT_MS); return; } // F-102
         // F-20: un aviso de presencia (kind 30078) sin respuesta por un PUENTE no prueba que el puente esté muerto (uno de una build
         // anterior lo tira callado: no lo admite): no se reabre su sesión por eso. Los relés propios, como siempre
         var mudos = ev.kind === 30078 ? sentTo.filter(function(u) { var x = self.relays.get(u); return !(x && x.gw); }) : sentTo;

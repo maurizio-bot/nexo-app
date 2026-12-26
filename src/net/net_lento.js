@@ -3,7 +3,7 @@
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { redRele } from '../core/diag/uso_red.js';
 import { _rnd, _relayHost, RELAY_PROBE_ID, BLOB_KIND } from './net_link_shared.js';
-var OCUPA_B = 4096, OCUPA_MAX_MS = 60000, SUBE_MIN_BPS = 4096, SUBE_TAPA_MS = 30000;
+var OCUPA_B = 2048, OCUPA_MAX_MS = 60000, SUBE_MIN_BPS = 4096, SUBE_TAPA_MS = 30000;
 export var SUBE_MAX_MS = 90000;
 var LADO_ABRE_MS = 15000, LADO_OYE_MS = 5000, LADO_MIRA_MS = 5000, LADO_MIDE_N = 30, LADO_MIDE_VALE_MS = 10000, LADO_MARGEN = 1.5, LADO_NO_MS = 15000;
 export var LADO_ESPERA_MS = 2000; // lo que un texto espera, tras los 5 s, a que abra la conexión de al lado
@@ -45,7 +45,7 @@ export const netLento = {
       if (!r.ws || !r.open || r.gw || r.lo || r.factory || r.nueva || Date.now() - (r.ladoNoAt || 0) < LADO_NO_MS) return false;
       try { w = typeof self._newSocket === 'function' ? self._newSocket(r.url) : new WebSocket(r.url); } catch (e) {}
       if (!w) return false;
-      L = r.lado = { ws: w, vieja: r.ws, t0: Date.now(), rx: r._rxB || 0, evs: new Map(), abierta: false, oyeAt: 0, auth: null };
+      L = r.lado = { ws: w, vieja: r.ws, t0: Date.now(), rx: r._rxB || 0, evs: new Map(), ocupa: self._linea(Date.now(), [r]), abierta: false, oyeAt: 0, auth: null };
       L.t = setTimeout(function() { self._ladoFalla(r, L); }, LADO_ABRE_MS);
       w.onerror = function() {}; w.onclose = function() { self._ladoFalla(r, L); };
       w.onmessage = function(m) { self._ladoOye(r, L, m.data); };
@@ -101,7 +101,7 @@ export const netLento = {
       self._ladoFin(r); return;
     }
     var sube = r._sube && r._sube.n > 0, midiendo = L.pg && sube && now - r._sube.at < SUBE_MAX_MS; // la respuesta a los 2 KB aún no llega: la línea va muy lenta
-    if (!L.oyeAt) { if (sube && now - L.abreAt < LADO_OYE_MS * 3) otra(LADO_MIRA_MS); else self._ladoFalla(r, L); return; } // abre y tampoco contesta
+    if (!L.oyeAt) { if ((sube && now - L.abreAt < LADO_OYE_MS * 3) || L.ocupa()) otra(LADO_MIRA_MS); else self._ladoFalla(r, L); return; } // abre y tampoco contesta: con la bajada ocupada, su respuesta también hace cola
     var b = (r._rxB || 0) - L.rx;
     if ((b > 0 || now - (r.rxAt || 0) < 2000) && now - (L.rxAt || L.t0) < LADO_MIRA_MS) { otra(LADO_MIRA_MS - now + (L.rxAt || L.t0)); return; }
     L.rx = r._rxB || 0; L.rxAt = now;
