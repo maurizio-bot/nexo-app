@@ -11,7 +11,7 @@ export var OCULTOS_FILE = 'nexo_ocultos.json';
 var ID_RE = /^(nx|gr)[0-9a-z]{8}$/, SAL_RE = /^[0-9a-f]{32}$/, HASH_RE = /^[0-9a-f]{64}$/;
 var FALLOS = 5, ESPERA = 30000, ESPERA_MAX = 300000, OLVIDA = 600000, SIN_LEER_MAX = 4;
 var _sal, _g, _lk, _ab, _olvida, _guard, _cola, _reloj = Date.now;
-function _cero() { _sal = ''; _g = []; _lk = { n: 0, until: 0, seen: 0 }; _ab = null; _olvida = false; _cola = Promise.resolve(); _guard = storeGuard(OCULTOS_FILE, function() { _save(); }); }
+function _cero() { _sal = ''; _g = []; _lk = { n: 0, until: 0, seen: 0 }; _ab = null; _olvida = false; _dicho = ''; _cola = Promise.resolve(); _guard = storeGuard(OCULTOS_FILE, function() { _save(); }); }
 _cero();
 function _n(id) { return (id || '').toString().toLowerCase().trim(); }
 function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
@@ -23,7 +23,15 @@ function _save() { // → true si quedó guardado
     return Promise.resolve(p.saveToFile({ filename: OCULTOS_FILE, content: JSON.stringify({ v: 1, s: _sal, g: _g, lk: _lk, savedAt: Date.now() }) })).then(function() { return true; }, function() { return false; });
   } catch (e) { return Promise.resolve(false); }
 }
-function _avisa() { try { window.dispatchEvent(new CustomEvent('nexo:ocultos')); } catch (e) {} }
+// Lo que sabe la parte nativa, para callarlos también sin la app. Nunca antes de haber leído el archivo: le diría que no hay ninguno.
+var _dicho;
+function _pushNative() {
+  var p = _plugin(); if (!p || typeof p.setMutedChats !== 'function' || !_guard.ok) return;
+  var l = []; _g.forEach(function(g) { g.ids.forEach(function(id) { l.push({ id: id, vib: g.vib }); }); });
+  var o = { ocultos: l, ocultosAb: _ab ? _ab.ids.slice() : [] }, s = JSON.stringify(o); if (s === _dicho) return;
+  _dicho = s; try { Promise.resolve(p.setMutedChats(o)).catch(function() { if (_dicho === s) _dicho = ''; }); } catch (e) { _dicho = ''; }
+}
+function _avisa() { _pushNative(); try { window.dispatchEvent(new CustomEvent('nexo:ocultos')); } catch (e) {} }
 // Los cambios, de uno en uno: el resumen tarda y dos a la vez se pisarían
 function _enOrden(f) { var r = _cola.then(f); _cola = r.catch(function() {}); return r; }
 async function _resumen(codigo) {
@@ -91,6 +99,8 @@ export function cambiarDibujo(codigo) {
 export function mostrarChat(id) { return _enOrden(async function() { var k = _n(id); if (!_guard.ok || !_grupoDe(k)) return false; _saca(k); var ok = await _save(); _avisa(); return ok; }); }
 /** Con los suyos abiertos: que un mensaje de ellos dé un toque de vibración, sin nada en pantalla (de fábrica, no). */
 export function vibrarAvisos(on) { if (!_ab) return Promise.resolve(false); _ab.vib = !!on; _avisa(); return _save(); }
+/** Sin nada en pantalla ni que suene: oculto y cerrado, o la app no está a la vista. */
+export function ocultoMudo(id) { return ocultoCerrado(id) || (esOculto(id) && typeof document !== 'undefined' && document.visibilityState === 'hidden'); }
 export function ocultoVibra(id) { var g = _grupoDe(id); return !!(g && g.vib); }
 /** Al recuperar la cuenta con Fénix todos vuelven a la vista: es la única salida de un dibujo olvidado. */
 export function olvidarOcultos() { _olvida = true; _g = []; _ab = null; _lk = { n: 0, until: 0, seen: 0 }; _sal = ''; _avisa(); return _save(); }

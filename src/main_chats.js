@@ -49,6 +49,7 @@ import { wallpaperInit } from './ui/wallpaper.js';
 import { estadosInit } from './ui/estados.js';
 import { estadosScreenInit } from './ui/estados_screen.js';
 import { NEXO_DIAG } from './core/nap.js';
+import { esOculto } from './ui/chats_ocultos.js'; // D-11
 import { shareInInit } from './ui/share_in.js'; // 3161: NEXO en el menú «Compartir» de Android (texto y enlaces)
 // main.js — abrir el chat correcto (desde un aviso, el único sin leer…) y el mensaje que llega.
 // Reestructuración 15-11: movido TAL CUAL desde main.js (solo declaraciones; lo que se ejecuta al arrancar sigue allí, en su orden).
@@ -295,7 +296,7 @@ function _handleIncomingMessage(msg) {
       // 02-12 (dueño, S24↔S23 3204: «veo el aviso y en la lista el mensaje nuevo, pero en el chat no hay nada»): lo que la sincronía
       // recupera es VIEJO y se coloca en su fecha (arriba en el chat): ni aviso ni no-leído, que no parezca un mensaje nuevo
       if (msg._syncOld) quiet = true;
-      _notifier.incoming(grpN ? { cid: grpN.id, msgId: nId, name: grpN.name, preview: who + ': ' + pvw, quiet: quiet, mencion: mencionesOn(grpN.id) && !isBlocked(senderId) && meMenciona(msg.content, localUUID) } // D-1
+      _notifier.incoming(grpN ? { cid: grpN.id, msgId: nId, name: grpN.name, preview: (esOculto(senderId) ? '' : who + ': ') + pvw, quiet: quiet, mencion: mencionesOn(grpN.id) && !isBlocked(senderId) && meMenciona(msg.content, localUUID) } // D-1
         : { cid: senderId, msgId: nId, name: who, preview: pvw, quiet: quiet });
     }
   } catch (err) {

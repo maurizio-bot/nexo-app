@@ -12,7 +12,7 @@
  *   (estados_screen.js). Aquí quedan el visor y «Mis estados»; publicar (la ventana «Mi estado») está en estados_compose.js
  *   desde la reestructuración del 17-11. La pantalla los abre con lo que se exporta abajo.
  */
-import { sinOcultos } from './chats_ocultos.js'; // D-11
+import { sinOcultos, ocultoMudo } from './chats_ocultos.js'; // D-11
 import { corta } from './corta.js'; // F-167
 import { _getBLEContacts, _normId, _saveBLEContacts } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
@@ -646,7 +646,7 @@ export function likeReceived(senderNx, act) {
   if (it.likes[nx]) return;                                   // un me gusta por contacto y estado
   it.likes[nx] = Date.now();
   _saveMine();
-  _toast('❤️ ' + _contactName(nx) + ' ' + t('est_liked_your', 'le gustó tu estado'));
+  if (!ocultoMudo(nx)) _toast('❤️ ' + _contactName(nx) + ' ' + t('est_liked_your', 'le gustó tu estado'));
   _emit('me');
 }
 // Cuántos me gusta (de un estado, o de todos los activos)
@@ -677,7 +677,7 @@ export function commentReceived(senderNx, act) {
   var now = Date.now(), ts = (typeof act.ts === 'number' && act.ts > 0) ? Math.min(act.ts, now) : now;
   it.comments = (it.comments || []).concat([{ nx: nx, t: text, ts: ts }]).slice(-MAX_COMMENTS);
   _saveMine();
-  _toast('💬 ' + _contactName(nx) + ' ' + t('est_commented_your', 'comentó tu estado') + ': ' + corta(text, 60));
+  if (!ocultoMudo(nx)) _toast('💬 ' + _contactName(nx) + ' ' + t('est_commented_your', 'comentó tu estado') + ': ' + corta(text, 60));
   _emit('me');
 }
 // Comentarios de uno de mis estados: [{ nx, name, t, ts }]

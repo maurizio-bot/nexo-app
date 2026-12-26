@@ -2946,7 +2946,13 @@ class NativePhone {
       setMutedChats: wrap('setMutedChats', (c, a) => {
         // Bloqueo (24-11): lo que no viene (chats o blocked) se queda como estaba
         if (a && Array.isArray(a.blocked)) { self.blocked = new Set(); a.blocked.forEach((x) => { const id = String(x || '').toLowerCase(); if (/^nx[0-9a-z]{8}$/.test(id)) self.blocked.add(id); }); self.blockedCalls = (self.blockedCalls || 0) + 1; }
-        if (a && Array.isArray(a.ocultos)) { self.ocultos = new Map(a.ocultos.map((x) => [String(x.id).toLowerCase(), !!x.vib])); self.ocultosAb = new Set(a.ocultosAb || []); } // D-11
+        if (a && Array.isArray(a.ocultos)) { self.ocultos = new Map(a.ocultos.map((x) => [String(x.id).toLowerCase(), !!x.vib])); self.ocultosAb = new Set(a.ocultosAb || []); // D-11
+          // y lo que ya estuviera puesto de los que callan se quita, si el Kotlin lo hace (setMutedChatsImpl)
+          if (/ocultoCallado\(it, v\)\) \{ av\.clear\(it\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginBackground.kt'), 'utf8'))) {
+            const v = self.appActive !== false && !self.closedMode && !self.jsFrozen;
+            self.ocultos.forEach((x, id) => { if (!(v && self.ocultosAb.has(id))) { self.notifications.delete(id); if (self.missed) self.missed.delete(id); } });
+          }
+        }
         if (a && Array.isArray(a.evid)) self.evid = new Set(a.evid.map((x) => String(x).toLowerCase())); // F-91
         if (a && Array.isArray(a.blockedPast)) self.blockedPast = new Map(a.blockedPast.map((x) => [String(x.id).toLowerCase(), x.p])); // F-90
         if (a && Array.isArray(a.removed)) { self.removed = new Set(a.removed); self.removedGrp = new Set(a.removedGrp || []); } // F-90

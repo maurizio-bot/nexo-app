@@ -15,6 +15,7 @@
  *    grupo con el modo activo va en ÁMBAR (fila .nx-cc-row) para distinguirlo de los demás.
  *  - 15 min antes de las 12 h: «¿Sigues en modo concierto?»; sin respuesta, se apaga solo a esa persona (concierto.js).
  */
+import { ocultoMudo } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { _normId } from './ble_helpers.js';
 import { _getCurrentContactId } from './chat_format.js';
@@ -355,9 +356,9 @@ export function installCcUi() {
     renderCcBar(); renderSought(); renderCcTop();
     var bi = _bi(); if (bi && typeof bi.renderContactsList === 'function' && d.g && !d.seek && !d.unseek && !d.sought) { try { bi.renderContactsList(); } catch (er) {} }
     if (d.ask && d.g) _askRenew(d.g);
-    if (d.call && d.g) _callShow(d.call, d.g);
-    if (d.sought && d.end && d.found) _toast(t('cc_found_you', '{name} te encontró 🎉').replace('{name}', findName(d.sought)));
-    if (d.off && d.why === 'venció') _toast(t('cc_expired', 'El modo concierto de «{group}» se apagó (12 h).').replace('{group}', _gname(d.g)));
+    if (d.call && d.g && !ocultoMudo(d.g) && !ocultoMudo(d.call)) _callShow(d.call, d.g);
+    if (d.sought && d.end && d.found && !ocultoMudo(d.sought)) _toast(t('cc_found_you', '{name} te encontró 🎉').replace('{name}', findName(d.sought)));
+    if (d.off && d.why === 'venció' && !ocultoMudo(d.g)) _toast(t('cc_expired', 'El modo concierto de «{group}» se apagó (12 h).').replace('{group}', _gname(d.g)));
     if (d.off) { var a = document.getElementById('nexo-cc-ask'); if (a && a.dataset.g === d.g) a.remove(); }
   });
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(renderCcBar, 40); setTimeout(renderCcTop, 60); });

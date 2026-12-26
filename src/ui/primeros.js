@@ -16,6 +16,7 @@
  *  - PISTA (#8): la primera vez que se abre un chat, sus gestos; desde 01-12 en pistas.js (archivo común de pistas de primer uso).
  * Prueba: tests/sim/primeros.js (recorrido completo, #12).
  */
+import { esOculto } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { shareInvite } from './invite.js';
 import { displayNameLocked, conNombre } from './display_name.js';
@@ -323,7 +324,7 @@ export function primerosInstall() {
     var d = (e && e.detail) || {};
     if (d.via !== 'bluetooth' || _get(K_MAGIA_CERCA) === '1') return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return; // sin internet ya: no hay nada que apagar
-    var nm = _nameOf(d.nexoId); if (!nm) return;
+    var nm = _nameOf(d.nexoId); if (!nm || esOculto(d.nexoId)) return;
     _set(K_MAGIA_CERCA, '1');
     var put = function() { return nm; };
     _toast(t('pri_magia_cerca', '✨ {name} está cerca. Apaga tu internet y escríbele: le llega por Bluetooth.').replace(/\{name\}/g, put), 9000);
