@@ -48,7 +48,7 @@ internal fun NexoBlePlugin.btEnableResultImpl(call: PluginCall?, result: Activit
 
 internal fun NexoBlePlugin.registerBluetoothStateReceiver() {
     if (bluetoothStateReceiver != null) return
-    (appCtx ?: context)?.let { GwRecipHome.arranca(it) } // F-150
+    (appCtx ?: context)?.let { GwRecipHome.arranca(it); BuscaHome.mira(it) } // F-150; F-165 (apagado)
     bluetoothStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED) return

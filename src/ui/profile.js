@@ -24,6 +24,7 @@ import { hasListWallpaper, hasChatWallpaper, setListWallpaper, clearListWallpape
 import { mirrorPeerPref, setMirrorPeerPref } from './calls_ui.js';
 import { readReceiptsOn, setReadReceiptsOn } from './chat_state.js'; import { presenciaOn, setPresencia } from './presencia_viva.js'; // D-10
 import { tecladoAjusteHtml, tecladoAjuste } from './teclado_privado.js'; // D-3
+import { buscaAjusteSec, buscaAjusteHtml, buscaAjustePon } from './busca_ajustes.js'; // F-165 (apagado)
 import { t, getLang, setLang, LANGS, langName } from './i18n.js'; import { NOTAS_ICONO, notasNombre, abrirNotas } from './notas.js'; // D-2
 function _photoQ() { try { var m = localStorage.getItem('nexo_photo_quality'); return m === 'alta' || m === 'ahorro' ? m : 'auto'; } catch (e) { return 'auto'; } } // G1: igual que camera.js photoQualityMode
 import { attachNexoUnlockGesture } from './nexo_game.js';
@@ -322,6 +323,7 @@ function _openSettings(fromProfile) {
     backup: [t('set_sec_backup', 'Respaldo y cambio de teléfono'), t('set_sec_backup_d', 'Fénix y pasar tu cuenta a otro teléfono')],
     diag: [t('set_sec_diag', 'Diagnóstico y ayuda'), (isStoreBuild() ? t('set_sec_diag_d_store', 'Envío automático de diagnósticos y guía de bienvenida') : t('set_sec_diag_d', 'Copiar diagnóstico, envío automático y guía de bienvenida'))]
   };
+  if (buscaAjusteSec()) SECS.busca = buscaAjusteSec();
   var setRow = function(k, d) {
     return '<button class="nx-set-row" data-sec="' + k + '"><span class="nx-set-ico"><svg viewBox="0 0 24 24"><path d="' + d + '"/></svg></span>' +
       '<span class="nx-set-txt"><span class="nx-set-t">' + SECS[k][0] + '</span><span class="nx-set-d">' + SECS[k][1] + '</span></span>' +
@@ -335,12 +337,13 @@ function _openSettings(fromProfile) {
     '<div class="nx-set-list">' + [
       ['app', 'M12 3v12m0 0l-4-4m4 4l4-4M5 21h14'],
       ['sec', 'M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z'],
+      ['busca', 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4'],
       ['look', 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.4-2.2-.6-1.2.2-2.3 1.6-2.3H17a4 4 0 0 0 4-4c0-5-4-9.5-9-9.5M7.5 11h.01M10 7.5h.01M14.5 7.5h.01'],
       ['notif', 'M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2 2 0 0 0 4 0'],
       ['net', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9s1.3-6.3 3.8-9'],
       ['backup', 'M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5'],
       ['diag', 'M4 12h4l2-6 4 12 2-6h4']
-    ].map(function(r) { return setRow(r[0], r[1]); }).join('') + '</div>' +
+    ].filter(function(r) { return SECS[r[0]]; }).map(function(r) { return setRow(r[0], r[1]); }).join('') + '</div>' +
     '<div class="nx-set-pane" data-sec="app">' +
     // 2986: actualizaciones (interruptor + «Buscar ahora»). 3035 (dueño 13-11: «la parte de actualización debería de estar
     // encima de todo porque entrando uno actualiza»): es la PRIMERA tarjeta de Ajustes.
@@ -356,6 +359,7 @@ function _openSettings(fromProfile) {
       '<button id="nexo-wp-chat" class="nx-btn">' + t('prof_wallpaper_chat', 'Fondo de los chats…') + '</button>' +
       '<button id="nexo-wp-chat-clear" class="nx-link" style="display:none;">' + t('prof_wallpaper_remove', 'Quitar este fondo') + '</button>') +
     '</div>' +
+    buscaAjusteHtml() +
     '<div class="nx-set-pane" data-sec="look">' + aparienciaCardHtml() + '</div>' +
     '<div class="nx-set-pane" data-sec="sec">' +
     '<div class="nx-card">' + securitySectionHtml() + '</div>' +
@@ -490,7 +494,7 @@ function _openSettings(fromProfile) {
   if (rrBox) { rrBox.checked = readReceiptsOn(); rrBox.onchange = function() { setReadReceiptsOn(rrBox.checked); }; }
   var pvBox = sheet.querySelector('#nexo-presencia'); // D-10
   if (pvBox) { pvBox.checked = presenciaOn(); pvBox.onchange = function() { setPresencia(pvBox.checked); }; }
-  tecladoAjuste(sheet); // D-3
+  tecladoAjuste(sheet); buscaAjustePon(sheet); // D-3; F-165
   // Bloqueo (24-11): la lista de contactos bloqueados, con «Desbloquear» en cada uno
   paintBlockedList(sheet.querySelector('#nexo-blocked-list'), sinOcultos(blockedIds(), _normId), function (nx) {
     var c = _getBLEContacts().find(function (x) { return _normId(x.nexoId || x.deviceUUID) === nx; });

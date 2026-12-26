@@ -499,7 +499,7 @@ export const BLE_LINK_METHODS = {
     if (!n3 && !(info && info.near) && prev && prev.n3 && prev.pk === pk) { n3 = 1; name = prev.name; ph = prev.ph; em = prev.em; }
     // la copia por internet de una que llegó de cerca no le quita esa marca (aceptarla sigue siendo «de cerca»)
     if (!(info && info.near) && prev && prev.near && prev.pk === pk) info = Object.assign({}, info, { near: 1, pf: prev.pf, dev: prev.dev });
-    inbox.unshift({ id: nx, pk: pk, name: name, n3: n3, ph: ph, em: em, at: Date.now(), v: (isMyAcc && prev && prev.acc && prev.pk === pk && prev.v) || 0, acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
+    inbox.unshift({ id: nx, pk: pk, name: name, n3: n3, ph: ph, em: em, at: Date.now(), v: (isMyAcc && prev && prev.acc && prev.pk === pk && prev.v) || 0, acc: isMyAcc, inv: inv, bc: info && info.sgOk && (info.bc === 'correo' || info.bc === 'numero') ? info.bc : (prev && prev.pk === pk && prev.bc) || '', near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
       sg: info && info.sgOk ? 1 : 0, sl: info && info.sl ? 1 : 0, ic: inv && info.ic ? info.ic : ((prev && prev.ic) || ''),
       // S8: si llegó sellada y lo firmado, para volver a comprobarlo al aceptar (reqSigCheck)
       sealed: info && info.sealed ? 1 : 0, sgv: info && info.sgOk && typeof info.sgv === 'string' ? info.sgv : '',

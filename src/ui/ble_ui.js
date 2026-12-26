@@ -12,7 +12,7 @@ import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
 import { metaRow, unreadN } from './contact_meta.js'; // S24 (P-33c)
 import { t } from './i18n.js'; // #132 idioma
 import { _sinCodigo } from './chat_format.js'; import { notasFila, notasAvatar } from './notas.js'; // F-137; D-2
-import { parseInvite, shareInvite } from './invite.js'; // 3129: enlace de invitación
+import { parseInvite, shareInvite } from './invite.js'; import { buscaGenteHtml, buscaGentePon } from './busca_gente.js'; // 3129: enlace de invitación; F-165 (apagado)
 import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
 import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
 import { btOffAviso } from './bt_aviso.js'; // dueño 05-12: Bluetooth apagado al buscar
@@ -224,7 +224,7 @@ export const BLE_UI_METHODS = {
       '<button id="ble-addid-btn">' + t('add', 'Agregar') + '</button>' +
       '</div>' +
       '<div id="ble-addid-note" class="nx-add-s nx-add-note" style="min-height:1px;"></div>' +
-      '</div>' +
+      '</div>' + buscaGenteHtml() +
       '</div>' +
       '<div id="ble-requests" style="display:none;">' +
       '<div class="ble-section-label">' + t('requests_for_you', 'Solicitudes para ti') + '</div>' +
@@ -305,6 +305,7 @@ export const BLE_UI_METHODS = {
     this.elements.scanBtn.addEventListener('click', function() { guiaAviso('cerca'); self.toggleScan(); }); // ya sabe buscar cerca: la guía se salta ese paso
     this.elements.addBtn.addEventListener('click', function() { conNombre(self).then(function(ok) { if (ok) self._addNewDevice(); }); }); // 05-12: seguro del nombre
     // Ronda 2779 (pedido del dueño): agregar por NEXO ID a alguien que está lejos (solicitud por internet) + bandeja
+    buscaGentePon(self, this.elements.panel);
     var addIdBtn = document.getElementById('ble-addid-btn'), addIdInput = document.getElementById('ble-addid-input'), addNote = document.getElementById('ble-addid-note');
     var doAddId = function() {
       if (!addIdInput) return;
@@ -464,6 +465,7 @@ export const BLE_UI_METHODS = {
     // Ronda 2755: con "Agregar" abierto se anuncia el NEXO ID (los demás pueden encontrarte); al cerrar, código rotativo
     if (typeof this.setVisible === 'function') this.setVisible(this.elements.panel.classList.contains('active'));
     if (this.elements.panel.classList.contains('active')) {
+      if (this._buscaGenteMira) this._buscaGenteMira(); // F-165
       agAbrir(); // chico 9: lo ya visto antes de abrir cuenta como visto en +0
       if (this.foundDevices) this.foundDevices.forEach(function(d, k) { agEtapa(k, 'visto', 'ya_antes'); });
       this.newDevicesCount = 0;

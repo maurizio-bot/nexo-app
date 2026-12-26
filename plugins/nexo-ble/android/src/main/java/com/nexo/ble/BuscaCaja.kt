@@ -45,8 +45,11 @@ class BuscaCaja(private val d: Disco, private val el: () -> Long = { 0L }) {
     // ---------- las llaves de cada búsqueda ----------
     fun ponLlaves(rid: ByteArray, t: String): Boolean = LLAVES.pon(llave(rid), t)
     fun llaves(rid: ByteArray): String? = LLAVES.de(llave(rid))
-    /** Tira las de búsquedas que ya no existen, unas pocas cada vez. Con el candado de BuscaPide: si no, se llevaría las de una que se está creando. Nunca en el hilo principal. */
-    fun limpiaLlaves(p: BuscaPide, t: BuscaHora) = p.conGuardadas(t) { quedan -> val q = quedan.map { Secp256k1.hex(it) }.toSet(); LLAVES.ids().filter { it !in q }.take(LIMPIA).forEach { LLAVES.tira(it) } }
+    /** Las personas encontradas en cada búsqueda. */
+    fun ponHalladas(rid: ByteArray, t: String): Boolean = HALLADAS.pon(llave(rid), t)
+    fun halladas(rid: ByteArray): String? = HALLADAS.de(llave(rid))
+    /** Tira lo de búsquedas que ya no existen, unas pocas cada vez. Con el candado de BuscaPide: si no, se llevaría las de una que se está creando. Nunca en el hilo principal. */
+    fun limpiaLlaves(p: BuscaPide, t: BuscaHora) = p.conGuardadas(t) { quedan -> val q = quedan.map { Secp256k1.hex(it) }.toSet(); for (c in listOf(LLAVES, HALLADAS)) c.ids().filter { it !in q }.take(LIMPIA).forEach { c.tira(it) } }
     private fun llave(rid: ByteArray): String { require(rid.size == 16); return Secp256k1.hex(rid) }
 
     /** De aquí salen las puertas y los boletos. Se crea una vez, y no se da si no quedó escrito: con otro, lo ya contestado dejaría de valer. */
@@ -77,7 +80,7 @@ class BuscaCaja(private val d: Disco, private val el: () -> Long = { 0L }) {
         fun tira(id: String) { synchronized(candado) { try { val m = lista(); val n = m[id] ?: return; if (guarda("$pref$n.json", "")) apunta(LinkedHashMap(m).also { it.remove(id) }) } catch (_: Exception) {} } }
         fun ids(): List<String> = synchronized(candado) { lista().keys.toList() }
     }
-    private val CAJON = Casillas(PREF + "e_"); private val LLAVES = Casillas(PREF + "k_")
+    private val CAJON = Casillas(PREF + "e_"); private val LLAVES = Casillas(PREF + "k_"); private val HALLADAS = Casillas(PREF + "h_")
 
     companion object {
         private const val PREF = "nexo_busca_"

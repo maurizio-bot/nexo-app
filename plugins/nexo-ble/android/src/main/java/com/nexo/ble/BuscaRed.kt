@@ -21,7 +21,7 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     private class R(val url: String) { var s: Sock? = null; var vez = 0; var abierto = 0L; var fallos = 0; var luego = 0L; var reto = ""; val auth = HashSet<String>(); val firmadas = HashSet<String>(); val hechas = HashMap<String, Long>(); var pedidas = emptyList<String>(); var pedidoAt = 0L; val antes = ArrayList<String>()
         /** [debe]: etiquetas de las que algo no cupo: enteras otra vez, en [otra]. [previas]: lo hecho antes de esta conexión. */
         val debe = HashSet<String>(); var otra = 0L; var cierres = 0; var previas = emptyMap<String, Long>(); val tanda = HashSet<String>(); var ping = 0L }
-    private class Sale(val faltan: HashSet<R>) { var si = false; var callo = false }
+    private class Sale(val faltan: HashSet<R>) { val si = HashSet<String>(); var callo = false }
     private val candado = Object()
     private val rs = LinkedHashMap<String, R>(); private var oye = emptyList<Oye>(); private var desde: Long? = null; private var parada = false
     private val vistos = LinkedHashSet<String>(); private val salen = HashMap<String, Sale>()
@@ -65,14 +65,26 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
 
     /** Manda a [buzon] con una llave de usar y tirar, y espera a que alguno diga que sí. Nunca en el hilo principal. */
     fun publica(buzon: ByteArray, contenido: String, sk: ByteArray): BuscaRecibe.Salida {
-        val l = abiertos(); if (l.isEmpty()) return BuscaRecibe.Salida.NO
-        val s = ms() / 1000; val e = NetBg.event(sk, KIND, listOf(listOf("p", Secp256k1.hex(buzon)), listOf("expiration", "${s + VIVE_S}")), contenido, s)
+        val x = manda(abiertos(), buzon, contenido, sk, ms() / 1000 + VIVE_S, true) ?: return BuscaRecibe.Salida.NO
+        return synchronized(candado) { if (x.si.isNotEmpty()) BuscaRecibe.Salida.SI else if (x.callo || x.faltan.isNotEmpty()) BuscaRecibe.Salida.SIN_OK else BuscaRecibe.Salida.NO }
+    }
+    /** A todos los abiertos menos los de [ya], y cuáles dijeron que sí. [hasta]: en segundos, cuándo caduca allí. null = no salió por ninguno. */
+    fun publicaEn(buzon: ByteArray, contenido: String, sk: ByteArray, ya: Set<String>, hasta: Long): Set<String>? {
+        val l = abiertos(); if (l.isEmpty()) return null
+        val van = l.filter { it.url !in ya }; if (van.isEmpty()) return emptySet()
+        return manda(van, buzon, contenido, sk, hasta, false)?.let { x -> synchronized(candado) { x.si.toSet() } }
+    }
+    /** null = no salió. [uno]: basta con que uno diga que sí. */
+    private fun manda(l: List<R>, buzon: ByteArray, contenido: String, sk: ByteArray, hasta: Long, uno: Boolean): Sale? {
+        if (l.isEmpty()) return null
+        val e = NetBg.event(sk, KIND, listOf(listOf("p", Secp256k1.hex(buzon)), listOf("expiration", "$hasta")), contenido, ms() / 1000)
         val id = e.getString("id"); val t = JSONArray(listOf("EVENT", e)).toString(); val x = Sale(HashSet(l)); synchronized(candado) { salen[id] = x }
         try {
             val salio = l.map { r -> (try { r.s?.send(t) == true } catch (_: Exception) { false }).also { if (!it) synchronized(candado) { x.faltan.remove(r) } } }.any { it }
-            if (!salio) return BuscaRecibe.Salida.NO
+            if (!salio) return null
             val fin = System.nanoTime() + ESPERA_MS * 1_000_000
-            synchronized(candado) { while (!x.si && x.faltan.isNotEmpty()) { val q = (fin - System.nanoTime()) / 1_000_000; if (q <= 0) break; candado.wait(q) }; return if (x.si) BuscaRecibe.Salida.SI else if (x.callo || x.faltan.isNotEmpty()) BuscaRecibe.Salida.SIN_OK else BuscaRecibe.Salida.NO }
+            synchronized(candado) { while (!(uno && x.si.isNotEmpty()) && x.faltan.isNotEmpty()) { val q = (fin - System.nanoTime()) / 1_000_000; if (q <= 0) break; candado.wait(q) } }
+            return x
         } finally { synchronized(candado) { salen.remove(id) } }
     }
 
@@ -105,7 +117,7 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
         when (m.optString(0)) {
             "AUTH" -> identifica(r, m.optString(1))
             "OK" -> { val id = m.optString(1); val si = m.optBoolean(2)
-                if (synchronized(candado) { salen[id]?.let { if (si) it.si = true; it.faltan.remove(r); candado.notifyAll() }; (r.auth.remove(id) && r.auth.isEmpty()).also { if (it) { r.tanda.forEach { p -> val h = r.previas[p]; if (h == null) r.hechas.remove(p) else r.hechas[p] = h }; r.tanda.clear() } } }) pide(r) } // lo que dijo antes de identificarme no vale
+                if (synchronized(candado) { salen[id]?.let { if (si) it.si.add(r.url); it.faltan.remove(r); candado.notifyAll() }; (r.auth.remove(id) && r.auth.isEmpty()).also { if (it) { r.tanda.forEach { p -> val h = r.previas[p]; if (h == null) r.hechas.remove(p) else r.hechas[p] = h }; r.tanda.clear() } } }) pide(r) } // lo que dijo antes de identificarme no vale
             "EOSE" -> if (m.optString(1) == SUB) synchronized(candado) { r.cierres = 0; r.pedidas.forEach { if (it !in r.debe) r.hechas[it] = r.pedidoAt } }
             "CLOSED" -> if (m.optString(1) == SUB) synchronized(candado) { r.cierres++; if (r.auth.isEmpty() && r.otra == 0L) r.otra = el() + minOf(MAX_ESPERA_MS, NetBgBackoff.retryDelayMs(r.cierres)) }
             "EVENT" -> if (m.optString(1) == SUB) llega(m.getJSONObject(2))

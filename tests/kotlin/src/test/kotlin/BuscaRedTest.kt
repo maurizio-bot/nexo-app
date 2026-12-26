@@ -94,4 +94,11 @@ class BuscaRedTest {
         var hay = false; val red = BuscaRed({ listOf("wss://a") }, { u, t, c -> if (hay) S(u, t, c).also { ss.add(it) } else null }, { ms }, { el }, { true }, { _, _ -> true })
         red.escucha(listOf(oye(1))); repeat(20) { el += 30_000; red.mantiene() }; hay = true; el += 30_000; red.mantiene(); assertEquals(1, ss.size)
     }
+    @Test fun `R20 publicaEn dice cuales la aceptaron, no se la manda a los que ya la tienen y caduca cuando se le dice`() {
+        val sk = ByteArray(32) { 9 }; val b = ByteArray(32) { 4 }; assertNull(red.publicaEn(b, "c", sk, emptySet(), 7)); red.escucha(listOf(oye(1)))
+        ss.forEach { s -> s.alEnviar = { j -> if (j.getString(0) == "EVENT") s.ok(j.getJSONObject(1).getString("id"), s.url == "wss://b") } }
+        assertEquals(setOf("wss://b"), red.publicaEn(b, "c", sk, emptySet(), 777)); assertEquals("777", ss[0].de("EVENT").single().getJSONObject(1).getJSONArray("tags").getJSONArray(1).getString(1))
+        assertEquals(emptySet(), red.publicaEn(b, "c", sk, setOf("wss://b"), 777)); assertEquals(1, ss[1].de("EVENT").size); assertEquals(2, ss[0].de("EVENT").size)
+        assertEquals(emptySet(), red.publicaEn(b, "c", sk, setOf("wss://a", "wss://b"), 777)); assertEquals(2, ss[0].de("EVENT").size); ss.forEach { it.va = false }; assertNull(red.publicaEn(b, "c", sk, emptySet(), 777))
+    }
 }

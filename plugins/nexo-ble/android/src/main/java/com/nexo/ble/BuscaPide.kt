@@ -48,6 +48,8 @@ class BuscaPide(lee: () -> String, guarda: (String) -> Boolean) {
     }
     /** Deja de buscar. La pregunta se guarda hasta acabar su día: si vuelve a buscar a esa persona sale la misma, y no le llegan dos. */
     fun cancela(rid: ByteArray, t: BuscaHora): Boolean = synchronized(CANDADO) { val h = hoja(t); val x = h.una(rid) ?: return true; x.cancelada = true; disco.guarda(h.texto()) }
+    /** Fuera del todo: sus llaves están dañadas y esa búsqueda ya no puede abrir nada. La persona sigue contada. */
+    fun quita(rid: ByteArray, t: BuscaHora): Boolean = synchronized(CANDADO) { val h = hoja(t); val x = h.una(rid) ?: return true; h.l.remove(x); disco.guarda(h.texto()) }
     /** Las que se publican hoy. PORQUÉ menos que las que se escuchan: una pregunta de más de 3 días ya no la abre nadie. */
     fun publicables(t: BuscaHora): List<ByteArray> = synchronized(CANDADO) { hoja(t).l.filter { !it.cancelada && t.ms - it.edad.at < PUBLICA_MS }.map { Secp256k1.unhex(it.rid) } }
     /** Las que se escuchan. */
@@ -57,18 +59,18 @@ class BuscaPide(lee: () -> String, guarda: (String) -> Boolean) {
     /** Lo mismo, y [f] con el candado cogido: mientras tanto no se crea ninguna. */
     fun conGuardadas(t: BuscaHora, f: (List<ByteArray>) -> Unit) = synchronized(CANDADO) { f(guardadas(t)) }
     /** El `tope` de GwPrueba.comprueba al mirar una respuesta: ¿queda para esa búsqueda? Y lo gasta. PORQUÉ ahí y no antes: quien sepa el correo puede cerrar respuestas
-     *  falsas para esa búsqueda, y con 20 taparía la buena. La misma otra vez ([contenido] igual) no gasta: puede llegar por varios relés y repetida. */
-    fun comprueba(rid: ByteArray, contenido: String, t: BuscaHora): Boolean = synchronized(CANDADO) {
+     *  falsas para esa búsqueda, y con 20 taparía la buena. La misma otra vez ([contenido] igual) no gasta: puede llegar por varios relés y repetida. [sinApuntar]: no fue el tope, es que ahora no se pudo escribir. */
+    fun comprueba(rid: ByteArray, contenido: String, t: BuscaHora, sinApuntar: () -> Unit = {}): Boolean = synchronized(CANDADO) {
         val h = hoja(t); val x = h.una(rid) ?: return false
         val c = Secp256k1.hex(Secp256k1.sha256(contenido.toByteArray())).substring(0, 32)
         if (x.cancelada || !x.edad.viva) return false; if (c in x.vistas) return true; if (x.n >= RESPUESTAS) return false
-        x.n++; x.vistas.add(c); disco.guarda(h.texto())
+        x.n++; x.vistas.add(c); disco.guarda(h.texto()).also { if (!it) sinApuntar() }
     }
     private fun hoja(t: BuscaHora) = Hoja(disco.lee(), t).also { if (it.d.apunta) disco.guarda(it.texto()) }
     private fun Hoja.una(rid: ByteArray): Una? { val k = Secp256k1.hex(rid); return l.firstOrNull { it.rid == k } }
 
     companion object {
-        const val NUEVA = "nueva"; const val YA = "ya"; const val PRONTO = "pronto"; const val MANANA = "mañana"; const val NO_PUDO = "no pudo"
+        const val NUEVA = "nueva"; const val YA = "ya"; const val PRONTO = "pronto"; const val MANANA = "mañana"; const val NO_PUDO = "no pudo"; const val OTRO_MES = "otro mes"
         const val PERSONAS_DIA = 50; const val ENTRE_MS = 3000L; const val RESPUESTAS = 20
         /** 3 días la pregunta, 5 la cola de quien contesta y 3 la respuesta. */
         const val VIVE_MS = 11 * 86_400_000L; const val PUBLICA_MS = 3 * 86_400_000L
