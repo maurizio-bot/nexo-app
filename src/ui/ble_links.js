@@ -6,7 +6,7 @@
 import { desperto } from './ble_aviso_otra.js'; // F-208
 import { usoPaquete } from '../core/diag/uso_datos.js';
 import { t } from './i18n.js';
-import { valeAlContacto } from '../core/senal/vale.js'; // F-104
+import { valeAlContacto } from '../core/senal/vale.js'; import { valeFalta, valePende } from './senal_vale.js'; // F-104
 import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
@@ -435,6 +435,12 @@ export const BLE_LINK_METHODS = {
     if (isBlocked(nx)) { console.log('[BLOQUEO] Solicitud de ' + nx + ' (bloqueado): descartada'); return; } // bloqueo (24-11)
     var out = self._reqStore('nexo_req_out');
     var isMyAcc = info.kind === 'acc' && out.some(function(x) { return x.id === nx; });
+    // F-104: una aceptación que no espero y trae vale es solo para dármelo (senal_vale.js): al «sí» que tengo por confirmar, o a nadie
+    if (info.kind === 'acc' && info.va && !isMyAcc) {
+      var lv = self._reqStore('nexo_req_in'), ev = lv.find(function(x) { return x.id === nx && x.pk === pk && !x.va; });
+      if (ev) { ev.va = info.va; ev.n4 = 1; self._reqSave('nexo_req_in', lv); }
+      return;
+    }
     // S8 (validador, condición 3): sin firma válida (o de una cuenta vieja: ID al azar, que no sale de la clave) el ID no prueba nada: un
     // impostor pone el ID de otro con SU clave. Solo entra si ya tengo ese ID con ESA MISMA clave (una solicitud previa en la bandeja o
     // la clave que me dio su enlace / de cerca en mi solicitud saliente); si no, se descarta. De cerca (near) va por su propio flujo.
@@ -451,6 +457,7 @@ export const BLE_LINK_METHODS = {
     var outE = out.find(function(x) { return x.id === nx; });
     if (isMyAcc && outE && outE.near && outE.pk && outE.pk === pk && typeof self._nearAddContact === 'function') {
       self._nearAddContact(nx, name || outE.name || '', pk, null, info.sgOk === true); // la llave se dijo de cerca (outE.pk = kx directo); SEG-M4: y la aceptación viene firmada con ella
+      self._guardaVale(nx, info.va); // F-104
       _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || outE.name || '' });
       return;
     }
@@ -480,6 +487,7 @@ export const BLE_LINK_METHODS = {
     // net_link). El código de la invitación viajó por un canal que no es nuestro (WhatsApp…): sin eso va a la bandeja (a mano).
     if (isMyAcc && !wrongKey && outE && outE.ic && info.ic === outE.ic && ((outE.k && outE.k === pk) || info.sgOk)) {
       self.addSharedContacts([{ nexoId: nx, name: name || '', publicKey: pk, nt: 1 }], null);
+      self._guardaVale(nx, info.va); if (!outE.cv) valePende(self, nx, true); // F-104
       self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
       if (self.net) self.net.greet();
       console.log('[INVITE] ' + nx + ' aceptó con el código de su invitación: agregado');
@@ -506,7 +514,7 @@ export const BLE_LINK_METHODS = {
     if (!va && prev && prev.va && prev.pk === pk) { n4 = 1; va = prev.va; }
     // la copia por internet de una que llegó de cerca no le quita esa marca (aceptarla sigue siendo «de cerca»)
     if (!(info && info.near) && prev && prev.near && prev.pk === pk) info = Object.assign({}, info, { near: 1, pf: prev.pf, dev: prev.dev });
-    inbox.unshift({ id: nx, pk: pk, name: name, n3: n3, n4: n4, va: va, mc: mc, sd: sd, ph: ph, em: em, at: Date.now(), v: (isMyAcc && prev && prev.acc && prev.pk === pk && prev.v) || 0, acc: isMyAcc, inv: inv, bc: info && info.sgOk && (info.bc === 'correo' || info.bc === 'numero') ? info.bc : (prev && prev.pk === pk && prev.bc) || '', near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
+    inbox.unshift({ id: nx, pk: pk, name: name, n3: n3, n4: n4, va: va, mc: mc, sd: sd, sv: (isMyAcc && outE && !outE.cv) || (prev && prev.pk === pk && prev.sv) ? 1 : 0, ph: ph, em: em, at: Date.now(), v: (isMyAcc && prev && prev.acc && prev.pk === pk && prev.v) || 0, acc: isMyAcc, inv: inv, bc: info && info.sgOk && (info.bc === 'correo' || info.bc === 'numero') ? info.bc : (prev && prev.pk === pk && prev.bc) || '', near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
       sg: info && info.sgOk ? 1 : 0, sl: info && info.sl ? 1 : 0, ic: inv && info.ic ? info.ic : ((prev && prev.ic) || ''),
       // S8: si llegó sellada y lo firmado, para volver a comprobarlo al aceptar (reqSigCheck)
       sealed: info && info.sealed ? 1 : 0, sgv: info && info.sgOk && typeof info.sgv === 'string' ? info.sgv : '',
@@ -567,8 +575,9 @@ export const BLE_LINK_METHODS = {
     return self._acceptRequestNow(nx);
   },
   _acceptRequestNow(id, porBusca) {
-    var va = (this._reqStore('nexo_req_in').find(function(x) { return x.id === _normId(id); }) || {}).va, p = this._acceptRequestYa(id, porBusca);
-    this._guardaVale(id, va);
+    var e = this._reqStore('nexo_req_in').find(function(x) { return x.id === _normId(id); }) || {}, debo = !!e.sv || valeFalta(this, id), p = this._acceptRequestYa(id, porBusca);
+    this._guardaVale(id, e.va);
+    if (debo) valePende(this, id, !!(e.acc || e.msg || porBusca)); // F-104: si no, lo lleva la aceptación que sale ahora
     return p;
   },
   // F-104: el vale de su solicitud se queda con el contacto

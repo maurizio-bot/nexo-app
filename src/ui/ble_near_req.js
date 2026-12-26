@@ -23,7 +23,7 @@ function _b64e(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.f
 function _b64d(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 import { agEtapa } from './agregar_diag.js'; // chico 9
 import { llegaFuera, meTiene } from './sin_mi.js'; // F-90
-import { isBlocked } from './bloqueo.js'; import { ponExtra, leeExtra } from '../core/senal/vale.js'; // F-104
+import { isBlocked } from './bloqueo.js'; import { ponExtra, leeExtra } from '../core/senal/vale.js'; import { valeFalta, valePende, valeSale } from './senal_vale.js'; // F-104
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var RETRY_MS = [900, 3000, 8000];   // la solicitud se repite si aún no contestan (el enlace puede tardar en quedar listo)
@@ -147,7 +147,7 @@ export const BLE_NEARREQ_METHODS = {
           console.log('[ADD] Sin enlace con la dirección de la fila de ' + nx + ': la solicitud sigue por su conexión lista'); // i18n-ok: registro
           return self._sendMessageNative(otra, txt, null);
         });
-      }).then(function() { agEtapa(nx, ag, 'enviado'); if (kind === 'req' && typeof self._cercaSalio === 'function') self._cercaSalio(_normId(nx)); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
+      }).then(function() { agEtapa(nx, ag, 'enviado'); if (kxPk && pkt.x4) valeSale(self, nx, true); if (kind === 'req' && typeof self._cercaSalio === 'function') self._cercaSalio(_normId(nx)); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
     }).catch(function(e) { agEtapa(nx, ag, 'fallo_e2e=' + String((e && (e.code || e.name)) || 'sin_codigo').slice(0, 24)); return false; });
   },
 
@@ -183,6 +183,7 @@ export const BLE_NEARREQ_METHODS = {
       // S9 (dueño 16-12): se guarda la prueba de cerca (la llave que dijo de cerca); sin ella o con otra llave después, el chat avisa
       if (pk && deCerca === true) { var csP = _getBLEContacts(), cP = csP.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }); if (cP && cP.publicKey === pk && cP.nearPk !== pk) { cP.nearPk = pk; cP.nearAt = Date.now(); _saveBLEContacts(csP); } }
     } catch (e) {}
+    if (valeFalta(self, nx)) valePende(self, nx); // F-104
     self._reqSave('nexo_req_out', self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; }));
     self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
     if (typeof self.renderContactsList === 'function') self.renderContactsList();
