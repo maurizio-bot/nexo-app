@@ -102,4 +102,85 @@ class UpdateSpecTest {
         assertNull(UpdateSpec.pickLatest("[1,2,null,\"x\"]"))
         assertNull(UpdateSpec.pickLatest("[" + "x".repeat(UpdateSpec.MAX_JSON_BYTES + 1) + "]"))
     }
+
+    // F-214 (dueño 26-12: actualización más chica para los teléfonos de 64 bits). La de 64 bits se publica como «…-arm64.apk64».
+    private val normal = "nexo-nightly-3930-abc1234.apk"
+    private val chica = "nexo-nightly-3930-abc1234-arm64.apk64"
+    private fun adj(name: String, size: Long, url: String = "$base/nightly-3930/$name") = """{"name":"$name","size":$size,"browser_download_url":"$url"}"""
+    private fun lanz(vararg a: String) = """[{"tag_name":"nightly-3930","draft":false,"assets":[${a.joinToString(",")}]}]"""
+    private val n = adj(normal, 44_000_000)
+    private val c = adj(chica, 32_000_000)
+
+    @Test fun losDeSesentaYCuatroBajanLaChicaEnCualquierOrden() {
+        for (json in listOf(lanz(n, c), lanz(c, n))) {
+            val l = UpdateSpec.pickLatest(json, true)!!
+            assertEquals("$base/nightly-3930/$chica", l.url)
+            assertEquals(32_000_000L, l.size)
+            assertEquals(3930, l.build)
+        }
+    }
+
+    @Test fun losDeTreintaYDosSiguenConLaNormalEnCualquierOrden() {
+        for (json in listOf(lanz(n, c), lanz(c, n))) {
+            val l = UpdateSpec.pickLatest(json, false)!!
+            assertEquals("$base/nightly-3930/$normal", l.url)
+            assertEquals(44_000_000L, l.size)
+        }
+    }
+
+    @Test fun elProcesadorDecide() {
+        assertTrue(UpdateSpec.esArm64(arrayOf("arm64-v8a")))
+        assertFalse(UpdateSpec.esArm64(emptyArray()))              // 32 bits, o procesador de 64 con Android de 32
+        assertFalse(UpdateSpec.esArm64(arrayOf("x86_64")))         // emulador: la chica no trae sus librerías
+        assertFalse(UpdateSpec.esArm64(null))
+    }
+
+    @Test fun sinLaChicaONoValidaSeUsaLaNormal() {
+        val malas = listOf(
+            adj(chica, 0), adj(chica, UpdateSpec.MAX_APK_BYTES + 1),                                                       // tamaño
+            adj(chica, 32_000_000, "https://evil.com/maurizio-bot/nexo-app/releases/download/nightly-3930/$chica"),        // otro sitio
+            adj(chica, 32_000_000, "$base/nightly-3929/$chica"),                                                           // de otro lanzamiento
+            adj(chica, 32_000_000, "$base/nightly-3930/nexo-nightly-3930-fffffff-arm64.apk64"),                            // nombre y dirección no cuadran
+            adj("nexo-nightly-3930-fffffff-arm64.apk64", 32_000_000), adj("nexo-nightly-3929-abc1234-arm64.apk64", 32_000_000),
+            adj("x-$chica", 32_000_000), adj("$chica.exe", 32_000_000), adj("nexo-nightly-3930-abc1234-ARM64.apk64", 32_000_000),
+            adj("nexo-nightly-3930-abc1234-arm64.apk64 ", 32_000_000), adj("nexo-nightly-3930-abc1234.apk64", 32_000_000))
+        assertEquals("$base/nightly-3930/$normal", UpdateSpec.pickLatest(lanz(n), true)!!.url)
+        for (m in malas) for (json in listOf(lanz(n, m), lanz(m, n))) assertEquals(m, "$base/nightly-3930/$normal", UpdateSpec.pickLatest(json, true)!!.url)
+        for (m in malas) assertEquals(m, "$base/nightly-3930/$chica", UpdateSpec.pickLatest(lanz(m, c, n), true)!!.url)   // una mala no tapa a la buena
+        assertNull(UpdateSpec.pickLatest(lanz(c), true))   // sin la normal no hay a qué volver: no se ofrece
+    }
+
+    @Test fun urlDePartidaDeLaChicaSoloConSuNombreExacto() {
+        assertTrue(UpdateSpec.isAllowedStartUrl("$base/nightly-3930/$chica"))
+        for (u in listOf(
+            "$base/nightly-3930/a.apk64", "$base/nightly-3930/x-arm64.apk64", "$base/nightly-3930/$chica/", "$base/nightly-3930/$chica.exe",
+            "$base/nightly-3929/$chica", "$base/nightly-3930/x/$chica", "$base/nightly-3930/../$chica", "$base/nightly-3930/$chica%0A", "$base/nightly-3930/%6eexo-nightly-3930-abc1234-arm64.apk64",
+            "$base/nightly-3930/nexo-nightly-3930-ABC1234-arm64.apk64", "$base/nightly-3930/nexo-nightly-3930-abc12345-arm64.apk64",
+            "http://github.com/maurizio-bot/nexo-app/releases/download/nightly-3930/$chica", "https://github.com/otro/nexo-app/releases/download/nightly-3930/$chica",
+            "https://github.com.evil.com/maurizio-bot/nexo-app/releases/download/nightly-3930/$chica", "https://user@github.com/maurizio-bot/nexo-app/releases/download/nightly-3930/$chica"))
+            assertFalse(u, UpdateSpec.isAllowedStartUrl(u))
+    }
+
+    @Test fun siFallaLaChicaSeBajaLaNormalYSiFallaLaNormalSeDice() {
+        val uc = "$base/nightly-3930/$chica"; val un = "$base/nightly-3930/$normal"
+        val pedidas = ArrayList<String>()
+        fun baja(url: String, r: (String) -> String?): String? { pedidas.clear(); return UpdateSpec.conRespaldo(url) { pedidas.add(it); r(it) } }
+        assertNull(baja(uc) { null }); assertEquals(listOf(uc), pedidas)                                                 // bien a la primera: una sola bajada
+        for (m in listOf("http_404", "incomplete", "bad_redirect", "not_ours", "net")) {
+            assertNull(baja(uc) { if (it == uc) m else null }); assertEquals(listOf(uc, un), pedidas)
+        }
+        assertEquals("net", baja(uc) { "net" }); assertEquals(listOf(uc, un), pedidas)
+        assertEquals("http_404", baja(un) { "http_404" }); assertEquals(listOf(un), pedidas)                             // la normal no tiene respaldo
+        assertTrue(UpdateSpec.isAllowedStartUrl(un))
+    }
+
+    // Las versiones YA instaladas (≤ 3922): copia literal de cómo eligen. No ven la chica, esté donde esté.
+    @Test fun lasVersionesViejasSiguenConLaNormal() {
+        fun viejaElige(json: String): String? {
+            val a = org.json.JSONArray(json).getJSONObject(0).getJSONArray("assets")
+            for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; if (o.optString("name", "").lowercase().endsWith(".apk")) return o.optString("browser_download_url", "") }
+            return null
+        }
+        for (json in listOf(lanz(n, c), lanz(c, n))) assertEquals("$base/nightly-3930/$normal", viejaElige(json))
+    }
 }
