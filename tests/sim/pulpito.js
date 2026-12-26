@@ -56,6 +56,7 @@ const r = { prueba: 'pulpito' }, logs = [], NL = 'nxcabcht02', LARGO = 'Maximili
   r.P1_en_su_sitio = cabe(r.geo); r.P1_etiqueta = !!r.geo && r.geo.label === 'escribiendo…' && r.geo.rol === 'img'; r.P1_abajo_sigue = (await ev(() => document.getElementById('chat-contact-subtitle').textContent)) === 'en línea';
   // P3
   const n = await cuadros(2000); r.cuadros_s = n / 2; r.P3_ritmo = n >= 12 && n <= 41;
+  r.P7_para = await espera(false); // F-204: B dejó de escribir; su «ya no» llega antes de seguir (si no, borraría el de mentira de abajo)
   // P6: en el centro de cada ojo se ve el fondo de la cabecera (el color de un punto vacío al lado)
   const ojos = async () => { const png = (await A.screenshot()).toString('base64'); return ev(async (b64) => {
     const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode(); const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
