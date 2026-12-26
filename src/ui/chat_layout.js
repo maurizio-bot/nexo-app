@@ -46,15 +46,18 @@ function _joinable(el) {
 // 29-11 (dueño): «si en esos 5 segundos yo mando uno, me contestan y mando otro, no se pueden unir: el mío va DESPUÉS de su respuesta».
 // Si el otro (u otro miembro del grupo) escribió algo en ese rato, no se juntan, aunque su hora lo haya dejado dibujado antes o después
 // (los relojes de dos teléfonos no coinciden al segundo): el bloque nunca tapa una respuesta.
-function _otherBetween(kids, a, b) {
+// F-191: `hs` son los mensajes a la vista ordenados por hora (_porHora): solo se miran los de ese rato, no todos por cada pareja.
+function _porHora(kids) {
+  return kids.filter(_real).map(function(k) { return { k: k, t: parseInt(k.dataset.timestamp, 10) || 0, own: k.classList.contains('own'), de: k.dataset.nxFrom || '' }; }).sort(function(x, y) { return x.t - y.t; });
+}
+function _otherBetween(hs, a, b) {
   var ta = parseInt(a.dataset.timestamp, 10) || 0, tb = parseInt(b.dataset.timestamp, 10) || 0;
   var lo = Math.min(ta, tb) - BLOCK_GAP_MS, hi = Math.max(ta, tb) + BLOCK_GAP_MS;
-  for (var i = 0; i < kids.length; i++) {
-    var k = kids[i];
-    if (k === a || k === b || !_real(k)) continue;
-    if (k.classList.contains('own') === a.classList.contains('own') && (k.dataset.nxFrom || '') === (a.dataset.nxFrom || '')) continue;
-    var tk = parseInt(k.dataset.timestamp, 10) || 0;
-    if (tk >= lo && tk <= hi) return true;
+  var own = a.classList.contains('own'), de = a.dataset.nxFrom || '', x = 0, y = hs.length;
+  while (x < y) { var m = (x + y) >> 1; if (hs[m].t < lo) x = m + 1; else y = m; }
+  for (; x < hs.length && hs[x].t <= hi; x++) {
+    var h = hs[x];
+    if (h.k !== a && h.k !== b && (h.own !== own || h.de !== de)) return true;
   }
   return false;
 }
@@ -157,7 +160,7 @@ export function chatLayoutNow() {
   _watch(mc);
   _busy = true;
   try {
-    var kids = Array.prototype.slice.call(mc.children);
+    var kids = Array.prototype.slice.call(mc.children), hs = _porHora(kids);
     var keep = [], blocks = [], cur = null, prev = null, prevDay = null, prevUnv = false, now = Date.now();
     for (var i = 0; i < kids.length; i++) {
       var el = kids[i];
@@ -178,7 +181,7 @@ export function chatLayoutNow() {
         keep.push(sep);
         prevDay = dk; prev = null;          // el separador corta el bloque
       }
-      if (prev && cur && _joinable(prev) && _joinable(el) && _sameBlock(prev, el) && !_otherBetween(kids, prev, el)) cur.push(el);
+      if (prev && cur && _joinable(prev) && _joinable(el) && _sameBlock(prev, el) && !_otherBetween(hs, prev, el)) cur.push(el);
       else { cur = [el]; blocks.push(cur); }
       prev = el;
     }
@@ -232,6 +235,11 @@ function _widthsLater() {
       while (n && n.classList.contains('nx-blk') && !n.classList.contains('nx-blk-first')) { g.push(n); if (n.classList.contains('nx-blk-last')) break; n = n.nextElementSibling; }
       groups.push(g);
     });
+    // F-191: solo los bloques que cambiaron (sus líneas, su contenido, la letra o el ancho del chat); con cada mensaje se quitaba y ponía el ancho a todos
+    var cw = mc.clientWidth, letra = ''; try { letra = getComputedStyle(firsts[0].querySelector('.msg-content, .message-content, .msg-text') || firsts[0]).fontSize; } catch (e) {}
+    var como = function(g) { return cw + '|' + letra + g.map(function(el) { return '|' + el.className.replace(/ ?(is-pressed|nx-pressable)/g, '') + '|' + el.innerHTML; }).join(''); };
+    groups = groups.filter(function(g) { return g[0]._nxComo !== como(g) || !g.every(function(el) { return el.dataset.nxW; }); });
+    if (!groups.length) return;
     groups.forEach(function(g) { g.forEach(function(el) { el.style.minWidth = ''; }); });
     var ws = groups.map(function(g) { return Math.max.apply(null, g.map(function(el) { return el.offsetWidth || 0; })); });
     groups.forEach(function(g, i) {
@@ -253,6 +261,7 @@ function _widthsLater() {
         el.style.setProperty('background-size', ws[i] + 'px ' + q.h + 'px', 'important');
         el.style.setProperty('background-position', '0 ' + (-q.tops[j]) + 'px', 'important');
       });
+      g[0]._nxComo = como(g);
     });
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else setTimeout(run, 16);
