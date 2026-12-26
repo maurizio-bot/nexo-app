@@ -61,6 +61,24 @@ const ok = (k, v, info) => { r[k] = v === true; if (v !== true) fallos.push(k + 
     await entra(); fc = await elige('file'); await tapa(); await sleep(700); await vuelve(10); await sleep(700); ok('tarde_se_cierra', !(await enChat()));
     await P.evaluate((x) => window.bleInterface.openChat(x), ID.mama); await espera(() => document.body.classList.contains('chat-view-active')); await sleep(500); await fc.setFiles(Object.assign({}, DOC, { name: 'secreto.txt' }));
     ok('no_va_a_otro', !(await llega(ID.mama, 'secreto[.]txt', 2500)));
+    // Lo mismo con la galería: elegida tarde, sobre la lista, y después se abre otro chat y se toca «Enviar»
+    const aMama = async () => { await P.evaluate((x) => window.bleInterface.openChat(x), ID.mama); await espera(() => document.body.classList.contains('chat-view-active')); await sleep(500); };
+    const enviar = async () => { await P.evaluate(() => { const b = document.querySelector('#nexo-grev-send'); if (b) b.click(); }); };
+    const aLista = async () => { await P.evaluate(() => { const r = document.querySelector('#nexo-gallery-review'); if (r) r.remove(); }); if (await P.evaluate(() => document.body.classList.contains('chat-view-active'))) await P.evaluate(() => document.querySelector('#chat-back-btn, #back-btn, .chat-back-btn').click()); await espera(() => !document.body.classList.contains('chat-view-active')); await sleep(600); };
+    const nMama = () => P.evaluate(async (x) => (await window.vaultLoadMessages(x)).length, ID.mama), nada = async (k, n) => { await sleep(2500); ok(k, (await nMama()) === n); };
+    await aLista(); await entra(); fc = await elige('gallery'); await tapa(); await sleep(700); await vuelve(10); await sleep(700); await fc.setFiles(FOTO); await sleep(1500);
+    let n0 = await nMama(); await aMama(); await enviar(); await nada('galeria_tarde_no_va_a_otro', n0);
+    // Archivo grande con el enlace rehaciéndose: se espera hasta 4 s, y en ese rato se abre otro chat
+    await aLista(); await entra(); await P.evaluate(() => { const b = window.bleInterface.bigFiles; b._r0 = b.route; b.route = () => 'lan'; window.NEXO_FILE_REVIEW = true; }); fc = await elige('file');
+    await P.evaluate(() => { window.bleInterface.bigFiles.route = () => null; }); await fc.setFiles({ name: 'grande.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(6 * 1048576, 7) }); await sleep(300);
+    n0 = await nMama(); await aLista(); await aMama(); await sleep(4500); ok('grande_no_se_revisa_en_otro', !(await P.evaluate(() => !!document.querySelector('#nexo-gallery-review')))); await enviar(); await nada('grande_no_va_a_otro', n0);
+    await P.evaluate(() => { const b = window.bleInterface.bigFiles; b.route = b._r0; window.NEXO_FILE_REVIEW = false; });
+    // La cámara de Nexbeat (de reserva): la foto por revisar es del chat donde se hizo
+    await aLista(); await entra(); await P.evaluate((b) => window.NEXO_cameraReview({ type: 'photo', b64: b, w: 1, h: 1 }), FOTO.buffer.toString('base64')); await sleep(300);
+    n0 = await nMama(); await aMama(); await P.evaluate(() => document.querySelector('#cam-review-send').click()); await nada('camara_propia_no_va_a_otro', n0);
+    // Con la revisión de un oculto encima de otro chat, salir de la app también la cierra
+    await aLista(); await entra(); fc = await elige('gallery'); await tapa(); await sleep(700); await vuelve(); await fc.setFiles(FOTO); await espera(() => !!document.querySelector('#nexo-gallery-review')); await aMama(); await tapa(); await sleep(700);
+    ok('salir_cierra_la_revision_sobre_otro', !(await P.evaluate(() => !!document.querySelector('#nexo-gallery-review')))); await vuelve();
   } catch (e) { fallos.push('error: ' + String(e && e.message || e).slice(0, 250)); }
   await browser.close();
   console.log('OCULTOSAFUERA ' + JSON.stringify({ ok: !fallos.length, n: Object.keys(r).length, fallos })); process.exit(fallos.length ? 1 : 0);

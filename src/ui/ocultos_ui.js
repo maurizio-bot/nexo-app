@@ -105,15 +105,21 @@ function _openSolo() {
 }
 export function closeSoloTu() { ['nx-solotu', 'nx-ocultar'].forEach(function(i) { var o = document.getElementById(i); if (o) o.remove(); }); cerrarOcultos(); }
 // Al salir de la app: se cierra también el chat oculto que estuviera abierto, con lo que tenga encima (ficha, foto, revisión, juego)
+// Lo elegido en un oculto, revisándose encima de otro chat (también si los ocultos ya se cerraron)
+function _cierraRevision() {
+  var rv = document.getElementById('nexo-gallery-review');
+  if (rv && rv.dataset.chat && esOculto(rv.dataset.chat)) { if (typeof rv.__nexoClose === 'function') rv.__nexoClose(); else rv.remove(); }
+}
 function _alSalir() {
   if (!ocultosAbiertos()) return;
   var bi = window.bleInterface, id = bi && bi._activeChatDeviceId, dentro = id && esOculto(id) && document.body.classList.contains('chat-view-active'); closeSoloTu();
-  if (dentro) { cierraEncima(); _doChatBack(); }
+  if (dentro) { cierraEncima(); _doChatBack(); return; }
+  _cierraRevision();
 }
 // El selector de fotos o archivos y la cámara del teléfono también tapan la app: si los abrió ella, no es salir. Hasta 5 minutos: más, se cierra
 var FUERA_MAX = 5 * 60000, _desde = 0, _tFuera = null;
 function _alTapar() {
-  if (!ocultosAbiertos()) return;
+  if (!ocultosAbiertos()) { if (!fueSalidaPropia()) _cierraRevision(); return; }
   if (!fueSalidaPropia()) { _alSalir(); return; }
   _desde = Date.now(); clearTimeout(_tFuera); _tFuera = setTimeout(function() { if (_desde) { _desde = 0; _alSalir(); } }, FUERA_MAX);
 }

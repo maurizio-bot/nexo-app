@@ -65,6 +65,7 @@ export function _readFailed(err) {
 }
 
 export async function _handleGallery() {
+  var cid = _getCurrentContactId(); // D-11: el chat es el de AL ABRIR el selector, no el de la vuelta
   _closeAttachMenu();
   _hideCameraPreviewOverlay();
   _stopCameraPreview();
@@ -86,10 +87,9 @@ export async function _handleGallery() {
     // «Enviar», segundos después de elegirla, y Android ya no la dejaba leer (NotReadableError: el archivo cambió desde que se eligió
     // —Google Fotos, la nube o el selector de fotos dan primero un marcador— o se perdió el permiso temporal): la foto no salía. Ahora
     // se copia a memoria AL ELEGIRLA, antes de la revisión, y la vista previa, el ojo y el envío usan esa copia.
-    var cid = _getCurrentContactId();
     _copyPicked(picked.send).then(function(ready) {
       if (!ready.length) return;
-      if (_getCurrentContactId() !== cid) { console.log('[ATTACH] Galería: ya no estás en ese chat, no se abre la revisión'); return; }
+      if (!cid || _getCurrentContactId() !== cid) { console.log('[ATTACH] Galería: ya no estás en ese chat, no se abre la revisión'); return; }
       _reviewAndSendPhotos(ready);
     });
   }, true);
@@ -193,7 +193,8 @@ async function _copyPicked(files) {
 // galería: misma revisión, mismo tamaño por camino (_photoTarget), mismo tope de 5 MB y misma miniatura.
 export function _reviewAndSendPhotos(files) {
   var cid = _getCurrentContactId(); // el chat es el que había al elegir: si se cerró entretanto, no va a otro
-  return _openGalleryReview(files, { eyes: true }, function(once, cap) { _sendGalleryItems(files, 0, once, cap, _fixChat(cid)); });
+  if (!cid) return null;
+  return _openGalleryReview(files, { eyes: true, chat: cid }, function(once, cap) { _sendGalleryItems(files, 0, once, cap, _fixChat(cid)); });
 }
 
 // Build 2961: mandar las fotos elegidas DE A UNA por dentro — leer → comprimir → mandar la actual, y recién ENTONCES la
@@ -276,29 +277,28 @@ export function _handleFile() {
   var cid0 = _getCurrentContactId(), route0 = cid0 && !isGroupId(cid0) ? _bigRoute(cid0) : null;
   _pickFile('*/*', 'Archivo', function(file) {
     var cidW = _getCurrentContactId();
-    if (cidW !== cid0) { console.log('[ATTACH] Archivo: ya no estás en ese chat, no sale'); return; }
+    if (!cid0 || cidW !== cid0) { console.log('[ATTACH] Archivo: ya no estás en ese chat, no sale'); return; }
     if (route0 && cidW === cid0 && file && file.size > MAX_BLE_FILE_BYTES && !_bigRoute(cidW)) {
       console.log('[ATTACH] Al volver del selector el enlace con ' + cidW + ' se está rehaciendo (antes: ' + route0 + '): espero para mandarlo como archivo grande');
       _waitBigRoute(cidW, BIG_ROUTE_WAIT_MS).then(function(r) {
         console.log(r ? '[ATTACH] Camino para el archivo grande: ' + r : '[ATTACH] El camino local no volvió en ' + (BIG_ROUTE_WAIT_MS / 1000) + ' s: se decide sin él');
-        _fileChosen(file);
+        _fileChosen(file, cid0);
       });
       return;
     }
-    _fileChosen(file);
+    _fileChosen(file, cid0);
   });
 }
 
 // 3242 (dueño 18-11): antes de mandar un archivo, la revisión con un comentario opcional
-function _fileChosen(file) {
+function _fileChosen(file, cid) {
+  if (_getCurrentContactId() !== cid) { console.log('[ATTACH] Archivo: ya no estás en ese chat, no sale'); return; } // también tras esperar el camino
   // Interruptor de las pruebas automáticas (NEXO_FILE_REVIEW = false): el archivo sale directo, sin la revisión
-  if (typeof window !== 'undefined' && window.NEXO_FILE_REVIEW === false) { _fileChosenSend(file, ''); return; }
-  var cid = _getCurrentContactId();
-  _openGalleryReview([file], { eyes: false, file: true }, function(once, cap) { _fileChosenSend(file, cap, _fixChat(cid)); });
+  if (typeof window !== 'undefined' && window.NEXO_FILE_REVIEW === false) { _fileChosenSend(file, '', _fixChat(cid)); return; }
+  _openGalleryReview([file], { eyes: false, file: true, chat: cid }, function(once, cap) { _fileChosenSend(file, cap, _fixChat(cid)); });
 }
 function _fileChosenSend(file, cap, chat) {
     // Comprobar antes de leer: leer un archivo enorme ya congela el WebView
-    chat = chat || _fixChat();
     if (!chat) return;
     var cidF = chat.cid;
     var maxB64 = _maxB64For(cidF);

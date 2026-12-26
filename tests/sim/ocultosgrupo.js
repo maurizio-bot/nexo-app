@@ -69,10 +69,12 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   A.win.bleInterface.sendChatMessage = (nx, txt, mid) => { if (/"op":"invite"/.test(String(txt))) ids.push(mid); return s0(nx, txt, mid); };
   const listo = () => waitFor(() => !g0.gc && A.win.bleInterface.linkOf(idB), 60000);
   const enPantalla = () => !!(B.win && (B.win.document.getElementById('nexo-gcall-screen') || (B.win.bleInterface.gcall && B.win.bleInterface.gcall.gc)));
+  // Con B congelada, la llamada ANTERIOR (de un grupo a la vista) puede seguir en su pantalla si no le llegó el «colgué»: no cuenta como que suena la nueva
+  const cual = () => { const g = B.win && B.win.bleInterface.gcall && B.win.bleInterface.gcall.gc; return g ? String(g.gid) : ''; };
   // A llama desde ese grupo: ¿sonó en B? [callado]: se espera el plazo entero (el aviso de respaldo tarda 4 s)
   const llama = async (gid, callado) => {
-    await listo(); const t0 = Date.now(); g0.start([idB], false, gid).catch(() => {});
-    const sono = () => enPantalla() || !!nB.ringingCall || nB.notifLog.some((n) => n.t >= t0 && n.chatId !== 'nexo_fenix');
+    await listo(); const t0 = Date.now(), antes = cual(); g0.start([idB], false, gid).catch(() => {});
+    const sono = () => (enPantalla() && cual() !== antes) || !!nB.ringingCall || nB.notifLog.some((n) => n.t >= t0 && n.chatId !== 'nexo_fenix');
     const s = (await waitFor(sono, callado ? 9000 : 30000)) !== null;
     g0.hangup(); await listo(); await waitFor(() => !enPantalla(), 20000); nB.ringingCall = null; return s;
   };
