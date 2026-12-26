@@ -1,9 +1,9 @@
 # Pendientes (cuenta única; la lleva coordinación) · corte 26-12 05:11 UTC, APK 3893
-Por hacer: **13** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **9** · total: **22**. El detalle de cada una, en COLA_S y COLA_F.
+Por hacer: **13** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **10** · total: **23**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
 - **Mensajes, llamadas y caminos (7):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-161 (desplegar el servicio) · F-189 (dos enlaces Bluetooth a la vez: cuenta corregida, en espera de datos) · F-191 (bajar datos y batería; la medida salió en la 3877 y el latido del Wi-Fi en la 3879; el círculo de «esperando» y las lecturas de más en la 3889; ráfagas y lista quieta en la 3893; faltan animaciones que no se ven y datos)
 - **Pantallas, medidas y textos (2):** F-102 (medir en teléfonos) · D-23b (26-12)
-- **Funciones nuevas, en marcha (9; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-104 (falta la señal; «Bloquear» salió en la 3893) · F-106 · F-159 (guardar y llevar copias)
+- **Funciones nuevas, en marcha (10; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-104 (falta la señal; «Bloquear» salió en la 3893) · F-106 · F-159 (guardar y llevar copias) · F-196 (responder y silenciar desde el aviso)
 
 Al publicar una APK se quita de aquí lo que salió y se corrige la cuenta; lo nuevo entra aquí y en su cola a la vez.
 
