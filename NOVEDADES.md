@@ -14,6 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Con contactos lejos y mensajes pendientes, la app deja de releer los chats cada segundo: menos procesador, batería y calor.
+- El teléfono se duerme antes después de recibir un mensaje.
+- Las actualizaciones siguientes pesan unos 12 MB menos en teléfonos de 64 bits (casi todos).
+</es-419>
+<it-IT>
+- Con contatti lontani e messaggi in attesa, l'app non rilegge più le chat ogni secondo: meno processore, batteria e calore.
+- Il telefono torna a dormire prima dopo aver ricevuto un messaggio.
+- I prossimi aggiornamenti pesano circa 12 MB in meno sui telefoni a 64 bit (quasi tutti).
+</it-IT>
+<en-US>
+- With faraway contacts and pending messages, the app no longer rereads your chats every second: less processor, battery and heat.
+- The phone goes back to sleep sooner after receiving a message.
+- Future updates are about 12 MB smaller on 64-bit phones (almost all of them).
+</en-US>
+<pt-BR>
+- Com contatos longe e mensagens pendentes, o app deixa de reler as conversas a cada segundo: menos processador, bateria e calor.
+- O celular volta a dormir mais cedo depois de receber uma mensagem.
+- As próximas atualizações pesam cerca de 12 MB a menos em celulares de 64 bits (quase todos).
+</pt-BR>
+<fr-FR>
+- Avec des contacts éloignés et des messages en attente, l'app ne relit plus les chats chaque seconde : moins de processeur, de batterie et de chaleur.
+- Le téléphone se rendort plus tôt après avoir reçu un message.
+- Les prochaines mises à jour pèsent environ 12 Mo de moins sur les téléphones 64 bits (presque tous).
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3924 (F-208 y F-210; 26-12-2026)
+<es-419>
 - Las notas de voz, fotos y stickers llegan en cuanto el otro teléfono despierta, igual que los textos.
 - La videollamada puede usar la pieza de video del teléfono, que gasta menos batería. En esta versión se turna cada 2 minutos con la forma de antes para medir cuál gasta menos.
 </es-419>
@@ -33,9 +63,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Les vocaux, photos et stickers arrivent dès que l'autre téléphone se réveille, comme les textes.
 - L'appel vidéo peut utiliser la puce vidéo du téléphone, qui consomme moins de batterie. Dans cette version, il alterne toutes les 2 minutes avec l'ancienne méthode pour mesurer laquelle consomme le moins.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3922 (F-209 y la huella; 26-12-2026)
 <es-419>
