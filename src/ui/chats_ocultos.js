@@ -37,9 +37,14 @@ function _copia() { return { g: JSON.stringify(_g), ab: _ab ? _ab.h : '' }; }
 function _vuelve(c) { _g = JSON.parse(c.g); _ab = (c.ab && _g.find(function(g) { return g.h === c.ab; })) || null; }
 
 /** ¿Se sabe ya qué chats están ocultos? Mientras no, la lista espera (si el archivo no se deja leer tras varios intentos, no se queda sin lista). */
-export function ocultosListos() { return _guard.ok || _guard.tries >= SIN_LEER_MAX; }
+export function ocultosListos() { return !_guard.started || _guard.ok || _guard.tries >= SIN_LEER_MAX; }
 /** ¿Es un chat oculto? (abiertos o no: en las pantallas de siempre nunca sale) */
 export function esOculto(id) { return !!_grupoDe(id); }
+/** Los que se pueden nombrar en una pantalla. idDe(c): su id (si no se da, el de un contacto o un grupo). */
+export function sinOcultos(l, idDe) {
+  var listos = ocultosListos();
+  return (l || []).filter(function(c) { return listos && !esOculto(idDe ? idDe(c) : c && (c.nexoId || c.deviceUUID || c.id)); });
+}
 /** ¿Es un chat oculto y los suyos están cerrados? (con ellos cerrados no avisa ni suena) */
 export function ocultoCerrado(id) { var g = _grupoDe(id); return !!g && g !== _ab; }
 /** Los ids de los que están abiertos, o null si están cerrados. */

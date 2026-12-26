@@ -2,6 +2,7 @@
  * NEXO — Contactos y no leídos (métodos de BLEInterface sacados de ble_interface.js en la ronda 2752, sin cambios):
  * contadores de no leídos, último mensaje de cada chat, contactos compartidos, quitar y consultar contactos.
  */
+import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { borraLoSuyo, noteRemoved } from './eliminados.js'; import { avisaFuera } from './sin_mi.js'; import { isBlocked } from './bloqueo.js'; import { olvidaTope } from './tope_chat.js'; import { vaultUneMensajes } from '../vault/vault_quita.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
 import { t } from './i18n.js'; import { esNotas, notasAnota } from './notas.js';
@@ -45,9 +46,9 @@ export const BLE_CONTACT_METHODS = {
   },
 
   unreadSummary() {
-    return _getBLEContacts().map(function(c) {
+    return sinOcultos(_getBLEContacts().map(function(c) {
       return { chatId: _normId(c.nexoId || c.deviceUUID), name: c.name || '', count: c.unreadCount || 0 };
-    }).filter(function(x) { return x.chatId; }).concat(this.groups ? this.groups.all().map(function(g) { return { chatId: g.id, name: g.name, count: g.unreadCount || 0 }; }) : []);
+    }).filter(function(x) { return x.chatId; }).concat(this.groups ? this.groups.all().map(function(g) { return { chatId: g.id, name: g.name, count: g.unreadCount || 0 }; }) : []), function(x) { return x.chatId; });
   },
 
   // 3183 (dueño 17-11: «el vivo siempre está arriba, lo ocupe o no; nunca baja»): (1) una hora del FUTURO (reloj del otro

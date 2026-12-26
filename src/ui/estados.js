@@ -12,6 +12,7 @@
  *   (estados_screen.js). Aquí quedan el visor y «Mis estados»; publicar (la ventana «Mi estado») está en estados_compose.js
  *   desde la reestructuración del 17-11. La pantalla los abre con lo que se exporta abajo.
  */
+import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { corta } from './corta.js'; // F-167
 import { _getBLEContacts, _normId, _saveBLEContacts } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
@@ -698,7 +699,7 @@ function _toast(msg) {
 // Contactos (con nombre) que tienen estados activos ahora: { nx, name, items, img, n, unseen, ts }
 export function activeStatusContacts() {
   var out = [];
-  _getBLEContacts().forEach(function(c) {
+  sinOcultos(_getBLEContacts()).forEach(function(c) {
     var nx = _normId(c.nexoId || c.deviceUUID);
     var l = statusesOf(nx);
     if (!l.length) return;
@@ -791,7 +792,7 @@ function _privSheet(onDone) {
   var paintList = function() {
     listBox.innerHTML = '';
     if (mode === 'all') return;
-    _contactIds().forEach(function(nx) {
+    sinOcultos(_contactIds(), _normId).forEach(function(nx) {
       var row = document.createElement('label'); row.className = 'estado-priv-row';
       row.style.cssText = 'display:flex;align-items:center;gap:12px;min-height:48px;padding:4px 8px;border-bottom:1px solid var(--nx-line);font-size:15px;';
       var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!sel[nx]; cb.setAttribute('data-nx', nx); cb.style.cssText = 'width:22px;height:22px;flex-shrink:0;';

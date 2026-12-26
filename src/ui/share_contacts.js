@@ -2,6 +2,7 @@
  * NEXO — Compartir contactos (sacado de main.js en la ronda 2752, sin cambios en su código): hoja para elegir
  * contactos, envío como tarjeta y la tarjeta en el chat. _sendAttachment lo da main.js con shareContactsUse().
  */
+import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { corta } from './corta.js'; // F-167
 import { _closeAttachMenu } from './ui_bits.js';
 import { _getCurrentContactId, _normId } from './chat_format.js';
@@ -43,7 +44,7 @@ export function _handleShareContacts() {
   _closeAttachMenu();
   _contactsStyles();
   var current = _normId(_getCurrentContactId());
-  var all = (vaultLoadContacts() || []).filter(function(c) {
+  var all = sinOcultos(vaultLoadContacts()).filter(function(c) {
     var id = _normId(c.nexoId || c.deviceUUID);
     return id && id !== current && /^nx[0-9a-z]{8}$/.test(id);
   });

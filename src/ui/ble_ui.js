@@ -3,6 +3,7 @@
  * sin cambios): panel, botones de visibilidad y búsqueda, lista de chats, menú de cada contacto,
  * barra de teléfonos nuevos, insignia y estado.
  */
+import { sinOcultos, ocultosListos } from './chats_ocultos.js'; // D-11
 import { paintInParts } from './contacts_chunks.js';
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
@@ -619,6 +620,7 @@ export const BLE_UI_METHODS = {
     self._lastContactsRender = Date.now();
     var list = this.elements.mainContactsList;
     if (!list) return;
+    if (!ocultosListos()) { setTimeout(function() { self.renderContactsList(); }, 500); return; } // D-11: sin saber aún qué chats están ocultos no se pinta ninguno
     list.innerHTML = ''; list.classList.remove('nx-vacia');
     // 3196 (dueño 17-11): con el buscador de Contactos abierto y algo escrito, solo lo que coincide (contacts_search.js). Se
     // aplica aquí, en el dibujo, para que siga puesto cuando la lista se redibuja sola (mensaje nuevo, alguien se conecta).
@@ -653,7 +655,7 @@ export const BLE_UI_METHODS = {
     }) : [];
     var nfila = notasFila(); contacts = contacts.concat(groupRows, nfila ? [nfila] : []); // D-2
     // Dueño 01-12 (contacts_listview.js): los quitados hasta su próximo mensaje y los archivados no salen; con la cajita, solo archivados
-    var _lvId = function(c) { return _normId(c.nexoId || c.deviceUUID); }, _lvv = archivedView();
+    var _lvId = function(c) { return _normId(c.nexoId || c.deviceUUID); }, _lvv = archivedView(); contacts = sinOcultos(contacts, _lvId); // D-11
     paintArchiveBox(archivedUnread(contacts, _lvId)); var _lvAll = contacts.length;
     contacts = listViewFilter(contacts, _lvId, !!csq);
     if (_lvv) { var lvh = document.createElement('div'); lvh.id = 'nx-lv-head'; lvh.textContent = t('lv_box_title', 'Archivados · no avisan. Toca la caja para volver'); list.innerHTML = ''; list.appendChild(lvh); }

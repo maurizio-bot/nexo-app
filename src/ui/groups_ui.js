@@ -3,6 +3,7 @@
  * botón 👥 en la cabecera para crear un grupo (nombre + elegir contactos), abrir el chat de un grupo y su menú
  * (miembros y salir del grupo).
  */
+import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _contactsStyles, _pickAvatar, SHEET_CLOSE_SVG } from './share_contacts.js';
 import { ratchetPeerBundle } from '../vault/e2e_ratchet.js';
@@ -59,7 +60,7 @@ export function openCreateGroupSheet(pre) {
   var gs = _groups();
   if (!gs) return;
   _contactsStyles();
-  var all = (vaultLoadContacts() || []).filter(function(c) { return /^nx[0-9a-z]{8}$/.test(_normId(c.nexoId || c.deviceUUID)); });
+  var all = sinOcultos(vaultLoadContacts()).filter(function(c) { return /^nx[0-9a-z]{8}$/.test(_normId(c.nexoId || c.deviceUUID)); });
   var preNx = '';
   if (pre) { var pc = all.filter(function(c) { return c.deviceUUID === pre || _normId(c.nexoId || c.deviceUUID) === _normId(pre); })[0]; if (pc) { preNx = _normId(pc.nexoId || pc.deviceUUID); all = [pc].concat(all.filter(function(c) { return c !== pc; })); } }
   var old = document.getElementById('nexo-group-sheet');

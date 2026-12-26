@@ -5,6 +5,7 @@
  * salir. Cada botón aparece solo si quien mira tiene permiso (group_state.gsCan); aun así, el que recibe vuelve a comprobarlo.
  * También bloquea la barra de escribir con el motivo cuando no se puede escribir en el grupo abierto (G5).
  */
+import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { ccSettingsSection } from './concierto_ui.js'; // modo concierto (docs/MODO_CONCIERTO.md)
 import { _contactsStyles, _pickAvatar } from './share_contacts.js';
 import { _normId } from './chat_format.js';
@@ -219,7 +220,7 @@ export function openGroupSettings(gid, opts) {
     }));
     // Agregar personas (G3): contactos que no están ni bloqueados aquí; el nuevo no ve lo anterior
     if (can('add') && s.m.length < GS_MAX_MEMBERS) b.appendChild(_btn('gset-add', '➕  ' + t('grp_add', 'Agregar personas'), function() {
-      var all = (vaultLoadContacts() || []).map(function(c) { return { nx: _normId(c.nexoId || c.deviceUUID), name: c.name || '' }; })
+      var all = sinOcultos(vaultLoadContacts()).map(function(c) { return { nx: _normId(c.nexoId || c.deviceUUID), name: c.name || '' }; })
         .filter(function(c) { return /^nx[0-9a-z]{8}$/.test(c.nx) && s.m.indexOf(c.nx) < 0 && s.bl.indexOf(c.nx) < 0; })
         .map(function(c) { return { nx: c.nx, name: c.name || c.nx.toUpperCase() }; });
       var pk = _pickList('nexo-gset-addl', t('grp_add', 'Agregar personas'), all, t('grp_add_go', 'Agregar'), function(list) {

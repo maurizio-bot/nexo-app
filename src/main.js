@@ -80,6 +80,7 @@
  * FIX v9.9.23: sendFile valida payload no vacío antes de transferir
  * Base: v9.9.22-NEXO
  */
+import { loadOcultos } from './ui/chats_ocultos.js'; // D-11
 import { installChatHeadFit } from './ui/chat_head_fit.js';
 import { NEXO_CONFIG } from './core/nexo_config.js';
 import { isStoreBuild } from './ui/store_flag.js';
@@ -230,6 +231,7 @@ initAppLock({ toast: function(t, ms) { _showInfoToast(t, ms); } });
 initPress(); // NEXO Touch (build 2968, dueño 09-11): hundirse/onda/pulso + tick háptico + áreas de toque
 initPerf(); // ronda 2808: medición de rendimiento (pasiva: escucha eventos ya existentes)
 // v9.9.52: mensajes sin leer y notificaciones (todas las vías de llegada pasan por _handleIncomingMessage)
+loadOcultos(); // D-11: antes del primer dibujo de la lista
 loadHidePreview(); // opción por chat «Ocultar el texto en los avisos»
 loadApariencia(); loadModoSol(); loadMuted(); loadPins(); loadTopes(); loadListView(); // 3219: silenciados (también para la parte nativa) y fijados; 01-12: quitados y archivados de la lista
 evidArranca(); // F-91: evidencia de un bloqueado
