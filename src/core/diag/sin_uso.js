@@ -74,7 +74,7 @@ function _gastoRed(l) { // paquetes: el total redondeado y cada causa en parte d
 
 // [qué línea, qué se hace con ella]; null = no sale. La primera que coincide.
 var REGLAS = [
-  [/^\s*tiempo con la app a la vista:/, null],
+  [/^\s*tiempo con la app a la vista:/, function(l) { var m = / · (lecturas de chats: .*)$/.exec(l); return m ? '  ' + m[1] : null; }], // F-211: lo técnico queda; el tiempo, no
   [/^\s*batería sin cargar \(/, function(l) { return l.replace(/ \(en [\d.,]+ (min|h)\)/g, ''); }],
   [/^\s*Nexbeat en segundo plano \(/, _fondo],
   [/^\s*procesador de Nexbeat \(/, _gastoCpu],

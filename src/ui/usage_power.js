@@ -14,7 +14,7 @@
  * Perillas de prueba: window.NEXO_POWER_NOW (reloj), window.NEXO_POWER_SAMPLE_MS.
  */
 import { usoToma, usoLinea, usoActToma, usoPersonaToma } from '../core/diag/uso_datos.js';
-import { redToma, gastoResta, gastoSuma, gastoLineas } from '../core/diag/uso_red.js'; // F-191 (b)
+import { redToma, lecturaToma, gastoResta, gastoSuma, gastoLineas } from '../core/diag/uso_red.js'; // F-191 (b)
 import { versionSuma, versionLineas, versionBuild } from '../core/diag/gasto_version.js'; // 26-12: el gasto de esta versión contra la anterior
 import { fondoResta, fondoSuma, fondoLinea } from './usage_fondo.js'; // F-32
 var CC_MAX_MA = 5000, CC_CHECK_PCT = 3; // D2: más de 5 A de media no es un teléfono; el cuadre con el % solo en tramos de ≥ 3 puntos
@@ -68,7 +68,8 @@ export function dataAccount(prev, cur) {
 export function powerLines(key) {
   var d = _load()[key || _dayKey(_now())]; if (!d) return [];
   var out = [];
-  if (d.fg > 0) out.push('tiempo con la app a la vista: ' + Math.max(1, Math.round(d.fg / 60000)) + ' min'); // i18n-ok: texto para el desarrollador
+  // F-211: las lecturas de chats, solo desde 1 por minuto (que no se lea es lo normal y no ocupa sitio)
+  if (d.fg > 0) out.push('tiempo con la app a la vista: ' + Math.max(1, Math.round(d.fg / 60000)) + ' min' + (d.lt >= 60000 && d.lc >= d.lt / 60000 ? ' · lecturas de chats: ' + _n1(d.lc / (d.lt / 60000)) + ' por min' : '')); // i18n-ok: texto para el desarrollador
   // D2: junto al %, lo mismo en mAh por el contador de carga (más fino), con los mismos mínimos de tiempo
   var parts = [], cv = d.cfm >= 20 * 60000, ca = d.cbm >= 3600000, mah = function(si, q, ms) { return si ? ', ' + Math.round(q / (ms / 3600000)) + ' mAh/h' : ''; };
   if (d.fm >= 20 * 60000) parts.push('a la vista ' + _n1(d.fd / (d.fm / 3600000)) + ' %/h (en ' + Math.round(d.fm / 60000) + ' min)' + mah(cv, d.cfa, d.cfm)); // i18n-ok: texto para el desarrollador
@@ -96,7 +97,7 @@ function _flushVis() {
   if (!_vis || !_visT) return;
   var now = _now(), ms = Math.max(0, now - _visT);
   _visAccum += ms; _visT = now;
-  _note(function(d) { d.fg += ms; });
+  var le = lecturaToma(); _note(function(d) { d.fg += ms; d.lt = (d.lt || 0) + ms; d.lc = (d.lc || 0) + le; }); // F-211: lt = lo de fg desde que se cuentan
 }
 // F-191 (b): procesador y paquetes desde la muestra anterior, también si fue antes de abrir la app y aunque esté cargando
 function _gasto(cur, vis) {

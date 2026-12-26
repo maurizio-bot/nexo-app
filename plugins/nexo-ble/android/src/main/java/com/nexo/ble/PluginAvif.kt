@@ -15,7 +15,7 @@ import com.radzivon.bartoshyk.avif.coder.Coder
 // Medido 06-12 con 5 fotos a la MISMA calidad (SSIM): AVIF pesa el 66 % del JPEG 75 % y el 76 % del JPEG 82 %. Mostrarlo no necesita
 // nada nativo: el WebView (Chrome ≥ 85) pinta AVIF en cualquier Android; quien no puede, no lo anuncia y recibe JPEG.
 // En su propio hilo (codificar una foto de 1600 px tarda ~0,3–1,5 s): nunca en el hilo del plugin ni en el de la radio.
-private val avifExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+private val avifExec = java.util.concurrent.Executors.newSingleThreadExecutor(hilosDe("nexo-avif"))
 
 internal fun NexoBlePlugin.encodeAvifImpl(call: PluginCall) {
     val data = call.getString("data")

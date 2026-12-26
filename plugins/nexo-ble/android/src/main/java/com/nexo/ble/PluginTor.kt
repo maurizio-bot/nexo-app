@@ -148,7 +148,7 @@ internal fun NexoBlePlugin.torStopAll() {
 // El WebView no puede usar un SOCKS: con «Usar Tor siempre» la app abre cada relé por aquí (net_tor.js TorWs) y el nativo lo conecta con
 // WsClient por el SOCKS de Tor. Avisos a la app: onTorWs { ws, ev: 'open' | 'msg' | 'close', data }.
 internal val torWs = java.util.concurrent.ConcurrentHashMap<String, WsClient>()
-private val torWsExec = java.util.concurrent.Executors.newCachedThreadPool()
+private val torWsExec = java.util.concurrent.Executors.newCachedThreadPool(hilosDe("nexo-tor-ws"))
 
 // F-86: con el Wi-Fi sin internet, la app abre los relés y el toque por aquí en la red de datos ({datos: true}). Si ya se soltaron, o con
 // «Usar Tor siempre», se rechaza y la app reintenta por su camino.
