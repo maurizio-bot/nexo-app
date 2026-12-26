@@ -446,7 +446,7 @@ export var groupAdminMethods = {
     else if (!inNow && !g.left && !g.kicked) {
       // Expulsado (dueño 22-11, opción B): el grupo DESAPARECE de su lista (como al salir); solo un aviso de por qué.
       // Lo guardado no se borra: si lo vuelven a agregar, el grupo vuelve como estaba.
-      g.kicked = true; g.left = true; gone = true;
+      g.kicked = true; g.left = true; gone = true; delete g.kb;
       if (!ocultoMudo(g.id)) _toast('🚫 ' + t('grp_n_you_out', 'Te expulsaron del grupo') + ' «' + g.name + '»');
     } else if (inNow && g.kicked && !applied.some(function(a) { return a.join; })) {
       // La expulsión perdió un cruce (o se deshizo): vuelvo a estar dentro
@@ -520,7 +520,7 @@ export var groupAdminMethods = {
     var me = this._me();
     if (!Array.isArray(env.k) || !this.ble || typeof this.ble.addSharedContacts !== 'function') return;
     var cards = env.k.filter(function(c) { var id = _nid(c && c.nexoId); return id !== me && id !== nx && g.members.indexOf(id) >= 0; });
-    if (cards.length) this.ble.addSharedContacts(cards, nx, { quiet: true });
+    if (cards.length) { if (typeof this._tarjetasBloq === 'function') this._tarjetasBloq(g, cards, nx); this.ble.addSharedContacts(cards, nx, { quiet: true }); }
   },
 
   // ---- ponerse al día ----

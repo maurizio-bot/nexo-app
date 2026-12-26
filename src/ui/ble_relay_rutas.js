@@ -1,8 +1,7 @@
 // Seguridad 07-12 (hueco 5, plan de ataque): rutas anunciadas que NO entregan (agujero negro). Se parte de ble_relay.js (tope de
 // líneas). Métodos de BleRelay (Object.assign al prototipo): se recuerdan unos pocos vecinos que ofrecieron camino a cada destino y,
 // si el de ahora no da custodia, se castiga un rato (15 s, 30 s…) y se usa otro o se busca camino. Nunca se cierra un camino.
-import { ROUTE_TTL_MS, AD_NET_MS, _hopFailWaitMs } from './ble_relay_conf.js';
-import { setTope, esContacto, MAPAS_MAX } from './ble_relay_rq.js';
+import { ROUTE_TTL_MS, _hopFailWaitMs } from './ble_relay_conf.js';
 
 var RT_ALT_PER_DEST = 6, RT_ALT_DESTS = 512;
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -22,35 +21,12 @@ export var RUTAS_CASTIGO = {
     return true;
   },
   // Cada vecino que ofreció camino hacia d (anuncio 'rt' o respuesta 'rp'): se guardan unos pocos por destino para tener alternativa
-  _rtOffer: function(d, via, hops, now, ttl) {
+  _rtOffer: function(d, via, hops, now) {
     this._rtAlts = this._rtAlts || new Map();
     var m = this._rtAlts.get(d);
     if (!m) { m = new Map(); this._rtAlts.set(d, m); if (this._rtAlts.size > RT_ALT_DESTS) this._rtAlts.delete(this._rtAlts.keys().next().value); }
-    m.delete(via); m.set(via, { hops: hops, ts: now || Date.now(), ttl: ttl });
+    m.delete(via); m.set(via, { hops: hops, ts: now || Date.now() });
     if (m.size > RT_ALT_PER_DEST) m.delete(m.keys().next().value);
-  },
-  // F-191: ¿toca mandarle este anuncio? Por internet, solo si cambió, si es otro enlace o si ya pasó AD_NET_MS; y solo a quien dijo (l:1) que
-  // las rutas de internet le duran más: a los demás, cada vez, como siempre
-  _adToca: function(x, dev, red, r, d, i) {
-    var m = this._adNet || (this._adNet = new Map()), now = Date.now(), a;
-    m.forEach(function(_, y) { if (!this.neighbors.has(y)) m.delete(y); }, this); a = m.get(x); // al volver el enlace, otra vez
-    if (!red || !this._adLargo || !this._adLargo.has(x)) { m.delete(x); return true; }
-    var sig = JSON.stringify([Object.keys(r).sort().map(function(k) { return [k, r[k]]; }), (d || []).slice().sort(), (i || []).slice().sort()]);
-    if (a && a.dev === dev && a.sig === sig && now >= a.at && now - a.at < AD_NET_MS) return false;
-    m.set(x, { dev: dev, sig: sig, at: now });
-    return true;
-  },
-  // l: 1 = las rutas que me den por internet me duran más; s = esta vez que se abrió la app
-  _adManda: function(x, dev, pkt) {
-    var self = this; pkt.l = 1; pkt.s = self._adSes || (self._adSes = 1 + Math.floor(Math.random() * 1e9));
-    self.ble._sendMessageNative(dev, JSON.stringify(pkt), null).catch(function() { if (self._adNet) self._adNet.delete(x); }); // no salió: en la vuelta siguiente
-  },
-  // Llegó su anuncio: ¿aguanta el plazo largo? Si es nuevo o volvió a abrir su app, no sabe nada de lo mío: se le dice ya
-  _adOye: function(x, p) {
-    var m = this._adLargo || (this._adLargo = new Map());
-    if (p.l !== 1) { m.delete(x); return false; }
-    if (m.get(x) !== p.s) { setTope(m, x, p.s, MAPAS_MAX.capable, esContacto, this); if (this._adNet) this._adNet.delete(x); this._scheduleAdvertise(300); }
-    return true;
   },
   _rtPenal: function(d, via) { var b = this._rtBad && this._rtBad.get(d + '|' + _nid(via)); return !!(b && Date.now() < b.until); },
   // La mejor otra ruta ofrecida (menos saltos, fresca, sin castigo y con su vecino listo)
@@ -58,7 +34,7 @@ export var RUTAS_CASTIGO = {
     var self = this, m = self._rtAlts && self._rtAlts.get(d), best = null, now = Date.now();
     if (!m) return null;
     m.forEach(function(o, via) {
-      if (via === _nid(badVia) || now - o.ts > (o.ttl || ROUTE_TTL_MS) || self._rtPenal(d, via)) return;
+      if (via === _nid(badVia) || now - o.ts > ROUTE_TTL_MS || self._rtPenal(d, via)) return;
       if (files && self._stalledVia && (self._stalledVia.get(via) || 0) > now) return;
       var dev = usable(self.neighbors.get(via), via);
       if (dev && (!best || o.hops < best.hops)) best = { deviceId: dev, direct: false, via: via, hops: o.hops };

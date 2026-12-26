@@ -921,7 +921,6 @@ export default {
   req_sub_in: "sizi eklemek istiyor",
   req_btn_accept: "Kabul et",
   req_btn_confirm: "Onayla",
-  req_btn_delete: "Sil",
   req_sub_acc: "isteğinizi kabul etti — onaylayın",
   link_open_in: "{site} ile aç",
   link_open_fail: "Bağlantı açılamadı",

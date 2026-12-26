@@ -90,6 +90,10 @@ export default {
   fxg_pend: "대기 중인 변경: {d}",
   fxg_pend2: "대기 중인 변경: 나만의 질문에 답할 때",
   fxg_nuevos: "백업을 보관할 수 있는 새 연락처: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "이 사람은 메시지나 전화를 할 수 없고 요청을 다시 보낼 수도 없습니다.",
+  unblock_ask_t: "{name}님은 차단 목록에 있어요",
+  unblock_ask_n: "요청을 보내려면 먼저 이 연락처의 차단을 해제하세요.",
   // D-11: ocultar un chat (ocultos_ui.js)
   oc_titulo: "채팅 숨기기",
   oc_boton: "숨기기",

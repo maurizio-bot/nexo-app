@@ -90,6 +90,10 @@ export default {
   fxg_pend: "Nakabinbing pagbabago: {d}",
   fxg_pend2: "Nakabinbing pagbabago: kapag sinagot mo ang tanong mo",
   fxg_nuevos: "Mga bagong contact na puwedeng mag-ingat ng backup mo: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Hindi ka na niya mapapadalhan ng mensahe, matatawagan, o mapapadalhan ng panibagong request.",
+  unblock_ask_t: "Nasa listahan mo ng naka-block si {name}",
+  unblock_ask_n: "Para magpadala ng request, i-unblock muna ang contact na ito.",
   // D-11: ocultar un chat (ocultos_ui.js)
   oc_titulo: "Itago ang chat",
   oc_boton: "Itago",

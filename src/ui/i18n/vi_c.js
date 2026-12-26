@@ -90,6 +90,10 @@ export default {
   fxg_pend: "Thay đổi đang chờ: {d}",
   fxg_pend2: "Thay đổi đang chờ: khi bạn trả lời câu hỏi của mình",
   fxg_nuevos: "Liên hệ mới có thể giữ bản sao lưu của bạn: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Người này sẽ không thể nhắn tin, gọi hay gửi lại lời mời cho bạn.",
+  unblock_ask_t: "{name} đang trong danh sách chặn của bạn",
+  unblock_ask_n: "Để gửi lời mời, hãy bỏ chặn liên hệ này trước.",
   // D-11: ocultar un chat (ocultos_ui.js)
   oc_titulo: "Ẩn cuộc trò chuyện",
   oc_boton: "Ẩn",

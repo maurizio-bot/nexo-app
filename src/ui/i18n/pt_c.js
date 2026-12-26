@@ -90,6 +90,10 @@ export default {
   fxg_pend: "Mudança pendente: {d}",
   fxg_pend2: "Mudança pendente: quando você responder à sua pergunta",
   fxg_nuevos: "Novos contatos que podem guardar seu backup: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Essa pessoa não poderá escrever, ligar nem enviar outra solicitação para você.",
+  unblock_ask_t: "{name} está nos seus bloqueados",
+  unblock_ask_n: "Para enviar uma solicitação, desbloqueie este contato primeiro.",
   // D-11: ocultar un chat (ocultos_ui.js)
   oc_titulo: "Ocultar conversa",
   oc_boton: "Ocultar",

@@ -1,3 +1,4 @@
+import com.nexo.ble.MutedChats
 import com.nexo.ble.NetBg
 import com.nexo.ble.ReqNotifyPolicy
 import com.nexo.ble.Secp256k1
@@ -88,6 +89,8 @@ class NetBgReqTest {
             // sin contactos por internet (alguien nuevo); mis contactos (Bluetooth) Ana López y Beto; mandé yo una solicitud a nxdddddddd;
             // la app dejó de escuchar su buzón hace 2 min
             bg.configure("nxbbbbbbbb", listOf(url), now - 600_000, emptyList(), mapOf("nxcccccccc" to "Ana López", "nxgggggggg" to "Beto"), setOf("nxdddddddd"), now - 120_000)
+            // F-104: a nxiiiiiiii lo tengo bloqueado sin que sea contacto; nxcccccccc es contacto y también lo está
+            MutedChats.set(emptyMap(), setOf("nxiiiiiiii", "nxcccccccc"))
             assertTrue(bg.configured(), "sin contactos por internet también escucha (mi buzón de solicitudes)")
             bg.start()
             assertTrue(bg.running)
@@ -96,6 +99,7 @@ class NetBgReqTest {
                 w.write(JSONObject().put("req", JSONObject().put("from", from).put("to", to).put("t", t).put("name", name).put("ago", ago)).toString() + "\n"); w.flush()
             }
             req("nxaaaaaaaa", "req", "Luis")                     // aviso
+            req("nxiiiiiiii", "req", "Molesto")                  // bloqueado: ni aviso ni queda guardada
             req("nxeeeeeeee", "req", "ana  lópez")               // aviso con advertencia: se llama como mi contacto Ana López
             req("nxcccccccc", "req", "Ana López")                // ya es contacto: sin aviso
             req("nxhhhhhhhh", "req", "Vieja", ago = 300)         // de antes de que la app dejara de escuchar: la tiene ella, sin aviso
@@ -117,6 +121,7 @@ class NetBgReqTest {
             assertFalse(logs.any { it.contains("Luis") || it.contains("Dora") }, "el registro no lleva el contenido (nombres)")
             // NO se consume: todo lo que llegó a mi buzón (y se abre) queda para la app, que lo pone en su bandeja al volver
             val kept = bg.drainForApp().map { JSONObject(it) }
+            assertTrue(logs.any { it == "Solicitud de nxiiiiiiii (bloqueado): descartada" }, "registro: $logs")
             assertEquals(7, kept.size, "para la app: Luis, ana, Ana (contacto), Vieja, Dora, Fito, Luis otra vez; ni la basura ni lo de otro buzón")
             val myTags = listOf(0, -1).map { Secp256k1.hex(Secp256k1.xOnly(NetBg.reqKey("nxbbbbbbbb", NetBg.day(it)))) } // «Vieja» es de hace 5 min: entre las 00:00 y las 00:05 UTC lleva la etiqueta de ayer
             kept.forEach { e -> assertTrue(e.has("id") && e.has("sig") && e.getJSONArray("tags").getJSONArray(0).getString(1) in myTags, "evento completo del relé (la app comprueba la firma)") }
@@ -124,6 +129,6 @@ class NetBgReqTest {
             val stats = lines.lastOrNull { it.startsWith("STATS ") }
             assertNotNull(stats); assertTrue(JSONObject(stats.removePrefix("STATS ")).getInt("auths") >= 2, "se identificó con las claves del buzón (NIP-42): $stats")
             bg.stop()
-        } finally { try { w.close() } catch (e: Exception) { }; p.destroy() }
+        } finally { MutedChats.clear(); try { w.close() } catch (e: Exception) { }; p.destroy() }
     }
 }

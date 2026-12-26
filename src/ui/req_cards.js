@@ -13,6 +13,8 @@ import { haptic } from './haptics.js';
 import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
 import { miraVista } from './req_vistas.js'; // F-176
+import { openBlockSheet } from './bloqueo_ui.js'; // F-104
+import './req_bloqueo.js';
 
 var SHOWN_MAX = 3;
 var GLOW_MS = 2700;      // 3 brillos de 0,9 s
@@ -63,7 +65,7 @@ export function greetHint(id, name) {
   }, 1000);
 }
 
-/** Una solicitud de contacto: foto, nombre, NEXO ID, aviso de impostor, datos enmascarados, Aceptar / Eliminar. */
+/** Una solicitud de contacto: foto, nombre, NEXO ID, aviso de impostor, datos enmascarados, Aceptar / Rechazar / Bloquear. */
 export function requestRow(self, req) {
   var row = document.createElement('div');
   row.className = 'ble-req-row';
@@ -105,22 +107,28 @@ export function requestRow(self, req) {
   }
   var ok = document.createElement('button'); ok.className = 'ble-req-accept'; ok.textContent = req.acc ? t('req_btn_confirm', 'Confirmar') : t('req_btn_accept', 'Aceptar');
   ok.style.cssText = 'flex:2 1 0;padding:7px 12px;border-radius:14px;border:none;background:var(--nx-grad);box-shadow:0 3px 10px rgba(0,200,255,.35);color:#fff;font-weight:600;cursor:pointer;';
-  var no = document.createElement('button'); no.className = 'ble-req-reject'; no.textContent = t('req_btn_delete', 'Eliminar');
+  var no = document.createElement('button'); no.className = 'ble-req-reject'; no.textContent = t('chat_reject', 'Rechazar');
   no.style.cssText = 'flex:1 1 0;padding:7px 10px;border-radius:14px;border:1px solid var(--nx-line);background:var(--nx-surface-2);color:#fff;cursor:pointer;';
+  var bl = document.createElement('button'); bl.className = 'ble-req-block'; bl.textContent = t('block_on', 'Bloquear'); // F-104 (dueño 26-12): siempre el último
+  bl.style.cssText = 'flex:1 1 0;padding:7px 10px;border-radius:14px;border:1px solid rgba(255,107,107,.45);background:var(--nx-surface-2);color:#ff8a80;cursor:pointer;';
+  bl.addEventListener('click', function(e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    openBlockSheet(req.id, req.name, null, true); // al confirmar, req_bloqueo.js quita la solicitud y repinta
+  });
   ok.addEventListener('click', function(e) {
     if (e && e.stopPropagation) e.stopPropagation();
-    ok.disabled = no.disabled = true;
-    conNombre(self).then(function(conN) { if (!conN) { ok.disabled = no.disabled = false; return Promise.reject(null); } return self.acceptRequest(req.id); }).then(function() { // 05-12: seguro del nombre
+    ok.disabled = no.disabled = bl.disabled = true;
+    conNombre(self).then(function(conN) { if (!conN) { ok.disabled = no.disabled = bl.disabled = false; return Promise.reject(null); } return self.acceptRequest(req.id); }).then(function() { // 05-12: seguro del nombre
       haptic('confirm'); self.renderRequests(); self.renderContactsList();
       openAfterAccept(self, String(req.id || '').toLowerCase(), req.name || '', !req.msg); // «te escribió»: se abre con su mensaje
-    }).catch(function() { ok.disabled = no.disabled = false; });
+    }).catch(function() { ok.disabled = no.disabled = bl.disabled = false; });
   });
   no.addEventListener('click', function(e) {
     if (e && e.stopPropagation) e.stopPropagation();
     self.rejectRequest(req.id); self.renderRequests(); self.renderContactsList();
   });
   row.appendChild(personAvatar(req.id, req.name || String(req.id || '')));
-  row.style.flexWrap = 'wrap'; row.appendChild(info); row.appendChild(ok); row.appendChild(no);
+  row.style.flexWrap = 'wrap'; row.appendChild(info); row.appendChild(ok); row.appendChild(no); row.appendChild(bl);
   miraVista(self, req, row);
   return row;
 }

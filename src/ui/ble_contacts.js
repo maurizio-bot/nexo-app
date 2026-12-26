@@ -91,7 +91,7 @@ export const BLE_CONTACT_METHODS = {
   // opts.quiet (ronda 2758, miembros de un grupo): sin resaltarlos como "nuevo contacto"
   addSharedContacts(list, sharedBy, opts) {
     var self = this;
-    var res = { added: [], existing: [] }, keyFilled = false, bundles = [], addedIds = [];
+    var res = { added: [], existing: [], blocked: [] }, keyFilled = false, bundles = [], addedIds = [];
     var me = _normId(self.localNexoId);
     var contacts = _getBLEContacts(), por = _normId(sharedBy); // por: quién manda la tarjeta (null = no viene de otra persona)
     var gs = por && self.groups && typeof self.groups.tarjetaVale === 'function' ? self.groups : null; // group_tarjetas.js
@@ -102,6 +102,8 @@ export const BLE_CONTACT_METHODS = {
       if (nx === me) return;
       var name = _cut(String((c && c.name) || '').replace(/[<>]/g, '').trim(), 40) || id.toUpperCase();
       var cur = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+      // F-104: a quien bloqueé no lo mete en la libreta otra persona, ni con un grupo (su clave: group_claves.js _tarjetasBloq) ni con una tarjeta
+      if (por && !cur && isBlocked(nx)) { res.blocked.push({ nexoId: nx, name: name }); return; }
       // Miembro de un grupo mío que no es contacto: su clave ya la tiene el grupo; por una tarjeta del grupo ni cambia ni vuelve a la libreta
       var mb = gs && !cur ? self.miembroDe(nx) : null;
       if (mb) {

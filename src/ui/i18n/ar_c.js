@@ -90,6 +90,10 @@ export default {
   fxg_pend: "تغيير معلّق: {d}",
   fxg_pend2: "تغيير معلّق: عندما تجيب عن سؤالك",
   fxg_nuevos: "جهات اتصال جديدة يمكنها حفظ نسختك الاحتياطية: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "لن يتمكن من مراسلتك أو الاتصال بك أو إرسال طلب آخر إليك.",
+  unblock_ask_t: "{name} ضمن قائمة المحظورين لديك",
+  unblock_ask_n: "لإرسال طلب، ألغِ حظر جهة الاتصال هذه أولًا.",
   // D-11: ocultar un chat (ocultos_ui.js)
   oc_titulo: "إخفاء الدردشة",
   oc_boton: "إخفاء",

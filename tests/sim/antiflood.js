@@ -76,7 +76,25 @@ const idN = (i) => 'nx' + ('0000000' + i.toString(36)).slice(-8);
   r.acc_normal_bloqueado = bi._reqFlood(idN(300), false) === false;   // nuevo normal: bloqueado por el tope 0
   r.acc_mia_exenta = bi._reqFlood(idN(301), true) === true;           // 'acc' a solicitud mía: pasa igual
 
-  const ok = r.flood_cortado && r.origen_primero_pasa && r.origen_repeticion_frenada &&
+  // (5) F-104: alguien me manda su solicitud y, antes de 30 s, soy yo quien se la pide a él (la rechacé o lo bloqueé y cambié de idea): su
+  //     «sí» no es «el mismo origen martillando». Antes se tiraba callado y mi solicitud quedaba esperando para siempre. Vale una vez:
+  //     lo que mande después sí se frena. Con los topes de siempre.
+  reset(); setCfg(undefined); A.win.localStorage.setItem('nexo_req_in', '[]');
+  const otro = idN(400), enBandeja = () => bi.pendingRequests().find((x) => x.id === otro);
+  bi.net.sendRequest = () => Promise.resolve(true); // (aquí no hay relés: lo que se mira es lo que entra)
+  bi._onNetRequest({ id: otro, pk: pk88, name: 'Otro', kind: 'req', sgOk: true });
+  r.su_solicitud_entra = !!enBandeja();
+  bi.rejectRequest(otro);
+  r.rechazada = !enBandeja();
+  await bi.addByNexoId(otro);
+  bi._onNetRequest({ id: otro, pk: pk88, name: 'Otro', kind: 'acc', sgOk: true });
+  r.su_si_entra = !!enBandeja() && enBandeja().acc === true;
+  bi.rejectRequest(otro);
+  bi._onNetRequest({ id: otro, pk: pk88, name: 'Otro', kind: 'acc', sgOk: true });
+  bi._onNetRequest({ id: otro, pk: pk88, name: 'Otro', kind: 'req', sgOk: true });
+  r.despues_frenado = !enBandeja();
+
+  const ok = r.su_solicitud_entra && r.rechazada && r.su_si_entra && r.despues_frenado && r.flood_cortado && r.origen_primero_pasa && r.origen_repeticion_frenada &&
     r.legitima_pasa && r.acc_normal_bloqueado && r.acc_mia_exenta;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ANTIFLOOD ' + JSON.stringify(r));

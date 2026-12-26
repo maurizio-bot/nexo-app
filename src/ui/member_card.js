@@ -5,6 +5,7 @@
  * PORQUÉ: antes tocar a un miembro abría su chat directo (o solo «Agregar»); la tarjeta deja elegir sin salir del grupo.
  * Vive encima de todo (también de «Información», que es una pantalla completa); atrás o tocar fuera la cierra.
  */
+import { ofreceDesbloquear } from './bloqueo_ui.js'; // F-104
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { t } from './i18n.js';
 import { _normId } from './chat_format.js';
@@ -71,7 +72,7 @@ export function openMemberCard(nx, name) {
     add.addEventListener('click', function(e) {
       e.stopPropagation(); close();
       var bi = _bi(); if (!bi || typeof bi.addByNexoId !== 'function') return;
-      conNombre(bi).then(function(ok) { if (!ok) return; Promise.resolve(bi.addByNexoId(nx, undefined, undefined, name)).then(function(res) { _toast(res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.').replace(/\{id\}/g, String(nx).toUpperCase()) : t('grp_req_sent', 'Solicitud enviada')); }, function(err) { _toast((err && err.message) || 'Error'); }); }); // 05-12: seguro del nombre
+      conNombre(bi).then(function(ok) { if (!ok) return; Promise.resolve(bi.addByNexoId(nx, undefined, undefined, name)).then(function(res) { _toast(res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.').replace(/\{id\}/g, String(nx).toUpperCase()) : t('grp_req_sent', 'Solicitud enviada')); }, function(err) { if (err && err.bloqueado) ofreceDesbloquear(nx, name); else _toast((err && err.message) || 'Error'); }); }); // 05-12: seguro del nombre
     });
     sheet.appendChild(add);
   }

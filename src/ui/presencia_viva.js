@@ -17,7 +17,7 @@ import { isBlocked } from './bloqueo.js';
 import { e2eOpenControl, e2ePeerC1, e2eSealControl } from '../vault/e2e_proto.js';
 
 var KEY = 'nexo_presencia', FILE = 'nexo_presencia.json', NX_RE = /^nx[0-9a-z]{8}$/;
-export var CADA_MS = 8000, CADA_NET_MS = 15000, ESCRIBE_MS = 20000, OYE_MS = 10 * 60000, LINEA_MS = 3 * 60000, PREGUNTA_MS = 60000, SABE_MS = 100000, VIEJO_MS = 45000;
+export var CADA_MS = 8000, CADA_NET_MS = 15000, ESCRIBE_MS = 20000, OYE_MS = 10 * 60000, LINEA_MS = 3 * 60000, PREGUNTA_MS = 60000, VIEJO_MS = 45000;
 var LIMITE_MS = 120000; // con los relés limitando, lo de aquí calla: cada «no» retrasaba 60 s mi aviso de presencia (simulador.js S5, rev/eb381bd)
 var MTU_MIN = 100; // con el Bluetooth más lento un aviso ocuparía ~1 s de radio y retrasaría los mensajes
 var _de = new Map();    // contacto → { v: hora en que dijo estar, esc: escribiendo hasta, at: última vez, sabe: hora de su última señal, no }
@@ -83,10 +83,6 @@ export function presenciaRecibe(p) {
 function _pregunta(nx, forzar) {
   var now = Date.now();
   if (!presenciaOn() || !_vista() || !_c(nx) || (!forzar && (_hace(_pregAt.get(nx), now) < PREGUNTA_MS || _apagado(nx)))) return;
-  // F-191: por internet cada pregunta y su respuesta son sobres en cada relé: si sé que está (lo dijo o preguntó él hace < SABE_MS) no hace falta otra,
-  // salvo cada OYE_MS / 2 (para que me siga avisando de lo suyo). Sin respuesta, al minuto como siempre: antes de que «en línea» se apague (LINEA_MS)
-  var d = _de.get(nx);
-  if (!forzar && d && d.v && _hace(d.sabe, now) < SABE_MS && _hace(_pregAt.get(nx), now) < OYE_MS / 2) { var cam = _camino(nx); if (cam && cam.net) return; }
   var n = Math.floor(Math.random() * 1e9) + 1;
   if (_manda(nx, { q: 1, n: n })) { _pregAt.set(nx, now); _preg.set(nx, n); }
 }
