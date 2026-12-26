@@ -159,10 +159,13 @@ class GwPruebaTest {
             "sin la raíz" to listOf(cert(hoja, medio, desc()), cert(medio, otra)), "basura" to listOf(ByteArray(50), ByteArray(50)), "una" to b.take(1), "un eslabón ilegible" to listOf(ByteArray(50), b[1], b[2]))) {
             val (por, v) = gastos(c); assertNotEquals("", por, que); assertEquals(0, v, que)
         }
-        for ((que, c) in listOf("la hoja no la firmó el medio" to listOf(cert(hoja, ec(), desc()), b[1], b[2]), "otro reto" to cadena(desc(ByteArray(32))), "sin chip" to cadena(null))) { val (por, v) = gastos(c); assertNotEquals("", por, que); assertEquals(1, v, que) }
+        for ((que, c) in listOf("la hoja no la firmó el medio" to listOf(cert(hoja, ec(), desc()), b[1], b[2]))) { val (por, v) = gastos(c); assertNotEquals("", por, que); assertEquals(1, v, que) }
+        // Lo que se ve sin comprobar firmas se mira antes: tampoco gasta
+        assertEquals("otro reto" to 0, gastos(cadena(desc(ByteArray(32))))); assertEquals(0, gastos(cadena(null)).second); assertEquals("teléfono abierto" to 0, gastos(cadena(desc(chip = arranque(cerrado = false)))))
+        assertEquals("revocada" to 0, gastos(listOf(b[0], cert(medio, raiz, serie = 0xabcd), b[2]), revocadas = setOf("abcd")))
     }
     @Test fun conElTopeGastadoEsperaYNoSigue() {
-        assertEquals(GwPrueba.ESPERA to 1, gastos(cadena(), deja = false)); assertEquals(GwPrueba.ESPERA to 1, gastos(cadena(null), deja = false), "aún no se sabe si es buena")
+        assertEquals(GwPrueba.ESPERA to 1, gastos(cadena(), deja = false))
     }
     @Test fun laVersionDeMasDeCuatroBytesSeLee() {
         val v = 5_000_000_000L; val c = cadena(desc(soft = appId(version = v)))

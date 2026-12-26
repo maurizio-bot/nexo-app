@@ -89,24 +89,26 @@ object GwPrueba {
     // ----- comprobar -----
     /** "" = es la app oficial en un teléfono sin modificar, y contesta a este reto; si no, por qué no (para el registro).
      *  [revocadas]: las de [leeRevocadas]; null = no se mira (internet prestado). [minima]: la versión de la app más vieja que vale.
-     *  Se mira desde la raíz. [tope]: se pregunta una vez, con la primera firma buena y antes de seguir; false = [ESPERA]. PORQUÉ ahí: lo que no
+     *  Primero lo que se ve sin comprobar firmas; luego las firmas, desde la raíz. [tope]: se pregunta una vez, con la primera firma buena y antes de seguir; false = [ESPERA]. PORQUÉ ahí: lo que no
      *  viene de la raíz de Google se cae en la primera firma, sin gastar de lo que se puede comprobar por hora. */
     fun comprueba(cadena: List<ByteArray>, reto: ByteArray, ahora: Long, raices: List<PublicKey> = RAICES, oficiales: Map<String, Set<String>> = OFICIALES, revocadas: Set<String>? = null, minima: Long = 0, tope: (() -> Boolean)? = null): String {
         if (cadena.size !in 2..MAX_CERTS) return "cadena de ${cadena.size}"
         return try {
             val f = CertificateFactory.getInstance("X.509"); val c = cadena.map { f.generateCertificate(ByteArrayInputStream(it)) as X509Certificate }
-            val esRaiz = raices.firstOrNull { it.encoded.contentEquals(c.last().publicKey.encoded) }
-            val raiz = esRaiz ?: raices.firstOrNull { r -> try { c.last().verify(r); true } catch (_: Exception) { false } } ?: return "raíz desconocida"
-            if (esRaiz == null && tope?.invoke() == false) return ESPERA
-            for (i in c.size - 2 downTo 0) { c[i].verify(c[i + 1].publicKey); if (esRaiz != null && i == c.size - 2 && tope?.invoke() == false) return ESPERA }
             // Lo que dice el chip, solo en el primero: quien tenga una llave buena podría firmar con ella otra que diga lo que quiera
             if ((1 until c.size).any { c[it].getExtensionValue(EXT) != null }) return "lo firma otra llave"
             // La lista mezcla números en hexadecimal y en decimal (hoy, la mitad): se miran los dos
             if (revocadas != null && c.any { it.serialNumber.toString(16) in revocadas || it.serialNumber.toString() in revocadas }) return "revocada"
+            val x = Der.lee(c[0].getExtensionValue(EXT) ?: return "sin lo que dice el chip")
+            dice(x.bytes(4), reto, oficiales, minima).let { if (it.isNotEmpty()) return it }
+            // Hasta aquí nada está comprobado: solo sirve para decir que no sin gastar. Las firmas, desde la raíz
+            val esRaiz = raices.firstOrNull { it.encoded.contentEquals(c.last().publicKey.encoded) }
+            val raiz = esRaiz ?: raices.firstOrNull { r -> try { c.last().verify(r); true } catch (_: Exception) { false } } ?: return "raíz desconocida"
+            if (esRaiz == null && tope?.invoke() == false) return ESPERA
+            for (i in c.size - 2 downTo 0) { c[i].verify(c[i + 1].publicKey); if (esRaiz != null && i == c.size - 2 && tope?.invoke() == false) return ESPERA }
             // Fechas: con la raíz RSA hay cadenas vencidas que Google da por buenas; con la nueva, sí. La del primero la pone la app
             if (raiz.algorithm != "RSA" && (1 until c.size).any { ahora < c[it].notBefore.time - DIA_MS || ahora > c[it].notAfter.time + DIA_MS }) return "vencida"
-            val x = Der.lee(c[0].getExtensionValue(EXT) ?: return "sin lo que dice el chip")
-            dice(x.bytes(4), reto, oficiales, minima)
+            ""
         } catch (e: Exception) { "no se puede leer: ${e.javaClass.simpleName}" }
     }
 
