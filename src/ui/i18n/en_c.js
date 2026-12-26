@@ -92,4 +92,6 @@ export default {
   fxg_nuevos: "New contacts who can keep your backup: {n}",
   // F-104: bloquear desde la solicitud (bloqueo_ui.js)
   block_note_req: "They won't be able to message you, call you or send you another request.",
+  unblock_ask_t: "{name} is in your blocked list",
+  unblock_ask_n: "To send them a request, unblock this contact first.",
 };

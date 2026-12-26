@@ -92,4 +92,6 @@ export default {
   fxg_nuevos: "جهات اتصال جديدة يمكنها حفظ نسختك الاحتياطية: {n}",
   // F-104: bloquear desde la solicitud (bloqueo_ui.js)
   block_note_req: "لن يتمكن من مراسلتك أو الاتصال بك أو إرسال طلب آخر إليك.",
+  unblock_ask_t: "{name} ضمن قائمة المحظورين لديك",
+  unblock_ask_n: "لإرسال طلب، ألغِ حظر جهة الاتصال هذه أولًا.",
 };

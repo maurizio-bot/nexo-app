@@ -8,7 +8,7 @@ import { t } from './i18n.js';
 import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
-import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
+import { isBlocked } from './bloqueo.js'; import { unblockAskText } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { solicitudCaducada, solicitudOlvidada, vistaCaducada } from '../core/solicitud_dias.js'; // F-176
 import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-90
 import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; // F-90
@@ -357,6 +357,7 @@ export const BLE_LINK_METHODS = {
     if (!/^nx[0-9a-z]{8}$/.test(nx)) return Promise.reject(new Error(t('add_err_badid', 'Ese no parece un Nexbeat ID (empieza por NX y 8 más)')));
     if (nx === _normId(self.localNexoId)) return Promise.reject(new Error(t('add_err_self', 'Ese es tu propio ID')));
     if (_getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; })) return Promise.reject(new Error(t('add_err_dup', 'Ya tienes a ese contacto')));
+    if (isBlocked(nx)) { var eB = new Error(unblockAskText(nx, nombre)); eB.bloqueado = nx; return Promise.reject(eB); } // F-104: no sale; quien llama ofrece desbloquear
     if (!self.net) return Promise.reject(new Error(t('add_err_nonet', 'Esta versión no tiene internet')));
     var _mp = myProfile(); // perfil 2b: mando mis datos ENMASCARADOS (los completos van al aceptar, por E2E)
     var extra = { ph: maskPhone(_mp.phone), em: maskEmail(_mp.email) };

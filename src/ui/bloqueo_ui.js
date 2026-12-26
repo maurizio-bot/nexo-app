@@ -14,6 +14,19 @@ var NX_RE = /^nx[0-9a-z]{8}$/;
 
 export function blockMenuLabel(nx) { return isBlocked(nx) ? t('block_off', 'Desbloquear') : t('block_on', 'Bloquear'); }
 
+// F-104: pedí agregar a quien tengo bloqueado: no se le manda nada y se ofrece desbloquearlo (después, se le puede pedir otra vez)
+export function unblockAskText(nx, name) { var who = String(name || '').trim() || blockedName(nx) || _n(nx).toUpperCase(); return t('unblock_ask_t', 'Tienes a {name} en tus bloqueados').replace(/\{name\}/g, function() { return who; }); }
+// El panel «Agregar» (#ble-overlay) va por encima de las hojas del chat: estas dos, por encima de él
+function _encima(box) { if (box && box.style) box.style.zIndex = '2147483646'; return box; }
+export function ofreceDesbloquear(nx, name) {
+  var id = _n(nx);
+  if (!isBlocked(id)) return null;
+  return _encima(openSheet('nexo-unblock-menu', unblockAskText(id, name), t('unblock_ask_n', 'Para mandarle una solicitud, desbloquea primero este contacto.'), [
+    { label: t('block_off', 'Desbloquear'), cls: 'chat-unblock', icon: 'chat-block', fn: function() { if (isBlocked(id)) openBlockSheet(id, name || blockedName(id)); } },
+    { label: t('chat_cancel', 'Cancelar'), cls: 'mm-cancel', fn: function() {} }
+  ]));
+}
+
 // Confirmación (como WhatsApp): «¿Bloquear a X?» con lo que pasa; desbloquear es directo.
 // solicitud (F-104): alguien que no es contacto. Su nota es otra y no se ofrece guardar evidencia (de quien no es contacto no se guarda nada)
 export function openBlockSheet(nx, name, done, solicitud) {
@@ -34,7 +47,7 @@ export function openBlockSheet(nx, name, done, solicitud) {
       if (typeof done === 'function') done(true);
     } },
     { label: t('chat_cancel', 'Cancelar'), cls: 'mm-cancel', fn: function() {} }
-  ]), antes = document.querySelector('#nexo-block-menu .chat-block');
+  ]), antes = document.querySelector('#nexo-block-menu .chat-block'); _encima(op);
   if (antes && !solicitud) antes.parentNode.insertBefore(evidCasilla(false, function(v) { evid = v; }), antes);
   return op;
 }

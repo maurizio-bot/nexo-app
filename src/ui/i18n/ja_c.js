@@ -92,4 +92,6 @@ export default {
   fxg_nuevos: "バックアップを預かれる新しい連絡先：{n}",
   // F-104: bloquear desde la solicitud (bloqueo_ui.js)
   block_note_req: "この相手はメッセージ、通話、新しいリクエストを送れなくなります。",
+  unblock_ask_t: "{name} さんはブロック中です",
+  unblock_ask_n: "リクエストを送るには、先にこの連絡先のブロックを解除してください。",
 };

@@ -16,6 +16,7 @@
  *  - PISTA (#8): la primera vez que se abre un chat, sus gestos; desde 01-12 en pistas.js (archivo común de pistas de primer uso).
  * Prueba: tests/sim/primeros.js (recorrido completo, #12).
  */
+import { isBlocked } from './bloqueo.js'; import { openBlockSheet } from './bloqueo_ui.js'; // F-104
 import { t } from './i18n.js';
 import { shareInvite } from './invite.js';
 import { displayNameLocked, conNombre } from './display_name.js';
@@ -229,6 +230,10 @@ function _showEspera() {
       window.removeEventListener('nexo:ble:reqAccepted', onAcc);
       sub.textContent = (err && err.message) || t('pri_espera_err', 'No se pudo conectar ahora. Inténtalo desde «Agregar contactos».');
       go.disabled = false; later.style.display = ''; go.textContent = t('pri_reintentar', 'Reintentar');
+      if (err && err.bloqueado) { // F-104: esta pantalla tapa las hojas: se desbloquea con su propio botón, y ya se puede volver a tocar
+        var otra = go.onclick; sub.textContent = err.message + '. ' + t('unblock_ask_n', 'Para mandarle una solicitud, desbloquea primero este contacto.'); go.textContent = t('block_off', 'Desbloquear');
+        go.onclick = function() { if (isBlocked(inv.id)) openBlockSheet(inv.id, inv.name); sub.textContent = ''; go.textContent = t('pri_hablar', 'Hablar con {name}').replace(/\{name\}/g, put); go.onclick = otra; };
+      }
     });
   };
   document.body.appendChild(ov);

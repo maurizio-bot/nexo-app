@@ -115,12 +115,14 @@ const online = (p) => p.win.bleInterface.net.online();
   const sol = (p) => p.win.bleInterface.pendingRequests().map((x) => String(x.id).toLowerCase());
   await C.win.bleInterface.addByNexoId(idA);
   r.solicitud_s = await waitFor(() => sol(A).includes(idC), 30000);
-  const boton = () => Array.from(A.win.document.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Bloquear' && !b.closest('#nexo-block-menu'));
+  const boton = () => A.win.document.querySelector('#ble-requests-list .ble-req-block'); // la del panel «Agregar»: su hoja va por encima del panel
+  A.win.bleInterface.togglePanel(); await sleep(300);
   A.win.bleInterface.renderRequests(); r.boton_s = await waitFor(() => !!boton(), 5000);
   click(A.win, boton()); await waitFor(() => A.win.document.querySelector('#nexo-block-menu .chat-block'), 3000);
   click(A.win, A.win.document.querySelector('#nexo-block-menu .chat-block'));
   const bloq = () => !!JSON.parse(A.win.localStorage.getItem('nexo_blocked') || '{}')[idC];
   r.bloqueado_s = await waitFor(() => bloq() && !sol(A).includes(idC), 5000);
+  A.win.bleInterface.togglePanel(); await sleep(300);
 
   const gA = A.win.bleInterface.groups, gB = B.win.bleInterface.groups, gC = C.win.bleInterface.groups;
   const visto = async (p, gid, txt) => /delivered|read/.test(String(await stOf(p, gid, txt)));

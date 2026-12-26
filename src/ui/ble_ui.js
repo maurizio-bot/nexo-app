@@ -22,7 +22,7 @@ import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
 import { markMutedRow, muteMenuLabel, isMuted, openMuteSheet } from './chat_mute.js';
 import { sheetSvg, SHEET_ICONS } from './chat_sheet.js';
 function _escMenu(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); } // 3219: silenciar un chat
-import { blockMenuLabel, openBlockSheet } from './bloqueo_ui.js'; // bloquear contacto (24-11)
+import { blockMenuLabel, ofreceDesbloquear, openBlockSheet } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { groupInviteRow } from './group_invite_row.js'; // invitación a grupo (24-11)
 import { requestRow, prependReqCards } from './req_cards.js'; // 28-11: solicitudes arriba de la lista
 import { pintaBusca } from './buscar_todo.js'; // F-105
@@ -318,7 +318,7 @@ export const BLE_UI_METHODS = {
       conNombre(self).then(function(ok) { if (!ok) { if (addNote) addNote.textContent = ''; return Promise.reject(null); } return self.addByNexoId(v, code, x); }).then(function(res) {
         addIdInput.value = '';
         if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = (res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.') : t('ble_req_sent', 'Solicitud enviada a {id}. Aparecerás cuando la acepte.')).replace(/\{id\}/g, v); }
-      }).catch(function(e) { if (e === null) return; if (addNote) { addNote.style.color = '#ff8a80'; addNote.textContent = (e && e.message) || t('ble_req_fail', 'No se pudo enviar la solicitud.'); } });
+      }).catch(function(e) { if (e === null) return; if (e && e.bloqueado) { if (addNote) addNote.textContent = ''; ofreceDesbloquear(e.bloqueado); return; } if (addNote) { addNote.style.color = '#ff8a80'; addNote.textContent = (e && e.message) || t('ble_req_fail', 'No se pudo enviar la solicitud.'); } });
     };
     // 3129: invitar por WhatsApp / TikTok / el menú del teléfono (una invitación nueva por toque: código de un uso, 7 días)
     ['whatsapp', 'tiktok', 'more'].forEach(function(k) {

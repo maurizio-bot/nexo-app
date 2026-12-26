@@ -92,4 +92,6 @@ export default {
   fxg_nuevos: "可以保管你的备份的新联系人：{n}",
   // F-104: bloquear desde la solicitud (bloqueo_ui.js)
   block_note_req: "对方将无法给你发消息、打电话或再次发送请求。",
+  unblock_ask_t: "{name} 在你的屏蔽名单中",
+  unblock_ask_n: "要发送请求，请先取消屏蔽该联系人。",
 };
