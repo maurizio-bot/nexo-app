@@ -13,6 +13,11 @@
 //      repetirlos, y al final no queda conexión de más, espera ni archivo apuntado;
 //  L13/L14 la BAJADA ocupada por lo atrasado (una sola cola para todas las conexiones, a 6 KB/s y a 1,5 KB/s) y los relés sanos: tres textos llegan,
 //      ni un corte, ni un relé en pausa, ni conexión de más al acabar;  L15 lo mismo, con dos relés muertos de verdad: el texto llega en 5 s;
+//  L16 la vieja se cierra con la de al lado aún abriendo y el reintento abre otra: gane quien gane, queda una por relé y la buena no se corta;
+//  L17 cambio de red con la vieja ya cerrada y la de al lado abriendo: no queda ninguna de la red de antes;   L18 un relé que sale de la lista no deja nada;
+//  L19 volver a la app con una subida lenta y sana: ni cortes ni más de dos conexiones de más en total;
+//  L20 todo muerto con un archivo a medias: tras escribir un texto se vuelve a OÍR: una llamada que entra a los 6 s se oye;
+//  L21 bajada ocupada y sana, y los relés no admiten otra conexión: no se corta la que hay y los textos quedan guardados;
 //  L11 en todos: cada texto que se dio por enviado está guardado en un relé, y nadie recibe dos veces lo mismo.
 // Uso: node ladolento.js
 'use strict';
@@ -39,13 +44,13 @@ const salida = console.log;
       cola.ws = w; T.ws[u] = w; T.abre[u] = (T.abre[u] || 0) + 1; T.vivas.add(w);
       T.maxPorRele = Math.max(T.maxPorRele, Array.from(T.vivas).filter((x) => x.u === u).length);
       w.send = (s) => {
-        const m = JSON.parse(s); if (m[0] === 'EVENT' && m[1].kind !== 1059) T.trozos.push(u);
+        const m = JSON.parse(s); if (m[0] === 'REQ' && m[2] && m[2]['#p'] && !w.muerta) (w.subs = w.subs || new Set()).add(m[1]); if (m[0] === 'EVENT' && m[1].kind !== 1059) T.trozos.push(u);
         if (w.muerta || w.soloBaja || w.readyState !== 1) return;
         if (!cola.length) linea.turno.push(cola);
         if (!linea.reloj) { linea.t0 = Date.now(); linea.reloj = setTimeout(saca, 10); }
         cola.push({ b: s.length, f: () => setTimeout(() => { if (w.muerta) return; if (m[0] === 'REQ') w.di(['EOSE', m[1]]); if (m[0] === 'EVENT') { if (!T.guardado.has(m[1].id)) T.guardado.set(m[1].id, Date.now()); w.di(['OK', m[1].id, true, '']); } }, 60) });
       };
-      setTimeout(() => { if (w.readyState || T.sinRed) return; w.readyState = 1; if (w.onopen) w.onopen(); }, 150);
+      w.nace = Date.now(); setTimeout(() => { if (w.readyState || T.sinRed) return; if (T.niega && Array.from(T.vivas).some((x) => x !== w && x.u === u)) { w.readyState = 3; T.vivas.delete(w); if (w.onclose) w.onclose(); return; } w.readyState = 1; if (w.onopen) w.onopen(); }, T.tarda ? T.tarda(u) : 150);
       return w;
     };
     const dd = net._dropDead; net._dropDead = function(...a) { T.cortes++; T.porque.push(a[0].slice(6, 8) + ' ' + a[2] + ' ' + (Date.now() - T.t0)); return dd.apply(net, a); };
@@ -85,6 +90,28 @@ const salida = console.log;
     return { textos: x.map((c) => c.que), llegan: x.map((c) => c.guardado), ms: x.map((c) => c.ms), cortes: T.cortes, porque: T.porque.slice(0, 4), pausas: Array.from(T.net.relays.values()).filter((q) => (q.coolUntil || 0) > 0).length, deMas: T.deMas(), max: T.maxPorRele };
   };
   await caso('l13', 1e6, false, baja(6000, 66)); await caso('l14', 1e6, false, baja(1500, 30)); await caso('l15', 1e6, false, baja(6000, 66, true));
+  await caso('l21', 1e6, false, async (T) => { T.niega = true; return baja(6000, 66)(T); });
+  const latido = (T) => setInterval(() => T.urls.forEach((u) => { const q = T.net.relays.get(u); if (q && !q.ws && Date.now() >= (q.retryAt || 0)) T.net._connect(u); }), 500);
+  const cierra = (T, w) => { w.readyState = 3; T.vivas.delete(w); if (w.onclose) w.onclose(); };
+  const fin = (T) => ({ cortes: T.cortes, porque: T.porque.slice(0, 4), deMas: T.deMas(), max: T.maxPorRele, lados: Array.from(T.net.relays.values()).filter((q) => q.lado).length, abiertas: Array.from(T.net.relays.values()).filter((q) => q.open && q.ws && q.ws.readyState === 1).length });
+  // Un relé con la vieja muerta y la de al lado tardando 8 s en abrir; a los 4 s se cierra la vieja
+  const abriendo = (otra, luego) => async (T) => {
+    T.net.peerReads = () => T.urls.slice(0, 1); T.net._repToV = () => false; T.mata([T.urls[0]]); trae(T, T.urls[2], 300); T.net._linea = () => () => true;
+    T.tarda = () => 8000; const vieja = T.ws[T.urls[0]], c = T.corto('', 'nxb0000002'); await espera(3600); const habia = !!T.net.relays.get(T.urls[0]).lado;
+    T.tarda = () => otra; latido(T); cierra(T, vieja); const x = await luego(T, c); await espera(60000); return Object.assign({ habia }, x, fin(T));
+  };
+  await caso('l16', 1e6, false, abriendo(20000, async () => ({}))); await caso('l16b', 1e6, false, abriendo(150, async () => ({})));
+  await caso('l17', 1e6, false, abriendo(150, async (T) => { const t = Date.now(); T.net._netBurst = null; T.net._applyNetChange('wifi', ['cell']); await espera(15000); return { deAntes: Array.from(T.vivas).filter((w) => w.nace < t).length }; }));
+  await caso('l18', 1e6, false, abriendo(150, async (T) => { const u = T.urls[0]; T.urls.shift(); Object.assign(T.net, { _sparePool: () => [u], _baseRelayUrls: () => T.urls, _listenSpares: () => false, _spareOn: [u], _ownSync: () => {} }); T.net._spareCheck(); await espera(15000); return { deEse: Array.from(T.vivas).filter((w) => w.u === u).length, vuelve: T.net.relays.has(u) }; }));
+  await caso('l19', 4000, true, async (T) => { const v = sube(T, 38); await espera(1500); const n = () => Object.values(T.abre).reduce((a, b) => a + b, 0), a = n(); T.net._probeRelays('al volver a la app'); const s = await v; await espera(30000); return Object.assign({ nuevas: n() - a, relés: s.pointer ? s.pointer.relays.length : s.error }, fin(T)); });
+  // Entra una llamada a los 6 s de todo muerto: el relé la reparte a toda suscripción viva que pida sobres; se apunta cuándo la oye la app
+  for (const [k, bps] of [['l20', 100000], ['l20b', 6000]]) await caso(k, bps, false, async (T) => {
+    T.urls.forEach((u) => { const q = T.net.relays.get(u); q.sub = 'nx1'; q.subPs = ['mia']; q.liveSub = q.sub; }); T.net._subscribe = function(q) { q.sub = 'nx2'; q.subPs = ['mia']; q.liveSub = q.sub; q.ws.subs = new Set(['nx2']); };
+    let oyo = null, veces = 0; T.net._onEvent = (e) => { if (/^f+$/.test(e.id)) { oyo = oyo || Date.now(); veces++; } };
+    T.mata(T.urls); void sube(T, 300); await espera(300); const c = await T.corto(''); await espera(2500); const t0 = Date.now();
+    for (let i = 0; i < 100 && !oyo; i++) { T.vivas.forEach((w) => { if (!w.muerta && w.readyState === 1 && w.subs) w.subs.forEach((x) => w.di(['EVENT', x, { id: 'f'.repeat(64), kind: 1059 }])); }); await espera(100); }
+    return { ms: c.ms, oye: oyo && oyo - t0, veces };
+  });
   const mal = []; let noSalio = 0, lados = 0;
   for (let v = 1; v <= 40; v++) {
     let x = v * 7919; const az = (n) => { x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff; return (x >> 12) % n; };
@@ -112,10 +139,14 @@ const salida = console.log;
   r.L8 = r.l8.copias === 4 && r.l8.relés >= 2 && r.l8.cortes === 0 && r.l8.deMas === 0 && r.l8.textos.every((x) => typeof x === 'number');
   const bajaBien = (x) => !!x.textos && x.textos.every((q) => q === 'llega') && x.llegan.every((m) => m !== null && m <= 5000) && x.deMas <= 0 && x.max <= 2;
   r.L13 = bajaBien(r.l13) && r.l13.cortes === 0 && r.l13.pausas === 0; r.L14 = bajaBien(r.l14) && r.l14.cortes === 0 && r.l14.pausas === 0; r.L15 = bajaBien(r.l15);
+  const una = (x) => x.habia && x.deMas <= 0 && x.max <= 2 && x.lados === 0;
+  r.L16 = [r.l16, r.l16b].every((x) => una(x) && x.abiertas === 4 && x.cortes === 0); r.L17 = una(r.l17) && r.l17.deAntes === 0; r.L18 = r.l18.habia && r.l18.deEse === 0 && !r.l18.vuelve;
+  r.L19 = r.l19.nuevas <= 2 && r.l19.cortes === 0 && r.l19.deMas <= 0; r.L20 = [r.l20, r.l20b].every((x) => x.oye !== null && x.oye <= 1500);
+  r.L21 = !!r.l21.llegan && r.l21.llegan.every((m) => m !== null && m <= 5000) && r.l21.cortes === 0 && r.l21.deMas <= 0;
   r.L9 = r.l9.llegan === 10 && r.l9.maxPorRele <= 2 && r.l9.abre <= 3 && r.l9.deMas === 0;
   r.L10 = r.l10.que === 'no' && r.l10.ms <= 8000;
   r.L11 = todos.every((T) => !T.perdido && T.repetidos === 0);
-  const K = Array.from({ length: 15 }, (_, i) => 'L' + (i + 1));
+  const K = Array.from({ length: 21 }, (_, i) => 'L' + (i + 1));
   r.FALLOS = K.filter((k) => !r[k]).length; r.rojas = K.filter((k) => !r[k]).join(); r.resultado = r.FALLOS ? 'FALLO' : 'OK';
   salida('LADOLENTO ' + JSON.stringify(r)); process.exit(r.FALLOS ? 1 : 0);
 })().catch((e) => { salida('LADOLENTO ' + JSON.stringify({ prueba: 'ladolento', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 500) })); process.exit(1); });

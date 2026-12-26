@@ -974,13 +974,13 @@ export const netPublish = {
         var abierta = function() { return self._ladoAbrio(lados, tSent); }, sube = preguntados.some(function(r) { return r._sube && r._sube.n > 0; });
         self._sendProbe(preguntados, tSent, function(alive) {
           if (done || alive) return;
-          if (lados.length || (duda && sube)) {
-            if (!abierta()) early = setTimeout(function() { if (done || abierta()) return; done = true; terminar(); reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' })); }, LADO_ESPERA_MS);
-            return;
-          }
-          done = true; terminar();
-          self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', preguntados.map(function(r) { return r.url; }), true);
-          reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
+          var cae = function(corta) {
+            done = true; terminar();
+            if (corta) self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', preguntados.map(function(r) { return r.url; }), true);
+            reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
+          };
+          // F-102: con duda no se corta aún; si no hay otra por donde salga y la línea ya no va ocupada (o la ocupa un archivo), que salga por otro camino
+          if (!duda) cae(true); else if (!abierta()) early = setTimeout(function() { if (!done && !abierta() && (sube || !ocupadaE())) cae(!sube); }, LADO_ESPERA_MS);
         });
       }, SEND_SILENT_MS);
       self._quotaNote(ev);

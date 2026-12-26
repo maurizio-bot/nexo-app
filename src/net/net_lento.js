@@ -2,10 +2,10 @@
 // El tiempo solo no lo dice a tiempo, así que no se elige: lo urgente sale por OTRA conexión al mismo relé (_alLado) y la de antes se deja terminar.
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { redRele } from '../core/diag/uso_red.js';
-import { _rnd, _relayHost, RELAY_PROBE_ID, BLOB_KIND } from './net_link_shared.js';
+import { _rnd, _relayHost, RELAY_PROBE_ID, BLOB_KIND, KIND, SEND_SILENT_MS } from './net_link_shared.js';
 var OCUPA_B = 2048, OCUPA_MAX_MS = 60000, SUBE_MIN_BPS = 4096, SUBE_TAPA_MS = 30000;
 export var SUBE_MAX_MS = 90000;
-var LADO_ABRE_MS = 15000, LADO_OYE_MS = 5000, LADO_MIRA_MS = 5000, LADO_MIDE_N = 30, LADO_MIDE_VALE_MS = 10000, LADO_MARGEN = 1.5, LADO_NO_MS = 15000;
+var LADO_ABRE_MS = 15000, LADO_OYE_MS = 5000, LADO_MIRA_MS = 5000, LADO_MIDE_N = 30, LADO_MIDE_VALE_MS = 10000, LADO_MARGEN = 1.5, LADO_NO_MS = 15000, LADO_SORDO_MS = 3000, LADO_ATRAS_S = 120;
 export var LADO_ESPERA_MS = 2000; // lo que un texto espera, tras los 5 s, a que abra la conexión de al lado
 
 export const netLento = {
@@ -35,7 +35,7 @@ export const netLento = {
     if (this._ladoBps && Date.now() - this._ladoBpsAt < SUBE_MAX_MS) t = Math.max(t, LADO_MARGEN * p / this._ladoBps);
     return Math.min(SUBE_MAX_MS, Math.round(t));
   },
-  // La conexión de al lado: una por relé, solo con duda y solo para lo urgente (los sobres; nunca trozos ni suscripciones: no llega nada repetido).
+  // La conexión de al lado: una por relé, solo con duda y solo para lo urgente (los sobres; nunca trozos, y no pide lo atrasado: no llega nada repetido).
   // Al abrir manda lo que esperaba y dos preguntas mínimas seguidas, la segunda de unos 2 KB: lo que tarda de más esa es el ritmo de la línea AHORA, y
   // con él se sabe cuánto puede tardar de verdad lo que la vieja tiene a medias. Si la vieja contesta, se cierra la nueva; si no, la nueva ocupa su
   // sitio (_connect la recoge). ev: lo urgente (puede faltar: solo se quiere saber si la vieja vive). Devuelve si hay una.
@@ -45,13 +45,16 @@ export const netLento = {
       if (!r.ws || !r.open || r.gw || r.lo || r.factory || r.nueva || Date.now() - (r.ladoNoAt || 0) < LADO_NO_MS) return false;
       try { w = typeof self._newSocket === 'function' ? self._newSocket(r.url) : new WebSocket(r.url); } catch (e) {}
       if (!w) return false;
-      L = r.lado = { ws: w, vieja: r.ws, t0: Date.now(), rx: r._rxB || 0, evs: new Map(), ocupa: self._linea(Date.now(), [r]), abierta: false, oyeAt: 0, auth: null };
+      L = r.lado = { ws: w, vieja: r.ws, t0: Date.now(), rx: r._rxB || 0, evs: new Map(), solo: new Set(), ocupa: self._linea(Date.now(), [r]), abierta: false, oyeAt: 0, auth: null };
       L.t = setTimeout(function() { self._ladoFalla(r, L); }, LADO_ABRE_MS);
       w.onerror = function() {}; w.onclose = function() { self._ladoFalla(r, L); };
       w.onmessage = function(m) { self._ladoOye(r, L, m.data); };
       w.onopen = function() {
         L.abierta = true; L.abreAt = Date.now(); clearTimeout(L.t);
-        if (!r.ws || !r.open) { self._connect(r.url); return; } // la vieja ya se cerró
+        if (!r.open) { // la vieja ya se cerró: esta ocupa su sitio, y si el reintento estaba abriendo otra, esa sobra
+          var x = r.ws; r.ws = null; if (x) { x.onopen = x.onmessage = x.onclose = x.onerror = null; try { x.close(); } catch (e) {} }
+          self._connect(r.url); return;
+        }
         L.evs.forEach(function(e, id) { if (r.waits.has(id)) self._ladoManda(r, L, ['EVENT', e]); });
         L.p = 'pb' + bytesToHex(_rnd(4)); self._ladoManda(r, L, ['REQ', L.p, { ids: [RELAY_PROBE_ID], limit: 1 }]);
         if (!self._ladoBps || Date.now() - self._ladoBpsAt > LADO_MIDE_VALE_MS) {
@@ -65,6 +68,14 @@ export const netLento = {
     if (ev && !L.evs.has(ev.id)) { L.evs.set(ev.id, ev); if (L.abierta) self._ladoManda(r, L, ['EVENT', ev]); }
     return true;
   },
+  // Un relé que no contesta la pregunta mínima: con la línea ocupada o algo suyo en plazo de subir no se corta. 'espera': ya hay dos de al lado en
+  // total (no se abre una por relé: cada una gasta unos KB en saludar) o el ritmo medido dice que aún va a tiempo; 'lado': lo decide la suya
+  _ladoMira(r, ocupada) {
+    var n = 0, plazo = this._ladoHasta(r) > Date.now(); if (!ocupada && !plazo) return '';
+    this.relays.forEach(function(x) { if (x.lado) n++; });
+    if (!r.lado && (plazo || n >= 2)) return 'espera';
+    return this._alLado(r) ? 'lado' : '';
+  },
   // ¿Alguna abrió (o ya ocupa el sitio)?
   _ladoAbrio(rs, desde) { return rs.some(function(r) { return r.lado ? r.lado.abierta : (r.ladoNoAt || 0) < desde; }); },
   _ladoManda(r, L, arr) { try { var s = JSON.stringify(arr); L.ws.send(s); redRele(r, s, true); return true; } catch (e) { return false; } },
@@ -72,13 +83,14 @@ export const netLento = {
   _ladoLleva(r, arr) {
     var L = r.lado; if (!L || !L.abierta || arr[0] !== 'EVENT' || !arr[1] || arr[1].kind === BLOB_KIND) return false;
     if (!this._ladoManda(r, L, arr)) return false;
-    L.evs.set(arr[1].id, arr[1]); return true;
+    if (!L.evs.has(arr[1].id)) L.solo.add(arr[1].id); L.evs.set(arr[1].id, arr[1]); return true;
   },
   _ladoOye(r, L, data) {
     if (r.lado !== L) return;
     var m = null, now = Date.now(); try { m = JSON.parse(data); } catch (e) {} if (!Array.isArray(m)) return;
     redRele(r, data, false);
     if (m[0] === 'AUTH') { L.auth = data; return; } // su reto vale cuando ocupe el sitio de la vieja
+    if (m[0] === 'EVENT') { if (L.sub && m[1] === L.sub && m[2]) this._onEvent(m[2]); return; }
     if (m[0] === 'OK') {
       if (!m[2] && /^auth-required/i.test(String(m[3] || ''))) return;
       L.oyeAt = now;
@@ -90,6 +102,14 @@ export const netLento = {
     L.oyeAt = now;
     if (m[1] === L.p) L.pAt = now; else { this._ladoBps = L.pgB * 1000 / Math.max(1, now - (L.pAt || L.abreAt)); this._ladoBpsAt = now; L.pg = null; }
     if (L.pAt && !L.pg) this._ladoJuzga(r, L);
+  },
+  // La vieja calla y aún tiene plazo para acabar de subir: si está muerta, hasta entonces no se oiría nada (una llamada que entra). La de al lado
+  // escucha mientras las mismas etiquetas, solo lo de ahora (30 s de margen). Sin r: la marca de lo oído de este relé no se mueve, así que al ocupar
+  // el sitio se pide todo desde donde iba la vieja
+  _ladoEscucha(r, L) {
+    if (L.sub || !r.sub || !r.subPs || !r.subPs.length) return;
+    var now = Date.now(); L.sub = 'nl' + bytesToHex(_rnd(6));
+    this._ladoManda(r, L, ['REQ', L.sub, { kinds: [KIND], '#p': r.subPs, since: Math.floor(Math.max(now - LADO_ATRAS_S * 1000, Math.min(L.t0, r.rxAt || L.t0)) / 1000) - 30 }]);
   },
   // Hasta cuándo puede tardar lo que la vieja tiene a medias, con el ritmo medido
   _ladoHasta(r) { var s = r._sube; return s && s.n > 0 && this._ladoBps ? Math.min(s.at + LADO_MARGEN * (this._subeB || 0) * 1000 / this._ladoBps, s.at + SUBE_MAX_MS) : 0; },
@@ -106,22 +126,37 @@ export const netLento = {
     if ((b > 0 || now - (r.rxAt || 0) < 2000) && now - (L.rxAt || L.t0) < LADO_MIRA_MS) { otra(LADO_MIRA_MS - now + (L.rxAt || L.t0)); return; }
     L.rx = r._rxB || 0; L.rxAt = now;
     if (b >= OCUPA_B && now - L.t0 < OCUPA_MAX_MS) { otra(LADO_MIRA_MS); return; } // sigue trayendo lo atrasado: la respuesta hace cola detrás
-    if (midiendo) { otra(LADO_MIRA_MS); return; }
     var hasta = self._ladoHasta(r);
+    if (midiendo || hasta > now + LADO_SORDO_MS) self._ladoEscucha(r, L);
+    if (midiendo) { otra(LADO_MIRA_MS); return; }
     if (hasta > now) { otra(Math.min(LADO_MIRA_MS, hasta - now)); return; }
     var otros = []; self.relays.forEach(function(x) { if (x !== r && x.open && x.ws && !x.lado && x._sube && x._sube.n > 0 && self._ladoHasta(x) <= now) otros.push(x); }); // la medida vale para todos
     self._dropDead(r.url, r, 'calla y la de al lado contesta');
     otros.forEach(function(x) { if (x.ws) self._dropDead(x.url, x, 'calla con la línea libre'); });
   },
-  _ladoFin(r) { var L = r.lado; if (!L) return; r.lado = null; clearTimeout(L.t); L.ws.onopen = L.ws.onmessage = L.ws.onclose = L.ws.onerror = null; try { L.ws.close(); } catch (e) {} },
-  // La de al lado no abre o se cierra: puede ser la red entera. Con un archivo a medias y a tiempo aún, la vieja sigue (no se prueba otra en
+  // Cierra la de al lado. Lo que solo iba por ella y no contestaron sale por la que queda (si la vieja ya no es la misma, todo lo pendiente); sin
+  // ninguna abierta, o si fuera (se cierra todo, cambia la red o el relé sale de la lista), se da por no enviado ya
+  _ladoFin(r, fuera) {
+    var self = this, L = r.lado, w; if (!L) return; r.lado = null; clearTimeout(L.t);
+    w = L.ws; w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(); } catch (e) {}
+    L.evs.forEach(function(e, id) {
+      var f = r.waits.get(id); if (!f) return;
+      if (!fuera && r.open && r.ws && ((r.ws === L.vieja && !L.solo.has(id)) || self._send(r, ['EVENT', e]))) return;
+      r.waits.delete(id); try { f(false, 'conexión muerta'); } catch (x) {}
+    });
+  },
+  // La de al lado no abre o se cierra: puede ser la red entera. Con un archivo a medias y a tiempo aún, o la línea ocupada, la vieja sigue (no se prueba otra en
   // LADO_NO_MS); si no, se decide como siempre
   _ladoFalla(r, L) {
     if (r.lado !== L) return;
     var vive = Math.max(r.okAt || 0, r.probeOkAt || 0) > L.t0; this._ladoFin(r); r.ladoNoAt = Date.now();
-    if (r.ws && r._sube && r._sube.n > 0 && r.ladoNoAt < r._sube.at + LADO_ABRE_MS + this._subeTarda()) return;
-    if (vive || !r.ws) { L.evs.forEach(function(e, id) { if (!r.ws && r.waits.has(id)) { var f = r.waits.get(id); r.waits.delete(id); f(false, 'conexión muerta'); } }); return; }
-    this._dropDead(r.url, r, 'calla y no abre otra');
+    if (r.ws && (r._sube && r._sube.n > 0 && r.ladoNoAt < r._sube.at + LADO_ABRE_MS + this._subeTarda())) return;
+    if (vive || !r.ws) return;
+    var self = this, mira = function() { // con la bajada ocupada se vuelve a mirar: la respuesta de la vieja hace cola
+      if (r.ws !== L.vieja || !r.open || r.lado || Math.max(r.okAt || 0, r.probeOkAt || 0) > L.t0) return;
+      if (L.ocupa()) setTimeout(mira, LADO_MIRA_MS); else self._dropDead(r.url, r, 'calla y no abre otra');
+    }, queda = L.t0 + SEND_SILENT_MS - Date.now(); // antes de una ventana entera no se sabe si está ocupada
+    if (queda > 0) setTimeout(mira, queda); else mira();
   },
   // Al cortar la vieja, lo que lleva la de al lado sigue esperando su respuesta por ella
   _sueltaWaits(r, msg) {
@@ -130,7 +165,7 @@ export const netLento = {
   // _connect: la de al lado, ya abierta, ocupa el sitio. Devuelve su socket y, luego, su reto de identificación
   _ladoToma(r) {
     var L = r.lado; if (!L || !L.abierta) return null;
-    r.lado = null; clearTimeout(L.t); r._ladoReto = L.auth; return L.ws;
+    r.lado = null; clearTimeout(L.t); if (L.sub) this._ladoManda(r, L, ['CLOSE', L.sub]); r._ladoReto = L.auth; return L.ws;
   },
   _subiendo() { return (this._subeB || 0) > 0 && Date.now() - this._subeAv < Math.min(SUBE_TAPA_MS, this._subeTarda()); },
 };

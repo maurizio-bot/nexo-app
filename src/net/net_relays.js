@@ -113,7 +113,7 @@ export const netRelays = {
     if (!ws) { r.ws = null; r.open = false; r.torWait = true; r.retryAt = Date.now() + 3000; return; }
     r.ws = ws; r.open = false; r.challenge = null; // F-33: el reto es de cada conexión (firmar el de la anterior era un AUTH fallido por clave)
     ws.onopen = function() {
-      r.open = true; r.backoff = 2000; r.openedAt = Date.now(); r.rxAt = r.openedAt; r.fails = 0; r.eoseOnce = false; self._relUpAt = r.openedAt; // _relUpAt: puerta de llegadas
+      r.open = true; r.backoff = 2000; r.openedAt = Date.now(); r.rxAt = r.openedAt; r.fails = 0; r.eoseOnce = false; self._ladoFin(r); self._relUpAt = r.openedAt; // _relUpAt: puerta de llegadas
       medAbre(r); if (!r.gw) self._salidaTick(); // F-BTSINRED-b
       self._peersDownCancel(); // 06-12: volvió uno dentro del margen de la caída
       self._spareCheck(); // 3114: volvió uno de los de siempre → quizá sobra el de reserva
@@ -330,7 +330,7 @@ export const netRelays = {
     if (self._spareOn.length && baseOpen >= want) {
       var drop = self._spareOn.splice(0);
       // 3355: se dejan de usar para publicar, pero se siguen ESCUCHANDO (otro contacto puede estar publicando ahí)
-      drop.forEach(function(u) { var r = self.relays.get(u); if (r && self._listenSpares()) { r.lo = true; return; } if (r && r.ws) { medCierra(r, 'fuera'); r.ws.onclose = null; r.ws.onopen = null; try { r.ws.close(); } catch (e) {} } self.relays.delete(u); });
+      drop.forEach(function(u) { var r = self.relays.get(u); if (r && self._listenSpares()) { r.lo = true; return; } if (r) self._ladoFin(r, true); if (r && r.ws) { medCierra(r, 'fuera'); r.ws.onclose = null; r.ws.onopen = null; try { r.ws.close(); } catch (e) {} } self.relays.delete(u); });
       console.log('[NET] Los relés de siempre vuelven a estar bien: suelto los de reserva (' + drop.map(_relayHost).join(', ') + ')'); // i18n-ok: registro
       try { self._bgConfig(); } catch (e) {}
       self._ownSync(); // 3151: si el lector era uno de reserva, otro
@@ -346,7 +346,7 @@ export const netRelays = {
     var on = this.relayUrls();
     return this._sparePool().filter(function(u) { return on.indexOf(u) < 0; });
   },
-  _closeAll() { var self = this; self.relays.forEach(function(r) { _sinRelevo(r); self._ladoFin(r); try { if (r.ws) r.ws.close(); } catch (e) {} }); },
+  _closeAll() { var self = this; self.relays.forEach(function(r) { _sinRelevo(r); self._ladoFin(r, true); try { if (r.ws) r.ws.close(); } catch (e) {} }); },
   _send(r, arr) { try { if (r.ws && r.open) { if (r.lado && this._ladoLleva(r, arr)) return true; var s = JSON.stringify(arr); r.ws.send(s); redRele(r, s, true); if (arr[0] === 'EVENT') r._evAt = Date.now(); this._apuntaSalida(r, arr); return true; } } catch (e) {} return false; }, // _evAt: para puntuar el tiempo hasta el OK
   // T-RELEMUDO (25-12): cuándo salió cada sobre y cada pregunta mínima, para saber de QUÉ es la respuesta que llega
   _apuntaSalida(r, arr) {
@@ -366,10 +366,10 @@ export const netRelays = {
       var ws = r.ws, sub = 'pb' + bytesToHex(_rnd(4));
       r.probing = true; var ocupada = self._linea(t0, [r]);
       self._send(r, ['REQ', sub, { ids: [RELAY_PROBE_ID], limit: 1 }]);
-      setTimeout(function() {
+      setTimeout(function mira() {
         r.probing = false;
         if (r.ws !== ws || !r.open) return;            // ya se cerró o se reconectó entretanto
-        if ((r.rxAt || 0) < t0 && ocupada() && self._alLado(r)) return; // F-102: la de al lado decide
+        var que = (r.rxAt || 0) < t0 ? self._ladoMira(r, ocupada()) : ''; if (que === 'espera') { r.probing = true; setTimeout(mira, RELAY_PROBE_MS); } if (que) return; // F-102
         if ((r.rxAt || 0) < t0) self._dropDead(u, r, why);
         else self._send(r, ['CLOSE', sub]);
       }, RELAY_PROBE_MS);
@@ -437,7 +437,7 @@ export const netRelays = {
     var solapa = (t === 'wifi' || t === 'eth') && Date.now() < (self._solapaHasta || 0); // F-88: los datos de antes aún valen unos segundos
     self.relays.forEach(function(r, u) {
       if (r.gw) return;   // los puentes Bluetooth no dependen de la red del teléfono
-      r.sideN = 0; // 01-12: el apartado creciente vuelve a empezar con la red nueva
+      self._ladoFin(r, true); r.sideN = 0; // 01-12: el apartado creciente vuelve a empezar con la red nueva
       // F-17 S5: al que no abría, la red nueva le da UN intento (lo adelanta _neverSoon en el latido), no otra ráfaga: sus fallos siguen contando
       if (self._neverOpens(r)) { if (r.ws) self._dropDead(u, r, 'cambio de red'); return; }
       r.fails = 0; // 3114: los fallos de la red vieja no cuentan para la reserva
@@ -503,7 +503,7 @@ export const netRelays = {
     if (ws) { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(); } catch (e) {} }
     if (was) medCierra(r, why);
     r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.openedAt = 0; r.probing = false; r.eoseOnce = false;
-    if (/^cambio de/.test(why)) this._ladoFin(r); this._sueltaWaits(r, 'conexión muerta');
+    if (/^cambio de/.test(why)) this._ladoFin(r, true); this._sueltaWaits(r, 'conexión muerta');
     if (was && !this.online()) { console.log('[NET] Sin relés: internet no disponible'); this._ownNetAt = Date.now(); this._deafStart(this._ownNetAt); this._peersDownSoon(); }
     r.retryAt = 0; r.backoff = 2000;
     this._connect(url);

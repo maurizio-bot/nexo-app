@@ -73,7 +73,7 @@ const salida = console.log;
     ...['', 'llamada'].map(async (prio) => { const T = mk(20000); T.mata.n = 2; void sube(T, 300, 10000).catch(() => null); await new Promise((ok) => setTimeout(ok, 300)); const t0 = Date.now(), c = await T.corto(prio); return { corto: c, ms: Date.now() - t0, muertos: T.mata.quien.join() }; }),
   ]), 600000);
   casos.forEach((c, i) => { r['v' + (i + 1)] = c; });
-  r.V1 = casos[0].copias === 2 && casos[0].quedan === 'r1,r2' && casos[0].igual;
+  r.V1 = casos[0].copias === 2 && casos[0].kb <= 125 && casos[0].ms <= 23000 && casos[0].quedan === 'r1,r2' && casos[0].igual;
   r.V2 = casos[1].copias === 4 && casos[1].quedan === 'r3,r4' && casos[1].igual && casos[1].ms < 15000;
   r.V3 = casos[2].copias === 4 && casos[2].quedan === 'r3,r4' && casos[2].igual;
   r.V4 = casos[3].copias === 4 && casos[3].quedan === 'r3,r4' && casos[3].igual;

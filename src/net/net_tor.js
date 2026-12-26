@@ -132,7 +132,7 @@ export const netTor = {
     }
     // 13A: al cambiar «Usar Tor siempre», las conexiones a los relés se rehacen por el camino que toca (Tor o directo)
     var self = this;
-    this.relays.forEach(function(r, u) { if (!r.gw && r.ws) { try { self._dropDead(u, r, 'cambio de camino (Tor)'); } catch (e) {} } });
+    this.relays.forEach(function(r, u) { self._ladoFin(r, true); if (!r.gw && r.ws) { try { self._dropDead(u, r, 'cambio de camino (Tor)'); } catch (e) {} } });
   },
   // 3046 (diagnóstico S24 APK 3033 13-11: videollamada por internet sin imagen y ni una línea de Tor en el registro): estado
   // de Tor en palabras, para el diagnóstico (cabecera ESTADO y línea de la llamada)
