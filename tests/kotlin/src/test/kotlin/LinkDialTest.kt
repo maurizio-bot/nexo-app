@@ -16,7 +16,7 @@ class LinkDialTest {
     private val v = JSONObject(File("../vectores/link_dial.json").readText())
 
     private fun ins(a: JSONArray): List<LinkFsm.In> = (0 until a.length()).map { val o = a.getJSONObject(it); LinkFsm.In(o.getString("mac"), o.getBoolean("connected"), o.getBoolean("subscribed"), o.getInt("mtu"), o.optBoolean("coded"), o.optString("nx")) }
-    private fun wants(a: JSONArray): List<LinkDial.WantIn> = (0 until a.length()).map { val o = a.getJSONObject(it); LinkDial.WantIn(o.getString("nx"), o.getInt("prio"), o.optString("why"), o.optLong("manual"), o.optLong("alive")) }
+    private fun wants(a: JSONArray): List<LinkDial.WantIn> = (0 until a.length()).map { val o = a.getJSONObject(it); LinkDial.WantIn(o.getString("nx"), o.getInt("prio"), o.optString("why"), o.optLong("manual"), o.optLong("alive"), o.optBoolean("carga"), o.optString("eq")) }
 
     private fun apply(f: LinkCore, e: JSONArray): List<LinkCore.Out> = when (e.getString(0)) {
         "seen" -> f.seen(e.getString(1), e.getString(2), e.getInt(3), e.getBoolean(4), e.getLong(5))
@@ -32,6 +32,7 @@ class LinkDialTest {
         "btOff" -> f.btOff(e.getLong(1))
         "btOn" -> f.btOn(e.getLong(1))
         "setWants" -> f.setWants(e.getString(1), wants(e.getJSONArray(2)), e.getLong(3), e.getLong(4))
+        "visible" -> f.visible(e.getBoolean(1), e.getLong(2))
         "drop" -> f.drop(e.getString(1), e.getString(2), e.getLong(3))
         else -> fail("evento desconocido en los vectores: " + e.getString(0))
     }
@@ -79,7 +80,8 @@ class LinkDialTest {
         val mias = mapOf<String, Long>("T_CONNECT_MS" to LinkConf.T_CONNECT_MS, "T_SETUP_MS" to LinkConf.T_SETUP_MS, "T_ECO_MS" to LinkConf.T_ECO_MS, "T_ECO_VIVO_MS" to LinkConf.T_ECO_VIVO_MS, "ECO_MAX" to LinkConf.ECO_MAX.toLong(), "T_JUMP_MS" to LinkConf.T_JUMP_MS, "JUMP_MAX" to LinkConf.JUMP_MAX.toLong(), "T_HOLD_MS" to LinkConf.T_HOLD_MS, "T_YIELD_MS" to LinkConf.T_YIELD_MS,
             "T_YIELD_JITTER_MS" to LinkConf.T_YIELD_JITTER_MS, "YIELD_CALM_X" to LinkConf.YIELD_CALM_X, "T_WANT_TTL_MS" to LinkConf.T_WANT_TTL_MS, "T_CEDE_MIN_MS" to LinkConf.T_CEDE_MIN_MS,
             "T_CEDE_HOLD_MS" to LinkConf.T_CEDE_HOLD_MS, "T_REDIAL_MS" to LinkConf.T_REDIAL_MS, "T_TRIM_MS" to LinkConf.T_TRIM_MS, "T_DIAL_START_MS" to LinkConf.T_DIAL_START_MS, "T_BACK_MS" to LinkConf.T_BACK_MS,
-            "T_STABLE_MS" to LinkConf.T_STABLE_MS, "LINK_WAIT_MS" to LinkConf.LINK_WAIT_MS)
+            "T_STABLE_MS" to LinkConf.T_STABLE_MS, "LINK_WAIT_MS" to LinkConf.LINK_WAIT_MS,
+            "PASO_BASE_MS" to LinkConf.PASO_BASE_MS, "PASO_MAX_MS" to LinkConf.PASO_MAX_MS, "PASO_SIRVIO_MS" to LinkConf.PASO_SIRVIO_MS, "PASO_VUELTA_MS" to LinkConf.PASO_VUELTA_MS, "PASO_VUELTAS" to LinkConf.PASO_VUELTAS.toLong())
         assertEquals(mias.keys, conf.keySet(), "las constantes del gemelo y las de LinkConf.kt no son las mismas")
         for ((k, x) in mias) assertEquals(conf.getLong(k), x, k)
     }

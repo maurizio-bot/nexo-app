@@ -13,6 +13,7 @@ const Cap = require('./link_cap.js');
 const CONF = {
   T_CONNECT_MS: 12000, T_SETUP_MS: 6000, T_ECO_MS: 10000, T_ECO_VIVO_MS: 1000, ECO_MAX: 3, T_JUMP_MS: 10000, JUMP_MAX: 3, T_HOLD_MS: 20000, T_YIELD_MS: 3000, T_YIELD_JITTER_MS: 1000, YIELD_CALM_X: 3, T_WANT_TTL_MS: 600000,
   T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_BACK_MS: 20000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000,
+  PASO_BASE_MS: 60000, PASO_MAX_MS: 900000, PASO_SIRVIO_MS: 600000, PASO_VUELTA_MS: 3000, PASO_VUELTAS: 3,
 };
 const PENDIENTE = 3, CHAT = 2;
 const idCon = (l) => l.mac + ' ' + l.connAt;
@@ -23,6 +24,34 @@ const esNx = (nx) => /^nx[0-9a-z]{8}$/.test(nx);
 const esAnon = (nx) => /^a:[0-9a-f]{12}$/.test(nx);
 const num = (v) => (typeof v === 'number' && isFinite(v) ? Math.trunc(v) : 0);
 
+// La espera creciente de las conexiones DE PASO, por equipo (su dirección o su código): ver LinkDial.kt (PasoEspera)
+const PASO_TOPE = 400, MEM_TTL_MS = 3600000;
+class PasoEspera {
+  constructor() { this.de = new Map(); this.enCurso = new Set(); }
+  olvida() { this.de.clear(); this.enCurso.clear(); }
+  llama(mac) { if (this.enCurso.size > PASO_TOPE) this.enCurso.clear(); this.enCurso.add(mac); }
+  hasta(mac, now) { const p = this.de.get(mac); return !p || now - p.at > MEM_TTL_MS ? 0 : p.hasta; }
+  es(mac, eq, now) {
+    const a = this.de.get(mac), b = eq ? this.de.get(eq) : null;
+    const p = !a ? b || { n: 0, hasta: 0, at: now, listoAt: 0, vueltaAt: 0, cortes: 0, cortesAt: 0 } : !b || a.hasta >= b.hasta ? a : b;
+    this._pon(mac, p); if (eq) this._pon(eq, p);
+  }
+  listo(mac, now) { const p = this.de.get(mac); if (p) { p.listoAt = now; p.at = now; } }
+  pasa(mac, what, now) {
+    const p = this.de.get(mac); if (!p) return;
+    if (what === 'caida') { p.n = 0; p.hasta = 0; p.cortes = 0; p.at = now; return; }
+    if (what === 'identidad' || what === 'listo' || !this.enCurso.delete(mac)) return;
+    if (now - p.at > MEM_TTL_MS) p.n = 0;
+    const corto = what === 'vida_corta';
+    if (corto) { if (now - p.cortesAt >= CONF.PASO_SIRVIO_MS) { p.cortes = 0; p.cortesAt = now; } p.cortes++; }
+    const sirvio = p.cortes <= CONF.PASO_VUELTAS && (corto || (p.listoAt > p.vueltaAt && now - p.listoAt < CONF.PASO_SIRVIO_MS && what !== 'medio_muerto' && what !== 'sin_respuesta'));
+    if (sirvio) { if (!corto) p.vueltaAt = now; p.hasta = now + CONF.PASO_VUELTA_MS; }
+    else { p.n++; p.hasta = now + Math.min(CONF.PASO_MAX_MS, CONF.PASO_BASE_MS * Math.pow(2, Math.min(p.n - 1, 10))); }
+    p.at = now;
+  }
+  _pon(k, p) { this.de.delete(k); this.de.set(k, p); if (this.de.size > PASO_TOPE) this.de.delete(this.de.keys().next().value); }
+}
+
 class LinkDial {
   constructor(azar) {
     const f = typeof azar === 'function' ? azar : Math.random;
@@ -30,6 +59,7 @@ class LinkDial {
     this.mem = new LinkMemory(this.azar);
     this.app = new Map(); this.tray = new Map();   // contacto → deseo, por quién lo pide
     this.appAt = 0; this.addOpenUntil = 0;
+    this.paso = new PasoEspera(); this.oculta = false; this.vistaAt = 0;
     this.setupOtra = new Map();     // F-193: conexión mía (dirección y hora) → desde cuándo cuenta su segundo plazo
     this.eco = new Map();           // F-189: conexión mía (dirección y hora) → veces cortada por repetida (c) y preguntada antes (n, la última en at)
     this.tardes = new Map();        // F-193: contacto → plazos vencidos tarde desde la última vez que estuvo listo
@@ -56,7 +86,8 @@ class LinkDial {
     for (const w of list || []) {
       const nx = normNx(w && w.nx); if (!esNx(nx) && !esAnon(nx)) continue;
       const prev = cur.get(nx), prio = Math.max(0, Math.min(4, num(w.prio)));
-      m.set(nx, { nx, prio, why: String(w.why || ''), since: prev ? prev.since : now });
+      m.set(nx, { nx, prio, why: String(w.why || ''), since: prev ? prev.since : now, carga: !!w.carga, ya: w.why === 'agregar' });
+      if (esAnon(nx)) this.paso.es(nx.slice(2), normNx(w.eq), now);
       const man = num(w.manual); if (man > 0 && this.manualSeen.get(nx) !== man) { this.manualSeen.set(nx, man); this.manual.add(nx); }
       const al = num(w.alive); if (al > 0 && this.aliveSeen.get(nx) !== al) { this.aliveSeen.set(nx, al); this.mem.alive(nx, now); }
     }
@@ -64,6 +95,8 @@ class LinkDial {
     for (const k of [...this.manualSeen.keys()]) if (!this.app.has(k) && !this.tray.has(k)) { this.manualSeen.delete(k); this.manual.delete(k); }
     for (const k of [...this.aliveSeen.keys()]) if (!this.app.has(k) && !this.tray.has(k)) this.aliveSeen.delete(k);
   }
+  /** La app está a la vista o no: solo se apunta; al volver, decide la lista nueva. */
+  visible(on, now) { if (on && this.oculta) this.vistaAt = now; this.oculta = !on; }
   /** La app suelta a ese contacto (cámara, conexión de paso sin uso, contacto borrado): se cortan sus enlaces y no se le llama en T_HOLD. */
   drop(nx, why, now) {
     const k = normNx(nx); if (!esNx(k) && !esAnon(k)) return;
@@ -72,6 +105,7 @@ class LinkDial {
   /** Lo que la máquina del enlace apunta de un enlace de ese contacto (LinkFsm `note`). */
   note(nx, mac, what, now) {
     const k = normNx(nx), prisa = this._hurry(k, now);
+    this.paso.pasa(normMac(mac), what, now);
     if (what === 'listo') { this.mem.alive(k, now); this.manual.delete(k); this.redial.delete(k); this.back.delete(k); this.connFail.delete(k); this.tardes.delete(k); }
     else if (what === 'caida') this.redial.set(k, now + Math.floor(this.azar() * CONF.T_REDIAL_MS));
     else if (what === 'medio_muerto' || what === 'sin_respuesta') this.mem.fail(k, 'medio_muerto', now, prisa);
@@ -81,7 +115,7 @@ class LinkDial {
     else { if (what === 'conexion' || !['conexion', 'sin_servicio', 'medio_muerto', 'vida_corta', 'a_medias', 'identidad'].includes(what)) this.connFail.set(k, now); this.mem.fail(k, what, now, prisa); }
     if (this.pending && this.pending.mac === normMac(mac)) this.pending = null;
   }
-  btOn() { this.mem.btOn(); this.hold.clear(); this.redial.clear(); this.elig.clear(); this.back.clear(); this.connFail.clear(); this.tardes.clear(); this.pending = null; }
+  btOn() { this.mem.btOn(); this.hold.clear(); this.redial.clear(); this.elig.clear(); this.back.clear(); this.connFail.clear(); this.tardes.clear(); this.paso.olvida(); this.pending = null; }
   memJson(now, wall) { return this.mem.toJson(now, wall); }
   memLoad(text, now, wall) { return this.mem.fromJson(text, now, wall); }
 
@@ -94,6 +128,8 @@ class LinkDial {
     if (t > now) { pausedUntil = t; why = mv.noServiceUntil > now ? 'sin_servicio' : 'fallo'; }
     const h = this.hold.get(k);
     if (h && h.until > now && h.until > pausedUntil) { pausedUntil = h.until; why = h.why; }
+    const p = w && esAnon(k) ? this._esperaPaso(w, now) : 0;
+    if (p > now && p > pausedUntil) { pausedUntil = p; why = 'fallo'; }
     const frozenUntil = mv.frozen ? mv.frozenUntil : 0;
     if (frozenUntil > 0) why = mv.frozenWhy || 'medio_muerto';
     return { want: w ? w.prio : -1, pausedUntil, frozenUntil, why, fails: mv.n, frozenCount: mv.frozenCount };
@@ -108,6 +144,7 @@ class LinkDial {
     const live = v.links.filter((l) => !l.cutting), cutMacs = new Set();
     const cut = (mac, why) => { if (!cutMacs.has(mac)) { cutMacs.add(mac); acts.push({ t: 'cut', mac, why }); } };
     const vivo = (l) => !cutMacs.has(l.mac);
+    for (const l of live) if (l.ok) this.paso.listo(l.mac, now);
     // 0. lo que la app mandó soltar
     // («a:<dirección>» = esa dirección, sea de quien sea ya: la app la pidió «de paso» y resultó no hacer falta)
     // «a:<dirección>» = una conexión de paso: se corta solo si para la máquina SIGUE sin dueño (si ya probó ser un contacto es SU enlace:
@@ -127,7 +164,7 @@ class LinkDial {
     for (const l of live) {
       if (l.role !== 'c' || !vivo(l)) continue;
       if (!l.connected) {
-        if (now - l.at >= CONF.T_CONNECT_MS) { this.connFail.set(l.nx, now); this.mem.fail(l.nx, 'conexion', now, this._hurry(l.nx, now)); cut(l.mac, 'conexion'); }
+        if (now - l.at >= CONF.T_CONNECT_MS) { this.connFail.set(l.nx, now); this.mem.fail(l.nx, 'conexion', now, this._hurry(l.nx, now)); this.paso.pasa(l.mac, 'conexion', now); cut(l.mac, 'conexion'); }
         else this._wakeAt(l.at + CONF.T_CONNECT_MS);
       } else if (!l.setUp) {
         // conectó y nadie termina la puesta en marcha: con su servicio a la vista es «la radio acepta y su proceso no contesta»
@@ -140,7 +177,7 @@ class LinkDial {
         if (gracia && !this.setupOtra.has(x)) { this.setupOtra.set(x, now); this._wakeAt(now + CONF.T_SETUP_MS); }
         else {
           if (l.noService || !v.links.some((o) => o.nx === l.nx && o.ok && vivo(o))) this.mem.fail(l.nx, l.noService ? 'sin_servicio' : gracia ? 'a_medias' : 'medio_muerto', now, this._hurry(l.nx, now));
-          cut(l.mac, 'a_medias');
+          this.paso.pasa(l.mac, 'a_medias', now); cut(l.mac, 'a_medias');
         }
       }
     }
@@ -203,13 +240,14 @@ class LinkDial {
       const mac = anon ? nx.slice(2) : (c && c.near ? c.mac : '');
       if (!mac) { this.elig.delete(nx); continue; }             // no está cerca: no se intenta
       if (macsUsadas.has(mac) || cutMacs.has(mac)) continue;     // esa dirección ya tiene un enlace (p. ej. uno sin dueño)
+      if (anon && !w.carga && (this.oculta || this.appAt < this.vistaAt)) continue; // app detrás y nada esperando, o recién vuelta y aún sin su lista (LinkDial.kt)
       const manual = this.manual.has(nx), prisa = manual || w.prio >= PENDIENTE;
       if (c) { const cf = this.connFail.get(nx); if (cf != null) { if (c.seenAt <= cf) continue; else this.connFail.delete(nx); } } // falló la conexión: hasta verlo de nuevo (también con gesto del usuario)
       if (!manual) {
         const h = this.hold.get(nx);
         if (h && h.until > now && !(h.why === 'cede' && prisa)) { this._wakeAt(h.until); continue; }
         const volvio = this.back.has(nx) && !this.mem.isFrozen(nx, now);
-        const t = this.mem.nextAt(nx, prisa);
+        const t = Math.max(this.mem.nextAt(nx, prisa), anon ? this._esperaPaso(w, now) : 0);
         if (t > now && !volvio) { this._wakeAt(t); continue; }
         const rd = this.redial.get(nx) || 0;
         if (rd > now && !volvio) { this._wakeAt(rd); continue; }
@@ -237,7 +275,7 @@ class LinkDial {
         break;
       }
       for (const key of plan.close) cut(key, 'tope');
-      acts.push({ t: 'connect', mac, nx, coded: !!(c && c.coded) });
+      acts.push({ t: 'connect', mac, nx, coded: !!(c && c.coded) }); if (anon && !this._aLaVista(w, now)) this.paso.llama(mac);
       this.pending = { mac, nx, at: now }; this._wakeAt(now + CONF.T_DIAL_START_MS);
       this.manual.delete(nx); this.elig.delete(nx); this.back.delete(nx);
       break;
@@ -252,6 +290,8 @@ class LinkDial {
   }
 
   // ── por dentro ──
+  _aLaVista(w, now) { return !this.oculta && (w.ya || now < this.addOpenUntil); } // «Agregar» a la vista no espera (dueño 11-11)
+  _esperaPaso(w, now) { return this._aLaVista(w, now) ? 0 : this.paso.hasta(w.nx.slice(2), now); }
   // F-189: abrí yo las dos (lo demás es eco). Se queda la misma siempre, y solo después de que conteste ahora mismo; si no, no se corta ninguna
   _sinEco(ls, eco, acts, cut, now) {
     const desde = Math.max(...ls.filter(eco).map((l) => l.connAt)) + CONF.T_ECO_MS;
@@ -272,7 +312,7 @@ class LinkDial {
   _wakeAt(t) { if (t > 0 && (this.wake === 0 || t < this.wake)) this.wake = t; }
   _merged(now) {
     const W = new Map();
-    const add = (m) => { for (const w of m.values()) { const o = W.get(w.nx); if (!o) W.set(w.nx, { nx: w.nx, prio: w.prio, since: w.since }); else { if (w.prio > o.prio) o.prio = w.prio; if (w.since < o.since) o.since = w.since; } } };
+    const add = (m) => { for (const w of m.values()) { const o = W.get(w.nx); if (!o) W.set(w.nx, { nx: w.nx, prio: w.prio, since: w.since, carga: w.carga, ya: w.ya }); else { if (w.prio > o.prio) o.prio = w.prio; if (w.since < o.since) o.since = w.since; } } };
     if (this.appAt > 0 && now - this.appAt <= CONF.T_WANT_TTL_MS) add(this.app);
     add(this.tray);
     return W;

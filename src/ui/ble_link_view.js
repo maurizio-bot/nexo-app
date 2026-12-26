@@ -427,6 +427,20 @@ export var BLE_LINK_VIEW_METHODS = {
   _linkWantOf(nx, prio, why) {
     return { nx: nx, prio: prio, why: why, manual: this._linkManualAt.get(nx) || 0, alive: this._linkAliveAt.get(nx) || 0 };
   },
+  /** Una conexión de paso: `carga` = hay algo esperando que ese equipo podría llevar (con la app detrás, sin eso el nativo no le llama);
+   *  `eq` = quién es, para que su espera por fallos siga aunque cambie de dirección (su NEXO ID si se sabe; si no, su código). */
+  _linkPassOf(mac, carga) {
+    var a = this.relay && this.relay.anon && this.relay.anon.get(mac), w = this._linkWantOf('a:' + mac, LINK_PRIO.PASO, this._linkPassYa && this._linkPassYa.has(mac) ? 'agregar' : 'paso');
+    w.carga = carga; w.eq = String((this._macToNexoId && this._macToNexoId.get(mac)) || (a && a.tok) || '');
+    return w;
+  },
+  /** ¿Hay algo que un puente podría llevar o traer? Lo mío o lo de otros esperando, sin internet propio, o Fénix preguntando. */
+  _pasoCarga() {
+    var rel = this.relay, gw = this.net && this.net.gw, fx = this.fenix && this.fenix.recovery;
+    if ((rel && rel.queue && rel.queue.length) || (this._outboxNx && this._outboxNx.size) || (this._pendingWake && this._pendingWake.size) || this._linkPendNow().size) return true;
+    if (fx && !fx.done) return true;
+    try { return !!gw && typeof gw._realOpen === 'function' && !gw._realOpen(); } catch (e) { return true; }
+  },
 
   /** La lista ENTERA de a quién quiere la app enlazado por Bluetooth ahora. */
   _linkWants() {
@@ -476,13 +490,14 @@ export var BLE_LINK_VIEW_METHODS = {
     // haya pedida una que se sigue viendo, la que lleva rato sin verse no va delante; se le vuelve a probar en otra ronda.
     var vista = function(mac) { var a = self.relay && self.relay.anon && self.relay.anon.get(mac); return a ? a.ts || 0 : 0; }, ult = 0;
     self._linkPass.forEach(function(since, mac) { if (!macs.has(mac) && now - since <= PASS_WANT_MS) ult = Math.max(ult, vista(mac)); });
+    var carga = self._linkPass.size > 0 && self._pasoCarga();
     self._linkPass.forEach(function(since, mac) {
       // 30-11 (passfar.js en la batería del paso 3): un intento que sigue CONECTANDO no es un enlace: antes contaba, el deseo no se
       // retiraba nunca y el nativo volvía a llamar al instante tras cada intento fallido (3 llamadas seguidas a quien no conecta)
       var e = macs.get(mac);
       if (now - since > PASS_WANT_MS && (!e || e.state === 'CONECTANDO')) { self._linkPass.delete(mac); return; }
       if (!e && vista(mac) && ult - vista(mac) > PASS_SIN_VER_MS) return;
-      out.push(self._linkWantOf('a:' + mac, LINK_PRIO.PASO, 'paso'));
+      out.push(self._linkPassOf(mac, carga));
     });
     return out;
   },
@@ -526,11 +541,12 @@ export var BLE_LINK_VIEW_METHODS = {
     if (this._linkPrepUntil.size > 100) this._linkPrepUntil.delete(this._linkPrepUntil.keys().next().value);
     this._linkWantsSoon(0);
   },
-  /** El puente pide (o deja de pedir) una conexión de paso con esa dirección. */
-  _linkPassWant(deviceId) {
+  /** El puente pide (o deja de pedir) una conexión de paso con esa dirección. `ya`: la pide «Agregar» (a la vista, sin esperas). */
+  _linkPassWant(deviceId, ya) {
     var mac = _normMac(deviceId);
     if (!/^[0-9a-f]{12}$/.test(mac)) return;
-    var self = this, nuevo = !this._linkPass.has(mac) || !this._linkMacs().has(mac);
+    var self = this, nuevo = !this._linkPass.has(mac) || !this._linkMacs().has(mac), yas = this._linkPassYa = this._linkPassYa || new Set();
+    if (ya) { if (yas.size > 100) yas.clear(); yas.add(mac); } else if (!this._linkPass.has(mac)) yas.delete(mac);
     if (!nuevo) return;
     this._linkPass.set(mac, Date.now());
     this._linkPassAt.delete(mac); if (this._linkPassAt.size > 100) this._linkPassAt.delete(this._linkPassAt.keys().next().value);

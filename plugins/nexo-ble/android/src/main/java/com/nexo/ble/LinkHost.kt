@@ -70,6 +70,8 @@ object LinkHost {
     fun keys(now: Long) = out(core.keys(now), now)
     /** Paso 3: la lista ENTERA de deseos de quien la manda («app» o «tray», la bandeja nativa). */
     fun setWants(src: String, list: List<LinkDial.WantIn>, now: Long, addOpenUntil: Long = 0) = out(core.setWants(src, list, now, addOpenUntil), now)
+    /** La app está a la vista o no (onResume / onPause). */
+    fun visible(on: Boolean, now: Long) { core.visible(on, now) }
     /** Paso 3: soltar a un contacto (se cortan sus enlaces; no es un fallo). */
     fun drop(nx: String, why: String, now: Long) = out(core.drop(nx, why, now), now)
     /** Paso 3: carga la memoria guardada del reconector (al arrancar el proceso). Devuelve cuántos contactos quedaron. */

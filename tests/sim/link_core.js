@@ -28,6 +28,7 @@ class LinkCore {
   my() { return this.fsm.my; }
   // ── entradas del reconector ──
   setWants(src, list, now, addOpenUntil) { this.dial.setWants(src, list, now, addOpenUntil); return this._after([], now); }
+  visible(on, now) { this.dial.visible(on, now); return []; }
   drop(nx, why, now) { this.dial.drop(nx, why, now); return this._after([], now); }
   memJson(now, wall) { return this.dial.memJson(now, wall); }
   memLoad(text, now, wall) { return this.dial.memLoad(text, now, wall); }

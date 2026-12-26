@@ -36,12 +36,14 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
 
     /** Un deseo tal como lo manda quien lo pide. `manual` y `alive` son sellos (la hora del gesto o de la evidencia de vida): cuentan
      *  una vez por sello. */
-    data class WantIn(val nx: String, val prio: Int, val why: String = "", val manual: Long = 0, val alive: Long = 0)
+    //  Solo en las de paso («a:<dirección>»): `carga` = hay algo esperando que ese equipo podría llevar; `eq` = quién es para la espera (su
+    //  NEXO ID o su código rotativo); `why` «agregar» = lo pide el usuario, no el puente.
+    data class WantIn(val nx: String, val prio: Int, val why: String = "", val manual: Long = 0, val alive: Long = 0, val carga: Boolean = false, val eq: String = "")
 
     /** Lo que se cuenta de un contacto además de su enlace. `want` = prioridad con la que se le quiere (−1 = nadie lo pide). */
     data class Info(val want: Int, val pausedUntil: Long, val frozenUntil: Long, val why: String, val fails: Int, val frozenCount: Int)
 
-    private class W(val nx: String, var prio: Int, var since: Long)
+    private class W(val nx: String, var prio: Int, var since: Long, val carga: Boolean = false, val ya: Boolean = false)
     private class Hold(val until: Long, val why: String)
     private class Elig(val at: Long, val r: Double)
     private class Pending(val mac: String, val nx: String, val at: Long)
@@ -50,6 +52,8 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     private val mem = LinkMemory(azar)
     private var app = LinkedHashMap<String, W>(); private var tray = LinkedHashMap<String, W>()
     private var appAt = 0L; private var addOpenUntil = 0L
+    private val paso = PasoEspera()
+    private var oculta = false; private var vistaAt = 0L   // la app no está a la vista; cuándo volvió a estarlo
     private val manual = HashSet<String>()
     private val manualSeen = HashMap<String, Long>(); private val aliveSeen = HashMap<String, Long>()
     private val hold = HashMap<String, Hold>()
@@ -86,7 +90,8 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         for (w in list) {
             val nx = LinkFsm.normNx(w.nx); if (!esNx(nx) && !esAnon(nx)) continue
             val prev = cur[nx]
-            m[nx] = W(nx, w.prio.coerceIn(0, 4), prev?.since ?: now)
+            m[nx] = W(nx, w.prio.coerceIn(0, 4), prev?.since ?: now, w.carga, w.why == "agregar")
+            if (esAnon(nx)) paso.es(nx.substring(2), LinkFsm.normNx(w.eq), now)
             if (w.manual > 0 && manualSeen[nx] != w.manual) { manualSeen[nx] = w.manual; manual.add(nx) }
             if (w.alive > 0 && aliveSeen[nx] != w.alive) { aliveSeen[nx] = w.alive; mem.alive(nx, now) }
         }
@@ -94,6 +99,9 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         for (k in manualSeen.keys.toList()) if (!app.containsKey(k) && !tray.containsKey(k)) { manualSeen.remove(k); manual.remove(k) }
         for (k in aliveSeen.keys.toList()) if (!app.containsKey(k) && !tray.containsKey(k)) aliveSeen.remove(k)
     }
+
+    /** La app dejó de estar a la vista, o volvió. Aquí no se llama a nadie: al volver, la app manda su lista (y esa decide). */
+    @Synchronized fun visible(on: Boolean, now: Long) { if (on && oculta) vistaAt = now; oculta = !on }
 
     /** La app suelta a ese contacto (cámara, conexión de paso sin uso, contacto borrado): se cortan sus enlaces y no se le llama en T_HOLD. */
     @Synchronized fun drop(nx: String, why: String, now: Long) {
@@ -104,6 +112,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     /** Lo que la máquina del enlace apunta de un enlace de ese contacto (LinkFsm.Action.Note). */
     @Synchronized fun note(nx: String, mac: String, what: String, now: Long) {
         val k = LinkFsm.normNx(nx); val prisa = hurry(k, now)
+        paso.pasa(LinkFsm.normMac(mac), what, now)
         when (what) {
             "listo" -> { mem.alive(k, now); manual.remove(k); redial.remove(k); back.remove(k); connFail.remove(k); tardes.remove(k) }
             "caida" -> redial[k] = now + (azar() * LinkConf.T_REDIAL_MS).toLong()
@@ -117,7 +126,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     }
 
     /** Se encendió el Bluetooth: todo vuelve a cero (el problema podía ser nuestra radio). */
-    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); back.clear(); connFail.clear(); tardes.clear(); pending = null }
+    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); back.clear(); connFail.clear(); tardes.clear(); paso.olvida(); pending = null }
     @Synchronized fun memJson(now: Long, wall: Long = now): String = mem.toJson(now, wall)
     @Synchronized fun memLoad(text: String?, now: Long, wall: Long = now): Int = mem.fromJson(text, now, wall)
     /** Una firma corta de lo recordado: cambia cuando cambia algo que merezca guardarse (un fallo nuevo, una congelación, un olvido). */
@@ -132,6 +141,8 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         if (t > now) { pausedUntil = t; why = if (mv.noServiceUntil > now) "sin_servicio" else "fallo" }
         val h = hold[k]
         if (h != null && h.until > now && h.until > pausedUntil) { pausedUntil = h.until; why = h.why }
+        val p = if (w != null && esAnon(k)) esperaPaso(w, now) else 0L
+        if (p > now && p > pausedUntil) { pausedUntil = p; why = "fallo" }
         val frozenUntil = if (mv.frozen) mv.frozenUntil else 0L
         if (frozenUntil > 0) why = mv.frozenWhy.ifEmpty { "medio_muerto" }
         return Info(w?.prio ?: -1, pausedUntil, frozenUntil, why, mv.n, mv.frozenCount)
@@ -152,6 +163,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         val live = v.links.filter { !it.cutting }; val cutMacs = LinkedHashSet<String>()
         fun cut(mac: String, why: String) { if (cutMacs.add(mac)) acts.add(Action.Cut(mac, why)) }
         fun vivo(l: LinkFsm.DialLink) = l.mac !in cutMacs
+        for (l in live) if (l.ok) paso.listo(l.mac, now)
         // 0. lo que la app mandó soltar
         // («a:<dirección>» = esa conexión de paso, solo si para la máquina SIGUE sin dueño: si ya probó ser un contacto es SU enlace y lo
         // llevan las reglas de siempre —un enlace por contacto, tope—. PORQUÉ: diag. S24 04-12 19:13/21:04/22:10, «esperas eternas»: al
@@ -170,7 +182,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         for (l in live) {
             if (l.role != 'c' || !vivo(l)) continue
             if (!l.connected) {
-                if (now - l.at >= LinkConf.T_CONNECT_MS) { connFail[l.nx] = now; mem.fail(l.nx, LinkMemory.Fail.CONEXION, now, hurry(l.nx, now)); cut(l.mac, "conexion") }
+                if (now - l.at >= LinkConf.T_CONNECT_MS) { connFail[l.nx] = now; mem.fail(l.nx, LinkMemory.Fail.CONEXION, now, hurry(l.nx, now)); paso.pasa(l.mac, "conexion", now); cut(l.mac, "conexion") }
                 else wakeAt(l.at + LinkConf.T_CONNECT_MS)
             } else if (!l.setUp) {
                 // conectó y nadie termina la puesta en marcha: con su servicio a la vista es «la radio acepta y su proceso no contesta»
@@ -186,7 +198,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
                 else {
                     if (l.noService || v.links.none { it.nx == l.nx && it.ok && vivo(it) })
                         mem.fail(l.nx, if (l.noService) LinkMemory.Fail.SIN_SERVICIO else if (gracia) LinkMemory.Fail.A_MEDIAS else LinkMemory.Fail.MEDIO_MUERTO, now, hurry(l.nx, now))
-                    cut(l.mac, "a_medias")
+                    paso.pasa(l.mac, "a_medias", now); cut(l.mac, "a_medias")
                 }
             }
         }
@@ -254,6 +266,10 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             val mac = if (anon) nx.substring(2) else if (c != null && c.near) c.mac else ""
             if (mac.isEmpty()) { elig.remove(nx); continue }             // no está cerca: no se intenta
             if (mac in macsUsadas || mac in cutMacs) continue             // esa dirección ya tiene un enlace (p. ej. uno sin dueño)
+            // S24 3909 (26-12, 11 llamadas de 10 s en 8 min): la app pide una de paso por 10 s y la retira ella; con su JS parado no la retiraba nadie
+            // y aquí se repetía hasta 10 min. Con la app detrás solo se le llama si hay algo esperando que ese equipo pueda llevar; recién vuelta,
+            // manda la lista nueva, no lo pedido antes.
+            if (anon && !w.carga && (oculta || appAt < vistaAt)) continue
             val man = nx in manual; val prisa = man || w.prio >= LinkCap.PENDIENTE
             // falló la conexión: hasta verlo de nuevo (también con un gesto del usuario: abrir el chat y mandar eran un intento de 12 s cada
             // uno a quien ya no está; el gesto queda apuntado y vale en cuanto se le vea)
@@ -262,7 +278,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
                 val h = hold[nx]
                 if (h != null && h.until > now && !(h.why == "cede" && prisa)) { wakeAt(h.until); continue }
                 val volvio = nx in back && !mem.isFrozen(nx, now)
-                val t = mem.nextAt(nx, prisa)
+                val t = maxOf(mem.nextAt(nx, prisa), if (anon) esperaPaso(w, now) else 0L)
                 if (t > now && !volvio) { wakeAt(t); continue }
                 val rd = redial[nx] ?: 0L
                 if (rd > now && !volvio) { wakeAt(rd); continue }
@@ -289,7 +305,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
                 break
             }
             for (key in plan.close) cut(key, "tope")
-            acts.add(Action.Connect(mac, nx, c != null && c.coded))
+            acts.add(Action.Connect(mac, nx, c != null && c.coded)); if (anon && !aLaVista(w, now)) paso.llama(mac)
             pending = Pending(mac, nx, now); wakeAt(now + LinkConf.T_DIAL_START_MS)
             manual.remove(nx); elig.remove(nx); back.remove(nx)
             break
@@ -304,6 +320,10 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     }
 
     // ── por dentro ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+    /** «Agregar» con la app a la vista no espera (regla del dueño 11-11). */
+    private fun aLaVista(w: W, now: Long) = !oculta && (w.ya || now < addOpenUntil)
+    private fun esperaPaso(w: W, now: Long) = if (aLaVista(w, now)) 0L else paso.hasta(w.nx.substring(2), now)
 
     private fun idCon(l: LinkFsm.DialLink) = l.mac + " " + l.connAt
     /**
@@ -329,7 +349,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
 
     private fun merged(now: Long): LinkedHashMap<String, W> {
         val out = LinkedHashMap<String, W>()
-        fun add(m: Map<String, W>) { for (w in m.values) { val o = out[w.nx]; if (o == null) out[w.nx] = W(w.nx, w.prio, w.since) else { if (w.prio > o.prio) o.prio = w.prio; if (w.since < o.since) o.since = w.since } } }
+        fun add(m: Map<String, W>) { for (w in m.values) { val o = out[w.nx]; if (o == null) out[w.nx] = W(w.nx, w.prio, w.since, w.carga, w.ya) else { if (w.prio > o.prio) o.prio = w.prio; if (w.since < o.since) o.since = w.since } } }
         if (appAt > 0 && now - appAt <= LinkConf.T_WANT_TTL_MS) add(app)
         add(tray)
         return out
@@ -352,4 +372,47 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         if (appAt > 0 && app.isNotEmpty() && now - appAt <= LinkConf.T_WANT_TTL_MS) wakeAt(appAt + LinkConf.T_WANT_TTL_MS + 1)
         return acts
     }
+}
+
+/**
+ * La espera creciente de las conexiones DE PASO (a quien no es contacto), por EQUIPO: la lleva quien llama, no la app, que con el JS
+ * parado ni se entera de los fallos. Un equipo es el mismo si conserva su dirección o su código (`eq`), aunque cambie lo otro.
+ * Solo cuenta lo que se llamó por el puente (`llama`): los intentos de «Agregar» no castigan. PURA; el gemelo está en link_dial.js.
+ */
+internal class PasoEspera {
+    private class P { var n = 0; var hasta = 0L; var at = 0L; var listoAt = 0L; var vueltaAt = 0L; var cortes = 0; var cortesAt = 0L }
+    private val de = LinkedHashMap<String, P>()   // dirección, y código o NEXO ID, → su cuenta (la misma para los dos)
+    private val enCurso = HashSet<String>()
+
+    fun olvida() { de.clear(); enCurso.clear() }
+    fun llama(mac: String) { if (enCurso.size > TOPE) enCurso.clear(); enCurso.add(mac) }
+    fun hasta(mac: String, now: Long): Long { val p = de[mac] ?: return 0L; return if (now - p.at > LinkConf.MEM_TTL_MS) 0L else p.hasta }
+
+    fun es(mac: String, eq: String, now: Long) {
+        val a = de[mac]; val b = if (eq.isEmpty()) null else de[eq]
+        val p = if (a == null) b ?: P().also { it.at = now } else if (b == null || a.hasta >= b.hasta) a else b
+        pon(mac, p); if (eq.isNotEmpty()) pon(eq, p)
+    }
+    /** Hay un enlace listo con esa dirección. */
+    fun listo(mac: String, now: Long) { de[mac]?.let { it.listoAt = now; it.at = now } }
+    /** Lo que le pasó a un enlace con esa dirección (los motivos de LinkDial.note). */
+    fun pasa(mac: String, what: String, now: Long) {
+        val p = de[mac] ?: return
+        when (what) {
+            "caida" -> { p.n = 0; p.hasta = 0L; p.cortes = 0; p.at = now }   // vivió más de 1 min: contesta
+            "identidad", "listo" -> Unit
+            else -> {
+                if (!enCurso.remove(mac)) return
+                if (now - p.at > LinkConf.MEM_TTL_MS) p.n = 0
+                val corto = what == "vida_corta"
+                if (corto) { if (now - p.cortesAt >= LinkConf.PASO_SIRVIO_MS) { p.cortes = 0; p.cortesAt = now }; p.cortes++ }
+                val sirvio = p.cortes <= LinkConf.PASO_VUELTAS && (corto || (p.listoAt > p.vueltaAt && now - p.listoAt < LinkConf.PASO_SIRVIO_MS && what != "medio_muerto" && what != "sin_respuesta"))
+                if (sirvio) { if (!corto) p.vueltaAt = now; p.hasta = now + LinkConf.PASO_VUELTA_MS }
+                else { p.n++; p.hasta = now + minOf(LinkConf.PASO_MAX_MS, LinkConf.PASO_BASE_MS shl minOf(p.n - 1, 10)) }
+                p.at = now
+            }
+        }
+    }
+    private fun pon(k: String, p: P) { de.remove(k); de[k] = p; if (de.size > TOPE) de.remove(de.keys.first()) }
+    private companion object { const val TOPE = 400 }
 }

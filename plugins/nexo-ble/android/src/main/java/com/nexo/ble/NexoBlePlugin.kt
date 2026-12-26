@@ -401,7 +401,7 @@ class NexoBlePlugin : Plugin() {
             pipHeld = false
             if (!appInBackground) { remLog("INFO", "LIFECYCLE", "vuelve de la miniatura de la videollamada: la app nunca estuvo en segundo plano (sin reconectar ni vaciar colas)"); return }
         }
-        appInBackground = false; NetBgPres.oculta = false
+        appInBackground = false; NetBgPres.oculta = false; LinkHost.visible(true, linkNow())
         if (BleService.inCall && !BleService.fgsState.startsWith("micrófono")) {
             callFgs = callForeground(true)
             remLog("INFO", "CALL", "Servicio en llamada al volver a la app: $callFgs")
@@ -452,7 +452,7 @@ class NexoBlePlugin : Plugin() {
     }
     private fun goBackground() {
         remLog("INFO", "LIFECYCLE", "handleOnPause")
-        appInBackground = true; NetBgPres.oculta = true; relevoSeOculta()
+        appInBackground = true; NetBgPres.oculta = true; LinkHost.visible(false, linkNow()); relevoSeOculta()
         bgSinceMs = System.currentTimeMillis() // 3086: desde cuándo (BgNotifyPolicy)
         energyLog("En segundo plano")
         // La app deja de estar a la vista: la escucha nativa de internet toma el relevo (la app la reconfigura al
