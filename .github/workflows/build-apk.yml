@@ -538,6 +538,10 @@ jobs:
           export NEXO_STORE_PKG=com.nexbeat.app
           KS="$RUNNER_TEMP/nexo-upload.p12"
           echo "$NEXO_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$KS"
+          # 26-12 (FALTA 8): la página de tienda se compila APARTE, sin el actualizador propio (webpack.config.js); el nativo, por src/release
+          NEXO_STORE_WEB=1 npm run build:web
+          sed -i "s/__NEXO_BUILD__/${{ github.run_number }}/g" dist/index.html
+          npx cap copy android
           sed -i 's/__NEXO_STORE__/1/g' android/app/src/main/assets/public/index.html
           grep -q 'name="nexo-store" content="1"' android/app/src/main/assets/public/index.html || { echo "::error::sin marca de tienda"; exit 1; }
           cd android && NEXO_UPLOAD_KEYSTORE="$KS" ./gradlew bundleRelease --stacktrace

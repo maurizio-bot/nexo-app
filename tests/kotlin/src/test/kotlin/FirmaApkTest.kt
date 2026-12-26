@@ -37,7 +37,7 @@ class FirmaApkTest {
 
     // El camino real: apkNotOurs decide con esto y le da el historial que Android verificó en el archivo
     @Test fun elActualizadorLoUsa() {
-        val kt = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginUpdate.kt").readText().substringAfter("fun NexoBlePlugin.apkNotOurs(")
+        val kt = File("../../plugins/nexo-ble/android/src/debug/java/com/nexo/ble/PluginUpdate.kt").readText().substringAfter("fun NexoBlePlugin.apkNotOurs(")
         assertTrue(kt.contains("FirmaApk.motivo(firmaDe(info), firmaDe(mine))"))
         assertTrue(kt.contains("signingCertificateHistory") && kt.contains("hasMultipleSigners()"))
     }

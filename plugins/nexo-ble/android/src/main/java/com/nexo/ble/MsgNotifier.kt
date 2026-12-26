@@ -17,7 +17,7 @@ import androidx.core.app.NotificationManagerCompat
 // Notificaciones de mensajes: una por chat con el número de mensajes sin leer (el icono de la app muestra la suma
 // en los lanzadores que lo admiten). Tocarla abre ese chat (extra nexo_chat_device_id). En la pantalla de bloqueo
 // solo se ve "Mensaje nuevo"; sin texto (bloqueo de la app activado o contenido aún cifrado) dice "Mensaje nuevo".
-class MsgNotifier(private val ctx: Context) {
+class MsgNotifier(internal val ctx: Context) {
     companion object {
         const val CHANNEL_ID = "nexo_messages_2" // F-71: el 2 vibra (CanalAviso)
         private const val OLD_CHANNEL_ID = "nexo_messages"
@@ -54,8 +54,6 @@ class MsgNotifier(private val ctx: Context) {
         // 2994 (pedido del dueño 10-11): aviso de «versión nueva de NEXO» con botón «Actualizar». Mismo testigo que las llamadas
         // (la pantalla principal está exportada; solo se hace caso al botón si el intent trae el testigo de nuestro PendingIntent).
         const val UPDATE_CHANNEL_ID = "nexo_updates"
-        const val EXTRA_UPDATE_INSTALL = "nexo_update_install"
-        private const val UPDATE_NOTIF_ID = 3997
         // 3190: solicitudes de contacto (contactRequest): canal propio, destino al tocar (la app abre «Solicitudes para ti») e ids
         // (3900–3963 uno por remitente; 3899 el agrupado; los de mensajes empiezan en 4000)
         const val REQ_CHANNEL_ID = "nexo_requests_2" // F-71
@@ -143,67 +141,6 @@ class MsgNotifier(private val ctx: Context) {
             createCallChannel(ctx)
         }
     }
-
-
-    // Aviso de actualización disponible: tocarlo abre NEXO; «Actualizar» abre NEXO e inicia la descarga + instalador (el sistema pide
-    // su confirmación; Android no deja instalar sin ese toque). Un solo aviso (id fijo): si llega otro número, sustituye al anterior.
-    fun updateAvailable(build: Int, sizeBytes: Long, notes: String = "") {
-        val nm = NotificationManagerCompat.from(ctx)
-        if (!nm.areNotificationsEnabled()) { Log.w(TAG, "Notificaciones desactivadas: sin aviso de actualización"); return }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(UPDATE_CHANNEL_ID, NativeLang.t(ctx, "ch_updates"), NotificationManager.IMPORTANCE_DEFAULT)
-            ch.description = NativeLang.t(ctx, "ch_updates_desc")
-            ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(ch)
-        }
-        val launch = notifLaunchIntent(ctx) ?: return
-        val fl = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        val pf = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        val openPi = PendingIntent.getActivity(ctx, 3996, Intent(launch).addFlags(fl), pf)
-        val installPi = PendingIntent.getActivity(ctx, 3995, Intent(launch).putExtra(EXTRA_UPDATE_INSTALL, build).putExtra(EXTRA_CALL_TOKEN, callIntentToken).addFlags(fl), pf)
-        val mb = if (sizeBytes > 0) " (" + maxOf(1L, sizeBytes / 1048576L) + " MB)" else ""
-        val b = NotificationCompat.Builder(ctx, UPDATE_CHANNEL_ID)
-            .setSmallIcon(msgIcon(ctx))
-            .setContentTitle(NativeLang.t(ctx, "upd_title", "b" to build))
-            .setContentText(NativeLang.t(ctx, "upd_text", "mb" to mb))
-            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
-            // 3107 (dueño 15-11: «donde está el botón de actualizar, lo que se tocó y lo que se actualizó»): al desplegar el aviso, las
-            // novedades de esa versión (ya en el idioma de la app; las manda la parte web, recortadas)
-            .apply { val nt = notes.trim().take(1500); if (nt.isNotEmpty()) setStyle(NotificationCompat.BigTextStyle().bigText(NativeLang.t(ctx, "upd_text", "mb" to mb) + "\n\n$nt")) }
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .setOnlyAlertOnce(true)
-            .setContentIntent(openPi)
-            .addAction(0, NativeLang.t(ctx, "upd_action"), installPi)
-        try { nm.notify(UPDATE_NOTIF_ID, b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones") }
-    }
-
-    // 3008 (dueño 11-11): la actualización YA ESTÁ BAJADA en el teléfono. El único botón es «Instalar» (abre NEXO y el instalador del
-    // sistema con lo ya bajado, sin volver a descargar). Mismo id que el aviso de «versión nueva»: lo sustituye.
-    fun updateReady(build: Int) {
-        val nm = NotificationManagerCompat.from(ctx)
-        if (!nm.areNotificationsEnabled()) { Log.w(TAG, "Notificaciones desactivadas: sin aviso de actualización bajada"); return }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(UPDATE_CHANNEL_ID, NativeLang.t(ctx, "ch_updates"), NotificationManager.IMPORTANCE_DEFAULT)
-            ch.description = NativeLang.t(ctx, "ch_updates_desc")
-            ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(ch)
-        }
-        val launch = notifLaunchIntent(ctx) ?: return
-        val fl = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        val pf = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        val installPi = PendingIntent.getActivity(ctx, 3995, Intent(launch).putExtra(EXTRA_UPDATE_INSTALL, build).putExtra(EXTRA_CALL_TOKEN, callIntentToken).addFlags(fl), pf)
-        val b = NotificationCompat.Builder(ctx, UPDATE_CHANNEL_ID)
-            .setSmallIcon(msgIcon(ctx))
-            .setContentTitle(NativeLang.t(ctx, "upd_ready_title", "b" to build))
-            .setContentText(NativeLang.t(ctx, "upd_ready_text"))
-            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .setContentIntent(installPi)
-            .addAction(0, NativeLang.t(ctx, "upd_install"), installPi)
-        try { nm.notify(UPDATE_NOTIF_ID, b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones") }
-    }
-
-    fun cancelUpdate() { try { NotificationManagerCompat.from(ctx).cancel(UPDATE_NOTIF_ID) } catch (e: Exception) { } }
 
     // 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): solicitud de contacto con la app en
     // segundo plano o cerrada (la decide NetBgHome.requestNotify con su freno). Canal propio (se puede silenciar aparte de los

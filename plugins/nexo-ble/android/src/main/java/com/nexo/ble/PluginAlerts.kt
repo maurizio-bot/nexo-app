@@ -41,13 +41,7 @@ internal fun NexoBlePlugin.checkNotificationIntent(given: Intent? = null) {
                 intent.removeExtra(MsgNotifier.EXTRA_ANSWER)
                 intent.removeExtra(MsgNotifier.EXTRA_CALL_OFFER)
             }
-            // 2994: botón «Actualizar» del aviso de versión nueva (mismo testigo): la app baja e instala
-            if (callTokenOk && intent.hasExtra(MsgNotifier.EXTRA_UPDATE_INSTALL)) {
-                val ub = intent.getIntExtra(MsgNotifier.EXTRA_UPDATE_INSTALL, 0)
-                MsgNotifier.get(activity.applicationContext).cancelUpdate()
-                notifyListeners("onUpdateAction", JSObject().put("install", true).put("build", ub), true)
-                intent.removeExtra(MsgNotifier.EXTRA_UPDATE_INSTALL)
-            }
+            if (callTokenOk) toqueActualizar(intent) // 2994: botón «Actualizar» del aviso de versión nueva; vacío en la de tienda
             // N-D (auditoría 23-11): «abrir el chat X» y «despertar» solo con el testigo de nuestros avisos (TapToken); si otra app
             // abre la pantalla con esos extras, se quitan sin hacer nada (la app solo se abre, como desde el icono)
             val tapOk = TapToken.ok(activity.applicationContext, intent)

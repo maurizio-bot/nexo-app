@@ -8,10 +8,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
-import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.provider.Settings
 import android.util.Base64
 import android.content.ContentValues
 import android.media.MediaScannerConnection
@@ -39,12 +37,7 @@ private fun NexoBlePlugin.safeFileName(name: String?): String = OpenType.safeNam
 private fun openMime(name: String, claimed: String?): String =
     OpenType.mimeFor(name, claimed) { e -> android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(e) }
 
-// Con la bandera de tienda (store:true, la manda file_card.js) una APK no se abre con el instalador: Google Play no lo admite.
-private fun storeRefusesApk(call: PluginCall, mime: String): Boolean {
-    if (mime != OpenType.APK || call.getBoolean("store", false) != true) return false
-    call.resolve(JSObject().put("opened", false).put("reason", "store_apk"))
-    return true
-}
+// Abrir una APK recibida: frenaApk (src/debug: pide a Android el permiso de instalar; src/release, la de tienda: nunca, Google Play no lo admite).
 
 internal fun NexoBlePlugin.writeCacheFile(dirName: String, name: String, b64: String): File {
     val dir = File(activity.cacheDir, dirName)
@@ -65,18 +58,8 @@ internal fun NexoBlePlugin.openFileImpl(call: PluginCall) {
     // I-S1/T-A1: «es APK» se decide aquí, sobre el nombre ya saneado; un tipo que no cuadra con la extensión (o html/svg) se
     // abre como octet-stream, y un tipo de APK sin «.apk» no llega al instalador.
     val mime = openMime(name, call.getString("mime"))
-    if (storeRefusesApk(call, mime)) return
     try {
-        val isApk = mime == OpenType.APK
-        if (isApk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !context.packageManager.canRequestPackageInstalls()) {
-            // Android pide permitir a NEXO instalar apps (una sola vez)
-            val s = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            activity.startActivity(s)
-            call.resolve(JSObject().put("opened", false).put("reason", "install_permission"))
-            return
-        }
+        if (mime == OpenType.APK && frenaApk(call)) return
         val file = writeCacheFile("nexo_open", name, b64)
         launchView(file, OpenType.forContent(mime, fileHead(file))) // 04-12: el contenido real manda
         call.resolve(JSObject().put("opened", true))
@@ -628,15 +611,10 @@ internal fun NexoBlePlugin.bigOpenImpl(call: PluginCall) {
     val id = BigFile.safeId(call.getString("id") ?: "")
     val name = safeFileName(call.getString("name"))
     val mime = openMime(name, call.getString("mime"))   // I-S1/T-A1: igual que openFileImpl
-    if (storeRefusesApk(call, mime)) return
     val enc = BigFile.encFile(bigDir(), id)
     if (!enc.exists()) { call.resolve(JSObject().put("opened", false).put("reason", "missing")); return }
     val key = try { BigFile.key(call.getString("key") ?: "") } catch (e: Exception) { call.reject("clave no válida"); return }
-    val isApk = mime == OpenType.APK
-    if (isApk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-        activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        call.resolve(JSObject().put("opened", false).put("reason", "install_permission")); return
-    }
+    if (mime == OpenType.APK && frenaApk(call)) return
     Thread {
         try {
             val dir = File(activity.cacheDir, "nexo_open").also { it.mkdirs() }

@@ -26,5 +26,6 @@ dependencies {
     "stubsCompileOnly"("info.guardianproject:jtorctl:0.4.5.7")
     compileOnly(stubs.output)
 }
-sourceSets { main { kotlin.srcDir("../../plugins/nexo-ble/android/src/main/java") } }
+// Las dos variantes: la APK de siempre (debug) y, con -Ptienda, la de Google Play (release, sin actualizador)
+sourceSets { main { kotlin.srcDir("../../plugins/nexo-ble/android/src/main/java"); kotlin.srcDir("../../plugins/nexo-ble/android/src/" + (if (project.hasProperty("tienda")) "release" else "debug") + "/java") } }
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> { compilerOptions { suppressWarnings.set(true) } }

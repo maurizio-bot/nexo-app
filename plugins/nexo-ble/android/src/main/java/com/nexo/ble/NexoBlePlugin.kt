@@ -47,13 +47,13 @@ import java.util.concurrent.ConcurrentHashMap
         Permission(strings = [android.Manifest.permission.WRITE_EXTERNAL_STORAGE], alias = "almacen")
     ]
 )
-class NexoBlePlugin : Plugin() {
+class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK de pruebas (src/debug); en la de tienda, vacío (src/release)
     // 3118 (reestructuración 15-11): los cuerpos de casi todos los métodos están en archivos por tema del mismo paquete
     // (extensiones de esta clase, movidos tal cual):
     //   PluginLog.kt — Registros y diagnóstico: errores de Bluetooth, registro nativo (NativeLog), energía y estado de batería
     //   PluginRx.kt — Recibir por Bluetooth: juntar los trozos de cada mensaje y el mapa NEXO ID ↔ MAC
     //   PluginBackground.kt — App cerrada y segundo plano: recibir con la app cerrada, avisos de respaldo, ✓✓ y saludo nativos, FCM e internet en segundo plano (NetBg)
-    //   PluginUpdate.kt — Actualizador del APK de probadores (UpdateSpec): buscar, avisar, bajar e instalar
+    //   src/debug/PluginUpdate.kt — Actualizador del APK de probadores (UpdateSpec): buscar, avisar, bajar e instalar
     //   PluginBtState.kt — Bluetooth: estado, permisos, servidor GATT (arranque, sus llamadas y parada) y limpieza
     //   PluginGatt.kt — Bluetooth: conexiones GATT como cliente, keepalive y reconexión
     //   PluginBleSend.kt — Bluetooth: enviar (cola de escrituras, trozos y ritmo)
@@ -312,10 +312,6 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun lightSensor(call: PluginCall) = lightSensorImpl(call) // modo sol (PluginLight.kt)
     @PluginMethod fun ccSetModes(call: PluginCall) = ccSetModesImpl(call) // modo concierto, parte nativa (ConciertoNative.kt)
     @PluginMethod fun ccMark(call: PluginCall) = ccMarkImpl(call); @PluginMethod fun uwb(call: PluginCall) = uwbImpl(call) // D-19, apagado (UwbSesion.kt)
-    @PluginMethod fun updateCheck(call: PluginCall) = updateCheckImpl(call)
-    @PluginMethod fun updateNotify(call: PluginCall) = updateNotifyImpl(call)
-    @PluginMethod fun updateNotifyCancel(call: PluginCall) { MsgNotifier.get(context).cancelUpdate(); call.resolve() }
-    @PluginMethod fun updateInstall(call: PluginCall) = updateInstallImpl(call)
 
     // Ronda 2763: nombre de un grupo (nexo_groups.json, cifrado en reposo) para el aviso con la app cerrada
     @Volatile internal var groupNames: Pair<Long, Map<String, String>>? = null
