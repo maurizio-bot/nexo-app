@@ -94,4 +94,12 @@ export default {
   block_note_req: "Hindi ka na niya mapapadalhan ng mensahe, matatawagan, o mapapadalhan ng panibagong request.",
   unblock_ask_t: "Nasa listahan mo ng naka-block si {name}",
   unblock_ask_n: "Para magpadala ng request, i-unblock muna ang contact na ito.",
+  bmd_t: "Pagsubok para sa paghahanap",
+  bmd_d: "Teknikal na pagsubok para maghanap gamit ang email o numero. Ipapakita ng Google ang mga numero mo: pumili ng isa. Hindi sine-save o ipinapadala ang numero.",
+  bmd_medir: "Subukan",
+  bmd_cuantos: "Ilang numero ang ipinakita ng Google?",
+  bmd_ninguno: "Wala",
+  bmd_dos: "2 o higit pa",
+  bmd_otro: "Subukan ang ibang numero",
+  bmd_copiar: "Kopyahin ang resulta",
 };

@@ -94,4 +94,12 @@ export default {
   block_note_req: "Sana yazamaz, seni arayamaz ve yeniden istek gönderemez.",
   unblock_ask_t: "{name} engellediğiniz kişiler arasında",
   unblock_ask_n: "İstek göndermek için önce bu kişinin engelini kaldırın.",
+  bmd_t: "Arama için test",
+  bmd_d: "E-posta veya numarayla arama için teknik test. Google numaralarını gösterecek: birini seç. Numara kaydedilmez ve gönderilmez.",
+  bmd_medir: "Test et",
+  bmd_cuantos: "Google kaç numara gösterdi?",
+  bmd_ninguno: "Hiç",
+  bmd_dos: "2 veya daha fazla",
+  bmd_otro: "Başka numara dene",
+  bmd_copiar: "Sonucu kopyala",
 };

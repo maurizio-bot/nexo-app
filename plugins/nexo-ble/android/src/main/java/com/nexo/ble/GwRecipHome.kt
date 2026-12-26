@@ -37,7 +37,9 @@ internal object GwRecipHome {
         if (h.marca() != antes || h.sabida() - u > GwHora.APUNTA_MS) p.edit().putString(HORA, h.texto()).apply()
         out
     }
-    private fun hoy(ctx: Context): Int = hora(ctx) { h, tel, el, boot -> h.dia(tel, el, boot, java.util.TimeZone.getDefault()) }
+    fun hoy(ctx: Context): Int = hora(ctx) { h, tel, el, boot -> h.dia(tel, el, boot, java.util.TimeZone.getDefault()) }
+    /** F-192: el día de al lado si la medianoche está a menos de media hora; si no, hoy. */
+    fun vecino(ctx: Context): Int { val n = ahora(ctx); val tz = java.util.TimeZone.getDefault(); val d = GwRecip.dia(n, tz); return listOf(-1, 1).map { GwRecip.dia(n + it * 30 * 60_000L, tz) }.firstOrNull { it != d } ?: hoy(ctx) }
     fun ahora(ctx: Context): Long = hora(ctx) { h, tel, el, boot -> h.ahora(tel, el, boot) }
     /** La llave de prueba (GwPruebaHome.prepara): ¿pasó este rato? Y se apunta. */
     fun toca(ctx: Context, ms: Long): Boolean = synchronized(relojLock) {
@@ -116,10 +118,16 @@ internal fun NexoBlePlugin.gwRecipImpl(call: PluginCall) {
     try {
         val ctx = appCtx ?: context
         val c = GwRecipHome.caja(ctx)
-        val yo = nexoAdvertisingId ?: ""; val de = (call.getString("id") ?: "").lowercase().take(12); val d = call.getString("d") ?: ""
+        val yo = nexoAdvertisingId ?: ""; val de = (call.getString("id") ?: "").lowercase().let { it.take(if (it.startsWith("m|")) 34 else 12) }; val d = call.getString("d") ?: ""
         val mas = JSObject(); val archivo = (call.getString("id") ?: "").take(64); val tam = call.data.optLong("bytes")
         fun fin() = call.resolve(JSObject(c.foto(yo.lowercase().take(12)).toString()).also { it.put("propio", GwRecipHome.propio(ctx)); it.put("cuenta", JSObject(c.cuenta().toString())); mas.keys().forEach { k -> it.put(k, mas.get(k)) } })
+        val enlace = call.getString("enlace") ?: ""
         when (call.getString("op") ?: "") {
+            // F-192 (GwMarca). Quien pide: marcaPide → e; marcaResponde {e, d} → quien, d. Quien presta: marcaOfrece {e} → e, t; marcaOye {d} y marcaDe → marca
+            "marcaPide" -> { call.resolve(JSObject().also { o -> GwMarcaHome.pregunta(ctx, enlace)?.let { o.put("e", it) } }); return }
+            "marcaOfrece" -> { call.resolve(JSObject().also { o -> GwMarcaHome.ofrece(ctx, enlace, call.getString("e") ?: "")?.let { o.put("e", it.e); o.put("t", it.t) } }); return }
+            "marcaResponde" -> { call.resolve(JSObject().also { o -> GwMarcaHome.responde(ctx, enlace, call.getString("e") ?: "", d)?.let { o.put("quien", it.quien); o.put("d", it.d) } }); return }
+            "marcaOye", "marcaDe" -> { if (d.isNotEmpty()) GwMarcaHome.recibe(ctx, enlace, d); call.resolve(JSObject().also { o -> GwMarcaHome.de(ctx, enlace)?.let { o.put("marca", it) } }); return }
             "sube" -> { val n = call.getInt("bytes") ?: 0; mas.put("sube", c.sube(de, n)).put("comprobado", c.comprobado(de)); if (call.getBoolean("suyo", false) == true) GwPruebaHome.pide(c, yo, de, call.getBoolean("archivo", false) == true)?.let { mas.put("ct", it) } }
             // Tardan: en su hilo
             "comprobante", "comprueba" -> {

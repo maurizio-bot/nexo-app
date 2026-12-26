@@ -43,6 +43,12 @@ internal fun gwServeFor(ctx: android.content.Context, me: () -> String, link: Ou
     roaming = { GwCulpaHome.roaming(ctx) },
     escucha = { NetBgHome.peek()?.desde ?: 0L },
     topes = GwRecipHome.topes(ctx),
+    marcas = object : GwServe.Marcas { // F-192
+        override fun ofrece(enlace: String, e: String) = GwMarcaHome.ofrece(ctx, enlace, e)
+        override fun recibe(enlace: String, d: String) { GwMarcaHome.recibe(ctx, enlace, d) }
+        override fun de(enlace: String) = GwMarcaHome.de(ctx, enlace)
+        override fun olvida(enlace: String) = GwMarcaHome.olvida(enlace)
+    },
 ).also { NetBgHome.gwListen(it) } // 06-12 (hallazgo 3): al volver internet, lo que esperaba sale ya
 
 // F-124: el Bluetooth de ese enlace cayó (por los dos papeles): sus sesiones, lo que esperaba y su nombre de paso se olvidan. En el hilo principal:

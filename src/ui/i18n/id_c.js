@@ -94,4 +94,12 @@ export default {
   block_note_req: "Orang ini tidak bisa mengirimimu pesan, meneleponmu, atau mengirim permintaan lagi.",
   unblock_ask_t: "{name} ada di daftar blokir Anda",
   unblock_ask_n: "Untuk mengirim permintaan, buka dulu blokir kontak ini.",
+  bmd_t: "Uji untuk pencarian",
+  bmd_d: "Uji teknis untuk mencari lewat email atau nomor. Google akan menampilkan nomormu: pilih satu. Nomor tidak disimpan atau dikirim.",
+  bmd_medir: "Uji",
+  bmd_cuantos: "Berapa nomor yang ditampilkan Google?",
+  bmd_ninguno: "Tidak ada",
+  bmd_dos: "2 atau lebih",
+  bmd_otro: "Coba nomor lain",
+  bmd_copiar: "Salin hasilnya",
 };

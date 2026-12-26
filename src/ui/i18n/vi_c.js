@@ -94,4 +94,12 @@ export default {
   block_note_req: "Người này sẽ không thể nhắn tin, gọi hay gửi lại lời mời cho bạn.",
   unblock_ask_t: "{name} đang trong danh sách chặn của bạn",
   unblock_ask_n: "Để gửi lời mời, hãy bỏ chặn liên hệ này trước.",
+  bmd_t: "Kiểm tra cho tìm kiếm",
+  bmd_d: "Kiểm tra kỹ thuật để tìm bằng email hoặc số điện thoại. Google sẽ hiện các số của bạn: hãy chọn một số. Số không được lưu hay gửi đi.",
+  bmd_medir: "Kiểm tra",
+  bmd_cuantos: "Google đã hiện bao nhiêu số?",
+  bmd_ninguno: "Không có",
+  bmd_dos: "2 trở lên",
+  bmd_otro: "Thử số khác",
+  bmd_copiar: "Sao chép kết quả",
 };

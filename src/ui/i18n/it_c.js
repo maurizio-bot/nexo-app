@@ -94,4 +94,12 @@ export default {
   block_note_req: "Non potrà scriverti né chiamarti né mandarti un’altra richiesta.",
   unblock_ask_t: "{name} è tra i tuoi contatti bloccati",
   unblock_ask_n: "Per inviare una richiesta, sblocca prima questo contatto.",
+  bmd_t: "Prova per la ricerca",
+  bmd_d: "Prova tecnica per cercare per email o per numero. Google ti mostrerà i tuoi numeri: scegline uno. Il numero non viene salvato né inviato.",
+  bmd_medir: "Prova",
+  bmd_cuantos: "Quanti numeri ti ha mostrato Google?",
+  bmd_ninguno: "Nessuno",
+  bmd_dos: "2 o più",
+  bmd_otro: "Prova con un altro numero",
+  bmd_copiar: "Copia il risultato",
 };

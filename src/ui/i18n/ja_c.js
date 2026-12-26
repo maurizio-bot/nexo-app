@@ -94,4 +94,12 @@ export default {
   block_note_req: "この相手はメッセージ、通話、新しいリクエストを送れなくなります。",
   unblock_ask_t: "{name} さんはブロック中です",
   unblock_ask_n: "リクエストを送るには、先にこの連絡先のブロックを解除してください。",
+  bmd_t: "検索のためのテスト",
+  bmd_d: "メールや番号で検索するための技術テストです。Googleがあなたの番号を表示するので、1つ選んでください。番号は保存も送信もされません。",
+  bmd_medir: "テストする",
+  bmd_cuantos: "Googleはいくつ番号を表示しましたか？",
+  bmd_ninguno: "なし",
+  bmd_dos: "2つ以上",
+  bmd_otro: "別の番号で試す",
+  bmd_copiar: "結果をコピー",
 };

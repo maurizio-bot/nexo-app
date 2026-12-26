@@ -94,4 +94,12 @@ export default {
   block_note_req: "이 사람은 메시지나 전화를 할 수 없고 요청을 다시 보낼 수도 없습니다.",
   unblock_ask_t: "{name}님은 차단 목록에 있어요",
   unblock_ask_n: "요청을 보내려면 먼저 이 연락처의 차단을 해제하세요.",
+  bmd_t: "검색을 위한 테스트",
+  bmd_d: "이메일이나 번호로 검색하기 위한 기술 테스트입니다. Google이 내 번호를 보여주면 하나를 선택하세요. 번호는 저장되거나 전송되지 않습니다.",
+  bmd_medir: "테스트",
+  bmd_cuantos: "Google이 번호를 몇 개 보여줬나요?",
+  bmd_ninguno: "없음",
+  bmd_dos: "2개 이상",
+  bmd_otro: "다른 번호로 시도",
+  bmd_copiar: "결과 복사",
 };

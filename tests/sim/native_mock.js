@@ -2571,6 +2571,7 @@ class NativePhone {
       // self.recip = { regla: GwRecip, texto, dia }; sin eso, sin recorte
       gwRecip: wrap('gwRecip', (c, a) => {
         const R = self.recip, op = c.getString('op') || '';
+        if (/^marca/.test(op)) return c.resolve(require('./gwmarca_gemelo').marcaOp(self.marca || (self.marca = { androidId: nodeCrypto.randomBytes(8).toString('hex'), dia: 20812 }), a || {})); // F-192
         if (!R) return c.resolve({ recortado: false, queda: -1, semanas: 0, aviso: false });
         const g = new R.regla(R.texto), d = R.dia;
         if (op === 'falla') g.falla(d, d); else if (op === 'presto') { g.presto(d, c.getString('id') || ''); R.prestoA = c.getString('id') || ''; } else if (op === 'pidio') g.pidio(d); else if (op === 'abre') g.abre(d);

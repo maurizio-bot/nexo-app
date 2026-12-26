@@ -94,4 +94,12 @@ export default {
   block_note_req: "Diese Person kann dir nicht mehr schreiben, dich nicht anrufen und dir keine weitere Anfrage senden.",
   unblock_ask_t: "{name} ist in deiner Blockierliste",
   unblock_ask_n: "Um eine Anfrage zu senden, entsperre zuerst diesen Kontakt.",
+  bmd_t: "Test für die Suche",
+  bmd_d: "Technischer Test für die Suche per E-Mail oder Nummer. Google zeigt dir deine Nummern: Wähle eine aus. Die Nummer wird weder gespeichert noch gesendet.",
+  bmd_medir: "Testen",
+  bmd_cuantos: "Wie viele Nummern hat Google angezeigt?",
+  bmd_ninguno: "Keine",
+  bmd_dos: "2 oder mehr",
+  bmd_otro: "Andere Nummer testen",
+  bmd_copiar: "Ergebnis kopieren",
 };

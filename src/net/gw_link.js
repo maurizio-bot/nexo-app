@@ -35,6 +35,7 @@ import { noteHelp, GW_TEXT_MAX } from './gw_helpers.js';
 import { GW_PASO } from './gw_paso.js';
 import { GwRecorte } from './gw_recorte.js';
 import { GwPresta } from './gw_presta.js';
+import { GwPide } from './gw_pide.js';
 import { GwMegas } from './gw_megas.js';
 import { GW_WD_METHODS, GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH, SRV_BYTES_MIN } from './gw_wd.js';
 export { GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH };
@@ -155,6 +156,9 @@ function VSock(gw, br, sid, url) {
 VSock.prototype.send = function(str) {
   if (this._closed) throw new Error('cerrado');
   str = String(str);
+  if (!this.gw.ped.sale(this.gw, this, str)) this._sale(str); // F-192
+};
+VSock.prototype._sale = function(str) {
   if (this.gw._bulkUp(this, str)) return; // parte 4: un trozo de foto/archivo va en el paquete por Wi-Fi Direct
   var o = { op: 'f', s: this.s, d: str };
   if (this.gw._bulkReq(this, str)) o.b = 1; // parte 4: «tráeme estos trozos por Wi-Fi Direct»
@@ -175,6 +179,7 @@ export class GwLink {
     this.net = net;
     this.rec = new GwRecorte(net); // F-150: lo que puedo pedir prestado si no presto
     this.pre = new GwPresta();     // F-150: lo que presto, contado aquí
+    this.ped = new GwPide();       // F-192: mi marca para quien me presta, y a quién le pido
     this.mb = new GwMegas(net); this.mb.arranca(); // F-178: mis megas para archivos
     // lado del que NO tiene internet (cliente)
     this.offers = new Map();   // nx del vecino → { dev, urls, at }
@@ -220,7 +225,7 @@ export class GwLink {
   }
   // F-186: con qué nombre se apunta un enlace en los topes de archivos, que son una cuenta con la del puente sin la app: el de un desconocido, por su
   // dirección aunque se sepa su ID (GwServe.kt, quien). Con dos nombres se le prestaba el día dos veces
-  _topeKey(dev) { return this._paso(dev) ? 'mac:' + _mac(dev) : this._linkKey(dev); }
+  _topeKey(dev) { return this._paso(dev) ? this.pre.marca(this, dev) || 'mac:' + _mac(dev) : this._linkKey(dev); } // F-192: o por la marca de su teléfono
   // Y la persona, por su ID si se sabe: el nombre de paso cambia con cada enlace, y al resultar un contacto empezaría otra cuenta
   _topeDe(from, dev) { var k = this._paso(dev) ? this._linkKey(dev) : ''; return _isNx(k) ? k : from; }
   _sameLink(a, b) { return String(a || '') === String(b || '') || (!!a && !!b && this._linkKey(a) === this._linkKey(b)); }
@@ -373,12 +378,13 @@ export class GwLink {
     }
     if (z) from = z.n;
     switch (p.op) {
-      case 'q': this._srvAsk(from, deviceId, p.n === 1); break;
+      case 'q': this._srvAsk(from, deviceId, p.n === 1, p.e); break;
+      case 'm': if (z) this.pre.oyeMarca(this, deviceId, p.d); break; // F-192
       case 'o': this._srvOpen(from, deviceId, p); break;
       case 'f': this._srvUp(from, deviceId, p); break;
       case 'c': { var kc = this._srvKey(from, deviceId, p.s), sc = this.sess.get(kc); if (sc && this._sameLink(sc.dev, deviceId)) this._srvClose(kc, 'el otro la cerró', true); break; } // T-G1: solo desde su enlace
       case 'w': this._srvWake(from, p, deviceId); break;
-      case 'a': this._cliOffer(from, deviceId, p); break;
+      case 'a': this.ped.oferta(this, from, deviceId, p); break;
       case 'r': if (!z) this.pre.oyeRed(from, deviceId, p.d); break; // F-150: cómo va su compañía
       case 'ct': if (!z) this.pre.reto(this, from, deviceId, p.d); break; // F-150: comprobante de app oficial
       case 'cp': if (!z) this.pre.comprueba(this, from, deviceId, p.d); break;
@@ -418,7 +424,9 @@ export class GwLink {
     // 3342 (dueño 25-11, Wi-Fi y datos apagados con 3 NEXO cerca: «debe ser más rápido»): sin ninguna red en el teléfono no hay relé propio
     // que esperar: se busca puente a los 1,5 s (con red, como antes: 8 s por si los relés propios vuelven solos)
     if (now - this._realOffSince < (net._noNet ? 1500 : GW_AFTER_MS)) return;
-    if (!this.bridges.size) this._pasoMarca(); // F-124
+    this.ped.repasa(this, now, GW_MAX); // F-192
+    var nadie = this.ped.sinNadie(this);
+    if (nadie) this._pasoMarca(); // F-124
     var nb = this._neighbors();
     // Puentes que ya no están cerca: se sueltan (lo mío sigue en el buzón; otro lo recoge)
     // 3343 (diag. S24 3155 25-11 17:20 y 17:31): al volver a la app la limpieza de enlaces deja al puente un momento «sin enlace» (se recupera
@@ -439,8 +447,8 @@ export class GwLink {
     if (this.bridges.size >= GW_MAX) return;
     // Ofertas vigentes → puentes nuevos (repartiendo los relés: cada puente a uno distinto si se puede)
     var used = new Set(); this.bridges.forEach(function(b) { used.add(b.url); });
-    this.offers.forEach(function(o, nx) {
-      if (self.bridges.size >= GW_MAX || self.bridges.has(nx) || !nb.has(nx) || now - o.at > GW_OFFER_TTL_MS || !o.urls.length) return;
+    this.ped.orden(this, function(o, nx) { return !self.bridges.has(nx) && nb.has(nx) && now - o.at <= GW_OFFER_TTL_MS && o.urls.length > 0; }).forEach(function(x) {
+      var o = x.o, nx = x.nx; if (self.bridges.size >= GW_MAX) return;
       var ok = self._goodUrls(o.urls);
       var url = ok.find(function(u) { return !used.has(u); }) || ok[self.bridges.size % ok.length];
       used.add(url);
@@ -457,7 +465,7 @@ export class GwLink {
       var n = self.unanswered.get(qn) || 0;
       self.unanswered.set(qn, n + 1);
       self.asked.set(qn, now + Math.min(GW_ASK_MAX_MS, GW_ASK_MS * Math.pow(2, n)));
-      self._tx(dev, need ? { op: 'q', n: 1 } : { op: 'q' }); // F-150: n = tengo algo mío que mandar (solo así cuenta como falla no prestármelo)
+      self.ped.pregunta(self, dev, need ? { op: 'q', n: 1 } : { op: 'q' }); // F-150: n = tengo algo mío que mandar (solo así cuenta como falla no prestármelo)
       self.pre.diceRed(self, nx, dev, false);
       self.askAt.set(nx, now); askedNow++;
       console.log('[GW] Sin internet propio: pregunto a ' + nx + ' si me presta el suyo');
@@ -474,7 +482,7 @@ export class GwLink {
     var since = this._seekAt || (need || recent ? 0 : this._realOffSince);
     // 30-11 (puente5.js): a los que se acaban de conectar de paso se les pregunta en cuanto estén listos (antes, en esta primera búsqueda,
     // la pregunta esperaba al latido de 15 s: el puente tardaba hasta 12 s más)
-    if (!this.bridges.size && now - since >= every) { this._seekAt = now; if (this._seekStrangers(nb, now)) this._askSoon(); }
+    if ((!this.bridges.size || (nadie && need)) && now - since >= every) { this._seekAt = now; if (this._seekStrangers(nb, now)) this._askSoon(); }
   }
 
   // again: segunda vuelta tras un escaneo propio (sin nada que mandar no hay re-búsqueda de contactos que escanee)
@@ -596,7 +604,7 @@ export class GwLink {
     return si;
   }
 
-  _cliOffer(from, dev, p) {
+  _cliOffer(from, dev, p, mar) {
     this.unanswered.delete(from); var qn = this._quien(from, dev); this.unanswered.delete(qn);
     var urls = Array.isArray(p.u) ? p.u.filter(function(u) { return typeof u === 'string' && /^wss?:\/\//.test(u) && u.length < 200; }).slice(0, 8) : [];
     this.askAt.delete(from);
@@ -608,7 +616,7 @@ export class GwLink {
     }
     var br0 = this.bridges.get(from); if (br0 && !this._sameLink(br0.dev, dev)) return; // F-186: de un puente en uso solo se cree lo que llega por su enlace
     // parte 4: ¿puede recibir/mandar lo pesado por Wi-Fi Direct? ¿está en Wi-Fi (no gasta sus datos)?
-    this.offers.set(from, { dev: dev, urls: urls, at: Date.now(), wd: p.wd === 1, wifi: p.w === 1, files: p.f !== 0, f1: p.f === 1 }); // 3323: sin f (versión anterior) como antes
+    this.offers.set(from, { dev: dev, urls: urls, at: Date.now(), wd: p.wd === 1, wifi: p.w === 1, files: p.f !== 0, f1: p.f === 1, mar: mar || (this.offers.get(from) || {}).mar }); // 3323: sin f (versión anterior) como antes
     this.pre.oyeHora(p.h); // F-150
     if (br0) this.mb.dice(br0, br0.paso ? p.f === 1 : p.f !== 0); // 3323: una oferta nueva de un puente en uso (p. ej. ya me pasa archivos)
     if (!this.bridges.has(from) && this.bridges.size < GW_MAX && !this._realOpen()) this.tick();
@@ -631,6 +639,7 @@ export class GwLink {
     var self = this, net = this.net, key = 'gw:' + nx;
     var of = this.offers.get(nx) || {}, of0 = of;
     var b = { nx: nx, dev: dev, url: url, key: key, wd: !!of.wd, wifi: !!of.wifi, files: of.files !== false, paso: this._pasoUsa(dev) };
+    b.quien = this.ped.quien(b, nx); this.ped.abre(this, b, of); // F-192: mi marca, antes de abrir la sesión
     this.bridges.set(nx, b);
     this._chainSince = 0; this.askAt.clear();
     var r = net.relays.get(key) || { backoff: 2000, waits: new Map() };
@@ -753,19 +762,20 @@ export class GwLink {
   }
   _realUrls() { var out = []; this.net.relays.forEach(function(r, u) { if (r.open && !r.gw) out.push(u); }); return out; }
 
-  _srvAsk(from, dev, conAlgo) {
+  _srvAsk(from, dev, conAlgo, e) {
     var why = this._canShare(), corte = this._srvBlip(why, Date.now());
-    this.pre.pregunta(from); this.pre.tope(this, from, dev, 0);
+    this.pre.pregunta(from, this, dev); this.pre.tope(this, from, dev, 0);
     if (conAlgo && why === 'sin internet' && !corte) this.pre.falla(); // F-150
     // 3050: quien me preguntó y le dije «no» se entera en cuanto tenga internet (antes no volvía a preguntar en 2 min)
-    if (why !== 'ok') { this.askedBy.set(from, { dev: dev, at: Date.now() }); if (this.askedBy.size > 50) this.askedBy.delete(this.askedBy.keys().next().value); }
+    if (why !== 'ok') { this.askedBy.set(from, { dev: dev, at: Date.now(), e: e }); if (this.askedBy.size > 50) this.askedBy.delete(this.askedBy.keys().next().value); }
     else this.askedBy.delete(from);
     var ok = why === 'ok';
     // F-178 (dueño 25-12: todos con todos): f:1 = también fotos y audios; f:0 = hoy ya no me caben más (gw_presta.js)
     var urls = ok ? this._realUrls() : [];
     // 29-11 (contrato G.3): lo que le ofrecí, para aceptárselo aunque ese relé ya no esté abierto cuando pida la sesión
     if (ok) { var m = this._offeredTo || (this._offeredTo = new Map()); m.delete(from); m.set(from, { urls: urls, at: Date.now() }); if (m.size > 50) m.delete(m.keys().next().value); }
-    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok ? this.pre.ofrece(this, from, dev) : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined }); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
+    var a = { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok ? this.pre.ofrece(this, from, dev) : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined };
+    if (ok && e && this._paso(dev)) this.pre.ofreceMarca(this, dev, e, a); else this._tx(dev, a); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
     if (ok || (why === 'sin internet' && !corte)) this.pre.diceRed(this, from, dev, ok);
   }
   // 29-11 (contrato G.3; diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido»): la oferta es una foto
@@ -786,7 +796,7 @@ export class GwLink {
       self.askedBy.delete(nx);
       if (now - a.at > 600000 || !nb.has(nx)) return;
       console.log('[GW] Ya tengo internet: se lo ofrezco a ' + nx + ' (me había preguntado)');
-      self._srvAsk(nx, nb.get(nx));
+      self._srvAsk(nx, nb.get(nx), false, a.e);
     });
   }
 
@@ -794,6 +804,7 @@ export class GwLink {
     var self = this, sid = String(p.s || ''), key = from + '|' + sid, url = String(p.u || '');
     var no = function(why) { self.stats.rejected++; self._tx(dev, { op: 'k', s: sid, ok: 0, why: why }); };
     if (!/^[0-9a-f]{12}$/.test(sid)) return;
+    if (this._paso(dev) && !this.pre.marca(this, dev)) this.pre.oyeMarca(this, dev); // F-192: pudo dársela al puente sin la app
     var why = this._canShare();
     // 06-12 (auditoría, hallazgo 13): durante un corte corto de mi internet la petición se GUARDA y se atiende al volver los relés (realBack)
     // o al vencer el margen (SRV_BLIP_MS). Antes se reintentaba 12 × 700 ms = 8,4 s, MENOS que el margen de 15 s: con un corte de 9–15 s
@@ -951,6 +962,7 @@ export class GwLink {
     if (!this.sess.size) return;
     var nb = this._neighbors();
     this.sess.forEach(function(s, k) {
+      if (s.paso) self.pre.miraMarca(self, s.dev); // F-192
       if (share !== 'ok' && !blip) self._srvClose(k, share, false);
       else if (now - s.rxAt > SRV_IDLE_MS) self._srvClose(k, 'sin actividad', false);
       else if (!nb.has(s.from) && now - s.rxAt > 60000) self._srvClose(k, 'ya no está cerca', true);
