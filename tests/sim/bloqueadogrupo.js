@@ -143,6 +143,9 @@ const online = (p) => p.win.bleInterface.net.online();
   const gid = await crea('Uno', ['A', 'C']); r.G1_tres = !!gid && gB.get(gid).members.length === 3;
   r.G1_invita_s = await waitFor(() => !!gA.get(gid) && !!gC.get(gid), 60000);
   if (r.G1_invita_s === null) return fin(false);
+  // otra tarjeta de C, con una clave que no es la suya, llega con la invitación aún sin contestar: la buena no se pierde
+  gB.sendText(gid, JSON.stringify({ type: 'nexo_txt', t: 'antes de entrar' }), null, null, [idA], [{ nexoId: idC.toUpperCase(), name: 'C', publicKey: B.win.bleInterface._contactKey(idA) }]);
+  r.G1_otra_tarjeta_s = await waitFor(() => has(A, gid, 'antes de entrar'), 20000);
   await sleep(1000); corta(B); await waitFor(() => !online(B), 10000);
   gA.acceptInvite(gid); gC.acceptInvite(gid);
   await sleep(3000);
