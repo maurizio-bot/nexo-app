@@ -16,6 +16,7 @@ internal class ToqueRepite(private val rnd: () -> Double = { Math.random() }) {
         val n = (fallos[token]?.n ?: 0) + 1
         fallos[token] = Fallo(n, t + (esperas[minOf(n, esperas.size) - 1] * (0.8 + 0.4 * rnd())).toLong())
     }
+    @Synchronized fun toca(t: Long) = fallos.values.any { t >= it.en }
     /** Los que toca repetir ya. vivos = los de mensajes que siguen sin ✓✓: los demás se olvidan. Hasta saber cómo acaba, no vuelve a salir. */
     @Synchronized fun debidos(t: Long, vivos: () -> Set<String>): List<String> {
         if (fallos.isEmpty()) return emptyList()

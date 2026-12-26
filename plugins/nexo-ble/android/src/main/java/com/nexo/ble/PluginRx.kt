@@ -182,7 +182,8 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
             // 3012 (regla del dueño 11-11: «cualquiera que tiene NEXO debe aparecer al instante en un escaneo»): con la app en
             // segundo plano, dormida o cerrada, el nativo contesta «quién soy» a quien lo pregunta (ver nativeKx)
             if ((appInBackground || closedMode) && extraction.json.length < 6000 && extraction.json.contains("\"type\":\"kx\"") && extraction.json.contains("\"rq\":1") && kxFromContact(extraction.json)) nativeKx(deviceId)
-            if (!piped && !closedMode && !isLp && !isOc) backgroundNotify(extraction.json, deviceId)
+            RxTurno.corre { // F-213
+            if (piped || closedMode || isLp || isOc || !backgroundNotify(extraction.json, deviceId)) RxTurno.falla()
             // retainUntilConsumed=true: si el JS aún no escucha (app recién abierta, WebView
             // recargando), Capacitor guarda el mensaje y lo entrega al registrarse el listener.
             // Sin esto Capacitor lo DESCARTA (Plugin.notifyListeners) y el mensaje se perdía.
@@ -197,6 +198,7 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
                 .put("reassembled", true),
                 true
             )
+            }
             extractedCount++
             messageBufferSince[macNorm] = System.currentTimeMillis()
         } else {

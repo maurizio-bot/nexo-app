@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 
@@ -27,7 +26,7 @@ internal object OutboxWake {
     private const val TAG = "NEXO_BANDEJA"
     private const val REQ = 4701
     private const val KICK_MS = 2_000L   // despierto lo justo para que corra el repaso (que decide si toca buscar)
-    private const val AWAKE_MS = 12_000L // si toca: escaneo (4 s) + conectar + escribir + su ✓✓
+    const val AWAKE_MS = 12_000L // si toca: escaneo (4 s) + conectar + escribir + su ✓✓
     private const val SCAN_AWAKE_MS = OutboxDial.SCAN_MS + 1_500L
     @Volatile private var armedFor = 0L
 
@@ -64,21 +63,28 @@ internal object OutboxWake {
     fun repasoInternet(ctx: Context) {
         val bg = NetBgHome.peek() ?: return
         if (!NetBgVida.toca(bg)) return
-        awake(ctx, NetBgVida.ESPERA_MS + 1_000L)
-        Thread({ try { NetBgVida.repasa(bg) { awake(ctx, AWAKE_MS) } } catch (e: Throwable) { Log.w(TAG, "repaso de internet: ${e.javaClass.simpleName}") } }, "nexo-repaso").apply { isDaemon = true }.start()
+        val pregunta = awake(ctx, NetBgVida.ESPERA_MS + 1_000L); var rehace: Despierto.Trabajo? = null
+        Thread({ try {
+            NetBgVida.repasa(bg) { rehace = awake(ctx, AWAKE_MS) }; if (bg.quieto()) pregunta?.listo()
+            rehace?.let { if (NetBgVida.hastaAlDia(bg, AWAKE_MS)) it.listo() } // F-213
+        } catch (e: Throwable) { Log.w(TAG, "repaso de internet: ${e.javaClass.simpleName}") } }, "nexo-repaso").apply { isDaemon = true }.start()
     }
 
-    private fun awake(ctx: Context, ms: Long) {
-        try {
-            (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:bandeja")
-                ?.apply { setReferenceCounted(false) }?.acquire(ms)
-            MedidaBatHome.candado("bandeja", ms, true)
-        } catch (e: Throwable) { }
+    // F-213: un candado para todo; se suelta al acabar lo último (o en su tope)
+    private var despierto: BandejaDespierto? = null
+    @Synchronized private fun despierto(ctx: Context) = despierto ?: BandejaDespierto(despiertoDe(ctx.applicationContext ?: ctx, "nexo:bandeja", "bandeja")).also { despierto = it }
+    private fun awake(ctx: Context, ms: Long): Despierto.Trabajo? = try { despierto(ctx).abre(ms) } catch (e: Throwable) { null }
+    /** Empieza un escaneo: el teléfono despierto hasta que quien lo pide llame a lo que devuelve (acabó y ya se miró a quién conectar).
+     *  F-BTSINRED-c: [soloCerca] = buscar sin nada pendiente: solo lo que dura el escaneo (si aparece alguien, al conectar se pide lo demás). */
+    fun escanea(ctx: Context, soloCerca: Boolean, want: Set<String>): () -> Unit {
+        val t = awake(ctx, if (soloCerca) SCAN_AWAKE_MS else AWAKE_MS)
+        // a quien no se buscaba ([want]) es que ya tiene enlace: con algo suyo saliendo por él, hasta el tope
+        return { if (NetBgHome.peek()?.outbox?.nxs()?.all { it in want } != false) t?.listo() }
     }
-    /** Empieza un escaneo o una conexión para la bandeja: el teléfono despierto lo que dura (si no, se dormiría a medias). */
-    fun busy(ctx: Context) = awake(ctx, AWAKE_MS)
-    /** F-BTSINRED-c: buscar sin nada pendiente: solo lo que dura el escaneo (si aparece alguien, al conectar se pide lo demás). */
-    fun busyScan(ctx: Context) = awake(ctx, SCAN_AWAKE_MS)
+    /** Se abre un enlace con ese contacto: despierto hasta que no quede nada suyo ([revisa]) o el enlace se cierre. */
+    fun conecta(ctx: Context, nx: String) { try { despierto(ctx).enlace(nx, AWAKE_MS, NetBgHome.peek()?.outbox?.hasFor(nx) == true) } catch (e: Throwable) { } }
+    fun revisa(o: NetOutbox) { val d = synchronized(this) { despierto } ?: return; try { d.revisa { o.hasFor(it) } } catch (e: Throwable) { } }
+    fun cerrado(nx: String) { val d = synchronized(this) { despierto } ?: return; try { d.cerrado(nx) } catch (e: Throwable) { } }
 
     /**
      * Sonó el despertador (o la alarma de vigilancia con NEXO viva): si queda algo en la bandeja (o alguien a quien buscar), el teléfono despierto unos segundos y

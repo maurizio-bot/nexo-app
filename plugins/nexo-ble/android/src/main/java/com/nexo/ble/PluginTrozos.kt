@@ -66,5 +66,8 @@ internal fun NexoBlePlugin.enteroDormida(link: String, json: String, info: BgInb
     val d = laDormida(); val t = TrozosDormida.Trozo(link, json, info, true, entero = true)
     if (!repaso || !d.enteros.tiene(t)) d.decide.llega(t)
 }
+/** F-213: ¿ese mensaje ya está en el buzón, y su ✓✓ escrita (nada en la cola de ese enlace)? */
+internal fun NexoBlePlugin.enteroHecho(link: String, json: String, info: BgInbox.Info): Boolean =
+    laDormida().enteros.tiene(TrozosDormida.Trozo(link, json, info, true, entero = true)) && (porLan(link) != null || writeQueues[normalizeMac(link)].isNullOrEmpty())
 /** La app vuelve a la vista y recoge el buzón: lo apuntado de lo que había en disco ya no vale. */
 internal fun trozosAlVolver() { dormida.suelta()?.trozos?.cierra() }

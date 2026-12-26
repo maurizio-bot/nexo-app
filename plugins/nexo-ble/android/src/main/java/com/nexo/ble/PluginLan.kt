@@ -84,7 +84,7 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
             override fun onMessage(nx: String, text: String) {
                 if (outboxLanHeard(nx, text)) return // E3 dormida: reto de la bandeja o reenviado para otro (ya atendido por el nativo)
                 if (lanCerrada(nx, text)) return // F-69
-                backgroundNotify(text, null, nx); notifyListeners("onLanMessage", JSObject().put("nx", nx).put("content", text), true)
+                RxTurno.corre { if (!backgroundNotify(text, null, nx)) RxTurno.falla(); notifyListeners("onLanMessage", JSObject().put("nx", nx).put("content", text), true) } // F-213
             }
             override fun onLog(level: String, message: String) { remLog(level, "LAN", message) }
         }, clock = { android.os.SystemClock.elapsedRealtime() },
@@ -292,7 +292,7 @@ private val cerradaLock = Any()
 private fun NexoBlePlugin.lanCerrada(nx: String, text: String): Boolean = synchronized(cerradaLock) {
     if (retired) return true // la app se está abriendo: lo atiende ella; sin ✓✓, el otro lo reenvía
     if (!closedMode) return false
-    rxWake(); closedReceive(OutboxLan.mac(nx), text); true
+    RxTurno.corre { rxWake(); if (!closedReceive(OutboxLan.mac(nx), text)) RxTurno.falla() }; true // F-213
 }
 /** La app se abre: esta instancia deja el Wi-Fi local a la nueva (nada se guarda en el buzón después de esto). */
 internal fun NexoBlePlugin.lanAlAbrir() {

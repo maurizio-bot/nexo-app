@@ -5,7 +5,6 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
-import android.os.PowerManager
 import android.util.Log
 import java.io.File
 
@@ -37,7 +36,7 @@ object NetBgHome {
     private val writer = NetBgSaved.Writer()
     @Volatile private var saveFailLogged = false
     @Volatile private var atRest: AtRestStore? = null; private val almacen = Any()
-    private var rxLock: PowerManager.WakeLock? = null
+    private var rxDespierto: RxDespierto? = null
     @Volatile private var groups: Pair<Long, Map<String, String>>? = null
     // El mismo «no se puede» seguido (el toque FCM y el servicio que arranca lo intentan los dos) va una sola vez al registro
     private var lastNo: Pair<String, Long>? = null
@@ -49,6 +48,8 @@ object NetBgHome {
     }
 
     fun peek(): NetBg? = shared
+    /** F-213: la escucha no tiene nada que mandar ya (parada: lo lleva la app). En llamada no se acorta nada. */
+    internal fun quieto(): Boolean = !BleService.inCall && shared?.let { !it.running || it.quieto() } != false
     // 06-12 (hallazgo 3): los puentes sin la app (GwServe) que esperan a que vuelva internet tras un cambio de red (débiles: uno por servicio)
     private val gwSinks = java.util.concurrent.CopyOnWriteArrayList<java.lang.ref.WeakReference<GwServe>>()
     fun gwListen(g: GwServe) { gwSinks.removeAll { it.get() == null }; gwSinks.add(java.lang.ref.WeakReference(g)) }
@@ -74,7 +75,7 @@ object NetBgHome {
         val h = host()
         if (h != null) h.netBgOnMessage(nx, name, msgId, isCall, group, video, BgInbox.paqueteDe(p))
         else {
-            rxWake(app) // como la app en segundo plano (ronda 2774): despierto 15 s para avisar antes de que el teléfono vuelva a dormir
+            rxWake(app, isCall) // como la app en segundo plano (ronda 2774): despierto para avisar antes de que el teléfono vuelva a dormir (15 s como mucho: F-213)
             notifyMessage(app, nx, name, msgId, isCall, group, video, false, paquete = BgInbox.paqueteDe(p)) { groupName(app, it) } // sin la app no hay chat abierto
         }
     }
@@ -107,6 +108,7 @@ object NetBgHome {
         val p = host()
         if (p != null && p.moveFrozen) return
         save(ctx) { synchronized(outLock) { NetBgSaved.saveOut(p?.atRest() ?: store(ctx), writer, json) } }
+        shared?.outbox?.let { OutboxWake.revisa(it) } // F-213
     }
 
     // 3281: los trozos de un archivo de la bandeja (ya cifrados y firmados por la app), cifrados en reposo como la lista; json null = borrar
@@ -479,11 +481,9 @@ object NetBgHome {
         return map[gid.lowercase()]
     }
 
-    @Synchronized private fun rxWake(ctx: Context) {
+    @Synchronized private fun rxWake(ctx: Context, llamada: Boolean = false) {
         try {
-            val wl = rxLock ?: (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:recibir").also { it.setReferenceCounted(false); rxLock = it }
-            wl.acquire(RX_WAKE_MS); MedidaBatHome.candado("recibir_sinapp", RX_WAKE_MS)
+            (rxDespierto ?: RxDespierto(despiertoDe(ctx, "nexo:recibir", "recibir_sinapp"), RX_WAKE_MS, ::quieto, AvisoLector::tras).also { rxDespierto = it }).llega(llamada)
         } catch (e: Exception) { Log.w(TAG, "Despertar al recibir: ${e.message}") }
     }
 

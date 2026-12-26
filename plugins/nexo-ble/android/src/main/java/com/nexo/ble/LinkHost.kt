@@ -46,6 +46,9 @@ object LinkHost {
         try { diaSaver?.invoke() } catch (e: Throwable) { }
     }
 
+    /** F-213: ¿la máquina tiene algo que hacer en los próximos ms? (p. ej. espera la llamada del otro antes de llamar ella) */
+    fun esperaAlgo(ms: Long, now: Long): Boolean = core.nextWake().let { it > 0L && it - now <= ms }
+
     private fun arm(now: Long) {
         val t = timer ?: return
         val w = core.nextWake()

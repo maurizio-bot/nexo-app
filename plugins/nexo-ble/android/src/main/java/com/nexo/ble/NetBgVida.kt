@@ -27,6 +27,18 @@ object NetBgVida {
         return muertos.isNotEmpty()
     }
 
+    /** F-213: en su hilo, tras rehacer: vuelve cuando lo rehecho ya entregó lo suyo y sigue así SEGUIDO_MS (true), o al acabar [tope] (false). */
+    fun hastaAlDia(bg: NetBg, tope: Long): Boolean {
+        val fin = System.currentTimeMillis() + tope; var desde = 0L
+        while (System.currentTimeMillis() < fin) {
+            val t = System.currentTimeMillis()
+            if (!bg.alDia(fin)) desde = 0L else if (desde == 0L) desde = t else if (t - desde >= SEGUIDO_MS) return true
+            Thread.sleep(100)
+        }
+        return false
+    }
+    const val SEGUIDO_MS = 1_000L // un relé puede pedir que se identifique después de decir «no hay más»
+
     /** Cuánto callado tras un corte de ms: lo que ya venía de camino puede llegar con el corte empezado, y por ese último paquete una conexión
      *  muerta pasaba por viva. Se pregunta a una que no lo esté y contesta: no se pierde nada. */
     fun trasCorteCallado(ms: Long): Long = ms - minOf(COLA_MS, ms / 2)

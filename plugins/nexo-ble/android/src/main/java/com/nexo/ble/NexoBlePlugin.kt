@@ -303,7 +303,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
 
     // Mantener despierto al recibir (2772), la Wi-Fi para internet (2785) y en transferencias grandes (06-11): rxWake, wifiLockHold y
     // xferAwakeHold están en PluginAwake.kt (extensiones; synchronized(this) como antes @Synchronized). Sus campos, aquí:
-    internal var rxWakeLock: android.os.PowerManager.WakeLock? = null
+    internal var rxDespierto: RxDespierto? = null
     @Volatile internal var rxWakes = 0
     internal var xferWakeLock: android.os.PowerManager.WakeLock? = null
     internal var xferLogAt = 0L
