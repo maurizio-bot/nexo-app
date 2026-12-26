@@ -23,6 +23,7 @@
 //     chat 1 a 1 (group_sync.js); se guarda con el id que tendría, su autor y la hora del id. Lo de un tercero, al sincronizar con él.
 //     Grupos iguales → no se vuelven a comparar con él en GRP_EQ_MS; distintos o no, no más de una vez por GRP_GAP_MS.
 // Lo mío que perdí yo en 1 a 1 (el otro lo tiene como recibido): sync_mios.js (F-24). Fuera (siguen en el plan): adjuntos de grupo de más de GSY_ATT_MAX.
+import { hayAvisos, avisoDeGrupo, avisoToca, avisoManda, avisoUsado } from './ble_aviso_otra.js'; // F-208
 import { apuntaTexto } from '../net/gw_texto.js';
 import { rxClave } from '../core/id_autor.js';
 import { _normId, PROTOCOL_VERSION, _ctEq } from './ble_ack_shared.js';
@@ -590,6 +591,7 @@ export const ackSync = Object.assign({
         if (oc && vencido(m, now)) return false;
         if (!gm && (_isAtt(m) && why !== 'acuse' && why !== 'tiene')) return false;
         if (dsp && ts >= dsp.ts && age >= dsp.ttl) return false; // temporal vencido: lo borra el barrido, no se manda
+        if (solo === 'avisos' && !(gm ? avisoDeGrupo(self, id, k, m) : _isAtt(m) && avisoToca(self, id, k))) return false; // F-208
         if (why === 'acuse') { if (age < REOF_ACUSE_MIN_MS || (m.hidden && !gm && !oc) || !(ts < antesDe) || vencido(m, now)) return false; }
         else if (why === 'tiene') { if (!solo || !solo[id] || m.hidden) return false; } // F-80: adjuntos cuyo mensaje tiene (_syncHasIt)
         else if (why === 'sr' ? !((m.seq || 0) > (peerLastSeq || 0)) : (age < REOF_ENLACE_MS || (m.hidden && !oc))) {
@@ -602,7 +604,7 @@ export const ackSync = Object.assign({
         if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(id)) return false;
         // lo que el «sr» sacó por los relés pudo quedarse en la compuerta («ya está guardado»): no gasta la espera del ✓✓ de uno más nuevo
         var r = recent.get(k + '|' + id);
-        return !r || (why === 'acuse' && r.sr === 1) || now - r.at >= r.wait;
+        return !r || (why === 'acuse' && (r.sr === 1 || (!gm && _isAtt(m) && avisoToca(self, id, k)))) || now - r.at >= r.wait;
       }).map(function(m) { return { id: m.msgId || m.messageId, ts: Number(m.timestamp) || _idTs(m.msgId || m.messageId), m: m }; });
       if (joven) { var tj = self._reofJoven || (self._reofJoven = {}); if (!tj[k]) tj[k] = setTimeout(function() { delete tj[k]; if (bi && typeof bi._bleReadyFor === 'function' && (/^lan/i.test(String(deviceId)) || bi._bleReadyFor(k))) self._syncReofrecer(deviceId, k, 'enlace'); }, joven + 500); }
       send.sort(function(a, b) { return a.ts - b.ts; });
@@ -623,7 +625,7 @@ export const ackSync = Object.assign({
       self._syncResentSave();
       // callado si es viejo (el otro no avisa «mensaje nuevo» por algo de hace rato); lo recién escrito que el «sr» reenvía, como siempre
       if (bi) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { if (_esAccion(x.m)) bi._quietOut.add(x.id); if (now - x.ts >= REOF_MIN_MS) { bi._quietOut.add(x.id); (bi._syncOut = bi._syncOut || new Set()).add(x.id); if (x.m && x.m.hidden !== true) apuntaTexto(bi, x.id); } }); }
-      console.log('[SYNC] ' + k + ': ' + send.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por ' + (why === 'sr' ? 'la sincronía «sr»' : why === 'acuse' ? 'el ✓✓ de uno más nuevo' : why === 'tiene' ? 'la comparación (tiene el mensaje; su archivo, sin comprobar)' : 'el enlace directo') + ' (' + String(deviceId).slice(0, 4) + '…)'); // i18n-ok: registro
+      console.log('[SYNC] ' + k + ': ' + send.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por ' + (why === 'sr' ? 'la sincronía «sr»' : solo === 'avisos' ? 'verlo en línea (avisos de archivo)' : why === 'acuse' ? 'el ✓✓ de uno más nuevo' : why === 'tiene' ? 'la comparación (tiene el mensaje; su archivo, sin comprobar)' : 'el enlace directo') + ' (' + String(deviceId).slice(0, 4) + '…)'); // i18n-ok: registro
       var i = 0, porNet = /^net/i.test(String(deviceId));
       // no salió: su espera queda como estaba antes de esta tanda
       var devuelve = function(x) { var kk = k + '|' + x.id; if (x.antes) recent.set(kk, x.antes); else recent.delete(kk); };
@@ -656,7 +658,7 @@ export const ackSync = Object.assign({
         // un adjunto que no salió ahora (su aviso sigue reciente en su buzón, sin camino…) no gasta su espera; con «tiene» sí: no hay prisa y uno que
         // no cabe se leería y cifraría en cada comparación, tapando a los demás
         if (esAdj) return self._syncSendAtt(deviceId, k, m, abre, why === 'tiene').then(function(ok) { if (!ok && why !== 'tiene') { devuelve(x); self._syncResentSave(); } seguir(); }, seguir);
-        abre();
+        abre(); if (why === 'acuse' && m.hidden === true) avisoUsado(self, x.id, k);
         var p = txt.length <= 150 ? self.sendWithRetry(deviceId, txt, m.msgId, m.seq, { to: k }) : self.sendChunkedMessage(deviceId, txt, { to: k }, m.msgId, m.seq);
         Promise.resolve(p).then(seguir, function(e) {
           // F-21 (frío 22-12): si no sale (límite de los relés, sin red…), la tanda para; los que faltan no gastan su espera y vuelven con
@@ -676,10 +678,11 @@ export const ackSync = Object.assign({
   // (ackId, con su hora de escritura) dispara, una vez por tanda de ✓✓ y contacto, el reofrecimiento de lo anterior (why 'acuse').
   _reofPorAcuse(nx, ackId) {
     var self = this, k = _normId(nx), ts = _idTs(ackId) || Number((GM_RE.exec(String(ackId || '')) || [])[1]) || 0; // gm…: su copia de un mensaje de grupo
-    if (!k || !ts) return;
+    if (!k || (!ts && ackId)) return;
     var mp = self._reofAcuse || (self._reofAcuse = new Map()), e = mp.get(k);
     if (!e) { e = { ts: 0, at: 0, timer: null }; mp.set(k, e); if (mp.size > 200) mp.delete(mp.keys().next().value); }
     if (ts > e.ts) e.ts = ts;
+    if (!ackId) e.av = true;
     if (e.timer) return;
     e.timer = setTimeout(function() {
       e.timer = null; e.at = Date.now();
@@ -687,9 +690,12 @@ export const ackSync = Object.assign({
       // Solo un camino LISTO (_rutaElegir) o, sin ninguno, su buzón de internet: el ✓✓ pudo quedarse guardado en un relé y B ya no estar.
       // Nunca la dirección Bluetooth guardada (_resolveFallback): no contesta y el mensaje se quedaba en ✓ (frío 22-12, reofrecebuzon.js)
       try { dev = (bi && typeof bi._rutaElegir === 'function' && bi._rutaElegir(k, 'text').id) || (bi && bi.net && bi.net.mailboxOk(k) ? _netId(k) : null); } catch (eD) {}
-      if (dev) self._syncReofrecer(dev, k, 'acuse', 0, hasta);
+      var av = e.av; e.av = false;
+      if (dev) Promise.resolve(hasta ? self._syncReofrecer(dev, k, 'acuse', 0, hasta) : 0).then(function() { if (av && /^net/i.test(String(dev))) self._syncReofrecer(dev, k, 'acuse', 0, Date.now(), 'avisos'); });
     }, Math.max(REOF_ACUSE_WAIT_MS, e.at + REOF_ACUSE_GAP_MS - Date.now()));
   },
+  // F-208: se le ve en línea por internet y hay avisos de archivo suyos sin contestar: salen otra vez, solo ellos (ble_aviso_otra.js)
+  _reofAvisos(nx) { if (hayAvisos(this, nx)) this._reofPorAcuse(nx, ''); },
   // S2 — reenvía un adjunto mío que el otro no tiene, con el mismo id: lo de foto/vídeo/audio/archivo por bleInterface.sendFile (elige el
   // camino: Bluetooth, Wi-Fi, Wi-Fi Direct, internet, buzón de archivos o puente; si no hay ninguno queda para la próxima sincronía);
   // un «archivo grande» (su aviso con la clave), una ubicación o lo pequeño, como texto (lo mismo que hace la vuelta de pendientes)
@@ -699,6 +705,8 @@ export const ackSync = Object.assign({
     // Ya va en camino por otro lado (prueba blobdup, 3030: la misma foto NO sale por dos caminos): subiendo al buzón de archivos, con
     // su puntero en el buzón del otro sin ✓✓ todavía (al volver lo baja de ahí), o un envío en curso. Si el otro lo confirmó (✓✓) y
     // después lo perdió, sí se reenvía.
+    var kA = String(nx || '').toLowerCase();
+    if (!tiene && avisoToca(self, id, kA)) return avisoManda(self, id, kA, m).then(function(r) { return r === null ? self._syncSendAtt(deviceId, nx, m, alSalir, tiene) : r; }); // F-208
     try {
       var rec = typeof self._blobRecord === 'function' ? self._blobRecord(id) : null, k = String(nx || '').toLowerCase();
       var why = (self._blobOutRunning && self._blobOutRunning.has(id)) ? 'subiendo al buzón de archivos' // i18n-ok: registro

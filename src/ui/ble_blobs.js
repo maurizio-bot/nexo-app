@@ -5,6 +5,7 @@ import { _normId, _vaultLoadMessages, _vaultAppendMessage, _safeDispatchEvent, _
 import { pointerReusable, blobMailboxEligible, validatePointer, loadBlobSeen, _b64Bytes as _blobB64Bytes, saveBlobSeen, MAX_CONCURRENT as BLOB_MAX_CONCURRENT, fetchBlob, _fetchRetryDelay, loadCitaOut, loadCitaIn, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES, saveCitaOut, validateCita, saveCitaIn } from '../net/blob_mailbox.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { puedeSalir, sinSalida } from './bloqueo.js'; import { _netArchivo, metaDeFuera } from './ble_ack_shared.js'; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
+var PRISA_MS = 10000; // F-208: entre un intento adelantado y el siguiente del mismo archivo
 // Métodos de BLE_MESSAGE_METHODS: ARCHIVOS: buzón de archivos en relés, citas para bajarlos y el envío de archivos.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_messages.js, que los une en BLE_MESSAGE_METHODS.
 export const BLE_BLOB_METHODS = {
@@ -127,13 +128,14 @@ export const BLE_BLOB_METHODS = {
     self._blobIn.forEach(function(j) { if (j.running) running++; });
     self._blobIn.forEach(function(j) {
       if (running >= BLOB_MAX_CONCURRENT || j.running || j.timer) return;
-      running++; j.running = true; j.tries++;
+      running++; j.running = true; j.tries++; j.otra = false;
+      var prisa = j.prisa; j.prisa = false; if (prisa) j.prisaAt = Date.now();
       var att0 = j.att; // F-21: el puntero de ESTE intento (puede llegar otro mientras baja)
       var viaGw = !!(self.net && typeof self.net.gwOnly === 'function' && self.net.gwOnly()); // 3179: este intento va por un puente
       self._blobTryLocal(j).then(function(local) {
         if (local) { j.t0 = 0; return self._blobComplete(j, local, 'ya lo tenía (mismo archivo, no se baja nada)'); }
         j.tf = Date.now();   // 3232: empieza ESTE intento de bajada (la velocidad se mide desde aquí, no desde que llegó el aviso)
-        return fetchBlob(self.net, j.att.ptr, { log: function(s) { console.log(s); }, progress: function(got, n) { if (n > 1) self._blobProgress(j, Math.floor(got * 100 / n), 'receiving'); } }).then(function(res) {
+        return fetchBlob(self.net, j.att.ptr, { partes: j.partes || (j.partes = {}), log: function(s) { console.log(s); }, progress: function(got, n) { if (n > 1) self._blobProgress(j, Math.floor(got * 100 / n), 'receiving'); } }).then(function(res) {
           self._blobComplete(j, res.b64, 'bajado y verificado (' + res.relays + ' relés, ' + res.bad + ' trozos malos descartados)');
         });
       }).catch(function(e) {
@@ -142,7 +144,9 @@ export const BLE_BLOB_METHODS = {
         var expMs = (j.att.ptr.expires || 0) * 1000;
         if (e && (e.code === 'BLOB_PTR' || e.code === 'BLOB_GCM' || e.code === 'BLOB_HASH')) { console.warn('[BLOB] ' + j.messageId + ' descartado: ' + e.message); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.k); ptrQuita(self, j.k); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
         if (Date.now() + 30000 > expMs) { console.warn('[BLOB] ' + j.messageId + ' caducó sin poder bajarse (' + (e && e.message) + ')'); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.k); ptrQuita(self, j.k); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
+        if (prisa && j.tries > 1) j.tries--;
         var wait = _fetchRetryDelay(j.tries);
+        if (j.otra) { wait = Math.min(wait, PRISA_MS); j.prisa = true; }
         // 3179: el intento iba por un puente y mientras tanto volvió el internet PROPIO: se reintenta ya por él (no a su turno)
         if (viaGw && self.net && typeof self.net._realOpenCount === 'function' && self.net._realOpenCount() > 0) wait = 1000;
         console.warn('[BLOB] ' + j.messageId + ' no se pudo bajar (' + (e && e.message) + '): reintento en ' + Math.round(wait / 1000) + ' s');
@@ -251,6 +255,23 @@ export const BLE_BLOB_METHODS = {
     if (!self._blobIn || !self._blobIn.size) return;
     self._blobIn.forEach(function(j) { if (j.timer) { clearTimeout(j.timer); j.timer = null; } });
     self._blobRunQueue();
+  },
+
+  // F-208: algo de ese contacto acaba de llegar por internet, o un toque, o volvió la app (nx vacío = de todos): hay red, así que lo que
+  // esperaba su turno (30 s, 2, 8, 30 min) se baja YA. Como mucho un intento de estos cada PRISA_MS por archivo (el que cae antes, al
+  // cumplirse), y no alarga la espera normal. Al que está bajando se le apunta: si falla (empezó antes de que hubiera red), otra vez pronto.
+  _blobPrisa(nx) {
+    var self = this, k = _normId(nx || ''), now = Date.now(), ya = false;
+    if (!self._blobIn || !self._blobIn.size) return;
+    self._blobIn.forEach(function(j) {
+      if (k && _normId(j.senderUUID) !== k) return;
+      if (j.running) { j.otra = true; return; }
+      if (!j.timer || j.prisa) return;
+      var hace = now - (j.prisaAt || 0), falta = hace >= 0 && hace < PRISA_MS ? PRISA_MS - hace : 0;
+      clearTimeout(j.timer); j.timer = null; j.prisa = true;
+      if (falta) j.timer = setTimeout(function() { j.timer = null; self._blobRunQueue(); }, falta); else ya = true;
+    });
+    if (ya) self._blobRunQueue();
   },
 
   sendFile(deviceUUID, fileId, base64Data, meta) {

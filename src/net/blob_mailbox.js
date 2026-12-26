@@ -323,7 +323,9 @@ export async function fetchBlob(net, ptr, opts) {
       opened.push(u);
     }, function() {}).then(function() { pend--; poke(); });
   });
-  var st = { parts: new Array(ptr.chunks.length), byId: new Map(), bad: 0, fetched: 0 }, tried = new Set();
+  // F-208: lo ya bajado y comprobado en un intento que falló no se baja otra vez (o.partes = { hash, l }, lo guarda quien llama)
+  var g = o.partes || {}; if (g.hash !== ptr.hash || !g.l) { g.hash = ptr.hash; g.l = new Array(ptr.chunks.length); }
+  var st = { parts: g.l, byId: new Map(), bad: 0, fetched: 0 }, tried = new Set();
   ptr.chunks.forEach(function(c) { st.byId.set(c.id, c); });
   var missing = function() { var m = []; for (var i = 0; i < ptr.chunks.length; i++) if (!st.parts[i]) m.push(i); return m; };
   try {
