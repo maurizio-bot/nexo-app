@@ -921,7 +921,6 @@ export default {
   req_sub_in: "vuole aggiungerti",
   req_btn_accept: "Accetta",
   req_btn_confirm: "Conferma",
-  req_btn_delete: "Elimina",
   req_sub_acc: "ha accettato la tua richiesta — confermala",
   link_open_in: "Apri in {site}",
   link_open_fail: "Impossibile aprire il link",

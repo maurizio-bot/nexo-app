@@ -90,4 +90,6 @@ export default {
   fxg_pend: "대기 중인 변경: {d}",
   fxg_pend2: "대기 중인 변경: 나만의 질문에 답할 때",
   fxg_nuevos: "백업을 보관할 수 있는 새 연락처: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "이 사람은 메시지나 전화를 할 수 없고 요청을 다시 보낼 수도 없습니다.",
 };

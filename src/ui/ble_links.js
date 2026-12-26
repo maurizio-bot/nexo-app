@@ -513,6 +513,7 @@ export const BLE_LINK_METHODS = {
     // F-90: a quien eliminé, lo que escriba no le abre una solicitud ni se guarda, y sin ✓✓ (para volver, que me agregue)
     if (!removedLoaded()) { removedReady().then(function() { self._msgRequest(nx, name, pk, release, msgId, dev); }); return; }
     if (isRemoved(nx)) { console.log('[ADD] Llega algo de ' + nx + ', eliminado de mis contactos: descartado sin ✓✓'); avisaFuera(self, nx, pk, dev, true); return; } // i18n-ok: registro
+    if (isBlocked(nx)) return; // F-104: lo bloqueé mientras se miraba esto
     var all = self._reqStore('nexo_req_in'), prev = all.find(function(x) { return x.id === nx; });
     if (!prev && !self._reqFlood(nx, false)) return;
     if (prev && prev.pk && prev.pk !== pk) { console.warn('[REQ] ' + nx + ' escribe con otra clave que su solicitud: retenido sin cambiarla'); return; }
@@ -598,7 +599,7 @@ export const BLE_LINK_METHODS = {
     }).catch(function() {});
   },
 
-  // Eliminar una solicitud entrante (no se agrega nada)
+  // Rechazar una solicitud entrante (no se agrega nada)
   rejectRequest(id) {
     var self = this, nx = _normId(id);
     self._held = (self._held || []).filter(function(h) { return !(h.nx === nx && h.req); }); // 7A: lo que escribió se tira

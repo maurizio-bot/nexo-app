@@ -90,4 +90,6 @@ export default {
   fxg_pend: "Mudança pendente: {d}",
   fxg_pend2: "Mudança pendente: quando você responder à sua pergunta",
   fxg_nuevos: "Novos contatos que podem guardar seu backup: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Essa pessoa não poderá escrever, ligar nem enviar outra solicitação para você.",
 };

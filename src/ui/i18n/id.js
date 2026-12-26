@@ -921,7 +921,6 @@ export default {
   req_sub_in: "ingin menambahkan Anda",
   req_btn_accept: "Terima",
   req_btn_confirm: "Konfirmasi",
-  req_btn_delete: "Hapus",
   req_sub_acc: "menerima permintaan Anda — konfirmasi",
   link_open_in: "Buka di {site}",
   link_open_fail: "Gagal membuka link",

@@ -90,4 +90,6 @@ export default {
   fxg_pend: "Modifica in sospeso: {d}",
   fxg_pend2: "Modifica in sospeso: quando risponderai alla tua domanda",
   fxg_nuevos: "Nuovi contatti che possono custodire il tuo backup: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Non potrà scriverti né chiamarti né mandarti un’altra richiesta.",
 };

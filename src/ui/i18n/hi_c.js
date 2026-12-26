@@ -90,4 +90,6 @@ export default {
   fxg_pend: "बाकी बदलाव: {d}",
   fxg_pend2: "बाकी बदलाव: जब आप अपने सवाल का जवाब देंगे",
   fxg_nuevos: "आपका बैकअप रख सकने वाले नए संपर्क: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "यह व्यक्ति आपको संदेश या कॉल नहीं कर पाएगा और दोबारा अनुरोध भी नहीं भेज पाएगा।",
 };

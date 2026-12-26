@@ -90,4 +90,6 @@ export default {
   fxg_pend: "Bekleyen değişiklik: {d}",
   fxg_pend2: "Bekleyen değişiklik: sorunuzu yanıtladığınızda",
   fxg_nuevos: "Yedeğinizi saklayabilecek yeni kişiler: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Sana yazamaz, seni arayamaz ve yeniden istek gönderemez.",
 };

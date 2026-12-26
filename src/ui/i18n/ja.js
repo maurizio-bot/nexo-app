@@ -921,7 +921,6 @@ export default {
   req_sub_in: "があなたを追加したいそうです",
   req_btn_accept: "承認",
   req_btn_confirm: "確定",
-  req_btn_delete: "削除",
   req_sub_acc: "がリクエストを承認しました — 確定してください",
   link_open_in: "{site} で開く",
   link_open_fail: "リンクを開けませんでした",

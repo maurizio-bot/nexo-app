@@ -921,7 +921,6 @@ export default {
   req_sub_in: "想添加你",
   req_btn_accept: "接受",
   req_btn_confirm: "确认",
-  req_btn_delete: "删除",
   req_sub_acc: "接受了你的请求 — 请确认",
   link_open_in: "在 {site} 中打开",
   link_open_fail: "无法打开链接",

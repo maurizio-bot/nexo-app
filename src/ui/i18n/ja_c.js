@@ -90,4 +90,6 @@ export default {
   fxg_pend: "保留中の変更：{d}",
   fxg_pend2: "保留中の変更：質問に答えたとき",
   fxg_nuevos: "バックアップを預かれる新しい連絡先：{n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "この相手はメッセージ、通話、新しいリクエストを送れなくなります。",
 };

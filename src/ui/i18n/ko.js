@@ -921,7 +921,6 @@ export default {
   req_sub_in: "님이 나를 추가하려고 해요",
   req_btn_accept: "수락",
   req_btn_confirm: "확인",
-  req_btn_delete: "삭제",
   req_sub_acc: "님이 요청을 수락했어요 — 확인하세요",
   link_open_in: "{site}에서 열기",
   link_open_fail: "링크를 열지 못했어요",

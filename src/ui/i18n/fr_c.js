@@ -90,4 +90,6 @@ export default {
   fxg_pend: "Changement en attente : {d}",
   fxg_pend2: "Changement en attente : quand vous répondrez à votre question",
   fxg_nuevos: "Nouveaux contacts pouvant garder votre sauvegarde : {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Cette personne ne pourra plus t’écrire, t’appeler ni t’envoyer une autre demande.",
 };

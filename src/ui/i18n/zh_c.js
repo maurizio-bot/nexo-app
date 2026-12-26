@@ -90,4 +90,6 @@ export default {
   fxg_pend: "待处理的更改：{d}",
   fxg_pend2: "待处理的更改：等你回答自己的问题后",
   fxg_nuevos: "可以保管你的备份的新联系人：{n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "对方将无法给你发消息、打电话或再次发送请求。",
 };

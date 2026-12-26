@@ -90,4 +90,6 @@ export default {
   fxg_pend: "Thay đổi đang chờ: {d}",
   fxg_pend2: "Thay đổi đang chờ: khi bạn trả lời câu hỏi của mình",
   fxg_nuevos: "Liên hệ mới có thể giữ bản sao lưu của bạn: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Người này sẽ không thể nhắn tin, gọi hay gửi lại lời mời cho bạn.",
 };

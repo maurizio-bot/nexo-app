@@ -90,4 +90,6 @@ export default {
   fxg_pend: "Perubahan tertunda: {d}",
   fxg_pend2: "Perubahan tertunda: saat kamu menjawab pertanyaanmu",
   fxg_nuevos: "Kontak baru yang bisa menyimpan cadanganmu: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Orang ini tidak bisa mengirimimu pesan, meneleponmu, atau mengirim permintaan lagi.",
 };
