@@ -131,7 +131,7 @@ export function installOcultos() {
   var st = _el('style'); st.textContent = '#main-header, #main-header * { touch-action: none; } body.chat-view-active #nx-solotu { display: none !important; } body:has(#nx-solotu, #nx-ocultar) #ble-fab-btn { display: none !important; }'; document.head.appendChild(st);
   var lugar = '', ps = null, o = { passive: true, capture: true };
   var suma = function(e) { var p = e.touches && e.touches[0]; if (ps && p && ps.length < MAX_PUNTOS) ps.push({ x: p.clientX, y: p.clientY }); };
-  document.addEventListener('touchstart', function(e) { ps = null; if (e.touches.length !== 1 || !(lugar = _lugarDe(e))) return; ps = []; suma(e); }, o);
+  document.addEventListener('touchstart', function(e) { ps = null; if (!e.touches || e.touches.length !== 1 || !(lugar = _lugarDe(e))) return; ps = []; suma(e); }, o);
   document.addEventListener('touchmove', suma, o);
   document.addEventListener('touchcancel', function() { ps = null; }, o);
   document.addEventListener('touchend', function() { var c = ps ? trazoCodigo(lugar, [ps]) : ''; ps = null; if (c) abrirOcultos(c).then(function(si) { if (si) _openSolo(); }); }, o);
