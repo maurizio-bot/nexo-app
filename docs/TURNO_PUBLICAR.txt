@@ -1,1 +1,1 @@
-claude/junta-f200 rev/7705416 2026-12-26T07:46:05.995Z
+claude/f202-sonido rev/6ae6dc9 2026-12-26T08:23:33.515Z
