@@ -11,6 +11,7 @@
  */
 
 import { t } from './i18n.js';
+import { alVerse, porCuadros } from './freno_vista.js'; // F-191
 
 var LB_KEY = 'nexo_game_scores_v1';
 
@@ -170,7 +171,7 @@ export function openNexoGame() {
   var MONO = "'Courier New', 'Courier', monospace"; // tipografía arcade (blanco y negro)
 
   var G = {
-    raf: 0, running: false, over: false, started: false, W: 0, H: 0,
+    running: false, over: false, started: false, W: 0, H: 0,
     player: { x: 0, y: 0, r: 16 }, bullets: [], meteors: [], contacts: [], power: null, parts: [],
     score: 0, lives: 3, saved: 0, triple: 0, lastShot: 0, tMeteor: 0, tContact: 0, tPower: 0, t: 0, last: 0, scores: null,
   };
@@ -290,14 +291,13 @@ export function openNexoGame() {
   function frame(ts) {
     if (!document.getElementById('nexo-game-overlay')) return;
     var now = ts || (window.performance && performance.now()) || Date.now();
-    var dt = G.last ? Math.min(0.05, (now - G.last) / 1000) : 0; G.last = now;
+    var dt = ts && G.last ? Math.min(0.05, (now - G.last) / 1000) : 0; G.last = now;
     update(dt, now); draw();
-    G.raf = window.requestAnimationFrame ? window.requestAnimationFrame(frame) : 0;
   }
-  function close() { saveIfPlaying(); G.running = false; document.removeEventListener('visibilitychange', onVis); if (G.raf && window.cancelAnimationFrame) window.cancelAnimationFrame(G.raf); window.removeEventListener('resize', resize); window.removeEventListener('mouseup', onUp); window.removeEventListener('touchend', onUp); if (ov.parentNode) ov.parentNode.removeChild(ov); }
+  function close() { saveIfPlaying(); G.running = false; document.removeEventListener('visibilitychange', onVis); if (G.para) G.para(); window.removeEventListener('resize', resize); window.removeEventListener('mouseup', onUp); window.removeEventListener('touchend', onUp); if (ov.parentNode) ov.parentNode.removeChild(ov); }
   closeBtn.onclick = close; ov.__nexoClose = close; ov.__nexoG = G; // __nexoG: pruebas (puntajes.js)
   ov.__nexoState = function() { return { x: G.player.x, y: G.player.y, started: !!G.started, paused: !!G.paused, W: G.W, H: G.H }; }; // gancho de pruebas (3182)
-  if (ctx && window.requestAnimationFrame) G.raf = window.requestAnimationFrame(frame);
+  if (ctx && window.requestAnimationFrame) { var para = porCuadros(ctx.canvas, frame), deja = alVerse(ctx.canvas, function(ve) { if (!ve) setPaused(true); }); G.para = function() { para(); deja(); }; } // tapado, en pausa: como con la app escondida
   return ov;
 }
 

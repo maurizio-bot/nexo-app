@@ -14,6 +14,7 @@ import { addUserSticker, addUserVideoSticker, isValidStickerImg, STICKER_SIZE, S
 import { makeStickerVideo, canMakeStickerVideo, clampTrim } from './sticker_video.js';
 import { _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
+import { porCuadros } from './freno_vista.js'; // F-191
 
 function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
@@ -198,7 +199,7 @@ export function openStickerEditor(cid, sendFn) {
     // 3213: sticker de VIDEO. Se elige el tramo (inicio y duración de 1 a 5 s) y la vista previa lo repite con el texto y el emoji encima
     var elTrim = panel.querySelector('#stedit-trim'), elStart = panel.querySelector('#stedit-start'), elLen = panel.querySelector('#stedit-len');
     var elStartV = panel.querySelector('#stedit-start-v'), elLenV = panel.querySelector('#stedit-len-v'), elBusy = panel.querySelector('#stedit-busy');
-    var elVFile = panel.querySelector('#stedit-vfile'), vidUrl = '', raf = 0;
+    var elVFile = panel.querySelector('#stedit-vfile'), vidUrl = '', raf = null;
     var fmt = function(x) { return (Math.round(x * 10) / 10).toString().replace('.', ',') + ' s'; };
     function applyTrim() {
       if (!st.video) return;
@@ -210,15 +211,13 @@ export function openStickerEditor(cid, sendFn) {
       try { st.video.currentTime = tr.start; } catch (e) {}
     }
     function loop() {
-      raf = 0;
       var v = st.video;
       if (!v || st.recording) return;
       if (v.currentTime >= st.start + st.len || v.currentTime < st.start - 0.3 || v.ended) { try { v.currentTime = st.start; var p = v.play(); if (p && p.catch) p.catch(function() {}); } catch (e) {} }
       if (v.readyState >= 2) { st.baseImg = v; redraw(); }
-      raf = requestAnimationFrame(loop);
     }
     function stopVideo() {
-      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (raf) { raf(); raf = null; }
       if (st.video) { try { st.video.pause(); } catch (e) {} }
       if (vidUrl) { try { URL.revokeObjectURL(vidUrl); } catch (e) {} vidUrl = ''; }
       if (st.baseImg === st.video) st.baseImg = null;
@@ -245,7 +244,7 @@ export function openStickerEditor(cid, sendFn) {
         applyTrim();
         var p; try { p = v.play(); } catch (e) {}
         if (p && p.catch) p.catch(function() {});
-        if (!raf) raf = requestAnimationFrame(loop);
+        if (!raf) raf = porCuadros(canvas, loop);
       });
       v.addEventListener('error', function() { stopVideo(); try { _showInfoToast(t('sticker_vid_fail', 'No se pudo usar este video'), 3000); } catch (e) {} });
       v.src = vidUrl;
@@ -271,7 +270,6 @@ export function openStickerEditor(cid, sendFn) {
           if (!vid) {
             btns.forEach(function(b) { b.disabled = false; }); elBusy.style.display = 'none';
             try { _showInfoToast(t('sticker_vid_fail', 'No se pudo usar este video'), 3000); } catch (e) {}
-            if (!raf && st.video) raf = requestAnimationFrame(loop);
             return;
           }
           try { addUserVideoSticker(vid); } catch (e) {}
