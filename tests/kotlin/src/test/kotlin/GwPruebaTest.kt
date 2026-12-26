@@ -33,10 +33,10 @@ class GwPruebaTest {
     private fun ec(): KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
     private fun rsa(): KeyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
 
-    private fun cert(de: KeyPair, firma: KeyPair, ext: ByteArray? = null, desde: Long = AHORA - DIA, hasta: Long = AHORA + DIA): ByteArray {
+    private fun cert(de: KeyPair, firma: KeyPair, ext: ByteArray? = null, desde: Long = AHORA - DIA, hasta: Long = AHORA + DIA, serie: Long = 7): ByteArray {
         val esEc = firma.private.algorithm == "EC"
         val alg = if (esEc) seq(oid("1.2.840.10045.4.3.2")) else seq(oid("1.2.840.113549.1.1.11"), t(0x05))
-        val v = arrayListOf(t(0xA0, num(2)), num(7), alg, nombre("firma"), seq(fecha(desde), fecha(hasta)), nombre("de"), de.public.encoded)
+        val v = arrayListOf(t(0xA0, num(2)), num(serie), alg, nombre("firma"), seq(fecha(desde), fecha(hasta)), nombre("de"), de.public.encoded)
         if (ext != null) v.add(t(0xA3, seq(seq(oid("1.3.6.1.4.1.11129.2.1.17"), oct(ext)))))
         val tbs = seq(*v.toTypedArray())
         val s = Signature.getInstance(if (esEc) "SHA256withECDSA" else "SHA256withRSA").run { initSign(firma.private); update(tbs); sign() }
@@ -124,5 +124,24 @@ class GwPruebaTest {
     @Test fun noSeCreanLlavesSinParar() {
         val f = GwPrueba.Freno(3_000_000L, 10); assertTrue(f.deja(PIDE, 0L)); assertFalse(f.deja(PIDE, 2_999_000L)); assertTrue(f.deja(PIDE, 3_000_000L))
         val g = GwPrueba.Freno(3_000_000L, 10); assertEquals(10, (0 until 40).count { g.deja("nxzzzzzz" + (10 + it), it * 1000L) }); assertTrue(g.deja("nxotrootro", 86_500_000L + 9_000L))
+    }
+
+    // F-165/F-166, pieza 4: para buscar a alguien se miran además las retiradas y la versión
+    private fun serie(c: ByteArray) = (java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(c.inputStream()) as java.security.cert.X509Certificate).serialNumber.toString(16)
+    private fun buscar(c: List<ByteArray>, revocadas: Set<String>?, minima: Long = 0) = GwPrueba.comprueba(c, GwPrueba.reto(PIDE, PRESTA, n), AHORA, listOf(raiz.public, raizEc.public), NUESTRAS, revocadas, minima)
+
+    @Test fun unaRetiradaEnCualquierPuestoNoPasa() {
+        val c = listOf(cert(hoja, medio, desc(), serie = 1), cert(medio, raiz, serie = 0x1a2b3c4d5e), cert(raiz, raiz, serie = 0x7fL))
+        assertEquals("", buscar(c, setOf("abcdef0123"))); assertEquals("", buscar(c, null), "internet prestado no la mira")
+        for (x in c) assertEquals("revocada", buscar(c, setOf("abcdef0123", serie(x))))
+        assertEquals("", mira(c), "lo de antes, igual")
+    }
+    @Test fun laListaDeGoogleSeLee() {
+        assertEquals(setOf("2c8cdddfd5e03bfc", "c8966fcb2fbb0d7a", "1f"), GwPrueba.leeRevocadas("""{"entries":{"2c8cdddfd5e03bfc":{"status":"REVOKED","expires":"2020-11-13","reason":"KEY_COMPROMISE"},"C8966FCB2FBB0D7A":{"status":"SUSPENDED","reason":"SOFTWARE_FLAW"},"001f":{"status":"REVOKED"},"no es":{"status":"REVOKED"}}}"""))
+        for (x in listOf("", "{}", "[]", "<html>", """{"entries":{}}""", """{"entries":[]}""", """{"entries":{"1f":"REVOKED"}}""", """{"entries":{"1f":{}}}""", """{"entries":{"1f":{"status":"REVOKED"}}""", "{\"a\":" + "[".repeat(200_000))) assertNull(GwPrueba.leeRevocadas(x), x.take(40))
+    }
+    @Test fun unaVersionViejaNoPasa() {
+        val v = 3900L
+        for ((min, sale) in listOf(0L to "", v - 1 to "", v to "", v + 1 to "versión vieja", 5_000_000_000L to "versión vieja")) assertEquals(sale, buscar(cadena(), null, min), "$min")
     }
 }
