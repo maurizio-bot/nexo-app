@@ -1,7 +1,7 @@
 # Pendientes (cuenta única; la lleva coordinación) · corte 26-12 12:02 UTC, APK 3907
 Por hacer: **11** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **9** · total: **20**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (6):** F-206 (no se conectan por Bluetooth estando juntos: PRIMERO) · F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-189 (dos enlaces Bluetooth a la vez: cuenta corregida, en espera de datos)
+- **Mensajes, llamadas y caminos (6):** F-206 (un teléfono quieto no se reconoce de cerca) · F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-189 (dos enlaces Bluetooth a la vez: cuenta corregida, en espera de datos)
 - **Pantallas, medidas y textos (1):** F-102 (medir en teléfonos)
 - **Funciones nuevas, en marcha (9; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-104 (falta la señal; «Bloquear» salió en la 3893) · F-106 · F-159 (guardar y llevar copias)
 
