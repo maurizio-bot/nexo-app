@@ -14,26 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Las notas de voz, fotos y stickers llegan en cuanto el otro teléfono despierta, igual que los textos.
 - Los avisos internos entre teléfonos ya no aparecen como un mensaje raro en el chat.
 - Para decir «Sí, soy yo» cuando alguien recupera tu cuenta, ahora hace falta tu huella. Una huella nueva espera 3 días.
 - En el modo concierto se ve de hace cuánto es la ubicación de tu amigo.
 </es-419>
 <it-IT>
+- Messaggi vocali, foto e sticker arrivano appena l'altro telefono si sveglia, come i testi.
 - Gli avvisi interni tra telefoni non appaiono più come un messaggio strano nella chat.
 - Per dire «Sì, sono io» quando qualcuno recupera il tuo account ora serve la tua impronta. Un'impronta nuova aspetta 3 giorni.
 - In modalità concerto vedi a quanto tempo fa risale la posizione del tuo amico.
 </it-IT>
 <en-US>
+- Voice notes, photos and stickers arrive as soon as the other phone wakes up, just like texts.
 - Internal notices between phones no longer show up as a strange message in the chat.
 - To say “Yes, it's me” when someone recovers your account, your fingerprint is now required. A new fingerprint waits 3 days.
 - In concert mode you can see how old your friend's location is.
 </en-US>
 <pt-BR>
+- Áudios, fotos e figurinhas chegam assim que o outro celular acorda, como os textos.
 - Os avisos internos entre celulares não aparecem mais como uma mensagem estranha na conversa.
 - Para dizer «Sim, sou eu» quando alguém recupera sua conta, agora é preciso sua digital. Uma digital nova espera 3 dias.
 - No modo show você vê de quanto tempo atrás é a localização do seu amigo.
 </pt-BR>
 <fr-FR>
+- Les vocaux, photos et stickers arrivent dès que l'autre téléphone se réveille, comme les textes.
 - Les avis internes entre téléphones n'apparaissent plus comme un message étrange dans le chat.
 - Pour dire « Oui, c'est moi » quand quelqu'un récupère ton compte, il faut maintenant ton empreinte. Une nouvelle empreinte attend 3 jours.
 - En mode concert, tu vois de quand date la position de ton ami.
