@@ -18,6 +18,7 @@
 //  L19 volver a la app con una subida lenta y sana: ni cortes ni más de dos conexiones de más en total;
 //  L20 todo muerto con un archivo a medias: tras escribir un texto se vuelve a OÍR: una llamada que entra a los 6 s se oye;
 //  L21 bajada ocupada y sana, y los relés no admiten otra conexión: no se corta la que hay y los textos quedan guardados;
+//  L22 pasar a «siempre Tor» con la vieja ya cerrada y la de al lado aún abriendo (y la nueva, por Tor, tarda): la de antes, directa, no ocupa el sitio;
 //  L11 en todos: cada texto que se dio por enviado está guardado en un relé, y nadie recibe dos veces lo mismo.
 // Uso: node ladolento.js
 'use strict';
@@ -102,6 +103,7 @@ const salida = console.log;
   };
   await caso('l16', 1e6, false, abriendo(20000, async () => ({}))); await caso('l16b', 1e6, false, abriendo(150, async () => ({})));
   await caso('l17', 1e6, false, abriendo(150, async (T) => { const t = Date.now(); T.net._netBurst = null; T.net._applyNetChange('wifi', ['cell']); await espera(15000); return { deAntes: Array.from(T.vivas).filter((w) => w.nace < t).length }; }));
+  await caso('l22', 1e6, false, abriendo(20000, async (T) => { const t = Date.now(); T.net.setTor(true); await espera(15000); return { deAntes: Array.from(T.vivas).filter((w) => w.u === T.urls[0] && w.nace < t).length, tor: T.net.state.tor }; }));
   await caso('l18', 1e6, false, abriendo(150, async (T) => { const u = T.urls[0]; T.urls.shift(); Object.assign(T.net, { _sparePool: () => [u], _baseRelayUrls: () => T.urls, _listenSpares: () => false, _spareOn: [u], _ownSync: () => {} }); T.net._spareCheck(); await espera(15000); return { deEse: Array.from(T.vivas).filter((w) => w.u === u).length, vuelve: T.net.relays.has(u) }; }));
   await caso('l19', 4000, true, async (T) => { const v = sube(T, 38); await espera(1500); const n = () => Object.values(T.abre).reduce((a, b) => a + b, 0), a = n(); T.net._probeRelays('al volver a la app'); const s = await v; await espera(30000); return Object.assign({ nuevas: n() - a, relés: s.pointer ? s.pointer.relays.length : s.error }, fin(T)); });
   // Entra una llamada a los 6 s de todo muerto: el relé la reparte a toda suscripción viva que pida sobres; se apunta cuándo la oye la app
@@ -140,13 +142,13 @@ const salida = console.log;
   const bajaBien = (x) => !!x.textos && x.textos.every((q) => q === 'llega') && x.llegan.every((m) => m !== null && m <= 5000) && x.deMas <= 0 && x.max <= 2;
   r.L13 = bajaBien(r.l13) && r.l13.cortes === 0 && r.l13.pausas === 0; r.L14 = bajaBien(r.l14) && r.l14.cortes === 0 && r.l14.pausas === 0; r.L15 = bajaBien(r.l15);
   const una = (x) => x.habia && x.deMas <= 0 && x.max <= 2 && x.lados === 0;
-  r.L16 = [r.l16, r.l16b].every((x) => una(x) && x.abiertas === 4 && x.cortes === 0); r.L17 = una(r.l17) && r.l17.deAntes === 0; r.L18 = r.l18.habia && r.l18.deEse === 0 && !r.l18.vuelve;
+  r.L16 = [r.l16, r.l16b].every((x) => una(x) && x.abiertas === 4 && x.cortes === 0); r.L17 = una(r.l17) && r.l17.deAntes === 0; r.L22 = una(r.l22) && r.l22.tor === true && r.l22.deAntes === 0; r.L18 = r.l18.habia && r.l18.deEse === 0 && !r.l18.vuelve;
   r.L19 = r.l19.nuevas <= 2 && r.l19.cortes === 0 && r.l19.deMas <= 0; r.L20 = [r.l20, r.l20b].every((x) => x.oye !== null && x.oye <= 1500);
   r.L21 = !!r.l21.llegan && r.l21.llegan.every((m) => m !== null && m <= 5000) && r.l21.cortes === 0 && r.l21.deMas <= 0;
   r.L9 = r.l9.llegan === 10 && r.l9.maxPorRele <= 2 && r.l9.abre <= 3 && r.l9.deMas === 0;
   r.L10 = r.l10.que === 'no' && r.l10.ms <= 8000;
   r.L11 = todos.every((T) => !T.perdido && T.repetidos === 0);
-  const K = Array.from({ length: 21 }, (_, i) => 'L' + (i + 1));
+  const K = Array.from({ length: 22 }, (_, i) => 'L' + (i + 1));
   r.FALLOS = K.filter((k) => !r[k]).length; r.rojas = K.filter((k) => !r[k]).join(); r.resultado = r.FALLOS ? 'FALLO' : 'OK';
   salida('LADOLENTO ' + JSON.stringify(r)); process.exit(r.FALLOS ? 1 : 0);
 })().catch((e) => { salida('LADOLENTO ' + JSON.stringify({ prueba: 'ladolento', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 500) })); process.exit(1); });
