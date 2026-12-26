@@ -170,8 +170,10 @@ export const netPublish = {
       var o = by[h] || { ok: 0, lim: 0, no: 0 }, sin = Math.max(0, rel[h] - o.ok - o.lim - o.no);
       return h + ' guardó ' + o.ok + (o.lim ? ', limitó ' + o.lim : '') + (o.no ? ', rechazó ' + o.no : '') + (sin ? ', sin respuesta ' + sin : '');
     }).join(' · ');
-    var tot = ps.tot || {}, ts = Object.keys(tot).sort(function(a, b) { return tot[b].n - tot[a].n; }).map(function(k) { return k + ' ' + tot[k].ok + '/' + tot[k].n; }).join(', ');
-    return (rr ? '\n  Respuesta de los relés (última hora): ' + rr : '') + (ts ? '\n  Desde que abrió la app (guardados en algún relé / enviados): ' + ts : '') + this._limLinea(); // i18n-ok: diagnóstico
+    var tot = {}; // las tandas («juntos (ack+ack)»…), en una sola cuenta: ya salen una a una en la última hora
+    Object.keys(ps.tot || {}).forEach(function(k) { var j = k.replace(/^juntos \(.*$/, 'juntos'), o = tot[j] || (tot[j] = { ok: 0, n: 0 }); o.ok += ps.tot[k].ok; o.n += ps.tot[k].n; });
+    var ts = Object.keys(tot).sort(function(a, b) { return tot[b].n - tot[a].n; }).map(function(k) { return k + ' ' + tot[k].ok + '/' + tot[k].n; }).join(', ');
+    return (rr ? '\n  Respuesta de los relés (última hora): ' + rr : '') + (ts ? '\n  Desde que abrió la app (guardados/enviados): ' + ts : '') + this._limLinea(); // i18n-ok: diagnóstico
   },
   // F-163 (coordinación 24-12: con datos reales se decide si la primera pausa sobra): a qué clase de sobre fue cada «no» de ritmo, cómo salió el
   // mensaje de prueba (F-162) y cuánto estuvieron frenados los mensajes: del primero que no pudo salir al siguiente aceptado
@@ -184,7 +186,7 @@ export const netPublish = {
     else c[que === 'prueba_si' ? 'si' : 'no']++;
   },
   _limLinea() {
-    var c = this._pubStats && this._pubStats.lim; if (!c) return '';
+    var c = this._pubStats && this._pubStats.lim; if (!c || !(Object.keys(c.cl).length + c.si + c.no + c.t.length + c.desde)) return ''; // sin ningún «no», sin línea
     var k = Object.keys(c.cl).sort(function(a, b) { return c.cl[b] - c.cl[a]; }).map(function(x) { return x + ' ' + c.cl[x]; }).join(', '), t = c.t.slice().sort(function(a, b) { return a - b; }), s = function(x) { return Math.round(x / 1000) + ' s'; };
     return '\n  Límites de ritmo desde que abrió la app: ' + (k || 'ninguno') + (c.si + c.no ? ' (prueba con un mensaje: ' + c.si + ' sí, ' + c.no + ' no)' : '') +
       (t.length ? ' · mensajes frenados ' + t.length + (t.length === 1 ? ' vez' : ' veces') + ': mediana ' + s(t[Math.floor(t.length / 2)]) + ', peor ' + s(t[t.length - 1]) : '') + (c.desde ? ' · frenados ahora' : ''); // i18n-ok: diagnóstico

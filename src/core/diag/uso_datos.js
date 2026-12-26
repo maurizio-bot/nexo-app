@@ -8,7 +8,7 @@ import { redDentro } from './uso_red.js'; // F-191 (b)
 var PEND = 'nexo_uso_pend', BAJA = 'nexo_uso_baja';
 function lee(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
 function pon(k, v) { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch (e) {} }
-var acu = {}, act = 0;
+var acu = {}, act = 0, persona = 0;
 (function() { var p = lee(PEND); if (p && p.act > 0) { act = p.act; if (p.mu > 0) acu.actualizacion = p.mu; } })();
 function guarda() { pon(PEND, act > 0 ? { act: act, mu: acu.actualizacion || 0 } : null); }
 export var USOS = { mensajes: 'mensajes', archivos: 'archivos', llamadas: 'llamadas', respaldo: 'respaldo', actualizacion: 'actualización' }; // i18n-ok: texto para el desarrollador
@@ -22,7 +22,13 @@ export function usoClase(content) {
 }
 function conDatos() { try { var n = window.bleInterface && window.bleInterface.net; return !!n && n.wifi === false && n._metered !== false && !(typeof n.gwOnly === 'function' && n.gwOnly()); } catch (e) { return false; } }
 export function usoNota(clase, bytes) { if (clase === 'respaldo' || clase === 'llamadas') redDentro(clase, bytes); if (USOS[clase] && bytes > 0 && conDatos()) acu[clase] = (acu[clase] || 0) + Math.round(bytes); }
-export function usoPaquete(content) { if (typeof content === 'string' && content) usoNota(usoClase(content), content.length); }
+export function usoPaquete(content) {
+  if (typeof content !== 'string' || !content) return;
+  var c = usoClase(content); usoNota(c, content.length);
+  if (c === 'archivos' || c === 'llamadas' || /"t":"c"/.test(content.slice(0, 60))) persona += content.length;
+}
+/** 26-12 (gasto_version.js): textos, archivos y voz que pasaron por los relés desde la última vez, con cualquier red (lo de arriba, solo con datos móviles) */
+export function usoPersonaToma() { var a = persona; persona = 0; return a; }
 /** Lo contado desde la última vez */
 export function usoToma() { var a = acu; acu = {}; guarda(); return a; }
 /** F-32: lo bajado de actualizaciones de la app desde la última vez, por cualquier red (también Wi-Fi) */
@@ -41,5 +47,5 @@ export function usoLinea(mu, total, mb) {
   var ks = Object.keys(USOS).filter(function(k) { return mu && mu[k] > 0; }), suma = ks.reduce(function(a, k) { return a + mu[k]; }, 0);
   if (!ks.length) return '';
   ks.sort(function(a, b) { return mu[b] - mu[a]; });
-  return 'datos móviles por uso (lo mandado y recibido): ' + ks.map(function(k) { return USOS[k] + ' ' + mb(mu[k]); }).join(' · ') + (total > suma ? ' · resto (red, copias y avisos) ' + mb(total - suma) : ''); // i18n-ok: texto para el desarrollador
+  return 'datos móviles por uso: ' + ks.map(function(k) { return USOS[k] + ' ' + mb(mu[k]); }).join(' · ') + (total > suma ? ' · resto ' + mb(total - suma) : ''); // i18n-ok: texto para el desarrollador
 }

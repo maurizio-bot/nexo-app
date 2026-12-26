@@ -25,8 +25,8 @@ function _t(ms) { return ms >= 3600000 ? (Math.round(ms / 360000) / 10).toString
 export function fondoLinea(f, mb) {
   if (!f || !(f.ms >= 3600000)) return '';
   var k = f.k, tn = function(n) { return k[n] ? k[n][0] : 0; };
-  var cs = Object.keys(k).filter(function(n) { return NOM[n] && k[n][1] > 0; }).sort(function(a, b) { return k[b][0] - k[a][0]; });
-  return 'Nexbeat en segundo plano (' + _t(f.ms) + ' sin cargar): procesador ' + _t(f.cpu) + ' (sin la parte web) · teléfono despierto ' + Math.round(100 * f.desp / f.ms) + ' % · pantalla encendida ' + _t(tn('pantalla')) + // i18n-ok: texto para el desarrollador
+  var cs = Object.keys(k).filter(function(n) { return NOM[n] && k[n][1] > 0; }).sort(function(a, b) { return k[b][0] - k[a][0]; }).slice(0, 2); // las dos que más: el resto era 1 %
+  return 'Nexbeat en segundo plano (' + _t(f.ms) + ' sin cargar): teléfono despierto ' + Math.round(100 * f.desp / f.ms) + ' % · pantalla encendida ' + _t(tn('pantalla')) + // i18n-ok: texto para el desarrollador
     ' · Wi-Fi despierta ' + _t(tn('wifi')) + ' · escaneo normal ' + _t(tn('esc_normal')) + ' · escaneo rápido ' + _t(tn('esc_rapido')) + // i18n-ok: texto para el desarrollador
     ' · candados ' + _t(tn('candados')) + (cs.length ? ' (' + cs.map(function(n) { return NOM[n] + ' ' + _t(k[n][0]) + ', ' + k[n][1] + ' veces'; }).join('; ') + ')' : '') + (f.nb > 0 ? ' · datos ' + mb(f.nb) + (f.act > 0 ? ' (' + mb(f.act) + ' de actualizaciones de la app)' : '') : ''); // i18n-ok: texto para el desarrollador
 }

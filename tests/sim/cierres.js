@@ -79,7 +79,7 @@ const fresh = (rel, tag) => import(pathToFileURL(path.join(buildDir, 'src', rel)
   now += 10 * 60000; rx += 1048576; await window.__nexoPower.sample();                               // +1 MB por datos
   const dl = P.powerLines('2026-11-15').filter((l) => /datos de NEXO/.test(l))[0] || '';
   r.C5_linea = dl;
-  r.C5_datos = /datos de NEXO \(recibidos \+ enviados\): 7,5 MB \(Wi-Fi 4 MB · datos móviles 3 MB · al cambiar de red u otra 512 KB\)/.test(dl);
+  r.C5_datos = /datos de NEXO: 7,5 MB \(Wi-Fi 4 MB · datos móviles 3 MB · otra red 512 KB\)/.test(dl);
   // C6: analizador
   const { analizar } = require(path.join(__dirname, '../../tools/diag_analyze.cjs'));
   const txt = '===== ESTADO (15:00:00 hora local) =====\n' + L.join('\n') + '\n';
