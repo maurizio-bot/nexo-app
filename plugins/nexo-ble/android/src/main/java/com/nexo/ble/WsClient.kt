@@ -176,8 +176,8 @@ class WsClient(
     internal fun sendGrande(de: String, bytes: Int, lee: () -> String?): Boolean = open && cola.grande(de, bytes) { lee()?.toByteArray(Charsets.UTF_8) }
     internal fun sigue(de: String, t: Long): Boolean = open && (carga.sigue(de, t) || (cola.espera(de) && carga.saliendo(t)))
     internal fun sube(t: Long): Boolean = open && carga.sube(t)
-    /** F-102: los sobres que aún hacían cola detrás de lo grande, para que salgan por la conexión que la releva. */
-    internal fun sueltaCola(): List<String> = cola.suelta().filter { it.first == 0x1 }.map { String(it.second, Charsets.UTF_8) }.filter { it.startsWith("[\"EVENT\"") }
+    /** F-102: los sobres que aún hacían cola detrás de lo grande, para que salgan por la conexión que la releva. [cierra]: por aquí ya no entra ninguno más. */
+    internal fun sueltaCola(cierra: Boolean = false): List<String> { if (cierra) cola.cierra(); return cola.suelta().filter { it.first == 0x1 }.map { String(it.second, Charsets.UTF_8) }.filter { it.startsWith("[\"EVENT\"") } }
 
     /** F-86: cortar ya, sin despedirse: en una red muerta un envío a medias tiene cogido el cerrojo de escribir y close() lo esperaría minutos. */
     fun corta() { closed = true; open = false; cola.cierra(); try { crudo?.close() } catch (e: Exception) { } }
