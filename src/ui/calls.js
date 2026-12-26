@@ -18,10 +18,10 @@ import { ocultoMudo, ocultosListos } from './chats_ocultos.js'; // D-11
 import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino va la llamada lo decide el mando único
 import { createCallP2P } from './call_p2p.js';
 import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo veo en miniatura
-import { claveDiag, tocaDiag } from './call_ritmo.js'; // F-210: el diagnóstico, una tanda por minuto o cuando algo cambia
 import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 import { corta } from './corta.js'; // F-167
+import { claveDiag, tocaDiag } from './call_ritmo.js'; // F-210: el diagnóstico, una tanda por minuto o cuando algo cambia
 import { sumaTramas, tramasTexto } from './call_tramas.js'; // F-126
 
 var RING_MS = 45000;
@@ -514,6 +514,9 @@ export class Calls {
         wantSlides: function() { return self.call === c && self._slidesLink(c); },
         wantCamSlides: function() { return self.call === c && self._camSlidesLinkOk(self._link(c.nx), c.nx); },
         camSlideMs: function() { return self._camSlideMs(self._link(c.nx), c.nx); },
+        // F-210: vídeo por el chip: reloj de la llamada (turnos), solo por conexión directa, y decirle al otro que siga en VP8 (en el estado 'c')
+        chip: { desde: function() { return self.call === c && c.state === 'active' ? c.startedAt : 0; }, directa: function() { return /^(lan|p2p):/.test(String(self._link(c.nx))); },
+          aviso: function() { c.sinChip = true; var di = function() { if (self.call === c) self._sendState(c); }; di(); setTimeout(di, 400); } },
         // Ronda 2769: la imagen del otro se paró: que mande una completa ('k'); estado de mi cámara y micrófono ('c')
         onNeedKey: function() { if (self.call === c) self._sendPacket(new Uint8Array([1]), 'k'); },
         onState: function(s) {
@@ -597,7 +600,7 @@ export class Calls {
     // (ronda 2772: front = cámara de delante: el otro la ve en espejo, si lo tiene puesto)
     // (13-11: scr = estoy compartiendo la pantalla; las versiones anteriores lo ignoran)
     // (3155: vid = es videollamada; si el otro la tenía de voz, pasa a vídeo sin colgar)
-    this._sendPacket(new TextEncoder().encode(JSON.stringify({ cam: c.camState || 'none', mic: c.micState || 'on', front: (c.facing || 'user') === 'user', scr: !!c.screen, vid: !!c.video, ch: !!c.chica })), 'c');
+    this._sendPacket(new TextEncoder().encode(JSON.stringify({ cam: c.camState || 'none', mic: c.micState || 'on', front: (c.facing || 'user') === 'user', scr: !!c.screen, vid: !!c.video, ch: !!c.chica, nh: c.sinChip ? true : undefined })), 'c');
   }
 
   // ¿Se ve la imagen del otro? (si no, la pantalla muestra su foto y el motivo en vez de negro)
@@ -761,6 +764,7 @@ export class Calls {
         var ch = !!(s2 && s2.ch === true); // F-141: me ve en miniatura
         var nueva = Number(p.s) > (cc.cMax || 0); if (nueva) cc.cMax = Number(p.s); // uno atrasado (otro camino, sin orden) no la devuelve a pequeña
         if (s2 && nueva && ch !== !!cc.peerChica) { cc.peerChica = ch; if (cc.media && typeof cc.media.achica === 'function') cc.media.achica(ch); }
+        if (s2 && s2.nh === true && !cc.peerSinChip) { cc.peerSinChip = true; if (cc.media && typeof cc.media.sinChip === 'function') cc.media.sinChip(); } // F-210: no puede con H.264
         var front = s2 && typeof s2.front === 'boolean' ? s2.front : null; // ronda 2772 (las versiones anteriores no lo mandan)
         var scr = !!(s2 && s2.scr === true); // 13-11: el otro comparte su pantalla
         if (s2 && s2.vid === true && !cc.video) { self._peerToVideo(cc); _emit(self._ev, self.state()); } // 3155
