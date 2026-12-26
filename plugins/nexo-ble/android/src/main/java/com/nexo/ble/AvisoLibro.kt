@@ -83,7 +83,9 @@ class AvisoLibro(private val t: Tel) {
     private fun esperan(chat: String) = pend.values.any { it is AvisoBotones.Resp && !it.no && it.chat == chat }
 
     /** ¿Se pudo leer todo lo que dejó el proceso anterior? */
-    @Synchronized fun entero(): Boolean { lee(); return leido }
+    @Synchronized fun entero(): Boolean = leido
+    /** Lo elegido en los avisos, encima de la lista que acaba de dar la app: con el cerrojo, para no poner una vieja sobre lo que se toca a la vez. */
+    @Synchronized fun otraVezMudos() { mudos().let { if (it.isNotEmpty()) t.mudos(it) } }
     @Synchronized fun mudos(): List<AvisoBotones.Mudo> { lee(); return pend.values.filterIsInstance<AvisoBotones.Mudo>() }
 
     /** Lo que la app recoge; hechas = respuestas ya guardadas en su chat; noSalen = las que no pueden salir y ya están en la barra de su chat;
@@ -132,7 +134,7 @@ class AvisoLibro(private val t: Tel) {
     /** Pone el aviso de un mensaje (MsgNotifier.post). suena = es nuevo de verdad. */
     @Synchronized fun pone(chat: String, suena: Boolean, f: () -> Unit) { if (suena) nuevo(chat) else if (tapa(chat)) return; f() } // f también con el cerrojo: si no, taparía lo contestado mientras tanto
     /** Quitar un aviso sin que otro hilo lo esté poniendo a la vez: si no, quedaría uno de algo ya leído. */
-    @Synchronized fun quita(f: () -> Unit) = f()
+    @Synchronized fun quita(chat: String, f: () -> Unit) { if (chat !in contestados) f() }
     /** La app a la vista puso al día sus avisos: lo ya contestado no hace falta. Lo que no salió se queda: puede ser lo único que lo dice. */
     @Synchronized fun aLaVista() {
         lee(); if (contestados.isEmpty()) return
@@ -180,7 +182,7 @@ class AvisoLibro(private val t: Tel) {
     @Synchronized private fun tarda(id: String, p: Puesto) {
         if (id !in pend) return
         if (t.ids(p.chat) != null) { nota(id); return } // con un mensaje nuevo a la vista no se dice, pero se decide igual
-        val r = pend[id] as? AvisoBotones.Resp ?: return; val q = conNota(puesto(p.chat) ?: p, r); if (p.chat in callados) return
+        val r = pend[id] as? AvisoBotones.Resp ?: return; if (r.no) return /* ya se dijo que no salió */; val q = conNota(puesto(p.chat) ?: p, r); if (p.chat in callados) return
         if (q.nota.isNotEmpty()) pinta(q)
     }
     /** Qué decir de una que no ha salido. La que no quedó en el disco y la app no recogió se da por no enviada: ya no sale sola (saldría dos

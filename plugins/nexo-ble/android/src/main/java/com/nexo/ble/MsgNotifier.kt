@@ -609,7 +609,7 @@ class MsgNotifier(private val ctx: Context) {
     }
 
     // con el cerrojo del libro: si otro hilo lo está poniendo, se quita después
-    private fun quitaLeido(chatId: String) = AvisoBotonesHome.fueraDeLaPantalla(ctx) { AvisoBotonesHome.libro(ctx).quita { if (book.get(chatId) == null) quitaAvisoDe(chatId) } }
+    private fun quitaLeido(chatId: String) = AvisoBotonesHome.fueraDeLaPantalla(ctx) { AvisoBotonesHome.libro(ctx).quita(chatId.lowercase()) { if (book.get(chatId) == null) quitaAvisoDe(chatId) } }
 
     private fun post(chatId: String, alert: Boolean, callado: Boolean = false) = AvisoBotonesHome.fueraDeLaPantalla(ctx) { ponlo(chatId, alert, callado) }
     private fun ponlo(chatId: String, alert: Boolean, callado: Boolean) {

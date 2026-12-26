@@ -639,7 +639,7 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
             val av = MsgNotifier.get(appCtx ?: context); val v = AvisoLector.aLaVista()
             MutedChats.ocultos().forEach { if (MutedChats.ocultoCallado(it, v)) { av.clear(it); av.quitaProgramado(it) } }
         }
-        MutedChats.set(m, b); AvisoBotonesHome.libro(appCtx ?: context).mudos().let { if (it.isNotEmpty()) MutedChats.deAviso(it) } // F-196: «Silenciar» tocado mientras tanto
+        MutedChats.set(m, b); AvisoBotonesHome.libro(appCtx ?: context).otraVezMudos() // F-196: «Silenciar» tocado mientras tanto
         listOf("chats", "blocked", "removed", "ocultos").forEach { if (call.data.has(it)) MutedChats.dio(it) }
         if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), MutedChats.all())
         var avisos = true // F-72; D-8: sin guardar, la app lo vuelve a dar

@@ -85,12 +85,13 @@ object AvisoBotonesHome {
     }
     @Volatile private var uno: AvisoLibro? = null
     fun libro(ctx: Context): AvisoLibro = uno ?: synchronized(this) { uno ?: AvisoLibro(Android(ctx.applicationContext)).also { uno = it } }
+    @Volatile private var otra = 0L
     private val vistos = java.util.concurrent.atomic.AtomicBoolean()
     /** Un silencio elegido en un aviso que no se pudo guardar en la lista (ilegible) sigue valiendo en el proceso siguiente. En su hilo: quien llama puede tener otro cerrojo. */
     fun mudosPendientes(ctx: Context) {
-        if (vistos.getAndSet(true)) return
+        val el = android.os.SystemClock.elapsedRealtime(); if (vistos.get() || el < otra || vistos.getAndSet(true)) return
         val app = ctx.applicationContext ?: ctx
-        hilo.execute { try { libro(app).mudos().let { if (it.isNotEmpty()) MutedChats.deAviso(it) }; if (!libro(app).entero()) vistos.set(false) /* otra vez con el siguiente aviso */ } catch (e: Throwable) { falla(app, "leer los silencios", e) } }
+        hilo.execute { try { libro(app).mudos().let { if (it.isNotEmpty()) MutedChats.deAviso(it) }; if (!libro(app).entero()) { otra = android.os.SystemClock.elapsedRealtime() + 30_000L; vistos.set(false) } /* otra vez, con el siguiente aviso */ } catch (e: Throwable) { falla(app, "leer los silencios", e) } }
     }
     /** Lo que toma el cerrojo del libro (disco y llave) no para la pantalla: desde su hilo se pasa al de los avisos, en orden. */
     fun fueraDeLaPantalla(ctx: Context, f: () -> Unit) {

@@ -190,6 +190,14 @@ class AvisoLibroTest {
         val t = tel(); t.cerrado = true; t.llega(A, "msg1", "uno"); t.contesta(A, "voy"); t.sinLlave = true; t.sinChat() // apuntar «dicho» falla: el archivo de antes sigue
         t.l.recoge(emptyList(), emptyList(), listOf(t.resp().single().id)); t.proceso(); assertTrue(t.resp().isEmpty())
     }
+    @Test fun `L12e dicho que no salió, a los 6 s no promete que saldrá ni se va al abrir la app`() {
+        val t = tel(); t.llega(A, "msg1", "uno"); t.contesta(A, "voy"); t.sinChat(); t.pasa(7_000); assertEquals(NO, t.nota()); t.l.aLaVista(); assertEquals(NO, t.nota())
+        t.avisos.clear(); t.contesta(B, "voy"); t.l.recoge(emptyList(), emptyList(), emptyList(), listOf(t.resp().last().id)); t.pasa(1); t.avisos.clear(); t.pasa(7_000); assertTrue(t.avisos.isEmpty(), "si lo quité, no vuelve")
+    }
+    @Test fun `L15 quitar el aviso de lo leído no se lleva lo que se acaba de contestar`() {
+        val t = tel(); t.llega(A, "msg1", "uno"); t.contesta(A, "voy"); t.l.quita(A) { t.quita(A) }; assertNotNull(t.avisos[A])
+        t.llega(B, "msg2", "dos"); t.l.quita(B) { t.quita(B) }; assertNull(t.avisos[B])
+    }
     @Test fun `L14 contestar un aviso con uno que puede ser de un grupo no le devuelve Responder`() {
         val t = tel(); t.llega(A, "msg1", "uno"); t.avisos[A] = t.avisos[A]!!.copy(lineas = listOf("uno", "del grupo"), ids = listOf("msg1", "gm2"), dudoso = true)
         t.contesta(A, "voy"); assertTrue(t.avisos[A]!!.dudoso); t.pasa(7_000); assertTrue(t.avisos[A]!!.dudoso)
