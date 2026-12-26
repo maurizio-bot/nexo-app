@@ -951,7 +951,7 @@ export default {
   fe_veto_nolock: "To stop it, your phone needs a screen lock (fingerprint, face, pattern or PIN). Set one in your phone settings.",
   fe_claim_me: "Another phone is recovering your Nexbeat account. Is it you? Tap OK if it's you (you'll be asked to unlock).",
   fe_yes_auth: "Confirm it's you",
-  fe_yes_nolock: "To confirm, your phone needs a screen lock (fingerprint, face, pattern or PIN). Set it in your phone settings.",
+  fe_yes_huella: "To confirm, you need a fingerprint Nexbeat has known for 3 days. Your account can be recovered without it, from the other phone.",
   fe_hold_send: "Not sent: {name}'s previous phone is still talking after their account was recovered. Compare the safety number in person before sending photos, files, location or payment requests.",
   notif_banner_text: "Turn on Nexbeat notifications to get messages and calls while the app is closed.",
   notif_banner_btn: "Turn on",

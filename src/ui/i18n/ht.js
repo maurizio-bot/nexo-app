@@ -944,7 +944,7 @@ export default {
   fe_veto_nolock: "Pou w anpeche sa, telefòn ou bezwen yon kòd ekran (anprent, figi, desen oswa PIN). Mete l nan paramèt telefòn nan.",
   fe_claim_me: "Yon lòt telefòn ap reprann kont Nexbeat ou. Èske se ou menm? Peze Aksepte si se ou menm (n ap mande w debloke).",
   fe_yes_auth: "Konfime se ou menm",
-  fe_yes_nolock: "Pou w konfime sa, telefòn ou bezwen yon kòd ekran (anprent, figi, desen oswa PIN). Mete l nan paramèt telefòn nan.",
+  fe_yes_huella: "Pou w konfime sa, fòk gen yon anprent Nexbeat konnen depi 3 jou. Ou ka reprann kont ou san li, sou lòt telefòn nan.",
   fe_hold_send: "Li pa ale: ansyen telefòn {name} ap toujou pale apre kont lan reprann. Konpare nimewo sekirite a fas a fas anvan ou voye foto, fichye, pozisyon oswa demann lajan.",
   notif_banner_text: "Limen avi Nexbeat yo pou w resevwa mesaj ak apèl menm lè aplikasyon an fèmen.",
   notif_banner_btn: "Limen",

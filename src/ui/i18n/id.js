@@ -951,7 +951,7 @@ export default {
   fe_veto_nolock: "Untuk menghentikannya, ponsel Anda perlu kunci layar (sidik jari, wajah, pola, atau PIN). Atur di setelan ponsel.",
   fe_claim_me: "Ponsel lain sedang memulihkan akun Nexbeat kamu. Apakah ini kamu? Ketuk OK jika ini kamu (kamu akan diminta membuka kunci).",
   fe_yes_auth: "Pastikan bahwa ini kamu",
-  fe_yes_nolock: "Untuk mengonfirmasi, ponselmu perlu kunci layar (sidik jari, wajah, pola, atau PIN). Atur di pengaturan ponsel.",
+  fe_yes_huella: "Untuk mengonfirmasi, perlu sidik jari yang sudah dikenal Nexbeat selama 3 hari. Akunmu bisa dipulihkan tanpanya, dari ponsel yang lain.",
   fe_hold_send: "Tidak terkirim: ponsel lama {name} masih aktif setelah akunnya dipulihkan. Bandingkan nomor keamanan secara langsung sebelum mengirim foto, file, lokasi, atau permintaan pembayaran.",
   notif_banner_text: "Aktifkan notifikasi Nexbeat agar pesan dan panggilan masuk saat aplikasi ditutup.",
   notif_banner_btn: "Aktifkan",

@@ -951,7 +951,7 @@ export default {
   fe_veto_nolock: "Durdurmak için telefonunuzda ekran kilidi (parmak izi, yüz, desen veya PIN) olmalı. Telefon ayarlarından bir tane belirleyin.",
   fe_claim_me: "Başka bir telefon Nexbeat hesabını kurtarıyor. Bu sen misin? Sensen Tamam'a dokun (kilidi açman istenecek).",
   fe_yes_auth: "Sen olduğunu onayla",
-  fe_yes_nolock: "Onaylamak için telefonunda ekran kilidi (parmak izi, yüz, desen veya PIN) olmalı. Telefon ayarlarından aç.",
+  fe_yes_huella: "Onaylamak için Nexbeat'in 3 gündür tanıdığı bir parmak izi gerekir. Hesabın onsuz da diğer telefondan kurtarılabilir.",
   fe_hold_send: "Gönderilmedi: {name} hesabını kurtardıktan sonra önceki telefonu hâlâ iletişim kuruyor. Fotoğraf, dosya, konum veya ödeme isteği göndermeden önce güvenlik numarasını yüz yüze karşılaştırın.",
   notif_banner_text: "Uygulama kapalıyken mesaj ve aramaları almak için Nexbeat bildirimlerini açın.",
   notif_banner_btn: "Aç",

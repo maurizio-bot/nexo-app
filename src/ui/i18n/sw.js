@@ -942,7 +942,7 @@ export default {
   fe_veto_nolock: "Ili kuizuia, simu yako lazima iwe na njia ya kufunga skrini (alama ya kidole, uso, mchoro au PIN). Iweke kwenye mipangilio ya simu.",
   fe_claim_me: "Simu nyingine inarudisha akaunti yako ya Nexbeat. Je, ni wewe? Gusa Kubali kama ni wewe (utaombwa kufungua simu).",
   fe_yes_auth: "Thibitisha kuwa ni wewe",
-  fe_yes_nolock: "Ili kuthibitisha, simu yako lazima iwe na njia ya kufunga skrini (alama ya kidole, uso, mchoro au PIN). Iweke kwenye mipangilio ya simu.",
+  fe_yes_huella: "Ili kuthibitisha, inahitajika alama ya kidole ambayo Nexbeat imeijua kwa siku 3. Akaunti yako inaweza kurudishwa bila hiyo, kutoka simu nyingine.",
   fe_hold_send: "Haikutumwa: simu ya zamani ya {name} bado inatuma ujumbe baada ya akaunti yake kurudishwa. Linganisheni namba ya usalama ana kwa ana kabla ya kutuma picha, faili, mahali ulipo au maombi ya malipo.",
   notif_banner_text: "Washa arifa za Nexbeat ili upate ujumbe na simu hata app ikiwa imefungwa.",
   notif_banner_btn: "Washa",

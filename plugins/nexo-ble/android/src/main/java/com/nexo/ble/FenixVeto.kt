@@ -4,6 +4,8 @@ import android.annotation.TargetApi
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
@@ -28,12 +30,16 @@ import java.security.spec.ECGenParameterSpec
 // dice «no soy yo» (veto) o «sí, soy yo» vive en el Keystore y SOLO firma tras huella/cara/PIN del sistema, en cada firma (por uso,
 // con CryptoObject). Así «con desbloqueo» deja de ser algo que declara la app: quien tenga las privadas viejas de la app no la tiene.
 //  - feVetoLlave() → { pub (base64 del punto sin comprimir, 65 bytes) } o { none: true } sin bloqueo de pantalla. Android 11+.
-//  - feVetoFirmar({ text, title }) → { ok, sig (base64 r||s, lo que verifica WebCrypto) } | { ok: false, reason, none?, renew?, pub? }.
+//  - feVetoFirmar({ text, title, soloHuella?, cerrar? }) → { ok, sig (base64 r||s, lo que verifica WebCrypto) } |
+//    { ok: false, reason, none?, renew?, pub?, huella? }. soloHuella (el «sí»): sin código de pantalla y solo con huellas que ya estaban
+//    (FenixHuella.kt); si no, huella = 'sin' | 'espera' | 'falla' y no se pide nada.
 // Si el bloqueo de pantalla se quitó, Android invalida la llave para siempre: se crea otra (renew) y la app la anuncia de nuevo
 // (los contactos solo la aceptan tras 48 h anunciándose). La privada nunca sale del Keystore.
 private const val VK_ALIAS = "nexo_fe_veto"
+private const val VK_TESTIGO = "nexo_fe_huella" // solo local: no firma nada que salga del teléfono
 private const val VK_KS = "AndroidKeyStore"
 private const val VK_AUTH = BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+private const val VK_SOLO_HUELLA = BiometricManager.Authenticators.BIOMETRIC_STRONG
 
 private fun vkStore(): KeyStore = KeyStore.getInstance(VK_KS).apply { load(null) }
 private fun vk32(v: BigInteger): ByteArray { val b = v.toByteArray(); return if (b.size == 32) b else if (b.size > 32) b.copyOfRange(b.size - 32, b.size) else ByteArray(32 - b.size) + b }
@@ -50,6 +56,37 @@ private fun vkCrear() {
         .setInvalidatedByBiometricEnrollment(false) // añadir una huella no la invalida (el PIN sigue valiendo)
         .build()
     KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, VK_KS).apply { initialize(spec) }.generateKeyPair()
+}
+
+@TargetApi(30)
+private object VkTestigo : HuellaTestigo {
+    override fun existe() = vkStore().containsAlias(VK_TESTIGO)
+    override fun sirve(): Boolean = try {
+        Signature.getInstance("SHA256withECDSA").initSign(vkStore().getKey(VK_TESTIGO, null) as PrivateKey); true
+    } catch (e: KeyPermanentlyInvalidatedException) { false }
+    override fun borrar() { vkStore().deleteEntry(VK_TESTIGO) }
+    override fun crear() {
+        val spec = KeyGenParameterSpec.Builder(VK_TESTIGO, KeyProperties.PURPOSE_SIGN)
+            .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+            .setDigests(KeyProperties.DIGEST_SHA256)
+            .setUserAuthenticationRequired(true)
+            .setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
+            .setInvalidatedByBiometricEnrollment(true)
+            .build()
+        KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, VK_KS).apply { initialize(spec) }.generateKeyPair()
+    }
+}
+
+// Se mira al arrancar (feVetoLlave) y al confirmar: sin temporizadores
+@Synchronized
+private fun NexoBlePlugin.vkHuella(): HuellaEstado {
+    val hay = BiometricManager.from(context).canAuthenticate(VK_SOLO_HUELLA) == BiometricManager.BIOMETRIC_SUCCESS
+    val p = context.getSharedPreferences("nexo_fe_huella", Context.MODE_PRIVATE)
+    val c = if (p.contains("lleva")) HuellaCuenta(p.getInt("encendido", -1), p.getLong("visto", 0L), p.getLong("lleva", 0L)) else null
+    val encendido = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+    return huellaRevisa(hay, VkTestigo, c, encendido, SystemClock.elapsedRealtime()) {
+        check(p.edit().putInt("encendido", it.encendido).putLong("visto", it.visto).putLong("lleva", it.lleva).commit()) { "no se guardó" }
+    }
 }
 
 private fun vkPub(): String {
@@ -76,6 +113,7 @@ internal fun NexoBlePlugin.feVetoLlaveImpl(call: PluginCall) {
         try {
             if (!vkSeguro()) { call.resolve(JSObject().put("none", true)); return@Thread }
             if (!vkStore().containsAlias(VK_ALIAS)) { vkCrear(); Log.i(TAG, "[FENIX-E] Llave del veto creada en el Keystore") }
+            vkHuella()
             call.resolve(JSObject().put("pub", vkPub()))
         } catch (e: Exception) {
             Log.w(TAG, "[FENIX-E] Llave del veto: ${e.javaClass.simpleName} ${e.message}")
@@ -91,6 +129,11 @@ internal fun NexoBlePlugin.feVetoFirmarImpl(call: PluginCall) {
     if (text.isEmpty() || text.length > 4000) { call.reject("texto no válido"); return }
     val act = activity as? FragmentActivity ?: run { call.resolve(JSObject().put("ok", false).put("reason", "sin actividad")); return }
     if (!vkSeguro()) { call.resolve(JSObject().put("ok", false).put("none", true).put("reason", "sin bloqueo de pantalla")); return }
+    val solo = call.getBoolean("soloHuella", false) == true
+    if (solo) {
+        val h = vkHuella()
+        if (h != HuellaEstado.LISTA) { call.resolve(JSObject().put("ok", false).put("huella", h.name.lowercase()).put("reason", "huella: ${h.name}")); return }
+    }
     val sig = Signature.getInstance("SHA256withECDSA")
     try {
         if (!vkStore().containsAlias(VK_ALIAS)) vkCrear()
@@ -110,6 +153,7 @@ internal fun NexoBlePlugin.feVetoFirmarImpl(call: PluginCall) {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     try {
                         val s = result.cryptoObject?.signature ?: throw IllegalStateException("sin firma del sistema")
+                        if (solo && !VkTestigo.sirve()) throw IllegalStateException("las huellas cambiaron")
                         s.update(text.toByteArray(Charsets.UTF_8))
                         call.resolve(JSObject().put("ok", true).put("sig", Base64.encodeToString(vkDerARaw(s.sign()), Base64.NO_WRAP)))
                     } catch (e: Exception) { call.resolve(JSObject().put("ok", false).put("reason", e.message ?: "error")) }
@@ -118,7 +162,8 @@ internal fun NexoBlePlugin.feVetoFirmarImpl(call: PluginCall) {
                     call.resolve(JSObject().put("ok", false).put("reason", errString.toString()).put("code", errorCode))
                 }
             })
-            val info = BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(VK_AUTH).build()
+            val info = BiometricPrompt.PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(if (solo) VK_SOLO_HUELLA else VK_AUTH)
+                .apply { if (solo) setNegativeButtonText(call.getString("cerrar") ?: "Cerrar") }.build()
             prompt.authenticate(info, BiometricPrompt.CryptoObject(sig))
         } catch (e: Exception) {
             call.resolve(JSObject().put("ok", false).put("reason", e.message ?: "error"))

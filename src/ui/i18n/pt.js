@@ -951,7 +951,7 @@ export default {
   fe_veto_nolock: "Para impedir, seu telefone precisa de um bloqueio de tela (digital, rosto, padrão ou PIN). Ative nas configurações do telefone.",
   fe_claim_me: "Outro telefone está recuperando sua conta do Nexbeat. É você? Toque em OK se for você (será pedido o desbloqueio).",
   fe_yes_auth: "Confirme que é você",
-  fe_yes_nolock: "Para confirmar, seu telefone precisa de um bloqueio de tela (digital, rosto, padrão ou PIN). Configure nos ajustes do telefone.",
+  fe_yes_huella: "Para confirmar, é necessária uma digital que o Nexbeat conheça há 3 dias. Sua conta pode ser recuperada sem ela, pelo outro telefone.",
   fe_hold_send: "Não enviado: o telefone anterior de {name} continua falando depois de recuperar a conta. Comparem o número de segurança pessoalmente antes de enviar fotos, arquivos, localização ou cobranças.",
   notif_banner_text: "Ative as notificações do Nexbeat para receber mensagens e chamadas com o app fechado.",
   notif_banner_btn: "Ativar",

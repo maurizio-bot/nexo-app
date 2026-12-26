@@ -942,7 +942,7 @@ export default {
   fe_veto_nolock: "Don hana haka, wayarka tana buƙatar kullen allo (sawun yatsa, fuska, zane ko PIN). Sa shi a saitunan wayar.",
   fe_claim_me: "Wata waya tana dawo da asusunka na Nexbeat. Kai ne? Taɓa Karɓa idan kai ne (za a nemi ka buɗe kulle).",
   fe_yes_auth: "Tabbatar kai ne",
-  fe_yes_nolock: "Don tabbatarwa, wayarka tana buƙatar kullen allo (sawun yatsa, fuska, zane ko PIN). Sa shi a saitunan wayar.",
+  fe_yes_huella: "Don tabbatarwa, ana buƙatar sawun yatsa da Nexbeat ya sani tun kwana 3. Ana iya dawo da asusunka ba tare da shi ba, daga ɗayar wayar.",
   fe_hold_send: "Ba a aika ba: tsohuwar wayar {name} har yanzu tana aiki bayan ya dawo da asusunsa. Ku gwada lambar tsaro ido da ido kafin ka aika hotuna, fayiloli, wuri ko neman biya.",
   notif_banner_text: "Kunna sanarwar Nexbeat don karɓar saƙonni da kira ko manhajar tana rufe.",
   notif_banner_btn: "Kunna",

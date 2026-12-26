@@ -951,7 +951,7 @@ export default {
   fe_veto_nolock: "Để chặn, điện thoại cần có khóa màn hình (vân tay, khuôn mặt, hình mở khóa hoặc mã PIN). Hãy đặt trong cài đặt điện thoại.",
   fe_claim_me: "Một điện thoại khác đang khôi phục tài khoản Nexbeat của bạn. Có phải bạn không? Nhấn OK nếu là bạn (sẽ yêu cầu mở khóa).",
   fe_yes_auth: "Xác nhận đó là bạn",
-  fe_yes_nolock: "Để xác nhận, điện thoại cần có khóa màn hình (vân tay, khuôn mặt, hình vẽ hoặc PIN). Hãy bật trong cài đặt điện thoại.",
+  fe_yes_huella: "Để xác nhận, cần một vân tay mà Nexbeat đã biết từ 3 ngày trước. Tài khoản của bạn vẫn có thể khôi phục mà không cần vân tay, từ điện thoại kia.",
   fe_hold_send: "Chưa gửi: điện thoại cũ của {name} vẫn hoạt động sau khi khôi phục tài khoản. Hãy so sánh mã an toàn trực tiếp trước khi gửi ảnh, tệp, vị trí hoặc yêu cầu thanh toán.",
   notif_banner_text: "Bật thông báo Nexbeat để nhận tin nhắn và cuộc gọi khi đóng ứng dụng.",
   notif_banner_btn: "Bật",

@@ -951,7 +951,7 @@ export default {
   fe_veto_nolock: "Per impedirlo, il telefono deve avere un blocco schermo (impronta, volto, sequenza o PIN). Impostalo nelle impostazioni del telefono.",
   fe_claim_me: "Un altro telefono sta recuperando il tuo account Nexbeat. Sei tu? Tocca OK se sei tu (ti verrà chiesto lo sblocco).",
   fe_yes_auth: "Conferma che sei tu",
-  fe_yes_nolock: "Per confermare, il telefono ha bisogno di un blocco schermo (impronta, volto, sequenza o PIN). Impostalo nelle impostazioni del telefono.",
+  fe_yes_huella: "Per confermare serve un'impronta che Nexbeat conosce da 3 giorni. Il tuo account si può recuperare anche senza, dall'altro telefono.",
   fe_hold_send: "Non inviato: il telefono precedente di {name} continua a parlare dopo il recupero del suo account. Confrontate il numero di sicurezza di persona prima di inviare foto, file, posizione o richieste di pagamento.",
   notif_banner_text: "Attiva le notifiche di Nexbeat per ricevere messaggi e chiamate con l'app chiusa.",
   notif_banner_btn: "Attiva",

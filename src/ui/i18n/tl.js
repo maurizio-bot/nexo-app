@@ -951,7 +951,7 @@ export default {
   fe_veto_nolock: "Para pigilan ito, kailangan ng screen lock ng telepono mo (fingerprint, face, pattern o PIN). Mag-set nito sa settings ng telepono mo.",
   fe_claim_me: "May ibang telepono na nagre-recover ng iyong Nexbeat account. Ikaw ba ito? I-tap ang OK kung ikaw (hihingin ang pag-unlock).",
   fe_yes_auth: "Kumpirmahin na ikaw ito",
-  fe_yes_nolock: "Para kumpirmahin, kailangan ng iyong telepono ng screen lock (fingerprint, mukha, pattern o PIN). I-set ito sa settings ng telepono.",
+  fe_yes_huella: "Para kumpirmahin, kailangan ng fingerprint na 3 araw nang kilala ng Nexbeat. Mare-recover ang account mo kahit wala ito, mula sa kabilang telepono.",
   fe_hold_send: "Hindi naipadala: patuloy pang nakikipag-usap ang dating telepono ni {name} matapos ma-recover ang account niya. Ihambing nang personal ang safety number bago magpadala ng mga larawan, file, lokasyon o singil.",
   notif_banner_text: "I-on ang notification ng Nexbeat para makatanggap ng mensahe at tawag kahit sarado ang app.",
   notif_banner_btn: "I-on",

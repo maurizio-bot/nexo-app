@@ -951,7 +951,7 @@ export default {
   fe_veto_nolock: "要阻止此操作，你的手机需要设置屏幕锁（指纹、人脸、图案或 PIN 码）。请在手机设置中设置。",
   fe_claim_me: "另一部手机正在恢复你的 Nexbeat 账号。是你吗？如果是你，请点“确定”（需要解锁）。",
   fe_yes_auth: "确认是你本人",
-  fe_yes_nolock: "要确认，你的手机需要设置屏幕锁（指纹、面部、图案或 PIN）。请在手机设置中开启。",
+  fe_yes_huella: "要确认，需要 Nexbeat 已识别满 3 天的指纹。没有指纹也可以在另一部手机上恢复你的账号。",
   fe_hold_send: "未发送：{name} 恢复账号后，其旧手机仍在通信。发送照片、文件、位置或收款请求前，请当面核对安全码。",
   notif_banner_text: "开启 Nexbeat 通知，应用关闭时也能收到消息和来电。",
   notif_banner_btn: "开启",

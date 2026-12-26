@@ -942,7 +942,7 @@ export default {
   fe_veto_nolock: "Mila hidy ny efijerin'ny findainao vao azo sakanana izany (dian-tanana, tarehy, schéma na PIN). Apetraho ao amin'ny Paramètres-n'ny finday.",
   fe_claim_me: "Misy finday hafa mamerina ny kaontinao Nexbeat. Ianao ve io? Tsindrio ny OK raha ianao (hangatahina aminao ny hidy).",
   fe_yes_auth: "Hamafiso fa ianao io",
-  fe_yes_nolock: "Mila hidy ny efijerin'ny findainao vao azo hamafisina izany (dian-tanana, tarehy, schéma na PIN). Apetraho ao amin'ny Paramètres-n'ny finday.",
+  fe_yes_huella: "Mila dian-tanana efa fantatry ny Nexbeat hatramin'ny 3 andro vao azo hamafisina izany. Azo averina tsy misy azy ny kaontinao, avy amin'ilay finday hafa.",
   fe_hold_send: "Tsy lasa: mbola miresaka ny finday talohan'i {name} na dia efa naveriny aza ny kaontiny. Mihaona dia ampitahao ny laharana fiarovana alohan'ny handefasana sary, rakitra, toerana na fangatahana vola.",
   notif_banner_text: "Alefaso ny fampandrenesan'i Nexbeat mba handraisana hafatra sy antso na dia mihidy aza ny app.",
   notif_banner_btn: "Alefaso",

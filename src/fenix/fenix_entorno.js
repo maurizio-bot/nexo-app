@@ -407,7 +407,7 @@ export class FenixEntorno {
     if (this.vkApi) return this.vkApi;
     var pl = _plugin();
     if (!pl || typeof pl.feVetoLlave !== 'function' || typeof pl.feVetoFirmar !== 'function') return null;
-    return { key: function() { return pl.feVetoLlave(); }, sign: function(text, title) { return pl.feVetoFirmar({ text: text, title: title }); } };
+    return { key: function() { return pl.feVetoLlave(); }, sign: function(text, title, solo) { return pl.feVetoFirmar(solo ? { text: text, title: title, soloHuella: true, cerrar: t('close', 'Cerrar') } : { text: text, title: title }); } };
   }
   // Crea (si no existe) y lee la pública. Android < 11, sin bloqueo de pantalla o nativo viejo → sin llave (sigue lo de la fase 1)
   ensureVk() {
@@ -426,21 +426,24 @@ export class FenixEntorno {
   }
   // Firma «con desbloqueo». Con la llave del Keystore el propio sistema pide huella/cara/PIN (prueba real); sin ella, el desbloqueo de
   // NEXO o el del teléfono (lo declara la app). build(vk, hw) → objeto firmado. → el objeto o 'no_lock' | 'auth_failed' | 'no_key'
-  async _unlockSign(title, build) {
+  // solo (el «sí»): vale únicamente la huella, y la pide el sistema; sin la llave del Keystore no hay con qué comprobarla → 'no_huella'
+  async _unlockSign(title, build, solo) {
     var self = this, api = self._vk();
     if (api && !self.vkPub) await self.ensureVk();
     if (api && self.vkPub) {
       var st = {};
       var o = await build(self.vkPub, async function(text) {
-        try { st = (await api.sign(text, title)) || {}; } catch (e) { st = { ok: false, reason: e && e.message }; }
+        try { st = (await api.sign(text, title, solo)) || {}; } catch (e) { st = { ok: false, reason: e && e.message }; }
         return st.ok && _SIG.test(st.sig || '') ? st.sig : null;
       });
       if (o) return o;
       if (st.renew) { console.warn('[FENIX-E] La llave del veto se invalidó (cambió el bloqueo de pantalla): nueva, se anuncia otra vez'); self.vkPub = null; self.ensureVk(); }
+      if (st.huella || (solo && st.none)) return 'no_huella';
       if (st.none) return 'no_lock';
       console.warn('[FENIX-E] Desbloqueo del sistema no confirmado: ' + (st.reason || '?'));
       return st.ok === false ? 'auth_failed' : 'no_key';
     }
+    if (solo) return 'no_huella';
     var g = self.gate ? await self.gate(title) : null;
     if (!g || g.none) return 'no_lock';
     if (!g.ok) return 'auth_failed';
@@ -844,8 +847,8 @@ export class FenixEntorno {
       try { me = window.confirm(t('fe_claim_me', 'Otro teléfono está recuperando tu cuenta de Nexbeat. ¿Eres tú? Toca Aceptar si eres tú (se te pedirá el desbloqueo).')); } catch (e) {}
       if (!me) { try { notMe = window.confirm(t('fe_claim_q', 'Otro teléfono está recuperando tu cuenta de Nexbeat. Si NO eres tú, toca Aceptar para impedirlo (se te pedirá el desbloqueo de Nexbeat o el de tu teléfono).')); } catch (e) {} }
       self._asking = false;
-      var nolock = function(key, txt) { return function(res) { if (res === 'no_lock') { try { window.alert(t(key, txt)); } catch (e) {} } }; };
-      if (me) self.approve(n).then(nolock('fe_yes_nolock', 'Para confirmarlo, tu teléfono necesita un bloqueo de pantalla (huella, cara, patrón o PIN). Ponlo en los ajustes del teléfono.'));
+      var nolock = function(key, txt) { return function(res) { if (res === 'no_lock' || res === 'no_huella') { try { window.alert(t(key, txt)); } catch (e) {} } }; };
+      if (me) self.approve(n).then(nolock('fe_yes_huella', 'Para confirmarlo hace falta una huella que Nexbeat conozca desde hace 3 días. Tu cuenta se puede recuperar sin ella, desde el otro teléfono.'));
       else if (notMe) self.veto(n).then(nolock('fe_veto_nolock', 'Para impedirlo, tu teléfono necesita un bloqueo de pantalla (huella, cara, patrón o PIN). Ponlo en los ajustes del teléfono.'));
     }, 0);
   }
@@ -886,7 +889,7 @@ export class FenixEntorno {
     var self = this;
     var y = await self._unlockSign(t('fe_yes_auth', 'Confirma que eres tú'), function(vk, hw) {
       return feBuildYes(self._sign.bind(self), { nx: self.me(), ep: r.ep, n: r.n, old: self._myIk(), nik: r.nw.ik, nsk: r.nw.sk, ts: Date.now(), vk: vk }, hw);
-    });
+    }, true);
     if (typeof y === 'string') { console.warn('[FENIX-E] «Sí, soy yo» sin confirmar: ' + y); return y; }
     self.yes = self.yes.concat(y).slice(-5); (self.claims[n] || r).dec = 'si';
     await self._save();

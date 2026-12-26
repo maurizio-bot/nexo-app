@@ -951,7 +951,7 @@ export default {
   fe_veto_nolock: "Um es zu stoppen, braucht dein Handy eine Displaysperre (Fingerabdruck, Gesicht, Muster oder PIN). Richte sie in den Handy-Einstellungen ein.",
   fe_claim_me: "Ein anderes Telefon stellt dein Nexbeat-Konto wieder her. Bist du das? Tippe auf OK, wenn du es bist (du wirst zum Entsperren aufgefordert).",
   fe_yes_auth: "Bestätige, dass du es bist",
-  fe_yes_nolock: "Zum Bestätigen braucht dein Telefon eine Displaysperre (Fingerabdruck, Gesicht, Muster oder PIN). Richte sie in den Telefoneinstellungen ein.",
+  fe_yes_huella: "Zum Bestätigen ist ein Fingerabdruck nötig, den Nexbeat seit 3 Tagen kennt. Dein Konto lässt sich auch ohne ihn wiederherstellen, auf dem anderen Telefon.",
   fe_hold_send: "Nicht gesendet: Das frühere Telefon von {name} spricht noch, obwohl das Konto wiederhergestellt wurde. Vergleicht die Sicherheitsnummer persönlich, bevor ihr Fotos, Dateien, Standort oder Zahlungsanfragen sendet.",
   notif_banner_text: "Schalte die Nexbeat-Benachrichtigungen ein, um Nachrichten und Anrufe bei geschlossener App zu erhalten.",
   notif_banner_btn: "Einschalten",
