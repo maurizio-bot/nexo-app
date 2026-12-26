@@ -179,7 +179,7 @@ export function _takeReplyFor(cid) {
 // Cola 13-12 (GRAVE: el vídeo de respuesta se iba al chat abierto si se cambiaba de chat mientras cargaba): un adjunto que tarda en
 // prepararse (vídeo, foto, archivo, nota de voz) fija AL EMPEZAR su chat y su cita, y los pasa a _sendAttachment en opts.chat.
 export function _fixChat(cid) {
-  cid = cid || _getCurrentContactId();
+  if (!arguments.length) cid = _getCurrentContactId(); // D-11: si se pasó uno vacío, NO vale el abierto ahora (sería otro)
   if (!cid) return null;
   return { cid: cid, rp: (_replyTo && _replyCid === _normId(cid)) ? _replyTo : null };
 }

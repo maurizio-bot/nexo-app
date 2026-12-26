@@ -105,15 +105,21 @@ function _openSolo() {
 }
 export function closeSoloTu() { ['nx-solotu', 'nx-ocultar'].forEach(function(i) { var o = document.getElementById(i); if (o) o.remove(); }); cerrarOcultos(); }
 // Al salir de la app: se cierra también el chat oculto que estuviera abierto, con lo que tenga encima (ficha, foto, revisión, juego)
+// Lo elegido en un oculto, revisándose encima de otro chat (también si los ocultos ya se cerraron)
+function _cierraRevision() {
+  var rv = document.getElementById('nexo-gallery-review');
+  if (rv && rv.dataset.chat && esOculto(rv.dataset.chat)) { if (typeof rv.__nexoClose === 'function') rv.__nexoClose(); else rv.remove(); }
+}
 function _alSalir() {
   if (!ocultosAbiertos()) return;
   var bi = window.bleInterface, id = bi && bi._activeChatDeviceId, dentro = id && esOculto(id) && document.body.classList.contains('chat-view-active'); closeSoloTu();
-  if (dentro) { cierraEncima(); _doChatBack(); }
+  if (dentro) { cierraEncima(); _doChatBack(); return; }
+  _cierraRevision();
 }
 // El selector de fotos o archivos y la cámara del teléfono también tapan la app: si los abrió ella, no es salir. Hasta 5 minutos: más, se cierra
 var FUERA_MAX = 5 * 60000, _desde = 0, _tFuera = null;
 function _alTapar() {
-  if (!ocultosAbiertos()) return;
+  if (!ocultosAbiertos()) { if (!fueSalidaPropia()) _cierraRevision(); return; }
   if (!fueSalidaPropia()) { _alSalir(); return; }
   _desde = Date.now(); clearTimeout(_tFuera); _tFuera = setTimeout(function() { if (_desde) { _desde = 0; _alSalir(); } }, FUERA_MAX);
 }
@@ -125,7 +131,7 @@ export function installOcultos() {
   var st = _el('style'); st.textContent = '#main-header, #main-header * { touch-action: none; } body.chat-view-active #nx-solotu { display: none !important; } body:has(#nx-solotu, #nx-ocultar) #ble-fab-btn { display: none !important; }'; document.head.appendChild(st);
   var lugar = '', ps = null, o = { passive: true, capture: true };
   var suma = function(e) { var p = e.touches && e.touches[0]; if (ps && p && ps.length < MAX_PUNTOS) ps.push({ x: p.clientX, y: p.clientY }); };
-  document.addEventListener('touchstart', function(e) { ps = null; if (e.touches.length !== 1 || !(lugar = _lugarDe(e))) return; ps = []; suma(e); }, o);
+  document.addEventListener('touchstart', function(e) { ps = null; if (!e.touches || e.touches.length !== 1 || !(lugar = _lugarDe(e))) return; ps = []; suma(e); }, o);
   document.addEventListener('touchmove', suma, o);
   document.addEventListener('touchcancel', function() { ps = null; }, o);
   document.addEventListener('touchend', function() { var c = ps ? trazoCodigo(lugar, [ps]) : ''; ps = null; if (c) abrirOcultos(c).then(function(si) { if (si) _openSolo(); }); }, o);

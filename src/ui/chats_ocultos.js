@@ -6,7 +6,6 @@
 //  · Abiertos, solo en memoria: al cerrar la app o salir se cierran.
 //  · Antes de poder leer el archivo no se afirma que no hay ocultos (ocultosListos) ni se escribe encima. Aquí nunca se escribe un ID en el registro.
 import { storeGuard } from '../vault/carga_segura.js';
-import { fxPinKey, fxPinFalta, FX_PIN_A2 } from '../fenix/fenix_regla.js';
 export var OCULTOS_FILE = 'nexo_ocultos.json';
 var ID_RE = /^(nx|gr)[0-9a-z]{8}$/, SAL_RE = /^[0-9a-f]{32}$/, HASH_RE = /^[0-9a-f]{64}$/;
 var FALLOS = 5, ESPERA = 30000, ESPERA_MAX = 300000, OLVIDA = 600000, SIN_LEER_MAX = 4;
@@ -36,7 +35,7 @@ function _avisa() { _pushNative(); try { window.dispatchEvent(new CustomEvent('n
 function _enOrden(f) { var r = _cola.then(f); _cola = r.catch(function() {}); return r; }
 async function _resumen(codigo) {
   if (!_sal) _sal = _hex(window.crypto.getRandomValues(new Uint8Array(16)));
-  var k = await fxPinKey('NEXO-OCULTOS|' + codigo, _sal, FX_PIN_A2);
+  var F = await import('../fenix/fenix_regla.js'), k = await F.fxPinKey('NEXO-OCULTOS|' + codigo, _sal, F.FX_PIN_A2); // aquí y no arriba: a este módulo lo carga también el núcleo de las llamadas
   return k ? _hex(k) : '';
 }
 function _grupoDe(id) { var k = _n(id); return _g.find(function(g) { return g.ids.indexOf(k) >= 0; }) || null; }
@@ -75,7 +74,7 @@ export function ocultarChat(id, codigo) {
 export function abrirOcultos(codigo) {
   return _enOrden(async function() {
     if (!codigo || !_guard.ok || !_g.length) return false;
-    var now = _reloj(); if (fxPinFalta(_lk, now) > 0) return false;
+    var now = _reloj(); if (_lk.until > Math.max(now, _lk.seen || 0)) return false; // toca esperar (misma regla que fxPinFalta)
     var h = await _resumen(codigo), g = h && _g.find(function(x) { return x.h === h; });
     if (g) { _ab = g; if (_lk.n) { _lk = { n: 0, until: 0, seen: 0 }; _save(); } _avisa(); return true; }
     var n = (_lk.n && now - _lk.seen < OLVIDA ? _lk.n : 0) + 1;

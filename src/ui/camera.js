@@ -354,6 +354,7 @@ export function _pauseBleForCamera() {
 // Revisión antes de enviar
 export function _showReview(r) {
   _cameraReview = r;
+  r.chat = _getCurrentContactId(); // D-11: es del chat donde se hizo, aunque al tocar «Enviar» haya otro abierto
   // #94: cada revisión empieza sin «una vez». 3163 (dueño 16-11: «hay que aplicar lo de una sola vista a vídeos también»): el 👁
   // también en la revisión de un vídeo grabado
   _cameraReviewOnce = false;
@@ -403,7 +404,7 @@ export function _sendReview() {
   _cameraReview = null; // la URL del vídeo se libera al cerrar; el blob sigue vivo para enviarlo
   _cameraReviewOnce = false;
   var url = r.url;
-  var chat = _fixChat();
+  var chat = _fixChat(r.chat);
   _hideCameraPreviewOverlay();
   if (url) { try { URL.revokeObjectURL(url); } catch (e) {} }
   _waitForBLEReady(4500).then(function() {
@@ -511,7 +512,7 @@ function _phonePhoto(cam) {
     if (!b64) throw new Error('la cámara del teléfono no devolvió la foto');
     var file = _phonePhotoFile(b64);
     console.log('[CAMERA] Foto del teléfono: ' + Math.round(file.size / 1024) + ' KB');
-    if (_getCurrentContactId() !== cid) { console.log('[CAMERA] Ya no estás en ese chat: la foto no sale'); return 'cancelada'; }
+    if (!cid || _getCurrentContactId() !== cid) { console.log('[CAMERA] Ya no estás en ese chat: la foto no sale'); return 'cancelada'; }
     _reviewAndSendPhotos([file]);
     return 'foto';
   }).catch(function(e) {
