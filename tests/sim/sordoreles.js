@@ -9,6 +9,7 @@
 //      tampoco es silencio del otro; al volver la red sigue «en línea» (antes: caído hasta su aviso siguiente, ~100 s)
 //  S6  (F-191) si se pierde su aviso de cada ~100 s, se le pregunta una vez antes de darlo por ido;  S7  a su parte nativa no;  S8  qué cuenta como charla
 //  S5  contraprueba: mientras dura «sin red», el silencio sí cuenta: a los UP_MS deja de verse en línea
+//  S9  (F-191) su aviso de que está reactiva lo pendiente con él
 // Uso: node sordoreles.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -91,12 +92,15 @@ const { NostrRelay } = require('./nostr_relay');
     // S8: charla = lo que se manda o llega, no lo que sale solo
     net5._charlaPon && ['{"v":1,"type":"rt","from":"x"}', '{"v":1,"type":"pv","from":"x"}'].forEach((x) => net5._charlaPon(P, x)); const solos = !!net5.charlaCon && !net5.charlaCon(P);
     net5._deliver(P, { t: Date.now(), p: '{"v":1,"type":"chat"}' }); r.S8_charla = solos && net5.charlaCon(P) === true; off += 6 * 60000; r.S8_se_acaba = r.S8_charla && !net5.charlaCon(P);
+    // S9: su aviso «estoy» reactiva lo que esperaba para él (antes lo hacía su anuncio de rutas, que callados tarda 5 min); su «me voy», no
+    const kick = []; net5.ble._kickPeer = (d, n) => kick.push(d + ' ' + n); net5._deliver(P, { t: Date.now(), h: 1, ps: 1, v: 0 }); const deIda = kick.length; off += 1000;
+    net5._deliver(P, { t: Date.now(), h: 1, ps: 1, v: 1 }); r.S9_reactiva = deIda === 0 && kick.length === 1 && kick[0] === 'net:' + P + ' ' + P;
     close(net5);
   } catch (e) { r.error = String(e && e.stack || e); }
   Date.now = RD; console.log = olog; console.warn = owarn;
   try { await rel.stop(); } catch (e) {}
   const keys = Object.keys(r).filter((k) => /^S\d/.test(k));
-  r.resultado = !r.error && keys.length === 16 && keys.every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = !r.error && keys.length === 17 && keys.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('SORDORELES ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('SORDORELES ' + JSON.stringify({ prueba: 'sordoreles', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); process.exit(1); });

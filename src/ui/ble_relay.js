@@ -120,12 +120,12 @@ export class BleRelay {
     self.neighbors = self._computeNeighbors();
     var changed = prev.size !== self.neighbors.size;
     // Un enlace de paso que cae deja de contar (si no, no se volvía a conectar)
-    prev.forEach(function(dev, nx) { if (!self.neighbors.has(nx)) { changed = true; self.transient.delete(nx); if (!self.routes.has(nx)) self._rtQuita(nx); } }); // F-191: era vecino; si otro lo ofrece, por ahí
+    prev.forEach(function(dev, nx) { if (!self.neighbors.has(nx)) { changed = true; self.transient.delete(nx); if (self._adNet) self._adNet.delete(nx); if (!self.routes.has(nx)) self._rtQuita(nx); } }); // F-191: era vecino; si otro lo ofrece, por ahí
     self.neighbors.forEach(function(dev, nx) {
       if (prev.has(nx)) return;
       changed = true;
       // Vecino (de nuevo) conectado que entiende Jump: preguntarle por las búsquedas pendientes
-      if (self.capable.has(nx)) self.discoveries.forEach(function(d, id) { self._sendRq(id, d, nx, dev); });
+      if (self._entiende(nx)) self.discoveries.forEach(function(d, id) { self._sendRq(id, d, nx, dev); });
     });
     // Rutas por un vecino que ya no está
     self.routes.forEach(function(r, d) { if (!self.neighbors.has(r.via)) { self._rtQuita(d); changed = true; } });
@@ -157,7 +157,7 @@ export class BleRelay {
     if (!me || !self.ble || typeof self.ble._sendMessageNative !== 'function') return;
     var relayOk = self.canRelay(), keyed = self._keyedContacts();
     self.neighbors.forEach(function(devX, x) {
-      if (!self.capable.has(x) || self._esAlias(x)) return; // F-120: por un enlace de paso no se dice quién soy ni con quién estoy
+      if (self._esAlias(x) || !self._entiende(x)) return; // F-120: por un enlace de paso no se dice quién soy ni con quién estoy
       var r = {};
       // Batería baja: no se ofrece como puente (anuncio vacío: los vecinos retiran las rutas por aquí)
       if (!relayOk) {
@@ -182,7 +182,7 @@ export class BleRelay {
     // Solo de un vecino con enlace listo con esa dirección
     if (_nid(self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(deviceId))) !== x) return;
     if (!self.neighbors.has(x)) self.neighbors = self._computeNeighbors();
-    if (!self.neighbors.has(x) || self._adViejo(x, p)) return; var ttl = self._adOye(x, p) && _isNetDev(deviceId) ? ROUTE_NET_TTL_MS : ROUTE_TTL_MS; // F-191
+    if (!self.neighbors.has(x) || self._adViejo(x, p, _isNetDev(deviceId))) return; var ttl = self._adOye(x, p) && _isNetDev(deviceId) ? ROUTE_NET_TTL_MS : ROUTE_TTL_MS; // F-191
     var r0 = (p.r && typeof p.r === 'object') ? p.r : {}, r = {}; // seguridad 07-12: tope de destinos por anuncio (los más cercanos primero)
     Object.keys(r0).filter(function(k) { return _isNx(_nid(k)) && Number(r0[k]) >= 1; }).sort(function(a, b) { return Number(r0[a]) - Number(r0[b]); }).slice(0, RT_MAX_IDS).forEach(function(k) { r[k] = r0[k]; });
     // 3217: con quién tiene él enlace DIRECTO y clave (para «Unir»: si dos de mis llamadas se alcanzan entre ellas, malla; si no, puente)
@@ -283,7 +283,7 @@ export class BleRelay {
     if (self.ble && typeof self.ble._lostPeersWithPending === 'function') {
       self.ble._lostPeersWithPending().then(function(list) { list.concat(self.ble._brPorBuscar ? self.ble._brPorBuscar() : []).forEach(function(nx) { self.discover(nx); }); }).catch(function() {});
     }
-    self.routes.forEach(function(r, d) { if (now - r.ts > (r.ttl || ROUTE_TTL_MS) || !self.neighbors.has(r.via)) self._rtQuita(d); });
+    self.routes.forEach(function(r, d) { if (now - r.ts > (r.ttl || ROUTE_TTL_MS) || !self.neighbors.has(r.via)) self._rtQuita(d); }); self._rtVuelve(now);
     self.direct.forEach(function(e, x) { if (now - e.ts > (e.ttl || ROUTE_TTL_MS) || !self.neighbors.has(x)) self.direct.delete(x); }); // 3217
     self.seen.forEach(function(ts, id) { if (now - ts > SEEN_TTL_MS) self.seen.delete(id); });
     if (self.neighbors.size) self._advertise();
@@ -876,7 +876,7 @@ export class BleRelay {
 
   _sendRq(id, disc, nx, dev) {
     var self = this;
-    if (!self.capable.has(nx) || disc.sent.has(nx) || nx === disc.dst || _inPath(disc.path, id, nx)) return;
+    if (!self._entiende(nx) || disc.sent.has(nx) || nx === disc.dst || _inPath(disc.path, id, nx)) return;
     var z = self.esPaso(dev); if (z) { self._pasoRq(id, disc, dev, z, _pathTag(id, self.me())); return; } // F-120
     disc.sent.add(nx);
     self._touch(dev);

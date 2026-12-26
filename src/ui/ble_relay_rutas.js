@@ -2,9 +2,9 @@
 // líneas). Métodos de BleRelay (Object.assign al prototipo): se recuerdan unos pocos vecinos que ofrecieron camino a cada destino y,
 // si el de ahora no da custodia, se castiga un rato (15 s, 30 s…) y se usa otro o se busca camino. Nunca se cierra un camino.
 import { ROUTE_TTL_MS, ROUTE_NET_TTL_MS, AD_NET_MS, AD_INTERVAL_MS, _hopFailWaitMs } from './ble_relay_conf.js';
-import { setTope, esContacto, MAPAS_MAX } from './ble_relay_rq.js';
+import { setTope, setAddTope, esContacto, MAPAS_MAX } from './ble_relay_rq.js';
 
-var RT_ALT_PER_DEST = 6, RT_ALT_DESTS = 512;
+var RT_ALT_PER_DEST = 6, RT_ALT_DESTS = 512, RT_ESPERA_MS = 5000;
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _isNx(id) { return /^nx[0-9a-z]{8}$/.test(_nid(id)); }
 
@@ -32,12 +32,32 @@ export var RUTAS_CASTIGO = {
   },
   // Una respuesta ('rp', plazo corto) no recorta lo que ese mismo vecino ya había anunciado para más rato
   _rtPlazo: function(prev, now, ttl) { return prev && prev.ts + (prev.ttl || ROUTE_TTL_MS) > now + (ttl || ROUTE_TTL_MS) ? { ts: prev.ts, ttl: prev.ttl } : { ts: now, ttl: ttl }; },
-  // Se va la ruta hacia d: si otro vecino la había ofrecido y sigue valiendo, queda la suya (su anuncio puede tardar 5 min en repetirse)
-  _rtQuita: function(d) {
-    var self = this, m = self._rtAlts && self._rtAlts.get(d), via = null, best = null, now = Date.now();
+  // Se va la ruta hacia d: si otro vecino la había ofrecido y sigue valiendo, queda la suya (su anuncio puede tardar 5 min en repetirse). Una más
+  // larga que la que se fue puede venir de esa misma: al momento no se toma (varios se la pasarían en círculo); si en la vuelta siguiente su
+  // vecino no la ha retirado, sí (_rtVuelve). La de quien lo tiene al lado (2 saltos) no viene de nadie
+  _rtQuita: function(d, todas) {
+    var self = this, m = self._rtAlts && self._rtAlts.get(d), via = null, best = null, now = Date.now(), r = self.routes.get(d), max = todas ? Infinity : Math.max(2, r ? r.hops : 0);
     self.routes.delete(d); if (!m || self.neighbors.has(d)) return;
     m.forEach(function(o, v) { if (now - o.ts <= (o.ttl || ROUTE_TTL_MS) && self.neighbors.has(v) && !self._rtPenal(d, v) && (!best || o.hops < best.hops)) { best = o; via = v; } });
+    if (best && best.hops > max) { setTope(self._rtEspera || (self._rtEspera = new Map()), d, now, MAPAS_MAX.routes, esContacto, self); return; }
     if (best) setTope(self.routes, d, { via: via, hops: best.hops, ts: best.ts, net: best.net, ttl: best.ttl }, MAPAS_MAX.routes, esContacto, self);
+  },
+  _rtVuelve: function(now) {
+    var self = this, van = [];
+    if (self._rtEspera) self._rtEspera.forEach(function(at, d) {
+      if (now - at >= 0 && now - at < RT_ESPERA_MS) return;
+      self._rtEspera.delete(d); if (self.routes.has(d)) return;
+      self._rtQuita(d, true); if (self.routes.has(d)) van.push(d);
+    });
+    if (van.length) self._onReachChanged(van);
+  },
+  // ¿Entiende Jump? Lo dijo en esta sesión o lo dice su contacto (fx: nunca lo tuvo una app sin Jump). Al reabrir la app aún no se ha oído a nadie, y
+  // esperar a su anuncio sería esperar 5 min
+  _entiende: function(x) {
+    if (this.capable.has(x)) return true;
+    var cs = this.ble && typeof this.ble.getBLEContacts === 'function' ? this.ble.getBLEContacts() : [];
+    if (!(cs || []).some(function(c) { return c && Number(c.fx) > 0 && _nid(c.nexoId || c.deviceUUID) === x; })) return false;
+    setAddTope(this.capable, x, MAPAS_MAX.capable, esContacto, this); return true;
   },
   // Lo que ese vecino ya no trae en su anuncio deja de ser alternativa
   _rtYaNo: function(x, r) { if (this._rtAlts) this._rtAlts.forEach(function(m, d) { if (m.has(x) && !Object.prototype.hasOwnProperty.call(r, d)) m.delete(x); }); },
@@ -56,7 +76,8 @@ export var RUTAS_CASTIGO = {
   },
   // l: 1 = las rutas que me den por internet me duran más; s = esta vez que se abrió la app; n: 1 = acabo de verte (quizá borré lo tuyo): repíteme
   _adManda: function(x, dev, pkt) {
-    var self = this, e = self._adNet && self._adNet.get(x); if (e && e.n) { pkt.n = 1; e.n = false; } pkt.l = 1; pkt.s = self._adSes || (self._adSes = 1 + Math.floor(Math.random() * 1e9));
+    var self = this, e = self._adNet && self._adNet.get(x); if (e && e.n) { pkt.n = 1; e.n = false; } pkt.l = 1; pkt.ts = self._adHora = Math.max(pkt.ts, (self._adHora || 0) + 1); // aunque atrase mi reloj, el último es el más nuevo
+    pkt.s = self._adSes || (self._adSes = 1 + Math.floor(Math.random() * 1e9));
     self.ble._sendMessageNative(dev, JSON.stringify(pkt), null).catch(function() { if (self._adNet) self._adNet.delete(x); }); // no salió: en la vuelta siguiente
   },
   // Llegó su anuncio: ¿aguanta el plazo largo? Si es nuevo o volvió a abrir su app, no sabe nada de lo mío: se le dice ya
@@ -67,8 +88,10 @@ export var RUTAS_CASTIGO = {
     else if (p.n === 1) { var a = this._adNet && this._adNet.get(x); if (a) { a.at = 0; this._scheduleAdvertise(300); } } // una vez y sin marca: no rebota
     return true;
   },
-  // Los relés dan lo guardado del más nuevo al más viejo: un anuncio anterior al último que ya oí de él no manda (pondría una ruta que ya no está)
-  _adViejo: function(x, p) {
+  // Los relés dan lo guardado del más nuevo al más viejo: un anuncio anterior al último que ya oí de él no manda (pondría una ruta que ya no está).
+  // Solo por internet y de una app que lleva la hora siempre hacia delante (l:1): lo demás llega en orden
+  _adViejo: function(x, p, red) {
+    if (!red || p.l !== 1) return false;
     var m = this._adTs || (this._adTs = new Map()), t = Number(p.ts) || 0, u = m.get(x) || 0;
     if (t && t < u && u - t < ROUTE_NET_TTL_MS) return true; // más atrás que eso: atrasó su reloj
     if (t) setTope(m, x, t, MAPAS_MAX.capable, esContacto, this);
