@@ -127,6 +127,14 @@
     "{\"v\":1,\"rid\":\"2CZfXMVFQf/69WgJJf93Ug==\",\"ts\":1798549200,\"pkR\":\"BMlgkTj1KQigmg/TTHryT06YQrmFN5fsx0zow6DGh6s4OSQCv4jqWcWbec8DysKhs0JJP/3WGrvPkCK9sowJ1Gg=\",\"buzR\":\"Ns0xsHSvCyDg30n/g0Lcg5m2n0nCncqpJMZI0jXb0uY=\",\"cert\":[\"*\"]}"
    ],
    [
+    "certificado no canónico",
+    "{\"v\":1,\"rid\":\"2CZfXMVFQf/69WgJJf93Ug==\",\"ts\":1798549200,\"pkR\":\"BMlgkTj1KQigmg/TTHryT06YQrmFN5fsx0zow6DGh6s4OSQCv4jqWcWbec8DysKhs0JJP/3WGrvPkCK9sowJ1Gg=\",\"buzR\":\"Ns0xsHSvCyDg30n/g0Lcg5m2n0nCncqpJMZI0jXb0uY=\",\"cert\":[\"AAB=\"]}"
+   ],
+   [
+    "rid no canónica",
+    "{\"v\":1,\"rid\":\"2CZfXMVFQf/69WgJJf93Uh==\",\"ts\":1798549200,\"pkR\":\"BMlgkTj1KQigmg/TTHryT06YQrmFN5fsx0zow6DGh6s4OSQCv4jqWcWbec8DysKhs0JJP/3WGrvPkCK9sowJ1Gg=\",\"buzR\":\"Ns0xsHSvCyDg30n/g0Lcg5m2n0nCncqpJMZI0jXb0uY=\",\"cert\":[\"UdOGn666hQyoKFDcpzkYKNmADfpLNYccuXQ7F6HAj2rfIPVx8GA8ORIrGF0r+gUjzncMqnXjD79yKUsuumZhsQ==\",\"mWDM1HyQKno9bbUoG6VG5b7BqBV6vmKCDVJkZ1Ji2Q==\"]}"
+   ],
+   [
     "once certificados",
     "{\"v\":1,\"rid\":\"2CZfXMVFQf/69WgJJf93Ug==\",\"ts\":1798549200,\"pkR\":\"BMlgkTj1KQigmg/TTHryT06YQrmFN5fsx0zow6DGh6s4OSQCv4jqWcWbec8DysKhs0JJP/3WGrvPkCK9sowJ1Gg=\",\"buzR\":\"Ns0xsHSvCyDg30n/g0Lcg5m2n0nCncqpJMZI0jXb0uY=\",\"cert\":[\"AAAA\",\"AAAA\",\"AAAA\",\"AAAA\",\"AAAA\",\"AAAA\",\"AAAA\",\"AAAA\",\"AAAA\",\"AAAA\",\"AAAA\"]}"
    ],

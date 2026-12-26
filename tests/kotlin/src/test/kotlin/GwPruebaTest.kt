@@ -135,6 +135,9 @@ class GwPruebaTest {
         assertEquals("", buscar(c, setOf("abcdef0123"))); assertEquals("", buscar(c, null), "internet prestado no la mira")
         for (x in c) assertEquals("revocada", buscar(c, setOf("abcdef0123", serie(x))))
         assertEquals("", mira(c), "lo de antes, igual")
+        // Más de la mitad de la lista de Google trae el número en decimal: una de verdad (26-12-2026)
+        val d = listOf(c[0], cert(medio, raiz, serie = 6681152659205225093L), c[2])
+        assertEquals("revocada", buscar(d, GwPrueba.leeRevocadas("""{"entries":{"6681152659205225093":{"status":"REVOKED"}}}""")))
     }
     @Test fun laListaDeGoogleSeLee() {
         assertEquals(setOf("2c8cdddfd5e03bfc", "c8966fcb2fbb0d7a", "1f"), GwPrueba.leeRevocadas("""{"entries":{"2c8cdddfd5e03bfc":{"status":"REVOKED","expires":"2020-11-13","reason":"KEY_COMPROMISE"},"C8966FCB2FBB0D7A":{"status":"SUSPENDED","reason":"SOFTWARE_FLAW"},"001f":{"status":"REVOKED"},"no es":{"status":"REVOKED"}}}"""))
