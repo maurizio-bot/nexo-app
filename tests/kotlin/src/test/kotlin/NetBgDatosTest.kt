@@ -33,7 +33,7 @@ class NetBgDatosTest {
             Thread { try { while (true) { val l = rd.readLine() ?: break; lines.add(l) } } catch (e: Exception) { } }.apply { isDaemon = true; start() }
         }
         fun send(s: String) { w.write(s + "\n"); w.flush() }
-        fun await(prefix: String, from: Int = 0, ms: Long = 20000): String {
+        fun await(prefix: String, from: Int = 0, ms: Long = Hecho.TOPE_MS): String {
             val t0 = System.currentTimeMillis()
             while (System.currentTimeMillis() - t0 < ms) {
                 for (i in from until lines.size) { val l = lines[i]; if (l.startsWith(prefix)) return l.removePrefix(prefix).trim() }
@@ -67,7 +67,7 @@ class NetBgDatosTest {
     }
     private fun subs(s: List<St>) = s.map { it.subs }
     private fun opens(s: List<St>) = s.map { it.open }
-    private fun waitFor(ms: Long, ok: () -> Boolean): Boolean { val t0 = System.currentTimeMillis(); while (!ok() && System.currentTimeMillis() - t0 < ms) Thread.sleep(100); return ok() }
+    private fun waitFor(ms: Long = Hecho.TOPE_MS, ok: () -> Boolean): Boolean = Hecho.espera(ms, ok)
 
     @Test fun conDatosEscuchaDosRelesYAlVolverAlWifiRecogeLoDeLosOtros() {
         val relay = node("multi", "4"); val peer = node("peer")
@@ -98,7 +98,7 @@ class NetBgDatosTest {
             // Fase 1 (28-11, contrato B.5.5): con datos móviles la NetBg escucha los 4 (la MISMA lista que la app, que ya escuchaba todos):
             // lo que un contacto deja solo en el 3.º y el 4.º llega también con datos (caso S23 27-11 21:53). Antes (3204–3167): solo 2.
             // 1. Con datos: suscripción en los 4
-            var s = waitStats(relay, 10000) { st -> st.all { it.subs == 1 } }
+            var s = waitStats(relay, Hecho.TOPE_MS) { st -> st.all { it.subs == 1 } }
             assertEquals(listOf(1, 1, 1, 1), subs(s), "con datos móviles, suscripción en los 4 relés (como la app)")
             assertFalse(logs.any { it.contains("datos móviles, escucho 2 relés") }, "ya no se sueltan relés con datos: $logs")
 
@@ -110,9 +110,11 @@ class NetBgDatosTest {
                 JSONArray(relay.ask(JSONObject().put("send", o).toString(), "PUBLISHED "))
             }
             assertEquals(4, send("dm1", null, 0).length())
-            assertTrue(waitFor(10000) { "dm1" in got }, "llegó el mensaje: $got")
-            Thread.sleep(800)
-            var acks = JSONArray(relay.ask(JSONObject().put("acks", JSONObject().put("me", A).put("peer", B).put("peerPk", pkB)).toString(), "ACKS "))
+            assertTrue(waitFor { "dm1" in got }, "llegó el mensaje: $got")
+            val recibos = { JSONArray(relay.ask(JSONObject().put("acks", JSONObject().put("me", A).put("peer", B).put("peerPk", pkB)).toString(), "ACKS ")) }
+            val con = { a: JSONArray -> (0 until a.length()).map { a.getJSONObject(it).getString("msgId") }.toSet() }
+            waitFor { "dm1" in con(recibos()) }; Thread.sleep(800) // uno, y ni uno más
+            var acks = recibos()
             val a1 = (0 until acks.length()).map { acks.getJSONObject(it) }.filter { it.getString("msgId") == "dm1" }
             assertEquals(1, a1.size, "un ✓✓ de dm1: $acks")
             assertTrue(a1[0].getBoolean("ok"), "✓✓ firmado y aceptado por la app real de A")
@@ -120,19 +122,19 @@ class NetBgDatosTest {
             // 3. Se cae el 1.º: los otros 3 siguen escuchando y lo siguiente llega
             relay.ask("{\"down\":0}", "DOWN ")
             send("dm2", null, 0)
-            assertTrue(waitFor(10000) { "dm2" in got }, "llegó con el 1.º caído: $got")
+            assertTrue(waitFor { "dm2" in got }, "llegó con el 1.º caído: $got")
             relay.ask("{\"up\":0}", "UP ")
-            s = waitStats(relay, 25000) { st -> st.all { it.subs == 1 } }
+            s = waitStats(relay, Hecho.TOPE_MS) { st -> st.all { it.subs == 1 } }
             assertEquals(listOf(1, 1, 1, 1), subs(s), "volvió el 1.º: otra vez los 4")
 
             // 4. Un mensaje queda SOLO en el 3.º y el 4.º: con datos llega igual (antes había que esperar al Wi-Fi)
             assertEquals(listOf(2, 3), send("dm3", listOf(2, 3), 0).let { a -> (0 until a.length()).map { a.getInt(it) } })
-            assertTrue(waitFor(10000) { "dm3" in got }, "con datos llegó lo que quedó solo en los relés 3.º y 4.º: $got")
+            assertTrue(waitFor { "dm3" in got }, "con datos llegó lo que quedó solo en los relés 3.º y 4.º: $got")
             send("dm4", null, 0)
-            assertTrue(waitFor(10000) { "dm4" in got }, "llegó el nuevo: $got")
+            assertTrue(waitFor { "dm4" in got }, "llegó el nuevo: $got")
             setNet(b, "wifi")
-            Thread.sleep(1500)
-            acks = JSONArray(relay.ask(JSONObject().put("acks", JSONObject().put("me", A).put("peer", B).put("peerPk", pkB)).toString(), "ACKS "))
+            waitFor { con(recibos()).size >= 4 }
+            acks = recibos()
             val ok = (0 until acks.length()).map { acks.getJSONObject(it) }.filter { it.getBoolean("ok") && it.getString("from") == B }.map { it.getString("msgId") }.toSet()
             assertEquals(setOf("dm1", "dm2", "dm3", "dm4"), ok, "✓✓ de todos, aceptados por la app real de A: $acks")
             assertEquals(1, got.count { it == "dm3" }, "una sola vez: $got")
@@ -165,7 +167,7 @@ class NetBgDatosTest {
             setNet(b, "cell")
             b.start()
             // Fase 1 (28-11): con datos ya no se suelta ningún relé (la misma escucha que la app): no queda nada que pasar a la app
-            val s = waitStats(relay, 10000) { st -> st.all { it.subs == 1 } }
+            val s = waitStats(relay, Hecho.TOPE_MS) { st -> st.all { it.subs == 1 } }
             assertEquals(listOf(1, 1, 1, 1), subs(s), "con datos móviles, los 4")
             assertEquals(emptyMap(), gaps(b), "ningún relé soltado")
             b.stop()

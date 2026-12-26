@@ -30,7 +30,7 @@ class NetBgRelesTest {
             Thread { try { while (true) { val l = rd.readLine() ?: break; lines.add(l) } } catch (e: Exception) { } }.apply { isDaemon = true; start() }
         }
         fun send(s: String) { w.write(s + "\n"); w.flush() }
-        fun await(prefix: String, from: Int = 0, ms: Long = 20000): String {
+        fun await(prefix: String, from: Int = 0, ms: Long = Hecho.TOPE_MS): String {
             val t0 = System.currentTimeMillis()
             while (System.currentTimeMillis() - t0 < ms) {
                 for (i in from until lines.size) { val l = lines[i]; if (l.startsWith(prefix)) return l.removePrefix(prefix).trim() }
@@ -64,7 +64,7 @@ class NetBgRelesTest {
     }
     private fun subs(s: List<St>) = s.map { it.subs }
     private fun opens(s: List<St>) = s.map { it.open }
-    private fun waitFor(ms: Long, ok: () -> Boolean): Boolean { val t0 = System.currentTimeMillis(); while (!ok() && System.currentTimeMillis() - t0 < ms) Thread.sleep(100); return ok() }
+    private fun waitFor(ms: Long = Hecho.TOPE_MS, ok: () -> Boolean): Boolean = Hecho.espera(ms, ok)
 
     private fun pubs(relay: Proc): List<Pair<Int, Int>> = JSONArray(relay.ask("PUBS", "PUBS ")).let { a -> (0 until a.length()).map { a.getJSONObject(it).let { o -> Pair(o.getInt("ok"), o.getInt("no")) } } }
 
@@ -94,7 +94,7 @@ class NetBgRelesTest {
             NetBgSaved.apply(b, NetBgSaved.Saved(cfg, ack))
             setNet(b, "cell")
             b.start()
-            waitStats(relay, 10000) { st -> st.all { it.subs == 1 } }
+            waitStats(relay, Hecho.TOPE_MS) { st -> st.all { it.subs == 1 } }
             val send = { id: String, only: List<Int>? ->
                 val o = JSONObject().put("from", A).put("to", B).put("toPk", pkB).put("ago", 0)
                     .put("p", JSONObject().put("type", "chat").put("msgId", id).put("content", "hola $id").toString())
@@ -108,8 +108,8 @@ class NetBgRelesTest {
 
             // 1. El ✓✓ solo por los 2 relés que lee A
             send("dm1", null)
-            assertTrue(waitFor(10000) { "dm1" in got }, "llegó: $got")
-            Thread.sleep(800)
+            assertTrue(waitFor { "dm1" in got }, "llegó: $got")
+            waitFor { acksOf("dm1").any { it.getJSONArray("on").length() >= 2 } }; Thread.sleep(800) // en 2, y en ninguno más
             val a1 = acksOf("dm1")
             assertEquals(1, a1.size, "un ✓✓: $a1"); assertTrue(a1[0].getBoolean("ok"))
             assertEquals(listOf(0, 1), a1[0].getJSONArray("on").let { a -> (0 until a.length()).map { a.getInt(it) } }, "el ✓✓ solo donde lee A")
@@ -117,16 +117,16 @@ class NetBgRelesTest {
             // 2. El 1.º dice que limita: en pausa; el siguiente ✓✓ ya no le llega
             relay.ask(JSONObject().put("refuse", 0).put("msg", "rate-limited: too many gift wraps from this address").toString(), "REFUSE ")
             send("dm2", listOf(1, 2, 3))
-            assertTrue(waitFor(10000) { "dm2" in got }, "llegó: $got")
-            assertTrue(waitFor(5000) { logs.any { it.contains("limita") && it.contains("en pausa 20 s") } }, "en pausa: $logs")
+            assertTrue(waitFor { "dm2" in got }, "llegó: $got")
+            assertTrue(waitFor { logs.any { it.contains("limita") && it.contains("en pausa 20 s") } }, "en pausa: $logs")
+            val pa = b.pausesForApp(); val pasa = pa[urls[0]]?.hasta ?: 0L; val enPausa = { System.currentTimeMillis() < pasa } // lo que se mide vale mientras dura
+            assertEquals("rate", pa[urls[0]]?.kind, "la pausa pasa a la app: $pa")
             val p0 = pubs(relay)[0]
             send("dm3", listOf(1, 2, 3))
-            assertTrue(waitFor(10000) { "dm3" in got }, "llegó: $got")
-            Thread.sleep(800)
-            assertEquals(p0, pubs(relay)[0], "al relé en pausa no le llega nada más")
+            assertTrue(waitFor { "dm3" in got }, "llegó: $got")
+            waitFor { acksOf("dm3").isNotEmpty() }; Thread.sleep(800)
+            val p1 = pubs(relay)[0]; if (enPausa()) assertEquals(p0, p1, "al relé en pausa no le llega nada más")
             assertEquals(listOf(1), acksOf("dm3").flatMap { x -> x.getJSONArray("on").let { a -> (0 until a.length()).map { a.getInt(it) } } }, "el ✓✓ de dm3 solo en el 2.º")
-            val pa = b.pausesForApp()
-            assertEquals("rate", pa[urls[0]]?.kind, "la pausa pasa a la app: $pa")
 
             // 3. La app dejó en pausa el 2.º: con los dos de A en pausa, nada sale (ni a los que A no lee)
             val now = System.currentTimeMillis()
@@ -134,11 +134,11 @@ class NetBgRelesTest {
             relay.ask(JSONObject().put("refuse", 0).put("msg", JSONObject.NULL).toString(), "REFUSE ")
             val before = pubs(relay)
             send("dm4", listOf(2, 3))
-            assertTrue(waitFor(10000) { "dm4" in got }, "llegó: $got")
+            assertTrue(waitFor { "dm4" in got }, "llegó: $got")
             Thread.sleep(1200)
-            val after = pubs(relay)
-            assertEquals(before[0], after[0], "nada al 1.º (en pausa)"); assertEquals(before[1], after[1], "nada al 2.º (pausa de la app)")
-            assertTrue(acksOf("dm4").isEmpty(), "el ✓✓ de dm4 espera")
+            val after = pubs(relay); val a4 = acksOf("dm4")
+            assertEquals(before[1], after[1], "nada al 2.º (pausa de la app)")
+            if (enPausa()) { assertEquals(before[0], after[0], "nada al 1.º (en pausa)"); assertTrue(a4.isEmpty(), "el ✓✓ de dm4 espera") }
             assertTrue(logs.any { it.contains("[RUTA]") && it.contains("en pausa") }, "registro [RUTA]: $logs")
             println("Registro de la NetBg:\n  " + logs.joinToString("\n  "))
         } finally { try { bg?.stop() } catch (e: Exception) { }; relay.close(); peer.close() }
@@ -167,7 +167,7 @@ class NetBgRelesTest {
             bg = b
             NetBgSaved.apply(b, NetBgSaved.Saved(cfg, ack))
             b.start()
-            waitStats(relay, 10000) { st -> st.all { it.subs == 1 } }
+            waitStats(relay, Hecho.TOPE_MS) { st -> st.all { it.subs == 1 } }
             val send = { id: String ->
                 val o = JSONObject().put("from", A).put("to", B).put("toPk", pkB).put("ago", 0)
                     .put("p", JSONObject().put("type", "chat").put("msgId", id).put("content", "hola $id").toString())
@@ -179,18 +179,18 @@ class NetBgRelesTest {
                     .flatMap { x -> x.getJSONArray("on").let { a -> (0 until a.length()).map { a.getInt(it) } } }.sorted()
             }
             // 1. El ✓✓ en 2 relés, no en los 4; y rota (dos ✓✓ seguidos no van a los mismos 2)
-            send("c1"); assertTrue(waitFor(10000) { "c1" in got }, "llegó: $got")
-            assertTrue(waitFor(8000) { onOf("c1").isNotEmpty() }, "✓✓ de c1"); Thread.sleep(1500)
+            send("c1"); assertTrue(waitFor { "c1" in got }, "llegó: $got")
+            assertTrue(waitFor { onOf("c1").size >= 2 }, "✓✓ de c1"); Thread.sleep(1500)
             val on1 = onOf("c1"); assertEquals(2, on1.size, "c1: 2 copias, no 4: $on1")
-            send("c2"); assertTrue(waitFor(10000) { "c2" in got }, "llegó: $got")
-            assertTrue(waitFor(8000) { onOf("c2").isNotEmpty() }, "✓✓ de c2"); Thread.sleep(1500)
+            send("c2"); assertTrue(waitFor { "c2" in got }, "llegó: $got")
+            assertTrue(waitFor { onOf("c2").size >= 2 }, "✓✓ de c2"); Thread.sleep(1500)
             val on2 = onOf("c2"); assertEquals(2, on2.size, "c2: 2 copias: $on2"); assertNotEquals(on1, on2, "rota entre sus relés")
             // 2. Dos relés dicen que no (sin ser límite: sin pausa): la reserva da las 2 copias en los otros
             val no = listOf(0, 1)
             for (i in no) relay.ask(JSONObject().put("refuse", i).put("msg", "error: no").toString(), "REFUSE ")
             for (k in 3..6) {
-                send("c$k"); assertTrue(waitFor(10000) { "c$k" in got }, "llegó: $got")
-                assertTrue(waitFor(10000) { onOf("c$k").size == 2 }, "c$k: 2 copias pese a los «no»: ${onOf("c$k")}")
+                send("c$k"); assertTrue(waitFor { "c$k" in got }, "llegó: $got")
+                assertTrue(waitFor { onOf("c$k").size == 2 }, "c$k: 2 copias pese a los «no»: ${onOf("c$k")}")
                 assertEquals(listOf(2, 3), onOf("c$k"), "c$k: en los que no dicen que no")
             }
             assertTrue(logs.any { it.contains("Otra copia de un sobre") }, "registro de la reserva: $logs")

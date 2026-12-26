@@ -25,7 +25,7 @@ class NetBgPunteroTest {
             Thread { try { while (true) { val l = rd.readLine() ?: break; lines.add(l) } } catch (e: Exception) { } }.apply { isDaemon = true; start() }
         }
         fun send(s: String) { w.write(s + "\n"); w.flush() }
-        fun await(prefix: String, from: Int = 0, ms: Long = 20000): String {
+        fun await(prefix: String, from: Int = 0, ms: Long = Hecho.TOPE_MS): String {
             val t0 = System.currentTimeMillis()
             while (System.currentTimeMillis() - t0 < ms) {
                 for (i in from until lines.size) { val l = lines[i]; if (l.startsWith(prefix)) return l.removePrefix(prefix).trim() }
@@ -59,7 +59,7 @@ class NetBgPunteroTest {
     }
     private fun subs(s: List<St>) = s.map { it.subs }
     private fun opens(s: List<St>) = s.map { it.open }
-    private fun waitFor(ms: Long, ok: () -> Boolean): Boolean { val t0 = System.currentTimeMillis(); while (!ok() && System.currentTimeMillis() - t0 < ms) Thread.sleep(100); return ok() }
+    private fun waitFor(ms: Long = Hecho.TOPE_MS, ok: () -> Boolean): Boolean = Hecho.espera(ms, ok)
 
     private fun pubs(relay: Proc): List<Pair<Int, Int>> = JSONArray(relay.ask("PUBS", "PUBS ")).let { a -> (0 until a.length()).map { a.getJSONObject(it).let { o -> Pair(o.getInt("ok"), o.getInt("no")) } } }
 
@@ -92,12 +92,12 @@ class NetBgPunteroTest {
             NetBgSaved.apply(b, NetBgSaved.Saved(cfg(listOf(urls[2])), emptyMap())); setNet(b, "wifi")
             bandeja(b, listOf(urls[0], urls[1]))
             b.start()
-            waitStats(relay, 10000) { it[2].subs >= 1 }
+            waitStats(relay, Hecho.TOPE_MS) { it[2].subs >= 1 }
             // dos repasos de la bandeja con solo el de reserva abierto
             assertFalse(waitFor(11000) { sale() }, "el aviso salió sin un trozo en los relés del puntero: $logs")
             assertEquals(4 to 0, b.outbox.chunkState("foto-1"))
             NetBgSaved.apply(b, NetBgSaved.Saved(cfg(urls), emptyMap(), b.outbox.toJson())) { evs } // de paso: los relés del puntero siguen al guardar y cargar
-            assertTrue(waitFor(20000) { sale() }, "abiertos los del puntero, sale: ${b.outbox.toJson()} $logs")
+            assertTrue(waitFor { sale() }, "abiertos los del puntero, sale: ${b.outbox.toJson()} $logs")
             assertTrue(pubs(relay)[0].first + pubs(relay)[1].first >= 4, "los 4 trozos en el puntero: ${pubs(relay)}")
         } finally { b.stop() }
     }

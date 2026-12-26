@@ -94,7 +94,7 @@ class NetBgReqTest {
             assertTrue(bg.configured(), "sin contactos por internet también escucha (mi buzón de solicitudes)")
             bg.start()
             assertTrue(bg.running)
-            Thread.sleep(1500)
+            assertTrue(Hecho.escucha(bg), "no escucha: $logs")
             fun req(from: String, t: String, name: String, to: String = "nxbbbbbbbb", ago: Int = 0) {
                 w.write(JSONObject().put("req", JSONObject().put("from", from).put("to", to).put("t", t).put("name", name).put("ago", ago)).toString() + "\n"); w.flush()
             }
@@ -108,8 +108,7 @@ class NetBgReqTest {
             w.write(JSONObject().put("raw", JSONObject().put("to", "nxbbbbbbbb").put("content", "basura")).toString() + "\n"); w.flush()
             req("nxffffffff", "acc", "Fito")                     // «acc» sin solicitud mía: también sellada, para la app
             req("nxaaaaaaaa", "req", "Luis")                     // Luis insiste: ya hubo aviso suyo
-            val t0 = System.currentTimeMillis()
-            while (got.size < 3 && System.currentTimeMillis() - t0 < 15000) Thread.sleep(100)
+            Hecho.espera { got.size >= 3 }
             Thread.sleep(1000)
             assertEquals(listOf(
                 "nxaaaaaaaa|req|Luis||NOTIFY|Luis (NXAAAAAAAA) quiere agregarte en Nexbeat",
@@ -125,7 +124,7 @@ class NetBgReqTest {
             assertEquals(7, kept.size, "para la app: Luis, ana, Ana (contacto), Vieja, Dora, Fito, Luis otra vez; ni la basura ni lo de otro buzón")
             val myTags = listOf(0, -1).map { Secp256k1.hex(Secp256k1.xOnly(NetBg.reqKey("nxbbbbbbbb", NetBg.day(it)))) } // «Vieja» es de hace 5 min: entre las 00:00 y las 00:05 UTC lleva la etiqueta de ayer
             kept.forEach { e -> assertTrue(e.has("id") && e.has("sig") && e.getJSONArray("tags").getJSONArray(0).getString(1) in myTags, "evento completo del relé (la app comprueba la firma)") }
-            w.write("STATS\n"); w.flush(); Thread.sleep(500)
+            w.write("STATS\n"); w.flush(); Hecho.espera { lines.any { it.startsWith("STATS ") } }
             val stats = lines.lastOrNull { it.startsWith("STATS ") }
             assertNotNull(stats); assertTrue(JSONObject(stats.removePrefix("STATS ")).getInt("auths") >= 2, "se identificó con las claves del buzón (NIP-42): $stats")
             bg.stop()

@@ -31,13 +31,12 @@ class NetBgReqSubTest {
             val bg = NetBg({ _, _, _, _, _, _ -> })
             bg.configure("nxbbbbbbbb", listOf(url), System.currentTimeMillis() - 600_000, contacts)
             bg.start()
-            Thread.sleep(1500)
+            assertTrue(Hecho.escucha(bg), "no escucha")
             w.write("{\"req\":{\"from\":\"nxaaaaaaaa\",\"to\":\"nxbbbbbbbb\",\"t\":\"req\",\"name\":\"Luis\"}}\n"); w.flush()
-            val t0 = System.currentTimeMillis()
-            while (lines.none { it.startsWith("PUBLISHED ") } && System.currentTimeMillis() - t0 < 10000) Thread.sleep(100)
+            Hecho.espera { lines.any { it.startsWith("PUBLISHED ") } }
             assertTrue(lines.any { it.startsWith("PUBLISHED ") }, "el relé no guardó la solicitud: $lines")
-            Thread.sleep(1500)
-            val kept = bg.drainForApp().map { JSONObject(it) }
+            val kept = ArrayList<JSONObject>(); fun recoge() = bg.drainForApp().forEach { kept.add(JSONObject(it)) }
+            Hecho.espera { recoge(); kept.isNotEmpty() }; Thread.sleep(1500); recoge() // una, y ni una más
             bg.stop()
             return kept
         } finally { try { w.close() } catch (e: Exception) { }; p.destroy() }
