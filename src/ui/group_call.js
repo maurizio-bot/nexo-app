@@ -21,6 +21,7 @@
  */
 
 import { t } from './i18n.js';
+import { ocultoMudo, ocultosListos } from './chats_ocultos.js'; // D-11
 import { installBridge, GB_TICK_MS } from './gcall_bridge.js';
 import { installMark, gmWin } from './gcall_mark.js'; // etapa 2: marca por emisor (el puente no puede falsificar voz) // puente de llamada v2 (docs/PUENTE_LLAMADA.md)
 import { createCallP2P } from './call_p2p.js'; // F12: conexión directa por internet (WebRTC) por tramo
@@ -687,6 +688,10 @@ export class GroupCall {
     var p = prev.then(function() { return withLk ? self._legKeyFp(k, 300) : ''; }).then(function(fp) {
       var ex = extra || {}; if (fp) ex = Object.assign({}, ex, { lk: fp });
       if (withLk && self.gc === g) ex = Object.assign({}, ex, { ls: self._lsMio(k) }); // SEG-PQ2
+      if (op === 'invite' && g && g.chatId && !(rep && rep.mid) && self.ble && typeof self.ble._idLlamadaGrupo === 'function') { // D-11: de qué grupo es
+        ex = Object.assign({}, ex, { cg: g.chatId });
+        return self.ble._idLlamadaGrupo(k, g.chatId, _hex(3)).then(function(mid) { return self._signalNow(nx, op, ex, g, mid ? Object.assign(rep || {}, { mid: mid }) : rep); });
+      }
       return self._signalNow(nx, op, ex, g, rep);
     });
     var tail = p.catch(function() {}); self._sq.set(k, tail);
@@ -722,6 +727,9 @@ export class GroupCall {
       if (o.ts && Date.now() - Number(o.ts) > GINVITE_MAX_AGE) return;
       if (g) { if (g.gid === o.gid) return; self._signal(nx, 'leave', { gid: o.gid }); return; } // ya en otra llamada → ocupado (si es la MISMA, es re-entrega: ignorar, no avisar «leave»)
       var upg = o.up ? self._upgradeFrom(nx, o.up, o.ul === 1) : null; // #221: viene de «Agregar» en la llamada que tenía con él (3216: o de «Unir»)
+      // D-11: de un contacto o de un grupo oculto y cerrado, ni suena ni se ve (a quien llama le sale sin respuesta)
+      if (!upg && !ocultosListos()) { setTimeout(function() { self.onSignal(fromNexoId, o); }, 300); return; }
+      if (!upg && (ocultoMudo(nx) || ocultoMudo(o.cg))) { self._markDead(o.gid); return; }
       // #220 (dueño 15-11: «dos llamadas al mismo tiempo y nada más»): con dos 1-a-1 en curso, la de grupo no entra (ocupado)
       var b1 = self.ble && self.ble.calls && self.ble.calls.call, b2 = self.ble && self.ble.calls2 && self.ble.calls2.call;
       if (b1 && b2 && !(upg && upg.live)) { self._signal(nx, 'leave', { gid: o.gid }); return; }

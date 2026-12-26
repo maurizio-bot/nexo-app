@@ -170,7 +170,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
         override fun notify(info: BgInbox.Info, only: Boolean) {
             try {
                 val name = if (info.from.isEmpty()) "Nexbeat" else (NetBgHome.peek()?.nameOf(info.from) ?: "Nexbeat")
-                if (info.call || info.what == "call") { MsgNotifier.get(ctx).incomingCall(info.from, name, info.video, info.msgId); return }
+                if (info.call || info.what == "call") { MsgNotifier.get(ctx).incomingCall(info.from, name, info.video, info.msgId, info.group); return }
                 if (info.from.isEmpty()) { MsgNotifier.get(ctx).message("nexo_jump", "Nexbeat", info.msgId, "", true); return }
                 NetBgHome.notifyMessage(ctx, info.from, name, info.msgId, false, info.group, info.video, false, how = "por Bluetooth sin la app", paquete = info.paquete, dudoso = info.dudoso) { NetBgHome.groupNameOf(ctx, it) }
                 if (only) AvisoLector.largo(ctx, info, false) // D-8b

@@ -1064,6 +1064,11 @@ class NativePhone {
   // oferta en 2 min: nada; los reenvíos del primer trozo ya no vuelven a sonar, tampoco tras "Rechazar")
   _incomingCall(from, name, video, offerId, flags) {
     if (this._callaOculto('incomingCall', from)) return;
+    // Kotlin MutedChats.grupoDeLlamada: la marca del id de la invitación dice si es de un grupo oculto
+    const mg = /^gcs([0-9a-f]{6})([0-9a-f]{6})$/.exec(String(offerId || '')), kg = this.ackKeys && this.ackKeys.get(String(from || '').toLowerCase());
+    if (NativePhone._ocGr === undefined) NativePhone._ocGr = /grupoDeLlamada\(offerId/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/MsgNotifier.kt'), 'utf8'));
+    if (NativePhone._ocGr && mg && kg && this.ocultos) for (const g of this.ocultos.keys())
+      if (nodeCrypto.createHmac('sha256', kg).update('nexo-ack|gcall|' + mg[1] + '|' + g).digest('hex').slice(0, 6) === mg[2] && this._callaOculto('incomingCall', g)) return;
     const f = String(from || '').toLowerCase(), now = Date.now();
     if (!this.callSeen) this.callSeen = new Map();
     for (const [k, t] of this.callSeen) if (now - t > 120000) this.callSeen.delete(k);

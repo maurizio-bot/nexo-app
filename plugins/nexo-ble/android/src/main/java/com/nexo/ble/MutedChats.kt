@@ -42,6 +42,14 @@ object MutedChats {
     fun firma(nx: String, nombre: String): String = if (esOculto(nx)) "" else "$nombre: "
     /** El nombre que ve el sistema (Telecom, coche, aviso de llamada): de un oculto, el de la app. */
     fun nombre(nx: String, nombre: String): String = if (esOculto(nx)) "Nexbeat" else nombre
+    private val INVITA = Regex("^gcs([0-9a-f]{6})([0-9a-f]{6})$")
+    /** De qué grupo OCULTO es esta llamada: lo dice la marca del id de la invitación, con la clave de quien llama (ble_send._idLlamadaGrupo). "" = de ninguno. */
+    fun grupoDeLlamada(id: String, clave: ByteArray?): String {
+        val m = INVITA.find(id) ?: return ""; if (clave == null) return ""
+        return ocultosMap.keys.firstOrNull { g -> GR.matches(g) && try {
+            java.util.Base64.getDecoder().decode(NetBg.ackMac(clave, "gcall|${m.groupValues[1]}|$g")).take(3).joinToString("") { "%02x".format(it) } == m.groupValues[2]
+        } catch (e: Exception) { false } } ?: ""
+    }
     fun ocultosFromApp(arr: JSONArray?): Map<String, Boolean> {
         val m = HashMap<String, Boolean>()
         if (arr != null) for (i in 0 until arr.length()) {

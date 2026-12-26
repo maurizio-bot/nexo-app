@@ -1,6 +1,7 @@
 import com.nexo.ble.AtRestStore
 import com.nexo.ble.BgInbox
 import com.nexo.ble.MutedChats
+import com.nexo.ble.NetBg
 import com.nexo.ble.NetBgSaved
 import com.nexo.ble.NetBgSaved.Notice
 import org.json.JSONArray
@@ -135,6 +136,17 @@ class MutedChatsTest {
         assertFalse(MutedChats.avisaMencion(A, G), "sin la app sigue apagada")
         MutedChats.setSinMn(emptySet()); assertTrue(MutedChats.avisaMencion(A, G))
         MutedChats.set(MutedChats.all(), setOf(A)); assertFalse(MutedChats.avisaMencion(A, G), "de un bloqueado")
+        MutedChats.clear()
+    }
+
+    // D-11: la llamada de un grupo oculto se conoce por la marca de su id, y solo con la clave de quien llama (gemelo: ble_send._idLlamadaGrupo)
+    @Test fun grupoDeLlamada() {
+        val k = ByteArray(32) { it.toByte() }; val mac = java.util.Base64.getDecoder().decode(NetBg.ackMac(k, "gcall|a1b2c3|$G"))
+        val id = "gcsa1b2c3" + mac.take(3).joinToString("") { "%02x".format(it) }
+        MutedChats.clear(); assertEquals("", MutedChats.grupoDeLlamada(id, k), "sin ocultos")
+        MutedChats.setOcultos(mapOf(A to false, G to false), emptySet())
+        assertEquals(G, MutedChats.grupoDeLlamada(id, k)); assertEquals("", MutedChats.grupoDeLlamada(id, ByteArray(32)), "otra clave")
+        assertEquals("", MutedChats.grupoDeLlamada(id, null)); assertEquals("", MutedChats.grupoDeLlamada("gcsa1b2c4" + id.takeLast(6), k)); assertEquals("", MutedChats.grupoDeLlamada("cs" + id.drop(3), k))
         MutedChats.clear()
     }
 

@@ -316,8 +316,10 @@ class MsgNotifier(private val ctx: Context) {
     // NEXO, la llamada se rechaza. Ronda 2768: offerId = id del mensaje de la oferta; un aviso por oferta (CallDedupe).
     // 3087: la llamada que suena ahora (para que «colgar» del que llama la quite: cancelCallFor)
     private val ringing = CallMiss()
-    fun incomingCall(from: String, name: String, video: Boolean, offerId: String = "") {
+    fun incomingCall(from: String, name: String, video: Boolean, offerId: String = "", grupo: String = "") {
         if (callaOculto(from, from)) return
+        val g = grupo.lowercase().ifEmpty { MutedChats.grupoDeLlamada(offerId, SobreOculto.claves[from.lowercase()]) }
+        if (g.isNotEmpty() && callaOculto(g, from)) return
         if (!calls.first(from, offerId)) { Log.i(TAG, "Oferta de llamada ya avisada: sin aviso nuevo"); return }
         ringing.ring(from, name, video, offerId, android.os.SystemClock.elapsedRealtime())?.let { quitaAviso(it.from); postMissed(it) }
         val nm = NotificationManagerCompat.from(ctx)
