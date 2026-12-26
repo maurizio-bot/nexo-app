@@ -15,18 +15,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Al cerrar y abrir la app, ya no se vuelven a bajar los mensajes que tu teléfono ya tenía: menos datos y batería.
+- Si dos personas se agregan casi al mismo tiempo, a las dos les aparece la aceptación.
+- Al bloquear a alguien puedes señalarlo: si lo hacen tres personas, quien reciba una solicitud suya verá un aviso.
 </es-419>
 <it-IT>
 - Quando chiudi e riapri l'app, non si riscaricano più i messaggi che il telefono aveva già: meno dati e batteria.
+- Se due persone si aggiungono quasi insieme, l'accettazione appare a entrambe.
+- Quando blocchi qualcuno puoi segnalarlo: se lo fanno tre persone, chi riceve una sua richiesta vedrà un avviso.
 </it-IT>
 <en-US>
 - When you close and reopen the app, messages your phone already had are no longer downloaded again: less data and battery.
+- If two people add each other at almost the same time, both now see the acceptance.
+- When you block someone you can flag them: if three people do, whoever gets a request from them sees a warning.
 </en-US>
 <pt-BR>
 - Ao fechar e abrir o app, as mensagens que seu celular já tinha não são baixadas de novo: menos dados e bateria.
+- Se duas pessoas se adicionam quase ao mesmo tempo, a aceitação aparece para as duas.
+- Ao bloquear alguém, você pode sinalizá-lo: se três pessoas fizerem isso, quem receber uma solicitação dele verá um aviso.
 </pt-BR>
 <fr-FR>
 - Quand tu fermes et rouvres l'app, les messages que ton téléphone avait déjà ne sont plus retéléchargés : moins de données et de batterie.
+- Si deux personnes s'ajoutent presque en même temps, l'acceptation apparaît chez les deux.
+- En bloquant quelqu'un, tu peux le signaler : si trois personnes le font, ceux qui reçoivent sa demande verront un avertissement.
 </fr-FR>
 <!-- /APK -->
 
