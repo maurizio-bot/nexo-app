@@ -136,7 +136,7 @@ const VOSEO = /(^|[^a-záéíóúüñ])(mirá|confirmá|tocá|aceptá|abrí|pod�
     r.S4[l] = ok ? req[0] : { req, acc, sinNombre, sinId, want };
     s4ok = s4ok && ok;
   }
-  // S4b (3194): los botones de la bandeja (Aceptar/Eliminar; Confirmar para una aceptación) en el idioma de la app
+  // S4b (3194): los botones de la bandeja (Aceptar/Rechazar; Confirmar para una aceptación) en el idioma de la app
   r.S4b = {};
   let s4bok = true;
   for (const l of ['es', 'it', 'en', 'pt', 'fr']) {
@@ -144,8 +144,8 @@ const VOSEO = /(^|[^a-záéíóúüñ])(mirá|confirmá|tocá|aceptá|abrí|pod�
     const T = (await importSrc('ui/i18n/' + l + '.js')).default;
     try { B.bi.renderRequests(); } catch (e) {}
     const btns = Array.from((B.win.document.getElementById('ble-requests-list') || { querySelectorAll: () => [] }).querySelectorAll('button')).map((b) => b.textContent);
-    const ok = btns.length >= 2 && btns.indexOf(T.req_btn_accept) >= 0 && btns.indexOf(T.req_btn_delete) >= 0 && !VOSEO.test(btns.join(' '));
-    r.S4b[l] = ok ? btns.slice(0, 2).join(' · ') : { btns, quiero: [T.req_btn_accept, T.req_btn_delete] };
+    const ok = btns.length >= 2 && btns.indexOf(T.req_btn_accept) >= 0 && btns.indexOf(T.chat_reject) >= 0 && !VOSEO.test(btns.join(' '));
+    r.S4b[l] = ok ? btns.slice(0, 2).join(' · ') : { btns, quiero: [T.req_btn_accept, T.chat_reject] };
     s4bok = s4bok && ok;
   }
   r.S4b_ok = s4bok;

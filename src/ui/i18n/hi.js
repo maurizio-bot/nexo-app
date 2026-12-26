@@ -921,7 +921,6 @@ export default {
   req_sub_in: "आपको जोड़ना चाहते हैं",
   req_btn_accept: "स्वीकार करें",
   req_btn_confirm: "पक्का करें",
-  req_btn_delete: "डिलीट करें",
   req_sub_acc: "ने आपकी रिक्वेस्ट स्वीकार की — पक्का करें",
   link_open_in: "{site} में खोलें",
   link_open_fail: "लिंक नहीं खुल सका",

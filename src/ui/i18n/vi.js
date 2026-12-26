@@ -921,7 +921,6 @@ export default {
   req_sub_in: "muốn thêm bạn",
   req_btn_accept: "Chấp nhận",
   req_btn_confirm: "Xác nhận",
-  req_btn_delete: "Xóa",
   req_sub_acc: "đã chấp nhận lời mời — hãy xác nhận",
   link_open_in: "Mở trong {site}",
   link_open_fail: "Không thể mở liên kết",

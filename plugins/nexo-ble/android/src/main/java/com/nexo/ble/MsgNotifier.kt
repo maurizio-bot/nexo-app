@@ -265,7 +265,7 @@ class MsgNotifier(private val ctx: Context) {
         reqChannel()
         val id = reqNotifId(from)
         val b = reqBuilder(id, text) ?: return false
-        try { nm.notify(id, b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones"); return false }
+        try { nm.notify(from.lowercase(), id, b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones"); return false } // F-104: con quién la manda, para quitar solo la suya
         return true
     }
     // Pasado el tope: un solo aviso agrupado, CALLADO (sin sonido ni vibración), que se actualiza con el número de personas
@@ -558,7 +558,7 @@ class MsgNotifier(private val ctx: Context) {
 
     fun clear(chatId: String) {
         book.clear(chatId)
-        try { NotificationManagerCompat.from(ctx).run { cancel(notifId(chatId.lowercase())); cancel(chatId.lowercase(), MISSED_NOTIF_ID) } } catch (e: Exception) { }
+        try { NotificationManagerCompat.from(ctx).run { cancel(notifId(chatId.lowercase())); cancel(chatId.lowercase(), MISSED_NOTIF_ID); cancel(chatId.lowercase(), reqNotifId(chatId)) } } catch (e: Exception) { }
     }
 
     fun sync(counts: Map<String, Int>) {

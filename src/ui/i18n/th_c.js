@@ -90,6 +90,10 @@ export default {
   fxg_pend: "การเปลี่ยนแปลงที่รออยู่: {d}",
   fxg_pend2: "การเปลี่ยนแปลงที่รออยู่: เมื่อคุณตอบคำถามของคุณ",
   fxg_nuevos: "ผู้ติดต่อใหม่ที่เก็บข้อมูลสำรองของคุณได้: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "คนนี้จะส่งข้อความ โทร หรือส่งคำขอถึงคุณอีกไม่ได้",
+  unblock_ask_t: "{name} อยู่ในรายชื่อที่คุณบล็อก",
+  unblock_ask_n: "หากต้องการส่งคำขอ ให้เลิกบล็อกรายชื่อติดต่อนี้ก่อน",
   // D-11: ocultar un chat (ocultos_ui.js)
   oc_titulo: "ซ่อนแชต",
   oc_boton: "ซ่อน",

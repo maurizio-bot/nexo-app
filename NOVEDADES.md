@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Bloquear a quien te manda una solicitud: el botón está junto a Aceptar y Rechazar. No podrá escribirte ni llamarte ni volver a mandarte solicitud.
+- Si quieres agregar a alguien que tienes bloqueado, la app te lo dice y puedes desbloquearlo ahí mismo.
+</es-419>
+<it-IT>
+- Bloccare chi ti manda una richiesta: il pulsante è accanto ad Accetta e Rifiuta. Non potrà scriverti, chiamarti né mandarti altre richieste.
+- Se vuoi aggiungere qualcuno che hai bloccato, l’app te lo dice e puoi sbloccarlo lì.
+</it-IT>
+<en-US>
+- Block someone who sends you a request: the button is next to Accept and Decline. They won’t be able to message you, call you or send you another request.
+- If you want to add someone you have blocked, the app tells you and you can unblock them right there.
+</en-US>
+<pt-BR>
+- Bloquear quem te manda uma solicitação: o botão fica ao lado de Aceitar e Recusar. A pessoa não poderá escrever, ligar nem mandar outra solicitação.
+- Se quiser adicionar alguém que você bloqueou, o app avisa e você pode desbloquear ali mesmo.
+</pt-BR>
+<fr-FR>
+- Bloquer quelqu’un qui vous envoie une demande : le bouton est à côté d’Accepter et Refuser. Cette personne ne pourra plus vous écrire, vous appeler ni vous envoyer de demande.
+- Pour ajouter quelqu’un que vous avez bloqué, l’app vous le dit et vous pouvez le débloquer sur place.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3889 (D-11 y parte de F-191; 26-12-2026)
+<es-419>
 - Ocultar un chat o un grupo: está en su menú. Solo aparece al hacer tu dibujo. Mientras está oculto, sus mensajes no avisan y sus llamadas no suenan.
 - Menos gasto con muchos chats: la app ya no relee los de todos cada vez que se entrega un mensaje.
 </es-419>
@@ -33,9 +58,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Masquer une discussion ou un groupe : c’est dans son menu. Elle n’apparaît qu’avec votre dessin. Masquée, ses messages n’avertissent pas et ses appels ne sonnent pas.
 - Moins de consommation avec beaucoup de discussions : l’app ne les relit plus toutes à chaque message remis.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3885 (F-192 y la medida de F-165; 26-12-2026)
 <es-419>

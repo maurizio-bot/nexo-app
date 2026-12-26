@@ -935,7 +935,7 @@ html.nx-sol #chat-via-ico[data-via="bluetooth"] .via-ico { color: #0037b0; }
 label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 44px; }
 .nx-est-who[role="button"] { padding: 12px 0; margin: -12px 0; cursor: pointer; } .nx-est-iav[role="button"] { cursor: pointer !important; }
 #chat-via-ico { height: 44px; min-width: 40px; }
-.nx-chip, .e2e-verify, .e2e-qr-show, .e2e-qr-scan, .ble-req-accept, .ble-req-reject, #nexo-move-screen .move-close, .nx-add-empty-retry, .nx-add-empty-invite { min-height: 44px !important; }
+.nx-chip, .e2e-verify, .e2e-qr-show, .e2e-qr-scan, .ble-req-accept, .ble-req-reject, .ble-req-block, #nexo-move-screen .move-close, .nx-add-empty-retry, .nx-add-empty-invite { min-height: 44px !important; }
 #chat-contact-info { min-height: 44px; box-sizing: border-box; justify-content: center; }
 
 /* F-96 (dueño 23-12 «Sí, agrégalas»): la letra, 12 px o más (la hora del mensaje iba en 10), y letra blanca que se lea sobre los botones de «Agregar»:

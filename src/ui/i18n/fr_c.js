@@ -90,6 +90,10 @@ export default {
   fxg_pend: "Changement en attente : {d}",
   fxg_pend2: "Changement en attente : quand vous répondrez à votre question",
   fxg_nuevos: "Nouveaux contacts pouvant garder votre sauvegarde : {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Cette personne ne pourra plus t’écrire, t’appeler ni t’envoyer une autre demande.",
+  unblock_ask_t: "{name} est dans vos contacts bloqués",
+  unblock_ask_n: "Pour envoyer une demande, débloquez d'abord ce contact.",
   // D-11: ocultar un chat (ocultos_ui.js)
   oc_titulo: "Masquer la discussion",
   oc_boton: "Masquer",

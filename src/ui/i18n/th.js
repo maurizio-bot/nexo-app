@@ -921,7 +921,6 @@ export default {
   req_sub_in: "ต้องการเพิ่มคุณ",
   req_btn_accept: "ยอมรับ",
   req_btn_confirm: "ยืนยัน",
-  req_btn_delete: "ลบ",
   req_sub_acc: "ยอมรับคำขอของคุณแล้ว — ยืนยัน",
   link_open_in: "เปิดใน {site}",
   link_open_fail: "เปิดลิงก์ไม่ได้",

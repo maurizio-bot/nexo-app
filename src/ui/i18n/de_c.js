@@ -90,6 +90,10 @@ export default {
   fxg_pend: "Ausstehende Änderung: {d}",
   fxg_pend2: "Ausstehende Änderung: sobald du deine Frage beantwortest",
   fxg_nuevos: "Neue Kontakte, die deine Sicherung aufbewahren können: {n}",
+  // F-104: bloquear desde la solicitud (bloqueo_ui.js)
+  block_note_req: "Diese Person kann dir nicht mehr schreiben, dich nicht anrufen und dir keine weitere Anfrage senden.",
+  unblock_ask_t: "{name} ist in deiner Blockierliste",
+  unblock_ask_n: "Um eine Anfrage zu senden, entsperre zuerst diesen Kontakt.",
   // D-11: ocultar un chat (ocultos_ui.js)
   oc_titulo: "Chat verbergen",
   oc_boton: "Verbergen",

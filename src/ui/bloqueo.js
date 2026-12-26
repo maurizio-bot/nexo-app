@@ -15,6 +15,7 @@
  */
 // Sin dependencias de la interfaz (lo importan también net_link y ble_send); lo de pantalla está en bloqueo_ui.js
 import { storeGuard } from '../vault/carga_segura.js';
+import { t } from './i18n.js';
 
 export var BLOCK_KEY = 'nexo_blocked';
 var _guard = null; // 07-12: sin poder leer la copia guardada no se escribe encima (carga_segura.js); se crea al usarse
@@ -84,7 +85,20 @@ export function msgWhileBlocked(nx, msgId, ts) {
   return sentWhileBlocked(nx, m ? m[1] : ts);
 }
 
-export function setBlocked(nx, on) {
+// F-104: con qué nombre lo bloqueé: de quien nunca fue contacto (o ya no lo es) la lista de Ajustes solo podía decir su Nexbeat ID.
+// Solo en este teléfono, y se borra al desbloquear
+export var BLOCK_NAMES_KEY = 'nexo_blocked_nombres';
+function _nombres() { try { var o = JSON.parse(localStorage.getItem(BLOCK_NAMES_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+export function blockedName(nx) { var o = _nombres(), id = _n(nx); return isBlocked(id) && Object.prototype.hasOwnProperty.call(o, id) ? String(o[id]) : ''; }
+function _nombra(id, nombre) {
+  try {
+    var o = _nombres(), n = String(nombre || '').trim().slice(0, 40);
+    if (n) o[id] = n; else if (Object.prototype.hasOwnProperty.call(o, id)) delete o[id]; else return;
+    localStorage.setItem(BLOCK_NAMES_KEY, JSON.stringify(o));
+  } catch (e) {}
+}
+
+export function setBlocked(nx, on, nombre) {
   var id = _n(nx);
   if (!NX_RE.test(id)) return false;
   if (!on && _all()[id]) {
@@ -96,6 +110,7 @@ export function setBlocked(nx, on) {
     } catch (e) {}
   }
   if (on) _all()[id] = Date.now(); else delete _all()[id];
+  _nombra(id, on ? nombre : '');
   _persist();
   pushBlockedNative();
   console.log('[BLOQUEO] ' + id + (on ? ' bloqueado' : ' desbloqueado'));
@@ -160,3 +175,6 @@ export function isGroupWire(content) {
 }
 
 try { if (typeof window !== 'undefined') window.__nexoBlock = { set: setBlocked, isBlocked: isBlocked, list: blockedIds }; } catch (e) {} // gancho de pruebas (bloqueo.js)
+
+// F-104: «Tienes a X en tus bloqueados» (al pedirle agregarse)
+export function unblockAskText(nx, name) { var who = String(name || '').trim() || blockedName(nx) || _n(nx).toUpperCase(); return t('unblock_ask_t', 'Tienes a {name} en tus bloqueados').replace(/\{name\}/g, function() { return who; }); }
