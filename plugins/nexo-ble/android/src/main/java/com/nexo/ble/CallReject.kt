@@ -13,6 +13,7 @@ import org.json.JSONObject
 object CallReject {
     const val MAX_LINKS = 4 // enlaces por oferta: la misma puede llegar por Bluetooth y Wi-Fi (o repetida por un tercero: no desplaza al primero)
     private const val MAX_OFFERS = 8
+    private const val TOPE_MS = 20_000L
     private class Via(val me: String) { val links = LinkedHashMap<String, (String) -> Unit>() }
     private val vias = LinkedHashMap<String, Via>()
 
@@ -39,8 +40,9 @@ object CallReject {
     }
 
     /** Sin un relé abierto ahora (o el proceso acaba de volver): se insiste unos 20 s, lo que aún puede estar llamando el otro. */
-    fun insist(sleep: (Long) -> Unit = { Thread.sleep(it) }, once: () -> Boolean): Boolean {
-        for (i in 0..10) { if (i > 0) sleep(2000); if (once()) return true }
+    fun insist(sleep: (Long) -> Unit = { Thread.sleep(it) }, ahora: () -> Long = { System.nanoTime() / 1_000_000 }, once: () -> Boolean): Boolean {
+        val t0 = ahora() // lo que tarde cada intento también cuenta
+        for (i in 0..10) { if (i > 0) { if (ahora() - t0 >= TOPE_MS) break; sleep(2000) }; if (once()) return true }
         return false
     }
 }
@@ -60,13 +62,14 @@ internal class RechazoNet {
     fun paso(bg: NetBg, k: String, sobre: () -> JSONObject?, manda: (JSONObject) -> Boolean): Boolean {
         val r = de(k, sobre) ?: return false
         if (r.ok) return true
-        if (r.n >= VECES || (r.n > 0 && System.currentTimeMillis() - r.at in 0 until ESPERA_MS)) return false
+        if (!bg.hayRed()) return false // sin red no se gasta una vez ni se rehace lo que puede seguir vivo al volver
+        if (r.n >= VECES || (r.n > 0 && reloj() - r.at in 0 until ESPERA_MS)) return false
         if (r.n > 0) { // 1 ms callada: se pregunta a todas; la que contesta no se toca
             NetBgVida.repasa(bg, 0, 2_000L); var i = 0; while (i++ < 20 && bg.openUrls().isEmpty()) Thread.sleep(100)
             if (r.ok) return true
         }
-        if (manda(r.ev)) { r.n++; r.at = System.currentTimeMillis() }
+        if (manda(r.ev)) { r.n++; r.at = reloj() }
         return r.ok
     }
-    companion object { const val VECES = 3; const val ESPERA_MS = 3_000L }
+    companion object { @Volatile var reloj: () -> Long = { System.currentTimeMillis() }; const val VECES = 3; const val ESPERA_MS = 3_000L }
 }

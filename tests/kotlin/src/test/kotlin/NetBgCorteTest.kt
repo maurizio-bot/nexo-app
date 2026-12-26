@@ -34,7 +34,7 @@ class NetBgCorteTest {
     private fun manda(vararg ids: String, trozos: Int = 1) { val f = bg.outbox.get("foto_1"); bg.outboxSet(listOfNotNull(f?.let { NetOutbox.Item("foto_1", A, p("foto_1"), System.currentTimeMillis()).also { x -> x.stub = trozos } }) + ids.map(::texto), "", "") }
     private fun corte() = NetBgVida.repasa(bg, -1, 100)
     @BeforeTest fun antes() { TorRoute.always = false }
-    @AfterTest fun fin() { NetBgRele.reloj = { System.currentTimeMillis() }; bg.stop(); reles.forEach { it.fin() } }
+    @AfterTest fun fin() { NetBgRele.reloj = { System.currentTimeMillis() }; RechazoNet.reloj = { System.currentTimeMillis() }; bg.stop(); reles.forEach { it.fin() } }
 
     @Test fun trasUnCorteConUnaFotoAMediasSuenaLaLlamada() { // el camino entero, con su espera de verdad
         val r = rele(0); conFoto(1, r); val t0 = System.currentTimeMillis(); r.entra(deAna("llamada_1", true)); r.entra(deAna("txt_a"))
@@ -140,6 +140,13 @@ class NetBgCorteTest {
     }
     @Test fun elRechazoQueNadieConfirmaSaleComoMuchoTresVeces() {
         val r = rele(); r.calla = true; sinFoto(r); assertFalse(rechazaDesdeElAviso()); val n = rechazos(r); assertTrue(n in 2..3, "$n"); assertEquals(1, r.cons.size, "contesta al latido: está viva, no se corta")
+    }
+    // Lectura en frío: sin red no se gastan las tres veces ni se rehace nada (la conexión puede seguir viva al volver)
+    @Test fun sinRedNoSeGastanLasVecesNiSeCortaLaConexion() {
+        val r = rele(); r.calla = true; sinFoto(r); bg.rejectCall(A, "llamada_1"); espera("la primera") { rechazos(r) == 1 }
+        bg.setNet("none"); repeat(4) { RechazoNet.reloj = { System.currentTimeMillis() + 10_000L * (it + 1) }; assertFalse(bg.rejectCall(A, "llamada_1")) }
+        Thread.sleep(300); assertEquals(1, rechazos(r), "sin red no se escribe"); assertEquals(1, r.cons.size)
+        bg.setNet("wifi"); r.calla = false; RechazoNet.reloj = { System.currentTimeMillis() + 60_000 }; bg.rejectCall(A, "llamada_1"); espera("al volver la red, sale") { bg.rejectCall(A, "llamada_1") }
     }
     private fun oyentes() = Thread.getAllStackTraces().keys.count { it.isAlive && it.name == "nexo-ws" }
 }
