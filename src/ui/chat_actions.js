@@ -6,6 +6,7 @@
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { cortaEnvio } from './ble_borrado.js';
 import { corta } from './corta.js'; // F-167
+import { datosCita, esAudio, pintaCitaAudio } from './cita_audio.js'; // F-198
 import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenvío de fotos AVIF
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
@@ -165,7 +166,7 @@ export function _replyQuoteEl(rp) {
   who.textContent = _normId(rp.a) === _myNexoId() ? t('chat_you', 'Tú') : _contactName(rp.a);
   var what = document.createElement('div');
   what.style.cssText = 'opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;';
-  what.textContent = corta(rp.s, 200);
+  if (esAudio(rp.k)) pintaCitaAudio(what, rp); else what.textContent = rp.k === 'lat' ? t('lat_txt', '🐙 ¡Latigazo!') : corta(rp.s, 200);
   q.appendChild(who); q.appendChild(what);
   var rid = String(rp.id || '');
   q.onclick = function(e) { e.stopPropagation(); _scrollToMessage(rid); };
@@ -431,6 +432,8 @@ export function _startReply(id, msg) {
     var sum = _msgSummary(m);
     if (_normId(_getCurrentContactId()) !== _normId(cid)) { console.log('[RESPONDER] no se responde: el chat cambió (' + cid + ' → ' + _getCurrentContactId() + ')'); return; } // i18n-ok: registro · se cambió de chat mientras se buscaba el mensaje
     _replyTo = { id: id, a: m._own ? _myNexoId() : _normId(m.senderNexoId || cid), s: sum.s, k: sum.k };
+    if (esAudio(sum.k)) Object.assign(_replyTo, datosCita(m)); // F-198
+    if ((_chatKind(m.content) || {}).lat === 1) _replyTo.k = 'lat'; // F-203: la cita también, en el idioma de quien la lee
     _replyCid = _normId(cid);
     _renderReplyBar();
     var input = document.getElementById('message-input');
@@ -501,7 +504,7 @@ export function _renderReplyBar() {
   who.textContent = t('chat_replying_to', 'Respondiendo a ') + (_replyTo.a === _myNexoId() ? t('chat_you_obj', 'ti') : _contactName(_replyTo.a));
   var what = document.createElement('div');
   what.style.cssText = 'opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-  what.textContent = _replyTo.s;
+  if (esAudio(_replyTo.k)) pintaCitaAudio(what, _replyTo); else what.textContent = _replyTo.s;
   txt.appendChild(who); txt.appendChild(what);
   var x = document.createElement('button');
   x.className = 'reply-cancel';

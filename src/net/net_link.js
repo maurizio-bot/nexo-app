@@ -398,7 +398,7 @@ export class NetLink {
     var p = (ev.tags || []).filter(function(t) { return t && t[0] === 'p'; }).map(function(t) { return t[1]; });
     var nx = null;
     for (var i = 0; i < p.length && !nx; i++) nx = this.inTags.get(p[i]) || null;
-    if (!nx && this.grpTags) { var gid0 = null; for (var gi = 0; gi < p.length && !gid0; gi++) gid0 = this.grpTags.get(p[gi]) || null; if (gid0) { await this._onGrpEv(gid0, ev, this.grpTagFrom ? this.grpTagFrom.get(p[gi - 1]) : '', src); return; } } // 06-12: sobre de un grupo mío
+    if (!nx && this.grpTags) { var gid0 = null; for (var gi = 0; gi < p.length && !gid0; gi++) gid0 = this.grpTags.get(p[gi]) || null; if (gid0) { await this._onGrpEv(gid0, ev, this.grpTagFrom ? this.grpTagFrom.get(p[gi - 1]) : '', src, tn); return; } } // 06-12: sobre de un grupo mío
     if (!nx) {
       // Alta por ID (ronda 2779): ¿va dirigido a mi buzón de solicitudes? (req = me quieren agregar; acc = aceptaron la mía)
       if (p.some(function(x) { return self._isReqTag(x); })) await this._onReq(ev.content);
@@ -467,7 +467,7 @@ export class NetLink {
       try { ev = typeof evs[i] === 'string' ? JSON.parse(evs[i]) : evs[i]; } catch (e) { ev = null; }
       if (!ev || typeof ev !== 'object') continue;
       if (tandaVa(this, tanda, ev.id)) { dup++; continue; }
-      try { await this._onEvent(ev, undefined, { t: tanda.rx, ev: ev.id, at: Number(ev.created_at) * 1000 || 0 }); n++; } catch (e) {}
+      try { await this._onEvent(ev, undefined, { t: tanda.rx, ev: ev.id, at: Number(ev.created_at) * 1000 || 0, rx: Number(ev._rx) || 0 }); n++; } catch (e) {}
     }
     tandaFin(this, tanda, pl, res); // F-73: el nativo lo borra cuando está guardado
     if (n) console.log('[NET] ' + n + ' sobre(s) que el teléfono recibió en segundo plano: entran ya (sin esperar a los relés)' + (dup ? '; ' + dup + ' repetido(s) ya vistos' : ''));

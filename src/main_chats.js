@@ -274,7 +274,7 @@ function _handleIncomingMessage(msg) {
     // archivos, que no pasan por ble_messages): si el otro lo reenvía con esta app cerrada, no sale «Mensaje nuevo»
     if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId, senderUUID); } catch (e) {} }
     _renderMessage(msg);
-    latigoLlega(senderUUID, msg); // D-9
+    var suenaLatigo = latigoLlega(senderUUID, msg) === true; // D-9
     if (window.NEXO.app && typeof window.NEXO.app.onMessage === 'function') {
       try { window.NEXO.app.onMessage(msg); } catch (omErr) {}
     }
@@ -297,7 +297,7 @@ function _handleIncomingMessage(msg) {
       // recupera es VIEJO y se coloca en su fecha (arriba en el chat): ni aviso ni no-leído, que no parezca un mensaje nuevo
       if (msg._syncOld) quiet = true;
       _notifier.incoming(grpN ? { cid: grpN.id, msgId: nId, name: grpN.name, preview: (esOculto(senderId) ? '' : who + ': ') + pvw, quiet: quiet, mencion: mencionesOn(grpN.id) && !isBlocked(senderId) && meMenciona(msg.content, localUUID) } // D-1
-        : { cid: senderId, msgId: nId, name: who, preview: pvw, quiet: quiet });
+        : { cid: senderId, msgId: nId, name: who, preview: pvw, quiet: quiet, yaSuena: suenaLatigo });
     }
   } catch (err) {
     console.warn('[MAIN] _handleIncomingMessage error:', err && err.message);

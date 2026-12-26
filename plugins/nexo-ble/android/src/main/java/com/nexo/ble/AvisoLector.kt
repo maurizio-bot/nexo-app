@@ -86,7 +86,7 @@ object AvisoLector {
     private fun abre(ctx: Context, from: String, msgId: String, paquete: String, grupo: String, soloMencion: Boolean): String? {
         AvisoTexto.ensureLoaded { NetBgHome.lee(ctx, AvisoTexto.FILE) }
         val clave = AvisoTexto.clave(from); val yo = AvisoTexto.yo
-        if (clave.isEmpty() || yo.isEmpty()) return null
+        if (clave.isEmpty() || yo.isEmpty()) return null; AvisoDescifra.latigo = NativeLang.t(ctx, "lat_txt") // F-203
         return AvisoDescifra.texto(NetBgHome.lee(ctx, AvisoDescifra.FILE), from, yo, msgId, paquete, clave, grupo, if (grupo.isEmpty()) null else NetBgHome.lee(ctx, "nexo_groups.json"), if (soloMencion) yo else "")
     }
 }

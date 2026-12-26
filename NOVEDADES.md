@@ -14,6 +14,84 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Los mensajes que llegan justo al salir de un chat ya avisan.
+- «Llegó tarde» ya no sale en mensajes que llegaron a tiempo.
+- Al responder un audio se ve a cuál: su duración y su hora.
+- Con Nexbeat abierto y sin usarlo, un mensaje suena bajito, una vez por minuto como máximo.
+- El latigazo se lee en tu idioma.
+- El pulpito de cuando alguien escribe es más chico.
+</es-419>
+<it-IT>
+- I messaggi che arrivano appena esci da una chat ora avvisano.
+- «Arrivato in ritardo» non appare più nei messaggi arrivati in tempo.
+- Rispondendo a un audio si vede quale: durata e ora.
+- Con Nexbeat aperto ma senza usarlo, un messaggio suona piano, al massimo una volta al minuto.
+- La frustata si legge nella tua lingua.
+- Il polpetto di quando qualcuno scrive è più piccolo.
+</it-IT>
+<en-US>
+- Messages that arrive just as you leave a chat now notify you.
+- “Arrived late” no longer shows on messages that arrived on time.
+- Replies to a voice message show which one: length and time.
+- With Nexbeat open but idle, a message plays a soft sound, once a minute at most.
+- The whip crack shows in your language.
+- The octopus shown while someone types is smaller.
+</en-US>
+<pt-BR>
+- Mensagens que chegam logo ao sair de uma conversa agora avisam.
+- “Chegou atrasada” não aparece mais em mensagens que chegaram a tempo.
+- Ao responder um áudio, aparece qual: duração e hora.
+- Com o Nexbeat aberto e sem uso, uma mensagem toca baixinho, no máximo uma vez por minuto.
+- A chicotada aparece no seu idioma.
+- O polvinho de quando alguém digita ficou menor.
+</pt-BR>
+<fr-FR>
+- Les messages reçus juste en quittant une discussion vous avertissent.
+- « Arrivé en retard » n’apparaît plus sur les messages reçus à temps.
+- Répondre à un audio montre lequel : durée et heure.
+- Nexbeat ouvert mais inutilisé : un message émet un son discret, une fois par minute au plus.
+- Le coup de fouet s’affiche dans votre langue.
+- La pieuvre affichée quand quelqu’un écrit est plus petite.
+</fr-FR>
+<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
+- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
+  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
+  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
+- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
+
+<!-- APK -->
+<es-419>
+- Con Nexbeat abierto y sin usarlo, un mensaje suena bajito, una vez por minuto como máximo.
+- El latigazo se lee en tu idioma, en el chat y en la notificación.
+- El pulpito que sale cuando alguien te escribe es más chico.
+</es-419>
+<it-IT>
+- Con Nexbeat aperto ma senza usarlo, un messaggio suona piano, al massimo una volta al minuto.
+- La frustata si legge nella tua lingua, nella chat e nella notifica.
+- Il polpetto che appare quando qualcuno ti scrive è più piccolo.
+</it-IT>
+<en-US>
+- With Nexbeat open but idle, a message plays a soft sound, once a minute at most.
+- The whip crack now shows in your language, in the chat and the notification.
+- The little octopus shown while someone types is smaller.
+</en-US>
+<pt-BR>
+- Com o Nexbeat aberto e sem uso, uma mensagem toca um som baixinho, no máximo uma vez por minuto.
+- A chicotada aparece no seu idioma, na conversa e na notificação.
+- O polvinho que aparece quando alguém digita ficou menor.
+</pt-BR>
+<fr-FR>
+- Avec Nexbeat ouvert mais inutilisé, un message émet un son discret, une fois par minute au plus.
+- Le coup de fouet s’affiche dans votre langue, dans la discussion et la notification.
+- La petite pieuvre affichée quand quelqu’un écrit est plus petite.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3895 (D-23b y freno de F-191; 26-12-2026)
+<es-419>
 - El icono de la app vuelve a ser el de siempre.
 - Lo que se mueve en la app se detiene cuando no lo estás viendo: menos gasto de batería.
 </es-419>
@@ -33,9 +111,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - L’icône de l’app redevient celle de toujours.
 - Ce qui bouge dans l’app s’arrête quand vous ne le voyez pas : moins de batterie consommée.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3893 (F-104 «Bloquear» y parte de F-191; 26-12-2026)
 <es-419>

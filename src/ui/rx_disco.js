@@ -1,7 +1,7 @@
 // S-29 (22-12): el ✓✓ de lo recibido sale cuando está en el disco, venga por el camino que venga. Lo que se guarda al dibujarlo (render.js: textos por
 // trozos y archivos) se apunta aquí, en el mismo registro que usa ble_receive (_rxDurable: id → promesa de true/false), y quien confirma espera.
 
-import { rxClave, idxDe } from '../core/id_autor.js';
+import { rxClave, idxDe } from '../core/id_autor.js'; import { rxTelefono } from '../core/late_ts.js'; // F-201
 import { vaultSyncTombs, vaultFlushAll } from '../vault/vault_manager.js';
 import { rxSavesPending } from './ble_helpers.js';
 
@@ -156,7 +156,7 @@ export function rxTandaRed(bi, tn, nx, p) {
   var t = (tn && tn.t) || _abierta(bi, 'red'), o = t && t.abierta ? _trozo(p) : null;
   if (!o || (!(tn && tn.t) && !t.trozos.has(nx + '|' + o.m))) return false;
   var at = (tn && tn.at) || Date.now();
-  _apunta(t, o, nx, tn && tn.ev, at).items.push({ i: o.i, nx: nx, p: p, at: at, ts: Date.now() });
+  _apunta(t, o, nx, tn && tn.ev, at).items.push({ i: o.i, nx: nx, p: p, at: at, ts: rxTelefono(tn) || Date.now() });
   return true;
 }
 /** Recogida la tanda: de cada envío entra UN intento, el último que esté entero o, si no hay, el más nuevo (y antes, aquel del que sigue: ra). */
