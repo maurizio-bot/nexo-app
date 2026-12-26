@@ -146,7 +146,7 @@ export const netRelays = {
         if (self.ble && typeof self.ble._netOnline === 'function') setTimeout(function() { self.ble._netOnline(); }, 800);
       }
     };
-    ws.onmessage = function(ev) { r.rxAt = Date.now(); if (!r.gw) self._rxB = (self._rxB || 0) + String(ev.data).length; redRele(r, ev.data, false); self._onRelayMsg(url, r, ev.data); };
+    ws.onmessage = function(ev) { r.rxAt = Date.now(); if (!r.gw) { var nB = String(ev.data).length; r._rxB = (r._rxB || 0) + nB; self._rxB = (self._rxB || 0) + nB; } redRele(r, ev.data, false); self._onRelayMsg(url, r, ev.data); };
     ws.onclose = function() {
       var was = r.open; self._ayerOido(r); // F-152
       if (was) medCierra(r, 'rele'); else r.fails = (r.fails || 0) + 1; // 3114: intentos seguidos que no llegaron a abrir
@@ -363,11 +363,12 @@ export const netRelays = {
       if (!r.open || !r.ws || r.probing) return;
       if (minIdle && t0 - (r.rxAt || r.openedAt || t0) <= minIdle) return;
       var ws = r.ws, sub = 'pb' + bytesToHex(_rnd(4));
-      r.probing = true;
+      r.probing = true; var ocupada = self._linea(t0, [r]);
       self._send(r, ['REQ', sub, { ids: [RELAY_PROBE_ID], limit: 1 }]);
-      setTimeout(function() {
+      setTimeout(function mira() {
         r.probing = false;
         if (r.ws !== ws || !r.open) return;            // ya se cerró o se reconectó entretanto
+        if ((r.rxAt || 0) < t0 && ocupada()) { r.probing = true; setTimeout(mira, RELAY_PROBE_MS); return; } // F-102
         if ((r.rxAt || 0) < t0) self._dropDead(u, r, why);
         else self._send(r, ['CLOSE', sub]);
       }, RELAY_PROBE_MS);
