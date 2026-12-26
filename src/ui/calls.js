@@ -176,10 +176,14 @@ export class Calls {
     // y lo que me dijo él con «cq», así los DOS teléfonos cambian a la vez): elegir() salta el camino en MALO mientras haya otro listo que no
     // lo esté (todos malos → el de siempre). La llamada no se corta: cada trama vuelve a preguntar (_sendPacket) y el otro acepta la voz por
     // cualquier camino. Lo de antes (preferBle: «la voz del otro dejó de llegar por Wi-Fi») sigue como red de seguridad.
-    var e = elegir({ lan: !!wifi, p2p: !!(this.p2p && this.p2p.ready(nx)), ble: !!bt, net: net, sin: preferBle && bt ? 'lan' : undefined, malo: _malosDe(ble, nx) }, 'call'), c = e.orden[0];
+    // F-38 (apagado: nunca hay): el enlace por Wi-Fi Aware no va antes que la conexión directa por internet, solo antes que el Bluetooth
+    var malos = _malosDe(ble, nx), p2p = !!(this.p2p && this.p2p.ready(nx));
+    if (wifi && p2p && !malos.p2p && this._porAware(nx)) wifi = false;
+    var e = elegir({ lan: !!wifi, p2p: p2p, ble: !!bt, net: net, sin: preferBle && bt ? 'lan' : undefined, malo: malos }, 'call'), c = e.orden[0];
     this._ultElegir = e;
     return c === 'lan' ? 'lan:' + nx : c === 'p2p' ? 'p2p:' + nx : c === 'ble' ? bt : c === 'net' ? 'net:' + nx : null;
   }
+  _porAware(nx) { var k = this.ble && this.ble.caminos; return !!(k && k.enlace && k.enlace.va(nx)); } // F-38
   // E4: por qué camino salen de verdad las tramas de la llamada; cada cambio queda en el diagnóstico (y cuántos hubo)
   _notaCamino(c, link) {
     var k = /^lan:/.test(link) ? 'lan' : /^p2p:/.test(link) ? 'p2p' : /^net:/.test(link) ? 'net' : 'ble';
@@ -296,6 +300,7 @@ export class Calls {
     if (startLink && startLink.indexOf('net:') === 0 && self.ble && self.ble.net && typeof self.ble.net.ensureTor === 'function') self.ble.net.ensureTor();
     var id = 'cl' + Date.now().toString(36) + _hex(4), key = _hex(32);
     self.call = { id: id, nx: nx, dir: 'out', state: 'calling', key: key, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, video: !!video };
+    if (self.ble && self.ble.caminos && self.ble.caminos.enlace) self.ble.caminos.enlace.alMandar(nx); // F-38 (apagado): se abre mientras suena; la llamada va ya por el de hoy
     _emit(self._ev, self.state());
     if (self.lane === 1) _telecom('out', { to: nx, video: !!video });  // parte 2: la saliente aparece como llamada real del sistema
     console.log('[CALL] Llamando a ' + nx + ' (' + id + ')');
@@ -664,6 +669,7 @@ export class Calls {
     // siempre); si aun así su voz no llega, a los 3 s vuelve a Bluetooth (lastRx)
     var now = Date.now(), rxBle = !!(c.rxBleAt && now - c.rxBleAt < 2000), cal = self.ble && self.ble.calidad;
     try { if (rxBle && c.lanFueraAt && cal && typeof cal.buenoTras === 'function' && cal.buenoTras(c.nx, 'lan', c.lanFueraAt)) rxBle = false; } catch (eB) {}
+    if (rxBle && !c.lanFueraAt && self._porAware(c.nx)) rxBle = false; // F-38: enlace recién abierto en la llamada: los dos pasan a él (si no, se seguían por Bluetooth)
     var link = self._link(c.nx, (c.lastRx && now - c.lastRx > 3000) || rxBle);
     if (!link) {
       // Se fue el Wi-Fi y aún no hay Bluetooth: buscarlo ya (sin esperar al margen de espera del Wi-Fi de lan.js)

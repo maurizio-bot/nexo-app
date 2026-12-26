@@ -10,6 +10,9 @@
 //   grande      (parte 2) un archivo de 24 MB sale ya por Bluetooth, abre el enlace, pasa a él y mientras va no se cierra
 //   grandecorte el enlace muere a mitad: sigue por Bluetooth desde lo recibido y llega
 //   grandeno    por el enlace no entra otro puerto: el archivo vuelve a Bluetooth y no insiste
+//   llamada     (parte 3) al llamar se abre; la voz sale ya por Bluetooth, pasa al enlace en los dos, no se cierra en llamada, y si el
+//               enlace muere la llamada sigue por Bluetooth
+//   llamadaapagado  apagado: la llamada por Bluetooth, como hoy
 //   grandeapagado  apagado: por Bluetooth, como hoy
 // Uso: node awareenlace.js [dir_build] [--solo=caso]
 'use strict';
@@ -32,7 +35,9 @@ async function boot(name, native) {
   native.listeners = new Map();
   const vc = new VirtualConsole(); ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), { url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.NEXO_FILE_REVIEW = false; win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; } });
+    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.NEXO_FILE_REVIEW = false;
+      win.NEXO_callMediaFactory = (o) => { let t = null, n = 0; return { start() { const c = { codec: 'opus', video: false }; t = setInterval(() => { const f = new Uint8Array(45); f[0] = 1; f[1] = 1; f[2] = 42; f[4] = 65; f[5] = n++ & 255; f.fill(0x5a, 6); o.onPacket(f); }, 100); return Promise.resolve(c); }, play() { win.__voz = (win.__voz || 0) + 1; }, playVideo() {}, mute() {}, stop() { clearInterval(t); } }; };
+      win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; } });
   const win = dom.window; for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100); await sleep(800);
   return { name, native, win };
 }
@@ -103,6 +108,26 @@ async function caso(nombre, on, extra, red) {
     if (nombre === 'grandeno') { chk('no_por_el_enlace', n === 0 && st().via === 'l2'); chk('no_insiste', logs.filter((l) => /por el enlace.*no pasa/.test(l)).length === 1); }
     chk('llega_3', (await manda('tercero tras el grande')) !== null);
   }
+  if (/^llamada/.test(nombre)) {
+    const cam = (x) => (x.win.bleInterface.calls.call || {}).camino, voz = async (x) => { const v = x.win.__voz || 0; return (await waitFor(() => (x.win.__voz || 0) > v + 8, 8000)) !== null; };
+    if (on) { chk('enlace_primero', (await waitFor(() => arriba(A, nxB) && enl(A).act && enl(A).act.visto, 25000)) !== null); enl(A).cierra('prueba'); await waitFor(() => !arriba(A, nxB) && !enl(B).act, 10000); }
+    [A, B].forEach((x) => { enl(x).sinUsoMs = 1200; });
+        click(A.win, A.win.document.getElementById('nexo-call-btn'));
+    chk('suena', (await waitFor(() => (B.win.bleInterface.calls.call || {}).state === 'ringing', 15000)) !== null);
+    click(B.win, B.win.document.querySelector('#nexo-call-screen .call-accept'));
+    chk('hablan', (await voz(A)) && (await voz(B)));
+    if (!on) { chk('como_hoy ' + cam(A), cam(A) === 'ble' && cam(B) === 'ble' && !(nA.stats.awEnlaces || nB.stats.awEnlaces)); }
+    else {
+      chk('pasa_al_enlace ' + cam(A) + cam(B), (await waitFor(() => cam(A) === 'lan' && cam(B) === 'lan' && enl(A).va(nxB), 20000)) !== null);
+      await sleep(3000); chk('no_se_cierra', !!enl(A).act && !!enl(B).act && cam(A) === 'lan'); chk('se_oyen', (await voz(A)) && (await voz(B)));
+      const e = A.win.bleInterface.calls, p1 = e.p2p; e.p2p = { ready: () => true }; chk('directa_por_internet_antes', /^p2p:/.test(String(e._link(nxB)))); e.p2p = p1;
+      nA.awCorta(); chk('sigue_por_bluetooth', (await waitFor(() => cam(A) === 'ble' && cam(B) === 'ble', 8000)) !== null && (await voz(A)) && (await voz(B)));
+    }
+    chk('misma_llamada', (A.win.bleInterface.calls.call || {}).state === 'active' && (B.win.bleInterface.calls.call || {}).state === 'active');
+    click(A.win, A.win.document.querySelector('#nexo-call-screen .call-hangup'));
+    chk('acaba', (await waitFor(() => !B.win.bleInterface.calls.call && !enl(A).act && !enl(B).act, 15000)) !== null);
+    chk('llega_3', (await manda('tercero tras la llamada')) !== null);
+  }
   if (nombre === 'otroviejo') chk('ni_se_pide', pedidos === 0 && !air.some((x) => x.indexOf('"k":"ae"') >= 0));
   if (nombre === 'apagado') { const malos = air.filter((x) => /"aw":2|"k":"ae"/.test(x)); chk('kx_igual ' + [enl(A).pares.size, enl(B).pares.size, malos.slice(0, 2)].join(), !enl(A).pares.size && !enl(B).pares.size && !malos.length); }
   if (nombre === 'encendido') { chk('se_abre_el_enlace', listo !== null && pedidos === 1); chk('el_segundo_va_por_aware', porAw > 0); }
@@ -112,8 +137,8 @@ async function caso(nombre, on, extra, red) {
   return { caso: nombre, anuncia, s1, listo, s2, porAw, pedidos, fallos: mal, resultado: mal.length ? 'FALLO' : 'OK' };
 }
 const CASOS = [['encendido', true], ['apagado', false], ['falla', true, { awFail: true }], ['conwifi', true, null, true], ['cruce', true], ['archivo', true], ['otroviejo', true],
-  ['grande', true, { awBps: 4e6 }], ['grandecorte', true, { awBps: 4e6, l2Bps: 3e6 }], ['grandeno', true, { awPuertoNo: true, l2Bps: 3e6 }], ['grandeapagado', false, { l2Bps: 3e6 }]];
-// Cada caso en su proceso (cada uno tiene su aire y sus teléfonos), de tres en tres
+  ['llamada', true, {}], ['llamadaapagado', false, {}], ['grande', true, { awBps: 4e6 }], ['grandecorte', true, { awBps: 4e6, l2Bps: 3e6 }], ['grandeno', true, { awPuertoNo: true, l2Bps: 3e6 }], ['grandeapagado', false, { l2Bps: 3e6 }]];
+// Cada caso en su proceso (cada uno tiene su aire y sus teléfonos), de cuatro en cuatro
 const aparte = (n) => new Promise((ok) => { let out = ''; const h = require('child_process').spawn(process.execPath, [__filename, buildDir, '--solo=' + n]);
   h.stdout.on('data', (d) => { out += d; }); h.stderr.on('data', (d) => { out += d; }); h.on('close', (c) => { console.log(out.trim()); ok(c !== 0); }); });
 (async () => {
@@ -124,6 +149,6 @@ const aparte = (n) => new Promise((ok) => { let out = ''; const h = require('chi
     process.exit(mal);
   }
   const cola = CASOS.map((c) => c[0]);
-  await Promise.all([0, 1, 2].map(async () => { while (cola.length) if (await aparte(cola.shift())) mal++; }));
+  await Promise.all([0, 1, 2, 3].map(async () => { while (cola.length) if (await aparte(cola.shift())) mal++; }));
   console.log('AWAREENLACE ' + JSON.stringify({ resultado: mal ? 'FALLO' : 'OK' })); process.exit(mal ? 1 : 0);
 })().catch((e) => { console.log('FALLO ' + (e && e.stack)); process.exit(1); });
