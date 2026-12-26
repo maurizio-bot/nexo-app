@@ -14,8 +14,9 @@ global.window = { crypto: globalThis.crypto, addEventListener() {}, dispatchEven
   let ahora = 1e12; oc._relojDePrueba(() => ahora);
   const A = 'nxaaaaaaaa', B = 'grbbbbbbbb', C = 'nxcccccccc', Z = 'foto|0-3-0', W = 'titulo|1717';
   const reinicia = async () => { oc._resetForTest(); oc._relojDePrueba(() => ahora); await oc.loadOcultos(); };
+  const leyendo = oc.loadOcultos();
   r.antes_de_leer_no_afirma = oc.ocultosListos() === false && (await oc.ocultarChat(A, Z)) === false;
-  await oc.loadOcultos();
+  await leyendo;
   r.leido = oc.ocultosListos() === true && !oc.esOculto(A);
   r.oculta = (await oc.ocultarChat(A.toUpperCase(), Z)) === true && oc.esOculto(A) && oc.ocultoCerrado(A) && !oc.esOculto(C) && avisos.includes('nexo:ocultos');
   r.id_o_dibujo_malos = (await oc.ocultarChat('xx', Z)) === false && (await oc.ocultarChat(C, '')) === false && !oc.esOculto(C);
