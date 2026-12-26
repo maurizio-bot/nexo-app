@@ -18,8 +18,10 @@ const con = (o, x) => Object.assign({}, o, x);
   const M = await importSrc('core/busca_formato.js'), H = await importSrc('ui/ble_helpers.js');
   const tocado = [], c0 = {};
   for (const k of ['log', 'warn', 'error', 'info']) { c0[k] = console[k]; console[k] = () => tocado.push('console.' + k); }
-  const fetch0 = globalThis.fetch, ahora0 = Date.now, azar0 = Math.random, rnd0 = crypto.getRandomValues;
+  const fetch0 = globalThis.fetch, azar0 = Math.random, rnd0 = crypto.getRandomValues;
   globalThis.fetch = () => { tocado.push('fetch'); throw new Error('sin red'); };
+  const Date0 = Date; globalThis.Date = class extends Date0 { constructor(...x) { if (!x.length) tocado.push('reloj'); super(...x); } };
+  const uuid0 = crypto.randomUUID; crypto.randomUUID = () => { tocado.push('azar'); return ''; };
   Date.now = () => { tocado.push('reloj'); return 0; }; Math.random = () => { tocado.push('azar'); return 0; };
   crypto.getRandomValues = function(u) { tocado.push('azar'); return rnd0.call(crypto, u); };
   try {
@@ -54,20 +56,23 @@ const con = (o, x) => Object.assign({}, o, x);
     // cerrada por fuera de la app con la misma llave: así se prueba lo que se mira DENTRO
     const armaQ = (o, dia) => { const e = dia || Q.dia; return b64(Buffer.concat([Buffer.from([1]), Buffer.from(Q.iv, 'base64'), G.aes(Buffer.from(Q.llave, 'base64'), Buffer.from(Q.iv, 'base64'), G.LV('nexo-bq-1', Buffer.from(Q.etiqueta, 'base64'), e), G.relleno(typeof o === 'string' ? o : JSON.stringify(o)))])); };
     ig('pregunta armada por fuera: se abre', !!(await M.preguntaAbre(armaQ(q), dq)), true);
-    ig('pregunta: lo que sobra no se devuelve', 'mas' in (await M.preguntaAbre(armaQ(con(q, { mas: 1 })), dq) || { mas: 1 }), false);
+    for (const [que, claro] of Q.no) await abreQ(que, armaQ(claro));
+    for (const [ms, va] of Q.horas) ig('pregunta a ' + ms + ' ms', !!(await M.preguntaAbre(cq, con(dq, { ahora: q.ts * 1000 + ms }))), va);
+    for (const [que, x] of [['día que no existe', { dia: '2026-02-30' }], ['día mal escrito', { dia: '2026-2-3' }]]) ig('pregunta, no se cierra: ' + que, await lanza(() => M.preguntaCierra(q, con(dq, x))), 'forma');
     for (const [dia, va] of [['2026-12-28', true], ['2026-12-30', true], ['2026-12-27', false], ['2026-12-31', false]]) ig('pregunta del ' + dia + ' con hora del 29', !!(await M.preguntaAbre(armaQ(q, dia), con(dq, { dia }))), va);
-    const pkMala = un(q.pkR); pkMala[64] ^= 1; const pkHib = un(q.pkR); pkHib[0] = 6 + (pkHib[64] & 1);
-    const maloQ = [['v 2', { v: 2 }], ['v texto', { v: '1' }], ['rid corta', { rid: 'AAAA' }], ['rid no canónica', { rid: q.rid.slice(0, 21) + (q.rid[21] === 'Q' ? 'R' : 'B') + '==' }], ['ts texto', { ts: String(q.ts) }], ['ts con decimales', { ts: q.ts + 0.5 }],
-      ['llave fuera de la curva', { pkR: b64(pkMala) }], ['llave en otra forma', { pkR: b64(pkHib) }], ['llave corta', { pkR: b64(un(q.pkR).slice(0, 64)) }], ['buzón corto', { buzR: 'AAAA' }], ['sin certificados', { cert: [] }], ['certificados que no son lista', { cert: 'AAAA' }],
-      ['certificado vacío', { cert: [''] }], ['certificado que no es base64', { cert: ['*'] }], ['once certificados', { cert: Array(11).fill('AAAA') }]];
-    for (const [que, x] of maloQ) { await abreQ(que, armaQ(con(q, x))); if (que[0] !== 'v') ig('pregunta, no se cierra: ' + que, (await lanza(() => M.preguntaCierra(con(q, x), dq))) !== '', true); }
-    for (const x of ['[]', 'null', '1', '', '{', '\ufeff' + Q.claro]) await abreQ('por dentro ' + JSON.stringify(x).slice(0, 12), armaQ(x));
+    const pkMala = un(q.pkR); pkMala[64] ^= 1;
+    for (const [que, claro] of Q.no.filter((x) => /^(rid corta|sin rid|hora con medio|hora como|buzón|llave|sin cert|cert|once)/.test(x[0]))) ig('pregunta, no se cierra: ' + que, (await lanza(() => M.preguntaCierra(JSON.parse(claro), dq))) !== '', true);
+    ig('pregunta: diez certificados, sí', !!(await M.preguntaAbre(await M.preguntaCierra(con(q, { cert: Array(10).fill('AAAA') }), dq), dq)), true);
     ig('pregunta: no caben los certificados', await lanza(() => M.preguntaCierra(con(q, { cert: [b64(Buffer.alloc(18300))] }), dq)), 'cabe');
 
     // ---- puerta y boleto
-    const sec = un(P.secreto), pu = M.puerta(sec, P.clase, P.dia);
-    for (const k of ['skB', 'pb', 'skP', 'pk']) ig('puerta ' + k, b64(pu[k]), P[k]);
-    ig('boleto', b64(M.boleto(sec, P.clase, P.dia, un(P.rid))), P.boleto);
+    const sec = un(P.secreto);
+    for (const X of [P, V.puertaNumero]) {
+      const pu = M.puerta(sec, X.clase, X.dia);
+      for (const k of ['skB', 'pb', 'skP', 'pk']) ig('puerta ' + X.clase + ' ' + k, b64(pu[k]), X[k]);
+      ig('boleto ' + X.clase, b64(M.boleto(sec, X.clase, X.dia, un(X.rid))), X.boleto);
+    }
+    for (const [c, d] of [['toString', P.dia], ['correo', '2026-02-30']]) ig('boleto de ' + c + ' ' + d, await lanza(() => M.boleto(sec, c, d, un(P.rid))), 'forma');
     ig('puerta de otro día', b64(M.puerta(sec, P.clase, Q.dia).pb) !== P.pb, true); ig('puerta de la otra clase', b64(M.puerta(sec, 'numero', P.dia).pb) !== P.pb, true); ig('puerta de clase que no existe', await lanza(() => M.puerta(sec, 'toString', P.dia)), 'forma');
     ig('boleto de otra búsqueda', b64(M.boleto(sec, P.clase, P.dia, un(Q.etiqueta).slice(0, 16))) !== P.boleto, true);
 
@@ -87,7 +92,11 @@ const con = (o, x) => Object.assign({}, o, x);
     const armaR = (o) => G.cierra('nexo-br-1', JSON.stringify(o), sha(un(q.rid)), Buffer.from(pr.buzR), Buffer.from(pr.pkR), Buffer.from(R.e, 'base64'), Buffer.from(R.iv, 'base64'));
     ig('respuesta armada por fuera: se abre', !!(await M.respuestaAbre(armaR(r), mia)), true);
     for (const [que, x] of [['rid de otra', { rid: r.bol }], ['nombre largo', { nombre: 'ñ'.repeat(61) }], ['nombre con media letra', { nombre: 'a\ud83e' }], ['nombre que empieza en media letra', { nombre: '\udda4a' }], ['sin nombre', { nombre: undefined }], ['foto de 8193', { foto: b64(Buffer.alloc(8193)) }],
-      ['foto null', { foto: null }], ['sin cm', { cm: undefined }], ['nm largo', { nm: '1'.repeat(33) }], ['llave de la puerta mala', { pk: b64(pkMala) }], ['boleto corto', { bol: 'AAAA' }], ['v 3', { v: 3 }]]) await abreR(que, armaR(con(r, x)));
+      ['foto null', { foto: null }], ['sin cm', { cm: undefined }], ['nm largo', { nm: '1'.repeat(65) }], ['llave de la puerta mala', { pk: b64(pkMala) }], ['boleto corto', { bol: 'AAAA' }], ['v 3', { v: 3 }]]) await abreR(que, armaR(con(r, x)));
+    const N = V.respuestaNumero, rn = JSON.parse(N.claro), cn = await M.respuestaCierra(rn, pr, { e: un(N.e), iv: un(N.iv) }), ln = await M.respuestaAbre(cn, mia);
+    ig('respuesta por número: la de los ejemplos', res(cn), N.cerrado); ig('respuesta por número: se abre', !!ln && JSON.stringify(con(ln, { reto: undefined })), N.claro); ig('respuesta por número: reto', !!ln && b64(ln.reto), N.reto);
+    for (const [que, x, va] of [['cm de 320', { cm: 'a'.repeat(320) }, true], ['cm de 321', { cm: 'a'.repeat(321) }, false], ['nm de 64', { nm: '1'.repeat(64) }, true], ['nm de 65', { nm: '1'.repeat(65) }, false], ['nombre de 121', { nombre: 'a'.repeat(121) }, false], ['foto de 8193', { foto: b64(Buffer.alloc(8193)) }, false]])
+      ig('respuesta, se cierra con ' + que, (await lanza(() => M.respuestaCierra(con(r, x), pr, { e: un(R.e), iv: un(R.iv) }))) === '', va);
     ig('respuesta: foto de 8192 y nombre de 120, sí', !!(await M.respuestaAbre(await M.respuestaCierra(con(r, { foto: b64(Buffer.alloc(8192)), nombre: 'ñ'.repeat(60) }), pr, { e: un(R.e), iv: un(R.iv) }), mia)), true);
 
     // ---- 3. solicitud
@@ -113,10 +122,13 @@ const con = (o, x) => Object.assign({}, o, x);
     const fir = (x, puerta) => { const m = con(s, x); m.sg = firma(M.solicitudFirma(m, puerta || ps), S.skCuenta); return m; };
     ig('solicitud firmada aquí: se abre', !!(await M.solicitudAbre(armaS(fir({ nombre: 'Eva' })), ds)), true);
     await abreS('boleto de otra búsqueda, bien firmada', armaS(fir({ rid: s.bol }))); await abreS('boleto inventado, bien firmada', armaS(fir({ bol: s.rid })));
+    const b1 = un(s.bol); b1[0] ^= 1; await abreS('boleto con el primer byte cambiado, bien firmada', armaS(fir({ bol: b64(b1) })));
+    await abreS('ID de otra cuenta, bien firmada', armaS(fir({ id: a.id }))); await abreS('ID en minúsculas, bien firmada', armaS(fir({ id: s.id.toLowerCase() })));
+    await abreS('nombre de 121', armaS(Object.assign(fir({}), { nombre: 'a'.repeat(121) }))); await abreS('basura corta', 'AAAA'); await abreS('no es texto', undefined);
     await abreS('firmada para otra puerta', armaS(fir({}, { pb: ps.pb, pk: un(q.pkR) })));
 
     // ---- 4. aceptación
-    const sa = { rid: s.rid, bol: s.bol, pkA: s.pkA, buzA: s.buzA, claro: S.claro }, miS = { claro: S.claro, skA: un(S.skA) }, za = { e: un(A.e), iv: un(A.iv) }, hoy = a.ts * 1000;
+    const sa = S.claro, miS = { claro: S.claro, skA: un(S.skA) }, za = { e: un(A.e), iv: un(A.iv) }, hoy = a.ts * 1000;
     ig('aceptación: lo que se firma', b64(M.aceptacionFirma(a, sa)), A.firmado);
     const ca = await M.aceptacionCierra(a, sa, za);
     ig('aceptación: la de los ejemplos', res(ca), A.cerrado); ig('aceptación: se abre', JSON.stringify(await M.aceptacionAbre(ca, miS, hoy)), A.claro);
@@ -128,12 +140,15 @@ const con = (o, x) => Object.assign({}, o, x);
     for (const [que, x] of [['otro testigo', { jwt: 'aaa.bbb.ccc' }], ['sin testigo', { jwt: '' }], ['testigo null', { jwt: null }], ['testigo con otros signos', { jwt: 'a b' }], ['otro nombre', { nombre: 'Eva' }], ['otra hora', { ts: a.ts + 1 }], ['otra cuenta', { id: s.id, k: s.k }], ['firma de otro', { sg: s.sg }]]) {
       await abreA(que, armaA(con(a, x))); ig('aceptación, no se cierra: ' + que, (await lanza(() => M.aceptacionCierra(con(a, x), sa, za))) !== '', true);
     }
+    for (const [que, x] of [['ID de otra cuenta', { id: s.id }], ['nombre de 121', {}]]) { const m = con(a, x); m.sg = firma(M.aceptacionFirma(m, sa), A.skCuenta); if (que[0] === 'n') m.nombre = 'a'.repeat(121); await abreA(que + (que[0] === 'n' ? '' : ', bien firmada'), armaA(m)); }
+    for (const [que, x] of [['sin la solicitud', undefined], ['con otra cosa', '{}'], ['con la solicitud de otro', JSON.stringify(con(s, { nombre: 'Eva' }))]]) ig('aceptación, no se cierra: ' + que, (await lanza(() => M.aceptacionCierra(a, x, za))) !== '', true);
+    for (const [largo, va] of [[4096, true], [4097, false]]) { const m = con(a, { jwt: 'a'.repeat(largo) }); let ok = false; try { m.sg = firma(M.aceptacionFirma(m, sa), A.skCuenta); ok = !!(await M.aceptacionAbre(await M.aceptacionCierra(m, sa, za), miS, hoy)); } catch (e) { /* no se cierra */ } ig('testigo de ' + largo, ok, va); }
     const a2 = con(a, { jwt: '' }); a2.sg = firma(M.aceptacionFirma(a2, sa), A.skCuenta);
     ig('aceptación por número, sin testigo: se abre', (await M.aceptacionAbre(await M.aceptacionCierra(a2, sa, za), miS, hoy) || {}).jwt, '');
     // un mensaje no vale en el sitio de otro
     await abreR('una solicitud', cs.contenido); await abreS('una respuesta', cr); await abreA('una respuesta', cr);
     ig('nada de red, registro, reloj ni azar', [...new Set(tocado)].join(), '');
-  } finally { Object.assign(console, c0); globalThis.fetch = fetch0; Date.now = ahora0; Math.random = azar0; crypto.getRandomValues = rnd0; }
+  } finally { Object.assign(console, c0); globalThis.fetch = fetch0; globalThis.Date = Date0; crypto.randomUUID = uuid0; Math.random = azar0; crypto.getRandomValues = rnd0; }
   console.log('BUSCAFORMATO ' + JSON.stringify({ comprobaciones: n, fallos: fallos.slice(0, 25), cuantos: fallos.length, resultado: fallos.length ? 'FALLO' : 'OK' }));
   process.exit(fallos.length ? 1 : 0);
 })().catch((e) => { console.log('BUSCAFORMATO ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.message) })); process.exit(1); });

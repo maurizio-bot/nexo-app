@@ -54,12 +54,27 @@ function genera() {
   const datoA = LV('nexo-ba-1', rid, bol, tsA, pkA, buzA, id2, k2, r.nombre, sha(claroS), sha(jwt));
   const claroA = JSON.stringify({ v: 1, ts: tsA, id: id2, k: b64(k2), nombre: r.nombre, jwt, sg: firma('aceptacion', datoA, skC2) });
   const res = (t) => sha(t).toString('hex');
+  // por número: otra puerta, otro boleto, y el número a medias en la respuesta
+  const hn = (x) => hm(LV(...x)), skBn = hn(['nexo-puerta-1', 'buz', 'numero', diaP, 0]), skPn = hn(['nexo-puerta-1', 'llave', 'numero', diaP, 0]), bolN = hn(['nexo-boleto-1', 'numero', diaP, rid]).subarray(0, 16);
+  const rn = Object.assign({}, r, { nombre: 'a\tb\n\u0001\u007f\u2028é', foto: '', cm: '', nm: '+52 •• •••• ••78', pb: b64(buz(skBn)), pk: b64(pub(skPn)), bol: b64(bolN) }), claroN = JSON.stringify(rn);
+  const retoN = sha(LV('nexo-br-1', etiqueta, rid, pkR, buzR, buz(skBn), pub(skPn), bolN, sha(LV(rn.nombre, '', '', rn.nm))));
+  // Preguntas bien cerradas que NO se abren. El texto de dentro solo vale escrito de una manera: la de JSON.stringify, con las claves en su orden
+  const o = JSON.parse(claroQ), otra = (x) => JSON.stringify(Object.assign({}, o, x)), cam = (a, b) => claroQ.replace(a, b);
+  const no = [['hora con exponente', cam('1798549200', '1.7985492e9')], ['hora con decimales', cam('1798549200', '1798549200.0')], ['hora como texto', otra({ ts: '1798549200' })], ['hora con medio segundo', otra({ ts: ts + 0.5 })], ['v 1.0', cam('"v":1', '"v":1.0')], ['v 2', otra({ v: 2 })],
+    ['v dos veces', cam('"v":1', '"v":2,"v":1')], ['v dos veces, al revés', cam('"v":1', '"v":1,"v":2')], ['rid dos veces', cam('"rid"', '"rid":"AAAA","rid"')], ['clave con escape', cam('"rid"', '"\\u0072id"')], ['espacios', ' ' + claroQ], ['espacios dentro', cam(',', ', ')],
+    ['salto de línea al final', claroQ + '\n'], ['barra con escape', claroQ.includes('/') ? cam('/', '\\/') : cam('=', '\\u003d')], ['algo de más', otra({ mas: 1 })], ['listas anidadas de más', cam('"v":1', '"v":1,"x":' + '['.repeat(60) + ']'.repeat(60))], ['otro orden', JSON.stringify(Object.assign({ rid: o.rid }, o))],
+    ['rid corta', otra({ rid: 'AAAA' })], ['rid con salto', otra({ rid: o.rid + '\n' })], ['sin rid', otra({ rid: undefined })], ['buzón corto', otra({ buzR: 'AAAA' })], ['llave corta', otra({ pkR: b64(pkR.subarray(0, 64)) })], ['llave fuera de la curva', otra({ pkR: b64(Buffer.concat([pkR.subarray(0, 64), Buffer.from([pkR[64] ^ 1])])) })],
+    ['llave en otra forma', otra({ pkR: b64(Buffer.concat([Buffer.from([6 + (pkR[64] & 1)]), pkR.subarray(1)])) })], ['sin certificados', otra({ cert: [] })], ['certificado vacío', otra({ cert: [''] })], ['certificado que no es base64', otra({ cert: ['*'] })], ['once certificados', otra({ cert: Array(11).fill('AAAA') })], ['una lista', '[]'], ['nada', ''], ['null', 'null'], ['marca delante', '\ufeff' + claroQ]];
+  // Milisegundos entre la hora de la pregunta y la de quien la abre (se compara en segundos enteros)
+  const horas = [[7 * 86400000, true], [7 * 86400000 + 999, true], [7 * 86400000 + 1000, false], [-600000, true], [-600001, false], [-601000, false]];
   return {
     _: 'Sale de busca_formato.gen.cjs. Llaves e IV de ejemplo: no son de nadie. «cerrado» = SHA-256 (hex) del contenido en base64.',
     lv: { campos: ['nexo-bq-1', '', 'ñ', 1798549200], sale: b64(LV('nexo-bq-1', '', 'ñ', 1798549200)) },
-    pregunta: { llave: b64(llave), etiqueta: b64(etiqueta), dia, iv: b64(iv('q')), claro: claroQ, reto: b64(sha(LV('nexo-bq-1', etiqueta, dia, rid, ts, pkR, buzR))), cerrado: res(q) },
+    pregunta: { llave: b64(llave), etiqueta: b64(etiqueta), dia, iv: b64(iv('q')), claro: claroQ, reto: b64(sha(LV('nexo-bq-1', etiqueta, dia, rid, ts, pkR, buzR))), cerrado: res(q), no, horas },
     puerta: { secreto: b64(secreto), clase: 'correo', dia: diaP, skB: b64(skB), pb: b64(pb), skP: b64(skP), pk: b64(pk), rid: b64(rid), boleto: b64(bol) },
+    puertaNumero: { secreto: b64(secreto), clase: 'numero', dia: diaP, skB: b64(skBn), pb: b64(buz(skBn)), skP: b64(skPn), pk: b64(pub(skPn)), rid: b64(rid), boleto: b64(bolN) },
     respuesta: { skR: b64(skR), e: b64(sk('r')), iv: b64(iv('r')), claro: claroR, reto: b64(retoR), cerrado: res(cierra('nexo-br-1', claroR, sha(rid), buzR, pkR, sk('r'), iv('r'))) },
+    respuestaNumero: { skR: b64(skR), e: b64(sk('rn')), iv: b64(iv('rn')), claro: claroN, reto: b64(retoN), cerrado: res(cierra('nexo-br-1', claroN, sha(rid), buzR, pkR, sk('rn'), iv('rn'))) },
     solicitud: { skCuenta: b64(skCta), skA: b64(skA), e: b64(sk('s')), iv: b64(iv('s')), firmado: b64(datoS), claro: claroS, cerrado: res(cierra('nexo-bs-1', claroS, sha(pb), pb, pk, sk('s'), iv('s'))) },
     aceptacion: { skCuenta: b64(skC2), e: b64(sk('a')), iv: b64(iv('a')), firmado: b64(datoA), claro: claroA, cerrado: res(cierra('nexo-ba-1', claroA, sha(rid), buzA, pkA, sk('a'), iv('a'))) },
   };
