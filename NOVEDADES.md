@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Ocultar un chat o un grupo: está en su menú. Solo aparece al hacer tu dibujo. Mientras está oculto, sus mensajes no avisan y sus llamadas no suenan.
+- Bloquear desde una solicitud: ahora, junto a «Aceptar» y «Rechazar», está «Bloquear». Esa persona ya no podrá escribirte, llamarte ni mandarte solicitudes.
+</es-419>
+<it-IT>
+- Nascondere una chat o un gruppo: è nel suo menu. Appare solo facendo il tuo disegno. Finché è nascosta, i messaggi non avvisano e le chiamate non suonano.
+- Bloccare da una richiesta: accanto ad «Accetta» e «Rifiuta» ora c’è «Blocca». Quella persona non potrà più scriverti, chiamarti né inviarti richieste.
+</it-IT>
+<en-US>
+- Hide a chat or a group: it’s in its menu. It only appears when you make your drawing. While it’s hidden, its messages don’t notify and its calls don’t ring.
+- Block from a request: next to “Accept” and “Reject” there is now “Block”. That person can no longer message you, call you or send you requests.
+</en-US>
+<pt-BR>
+- Ocultar uma conversa ou um grupo: está no menu dela. Só aparece ao fazer o seu desenho. Enquanto está oculta, as mensagens não avisam e as chamadas não tocam.
+- Bloquear em uma solicitação: ao lado de “Aceitar” e “Recusar” agora há “Bloquear”. Essa pessoa não poderá mais escrever, ligar nem enviar solicitações a você.
+</pt-BR>
+<fr-FR>
+- Masquer une discussion ou un groupe : c’est dans son menu. Elle n’apparaît qu’avec votre dessin. Masquée, ses messages n’avertissent pas et ses appels ne sonnent pas.
+- Bloquer depuis une demande : à côté d’« Accepter » et « Refuser », il y a maintenant « Bloquer ». Cette personne ne pourra plus vous écrire, vous appeler ni vous envoyer de demandes.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3885 (F-192 y la medida de F-165; 26-12-2026)
+<es-419>
 - Internet prestado: cuando un teléfono cercano ya te prestó lo de hoy, la app busca otro. Lo que cada quien presta en el día se cuenta igual aunque la conexión se corte y vuelva.
 - El Bluetooth de un contacto ya no se da por caído cuando sigue respondiendo.
 </es-419>
@@ -33,9 +58,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Internet prêté : quand un téléphone proche vous a déjà prêté sa part du jour, l’app en cherche un autre. Ce que chacun prête dans la journée est compté pareil même si la connexion se coupe et revient.
 - Le Bluetooth d’un contact n’est plus considéré comme perdu quand il répond encore.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3882
 <es-419>
