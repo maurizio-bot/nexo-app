@@ -46,7 +46,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
 var BACK_GRACE_MS = 15000; // 30-11: al volver a la app, margen para que contesten al saludo antes de dar a nadie por caído
 var OFFLINE_RETRY_MS = 120000; // 02-12: sin red en el teléfono, un relé cerrado se reintenta cada 2 min (red de seguridad)
-import { netRelays } from './net_relays.js'; import { netUna } from './net_una.js'; import { netCallado } from './net_callado.js'; import { netVuelta } from './net_vuelta.js'; import { netLento } from './net_lento.js';
+import { netRelays } from './net_relays.js'; import { netUna } from './net_una.js'; import { netCallado } from './net_callado.js'; import { netVuelta } from './net_vuelta.js'; import { netRelevo } from './net_relevo.js'; import { netLento } from './net_lento.js';
 import { costoDeRed } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
 import { netTor } from './net_tor.js';
 import { netWake } from './net_wake.js';
@@ -422,7 +422,7 @@ export class NetLink {
   // nativo hecho y un relé respondió (EOSE) desde entonces (lo que el relé mandó antes por esa conexión ya llegó: va en orden). Los
   // relés abiertos sin EOSE nuevo reciben una pregunta mínima (REQ por un id que no existe: contestan EOSE). Sin red o sin relés, no
   // se espera a ellos. Tope ARRIVALS_MAX_MS.
-  _arrBegin() { this._arrSince = Date.now(); this._arrDrained = false; this._arrProbed = false; this._arrTicked = false; }
+  _arrBegin() { this._arrSince = Date.now(); this._arrDrained = false; this._arrProbed = false; this._arrTicked = false; this._oidoIni(); }
   arrivalsSettled() {
     var since = this._arrSince || 0, self = this;
     if (!since) return true;
@@ -450,8 +450,8 @@ export class NetLink {
     var pl = _plugin();
     if (!pl || typeof pl.netBgDrain !== 'function') return 0;
     var res = null;
-    try { res = await pl.netBgDrain(); } catch (e) { return 0; }
-    try { this._bgGaps(res && res.gaps); } catch (e) {} // 3205: y a qué relés que soltó con datos hay que pedirles desde cuándo
+    try { res = await pl.netBgDrain(); } catch (e) { this._oidoFin(); return 0; }
+    try { this._bgOido(res && res.oido); this._bgGaps(res && res.gaps); } catch (e) {} this._oidoFin(); // 3205: y a qué relés que soltó con datos hay que pedirles desde cuándo
     try { if (res && res.cool && typeof res.cool === 'object') this.mergeRelayPauses(res.cool); } catch (e) {} // fase 1: las pausas que puso el nativo
     this._mergeBgRx(res && res.rx); // 06-12 (auditoría, hallazgo 8)
     try { this._mergeBgSent(res && res.sent, res && res.cupo); } catch (e) {} // 10-12 ((b)8): la cuenta y el tope de cada relé del nativo
@@ -600,12 +600,12 @@ export class NetLink {
     var pl = _plugin();
     if (pl) this._presBgSync().catch(function() {}); // F1 E3 presencia oculta; antes del !me() (r3′): sin identidad la BORRA
     if (!pl || typeof pl.netBgConfig !== 'function' || !this.me()) return;
-    var cs = this._porReciente(this._netContacts(true)), list = []; // F-152: en ese orden se identifica también la parte nativa
+    var cs = this._porReciente(this._netContacts(true)), list = [], falta = false; // F-152: en ese orden se identifica también la parte nativa
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
       var blq = isBlocked(nx), gs = this.ble && this.ble.groups; // F-135: de un bloqueado, solo lo del grupo que compartimos (gm, como un miembro que no es contacto); sin grupo, nada
       if (fxRevHas(nx) || (blq && !(gs && typeof gs._comparte === 'function' && gs._comparte(nx)))) continue; // bloqueo (24-11); Fénix fase 3: «No fue él» → internet en pausa con él: sin su clave la escucha nativa no abre sus sobres (ni aviso, ni llamada, ni ✓✓)
-      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || (cs[i].miembro ? nx.toUpperCase() : ''), kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repToV(nx) ? 1 : 0, rf: this._repFromV(nx) ? 1 : 0, gm: cs[i].miembro || blq ? 1 : 0 }); } catch (e) {} // SEG-3: rep (le publico repartido) y rf (me publica repartido); (b)7: salvo «no llego»
+      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || (cs[i].miembro ? nx.toUpperCase() : ''), kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repToV(nx) ? 1 : 0, rf: this._repFromV(nx) ? 1 : 0, gm: cs[i].miembro || blq ? 1 : 0 }); } catch (e) { falta = true; } // SEG-3: rep (le publico repartido) y rf (me publica repartido); (b)7: salvo «no llego»
     }
     // 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): la parte nativa también escucha mi
     // buzón de solicitudes en segundo plano y avisa. Para eso: todos mis contactos (NEXO ID y nombre: «ya es contacto» y el aviso de
@@ -621,15 +621,15 @@ export class NetLink {
     // misma política: dónde lee cada contacto (lee) y las pausas de los relés que limitan (cool), compartidas en los dos sentidos
     var lo = [], self0 = this; this.relays.forEach(function(r, u) { if (r.lo && !r.gw && self0.relayUrls().indexOf(u) < 0) lo.push(u); });
     var cool = this.relayPauses(), nowS = Date.now(), una = this._unaBg();
-    var gt = []; try { gt = this._bgGrpTags(); } catch (e) {} // 07-12: etiquetas PÚBLICAS de los sobres de mis grupos → grupo y quién (aviso sin la app)
+    var gt = []; try { gt = this._bgGrpTags(); } catch (e) { falta = true; } // 07-12: etiquetas PÚBLICAS de los sobres de mis grupos → grupo y quién (aviso sin la app)
     this._repNote(this.relayUrls()); // SEG-3: lo que leerá mi parte nativa también es una lista que alguien puede tener
     var rh = []; try { rh = this._repHist(); } catch (e) {} // SEG-3 (07-12): la parte nativa escucha repartido como la app (escuchaEn)
     var sig = list.map(function(c) { return c.nx + c.kraw + (c.lee || []).join(';') + (c.rep ? 'r' : '') + (c.rf ? 'f' : '') + (c.gm ? 'g' : ''); }).sort().join(',') + '|' + this._repU().join(',') + '|' + this.relayUrls().join(',') + '|' + lo.join(',') + '|' + Object.keys(cool).filter(function(u) { return cool[u].hasta > nowS; }).map(function(u) { return u + cool[u].hasta; }).join(',') + '|' + known.map(function(k) { return k.nx + ':' + k.name; }).join(',') + '|' + reqOut.join(',') + '|' + helperList().join(',') + '|' + gt.map(function(x) { return x.p; }).join(',') + '|' + rh.map(function(l) { return l.join(','); }).join(';') + '|' + JSON.stringify(una); // 3323; 07-12 gt y rh
     // Desde justo después de lo último que recogió la app (lo ya visto no vuelve a avisar)
     var since = this.state.lastSeen ? this.state.lastSeen + 1000 : Date.now() - 600000;
     if (sig === this._bgSig && !this._bgSinceDirty) return;
-    this._bgSig = sig; this._bgSinceDirty = false; var sb = this._seenLag(since); // F-25: los relés que no iba oyendo, hasta dónde los oí
-    try { await pl.netBgConfig({ me: me, relays: this.relayUrls(), ru: this._repU(), rh: rh, lo: lo, cool: cool, una: una, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt, sb: sb, vis: this._seenIds(sb) }); } catch (e) {}
+    this._bgSig = sig; this._bgSinceDirty = false; var sb = this._seenLag(since); // F-25, F-215: hasta dónde oí cada relé
+    try { await pl.netBgConfig(this._relevoCfg({ me: me, relays: this.relayUrls(), ru: this._repU(), rh: rh, lo: lo, cool: cool, una: una, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt, sb: sb, vis: this._seenIds(sb) }, falta)); } catch (e) {}
   }
 
   _saveState() {
@@ -989,7 +989,7 @@ export class NetLink {
 }
 // Reestructuración 15-11: métodos de NetLink repartidos en net_relays.js, net_tor.js, net_wake.js, net_publish.js (y net_own.js, 3151; net_req.js, 3247); se unen a la clase como sus métodos normales.
 function _mixNetLink(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(NetLink.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixNetLink(netRelays); _mixNetLink(netUna); _mixNetLink(netCallado); _mixNetLink(netVuelta); _mixNetLink(netLento); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netSonda); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
+_mixNetLink(netRelays); _mixNetLink(netUna); _mixNetLink(netCallado); _mixNetLink(netVuelta); _mixNetLink(netRelevo); _mixNetLink(netLento); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netSonda); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
 export function createNet(ble) { return new NetLink(ble); }
 
 // Lo que otros archivos importan de aquí (ahora en net_link_shared.js)

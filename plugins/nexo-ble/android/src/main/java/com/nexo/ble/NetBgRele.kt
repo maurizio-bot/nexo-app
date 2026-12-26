@@ -69,7 +69,8 @@ internal class NetBgRele(val url: String) {
     /** Se cayó, se soltó o cambiaron sus etiquetas: lo suyo queda por pedir. Con margen, porque otro relé pudo entregar algo más nuevo antes. */
     @Synchronized fun deja(since: Long, piso: Long) {
         oye()
-        if (gapSince < 0) gapSince = maxOf(since - MARGEN_MS, minOf(piso, since))
+        // F-215: una conexión que murió callada no oyó nada desde su última trama, aunque otro relé entregara después
+        if (gapSince < 0) { val b = minOf(since, ws?.vida ?: since); gapSince = maxOf(b - margen, minOf(if (base > 0) base else piso, b)) }
         gapConn = if (gapConn < 0) gapSince else minOf(gapConn, gapSince); gapAsked = false
     }
     @Synchronized fun conecta(since: Long) {
@@ -77,6 +78,26 @@ internal class NetBgRele(val url: String) {
         gapAsked = false; gapConn = gapSince; authed = false; openedAt = 0L
         reto = ""; repide = false; porLotes = false; soloAceptadas = false; unaN = 0; aceptadas.clear(); firmadas.clear(); pend.clear(); pubDe.clear(); deAntes.clear()
         viejasPed = false; viejasOk = false; pedidas = emptySet(); porEose = 0; if (mas) { mas = false; loteAt = 0L }
+    }
+    // F-215 (NetBgOido): lo que se puede dar por oído. base = desde dónde se le pidió en esta escucha (la marca de la app); -1 = sin marca suya
+    @Volatile var margen = MARGEN_MS; @Volatile var base = -1L; private var tocado = false; private var quiere: Set<String>? = null; private var quiereDia = 0L; private var pedidoAt = 0L
+    @Synchronized fun empieza() { base = -1L; tocado = false; quiere = null }
+    @Synchronized fun toca() { if (quiere != null) tocado = true }
+    /** Las etiquetas que le tocan. Una que gana a medias (cambió el reparto, un contacto nuevo) solo se le pide desde hace poco: no se da por oída.
+     *  Las del día nuevo, sí: nada suyo es anterior a la medianoche, y desde ahí se le pide. */
+    @Synchronized fun quiere(pubs: Collection<String>, now: Long) {
+        val q = quiere; val dia = now / 86_400_000L; val s = pubs.toSet()
+        if (q != null && !q.containsAll(s)) { if (dia == quiereDia) tocado = true else debe(dia * 86_400_000L - margen) }
+        quiere = if (q == null) s else q + s; quiereDia = dia
+    }
+    /** Hasta cuándo se oyó (ms), o -1 si aún no se sabe. */
+    @Synchronized fun hasta(since: Long, now: Long): Long = when {
+        base <= 0 -> -1L
+        tocado -> base
+        gapConn >= 0 && reto.isNotEmpty() -> if (gapSince >= 0) minOf(gapConn, gapSince) else gapConn
+        gapSince >= 0 -> gapSince
+        porEose > 0 && now - pedidoAt in 0..60_000L -> -1L // un fin de lo guardado que puede ser de la petición anterior
+        else -> ws?.let { minOf(since, it.vida) } ?: -1L
     }
     @Synchronized fun debe(desde: Long) { gapSince = if (gapSince < 0) desde else minOf(gapSince, desde); gapAsked = false }
     @Synchronized fun eose() {
@@ -172,7 +193,7 @@ internal class NetBgRele(val url: String) {
         val at = minOf(ws?.vida ?: return, now); if (porEose > 0 || at <= 0) return
         pedidas.forEach { if (vale(it) && at > (oido[it] ?: 0L)) oido[it] = at }
     }
-    @Synchronized fun pidio(pubs: Collection<String>) { pedidas = pubs.toSet(); alPedir = aceptadas.toSet(); cerrada = false; porEose++ }
+    @Synchronized fun pidio(pubs: Collection<String>) { pedidas = pubs.toSet(); alPedir = aceptadas.toSet(); cerrada = false; porEose++; pedidoAt = System.currentTimeMillis() }
     /** En una conexión que sigue abierta: ya toca pedir alguna de ayer que no se le pidió. */
     @Synchronized fun tocaAyer(pubs: Collection<String>, ayer: Set<String>) = pubs.any { it in ayer && it !in pedidas }
     /** Una etiqueta de ayer que a este relé no le toca aún (la que ya se le firmó o se le pidió en esta conexión se queda). */

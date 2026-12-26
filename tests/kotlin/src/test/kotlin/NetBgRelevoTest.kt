@@ -1,4 +1,5 @@
 import com.nexo.ble.NetBg
+import com.nexo.ble.NetBgOido
 import com.nexo.ble.NetBgSaved
 import com.nexo.ble.NetForApp
 import org.json.JSONArray
@@ -38,10 +39,9 @@ class NetBgRelevoTest {
         // Lo que hace el plugin (netBgConfigImpl, netBgDrainImpl y PluginRelevo)
         private fun plugin(m: String, x: JSONObject): JSONObject = when (m) {
             "config" -> { NetBgSaved.apply(bg, NetBgSaved.Saved(NetBgSaved.fromApp(x), HashMap())); JSONObject() }
-            "drain" -> { val ex = extra(); val t = bg.daForApp(); JSONObject().put("events", JSONArray(t.evs)).put("gaps", JSONObject(bg.drainGapsForApp())).also { r -> ex.forEach { (k, v) -> r.put(k, v) } } }
+            "drain" -> NetBgOido.paraApp(bg).let { e -> JSONObject().put("events", JSONArray(e.tanda.evs)).put("gaps", JSONObject(e.gaps)).put("oido", JSONObject(e.oido)) }
             else -> { bg.stop(); JSONObject().put("seguia", true) }
         }
-        private fun extra(): Map<String, Any> = EXTRA(bg)
         fun abre(haceMin: Int) { app.ask(JSONObject().put("abre", JSONObject().put("me", B).put("relays", JSONArray(urls)).put("lastSeen", t0 - haceMin * 60_000L).put("oye", true)
             .put("contacts", JSONArray().put(JSONObject().put("nx", A).put("name", "Ana").put("pk", pkA)))).toString(), "ABIERTA") }
         fun est() = JSONObject(app.ask("{\"est\":1}", "EST "))
@@ -81,6 +81,4 @@ class NetBgRelevoTest {
         // margen de 2 min y un sobre cada 100 s: como mucho 2 por relé en cada cambio de manos (ida y vuelta)
         assertTrue(rep.all { it.first <= 8 }, "sobres repetidos por paso: $rep")
     }
-
-    private fun EXTRA(bg: NetBg): Map<String, Any> = emptyMap()
 }
