@@ -25,7 +25,7 @@
  * un contacto manda en el 'rq' sus códigos de ahora ('dk', 15 min): un puente que no lo conoce lo reconoce al escanear. Con un desconocido
  * ("anónimo") el enlace sirve de camino con un nombre de paso, sin decirse quién es cada uno (F-120, ble_relay_paso.js).
  */
-import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, HOP_MAX_FILES, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
+import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, ROUTE_NET_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, HOP_MAX_FILES, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry, passCortes, passEnCurso } from './ble_relay_pass.js';
 import { PASO } from './ble_relay_paso.js'; import { SALTO_GW } from './ble_relay_gw.js'; // F-120, F-150
@@ -161,7 +161,7 @@ export class BleRelay {
       var r = {};
       // Batería baja: no se ofrece como puente (anuncio vacío: los vecinos retiran las rutas por aquí)
       if (!relayOk) {
-        self.ble._sendMessageNative(devX, JSON.stringify({ v: 1, type: 'rt', from: me, r: r, ts: Date.now() }), null).catch(function() {});
+        if (self._adToca(x, devX, _isNetDev(devX), r)) self._adManda(x, devX, { v: 1, type: 'rt', from: me, r: r, ts: Date.now() });
         return;
       }
       self.neighbors.forEach(function(dev, y) { if (y !== x && !self._esAlias(y)) r[y] = 1; });
@@ -170,8 +170,8 @@ export class BleRelay {
         if (d === x || rt.via === x || self.neighbors.has(d) || rt.hops >= MAX_HOPS) return;
         if (!r[d] || rt.hops < r[d]) r[d] = rt.hops;
       });
-      var pkt = JSON.stringify({ v: 1, type: 'rt', from: me, r: self._sinRoaming(r), d: dl, i: self._porNet(r), ts: Date.now() }); // i (F-150): a cuáles llego por mi internet
-      self.ble._sendMessageNative(devX, pkt, null).catch(function() {});
+      var rr = self._sinRoaming(r), pn = self._porNet(r); // i (F-150): a cuáles llego por mi internet
+      if (self._adToca(x, devX, _isNetDev(devX), rr, dl, pn)) self._adManda(x, devX, { v: 1, type: 'rt', from: me, r: rr, d: dl, i: pn, ts: Date.now() });
     });
   }
 
@@ -182,21 +182,21 @@ export class BleRelay {
     // Solo de un vecino con enlace listo con esa dirección
     if (_nid(self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(deviceId))) !== x) return;
     if (!self.neighbors.has(x)) self.neighbors = self._computeNeighbors();
-    if (!self.neighbors.has(x)) return;
+    if (!self.neighbors.has(x)) return; var ttl = self._adOye(x, p) && _isNetDev(deviceId) ? ROUTE_NET_TTL_MS : ROUTE_TTL_MS; // F-191
     var r0 = (p.r && typeof p.r === 'object') ? p.r : {}, r = {}; // seguridad 07-12: tope de destinos por anuncio (los más cercanos primero)
     Object.keys(r0).filter(function(k) { return _isNx(_nid(k)) && Number(r0[k]) >= 1; }).sort(function(a, b) { return Number(r0[a]) - Number(r0[b]); }).slice(0, RT_MAX_IDS).forEach(function(k) { r[k] = r0[k]; });
     // 3217: con quién tiene él enlace DIRECTO y clave (para «Unir»: si dos de mis llamadas se alcanzan entre ellas, malla; si no, puente)
-    setTope(self.direct, x, { s: new Set((Array.isArray(p.d) ? p.d : []).slice(0, 64).map(_nid).filter(_isNx)), ts: now }, MAPAS_MAX.direct, esContacto, self); // S26-mapas
+    setTope(self.direct, x, { s: new Set((Array.isArray(p.d) ? p.d : []).slice(0, 64).map(_nid).filter(_isNx)), ts: now, ttl: ttl }, MAPAS_MAX.direct, esContacto, self); // S26-mapas
     var changed = false, added = [];
     self.routes.forEach(function(rt, d) { if (rt.via === x && !Object.prototype.hasOwnProperty.call(r, d)) { self.routes.delete(d); changed = true; } });
     Object.keys(r).forEach(function(d0) {
       var d = _nid(d0), h = Number(r[d0]) + 1;
       if (!_isNx(d) || d === me || d === x || !(h >= 2) || h > MAX_HOPS) return;
       var cur = self.routes.get(d);
-      self._rtOffer(d, x, h, now); var net = Array.isArray(p.i) && p.i.indexOf(d0) >= 0;
-      if (!cur || h < cur.hops || cur.via === x || now - cur.ts > ROUTE_TTL_MS) {
+      self._rtOffer(d, x, h, now, ttl); var net = Array.isArray(p.i) && p.i.indexOf(d0) >= 0;
+      if (!cur || h < cur.hops || cur.via === x || now - cur.ts > (cur.ttl || ROUTE_TTL_MS)) {
         if (!cur || cur.via !== x || cur.hops !== h || !!cur.net !== net) { changed = true; added.push(d); }
-        setTope(self.routes, d, { via: x, hops: h, ts: now, net: net }, MAPAS_MAX.routes, esContacto, self); // S26-mapas: el contacto no se expulsa
+        setTope(self.routes, d, { via: x, hops: h, ts: now, net: net, ttl: ttl }, MAPAS_MAX.routes, esContacto, self); // S26-mapas: el contacto no se expulsa
       }
     });
     if (changed) {
@@ -210,7 +210,7 @@ export class BleRelay {
   // anuncios de rutas (frescos). Sin eso (versiones viejas, Jump apagado, lejos), no se sabe: «Unir» usa mi teléfono de puente.
   mutualDirect(a, b) {
     var ea = this.direct.get(_nid(a)), eb = this.direct.get(_nid(b)), now = Date.now();
-    return !!(ea && eb && now - ea.ts < ROUTE_TTL_MS && now - eb.ts < ROUTE_TTL_MS && ea.s.has(_nid(b)) && eb.s.has(_nid(a)));
+    return !!(ea && eb && now - ea.ts < (ea.ttl || ROUTE_TTL_MS) && now - eb.ts < (eb.ttl || ROUTE_TTL_MS) && ea.s.has(_nid(b)) && eb.s.has(_nid(a)));
   }
   _keyedContacts() {
     var cs = (this.ble && typeof this.ble.getBLEContacts === 'function') ? this.ble.getBLEContacts() : [], out = new Set();
@@ -244,7 +244,7 @@ export class BleRelay {
     if (direct) return { deviceId: direct, direct: true, hops: 1 };
     var pz = this._pasoDirecto(d); if (pz) return pz; // F-120
     var rt = this.routes.get(d);
-    if (!rt || Date.now() - rt.ts > ROUTE_TTL_MS) return null;
+    if (!rt || Date.now() - rt.ts > (rt.ttl || ROUTE_TTL_MS)) return null;
     if (rt.nearby || (sinGw && rt.net)) return null; // a la vista pero sin conectar: _connectNearby
     if (this._rtPenal(d, rt.via)) return this._rtAlt(d, rt.via, usableVia, files); // seguridad 07-12: ruta castigada → otra ofrecida o difusión (ble_relay_rutas.js)
     // 3021: un puente que no confirmó ni un trozo de un archivo queda fuera para ARCHIVOS un rato (bridgeStalled)
@@ -283,8 +283,8 @@ export class BleRelay {
     if (self.ble && typeof self.ble._lostPeersWithPending === 'function') {
       self.ble._lostPeersWithPending().then(function(list) { list.concat(self.ble._brPorBuscar ? self.ble._brPorBuscar() : []).forEach(function(nx) { self.discover(nx); }); }).catch(function() {});
     }
-    self.routes.forEach(function(r, d) { if (now - r.ts > ROUTE_TTL_MS || !self.neighbors.has(r.via)) self.routes.delete(d); });
-    self.direct.forEach(function(e, x) { if (now - e.ts > ROUTE_TTL_MS || !self.neighbors.has(x)) self.direct.delete(x); }); // 3217
+    self.routes.forEach(function(r, d) { if (now - r.ts > (r.ttl || ROUTE_TTL_MS) || !self.neighbors.has(r.via)) self.routes.delete(d); });
+    self.direct.forEach(function(e, x) { if (now - e.ts > (e.ttl || ROUTE_TTL_MS) || !self.neighbors.has(x)) self.direct.delete(x); }); // 3217
     self.seen.forEach(function(ts, id) { if (now - ts > SEEN_TTL_MS) self.seen.delete(id); });
     if (self.neighbors.size) self._advertise();
     self._flushQueue();
@@ -955,7 +955,7 @@ export class BleRelay {
     if (!self._rpPendiente(id, d, via, now)) return; // S13 (P-4, d1): rp solo como respuesta a un rq pendiente (ble_relay_rutas.js)
     var cur = self.routes.get(d);
     self._rtOffer(d, via, hops, now); // seguridad 07-12: alternativa si la ruta de ahora no entrega
-    if (!cur || (cur.nearby && !self._seenRecently(d, NEARBY_FRESH_MS)) || hops < cur.hops || now - cur.ts > ROUTE_TTL_MS || self._rtPenal(d, cur.via)) setTope(self.routes, d, { via: via, hops: hops, ts: now, net: p.i === 1 }, MAPAS_MAX.routes, esContacto, self);
+    if (!cur || (cur.nearby && !self._seenRecently(d, NEARBY_FRESH_MS)) || hops < cur.hops || now - cur.ts > (cur.ttl || ROUTE_TTL_MS) || self._rtPenal(d, cur.via)) setTope(self.routes, d, { via: via, hops: hops, ts: now, net: p.i === 1 }, MAPAS_MAX.routes, esContacto, self);
     var back = self.rqFrom.get(id);
     if (self.discoveries.has(id) && !back) {
       console.log('[JUMP] Camino hacia ' + d + ': por ' + via + ' (' + hops + ' saltos)');
