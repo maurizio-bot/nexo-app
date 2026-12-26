@@ -4,7 +4,7 @@
  * Lo que llega espera en el nativo hasta 'recogido', que solo se dice cuando de verdad quedó aquí o no toca que quede: lo frenado por la bandeja vuelve.
  */
 import { t } from './i18n.js';
-import { buscaOn, buscaPide, buscaOye } from './busca_puerto.js';
+import { buscaOn, buscaPide, buscaOye, buscaPonTrato } from './busca_puerto.js';
 import { buscaFoto, buscaMioPon } from './busca_mio.js';
 import { e2eMyPublicKey, e2eSign, initE2E } from '../vault/e2e_crypto.js';
 import { _getBLEContacts, _normId, _safeDispatchEvent, _showToast } from './ble_helpers.js';
@@ -76,3 +76,4 @@ export function buscaTratoPon(ble) {
   if (!buscaOn() || !ble || ble._buscaTrato) return; ble._buscaTrato = 1; buscaMioPon(); var f = function() { buscaRecoge(ble); };
   buscaOye(f); document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') f(); }); f();
 }
+buscaPonTrato({ acepta: buscaAcepta, noAhora: buscaNoAhora });

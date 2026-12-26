@@ -16,7 +16,7 @@ import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_au
 import { cuentaVieja } from './cuenta_vieja.js'; // F-79
 import { miraAviso } from '../net/gw_texto.js';
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
-import { buscaAcepta, buscaNoAhora } from './busca_trato.js'; import { rxTandaRed } from './rx_disco.js'; import { rxTelefono } from '../core/late_ts.js'; // F-73, F-168; F-201
+import { buscaAcepta, buscaNoAhora } from './busca_puerto.js'; import { rxTandaRed } from './rx_disco.js'; import { rxTelefono } from '../core/late_ts.js'; // F-73, F-168; F-201
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
 import { causaCambio as dv2c } from '../core/ruta/diag_v2.js'; // Grande 17 E1: causa corta (error:<tipo>) para la línea CAMB ej=relink
 // S8 (seguridad, P-16): ¿el secreto (is) que trae la solicitud es el de MI enlace con ese código? Comparación en tiempo constante.

@@ -32,6 +32,11 @@ export function buscaPide(que, mas) {
   if (!pl || typeof pl.buscaGente !== 'function') return Promise.resolve(null);
   return Promise.resolve().then(function() { return pl.buscaGente(Object.assign({ que: que }, mas || {})); }).then(function(o) { return o || null; }, function() { return null; });
 }
+/** Lo que el núcleo (ble_links.js) le pide al trato (busca_trato.js se apunta al cargar): así el núcleo no arrastra pantallas. */
+var _trato = null;
+export function buscaPonTrato(o) { _trato = o; }
+export function buscaAcepta(ble, suK) { return _trato ? _trato.acepta(ble, suK) : Promise.resolve('no se pudo'); }
+export function buscaNoAhora() { if (_trato) _trato.noAhora(); }
 var _oyen = [], _oye = false;
 export function buscaOye(f) {
   _oyen.push(f); if (_oye) return; var pl = _nativo(); if (!pl || typeof pl.addListener !== 'function') return; _oye = true;
