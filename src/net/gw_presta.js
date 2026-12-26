@@ -10,9 +10,11 @@ import { GW_CUENTA } from './gw_cuenta.js';
 var GW_VECINO_MS = 600000; // cada cuánto le digo a un contacto cómo va mi compañía (GwServe.VECINO_MS)
 var OFICIAL_MS = 6 * 3600000; // el nativo guarda el comprobante 30 días; aquí, este rato desde la última vez que lo dijo
 var GENTE_MAX = 300, SUBIDOS_MAX = 60;
+var SIN_MARCA = 'sin'; // F-192: la cuenta común de quien está de paso y no da marca (GwRecipCaja.SIN_MARCA)
 var MIRA_MS = 300000;
 var TROZO_MAX = 70000; // lo más que ocupa un trozo al subir (SRV_UP_MAX de gw_link.js)
 
+function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
 function _pide(op, extra) {
   var pl = _plugin();
   if (!pl || typeof pl.gwRecip !== 'function') return Promise.resolve(null);
@@ -50,12 +52,13 @@ export function GwPresta() {
   this._m = new Map(); // persona o enlace → { dia, n: bytes subidos hoy }
   this._cta = { datos: 0, bolsa: 0 }; // F-178: mis datos móviles de este mes para otros y la bolsa de hoy, según el nativo
   this._ofi = new Map(); // quién probó llevar la app oficial → hasta cuándo se le cree sin volver a preguntar al nativo
+  this._mar = new Map(); // F-192: enlace de paso → { k: 'm|' y la marca de su teléfono, z: ese enlace, dia }
   this._ya = new Set();  // trozos ya contados como prestados
 }
 GwPresta.prototype = {
   _de: function(k) {
     var dia = new Date().toDateString(), c = this._m.get(k);
-    if (!c || c.dia !== dia) { c = { dia: dia, n: 0 }; this._m.delete(k); this._m.set(k, c); if (this._m.size > GENTE_MAX) this._m.delete(this._m.keys().next().value); }
+    if (!c || c.dia !== dia) { c = { dia: dia, n: 0 }; this._m.delete(k); this._m.set(k, c); if (this._m.size > GENTE_MAX) { var it = this._m.keys(), v = it.next().value; this._m.delete(v === SIN_MARCA ? it.next().value : v); } }
     return c;
   },
   _anota: function(from, n, gw, dev, ya) {
@@ -78,11 +81,37 @@ GwPresta.prototype = {
     _pide('comprueba', { id: from, d: d }).then(function(o) { if (!o || o.comprobado !== true) return; var nuevo = !c.ok; c.ok = true; self._cree(from, true); if (nuevo) gw._srvAsk(from, dev); }); // y se lo digo con otra oferta
   },
   // Me preguntó: se lee su cuenta para tenerla cuando suba algo
-  pregunta: function(from) { return this._anota(from, 0); },
+  pregunta: function(from, gw, dev) { return this._anota(gw && gw._paso(dev) ? this.marca(gw, dev) || SIN_MARCA : from, 0); },
+  // F-192: quien está de paso se cuenta por la marca de su teléfono, que dura el día (GwMarca.kt), y no por conexión. El saludo lo lleva el nativo,
+  // en un solo sitio: un mensaje puede entrar por aquí y el siguiente por el puente sin la app
+  marca: function(gw, dev) { var c = this._mar.get(_mac(dev)); return c && c.z === gw._paso(dev) && c.dia === new Date().toDateString() ? c.k : ''; },
+  ofreceMarca: function(gw, dev, e, a) {
+    if (typeof e !== 'string' || e.length > 200) { gw._tx(dev, a); return; }
+    var z = gw._paso(dev);
+    _pide('marcaOfrece', { enlace: String(dev), e: e }).then(function(o) {
+      if (gw._paso(dev) !== z) return; // ya no es el mismo enlace: volverá a preguntar
+      if (o && o.e && o.t) { a.e = o.e; a.t = o.t; }
+      gw._tx(dev, a);
+    });
+  },
+  // d = la suya, sellada; sin d, la que ya recibió el nativo
+  oyeMarca: function(gw, dev, d) {
+    var self = this, z = gw._paso(dev); if (!z || (d !== undefined && (typeof d !== 'string' || d.length > 200))) return;
+    _pide(d === undefined ? 'marcaDe' : 'marcaOye', { enlace: String(dev), d: d }).then(function(o) {
+      if (!o || !/^[0-9a-f]{32}$/.test(o.marca) || gw._paso(dev) !== z) return;
+      var m = _mac(dev), k = 'm|' + o.marca; self._mar.delete(m); self._mar.set(m, { k: k, z: z, dia: new Date().toDateString() });
+      if (self._mar.size > 100) self._mar.delete(self._mar.keys().next().value);
+      self._anota(k, 0); // lo que ya gastó hoy
+    });
+  },
   // Me pidió con algo que mandar y no tengo internet (pasado el margen de un cambio de red). Si podía o no, lo mira el nativo (GwCulpaHome)
   falla: function() { _pide('falla'); },
   // ¿Le subo este sobre? (y lo cuenta). Por persona y por enlace: decir otro nombre no da otros 50 KB
   sube: function(from, link, bytes, gw, dev) {
+    if (gw._paso(dev)) {
+      var k = this.marca(gw, dev) || SIN_MARCA, si = this._de(k).n < GW_RECIP.BYTES_DIA;
+      this._anota(k, si ? bytes : 0, gw, dev); return si;
+    }
     if (ayudo(gw, from, dev) || (this._de(from).ok && _suyo(gw, from, dev))) return true;
     var l = this._de('l|' + link);
     if (this._de(from).n >= GW_RECIP.BYTES_DIA || l.n >= GW_RECIP.BYTES_DIA) { this._anota(from, 0, gw, dev); return false; } // (por si toca pedirle otra vez el comprobante)

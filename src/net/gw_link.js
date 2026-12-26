@@ -220,7 +220,7 @@ export class GwLink {
   }
   // F-186: con qué nombre se apunta un enlace en los topes de archivos, que son una cuenta con la del puente sin la app: el de un desconocido, por su
   // dirección aunque se sepa su ID (GwServe.kt, quien). Con dos nombres se le prestaba el día dos veces
-  _topeKey(dev) { return this._paso(dev) ? 'mac:' + _mac(dev) : this._linkKey(dev); }
+  _topeKey(dev) { return this._paso(dev) ? this.pre.marca(this, dev) || 'mac:' + _mac(dev) : this._linkKey(dev); } // F-192: o por la marca de su teléfono
   // Y la persona, por su ID si se sabe: el nombre de paso cambia con cada enlace, y al resultar un contacto empezaría otra cuenta
   _topeDe(from, dev) { var k = this._paso(dev) ? this._linkKey(dev) : ''; return _isNx(k) ? k : from; }
   _sameLink(a, b) { return String(a || '') === String(b || '') || (!!a && !!b && this._linkKey(a) === this._linkKey(b)); }
@@ -373,7 +373,8 @@ export class GwLink {
     }
     if (z) from = z.n;
     switch (p.op) {
-      case 'q': this._srvAsk(from, deviceId, p.n === 1); break;
+      case 'q': this._srvAsk(from, deviceId, p.n === 1, p.e); break;
+      case 'm': if (z) this.pre.oyeMarca(this, deviceId, p.d); break; // F-192
       case 'o': this._srvOpen(from, deviceId, p); break;
       case 'f': this._srvUp(from, deviceId, p); break;
       case 'c': { var kc = this._srvKey(from, deviceId, p.s), sc = this.sess.get(kc); if (sc && this._sameLink(sc.dev, deviceId)) this._srvClose(kc, 'el otro la cerró', true); break; } // T-G1: solo desde su enlace
@@ -753,9 +754,9 @@ export class GwLink {
   }
   _realUrls() { var out = []; this.net.relays.forEach(function(r, u) { if (r.open && !r.gw) out.push(u); }); return out; }
 
-  _srvAsk(from, dev, conAlgo) {
+  _srvAsk(from, dev, conAlgo, e) {
     var why = this._canShare(), corte = this._srvBlip(why, Date.now());
-    this.pre.pregunta(from); this.pre.tope(this, from, dev, 0);
+    this.pre.pregunta(from, this, dev); this.pre.tope(this, from, dev, 0);
     if (conAlgo && why === 'sin internet' && !corte) this.pre.falla(); // F-150
     // 3050: quien me preguntó y le dije «no» se entera en cuanto tenga internet (antes no volvía a preguntar en 2 min)
     if (why !== 'ok') { this.askedBy.set(from, { dev: dev, at: Date.now() }); if (this.askedBy.size > 50) this.askedBy.delete(this.askedBy.keys().next().value); }
@@ -765,7 +766,8 @@ export class GwLink {
     var urls = ok ? this._realUrls() : [];
     // 29-11 (contrato G.3): lo que le ofrecí, para aceptárselo aunque ese relé ya no esté abierto cuando pida la sesión
     if (ok) { var m = this._offeredTo || (this._offeredTo = new Map()); m.delete(from); m.set(from, { urls: urls, at: Date.now() }); if (m.size > 50) m.delete(m.keys().next().value); }
-    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok ? this.pre.ofrece(this, from, dev) : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined }); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
+    var a = { op: 'a', u: urls, wd: ok && this._wdCan() && !this._paso(dev) ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok ? this.pre.ofrece(this, from, dev) : 0, h: ok ? Math.floor(Date.now() / 60000) : undefined };
+    if (ok && e && this._paso(dev)) this.pre.ofreceMarca(this, dev, e, a); else this._tx(dev, a); // h (F-150): mi hora, en minutos: quien no tiene internet no puede comprobar la suya
     if (ok || (why === 'sin internet' && !corte)) this.pre.diceRed(this, from, dev, ok);
   }
   // 29-11 (contrato G.3; diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido»): la oferta es una foto
@@ -794,6 +796,7 @@ export class GwLink {
     var self = this, sid = String(p.s || ''), key = from + '|' + sid, url = String(p.u || '');
     var no = function(why) { self.stats.rejected++; self._tx(dev, { op: 'k', s: sid, ok: 0, why: why }); };
     if (!/^[0-9a-f]{12}$/.test(sid)) return;
+    if (this._paso(dev) && !this.pre.marca(this, dev)) this.pre.oyeMarca(this, dev); // F-192: pudo dársela al puente sin la app
     var why = this._canShare();
     // 06-12 (auditoría, hallazgo 13): durante un corte corto de mi internet la petición se GUARDA y se atiende al volver los relés (realBack)
     // o al vencer el margen (SRV_BLIP_MS). Antes se reintentaba 12 × 700 ms = 8,4 s, MENOS que el margen de 15 s: con un corte de 9–15 s

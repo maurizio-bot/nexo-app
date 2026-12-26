@@ -20,6 +20,10 @@
 //  P23 lo que se niega por el tope de mensajes o de textos no gasta nada de lo de archivos;  P24 paga quien abrió la sesión, diga el nombre que diga
 //      cada paquete, y el aviso de que no le caben mira lo mismo;  P25 el enlace de un desconocido se apunta por su dirección aunque se sepa su ID;
 //  P26 lo que dice un puente de si le caben archivos solo se le cree por su enlace.
+//  F-192, quien presta reconoce al mismo teléfono por su marca (gemelo: GwServeTest):
+//  P27 diez reconexiones del mismo desconocido son una sola cuenta de 50 KB, y otro teléfono tiene la suya;  P28 los que no dan marca (versión
+//      anterior) comparten una;  P29 un contacto, como siempre: ni se le dice ni se le mira;  P30 los topes de archivos van por la marca;
+//  P31 un salto (Jump) suyo paga de la misma cuenta;  P32 la marca que recibió el puente sin la app vale aquí;  P33 lo de ayer no vale hoy.
 // Uso: node gwpaso.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -253,6 +257,46 @@ const { importSrc } = require('./srcmod');
     t.gw.handle(ig({ op: 'a', from: AMIGO, u: [R2], f: 0 }), E); ok('P26_por_otro_enlace_no', pte.files === true); ok('P26_ni_sus_reles', of().urls[0] === R && of().dev === D, of());
     t.gw.handle(ig({ op: 'a', from: AMIGO, u: [R], f: 0 }), D); ok('P26_por_el_suyo_si', pte.files === false);
   }
+
+  // P27 a P33
+  const G = require('./gwmarca_gemelo'), V = require('../vectores/gw_marca.json'); const { SALTO_GW } = await importSrc('ui/ble_relay_gw.js');
+  const vk = G.semilla(V.pide), vt = G.marcaT(G.semilla(V.presta), V.dia); ok('P27_vector', vt.toString('hex') === V.t && G.marca(vk, vt, V.dia).toString('hex') === V.marca);
+  const espera = async (f) => { for (let i = 0; i < 400 && !f(); i++) await sleep(5); return f(); };
+  // El nativo de quien presta: su marca y la cuenta de cada quien, que duran más que un enlace
+  const nativo = () => { const n = { androidId: V.presta, dia: V.dia, gente: {}, ops: [] }; n.gwRecip = (o) => { n.ops.push(o); if (/^marca/.test(o.op)) return Promise.resolve(G.marcaOp(n, o)); if (o.op === 'sube') return Promise.resolve({ sube: n.gente[o.id] = (n.gente[o.id] || 0) + (o.bytes || 0) }); return Promise.resolve({}); }; window.Capacitor = { Plugins: { NexoBLE: n } }; return n; };
+  // Un desconocido por un enlace nuevo: 'q' con su llave, 'm' con la marca, 'o' y k sobres de unos 10 KB. id null = versión anterior. Cuántos salen
+  const conecta = async (x, dev, id, n) => {
+    const s = new G.Saludos(), de = { from: 'nxaaaaaaaa', pa: 1 }, desde = x.sale.length, a = () => x.sale.slice(desde).find((y) => y.p.op === 'a' && y.dev === dev);
+    x.sube(dev); x.gw.handle(ig(Object.assign({ op: 'q' }, de, id ? { e: s.pregunta('x') } : {})), dev); await espera(a); const of = a().p;
+    const y = of.t && s.responde(G.semilla(id), 'x', of.e, of.t, n.dia); if (y) x.gw.handle(ig(Object.assign({ op: 'm', d: y.d }, de)), dev);
+    x.gw.handle(ig(Object.assign({ op: 'o', s: SID, u: R }, de)), dev); await espera(() => Array.from(x.gw.sess.values()).some((z) => z.dev === dev && z.open)); await sleep(5);
+    return { of, sk: x.socks[x.socks.length - 1], f: async (k, d) => { for (let i = 0; i < k; i++) { x.gw.handle(ig(Object.assign({ op: 'f', s: SID, d: d || pesa(10000) }, de)), dev); await sleep(0); } } };
+  };
+  const corta = (x, dev, n) => { x.cae(dev); x.ble._deviceStates.delete(dev); x.gw._pasoRepasa(); if (n.saludos) n.saludos.olvida(dev); };
+  const dir = (i) => 'AA:BB:CC:00:00:' + String(i).padStart(2, '0'), UNO = V.pide, DOS = '1111222233334444';
+  let nat = nativo(), salen = 0, c; t = nuevo(true);
+  for (let i = 0; i < 10; i++) { c = await conecta(t, dir(i), UNO, nat); await c.f(2); salen += c.sk.up.length; corta(t, dir(i), nat); }
+  ok('P27_diez_una_cuenta', salen >= 5 && salen <= 6, salen); c = await conecta(t, dir(11), DOS, nat); await c.f(9); ok('P27_otro_la_suya', c.sk.up.length >= 5 && c.sk.up.length <= 6, c.sk.up.length);
+  t = nuevo(true); c = await conecta(t, dir(12), UNO, nat); await c.f(1); ok('P27_app_reabierta', !c.sk.up.length, c.sk.up.length);
+  nat = nativo(); t = nuevo(true); c = await conecta(t, dir(1), null, nat); await c.f(3); salen = c.sk.up.length; ok('P28_sin_e_ni_t', !('e' in c.of) && !('t' in c.of), c.of); corta(t, dir(1), nat);
+  c = await conecta(t, dir(2), null, nat); await c.f(9); ok('P28_una_entre_todos', salen === 3 && salen + c.sk.up.length <= 6 && c.sk.up.length >= 2, [salen, c.sk.up.length]);
+  corta(t, dir(2), nat); c = await conecta(t, dir(3), UNO, nat); await c.f(9); ok('P28_con_marca_no_paga', c.sk.up.length >= 5, c.sk.up.length);
+  // P29: los de antes ya la gastaron toda, y el contacto de versión anterior sigue con la suya
+  t.sube(E, AMIGO); t.gw.handle(ig({ op: 'q', from: AMIGO, e: new G.Saludos().pregunta('x') }), E); await sleep(5); ok('P29_no_se_le_dice', !!t.ult('a') && !t.ult('a').p.t && !t.ult('a').p.e);
+  t.gw.handle(ig({ op: 'o', from: AMIGO, s: SID, u: R }), E); await espera(() => Array.from(t.gw.sess.values()).some((z) => z.from === AMIGO && z.open)); const skA = t.socks[t.socks.length - 1];
+  for (let i = 0; i < 9; i++) t.gw.handle(ig({ op: 'f', from: AMIGO, s: SID, d: pesa(10000) }), E); await sleep(5); ok('P29_como_siempre', skA.up.length >= 5 && skA.up.length <= 6 && nat.gente[AMIGO] > 50000, [skA.up.length, nat.gente[AMIGO]]);
+  // P30
+  nat = nativo(); t = nuevo(true); for (const i of [1, 2]) { c = await conecta(t, dir(i), UNO, nat); await c.f(1, pesa(30000)); corta(t, dir(i), nat); }
+  const enl = new Set(nat.ops.filter((o) => o.op === 'tope' && o.bytes > 0).map((o) => o.enlace)); ok('P30_una_casilla', enl.size === 1 && /^m\|[0-9a-f]{32}$/.test(Array.from(enl)[0]), Array.from(enl));
+  // P31
+  t = nuevo(true); nat = nativo(); c = await conecta(t, dir(1), UNO, nat); const rl = Object.assign({}, SALTO_GW, { ble: t.ble }), salta = () => rl._saltoPaga({ id: 'x', kind: 'msg', prev: dir(1), size: 10000 }, { deviceId: 'net:1' });
+  await c.f(3); let sal = 0; for (let i = 0; i < 9; i++) if (salta()) sal++; ok('P31_salto', sal >= 2 && sal <= 3, sal);
+  // P32: el saludo lo llevó el puente sin la app y la sesión se abre aquí
+  t = nuevo(true); nat = nativo(); const sp = new G.Saludos(), kq = G.semilla(V.presta); nat.saludos = new G.Saludos(); const o32 = nat.saludos.ofrece(kq, dir(5), sp.pregunta('x'), V.dia); nat.saludos.recibe(dir(5), sp.responde(vk, 'x', o32.e, o32.t, V.dia).d, V.dia);
+  c = await conecta(t, dir(5), null, nat); await c.f(2); ok('P32_la_del_nativo', Object.keys(nat.gente).some((k) => k === 'm|' + V.marca && nat.gente[k] > 20000), nat.gente);
+  // P33
+  const hoyDe = Date.prototype.toDateString; Date.prototype.toDateString = () => 'otro día'; nat.dia++; await c.f(1); Date.prototype.toDateString = hoyDe; ok('P33_ayer_no_vale', nat.gente.sin > 10000, nat.gente);
+  window.Capacitor = capAntes;
 
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
   console.log('GWPASO ' + JSON.stringify(r));
