@@ -5,6 +5,10 @@
 //      también (antes: caída por «silencio» y _netDown, como el S24)
 //  S2  contraprueba: si de verdad calla, cae en cuanto su silencio ESCUCHANDO pasa de UP_MS (no se queda «en línea» para siempre)
 //  S3  contraprueba: sin ningún rato sin relés, el silencio cuenta entero como siempre (cae a los UP_MS)
+//  S4  (F-191, F-21 caso 2) el teléfono se queda SIN RED y los relés aún parecen abiertos (nadie mandó nada que lo descubriera): ese rato
+//      tampoco es silencio del otro; al volver la red sigue «en línea» (antes: caído hasta su aviso siguiente, ~100 s)
+//  S6  (F-191) si se pierde su aviso de cada ~100 s, se le pregunta una vez antes de darlo por ido;  S7  a su parte nativa no;  S8  qué cuenta como charla
+//  S5  contraprueba: mientras dura «sin red», el silencio sí cuenta: a los UP_MS deja de verse en línea
 // Uso: node sordoreles.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -71,11 +75,28 @@ const { NostrRelay } = require('./nostr_relay');
     await net3.tick();
     r.S3_cae_a_los_UP_MS = p3.up === false && downs.indexOf(P) >= 0;
     close(net3);
+    // S4: sin red con los relés «abiertos»
+    const net4 = await mk(), p4 = net4._peer(P); p4.up = true; p4.lastRx = Date.now() - 30000;
+    net4._applyNetChange('cell', ['none']); off += 200000;
+    await net4.tick(); r.S5_sin_red_cae = p4.up === false;
+    net4._applyNetChange('none', ['cell']);
+    for (let i = 0; i < 100 && !(net4.online() && net4.openRelayUrls().length); i++) await sleep(30);
+    await net4.tick(); r.S4_al_volver_en_linea = p4.up === true;
+    off += 130000; await net4.tick(); r.S4_cae_si_calla = p4.up === false;
+    close(net4);
+    // S6: su aviso se perdió: se le pregunta una vez antes de darlo por ido; S7: si lo último fue de su parte nativa, no (contesta siempre)
+    const net5 = await mk(), p5 = net5._peer(P); let preg = 0; net5._hello = () => { preg++; };
+    p5.up = true; p5.lastRx = p5.appAt = Date.now(); off += 115000; await net5.tick(); await net5.tick(); r.S6_pregunta_una_vez = preg === 1 && p5.up === true;
+    p5.lastRx = Date.now(); preg = 0; off += 115000; await net5.tick(); r.S7_al_nativo_no = preg === 0;
+    // S8: charla = lo que se manda o llega, no lo que sale solo
+    net5._charlaPon && ['{"v":1,"type":"rt","from":"x"}', '{"v":1,"type":"pv","from":"x"}'].forEach((x) => net5._charlaPon(P, x)); const solos = !!net5.charlaCon && !net5.charlaCon(P);
+    net5._deliver(P, { t: Date.now(), p: '{"v":1,"type":"chat"}' }); r.S8_charla = solos && net5.charlaCon(P) === true; off += 6 * 60000; r.S8_se_acaba = r.S8_charla && !net5.charlaCon(P);
+    close(net5);
   } catch (e) { r.error = String(e && e.stack || e); }
   Date.now = RD; console.log = olog; console.warn = owarn;
   try { await rel.stop(); } catch (e) {}
   const keys = Object.keys(r).filter((k) => /^S\d/.test(k));
-  r.resultado = !r.error && keys.length === 9 && keys.every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = !r.error && keys.length === 16 && keys.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('SORDORELES ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('SORDORELES ' + JSON.stringify({ prueba: 'sordoreles', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); process.exit(1); });
