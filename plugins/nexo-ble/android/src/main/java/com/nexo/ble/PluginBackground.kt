@@ -432,7 +432,7 @@ internal fun NexoBlePlugin.netBgConfigImpl(call: PluginCall) {
     // solicitud de contacto (NetBg.onReqEvent): todos mis contactos (NEXO ID → nombre: «ya es contacto» y el aviso de posible impostor),
     // a quién mandé yo una solicitud y desde cuándo la app ya no escucha su buzón
     val cfg = try { NetBgSaved.fromApp(call.data) } catch (e: NetBgSaved.BadConfig) { call.reject(e.message); return }
-    netBg().configure(cfg.me, cfg.relays, cfg.since, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags, cfg.ru, cfg.rh, cfg.sb, cfg.vis, cfg.una)
+    netBg().configure(cfg.me, cfg.relays, cfg.since, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags, cfg.ru, cfg.rh, cfg.sb, cfg.vis, cfg.una, cfg.mg, cfg.entera, cfg.at)
     netBg().gwHelp = cfg.gwHelp // 3323
     netBg().setAckKeys(HashMap(ackKeys))   // #87: para confirmar la ENTREGA (✓✓) con la app cerrada
     // 3192 (#87, dueño 17-11 «Ok»): y se guarda CIFRADA en el teléfono (solo si cambió) para que la escucha arranque aunque Android haya
@@ -448,12 +448,13 @@ internal fun NexoBlePlugin.netBgConfigImpl(call: PluginCall) {
 internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
     // 03-12: sin escucha viva (el proceso murió y la app arranca en frío) lo guardado en disco se recoge igual
     relevoRecoge() // antes de leer: lo que entre después cuenta como no recogido
-    val tanda = try { netBgShared?.daForApp() ?: NetForApp.daFile((appCtx ?: activity.applicationContext).filesDir) } catch (e: Exception) { NetForApp.Tanda(emptyList()) }
+    val ent = try { netBgShared?.let { NetBgOido.paraApp(it) } } catch (e: Exception) { null } // F-215: lo guardado y hasta dónde oyó a cada relé
+    val tanda = try { ent?.tanda ?: NetForApp.daFile((appCtx ?: activity.applicationContext).filesDir) } catch (e: Exception) { NetForApp.Tanda(emptyList()) }
     val arr = JSArray()
     for (s in tanda.evs) arr.put(s)
     // 3205: y los relés que soltó con datos móviles sin pedirles aún lo suyo (url → desde cuándo, ms): se lo pide la app (net_relays._bgGaps)
     val gaps = JSObject()
-    try { netBgShared?.drainGapsForApp()?.forEach { (u, at) -> gaps.put(u, at) } } catch (e: Exception) { }
+    try { ent?.gaps?.forEach { (u, at) -> gaps.put(u, at) } } catch (e: Exception) { }
     // Fase 1 (28-11): y las pausas de los relés que limitaron con la app oculta (la app no les manda nada hasta que venzan)
     val cool = JSObject()
     try { netBgShared?.pausesForApp()?.forEach { (u, p) -> cool.put(u, JSObject().put("kind", p.kind).put("n", p.n).put("at", p.at).put("hasta", p.hasta)) } } catch (e: Exception) { }
@@ -464,7 +465,8 @@ internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
     val sent = JSObject(); val cupo = JSObject()
     try { netBgShared?.sentForApp()?.forEach { (u, l) -> val a = JSArray(); l.forEach { a.put(it) }; sent.put(u, a) } } catch (e: Exception) { }
     try { netBgShared?.cupoForApp()?.forEach { (u, c) -> cupo.put(u, JSObject().put("cap", c.cap).put("at", c.at)) } } catch (e: Exception) { }
-    call.resolve(JSObject().put("events", arr).put("gaps", gaps).put("cool", cool).put("rx", rx).put("sent", sent).put("cupo", cupo).put("red", tanda.red).put("trozos", tanda.trozos))
+    val oido = JSObject(); ent?.oido?.forEach { (u, at) -> oido.put(u, at) }
+    call.resolve(JSObject().put("events", arr).put("oido", oido).put("gaps", gaps).put("cool", cool).put("rx", rx).put("sent", sent).put("cupo", cupo).put("red", tanda.red).put("trozos", tanda.trozos))
 }
 
 // 3268 (PRIORIDAD 1, fase 3; COLA 29): la app da la lista ENTERA de sus textos pendientes ya cifrados de punta a punta

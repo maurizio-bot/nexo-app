@@ -1,0 +1,132 @@
+import com.nexo.ble.NetBg
+import com.nexo.ble.NetBgOido
+import com.nexo.ble.NetBgSaved
+import com.nexo.ble.NetForApp
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.LinkedBlockingQueue
+import kotlin.test.*
+
+/**
+ * F-215: al pasar de la app al teléfono y al revés se volvía a bajar de cada relé lo ya recibido. Aquí, la app REAL (NetLink con sus conexiones,
+ * netbg_helper.mjs app), la escucha REAL (NetBg) y relés locales que cuentan lo que mandan. Las fechas de los sobres hacen de reloj: van minutos
+ * separadas y siempre fuera del margen contra relojes, así que nada depende de lo que tarde la máquina.
+ */
+class NetBgRelevoTest {
+    private class Proc(vararg a: String) {
+        val p: Process = ProcessBuilder(listOf("node", File("netbg_helper.mjs").absolutePath) + a).redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        val lines = CopyOnWriteArrayList<String>(); private val w = p.outputStream.bufferedWriter(); val pide = LinkedBlockingQueue<JSONObject>()
+        init { Thread { try { p.inputStream.bufferedReader().forEachLine { if (it.startsWith("PIDE ")) pide.add(JSONObject(it.drop(5))) else lines.add(it) } } catch (e: Exception) { } }.apply { isDaemon = true; start() } }
+        fun send(s: String) = synchronized(w) { w.write(s + "\n"); w.flush() }
+        fun ask(cmd: String?, prefix: String): String { val n = if (cmd == null) 0 else lines.size; if (cmd != null) send(cmd); var r: String? = null
+            Hecho.espera { r = lines.drop(n).firstOrNull { it.startsWith(prefix) || it.startsWith("ERROR ") }; r != null }
+            return assertNotNull(r, "no llegó «$prefix»").also { assertFalse(it.startsWith("ERROR "), it) }.removePrefix(prefix).trim() }
+        fun close() { p.destroy() }
+    }
+    private val A = "nxaaaaaaaa"; private val B = "nxbbbbbbbb"
+
+    private inner class Mesa(val n: Int) : AutoCloseable {
+        val relay = Proc("multi", "$n"); val app = Proc("app")
+        val urls = JSONArray(relay.ask(null, "URLS ")).let { a -> (0 until a.length()).map { a.getString(it) } }
+        val pkA = relay.ask("PK", "PK "); val pkB = app.ask(null, "PK ")
+        val dir: File = java.nio.file.Files.createTempDirectory("f215").toFile()
+        val avisos = CopyOnWriteArrayList<String>(); val dadas = CopyOnWriteArrayList<Map<String, Long>>() // las marcas que el teléfono dio a la app
+        val bg = NetBg({ _, _, id, _, _, _ -> avisos.add(id) }, { }).also { it.keep = NetForApp(File(dir, "red")) }
+        val t0 = System.currentTimeMillis() // las fechas se cuentan desde aquí
+        init { Thread { try { while (true) { val q = app.pide.take(); app.send(JSONObject().put("n", q.getInt("n")).put("r", plugin(q.getString("m"), q.getJSONObject("x"))).toString()) } } catch (e: Exception) { } }.apply { isDaemon = true; start() } }
+        // Lo que hace el plugin (netBgConfigImpl, netBgDrainImpl y PluginRelevo)
+        private fun plugin(m: String, x: JSONObject): JSONObject = when (m) {
+            "config" -> { NetBgSaved.apply(bg, NetBgSaved.Saved(NetBgSaved.fromApp(x), HashMap())); JSONObject() }
+            "drain" -> NetBgOido.paraApp(bg).let { e -> dadas.add(e.oido); JSONObject().put("events", JSONArray(e.tanda.evs)).put("gaps", JSONObject(e.gaps)).put("oido", JSONObject(e.oido)) }
+            else -> { bg.stop(); JSONObject().put("seguia", true) }
+        }
+        fun abre(haceMin: Int, lagS: Int = 0) { app.ask(JSONObject().put("abre", JSONObject().put("me", B).put("relays", JSONArray(urls)).put("lastSeen", t0 - haceMin * 60_000L).put("oye", true).put("lagS", lagS)
+            .put("contacts", JSONArray().put(JSONObject().put("nx", A).put("name", "Ana").put("pk", pkA)))).toString(), "ABIERTA") }
+        fun est() = JSONObject(app.ask("{\"est\":1}", "EST "))
+        fun got(): List<String> = est().getJSONArray("got").let { a -> (0 until a.length()).map { a.getString(it) } }
+        fun appOye(k: Int) = assertTrue(Hecho.espera { est().let { it.getInt("vivos") >= k && it.getInt("va") == 0 } }, "la app oye $k: ${est()}")
+        fun oculta(k: Int) { app.ask("{\"oculta\":1}", "OCULTA"); bg.setNet("wifi"); bg.start(); assertTrue(Hecho.escucha(bg, k), "el teléfono oye $k") }
+        fun vuelve(k: Int) { bg.relevo = true; app.ask("{\"vuelve\":1}", "VUELVE"); appOye(k) }
+        fun manda(id: String, haceS: Int, en: List<Int>, hola: Boolean = false) { val ago = haceS + (System.currentTimeMillis() - t0) / 1000
+            val o = JSONObject().apply { if (hola) put("hola", id) }.put("from", A).put("to", B).put("toPk", pkB).put("ago", ago).put("only", JSONArray(en)).put("p", JSONObject().put("type", "chat").put("msgId", id).put("content", "hola $id " + "x".repeat(400)).toString())
+            assertEquals(en.size, JSONArray(relay.ask(JSONObject().put("send", o).toString(), "PUBLISHED ")).length(), id) }
+        fun sirvio(): Pair<Int, Int> = JSONArray(relay.ask("STATS", "STATS ")).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.let { l -> Pair(l.sumOf { it.getInt("ev") }, l.sumOf { it.getInt("by") }) } }
+        fun quieto() { var a = sirvio(); Hecho.espera { Thread.sleep(250); val b = sirvio(); (a == b).also { a = b } } } // el otro relé también acabó de mandar
+        fun entra(id: String, que: String) = assertTrue(Hecho.espera(20_000) { id in got() }, "$que: ${got()}")
+        fun avisa(id: String) = assertTrue(Hecho.espera(20_000) { id in avisos }, "el teléfono avisa de $id: $avisos")
+        fun fecha(haceS: Int) = t0 - haceS * 1000L
+        override fun close() { try { bg.stop() } catch (e: Exception) { }; relay.close(); app.close(); dir.deleteRecursively() }
+    }
+
+    // R1: 5 pasos con 3 relés; el 3.º, caído hace 3 h. Cada sobre baja una vez por relé (el que lo oye en vivo); al cambiar de manos, solo el margen
+    @Test fun r1_noSeVuelveABajarLoMismo() = Mesa(3).use { m ->
+        val dos = listOf(0, 1); val todos = ArrayList<String>()
+        m.manda("solo2", 9500, listOf(2)); m.relay.ask("{\"down\":2}", "DOWN ")
+        for (i in 0 until 14) m.manda("viejo$i".also { todos.add(it) }, 10_600 - i * 100, dos)
+        m.abre(180); m.appOye(2); assertTrue(Hecho.espera { m.got().containsAll(todos) }, "lo guardado entra"); m.quieto()
+        val rep = ArrayList<Pair<Int, Int>>()
+        for (p in 0 until 5) {
+            val (e0, b0) = m.sirvio()
+            m.oculta(2)
+            val nuevos = (0 until 10).map { "p${p}n$it" }; nuevos.forEachIndexed { i, id -> m.manda(id, 7800 - p * 1200 - i * 100, dos) }
+            assertTrue(Hecho.espera { m.avisos.containsAll(nuevos) }, "el teléfono avisa: ${m.avisos}")
+            m.vuelve(2); assertTrue(Hecho.espera { m.got().containsAll(nuevos) }, "lo del teléfono entra"); todos.addAll(nuevos); m.quieto()
+            val (e1, b1) = m.sirvio(); val utiles = nuevos.size * 2
+            rep.add(Pair(e1 - e0 - utiles, (b1 - b0) * (e1 - e0 - utiles) / maxOf(1, e1 - e0)))
+        }
+        println("F215 repetidos por paso (sobres, bytes): $rep")
+        // el relé que volvió se pone al día una vez
+        m.relay.ask("{\"up\":2}", "UP "); m.oculta(3); assertTrue(Hecho.espera { "solo2" in m.avisos }, "lo que solo tenía el caído"); m.vuelve(3)
+        assertTrue(Hecho.espera { "solo2" in m.got() }, "y entra en la app"); todos.add("solo2")
+        assertEquals(todos.sorted(), m.got().filter { !it.startsWith("saludo") }.sorted(), "todo, una vez")
+        assertEquals(m.avisos.distinct(), m.avisos.toList(), "sin avisos repetidos")
+        // margen de 2 min y un sobre cada 100 s: como mucho 2 por relé en cada cambio de manos (ida y vuelta): 8 por paso.
+        // Si un relé acepta la primera etiqueta mientras el teléfono aún se identifica, le sirve esos 2 otra vez: según la carga de la máquina. Antes del arreglo, 24 a 36
+        assertTrue(rep.all { it.first <= 12 } && rep.sumOf { it.first } <= 50, "sobres repetidos por paso: $rep")
+    }
+
+    private val dos = listOf(0, 1)
+    private fun mesa(lagS: Int = 0, f: (Mesa) -> Unit) = Mesa(2).use { m -> m.manda("a", 6000, dos); m.abre(110, lagS); m.appOye(2); m.entra("a", "lo guardado"); f(m) }
+
+    // R2: el saludo lo contesta el teléfono, pero trae dónde lee, su ficha, su clave o su toque: también le llega a la app
+    @Test fun r2_elSaludoTambienLlegaALaApp() = mesa { m ->
+        m.oculta(2); m.manda("s1", 400, dos, hola = true); m.manda("b", 100, dos); m.avisa("b"); m.vuelve(2); m.entra("b", "lo del teléfono"); m.entra("saludo:s1", "el saludo")
+    }
+    // R3: con el disco lleno lo que llega queda solo en memoria: ninguna marca pasa de ahí, así que la app lo vuelve a pedir si algo falla
+    @Test fun r3_conElDiscoLlenoNoSubeLaMarca() = mesa { m ->
+        m.bg.keep = NetForApp(File(m.dir, "lleno"), 2)
+        m.oculta(2); for (i in 0 until 5) m.manda("d$i", 3000 - i * 300, dos)
+        m.avisa("d4"); m.vuelve(2); for (i in 0 until 5) m.entra("d$i", "todo entra")
+        val max = m.dadas.flatMap { it.values }.maxOrNull(); assertNotNull(max, "da marcas"); assertTrue(max <= m.fecha(2400) + 1000, "la marca se queda en lo que no se guardó: $max > ${m.fecha(2400)}")
+    }
+    // R4: la conexión del teléfono con un relé murió callada: lo que ese relé guardaba no se da por oído aunque otro entregue después
+    @Test fun r4_laConexionMudaDelTelefono() = mesa { m ->
+        m.oculta(2); m.manda("b", 4000, dos); m.avisa("b"); m.quieto()
+        m.relay.ask("{\"muda\":0}", "MUDA "); val ws = Hecho.reles(m.bg).first { it.url == m.urls[0] }.ws!!
+        ws.javaClass.getDeclaredField("vida").let { it.isAccessible = true; it.setLong(ws, m.fecha(3500)) } // las fechas hacen de reloj
+        m.manda("solo0", 3000, listOf(0)); m.manda("c", 1000, listOf(1)); m.avisa("c"); m.vuelve(2); m.entra("solo0", "lo que solo tenía el relé mudo")
+    }
+    // R5: y si la que murió era la de la app, lo pide el teléfono al ocultarse ella
+    @Test fun r5_laConexionMudaDeLaApp() = mesa { m ->
+        m.relay.ask("{\"muda\":0}", "MUDA "); m.manda("solo0", 3000, listOf(0)); m.manda("c", 1000, listOf(1)); m.entra("c", "en vivo")
+        m.oculta(2); m.avisa("solo0"); m.vuelve(2); m.entra("solo0", "y entra en la app")
+    }
+    // R6: un relé que abre y no contesta: no se da por oído
+    @Test fun r6_unReleQueNoContesta() = mesa { m ->
+        m.relay.ask("{\"calla\":0,\"si\":true}", "CALLA "); m.oculta(1); m.manda("solo0", 3000, listOf(0)); m.manda("c", 1000, listOf(1)); m.avisa("c")
+        m.relay.ask("{\"calla\":0,\"si\":false}", "CALLA "); m.vuelve(2); m.entra("solo0", "lo que solo tenía el que callaba")
+    }
+    // R7: un contacto con el reloj 5 min atrás escribe justo en el cambio de manos: el margen aprendido vale también para el teléfono
+    @Test fun r7_relojAtrasadoEnElCambioDeManos() = mesa(lagS = 300) { m ->
+        m.manda("b", 2000, dos); m.entra("b", "en vivo")
+        m.app.ask("{\"oculta\":1}", "OCULTA"); m.manda("tarde", 2290, dos); m.bg.setNet("wifi"); m.bg.start(); m.avisa("tarde"); m.vuelve(2); m.entra("tarde", "y entra en la app")
+    }
+    // R8: la escucha arranca sin una configuración nueva de la app (Android la congeló antes): no sabe desde dónde empezó y no da marcas
+    @Test fun r8_sinConfiguracionNuevaNoHayMarcas() = mesa { m ->
+        m.oculta(2); m.manda("b", 4000, dos); m.avisa("b"); m.vuelve(2); m.entra("b", "lo del teléfono"); assertTrue(m.dadas.any { it.isNotEmpty() }, "con ella, sí")
+        assertTrue(Hecho.espera { !m.bg.running }); NetBgOido.paraApp(m.bg)
+        m.bg.start(); assertTrue(Hecho.escucha(m.bg, 2)); assertTrue(NetBgOido.paraApp(m.bg).oido.isEmpty(), "sin ella, ninguna"); m.bg.stop(); assertTrue(NetBgOido.paraApp(m.bg).oido.isEmpty(), "ni al parar")
+    }
+}
