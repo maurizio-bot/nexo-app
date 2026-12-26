@@ -1,8 +1,8 @@
-# Pendientes (cuenta única; la lleva coordinación) · corte 26-12 12:42 UTC, APK 3909
-Por hacer: **11** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **9** · total: **20**. El detalle de cada una, en COLA_S y COLA_F.
+# Pendientes (cuenta única; la lleva coordinación) · corte 26-12 19:46 UTC, APK 3919
+Por hacer: **10** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **9** · total: **19**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (6):** F-207 (letrero de Bluetooth apagado en el chat) · F-208 (audio y calcomanía que no despiertan como el texto) · F-206 (un teléfono quieto no se reconoce de cerca) · F-100 (segundo servicio) · F-107 · F-38
-- **Pantallas, medidas y textos (1):** F-102 (medir en teléfonos)
+- **Mensajes, llamadas y caminos (6):** F-209 (un aviso interno se ve como mensaje) · F-208 (audio y calcomanía que no despiertan como el texto) · F-206 (un teléfono quieto no se reconoce de cerca) · F-100 (segundo servicio) · F-107 · F-38
+- **Pantallas, medidas y textos (0)**
 - **Funciones nuevas, en marcha (9; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-104 (falta la señal; «Bloquear» salió en la 3893) · F-106 · F-159 (guardar y llevar copias)
 
 **REGLA (dueño 26-12, segunda vez): cada APK CIERRA mínimo DOS pendientes. Una parte de un pendiente no cuenta.** Al publicar una APK se quita de aquí lo que salió y se corrige la cuenta; lo nuevo entra aquí y en su cola a la vez.

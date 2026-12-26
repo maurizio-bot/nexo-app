@@ -615,6 +615,9 @@ object OutboxChallenge {
     }
     private val N = Regex("^[0-9a-f]{16,64}$"); private val NX = Regex("^nx[0-9a-z]{8}$")
 
+    /** F-209: ¿es un reto? Lo atiende siempre el nativo y no es un mensaje. El tipo, el del paquete: no basta con que el texto lo lleve dentro. */
+    fun es(json: String): Boolean = json.length < 400 && json.contains("\"type\":\"oc\"") && try { JSONObject(json).opt("type") == "oc" } catch (e: Exception) { false }
+
     /** El reto que se le manda a [nx]; null = lo entiende sin nombre pero su clave no se puede leer ahora: no se manda ninguno. */
     fun reto(n: String, me: String, nx: String, key: ByteArray?): String? {
         val o = JSONObject().put("v", 1).put("type", "oc").put("n", n); val yo = me.trim().lowercase()

@@ -643,6 +643,7 @@ class NativePhone {
     if (this.closedMode) { this._closedReceive('lan:' + from, content); return; }
     this._bgNotify(content, null, from); this.emit('onLanMessage', { nx: from, content });
   }
+  static esReto(json) { if (json.length >= 400 || json.indexOf('"type":"oc"') < 0) return false; try { return JSON.parse(json).type === 'oc'; } catch (e) { return false; } }
   _retoTag(k, f) { return nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + f).digest().subarray(0, 12).toString('base64'); }
   // OutboxChallenge.answer: el reto de siempre (dice quién pregunta) y el de SEG-S (no lo dice: se prueban las claves de los contactos)
   _retoResp(json, sinApp, lan) {
@@ -919,7 +920,9 @@ class NativePhone {
         try { const o = JSON.parse(ex.json); if (o.type === 'ping' && o.pingId) { this.stats.nativePongs = (this.stats.nativePongs || 0) + 1; this._sendChunkedOrSingle(mac, JSON.stringify({ v: 1, type: 'pong', pingId: o.pingId, ts: Date.now(), fromNexoId: String(this.advertisingId || '').toLowerCase(), nb: 1 })); } } catch (e) {}
       }
       // Kotlin 3A (nativeChallenge / SinAppCore): el reto de la bandeja del otro lo contesta siempre el nativo, con la firma de la pareja
-      if (ex.json.length < 400 && ex.json.indexOf('"type":"oc"') >= 0) { const a = this._retoResp(ex.json); if (a) this._sendChunkedOrSingle(mac, a); }
+      // F-209 (OutboxChallenge.es): atendido, no sube a la app ni avisa. opts.internoSube: el nativo de antes (≤ 3919)
+      const isOc = NativePhone.esReto(ex.json);
+      if (isOc) { const a = this._retoResp(ex.json); if (a) this._sendChunkedOrSingle(mac, a); }
       // Kotlin 3269 (OutboxBle.heard): con la app dormida o cerrada, lo pendiente de la bandeja de salida sale también por este enlace
       if (!this.opts.noOutboxBle && (this.appActive === false || this.jsFrozen || this.closedMode) && ex.json.length < 6000) this._outboxHeard(mac, ex.json);
       // Kotlin 3012 nativeKx: con la app en segundo plano/congelada o cerrada, el nativo contesta «quién soy» (la tarjeta que le dejó
@@ -928,7 +931,7 @@ class NativePhone {
         this._kxCardAt = this._kxCardAt || new Map();
         if (Date.now() - (this._kxCardAt.get(mac) || 0) >= 8000) { this._kxCardAt.set(mac, Date.now()); this.stats.nativeKx = (this.stats.nativeKx || 0) + 1; this._sendChunkedOrSingle(mac, this.kxCard); }
       }
-      if (isLp) { /* no es un mensaje: ni aviso, ni buzón, ni a la app */ }
+      if (isLp || (isOc && !this.opts.internoSube)) { /* no es un mensaje: ni aviso, ni buzón, ni a la app */ }
       else if (this.loseRx) this.stats.lostRx = (this.stats.lostRx || 0) + 1; // vuelta perdida (setLoseRx): no llega a la app
       else if (this.closedMode) this._closedReceive(fromAddress, ex.json);
       else { this._bgNotify(ex.json, fromAddress); this.emit('onPayloadReceived', { deviceId: fromAddress, content: ex.json, data: ex.json, source, timestamp: Date.now(), reassembled: true }); }

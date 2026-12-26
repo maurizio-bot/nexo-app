@@ -3,6 +3,7 @@ import { initSinSello } from './ui/sello_oculto.js'; import { esNotas } from './
 import { rxClave } from './core/id_autor.js'; import { meMenciona } from './ui/menciones_texto.js'; import { mencionesOn } from './ui/chat_mute.js'; import { isBlocked } from './ui/bloqueo.js'; // D-1
 import { rxMarca, rxTrasGuardar } from './ui/rx_disco.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
+import { internoRecibido, sinRemitente } from './core/interno.js'; // F-209
 import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId, _vista } from './ui/chat_format.js';
 import { isGroupId, parseGroupEnvelope, groupAttachment, pideGrupos } from './ui/groups.js'; import { sinLocales } from './ui/ble_ack_shared.js';
 import { openGroupChat } from './ui/groups_ui.js';
@@ -162,6 +163,7 @@ function _openChatFromNotification(deviceId) {
 function _handleIncomingMessage(msg) {
   try {
     if (!msg) return;
+    if (internoRecibido(msg) || sinRemitente(msg)) { console.warn('[MAIN] Interno o sin remitente: descartado'); return; } // F-209 (i18n-ok: registro)
     // S1: lo que la sincronía pidió porque me faltaba se dibuja en su lugar (hora de quien lo escribió), no al final
     if (!msg.fromVault && !msg._own) { try { var sa = window.bleInterface && window.bleInterface.ackSystem, wts = sa && sa.syncPlaceIncoming ? sa.syncPlaceIncoming(msg.msgId || msg.messageId) : 0; if (wts) { msg.timestamp = wts; msg._syncOld = true; } } catch (e) {} }
     if (msg.fromVault === true) {
@@ -175,18 +177,6 @@ function _handleIncomingMessage(msg) {
           var protoCheck = JSON.parse(trimmed);
           if (protoCheck.jump && typeof protoCheck.jump.ttl === 'number') {
             console.warn('[MAIN] Protocol wrapper v1 con jump descartado:', protoCheck.msgId);
-            return;
-          }
-          if (protoCheck.type === 'chat_meta' || protoCheck.type === 'chat_chunk' ||
-              protoCheck.type === 'file_meta' || protoCheck.type === 'file_chunk' ||
-              protoCheck.type === 'file_resume' || protoCheck.type === 'ack' ||
-              protoCheck.type === 'read_receipt' || protoCheck.type === 'ping' || protoCheck.type === 'kx' ||
-              protoCheck.type === 'rt' || protoCheck.type === 'rk' || protoCheck.type === 'rq' || protoCheck.type === 'rp' ||
-              /^(w[qanfxsk]|l[qanx]|y[qankx])$/.test(protoCheck.type || '') || /^(f[poqdsvanerkcywz]|fq[crnp])$/.test(protoCheck.type || '') ||
-              protoCheck.type === 'pong' ||
-              protoCheck.t === 'c' || protoCheck.t === 'f' || protoCheck.t === 'n' ||
-              protoCheck.t === 'a' || protoCheck.t === 'ba' || protoCheck.t === 'ss' || protoCheck.t === 'sr' || protoCheck.t === 'sd') {
-            console.warn('[MAIN] Protocol JSON defensively dropped:', protoCheck.type || protoCheck.t);
             return;
           }
         } catch (e) {}

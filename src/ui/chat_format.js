@@ -3,6 +3,7 @@
  * chat abierto, tipo de mensaje (respuesta, reenviado, acción), texto plano y vista previa sin partir emojis, nombres,
  * buscar un mensaje en pantalla y orden de los estados (enviando → enviado → entregado → leído).
  */
+import { vistaInterna } from '../core/interno.js';
 import { corta } from './corta.js';
 import { vaultLoadContacts, vaultLoadMessages } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
@@ -132,6 +133,7 @@ export function _vista(msg, n) {
 }
 // Un texto ya recortado (así quedó guardado en los teléfonos), solo o tras «Ana: » en un grupo. Un texto normal con llaves no se toca.
 export function _sinCodigo(s) {
+  if (vistaInterna(s)) return ''; // F-209
   return String(s == null ? '' : s).replace(/\{"type":"attachment"(?:,"attachmentType":"([a-z]*)"?)?[\s\S]*$/, function(_, k) { return _PREVIEW_BY_TYPE[k] || t('chat_file', '📎 Archivo'); });
 }
 
