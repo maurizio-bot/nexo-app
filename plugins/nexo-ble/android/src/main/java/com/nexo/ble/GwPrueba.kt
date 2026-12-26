@@ -96,7 +96,8 @@ object GwPrueba {
             val raiz = raices.firstOrNull { r -> r.encoded.contentEquals(c.last().publicKey.encoded) || try { c.last().verify(r); true } catch (_: Exception) { false } } ?: return "raíz desconocida"
             // Lo que dice el chip, solo en el primero: quien tenga una llave buena podría firmar con ella otra que diga lo que quiera
             if ((1 until c.size).any { c[it].getExtensionValue(EXT) != null }) return "lo firma otra llave"
-            if (revocadas != null && c.any { it.serialNumber.toString(16) in revocadas }) return "revocada"
+            // La lista mezcla números en hexadecimal y en decimal (hoy, la mitad): se miran los dos
+            if (revocadas != null && c.any { it.serialNumber.toString(16) in revocadas || it.serialNumber.toString() in revocadas }) return "revocada"
             // Fechas: con la raíz RSA hay cadenas vencidas que Google da por buenas; con la nueva, sí. La del primero la pone la app
             if (raiz.algorithm != "RSA" && (1 until c.size).any { ahora < c[it].notBefore.time - DIA_MS || ahora > c[it].notAfter.time + DIA_MS }) return "vencida"
             val x = Der.lee(c[0].getExtensionValue(EXT) ?: return "sin lo que dice el chip")
@@ -124,7 +125,7 @@ object GwPrueba {
     }
 
     /**
-     * La lista de llaves de fábrica retiradas que publica Google (android.googleapis.com/attestation/status): sus números de serie en hexadecimal, sin
+     * La lista de llaves de fábrica retiradas que publica Google (android.googleapis.com/attestation/status): sus números de serie, en hexadecimal o en decimal, sin
      * ceros delante. Las suspendidas cuentan igual. null = no es esa lista: vacía o rota no puede pasar por «ninguna retirada».
      */
     fun leeRevocadas(json: String): Set<String>? = try {
