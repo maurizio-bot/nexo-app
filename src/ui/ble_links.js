@@ -417,11 +417,13 @@ export const BLE_LINK_METHODS = {
     var cur = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
     if (info.kind === 'gone') { if (info.sgK) llegaFuera(nx, pk, info.ts); return; } // F-90 (nunca abre una solicitud)
     if (cur) { // ya es contacto
-      if (info.va && !isBlocked(nx)) self._guardaVale(nx, info.va); // F-104
+      if (info.va) self._guardaVale(nx, info.va); // F-104 (bloqueado también: no sale nada, y si lo desbloqueo ya no volvería a llegar)
       // F-90: firmado con la clave que tengo suya: me tiene, o quiere agregarme otra vez. Yo lo conservo: eso es mi «sí» (de cerca ya era así)
       if (cur.publicKey && pk === cur.publicKey && info.sgK) {
         if (info.kind === 'req' && !info.bc && !isBlocked(nx) && !info.near && self.net && self._reqFlood(nx, true)) self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { sealTo: pk }).catch(function() {});
+        var debo = info.kind === 'acc' && self._reqStore('nexo_req_out').some(function(x) { return x.id === nx && !x.cv; }); // antes de meTiene, que la quita
         meTiene(self, nx, pk, info.ts, info.kind === 'req');
+        if (debo) valePende(self, nx, true); // F-104: lo agregué por otro lado antes de su «sí»
         return;
       }
       // Seguridad 07-12 (punto 2e): con OTRA clave nunca se sustituye: va al flujo de «clave cambiada» de siempre, y solo si la solicitud

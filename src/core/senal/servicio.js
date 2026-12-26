@@ -35,7 +35,7 @@ function _s() {
   if (_st) return _st;
   var raw = null; try { raw = localStorage.getItem(KEY); _st = _lee(JSON.parse(raw || '{}')); } catch (e) { _st = {}; }
   _guard = _guard || storeGuard(FILE, _guarda); _carga = Promise.resolve();
-  if (raw) _guard.done(); else { var pl = _plugin(); if (pl && typeof pl.loadFromFile === 'function') _carga = _guard.load(pl, function(o) { _st = Object.assign(_lee(o), _st); }); }
+  if (raw) _guard.done(); else { var pl = _plugin(); if (pl && typeof pl.loadFromFile === 'function') _carga = _guard.load(pl, function(o) { o = _lee(o); var q = Object.assign({}, o.q, _st.q), u = Object.assign({}, o.u, _st.u); _st = Object.assign(o, _st); _st.q = q; _st.u = u; }); }
   return _st;
 }
 function _guarda() {
@@ -43,6 +43,8 @@ function _guarda() {
   try { localStorage.setItem(KEY, s); } catch (e) {}
   if (p && typeof p.saveToFile === 'function' && !_guard.hold()) { try { Promise.resolve(p.saveToFile({ filename: FILE, content: s })).catch(function() {}); } catch (e) {} }
 }
+/** Cuando ya se leyó lo guardado. */
+export function senalCargado() { _s(); return _carga; }
 /** El estado guardado (lo comparte senalar.js) y guardarlo. */
 export function senalEstado() { return _s(); }
 export function senalGuarda() { _guarda(); }
@@ -51,11 +53,11 @@ export function senalPublica(p) { if (P_RE.test(p)) _s().p = p; }
 /** Pruebas: como al abrir la app de nuevo. */
 export function reiniciaSenal() { _st = null; _guard = null; _pide = null; _s(); return _carga; }
 
-/** Una petición, con f (fetch o el camino por Tor), y lo que saque `lee` de la respuesta. Con tope de tiempo: si se cuelga, falla y se sigue. */
-export async function senalManda(f, url, cuerpo, lee) {
+/** Una petición, con f (fetch o el camino por Tor), y lo que saque `lee` de la respuesta. Con tope de tiempo (mayor por Tor, que tarda en estar listo): si se cuelga, falla y se sigue. */
+export async function senalManda(f, url, cuerpo, lee, tope) {
   var corta = null;
   try {
-    return await Promise.race([Promise.resolve(f(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(cuerpo) })).then(lee), new Promise(function(_, no) { corta = setTimeout(function() { no(new Error('tope')); }, TOPE_MS); })]);
+    return await Promise.race([Promise.resolve(f(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(cuerpo) })).then(lee), new Promise(function(_, no) { corta = setTimeout(function() { no(new Error('tope')); }, tope || TOPE_MS); })]);
   } finally { clearTimeout(corta); }
 }
 /** Una pregunta al servicio → { status, d }. Con «Usar Tor siempre» no sale (por ahí no vuelve la respuesta, y directo no va nunca). */

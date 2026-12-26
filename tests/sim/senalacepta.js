@@ -1,7 +1,8 @@
 // F-104: el vale llega solo al aceptar (src/ui/senal_vale.js). Tres teléfonos por internet, con los relés de mentira y la app entera.
 //  P1 A le pide a B por ID a secas: la solicitud va sin vale; al quedar los dos, el contacto de B tiene el vale de A · P2 a nadie se le abre nada
 //  de más, no se empieza de nuevo el cifrado y se siguen escribiendo · P3 sale una vez, y ninguna si la solicitud ya llevaba la clave · P4 los dos se piden por ID:
-//  cada uno tiene el vale del otro · P5 sin poder salir al confirmar, sale luego · P6 una aceptación con vale de quien no tengo no abre nada
+//  cada uno tiene el vale del otro · P5 sin poder salir al confirmar, sale luego · P7 agregado antes por
+//  una tarjeta: también llega · P8 si no sale, se espera cada vez más · P9 a quien tengo bloqueado se lo guardo sin decir nada · P6 una aceptación con vale de quien no tengo no abre nada
 // Uso: node senalacepta.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -51,7 +52,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info !== undefined ? ' ' + JSON.stringify(info).slice(0, 300) : '')); };
   const vaDe = (p, id) => { const c = hasContact(p, id); return (c && c.va) || null; }, bandeja = (p) => p.bi.pendingRequests().map((x) => x.id);
   // lo que manda cada uno a los buzones de solicitudes, y lo que deja de poder salir
-  const sale = [], corta = new Set(); [A, B, C].forEach((p) => { const f = p.bi.net.sendRequest; p.bi.net.sendRequest = function(to, t, n, x) { if (corta.has(p)) return Promise.reject(new Error('sin red')); sale.push(p.name + String(to).toLowerCase().slice(-2) + t); return f.call(this, to, t, n, x); }; });
+  const sale = [], corta = new Set(); [A, B, C].forEach((p) => { const f = p.bi.net.sendRequest; p.bi.net.sendRequest = function(to, t, n, x) { if (corta.has(p)) return Promise.reject(Object.assign(new Error('sin red'), { code: 'NET_DOWN' })); sale.push(p.name + String(to).toLowerCase().slice(-2) + t); return f.call(this, to, t, n, x); }; });
   const cuantas = (p, id, t) => sale.filter((x) => x === p.name + id.slice(-2) + t).length, aviso = { A: 0, B: 0, C: 0 };
   [A, B, C].forEach((p) => p.win.addEventListener('nexo:ble:reqIncoming', (e) => { if (e.detail && e.detail.id) aviso[p.name]++; }));
   const pide = async (p, q, idP, idQ, x) => { await p.bi.addByNexoId(idQ, x && x.ic, x && x.x).catch((e) => logs.push('[' + p.name + '] add ' + e.message)); return waitFor(() => bandeja(q).includes(idP), 15000); };
@@ -83,6 +84,21 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     const pon = (p, id, f) => { const l = p.win.vaultLoadContacts(); l.filter((c) => String(c.nexoId || c.deviceUUID).toLowerCase() === id).forEach(f); p.win.vaultSaveContacts(l); };
     pon(B, idC, (c) => { delete c.va; }); pon(C, idB, (c) => { c.vp = Date.now() - 120000; }); corta.add(C); C.bi.net.senalPide(); await sleep(600); const falta = (hasContact(C, idB) || {}).vp > 0 && !vaDe(B, idC);
     corta.clear(); C.bi.net.senalPide(); ok('P5_sin_red_sale_luego', falta && await waitFor(() => !!vaDe(B, idC) && !(hasContact(C, idB) || {}).vp, 10000), [falta, sale.slice(l4)]);
+
+    // P8: el relé no lo admite: no se insiste en cada repaso. Y si el vale no se puede hacer, no sale una aceptación de más
+    pon(C, idB, (c) => { c.vp = Date.now() - 120000; }); const l8 = sale.length, f8 = C.bi.net._publish; C.bi.net._publish = async () => { throw new Error('lleno'); }; for (let i = 0; i < 6; i++) { C.bi.net.senalPide(); await sleep(250); }
+    C.bi.net._publish = f8; const veces = sale.slice(l8).filter((x) => x === 'C' + idB.slice(-2) + 'acc').length, debe8 = (hasContact(C, idB) || {}).vp > 0; pon(C, idB, (c) => { delete c.vp; });
+    ok('P8_si_no_sale_se_espera', veces === 1 && debe8, [veces, debe8]);
+    // P7: C le pide a A (que ya no lo tiene) por ID, y antes del «sí» lo agrega por una tarjeta de otro
+    const kC = hasContact(B, idC).publicKey, borra = (p, id) => p.win.vaultSaveContacts(p.win.vaultLoadContacts().filter((c) => String(c.nexoId || c.deviceUUID).toLowerCase() !== id)); borra(C, idA); borra(A, idC); if (C.bi._kxPeers) C.bi._kxPeers.delete(idA); const l7 = sale.length;
+    C.bi._reqSave('nexo_req_out', [{ id: idA, at: Date.now() }]); C.bi.addSharedContacts([{ nexoId: idA, name: 'A', publicKey: kA, nt: 1 }], null); A.bi.addSharedContacts([{ nexoId: idC, name: 'C', publicKey: kC, nt: 1 }], null);
+    pon(C, idA, (c) => { c.sinMi = Date.now() - 5000; c.sinMiAt = c.sinMi; }); // y entre medias supo que A no lo tenía
+    C.bi._onNetRequest({ kind: 'acc', id: idA, pk: kA, name: 'A', n3: true, sgOk: true, sgK: true, idk: true, sealed: true, ts: Date.now() });
+    ok('P7_agregado_por_tarjeta_tambien', await waitFor(() => !!vaDe(A, idC), 8000) && cuantas(C, idA, 'acc') === 1, sale.slice(l7));
+    // P9: B tiene a C bloqueado cuando le llega
+    const vC = vaDe(B, idC); pon(B, idC, (c) => { delete c.va; }); B.win.__nexoBlock.set(idC, true, 'C'); const n9 = sale.length;
+    B.bi._onNetRequest({ kind: 'acc', id: idC, pk: kC, name: 'C', n3: true, n4: true, va: vC, sgOk: true, sgK: true, idk: true, sealed: true, ts: Date.now() }); await sleep(200); const g9 = !!vaDe(B, idC), sigue = B.win.__nexoBlock.isBlocked(idC); B.win.__nexoBlock.set(idC, false);
+    ok('P9_bloqueado_se_guarda', !!vC && g9 && sigue && bandeja(B).length === 0 && sale.slice(n9).filter((x) => x[0] === 'B').length === 0, [!!vC, g9, sigue, sale.slice(n9)]);
 
     // B borra a A sin que A lo sepa todavía: su aceptación con vale no le abre una solicitud
     const nB = aviso.B; const ev = { kind: 'acc', id: idA, pk: kA, name: 'A', n3: true, n4: true, va: v, sgOk: true, sgK: true, idk: true, sealed: true, ts: Date.now() };

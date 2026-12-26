@@ -45,7 +45,7 @@ const LOG = console.log;
     const [n1, n2] = cable.map((t) => JSON.parse(t)); r.bytes_cerca = [cable[0].length, cable[1].length];
     const mira = async (q) => { libreta = cs(ids); bi._reqSeen = new Map(); bi._reqSave('nexo_req_in', []); const f = new Promise((res) => { bi._onNetRequest = function(e) { BL.BLE_LINK_METHODS._onNetRequest.call(this, e); res(); }; }); bi._onNearReq('AA:BB', q); await f; delete bi._onNetRequest; return bi._reqStore('nexo_req_in')[0]; };
     const f1 = await mira(n1), f2 = await mira(n2);
-    ok('C11_de_cerca_selladas', !!f1.va && !f1.mc && /^S1:/.test(n2.x4) && !!f2.va && num(f2) === 2, JSON.stringify([!!f1.va, !!f1.mc, String(n2.x4).slice(0, 9), num(f2)]));
+    ok('C11_de_cerca_selladas', f1.id === A && !f1.va && !f1.mc && !JSON.stringify(n1).includes('"mc') && /^S1:/.test(n2.x4) && !!f2.va && num(f2) === 2, JSON.stringify([!!f1.va, !!f1.mc, String(n2.x4).slice(0, 9), num(f2)]));
     // lo que B le contesta no lleva nada de esto
     pub.length = 0; const tr = tel(B, { _publish: async (ev) => { pub.push(ev); return true; } }); await tr.sendRequest(A, 'acc', 'Beto', { sealTo: PK });
     const resp = JSON.parse(await C.e2eOpenAnon(pub[0].content)); ok('C9_quien_pide_no_recibe_nada', !('x4' in resp) && !/mc|comun/.test(Object.keys(resp).join()), Object.keys(resp).join());

@@ -65,6 +65,7 @@ const LOG = console.log;
     libreta = []; b = nuevo(); await red(b)._onReq(p1); await b.acceptRequest(SID).catch(() => {});
     const c9 = libreta[0] || {}, enCopia = CD.cuentaContactos(libreta), vuelta = CD.cuentaContactosRecuperados({ contacts: JSON.parse(JSON.stringify(enCopia)) }, 1)[0] || {};
     ok('V9_aceptar_lo_guarda_y_va_en_la_copia', !!c9.va && c9.va.s === s.s && !!vuelta.va && vuelta.va.s === s.s && vuelta.va.f === s.f && vuelta.va.k === PK, JSON.stringify([c9.va, vuelta.va]));
+    const debo = CD.cuentaContactosRecuperados({ contacts: JSON.parse(JSON.stringify(CD.cuentaContactos([{ nexoId: 'nx5r0000cc', name: 'C', publicKey: PK, vp: 77 }]))) }, 1)[0] || {}; ok('V9c_si_le_debo_el_mio_va_en_la_copia', debo.vp === 77, debo.vp);
     ok('V9b_sin_vale_la_copia_no_cambia', !('va' in JSON.parse(JSON.stringify(CD.cuentaContactos([{ nexoId: 'nx5r0000cc', name: 'C' }])[0]))));
     // de cerca: el paquete de verdad que sale por el enlace directo
     let cable = ''; const mio = Object.assign(Object.create(BN.BLE_NEARREQ_METHODS), { localNexoId: SID, localDeviceName: 'Ana', _sendMessageNative: async (d, t) => { cable = t; } });

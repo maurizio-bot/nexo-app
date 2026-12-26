@@ -5,7 +5,7 @@ import { e2eIdentidadDesde, e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } 
 import { sha256 } from '@noble/hashes/sha2.js';
 import { aSuBuzon } from './gw_paso.js'; // F-124
 import { SOLICITUD_DIAS } from '../core/solicitud_dias.js';
-import { ponExtra, leeExtra } from '../core/senal/vale.js'; import { pideFecha } from '../core/senal/servicio.js'; import { senalRepasa } from '../core/senal/senalar.js'; import { valeFalta, valeSale, valesPendientes } from '../ui/senal_vale.js'; // F-104
+import { ponExtra, leeExtra } from '../core/senal/vale.js'; import { pideFecha } from '../core/senal/servicio.js'; import { senalRepasa } from '../core/senal/senalar.js'; import { valeFalta, valeNoSalio, valeSale, valesPendientes } from '../ui/senal_vale.js'; // F-104
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
 // D1 (diag. 3479/3483 «Sin clave pública» con NET bueno; diseño docs/diseños_grandes/D1_kx_net.md r2): la clave pública por el buzón de
 // solicitudes. 'kq' = te doy la mía y pido la tuya; 'kx' = la respuesta. Firmada y ligada al destino (kx|from|to|pk|ts|nonce), ±10 min,
@@ -274,7 +274,8 @@ export const netReq = {
     // F-104: sin sellar la abre quien sepa el ID: sin vale ni marcas. Una aceptación lo lleva solo si mi solicitud salió sin él (senal_vale.js)
     var ble = this.ble, vale = !!sealTo && (payload.t === 'req' || (payload.t === 'acc' && !!ble && valeFalta(ble, to)));
     if (payload.t === 'req' || vale) await ponExtra(payload, to, { clave: sealTo, mc: payload.t === 'req' && sealTo && this.comunMarcas ? this.comunMarcas(to, payload.ts) : '' });
-    vale = vale && !!payload.x4 && !!ble; if (vale) valeSale(ble, to);
+    vale = vale && !!payload.x4 && !!ble; if (extra && extra.vale && !vale) throw new Error('no se pudo hacer el vale'); // iba solo para eso
+    if (vale) valeSale(ble, to);
     var b64;
     payload.to = to; // va dentro del sellado: quien lo abre comprueba que era para él
     if (sealTo) b64 = await e2eSealAnon(sealTo, JSON.stringify(payload));
@@ -286,7 +287,7 @@ export const netReq = {
       b64 = _b64(_cat(iv, ct));
     }
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64);
-    var salio = await this._publish(aSuBuzon(ev)); if (vale) valeSale(ble, to, true);
+    var salio; try { salio = await this._publish(aSuBuzon(ev)); } catch (e) { if (vale) valeNoSalio(ble, to); throw e; } if (vale) valeSale(ble, to, true);
     return salio;
   },
   // F-104: mi sello de fecha, si aún no lo tengo, y las señales que toque poner o quitar

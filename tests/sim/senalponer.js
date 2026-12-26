@@ -4,6 +4,10 @@
 //  N5 el servicio no contesta: se guarda y sale luego, sin insistir · N6 con la cuenta recuperada se puede quitar · N7 con «Usar Tor siempre» sale por Tor
 //  N8 «señalada» se pregunta una vez al recibirla, no en cada repintado, y sin respuesta no se dice nada · N12 otra señalada cuya huella empieza igual (14 letras) no la marca
 //  N13 volver a señalar tras quitarla vale, y la petición vieja no · N14 si una petición se cuelga, las demás salen · N15 varias pendientes a la vez no salen juntas
+//  N16 señalada, desbloqueada sin red y vuelta a señalar y desbloquear: se quita · N17 con una copia vieja se quita la de ahora
+//  N18 vuelve a contar aunque la vez anterior llevara un número de más adelante · N19 desbloquear mientras se firma la anula
+//  N20 y también con la copia hecha antes de salir y otra identidad · N22 si se borra la memoria de la vista web vuelve del archivo
+//  N23 señalarla otra vez con otra pareja no deja puesta la primera · N21 por Tor se espera más
 //  N9 sin servicio no se puede señalar
 //  N10 si no se sabe si llegó, al desbloquear se manda quitarla · N11 quitarla quedó pendiente y se cambia de teléfono: con la cuenta recuperada se quita
 'use strict';
@@ -55,6 +59,21 @@ const LOG = console.log, { cuenta, vale: deA } = nube;
     BK.setBlocked(D.nx, false); await pasa(H1); tor = false;
     sale = []; await bloquea(D, vD); await pasa(DIA); const pone1 = sale[0]; BK.setBlocked(D.nx, false); await pasa(H1); const fuera = !hay(D); await n.pide(pone1); const sigue = !hay(D); await bloquea(D, vD); await pasa(DIA); const otra = hay(D); BK.setBlocked(D.nx, false); await pasa(H1);
     ok('N13_volver_a_senalar', !!pone1 && fuera && sigue && otra && !hay(D), [fuera, sigue, otra, hay(D)]);
+    const copia = async () => JSON.parse(JSON.stringify(await CD.cuentaLeer({ localNexoId: YO, localDeviceName: 'X' }, []))), otroTel = async (c) => { for (const k in ls) delete ls[k]; delete disk['nexo_senal.json']; await S.reiniciaSenal(); await CD.cuentaEscribirLlaves(c, async () => {}, { sinLlaves: true }); await S.pideFecha(net, PK); };
+    const G = await cuenta('nxhhhhhhh1'), vG = await vale(G); await bloquea(G, vG); await pasa(DIA); const g1 = hay(G), cg = await copia(); modo = 'sinred'; BK.setBlocked(G.nx, false); await Z.senalRepasa(net); modo = 'bien'; await bloquea(G, vG); BK.setBlocked(G.nx, false); await pasa(26 * H1);
+    ok('N16_se_quita_tambien_la_de_antes', g1 && !hay(G), [g1, hay(G)]);
+    await bloquea(G, vG); await pasa(DIA); const g2 = hay(G); await otroTel(cg); BK.setBlocked(G.nx, true, 'X'); BK.setBlocked(G.nx, false); await pasa(26 * H1); ok('N17_con_la_copia_vieja_se_quita', g2 && !hay(G), [g2, hay(G)]);
+    ahora += 60 * DIA; await bloquea(G, vG); await pasa(DIA); BK.setBlocked(G.nx, false); await pasa(H1); const g3 = hay(G); ahora -= 60 * DIA; await bloquea(G, vG); await pasa(DIA); const g4 = hay(G); BK.setBlocked(G.nx, false); await pasa(H1);
+    ok('N18_reloj_adelantado_antes', !g3 && g4 && !hay(G), [g3, g4, hay(G)]);
+    const fi = Z.senala(G.nx, vG); Z.quitaSenal(G.nx); await fi; const g5 = Z.senalado(G.nx); await pasa(26 * H1); ok('N19_desbloquear_mientras_firma', !g5 && !hay(G), [g5, hay(G)]);
+    // N20: la copia se hizo antes de que saliera, salió tarde, y la cuenta vuelve con otra identidad (solo queda la firma guardada)
+    const J = await cuenta('nxjjjjjjj1'); await bloquea(J, await vale(J)); const cj = await copia(); cj.sq.forEach((a) => { if (a[0] === J.nx) a[5] = 'AAAAAAAAAAAAAAAAAAAAAA=='; }); ahora += 9 * DIA; await Z.senalRepasa(net); const j1 = hay(J);
+    await otroTel(cj); BK.setBlocked(J.nx, true, 'X'); BK.setBlocked(J.nx, false); await pasa(26 * H1); ok('N20_con_otra_identidad_se_quita', j1 && !hay(J), [j1, hay(J)]);
+    await bloquea(J, await vale(J)); await pasa(DIA); const j2 = hay(J); delete ls.nexo_senal; const lee = S.reiniciaSenal(); await Promise.all([lee, Z.senalRepasa(net)]); const j3 = Z.senalado(J.nx); BK.setBlocked(J.nx, false); await pasa(H1); ok('N22_borrada_la_memoria_queda_el_archivo', j2 && j3 && !hay(J), [j2, j3, hay(J)]); await S.pideFecha(net, PK);
+    const cuantasJ = () => n.guardado().split(J.h).length - 1; await bloquea(J, await vale(J)); await pasa(DIA); const j4 = hay(J); modo = 'sinred'; BK.setBlocked(J.nx, false); await Z.senalRepasa(net); modo = 'bien'; await bloquea(J, await deA(J, { k: PK }, 7)); await otroTel(await copia()); await pasa(3 * DIA); const j5 = cuantasJ(); BK.setBlocked(J.nx, true, 'X'); BK.setBlocked(J.nx, false); await pasa(H1);
+    ok('N23_otra_pareja_no_pisa_la_de_antes', j4 && j5 === 2 && !hay(J), [j4, j5, hay(J)]);
+    // N21: por Tor, que tarda en estar listo, el tope es mayor
+    const st1 = global.setTimeout, topes = []; global.setTimeout = (f, ms, ...a) => { topes.push(ms || 0); return st1(f, ms, ...a); }; tor = true; await bloquea(D, vD); await pasa(DIA); tor = false; global.setTimeout = st1; BK.setBlocked(D.nx, false); await pasa(H1); ok('N21_por_tor_se_espera_mas', Math.max(0, ...topes) >= 150000 && !hay(D), topes.slice(0, 5));
     // N14: una que no contesta nunca (los topes de tiempo se acortan)
     const st0 = global.setTimeout; global.setTimeout = (f, ms, ...a) => st0(f, ms >= 1000 ? 5 : ms, ...a); let cuelga = true; const f0 = global.fetch;
     global.fetch = (u, i) => (cuelga ? new Promise(() => {}) : f0(u, i)); await bloquea(D, vD); ahora += 25 * H1; let salio = 0; await Promise.race([Z.senalRepasa(net).then(() => { salio = 1; }), new Promise((s) => st0(s, 1500))]);
