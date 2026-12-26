@@ -62,16 +62,29 @@ export function armarDiag(full, o) {
   var conCrudo = !o.par && ((foco.crudo || []).indexOf(String(o.kind).replace(/^par:/, '')) >= 0 || !(fm && fm.abierta)); // revisora 13-12: una firma solo «conocida» (error_codigo, gatt_133…) se anota en la ficha y no quita el crudo
   if (conCrudo) {
     var ses = full.search(/\n===== (REGISTRO NATIVO|SESIÓN)/), base = ses < 0 ? 0 : full.substring(0, ses).split('\n').length;
-    var fre = fm ? (FIRMAS.find(function(f) { return f.id === fm.id; }) || {}).re : null, marca = {}, anon = {};
+    var fre = fm ? (FIRMAS.find(function(f) { return f.id === fm.id; }) || {}).re : null, marca = {}, anon = {}, ua = -1;
     for (var i = base; i < lines.length; i++) {
-      if (ANOM.test(lines[i]) || (fre && fre.test(lines[i]))) for (var d = Math.max(base, i - 40); d <= Math.min(lines.length - 1, i + 40); d++) marca[d] = 1;
+      if (ANOM.test(lines[i]) || (fre && fre.test(lines[i]))) { ua = i; for (var d = Math.max(base, i - 40); d <= Math.min(lines.length - 1, i + 40); d++) marca[d] = 1; }
       // D1 (13-12, APROBADO 10:43): cada ANOM de la app lleva ±20 líneas del crudo alrededor, con los NEXO ID anonimizados (últimos 4)
-      if (ANOM_V2.test(lines[i])) for (var d2 = Math.max(base, i - ANOM_VENTANA); d2 <= Math.min(lines.length - 1, i + ANOM_VENTANA); d2++) { marca[d2] = 1; anon[d2] = 1; }
+      if (ANOM_V2.test(lines[i])) { ua = i; for (var d2 = Math.max(base, i - ANOM_VENTANA); d2 <= Math.min(lines.length - 1, i + ANOM_VENTANA); d2++) { marca[d2] = 1; anon[d2] = 1; } }
+    }
+    // 26-12: una anomalía de hacía rato dejaba fuera las últimas líneas, las de justo antes del síntoma. Ahora van también, en el sitio de las más
+    // viejas de la ventana: el crudo ocupa lo mismo que ocupaba
+    var tope = TOPE_CRUDO_CAPA, fin = [], de = lines.length;
+    if (Object.keys(marca).length && !marca[lines.length - 1]) {
+      var antes = 0; Object.keys(marca).forEach(function(x) { antes += lines[x].length + 1; }); tope = Math.min(tope, antes);
+      fin = ultimas(lines.slice(Math.max(base, lines.length - ANOM_VENTANA)), Math.floor(tope / 3)).map(anonimizar); de = lines.length - fin.length;
+      for (var u = de; u < lines.length; u++) delete marca[u];
+      if (fin.length) { fin.unshift('…'); tope -= hasta(fin, Infinity).join('\n').length + 1; }
     }
     var idx = Object.keys(marca).map(Number).sort(function(a, b) { return a - b; }), sel = [], prev = -2;
+    if (fin.length) { // y si aun así no cabe, se quita lo de después de la última anomalía, no la anomalía
+      var tras = idx.filter(function(x) { return x >= ua; }), caben = hasta(tras.map(function(x) { return lines[x]; }), tope - 2).length;
+      idx = idx.filter(function(x) { return x < ua; }).concat(tras.slice(0, caben));
+    }
     idx.forEach(function(x) { if (x !== prev + 1) sel.push('…'); sel.push(anon[x] ? anonimizar(lines[x]) : lines[x]); prev = x; });
-    if (!sel.length) sel = lines.slice(Math.max(base, lines.length - 80)); // sin anomalía marcada: el final del registro
-    cr = ultimas(sel, TOPE_CRUDO_CAPA);
+    if (!sel.length && !fin.length) sel = lines.slice(Math.max(base, lines.length - 80)); // sin anomalía marcada: el final del registro
+    cr = ultimas(sel, tope).concat(fin);
   }
   // el ESTADO completo (línea de tiempo, cuadre, calidad…) con lo que sobre del tope normal, antes del crudo
   var crTxt = cr.length ? '\n===== SESIÓN ACTUAL (CRUDO: ±40 líneas por anomalía) =====\n' + cr.join('\n') : ''; // i18n-ok: texto del diagnóstico
