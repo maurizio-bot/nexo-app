@@ -665,6 +665,8 @@ class NativePhone {
     this._lanEmit('onLanUp', { nx: t.lan.nx, ...(aw ? { aw: true } : {}) }); t._lanEmit('onLanUp', { nx: this.lan.nx, ...(aw ? { aw: true } : {}) });
   }
   // silent: el otro no se entera (cable cortado / Wi-Fi perdido sin cierre limpio)
+  // F-38: la red Aware se pierde (se alejan): cae lo que iba por ella, en los dos
+  awCorta() { Array.from((this.awRed || new Map()).keys()).forEach((nx) => { const p = this.lanConns && this.lanConns.get(nx); this.awRed.delete(nx); if (p && p.awRed) p.awRed.delete(this.lan.nx); this._lanClose(nx, false); }); }
   _lanClose(nx, silent) {
     const peer = this.lanConns && this.lanConns.get(nx);
     if (!peer) return;
@@ -2460,12 +2462,16 @@ class NativePhone {
         const peer = self.lanConns && self.lanConns.get(String(a.nx || '').toLowerCase());
         const srv = self.radio.bigServers && self.radio.bigServers.get(a.port);
         const b = self.big && self.big.get(a.id);
-        if (!peer || !self.wifiNet || peer.wifiNet !== self.wifiNet) return c.reject('Sin Wi-Fi con ' + a.nx, 'LAN_DOWN');
+        const porAw = () => !!(peer && self.awRed && self.awRed.has(peer.lan && peer.lan.nx)), esAw = porAw(); // F-38
+        const vivo = () => (esAw ? porAw() : !!self.wifiNet && peer.wifiNet === self.wifiNet);
+        if (!peer || !vivo()) return c.reject('Sin Wi-Fi con ' + a.nx, 'LAN_DOWN');
         if (!b || !b.done) return c.reject('Nada que enviar', 'BIG_NONE');
+        if (esAw && self.opts.awPuertoNo) return setTimeout(() => c.reject('Envío fallido: connect timed out', 'BIG_SEND'), 500); // el portero no deja otro puerto
         if (!srv || srv.host !== peer || srv.id !== a.id || srv.token !== a.token) return setTimeout(() => c.reject('Envío fallido: Connection refused', 'BIG_SEND'), 500);
         if (a.from > 0 && !(peer.bigPartial && peer.bigPartial.get(a.id) >= a.from)) return setTimeout(() => c.reject('Envío fallido: sin confirmación', 'BIG_SEND'), 500);
         self.radio.bigServers.delete(a.port);
-        self._bigPush(peer, b, a.id, 20e6, () => peer.wifiNet === self.wifiNet && !!self.wifiNet, c, null, null, a.from);
+        if (esAw) self.stats.awGrandes = (self.stats.awGrandes || 0) + 1;
+        self._bigPush(peer, b, a.id, (esAw && self.opts.awBps) || 20e6, vivo, c, null, null, a.from);
       }),
       // ===== Archivos grandes por Bluetooth L2CAP (Kotlin bigServeL2 / bigSendL2, ronda 2758): canal de flujo sobre la
       // conexión Bluetooth (Android 10+; opts.noL2 = teléfono anterior). ~100 KB/s (opts.l2Bps); se corta si se alejan.

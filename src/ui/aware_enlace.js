@@ -13,6 +13,7 @@ import { e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js
 export var AE_SIN_USO_MS = 60000;
 export var AE_MONTAR_MS = 45000;   // de la oferta a la conexión: acuerdo, encontrarse y enlace de datos
 export var AE_ACUSE_MS = 8000;     // sin 'yk' en esto: el otro duerme o no lo entiende
+export var AE_GRANDE_MAL_MS = 600000; // un archivo grande falló por el enlace: los siguientes, por los otros caminos este rato
 var CONTROL = /^\{[^{]{0,80}"type":"(l[pvw]|o[cr])"/; // comprobaciones del propio enlace: no son uso
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -25,7 +26,7 @@ export class AwareEnlace {
     this.ble = ble; this.aw = aw; this.castigo = castigo;
     this.pares = new Set();      // NEXO ID que anuncian aw: 2
     this.act = null;             // { id, nx, dir: 'out'|'in', dev, t0, uso, visto, t }
-    this.failUntil = {}; this._racha = {};
+    this.failUntil = {}; this._racha = {}; this._sinGrandes = {};
     this.sinUsoMs = AE_SIN_USO_MS;
   }
   on() { try { return localStorage.getItem('nexo_aware_enlace') === '1'; } catch (e) { return false; } }
@@ -34,11 +35,26 @@ export class AwareEnlace {
   _clave(dev, nx) { var a = this.ble && this.ble.ackSystem; return (a && a._peerKey(dev, nx)) || null; }
   _ctl(dev, obj) { obj.v = 1; obj.k = 'ae'; obj.from = _nid(this.ble.localNexoId); return this.ble._sendMessageNative(dev, JSON.stringify(obj), null); }
 
+  /** ¿El enlace local con nx va por Aware? (y no por el Wi-Fi) */
+  va(nx) { var l = this._lan(_nid(nx)); return !!(l && l.aw); }
+  /** Archivos grandes (big_file.js): van por el enlace solo si no hay Wi-Fi local ni Wi-Fi Direct, y antes que por Bluetooth */
+  grandeOk(nx) { return !((this._sinGrandes[_nid(nx)] || 0) > Date.now()); }
+  grandeMal(nx, why) {
+    this._sinGrandes[_nid(nx)] = Date.now() + AE_GRANDE_MAL_MS;
+    console.warn('[AWARE] Un archivo grande con ' + nx + ' por el enlace no pasa (' + why + '): sigue por otro camino'); // i18n-ok: registro
+  }
+  paraGrande(nx) { if (this.on() && this.grandeOk(nx)) this.alMandar(nx); }
+  _grandeAhora(nx) {
+    var st = (this.ble.bigFiles && this.ble.bigFiles.st) || {};
+    return Object.keys(st).some(function(k) { var x = st[k]; return !!x && x.via === 'lan' && (x.state === 'sending' || x.state === 'receiving') && _nid(x.nx) === nx; });
+  }
+
   // ¿Lo usa ahora algo que no se puede cortar? (una llamada o una transferencia por este enlace)
   fijo() {
     var a = this.act, b = this.ble;
     if (!a || !a.visto) return false;
     try { if (typeof b._callBusy === 'function' && b._callBusy()) return true; } catch (e) {}
+    if (this._grandeAhora(a.nx)) return true; // va por otro socket: ni el acuse ni LanHub lo ven
     try { var k = b.ackSystem; return !!(k && typeof k.hasActiveTransferOn === 'function' && k.hasActiveTransferOn('lan:' + a.nx)); } catch (e) { return false; }
   }
   // Un archivo va a usar Aware: el enlace deja la radio. false = no se puede cortar ahora

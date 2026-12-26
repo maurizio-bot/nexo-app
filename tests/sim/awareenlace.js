@@ -7,6 +7,10 @@
 //   cruce       los dos escriben a la vez: queda un enlace
 //   archivo     otro archivo pide la radio de Aware: el enlace se quita y los textos siguen
 //   otroviejo   el otro no lo anuncia: ni se le ofrece
+//   grande      (parte 2) un archivo de 24 MB sale ya por Bluetooth, abre el enlace, pasa a él y mientras va no se cierra
+//   grandecorte el enlace muere a mitad: sigue por Bluetooth desde lo recibido y llega
+//   grandeno    por el enlace no entra otro puerto: el archivo vuelve a Bluetooth y no insiste
+//   grandeapagado  apagado: por Bluetooth, como hoy
 // Uso: node awareenlace.js [dir_build] [--solo=caso]
 'use strict';
 const fs = require('fs');
@@ -83,6 +87,22 @@ async function caso(nombre, on, extra, red) {
     const aw = A.win.bleInterface.caminos.aw; chk('toma_la_radio', listo !== null && aw._tomar('out', 'f1', 'nxotro0001') === true && !enl(A).act);
     chk('se_quita', (await waitFor(() => !A.win.bleInterface.lan.links.has(nxB), 10000)) !== null); chk('llega_3', (await manda('tercero sin enlace')) !== null); chk('no_se_reabre', !enl(A).act); aw._soltar('out', 'f1');
   }
+  if (/^grande/.test(nombre)) {
+    const gA = A.win.bleInterface.bigFiles, st = () => Object.keys(gA.st).map((k) => gA.st[k])[0] || {}, llego = () => Array.from((nB.big || new Map()).values()).some((x) => x.done);
+    if (on) { chk('enlace_primero', (await waitFor(() => arriba(A, nxB) && enl(A).act && enl(A).act.visto, 25000)) !== null); enl(A).cierra('prueba'); await waitFor(() => !arriba(A, nxB) && !enl(B).act, 10000); }
+    [A, B].forEach((x) => { enl(x).sinUsoMs = 1500; });
+    await pickFile(A, new A.win.File([bytes(24 * 1048576, 31)], 'grande.bin', { type: 'application/octet-stream' }));
+    const vias = new Set(); let cortado = false;
+    const t = await waitFor(() => { const s = st(); if (s.state === 'sending') vias.add(s.via); if (s.via === 'lan' && s.state === 'sending' && s.bytes > 8e6 && nombre === 'grandecorte' && !cortado) { cortado = true; nA.awCorta(); } return llego() && s.state === 'done'; }, 75000);
+    chk('grande_llega ' + JSON.stringify(st()), t !== null);
+    const n = nA.stats.awGrandes || 0;
+    if (nombre === 'grandeapagado') chk('como_hoy', n === 0 && vias.size === 1 && vias.has('l2') && !(nA.stats.awEnlaces || nB.stats.awEnlaces));
+    else chk('sale_ya_por_bluetooth', vias.has('l2'));
+    if (nombre === 'grande') { chk('pasa_al_enlace', n === 1 && st().via === 'lan'); chk('sin_uso_se_cierra', (await waitFor(() => !enl(A).act && !enl(B).act, 15000)) !== null); }
+    if (nombre === 'grandecorte') { chk('hubo_corte', cortado); chk('sigue_desde_lo_recibido ' + nA.stats.bigFrom, (nA.stats.bigFrom || []).slice(-1)[0] > 8e6); }
+    if (nombre === 'grandeno') { chk('no_por_el_enlace', n === 0 && st().via === 'l2'); chk('no_insiste', logs.filter((l) => /por el enlace.*no pasa/.test(l)).length === 1); }
+    chk('llega_3', (await manda('tercero tras el grande')) !== null);
+  }
   if (nombre === 'otroviejo') chk('ni_se_pide', pedidos === 0 && !air.some((x) => x.indexOf('"k":"ae"') >= 0));
   if (nombre === 'apagado') { const malos = air.filter((x) => /"aw":2|"k":"ae"/.test(x)); chk('kx_igual ' + [enl(A).pares.size, enl(B).pares.size, malos.slice(0, 2)].join(), !enl(A).pares.size && !enl(B).pares.size && !malos.length); }
   if (nombre === 'encendido') { chk('se_abre_el_enlace', listo !== null && pedidos === 1); chk('el_segundo_va_por_aware', porAw > 0); }
@@ -91,7 +111,8 @@ async function caso(nombre, on, extra, red) {
   [A, B].forEach((x) => { try { x.win.close(); } catch (e) {} });
   return { caso: nombre, anuncia, s1, listo, s2, porAw, pedidos, fallos: mal, resultado: mal.length ? 'FALLO' : 'OK' };
 }
-const CASOS = [['encendido', true], ['apagado', false], ['falla', true, { awFail: true }], ['conwifi', true, null, true], ['cruce', true], ['archivo', true], ['otroviejo', true]];
+const CASOS = [['encendido', true], ['apagado', false], ['falla', true, { awFail: true }], ['conwifi', true, null, true], ['cruce', true], ['archivo', true], ['otroviejo', true],
+  ['grande', true, { awBps: 4e6 }], ['grandecorte', true, { awBps: 4e6, l2Bps: 3e6 }], ['grandeno', true, { awPuertoNo: true, l2Bps: 3e6 }], ['grandeapagado', false, { l2Bps: 3e6 }]];
 // Cada caso en su proceso (cada uno tiene su aire y sus teléfonos), de tres en tres
 const aparte = (n) => new Promise((ok) => { let out = ''; const h = require('child_process').spawn(process.execPath, [__filename, buildDir, '--solo=' + n]);
   h.stdout.on('data', (d) => { out += d; }); h.stderr.on('data', (d) => { out += d; }); h.on('close', (c) => { console.log(out.trim()); ok(c !== 0); }); });

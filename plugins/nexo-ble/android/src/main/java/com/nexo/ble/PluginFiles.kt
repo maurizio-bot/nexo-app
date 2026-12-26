@@ -357,6 +357,7 @@ internal fun NexoBlePlugin.bigSendLanImpl(call: PluginCall) {
         bigOutSocks[id] = s
         try {
             val entero = s.use {
+                awareEnlaceAta(nx, s)   // F-38 (apagado: no hace nada)
                 s.connect(java.net.InetSocketAddress(addr, port), 10000)
                 s.soTimeout = 60000
                 BigNet.send(s, id, token, file, bigProgress(id, "out"), from, bigTails[id])
@@ -367,7 +368,7 @@ internal fun NexoBlePlugin.bigSendLanImpl(call: PluginCall) {
             val cancelled = bigOutCancelled.remove(id)
             bigDone(id, "out", if (cancelled) "cancelado" else e.message ?: "error")
             call.reject(if (cancelled) "Envío cancelado" else "Envío fallido: ${e.message}", if (cancelled) "BIG_CANCELLED" else "BIG_SEND")
-        } finally { bigOutSocks.remove(id, s); BigLanBusy.termina() }
+        } finally { bigOutSocks.remove(id, s); awareEnlaceSuelta(s); BigLanBusy.termina() }
     }.start()
 }
 

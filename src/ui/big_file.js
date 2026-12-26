@@ -183,6 +183,7 @@ export class BigFiles {
     } catch (e) {}
   }
 
+  _enlace() { var c = this.ble && this.ble.caminos; return (c && c.enlace) || null; } // F-38
   // Camino para un archivo grande con este contacto ahora: 'lan' (prioridad, reglas del dueño), 'wd', 'l2' o null.
   // F5 (auditoría de caminos, 07-12): el ORDEN lo decide elegir() (src/core/ruta/elegir.js, el único decisor; antes vivía aquí): es su
   // orden de ARCHIVO sin internet (un archivo de más de ~22 MB aún no va por internet: netArchivo false) = Wi-Fi local → Wi-Fi Direct →
@@ -194,7 +195,11 @@ export class BigFiles {
     h.lan = !!(ble.lan && ble.lan.canReach(nx));
     h.wd = !!(ble.wifiDirect && ble.wifiDirect.canReach(nx, true)); // 3260: aunque haya fallado hace poco (no hay otro camino para esto)
     h.ble = !!(this.l2Ok && this.l2Peers.has(nx) && this._bleReady(nx));
+    // F-38 (apagado: nunca hay): el enlace por Wi-Fi Aware no va antes que el Wi-Fi Direct, solo antes que el Bluetooth
+    var ae = this._enlace(), porAw = h.lan && !!ae && ae.va(nx);
+    if (porAw) h.lan = false;
     var c = elegir(h, 'file').orden[0];
+    if (porAw && c !== 'wd' && ae.grandeOk(nx)) return 'lan';
     return c === 'ble' ? 'l2' : (c === 'lan' || c === 'wd') ? c : null;
   }
 
@@ -311,7 +316,8 @@ export class BigFiles {
       self._set(id, { dir: 'out', state: 'failed', error: msg });
       return Promise.reject(Object.assign(new Error(msg), { code: 'BIG_NO_NET' }));
     }
-    var tSend = 0, sendBytes = 0;
+    var tSend = 0, sendBytes = 0, ae = self._enlace(), porAw = via === 'lan' && !!ae && ae.va(nx);
+    if (ae && via === 'l2') ae.paraGrande(nx); // F-38: sale ya por Bluetooth y, si se abre el enlace, _upgrade lo pasa
     return pl.bigStatus({ id: id }).then(function(s) {
       // F13a-2: mientras se cifra por tubería el .enc aún no está entero (have false) pero ya se manda: el total es el largo sellado
       var pp = self._pipe && self._pipe[id];
@@ -365,6 +371,8 @@ export class BigFiles {
         console.log('[BIG] ' + id + ': pasa de Bluetooth (L2CAP) a ' + ({ lan: 'Wi-Fi', wd: 'Wi-Fi Direct' })[self.route(nx)] + ' y sigue desde lo recibido'); // i18n-ok: registro
         return self._transfer(nx, id);
       }
+      // F-38: por el enlace Aware no pasó (se cayó o no deja entrar otro puerto): por el camino de siempre, desde lo que ya llegó
+      if (porAw && e && (e.code === 'BIG_SEND' || e.code === 'LAN_DOWN')) { ae.grandeMal(nx, e.message); return self._transfer(nx, id); }
       // Wi-Fi apagado (aquí o en el otro) o sin camino por ahora: queda esperando y se reintenta solo (no «No se pudo enviar»)
       // 06-12 (auditoría, hallazgo 7): por el código (WD_WIFI_OFF aquí, WDP_WIFI_OFF dicho por el otro); el texto solo sin código (build anterior)
       var wc = e && typeof e.code === 'string' && /^WDP?_/.test(e.code) ? e.code : '';

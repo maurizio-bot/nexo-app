@@ -37,6 +37,8 @@ internal class AwareEnlace(val id: String, val nx: String, val dir: String) {
     @Volatile var netCb: ConnectivityManager.NetworkCallback? = null
     @Volatile var peer: PeerHandle? = null
     @Volatile var addr: InetAddress? = null      // la dirección del otro en esta red
+    @Volatile var red: Network? = null           // la red del enlace: por ella va también el socket de un archivo grande
+    val grandes = java.util.concurrent.CopyOnWriteArraySet<java.net.Socket>()
     val fin = AtomicBoolean(false)
     val resuelto = AtomicBoolean(false)
     companion object { @Volatile var act: AwareEnlace? = null }
@@ -49,6 +51,7 @@ internal fun NexoBlePlugin.awareEnlaceFin(e: AwareEnlace?, why: String): Boolean
     if (e == null || !e.fin.compareAndSet(false, true)) return false
     remLog("INFO", "CAMINOS", "[aw] Enlace ${e.id} cerrado: $why")
     e.addr?.let { lanHub?.closeSi(e.nx, it) }
+    e.grandes.forEach { try { it.close() } catch (x: Exception) {} }   // sin red no acaba solo: falla ya y sigue por otro camino
     e.netCb?.let { try { aeCm().unregisterNetworkCallback(it) } catch (x: Exception) {} }
     try { e.disc?.close() } catch (x: Exception) {}
     try { e.session?.close() } catch (x: Exception) {}
@@ -63,6 +66,17 @@ internal fun NexoBlePlugin.awareEnlaceEs(nx: String): Boolean {
     val a = lanHub?.address(nx) ?: return false
     return a == e.addr || (a as? java.net.Inet6Address)?.scopedInterface?.name?.startsWith("aware") == true
 }
+
+/** Archivo grande: si la conexión con ese contacto va por el enlace, su socket se ata a esa red (por otra, esa dirección no lleva a nadie). */
+internal fun NexoBlePlugin.awareEnlaceAta(nx: String, s: java.net.Socket) {
+    if (!awareEnlaceEs(nx)) return
+    val e = AwareEnlace.act?.takeIf { it.nx == nx.lowercase() } ?: return
+    val red = e.red ?: throw java.io.IOException("enlace Wi-Fi Aware sin red")
+    red.bindSocket(s)
+    e.grandes.add(s)
+    if (e.fin.get()) { e.grandes.remove(s); throw java.io.IOException("enlace Wi-Fi Aware cerrado") }
+}
+internal fun awareEnlaceSuelta(s: java.net.Socket) { AwareEnlace.act?.grandes?.remove(s) }
 
 internal fun NexoBlePlugin.awareEnlaceCancelImpl(call: PluginCall) {
     val id = call.getString("transferId") ?: run { call.reject("transferId requerido"); return }
@@ -94,7 +108,7 @@ private fun NexoBlePlugin.aeRed(e: AwareEnlace, spec: WifiAwareNetworkSpecifier,
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
             val info = caps.transportInfo as? WifiAwareNetworkInfo ?: return
             val a = info.peerIpv6Addr ?: return
-            e.addr = a
+            e.addr = a; e.red = network
             if (!e.fin.get() && una.compareAndSet(false, true)) lista(network, a, info.port)
         }
         override fun onUnavailable() { noSeFormo() }
@@ -110,7 +124,8 @@ private fun NexoBlePlugin.aeVigila(e: AwareEnlace, t0: Long) {
         if (!e.fin.get()) {
             val quieto = e.addr?.let { lanHub?.quietoSi(e.nx, it) } ?: -1L
             if (quieto < 0 && android.os.SystemClock.elapsedRealtime() - t0 > AE_MONTAR_MS) awareEnlaceFin(e, "sin conexión por él")
-            else if (quieto > LanHub.ENLACE_QUIETO_MS) awareEnlaceFin(e, "${quieto / 1000} s sin uso")
+            // Un archivo grande va por otro socket (LanHub no lo ve): con uno en marcha no se cierra
+            else if (quieto > LanHub.ENLACE_QUIETO_MS && BigLanBusy.cuantos() == 0) awareEnlaceFin(e, "${quieto / 1000} s sin uso")
             else aeVigila(e, t0)
         }
     }, AE_MIRA_MS)
