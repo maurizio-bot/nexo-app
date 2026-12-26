@@ -20,7 +20,8 @@ const buildDir = path.resolve(process.argv[2]);
 const opts = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noL2: true };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
-const logs = [];
+const logs = [], contesta = [];
+const LENTO = process.argv.includes('--lento'); // el orden malo a propósito: el primer mensaje de cada uno sale como «entrega lenta»
 const T0 = Date.now();
 const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
 async function boot(name, native, knobs) {
@@ -49,10 +50,12 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
-  const knobs = { NEXO_AUTODIAG_SCAN_MS: 3600000, NEXO_AUTODIAG_PAIR_MS: 0, NEXO_DIAG_SLOW_MS: 1500, NEXO_AUTODIAG_BOOT_MS: 0 };
+  const knobs = { NEXO_AUTODIAG_SCAN_MS: 3600000, NEXO_AUTODIAG_PAIR_MS: 0, NEXO_DIAG_SLOW_MS: LENTO ? 0 : 1500, NEXO_AUTODIAG_BOOT_MS: 0 };
   const [A, B] = await Promise.all([boot('A', nA, knobs), boot('B', nB, knobs)]);
   const biA = A.win.bleInterface, idA = biA.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
   A.win.NEXO_DIAG_DEV = idB; B.win.NEXO_DIAG_DEV = idB; // B es el desarrollador (y también el contacto implicado)
+  // lo que contestó cada report() de los dos (también los que hace la app sola): se imprime al fallar
+  [A, B].forEach((p) => { const ad = p.win.__nexoAutoDiag, de = ad.report; ad.report = (k, i) => { const c = de(k, i); contesta.push(`${ts()} [${p.name}] ${k} (${String(i || '').slice(0, 60)}) → ${c}`); return c; }; });
   const adA = () => A.win.__nexoAutoDiag, adB = () => B.win.__nexoAutoDiag;
   const r = { prueba: 'diagplus', build: path.basename(buildDir) };
   biA.togglePanel(); let add = null;
@@ -60,10 +63,13 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
   if (!add) { console.log('DIAGPLUS ' + JSON.stringify({ prueba: 'diagplus', resultado: 'FALLO', error: 'no empareja' })); process.exit(1); }
   click(A.win, add); await sleep(1500);
   if (A.win.document.getElementById('ble-panel').classList.contains('active')) biA.togglePanel();
+  // con carga, un «recibido» que tarda hace que se repita el envío: quien lo recibe dos veces apunta esta línea (así salió en el CI)
+  if (LENTO) A.win.console.log('12:00:00.000 ANOM ctc=' + '…' + idB.slice(-4) + ' tipo=dup id=prueba00');
   await openChatWith(A, 'B'); sendText(A, 'hola B');
   r.emparejados_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'hola B'), 30000);
   await openChatWith(B, 'A'); sendText(B, 'hola A'); await sleep(3000);
   const ownA = (await A.win.vaultLoadMessages(idB)).find((m) => m._own && m.content === 'hola B');
+  A.win.NEXO_DIAG_SLOW_MS = B.win.NEXO_DIAG_SLOW_MS = 1500;
   // un bucle en el registro de A: 40 líneas iguales salvo el número
   for (let i = 0; i < 40; i++) A.win.console.log('[BLEInterface] Re-búsqueda de contactos prueba intento ' + i);
 
@@ -85,16 +91,22 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
   r.D1c_tor = (txt.match(/ · Tor (sin usar|pedido|arrancando|listo|APAGADO en Ajustes|falló \([^)]*\))/) || [''])[0];
   // F-92 (dueño 25-12): lo que se manda solo no lleva la lista de lo que la persona mandó, solo lo que falló; completa, en el que copia a mano
   const lineaB = !!ownA && new RegExp(ownA.messageId.slice(-8) + ' → ' + tailB + '(?: \\([^)]*\\))? \\(camino al mandar bluetooth\\): .*(delivered|read)');
-  const aMano = String(await A.win.NEXO_diagText()); r.D2_linea_de_tiempo = !!lineaB && lineaB.test(aMano) && !lineaB.test(txt) && !/salieron \d|llegaron \d|últ\. msj|Contactos \(\d/.test(txt);
+  const aMano = String(await A.win.NEXO_diagText()); 
+  // si con carga ese mensaje tardó de verdad ([LENTO]), entonces SÍ va: es de lo que falló
+  const filaMia = aMano.split('\n').find((l) => lineaB && lineaB.test(l)) || ''; r.D2_fue_lento = /\[LENTO\]/.test(filaMia);
+  r.D2_linea_de_tiempo = !!filaMia && lineaB.test(txt) === r.D2_fue_lento && !/salieron \d|llegaron \d|últ\. msj|Contactos \(\d/.test(txt);
   r.D3_compactado = /Re-búsqueda de contactos prueba intento 0\n\s+↳ ×39 más iguales hasta \d\d:\d\d:\d\d/.test(txt);
   r.estado_antes_del_registro = txt.indexOf('===== ESTADO') >= 0 && txt.indexOf('===== ESTADO') < txt.indexOf('===== SESIÓN ACTUAL');
 
   // ===== D4: diagnóstico EMPAREJADO: el síntoma nombra a B → B manda el suyo (si lo tiene encendido) =====
+  // B puede haber mandado ya uno suyo (un mensaje lento por la carga): su límite de 10 min contestaría «espera». Ese límite se mide en D6
+  B.win.NEXO_AUTODIAG_GAP_MS = 0;
   adB().setEnabled(false);
   const nB0 = adB().inbox().length;
   adA().report('reenvio_sin_fin', idB + ' 2 sin confirmar, 3 vueltas');
   await sleep(6000);
-  r.D4_apagado_no_manda = adB().inbox().length === nB0 + 1 && !adB().inbox().some((e) => /^par:/.test(e.sym)) && logs.some((l) => /\[B\].*pidió mi diagnóstico.*: apagado/.test(l));
+  const nuevos = adB().inbox().slice().sort((a, b) => b.at - a.at).slice(0, adB().inbox().length - nB0); // solo los de ahora: uno emparejado de antes no cuenta
+  r.D4_apagado_no_manda = nuevos.length === 1 && nuevos[0].sym === 'reenvio_sin_fin' && logs.some((l) => /\[B\].*pidió mi diagnóstico.*: apagado/.test(l));
   adB().setEnabled(true);
   adA().report('enlace_abre_cierra', idB + ' 6 desconexiones en 10 min');
   r.D4_par_manda_s = await waitFor(() => adB().inbox().some((e) => e.sym === 'par:enlace_abre_cierra' && (e.info === 'pedido por ' + idA || e.info === 'pedido por …' + idA.slice(-4)) && e.local), 30000);
@@ -190,6 +202,7 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
   const ok = r.D5c_viejos_no_cuentan && r.D5c_recientes_si && r.D4b_espera_arranque && typeof r.D4b_par_llega_s === 'number' && r.D4b_no_antes_de_2s && r.D4b_antes_del_tope && typeof r.emparejados_s === 'number' && r.reporte === 'enviado' && typeof r.llega_a_B_s === 'number' && r.D1_estado_y_zona && r.D1_contacto_camino_y_build && r.D1b_wifi_y_rapidos && !!r.D1c_tor && r.D2_linea_de_tiempo && r.D3_compactado && r.estado_antes_del_registro &&
     r.D4_apagado_no_manda && typeof r.D4_par_manda_s === 'number' && r.D4_A_no_pide_por_un_pedido && r.D5_enlace_abre_cierra && r.D5_entrega_lenta && r.D5b_dormido_no_es_lento && r.D5c_repetida_no_es_lenta && r.D5d_oculto_no_es_lento && r.D5e_leido_no_repetida && r.D6_hueco_10_min && r.D6_pasa_tras_10_min && !r.contenido_en_diagnostico && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
+  if (!ok) { console.log('CONTESTA\n  ' + contesta.join('\n  ')); console.log('AUTODIAG\n  ' + logs.filter((l) => /\[AUTODIAG\]| ANOM |\[ERROR\]|\[PROMESA\]/.test(l)).slice(0, 60).join('\n  ')); }
   console.log('DIAGPLUS ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_diagplus.txt'), logs.join('\n') + '\n\n===== TEXTO =====\n' + txt.substring(0, 6000));
   process.exit(ok ? 0 : 1);
