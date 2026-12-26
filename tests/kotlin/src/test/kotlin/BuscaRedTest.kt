@@ -101,4 +101,42 @@ class BuscaRedTest {
         assertEquals(emptySet(), red.publicaEn(b, "c", sk, setOf("wss://b"), 777)); assertEquals(1, ss[1].de("EVENT").size); assertEquals(2, ss[0].de("EVENT").size)
         assertEquals(emptySet(), red.publicaEn(b, "c", sk, setOf("wss://a", "wss://b"), 777)); assertEquals(2, ss[0].de("EVENT").size); ss.forEach { it.va = false }; assertNull(red.publicaEn(b, "c", sk, emptySet(), 777))
     }
+    @Test fun `R30 un envio atascado no para a quien manda, y lo que sigue sale en orden`() {
+        val puerta = java.util.concurrent.CountDownLatch(1); val dicho = java.util.Collections.synchronizedList(ArrayList<String>()); val cerro = java.util.concurrent.CountDownLatch(1); val salio = java.util.concurrent.CountDownLatch(3)
+        val x = BuscaRed.Aparte(object : BuscaRed.Sock { override fun send(t: String): Boolean { puerta.await(); dicho.add(t); salio.countDown(); return t != "3" }; override fun close() { cerro.countDown() }; override fun callado() = 7L; override fun vale() = false })
+        val hecho = java.util.concurrent.CompletableFuture.supplyAsync { listOf(x.send("1"), x.send("2"), x.send("3")).also { x.ping() } }
+        assertEquals(listOf(true, true, true), hecho.get(20, java.util.concurrent.TimeUnit.SECONDS), "no espera"); assertEquals(7L, x.callado()); assertFalse(x.vale())
+        puerta.countDown(); assertTrue(salio.await(20, java.util.concurrent.TimeUnit.SECONDS)); assertEquals(listOf("1", "2", "3"), dicho.take(3)); assertTrue(cerro.await(20, java.util.concurrent.TimeUnit.SECONDS), "si no salió, se corta"); assertFalse(x.send("4"))
+        val nunca = java.util.concurrent.CountDownLatch(1); var corto = false; val y = BuscaRed.Aparte(object : BuscaRed.Sock { override fun send(t: String): Boolean { nunca.await(); return true }; override fun close() { corto = true } })
+        var cabe = 0; while (cabe < 1000 && y.send("n")) cabe++; assertTrue(cabe < 100 && corto && !y.vale(), "con límite, y se corta"); nunca.countDown()
+    }
+    @Test fun `R31 al volver a escuchar un buzon lo que ya se vio vuelve a llegar`() {
+        red.escucha(listOf(oye(1), oye(2))); val a = ev(oye(1).pub, "hola"); val b = ev(oye(2).pub, "otra"); ss[0].manda(a); ss[0].manda(b); assertEquals(2, llego.size)
+        red.escucha(listOf(oye(2))); red.escucha(listOf(oye(1), oye(2))); ss[0].manda(a); ss[0].manda(b); assertEquals(listOf("dia1:hola", "dia2:otra", "dia1:hola"), llego)
+    }
+    @Test fun `R32 si el rele corta, lo suyo se cierra`() { red.escucha(listOf(oye(1))); ss[0].cierra(); assertTrue(ss[0].cerrado); assertFalse(ss[1].cerrado) }
+    /** Un relé que no acaba de abrir, como uno que contesta gota a gota. */
+    private class Lenta(val s: BuscaRed.Sock) : BuscaRed.Sock by s { var lista: ((Boolean) -> Unit)? = null; var cerrada = false; override fun conecta(lista: (Boolean) -> Unit) { this.lista = lista }; override fun close() { cerrada = true; s.close() } }
+    @Test fun `R33 mientras conecta no cuenta como abierta, no para a los demas y tiene un plazo entero`() {
+        val ls = ArrayList<Lenta>(); var abrio = 0; val red = BuscaRed({ urls }, { u, t, c -> val s = S(u, t, c).also { ss.add(it) }; if (u == "wss://a") Lenta(s).also { ls.add(it) } else s }, { ms }, { el }, { f -> f(); true }, { d, c -> llego.add("$d:$c"); true }, { abrio++ })
+        red.escucha(listOf(oye(1))); assertEquals(1, abrio); assertEquals(1, ss[1].de("REQ").size, "el otro, abierto"); assertTrue(ss[0].dicho.isEmpty()); urls = listOf("wss://a"); red.mantiene(); assertNull(red.conectado())
+        assertEquals(BuscaRecibe.Salida.NO, red.publica(ByteArray(32) { 4 }, "c", ByteArray(32) { 9 })); assertTrue(ss[0].dicho.isEmpty()); el += 30_000; red.mantiene(); assertEquals(1, ls.size, "una a la vez"); assertFalse(ls[0].cerrada)
+        el += 30_000; red.mantiene(); assertTrue(ls[0].cerrada, "plazo"); ls[0].lista!!(true); assertNull(red.conectado(), "la que ya se dejó no vuelve"); assertTrue(ss[0].dicho.isEmpty()); assertEquals(1, abrio)
+        el += 600_000; red.mantiene(); assertEquals(2, ls.size); ls[1].lista!!(true); assertEquals(2, abrio); assertEquals(el, red.conectado()); assertEquals(1, ss.last().de("REQ").size)
+        ss.last().cierra(); el += 600_000; red.mantiene(); ls[2].lista!!(false); assertTrue(ls[2].cerrada); red.mantiene(); assertEquals(3, ls.size, "si no pudo, espera"); el += 600_000; red.mantiene(); red.escucha(emptyList()); assertTrue(ls[3].cerrada, "al apagar, también la que conecta")
+    }
+    @Test fun `R34 conectar va por su propio hilo`() {
+        val puerta = java.util.concurrent.CountDownLatch(1); val como = java.util.concurrent.LinkedBlockingQueue<Boolean>(); val cerro = java.util.concurrent.CountDownLatch(1)
+        fun nueva(va: Boolean) = BuscaRed.Aparte(object : BuscaRed.Sock { override fun conecta(lista: (Boolean) -> Unit) { puerta.await(); if (!va) throw java.io.IOException("no"); lista(true) }; override fun send(t: String) = true; override fun close() { cerro.countDown() } })
+        val a = nueva(true); val b = nueva(false); java.util.concurrent.CompletableFuture.runAsync { a.conecta { como.add(it) } }.get(20, java.util.concurrent.TimeUnit.SECONDS); assertTrue(como.isEmpty()); puerta.countDown()
+        assertEquals(true, como.poll(20, java.util.concurrent.TimeUnit.SECONDS)); assertTrue(a.vale()); b.conecta { como.add(it) }; assertEquals(false, como.poll(20, java.util.concurrent.TimeUnit.SECONDS)); assertTrue(cerro.await(20, java.util.concurrent.TimeUnit.SECONDS)); assertFalse(b.vale())
+    }
+    @Test fun `R35 lo que se quedo en la cola no cuenta como salido`() {
+        val nunca = java.util.concurrent.CountDownLatch(1); val as2 = ArrayList<BuscaRed.Aparte>(); urls = listOf("wss://a")
+        val red = BuscaRed({ urls }, { u, t, c -> val s = S(u, t, c); BuscaRed.Aparte(object : BuscaRed.Sock by s { override fun send(t: String): Boolean { nunca.await(); return true }; override fun conecta(lista: (Boolean) -> Unit) { lista(true); listo.countDown() } }).also { as2.add(it) } }, { ms }, { el }, { f -> f(); true }, { _, _ -> true })
+        red.escucha(listOf(oye(1))); assertTrue(listo.await(20, java.util.concurrent.TimeUnit.SECONDS)); assertNotNull(red.conectado())
+        val como = java.util.concurrent.CompletableFuture.supplyAsync { Pair(red.publica(ByteArray(32) { 4 }, "c", ByteArray(32) { 9 }), red.publicaEn(ByteArray(32) { 4 }, "c", ByteArray(32) { 9 }, emptySet(), 7)) }.get(40, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(BuscaRecibe.Salida.NO, como.first); assertNull(como.second); nunca.countDown()
+    }
+    private val listo = java.util.concurrent.CountDownLatch(1)
 }

@@ -82,7 +82,7 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
         val k = Secp256k1.hex(Secp256k1.sha256(rid + contenido.toByteArray()))
         val u = if (k !in malas && pide.abiertas(t).any { it.contentEquals(rid) }) de(rid) else null
         val a = u?.let { BuscaFormato.abreRespuesta(contenido, rid, it.skR, Secp256k1.xOnly(it.skB), it.et) }
-        if (a == null) Llega(FUERA) else tel.retiradas()?.let { mira(rid, contenido, t, u.ts * 1000, a, it, k) } ?: Llega(LUEGO)
+        if (a == null) Llega(if (k !in malas && pide.cancelada(rid, t)) LUEGO else FUERA) else tel.retiradas()?.let { mira(rid, contenido, t, u.ts * 1000, a, it, k) } ?: Llega(LUEGO)
     } catch (_: Exception) { Llega(LUEGO) }
 
     private fun mira(rid: ByteArray, contenido: String, t: BuscaHora, desde: Long, a: BuscaFormato.Abierta, retiradas: Set<String>, k: String): Llega {

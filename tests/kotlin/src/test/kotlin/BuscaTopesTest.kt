@@ -82,8 +82,8 @@ class BuscaTopesTest {
 
     @Test fun siNoSeGuardaOSeNoCreaNoHayPregunta() {
         cabe = false; assertEquals(BuscaPide.NO_PUDO, busca(1, T).como); assertEquals("", disco, "lo que no se escribió tampoco se lee"); cabe = true
-        assertEquals(BuscaPide.NO_PUDO, busca(1, T, crea = false).como); assertEquals("", disco, "no se apunta nada")
-        assertEquals(BuscaPide.NUEVA, busca(1, T).como)
+        assertEquals(BuscaPide.NO_PUDO, busca(1, T, crea = false).como); assertEquals(BuscaPide.PRONTO, busca(1, T + 1_000, crea = false).como, "cada intento usa el chip: también cuentan los 3 segundos"); assertTrue(pide().guardadas(T).isEmpty())
+        assertEquals(BuscaPide.NUEVA, busca(1, T + 3_000).como)
         disco = "roto"; assertEquals(BuscaPide.NUEVA, busca(1, T).como, "un archivo roto no deja sin buscar")
     }
 

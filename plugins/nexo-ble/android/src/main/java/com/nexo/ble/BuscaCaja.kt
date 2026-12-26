@@ -48,6 +48,12 @@ class BuscaCaja(private val d: Disco, private val el: () -> Long = { 0L }) {
     /** Las personas encontradas en cada búsqueda. */
     fun ponHalladas(rid: ByteArray, t: String): Boolean = HALLADAS.pon(llave(rid), t)
     fun halladas(rid: ByteArray): String? = HALLADAS.de(llave(rid))
+    // ---------- las solicitudes y sus síes (BuscaTrato.Telefono) ----------
+    fun ponTrato(id: String, t: String): Boolean = TRATOS.pon(id, t)
+    fun trato(id: String): String? = TRATOS.de(id)
+    fun tiraTrato(id: String) = TRATOS.tira(id)
+    fun tratos(): List<String> = TRATOS.ids()
+
     /** Tira lo de búsquedas que ya no existen, unas pocas cada vez. Con el candado de BuscaPide: si no, se llevaría las de una que se está creando. Nunca en el hilo principal. */
     fun limpiaLlaves(p: BuscaPide, t: BuscaHora) = p.conGuardadas(t) { quedan -> val q = quedan.map { Secp256k1.hex(it) }.toSet(); for (c in listOf(LLAVES, HALLADAS)) c.ids().filter { it !in q }.take(LIMPIA).forEach { c.tira(it) } }
     private fun llave(rid: ByteArray): String { require(rid.size == 16); return Secp256k1.hex(rid) }
@@ -80,12 +86,12 @@ class BuscaCaja(private val d: Disco, private val el: () -> Long = { 0L }) {
         fun tira(id: String) { synchronized(candado) { try { val m = lista(); val n = m[id] ?: return; if (guarda("$pref$n.json", "")) apunta(LinkedHashMap(m).also { it.remove(id) }) } catch (_: Exception) {} } }
         fun ids(): List<String> = synchronized(candado) { lista().keys.toList() }
     }
-    private val CAJON = Casillas(PREF + "e_"); private val LLAVES = Casillas(PREF + "k_"); private val HALLADAS = Casillas(PREF + "h_")
+    private val CAJON = Casillas(PREF + "e_"); private val LLAVES = Casillas(PREF + "k_"); private val HALLADAS = Casillas(PREF + "h_"); private val TRATOS = Casillas(PREF + "t_")
 
     companion object {
         private const val PREF = "nexo_busca_"
         const val SECRETO = PREF + "secreto.json"; const val RETIRADAS = PREF + "retiradas.json"
-        const val PIDE = PREF + "pide.json"; const val CONTESTA = PREF + "contesta.json"
+        const val PIDE = PREF + "pide.json"; const val CONTESTA = PREF + "contesta.json"; const val AJUSTES = PREF + "ajustes.json"
         private const val PERDIDO_MS = 3_600_000L; private const val LIMPIA = 20
         private val ID = Regex("[A-Za-z0-9_-]{1,100}")
     }

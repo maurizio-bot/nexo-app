@@ -41,7 +41,7 @@ class BuscaMiaTest {
         assertEquals(1, publicado.map { it.third }.toSet().size, "siempre la misma")
     }
     @Test fun `M3 sin chip o sin disco no cuenta y no se publica nada`() {
-        chip = false; assertEquals(BuscaPide.NO_PUDO, mia().busca("correo", base, MES, "ana@x", h()).como); chip = true; cerrado = true; assertEquals(BuscaPide.NO_PUDO, mia().busca("correo", base, MES, "ana@x", h()).como); cerrado = false; assertTrue(mia().publica(h())); assertTrue(publicado.isEmpty())
+        chip = false; assertEquals(BuscaPide.NO_PUDO, mia().busca("correo", base, MES, "ana@x", h()).como); chip = true; cerrado = true; assertEquals(BuscaPide.NO_PUDO, mia().busca("correo", base, MES, "ana@x", h(T + 3_000)).como); cerrado = false; assertTrue(mia().publica(h())); assertTrue(publicado.isEmpty())
         busca(); cerrado = true; assertFalse(mia().publica(h()), "ahora no se puede leer: queda"); cerrado = false; assertTrue(mia().publica(h())); assertEquals(1, publicado.size)
     }
     @Test fun `M4 lo que no vale se tira y lo que no se puede mirar se deja para luego`() {
@@ -55,7 +55,7 @@ class BuscaMiaTest {
     }
     @Test fun `M6 cancelada o pasada no se escucha`() {
         val rid = busca(); mia().publica(h()); val c = contesta(); assertTrue(mia().buzones(h(T + 11 * D)).isEmpty()); assertEquals(1, mia().buzones(h()).size)
-        pide().cancela(rid, h()); assertTrue(mia().buzones(h()).isEmpty()); assertEquals(BuscaMia.FUERA, mia().llega(rid, c, h()).como)
+        pide().cancela(rid, h()); assertTrue(mia().buzones(h()).isEmpty()); assertEquals(BuscaMia.LUEGO, mia().llega(rid, c, h()).como, "cancelada: si vuelve a buscarla, vale")
     }
     @Test fun `M7 la pregunta se repite cada dia, aunque un rele ya la tuviera, hasta los 3 dias`() {
         busca(); mia().publica(h()); mia().publica(h()); assertEquals(1, publicado.size, "el mismo día, una"); mia().publica(h(T + D)); assertEquals(2, publicado.size, "al día siguiente, otra vez"); mia().publica(h(T + 3 * D)); assertEquals(2, publicado.size, "pasada, no")

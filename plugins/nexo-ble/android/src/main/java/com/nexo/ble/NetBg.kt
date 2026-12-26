@@ -63,9 +63,8 @@ class NetBg(
     // lee (fase 1, 28-11): relés donde lee ese contacto (ya filtrado con lecturasDe; vacío = no se sabe); rep (SEG-3): escucha repartido
     // rep = le publico repartido (él escucha en el par de la etiqueta); rf = él me publica repartido (escucho sus etiquetas solo en su par)
     class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false, val rf: Boolean = false, val gm: Boolean = false) // gm (F-84): miembro de un grupo mío que NO es contacto
-    // 3190: solicitud de contacto de mi buzón. kind = "req" (me quieren agregar) o "acc" (aceptó una solicitud MÍA); twin = nombre del
-    // contacto que ya tengo con ese mismo nombre y otro NEXO ID (posible impostor), o ""
-    class Req(val from: String, val name: String, val kind: String, val twin: String = "")
+    // 3190: solicitud de contacto. kind = "req" (me quieren agregar) o "acc" (aceptó una MÍA); twin = nombre de un contacto mío con otro NEXO ID (posible impostor), o ""; busca (F-165) = por una búsqueda: en el registro, sin su ID
+    class Req(val from: String, val name: String, val kind: String, val twin: String = "", val busca: Boolean = false) { val quien get() = if (busca) "una búsqueda" else from }
     // 3204: lo que la política de escucha necesita saber de cada relé (en el orden de la lista): abierto, o se puede intentar ya (pasó su espera)
     class RelayView(val open: Boolean, val due: Boolean)
     // listen = los que se escuchan (abiertos o recién abiertos), park = los que se sueltan (con datos, de los 2 escuchados en adelante)
@@ -372,6 +371,7 @@ class NetBg(
     private val peerReads = HashMap<String, Pair<List<String>, Long>>()
     @Volatile var repU: List<String> = emptyList(); private set // SEG-3: la lista común de relés públicos con la que se reparten las etiquetas
     @Volatile var repHist: List<List<String>> = emptyList(); private set // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (la app)
+    fun conocido(nx: String): Boolean = nx == me || known.containsKey(nx) || contacts.any { !it.gm && it.nx == nx } // ¿ya lo tengo, o soy yo? (en minúsculas) F-165
     fun configure(me: String, relayUrls: List<String>, since: Long, list: List<Contact>, known: Map<String, String> = emptyMap(), reqOut: Set<String> = emptySet(), reqSince: Long = 0L,
                   lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap(), ru: List<String> = emptyList(),
                   rh: List<List<String>> = emptyList(), sb: Map<String, Long> = emptyMap(), vis: Set<String> = emptySet(), una: List<String> = emptyList()) {
