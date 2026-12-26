@@ -146,7 +146,7 @@ export const netRelays = {
         if (self.ble && typeof self.ble._netOnline === 'function') setTimeout(function() { self.ble._netOnline(); }, 800);
       }
     };
-    ws.onmessage = function(ev) { r.rxAt = Date.now(); redRele(r, ev.data, false); self._onRelayMsg(url, r, ev.data); };
+    ws.onmessage = function(ev) { r.rxAt = Date.now(); if (!r.gw) self._rxB = (self._rxB || 0) + String(ev.data).length; redRele(r, ev.data, false); self._onRelayMsg(url, r, ev.data); };
     ws.onclose = function() {
       var was = r.open; self._ayerOido(r); // F-152
       if (was) medCierra(r, 'rele'); else r.fails = (r.fails || 0) + 1; // 3114: intentos seguidos que no llegaron a abrir

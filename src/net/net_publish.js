@@ -4,7 +4,7 @@ import { redRele } from '../core/diag/uso_red.js'; import { admiteSonda } from '
 import { sinPaso } from './gw_paso.js'; // F-124
 var NO_SEGUIDOS = 10, NO_PAUSA_MS = 60000, NO_PAUSA_MAX_MS = 600000; // F-76: relé que dice que no a TODO (con un «no» que no es un límite)
 var SENAL_PAUSA_N = 12, SENAL_PAUSA_MS = 60000; // F-76: señales de llamada que pueden salir por minuto por un relé en pausa
-var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000; // (b)9: relé que no confirma lo que publico
+var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000, OCUPA_B = 4096, OCUPA_MAX_MS = 60000; // (b)9: relé que no confirma lo que publico
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, esperaPedida, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
 import { huellaUniverso, escuchaEn, destinosReparto, repartoDe, urgeDecirlo, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
@@ -452,6 +452,10 @@ export const netPublish = {
   // que publico no bajaba de puntos (solo se anotaba al llegar un OK/no) y seguía entrando en las 2 copias; cada envío esperaba por él.
   // Ahora el OK que no llega en COPIAS.OK_MS cuenta como publicado sin OK, y SIN_OK_SEGUIDOS seguidos lo ponen en pausa corta para
   // publicar (entra otro de su lectura o de reserva). Un OK que llega tarde no se cuenta dos veces y quita la racha.
+  // F-102: con la bajada del teléfono OCUPADA (red muy lenta trayendo lo atrasado) la respuesta de un relé hace cola detrás: no prueba que esté mudo
+  // ni que la conexión esté muerta. Mientras sigan entrando OCUPA_B bytes por ventana (de cualquier relé: la línea es una), se vuelve a mirar en
+  // la siguiente en vez de decidir. En cuanto deja de entrar, o a OCUPA_MAX_MS del envío, se decide como siempre.
+  _linea(t0) { var self = this, b = self._rxB || 0; return function() { var n = self._rxB || 0, si = n - b >= OCUPA_B && Date.now() - t0 < OCUPA_MAX_MS; b = n; return si; }; },
   _sinOk(r, id) {
     if (!r || r.gw) return;
     var ids = r._sinOkIds || (r._sinOkIds = new Set()); ids.add(id); if (ids.size > 200) ids.delete(ids.values().next().value);
@@ -916,14 +920,17 @@ export const netPublish = {
           // (b)9: sin OK de ESTE relé en COPIAS.OK_MS cuenta como publicado SIN OK (baja puntos; N seguidos → pausa «no confirma»). Aparte de
           // copiaT, que se borra al terminar: si otros confirmaron antes, el mudo también tiene que contar (si no, nunca bajaba).
           var tEnvio = Date.now();
-          setTimeout(function() { if ((r.okAt || 0) < tEnvio) self._sinOk(r, ev.id); }, COPIAS.OK_MS);
+          var ocupada = self._linea(tEnvio), mira = function() { if ((r.okAt || 0) >= tEnvio) return; if (ocupada()) setTimeout(mira, COPIAS.OK_MS); else self._sinOk(r, ev.id); };
+          setTimeout(mira, COPIAS.OK_MS);
         } else { if (r.sonda && r.sonda.id === ev.id) r.sonda.id = ''; r.waits.delete(ev.id); contesto = true; vivos--; esperan--; }
       };
       // 3011: sin respuesta de NINGÚN relé → los que no dijeron nada desde el envío están muertos: se reconectan (el reintento va por una conexión nueva)
       // (06-12: con el ✓ ya dado, a los 12 s solo se deja de esperar a las copias que falten)
-      timer = setTimeout(function() {
+      var ocupadaT = self._linea(tSent), ocupadaE = self._linea(tSent);
+      timer = setTimeout(function vence() {
         if (fin) return;
         if (done) { terminar(); return; }
+        if (ocupadaT()) { timer = setTimeout(vence, SEND_SILENT_MS); return; } // F-102
         // F-20: un aviso de presencia (kind 30078) sin respuesta por un PUENTE no prueba que el puente esté muerto (uno de una build
         // anterior lo tira callado: no lo admite): no se reabre su sesión por eso. Los relés propios, como siempre
         var mudos = ev.kind === 30078 ? sentTo.filter(function(u) { var x = self.relays.get(u); return !(x && x.gw); }) : sentTo;
@@ -936,12 +943,14 @@ export const netPublish = {
       // dijo NADA ningún relé (ni su OK ni otra cosa) se les pregunta lo mínimo; si tampoco contestan, el problema es la conexión
       // del teléfono: se reconectan ya (≈5 s, antes 12) y el envío se reintenta por las conexiones nuevas. Con que uno conteste algo
       // (van lentos), se espera como siempre. No por un puente Bluetooth (sus tiempos son otros).
-      if (!open.some(function(r) { return r.gw; })) early = setTimeout(function() {
+      if (!open.some(function(r) { return r.gw; })) early = setTimeout(function pronto() {
         // (b)9: «dijo algo» = contestó ESTE sobre; que llegue otra cosa (rxAt) no prueba que lo que mando le llegue
         if (done || contestaron) return;
+        if (ocupadaE()) { early = setTimeout(pronto, SEND_SILENT_MS); return; } // F-102
         var preguntados = enviados.slice(); // el de reserva que salga después (a los 4 s) no tuvo la pregunta: no se corta por no contestarla
         self._sendProbe(preguntados, tSent, function(alive) {
           if (done || alive) return;
+          if (ocupadaE()) { early = setTimeout(pronto, SEND_SILENT_MS); return; }
           done = true; terminar();
           self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', preguntados.map(function(r) { return r.url; }), true);
           reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
