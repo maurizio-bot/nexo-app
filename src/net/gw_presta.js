@@ -15,7 +15,7 @@ var MIRA_MS = 300000;
 var TROZO_MAX = 70000; // lo más que ocupa un trozo al subir (SRV_UP_MAX de gw_link.js)
 
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
-function _pide(op, extra) {
+export function _pide(op, extra) {
   var pl = _plugin();
   if (!pl || typeof pl.gwRecip !== 'function') return Promise.resolve(null);
   return Promise.resolve(pl.gwRecip(Object.assign({ op: op }, extra))).then(function(o) { if (o && typeof o.propio === 'string') _propio = o.propio; return o; }).catch(function(e) { console.warn('[GW] cuenta de lo que presto: ' + (e && e.message)); return null; }); // i18n-ok: registro

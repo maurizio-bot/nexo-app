@@ -25,6 +25,11 @@
 //      anterior) comparten una;  P29 un contacto, como siempre: ni se le dice ni se le mira;  P30 los topes de archivos van por la marca;
 //  P31 un salto (Jump) suyo paga de la misma cuenta;  P32 la marca que recibió el puente sin la app vale aquí;  P33 lo de ayer no vale hoy;
 //  P34 a quien preguntó cuando aquí no había internet, al volver se le ofrece también con lo de la marca.
+//  F-192, quien pide:
+//  P35 da su marca antes de abrir la sesión, y a un contacto no le manda nada nuevo;  P36 si no hay marca (versión anterior del otro, teléfono sin
+//      ella, o falla), todo como antes;  P37 entre las ofertas que esperan, primero la de quien menos ha dado hoy;  P38 quien ya dio sus 50 KB, solo
+//      si no hay otro, también al reabrir la app, y con algo que mandar se busca a otro;  P39 a medianoche, con el puente en uso, la marca se renueva
+//      antes de que salga el siguiente texto, y si el otro no contesta sale igual;  P40 con un contacto o una versión anterior no se renueva nada.
 // Uso: node gwpaso.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -300,6 +305,58 @@ const { importSrc } = require('./srcmod');
   // P34
   nat = nativo(); t = nuevo(false); t.sube(D); t.gw.handle(ig({ op: 'q', from: 'nxaaaaaaaa', pa: 1, e: new G.Saludos().pregunta('x') }), D); await espera(() => t.ult('a')); ok('P34_sin_internet_nada', !t.ult('a').p.u.length && !t.ult('a').p.t);
   t.net.relays.set(R, { open: true }); t.gw._offerAskers(Date.now()); await espera(() => t.ult('a').p.u.length); ok('P34_ofrece_luego_con_marca', !!t.ult('a').p.u.length && !!t.ult('a').p.t, t.ult('a').p);
+  // P35 a P40, quien pide. prest = el teléfono del otro lado de ese enlace, que contesta como GwServe; viejo = versión anterior
+  const memo = new Map(), lsAntes = global.localStorage; global.localStorage = { getItem: (k) => (memo.has(k) ? memo.get(k) : null), setItem: (k, v) => { memo.set(k, String(v)); }, removeItem: (k) => { memo.delete(k); } };
+  const pidePor = (id) => { const n = { androidId: id, dia: V.dia }; n.gwRecip = (o) => Promise.resolve(/^marca/.test(o.op) ? G.marcaOp(n, o) : {}); window.Capacitor = { Plugins: { NexoBLE: n } }; return n; };
+  const ops = (x, dev, op) => x.sale.filter((y) => y.dev === dev && y.p.op === op).map((y) => y.p);
+  const prest = (x, dev, id, viejo) => {
+    const p = { S: new G.Saludos(), dia: V.dia, ofrece(mas) { const q = ops(x, dev, 'q').pop() || {}; x.gw.handle(ig(Object.assign({ op: 'a', from: 'nxbbbbbbbb', pa: 1, u: [R], h: Math.floor(Date.now() / 60000) }, viejo || !q.e ? {} : p.S.ofrece(G.semilla(id), 'x', q.e, p.dia), mas)), dev); },
+      async abre() { await espera(() => ops(x, dev, 'o').length); const o = ops(x, dev, 'o').pop(); if (o) x.gw.handle(ig({ op: 'k', from: 'nxbbbbbbbb', pa: 1, s: o.s, ok: 1 }), dev); return p.vs = o && x.gw.socks.get(o.s); },
+      marca() { const m = ops(x, dev, 'm').pop(); return !!m && p.S.recibe('x', m.d, p.dia) && p.S.de('x', p.dia); }, toca: (yo) => G.marca(G.semilla(yo), G.marcaT(G.semilla(id), p.dia), p.dia).toString('hex') };
+    x.sube(dev); return p;
+  };
+  const busca = async (x, devs) => { x.gw._realOffSince = Date.now() - 60000; x.gw.tick(); await espera(() => devs.every((d) => ops(x, d, 'q').length)); };
+  const usa = (x, dev) => Array.from(x.gw.bridges.values()).some((b) => b.dev === dev), enOrden = (x, dev) => x.sale.filter((y) => y.dev === dev).map((y) => y.p.op).join('');
+  // P35
+  pidePor(UNO); t = nuevo(false); t.sube(E, AMIGO); let p1 = prest(t, D, DOS); await busca(t, [D, E]); ok('P35_e', !!ops(t, D, 'q')[0].e && !ops(t, E, 'q')[0].e, t.sale.map((y) => y.p));
+  p1.ofrece(); await p1.abre(); ok('P35_m_antes', /mo/.test(enOrden(t, D)), enOrden(t, D)); ok('P35_su_marca', p1.marca() === p1.toca(UNO)); ok('P35_calla', !t.sale.some((y) => y.dev === D && y.s.includes(YO)));
+  t.gw.handle(ig({ op: 'a', from: AMIGO, u: [R], e: ops(t, D, 'q')[0].e, t: 'x' }), E); await espera(() => ops(t, E, 'o').length); ok('P35_contacto_sin_m', !!ops(t, E, 'o').length && !ops(t, E, 'm').length, enOrden(t, E));
+  // P36
+  t = nuevo(false); p1 = prest(t, D, DOS, true); await busca(t, [D]); p1.ofrece(); await p1.abre(); ok('P36_otro_viejo', enOrden(t, D) === 'qo', enOrden(t, D));
+  pidePor(''); t = nuevo(false); p1 = prest(t, D, DOS); await busca(t, [D]); p1.ofrece(); await p1.abre(); ok('P36_sin_marca', enOrden(t, D) === 'qo' && !('e' in ops(t, D, 'q')[0]), enOrden(t, D));
+  pidePor(UNO); t = nuevo(false); p1 = prest(t, D, DOS); await busca(t, [D]); p1.ofrece({ t: 'AAAA' }); await p1.abre(); ok('P36_t_mala', enOrden(t, D) === 'qo', enOrden(t, D));
+  window.Capacitor = { Plugins: { NexoBLE: { gwRecip: () => Promise.reject(new Error('no')) } } }; t = nuevo(false); p1 = prest(t, D, DOS); await busca(t, [D]); p1.ofrece(); await p1.abre(); ok('P36_nativo_falla', enOrden(t, D) === 'qo', enOrden(t, D));
+  // P37: el cuarto ya dio algo hoy y ofreció antes que el quinto
+  const quien = (i) => 'abcd00000000000' + i; let ps, vs;
+  memo.clear(); pidePor(UNO); t = nuevo(false); p1 = prest(t, dir(4), quien(4)); await busca(t, [dir(4)]); p1.ofrece(); vs = await p1.abre(); vs.send(pesa(9000)); await sleep(5);
+  t = nuevo(false); ps = [1, 2, 3, 4, 5].map((i) => prest(t, dir(i), quien(i))); await busca(t, [1, 2, 3, 4, 5].map(dir)); for (const p of ps) { p.ofrece(); await sleep(10); }
+  ok('P37_tres', t.gw.bridges.size === 3 && !usa(t, dir(4)) && !usa(t, dir(5)), t.gw.bridges.size); t.cae(dir(1)); t.ble._deviceStates.delete(dir(1)); t.gw._pasoRepasa(); await espera(() => t.gw.bridges.size === 3);
+  ok('P37_el_que_menos', usa(t, dir(5)) && !usa(t, dir(4)), Array.from(t.gw.bridges.values()).map((b) => b.dev));
+  // P38
+  memo.clear(); t = nuevo(false); p1 = prest(t, D, quien(1)); await busca(t, [D]); p1.ofrece(); vs = await p1.abre(); for (let i = 0; i < 6; i++) vs.send(pesa(9000));
+  t = nuevo(false); p1 = prest(t, D, quien(1)); await busca(t, [D]); p1.ofrece(); await p1.abre(); ok('P38_solo_el', usa(t, D));
+  const busco = []; Object.assign(t.rel, { needAt: Date.now(), anon: new Map([['z', { deviceId: 'zz', ts: Date.now(), rssi: -50 }]]), _passOk: () => true, _connect: () => false, _connectAnon: (d) => { busco.push(d); return true; } });
+  t.gw._seekAt = 0; t.gw.tick(); ok('P38_busca_a_otro', busco.length === 1, busco);
+  const p2 = prest(t, E, quien(2)); t.gw.tick(); await espera(() => ops(t, E, 'q').length); p2.ofrece(); await p2.abre(); t.gw.tick(); ok('P38_deja_al_que_ya_dio', usa(t, E) && !usa(t, D), Array.from(t.gw.bridges.values()).map((b) => b.dev));
+  ok('P38_sin_nombres', !Array.from(memo.values()).join().includes(YO));
+  // P39
+  const dNow = Date.now; let corre = 0; const manana = () => { Date.prototype.toDateString = () => 'otro día'; }, vuelve = () => { Date.prototype.toDateString = hoyDe; Date.now = dNow; corre = 0; };
+  let nc = pidePor(UNO); t = nuevo(false); p1 = prest(t, D, DOS); await busca(t, [D]); p1.ofrece(); vs = await p1.abre(); ok('P39_ayer', p1.marca() === p1.toca(UNO));
+  manana(); nc.dia++; p1.dia++; t.sale.length = 0; vs.send(texto()); await espera(() => ops(t, D, 'q').length); await sleep(20); ok('P39_pregunta_y_espera', enOrden(t, D) === 'q', enOrden(t, D));
+  p1.ofrece(); await espera(() => ops(t, D, 'f').length); ok('P39_m_y_luego_el_texto', enOrden(t, D) === 'qmf', enOrden(t, D)); ok('P39_la_de_hoy', p1.marca() === p1.toca(UNO)); ok('P39_misma_sesion', !vs._closed && t.gw.bridges.size === 1);
+  t.sale.length = 0; vs.send(texto()); t.gw.tick(); await sleep(20); ok('P39_ya_no_mas', enOrden(t, D) === 'f', enOrden(t, D)); vuelve();
+  // … con el reloj de quien presta atrasado: su marca de ayer aún vale allí; y se le vuelve a preguntar
+  Date.now = () => dNow() + corre; nc = pidePor(UNO); t = nuevo(false); p1 = prest(t, D, DOS); await busca(t, [D]); p1.ofrece(); vs = await p1.abre(); manana(); nc.dia++; t.sale.length = 0;
+  t.gw.tick(); await espera(() => ops(t, D, 'q').length); vs.send(texto()); p1.ofrece(); await espera(() => ops(t, D, 'f').length); ok('P39_atrasado', /^qm?f$/.test(enOrden(t, D)), enOrden(t, D));
+  corre = 15000; p1.dia++; t.gw.tick(); await espera(() => ops(t, D, 'q').length === 2); p1.ofrece(); await espera(() => p1.marca()); ok('P39_atrasado_luego', p1.marca() === p1.toca(UNO)); vuelve();
+  // … y si no contesta, el texto sale igual
+  nc = pidePor(UNO); t = nuevo(false); p1 = prest(t, D, DOS); await busca(t, [D]); p1.ofrece(); vs = await p1.abre(); manana(); nc.dia++; t.sale.length = 0; vs.send(texto()); for (let i = 0; i < 6 && !ops(t, D, 'f').length; i++) await espera(() => ops(t, D, 'f').length);
+  ok('P39_no_contesta_sale', enOrden(t, D) === 'qf', enOrden(t, D)); vuelve();
+  // P40
+  t = nuevo(false); p1 = prest(t, D, DOS, true); await busca(t, [D]); p1.ofrece(); vs = await p1.abre(); manana(); t.sale.length = 0; t.gw.tick(); vs.send(texto()); await sleep(20); ok('P40_version_anterior', enOrden(t, D) === 'f', enOrden(t, D)); vuelve();
+  t = nuevo(false); t.sube(E, AMIGO); await busca(t, [E]); t.gw.handle(ig({ op: 'a', from: AMIGO, u: [R] }), E); await espera(() => ops(t, E, 'o').length); t.gw.handle(ig({ op: 'k', from: AMIGO, s: ops(t, E, 'o')[0].s, ok: 1 }), E); vs = Array.from(t.gw.socks.values())[0];
+  manana(); t.sale.length = 0; t.gw.tick(); vs.send(texto()); await sleep(20); ok('P40_contacto', enOrden(t, E) === 'f', enOrden(t, E)); vuelve();
+  global.localStorage = lsAntes;
   window.Capacitor = capAntes;
 
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
