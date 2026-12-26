@@ -88,5 +88,16 @@ class NetBgCorteTest {
         val r = rele(0); conFoto(1, r); r.rechaza = true; corte(); espera("probó") { r.rechazadas > 0 }; assertEquals(1, oyentes())
         bg.reabre(); espera("cerrada: iba por la otra red") { oyentes() == 0 }; r.rechaza = false; espera("la foto, por la red nueva") { "foto_1" in textos(r) }
     }
+    // El rechazo de una llamada no está en la bandeja: si hacía cola detrás de la foto y la conexión se corta sin quedar de vieja, sale por la siguiente
+    private fun rechazos(r: ReleCorte) = r.evs().filterNot(::esTrozo).mapNotNull { NetBg.open(k, B, A, it.optString("content")) }.count { "llamada_1" in it.toString() }
+    @Test fun elRechazoQueHaciaColaNoSePierdeSiYaHabiaOtraVieja() {
+        val r = rele(0, 1); conFoto(26, r); corte(); espera("la segunda, también subiendo") { r.cons.size == 2 && r.cons[1].sub.isNotEmpty() && bg.outbox.get("foto_1")!!.chunks.count { it.tries >= 1 } > 3 }
+        assertTrue(bg.rejectCall(A, "llamada_1")); assertEquals(0, rechazos(r), "hace cola"); corte()
+        espera("quien llama deja de oír el tono") { rechazos(r) > 0 }; assertTrue(r.vivas() <= 2)
+    }
+    @Test fun elRechazoQueHaciaColaNoSePierdeAlCambiarDeRed() {
+        val r = rele(0); conFoto(26, r); assertTrue(bg.rejectCall(A, "llamada_1")); assertEquals(0, rechazos(r), "hace cola"); bg.reabre()
+        espera("quien llama deja de oír el tono") { rechazos(r) > 0 }; assertEquals(1, r.vivas())
+    }
     private fun oyentes() = Thread.getAllStackTraces().keys.count { it.isAlive && it.name == "nexo-ws" }
 }
