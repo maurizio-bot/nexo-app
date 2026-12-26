@@ -115,4 +115,20 @@ class BuscaRedTest {
         red.escucha(listOf(oye(2))); red.escucha(listOf(oye(1), oye(2))); ss[0].manda(a); ss[0].manda(b); assertEquals(listOf("dia1:hola", "dia2:otra", "dia1:hola"), llego)
     }
     @Test fun `R32 si el rele corta, lo suyo se cierra`() { red.escucha(listOf(oye(1))); ss[0].cierra(); assertTrue(ss[0].cerrado); assertFalse(ss[1].cerrado) }
+    /** Un relé que no acaba de abrir, como uno que contesta gota a gota. */
+    private class Lenta(val s: BuscaRed.Sock) : BuscaRed.Sock by s { var lista: ((Boolean) -> Unit)? = null; var cerrada = false; override fun conecta(lista: (Boolean) -> Unit) { this.lista = lista }; override fun close() { cerrada = true; s.close() } }
+    @Test fun `R33 mientras conecta no cuenta como abierta, no para a los demas y tiene un plazo entero`() {
+        val ls = ArrayList<Lenta>(); var abrio = 0; val red = BuscaRed({ urls }, { u, t, c -> val s = S(u, t, c).also { ss.add(it) }; if (u == "wss://a") Lenta(s).also { ls.add(it) } else s }, { ms }, { el }, { f -> f(); true }, { d, c -> llego.add("$d:$c"); true }, { abrio++ })
+        red.escucha(listOf(oye(1))); assertEquals(1, abrio); assertEquals(1, ss[1].de("REQ").size, "el otro, abierto"); assertTrue(ss[0].dicho.isEmpty()); urls = listOf("wss://a"); red.mantiene(); assertNull(red.conectado())
+        assertEquals(BuscaRecibe.Salida.NO, red.publica(ByteArray(32) { 4 }, "c", ByteArray(32) { 9 })); assertTrue(ss[0].dicho.isEmpty()); el += 30_000; red.mantiene(); assertEquals(1, ls.size, "una a la vez"); assertFalse(ls[0].cerrada)
+        el += 30_000; red.mantiene(); assertTrue(ls[0].cerrada, "plazo"); ls[0].lista!!(true); assertNull(red.conectado(), "la que ya se dejó no vuelve"); assertTrue(ss[0].dicho.isEmpty()); assertEquals(1, abrio)
+        el += 600_000; red.mantiene(); assertEquals(2, ls.size); ls[1].lista!!(true); assertEquals(2, abrio); assertEquals(el, red.conectado()); assertEquals(1, ss.last().de("REQ").size)
+        ss.last().cierra(); el += 600_000; red.mantiene(); ls[2].lista!!(false); assertTrue(ls[2].cerrada); red.mantiene(); assertEquals(3, ls.size, "si no pudo, espera"); el += 600_000; red.mantiene(); red.escucha(emptyList()); assertTrue(ls[3].cerrada, "al apagar, también la que conecta")
+    }
+    @Test fun `R34 conectar va por su propio hilo`() {
+        val puerta = java.util.concurrent.CountDownLatch(1); val como = java.util.concurrent.LinkedBlockingQueue<Boolean>(); val cerro = java.util.concurrent.CountDownLatch(1)
+        fun nueva(va: Boolean) = BuscaRed.Aparte(object : BuscaRed.Sock { override fun conecta(lista: (Boolean) -> Unit) { puerta.await(); if (!va) throw java.io.IOException("no"); lista(true) }; override fun send(t: String) = true; override fun close() { cerro.countDown() } })
+        val a = nueva(true); val b = nueva(false); java.util.concurrent.CompletableFuture.runAsync { a.conecta { como.add(it) } }.get(20, java.util.concurrent.TimeUnit.SECONDS); assertTrue(como.isEmpty()); puerta.countDown()
+        assertEquals(true, como.poll(20, java.util.concurrent.TimeUnit.SECONDS)); assertTrue(a.vale()); b.conecta { como.add(it) }; assertEquals(false, como.poll(20, java.util.concurrent.TimeUnit.SECONDS)); assertTrue(cerro.await(20, java.util.concurrent.TimeUnit.SECONDS)); assertFalse(b.vale())
+    }
 }

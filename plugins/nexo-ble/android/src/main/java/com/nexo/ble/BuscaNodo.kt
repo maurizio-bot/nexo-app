@@ -81,8 +81,10 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
     }
 
     // ---------- lo de cada rato ----------
-    /** Barato si no toca nada. */
-    fun mira() { tel.lento {
+    private val enCola = java.util.concurrent.atomic.AtomicBoolean()
+    /** Barato si no toca nada. También al abrirse una conexión, para mandar lo que la esperaba. Uno en cola basta. */
+    fun mira() { if (enCola.compareAndSet(false, true) && !tel.lento { enCola.set(false); miraYa() }) enCola.set(false) }
+    private fun miraYa() {
         val t = tel.hora(); paso("escucha") { escucha(t) }
         if (tel.busca) paso("buzones") { buzones(t) }
         paso("relés") { synchronized(redes) { redes.values.toList() }.forEach { it.mantiene() } }
@@ -91,7 +93,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
             if (si && recibe.contesta(t, ajustes().optInt("en") == 1) > 0) escucha(t) } // la puerta que se abrió al contestar
         if (tel.busca) paso("busca") { mia.publica(t) }
         paso("trato") { salidas(t); trato.publica(t) }
-    } }
+    }
     /** Un fallo en uno no deja sordo a lo demás. */
     private fun paso(que: String, f: () -> Unit) = try { f() } catch (e: Exception) { tel.nota("búsquedas, $que: ${e.javaClass.simpleName}") }
     /** Mis etiquetas y mis puertas. */
@@ -122,7 +124,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
         val hace = c in faltan && synchronized(redes) { c !in redes }
         if (!hace) pon(SOLO + c, emptyList()) { _, _ -> true } else if (synchronized(redes) { SOLO + c !in redes }) NetBg.randomSk().let { sk -> pon(SOLO + c, listOf(BuscaRed.Oye("", Secp256k1.hex(Secp256k1.xOnly(sk)), sk))) { _, _ -> true } } } }
     private fun pon(k: String, oye: List<BuscaRed.Oye>, llega: (String, String) -> Boolean) {
-        val r = synchronized(redes) { if (parada) return; if (oye.isEmpty()) redes.remove(k) else redes.getOrPut(k) { BuscaRed(tel::reles, tel::abre, { tel.hora().ms }, { tel.hora().el }, tel::lento, llega) } }
+        val r = synchronized(redes) { if (parada) return; if (oye.isEmpty()) redes.remove(k) else redes.getOrPut(k) { BuscaRed(tel::reles, tel::abre, { tel.hora().ms }, { tel.hora().el }, tel::lento, llega, ::mira) } }
         if (oye.isEmpty()) r?.cierra() else r?.escucha(oye)
     }
     private fun respondio(rid: String, contenido: String): Boolean { val x = mia.llega(Secp256k1.unhex(rid), contenido, tel.hora()); if (x.como == BuscaMia.ENCONTRADA) tel.cambio(); return x.como != BuscaMia.LUEGO }

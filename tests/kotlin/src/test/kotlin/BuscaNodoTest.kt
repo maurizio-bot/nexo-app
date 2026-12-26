@@ -17,7 +17,7 @@ class BuscaNodoTest {
         val k = (par.public as ECPublicKey).w.let { byteArrayOf(4) + f(it.affineX) + f(it.affineY) }; val id = BuscaFormato.idDe(k)
         fun firma(d: ByteArray): ByteArray = Signature.getInstance("SHA256withECDSAinP1363Format").run { initSign(par.private); update(d); sign() } }
     /** Guarda lo que le mandan y lo da a quien lo pide. */
-    private inner class Rele { val evs = ArrayList<JSONObject>(); val cs = ArrayList<C>(); var va = true
+    private inner class Rele { val evs = ArrayList<JSONObject>(); val cs = ArrayList<C>(); var va = true; var gota = false
         inner class C(val de: String, val texto: (String) -> Unit, val cierra: () -> Unit) : BuscaRed.Sock {
             var pide = emptySet<String>(); var cerrado = false; val todo = HashSet<String>(); var mando = 0
             private fun toca(e: JSONObject) = e.getJSONArray("tags").getJSONArray(0).getString(1) in pide
@@ -25,6 +25,7 @@ class BuscaNodoTest {
             override fun send(t: String): Boolean { if (cerrado || !va) return false; val j = JSONArray(t); when (j.getString(0)) {
                 "REQ" -> { pide = (2 until j.length()).flatMap { i -> j.getJSONObject(i).getJSONArray("#p").let { p -> List(p.length()) { p.getString(it) } } }.toSet(); todo.addAll(pide); evs.toList().forEach { da(it) }; texto(JSONArray(listOf("EOSE", BuscaRed.SUB)).toString()) }
                 "EVENT" -> { val e = JSONObject(j.getJSONObject(1).toString()); mando++; evs.add(e); texto(JSONArray(listOf("OK", e.getString("id"), true, "")).toString()); cs.toList().forEach { it.da(e) } } }; return true }
+            var lista: ((Boolean) -> Unit)? = null; override fun conecta(lista: (Boolean) -> Unit) { if (gota) this.lista = lista else lista(true) }
             override fun close() { cerrado = true } } }
     private val rele = Rele()
     private inner class Tel(val yo: String, val nombre: String) : BuscaNodo.Tel, BuscaCaja.Disco {
@@ -88,7 +89,10 @@ class BuscaNodoTest {
         busca("numero"); pasa(3); assertEquals(0, hay().length()); aparece("numero"); pasa(3); assertEquals(1, hay().length(), "vuelve a aparecer")
         aparece("numero", b = "09".repeat(32)); val antes = rele.evs.size; pasa(3); assertEquals(antes, rele.evs.size, "otro número: lo del anterior se olvida")
     }
-    @Test fun `N7 sin ensenar que esta en linea no contesta al momento`() { aparece("numero", en = 0); busca("numero"); pasa(3); assertEquals(0, hay().length()); pasa(62); assertEquals(1, hay().length()) }
+    @Test fun `N7 sin ensenar que esta en linea no contesta al momento`() { aparece("numero", en = 0); pasa()
+        // Su hora empieza donde diga su secreto, al azar: la prueba, siempre a los cinco minutos de empezada
+        val fase = BuscaFormato.fase(Secp256k1.unhex(beto.disco.entries.single { "secreto" in it.key }.value), BuscaPide.utc(ms)); ms += 65 * M - Math.floorMod(ms + fase, 60 * M); busca("numero"); pasa(3); assertEquals(0, hay().length()); pasa(62); assertEquals(1, hay().length())
+    }
     @Test fun `N4 el si sale aunque ya no aparezca`() {
         aparece("numero"); val rid = busca("numero"); pasa(2); ana.firma(manda(rid)); pasa(2); aparece("numero", a = 0); pasa(); beto.firma(acepta()); pasa(3)
         assertEquals(1, ana.avisos.size); assertTrue(rele.cs.none { it.de == "beto" && !it.cerrado }, "y luego cierra")
@@ -100,6 +104,10 @@ class BuscaNodoTest {
     }
     @Test fun `N6 lista, estado y llegadas no esperan a los reles`() {
         ana.n.mira(); ana.parada = true; for (q in listOf("estado", "lista", "llegadas")) { var r: JSONObject? = null; ana.n.pide(q, JSONObject()) { r = it }; assertNotNull(r, q) }
+    }
+    @Test fun `N11 al abrirse una conexion sale lo que la esperaba, sin aguardar al minuto, y en cola solo hay un repaso`() {
+        rele.gota = true; val rid = busca("numero"); ana.corre(); val c = rele.cs.single { it.de == "ana" }; assertEquals(0, c.mando); assertEquals(1, ana.pide("lista").getJSONArray("l").length()); c.lista!!(true); ana.corre(); assertTrue(c.mando > 0, rid)
+        repeat(50) { ana.n.mira() }; assertEquals(1, ana.cola.size); ana.corre(); ana.n.mira(); assertEquals(1, ana.cola.size)
     }
     @Test fun `N8 lo elegido tiene que ser 0 o 1`() {
         aparece("numero", a = 0); assertFalse(beto.pide("ajustes", "a" to mapOf("porCorreo" to 1)).getBoolean("ok")); assertFalse(beto.pide("ajustes").getBoolean("ok")); pasa(); assertTrue(rele.cs.none { it.de == "beto" && !it.cerrado })

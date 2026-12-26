@@ -86,8 +86,8 @@ internal object BuscaHome {
         /** Con «Usar Tor siempre», por Tor o nada; nunca por internet prestado. */
         override fun abre(url: String, texto: (String) -> Unit, cierra: () -> Unit): BuscaRed.Sock? {
             val via = try { TorRoute.route() } catch (e: TorRoute.WaitTor) { null }; if (via == null && TorRoute.always) return null
-            val ws = WsClient(url, texto, { _ -> cierra() }, proxy = via, red = if (via == null) NetDatos.salida() else null, causa = "buscar"); ws.connect()
-            return BuscaRed.Aparte(object : BuscaRed.Sock { override fun send(t: String) = ws.send(t); override fun close() = ws.close(); override fun ping() { ws.ping() }
+            val ws = WsClient(url, texto, { _ -> cierra() }, proxy = via, red = if (via == null) NetDatos.salida() else null, causa = "buscar")
+            return BuscaRed.Aparte(object : BuscaRed.Sock { override fun conecta(lista: (Boolean) -> Unit) { ws.connect(); lista(true) }; override fun send(t: String) = ws.send(t); override fun close() { if (ws.open) ws.close() else ws.corta() }; override fun ping() { ws.ping() }
                 override fun callado() = System.currentTimeMillis() - ws.vida; override fun vale() = via != null || !TorRoute.always })
         }
 

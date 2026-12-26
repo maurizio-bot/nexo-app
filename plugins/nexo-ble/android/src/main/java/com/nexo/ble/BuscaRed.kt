@@ -9,17 +9,21 @@ import org.json.JSONObject
  * por el de cada conexión. false = no cabe: volverá a llegar.
  */
 class BuscaRed(private val urls: () -> List<String>, private val abre: (String, (String) -> Unit, () -> Unit) -> Sock?, private val ms: () -> Long, private val el: () -> Long,
-               private val hilo: (() -> Unit) -> Boolean, private val alLlegar: (String, String) -> Boolean) {
+               private val hilo: (() -> Unit) -> Boolean, private val alLlegar: (String, String) -> Boolean, private val alAbrir: () -> Unit = {}) {
+    /** Al crearla no toca la red: eso es [Sock.conecta]. */
     interface Sock { fun send(t: String): Boolean; fun close(); fun ping() {}
+        /** Conecta y lo dice, una vez. Excepción = no se pudo. */
+        fun conecta(lista: (Boolean) -> Unit) = lista(true)
         /** Milisegundos desde lo último que dijo el relé. */
         fun callado(): Long = 0L
         /** ¿Sigue valiendo por donde sale? No, si después se encendió «Usar Tor siempre». */
         fun vale(): Boolean = true }
-    /** Lo que sale por esa conexión, por su propio hilo y en orden: en una red muerta un envío se queda parado, y pararía a las demás. Si uno no sale, o no caben más, se corta. */
+    /** Conectar, y lo que sale por esa conexión, por su propio hilo y en orden: en una red muerta, o con un relé que contesta gota a gota, se queda parado, y pararía a las demás. Si uno no sale, o no caben más, se corta. */
     class Aparte(private val s: Sock) : Sock {
         @Volatile private var fin = false
         private val h = java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, java.util.concurrent.ArrayBlockingQueue(COLA), { Thread(it, "nexo-busca-sale").apply { isDaemon = true } }, java.util.concurrent.ThreadPoolExecutor.AbortPolicy())
         private fun haz(f: () -> Boolean): Boolean = !fin && try { h.execute { if (!fin && !(try { f() } catch (_: Exception) { false })) close() }; true } catch (_: java.util.concurrent.RejectedExecutionException) { close(); false }
+        override fun conecta(lista: (Boolean) -> Unit) { if (!haz { var va = false; try { s.conecta { va = it } } catch (_: Exception) {}; lista(va); va }) lista(false) }
         override fun send(t: String) = haz { s.send(t) }
         override fun ping() { haz { s.ping(); true } }
         override fun close() { fin = true; h.shutdown(); s.close() }
@@ -29,7 +33,10 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     /** [que]: lo que se le dice a [alLlegar] (el día de la etiqueta). [sk]: para identificarse en los relés que lo piden. */
     class Oye(val que: String, val pub: String, val sk: ByteArray)
     /** [hechas]: las etiquetas de las que ya mandó todo lo guardado, y hasta cuándo. */
-    private class R(val url: String) { var s: Sock? = null; var vez = 0; var abierto = 0L; var fallos = 0; var luego = 0L; var reto = ""; val auth = HashSet<String>(); val firmadas = HashSet<String>(); val hechas = HashMap<String, Long>(); var pedidas = emptyList<String>(); var pedidoAt = 0L; val antes = ArrayList<String>()
+    private class R(val url: String) { var s: Sock? = null
+        /** Conectando, y desde cuándo: aún no cuenta como abierta. */
+        var va: Sock? = null; var vaAt = 0L
+        var vez = 0; var abierto = 0L; var fallos = 0; var luego = 0L; var reto = ""; val auth = HashSet<String>(); val firmadas = HashSet<String>(); val hechas = HashMap<String, Long>(); var pedidas = emptyList<String>(); var pedidoAt = 0L; val antes = ArrayList<String>()
         /** [debe]: etiquetas de las que algo no cupo: enteras otra vez, en [otra]. [previas]: lo hecho antes de esta conexión. */
         val debe = HashSet<String>(); var otra = 0L; var cierres = 0; var previas = emptyMap<String, Long>(); val tanda = HashSet<String>(); var ping = 0L }
     private class Sale(val faltan: HashSet<R>) { val si = HashSet<String>(); var callo = false }
@@ -48,16 +55,20 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     fun mantiene() {
         cuida()
         val van = synchronized(candado) { if (parada || oye.isEmpty()) return; val q = urls().take(RELES)
-            rs.values.filter { it.url !in q }.forEach { r -> rs.remove(r.url); r.vez++; r.s?.close(); r.s = null }; sinNadie()
-            q.map { u -> rs.getOrPut(u) { R(u) } }.filter { it.s == null && el() >= it.luego }.map { r -> r.luego = el() + ABRE_MS; r.antes.clear(); Pair(r, ++r.vez) } }
+            rs.values.filter { it.url !in q }.forEach { r -> rs.remove(r.url); r.vez++; (r.s ?: r.va)?.close(); r.s = null; r.va = null }; sinNadie()
+            q.map { u -> rs.getOrPut(u) { R(u) } }.filter { it.s == null && it.va == null && el() >= it.luego }.map { r -> r.luego = el() + ABRE_MS; r.antes.clear(); Pair(r, ++r.vez) } }
         for ((r, vez) in van) {
             val s = try { abre(r.url, { t -> if (synchronized(candado) { r.vez == vez && (r.s != null || r.antes.size >= 20 || !r.antes.add(t)) }) try { texto(r, t) } catch (_: Exception) {} }, { cerro(r, vez) }) } catch (_: Exception) { cerro(r, vez); null }
             if (s == null) continue // sin camino (aún no hay Tor) no es un fallo suyo
-            // Se apunta antes de pedir: lo que conteste ya encuentra la conexión
-            if (synchronized(candado) { (r.vez == vez && oye.isNotEmpty()).also { if (it) { r.s = s; r.abierto = el(); r.ping = el(); r.cierres = 0; r.otra = 0L; r.debe.clear(); r.tanda.clear(); r.previas = HashMap(r.hechas); r.reto = ""; r.auth.clear(); r.firmadas.clear(); if (desde == null) desde = el() } } }) {
-                pide(r); synchronized(candado) { r.antes.toList().also { r.antes.clear() } }.forEach { try { texto(r, it) } catch (_: Exception) {} }
-            } else s.close()
+            if (synchronized(candado) { (r.vez == vez && oye.isNotEmpty()).also { if (it) { r.va = s; r.vaAt = el() } } }) s.conecta { si -> if (si) abierta(r, vez, s) else { cerro(r, vez); s.close() } } else s.close()
         }
+    }
+    private fun abierta(r: R, vez: Int, s: Sock) {
+            // Se apunta antes de pedir: lo que conteste ya encuentra la conexión
+            if (synchronized(candado) { (r.vez == vez && oye.isNotEmpty()).also { if (it) { r.s = s; r.va = null; r.abierto = el(); r.ping = el(); r.cierres = 0; r.otra = 0L; r.debe.clear(); r.tanda.clear(); r.previas = HashMap(r.hechas); r.reto = ""; r.auth.clear(); r.firmadas.clear(); if (desde == null) desde = el() } } }) {
+                pide(r); synchronized(candado) { r.antes.toList().also { r.antes.clear() } }.forEach { try { texto(r, it) } catch (_: Exception) {} }
+                alAbrir()
+            } else s.close()
     }
     /** Desde cuándo hay alguno abierto (elapsedRealtime); null = ninguno. */
     fun conectado(): Long? = synchronized(candado) { desde }
@@ -67,12 +78,14 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     private fun cuida() {
         val (fuera, bien) = abiertosTodos().partition { r -> r.s?.let { !it.vale() || it.callado() > MUDO_MS } ?: false }
         fuera.forEach { r -> val (s, vez) = synchronized(candado) { Pair(r.s, r.vez) }; cerro(r, vez); s?.close() }
+        // Plazo entero para conectar: los de WsClient son por lectura, y gota a gota no se acaban nunca
+        synchronized(candado) { rs.values.filter { r -> r.va?.let { !it.vale() || el() - r.vaAt >= CONECTA_MS } ?: false }.map { Pair(it, it.vez) } }.forEach { (r, vez) -> cerro(r, vez) }
         for (r in bien) {
             val (late, repide) = synchronized(candado) { val l = el() - r.ping >= LATE_MS; if (l) r.ping = el(); val o = r.otra != 0L && el() >= r.otra; if (o) r.otra = 0L; Pair(l, o) }
             if (late) r.s?.ping(); if (repide) pide(r)
         }
     }
-    private fun suelta() { val l = synchronized(candado) { rs.values.mapNotNull { r -> r.vez++; r.s }.also { rs.clear(); desde = null; vistos.clear(); candado.notifyAll() } }; l.forEach { it.close() } }
+    private fun suelta() { val l = synchronized(candado) { rs.values.mapNotNull { r -> r.vez++; r.s ?: r.va }.also { rs.clear(); desde = null; vistos.clear(); candado.notifyAll() } }; l.forEach { it.close() } }
 
     /** Manda a [buzon] con una llave de usar y tirar, y espera a que alguno diga que sí. Nunca en el hilo principal. */
     fun publica(buzon: ByteArray, contenido: String, sk: ByteArray): BuscaRecibe.Salida {
@@ -103,7 +116,7 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     private fun abiertos() = abiertosTodos().filter { it.s?.vale() == true }
     private fun sinNadie() { if (rs.values.none { it.s != null }) desde = null }
     private fun cerro(r: R, vez: Int) { var s: Sock? = null; synchronized(candado) {
-        if (r.vez != vez) return; s = r.s // también el que cortó el relé: tiene su hilo
+        if (r.vez != vez) return; s = r.s ?: r.va; r.va = null // también el que cortó el relé: tiene su hilo
         r.fallos = NetBgBackoff.failsAfterClose(r.fallos, if (r.s == null) 0L else el() - r.abierto); r.vez++; r.s = null; r.luego = el() + minOf(MAX_ESPERA_MS, NetBgBackoff.retryDelayMs(r.fallos))
         salen.values.forEach { if (it.faltan.remove(r)) it.callo = true }; candado.notifyAll(); sinNadie()
     }; s?.close() }
@@ -148,7 +161,7 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     companion object {
         const val SUB = "nxb"; const val KIND = 1059; const val ESPERA_MS = 4000L
         private const val LARGO = 60_000; private const val COLA = 32; private const val LATE_MS = 60_000L; private const val MUDO_MS = 180_000L; private const val REPIDE_MS = 3_600_000L; private const val MAX_ESPERA_MS = 300_000L
-        private const val RELES = 4; private const val ABRE_MS = 20_000L; private const val VISTOS = 2000
+        private const val RELES = 4; private const val ABRE_MS = 20_000L; private const val CONECTA_MS = 45_000L; private const val VISTOS = 2000
         private const val DIA_MS = 86_400_000L; private const val ATRAS_S = 3600L; private const val VIVE_S = 3 * 86_400L // regla del dueño: en el relé, 3 días
     }
 }
