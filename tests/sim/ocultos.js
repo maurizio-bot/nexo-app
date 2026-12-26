@@ -32,8 +32,8 @@ global.window = { crypto: globalThis.crypto, addEventListener() {}, dispatchEven
   r.cambia = (await oc.cambiarDibujo('fondo|2020')) === true; oc.cerrarOcultos();
   r.el_viejo_ya_no = (await oc.abrirOcultos(Z)) === false; r.el_nuevo_si = (await oc.abrirOcultos('fondo|2020')) === true && oc.ocultosAbiertos().length === 2;
   oc.vibrarAvisos(true); await reinicia(); r.vibra_solo_los_suyos = oc.ocultoVibra(A) && !oc.ocultoVibra(C) && !oc.ocultoVibra('nxdddddddd');
-  oc.mostrarChat(A); await reinicia(); r.vuelve_a_la_lista = !oc.esOculto(A) && oc.esOculto(B);
-  oc.mostrarChat(B); await reinicia(); r.sin_chats_no_queda_dibujo = JSON.parse(files[F]).g.length === 1;
+  await oc.mostrarChat(A); await reinicia(); r.vuelve_a_la_lista = !oc.esOculto(A) && oc.esOculto(B);
+  await oc.mostrarChat(B); await reinicia(); r.sin_chats_no_queda_dibujo = JSON.parse(files[F]).g.length === 1;
   oc.olvidarOcultos(); await reinicia(); r.fenix_todos_a_la_vista = !oc.esOculto(C) && JSON.parse(files[F]).g.length === 0;
   await oc.ocultarChat(A, Z); rota = true; const antes = files[F]; escritos = 0; oc._resetForTest(); await oc.loadOcultos();
   r.sin_poder_leer = oc.ocultosListos() === false && (await oc.ocultarChat(C, W)) === false && escritos === 0 && files[F] === antes;
