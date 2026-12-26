@@ -2,7 +2,7 @@
  * NEXO — Contactos y no leídos (métodos de BLEInterface sacados de ble_interface.js en la ronda 2752, sin cambios):
  * contadores de no leídos, último mensaje de cada chat, contactos compartidos, quitar y consultar contactos.
  */
-import { sinOcultos, quitarOculto } from './chats_ocultos.js'; // D-11
+import { internoRecibido } from '../core/interno.js'; import { sinOcultos, quitarOculto } from './chats_ocultos.js'; // D-11
 import { borraLoSuyo, noteRemoved } from './eliminados.js'; import { avisaFuera } from './sin_mi.js'; import { isBlocked } from './bloqueo.js'; import { olvidaTope } from './tope_chat.js'; import { vaultUneMensajes } from '../vault/vault_quita.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
 import { t } from './i18n.js'; import { esNotas, notasAnota } from './notas.js';
@@ -12,7 +12,7 @@ import { colaDeBorrado, cortaEnvio } from './ble_borrado.js';
 // 3183: el último mensaje que el usuario VE en un chat (sin copias ocultas ni acciones/diagnósticos, que no tienen vista previa)
 function _lastVisible(msgs) {
   return (msgs || []).reduce(function(m, x) {
-    if (!x || x.hidden || _messagePreview(x.content || x.text, x.attachmentType) === null) return m;
+    if (!x || x.hidden || internoRecibido(x) || _messagePreview(x.content || x.text, x.attachmentType) === null) return m;
     return (x.timestamp || 0) > ((m && m.timestamp) || 0) ? x : m;
   }, null);
 }

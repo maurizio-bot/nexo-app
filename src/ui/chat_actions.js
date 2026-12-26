@@ -3,7 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
-import { sinOcultos } from './chats_ocultos.js'; // D-11
+import { internoRecibido } from '../core/interno.js'; import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { cortaEnvio } from './ble_borrado.js';
 import { corta } from './corta.js'; // F-167
 import { datosCita, esAudio, pintaCitaAudio } from './cita_audio.js'; // F-198
@@ -736,7 +736,7 @@ export function _refreshChatPreview(cid, msgId) {
     if (typeof gsp.setPreview !== 'function') return Promise.resolve();
     return vaultLoadMessages(cid).then(function(list) {
       var last = null;
-      (list || []).forEach(function(m) { if (!m.hidden && (!last || (m.timestamp || 0) >= (last.timestamp || 0))) last = m; });
+      (list || []).forEach(function(m) { if (!m.hidden && !internoRecibido(m) && (!last || (m.timestamp || 0) >= (last.timestamp || 0))) last = m; });
       if (!last || (msgId ? (last.msgId || last.messageId) !== msgId : !last.deleted) || (!last.deleted && last.attachmentType)) return; // SEG-M6: eliminado, tampoco en la lista
       gsp.setPreview(cid, (last._own ? 'Tú' : gsp.memberName(last.senderNexoId)) + ': ' + (last.deleted ? t('chat_msg_deleted', '🚫 Mensaje eliminado') : _cut(_plainText(last.content), 50)));
       var bg = window.bleInterface;
@@ -746,7 +746,7 @@ export function _refreshChatPreview(cid, msgId) {
   if (esNotas(cid)) return notasRelee(); // D-2
   return vaultLoadMessages(cid).then(function(list) {
     var last = null;
-    (list || []).forEach(function(m) { if (!m.hidden && (!last || (m.timestamp || 0) >= (last.timestamp || 0))) last = m; });
+    (list || []).forEach(function(m) { if (!m.hidden && !internoRecibido(m) && (!last || (m.timestamp || 0) >= (last.timestamp || 0))) last = m; });
     var contacts = vaultLoadContacts() || [];
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(cid); });
     if (!c) return;
