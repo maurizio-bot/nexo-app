@@ -34,9 +34,10 @@ internal class NetBgRele(val url: String) {
     // F-88: la conexión de antes (por datos, al pasar a un Wi-Fi estable) sigue recibiendo hasta que la nueva entrega lo suyo (EOSE), VIEJA_MS como mucho
     @Volatile var vieja: WsClient? = null; private set
     private var viejaAt = 0L
-    fun releva(w: WsClient) { sinVieja(); mismaRed = false; vieja = w; viejaAt = System.currentTimeMillis() }
-    fun sinVieja() { val w = vieja ?: return; vieja = null; hereda(w); w.corta(); ws?.takeIf { it.open }?.let { saca(it) } }
-    fun viejaTarda(now: Long) { if (vieja != null && now - viejaAt !in 0..VIEJA_MS && !viejaSube(now) && !unica()) sinVieja() }
+    fun releva(w: WsClient) { sinVieja(); mismaRed = false; synchronized(this) { vieja = w }; viejaAt = System.currentTimeMillis() }
+    /** [solo]: si aún es esa. */
+    fun sinVieja(solo: WsClient? = null) { val w = synchronized(this) { vieja?.takeIf { solo == null || it === solo }?.also { vieja = null } } ?: return; hereda(w); w.corta(); ws?.let { saca(it) } }
+    fun viejaTarda(now: Long) { if (vieja != null && now - viejaAt !in 0..VIEJA_MS && !viejaSube(now) && !unica()) sinVieja(); ws?.let { saca(it) } }
     // F-102: por la misma red y ya contestó lo que subía: vive. Si el relé no admite otra, es la única que oye: se queda hasta que la nueva entregue.
     @Volatile private var mismaRed = false
     private fun unica() = mismaRed && ws?.open != true && vieja?.let { it.open && !it.ocupada } == true
@@ -54,9 +55,10 @@ internal class NetBgRele(val url: String) {
     /** El relé ya lo tiene (lo acabó la de antes): no sale otra vez. */
     @Synchronized fun llego(evId: String) { if (evId.isNotEmpty()) falta.removeAll { evId in it.f } }
     fun alLado(w: WsClient, now: Long): Boolean { if (vieja != null || !w.sube(now)) { hereda(w); return false }; hereda(w, false); releva(w); mismaRed = true; return true }
-    /** Sale por [w], ya abierta; lo que no admita se queda para la siguiente. */
+    /** Sale por [w]; lo que no admita se queda para la siguiente, y si el relé pidió parar, para cuando acabe (cada vuelta: viejaTarda). */
     fun saca(w: WsClient) {
-        val now = System.currentTimeMillis(); val l = synchronized(this) { falta.filter { now - it.t in 0..FALTA_MS }.also { falta.clear() } }
+        if (!w.open || (pause?.hasta ?: 0L) > reloj()) return
+        val now = System.currentTimeMillis(); val l = synchronized(this) { if (falta.isEmpty()) return; falta.filter { now - it.t in 0..FALTA_MS }.also { falta.clear() } }
         l.forEach { if (!w.send(it.f)) guarda(listOf(it.f), it.t) }
     }
 

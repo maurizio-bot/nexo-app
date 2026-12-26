@@ -115,6 +115,11 @@ class NetBgCorteTest {
         r.entra(deAna("txt_a")); espera("oye por la de antes") { "txt_a" in avisos } // detrás de aquel OK
         r.rechaza = false; espera("la nueva") { r.cons.size == 2 && "foto_1" in textos(r) }; assertEquals(1, rechazos(r))
     }
+    @Test fun elRechazoQueHaciaColaEsperaSiElRelePideParar() { // mandarlo en su pausa era perderlo, y alargarla
+        val r = rele(0); conFoto(3, r); rechaza(r); r.cons[0].dice("OK", "a".repeat(64), false, "rate-limited: slow down"); espera("en pausa") { bg.pausesForApp().isNotEmpty() }
+        r.cons[0].c.close(); espera("la nueva") { r.cons.size == 2 && r.cons[1].sub.isNotEmpty() }; r.entra(deAna("txt_a")); espera("oye") { "txt_a" in avisos }; assertEquals(0, rechazos(r), "en pausa no")
+        NetBgRele.reloj = { System.currentTimeMillis() + RelayPolicy.RATE_COOL_MS + 1 }; espera("quien llama deja de oír el tono") { rechazos(r) > 0 }; assertEquals(1, rechazos(r))
+    }
     @Test fun laConfirmacionDeEntregaQueHaciaColaTampocoSePierde() { // Ana escribe por un relé y lee en el otro, el de la foto
         val r = rele(0); val oye = rele(); conFoto(3, r)
         bg.configure(B, listOf(r.url(), oye.url()), System.currentTimeMillis() / 1000, listOf(NetBg.Contact(A, "Ana", k, listOf(r.url())))); espera("el otro") { oye.cons.size == 1 && oye.cons[0].sub.isNotEmpty() }
