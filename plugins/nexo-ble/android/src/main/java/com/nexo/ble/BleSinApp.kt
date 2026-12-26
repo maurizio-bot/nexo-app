@@ -233,10 +233,12 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
         override fun closed(link: String) {
             // M4c: no llegó a abrirse = intento fallido (la racha espacia el siguiente: 60 s, 3 min, 5 min)
             if (!abiertos.remove(link)) outDial.bad(SinAppLinks.macOf(link))
+            enlaceDe.remove(link)?.let { OutboxWake.cerrado(it) } // F-213
             outBle.closed(link); core.linkClosed(link)
         }
         override fun log(level: String, msg: String) = nlog(ctx, level, msg)
     })
+    private val enlaceDe = HashMap<String, String>() // F-213: enlace de cliente → con quién
     private val abiertos = HashSet<String>() // M4c: enlaces de cliente que llegaron a estar listos
     private val outDial = OutboxDial()
     private val outRid = OutboxRid()
@@ -313,7 +315,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
         val llamar = outDial.pick(pedir - cerca, HashMap(seen), links.count(), busy = ocupado)
         for ((nx, mac) in llamar + outDial.pick(cerca, HashMap(seen), links.count() + llamar.size, LinkConf.CAP_NEAR, ocupado)) {
             val dev = scanned[mac] ?: continue
-            if (links.connect(nx, mac, dev)) { OutboxWake.busy(ctx); nlog(ctx, "INFO", if (nx in cerca) "Sin internet: $nx está cerca: el teléfono abre el enlace Bluetooth sin la app" else "Bandeja de salida: hay mensajes pendientes para $nx y está cerca: el teléfono abre el enlace Bluetooth sin la app") }
+            if (links.connect(nx, mac, dev)) { enlaceDe[SinAppLinks.key(mac)] = nx; OutboxWake.conecta(ctx, nx); nlog(ctx, "INFO", if (nx in cerca) "Sin internet: $nx está cerca: el teléfono abre el enlace Bluetooth sin la app" else "Bandeja de salida: hay mensajes pendientes para $nx y está cerca: el teléfono abre el enlace Bluetooth sin la app") }
             else nlog(ctx, "WARN", "Bandeja de salida: no se pudo abrir el enlace con $nx")
         }
         val now = System.currentTimeMillis()
@@ -327,13 +329,14 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
             // arranca el plan a su hora, dentro del cupo de Android de todo el proceso) y escucha sus resultados
             val sc = adapter.bluetoothLeScanner ?: return
             ScanRunner.listen("sinapp", scanSink)
-            ScanRunner.request(ctx, ScanPlan.Who.BANDEJA, OutboxDial.SCAN_MS)
+            val ya = ScanRunner.request(ctx, ScanPlan.Who.BANDEJA, OutboxDial.SCAN_MS) == 0L
             scanner = sc
             scanUntil = now + OutboxDial.SCAN_MS
-            if (cerca.size == pedir.size) OutboxWake.busyScan(ctx) else OutboxWake.busy(ctx)
+            val acabo = OutboxWake.escanea(ctx, cerca.size == pedir.size, want)
             handler.postDelayed({
                 scanner = null; scanUntil = 0L
                 if (!stopped) try { dialStep() } catch (e: Throwable) { } // lo que se vio en este escaneo: a conectar
+                if (ya) acabo() // F-213 (si el escaneo tuvo que esperar su turno, hasta el tope)
             }, OutboxDial.SCAN_MS + 200)
         } catch (e: Throwable) { nlog(ctx, "WARN", "Bandeja de salida: no se pudo buscar por Bluetooth (${e.javaClass.simpleName})") }
     }

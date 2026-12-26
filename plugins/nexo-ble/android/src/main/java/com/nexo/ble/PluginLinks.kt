@@ -224,7 +224,7 @@ private fun NexoBlePlugin.linkConnect(a: LinkCore.Out.Connect) {
         if (appInBackground || closedMode) try { if (outBle().wanting().contains(nx)) { if (outDialNx.size > 64) outDialNx.clear(); outDialNx[mac] = nx } } catch (e: Throwable) { }
     } else linkDialNx.remove(mac)
     remLog("INFO", "LINK", "Llamando a ${nx.ifEmpty { "un NEXO sin identificar" }} ($mac)" + if (a.coded) " por largo alcance" else "")
-    if (appInBackground || closedMode) try { OutboxWake.busy(ctx) } catch (e: Throwable) { } // 3280: despierto mientras conecta y escribe
+    if (appInBackground || closedMode) try { OutboxWake.conecta(ctx, nx) } catch (e: Throwable) { } // 3280: despierto mientras conecta y escribe
     linkSyncSoon()
 }
 

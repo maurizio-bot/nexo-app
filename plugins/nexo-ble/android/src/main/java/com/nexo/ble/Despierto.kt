@@ -16,7 +16,11 @@ class Despierto(private val reloj: () -> Long, private val toma: (ms: Long, nuev
         toma(fin - now, true); vivos.add(t); return t
     }
     @Synchronized private fun acaba(t: Trabajo) {
-        return // F-213, paso 1: como hasta hoy, solo lo suelta su plazo
+        if (!vivos.remove(t)) return
+        val now = reloj(); vivos.removeAll { it.vence <= now }
+        if (fin <= now || vivos.any { it.firme }) return
+        val hasta = vivos.maxOfOrNull { it.vence }
+        if (hasta == null) { fin = now; suelta() } else if (hasta < fin) { fin = hasta; toma(hasta - now, false) }
     }
 }
 
@@ -52,10 +56,11 @@ object RxTurno {
     private fun resta(u: Uno) { val l = synchronized(u) { if (--u.faltan > 0 || u.roto) return; u.fines.toList() }; l.forEach { it() } }
 }
 
-/** F-213: el candado de RECIBIR. [trasAviso]: corre algo cuando ya salieron los avisos en marcha (AvisoLector.tras). */
-class RxDespierto(private val d: Despierto, private val ms: Long, private val trasAviso: (() -> Unit) -> Unit) {
+/** F-213: el candado de RECIBIR. [trasAviso]: corre algo cuando ya salieron los avisos en marcha (AvisoLector.tras). [quieto] = NetBg.quieto: con
+ *  algo por mandar, hasta el tope: lo pendiente aprovechaba ese rato despierto. */
+class RxDespierto(private val d: Despierto, private val ms: Long, private val quieto: () -> Boolean, private val trasAviso: (() -> Unit) -> Unit) {
     /** Llega algo. Una llamada tiene el teléfono despierto todo el plazo, como siempre. */
-    fun llega(llamada: Boolean = false) { val t = d.abre(ms, llamada); if (!llamada) RxTurno.alFin { trasAviso { t.listo() } } }
+    fun llega(llamada: Boolean = false) { val t = d.abre(ms, llamada); if (!llamada) RxTurno.alFin { trasAviso { if (quieto()) t.listo() } } }
 }
 
 /** F-213: el candado de la BANDEJA por Bluetooth: un enlace abierto para escribir lo pendiente de alguien, hasta que no le quede nada. */

@@ -15,6 +15,9 @@ object AvisoLector {
     private val hilo = Executors.newSingleThreadExecutor { r -> Thread(r, "nexo-aviso").apply { isDaemon = true } }
     private val reloj by lazy { Handler(Looper.getMainLooper()) }
 
+    /** F-213: [f] corre cuando ya salieron los avisos que estaban en marcha (van uno detrás de otro en su hilo). */
+    fun tras(f: () -> Unit) { try { hilo.execute { f() } } catch (e: Throwable) { } }
+
     /** [grupo] = el del chat donde sale el aviso (este teléfono lo conoce) o "" (uno a uno). */
     fun conTexto(ctx: Context, from: String, msgId: String, paquete: String, grupo: String = "", pon: (String) -> Unit) {
         if (paquete.isEmpty()) { pon(""); return }
