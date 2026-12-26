@@ -101,4 +101,17 @@ class BuscaRedTest {
         assertEquals(emptySet(), red.publicaEn(b, "c", sk, setOf("wss://b"), 777)); assertEquals(1, ss[1].de("EVENT").size); assertEquals(2, ss[0].de("EVENT").size)
         assertEquals(emptySet(), red.publicaEn(b, "c", sk, setOf("wss://a", "wss://b"), 777)); assertEquals(2, ss[0].de("EVENT").size); ss.forEach { it.va = false }; assertNull(red.publicaEn(b, "c", sk, emptySet(), 777))
     }
+    @Test fun `R30 un envio atascado no para a quien manda, y lo que sigue sale en orden`() {
+        val puerta = java.util.concurrent.CountDownLatch(1); val dicho = java.util.Collections.synchronizedList(ArrayList<String>()); val cerro = java.util.concurrent.CountDownLatch(1); val salio = java.util.concurrent.CountDownLatch(3)
+        val x = BuscaRed.Aparte(object : BuscaRed.Sock { override fun send(t: String): Boolean { puerta.await(); dicho.add(t); salio.countDown(); return t != "3" }; override fun close() { cerro.countDown() }; override fun callado() = 7L; override fun vale() = false })
+        val hecho = java.util.concurrent.CompletableFuture.supplyAsync { listOf(x.send("1"), x.send("2"), x.send("3")).also { x.ping() } }
+        assertEquals(listOf(true, true, true), hecho.get(20, java.util.concurrent.TimeUnit.SECONDS), "no espera"); assertEquals(7L, x.callado()); assertFalse(x.vale())
+        puerta.countDown(); assertTrue(salio.await(20, java.util.concurrent.TimeUnit.SECONDS)); assertEquals(listOf("1", "2", "3"), dicho.take(3)); assertTrue(cerro.await(20, java.util.concurrent.TimeUnit.SECONDS), "si no salió, se corta"); assertFalse(x.send("4"))
+        val nunca = java.util.concurrent.CountDownLatch(1); var corto = false; val y = BuscaRed.Aparte(object : BuscaRed.Sock { override fun send(t: String): Boolean { nunca.await(); return true }; override fun close() { corto = true } })
+        var cabe = 0; while (cabe < 1000 && y.send("n")) cabe++; assertTrue(cabe < 100 && corto && !y.vale(), "con límite, y se corta"); nunca.countDown()
+    }
+    @Test fun `R31 al volver a escuchar un buzon lo que ya se vio vuelve a llegar`() {
+        red.escucha(listOf(oye(1), oye(2))); val a = ev(oye(1).pub, "hola"); val b = ev(oye(2).pub, "otra"); ss[0].manda(a); ss[0].manda(b); assertEquals(2, llego.size)
+        red.escucha(listOf(oye(2))); red.escucha(listOf(oye(1), oye(2))); ss[0].manda(a); ss[0].manda(b); assertEquals(listOf("dia1:hola", "dia2:otra", "dia1:hola"), llego)
+    }
 }

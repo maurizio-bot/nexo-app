@@ -372,6 +372,8 @@ class NetBg(
     private val peerReads = HashMap<String, Pair<List<String>, Long>>()
     @Volatile var repU: List<String> = emptyList(); private set // SEG-3: la lista común de relés públicos con la que se reparten las etiquetas
     @Volatile var repHist: List<List<String>> = emptyList(); private set // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (la app)
+    /** ¿Ya lo tengo? (NEXO ID en minúsculas) F-165. */
+    fun conocido(nx: String): Boolean = known.containsKey(nx) || contacts.any { !it.gm && it.nx == nx }
     fun configure(me: String, relayUrls: List<String>, since: Long, list: List<Contact>, known: Map<String, String> = emptyMap(), reqOut: Set<String> = emptySet(), reqSince: Long = 0L,
                   lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap(), ru: List<String> = emptyList(),
                   rh: List<List<String>> = emptyList(), sb: Map<String, Long> = emptyMap(), vis: Set<String> = emptySet(), una: List<String> = emptyList()) {

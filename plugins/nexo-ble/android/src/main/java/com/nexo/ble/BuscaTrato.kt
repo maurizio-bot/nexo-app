@@ -67,17 +67,23 @@ class BuscaTrato(private val tel: Telefono) {
         }
         tel.avisa(false, x.id, x.nombre); return true
     }
-    /** El sí a la solicitud de esa llave, por firmar. null = ya no está o el testigo aún no se tiene. */
+    /** Por qué no se puede aceptar: 'solicitud' (ya caducó) o 'testigo' (aún no se tiene el de Google). */
+    class Falta(val que: String) : Exception(que)
+    /** El sí a la última solicitud de esa llave, por firmar. null = ya se le dio (la app pudo morir antes de apuntarlo). */
     fun acepta(suK: ByteArray, k: ByteArray, nombre: String, t: BuscaHora): Firma? = synchronized(candado) {
-        for (ref in tel.tratos().filter { it.startsWith("o-") }) {
-            val o = de(ref) ?: continue; val claro = o.optString("claro"); val x = BuscaFormato.leeSolicitud(claro)?.first ?: continue
-            if (!x.k.contentEquals(suK) || t.ms - o.getLong("at") >= PANTALLA_MS || o.has("contenido")) continue
-            val a = BuscaFormato.Aceptacion(s(t), BuscaFormato.idDe(k), k, BuscaFormato.corta(nombre, 120), if (o.getString("clase") == "correo") tel.testigo(k) ?: return null else "")
-            o.put("ts", a.ts).put("buz", a64(x.buzA)); o.remove("claro")
+        for (ref in tel.tratos().filter { it.startsWith("o-") }.asReversed()) {
+            val o = de(ref) ?: continue; if (t.ms - o.getLong("at") >= PANTALLA_MS) continue
+            if (o.has("contenido")) { if (o.optString("k") == a64(suK)) return null; continue }
+            val claro = o.optString("claro"); val x = BuscaFormato.leeSolicitud(claro)?.first ?: continue; if (!x.k.contentEquals(suK)) continue
+            val a = BuscaFormato.Aceptacion(s(t), BuscaFormato.idDe(k), k, BuscaFormato.corta(nombre, 120), if (o.getString("clase") == "correo") tel.testigo(k) ?: throw Falta("testigo") else "")
+            o.put("ts", a.ts).put("buz", a64(x.buzA)).put("k", a64(suK)); o.remove("claro")
             return borrador(ref, Borrador(o, a.firma(x, claro), k) { sg -> BuscaFormato.cierraAceptacion(a.texto(sg), x, llaveNueva { BuscaFormato.vale(it) }, tel.azar(12))?.let { Pair("", it) } })
         }
-        null
+        throw Falta("solicitud")
     }
+    /** Las clases con un sí firmado que ningún relé tiene aún. */
+    fun porSalir(t: BuscaHora): Set<String> = synchronized(candado) { tel.tratos().filter { it.startsWith("o-") }.mapNotNull { ref -> try { de(ref) } catch (_: Exception) { null } }
+        .filter { it.has("contenido") && it.getJSONArray("van").length() == 0 && s(t) < it.getLong("ts") + VIVE_S }.map { it.getString("clase") }.toSet() }
 
     // ---------- los dos ----------
     /** Ya firmado: desde que da true sale aunque la app se cierre. */

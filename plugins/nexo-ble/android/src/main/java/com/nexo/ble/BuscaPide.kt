@@ -42,10 +42,12 @@ class BuscaPide(lee: () -> String, guarda: (String) -> Boolean) {
         val apunta = h.d.mira(t); val desde = h.d.desde; h.gente.values.removeAll { it < h.d.viejas }
         if ((h.gente[quien] ?: -1) < desde && h.gente.values.count { it >= desde } >= PERSONAS_DIA) { if (apunta) disco.guarda(h.texto()); return Sale(MANANA) }
         if (ms - h.ult in 0 until ENTRE_MS) return Sale(PRONTO, faltaMs = ENTRE_MS - (ms - h.ult))
-        if (!crea(rid)) return Sale(NO_PUDO)
+        if (!crea(rid)) { h.ult = ms; try { disco.guarda(h.texto()) } catch (_: Exception) {}; return Sale(NO_PUDO) } // cada intento hace otra llave del chip: también espera
         h.gente[quien] = h.d.total; h.ult = ms; h.l.add(Una(Secp256k1.hex(rid), quien, dia, BuscaEdad(ms), 0, false, LinkedHashSet()))
         if (disco.guarda(h.texto())) Sale(NUEVA, rid) else Sale(NO_PUDO)
     }
+    /** Cancelada, pero si se vuelve a buscar hoy es la misma: lo que le llegue ahora aún puede valer. */
+    fun cancelada(rid: ByteArray, t: BuscaHora): Boolean = synchronized(CANDADO) { hoja(t).una(rid)?.let { it.cancelada && it.edad.viva } ?: false }
     /** Deja de buscar. La pregunta se guarda hasta acabar su día: si vuelve a buscar a esa persona sale la misma, y no le llegan dos. */
     fun cancela(rid: ByteArray, t: BuscaHora): Boolean = synchronized(CANDADO) { val h = hoja(t); val x = h.una(rid) ?: return true; x.cancelada = true; disco.guarda(h.texto()) }
     /** Fuera del todo: sus llaves están dañadas y esa búsqueda ya no puede abrir nada. La persona sigue contada. */

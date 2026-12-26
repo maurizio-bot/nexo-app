@@ -51,7 +51,7 @@ class BuscaTratoTest {
         pide(); val c = r.l.single().second
         assertTrue(b.nueva().solicitud(c, "correo", DIA, h())); assertTrue(b.nueva().solicitud(c, "numero", BuscaPide.utc(T - D), h())); assertTrue(b.nueva().solicitud(c, "numero", DIA, h(T + 3 * D + 2_000))); assertTrue(b.f.isEmpty())
         b.cerrado = true; assertFalse(b.nueva().solicitud(c, "numero", DIA, h()), "sin disco, volver a pedirla"); assertTrue(b.avisos.isEmpty()); b.cerrado = false
-        repeat(2) { assertTrue(b.nueva().solicitud(c, "numero", DIA, h())) }; assertEquals(1, b.avisos.size); b.nueva().limpia(h(T + 4 * D)); assertFalse(b.f.values.single().contains("claro")); assertNull(b.nueva().acepta(ana.k, beto.k, "Beto", h(T + 4 * D)))
+        repeat(2) { assertTrue(b.nueva().solicitud(c, "numero", DIA, h())) }; assertEquals(1, b.avisos.size); b.nueva().limpia(h(T + 4 * D)); assertFalse(b.f.values.single().contains("claro")); assertEquals("solicitud", assertFailsWith<BuscaTrato.Falta> { b.nueva().acepta(ana.k, beto.k, "Beto", h(T + 4 * D)) }.que)
         b.nueva().limpia(h(T + 10 * D)); assertTrue(b.f.isEmpty())
     }
     @Test fun `T3 sin la firma de la cuenta no sale nada, y una aceptacion de otra solicitud no vale`() {
@@ -65,7 +65,7 @@ class BuscaTratoTest {
         a.nueva().limpia(h(T + 8 * D)); assertEquals(listOf(ref), a.nueva().buzones(h(T + 8 * D)).map { it.que }); a.nueva().limpia(h(T + 9 * D)); assertTrue(a.f.isEmpty())
     }
     @Test fun `T5 por correo sin el testigo de Google no se acepta y la solicitud sigue`() {
-        pide("correo"); b.nueva().solicitud(r.l.single().second, "correo", DIA, h()); b.jwt = null; assertNull(b.nueva().acepta(ana.k, beto.k, "Beto", h())); b.jwt = "a.b.c"; assertNotNull(b.nueva().acepta(ana.k, beto.k, "Beto", h()))
+        pide("correo"); b.nueva().solicitud(r.l.single().second, "correo", DIA, h()); b.jwt = null; assertEquals("testigo", assertFailsWith<BuscaTrato.Falta> { b.nueva().acepta(ana.k, beto.k, "Beto", h()) }.que); b.jwt = "a.b.c"; assertNotNull(b.nueva().acepta(ana.k, beto.k, "Beto", h()))
     }
     @Test fun `T6 los mismos ejemplos que la app`() {
         val v = org.json.JSONObject(java.io.File("../vectores/busca_formato.json").readText()); val p = v.getJSONObject("puerta"); val s = v.getJSONObject("solicitud"); val x = v.getJSONObject("aceptacion")

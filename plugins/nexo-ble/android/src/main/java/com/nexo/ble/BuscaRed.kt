@@ -15,6 +15,17 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
         fun callado(): Long = 0L
         /** ¿Sigue valiendo por donde sale? No, si después se encendió «Usar Tor siempre». */
         fun vale(): Boolean = true }
+    /** Lo que sale por esa conexión, por su propio hilo y en orden: en una red muerta un envío se queda parado, y pararía a las demás. Si uno no sale, o no caben más, se corta. */
+    class Aparte(private val s: Sock) : Sock {
+        @Volatile private var fin = false
+        private val h = java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, java.util.concurrent.TimeUnit.MILLISECONDS, java.util.concurrent.ArrayBlockingQueue(COLA), { Thread(it, "nexo-busca-sale").apply { isDaemon = true } }, java.util.concurrent.ThreadPoolExecutor.AbortPolicy())
+        private fun haz(f: () -> Boolean): Boolean = !fin && try { h.execute { if (!fin && !(try { f() } catch (_: Exception) { false })) close() }; true } catch (_: java.util.concurrent.RejectedExecutionException) { close(); false }
+        override fun send(t: String) = haz { s.send(t) }
+        override fun ping() { haz { s.ping(); true } }
+        override fun close() { fin = true; h.shutdown(); s.close() }
+        override fun callado() = s.callado()
+        override fun vale() = !fin && s.vale()
+    }
     /** [que]: lo que se le dice a [alLlegar] (el día de la etiqueta). [sk]: para identificarse en los relés que lo piden. */
     class Oye(val que: String, val pub: String, val sk: ByteArray)
     /** [hechas]: las etiquetas de las que ya mandó todo lo guardado, y hasta cuándo. */
@@ -28,7 +39,7 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
 
     /** Lo que se escucha desde ahora; vacía = nada, y se cierra todo. */
     fun escucha(l: List<Oye>) {
-        val cambia = synchronized(candado) { if (parada) return; val a = oye.map { it.pub }.toSet(); oye = l; a != l.map { it.pub }.toSet() }
+        val cambia = synchronized(candado) { if (parada) return; val a = oye.map { it.pub }.toSet(); oye = l; val b = l.map { it.pub }.toSet(); val nuevas = b - a; if (nuevas.isNotEmpty()) vistos.removeAll { it.substringBefore(' ') in nuevas }; a != b } // lo de un buzón que se dejó y vuelve, otra vez entero
         if (l.isEmpty()) return suelta()
         if (cambia) abiertos().forEach { r -> identifica(r, r.reto); pide(r) }
         mantiene()
@@ -130,13 +141,13 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
         if (!hilo { val va = try { alLlegar(o.que, c) } catch (_: Exception) { false }; if (!va) debe(o, c) }) debe(o, c)
     }
     /** Por lo que lleva dentro: el id lo dice el relé, y con el de la buena en otra la taparía. */
-    private fun clave(o: Oye, c: String) = Secp256k1.hex(Secp256k1.sha256((o.pub + c).toByteArray()))
+    private fun clave(o: Oye, c: String) = o.pub + " " + Secp256k1.hex(Secp256k1.sha256(c.toByteArray()))
     /** Ahora no se pudo: esa etiqueta se vuelve a pedir entera, pero no enseguida (son 33 KB cada una). */
     private fun debe(o: Oye, c: String) = synchronized(candado) { vistos.remove(clave(o, c)); rs.values.forEach { r -> r.hechas.remove(o.pub); r.debe.add(o.pub); if (r.otra == 0L) r.otra = el() + REPIDE_MS } }
 
     companion object {
         const val SUB = "nxb"; const val KIND = 1059; const val ESPERA_MS = 4000L
-        private const val LARGO = 60_000; private const val LATE_MS = 60_000L; private const val MUDO_MS = 180_000L; private const val REPIDE_MS = 3_600_000L; private const val MAX_ESPERA_MS = 300_000L
+        private const val LARGO = 60_000; private const val COLA = 32; private const val LATE_MS = 60_000L; private const val MUDO_MS = 180_000L; private const val REPIDE_MS = 3_600_000L; private const val MAX_ESPERA_MS = 300_000L
         private const val RELES = 4; private const val ABRE_MS = 20_000L; private const val VISTOS = 2000
         private const val DIA_MS = 86_400_000L; private const val ATRAS_S = 3600L; private const val VIVE_S = 3 * 86_400L // regla del dueño: en el relé, 3 días
     }
