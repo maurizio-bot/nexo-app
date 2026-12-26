@@ -14,6 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al responder un audio, la respuesta dice a cuál: su duración y su hora.
+- Si un mensaje llega justo al salir de su chat, ahora sí sale la notificación.
+- «Llegó tarde» ya no aparece en mensajes que el teléfono recibió a tiempo.
+</es-419>
+<it-IT>
+- Quando rispondi a un audio, la risposta indica quale: durata e ora.
+- Se un messaggio arriva appena esci dalla sua chat, ora la notifica appare.
+- «Arrivato in ritardo» non appare più nei messaggi che il telefono ha ricevuto in tempo.
+</it-IT>
+<en-US>
+- When you reply to a voice message, the reply says which one: its length and time.
+- If a message arrives just as you leave its chat, you now get the notification.
+- “Arrived late” no longer shows on messages your phone received on time.
+</en-US>
+<pt-BR>
+- Ao responder um áudio, a resposta diz qual: a duração e a hora.
+- Se uma mensagem chega logo ao sair da conversa, agora a notificação aparece.
+- “Chegou atrasada” não aparece mais em mensagens que o telefone recebeu a tempo.
+</pt-BR>
+<fr-FR>
+- Quand vous répondez à un audio, la réponse indique lequel : sa durée et son heure.
+- Si un message arrive juste quand vous quittez la discussion, la notification s’affiche désormais.
+- « Arrivé en retard » n’apparaît plus sur les messages reçus à temps.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3895 (D-23b y freno de F-191; 26-12-2026)
+<es-419>
 - El icono de la app vuelve a ser el de siempre.
 - Lo que se mueve en la app se detiene cuando no lo estás viendo: menos gasto de batería.
 </es-419>
@@ -33,9 +63,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - L’icône de l’app redevient celle de toujours.
 - Ce qui bouge dans l’app s’arrête quand vous ne le voyez pas : moins de batterie consommée.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3893 (F-104 «Bloquear» y parte de F-191; 26-12-2026)
 <es-419>

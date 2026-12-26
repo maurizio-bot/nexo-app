@@ -6,7 +6,7 @@ const { webcrypto } = require('crypto');
 if (!global.crypto) global.crypto = webcrypto;
 if (typeof global.btoa !== 'function') global.btoa = (s) => Buffer.from(s, 'binary').toString('base64');
 if (typeof global.atob !== 'function') global.atob = (s) => Buffer.from(s, 'base64').toString('binary');
-global.window = { dispatchEvent() {} };
+global.window = { dispatchEvent() {}, addEventListener() {} };
 // src/ importa @noble: se resuelve desde tests/sim/.deps (preflight.js lo instala igual en zona y en el CI)
 const path = require('path'), { pathToFileURL } = require('url'), mod = require('module');
 const deps = pathToFileURL(path.join(__dirname, '.deps', 'x.js')).href;
@@ -53,7 +53,7 @@ mod.register('data:text/javascript,' + encodeURIComponent('export async function
   const priv = p256.utils.randomSecretKey ? p256.utils.randomSecretKey() : p256.utils.randomPrivateKey();
   const pk = b64(p256.getPublicKey(priv, false));
   const GID = 'nxgggggggg', FROM = 'nxaaaaaaaa';
-  const got = [];
+  const got = []; let hora = 0;
   const sob = (keyc, gts, id) => {
     const env = { type: 'chat', from: FROM, payload: { text: JSON.stringify({ type: 'nexo_grp', g: GID }) } }; if (gts) env.gts = gts;
     const e = JSON.stringify(env), sg = p256.sign(new TextEncoder().encode('nexo-gsobre-1|' + GID + '|' + FROM + '|' + id + '|' + e), priv);
@@ -61,7 +61,7 @@ mod.register('data:text/javascript,' + encodeURIComponent('export async function
     return crypto.subtle.importKey('raw', Buffer.alloc(32, keyc), 'AES-GCM', false, ['encrypt']).then((k) => crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('NEXO-GRP|' + GID) }, k, new TextEncoder().encode(JSON.stringify({ v: 1, g: GID, f: FROM, i: id, e, sg: b64(sg) })))).then((ct) => b64(Buffer.concat([iv, Buffer.from(ct)])));
   };
   const GE = { id: GID, rk: { [FROM]: [K(2), K(1)] }, rkm: { [FROM]: { ep: 2, rot: now - 20 * H, at: now - 20 * H } } };
-  const oo = Object.assign({}, M, { _me: () => 'nxmmmmmmmm', get: () => GE, _isMember: () => true, _keyOf: () => pk, _save() {}, ble: { _onNetPayload: (f, j) => got.push(j) } });
+  const oo = Object.assign({}, M, { _me: () => 'nxmmmmmmmm', get: () => GE, _isMember: () => true, _keyOf: () => pk, _save() {}, ble: { _onNetPayload: (f, j, g, tn) => { got.push(j); hora = tn && tn.rx; } } });
   const abre = async (kc, gts, id) => { const n = got.length; const ok = await oo.onSobre(GID, await sob(kc, gts, id), FROM); return ok === true && got.length === n + 1; };
   r.E1_actual_abre = await abre(2, now, 'gmaaaaaa01');
   r.E2_anterior_ts_previo_abre_aunque_tarde = await abre(1, now - 50 * H, 'gmaaaaaa02');
@@ -71,6 +71,10 @@ mod.register('data:text/javascript,' + encodeURIComponent('export async function
   r.E5_anterior_sin_ts_dentro_de_6h_abre = await abre(1, 0, 'gmaaaaaa05');
   GE.rkm = {}; // datos de antes de P-7: la ventana empieza al verla
   r.E6_legado_sin_rkm_abre_y_siembra = (await abre(1, 0, 'gmaaaaaa06')) && !!GE.rkm[FROM] && GE.rkm[FROM].at > now - 5000;
+  // F-201: la hora en que lo recibió el teléfono llega con el sobre, también si esperó la clave de quien lo firma
+  await oo.onSobre(GID, await sob(2, now, 'gmaaaaaa07'), FROM, { rx: now - 7 }); r.E7_con_la_hora_del_telefono = hora === now - 7;
+  const cl = (await import('../../src/ui/group_claves.js')).groupClavesMethods, sin = Object.assign({}, cl, oo, { _keyOf: () => null, pideClavesPronto() {} }); hora = 0;
+  await sin.onSobre(GID, await sob(2, now, 'gmaaaaaa08'), FROM, { rx: now - 8 }); sin._keyOf = () => pk; sin._sobresYa(FROM); await new Promise((z) => setTimeout(z, 200)); r.E8_y_tras_esperar_la_clave = hora === now - 8;
   r.resultado = Object.keys(r).every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GRPSOBRE_EP ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('GRPSOBRE_EP ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 400) })); process.exit(1); });

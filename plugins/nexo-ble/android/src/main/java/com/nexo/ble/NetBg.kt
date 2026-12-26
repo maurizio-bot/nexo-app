@@ -777,7 +777,7 @@ class NetBg(
     }
 
     private fun onEvent(ev: JSONObject) {
-        val id = ev.optString("id"); if (id.take(NetBgSaved.VIS) in vistosApp) return
+        val id = ev.optString("id"); if (id.take(NetBgSaved.VIS) in vistosApp) return; NetForApp.conHora(ev, System.currentTimeMillis()) // F-201: vale para lo entero, los trozos y los grupos
         synchronized(seen) { if (!seen.add(id)) return; if (seen.size > 3000) seen.remove(seen.first()) }
         val ts = ev.optLong("created_at") * 1000
         val tgs = ev.optJSONArray("tags") ?: return

@@ -26,13 +26,13 @@ const deps = path.join(__dirname, '.deps/node_modules');
   const k = Buffer.from(Array.from({ length: 32 }, (_, i) => i + 1)).toString('base64'); // llave de remitente de FROM (la tengo)
   // El grupo, como lo ve group_sobre.onSobre (real): soy miembro, tengo la llave de FROM y su clave de firma
   const pkFrom = Buffer.from(p256.getPublicKey(p256.utils.randomSecretKey(), false)).toString('base64');
-  let abre = null; // null: onSobre real; true: un sobre que se abre y verifica
+  let hora = 0, abre = null; // null: onSobre real; true: un sobre que se abre y verifica
   const gs = Object.assign({}, groupSobreMethods, {
     ble: { _onNetPayload() {} },
     get: (g) => (g === GID ? { id: GID, rk: { [FROM]: [k] } } : null),
     _me: () => ME, _isMember: () => true, _keyOf: () => pkFrom,
   });
-  const groups = { onSobre: (g, b64, from) => (abre === true ? Promise.resolve(true) : gs.onSobre(g, b64, from)) };
+  const groups = { onSobre: (g, b64, from, tn) => (hora = tn && tn.rx, abre === true ? Promise.resolve(true) : gs.onSobre(g, b64, from)) };
   const net = new NetLink({ localNexoId: ME, groups });
   net._saveState = () => {};
   const sk = sec.schnorr.utils.randomSecretKey(), pub = ut.bytesToHex(sec.schnorr.getPublicKey(sk));
@@ -59,9 +59,10 @@ const deps = path.join(__dirname, '.deps/node_modules');
   r.C2_lastSeen_sin_mover = net.state.lastSeen === antes;
   // C3: uno que se abre y verifica
   abre = true; net.state.lastSeen = antes;
-  await net._onEvent(mkEv('bueno' + Date.now()));
+  await net._onEvent(mkEv('bueno' + Date.now()), undefined, { at: antes, rx: 1798268416000 }); // F-201: y con la hora en que lo recibió el teléfono
+  r.C4_con_su_hora = hora === 1798268416000;
   r.C3_lastSeen_avanza = net.state.lastSeen > antes && net.state.lastSeen <= Date.now();
-  r.resultado = r.C1_lastSeen_sin_mover && r.C2_lastSeen_sin_mover && r.C3_lastSeen_avanza ? 'OK' : 'FALLO';
+  r.resultado = r.C1_lastSeen_sin_mover && r.C2_lastSeen_sin_mover && r.C3_lastSeen_avanza && r.C4_con_su_hora ? 'OK' : 'FALLO';
   console.log('GRUPOCURSOR ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('GRUPOCURSOR ' + JSON.stringify({ prueba: 'grupocursor', error: String(e && e.stack || e).slice(0, 400), resultado: 'FALLO' })); process.exit(1); });

@@ -321,12 +321,12 @@ class NexoBlePlugin : Plugin() {
     @Volatile internal var groupNames: Pair<Long, Map<String, String>>? = null
 
     // Aviso de un mensaje (con la app cerrada o en segundo plano): en un grupo, en el chat del grupo con su nombre
-    internal fun notifyMessage(ctx: Context, info: BgInbox.Info) {
+    internal fun notifyMessage(ctx: Context, info: BgInbox.Info, repaso: Boolean = false) {
         val who = netBgShared?.nameOf(info.from)
         val gname = groupName(info.group); conSuTexto(ctx, info) // D-8b
         if (mutedNotice(info, gname != null)) return AvisoLector.mencion(ctx, info.from, info.msgId, info.group) { info.paquete } // 3219: silenciado: sin aviso, salvo una mención (D-1)
-        if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else MutedChats.firma(info.from, who) + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from, info.dudoso) } // D-8b
-        else AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete) { MsgNotifier.get(ctx).message(SobreOculto.chat(info, who != null), who ?: "Nexbeat", info.msgId, it, true, info.from, info.dudoso) } // D-8
+        if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else MutedChats.firma(info.from, who) + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, !repaso, info.from, info.dudoso) } // D-8b
+        else AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete) { MsgNotifier.get(ctx).message(SobreOculto.chat(info, who != null), who ?: "Nexbeat", info.msgId, it, !repaso, info.from, info.dudoso) } // D-8
     }
 
     // 3012 (regla del dueño 11-11): un teléfono con «Agregar» abierto pregunta «quién eres» (kx con rq:1) a los NEXO cercanos

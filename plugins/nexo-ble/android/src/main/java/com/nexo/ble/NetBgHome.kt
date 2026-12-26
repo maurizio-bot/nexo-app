@@ -256,7 +256,7 @@ object NetBgHome {
     // silent = su chat está abierto en un parpadeo a segundo plano (3172, lo decide la app viva); sin la app, false.
     // 3254: how = por dónde llegó (para el registro): «por internet» o «por Bluetooth sin la app» (BleSinApp)
     fun notifyMessage(ctx: Context, nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean, silent: Boolean,
-                      how: String = "por internet", paquete: String = "", dudoso: Boolean = false, groupName: (String) -> String?) {
+                      how: String = "por internet", paquete: String = "", dudoso: Boolean = false, repaso: Boolean = false, groupName: (String) -> String?) {
         // SEG-5 (07-12): sin quién ni grupo (sobre de grupo sin firma de su etiqueta, NetBg.onGrpEvent): el aviso que no promete nada
         if (nx.isEmpty() && group.isEmpty() && !isCall) {
             if (silent) return
@@ -266,7 +266,7 @@ object NetBgHome {
         // Bloqueo (dueño 24-11): de un contacto bloqueado, fuera de un grupo, ni aviso ni llamada (la app tampoco lo guarda)
         MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) })
         if (MutedChats.ignores(nx, group) || (group.isEmpty() && MutedChats.deEntonces(nx, msgId))) { log(ctx, "sobre de $nx (msgId $msgId): contacto bloqueado o eliminado: sin aviso"); return }
-        val seen = !isCall && SeenMsgs.has(ctx, msgId, nx)
+        val seen = !isCall && !repaso && SeenMsgs.has(ctx, msgId, nx) // repaso (F-200): el aviso que se calló en el parpadeo; que la app ya lo guardara no lo quita
         if (group.isNotEmpty() && !isCall && !seen && !silent && MsgNotifier.get(ctx).callaOculto(group, nx, msgId)) return // D-11: aunque no se sepa su nombre
         val gname = if (isCall || seen || silent) null else groupName(group)
         // 3219: chat o grupo silenciado (la lista la da la app; sin la app, la de lo guardado)
@@ -288,11 +288,11 @@ object NetBgHome {
             // 3076: un mensaje de GRUPO avisa en el grupo, con su nombre y quién lo manda (como por Bluetooth: notifyMessage)
             NetBgSaved.Notice.GROUP -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how (grupo $group)")
-                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, MutedChats.firma(nx, name) + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, nx, dudoso) } // D-8b
+                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, MutedChats.firma(nx, name) + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, !repaso, nx, dudoso) } // D-8b
             }
             NetBgSaved.Notice.CHAT -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how")
-                AvisoLector.conTexto(ctx, nx, msgId, paquete) { MsgNotifier.get(ctx).message(if (dudoso && peek()?.nameOf(nx) == null) "nexo_jump" else nx, name, msgId, it, true, nx, dudoso) } // D-8
+                AvisoLector.conTexto(ctx, nx, msgId, paquete) { MsgNotifier.get(ctx).message(if (dudoso && peek()?.nameOf(nx) == null) "nexo_jump" else nx, name, msgId, it, !repaso, nx, dudoso) } // D-8
             }
         }
     }

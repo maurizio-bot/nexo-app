@@ -177,7 +177,7 @@ export var groupSobreMethods = {
   },
   // Llegó un sobre de grupo (de net_grp): se abre con las llaves de remitente que tengo de sus miembros. hint = de quién es la etiqueta
   // por la que llegó (sale de su llave): solo se prueban las suyas y tiene que ser suyo
-  async onSobre(gid, b64, hint) {
+  async onSobre(gid, b64, hint, tn) { // tn.rx (F-201): cuándo lo recibió el teléfono
     var g = this.get(gid), me = this._me(), bi = this.ble;
     if (!g || g.left || g.kicked || typeof b64 !== 'string' || !bi || typeof bi._onNetPayload !== 'function') return false;
     var raw; try { raw = _unb64(b64); } catch (e) { return false; }
@@ -204,7 +204,7 @@ export var groupSobreMethods = {
     var pk = this._keyOf(from);
     var okSig = false;
     try { okSig = !!pk && p256.verify(_unb64(o.sg), _utf8(SIG_TAG + gid + '|' + from + '|' + o.i + '|' + o.e), _unb64(pk), { lowS: false }) === true; } catch (e) { okSig = false; }
-    if (!okSig) { console.warn('[GROUP] Sobre de grupo de ' + from + ' con firma ' + (pk ? 'no válida' : 'sin clave para comprobarla') + ': descartado (llegará su copia de siempre)'); if (!pk && typeof this._sobreEspera === 'function') this._sobreEspera(gid, b64, from); return false; } // i18n-ok: registro
+    if (!okSig) { console.warn('[GROUP] Sobre de grupo de ' + from + ' con firma ' + (pk ? 'no válida' : 'sin clave para comprobarla') + ': descartado (llegará su copia de siempre)'); if (!pk && typeof this._sobreEspera === 'function') this._sobreEspera(gid, b64, from, tn); return false; } // i18n-ok: registro
     var env; try { env = JSON.parse(o.e); } catch (e) { return false; }
     // datos de antes de P-7 (llave anterior guardada sin época): la ventana de 6 h empieza AHORA (sin rkm, _prevOk la dejaba abierta para siempre)
     if (usedJ && !(g.rkm && g.rkm[from])) { g.rkm = g.rkm || {}; g.rkm[from] = { ep: 0, rot: 0, at: Date.now() }; if (typeof this._save === 'function') this._save(); }
@@ -214,7 +214,7 @@ export var groupSobreMethods = {
     if (!inner || inner.type !== 'nexo_grp' || _nid(inner.g) !== gid) return false; // por aquí solo mensajes de ESTE grupo
     // Del sobre, solo lo que hace falta; el id y el destino los pone quien lo abre, el contenido es el mensaje del grupo y el autor, quien lo firmó
     env = { v: 1, type: 'chat', from: from, ts: Number.isFinite(env.ts) ? env.ts : Date.now(), seq: Number.isSafeInteger(env.seq) ? env.seq : 0, msgId: o.i + '_' + me.substring(2), dn: me, payload: { text: env.payload.text, senderNexoId: from, senderName: typeof env.payload.senderName === 'string' ? env.payload.senderName.substring(0, 60) : '' } };
-    bi._onNetPayload(from, JSON.stringify(env), true);
+    bi._onNetPayload(from, JSON.stringify(env), true, tn);
     return true;
   },
 };

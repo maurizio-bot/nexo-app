@@ -32,7 +32,9 @@ function _visible() { return typeof document === 'undefined' || document.visibil
 // Dueño 14-11 (APK 3052: «a pantalla apagada no suena ni hay notificaciones; a pantalla encendida llegan puntuales»): el chat
 // ABIERTO calla su aviso solo en un PARPADEO a segundo plano, como el nativo (BgNotifyPolicy.OPEN_CHAT_GRACE_MS, 3086). Pasado ese
 // margen (pantalla apagada, otra app encima) avisa como cualquier otro chat.
-var OPEN_CHAT_GRACE_MS = 15000;
+// F-200 (dueño 26-12: «Este no me llegó notificación», un audio a los 9 s de salir): eran 15 s y lo callado no avisaba NUNCA. Ahora 5, y callar
+// es esperar: si al acabar el margen la app sigue detrás, avisa entonces; si volvió antes, ya lo está leyendo.
+var OPEN_CHAT_GRACE_MS = 5000;
 
 export class Notifier {
   constructor(opts) {
@@ -134,16 +136,24 @@ export class Notifier {
     // sumaba no-leído y mandaba notificación de ese chat. Ahora: con el chat abierto se corta (a la vista o en un parpadeo, abajo). La confirmación de
     // leído sale al toque si la app está a la vista; en segundo plano se guarda y se manda al volver (onVisible → _onUnread).
     // 14-11: «siempre» era demasiado: con la pantalla apagada y la app aún despierta, el chat abierto callaba para siempre (el
-    // vivo recibió y confirmó 10 textos sin un solo aviso). Ahora solo a la vista o en un parpadeo (< 15 s) a segundo plano.
+    // vivo recibió y confirmó 10 textos sin un solo aviso). Ahora solo a la vista o en un parpadeo (OPEN_CHAT_GRACE_MS) a segundo plano.
     var open = _nid(this.currentChat()) === cid && (_visible() || (this._hiddenAt > 0 && Date.now() - this._hiddenAt < OPEN_CHAT_GRACE_MS));
     if (open) {
       if (m.msgId) {
         if (_visible() && this.sendRead) this.sendRead(cid, m.msgId);
         else if (this.sendRead) this._keepUnread(cid, m.msgId);
       }
+      if (!_visible()) this._luego(cid, m);
       return;
     }
     if (m.msgId) this._keepUnread(cid, m.msgId);
+    this._avisa(cid, m);
+  }
+  _luego(cid, m) {
+    var self = this, desde = this._hiddenAt;
+    setTimeout(function() { if (!_visible() && self._hiddenAt === desde) self._avisa(cid, m); }, Math.max(0, OPEN_CHAT_GRACE_MS - (Date.now() - desde)) + 50);
+  }
+  _avisa(cid, m) {
     if (m.quiet) return; // 26-11: aviso informativo (p. ej. «Se unió al grupo»): su «leído» sale al abrir, pero no suma ni avisa
     var bi = this.ble();
     var count = bi && typeof bi.bumpUnread === 'function' ? bi.bumpUnread(cid) : 0;

@@ -103,11 +103,13 @@ async function freshB(B) { const net = B.win.bleInterface.net; net._closeAll(); 
   await sleep(3000);
   // lo que la parte nativa de B habría recibido (eventos nuevos de los relés, sin repetir)
   const ids = new Set(); const evs = [];
-  r1.events.slice(k1).concat(r2.events.slice(k2)).forEach((e) => { if (e && !ids.has(e.id)) { ids.add(e.id); evs.push(JSON.stringify(e)); } });
+  r1.events.slice(k1).concat(r2.events.slice(k2)).forEach((e) => { if (e && !ids.has(e.id)) { ids.add(e.id); evs.push(JSON.stringify(e).slice(0, -1) + ',"_rx":' + Date.now() + '}'); } }); // como NetForApp.conHora
   r.eventos_guardados = evs.length;
   // los relés se caen (como el relé que no contestaba en el S24): solo queda lo que guardó la parte nativa
   await r1.stop(); await r2.stop();
   nB.netBgInbox = evs;
+  // F-201 (dueño 26-12): B abre la app media hora después. Los recibió el teléfono al momento: no llegaron tarde
+  const deB = B.win.Date.now.bind(B.win.Date); B.win.Date.now = () => deB() + 30 * 60000;
   const t0 = Date.now();
   netB._connect = realConnect;
   B.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = 0; });
@@ -128,8 +130,11 @@ async function freshB(B) { const net = B.win.bleInterface.net; net._closeAll(); 
   await openChatWith(B, 'A'); await sleep(500);
   const bubbles = Array.from(B.win.document.querySelectorAll('#messages-container .message, .message')).map((e) => e.textContent || '');
   r.en_el_chat = textos.every((t) => bubbles.some((b) => b.indexOf(t) >= 0));
+  const mios = (await B.win.vaultLoadMessages(idA)).filter((m) => !m._own && textos.includes(String(m.content).trim()));
+  r.sin_marca_de_tarde = mios.length === 3 && mios.every((m) => !m.late) && !Array.from(B.win.document.querySelectorAll('.msg-late')).length;
+  r.con_la_hora_del_telefono = mios.every((m) => Math.abs(Date.now() - m.timestamp) < 5 * 60000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.antes_llega_s !== null && r.eventos_guardados > 0 && ok3 !== null && ok3 <= 3 && r.repetidos_no_entran && r.en_el_chat && !r.errores.length;
+  const ok = r.antes_llega_s !== null && r.eventos_guardados > 0 && ok3 !== null && ok3 <= 3 && r.repetidos_no_entran && r.en_el_chat && r.sin_marca_de_tarde && r.con_la_hora_del_telefono && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BGDRAIN ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_bgdrain.txt'), logs.join('\n'));
