@@ -89,12 +89,12 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   net._netContacts = () => [{ nexoId: B, publicKey: 'x', name: 'B', nt: 1 }];
   net._pair = async () => ({ kraw: new Uint8Array(32) });
   global.window.Capacitor = { Plugins: { NexoBLE: pl } };
-  // F-25 (parte nativa): al relé que la app no iba oyendo se le dice al nativo hasta dónde; al que va en vivo, no (aunque su marca esté atrás)
+  // F-25 (parte nativa): se le dice al nativo hasta dónde oí cada relé, con el margen. F-215: también al que va en vivo (su conexión puede estar muerta sin saberlo: NetBgRelevoTest r5)
   const st0 = [net.state.lastSeen, net.state.seenBy], ra = net.relays.get(R0), rb = net.relays.get(R1), ant = [ra, rb].map((x) => [x.open, x.sub, x.liveSub, x.markOk]);
   const hace = Date.now() - 600000; net.state.lastSeen = Date.now(); net.state.seenBy = { [R0]: hace, [R1]: hace };
   ra.open = true; ra.sub = ra.liveSub = 's0'; ra.markOk = true; rb.open = false; rb.sub = rb.liveSub = null;
   await net._bgConfig();
-  r.E6b_marcas = cfg && cfg.sb; r.E6b = !!cfg && JSON.stringify(cfg.sb) === JSON.stringify({ [R1]: hace + 1000 });
+  r.E6b_marcas = cfg && cfg.sb; r.E6b = !!cfg && cfg.mg >= 120000 && JSON.stringify(cfg.sb) === JSON.stringify({ [R0]: hace - cfg.mg, [R1]: hace - cfg.mg });
   [ra, rb].forEach((x, i) => { [x.open, x.sub, x.liveSub, x.markOk] = ant[i]; }); [net.state.lastSeen, net.state.seenBy] = st0;
   r.E6_cfg = cfg ? { lo: cfg.lo, lee: cfg.contacts && cfg.contacts[0] && cfg.contacts[0].lee, cool: Object.keys(cfg.cool || {}) } : 'sin llamada';
   await net._drainBg();
