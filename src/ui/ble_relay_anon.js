@@ -6,7 +6,7 @@
  * NEXO ID); (2) si era un contacto ya enlazado por otra dirección, esa conexión de paso se cierra en el acto.
  */
 import { ANON_KNOWN_MS, PROBE_MARK_MS, NEARBY_TTL_MS, ANON_MAX, ANON_KEEP, ANON_SWEEP_MS } from './ble_relay_conf.js';
-import { passDone } from './ble_relay_pass.js';
+import { passDone, passOido } from './ble_relay_pass.js';
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
@@ -64,7 +64,7 @@ export function wasProbed(rel, m) {
 // EDC (cambio 9 y límites, 07-12): apunta un anónimo visto (al final: el orden del mapa = el más reciente atrás). Los viejos (> NEARBY_TTL)
 // se quitan cada ANON_SWEEP_MS (antes: un recorrido entero con CADA aviso); por encima de ANON_MAX quedan los ANON_KEEP de mejor señal.
 export function anonPut(rel, m, rec, now) {
-  rel.anon.delete(m); rel.anon.set(m, rec);
+  rel.anon.delete(m); rel.anon.set(m, rec); passOido(rel, m, rec.tok, now);
   if (now - (rel._anonSweepAt || 0) < ANON_SWEEP_MS && rel.anon.size <= ANON_MAX) return;
   rel._anonSweepAt = now;
   rel.anon.forEach(function(a, k) { if (now - a.ts > NEARBY_TTL_MS) rel.anon.delete(k); });

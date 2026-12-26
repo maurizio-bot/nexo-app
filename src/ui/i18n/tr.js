@@ -566,6 +566,7 @@ export default {
   bt_off_hint: "Yakındaki telefonlarla konuşmak için Bluetooth'u açın. İnternet üzerinden bağlı kalırsınız.",
   bt_off_hint_corto: "Yakındaki telefonlarla konuşmak için Bluetooth'u açın.",
   loc_off_hint: "Bluetooth ile yakındaki telefonları bulmak için telefonunuzun konumunu açın. İnternet üzerinden bağlı kalırsınız.",
+  loc_off_hint_corto: "Bluetooth ile yakındaki telefonları bulmak için telefonunuzun konumunu açın.",
   bt_frozen_note: "Bluetooth'u şu an yanıt vermiyor. Daha sonra tekrar deneyeceğiz; mesajlarınız başka yoldan gider veya bekler.",
   prof_net_ready: "hazır",
   prof_net_direct: " doğrudan kişi (Tor ile)",

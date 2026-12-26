@@ -317,3 +317,12 @@ body:not(.chat-view-active) #nx-btchat, body.vault-visible #nx-btchat { display:
 #nx-btchat .bc-on { color: var(--nx-cyan, #00c8ff); font-weight: 700; }
 #nx-btchat .bc-on:disabled { opacity: 0.55; }
 #nx-btchat .bc-no { color: var(--nx-muted, #aab); }
+/* Poco alto (teclado abierto o teléfono de lado): una sola línea, para que se siga viendo lo último que se dijo */
+@media (max-height: 420px) {
+  #nx-btchat { display: flex; align-items: center; gap: 4px; margin: 2px auto 4px; padding: 0 10px; font-size: 13px; }
+  #nx-btchat .bc-t { max-width: none; margin: 0; text-align: left; }
+  #nx-btchat .bc-b { flex-shrink: 0; flex-wrap: nowrap; margin: 0; }
+}
+@media (max-height: 420px) and (max-width: 479px) {
+  #nx-btchat .bc-t { display: none; } /* de pie no cabe junto a los botones: «Activar Bluetooth» ya lo dice */
+}

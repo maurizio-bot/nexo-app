@@ -28,15 +28,18 @@ const num = (v) => (typeof v === 'number' && isFinite(v) ? Math.trunc(v) : 0);
 const PASO_TOPE = 400, MEM_TTL_MS = 3600000;
 class PasoEspera {
   constructor() { this.de = new Map(); this.enCurso = new Set(); }
-  olvida() { this.de.clear(); this.enCurso.clear(); }
-  llama(mac) { if (this.enCurso.size > PASO_TOPE) this.enCurso.clear(); this.enCurso.add(mac); }
+  olvida() { for (const p of this.de.values()) Object.assign(p, { n: 0, hasta: 0, listoAt: 0, vueltaAt: 0, cortes: 0, cortesAt: 0 }); this.enCurso.clear(); }
+  llama(mac, cuenta) { if (this.enCurso.size > PASO_TOPE) this.enCurso.clear(); if (cuenta) this.enCurso.add(mac); else this.enCurso.delete(mac); }
+  _acorta(p) { p.hasta = Math.min(p.hasta, p.at + CONF.PASO_BASE_MS); }
+  abre() { for (const p of this.de.values()) this._acorta(p); }
+  vuelve(mac, sello) { const p = this.de.get(mac); if (p && sello > p.sello) { p.sello = sello; this._acorta(p); } }
   hasta(mac, now) { const p = this.de.get(mac); return !p || now - p.at > MEM_TTL_MS ? 0 : p.hasta; }
   es(mac, eq, now) {
     const a = this.de.get(mac), b = eq ? this.de.get(eq) : null;
-    const p = !a ? b || { n: 0, hasta: 0, at: now, listoAt: 0, vueltaAt: 0, cortes: 0, cortesAt: 0 } : !b || a.hasta >= b.hasta ? a : b;
+    const p = !a ? b || { n: 0, hasta: 0, at: now, listoAt: 0, vueltaAt: 0, cortes: 0, cortesAt: 0, sello: 0 } : !b || a.listoAt > b.at ? a : b.listoAt > a.at ? b : a.hasta >= b.hasta ? a : b;
     this._pon(mac, p); if (eq) this._pon(eq, p);
   }
-  listo(mac, now) { const p = this.de.get(mac); if (p) { p.listoAt = now; p.at = now; } }
+  listo(mac, now) { const p = this.de.get(mac); if (p) { p.listoAt = now; p.at = now; if (p.cortes <= CONF.PASO_VUELTAS) { p.n = 0; p.hasta = 0; } } }
   pasa(mac, what, now) {
     const p = this.de.get(mac); if (!p) return;
     if (what === 'caida') { p.n = 0; p.hasta = 0; p.cortes = 0; p.at = now; return; }
@@ -87,7 +90,7 @@ class LinkDial {
       const nx = normNx(w && w.nx); if (!esNx(nx) && !esAnon(nx)) continue;
       const prev = cur.get(nx), prio = Math.max(0, Math.min(4, num(w.prio)));
       m.set(nx, { nx, prio, why: String(w.why || ''), since: prev ? prev.since : now, carga: !!w.carga, ya: w.why === 'agregar' });
-      if (esAnon(nx)) this.paso.es(nx.slice(2), normNx(w.eq), now);
+      if (esAnon(nx)) { this.paso.es(nx.slice(2), normNx(w.eq), now); this.paso.vuelve(nx.slice(2), num(w.alive)); }
       const man = num(w.manual); if (man > 0 && this.manualSeen.get(nx) !== man) { this.manualSeen.set(nx, man); this.manual.add(nx); }
       const al = num(w.alive); if (al > 0 && this.aliveSeen.get(nx) !== al) { this.aliveSeen.set(nx, al); this.mem.alive(nx, now); }
     }
@@ -96,7 +99,7 @@ class LinkDial {
     for (const k of [...this.aliveSeen.keys()]) if (!this.app.has(k) && !this.tray.has(k)) this.aliveSeen.delete(k);
   }
   /** La app está a la vista o no: solo se apunta; al volver, decide la lista nueva. */
-  visible(on, now) { if (on && this.oculta) this.vistaAt = now; this.oculta = !on; }
+  visible(on, now) { if (on && this.oculta) { this.vistaAt = now; this.paso.abre(); } this.oculta = !on; }
   /** La app suelta a ese contacto (cámara, conexión de paso sin uso, contacto borrado): se cortan sus enlaces y no se le llama en T_HOLD. */
   drop(nx, why, now) {
     const k = normNx(nx); if (!esNx(k) && !esAnon(k)) return;
@@ -247,7 +250,7 @@ class LinkDial {
         const h = this.hold.get(nx);
         if (h && h.until > now && !(h.why === 'cede' && prisa)) { this._wakeAt(h.until); continue; }
         const volvio = this.back.has(nx) && !this.mem.isFrozen(nx, now);
-        const t = Math.max(this.mem.nextAt(nx, prisa), anon ? this._esperaPaso(w, now) : 0);
+        const t = Math.max(this.mem.nextAt(nx, prisa || (anon && w.carga)), anon ? this._esperaPaso(w, now) : 0);
         if (t > now && !volvio) { this._wakeAt(t); continue; }
         const rd = this.redial.get(nx) || 0;
         if (rd > now && !volvio) { this._wakeAt(rd); continue; }
@@ -275,7 +278,7 @@ class LinkDial {
         break;
       }
       for (const key of plan.close) cut(key, 'tope');
-      acts.push({ t: 'connect', mac, nx, coded: !!(c && c.coded) }); if (anon && !this._aLaVista(w, now)) this.paso.llama(mac);
+      acts.push({ t: 'connect', mac, nx, coded: !!(c && c.coded) }); if (anon) this.paso.llama(mac, !this._aLaVista(w, now));
       this.pending = { mac, nx, at: now }; this._wakeAt(now + CONF.T_DIAL_START_MS);
       this.manual.delete(nx); this.elig.delete(nx); this.back.delete(nx);
       break;

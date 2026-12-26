@@ -566,6 +566,7 @@ export default {
   bt_off_hint: "Schalte Bluetooth ein, um mit Handys in der Nähe zu sprechen. Über das Internet bleibst du verbunden.",
   bt_off_hint_corto: "Schalte Bluetooth ein, um mit Handys in der Nähe zu sprechen.",
   loc_off_hint: "Schalte den Standort deines Handys ein, um Handys in der Nähe per Bluetooth zu finden. Über das Internet bist du weiter verbunden.",
+  loc_off_hint_corto: "Schalte den Standort deines Handys ein, um Handys in der Nähe per Bluetooth zu finden.",
   bt_frozen_note: "Das Bluetooth der anderen Person reagiert gerade nicht. Wir versuchen es später erneut; deine Nachrichten gehen anders weiter oder warten.",
   prof_net_ready: "bereit",
   prof_net_direct: " direkte(r) Kontakt(e) über Tor",

@@ -13,6 +13,7 @@
  * En un grupo sale solo sin internet; en «Notas» nunca. Prueba: tests/sim/btchat.js.
  */
 import { t } from './i18n.js';
+import { isBlocked } from './bloqueo.js';
 
 var ESPERA_MS = 2 * 60000; // la búsqueda pendiente vale 2 min: encenderlo mucho después no lanza una búsqueda que nadie pidió
 
@@ -87,6 +88,12 @@ export function btOffTexto(bi) {
     : t('bt_off_hint', 'Enciende el Bluetooth para hablar con teléfonos cercanos. Por internet sigues conectado.');
 }
 
+/** El aviso de ubicación apagada (Android 8–11), con la misma regla. */
+export function locOffTexto(bi) {
+  return bi && bi._sinInternet && bi._sinInternet() ? t('loc_off_hint_corto', 'Activa la ubicación del teléfono para encontrar teléfonos cercanos por Bluetooth.')
+    : t('loc_off_hint', 'Activa la ubicación del teléfono para encontrar teléfonos cercanos por Bluetooth. Por internet sigues conectado.');
+}
+
 // Quitarlo o ponerlo cambia el alto de los mensajes: si se estaba viendo el último, se sigue viendo
 function _sinMover(fn) {
   var mc = document.getElementById('messages-container'), abajo = mc && mc.scrollHeight - mc.scrollTop - mc.clientHeight < 40;
@@ -113,7 +120,7 @@ function _ponEnChat(bi) {
 export function btChatMira(bi) {
   var c = _chat;
   if (!c || !bi || typeof document === 'undefined') return false;
-  if (!bi._btOffLogged) { _quitaDelChat(); return false; }
+  if (!bi._btOffLogged || isBlocked(c.nx)) { _quitaDelChat(); return false; } // a un bloqueado no se le puede hablar: nada que encender para él
   if (c.cerrado) return false;
   if (document.getElementById('nx-btchat')) return true;
   if (bi._sinInternet()) { _ponEnChat(bi); return true; }
@@ -129,7 +136,7 @@ export function btChatMira(bi) {
 }
 
 /** El contacto del chat abierto (para buscarlo a él al encenderse), o '' */
-export function btChatContacto() { return _chat && !_chat.grupo ? _chat.nx : ''; }
+export function btChatContacto() { return _chat && !_chat.grupo && !isBlocked(_chat.nx) ? _chat.nx : ''; }
 
 export function btChatInstall(bi) {
   window.addEventListener('nexo:ble:openChat', function(e) {
@@ -141,6 +148,7 @@ export function btChatInstall(bi) {
     btChatMira(bi);
   });
   window.addEventListener('nexo:ble:closeChat', _sal);
+  window.addEventListener('nexo:block', function() { btChatMira(bi); }); // bloquear o desbloquear con su chat abierto
   window.addEventListener('nexo:msg:sent', function() { setTimeout(function() { btChatMira(bi); }, bi._calAckWaitMs() + 100); }); // ya guardado y con su margen cumplido
 }
 function _sal() { if (_chat) clearTimeout(_chat.reloj); _chat = null; _quitaDelChat(); }

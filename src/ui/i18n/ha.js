@@ -542,6 +542,7 @@ export default {
   bt_off_hint: "Kunna Bluetooth don magana da wayoyin da ke kusa. Ta intanet kana nan a haɗe.",
   bt_off_hint_corto: "Kunna Bluetooth don magana da wayoyin da ke kusa.",
   loc_off_hint: "Kunna wuri na wayar don gano wayoyin da ke kusa ta Bluetooth. Ta intanet kana nan a haɗe.",
+  loc_off_hint_corto: "Kunna wuri na wayar don gano wayoyin da ke kusa ta Bluetooth.",
   bt_frozen_note: "Bluetooth ɗinsa ba ya amsawa yanzu. Za a sake gwadawa anjima; saƙonninka za su bi wata hanya ko su jira.",
   prof_net_ready: "a shirye",
   prof_net_direct: " kai tsaye ta Tor",
