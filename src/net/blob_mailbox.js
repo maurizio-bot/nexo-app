@@ -325,7 +325,7 @@ export async function fetchBlob(net, ptr, opts) {
   });
   // F-208: lo ya bajado y comprobado en un intento que falló no se baja otra vez (o.partes = { hash, l }, lo guarda quien llama)
   var g = o.partes || {}; if (g.hash !== ptr.hash || !g.l) { g.hash = ptr.hash; g.l = new Array(ptr.chunks.length); }
-  var st = { parts: g.l, byId: new Map(), bad: 0, fetched: 0 }, tried = new Set();
+  var st = { parts: g.l, byId: new Map(), bad: 0, fetched: 0, nuevos: 0, oyo: false }, tried = new Set();
   ptr.chunks.forEach(function(c) { st.byId.set(c.id, c); });
   var missing = function() { var m = []; for (var i = 0; i < ptr.chunks.length; i++) if (!st.parts[i]) m.push(i); return m; };
   try {
@@ -360,8 +360,12 @@ async function _fetchRelay(net, ptr, o, log, st, url, missing) {
       var ids = want.slice(b, b + fb).filter(function(i) { return !parts[i]; }).map(function(i) { return ptr.chunks[i].id; });
       b += fb;
       if (!ids.length) continue;
-      var evs = [];
-      try { evs = await net.fetchEvents(url, ids, fms); } catch (e) { evs = []; }
+      var evs = [], vencio = false, tv = setTimeout(function() { vencio = true; }, fms); // F-208: puesto antes que el de fetchEvents, vence antes
+      try { evs = await net.fetchEvents(url, ids, fms); } catch (e) { evs = []; vencio = true; }
+      clearTimeout(tv);
+      // ¿contestó, aunque fuera «no lo tengo»? Si calló o se cortó no se sabe nada del archivo: ese intento no cuenta (ble_blobs._blobCuando)
+      var rr = typeof net._relayFor === 'function' ? net._relayFor(url) : null;
+      if (evs.length || (!vencio && (!rr || rr.open))) st.oyo = true;
       for (var e2 = 0; e2 < evs.length; e2++) {
         var ev = evs[e2], c = ev && byId.get(ev.id);
         if (!c || parts[c.i]) continue;
@@ -370,8 +374,8 @@ async function _fetchRelay(net, ptr, o, log, st, url, missing) {
         try { if (typeof ev.content === 'string' && ev.content.length <= MAX_CHUNK_BYTES * 2) bytes = _b64ToBytes(ev.content); } catch (e3) { bytes = null; }
         // el id del evento ES la huella del trozo: si el relé tocó un byte, el id recalculado no coincide
         if (!bytes || bytes.length !== c.n || ev.kind !== BLOB_KIND || _eventId(ev) !== c.id) { st.bad++; log('[BLOB] trozo ' + c.i + ' de ' + url + ' NO coincide con su huella: se pide a otro relé'); continue; }
-        parts[c.i] = bytes;
-        if (typeof o.progress === 'function') { try { o.progress(st.fetched - st.bad, ptr.chunks.length); } catch (e5) {} }
+        parts[c.i] = bytes; st.nuevos += bytes.length;
+        if (typeof o.progress === 'function') { try { o.progress(ptr.chunks.length - missing().length, ptr.chunks.length); } catch (e5) {} }
       }
     }
   }
@@ -379,14 +383,14 @@ async function _fetchRelay(net, ptr, o, log, st, url, missing) {
 
 async function _assemble(ptr, st, missing, nRelays) {
   var still = missing(), bad = st.bad;
-  if (still.length) throw Object.assign(new Error('Faltan ' + still.length + ' de ' + ptr.chunks.length + ' trozos'), { code: 'BLOB_INCOMPLETE', missing: still.length, bad: bad });
+  if (still.length) throw Object.assign(new Error('Faltan ' + still.length + ' de ' + ptr.chunks.length + ' trozos'), { code: 'BLOB_INCOMPLETE', missing: still.length, bad: bad, contesto: st.oyo, nuevos: st.nuevos });
   var ct = assembleChunks(st.parts, ptr);
   var hash = await _sha256Hex(ct);
   if (hash !== ptr.hash) throw Object.assign(new Error('La huella del archivo no coincide'), { code: 'BLOB_HASH' });
   var plain;
   try { plain = await decryptBlob(ct, _b64ToBytes(ptr.k), _b64ToBytes(ptr.nonce)); } catch (e4) { throw Object.assign(new Error('No se pudo descifrar (GCM)'), { code: 'BLOB_GCM' }); }
   if (plain.length !== ptr.raw) throw Object.assign(new Error('Tamaño descifrado inesperado'), { code: 'BLOB_HASH' });
-  return { bytes: plain, b64: _bytesToB64(plain), bad: bad, fetched: st.fetched, relays: nRelays };
+  return { bytes: plain, b64: _bytesToB64(plain), bad: bad, fetched: st.fetched, nuevos: st.nuevos, relays: nRelays };
 }
 
 // ---------- registro del emisor (para borrar del relé al confirmar; la caducidad es la garantía) ----------
