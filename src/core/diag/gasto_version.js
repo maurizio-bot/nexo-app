@@ -12,11 +12,13 @@ var MIN_GUARDA = H, MIN_JUICIO = 6 * H, MIN_VISTA = 20 * 60000, IGUAL = 0.15, SA
 var PESO = { cpu: 120, cand: 15, esc: 15, mb: 0.3 };
 // p = todo el teléfono [ms a la vista, %, ms detrás, %, ms a la vista con contador, mAh, ms detrás con contador, mAh]
 // f = Nexbeat en ratos tranquilos [ms, procesador, candados, escaneo rápido, bytes, ms Wi-Fi, bytes Wi-Fi, ms móviles, bytes móviles, bytes de relés, bytes de la red local]
+// «detrás» en la línea = detrás y sin cargar; «chats» = mensajes, archivos y llamadas
 // t = todos los datos menos las actualizaciones [ms Wi-Fi, bytes, ms móviles, bytes, bytes en total, de ellos de mensajes y archivos]
-var LARGO = { p: 8, f: 11, t: 6 };
+// c = temperatura del teléfono sin cargar [ms detrás, °C × ms detrás, máxima detrás, máxima a la vista]; lo guardado antes de llevarla vale igual
+var LARGO = { p: 8, f: 11, t: 6, c: 4 }, CALOR_MS = 5 * 60000; // nada más dejar de usarlo, el calor es del uso: esa muestra no da la máxima de detrás
 
 function _lista(a, n) { var r = []; for (var i = 0; i < n; i++) { var x = Array.isArray(a) ? a[i] : 0; r.push(typeof x === 'number' && isFinite(x) && x > 0 ? x : 0); } return r; }
-function _nueva(b, v) { return { b: b, p: _lista(v && v.p, LARGO.p), f: _lista(v && v.f, LARGO.f), t: _lista(v && v.t, LARGO.t) }; }
+function _nueva(b, v) { return { b: b, p: _lista(v && v.p, LARGO.p), f: _lista(v && v.f, LARGO.f), t: _lista(v && v.t, LARGO.t), c: _lista(v && v.c, LARGO.c) }; }
 /** Las versiones guardadas, de la más vieja a la última usada; algo dañado no rompe nada */
 function _lee() {
   try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a.filter(function(v) { return v && /^(\d+|dev)$/.test(v.b); }).map(function(v) { return _nueva(String(v.b), v); }) : []; } catch (e) { return []; }
@@ -36,6 +38,10 @@ export function versionSuma(p, c, a, fr, da, app, per, act) {
     var l = _lee(), v = l.filter(function(x) { return x.b === c.v; })[0] || _nueva(c.v);
     l = l.filter(function(x) { return x !== v && x.p[2] >= MIN_GUARDA; }).slice(-ANTES); l.push(v); // al volver a una versión, sigue sumando en la suya
     if (a) [a.fgMs, a.fgDrop, a.bgMs, a.bgDrop].concat(a.fuente === 'cc' ? [a.fgMs, a.fgMah, a.bgMs, a.bgMah] : []).forEach(function(x, i) { _mas(v.p, i, x); });
+    if (a && c.temp > 0) { // la del final del tramo: la del principio es de lo que se hacía antes
+      if (a.fgMs > 0) v.c[3] = Math.max(v.c[3], c.temp);
+      else { _mas(v.c, 0, dt); _mas(v.c, 1, c.temp * dt); if (dt >= CALOR_MS) v.c[2] = Math.max(v.c[2], c.temp); }
+    }
     if (da) {
       var g = gastoResta(p, c) || { red: {} }, de = function(n) { return ((g.red[n] || [])[1] || 0) + (((app || {})[n] || [])[1] || 0); };
       var baja = de('app'), local = de('local'), gente = de('buzon') + de('directo') + de('llamada') + (per || 0), grande = local >= MB || de('respaldo') >= MB;
@@ -75,14 +81,16 @@ export function versionLineas() {
   var antes = l.filter(function(v) { return v !== y && v.p[2] >= MIN_GUARDA; }).reverse(), x = antes.filter(function(v) { return v.f[0] >= MIN_JUICIO; })[0] || antes[0];
   if (!x) return ['gasto por versión: ' + y.b + ', ' + _n(y.f[0] / H) + ' h detrás; aún sin otra versión con que comparar']; // i18n-ok: texto para el desarrollador
   var p = function(u, l1, i, j, min, mul) { return _par(x, y, u, _por(l1, i, j, min, mul)); }, D = H / MB;
-  var nex = _junta([_con('procesador', p('min/h', 'f', 1, 0, H, 60)), _con('candados', p('%', 'f', 2, 0, H, 100)), _con('escaneo rápido', p('%', 'f', 3, 0, H, 100))], ', '); // los datos, en su línea; i18n-ok: texto para el desarrollador
+  var nex = _junta([_con('CPU', p('min/h', 'f', 1, 0, H, 60)), _con('candados', p('%', 'f', 2, 0, H, 100)), _con('escaneo rápido', p('%', 'f', 3, 0, H, 100))], ', '); // los datos, en su línea; i18n-ok: texto para el desarrollador
   var det = _junta([p('%/h', 'p', 3, 2, H, H), p('mAh/h', 'p', 7, 6, H, H)], ', '), vis = _junta([p('%/h', 'p', 1, 0, MIN_VISTA, H), p('mAh/h', 'p', 5, 4, MIN_VISTA, H)], ', ');
   if (vis) vis += ' (' + _n(x.p[0] / H) + ' → ' + _n(y.p[0] / H) + ' h)';
-  var tel = _junta([_con('detrás', det), _con('a la vista', vis)], '; '); // i18n-ok: texto para el desarrollador
-  var out = ['gasto por versión, ' + x.b + ' → ' + y.b + ' (' + _n(x.f[0] / H) + ' → ' + _n(y.f[0] / H) + ' h detrás sin cargar): ' + _junta([_con('Nexbeat', nex), _con('teléfono entero (referencia):', tel)], ' · ') + ' ⇒ ' + (x.f[0] >= MIN_JUICIO && y.f[0] >= MIN_JUICIO ? _juicio(_indice(x), _indice(y)) : FALTAN)]; // i18n-ok: texto para el desarrollador
+  var max = function(i) { return _par(x, y, '', function(v) { return v.c[0] >= H && v.c[i] || null; }); }, media = p('°C', 'c', 1, 0, H, 1); // no entra en el veredicto: depende del clima
+  var cal = media && _junta(['temperatura media ' + media, _con('máx.', max(2)), _con('a la vista', max(3))], ', '); // i18n-ok: texto para el desarrollador
+  var tel = _junta([_con('detrás', det), _con('a la vista', vis), cal], '; '); // i18n-ok: texto para el desarrollador
+  var out = ['gasto por versión, ' + x.b + ' → ' + y.b + ' (' + _n(x.f[0] / H) + ' → ' + _n(y.f[0] / H) + ' h detrás): ' + _junta([_con('Nexbeat', nex), _con('teléfono (referencia):', tel)], ' · ') + ' ⇒ ' + (x.f[0] >= MIN_JUICIO && y.f[0] >= MIN_JUICIO ? _juicio(_indice(x), _indice(y)) : FALTAN)]; // i18n-ok: texto para el desarrollador
   var parte = function(fn) { return _par(x, y, '%', function(v) { return v.f[4] > 0 && v.f[0] >= H ? 100 * Math.max(0, fn(v.f) / v.f[4]) : null; }); };
   var solo = _junta([_con('Wi-Fi', p('', 'f', 6, 5, H, D)), _con('móviles', p('', 'f', 8, 7, H, D))], ', '), todo = _junta([_con('Wi-Fi', p('', 't', 1, 0, H, D)), _con('móviles', p('', 't', 3, 2, H, D))], ', '); // i18n-ok: texto para el desarrollador
   var suyo = _par(x, y, '%', function(v) { return v.t[4] > 0 ? 100 * v.t[5] / v.t[4] : null; });
-  if (solo || todo) out.push('datos, MB/h: ' + _junta([_con('total', todo) + (suyo ? ' (mensajes y archivos ' + suyo + ')' : ''), _con('lo que sale solo', solo) + (solo ? ' (sin causa ' + parte(function(f) { return f[4] - f[9] - f[10]; }) + ')' : '')], ' · ') + ' ⇒ ' + _juicioDatos(x, y)); // i18n-ok: texto para el desarrollador
+  if (solo || todo) out.push('datos, MB/h: ' + _junta([todo + (todo && suyo ? ' (chats ' + suyo + ')' : ''), _con('sale solo', solo) + (solo ? ' (sin causa ' + parte(function(f) { return f[4] - f[9] - f[10]; }) + ')' : '')], ' · ') + ' ⇒ ' + _juicioDatos(x, y)); // i18n-ok: texto para el desarrollador
   return out;
 }

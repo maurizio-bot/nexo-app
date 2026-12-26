@@ -73,9 +73,9 @@ export function powerLines(key) {
   var parts = [], cv = d.cfm >= 20 * 60000, ca = d.cbm >= 3600000, mah = function(si, q, ms) { return si ? ', ' + Math.round(q / (ms / 3600000)) + ' mAh/h' : ''; };
   if (d.fm >= 20 * 60000) parts.push('a la vista ' + _n1(d.fd / (d.fm / 3600000)) + ' %/h (en ' + Math.round(d.fm / 60000) + ' min)' + mah(cv, d.cfa, d.cfm)); // i18n-ok: texto para el desarrollador
   if (d.bm >= 3600000) parts.push('en segundo plano ' + _n1(d.bd / (d.bm / 3600000)) + ' %/h (en ' + _n1(d.bm / 3600000) + ' h)' + mah(ca, d.cba, d.cbm)); // i18n-ok: texto para el desarrollador
-  if (parts.length) out.push('batería sin cargar (todo el teléfono): ' + parts.join(' · ')); // i18n-ok: texto para el desarrollador
+  if (parts.length) out.push('batería sin cargar (teléfono): ' + parts.join(' · ')); // i18n-ok: texto para el desarrollador
   if (!cv && !ca && d.ccx) out.push('contador de carga no usado: ' + d.ccx); // i18n-ok: texto para el desarrollador
-  if (typeof d.tmx === 'number') out.push('temperatura máx.: ' + (Math.round(d.tmx * 10) / 10).toFixed(1).replace('.', ',') + ' °C (a las ' + new Date(d.tmxAt || 0).toTimeString().substring(0, 5) + ')'); // i18n-ok: texto para el desarrollador; 3256
+  if (typeof d.tmx === 'number') out.push('temperatura máx.: ' + (Math.round(d.tmx * 10) / 10).toFixed(1).replace('.', ',') + ' °C (' + new Date(d.tmxAt || 0).toTimeString().substring(0, 5) + ')'); // i18n-ok: texto para el desarrollador; 3256
   var fl = fondoLinea(d.f, _mb); if (fl) out.push(fl); // F-32: qué parte de lo de atrás es de Nexbeat
   out = out.concat(gastoLineas(d, _mb), versionLineas()); // F-191 (b); 26-12: esta versión contra la anterior
   var nt = (d.nw || 0) + (d.nm || 0) + (d.no || 0);
@@ -120,7 +120,7 @@ function _sample() {
   var vis = _visAccum; _visAccum = 0;
   return Promise.resolve(pl.getPowerStatus({ gasto: true })).then(function(r) {
     if (!r || typeof r.level !== 'number') return null;
-    var cur = { at: _now(), level: r.level, charging: !!r.charging, rx: r.rx, tx: r.tx, prx: r.prx, ptx: r.ptx, net: r.net, cc: r.cc, med: r.med, v: versionBuild() };
+    var cur = { at: _now(), level: r.level, charging: !!r.charging, rx: r.rx, tx: r.tx, prx: r.prx, ptx: r.ptx, net: r.net, cc: r.cc, med: r.med, temp: r.temp, v: versionBuild() };
     if (typeof r.temp === 'number') _note(function(d) { if (!(d.tmx >= r.temp)) { d.tmx = r.temp; d.tmxAt = _now(); } }); // 3256: temperatura máxima del día
     var a = powerAccount(_last, cur, vis);
     if (a) _note(function(d) {
