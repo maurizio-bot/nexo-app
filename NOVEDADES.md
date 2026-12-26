@@ -14,18 +14,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Las notas de voz, fotos y stickers llegan en cuanto el otro teléfono despierta, igual que los textos.
 - La videollamada puede usar la pieza de video del teléfono, que gasta menos batería. En esta versión se turna cada 2 minutos con la forma de antes para medir cuál gasta menos.
 </es-419>
 <it-IT>
+- Messaggi vocali, foto e sticker arrivano appena l'altro telefono si sveglia, come i testi.
 - La videochiamata può usare il chip video del telefono, che consuma meno batteria. In questa versione si alterna ogni 2 minuti con il modo di prima per misurare quale consuma meno.
 </it-IT>
 <en-US>
+- Voice notes, photos and stickers arrive as soon as the other phone wakes up, just like texts.
 - Video calls can use the phone's video chip, which uses less battery. In this version it alternates every 2 minutes with the previous way to measure which one uses less.
 </en-US>
 <pt-BR>
+- Áudios, fotos e figurinhas chegam assim que o outro celular acorda, como os textos.
 - A videochamada pode usar o chip de vídeo do celular, que gasta menos bateria. Nesta versão ela alterna a cada 2 minutos com o modo anterior para medir qual gasta menos.
 </pt-BR>
 <fr-FR>
+- Les vocaux, photos et stickers arrivent dès que l'autre téléphone se réveille, comme les textes.
 - L'appel vidéo peut utiliser la puce vidéo du téléphone, qui consomme moins de batterie. Dans cette version, il alterne toutes les 2 minutes avec l'ancienne méthode pour mesurer laquelle consomme le moins.
 </fr-FR>
 <!-- /APK -->
