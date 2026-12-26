@@ -221,4 +221,59 @@ object BuscaFormato {
             if (r.rid.contentEquals(rid) && texto(r, cert).contentEquals(t)) Abierta(r, cert, reto(r, etiqueta, pkR, buzR)) else null
         } catch (_: org.json.JSONException) { null } catch (_: IllegalArgumentException) { null }
     }
+
+    // ----- la solicitud (quien busca → la puerta) y la aceptación (quien es buscado → buzA): las firma la cuenta, que vive en la app; aquí se arman, se cierran y se abren -----
+    /** El NEXO ID que sale de una llave: lo mismo que idDeLlave (busca_formato.js). */
+    fun idDe(k: ByteArray): String { var v = BigInteger(1, sha(b("NEXO-ID-v1|${a64(k)}")).copyOf(6)).toLong(); val s = CharArray(8); for (i in 7 downTo 0) { s[i] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[(v % 36).toInt()]; v /= 36 }; return "NX" + String(s) }
+    private fun cuenta(id: String, k: ByteArray) = require(GwMarca.publica(k) != null && id == idDe(k))
+    /** [firma]: r‖s, 64 bytes, como la da la app. */
+    fun firmaVale(firma: ByteArray, dato: ByteArray, k: ByteArray): Boolean = try {
+        val n = firma.size == 64; fun e(d: Int) = BigInteger(1, firma.copyOfRange(d, d + 32)).toByteArray().let { byteArrayOf(2, it.size.toByte()) + it }
+        n && (e(0) + e(32)).let { der -> Signature.getInstance("SHA256withECDSA").run { initVerify(GwMarca.publica(k)); update(dato); verify(byteArrayOf(0x30, der.size.toByte()) + der) } }
+    } catch (_: GeneralSecurityException) { false }
+    /** Ni de hace más de 3 días ni de dentro de más de 10 minutos. */
+    private fun fresco(ts: Long, ahoraMs: Long): Boolean { val s = Math.floorDiv(ahoraMs, 1000L); return ts <= s + PRONTO_S && ts >= s - TARDE_S }
+
+    /** [foto]: vacía si no hay. [pkA] y [buzA]: a dónde se contesta. */
+    class Solicitud(val rid: ByteArray, val bol: ByteArray, val ts: Long, val id: String, val k: ByteArray, val nombre: String, val foto: ByteArray, val pkA: ByteArray, val buzA: ByteArray) {
+        init { require(rid.size == 16 && bol.size == 16 && ts >= 0 && foto.size <= 8192 && buzA.size == 32 && GwMarca.publica(pkA) != null && cabe(nombre, 120)); cuenta(id, k) }
+        /** Lo que firma la cuenta. Lleva la puerta: quien la recibe no puede reenviarla a otro. */
+        fun firma(pb: ByteArray, pk: ByteArray): ByteArray = lv("nexo-bs-1", rid, bol, ts, pb, pk, id, k, pkA, buzA, sha(lv(nombre, foto)))
+        fun texto(sg: ByteArray): String = "{\"v\":1,\"rid\":\"${a64(rid)}\",\"bol\":\"${a64(bol)}\",\"ts\":$ts,\"id\":\"$id\",\"k\":\"${a64(k)}\",\"nombre\":${comillas(nombre)},\"foto\":\"${a64(foto)}\",\"pkA\":\"${a64(pkA)}\",\"buzA\":\"${a64(buzA)}\",\"sg\":\"${a64(sg)}\"}"
+    }
+    /** [jwt]: '' si se buscó por número. [claroS]: el claro de la solicitud que se acepta, tal como llegó. */
+    class Aceptacion(val ts: Long, val id: String, val k: ByteArray, val nombre: String, val jwt: String) {
+        init { require(ts >= 0 && jwt.length <= 4096 && jwt.all { it.code < 128 && (it.isLetterOrDigit() || it in "_.-") } && cabe(nombre, 120)); cuenta(id, k) }
+        fun firma(s: Solicitud, claroS: String): ByteArray = lv("nexo-ba-1", s.rid, s.bol, ts, s.pkA, s.buzA, id, k, nombre, sha(b(claroS)), sha(b(jwt)))
+        fun texto(sg: ByteArray): String = "{\"v\":1,\"ts\":$ts,\"id\":\"$id\",\"k\":\"${a64(k)}\",\"nombre\":${comillas(nombre)},\"jwt\":\"$jwt\",\"sg\":\"${a64(sg)}\"}"
+    }
+    /** El claro de una solicitud, y su firma. Solo vale escrito letra por letra como lo escribe la otra parte. null = no vale. */
+    fun leeSolicitud(claro: String): Pair<Solicitud, ByteArray>? = lee(claro) { j, bin -> val s = Solicitud(bin("rid"), bin("bol"), j.getLong("ts"), j.getString("id"), bin("k"), j.getString("nombre"), bin("foto"), bin("pkA"), bin("buzA")); val sg = bin("sg"); if (s.texto(sg) == claro) Pair(s, sg) else null }
+    private fun <T> lee(claro: String, f: (org.json.JSONObject, (String) -> ByteArray) -> T?): T? = if (SafeJson.reject(claro)) null else try { val j = org.json.JSONObject(claro); f(j) { requireNotNull(de64(j.getString(it))) } } catch (_: org.json.JSONException) { null } catch (_: IllegalArgumentException) { null }
+
+    private fun cierra(como: String, claro: String, sal: ByteArray, buz: ByteArray, pkD: ByteArray, e: ByteArray, iv: ByteArray): String? {
+        require(buz.size == 32 && iv.size == 12); val d = requireNotNull(GwMarca.publica(pkD)); val c = rellena(b(claro)) ?: return null; val pkE = publicaDe(e)
+        val llave = hmac(hmac(sal, ecdh(e, d)), lv(como, buz, pkD, pkE) + 1)
+        return a64(byteArrayOf(1) + pkE + iv + aes(Cipher.ENCRYPT_MODE, llave, iv, lv(como, buz, pkE), c))
+    }
+    private fun abre(como: String, contenido: String, sal: ByteArray, buz: ByteArray, sk: ByteArray): String? {
+        if (contenido.length != LARGO_R) return null; val x = de64(contenido)?.takeIf { it.size == RESPUESTA && it[0].toInt() == 1 } ?: return null
+        val pkE = x.copyOfRange(1, 1 + PUNTO); val p = GwMarca.publica(pkE) ?: return null; val iv = x.copyOfRange(1 + PUNTO, 13 + PUNTO)
+        val claro = try { aes(Cipher.DECRYPT_MODE, hmac(hmac(sal, ecdh(sk, p)), lv(como, buz, publicaDe(sk), pkE) + 1), iv, lv(como, buz, pkE), x.copyOfRange(13 + PUNTO, x.size)) } catch (_: GeneralSecurityException) { return null }
+        return desrellena(claro)?.let { t -> String(t, Charsets.UTF_8).takeIf { b(it).contentEquals(t) } }
+    }
+    /** null = no cabe. [e] e [iv]: al azar y nuevos en cada mensaje. */
+    fun cierraSolicitud(claro: String, pb: ByteArray, pk: ByteArray, e: ByteArray, iv: ByteArray): String? = cierra("nexo-bs-1", claro, sha(pb), pb, pk, e, iv)
+    fun cierraAceptacion(claro: String, s: Solicitud, e: ByteArray, iv: ByteArray): String? = cierra("nexo-ba-1", claro, sha(s.rid), s.buzA, s.pkA, e, iv)
+    /** La que llegó a la puerta de [clase] y [dia], y su claro. Falta que quien llama gaste el boleto. */
+    fun abreSolicitud(contenido: String, secreto: ByteArray, clase: String, dia: String, ahoraMs: Long): Pair<Solicitud, String>? {
+        if (contenido.length != LARGO_R) return null
+        val u = puerta(secreto, clase, dia); val claro = abre("nexo-bs-1", contenido, sha(u.pb), u.pb, u.skP) ?: return null; val (s, sg) = leeSolicitud(claro) ?: return null
+        return if (MessageDigest.isEqual(s.bol, boleto(secreto, clase, dia, s.rid)) && fresco(s.ts, ahoraMs) && firmaVale(sg, s.firma(u.pb, u.pk), s.k)) Pair(s, claro) else null
+    }
+    /** [claroS]: el de MI solicitud. El testigo de Google lo comprueba la app. */
+    fun abreAceptacion(contenido: String, claroS: String, skA: ByteArray, ahoraMs: Long): Aceptacion? {
+        val s = leeSolicitud(claroS)?.first ?: return null; val claro = abre("nexo-ba-1", contenido, sha(s.rid), s.buzA, skA) ?: return null
+        return lee(claro) { j, bin -> val a = Aceptacion(j.getLong("ts"), j.getString("id"), bin("k"), j.getString("nombre"), j.getString("jwt")); val sg = bin("sg"); if (a.texto(sg) == claro && fresco(a.ts, ahoraMs) && firmaVale(sg, a.firma(s, claroS), a.k)) a else null }
+    }
 }
