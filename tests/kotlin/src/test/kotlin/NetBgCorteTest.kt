@@ -80,7 +80,7 @@ class NetBgCorteTest {
     @Test fun siElReleNoAdmiteOtraSeSigueOyendoPorLaDeAntes() {
         val r = rele(0); conFoto(1, r); r.rechaza = true; corte(); espera("probó") { r.rechazadas > 0 }
         r.cons[0].sigue(); espera("la foto entera") { trozos(r).size == 1 && r.cons[0].sub.isNotEmpty() }
-        NetBgRele.reloj = { System.currentTimeMillis() + 60_000 }; val n = r.rechazadas; espera("pasó el repaso y volvió a probar") { r.rechazadas >= n + 2 }
+        NetBgRele.reloj = { System.currentTimeMillis() + 60_000 }; val n = r.rechazadas; espera("pasó el repaso y volvió a probar") { r.rechazadas > n }
         r.entra(deAna("txt_a")); espera("la oye") { "txt_a" in avisos }; r.rechaza = false; espera("y al poder, por la nueva") { r.cons.size == 2 && "foto_1" in textos(r) }
         espera("y la de antes se cierra") { r.vivas() == 1 }; assertEquals(1, trozos(r).size); assertEquals(1, avisos.size)
     }

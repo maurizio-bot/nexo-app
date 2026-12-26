@@ -34,16 +34,19 @@ internal class NetBgRele(val url: String) {
     // F-88: la conexión de antes (por datos, al pasar a un Wi-Fi estable) sigue recibiendo hasta que la nueva entrega lo suyo (EOSE), VIEJA_MS como mucho
     @Volatile var vieja: WsClient? = null; private set
     private var viejaAt = 0L
-    fun releva(w: WsClient) { sinVieja(); vieja = w; viejaAt = System.currentTimeMillis() }
+    fun releva(w: WsClient) { sinVieja(); mismaRed = false; vieja = w; viejaAt = System.currentTimeMillis() }
     fun sinVieja() { val w = vieja ?: return; vieja = null; w.corta() }
-    fun viejaTarda(now: Long) { if (vieja != null && now - viejaAt !in 0..VIEJA_MS && !viejaSube(now)) sinVieja() }
+    fun viejaTarda(now: Long) { if (vieja != null && now - viejaAt !in 0..VIEJA_MS && !viejaSube(now) && !unica()) sinVieja() }
+    // F-102: por la misma red y ya contestó lo que subía: vive. Si el relé no admite otra, es la única que oye: se queda hasta que la nueva entregue.
+    @Volatile private var mismaRed = false
+    private fun unica() = mismaRed && ws?.open != true && vieja?.let { it.open && !it.ocupada } == true
     /** La nueva ya entregó lo suyo: la de antes sobra, salvo que aún suba algo grande (F-102): entonces solo deja de recibir. */
     fun viejaEose(now: Long, sub: String) { if (viejaSube(now)) vieja?.send("[\"CLOSE\",\"$sub\"]") else sinVieja() }
     private fun viejaSube(now: Long) = vieja?.sube(now) == true
     // F-102: calla con algo grande a medias: no se sabe si va lenta o está muerta. No se elige: se abre otra al lado (por ella se oye y salen los
     // textos, también los que hacían cola aquí) y esta acaba lo que ya iba saliendo, con el tope de WsCarga. Una sola: si ya había otra, false.
     private var falta: List<String> = emptyList(); private var faltaAt = 0L
-    fun alLado(w: WsClient, now: Long): Boolean { if (vieja != null || !w.sube(now)) return false; val l = w.sueltaCola(); releva(w); synchronized(this) { falta = l; faltaAt = now }; return true }
+    fun alLado(w: WsClient, now: Long): Boolean { if (vieja != null || !w.sube(now)) return false; val l = w.sueltaCola(); releva(w); mismaRed = true; synchronized(this) { falta = l; faltaAt = now }; return true }
     @Synchronized fun salen(now: Long): List<String> { val l = if (now - faltaAt in 0..FALTA_MS) falta else emptyList(); falta = emptyList(); return l }
 
     @Volatile var gapSince = -1L; @Volatile var gapAsked = false
