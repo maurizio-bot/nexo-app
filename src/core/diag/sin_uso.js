@@ -80,6 +80,7 @@ var REGLAS = [
   [/^\s*paquetes por /, _gastoRed],
   [/^\s*datos móviles por uso /, _datos],
   [/^\s+archivos por /, function(l) { return l.replace(/enviados \d+, /, 'al mandar, ').replace(/recibidos \d+, /, 'al recibir, '); }],
+  [/^\s+fallos con causa por camino hoy: /, function(l) { return l.replace(/×(\d+) intentos? de (\d+)(?: o más)? envíos?/g, function(x, n, e) { return '×' + n + ' (' + Math.round(n / e) + ' por envío)'; }); }], // F-194: sin cuántos envíos
   [/^\s+conexión lista en /, function(l) { return l.replace(/(internet al abrir el chat [^(]*)\((?:1 vez|\d+ veces, (de [^)]*))\)/, function(x, a, b) { return b ? a + '(' + b + ')' : a.trim(); }); }],
   [/^\s+cronómetro de actividades /, function(l) { return l.replace(/\b(foto|archivo|vídeo|audio) por /g, 'adjunto por ').replace(/ \(1 vez\)/g, '').replace(/\(\d+ veces, /g, '('); }],
   [/^\s+sin camino apuntado: /, function(l) { return l.replace(/(\d+) de (\d+) enviados/, function(x, a, b) { return _pc(+a, +b) + ' de lo mandado'; }); }],

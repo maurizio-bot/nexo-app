@@ -48,6 +48,25 @@ export function hopAckOk(relay, msgId, deviceId) {
   var ackS = relay.ble && relay.ble.ackSystem, pe = ackS && ackS.pendingAcks && ackS.pendingAcks.get(msgId);
   return !!(pe && pe.quiet && relay._sameLink(pe.deviceId, deviceId));
 }
+// F-194 (dueño 25-12: 156 «no llegó la confirmación» en un día): la espera por salto es corta (3 u 8 s) y la confirmación que llegaba después se
+// tiraba: el puente repetía hasta 24 h lo que el otro ya tenía. Se apunta a qué teléfonos se dio cada paquete (los últimos 4)…
+export function dadoA(item, deviceId) {
+  if (item.kind !== 'pkt' || !item.reliable) return;
+  item.dados = (item.dados || []).filter(function(d) { return d !== deviceId; }).concat(deviceId).slice(-4);
+}
+// …y su confirmación ('rk'), aunque llegue tarde, lo saca de la cola. Solo si viene de uno de ellos y no hay ni hubo otra variante con ese id
+// (la confirmación no dice cuál es: la de una falsa no puede sacar a la real). Un 'ack' tardío no vale: cualquiera lo escribe y un vecino
+// honrado lo reenvía sin poder comprobarlo. true = salió
+export function confirmaTarde(relay, id, deviceId) {
+  var l = id ? relay.queue.filter(function(q) { return q.kind === 'pkt' && q.reliable && q.id === id; }) : [];
+  if (l.length !== 1) return false;
+  var ini = ':' + id + ':' + l[0].dst + ':', n = 0;
+  relay.seen.forEach(function(v, k) { if (k.indexOf(ini) > 0) n++; });
+  if (n > 1 || !(l[0].dados || []).some(function(d) { return relay._sameLink(d, deviceId); })) return false;
+  console.log('[JUMP] Confirmación tardía de ' + id + ' (' + Math.round((Date.now() - l[0].ts) / 1000) + ' s en la cola): ya lo tiene, no se manda más'); // i18n-ok: registro
+  relay._remove(l[0]);
+  return true;
+}
 // F-41 (dueño 22-12): por dónde empieza a vaciarse la cola del puente: lo que cabe en un paquete, textos largos y al final fotos y archivos; dentro
 // de cada clase, el orden de llegada
 export function textosPrimero(queue) {

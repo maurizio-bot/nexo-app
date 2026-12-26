@@ -31,7 +31,7 @@ import { passOk, passTry, passCortes, passEnCurso } from './ble_relay_pass.js';
 import { PASO } from './ble_relay_paso.js'; import { SALTO_GW } from './ble_relay_gw.js'; // F-120, F-150
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
-import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk, textosPrimero, aTirar, tirar, hacerSitio } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
+import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk, dadoA, confirmaTarde, textosPrimero, aTirar, tirar, hacerSitio } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
 import { RUTAS_CASTIGO } from './ble_relay_rutas.js'; import { rxMarca } from './rx_disco.js';
 import { RQ_FRENO, setTope, esContacto, NEARBY_MAX, DISC_MAX, RQFROM_MAX, MAPAS_MAX, setAddTope, llenoProtegido, connFresco } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
 export { _hopFailWaitMs, HOP_MAX_PAR };
@@ -323,7 +323,7 @@ export class BleRelay {
       var rkId = (self.ble && typeof self.ble.sxInnerId === 'function' && self.ble.sxInnerId(p.msgId)) || p.msgId; // seguridad 07-12: alias del sobre → id de dentro
       var ackS = self.ble.ackSystem, pe = ackS && ackS.pendingAcks && ackS.pendingAcks.get(rkId);
       if (pe && self._sameLink(pe.deviceId, deviceId)) ackS.handleCustody(rkId);
-      else if (!pe) self._pasoCustodia(p); // F-120
+      else if (confirmaTarde(self, p.msgId, deviceId) || confirmaTarde(self, rkId, deviceId) || !pe) self._pasoCustodia(p); // F-194; F-120
       else console.warn('[JUMP] Custodia de ' + p.msgId + ' por otro enlace: ignorada');
       return true;
     }
@@ -515,7 +515,7 @@ export class BleRelay {
     };
     self._touch(hop.deviceId);
     self._sending.add(sk);
-    item.tries++; var t0 = Date.now(); // 09-12: cuándo salió (los que ya iban en vuelo cuando otro falló no suben la espera)
+    item.tries++; dadoA(item, hop.deviceId); var t0 = Date.now(); // 09-12: cuándo salió (los que ya iban en vuelo cuando otro falló no suben la espera)
     var p;
     if (item.kind === 'pkt') {
       // 3354: por internet el relé ya guarda el paquete: UN envío y se espera la confirmación 8 s; por Bluetooth/Wi-Fi, 1 reintento a los
