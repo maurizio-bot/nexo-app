@@ -23,7 +23,8 @@
 //  F-192, quien presta reconoce al mismo teléfono por su marca (gemelo: GwServeTest):
 //  P27 diez reconexiones del mismo desconocido son una sola cuenta de 50 KB, y otro teléfono tiene la suya;  P28 los que no dan marca (versión
 //      anterior) comparten una;  P29 un contacto, como siempre: ni se le dice ni se le mira;  P30 los topes de archivos van por la marca;
-//  P31 un salto (Jump) suyo paga de la misma cuenta;  P32 la marca que recibió el puente sin la app vale aquí;  P33 lo de ayer no vale hoy.
+//  P31 un salto (Jump) suyo paga de la misma cuenta;  P32 la marca que recibió el puente sin la app vale aquí;  P33 lo de ayer no vale hoy;
+//  P34 a quien preguntó cuando aquí no había internet, al volver se le ofrece también con lo de la marca.
 // Uso: node gwpaso.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -296,6 +297,9 @@ const { importSrc } = require('./srcmod');
   c = await conecta(t, dir(5), null, nat); await c.f(2); ok('P32_la_del_nativo', Object.keys(nat.gente).some((k) => k === 'm|' + V.marca && nat.gente[k] > 20000), nat.gente);
   // P33
   const hoyDe = Date.prototype.toDateString; Date.prototype.toDateString = () => 'otro día'; nat.dia++; await c.f(1); Date.prototype.toDateString = hoyDe; ok('P33_ayer_no_vale', nat.gente.sin > 10000, nat.gente);
+  // P34
+  nat = nativo(); t = nuevo(false); t.sube(D); t.gw.handle(ig({ op: 'q', from: 'nxaaaaaaaa', pa: 1, e: new G.Saludos().pregunta('x') }), D); await espera(() => t.ult('a')); ok('P34_sin_internet_nada', !t.ult('a').p.u.length && !t.ult('a').p.t);
+  t.net.relays.set(R, { open: true }); t.gw._offerAskers(Date.now()); await espera(() => t.ult('a').p.u.length); ok('P34_ofrece_luego_con_marca', !!t.ult('a').p.u.length && !!t.ult('a').p.t, t.ult('a').p);
   window.Capacitor = capAntes;
 
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';

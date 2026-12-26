@@ -759,7 +759,7 @@ export class GwLink {
     this.pre.pregunta(from, this, dev); this.pre.tope(this, from, dev, 0);
     if (conAlgo && why === 'sin internet' && !corte) this.pre.falla(); // F-150
     // 3050: quien me preguntó y le dije «no» se entera en cuanto tenga internet (antes no volvía a preguntar en 2 min)
-    if (why !== 'ok') { this.askedBy.set(from, { dev: dev, at: Date.now() }); if (this.askedBy.size > 50) this.askedBy.delete(this.askedBy.keys().next().value); }
+    if (why !== 'ok') { this.askedBy.set(from, { dev: dev, at: Date.now(), e: e }); if (this.askedBy.size > 50) this.askedBy.delete(this.askedBy.keys().next().value); }
     else this.askedBy.delete(from);
     var ok = why === 'ok';
     // F-178 (dueño 25-12: todos con todos): f:1 = también fotos y audios; f:0 = hoy ya no me caben más (gw_presta.js)
@@ -788,7 +788,7 @@ export class GwLink {
       self.askedBy.delete(nx);
       if (now - a.at > 600000 || !nb.has(nx)) return;
       console.log('[GW] Ya tengo internet: se lo ofrezco a ' + nx + ' (me había preguntado)');
-      self._srvAsk(nx, nb.get(nx));
+      self._srvAsk(nx, nb.get(nx), false, a.e);
     });
   }
 
