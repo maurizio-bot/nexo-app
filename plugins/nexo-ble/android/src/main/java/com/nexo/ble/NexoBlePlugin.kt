@@ -311,7 +311,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun xferKeepAwake(call: PluginCall) = xferKeepAwakeImpl(call)
     @PluginMethod fun lightSensor(call: PluginCall) = lightSensorImpl(call) // modo sol (PluginLight.kt)
     @PluginMethod fun ccSetModes(call: PluginCall) = ccSetModesImpl(call) // modo concierto, parte nativa (ConciertoNative.kt)
-    @PluginMethod fun ccMark(call: PluginCall) = ccMarkImpl(call)
+    @PluginMethod fun ccMark(call: PluginCall) = ccMarkImpl(call); @PluginMethod fun uwb(call: PluginCall) = uwbImpl(call) // D-19, apagado (UwbSesion.kt)
     @PluginMethod fun updateCheck(call: PluginCall) = updateCheckImpl(call)
     @PluginMethod fun updateNotify(call: PluginCall) = updateNotifyImpl(call)
     @PluginMethod fun updateNotifyCancel(call: PluginCall) { MsgNotifier.get(context).cancelUpdate(); call.resolve() }

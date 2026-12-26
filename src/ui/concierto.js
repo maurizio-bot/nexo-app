@@ -338,6 +338,7 @@ export function ccOnAction(sender, act) {
     } else if (!sk) _st.locTarde++;
     return;
   }
+  if (op === 'uwb') { if (_uwbImpl) _uwbImpl(nx, gid, act); return; } // D-19 (uwb_cerca.js, apagado)
   if (op === 'call') { if (now - (Number(act.ts) || now) < 5 * 60000) _emit({ g: gid, call: nx }); }
 }
 
@@ -356,6 +357,9 @@ function _flushEarly() {
 var _geoImpl = null; // geoWatch de find_ui.js (lo registra al cargar: evita el ciclo de módulos)
 var _geoAsk = null; // geoAsk de find_ui.js: pide el permiso de ubicación «mientras se usa» al ENTRAR al modo (opción B del dueño)
 export function ccSetGeo(fn, ask) { _geoImpl = fn; if (ask) _geoAsk = ask; }
+var _uwbImpl = null; // D-19: uwb_cerca.js (lo registra al cargar: evita el ciclo de módulos)
+export function ccSetUwb(fn) { _uwbImpl = fn; }
+export function ccUwbSend(nx, gid, o) { return _send(nx, Object.assign({ g: gid, op: 'uwb' }, o)); }
 function _askLoc() { if (_geoAsk) { try { Promise.resolve(_geoAsk()).then(_nativeSync, _nativeSync); } catch (e) {} } }
 function _geoCheck() {
   var need = ccSoughtBy().length > 0;

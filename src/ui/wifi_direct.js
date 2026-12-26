@@ -199,11 +199,13 @@ function _avisoKind(e) {
   return ({ WD_PERM: 'perm', WDP_PERM: 'perm', WD_UNSUPPORTED: 'nosoporta', WDP_UNSUPPORTED: 'nosoporta', WD_GROUP: 'grupo', WD_HOST_TIMEOUT: 'grupo', WDP_GROUP: 'grupo',
     WD_CONNECT: 'union', WD_TIMEOUT: 'union', WD_SEND: 'corte', WD_SEND_STUCK: 'corte' })[c] || ''; // el del Wi-Fi apagado ya lo da _wifiOffNote
 }
-// F-107: ¿en qué canal estaban el grupo (g, MHz; 0 = no se montó o no se sabe) y el Wi-Fi normal (ap)? Solo en lo que puede ser cosa del canal
+// F-107: ¿en qué canal estaban el grupo (g, MHz; 0 = no se montó o no se sabe) y el Wi-Fi normal (ap)? Solo en lo que puede ser cosa del canal, o si el grupo llegó a montarse
 var CANAL_RE = /^(WD_NO_CREDS|WD_TIMEOUT|WD_CONNECT|WD_SEND|WD_SEND_STUCK|WD_GROUP|WD_HOST_TIMEOUT|WDP_GROUP|WDP_HOST_TIMEOUT)$/;
-function _conCanal(o, wd, g, e) { var ap = wd.status && wd.status.apMhz; if (typeof ap === 'number' && (!e || CANAL_RE.test(wdCodigo(e)))) { o.g = g > 0 ? g : 0; o.ap = ap; } return o; }
+function _conCanal(o, wd, g, e) { var ap = wd.status && wd.status.apMhz; if (typeof ap === 'number' && (!e || g > 0 || CANAL_RE.test(wdCodigo(e)))) { o.g = g > 0 ? g : 0; o.ap = ap; } return o; }
 function _wdCause(e) {
   var code = e && e.code, m = String((e && e.message) || e || ''), c = wdCodigo(e);
+  if (e && e.cancelled) return 'lo canceló quien envía'; // i18n-ok: texto para el desarrollador
+  if (e && e.montado) return 'grupo listo, pero no se le pudo avisar al otro'; // i18n-ok: texto para el desarrollador
   if (c === 'WDP_BUSY') return 'el otro estaba ocupado';
   if (c === 'WD_NO_ACK') return 'el otro no acusó la oferta (8 s)'; // i18n-ok: texto para el desarrollador
   if (c === 'WD_NO_CREDS') return 'el otro aceptó pero el grupo no llegó (25 s)'; // i18n-ok: texto para el desarrollador
@@ -827,7 +829,7 @@ export class WifiDirect {
     self.turno.bytes = p.size;
     self._ctl(deviceId, { type: 'wk', id: id }).catch(function() {}); // 01-12: «recibida, montando»: quien ofrece deja de esperar a ciegas
     var host = self._hosting = { id: id, deviceId: deviceId };   // por si llega su «cancelar» mientras se monta el grupo
-    var tH = Date.now();
+    var tH = Date.now(), gIn = null; // gIn: la frecuencia del grupo ya montado (null: no se montó)
     var pwIn = _wdPowerStart();
     _noteWd('try', { dir: 'in' });
     // Token de la conexión (T-L1: también para lo no grande): va en las credenciales cifradas; el nativo solo acepta a quien lo traiga
@@ -857,7 +859,7 @@ export class WifiDirect {
     })).then(function(cr) {
       // 3258 (quien recibe monta el grupo): tiempo, reintentos del sistema y su código, y el Wi-Fi normal al empezar
       if (cr && cr.groupMs >= 0 && !cr.listo) _noteWd('group', { ms: cr.groupMs, attempts: cr.attempts, reasons: cr.reasons });
-      self._hosting = null;
+      self._hosting = null; gIn = (cr && cr.groupMhz) || 0;
       // el otro ya se rindió mientras se montaba el grupo: se baja ya (no se le mandan las credenciales)
       if (self._cancelled && self._cancelled.delete(id)) { self._nativeCancel(id); var eC = new Error('cancelado por quien envía'); eC.cancelled = true; throw eC; }
       self.incoming.set(id, { meta: p.meta || {}, deviceId: deviceId, from: from, ts: Date.now(), big: !!big, pw: pwIn, apStart: cr && typeof cr.apStart === 'number' ? cr.apStart : null, g: cr && cr.groupMhz });
@@ -871,7 +873,7 @@ export class WifiDirect {
     }).then(function(c) {
       return self._ctl(deviceId, { type: 'wa', id: id, c: c });
     }).catch(function(e) {
-      self._hosting = null;
+      self._hosting = null; if (gIn !== null && e && typeof e === 'object') e.montado = true;
       if (self._cancelled) self._cancelled.delete(id);
       self.incoming.delete(id);
       self._soltar('in', id);
@@ -890,7 +892,7 @@ export class WifiDirect {
         refuse('ya lo tengo', 'WDP_HAVE');
         return;
       }
-      _noteWd('fail', _conCanal({ dir: 'in', cause: _wdCause(e), act: Date.now() - tH }, self, 0, e));
+      _noteWd('fail', _conCanal({ dir: 'in', cause: _wdCause(e), act: Date.now() - tH }, self, gIn || 0, e));
       _wdPowerEnd(pwIn, 'recepción ' + id, false);
       console.warn('[WIFI-DIRECT] No puedo recibir ' + id + ': ' + (e && e.message));
       if (e && e.cancelled) return;   // lo canceló el otro: ni aviso ni respuesta

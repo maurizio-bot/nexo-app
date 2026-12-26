@@ -20,6 +20,7 @@ import { myDisplayName } from './display_name.js';
 import { haptic } from './haptics.js';
 import { nearInfo, locOf, distM, bearingDeg, bearingWord, distShow } from './find_near.js';
 import { ccSeek, ccUnseek, ccColor, ccSetGeo, CC_COLORS, FOUND_MS } from './concierto.js';
+import { uwbTick } from './uwb_cerca.js';
 
 export var FIND_SCAN_MS = 90000;        // escaneo largo que pide la pantalla
 export var FIND_RESCAN_MS = 60000;      // y se relanza cada minuto (Android degrada un escaneo largo)
@@ -222,6 +223,7 @@ function _paint() {
   var now = Date.now();
   if (now >= st.until) { closeFind(); return; }
   var i = nearInfo(st.nx, now), rl = locOf(st.nx, now);
+  uwbTick(st.nx, st.g, i.level >= 0); // D-19 (apagado: no hace nada)
   // su ubicación llegó: también hace falta la mía (distancia y flecha); sin ella, el GPS no se enciende
   if (rl && !st.stopGeo) st.stopGeo = geoWatch(function(me) { if (_st === st) { st.me = me; st.geoErr = ''; } }, function(e) { if (_st === st) st.geoErr = e; });
   var col = ccColor(st.nx, st.me, now);
