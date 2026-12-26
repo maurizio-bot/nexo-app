@@ -111,4 +111,25 @@ class LanBeaconTest {
         now += 120_000L
         assertNotEquals("ff8a81fc53f68adf", a.currentToken()); a.stop()
     }
+
+    // F-191: cada vuelta a la app volvía a preguntar a las 254 direcciones de una red recién mirada. La difusión sale siempre
+    @Test fun volverALaAppNoRepiteElBarridoDeLaMismaRed() {
+        val logs = CopyOnWriteArrayList<String>()
+        val l = object : LanBeacon.Listener { override fun onPeer(token: String, host: String, port: Int) {}; override fun onLog(level: String, message: String) { if (message.startsWith("escaneo")) logs.add(message) } }
+        var ip = "127.0.1.1"; var ahora = 1_800_000_000_000L
+        val a = LanBeacon(l, 47921, { ahora }, { listOf(Triple(InetAddress.getByName(ip) as Inet4Address, 28, InetAddress.getByName("127.0.1.15"))) })
+        a.start(tA, 5001)
+        var van = 0
+        fun mira(f: () -> Unit): Boolean { f(); van++; assertTrue(waitFor { logs.size == van }, "sale una búsqueda: $logs"); return logs.last().contains("una a una") }
+        val vuelve = { a.scan(true, false) }
+        assertTrue(mira(vuelve), "la primera vez, una a una")
+        ahora += 60_000; assertFalse(mira(vuelve), "al minuto, misma red: solo la difusión")
+        assertFalse(logs.last().contains(": 0 preguntas"), "la difusión sí sale: " + logs.last())
+        ip = "127.0.1.2"; assertTrue(mira(vuelve), "otra dirección: otra red")
+        ahora += 1000; assertTrue(mira { a.scan(true) }, "al entrar en una red, siempre")
+        ahora += 299_000; assertFalse(mira(vuelve), "aún no pasan 5 min")
+        ahora += 2_000; assertTrue(mira(vuelve), "a los 5 min, otra vez")
+        ahora -= 3_600_000; assertTrue(mira(vuelve), "con el reloj atrasado no se queda sin barrer")
+        a.stop()
+    }
 }

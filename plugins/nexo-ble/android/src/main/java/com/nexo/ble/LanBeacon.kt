@@ -21,7 +21,8 @@ import java.util.concurrent.ConcurrentHashMap
  * Los dos avisan a la app (onPeer) con la marca, la dirección y el puerto: la app solo conecta si la marca es de un
  * contacto (la misma marca del día que en NSD) y comprueba la conexión con el cifrado. Nadie más sabe quién es.
  */
-class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT, private val clock: () -> Long = { System.currentTimeMillis() }) {
+class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT, private val clock: () -> Long = { System.currentTimeMillis() },
+    private val redes: (() -> List<Triple<Inet4Address, Int, InetAddress?>>)? = null) {
     interface Listener {
         fun onPeer(token: String, host: String, port: Int)
         fun onLog(level: String, message: String) {}
@@ -104,7 +105,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
     }
 
     /** Pregunta a la red. sweep: también una a una a cada dirección (al unirse a una red o al volver a la app). */
-    fun scan(sweep: Boolean) {
+    fun scan(sweep: Boolean, siempre: Boolean = true) {
         val s = socket ?: return
         val tk = currentToken()
         if (tk.isEmpty()) return
@@ -112,7 +113,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
         Thread({
             val targets = LinkedHashSet<InetAddress>()
             targets.add(InetAddress.getByName("255.255.255.255"))
-            val nets = localNets()
+            val nets = redes?.invoke() ?: localNets()
             nets.forEach { (addr, prefix, bcast) ->
                 bcast?.let { targets.add(it) }
                 if (sweep && prefix >= MAX_SWEEP_PREFIX && prefix <= 30) targets.addAll(hostsOf(addr, prefix))
