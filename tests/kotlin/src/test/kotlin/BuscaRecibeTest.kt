@@ -52,7 +52,7 @@ class BuscaRecibeTest : FabricaChip() {
         override fun secreto() = ByteArray(32) { 5 }
         override fun azar(n: Int) = this@BuscaRecibeTest.azar(n)
         override fun conectado() = if (conectado) desdeRed else null
-        override fun publica(buzon: ByteArray, contenido: String): BuscaRecibe.Salida { if (rompe) escribe = false; if (red != BuscaRecibe.Salida.NO) publicado.add(a64(buzon) to contenido); return red }
+        override fun publica(clase: String, buzon: ByteArray, contenido: String): BuscaRecibe.Salida { if (rompe) escribe = false; if (red != BuscaRecibe.Salida.NO) publicado.add(a64(buzon) to contenido); return red }
     }
     private var r = BuscaRecibe(cuenta, tel)
     private fun h(ms: Long, el: Long = ms) = BuscaHora(Math.floorDiv(ms, D).toInt(), ms, el, 1)

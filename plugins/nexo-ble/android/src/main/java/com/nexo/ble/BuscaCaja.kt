@@ -49,6 +49,12 @@ class BuscaCaja(private val d: Disco, private val el: () -> Long = { 0L }) {
     fun limpiaLlaves(p: BuscaPide, t: BuscaHora) = p.conGuardadas(t) { quedan -> val q = quedan.map { Secp256k1.hex(it) }.toSet(); LLAVES.ids().filter { it !in q }.take(LIMPIA).forEach { LLAVES.tira(it) } }
     private fun llave(rid: ByteArray): String { require(rid.size == 16); return Secp256k1.hex(rid) }
 
+    /** De aquí salen las puertas y los boletos. Se crea una vez, y no se da si no quedó escrito: con otro, lo ya contestado dejaría de valer. */
+    fun secreto(azar: (Int) -> ByteArray): ByteArray = synchronized(candado) {
+        lee(SECRETO).takeIf { it.length == 64 }?.let { return Secp256k1.unhex(it) }
+        azar(32).also { if (!guarda(SECRETO, Secp256k1.hex(it))) throw java.io.IOException("no se pudo guardar") }
+    }
+
     /** La cuenta se borra: desde aquí este objeto no lee ni escribe (los archivos los quita AccountMove.wipe). PORQUÉ: una búsqueda a medio crear los volvería a escribir después. */
     fun olvida() { synchronized(candado) { olvidada = true } }
 
@@ -75,6 +81,7 @@ class BuscaCaja(private val d: Disco, private val el: () -> Long = { 0L }) {
 
     companion object {
         private const val PREF = "nexo_busca_"
+        const val SECRETO = PREF + "secreto.json"; const val RETIRADAS = PREF + "retiradas.json"
         const val PIDE = PREF + "pide.json"; const val CONTESTA = PREF + "contesta.json"
         private const val PERDIDO_MS = 3_600_000L; private const val LIMPIA = 20
         private val ID = Regex("[A-Za-z0-9_-]{1,100}")

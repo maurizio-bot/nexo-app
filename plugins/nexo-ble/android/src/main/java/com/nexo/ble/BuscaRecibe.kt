@@ -30,7 +30,8 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
         fun azar(n: Int): ByteArray
         /** Desde cuándo hay algún relé abierto (elapsedRealtime de entonces: la hora pudo corregirse después), o null si no hay. Sin él no se empieza: crear la llave del chip cuesta. */
         fun conectado(): Long?
-        fun publica(buzon: ByteArray, contenido: String): Salida
+        /** Por la conexión de esa clase: por otra, el relé uniría el correo con el número. */
+        fun publica(clase: String, buzon: ByteArray, contenido: String): Salida
     }
 
     /** Lo que ya se miró y no vale: repetirlo no cuesta otra vez las firmas. */
@@ -100,14 +101,14 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
     private fun una(p: BuscaContesta.Pendiente, f: Ficha, t: BuscaHora): Salida? {
         val s = tel.secreto(); val caja = CERRADA + p.id
         // La que ya se cerró y quizá salió se manda igual: otra distinta le gastaría a quien busca de lo que comprueba. Si la ficha cambió, no vale
-        tel.lee(caja)?.split('\n')?.takeIf { it.size == 3 && it[1] == marca(f, s, it[0]) }?.let { (dia, _, c) -> return if (cuenta.abrePuerta(p.clase, dia, t)) tel.publica(p.buzR, c) else Salida.NO }
+        tel.lee(caja)?.split('\n')?.takeIf { it.size == 3 && it[1] == marca(f, s, it[0]) }?.let { (dia, _, c) -> return if (cuenta.abrePuerta(p.clase, dia, t)) tel.publica(p.clase, p.buzR, c) else Salida.NO }
         val dia = BuscaPide.utc(t.ms); val u = BuscaFormato.puerta(s, p.clase, dia); val bol = BuscaFormato.boleto(s, p.clase, dia, p.rid) // el día, leído una vez para los dos
         for (foto in f.fotos.filter { it.size in 1..8192 }.plusElement(ByteArray(0))) {
             val r = BuscaFormato.Respuesta(p.rid, BuscaFormato.corta(f.nombre, 120), foto, BuscaFormato.corta(f.cm, 320), BuscaFormato.corta(f.nm, 64), u.pb, u.pk, bol)
             val cert = tel.certifica(BuscaFormato.reto(r, p.etiqueta, p.pkR, p.buzR))?.takeIf { l -> l.size in 1..10 && l.all { it.isNotEmpty() } } ?: return Salida.NO
             var e = tel.azar(32); while (!BuscaFormato.vale(e)) e = tel.azar(32)
             val c = BuscaFormato.cierraRespuesta(r, cert, p.pkR, p.buzR, e, tel.azar(12)) ?: continue
-            return if (tel.guarda(caja, "$dia\n${marca(f, s, dia)}\n$c") && cuenta.abrePuerta(p.clase, dia, t)) tel.publica(p.buzR, c) else Salida.NO
+            return if (tel.guarda(caja, "$dia\n${marca(f, s, dia)}\n$c") && cuenta.abrePuerta(p.clase, dia, t)) tel.publica(p.clase, p.buzR, c) else Salida.NO
         }
         return null
     }

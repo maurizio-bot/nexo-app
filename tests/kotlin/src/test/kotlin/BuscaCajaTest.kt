@@ -73,6 +73,12 @@ class BuscaCajaTest {
         assertEquals(BuscaPide.NO_PUDO, r); assertFalse(c.pon("cd", "x")); assertFalse(c.guarda(BuscaCaja.CONTESTA, "x")); assertTrue(d.f.isEmpty(), d.f.keys.toString())
         assertFailsWith<java.io.IOException> { c.lee(BuscaCaja.PIDE) }; assertEquals("", BuscaCaja(d).lee(BuscaCaja.PIDE), "la cuenta siguiente empieza limpia")
     }
+    @Test fun `C11 el secreto se crea una vez, y sin poder guardarlo o leerlo no hay`() {
+        val d = D(); val c = BuscaCaja(d); var n = 0; val azar = { k: Int -> n++; ByteArray(k) { n.toByte() } }
+        d.lleno = true; assertFailsWith<java.io.IOException> { c.secreto(azar) }; d.lleno = false; val s = c.secreto(azar)
+        assertEquals(32, s.size); assertContentEquals(s, c.secreto(azar)); assertContentEquals(s, BuscaCaja(d).secreto(azar))
+        d.cerrado = true; assertFailsWith<java.io.IOException> { BuscaCaja(d).secreto(azar) }; d.cerrado = false; assertContentEquals(s, BuscaCaja(d).secreto(azar))
+    }
     @Test fun `C6 se escucha hoy y los 7 dias de antes, cada dia con la base de su mes`() {
         val dia1 = java.time.LocalDate.parse("2027-02-03").toEpochDay() * 86_400_000L; val pedidas = ArrayList<String>()
         val x = BuscaEscucha.etiquetas(dia1 + 5, listOf("correo")) { _, d -> pedidas.add(d); ByteArray(32) { d.substring(5, 7).toInt().toByte() } }; val l = x.oye
