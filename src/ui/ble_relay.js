@@ -120,7 +120,7 @@ export class BleRelay {
     self.neighbors = self._computeNeighbors();
     var changed = prev.size !== self.neighbors.size;
     // Un enlace de paso que cae deja de contar (si no, no se volvía a conectar)
-    prev.forEach(function(dev, nx) { if (!self.neighbors.has(nx)) { changed = true; self.transient.delete(nx); } });
+    prev.forEach(function(dev, nx) { if (!self.neighbors.has(nx)) { changed = true; self.transient.delete(nx); if (!self.routes.has(nx)) self._rtQuita(nx); } }); // F-191: era vecino; si otro lo ofrece, por ahí
     self.neighbors.forEach(function(dev, nx) {
       if (prev.has(nx)) return;
       changed = true;
@@ -128,7 +128,7 @@ export class BleRelay {
       if (self.capable.has(nx)) self.discoveries.forEach(function(d, id) { self._sendRq(id, d, nx, dev); });
     });
     // Rutas por un vecino que ya no está
-    self.routes.forEach(function(r, d) { if (!self.neighbors.has(r.via)) { self.routes.delete(d); changed = true; } });
+    self.routes.forEach(function(r, d) { if (!self.neighbors.has(r.via)) { self._rtQuita(d); changed = true; } });
     if (changed) {
       self._scheduleAdvertise(300);
       self._onReachChanged();
@@ -182,18 +182,18 @@ export class BleRelay {
     // Solo de un vecino con enlace listo con esa dirección
     if (_nid(self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(deviceId))) !== x) return;
     if (!self.neighbors.has(x)) self.neighbors = self._computeNeighbors();
-    if (!self.neighbors.has(x)) return; var ttl = self._adOye(x, p) && _isNetDev(deviceId) ? ROUTE_NET_TTL_MS : ROUTE_TTL_MS; // F-191
+    if (!self.neighbors.has(x) || self._adViejo(x, p)) return; var ttl = self._adOye(x, p) && _isNetDev(deviceId) ? ROUTE_NET_TTL_MS : ROUTE_TTL_MS; // F-191
     var r0 = (p.r && typeof p.r === 'object') ? p.r : {}, r = {}; // seguridad 07-12: tope de destinos por anuncio (los más cercanos primero)
     Object.keys(r0).filter(function(k) { return _isNx(_nid(k)) && Number(r0[k]) >= 1; }).sort(function(a, b) { return Number(r0[a]) - Number(r0[b]); }).slice(0, RT_MAX_IDS).forEach(function(k) { r[k] = r0[k]; });
     // 3217: con quién tiene él enlace DIRECTO y clave (para «Unir»: si dos de mis llamadas se alcanzan entre ellas, malla; si no, puente)
     setTope(self.direct, x, { s: new Set((Array.isArray(p.d) ? p.d : []).slice(0, 64).map(_nid).filter(_isNx)), ts: now, ttl: ttl }, MAPAS_MAX.direct, esContacto, self); // S26-mapas
     var changed = false, added = [];
-    self.routes.forEach(function(rt, d) { if (rt.via === x && !Object.prototype.hasOwnProperty.call(r, d)) { self.routes.delete(d); changed = true; } });
+    self._rtYaNo(x, r); self.routes.forEach(function(rt, d) { if (rt.via === x && !Object.prototype.hasOwnProperty.call(r, d)) { self._rtQuita(d); changed = true; } });
     Object.keys(r).forEach(function(d0) {
       var d = _nid(d0), h = Number(r[d0]) + 1;
       if (!_isNx(d) || d === me || d === x || !(h >= 2) || h > MAX_HOPS) return;
       var cur = self.routes.get(d);
-      self._rtOffer(d, x, h, now, ttl); var net = Array.isArray(p.i) && p.i.indexOf(d0) >= 0;
+      var net = Array.isArray(p.i) && p.i.indexOf(d0) >= 0; self._rtOffer(d, x, h, now, ttl, net);
       if (!cur || h < cur.hops || cur.via === x || now - cur.ts > (cur.ttl || ROUTE_TTL_MS)) {
         if (!cur || cur.via !== x || cur.hops !== h || !!cur.net !== net) { changed = true; added.push(d); }
         setTope(self.routes, d, { via: x, hops: h, ts: now, net: net, ttl: ttl }, MAPAS_MAX.routes, esContacto, self); // S26-mapas: el contacto no se expulsa
@@ -283,7 +283,7 @@ export class BleRelay {
     if (self.ble && typeof self.ble._lostPeersWithPending === 'function') {
       self.ble._lostPeersWithPending().then(function(list) { list.concat(self.ble._brPorBuscar ? self.ble._brPorBuscar() : []).forEach(function(nx) { self.discover(nx); }); }).catch(function() {});
     }
-    self.routes.forEach(function(r, d) { if (now - r.ts > (r.ttl || ROUTE_TTL_MS) || !self.neighbors.has(r.via)) self.routes.delete(d); });
+    self.routes.forEach(function(r, d) { if (now - r.ts > (r.ttl || ROUTE_TTL_MS) || !self.neighbors.has(r.via)) self._rtQuita(d); });
     self.direct.forEach(function(e, x) { if (now - e.ts > (e.ttl || ROUTE_TTL_MS) || !self.neighbors.has(x)) self.direct.delete(x); }); // 3217
     self.seen.forEach(function(ts, id) { if (now - ts > SEEN_TTL_MS) self.seen.delete(id); });
     if (self.neighbors.size) self._advertise();
@@ -954,8 +954,8 @@ export class BleRelay {
     if (self.esPaso(deviceId) && !self.rqFrom.has(id) && !self.ble._sealKeyFor(d)) return; // F-120: sin con qué sellar no sirve, y taparía otra
     if (!self._rpPendiente(id, d, via, now)) return; // S13 (P-4, d1): rp solo como respuesta a un rq pendiente (ble_relay_rutas.js)
     var cur = self.routes.get(d);
-    self._rtOffer(d, via, hops, now); // seguridad 07-12: alternativa si la ruta de ahora no entrega
-    if (!cur || (cur.nearby && !self._seenRecently(d, NEARBY_FRESH_MS)) || hops < cur.hops || now - cur.ts > (cur.ttl || ROUTE_TTL_MS) || self._rtPenal(d, cur.via)) setTope(self.routes, d, { via: via, hops: hops, ts: now, net: p.i === 1 }, MAPAS_MAX.routes, esContacto, self);
+    self._rtOffer(d, via, hops, now, undefined, p.i === 1); var pz = self._rtPlazo(cur && cur.via === via ? cur : null, now); // seguridad 07-12: alternativa si la ruta de ahora no entrega
+    if (!cur || (cur.nearby && !self._seenRecently(d, NEARBY_FRESH_MS)) || hops < cur.hops || now - cur.ts > (cur.ttl || ROUTE_TTL_MS) || self._rtPenal(d, cur.via)) setTope(self.routes, d, { via: via, hops: hops, ts: pz.ts, net: p.i === 1, ttl: pz.ttl }, MAPAS_MAX.routes, esContacto, self);
     var back = self.rqFrom.get(id);
     if (self.discoveries.has(id) && !back) {
       console.log('[JUMP] Camino hacia ' + d + ': por ' + via + ' (' + hops + ' saltos)');
