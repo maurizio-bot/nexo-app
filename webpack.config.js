@@ -2,9 +2,13 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import HtmlWebpackPlugin from 'html-webpack-plugin';
 import CopyWebpackPlugin from 'copy-webpack-plugin';
+import webpack from 'webpack';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// NEXO_STORE_WEB=1 (paquete de Google Play): la página va SIN el actualizador propio; en su lugar, src/ui/updater_tienda.js (lo mismo, vacío)
+const TIENDA = process.env.NEXO_STORE_WEB === '1';
 
 export default {
   mode: 'production',
@@ -43,6 +47,7 @@ export default {
     ]
   },
   plugins: [
+    ...(TIENDA ? [new webpack.NormalModuleReplacementPlugin(/[\\/]updater\.js$/, (r) => { r.request = r.request.replace(/updater\.js$/, 'updater_tienda.js'); })] : []),
     new HtmlWebpackPlugin({
       template: './index.html',  // Cambiado: ahora apunta a index.html (minúscula) en raíz
       filename: 'index.html',

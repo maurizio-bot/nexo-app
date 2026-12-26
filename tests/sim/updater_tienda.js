@@ -4,7 +4,8 @@
 //   (1) pasados los 8 s del arranque NO se llamó a updateCheck, ni aviso, ni banner, ni se pidió ningún aviso del sistema;
 //   (2) Perfil → Ajustes NO tiene la tarjeta «Actualizaciones» (ni interruptor ni botón) ni «Copiar diagnóstico» (dueño 16-11: en Play se
 //       esconde y sigue vivo por detrás: el envío automático queda); la APK de GitHub sí lo tiene;
-//   (3) la consulta manual responde «unsupported» y nunca llega al nativo; nada se ofrece aunque el almacenamiento tenga una versión guardada;
+//   (3) el actualizador NO VA DENTRO (26-12): ni en la página de tienda (NEXO_STORE_WEB=1, webpack.config.js) ni en el nativo que compila la
+//       variante release (src/main + src/release); en la APK de siempre (src/main + src/debug) sigue todo;
 //   (4) abrir un APK recibido (adjunto o archivo grande) NO llama al nativo y avisa; abrir un PDF sí;
 //   (5) contraprueba: con el marcador SIN reemplazar (APK de GitHub) y el mismo número, la app SÍ consulta (el actualizador sigue vivo).
 // Uso: node updater_tienda.js <dir_build>
@@ -19,19 +20,31 @@ const base = { readsContentFallback: true, retain: ['onPayloadReceived'], closeO
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('no existe ' + f)); } }
 const logs = [];
+// La página de TIENDA se compila como en el CI (NEXO_STORE_WEB=1), aparte, sin tocar la de siempre
+const distG = path.join(buildDir, 'dist'), distT = path.join(buildDir, 'dist-tienda-' + process.pid);
+const { execFileSync } = require('child_process');
+process.on('exit', () => { try { fs.rmSync(distT, { recursive: true, force: true }); } catch (e) {} });
+execFileSync('npx', ['webpack', '--mode', 'development', '--devtool', 'false', '--output-path', distT], { cwd: buildDir, env: Object.assign({}, process.env, { NEXO_STORE_WEB: '1' }), stdio: 'pipe' });
+const todo = (d, re) => fs.readdirSync(d, { withFileTypes: true }).map((e) => e.isDirectory() ? todo(path.join(d, e.name), re) : re.test(e.name) ? fs.readFileSync(path.join(d, e.name), 'utf8') : '').join('\n');
+const sinNotas = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"])\/\/.*$/gm, '$1');
+const NATIVO = path.join(__dirname, '../../plugins/nexo-ble/android/src');
+const variante = (v) => sinNotas(['main', v].filter((x) => fs.existsSync(path.join(NATIVO, x))).map((x) => todo(path.join(NATIVO, x), /\.kt$/)).join('\n'));
+const HUELLAS_KT = ['fun updateCheck(', 'fun updateInstall(', 'fun updateNotify(', 'updateInstallImpl', 'apkNotOurs', 'object UpdateSpec', 'fun updateAvailable(', 'fun updateReady(', 'canRequestPackageInstalls', 'ACTION_MANAGE_UNKNOWN_APP_SOURCES', 'api.github.com', '"onUpdateAction"'].map((x) => x.replace('fun update', 'update'));
+const HUELLAS_WEB = ['.updateCheck(', '.updateInstall(', '.updateNotify(', '[UPDATER]', 'nexo_upd_avail'];
 const URL_NEW = 'https://github.com/maurizio-bot/nexo-app/releases/download/nightly-2005/nexo-nightly-2005-abc1234.apk';
 
 async function phone(store) {
+  const dist = store ? distT : distG;
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', base);
   radio.add(nA); nA.load();
   const vc = new VirtualConsole();
   ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[${store ? 'T' : 'G'}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
   // Como el workflow: el número de build siempre se reemplaza; el de tienda solo en la variante de tienda
-  let html = fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8').replace(/__NEXO_BUILD__/g, '2000');
+  let html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8').replace(/__NEXO_BUILD__/g, '2000');
   if (store) html = html.replace(/__NEXO_STORE__/g, '1');
   const dom = new JSDOM(html, {
-    url: 'https://a.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
+    url: 'https://a.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(dist), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
       win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
       const pl = nA.plugin();
@@ -58,13 +71,16 @@ async function phone(store) {
   await sleep(10500);   // la consulta automática sale a los 8 s del arranque
   r.no_consulta = win.__upd.checks === 0;
   r.sin_aviso = !doc.getElementById('nexo-update-banner') && win.__upd.notifs === 0;
-  const U = win.__nexoUpdater;
-  r.gancho = !!U;
-  const man = await U.check(true);
-  r.manual_no_soportada = man.state === 'unsupported' && win.__upd.checks === 0;
+  r.sin_gancho = !win.__nexoUpdater;
+  // el actualizador no va dentro de la tienda (la lista dice QUÉ sobra) y en la de siempre no falta nada
+  const webT = sinNotas(todo(distT, /\.js$/)), webG = sinNotas(todo(distG, /\.js$/)), ktT = variante('release'), ktG = variante('debug');
+  r.sobra_web = HUELLAS_WEB.filter((h) => webT.includes(h)); r.falta_web = HUELLAS_WEB.filter((h) => !webG.includes(h));
+  r.sobra_nativo = HUELLAS_KT.filter((h) => ktT.includes(h)); r.falta_nativo = HUELLAS_KT.filter((h) => !ktG.includes(h));
+  r.tienda_sin_actualizador = !r.sobra_web.length && !r.sobra_nativo.length; r.github_con_actualizador = !r.falta_web.length && !r.falta_nativo.length;
+  const wf = fs.readFileSync(path.join(__dirname, '../../.github/workflows/build-apk.yml'), 'utf8'), iw = wf.indexOf('NEXO_STORE_WEB=1 npm run build:web'), ib = wf.indexOf('gradlew bundleRelease');
+  r.ci_compila_la_de_tienda = iw > 0 && ib > iw && /cap copy android/.test(wf.slice(iw, ib));
   // aunque el almacenamiento tenga una versión «disponible» guardada de antes, no se ofrece
   win.localStorage.setItem('nexo_upd_avail', JSON.stringify({ build: 2005, url: URL_NEW, size: 1, notes: '' }));
-  r.nada_disponible = !U.available() && !U.enabled();
   win.dispatchEvent(new win.CustomEvent('nexo:ui:settings')); await sleep(600);
   const sheet = doc.getElementById('nexo-settings-sheet');
   r.ajustes_abre = !!sheet;
@@ -104,7 +120,7 @@ async function phone(store) {
   g.close();
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const keys = ['sin_avisos_camino', 'github_avisos_camino', 'marca_tienda', 'no_consulta', 'sin_aviso', 'gancho', 'manual_no_soportada', 'nada_disponible', 'ajustes_abre', 'sin_tarjeta', 'sin_copiar_diag', 'github_copiar_diag', 'nada_al_nativo', 'gancho_abrir', 'apk_no_se_abre', 'pdf_si_se_abre', 'github_marca_sin_reemplazar', 'github_consulta', 'github_tarjeta', 'github_apk_se_abre'];
+  const keys = ['sin_avisos_camino', 'github_avisos_camino', 'marca_tienda', 'no_consulta', 'sin_aviso', 'sin_gancho', 'tienda_sin_actualizador', 'github_con_actualizador', 'ci_compila_la_de_tienda', 'ajustes_abre', 'sin_tarjeta', 'sin_copiar_diag', 'github_copiar_diag', 'nada_al_nativo', 'gancho_abrir', 'apk_no_se_abre', 'pdf_si_se_abre', 'github_marca_sin_reemplazar', 'github_consulta', 'github_tarjeta', 'github_apk_se_abre'];
   const ok = keys.every((k) => r[k] === true) && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('UPDATER_TIENDA ' + JSON.stringify(r));

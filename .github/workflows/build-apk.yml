@@ -474,10 +474,12 @@ jobs:
           fi
           echo "Firma correcta: se podrá instalar encima de la versión anterior"
 
-      # 3319 (Google Play, targetSdk 36): las librerías nativas tienen que valer con páginas de 16 KB; solo avisa
-      - name: Librerías nativas con páginas de 16 KB
-        continue-on-error: true
-        run: python3 tools/pagina16k.py android/app/build/outputs/apk/debug/app-debug.apk
+      # 3319 (Google Play, targetSdk 36) y 26-12 (FALTA 13): las librerías nativas tienen que valer con páginas de 16 KB; OBLIGATORIO, antes de
+      # publicar. Y la APK de siempre tiene que seguir llevando su actualizador (la de tienda, no: paso «Paquete de tienda»)
+      - name: Revisar la APK (16 KB y actualizador)
+        run: |
+          python3 tools/pagina16k.py android/app/build/outputs/apk/debug/app-debug.apk
+          python3 tools/revisa_paquete.py android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Rename APK
         run: |
@@ -518,13 +520,14 @@ jobs:
       # Dueño 23-11: el paquete para Google Play (AAB, versión 1.0.0, firmado con la llave de subida) en cada build de NEXOCHAT. Lleva la
       # marca de tienda (sin botón de actualizar) y no trae el permiso de instalar paquetes (src/release/AndroidManifest.xml). Sin los
       # secrets de la llave, solo un aviso: la APK de GitHub sale igual.
+      # 26-12 (FALTA 8 y 13): en las demás ramas (rev/*) se compila también, SIN firmar y sin guardarlo, para que un fallo salga antes de publicar.
       - name: Paquete de tienda (Google Play)
-        if: github.ref == 'refs/heads/NEXOCHAT'
         env:
-          NEXO_UPLOAD_KEYSTORE_BASE64: ${{ secrets.NEXO_UPLOAD_KEYSTORE_BASE64 }}
-          NEXO_UPLOAD_KEY_PASS: ${{ secrets.NEXO_UPLOAD_KEY_PASS }}
+          NEXO_UPLOAD_KEYSTORE_BASE64: ${{ github.ref == 'refs/heads/NEXOCHAT' && secrets.NEXO_UPLOAD_KEYSTORE_BASE64 || '' }}
+          NEXO_UPLOAD_KEY_PASS: ${{ github.ref == 'refs/heads/NEXOCHAT' && secrets.NEXO_UPLOAD_KEY_PASS || '' }}
         run: |
-          if [ -z "$NEXO_UPLOAD_KEYSTORE_BASE64" ] || [ -z "$NEXO_UPLOAD_KEY_PASS" ]; then
+          FIRMAR=0; [ "$GITHUB_REF" = refs/heads/NEXOCHAT ] && FIRMAR=1
+          if [ $FIRMAR = 1 ] && { [ -z "$NEXO_UPLOAD_KEYSTORE_BASE64" ] || [ -z "$NEXO_UPLOAD_KEY_PASS" ]; }; then
             echo "::warning::Faltan los secrets NEXO_UPLOAD_KEYSTORE_BASE64 / NEXO_UPLOAD_KEY_PASS: no se genera el paquete de tienda"
             exit 0
           fi
@@ -536,13 +539,30 @@ jobs:
             exit 0
           fi
           export NEXO_STORE_PKG=com.nexbeat.app
-          KS="$RUNNER_TEMP/nexo-upload.p12"
-          echo "$NEXO_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$KS"
+          if [ $FIRMAR = 1 ]; then
+            KS="$RUNNER_TEMP/nexo-upload.p12"
+            echo "$NEXO_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$KS"
+            export NEXO_UPLOAD_KEYSTORE="$KS"
+          fi
+          # 26-12 (FALTA 8): la página de tienda se compila APARTE, sin el actualizador propio (webpack.config.js); el nativo, por src/release
+          NEXO_STORE_WEB=1 npm run build:web
+          sed -i "s/__NEXO_BUILD__/${{ github.run_number }}/g" dist/index.html
+          npx cap copy android
           sed -i 's/__NEXO_STORE__/1/g' android/app/src/main/assets/public/index.html
           grep -q 'name="nexo-store" content="1"' android/app/src/main/assets/public/index.html || { echo "::error::sin marca de tienda"; exit 1; }
-          cd android && NEXO_UPLOAD_KEYSTORE="$KS" ./gradlew bundleRelease --stacktrace
-          AAB=app/build/outputs/bundle/release/app-release.aab
+          (cd android && ./gradlew bundleRelease --stacktrace)
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
           ls -l "$AAB"
+          # Lo que quedaba «sin comprobar» del AAB: 16 KB, actualizador, permisos y con qué llave va firmado (la huella es pública, no un secreto)
+          python3 tools/pagina16k.py "$AAB"
+          python3 tools/revisa_paquete.py "$AAB"
+          if [ $FIRMAR = 0 ]; then echo "Rama de revisión: el AAB va sin firmar y no se guarda"; exit 0; fi
+          huella() { sed -n 's/.*SHA256: *//p' | head -1 | tr -d ': ' | tr 'A-F' 'a-f'; }
+          jarsigner -verify "$AAB" | grep -q '^jar verified' || { echo "::error::La firma del AAB no se comprueba"; exit 1; }
+          VA=$(keytool -printcert -jarfile "$AAB" | huella)
+          DEBE=$(keytool -list -v -keystore "$KS" -storetype PKCS12 -storepass:env NEXO_UPLOAD_KEY_PASS -alias nexo-upload | huella)
+          echo "Huella SHA-256 de la firma del AAB: $VA"
+          if [ -z "$VA" ] || [ "$VA" != "$DEBE" ]; then echo "::error::El AAB no va firmado con la llave de subida"; exit 1; fi
           cp "$AAB" "$GITHUB_WORKSPACE/nexo-tienda-1.0.0-${{ github.run_number }}.aab"
           echo "AAB_FILE=nexo-tienda-1.0.0-${{ github.run_number }}.aab" >> $GITHUB_ENV
 
