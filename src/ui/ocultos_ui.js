@@ -3,7 +3,7 @@
 // (aquí solo se mira pasar el dedo, nunca se detiene). «Solo tú» se cierra al salir de ella o de la app.
 import { t } from './i18n.js';
 import { trazoCodigo } from '../core/trazo_codigo.js';
-import { ocultarChat, abrirOcultos, cambiarDibujo, cerrarOcultos, ocultosAbiertos, mostrarChat, vibrarAvisos, ocultoVibra, esOculto } from './chats_ocultos.js';
+import { ocultarChat, abrirOcultos, cambiarDibujo, cerrarOcultos, ocultosAbiertos, mostrarChat, olvidarOcultos, vibrarAvisos, ocultoVibra, esOculto } from './chats_ocultos.js';
 import { _getBLEContacts, _normId, _formatTime } from './ble_helpers.js';
 import { _sinCodigo } from './chat_format.js';
 import { personAvatarHtml } from './person_avatar.js';
@@ -122,5 +122,6 @@ export function installOcultos() {
   document.addEventListener('touchend', function() { var c = ps ? trazoCodigo(lugar, [ps]) : ''; ps = null; if (c) abrirOcultos(c).then(function(si) { if (si) _openSolo(); }); }, o);
   document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') _alSalir(); });
   window.addEventListener('nexo:ocultos', function() { if (ocultosAbiertos()) _pintaSolo(); else if (document.getElementById('nx-solotu')) closeSoloTu(); });
+  window.addEventListener('nexo:fenix:restored', function() { olvidarOcultos(); }); // la única salida de un dibujo olvidado
   window.addEventListener('nexo:unread', function() { if (ocultosAbiertos()) _pintaSolo(); });
 }
