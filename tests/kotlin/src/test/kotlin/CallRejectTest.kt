@@ -49,6 +49,10 @@ class CallRejectTest {
         assertTrue(CallReject.insist({ ms += it }) { ++n == 4 }); assertEquals(4, n)
         n = 0; ms = 0; assertFalse(CallReject.insist({ ms += it }) { n++; false }); assertTrue(ms in 15_000..45_000, "acotado: $ms ms")
     }
+    // Lectura en frío: cada intento puede esperar unos segundos a que contesten las conexiones; eso también cuenta en los 20 s
+    @Test fun loQueTardaCadaIntentoCuentaEnElTope() {
+        var ms = 0L; assertFalse(CallReject.insist({ ms += it }, { ms }) { ms += 4_000; false }); assertTrue(ms in 18_000..26_000, "$ms ms")
+    }
     @Test fun porInternetSaleEnSuSobre() {
         val p = ProcessBuilder(listOf("node", File("netbg_helper.mjs").absoluteFile.path, "relay")).start()
         val lines = CopyOnWriteArrayList<String>(); val rd = BufferedReader(InputStreamReader(p.inputStream)); val w = p.outputStream.bufferedWriter()

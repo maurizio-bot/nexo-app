@@ -34,7 +34,7 @@ class NetBgCorteTest {
     private fun manda(vararg ids: String, trozos: Int = 1) { val f = bg.outbox.get("foto_1"); bg.outboxSet(listOfNotNull(f?.let { NetOutbox.Item("foto_1", A, p("foto_1"), System.currentTimeMillis()).also { x -> x.stub = trozos } }) + ids.map(::texto), "", "") }
     private fun corte() = NetBgVida.repasa(bg, -1, 100)
     @BeforeTest fun antes() { TorRoute.always = false }
-    @AfterTest fun fin() { NetBgRele.reloj = { System.currentTimeMillis() }; bg.stop(); reles.forEach { it.fin() } }
+    @AfterTest fun fin() { NetBgRele.reloj = { System.currentTimeMillis() }; RechazoNet.reloj = { System.currentTimeMillis() }; bg.stop(); reles.forEach { it.fin() } }
 
     @Test fun trasUnCorteConUnaFotoAMediasSuenaLaLlamada() { // el camino entero, con su espera de verdad
         val r = rele(0); conFoto(1, r); val t0 = System.currentTimeMillis(); r.entra(deAna("llamada_1", true)); r.entra(deAna("txt_a"))
@@ -90,7 +90,7 @@ class NetBgCorteTest {
     }
     // El rechazo de una llamada no está en la bandeja: si hacía cola detrás de la foto y su conexión se corta, solo sale si pasa a la siguiente
     private fun rechazos(r: ReleCorte) = r.evs().filterNot(::esTrozo).mapNotNull { NetBg.open(k, B, A, it.optString("content"))?.optString("p") }.count { "\"msgId\":\"llamada_1\"" in it && "\"cr\"" in it }
-    private fun rechaza(r: ReleCorte) { bg.setAckKeys(mapOf(A to ByteArray(32) { 3 })); assertTrue(bg.rejectCall(A, "llamada_1"), "queda en cola"); assertEquals(0, rechazos(r), "hace cola detrás de la foto") }
+    private fun rechaza(r: ReleCorte) { bg.setAckKeys(mapOf(A to ByteArray(32) { 3 })); bg.rejectCall(A, "llamada_1"); assertTrue(logs.any { "llamada rechazada" in it }, "queda en cola"); assertEquals(0, rechazos(r), "hace cola detrás de la foto") }
     @Test fun elRechazoQueHaciaColaNoSePierdeSiYaHabiaOtraVieja() {
         val r = rele(0, 1); conFoto(26, r); corte()
         espera("la segunda, también con un trozo a medias") { r.cons.size == 2 && r.cons[1].c.getInputStream().available() > 3000 }
@@ -126,6 +126,27 @@ class NetBgCorteTest {
         oye.entra(deAna("txt_a")); espera("la ✓✓, en cola") { logs.any { "(✓✓) a txt_a" in it } }
         fun acks() = (r.evs() + oye.evs()).filterNot(::esTrozo).mapNotNull { NetBg.open(k, B, A, it.optString("content"))?.optString("p") }.count { "\"msgId\":\"txt_a\"" in it }
         assertEquals(0, acks(), "hace cola detrás de la foto"); bg.reabre(); espera("Ana ve ✓✓") { acks() > 0 }; assertEquals(1, acks())
+    }
+    // Sin archivo de por medio no hay cola: el rechazo se escribe en la conexión, y si estaba muerta sin que nadie lo sepa, se pierde con ella
+    private fun sinFoto(vararg rs: ReleCorte) { val l = rs.map { it.url() }; bg.setAckKeys(mapOf(A to ByteArray(32) { 3 })); bg.configure(B, l, System.currentTimeMillis() / 1000, listOf(NetBg.Contact(A, "Ana", k, l))); bg.setNet("wifi"); bg.start(); espera("abiertas") { bg.openUrls().size == l.size } }
+    private fun rechazaDesdeElAviso() = CallReject.insist { bg.rejectCall(A, "llamada_1") } // como NetBgHome.rejectCall
+    @Test fun elRechazoEscritoEnConexionesMuertasSaleOtraVezPorUnaNueva() {
+        val r = rele(0); val q = rele(0); sinFoto(r, q); assertTrue(rechazaDesdeElAviso(), "un relé lo tiene")
+        val evs = r.evs() + q.evs(); assertTrue(rechazos(r) + rechazos(q) > 0); assertEquals(1, evs.map { it.getString("id") }.toSet().size, "siempre el mismo sobre: quien llama lo ve una vez")
+        assertTrue(r.cons.size <= 2 && q.cons.size <= 2)
+    }
+    @Test fun elRechazoConfirmadoNoSeRepite() {
+        val r = rele(); sinFoto(r); assertTrue(rechazaDesdeElAviso()); assertTrue(bg.rejectCall(A, "llamada_1")); assertEquals(1, rechazos(r)); assertEquals(1, r.cons.size)
+    }
+    @Test fun elRechazoQueNadieConfirmaSaleComoMuchoTresVeces() {
+        val r = rele(); r.calla = true; sinFoto(r); assertFalse(rechazaDesdeElAviso()); val n = rechazos(r); assertTrue(n in 2..3, "$n"); assertEquals(1, r.cons.size, "contesta al latido: está viva, no se corta")
+    }
+    // Lectura en frío: sin red no se gastan las tres veces ni se rehace nada (la conexión puede seguir viva al volver)
+    @Test fun sinRedNoSeGastanLasVecesNiSeCortaLaConexion() {
+        val r = rele(); r.calla = true; sinFoto(r); bg.rejectCall(A, "llamada_1"); espera("la primera") { rechazos(r) == 1 }
+        bg.setNet("none"); repeat(4) { RechazoNet.reloj = { System.currentTimeMillis() + 10_000L * (it + 1) }; assertFalse(bg.rejectCall(A, "llamada_1")) }
+        Thread.sleep(300); assertEquals(1, rechazos(r), "sin red no se escribe"); assertEquals(1, r.cons.size)
+        bg.setNet("wifi"); r.calla = false; RechazoNet.reloj = { System.currentTimeMillis() + 60_000 }; bg.rejectCall(A, "llamada_1"); espera("al volver la red, sale") { bg.rejectCall(A, "llamada_1") }
     }
     private fun oyentes() = Thread.getAllStackTraces().keys.count { it.isAlive && it.name == "nexo-ws" }
 }
