@@ -90,7 +90,7 @@ class NetBgCorteTest {
     }
     // El rechazo de una llamada no está en la bandeja: si hacía cola detrás de la foto y su conexión se corta, solo sale si pasa a la siguiente
     private fun rechazos(r: ReleCorte) = r.evs().filterNot(::esTrozo).mapNotNull { NetBg.open(k, B, A, it.optString("content"))?.optString("p") }.count { "\"msgId\":\"llamada_1\"" in it && "\"cr\"" in it }
-    private fun rechaza(r: ReleCorte) { bg.setAckKeys(mapOf(A to ByteArray(32) { 3 })); assertTrue(bg.rejectCall(A, "llamada_1"), "queda en cola"); assertEquals(0, rechazos(r), "hace cola detrás de la foto") }
+    private fun rechaza(r: ReleCorte) { bg.setAckKeys(mapOf(A to ByteArray(32) { 3 })); bg.rejectCall(A, "llamada_1"); assertTrue(logs.any { "llamada rechazada" in it }, "queda en cola"); assertEquals(0, rechazos(r), "hace cola detrás de la foto") }
     @Test fun elRechazoQueHaciaColaNoSePierdeSiYaHabiaOtraVieja() {
         val r = rele(0, 1); conFoto(26, r); corte()
         espera("la segunda, también con un trozo a medias") { r.cons.size == 2 && r.cons[1].c.getInputStream().available() > 3000 }

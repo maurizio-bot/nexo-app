@@ -44,3 +44,29 @@ object CallReject {
         return false
     }
 }
+
+/**
+ * El rechazo por internet hasta que un relé diga que lo tiene: escrito en una conexión que ya estaba muerta se perdía, y quien llama seguía
+ * oyendo el tono. CallReject.insist pregunta cada 2 s: sin respuesta en ESPERA_MS se rehacen las conexiones que no contestan y sale otra vez,
+ * [VECES] como mucho. Es siempre el MISMO sobre: ni el relé ni quien llama lo cuentan dos veces.
+ */
+internal class RechazoNet {
+    private class R(val ev: JSONObject) { @Volatile var ok = false; var n = 0; var at = 0L }
+    private val m = LinkedHashMap<String, R>()
+    @Synchronized private fun de(k: String, sobre: () -> JSONObject?): R? = m[k] ?: sobre()?.let { ev -> R(ev).also { m[k] = it; while (m.size > 8) m.remove(m.keys.first()) } }
+    @Synchronized fun llego(evId: String) { if (m.isNotEmpty()) m.values.forEach { if (it.ev.optString("id") == evId) it.ok = true } }
+
+    /** Un paso (en su hilo: puede esperar). ¿Ya lo tiene algún relé? */
+    fun paso(bg: NetBg, k: String, sobre: () -> JSONObject?, manda: (JSONObject) -> Boolean): Boolean {
+        val r = de(k, sobre) ?: return false
+        if (r.ok) return true
+        if (r.n >= VECES || (r.n > 0 && System.currentTimeMillis() - r.at in 0 until ESPERA_MS)) return false
+        if (r.n > 0) { // 1 ms callada: se pregunta a todas; la que contesta no se toca
+            NetBgVida.repasa(bg, 0, 2_000L); var i = 0; while (i++ < 20 && bg.openUrls().isEmpty()) Thread.sleep(100)
+            if (r.ok) return true
+        }
+        if (manda(r.ev)) { r.n++; r.at = System.currentTimeMillis() }
+        return r.ok
+    }
+    companion object { const val VECES = 3; const val ESPERA_MS = 3_000L }
+}

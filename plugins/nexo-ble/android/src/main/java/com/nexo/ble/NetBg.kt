@@ -753,7 +753,7 @@ class NetBg(
                     log("Relé ${host(r.url)} limita («${m.optString(3).take(90)}»): en pausa ${(p.hasta - p.at) / 1000} s para publicar (${p.n}.ª vez), también para la app")
                 }
                 copiaRespuesta(r, m.optString(1), m.optBoolean(2)) // 06-12: 2 copias (un «no» deja sitio a la reserva)
-                if (m.optBoolean(2)) { r.llego(m.optString(1)); outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1), r.url) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
+                if (m.optBoolean(2)) { r.llego(m.optString(1)); rechazos.llego(m.optString(1)); outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1), r.url) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
                 if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2), m.optString(3))) subscribe(r) } else if (!vieja && !r.authed && m.optBoolean(2)) { r.authed = true; subscribe(r) }
             }
             "EVENT" -> if (m.optString(1) == SUB) onEvent(m.optJSONObject(2) ?: return)
@@ -879,14 +879,15 @@ class NetBg(
     // El «leído» sigue siendo cosa de la app (al abrir el chat), como pidió el dueño.
     // 3204: por las conexiones abiertas: con datos móviles son solo los 2 relés escuchados (los demás están soltados, sin conexión), los
     // mismos primeros sanos de la lista que escucha el otro teléfono si también va con datos
-    /** F-28: esa misma ✓✓ con el rechazo firmado (CallReject); ¿salió por algún relé? */ fun rejectCall(nx: String, offer: String): Boolean = contacts.find { it.nx == nx.lowercase() && !MutedChats.isBlocked(it.nx) }?.let { publishDeliveryAck(it, offer, true) } ?: false
+    /** F-28: esa misma ✓✓ con el rechazo firmado (CallReject); ¿ya lo tiene algún relé? (RechazoNet; en su hilo) */ private val rechazos = RechazoNet(); fun rejectCall(nx: String, offer: String): Boolean = contacts.find { it.nx == nx.lowercase() && !MutedChats.isBlocked(it.nx) }?.let { publishDeliveryAck(it, offer, true) } ?: false
     private fun publishDeliveryAck(c: Contact, msgId: String, no: Boolean = false): Boolean {
         try {
             val now = System.currentTimeMillis()
             val ack = if (no) CallReject.payload(me, c.nx, msgId, now) { f -> ackKeys[c.nx]?.let { ackMac(it, f) } } ?: return false
             else JSONObject().put("v", 1).put("type", "ack").put("msgId", msgId).put("from", me).put("ts", now).apply { ackKeys[c.nx]?.let { put("a", ackMac(it, "ack|$msgId|$me|${c.nx}")) } }.toString()
-            if (!publishSealed(c, JSONObject().put("t", now).put("w", 0).put("p", ack), 7 * 86400L)) return false   // TTL_MSG en la app (net_link._ttlFor de un ack)
-            log("Internet en segundo plano: ${if (no) "llamada rechazada" else "confirmación de entrega (✓✓)"} a $msgId de ${c.nx}"); return true
+            val o = JSONObject().put("t", now).put("w", 0).put("p", ack); if (no) return rechazos.paso(this, "${c.nx}|$msgId", { sealedEvent(c, o, 7 * 86400L) }) { ev -> publishEvent(ev, c.nx).also { if (it) log("Internet en segundo plano: llamada rechazada a $msgId de ${c.nx}") } }
+            if (!publishSealed(c, o, 7 * 86400L)) return false   // TTL_MSG en la app (net_link._ttlFor de un ack)
+            log("Internet en segundo plano: confirmación de entrega (✓✓) a $msgId de ${c.nx}"); return true
         } catch (e: Exception) { log("Internet en segundo plano: no se pudo confirmar la entrega ($e)"); return false }
     }
 
