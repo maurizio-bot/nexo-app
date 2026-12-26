@@ -455,7 +455,11 @@ export const netPublish = {
   // F-102: con la bajada del teléfono OCUPADA (red muy lenta trayendo lo atrasado) la respuesta de un relé hace cola detrás: no prueba que esté mudo
   // ni que la conexión esté muerta. Mientras sigan entrando OCUPA_B bytes por ventana (de cualquier relé: la línea es una), se vuelve a mirar en
   // la siguiente en vez de decidir. En cuanto deja de entrar, o a OCUPA_MAX_MS del envío, se decide como siempre.
-  _linea(t0) { var self = this, b = self._rxB || 0; return function() { var n = self._rxB || 0, si = n - b >= OCUPA_B && Date.now() - t0 < OCUPA_MAX_MS; b = n; return si; }; },
+  // Lo mismo con la SUBIDA ocupada por un trozo de archivo: lo corto sale detrás; cortar la conexión tiraba el trozo a medias y se volvía a subir.
+  _linea(t0) { var self = this, b = self._rxB || 0; return function() { var n = self._rxB || 0, si = (n - b >= OCUPA_B || self._subiendo()) && Date.now() - t0 < OCUPA_MAX_MS; b = n; return si; }; },
+  // Lo que tardaría en salir lo pesado que está en vuelo: a la cuarta parte del último ritmo visto (sin ninguno, o si lo último falló, a SUBE_MIN_BPS)
+  _subeTarda() { return Math.min(SUBE_MAX_MS, Math.round((this._subeB || 0) * 1000 / Math.max(SUBE_MIN_BPS, (this._subeRitmo || 0) / 4))); },
+  _subiendo() { return (this._subeB || 0) > 0 && Date.now() - this._subeAt < this._subeTarda(); },
   _sinOk(r, id) {
     if (!r || r.gw) return;
     var ids = r._sinOkIds || (r._sinOkIds = new Set()); ids.add(id); if (ids.size > 200) ids.delete(ids.values().next().value);
@@ -753,18 +757,18 @@ export const netPublish = {
       var oks = [], left = open.length, done = false, grace = null;
       var enough = opts && opts.enough ? Math.min(opts.enough, open.length) : open.length;
       if (viaGw && opts && opts.enough) enough = 1; // puente parte 4: un relé (por cualquier puente) ya lo tiene; los demás, con margen
-      var finish = function() { if (done) return; done = true; clearTimeout(timer); clearTimeout(grace); suma(-open.length); open.forEach(function(o) { o.r.waits.delete(ev.id); }); resolve(oks); };
+      var finish = function() { if (done) return; done = true; clearTimeout(timer); clearTimeout(grace); suma(-open.length); if (pesa && !oks.length) self._subeRitmo = 0; open.forEach(function(o) { o.r.waits.delete(ev.id); }); resolve(oks); };
       // F-102: vencido el tope, lo pesado puede seguir SALIENDO (2G: dos copias de un trozo son 18 s): darlo por perdido era subir otras dos a otros
       // relés por la misma línea. Se pregunta lo mínimo por la misma conexión, que hace cola detrás del trozo: si contesta, el trozo ya salió y ese
       // relé calla (no se le espera más); mientras no conteste, se espera hasta lo que tardaría lo que está subiendo a SUBE_MIN_BPS.
-      var pesa = bulk0 && !viaGw ? JSON.stringify(ev).length : 0, tope = 0;
-      var suma = function(n) { if (pesa) self._subeB = Math.max(0, (self._subeB || 0) + n * pesa); };
+      var pesa = bulk0 && !viaGw ? JSON.stringify(ev).length : 0, tope = 0, vuelo = 0;
+      var suma = function(n) { if (pesa) self._subeB = Math.max(0, (self._subeB || 0) + n * pesa); if (pesa && n > 0) { self._subeAt = t0; vuelo = self._subeB; } };
       var vence = function() {
         if (done || (grace && pesa)) return; // con copias de sobra ya manda su margen
         if (!pesa) { finish(); return; }
         var faltan = open.filter(function(o) { return o.r.open && o.r.waits.has(ev.id) && !o.mudo; });
         if (!tope) {
-          tope = Math.min(SUBE_MAX_MS, (timeoutMs || 10000) + Math.round(self._subeB * 1000 / SUBE_MIN_BPS));
+          tope = (timeoutMs || 10000) + self._subeTarda();
           faltan.forEach(function(o) { self.fetchEvents(o.u, [RELAY_PROBE_ID], tope).then(function() { setTimeout(function() { o.mudo = true; vence(); }, MUDO_MS); }); });
         }
         var queda = tope - (Date.now() - t0);
@@ -774,7 +778,7 @@ export const netPublish = {
       var timer = setTimeout(vence, timeoutMs || 10000); suma(open.length);
       open.forEach(function(o) {
         o.r.waits.set(ev.id, function(ok, msg) {
-          if (ok && oks.indexOf(o.u) < 0) oks.push(o.u);
+          if (ok && oks.indexOf(o.u) < 0) { oks.push(o.u); if (pesa) self._subeRitmo = vuelo * 1000 / Math.max(1, Date.now() - t0); }
           if (--left === 0) { finish(); return; }
           if (oks.length >= enough && !grace) grace = setTimeout(finish, Math.max((opts && opts.graceMs) || 1500, opts && opts.graceX ? (Date.now() - t0) * opts.graceX : 0));
         });
