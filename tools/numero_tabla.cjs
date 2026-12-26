@@ -4,15 +4,16 @@
 'use strict';
 const m = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));
 const filas = Object.keys(m.countries).sort().map((p) => {
-  const c = m.countries[p]; // [prefijo, salida, forma, largos, formatos, de marcar, …]
-  return [p, c[0], c[1], c[5] || '', c[3].join(',')].join(' ');
+  const c = m.countries[p], T = c[11] || [], mo = T[1] || [], fi = T[0] || []; // [prefijo, salida, forma, largos, formatos, de marcar, regla para leerlo, cambio, …, tipos]
+  const f = [p, c[0], c[1], c[5] || '', c[7] || '', c[8] || '', [...new Set((fi[0] ? fi[1] || c[3] : []).concat(mo[0] ? mo[1] || c[3] : []))].sort((a, b) => a - b).join(',') || c[3].join(','), mo[0] || '', c[2]];
+  if (f.some((x) => /[ ;'~]/.test(x))) throw new Error('separador en ' + p);
+  return f.join(' ');
 });
-const lineas = [];
-for (let i = 0; i < filas.length; i += 5) lineas.push("  '" + filas.slice(i, i + 5).join(';').replace(/\\/g, '\\\\') + "'");
-process.stdout.write(`// F-166: por país, prefijo, prefijo de salida (expresión), prefijo de marcar y largos del número sin prefijo. ${filas.length} países.
+process.stdout.write(`// F-166: por país: prefijo, prefijo de salida, prefijo de marcar, todo lo que se añade al marcar, cómo queda sin ello, largos de fijos y
+// móviles, forma de un móvil y forma de cualquier número (expresiones). ${filas.length} países. Solo la lee numero.js.
 // CONGELADA (libphonenumber-js 1.13.19, datos de Google libphonenumber, licencia Apache 2.0): NO se edita ni se actualiza; cambiarla
 // cambia lo que se busca y exige otra versión de la etiqueta. La hace tools/numero_tabla.cjs.
 export var NUMERO_TABLA = [
-${lineas.join(',\n')}
+${filas.map((f) => "  '" + f.replace(/\\/g, '\\\\') + "'").join(',\n')}
 ].join(';');
 `);
