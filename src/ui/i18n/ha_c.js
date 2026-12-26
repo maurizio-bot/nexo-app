@@ -163,4 +163,18 @@ export default {
   bg_av_1: "Imel da lambarka ba su ne asusunka ba: asusunka yana cikin wayarka, kuma za ka iya amfani da Nexbeat ba tare da su ba. Ba ma neman jerin lambobin da ke wayarka, kuma ba ma aika shi ko'ina.",
   bg_av_2: "Imel ɗinka yana taimakawa a tabbatar, ta Google, cewa kai ne. Lambarka tana taimaka wa abokanka da na kusa da kai su same ka.",
   bg_av_3: "Wanda yake da imel ko lambarka tun da farko zai iya nemanka ya ga sunanka da hotonka kawai. Za ka iya daina fitowa duk lokacin da kake so a Saituna.",
+  // F-104: la señal
+  senal_aviso: "Mutane uku ko fiye sun yi wa wannan asusun alama. Tabbatar ko wane ne kafin ka karɓa.",
+  senal_hoy: "An buɗe asusun yau",
+  senal_dia: "An buɗe asusun kwana 1 da ya wuce",
+  senal_dias: "An buɗe asusun kwana {n} da suka wuce",
+  senal_nose: "Ba a san tun yaushe yake da asusu ba",
+  senal_com0: "Babu abokan hulɗa na bai ɗaya",
+  senal_com1: "Abokin hulɗa 1 na bai ɗaya",
+  senal_com: "Abokan hulɗa {n} na bai ɗaya",
+  senal_si: "Toshe kuma yi alama",
+  senal_no: "Toshe kawai",
+  senal_nota: "Idan ka yi alama kuma mutane uku suka yi haka, duk wanda ya samu buƙatarsa zai ga gargaɗi. Ba a faɗin wanda ya yi alamar. Kai kaɗai ne za ka iya cire alamarka.",
+  senal_quitara: "Za a cire alamarka ma.",
+  senal_quito: "An cire alamarka.",
 };
