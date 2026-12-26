@@ -44,6 +44,7 @@ export const BLE_CONN_SCAN = {
           else console.log('[BLEInterface] Búsqueda en espera (' + (r.motivo || 'turno') + '): el nativo la arranca en ' + Math.round((Number(r.retryInMs) || 0) / 1000) + ' s'); // i18n-ok: registro
           return r;
         }
+        self._vueltasBusca = (self._vueltasBusca || 0) + 1; // cuántas arrancaron de verdad (passOido: quién se dejó de oír)
         self._scanOn(true);
         return r;
       }).catch(function(e) {

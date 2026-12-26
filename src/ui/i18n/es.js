@@ -566,6 +566,7 @@ export default {
   bt_off_hint: "Enciende el Bluetooth para hablar con teléfonos cercanos. Por internet sigues conectado.",
   bt_off_hint_corto: "Enciende el Bluetooth para hablar con teléfonos cercanos.",
   loc_off_hint: "Activa la ubicación del teléfono para encontrar teléfonos cercanos por Bluetooth. Por internet sigues conectado.",
+  loc_off_hint_corto: "Activa la ubicación del teléfono para encontrar teléfonos cercanos por Bluetooth.",
   bt_frozen_note: "Su Bluetooth no responde ahora. Se vuelve a intentar más tarde; tus mensajes siguen por otro camino o esperan.",
   prof_net_ready: "listo",
   prof_net_direct: " contacto(s) directo por Tor",

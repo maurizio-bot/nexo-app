@@ -424,6 +424,34 @@ caso('P4 de paso, el que quedó listo y cae se vuelve a llamar a los 3 s, y tamb
 ]);
 
 // ───────────── se calcula lo esperado ─────────────
+// Lectura en frío (F119, 26-12)
+const pasoW = (p, o) => ['setWants', 'app', [want(p, 0, Object.assign({ why: 'paso', carga: true, eq: 'Rabc' }, o))]];
+const llamaYFalla = (mac, at) => [[['tick', at], {}], ...falla(mac, at)];
+caso('P5 de paso: volver a la app deja la espera en 1 min desde el último fallo sin borrar la cuenta; se oye de nuevo (sello en alive): igual, una vez por sello; conectar borra la cuenta', YO, [0.1], [
+  [[...pasoW(P1), 1000, 0], {}], [['visible', false, 1010], {}],
+  ...falla(MC, 1000), ...llamaYFalla(MC, 71050), ...llamaYFalla(MC, 201100),
+  [['visible', true, 220000], { [P1]: FP }],   ...llamaYFalla(MC, 271150), [[...pasoW(P1, { alive: 300000 }), 300000, 0], { [P1]: FP }], [['tick', 341200], {}],
+  ...falla(MC, 341200), [[...pasoW(P1, { alive: 300000 }), 400000, 0], { [P1]: FP }], [['tick', 420000], {}],
+  [['sync', [up(MC, '')], [], 420100], {}], [['tick', 420500], {}],
+  [['drop', P1, 'sin_uso', 440000], {}], [['sync', [], [], 440100], {}],
+  [[...pasoW(P1), 1100000, 0], {}], ...falla(MC, 1100000), [['tick', 1170050], {}],
+]);
+caso('P6 de paso: al encender el Bluetooth se prueba ya y, con la app parada (nadie repite quién es quién), los fallos se siguen contando', YO, [0.1], [
+  [['visible', false, 900], {}], [[...pasoW(P1), 1000, 0], {}],
+  ...falla(MC, 1000), [['btOn', 20000], {}], [['tick', 20010], {}],
+  ...falla(MC, 20010), [['tick', 90060], {}],
+  ...falla(MC, 90060),
+]);
+caso('P7 de paso: quien acaba de contestar por otra dirección no hereda la espera de la de antes al saberse que es el mismo; un «Agregar» que falla no cuenta aunque antes se fuera de paso con él', YO, [0.1], [
+  [[...pasoW(P1, { eq: B }), 1000, 0], {}], ...falla(MC, 1000), ...llamaYFalla(MC, 71050), ...llamaYFalla(MC, 201100),
+  [[...pasoW(P2, { eq: 'Rnuevo' }), 212000, 0], {}], [['sync', [up(MD, '')], [], 212300], {}], [['tick', 212700], {}],
+  [[...pasoW(P2, { eq: B }), 213000, 0], {}],
+  [['drop', P2, 'sin_uso', 214000], {}], [['sync', [], [], 214100], {}],
+  [[...pasoW(P2, { eq: B }), 240000, 0], { [P2]: FP }],
+  [['sync', [up(MD, '')], [], 240300], {}], [['tick', 240700], {}], [['drop', P2, 'sin_uso', 241000], {}], [['sync', [], [], 241100], {}],
+  [[...pasoW(P2, { why: 'agregar', eq: B }), 900000, 0], {}], ...falla(MD, 900000), [[...pasoW(P2, { eq: B }), 912000, 0], { [P2]: FP }],
+]);
+
 const ver = process.argv.includes('--ver');
 const outCasos = casos.map((c) => {
   const f = new LinkCore(c.my, 0, azarDe(c.azar));

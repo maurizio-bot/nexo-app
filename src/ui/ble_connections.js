@@ -8,7 +8,7 @@ import { BLE_STATES, _getBLEContacts, _showToast, _netNx, _lanNx, _getContactByD
 import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
 import { ScanCal, SCAN_CAL_NONET, SCAN_CAL_NET_RESTART_MS } from './scan_cal.js';
-import { btBuscarAlEncender, btOffTexto, btChatMira, btChatContacto, btChatInstall } from './bt_aviso.js'; import { juntaLinea } from '../core/diag/junta_linea.js';
+import { btBuscarAlEncender, btOffTexto, locOffTexto, btChatMira, btChatContacto, btChatInstall } from './bt_aviso.js'; import { juntaLinea } from '../core/diag/junta_linea.js';
 
 // 03-12 (robustez.json «escaneo»): en Android 8–11 sin la ubicación encendida el Bluetooth no encuentra a nadie y no se avisaba. Lo avisa
 // el permiso (NexoPermissionShim, evento nexo:ble:locationOff); como mucho una vez cada 10 min
@@ -17,7 +17,7 @@ if (typeof window !== 'undefined') window.addEventListener('nexo:ble:locationOff
   if (Date.now() - _locOffAt < 600000) return;
   _locOffAt = Date.now();
   console.log('[BLEInterface] Ubicación del teléfono apagada (Android < 12): el Bluetooth no encuentra teléfonos cercanos; aviso al usuario');
-  try { _showToast(t('loc_off_hint', 'Activa la ubicación del teléfono para encontrar teléfonos cercanos por Bluetooth. Por internet sigues conectado.'), 'warn'); } catch (e) {}
+  try { _showToast(locOffTexto(window.bleInterface), 'warn'); } catch (e) {}
 });
 
 // 3099: con una transferencia en curso la re-búsqueda de contactos perdidos se aplaza, pero como mucho esto seguido: luego una vuelta

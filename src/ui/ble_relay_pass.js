@@ -46,7 +46,8 @@ export function passTry(rel, deviceId, nx) {
       console.log('[JUMP] La vuelta a ' + k.slice(-4) + ', que servía hace un momento, no llegó: otra vez en ' + (PASS_SIRVIO_ESPERA_MS / 1000) + ' s'); // i18n-ok: registro
       return false;
     }
-    f.n++; f.until = (now - f.last < PASS_RETRY_WINDOW_MS ? now : f.last) + Math.min(PASS_FAIL_MAX_MS, PASS_FAIL_BASE_MS * Math.pow(2, f.n - 1)); f.last = 0;
+    var de = now - f.last < PASS_RETRY_WINDOW_MS ? now : f.last;
+    f.n++; f.corta = de + PASS_FAIL_BASE_MS; f.until = de + Math.min(PASS_FAIL_MAX_MS, PASS_FAIL_BASE_MS * Math.pow(2, f.n - 1)); f.last = 0;
     if (f.n === 1 || f.n % 5 === 0) console.log('[JUMP] Conexión de paso con ' + k.slice(-4) + ' sin éxito: vuelvo a probar en ' + Math.max(0, Math.round((f.until - now) / 60000)) + ' min');
     _guarda(rel, k, f);
     if (f.until > now) return false;
@@ -58,6 +59,22 @@ function _guarda(rel, k, f) {
   rel._passFail.delete(k); rel._passFail.set(k, f); // al final: si hay que soltar una, la que lleva más sin tocarse
   if (rel._passFail.size > 200) rel._passFail.delete(rel._passFail.keys().next().value);
 }
+
+// La espera larga se queda en la del primer fallo (1 min desde el último) sin borrar la cuenta; igual que en el nativo (PasoEspera.acorta)
+function _acorta(f) { if (f && f.corta) f.until = Math.min(f.until, f.corta); }
+// Se oye a un anónimo (cada anuncio suyo). Si en las últimas búsquedas no se le oyó, VOLVIÓ: lo que fallaba era la distancia y no espera los
+// 15 min. El que se oye sin parar y no contesta sigue con la suya. (F119, 26-12)
+var PASS_SIN_OIR = 2; // búsquedas enteras sin oírle
+export function passOido(rel, m, tok, now) {
+  var o = rel._pasoOido = rel._pasoOido || new Map(), k = tok || m, v = (rel.ble && rel.ble._vueltasBusca) || 0, e = o.get(k);
+  if (!e) { e = { v: v, sello: 0 }; if (o.size >= 200) o.delete(o.keys().next().value); o.set(k, e); }
+  if (v - e.v > PASS_SIN_OIR) { e.sello = now; _acorta(rel._passFail && rel._passFail.get(_clave(rel, m))); }
+  e.v = v;
+}
+/** Cuándo volvió a oírse (0 = no se había ido): el sello que se le pasa al nativo. */
+export function passVolvio(rel, m, tok) { var e = rel && rel._pasoOido && rel._pasoOido.get(tok || m); return e ? e.sello : 0; }
+/** La app se abre: quien la abre quiere que lo suyo salga. */
+export function passAbre(rel) { if (rel && rel._passFail) rel._passFail.forEach(_acorta); }
 
 // Conectó y dijo quién es: su cuenta se borra (por dirección y por NEXO ID)
 export function passDone(rel, deviceId, nx) {

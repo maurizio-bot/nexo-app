@@ -566,6 +566,7 @@ export default {
   bt_off_hint: "شغّل Bluetooth للتواصل مع الهواتف القريبة. ستبقى متصلًا عبر Internet.",
   bt_off_hint_corto: "شغّل Bluetooth للتواصل مع الهواتف القريبة.",
   loc_off_hint: "شغّل الموقع في هاتفك للعثور على الهواتف القريبة عبر Bluetooth. ما زلت متصلًا عبر Internet.",
+  loc_off_hint_corto: "شغّل الموقع في هاتفك للعثور على الهواتف القريبة عبر Bluetooth.",
   bt_frozen_note: "Bluetooth لديه لا يستجيب الآن. سنحاول مجددًا لاحقًا؛ رسائلك تواصل طريقها بوسيلة أخرى أو تنتظر.",
   prof_net_ready: "جاهز",
   prof_net_direct: " جهة اتصال مباشرة عبر Tor",

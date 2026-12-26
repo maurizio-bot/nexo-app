@@ -542,6 +542,7 @@ export default {
   bt_off_hint: "Velomy ny Bluetooth raha hiresaka amin'ny finday akaiky. Mbola mifandray amin'ny internet ihany ianao.",
   bt_off_hint_corto: "Velomy ny Bluetooth raha hiresaka amin'ny finday akaiky.",
   loc_off_hint: "Velomy ny «Localisation» amin'ny finday mba hahitana finday akaiky amin'ny Bluetooth. Mbola mifandray amin'ny internet ihany ianao.",
+  loc_off_hint_corto: "Velomy ny «Localisation» amin'ny finday mba hahitana finday akaiky amin'ny Bluetooth.",
   bt_frozen_note: "Tsy mamaly ny Bluetooth-ny izao. Handramana indray avy eo; handeha amin'ny lalana hafa na hiandry ny hafatrao.",
   prof_net_ready: "vonona",
   prof_net_direct: " namana mifandray mivantana amin'ny Tor",

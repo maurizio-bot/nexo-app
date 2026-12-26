@@ -566,6 +566,7 @@ export default {
   bt_off_hint: "打开蓝牙即可与附近的手机通信。你仍可通过互联网保持连接。",
   bt_off_hint_corto: "打开蓝牙即可与附近的手机通信。",
   loc_off_hint: "打开手机的位置信息，才能通过蓝牙找到附近的手机。你仍可通过互联网保持连接。",
+  loc_off_hint_corto: "打开手机的位置信息，才能通过蓝牙找到附近的手机。",
   bt_frozen_note: "对方的蓝牙暂时无响应。我们稍后会重试；你的消息会走其他途径发送，或等待发送。",
   prof_net_ready: "就绪",
   prof_net_direct: " 位联系人通过 Tor 直连",

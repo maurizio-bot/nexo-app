@@ -542,6 +542,7 @@ export default {
   bt_off_hint: "አጠገብዎ ካሉ ስልኮች ጋር ለመነጋገር Bluetooth ያብሩ። በኢንተርኔት እንደተገናኙ ነዎት።",
   bt_off_hint_corto: "አጠገብዎ ካሉ ስልኮች ጋር ለመነጋገር Bluetooth ያብሩ።",
   loc_off_hint: "አጠገብዎ ያሉ ስልኮችን በ Bluetooth ለማግኘት የስልኩን አካባቢ (Location) ያብሩ። በኢንተርኔት እንደተገናኙ ነዎት።",
+  loc_off_hint_corto: "አጠገብዎ ያሉ ስልኮችን በ Bluetooth ለማግኘት የስልኩን አካባቢ (Location) ያብሩ።",
   bt_frozen_note: "የዚህ ሰው Bluetooth አሁን አይመልስም። ቆይቶ እንደገና ይሞከራል፤ መልእክቶችዎ በሌላ መንገድ ይሄዳሉ ወይም ይጠብቃሉ።",
   prof_net_ready: "ዝግጁ",
   prof_net_direct: " እውቂያ በቀጥታ በ Tor",

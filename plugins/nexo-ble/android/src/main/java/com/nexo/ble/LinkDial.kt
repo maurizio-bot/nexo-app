@@ -91,7 +91,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             val nx = LinkFsm.normNx(w.nx); if (!esNx(nx) && !esAnon(nx)) continue
             val prev = cur[nx]
             m[nx] = W(nx, w.prio.coerceIn(0, 4), prev?.since ?: now, w.carga, w.why == "agregar")
-            if (esAnon(nx)) paso.es(nx.substring(2), LinkFsm.normNx(w.eq), now)
+            if (esAnon(nx)) { paso.es(nx.substring(2), LinkFsm.normNx(w.eq), now); paso.vuelve(nx.substring(2), w.alive) }
             if (w.manual > 0 && manualSeen[nx] != w.manual) { manualSeen[nx] = w.manual; manual.add(nx) }
             if (w.alive > 0 && aliveSeen[nx] != w.alive) { aliveSeen[nx] = w.alive; mem.alive(nx, now) }
         }
@@ -100,8 +100,9 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         for (k in aliveSeen.keys.toList()) if (!app.containsKey(k) && !tray.containsKey(k)) aliveSeen.remove(k)
     }
 
-    /** La app dejó de estar a la vista, o volvió. Aquí no se llama a nadie: al volver, la app manda su lista (y esa decide). */
-    @Synchronized fun visible(on: Boolean, now: Long) { if (on && oculta) vistaAt = now; oculta = !on }
+    /** La app dejó de estar a la vista, o volvió (las esperas largas de paso se acortan: quien la abre quiere que salga). Aquí no se llama a
+     *  nadie: al volver, la app manda su lista (y esa decide). */
+    @Synchronized fun visible(on: Boolean, now: Long) { if (on && oculta) { vistaAt = now; paso.abre() }; oculta = !on }
 
     /** La app suelta a ese contacto (cámara, conexión de paso sin uso, contacto borrado): se cortan sus enlaces y no se le llama en T_HOLD. */
     @Synchronized fun drop(nx: String, why: String, now: Long) {
@@ -278,7 +279,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
                 val h = hold[nx]
                 if (h != null && h.until > now && !(h.why == "cede" && prisa)) { wakeAt(h.until); continue }
                 val volvio = nx in back && !mem.isFrozen(nx, now)
-                val t = maxOf(mem.nextAt(nx, prisa), if (anon) esperaPaso(w, now) else 0L)
+                val t = maxOf(mem.nextAt(nx, prisa || (anon && w.carga)), if (anon) esperaPaso(w, now) else 0L)
                 if (t > now && !volvio) { wakeAt(t); continue }
                 val rd = redial[nx] ?: 0L
                 if (rd > now && !volvio) { wakeAt(rd); continue }
@@ -305,7 +306,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
                 break
             }
             for (key in plan.close) cut(key, "tope")
-            acts.add(Action.Connect(mac, nx, c != null && c.coded)); if (anon && !aLaVista(w, now)) paso.llama(mac)
+            acts.add(Action.Connect(mac, nx, c != null && c.coded)); if (anon) paso.llama(mac, !aLaVista(w, now))
             pending = Pending(mac, nx, now); wakeAt(now + LinkConf.T_DIAL_START_MS)
             manual.remove(nx); elig.remove(nx); back.remove(nx)
             break
@@ -380,21 +381,30 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
  * Solo cuenta lo que se llamó por el puente (`llama`): los intentos de «Agregar» no castigan. PURA; el gemelo está en link_dial.js.
  */
 internal class PasoEspera {
-    private class P { var n = 0; var hasta = 0L; var at = 0L; var listoAt = 0L; var vueltaAt = 0L; var cortes = 0; var cortesAt = 0L }
+    private class P { var n = 0; var hasta = 0L; var at = 0L; var listoAt = 0L; var vueltaAt = 0L; var cortes = 0; var cortesAt = 0L; var sello = 0L }
     private val de = LinkedHashMap<String, P>()   // dirección, y código o NEXO ID, → su cuenta (la misma para los dos)
     private val enCurso = HashSet<String>()
 
-    fun olvida() { de.clear(); enCurso.clear() }
-    fun llama(mac: String) { if (enCurso.size > TOPE) enCurso.clear(); enCurso.add(mac) }
+    // Se encendió el Bluetooth: las cuentas a cero, pero sin soltarlas: con el JS parado nadie vuelve a decir quién es quién y no se contaría más
+    fun olvida() { for (p in de.values) { p.n = 0; p.hasta = 0L; p.listoAt = 0L; p.vueltaAt = 0L; p.cortes = 0; p.cortesAt = 0L }; enCurso.clear() }
+    /** Se le llama; `cuenta` = si falla, crece su espera (lo que pide «Agregar» a la vista, no). */
+    fun llama(mac: String, cuenta: Boolean) { if (enCurso.size > TOPE) enCurso.clear(); if (cuenta) enCurso.add(mac) else enCurso.remove(mac) }
+    // Una espera larga se queda en la del primer fallo (1 min desde el último), sin borrar la cuenta: si vuelve a fallar, sigue creciendo donde iba
+    private fun acorta(p: P) { p.hasta = minOf(p.hasta, p.at + LinkConf.PASO_BASE_MS) }
+    /** La app volvió a la vista. */
+    fun abre() { for (p in de.values) acorta(p) }
+    /** Se había dejado de oír a ese equipo y se le oye otra vez cerca (`sello` = cuándo; cuenta una vez). */
+    fun vuelve(mac: String, sello: Long) { val p = de[mac] ?: return; if (sello > p.sello) { p.sello = sello; acorta(p) } }
     fun hasta(mac: String, now: Long): Long { val p = de[mac] ?: return 0L; return if (now - p.at > LinkConf.MEM_TTL_MS) 0L else p.hasta }
 
     fun es(mac: String, eq: String, now: Long) {
         val a = de[mac]; val b = if (eq.isEmpty()) null else de[eq]
-        val p = if (a == null) b ?: P().also { it.at = now } else if (b == null || a.hasta >= b.hasta) a else b
+        // dos cuentas de un mismo equipo: manda la que conectó después del último fallo de la otra; si no, la que más espera
+        val p = if (a == null) b ?: P().also { it.at = now } else if (b == null || a.listoAt > b.at) a else if (b.listoAt > a.at) b else if (a.hasta >= b.hasta) a else b
         pon(mac, p); if (eq.isNotEmpty()) pon(eq, p)
     }
-    /** Hay un enlace listo con esa dirección. */
-    fun listo(mac: String, now: Long) { de[mac]?.let { it.listoAt = now; it.at = now } }
+    /** Hay un enlace listo con esa dirección: contesta, su cuenta se borra (salvo la del que sube y cae sin parar, `cortes`). */
+    fun listo(mac: String, now: Long) { de[mac]?.let { it.listoAt = now; it.at = now; if (it.cortes <= LinkConf.PASO_VUELTAS) { it.n = 0; it.hasta = 0L } } }
     /** Lo que le pasó a un enlace con esa dirección (los motivos de LinkDial.note). */
     fun pasa(mac: String, what: String, now: Long) {
         val p = de[mac] ?: return

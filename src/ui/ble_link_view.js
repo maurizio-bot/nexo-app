@@ -36,7 +36,7 @@ import { btFalla } from './bt_fallos.js';
 import { esperaReenvio } from '../core/ruta/calendario.js'; // Z dormido: la espera de la prueba (15 s → 2 min)
 import { estTxt } from './calidad_live.js'; // P1: estado del otro en los cortes
 import { reglaP3 } from '../core/ruta/elegir.js'; // P3: la regla común (07-12, C1: en el módulo del mando único)
-import { passListo } from './ble_relay_pass.js'; // F-164
+import { passListo, passVolvio, passAbre } from './ble_relay_pass.js'; // F-164
 
 var RECONCILE_MS = 150;   // margen para juntar los avisos de un mismo cambio (el anónimo que pasa a contacto son dos avisos seguidos)
 var OWN_CUT_MS = 5000;    // un enlace que la app acaba de mandar cortar no se vuelve a dar por listo mientras el corte llega
@@ -379,6 +379,7 @@ export var BLE_LINK_VIEW_METHODS = {
       var list = (res && res.contacts) || [];
       self._linkView.clear(); self._fotoAt = Date.now(); // F-87: desde aquí lo que se sabe del Bluetooth es de ahora (aro_camino.js)
       list.forEach(function(s) { self._onContactLink(s, true); });
+      passAbre(self.relay);
       self._linkWantsSend(true); // paso 3: al arrancar y al volver, la lista entera otra vez (el proceso nativo puede ser nuevo)
       self._linkReconcile(true);
       // (3330: ya no hay enlaces «sin comprobar» al volver: el nativo no dejó de vigilarlos, y al pedir la foto repasa ya los callados)
@@ -428,10 +429,10 @@ export var BLE_LINK_VIEW_METHODS = {
     return { nx: nx, prio: prio, why: why, manual: this._linkManualAt.get(nx) || 0, alive: this._linkAliveAt.get(nx) || 0 };
   },
   /** Una conexión de paso: `carga` = hay algo esperando que ese equipo podría llevar (con la app detrás, sin eso el nativo no le llama);
-   *  `eq` = quién es, para que su espera por fallos siga aunque cambie de dirección (su NEXO ID si se sabe; si no, su código). */
+   *  `eq` = quién es, para que su espera por fallos siga aunque cambie de dirección (su NEXO ID si se sabe; si no, su código); `alive` = cuándo volvió a oírse, si se había ido (acorta su espera una vez). */
   _linkPassOf(mac, carga) {
     var a = this.relay && this.relay.anon && this.relay.anon.get(mac), w = this._linkWantOf('a:' + mac, LINK_PRIO.PASO, this._linkPassYa && this._linkPassYa.has(mac) ? 'agregar' : 'paso');
-    w.carga = carga; w.eq = String((this._macToNexoId && this._macToNexoId.get(mac)) || (a && a.tok) || '');
+    w.alive = passVolvio(this.relay, mac, a && a.tok); w.carga = carga; w.eq = String((this._macToNexoId && this._macToNexoId.get(mac)) || (a && a.tok) || '');
     return w;
   },
   /** ¿Hay algo que un puente podría llevar o traer? Lo mío o lo de otros esperando, sin internet propio, o Fénix preguntando. */

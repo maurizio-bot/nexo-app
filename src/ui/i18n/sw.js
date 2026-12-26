@@ -542,6 +542,7 @@ export default {
   bt_off_hint: "Washa Bluetooth ili uwasiliane na simu zilizo karibu. Kwa intaneti bado umeunganishwa.",
   bt_off_hint_corto: "Washa Bluetooth ili uwasiliane na simu zilizo karibu.",
   loc_off_hint: "Washa Mahali kwenye simu ili kupata simu zilizo karibu kwa Bluetooth. Kwa intaneti bado umeunganishwa.",
+  loc_off_hint_corto: "Washa Mahali kwenye simu ili kupata simu zilizo karibu kwa Bluetooth.",
   bt_frozen_note: "Bluetooth yake haijibu sasa. Itajaribiwa tena baadaye; ujumbe wako unapita njia nyingine au unasubiri.",
   prof_net_ready: "tayari",
   prof_net_direct: " moja kwa moja kwa Tor",
