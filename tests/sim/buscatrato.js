@@ -35,11 +35,11 @@ async function telefono(red, name, i) { const phone = new NativePhone(name, 'AA:
 async function par(op) { // dos teléfonos; B ya puede ser encontrado
   const red = new Red(), n = String(par.n = (par.n || 0) + 1), A = await telefono(red, 'Ana' + n, n + '1'), B = await telefono(red, 'Beto' + n, n + '2'), D = await importSrc('core/busca_datos.js'), mes = new Date().toISOString().slice(0, 7);
   const base = async (clase, v) => ({ [mes]: Buffer.from(await D.buscaBase(clase, v, mes + '-01')).toString('hex') });
-  B.n.disco.mio = { correo: 'beto@gmail.com', numero: '+525512345678' }; B.n.disco.a = { porCorreo: 1, porNumero: 1 }; B.n.disco.ficha = { nombre: 'Beto' + n, foto: '', cm: '', nm: '' };
+  B.n.disco.mio = { correo: 'beto@gmail.com', numero: '+525512345678' }; B.n.disco.ficha = { nombre: 'Beto' + n, fotos: [] };
   B.n.disco.bases = { [op.clase]: await base(op.clase, B.n.disco.mio[op.clase]) }; return { red, A, B };
 }
 // La llave pública de esa cuenta, como la da su app
-async function llave(p) { p.n.disco.busquedas = [{ rid: '00'.repeat(16), clase: 'numero', valor: '1', base: '', hay: [{ n: 1, nombre: 'X', foto: '', cm: '', nm: '', pb: Buffer.alloc(32, 7).toString('base64'), pk: '', bol: '' }] }]; p.n.phone.emit('buscaGente', {}); (await hasta(() => $(p, '.nx-bg-manda'))).click(); return (await hasta(() => p.n.pedidos.find((o) => o.que === 'manda'))).k; }
+async function llave(p) { p.n.disco.busquedas = [{ rid: '00'.repeat(16), clase: 'numero', valor: '1', base: '', hay: [{ n: 1, nombre: 'X', foto: '', pb: Buffer.alloc(32, 7).toString('base64'), pk: '', bol: '' }] }]; p.n.phone.emit('buscaGente', {}); (await hasta(() => $(p, '.nx-bg-manda'))).click(); return (await hasta(() => p.n.pedidos.find((o) => o.que === 'manda'))).k; }
 const $ = (p, s) => p.win.document.querySelector(s);
 async function manda(A, valor) { // lo que hace la persona: escribe, busca, ve quién es y toca «Enviar solicitud»
   const i = $(A, '#nx-bg-in'); i.value = valor; i.dispatchEvent(new A.win.Event('input', { bubbles: true })); await hasta(() => !$(A, '#nx-bg-ir').disabled); $(A, '#nx-bg-ir').click();

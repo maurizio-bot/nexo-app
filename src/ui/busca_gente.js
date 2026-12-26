@@ -44,7 +44,6 @@ export function buscaGentePon(self, panel) {
     var c = _el('div', 'nx-add-card nx-bg-p'), f = _el('div', 'nx-bg-f'), d = _el('div', 'nx-bg-d'), nombre = limpiaNombre(x.nombre) || t('bg_sin_nombre', 'Sin nombre');
     var av = personAvatar('', nombre, 56); _foto(x.foto, av); f.append(av, d); d.append(_el('div', 'nx-bg-n', nombre));
     d.append(_el('div', 'nx-add-s', b.clase === 'correo' ? t('bg_sub_correo', 'El correo se comprueba con Google cuando acepte') : t('bg_sub_numero', 'Número no comprobado')));
-    var datos = [x.cm, x.nm].filter(function(z) { return typeof z === 'string' && z; }).map(function(z) { return z.slice(0, 80); }).join(' · '); if (datos) d.append(_el('div', 'nx-add-s', datos));
     var k = b.rid + '/' + x.n, ya = !!x.enviada, m = _el('button', 'nx-bg-b g nx-bg-manda', ya ? t('bg_enviada', 'Solicitud enviada') : t('bg_enviar', 'Enviar solicitud')); m.disabled = ya || !!mandando[k];
     m.onclick = function() {
       if (mandando[k]) return; mandando[k] = 1; m.disabled = true;

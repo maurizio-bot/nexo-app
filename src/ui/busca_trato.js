@@ -4,7 +4,8 @@
  * Lo que llega espera en el nativo hasta 'recogido', que solo se dice cuando de verdad quedó aquí o no toca que quede: lo frenado por la bandeja vuelve.
  */
 import { t } from './i18n.js';
-import { buscaOn, buscaPide, buscaOye, buscaAjustes } from './busca_puerto.js';
+import { buscaOn, buscaPide, buscaOye } from './busca_puerto.js';
+import { buscaFoto, buscaMioPon } from './busca_mio.js';
 import { e2eMyPublicKey, e2eSign, initE2E } from '../vault/e2e_crypto.js';
 import { _getBLEContacts, _normId, _safeDispatchEvent, _showToast } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
@@ -15,17 +16,6 @@ function _de64(s) { return Uint8Array.from(atob(s), function(c) { return c.charC
 async function _llave() { await initE2E(); return e2eMyPublicKey(); }
 function _contacto(nx) { return _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; }); }
 
-/** Mi foto como la pide el formato: JPEG de 128 px y 8 KB como mucho; '' = sin foto. */
-async function _foto() {
-  try {
-    var img = buscaAjustes().foto ? (await import('./avatar.js')).myAvatar() : null; if (!img) return '';
-    var im = new Image(); await new Promise(function(si, no) { im.onload = si; im.onerror = no; im.src = img; });
-    var c = document.createElement('canvas'), l = Math.min(im.naturalWidth, im.naturalHeight); c.width = c.height = 128;
-    c.getContext('2d').drawImage(im, (im.naturalWidth - l) / 2, (im.naturalHeight - l) / 2, l, l, 0, 0, 128, 128);
-    for (var q = 0.85; q > 0.2; q -= 0.15) { var b = c.toDataURL('image/jpeg', q).split(',')[1] || ''; if (b && b.length <= 10920) return b; } // 10.920 en base64 = 8.190 bytes
-  } catch (e) {}
-  return '';
-}
 /** El nativo arma lo que hay que firmar, aquí se firma con la cuenta y él lo guarda: desde ahí sale aunque la app se cierre. */
 async function _firmado(que, mas) {
   var r = await buscaPide(que, mas); if (!r || !r.ref || !r.dato) return r;
@@ -33,7 +23,7 @@ async function _firmado(que, mas) {
 }
 /** Mandar la solicitud a la persona n de esa búsqueda. → { ok } o null. */
 export async function buscaManda(ble, rid, n) {
-  try { var k = await _llave(); return k ? await _firmado('manda', { rid: rid, n: n, k: k, nombre: ble.localDeviceName || '', foto: await _foto() }) : null; } catch (e) { return null; }
+  try { var k = await _llave(); return k ? await _firmado('manda', { rid: rid, n: n, k: k, nombre: ble.localDeviceName || '', foto: await buscaFoto() }) : null; } catch (e) { return null; }
 }
 /** Mi sí a quien me buscó. 'ok' = guardado y sale solo; 'no está' = esa solicitud ya caducó en el nativo; '' = ahora no se pudo. */
 export async function buscaAcepta(ble, suK) {
@@ -83,6 +73,6 @@ export async function buscaRecoge(ble) {
 }
 /** Al arrancar la app, ya con el ID propio y los contactos; luego con cada aviso del nativo y al volver delante. */
 export function buscaTratoPon(ble) {
-  if (!buscaOn() || !ble || ble._buscaTrato) return; ble._buscaTrato = 1; var f = function() { buscaRecoge(ble); };
+  if (!buscaOn() || !ble || ble._buscaTrato) return; ble._buscaTrato = 1; buscaMioPon(); var f = function() { buscaRecoge(ble); };
   buscaOye(f); document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') f(); }); f();
 }

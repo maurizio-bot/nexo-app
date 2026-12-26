@@ -24,7 +24,7 @@ class Red { constructor() { this.n = []; this.google = new Google(); }
 class BuscaNativo {
   constructor(red, phone) {
     this.red = red; this.phone = phone; red.n.push(this); this.pedidos = []; this.avisos = []; this.vivo = () => true;
-    this.disco = { secreto: azar(32), busquedas: [], tratos: {}, a: null, ficha: { nombre: '', foto: '', cm: '', nm: '' }, bases: {}, mio: {} }; this.bor = {};
+    this.disco = { secreto: azar(32), busquedas: [], tratos: {}, a: 1, en: 0, ficha: { nombre: '', fotos: [] }, bases: {}, mio: {} }; this.bor = {};
     this.elige = {}; // lo que la persona escogería en la hoja de Google
     const orig = phone.plugin.bind(phone); phone.plugin = () => Object.assign(orig(), { buscaGente: (o) => this.pide(o) });
   }
@@ -34,15 +34,15 @@ class BuscaNativo {
     const l = Object.entries(D.tratos), guarda = (ref, x) => { D.tratos[ref] = JSON.parse(JSON.stringify(x)); };
     switch (o.que) {
       case 'estado': return { chip: true, pais: 'MX', correo: !!D.mio.correo, numero: !!D.mio.numero, mio: D.mio };
-      case 'elige': if (!this.elige[o.clase]) return { ok: false }; D.mio[o.clase] = this.elige[o.clase]; return { ok: true };
-      case 'ajustes': Object.assign(D, { a: o.a, ficha: o.ficha || D.ficha, bases: o.bases || D.bases }); return { ok: true };
+      case 'elige': if (!this.elige[o.clase]) return { ok: false }; if (D.mio[o.clase] !== this.elige[o.clase]) delete D.bases[o.clase]; D.mio[o.clase] = this.elige[o.clase]; return { ok: true };
+      case 'ajustes': Object.assign(D, { a: o.a === 0 ? 0 : 1, en: o.en === 1 ? 1 : 0, ficha: o.ficha || D.ficha, bases: o.bases || D.bases }); return { ok: true };
       case 'busca': { const mes = hoy().slice(0, 7); if (o.mes !== mes) return { como: 'otro mes', mes }; const ya = D.busquedas.find((b) => b.base === o.base); if (ya) return { como: 'ya', rid: ya.rid };
         const b = { rid: hex(azar(16)), clase: o.clase, valor: o.valor, base: o.base, hay: [] }; D.busquedas.unshift(b);
-        for (const x of this.red.n) if (x !== this && ((x.disco.bases[o.clase] || {})[mes]) === o.base && x.disco.a && x.disco.a[o.clase === 'correo' ? 'porCorreo' : 'porNumero']) {
+        for (const x of this.red.n) if (x !== this && ((x.disco.bases[o.clase] || {})[mes]) === o.base && x.disco.a) {
           const pu = F.puerta(x.disco.secreto, o.clase, hoy());
-          b.hay.push(Object.assign({ n: b.hay.length + 1, pb: b64(pu.pb), pk: b64(pu.pk), bol: b64(F.boleto(x.disco.secreto, o.clase, hoy(), new Uint8Array(Buffer.from(b.rid, 'hex')))) }, x.disco.ficha)); }
+          b.hay.push(Object.assign({ n: b.hay.length + 1, pb: b64(pu.pb), pk: b64(pu.pk), bol: b64(F.boleto(x.disco.secreto, o.clase, hoy(), new Uint8Array(Buffer.from(b.rid, 'hex')))) }, { nombre: x.disco.ficha.nombre, foto: x.disco.ficha.fotos[0] || '' })); }
         return { como: 'nueva', rid: b.rid, mes }; }
-      case 'lista': return { l: D.busquedas.map((b) => ({ rid: b.rid, clase: b.clase, valor: b.valor, hay: b.hay.map((h) => ({ n: h.n, nombre: h.nombre, foto: h.foto, cm: h.cm, nm: h.nm, enviada: !!D.tratos[`m-${b.rid}-${h.n}`] })) })) };
+      case 'lista': return { l: D.busquedas.map((b) => ({ rid: b.rid, clase: b.clase, valor: b.valor, hay: b.hay.map((h) => ({ n: h.n, nombre: h.nombre, foto: h.foto, enviada: !!D.tratos[`m-${b.rid}-${h.n}`] })) })) };
       case 'cierra': D.busquedas = D.busquedas.filter((b) => b.rid !== o.rid); return {};
       case 'manda': { const b = D.busquedas.find((x) => x.rid === o.rid), h = b && b.hay.find((x) => x.n === o.n), ref = `m-${o.rid}-${o.n}`; if (!h) return { ok: false }; if (D.tratos[ref]) return { ok: true };
         const skA = azar(32), pu = { pb: un(h.pb), pk: un(h.pk) }, m = { v: 1, rid: b64(Buffer.from(b.rid, 'hex')), bol: h.bol, ts: Math.floor(Date.now() / 1000), id: F.idDeLlave(o.k), k: o.k, nombre: F.cortaNombre(o.nombre), foto: o.foto, pkA: b64(P.getPublicKey(skA, false)), buzA: b64(azar(32)) };
