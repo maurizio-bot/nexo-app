@@ -129,3 +129,21 @@ export function mtLines(d) {
   });
   return ['  enlaces Bluetooth a MTU mínimo (23) hoy: ' + m.lo + ' de ' + m.n + ' (' + Math.round(m.lo * 100 / m.n) + ' %)' + (ids.length ? ': ' + ids.join(', ') : '')]; // i18n-ok: texto para el desarrollador
 }
+
+// ---- F-193: cada «congelado» de Bluetooth, con qué contacto (sus 4 últimos), por qué causa, con qué versión suya y si por internet se le oía ----
+// Es un fallo con su causa, no una cuenta de uso: sale entero en el resumen (sin_uso.js no lo quita; lo vigila sinuso.js).
+var CG_WHY = { prueba: 'no contestó la prueba de vida', a_medias: 'no terminó de conectar', vida_corta: 'se cae enseguida', antes: 'visto al abrir o volver a la app' }; // i18n-ok: texto para el desarrollador
+export function cgNote(day, x) {
+  if (!x || !/^nx[0-9a-z]{8}$/.test(x.nexoId || '')) return false;
+  var m = day.cg || (day.cg = {}), k = [x.nexoId.slice(-4), CG_WHY[x.why] ? x.why : '', String(x.build || '').slice(0, 8), x.oido ? 1 : 0].join('|');
+  if (!m[k] && Object.keys(m).length >= 12) k = 'otros';
+  m[k] = (m[k] || 0) + 1;
+  return true;
+}
+export function cgLines(d) {
+  var m = d.cg || {}, ids = Object.keys(m).sort(function(a, b) { return m[b] - m[a]; }).map(function(k) {
+    var p = k.split('|'); if (p.length < 4) return 'otros ×' + m[k]; // i18n-ok: texto para el desarrollador
+    return '…' + p[0] + ' ×' + m[k] + ' (' + (CG_WHY[p[1]] || 'causa sin apuntar') + ', versión ' + (p[2] || 'desconocida') + (p[3] === '1' ? ', por internet se le oye' : '') + ')'; // i18n-ok: texto para el desarrollador
+  });
+  return ids.length ? ['  Bluetooth congelado hoy: ' + ids.join('; ')] : []; // i18n-ok: texto para el desarrollador
+}

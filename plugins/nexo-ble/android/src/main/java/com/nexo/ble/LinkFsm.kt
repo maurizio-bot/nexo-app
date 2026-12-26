@@ -76,7 +76,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
      *  F-92 C33: `dia` = su número, −1 si nadie puso `diaDe`; lo de procesos anteriores del mismo día lo suma LinkDia).
      *  Solo cuentan: no cambian ninguna decisión. `readyMs` = de CONECTADO a LISTO de las últimas veces (la más nueva al final);
      *  `reconn` = por contacto, veces que volvió a quedar listo tras haberlo estado hace < 10 min, y el máximo en un minuto;
-     *  `cuts` = cortes NUESTROS de enlaces listos, por motivo; `dupMs` = por contacto, tiempo con dos enlaces listos a la vez. */
+     *  `cuts` = cortes NUESTROS de enlaces listos, por motivo; `dupMs` = por contacto, tiempo con dos conexiones (direcciones) listas a la vez. */
     data class Stats(val since: Long, val readyMs: List<Long>, val reconn: Map<String, IntArray>, val cuts: Map<String, Int>, val dupMs: Map<String, Long>, val dia: Long = -1L)
 
     /** Un enlace tal como lo tiene AHORA quien habla con Android (para `sync`). `mtu` 0 = sin negociar; `nx` vacío = no se sabe. */
@@ -494,7 +494,10 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         val c = contact(nxOf(mac)); c.dropAt = now; c.lostWhy = why; c.lostAt = now
         p.cutAt = now; p.lpId = ""; p.fails = 0; p.jumps = 0
         for (l in links.values) if (l.mac == mac) { unsetOk(l); l.cut = true; if (l.role == 'c') c.lastMac = mac }
-        out.add(Action.Note(nxOf(mac), mac, why))
+        // F-193 (dueño 25-12, «congelado» ×5 en un día): con otra conexión suya lista, que esta calle no prueba que su app no conteste (y un solo
+        // silencio con dos conexiones contaba dos veces para el congelado). Si las dos callan, la última cuenta.
+        val nx = nxOf(mac)
+        if (links.values.none { it.mac != mac && it.setUp && it.ok && live(it) && nxOf(it.mac) == nx }) out.add(Action.Note(nx, mac, why))
         out.add(Action.Cut(mac, why))
     }
 
@@ -610,7 +613,8 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
                 stWasReady.add(nx)
             }
             stLastReady[nx] = now
-            if (ls.size >= 2) { if (nx !in stDupSince) stDupSince[nx] = now } else dupEnd(nx, now)
+            // F-189: los dos papeles por la misma dirección son UNA conexión; antes contaban como repetido
+            if (ls.map { it.mac }.distinct().size >= 2) { if (nx !in stDupSince) stDupSince[nx] = now } else dupEnd(nx, now)
         }
         for (nx in stWasReady.toList()) if (nx !in ready) { stWasReady.remove(nx); stLastReady[nx] = now; dupEnd(nx, now) }
     }

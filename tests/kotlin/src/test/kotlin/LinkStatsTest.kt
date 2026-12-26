@@ -38,13 +38,18 @@ class LinkStatsTest {
         f.dropped("c", MAC, 205_000)
         assertEquals(mapOf("tope" to 1), f.stats(206_000).cuts)
 
-        // vuelve tras más de 10 min: no es reconexión; con los dos papeles listos a la vez cuenta el enlace repetido
+        // vuelve tras más de 10 min: no es reconexión; los dos papeles por la misma dirección son UNA conexión: no es un enlace repetido (F-189)
         ready(f, 900_000, 500, listOf("c", "s"))
         s = f.stats(910_000)
         assertEquals(1, s.reconn[NX]?.get(0), "más de 10 min después no cuenta")
-        assertEquals(9_500L, s.dupMs[NX], "dos enlaces listos desde 900 500")
-        f.dropped("s", MAC, 920_000)
-        assertEquals(19_500L, f.stats(999_000).dupMs[NX], "el repetido terminó al caer uno")
+        assertNull(s.dupMs[NX], "una sola conexión")
+        // F-189: por OTRA dirección, sí: dos conexiones con el mismo contacto
+        val otra = "aabbccddee99"; f.identified(otra, NX, 911_000)
+        val acts = f.connected("s", otra, 911_000) + f.subscribed("s", otra, true, 911_000)
+        f.lpAck(otra, lpId(acts), "ok", true, 911_500)
+        assertEquals(8_500L, f.stats(920_000).dupMs[NX], "dos conexiones listas desde 911 500")
+        f.dropped("s", otra, 921_000)
+        assertEquals(9_500L, f.stats(999_000).dupMs[NX], "el repetido terminó al caer una")
     }
 
     /** F-92 C33: la cuenta es del DÍA. Al cambiar de día empieza de cero, también lo que estaba a medias (el enlace repetido). */
@@ -56,13 +61,15 @@ class LinkStatsTest {
         f.cutReq(MAC, "tope", t + 60_000); f.dropped("c", MAC, t + 61_000)
         var s = f.stats(t + 62_000)
         assertEquals(0L, s.dia); assertEquals(3, s.reconn[NX]?.get(0)); assertEquals(3, s.reconn[NX]?.get(1), "tres en un minuto"); assertEquals(1, s.cuts["tope"])
-        ready(f, DIA - 20_000, 500, listOf("c", "s"))
+        ready(f, DIA - 20_000, 500)
+        val otra = "aabbccddee99"; f.identified(otra, NX, DIA - 20_000) // F-189: por otra dirección, que es lo que cuenta como repetido
+        val acts = f.connected("s", otra, DIA - 20_000) + f.subscribed("s", otra, true, DIA - 20_000); f.lpAck(otra, lpId(acts), "ok", true, DIA - 19_500)
         // pasa la medianoche con dos enlaces listos: lo de ayer no se arrastra
         s = f.stats(DIA + 5_000)
         assertEquals(1L, s.dia); assertEquals(DIA + 5_000, s.since)
         assertTrue(s.reconn.isEmpty() && s.cuts.isEmpty() && s.readyMs.isEmpty(), "el día nuevo empieza de cero: $s")
         assertEquals(10_000L, f.stats(DIA + 15_000).dupMs[NX], "del repetido, solo lo de hoy")
-        f.dropped("s", MAC, DIA + 20_000); f.dropped("c", MAC, DIA + 21_000); ready(f, DIA + 30_000, 500)
+        f.dropped("s", otra, DIA + 20_000); f.dropped("c", MAC, DIA + 21_000); ready(f, DIA + 30_000, 500)
         s = f.stats(DIA + 40_000)
         assertEquals(1, s.reconn[NX]?.get(0)); assertEquals(1, s.reconn[NX]?.get(1), "el máximo de ayer no pasa a hoy")
     }

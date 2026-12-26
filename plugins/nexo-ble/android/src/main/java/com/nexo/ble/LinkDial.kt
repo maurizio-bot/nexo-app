@@ -59,6 +59,8 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     private var pending: Pending? = null
     private var waitUntil = 0L; private var trimAt = 0L
     private val sig = HashMap<String, String>()
+    private val setupOtra = HashMap<String, Long>()   // F-193: conexión mía (dirección y hora) → desde cuándo cuenta su segundo plazo
+    private val tardes = HashMap<String, Int>()       // F-193: contacto → plazos vencidos tarde desde la última vez que estuvo listo
     // 30-11 (puente5.js, verificación del paso 3): a quien falló la CONEXIÓN (12 s en el aire sin contestar = no está al alcance) no se le
     // vuelve a llamar hasta verlo en un anuncio POSTERIOR al fallo. Antes se le llamaba a ciegas mientras constara «cerca» (2 min desde
     // el último anuncio): 12 s de radio por intento y, como solo hay una llamada en el aire, nadie más entraba (los puentes de Jump).
@@ -99,7 +101,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     @Synchronized fun note(nx: String, mac: String, what: String, now: Long) {
         val k = LinkFsm.normNx(nx); val prisa = hurry(k, now)
         when (what) {
-            "listo" -> { mem.alive(k, now); manual.remove(k); redial.remove(k); back.remove(k); connFail.remove(k) }
+            "listo" -> { mem.alive(k, now); manual.remove(k); redial.remove(k); back.remove(k); connFail.remove(k); tardes.remove(k) }
             "caida" -> redial[k] = now + (azar() * LinkConf.T_REDIAL_MS).toLong()
             "medio_muerto", "sin_respuesta" -> mem.fail(k, LinkMemory.Fail.MEDIO_MUERTO, now, prisa)
             // «vida corta» (un enlace que VERIFICÓ y cae antes de 1 min) es radio o distancia, no un proceso congelado: cuenta como un
@@ -111,7 +113,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     }
 
     /** Se encendió el Bluetooth: todo vuelve a cero (el problema podía ser nuestra radio). */
-    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); back.clear(); connFail.clear(); pending = null }
+    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); back.clear(); connFail.clear(); tardes.clear(); pending = null }
     @Synchronized fun memJson(now: Long, wall: Long = now): String = mem.toJson(now, wall)
     @Synchronized fun memLoad(text: String?, now: Long, wall: Long = now): Int = mem.fromJson(text, now, wall)
     /** Una firma corta de lo recordado: cambia cuando cambia algo que merezca guardarse (un fallo nuevo, una congelación, un olvido). */
@@ -159,6 +161,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             else if (now - p.at >= LinkConf.T_DIAL_START_MS) { connFail[p.nx] = now; mem.fail(p.nx, LinkMemory.Fail.CONEXION, now, hurry(p.nx, now)); pending = null }
             else wakeAt(p.at + LinkConf.T_DIAL_START_MS)
         }
+        if (setupOtra.isNotEmpty()) { val hay = v.links.mapTo(HashSet()) { "${it.mac} ${it.connAt}" }; setupOtra.keys.retainAll(hay) }
         // 1. plazos de los enlaces que abrí yo: un intento en el aire y la puesta en marcha
         for (l in live) {
             if (l.role != 'c' || !vivo(l)) continue
@@ -167,8 +170,20 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
                 else wakeAt(l.at + LinkConf.T_CONNECT_MS)
             } else if (!l.setUp) {
                 // conectó y nadie termina la puesta en marcha: con su servicio a la vista es «la radio acepta y su proceso no contesta»
-                if (now - l.connAt >= LinkConf.T_SETUP_MS) { mem.fail(l.nx, if (l.noService) LinkMemory.Fail.SIN_SERVICIO else LinkMemory.Fail.MEDIO_MUERTO, now, hurry(l.nx, now)); cut(l.mac, "a_medias") }
-                else wakeAt(l.connAt + LinkConf.T_SETUP_MS)
+                // F-193: si el plazo venció con mucho retraso (T_JUMP), el dormido fui yo y lo suyo puede estar en cola: otro plazo, una vez por
+                // conexión; si vuelve a pasar se corta, pero no cuenta para el congelado. Como mucho JUMP_MAX veces por contacto hasta que esté
+                // listo: dormido a ratos TODO vence tarde, y a uno muerto de verdad se le llamaba sin freno. Tampoco cuenta si está listo por otro
+                // enlace (también el otro papel de esta dirección): su app contesta. «Sin servicio» se apunta siempre: tiene su pausa y no congela.
+                val x = "${l.mac} ${l.connAt}"; val vence = (setupOtra[x] ?: l.connAt) + LinkConf.T_SETUP_MS
+                if (now < vence) { wakeAt(vence); continue }
+                val tarde = now - vence > LinkConf.T_JUMP_MS; val n = (tardes[l.nx] ?: 0) + (if (tarde) 1 else 0); val gracia = tarde && n <= LinkConf.JUMP_MAX
+                if (tarde) tardes[l.nx] = n
+                if (gracia && x !in setupOtra) { setupOtra[x] = now; wakeAt(now + LinkConf.T_SETUP_MS) }
+                else {
+                    if (l.noService || v.links.none { it.nx == l.nx && it.ok && vivo(it) })
+                        mem.fail(l.nx, if (l.noService) LinkMemory.Fail.SIN_SERVICIO else if (gracia) LinkMemory.Fail.A_MEDIAS else LinkMemory.Fail.MEDIO_MUERTO, now, hurry(l.nx, now))
+                    cut(l.mac, "a_medias")
+                }
             }
         }
         // 2. un enlace por contacto: se queda el que abrió el teléfono de NEXO ID menor (los dos calculan lo mismo); si todos los abrí yo, decido yo

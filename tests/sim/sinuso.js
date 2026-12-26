@@ -62,6 +62,15 @@ const { importSrc } = require('./srcmod');
     ok('U3_aviso_sin_uso', e3 === 'local' && /ESTADO|CUADRE/.test(av) && !lleva(av).length, lleva(av).join(' | ') || e3 + ' ' + av);
     ok('U3_lo_que_fallo', /⇄ [^\n]*llegó el \d+ %[^\n]*pendientes 1/.test(av), av);
     void pw;
+    // U5 (F-193): el resumen dice con qué contacto fue cada «congelado» y por qué, por la vista de verdad (ble_link_view.js); abreviado y sin cuentas de uso
+    const LV = (await importSrc('ui/ble_link_view.js')).BLE_LINK_VIEW_METHODS, vista = Object.assign({}, LV, { _linkFrozenSeen: new Map(), _linkView: new Map(), net: { peers: new Map([[ana, { up: true, lastRx: ahora }]]) } });
+    const real = window.dispatchEvent; window.dispatchEvent = (e) => { (L[e.type] || []).forEach((f) => f(e)); return true; };
+    const cg = (nx, why, lostAt, abrir) => { vista._linkFrozen(nx, { frozenUntil: ahora + 120000, why, fails: 3, lostWhy: 'sin_respuesta', lostAt }, abrir); vista._linkFrozen(nx, { frozenUntil: ahora + 180000, why, fails: 4 }); vista._linkFrozen(nx, {}); };
+    cg(ana, 'medio_muerto', ahora - 3600000); cg(ana, 'medio_muerto', 0); cg(ana, 'medio_muerto', Date.now()); cg(beto, 'vida_corta', 0); cg(beto, 'medio_muerto', 0, true);
+    window.dispatchEvent = real;
+    AD.autoDiagSendSummary(hoy, us.usageSummaryText(hoy)); const rc = (AD.autoDiagInbox()[0] || {}).text || '', lc = (/^.*Bluetooth congelado.*$/m.exec(rc) || [''])[0];
+    if (process.env.SINUSO_VER) ol(lc);
+    ok('U5_congelado_con_quien', /…1111 ×2 \(no terminó de conectar, versión desconocida, por internet se le oye\)/.test(lc) && /…1111 ×1 \(no contestó la prueba de vida, versión desconocida, por internet se le oye\)/.test(lc) && /…2222 ×1 \(se cae enseguida, versión desconocida\)/.test(lc) && /…2222 ×1 \(visto al abrir o volver a la app, versión desconocida\)/.test(lc) && lc.indexOf(ana) < 0 && !lleva(rc).length, lc || rc);
     // U4
     const src = path.join(__dirname, '..', '..', 'src', 'ui'), ad = fs.readFileSync(path.join(src, 'autodiag.js'), 'utf8'), tope = (n) => +new RegExp('\\b' + n + ' = (\\d+)').exec(ad)[1], total = String(tope('MAX_PER_DAY') + tope('CAM_MAX_DAY'));
     const html = AD.autoDiagInnerHtml(), dir = path.join(src, 'i18n'), mal = [];
