@@ -66,10 +66,10 @@ internal object BuscaHome {
         override fun chip(): Boolean? = GwRecipHome.propio(app).let { if (it.isEmpty()) null else it == "sí" }
         override fun pais(): String = app.getSystemService(android.telephony.TelephonyManager::class.java)?.let { m -> m.simCountryIso.orEmpty().ifEmpty { m.networkCountryIso.orEmpty() } }.orEmpty().uppercase(java.util.Locale.ROOT)
         override fun cambio() { NexoBlePlugin.live?.buscaGenteAvisa() }
-        /** Como los de las demás solicitudes (NetBg): ni de lo bloqueado ni de quien ya tengo. El ID de los avisos va en minúsculas. */
+        /** Como los de las demás solicitudes (NetBg): ni de lo bloqueado, ni de quien ya tengo, ni de mí. El ID de los avisos va en minúsculas. */
         override fun aviso(acepta: Boolean, id: String, nombre: String) {
             val nx = id.lowercase(java.util.Locale.ROOT); if (MutedChats.isBlocked(nx) || NetBgHome.peek()?.conocido(nx) == true) return
-            NetBgHome.requestNotify(app, NetBg.Req(nx, nombre.replace(Regex("[<>]"), "").take(40), if (acepta) "acc" else "req"))
+            NetBgHome.requestNotify(app, NetBg.Req(nx, nombre.replace(Regex("[<>]"), "").take(40), if (acepta) "acc" else "req", busca = true))
         }
         // PUNTOS DE CONEXIÓN con Google (falta su consola): la hoja de la cuenta y la del número, el testigo del correo y `aud`, el id de la consola
         override fun elige(clase: String): String? = null
