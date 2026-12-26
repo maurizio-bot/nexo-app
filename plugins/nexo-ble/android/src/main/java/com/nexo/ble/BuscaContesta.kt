@@ -18,20 +18,20 @@ class BuscaContesta(lee: () -> String, guarda: (String) -> Boolean) {
     /** Buena, menos lo que aún no se puede mirar. [id]: su reto, como en [Pendiente]: la misma, vuelta a cerrar, no ocupa otro sitio. */
     class Espera(val id: String, val clase: String, val dia: String)
 
-    /** [at]: cuándo llegó. [desde]: cuándo llegó o se intentó por última vez. [n]: veces empezada sin acabar. [cuenta]: la del día en que se contó
-     *  (BuscaDia.n), o 0. [env]: veces enviada sin que ningún relé contestara. */
-    private class P(val p: Pendiente, val at: Long, var desde: Long, var n: Int, var cuenta: Int, var env: Int)
+    /** [at]: cuándo llegó. [desde]: cuándo llegó o se intentó por última vez. [n]: veces empezada sin acabar. [cuenta]: cuándo se contó (BuscaDia.total),
+     *  o -1. [env]: veces enviada sin que ningún relé contestara. */
+    private class P(val p: Pendiente, val at: Long, var desde: Long, var n: Int, var cuenta: Long, var env: Int)
     private class Hoja(texto: String, val ms: Long) {
-        var d = BuscaDia(null); var hoy = 0; var h0 = 0L; var h = 0
+        var d = BuscaDia(null); val hoy = ArrayList<Long>(); var h0 = 0L; var h = 0
         val p = ArrayList<P>(); val c = LinkedHashMap<String, Long>(); val e = ArrayList<Pair<Espera, Long>>(); val u = LinkedHashMap<Pair<String, String>, Long>()
         init {
             try {
-                val j = JSONObject(texto.ifEmpty { "{}" }); d = BuscaDia(j.optJSONObject("d")); hoy = j.optInt("n"); h0 = j.optLong("h0"); h = j.optInt("h")
-                for (x in filas(j, "p")) p.add(P(Pendiente(x.getString(0), un(x.getString(1)), x.getString(2), x.getString(3), un(x.getString(4)), un(x.getString(5)), un(x.getString(6))), viva(x.getLong(7)) ?: continue, minOf(x.getLong(8), ms), x.getInt(9), x.getInt(10), x.getInt(11)))
+                val j = JSONObject(texto.ifEmpty { "{}" }); d = BuscaDia(j.optJSONObject("d")); j.optJSONArray("n")?.let { n -> for (i in 0 until n.length()) hoy.add(n.getLong(i)) }; h0 = j.optLong("h0"); h = j.optInt("h")
+                for (x in filas(j, "p")) p.add(P(Pendiente(x.getString(0), un(x.getString(1)), x.getString(2), x.getString(3), un(x.getString(4)), un(x.getString(5)), un(x.getString(6))), viva(x.getLong(7)) ?: continue, minOf(x.getLong(8), ms), x.getInt(9), x.getLong(10), x.getInt(11)))
                 for (x in filas(j, "c")) c[x.getString(0)] = viva(x.getLong(1)) ?: continue
                 for (x in filas(j, "e")) e.add(Pair(Espera(x.getString(0), x.getString(1), x.getString(2)), viva(x.getLong(3)) ?: continue))
                 for (x in filas(j, "u")) u[Pair(x.getString(0), x.getString(1))] = viva(x.getLong(2), PUERTA_MS) ?: continue
-            } catch (_: Exception) { d = BuscaDia(null); hoy = 0; h0 = 0L; h = 0; p.clear(); c.clear(); e.clear(); u.clear() }
+            } catch (_: Exception) { d = BuscaDia(null); hoy.clear(); h0 = 0L; h = 0; p.clear(); c.clear(); e.clear(); u.clear() }
         }
         /** Cuándo llegó, o null si ya no cuenta. Si la hora estaba adelantada y se corrigió, desde ahora. */
         private fun viva(at: Long, vive: Long = VISTA_MS): Long? = minOf(at, ms).takeIf { ms - it < vive }
@@ -41,7 +41,7 @@ class BuscaContesta(lee: () -> String, guarda: (String) -> Boolean) {
             val lc = JSONArray(); c.forEach { (k, at) -> lc.put(JSONArray().put(k).put(at)) }
             val le = JSONArray(); e.forEach { (x, at) -> le.put(JSONArray().put(x.id).put(x.clase).put(x.dia).put(at)) }
             val lu = JSONArray(); u.forEach { (k, at) -> lu.put(JSONArray().put(k.first).put(k.second).put(at)) }
-            return JSONObject().put("d", d.json()).put("n", hoy).put("h0", h0).put("h", h).put("p", lp).put("c", lc).put("e", le).put("u", lu).toString()
+            return JSONObject().put("d", d.json()).put("n", JSONArray(hoy)).put("h0", h0).put("h", h).put("p", lp).put("c", lc).put("e", le).put("u", lu).toString()
         }
         fun una(id: String): P? = p.firstOrNull { it.p.id == id }
         fun vista(id: String) = c.containsKey(id) || una(id) != null
@@ -63,25 +63,26 @@ class BuscaContesta(lee: () -> String, guarda: (String) -> Boolean) {
 
     /** Comprobada: queda por contestar. false = ya estaba, no caben más o no se pudo escribir. */
     fun apunta(p: Pendiente, ms: Long): Boolean = hoja(ms) { x ->
-        if (x.vista(p.id) || x.p.size >= PENDIENTES) false else { x.p.add(P(p, ms, ms, 0, 0, 0)); disco.guarda(x.texto()) }
+        if (x.vista(p.id) || x.p.size >= PENDIENTES) false else { x.p.add(P(p, ms, ms, 0, -1, 0)); disco.guarda(x.texto()) }
     }
 
     /**
      * La siguiente que toca contestar ahora, o null. Al darla ya cuenta en el día; si el proceso muere o no sale, vuelve a salir ese día sin contar otra
      * vez (otro día sí: cuenta el día en que sale), y a la tercera caída se deja. Quien llama va de una en una y cierra cada una con [contestada] o [noSalio].
      * [enLinea]: false = tiene apagado «en línea»: nada al momento, tampoco lo que se quedó a medias. [fase]: dónde empieza la hora de este teléfono, sin que nadie de fuera lo sepa:
-     * si no, preguntando un minuto antes de la hora se vería si está conectado.
+     * [red]: desde cuándo está conectado; con «en línea» apagado, lo que cambió de hora sin conexión espera a la siguiente: se vería cuándo vuelve.
+     * Si no se moviera, preguntando un minuto antes de la hora se vería si está conectado.
      */
-    fun toma(t: BuscaHora, fase: Long, enLinea: Boolean): Pendiente? = hoja(t.ms) { x ->
-        val ms = t.ms; val va = x.d.mira(t); if (va == BuscaDia.Va.OTRA) x.hoy = 0
+    fun toma(t: BuscaHora, fase: Long, enLinea: Boolean, red: Long = 0): Pendiente? = hoja(t.ms) { x ->
+        val ms = t.ms; val apunta = x.d.mira(t); val desde = x.d.desde; x.hoy.removeAll { it < x.d.viejas }; val van = x.hoy.count { it >= desde }
         x.p.filter { it.n >= INTENTOS }.forEach { x.acaba(it) }
         val hora = Math.floorDiv(ms + fase, HORA_MS)
         val s = x.p.firstOrNull {
-            val paso = Math.floorDiv(it.desde + fase, HORA_MS) < hora
-            if (it.cuenta == x.d.n) enLinea || paso else (enLinea && x.hoy < CONTESTA_YA) || (paso && x.hoy < CONTESTA_DIA)
+            val paso = Math.floorDiv((if (enLinea) it.desde else maxOf(it.desde, red)) + fase, HORA_MS) < hora
+            if (it.cuenta >= desde) enLinea || paso else (enLinea && van < CONTESTA_YA) || (paso && van < CONTESTA_DIA)
         }
-        if (s == null) { if (va == BuscaDia.Va.APUNTA) disco.guarda(x.texto()); return@hoja null }
-        s.n++; s.desde = ms; if (s.cuenta != x.d.n) { s.cuenta = x.d.n; x.hoy++ }
+        if (s == null) { if (apunta) disco.guarda(x.texto()); return@hoja null }
+        s.n++; s.desde = ms; if (s.cuenta < desde) { s.cuenta = x.d.total; x.hoy.add(x.d.total) }
         if (disco.guarda(x.texto())) s.p else null
     }
     fun contestada(id: String, ms: Long): Boolean = hoja(ms) { x -> x.una(id)?.let { x.acaba(it); disco.guarda(x.texto()) } ?: true }

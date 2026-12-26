@@ -57,6 +57,12 @@ class BuscaTopesTest {
         assertEquals(BuscaPide.NUEVA, busca(60, T + D, hoy = 11, el = H, boot = boot).como, "el día de verdad, sí")
     }
 
+    @Test fun adelantarUnDiaYVolverNoRenuevaLasCincuenta() {
+        var boot = 1; var otras = 0; for (i in 0 until 50) busca(i, T + i * 3000L, hoy = 10, el = i * 3000L)
+        for (v in 1..4) { busca(100 * v, T + D + H, hoy = 11, el = H, boot = ++boot); boot++; for (i in 1..60) if (busca(100 * v + i, T + v * H + i * 3000L, hoy = 10, el = i * 3000L, boot = boot).como == BuscaPide.NUEVA) otras++ }
+        assertEquals(0, otras)
+    }
+
     @Test fun unaFechaMuyAdelantadaNoBloqueaParaSiempre() {
         for (i in 0 until 50) busca(i, T + 400 * D + i * 3000L, hoy = 410, el = i * 3000L)
         assertEquals(BuscaPide.MANANA, busca(60, T, hoy = 10, el = 10 * H).como)
@@ -158,6 +164,11 @@ class BuscaTopesTest {
     @Test fun enviadaCincoVecesSinRespuestaSeDeja() {
         con().apunta(pend(1), T); fallan(T, 10, 30, enviada = true); assertTrue(con().vista(k(1), T)); assertNull(toma(T + D, hoy = 11))
         con().apunta(pend(2), T); fallan(T, 10, 4, enviada = true); assertNotNull(toma(T))
+    }
+
+    @Test fun adelantarUnDiaYVolverNoRenuevaLasCien() {
+        for (i in 0 until 290) con().apunta(pend(i), T); assertEquals(100, todas(T + H)); assertNotNull(con().toma(BuscaHora(11, T + D, H, 2), 0, true)); var n = 0
+        while (true) { val p = con().toma(BuscaHora(10, T + 3 * H, H, 3), 0, true) ?: break; con().contestada(p.id, T + 3 * H); n++ }; assertTrue(n <= 1, "la que se quedó a medias, y ninguna más: $n")
     }
 
     @Test fun atrasarLaFechaNoRenuevaLasCien() {

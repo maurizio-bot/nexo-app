@@ -6,24 +6,27 @@ import org.json.JSONObject
 class BuscaHora(val hoy: Int, val ms: Long, val el: Long, val boot: Int)
 
 /**
- * F-165/F-166: cuándo empieza otra cuenta del día (las 50 de quien busca, las 100 de quien es buscado). PORQUÉ aparte: un relé propio con la fecha atrasada y
- * reiniciar hacían volver el día, y con cada vuelta se renovaba la cuenta. Aquí el día solo avanza. Y si resulta que estaba adelantado, no se fía de
- * ninguna fecha anterior: hasta alcanzarlo, otra cuenta cada 24 horas de teléfono encendido, que es un reloj que nadie puede mover.
+ * F-165/F-166: desde cuándo se cuenta lo de hoy (las 50 de quien busca, las 100 de quien es buscado). PORQUÉ aparte: con un relé propio con la fecha movida, hacia
+ * atrás o hacia delante, y reiniciar, el día iba y volvía, y con cada vuelta se renovaba la cuenta. Con la fecha en su sitio cuenta lo gastado en ese día.
+ * Con una anterior a otra ya vista no se fía de ninguna: cuenta lo de las últimas 24 horas de teléfono ENCENDIDO, que nadie puede mover, sea del día que sea.
  */
 internal class BuscaDia(j: JSONObject?) {
     private var d = j?.optInt("d") ?: 0; private var e = j?.optLong("e") ?: 0L; private var b = j?.optInt("b", -1) ?: -1
-    private var real = j?.optLong("r") ?: 0L // encendido desde que empezó esta cuenta: de menos, nunca de más
-    /** Qué cuenta es, de 1 en adelante. */
-    var n = j?.optInt("n") ?: 0; private set
-    fun json(): JSONObject = JSONObject().put("d", d).put("e", e).put("b", b).put("r", real).put("n", n)
+    private var ini = j?.optLong("i") ?: 0L
+    /** Cuánto lleva encendido, sumando arranques: de menos, nunca de más. Es lo que se apunta de cada cosa gastada. */
+    var total = j?.optLong("t") ?: 0L; private set
+    /** Lo gastado en [desde] o después cuenta; lo de antes de [viejas] ya no contará nunca. */
+    var desde = 0L; private set
+    val viejas get() = minOf(ini, total - DIA_MS + 1)
+    fun json(): JSONObject = JSONObject().put("d", d).put("e", e).put("b", b).put("i", ini).put("t", total)
 
-    enum class Va { IGUAL, APUNTA, OTRA }
-    /** OTRA = empieza otra cuenta. APUNTA = sigue la misma, pero conviene guardar lo que lleva encendido. */
-    fun mira(h: BuscaHora): Va {
-        val paso = if (h.boot == b && h.el >= e) h.el - e else h.el
-        if (h.hoy > d || (h.hoy < d && real + paso >= DIA_MS)) { d = maxOf(d, h.hoy); n++; real = 0L; e = h.el; b = h.boot; return Va.OTRA }
-        if (h.hoy == d || (h.boot == b && paso < APUNTA_MS)) return Va.IGUAL
-        real += paso; e = h.el; b = h.boot; return Va.APUNTA
+    /** Pone [desde] al día. true = conviene guardar, aunque no se gaste nada, para no perder lo que lleva encendido. */
+    fun mira(h: BuscaHora): Boolean {
+        val otro = h.boot != b || h.el < e; val paso = if (otro) h.el else h.el - e; val atras = h.hoy < d
+        total += paso; e = h.el; b = h.boot
+        if (h.hoy > d) { d = h.hoy; total++; ini = total }
+        desde = if (atras) maxOf(0L, total - DIA_MS + 1) else ini // nunca negativo: -1 es «sin contar»
+        return atras && (otro || paso >= APUNTA_MS)
     }
     private companion object { const val DIA_MS = 86_400_000L; const val APUNTA_MS = 600_000L }
 }

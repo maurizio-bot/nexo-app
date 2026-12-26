@@ -16,21 +16,21 @@ class BuscaPide(lee: () -> String, guarda: (String) -> Boolean) {
     private class Una(val rid: String, val quien: String, val dia: String, var at: Long, var n: Int, var cancelada: Boolean, val vistas: LinkedHashSet<String>)
 
     private class Hoja(texto: String, ms: Long) {
-        var d = BuscaDia(null); var ult = 0L; val gente = LinkedHashSet<String>(); val l = ArrayList<Una>()
+        var d = BuscaDia(null); var ult = 0L; val gente = LinkedHashMap<String, Long>(); val l = ArrayList<Una>()
         init {
             try {
                 val j = JSONObject(texto.ifEmpty { "{}" }); d = BuscaDia(j.optJSONObject("d")); ult = j.optLong("u")
-                j.optJSONArray("g")?.let { g -> for (i in 0 until g.length()) gente.add(g.getString(i)) }
-                j.optJSONArray("q")?.let { q -> for (i in 0 until q.length()) q.getJSONArray(i).let { l.add(Una(it.getString(0), it.getString(1), it.getString(2), it.getLong(3), it.getInt(4), it.getInt(5) == 1, it.getJSONArray(6).mapTo(LinkedHashSet()) { v -> v as String })) } }
+                j.optJSONArray("g")?.let { g -> for (i in 0 until g.length()) g.getJSONArray(i).let { gente[it.getString(0)] = it.getLong(1) } }
+                j.optJSONArray("q")?.let { q -> for (i in 0 until q.length()) q.getJSONArray(i).let { l.add(Una(it.getString(0), it.getString(1), it.getString(2), it.getLong(3), it.getInt(4), it.getInt(5) == 1, it.getJSONArray(6).let { v -> (0 until v.length()).mapTo(LinkedHashSet()) { n -> v.getString(n) } })) } }
             } catch (_: Exception) { d = BuscaDia(null); ult = 0L; gente.clear(); l.clear() } // roto: se empieza de cero; quien pueda romperlo también puede borrarlo
             l.forEach { it.at = minOf(it.at, ms) } // la hora estaba adelantada y se corrigió
             val hoy = utc(ms); l.removeAll { ms - it.at >= VIVE_MS || (it.cancelada && it.dia < hoy) }
         }
-        fun texto(): String = JSONObject().put("d", d.json()).put("u", ult).put("g", JSONArray(gente)).put("q", JSONArray().also { q -> l.forEach { q.put(JSONArray().put(it.rid).put(it.quien).put(it.dia).put(it.at).put(it.n).put(if (it.cancelada) 1 else 0).put(JSONArray(it.vistas))) } }).toString()
+        fun texto(): String = JSONObject().put("d", d.json()).put("u", ult).put("g", JSONArray().also { g -> gente.forEach { (k, v) -> g.put(JSONArray().put(k).put(v)) } }).put("q", JSONArray().also { q -> l.forEach { q.put(JSONArray().put(it.rid).put(it.quien).put(it.dia).put(it.at).put(it.n).put(if (it.cancelada) 1 else 0).put(JSONArray(it.vistas))) } }).toString()
     }
 
     /**
-     * Una búsqueda. [base]: la del mes (dice quién es, sin guardarla). [rid]: 16 bytes al azar, por si es nueva. [crea]: hace las llaves y el
+     * Una búsqueda. Nunca desde el hilo principal: [crea] tarda y va con el candado cogido. [base]: la del mes (dice quién es, sin guardarla). [rid]: 16 bytes al azar, por si es nueva. [crea]: hace las llaves y el
      * comprobante y los deja en disco; false = no pudo, y no cuenta.
      */
     fun busca(clase: String, base: ByteArray, t: BuscaHora, rid: ByteArray, crea: (ByteArray) -> Boolean): Sale = synchronized(CANDADO) {
@@ -40,11 +40,11 @@ class BuscaPide(lee: () -> String, guarda: (String) -> Boolean) {
             if (it.cancelada) { it.cancelada = false; if (!disco.guarda(h.texto())) return Sale(NO_PUDO) }
             return Sale(YA, Secp256k1.unhex(it.rid))
         }
-        val va = h.d.mira(t); if (va == BuscaDia.Va.OTRA) h.gente.clear()
-        if (quien !in h.gente && h.gente.size >= PERSONAS_DIA) { if (va == BuscaDia.Va.APUNTA) disco.guarda(h.texto()); return Sale(MANANA) }
+        val apunta = h.d.mira(t); val desde = h.d.desde; h.gente.values.removeAll { it < h.d.viejas }
+        if ((h.gente[quien] ?: -1) < desde && h.gente.values.count { it >= desde } >= PERSONAS_DIA) { if (apunta) disco.guarda(h.texto()); return Sale(MANANA) }
         if (ms - h.ult in 0 until ENTRE_MS) return Sale(PRONTO, faltaMs = ENTRE_MS - (ms - h.ult))
         if (!crea(rid)) return Sale(NO_PUDO)
-        h.gente.add(quien); h.ult = ms; h.l.add(Una(Secp256k1.hex(rid), quien, dia, ms, 0, false, LinkedHashSet()))
+        h.gente[quien] = h.d.total; h.ult = ms; h.l.add(Una(Secp256k1.hex(rid), quien, dia, ms, 0, false, LinkedHashSet()))
         if (disco.guarda(h.texto())) Sale(NUEVA, rid) else Sale(NO_PUDO)
     }
     /** Deja de buscar. La pregunta se guarda hasta acabar su día: si vuelve a buscar a esa persona sale la misma, y no le llegan dos. */
@@ -55,7 +55,8 @@ class BuscaPide(lee: () -> String, guarda: (String) -> Boolean) {
     fun abiertas(ms: Long): List<ByteArray> = synchronized(CANDADO) { Hoja(disco.lee(), ms).l.filter { !it.cancelada }.map { Secp256k1.unhex(it.rid) } }
     /** Las que aún necesitan sus llaves: las de las demás se tiran. */
     fun guardadas(ms: Long): List<ByteArray> = synchronized(CANDADO) { Hoja(disco.lee(), ms).l.map { Secp256k1.unhex(it.rid) } }
-    /** Antes de comprobar los certificados de una respuesta: ¿queda para esa búsqueda? Y lo gasta. La misma otra vez ([contenido] igual) no gasta: puede llegar por varios relés y repetida. */
+    /** El `tope` de GwPrueba.comprueba al mirar una respuesta: ¿queda para esa búsqueda? Y lo gasta. PORQUÉ ahí y no antes: quien sepa el correo puede cerrar respuestas
+     *  falsas para esa búsqueda, y con 20 taparía la buena. La misma otra vez ([contenido] igual) no gasta: puede llegar por varios relés y repetida. */
     fun comprueba(rid: ByteArray, contenido: String, ms: Long): Boolean = synchronized(CANDADO) {
         val h = Hoja(disco.lee(), ms); val x = h.una(rid) ?: return false
         val c = Secp256k1.hex(Secp256k1.sha256(contenido.toByteArray())).substring(0, 32)

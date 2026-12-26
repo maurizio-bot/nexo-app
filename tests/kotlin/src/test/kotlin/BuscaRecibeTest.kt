@@ -32,11 +32,11 @@ class BuscaRecibeTest : FabricaChip() {
 
     // ----- el teléfono de mentira -----
     private var disco = ""; private val cajon = LinkedHashMap<String, String>(); private var retiradas: Set<String>? = setOf("ab"); private var malo = ""; private var miradas = 0
-    private var red = BuscaRecibe.Salida.SI; private var conectado = true; private var cuando = 0L; private var deVerdad = false; private var falla = false; private var guardada = ""; private val publicado = ArrayList<Pair<String, String>>(); private val retos = ArrayList<String>(); private var certs = listOf(ByteArray(900)); private var fichas: BuscaRecibe.Ficha? = BuscaRecibe.Ficha("Ana", listOf(ByteArray(3000), ByteArray(0)), "a…@example.com", "")
+    private var red = BuscaRecibe.Salida.SI; private var conectado = true; private var desdeRed = 0L; private var sinLlaves = false; private var escribe = true; private var cuando = 0L; private var deVerdad = false; private var falla = false; private var rompe = false; private var guardada = ""; private val publicado = ArrayList<Pair<String, String>>(); private val retos = ArrayList<String>(); private var certs = listOf(ByteArray(900)); private var fichas: BuscaRecibe.Ficha? = BuscaRecibe.Ficha("Ana", listOf(ByteArray(3000), ByteArray(0)), "a…@example.com", "")
     private var azares = 0; private val azar = { n: Int -> sha("azar ${azares++}").copyOf(n) }
-    private val cuenta get() = BuscaContesta({ disco }, { disco = it; true })
+    private val cuenta get() = BuscaContesta({ disco }, { if (escribe) disco = it; escribe })
     private val tel = object : BuscaRecibe.Telefono {
-        override fun base(clase: String, dia: String) = if (dia.startsWith("2026-12")) BASE else null
+        override fun base(clase: String, dia: String) = if (sinLlaves) throw IllegalStateException("llaves sin abrir") else if (dia.startsWith("2026-12")) BASE else null
         override fun retiradas() = this@BuscaRecibeTest.retiradas
         override fun comprueba(cert: List<ByteArray>, reto: ByteArray, cuando: Long, retiradas: Set<String>, tope: () -> Boolean): String {
             miradas++; this@BuscaRecibeTest.cuando = cuando
@@ -51,8 +51,8 @@ class BuscaRecibeTest : FabricaChip() {
         override fun certifica(reto: ByteArray): List<ByteArray>? { retos.add(a64(reto)); return certs }
         override fun secreto() = ByteArray(32) { 5 }
         override fun azar(n: Int) = this@BuscaRecibeTest.azar(n)
-        override fun conectado() = this@BuscaRecibeTest.conectado
-        override fun publica(buzon: ByteArray, contenido: String): BuscaRecibe.Salida { if (red != BuscaRecibe.Salida.NO) publicado.add(a64(buzon) to contenido); return red }
+        override fun conectado() = if (conectado) desdeRed else null
+        override fun publica(buzon: ByteArray, contenido: String): BuscaRecibe.Salida { if (rompe) escribe = false; if (red != BuscaRecibe.Salida.NO) publicado.add(a64(buzon) to contenido); return red }
     }
     private var r = BuscaRecibe(cuenta, tel)
     private fun contesta(ms: Long = T, enLinea: Boolean = true) = r.contesta(BuscaHora(Math.floorDiv(ms, D).toInt(), ms, ms, 1), enLinea)
@@ -131,6 +131,18 @@ class BuscaRecibeTest : FabricaChip() {
     @Test fun siElChipNoPuedeNoSePierde() {
         r.llega(pregunta(9), "correo", FECHA, T); for (c in listOf(emptyList(), listOf(ByteArray(0)), List(11) { ByteArray(9) })) { certs = c; repeat(4) { assertEquals(0, contesta()) } }
         certs = listOf(ByteArray(900)); assertEquals(1, contesta())
+    }
+
+    @Test fun conEnLineaApagadoNoSeNotaCuandoVuelveLaRed() {
+        r.llega(pregunta(1), "correo", FECHA, T); desdeRed = T + 5 * H + 1; assertEquals(0, contesta(T + 5 * H + 2, enLinea = false)); assertEquals(1, contesta(T + 6 * H + 2, enLinea = false))
+    }
+    @Test fun siElDiscoFallaDespuesDePublicarSaleLaMisma() {
+        r.llega(pregunta(1), "correo", FECHA, T); rompe = true; contesta(); rompe = false; escribe = true; contesta(); assertEquals(2, publicado.size); assertEquals(1, publicado.toSet().size)
+    }
+    @Test fun sinFotoVaciaEnLaListaTambienSePruebaSinFoto() { fichas = BuscaRecibe.Ficha("Ana", listOf(ByteArray(8000)), "", ""); certs = listOf(ByteArray(12_000)); r.llega(pregunta(1), "correo", FECHA, T); assertEquals(1, contesta()) }
+    @Test fun conLasLlavesSinAbrirLoQueEsperaSigue() {
+        retiradas = null; r.llega(pregunta(1), "correo", FECHA, T); retiradas = setOf("ab"); sinLlaves = true; try { r.repasa(T) } catch (_: IllegalStateException) {}; assertEquals(1, cajon.size); assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(2), "correo", FECHA, T))
+        sinLlaves = false; r.repasa(T); assertEquals(1, contesta())
     }
 
     @Test fun unFalloDelTelefonoNoPierdeLaPregunta() { r.llega(pregunta(1), "correo", FECHA, T); falla = true; repeat(5) { assertEquals(0, contesta()) }; falla = false; assertEquals(1, contesta()) }

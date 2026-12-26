@@ -11,7 +11,7 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
     /** SI = algún relé la aceptó. SIN_OK = salió, pero ninguno contestó. NO = no llegó a salir. */
     enum class Salida { SI, SIN_OK, NO }
     interface Telefono {
-        /** La del mes de [dia], o null si no se tiene (o está apagado). */
+        /** La del mes de [dia], o null si no se tiene (o está apagado). Aquí y en [lee], si ahora no se puede saber (llaves o disco sin abrir), excepción: null tira lo que espera. */
         fun base(clase: String, dia: String): ByteArray?
         /** Las llaves de fábrica retiradas; null = la lista tiene más de 7 días. */
         fun retiradas(): Set<String>?
@@ -28,8 +28,8 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
         fun certifica(reto: ByteArray): List<ByteArray>?
         fun secreto(): ByteArray
         fun azar(n: Int): ByteArray
-        /** ¿Hay algún relé abierto? Sin él no se empieza: crear la llave del chip cuesta. */
-        fun conectado(): Boolean
+        /** Desde cuándo hay algún relé abierto (GwRecipHome.ahora de entonces), o null si no hay. Sin él no se empieza: crear la llave del chip cuesta. */
+        fun conectado(): Long?
         fun publica(buzon: ByteArray, contenido: String): Salida
     }
 
@@ -44,7 +44,7 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
 
     /** Llegó una pregunta a la etiqueta de ese día. */
     fun llega(contenido: String, clase: String, dia: String, ms: Long): String {
-        val (como, id) = mira(contenido, clase, dia, ms, true); if (como != ESPERA) return como
+        val (como, id) = try { mira(contenido, clase, dia, ms, true) } catch (_: Exception) { return FUERA }; if (como != ESPERA) return como
         val e = cuenta.esperan(ms); if (e.any { it.id == id }) return ESPERA
         if (e.size >= BuscaContesta.ESPERAN) return FUERA // no cabe: volverá a llegar
         if (tel.guarda(id, contenido) && cuenta.espera(BuscaContesta.Espera(id, clase, dia), ms)) return ESPERA
@@ -73,8 +73,8 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
     fun repasa(ms: Long) {
         for (e in if (tel.retiradas() == null) emptyList() else cuenta.esperan(ms)) {
             if (!cuenta.puede(ms)) break // a las demás tampoco les tocaría
-            val c = tel.lee(e.id)
-            if (c != null && mira(c, e.clase, e.dia, ms, false).first == ESPERA) continue
+            val sigue = try { tel.lee(e.id)?.let { mira(it, e.clase, e.dia, ms, false).first == ESPERA } ?: false } catch (_: Exception) { true }
+            if (sigue) continue
             cuenta.saca(e.id, ms); tel.tira(e.id)
         }
         val quedan = cuenta.esperan(ms).map { it.id }.toSet() + cuenta.pendientes(ms).map { CERRADA + it }; tel.cajon().filter { it !in quedan }.forEach { tel.tira(it) }
@@ -84,12 +84,14 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
     fun contesta(t: BuscaHora, enLinea: Boolean): Int {
         val ms = t.ms; val fase = try { BuscaFormato.fase(tel.secreto(), BuscaPide.utc(ms)) } catch (_: Exception) { return 0 }
         var n = 0
-        while (tel.conectado()) {
-            val p = cuenta.toma(t, fase, enLinea) ?: break
+        while (true) {
+            val red = tel.conectado() ?: break; val p = cuenta.toma(t, fase, enLinea, red) ?: break
             // Un fallo del teléfono (llaves o disco sin abrir) no es culpa de la pregunta: se deja para luego
             val s = try { val f = tel.ficha(p.clase); if (f == null) { cuenta.olvida(p.clase, ms); continue }; una(p, f, ms) } catch (_: Exception) { Salida.NO }
             if (s != null && s != Salida.SI) { cuenta.noSalio(p.id, s == Salida.SIN_OK, ms); return n }
-            cuenta.contestada(p.id, ms); tel.tira(CERRADA + p.id); if (s != null) n++
+            if (s != null) n++
+            // Sin apuntarlo volverá a salir: con la copia cerrada, la misma
+            if (cuenta.contestada(p.id, ms)) tel.tira(CERRADA + p.id) else return n
         }
         return n
     }
@@ -100,7 +102,7 @@ class BuscaRecibe(private val cuenta: BuscaContesta, private val tel: Telefono) 
         // La que ya se cerró y quizá salió se manda igual: otra distinta le gastaría a quien busca de lo que comprueba. Si la ficha cambió, no vale
         tel.lee(caja)?.split('\n')?.takeIf { it.size == 3 && it[1] == marca(f, s, it[0]) }?.let { (dia, _, c) -> return if (cuenta.abrePuerta(p.clase, dia, ms)) tel.publica(p.buzR, c) else Salida.NO }
         val dia = BuscaPide.utc(ms); val u = BuscaFormato.puerta(s, p.clase, dia); val bol = BuscaFormato.boleto(s, p.clase, dia, p.rid) // el día, leído una vez para los dos
-        for (foto in f.fotos.filter { it.size <= 8192 }.ifEmpty { listOf(ByteArray(0)) }) {
+        for (foto in f.fotos.filter { it.size in 1..8192 }.plusElement(ByteArray(0))) {
             val r = BuscaFormato.Respuesta(p.rid, BuscaFormato.corta(f.nombre, 120), foto, BuscaFormato.corta(f.cm, 320), BuscaFormato.corta(f.nm, 64), u.pb, u.pk, bol)
             val cert = tel.certifica(BuscaFormato.reto(r, p.etiqueta, p.pkR, p.buzR))?.takeIf { l -> l.size in 1..10 && l.all { it.isNotEmpty() } } ?: return Salida.NO
             var e = tel.azar(32); while (!BuscaFormato.vale(e)) e = tel.azar(32)
