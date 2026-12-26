@@ -4,6 +4,7 @@
 //  C3  lo mismo cuando la aceptación llegó antes que la llave dicha de cerca (kx) y el bloqueo cae en medio;
 //  C4  control: desbloqueado, la solicitud de A vuelve a entrar.
 //  C5  B acepta la solicitud de A y lo bloquea en el mismo momento: la aceptación ya no sale (A no lo tiene).
+//  C7  con A bloqueado, el «+» de B no manda la solicitud: ofrece «Desbloquear».
 // Imprime SOLICITUDBLOQUEO {json} y escribe last_logs_solicitudbloqueo.txt. Uso: node solicitudbloqueo.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -127,6 +128,12 @@ async function reqButton(p, fromName, which) {
   await sleep(3000);
   r.C5_no_sale = !isContact(A, B);
 
-  const ok = r.C5_no_sale && r.C1_mas && r.C1_pedida_s !== null && r.C1_kx_s !== null && r.C1_mi_solicitud && r.C1_llega_s !== null && r.C1_no_agrega && r.C1_no_contesta && r.C2_llega_s !== null && r.C2_no_agrega && r.C3_no_agrega && r.C4_desbloqueado_entra_s !== null;
+  // ---- C7 (A sigue bloqueado de C5) ----
+  if (isContact(B, A)) { bi.removeContact(a); await sleep(500); }
+  B.win.localStorage.removeItem('nexo_req_out');
+  r.C7_mas = await tapPlus(B, 'A'); await waitFor(() => B.win.document.getElementById('nexo-unblock-menu'), 4000);
+  r.C7_ofrece = !!B.win.document.querySelector('#nexo-unblock-menu .chat-unblock') && !outbox(B).some((x) => x.id === a);
+
+  const ok = r.C7_mas && r.C7_ofrece && r.C5_no_sale && r.C1_mas && r.C1_pedida_s !== null && r.C1_kx_s !== null && r.C1_mi_solicitud && r.C1_llega_s !== null && r.C1_no_agrega && r.C1_no_contesta && r.C2_llega_s !== null && r.C2_no_agrega && r.C3_no_agrega && r.C4_desbloqueado_entra_s !== null;
   fin(ok);
 })().catch((e) => { console.log('SOLICITUDBLOQUEO ' + JSON.stringify({ prueba: 'solicitudbloqueo', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); console.error(e && e.stack); fs.writeFileSync(path.join(__dirname, 'last_logs_solicitudbloqueo.txt'), logs.join('\n')); process.exit(1); });

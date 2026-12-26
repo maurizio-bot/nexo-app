@@ -5,6 +5,8 @@
 //      al volver B, los dos quedan con ✓✓;
 //  G3  lo que C le escribe a A en el chat 1 a 1 no entra;
 //  G4  lo mismo cuando B lo suma después a un grupo que ya estaba.
+//  G5  si A le pide agregarse (por su ID, por su ficha en el grupo, por una tarjeta o por su enlace), no sale nada y se ofrece «Desbloquear»;
+//      «Cancelar» lo deja bloqueado, «Desbloquear» lo desbloquea, y entonces sí se le puede pedir.
 // Uso: node bloqueadogrupo.js [dir_build]
 'use strict';
 const fs = require('fs');
@@ -14,7 +16,7 @@ const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const { NostrRelay } = require('./nostr_relay');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
-const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
+const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onInviteLink', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
 let RELAYS = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
@@ -170,6 +172,37 @@ const online = (p) => p.win.bleInterface.net.online();
   r.G4_a_C_s = await waitFor(() => has(C, gid2, 'tres de A'), 30000);
   r.G4_a_A_s = await waitFor(() => has(A, gid2, 'tres de C'), 30000);
   r.G4_no_entra = limpia();
+
+  // G5
+  vuelve(B); await waitFor(() => online(B), 30000);
+  const dA = A.win.document, hoja = () => dA.getElementById('nexo-unblock-menu'), pedida = () => JSON.parse(A.win.localStorage.getItem('nexo_req_out') || '[]').some((x) => String(x.id).toLowerCase() === idC);
+  const ofrece = async (k) => { const s0 = await waitFor(() => !!hoja(), 4000); r['G5_' + k] = s0 !== null && bloq() && !pedida() && limpia(); return r['G5_' + k]; };
+  const cancela = async () => { click(A.win, hoja() && hoja().querySelector('.mm-cancel')); await sleep(200); return !hoja() && bloq(); };
+  const porId = () => { dA.getElementById('ble-addid-input').value = idC.toUpperCase(); click(A.win, dA.getElementById('ble-addid-btn')); };
+  A.win.bleInterface.togglePanel(); await sleep(300); porId();
+  await ofrece('por_id'); r.G5_texto = hoja() ? hoja().textContent : ''; r.G5_cancelar = await cancela();
+  A.win.bleInterface.togglePanel(); await sleep(300);
+  await abre(A, gid2); await waitFor(() => dA.querySelector('.msg-group-from[data-nx="' + idC + '"]'), 5000);
+  click(A.win, dA.querySelector('.msg-group-from[data-nx="' + idC + '"]')); await sleep(300);
+  click(A.win, dA.querySelector('#nexo-member-card .mcard-add')); await ofrece('por_ficha'); await cancela(); await closeChat(A);
+  // B le comparte a C en su chat
+  await abre(B, idA); click(B.win, B.win.document.querySelector('.attach-menu-item[data-type="contact"]')); await sleep(400);
+  const hs = B.win.document.getElementById('nexo-share-sheet'), fila = hs && Array.from(hs.querySelectorAll('.nexo-pick-row')).find((x) => x.textContent.indexOf('C') === 0);
+  if (fila) { const cb = fila.querySelector('input'); cb.checked = true; cb.dispatchEvent(new B.win.Event('change')); }
+  click(B.win, hs && hs.querySelector('#nexo-share-send'));
+  await abre(A, idB); const tarj = () => dA.querySelector('#messages-container .contact-card .contact-card-add');
+  await waitFor(() => !!tarj(), 15000); const antesT = tarj() ? tarj().textContent : ''; click(A.win, tarj());
+  await ofrece('por_tarjeta'); r.G5_tarjeta_igual = !!antesT && !!tarj() && tarj().textContent === antesT; await cancela(); await closeChat(A);
+  // su enlace: la pantalla «te está esperando»
+  A.native.emit('onInviteLink', { id: idC, code: 'ABCD2345', name: 'C', x: '', play: true }); await waitFor(() => dA.getElementById('nx-espera-ok'), 8000);
+  click(A.win, dA.getElementById('nx-espera-ok')); await sleep(800);
+  r.G5_por_enlace = !!dA.getElementById('nx-espera-ok') && dA.getElementById('nx-espera-ok').textContent === 'Desbloquear' && bloq() && !pedida();
+  click(A.win, dA.getElementById('nx-espera-no')); await sleep(200);
+  // desbloquear y pedirlo otra vez
+  A.win.bleInterface.togglePanel(); await sleep(300); porId(); await waitFor(() => !!hoja(), 4000);
+  click(A.win, hoja() && hoja().querySelector('.chat-unblock')); await sleep(800);
+  r.G5_desbloquea = !hoja() && !bloq() && !pedida();
+  porId(); r.G5_ahora_si_s = await waitFor(() => pedida() || libreta(A).includes(idC), 15000);
 
   const mal = Object.keys(r).filter((k) => r[k] === null || r[k] === undefined || r[k] === false);
   if (mal.length) r.mal = mal;
