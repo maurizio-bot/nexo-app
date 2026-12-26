@@ -75,6 +75,7 @@ function _hojas() {
     var panels = document.querySelectorAll('.nx-panel'); // 3160: Ajustes del grupo y sus pantallas, la de más arriba
     if (panels.length) { e = panels[panels.length - 1]; return { el: e, cerrar: _quita(e) }; }
   }
+  if ((e = $('nx-solotu')) && !document.body.classList.contains('chat-view-active')) return { el: e, cerrar: _suyo(e, '__nexoClose') }; // D-11
   if (isSelecting()) return { el: $('nexo-select-bar'), cerrar: function() { endSelect(); } }; // 3206
   if ((e = $('attach-menu')) && e.classList.contains('visible')) return { el: e, cerrar: function() { e.classList.add('hidden'); e.classList.remove('visible'); } };
   if ((e = $('nexo-game-overlay'))) return { el: e, cerrar: _suyo(e, '__nexoClose') };

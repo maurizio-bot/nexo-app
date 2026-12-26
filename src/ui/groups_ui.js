@@ -3,6 +3,7 @@
  * botón 👥 en la cabecera para crear un grupo (nombre + elegir contactos), abrir el chat de un grupo y su menú
  * (miembros y salir del grupo).
  */
+import { openOcultar } from './ocultos_ui.js'; // D-11
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _contactsStyles, _pickAvatar, SHEET_CLOSE_SVG } from './share_contacts.js';
@@ -208,6 +209,7 @@ export function openGroupMenu(gid) {
   add(hid ? t('chat_show_preview', 'Mostrar el texto en los avisos') : t('chat_hide_preview', 'Ocultar el texto en los avisos'), 'gm-hidetext', function() { toggleHidePreview(g.id); }, false, hid ? 'nx-eye' : 'nx-eye-off');
   add(muteMenuLabel(g.id), 'gm-mute', function() { openMuteSheet(g.id); }, false, isMuted(g.id) ? 'chat-unmute' : 'chat-mute'); // 3219
   add(isArchived(g.id) ? t('lv_unarchive', 'Desarchivar') : t('lv_archive', 'Archivar'), 'gm-archive', function() { archiveWithUndo(g.id); }, false, 'nx-archive'); // dueño 01-12
+  add(t('oc_titulo', 'Ocultar chat'), 'gm-ocultar', function() { openOcultar(g.id); }, false, 'nx-ocultar'); // D-11
   add(g.kicked ? t('grp_remove_list', 'Quitar de la lista') : t('prof_group_leave', 'Salir del grupo'), 'gm-leave', function() {
     gs.leave(g.id);
     var bi = _bi();
