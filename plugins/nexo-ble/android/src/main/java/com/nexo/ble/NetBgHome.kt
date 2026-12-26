@@ -267,6 +267,7 @@ object NetBgHome {
         MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) })
         if (MutedChats.ignores(nx, group) || (group.isEmpty() && MutedChats.deEntonces(nx, msgId))) { log(ctx, "sobre de $nx (msgId $msgId): contacto bloqueado o eliminado: sin aviso"); return }
         val seen = !isCall && SeenMsgs.has(ctx, msgId, nx)
+        if (group.isNotEmpty() && !isCall && !seen && !silent && MsgNotifier.get(ctx).callaOculto(group, nx, msgId)) return // D-11: aunque no se sepa su nombre
         val gname = if (isCall || seen || silent) null else groupName(group)
         // 3219: chat o grupo silenciado (la lista la da la app; sin la app, la de lo guardado)
         if (!isCall) MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) })
@@ -287,7 +288,7 @@ object NetBgHome {
             // 3076: un mensaje de GRUPO avisa en el grupo, con su nombre y quién lo manda (como por Bluetooth: notifyMessage)
             NetBgSaved.Notice.GROUP -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how (grupo $group)")
-                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, "$name: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, nx, dudoso) } // D-8b
+                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, MutedChats.firma(nx, name) + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, nx, dudoso) } // D-8b
             }
             NetBgSaved.Notice.CHAT -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how")

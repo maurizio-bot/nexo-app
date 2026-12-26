@@ -48,7 +48,7 @@ private fun NexoBlePlugin.notifyOnly(ctx: Context, info: BgInbox.Info) {
     val gname = groupName(info.group) // ronda 2763: de un grupo, en el chat del grupo con su nombre
     AvisoTexto.ensureLoaded { atRest().read(AvisoTexto.FILE) }
     val what = when (info.what) { "image" -> NativeLang.t(ctx, "msg_photo"); "video" -> NativeLang.t(ctx, "msg_video"); "audio" -> NativeLang.t(ctx, "msg_voice"); "call" -> NativeLang.t(ctx, "call_in"); "text" -> ""; else -> NativeLang.t(ctx, "msg_file") }.takeUnless { (AvisoTexto.oculto(if (gname != null) info.group else info.from) || (gname == null && info.group.isNotEmpty() && AvisoTexto.oculto(info.group))) } ?: "" // 3122: en el idioma de la app; F-72: con el texto oculto, genérico
-    if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) "$who: ${what.ifEmpty { NativeLang.t(ctx, "msg_new") }}" else what, true, info.from, info.dudoso) }
+    if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) MutedChats.firma(info.from, who) + what.ifEmpty { NativeLang.t(ctx, "msg_new") } else what, true, info.from, info.dudoso) }
     else MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, true, info.from, info.dudoso)
     AvisoLector.largo(ctx, info, false) // D-8b: si ya está entero, el aviso dice su texto
 }
@@ -613,6 +613,7 @@ internal fun NexoBlePlugin.netOutboxDropImpl(call: PluginCall) {
 // SILENCIADO? Las llamadas nunca. Queda en el registro nativo (sin contenido) para el diagnóstico.
 internal fun NexoBlePlugin.mutedNotice(info: BgInbox.Info, groupKnown: Boolean): Boolean {
     MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) })
+    if (info.group.isNotEmpty() && !info.call && info.what != "call" && MsgNotifier.get(appCtx ?: context).callaOculto(info.group, info.from, info.msgId)) return true // D-11: aunque no se sepa su nombre
     if (!MutedChats.silences(info.call || info.what == "call", info.from, info.group, groupKnown)) return false
     nlog()?.add("INFO", "AVISO", "mensaje de ${info.from.ifEmpty { "?" }}${if (info.msgId.isNotEmpty()) " (msgId ${info.msgId})" else ""}: chat silenciado, sin aviso")
     return true
@@ -633,6 +634,11 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
         if (call.data.has("sinSello")) MutedChats.sinSello = call.getBoolean("sinSello", true) != false
         if (call.data.has("blockedPast")) MutedChats.setPast(MutedChats.pastFromApp(call.getArray("blockedPast")))
         if (call.data.has("evid")) MutedChats.setEvid(MutedChats.blockedFromApp(call.getArray("evid"))) // F-91
+        if (call.data.has("ocultos")) { // D-11: y de los que callan se quita lo que ya estuviera puesto
+            MutedChats.setOcultos(MutedChats.ocultosFromApp(call.getArray("ocultos")), MutedChats.gruposYPersonas(call.getArray("ocultosAb")))
+            val av = MsgNotifier.get(appCtx ?: context); val v = AvisoLector.aLaVista()
+            MutedChats.ocultos().forEach { if (MutedChats.ocultoCallado(it, v)) { av.clear(it); av.quitaProgramado(it) } }
+        }
         MutedChats.set(m, b)
         if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), m)
         var avisos = true // F-72; D-8: sin guardar, la app lo vuelve a dar
