@@ -1,0 +1,57 @@
+{
+ "_": "Sale de busca_formato.gen.cjs. Llaves e IV de ejemplo: no son de nadie. «cerrado» = SHA-256 (hex) del contenido en base64.",
+ "lv": {
+  "campos": [
+   "nexo-bq-1",
+   "",
+   "ñ",
+   1798549200
+  ],
+  "sale": "AAAACW5leG8tYnEtMQAAAAAAAAACw7EAAAAKMTc5ODU0OTIwMA=="
+ },
+ "pregunta": {
+  "llave": "F28RQRawk8ZwYVfc9Do9FEvCO9ipZhF8gyW53PP+IRU=",
+  "etiqueta": "L48q+g4BE4AeLiVYN+kg1eWwRQYAH/U2U7dY1tw/7Xg=",
+  "dia": "2026-12-29",
+  "iv": "SjdiKcozeJAstaNg",
+  "claro": "{\"v\":1,\"rid\":\"2CZfXMVFQf/69WgJJf93Ug==\",\"ts\":1798549200,\"pkR\":\"BMlgkTj1KQigmg/TTHryT06YQrmFN5fsx0zow6DGh6s4OSQCv4jqWcWbec8DysKhs0JJP/3WGrvPkCK9sowJ1Gg=\",\"buzR\":\"Ns0xsHSvCyDg30n/g0Lcg5m2n0nCncqpJMZI0jXb0uY=\",\"cert\":[\"UdOGn666hQyoKFDcpzkYKNmADfpLNYccuXQ7F6HAj2rfIPVx8GA8ORIrGF0r+gUjzncMqnXjD79yKUsuumZhsQ==\",\"mWDM1HyQKno9bbUoG6VG5b7BqBV6vmKCDVJkZ1Ji2Q==\"]}",
+  "reto": "rw8pyX2N6x8tk8hefKyYMW+RME8okX0UNoj1X6HHiFM=",
+  "cerrado": "5be0bb977f05fdb12fad1f65d5e29eb141f339bc908d74dc033c609e0067dce8"
+ },
+ "puerta": {
+  "secreto": "snlxOEyFYoZ6iY/ym1XhoWNFBGacYL7d2CRXhNOxMng=",
+  "clase": "correo",
+  "dia": "2026-12-31",
+  "skB": "p7Z5Su6w6YM6PbkaN3gOqPjNEUC3c6GmhTvOjoDDiWk=",
+  "pb": "zeSLdQ+03M70241imqDfHbMZU2nPFKkEbvhnt4yzG6A=",
+  "skP": "kFebEwz4QXbOPOx656C8KhvAWrS+U1K2LW1fQRGtRzw=",
+  "pk": "BJ2410rOvEHg2RZdgHoiJRHpOTU9PAF+8aB9xYFFi0UXlRlKYKOjn1nQUwoFK/hRL4NmUwDx6D8XaB+ieA2szQs=",
+  "rid": "2CZfXMVFQf/69WgJJf93Ug==",
+  "boleto": "2GlQ4ExbWELFNHKX0uESUw=="
+ },
+ "respuesta": {
+  "skR": "CsgypBqLkmL9oPqLpntTrQQ05Aa1C9ar1gaBx6Eze5Y=",
+  "e": "OWt5VQ1jB1ZEBtC53RhXC/UdK4IrxCQjhbS/4OuuTnE=",
+  "iv": "o5cKpROjUKAbHbHh",
+  "claro": "{\"v\":1,\"rid\":\"2CZfXMVFQf/69WgJJf93Ug==\",\"nombre\":\"Ñandú 🦤 «Pérez»/\\\\\\\"\",\"foto\":\"YFKfM9rrAzShj6LwQDAI8mYzWfWMT+NnRzqm+TjyBqAwN3cjYMynAX4=\",\"cm\":\"m•••a@gmail.com\",\"nm\":\"\",\"pb\":\"zeSLdQ+03M70241imqDfHbMZU2nPFKkEbvhnt4yzG6A=\",\"pk\":\"BJ2410rOvEHg2RZdgHoiJRHpOTU9PAF+8aB9xYFFi0UXlRlKYKOjn1nQUwoFK/hRL4NmUwDx6D8XaB+ieA2szQs=\",\"bol\":\"2GlQ4ExbWELFNHKX0uESUw==\",\"cert\":[\"UdOGn666hQyoKFDcpzkYKNmADfpLNYccuXQ7F6HAj2rfIPVx8GA8ORIrGF0r+gUjzncMqnXjD79yKUsuumZhsQ==\",\"mWDM1HyQKno9bbUoG6VG5b7BqBV6vmKCDVJkZ1Ji2Q==\"]}",
+  "reto": "y/sC5ZgVBuCLoTC/vAiC8vKaGjhCYcF79axIvPJeBT8=",
+  "cerrado": "d6145417f893c13dfb62c164a5cec41c5e025177fa5d7d85627acc1ca3cdb6ba"
+ },
+ "solicitud": {
+  "skCuenta": "CKWyAyX4vMdTCJUu91e6PjAWZg42fx+yib8VhHZxxH0=",
+  "skA": "ZwKjEKBgzGj3d+gYCVvC7lWCuqJ/YN6Wq07m0ynYYCw=",
+  "e": "GwcSWbXFyWRHltlpOGOgnYyQ54g7N2P+MLMdYeafLg8=",
+  "iv": "1/qbf8SQ9TA3chD7",
+  "firmado": "AAAACW5leG8tYnMtMQAAABDYJl9cxUVB//r1aAkl/3dSAAAAENhpUOBMW1hCxTRyl9LhElMAAAAKMTc5ODgwODQwMAAAACDN5It1D7TczvTbjWKaoN8dsxlTac8UqQRu+Ge3jLMboAAAAEEEnbjXSs68QeDZFl2AeiIlEek5NT08AX7xoH3FgUWLRReVGUpgo6OfWdBTCgUr+FEvg2ZTAPHoPxdoH6J4DazNCwAAAApOWFA0R0daMEZLAAAAQQREf8+S/Yek+XW1WLwDqGbOAoTMbjOasRKfgy9QrX+7SUy+miS1m38RBPKmDpJpyla6eQ7/c2YyrvBpLnYWVt7vAAAAQQSVAW8wPmouRcGVSOnFYY7AIGKgeoCeYt4wuD3Qxrhdaf/i03PY1WMMYZLxitY3+fIrSo16ndbWs/Dbx6X9bwiXAAAAIIPvxnaI2IkwUSFXGSlzWuZKVXlDYElOFTEPMh512x6BAAAAIDwZZKE9D54VwGbs9mr3PD+/mC7GA6uM64USGyED//D3",
+  "claro": "{\"v\":1,\"rid\":\"2CZfXMVFQf/69WgJJf93Ug==\",\"bol\":\"2GlQ4ExbWELFNHKX0uESUw==\",\"ts\":1798808400,\"id\":\"NXP4GGZ0FK\",\"k\":\"BER/z5L9h6T5dbVYvAOoZs4ChMxuM5qxEp+DL1Ctf7tJTL6aJLWbfxEE8qYOkmnKVrp5Dv9zZjKu8GkudhZW3u8=\",\"nombre\":\"Ana\",\"foto\":\"\",\"pkA\":\"BJUBbzA+ai5FwZVI6cVhjsAgYqB6gJ5i3jC4PdDGuF1p/+LTc9jVYwxhkvGK1jf58itKjXqd1taz8NvHpf1vCJc=\",\"buzA\":\"g+/GdojYiTBRIVcZKXNa5kpVeUNgSU4VMQ8yHnXbHoE=\",\"sg\":\"n3HOPBPPLZzK8FRD2Gna2pBVe6IEILW0YgAd6ly2zFuK+8yRXWzIe6upuLADQJMvFEhqOkPAblCzCiM3/ip6bQ==\"}",
+  "cerrado": "cbec7b1de504bea21758082f8e90ea74e61f03906be2b2f71f0609ebfd93c8cd"
+ },
+ "aceptacion": {
+  "skCuenta": "E396/cCW26Z3o4wjzvGkbbaUCR0G6OhwfVQE24K4EGM=",
+  "e": "Idd+Gwc2CSe4lXioKdbIUi5rBNTeJfb513ZxymJ3vq8=",
+  "iv": "upTs3Q7c4DNsfoPK",
+  "firmado": "AAAACW5leG8tYmEtMQAAABDYJl9cxUVB//r1aAkl/3dSAAAAENhpUOBMW1hCxTRyl9LhElMAAAAKMTc5ODgxNTYwMAAAAEEElQFvMD5qLkXBlUjpxWGOwCBioHqAnmLeMLg90Ma4XWn/4tNz2NVjDGGS8YrWN/nyK0qNep3W1rPw28el/W8IlwAAACCD78Z2iNiJMFEhVxkpc1rmSlV5Q2BJThUxDzIeddsegQAAAApOWDdQNUUzQURDAAAAQQTgS0N8Pzqae651ckBfe0RSO7/DFSy5/8LYKcLtCjWNg9mzKyX2JuCaNvvcr8iFwICls2PuYl0frXzWKda5KhTqAAAAGsORYW5kw7og8J+mpCDCq1DDqXJlesK7L1wiAAAAIEMsaHOlvp2WMhlRxzgCHIHOMRTMmn5xrlRP03WhGdB1AAAAILkEkSb3a2sv6PwDspHa1rZkCssHPtNTPccesCrM2ueH",
+  "claro": "{\"v\":1,\"ts\":1798815600,\"id\":\"NX7P5E3ADC\",\"k\":\"BOBLQ3w/Opp7rnVyQF97RFI7v8MVLLn/wtgpwu0KNY2D2bMrJfYm4Jo2+9yvyIXAgKWzY+5iXR+tfNYp1rkqFOo=\",\"nombre\":\"Ñandú 🦤 «Pérez»/\\\\\\\"\",\"jwt\":\"aaa.bbb-_.ccc\",\"sg\":\"nZlyr2BWMywULdYlmNnPq9iBMS78Kh9hLEA2nQSvR0eIwpbkeIkmgONxdnTsGLYn8VbPZNl0bDEmKDq67wIrBw==\"}",
+  "cerrado": "0467a286ba4a001cea70459776fd23cd4058d9f96965c54e004f2d24847c66a1"
+ }
+}
