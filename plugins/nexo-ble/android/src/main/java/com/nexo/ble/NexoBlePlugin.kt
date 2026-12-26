@@ -792,7 +792,6 @@ class NexoBlePlugin : Plugin() {
     // Escaneo activo de la red (LanBeacon): por si el router no deja pasar el anuncio mDNS
     internal var lanBeacon: LanBeacon? = null
     internal var lanNetCb: android.net.ConnectivityManager.NetworkCallback? = null
-    @Volatile internal var lanLastSweep = 0L
     @Volatile internal var lanMyId = ""
     internal var lanToken = ""
     internal var lanServiceName = ""

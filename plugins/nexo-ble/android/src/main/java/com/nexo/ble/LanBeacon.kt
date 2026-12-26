@@ -38,6 +38,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
 
         const val PORT = 47824
         const val MAX_SWEEP_PREFIX = 22
+        const val BARRE_MS = 300_000L      // F-191: la misma red, una a una, como mucho cada 5 min
         private val TOKEN_RE = Regex("^[0-9a-f]{16}$")
         private val KEY_RE = Regex("^[0-9a-f]{64}$")
         // Auditoría (ronda 2774): topes contra una inundación de preguntas desde la misma red (marcas distintas para
@@ -104,7 +105,12 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
         socket = null
     }
 
-    /** Pregunta a la red. sweep: también una a una a cada dirección (al unirse a una red o al volver a la app). */
+    // F-191: qué red (mi dirección y su tamaño) se miró una a una y cuándo. Cada vuelta a la app repetía las 254 preguntas aunque se acabara de mirar.
+    // Quien llega entre medias no espera: pregunta él al entrar en la red (y aquí se le contesta y se le conoce), y la difusión sale siempre
+    private var barridaRed = ""
+    private var barridaAt = 0L
+
+    /** Pregunta a la red. sweep: también una a una a cada dirección; siempre = false: solo si esa red no se miró así hace < BARRE_MS. */
     fun scan(sweep: Boolean, siempre: Boolean = true) {
         val s = socket ?: return
         val tk = currentToken()
@@ -114,18 +120,23 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
             val targets = LinkedHashSet<InetAddress>()
             targets.add(InetAddress.getByName("255.255.255.255"))
             val nets = redes?.invoke() ?: localNets()
+            val red = nets.map { "${it.first.hostAddress}/${it.second}" }.sorted().joinToString(",")
+            val una = sweep && (siempre || toca(red))
             nets.forEach { (addr, prefix, bcast) ->
                 bcast?.let { targets.add(it) }
-                if (sweep && prefix >= MAX_SWEEP_PREFIX && prefix <= 30) targets.addAll(hostsOf(addr, prefix))
+                if (una && prefix >= MAX_SWEEP_PREFIX && prefix <= 30) targets.addAll(hostsOf(addr, prefix))
             }
             var n = 0
             targets.forEach { t ->
                 try { s.send(DatagramPacket(msg, msg.size, t, udpPort)); n++; CuentaRed.shared.nota("busca", true, msg.size) } catch (e: Exception) {}
                 if (n % 64 == 0) try { Thread.sleep(5) } catch (e: InterruptedException) {}
             }
-            listener.onLog("INFO", "escaneo de la red: $n preguntas (${nets.size} red(es)${if (sweep) ", una a una" else ""})")
+            if (una && nets.isNotEmpty() && n > nets.size + 1) synchronized(this) { barridaRed = red; barridaAt = clock() } // salió de verdad
+            listener.onLog("INFO", "escaneo de la red: $n preguntas (${nets.size} red(es)${if (una) ", una a una" else ""})")
         }, "nexo-lan-scan").apply { isDaemon = true }.start()
     }
+
+    @Synchronized private fun toca(red: String): Boolean = red != barridaRed || clock() - barridaAt !in 0..BARRE_MS
 
     /** Pregunta a direcciones concretas (pruebas; o una dirección conocida). */
     fun probe(targets: List<InetSocketAddress>) {

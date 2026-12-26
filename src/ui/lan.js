@@ -89,7 +89,7 @@ export class LanLink {
       pl.addListener('onLanMessage', function(ev) { self._onMessage(ev); });
       // Al entrar en una red Wi-Fi (el nativo ya escaneó): anunciarse y buscar ya
       pl.addListener('onLanNet', function() { self.start(); });
-      // Al volver a la app: buscar ya (no esperar al minuto), también dirección por dirección
+      // Al volver a la app: buscar ya (no esperar al minuto); dirección por dirección solo si esa red no se miró hace < 5 min (F-191, LanBeacon.kt)
       if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() {
         if (document.visibilityState !== 'visible') return;
         // 3237 (diagnóstico del dueño 18-11 10:27: «Wi-Fi local 382,9 s», y a las 08:59 «su app no contestó en 180 s: se cierra» justo al volver):

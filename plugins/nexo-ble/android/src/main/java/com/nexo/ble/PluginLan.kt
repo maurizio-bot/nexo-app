@@ -102,10 +102,7 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
         }).also { lanBeacon = it }
         beacon.start(token, port, call.getString("key") ?: "", (call.getInt("epochS") ?: 900).toLong(), call.getString("pk") ?: "") // seguridad 07-12: marca que rota sola
         BleSinApp.saveLan(appCtx ?: context, call.getString("key") ?: "", call.getString("pk") ?: "") // F-69: para que el servicio lo abra sin la app
-        val now = System.currentTimeMillis()
-        val sweep = call.getBoolean("sweep", false) == true || now - lanLastSweep > 300000L
-        if (sweep) lanLastSweep = now
-        if (lanOnWifi()) beacon.scan(sweep)
+        if (lanOnWifi()) beacon.scan(true, siempre = false) // F-191: una a una solo si esta red no se miró hace poco
         lanWatchWifi()
         val nsd = nsdManager ?: (context.getSystemService(Context.NSD_SERVICE) as android.net.nsd.NsdManager).also { nsdManager = it }
         if (lanMcLock == null) {
@@ -268,7 +265,6 @@ private fun NexoBlePlugin.lanWatchWifi() {
             override fun onLinkPropertiesChanged(network: android.net.Network, lp: android.net.LinkProperties) {
                 if (lp.linkAddresses.none { it.address is java.net.Inet4Address } || !hechas.add(network)) return
                 mainHandler.post {
-                    lanLastSweep = System.currentTimeMillis()
                     lanBeacon?.scan(true)
                     notifyListeners("onLanNet", JSObject().put("wifi", true))
                 }
