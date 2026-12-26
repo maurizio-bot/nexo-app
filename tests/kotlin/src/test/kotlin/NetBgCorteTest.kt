@@ -92,9 +92,9 @@ class NetBgCorteTest {
     private fun rechazos(r: ReleCorte) = r.evs().filterNot(::esTrozo).mapNotNull { NetBg.open(k, B, A, it.optString("content"))?.optString("p") }.count { "\"msgId\":\"llamada_1\"" in it && "\"cr\"" in it }
     private fun rechaza(r: ReleCorte) { bg.setAckKeys(mapOf(A to ByteArray(32) { 3 })); assertTrue(bg.rejectCall(A, "llamada_1"), "queda en cola"); assertEquals(0, rechazos(r), "hace cola detrás de la foto") }
     @Test fun elRechazoQueHaciaColaNoSePierdeSiYaHabiaOtraVieja() {
-        val r = rele(0, 1); conFoto(3, r); corte(); espera("la segunda, también parada") { r.cons.size == 2 && bg.openUrls().size == 1 }
-        bg.outboxKick("prueba"); espera("también sube") { bg.outbox.get("foto_1")!!.chunks.all { it.tries >= 1 && it.vuela(System.currentTimeMillis()) } }
-        rechaza(r); corte(); espera("quien llama deja de oír el tono") { rechazos(r) > 0 }; assertEquals(1, rechazos(r)); assertTrue(r.vivas() <= 2)
+        val r = rele(0, 1); conFoto(26, r); corte()
+        espera("la segunda, también con un trozo a medias") { r.cons.size == 2 && r.cons[1].c.getInputStream().available() > 3000 }
+        rechaza(r); corte(); espera("quien llama deja de oír el tono") { rechazos(r) > 0 }; assertEquals(1, rechazos(r)); espera("dos conexiones como mucho") { oyentes() <= 2 }
     }
     @Test fun elRechazoQueHaciaColaNoSePierdeAlCambiarDeRed() {
         val r = rele(0); conFoto(3, r); rechaza(r); bg.reabre()
@@ -103,6 +103,17 @@ class NetBgCorteTest {
     @Test fun elRechazoQueHaciaColaNoSePierdeSiElReleCierra() {
         val r = rele(0); conFoto(3, r); rechaza(r); r.cons[0].c.close()
         espera("quien llama deja de oír el tono") { rechazos(r) > 0 }; assertEquals(1, rechazos(r))
+    }
+    @Test fun elRechazoQueHaciaColaSaleSiLaDeAntesCaeConLaNuevaYaAbierta() { // al pasar de datos a Wi-Fi las dos conviven; el repaso de la de antes, parado
+        val r = rele(0); conFoto(3, r); rechaza(r); val t = System.currentTimeMillis(); NetBgRele.reloj = { t }
+        bg.reabre(true); espera("la nueva") { r.cons.size == 2 && r.cons[1].sub.isNotEmpty() }; assertEquals(0, rechazos(r)); r.cons[0].c.close()
+        espera("quien llama deja de oír el tono") { rechazos(r) > 0 }; assertEquals(1, rechazos(r))
+    }
+    @Test fun elRechazoQueAcaboLaDeAntesNoSaleOtraVezPorLaNueva() {
+        val r = rele(0); conFoto(1, r); rechaza(r); r.rechaza = true; corte(); espera("la nueva no abre") { r.rechazadas > 0 }
+        r.cons[0].sigue(); espera("llegó por la de antes, y el relé lo dijo") { rechazos(r) == 1 && "foto_1" !in textos(r) && bg.outbox.get("foto_1")!!.chunksLeft() == 0 }
+        r.entra(deAna("txt_a")); espera("oye por la de antes") { "txt_a" in avisos } // detrás de aquel OK
+        r.rechaza = false; espera("la nueva") { r.cons.size == 2 && "foto_1" in textos(r) }; assertEquals(1, rechazos(r))
     }
     @Test fun laConfirmacionDeEntregaQueHaciaColaTampocoSePierde() { // Ana escribe por un relé y lee en el otro, el de la foto
         val r = rele(0); val oye = rele(); conFoto(3, r)

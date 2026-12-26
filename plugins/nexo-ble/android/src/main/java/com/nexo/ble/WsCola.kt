@@ -16,8 +16,9 @@ internal class WsCola(private val carga: WsCarga, private val escribe: (Int, Byt
     /** Algo pequeño: null = no hay nada grande sin llegar, lo escribe quien llama (como siempre); si no, si cupo en la cola. También con el último
      *  trozo ya escrito: aún puede tener llena la salida del teléfono, y quien llama se quedaría parado. */
     @Synchronized fun chico(op: Int, b: ByteArray): Boolean? {
-        if (!activa && (fin || !carga.ocupada())) return null
-        if (fin || chico.size >= MAX_CHICO || chicoB + b.size > MAX_CHICO_B) return false
+        if (fin) return false
+        if (!activa && !carga.ocupada()) return null
+        if (chico.size >= MAX_CHICO || chicoB + b.size > MAX_CHICO_B) return false
         chico.addLast(op to b); chicoB += b.size; anda(); return true
     }
     /** Un trozo: solo su turno ([lee] lo da al salir). El relé que va más lento se queda igual con todos, sin amontonar nada en memoria. */
@@ -32,11 +33,12 @@ internal class WsCola(private val carga: WsCarga, private val escribe: (Int, Byt
     // Lo pequeño ya escrito detrás de algo grande que el relé aún no tiene: si la conexión está muerta, se quedó dentro del teléfono
     private val idos = ArrayDeque<Pair<Int, ByteArray>>()
     @Synchronized private fun ido(c: Pair<Int, ByteArray>) { if (!carga.ocupada()) idos.clear(); idos.addLast(c); if (idos.size > MAX_IDOS) idos.removeFirst() }
-    /** Otra conexión la releva: aquí solo acaba lo que ya está escrito; devuelve lo pequeño que no salió o no se sabe si salió (el relé no guarda dos veces lo mismo). */
-    @Synchronized fun suelta(): List<Pair<Int, ByteArray>> { val l = (if (carga.ocupada()) idos.toList() else emptyList()) + chico; idos.clear(); chico.clear(); chicoB = 0; grande.clear(); return l }
+    private val quedo = ArrayList<Pair<Int, ByteArray>>() // lo pequeño que se quedó sin salir al cerrarse
+    /** Otra conexión la releva (o esta se cerró): aquí solo acaba lo que ya está escrito; devuelve lo pequeño que no salió o no se sabe si salió (el relé no guarda dos veces lo mismo). */
+    @Synchronized fun suelta(): List<Pair<Int, ByteArray>> { val l = (if (carga.ocupada()) idos.toList() else emptyList()) + quedo + chico; idos.clear(); quedo.clear(); chico.clear(); chicoB = 0; grande.clear(); return l }
     /** Se cierra: los trozos se dejan; devuelve lo pequeño que faltaba, para que salga antes de la despedida. */
     @Synchronized fun cierra(): List<Pair<Int, ByteArray>> { val l = chico.toList(); acaba(); avisa(); return l }
-    private fun acaba() { fin = true; grande.clear(); chico.clear(); chicoB = 0 }
+    private fun acaba() { fin = true; grande.clear(); quedo.addAll(chico); chico.clear(); chicoB = 0 }
 
     private fun corre() {
         while (true) {
