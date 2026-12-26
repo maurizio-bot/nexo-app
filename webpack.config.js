@@ -81,7 +81,7 @@ export default {
       chunks: 'all',
       cacheGroups: {
         vendor: {
-          test: /[\\/]node_modules[\\/]/,
+          test: /[\\/]node_modules[\\/](?!jsqr[\\/])/, // el lector de QR, en su propio trozo: se carga al abrirlo (qr_verify.js)
           name: 'vendors',
           chunks: 'all'
         },

@@ -159,6 +159,8 @@ function _ponArea(w, el, s) {
     if (g > 0) el.style.setProperty('--hb-' + k[0], g + 'px'); else el.style.removeProperty('--hb-' + k[0]);
   });
 }
+// Con el pulpo de arranque tapando todo no hay nada que tocar: se mide cuando se quita (antes retrasaba la lista).
+function _tapada(d) { var s = d.getElementById('splash-native'); return !!s && s.style.opacity !== '0' && s.style.display !== 'none'; }
 // Aplica las áreas de toque con la geometría REAL (vecinos = todo lo interactivo cercano; contenedor = offsetParent ∩ ventana).
 export function applyHitAreas(doc) {
   var d = doc || document, w = d.defaultView || window;
@@ -271,7 +273,7 @@ export function initPress(doc) {
   }
   function onUp(e) { if (!cur || (e.pointerId != null && cur.id != null && e.pointerId !== cur.id)) return; release(false); }
   function onCancel() { if (cur) release(true); }
-  function scheduleHit() { if (hitTimer) w.clearTimeout(hitTimer); hitTimer = w.setTimeout(function() { hitTimer = null; try { applyHitAreas(d); } catch (e) {} }, 250); }
+  function scheduleHit() { if (hitTimer) w.clearTimeout(hitTimer); hitTimer = w.setTimeout(function() { hitTimer = null; if (_tapada(d)) return scheduleHit(); try { applyHitAreas(d); } catch (e) {} }, 250); }
   function scheduleMark() { if (markTimer) return; markTimer = w.setTimeout(function() { markTimer = null; try { markPressables(d); } catch (e) {} scheduleHit(); }, 120); }
 
   d.addEventListener('pointerdown', onDown, { capture: true, passive: true });

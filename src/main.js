@@ -405,7 +405,7 @@ function _refreshLinkSubtitle() {
 function _fitContactName(todo) { // todo === true: medir aunque nada haya cambiado
   try {
     var el = document.getElementById('chat-contact-name');
-    if (!el || el.tagName !== 'TEXTAREA') return;
+    if (!el || el.tagName !== 'TEXTAREA' || (todo !== true && !_getCurrentContactId())) return; // sin chat abierto no se ve: medirlo al abrir la app retrasaba la lista
     var cs = window.getComputedStyle ? getComputedStyle(el) : null;
     // F-191: mismo nombre, mismo hueco y misma letra que la última vez → ya está ajustado (se medía varias veces con cada mensaje recibido)
     var como = function() { return [el.value, el.clientWidth, cs.fontSize, cs.lineHeight, cs.fontFamily, el.style.height, el.style.fontSize].join('|'); };

@@ -156,13 +156,13 @@ export function installContactSearch(bi) {
   _bi = bi || _bi;
   if (!window.NEXO_buscaMemoria) installBusca();
   if (!_el('main-header') || _el(BAR_ID)) return;
-  var bar = _buildBar();
+  _buildBar();
   var inp = _el(INPUT_ID);
   if (inp) {
     inp.addEventListener('focus', function() { if (!_open) { _open = true; _rowsAtOpen = document.querySelectorAll('#main-contacts-list .ble-contact-row').length; } });
     inp.addEventListener('blur', function() { if (!inp.value) _open = false; });
   }
-  if (bar && document.querySelectorAll('#main-contacts-list .ble-contact-row').length <= BIG_LIST) { try { applyHitAreas(document); } catch (e) {} }
+  // las áreas de toque de la barra las mide el motor (press.js) al verla entrar en la página: aquí era medir la pantalla entera antes de la lista
   // al abrir un chat (tocar un resultado, un aviso…) lo escrito se borra: al volver, la lista completa
   window.addEventListener('nexo:ble:openChat', function() { closeContactSearch(true); });
   window.__nexoCloseContactSearch = function() { return closeContactSearch(); };

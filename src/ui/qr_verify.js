@@ -9,7 +9,6 @@
  * Todo en el teléfono, sin internet ni servicios de Google.
  */
 import qrcode from 'qrcode-generator';
-import jsQR from 'jsqr';
 import { t } from './i18n.js';
 
 var PREFIX = 'NEXO-SN1';
@@ -100,6 +99,8 @@ export function openQrScanner(onText, caption) {
   o.appendChild(wrap);
   o.appendChild(cap);
   o.appendChild(cancel);
+  // El lector va en la APK en un trozo aparte: se carga aquí, a la vez que la cámara, y no al abrir la app
+  var jsQR = null;
   var canvas = document.createElement('canvas');
   var ctx = null;
   function close() {
@@ -112,7 +113,7 @@ export function openQrScanner(onText, caption) {
   }
   cancel.onclick = close;
   function tick() {
-    if (closed || !video.videoWidth || video.readyState < 2) return;
+    if (closed || !jsQR || !video.videoWidth || video.readyState < 2) return;
     // Basta con 640 px de ancho: más rápido y los QR de NEXO son pequeños (versión 6)
     var scale = Math.min(1, 640 / video.videoWidth);
     var w = Math.round(video.videoWidth * scale), h = Math.round(video.videoHeight * scale);
@@ -124,6 +125,8 @@ export function openQrScanner(onText, caption) {
     var r = jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
     if (r && r.data) { close(); onText(r.data); }
   }
+  import(/* webpackChunkName: "qr" */ 'jsqr').then(function(m) { jsQR = m.default; })
+    .catch(function(e) { console.error('[QR] el lector no cargó: ' + (e && e.message)); close(); }); // i18n-ok: registro; va en la APK: no pasa salvo APK dañada
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { cap.textContent = t('prof_qr_no_cam', 'Cámara no disponible'); return close; }
   var start = function(c) {
     return navigator.mediaDevices.getUserMedia(c).then(function(s) {
