@@ -6,6 +6,7 @@
  */
 import { abreDuelo, dueloLlega, manda, acaba, corre, pintaMarcador, lienzo } from './duelo.js';
 import { haptic } from './haptics.js';
+import { porCuadros } from './freno_vista.js'; // F-191
 import { t } from './i18n.js';
 
 // # roca · . burbuja · o perla · = casa de las medusas (ellas salen, yo no entro) · espacio = pasillo sin punto
@@ -112,7 +113,7 @@ function llega(g, ev) {
   } else if (ev.e === 'fin' && s.yo) acaba(g, false, s.G.puntos, puntos(ev.s));
 }
 function monta(g, campo) {
-  var s = g.st, v = lienzo(campo, AL / AN, function(c, w, h) { _dibuja(g, c, w, h); }), vivo = true, antes = 0, ini = null;
+  var s = g.st, v = lienzo(campo, AL / AN, function(c, w, h) { _dibuja(g, c, w, h); }), antes = 0, ini = null;
   var ay = document.createElement('div'); ay.className = 'duelo-ayuda duelo-mando'; ay.textContent = t('game_lab_a', 'Desliza para moverte. Caza una medusa y le aparece a {n}').replace('{n}', g.oppName); campo.appendChild(ay);
   var hacia = function(dx, dy) { if (Math.max(Math.abs(dx), Math.abs(dy)) < 14) return false; s.G.y.q = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3); return true; };
   campo.style.touchAction = 'none';
@@ -120,8 +121,8 @@ function monta(g, campo) {
   campo.ontouchmove = function(e) { e.preventDefault(); var q = e.touches[0]; if (ini && hacia(q.clientX - ini[0], q.clientY - ini[1])) ini = [q.clientX, q.clientY]; };
   var tecla = function(e) { var d = { ArrowRight: 0, ArrowDown: 1, ArrowLeft: 2, ArrowUp: 3 }[e.key]; if (d !== undefined) s.G.y.q = d; };
   window.addEventListener('keydown', tecla);
-  (function cuadro(ts) { if (!vivo) return; if (antes && ts && corre(g)) pasa(g, ts - antes); antes = ts || 0; v.pinta(); window.requestAnimationFrame(cuadro); })();
-  g.quita = function() { vivo = false; window.removeEventListener('keydown', tecla); campo.ontouchstart = campo.ontouchmove = null; };
+  v.pinta(); var para = porCuadros(v.lienzo, function(ts) { if (antes && ts && corre(g)) pasa(g, ts - antes); antes = ts || 0; v.pinta(); });
+  g.quita = function() { para(); window.removeEventListener('keydown', tecla); campo.ontouchstart = campo.ontouchmove = null; };
 }
 function desmonta(g) { if (g.quita) { g.quita(); g.quita = null; } }
 // Fondo del mar: yo soy el pulpito de Nexbeat; me persiguen medusas; se comen burbujas y la perla grande las deja aturdidas
