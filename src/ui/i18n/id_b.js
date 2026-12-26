@@ -847,12 +847,12 @@ export default {
   evid_export_ask: "File disimpan di Download dan tidak dienkripsi: siapa pun yang membukanya bisa membacanya. Ekspor?",
   evid_export_fail: "Tidak dapat mengekspor.",
   evid_exported: "Disimpan di Download/Nexbeat.",
-  lat_t: "Cambuk", // D-9: látigo
-  lat_txt: "🐙 Cetar!",
-  lat_uno: "Cambuk hanya untuk dua orang (buka chat seorang kontak)",
-  lat_seg: "Tunggu {n} dtk untuk cambukan berikutnya",
-  lat_off: "Cambuk: tanpa guncangan dan suara",
-  lat_on: "Cambuk: rasakan lagi",
+  lat_t: "Guncang", // D-9: látigo
+  lat_txt: "🐙 Guncang!",
+  lat_uno: "Guncang hanya untuk dua orang (buka chat seorang kontak)",
+  lat_seg: "Tunggu {n} dtk untuk guncangan berikutnya",
+  lat_off: "Guncang: tanpa gerakan dan suara",
+  lat_on: "Guncang: rasakan lagi",
   evid_cmp: "Harus sama dengan yang terlihat di aplikasi.",
   prog_t: "Jadwalkan pesan", // D-5: mensajes programados
   prog_b: "Jadwalkan",

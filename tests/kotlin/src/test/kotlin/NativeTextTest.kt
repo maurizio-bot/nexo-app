@@ -52,7 +52,7 @@ class NativeTextTest {
         assertEquals("id", NativeText.fromDevice(listOf("in-ID")))
         assertEquals("ar", NativeText.fromDevice(listOf("ar-EG")))
         assertEquals("zh", NativeText.fromDevice(listOf("zh-CN")))
-        assertEquals(18, NativeText.LANGS.size)
+        assertEquals(29, NativeText.LANGS.size)
         assertEquals("en", NativeText.fromDevice(emptyList()))
         assertEquals("es", NativeText.fromDevice(listOf(null, "ES")))
     }

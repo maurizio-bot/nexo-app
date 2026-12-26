@@ -32,7 +32,7 @@ const { buildDir } = require('./srcmod');
   // D-9 (dueño 24-12): el látigo dentro de la barra de escribir: 44 px, sin pisar el micrófono ni el texto de la caja en ningún idioma a 360 px, y fuera al escribir
   const barra = html.slice(html.indexOf('<div id="input-area">'), html.indexOf('<!-- Vault Panel -->')).replace(/ hidden>/, '>'), estilos = ['critical.css', 'chat_tools.css', 'nexo_theme.css'].map((f) => fs.readFileSync(path.join(buildDir, 'src/styles', f), 'utf8')).join('\n');
   const p3 = await b.newPage({ viewport: { width: 360, height: 640 } }); await p3.setContent('<style>' + estilos + '</style><body class="chat-view-active">' + barra + '</body>'); r.latigo_mal = [];
-  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
+  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh', 'fa', 'ur', 'my', 'sw', 'am', 'bn', 'ps', 'ne', 'ha', 'ht', 'mg']) {
     const ph = (/ph_mensaje: "([^"]+)"/.exec(fs.readFileSync(path.join(buildDir, 'src/ui/i18n/' + l + '.js'), 'utf8')) || [])[1];
     const m = await p3.evaluate((ph) => {
       const i = document.getElementById('message-input'), k = document.getElementById('latigo-btn'), s = document.getElementById('send-btn'), q = (e) => e.getBoundingClientRect(); i.placeholder = ph; i.value = '';

@@ -154,7 +154,7 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   // ---------- R6 ----------
   const { importSrc } = require('./srcmod'); r.R6_faltan = [];
   const K = ['game_dia_t', 'game_dia_s', 'game_dia_v', 'game_ten_t', 'game_ten_a', 'game_lab_t', 'game_lab_a', 'duelo_inv', 'duelo_espera', 'duelo_no', 'duelo_jugar', 'duelo_ahora_no', 'duelo_ido', 'duelo_pausa'];
-  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
+  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh', 'fa', 'ur', 'my', 'sw', 'am', 'bn', 'ps', 'ne', 'ha', 'ht', 'mg']) {
     const T = (await importSrc('ui/i18n/' + l + '_b.js')).default;
     K.forEach((k) => { if (!T[k] || VOSEO.test(T[k]) || (/^(game_lab_a|duelo_(inv|espera|no|ido|pausa))$/.test(k) && !/\{n\}/.test(T[k])) || (/^duelo_inv$/.test(k) && !/\{j\}/.test(T[k]))) r.R6_faltan.push(l + '.' + k); });
   }

@@ -166,7 +166,7 @@ export function _replyQuoteEl(rp) {
   who.textContent = _normId(rp.a) === _myNexoId() ? t('chat_you', 'Tú') : _contactName(rp.a);
   var what = document.createElement('div');
   what.style.cssText = 'opacity:0.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;';
-  if (esAudio(rp.k)) pintaCitaAudio(what, rp); else what.textContent = rp.k === 'lat' ? t('lat_txt', '🐙 ¡Latigazo!') : corta(rp.s, 200);
+  if (esAudio(rp.k)) pintaCitaAudio(what, rp); else what.textContent = rp.k === 'lat' ? t('lat_txt', '🐙 ¡Sacudida!') : corta(rp.s, 200);
   q.appendChild(who); q.appendChild(what);
   var rid = String(rp.id || '');
   q.onclick = function(e) { e.stopPropagation(); _scrollToMessage(rid); };
