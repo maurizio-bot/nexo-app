@@ -55,7 +55,20 @@ class BuscaRecibeTest : FabricaChip() {
         override fun publica(buzon: ByteArray, contenido: String): BuscaRecibe.Salida { if (rompe) escribe = false; if (red != BuscaRecibe.Salida.NO) publicado.add(a64(buzon) to contenido); return red }
     }
     private var r = BuscaRecibe(cuenta, tel)
-    private fun contesta(ms: Long = T, enLinea: Boolean = true) = r.contesta(BuscaHora(Math.floorDiv(ms, D).toInt(), ms, ms, 1), enLinea)
+    private fun h(ms: Long, el: Long = ms) = BuscaHora(Math.floorDiv(ms, D).toInt(), ms, el, 1)
+    private fun contesta(ms: Long = T, enLinea: Boolean = true) = r.contesta(h(ms), enLinea)
+    private fun BuscaRecibe.llega(c: String, clase: String, dia: String, ms: Long) = llega(c, clase, dia, h(ms)); private fun BuscaRecibe.repasa(ms: Long) = repasa(h(ms))
+    private fun BuscaContesta.puertas(ms: Long) = puertas(h(ms)); private fun BuscaContesta.tope(ms: Long) = tope(h(ms)); private fun BuscaContesta.esperan(ms: Long) = esperan(h(ms)); private fun BuscaContesta.pendientes(ms: Long) = pendientes(h(ms))
+    private fun BuscaContesta.apunta(p: BuscaContesta.Pendiente, ms: Long) = apunta(p, h(ms)); private fun BuscaContesta.contestada(id: String, ms: Long) = contestada(id, h(ms))
+
+    @Test fun unSaltoDeLaHoraNoVaciaElCajon() {
+        for (dias in listOf(8, 20, 400, -20)) {
+            disco = ""; cajon.clear(); publicado.clear(); r = BuscaRecibe(cuenta, tel); retiradas = null; r.llega(pregunta(1), "correo", FECHA, T); retiradas = setOf("ab"); r.llega(pregunta(2), "correo", FECHA, T); red = BuscaRecibe.Salida.SIN_OK; contesta(); red = BuscaRecibe.Salida.SI
+            assertEquals(2, cajon.size); val s = h(T + dias * D, T + H); cuenta.tope(s); r.repasa(s); assertEquals(2, cajon.size, "$dias: la que espera y la respuesta ya cerrada")
+            val bien = h(T + 2 * H); r.repasa(bien); assertEquals(2, r.contesta(bien, true), "$dias"); assertEquals(2, publicado.drop(1).size); assertTrue(publicado[0] in publicado.drop(1), "la misma"); r.repasa(bien); assertTrue(cajon.isEmpty())
+        }
+    }
+    @Test fun conLaHoraDeAquiMuyAtrasadaLoQueEsperaNoCaducaAlPonerseEnHora() { val antes = T - 20 * D; assertEquals(BuscaRecibe.ESPERA, r.llega(pregunta(1), "correo", FECHA, antes)); r.repasa(h(T, antes + H)); assertEquals(1, contesta()) }
 
     @Test fun laBuenaQuedaPendienteYSeContestaUnaVez() {
         assertEquals(BuscaRecibe.PENDIENTE, r.llega(pregunta(1), "correo", FECHA, T)); assertEquals(1, contesta()); assertEquals(claro.getString("buzR"), publicado.single().first)
@@ -118,7 +131,7 @@ class BuscaRecibeTest : FabricaChip() {
     @Test fun conLaColaLlenaNoSeGuardaMas() {
         retiradas = null; for (i in 0 until BuscaContesta.ESPERAN) r.llega(pregunta(i), "correo", FECHA, T); assertEquals(BuscaRecibe.FUERA, r.llega(pregunta(200), "correo", FECHA, T)); assertEquals(BuscaContesta.ESPERAN, cajon.size)
         cajon["huérfana"] = "x"; r.repasa(T); assertEquals(BuscaContesta.ESPERAN, cajon.size, "lo que no está en la lista se tira")
-        r.repasa(T + 9 * D); assertTrue(cajon.isEmpty())
+        r.repasa(T + 9 * D); assertEquals(BuscaContesta.ESPERAN, cajon.size, "escondidas"); r.repasa(T + 10 * D); assertTrue(cajon.isEmpty())
     }
 
     @Test fun siLaClaseSeApagaNoSeContesta() { r.llega(pregunta(1), "correo", FECHA, T); fichas = null; assertEquals(0, contesta()); fichas = BuscaRecibe.Ficha("Ana", listOf(ByteArray(0)), "", ""); assertEquals(0, contesta(), "tampoco si lo vuelve a encender"); assertTrue(publicado.isEmpty()) }

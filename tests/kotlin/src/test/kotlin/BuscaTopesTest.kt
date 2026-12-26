@@ -16,6 +16,14 @@ class BuscaTopesTest {
     // El teléfono, encendido todo el rato salvo que se diga otra cosa: su reloj va con la hora
     private fun hora(ms: Long, hoy: Int, el: Long = ms - T + 1000 * D, boot: Int = 1) = BuscaHora(hoy, ms, el, boot)
 
+    // Con la hora sola: encendido todo el rato
+    private fun h(ms: Long) = hora(ms, 10 + Math.floorDiv(ms - T, D).toInt())
+    private fun BuscaPide.cancela(rid: ByteArray, ms: Long) = cancela(rid, h(ms)); private fun BuscaPide.publicables(ms: Long) = publicables(h(ms)); private fun BuscaPide.abiertas(ms: Long) = abiertas(h(ms))
+    private fun BuscaPide.guardadas(ms: Long) = guardadas(h(ms)); private fun BuscaPide.comprueba(rid: ByteArray, c: String, ms: Long) = comprueba(rid, c, h(ms))
+    private fun BuscaContesta.vista(id: String, ms: Long) = vista(id, h(ms)); private fun BuscaContesta.puede(ms: Long) = puede(h(ms)); private fun BuscaContesta.tope(ms: Long) = tope(h(ms))
+    private fun BuscaContesta.apunta(p: BuscaContesta.Pendiente, ms: Long) = apunta(p, h(ms)); private fun BuscaContesta.contestada(id: String, ms: Long) = contestada(id, h(ms)); private fun BuscaContesta.noSalio(id: String, enviada: Boolean, ms: Long) = noSalio(id, enviada, h(ms))
+    private fun BuscaContesta.espera(q: BuscaContesta.Espera, ms: Long) = espera(q, h(ms)); private fun BuscaContesta.esperan(ms: Long) = esperan(h(ms)); private fun BuscaContesta.saca(id: String, ms: Long) = saca(id, h(ms)); private fun BuscaContesta.olvida(clase: String, ms: Long) = olvida(clase, h(ms))
+
     // ----- quien busca -----
     private fun pide() = BuscaPide(lee, guarda)
     private var creadas = 0
@@ -82,13 +90,13 @@ class BuscaTopesTest {
     @Test fun cancelarNoPermiteOtraPreguntaElMismoDia() {
         busca(1, T); pide().cancela(id(1000), T); assertEquals(0, pide().abiertas(T).size)
         val r = busca(1, T + H); assertEquals(BuscaPide.YA, r.como); assertContentEquals(id(1000), r.rid); assertEquals(1, pide().abiertas(T).size, "y vuelve a estar abierta")
-        pide().cancela(id(1000), T); assertEquals(listOf(true, false), listOf(T + D - 1, T + D).map { t -> pide().guardadas(t).any { it.contentEquals(id(1000)) } }, "sus llaves se tiran al acabar el día")
+        pide().cancela(id(1000), T); assertEquals(listOf(true, true, false), listOf(T + D - 1, T + D, T + 2 * D).map { t -> pide().guardadas(t).any { it.contentEquals(id(1000)) } }, "sus llaves se tiran un día después de acabar el suyo")
     }
 
     @Test fun laBusquedaVive16DiasYComprueba20Respuestas() {
         busca(1, T); busca(2, T + D)
         assertEquals(20, (0 until 30).count { pide().comprueba(id(1000), "r$it", T + H) }); assertTrue(pide().comprueba(id(1001), "r", T + D)); assertFalse(pide().comprueba(id(5), "r", T), "no es mía")
-        assertEquals(listOf(2, 1), listOf(16 * D - 1, 16 * D).map { pide().guardadas(T + it).size })
+        assertEquals(listOf(2 to 2, 1 to 2, 0 to 1), listOf(16 * D - 1, 16 * D, 17 * D).map { pide().abiertas(T + it).size to pide().guardadas(T + it).size }, "se deja de escuchar, y un día después se borra")
         cabe = false; assertFalse(pide().comprueba(id(1001), "otra", T + D), "si no se apunta, no se comprueba")
     }
 
@@ -112,7 +120,7 @@ class BuscaTopesTest {
     @Test fun unaPreguntaSeContestaUnaVez() {
         assertFalse(con().vista(k(1), T)); assertTrue(con().apunta(pend(1), T)); assertTrue(con().vista(k(1), T)); assertFalse(con().apunta(pend(1), T))
         val p = assertNotNull(toma(T)); assertContentEquals(id(1), p.rid); assertEquals("correo", p.clase); assertEquals("2026-12-27", p.dia); assertContentEquals(id(1, 32), p.etiqueta); assertContentEquals(id(1, 65), p.pkR); assertContentEquals(id(2, 32), p.buzR)
-        con().contestada(p.id, T); assertNull(toma(T)); assertTrue(con().vista(k(1), T + 9 * D - 1)); assertFalse(con().vista(k(1), T + 9 * D)); assertFalse(con().apunta(pend(1), T + D))
+        con().contestada(p.id, T); assertNull(toma(T)); assertTrue(con().vista(k(1), T + 9 * D - 1)); assertTrue(con().vista(k(1), T + 9 * D)); assertFalse(con().vista(k(1), T + 10 * D), "se borra un día después")
     }
 
     @Test fun veinteAlMomentoLuegoCadaHoraHastaCienAlDia() {
@@ -168,7 +176,7 @@ class BuscaTopesTest {
 
     @Test fun adelantarUnDiaYVolverNoRenuevaLasCien() {
         for (i in 0 until 290) con().apunta(pend(i), T); assertEquals(100, todas(T + H)); assertNotNull(con().toma(BuscaHora(11, T + D, H, 2), 0, true)); var n = 0
-        while (true) { val p = con().toma(BuscaHora(10, T + 3 * H, H, 3), 0, true) ?: break; con().contestada(p.id, T + 3 * H); n++ }; assertTrue(n <= 1, "la que se quedó a medias, y ninguna más: $n")
+        val t = BuscaHora(10, T + 3 * H, H, 3); while (true) { val p = con().toma(t, 0, true) ?: break; con().contestada(p.id, t); n++ }; assertTrue(n <= 1, "la que se quedó a medias, y ninguna más: $n")
     }
 
     @Test fun atrasarLaFechaNoRenuevaLasCien() {
@@ -183,10 +191,10 @@ class BuscaTopesTest {
     }
 
     @Test fun lasQueEsperanSeGuardanConLimite() {
-        fun e(i: Int) = BuscaContesta.Espera(Secp256k1.hex(id(i, 32)), "numero", "2026-12-27")
+        fun e(i: Int) = BuscaContesta.Espera(Secp256k1.hex(id(i, 32)), "numero", "2026-12-27", T + 7 * D)
         for (i in 0 until BuscaContesta.ESPERAN) assertTrue(con().espera(e(i), T)); assertTrue(con().espera(e(0), T), "ya estaba"); assertFalse(con().espera(e(99), T), "llena: volverá a llegar")
         assertEquals(BuscaContesta.ESPERAN, con().esperan(T).size); assertEquals("numero", con().esperan(T)[0].clase); con().saca(e(0).id, T); assertTrue(con().espera(e(99), T)); assertEquals(e(1).id, con().esperan(T)[0].id, "la más antigua, primero")
-        assertEquals(0, con().esperan(T + 9 * D).size)
+        assertEquals(listOf(BuscaContesta.ESPERAN, 0), listOf(7 * D - 1, 7 * D).map { con().esperan(T + it).size })
     }
 
     @Test fun lasPendientesTienenLimiteYSeOlvidanPorClase() {
@@ -201,6 +209,42 @@ class BuscaTopesTest {
 
     @Test fun laHoraCorregidaHaciaAtrasNoLasGuardaParaSiempre() {
         val lejos = T + 400 * D; con().apunta(pend(1), lejos); con().contestada(assertNotNull(toma(lejos)).id, lejos); con().apunta(pend(2), lejos)
-        assertNotNull(toma(T)); con().contestada(k(2), T); assertTrue(con().vista(k(1), T + 9 * D - 1)); assertFalse(con().vista(k(1), T + 9 * D))
+        assertNotNull(toma(T)); con().contestada(k(2), T); for (n in listOf(9L, 10L)) assertTrue(con().vista(k(1), T + n * D), "$n"); assertFalse(con().vista(k(1), T + 11 * D), "9 días desde que se vio que era de más tarde, y uno escondida")
+    }
+
+    // ----- la hora da un salto y se corrige: lo guardado sigue -----
+    /** La hora dice [ms], y el teléfono lleva [el] encendido desde T. */
+    private fun salto(ms: Long, el: Long, boot: Int = 1) = hora(ms, 10 + Math.floorDiv(ms - T, D).toInt(), 1000 * D + el, boot)
+    private fun llena() {
+        for (i in 0 until 3) con().apunta(pend(i), T); con().contestada(assertNotNull(toma(T)).id, T); con().abrePuerta("correo", "2026-12-27", h(T)); con().espera(BuscaContesta.Espera("e", "correo", "2026-12-27", T + 7 * D), T)
+    }
+    private fun estaTodo(t: BuscaHora, q: String = "") {
+        assertEquals(listOf(k(1), k(2)), con().pendientes(t), q); assertEquals(listOf(true, true, true, false), (0..3).map { con().vista(k(it), t) }, q); assertEquals(listOf("correo" to "2026-12-27"), con().puertas(t), q); assertEquals(listOf("e"), con().esperan(t).map { it.id }, q)
+    }
+
+    @Test fun unSaltoDeLaHoraNoBorraLoDeQuienEsBuscado() {
+        for (dias in listOf(20, 400, -20)) { disco = ""; llena(); assertTrue(con().tope(salto(T + dias * D, H))); con().toma(salto(T + dias * D, 2 * H), 0, false); estaTodo(salto(T + 3 * H, 3 * H), "$dias") }
+    }
+    @Test fun conLaHoraAdelantadaLoCaducadoNiSaleNiOcupa() {
+        llena(); val t = salto(T + 20 * D, H); assertTrue(con().pendientes(t).isEmpty() && con().puertas(t).isEmpty() && con().esperan(t).isEmpty()); assertEquals(listOf(k(1), k(2)), con().pendientes(t, todas = true)); assertEquals(1, con().esperan(t, todas = true).size)
+        assertNull(con().toma(t, 0, true)); assertTrue(con().vista(k(1), t), "escondida, pero no se contesta dos veces")
+        for (i in 10 until 10 + BuscaContesta.PENDIENTES) assertTrue(con().apunta(pend(i), t), "$i"); assertFalse(con().apunta(pend(999), t)); assertEquals(BuscaContesta.PENDIENTES, con().pendientes(t, todas = true).size)
+        for (i in 0 until BuscaContesta.ESPERAN) assertTrue(con().espera(BuscaContesta.Espera("f$i", "correo", "2027-01-16", T + 27 * D), t)); assertEquals(BuscaContesta.ESPERAN, con().esperan(t, todas = true).size)
+    }
+    @Test fun loCaducadoSeBorraTras24HorasEncendido() {
+        llena(); fun quedan(t: BuscaHora) = con().pendientes(t, todas = true).size
+        assertEquals(2, quedan(salto(T + 20 * D, H))); assertEquals(2, quedan(salto(T + 60 * D, 24 * H)), "la fecha no cuenta"); assertEquals(2, quedan(BuscaHora(70, T + 60 * D, H / 2, 2)), "apagado tampoco"); assertEquals(0, quedan(BuscaHora(70, T + 60 * D, H + 1, 2)))
+        assertFalse(con().vista(k(0), salto(T + 60 * D, 3 * H, 2)))
+    }
+    @Test fun variosSaltosNoSeSuman() {
+        llena(); for (v in 0L until 6L) { con().puede(salto(T + 20 * D, (10 * v + 1) * H)); con().puede(salto(T + (10 * v + 9) * H, (10 * v + 9) * H)) }; estaTodo(salto(T + 60 * H, 60 * H))
+    }
+    @Test fun unSaltoDeLaHoraNoBorraLaBusquedaNiSusLlaves() {
+        for (dias in listOf(20, 400, -20)) {
+            disco = ""; val rid = busca(1, T).rid!!; val otra = busca(2, T + H).rid!!; pide().cancela(otra, T + H); val s = salto(T + dias * D, 2 * H)
+            assertEquals(2, pide().guardadas(s).size, "sus llaves no se tiran"); pide().busca("correo", id(3, 32), s, id(77)) { true }
+            val t = salto(T + 3 * H, 3 * H); assertTrue(pide().abiertas(t).any { it.contentEquals(rid) }, "$dias"); assertTrue(pide().publicables(t).any { it.contentEquals(rid) }); assertTrue(pide().comprueba(rid, "r", t))
+            val y = pide().busca("correo", id(2, 32), t, id(78)) { true }; assertEquals(BuscaPide.YA, y.como, "la cancelada de hoy sigue: no le llegan dos"); assertContentEquals(otra, y.rid)
+        }
     }
 }

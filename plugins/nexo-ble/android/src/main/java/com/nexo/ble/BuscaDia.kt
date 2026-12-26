@@ -17,19 +17,42 @@ internal class BuscaDia(j: JSONObject?) {
     var total = j?.optLong("t") ?: 0L; private set
     /** Lo gastado en [desde] o después cuenta; lo de antes de [viejas] ya no contará nunca. */
     var desde = 0L; private set
+    /** Hay algo que apuntar aunque no se cambie nada más: ver [cuenta]. */
+    var apunta = false; private set
+    private var mucho = false
     val viejas get() = minOf(ini, total - DIA_MS + 1)
     fun json(): JSONObject = JSONObject().put("d", d).put("e", e).put("b", b).put("i", ini).put("t", total)
 
+    /** Suma lo encendido hasta [h]. Repetirlo con la misma hora no suma. */
+    fun pasa(h: BuscaHora) {
+        val otro = h.boot != b || h.el < e; val paso = if (otro) h.el else h.el - e
+        total += paso; e = h.el; b = h.boot; if (otro || paso >= APUNTA_MS) mucho = true
+    }
+    /**
+     * ¿Se conserva? PORQUÉ: la hora puede dar un salto (un relé con la fecha mal, un reinicio) y corregirse después; lo que se borra por ella ya no vuelve. Lo
+     * [caducada] se esconde, y se borra a las 24 horas ENCENDIDO de estar así. Lo que llegó después de ahora, tras 24 horas así, pasa a haber llegado cuando se vio.
+     */
+    fun cuenta(x: BuscaEdad, caducada: Boolean, ms: Long, llego: Boolean = true): Boolean {
+        x.viva = !caducada; val van = if (caducada) 1 else if (llego && x.at > ms) -1 else 0
+        if (van == 0) { if (x.raro != 0L) { x.raro = 0L; apunta = true }; return true }
+        if (x.raro * van <= 0) { x.raro = van * (total + 1); apunta = true; return true } // total + 1: el 0 es «nada raro»
+        val lleva = total + 1 - x.raro * van; if (lleva < DIA_MS) { if (mucho) apunta = true; return true }
+        apunta = true; if (caducada) return false
+        x.at = ms - lleva; x.raro = 0L; return true
+    }
+
     /** Pone [desde] al día. true = conviene guardar, aunque no se gaste nada, para no perder lo que lleva encendido. */
     fun mira(h: BuscaHora): Boolean {
-        val otro = h.boot != b || h.el < e; val paso = if (otro) h.el else h.el - e; val atras = h.hoy < d
-        total += paso; e = h.el; b = h.boot
+        pasa(h); val atras = h.hoy < d
         if (h.hoy > d) { d = h.hoy; total++; ini = total }
         desde = if (atras) maxOf(0L, total - DIA_MS + 1) else ini // nunca negativo: -1 es «sin contar»
-        return atras && (otro || paso >= APUNTA_MS)
+        return atras && mucho
     }
     private companion object { const val DIA_MS = 86_400_000L; const val APUNTA_MS = 600_000L }
 }
+
+/** Cuándo llegó algo ([at]) y desde cuándo su hora es rara ([raro]: BuscaDia.cuenta). [viva]: no ha caducado; lo demás está escondido, no borrado. */
+internal class BuscaEdad(var at: Long, var raro: Long = 0L) { var viva = true }
 
 /** Un texto en disco. PORQUÉ: SharedPreferences cambia lo que se lee aunque diga que no pudo escribir; al fallar se repone lo de antes. */
 internal class BuscaDisco(private val lee: () -> String, private val guarda: (String) -> Boolean) {

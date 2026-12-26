@@ -66,6 +66,9 @@ object BuscaFormato {
     /** Lo que mide el contenido de cualquier pregunta. */
     const val LARGO = (PREGUNTA + 2) / 3 * 4
 
+    /** Desde qué milisegundo una pregunta de esa hora ya no la abre [abrePregunta], por vieja. */
+    fun hasta(ts: Long): Long = (ts + TARDE_S + 1) * 1000
+
     /** null = no vale (no se dice por qué). [llave] = la del mes de [dia]. [futuras]: las que solo fallan por ser de más tarde que la hora de aquí se dan
      *  con [Pregunta.futura]: puede ser la de aquí la atrasada. */
     fun abrePregunta(contenido: String, llave: ByteArray, etiqueta: ByteArray, dia: String, ahoraMs: Long, futuras: Boolean = false): Pregunta? {
