@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '../..');
 // 14-12 (coordinador: S2 #3392 verde perdió ~30 min por tools/ci_fallos.sh): tools/ no va en la APK; solo cuentan las herramientas
 // que usan las pruebas o el CI (grep 'tools/' en tests/ y .github/). Si una prueba empieza a usar otra, va en esta lista.
-const TOOLS_PRUEBAS = new Set(['tools/diag_analyze.cjs', 'tools/diag_reader.cjs', 'tools/pagina16k.py']);
+const TOOLS_PRUEBAS = new Set(['tools/diag_analyze.cjs', 'tools/diag_reader.cjs', 'tools/pagina16k.py', 'tools/revisa_paquete.py']);
 // 14-12 16:49 MX (dueño: «si ya una parte la tiene aprobada, no lo tiene que volver a hacer»): las herramientas de PROCESO (cómo se elige,
 // se sube, se publica y se orquesta el CI) no cambian ni la APK ni lo que comprueba una prueba: un cambio en ellas en NEXOCHAT ya no
 // invalida una rev/* verde y aprobada (S9 50dd9ff y k 039fb77 quedaron bloqueadas por prepush.js y el workflow sin fail-fast).
