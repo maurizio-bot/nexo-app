@@ -1,7 +1,7 @@
-# Pendientes (cuenta única; la lleva coordinación) · corte 26-12 00:50 UTC, APK 3882
-Por hacer: **14** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **10** · total: **24**. El detalle de cada una, en COLA_S y COLA_F.
+# Pendientes (cuenta única; la lleva coordinación) · corte 26-12 02:50 UTC, APK 3885
+Por hacer: **13** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **10** · total: **23**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (8):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-161 (desplegar el servicio) · F-189 (dos enlaces Bluetooth a la vez: cuenta corregida, en espera de datos) · F-191 (bajar datos y batería; la medida salió en la 3877 y el latido del Wi-Fi en la 3879) · F-192 (internet prestado: reconocer al mismo teléfono)
+- **Mensajes, llamadas y caminos (7):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-161 (desplegar el servicio) · F-189 (dos enlaces Bluetooth a la vez: cuenta corregida, en espera de datos) · F-191 (bajar datos y batería; la medida salió en la 3877 y el latido del Wi-Fi en la 3879)
 - **Pantallas, medidas y textos (2):** F-102 (medir en teléfonos) · D-23b (26-12)
 - **Funciones nuevas, en marcha (10; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-11 · D-16 · D-19 · D-20 · F-39 · F-104 · F-106 · F-159 (guardar y llevar copias)
 
