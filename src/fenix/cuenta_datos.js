@@ -6,7 +6,7 @@
  *    ANTES de arrancar la app: los contactos van directos a su archivo porque el vault aún no está abierto).
  */
 import { _plugin, _nid, _load, _save } from './fenix_util.js';
-import { valeDeCopia } from '../core/senal/vale.js'; import { selloCopia, selloDeCopia } from '../core/senal/servicio.js'; import { e2eMyPublicKey } from '../vault/e2e_crypto.js'; // F-104
+import { valeDeCopia } from '../core/senal/vale.js'; import { selloCopia, selloDeCopia } from '../core/senal/servicio.js'; import { senalCopia, senalDeCopia } from '../core/senal/senalar.js'; import { e2eMyPublicKey } from '../vault/e2e_crypto.js'; // F-104
 import { blockedIds, traeBloqueados } from '../ui/bloqueo.js';
 
 var IDENTITY_FILE = 'nexo_e2e_identity.json';
@@ -55,6 +55,7 @@ export async function cuentaLeer(ble, list) {
   var acc = { v: 1, nexoId: String((ble && ble.localNexoId) || ''), name: (ble && ble.localDeviceName) || '', identity: id, ratchet: rat, contacts: cuentaContactos(list), rid2g: _ridLeer() };
   var bl = blockedIds().slice(0, 500); if (bl.length) acc.blq = bl; // los bloqueados (25-12): al final y solo si hay, para no cambiar la copia de los demás
   var sn = selloCopia(e2eMyPublicKey()); if (sn) acc.sn = sn; // F-104: su sello de fecha (otro diría que la cuenta es nueva)
+  var sq = senalCopia(); if (sq) acc.sq = sq; // y lo que señaló, para poder quitarlo
   return acc;
 }
 
@@ -95,6 +96,7 @@ export async function cuentaEscribirLlaves(acc, save, o) {
   await save(NEXO_ID_FILE, nx);
   await save(NEXO_ID_BAK, nx); // 07-12: su copia también (si al arrancar el archivo tarda en leerse, la copia no debe dar el NEXO ID viejo)
   if (Array.isArray(acc.blq)) traeBloqueados(acc.blq);
+  senalDeCopia(acc.sq); // F-104
   if (o && o.sinLlaves) return;
   selloDeCopia(acc.sn); // F-104: es de esta identidad
   await save(IDENTITY_FILE, acc.identity);

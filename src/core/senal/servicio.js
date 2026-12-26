@@ -41,11 +41,16 @@ function _guarda() {
   try { localStorage.setItem(KEY, s); } catch (e) {}
   if (p && typeof p.saveToFile === 'function' && !_guard.hold()) { try { Promise.resolve(p.saveToFile({ filename: FILE, content: s })).catch(function() {}); } catch (e) {} }
 }
+/** El estado guardado (lo comparte senalar.js) y guardarlo. */
+export function senalEstado() { return _s(); }
+export function senalGuarda() { _guarda(); }
+/** La clave pública del servicio, que viene también con cada pregunta: así comprueba sellos quien aún no tiene el suyo. */
+export function senalPublica(p) { if (P_RE.test(p)) _s().p = p; }
 /** Pruebas: como al abrir la app de nuevo. */
 export function reiniciaSenal() { _st = null; _guard = null; _pide = null; _s(); return _carga; }
 
 /** Una pregunta al servicio → { status, d }. Con «Usar Tor siempre» no sale (por ahí no vuelve la respuesta, y directo no va nunca). */
-async function _pregunta(net, cuerpo) {
+export async function senalPregunta(net, cuerpo) {
   var url = net.senderUrl(), corta = null;
   if (!url || net.torAlways() || typeof fetch !== 'function') return null;
   try {
@@ -68,7 +73,7 @@ export function pideFecha(net, pk) {
 async function _pideYa(net, pk) {
   _s(); await _carga;
   var st = _s(), ya = Date.now(); if (selloMio(pk) || (st.no && ya < st.no && st.no - ya <= ESPERA_NO_MS)) return;
-  var r = await _pregunta(net, { fecha: huella(pk) }); if (!r) return;
+  var r = await senalPregunta(net, { fecha: huella(pk) }); if (!r) return;
   var x = { d: r.d.d, f: r.d.f, h: huella(pk) }, p = r.d.p; st = _s();
   if (selloOk(x) && P_RE.test(p) && await _firmado(p, pk, x)) { st.sd = x; st.p = p; delete st.no; } else st.no = Date.now() + (r.status ? ESPERA_NO_MS : ESPERA_RED_MS);
   _guarda();
