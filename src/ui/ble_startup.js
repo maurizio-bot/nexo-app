@@ -2,7 +2,7 @@ import { smDe } from './sello_marcas.js'; import { rtDe } from './sello_oculto.j
 import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCounter, _saveSeqCounter, _loadDeviceUUID, _generateUUID, _lanId, _netId, _getContactByUUID, _safeDispatchEvent, _getOrCreateNexoId, _hasNativeMethod, _safeNativeCall, _isBLEContact, BLE_STATES } from './ble_helpers.js';
 import { retVuelve } from './rx_retenidos.js';
 import { e2eAckKey } from '../vault/e2e_crypto.js';
-import { nexoIdNotice, nexoIdNoticeDone, _vaultLoadMessages, _isResendable } from './ble_helpers.js';
+import { nexoIdNotice, nexoIdNoticeDone, _vaultLoadMessages, _isResendable, _pendMaybe } from './ble_helpers.js';
 import { _showInfoToast } from './toast.js';
 import { isBlocked } from './bloqueo.js';
 import { pushAvisosSiCambio } from './chat_hide_preview.js';
@@ -37,9 +37,11 @@ function _huecoVigila(self, nx, sinCamino, ahora) {
       var hh = self._rutaHechos(nx);
       if (hh.ble || hh.lan || hh.net || hh.gw || (self.relay && typeof self.relay.relayHop === 'function' && self.relay.relayHop(nx))) return;
       // lo pendiente, como lo carga la vuelta de reenvío (ble_messages._resendPendingMessages)
-      var getP = typeof window !== 'undefined' && typeof window.vaultGetPendingMessages === 'function' ? window.vaultGetPendingMessages(nx)
-        : _vaultLoadMessages(nx).then(function(ms) { return (ms || []).filter(function(x) { return _isResendable(x, nx); }); });
-      getP.then(function(p) {
+      _pendMaybe(nx).then(function(tiene) { // F-191: con cada contacto lejos y cada 20 s se leía su historial entero solo para esta línea
+        if (!tiene) return null;
+        return typeof window !== 'undefined' && typeof window.vaultGetPendingMessages === 'function' ? window.vaultGetPendingMessages(nx)
+          : _vaultLoadMessages(nx).then(function(ms) { return (ms || []).filter(function(x) { return _isResendable(x, nx); }); });
+      }).then(function(p) {
         if (m.get(nx) === e && p && p.length) _anom({ tipo: 'HUECO', nx: nx, sinCaminoMs: Date.now() - e.desde, cola: p.length });
       }).catch(function() {});
     } catch (er) {}
