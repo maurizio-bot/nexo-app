@@ -23,6 +23,7 @@ function _b64e(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.f
 function _b64d(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 import { agEtapa } from './agregar_diag.js'; // chico 9
 import { llegaFuera, meTiene } from './sin_mi.js'; // F-90
+import { isBlocked } from './bloqueo.js'; // F-104
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var RETRY_MS = [900, 3000, 8000];   // la solicitud se repite si aún no contestan (el enlace puede tardar en quedar listo)
@@ -232,6 +233,7 @@ export const BLE_NEARREQ_METHODS = {
     if (mapped && _normId(mapped) !== nx) { console.warn('[ADD] Solicitud de cerca que dice ser de ' + nx + ' por la conexión de ' + _normId(mapped) + ': descartada'); return; } // i18n-ok: registro
     if (p.k === 'req' && proof && typeof p.nn === 'string' && p.nn.length <= 40) { self._nearReqNn = self._nearReqNn || {}; self._nearReqNn[nx] = p.nn; }
     if (proof) meTiene(self, nx, pk, p.ts, p.k === 'req'); // F-90
+    if (isBlocked(nx)) { console.log('[BLOQUEO] Solicitud de cerca de ' + nx + ' (bloqueado): descartada'); return; } // F-104: ni se agrega ni se le contesta, aunque yo también se la hubiera mandado
     var name = typeof p.nm === 'string' ? p.nm.trim().substring(0, 40) : '';
     var known = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
     // 08-12 (APK 3246 en rojo, ridsecreto.js): un contacto que quedó SIN clave (ver ble_receive.js, «sin id») no la recibía nunca por aquí
@@ -249,7 +251,7 @@ export const BLE_NEARREQ_METHODS = {
       }
       var mine = self._nearOut(nx);
       self._nearAuto().then(function(auto) {
-        if (_isBLEContact(nx)) return;
+        if (_isBLEContact(nx) || isBlocked(nx)) return;
         // los dos se pidieron a la vez (o el simulador): quedan agregados
         // S9 (validador n1): agregar solo (a la vez o el simulador) pide la prueba de posesión; sin ella, a la bandeja (a mano)
         if (proof && (auto || (mine && (!mine.pk || mine.pk === pk)))) {
@@ -315,7 +317,7 @@ export const BLE_NEARREQ_METHODS = {
     var self = this, out = self._nearOut(nx), kxp = self._kxPeers && self._kxPeers.get(nx);
     var wA = self._nearAccT && self._nearAccT[nx];
     if (wA && kxp && kxp.pk) wA.fin(); // F24: su aceptación esperaba este kx: se decide ya (misma regla S9)
-    if (!out || !out.near || !out.accPk || !out.accOk || !kxp || !kxp.pk || kxp.cf || _isBLEContact(nx)) return; // S9: solo con su prueba de posesión
+    if (!out || !out.near || !out.accPk || !out.accOk || !kxp || !kxp.pk || kxp.cf || _isBLEContact(nx) || isBlocked(nx)) return; // S9: solo con su prueba de posesión
     if (kxp.pk !== out.accPk) { console.warn('[ADD] ' + nx + ': su kx trae otra llave que su aceptación: sigue en la bandeja'); return; } // i18n-ok: registro
     var trA = self._addTrace && self._addTrace[nx];
     console.log('[ADD] ' + nx + ' aceptó la solicitud de cerca (su kx llegó después, misma llave): agregado' + (trA ? ' en ' + Math.round((Date.now() - trA.t0) / 100) / 10 + ' s, cortes del enlace en medio ' + trA.cuts : '')); // i18n-ok: registro
