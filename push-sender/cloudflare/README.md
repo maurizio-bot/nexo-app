@@ -94,4 +94,6 @@ Sin los secretos contesta 503 y todo lo demás sigue igual.
 
 ## Seguridad / antiabuso
 - Tope de 8 toques / 5 min por token, compartido (Durable Object `WAKE_GUARD`); sin él, best-effort en memoria.
+- Lo vencido se borra con la alarma de cada teléfono: horas de los toques, 5 min después del último; boletos retirados, a los 160 días. Lo que
+  dejó la versión anterior se limpia la primera vez que se toca ese teléfono (Cloudflare no deja recorrer los objetos desde el servicio).
 - 14A: con el sello, lo que conocen los contactos es el sello (no el token); con `ONLY_SEALED=1` solo vale el sello.
