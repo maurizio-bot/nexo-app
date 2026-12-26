@@ -5,6 +5,7 @@
 //  M3  efecto sobre el Wi-Fi normal: seguía conectado / cambió de canal / se cayó / no había Wi-Fi
 //  M4  por qué sí o no Wi-Fi Direct en un archivo (_whyNot): tamaño, Bluetooth lento (MTU 23), el otro no lo anuncia, sin enlace, ocupado, castigo, Wi-Fi apagado…
 //  M5  recibir: un fallo del socket («Accept timed out») y un archivo grande que termina mal quedan con su causa; uno bueno suma «salió»
+//  M9  (F-107) si falla con el grupo ya montado, también: banda y causa por su nombre
 //  M8  (F-107) canal: en cada intento, la banda del grupo y la del Wi-Fi (¿DFS?) con su resultado; por send() y por la oferta recibida de verdad
 //  M6  nada se anota si lo que llega no es válido, y sin window.NEXO_noteWd nada se rompe
 // Contraprueba 3257: no existía usageNoteWd.
@@ -127,6 +128,16 @@ const { importSrc } = require('./srcmod');
     const dijo = oferta(w9, 'c4').then(() => oferta(w9, 'c4')); w9.handle({ type: 'wq', id: 'c4', size: 50000, meta: {}, from: 'nx1aaaaaaa' }, dev); await dijo;
     const L8 = lines(); r.M8_linea = (L8.split('\n').find((l) => /canal/.test(l) && /grupo en/.test(l)) || '');
     r.M8_canal = /grupo en 2,4 GHz con Wi-Fi en 5 GHz DFS: 1 de 1/.test(L8) && /grupo en 5 GHz DFS con Wi-Fi en 5 GHz DFS: 0 de 1/.test(L8) && /grupo sin montar con Wi-Fi en 5 GHz: 0 de 1/.test(L8) && !/sin Wi-Fi: /.test(L8);
+    // M9 (F-107): el grupo SÍ se montó y falló lo de después (S23, 24-12: «otro», sin banda). Se apunta su banda y la causa por su nombre
+    const montado = { ssid: 's', passphrase: 'p', port: 1, groupMhz: 5745, groupMs: 200, attempts: 1 };
+    const recibe = async (id, prep) => { const w2 = nuevo({ apMhz: 5745 }); plug.NexoBLE = { wifiDirectHost: () => { prep(w2, id); return Promise.resolve(montado); }, wifiDirectCancel: () => Promise.resolve() }; const n0 = notas9.length; w2._ctl = () => Promise.resolve(); w2.handle({ type: 'wq', id, size: 50000, meta: {}, from: 'nx1aaaaaaa' }, dev); for (let i = 0; notas9.length === n0; i++) { if (i > 20000) throw new Error("sin nota en " + id); await new Promise((x) => setImmediate(x)); } return notas9[n0]; };
+    const nota9 = global.window.NEXO_noteWd, notas9 = []; global.window.NEXO_noteWd = (ev, o) => { if (ev === 'fail') notas9.push(o); return nota9(ev, o); };
+    const sinClaves = await recibe('c5', (w2) => { w2._ctl = (d, m) => m.type === 'wa' ? Promise.reject(new Error('GATT 133')) : Promise.resolve(); });
+    const cancelado = await recibe('c6', (w2, id) => { (w2._cancelled = w2._cancelled || new Set()).add(id); });
+    global.window.NEXO_noteWd = nota9;
+    r.M9_notas = JSON.stringify([sinClaves, cancelado].map((o) => [o.cause, o.g, o.ap]));
+    r.M9_banda = sinClaves.g === 5745 && sinClaves.ap === 5745 && cancelado.g === 5745;
+    r.M9_causa = sinClaves.cause === 'grupo listo, pero no se le pudo avisar al otro' && cancelado.cause === 'lo canceló quien envía';
     ble.ackSystem = ackAntes;
 
     // M6: robustez
@@ -136,7 +147,7 @@ const { importSrc } = require('./srcmod');
     const b6 = lines(); us.usageNoteWd('cosa-rara', {}); us.usageNoteWd('xfer', { bytes: -1, ms: 0 }); us.usageNoteWd('group', {});
     r.M6 = ok6 && lines() === b6;
   } finally { console.log = olog; console.warn = owarn; }
-  const ok = Object.keys(r).filter((k) => !/^(prueba|resultado|M3_lineas|M5_lineas|M8_linea)$/.test(k)).every((k) => r[k] === true);
+  const ok = Object.keys(r).filter((k) => !/^(prueba|resultado|M3_lineas|M5_lineas|M8_linea|M9_notas)$/.test(k)).every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('WDMEDIDAS ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
