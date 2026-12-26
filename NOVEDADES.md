@@ -14,6 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al cerrar y abrir la app, ya no se vuelven a bajar los mensajes que tu teléfono ya tenía: menos datos y batería.
+</es-419>
+<it-IT>
+- Quando chiudi e riapri l'app, non si riscaricano più i messaggi che il telefono aveva già: meno dati e batteria.
+</it-IT>
+<en-US>
+- When you close and reopen the app, messages your phone already had are no longer downloaded again: less data and battery.
+</en-US>
+<pt-BR>
+- Ao fechar e abrir o app, as mensagens que seu celular já tinha não são baixadas de novo: menos dados e bateria.
+</pt-BR>
+<fr-FR>
+- Quand tu fermes et rouvres l'app, les messages que ton téléphone avait déjà ne sont plus retéléchargés : moins de données et de batterie.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3926 (F-211, F-213 y F-214; 26-12-2026)
+<es-419>
 - Con contactos lejos y mensajes pendientes, la app deja de releer los chats cada segundo: menos procesador, batería y calor.
 - El teléfono se duerme antes después de recibir un mensaje.
 - Las actualizaciones siguientes pesan unos 12 MB menos en teléfonos de 64 bits (casi todos).
@@ -38,9 +58,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Le téléphone se rendort plus tôt après avoir reçu un message.
 - Les prochaines mises à jour pèsent environ 12 Mo de moins sur les téléphones 64 bits (presque tous).
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3924 (F-208 y F-210; 26-12-2026)
 <es-419>
