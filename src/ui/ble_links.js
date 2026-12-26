@@ -16,7 +16,7 @@ import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_au
 import { cuentaVieja } from './cuenta_vieja.js'; // F-79
 import { miraAviso } from '../net/gw_texto.js';
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
-import { rxTandaRed } from './rx_disco.js'; // F-73, F-168
+import { rxTandaRed } from './rx_disco.js'; import { rxTelefono } from '../core/late_ts.js'; // F-73, F-168; F-201
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
 import { causaCambio as dv2c } from '../core/ruta/diag_v2.js'; // Grande 17 E1: causa corta (error:<tipo>) para la línea CAMB ej=relink
 // S8 (seguridad, P-16): ¿el secreto (is) que trae la solicitud es el de MI enlace con ese código? Comparación en tiempo constante.
@@ -269,13 +269,14 @@ export const BLE_LINK_METHODS = {
     });
   },
 
+  // F-201: tn.rx = cuándo lo recibió el TELÉFONO con la app detrás; es la hora de llegada, no la de abrir la app
   // grp (06-12, group_sobre.js): llegó dentro del sobre de un grupo, con la firma de quien lo manda ya comprobada (va sin cifrar por pareja)
   // tn (F-168) = { at: cuándo lo mandó el otro, y si sale de una tanda del nativo, t y ev }. Sus trozos esperan a que esté entera y vuelven a entrar
   // aquí con tz = { guardado, at, ts }
   _onNetPayload(nexoId, content, grp, tn, tz) {
     var self = this;
     if (!tz && rxTandaRed(self, tn, nexoId, content)) return;
-    var data = { deviceId: _netId(nexoId), content: content, data: content, source: 'net', timestamp: (tz && tz.ts) || Date.now(), reassembled: true };
+    var data = { deviceId: _netId(nexoId), content: content, data: content, source: 'net', timestamp: (tz && tz.ts) || rxTelefono(tn) || Date.now(), reassembled: true };
     if (tz) { data.entero = tz.guardado; data.medio = !tz.guardado; }
     if (tz || tn) data.rxAt = (tz || tn).at;
     if (grp === true) data.grpSobre = true; else usoPaquete(content); // F-82
@@ -680,6 +681,15 @@ export const BLE_LINK_METHODS = {
     var woke = !!(this.net && typeof this.net.wakeFor === 'function' && this.net.wakeFor(nx, why));
     if (woke) this._wakingPeer = { nx: nx, t: Date.now() };
     return woke ? 'waking' : via;
+  },
+
+  // F-161: al abrir el chat, sin haber escrito nada: se toca si no hay enlace vivo o si le queda algo mío sin confirmar. Con Bluetooth o internet
+  // vivos y nada pendiente no hay nada que entregar (al adjuntar o grabar, y con cada mensaje, se toca igual), y Google baja la prioridad de los
+  // toques que no acaban en un aviso.
+  _wakeAlAbrir(nexoId) {
+    var self = this, via = self.linkOf(_normId(nexoId)), why = 'al abrir el chat'; // i18n-ok: registro
+    if (via !== 'bluetooth' && via !== 'internet') { self._wakeSleepingPeer(nexoId, why); return Promise.resolve(); }
+    return Promise.resolve(self._wakeStuckPending(_normId(nexoId))).then(function(p) { if (p) self._wakeSleepingPeer(nexoId, why); });
   },
 
   // P2: ¿estamos esperando que ESTE contacto despierte (toque lanzado hace poco y aún sin enlace)? La interfaz lo usa para

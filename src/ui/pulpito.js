@@ -91,7 +91,7 @@ export function pulpitoAlCambiar(f) { _ajusta = f; }
  *  el símbolo del camino (que se aparta mientras tanto): el nombre no se encoge ni se mueve. */
 export function pulpitoSitio(finNombre, botones, camino) {
   if (!_svg) return;
-  var cabe = finNombre + 8 + 42 <= botones - 4;
+  var cabe = finNombre + 8 + 24 <= botones - 4;
   _svg.style.left = Math.round(cabe ? finNombre + 8 : camino) + 'px';
   _svg.parentNode.classList.toggle('pulpo-izq', !cabe && _on);
 }

@@ -256,7 +256,7 @@ object NetBgHome {
     // silent = su chat está abierto en un parpadeo a segundo plano (3172, lo decide la app viva); sin la app, false.
     // 3254: how = por dónde llegó (para el registro): «por internet» o «por Bluetooth sin la app» (BleSinApp)
     fun notifyMessage(ctx: Context, nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean, silent: Boolean,
-                      how: String = "por internet", paquete: String = "", dudoso: Boolean = false, groupName: (String) -> String?) {
+                      how: String = "por internet", paquete: String = "", dudoso: Boolean = false, repaso: Boolean = false, groupName: (String) -> String?) {
         // SEG-5 (07-12): sin quién ni grupo (sobre de grupo sin firma de su etiqueta, NetBg.onGrpEvent): el aviso que no promete nada
         if (nx.isEmpty() && group.isEmpty() && !isCall) {
             if (silent) return
@@ -266,7 +266,7 @@ object NetBgHome {
         // Bloqueo (dueño 24-11): de un contacto bloqueado, fuera de un grupo, ni aviso ni llamada (la app tampoco lo guarda)
         MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) })
         if (MutedChats.ignores(nx, group) || (group.isEmpty() && MutedChats.deEntonces(nx, msgId))) { log(ctx, "sobre de $nx (msgId $msgId): contacto bloqueado o eliminado: sin aviso"); return }
-        val seen = !isCall && SeenMsgs.has(ctx, msgId, nx)
+        val seen = !isCall && !repaso && SeenMsgs.has(ctx, msgId, nx) // repaso (F-200): el aviso que se calló en el parpadeo; que la app ya lo guardara no lo quita
         if (group.isNotEmpty() && !isCall && !seen && !silent && MsgNotifier.get(ctx).callaOculto(group, nx, msgId)) return // D-11: aunque no se sepa su nombre
         val gname = if (isCall || seen || silent) null else groupName(group)
         // 3219: chat o grupo silenciado (la lista la da la app; sin la app, la de lo guardado)
@@ -288,11 +288,11 @@ object NetBgHome {
             // 3076: un mensaje de GRUPO avisa en el grupo, con su nombre y quién lo manda (como por Bluetooth: notifyMessage)
             NetBgSaved.Notice.GROUP -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how (grupo $group)")
-                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, MutedChats.firma(nx, name) + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, nx, dudoso) } // D-8b
+                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, MutedChats.firma(nx, name) + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, if (repaso) AvisoBotones.Viene.REPASO else AvisoBotones.Viene.TELEFONO, nx, dudoso, group) } // D-8b
             }
             NetBgSaved.Notice.CHAT -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how")
-                AvisoLector.conTexto(ctx, nx, msgId, paquete) { MsgNotifier.get(ctx).message(if (dudoso && peek()?.nameOf(nx) == null) "nexo_jump" else nx, name, msgId, it, true, nx, dudoso) } // D-8
+                AvisoLector.conTexto(ctx, nx, msgId, paquete) { MsgNotifier.get(ctx).message(if (dudoso && peek()?.nameOf(nx) == null) "nexo_jump" else nx, name, msgId, it, if (repaso) AvisoBotones.Viene.REPASO else AvisoBotones.Viene.TELEFONO, nx, dudoso, group) } // D-8
             }
         }
     }
@@ -339,10 +339,11 @@ object NetBgHome {
     // ===== Guardar (lo llama la app: netBgConfigImpl / setAckKeysImpl, con SU AtRestStore: el mismo cerrojo que su migración) =====
     fun saveConfig(ctx: Context, st: AtRestStore, cfg: NetBgSaved.Config) = save(ctx) { NetBgSaved.saveConfig(st, writer, cfg) }
     fun saveAck(ctx: Context, st: AtRestStore, keys: Map<String, ByteArray>, desde: Map<String, Long>, miembros: Map<String, SobreOculto.Miembro>, retos: Set<String>) = save(ctx) { NetBgSaved.saveAck(st, writer, keys, desde, miembros, retos) }
-    fun saveMute(ctx: Context, st: AtRestStore, m: Map<String, Long>) = save(ctx) { MutedChats.save(st, writer, m) } // 3219
+    fun saveMute(ctx: Context, st: AtRestStore, m: Map<String, Long>) = save(ctx) { MutedChats.segura && MutedChats.save(st, writer, m) } // 3219; F-196: sin haber podido leerla, no se escribe encima
     fun saveAviso(ctx: Context, st: AtRestStore, a: AvisoTexto.Ajuste): Boolean { var ok = false; save(ctx) { val n = AvisoTexto.save(st, writer, a); ok = true; n }; return ok } // F-72
     /** Bloqueo (dueño 24-11): el servicio sin la app (BleSinApp) lee los silenciados y bloqueados guardados antes de clasificar lo que llega. */
-    fun loadMuted(ctx: Context) { loadAck(ctx); try { MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) }) } catch (e: Throwable) { } }
+    fun loadMuted(ctx: Context) { loadAck(ctx); try { MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) }) } catch (e: Throwable) { }; AvisoBotonesHome.mudosPendientes(ctx) }
+    fun loadAviso(ctx: Context) { try { AvisoTexto.ensureLoaded { store(ctx).read(AvisoTexto.FILE) } } catch (e: Throwable) { } }
     fun loadAck(ctx: Context) { try { SobreOculto.asegura { store(ctx).read(NetBgSaved.ACK_FILE) } } catch (e: Throwable) { } }
     /** D-8: lo guardado por la app, para AvisoLector (solo lectura). */
     fun lee(ctx: Context, name: String): String? = store(ctx).read(name)
@@ -456,7 +457,7 @@ object NetBgHome {
         SobreOculto.olvida(); GwVecinos.olvida(); SelloMarcas.desde.clear(); OutboxChallenge.nuevos.clear() // (NexoBlePlugin.ackKeys es SobreOculto.claves)
         NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
-        AvisoTexto.clear(); ProgramadosHome.olvida(ctx) // F-72; D-5
+        AvisoTexto.clear(); ProgramadosHome.olvida(ctx); AvisoBotonesHome.libro(ctx).olvida() // F-72; D-5; F-196
         if (withoutApp) { withoutApp = false; wifiHold(ctx, false) }; NetDatosHome.revisa()
     }
 

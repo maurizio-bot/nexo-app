@@ -37,6 +37,7 @@ class NexoFcmService : FirebaseMessagingService() {
         // SEG-1 (07-12): la llave de boletos (llega con el sello, solo a este teléfono): con ella la app da a cada contacto su boleto
         const val PREF_SEAL_K = "seal_k"
         fun sealKeyOk(k: String?): Boolean = k != null && k.length in 40..64 && k.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+        const val PREF_TOQUE_OK = "toque_ok" // F-161: el último toque con el que despertó bien
         const val PREF_DEG_AT = "deg_at"; const val PREF_OK_AT = "ok_at"
         // ¿Los toques de este teléfono llegan degradados? (el último toque de alta prioridad llegó normal, hace < 7 días)
         fun degradado(ctx: Context): Boolean = try {
@@ -82,7 +83,10 @@ class NexoFcmService : FirebaseMessagingService() {
             else nlog("Sello del toque no válido: ignorado", "WARN")
             return
         }
-        nlog("Despierta recibido (data=${message.data.size}, prio=${message.priority}/${message.originalPriority})")
+        // F-161: el toque guardado que ya se atendió no despierta otra vez ni deja línea; los demás dicen cuánto los tuvo Google
+        val prefsT = try { getSharedPreferences(PREFS, Context.MODE_PRIVATE) } catch (e: Exception) { null }
+        if (FcmWakePolicy.yaAtendido(message.data["g"], prefsT?.getLong(PREF_TOQUE_OK, 0L) ?: 0L)) return
+        nlog(FcmWakePolicy.linea(message.sentTime, System.currentTimeMillis(), message.data["g"] != null, message.priority, message.originalPriority))
         // Fase 1 (contrato B.5.6): ¿Android degradó el toque (pedido ALTA, entregado NORMAL)? Se anota; la app lo anuncia en el saludo y los
         // contactos solo tocan para llamadas y el primer pendiente (cada toque de más gasta el cupo de FCM y empeora los siguientes).
         try {
@@ -119,7 +123,13 @@ class NexoFcmService : FirebaseMessagingService() {
         //    Solo si el servicio no pudo arrancar (sin él no baja nada) queda un aviso que no promete un mensaje.
         //    3192: y si nadie puede escuchar internet (sin configuración guardada o no arrancó): tampoco bajaría nada.
         if (FcmWakePolicy.noticeAfterWake(started, canListen)) try { wakeNotice() } catch (e: Throwable) { nlog("Aviso de despertar: ${e.message}", "WARN") }
-        else nlog("Despierto: sin aviso (lo pone el mensaje cuando llegue)")
+        // F-161: atendido solo si 15 s después sigue vivo y con algún relé conectado (si el fabricante lo mata antes, el guardado lo despierta)
+        val n = message.data["n"]?.toLongOrNull() ?: 0L
+        if (n > 0 && canListen && prefsT != null) try {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                try { if (NetBgHome.peek()?.openUrls()?.isNotEmpty() == true && n > prefsT.getLong(PREF_TOQUE_OK, 0L)) prefsT.edit().putLong(PREF_TOQUE_OK, n).apply() } catch (e: Exception) { }
+            }, 15000)
+        } catch (e: Exception) { }
     }
 
     private fun wakeNotice() {

@@ -18,7 +18,7 @@ function fakeNs() {
   return {
     idFromName: (n) => n,
     get: (id) => {
-      if (!objs.has(id)) { const m = new Map(); objs.set(id, new WakeGuard({ storage: { get: async (k) => m.get(k), put: async (k, v) => { m.set(k, v); } } })); }
+      if (!objs.has(id)) { const m = new Map(); objs.set(id, new WakeGuard({ storage: { setAlarm: async () => {}, delete: async (k) => m.delete(k), get: async (k) => m.get(k), put: async (k, v) => { m.set(k, v); } } }, env)); }
       const o = objs.get(id);
       return { fetch: (u, init) => o.fetch(new Request(u, init)) };
     },

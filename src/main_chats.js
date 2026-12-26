@@ -1,5 +1,5 @@
 import { loadRemoved } from './ui/eliminados.js'; // F-90
-import { initSinSello } from './ui/sello_oculto.js'; import { esNotas } from './ui/notas.js'; import { programadosInstala } from './ui/programados.js'; import { installProgramadosUi } from './ui/programados_ui.js'; import { latigoLlega, installLatigo } from './ui/latigo.js'; // D-2, D-5, D-9
+import { initSinSello } from './ui/sello_oculto.js'; import { esNotas } from './ui/notas.js'; import { programadosInstala } from './ui/programados.js'; import { avisoBotonesInstala } from './ui/aviso_botones.js'; import { installProgramadosUi } from './ui/programados_ui.js'; import { latigoLlega, installLatigo } from './ui/latigo.js'; // D-2, D-5, D-9
 import { rxClave } from './core/id_autor.js'; import { meMenciona } from './ui/menciones_texto.js'; import { mencionesOn } from './ui/chat_mute.js'; import { isBlocked } from './ui/bloqueo.js'; // D-1
 import { rxMarca, rxTrasGuardar } from './ui/rx_disco.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
@@ -274,7 +274,7 @@ function _handleIncomingMessage(msg) {
     // archivos, que no pasan por ble_messages): si el otro lo reenvía con esta app cerrada, no sale «Mensaje nuevo»
     if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId, senderUUID); } catch (e) {} }
     _renderMessage(msg);
-    latigoLlega(senderUUID, msg); // D-9
+    var suenaLatigo = latigoLlega(senderUUID, msg) === true; // D-9
     if (window.NEXO.app && typeof window.NEXO.app.onMessage === 'function') {
       try { window.NEXO.app.onMessage(msg); } catch (omErr) {}
     }
@@ -297,7 +297,7 @@ function _handleIncomingMessage(msg) {
       // recupera es VIEJO y se coloca en su fecha (arriba en el chat): ni aviso ni no-leído, que no parezca un mensaje nuevo
       if (msg._syncOld) quiet = true;
       _notifier.incoming(grpN ? { cid: grpN.id, msgId: nId, name: grpN.name, preview: (esOculto(senderId) ? '' : who + ': ') + pvw, quiet: quiet, mencion: mencionesOn(grpN.id) && !isBlocked(senderId) && meMenciona(msg.content, localUUID) } // D-1
-        : { cid: senderId, msgId: nId, name: who, preview: pvw, quiet: quiet });
+        : { cid: senderId, msgId: nId, name: who, preview: pvw, quiet: quiet, yaSuena: suenaLatigo });
     }
   } catch (err) {
     console.warn('[MAIN] _handleIncomingMessage error:', err && err.message);
@@ -473,7 +473,7 @@ async function initializeNexoApp() {
         biEarly.setAckSystem(ackEarly);
         console.log('[MAIN] BleAckSystem vinculado EARLY');
         installProgramadosUi(); // D-5
-        programadosInstala(ackEarly._whenMyNx().then(function() { var g = biEarly.groups; return !g || g.loaded !== false ? null : new Promise(function(si) { g.whenLoaded('programados', si); }); }));
+        avisoBotonesInstala(programadosInstala(ackEarly._whenMyNx().then(function() { var g = biEarly.groups; return !g || g.loaded !== false ? null : new Promise(function(si) { g.whenLoaded('programados', si); }); }))); // F-196: después, con contactos y grupos leídos
       } else {
         console.warn('[MAIN] BleAckSystem NO vinculado: bleInterface no disponible');
       }

@@ -37,8 +37,9 @@ r.nada_a_google = sent.length === n0;
 r.crudo_en_transicion = (await post(env, { to: TOK.replace('x', 'y') })).status === 200;
 r.crudo_rechazado_estricto = (await post(Object.assign({ ONLY_SEALED: '1' }, env), { to: TOK.replace('x', 'z') })).status === 403;
 r.sello_en_estricto = (await post(Object.assign({ ONLY_SEALED: '1' }, env), { to: SEALED })).status === 200;
-// 5) sin WAKE_KEY: el sello no está disponible (503) y un sellado no se abre
-r.sin_clave_503 = (await post({ SA_B64 }, { seal: TOK.replace('x', 'w') })).status === 503;
+// 5) F-161: sin WAKE_KEY la clave sale de la llave de Google: el sello funciona, y el sellado con otra clave no se abre
+r.sin_clave_tambien = (await post({ SA_B64 }, { seal: TOK.replace('x', 'w') })).status === 200;
+r.otra_clave_403 = (await post({ SA_B64 }, { to: SEALED })).status === 403;
 // 6) error interno sin detalles
 globalThis.fetch = async () => { throw new Error('secreto: detalle interno'); };
 const e = await post(env, { to: TOK.replace('x', 'v') });

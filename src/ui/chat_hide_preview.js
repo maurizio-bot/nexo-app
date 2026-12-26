@@ -20,19 +20,25 @@ function _claves() {
   (_getBLEContacts() || []).forEach(function(c) { var nx = _normId(c && (c.nexoId || c.deviceUUID)); if (/^nx[0-9a-z]{8}$/.test(nx) && c.publicKey && !c.pendingKey && !c.netHold && !c.pkConflict) k[nx] = c.publicKey; });
   return k;
 }
+// F-196: los grupos donde no puedo escribir: su aviso no lleva «Responder»
+function _sinEscribir(gs) {
+  if (!gs || typeof gs.all !== 'function' || typeof gs.canWrite !== 'function') return [];
+  return gs.all().filter(function(g) { return g.left || g.kicked || (g.s && !gs.canWrite(g.id)); }).map(function(g) { return _n(g.id); }).sort();
+}
 /** Se llama también al cambiar los contactos (ble_startup._pushAckKeysIfChanged): solo va al nativo si cambió algo. */
 export function pushAvisosSiCambio() { _pushNative(true); }
 function _pushNative(siCambio) {
   var p = _plugin();
   if (!p || typeof p.setMutedChats !== 'function' || !_bloqueoLeido || !_guard || !_guard.ok) return;
   try {
-    var bi = window.bleInterface, a = { all: lockEnabled(), hid: Array.from(_all()), yo: _n(bi && bi.localNexoId), k: _claves() }, sig = JSON.stringify(a);
+    var bi = window.bleInterface, a = { all: lockEnabled(), hid: Array.from(_all()), yo: _n(bi && bi.localNexoId), k: _claves(), nr: _sinEscribir(bi && bi.groups) }, sig = JSON.stringify(a);
     if (siCambio === true && sig === _dado) return;
     _dado = sig;
     Promise.resolve(p.setMutedChats({ avisos: a })).then(function(r) { if (r && r.avisos === false && _dado === sig) _dado = ''; }, function() { if (_dado === sig) _dado = ''; }); // sin guardar: otra vez en el próximo repaso
   } catch (e) {}
 }
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:lock:prefs', function() { _bloqueoLeido = true; _pushNative(); });
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:groups', pushAvisosSiCambio);
 
 export function isPreviewHidden(chatId) { var id = _n(chatId); return !!id && _all().has(id); }
 

@@ -101,8 +101,11 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_lancerrada.t
   num('foto_avisa_s', await waitFor(() => avisos(t0).some((n) => /📷 Foto|📎 Archivo/.test(n.text)), 20000));
   num('foto_confirmada_s', await visto((m) => m._own && m.attachmentType, 20000));
   // 2) la conexión se rehace con la app de B cerrada
+  // F-161: el teléfono de B demuestra quién es en el acto: no hace falta un toque por Google para comprobar el Wi-Fi (no hay mensaje detrás)
+  const netA = A.win.bleInterface.net, wf = netA.wakeFor; let toquesWifi = 0; netA.wakeFor = function (nx, why) { if (!why) toquesWifi++; return wf.apply(this, arguments); };
   nA.setWifi(null); await sleep(9000); nA.setWifi('casa');
   num('rehecha_s', await waitFor(() => A.win.bleInterface.linkOf(idB) === 'wifi', 30000));
+  await sleep(4500); ok('sin_toque_de_mas', toquesWifi === 0); netA.wakeFor = wf;
   t0 = Date.now(); sendText(A, 'cerrada-2');
   num('texto2_avisa_s', await waitFor(() => avisos(t0).length >= 1, 15000));
   num('texto2_confirmado_s', await visto((m) => m.content === 'cerrada-2', 15000));

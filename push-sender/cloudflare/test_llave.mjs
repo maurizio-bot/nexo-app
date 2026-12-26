@@ -19,7 +19,7 @@ globalThis.fetch = async (url, init) => {
 };
 let fallaCuenta = false, escrituras = 0;
 const objs = new Map(), WAKE_GUARD = { idFromName: (n) => n, get: (id) => {
-  if (!objs.has(id)) { const m = new Map(); objs.set(id, new WakeGuard({ storage: { get: async (k) => m.get(k), put: async (k, v) => { if (id === 'nexo-stats-v1') escrituras++; m.set(k, v); } } })); }
+  if (!objs.has(id)) { const m = new Map(); objs.set(id, new WakeGuard({ storage: { setAlarm: async () => {}, delete: async (k) => m.delete(k), get: async (k) => m.get(k), put: async (k, v) => { if (id === 'nexo-stats-v1') escrituras++; m.set(k, v); } } }, env)); }
   return { fetch: async (u, init) => { if (fallaCuenta && id === 'nexo-stats-v1' && JSON.parse(init.body).stats) throw new Error('sin cupo'); return objs.get(id).fetch(new Request(u, init)); } };
 } };
 const env = { SA_B64: await cuentaDe('a@prueba'), WAKE_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'), WAKE_GUARD };
