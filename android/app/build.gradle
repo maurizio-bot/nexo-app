@@ -78,7 +78,8 @@ android {
             debuggable false
         }
         release {
-            signingConfig signingConfigs.release
+            // sin llave (local y rev/*) no se pone firma: una configuración vacía no sale sin firmar, para la compilación
+            signingConfig signingConfigs.release.storeFile ? signingConfigs.release : null
             debuggable false
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

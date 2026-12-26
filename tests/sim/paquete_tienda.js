@@ -62,7 +62,10 @@ const paso = (nombre) => { const i = wf.indexOf('- name: ' + nombre); return i <
 const apk = paso('Revisar la APK'), aab = paso('Paquete de tienda (Google Play)');
 const ci = { apk_16k: /pagina16k\.py/.test(apk), apk_revisa: /revisa_paquete\.py/.test(apk), apk_obliga: !!apk && !/continue-on-error|\|\| true/.test(apk),
   apk_antes: wf.indexOf('- name: Revisar la APK') < wf.indexOf('- name: Create Release with APK'), aab_16k: /pagina16k\.py/.test(aab), aab_revisa: /revisa_paquete\.py/.test(aab),
-  aab_obliga: !!aab && !/continue-on-error|\|\| true/.test(aab), aab_en_ramas: !!aab && !/^ {8}if:/m.test(aab), aab_huella: /printcert -jarfile/.test(aab) };
+  aab_obliga: !!aab && !/continue-on-error|\|\| true/.test(aab), aab_en_ramas: !!aab && !/^ {8}if:/m.test(aab), aab_huella: /printcert -jarfile/.test(aab),
+  // 26-12 (rev/65ea357, primera vez que se compiló sin llave): una configuración de firma VACÍA no deja el paquete sin firmar, lo para
+  // («Keystore file not set for signing config release»): sin llave no se pone ninguna
+  sin_llave_sin_firma: /release \{\s*(\/\/[^\n]*\n\s*)*signingConfig signingConfigs\.release\.storeFile \? signingConfigs\.release : null\n/.test(require('fs').readFileSync(require('path').join(__dirname, '../../android/app/build.gradle'), 'utf8')) };
 for (const k of Object.keys(ci)) if (!ci[k]) r.fallos.push('CI: ' + k);
 r.casos = C.length; r.resultado = r.fallos.length ? 'FALLO' : 'OK';
 console.log('PAQUETE_TIENDA ' + JSON.stringify(r));
