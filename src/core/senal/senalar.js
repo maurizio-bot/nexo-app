@@ -1,36 +1,35 @@
 /**
  * F-104 — SEÑALAR una cuenta al bloquearla y QUITAR la señal al desbloquearla, y saber si quien manda una solicitud está señalada.
- * Avisa, nunca bloquea. Al servicio van la clave de la señalada, la marca de su vale y un candado (el resumen de un secreto que solo sale de mi
- * identidad); para quitarla, el secreto. Sale tras una espera al azar de 1 a 24 h: así la hora no dice quién fue. Sin respuesta se guarda y se
+ * Avisa, nunca bloquea. Al servicio van la clave de la señalada, la clave de la pareja y mi firma con ella (pareja.js: solo yo puedo);
+ * para quitarla, otra firma, hecha a la vez para que valga aunque la identidad cambie. Sale tras una espera al azar de 1 a 24 h: así la hora no dice quién fue. Sin respuesta se guarda y se
  * manda luego. Va en la copia de la cuenta: quien la recupera puede quitar lo que señaló.
- * Cada una en el estado: { k, m, f, x: secreto, e: 'va' | 'puesta' | 'quita', t: cuándo toca, i: 1 = ya se intentó mandar }.
+ * Cada una en el estado: { k, q, f: del vale, g: mi firma, z: la de quitarla, e: 'va' | 'puesta' | 'quita', t: cuándo toca, i: 1 = ya se intentó mandar }.
  */
-import { hmac } from '@noble/hashes/hmac.js';
-import { sha256 } from '@noble/hashes/sha2.js';
-import { e2eIdentityDH, e2eMyPublicKey } from '../../vault/e2e_crypto.js';
+import { e2eFirmaPareja, e2eMyPublicKey } from '../../vault/e2e_crypto.js';
 import { huella, senalEstado, senalGuarda, senalPregunta, senalPublica } from './servicio.js';
+import { parejaNumero } from './pareja.js';
 import { valePublico } from './vale.js';
 
-var HORA = 3600000, DIA = 24 * HORA, NX_RE = /^nx[0-9a-z]{8}$/, B32_RE = /^[A-Za-z0-9+/]{43}=$/;
-function _u(s) { return new TextEncoder().encode(s); }
+var HORA = 3600000, DIA = 24 * HORA, NX_RE = /^nx[0-9a-z]{8}$/, Q_RE = /^[A-Za-z0-9+/]{87}=$/, F_RE = /^[A-Za-z0-9+/]{86}==$/;
 function _b64(u) { return btoa(String.fromCharCode.apply(null, u)); }
 function _nx(id) { return String(id || '').toLowerCase().trim(); }
 function _q() { var st = senalEstado(); return st.q || (st.q = {}); }
 
 /** ¿Se puede ofrecer? Trae su vale y el servicio ya contestó alguna vez: si no, no se promete nada. */
-export function puedeSenalar(va, yo) { return !!(senalEstado().p && valePublico(va, yo)); }
+export function puedeSenalar(va) { return !!(senalEstado().p && valePublico(va, e2eMyPublicKey())); }
 export function senalado(nx) { var x = _q()[_nx(nx)]; return !!x && x.e !== 'quita'; }
 export function senalCuando(nx) { var x = _q()[_nx(nx)]; return x ? x.t : 0; }
 
-export async function senala(nx, va, yo) {
-  var id = _nx(nx), v = valePublico(va, yo); if (!v || !NX_RE.test(id)) return;
-  var x = _b64(hmac(sha256, await e2eIdentityDH(e2eMyPublicKey()), _u('nexo-senal-q|' + v.k + '|' + v.m))), az = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
-  _q()[id] = { k: v.k, m: v.m, f: v.f, x: x, e: 'va', t: Date.now() + HORA + Math.floor(az * (DIA - HORA)) };
+export async function senala(nx, va) {
+  var id = _nx(nx), mia = e2eMyPublicKey(), v = valePublico(va, mia); if (!v || !NX_RE.test(id)) return;
+  var g = await e2eFirmaPareja(parejaNumero(v.k, mia, va.s), ['nexo-senal-pon|' + v.k + '|' + v.q, 'nexo-senal-quita|' + v.k + '|' + v.q]); if (!g) throw new Error('sin mi clave para firmar');
+  var az = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
+  _q()[id] = { k: v.k, q: v.q, f: v.f, g: _b64(g[0]), z: _b64(g[1]), e: 'va', t: Date.now() + HORA + Math.floor(az * (DIA - HORA)) };
   senalGuarda();
 }
 export function quitaSenal(nx) {
   var id = _nx(nx), q = _q(), x = q[id]; if (!x || x.e === 'quita') return;
-  if (x.e === 'va' && !x.i) delete q[id]; else { x.e = 'quita'; x.t = Date.now(); delete x.f; }
+  if (x.e === 'va' && !x.i) delete q[id]; else { x.e = 'quita'; x.t = Date.now(); delete x.f; delete x.g; }
   senalGuarda();
 }
 
@@ -44,23 +43,23 @@ export async function senalRepasa(net) {
   try {
     if (e === 'va') x.i = 1;
     x.t = ya + HORA; senalGuarda(); // apuntado antes de salir: si la app se cierra a medias, no se repite enseguida
-    var c = _b64(sha256(_u('nexo-senal-c|' + x.x)));
-    var res = await f(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(e === 'va' ? { senal: { k: x.k, m: x.m, f: x.f }, c: c } : { quita: { k: x.k, m: x.m }, s: x.x }) });
+    var res = await f(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(e === 'va' ? { senal: { k: x.k, q: x.q, f: x.f }, g: x.g } : { quita: { k: x.k, q: x.q }, g: x.z }) });
     st = (res && res.status) || 0;
   } catch (err) {} finally { _va = false; }
   if (_q()[id] !== x || x.e !== e) return; // cambió mientras salía: lo que toque ahora ya está apuntado
-  if (st === 200) { if (e === 'va') { x.e = 'puesta'; delete x.f; } else delete _q()[id]; } else if (st) x.t = ya + DIA;
+  if (st === 200) { if (e === 'va') { x.e = 'puesta'; delete x.f; delete x.g; } else delete _q()[id]; } else if (st) x.t = ya + DIA;
   senalGuarda();
 }
 
 /** Para la copia de la cuenta (undefined si no hay) y de vuelta. */
-export function senalCopia() { var q = _q(), l = Object.keys(q).sort().slice(0, 500).map(function(id) { var x = q[id]; var a = [id, x.k, x.m, x.x, x.e === 'va' ? x.f : '']; if (x.e === 'quita') a.push(1); return a; }); return l.length ? l : undefined; }
+export function senalCopia() { var q = _q(), l = Object.keys(q).sort().slice(0, 500).map(function(id) { var x = q[id]; var a = [id, x.k, x.q, x.z]; if (x.e === 'va') a.push(x.f, x.g); if (x.e === 'quita') a.push(1); return a; }); return l.length ? l : undefined; }
 export function senalDeCopia(l) {
   if (!Array.isArray(l)) return;
   var q = _q();
   l.slice(0, 500).forEach(function(a) {
-    if (!Array.isArray(a) || !NX_RE.test(a[0]) || q[a[0]] || typeof a[1] !== 'string' || !B32_RE.test(a[2]) || !B32_RE.test(a[3])) return;
-    q[a[0]] = { k: a[1], m: a[2], x: a[3], e: a[5] === 1 ? 'quita' : a[4] ? 'va' : 'puesta', t: Date.now() + HORA, i: 1 }; if (a[4]) q[a[0]].f = String(a[4]);
+    if (!Array.isArray(a) || !NX_RE.test(a[0]) || q[a[0]] || !Q_RE.test(a[1]) || !Q_RE.test(a[2]) || !F_RE.test(a[3])) return;
+    var va = F_RE.test(a[4]) && F_RE.test(a[5]);
+    q[a[0]] = { k: a[1], q: a[2], z: a[3], e: a[4] === 1 ? 'quita' : va ? 'va' : 'puesta', t: Date.now() + HORA, i: 1 }; if (va) { q[a[0]].f = a[4]; q[a[0]].g = a[5]; }
   });
   senalGuarda();
 }

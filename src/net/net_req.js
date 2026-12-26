@@ -164,7 +164,7 @@ export const netReq = {
     var f3 = o.sg3 !== undefined;
     if (f3 && !(typeof o.sg3 === 'string' && _canon(o.sg3) && (await _reqSigOk(o, this.me(), _req3Text, o.sg3)))) { console.warn('[REQ] ' + from + ': el nombre o los datos no son los que firmó: descartada'); return; }
     // F-104: el vale va con su firma aparte (sg4). Si viene y no cuadra, lo tocaron: fuera, y la buena entra cuando llegue
-    var x4 = o.t === 'req' ? await leeExtra(o, this.me()) : null;
+    var x4 = o.t === 'req' ? await leeExtra(o, this.me(), sealed) : null;
     if (x4 === false) { console.warn('[REQ] ' + from + ': su vale no es el que firmó: descartada'); return; } // i18n-ok: registro
     var sgOk = sigOk && idk, nowSg = Date.now();
     var fr = false;
@@ -271,7 +271,7 @@ export const netReq = {
     }
     payload.sl = 1; // «sé abrir lo sellado»
     try { var sg = await e2eSign(_utf8(_reqSigText(payload, to))); if (sg) payload.sg = _b64(sg); var sg3 = await e2eSign(_utf8(_req3Text(payload, to))); if (sg3) payload.sg3 = _b64(sg3); } catch (e) {}
-    if (payload.t === 'req') await ponExtra(payload, to, { mc: sealTo && this.comunMarcas ? this.comunMarcas(to, payload.ts) : '' }); // F-104: sin sellar la abre quien sepa el ID: sin marcas
+    if (payload.t === 'req') await ponExtra(payload, to, { clave: sealTo, mc: sealTo && this.comunMarcas ? this.comunMarcas(to, payload.ts) : '' }); // F-104: sin sellar la abre quien sepa el ID: sin vale ni marcas
     var b64;
     payload.to = to; // va dentro del sellado: quien lo abre comprueba que era para él
     if (sealTo) b64 = await e2eSealAnon(sealTo, JSON.stringify(payload));

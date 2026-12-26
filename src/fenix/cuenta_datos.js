@@ -85,7 +85,7 @@ export function cuentaContactosRecuperados(acc, now, o) {
       // SEG-0 (22-12): la copia no guarda si el contacto entiende internet (nt) y sin eso no se escucha su etiqueta: con los de lejos no había
       // camino hasta volver a verlos por Bluetooth. Toda app lo entiende desde la 6.13
       nt: c.publicKey ? 1 : undefined,
-      fx: c.fx || undefined, pg: c.pg === 1 ? 1 : undefined, verified: c.verified || undefined, addedAt: c.addedAt || now, nomAt: Number(c.nomAt) || undefined, va: valeDeCopia(c.va), deviceId: null, lastSeen: 0, online: false, unreadCount: 0, lastMessage: '' });
+      fx: c.fx || undefined, pg: c.pg === 1 ? 1 : undefined, verified: c.verified || undefined, addedAt: c.addedAt || now, nomAt: Number(c.nomAt) || undefined, va: o && o.sinLlaves ? undefined : valeDeCopia(c.va), /* F-104: es para mi clave de antes */ deviceId: null, lastSeen: 0, online: false, unreadCount: 0, lastMessage: '' });
   });
 }
 

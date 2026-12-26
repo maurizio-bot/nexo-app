@@ -27,12 +27,11 @@ const LOG = console.log, sub = globalThis.crypto.subtle, DIA = 86400000, b64 = (
     // el servicio lleva 60 días; Rubén pidió su sello hace 2 y tres personas lo señalaron; Carmen tiene cuenta de antes
     const real = Date.now, hoy = Date.UTC(2027, 0, 10, 12), en = async (t, f) => { Date.now = () => t; try { return await f(); } finally { Date.now = real; } };
     const S = await importSrc('core/senal/servicio.js'), K = await importSrc('core/senal/comun.js'), n = await nube();
-    const cuenta = async (nx) => { const p = await sub.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']), k = b64(await sub.exportKey('raw', p.publicKey)); return { nx, p, k, h: S.huella(k) }; };
-    const vale = async (c, para, i) => { const s = b64(Buffer.alloc(16, i || 5)), m = b64(await sub.digest('SHA-256', te('nexo-vale-m|' + para + '|' + s))); return { k: c.k, s, m, f: b64(await sub.sign({ name: 'ECDSA', hash: 'SHA-256' }, c.p.privateKey, te('nexo-vale-1|' + c.k + '|' + m))) }; };
+    const { cuenta, vale } = nube;
     const sello = (c, t) => en(t, async () => { const az = b64(Buffer.alloc(16, 9)), d = await (await n.pide({ fecha: Buffer.from(await sub.digest('SHA-256', te('nexo-sello-1|' + c.h + '|' + az))).toString('hex') })).json(); return { d: d.d, f: d.f, n: az }; });
     const R = await cuenta('nx4k7m2q9a'), C = await cuenta('nx8d3f6h1z'), L = await cuenta('nx2b5n8v1c');
     const sdC = await sello(C, hoy - 60 * DIA), sdR = await sello(R, hoy - 2 * DIA);
-    for (let i = 1; i <= 3; i++) { const v = await vale(R, 'nxq' + i, i); await n.pide({ senal: { k: v.k, m: v.m, f: v.f }, c: b64(Buffer.alloc(32, i)) }); }
+    for (let i = 1; i <= 3; i++) await n.pide((await vale(R, await cuenta(), i)).pon);
 
     let modo = 'sin'; const sale = [];
     b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 360, height: 760 }, deviceScaleFactor: FOTOS ? 2 : 1, isMobile: true, hasTouch: true }); p.setDefaultTimeout(8000);
@@ -56,8 +55,9 @@ const LOG = console.log, sub = globalThis.crypto.subtle, DIA = 86400000, b64 = (
       window.Capacitor = { Plugins: { NexoBLE: new Proxy(base, { get: (t, k) => t[k] || (k === 'then' ? undefined : () => Promise.resolve({ granted: true, allGranted: true, enabled: true, success: true, status: 'granted', permissions: {} })) }) } };
     }, [IDIOMA, hoy]);
     await p.goto('https://app.test/'); await p.waitForFunction(() => window.bleInterface && window.bleInterface.fenix && window.bleInterface.net && window.bleInterface.net.state && window.bleInterface.localNexoId && document.querySelector('#nexo-app, body').innerText.length > 20, null, { timeout: 20000 });
+    const mia = { k: await p.evaluate(async () => JSON.parse((await window.Capacitor.Plugins.NexoBLE.loadFromFile({ filename: 'nexo_e2e_identity.json' })).content).pub) };
     const yo = await p.evaluate(() => window.bleInterface.net.me()), llaves = [1, 2, 3, 4].map((i) => b64(Buffer.alloc(32, i))), ts = hoy - 1000;
-    const vR = await vale(R, yo), vC = await vale(C, yo), vL = await vale(L, yo);
+    const vR = await vale(R, mia), vC = await vale(C, mia), vL = await vale(L, mia);
     const entrada = (c, v, sd, comunes, name) => ({ id: c.nx, pk: c.k, name, at: hoy, sg: 1, n4: 1, va: { k: v.k, s: v.s, f: v.f }, sd, mc: { d: K.marcas(llaves.slice(0, comunes), c.nx, yo, ts), ts } });
     const eR = entrada(R, vR, sdR, 3, 'Rubén'), eC = entrada(C, vC, sdC, 0, 'Carmen');
     await p.evaluate(([ll, L, vL]) => {
@@ -89,7 +89,7 @@ const LOG = console.log, sub = globalThis.crypto.subtle, DIA = 86400000, b64 = (
     // P7
     const miradas = () => sale.filter((x) => x.mira !== undefined).length, m0 = miradas(); for (let i = 0; i < 15; i++) await pinta(); ok('P7_repintar_no_pregunta', miradas() === m0 && m0 >= 1, [m0, miradas()]);
     // P9
-    const V = await cuenta('nx7h7h7h7h'), eL = entrada(L, vL, await sello(L, hoy - 2 * DIA), 3, 'Luis'), eV = entrada(V, await vale(V, yo), await sello(V, hoy - 2 * DIA), 3, 'Vera');
+    const V = await cuenta('nx7h7h7h7h'), eL = entrada(L, vL, await sello(L, hoy - 2 * DIA), 3, 'Luis'), eV = entrada(V, await vale(V, mia), await sello(V, hoy - 2 * DIA), 3, 'Vera');
     await p.evaluate((id) => { const f = window.vaultLoadMessages; window.vaultLoadMessages = (x, ...r) => (x === id ? Promise.resolve([{ id: 'm1', text: 'hola' }]) : f ? f(x, ...r) : Promise.resolve([])); }, V.nx);
     await pinta([eL, eV]); await p.waitForTimeout(400); await pinta(); const l9 = await fila(L.nx), v9 = await fila(V.nx); await pinta([eR, eC]); await p.waitForTimeout(400); const r9 = await fila(R.nx);
     ok('P9_conocidos_sin_fecha', !!l9 && l9.datos.join() === COM3 && !!v9 && v9.datos.join() === COM3 && r9.datos.join() === D2 + ' · ' + COM3, [l9, v9, r9]);
@@ -99,7 +99,7 @@ const LOG = console.log, sub = globalThis.crypto.subtle, DIA = 86400000, b64 = (
     ok('P3b_solo_bloquear', t3 && !(await senal())[C.nx], await senal());
     // P4
     await pinta(); await bloqueaDe(R.nx); await toca('#nexo-block-menu .chat-senala'); await espera((id) => { const q = (JSON.parse(localStorage.getItem('nexo_senal') || '{}').q) || {}; return window.__nexoBlock.isBlocked(id) && q[id]; }, R.nx);
-    const q4 = (await senal())[R.nx]; ok('P4_bloquear_y_senalar', !!q4 && q4.k === R.k && q4.m === vR.m && q4.e === 'va', q4);
+    const q4 = (await senal())[R.nx]; ok('P4_bloquear_y_senalar', !!q4 && q4.k === R.k && q4.q === vR.q && q4.e === 'va', q4);
     // P5
     const pide = async (nx) => { await p.evaluate((nx) => window.dispatchEvent(new CustomEvent('nexo:desbloquear', { detail: { nexoId: nx, name: 'Rubén' } })), nx); return hoja('nexo-unblock-menu'); };
     const hC = await pide(C.nx); await toca('#nexo-unblock-menu .mm-cancel'); const hR = await pide(R.nx); await foto('3'); await toca('#nexo-unblock-menu .chat-unblock'); await espera((id) => !window.__nexoBlock.isBlocked(id), R.nx);

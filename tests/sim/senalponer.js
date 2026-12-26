@@ -7,7 +7,7 @@
 //  N10 si no se sabe si llegó, al desbloquear se manda quitarla · N11 quitarla quedó pendiente y se cambia de teléfono: con la cuenta recuperada se quita
 'use strict';
 const { importSrc } = require('./srcmod'), nube = require('./_senalnube');
-const LOG = console.log, sub = globalThis.crypto.subtle;
+const LOG = console.log, { cuenta, vale: deA } = nube;
 (async () => {
   const r = { prueba: 'senalponer' }, fallos = [];
   const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info !== undefined ? ' ' + String(info).slice(0, 300) : '')); };
@@ -20,34 +20,32 @@ const LOG = console.log, sub = globalThis.crypto.subtle;
   try {
     const C = await importSrc('vault/e2e_crypto.js'); await C.initE2E(); const PK = C.e2eMyPublicKey();
     const S = await importSrc('core/senal/servicio.js'), Z = await importSrc('core/senal/senalar.js'), BK = await importSrc('ui/bloqueo.js'), CD = await importSrc('fenix/cuenta_datos.js');
-    const b64 = (u) => Buffer.from(u).toString('base64'), te = (s) => new TextEncoder().encode(s), YO = 'nx5r0000aa';
-    const cuenta = async (nx) => { const p = await sub.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']), k = b64(await sub.exportKey('raw', p.publicKey)); return { nx, p, k, h: S.huella(k) }; };
-    const vale = async (c, para, n) => { const s = b64(Buffer.alloc(16, n || 5)), m = b64(await sub.digest('SHA-256', te('nexo-vale-m|' + para + '|' + s))); return { k: c.k, s, f: b64(await sub.sign({ name: 'ECDSA', hash: 'SHA-256' }, c.p.privateKey, te('nexo-vale-1|' + c.k + '|' + m))) }; };
+    const YO = 'nx5r0000aa', vale = (c) => deA(c, { k: PK });
     const n = await nube(); let modo = 'bien', sale = [], porTor = 0;
     const va = async (url, init) => { sale.push(JSON.parse(init.body)); if (modo === 'viejo') return new Response('{}', { status: 400 }); if (modo === 'sinred') throw new Error('red'); const x = await n.pide(init.body); if (modo === 'corta') throw new Error('se cortó'); return x; };
     global.fetch = va; let tor = false;
     const net = { senderUrl: () => 'https://w.test/', torAlways: () => tor, wakeFetch: () => (tor ? async (u, i) => { porTor++; const x = await va(u, i); return { status: x.status }; } : undefined) };
     const pasa = async (ms, paso) => { const fin = ahora + ms; while (ahora < fin) { ahora = Math.min(fin, ahora + (paso || H1 / 2)); await Z.senalRepasa(net); } };
-    const hay = (c) => n.guardado().includes(c.h), bloquea = async (c, va) => { await Z.senala(c.nx, va, YO); BK.setBlocked(c.nx, true, 'X'); };
-    const A = await cuenta('nxaaaaaaa1'), vA = await vale(A, YO);
-    ok('N9_sin_servicio_no_se_ofrece', Z.puedeSenalar(vA, YO) === false && Z.puedeSenalar(null, YO) === false);
-    await S.pideFecha(net, PK); ok('N9b_con_servicio_y_vale_si', Z.puedeSenalar(vA, YO) === true && Z.puedeSenalar(null, YO) === false); sale = [];
+    const hay = (c) => n.guardado().includes(c.h), bloquea = async (c, va) => { await Z.senala(c.nx, va); BK.setBlocked(c.nx, true, 'X'); };
+    const A = await cuenta('nxaaaaaaa1'), vA = await vale(A);
+    ok('N9_sin_servicio_no_se_ofrece', Z.puedeSenalar(vA) === false && Z.puedeSenalar(null) === false);
+    await S.pideFecha(net, PK); ok('N9b_con_servicio_y_vale_si', Z.puedeSenalar(vA) === true && Z.puedeSenalar(null) === false); sale = [];
 
     await bloquea(A, vA); await pasa(0.98 * H1); const antes = sale.length; await S.reiniciaSenal(); await pasa(24 * H1);
     ok('N1_espera_al_azar_y_una_vez', antes === 0 && sale.length === 1 && hay(A) && Z.senalado(A.nx), [antes, sale.length]);
     await pasa(5 * DIA, DIA); ok('N1b_no_se_repite', sale.length === 1, sale.length);
-    const horas = []; for (let i = 0; i < 40; i++) { const q = 'nxbbbbbb' + String(i).padStart(2, '0'); await Z.senala(q, vA, YO); horas.push(Z.senalCuando(q) - ahora); Z.quitaSenal(q); }
+    const horas = []; for (let i = 0; i < 40; i++) { const q = 'nxbbbbbb' + String(i).padStart(2, '0'); await Z.senala(q, vA); horas.push(Z.senalCuando(q) - ahora); Z.quitaSenal(q); }
     ok('N1c_entre_1_y_24_h', horas.every((x) => x >= H1 && x <= DIA) && new Set(horas).size > 30, horas.slice(0, 5));
-    const t1 = JSON.stringify(sale[0]); ok('N2_no_dice_quien', Object.keys(sale[0]).sort().join() === 'c,senal' && Object.keys(sale[0].senal).sort().join() === 'f,k,m' && !t1.includes(vA.s) && !t1.includes(PK) && !t1.toLowerCase().includes(YO), t1);
+    const t1 = JSON.stringify(sale[0]); ok('N2_no_dice_quien', Object.keys(sale[0]).sort().join() === 'g,senal' && Object.keys(sale[0].senal).sort().join() === 'f,k,q' && !t1.includes(vA.s) && !t1.includes(PK) && !t1.toLowerCase().includes(YO), t1);
     BK.setBlocked(A.nx, false); await pasa(H1); ok('N4_desbloquear_la_quita', !hay(A) && !Z.senalado(A.nx) && sale.length === 2 && !ls.nexo_senal.includes(A.k), [hay(A), sale.length]);
-    sale = []; const B = await cuenta('nxccccccc1'), vB = await vale(B, YO); await bloquea(B, vB); BK.setBlocked(B.nx, false); await pasa(2 * DIA); ok('N3_antes_de_salir_no_sale', sale.length === 0 && !Z.senalado(B.nx), sale.length);
+    sale = []; const B = await cuenta('nxccccccc1'), vB = await vale(B); await bloquea(B, vB); BK.setBlocked(B.nx, false); await pasa(2 * DIA); ok('N3_antes_de_salir_no_sale', sale.length === 0 && !Z.senalado(B.nx), sale.length);
     modo = 'sinred'; await bloquea(B, vB); await pasa(DIA); const s1 = sale.length; modo = 'viejo'; await pasa(3 * DIA); const s2 = sale.length; modo = 'bien'; await pasa(2 * DIA);
     ok('N5_sin_respuesta_sale_luego', s1 >= 1 && s1 <= 24 && s2 - s1 <= 4 && hay(B), [s1, s2]);
     // N6: la cuenta en otro teléfono
     disk['nexo_e2e_identity.json'] = disk['nexo_e2e_identity.json'] || '{}'; const acc = JSON.parse(JSON.stringify(await CD.cuentaLeer({ localNexoId: YO, localDeviceName: 'X' }, [])));
     for (const k in ls) delete ls[k]; delete disk['nexo_senal.json']; await S.reiniciaSenal(); const vacio = !Z.senalado(B.nx); await CD.cuentaEscribirLlaves(acc, async () => {}, { sinLlaves: true });
     const vuelve = Z.senalado(B.nx); BK.setBlocked(B.nx, true, 'X'); BK.setBlocked(B.nx, false); await pasa(H1); ok('N6_recuperada_se_puede_quitar', vacio && vuelve && !hay(B), [vacio, vuelve, hay(B)]);
-    const D = await cuenta('nxddddddd1'), vD = await vale(D, YO); await S.pideFecha(net, PK); await bloquea(D, vD); modo = 'corta'; for (let i = 0; i < 60 && !hay(D); i++) await pasa(H1 / 2); modo = 'bien'; const lleg = hay(D); BK.setBlocked(D.nx, false); await pasa(2 * H1);
+    const D = await cuenta('nxddddddd1'), vD = await vale(D); await S.pideFecha(net, PK); await bloquea(D, vD); modo = 'corta'; for (let i = 0; i < 60 && !hay(D); i++) await pasa(H1 / 2); modo = 'bien'; const lleg = hay(D); BK.setBlocked(D.nx, false); await pasa(2 * H1);
     ok('N10_no_se_sabe_si_llego', lleg && !hay(D), [lleg, hay(D)]);
     await bloquea(D, vD); await pasa(DIA); const puso = hay(D); modo = 'sinred'; BK.setBlocked(D.nx, false); await pasa(H1); const acc2 = JSON.parse(JSON.stringify(await CD.cuentaLeer({ localNexoId: YO, localDeviceName: 'X' }, [])));
     for (const k in ls) delete ls[k]; delete disk['nexo_senal.json']; await S.reiniciaSenal(); modo = 'bien'; await CD.cuentaEscribirLlaves(acc2, async () => {}, { sinLlaves: true }); const dice = Z.senalado(D.nx); await pasa(3 * H1);
@@ -56,7 +54,7 @@ const LOG = console.log, sub = globalThis.crypto.subtle;
     // N8
     sale = []; const E = await cuenta('nxeeeeeee1'), e = { id: E.nx, pk: E.k }; let supo = 0; const mira = () => Z.senalada(net, e, () => { supo++; });
     ok('N8_con_tor_nada', mira() === false && (await Z.senalLista(), mira() === false) && sale.length === 0); tor = false;
-    for (let i = 1; i <= 3; i++) { const v = await vale(E, 'nxq' + i, i), m = b64(await sub.digest('SHA-256', te('nexo-vale-m|nxq' + i + '|' + v.s))); await n.pide({ senal: { k: v.k, m, f: v.f }, c: b64(Buffer.alloc(32, i)) }); }
+    for (let i = 1; i <= 3; i++) await n.pide((await deA(E, await cuenta(), i)).pon);
     modo = 'viejo'; mira(); await Z.senalLista(); const nn = mira(); for (let i = 0; i < 20; i++) mira(); ok('N8b_sin_respuesta_nada', nn === false && sale.length === 1, [nn, sale.length]);
     modo = 'bien'; ahora += DIA + 1; mira(); await Z.senalLista(); const si = mira(); for (let i = 0; i < 20; i++) mira(); ok('N8c_si_y_una_pregunta', si === true && sale.length === 2 && sale[1].mira === E.h.slice(0, 2) && Object.keys(sale[1]).length === 1 && supo >= 1, [si, sale.length, supo]);
     await S.reiniciaSenal(); ok('N8d_reabrir_no_pregunta', mira() === true && sale.length === 2, sale.length);

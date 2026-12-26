@@ -48,10 +48,10 @@ export function senalRenglones(self, req, info) {
 /** Antes de bloquear a `nx`: su vale, si se le puede señalar (el de su solicitud, que al bloquear se va, o el que se quedó con el contacto). */
 export function senalVale(nx) {
   var bi = typeof window !== 'undefined' && window.bleInterface, id = _n(nx); if (!bi || !bi.net || typeof bi.net.me !== 'function') return null;
-  var de = function(l, k) { return ((l || []).find(function(x) { return _n(x[k] || x.deviceUUID) === id; }) || {}).va; }, yo = _n(bi.net.me());
-  return [typeof bi._reqStore === 'function' && de(bi._reqStore('nexo_req_in'), 'id'), de(_getBLEContacts(), 'nexoId')].find(function(va) { return va && puedeSenalar(va, yo); }) || null;
+  var de = function(l, k) { return ((l || []).find(function(x) { return _n(x[k] || x.deviceUUID) === id; }) || {}).va; };
+  return [typeof bi._reqStore === 'function' && de(bi._reqStore('nexo_req_in'), 'id'), de(_getBLEContacts(), 'nexoId')].find(function(va) { return va && puedeSenalar(va); }) || null;
 }
-export function senalPon(nx, va) { senala(nx, va, _n(window.bleInterface.net.me())).catch(function(e) { console.warn('[SENAL] ' + ((e && e.message) || e)); }); } // i18n-ok: registro
+export function senalPon(nx, va) { senala(nx, va).catch(function(e) { console.warn('[SENAL] ' + ((e && e.message) || e)); }); } // i18n-ok: registro
 export function senalNota() { return '\n\n' + t('senal_nota', 'Si además señalas y lo hacen tres personas, quien reciba una solicitud suya verá un aviso. No se dice quién señaló. Solo tú puedes quitar tu señal.'); }
 /** Al desbloquear, solo si la señalé: '' si no. */
 export function senalQuitara(nx) { return senalado(nx) ? '\n\n' + t('senal_quitara', 'También se quitará tu señal.') : ''; }
