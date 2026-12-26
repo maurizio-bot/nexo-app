@@ -335,7 +335,8 @@ export const BLE_LINK_METHODS = {
   // de un flood: (1) por ORIGEN, no más de una cada REQ_MIN_MS; (2) GLOBAL, no más de REQ_MAX por ventana REQ_WIN_MS.
   // Una 'acc' que responde a una solicitud MÍA saliente queda EXENTA del tope global (la inicié yo), pero sí se throttlea
   // por origen. Solo DESCARTA el exceso: no toca claves, ni cifrado, ni el envío. Umbrales configurables para la prueba.
-  // F-104: el «sí» a una solicitud que mandé DESPUÉS de lo último suyo (pedida) no es repetición: pasa una vez (al entrar queda visto)
+  // F-104: el «sí» a una solicitud que mandé DESPUÉS de lo último suyo (pedida) no es repetición: pasa una vez (al entrar queda visto).
+  // F-216: si se cruzaron, lo decide _onNetRequest (pedida = Infinity)
   _reqFlood(nx, exemptGlobal, pedida) {
     var cfg = (typeof window !== 'undefined' && window.NEXO_REQ_FLOOD) || {};
     var MIN = cfg.min != null ? cfg.min : 30000;        // 30 s entre solicitudes del mismo origen
@@ -454,7 +455,11 @@ export const BLE_LINK_METHODS = {
     // SEG-E: la firmada entera (n3) que corrige una copia sin esa firma de la MISMA solicitud no cuenta para el freno (pasa una vez)
     var _p0 = self._reqStore('nexo_req_in').find(function(x) { return x.id === nx; }), corrige = !!(((info.n3 && _p0 && !_p0.n3) || (info.n4 && _p0 && !_p0.n4)) && info.sgOk && _p0.pk === pk && _p0.sk && Number(_p0.sk.ts) === Number(info.ts));
     // (frenada: solo queda por ver si trae el nombre firmado que le falta a la copia de la bandeja; si no, vista, para que no vuelva tras rechazarla)
-    if (!corrige && !self._reqFlood(nx, isMyAcc, isMyAcc ? Number((out.find(function(x) { return x.id === nx; }) || {}).at) : undefined)) return _p0 && !_p0.near && ((info.n3 && !_p0.n3) || (info.n4 && !_p0.n4)) && _p0.pk === pk ? false : undefined;
+    // F-216: las dos solicitudes se cruzaron (la suya llegó con la mía ya salida): su «sí», comprobado, tampoco es repetición. Uno por solicitud mía
+    var mia = isMyAcc ? out.find(function(x) { return x.id === nx; }) : null, paso = self._reqSi || (self._reqSi = new Map());
+    var suSi = !!mia && (info.sgOk || mia.k === pk || mia.pk === pk) && paso.get(nx) !== mia.at;
+    if (!corrige && !self._reqFlood(nx, isMyAcc, suSi ? Infinity : mia ? Number(mia.at) : undefined)) return _p0 && !_p0.near && ((info.n3 && !_p0.n3) || (info.n4 && !_p0.n4)) && _p0.pk === pk ? false : undefined;
+    if (suSi) paso.set(nx, mia.at);
     // 3207: aceptó por internet una solicitud que le mandé DE CERCA, con la misma llave que me dijo de cerca → agregado (dueño 17-11)
     var outE = out.find(function(x) { return x.id === nx; });
     if (isMyAcc && outE && outE.near && outE.pk && outE.pk === pk && typeof self._nearAddContact === 'function') {
