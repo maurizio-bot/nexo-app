@@ -145,10 +145,14 @@ export var groupClavesMethods = {
   _tarjetasBloq(g, cards, from) {
     var self = this, l = cards.filter(function(c) { var nx = _nid(c && c.nexoId); return isBlocked(nx) && !_contacto(nx) && (typeof self.tarjetaVale !== 'function' || self.tarjetaVale(nx, c.publicKey, from)); }).slice(0, PIDE_MAX);
     if (!l.length) return;
-    if (g.inv) { g.kb = { de: from, k: l }; return; }
+    if (g.inv) { // se juntan: una tarjeta que llega después no quita la que ya había (cuál vale lo dice su NEXO ID, al aceptar)
+      var ya = Array.isArray(g.kb) ? g.kb : [];
+      l.forEach(function(c) { if (c.b2 && c.b2.ik === c.publicKey && !ya.some(function(x) { return x.de === from && x.c.publicKey === c.publicKey && _nid(x.c.nexoId) === _nid(c.nexoId); })) ya.push({ de: from, c: c }); });
+      g.kb = ya.slice(0, PIDE_MAX * 2); return;
+    }
     this._tomaClaves(g, l, from);
   },
-  _tarjetasAlEntrar(g) { var x = g.kb; if (!x) return; delete g.kb; if (Array.isArray(x.k)) this._tomaClaves(g, x.k, _nid(x.de)); },
+  _tarjetasAlEntrar(g) { var self = this, l = g.kb; delete g.kb; if (Array.isArray(l)) l.forEach(function(x) { self._tomaClaves(g, [x.c], _nid(x.de)); }); },
   // Guarda la clave si da su NEXO ID → promesa de true si quedó
   _guardaClave(nx, pk, extra, b2, falta) {
     var self = this, bi = this.ble;

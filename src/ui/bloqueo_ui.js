@@ -5,7 +5,7 @@
 import { t } from './i18n.js';
 import { openSheet } from './chat_sheet.js';
 import { _showInfoToast } from './ui_bits.js';
-import { blockedName, isBlocked, setBlocked } from './bloqueo.js';
+import { blockedName, isBlocked, setBlocked, unblockAskText } from './bloqueo.js';
 import { evidCasilla, openEvid } from './evidencia_ui.js'; // F-91
 import { evidSet } from './evidencia.js';
 
@@ -15,7 +15,6 @@ var NX_RE = /^nx[0-9a-z]{8}$/;
 export function blockMenuLabel(nx) { return isBlocked(nx) ? t('block_off', 'Desbloquear') : t('block_on', 'Bloquear'); }
 
 // F-104: pedí agregar a quien tengo bloqueado: no se le manda nada y se ofrece desbloquearlo (después, se le puede pedir otra vez)
-export function unblockAskText(nx, name) { var who = String(name || '').trim() || blockedName(nx) || _n(nx).toUpperCase(); return t('unblock_ask_t', 'Tienes a {name} en tus bloqueados').replace(/\{name\}/g, function() { return who; }); }
 // El panel «Agregar» (#ble-overlay) va por encima de las hojas del chat: estas dos, por encima de él
 function _encima(box) { if (box && box.style) box.style.zIndex = '2147483646'; return box; }
 export function ofreceDesbloquear(nx, name) {
@@ -99,3 +98,5 @@ export function paintBlockedList(box, ids, nameOf) {
     box.appendChild(row);
   });
 }
+// Desde el Bluetooth (ble_near_req.js), por evento: importar esto allí arrastra media interfaz
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:desbloquear', function(e) { var d = (e && e.detail) || {}; ofreceDesbloquear(d.nexoId, d.name); });

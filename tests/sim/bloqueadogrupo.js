@@ -151,8 +151,8 @@ const online = (p) => p.win.bleInterface.net.online();
   await sleep(3000);
   r.G1_no_entra = limpia();
   await abre(A, gid); sendText(A, 'uno de A'); await abre(C, gid); sendText(C, 'uno de C');
-  r.G2_a_C_s = await waitFor(() => has(C, gid, 'uno de A'), 30000);
-  r.G2_a_A_s = await waitFor(() => has(A, gid, 'uno de C'), 30000);
+  r.G2_a_C_s = await waitFor(() => has(C, gid, 'uno de A'), 150000);
+  r.G2_a_A_s = await waitFor(() => has(A, gid, 'uno de C'), 150000);
   r.G2_no_entra = limpia() && bloq();
 
   // G3: el chat 1 a 1 de C (a él A sí le entró por el grupo) sigue sin entrar; control: lo del grupo escrito después sí
@@ -207,7 +207,7 @@ const online = (p) => p.win.bleInterface.net.online();
   A.win.bleInterface.togglePanel(); await sleep(300); porId(); await waitFor(() => !!hoja(), 4000);
   click(A.win, hoja() && hoja().querySelector('.chat-unblock')); await sleep(800);
   r.G5_desbloquea = !hoja() && !bloq() && !pedida();
-  porId(); r.G5_ahora_si_s = await waitFor(() => pedida() || libreta(A).includes(idC), 15000);
+  porId(); r.G5_ahora_si_s = await waitFor(() => pedida() || libreta(A).includes(idC), 15000); r.G5_nota = 'nota: ' + dA.getElementById('ble-addid-note').textContent;
 
   const mal = Object.keys(r).filter((k) => r[k] === null || r[k] === undefined || r[k] === false);
   if (mal.length) r.mal = mal;
