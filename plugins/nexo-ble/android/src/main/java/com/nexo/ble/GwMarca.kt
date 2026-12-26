@@ -51,12 +51,12 @@ object GwMarca {
 
     // ----- las llaves de un uso -----
     private val azar = java.security.SecureRandom()
-    private val P256: ECParameterSpec by lazy { AlgorithmParameters.getInstance("EC").run { init(ECGenParameterSpec("secp256r1")); getParameterSpec(ECParameterSpec::class.java) } }
+    internal val P256: ECParameterSpec by lazy { AlgorithmParameters.getInstance("EC").run { init(ECGenParameterSpec("secp256r1")); getParameterSpec(ECParameterSpec::class.java) } }
     private class Llave { val par: KeyPair = KeyPairGenerator.getInstance("EC").run { initialize(ECGenParameterSpec("secp256r1"), azar); generateKeyPair() }; val pub: ByteArray = punto(par.public as ECPublicKey) }
-    private fun fijo(n: BigInteger): ByteArray { val x = n.toByteArray(); val o = ByteArray(32); val l = minOf(32, x.size); x.copyInto(o, 32 - l, x.size - l); return o }
+    internal fun fijo(n: BigInteger): ByteArray { val x = n.toByteArray(); val o = ByteArray(32); val l = minOf(32, x.size); x.copyInto(o, 32 - l, x.size - l); return o }
     private fun punto(p: ECPublicKey) = byteArrayOf(4) + fijo(p.w.affineX) + fijo(p.w.affineY)
     /** El punto se comprueba aquí: no todos los Android rechazan uno de fuera de la curva, y con él se sacaría la llave. */
-    private fun publica(x: ByteArray): ECPublicKey? {
+    internal fun publica(x: ByteArray): ECPublicKey? {
         if (x.size != PUNTO || x[0].toInt() != 4) return null
         val c = P256.curve; val p = (c.field as ECFieldFp).p; val u = BigInteger(1, x.copyOfRange(1, 33)); val v = BigInteger(1, x.copyOfRange(33, 65))
         if (u >= p || v >= p || v.multiply(v).mod(p) != u.multiply(u).add(c.a).multiply(u).add(c.b).mod(p)) return null
