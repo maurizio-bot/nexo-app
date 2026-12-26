@@ -2,10 +2,6 @@
 export var MAX_HOPS = 8;
 export var AD_INTERVAL_MS = 30000;
 export var ROUTE_TTL_MS = 95000;
-// F-191: a un vecino que solo está por internet, el anuncio de rutas sale al cambiar algo y, si no, cada AD_NET_MS (cada 30 s eran ~0,5 MB por hora
-// y contacto en línea, y quedaban en los relés: se volvían a bajar en cada reconexión). Lo suyo vale ROUTE_NET_TTL_MS: aguanta un anuncio perdido.
-export var AD_NET_MS = 5 * 60000;
-export var ROUTE_NET_TTL_MS = 11 * 60000;
 export var QUEUE_FILE = 'nexo_relay_queue.json';
 export var QUEUE_MAX_AGE_MS = 86400000;
 export var HOP_FAIL_BASE_MS = 15000, HOP_FAIL_MAX_MS = 600000; // 3058: espera tras no poder reenviar por un camino (15 s, 30 s…); 3127: tope 10 min (antes 2)
