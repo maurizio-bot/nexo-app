@@ -1,3 +1,5 @@
+import com.nexo.ble.GwMarca
+import com.nexo.ble.GwRecipCaja
 import com.nexo.ble.GwServe
 import com.nexo.ble.GwTopes
 import com.nexo.ble.NetBg
@@ -45,15 +47,22 @@ class GwServeTest {
         override fun bolsa(bytes: Long) = (bolsa + bytes <= bolsaMax).also { if (it) bolsa += bytes }
         val pedidos = HashSet<String>()
     }
-    private class Rig(urls: List<String> = listOf("wss://relay.example"), power: Boolean = true, val helpers: MutableSet<String> = mutableSetOf("nxaaaaaaaa"), topes: GwTopes = GwTopes.suelta()) {
+    private class Rig(urls: List<String> = listOf("wss://relay.example"), power: Boolean = true, val helpers: MutableSet<String> = mutableSetOf("nxaaaaaaaa"), topes: GwTopes = GwTopes.suelta(), val cuenta: CuentaFalsa = CuentaFalsa(), val saludos: GwMarca.Saludos = GwMarca.Saludos()) {
+        var dia = 20812
+        private val marcas = object : GwServe.Marcas {
+            private val k = GwMarca.semilla("0f1e2d3c4b5a6978")
+            override fun ofrece(enlace: String, e: String) = saludos.ofrece(k, enlace, e, dia)
+            override fun recibe(enlace: String, d: String) { saludos.recibe(enlace, d, dia) }
+            override fun de(enlace: String) = saludos.marca(enlace, dia)
+            override fun olvida(enlace: String) = saludos.olvida(enlace)
+        }
         val f = Fake(); val socks = ArrayList<Sock>(); val down = ArrayList<(String) -> Unit>(); val later = ArrayList<() -> Unit>()
         var clock = 1_000_000_000L
         var escucha = 1L // desde cuándo está en marcha la escucha (0 = parada)
-        val cuenta = CuentaFalsa()
         var wifi = true; var roaming = false
         val urls = ArrayList(urls)
         val gw = GwServe({ "nxtttttttt" }, { this.urls }, { wifi }, f, { power }, { true }, { it in helpers },
-            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) }, sleep = { clock += it }, cuenta = cuenta, escucha = { escucha }, roaming = { roaming }, topes = topes).also { g -> g.dueno = { mac -> if (mac == "s24" || mac == "dd04") "nxaaaaaaaa" else null } }
+            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) }, sleep = { clock += it }, cuenta = cuenta, escucha = { escucha }, roaming = { roaming }, topes = topes, marcas = marcas).also { g -> g.dueno = { mac -> if (mac == "s24" || mac == "dd04") "nxaaaaaaaa" else null } }
         fun runLater() { while (later.isNotEmpty()) later.removeAt(0)() }
     }
     private fun ig(op: String, from: String = A, extra: (JSONObject) -> Unit = {}) = JSONObject().put("v", 1).put("type", "ig").put("op", op).put("from", from).also(extra).toString()
@@ -596,5 +605,65 @@ class GwServeTest {
         assertTrue(gw.handle("s24", ig("r") { it.put("d", "abc") })); assertEquals(listOf("$A|s24|abc"), dichos)
         gw.handle("ee05", ig("q", "nxotrootr0") { it.put("pa", 1) }); assertEquals(2, r().size, "a un desconocido, nada")
         gw.handle("ee05", ig("r", "nxotrootr0") { it.put("d", "abc").put("pa", 1) }); assertEquals(1, dichos.size)
+    }
+
+    // ----- F-192: el mismo teléfono al reconectar -----
+    private val gordoPaso = evFrame(1059).replace("\"content\":\"x\"", "\"content\":\"" + "y".repeat(10_000) + "\"")
+    /** Un desconocido por un enlace nuevo, como lo hace su app: 'q' con llave, 'm' con la marca, 'o' y [n] sobres de unos 10 KB. id null = versión vieja. Cuántos salen. */
+    private fun dePasoSube(r: Rig, mac: String, id: String?, n: Int, de: String = "nx" + mac.padEnd(8, 'z')): Int {
+        val pide = GwMarca.Saludos(); val pa = { o: JSONObject -> o.put("pa", 1); Unit }; val desde = r.f.sent.size
+        r.gw.handle(mac, ig("q", de) { pa(it); if (id != null) it.put("e", pide.pregunta("x")) })
+        val a = r.f.sent.drop(desde).last { it.first == mac && it.second.optString("op") == "a" }.second
+        if (id == null) { assertFalse(a.has("t")); assertFalse(a.has("e")) }
+        else a.optString("t").takeIf { it.isNotEmpty() }?.let { t -> pide.responde(GwMarca.semilla(id), "x", a.optString("e"), t, r.dia)?.let { x -> r.gw.handle(mac, ig("m", de) { pa(it); it.put("d", x.d) }) } }
+        val sid = mac.map { "%02x".format(it.code) }.joinToString("").padEnd(12, '0').take(12)
+        r.gw.handle(mac, ig("o", de) { pa(it); it.put("s", sid).put("u", R) }); r.runLater()
+        repeat(n) { r.gw.handle(mac, ig("f", de) { pa(it); it.put("s", sid).put("d", gordoPaso) }) }
+        return r.socks.last().up.size
+    }
+    private fun paso(topes: GwTopes = GwTopes.suelta(), cuenta: CuentaFalsa = CuentaFalsa()) = Rig(helpers = mutableSetOf(), topes = topes, cuenta = cuenta)
+
+    @Test fun diezReconexionesDelMismoTelefonoSonUnaCuenta() {
+        val r = paso(); var suma = 0
+        for (i in 0 until 10) { suma += dePasoSube(r, "aa0$i", "a1b2c3d4e5f60718", 2); r.gw.linkClosed("aa0$i") }
+        assertTrue(suma in 5..6, "50 KB en total y no por conexión: $suma sobres de 10 KB")
+        assertTrue(dePasoSube(r, "bb01", "1111222233334444", 9) in 5..6, "otro teléfono tiene los suyos")
+        r.dia++; r.cuenta.gente.clear(); assertTrue(dePasoSube(r, "aa11", "a1b2c3d4e5f60718", 9) in 5..6, "y al día siguiente, otra vez")
+    }
+
+    @Test fun losQueNoDanMarcaCompartenUna() {
+        val r = paso(); val uno = dePasoSube(r, "cc01", null, 3); val dos = dePasoSube(r, "cc02", null, 9)
+        assertEquals(3, uno); assertTrue(uno + dos in 5..6, "entre los dos: ${uno + dos}")
+        assertTrue(dePasoSube(r, "cc03", "a1b2c3d4e5f60718", 9) in 5..6, "quien da la marca no paga por ellos")
+    }
+
+    @Test fun losDosPuentesNativosLlevanLaMismaCuentaDePaso() {
+        val c = CuentaFalsa(); val x = dePasoSube(paso(cuenta = c), "aa01", "a1b2c3d4e5f60718", 4); val y = dePasoSube(paso(cuenta = c), "aa02", "a1b2c3d4e5f60718", 9)
+        assertEquals(4, x); assertTrue(x + y in 5..6, "${x + y}")
+    }
+
+    @Test fun unContactoDeAntesNoGastaDeLosDesconocidos() {
+        val r = paso(); val sid = opened(r); repeat(9) { r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", gordoPaso) }) }
+        assertTrue(r.socks.last().up.size in 5..6); assertEquals(setOf(A), r.cuenta.gente.filter { it.value > 0 }.keys, "por persona, como siempre")
+        assertTrue(dePasoSube(r, "cc01", null, 9) in 5..6)
+        r.gw.handle("s24", ig("f") { it.put("s", sid).put("d", gordoPaso) }); assertTrue(r.socks.first().up.size in 5..6)
+    }
+
+    @Test fun losTopesDeArchivosVanPorLaMarca() {
+        val hoja = arrayOf(""); val t = GwTopes({ hoja[0] }, { hoja[0] = it }); val r = paso(topes = t)
+        dePasoSube(r, "aa01", "a1b2c3d4e5f60718", 1); r.gw.linkClosed("aa01"); dePasoSube(r, "aa02", "a1b2c3d4e5f60718", 1)
+        val q = JSONObject(hoja[0]).getJSONArray("q"); val enlaces = (0 until q.length()).map { q.getJSONArray(it) }.filter { it.getString(0).startsWith("link|") }
+        assertEquals(1, enlaces.size, "un teléfono, una casilla: $enlaces"); assertTrue(enlaces.single().getLong(3) > 20_000)
+    }
+
+    @Test fun aUnContactoNoSeLeDiceLaMarcaYLaSuyaNoSeMira() {
+        val r = Rig(); r.gw.handle("s24", ig("q") { it.put("e", GwMarca.Saludos().pregunta("x")) }); val a = r.f.sent.last { it.second.optString("op") == "a" }.second
+        assertFalse(a.has("e")); assertFalse(a.has("t"))
+    }
+
+    @Test fun elGastoSinMarcaNoSeOlvidaConMuchaGente() {
+        var g = ""; val c = GwRecipCaja({ "" }, { }, { 20812 }, { g }, { g = it })
+        c.sube("sin", 10); repeat(320) { c.sube("m|$it", 1000) }
+        assertEquals(10, c.sube("sin", 0)); assertTrue(JSONObject(g).getJSONObject("m").length() <= 300)
     }
 }

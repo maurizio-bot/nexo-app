@@ -37,7 +37,7 @@ internal object GwRecipHome {
         if (h.marca() != antes || h.sabida() - u > GwHora.APUNTA_MS) p.edit().putString(HORA, h.texto()).apply()
         out
     }
-    private fun hoy(ctx: Context): Int = hora(ctx) { h, tel, el, boot -> h.dia(tel, el, boot, java.util.TimeZone.getDefault()) }
+    fun hoy(ctx: Context): Int = hora(ctx) { h, tel, el, boot -> h.dia(tel, el, boot, java.util.TimeZone.getDefault()) }
     fun ahora(ctx: Context): Long = hora(ctx) { h, tel, el, boot -> h.ahora(tel, el, boot) }
     /** La llave de prueba (GwPruebaHome.prepara): ¿pasó este rato? Y se apunta. */
     fun toca(ctx: Context, ms: Long): Boolean = synchronized(relojLock) {

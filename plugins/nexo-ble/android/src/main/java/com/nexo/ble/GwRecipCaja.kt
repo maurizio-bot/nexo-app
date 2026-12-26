@@ -84,7 +84,7 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
         val n = m.optInt(de, 0).coerceAtLeast(0) + bytes.coerceIn(0, 1_000_000)
         if (bytes > 0) {
             m.put(de, n)
-            if (m.length() > GENTE_MAX) m.keys().asSequence().filter { it != de }.minByOrNull { m.optInt(it) }?.let { m.remove(it) }
+            if (m.length() > GENTE_MAX) m.keys().asSequence().filter { it != de && it != SIN_MARCA }.minByOrNull { m.optInt(it) }?.let { m.remove(it) }
             guardaGente(JSONObject().put("d", hoy).put("m", m).toString())
         }
         n
@@ -116,5 +116,8 @@ class GwRecipCaja(private val lee: () -> String, private val guarda: (String) ->
         JSONObject().put("recortado", r.limitado(hoy)).put("nueva", r.nueva(hoy)).put("sinArchivos", r.recortado(hoy)).put("queda", r.queda(hoy)).put("semanas", r.semanas()).put("aviso", r.aviso(hoy))
     }
 
-    private companion object { val CANDADO = Any(); const val GENTE_MAX = 300 }
+    companion object {
+        private val CANDADO = Any(); private const val GENTE_MAX = 300
+        const val SIN_MARCA = "sin" // F-192: la casilla común de quien está de paso y no da marca; las demás son un NEXO ID o "m|" y la marca
+    }
 }
