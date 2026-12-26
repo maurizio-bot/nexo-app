@@ -60,12 +60,12 @@ async function telefono(browser, on, est) {
     await P.evaluate(() => document.querySelector('#ble-fab-btn').click()); await hay(() => { const b = document.querySelector('#nx-bg').getBoundingClientRect(), q = window.__bgX === b.x && b.x >= 0 && b.right <= 360; window.__bgX = b.x; return q; }); await teclea('Ana.Lopez@gmail.com'); if (es) await nota('Revisa que esté bien escrito'); mal.push(...await mide('#nx-bg')); await foto('1_buscar');
     T.sale = [{ n: 1, nombre: 'Ana López', foto: jpg, cm: '', nm: '' }]; await toca('#nx-bg-ir');
     ok('G2_se_ve', !!(await hay(() => { const p = document.querySelector('.nx-bg-p'); return p && /Ana López/.test(p.textContent) && p.querySelector('.nx-person-av img'); }, null, 20000))); mal.push(...await mide('#nx-bg, #nx-bg-sale')); await foto('2_correo');
-    ok('G12_a_la_vista', !!(await hay(aLaVista, '.nx-bg-manda', 1500)), await P.evaluate(() => document.querySelector('.nx-bg-manda').getBoundingClientRect().bottom)); ok('G2_no_pide_sola', !T.pedidos.some((o) => o.que === 'manda') && (await P.evaluate(() => document.querySelector('#nx-bg-ir').offsetHeight)) === 0);
+    ok('G12_a_la_vista', !!(await hay(aLaVista, '.nx-bg-manda', 1500)), await P.evaluate(() => document.querySelector('.nx-bg-manda').getBoundingClientRect().bottom)); ok('G12_titulo_quieto', await P.evaluate(() => { const h = document.querySelector('#ble-panel .ble-header'), b = h.getBoundingClientRect(); return document.querySelector('#ble-panel').scrollTop > 0 && Math.abs(b.top) < 1 && h.contains(document.elementFromPoint(60, b.top + b.height / 2)) && getComputedStyle(h).backgroundColor === 'rgb(0, 0, 0)'; })); ok('G2_no_pide_sola', !T.pedidos.some((o) => o.que === 'manda') && (await P.evaluate(() => document.querySelector('#nx-bg-ir').offsetHeight)) === 0);
     await toca('.nx-bg-manda'); ok('G2_enviada', !!(await hay(() => document.querySelector('.nx-bg-manda').disabled)) && T.pedidos.some((o) => o.que === 'manda' && o.n === 1));
     await toca('.nx-bg-cierra'); ok('G2_cierra', !!(await hay(() => !document.querySelector('.nx-bg-p'))) && T.l.length === 0);
 
     // G3
-    T.sale = [{ n: 1, nombre: 'Ana López', foto: jpg, cm: '', nm: '' }, { n: 2, nombre: '<img src=x onerror=window.__mal=1>Raúl', foto: 'no es una foto', cm: 'r…@gmail.com', nm: '' }]; await teclea('55 1234 5678'); if (es) ok('G3_forma', !!(await nota('\\+525512345678')));
+    T.sale = [{ n: 1, nombre: 'Ana López', foto: jpg, cm: '', nm: '' }, { n: 2, nombre: shots ? 'Raúl' : '<img src=x onerror=window.__mal=1>Raúl', foto: 'no es una foto', cm: 'r…@gmail.com', nm: '' }]; await teclea('55 1234 5678'); if (es) ok('G3_forma', !!(await nota('\\+525512345678')));
     await toca('#nx-bg-ir'); ok('G3_dos', !!(await hay(() => document.querySelectorAll('.nx-bg-p').length === 2 && document.querySelector('.nx-bg-dos'), null, 20000))); mal.push(...await mide('#nx-bg, #nx-bg-sale')); await foto('3_numero');
     if (es) ok('G3_sin_punto_suelto', !(await P.evaluate(() => /·\s*$/.test(document.querySelector('#nx-bg-nota').textContent)))); ok('G3_nombre_es_texto', await P.evaluate(() => !window.__mal && !document.querySelector('.nx-bg-n img'))); await toca('.nx-bg-cierra'); await hay(() => !document.querySelector('.nx-bg-p'));
 
@@ -79,6 +79,9 @@ async function telefono(browser, on, est) {
     // G5
     await teclea('12'); await toca('#nx-bg-ir'); if (es) ok('G5_mal', !!(await nota('Escribe un correo o un número')));
     T.como = [{ como: 'mañana' }]; await teclea('ana@gmail.com'); await toca('#nx-bg-ir'); if (es) ok('G5_tope', !!(await hay(() => /Mañana puedes buscar más/.test(document.querySelector('#nx-bg-nota').textContent), null, 20000)));
+    const vuelve = async () => { await P.evaluate(() => { window.__nexoHandleBack(); }); await sleep(200); await P.evaluate(() => document.querySelector('#ble-fab-btn').click()); await sleep(300); return P.evaluate(() => !document.querySelector('#nx-bg-ir').disabled); };
+    T.estado = { como: 'no pudo', ok: false }; ok('G5_aun_no_se_sabe', await vuelve());
+    T.estado = { chip: false }; await vuelve(); T.estado = { chip: true, pais: 'MX' }; ok('G5_ya_puede', await vuelve());
     T.estado = { chip: false }; await P.evaluate(() => { window.__nexoHandleBack(); }); await sleep(200); await P.evaluate(() => document.querySelector('#ble-fab-btn').click());
     ok('G5_no_puede', !!(await hay(() => document.querySelector('#nx-bg-ir').disabled && document.querySelector('#nx-bg-nota').textContent))); await foto('4b_no_puede'); T.estado = { chip: true, pais: 'MX', correo: true, numero: true };
     await P.evaluate(() => window.__nexoHandleBack()); await sleep(200);

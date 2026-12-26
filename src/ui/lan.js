@@ -491,8 +491,9 @@ export class LanLink {
         if (now - l.upAt > (alive ? VERIFY_ALIVE_LIMIT_MS : VERIFY_LIMIT_MS)) { console.warn('[WIFI] Conexión con "' + nx + '" sin comprobar' + (alive ? ' (su app no contestó en ' + Math.round(VERIFY_ALIVE_LIMIT_MS / 1000) + ' s)' : '') + ': se cierra'); self._giveUp(nx, 'sin comprobar'); return; }
         if (alive && now - l.upAt > VERIFY_WAKE_MS && now - (l.retoAt || 0) > 10000) self._reto(nx, l); // F-69
         if (now - (l.verifyAt || 0) > 10000) self._verify(nx); // sin respuesta (p. ej. el otro aún no tenía nuestra clave)
-        // 2978: conectado por Wi-Fi pero su app no contesta → está dormida: un toque FCM (frenado por par en net_link) la despierta
-        if (!l.woke && alive && now - l.upAt > VERIFY_WAKE_MS && self.ble && self.ble.net && typeof self.ble.net.wakeFor === 'function') {
+        // 2978: conectado por Wi-Fi pero su app no contesta → está dormida: un toque FCM (frenado por par en net_link) la despierta.
+        // F-161: solo si en la vuelta anterior el reto tampoco lo resolvió: con el reto basta su teléfono, y un toque sin mensaje detrás sobra
+        if (!l.woke && alive && l.retoAt && now - l.retoAt > TICK_MS / 2 && self.ble && self.ble.net && typeof self.ble.net.wakeFor === 'function') {
           l.woke = true; l.wokeAt = now;
           try { if (self.ble.net.wakeFor(nx)) console.log('[WIFI] ' + nx + ' conectado por Wi-Fi pero su app no contesta la comprobación: toque para despertarla'); } catch (e) {}
         }

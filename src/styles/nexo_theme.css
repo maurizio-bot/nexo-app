@@ -954,7 +954,7 @@ label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-heig
 #ble-panel.nx-bg-on { overflow-y: auto; overscroll-behavior: contain; }
 #ble-panel.nx-bg-on > * { flex-shrink: 0; }
 #ble-panel.nx-bg-on > .ble-contacts-list { flex: 1 0 auto; }
-#ble-panel.nx-bg-on > .ble-header { position: sticky; top: 0; z-index: 2; }
+#ble-panel.nx-bg-on > .ble-header { position: sticky !important; top: 0; z-index: 2; background: var(--nx-bg) !important; }
 #ble-panel #nx-bg-in { min-height: 46px; box-sizing: border-box; }
 #nx-bg-sale { display: flex; flex-direction: column; gap: 10px; }
 #nx-bg-sale .nx-bg-manda, .nx-bg-nada { scroll-margin-bottom: 16px; }

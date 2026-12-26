@@ -17,7 +17,7 @@ object AvisoTexto {
     private val NX = Regex("^nx[0-9a-z]{8}$")
 
     /** D-8: yo = mi NEXO ID; k = la clave ACEPTADA de cada contacto (base64): el texto solo se abre con una sesión de esa clave. */
-    class Ajuste(val all: Boolean, val hid: Set<String>, val yo: String = "", val k: Map<String, String> = emptyMap())
+    class Ajuste(val all: Boolean, val hid: Set<String>, val yo: String = "", val k: Map<String, String> = emptyMap(), val nr: Set<String> = emptySet())
     @Volatile private var aj: Ajuste? = null
 
     fun set(a: Ajuste) { aj = a }
@@ -25,6 +25,9 @@ object AvisoTexto {
 
     /** ¿El aviso de este chat (NEXO ID o grupo) sale genérico? Sin saber de quién es ("", por un puente): oculto si hay algún chat oculto. */
     fun oculto(chat: String): Boolean { val a = aj ?: return true; return a.all || (if (chat.isEmpty()) a.hid.isNotEmpty() else chat.lowercase() in a.hid) }
+
+    /** F-196: grupo donde no puedo escribir: su aviso no lleva «Responder». */
+    fun sinResponder(chat: String): Boolean = aj?.nr?.contains(chat.lowercase()) == true
 
     val yo: String get() = aj?.yo ?: ""
     fun clave(nx: String): String = aj?.k?.get(nx.lowercase()) ?: ""
@@ -36,9 +39,9 @@ object AvisoTexto {
         if (a != null) for (i in 0 until a.length()) { val id = a.optString(i).lowercase(); if (ID.matches(id)) s.add(id) }
         val k = HashMap<String, String>(); val ko = o.optJSONObject("k")
         if (ko != null) for (id in ko.keys()) { val v = ko.optString(id); if (NX.matches(id) && v.length in 1..200) k[id] = v }
-        return Ajuste(o.optBoolean("all", true) || a == null, s, o.optString("yo").lowercase().takeIf { NX.matches(it) } ?: "", k)
+        return Ajuste(o.optBoolean("all", true) || a == null, s, o.optString("yo").lowercase().takeIf { NX.matches(it) } ?: "", k, MutedChats.gruposFromApp(o.optJSONArray("nr")))
     }
-    fun json(a: Ajuste): String = JSONObject().put("v", 1).put("all", a.all).put("hid", JSONArray(a.hid.sorted())).put("yo", a.yo).put("k", JSONObject(a.k as Map<*, *>)).toString()
+    fun json(a: Ajuste): String = JSONObject().put("v", 1).put("all", a.all).put("hid", JSONArray(a.hid.sorted())).put("yo", a.yo).put("k", JSONObject(a.k as Map<*, *>)).put("nr", JSONArray(a.nr.sorted())).toString()
     fun save(st: AtRestStore, w: NetBgSaved.Writer, a: Ajuste): Boolean = w.write(st, FILE, json(a))
 
     /** Si este proceso aún no lo sabe, lo lee de lo guardado; si no se puede, sigue sin saberlo (oculto) y se reintenta en el próximo. */

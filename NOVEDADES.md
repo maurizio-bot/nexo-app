@@ -14,6 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Contesta desde el aviso: toca «Responder» y escribe ahí mismo, sin abrir la app. Si Nexbeat está cerrado del todo, tu respuesta sale al abrirlo.
+- «Silenciar» en el aviso calla ese chat 8 horas, y puedes deshacerlo.
+- La app gasta menos en avisos repetidos para despertarse.
+</es-419>
+<it-IT>
+- Rispondi dalla notifica: tocca «Rispondi» e scrivi lì, senza aprire l’app. Se Nexbeat è del tutto chiuso, la risposta parte quando lo apri.
+- «Silenzia» nella notifica zittisce quella chat per 8 ore, e puoi annullare.
+- L’app spreca meno in risvegli ripetuti.
+</it-IT>
+<en-US>
+- Reply from the notification: tap “Reply” and type right there, without opening the app. If Nexbeat is fully closed, your reply goes out when you open it.
+- “Mute” in the notification silences that chat for 8 hours, and you can undo it.
+- The app wastes less on repeated wake-ups.
+</en-US>
+<pt-BR>
+- Responda pela notificação: toque em “Responder” e escreva ali mesmo, sem abrir o app. Se o Nexbeat estiver totalmente fechado, a resposta sai quando você o abrir.
+- “Silenciar” na notificação cala essa conversa por 8 horas, e dá para desfazer.
+- O app gasta menos com despertares repetidos.
+</pt-BR>
+<fr-FR>
+- Réponds depuis la notification : touche « Répondre » et écris sur place, sans ouvrir l’app. Si Nexbeat est complètement fermé, ta réponse part à son ouverture.
+- « Silencieux » dans la notification coupe ce chat pendant 8 heures, et tu peux annuler.
+- L’app gaspille moins en réveils répétés.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3900 (F-198, F-200, F-201, F-202 y F-203; 26-12-2026)
+<es-419>
 - Los mensajes que llegan justo al salir de un chat ya avisan.
 - «Llegó tarde» ya no sale en mensajes que llegaron a tiempo.
 - Al responder un audio se ve a cuál: su duración y su hora.
@@ -53,42 +83,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Le coup de fouet s’affiche dans votre langue.
 - La pieuvre affichée quand quelqu’un écrit est plus petite.
 </fr-FR>
-<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
-  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
-- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
-  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
-  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
-- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
-
-<!-- APK -->
-<es-419>
-- Con Nexbeat abierto y sin usarlo, un mensaje suena bajito, una vez por minuto como máximo.
-- El latigazo se lee en tu idioma, en el chat y en la notificación.
-- El pulpito que sale cuando alguien te escribe es más chico.
-</es-419>
-<it-IT>
-- Con Nexbeat aperto ma senza usarlo, un messaggio suona piano, al massimo una volta al minuto.
-- La frustata si legge nella tua lingua, nella chat e nella notifica.
-- Il polpetto che appare quando qualcuno ti scrive è più piccolo.
-</it-IT>
-<en-US>
-- With Nexbeat open but idle, a message plays a soft sound, once a minute at most.
-- The whip crack now shows in your language, in the chat and the notification.
-- The little octopus shown while someone types is smaller.
-</en-US>
-<pt-BR>
-- Com o Nexbeat aberto e sem uso, uma mensagem toca um som baixinho, no máximo uma vez por minuto.
-- A chicotada aparece no seu idioma, na conversa e na notificação.
-- O polvinho que aparece quando alguém digita ficou menor.
-</pt-BR>
-<fr-FR>
-- Avec Nexbeat ouvert mais inutilisé, un message émet un son discret, une fois par minute au plus.
-- Le coup de fouet s’affiche dans votre langue, dans la discussion et la notification.
-- La petite pieuvre affichée quand quelqu’un écrit est plus petite.
-</fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3895 (D-23b y freno de F-191; 26-12-2026)
 <es-419>

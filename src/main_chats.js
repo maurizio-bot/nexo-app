@@ -1,5 +1,5 @@
 import { loadRemoved } from './ui/eliminados.js'; // F-90
-import { initSinSello } from './ui/sello_oculto.js'; import { esNotas } from './ui/notas.js'; import { programadosInstala } from './ui/programados.js'; import { installProgramadosUi } from './ui/programados_ui.js'; import { latigoLlega, installLatigo } from './ui/latigo.js'; // D-2, D-5, D-9
+import { initSinSello } from './ui/sello_oculto.js'; import { esNotas } from './ui/notas.js'; import { programadosInstala } from './ui/programados.js'; import { avisoBotonesInstala } from './ui/aviso_botones.js'; import { installProgramadosUi } from './ui/programados_ui.js'; import { latigoLlega, installLatigo } from './ui/latigo.js'; // D-2, D-5, D-9
 import { rxClave } from './core/id_autor.js'; import { meMenciona } from './ui/menciones_texto.js'; import { mencionesOn } from './ui/chat_mute.js'; import { isBlocked } from './ui/bloqueo.js'; // D-1
 import { rxMarca, rxTrasGuardar } from './ui/rx_disco.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
@@ -474,7 +474,7 @@ async function initializeNexoApp() {
         biEarly.setAckSystem(ackEarly);
         console.log('[MAIN] BleAckSystem vinculado EARLY');
         installProgramadosUi(); // D-5
-        programadosInstala(ackEarly._whenMyNx().then(function() { var g = biEarly.groups; return !g || g.loaded !== false ? null : new Promise(function(si) { g.whenLoaded('programados', si); }); }));
+        avisoBotonesInstala(programadosInstala(ackEarly._whenMyNx().then(function() { var g = biEarly.groups; return !g || g.loaded !== false ? null : new Promise(function(si) { g.whenLoaded('programados', si); }); }))); // F-196: después, con contactos y grupos leídos
       } else {
         console.warn('[MAIN] BleAckSystem NO vinculado: bleInterface no disponible');
       }

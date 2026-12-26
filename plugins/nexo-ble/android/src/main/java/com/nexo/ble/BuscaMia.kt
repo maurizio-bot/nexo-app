@@ -34,7 +34,7 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
 
     private val malas = LinkedHashSet<String>()
     /** Cuándo volver a intentar cada una (elapsedRealtime), en el día [luegoDe]. */
-    private val luego = HashMap<String, Long>(); private var luegoDe = ""
+    private val luego = HashMap<String, Long>(); private var luegoDe = ""; private val nadas = HashMap<String, Int>()
 
     /** [base]: la de [mes] ('AAAA-MM'), de lo que se busca. [valor]: lo tecleado, en su forma única, para enseñarlo. */
     fun busca(clase: String, base: ByteArray, mes: String, valor: String, t: BuscaHora): BuscaPide.Sale {
@@ -57,14 +57,16 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
 
     /** La MISMA pregunta, cada día y en todos los relés que se pueda, hasta los 3 días: quien sepa el correo puede pedir que la borren. true = hoy cada una la tiene ya alguno. */
     fun publica(t: BuscaHora): Boolean {
-        var faltan = 0; var van = 0; val hoy = BuscaPide.utc(t.ms); if (luegoDe != hoy) { luego.clear(); luegoDe = hoy }
+        var faltan = 0; var van = 0; val hoy = BuscaPide.utc(t.ms); if (luegoDe != hoy) { luego.clear(); nadas.clear(); luegoDe = hoy }
         // La que espera menos, primero: si no, una que ningún relé quiere no dejaría salir a las demás
         for (rid in pide.publicables(t).sortedBy { luego[Secp256k1.hex(it)] ?: 0L }) try {
-            val u = de(rid) ?: continue; val k = Secp256k1.hex(rid); val ya = if (u.dia == hoy) u.van else emptySet()
+            val k = Secp256k1.hex(rid); if (t.el < (luego[k] ?: 0L)) { if (k in nadas) faltan++; continue } // antes de leerla: son 33 KB que descifrar
+            val u = de(rid) ?: continue; val ya = if (u.dia == hoy) u.van else emptySet()
             if (ya.isEmpty()) faltan++
-            if (t.el < (luego[k] ?: 0L) || van >= TANDA) continue
+            if (van >= TANDA) continue
             val si = tel.publica(u.clase, u.et, u.pregunta, ya, u.ts + BuscaPide.PUBLICA_MS / 1000) ?: continue // sin relés: ni cuenta ni espera
-            van++; val nadie = ya.isEmpty() && si.isEmpty(); luego[k] = t.el + if (nadie) NADIE_MS else OTROS_MS
+            van++; val nadie = ya.isEmpty() && si.isEmpty(); if (nadie) nadas.merge(k, 1, Int::plus) else nadas.remove(k)
+            luego[k] = t.el + minOf(OTROS_MS, nadas[k]?.let { NADIE_MS shl minOf(it - 1, 6) } ?: OTROS_MS)
             if (nadie) { van = TANDA; continue } // cada una puede tardar segundos: las demás, a la siguiente
             if (si.isNotEmpty() && !tel.guarda(rid, Una(u.clase, u.ts, u.et, u.skR, u.skB, u.pregunta, u.valor, hoy, ya + si).texto())) continue
             if (ya.isEmpty()) faltan--
@@ -125,7 +127,7 @@ class BuscaMia(private val tel: Telefono, private val pide: BuscaPide) {
     companion object {
         const val ENCONTRADA = "encontrada"; const val LUEGO = "luego"; const val FUERA = "fuera"; const val HAY = 5
         private const val DIA_MS = 86_400_000L; private const val DIAS = 13; private const val MALAS = 500
-        /** Preguntas por vuelta; cuánto se espera si ningún relé la quiso, y para probar en los que faltan. */
+        /** Preguntas por vuelta; cuánto se espera si ningún relé la quiso (cada vez el doble), y para probar en los que faltan. */
         private const val TANDA = 5; private const val NADIE_MS = 60_000L; private const val OTROS_MS = 3_600_000L
         private val N_K1 = java.math.BigInteger("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141", 16)
         private fun a64(x: ByteArray) = Base64.getEncoder().encodeToString(x)

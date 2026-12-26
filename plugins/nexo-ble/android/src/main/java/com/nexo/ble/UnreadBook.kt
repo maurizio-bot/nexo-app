@@ -17,6 +17,7 @@ class UnreadBook(private val maxSeen: Int = 3000) {
         val count get() = base + ids.size
         // 03-12 (dueño: «solo aparece el primer mensaje; que se vean los que llegan, hasta unos 10»): los últimos textos, en orden
         val recent = LinkedHashMap<String, Pair<Long, String>>() // msgId → (hora, texto)
+        val dudosos = HashSet<String>() // F-196: los que quizá no son de este chat (uno de un grupo que el teléfono no conoce sale con quien lo mandó)
         fun lines(): List<Pair<Long, String>> = recent.values.toList()
     }
     companion object { const val MAX_LINES = 10 }
@@ -29,7 +30,7 @@ class UnreadBook(private val maxSeen: Int = 3000) {
     }
 
     // true si es nuevo (hay que avisar)
-    @Synchronized fun add(chatId: String, name: String, msgId: String, text: String): Boolean {
+    @Synchronized fun add(chatId: String, name: String, msgId: String, text: String, dudoso: Boolean = false): Boolean {
         val id = chatId.lowercase()
         val key = "$id|$msgId"
         if (seen.containsKey(key)) return false
@@ -37,7 +38,7 @@ class UnreadBook(private val maxSeen: Int = 3000) {
         val c = chats.getOrPut(id) { Chat(name) }
         if (name.isNotBlank()) c.name = name
         c.ids.add(msgId)
-        c.last = text
+        c.last = text; if (dudoso) c.dudosos.add(msgId)
         c.recent[msgId] = Pair(System.currentTimeMillis(), text)
         while (c.recent.size > MAX_LINES) c.recent.remove(c.recent.keys.first())
         msgChat[msgId] = id
@@ -119,6 +120,18 @@ class UnreadBook(private val maxSeen: Int = 3000) {
     }
     @Synchronized fun lines(chatId: String): List<Pair<Long, String>> = chats[chatId.lowercase()]?.lines() ?: emptyList()
     @Synchronized fun get(chatId: String): Chat? = chats[chatId.lowercase()]
+    /** F-196: los mensajes sin leer de ese chat; null = ninguno. */
+    @Synchronized fun ids(chatId: String): List<String>? = chats[chatId.lowercase()]?.ids?.toList()
+    @Synchronized fun dudoso(chatId: String): Boolean = chats[chatId.lowercase()]?.let { c -> c.dudosos.any { it in c.ids || it in c.recent } } == true
+    /** La app, que lo abrió, dice que es de este chat. true = estaba en duda. */
+    @Synchronized fun aclara(chatId: String, msgId: String): Boolean = chats[chatId.lowercase()]?.dudosos?.remove(msgId) == true
+    /** Los que enseñaba el aviso ya se vieron (y los de antes de ellos); lo que llegó después sigue sin leer. */
+    @Synchronized fun leidos(chatId: String, vistos: List<String>) {
+        val id = chatId.lowercase(); val c = chats[id] ?: return
+        val quedan = c.ids.toList().let { l -> l.drop(l.indexOfLast { it in vistos } + 1) }
+        c.base = 0; c.ids.retainAll(quedan.toSet()); c.recent.keys.retainAll(c.ids)
+        if (c.ids.isEmpty()) chats.remove(id) else c.last = c.recent.values.lastOrNull()?.second ?: ""
+    }
     @Synchronized fun total(): Int = chats.values.sumOf { it.count }
     @Synchronized fun chatIds(): List<String> = chats.keys.toList()
 }

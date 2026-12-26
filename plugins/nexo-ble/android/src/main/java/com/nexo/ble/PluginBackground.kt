@@ -48,8 +48,8 @@ private fun NexoBlePlugin.notifyOnly(ctx: Context, info: BgInbox.Info) {
     val gname = groupName(info.group) // ronda 2763: de un grupo, en el chat del grupo con su nombre
     AvisoTexto.ensureLoaded { atRest().read(AvisoTexto.FILE) }
     val what = when (info.what) { "image" -> NativeLang.t(ctx, "msg_photo"); "video" -> NativeLang.t(ctx, "msg_video"); "audio" -> NativeLang.t(ctx, "msg_voice"); "call" -> NativeLang.t(ctx, "call_in"); "text" -> ""; else -> NativeLang.t(ctx, "msg_file") }.takeUnless { (AvisoTexto.oculto(if (gname != null) info.group else info.from) || (gname == null && info.group.isNotEmpty() && AvisoTexto.oculto(info.group))) } ?: "" // 3122: en el idioma de la app; F-72: con el texto oculto, genérico
-    if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) MutedChats.firma(info.from, who) + what.ifEmpty { NativeLang.t(ctx, "msg_new") } else what, true, info.from, info.dudoso) }
-    else MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, true, info.from, info.dudoso)
+    if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) MutedChats.firma(info.from, who) + what.ifEmpty { NativeLang.t(ctx, "msg_new") } else what, AvisoBotones.Viene.TELEFONO, info.from, info.dudoso, info.group) }
+    else MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, AvisoBotones.Viene.TELEFONO, info.from, info.dudoso, info.group)
     AvisoLector.largo(ctx, info, false) // D-8b: si ya está entero, el aviso dice su texto
 }
 
@@ -401,7 +401,7 @@ internal fun NexoBlePlugin.netBgOnMessage(nx: String, name: String, msgId: Strin
     val silent = !closedMode && BgNotifyPolicy.silentFor(activeChatNx, nx, group, System.currentTimeMillis() - bgSinceMs)
     // F-200: callado, no perdido. Lo que ya estaba en el teléfono (reenvío) no; después la app viva ya lo habrá guardado, y eso no cuenta
     if (silent && !isCall && !SeenMsgs.has(appCtx ?: context, msgId, nx)) luegoDelMargen {
-        NetBgHome.notifyMessage(appCtx ?: context, nx, name, msgId, false, group, video, false, paquete = paquete, repaso = true) { groupName(it) }
+        if (!MsgNotifier.get(appCtx ?: context).book.esDe(msgId, nx)) /* F-196: la app pudo avisarlo ya en su grupo, y haberse contestado */ NetBgHome.notifyMessage(appCtx ?: context, nx, name, msgId, false, group, video, false, paquete = paquete, repaso = true) { groupName(it) }
     }
     NetBgHome.notifyMessage(appCtx ?: context, nx, name, msgId, isCall, group, video, silent, paquete = paquete) { groupName(it) }
 }
@@ -640,7 +640,7 @@ internal fun NexoBlePlugin.mutedNotice(info: BgInbox.Info, groupKnown: Boolean):
 internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
     try {
         MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) })
-        val m = if (call.data.has("chats")) MutedChats.fromApp(call.getArray("chats"), System.currentTimeMillis()) else MutedChats.all()
+        val m = AvisoBotones.conMudos(if (call.data.has("chats")) MutedChats.fromApp(call.getArray("chats"), System.currentTimeMillis()) else MutedChats.all(), AvisoBotonesHome.libro(appCtx ?: context).mudos()) // F-196
         val b = if (call.data.has("blocked")) MutedChats.blockedFromApp(call.getArray("blocked")) else MutedChats.blocked()
         if (call.data.has("removed")) MutedChats.setRemoved(MutedChats.blockedFromApp(call.getArray("removed")), MutedChats.blockedFromApp(call.getArray("removedGrp"))) // F-90
         if (call.data.has("comun")) MutedChats.setComun(MutedChats.comunFromApp(call.getArray("comun"))) // SEG-R 10
@@ -653,10 +653,11 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
             val av = MsgNotifier.get(appCtx ?: context); val v = AvisoLector.aLaVista()
             MutedChats.ocultos().forEach { if (MutedChats.ocultoCallado(it, v)) { av.clear(it); av.quitaProgramado(it) } }
         }
-        MutedChats.set(m, b)
-        if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), m)
+        MutedChats.set(m, b); AvisoBotonesHome.libro(appCtx ?: context).otraVezMudos() // F-196: «Silenciar» tocado mientras tanto
+        listOf("chats", "blocked", "removed", "ocultos").forEach { if (call.data.has(it)) MutedChats.dio(it) }
+        if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), MutedChats.all())
         var avisos = true // F-72; D-8: sin guardar, la app lo vuelve a dar
-        AvisoTexto.fromApp(call.getObject("avisos"))?.let { AvisoTexto.set(it); MsgNotifier.get(appCtx ?: context).book.ocultar(AvisoTexto::oculto); avisos = !moveFrozen && NetBgHome.saveAviso(appCtx ?: context, atRest(), it) }
+        AvisoTexto.fromApp(call.getObject("avisos"))?.let { AvisoTexto.set(it); MsgNotifier.get(appCtx ?: context).book.ocultar(AvisoTexto::oculto); AvisoBotonesHome.cambianAvisos(appCtx ?: context); avisos = !moveFrozen && NetBgHome.saveAviso(appCtx ?: context, atRest(), it) }
         call.resolve(JSObject().put("chats", m.size).put("blocked", b.size).put("avisos", avisos))
     } catch (e: Exception) { call.reject("lista de silenciados ilegible") }
 }
@@ -744,6 +745,14 @@ internal fun NexoBlePlugin.netBgPresImpl(call: PluginCall) {
     if (presK.isNullOrEmpty()) { call.resolve(JSObject().put("sub", NetBgPresKs.subPub() ?: "")); return }
     val ok = NetBgPres.config(presK, call.getString("sub") ?: "", call.getString("cert") ?: "", call.getLong("desde") ?: 0L, call.getLong("hasta") ?: 0L)
     call.resolve(JSObject().put("ok", ok))
+}
+
+// F-196: la app recoge lo tocado en los avisos (respuestas y silencios) y dice cuáles ya cuida ella
+internal fun NexoBlePlugin.avisoBotonesImpl(call: PluginCall) {
+    fun ids(k: String) = call.getArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+    val l = AvisoBotonesHome.libro(appCtx ?: context).recoge(ids("hechas"), ids("mudosHechos"), ids("noSalen"), ids("sinChat"))
+    fun arr(c: List<AvisoBotones.Cosa>) = org.json.JSONArray(c.map { org.json.JSONObject(AvisoBotones.json(it)) })
+    call.resolve(JSObject().put("resp", arr(l.filterIsInstance<AvisoBotones.Resp>())).put("mudos", arr(l.filterIsInstance<AvisoBotones.Mudo>())))
 }
 
 // D-5: la app da los mensajes programados que siguen esperando ([{id, chat, name, at}], sin su texto) al arrancar y cada vez que cambian. A su

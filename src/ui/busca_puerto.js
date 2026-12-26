@@ -3,7 +3,7 @@
  * APAGADO: ninguna pantalla sale, no se carga nada y no se llama al nativo. No se enciende sin el sí del dueño.
  *
  * Contrato con el nativo, un solo método: NexoBLE.buscaGente({ que, … }) →
- *  que:'estado'  → { chip: bool, pais: 'MX', correo: bool, numero: bool }   chip = este teléfono puede buscar; correo/numero = ya se eligió con qué me encuentran
+ *  que:'estado'  → { chip: bool, pais: 'MX', correo: bool, numero: bool }   chip = este teléfono puede buscar (sin él: aún no se sabe); correo/numero = ya se eligió con qué me encuentran
  *  que:'busca', clase, base (64 hex), mes ('AAAA-MM'), valor → { como: 'nueva'|'ya'|'pronto'|'mañana'|'otro mes'|'no aquí'|'no pudo', rid, faltaMs, mes }
  *  que:'lista'   → { l: [{ rid, clase, valor, hay: [{ n, nombre, foto (b64), cm, nm, enviada: bool }] }] }   las búsquedas abiertas
  *  que:'manda', rid, n → { ok: bool }      la solicitud a esa persona

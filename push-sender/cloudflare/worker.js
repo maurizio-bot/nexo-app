@@ -23,8 +23,16 @@ const SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 // Secretos: WAKE_KEY = 32 bytes en base64 (wrangler secret put WAKE_KEY); ONLY_SEALED = "1" cuando todos tengan la versión con sello.
 const SEAL_PREFIX = 's1.', SEAL_AAD = new TextEncoder().encode('nexo-wake-v1');
 function bytesFromB64(s) { const raw = atob(String(s).replace(/-/g, '+').replace(/_/g, '/').replace(/\s+/g, '')); const b = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) b[i] = raw.charCodeAt(i); return b; }
+// F-161: sin WAKE_KEY puesta a mano, la clave sale de la llave de Google (ya es un secreto de este servicio): basta con pegar este archivo.
+// Si más tarde se pone o se cambia WAKE_KEY (o la llave de Google), los sellos dados dejan de abrirse: no hacerlo sin plan.
+async function claveServicio(env) {
+  if (env && env.WAKE_KEY) return env.WAKE_KEY;
+  let sa = null; try { sa = loadServiceAccount(env); } catch (e) {}
+  if (!sa || !sa.private_key) return null;
+  return btoa(String.fromCharCode(...await hmacRaw(enc(sa.private_key), 'nexo-wake-clave1')));
+}
 async function sealKey(env) {
-  const k = env && env.WAKE_KEY;
+  const k = await claveServicio(env);
   if (!k) return null;
   const raw = bytesFromB64(k);
   if (raw.length !== 32) throw new Error('WAKE_KEY debe ser de 32 bytes');
@@ -67,7 +75,7 @@ async function hmacRaw(keyBytes, msg) {
 }
 /** La llave de boletos del teléfono dueño de `token` (base64url, 32 bytes). Solo se le manda a él por FCM. */
 export async function phoneKey(env, token) {
-  const k = env && env.WAKE_KEY; if (!k) return null;
+  const k = await claveServicio(env); if (!k) return null;
   return b64urlFromBytes(await hmacRaw(bytesFromB64(k), 'nexo-wake-k1|' + token));
 }
 async function macOf(kB64, msg) { return b64urlFromBytes((await hmacRaw(bytesFromB64(kB64), msg)).subarray(0, 16)); }
@@ -98,11 +106,12 @@ export async function revokeMac(kB64, cid, ep) { return macOf(kB64, 'nexo-wake-r
 // Antiabuso: tope por token (8 toques cada 5 min; los sellos aparte). Con WAKE_GUARD (Durable Object) es compartido por todas las copias
 // del servicio y sobrevive a un arranque en frío; sin él, best-effort en memoria del isolate (lo de antes).
 const WINDOW_MS = 5 * 60 * 1000, MAX_PER_WINDOW = 8, MAX_TRACKED = 5000;
+const MAX_TEL = 8; // por teléfono, entre todos sus contactos; con 24, 8 por contacto (test_freno.mjs lee este número y prueba lo que toca)
 const hits = new Map(), memRevoked = new Map();
-function rateLimitedMem(key) {
+function rateLimitedMem(key, max) {
   const now = Date.now();
   const arr = (hits.get(key) || []).filter((t) => now - t < WINDOW_MS);
-  if (arr.length >= MAX_PER_WINDOW) { hits.set(key, arr); return true; }
+  if (arr.length >= (max || MAX_PER_WINDOW)) { hits.set(key, arr); return true; }
   arr.push(now); hits.set(key, arr);
   if (hits.size > MAX_TRACKED) { for (const k of hits.keys()) { if (hits.size <= MAX_TRACKED) break; hits.delete(k); } }
   return false;
@@ -121,10 +130,48 @@ export async function guardOp(store, op, now) {
     if (rv && rv.until > now && op.ep < rv.ep) return { ok: false, why: 'retirado' };
   }
   const key = 'h:' + (op.kind === 'seal' ? 'seal' : 'wake');
-  const arr = ((await store.get(key)) || []).filter((t) => now - t < WINDOW_MS);
-  if (arr.length >= MAX_PER_WINDOW) return { ok: false, why: 'tope' };
-  arr.push(now); await store.put(key, arr);
-  return { ok: true };
+  const arr = ((await store.get(key)) || []).filter((x) => now - x[0] < WINDOW_MS), c = op.cid || '';
+  // F-161: MAX_PER_WINDOW por contacto (con boleto) y MAX_TEL por teléfono. Sin boleto no se sabe de quién es: todos esos comparten los suyos.
+  if (arr.length >= MAX_TEL || arr.filter((x) => x[1] === c).length >= MAX_PER_WINDOW) return { ok: false, why: 'tope' };
+  const n = Math.max(now, (arr.length ? arr[arr.length - 1][0] : 0) + 1); // cada toque, su número: la hora
+  arr.push([n, c]); await store.put(key, arr);
+  return { ok: true, n };
+}
+// F-161 (26-12): cada toque sale de dos formas. El del MOMENTO va sin collapse_key: con ella Google deja 20 seguidos por teléfono y luego 1
+// cada 3 min, y los toques (también los de llamada) esperaban. Vale 5 min, por si la conexión del teléfono con Google se estaba rehaciendo.
+// El GUARDADO (24 h, uno solo por teléfono: 3246) sale a los 200 s del primer toque sin cubrir y vale por todos los de ese rato: si el
+// teléfono estaba sin red o apagado, le espera. 1 cada 200 s no llega nunca al freno. Lleva
+// en g el último toque: la app no hace nada si ya despertó con él. Sin confirmación del teléfono a propósito: diría aquí su IP y su hora.
+const MOMENTO_TTL_S = 300, GUARDADO_MS = 200000, GUARDADO_OTRA_MS = 60000, GUARDADO_LENTO_MS = 3600000, GUARDADO_MAX_MS = 86400000;
+const tocaYa = (env, to, n) => fcmSend(env, { token: to, data: n ? { t: 'wake', n: String(n) } : { t: 'wake' }, android: { priority: 'high', ttl: MOMENTO_TTL_S + 's' } });
+const tocaGuardado = (env, to, g) => fcmSend(env, { token: to, data: g ? { t: 'wake', g: String(g) } : { t: 'wake' }, android: { priority: 'high', ttl: '86400s', collapse_key: 'nexo_wake' } });
+/** Deja preparado el guardado de este teléfono. false = no se pudo: quien llama lo manda ya. El token se guarda cifrado.
+ *  frenado: este toque no salió por el tope: el guardado irá sin g (nadie recibió ese toque). vuela: la alarma está mandando el anterior. */
+export async function guardaToque(st, env, tok, now, frenado, vuela) {
+  try {
+    const p = await st.get('p');
+    if (p && p.at > now + GUARDADO_MS) { p.at = now + GUARDADO_MS; await st.setAlarm(p.at); await st.put('p', p); } // Google fallaba y se dejó para más tarde: este toque no espera tanto
+    // vencido y sin mandar todavía (la alarma se atrasó): vale por este toque; no se le empuja la alarma
+    if (p && (p.at > now || (!vuela && now - p.at < GUARDADO_MS))) { if (frenado && !p.f) await st.put('p', { ...p, f: 1 }); return true; }
+    const s = await sealToken(env, tok); if (!s) return false;
+    const at = now + GUARDADO_MS; await st.setAlarm(at); await st.put('p', frenado ? { s, at, desde: now, f: 1 } : { s, at, desde: now });
+    return true;
+  } catch (e) { return false; }
+}
+/** La alarma: manda el guardado. Un toque que entra mientras tanto pone el suyo, y ese no se borra. */
+export async function sueltaToque(st, env, now) {
+  const p = await st.get('p'); if (!p) return;
+  if (p.at > now + 1000) { await st.setAlarm(p.at); return; }
+  const arr = (await st.get('h:wake')) || []; let bien = false;
+  try {
+    const tok = await unsealToken(env, p.s);
+    if (!tok) bien = true; // otra llave del servicio: ese token ya no se puede abrir
+    else { const r = await tocaGuardado(env, tok, p.f || !arr.length ? 0 : arr[arr.length - 1][0]); bien = r.ok || r.status === 404 || (await r.json()).status === 400; }
+  } catch (e) {}
+  const q = await st.get('p'); if (!q || q.at !== p.at) return;
+  if (bien || now - p.desde > GUARDADO_MAX_MS) { await st.delete('p'); return; }
+  const x = (p.x || 0) + 1, at = now + (x <= 5 ? GUARDADO_OTRA_MS : GUARDADO_LENTO_MS);
+  await st.setAlarm(at); await st.put('p', { ...p, at, x });
 }
 // S11 (14A, diseño 16 E3): cuántos toques llegan de cada tipo por día (crudo / s1 / s2, y peticiones de sello y retiros), en UN objeto
 // global aparte (no en el de cada token: hay que sumarlos todos). Sin tokens ni ids: solo cuentas. Con crudo + s1 = 0 durante 7 días
@@ -172,13 +219,14 @@ function anotaToque(env, ctx, tipo) {
 }
 async function guard(env, tok, op) {
   if (env && env.WAKE_GUARD) {
-    const stub = env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName(await tokHash(tok)));
-    const r = await stub.fetch('https://guard/', { method: 'POST', body: JSON.stringify(op) });
-    return r.json();
+    try {
+      const stub = env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName(await tokHash(tok)));
+      return await (await stub.fetch('https://guard/', { method: 'POST', body: JSON.stringify(op) })).json();
+    } catch (e) { if (op.kind !== 'wake') throw e; } // F-161: sin cupo del día en el objeto, el toque sale con el tope en memoria: antes se perdía
   }
   if (op.op === 'revoke') { const k = tok + '|' + op.cid; if (!(memRevoked.get(k) >= op.ep)) memRevoked.set(k, op.ep); return { ok: true }; }
   if (op.cid && op.ep < (memRevoked.get(tok + '|' + op.cid) || 0)) return { ok: false, why: 'retirado' };
-  return rateLimitedMem((op.kind === 'seal' ? 'seal:' : '') + tok) ? { ok: false, why: 'tope' } : { ok: true };
+  return rateLimitedMem((op.kind === 'seal' ? 'seal:' : '') + tok + '|' + (op.cid || '')) || (op.kind === 'wake' && rateLimitedMem('tel:' + tok, MAX_TEL)) ? { ok: false, why: 'tope' } : { ok: true, n: Date.now() };
 }
 // F-76b (dueño 22-12): SERVIDOR DE PASO (TURN de Cloudflare) para las llamadas cuya red no deja la conexión directa. Aquí solo se dan
 // credenciales de vida corta; la llamada va cifrada de punta a punta igual que en la directa. Secretos: TURN_KEY_ID y TURN_API_TOKEN.
@@ -309,13 +357,16 @@ async function turnReply(env, body) {
 
 // El Durable Object: uno por token (por su huella), con su almacenamiento propio. Declarado en wrangler.toml (se crea al publicar).
 export class WakeGuard {
-  constructor(state) { this.state = state; }
+  constructor(state, env) { this.state = state; this.env = env; }
+  async alarm() { this.vuela = true; try { await sueltaToque(this.state.storage, this.env, Date.now()); } finally { this.vuela = false; } }
   async fetch(request) {
     let op = {}; try { op = await request.json(); } catch (e) {}
     const st = this.state.storage;
     if (op.stats || op.statsGet) return Response.json(await statsOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
     if (op.t) return Response.json(await turnOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
-    return Response.json(await guardOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
+    const r = await guardOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op);
+    if (op.tok && (r.ok || r.why === 'tope')) r.guarda = await guardaToque(st, this.env, op.tok, Date.now(), !r.ok, this.vuela);
+    return Response.json(r);
   }
 }
 
@@ -442,14 +493,15 @@ export default {
         return reply({ error: 'toque sin sello' }, { status: 403 });
       }
       if (!validToken(to)) return reply({ error: 'falta "to" (token FCM)' }, { status: 400 });
-      const g = await guard(env, to, tk ? { kind: 'wake', cid: tk.cid, ep: tk.ep } : { kind: 'wake' });
+      const g = await guard(env, to, tk ? { kind: 'wake', cid: tk.cid, ep: tk.ep, tok: to } : { kind: 'wake', tok: to });
       if (!g.ok && g.why === 'retirado') return reply({ error: 'boleto retirado' }, { status: 403 });
       if (!g.ok) return reply({ error: 'demasiados toques para ese token; espera' }, { status: 429 });
       anota(tipo);
-      // Solo datos { t: 'wake' }, alta prioridad. 3246 (dueño 18-11, diagnósticos de Katy y Yael: el teléfono estuvo apagado o
-      // sin red más de 60 s y el toque caducó; al volver nadie lo despertó hasta abrir la app a mano): ahora el toque espera
-      // hasta 24 h en Google y, con collapse_key, solo queda UNO guardado por teléfono (no una ráfaga al reconectar).
-      return await fcmSend(env, { token: to, data: { t: 'wake' }, android: { priority: 'high', ttl: '86400s', collapse_key: 'nexo_wake' } });
+      // Solo datos, alta prioridad, sin nada del mensaje. El guardado (3246: teléfono apagado o sin red) lo manda luego la alarma; si no se
+      // pudo preparar, sale ya: dos toques antes que ninguno.
+      if (g.guarda) return await tocaYa(env, to, g.n);
+      const [ya, luego] = await Promise.all([tocaYa(env, to, g.n), tocaGuardado(env, to, g.n)].map((p) => p.catch(() => null)));
+      return (ya && ya.ok ? ya : luego && luego.ok ? luego : ya || luego) || reply({ error: 'interno' }, { status: 500 });
     } catch (e) {
       // T-P1: sin detalles internos hacia fuera
       return reply({ error: 'interno' }, { status: 500 });

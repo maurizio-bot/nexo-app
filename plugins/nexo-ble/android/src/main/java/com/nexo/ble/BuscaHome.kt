@@ -35,7 +35,7 @@ internal object BuscaHome {
     /** Lo que pide la pantalla; el contrato, en src/ui/busca_puerto.js. [sale] se llama siempre, una vez. */
     fun pide(ctx: Context, que: String, o: JSONObject, sale: (JSONObject) -> Unit) {
         val x = if (BUSCAR) deLaCuenta(ctx.applicationContext ?: ctx) else null
-        if (x == null) sale(JSONObject().put("chip", false)) else x.pide(que, o, sale)
+        if (x == null) sale(if (BUSCAR) JSONObject().put("como", BuscaPide.NO_PUDO).put("ok", false) else JSONObject().put("chip", false)) else x.pide(que, o, sale)
     }
     /** La cuenta sale de este teléfono: antes de borrar los archivos, para que lo que esté a medias no los vuelva a escribir. */
     fun olvida() { synchronized(this) { una.also { una = null } }?.para() }
@@ -90,7 +90,8 @@ internal object BuscaHome {
         /** Los buzones de mis búsquedas, por conexiones aparte: por la de mi propia etiqueta el relé uniría quién soy con a quién busco. Al cambiar algo, y cada hora. */
         private fun buzones(t: BuscaHora) {
             if (buzonesAt != 0L && t.el - buzonesAt < 3_600_000L) return
-            caja.limpiaLlaves(pide, t); var faltan = false; val l = mia.buzones(t) { faltan = true }.groupBy { it.clase }
+            try { caja.limpiaLlaves(pide, t) } catch (e: Exception) { Log.w(TAG, "búsquedas, limpieza: ${e.javaClass.simpleName}") } // no poder limpiar no deja sordo lo demás
+            var faltan = false; val l = mia.buzones(t) { faltan = true }.groupBy { it.clase }
             for (c in CLASES) { val oye = l[c].orEmpty().map { BuscaRed.Oye(Secp256k1.hex(it.rid), Secp256k1.hex(it.pub), it.sk) }
                 if (oye.isNotEmpty()) red(MIAS + c).escucha(oye) else synchronized(redes) { redes.remove(MIAS + c) }?.cierra() }
             buzonesAt = if (faltan) 0L else t.el
@@ -105,7 +106,7 @@ internal object BuscaHome {
             if (!haz { val r = try { hace(que, o) } catch (e: Throwable) { Log.w(TAG, "búsquedas, $que: ${e.javaClass.simpleName}"); no }; sale(r); if (que == "busca" || que == "cierra") { buzonesAt = 0L; mira() } }) sale(no)
         }
         private fun hace(que: String, o: JSONObject): JSONObject { val t = hora(); val r = JSONObject(); when (que) {
-            "estado" -> { val si = quien.encendidas(); r.put("chip", puede()).put("pais", pais()).put("correo", "correo" in si).put("numero", "numero" in si) }
+            "estado" -> { val si = quien.encendidas(); if (GwRecipHome.propio(app).isNotEmpty()) r.put("chip", puede()); r.put("pais", pais()).put("correo", "correo" in si).put("numero", "numero" in si) }
             "busca" -> { val c = o.getString("clase"); val b = o.getString("base"); val v = o.getString("valor"); require(c in CLASES && BASE.matches(b) && v.length <= 254)
                 if (!puede()) r.put("como", "no aquí") else mia.busca(c, Secp256k1.unhex(b), o.getString("mes"), v, t).let { s -> r.put("como", s.como).put("faltaMs", s.faltaMs).put("mes", BuscaPide.utc(t.ms).substring(0, 7)); s.rid?.let { r.put("rid", Secp256k1.hex(it)) } } }
             "lista" -> r.put("l", JSONArray(mia.lista(t).map { a -> JSONObject().put("rid", Secp256k1.hex(a.rid)).put("clase", a.clase).put("valor", a.valor).put("hay", JSONArray(a.hay.map { x ->

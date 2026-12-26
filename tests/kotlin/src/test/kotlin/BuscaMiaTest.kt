@@ -92,4 +92,7 @@ class BuscaMiaTest {
         m.publica(h(T + D + 10_000)); m.publica(h(T + D + 11_000)); m.publica(h(T + D + 12_000)); assertEquals(2, publicado.map { it.second }.toSet().size); assertEquals(2, publicado.size); m.publica(h(T + D + 80_000)); assertEquals(3, publicado.size)
         sale = BuscaRecibe.Salida.NO; publicado.clear(); m.publica(h(T + D + 300_000)); m.publica(h(T + D + 300_001)); assertEquals(4, publicado.size, "sin relés no espera")
     }
+    @Test fun `M15 si ningun rele la quiere, se espera cada vez mas`() {
+        val m = mia(); busca(); sale = BuscaRecibe.Salida.SIN_OK; for (i in 0 until 1440) m.publica(h(T + i * 60_000L)); assertTrue(publicado.size in 5..35, "${publicado.size} en un día")
+    }
 }

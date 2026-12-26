@@ -69,7 +69,7 @@ export function buscaGentePon(self, panel) {
       }
     });
   }
-  var mira = function() { return buscaPide('estado').then(function(e) { chip = !!(e && e.chip); pais = (e && e.pais) || ''; if (e && !chip) { ir.disabled = true; di(t('bg_no_aqui', 'En este teléfono no se puede buscar por correo ni número. Usa su Nexbeat ID o su QR.')); } return lista(); }); };
+  var mira = function() { return buscaPide('estado').then(function(e) { var antes = chip; chip = !(e && e.chip === false); pais = (e && e.pais) || ''; if (!va) ir.disabled = !chip; if (chip && !antes) di(''); if (!chip) { ir.style.display = ''; di(t('bg_no_aqui', 'En este teléfono no se puede buscar por correo ni número. Usa su Nexbeat ID o su QR.')); } return lista(); }); };
   inp.addEventListener('input', function() {
     var n = ++turno; if (chip) ir.style.display = ''; if (!inp.value.trim()) return di('');
     buscaLee(inp.value, pais).then(function(q) { if (n === turno && !va && chip) revisa(q); });

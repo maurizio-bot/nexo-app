@@ -334,6 +334,7 @@ export const BLE_CONTACT_METHODS = {
       if (oc && oc.pinned && !nc.pinned) nc.pinned = oc.pinned;
       if (oc && oc.latOff) nc.latOff = 1; // D-9: su látigo sigue apagado
       if (oc) nc.unreadCount = (nc.unreadCount || 0) + (oc.unreadCount || 0);
+      nc.antes = ((oc && oc.antes) || []).concat(nc.antes || [], oldNx).filter(function(x, i, l) { return l.indexOf(x) === i; }).slice(-10); // F-196: lo contestado en un aviso de su ID viejo
       // 3135: unido por el nombre = SIN VERIFICAR (aviso rojo en el chat) hasta comparar el número de seguridad (setContactVerified)
       if (nc.verified !== nc.publicKey || !nc.publicKey) { nc.mergeUnverified = 1; nc.mergedFrom = oldNx; }
       _saveBLEContacts(all);

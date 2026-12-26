@@ -30,7 +30,7 @@ globalThis.fetch = async (url, init) => {
 function fakeNs() {
   const objs = new Map();
   return { idFromName: (n) => n, get: (id) => {
-    if (!objs.has(id)) { const m = new Map(); objs.set(id, new W.WakeGuard({ storage: { get: async (k) => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); } } })); }
+    if (!objs.has(id)) { const m = new Map(); objs.set(id, new W.WakeGuard({ storage: { setAlarm: async () => {}, delete: async (k) => m.delete(k), get: async (k) => structuredClone(m.get(k)), put: async (k, v) => { m.set(k, structuredClone(v)); } } })); }
     return { fetch: (u, init) => objs.get(id).fetch(new Request(u, init)) };
   } };
 }

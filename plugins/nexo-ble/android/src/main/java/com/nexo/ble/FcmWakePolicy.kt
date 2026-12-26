@@ -14,4 +14,9 @@ object FcmWakePolicy {
     fun noticeAfterWake(serviceStarted: Boolean, canListen: Boolean): Boolean = false
     // s20-uoff: con Nexbeat apagado por el usuario (user_off) el toque no arranca el servicio; lo pendiente llega al encender o abrir NEXO
     fun startOnWake(userOff: Boolean): Boolean = !userOff
+    // F-161: el toque guardado (g = número del último toque que mandó el servicio) no hace nada si este teléfono ya despertó bien con ese o con
+    // uno posterior. Sin g (toque del momento, o servicio de antes) o ante la duda, despierta.
+    fun yaAtendido(g: String?, hecho: Long): Boolean { val n = g?.toLongOrNull() ?: return false; return n in 1..hecho }
+    fun linea(enviado: Long, ahora: Long, guardado: Boolean, prio: Int, pedida: Int): String =
+        "Despierta recibido (" + (if (enviado > 0) "tardó ${(ahora - enviado) / 1000} s, " else "") + (if (guardado) "guardado, " else "") + "prio=$prio/$pedida)"
 }
