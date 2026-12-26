@@ -3,7 +3,7 @@
 //  N3 desbloquear antes de que salga: no sale nunca · N4 desbloquear después: se quita en el servicio y no queda nada en el teléfono
 //  N5 el servicio no contesta: se guarda y sale luego, sin insistir · N6 con la cuenta recuperada se puede quitar · N7 con «Usar Tor siempre» sale por Tor
 //  N8 «señalada» se pregunta una vez al recibirla, no en cada repintado, y sin respuesta no se dice nada · N9 sin servicio no se puede señalar
-//  N10 si no se sabe si llegó, al desbloquear se manda quitarla
+//  N10 si no se sabe si llegó, al desbloquear se manda quitarla · N11 quitarla quedó pendiente y se cambia de teléfono: con la cuenta recuperada se quita
 'use strict';
 const { importSrc } = require('./srcmod'), nube = require('./_senalnube');
 const LOG = console.log, sub = globalThis.crypto.subtle;
@@ -48,6 +48,9 @@ const LOG = console.log, sub = globalThis.crypto.subtle;
     const vuelve = Z.senalado(B.nx); BK.setBlocked(B.nx, true, 'X'); BK.setBlocked(B.nx, false); await pasa(H1); ok('N6_recuperada_se_puede_quitar', vacio && vuelve && !hay(B), [vacio, vuelve, hay(B)]);
     const D = await cuenta('nxddddddd1'), vD = await vale(D, YO); await S.pideFecha(net, PK); await bloquea(D, vD); modo = 'corta'; for (let i = 0; i < 60 && !hay(D); i++) await pasa(H1 / 2); modo = 'bien'; const lleg = hay(D); BK.setBlocked(D.nx, false); await pasa(2 * H1);
     ok('N10_no_se_sabe_si_llego', lleg && !hay(D), [lleg, hay(D)]);
+    await bloquea(D, vD); await pasa(DIA); const puso = hay(D); modo = 'sinred'; BK.setBlocked(D.nx, false); await pasa(H1); const acc2 = JSON.parse(JSON.stringify(await CD.cuentaLeer({ localNexoId: YO, localDeviceName: 'X' }, [])));
+    for (const k in ls) delete ls[k]; delete disk['nexo_senal.json']; await S.reiniciaSenal(); modo = 'bien'; await CD.cuentaEscribirLlaves(acc2, async () => {}, { sinLlaves: true }); const dice = Z.senalado(D.nx); await pasa(3 * H1);
+    ok('N11_pendiente_de_quitar_en_la_copia', puso && !dice && !hay(D) && !ls.nexo_senal.includes(D.k), [puso, dice, hay(D)]); await S.pideFecha(net, PK);
     tor = true; await bloquea(D, vD); await pasa(DIA); ok('N7_por_tor', porTor === 1 && hay(D), porTor);
     // N8
     sale = []; const E = await cuenta('nxeeeeeee1'), e = { id: E.nx, pk: E.k }; let supo = 0; const mira = () => Z.senalada(net, e, () => { supo++; });

@@ -54,13 +54,13 @@ export async function senalRepasa(net) {
 }
 
 /** Para la copia de la cuenta (undefined si no hay) y de vuelta. */
-export function senalCopia() { var q = _q(), l = Object.keys(q).sort().slice(0, 500).map(function(id) { var x = q[id]; return [id, x.k, x.m, x.x, x.e === 'va' ? x.f : '']; }); return l.length ? l : undefined; }
+export function senalCopia() { var q = _q(), l = Object.keys(q).sort().slice(0, 500).map(function(id) { var x = q[id]; var a = [id, x.k, x.m, x.x, x.e === 'va' ? x.f : '']; if (x.e === 'quita') a.push(1); return a; }); return l.length ? l : undefined; }
 export function senalDeCopia(l) {
   if (!Array.isArray(l)) return;
   var q = _q();
   l.slice(0, 500).forEach(function(a) {
     if (!Array.isArray(a) || !NX_RE.test(a[0]) || q[a[0]] || typeof a[1] !== 'string' || !B32_RE.test(a[2]) || !B32_RE.test(a[3])) return;
-    q[a[0]] = { k: a[1], m: a[2], x: a[3], e: a[4] ? 'va' : 'puesta', t: Date.now() + HORA, i: 1 }; if (a[4]) q[a[0]].f = String(a[4]);
+    q[a[0]] = { k: a[1], m: a[2], x: a[3], e: a[5] === 1 ? 'quita' : a[4] ? 'va' : 'puesta', t: Date.now() + HORA, i: 1 }; if (a[4]) q[a[0]].f = String(a[4]);
   });
   senalGuarda();
 }
