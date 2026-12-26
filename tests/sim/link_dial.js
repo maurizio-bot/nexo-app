@@ -11,10 +11,11 @@ const { LinkMemory } = require('./link_memory.js');
 const Cap = require('./link_cap.js');
 
 const CONF = {
-  T_CONNECT_MS: 12000, T_SETUP_MS: 6000, T_JUMP_MS: 10000, JUMP_MAX: 3, T_HOLD_MS: 20000, T_YIELD_MS: 3000, T_YIELD_JITTER_MS: 1000, YIELD_CALM_X: 3, T_WANT_TTL_MS: 600000,
+  T_CONNECT_MS: 12000, T_SETUP_MS: 6000, T_ECO_MS: 7000, T_ECO_VIVO_MS: 1000, ECO_MAX: 3, T_JUMP_MS: 10000, JUMP_MAX: 3, T_HOLD_MS: 20000, T_YIELD_MS: 3000, T_YIELD_JITTER_MS: 1000, YIELD_CALM_X: 3, T_WANT_TTL_MS: 600000,
   T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_BACK_MS: 20000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000,
 };
 const PENDIENTE = 3, CHAT = 2;
+const idCon = (l) => l.mac + ' ' + l.connAt;
 const normNx = (nx) => String(nx || '').trim().toLowerCase();
 const normMac = (mac) => String(mac || '').toLowerCase().replace(/[^0-9a-f]/g, '');
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -30,6 +31,7 @@ class LinkDial {
     this.app = new Map(); this.tray = new Map();   // contacto → deseo, por quién lo pide
     this.appAt = 0; this.addOpenUntil = 0;
     this.setupOtra = new Map();     // F-193: conexión mía (dirección y hora) → desde cuándo cuenta su segundo plazo
+    this.eco = new Map();           // F-189: conexión mía (dirección y hora) → veces cortada por repetida (c) y preguntada antes (n, la última en at)
     this.tardes = new Map();        // F-193: contacto → plazos vencidos tarde desde la última vez que estuvo listo
     this.manual = new Set();        // contactos con un intento «a mano» por gastar (se salta la espera UNA vez)
     this.manualSeen = new Map();    // contacto → sello del último gesto visto
@@ -146,12 +148,15 @@ class LinkDial {
     const porNx = new Map();
     for (const l of live) if (vivo(l) && esNx(l.nx)) { if (!porNx.has(l.nx)) porNx.set(l.nx, []); porNx.get(l.nx).push(l); }
     const mejor = (ls) => ls.slice().sort((a, b) => (b.mtu - a.mtu) || (b.okAt - a.okAt) || cmp(a.key, b.key))[0] || null;
+    if (this.eco.size) { const hay = new Set(v.links.map(idCon)); for (const k of [...this.eco.keys()]) if (!hay.has(k)) this.eco.delete(k); }
     for (const nx of [...porNx.keys()].sort()) {
       const ls = porNx.get(nx), macs = [...new Set(ls.map((l) => l.mac))];
       if (macs.length < 2) continue;
       const pref = !v.my || v.my < nx ? 'c' : 's';
       let keep = mejor(ls.filter((l) => l.ok && l.role === pref));
-      if (!keep && ls.every((l) => l.role === 'c')) keep = mejor(ls.filter((l) => l.ok));
+      // F-189: Android repite como «del otro» las que abrí yo (el eco): ver LinkDial.kt
+      const eco = (l) => l.role === 's' && !l.setUp && ls.some((c) => c.role === 'c' && c.connected && c.mac === l.mac), reales = ls.filter((l) => !eco(l));
+      if (!keep && reales.every((l) => l.role === 'c')) keep = reales.length === ls.length ? mejor(ls.filter((l) => l.ok)) : this._sinEco(ls, eco, acts, now);
       // solo se corta «por repetido» si el que se queda PROBÓ ser el contacto; sin clave suya se dejan los dos hasta que lleguen las claves (30-11, ver LinkDial.kt)
       if (keep && keep.proven) for (const m of macs.sort()) if (m !== keep.mac) cut(m, 'repetido');
     }
@@ -247,6 +252,22 @@ class LinkDial {
   }
 
   // ── por dentro ──
+  // F-189: abrí yo las dos (lo demás es eco). Se queda la misma siempre, y solo después de que conteste ahora mismo; si no, no se corta ninguna
+  _sinEco(ls, eco, acts, now) {
+    const desde = Math.max(...ls.filter(eco).map((l) => l.connAt)) + CONF.T_ECO_MS;
+    if (now < desde) { this._wakeAt(desde); return null; }
+    const k = ls.filter((l) => l.ok && l.proven).sort((a, b) => (b.mtu - a.mtu) || (b.connAt - a.connAt) || cmp(a.key, b.key))[0];
+    if (!k) return null;
+    const de = (l) => { const x = idCon(l); if (!this.eco.has(x)) this.eco.set(x, { c: 0, n: 0, at: 0 }); return this.eco.get(x); };
+    const otras = ls.filter((l) => l.role === 'c' && l.mac !== k.mac), e = de(k);
+    if (otras.some((l) => de(l).c >= CONF.ECO_MAX)) return null;
+    if (now - k.ackAt <= CONF.T_ECO_VIVO_MS) { for (const l of otras) de(l).c++; e.n = 0; e.at = 0; return k; }
+    if (e.n >= CONF.ECO_MAX) return null;
+    if (!e.at || now - e.at >= CONF.T_SETUP_MS) { e.n++; e.at = now; acts.push({ t: 'ask', mac: k.mac }); }
+    this._wakeAt(e.at + CONF.T_SETUP_MS);
+    return null;
+  }
+
   _wakeAt(t) { if (t > 0 && (this.wake === 0 || t < this.wake)) this.wake = t; }
   _merged(now) {
     const W = new Map();

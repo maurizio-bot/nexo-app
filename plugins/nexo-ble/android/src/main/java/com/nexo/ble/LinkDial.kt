@@ -29,6 +29,8 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     sealed class Action {
         data class Connect(val mac: String, val nx: String, val coded: Boolean) : Action()
         data class Cut(val mac: String, val why: String) : Action()
+        /** F-189: que la máquina pregunte ya por esa dirección. */
+        data class Ask(val mac: String) : Action()
         data class Emit(val nx: String) : Action()
     }
 
@@ -60,6 +62,8 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     private var waitUntil = 0L; private var trimAt = 0L
     private val sig = HashMap<String, String>()
     private val setupOtra = HashMap<String, Long>()   // F-193: conexión mía (dirección y hora) → desde cuándo cuenta su segundo plazo
+    private class Eco { var c = 0; var n = 0; var at = 0L }
+    private val eco = HashMap<String, Eco>()          // F-189: conexión mía (dirección y hora) → veces cortada por repetida (c) y preguntada antes (n, la última en at)
     private val tardes = HashMap<String, Int>()       // F-193: contacto → plazos vencidos tarde desde la última vez que estuvo listo
     // 30-11 (puente5.js, verificación del paso 3): a quien falló la CONEXIÓN (12 s en el aire sin contestar = no está al alcance) no se le
     // vuelve a llamar hasta verlo en un anuncio POSTERIOR al fallo. Antes se le llamaba a ciegas mientras constara «cerca» (2 min desde
@@ -190,12 +194,17 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         val porNx = LinkedHashMap<String, ArrayList<LinkFsm.DialLink>>()
         for (l in live) if (vivo(l) && esNx(l.nx)) porNx.getOrPut(l.nx) { ArrayList() }.add(l)
         fun mejor(ls: List<LinkFsm.DialLink>) = ls.sortedWith(compareByDescending<LinkFsm.DialLink> { it.mtu }.thenByDescending { it.okAt }.thenBy { it.key }).firstOrNull()
+        if (eco.isNotEmpty()) eco.keys.retainAll(v.links.mapTo(HashSet()) { idCon(it) })
         for (nx in porNx.keys.sorted()) {
             val ls = porNx[nx]!!; val macs = ls.map { it.mac }.distinct()
             if (macs.size < 2) continue
             val pref = if (v.my.isEmpty() || v.my < nx) 'c' else 's'
             var keep = mejor(ls.filter { it.ok && it.role == pref })
-            if (keep == null && ls.all { it.role == 'c' }) keep = mejor(ls.filter { it.ok })
+            // F-189 (dueño 25-12: 22 min con dos). Android avisa TAMBIÉN al servidor de las conexiones que abrí yo: salen además como «s», sin
+            // suscribir y en la misma dirección que mi «c» (el eco). Con el NEXO ID mayor, «todas las abrí yo» era falso siempre y no elegía
+            // nadie: el otro solo ve llamadas mías.
+            val ecos = ls.filter { l -> l.role == 's' && !l.setUp && ls.any { it.role == 'c' && it.connected && it.mac == l.mac } }
+            if (keep == null && ls.all { it.role == 'c' || it in ecos }) keep = if (ecos.isEmpty()) mejor(ls.filter { it.ok }) else sinEco(ls, ecos, acts, now)
             // 30-11 (resumeciego.js): solo se corta «por repetido» cuando el que se queda PROBÓ ser el contacto (firma de pareja). PORQUÉ:
             // sin clave suya («sinclave») quién es cada dirección solo se cree; si él sí tiene la mía, mi enlace no le prueba quién soy,
             // me llama por otra dirección y yo le cortaba esa llamada una y otra vez (tormenta sin fin). Se dejan los dos hasta que
@@ -296,6 +305,25 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
 
     // ── por dentro ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+    private fun idCon(l: LinkFsm.DialLink) = l.mac + " " + l.connAt
+    /**
+     * F-189: abrí yo las dos (lo demás es eco). Una llamada suya de verdad por esa misma conexión empieza igual que el eco y, al terminar,
+     * elegiría él: hasta T_ECO no se decide. Se queda la misma siempre (a igual MTU, la más nueva por su hora de CONEXIÓN, que no cambia;
+     * la de «listo» sí), y solo si acaba de contestar: haberla oído no prueba que él me oiga. Si no, se le pregunta y no se corta ninguna.
+     */
+    private fun sinEco(ls: List<LinkFsm.DialLink>, ecos: List<LinkFsm.DialLink>, acts: ArrayList<Action>, now: Long): LinkFsm.DialLink? {
+        val desde = ecos.maxOf { it.connAt } + LinkConf.T_ECO_MS
+        if (now < desde) { wakeAt(desde); return null }
+        val k = ls.filter { it.ok && it.proven }.sortedWith(compareByDescending<LinkFsm.DialLink> { it.mtu }.thenByDescending { it.connAt }.thenBy { it.key }).firstOrNull() ?: return null
+        val otras = ls.filter { it.role == 'c' && it.mac != k.mac }.map { eco.getOrPut(idCon(it)) { Eco() } }
+        val e = eco.getOrPut(idCon(k)) { Eco() }
+        if (otras.any { it.c >= LinkConf.ECO_MAX }) return null
+        if (now - k.ackAt <= LinkConf.T_ECO_VIVO_MS) { for (o in otras) o.c++; e.n = 0; e.at = 0L; return k }
+        if (e.n >= LinkConf.ECO_MAX) return null
+        if (e.at == 0L || now - e.at >= LinkConf.T_SETUP_MS) { e.n++; e.at = now; acts.add(Action.Ask(k.mac)) }
+        wakeAt(e.at + LinkConf.T_SETUP_MS)
+        return null
+    }
     private fun wakeAt(t: Long) { if (t > 0 && (wake == 0L || t < wake)) wake = t }
 
     private fun merged(now: Long): LinkedHashMap<String, W> {

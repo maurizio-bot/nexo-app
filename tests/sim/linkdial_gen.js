@@ -146,6 +146,18 @@ caso('D7c (30-11, resumeciego) sin clave de pareja no se corta por repetido: mi 
   [['lpAck', MB, '00000003', 'ok', true, 6100], { [B]: ['state', 'link', 'links'] }],
   [['sync', [up(MB, B)], [], 6200], { [B]: ['state', 'link', 'links'] }],
 ]);
+caso('F-189 (dueño 25-12: 22 min con dos) abrí yo las dos y mi NEXO ID es el mayor; Android repite cada una como «del otro» (el eco): pasado el plazo del eco se pregunta por la que se queda y, solo cuando contesta, se corta la otra', MAYOR, [0.5], [
+  [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+  [['sync', [up(MB, B)], [conn(MB, B)], 1100], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 1200], {}],
+  [['sync', [up(MB, B), up(MB2, B)], [conn(MB, B), conn(MB2, B)], 1300], {}],
+  [['lpAck', MB2, '00000002', 'ok', true, 1400], {}],
+  [['heard', 'c', MB, 8200], {}],
+  [['heard', 'c', MB2, 8250], {}],
+  [['tick', 8300], { [B]: ['state', 'links'] }],
+  [['lpAck', MB2, '00000003', 'ok', true, 8350], { [B]: ['state', 'link', 'links'] }],
+  [['sync', [up(MB2, B)], [conn(MB2, B)], 8400], { [B]: ['state', 'link', 'links'] }],
+]);
 caso('D7b (S15) una conexión de paso que resulta ser de un contacto ya enlazado por otra dirección (que abrió ÉL): la app la suelta por su dirección y se corta esa, no el enlace bueno', MAYOR, [0.5], [
   [['setWants', 'app', [want(B, 1), want('a:' + MB2, 0)], 1000, 0], {}],
   [['sync', [], [up(MB, B)], 1100], {}],

@@ -11,6 +11,9 @@ object LinkConf {
     const val NEAR_DROP_MS = 60_000L    // …o enlace caído hace menos de 1 min (B15)
     const val CODED_NEAR_MS = 20_000L   // paso 3: visto por la dirección normal hace menos de esto = está cerca: su copia de largo alcance (LE Coded) no se usa para llamarlo (3009)
     const val T_CONNECT_MS = 12_000L    // paso 3: un intento de cliente en el aire
+    const val T_ECO_MS = 7_000L         // F-189: lo que tiene el otro para terminar una llamada suya por una conexión que abrí yo (T_SETUP y margen)
+    const val T_ECO_VIVO_MS = 1_000L    // F-189: la que se queda acaba de contestar (hace menos de esto)
+    const val ECO_MAX = 3               // F-189: preguntas sin respuesta a tiempo, y cortes sin efecto: después se dejan las dos
     const val T_SETUP_MS = 6_000L       // paso 3: conectado → servicios + MTU + suscripción (= HalfOpenPolicy.GRACE_MS)
     const val T_VERIFY_MS = 6_000L      // paso 2: ida y vuelta del `lp`
     const val T_VERIFY_SLOW_MS = 18_000L // 03-12: …con MTU 23 confirmado (la respuesta puede esperar detrás de un mensaje entero en cada lado, ~9 s)
