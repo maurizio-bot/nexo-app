@@ -20,11 +20,24 @@ object NetBgVida {
         // el latido, en hilos aparte: escribir en una conexión muerta puede quedarse esperando
         l.forEach { (_, ws, _) -> Thread({ ws.ping() }, "nexo-latido").apply { isDaemon = true }.start() }
         while (l.any { (_, ws, v) -> ws.open && ws.vida == v } && System.currentTimeMillis() - t < espera) Thread.sleep(100)
-        val muertos = l.filter { (_, ws, v) -> ws.open && ws.vida == v }.map { (r, ws, _) -> Pair(r, ws) }
+        // F-102: la que aún está subiendo algo grande calla porque el latido hace cola detrás: se le espera aparte, con su tope
+        val (suben, muertos) = l.filter { (_, ws, v) -> ws.open && ws.vida == v }.partition { it.second.saliendo(reloj()) }.let { (s, m) -> Pair(s, m.map { Pair(it.first, it.second) }) }
+        if (suben.isNotEmpty()) Thread({ try { esperaSubida(bg, suben, alRehacer) } catch (e: Throwable) { } }, "nexo-subida").apply { isDaemon = true }.start()
         if (muertos.isEmpty() && bg.openUrls().isNotEmpty()) return false
         try { alRehacer?.invoke() } catch (e: Throwable) { }
         bg.rehace(muertos)
         return muertos.isNotEmpty()
+    }
+
+    internal var reloj: () -> Long = { System.currentTimeMillis() }
+    /** Hasta que contesten; la que agota su plazo sin decir nada está muerta de verdad. */
+    private fun esperaSubida(bg: NetBg, l: List<Triple<NetBgRele, WsClient, Long>>, alRehacer: (() -> Unit)?) {
+        var quedan = l
+        while (quedan.isNotEmpty() && bg.running) {
+            val (siguen, vencen) = quedan.filter { (_, ws, v) -> ws.open && ws.vida == v }.partition { it.second.saliendo(reloj()) }
+            if (vencen.isNotEmpty()) { try { alRehacer?.invoke() } catch (e: Throwable) { }; bg.rehace(vencen.map { Pair(it.first, it.second) }) }
+            quedan = siguen; if (quedan.isNotEmpty()) Thread.sleep(1_000)
+        }
     }
 
     /** Cuánto callado tras un corte de ms: lo que ya venía de camino puede llegar con el corte empezado, y por ese último paquete una conexión

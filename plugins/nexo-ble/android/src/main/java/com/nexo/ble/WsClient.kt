@@ -134,6 +134,7 @@ class WsClient(
                     0x1, 0x0 -> { if (msg.size() + data.size > MAX_MESSAGE) throw IllegalStateException("mensaje demasiado grande"); msg.write(data); if (fin) { val t = msg.toString("UTF-8"); msg.reset(); try { onText(t) } catch (e: Exception) { } } }
                     0x8 -> { why = "el relé cerró"; break }
                     0x9 -> frame(0xA, data)
+                    0xA -> if (data.isNotEmpty()) carga.contesta(data, System.currentTimeMillis())
                     else -> { }
                 }
             }
@@ -166,6 +167,11 @@ class WsClient(
 
     fun send(text: String): Boolean = open && frame(0x1, text.toByteArray(Charsets.UTF_8))
     fun ping(): Boolean = open && frame(0x9, ByteArray(0))
+    // F-102: algo grande ([de] = su id), con un latido detrás para saber cuándo lo tiene el relé (WsCarga)
+    private val carga = WsCarga()
+    internal fun sendGrande(text: String, de: String): Boolean { if (!open) return false; val b = text.toByteArray(Charsets.UTF_8); val l = carga.sale(de, b.size, System.currentTimeMillis()); return frame(0x1, b) && frame(0x9, l) }
+    internal fun sigue(de: String, t: Long): Boolean = open && carga.sigue(de, t)
+    internal fun saliendo(t: Long): Boolean = open && carga.saliendo(t)
 
     /** F-86: cortar ya, sin despedirse: en una red muerta un envío a medias tiene cogido el cerrojo de escribir y close() lo esperaría minutos. */
     fun corta() { closed = true; open = false; try { crudo?.close() } catch (e: Exception) { } }

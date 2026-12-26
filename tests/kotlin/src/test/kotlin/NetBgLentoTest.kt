@@ -1,0 +1,112 @@
+import com.nexo.ble.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.DataInputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
+import kotlin.test.*
+
+/**
+ * F-102 (26-12), lo de Android: con la app cerrada y la red muy lenta, un trozo de un archivo que AÚN está saliendo ni se da por perdido
+ * (se subía otra vez entero) ni hace cortar la conexión por la que va. La escucha es la real; el relé, uno que no lee hasta que se le deja.
+ */
+class NetBgLentoTest {
+    private val A = "nxaaaaaaaa"
+    /** Lo que sale del teléfono se queda «en el aire» hasta [abre]. */
+    private class Rele {
+        val s = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")); val aire = CountDownLatch(1)
+        val evs = CopyOnWriteArrayList<JSONObject>(); val cons = CopyOnWriteArrayList<Socket>(); @Volatile var guarda = true
+        init { thread(isDaemon = true) { try { while (true) { val c = s.accept(); cons.add(c); thread(isDaemon = true) { try { atiende(c) } catch (e: Exception) { } } } } catch (e: Exception) { } } }
+        private fun manda(c: Socket, op: Int, b: ByteArray) = synchronized(c) { val o = c.getOutputStream(); o.write(byteArrayOf((0x80 or op).toByte(), 126, (b.size shr 8).toByte(), b.size.toByte()) + b); o.flush() }
+        private fun atiende(c: Socket) {
+            val i = DataInputStream(c.getInputStream().buffered()); var key = ""
+            while (true) { val b = StringBuilder(); while (true) { val ch = i.read(); if (ch < 0 || ch == '\n'.code) break; if (ch != '\r'.code) b.append(ch.toChar()) }; if (b.isEmpty()) break; if (b.startsWith("Sec-WebSocket-Key: ")) key = b.substring(19) }
+            val acc = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()))
+            c.getOutputStream().write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $acc\r\n\r\n".toByteArray())
+            aire.await()
+            while (true) {
+                val h0 = i.readUnsignedByte(); val h1 = i.readUnsignedByte() and 0x7f
+                val n = if (h1 == 126) i.readUnsignedShort() else if (h1 == 127) i.readLong().toInt() else h1
+                val m = ByteArray(4); i.readFully(m); val d = ByteArray(n); i.readFully(d); for (k in d.indices) d[k] = (d[k].toInt() xor m[k % 4].toInt()).toByte()
+                if (h0 and 0x0f == 9) manda(c, 10, d)
+                if (h0 and 0x0f != 1) continue
+                val a = JSONArray(String(d)); if (a.optString(0) != "EVENT") continue
+                val e = a.getJSONObject(1); evs.add(e); if (guarda) manda(c, 1, JSONArray(listOf("OK", e.getString("id"), true, "")).toString().toByteArray())
+            }
+        }
+        fun trozos() = evs.count { it.getInt("kind") == NetOutbox.CHUNK_KIND }
+        fun sobres() = evs.count { it.getInt("kind") != NetOutbox.CHUNK_KIND }
+        fun fin() { aire.countDown(); cons.forEach { try { it.close() } catch (e: Exception) { } }; s.close() }
+    }
+    private val logs = CopyOnWriteArrayList<String>(); private val r = Rele(); private val bg = NetBg({ _, _, _, _, _, _ -> }, { logs.add(it) })
+    private fun espera(que: String, f: () -> Boolean) { val t0 = System.currentTimeMillis(); while (!f()) { assertTrue(System.currentTimeMillis() - t0 < 30_000, "$que: ${logs.joinToString("\n")}"); Thread.sleep(20) } }
+    private fun p(id: String) = """{"v":1,"type":"chat","msgId":"$id","payload":{"text":"e2:cifrado"}}"""
+    private fun texto(id: String) = NetOutbox.Item(id, A, p(id), System.currentTimeMillis())
+    private val c get() = bg.outbox.get("foto_1")!!.chunks[0]
+    /** El teléfono, sin la app, con una foto de un trozo guardada; vuelve cuando el trozo ya salió (y sigue en el aire). */
+    private fun conFoto() {
+        val ev = NetBg.event(ByteArray(32) { 9 }, NetOutbox.CHUNK_KIND, listOf(listOf("expiration", (System.currentTimeMillis() / 1000 + 600_000).toString())), "QUJD".repeat(13_000)).toString()
+        val antes = NetOutbox().also { it.set(listOf(NetOutbox.Item("foto_1", A, p("foto_1"), System.currentTimeMillis()).also { x -> x.chunks = NetOutbox.chunksOf(listOf(ev))!! })) }
+        assertEquals(1, bg.outboxLoad(antes.toJson()) { listOf(ev) })
+        arranca(); espera("el trozo sale") { c.tries == 1 }
+    }
+    private fun arranca() {
+        bg.configure("nxbbbbbbbb", listOf("ws://127.0.0.1:${r.s.localPort}"), System.currentTimeMillis() / 1000, listOf(NetBg.Contact(A, "Ana", ByteArray(32) { 7 })))
+        bg.setNet("wifi"); bg.start(); espera("abre") { bg.openUrls().isNotEmpty() }
+    }
+    @BeforeTest fun antes() { TorRoute.always = false }
+    @AfterTest fun fin() { bg.stop(); r.fin() }
+
+    @Test fun unTrozoQueAunSaleNoSeSubeOtraVez() {
+        conFoto()
+        c.sentAt -= 16_000 // pasó el plazo de respuesta, y el trozo sigue en el aire
+        val foto = NetOutbox.Item("foto_1", A, p("foto_1"), System.currentTimeMillis()).also { it.stub = 1 }
+        bg.outboxSet(listOf(foto, texto("txt_1")), "", ""); espera("el texto sale: hubo otro repaso, y los trozos van antes") { bg.outbox.get("txt_1")!!.tries > 0 }
+        r.aire.countDown(); espera("llega el texto, y con el trozo guardado, el aviso de la foto") { r.sobres() >= 2 }
+        assertEquals(1, r.trozos(), "el trozo se subió una sola vez"); assertEquals(1, r.cons.size)
+    }
+
+    @Test fun conUnTrozoSaliendoLaConexionNoSeCorta() {
+        conFoto()
+        assertFalse(NetBgVida.repasa(bg, -1, 200), "calla porque el latido va detrás del trozo: no está muerta")
+        r.aire.countDown(); espera("la foto entera, por la misma conexión") { r.sobres() == 1 }
+        assertEquals(1, r.trozos()); assertEquals(1, r.cons.size, "ni se cortó ni se abrió otra")
+    }
+
+    @Test fun unaConexionMudaSinNadaSaliendoSeRehaceComoAntes() {
+        arranca(); assertTrue(NetBgVida.repasa(bg, -1, 200)); espera("otra conexión") { r.cons.size == 2 }
+    }
+
+    @Test fun siEstabaMuertaDeVerdadSeRehaceAlVencerElPlazo() {
+        conFoto()
+        try {
+            assertFalse(NetBgVida.repasa(bg, -1, 200)); assertEquals(1, r.cons.size)
+            NetBgVida.reloj = { System.currentTimeMillis() + WsCarga.ESPERA_MAX_MS + 1 }; espera("otra conexión") { r.cons.size == 2 }
+            c.sentAt -= 16_000; r.aire.countDown(); espera("y la foto sale por la nueva") { r.sobres() >= 1 }
+        } finally { NetBgVida.reloj = { System.currentTimeMillis() } }
+    }
+
+    // ----- las cuentas, sin reloj -----
+    @Test fun elPlazoEmpiezaCuandoElReleYaLoTiene() {
+        val w = WsCarga(); val l = w.sale("a", 54_000, 1_000)
+        assertTrue(w.sigue("a", 41_000)); assertTrue(w.saliendo(41_000)); assertFalse(w.sigue("b", 41_000), "otro trozo")
+        w.contesta(l, 41_000); assertFalse(w.saliendo(41_000)); assertTrue(w.sigue("a", 56_000)); assertFalse(w.sigue("a", 56_001), "llegó y el relé no dijo nada")
+    }
+    @Test fun losQueVanDetrasEsperanSuTurnoYNadaEsperaSinFin() {
+        val w = WsCarga(); val l1 = w.sale("a", 30_720, 0); w.sale("b", 30_720, 0)
+        assertFalse(w.saliendo(30_001), "el primero, a 1 KB/s"); assertTrue(w.sigue("b", 60_000)); assertFalse(w.sigue("b", 60_001))
+        w.contesta(l1, 20_000); assertTrue(w.saliendo(50_000), "al avanzar, su plazo empieza ahí"); assertFalse(w.saliendo(50_001))
+        val g = WsCarga(); g.sale("c", 3_000_000, 0); assertTrue(g.saliendo(90_000)); assertFalse(g.saliendo(90_001), "el tope")
+    }
+    @Test fun conLaRedRapidaUnaMuertaSeVePronto() {
+        val w = WsCarga(); w.contesta(w.sale("a", 54_000, 0), 200); w.sale("b", 54_000, 1_000)
+        assertTrue(w.saliendo(5_000)); assertFalse(w.saliendo(5_001)); w.contesta(ByteArray(0), 6_000); w.contesta("nx-x".toByteArray(), 6_000); assertFalse(w.saliendo(6_000))
+        assertFalse(w.saliendo(500), "el reloj hacia atrás no deja esperando")
+    }
+}

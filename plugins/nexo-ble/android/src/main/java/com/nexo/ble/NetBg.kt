@@ -494,7 +494,7 @@ class NetBg(
         if (open.isEmpty() || (rl.isNotEmpty() && open[0].url !in rl)) return false
         val frame = "[\"EVENT\",$ev]"
         var sent = false
-        for (r in open) try { if (r.ws?.send(frame) == true) { sent = true; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
+        for (r in open) try { val w = r.ws; if (w?.sendGrande(frame, expectId) == true) { sent = true; outbox.chunkPor(expectId) { w.sigue(expectId, it) }; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
         return sent
     }
 
