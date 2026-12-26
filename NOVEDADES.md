@@ -14,6 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- El diagnóstico ahora compara cuánta batería y cuántos datos gasta cada versión con la anterior, y la temperatura del teléfono.
+</es-419>
+<it-IT>
+- La diagnostica ora confronta quanta batteria e quanti dati usa ogni versione rispetto alla precedente, e la temperatura del telefono.
+</it-IT>
+<en-US>
+- Diagnostics now compare how much battery and data each version uses against the previous one, plus the phone’s temperature.
+</en-US>
+<pt-BR>
+- O diagnóstico agora compara quanta bateria e quantos dados cada versão gasta com a anterior, e a temperatura do telefone.
+</pt-BR>
+<fr-FR>
+- Le diagnostic compare maintenant la batterie et les données utilisées par chaque version avec la précédente, et la température du téléphone.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3909 (F-126 y F-189; 26-12-2026)
+<es-419>
 - En las llamadas, la voz se corta menos cuando el teléfono está muy ocupado.
 - Si queda una conexión Bluetooth de más con un contacto, Nexbeat cierra la que sobra: gasta menos batería.
 </es-419>
@@ -33,9 +53,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Pendant les appels, la voix se coupe moins quand le téléphone est très occupé.
 - S’il reste une connexion Bluetooth en trop avec un contact, Nexbeat la ferme : il consomme moins de batterie.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3907 (F-191 y F-197; 26-12-2026)
 <es-419>
