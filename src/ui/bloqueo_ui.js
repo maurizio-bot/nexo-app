@@ -8,6 +8,7 @@ import { _showInfoToast } from './ui_bits.js';
 import { blockedName, isBlocked, setBlocked } from './bloqueo.js';
 import { evidCasilla, openEvid } from './evidencia_ui.js'; // F-91
 import { evidSet } from './evidencia.js';
+import { unblockAskText, PIDE_DESBLOQUEAR } from './bloqueo_pide.js'; // F-104
 
 function _n(id) { return (id || '').toString().toLowerCase().trim(); }
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -15,7 +16,6 @@ var NX_RE = /^nx[0-9a-z]{8}$/;
 export function blockMenuLabel(nx) { return isBlocked(nx) ? t('block_off', 'Desbloquear') : t('block_on', 'Bloquear'); }
 
 // F-104: pedí agregar a quien tengo bloqueado: no se le manda nada y se ofrece desbloquearlo (después, se le puede pedir otra vez)
-export function unblockAskText(nx, name) { var who = String(name || '').trim() || blockedName(nx) || _n(nx).toUpperCase(); return t('unblock_ask_t', 'Tienes a {name} en tus bloqueados').replace(/\{name\}/g, function() { return who; }); }
 // El panel «Agregar» (#ble-overlay) va por encima de las hojas del chat: estas dos, por encima de él
 function _encima(box) { if (box && box.style) box.style.zIndex = '2147483646'; return box; }
 export function ofreceDesbloquear(nx, name) {
@@ -26,6 +26,8 @@ export function ofreceDesbloquear(nx, name) {
     { label: t('chat_cancel', 'Cancelar'), cls: 'mm-cancel', fn: function() {} }
   ]));
 }
+
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener(PIDE_DESBLOQUEAR, function(e) { var d = (e && e.detail) || {}; ofreceDesbloquear(d.nx, d.name); }); // lo pide el núcleo
 
 // Confirmación (como WhatsApp): «¿Bloquear a X?» con lo que pasa; desbloquear es directo.
 // solicitud (F-104): alguien que no es contacto. Su nota es otra y no se ofrece guardar evidencia (de quien no es contacto no se guarda nada)

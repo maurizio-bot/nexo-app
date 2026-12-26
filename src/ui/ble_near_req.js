@@ -23,7 +23,7 @@ function _b64e(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.f
 function _b64d(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 import { agEtapa } from './agregar_diag.js'; // chico 9
 import { llegaFuera, meTiene } from './sin_mi.js'; // F-90
-import { ofreceDesbloquear } from './bloqueo_ui.js'; import { isBlocked } from './bloqueo.js'; // F-104
+import { pideDesbloquear } from './bloqueo_pide.js'; import { isBlocked } from './bloqueo.js'; // F-104
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var RETRY_MS = [900, 3000, 8000];   // la solicitud se repite si aún no contestan (el enlace puede tardar en quedar listo)
@@ -56,7 +56,7 @@ export const BLE_NEARREQ_METHODS = {
   _nearRequest(nexoId, name, device, previa, pkPrevia) {
     var self = this, nx = _normId(nexoId);
     if (!NX_RE.test(nx)) return;
-    if (isBlocked(nx)) { if (!previa) ofreceDesbloquear(nx, name); return; } // F-104
+    if (isBlocked(nx)) { if (!previa) pideDesbloquear(nx, name); return; } // F-104
     var kxp = self._kxPeers && self._kxPeers.get(nx);
     var out = self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; });
     var ent = { id: nx, at: Date.now(), near: 1, pk: (kxp && kxp.pk) || '', name: name || '' };
