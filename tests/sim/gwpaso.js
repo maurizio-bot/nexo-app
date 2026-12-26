@@ -30,6 +30,9 @@
 //      ella, o falla), todo como antes;  P37 entre las ofertas que esperan, primero la de quien menos ha dado hoy;  P38 quien ya dio sus 50 KB, solo
 //      si no hay otro, también al reabrir la app, y con algo que mandar se busca a otro;  P39 a medianoche, con el puente en uso, la marca se renueva
 //      antes de que salga el siguiente texto, y si el otro no contesta sale igual;  P40 con un contacto o una versión anterior no se renueva nada.
+//  P41 a P43, los dos lados de verdad, uno contra otro, y uno de los dos con una versión anterior (NEXO_VIEJA=<dir_build> usa una de verdad; sin él,
+//      a la de ahora se le quita lo nuevo): P41 los dos nuevos, reconectar no da otros 50 KB;  P42 con una versión anterior en cualquiera de los lados
+//      se presta como antes;  P43 entre contactos, con cualquier mezcla, por la radio va lo mismo que entre dos versiones anteriores.
 // Uso: node gwpaso.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -42,7 +45,7 @@ const { importSrc } = require('./srcmod');
   const r = {}, mal = [], ok = (k, v, i) => { r[k] = v ? true : (i === undefined ? false : i); if (!v) mal.push(k); };
   const YO = 'nxyoyoyoy0', AMIGO = 'nxamigoam0', OTRO = 'nxotrootr0', R = 'wss://relay.example', SID = '0123456789ab';
   const sleep = (ms) => new Promise((x) => setTimeout(x, ms));
-  const nuevo = (conNet) => {
+  const nuevo = (conNet, Link) => {
     const t = { sale: [], socks: [], listo: new Set(), agrega: false };
     const mac = (d) => String(d).toLowerCase().replace(/[:-]/g, '');
     const ble = {
@@ -61,7 +64,7 @@ const { importSrc } = require('./srcmod');
       _newSocket(url) { const ws = { url, up: [], cerrado: false, send(d) { this.up.push(d); }, close() { this.cerrado = true; if (this.onclose) this.onclose(); } }; t.socks.push(ws); setTimeout(() => ws.onopen && ws.onopen(), 0); return ws; },
       _connect(key) { const x = this.relays.get(key); if (!x || x.ws) return; x.ws = x.factory(); x.ws.onopen = () => { x.open = true; }; x.ws.onclose = () => { x.ws = null; x.open = false; }; },
     };
-    const gw = net.gw = new GwLink(net); ble.net = net;
+    const gw = net.gw = new (Link || GwLink)(net); ble.net = net;
     Object.assign(t, {
       ble, rel, net, gw,
       sube(d, nx) { t.listo.add(mac(d)); ble._deviceStates.set(d, {}); if (nx) ble._macToNexoId.set(mac(d), nx); },
@@ -356,6 +359,30 @@ const { importSrc } = require('./srcmod');
   t = nuevo(false); p1 = prest(t, D, DOS, true); await busca(t, [D]); p1.ofrece(); vs = await p1.abre(); manana(); t.sale.length = 0; t.gw.tick(); vs.send(texto()); await sleep(20); ok('P40_version_anterior', enOrden(t, D) === 'f', enOrden(t, D)); vuelve();
   t = nuevo(false); t.sube(E, AMIGO); await busca(t, [E]); t.gw.handle(ig({ op: 'a', from: AMIGO, u: [R] }), E); await espera(() => ops(t, E, 'o').length); t.gw.handle(ig({ op: 'k', from: AMIGO, s: ops(t, E, 'o')[0].s, ok: 1 }), E); vs = Array.from(t.gw.socks.values())[0];
   manana(); t.sale.length = 0; t.gw.tick(); vs.send(texto()); await sleep(20); ok('P40_contacto', enOrden(t, E) === 'f', enOrden(t, E)); vuelve();
+
+  // P41 a P43
+  const VIEJA = process.env.NEXO_VIEJA, GwVieja = VIEJA ? (await import(require('url').pathToFileURL(require('path').join(require('path').resolve(VIEJA), 'src/net/gw_link.js')).href)).GwLink : null;
+  // pide por D y presta por E; vP y vQ = quien pide y quien presta llevan una versión anterior. Una vieja ni manda ni entiende e, t y m
+  const par = (vP, vQ, amigos) => {
+    const A = nuevo(false, vP ? GwVieja : null), B = nuevo(true, vQ ? GwVieja : null), aire = [], ops2 = { pide: { androidId: UNO, dia: V.dia }, presta: nativo() };
+    B.rel.me = B.net.me = () => OTRO; if (amigos) { A.rel._isContact = (n) => n === OTRO; B.rel._isContact = (n) => n === YO; }
+    window.Capacitor = { Plugins: { NexoBLE: { gwRecip: (o) => (o.enlace === D ? Promise.resolve(G.marcaOp(ops2.pide, o)) : ops2.presta.gwRecip(o)) } } };
+    const pasa = (de, a, dev, viejo) => (x, str) => { let q = JSON.parse(str); if (viejo) { if (q.op === 'm') return Promise.resolve(); if (q.op === 'q' || q.op === 'a') { delete q.e; delete q.t; } } aire.push(q); setTimeout(() => a.gw.handle(q, dev), 0); return Promise.resolve(); };
+    A.ble._sendMessageNative = pasa(A, B, E, vP || vQ); B.ble._sendMessageNative = pasa(B, A, D, vP || vQ);
+    return { A, B, aire, gente: ops2.presta.gente,
+      async une() { A.sube(D, amigos ? OTRO : ''); B.sube(E, amigos ? YO : ''); A.gw._realOffSince = Date.now() - 60000; A.gw.asked.clear(); A.gw.unanswered.clear(); A.gw.tick(); await espera(() => Array.from(A.gw.socks.values()).some((v) => v._opened)); return Array.from(A.gw.socks.values()).find((v) => v._opened); },
+      corta() { for (const [x, d] of [[A, D], [B, E]]) { x.cae(d); x.ble._deviceStates.delete(d); x.gw._pasoRepasa(); } for (const o of [ops2.pide, ops2.presta]) if (o.saludos) o.saludos.olvida(o === ops2.pide ? D : E); },
+      subio: () => B.socks.reduce((n, w) => n + w.up.length, 0) };
+  };
+  const manda = async (w, v, n) => { const antes = w.aire.filter((q) => q.op === 'f').length; for (let i = 0; i < n; i++) v.send(pesa(10000)); await espera(() => w.aire.filter((q) => q.op === 'f').length >= antes + n); await sleep(10); };
+  let w = par(false, false), vv; for (let i = 0; i < 4; i++) { vv = await w.une(); if (vv) await manda(w, vv, 2); w.corta(); }
+  ok('P41_una_cuenta', w.subio() >= 5 && w.subio() <= 6 && Object.keys(w.gente).filter((k) => w.gente[k] > 0).every((k) => /^m\|/.test(k)), [w.subio(), w.gente]);
+  for (const [k, a, b] of [['pide', true, false], ['presta', false, true]]) {
+    w = par(a, b); vv = await w.une(); ok('P42_abre_' + k, !!vv); if (!vv) continue; await manda(w, vv, 3);
+    ok('P42_presta_' + k, w.subio() === 3, w.subio()); ok('P42_sin_nada_nuevo_' + k, !w.aire.some((q) => q.op === 'm' || q.t || (q.op === 'a' && q.e)), w.aire.map((q) => q.op).join('')); ok('P42_nadie_se_dice_' + k, !w.aire.some((q) => JSON.stringify(q).includes(YO) || JSON.stringify(q).includes(OTRO)));
+  }
+  const forma = async (a, b) => { const x = par(a, b, true), v = await x.une(); if (v) await manda(x, v, 7); return JSON.stringify([x.aire.map((q) => [q.op, q.from, Object.keys(q).sort().join()]), x.subio(), Object.keys(x.gente).sort()]); };
+  const base = await forma(true, true); ok('P43_base', /"f"/.test(base), base.slice(0, 300)); for (const [k, a, b] of [['nuevas', false, false], ['pide_vieja', true, false], ['presta_vieja', false, true]]) { const f = await forma(a, b); ok('P43_' + k, f === base, [f, base].map((z) => z.slice(0, 400))); }
   global.localStorage = lsAntes;
   window.Capacitor = capAntes;
 
