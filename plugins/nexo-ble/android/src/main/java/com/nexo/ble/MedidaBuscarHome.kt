@@ -19,7 +19,7 @@ internal fun NexoBlePlugin.medirBuscaImpl(call: PluginCall) {
     val ctx = context.applicationContext
     val va = GwPruebaHome.aparte {
         val t0 = android.os.SystemClock.elapsedRealtime()
-        val por = try { GwPruebaHome.propia(ctx) } catch (e: Throwable) { "el teléfono no lo da: ${e.javaClass.simpleName}" }
+        val por = try { GwPruebaHome.propia(ctx) } catch (e: Throwable) { "el teléfono no lo da: ${GwPruebaHome.motivo(e)}" }
         call.resolve(JSObject().put("vale", por.isEmpty()).put("motivo", por).put("ms", android.os.SystemClock.elapsedRealtime() - t0).put("tel", "${Build.MODEL} · Android ${Build.VERSION.RELEASE}"))
     }
     if (!va) call.reject("ocupado")
@@ -45,8 +45,8 @@ private fun NexoBlePlugin.medirNumero(call: PluginCall) {
                 try { startActivityForResult(call, ActivityResultContracts.StartIntentSenderForResult().createIntent(context, IntentSenderRequest.Builder(p.intentSender).build()), "numeroMedido") }
                 catch (e: Exception) { dice(call, "error", motivo = fallo(e)) }
             }
-            // 16 = CANCELED: Google no tiene ningún número que enseñar
-            .addOnFailureListener { e -> if ((e as? ApiException)?.statusCode == 16) dice(call, "ninguno") else dice(call, "error", motivo = fallo(e)) }
+            // 16 = CANCELED: no enseñó ninguno. No está escrito que siempre sea por no tenerlos: va también el código
+            .addOnFailureListener { e -> if ((e as? ApiException)?.statusCode == 16) dice(call, "ninguno", motivo = fallo(e)) else dice(call, "error", motivo = fallo(e)) }
     } catch (e: Throwable) { dice(call, "error", motivo = fallo(e)) }
 }
 

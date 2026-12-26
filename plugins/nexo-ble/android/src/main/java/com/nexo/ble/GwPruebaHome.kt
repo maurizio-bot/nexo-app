@@ -80,7 +80,7 @@ internal object GwPruebaHome {
             GwRecipHome.propio(ctx, if (por.isEmpty()) "sí" else "no ($por)")
         }
     }
-    private fun motivo(e: Exception): String {
+    fun motivo(e: Throwable): String {
         val c = generateSequence<Throwable>(e) { it.cause }.take(5).last()
         return c.javaClass.simpleName + if (android.os.Build.VERSION.SDK_INT >= 33 && c is android.security.KeyStoreException) " " + c.numericErrorCode else ""
     }

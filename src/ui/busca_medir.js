@@ -21,15 +21,19 @@ function _texto(m) {
   l.push('Chip: ' + (c === undefined ? 'midiendo…' : !c ? 'no se pudo medir' : (c.vale === true ? 'sirve' : 'no sirve (' + (c.motivo || 'sin motivo') + ')') + ', tardó ' + (Math.round((+c.ms || 0) / 100) / 10).toFixed(1).replace('.', ',') + ' s')); // i18n-ok
   if (u === undefined) return l.join('\n');
   l.push('Hoja de Google: ' + (n.length ? n.map(function(p, i) { return (n.length > 1 ? (i + 1) + '.º ' : 'número ') + (p ? 'con país' : 'sin país'); }).join(', ') // i18n-ok
-    : !u ? 'no se pudo medir' : u.hoja === 'ninguno' ? 'no tiene números' : u.hoja === 'cerrada' ? 'no se eligió ninguno' : 'la hoja no se abrió' + (u.motivo ? ' (' + u.motivo + ')' : ''))); // i18n-ok
+    : !u ? 'no se pudo medir' : u.hoja === 'cerrada' ? 'no se eligió ninguno' : (u.hoja === 'ninguno' ? 'Google no enseñó números' : 'la hoja no se abrió') + (u.motivo ? ' (' + u.motivo + ')' : ''))); // i18n-ok
   if (m.cuantos) l.push('Números en la hoja: ' + m.cuantos); // i18n-ok
   if (u) l.push('SIM puestas: ' + (+u.sims || 0)); // i18n-ok
   return l.join('\n');
 }
 
+// Una medida a la vez en toda la app, aunque se cierre y se vuelva a abrir Ajustes: Capacitor solo guarda una respuesta pendiente
+var _enCurso = false;
+function _suelta() { _enCurso = false; var b = document.getElementById('nexo-busca-medir'); if (b) b.disabled = false; }
+
 export function buscaMedirPon(sheet) {
   var btn = sheet.querySelector('#nexo-busca-medir'), res = sheet.querySelector('#nexo-busca-res'); if (!btn || !res) return;
-  var m = null;
+  var m = null; btn.disabled = _enCurso;
   var pide = function(que) { // un fallo se dice en la pantalla y no va al registro: su texto podría traer el número
     var pl = _nativo(); if (!pl || typeof pl.medirBusca !== 'function') return Promise.resolve(null);
     return Promise.resolve().then(function() { return pl.medirBusca({ que: que }); }).then(function(o) { return o || null; }, function() { return null; });
@@ -45,7 +49,7 @@ export function buscaMedirPon(sheet) {
         var f = document.createElement('div'); f.style.cssText = 'display:flex;gap:8px;'; res.appendChild(f);
         [['0', t('bmd_ninguno', 'Ninguno'), 'ninguno'], ['1', '1', '1'], ['2', t('bmd_dos', '2 o más'), '2 o más']].forEach(function(x) { boton('n' + x[0], x[1], function() { m.cuantos = x[2]; pinta(); }, f); });
       }
-      if (m.nums.length < 2) boton('otro', t('bmd_otro', 'Probar con otro número'), numero, res);
+      if (m.nums.length < 2) boton('otro', t('bmd_otro', 'Probar con otro número'), function() { if (!_enCurso) numero(); }, res);
     }
     var cp = boton('copiar', t('bmd_copiar', 'Copiar el resultado'), function() {
       var ok = function() { cp.textContent = t('prof_copied', 'Copiado ✓'); }, mal = function() { cp.textContent = t('prof_select_copy', 'Selecciona el texto y cópialo'); };
@@ -53,16 +57,17 @@ export function buscaMedirPon(sheet) {
     }, res);
   };
   var numero = function() {
-    m.va = true; pinta();
+    m.va = _enCurso = true; pinta();
     return pide('numero').then(function(o) {
-      m.va = false; m.ult = o ? { hoja: String(o.hoja || ''), motivo: String(o.motivo || '').slice(0, 60), sims: +o.sims || 0 } : null;
+      m.va = false; _suelta(); m.ult = o ? { hoja: String(o.hoja || ''), motivo: String(o.motivo || '').slice(0, 60), sims: +o.sims || 0 } : null;
       if (o && o.hoja === 'elegido') m.nums.push(o.prefijo === true);
       if (o && o.hoja === 'ninguno') m.cuantos = 'ninguno'; // i18n-ok: texto del diagnóstico
       pinta();
     });
   };
   btn.onclick = function() {
+    if (_enCurso) return; _enCurso = true;
     m = { va: true, chip: undefined, nums: [], cuantos: '', ult: undefined }; pinta();
-    pide('chip').then(function(o) { m.chip = o; return numero(); });
+    pide('chip').then(function(o) { m.chip = o; if (!res.isConnected) { _suelta(); return; } return numero(); }); // cerró Ajustes: la hoja no salta encima de otra cosa
   };
 }
