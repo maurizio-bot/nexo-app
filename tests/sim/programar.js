@@ -153,7 +153,7 @@ const aviso = (p) => (($(p, '#perm-error-toast') || {}).textContent) || '';
 
   const { importSrc } = require('./srcmod'); r.P8_faltan = [];
   const K = ['prog_t', 'prog_1h', 'prog_hoy', 'prog_man', 'prog_otra', 'prog_nota', 'prog_ok', 'prog_hecho', 'prog_vacio', 'prog_pasada', 'prog_uno', 'prog_n', 'prog_varios', 'prog_tarde', 'prog_ya', 'prog_hora', 'prog_borra', 'prog_no', 'prog_fallo'];
-  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
+  for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh', 'fa', 'ur', 'my', 'sw', 'am', 'bn', 'ps', 'ne', 'ha', 'ht', 'mg']) {
     const T = (await importSrc('ui/i18n/' + l + '_b.js')).default;
     K.forEach((k) => { if (!T[k] || VOSEO.test(T[k]) || (/hoy|man$/.test(k) && !/\{h\}/.test(T[k])) || (/hecho|uno/.test(k) && !/\{c\}/.test(T[k])) || (k === 'prog_n' && !/\{n\}/.test(T[k]))) r.P8_faltan.push(l + '.' + k); });
   }

@@ -847,12 +847,12 @@ export default {
   evid_export_ask: "Mase-save ang file sa Downloads at hindi ito naka-encrypt: mababasa ito ng sinumang magbukas. I-export?",
   evid_export_fail: "Hindi ma-export.",
   evid_exported: "Na-save sa Downloads/Nexbeat.",
-  lat_t: "Latigo", // D-9: látigo
-  lat_txt: "🐙 Hampas!",
-  lat_uno: "Para sa dalawang tao ang latigo (buksan ang chat ng isang contact)",
+  lat_t: "Yugyog", // D-9: látigo
+  lat_txt: "🐙 Yugyog!",
+  lat_uno: "Para sa dalawang tao ang yugyog (buksan ang chat ng isang contact)",
   lat_seg: "Maghintay ng {n} s para sa susunod",
-  lat_off: "Latigo: walang yugyog o tunog",
-  lat_on: "Latigo: damhin ulit",
+  lat_off: "Yugyog: walang galaw o tunog",
+  lat_on: "Yugyog: damhin ulit",
   evid_cmp: "Dapat ay pareho ito sa nakikita sa app.",
   prog_t: "Iiskedyul ang mensahe", // D-5: mensajes programados
   prog_b: "Iiskedyul",
