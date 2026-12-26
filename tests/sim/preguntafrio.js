@@ -199,7 +199,10 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
     pon(Date.now() + 5 * 86400000); pon(Date.now()); info.L26 = dijo; ok.L26_hora_adelantada = dijo.length === 2 && dijo[0] === undefined && dijo[1] === 0; }
   { // L27: el aviso de la pregunta por un enlace que no es Bluetooth directo ni internet (Wi-Fi, puente) sale como control, no como un chat, y si llega a la lista de chats no se guarda ni se pinta: las tres listas y la de recibir, con los mismos tipos
     const { _isControlPacket } = await importSrc('ui/ble_helpers.js'), src = (f) => require('fs').readFileSync(require('path').join(__dirname, '../../src', f), 'utf8'); const tipos = ['fq', 'fqc', 'fqr', 'fqn', 'fqp'];
-    const listas = ['vault/vault_messages.js', 'main_chats.js', 'ui/ble_receive.js'].map((f) => { const x = src(f).match(/\(f\[poqdsvanerkcywz\]\|fq\[\w+\]\)/); return !!x && tipos.every((t) => new RegExp('^' + x[0] + '$').test(t)); });
+    // F-209: ya no hay copias. Guardar, recibir y pintar la lista usan la única (core/interno.js) y ninguno vuelve a tener la suya
+    const usa = { 'vault/vault_messages.js': /esInterno\(/, 'main_chats.js': /internoRecibido\(/, 'ui/ble_receive.js': /_isControlPacket\(/ };
+    const { esInterno } = await importSrc('core/interno.js'), propia = /===\s*'(chat_meta|read_receipt)'/;
+    const listas = Object.keys(usa).map((f) => usa[f].test(src(f)) && !propia.test(src(f))).concat(_isControlPacket('{"type":"kx"}') && esInterno('{"type":"kx"}'));
     info.L27 = [tipos.filter((t) => !_isControlPacket(JSON.stringify({ type: t, rid: 'r1' }))), listas]; ok.L27_sale_como_control = info.L27[0].length === 0 && listas.every(Boolean) && !_isControlPacket('hola'); }
   { // L28: diez fallos con un guardián cierran 7 días contados por su teléfono (su fecha no cuenta); el nuevo sabe hasta cuándo y después hay otros diez, con el chip vivo
     const DIA = 86400000, m = await monta(), n = await recupera(m, [m.c]), ha = {}, ult = () => n.ev.filter((e) => /^pregunta_/.test(e.state)).pop() || {}; await hasta(() => pide(n), 3000); m.c.nat.reloj = { ms: 1000, arranque: 1 };
