@@ -3,7 +3,7 @@
 const path = require('path'), { pathToFileURL } = require('url');
 module.exports = async function nube(ajustes) {
   const W = await import(pathToFileURL(path.join(__dirname, '../../push-sender/cloudflare/worker.js')).href);
-  const objs = new Map(), env = Object.assign({ WAKE_KEY: Buffer.alloc(32, 7).toString('base64') }, ajustes), gasto = { filas: 0, objetos: 0, lee: 0 };
+  const objs = new Map(), env = Object.assign({ WAKE_KEY: Buffer.alloc(32, 7).toString('base64'), SENAL_ANTES_HASTA: '2026-11-25' }, ajustes), gasto = { filas: 0, objetos: 0, lee: 0 };
   const obj = (id) => {
     if (!objs.has(id)) {
       const m = new Map(), o = { m, alarma: null };

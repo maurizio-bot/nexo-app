@@ -2,6 +2,7 @@
 //  P1 el servicio no contesta: ni fecha ni aviso, y se bloquea como siempre · P2 solicitud señalada: aviso, días y contactos en común; la otra, solo lo suyo
 //  P3 al bloquear, los dos botones y la nota; «Solo bloquear» no señala · P4 «Bloquear y señalar» deja la señal apuntada con el vale de esa solicitud
 //  P5 al desbloquear se dice que se quita, y se quita; a quien no señalé no se le dice nada · P6 a un contacto que trajo vale también; sin vale, no
+//  P9 a quien ya es contacto o ya habló conmigo no se le pone la fecha
 //  P7 repintar no vuelve a preguntar · P8 los textos están en los 29 idiomas, con su número
 // Uso: node senalpantalla.js <build>   (SENAL_FOTOS=<carpeta>: capturas; SENAL_IDIOMA=<idioma>)
 'use strict';
@@ -87,6 +88,11 @@ const LOG = console.log, sub = globalThis.crypto.subtle, DIA = 86400000, b64 = (
     ok('P2_senalada', !!s2 && s2.aviso.join() === AVISO && s2.datos.join() === D2 + ' · ' + COM3, s2); ok('P2b_la_otra', !!c2 && c2.aviso.length === 0 && c2.datos.join() === COM0, c2); await foto('1');
     // P7
     const miradas = () => sale.filter((x) => x.mira !== undefined).length, m0 = miradas(); for (let i = 0; i < 15; i++) await pinta(); ok('P7_repintar_no_pregunta', miradas() === m0 && m0 >= 1, [m0, miradas()]);
+    // P9
+    const V = await cuenta('nx7h7h7h7h'), eL = entrada(L, vL, await sello(L, hoy - 2 * DIA), 3, 'Luis'), eV = entrada(V, await vale(V, yo), await sello(V, hoy - 2 * DIA), 3, 'Vera');
+    await p.evaluate((id) => { const f = window.vaultLoadMessages; window.vaultLoadMessages = (x, ...r) => (x === id ? Promise.resolve([{ id: 'm1', text: 'hola' }]) : f ? f(x, ...r) : Promise.resolve([])); }, V.nx);
+    await pinta([eL, eV]); await p.waitForTimeout(400); await pinta(); const l9 = await fila(L.nx), v9 = await fila(V.nx); await pinta([eR, eC]); await p.waitForTimeout(400); const r9 = await fila(R.nx);
+    ok('P9_conocidos_sin_fecha', !!l9 && l9.datos.join() === COM3 && !!v9 && v9.datos.join() === COM3 && r9.datos.join() === D2 + ' · ' + COM3, [l9, v9, r9]);
     // P3
     await bloqueaDe(C.nx); const h3 = await hoja('nexo-block-menu'); await foto('2'); const t3 = await toca('#nexo-block-menu .chat-block'); await espera((id) => window.__nexoBlock.isBlocked(id), C.nx);
     ok('P3_dos_botones', !!h3 && h3.b.length === 3 && h3.b[0] === SI && h3.b[1] === NO && h3.nota.includes('\n\n' + NOTA) && h3.ancho, h3);

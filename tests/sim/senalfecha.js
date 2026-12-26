@@ -1,7 +1,8 @@
 // F-104, paso 3: el sello de fecha. El servicio de verdad firma «huella + día»; el teléfono lo pide UNA vez y va dentro de la solicitud.
-//  F1 firmado, y el servicio no guarda nada de la cuenta · F2 los primeros 14 días dice «de antes» · F3 se pide una sola vez, también tras reiniciar
+//  F1 firmado, y el servicio no guarda nada de la cuenta · F2 hasta la fecha puesta al desplegar dice «de antes», y sin fecha puesta no da sellos · F3 se pide una sola vez, también tras reiniciar
 //  F4 servicio sin publicar, sin red o con «Usar Tor siempre»: la solicitud sale igual, no se insiste y NO se dice nada · F5 días, y nada desde los 30
 //  F6 sin sello: «no se sabe» (solo si mi teléfono puede comprobar sellos) · F7 el de otra cuenta, o con el día cambiado, no vale
+//  F10 cuenta que ya existía y pide pasada la fecha: no manda sello (diría que es nueva) y no insiste
 //  F8 vuelve con la cuenta recuperada · F9 con otra identidad se pide otro
 'use strict';
 const { importSrc } = require('./srcmod'), nube = require('./_senalnube');
@@ -19,7 +20,7 @@ const LOG = console.log;
     const H = await importSrc('ui/ble_helpers.js'), M = await importSrc('net/net_req.js'), CD = await importSrc('fenix/cuenta_datos.js');
     const BL = await importSrc('ui/ble_links.js'), S = await importSrc('core/senal/servicio.js').catch(() => ({}));
     const PK = C.e2eMyPublicKey(), YO = String(await H.nexoIdFromPk(PK)).toLowerCase(), B = 'nx5r0000aa';
-    const n = await nube(); let modo = 'bien', pedidos = [];
+    const n = await nube({ SENAL_ANTES_HASTA: new Date(T0 + 17 * DIA).toISOString() }); let modo = 'bien', pedidos = [];
     global.fetch = async (u, init) => { pedidos.push(JSON.parse(init.body)); if (modo === 'sinred') throw new Error('sin red'); if (modo === 'viejo') return new Response('{"error":"falta"}', { status: 400 }); return n.pide(init.body); };
     let tor = false; const pub = [];
     const tel = Object.assign({}, M.netReq, { state: {}, _sealKeyFor: async () => null, me: () => YO, online: () => true, senderUrl: () => 'https://w.test/', torAlways: () => tor, _publish: async (ev) => { pub.push(ev); return true; } });
@@ -42,13 +43,16 @@ const LOG = console.log;
     const a13 = await firmado(h, inicio + 13.9 * DIA), a14 = await firmado(h, inicio + 14.1 * DIA);
     ok('F2b_luego_el_dia', a13.d === 'antes' && a14.d === new Date(inicio + 14.1 * DIA).toISOString().slice(0, 10), JSON.stringify([a13.d, a14.d]));
     ok('F1b_firmado', !!a14.p && await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await crypto.subtle.importKey('raw', Buffer.from(a14.p, 'base64'), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']), Buffer.from(a14.f, 'base64'), Buffer.from('nexo-fecha-1|' + h + '|' + a14.d)));
+    n.env.SENAL_ANTES_HASTA = ''; const sf = await n.pide({ fecha: h }), sm = await n.pide({ mira: 'ab' }); n.env.SENAL_ANTES_HASTA = new Date(inicio + 14 * DIA).toISOString(); ok('F2c_sin_fecha_puesta_no_da_sellos', sf.status === 503 && sm.status === 200, [sf.status, sm.status]);
     ok('F1c_mal_pedido_no', (await n.pide({ fecha: 'x' })).status === 400 && (await n.pide({ fecha: h + '|2020-01-01' })).status === 400);
     // F8: la copia de la cuenta lo lleva y al recuperarla vuelve (sin pedir otro, que diría que la cuenta es nueva)
     disk['nexo_e2e_identity.json'] = disk['nexo_e2e_identity.json'] || '{}'; const acc = JSON.parse(JSON.stringify(await CD.cuentaLeer({ localNexoId: YO, localDeviceName: 'Ana' }, [])));
     const nada = JSON.parse(JSON.stringify(ls)); for (const k in ls) delete ls[k]; delete disk['nexo_senal.json']; await CD.cuentaEscribirLlaves(acc, async (f, c) => { disk[f] = c; });
     await arranca(); e = await recibe(await manda()); ok('F8_vuelve_con_la_cuenta', pedidos.length === 3 && !!e.sd && e.sd.d === 'antes', JSON.stringify([pedidos.length, acc.sn, e.sd])); void nada;
     // F5: cuenta nueva (otro teléfono, sin nada guardado), ya pasados los 14 días
-    for (const k in ls) if (/senal/.test(k)) delete ls[k]; delete disk['nexo_senal.json']; ahora = inicio + 20 * DIA; await arranca(); e = await recibe(await manda());
+    for (const k in ls) if (/senal/.test(k)) delete ls[k]; delete disk['nexo_senal.json']; ahora = inicio + 20 * DIA; await arranca(); e = await recibe(await manda()); const p10 = pedidos.length; await arranca(); ahora += 2 * DIA; await arranca(); ahora -= 2 * DIA;
+    ok('F10_la_de_antes_no_sale_como_nueva', !e.sd && e.id === YO && (await dice(e)) === 'nose' && p10 === 4 && pedidos.length === 4, JSON.stringify([e.sd, await dice(e), p10, pedidos.length]));
+    for (const k in ls) if (/senal/.test(k)) delete ls[k]; delete disk['nexo_senal.json']; await S.reiniciaSenal(); await S.pideFecha(tel, PK, ahora); e = await recibe(await manda());
     const d0 = await dice(e); ahora += 2 * DIA; const d2 = await dice(e); ahora += 27 * DIA; const d29 = await dice(e); ahora += DIA; const d30 = await dice(e); ahora -= 28 * DIA;
     ok('F5_dias_y_nada_desde_los_30', d0 === 0 && d2 === 2 && d29 === 29 && d30 === null, [d0, d2, d29, d30]);
     ok('F6_sin_sello_no_se_sabe', (await dice(Object.assign({}, e, { sd: null }))) === 'nose' && (await dice({ id: YO, pk: PK })) === 'nose');
