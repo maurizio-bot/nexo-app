@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const dist = path.join(path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip')), 'dist');
-const MODULOS_MAX = 580;
+const MODULOS_MAX = 600;
 const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 5, asymmetric: true, noAdvName: true, noTor: true };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 process.on('unhandledRejection', () => {});
