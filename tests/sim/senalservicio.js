@@ -2,7 +2,8 @@
 //  S1 con 2 personas no se avisa, con 3 sí · S2 la misma pareja cuenta una vez · S3 un vale que no firmó esa cuenta no entra · S4 varios candados por
 //  vale: quien copió el vale no impide quitar la suya a la persona de verdad, y cuenta una sola vez · S5 solo la quita quien la puso; quitada, deja de
 //  avisar y no queda nada · S6 no caduca · S7 la pregunta lleva 2 letras de la huella y la respuesta no dice cuántas ni quiénes · S8 no contesta si había
-//  o no una señal · S9 llenar un vale de candados y quitarlos después no se lleva la señal de otro · S10 gasto con tope · S11 sin objetos, 503 · S12 tope por IP
+//  o no una señal · S9 llenar un vale de candados y quitarlos después no se lleva la señal de otro · S10 gasto con tope · S13 lo que no cambia la lista no obliga
+//  a releerla, y lo que la cambia se ve enseguida · S11 sin objetos, 503 · S12 tope por IP
 'use strict';
 const nube = require('./_senalnube'), LOG = console.log, sub = globalThis.crypto.subtle;
 (async () => {
@@ -36,6 +37,9 @@ const nube = require('./_senalnube'), LOG = console.log, sub = globalThis.crypto
     const D = await cuenta(); await pon(D, 'v2'); await pon(D, 'v3'); for (let i = 0; i < 40; i++) await pon(D, 'v1', 'suyo' + i); await pon(D, 'v1'); for (let i = 0; i < 40; i++) { ahora += 10000; await quita(D, 'v1', 'suyo' + i); }
     ok('S9_llenarlo_no_borra_la_de_otro', (await mira(D)).si && n.guardado().length < 12000, n.guardado().length);
     n.gasto.objetos = 0; for (let i = 0; i < 50; i++) await n.pide({ mira: A.h.slice(0, 2) }); ok('S10_preguntas_seguidas_un_objeto', a3.st === 200 && n.gasto.objetos <= 1, n.gasto.objetos);
+    const G = await cuenta(), gm = async () => { const l = n.gasto.objetos, t = await (await n.pide({ mira: G.h.slice(0, 2) })).text(); return [n.gasto.objetos - l, t.includes(G.h.slice(2, 14))]; };
+    ahora += PASA; const g0 = await gm(); for (let i = 0; i < 5; i++) await quita(G, 'nadie' + i); const g1 = await gm(); await pon(G, 'v1'); await pon(G, 'v2'); await pon(G, 'v2', 'copion'); await quita(G, 'v2', 'copion'); const g2 = await gm(); await pon(G, 'v3'); const g3 = await gm(); await pon(G, 'v4'); await quita(G, 'v4'); const g4 = await gm(); await quita(G, 'v3'); const g5 = await gm();
+    ok('S13_sin_cambio_no_se_relee', g0[0] === 1 && g1[0] === 0 && g2[0] === 0 && g3.join() === '1,true' && g4.join() === '0,true' && g5.join() === '1,false', JSON.stringify([g0, g1, g2, g3, g4, g5]));
     const s = await nube(); delete s.env.WAKE_GUARD; ok('S11_sin_objetos_503', (await s.pide({ mira: 'ab' })).status === 503 && (await s.pide({ senal: await vale(A, 'v1'), c: await candado('x') })).status === 503);
     let fin = 0, otra = 0; for (let i = 0; i < 120; i++) fin = (await n.pide({ mira: 'ab' }, '10.9.9.9')).status; otra = (await n.pide({ mira: 'ab' }, '10.9.9.8')).status; ok('S12_tope_por_ip', fin === 429 && otra === 200, [fin, otra]);
   } catch (e) { ok('sin_excepcion', false, (e && e.stack) || e); }

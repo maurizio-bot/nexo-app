@@ -419,12 +419,12 @@ export async function senalOp(st, op) {
     if (l.includes(op.c) || l.length > CANDADOS_MAX) return { ok: true };
     // El que pasa del tope no se apunta: queda una marca ('') que nadie abre. Así llenarlo y quitarlo luego no se lleva la señal de otro.
     l.push(l.length < CANDADOS_MAX ? op.c : ''); await st.put(kv, l);
-    if (l.length === 1) { const n = ((await st.get(kn)) || 0) + 1; await st.put(kn, n); if (n === SENAL_MIN) await st.put(ka, 1); }
+    if (l.length === 1) { const n = ((await st.get(kn)) || 0) + 1; await st.put(kn, n); if (n === SENAL_MIN) { await st.put(ka, 1); return { ok: true, cambia: true }; } }
   } else if (op.sn === 'quita' && op.c && l.includes(op.c)) {
     const q = l.filter((x) => x !== op.c); if (q.length) { await st.put(kv, q); return { ok: true }; }
     await st.delete(kv); const n = ((await st.get(kn)) || 1) - 1;
     if (n > 0) await st.put(kn, n); else await st.delete(kn);
-    if (n === SENAL_MIN - 1) await st.delete(ka);
+    if (n === SENAL_MIN - 1) { await st.delete(ka); return { ok: true, cambia: true }; }
   }
   return { ok: true };
 }
@@ -441,7 +441,7 @@ async function senalCambia(env, body) {
   const h = await senalHex('nexo-huella-1|' + v.k), g = h.slice(0, 2);
   const c = pon ? x : b64De(new Uint8Array(await crypto.subtle.digest('SHA-256', enc('nexo-senal-c|' + x))));
   const r = await senalDo(env, senalGrupo(g), { sn: pon ? 'pon' : 'quita', h, m: v.m, c });
-  senalMirado.delete(g);
+  if (r.cambia) senalMirado.delete(g); // solo si cambió la lista: si no, cualquiera obligaría a releerla sin parar
   return r.ok ? reply({ ok: true }) : reply({ error: 'interno' }, { status: 500 });
 }
 async function senalReply(env, body, ip) {
