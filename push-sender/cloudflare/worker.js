@@ -385,7 +385,7 @@ async function turnReply(env, body) {
 //   { senal: { k, m, f }, c } → señalar. k = clave de la cuenta señalada; m = marca de la pareja; f = firma de k sobre 'nexo-vale-1|k|m' (la dio ella
 //   misma en su solicitud: sin haber recibido una no se puede). c = candado, el resumen de un secreto. Cada marca cuenta una sola vez.
 //   { quita: { k, m }, s } → quitarla con el secreto s de su candado. Las dos contestan lo mismo hubiera o no: no sirven para averiguar nada.
-//   { mira: <2 primeras letras de la huella> } → { ok, l, p }: las cuentas de ese grupo con SENAL_MIN personas o más (letras 3 a 14 de su huella).
+//   { mira: <2 primeras letras de la huella> } → { ok, l, p }: las cuentas de ese grupo con SENAL_MIN personas o más (letras 3 a 26 de su huella).
 // Se guarda, hasta que se quite: huella de la señalada, marca y candados. Ni quién señala, ni cuándo, ni la IP. Del sello de fecha no se guarda
 // nada. La clave de firma sale de la del servicio: no hay que poner otro secreto.
 // AL PEGAR ESTE ARCHIVO: poner aquí la fecha de ese día + 14 días ('2027-01-15'). Hasta ella los sellos dicen «de antes»; ya no se cambia. Vacía: no da sellos.
@@ -413,7 +413,7 @@ async function senalDo(env, name, op) {
   return (await env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName(name)).fetch('https://guard/', { method: 'POST', body: JSON.stringify(op) })).json();
 }
 export async function senalOp(st, op) {
-  if (op.sn === 'mira') return { ok: true, l: [...(await st.list({ prefix: 'a:', limit: SENAL_LISTA_MAX })).keys()].map((k) => k.slice(4, 16)) };
+  if (op.sn === 'mira') return { ok: true, l: [...(await st.list({ prefix: 'a:', limit: SENAL_LISTA_MAX })).keys()].map((k) => k.slice(4, 28)) };
   const kv = 'v:' + op.h + ':' + op.m, kn = 'n:' + op.h, ka = 'a:' + op.h, l = (await st.get(kv)) || [];
   if (op.sn === 'pon') {
     if (l.includes(op.c) || l.length > CANDADOS_MAX) return { ok: true };

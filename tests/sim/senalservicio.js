@@ -18,7 +18,7 @@ const nube = require('./_senalnube'), LOG = console.log, sub = globalThis.crypto
     const n = await nube(), A = await cuenta();
     const pon = async (c, quien, de) => { const x = await n.pide({ senal: await vale(c, quien), c: await candado(await secreto(de || quien)) }); return x.status + ' ' + await x.text(); };
     const quita = async (c, quien, de) => { const v = await vale(c, quien), x = await n.pide({ quita: { k: v.k, m: v.m }, s: await secreto(de || quien) }); return x.status + ' ' + await x.text(); };
-    const mira = async (c) => { ahora += PASA; const x = await n.pide({ mira: c.h.slice(0, 2) }), t = await x.text(); return { st: x.status, t, d: JSON.parse(t), si: (JSON.parse(t).l || []).includes(c.h.slice(2, 14)) }; };
+    const mira = async (c) => { ahora += PASA; const x = await n.pide({ mira: c.h.slice(0, 2) }), t = await x.text(); return { st: x.status, t, d: JSON.parse(t), si: (JSON.parse(t).l || []).includes(c.h.slice(2, 26)) }; };
 
     const p1 = await pon(A, 'v1'); await pon(A, 'v2'); const m2 = await mira(A); const p3 = await pon(A, 'v3'); const m3 = await mira(A);
     ok('S1_tres_personas', m2.st === 200 && !m2.si && m3.si, m2.t + m3.t);
@@ -33,11 +33,11 @@ const nube = require('./_senalnube'), LOG = console.log, sub = globalThis.crypto
     ok('S8_no_dice_si_habia', q1 === q2 && q1 === await quita(A, 'nadie') && p1 === p3 && p1 === await pon(A, 'v2') && /^200 /.test(p1), [q1, q2, p1, p3]);
     await quita(A, 'v2'); await quita(A, 'v3'); ok('S5b_no_queda_nada', p1.startsWith('200') && !n.guardado().includes(A.h));
     await pon(A, 'v1'); await pon(A, 'v2'); await pon(A, 'v3'); ahora += 800 * DIA; const a3 = await mira(A); ok('S6_no_caduca', a3.si);
-    ok('S7_ni_cuantas_ni_quienes', Object.keys(a3.d).sort().join() === 'l,ok,p' && a3.d.l.every((h) => /^[0-9a-f]{12}$/.test(h)) && (await n.pide({ mira: A.h })).status === 400 && !/v1|copion/.test(n.guardado()) && !n.guardado().includes(A.k), a3.t);
+    ok('S7_ni_cuantas_ni_quienes', Object.keys(a3.d).sort().join() === 'l,ok,p' && a3.d.l.every((h) => /^[0-9a-f]{24}$/.test(h)) && (await n.pide({ mira: A.h })).status === 400 && !/v1|copion/.test(n.guardado()) && !n.guardado().includes(A.k), a3.t);
     const D = await cuenta(); await pon(D, 'v2'); await pon(D, 'v3'); for (let i = 0; i < 40; i++) await pon(D, 'v1', 'suyo' + i); await pon(D, 'v1'); for (let i = 0; i < 40; i++) { ahora += 10000; await quita(D, 'v1', 'suyo' + i); }
     ok('S9_llenarlo_no_borra_la_de_otro', (await mira(D)).si && n.guardado().length < 12000, n.guardado().length);
     n.gasto.objetos = 0; for (let i = 0; i < 50; i++) await n.pide({ mira: A.h.slice(0, 2) }); ok('S10_preguntas_seguidas_un_objeto', a3.st === 200 && n.gasto.objetos <= 1, n.gasto.objetos);
-    const G = await cuenta(), gm = async () => { const l = n.gasto.objetos, t = await (await n.pide({ mira: G.h.slice(0, 2) })).text(); return [n.gasto.objetos - l, t.includes(G.h.slice(2, 14))]; };
+    const G = await cuenta(), gm = async () => { const l = n.gasto.objetos, t = await (await n.pide({ mira: G.h.slice(0, 2) })).text(); return [n.gasto.objetos - l, t.includes(G.h.slice(2, 26))]; };
     ahora += PASA; const g0 = await gm(); for (let i = 0; i < 5; i++) await quita(G, 'nadie' + i); const g1 = await gm(); await pon(G, 'v1'); await pon(G, 'v2'); await pon(G, 'v2', 'copion'); await quita(G, 'v2', 'copion'); const g2 = await gm(); await pon(G, 'v3'); const g3 = await gm(); await pon(G, 'v4'); await quita(G, 'v4'); const g4 = await gm(); await quita(G, 'v3'); const g5 = await gm();
     ok('S13_sin_cambio_no_se_relee', g0[0] === 1 && g1[0] === 0 && g2[0] === 0 && g3.join() === '1,true' && g4.join() === '0,true' && g5.join() === '1,false', JSON.stringify([g0, g1, g2, g3, g4, g5]));
     const s = await nube(); delete s.env.WAKE_GUARD; ok('S11_sin_objetos_503', (await s.pide({ mira: 'ab' })).status === 503 && (await s.pide({ senal: await vale(A, 'v1'), c: await candado('x') })).status === 503);

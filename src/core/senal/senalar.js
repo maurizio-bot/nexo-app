@@ -75,7 +75,7 @@ export function senalada(net, e, alSaber) {
       var s = senalEstado(), l = r && r.d.l;
       if (Array.isArray(l)) {
         senalPublica(r.d.p); delete s.nm;
-        var mi = s.mi || (s.mi = {}), si = l.indexOf(h.slice(2, 14)) >= 0; mi[h] = { t: Date.now(), si: si ? 1 : 0 };
+        var mi = s.mi || (s.mi = {}), si = l.indexOf(h.slice(2, 26)) >= 0; mi[h] = { t: Date.now(), si: si ? 1 : 0 };
         Object.keys(mi).sort(function(a, b) { return mi[b].t - mi[a].t; }).slice(50).forEach(function(k) { delete mi[k]; });
       } else s.nm = Date.now() + (r && r.status ? DIA : HORA);
       senalGuarda();

@@ -2,7 +2,8 @@
 //  N1 al señalar no sale nada hasta pasada una espera al azar de 1 a 24 h, y sale una vez · N2 lo que sale no dice quién ni para quién era
 //  N3 desbloquear antes de que salga: no sale nunca · N4 desbloquear después: se quita en el servicio y no queda nada en el teléfono
 //  N5 el servicio no contesta: se guarda y sale luego, sin insistir · N6 con la cuenta recuperada se puede quitar · N7 con «Usar Tor siempre» sale por Tor
-//  N8 «señalada» se pregunta una vez al recibirla, no en cada repintado, y sin respuesta no se dice nada · N9 sin servicio no se puede señalar
+//  N8 «señalada» se pregunta una vez al recibirla, no en cada repintado, y sin respuesta no se dice nada · N12 otra señalada cuya huella empieza igual (14 letras) no la marca
+//  N9 sin servicio no se puede señalar
 //  N10 si no se sabe si llegó, al desbloquear se manda quitarla · N11 quitarla quedó pendiente y se cambia de teléfono: con la cuenta recuperada se quita
 'use strict';
 const { importSrc } = require('./srcmod'), nube = require('./_senalnube');
@@ -59,6 +60,8 @@ const LOG = console.log, sub = globalThis.crypto.subtle;
     modo = 'viejo'; mira(); await Z.senalLista(); const nn = mira(); for (let i = 0; i < 20; i++) mira(); ok('N8b_sin_respuesta_nada', nn === false && sale.length === 1, [nn, sale.length]);
     modo = 'bien'; ahora += DIA + 1; mira(); await Z.senalLista(); const si = mira(); for (let i = 0; i < 20; i++) mira(); ok('N8c_si_y_una_pregunta', si === true && sale.length === 2 && sale[1].mira === E.h.slice(0, 2) && Object.keys(sale[1]).length === 1 && supo >= 1, [si, sale.length, supo]);
     await S.reiniciaSenal(); ok('N8d_reabrir_no_pregunta', mira() === true && sale.length === 2, sale.length);
+    const F = await cuenta('nxfffffff1'), gemela = 'a:' + F.h.slice(0, 14) + F.h.slice(14).replace(/./g, (l) => (l === '0' ? '1' : '0')); await n.pide({ mira: F.h.slice(0, 2) }); n.objs.get('nexo-senal-g|' + F.h.slice(0, 2)).m.set(gemela, 1); ahora += H1;
+    const f = { id: F.nx, pk: F.k }; Z.senalada(net, f); await Z.senalLista(); const lst = (await (await n.pide({ mira: F.h.slice(0, 2) })).json()).l; ok('N12_huella_parecida_no', lst.length >= 1 && lst.some((q) => gemela.startsWith(q, 4)) && Z.senalada(net, f) === false, lst);
   } catch (e) { ok('sin_excepcion', false, (e && e.stack) || e); }
   console.log = LOG;
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
