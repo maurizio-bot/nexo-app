@@ -86,8 +86,9 @@ object GwPrueba {
     }
 
     // ----- comprobar -----
-    /** "" = es la app oficial en un teléfono sin modificar, y contesta a este reto; si no, por qué no (para el registro). */
-    fun comprueba(cadena: List<ByteArray>, reto: ByteArray, ahora: Long, raices: List<PublicKey> = RAICES, oficiales: Map<String, Set<String>> = OFICIALES): String {
+    /** "" = es la app oficial en un teléfono sin modificar, y contesta a este reto; si no, por qué no (para el registro).
+     *  [revocadas]: las de [leeRevocadas]; null = no se mira (internet prestado). [minima]: la versión de la app más vieja que vale. */
+    fun comprueba(cadena: List<ByteArray>, reto: ByteArray, ahora: Long, raices: List<PublicKey> = RAICES, oficiales: Map<String, Set<String>> = OFICIALES, revocadas: Set<String>? = null, minima: Long = 0): String {
         if (cadena.size !in 2..MAX_CERTS) return "cadena de ${cadena.size}"
         return try {
             val f = CertificateFactory.getInstance("X.509"); val c = cadena.map { f.generateCertificate(ByteArrayInputStream(it)) as X509Certificate }
@@ -95,15 +96,16 @@ object GwPrueba {
             val raiz = raices.firstOrNull { r -> r.encoded.contentEquals(c.last().publicKey.encoded) || try { c.last().verify(r); true } catch (_: Exception) { false } } ?: return "raíz desconocida"
             // Lo que dice el chip, solo en el primero: quien tenga una llave buena podría firmar con ella otra que diga lo que quiera
             if ((1 until c.size).any { c[it].getExtensionValue(EXT) != null }) return "lo firma otra llave"
+            if (revocadas != null && c.any { it.serialNumber.toString(16) in revocadas }) return "revocada"
             // Fechas: con la raíz RSA hay cadenas vencidas que Google da por buenas; con la nueva, sí. La del primero la pone la app
             if (raiz.algorithm != "RSA" && (1 until c.size).any { ahora < c[it].notBefore.time - DIA_MS || ahora > c[it].notAfter.time + DIA_MS }) return "vencida"
             val x = Der.lee(c[0].getExtensionValue(EXT) ?: return "sin lo que dice el chip")
-            dice(x.bytes(4), reto, oficiales)
+            dice(x.bytes(4), reto, oficiales, minima)
         } catch (e: Exception) { "no se puede leer: ${e.javaClass.simpleName}" }
     }
 
     /** KeyDescription: versión, nivel, versión, nivel, reto, id, lo que dice el programa y lo que dice el chip. */
-    internal fun dice(ext: ByteArray, reto: ByteArray, oficiales: Map<String, Set<String>>): String {
+    internal fun dice(ext: ByteArray, reto: ByteArray, oficiales: Map<String, Set<String>>, minima: Long = 0): String {
         try {
             val d = Der.lee(ext).hijos(16); if (d.size < 8) return "incompleto"
             if (d[1].entero(10) !in 1..2 || d[3].entero(10) !in 1..2) return "sin chip seguro"
@@ -113,11 +115,24 @@ object GwPrueba {
             if (arranque[2].entero(10) != 0) return "Android sin verificar"
             val app = d[6].hijos(16).filter { it.etiqueta == CTX + 709 }.let { if (it.size != 1) return "sin app" else Der.lee(it[0].dentro().bytes(4)).hijos(16) }
             if (app.size < 2) return "sin app"
-            val paquete = app[0].hijos(17).let { if (it.size != 1) return "varias apps" else String(it[0].hijos(16)[0].bytes(4), Charsets.UTF_8) }
+            val mia = app[0].hijos(17).let { if (it.size != 1) return "varias apps" else it[0].hijos(16) }
+            val paquete = String(mia[0].bytes(4), Charsets.UTF_8)
             val huella = app[1].hijos(17).let { if (it.size != 1) return "varias firmas" else hex(it[0].bytes(4)) }
-            return if (huella in (oficiales[paquete] ?: return "otra app")) "" else "otra firma"
+            if (huella !in (oficiales[paquete] ?: return "otra app")) return "otra firma"
+            return if (minima > 0 && mia[1].numero() < minima) "versión vieja" else ""
         } catch (e: Exception) { return "no se puede leer: ${e.javaClass.simpleName}" }
     }
+
+    /**
+     * La lista de llaves de fábrica retiradas que publica Google (android.googleapis.com/attestation/status): sus números de serie en hexadecimal, sin
+     * ceros delante. Las suspendidas cuentan igual. null = no es esa lista: vacía o rota no puede pasar por «ninguna retirada».
+     */
+    fun leeRevocadas(json: String): Set<String>? = try {
+        val e = org.json.JSONObject(json).getJSONObject("entries"); val s = HashSet<String>()
+        for (k in e.keys()) { if (!SERIE.matches(k) || e.getJSONObject(k).getString("status").isEmpty()) continue; s.add(k.lowercase().trimStart('0').ifEmpty { "0" }) }
+        s.takeIf { it.isNotEmpty() }
+    } catch (_: Exception) { null } catch (_: StackOverflowError) { null }
+    private val SERIE = Regex("[0-9a-fA-F]{1,64}")
 
     private const val DIA_MS = 86_400_000L
     private const val CTX = 1 shl 28 // etiquetas de contexto ([704], [709])
@@ -127,6 +142,7 @@ object GwPrueba {
         private fun es(t: Int) { if (etiqueta != t) throw IllegalArgumentException("etiqueta") }
         fun bytes(t: Int): ByteArray { es(t); return b.copyOfRange(ini, fin) }
         fun entero(t: Int): Int { es(t); if (fin - ini != 1) throw IllegalArgumentException("entero"); return b[ini].toInt() }
+        fun numero(): Long { es(2); if (fin - ini !in 1..8) throw IllegalArgumentException("número"); return java.math.BigInteger(b.copyOfRange(ini, fin)).toLong() }
         fun si(): Boolean { es(1); return fin - ini == 1 && b[ini].toInt() != 0 }
         fun hijos(t: Int): List<Der> { es(t); val l = ArrayList<Der>(); var i = ini; while (i < fin) { val d = uno(b, i, fin); l.add(d); i = d.fin; if (l.size > 200) throw IllegalArgumentException("largo") }; return l }
         /** Lo que envuelve una etiqueta de contexto. */
