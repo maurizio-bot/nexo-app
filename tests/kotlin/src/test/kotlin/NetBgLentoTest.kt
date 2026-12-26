@@ -20,7 +20,7 @@ class NetBgLentoTest {
     private val A = "nxaaaaaaaa"
     /** Lo que sale del teléfono se queda «en el aire» hasta [abre]. */
     private class Rele {
-        val s = ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")); val aire = CountDownLatch(1)
+        val s = ServerSocket().also { it.receiveBufferSize = 4096; it.bind(java.net.InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 5) }; val aire = CountDownLatch(1)
         val evs = CopyOnWriteArrayList<JSONObject>(); val cons = CopyOnWriteArrayList<Socket>(); @Volatile var guarda = true
         init { thread(isDaemon = true) { try { while (true) { val c = s.accept(); cons.add(c); thread(isDaemon = true) { try { atiende(c) } catch (e: Exception) { } } } } catch (e: Exception) { } } }
         private fun manda(c: Socket, op: Int, b: ByteArray) = synchronized(c) { val o = c.getOutputStream(); o.write(byteArrayOf((0x80 or op).toByte(), 126, (b.size shr 8).toByte(), b.size.toByte()) + b); o.flush() }
@@ -42,6 +42,7 @@ class NetBgLentoTest {
         }
         fun trozos() = evs.count { it.getInt("kind") == NetOutbox.CHUNK_KIND }
         fun sobres() = evs.count { it.getInt("kind") != NetOutbox.CHUNK_KIND }
+        fun url() = "ws://127.0.0.1:${s.localPort}"
         fun fin() { aire.countDown(); cons.forEach { try { it.close() } catch (e: Exception) { } }; s.close() }
     }
     private val logs = CopyOnWriteArrayList<String>(); private val r = Rele(); private val bg = NetBg({ _, _, _, _, _, _ -> }, { logs.add(it) })
@@ -50,15 +51,16 @@ class NetBgLentoTest {
     private fun texto(id: String) = NetOutbox.Item(id, A, p(id), System.currentTimeMillis())
     private val c get() = bg.outbox.get("foto_1")!!.chunks[0]
     /** El teléfono, sin la app, con una foto de un trozo guardada; vuelve cuando el trozo ya salió (y sigue en el aire). */
-    private fun conFoto() {
-        val ev = NetBg.event(ByteArray(32) { 9 }, NetOutbox.CHUNK_KIND, listOf(listOf("expiration", (System.currentTimeMillis() / 1000 + 600_000).toString())), "QUJD".repeat(13_000)).toString()
-        val antes = NetOutbox().also { it.set(listOf(NetOutbox.Item("foto_1", A, p("foto_1"), System.currentTimeMillis()).also { x -> x.chunks = NetOutbox.chunksOf(listOf(ev))!! })) }
-        assertEquals(1, bg.outboxLoad(antes.toJson()) { listOf(ev) })
-        arranca(); espera("el trozo sale") { c.tries == 1 }
+    private fun conFoto(n: Int = 1, con: List<NetOutbox.Item> = emptyList(), otro: Rele? = null, fotos: Int = 1) {
+        val todas = (1..fotos).associate { f -> "foto_$f" to (0 until n).map { NetBg.event(ByteArray(32) { 9 }, NetOutbox.CHUNK_KIND, listOf(listOf("expiration", (System.currentTimeMillis() / 1000 + 600_000 + it + 100 * f).toString())), "QUJD".repeat(13_000)).toString() } }
+        val antes = NetOutbox().also { it.set(todas.map { (id, evs) -> NetOutbox.Item(id, A, p(id), System.currentTimeMillis()).also { x -> x.chunks = NetOutbox.chunksOf(evs)!! } } + con) }
+        assertEquals(fotos + con.size, bg.outboxLoad(antes.toJson()) { todas[it] })
+        arranca(otro); espera("salen los que caben") { bg.outbox.get("foto_1")!!.chunks.count { it.tries == 1 } >= minOf(n, 3) }
     }
-    private fun arranca() {
-        bg.configure("nxbbbbbbbb", listOf("ws://127.0.0.1:${r.s.localPort}"), System.currentTimeMillis() / 1000, listOf(NetBg.Contact(A, "Ana", ByteArray(32) { 7 })))
-        bg.setNet("wifi"); bg.start(); espera("abre") { bg.openUrls().isNotEmpty() }
+    private fun arranca(otro: Rele? = null) {
+        val l = listOfNotNull(r, otro).map { it.url() }
+        bg.configure("nxbbbbbbbb", l, System.currentTimeMillis() / 1000, listOf(NetBg.Contact(A, "Ana", ByteArray(32) { 7 }, if (otro == null) emptyList() else l)))
+        bg.setNet("wifi"); bg.start(); espera("abre") { bg.openUrls().size == l.size }
     }
     @BeforeTest fun antes() { TorRoute.always = false }
     @AfterTest fun fin() { bg.stop(); r.fin() }
@@ -92,21 +94,50 @@ class NetBgLentoTest {
         } finally { NetBgVida.reloj = { System.currentTimeMillis() } }
     }
 
+    private fun escribe(id: String, trozos: Int, fotos: Int = 1) = bg.outboxSet((1..fotos).map { f -> NetOutbox.Item("foto_$f", A, p("foto_$f"), System.currentTimeMillis()).also { it.stub = trozos } } + texto(id), "", "")
+    private fun esTrozo(e: JSONObject) = e.getInt("kind") == NetOutbox.CHUNK_KIND
+
+    @Test fun elTextoPendienteSaleAntesQueLaFoto() {
+        conFoto(3, listOf(texto("txt_1"))); r.aire.countDown(); espera("todo") { r.sobres() >= 2 }
+        assertFalse(esTrozo(r.evs[0]), "primero el texto"); assertEquals(3, r.trozos())
+    }
+    @Test fun unTextoNuevoSeCuelaEntreTrozoYTrozo() {
+        conFoto(3); escribe("txt_1", 3); espera("el texto sale") { bg.outbox.get("txt_1")!!.tries > 0 }
+        r.aire.countDown(); espera("todo") { r.sobres() >= 2 }
+        val van = r.evs.indexOfFirst { !esTrozo(it) }; assertTrue(van <= 1, "delante, solo el trozo que ya iba: $van")
+        assertEquals(3, r.trozos(), "cada trozo, una vez"); assertEquals(1, r.cons.size)
+    }
+    @Test fun conUnReleMuertoElTextoNuevoLlegaPorElOtro() {
+        val vivo = Rele(); vivo.aire.countDown()
+        try {
+            conFoto(26, otro = vivo, fotos = 4) // más de lo que cabe en la salida del teléfono: escribir ahí se queda parado
+            repeat(4) { i -> escribe("txt_$i", 26, 4); espera("txt_$i por el vivo") { bg.outbox.get("txt_$i")?.let { it.okAt > 0 } == true } }
+            espera("las fotos enteras, por el vivo") { vivo.trozos() == 104 }; escribe("txt_9", 26, 4); espera("y otro texto") { bg.outbox.get("txt_9")?.let { it.okAt > 0 } == true }
+            assertEquals(104, vivo.trozos()); assertEquals(0, r.evs.size)
+        } finally { vivo.fin() }
+    }
+
     // ----- las cuentas, sin reloj -----
     @Test fun elPlazoEmpiezaCuandoElReleYaLoTiene() {
-        val w = WsCarga(); val l = w.sale("a", 54_000, 1_000)
+        val w = WsCarga(); val l = w.sale("a", 54_000, 1_000).second
         assertTrue(w.sigue("a", 41_000)); assertTrue(w.saliendo(41_000)); assertFalse(w.sigue("b", 41_000), "otro trozo")
         w.contesta(l, 41_000); assertFalse(w.saliendo(41_000)); assertTrue(w.sigue("a", 56_000)); assertFalse(w.sigue("a", 56_001), "llegó y el relé no dijo nada")
     }
     @Test fun losQueVanDetrasEsperanSuTurnoYNadaEsperaSinFin() {
-        val w = WsCarga(); val l1 = w.sale("a", 30_720, 0); w.sale("b", 30_720, 0)
+        val w = WsCarga(); val l1 = w.sale("a", 30_720, 0).second; w.sale("b", 30_720, 0)
         assertFalse(w.saliendo(30_001), "el primero, a 1 KB/s"); assertTrue(w.sigue("b", 60_000)); assertFalse(w.sigue("b", 60_001))
         w.contesta(l1, 20_000); assertTrue(w.saliendo(50_000), "al avanzar, su plazo empieza ahí"); assertFalse(w.saliendo(50_001))
         val g = WsCarga(); g.sale("c", 3_000_000, 0); assertTrue(g.saliendo(90_000)); assertFalse(g.saliendo(90_001), "el tope")
     }
     @Test fun conLaRedRapidaUnaMuertaSeVePronto() {
-        val w = WsCarga(); w.contesta(w.sale("a", 54_000, 0), 200); w.sale("b", 54_000, 1_000)
+        val w = WsCarga(); w.contesta(w.sale("a", 54_000, 0).second, 200); w.sale("b", 54_000, 1_000)
         assertTrue(w.saliendo(5_000)); assertFalse(w.saliendo(5_001)); w.contesta(ByteArray(0), 6_000); w.contesta("nx-x".toByteArray(), 6_000); assertFalse(w.saliendo(6_000))
         assertFalse(w.saliendo(500), "el reloj hacia atrás no deja esperando")
+    }
+    @Test fun losTrozosVanDeUnoEnUnoSalvoConRedRapida() {
+        val w = WsCarga(); assertTrue(w.cabe(50_000, 0)); val (n, l) = w.sale("a", 50_000, 0); assertTrue(w.cabe(50_000, 0), "aún en la cola"); w.escrito(n)
+        assertFalse(w.cabe(50_000, 10_000), "sin saber el ritmo, de uno en uno"); assertTrue(w.cabe(50_000, 60_000), "vencido: no se queda parada para siempre")
+        w.contesta(l, 10_000); w.escrito(w.sale("b", 50_000, 10_000).first); assertFalse(w.cabe(50_000, 10_100), "5 KB/s")
+        val r = WsCarga(); val (k, m) = r.sale("a", 50_000, 0); r.escrito(k); r.contesta(m, 100); r.escrito(r.sale("b", 50_000, 100).first); assertTrue(r.cabe(50_000, 150), "500 KB/s: seguidos")
     }
 }

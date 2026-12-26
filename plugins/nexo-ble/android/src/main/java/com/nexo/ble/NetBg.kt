@@ -504,7 +504,6 @@ class NetBg(
     private fun pumpOutboxLocked(now: Long) {
         if (outbox.size() == 0 || relevo) return // F-197: en el relevo publica la app
         var changed = false
-        for (c in outbox.chunksDue(now, if (outbox.chunkFiles().isEmpty()) null else targetRelays(null, false).map { it.url }.toSet())) { if (!running) break; val ev = outbox.chunkEv(c); if (ev != null && !publishRaw(ev, c.id)) break; outbox.chunkSent(c, now) } // 3281: primero los trozos de los archivos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted)
         for (x in outbox.chunkStuck(now)) {
             changed = true; if (outbox.quedaBt(x.id)) continue; outbox.drop(x.id) // F-70: por Bluetooth o Wi-Fi sí puede
             log("Bandeja de salida: ${x.id} para ${x.nx}: ningún relé guardó uno de sus trozos: lo manda la app al abrirse")
@@ -532,6 +531,7 @@ class NetBg(
                 } catch (e: Exception) { fallos.marcar(x.id, now, Math.random()); log("Bandeja de salida: ${x.id} no se pudo subir (${e.javaClass.simpleName})") }
             }
         }
+        for (c in outbox.chunksDue(now, if (outbox.chunkFiles().isEmpty()) null else targetRelays(null, false).map { it.url }.toSet())) { if (!running) break; val ev = outbox.chunkEv(c); if (ev != null && !publishRaw(ev, c.id)) break; outbox.chunkSent(c, now) } // 3281: los trozos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted). F-102: después de los textos
         if (changed) outboxChanged()
     }
 
@@ -953,7 +953,7 @@ class NetBg(
         val now = System.currentTimeMillis()
         val cand = open.map { r ->
             val sent = lastMin(r.sentT, now); val lim = RelayPolicy.limitePrio(RelayPolicy.cupoRele(r.cupo, host(r.url), now), "alta")
-            RelayPolicy.Cand(r.url, 0.5, RelayPolicy.cercaDelTope(sent, lim), if (lim > 0) lim - sent else Int.MAX_VALUE)
+            RelayPolicy.Cand(r.url, if (r.ws?.ocupada == true) 0.1 else 0.5, RelayPolicy.cercaDelTope(sent, lim), if (lim > 0) lim - sent else Int.MAX_VALUE)
         }
         val orden = RelayPolicy.elegirCopias(cand, ++copiaRot)
         val c = RelayPolicy.Copias(orden)

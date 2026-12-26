@@ -133,8 +133,8 @@ class WsClient(
                 when (op) {
                     0x1, 0x0 -> { if (msg.size() + data.size > MAX_MESSAGE) throw IllegalStateException("mensaje demasiado grande"); msg.write(data); if (fin) { val t = msg.toString("UTF-8"); msg.reset(); try { onText(t) } catch (e: Exception) { } } }
                     0x8 -> { why = "el relé cerró"; break }
-                    0x9 -> frame(0xA, data)
-                    0xA -> if (data.isNotEmpty()) carga.contesta(data, System.currentTimeMillis())
+                    0x9 -> cola.chico(0xA, data) ?: frame(0xA, data)
+                    0xA -> if (data.isNotEmpty()) { carga.contesta(data, System.currentTimeMillis()); cola.sigue() }
                     else -> { }
                 }
             }
@@ -165,16 +165,19 @@ class WsClient(
         }
     }
 
-    fun send(text: String): Boolean = open && frame(0x1, text.toByteArray(Charsets.UTF_8))
-    fun ping(): Boolean = open && frame(0x9, ByteArray(0))
+    fun send(text: String): Boolean = open && chico(0x1, text.toByteArray(Charsets.UTF_8))
+    fun ping(): Boolean = open && chico(0x9, ByteArray(0))
+    private fun chico(op: Int, b: ByteArray): Boolean = cola.chico(op, b) ?: frame(op, b)
     // F-102: algo grande ([de] = su id), con un latido detrás para saber cuándo lo tiene el relé (WsCarga)
-    private val carga = WsCarga()
-    internal fun sendGrande(text: String, de: String): Boolean { if (!open) return false; val b = text.toByteArray(Charsets.UTF_8); val l = carga.sale(de, b.size, System.currentTimeMillis()); return frame(0x1, b) && frame(0x9, l) }
+    private val carga = WsCarga(); private val cola = WsCola(carga) { op, b -> frame(op, b) }
+    /** ¿Tiene algo grande sin llegar? (un texto va mejor por otra) */
+    internal val ocupada get() = carga.ocupada()
+    internal fun sendGrande(text: String, de: String): Boolean = open && cola.grande(text.toByteArray(Charsets.UTF_8), de)
     internal fun sigue(de: String, t: Long): Boolean = open && carga.sigue(de, t)
     internal fun saliendo(t: Long): Boolean = open && carga.saliendo(t)
 
     /** F-86: cortar ya, sin despedirse: en una red muerta un envío a medias tiene cogido el cerrojo de escribir y close() lo esperaría minutos. */
-    fun corta() { closed = true; open = false; try { crudo?.close() } catch (e: Exception) { } }
+    fun corta() { closed = true; open = false; cola.cierra(); try { crudo?.close() } catch (e: Exception) { } }
 
     /** No espera a la red (F-157: lo llama el hilo principal, con cerrojos puestos): la despedida va en su hilo, detrás de lo que esté saliendo;
      *  si en DESPEDIDA_MS no pudo salir (red muerta), se corta, y con eso se suelta también el envío parado. */
@@ -184,8 +187,8 @@ class WsClient(
         connecting = null
         if (!open && sock == null) return
         open = false
-        val s = sock; val o = out; sock = null; out = null
-        val sale = Thread({ try { frame(0x8, ByteArray(0), o) } catch (e: Throwable) { }; try { s?.close() } catch (e: Throwable) { } }, "nexo-ws-adios").apply { isDaemon = true }
+        val s = sock; val o = out; sock = null; out = null; val falta = cola.cierra()
+        val sale = Thread({ try { falta.forEach { frame(it.first, it.second, o) }; frame(0x8, ByteArray(0), o) } catch (e: Throwable) { }; try { s?.close() } catch (e: Throwable) { } }, "nexo-ws-adios").apply { isDaemon = true }
         Thread({ try { sale.start(); sale.join(DESPEDIDA_MS) } catch (e: Throwable) { }; try { crudo?.close() } catch (e: Throwable) { } }, "nexo-ws-cierra").apply { isDaemon = true }.start()
     }
 }

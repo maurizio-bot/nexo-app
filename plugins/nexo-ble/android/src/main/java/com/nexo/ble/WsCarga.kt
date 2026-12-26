@@ -7,14 +7,21 @@ package com.nexo.ble
  * detrás de él hacía cortar la conexión a medio trozo. La espera tiene tope, por si está muerta de verdad.
  */
 internal class WsCarga {
-    private class Trozo(val de: String, val n: Int, val bytes: Int, val t0: Long) { var llego = 0L }
+    private class Trozo(val de: String, val n: Int, val bytes: Int, val t0: Long) { var llego = 0L; var escrito = false }
     private val l = ArrayDeque<Trozo>(); private var n = 0; private var ultimo = 0L; private var ritmo = 0L // bytes por segundo, el último visto
 
-    /** Empieza a salir [de]. Devuelve lo que lleva el latido que va detrás. */
-    @Synchronized fun sale(de: String, bytes: Int, t: Long): ByteArray {
+    /** Va a salir [de]. Devuelve su número y lo que lleva el latido que va detrás. */
+    @Synchronized fun sale(de: String, bytes: Int, t: Long): Pair<Int, ByteArray> {
         l.removeAll { it.llego > 0 && t - it.llego !in 0..RESPUESTA_MS }; if (l.size >= MAX) l.removeFirst()
-        l.addLast(Trozo(de, ++n, bytes, t)); return (MARCA + n).toByteArray()
+        l.addLast(Trozo(de, ++n, bytes, t)); return Pair(n, (MARCA + n).toByteArray())
     }
+    @Synchronized fun escrito(k: Int) { l.firstOrNull { it.n == k }?.escrito = true }
+    /** ¿Se puede escribir otro? Si no hay ninguno en el aire, si todo junto son menos de SEGUIDO_MS a su ritmo, o si el de delante ya venció. */
+    @Synchronized fun cabe(bytes: Int, t: Long): Boolean {
+        val aire = l.filter { it.llego == 0L && it.escrito }; if (aire.isEmpty() || !espera(aire[0], t)) return true
+        return ritmo > 0 && (aire.sumOf { it.bytes.toLong() } + bytes) * 1000 / ritmo <= SEGUIDO_MS
+    }
+    @Synchronized fun ocupada() = l.any { it.llego == 0L }
     /** Respuesta a un latido: todo lo de antes ya llegó (una conexión entrega en orden). */
     @Synchronized fun contesta(p: ByteArray, t: Long) {
         val k = String(p).takeIf { it.startsWith(MARCA) }?.removePrefix(MARCA)?.toIntOrNull() ?: return
@@ -35,6 +42,7 @@ internal class WsCarga {
         const val RESPUESTA_MS = 15_000L                                  // con el trozo ya entero en el relé, lo que puede tardar en decir que lo guardó
         const val ESPERA_MIN_MS = 4_000L; const val ESPERA_MAX_MS = 90_000L // como la app
         const val MINIMO = 1_024L                                         // sin ritmo visto: 1 KB/s (en 2G la línea se reparte entre los 3 relés)
+        const val SEGUIDO_MS = 1_000L
         private const val MAX = 64; private const val MARCA = "nx-"
     }
 }
