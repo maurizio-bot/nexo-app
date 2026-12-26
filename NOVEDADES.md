@@ -14,18 +14,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Con internet muy lento, las notas de voz y las fotos salen más rápido y gastan menos datos.
 - El diagnóstico ahora compara cuánta batería y cuántos datos gasta cada versión con la anterior, y la temperatura del teléfono.
 </es-419>
 <it-IT>
+- Con internet molto lento, i messaggi vocali e le foto partono più in fretta e usano meno dati.
 - La diagnostica ora confronta quanta batteria e quanti dati usa ogni versione rispetto alla precedente, e la temperatura del telefono.
 </it-IT>
 <en-US>
+- On very slow internet, voice notes and photos send faster and use less data.
 - Diagnostics now compare how much battery and data each version uses against the previous one, plus the phone’s temperature.
 </en-US>
 <pt-BR>
+- Com internet muito lenta, as mensagens de voz e as fotos saem mais rápido e gastam menos dados.
 - O diagnóstico agora compara quanta bateria e quantos dados cada versão gasta com a anterior, e a temperatura do telefone.
 </pt-BR>
 <fr-FR>
+- Avec un internet très lent, les messages vocaux et les photos partent plus vite et utilisent moins de données.
 - Le diagnostic compare maintenant la batterie et les données utilisées par chaque version avec la précédente, et la température du téléphone.
 </fr-FR>
 <!-- /APK -->
