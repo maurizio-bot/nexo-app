@@ -100,6 +100,7 @@ async function telefono(nombre, nav, reles) {
     if (m === 'listFiles') return { files: Array.from(T.files.keys()), sizes: Array.from(T.files.values()).map((x) => String(x).length) };
     return { supported: true, wifi: T.red === 'wifi', noMedida: T.red === 'wifi', running: false, port: 0, peers: [] }; // lanStatus: 2G y 3G = datos móviles de pago
   });
+  await T.ctx.grantPermissions(['local-network-access'], { origin: new URL(u0).origin }); // sin esto, Chromium puede negar a la página https el relé de 127.0.0.1 y no abre ninguno
   await T.ctx.addInitScript(NAVIDAD_VISTA);
   await T.ctx.addInitScript(([reles, nombre]) => {
     window.NEXO_NET_RELAYS = reles; window.NEXO_SPARE_RELAYS = []; const L = localStorage; L.setItem('nexo_welcome_done', '1'); L.setItem('nexo_display_name', nombre); L.setItem('nexo_lang', 'es');
