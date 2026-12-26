@@ -7,17 +7,18 @@ class BuscaMiaTest {
     private fun h(ms: Long = T) = BuscaHora(20_000 + Math.floorDiv(ms - T, D).toInt(), ms, ms - T + 1_000, 1)
     private val certs = listOf(ByteArray(40) { 3 }); private var n = 0; private val f = HashMap<String, String>(); private var topes = ""; private var sale = BuscaRecibe.Salida.SI
     private val publicado = ArrayList<Triple<String, String, String>>(); private var retiradas: Set<String>? = emptySet(); private var chip = true; private var valeA: Long? = null; private var cerrado = false; private var retoVisto = ""
+    private var topesVan = true; private var miradas = 0; private val rotas = HashSet<String>()
     private val tel = object : BuscaMia.Telefono {
         override fun certifica(reto: ByteArray) = if (chip) { retoVisto = Secp256k1.hex(reto); certs } else null
         override fun comprueba(cert: List<ByteArray>, reto: ByteArray, cuando: Long, retiradas: Set<String>, tope: () -> Boolean): String {
-            if (!cert[0].contentEquals(certs[0]) || (valeA != null && Math.abs(cuando - valeA!!) > D)) return "no"; retoVisto = Secp256k1.hex(reto); return if (tope()) "" else GwPrueba.ESPERA }
+            miradas++; if (!cert[0].contentEquals(certs[0]) || (valeA != null && Math.abs(cuando - valeA!!) > D)) return "no"; retoVisto = Secp256k1.hex(reto); return if (tope()) "" else GwPrueba.ESPERA }
         override fun retiradas() = this@BuscaMiaTest.retiradas
         override fun azar(n: Int): ByteArray { this@BuscaMiaTest.n++; return ByteArray(n) { (this@BuscaMiaTest.n * 31 + it).toByte() } }
         override fun guarda(rid: ByteArray, t: String): Boolean { if (cerrado) return false; f[Secp256k1.hex(rid)] = t; return true }
-        override fun lee(rid: ByteArray): String? { if (cerrado) throw java.io.IOException("sin llave"); return f[Secp256k1.hex(rid)] }
+        override fun lee(rid: ByteArray): String? { if (cerrado || Secp256k1.hex(rid) in rotas) throw java.io.IOException("sin llave"); return f[Secp256k1.hex(rid)] }
         override fun publica(clase: String, buzon: ByteArray, contenido: String): BuscaRecibe.Salida { publicado.add(Triple(clase, Secp256k1.hex(buzon), contenido)); return sale }
     }
-    private fun pide() = BuscaPide({ topes }, { t -> topes = t; true })
+    private fun pide() = BuscaPide({ topes }, { t -> if (topesVan) topes = t; topesVan })
     private fun mia() = BuscaMia(tel, pide())
     /** Quien es buscado abre la pregunta publicada y contesta. */
     private fun pregunta() = assertNotNull(BuscaFormato.abrePregunta(publicado.last().third, BuscaFormato.llave("correo", base), BuscaFormato.etiqueta("correo", base, DIA).second, DIA, T))
@@ -51,5 +52,19 @@ class BuscaMiaTest {
     @Test fun `M6 cancelada o pasada no se escucha`() {
         val rid = busca(); mia().publica(h()); val c = contesta(); assertTrue(mia().buzones(h(T + 11 * D)).isEmpty()); assertEquals(1, mia().buzones(h()).size)
         pide().cancela(rid, h()); assertTrue(mia().buzones(h()).isEmpty()); assertEquals(BuscaMia.FUERA, mia().llega(rid, c, h()).como)
+    }
+    @Test fun `M7 la pregunta se repite cada dia, aunque un rele ya la tuviera, hasta los 3 dias`() {
+        busca(); mia().publica(h()); mia().publica(h()); assertEquals(1, publicado.size, "el mismo día, una"); mia().publica(h(T + D)); assertEquals(2, publicado.size, "al día siguiente, otra vez"); mia().publica(h(T + 3 * D)); assertEquals(2, publicado.size, "pasada, no")
+        assertEquals(1, publicado.map { it.third }.toSet().size, "siempre la misma")
+    }
+    @Test fun `M8 si no se puede apuntar el tope, la respuesta buena se deja para luego`() {
+        val rid = busca(); mia().publica(h()); val c = contesta(); topesVan = false; assertEquals(BuscaMia.LUEGO, mia().llega(rid, c, h()).como); topesVan = true; assertEquals(BuscaMia.ENCONTRADA, mia().llega(rid, c, h()).como)
+    }
+    @Test fun `M9 una busqueda danada no deja sordas a las demas`() {
+        val a = busca(); val b = mia().busca("numero", base, h(T + 5_000)).rid!!; rotas.add(Secp256k1.hex(a)); assertContentEquals(b, mia().buzones(h(T + 5_000)).single().rid)
+    }
+    @Test fun `M10 lo que no vale se mira una vez, no a cada hora ni otra vez al repetirse`() {
+        val rid = busca(); mia().publica(h()); val mala = contesta(listOf(ByteArray(40))); val m = mia(); miradas = 0
+        assertEquals(BuscaMia.FUERA, m.llega(rid, mala, h(T + 6 * D)).como); assertEquals(1, miradas); assertEquals(BuscaMia.FUERA, m.llega(rid, mala, h(T + 6 * D)).como); assertEquals(1, miradas)
     }
 }
