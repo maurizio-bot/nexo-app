@@ -20,7 +20,7 @@ object NetBgVida {
         // el latido, en hilos aparte: escribir en una conexión muerta puede quedarse esperando
         l.forEach { (_, ws, _) -> Thread({ ws.ping() }, "nexo-latido").apply { isDaemon = true }.start() }
         while (l.any { (_, ws, v) -> ws.open && ws.vida == v } && System.currentTimeMillis() - t < espera) Thread.sleep(100)
-        val muertos = l.filter { (_, ws, v) -> ws.open && ws.vida == v }.map { (r, ws, _) -> Pair(r, ws) }
+        val muertos = l.filter { (_, ws, v) -> ws.open && ws.vida == v }.map { (r, ws, _) -> Pair(r, ws) } // con algo grande a medias puede ir lenta: rehace no la corta, abre otra al lado (F-102)
         if (muertos.isEmpty() && bg.openUrls().isNotEmpty()) return false
         try { alRehacer?.invoke() } catch (e: Throwable) { }
         bg.rehace(muertos)

@@ -492,9 +492,8 @@ class NetBg(
         if (!blobChunkOk(ev, expectId)) { log("Bandeja de salida: un trozo guardado no cuadra con su huella ($expectId): no se sube"); return false }
         val rl = outbox.relesDeTrozo(expectId); val open = targetRelays(null, false).sortedBy { it.url !in rl }.take(3) // fase 1: no a los que están en pausa ni a los de solo escucha (02-12: ni a los llenos). F-75b: primero los de su puntero
         if (open.isEmpty() || (rl.isNotEmpty() && open[0].url !in rl)) return false
-        val frame = "[\"EVENT\",$ev]"
         var sent = false
-        for (r in open) try { if (r.ws?.send(frame) == true) { sent = true; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
+        for (r in open) try { val w = r.ws; if (w?.sendGrande(expectId, ev.length) { if ((r.pause?.hasta ?: 0L) > System.currentTimeMillis()) null else outbox.chunkTexto(expectId)?.let { "[\"EVENT\",$it]" } } == true) { sent = true; outbox.chunkPor(expectId) { w.sigue(expectId, it) }; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
         return sent
     }
 
@@ -504,7 +503,6 @@ class NetBg(
     private fun pumpOutboxLocked(now: Long) {
         if (outbox.size() == 0 || relevo) return // F-197: en el relevo publica la app
         var changed = false
-        for (c in outbox.chunksDue(now, if (outbox.chunkFiles().isEmpty()) null else targetRelays(null, false).map { it.url }.toSet())) { if (!running) break; val ev = outbox.chunkEv(c); if (ev != null && !publishRaw(ev, c.id)) break; outbox.chunkSent(c, now) } // 3281: primero los trozos de los archivos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted)
         for (x in outbox.chunkStuck(now)) {
             changed = true; if (outbox.quedaBt(x.id)) continue; outbox.drop(x.id) // F-70: por Bluetooth o Wi-Fi sí puede
             log("Bandeja de salida: ${x.id} para ${x.nx}: ningún relé guardó uno de sus trozos: lo manda la app al abrirse")
@@ -526,12 +524,13 @@ class NetBg(
                         log("Bandeja de salida: ${x.id} para ${x.nx} es demasiado grande para internet: lo manda la app al abrirse")
                         continue
                     }
-                    if (!publishEvent(ev, x.nx)) { fallos.marcar(x.id, now, Math.random()); continue } // fase 1: sus relés en pausa, cerrados o con límite: sigue en la bandeja con espera propia (sin hambre ni salto a otro relé)
+                    val antes = outbox.sale(x.id, ev.optString("id")); if (!publishEvent(ev, x.nx)) { outbox.sale(x.id, antes); fallos.marcar(x.id, now, Math.random()); continue } // fase 1: sus relés en pausa, cerrados o con límite: sigue en la bandeja con espera propia (sin hambre ni salto a otro relé)
                     fallos.bien(x.id); outbox.published(x.id, ev.optString("id"), now)
                     log("Bandeja de salida: ${x.id} para ${x.nx} sale por internet sin la app" + if (x.tries > 1) " (intento nº ${x.tries})" else ""); if (x.tries > 1 && x.okAt == 0L) sinSalida(emptyList(), true)
                 } catch (e: Exception) { fallos.marcar(x.id, now, Math.random()); log("Bandeja de salida: ${x.id} no se pudo subir (${e.javaClass.simpleName})") }
             }
         }
+        for (c in outbox.chunksDue(now, if (outbox.chunkFiles().isEmpty()) null else targetRelays(null, false).map { it.url }.toSet())) { if (!running) break; val ev = outbox.chunkEv(c); if (ev != null && !publishRaw(ev, c.id)) break; outbox.chunkSent(c, now) } // 3281: los trozos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted). F-102: después de los textos
         if (changed) outboxChanged()
     }
 
@@ -614,7 +613,7 @@ class NetBg(
             try { if (OutboxRitmo.hayRed(netType) && kickGate.vencido(System.currentTimeMillis(), outbox.size() == 0)) kickYa("disparo pendiente"); pumpOutbox(System.currentTimeMillis()); toques.debidos(System.currentTimeMillis(), outbox::tokensSinAcuse).forEach { wakeToken(it) } } catch (e: Throwable) { } // 3268: la bandeja de salida (F-100: y el toque que no salió)
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
             try { spool?.pendingAcks()?.forEach { (nx, a) -> synchronized(lock) { contacts.firstOrNull { it.nx == nx && !NetBgGrp.solo(it) } }?.let { publishBlockAck(it, a, null) } } } catch (e: Throwable) { }
-            sinSalida(list); list.forEach { it.viejaTarda(System.currentTimeMillis()) }
+            sinSalida(list); list.forEach { it.viejaTarda(NetBgRele.reloj()) }
             if (now - lastPing > 60000) { list.forEach { it.ws?.ping() }; lastPing = now; MedidaRed.latido() }
             NetBgPres.tick(now, netType == "wifi") { publishEvent(it, null, true) } // F1 E3: con la app oculta, el aviso de presencia (subllave certificada)
             synchronized(lock) { if (running && g == gen && c0 == cambios) try { lock.wait(5000) } catch (e: InterruptedException) { } }
@@ -634,8 +633,8 @@ class NetBg(
     }
     @Volatile private var cambios = 0
     /** F-86: lo de internet cambió de red sin que cambie la del teléfono (NetDatos): se cierra lo abierto y se abre ya por la nueva. */
-    fun reabre(solapa: Boolean = false) = synchronized(lock) { cambios++; relays.values.mapNotNull { r -> r.fails = 0; r.retryAt = 0L; r.ws?.also { MedidaRed.cierra(r.url, "red"); r.deja(since, sincePiso); r.ws = null; r.authed = false; r.openedAt = 0L; r.closedAt = 0L }?.takeUnless { w -> (solapa && running && w.open).also { if (it) r.releva(w) else r.sinVieja() } } }.also { if (running) lock.notifyAll() } }.forEach { it.corta() }; fun hayRed() = OutboxRitmo.hayRed(netType) // F-100 (NetBgVida): callados = abiertas sin oír nada hace rato; rehace = soltar las que no contestan (se reabren ya)
-    internal fun callados(ms: Long, t: Long): List<Pair<NetBgRele, WsClient>> = synchronized(lock) { relays.values.mapNotNull { r -> r.ws?.takeIf { it.open && t - it.vida > ms }?.let { Pair(r, it) } } }; internal fun rehace(m: List<Pair<NetBgRele, WsClient>>) { synchronized(lock) { m.forEach { (r, ws) -> if (r.ws === ws) { r.deja(since, sincePiso); r.suelta("rele"); r.retryAt = r.authHasta(System.currentTimeMillis()); log("Relé ${r.url}: abierto pero sin contestar; se abre otra vez") } }; if (running) lock.notifyAll() }; m.forEach { it.second.corta() } }
+    fun reabre(solapa: Boolean = false) = synchronized(lock) { cambios++; relays.values.mapNotNull { r -> if (!solapa && r.ws == null) r.sinVieja(); r.fails = 0; r.retryAt = 0L; r.ws?.also { MedidaRed.cierra(r.url, "red"); r.deja(since, sincePiso); r.ws = null; r.authed = false; r.openedAt = 0L; r.closedAt = 0L }?.takeUnless { w -> (solapa && running && w.open).also { if (it) r.releva(w) else r.sinVieja() } } }.also { if (running) lock.notifyAll() } }.forEach { it.corta() }; fun hayRed() = OutboxRitmo.hayRed(netType) // F-100 (NetBgVida): callados = abiertas sin oír nada hace rato; rehace = soltar las que no contestan (se reabren ya)
+    internal fun callados(ms: Long, t: Long): List<Pair<NetBgRele, WsClient>> = synchronized(lock) { relays.values.mapNotNull { r -> r.ws?.takeIf { it.open && t - it.vida > ms }?.let { Pair(r, it) } } }; internal fun rehace(m: List<Pair<NetBgRele, WsClient>>) { synchronized(lock) { m.forEach { (r, ws) -> if (r.ws === ws) { r.deja(since, sincePiso); r.suelta("rele"); r.alLado(ws, System.currentTimeMillis()); r.retryAt = r.authHasta(System.currentTimeMillis()); log("Relé ${r.url}: abierto pero sin contestar; se abre otra vez") } }; if (running) lock.notifyAll() }; m.forEach { (r, ws) -> if (r.vieja !== ws) ws.corta() } }
 
     // 3204: con datos móviles, un relé que no es de los 2 escuchados se suelta: se cierra su conexión (sin contar como caída: ya no es la
     // suya, ver connect) y se apunta desde cuándo no se le escucha, para pedírselo al volver al Wi-Fi
@@ -704,7 +703,7 @@ class NetBg(
             r.closedAt = 0L
             if (note != null && running) log("Relé ${r.url}: $note")
             try { onRelayOpen?.invoke() } catch (e: Throwable) { }
-            subscribe(r)
+            subscribe(r); r.salen(System.currentTimeMillis()).forEach { ws.send(it) }
         } catch (e: Exception) {
             r.ws = null
             if (c0 != cambios) return // F-86: lo cortó reabre(): se abre ya por la otra red
@@ -759,7 +758,7 @@ class NetBg(
             }
             "EVENT" -> if (m.optString(1) == SUB) onEvent(m.optJSONObject(2) ?: return)
             // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: queda al día
-            "EOSE" -> if (m.optString(1) == SUB) { r.eose(); r.sinVieja() }
+            "EOSE" -> if (m.optString(1) == SUB) { r.eose(); r.viejaEose(System.currentTimeMillis(), SUB) }
         }
     }
 
@@ -953,7 +952,7 @@ class NetBg(
         val now = System.currentTimeMillis()
         val cand = open.map { r ->
             val sent = lastMin(r.sentT, now); val lim = RelayPolicy.limitePrio(RelayPolicy.cupoRele(r.cupo, host(r.url), now), "alta")
-            RelayPolicy.Cand(r.url, 0.5, RelayPolicy.cercaDelTope(sent, lim), if (lim > 0) lim - sent else Int.MAX_VALUE)
+            RelayPolicy.Cand(r.url, if (r.ws?.ocupada == true) 0.1 else 0.5, RelayPolicy.cercaDelTope(sent, lim), if (lim > 0) lim - sent else Int.MAX_VALUE)
         }
         val orden = RelayPolicy.elegirCopias(cand, ++copiaRot)
         val c = RelayPolicy.Copias(orden)

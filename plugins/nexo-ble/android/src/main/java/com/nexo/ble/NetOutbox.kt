@@ -66,6 +66,10 @@ class NetOutbox {
         var ok = false
         var sentAt = 0L
         var tries = 0
+        /** F-102: por cada conexión por la que salió: ¿sigue en camino a esa hora? (WsCarga) */
+        var por: List<(Long) -> Boolean> = emptyList()
+        /** ¿Aún no toca darlo por perdido? */
+        fun vuela(t: Long) = sentAt > 0L && (t - sentAt < chunkRetryMs(tries) || por.any { it(t) })
     }
 
     companion object {
@@ -291,13 +295,14 @@ class NetOutbox {
         val big by lazy(LazyThreadSafetyMode.NONE) { try { bigOk() } catch (e: Exception) { false } }
         for (x in items.values.sortedBy { it.big }) for (c in x.chunks) {
             if (x.soloBt || c.ok || x.holdUntil > t || (x.big && !big)) continue
-            if (c.sentAt > 0L && t - c.sentAt < chunkRetryMs(c.tries)) { flying++; continue }
+            if (c.vuela(t)) { flying++; continue }
             if (c.tries < CHUNK_MAX_TRIES && (abiertos == null || x.rl.isEmpty() || x.rl.any { it in abiertos })) out.add(c)
         }
         return out.take(maxOf(0, CHUNK_WINDOW - flying))
     }
     @Synchronized fun relesDeTrozo(id: String): List<String> = items.values.firstOrNull { x -> x.chunks.any { it.id == id } }?.rl ?: emptyList()
     @Synchronized fun chunkSent(c: Chunk, t: Long) { c.sentAt = t; c.tries++ }
+    @Synchronized fun chunkPor(id: String, sigue: (Long) -> Boolean) { items.values.forEach { x -> x.chunks.firstOrNull { it.id == id }?.let { it.por = it.por.takeLast(5) + sigue } } }
     /** Un relé guardó ese trozo. Devuelve su archivo si es la PRIMERA vez que se guarda ese trozo (para seguir con el siguiente).
      *  F-75b: solo cuenta en un relé de su puntero. */
     @Synchronized fun chunkAccepted(evId: String, url: String = ""): Item? {
@@ -307,7 +312,7 @@ class NetOutbox {
     }
     /** Archivos con un trozo que ningún relé guardó tras todos los intentos: no pueden salir desde aquí (los manda la app al abrirse). */
     @Synchronized fun chunkStuck(t: Long): List<Item> = items.values.filter { x ->
-        !x.soloBt && x.chunks.any { c -> !c.ok && c.tries >= CHUNK_MAX_TRIES && t - c.sentAt >= chunkRetryMs(c.tries) }
+        !x.soloBt && x.chunks.any { c -> !c.ok && c.tries >= CHUNK_MAX_TRIES && !c.vuela(t) }
     }
     /** Lo que hay que tener guardado aparte (id del mensaje → sus eventos-trozo): son grandes y no van en el archivo de la lista. */
     @Synchronized fun chunkFiles(): Map<String, List<String>> = items.values.filter { it.chunks.isNotEmpty() }.associate { it.id to it.chunks.mapNotNull { c -> c.ev } }
@@ -327,10 +332,14 @@ class NetOutbox {
     @Synchronized fun bigDone(id: String): List<Int>? = items[id]?.takeIf { it.big }?.chunks?.filter { it.ok }?.map { it.k }
     /** El evento de ese trozo, de la memoria o del disco. */
     fun chunkEv(c: Chunk): String? = c.ev ?: spool?.read(c.own, c.k, c.id)
+    /** F-102: el trozo de ese evento, si su mensaje sigue en la bandeja. */
+    fun chunkTexto(id: String): String? = synchronized(this) { items.values.firstNotNullOfOrNull { x -> x.chunks.firstOrNull { it.id == id } } }?.let { chunkEv(it) }
     /** Para la app: cuántos trozos tiene ese archivo y cuántos están ya en los relés. */
     @Synchronized fun chunkState(id: String): Pair<Int, Int> { val x = items[id] ?: return 0 to 0; return x.chunks.size to (x.chunks.size - x.chunksLeft()) }
 
     /** Se subió a los relés abiertos (aún sin saber si lo aceptaron). */
+    /** Va a salir con ese evento (se anota ANTES: el relé puede contestar antes de que acabe el envío). Devuelve el de antes, por si no sale. */
+    @Synchronized fun sale(id: String, evId: String): String { val x = items[id] ?: return ""; val antes = x.evId; x.evId = evId; return antes }
     @Synchronized fun published(id: String, evId: String, t: Long) {
         val x = items[id] ?: return
         x.tries++
