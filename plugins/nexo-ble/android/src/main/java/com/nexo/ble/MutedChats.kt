@@ -23,8 +23,52 @@ import org.json.JSONObject
  *
  * Periodos (F-90): de cada contacto desbloqueado, cuándo lo estuvo (blockedPast: [{id, p: [desde, hasta, …]}], como bloqueo.js). Lo que
  * escribió entonces tampoco entra, ni avisa, ni se confirma si llega después (deEntonces).
+ *
+ * Ocultos (D-11, dueño 25-12): los chats que se abren con un dibujo viajan igual (ocultos: [{id, vib}]) y se guardan con lo demás. De ellos no
+ * sale ni aviso, ni timbre, ni su nombre (MsgNotifier.callaOculto), salvo abiertos Y con la app a la vista. Cuáles están abiertos (ocultosAb)
+ * solo vive en memoria: sin la app, cerrados.
  */
 object MutedChats {
+    @Volatile private var ocultosMap: Map<String, Boolean> = emptyMap()
+    @Volatile private var ocultosAb: Set<String> = emptySet()
+    fun setOcultos(o: Map<String, Boolean>, abiertos: Set<String>) { ocultosAb = HashSet(abiertos); ocultosMap = HashMap(o) }
+    fun ocultos(): Set<String> = ocultosMap.keys
+    fun esOculto(id: String): Boolean = id.isNotEmpty() && ocultosMap.containsKey(id.lowercase())
+    /** ¿No debe avisar ni sonar? aLaVista = la app está delante (solo entonces cuentan los abiertos). */
+    fun ocultoCallado(id: String, aLaVista: Boolean): Boolean = esOculto(id) && !(aLaVista && ocultosAb.contains(id.lowercase()))
+    /** ¿Se eligió para él un toque de vibración por mensaje? */
+    fun ocultoVibra(id: String): Boolean = ocultosMap[id.lowercase()] == true
+    /** Quién escribe, delante del texto en el aviso de un grupo: de un oculto, nada. */
+    fun firma(nx: String, nombre: String): String = if (esOculto(nx)) "" else "$nombre: "
+    /** El nombre que ve el sistema (Telecom, coche, aviso de llamada): de un oculto, el de la app. */
+    fun nombre(nx: String, nombre: String): String = if (esOculto(nx)) "Nexbeat" else nombre
+    private val INVITA = Regex("^gcs([0-9a-f]{6})([0-9a-f]{6})$")
+    /**
+     * Una llamada de grupo la decide el grupo si es uno mío (dueño 26-12): en uno que no está oculto todo sigue normal aunque quien llame lo esté.
+     * → a quién mirar con ocultoCallado: el grupo, quien llama, o "" (suena).
+     */
+    fun mandaLlamada(from: String, grupo: String, mio: Boolean): String = if (esOculto(grupo)) grupo else if (grupo.isNotEmpty() && mio) "" else from
+    /** De qué grupo de los míos es esta llamada: lo dice la marca del id de la invitación, con la clave de quien llama (ble_send._idLlamadaGrupo). "" = de ninguno. */
+    fun grupoDeLlamada(id: String, clave: ByteArray?, mios: Collection<String> = emptyList()): String {
+        val m = INVITA.find(id) ?: return ""; if (clave == null) return ""
+        return (ocultosMap.keys + mios).firstOrNull { g -> GR.matches(g) && try {
+            java.util.Base64.getDecoder().decode(NetBg.ackMac(clave, "gcall|${m.groupValues[1]}|$g")).take(3).joinToString("") { "%02x".format(it) } == m.groupValues[2]
+        } catch (e: Exception) { false } } ?: ""
+    }
+    fun ocultosFromApp(arr: JSONArray?): Map<String, Boolean> {
+        val m = HashMap<String, Boolean>()
+        if (arr != null) for (i in 0 until arr.length()) {
+            if (m.size >= 2 * MAX) break
+            val o = arr.optJSONObject(i) ?: continue; val id = o.optString("id").lowercase()
+            if (ID.matches(id)) m[id] = o.optBoolean("vib", false)
+        }
+        return m
+    }
+    fun gruposYPersonas(arr: JSONArray?): Set<String> = if (arr == null) emptySet() else (0 until arr.length()).map { arr.optString(it).lowercase() }.filter { ID.matches(it) }.toSet()
+    private fun ocultosJson() = JSONArray(ocultosMap.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("vib", it.value) })
+    private fun ocultosFrom(text: String?): Map<String, Boolean> = try {
+        if (text == null || SafeJson.reject(text)) emptyMap() else ocultosFromApp(JSONObject(text).optJSONArray("ocultos"))
+    } catch (e: Exception) { emptyMap() }
     // F-91: bloqueados con «Guardar como evidencia» encendida (evid: [NEXO ID]); viaja y se guarda con lo demás. Lo suyo sigue sin entrar (EvidCaja)
     @Volatile private var evidSet: Set<String> = emptySet()
     fun setEvid(e: Set<String>) { evidSet = HashSet(e) }
@@ -82,7 +126,7 @@ object MutedChats {
     private fun pastJson() = JSONArray(past.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("p", JSONArray(it.value.toList())) })
     fun setRemoved(r: Set<String>, g: Set<String>) { removedSet = HashSet(r); removedGrpSet = HashSet(g) }
     /** La cuenta se borró del teléfono (NetBgHome.forget): se olvida. */
-    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); comunMap = emptyMap(); sinMnSet = emptySet(); sinSello = true; loaded = false }
+    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); comunMap = emptyMap(); sinMnSet = emptySet(); setOcultos(emptyMap(), emptySet()); sinSello = true; loaded = false }
 
     /** ¿Contacto bloqueado? (NEXO ID) */
     fun isBlocked(nx: String): Boolean = nx.isNotEmpty() && blockedSet.contains(nx.lowercase())
@@ -168,7 +212,7 @@ object MutedChats {
 
     fun json(m: Map<String, Long>, b: Set<String> = emptySet(), r: Set<String> = emptySet(), g: Set<String> = emptySet()): String = JSONObject().put("v", 1)
         .put("chats", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("until", it.value) }))
-        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).put("past", pastJson()).put("comun", comunJson()).put("sinMn", JSONArray(sinMnSet.sorted())).put("sinSello", if (sinSello) 1 else 0).put("evid", JSONArray(evidSet.sorted())).toString()
+        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).put("past", pastJson()).put("comun", comunJson()).put("sinMn", JSONArray(sinMnSet.sorted())).put("sinSello", if (sinSello) 1 else 0).put("evid", JSONArray(evidSet.sorted())).put("ocultos", ocultosJson()).toString()
 
     // null si no se entiende
     fun from(text: String?, now: Long): Map<String, Long>? = try {
@@ -195,6 +239,6 @@ object MutedChats {
         if (loaded) return
         val text = try { read() } catch (e: Exception) { return }
         val m = if (text == null) emptyMap() else from(text, now) ?: emptyMap()
-        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setComun(comunFrom(text)); setSinMn(sinMnFrom(text)); sinSello = sinSelloFrom(text); setEvid(blockedFrom(text, "evid")); set(m, blockedFrom(text)) }
+        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setComun(comunFrom(text)); setSinMn(sinMnFrom(text)); sinSello = sinSelloFrom(text); setEvid(blockedFrom(text, "evid")); setOcultos(ocultosFrom(text), emptySet()); set(m, blockedFrom(text)) }
     }
 }

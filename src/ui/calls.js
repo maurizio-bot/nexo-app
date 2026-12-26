@@ -14,6 +14,7 @@
  * videollamada, el vídeo se para y la voz sigue por Bluetooth.
  */
 import { t } from './i18n.js';
+import { ocultoMudo, ocultosListos } from './chats_ocultos.js'; // D-11
 import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino va la llamada lo decide el mando único
 import { createCallP2P } from './call_p2p.js';
 import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo veo en miniatura
@@ -793,6 +794,9 @@ export class Calls {
       }
       // Del mismo contacto con otra llamada en curso: el otro la dejó (p.ej. reinició la app): fuera la vieja
       if (c && c.nx === nx) { self._finish(c.state === 'active' ? 'lost' : 'missed', false); c = null; }
+      // D-11: de un chat oculto y cerrado no suena ni se ve; a quien llama le suena, y queda perdida dentro del chat. No ocupa la línea
+      if (!ocultosListos()) { setTimeout(function() { self.onSignal(fromNexoId, o, mid); }, 300); return; }
+      if (ocultoMudo(nx)) { self._signal(nx, 'ring', { id: o.id, tr: 1 }); self._markDead(o.id); self._log(nx, 'missed', 0, false, o.v === 1); return; }
       if (c) { self._signal(nx, 'busy', { id: o.id }); self._log(nx, 'missed', 0, false); self._ignored(nx, 'ocupado', o, mid); return; }
       if (typeof o.k !== 'string' || !/^[0-9a-f]{64}$/.test(o.k)) return;
       self.call = { id: o.id, nx: nx, dir: 'in', state: 'ringing', key: o.k, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, peerCodecs: o.co || 'ulaw', video: o.v === 1, offerMid: mid || '' };

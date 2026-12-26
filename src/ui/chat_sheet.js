@@ -7,6 +7,7 @@
 
 // Iconos de trazo (24×24) por clase de la opción
 export var SHEET_ICONS = {
+  'nx-ocultar': '<path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A9.8 9.8 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.1 3.9M6.6 6.6A17 17 0 0 0 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.2-.9"/>', // D-11
   'nx-archive': '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>', // 01-12: archivar (caja)
   'mute-8h': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   'mute-week': '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',

@@ -452,6 +452,8 @@ export default {
   cc_not_in: "Tidak dalam mode",
   cc_sought_n: "{names} sedang mencari Anda",
   cc_sought: "{names} sedang mencari Anda",
+  cc_sought_x: "Ada yang mencari Anda",
+  cc_sought_y: "Ada orang lain yang mencari Anda",
   cc_sought_ph: "Tulis ke grup…",
   cc_q_near: "Aku dekat …",
   cc_q_near_txt: "Aku dekat ",

@@ -452,6 +452,8 @@ export default {
   cc_not_in: "Chưa tham gia chế độ",
   cc_sought_n: "{names} đang tìm bạn",
   cc_sought: "{names} đang tìm bạn",
+  cc_sought_x: "Có người đang tìm bạn",
+  cc_sought_y: "Còn người khác đang tìm bạn",
   cc_sought_ph: "Nhắn cho nhóm…",
   cc_q_near: "Mình đang ở gần …",
   cc_q_near_txt: "Mình đang ở gần ",

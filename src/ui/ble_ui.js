@@ -3,6 +3,8 @@
  * sin cambios): panel, botones de visibilidad y búsqueda, lista de chats, menú de cada contacto,
  * barra de teléfonos nuevos, insignia y estado.
  */
+import { openOcultar } from './ocultos_ui.js'; // D-11
+import { sinOcultos, ocultosListos } from './chats_ocultos.js'; // D-11
 import { paintInParts } from './contacts_chunks.js';
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
@@ -619,6 +621,7 @@ export const BLE_UI_METHODS = {
     self._lastContactsRender = Date.now();
     var list = this.elements.mainContactsList;
     if (!list) return;
+    if (!ocultosListos()) { setTimeout(function() { self.renderContactsList(); }, 500); return; } // D-11: sin saber aún qué chats están ocultos no se pinta ninguno
     list.innerHTML = ''; list.classList.remove('nx-vacia');
     // 3196 (dueño 17-11): con el buscador de Contactos abierto y algo escrito, solo lo que coincide (contacts_search.js). Se
     // aplica aquí, en el dibujo, para que siga puesto cuando la lista se redibuja sola (mensaje nuevo, alguien se conecta).
@@ -653,7 +656,7 @@ export const BLE_UI_METHODS = {
     }) : [];
     var nfila = notasFila(); contacts = contacts.concat(groupRows, nfila ? [nfila] : []); // D-2
     // Dueño 01-12 (contacts_listview.js): los quitados hasta su próximo mensaje y los archivados no salen; con la cajita, solo archivados
-    var _lvId = function(c) { return _normId(c.nexoId || c.deviceUUID); }, _lvv = archivedView();
+    var _lvId = function(c) { return _normId(c.nexoId || c.deviceUUID); }, _lvv = archivedView(); contacts = sinOcultos(contacts, _lvId); // D-11
     paintArchiveBox(archivedUnread(contacts, _lvId)); var _lvAll = contacts.length;
     contacts = listViewFilter(contacts, _lvId, !!csq);
     if (_lvv) { var lvh = document.createElement('div'); lvh.id = 'nx-lv-head'; lvh.textContent = t('lv_box_title', 'Archivados · no avisan. Toca la caja para volver'); list.innerHTML = ''; list.appendChild(lvh); }
@@ -767,7 +770,7 @@ export const BLE_UI_METHODS = {
     menu.innerHTML = (foto ? _mi('photo', 'M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', t('photo_see', 'Ver foto')) : '') + _mi('pin', _P.pin, isPinned ? 'Desfijar' : 'Fijar') + _mi('rename', _P.rename, 'Cambiar nombre') +
       (typeof window.NEXO_newGroupWith === 'function' ? _mi('newgroup', _P.group, t('prof_group_create', 'Crear grupo')) : '') +
       _mi('hidetext', hidden ? _P.show : _P.hide, hidden ? t('chat_show_preview', 'Mostrar el texto en los avisos') : t('chat_hide_preview', 'Ocultar el texto en los avisos')) +
-      _mi('mute', SHEET_ICONS[muted ? 'chat-unmute' : 'chat-mute'], muteMenuLabel(uuid)) + _mi('archive', SHEET_ICONS['nx-archive'], isArchived(uuid) ? t('lv_unarchive', 'Desarchivar') : t('lv_archive', 'Archivar')) + _mi('profile', _P.profile, 'Perfil') +
+      _mi('mute', SHEET_ICONS[muted ? 'chat-unmute' : 'chat-mute'], muteMenuLabel(uuid)) + _mi('archive', SHEET_ICONS['nx-archive'], isArchived(uuid) ? t('lv_unarchive', 'Desarchivar') : t('lv_archive', 'Archivar')) + _mi('ocultar', _P.hide, t('oc_titulo', 'Ocultar chat')) + _mi('profile', _P.profile, 'Perfil') +
       _mi('block', SHEET_ICONS['chat-block'], blockMenuLabel(uuid)) + _mi('delete', _P.del, 'Eliminar', 'ble-menu-delete');
     var rect = btn.getBoundingClientRect();
     // dueño 08-12: se abre desde la foto (a la izquierda): el menú sale alineado a ella; desde la derecha, como antes
@@ -795,6 +798,7 @@ export const BLE_UI_METHODS = {
       else if (action === 'hidetext') { toggleHidePreview(uuid); }
       else if (action === 'newgroup') { window.NEXO_newGroupWith(uuid); }
       else if (action === 'mute') { openMuteSheet(uuid); } // 3219
+      else if (action === 'ocultar') { openOcultar(uuid); } // D-11
       else if (action === 'archive') { archiveWithUndo(uuid); } // dueño 01-12
       else if (action === 'block') { var bc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); }); openBlockSheet(uuid, bc && bc.name); } // bloqueo (24-11)
       else if (action === 'delete') { // 01-12: borrar un contacto es irreversible (se pierde su clave): antes se borraba al primer toque, sin preguntar

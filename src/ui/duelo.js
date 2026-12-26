@@ -10,6 +10,7 @@
  * y los juegos con `suelto` (cada evento vale solo). La partida vive mientras está en pantalla: cerrarla es irse, y al otro se le dice; no se
  * guarda. Si la app murió a mitad, lo siguiente que mande el otro recibe un «no». Mis eventos ya entregados se borran del historial.
  */
+import { ocultoMudo } from './chats_ocultos.js'; // D-11
 import { _normId } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { _contactName, _getCurrentContactId } from './chat_format.js';
@@ -159,6 +160,7 @@ function _invitado(g) {
   _avisa(g, _con('duelo_inv', '{n} te reta: {j}', g.oppName, g.J.emoji + ' ' + g.J.nombre()));
 }
 function _avisa(g, txt) {
+  if (ocultoMudo(g.opp)) return; // D-11
   if (_visible()) { try { _showInfoToast(txt, 3200); } catch (e) {} return; }
   if (isMuted(g.opp)) return;
   var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;

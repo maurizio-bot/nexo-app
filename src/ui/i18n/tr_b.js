@@ -452,6 +452,8 @@ export default {
   cc_not_in: "Modda değil",
   cc_sought_n: "{names} sizi arıyor",
   cc_sought: "{names} sizi arıyor",
+  cc_sought_x: "Biri sizi arıyor",
+  cc_sought_y: "Başka biri de sizi arıyor",
   cc_sought_ph: "Gruba yazın…",
   cc_q_near: "Şuranın yakınındayım …",
   cc_q_near_txt: "Şuranın yakınındayım: ",

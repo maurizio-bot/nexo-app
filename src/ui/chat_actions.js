@@ -3,6 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
+import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { cortaEnvio } from './ble_borrado.js';
 import { corta } from './corta.js'; // F-167
 import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenvío de fotos AVIF
@@ -178,7 +179,7 @@ export function _takeReplyFor(cid) {
 // Cola 13-12 (GRAVE: el vídeo de respuesta se iba al chat abierto si se cambiaba de chat mientras cargaba): un adjunto que tarda en
 // prepararse (vídeo, foto, archivo, nota de voz) fija AL EMPEZAR su chat y su cita, y los pasa a _sendAttachment en opts.chat.
 export function _fixChat(cid) {
-  cid = cid || _getCurrentContactId();
+  if (!arguments.length) cid = _getCurrentContactId(); // D-11: si se pasó uno vacío, NO vale el abierto ahora (sería otro)
   if (!cid) return null;
   return { cid: cid, rp: (_replyTo && _replyCid === _normId(cid)) ? _replyTo : null };
 }
@@ -603,7 +604,7 @@ export function _openForwardSheet(msg, onSent) {
   var msgs = Array.isArray(msg) ? msg : [msg];
   var old = document.getElementById('nexo-forward-sheet');
   if (old) old.remove();
-  var all = (vaultLoadContacts() || []).filter(function(c) { return c && (c.nexoId || c.deviceUUID); });
+  var all = sinOcultos(vaultLoadContacts()).filter(function(c) { return c && (c.nexoId || c.deviceUUID); });
   if (esNotas(_myNexoId())) all.unshift({ nexoId: _myNexoId(), name: notasNombre(), isNotas: true }); // D-2: guardar en mis notas
   var chosen = {};
   var box = document.createElement('div');
