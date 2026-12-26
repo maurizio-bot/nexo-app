@@ -39,7 +39,15 @@ async function arnes(prueba, corre) {
           win.NEXO_NET_RELAYS = urls.slice(); win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
           win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
           // la etiqueta del teléfono va en cada conexión, no en la dirección del relé (esa viaja en el aviso del archivo y la abre el otro)
-          const Real = win.WebSocket, WS = function (u, pr) { const x = new URL(String(u)); x.searchParams.set('p', name + '_'); return pr ? new Real(x.toString(), pr) : new Real(x.toString()); };
+          // p.linea.bps > 0: TODA la subida de ese teléfono pasa por una sola línea de esos bytes por segundo, y bufferedAmount lo cuenta (F-208 d)
+          const L = p.linea = { bps: 0, cola: 0, total: 0, q: [], t: null };
+          const saca = () => { const e = L.q[0]; if (!e) { L.t = null; return; } L.t = setTimeout(() => { L.q.shift(); L.cola -= e.b; e.w._pend -= e.b; if (e.w.readyState === 1) e.f(); saca(); }, L.bps ? e.b / L.bps * 1000 : 0); };
+          const lento = (w) => {
+            const envia = w.send.bind(w); w._pend = 0;
+            w.send = (d) => { const b = String(d).length; if (!L.bps && !L.q.length) return envia(d); L.total += b; L.cola += b; w._pend += b; L.q.push({ b, w, f: () => envia(d) }); if (!L.t) saca(); };
+            Object.defineProperty(w, 'bufferedAmount', { configurable: true, get: () => w._pend }); return w;
+          };
+          const Real = win.WebSocket, WS = function (u, pr) { const x = new URL(String(u)); x.searchParams.set('p', name + '_'); return lento(pr ? new Real(x.toString(), pr) : new Real(x.toString())); };
           WS.CONNECTING = 0; WS.OPEN = 1; WS.CLOSING = 2; WS.CLOSED = 3; WS.prototype = Real.prototype; win.WebSocket = WS;
           win.fetch = (u, o) => { let b = null; try { b = JSON.parse(o.body); } catch (e) {} if (String(u) === SENDER) p.toques.push(b); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) }); };
         },
