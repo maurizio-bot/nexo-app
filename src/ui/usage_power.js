@@ -109,6 +109,12 @@ function _gasto(cur, vis) {
     _lsSet(ULT, JSON.stringify(cur));
   } catch (e) {}
 }
+// la última muestra escrita, si no es de hace demasiado
+function _ult(cur) { try { var p = JSON.parse(_lsGet(ULT) || 'null'), dt = p ? cur.at - p.at : 0; return dt > 0 && dt <= MAX_GAP_MS ? p : null; } catch (e) { return null; } }
+/** F-191: muestra ya escrita, para llamar justo antes de algo que puede matar la app (instalar). Nunca hace esperar más de 1,5 s ni falla. */
+export function powerGuarda() {
+  var t; return Promise.race([_sample(), new Promise(function(ok) { t = setTimeout(ok, 1500); })]).then(function() { clearTimeout(t); }, function() { clearTimeout(t); });
+}
 function _sample() {
   var pl = _plugin(); if (!pl || typeof pl.getPowerStatus !== 'function') return Promise.resolve(null);
   _flushVis();
@@ -123,7 +129,7 @@ function _sample() {
       if (a.fuente === 'cc') { d.cfm = (d.cfm || 0) + a.fgMs; d.cfa = (d.cfa || 0) + a.fgMah; d.cbm = (d.cbm || 0) + a.bgMs; d.cba = (d.cba || 0) + a.bgMah; } // D2: mAh por contador
       else if (a.motivo) d.ccx = a.motivo; // por qué este día no fue por contador
     });
-    var da = dataAccount(_last, cur);
+    var da = dataAccount(_last || _ult(cur), cur); // F-191: también lo gastado entre la última muestra y que el sistema cerrara la app
     if (da && da.bytes > 0) _note(function(d) { if (da.net === 'wifi') d.nw += da.bytes; else if (da.net === 'movil') d.nm += da.bytes; else d.no += da.bytes; });
     var ac = usoActToma(); if (ac > 0) _note(function(d) { d.act = (d.act || 0) + ac; });
     var fr = a && a.fgMs === 0 && _last ? fondoResta(_last.med, cur.med) : null; // F-32: solo el rato entero detrás y sin cargar

@@ -29,7 +29,7 @@ const { importSrc } = require('./srcmod');
   now += 30 * 60000; level = 77; med = m(601000, 1.5 * H, 10.5 * H, { pantalla: [0.5 * H, 1], recibir: [60000, 4] }); // esto fue a la vista: no entra
   await setVis('hidden');
   // B2: 2 h detrás, 77 → 73
-  now += 2 * 3600000; level = 73; rx += 50 * MB; (await importSrc('core/diag/uso_datos.js')).usoNota('actualizacion', 40 * MB);
+  now += 2 * 3600000; level = 73; rx += 50 * MB; { const U = await importSrc('core/diag/uso_datos.js'); U.usoBajaEmpieza(9); U.usoBajaAcaba(9, 40 * MB); }
   med = m(601000 + 6 * 60000, 2 * H, 12.5 * H, { pantalla: [0.75 * H, 3], recibir: [60000 + 5 * 60000, 24], wifi: [2 * H, 1], esc_normal: [1.9 * H, 2], esc_rapido: [0.1 * H, 1], candados: [5 * 60000, 20] });
   await setVis('visible');
   // B3: 20 min cargando (73 → 76) a la vista: no cuenta
