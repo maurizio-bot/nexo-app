@@ -51,6 +51,16 @@ object BuscaFormato {
         return ByteBuffer.allocate(l.sumOf { it.size + 4 }).apply { l.forEach { putInt(it.size); put(it) } }.array()
     }
 
+    // ----- la etiqueta del día y la llave: lo mismo que src/core/busca_datos.js -----
+    private fun nombre(clase: String) = when (clase) { "correo" -> "NEXBEAT-CORREO"; "numero" -> "NEXBEAT-NUMERO"; else -> throw IllegalArgumentException("clase") }
+    /** La privada y la pública de la etiqueta. [base]: la del mes de [dia]. */
+    fun etiqueta(clase: String, base: ByteArray, dia: String): Pair<ByteArray, ByteArray> {
+        require(base.size == 32 && dia(dia) != null)
+        val x = BigInteger(1, sha(b("${nombre(clase)}-TAG-v1|${Secp256k1.hex(base)}|$dia"))).mod(N_K1 - BigInteger.ONE) + BigInteger.ONE
+        val sk = GwMarca.fijo(x); return Pair(sk, Secp256k1.xOnly(sk))
+    }
+    fun llave(clase: String, base: ByteArray): ByteArray { require(base.size == 32); return sha(b("${nombre(clase)}-ENC-v1|${Secp256k1.hex(base)}")) }
+
     // ----- la pregunta: llega a la etiqueta del día, cerrada con la llave de la clase y del mes -----
     class Pregunta(val rid: ByteArray, val ts: Long, val pkR: ByteArray, val buzR: ByteArray, val cert: List<ByteArray>, val reto: ByteArray)
 
@@ -91,8 +101,10 @@ object BuscaFormato {
         return hmac(secreto, lv("nexo-boleto-1", clase, dia, rid)).copyOf(16)
     }
 
+    /** ¿Sirve como privada de P-256? */
+    fun vale(sk: ByteArray): Boolean = sk.size == 32 && BigInteger(1, sk).let { it.signum() > 0 && it < GwMarca.P256.order }
     private fun privada(sk: ByteArray): java.security.PrivateKey {
-        val d = BigInteger(1, sk); require(sk.size == 32 && d.signum() > 0 && d < GwMarca.P256.order)
+        require(vale(sk)); val d = BigInteger(1, sk)
         return KeyFactory.getInstance("EC").generatePrivate(ECPrivateKeySpec(d, GwMarca.P256))
     }
     private fun ecdh(sk: ByteArray, pk: java.security.PublicKey): ByteArray = KeyAgreement.getInstance("ECDH").run { init(privada(sk)); doPhase(pk, true); generateSecret() }
