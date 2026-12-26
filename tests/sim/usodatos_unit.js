@@ -18,7 +18,7 @@ const { importSrc } = require('./srcmod');
   power = Object.assign({}, power, { rx: 6 * MB, tx: 4 * MB }); await P.sample();
   const l = P.lines().find((x) => /por uso/.test(x)) || ''; r.linea = l;
   r.U1 = /respaldo 4[,.]?\d* MB · archivos 2[,.]?\d* MB · mensajes \d+ KB · llamadas \d+ KB/.test(l);
-  r.U2 = /resto \(red, copias y avisos\) 3[,.]?\d* MB/.test(l);
+  r.U2 = /resto 3[,.]?\d* MB/.test(l);
   net.wifi = true; U.usoPaquete('x'.repeat(5 * MB)); power = Object.assign({}, power, { rx: 20 * MB, net: 'Wi-Fi' }); await P.sample();
   r.U3 = (P.lines().find((x) => /por uso/.test(x)) || '') === l;
   const ok = r.U1 && r.U2 && r.U3; r.resultado = ok ? 'OK' : 'FALLO'; console.log('USODATOS ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);

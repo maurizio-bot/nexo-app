@@ -13,8 +13,9 @@
  * Solo números, en localStorage (`nexo_power`, 14 días). Sale en el resumen diario y en el diagnóstico.
  * Perillas de prueba: window.NEXO_POWER_NOW (reloj), window.NEXO_POWER_SAMPLE_MS.
  */
-import { usoToma, usoLinea, usoActToma } from '../core/diag/uso_datos.js';
+import { usoToma, usoLinea, usoActToma, usoPersonaToma } from '../core/diag/uso_datos.js';
 import { redToma, gastoResta, gastoSuma, gastoLineas } from '../core/diag/uso_red.js'; // F-191 (b)
+import { versionSuma, versionLineas, versionBuild } from '../core/diag/gasto_version.js'; // 26-12: el gasto de esta versión contra la anterior
 import { fondoResta, fondoSuma, fondoLinea } from './usage_fondo.js'; // F-32
 var CC_MAX_MA = 5000, CC_CHECK_PCT = 3; // D2: más de 5 A de media no es un teléfono; el cuadre con el % solo en tramos de ≥ 3 puntos
 var ULT = 'nexo_power_ult'; // F-191 (b): la última muestra, para contar también lo gastado con la app cerrada y el servicio trabajando
@@ -68,25 +69,22 @@ export function powerLines(key) {
   var d = _load()[key || _dayKey(_now())]; if (!d) return [];
   var out = [];
   if (d.fg > 0) out.push('tiempo con la app a la vista: ' + Math.max(1, Math.round(d.fg / 60000)) + ' min'); // i18n-ok: texto para el desarrollador
-  var parts = [];
-  if (d.fm >= 20 * 60000) parts.push('a la vista ' + _n1(d.fd / (d.fm / 3600000)) + ' %/h (en ' + Math.round(d.fm / 60000) + ' min)'); // i18n-ok: texto para el desarrollador
-  if (d.bm >= 3600000) parts.push('en segundo plano ' + _n1(d.bd / (d.bm / 3600000)) + ' %/h (en ' + _n1(d.bm / 3600000) + ' h)'); // i18n-ok: texto para el desarrollador
+  // D2: junto al %, lo mismo en mAh por el contador de carga (más fino), con los mismos mínimos de tiempo
+  var parts = [], cv = d.cfm >= 20 * 60000, ca = d.cbm >= 3600000, mah = function(si, q, ms) { return si ? ', ' + Math.round(q / (ms / 3600000)) + ' mAh/h' : ''; };
+  if (d.fm >= 20 * 60000) parts.push('a la vista ' + _n1(d.fd / (d.fm / 3600000)) + ' %/h (en ' + Math.round(d.fm / 60000) + ' min)' + mah(cv, d.cfa, d.cfm)); // i18n-ok: texto para el desarrollador
+  if (d.bm >= 3600000) parts.push('en segundo plano ' + _n1(d.bd / (d.bm / 3600000)) + ' %/h (en ' + _n1(d.bm / 3600000) + ' h)' + mah(ca, d.cba, d.cbm)); // i18n-ok: texto para el desarrollador
   if (parts.length) out.push('batería sin cargar (todo el teléfono): ' + parts.join(' · ')); // i18n-ok: texto para el desarrollador
-  var cp = []; // D2: lo mismo en mAh por el contador de carga (más fino que el %), con los mismos mínimos de tiempo
-  if (d.cfm >= 20 * 60000) cp.push('a la vista ' + Math.round(d.cfa / (d.cfm / 3600000)) + ' mAh/h'); // i18n-ok: texto para el desarrollador
-  if (d.cbm >= 3600000) cp.push('en segundo plano ' + Math.round(d.cba / (d.cbm / 3600000)) + ' mAh/h'); // i18n-ok: texto para el desarrollador
-  if (cp.length) out.push('batería por contador de carga: ' + cp.join(' · ')); // i18n-ok: texto para el desarrollador
-  else if (d.ccx) out.push('contador de carga no usado: ' + d.ccx); // i18n-ok: texto para el desarrollador
-  if (typeof d.tmx === 'number') out.push('temperatura máx. del teléfono: ' + (Math.round(d.tmx * 10) / 10).toFixed(1).replace('.', ',') + ' °C (a las ' + new Date(d.tmxAt || 0).toTimeString().substring(0, 5) + ')'); // i18n-ok: texto para el desarrollador; 3256
+  if (!cv && !ca && d.ccx) out.push('contador de carga no usado: ' + d.ccx); // i18n-ok: texto para el desarrollador
+  if (typeof d.tmx === 'number') out.push('temperatura máx.: ' + (Math.round(d.tmx * 10) / 10).toFixed(1).replace('.', ',') + ' °C (a las ' + new Date(d.tmxAt || 0).toTimeString().substring(0, 5) + ')'); // i18n-ok: texto para el desarrollador; 3256
   var fl = fondoLinea(d.f, _mb); if (fl) out.push(fl); // F-32: qué parte de lo de atrás es de Nexbeat
-  out = out.concat(gastoLineas(d, _mb)); // F-191 (b)
+  out = out.concat(gastoLineas(d, _mb), versionLineas()); // F-191 (b); 26-12: esta versión contra la anterior
   var nt = (d.nw || 0) + (d.nm || 0) + (d.no || 0);
   if (nt > 0) {
     var dp = [];
     if (d.nw > 0) dp.push('Wi-Fi ' + _mb(d.nw)); // i18n-ok: texto para el desarrollador
     if (d.nm > 0) dp.push('datos móviles ' + _mb(d.nm)); // i18n-ok: texto para el desarrollador
-    if (d.no > 0) dp.push('al cambiar de red u otra ' + _mb(d.no)); // i18n-ok: texto para el desarrollador
-    out.push('datos de NEXO (recibidos + enviados): ' + _mb(nt) + ' (' + dp.join(' · ') + ')' + (d.act > 0 ? ' · de actualizaciones de la app ' + _mb(d.act) : '')); // i18n-ok: texto para el desarrollador
+    if (d.no > 0) dp.push('otra red ' + _mb(d.no)); // i18n-ok: texto para el desarrollador
+    out.push('datos de NEXO: ' + _mb(nt) + ' (' + dp.join(' · ') + ')' + (d.act > 0 ? ' · de actualizaciones de la app ' + _mb(d.act) : '')); // i18n-ok: texto para el desarrollador
     var ul = usoLinea(d.mu, d.nm || 0, _mb); if (ul) out.push(ul); // F-82: en qué se van los datos móviles
   }
   return out;
@@ -107,6 +105,7 @@ function _gasto(cur, vis) {
     var red = g && p.net === cur.net ? (cur.net === 'Wi-Fi' ? 'wifi' : cur.net === 'datos móviles' ? 'movil' : 'otra') : 'otra';
     if (g) _note(function(d) { gastoSuma(d, g, vis >= dt / 2, red, app); });
     _lsSet(ULT, JSON.stringify(cur));
+    return app;
   } catch (e) {}
 }
 // la última muestra escrita, si no es de hace demasiado
@@ -121,7 +120,7 @@ function _sample() {
   var vis = _visAccum; _visAccum = 0;
   return Promise.resolve(pl.getPowerStatus({ gasto: true })).then(function(r) {
     if (!r || typeof r.level !== 'number') return null;
-    var cur = { at: _now(), level: r.level, charging: !!r.charging, rx: r.rx, tx: r.tx, prx: r.prx, ptx: r.ptx, net: r.net, cc: r.cc, med: r.med };
+    var cur = { at: _now(), level: r.level, charging: !!r.charging, rx: r.rx, tx: r.tx, prx: r.prx, ptx: r.ptx, net: r.net, cc: r.cc, med: r.med, v: versionBuild() };
     if (typeof r.temp === 'number') _note(function(d) { if (!(d.tmx >= r.temp)) { d.tmx = r.temp; d.tmxAt = _now(); } }); // 3256: temperatura máxima del día
     var a = powerAccount(_last, cur, vis);
     if (a) _note(function(d) {
@@ -129,13 +128,13 @@ function _sample() {
       if (a.fuente === 'cc') { d.cfm = (d.cfm || 0) + a.fgMs; d.cfa = (d.cfa || 0) + a.fgMah; d.cbm = (d.cbm || 0) + a.bgMs; d.cba = (d.cba || 0) + a.bgMah; } // D2: mAh por contador
       else if (a.motivo) d.ccx = a.motivo; // por qué este día no fue por contador
     });
-    var da = dataAccount(_last || _ult(cur), cur); // F-191: también lo gastado entre la última muestra y que el sistema cerrara la app
+    var ant = _last || _ult(cur), da = dataAccount(ant, cur); // F-191: también lo gastado entre la última muestra y que el sistema cerrara la app
     if (da && da.bytes > 0) _note(function(d) { if (da.net === 'wifi') d.nw += da.bytes; else if (da.net === 'movil') d.nm += da.bytes; else d.no += da.bytes; });
     var ac = usoActToma(); if (ac > 0) _note(function(d) { d.act = (d.act || 0) + ac; });
     var fr = a && a.fgMs === 0 && _last ? fondoResta(_last.med, cur.med) : null; // F-32: solo el rato entero detrás y sin cargar
     if (fr) _note(function(d) { d.f = fondoSuma(d.f, fr, da ? da.bytes : 0, ac); });
     var us = usoToma(); if (Object.keys(us).length) _note(function(d) { d.mu = d.mu || {}; Object.keys(us).forEach(function(k) { d.mu[k] = (d.mu[k] || 0) + us[k]; }); }); // F-82
-    _gasto(cur, vis);
+    versionSuma(ant, cur, a, fr, da, _gasto(cur, vis), usoPersonaToma(), ac);
     _last = cur;
     return a;
   }).catch(function() { return null; });

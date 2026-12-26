@@ -59,6 +59,7 @@ function _datos(l) {
 function _gastoCpu(l) { // F-191 (b): minutos de procesador → parte del rato; cuánto duró el rato a la vista es uso
   return l.replace(/(a la vista|detrás) ([\d.,]+) (min|s) en ([\d.,]+) (h|min|s)(?: \(([^)]*)\))?/g, function(x, q, n, u, r, v, hs) {
     var t = _ms(r, v), pc = function(ms) { return Math.round(100 * ms / t) + ' %'; }; // más de 100 % = más de un núcleo entero
+    hs = (hs || '').split(', ').filter(function(y) { var z = /([\d.,]+) (min|s)$/.exec(y); return z && 100 * _ms(z[1], z[2]) / t >= 0.5; }).join(', '); // un hilo con «0 %» no dice nada
     return q + ' ' + pc(_ms(n, u)) + (hs ? ' (' + hs.replace(/([\d.,]+) (min|s)(?=,|$)/g, function(y, a, b) { return pc(_ms(a, b)); }) + ')' : '');
   });
 }
@@ -78,7 +79,8 @@ var REGLAS = [
   [/^\s*Nexbeat en segundo plano \(/, _fondo],
   [/^\s*procesador de Nexbeat \(/, _gastoCpu],
   [/^\s*paquetes por /, _gastoRed],
-  [/^\s*datos móviles por uso /, _datos],
+  [/^\s*datos móviles por uso: /, _datos],
+  [/^\s*gasto por versión, /, function(l) { return l.replace(/(mAh\/h|%\/h) \([\d.,]+ → [\d.,]+ h\)/, '$1'); }], // cuánto estuvo a la vista es uso
   [/^\s+archivos por /, function(l) { return l.replace(/enviados \d+, /, 'al mandar, ').replace(/recibidos \d+, /, 'al recibir, '); }],
   [/^\s+fallos con causa por camino hoy: /, function(l) { return l.replace(/×(\d+) intentos? de (\d+)(?: o más)? envíos?/g, function(x, n, e) { return '×' + n + ' (' + Math.round(n / e) + ' por envío)'; }); }], // F-194: sin cuántos envíos
   [/^\s+conexión lista en /, function(l) { return l.replace(/(internet al abrir el chat [^(]*)\((?:1 vez|\d+ veces, (de [^)]*))\)/, function(x, a, b) { return b ? a + '(' + b + ')' : a.trim(); }); }],
