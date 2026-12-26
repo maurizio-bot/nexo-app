@@ -423,6 +423,24 @@ jobs:
         working-directory: ./android
         run: ./gradlew clean assembleDebug --stacktrace
 
+      # F-214 (dueño 26-12): la misma APK sin las librerías de 32 bits (~11 MB menos), para los teléfonos de 64. Sale de la que se acaba de
+      # compilar (segundos; compilar otra vez serían minutos) y así es idéntica por dentro; la de siempre no se toca. Misma llave y número.
+      # Quitar archivos rompe la alineación y la firma: se alinea otra vez (16 KB) y se firma (v2, como la de siempre). Sin la llave fija no se hace.
+      - name: APK de 64 bits (F-214)
+        if: env.NEXO_DEBUG_KEYSTORE != ''
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          APK64=android/app/build/outputs/apk/debug/app-debug-arm64.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          cp "$APK" "$RUNNER_TEMP/arm64.zip"
+          zip -q -d "$RUNNER_TEMP/arm64.zip" 'lib/armeabi-v7a/*'
+          "${BT}zipalign" -f -P 16 4 "$RUNNER_TEMP/arm64.zip" "$APK64"
+          rm -f "$RUNNER_TEMP/arm64.zip"
+          "${BT}apksigner" sign --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false --v4-signing-enabled false \
+            --ks "$NEXO_DEBUG_KEYSTORE" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android "$APK64"
+          echo "APK64=$APK64" >> $GITHUB_ENV
+          ls -l "$APK" "$APK64"
+
       # Seguridad 07-12: rotación de la llave de firma con APK Signature Scheme v3, PREPARADA Y APAGADA. Sin los secrets
       # NEXO_APK_KEYSTORE_BASE64 + NEXO_APK_KEYSTORE_PASS + NEXO_APK_LINEAGE_BASE64 no hace nada (todo sigue igual). Con ellos vuelve a
       # firmar la APK: v1/v2 con la llave vieja (Android 8 / 8.1 no entiende v3: sigue actualizando con ella) y v3 con la nueva + el
@@ -438,25 +456,27 @@ jobs:
             echo "Sin llave nueva: se firma solo con la llave fija (sin rotación)"; exit 0
           fi
           if [ -z "$NEXO_APK_KEYSTORE_PASS" ]; then echo "::error::Falta el secret NEXO_APK_KEYSTORE_PASS"; exit 1; fi
-          APK=android/app/build/outputs/apk/debug/app-debug.apk
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
           NEW_KS="$RUNNER_TEMP/nexo-release.keystore"; LIN="$RUNNER_TEMP/nexo.lineage"
           echo "$NEXO_APK_KEYSTORE_BASE64" | base64 -d > "$NEW_KS"
           echo "$NEXO_APK_LINEAGE_BASE64" | base64 -d > "$LIN"
-          "$APKSIGNER" sign --in "$APK" --out "$APK.rot" \
-            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-            --ks "$NEXO_DEBUG_KEYSTORE" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
-            --next-signer --ks "$NEW_KS" --ks-key-alias nexo --ks-pass env:NEXO_APK_KEYSTORE_PASS --key-pass env:NEXO_APK_KEYSTORE_PASS \
-            --lineage "$LIN" --rotation-min-sdk-version 28
-          mv "$APK.rot" "$APK"; rm -f "$NEW_KS"
-          # Comprobación: Android 8 (API 26-27) ve la llave vieja; Android 9+ (API 28+), la nueva
-          OLD=$(keytool -list -v -keystore "$NEXO_DEBUG_KEYSTORE" -storepass android -alias androiddebugkey | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
-          V8=$("$APKSIGNER" verify --min-sdk-version 26 --max-sdk-version 27 --print-certs "$APK" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}' | tr 'A-F' 'a-f')
-          V9=$("$APKSIGNER" verify --min-sdk-version 28 --print-certs "$APK" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}' | tr 'A-F' 'a-f')
-          echo "Android 8: $V8"; echo "Android 9+: $V9"; echo "Llave vieja: $OLD"
-          if [ -z "$V8" ] || [ "$V8" != "$OLD" ] || [ -z "$V9" ] || [ "$V9" = "$OLD" ]; then
-            echo "::error::La firma con rotación no quedó como debe (Android 8 con la vieja, Android 9+ con la nueva)"; exit 1
-          fi
+          for APK in android/app/build/outputs/apk/debug/app-debug.apk $APK64; do
+            "$APKSIGNER" sign --in "$APK" --out "$APK.rot" \
+              --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+              --ks "$NEXO_DEBUG_KEYSTORE" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+              --next-signer --ks "$NEW_KS" --ks-key-alias nexo --ks-pass env:NEXO_APK_KEYSTORE_PASS --key-pass env:NEXO_APK_KEYSTORE_PASS \
+              --lineage "$LIN" --rotation-min-sdk-version 28
+            mv "$APK.rot" "$APK"
+            # Comprobación: Android 8 (API 26-27) ve la llave vieja; Android 9+ (API 28+), la nueva
+            OLD=$(keytool -list -v -keystore "$NEXO_DEBUG_KEYSTORE" -storepass android -alias androiddebugkey | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+            V8=$("$APKSIGNER" verify --min-sdk-version 26 --max-sdk-version 27 --print-certs "$APK" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}' | tr 'A-F' 'a-f')
+            V9=$("$APKSIGNER" verify --min-sdk-version 28 --print-certs "$APK" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}' | tr 'A-F' 'a-f')
+            echo "Android 8: $V8"; echo "Android 9+: $V9"; echo "Llave vieja: $OLD"
+            if [ -z "$V8" ] || [ "$V8" != "$OLD" ] || [ -z "$V9" ] || [ "$V9" = "$OLD" ]; then
+              echo "::error::La firma con rotación no quedó como debe (Android 8 con la vieja, Android 9+ con la nueva)"; exit 1
+            fi
+          done
+          rm -f "$NEW_KS"
           echo "NEXO_ROTATED=1" >> $GITHUB_ENV
           echo "Firma con rotación correcta"
 
@@ -465,16 +485,17 @@ jobs:
       - name: Verify APK signature
         if: env.NEXO_DEBUG_KEYSTORE != '' && env.NEXO_ROTATED != '1'
         run: |
-          APK=android/app/build/outputs/apk/debug/app-debug.apk
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
-          GOT=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}' | tr 'A-F' 'a-f')
-          WANT=$(keytool -list -v -keystore "$NEXO_DEBUG_KEYSTORE" -storepass android -alias androiddebugkey | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
-          echo "Firma del APK: $GOT"
-          echo "Llave fija:    $WANT"
-          if [ -z "$GOT" ] || [ "$GOT" != "$WANT" ]; then
-            echo "::error::El APK no está firmado con la llave fija"
-            exit 1
-          fi
+          for APK in android/app/build/outputs/apk/debug/app-debug.apk $APK64; do
+            GOT=$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}' | tr 'A-F' 'a-f')
+            WANT=$(keytool -list -v -keystore "$NEXO_DEBUG_KEYSTORE" -storepass android -alias androiddebugkey | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+            echo "Firma del APK: $GOT"
+            echo "Llave fija:    $WANT"
+            if [ -z "$GOT" ] || [ "$GOT" != "$WANT" ]; then
+              echo "::error::El APK no está firmado con la llave fija"
+              exit 1
+            fi
+          done
           echo "Firma correcta: se podrá instalar encima de la versión anterior"
 
       # 3319 (Google Play, targetSdk 36) y 26-12 (FALTA 13): las librerías nativas tienen que valer con páginas de 16 KB; OBLIGATORIO, antes de
@@ -483,6 +504,11 @@ jobs:
         run: |
           python3 tools/pagina16k.py android/app/build/outputs/apk/debug/app-debug.apk
           python3 tools/revisa_paquete.py android/app/build/outputs/apk/debug/app-debug.apk
+          if [ -n "$APK64" ]; then
+            APK=android/app/build/outputs/apk/debug/app-debug.apk
+            python3 tools/pagina16k.py "$APK64"
+            python3 tools/revisa_paquete.py "$APK64" "$APK"
+          fi
 
       - name: Rename APK
         run: |
@@ -491,6 +517,11 @@ jobs:
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           cp "$APK" "nexo-nightly-${{ github.run_number }}-$SHORT_SHA.apk"
           echo "APK_FILE=nexo-nightly-${{ github.run_number }}-$SHORT_SHA.apk" >> $GITHUB_ENV
+          # F-214: el nombre NO puede acabar en .apk: las versiones viejas toman el primer «.apk» sin mirar el procesador (UpdateSpec.kt)
+          if [ -n "$APK64" ]; then
+            cp "$APK64" "nexo-nightly-${{ github.run_number }}-$SHORT_SHA-arm64.apk64"
+            echo "APK64_FILE=nexo-nightly-${{ github.run_number }}-$SHORT_SHA-arm64.apk64" >> $GITHUB_ENV
+          fi
 
       # Solo NEXOCHAT publica release; en otras ramas (workflow_dispatch) solo compila y verifica.
       - name: Upload APK (otras ramas)
@@ -516,7 +547,9 @@ jobs:
           tag_name: nightly-${{ github.run_number }}
           name: "NEXO Nightly Build #${{ github.run_number }}"
           prerelease: true
-          files: ${{ env.APK_FILE }}
+          files: |
+            ${{ env.APK_FILE }}
+            ${{ env.APK64_FILE }}
           body_path: release_notes.txt
           generate_release_notes: false
 
