@@ -171,9 +171,10 @@ class WsClient(
     // F-102: algo grande ([de] = su id), con un latido detrás para saber cuándo lo tiene el relé (WsCarga)
     private val carga = WsCarga(); private val cola = WsCola(carga) { op, b -> frame(op, b) }
     /** ¿Tiene algo grande sin llegar? (un texto va mejor por otra) */
-    internal val ocupada get() = carga.ocupada()
-    internal fun sendGrande(text: String, de: String): Boolean = open && cola.grande(text.toByteArray(Charsets.UTF_8), de)
-    internal fun sigue(de: String, t: Long): Boolean = open && carga.sigue(de, t)
+    internal val ocupada get() = cola.ocupada()
+    /** [lee] lo da cuando le toca salir (null = ya no hace falta): lo que espera su turno no ocupa memoria. */
+    internal fun sendGrande(de: String, bytes: Int, lee: () -> String?): Boolean = open && cola.grande(de, bytes) { lee()?.toByteArray(Charsets.UTF_8) }
+    internal fun sigue(de: String, t: Long): Boolean = open && (carga.sigue(de, t) || (cola.espera(de) && carga.saliendo(t)))
     internal fun saliendo(t: Long): Boolean = open && carga.saliendo(t)
 
     /** F-86: cortar ya, sin despedirse: en una red muerta un envío a medias tiene cogido el cerrojo de escribir y close() lo esperaría minutos. */

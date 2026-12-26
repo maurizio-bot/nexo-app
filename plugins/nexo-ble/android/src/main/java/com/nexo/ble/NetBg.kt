@@ -492,9 +492,8 @@ class NetBg(
         if (!blobChunkOk(ev, expectId)) { log("Bandeja de salida: un trozo guardado no cuadra con su huella ($expectId): no se sube"); return false }
         val rl = outbox.relesDeTrozo(expectId); val open = targetRelays(null, false).sortedBy { it.url !in rl }.take(3) // fase 1: no a los que están en pausa ni a los de solo escucha (02-12: ni a los llenos). F-75b: primero los de su puntero
         if (open.isEmpty() || (rl.isNotEmpty() && open[0].url !in rl)) return false
-        val frame = "[\"EVENT\",$ev]"
         var sent = false
-        for (r in open) try { val w = r.ws; if (w?.sendGrande(frame, expectId) == true) { sent = true; outbox.chunkPor(expectId) { w.sigue(expectId, it) }; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
+        for (r in open) try { val w = r.ws; if (w?.sendGrande(expectId, ev.length) { if ((r.pause?.hasta ?: 0L) > System.currentTimeMillis()) null else outbox.chunkTexto(expectId)?.let { "[\"EVENT\",$it]" } } == true) { sent = true; outbox.chunkPor(expectId) { w.sigue(expectId, it) }; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
         return sent
     }
 

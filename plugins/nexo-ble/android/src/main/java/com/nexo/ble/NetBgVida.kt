@@ -21,14 +21,15 @@ object NetBgVida {
         l.forEach { (_, ws, _) -> Thread({ ws.ping() }, "nexo-latido").apply { isDaemon = true }.start() }
         while (l.any { (_, ws, v) -> ws.open && ws.vida == v } && System.currentTimeMillis() - t < espera) Thread.sleep(100)
         // F-102: la que aún está subiendo algo grande calla porque el latido hace cola detrás: se le espera aparte, con su tope
-        val (suben, muertos) = l.filter { (_, ws, v) -> ws.open && ws.vida == v }.partition { it.second.saliendo(reloj()) }.let { (s, m) -> Pair(s, m.map { Pair(it.first, it.second) }) }
-        if (suben.isNotEmpty()) Thread({ try { esperaSubida(bg, suben, alRehacer) } catch (e: Throwable) { } }, "nexo-subida").apply { isDaemon = true }.start()
+        val (suben, muertos) = l.filter { (_, ws, v) -> ws.open && ws.vida == v }.partition { it.second.saliendo(reloj()) }.let { (s, m) -> Pair(s.filter { x -> esperadas.add(x.second) }, m.map { Pair(it.first, it.second) }) } // una espera por conexión, por muchos repasos que haya
+        if (suben.isNotEmpty()) Thread({ try { esperaSubida(bg, suben, alRehacer) } catch (e: Throwable) { } finally { suben.forEach { esperadas.remove(it.second) } } }, "nexo-subida").apply { isDaemon = true }.start()
         if (muertos.isEmpty() && bg.openUrls().isNotEmpty()) return false
         try { alRehacer?.invoke() } catch (e: Throwable) { }
         bg.rehace(muertos)
         return muertos.isNotEmpty()
     }
 
+    private val esperadas = java.util.concurrent.ConcurrentHashMap.newKeySet<WsClient>()
     internal var reloj: () -> Long = { System.currentTimeMillis() }
     /** Hasta que contesten; la que agota su plazo sin decir nada está muerta de verdad. */
     private fun esperaSubida(bg: NetBg, l: List<Triple<NetBgRele, WsClient, Long>>, alRehacer: (() -> Unit)?) {
