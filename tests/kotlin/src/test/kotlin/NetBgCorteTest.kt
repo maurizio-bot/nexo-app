@@ -88,5 +88,28 @@ class NetBgCorteTest {
         val r = rele(0); conFoto(1, r); r.rechaza = true; corte(); espera("probó") { r.rechazadas > 0 }; assertEquals(1, oyentes())
         bg.reabre(); espera("cerrada: iba por la otra red") { oyentes() == 0 }; r.rechaza = false; espera("la foto, por la red nueva") { "foto_1" in textos(r) }
     }
+    // El rechazo de una llamada no está en la bandeja: si hacía cola detrás de la foto y su conexión se corta, solo sale si pasa a la siguiente
+    private fun rechazos(r: ReleCorte) = r.evs().filterNot(::esTrozo).mapNotNull { NetBg.open(k, B, A, it.optString("content"))?.optString("p") }.count { "\"msgId\":\"llamada_1\"" in it && "\"cr\"" in it }
+    private fun rechaza(r: ReleCorte) { bg.setAckKeys(mapOf(A to ByteArray(32) { 3 })); assertTrue(bg.rejectCall(A, "llamada_1"), "queda en cola"); assertEquals(0, rechazos(r), "hace cola detrás de la foto") }
+    @Test fun elRechazoQueHaciaColaNoSePierdeSiYaHabiaOtraVieja() {
+        val r = rele(0, 1); conFoto(3, r); corte(); espera("la segunda, también parada") { r.cons.size == 2 && bg.openUrls().size == 1 }
+        bg.outboxKick("prueba"); espera("también sube") { bg.outbox.get("foto_1")!!.chunks.all { it.tries >= 1 && it.vuela(System.currentTimeMillis()) } }
+        rechaza(r); corte(); espera("quien llama deja de oír el tono") { rechazos(r) > 0 }; assertEquals(1, rechazos(r)); assertTrue(r.vivas() <= 2)
+    }
+    @Test fun elRechazoQueHaciaColaNoSePierdeAlCambiarDeRed() {
+        val r = rele(0); conFoto(3, r); rechaza(r); bg.reabre()
+        espera("quien llama deja de oír el tono") { rechazos(r) > 0 }; assertEquals(1, rechazos(r))
+    }
+    @Test fun elRechazoQueHaciaColaNoSePierdeSiElReleCierra() {
+        val r = rele(0); conFoto(3, r); rechaza(r); r.cons[0].c.close()
+        espera("quien llama deja de oír el tono") { rechazos(r) > 0 }; assertEquals(1, rechazos(r))
+    }
+    @Test fun laConfirmacionDeEntregaQueHaciaColaTampocoSePierde() { // Ana escribe por un relé y lee en el otro, el de la foto
+        val r = rele(0); val oye = rele(); conFoto(3, r)
+        bg.configure(B, listOf(r.url(), oye.url()), System.currentTimeMillis() / 1000, listOf(NetBg.Contact(A, "Ana", k, listOf(r.url())))); espera("el otro") { oye.cons.size == 1 && oye.cons[0].sub.isNotEmpty() }
+        oye.entra(deAna("txt_a")); espera("la ✓✓, en cola") { logs.any { "(✓✓) a txt_a" in it } }
+        fun acks() = (r.evs() + oye.evs()).filterNot(::esTrozo).mapNotNull { NetBg.open(k, B, A, it.optString("content"))?.optString("p") }.count { "\"msgId\":\"txt_a\"" in it }
+        assertEquals(0, acks(), "hace cola detrás de la foto"); bg.reabre(); espera("Ana ve ✓✓") { acks() > 0 }; assertEquals(1, acks())
+    }
     private fun oyentes() = Thread.getAllStackTraces().keys.count { it.isAlive && it.name == "nexo-ws" }
 }
