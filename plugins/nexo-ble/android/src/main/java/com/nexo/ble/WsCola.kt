@@ -29,6 +29,11 @@ internal class WsCola(private val carga: WsCarga, private val escribe: (Int, Byt
     @Synchronized fun espera(de: String) = grande.any { it.de == de }
     @Synchronized fun ocupada() = grande.isNotEmpty() || carga.ocupada()
     @Synchronized fun sigue() = avisa()
+    // Lo pequeño ya escrito detrás de algo grande que el relé aún no tiene: si la conexión está muerta, se quedó dentro del teléfono
+    private val idos = ArrayDeque<Pair<Int, ByteArray>>()
+    @Synchronized private fun ido(c: Pair<Int, ByteArray>) { if (!carga.ocupada()) idos.clear(); idos.addLast(c); if (idos.size > MAX_IDOS) idos.removeFirst() }
+    /** Otra conexión la releva: aquí solo acaba lo que ya está escrito; devuelve lo pequeño que no salió o no se sabe si salió (el relé no guarda dos veces lo mismo). */
+    @Synchronized fun suelta(): List<Pair<Int, ByteArray>> { val l = (if (carga.ocupada()) idos.toList() else emptyList()) + chico; idos.clear(); chico.clear(); chicoB = 0; grande.clear(); return l }
     /** Se cierra: los trozos se dejan; devuelve lo pequeño que faltaba, para que salga antes de la despedida. */
     @Synchronized fun cierra(): List<Pair<Int, ByteArray>> { val l = chico.toList(); acaba(); avisa(); return l }
     private fun acaba() { fin = true; grande.clear(); chico.clear(); chicoB = 0 }
@@ -44,7 +49,7 @@ internal class WsCola(private val carga: WsCarga, private val escribe: (Int, Byt
                     try { (this as Object).wait(ESPERA_MS) } catch (e: InterruptedException) { }
                 }
             }
-            val ok = try { c?.let { escribe(it.first, it.second) } ?: sube(g!!) } catch (e: Throwable) { false }
+            val ok = try { c?.let { ido(it); escribe(it.first, it.second) } ?: sube(g!!) } catch (e: Throwable) { false }
             if (!ok) synchronized(this) { acaba(); activa = false; return }
         }
     }
@@ -52,5 +57,5 @@ internal class WsCola(private val carga: WsCarga, private val escribe: (Int, Byt
         val b = g.lee() ?: return true // su mensaje ya no está en la bandeja, o el relé pidió pausa
         val latido = carga.sale(g.de, b.size, System.currentTimeMillis()); return escribe(0x1, b) && escribe(0x9, latido)
     }
-    companion object { const val MAX_CHICO = 200; const val MAX_CHICO_B = 1_000_000; const val ESPERA_MS = 5_000L }
+    companion object { const val MAX_IDOS = 20; const val MAX_CHICO = 200; const val MAX_CHICO_B = 1_000_000; const val ESPERA_MS = 5_000L }
 }

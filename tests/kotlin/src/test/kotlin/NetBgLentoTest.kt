@@ -21,7 +21,7 @@ class NetBgLentoTest {
     /** Lo que sale del teléfono se queda «en el aire» hasta [abre]. */
     private class Rele {
         val s = ServerSocket().also { it.receiveBufferSize = 4096; it.bind(java.net.InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 5) }; val aire = CountDownLatch(1)
-        val evs = CopyOnWriteArrayList<JSONObject>(); val cons = CopyOnWriteArrayList<Socket>(); @Volatile var guarda = true
+        val evs = CopyOnWriteArrayList<JSONObject>(); val cons = CopyOnWriteArrayList<Socket>(); @Volatile var guarda = true; @Volatile var otrasLibres = false; val reqs = CopyOnWriteArrayList<String>()
         init { thread(isDaemon = true) { try { while (true) { val c = s.accept(); cons.add(c); thread(isDaemon = true) { try { atiende(c) } catch (e: Exception) { } } } } catch (e: Exception) { } } }
         private fun manda(c: Socket, op: Int, b: ByteArray) = synchronized(c) { val o = c.getOutputStream(); o.write(byteArrayOf((0x80 or op).toByte(), 126, (b.size shr 8).toByte(), b.size.toByte()) + b); o.flush() }
         private fun atiende(c: Socket) {
@@ -29,14 +29,14 @@ class NetBgLentoTest {
             while (true) { val b = StringBuilder(); while (true) { val ch = i.read(); if (ch < 0 || ch == '\n'.code) break; if (ch != '\r'.code) b.append(ch.toChar()) }; if (b.isEmpty()) break; if (b.startsWith("Sec-WebSocket-Key: ")) key = b.substring(19) }
             val acc = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray()))
             c.getOutputStream().write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $acc\r\n\r\n".toByteArray())
-            aire.await()
+            if (!(otrasLibres && cons.indexOf(c) > 0)) aire.await()
             while (true) {
                 val h0 = i.readUnsignedByte(); val h1 = i.readUnsignedByte() and 0x7f
                 val n = if (h1 == 126) i.readUnsignedShort() else if (h1 == 127) i.readLong().toInt() else h1
                 val m = ByteArray(4); i.readFully(m); val d = ByteArray(n); i.readFully(d); for (k in d.indices) d[k] = (d[k].toInt() xor m[k % 4].toInt()).toByte()
                 if (h0 and 0x0f == 9) manda(c, 10, d)
                 if (h0 and 0x0f != 1) continue
-                val a = JSONArray(String(d)); if (a.optString(0) != "EVENT") continue
+                val a = JSONArray(String(d)); if (a.optString(0) == "REQ") reqs.add(a.optString(1)); if (a.optString(0) != "EVENT") continue
                 val e = a.getJSONObject(1); evs.add(e); if (guarda) manda(c, 1, JSONArray(listOf("OK", e.getString("id"), true, "")).toString().toByteArray())
             }
         }
@@ -74,24 +74,24 @@ class NetBgLentoTest {
         assertEquals(1, r.trozos(), "el trozo se subió una sola vez"); assertEquals(1, r.cons.size)
     }
 
-    @Test fun conUnTrozoSaliendoLaConexionNoSeCorta() {
-        conFoto()
-        assertFalse(NetBgVida.repasa(bg, -1, 200), "calla porque el latido va detrás del trozo: no está muerta")
-        r.aire.countDown(); espera("la foto entera, por la misma conexión") { r.sobres() == 1 }
-        assertEquals(1, r.trozos()); assertEquals(1, r.cons.size, "ni se cortó ni se abrió otra")
+    // Con un trozo a medias no se sabe si la conexión va lenta o está muerta: se abre otra al lado (por ella se oye y salen los textos) y la de antes acaba
+    @Test fun conUnTrozoSaliendoSeOyePorOtraYLaDeAntesAcaba() {
+        r.otrasLibres = true; conFoto(); val t0 = System.currentTimeMillis()
+        assertTrue(NetBgVida.repasa(bg, -1, 200)); espera("se oye por otra") { r.reqs.isNotEmpty() }
+        assertTrue(System.currentTimeMillis() - t0 < 5_000, "en unos segundos, no en 54 a 90")
+        bg.outboxSet(listOf(NetOutbox.Item("foto_1", A, p("foto_1"), System.currentTimeMillis()).also { it.stub = 1 }, texto("txt_1")), "", ""); espera("el texto, por la nueva") { r.sobres() == 1 }
+        repeat(4) { NetBgVida.repasa(bg, -1, 200) }; assertEquals(2, r.cons.size, "una de más y no se multiplican"); assertFalse(r.cons[0].isClosed)
+        r.aire.countDown(); espera("la foto entera") { r.sobres() == 2 }
+        assertEquals(1, r.trozos(), "sin subirla otra vez"); assertEquals(2, r.evs.filter { !esTrozo(it) }.map { it.getString("id") }.toSet().size, "ningún mensaje dos veces")
+    }
+    @Test fun siEstabaMuertaElTextoQueHaciaColaSalePorLaNueva() {
+        r.otrasLibres = true; conFoto(3); escribe("txt_1", 3); espera("hace cola detrás del trozo") { bg.outbox.get("txt_1")!!.tries > 0 }
+        assertTrue(NetBgVida.repasa(bg, -1, 200)); val t0 = System.currentTimeMillis(); espera("el texto") { r.sobres() == 1 }
+        assertTrue(System.currentTimeMillis() - t0 < 5_000); assertEquals(1, r.evs.count { !esTrozo(it) }, "una vez")
     }
 
     @Test fun unaConexionMudaSinNadaSaliendoSeRehaceComoAntes() {
         arranca(); assertTrue(NetBgVida.repasa(bg, -1, 200)); espera("otra conexión") { r.cons.size == 2 }
-    }
-
-    @Test fun siEstabaMuertaDeVerdadSeRehaceAlVencerElPlazo() {
-        conFoto()
-        try {
-            assertFalse(NetBgVida.repasa(bg, -1, 200)); assertEquals(1, r.cons.size)
-            NetBgVida.reloj = { System.currentTimeMillis() + WsCarga.ESPERA_MAX_MS + 1 }; espera("otra conexión") { r.cons.size == 2 }
-            c.sentAt -= 16_000; r.aire.countDown(); espera("y la foto sale por la nueva") { r.sobres() >= 1 }
-        } finally { NetBgVida.reloj = { System.currentTimeMillis() } }
     }
 
     private fun escribe(id: String, trozos: Int, fotos: Int = 1) = bg.outboxSet((1..fotos).map { f -> NetOutbox.Item("foto_$f", A, p("foto_$f"), System.currentTimeMillis()).also { it.stub = trozos } } + texto(id), "", "")
@@ -126,11 +126,6 @@ class NetBgLentoTest {
             assertEquals(10, r.evs.filter(::esTrozo).map { it.getString("id") }.toSet().size, "ninguno dos veces")
         } finally { vivo.fin() }
     }
-    @Test fun variosRepasosConUnaSubidaEsperanEnUnSoloHilo() {
-        conFoto(); repeat(5) { assertFalse(NetBgVida.repasa(bg, -1, 50)) }
-        assertEquals(1, Thread.getAllStackTraces().keys.count { it.name == "nexo-subida" && it.isAlive })
-        r.aire.countDown(); espera("la foto") { r.sobres() == 1 }; espera("y el hilo termina") { Thread.getAllStackTraces().keys.none { it.name == "nexo-subida" } }
-    }
     @Test fun conElUltimoTrozoYaEscritoUnReleMuertoTampocoParaLosTextos() {
         val vivo = Rele(); vivo.aire.countDown()
         try {
@@ -147,6 +142,17 @@ class NetBgLentoTest {
         assertNotNull(o.accepted("ev1", 1_000), "contestó con el envío a medias"); o.published("txt_1", "ev1", 1_001)
         assertEquals(1_000L, o.get("txt_1")!!.okAt); assertEquals(1, o.get("txt_1")!!.tries)
         o.sale("txt_1", o.sale("txt_1", "ev2")); assertEquals("ev1", o.get("txt_1")!!.evId, "si no salió, vale el de antes")
+    }
+
+    @Test fun elAcuseDelRelePromptoValeAunqueElOtroSigaRecibiendo() { // lo mismo, por el camino real: escribir en el lento se queda parado y el rápido ya contestó
+        val vivo = Rele(); vivo.aire.countDown()
+        try {
+            arranca(vivo); val lento = bg.callados(-1, System.currentTimeMillis()).first { it.first.url == r.url() }.second
+            thread(isDaemon = true) { lento.send("[\"x\",\"" + "x".repeat(12_000_000) + "\"]") }; Thread.sleep(300) // su salida, llena
+            bg.outboxSet(listOf(texto("txt_1")), "", ""); espera("el rápido contesta con el envío a medias") { bg.outbox.get("txt_1")!!.okAt > 0 }
+            assertEquals(0, bg.outbox.get("txt_1")!!.tries, "el envío aún no se había anotado"); r.aire.countDown()
+            espera("anotado") { bg.outbox.get("txt_1")!!.tries == 1 }; assertTrue(bg.outbox.get("txt_1")!!.okAt > 0); assertEquals(1, vivo.sobres())
+        } finally { vivo.fin() }
     }
 
     // ----- las cuentas, sin reloj -----

@@ -36,11 +36,14 @@ internal class WsCarga {
     }
     /** ¿[de] sigue en camino, o acaba de llegar y el relé aún puede contestar? */
     @Synchronized fun sigue(de: String, t: Long): Boolean { val x = l.lastOrNull { it.de == de } ?: return false; return if (x.llego > 0) t - x.llego in 0..RESPUESTA_MS else espera(x, t) }
+    /** ¿Aún sale algo, o acaba de llegar y falta que el relé diga que lo guardó? */
+    @Synchronized fun sube(t: Long) = saliendo(t) || (ultimo > 0 && t - ultimo in 0..COLETA_MS)
     /** ¿Hay algo saliendo que explique que el relé calle? */
     @Synchronized fun saliendo(t: Long): Boolean = l.firstOrNull { it.llego == 0L }?.let { espera(it, t) } ?: false
 
     companion object {
         const val RESPUESTA_MS = 15_000L                                  // con el trozo ya entero en el relé, lo que puede tardar en decir que lo guardó
+        const val COLETA_MS = 3_000L
         const val ESPERA_MIN_MS = 4_000L; const val ESPERA_MAX_MS = 90_000L // como la app
         const val MINIMO = 1_024L                                         // sin ritmo visto: 1 KB/s (en 2G la línea se reparte entre los 3 relés)
         const val SEGUIDO_MS = 1_000L

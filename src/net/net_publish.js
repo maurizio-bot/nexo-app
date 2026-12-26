@@ -1,7 +1,7 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
 import { _event, BLOB_KIND, KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS, RELAY_PROBE_ID } from './net_link_shared.js';
 import { redRele } from '../core/diag/uso_red.js'; import { admiteSonda } from './net_sonda.js'; // F-162
-import { sinPaso } from './gw_paso.js'; import { SUBE_MAX_MS } from './net_lento.js'; // F-124, F-102
+import { sinPaso } from './gw_paso.js'; import { SUBE_MAX_MS, LADO_ESPERA_MS } from './net_lento.js'; // F-124, F-102
 var NO_SEGUIDOS = 10, NO_PAUSA_MS = 60000, NO_PAUSA_MAX_MS = 600000; // F-76: relé que dice que no a TODO (con un «no» que no es un límite)
 var SENAL_PAUSA_N = 12, SENAL_PAUSA_MS = 60000; // F-76: señales de llamada que pueden salir por minuto por un relé en pausa
 var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000, MUDO_MS = 1500; // (b)9: relé que no confirma lo que publico
@@ -758,9 +758,9 @@ export const netPublish = {
       var pesa = bulk0 && !viaGw ? JSON.stringify(ev).length : 0, pedido = false, vuelo = 0;
       var suma = function(n) { // _subeAv: cuándo avanzó la subida (un trozo confirmado, o uno que empieza por conexiones sin nada pendiente)
         if (!pesa) return;
-        var sola = !open.some(function(o) { return o.r._subeN > 0; }), copias = open.length * pesa;
+        var sola = !(n > 0) || !open.some(function(o) { return o.r._sube && o.r._sube.n > 0; }), copias = open.length * pesa;
         if (n > 0) { self._subeP = self._subeB > 0 ? Math.max(self._subeP || 0, copias) : copias; if (sola) self._subeAv = t0; }
-        self._subeB = Math.max(0, (self._subeB || 0) + n * copias); open.forEach(function(o) { o.r._subeN = Math.max(0, (o.r._subeN || 0) + n); });
+        self._subeB = Math.max(0, (self._subeB || 0) + n * copias); open.forEach(function(o) { if (n > 0) { o.s = o.r._sube || (o.r._sube = { n: 0, at: t0 }); if (!o.s.n) o.s.at = t0; } o.s.n = Math.max(0, o.s.n + n); });
         if (n > 0) vuelo = self._subeB;
       };
       var vence = function() {
@@ -769,9 +769,10 @@ export const netPublish = {
         var faltan = open.filter(function(o) { return o.r.open && o.r.waits.has(ev.id) && !o.mudo; });
         if (!pedido) {
           pedido = true;
+          if (faltan.length && !faltan.some(function(o) { return o.r.lado; })) self._alLado(faltan[0].r); // ¿lentos o muertos? con una de al lado se sabe de todos
           faltan.forEach(function(o) { self.fetchEvents(o.u, [RELAY_PROBE_ID], SUBE_MAX_MS).then(function() { setTimeout(function() { o.mudo = true; vence(); }, MUDO_MS); }); });
         }
-        var desde = faltan.reduce(function(a, o) { return Math.max(a, o.r._subeAv || 0); }, t0); // un trozo de antes por la misma conexión: avanza
+        var desde = faltan.reduce(function(a, o) { return Math.max(a, o.s.at); }, t0); // un trozo de antes por la misma conexión: avanza
         var queda = Math.min(desde + self._subeTarda(), t0 + SUBE_MAX_MS) + (timeoutMs || 10000) - Date.now();
         if (!faltan.length || queda <= 0) { finish(); return; }
         clearTimeout(timer); timer = setTimeout(vence, queda);
@@ -779,7 +780,7 @@ export const netPublish = {
       var timer = setTimeout(vence, timeoutMs || 10000); suma(1);
       open.forEach(function(o) {
         o.r.waits.set(ev.id, function(ok, msg) {
-          if (ok && oks.indexOf(o.u) < 0) { oks.push(o.u); if (pesa) { o.r._subeAv = self._subeAv = Date.now(); self._subeRitmo = vuelo * 1000 / Math.max(1, self._subeAv - t0); } }
+          if (ok && oks.indexOf(o.u) < 0) { oks.push(o.u); if (pesa) { o.s.at = self._subeAv = Date.now(); self._subeRitmo = vuelo * 1000 / Math.max(1, self._subeAv - t0); } }
           if (--left === 0) { finish(); return; }
           if (oks.length >= enough && !grace) grace = setTimeout(finish, Math.max((opts && opts.graceMs) || 1500, opts && opts.graceX ? (Date.now() - t0) * opts.graceX : 0));
         });
@@ -942,17 +943,17 @@ export const netPublish = {
           // (b)9: sin OK de ESTE relé en COPIAS.OK_MS cuenta como publicado SIN OK (baja puntos; N seguidos → pausa «no confirma»). Aparte de
           // copiaT, que se borra al terminar: si otros confirmaron antes, el mudo también tiene que contar (si no, nunca bajaba).
           var tEnvio = Date.now();
-          var ocupada = self._linea(tEnvio, [r]), mira = function() { if ((r.okAt || 0) >= tEnvio) return; if (ocupada()) setTimeout(mira, COPIAS.OK_MS); else self._sinOk(r, ev.id); };
+          var ocupada = self._linea(tEnvio, [r]), mira = function() { if (Math.max(r.okAt || 0, r.ladoOkAt || 0) >= tEnvio) return; if (ocupada()) setTimeout(mira, COPIAS.OK_MS); else self._sinOk(r, ev.id); };
           setTimeout(mira, COPIAS.OK_MS);
         } else { if (r.sonda && r.sonda.id === ev.id) r.sonda.id = ''; r.waits.delete(ev.id); contesto = true; vivos--; esperan--; }
       };
       // 3011: sin respuesta de NINGÚN relé → los que no dijeron nada desde el envío están muertos: se reconectan (el reintento va por una conexión nueva)
       // (06-12: con el ✓ ya dado, a los 12 s solo se deja de esperar a las copias que falten)
-      var ocupadaT = self._linea(tSent, enviados), ocupadaE = self._linea(tSent, enviados);
+      var ocupadaT = self._linea(tSent, enviados), ocupadaE = self._linea(tSent, enviados), lados = []; // F-102: relés con una conexión al lado para este sobre
       timer = setTimeout(function vence() {
         if (fin) return;
         if (done) { terminar(); return; }
-        if (ocupadaT()) { timer = setTimeout(vence, SEND_SILENT_MS); return; } // F-102
+        if (!lados.length && ocupadaT()) { timer = setTimeout(vence, SEND_SILENT_MS); return; } // F-102
         // F-20: un aviso de presencia (kind 30078) sin respuesta por un PUENTE no prueba que el puente esté muerto (uno de una build
         // anterior lo tira callado: no lo admite): no se reabre su sesión por eso. Los relés propios, como siempre
         var mudos = ev.kind === 30078 ? sentTo.filter(function(u) { var x = self.relays.get(u); return !(x && x.gw); }) : sentTo;
@@ -968,11 +969,15 @@ export const netPublish = {
       if (!open.some(function(r) { return r.gw; })) early = setTimeout(function pronto() {
         // (b)9: «dijo algo» = contestó ESTE sobre; que llegue otra cosa (rxAt) no prueba que lo que mando le llegue
         if (done || contestaron) return;
-        if (ocupadaE()) { early = setTimeout(pronto, SEND_SILENT_MS); return; } // F-102
         var preguntados = enviados.slice(); // el de reserva que salga después (a los 4 s) no tuvo la pregunta: no se corta por no contestarla
+        var duda = ocupadaE(); if (duda) lados = preguntados.filter(function(r) { return !self._saca(r, tSent); }).slice(0, COPIAS.N).filter(function(r) { return self._alLado(r, ev); }); // F-102: con duda, por otra conexión; la vieja no se corta
+        var abierta = function() { return self._ladoAbrio(lados, tSent); }, sube = preguntados.some(function(r) { return r._sube && r._sube.n > 0; });
         self._sendProbe(preguntados, tSent, function(alive) {
           if (done || alive) return;
-          if (ocupadaE()) { early = setTimeout(pronto, SEND_SILENT_MS); return; }
+          if (lados.length || (duda && sube)) {
+            if (!abierta()) early = setTimeout(function() { if (done || abierta()) return; done = true; terminar(); reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' })); }, LADO_ESPERA_MS);
+            return;
+          }
           done = true; terminar();
           self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', preguntados.map(function(r) { return r.url; }), true);
           reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
