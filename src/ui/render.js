@@ -4,7 +4,7 @@
  * de archivos que llegan y guardar el estado de cada mensaje. Lo que usa del resto de la app se lo da main.js.
  */
 import { corta } from './corta.js'; // F-167
-import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
+import { internoRecibido } from '../core/interno.js'; import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { bigTickCap, bigTicksSetApply } from './big_ticks.js';
 import { _b64ToBlob, _vidNoDisp } from './video_tools.js';
 import { _buildFileCard, _ensureVideoThumb, _openFullscreenMedia } from './file_card.js';
@@ -293,11 +293,12 @@ export function _renderMessage(msg, skipSave) {
   try {
     if (!msg) return;
     var msgIdDedup = msg.msgId || msg.messageId || msg.id || '';
-    if (msg.hidden) return; // v9.9.45: acciones del chat (eliminar para todos) guardadas para reenviarse
+    if (msg.hidden || internoRecibido(msg)) return; // F-209: tampoco lo interno ya guardado; v9.9.45: acciones del chat (eliminar para todos) guardadas para reenviarse
     // Ronda 2758: las copias propias de acciones y de mensajes de grupo tampoco (guardadas antes sin la marca)
     if (msg._own && typeof msg.content === 'string' && /^\{"type":"nexo_(act|grp)"/.test(msg.content)) return;
     // SEG-M5b: lo de otro chat se guarda sin marcar su id como dibujado en este; y si en este el id ya es de otro, va con el suyo de aquí
     var rCid = msg._own ? '' : _normId(msg.groupId || msg.senderNexoId || msg.from || msg.sender || ''), rAct = _normId(_getCurrentContactId() || '');
+    if (!rCid && !msg._own && !skipSave) return; // F-209: recibido sin autor: se pintaba en el chat abierto, fuera de quien fuera
     if (rCid && rCid !== rAct) { if (!skipSave) _saveMessageToStorage(msg); return; }
     if (msgIdDedup && !msg._own && !skipSave) msgIdDedup = idEnPantalla(msg, msgIdDedup, rCid);
     if (msgIdDedup && _renderedMessageIds.has(msgIdDedup)) {

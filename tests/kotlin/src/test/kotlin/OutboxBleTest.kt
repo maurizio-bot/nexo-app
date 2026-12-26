@@ -155,6 +155,13 @@ class OutboxBleTest {
         } finally { ch.nuevos.clear() }
     }
 
+    // F-209: el reto se queda en el nativo; un mensaje que lo nombra dentro, no
+    @Test fun elRetoNoEsUnMensaje() {
+        val es = com.nexo.ble.OutboxChallenge::es
+        assertTrue(es("""{"v":1,"type":"oc","n":"00112233445566778899aabbccddeeff","k":"QUJDREVGR0hJSktM"}"""))
+        assertFalse(es("""{"v":1,"type":"chat","msgId":"m1","payload":{"type":"oc"}}""")); assertFalse(es("""{"v":1,"type":"or","n":"00"}""")); assertFalse(es("basura \"type\":\"oc\""))
+    }
+
     // 3A: quien contesta el reto (nativo del otro) solo lo hace si el que pregunta es su contacto
     @Test fun contestarElReto() {
         val oc = """{"v":1,"type":"oc","n":"00112233445566778899aabbccddeeff","from":"$B"}"""

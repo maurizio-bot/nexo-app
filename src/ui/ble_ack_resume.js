@@ -1,3 +1,4 @@
+import { esInterno } from '../core/interno.js'; // F-209
 import { corta } from './corta.js'; // F-167
 import { nfVale } from './sello_nombre.js';
 import { rxApunta, rxFallo, rxSiLoTengo, rxTrasGuardar, rxTandaEspera, rxTandaListo } from './rx_disco.js'; // S-29
@@ -298,6 +299,7 @@ export const ackResume = {
     // Ronda 2768 (seguridad): sin cifrar y dice ser de un contacto: lo escribió otro (ver ble_messages._prePayload)
     // SEG-M5 (22-12): ni de un contacto ni de nadie, y SIN confirmarlo: confirmado, su id quedaba como «ya recibido» y el de verdad se perdía
     if (!wasE2e) { if (done) done(false); console.warn('[E2E] Texto largo sin cifrar que dice ser de ' + _normId(meta.fr || senderId) + ': descartado'); return; }
+    if (esInterno(content) || !(meta.fr || senderId)) { if (done) done(true); console.warn('[E2E] Texto largo interno o sin remitente: descartado'); return; } // F-209 (i18n-ok: registro)
     // 3177 (prueba de ciudad 17-11): un PUNTERO al buzón de archivos (foto de grupo: su sobre es largo y por Bluetooth llega por trozos)
     // se baja antes de guardarse, igual que por el camino corto (ble_receive._routeBlobPointer). Antes se guardaba la foto rota ('ptr').
     var bi = self.ble, fromP = meta.fr || senderId, midP = msgId || meta.msgId, viaHop = Number(meta.hp) > 0;

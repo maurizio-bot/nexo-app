@@ -3,7 +3,7 @@ import { rxClave } from '../core/id_autor.js';
 import { rxApunta, rxTrasGuardar, rxMarca, rxTandaCaja, rxTandaFin, rxTandaEspera, rxTandaListo, rxConfirma } from './rx_disco.js'; // S-29, F-73
 import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
-import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
+import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isControlPacket, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
 import { nfVale } from './sello_nombre.js';
 import { e2eOpenAnon } from '../vault/e2e_crypto.js';
 import { diagNotePeerBuild } from './diag_state.js';
@@ -412,7 +412,6 @@ export const BLE_RECEIVE_METHODS = {
         var messageId = null, senderName = null, senderUUID = null, nomSello = '';
         var content = data.content || data.data || data.message || '';
         var trimmedContent = (content || '').trim();
-        var isProtocol = false;
         // v6.9.1: paquete dañado (JSON roto o un trozo suelto de otro mensaje): se descarta. Antes se mostraba en
         // el chat como "mensaje de código" (lo que llega por Bluetooth es siempre JSON completo)
         var c0 = trimmedContent.charAt(0);
@@ -420,17 +419,7 @@ export const BLE_RECEIVE_METHODS = {
           console.warn('[BLEInterface] Paquete dañado descartado (' + trimmedContent.length + ' car.)');
           return;
         }
-        try {
-          if (trimmedContent.charAt(0) === '{') {
-            var protoCheck = JSON.parse(trimmedContent);
-            if (protoCheck.type === 'chat_meta' || protoCheck.type === 'chat_chunk' || protoCheck.type === 'file_meta' ||
-                protoCheck.type === 'file_chunk' || protoCheck.type === 'file_resume' || protoCheck.type === 'ack' || protoCheck.type === 'acks' ||
-                protoCheck.type === 'read_receipt' || protoCheck.type === 'ping' ||
-                protoCheck.type === 'pong' || protoCheck.type === 'block_ack') isProtocol = true;
-            if (protoCheck.t === 'c' || protoCheck.t === 'f' || protoCheck.t === 'n' || protoCheck.t === 'a' || protoCheck.t === 'ba' || protoCheck.t === 'ss' || protoCheck.t === 'sr' || protoCheck.t === 'sd') isProtocol = true;
-          }
-        } catch (e) {}
-        if (isProtocol) {
+        if (_isControlPacket(trimmedContent)) { // F-209: todo lo interno, de quien sea, acaba aquí
           if (self.ackSystem) {
             var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: trimmedContent, ts: data.timestamp, entero: data.entero === true, at: data.rxAt, medio: data.medio === true });
             if (fragmentHandled) return;
@@ -446,16 +435,7 @@ export const BLE_RECEIVE_METHODS = {
         var ctrl = null;
         try { if (content && content.charAt(0) === '{') ctrl = JSON.parse(content); } catch (e) { ctrl = null; }
 
-        var isControl = !!(ctrl && (
-          ctrl.type === 'ack' || ctrl.type === 'acks' || ctrl.type === 'read_receipt' || ctrl.type === 'ping' || ctrl.type === 'pong' ||
-          ctrl.type === 'chat_meta' || ctrl.type === 'chat_chunk' || ctrl.type === 'block_ack' ||
-          ctrl.type === 'file_meta' || ctrl.type === 'file_chunk' || ctrl.type === 'file_resume' ||
-          ctrl.t === 'ba'
-        ));
-        if (ctrl && (ctrl.type === 'ack' || ctrl.type === 'read_receipt')) {
-          if (self.ackSystem) self.ackSystem.processIncomingAck(content, deviceId);
-          return;
-        }
+        var isControl = false; // (lo interno ya salió arriba; una acción del chat lo pone abajo)
         var msgSeq = 0;
         if (content.charAt(0) === '{' || (data.data && data.data.charAt(0) === '{')) {
           try {
@@ -494,6 +474,8 @@ export const BLE_RECEIVE_METHODS = {
           var contactByDevice = _getContactByDeviceId(deviceId);
           if (contactByDevice) senderUUID = contactByDevice.nexoId || contactByDevice.deviceUUID;
         }
+        // F-209: sin remitente comprobado no hay chat donde ponerlo: ni se ve, ni se guarda, ni avisa, ni cuenta (salía en el chat abierto)
+        if (!_normId(senderUUID)) { console.warn('[BLE_RECV] Llega algo sin remitente: descartado (' + String(content || '').length + ' car.)'); return; } // i18n-ok: registro
         // D-2: nada de fuera es mío. Mi propio ID es el chat de mis notas: sin esto, cualquiera cerca podía escribir o borrar en ellas
         if (!isControl && senderUUID && _normId(senderUUID) === _normId(self.localNexoId)) { console.warn('[E2E] Llega algo que dice ser mío: descartado sin guardar'); return; } // i18n-ok: registro
         // Ronda 2768 (seguridad): un mensaje de un contacto que no llegó cifrado lo escribió otro (ver _prePayload): ni se
@@ -530,6 +512,11 @@ export const BLE_RECEIVE_METHODS = {
         // de cuando lo escribió (va en el id, «msg» + hora; si no, la del sobre, que es la del reenvío). Tampoco se confirma: nunca se vio (F-90).
         if (!isControl && senderUUID && messageId && json && msgWhileBlocked(_normId(senderUUID), messageId, json.ts) && !(!(ctrl && ctrl.payload && ctrl.payload.attachment) && isGroupWire(content))) {
           console.log('[BLOQUEO] ' + messageId + ' de ' + _normId(senderUUID) + ' es de cuando estaba bloqueado: descartado');
+          return;
+        }
+        // F-209: lo interno DENTRO de un mensaje tampoco es un mensaje. A un contacto se le confirma (si no, lo repetiría sin fin)
+        if (_isControlPacket(content) && !(ctrl && ctrl.payload && ctrl.payload.attachment)) {
+          if (messageId && _isBLEContact(senderUUID)) { self._dropNotif(messageId, senderUUID); if (self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, data.viaRelay ? data.relayOrigin : null); }
           return;
         }
         // Decisión del dueño 23-11 (7A, auditoría C-N5): el PRIMER mensaje de alguien que no es contacto ya no lo agrega solo (con el
@@ -664,6 +651,7 @@ export const BLE_RECEIVE_METHODS = {
           msgContent = data._blobResolved ? grp.content : sinLocales(grp.content);
           attachmentData = groupAttachment(msgContent); // foto, audio, archivo… dentro del sobre (fase 2)
         }
+        if (grp && !attachmentData && _isControlPacket(msgContent)) { ackNow(); self._dropNotif(messageId, senderUUID); return; } // F-209
         // Ronda 2758: señal de una llamada de voz (no es un mensaje: ni se guarda ni se muestra)
         var csig = !grp && !attachmentData ? parseCallSignal(msgContent) : null;
         // Ronda 2768: solo señales que llegaron cifradas de extremo a extremo (una sin cifrar la puede escribir cualquiera)

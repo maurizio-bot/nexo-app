@@ -606,14 +606,14 @@ export class Calls {
   // ¿Se ve la imagen del otro? (si no, la pantalla muestra su foto y el motivo en vez de negro)
   remoteVideoLive() { var m = this.call && this.call.media; return !m || typeof m.remoteLive !== 'function' || m.remoteLive(); }
 
-  // Ronda 2761 (informe del dueño: en una videollamada un teléfono no oía nada): al diagnóstico (cada minuto o si algo cambia) y al colgar,
-  // para ver dónde se pierde la voz: enviada / recibida / reproducida, nivel del micrófono, camino y estado del audio
   // F-210: se mira cada 5 s y se escribe una vez por minuto, o en el momento si algo cambió o va mal (call_ritmo.js)
   _diagRitmo(c) {
     try { callPowerTick(c); } catch (e) {} // 3256: una muestra de batería y temperatura por minuto
     var m = c.media && typeof c.media.stats === 'function' ? c.media.stats() : null, q = tocaDiag(c, Date.now(), claveDiag(c, m, this.stats, this._link(c.nx)));
     if (q === 'si') this._diag(c, ''); else if (q === 'eco') this._vpTick(c);
   }
+  // Ronda 2761 (informe del dueño: en una videollamada un teléfono no oía nada): al diagnóstico cada 5 s y al colgar,
+  // para ver dónde se pierde la voz: enviada / recibida / reproducida, nivel del micrófono, camino y estado del audio
   _diag(c, prefix) {
     var m = c.media && typeof c.media.stats === 'function' ? c.media.stats() : null, st = this.stats;
     _outDiag(); // 3278: por qué volumen de Android suena de verdad la llamada (llamada / multimedia)

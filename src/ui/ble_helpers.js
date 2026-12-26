@@ -724,23 +724,7 @@ export function _showToast(message, type) {
   requestAnimationFrame(function() { toast.style.opacity = '1'; });
 }
 
-export function _isControlPacket(content) {
-  if (!content || typeof content !== 'string' || content.charAt(0) !== '{') return false;
-  try {
-    var obj = JSON.parse(content);
-    if (obj.type === 'ack' || obj.type === 'acks' || obj.type === 'read_receipt' || obj.type === 'ping' || obj.type === 'pong' || obj.type === 'kx' || obj.type === 'nq' || obj.type === 'ni' || obj.type === 'rt' || obj.type === 'rk' || obj.type === 'rq' || obj.type === 'rp' ||
-        obj.type === 'wq' || obj.type === 'wa' || obj.type === 'wn' || obj.type === 'wf' || obj.type === 'wx' || obj.type === 'ws' || obj.type === 'wk' || obj.type === 'cq' || obj.type === 'pv' ||
-        obj.type === 'lq' || obj.type === 'la' || obj.type === 'ln' || obj.type === 'lx' ||
-        /^y[qankx]$/.test(obj.type || '') ||   // B.2.10 (07-12): caminos nuevos (caminos_nuevos.js)
-        obj.type === 'gq' || obj.type === 'ga' || obj.type === 'gn' || obj.type === 'gf' || obj.type === 'gr' || obj.type === 'vf' ||
-        /^(f[poqdsvanerkcywz]|fq[crnp])$/.test(obj.type || '') || // (SEG-0: faltaban fs, fv, fc, fy, fw y fz: salían como un chat y el otro los tiraba)
-        obj.type === 'ig' || obj.type === 'oc' || obj.type === 'or' ||
-        obj.type === 'chat_meta' || obj.type === 'chat_chunk' || obj.type === 'block_ack' ||
-        obj.type === 'file_meta' || obj.type === 'file_chunk' || obj.type === 'file_resume') return true;
-    if (obj.t === 'c' || obj.t === 'f' || obj.t === 'n' || obj.t === 'a' || obj.t === 'ba' || obj.t === 'ss' || obj.t === 'sr' || obj.t === 'sd') return true;
-    return false;
-  } catch (e) { return false; }
-}
+export { esInterno as _isControlPacket } from '../core/interno.js'; // F-209: la única lista de lo interno
 
 // Mensajes propios que deben reenviarse. Incluye 'sending'/'queued': tras cerrar la app ya no hay
 // nada en vuelo y antes se quedaban así para siempre. Adjuntos en 'sending' los reanuda

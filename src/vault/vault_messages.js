@@ -1,6 +1,6 @@
 import { _noteGone, goneHay, goneVuelve, goneBorrado, goneAcuse } from './vault_gone.js';
 import { idEnLista, idxDe, idArchivo } from '../core/id_autor.js'; import { lateTs, vencido, ocultoEspera } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado, histChoque, histCoser } from '../core/firma_forma.js'; // F-11a, F-11c, F-22 · SEG-F
-import { sinEnvio } from './vault_transfers.js'; import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
+import { sinEnvio } from './vault_transfers.js'; import { esInterno } from '../core/interno.js'; import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
 import { vaultBigxBorra } from './vault_big.js'; import { miosQuita } from './vault_mios.js';
@@ -485,21 +485,6 @@ export async function _saveMessagesNow(cid, messages) {
   return ok;
 }
 
-// FIX v2.2.2: Filtro defensivo anti-protocolo TURBO compacto + legacy
-function _isProtocolPayload(txt) {
-  if (typeof txt !== 'string') return false;
-  var trimmed = txt.trim();
-  if (trimmed.charAt(0) !== '{') return false;
-  try {
-    var p = JSON.parse(trimmed);
-    if (p.type === 'chat_meta' || p.type === 'chat_chunk' || p.type === 'file_meta' ||
-        p.type === 'file_chunk' || p.type === 'file_resume' || p.type === 'ack' ||
-        p.type === 'read_receipt' || p.type === 'ping' || p.type === 'pong' || p.type === 'kx' || p.type === 'rt' || p.type === 'rk' || p.type === 'rq' || p.type === 'rp' || /^(w[qanfxsk]|l[qanx]|y[qankx])$/.test(p.type || '') || /^(f[poqdsvanerkcywz]|fq[crnp])$/.test(p.type || '') ||
-        p.type === 'block_ack') return true;
-    if (p.t === 'c' || p.t === 'f' || p.t === 'n' || p.t === 'a' || p.t === 'ss' || p.t === 'sr' || p.t === 'sd') return true;
-  } catch(e) {}
-  return false;
-}
 // 2989: gancho de uso (usage_stats.js): se avisa de un mensaje NUEVO y de los cambios de estado de uno propio. Solo contadores.
 var _usageHook = null;
 export function vaultSetUsageHook(fn) { _usageHook = (typeof fn === 'function') ? fn : null; }
@@ -507,8 +492,8 @@ function _usageNote(kind, cid, m, prev) { if (_usageHook) { try { _usageHook(kin
 export async function vaultAppendMessage(contactNexoId, message) {
   if (!contactNexoId || !message) return null;
   var txt = message.text || message.content || '';
-  if (_isProtocolPayload(txt)) {
-    console.warn('[VaultManager] Protocol JSON rejected from vault:', txt.substring(0, 60));
+  if (esInterno(txt)) { // F-209: la lista única (core/interno.js)
+    console.warn('[VaultManager] Paquete interno: no se guarda (' + txt.length + ' car.)'); // i18n-ok: registro
     return null;
   }
   _cleanLocMap(message); // 3201: la miniatura del mapa de una ubicación solo se guarda si es una imagen en base64 válida (vault_shared.js)
