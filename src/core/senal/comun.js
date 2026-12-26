@@ -29,10 +29,13 @@ export function marcas(llaves, de, para, ts) {
 }
 export function marcasOk(d) { return typeof d === 'string' && d.length === Math.ceil(MARCAS * BYTES / 3) * 4 && /^[A-Za-z0-9+/]+={0,2}$/.test(d); }
 
+var _cuentas = new Map(); // la lista se repinta mucho: con las mismas marcas y las mismas llaves no se vuelve a calcular
 /** Cuántas de mis llaves salen en sus marcas. */
 export function cuentaComunes(d, llaves, de, para, ts) {
   if (!marcasOk(d)) return 0;
+  var id = [d, de, para, ts].concat(llaves).join('|'); if (_cuentas.has(id)) return _cuentas.get(id);
   var u = _unb64(d), suyas = new Set(), v = new DataView(u.buffer);
   for (var i = 0; i < u.length; i += BYTES) suyas.add(v.getUint32(i));
-  return llaves.filter(function(k) { var m = _marca(k, de, para, ts); return suyas.has(new DataView(m.buffer, m.byteOffset, BYTES).getUint32(0)); }).length;
+  var n = llaves.filter(function(k) { var m = _marca(k, de, para, ts); return suyas.has(new DataView(m.buffer, m.byteOffset, BYTES).getUint32(0)); }).length;
+  if (_cuentas.size > 20) _cuentas.clear(); _cuentas.set(id, n); return n;
 }

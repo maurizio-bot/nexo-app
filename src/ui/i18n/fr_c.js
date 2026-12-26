@@ -173,4 +173,18 @@ export default {
   bg_av_1: "Votre e-mail et votre numéro ne sont pas votre compte : votre compte se trouve sur votre téléphone et vous pouvez utiliser Nexbeat sans eux. Nous ne demandons pas non plus votre liste de contacts et ne l’envoyons nulle part.",
   bg_av_2: "Votre e-mail sert à vérifier, avec Google, que c’est bien vous. Votre numéro sert à ce que vos amis et vos proches vous trouvent.",
   bg_av_3: "Toute personne qui a déjà votre e-mail ou votre numéro peut vous chercher et voir seulement votre nom et votre photo. Vous pouvez ne plus apparaître quand vous voulez, dans les Paramètres.",
+  // F-104: la señal
+  senal_aviso: "Trois personnes ou plus ont signalé ce compte. Vérifie qui c'est avant d'accepter.",
+  senal_hoy: "Compte créé aujourd'hui",
+  senal_dia: "Compte créé il y a 1 jour",
+  senal_dias: "Compte créé il y a {n} jours",
+  senal_nose: "On ne sait pas depuis quand ce compte existe",
+  senal_com0: "Aucun contact en commun",
+  senal_com1: "1 contact en commun",
+  senal_com: "{n} contacts en commun",
+  senal_si: "Bloquer et signaler",
+  senal_no: "Bloquer seulement",
+  senal_nota: "Si tu signales aussi et que trois personnes le font, ceux qui recevront une demande de ce compte verront un avertissement. On ne dit pas qui a signalé. Toi seul peux retirer ton signalement.",
+  senal_quitara: "Ton signalement sera aussi retiré.",
+  senal_quito: "Ton signalement a été retiré.",
 };
