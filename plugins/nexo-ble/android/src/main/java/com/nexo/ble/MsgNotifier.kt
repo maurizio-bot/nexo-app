@@ -62,6 +62,7 @@ class MsgNotifier(private val ctx: Context) {
         private const val OLD_REQ_CHANNEL_ID = "nexo_requests"
         const val REQ_TARGET = "nexo_requests"
         private const val REQ_GROUP_NOTIF_ID = 3899
+        internal fun notifId(chatId: String) = 4000 + (chatId.hashCode() and 0x7ffff)
         private fun reqNotifId(from: String) = 3900 + (from.lowercase().hashCode() and 0x3f)
         // Lo que el dueño tocó en el aviso; la app lo recoge al abrirse (NexoBlePlugin.callAction). Ronda 2768: con la
         // oferta a la que se refiere (si no, valía para la siguiente llamada de ese contacto y se contestaba sola)
@@ -143,7 +144,6 @@ class MsgNotifier(private val ctx: Context) {
         }
     }
 
-    private fun notifId(chatId: String) = 4000 + (chatId.hashCode() and 0x7ffff)
 
     // Aviso de actualización disponible: tocarlo abre NEXO; «Actualizar» abre NEXO e inicia la descarga + instalador (el sistema pide
     // su confirmación; Android no deja instalar sin ese toque). Un solo aviso (id fijo): si llega otro número, sustituye al anterior.
@@ -557,7 +557,7 @@ class MsgNotifier(private val ctx: Context) {
     }
 
     fun clear(chatId: String) {
-        book.clear(chatId)
+        book.clear(chatId); AvisoBotonesHome.fuera(chatId.lowercase())
         try { NotificationManagerCompat.from(ctx).run { cancel(notifId(chatId.lowercase())); cancel(chatId.lowercase(), MISSED_NOTIF_ID); cancel(chatId.lowercase(), reqNotifId(chatId)) } } catch (e: Exception) { }
     }
 
@@ -569,6 +569,7 @@ class MsgNotifier(private val ctx: Context) {
         try { nm.cancel(NexoFcmService.WAKE_NOTIF_ID) } catch (e: Exception) { }
         remove.forEach { try { nm.cancel(notifId(it)) } catch (e: Exception) { } }
         update.forEach { post(it, alert = false) }
+        if (AvisoLector.aLaVista()) AvisoBotonesHome.aLaVista(ctx) // F-196
     }
 
     private fun avatarBitmap(chatId: String): android.graphics.Bitmap? {
@@ -586,8 +587,27 @@ class MsgNotifier(private val ctx: Context) {
         } catch (e: Exception) { Log.w(TAG, "Foto del aviso ilegible: ${e.message}"); null }
     }
 
+    // F-196: el aviso de un chat después de tocar un botón: lo que ya enseñaba, lo contestado (o «Silenciado 8 horas») y una nota. Nunca suena.
+    internal fun quitaAvisoDe(chatId: String) { try { NotificationManagerCompat.from(ctx).cancel(notifId(chatId)) } catch (e: Exception) { } }
+    internal fun repinta(chatId: String) { if (book.get(chatId) == null) quitaAvisoDe(chatId) else post(chatId, alert = false) }
+    internal fun avisoDe(chatId: String, name: String, lineas: List<String>, nota: String, mas: (NotificationCompat.Builder) -> Unit) {
+        val launch = notifLaunchIntent(ctx)?.putExtra(EXTRA_CHAT, chatId)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP) ?: return
+        fun base(texto: String) = NotificationCompat.Builder(ctx, CHANNEL_ID).setSmallIcon(msgIcon(ctx)).setContentText(texto)
+        val b = base(nota.ifEmpty { lineas.lastOrNull() ?: "" }).setContentTitle(name.ifBlank { "Nexbeat" })
+            .setStyle(NotificationCompat.BigTextStyle().bigText((lineas + listOf(nota).filter { it.isNotEmpty() }).joinToString("\n")))
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE).setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(base("").setContentTitle("Nexbeat").build())
+            .setGroup(GROUP).setAutoCancel(true).setOnlyAlertOnce(true).setSilent(true)
+            .setContentIntent(PendingIntent.getActivity(ctx, notifId(chatId), launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .addExtras(android.os.Bundle().apply { putStringArray(AvisoBotonesHome.LINEAS, lineas.toTypedArray()); putBoolean("nexo_nota", nota.isNotEmpty()) })
+        avatarBitmap(chatId)?.let { b.setLargeIcon(it) }
+        mas(b)
+        try { NotificationManagerCompat.from(ctx).notify(notifId(chatId), b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones") }
+    }
+
     private fun post(chatId: String, alert: Boolean, callado: Boolean = false) {
         val c = book.get(chatId) ?: return
+        if (alert) AvisoBotonesHome.nuevo(chatId) else if (AvisoBotonesHome.tapa(chatId)) return // F-196
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) { Log.w(TAG, "Notificaciones desactivadas por el usuario"); if (alert) logNative("WARN", "Aviso NO publicado: las notificaciones de NEXO están apagadas en el teléfono"); return }
         val n = c.count
@@ -630,6 +650,8 @@ class MsgNotifier(private val ctx: Context) {
             if (n > lines.size) st.setConversationTitle(c.name.ifBlank { "Nexbeat" } + " · " + NativeLang.t(ctx, "msg_new_n", "n" to n))
             b.setStyle(st).setContentText(lines.last().second.ifBlank { NativeLang.t(ctx, "msg_new") })
         } catch (e: Throwable) { Log.w(TAG, "Aviso con varios mensajes: ${e.message}") }
+        b.addExtras(android.os.Bundle().apply { putStringArray(AvisoBotonesHome.LINEAS, lines.map { it.second.ifBlank { NativeLang.t(ctx, "msg_new") } }.ifEmpty { listOf(text) }.toTypedArray()) }) // F-196: al contestar, el aviso las conserva
+        AvisoBotonesHome.pon(ctx, b, chatId, c.name)
         try { nm.notify(notifId(chatId), b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones"); logNative("WARN", "Aviso NO publicado: sin permiso de notificaciones"); return }
         if (alert) logAlert(chatId)
         if (alert && wakeOnMsg()) wakeScreen(5000)

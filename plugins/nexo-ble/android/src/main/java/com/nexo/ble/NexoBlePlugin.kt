@@ -722,7 +722,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun netOutboxList(call: PluginCall) = netOutboxListImpl(call)
     @PluginMethod fun setAckKeys(call: PluginCall) = setAckKeysImpl(call)
     @PluginMethod fun setAddKeys(call: PluginCall) = setAddKeysImpl(call) // diag. 3232: agregados de cerca en curso (solo prueba de vida)
-    @PluginMethod fun setProgramados(call: PluginCall) = setProgramadosImpl(call); @PluginMethod fun setMutedChats(call: PluginCall) = setMutedChatsImpl(call); @PluginMethod fun evidCaja(call: PluginCall) = evidCajaImpl(call); @PluginMethod fun evidFirma(call: PluginCall) = evidFirmaImpl(call) // F-91; 3219: chats silenciados (MutedChats)
+    @PluginMethod fun avisoBotones(call: PluginCall) = avisoBotonesImpl(call); @PluginMethod fun setProgramados(call: PluginCall) = setProgramadosImpl(call); @PluginMethod fun setMutedChats(call: PluginCall) = setMutedChatsImpl(call); @PluginMethod fun evidCaja(call: PluginCall) = evidCajaImpl(call); @PluginMethod fun evidFirma(call: PluginCall) = evidFirmaImpl(call) // F-91; 3219: chats silenciados (MutedChats)
 
     @PluginMethod fun notifyCall(call: PluginCall) = notifyCallImpl(call)
 

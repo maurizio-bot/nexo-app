@@ -82,15 +82,26 @@ export function moverProgramado(id, at) {
 }
 
 function _guardado(x) { return vaultLoadMessages(x.cid).then(function(l) { return (l || []).some(function(m) { return (m.msgId || m.messageId) === x.sid; }); }); }
-async function _manda(x) {
-  if (!x.sid) { x.sid = (_grupo(x.cid) ? 'gm' : 'msg') + Date.now() + rndId(9); try { await _guarda(); } catch (e) { delete x.sid; return false; } }
+/** Manda x ({ cid, t, p, sid }) una sola vez: con ese id ya en su chat no sale otra. true = su chat ya está en el disco: desde ahí lo cuida lo
+ *  de siempre (⏳, reenvíos, ✓✓) y quien lo guardaba lo puede quitar. También lo contestado en un aviso (aviso_botones.js). */
+export async function mandaUna(x) {
   if (!(await _guardado(x))) {
     if (_grupo(x.cid)) window.NEXO_sendGroupText(x.cid, x.t, x.p, x.sid);
     else _sendTextTo(x.cid, x.t, x.p, false, x.sid);
     for (var i = 0; i < 40 && !(await _guardado(x)); i++) await new Promise(function(r) { setTimeout(r, 150); });
   }
-  // se quita SOLO con su chat ya en el disco: desde ahí lo cuida lo de siempre (⏳, reenvíos, ✓✓)
-  if (!(await _guardado(x)) || !(await vaultMessagesDurable(x.cid, x.sid))) { console.warn('[PROG] ' + x.sid + ' aún sin guardar en su chat: se reintenta'); return false; } // i18n-ok: registro
+  return (await _guardado(x)) && !!(await vaultMessagesDurable(x.cid, x.sid));
+}
+/** F-196: una respuesta que ya no puede salir (bloqueado, grupo donde no puedo escribir): se queda en la barra del chat. true = guardada. */
+export function programadoSinSalir(cid, t, p, sid) {
+  if (!_leido) return Promise.resolve(false);
+  var id = 'p' + sid.replace(/^(msg|gm)/, '');
+  if (!_uno(id)) { var x = { id: id, cid: cid, t: t, p: corta(p, 200), at: Date.now(), no: 1 }; if (!_vale(x)) return Promise.resolve(false); _l.push(x); }
+  return _cambio().then(function() { return true; }, function() { return false; });
+}
+async function _manda(x) {
+  if (!x.sid) { x.sid = (_grupo(x.cid) ? 'gm' : 'msg') + Date.now() + rndId(9); try { await _guarda(); } catch (e) { delete x.sid; return false; } }
+  if (!(await mandaUna(x))) { console.warn('[PROG] ' + x.sid + ' aún sin guardar en su chat: se reintenta'); return false; } // i18n-ok: registro
   console.log('[PROG] ' + x.sid + ' sale (' + Math.round((Date.now() - x.at) / 1000) + ' s después de su hora)'); // i18n-ok: registro
   await _quita(x.id);
   return true;

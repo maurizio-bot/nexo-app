@@ -626,7 +626,7 @@ internal fun NexoBlePlugin.mutedNotice(info: BgInbox.Info, groupKnown: Boolean):
 internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
     try {
         MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) })
-        val m = if (call.data.has("chats")) MutedChats.fromApp(call.getArray("chats"), System.currentTimeMillis()) else MutedChats.all()
+        val m = AvisoBotones.conMudos(if (call.data.has("chats")) MutedChats.fromApp(call.getArray("chats"), System.currentTimeMillis()) else MutedChats.all(), AvisoBotonesHome.mudos(appCtx ?: context)) // F-196
         val b = if (call.data.has("blocked")) MutedChats.blockedFromApp(call.getArray("blocked")) else MutedChats.blocked()
         if (call.data.has("removed")) MutedChats.setRemoved(MutedChats.blockedFromApp(call.getArray("removed")), MutedChats.blockedFromApp(call.getArray("removedGrp"))) // F-90
         if (call.data.has("comun")) MutedChats.setComun(MutedChats.comunFromApp(call.getArray("comun"))) // SEG-R 10
@@ -730,6 +730,14 @@ internal fun NexoBlePlugin.netBgPresImpl(call: PluginCall) {
     if (presK.isNullOrEmpty()) { call.resolve(JSObject().put("sub", NetBgPresKs.subPub() ?: "")); return }
     val ok = NetBgPres.config(presK, call.getString("sub") ?: "", call.getString("cert") ?: "", call.getLong("desde") ?: 0L, call.getLong("hasta") ?: 0L)
     call.resolve(JSObject().put("ok", ok))
+}
+
+// F-196: la app recoge lo tocado en los avisos (respuestas y silencios) y dice cuáles ya cuida ella
+internal fun NexoBlePlugin.avisoBotonesImpl(call: PluginCall) {
+    fun ids(k: String) = call.getArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+    val l = AvisoBotonesHome.recoge(appCtx ?: context, ids("hechas"), ids("mudosHechos"))
+    fun arr(c: List<AvisoBotones.Cosa>) = org.json.JSONArray(c.map { org.json.JSONObject(AvisoBotones.json(it)) })
+    call.resolve(JSObject().put("resp", arr(l.filterIsInstance<AvisoBotones.Resp>())).put("mudos", arr(l.filterIsInstance<AvisoBotones.Mudo>())))
 }
 
 // D-5: la app da los mensajes programados que siguen esperando ([{id, chat, name, at}], sin su texto) al arrancar y cada vez que cambian. A su

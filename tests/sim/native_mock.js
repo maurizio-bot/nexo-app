@@ -1087,6 +1087,17 @@ class NativePhone {
     this.notifLog.push(Object.assign({ t: now, chatId: f, name, text: '📞 Llamada entrante', call: true, offer: offerId || '' }, flags || {}));
   }
   // Kotlin ProgramadosHome.toca → MsgNotifier.programado: sonó el despertador de un mensaje programado y la app no lo mandó
+  // F-196 (Kotlin AvisoBotonesHome): los botones del aviso. Lo tocado queda en el «disco» del teléfono con su id ya fijado y se avisa a la app si vive
+  _pend() { return this.avisoPend || (this.avisoPend = { resp: new Map(), mudos: new Map() }); }
+  _avisoToca() { if (!this.jsFrozen) this.emit('onAvisoBoton', {}); }
+  tocaResponder(chat, t) {
+    const n = this.notifications.get(chat), id = (/^gr/.test(chat) ? 'gm' : 'msg') + Date.now() + nodeCrypto.randomBytes(9).toString('hex').slice(0, 9);
+    this._pend().resp.set(id, { id, chat, t, at: Date.now(), vistos: n ? Array.from(n.ids) : [] }); this.notifications.delete(chat); this._avisoToca(); return id;
+  }
+  tocaSilenciar(chat, until) {
+    const id = 'mu' + Date.now() + nodeCrypto.randomBytes(4).toString('hex'); this._pend().mudos.forEach((x, k) => { if (x.chat === chat) this._pend().mudos.delete(k); });
+    this._pend().mudos.set(id, { id, chat, until }); this.muted = this.muted || new Map(); if (until < 0) this.muted.delete(chat); else this.muted.set(chat, until); this._avisoToca();
+  }
   tocaProgramado(x) { if (!this._callaOculto('programado', x.chat)) this.notifLog.push({ t: Date.now(), chatId: String(x.chat).toLowerCase(), name: x.name, programado: true }); }
   // Kotlin NetBgHome.requestNotify → MsgNotifier.contactRequest: llegó una solicitud de contacto por internet con la app cerrada o detrás
   tocaSolicitud(from, name) { if (!this._callaOculto('contactRequest', from)) this.notifLog.push({ t: Date.now(), chatId: 'nexo_requests', name, solicitud: true }); }
@@ -2959,6 +2970,12 @@ class NativePhone {
       // 3219 (Kotlin setMutedChats → MutedChats): la app da los chats silenciados [{id, until}] (until ms; 0 = siempre)
       // D-5 (Kotlin setProgramados → Programados): para quién y cuándo, sin el texto
       setProgramados: wrap('setProgramados', (c, a) => { self.programados = (a && a.lista) || []; self.programadosFuera = (self.programadosFuera || []).concat((a && a.fuera) || []); c.resolve({ ok: true }); }),
+      // F-196 (Kotlin avisoBotones → AvisoBotonesHome): lo tocado en los avisos que la app aún no recogió. hechas/mudosHechos: ya lo cuida la app
+      avisoBotones: wrap('avisoBotones', (c, a) => {
+        const p = self._pend(); self.avisoHechas = (self.avisoHechas || []).concat((a && a.hechas) || []);
+        ((a && a.hechas) || []).forEach((id) => p.resp.delete(id)); ((a && a.mudosHechos) || []).forEach((id) => p.mudos.delete(id));
+        c.resolve({ resp: Array.from(p.resp.values()), mudos: Array.from(p.mudos.values()) });
+      }),
       setMutedChats: wrap('setMutedChats', (c, a) => {
         // Bloqueo (24-11): lo que no viene (chats o blocked) se queda como estaba
         if (a && Array.isArray(a.blocked)) { self.blocked = new Set(); a.blocked.forEach((x) => { const id = String(x || '').toLowerCase(); if (/^nx[0-9a-z]{8}$/.test(id)) self.blocked.add(id); }); self.blockedCalls = (self.blockedCalls || 0) + 1; }
@@ -2977,9 +2994,10 @@ class NativePhone {
         if (a && Array.isArray(a.chats)) {
           self.muted = new Map(); self.mutedCalls = (self.mutedCalls || 0) + 1;
           a.chats.forEach((x) => { const id = String((x && x.id) || '').toLowerCase(), u = Number(x && x.until); if (/^(nx|gr)[0-9a-z]{8}$/.test(id) && isFinite(u) && u >= 0) self.muted.set(id, u); });
+          self._pend().mudos.forEach((x) => { if (x.until < 0) self.muted.delete(x.chat); else self.muted.set(x.chat, x.until); }); // F-196: lo del aviso gana hasta que la app lo recoge (AvisoBotones.conMudos)
         }
         if (a && Array.isArray(a.sinMn)) self.sinMn = new Set(a.sinMn.map((x) => String(x).toLowerCase())); // D-1
-        if (a && a.avisos) self.avisos = { all: a.avisos.all !== false, hid: new Set((a.avisos.hid || []).map((x) => String(x).toLowerCase())), yo: String(a.avisos.yo || '').toLowerCase(), k: a.avisos.k || {} }; // F-72 y D-8
+        if (a && a.avisos) self.avisos = { all: a.avisos.all !== false, hid: new Set((a.avisos.hid || []).map((x) => String(x).toLowerCase())), yo: String(a.avisos.yo || '').toLowerCase(), k: a.avisos.k || {}, nr: a.avisos.nr || [] }; // F-72 y D-8
         c.resolve({ chats: self.muted ? self.muted.size : 0, blocked: self.blocked ? self.blocked.size : 0 });
       }),
       // F-91 (Kotlin EvidCaja y PluginEvidencia): lo de un bloqueado con evidencia, guardado aparte sin la app, y el sello del teléfono
