@@ -97,7 +97,7 @@ export const netRelays = {
   // ya (F-88): conexión ya abierta que ocupa el sitio de la de antes (_relevo)
   _connect(url, ya) {
     var self = this, r = self.relays.get(url) || { backoff: 2000, waits: new Map() };
-    self.relays.set(url, r);
+    self.relays.set(url, r); if (self._oida && !ya) return; // F-212: escucha el teléfono
     r.url = url; // 3151: para saber qué suscripción le toca (net_own.js)
     // F-33: limitó la identificación: no se reabre hasta que pase, salvo que sea el único camino (se vuelve a mirar en cada latido)
     if (!ya && !r.gw && self._authNoHasta(r) && self._realOpenCount()) { r.retryAt = Math.min(self._authNoHasta(r), Date.now() + 15000); return; }
