@@ -613,7 +613,7 @@ class NetBg(
             try { if (OutboxRitmo.hayRed(netType) && kickGate.vencido(System.currentTimeMillis(), outbox.size() == 0)) kickYa("disparo pendiente"); pumpOutbox(System.currentTimeMillis()); toques.debidos(System.currentTimeMillis(), outbox::tokensSinAcuse).forEach { wakeToken(it) } } catch (e: Throwable) { } // 3268: la bandeja de salida (F-100: y el toque que no salió)
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
             try { spool?.pendingAcks()?.forEach { (nx, a) -> synchronized(lock) { contacts.firstOrNull { it.nx == nx && !NetBgGrp.solo(it) } }?.let { publishBlockAck(it, a, null) } } } catch (e: Throwable) { }
-            sinSalida(list); list.forEach { it.viejaTarda(System.currentTimeMillis()) }
+            sinSalida(list); list.forEach { it.viejaTarda(NetBgRele.reloj()) }
             if (now - lastPing > 60000) { list.forEach { it.ws?.ping() }; lastPing = now; MedidaRed.latido() }
             NetBgPres.tick(now, netType == "wifi") { publishEvent(it, null, true) } // F1 E3: con la app oculta, el aviso de presencia (subllave certificada)
             synchronized(lock) { if (running && g == gen && c0 == cambios) try { lock.wait(5000) } catch (e: InterruptedException) { } }

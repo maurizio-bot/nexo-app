@@ -185,6 +185,7 @@ internal class NetBgRele(val url: String) {
         const val AYER_CAMBIO_MS = 600_000L
         fun vence(at: Long, now: Long): Boolean = at <= 0 || at > now || now - at >= AYER_CADA_MS || at < now / 86_400_000L * 86_400_000L + AYER_CAMBIO_MS
         const val MARGEN_MS = 60_000L
+        internal var reloj: () -> Long = { System.currentTimeMillis() } // las pruebas
         const val FALTA_MS = 30_000L // F-102: pasado esto, los manda la bandeja
         const val VIEJA_MS = 12_000L // menos que NetDatos.SOLAPA_MS
         const val MAX_AUTH = 40

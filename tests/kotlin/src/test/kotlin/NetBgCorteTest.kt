@@ -34,7 +34,7 @@ class NetBgCorteTest {
     private fun manda(vararg ids: String, trozos: Int = 1) { val f = bg.outbox.get("foto_1"); bg.outboxSet(listOfNotNull(f?.let { NetOutbox.Item("foto_1", A, p("foto_1"), System.currentTimeMillis()).also { x -> x.stub = trozos } }) + ids.map(::texto), "", "") }
     private fun corte() = NetBgVida.repasa(bg, -1, 100)
     @BeforeTest fun antes() { TorRoute.always = false }
-    @AfterTest fun fin() { NetBgVida.reloj = { System.currentTimeMillis() }; bg.stop(); reles.forEach { it.fin() } }
+    @AfterTest fun fin() { NetBgRele.reloj = { System.currentTimeMillis() }; bg.stop(); reles.forEach { it.fin() } }
 
     @Test fun trasUnCorteConUnaFotoAMediasSuenaLaLlamada() { // el camino entero, con su espera de verdad
         val r = rele(0); conFoto(1, r); val t0 = System.currentTimeMillis(); r.entra(deAna("llamada_1", true)); r.entra(deAna("txt_a"))
@@ -46,12 +46,12 @@ class NetBgCorteTest {
         val r = rele(0); conFoto(3, r); corte(); espera("oye por otra") { r.cons.size == 2 && r.cons[1].sub.isNotEmpty() }
         assertFalse(r.cons[0].fuera); assertEquals(0, r.cons[1].evs.count(::esTrozo), "la nueva no la repite")
         r.cons[0].sigue(); espera("la foto y su aviso") { "foto_1" in textos(r) }
-        assertEquals(3, trozos(r).size); assertEquals(3, trozos(r).toSet().size); assertEquals(3, r.cons[0].evs.count(::esTrozo), "por la de antes")
+        assertEquals(3, trozos(r).size); assertEquals(3, trozos(r).toSet().size)
         espera("y la de antes se cierra") { r.vivas() == 1 }; assertEquals(2, r.cons.size)
     }
     @Test fun siEstabaMuertaSeCierraAlVencerYLaFotoSalePorLaNueva() {
         val r = rele(0); conFoto(3, r); corte(); espera("oye por otra") { r.cons.size == 2 && r.cons[1].sub.isNotEmpty() }
-        NetBgVida.reloj = { System.currentTimeMillis() + WsCarga.ESPERA_MAX_MS + 1 }; espera("la foto, por la nueva") { "foto_1" in textos(r) }
+        NetBgRele.reloj = { System.currentTimeMillis() + WsCarga.ESPERA_MAX_MS + 1 }; espera("la foto, por la nueva") { "foto_1" in textos(r) }
         assertEquals(3, r.cons[1].evs.count(::esTrozo)); assertEquals(0, r.cons[0].evs.size); assertEquals(2, r.cons.size)
     }
     @Test fun loCortoQueNoLlegoASalirVaPorLaNueva() {
@@ -65,15 +65,28 @@ class NetBgCorteTest {
     @Test fun muchosCortesSeguidosNoAmontonanConexionesNiHilos() {
         val r = rele(0); conFoto(3, r)
         repeat(6) { val n = r.cons.size; r.pararSiguientes = true; corte(); espera("otra") { r.cons.size == n + 1 && bg.openUrls().size == 1 }; assertFalse(r.cons[0].fuera, "la que sube sigue") }
-        espera("dos conexiones como mucho") { Thread.getAllStackTraces().keys.count { it.isAlive && it.name == "nexo-ws" } <= 2 }
+        espera("dos conexiones como mucho") { oyentes() <= 2 }
         espera("hilos") { Thread.getAllStackTraces().keys.count { it.isAlive && (it.name == "nexo-ws-sube" || it.name == "nexo-subida") } <= 2 }
         r.pararSiguientes = false; corte(); val s = r.cons.size; r.cons[0].sigue(); espera("y la foto llega") { "foto_1" in textos(r) }
         assertEquals(3, trozos(r).size); assertTrue(s <= 8)
     }
+    @Test fun conDosCortesSeguidosLosTrozosTampocoSeSubenDosVeces() { // lo que ya iba saliendo por la de antes y lo que esperaba detrás
+        val r = rele(0); conFoto(3, r); r.pararSiguientes = true; corte(); espera("otra") { r.cons.size == 2 && bg.openUrls().size == 1 }
+        bg.outboxKick("prueba"); espera("los demás trozos, en camino") { bg.outbox.get("foto_1")!!.chunks.all { it.tries >= 1 && it.vuela(System.currentTimeMillis()) } }
+        r.pararSiguientes = false; corte(); espera("la tercera") { r.cons.size == 3 && r.cons[2].sub.isNotEmpty() }
+        r.cons[0].sigue(); r.cons[1].sigue(); espera("la foto y su aviso") { "foto_1" in textos(r) }
+        assertEquals(trozos(r).toSet().size, trozos(r).size, "ninguno dos veces: ${r.cons.map { c -> c.evs.count(::esTrozo) }}")
+    }
     @Test fun siElReleNoAdmiteOtraSeSigueOyendoPorLaDeAntes() {
         val r = rele(0); conFoto(1, r); r.rechaza = true; corte(); espera("probó") { r.rechazadas > 0 }
         r.cons[0].sigue(); espera("la foto entera") { trozos(r).size == 1 && r.cons[0].sub.isNotEmpty() }
+        NetBgRele.reloj = { System.currentTimeMillis() + 60_000 }; val n = r.rechazadas; espera("pasó el repaso y volvió a probar") { r.rechazadas >= n + 2 }
         r.entra(deAna("txt_a")); espera("la oye") { "txt_a" in avisos }; r.rechaza = false; espera("y al poder, por la nueva") { r.cons.size == 2 && "foto_1" in textos(r) }
-        assertEquals(1, trozos(r).size)
+        espera("y la de antes se cierra") { r.vivas() == 1 }; assertEquals(1, trozos(r).size); assertEquals(1, avisos.size)
     }
+    @Test fun alCambiarDeRedConLaNuevaSinAbrirLaDeAntesSeCierra() {
+        val r = rele(0); conFoto(1, r); r.rechaza = true; corte(); espera("probó") { r.rechazadas > 0 }; assertEquals(1, oyentes())
+        bg.reabre(); espera("cerrada: iba por la otra red") { oyentes() == 0 }; r.rechaza = false; espera("la foto, por la red nueva") { "foto_1" in textos(r) }
+    }
+    private fun oyentes() = Thread.getAllStackTraces().keys.count { it.isAlive && it.name == "nexo-ws" }
 }

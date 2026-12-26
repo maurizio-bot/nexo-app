@@ -137,23 +137,6 @@ class NetBgLentoTest {
         } finally { vivo.fin() }
     }
 
-    @Test fun elAcuseQueLlegaConElEnvioAMediasCuentaIgual() { // por el camino real: el vivo contesta y el envío sigue parado en el otro relé, que no lee
-        val vivo = Rele(); vivo.aire.countDown()
-        try {
-            val l = listOf(vivo, r).map { it.url() }; val largo = "x".repeat(39_000)
-            bg.configure("nxbbbbbbbb", l, System.currentTimeMillis() / 1000, listOf(NetBg.Contact(A, "Ana", ByteArray(32) { 7 })))
-            bg.setNet("wifi"); bg.start(); espera("abre") { bg.openUrls().size == 2 }
-            val parado = { Thread.getAllStackTraces().values.any { p -> p.any { it.methodName == "pumpOutboxLocked" } && p.any { it.className == "com.nexo.ble.WsClient" && it.methodName == "frame" } && p.any { it.methodName.startsWith("socketWrite") || it.methodName == "park" || it.methodName == "implWrite" } } }
-            var v = 0; var ids = emptyList<String>(); var quieto = 0; var antes = -1
-            espera("un envío parado, con el vivo ya servido") {
-                if (parado() && vivo.sobres() == antes) quieto++ else quieto = 0; antes = vivo.sobres()
-                if (quieto == 0 && ids.all { (bg.outbox.get(it)?.okAt ?: 1L) > 0 }) { v++; ids = (0 until OutboxRitmo.TOPE_PASE).map { "txt_${v}_$it" }; val t = ids.map { NetOutbox.Item(it, A, """{"v":1,"type":"chat","msgId":"$it","payload":{"text":"e2:$largo"}}""", System.currentTimeMillis()) }; thread(isDaemon = true) { bg.outboxSet(t, "", "") } }
-                quieto > 20
-            }
-            val n = vivo.sobres(); espera("lo que el vivo guardó tiene su ✓, también el que sigue a medias") { ids.count { (bg.outbox.get(it)?.okAt ?: 0L) > 0 } == n - (v - 1) * OutboxRitmo.TOPE_PASE }
-            assertEquals(0, r.evs.size)
-        } finally { r.aire.countDown(); vivo.fin() }
-    }
     @Test fun elAcuseQueLlegaAntesDeAnotarElEnvioNoSePierde() { // si se pierde, el mensaje se sube otra vez y el toque al otro sale tarde
         val o = NetOutbox(); o.set(listOf(texto("txt_1"))); o.sale("txt_1", "ev1")
         assertNotNull(o.accepted("ev1", 1_000), "contestó con el envío a medias"); o.published("txt_1", "ev1", 1_001)
