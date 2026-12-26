@@ -48,4 +48,27 @@ class AvisoBotonesTest {
         assertEquals(listOf("¿Vienes?", "Tú: voy"), AvisoBotones.lineas(listOf("¿Vienes?"), "Tú", "voy"))
         val l = AvisoBotones.lineas((1..10).map { "$it" }, "Tú", "y".repeat(900)); assertEquals(10, l.size); assertEquals("2", l.first()); assertEquals(505, l.last().length)
     }
+
+    // F-196: una respuesta a un grupo nunca va en privado a quien lo mandó
+    @Test fun `sin saber de qué chat es el mensaje, sin botones`() {
+        val p = "nxaaaaaaaa"; val g = "grbbbbbbbb"
+        assertFalse(AvisoBotones.inseguro(p, "msg1", "", false)); assertFalse(AvisoBotones.inseguro(g, "gm1", g, false)); assertFalse(AvisoBotones.inseguro(g, "gm1", "", false))
+        assertTrue(AvisoBotones.inseguro(p, "gm1", g, false), "de un grupo que el teléfono no conoce, en el chat de quien lo mandó")
+        assertTrue(AvisoBotones.inseguro(p, "gm1", "", false), "por un puente no trae el grupo por fuera"); assertTrue(AvisoBotones.inseguro(p, "msg1", g, false))
+        assertTrue(AvisoBotones.inseguro(g, "gm1", "grcccccccc", false)); assertTrue(AvisoBotones.inseguro(p, "msg1", "", true))
+    }
+    @Test fun `mientras quede uno dudoso en el aviso, sin botones`() {
+        val p = "nxaaaaaaaa"; val g = "grbbbbbbbb"; val b = UnreadBook()
+        b.add(p, "Ana", "msg1", "a"); assertFalse(b.dudoso(p)); b.add(p, "Ana", "gm2", "b", true); assertTrue(b.dudoso(p)); b.add(p, "Ana", "msg3", "c"); assertTrue(b.dudoso(p), "sigue a la vista")
+        assertEquals(listOf(p), b.takeFromOthers(g, "gm2")); assertFalse(b.dudoso(p), "la app lo pasó a su grupo")
+        b.add(p, "Ana", "msg4", "d", true); assertTrue(b.aclara(p, "msg4"), "la app dijo que sí es de este chat"); assertFalse(b.dudoso(p)); assertFalse(b.aclara(p, "msg4"))
+        b.add(p, "Ana", "gm5", "e", true); b.sync(mapOf(p to 5)); assertTrue(b.dudoso(p), "la cuenta de la app no dice de quién es la línea que se ve"); b.clear(p); b.add(p, "Ana", "msg6", "f"); assertFalse(b.dudoso(p))
+    }
+    @Test fun `al contestar quedan leídos los que enseñaba el aviso, no los de después`() {
+        val p = "nxaaaaaaaa"; val b = UnreadBook(); b.add(p, "Ana", "m1", "uno"); b.add(p, "Ana", "m2", "dos"); b.add(p, "Ana", "m3", "tres")
+        b.leidos(p, listOf("m1", "m2")); assertEquals(listOf("m3"), b.ids(p)); assertEquals(listOf("tres"), b.lines(p).map { it.second }); assertEquals(1, b.get(p)!!.count)
+        b.leidos(p, listOf("m3")); assertNull(b.get(p)); b.leidos(p, listOf("m3"))
+        b.add(p, "Ana", "m4", "x"); b.sync(mapOf(p to 4)); b.add(p, "Ana", "m5", "y"); b.leidos(p, emptyList()); assertEquals(listOf("m5"), b.ids(p)); assertEquals(1, b.get(p)!!.count)
+        b.leidos(p, listOf("m0", "m5")); assertNull(b.get(p))
+    }
 }

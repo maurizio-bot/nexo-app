@@ -288,11 +288,11 @@ object NetBgHome {
             // 3076: un mensaje de GRUPO avisa en el grupo, con su nombre y quién lo manda (como por Bluetooth: notifyMessage)
             NetBgSaved.Notice.GROUP -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how (grupo $group)")
-                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, MutedChats.firma(nx, name) + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, nx, dudoso) } // D-8b
+                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, MutedChats.firma(nx, name) + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, nx, dudoso, group) } // D-8b
             }
             NetBgSaved.Notice.CHAT -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how")
-                AvisoLector.conTexto(ctx, nx, msgId, paquete) { MsgNotifier.get(ctx).message(if (dudoso && peek()?.nameOf(nx) == null) "nexo_jump" else nx, name, msgId, it, true, nx, dudoso) } // D-8
+                AvisoLector.conTexto(ctx, nx, msgId, paquete) { MsgNotifier.get(ctx).message(if (dudoso && peek()?.nameOf(nx) == null) "nexo_jump" else nx, name, msgId, it, true, nx, dudoso, group) } // D-8
             }
         }
     }
@@ -339,10 +339,11 @@ object NetBgHome {
     // ===== Guardar (lo llama la app: netBgConfigImpl / setAckKeysImpl, con SU AtRestStore: el mismo cerrojo que su migración) =====
     fun saveConfig(ctx: Context, st: AtRestStore, cfg: NetBgSaved.Config) = save(ctx) { NetBgSaved.saveConfig(st, writer, cfg) }
     fun saveAck(ctx: Context, st: AtRestStore, keys: Map<String, ByteArray>, desde: Map<String, Long>, miembros: Map<String, SobreOculto.Miembro>, retos: Set<String>) = save(ctx) { NetBgSaved.saveAck(st, writer, keys, desde, miembros, retos) }
-    fun saveMute(ctx: Context, st: AtRestStore, m: Map<String, Long>) = save(ctx) { MutedChats.save(st, writer, m) } // 3219
+    fun saveMute(ctx: Context, st: AtRestStore, m: Map<String, Long>) = save(ctx) { MutedChats.segura && MutedChats.save(st, writer, m) } // 3219; F-196: sin haber podido leerla, no se escribe encima
     fun saveAviso(ctx: Context, st: AtRestStore, a: AvisoTexto.Ajuste): Boolean { var ok = false; save(ctx) { val n = AvisoTexto.save(st, writer, a); ok = true; n }; return ok } // F-72
     /** Bloqueo (dueño 24-11): el servicio sin la app (BleSinApp) lee los silenciados y bloqueados guardados antes de clasificar lo que llega. */
-    fun loadMuted(ctx: Context) { loadAck(ctx); try { MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) }) } catch (e: Throwable) { } }
+    fun loadMuted(ctx: Context) { loadAck(ctx); try { MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) }) } catch (e: Throwable) { }; AvisoBotonesHome.mudosPendientes(ctx) }
+    fun loadAviso(ctx: Context) { try { AvisoTexto.ensureLoaded { store(ctx).read(AvisoTexto.FILE) } } catch (e: Throwable) { } }
     fun loadAck(ctx: Context) { try { SobreOculto.asegura { store(ctx).read(NetBgSaved.ACK_FILE) } } catch (e: Throwable) { } }
     /** D-8: lo guardado por la app, para AvisoLector (solo lectura). */
     fun lee(ctx: Context, name: String): String? = store(ctx).read(name)

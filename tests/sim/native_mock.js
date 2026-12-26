@@ -2972,8 +2972,8 @@ class NativePhone {
       setProgramados: wrap('setProgramados', (c, a) => { self.programados = (a && a.lista) || []; self.programadosFuera = (self.programadosFuera || []).concat((a && a.fuera) || []); c.resolve({ ok: true }); }),
       // F-196 (Kotlin avisoBotones → AvisoBotonesHome): lo tocado en los avisos que la app aún no recogió. hechas/mudosHechos: ya lo cuida la app; noSalen: no puede salir (AvisoLibro.noSale: el aviso lo dice)
       avisoBotones: wrap('avisoBotones', (c, a) => {
-        const p = self._pend(); self.avisoHechas = (self.avisoHechas || []).concat((a && a.hechas) || []);
-        self.avisoNo = (self.avisoNo || []).concat((a && a.noSalen) || []);
+        const p = self._pend(); self.avisoPide = (self.avisoPide || 0) + 1; self.avisoHechas = (self.avisoHechas || []).concat((a && a.hechas) || []);
+        self.avisoNo = (self.avisoNo || []).concat((a && a.noSalen) || []); self.avisoSin = (self.avisoSin || []).concat((a && a.sinChat) || []); ((a && a.sinChat) || []).forEach((id) => { const x = p.resp.get(id); if (x && !x.di) Object.assign(x, { no: 1, di: 1 }); }); // sinChat: AvisoLibro.sinSuChat, aquí siempre como la que no cabe en el aviso (se queda)
         ((a && a.hechas) || []).concat((a && a.noSalen) || []).forEach((id) => p.resp.delete(id)); ((a && a.mudosHechos) || []).forEach((id) => p.mudos.delete(id));
         c.resolve({ resp: Array.from(p.resp.values()), mudos: Array.from(p.mudos.values()) });
       }),

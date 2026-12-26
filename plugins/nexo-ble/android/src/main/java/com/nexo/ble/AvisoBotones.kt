@@ -17,7 +17,7 @@ object AvisoBotones {
 
     sealed class Cosa { abstract val id: String; abstract val chat: String; abstract val at: Long }
     /** vistos = los mensajes que enseñaba el aviso al contestar: quedan leídos. */
-    data class Resp(override val id: String, override val chat: String, val t: String, override val at: Long, val vistos: List<String>, val no: Boolean = false) : Cosa() // no = escrita con el teléfono bloqueado: no se manda, va a la barra del chat
+    data class Resp(override val id: String, override val chat: String, val t: String, override val at: Long, val vistos: List<String>, val no: Boolean = false, val di: Boolean = false) : Cosa() // no = no se manda (teléfono bloqueado, o ya no hay chat): va a la barra del chat. di = ya se dijo en el aviso; se guarda por si el chat vuelve
     data class Mudo(override val id: String, override val chat: String, val until: Long, override val at: Long) : Cosa()
 
     fun esChat(c: String): Boolean = CHAT.matches(c)
@@ -29,13 +29,13 @@ object AvisoBotones {
     fun idDe(archivo: String): String? = archivo.removePrefix(PREF).removeSuffix(".json").takeIf { archivo.startsWith(PREF) && archivo.endsWith(".json") && ID.matches(it) }
 
     fun json(c: Cosa): String = JSONObject().put("v", 1).put("id", c.id).put("chat", c.chat).put("at", c.at).also {
-        when (c) { is Resp -> { it.put("t", c.t).put("vistos", JSONArray(c.vistos)); if (c.no) it.put("no", 1) } is Mudo -> it.put("until", c.until) } }.toString()
+        when (c) { is Resp -> { it.put("t", c.t).put("vistos", JSONArray(c.vistos)); if (c.no) it.put("no", 1); if (c.di) it.put("di", 1) } is Mudo -> it.put("until", c.until) } }.toString()
     fun de(text: String?): Cosa? = try {
         val o = if (text == null || SafeJson.reject(text)) null else JSONObject(text)
         val id = o?.optString("id") ?: ""; val chat = o?.optString("chat") ?: ""
         if (o == null || !ID.matches(id) || !CHAT.matches(chat)) null
         else if (id.startsWith("mu")) o.optLong("until", -2L).let { u -> if (u < QUITAR) null else Mudo(id, chat, u, o.optLong("at")) }
-        else o.optString("t").let { t -> if (t.isEmpty()) null else Resp(id, chat, t, o.optLong("at"), o.optJSONArray("vistos")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(), o.optInt("no") == 1) }
+        else o.optString("t").let { t -> if (t.isEmpty()) null else Resp(id, chat, t, o.optLong("at"), o.optJSONArray("vistos")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(), o.optInt("no") == 1, o.optInt("di") == 1) }
     } catch (e: Exception) { null }
 
     /** La app da su lista entera de silenciados: lo elegido en un aviso que aún no recogió gana (si no, al arrancar lo borraría). */
@@ -46,8 +46,19 @@ object AvisoBotones {
 
     /** ¿Lleva botones el aviso de este chat? Ni sin saber de quién es, ni oculto (D-11), ni con el contenido oculto o la app con bloqueo. */
     fun lleva(chat: String, dudoso: Boolean): Boolean = esChat(chat) && !dudoso && !MutedChats.esOculto(chat) && !AvisoTexto.oculto(chat)
+    /** ¿Puede este mensaje no ser del chat donde sale su aviso? [grupo] = el grupo que trae por fuera. */
+    fun inseguro(chat: String, msgId: String, grupo: String, dudoso: Boolean): Boolean =
+        dudoso || (grupo.isNotEmpty() && !grupo.equals(chat, true)) || (msgId.startsWith("gm") && !chat.startsWith("gr", true)) // gm = de un grupo, aunque por un puente no diga cuál
     fun llevaResponder(chat: String): Boolean = !AvisoTexto.sinResponder(chat)
 
     /** Lo que enseña el aviso tras contestar: lo que ya enseñaba y lo mío. */
-    fun lineas(antes: List<String>, tu: String, t: String): List<String> = (antes + "$tu: ${if (t.length > 500) t.take(500) + "…" else t}").takeLast(UnreadBook.MAX_LINES)
+    fun lineas(antes: List<String>, tu: String, t: String): List<String> = (antes + mia(tu, t)).takeLast(UnreadBook.MAX_LINES)
+    private fun mia(tu: String, t: String) = "$tu: ${if (t.length > 500) t.take(500) + "…" else t}"
+    /** Lo mío entero, en el sitio de lo recortado si ya estaba. */
+    fun entera(antes: List<String>, tu: String, t: String): List<String> =
+        antes.lastIndexOf(mia(tu, t)).let { i -> if (i < 0) antes + "$tu: $t" else antes.mapIndexed { n, x -> if (n == i) "$tu: $t" else x } }.takeLast(UnreadBook.MAX_LINES)
+    const val CABE = 1000 // Android corta el texto de un aviso a 1024
+    /** Las últimas líneas que caben enteras: lo que se cortaría es lo último, lo mío y la nota. */
+    fun caben(l: List<String>, nota: String): List<String> { var n = nota.length; return l.takeLastWhile { n += it.length + 1; n <= CABE }.ifEmpty { l.takeLast(1) } }
+    fun cabe(tu: String, t: String, nota: String): Boolean = tu.length + 2 + t.length + 1 + nota.length <= CABE
 }

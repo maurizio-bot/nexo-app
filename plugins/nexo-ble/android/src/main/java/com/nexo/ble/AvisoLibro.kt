@@ -8,7 +8,7 @@ package com.nexo.ble
 class AvisoLibro(private val t: Tel) {
     enum class Que { MENSAJE, CONTESTADO, CALLADO }
     /** Lo que enseña el aviso de un chat. ids = mensajes sin leer que muestra; nota = clave de NativeText o "". */
-    data class Puesto(val chat: String, val nombre: String, val lineas: List<String>, val ids: List<String> = emptyList(), val nota: String = "", val que: Que = Que.MENSAJE)
+    data class Puesto(val chat: String, val nombre: String, val lineas: List<String>, val ids: List<String> = emptyList(), val nota: String = "", val que: Que = Que.MENSAJE, val dudoso: Boolean = false)
     /** Lo que «Deshacer» devuelve: hasta cuándo estaba silenciado y el aviso que había. */
     data class Antes(val until: Long, val p: Puesto?)
 
@@ -23,13 +23,16 @@ class AvisoLibro(private val t: Tel) {
         fun avisaApp(): Boolean
         fun puestos(): List<Puesto>
         /** deshacer != null: el aviso lleva solo ese botón; si no, los de siempre. */
-        fun pinta(p: Puesto, deshacer: Antes? = null)
+        fun pinta(p: Puesto, deshacer: Antes? = null): Boolean
         fun quita(chat: String)
         /** Vuelve a poner, sin sonar, el aviso de los mensajes sin leer que este proceso conoce. */
         fun repinta(chat: String)
         /** Los mensajes sin leer de ese chat que conoce este proceso; null = ninguno. */
         fun ids(chat: String): List<String>?
-        fun leido(chat: String)
+        /** Esos mensajes de ese chat ya se vieron: los que llegaron después siguen sin leer. */
+        fun leido(chat: String, vistos: List<String>)
+        /** Lee del disco lo que este proceso aún no sepa: silenciados, ocultos y qué chats enseñan su texto. */
+        fun carga()
         fun oculto(chat: String): Boolean
         /** Bloqueado y sin que Android pida desbloquear él mismo. */
         fun bloqueado(): Boolean
@@ -51,6 +54,7 @@ class AvisoLibro(private val t: Tel) {
 
     /** Los avisos que dejó puestos un proceso anterior: contestados o silenciados. */
     private fun mira() {
+        t.carga()
         if (mirado) return
         mirado = true; t.puestos().forEach { if (it.que == Que.CONTESTADO) contestados.add(it.chat) else if (it.que == Que.CALLADO) callados.add(it.chat) }
     }
@@ -67,26 +71,28 @@ class AvisoLibro(private val t: Tel) {
     private fun guarda(c: AvisoBotones.Cosa): Boolean {
         pend[c.id] = c
         if (c is AvisoBotones.Mudo) pend.values.filter { it is AvisoBotones.Mudo && it.chat == c.chat && it.id != c.id }.forEach { borra(it.id) }
-        return try { t.escribe(AvisoBotones.archivo(c.id), AvisoBotones.json(c)); true } catch (e: Throwable) { sinDisco.add(c.id); t.falla("guardar", e); false }
+        return try { t.escribe(AvisoBotones.archivo(c.id), AvisoBotones.json(c)); sinDisco.remove(c.id); true } catch (e: Throwable) { sinDisco.add(c.id); t.falla("guardar", e); false }
     }
     private fun borra(id: String) {
         // si no se puede borrar se queda en la lista: la app lo vuelve a ver, comprueba que ya está en su chat y lo pide otra vez
         try { if (!sinDisco.remove(id)) t.borra(AvisoBotones.archivo(id)); pend.remove(id); dadas.remove(id) } catch (e: Throwable) { t.falla("borrar", e) }
     }
     private fun puesto(chat: String) = t.puestos().firstOrNull { it.chat == chat }
-    private fun esperan(chat: String) = pend.values.any { it is AvisoBotones.Resp && it.chat == chat }
+    private fun esperan(chat: String) = pend.values.any { it is AvisoBotones.Resp && !it.no && it.chat == chat }
 
     @Synchronized fun mudos(): List<AvisoBotones.Mudo> { lee(); return pend.values.filterIsInstance<AvisoBotones.Mudo>() }
 
-    /** Lo que la app recoge; hechas = respuestas ya guardadas en su chat; noSalen = las que no pueden salir (bloqueado, sin su chat);
+    /** Lo que la app recoge; hechas = respuestas ya guardadas en su chat; noSalen = las que no pueden salir y ya están en la barra de su chat;
+     *  sinChat = tampoco pueden, y no hay chat donde dejarlas: no se borran hasta que el aviso las enseña enteras;
      *  mudosHechos = silencios ya en su lista. */
-    @Synchronized fun recoge(hechas: List<String>, mudosHechos: List<String>, noSalen: List<String> = emptyList()): List<AvisoBotones.Cosa> {
+    @Synchronized fun recoge(hechas: List<String>, mudosHechos: List<String>, noSalen: List<String> = emptyList(), sinChat: List<String> = emptyList()): List<AvisoBotones.Cosa> {
         lee()
         (hechas + noSalen + mudosHechos).forEach { id ->
             val c = pend[id] ?: return@forEach
             borra(id)
             if (c is AvisoBotones.Resp) t.enHilo(0) { try { if (id in noSalen) noSale(c) else saleYa(c.chat) } catch (e: Throwable) { t.falla("poner al día", e) } finally { suelta(id) } }
         }
+        sinChat.forEach { id -> if ((pend[id] as? AvisoBotones.Resp)?.di == false) t.enHilo(0) { try { sinSuChat(id) } catch (e: Throwable) { t.falla("poner al día", e) } finally { suelta(id) } } }
         return pend.values.toList().also { l -> dadas.addAll(l.map { it.id }) }
     }
     @Synchronized private fun saleYa(chat: String) { val p = puesto(chat); if (!esperan(chat) && p != null && p.nota == "nb_later") pinta(p.copy(nota = "")) }
@@ -96,6 +102,15 @@ class AvisoLibro(private val t: Tel) {
         if (c.no || t.ids(c.chat) != null) return
         val p = puesto(c.chat)?.takeIf { it.que == Que.CONTESTADO } ?: Puesto(c.chat, "", AvisoBotones.lineas(emptyList(), t.texto("me"), c.t), que = Que.CONTESTADO)
         callados.remove(c.chat); contestados.add(c.chat); pinta(p.copy(nota = "nb_no"))
+    }
+    /** Ya no hay chat: lo escrito solo queda aquí. Desde ya no sale sola, aunque el contacto vuelva (iría a la barra de su chat). */
+    @Synchronized private fun sinSuChat(id: String) {
+        val c = pend[id] as? AvisoBotones.Resp ?: return; if (c.di) return
+        if (!c.no) guarda(c.copy(no = true))
+        val p = puesto(c.chat)?.takeIf { it.que != Que.CALLADO } ?: Puesto(c.chat, "", emptyList())
+        if (!pinta(p.copy(lineas = AvisoBotones.entera(p.lineas, t.texto("me"), c.t), nota = "nb_no", que = Que.CONTESTADO))) return // sin avisos: la próxima vez
+        callados.remove(c.chat); contestados.add(c.chat)
+        if (!t.oculto(c.chat) && AvisoBotones.cabe(t.texto("me"), c.t, t.texto("nb_no"))) borra(id) else guarda(c.copy(no = true, di = true))
     }
     private fun suelta(id: String) { val f = synchronized(this) { fines.remove(id) }; f?.invoke() }
 
@@ -110,6 +125,8 @@ class AvisoLibro(private val t: Tel) {
     @Synchronized fun nuevo(chat: String) { mira(); contestados.remove(chat); callados.remove(chat) }
     /** «Silenciado 8 horas» no lo tapa una puesta al día callada del mismo aviso. */
     @Synchronized fun tapa(chat: String): Boolean { mira(); return chat in callados }
+    /** Pone el aviso de un mensaje (MsgNotifier.post). suena = es nuevo de verdad. */
+    @Synchronized fun pone(chat: String, suena: Boolean, f: () -> Unit) { if (suena) nuevo(chat) else if (tapa(chat)) return; f() } // f también con el cerrojo: si no, taparía lo contestado mientras tanto
     /** La app a la vista puso al día sus avisos: lo ya contestado no hace falta. Lo que no salió se queda: puede ser lo único que lo dice. */
     @Synchronized fun aLaVista() {
         lee(); if (contestados.isEmpty()) return
@@ -140,11 +157,11 @@ class AvisoLibro(private val t: Tel) {
         val now = t.ahora()
         if (t.bloqueado()) { // no sale, pero no se pierde: la app la deja en la barra del chat
             guarda(AvisoBotones.Resp(AvisoBotones.id(chat, now, t::azar), chat, escrito, now, emptyList(), true)); t.avisaApp()
-            pinta(p.copy(ids = vistos(chat, antes), nota = "nb_locked")); return false
+            pinta(p.copy(ids = antes?.ids ?: emptyList(), nota = "nb_locked")); return false
         }
-        val r = AvisoBotones.Resp(AvisoBotones.id(chat, now, t::azar), chat, escrito, now, vistos(chat, antes))
+        val r = AvisoBotones.Resp(AvisoBotones.id(chat, now, t::azar), chat, escrito, now, antes?.ids ?: emptyList()) // solo los que enseñaba el aviso: uno que acaba de llegar sigue sin leer
         val enDisco = guarda(r)
-        t.leido(chat); callados.remove(chat); contestados.add(chat)
+        t.leido(chat, r.vistos); callados.remove(chat); contestados.add(chat)
         t.despierto(ESPERA_APP_MS + 4_000L)
         val viva = t.avisaApp()
         t.log("Aviso: respuesta ${r.id} guardada (disco: ${if (enDisco) "sí" else "no"}; app ${if (viva) "viva" else "cerrada"})")
@@ -154,8 +171,6 @@ class AvisoLibro(private val t: Tel) {
         t.enHilo(ESPERA_APP_MS) { try { tarda(r.id, p) } catch (e: Throwable) { t.falla("avisar", e) } finally { suelta(r.id) } }
         return true
     }
-    /** Los mensajes que enseñaba el aviso: los que conoce este proceso y los que el aviso lleva apuntados (de uno que Android ya cerró). */
-    private fun vistos(chat: String, p: Puesto?): List<String> = ((p?.ids ?: emptyList()) + (t.ids(chat) ?: emptyList())).distinct()
     @Synchronized private fun tarda(id: String, p: Puesto) {
         if (id !in pend || t.ids(p.chat) != null) return
         val n = nota(id); if (p.chat in callados) return
@@ -167,7 +182,7 @@ class AvisoLibro(private val t: Tel) {
     @Synchronized fun silencia(chat: String, nombre: String) {
         lee()
         val now = t.ahora(); val antes = t.mudo(chat)
-        val p = puesto(chat); val a = Antes(antes ?: AvisoBotones.QUITAR, p?.copy(ids = vistos(chat, p)))
+        val p = puesto(chat); val a = Antes(antes ?: AvisoBotones.QUITAR, p)
         calla(chat, AvisoBotones.hasta(antes, now), now)
         callados.add(chat); contestados.remove(chat)
         t.pinta(Puesto(chat, nombre, listOf(t.texto("nb_muted")), que = Que.CALLADO), a)
@@ -184,5 +199,5 @@ class AvisoLibro(private val t: Tel) {
         t.mudos(pend.values.filterIsInstance<AvisoBotones.Mudo>()); t.avisaApp()
     }
     /** Con el contenido oculto (o la app con bloqueo) no sale nada de lo que llegó ni de lo que escribí. */
-    private fun pinta(p: Puesto) = t.pinta(if (!t.oculto(p.chat)) p else p.copy(lineas = if (p.que == Que.MENSAJE) listOf(t.texto("msg_new")) else emptyList()))
+    private fun pinta(p: Puesto): Boolean = t.pinta(if (!t.oculto(p.chat)) p else p.copy(lineas = if (p.que == Que.MENSAJE) listOf(t.texto("msg_new")) else emptyList()))
 }

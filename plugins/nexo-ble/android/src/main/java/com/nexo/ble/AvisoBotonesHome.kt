@@ -26,12 +26,12 @@ object AvisoBotonesHome {
 
     // el aviso lleva apuntado lo que enseña: si Android cierra el proceso, el siguiente lo sabe
     private fun bundle(p: AvisoLibro.Puesto) = Bundle().apply {
-        putString("chat", p.chat); putString("nombre", p.nombre); putString("nota", p.nota); putString("que", p.que.name)
+        putString("chat", p.chat); putString("nombre", p.nombre); putString("nota", p.nota); putString("que", p.que.name); putBoolean("dudoso", p.dudoso)
         putStringArray("lineas", p.lineas.toTypedArray()); putStringArray("ids", p.ids.takeLast(MAX_IDS).toTypedArray())
     }
     private fun puesto(b: Bundle?): AvisoLibro.Puesto? = try {
         b?.getString("chat")?.takeIf { AvisoBotones.esChat(it) }?.let { AvisoLibro.Puesto(it, b.getString("nombre") ?: "", b.getStringArray("lineas")?.toList() ?: emptyList(),
-            b.getStringArray("ids")?.toList() ?: emptyList(), b.getString("nota") ?: "", AvisoLibro.Que.valueOf(b.getString("que") ?: "MENSAJE")) }
+            b.getStringArray("ids")?.toList() ?: emptyList(), b.getString("nota") ?: "", AvisoLibro.Que.valueOf(b.getString("que") ?: "MENSAJE"), b.getBoolean("dudoso")) }
     } catch (e: Throwable) { null }
     fun apunta(b: NotificationCompat.Builder, p: AvisoLibro.Puesto) { b.addExtras(Bundle().apply { putBundle(PUESTO, bundle(p)) }) }
 
@@ -52,8 +52,8 @@ object AvisoBotonesHome {
             (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications.filter { it.tag == null }
                 .mapNotNull { n -> puesto(n.notification.extras?.getBundle(PUESTO))?.takeIf { MsgNotifier.notifId(it.chat) == n.id } }
         } catch (e: Throwable) { emptyList() }
-        override fun pinta(p: AvisoLibro.Puesto, deshacer: AvisoLibro.Antes?) = mn.avisoDe(p) { b ->
-            if (deshacer == null) pon(ctx, b, p.chat, p.nombre)
+        override fun pinta(p: AvisoLibro.Puesto, deshacer: AvisoLibro.Antes?): Boolean = mn.avisoDe(p) { b ->
+            if (deshacer == null) pon(ctx, b, p.chat, p.nombre, p.dudoso)
             else {
                 val i = intento(ctx, DESHACER, p.chat, p.nombre).putExtra(UNTIL, deshacer.until); deshacer.p?.let { i.putExtra(ANTES, bundle(it)) }
                 b.addAction(NotificationCompat.Action.Builder(0, texto("nb_undo"), pi(ctx, i)).setShowsUserInterface(false).build())
@@ -62,15 +62,16 @@ object AvisoBotonesHome {
         override fun quita(chat: String) = mn.quitaAvisoDe(chat)
         override fun repinta(chat: String) = mn.repinta(chat)
         override fun ids(chat: String) = mn.book.ids(chat)
-        override fun leido(chat: String) { mn.book.clear(chat) }
+        override fun leido(chat: String, vistos: List<String>) { mn.book.leidos(chat, vistos) }
+        override fun carga() { NetBgHome.loadMuted(ctx); NetBgHome.loadAviso(ctx) }
         override fun oculto(chat: String) = AvisoTexto.oculto(chat)
         // de Android 12 en adelante lo pide él mismo (setAuthenticationRequired)
         override fun bloqueado() = Build.VERSION.SDK_INT < 31 && (ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isDeviceLocked != false
         override fun texto(clave: String) = NativeLang.t(ctx, clave)
         override fun mudo(chat: String) = MutedChats.all()[chat]?.takeIf { MutedChats.alive(it, ahora()) }
         override fun mudos(m: List<AvisoBotones.Mudo>) {
-            val r = AvisoBotones.conMudos(MutedChats.all(), m); MutedChats.set(r)
-            if (NexoBlePlugin.live?.moveFrozen != true) NetBgHome.saveMute(ctx, AtRestKey.store(ctx), r)
+            MutedChats.deAviso(m)
+            if (NexoBlePlugin.live?.moveFrozen != true) NetBgHome.saveMute(ctx, AtRestKey.store(ctx), MutedChats.all())
         }
         override fun enHilo(ms: Long, f: () -> Unit) { hilo.schedule(f, ms, java.util.concurrent.TimeUnit.MILLISECONDS) }
         override fun despierto(ms: Long) {
@@ -84,6 +85,13 @@ object AvisoBotonesHome {
     }
     @Volatile private var uno: AvisoLibro? = null
     fun libro(ctx: Context): AvisoLibro = uno ?: synchronized(this) { uno ?: AvisoLibro(Android(ctx.applicationContext)).also { uno = it } }
+    private val vistos = java.util.concurrent.atomic.AtomicBoolean()
+    /** Un silencio elegido en un aviso que no se pudo guardar en la lista (ilegible) sigue valiendo en el proceso siguiente. En su hilo: quien llama puede tener otro cerrojo. */
+    fun mudosPendientes(ctx: Context) {
+        if (vistos.getAndSet(true)) return
+        val app = ctx.applicationContext ?: ctx
+        hilo.execute { try { libro(app).mudos().let { if (it.isNotEmpty()) MutedChats.deAviso(it) } } catch (e: Throwable) { falla(app, "leer los silencios", e) } }
+    }
     /** Cambió qué chats enseñan su texto: los avisos puestos también. Fuera del hilo de la app: pregunta a Android por cada uno. */
     fun cambianAvisos(ctx: Context) = hilo.execute { try { libro(ctx).cambianAvisos() } catch (e: Throwable) { falla(ctx, "ocultar", e) } }
 
@@ -95,7 +103,7 @@ object AvisoBotonesHome {
 
     fun pon(ctx: Context, b: NotificationCompat.Builder, chat: String, nombre: String, dudoso: Boolean = false) {
         try {
-            NetBgHome.loadMuted(ctx)
+            NetBgHome.loadMuted(ctx); NetBgHome.loadAviso(ctx)
             if (!AvisoBotones.lleva(chat, dudoso)) return
             if (AvisoBotones.llevaResponder(chat)) {
                 val txt = NativeLang.t(ctx, "nb_reply") // Android pone el texto escrito en este intento: por eso es el único que puede cambiar
@@ -114,7 +122,6 @@ object AvisoBotonesHome {
         try {
             val chat = i.data?.schemeSpecificPart ?: ""; val nombre = i.getStringExtra(NOMBRE) ?: ""; val l = libro(ctx)
             if (AvisoBotones.esChat(chat)) {
-                NetBgHome.loadMuted(ctx)
                 when (i.action) {
                     RESPONDER -> { espera = true; l.responde(chat, nombre, RemoteInput.getResultsFromIntent(i)?.getCharSequence(TEXTO)?.toString()?.trim() ?: "", fin) }
                     SILENCIAR -> l.silencia(chat, nombre)

@@ -100,6 +100,15 @@ object MutedChats {
 
     fun set(m: Map<String, Long>) { map = HashMap(m); loaded = true }
     fun set(m: Map<String, Long>, b: Set<String>) { map = HashMap(m); blockedSet = HashSet(b); loaded = true }
+    /** ¿Se puede guardar? No, si lo guardado no se pudo leer: escribir encima borraría los bloqueados, los eliminados y los ocultos. */
+    @Volatile var segura = false
+        private set
+    private val PARTES = setOf("chats", "blocked", "removed", "ocultos"); private val dadas = HashSet<String>()
+    /** La app dio esa parte de la lista. Con todas, lo que se guarda ya no pierde nada. */
+    fun dio(parte: String) { synchronized(dadas) { dadas.add(parte); if (dadas.containsAll(PARTES)) segura = true } }
+    @Volatile private var encima: List<AvisoBotones.Mudo> = emptyList()
+    /** F-196: lo elegido en un aviso y que la app aún no recogió. Sin haber leído la lista vale ya, pero la lista sigue sin saberse. */
+    fun deAviso(m: List<AvisoBotones.Mudo>) { encima = m; val r = AvisoBotones.conMudos(map, m); if (loaded) set(r) else map = r }
     fun all(): Map<String, Long> = map
     fun blocked(): Set<String> = blockedSet
     fun removed(): Set<String> = removedSet
@@ -126,7 +135,7 @@ object MutedChats {
     private fun pastJson() = JSONArray(past.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("p", JSONArray(it.value.toList())) })
     fun setRemoved(r: Set<String>, g: Set<String>) { removedSet = HashSet(r); removedGrpSet = HashSet(g) }
     /** La cuenta se borró del teléfono (NetBgHome.forget): se olvida. */
-    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); comunMap = emptyMap(); sinMnSet = emptySet(); setOcultos(emptyMap(), emptySet()); sinSello = true; loaded = false }
+    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); comunMap = emptyMap(); sinMnSet = emptySet(); setOcultos(emptyMap(), emptySet()); sinSello = true; loaded = false; segura = false; encima = emptyList(); synchronized(dadas) { dadas.clear() } }
 
     /** ¿Contacto bloqueado? (NEXO ID) */
     fun isBlocked(nx: String): Boolean = nx.isNotEmpty() && blockedSet.contains(nx.lowercase())
@@ -238,7 +247,7 @@ object MutedChats {
     fun ensureLoaded(read: () -> String?, now: Long = System.currentTimeMillis()) {
         if (loaded) return
         val text = try { read() } catch (e: Exception) { return }
-        val m = if (text == null) emptyMap() else from(text, now) ?: emptyMap()
-        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setComun(comunFrom(text)); setSinMn(sinMnFrom(text)); sinSello = sinSelloFrom(text); setEvid(blockedFrom(text, "evid")); setOcultos(ocultosFrom(text), emptySet()); set(m, blockedFrom(text)) }
+        val leida = if (text == null) emptyMap() else from(text, now); val m = AvisoBotones.conMudos(leida ?: emptyMap(), encima)
+        if (!loaded) { if (leida != null) segura = true; setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setComun(comunFrom(text)); setSinMn(sinMnFrom(text)); sinSello = sinSelloFrom(text); setEvid(blockedFrom(text, "evid")); setOcultos(ocultosFrom(text), emptySet()); set(m, blockedFrom(text)) }
     }
 }

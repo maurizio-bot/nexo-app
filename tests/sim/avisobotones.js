@@ -7,7 +7,7 @@
 //  B6  «Silenciar» y «Deshacer», con la app viva y cerrada: lo que da la app al arrancar no lo borra;
 //  B7  lo escrito no sale en ningún registro;
 //  B8  el contacto se unió a su NEXO ID nuevo: lo contestado en el aviso viejo le llega (también tras cerrar la app); sin su chat, no se da por
-//      hecho en silencio: el aviso dice que no salió;
+//      hecho en silencio: el aviso lo dice una vez y se guarda; si el contacto vuelve, queda en su barra y no sale sola;
 //  B9  dos al mismo chat y la primera falla: la segunda no se le adelanta;
 //  B10 escrita con el teléfono bloqueado (antes de Android 12): no sale sola, queda en la barra y el chat sigue sin leer.
 // Uso: node avisobotones.js <dir_build>. Imprime AVISOBOTONES {json} y escribe last_logs_avisobotones.txt
@@ -144,8 +144,11 @@ const barra = (p) => { const b = $(p, '#nx-prog-bar'); return b ? b.textContent 
   await pon(v2, 'B otra vez'); await A.win.bleInterface._mergeContactInto(v2, idB); await A.win.vaultFlushAll(); await sleep(300);
   A.win.close(); nA.destroyActivity(); await sleep(300); nA.tocaResponder(v2, 'al unido y cerrada [R8b]'); nA.tocaResponder(v1, 'dos veces unido [R8c]'); nA.load(); A = await boot('A', nA);
   r.B8_cerrada_s = await waitFor(async () => (await has(B, idA, '[R8b]')) && has(B, idA, '[R8c]'), 30000); await waitFor(() => !pend(), 8000);
-  A.win.bleInterface.removeContact(v3, 'prueba'); const s8 = nA.tocaResponder(v3, 'a nadie [R8d]'); await waitFor(() => !pend(), 8000); r.B8_borrado = (nA.avisoNo || []).includes(s8) && !(nA.avisoHechas || []).includes(s8);
-  r.B8_veces = [await cuantos(B, idA, '[R8a]'), await cuantos(B, idA, '[R8b]'), await cuantos(B, idA, '[R8c]')].join(); r.B8_ok = r.B8_unido_s !== null && r.B8_cerrada_s !== null && r.B8_borrado && r.B8_veces === '1,1,1';
+  A.win.bleInterface.removeContact(v3, 'prueba'); const s8 = nA.tocaResponder(v3, 'a nadie [R8d]'); await waitFor(() => (nA.avisoSin || []).includes(s8), 8000); r.B8_borrado = (nA.avisoSin || []).includes(s8) && !(nA.avisoNo || []).includes(s8) && !(nA.avisoHechas || []).includes(s8) && pend() === 1;
+  // si vuelve a ser contacto, no sale sola: queda en la barra de su chat; mientras no, no se repite el aviso
+  const n8 = nA.avisoPide; nA._avisoToca(); await waitFor(() => nA.avisoPide > n8, 8000);
+  await pon(v3, 'Otro'); nA._avisoToca(); await waitFor(() => !pend(), 8000); r.B8_vuelve = nA.avisoNo.includes(s8) && !(nA.avisoHechas || []).includes(s8) && (await cuantos(A, v3, '[R8d]')) === 0; r.B8_una = nA.avisoSin.filter((x) => x === s8).length;
+  r.B8_veces = [await cuantos(B, idA, '[R8a]'), await cuantos(B, idA, '[R8b]'), await cuantos(B, idA, '[R8c]')].join(); r.B8_ok = r.B8_unido_s !== null && r.B8_cerrada_s !== null && r.B8_borrado && r.B8_una === 1 && r.B8_vuelve && r.B8_veces === '1,1,1';
 
   // ---------- B10: con el teléfono bloqueado ----------
   setVisible(A, true); await openChat(A, idB); await closeChat(A); setVisible(A, false);
