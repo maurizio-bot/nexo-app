@@ -51,7 +51,7 @@ async function _readIdentity(pl, subtle, file) {
     var data = JSON.parse(r.content);
     if (!(data && data.priv && data.pub)) throw new Error('sin clave privada o pública');
     var priv = await subtle.importKey('jwk', data.priv, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
-    return { st: 'ok', content: r.content, id: { priv: priv, pubB64: data.pub, sig: await _sigKey(data.priv) } };
+    return { st: 'ok', content: r.content, id: { priv: priv, pubB64: data.pub, sig: await _sigKey(data.priv), at: Number(data.createdAt) || 0 } };
   } catch (e) { return { st: 'fail', err: (e && e.message) || String(e) }; }
 }
 function _paused(err) {
@@ -66,6 +66,9 @@ function _paused(err) {
 }
 // ¿Cifrado en pausa? (la identidad existe pero aún no se pudo leer) → { since, tries, err } o null
 export function e2eIdentityPaused() { return _pause && !_identity ? Object.assign({}, _pause) : null; }
+
+// Cuándo se creó mi identidad (va con ella en la copia de la cuenta); 0 = no se sabe
+export function e2eIdentidadDesde() { return (_identity && _identity.at) || 0; }
 
 // Carga o crea la identidad. Idempotente; en pausa, cada llamada (como mucho una cada 2 s) vuelve a intentar leerla.
 export function initE2E() {
@@ -105,7 +108,7 @@ function _attempt() {
     var pubRaw = new Uint8Array(await subtle.exportKey('raw', kp.publicKey));
     var privJwk = await subtle.exportKey('jwk', kp.privateKey);
     var pubB64 = _bytesToB64(pubRaw);
-    _identity = { priv: kp.privateKey, pubB64: pubB64, sig: await _sigKey(privJwk) };
+    _identity = { priv: kp.privateKey, pubB64: pubB64, sig: await _sigKey(privJwk), at: Date.now() };
     if (canSave) {
       var content = JSON.stringify({ v: 1, priv: privJwk, pub: pubB64, createdAt: Date.now() });
       try { await pl.saveToFile({ filename: IDENTITY_FILE, content: content }); await pl.saveToFile({ filename: IDENTITY_BAK, content: content }); }

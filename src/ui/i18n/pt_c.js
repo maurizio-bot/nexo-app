@@ -174,7 +174,7 @@ export default {
   bg_av_2: "Seu e-mail serve para verificar, com o Google, que é você. Seu número serve para que seus amigos e pessoas próximas encontrem você.",
   bg_av_3: "Quem já tem seu e-mail ou seu número pode buscar você e ver só seu nome e sua foto. Você pode deixar de aparecer quando quiser em Configurações.",
   // F-104: la señal
-  senal_aviso: "Três pessoas ou mais sinalizaram esta conta. Confirme quem é antes de aceitar.",
+  senal_aviso: "Três pessoas ou mais sinalizaram esta conta. Confira quem é antes de aceitar.",
   senal_hoy: "Conta criada hoje",
   senal_dia: "Conta criada há 1 dia",
   senal_dias: "Conta criada há {n} dias",
@@ -184,7 +184,7 @@ export default {
   senal_com: "{n} contatos em comum",
   senal_si: "Bloquear e sinalizar",
   senal_no: "Só bloquear",
-  senal_nota: "Se você também sinalizar e três pessoas fizerem isso, quem receber uma solicitação dessa conta verá um aviso. Não se diz quem sinalizou. Só você pode retirar o seu sinal.",
+  senal_nota: "Você também pode sinalizar. Se três pessoas fizerem isso, quem receber uma solicitação dessa conta verá um aviso. Não se diz quem sinalizou. Só você pode retirar o seu sinal.",
   senal_quitara: "O seu sinal também será retirado.",
   senal_quito: "O seu sinal foi retirado.",
 };

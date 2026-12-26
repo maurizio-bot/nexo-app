@@ -1,7 +1,7 @@
 // Métodos de NetLink: el BUZÓN DE SOLICITUDES (alta por ID, ronda 2779; sellado y firmas, seguridad 07-12 y 3247). Salen de net_link.js
 // (dueño 15-11: archivos de tamaño manejable) y se unen a la clase como sus métodos normales (_mixNetLink).
 import { _nid, _cat, _utf8, _day, _reqScalar, _reqTagPub, _unb64, _reqAesKey, _rnd, _b64, _event, KIND, TTL_MSG } from './net_link_shared.js';
-import { e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
+import { e2eIdentidadDesde, e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { aSuBuzon } from './gw_paso.js'; // F-124
 import { SOLICITUD_DIAS } from '../core/solicitud_dias.js';
@@ -286,5 +286,5 @@ export const netReq = {
     return this._publish(aSuBuzon(ev));
   },
   // F-104: mi sello de fecha, si aún no lo tengo, y las señales que toque poner o quitar
-  senalPide() { senalRepasa(this).catch(function() {}); return pideFecha(this, e2eMyPublicKey()); },
+  senalPide() { senalRepasa(this).catch(function() {}); return pideFecha(this, e2eMyPublicKey(), e2eIdentidadDesde()); },
 };

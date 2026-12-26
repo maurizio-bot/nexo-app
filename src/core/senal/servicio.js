@@ -64,18 +64,19 @@ function _firmado(p, pk, x) { return firmaVale(p, x.f, 'nexo-fecha-1|' + huella(
 /** Mi sello { d, f }, si es de esta identidad. null = no hay. */
 export function selloMio(pk) { var x = _s().sd; return pk && selloOk(x) && x.h === huella(pk) ? { d: x.d, f: x.f } : null; }
 
-/** Pide mi sello si falta. Una vez: con él ya no pregunta; sin publicar, una vez al día. */
-export function pideFecha(net, pk) {
+/** Pide mi sello si falta. Una vez: con él ya no pregunta; sin publicar, una vez al día. desde: cuándo se creó mi identidad. Si el sello dice
+ *  un día bastante posterior, diría que mi cuenta es nueva sin serlo: no se usa ni se vuelve a pedir, y quien reciba verá que no se sabe. */
+export function pideFecha(net, pk, desde) {
   if (_pide || !pk || selloMio(pk)) return _pide || Promise.resolve();
-  _pide = _pideYa(net, pk).catch(function() {}).then(function() { _pide = null; });
+  _pide = _pideYa(net, pk, desde).catch(function() {}).then(function() { _pide = null; });
   return _pide;
 }
-async function _pideYa(net, pk) {
+async function _pideYa(net, pk, desde) {
   _s(); await _carga;
-  var st = _s(), ya = Date.now(); if (selloMio(pk) || (st.no && ya < st.no && st.no - ya <= ESPERA_NO_MS)) return;
+  var st = _s(), ya = Date.now(); if (selloMio(pk) || st.tarde === huella(pk) || (st.no && ya < st.no && st.no - ya <= ESPERA_NO_MS)) return;
   var r = await senalPregunta(net, { fecha: huella(pk) }); if (!r) return;
   var x = { d: r.d.d, f: r.d.f, h: huella(pk) }, p = r.d.p; st = _s();
-  if (selloOk(x) && P_RE.test(p) && await _firmado(p, pk, x)) { st.sd = x; st.p = p; delete st.no; } else st.no = Date.now() + (r.status ? ESPERA_NO_MS : ESPERA_RED_MS);
+  if (selloOk(x) && P_RE.test(p) && await _firmado(p, pk, x)) { if (x.d !== 'antes' && !(desde >= Date.parse(x.d) - 2 * DIA)) st.tarde = x.h; else st.sd = x; st.p = p; delete st.no; } else st.no = Date.now() + (r.status ? ESPERA_NO_MS : ESPERA_RED_MS);
   _guarda();
 }
 

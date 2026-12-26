@@ -380,18 +380,20 @@ async function turnReply(env, body) {
 }
 
 // F-104 (dueño 26-12): LA SEÑAL.
-//   { fecha: <huella de la cuenta, 64 hex> } → { ok, d, f, p }: sello de fecha. d = el día de hoy, o 'antes' los primeros 14 días desde la
-//   primera petición (las cuentas que ya existían no son nuevas); f = firma del servicio sobre 'nexo-fecha-1|huella|d'; p = su clave pública.
+//   { fecha: <huella de la cuenta, 64 hex> } → { ok, d, f, p }: sello de fecha. d = el día de hoy, o 'antes' hasta SENAL_ANTES_HASTA (las cuentas
+//   que ya existían no son nuevas; sin esa fecha, 503); f = firma del servicio sobre 'nexo-fecha-1|huella|d'; p = su clave pública.
 //   { senal: { k, m, f }, c } → señalar. k = clave de la cuenta señalada; m = marca de la pareja; f = firma de k sobre 'nexo-vale-1|k|m' (la dio ella
 //   misma en su solicitud: sin haber recibido una no se puede). c = candado, el resumen de un secreto. Cada marca cuenta una sola vez.
 //   { quita: { k, m }, s } → quitarla con el secreto s de su candado. Las dos contestan lo mismo hubiera o no: no sirven para averiguar nada.
 //   { mira: <2 primeras letras de la huella> } → { ok, l, p }: las cuentas de ese grupo con SENAL_MIN personas o más (letras 3 a 14 de su huella).
 // Se guarda, hasta que se quite: huella de la señalada, marca y candados. Ni quién señala, ni cuándo, ni la IP. Del sello de fecha no se guarda
-// nada: solo, una vez, cuándo empezó el servicio. La clave de firma sale de la del servicio: no hay que poner otro secreto.
-const SENAL_ANTES_MS = 14 * 86400000, SENAL_IP_MAX = 100, HUELLA_RE = /^[0-9a-f]{64}$/;
+// nada. La clave de firma sale de la del servicio: no hay que poner otro secreto.
+// AL PEGAR ESTE ARCHIVO: poner aquí la fecha de ese día + 14 días ('2027-01-15'). Hasta ella los sellos dicen «de antes»; ya no se cambia. Vacía: no da sellos.
+const SENAL_ANTES_HASTA = '';
+const SENAL_IP_MAX = 100, HUELLA_RE = /^[0-9a-f]{64}$/;
 const SENAL_MIN = 3, CANDADOS_MAX = 8, SENAL_MIRA_MS = 5 * 60000, SENAL_LISTA_MAX = 5000, B32_RE = /^[A-Za-z0-9+/]{43}=$/, CLAVE_RE = /^[A-Za-z0-9+/]{87}=$/, FIRMA_RE = /^[A-Za-z0-9+/]{86}==$/;
 const senalMirado = new Map(); // grupo → { t, l }: preguntas seguidas no gastan objeto
-let senalFirma = null, senalIni = 0; // { de, priv, p }
+let senalFirma = null; // { de, priv, p }
 const b64De = (u) => btoa(String.fromCharCode(...u));
 async function senalClave(env) {
   const de = await claveServicio(env); if (!de) return null;
@@ -410,8 +412,7 @@ async function senalClave(env) {
 async function senalDo(env, name, op) {
   return (await env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName(name)).fetch('https://guard/', { method: 'POST', body: JSON.stringify(op) })).json();
 }
-export async function senalOp(st, op, now) {
-  if (op.sn === 'ini') { let v = await st.get('ini'); if (!v) await st.put('ini', v = now); return { ok: true, ini: v }; }
+export async function senalOp(st, op) {
   if (op.sn === 'mira') return { ok: true, l: [...(await st.list({ prefix: 'a:', limit: SENAL_LISTA_MAX })).keys()].map((k) => k.slice(4, 16)) };
   const kv = 'v:' + op.h + ':' + op.m, kn = 'n:' + op.h, ka = 'a:' + op.h, l = (await st.get(kv)) || [];
   if (op.sn === 'pon') {
@@ -457,9 +458,9 @@ async function senalReply(env, body, ip) {
   }
   if (typeof h !== 'string' || !HUELLA_RE.test(h)) return reply({ error: 'petición no válida' }, { status: 400 });
   const c = await senalClave(env); if (!c) return reply({ error: 'sin señal' }, { status: 503 });
-  if (!senalIni) senalIni = (await senalDo(env, 'nexo-senal-v1', { sn: 'ini' })).ini || 0;
-  if (!senalIni) return reply({ error: 'sin señal' }, { status: 503 });
-  const d = now - senalIni < SENAL_ANTES_MS ? 'antes' : diaDe(now);
+  const hasta = Date.parse(env.SENAL_ANTES_HASTA !== undefined ? env.SENAL_ANTES_HASTA : SENAL_ANTES_HASTA);
+  if (!hasta) return reply({ error: 'sin señal' }, { status: 503 });
+  const d = now < hasta ? 'antes' : diaDe(now);
   const f = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, c.priv, enc('nexo-fecha-1|' + h + '|' + d)));
   return reply({ ok: true, d, f: b64De(f), p: c.p }, { headers: { 'Cache-Control': 'no-store' } });
 }
@@ -474,7 +475,7 @@ export class WakeGuard {
   async fetch(request) {
     let op = {}; try { op = await request.json(); } catch (e) {}
     const st = this.state.storage;
-    if (op.sn) return Response.json(await senalOp(st, op, Date.now()));
+    if (op.sn) return Response.json(await senalOp(st, op));
     if (op.stats || op.statsGet) return Response.json(await statsOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
     if (op.t) {
       const t = await turnOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op);

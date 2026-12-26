@@ -184,7 +184,7 @@ export default {
   senal_com: "{n} contacts en commun",
   senal_si: "Bloquer et signaler",
   senal_no: "Bloquer seulement",
-  senal_nota: "Si tu signales aussi et que trois personnes le font, ceux qui recevront une demande de ce compte verront un avertissement. On ne dit pas qui a signalé. Toi seul peux retirer ton signalement.",
+  senal_nota: "Tu peux aussi signaler. Si trois personnes le font, ceux qui reçoivent une demande de ce compte verront un message. On ne dit pas qui a signalé. Toi seul peux retirer ton signalement.",
   senal_quitara: "Ton signalement sera aussi retiré.",
   senal_quito: "Ton signalement a été retiré.",
 };

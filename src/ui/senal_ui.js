@@ -5,7 +5,7 @@
 import { t } from './i18n.js';
 import { fechaDe } from '../core/senal/servicio.js';
 import { puedeSenalar, senala, senalada, senalado } from '../core/senal/senalar.js';
-import { _getBLEContacts } from './ble_helpers.js';
+import { _getBLEContacts, _vaultLoadMessages } from './ble_helpers.js';
 
 function _n(id) { return String(id || '').toLowerCase().trim(); }
 function _num(n, k0, d0, k1, d1, k, d) { return n === 0 ? t(k0, d0) : n === 1 ? t(k1, d1) : t(k, d).replace('{n}', String(n)); }
@@ -18,10 +18,21 @@ function _linea(caja, cls, color, texto) {
   var d = document.createElement('div'); d.className = cls; d.style.cssText = 'font-size:12px;margin-top:3px;white-space:normal;color:' + color + ';';
   d.textContent = texto; caja.appendChild(d);
 }
+var _hablado = new Map(); // nx → ¿hay mensajes suyos guardados? (se mira una vez; mientras no se sabe, no se pone la fecha)
+/** A quien ya es contacto o ya habló conmigo no se le pone desde cuándo tiene cuenta. */
+function _conocido(id, alSaber) {
+  if (_getBLEContacts().some(function(c) { return _n(c.nexoId || c.deviceUUID) === id; })) return true;
+  if (!_hablado.has(id)) {
+    if (_hablado.size > 200) _hablado.clear();
+    _hablado.set(id, true);
+    Promise.resolve(_vaultLoadMessages(id)).then(function(l) { return !!(l && l.length); }, function() { return false; }).then(function(si) { _hablado.set(id, si); if (!si) alSaber(); });
+  }
+  return _hablado.get(id);
+}
 function _pinta(caja, net, req, alSaber) {
   caja.textContent = '';
   if (senalada(net, req, alSaber)) _linea(caja, 'ble-req-senal', '#ffb74d', t('senal_aviso', 'Tres personas o más señalaron esta cuenta. Confirma quién es antes de aceptar.'));
-  _linea(caja, 'ble-req-datos', 'var(--nx-muted)', [_fecha(fechaDe(req, alSaber)), _comun(net.comunDe(req))].filter(Boolean).join(' · '));
+  _linea(caja, 'ble-req-datos', 'var(--nx-muted)', [_conocido(_n(req.id), alSaber) ? '' : _fecha(fechaDe(req, alSaber)), _comun(net.comunDe(req))].filter(Boolean).join(' · '));
 }
 
 /** Los renglones de la solicitud. Al saberse algo se cambian solo ellos, en la lista y en el panel: no se repinta nada más. */

@@ -174,7 +174,7 @@ export default {
   bg_av_2: "La tua email serve a verificare, con Google, che sei tu. Il tuo numero serve perché i tuoi amici e le persone a te vicine ti trovino.",
   bg_av_3: "Chi ha già la tua email o il tuo numero può cercarti e vedere solo il tuo nome e la tua foto. Puoi smettere di comparire quando vuoi in Impostazioni.",
   // F-104: la señal
-  senal_aviso: "Tre o più persone hanno segnalato questo account. Verifica chi è prima di accettare.",
+  senal_aviso: "Tre o più persone hanno segnalato questo account. Controlla chi è prima di accettare.",
   senal_hoy: "Account creato oggi",
   senal_dia: "Account creato 1 giorno fa",
   senal_dias: "Account creato {n} giorni fa",
@@ -184,7 +184,7 @@ export default {
   senal_com: "{n} contatti in comune",
   senal_si: "Blocca e segnala",
   senal_no: "Blocca soltanto",
-  senal_nota: "Se inoltre segnali e lo fanno tre persone, chi riceve una sua richiesta vedrà un avviso. Non si dice chi ha segnalato. Solo tu puoi togliere la tua segnalazione.",
+  senal_nota: "Puoi anche segnalare. Se lo fanno tre persone, chi riceve una sua richiesta vedrà un avviso. Non si dice chi ha segnalato. Solo tu puoi togliere la tua segnalazione.",
   senal_quitara: "Verrà tolta anche la tua segnalazione.",
   senal_quito: "La tua segnalazione è stata tolta.",
 };
