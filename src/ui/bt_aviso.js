@@ -5,6 +5,12 @@
  * desde el diálogo o desde los ajustes rápidos (aviso nativo onBluetoothStateChanged, ble_connections.js _onBtState). Vale para todo lo
  * que busca: «Buscar» de «Agregar», «Cerca de ti» de la lista vacía y el paso «cerca» de la guía (todos pasan por toggleScan).
  * Prueba: tests/sim/btaviso.js.
+ *
+ * F-207 (dueño 26-12): EL LETRERO DE LA LISTA («Enciende el Bluetooth para hablar con teléfonos cercanos»), TAMBIÉN EN EL CHAT. Con el
+ * Bluetooth apagado y (sin internet, o con un mensaje mío a ese contacto sin ✓✓ pasado el margen de siempre, _calAckWaitMs) sale arriba del
+ * chat, con el mismo aspecto (.nx-aviso-warn). No flota: ocupa su sitio entre la cabecera y los mensajes, así no tapa nada. Se queda hasta
+ * que se encienda o la persona lo cierre (cerrado, no vuelve en esa visita). El estado ya se sabe (_btOffLogged): no se escanea para esto.
+ * En un grupo sale solo sin internet; en «Notas» nunca. Prueba: tests/sim/btchat.js.
  */
 import { t } from './i18n.js';
 
@@ -36,6 +42,23 @@ export function btBuscarAlEncender(bi) {
   return ok;
 }
 
+/** El botón «Activar Bluetooth»: el diálogo de Android; con «No» se puede volver a tocar. */
+function _alEncender(bi, on) {
+  on.onclick = function() {
+    var pl = bi.nativePlugin;
+    on.disabled = true;
+    if (!pl || typeof pl.requestEnableBluetooth !== 'function') { // APK sin el método: que lo encienda a mano (el aviso nativo hace el resto)
+      on.textContent = t('bt_aviso_manual', 'Enciéndelo desde los ajustes rápidos');
+      return;
+    }
+    Promise.resolve(pl.requestEnableBluetooth({})).then(function(r) {
+      if (r && r.enabled) { console.log('[BT_AVISO] El usuario encendió el Bluetooth desde el aviso'); return; } // onBluetoothStateChanged → busca
+      on.disabled = false;
+      console.log('[BT_AVISO] El diálogo de Android se cerró sin encender el Bluetooth');
+    }).catch(function() { on.disabled = false; });
+  };
+}
+
 /** Bluetooth apagado al buscar: aviso con «Activar Bluetooth»; al encenderse, se busca sola. */
 export function btOffAviso(bi) {
   if (!bi || typeof document === 'undefined') return;
@@ -51,18 +74,73 @@ export function btOffAviso(bi) {
   var no = _el('button', 'bn', t('bt_aviso_no', 'Ahora no')); no.id = 'nx-btaviso-no';
   ov.append(on, no);
   no.onclick = function() { bi._btScanWanted = 0; btAvisoCerrar(); };
-  on.onclick = function() {
-    var pl = bi.nativePlugin;
-    if (!pl || typeof pl.requestEnableBluetooth !== 'function') { // APK sin el método: que lo encienda a mano (el aviso nativo hace el resto)
-      on.disabled = true; on.textContent = t('bt_aviso_manual', 'Enciéndelo desde los ajustes rápidos');
-      return;
-    }
-    on.disabled = true;
-    Promise.resolve(pl.requestEnableBluetooth({})).then(function(r) {
-      if (r && r.enabled) { console.log('[BT_AVISO] El usuario encendió el Bluetooth desde el aviso'); return; } // onBluetoothStateChanged → busca
-      on.disabled = false;
-      console.log('[BT_AVISO] El diálogo de Android se cerró sin encender el Bluetooth');
-    }).catch(function() { on.disabled = false; });
-  };
+  _alEncender(bi, on);
   document.body.appendChild(ov);
 }
+
+// ---------- F-207: el letrero de la lista, dentro del chat ----------
+var _chat = null; // { nx, grupo, cerrado, reloj } del chat abierto
+
+/** El texto del letrero. Lo de «por internet sigues conectado», solo si es verdad. */
+export function btOffTexto(bi) {
+  return bi._sinInternet() ? t('bt_off_hint_corto', 'Enciende el Bluetooth para hablar con teléfonos cercanos.')
+    : t('bt_off_hint', 'Enciende el Bluetooth para hablar con teléfonos cercanos. Por internet sigues conectado.');
+}
+
+// Quitarlo o ponerlo cambia el alto de los mensajes: si se estaba viendo el último, se sigue viendo
+function _sinMover(fn) {
+  var mc = document.getElementById('messages-container'), abajo = mc && mc.scrollHeight - mc.scrollTop - mc.clientHeight < 40;
+  fn(mc);
+  if (abajo) mc.scrollTop = mc.scrollHeight;
+}
+function _quitaDelChat() { var e = document.getElementById('nx-btchat'); if (e) _sinMover(function() { e.remove(); }); return !!e; }
+function _ponEnChat(bi) {
+  if (document.getElementById('nx-btchat')) return;
+  var corto = [t('bt_off_hint_corto', 'Enciende el Bluetooth para hablar con teléfonos cercanos.'), t('bt_off_hint', '')];
+  Array.prototype.forEach.call(document.querySelectorAll('.nx-aviso-warn'), function(x) { if (corto.indexOf(x.textContent) >= 0) x.remove(); }); // el corto dice lo mismo y taparía la cabecera
+  var e = _el('div', 'nx-aviso nx-aviso-warn'); e.id = 'nx-btchat'; e.setAttribute('role', 'status');
+  e.appendChild(_el('div', 'bc-t', corto[0]));
+  var fila = _el('div', 'bc-b'), on = _el('button', 'bc-on', t('bt_aviso_on', 'Activar Bluetooth')), no = _el('button', 'bc-no', t('close', 'Cerrar'));
+  on.id = 'nx-btchat-on'; no.id = 'nx-btchat-no'; on.type = no.type = 'button';
+  _alEncender(bi, on);
+  no.onclick = function() { if (_chat) _chat.cerrado = true; _quitaDelChat(); };
+  fila.append(on, no); e.appendChild(fila);
+  _sinMover(function(mc) { if (mc && mc.parentNode) mc.parentNode.insertBefore(e, mc); });
+  console.log('[BT_AVISO] Bluetooth apagado: letrero en el chat de ' + _chat.nx); // i18n-ok: registro para el diagnóstico
+}
+
+/** ¿Toca el letrero en el chat abierto? Se mira al entrar, al mandar, al cambiar la red y al apagarse o encenderse. true = ya está puesto */
+export function btChatMira(bi) {
+  var c = _chat;
+  if (!c || !bi || typeof document === 'undefined') return false;
+  if (!bi._btOffLogged) { _quitaDelChat(); return false; }
+  if (c.cerrado) return false;
+  if (document.getElementById('nx-btchat')) return true;
+  if (bi._sinInternet()) { _ponEnChat(bi); return true; }
+  if (c.grupo || c.reloj) return false;
+  // con internet: solo si algo mío para este contacto no le está llegando; si aún es reciente, se vuelve a mirar al cumplirse el margen
+  bi._pendingAgeOf(c.nx).then(function(edad) {
+    if (_chat !== c || c.cerrado || c.reloj || !bi._btOffLogged || edad < 0) return;
+    var falta = bi._calAckWaitMs() - edad;
+    if (falta <= 0) { _ponEnChat(bi); return; }
+    c.reloj = setTimeout(function() { c.reloj = 0; if (_chat === c) btChatMira(bi); }, falta + 50);
+  });
+  return false;
+}
+
+/** El contacto del chat abierto (para buscarlo a él al encenderse), o '' */
+export function btChatContacto() { return _chat && !_chat.grupo ? _chat.nx : ''; }
+
+export function btChatInstall(bi) {
+  window.addEventListener('nexo:ble:openChat', function(e) {
+    var d = (e && e.detail) || {}, k = d.contact || {}, nx = String(d.contactId || k.nexoId || k.deviceUUID || '').toLowerCase().trim(), grupo = d.transport === 'group';
+    if (_chat && _chat.nx === nx) return; // el mismo chat otra vez: sigue siendo la misma visita
+    _sal();
+    if (d.source === 'notas' || !(grupo || /^nx[0-9a-z]{8}$/.test(nx)) || nx === String(bi.localNexoId || '').toLowerCase()) return;
+    _chat = { nx: nx, grupo: grupo, cerrado: false, reloj: 0 };
+    btChatMira(bi);
+  });
+  window.addEventListener('nexo:ble:closeChat', _sal);
+  window.addEventListener('nexo:msg:sent', function() { setTimeout(function() { btChatMira(bi); }, bi._calAckWaitMs() + 100); }); // ya guardado y con su margen cumplido
+}
+function _sal() { if (_chat) clearTimeout(_chat.reloj); _chat = null; _quitaDelChat(); }
