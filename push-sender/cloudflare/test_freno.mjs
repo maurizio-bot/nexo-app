@@ -38,7 +38,7 @@ function nube(conf) {
     if (!objs.has(id)) {
       const m = new Map(), o = { m, alarma: null };
       const st = { get: async (k) => structuredClone(m.get(k)), put: async (k, v) => { filas++; m.set(k, structuredClone(v)); }, delete: async (k) => { filas++; return m.delete(k); },
-        getAlarm: async () => o.alarma, setAlarm: async (t) => { if (conf && conf.sinAlarma) throw new Error('sin cupo'); filas++; o.alarma = Number(t); }, deleteAlarm: async () => { o.alarma = null; } };
+        list: async () => new Map([...m].map(([k, v]) => [k, structuredClone(v)])), getAlarm: async () => o.alarma, setAlarm: async (t) => { if (conf && conf.sinAlarma) throw new Error('sin cupo'); filas++; o.alarma = Number(t); }, deleteAlarm: async () => { o.alarma = null; } };
       o.g = new WakeGuard({ storage: st }, env); objs.set(id, o);
     }
     return { fetch: (u, init) => conf && conf.objetoCaido ? Promise.reject(new Error('sin cupo')) : objs.get(id).g.fetch(new Request(u, init)) };

@@ -173,6 +173,30 @@ export async function sueltaToque(st, env, now) {
   const x = (p.x || 0) + 1, at = now + (x <= 5 ? GUARDADO_OTRA_MS : GUARDADO_LENTO_MS);
   await st.setAlarm(at); await st.put('p', { ...p, at, x });
 }
+// Lo vencido se borra (26-12): la misma alarma del teléfono (solo hay una) quita las horas de los toques a los 5 min del último, los boletos
+// retirados al cumplir TICKET_MAX_S y lo del servidor de paso al acabar su día. El guardado manda: mientras espera, su alarma y su hora no se
+// tocan. El toque no escribe nada de más: esto va después de mandar el guardado (2 filas por toque suelto; 1 por guardado conversando).
+const ultima = (arr, f) => Math.max(0, ...(Array.isArray(arr) ? arr : []).map(f).filter(Number.isFinite));
+export async function limpiaVencido(st, now) {
+  const todo = await st.list(), espera = todo.has('p'), quita = []; let prox = Infinity, paso = 0;
+  for (const [k, v] of todo) {
+    let vence;
+    if (k === 'h:wake' || k === 'h:seal') { if (espera && k === 'h:wake') continue; vence = ultima(v, (x) => x[0]) + WINDOW_MS; } // el guardado lleva esa hora en g
+    else if (k.startsWith('rv:')) vence = v.until;
+    else if (k === 'tc') vence = ultima(v, (c) => c.exp);
+    else if (k === 'tts') vence = ultima(v, (c) => c.ts * 1000) + TURN_SKEW_S * 1000 + 5000;
+    else if (k === 'td') vence = Date.parse(v.dia) + 86400000;
+    else continue;
+    if (!(vence > now)) quita.push(k); else if (k[0] === 't') paso = Math.max(paso, vence); else prox = Math.min(prox, vence);
+  }
+  if (paso) prox = Math.min(prox, paso); // lo del servidor de paso, todo de una vez: una alarma y no tres
+  if (!espera && prox < Infinity) await st.setAlarm(prox);
+  for (const k of quita) await st.delete(k);
+}
+/** Que haya una alarma que limpie: si no hay ninguna (lo que dejó la versión de antes) o, con pronto, si la que hay queda lejos. */
+async function programaLimpieza(st, now, pronto) {
+  try { const a = await st.getAlarm(); if (a === null || (pronto && a > now + WINDOW_MS)) await st.setAlarm(now + WINDOW_MS); } catch (e) {} // sin cupo: lo hará el siguiente toque
+}
 // S11 (14A, diseño 16 E3): cuántos toques llegan de cada tipo por día (crudo / s1 / s2, y peticiones de sello y retiros), en UN objeto
 // global aparte (no en el de cada token: hay que sumarlos todos). Sin tokens ni ids: solo cuentas. Con crudo + s1 = 0 durante 7 días
 // (o el 18-12) el dueño pone ONLY_TICKETS = "1". Se leen con POST { "stats": 1 } (últimos 14 días).
@@ -358,14 +382,22 @@ async function turnReply(env, body) {
 // El Durable Object: uno por token (por su huella), con su almacenamiento propio. Declarado en wrangler.toml (se crea al publicar).
 export class WakeGuard {
   constructor(state, env) { this.state = state; this.env = env; }
-  async alarm() { this.vuela = true; try { await sueltaToque(this.state.storage, this.env, Date.now()); } finally { this.vuela = false; } }
+  async alarm() {
+    this.vuela = true; try { await sueltaToque(this.state.storage, this.env, Date.now()); } finally { this.vuela = false; }
+    const st = this.state.storage; try { await limpiaVencido(st, Date.now()); } catch (e) { await programaLimpieza(st, Date.now()); }
+  }
   async fetch(request) {
     let op = {}; try { op = await request.json(); } catch (e) {}
     const st = this.state.storage;
     if (op.stats || op.statsGet) return Response.json(await statsOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
-    if (op.t) return Response.json(await turnOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
+    if (op.t) {
+      const t = await turnOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op);
+      if (op.t === 'pide' || op.t === 'anota') await programaLimpieza(st, Date.now()); // solo el objeto del teléfono; el de todos, no
+      return Response.json(t);
+    }
     const r = await guardOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op);
     if (op.tok && (r.ok || r.why === 'tope')) r.guarda = await guardaToque(st, this.env, op.tok, Date.now(), !r.ok, this.vuela);
+    if (!r.guarda) await programaLimpieza(st, Date.now(), r.ok && op.op !== 'revoke'); // con guardado ya hay alarma
     return Response.json(r);
   }
 }
