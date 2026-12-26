@@ -19,7 +19,7 @@ globalThis.fetch = async (url, init) => {
 function fakeNs() {
   const objs = new Map();
   return { idFromName: (n) => n, get: (id) => {
-    if (!objs.has(id)) { const m = new Map(); objs.set(id, new WakeGuard({ storage: { get: async (k) => { gasto.lecturas++; return m.get(k); }, put: async (k, v) => { gasto.escrituras++; m.set(k, v); } } })); }
+    if (!objs.has(id)) { const m = new Map(); objs.set(id, new WakeGuard({ storage: { setAlarm: async () => {}, delete: async (k) => m.delete(k), get: async (k) => { gasto.lecturas++; return m.get(k); }, put: async (k, v) => { gasto.escrituras++; m.set(k, v); } } }, env)); }
     return { fetch: (u, init) => { gasto.guardian++; return objs.get(id).fetch(new Request(u, init)); } };
   } };
 }

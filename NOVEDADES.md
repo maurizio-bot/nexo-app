@@ -16,22 +16,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Contesta desde el aviso: toca «Responder» y escribe ahí mismo, sin abrir la app. Si Nexbeat está cerrado del todo, tu respuesta sale al abrirlo.
 - «Silenciar» en el aviso calla ese chat 8 horas, y puedes deshacerlo.
+- La app gasta menos en avisos repetidos para despertarse.
 </es-419>
 <it-IT>
 - Rispondi dalla notifica: tocca «Rispondi» e scrivi lì, senza aprire l’app. Se Nexbeat è del tutto chiuso, la risposta parte quando lo apri.
 - «Silenzia» nella notifica zittisce quella chat per 8 ore, e puoi annullare.
+- L’app spreca meno in risvegli ripetuti.
 </it-IT>
 <en-US>
 - Reply from the notification: tap “Reply” and type right there, without opening the app. If Nexbeat is fully closed, your reply goes out when you open it.
 - “Mute” in the notification silences that chat for 8 hours, and you can undo it.
+- The app wastes less on repeated wake-ups.
 </en-US>
 <pt-BR>
 - Responda pela notificação: toque em “Responder” e escreva ali mesmo, sem abrir o app. Se o Nexbeat estiver totalmente fechado, a resposta sai quando você o abrir.
 - “Silenciar” na notificação cala essa conversa por 8 horas, e dá para desfazer.
+- O app gasta menos com despertares repetidos.
 </pt-BR>
 <fr-FR>
 - Réponds depuis la notification : touche « Répondre » et écris sur place, sans ouvrir l’app. Si Nexbeat est complètement fermé, ta réponse part à son ouverture.
 - « Silencieux » dans la notification coupe ce chat pendant 8 heures, et tu peux annuler.
+- L’app gaspille moins en réveils répétés.
 </fr-FR>
 <!-- /APK -->
 
