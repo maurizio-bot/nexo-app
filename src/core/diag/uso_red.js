@@ -9,7 +9,7 @@ var MTU = 1400, BLOB = '"kind":1064'; // el de net_link_shared.js (los trozos de
 var CAUSAS = { latido: 'latido de la red local', local: 'mensajes por la red local', busca: 'buscar en la red local', directo: 'archivos de teléfono a teléfono', rele_app: 'relés de la app', rele: 'relés del nativo', prestado: 'internet prestado', buzon: 'buzón de archivos', app: 'actualizaciones', llamada: 'llamadas' }; // i18n-ok: texto para el desarrollador
 var DENTRO = { respaldo: 'respaldo', llamadas: 'llamadas' }; // i18n-ok: texto para el desarrollador
 var LOCALES = { latido: 1, local: 1, busca: 1, directo: 1 }; // siempre por Wi-Fi, aunque la red del teléfono sean los datos (un Wi-Fi sin internet)
-var acu = {}, tope = 3;
+var acu = {}, tope = 6, lecturas = 0;
 function _suma(o, c, paq, bytes) { var a = o[c] || (o[c] = [0, 0]); a[0] += paq; a[1] += bytes; }
 function _paq(bytes) { return 1 + Math.floor(Math.max(0, bytes - 1) / MTU); }
 
@@ -30,6 +30,10 @@ export function redDentro(clase, bytes) {
 }
 /** Lo contado en la app desde la última vez */
 export function redToma() { var a = acu; acu = {}; return a; }
+
+/** F-211: un historial de chat leído del disco con la app a la vista (vault_messages.js). Solo cuántos */
+export function lecturaNota() { if (typeof document === 'undefined' || document.visibilityState !== 'hidden') lecturas++; }
+export function lecturaToma() { var n = lecturas; lecturas = 0; return n; }
 
 function _crece(a, b, nuevo) { a = a || 0; b = b || 0; return nuevo || b < a ? b : b - a; } // una cuenta que volvió a empezar: vale entera
 /** Lo que creció entre dos muestras {rx, tx, prx, ptx, med}; null si falta el dato. Si el proceso (o el teléfono) arrancó de nuevo, sus cuentas empiezan de cero. */

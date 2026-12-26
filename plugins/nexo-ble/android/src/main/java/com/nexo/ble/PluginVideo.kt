@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit
 //  c2: entrada y salidas de caché se borran al terminar, fallar o cancelar; al cargar el plugin se barre la carpeta (tcSweepOnLoad).
 //  c3: límites ANTES de empezar (entrada, dimensiones, duración); Transformer exige un Looper: se crea y arranca en el hilo principal
 //      (patrón oficial) y se espera en el hilo propio; cancelTranscode corta de verdad (Transformer.cancel) y las trabajos en cola.
-private val tcExec = Executors.newSingleThreadExecutor()
+private val tcExec = Executors.newSingleThreadExecutor(hilosDe("nexo-video"))
 private val tcMain = Handler(Looper.getMainLooper())
 // r2 (7): la cancelación es POR ID (ya no global): el id cancelado se anota y ni sus trozos (put) ni su trabajo en cola vuelven a correr;
 // el trabajo de otro vídeo no se toca. Se guarda un máximo de 256 ids (los más viejos salen primero).
