@@ -8,7 +8,7 @@
  * esquina; tocarla cambia cuál se ve en grande), girar la cámara, y tocar la pantalla oculta o muestra los controles (se
  * ocultan solos a los 5 s). "Conexión inestable" si la voz del otro deja de llegar unos segundos.
  */
-import { callEndedBg } from './call_bg.js';
+import { esOculto } from './chats_ocultos.js'; import { callEndedBg } from './call_bg.js';
 import { isStoreBuild } from './store_flag.js';
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { paintAvatar } from './avatar.js';
@@ -109,7 +109,7 @@ function _audioMode(on) {
     var cst = on && _calls() ? _calls().state() : null; // 03-12: «ear» = voz (no vídeo): con el altavoz, al oído pasa solo al auricular
     // 03-12 (dueño): con quién y desde cuándo, para el aviso «En llamada» con su tiempo fuera de la app (Kotlin callNotif)
     var inf = on ? callInfo('1') : null;
-    if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _speaker, ear: !!on && !(cst && cst.video), who: (inf && inf.name) || '', since: (inf && inf.since) || 0, video: !!(cst && cst.video) }).then(function(r) {
+    if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _speaker, ear: !!on && !(cst && cst.video), who: (cst && esOculto(cst.nx) ? 'Nexbeat' : inf && inf.name) || '', since: (inf && inf.since) || 0, video: !!(cst && cst.video) }).then(function(r) {
       if (!on) callEndedBg(_bi()); // 3318
       // Ronda 2761: al diagnóstico por dónde sale el sonido y con qué volumen (el audio de la llamada sale como multimedia);
       // ronda 2770: si el micrófono sigue con la pantalla bloqueada u otra app (servicio de micrófono del nativo) y si

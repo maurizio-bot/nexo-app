@@ -4,6 +4,7 @@
  * configurable: tu cuenta Fénix/cambiar de teléfono, seguridad, avisos, llamadas/tono, internet, diagnóstico). El
  * gesto secreto (dibujar la «N») vive ahora en AJUSTES. Lo que usa del resto de la app se lo da main.js con profileUse().
  */
+import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { haptic, hapticMode, setHapticMode } from './haptics.js'; // NEXO Touch (2968): ajuste «Vibración al tocar»
 import { securitySectionHtml, renderSecuritySection } from './app_lock.js';
 import { _diagnosticText } from './diag.js';
@@ -276,6 +277,7 @@ function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function
 function _commonInner(nx, online) {
   var ids = null; try { ids = getCommonContacts(nx); } catch (e) {}
   if (ids == null) return '<div class="nx-sub">' + (online ? t('psi_calc', 'Calculando contactos en común…') : t('psi_offline', 'Se calculará cuando se conecten.')) + '</div>';
+  ids = sinOcultos(ids, _normId);
   if (!ids.length) return '<div class="nx-sub">' + t('psi_none', 'Ningún contacto en común.') + '</div>';
   var all = _getBLEContacts();
   return ids.map(function (id) {
@@ -488,7 +490,7 @@ function _openSettings(fromProfile) {
   if (pvBox) { pvBox.checked = presenciaOn(); pvBox.onchange = function() { setPresencia(pvBox.checked); }; }
   tecladoAjuste(sheet); // D-3
   // Bloqueo (24-11): la lista de contactos bloqueados, con «Desbloquear» en cada uno
-  paintBlockedList(sheet.querySelector('#nexo-blocked-list'), blockedIds(), function (nx) {
+  paintBlockedList(sheet.querySelector('#nexo-blocked-list'), sinOcultos(blockedIds(), _normId), function (nx) {
     var c = _getBLEContacts().find(function (x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
     return (c && String(c.name || '').trim()) || '';
   });

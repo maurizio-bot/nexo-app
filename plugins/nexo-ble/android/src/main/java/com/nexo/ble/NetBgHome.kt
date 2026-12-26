@@ -267,6 +267,7 @@ object NetBgHome {
         MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) })
         if (MutedChats.ignores(nx, group) || (group.isEmpty() && MutedChats.deEntonces(nx, msgId))) { log(ctx, "sobre de $nx (msgId $msgId): contacto bloqueado o eliminado: sin aviso"); return }
         val seen = !isCall && SeenMsgs.has(ctx, msgId, nx)
+        if (group.isNotEmpty() && !isCall && !seen && !silent && MsgNotifier.get(ctx).callaOculto(group, nx, msgId)) return // D-11: aunque no se sepa su nombre
         val gname = if (isCall || seen || silent) null else groupName(group)
         // 3219: chat o grupo silenciado (la lista la da la app; sin la app, la de lo guardado)
         if (!isCall) MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) })
@@ -287,7 +288,7 @@ object NetBgHome {
             // 3076: un mensaje de GRUPO avisa en el grupo, con su nombre y quién lo manda (como por Bluetooth: notifyMessage)
             NetBgSaved.Notice.GROUP -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how (grupo $group)")
-                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, "$name: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, nx, dudoso) } // D-8b
+                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, MutedChats.firma(nx, name) + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, nx, dudoso) } // D-8b
             }
             NetBgSaved.Notice.CHAT -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how")
@@ -306,6 +307,7 @@ object NetBgHome {
     fun requestNotify(ctx: Context, req: NetBg.Req) {
         val lv = NexoBlePlugin.live
         if (lv != null && !lv.appInBackground && !lv.closedMode) { log(ctx, "Solicitud de ${req.from}: la app está a la vista: sin aviso del teléfono"); return }
+        if (MsgNotifier.get(ctx).callaOculto(req.from, req.from)) return // D-11: ni aviso, ni cuenta en el agrupado, ni su ID en el registro
         val now = System.currentTimeMillis()
         val (verdict, grouped) = synchronized(ReqNotifyPolicy) {
             val prefs = ctx.getSharedPreferences(MsgNotifier.PREFS, Context.MODE_PRIVATE)
@@ -460,6 +462,7 @@ object NetBgHome {
 
     // Nombre de un grupo (nexo_groups.json, cifrado en reposo) para el aviso sin la app; un minuto en memoria, como en la app
     fun groupNameOf(ctx: Context, gid: String): String? = groupName(ctx, gid) // 3254: para BleSinApp
+    fun gruposMios(ctx: Context): Set<String> { groupName(ctx, "-"); return groups?.second?.keys ?: emptySet() } // D-11: para saber de cuál es una llamada
     private fun groupName(ctx: Context, gid: String): String? {
         if (gid.isEmpty()) return null
         val now = System.currentTimeMillis()

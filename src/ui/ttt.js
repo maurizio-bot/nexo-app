@@ -19,6 +19,7 @@ import { _showInfoToast } from './ui_bits.js';
 import { recordGameResult } from './game_stats.js';
 import { t } from './i18n.js';
 import { makeGameSaver, loadGameSaves } from './game_saves.js';
+import { ocultoMudo } from './chats_ocultos.js'; // D-11
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
@@ -103,6 +104,7 @@ function _notify(g, isNew) {
   // Si el chat con el rival está abierto, abro el overlay directo; si no, aviso tocable.
   var cur = _normId(_getCurrentContactId());
   if (cur === _normId(g.opp)) { _openOverlay(g.gid); return; }
+  if (ocultoMudo(g.opp)) return; // D-11
   var msg = isNew ? ('🎮 ' + g.oppName + t('chat_ttt_invited', ' te invitó a Tres en raya')) : (g.over ? (t('chat_ttt_with', '🎮 Tres en raya con ') + g.oppName + ': ' + _endText(g)) : ('🎮 ' + g.oppName + t('chat_ttt_your_turn_toast', ': te toca en Tres en raya')));
   try { _showInfoToast(msg, 3500); } catch (e) {}
 }

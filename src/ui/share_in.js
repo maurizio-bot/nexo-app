@@ -7,6 +7,7 @@
  * en la caja (no se envía solo: el usuario puede añadir algo y lo manda con su botón). Sin chats, un aviso.
  * Fase 1: solo texto (las fotos y vídeos compartidos, después).
  */
+import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { corta } from './corta.js'; // F-167
 import { t } from './i18n.js';
 import { _normId } from './chat_format.js';
@@ -60,7 +61,7 @@ function _whenReady(n) {
 // Los chats como en la lista de chats: fijados arriba, luego por el último mensaje, luego por fecha de alta
 function _chats() {
   var byId = {}, rows = [];
-  (vaultLoadContacts() || []).forEach(function(c) {
+  sinOcultos(vaultLoadContacts()).forEach(function(c) {
     var id = _normId(c && (c.nexoId || c.deviceUUID));
     if (!/^nx[0-9a-z]{8}$/.test(id)) return;
     if (byId[id]) { byId[id].at = Math.max(byId[id].at, c.lastMessageAt || 0); return; }
@@ -69,7 +70,7 @@ function _chats() {
   });
   var gs = _bi() && _bi().groups;
   try {
-    ((gs && typeof gs.all === 'function') ? gs.all() : []).forEach(function(g) {
+    sinOcultos((gs && typeof gs.all === 'function') ? gs.all() : []).forEach(function(g) {
       var id = _normId(g && g.id);
       if (!id || byId[id]) return;
       byId[id] = { id: id, name: '👥 ' + String(g.name || ''), sub: t('share_in_group', 'Grupo'), at: g.lastMessageAt || 0, added: g.createdAt || 0 };

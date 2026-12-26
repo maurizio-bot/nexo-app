@@ -232,7 +232,34 @@ class MsgNotifier(private val ctx: Context) {
             .setAutoCancel(true)
             .setContentIntent(pi)
     }
+    /**
+     * D-11: ¿es de un chat oculto y cerrado? Entonces no sale nada: ni aviso, ni timbre, ni su nombre. En el aviso común («nexo_jump») se mira
+     * a quien lo manda. Con [msgId] y la vibración elegida, un toque por mensaje. Al registro, nunca de quién.
+     */
+    fun callaOculto(chat: String, from: String, msgId: String = ""): Boolean {
+        NetBgHome.loadMuted(ctx)
+        val id = if (chat == "nexo_jump") from else chat
+        if (!MutedChats.ocultoCallado(id, AvisoLector.aLaVista())) return false
+        if (msgId.isNotEmpty() && MutedChats.ocultoVibra(id) && synchronized(tocados) { tocados.add("${from.ifEmpty { id }.lowercase()}|$msgId").also { if (tocados.size > 200) tocados.remove(tocados.first()) } }) toque()
+        logNative("INFO", "Sin aviso: así lo pide su chat")
+        return true
+    }
+    private val tocados = LinkedHashSet<String>()
+    // Como la vibración de un aviso cualquiera: con No molestar o el teléfono en silencio, manda el sistema
+    private fun toque() {
+        try {
+            @Suppress("DEPRECATION") val v = ctx.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator
+            val ef = if (Build.VERSION.SDK_INT >= 26) android.os.VibrationEffect.createOneShot(200, android.os.VibrationEffect.DEFAULT_AMPLITUDE) else null
+            val uso = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build()
+            when {
+                Build.VERSION.SDK_INT >= 33 -> v.vibrate(ef!!, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_NOTIFICATION))
+                ef != null -> @Suppress("DEPRECATION") v.vibrate(ef, uso)
+                else -> @Suppress("DEPRECATION") v.vibrate(200, uso)
+            }
+        } catch (e: Throwable) { Log.w(TAG, "Sin vibración: ${e.message}") }
+    }
     fun contactRequest(from: String, text: String): Boolean {
+        if (callaOculto(from, from)) return false
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) { Log.w(TAG, "Notificaciones desactivadas: sin aviso de solicitud"); return false }
         reqChannel()
@@ -258,6 +285,7 @@ class MsgNotifier(private val ctx: Context) {
         mensaje(chatId, name, msgId, if (chatId == "nexo_jump" && from.isNotEmpty()) "${from.lowercase()}|$msgId" else msgId, text, dedupe, from, dudoso)
     private fun mensaje(chatId: String, name: String, idReal: String, msgId: String, text: String, dedupe: Boolean, from: String, dudoso: Boolean): Int {
         if (dedupe && SeenMsgs.has(ctx, idReal, from)) { Log.i(TAG, "Sin aviso: el mensaje ya estaba en el teléfono (reenvío)"); return book.get(chatId)?.count ?: 0 }
+        if (callaOculto(chatId, from, idReal)) return 0
         // SEG-M5b: con quien lo manda; un aviso de la app para un grupo no lo trae (la app ya lo anotó: markMsgsSeen)
         val de = from.ifEmpty { if (chatId == "nexo_jump") "" else chatId }
         if (from.isNotEmpty() || !chatId.startsWith("gr", true)) try { SeenMsgs.add(ctx, listOf(SeenMsgs.clave(de, idReal))) } catch (e: Exception) { }
@@ -288,7 +316,20 @@ class MsgNotifier(private val ctx: Context) {
     // NEXO, la llamada se rechaza. Ronda 2768: offerId = id del mensaje de la oferta; un aviso por oferta (CallDedupe).
     // 3087: la llamada que suena ahora (para que «colgar» del que llama la quite: cancelCallFor)
     private val ringing = CallMiss()
-    fun incomingCall(from: String, name: String, video: Boolean, offerId: String = "") {
+    // D-11: con un grupo mío a la vista, la llamada es de ese grupo: si quien llama está oculto suena igual, con el nombre del grupo y no el suyo
+    private val deGrupo = java.util.concurrent.ConcurrentHashMap<String, String>() // quien llama|oferta → su grupo
+    private fun callaLlamada(from: String, grupo: String): Boolean {
+        NetBgHome.loadMuted(ctx)
+        val quien = MutedChats.mandaLlamada(from, grupo, NetBgHome.groupNameOf(ctx, grupo) != null)
+        return quien.isNotEmpty() && callaOculto(quien, from)
+    }
+    fun incomingCall(from: String, nombre: String, video: Boolean, offerId: String = "", grupo: String = "") {
+        NetBgHome.loadMuted(ctx)
+        val g = grupo.lowercase().ifEmpty { MutedChats.grupoDeLlamada(offerId, SobreOculto.claves[from.lowercase()], NetBgHome.gruposMios(ctx)) }
+        if (callaLlamada(from, g)) return
+        val delGrupo = if (MutedChats.esOculto(from) && !MutedChats.esOculto(g)) NetBgHome.groupNameOf(ctx, g) else null
+        val name = delGrupo ?: nombre
+        if (delGrupo != null) { if (deGrupo.size > 50) deGrupo.clear(); deGrupo["${from.lowercase()}|$offerId"] = g }
         if (!calls.first(from, offerId)) { Log.i(TAG, "Oferta de llamada ya avisada: sin aviso nuevo"); return }
         ringing.ring(from, name, video, offerId, android.os.SystemClock.elapsedRealtime())?.let { quitaAviso(it.from); postMissed(it) }
         val nm = NotificationManagerCompat.from(ctx)
@@ -306,7 +347,7 @@ class MsgNotifier(private val ctx: Context) {
         // (self-managed) para que el sistema le dé trato de llamada REAL: foco de audio, prioridad con pantalla apagada/
         // Doze, auriculares/coche Bluetooth, convivencia con una llamada del teléfono. Gratis y privado (no entra en el
         // registro de llamadas del sistema). Si falla, ya está el aviso de arriba (no lanza).
-        try { CallTelecom.startIncoming(ctx, from, name, video, offerId) } catch (e: Throwable) { Log.w(TAG, "Telecom no disponible: ${e.message}") }
+        try { CallTelecom.startIncoming(ctx, from, delGrupo ?: MutedChats.nombre(from, name), video, offerId) } catch (e: Throwable) { Log.w(TAG, "Telecom no disponible: ${e.message}") }
     }
 
     // El aviso de llamada entrante (CallStyle, build 2785), extraído para reutilizarlo desde incomingCall y desde
@@ -331,7 +372,7 @@ class MsgNotifier(private val ctx: Context) {
         val declinePi = PendingIntent.getBroadcast(ctx, pc + 2, Intent(ctx, CallDeclineReceiver::class.java).putExtra(EXTRA_CALL_FROM, from).putExtra(EXTRA_CALL_OFFER, offerId), pf)
         // F-67: a los 45 s el sistema quita el aviso y avisa aquí (aunque el proceso haya muerto): queda «Llamada perdida»
         val missPi = PendingIntent.getBroadcast(ctx, pc + 3, Intent(ctx, CallMissReceiver::class.java).putExtra(EXTRA_CALL_FROM, from).putExtra(EXTRA_CALL_OFFER, offerId)
-            .putExtra("name", name).putExtra("video", video).putExtra("at", android.os.SystemClock.elapsedRealtime()), pf)
+            .putExtra("name", name).putExtra("grupo", deGrupo["${from.lowercase()}|$offerId"] ?: "").putExtra("video", video).putExtra("at", android.os.SystemClock.elapsedRealtime()), pf)
         // Ronda 2785 (#1 del dueño: "solo aparece la notificación, no la pantalla completa con Contestar/Rechazar"):
         // estilo de LLAMADA (CallStyle). Antes era un aviso normal con dos botones; el sistema (sobre todo Samsung One UI
         // y Android 14) no lo trataba como llamada y lo bajaba a aviso pequeño. CallStyle.forIncomingCall lo pinta como la
@@ -395,15 +436,21 @@ class MsgNotifier(private val ctx: Context) {
         CallFront.finSinApp(ctx)
     }
     // Se acabó el timbre: el sistema ya quitó el aviso (CallMissReceiver)
-    fun callExpired(from: String, name: String, video: Boolean, offer: String, shownMs: Long) { ringing.expired(from, name, video, offer, shownMs)?.let { postMissed(it) }; puesto.remove(from.lowercase()); CallFront.finSinApp(ctx) }
+    fun callExpired(from: String, name: String, video: Boolean, offer: String, shownMs: Long, grupo: String = "") {
+        if (grupo.isNotEmpty()) deGrupo["${from.lowercase()}|$offer"] = grupo
+        ringing.expired(from, name, video, offer, shownMs)?.let { postMissed(it) }; puesto.remove(from.lowercase()); CallFront.finSinApp(ctx)
+    }
 
     // Uno por contacto (etiqueta = su NEXO ID), callado: el teléfono ya sonó. En la pantalla de bloqueo, sin el nombre si el usuario oculta
     // lo privado. Tocarlo abre su chat; se va al abrir ese chat (clear).
     private fun postMissed(c: CallMiss.Call) {
+        val g = deGrupo.remove("${c.from}|${c.offer}") ?: "" // de una llamada de grupo que sonó con el nombre del grupo: la perdida, igual, y abre el grupo
+        if (callaLlamada(c.from, g)) return
+        val chat = if (MutedChats.esOculto(c.from)) g.ifEmpty { c.from } else c.from
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) return
-        val launch = notifLaunchIntent(ctx)?.putExtra(EXTRA_CHAT, c.from)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP) ?: return
-        val pi = PendingIntent.getActivity(ctx, notifId(c.from) xor 0x40000000, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val launch = notifLaunchIntent(ctx)?.putExtra(EXTRA_CHAT, chat)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP) ?: return
+        val pi = PendingIntent.getActivity(ctx, notifId(chat) xor 0x40000000, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val text = NativeLang.t(ctx, if (c.video) "vcall_missed" else "call_missed")
         fun base(title: String) = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_missed_call)
@@ -416,13 +463,14 @@ class MsgNotifier(private val ctx: Context) {
             .setSilent(true)
             .setAutoCancel(true)
             .setContentIntent(pi)
-        avatarBitmap(c.from)?.let { b.setLargeIcon(it) }
-        try { nm.notify(c.from, MISSED_NOTIF_ID, b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones"); return }
-        logNative("INFO", "Llamada perdida de …${c.from.takeLast(4)}: aviso puesto")
+        avatarBitmap(chat)?.let { b.setLargeIcon(it) }
+        try { nm.notify(chat, MISSED_NOTIF_ID, b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones"); return }
+        logNative("INFO", "Llamada perdida de …${chat.takeLast(4)}: aviso puesto")
     }
 
     /** D-5: un mensaje programado que no salió a su hora (Nexbeat cerrada): tocarlo abre su chat y se manda. false = sin notificaciones. */
     fun programado(chat: String, name: String): Boolean {
+        if (callaOculto(chat, chat)) return false
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) return false
         val launch = notifLaunchIntent(ctx)?.putExtra(EXTRA_CHAT, chat)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP) ?: return false
@@ -637,7 +685,7 @@ class CallMissReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val from = intent.getStringExtra(MsgNotifier.EXTRA_CALL_FROM) ?: return
         MsgNotifier.get(ctx).callExpired(from, intent.getStringExtra("name") ?: "", intent.getBooleanExtra("video", false),
-            intent.getStringExtra(MsgNotifier.EXTRA_CALL_OFFER) ?: "", android.os.SystemClock.elapsedRealtime() - intent.getLongExtra("at", 0L))
+            intent.getStringExtra(MsgNotifier.EXTRA_CALL_OFFER) ?: "", android.os.SystemClock.elapsedRealtime() - intent.getLongExtra("at", 0L), intent.getStringExtra("grupo") ?: "")
     }
 }
 

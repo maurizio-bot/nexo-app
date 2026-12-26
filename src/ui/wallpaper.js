@@ -14,6 +14,7 @@
  * nexo_wp_s_<pantalla>.json). Un solo detector en `document` (installScreenGestures) + un observador que pinta las pantallas
  * que se crean al abrirse. Los grupos no entran aquí.
  */
+import { ocultoMudo } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { sheetSvg, SHEET_ICONS } from './chat_sheet.js'; // B-EST (26-11): iconos de trazo de las hojas
 import { _normId, _getBLEContacts } from './ble_helpers.js';
@@ -260,7 +261,7 @@ export function applyChatWallpaper(sender, act) {
   // bien (el diagnóstico lo confirma) pero el dueño creía que «no funcionaba» porque no veía nada. Ahora: aviso
   // visible siempre, y si no estás en ese chat, te dice que lo abras para verlo (ya está guardado, lo pinta al abrir).
   try {
-    _showInfoToast('🖼️ ' + _nameOf(nx) + ' ' +
+    if (!ocultoMudo(nx)) _showInfoToast('🖼️ ' + _nameOf(nx) + ' ' +
       (img ? t('wp_shared_in', 'compartió el fondo de este chat') : t('wp_removed_in', 'quitó el fondo de este chat')) +
       (here ? '' : t('wp_open_to_see', ' — abre el chat para verlo')), 4200);
   } catch (e) {}
@@ -275,7 +276,7 @@ export function onWallpaperAck(sender, act) {
     if (!img || _hash(img) !== h) { console.log('[WP] ' + nx + ' confirmó un fondo que ya no es el de este chat: no cuenta'); return; }
     _okH.set(nx, h); _savePer(nx);
     console.log('[WP] ' + nx + (act.ya ? ' ya tenía' : ' aplicó') + ' el fondo que le compartí (lo confirma su teléfono)');
-    try { _showInfoToast('✅ ' + (act.ya ? t('wp_ok_already', '{name} ya tenía este fondo aplicado') : t('wp_ok_applied', '{name} aplicó el fondo que compartiste')).replace(/\{name\}/g, function() { return _nameOf(nx); }), 4200); } catch (e) {}
+    try { if (!ocultoMudo(nx)) _showInfoToast('✅ ' + (act.ya ? t('wp_ok_already', '{name} ya tenía este fondo aplicado') : t('wp_ok_applied', '{name} aplicó el fondo que compartiste')).replace(/\{name\}/g, function() { return _nameOf(nx); }), 4200); } catch (e) {}
   });
 }
 

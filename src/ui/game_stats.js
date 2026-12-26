@@ -12,6 +12,7 @@
  * Dueño 24-12: una tabla por juego, solo por mejor puntaje y con todos los contactos (game_records.js); sin «Todos».
  * Tetris versus: los puntos de cada tablero; el del rival llega en su evento de fin (tetris_versus.js).
  */
+import { esOculto } from './chats_ocultos.js'; // D-11
 import { _normId } from './ble_helpers.js';
 import { _contactName } from './chat_format.js';
 import { isBlocked } from './bloqueo.js';
@@ -118,7 +119,7 @@ export function recordDia(nx, dia, s) {
   _save();
 }
 export function diaBoard(dia, mio) {
-  var out = Object.keys(_stats).filter(function (nx) { return NX_RE.test(nx) && _dia(nx, dia) > 0 && vaultFindContactByNexoId(nx) && !isBlocked(nx); })
+  var out = Object.keys(_stats).filter(function (nx) { return NX_RE.test(nx) && _dia(nx, dia) > 0 && vaultFindContactByNexoId(nx) && !isBlocked(nx) && !esOculto(nx); })
     .map(function (nx) { return { nx: nx, name: _contactName(nx), best: _dia(nx, dia) }; });
   if (mio > 0) out.push({ nx: 'me', me: true, best: mio | 0 });
   return out.sort(function (a, b) { return b.best - a.best; });
@@ -144,7 +145,7 @@ export function tabla(gameId, mio) {
   Object.keys(_stats).forEach(function (nx) {
     var g = _stats[nx][gameId]; if (!NX_RE.test(nx) || !g) return;
     me.best = Math.max(me.best, g.b | 0); me.w += g.w | 0; me.l += g.l | 0; me.d += g.d | 0;
-    var best = Math.max(g.r | 0, g.ob | 0); if (!(best > 0) || !vaultFindContactByNexoId(nx) || isBlocked(nx)) return;
+    var best = Math.max(g.r | 0, g.ob | 0); if (!(best > 0) || !vaultFindContactByNexoId(nx) || isBlocked(nx) || esOculto(nx)) return;
     out.push({ nx: nx, name: _contactName(nx), w: g.l | 0, l: g.w | 0, d: g.d | 0, best: best });
   });
   if (me.best > 0) out.push(me);
