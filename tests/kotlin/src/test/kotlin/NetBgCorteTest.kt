@@ -127,5 +127,19 @@ class NetBgCorteTest {
         fun acks() = (r.evs() + oye.evs()).filterNot(::esTrozo).mapNotNull { NetBg.open(k, B, A, it.optString("content"))?.optString("p") }.count { "\"msgId\":\"txt_a\"" in it }
         assertEquals(0, acks(), "hace cola detrás de la foto"); bg.reabre(); espera("Ana ve ✓✓") { acks() > 0 }; assertEquals(1, acks())
     }
+    // Sin archivo de por medio no hay cola: el rechazo se escribe en la conexión, y si estaba muerta sin que nadie lo sepa, se pierde con ella
+    private fun sinFoto(vararg rs: ReleCorte) { val l = rs.map { it.url() }; bg.setAckKeys(mapOf(A to ByteArray(32) { 3 })); bg.configure(B, l, System.currentTimeMillis() / 1000, listOf(NetBg.Contact(A, "Ana", k, l))); bg.setNet("wifi"); bg.start(); espera("abiertas") { bg.openUrls().size == l.size } }
+    private fun rechazaDesdeElAviso() = CallReject.insist { bg.rejectCall(A, "llamada_1") } // como NetBgHome.rejectCall
+    @Test fun elRechazoEscritoEnConexionesMuertasSaleOtraVezPorUnaNueva() {
+        val r = rele(0); val q = rele(0); sinFoto(r, q); assertTrue(rechazaDesdeElAviso(), "un relé lo tiene")
+        val evs = r.evs() + q.evs(); assertTrue(rechazos(r) + rechazos(q) > 0); assertEquals(1, evs.map { it.getString("id") }.toSet().size, "siempre el mismo sobre: quien llama lo ve una vez")
+        assertTrue(r.cons.size <= 2 && q.cons.size <= 2)
+    }
+    @Test fun elRechazoConfirmadoNoSeRepite() {
+        val r = rele(); sinFoto(r); assertTrue(rechazaDesdeElAviso()); assertTrue(bg.rejectCall(A, "llamada_1")); assertEquals(1, rechazos(r)); assertEquals(1, r.cons.size)
+    }
+    @Test fun elRechazoQueNadieConfirmaSaleComoMuchoTresVeces() {
+        val r = rele(); r.calla = true; sinFoto(r); assertFalse(rechazaDesdeElAviso()); val n = rechazos(r); assertTrue(n in 2..3, "$n"); assertEquals(1, r.cons.size, "contesta al latido: está viva, no se corta")
+    }
     private fun oyentes() = Thread.getAllStackTraces().keys.count { it.isAlive && it.name == "nexo-ws" }
 }

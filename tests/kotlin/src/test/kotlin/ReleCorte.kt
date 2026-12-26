@@ -25,7 +25,7 @@ class ReleCorte(vararg paradas: Int) {
     }
     private val s = ServerSocket().also { it.receiveBufferSize = 4096; it.bind(java.net.InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 20) }
     val cons = CopyOnWriteArrayList<Con>(); val guardado = CopyOnWriteArrayList<JSONObject>(); @Volatile var rechaza = false; @Volatile var rechazadas = 0
-    @Volatile var pararSiguientes = false
+    @Volatile var pararSiguientes = false; @Volatile var calla = false // calla: lo guarda y no dice que lo tiene
     init { thread(isDaemon = true) { try { while (true) { val c = s.accept(); if (rechaza) { rechazadas++; c.close(); continue }
         val k = Con(cons.size, c, cons.size in paradas || pararSiguientes); cons.add(k); thread(isDaemon = true) { try { atiende(k) } catch (e: Exception) { } finally { k.fuera = true } } } } catch (e: Exception) { } } }
     private fun atiende(k: Con) {
@@ -43,7 +43,7 @@ class ReleCorte(vararg paradas: Int) {
             val a = JSONArray(String(d))
             when (a.optString(0)) {
                 "REQ" -> synchronized(guardado) { k.sub = a.getString(1); guardado.forEach { k.dice("EVENT", k.sub, it) }; k.dice("EOSE", k.sub) }
-                "EVENT" -> { val e = a.getJSONObject(1); k.evs.add(e); k.dice("OK", e.getString("id"), true, "") }
+                "EVENT" -> { val e = a.getJSONObject(1); k.evs.add(e); if (!calla) k.dice("OK", e.getString("id"), true, "") }
             }
         }
     }
