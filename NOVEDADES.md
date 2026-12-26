@@ -16,22 +16,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Bloquear a quien te manda una solicitud: el botón está junto a Aceptar y Rechazar. No podrá escribirte ni llamarte ni volver a mandarte solicitud.
 - Si quieres agregar a alguien que tienes bloqueado, la app te lo dice y puedes desbloquearlo ahí mismo.
+- Gasta menos datos y batería con la app abierta.
 </es-419>
 <it-IT>
 - Bloccare chi ti manda una richiesta: il pulsante è accanto ad Accetta e Rifiuta. Non potrà scriverti, chiamarti né mandarti altre richieste.
 - Se vuoi aggiungere qualcuno che hai bloccato, l’app te lo dice e puoi sbloccarlo lì.
+- Consuma meno dati e batteria con l’app aperta.
 </it-IT>
 <en-US>
 - Block someone who sends you a request: the button is next to Accept and Decline. They won’t be able to message you, call you or send you another request.
 - If you want to add someone you have blocked, the app tells you and you can unblock them right there.
+- Uses less data and battery while the app is open.
 </en-US>
 <pt-BR>
 - Bloquear quem te manda uma solicitação: o botão fica ao lado de Aceitar e Recusar. A pessoa não poderá escrever, ligar nem mandar outra solicitação.
 - Se quiser adicionar alguém que você bloqueou, o app avisa e você pode desbloquear ali mesmo.
+- Gasta menos dados e bateria com o app aberto.
 </pt-BR>
 <fr-FR>
 - Bloquer quelqu’un qui vous envoie une demande : le bouton est à côté d’Accepter et Refuser. Cette personne ne pourra plus vous écrire, vous appeler ni vous envoyer de demande.
 - Pour ajouter quelqu’un que vous avez bloqué, l’app vous le dit et vous pouvez le débloquer sur place.
+- Moins de données et de batterie quand l’app est ouverte.
 </fr-FR>
 <!-- /APK -->
 
