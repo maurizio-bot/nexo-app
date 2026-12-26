@@ -146,6 +146,7 @@ export default {
   bg_no_aqui: "You can't search by email or number on this phone. Use their Nexbeat ID or QR.",
   bg_mal: "Enter an email or a number. If it's from another country, start with + and the country code.",
   bg_luego: "The search didn't work right now. Try again in a moment.",
+  bg_no_ahora: "That didn't work right now. Try again in a moment.",
   bg_correo_no: "Couldn't verify that this email belongs to them",
   bg_te_correo: "Searched for you by your email",
   bg_te_numero: "Searched for you by your number",

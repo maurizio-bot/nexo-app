@@ -146,6 +146,7 @@ export default {
   bg_no_aqui: "Di ponsel ini tidak bisa mencari lewat email atau nomor. Gunakan Nexbeat ID atau QR miliknya.",
   bg_mal: "Tulis email atau nomor. Jika dari negara lain, awali dengan + dan kode negaranya.",
   bg_luego: "Pencarian belum berhasil. Coba lagi sebentar lagi.",
+  bg_no_ahora: "Belum berhasil. Coba lagi sebentar lagi.",
   bg_correo_no: "Tidak bisa dipastikan bahwa email ini miliknya",
   bg_te_correo: "Mencari Anda lewat email Anda",
   bg_te_numero: "Mencari Anda lewat nomor Anda",

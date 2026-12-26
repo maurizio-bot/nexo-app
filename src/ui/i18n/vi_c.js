@@ -146,6 +146,7 @@ export default {
   bg_no_aqui: "Trên điện thoại này không thể tìm bằng email hay số điện thoại. Hãy dùng Nexbeat ID hoặc QR của người đó.",
   bg_mal: "Nhập email hoặc số điện thoại. Nếu là số nước khác, hãy bắt đầu bằng + và mã quốc gia.",
   bg_luego: "Hiện chưa tìm được. Hãy thử lại sau giây lát.",
+  bg_no_ahora: "Hiện chưa làm được. Hãy thử lại sau giây lát.",
   bg_correo_no: "Không thể xác minh email này là của người đó",
   bg_te_correo: "Đã tìm bạn bằng email của bạn",
   bg_te_numero: "Đã tìm bạn bằng số điện thoại của bạn",

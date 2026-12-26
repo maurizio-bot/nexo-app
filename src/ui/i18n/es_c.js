@@ -147,6 +147,7 @@ export default {
   bg_no_aqui: "En este teléfono no se puede buscar por correo ni número. Usa su Nexbeat ID o su QR.",
   bg_mal: "Escribe un correo o un número. Si es de otro país, empieza por + y su prefijo.",
   bg_luego: "Ahora no se pudo buscar. Prueba otra vez en un momento.",
+  bg_no_ahora: "Ahora no se pudo. Prueba otra vez en un momento.",
   bg_correo_no: "No se pudo comprobar que este correo sea suyo",
   bg_te_correo: "Te buscó por tu correo",
   bg_te_numero: "Te buscó por tu número",

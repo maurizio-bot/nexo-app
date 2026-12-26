@@ -146,6 +146,7 @@ export default {
   bg_no_aqui: "此手机无法按邮箱或号码搜索。请使用对方的 Nexbeat ID 或 QR。",
   bg_mal: "请输入邮箱或号码。如果是其他国家的号码，请以 + 和国家代码开头。",
   bg_luego: "暂时无法搜索。请稍后再试。",
+  bg_no_ahora: "暂时无法完成。请稍后再试。",
   bg_correo_no: "无法验证此邮箱属于对方",
   bg_te_correo: "通过你的邮箱搜索了你",
   bg_te_numero: "通过你的号码搜索了你",

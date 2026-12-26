@@ -146,6 +146,7 @@ export default {
   bg_no_aqui: "Bu telefonda e-posta veya numarayla arama yapılamıyor. Kişinin Nexbeat ID veya QR bilgisini kullanın.",
   bg_mal: "Bir e-posta veya numara yazın. Başka bir ülkedense + ve ülke koduyla başlayın.",
   bg_luego: "Şu anda arama yapılamadı. Birazdan tekrar deneyin.",
+  bg_no_ahora: "Şu anda olmadı. Birazdan tekrar deneyin.",
   bg_correo_no: "Bu e-postanın bu kişiye ait olduğu doğrulanamadı",
   bg_te_correo: "Sizi e-postanızla aradı",
   bg_te_numero: "Sizi numaranızla aradı",

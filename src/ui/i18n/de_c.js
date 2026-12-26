@@ -146,6 +146,7 @@ export default {
   bg_no_aqui: "Auf diesem Handy ist die Suche per E-Mail oder Nummer nicht möglich. Nutze die Nexbeat ID oder den QR der Person.",
   bg_mal: "Gib eine E-Mail oder eine Nummer ein. Ist sie aus einem anderen Land, beginne mit + und der Landesvorwahl.",
   bg_luego: "Die Suche hat gerade nicht geklappt. Versuche es gleich noch einmal.",
+  bg_no_ahora: "Das hat gerade nicht geklappt. Versuche es gleich noch einmal.",
   bg_correo_no: "Es ließ sich nicht prüfen, ob diese E-Mail dieser Person gehört",
   bg_te_correo: "Hat dich über deine E-Mail gesucht",
   bg_te_numero: "Hat dich über deine Nummer gesucht",

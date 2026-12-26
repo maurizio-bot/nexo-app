@@ -146,6 +146,7 @@ export default {
   bg_no_aqui: "Hindi puwedeng maghanap gamit ang email o numero sa teleponong ito. Gamitin ang Nexbeat ID o QR niya.",
   bg_mal: "Mag-type ng email o numero. Kung mula sa ibang bansa, magsimula sa + at sa country code nito.",
   bg_luego: "Hindi makapaghanap ngayon. Subukan ulit maya-maya.",
+  bg_no_ahora: "Hindi ito magawa ngayon. Subukan ulit maya-maya.",
   bg_correo_no: "Hindi matiyak na sa kanya ang email na ito",
   bg_te_correo: "Hinanap ka gamit ang email mo",
   bg_te_numero: "Hinanap ka gamit ang numero mo",

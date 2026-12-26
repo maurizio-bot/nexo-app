@@ -35,7 +35,7 @@ import { estadosLineaInstall } from './ui/estados_linea.js'; import { pistaOpcio
 import { primerosInstall, primeraVez, primeraVezHecha, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { _getBLEContacts } from './ui/ble_helpers.js';
 import { notifBannerInit } from './ui/notif_banner.js';
-import { buscaTarjeta } from './ui/busca_ajustes.js';
+import { buscaTarjeta } from './ui/busca_ajustes.js'; import { buscaTratoPon } from './ui/busca_trato.js';
 import { permisosEnFila } from './ui/permisos_fila.js';
 import { avatarInit } from './ui/avatar.js';
 import { adornoInit } from './ui/adornos.js';
@@ -558,7 +558,7 @@ async function initializeNexoApp() {
     window.NEXO.initDone = true;
     (function() {
       var bi = (window.NEXO.app && window.NEXO.app.bleInterface) || window.bleInterface, hecho = false;
-      var marcar = function() { if (hecho) return; hecho = true; window.NEXO.initialized = true; };
+      var marcar = function() { if (hecho) return; hecho = true; window.NEXO.initialized = true; buscaTratoPon(bi); };
       if (!bi || bi.localNexoId || bi.isDummyMode || typeof bi._whenLocalId !== 'function') { marcar(); return; } // sin nativo no hay ID que esperar
       setTimeout(marcar, 5000);
       bi._whenLocalId().then(marcar, marcar);

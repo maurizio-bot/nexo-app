@@ -146,6 +146,7 @@ export default {
   bg_no_aqui: "Neste celular não é possível buscar por e-mail nem por número. Use o Nexbeat ID ou o QR da pessoa.",
   bg_mal: "Digite um e-mail ou um número. Se for de outro país, comece com + e o código do país.",
   bg_luego: "Não foi possível buscar agora. Tente de novo em um momento.",
+  bg_no_ahora: "Não foi possível agora. Tente de novo em um momento.",
   bg_correo_no: "Não foi possível verificar se este e-mail é dessa pessoa",
   bg_te_correo: "Buscou você pelo seu e-mail",
   bg_te_numero: "Buscou você pelo seu número",

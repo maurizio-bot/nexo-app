@@ -7,6 +7,7 @@ import { t } from './i18n.js';
 import { conNombre, limpiaNombre } from './display_name.js';
 import { personAvatar } from './person_avatar.js';
 import { buscaOn, buscaPide, buscaOye, buscaLee, buscaHaz } from './busca_puerto.js';
+import { buscaManda } from './busca_trato.js';
 
 var MUESTRA = 5; // como mucho por búsqueda
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -47,8 +48,8 @@ export function buscaGentePon(self, panel) {
     var k = b.rid + '/' + x.n, ya = !!x.enviada, m = _el('button', 'nx-bg-b g nx-bg-manda', ya ? t('bg_enviada', 'Solicitud enviada') : t('bg_enviar', 'Enviar solicitud')); m.disabled = ya || !!mandando[k];
     m.onclick = function() {
       if (mandando[k]) return; mandando[k] = 1; m.disabled = true;
-      conNombre(self).then(function(ok) { return ok ? buscaPide('manda', { rid: b.rid, n: x.n }) : { no: 1 }; }).then(function(r) {
-        delete mandando[k]; if (!r || (!r.ok && !r.no)) di(t('bg_luego', 'Ahora no se pudo buscar. Prueba otra vez en un momento.')); return lista(); });
+      conNombre(self).then(function(ok) { return ok ? buscaManda(self, b.rid, x.n) : { no: 1 }; }).then(function(r) {
+        delete mandando[k]; if (!r || (!r.ok && !r.no)) di(t('bg_no_ahora', 'Ahora no se pudo. Prueba otra vez en un momento.')); return lista(); });
     };
     c.append(f, m);
     if (ultima) { var z = _el('button', 'nx-bg-b nx-bg-cierra', t('close', 'Cerrar')); z.onclick = function() { cierra(b.rid); }; c.append(z); }
