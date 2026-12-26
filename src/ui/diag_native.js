@@ -42,8 +42,7 @@ export function nativeDiagText(log) {
     head = 'Teléfonos sin identificar que entran y salen (frenados 5 min cada vez): ' + tails.map(function(k) { return '…' + k + ' ×' + flap[k].n + ' frenos (' + flap[k].a.trim() + ' → ' + flap[k].z.trim() + ')'; }).join('; ') + ' · ' + (n0 - lines.length) + ' líneas quitadas\n'; // i18n-ok: diagnóstico
   }
   // Dueño 26-12: el diagnóstico no crece. 150 líneas o NAT_TAIL_LETRAS, lo que se llene antes (el latido Bluetooth ya va en una con la cuenta)
-  var desde = lines.length, letras = 0;
-  while (desde > 0 && lines.length - desde < NAT_TAIL && (desde === lines.length || letras + lines[desde - 1].length < NAT_TAIL_LETRAS)) letras += lines[--desde].length + 1;
+  var desde = desdeCola(lines, NAT_TAIL, NAT_TAIL_LETRAS);
   var tail = lines.slice(desde);
   var antes = lines.slice(0, desde), clave = antes.filter(function(l) { return NAT_KEY.test(l); }).slice(-NAT_KEY_MAX);
   // SEG-A: las [ALMACEN] se conservan con su propio tope, sin quitarle sitio a las demás
@@ -53,4 +52,11 @@ export function nativeDiagText(log) {
     head +
     (old.length ? '--- antes: solo despertares, arranques, red y mensajes ---\n' + old.join('\n') + '\n--- últimas líneas ---\n' : '') + // i18n-ok: diagnóstico
     tail.join('\n') + '\n';
+}
+
+/** Desde qué línea va la cola: las últimas `max` líneas o `tope` letras, lo que se llene antes. La última entra siempre */
+export function desdeCola(lines, max, tope) {
+  var desde = lines.length, letras = 0;
+  while (desde > 0 && lines.length - desde < max && (desde === lines.length || letras + lines[desde - 1].length < tope)) letras += lines[--desde].length + 1;
+  return desde;
 }

@@ -153,7 +153,7 @@ export const netRelays = {
       var stableFor = r.openedAt ? (Date.now() - r.openedAt) : 0; r.openedAt = 0;
       r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.eoseOnce = false;
       // P5: decide el retraso (reintento normal con backoff, o apartar el relé si flapea y quedan otros)
-      var delay = self._noteRelayClose(r, url, stableFor);
+      var delay = self._noteRelayClose(r, url, stableFor); if (!r._sidelined && self._cerroDormido(stableFor)) { delay = 0; r.retryAt = 0; setTimeout(function() { if (!r.ws && self.relays.get(url) === r) self._connect(url); }, 0); } r.reintentoMs = delay; // F-197
       if (r._sidelined) { if (!r._sidelinedLog) { console.log('[NET] Relé inestable ' + _relayHost(url) + ': lo aparto ~' + Math.round(delay / 60000) + ' min (' + (self._neverOpens(r) ? 'no abre: ' + r.fails + ' intentos seguidos' : 'se cae sin parar') + ')'); r._sidelinedLog = true; } }
       else { r._sidelinedLog = false; }
       // 01-12 (dueño 28-11 «el diagnóstico debe salir completo»; diag. S24 3190 30-11 21:44: 6 de 9 relés cerrados con buen Wi-Fi y ninguna

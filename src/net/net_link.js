@@ -46,7 +46,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
 var BACK_GRACE_MS = 15000; // 30-11: al volver a la app, margen para que contesten al saludo antes de dar a nadie por caído
 var OFFLINE_RETRY_MS = 120000; // 02-12: sin red en el teléfono, un relé cerrado se reintenta cada 2 min (red de seguridad)
-import { netRelays } from './net_relays.js'; import { netUna } from './net_una.js'; import { netCallado } from './net_callado.js';
+import { netRelays } from './net_relays.js'; import { netUna } from './net_una.js'; import { netCallado } from './net_callado.js'; import { netVuelta } from './net_vuelta.js';
 import { costoDeRed } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
 import { netTor } from './net_tor.js';
 import { netWake } from './net_wake.js';
@@ -139,7 +139,7 @@ export class NetLink {
       // A segundo plano: la parte nativa sigue desde lo último que vio la app
       // 3099 (S24 3054 14-11 17:48: «Relés listos tras el cambio de red en 3173,6 s»): lo que tarde con la app en segundo plano no es
       // lo que tarda en conectar: la medida del cambio de red se abandona al irse (no entra en la velocidad del diagnóstico)
-      if (document.visibilityState === 'hidden') { self._bgSinceDirty = true; self._hiddenAt = Date.now(); self._netChangeAt = 0; self._bgConfig(); try { self._presMeVoy(); } catch (e) {} }
+      if (document.visibilityState === 'hidden') { self._bgSinceDirty = true; self._hiddenAt = Date.now(); self._netChangeAt = 0; self._vueltaFin(); self._bgConfig(); try { self._presMeVoy(); } catch (e) {} }
       if (document.visibilityState === 'visible') {
         // Tras un rato en segundo plano las conexiones pueden haberse caído: reconectar ya (sin esperar la pausa)
         self._retryNow(); // F-17 S5: menos el apartado por no abrir (net_relays.js)
@@ -147,16 +147,16 @@ export class NetLink {
         var re = self._presVuelve(); // F-87: abierta hace < 30 s: vale lo último, ni aviso ni saludos nuevos
         if (self._hiddenAt && Date.now() - self._hiddenAt >= RELAY_BG_PROBE_MS) self._probeRelays('al volver a la app');
         if (!self._hiddenAt || Date.now() - self._hiddenAt >= ENTRY_MS) self._entry = (self._entry || 0) + 1; // 06-12: entrada nueva (≥ 10 min fuera)
-        self._hiddenAt = 0;
+        var fuera = self._hiddenAt ? Date.now() - self._hiddenAt : 0; self._hiddenAt = 0;
         self._drainPending = true; self._arrBegin(); // 3033: lo que llegó en segundo plano entra al chat ya, sin esperar a los relés; puerta de llegadas (dueño 09-12)
         self._backAt = Date.now(); // 30-11: margen al volver (ver «En línea / desconectado»)
-        self.tick().then(function() { self._helloAll(!re); });
+        self.tick().then(function() { self._helloAll(!re); }); self._vueltaIni(fuera); // F-197
       }
     });
     if (pl && typeof pl.addListener === 'function') {
       // Entró a una red Wi-Fi: si no tengo internet propio, reconectar YA (antes se esperaba la pausa de reintento, hasta 2 min)
       // 13-12 (colacruzada, cond. 7): el nativo soltó la cola de una dirección sin enlace: las sesiones del puente por ella se reabren
-      pl.addListener('onLinkQueueLost', function(ev) { try { self.gw.onLinkQueueLost(ev); } catch (e) {} });
+      pl.addListener('onNetBgNuevo', function() { self._bgNuevo(); }); pl.addListener('onLinkQueueLost', function(ev) { try { self.gw.onLinkQueueLost(ev); } catch (e) {} });
       pl.addListener('onLanNet', function() { if (!self._realOpenCount()) self.relays.forEach(function(r) { if (!r.gw && !r.ws) { r.retryAt = 0; r.backoff = 2000; } }); self.tick(); });
       // 3085: cambió la red por defecto del teléfono (Wi-Fi ↔ datos móviles; Kotlin watchDefaultNetwork)
       pl.addListener('onNetChange', function(ev) { try { self._onNetChange(ev); } catch (e) {} });
@@ -992,7 +992,7 @@ export class NetLink {
 }
 // Reestructuración 15-11: métodos de NetLink repartidos en net_relays.js, net_tor.js, net_wake.js, net_publish.js (y net_own.js, 3151; net_req.js, 3247); se unen a la clase como sus métodos normales.
 function _mixNetLink(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(NetLink.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixNetLink(netRelays); _mixNetLink(netUna); _mixNetLink(netCallado); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netSonda); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
+_mixNetLink(netRelays); _mixNetLink(netUna); _mixNetLink(netCallado); _mixNetLink(netVuelta); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netSonda); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
 export function createNet(ble) { return new NetLink(ble); }
 
 // Lo que otros archivos importan de aquí (ahora en net_link_shared.js)
