@@ -8,17 +8,9 @@ const { Radio, NativePhone } = require('./native_mock');
 const { NostrRelay } = require('./nostr_relay');
 const dist = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'), 'dist'), SEG = 8;
 const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [5, 5], ioDelay: 10, asymmetric: true };
-const HZ = 100, SALIDA = path.join(__dirname, 'last_logs_gastoabierta.txt'); fs.writeFileSync(SALIDA, '');
+const { hilos } = require('./cpu_hilos');
+const SALIDA = path.join(__dirname, 'last_logs_gastoabierta.txt'); fs.writeFileSync(SALIDA, '');
 const log0 = console.log; console.log = (...a) => { log0(...a); fs.appendFileSync(SALIDA, a.join(' ') + '\n'); };
-// CPU por hilo de un navegador entero (todos sus procesos), en segundos
-function hilos(pid) {
-  const hijos = {}, m = {};
-  for (const d of fs.readdirSync('/proc')) if (/^\d+$/.test(d)) { try { const s = fs.readFileSync('/proc/' + d + '/stat', 'utf8'); const p = s.slice(s.lastIndexOf(')') + 2).split(' ')[1]; (hijos[p] = hijos[p] || []).push(d); } catch (e) {} }
-  const anda = (p) => { let cmd = ''; try { cmd = fs.readFileSync('/proc/' + p + '/cmdline', 'utf8'); } catch (e) {} const tipo = (/--type=([\w-]+)/.exec(cmd) || [0, 'navegador'])[1];
-    try { for (const t of fs.readdirSync('/proc/' + p + '/task')) { const s = fs.readFileSync('/proc/' + p + '/task/' + t + '/stat', 'utf8'), n = s.slice(s.indexOf('(') + 1, s.lastIndexOf(')')).replace(/\d+$/, ''), c = s.slice(s.lastIndexOf(')') + 2).split(' '); const k = tipo + '/' + n; m[k] = (m[k] || 0) + (Number(c[11]) + Number(c[12])) / HZ; } } catch (e) {}
-    (hijos[p] || []).forEach(anda); };
-  anda(String(pid)); return m;
-}
 (async () => {
   // Datos con los relés (los dos teléfonos), por tipo de mensaje: [veces, bytes]
   const datos = {}, suma = (d, m) => { const x = String(m); let k = d + ' '; try { const j = JSON.parse(x); k += j[0]; const e = j.find((y) => y && typeof y === 'object' && 'kind' in y); if (e) k += ' ' + e.kind; } catch (e) { k += '?'; } const q = datos[k] = datos[k] || [0, 0]; q[0]++; q[1] += x.length; };
