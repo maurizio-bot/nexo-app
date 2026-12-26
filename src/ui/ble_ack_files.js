@@ -305,7 +305,7 @@ export const ackFiles = {
   // caducó. Antes cada reenvío acababa en «ya está en el buzón: no se vuelve a mandar» hasta 7 días y la foto no llegaba. Se olvida que se le
   // mandó (sale otra vez el aviso, chico) y, si los relés ya no tienen los trozos o es la segunda vez, también lo subido (se sube de nuevo).
   // Subirlo entero, como mucho una vez al día por archivo (la hora va en el mensaje, resubeAt); el aviso, según la espera creciente de quien llama.
-  _blobOtraVez(fileId, cid, m) {
+  _blobOtraVez(fileId, cid, m, falta) { // falta: ya se preguntó y los relés no lo tienen
     var self = this, bi = self.ble, net = bi && bi.net, k = _normId(cid), rec = self._blobRecord(fileId);
     if (!rec || !rec.ptr || !rec.to || !rec.to[k] || rec.to[k] === 'delivered' || rec.group || !net) return Promise.resolve();
     if ((bi.lan && typeof bi.lan.canReach === 'function' && bi.lan.canReach(k)) || (typeof bi._bleReadyFor === 'function' && bi._bleReadyFor(k))) return Promise.resolve(); // va directo
@@ -317,7 +317,7 @@ export const ackFiles = {
       saveBlobOut(self._blobOut);
       console.log('[BLOB] ' + fileId + ' no le llegó a ' + k + ': ' + (todo ? 'se sube otra vez' : 'se le manda otra vez el aviso')); // i18n-ok: registro
     };
-    if (rec.rn >= 1) { olvida(true); return Promise.resolve(); }
+    if (rec.rn >= 1 || falta) { olvida(true); return Promise.resolve(); }
     if (!puede) { olvida(false); return Promise.resolve(); }
     return self._blobSigue(rec).then(function(si) { olvida(!si); });
   },

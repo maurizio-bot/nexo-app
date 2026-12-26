@@ -4,6 +4,7 @@
 //   · 'aviso'  = que salga: una vez por despertar del otro (despertó = volvió a verse en línea por internet, ble_links._netUp), no antes de
 //     AVISO_MIN_MS del anterior (puede venir en camino) y AVISO_MAX veces en total;
 //   · 'espera' = salió hace poco (AVISO_FRESCO_MS) o está saliendo: ni aviso ni archivo;
+//   · 'mira'   = ese aviso acaba de repetirlo el calendario y el primero ya es viejo: no sale otro, pero si los relés ya no tienen el archivo, se sube;
 //   · 'otro'   = no toca aquí: lo de siempre (F-21, _blobOtraVez, que si hace falta lo sube otra vez, una vez al día).
 // En un grupo el aviso va dentro de la copia de cada miembro (gm…): sale esa copia. Pruebas: archivosinaviso, archivoenlinea, archivogrupo, archivounaviso
 import { _normId } from './ble_helpers.js';
@@ -43,12 +44,16 @@ export function avisoDecide(ack, id, k) {
   var hace = now - Math.max((rec.avAt && rec.avAt[k]) || 0, (rec.at && rec.at[k]) || 0), cal = _cal(ack, id, k);
   if (hace >= 0 && hace < AVISO_MIN_MS) return 'espera';
   // el calendario ya lo repitió al verlo con la app abierta (net_cal.calContactoApp), o lo está repitiendo: este despertar ya está servido
-  if (cal && cal.reenvioApp && now - Math.max(cal.guardadoAt || 0, cal.estado === 'GUARDADO' ? 0 : cal.proximoAt || 0) < AVISO_MIN_MS) { _gasta(ack, id, k); return 'espera'; }
+  if (cal && cal.reenvioApp && now - Math.max(cal.guardadoAt || 0, cal.estado === 'GUARDADO' ? 0 : cal.proximoAt || 0) < AVISO_MIN_MS) {
+    _gasta(ack, id, k); return hace < AVISO_FRESCO_MS || _base(id) !== id ? 'espera' : 'mira'; // la copia de un grupo nunca sube el archivo
+  }
   if (((rec.avN && rec.avN[k]) || 0) < AVISO_MAX && _mapa(ack, '_avisoEn').get(k + '|' + id) !== (_mapa(bi, '_despertares').get(k) || 0)) return 'aviso';
   return hace >= 0 && hace < AVISO_FRESCO_MS ? 'espera' : 'otro';
 }
-/** Manda otra vez solo el aviso (1 a 1). true = salió; false = no salió; null = los relés ya no tienen el archivo: que siga el camino de siempre. */
-export function avisoManda(ack, id, k, m) {
+/** 1 a 1: pregunta a los relés y, si aún lo tienen, manda otra vez solo el aviso (con soloMira, ni eso). true = salió; false = no salió; null = ya no lo
+ *  tienen: que se suba otra vez. */
+export function avisoManda(ack, id, k, m, soloMira) {
+  if (soloMira) return ack._blobSigue(ack._blobRecord(id)).then(function(sigue) { return sigue ? false : null; });
   var rec = ack._blobRecord(id), at = (rec.at && rec.at[k]) || 0, deshace = avisoApunta(ack, id, k);
   return Promise.resolve(Date.now() - at < AVISO_FRESCO_MS ? true : ack._blobSigue(rec)).then(function(sigue) {
     if (!sigue) { deshace(); _gasta(ack, id, k); return null; }

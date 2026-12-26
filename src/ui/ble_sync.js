@@ -658,7 +658,7 @@ export const ackSync = Object.assign({
         var abre = function() { if ((why === 'acuse' || why === 'tiene') && porNet) { try { if (bi && bi.net && typeof bi.net.calAcuseNuevo === 'function') bi.net.calAcuseNuevo(k, [m.msgId || m.messageId], Date.now()); } catch (eA) {} } };
         // un adjunto que no salió ahora (su aviso sigue reciente en su buzón, sin camino…) no gasta su espera; con «tiene» sí: no hay prisa y uno que
         // no cabe se leería y cifraría en cada comparación, tapando a los demás
-        if (esAdj) return self._syncSendAtt(deviceId, k, m, abre, why === 'tiene').then(function(ok) { if (!ok && why !== 'tiene') { devuelve(x); self._syncResentSave(); } seguir(); }, seguir);
+        if (esAdj) return self._syncSendAtt(deviceId, k, m, abre, why === 'tiene', solo === 'avisos' && !(x.ts < antesDe) ? 'aviso' : '').then(function(ok) { if (!ok && why !== 'tiene') { devuelve(x); self._syncResentSave(); } seguir(); }, seguir);
         if (why === 'acuse' && esAvisoGrupo(m)) { var dec = avisoDecide(self, x.id, k); if (dec === 'espera') { devuelve(x); return next(); } var pon = dec === 'aviso' ? avisoApunta(self, x.id, k) : null; } // F-208
         abre();
         var p = txt.length <= 150 ? self.sendWithRetry(deviceId, txt, m.msgId, m.seq, { to: k }) : self.sendChunkedMessage(deviceId, txt, { to: k }, m.msgId, m.seq);
@@ -703,15 +703,18 @@ export const ackSync = Object.assign({
   // S2 — reenvía un adjunto mío que el otro no tiene, con el mismo id: lo de foto/vídeo/audio/archivo por bleInterface.sendFile (elige el
   // camino: Bluetooth, Wi-Fi, Wi-Fi Direct, internet, buzón de archivos o puente; si no hay ninguno queda para la próxima sincronía);
   // un «archivo grande» (su aviso con la clave), una ubicación o lo pequeño, como texto (lo mismo que hace la vuelta de pendientes)
-  _syncSendAtt(deviceId, nx, m, alSalir, tiene) { // tiene (F-80): ya guardó el mensaje, así que el aviso de su buzón ya lo gastó: no frena
+  // modo (F-208): 'aviso' = solo se le vio en línea: sale el aviso o nada (subir el archivo espera al ✓✓ de uno más nuevo, la prueba de que los relés
+  // vuelven a guardar: antes se subía a relés que se lo tragaban y con eso se gastaba la subida del día); 'falta' = ya se sabe que los relés no lo tienen
+  _syncSendAtt(deviceId, nx, m, alSalir, tiene, modo) { // tiene (F-80): ya guardó el mensaje, así que el aviso de su buzón ya lo gastó: no frena
     var self = this, bi = self.ble, id = m.msgId || m.messageId;
     if (_attNoSale(m)) return Promise.resolve(false);
     // Ya va en camino por otro lado (prueba blobdup, 3030: la misma foto NO sale por dos caminos): subiendo al buzón de archivos, con
     // su puntero en el buzón del otro sin ✓✓ todavía (al volver lo baja de ahí), o un envío en curso. Si el otro lo confirmó (✓✓) y
     // después lo perdió, sí se reenvía.
     var kA = String(nx || '').toLowerCase();
-    var dec = tiene ? '' : avisoDecide(self, id, kA);
-    if (dec === 'aviso') return avisoManda(self, id, kA, m).then(function(r) { return r === null ? self._syncSendAtt(deviceId, nx, m, alSalir, tiene) : r; }); // F-208
+    var dec = tiene || modo === 'falta' ? '' : avisoDecide(self, id, kA);
+    if (dec === 'aviso' || dec === 'mira') return avisoManda(self, id, kA, m, dec === 'mira').then(function(r) { return r !== null ? r : modo === 'aviso' ? false : self._syncSendAtt(deviceId, nx, m, alSalir, tiene, 'falta'); }); // F-208
+    if (modo === 'aviso') return Promise.resolve(false);
     try {
       var rec = typeof self._blobRecord === 'function' ? self._blobRecord(id) : null, k = String(nx || '').toLowerCase();
       var why = (self._blobOutRunning && self._blobOutRunning.has(id)) ? 'subiendo al buzón de archivos' // i18n-ok: registro
@@ -729,7 +732,7 @@ export const ackSync = Object.assign({
       console.log('[SYNC] ' + nx + ': le reenvío el adjunto ' + id + ' (' + type + ')');
       if (FILE_TYPES[type] && payload !== 'big' && payload !== 'ptr' && bi && typeof bi.sendFile === 'function') {
         var fm = Object.assign({}, meta, { type: type }); delete fm.blobPtr; delete fm.thumbOnly; delete fm.fullRef; delete fm.lazyRef;
-        var antes = typeof self._blobOtraVez === 'function' ? self._blobOtraVez(id, nx, m) : Promise.resolve(); // F-21: que no se quede en «ya está en su buzón»
+        var antes = typeof self._blobOtraVez === 'function' ? self._blobOtraVez(id, nx, m, modo === 'falta') : Promise.resolve(); // F-21: que no se quede en «ya está en su buzón»
         return antes.then(function() { if (alSalir) alSalir(); return bi.sendFile(nx, id, payload, fm); }).then(function() { return true; }, function(e) { console.log('[SYNC] ' + nx + ': ' + id + ' no salió ahora (' + (e && e.message) + '): vuelve en la próxima sincronía'); return false; });
       }
       var txt = JSON.stringify({ type: 'attachment', attachmentType: type, payload: payload, meta: meta });
