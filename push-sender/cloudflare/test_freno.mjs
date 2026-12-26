@@ -2,6 +2,8 @@
 // con collapse_key, 20 seguidos por teléfono y luego 1 cada 3 min (guarda el último); con ttl 0 no frena, pero sin conexión se tiran.
 // Reloj propio (nada depende de la hora ni del azar). Uso: node test_freno.mjs
 import worker, { WakeGuard, makeTicket } from './worker.js';
+import { readFileSync } from 'node:fs';
+const MAX_TEL = Number(/^const MAX_TEL = (\d+);/m.exec(readFileSync(new URL('./worker.js', import.meta.url), 'utf8'))[1]); // Cloudflare no deja exportar números
 let ahora = Date.UTC(2026, 11, 26, 12, 0, 0); Date.now = () => ahora;
 const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
 const pem = Buffer.from(new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey))).toString('base64');
@@ -72,11 +74,11 @@ const r = {};
   const c = nube(), b = nuevo(), t = tel(b); await c.pide({ to: b }); await c.pasa(100); await c.pide({ to: b }); await c.pasa(900); const l = t.llega;
   r.app_de_hoy = l.length === 3 && l.every((x) => x.data.t === 'wake'); r.guardado_dice_cual = l.length === 3 && !!l[1].data.n && l[1].data.n > l[0].data.n && l[2].data.g === l[1].data.n;
 }
-{ // 5 · los toques de un contacto no dejan sin toque a la llamada de otro; y el tope por contacto sigue
+{ // 5 · el tope por contacto y por teléfono; con MAX_TEL mayor que 8, los toques de un contacto no dejan sin toque a la llamada de otro
   const c = nube(), a = nuevo(), t = tel(a); await c.pide({ seal: a }); const exp = Math.floor(ahora / 1000) + 86400, bol = (x) => t.sello ? makeTicket(t.sello.s, t.sello.k, x.repeat(16), 0, exp) : a;
   const ana = await bol('a'), luis = await bol('b'); let st = []; for (let i = 0; i < 9; i++) { st.push(await c.pide({ to: ana })); await c.pasa(8); }
-  const at = ahora, sl = await c.pide({ to: luis }); r.tope_por_contacto = st.filter((x) => x === 200).length === 8 && st[8] === 429; r.llamada_de_otro_pasa = sl === 200 && cubre(t, at);
-  let bien = 0; for (const x of '0123456789') for (let i = 0; i < 8; i++) if (await c.pide({ to: await bol(x) }) === 200) bien++; r.tope_por_telefono = bien === 15;
+  const at = ahora, sl = await c.pide({ to: luis }); r.tope_por_contacto = st.filter((x) => x === 200).length === 8 && st[8] === 429; if (MAX_TEL > 8) r.llamada_de_otro_pasa = sl === 200 && cubre(t, at);
+  let bien = 0; for (const x of '0123456789') for (let i = 0; i < 8; i++) if (await c.pide({ to: await bol(x) }) === 200) bien++; r.tope_por_telefono = 8 + (sl === 200 ? 1 : 0) + bien === MAX_TEL;
 }
 { // 6 · sin objeto, sin llave o sin alarma: los dos en el acto, nunca perdido
   let ok = true;

@@ -8,6 +8,10 @@ export function lateTs(msgId, rxTs) {
   return (w > 0 && rx - w > LATE_MS) ? w : 0;
 }
 
+// F-201 (dueño 26-12: «Llegó tarde» en mensajes que el teléfono recibió al momento con la app detrás y se abrió media hora después): la hora de
+// llegada es la del teléfono (ev._rx, NetForApp.conHora), no la de abrir la app. 0 si no la trae (nativo de antes) o no puede ser.
+export function rxTelefono(tn, now) { var t = Number(tn && tn.rx) || 0, n = Number(now) || Date.now(); return t > 0 && t <= n && n - t < 30 * 24 * 3600000 ? t : 0; }
+
 // F-11c (dueño 21-12) y F-80b (dueño 23-12, regla 6): lo mío sin entregar se reintenta solo 3 DÍAS desde que se escribió (la hora del msgId); un
 // ARCHIVO 1 a 1, 24 h. Después se queda con la ✕ («No entregado» + «Intentar ya») y lo decide el usuario: «Intentar ya» guarda manualAt y le da
 // otro plazo igual. La copia de un mensaje de grupo para un miembro (gm…) sigue SIN plazo: la burbuja del grupo

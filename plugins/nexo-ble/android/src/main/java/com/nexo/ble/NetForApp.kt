@@ -16,6 +16,8 @@ class NetForApp(private val file: File, private val maxCount: Int = NetBg.FOR_AP
         fun daFile(dir: File): Tanda = try { NetForApp(File(dir, FILE)).da() } catch (e: Throwable) { Tanda(emptyList()) }
         fun guardadoFile(dir: File, marca: Long, quedan: Set<String> = emptySet()) { try { NetForApp(File(dir, FILE)).guardado(marca, quedan) } catch (e: Throwable) { } }
         fun idDe(ev: String): String = try { org.json.JSONObject(ev).optString("id") } catch (e: Exception) { "" }
+        /** F-201: el evento con la hora en que lo recibió el TELÉFONO (la app puede abrirse mucho después). Fuera de lo firmado: el id no cambia. */
+        fun conHora(ev: org.json.JSONObject, ms: Long): org.json.JSONObject = ev.put("_rx", ms) // la nuestra manda sobre una que traiga
         /** Grande 15 (cond. 2): recortes que no se pudieron guardar (el evento quedó en el archivo sin recortar): para el diagnóstico. */
         @Volatile var trimFallos = 0
     }

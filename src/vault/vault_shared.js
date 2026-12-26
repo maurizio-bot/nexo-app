@@ -98,7 +98,7 @@ function _editableText(content) {
   var o = null;
   try { o = JSON.parse(content); } catch (e) { return content; }
   if (!o || typeof o !== 'object') return content;
-  if (o.type === 'nexo_txt') return (typeof o.t === 'string' && o.t && !o.fw && !o.gl) ? o.t : null;
+  if (o.type === 'nexo_txt') return (typeof o.t === 'string' && o.t && !o.fw && !o.gl && o.lat !== 1) ? o.t : null; // un latigazo no se edita (F-203: cada quien lo lee en su idioma)
   return (o.type || o.attachmentType) ? null : content;
 }
 // 3195: el contenido con el texto ya editado. Una respuesta conserva su cita; un texto nuevo que parezca JSON del protocolo va
@@ -107,7 +107,7 @@ function _editedContent(content, newText) {
   var t = String(newText == null ? '' : newText);
   var o = null;
   if (typeof content === 'string' && content.charAt(0) === '{') { try { o = JSON.parse(content); } catch (e) { o = null; } }
-  if (o && o.type === 'nexo_txt') return JSON.stringify(Object.assign({}, o, { t: t }));
+  if (o && o.type === 'nexo_txt') { delete o.lat; return JSON.stringify(Object.assign({}, o, { t: t })); }
   if (t.charAt(0) === '{') { var j = null; try { j = JSON.parse(t); } catch (e) {} if (j && typeof j === 'object') return JSON.stringify({ type: 'nexo_txt', t: t }); }
   return t;
 }

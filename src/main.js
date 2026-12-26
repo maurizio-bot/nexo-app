@@ -119,7 +119,8 @@ import { initPerf } from './ui/perf.js';
 import { initPress } from './ui/press.js'; // NEXO Touch (build 2968): un motor de presionado + háptica del sistema
 import { welcomeGuide } from './ui/welcome_guide.js'; // #dueño 05-11: guía de bienvenida la primera vez (antes del aviso de batería)
 import { nameGate, loadDisplayName, applyDisplayName } from './ui/display_name.js'; // #dueño 06-11: nombre fijo (pedido 1 vez, no se cambia)
-import { createNotifier } from './ui/notify.js'; import { presenciaTexto, presenciaEscribiendo } from './ui/presencia_viva.js'; import { pulpito } from './ui/pulpito.js'; // D-10
+import { createNotifier } from './ui/notify.js'; import { creaSuave, notaSuave } from './ui/aviso_suave.js'; import { _ocupado } from './ui/latigo.js'; import { oyendoNota } from './ui/render.js'; // F-202
+import { presenciaTexto, presenciaEscribiendo } from './ui/presencia_viva.js'; import { pulpito } from './ui/pulpito.js'; // D-10
 import { isPreviewHidden, loadHidePreview } from './ui/chat_hide_preview.js';
 import { loadApariencia } from './ui/apariencia.js';
 import { loadModoSol } from './ui/modo_sol.js'; // 01-12 (dueño): modo sol (colores claros al sol) // cola 33: color de burbujas y letra elegidos en Ajustes → Apariencia
@@ -250,6 +251,8 @@ window.addEventListener('nexo:block', function(e) {
   try { var bi = window.bleInterface; if (bi && bi.net && typeof bi.net.probe === 'function') bi.net.probe(d.id, 'Desbloqueado'); } catch (er) {}
 });
 var _notifier = createNotifier({
+  suave: creaSuave({ toca: notaSuave, modo: function() { var p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE; return p && typeof p.ringerMode === 'function' ? p.ringerMode() : { mode: 'normal' }; },
+    ocupado: function() { return _ocupado() || oyendoNota() || !!document.querySelector('#estado-input,#nexo-photo-edit') || Array.prototype.some.call(document.querySelectorAll('video,audio'), function(v) { return v.srcObject || (!v.paused && !v.muted); }); } }), // creando un estado, con la cámara o viendo un video, tampoco
   ble: function() { return window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface) || null; },
   // El chat abierto según ble_interface (lo pone openChat y lo quita cualquier cierre del chat)
   currentChat: function() { var b = window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface); return b ? b._activeChatDeviceId : _getCurrentContactId(); },

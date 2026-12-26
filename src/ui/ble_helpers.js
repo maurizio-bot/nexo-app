@@ -336,7 +336,7 @@ export function _isProtocolShaped(s) {
 // 2829: stickers ('nexo_sticker': solo el ID del sticker, el dibujo es un SVG incorporado)
 export function _chatKind(content) {
   if (typeof content !== 'string' || content.charAt(0) !== '{' || content.indexOf('"nexo_') < 0) return null;
-  try { var p = JSON.parse(content); return (p && (p.type === 'nexo_txt' || p.type === 'nexo_act' || p.type === 'nexo_sticker' || p.type === 'nexo_cita' || p.type === 'nexo_diag')) ? p : null; } catch (e) { return null; }
+  try { var p = JSON.parse(content); return (p && (p.type === 'nexo_txt' || p.type === 'nexo_act' || p.type === 'nexo_sticker' || p.type === 'nexo_cita' || p.type === 'nexo_diag')) ? (p.type === 'nexo_txt' && p.lat === 1 && (p.t = t('lat_txt', '🐙 ¡Latigazo!')), p) : null; } catch (e) { return null; }
 }
 
 // 2973/2974: ¿este adjunto (mensaje del vault, hidratado o no) NO cabe por Bluetooth? Tamaño declarado (meta.size, bytes) o el

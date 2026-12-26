@@ -1,13 +1,8 @@
 // F-165 paso 1: buscar a alguien por su correo, comprobado con Google. Funciones PURAS: sin red, pantalla, almacén ni registro.
 // Quien pasa los datos (llaves de Google, hora, testigo) es quien llama; aquí solo se calcula y se comprueba. Prueba: tests/sim/correogoogle.js.
-import * as _A2W from 'hash-wasm/dist/argon2.umd.min.js';
-import { argon2idAsync as _a2js } from '@noble/hashes/argon2.js'; // respaldo sin WebAssembly: mismo resultado, más lento
 import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
-import { schnorr } from '@noble/curves/secp256k1.js';
+import { buscaBase, buscaEtiqueta, buscaLlave } from './busca_datos.js';
 
-var N = BigInt('0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141'); // orden de secp256k1
-var A2 = { m: 65536, t: 3, p: 1 };           // caro a propósito: frena probar listas de correos
 var JWT_MAX = 4096, IAT_FUTURO_S = 600, IAT_VIEJO_S = 8 * 86400;
 
 function _utf8(s) { return new TextEncoder().encode(s); }
@@ -32,28 +27,10 @@ export function correoNorm(texto) {
 /** Lo que Google firma dentro del testigo: ata la prueba a la llave pública ENTERA de la cuenta (el NEXO ID es corto). */
 export function correoNonce(pkB64) { return _b64url(sha256(_utf8('NEXBEAT-CORREO-NONCE-v1|' + pkB64))); }
 
-/** Base del correo para el mes de `dia` ('AAAA-MM-DD', UTC). o.sinWasm (pruebas): el respaldo sin WebAssembly. */
-export async function correoBase(norm, dia, o) {
-  var pw = _utf8('NEXBEAT-CORREO-v1|' + norm), sal = sha256(_utf8('NEXBEAT-CORREO-SAL-v1|' + dia.substring(0, 7))).slice(0, 16);
-  if (!(o && o.sinWasm)) {
-    try {
-      var hw = _A2W.argon2id ? _A2W : _A2W.default; // (en el paquete es un módulo CommonJS)
-      var out = await hw.argon2id({ password: pw, salt: sal, parallelism: A2.p, iterations: A2.t, memorySize: A2.m, hashLength: 32, outputType: 'binary' });
-      if (out && out.length === 32) return new Uint8Array(out);
-    } catch (e) { /* sin WebAssembly: el respaldo de abajo da lo mismo */ }
-  }
-  return new Uint8Array(await _a2js(pw, sal, { t: A2.t, m: A2.m, p: A2.p, dkLen: 32, asyncTick: 25 }));
-}
-
-/** Etiqueta del día en los relés: { sk, pub } */
-export function correoEtiqueta(base, dia) {
-  var x = BigInt('0x' + bytesToHex(sha256(_utf8('NEXBEAT-CORREO-TAG-v1|' + bytesToHex(base) + '|' + dia)))) % (N - 1n) + 1n; // igual que _scalar (net_link_shared)
-  var sk = hexToBytes(x.toString(16).padStart(64, '0'));
-  return { sk: sk, pub: bytesToHex(schnorr.getPublicKey(sk)) };
-}
-
-/** Llave AES-256-GCM. Quien cifra pone un IV de 12 bytes al azar por mensaje. */
-export function correoLlave(base) { return sha256(_utf8('NEXBEAT-CORREO-ENC-v1|' + bytesToHex(base))); }
+// Base del mes, etiqueta del día y llave: las de busca_datos.js para la clase 'correo'
+export function correoBase(norm, dia, o) { return buscaBase('correo', norm, dia, o); }
+export function correoEtiqueta(base, dia) { return buscaEtiqueta('correo', base, dia); }
+export function correoLlave(base) { return buscaLlave('correo', base); }
 
 /**
  * ¿Este testigo de Google demuestra que `correo` es de la cuenta con llave `pk`? Nunca lanza. El primer fallo da `motivo`.

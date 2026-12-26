@@ -10,7 +10,8 @@
  * - Lo único que sale del teléfono es una petición pública a GitHub (sin ningún dato del usuario; GitHub ve la IP, como cualquier web).
  * Perillas de prueba (tests/sim): window.NEXO_BUILD, NEXO_UPDATER, NEXO_UPDATER_GAP_MS.
  */
-import { usoNota } from '../core/diag/uso_datos.js';
+import { usoBajaEmpieza, usoBajaAcaba } from '../core/diag/uso_datos.js';
+import { powerGuarda } from './usage_power.js';
 import { t, getLang } from './i18n.js';
 import { _showToast } from './ble_helpers.js';
 import { isStoreBuild } from './store_flag.js'; // COLA 26: la versión de Google Play no lleva actualizador
@@ -93,9 +94,9 @@ function _onReady(build) {
   var a = updaterAvailable();
   if (!a || a.build !== build) return;
   var was = _ready === build;
-  if (!was && _busy) usoNota('actualizacion', Number(a.size) || 0); // F-82: bajada ahora (no la que ya estaba en el teléfono)
+  if (!was) usoBajaAcaba(build, Number(a.size) || 0); // F-82: la que se empezó a bajar aquí (no la que ya estaba en el teléfono)
   _ready = build; _busy = false; _pct = -1; _stopPoll(); _renderBanner(); _emit();
-  if (!was) { console.log('[UPDATER] la ' + build + ' ya está descargada: lista para instalar'); _toast(t('upd_ready_toast', 'Actualización descargada. Toca «Instalar».'), 'success'); }
+  if (!was) { powerGuarda(); console.log('[UPDATER] la ' + build + ' ya está descargada: lista para instalar'); _toast(t('upd_ready_toast', 'Actualización descargada. Toca «Instalar».'), 'success'); }
 }
 // Pregunta al nativo si la versión ofrecida ya está bajada o se está bajando (p. ej. tras cerrar la ventana o rehacerse la pantalla)
 function _refreshState() {
@@ -104,7 +105,7 @@ function _refreshState() {
   return Promise.resolve(pl.updateInstall({ url: a.url, build: a.build, mode: 'status' })).then(function(r) {
     if (!r) return r;
     if (r.ready) { _onReady(a.build); return r; }
-    if (r.downloading) { if (!_busy) { _busy = true; _renderBanner(); } _startPoll(); return r; }
+    if (r.downloading) { usoBajaEmpieza(a.build); if (!_busy) { _busy = true; _renderBanner(); } _startPoll(); return r; }
     if (_ready === a.build) { _ready = 0; _renderBanner(); _emit(); }   // el sistema borró lo bajado: se vuelve a ofrecer «Descargar»
     if (_busy && !_dlCall) { _busy = false; _pct = -1; _stopPoll(); _renderBanner(); }   // la descarga murió (p. ej. sin internet)
     return r;
@@ -161,6 +162,7 @@ export function updaterDownload(auto) {
   if (!a || !pl || typeof pl.updateInstall !== 'function') return Promise.resolve({ ready: false, reason: 'unavailable' });
   if (_ready === a.build) return Promise.resolve({ ready: true });
   if (_busy) { _toast(t('upd_busy_toast', 'Ya se está descargando. Te aviso al terminar.')); return Promise.resolve({ downloading: true }); }
+  usoBajaEmpieza(a.build);
   _busy = true; _pct = 0; _dlCall = true; _renderBanner(); _notifyCancel(); _startPoll();
   _toast(t('upd_bg_toast', 'Descargando la actualización. Puedes seguir usando Nexbeat: te aviso al terminar.'));
   console.log('[UPDATER] descargando la ' + a.build + ' (sigue aunque se cierre la ventana)');
@@ -187,7 +189,8 @@ export function updaterInstall() {
   if (!a || !pl || typeof pl.updateInstall !== 'function') return Promise.resolve({ opened: false, reason: 'unavailable' });
   if (_deferForCall('install')) return Promise.resolve({ opened: false, reason: 'in_call' });
   if (_ready !== a.build) return updaterDownload().then(function(r) { return { opened: false, reason: (r && r.ready) ? 'downloaded' : ((r && r.downloading) ? 'downloading' : ((r && r.reason) || 'net')) }; });
-  return Promise.resolve(pl.updateInstall({ url: a.url, build: a.build, mode: 'open' })).then(function(r) {
+  // F-191: el instalador mata la app: la cuenta de datos y batería se escribe antes de abrirlo
+  return powerGuarda().then(function() { return pl.updateInstall({ url: a.url, build: a.build, mode: 'open' }); }).then(function(r) {
     if (r && r.opened) { console.log('[UPDATER] instalador abierto para la ' + a.build); _notifyCancel(); return r; }
     var why = (r && r.reason) || 'launch';
     console.log('[UPDATER] no se pudo abrir el instalador: ' + why);

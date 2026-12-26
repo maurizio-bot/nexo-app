@@ -88,7 +88,7 @@ function _suena(falta) {
 }
 
 // En una llamada o grabando una nota de voz, el chasquido se metería en la voz: solo se sacude
-function _ocupado() {
+export function _ocupado() {
   try { var b = window.bleInterface, s = b && b.calls && typeof b.calls.state === 'function' ? b.calls.state() : null; return _isRecording || !!(s && s.nx) || !!(b && b.gcall && b.gcall.gc); } catch (e) { return false; }
 }
 function _sacude(cid) {
@@ -122,7 +122,8 @@ export function latigoLlega(cid, msg) {
   cid = _normId(cid);
   if (!NX_RE.test(cid) || msg.groupId || msg._own || msg._syncOld || !esLatigo(msg.content)) return;
   if (Date.now() - (msg.timestamp || 0) > LAT_AL_ABRIR_MS) return;
-  if (_aLaVista(cid)) _sacude(cid); else _espera[cid] = Date.now();
+  if (_aLaVista(cid)) { _sacude(cid); return true; } // true: sin la nota suave de F-202 (ya suena él, o está callado)
+  _espera[cid] = Date.now(); return latigoCallado(cid);
 }
 function _alAbrir() {
   var cid = _normId(_getCurrentContactId()), at = _espera[cid];

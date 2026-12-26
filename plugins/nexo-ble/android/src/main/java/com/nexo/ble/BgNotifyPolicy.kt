@@ -7,7 +7,15 @@ package com.nexo.ble
 // S24 los reenvió sin fin, «reenvio_sin_fin»). Ahora: la confirmación sale siempre; el aviso solo se calla en un parpadeo a segundo
 // plano (menos de OPEN_CHAT_GRACE_MS); pasado eso, nadie está leyendo ese chat y se avisa como a cualquier otro.
 object BgNotifyPolicy {
-    const val OPEN_CHAT_GRACE_MS = 15000L
+    // F-200 (dueño 26-12, un audio a los 9 s de salir del chat: «Este no me llegó notificación»): eran 15 s y lo callado no avisaba NUNCA. Ahora
+    // son 5 y callar es esperar: si al acabar el margen la app sigue detrás, avisa entonces ([faltaMs]); si volvió antes, ya lo está leyendo.
+    const val OPEN_CHAT_GRACE_MS = 5000L
+
+    /** Lo que falta para que acabe el margen (con un respiro para que, al mirar otra vez, ya haya acabado). */
+    fun faltaMs(bgForMs: Long): Long = (OPEN_CHAT_GRACE_MS - bgForMs).coerceIn(0L, OPEN_CHAT_GRACE_MS) + 50L
+
+    /** Al acabar el margen: ¿sigue detrás desde la misma vez que se calló? */
+    fun avisaLuego(detras: Boolean, cerrada: Boolean, desde: Long, ahoraDesde: Long): Boolean = (detras || cerrada) && desde == ahoraDesde
 
     fun silentForOpenChat(chatOpen: Boolean, bgForMs: Long): Boolean = chatOpen && bgForMs >= 0 && bgForMs < OPEN_CHAT_GRACE_MS
 

@@ -774,7 +774,7 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 @media (max-width: 340px) { #chat-via-ico { left: 58px; } #chat-header.has-via #chat-contact-info { padding-left: 94px !important; } }
 
 /* D-10 (dueño 24-12): el pulpito que teclea junto al nombre mientras el contacto escribe (pulpito.js pone su sitio) */
-#nx-pulpito { position: absolute; top: 50%; width: 42px; height: 41px; margin-top: -20.5px; opacity: 0; transform: translateY(8px) scale(.6); transition: opacity .22s, transform .3s cubic-bezier(.3,1.5,.5,1); pointer-events: none; }
+#nx-pulpito { position: absolute; top: 50%; width: 24px; height: 23.5px; margin-top: -11.75px; opacity: 0; transform: translateY(8px) scale(.6); transition: opacity .22s, transform .3s cubic-bezier(.3,1.5,.5,1); pointer-events: none; }
 #nx-pulpito.on { opacity: 1; transform: none; }
 #chat-header.pulpo-izq #chat-via-ico { opacity: 0; }
 #chat-header.pulpo-izq #chat-contact-info { padding-left: 100px !important; }

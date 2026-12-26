@@ -105,7 +105,8 @@ export async function revokeMac(kB64, cid, ep) { return macOf(kB64, 'nexo-wake-r
 
 // Antiabuso: tope por token (8 toques cada 5 min; los sellos aparte). Con WAKE_GUARD (Durable Object) es compartido por todas las copias
 // del servicio y sobrevive a un arranque en frío; sin él, best-effort en memoria del isolate (lo de antes).
-const WINDOW_MS = 5 * 60 * 1000, MAX_PER_WINDOW = 8, MAX_TEL = 24, MAX_TRACKED = 5000;
+const WINDOW_MS = 5 * 60 * 1000, MAX_PER_WINDOW = 8, MAX_TRACKED = 5000;
+const MAX_TEL = 8; // por teléfono, entre todos sus contactos; con 24, 8 por contacto (test_freno.mjs lee este número y prueba lo que toca)
 const hits = new Map(), memRevoked = new Map();
 function rateLimitedMem(key, max) {
   const now = Date.now();
@@ -130,8 +131,7 @@ export async function guardOp(store, op, now) {
   }
   const key = 'h:' + (op.kind === 'seal' ? 'seal' : 'wake');
   const arr = ((await store.get(key)) || []).filter((x) => now - x[0] < WINDOW_MS), c = op.cid || '';
-  // F-161: 8 por contacto (con boleto) y 24 por teléfono: los textos de uno no dejan sin toque a la llamada de otro. Sin boleto no se sabe
-  // de quién es: todos esos comparten 8.
+  // F-161: MAX_PER_WINDOW por contacto (con boleto) y MAX_TEL por teléfono. Sin boleto no se sabe de quién es: todos esos comparten los suyos.
   if (arr.length >= MAX_TEL || arr.filter((x) => x[1] === c).length >= MAX_PER_WINDOW) return { ok: false, why: 'tope' };
   const n = Math.max(now, (arr.length ? arr[arr.length - 1][0] : 0) + 1); // cada toque, su número: la hora
   arr.push([n, c]); await store.put(key, arr);
