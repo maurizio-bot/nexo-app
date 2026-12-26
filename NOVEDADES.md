@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Internet prestado: cuando un teléfono cercano ya te prestó lo de hoy, la app busca otro. Lo que cada quien presta en el día se cuenta igual aunque la conexión se corte y vuelva.
+- El Bluetooth de un contacto ya no se da por caído cuando sigue respondiendo.
+</es-419>
+<it-IT>
+- Internet in prestito: quando un telefono vicino ti ha già prestato la quota di oggi, l’app ne cerca un altro. Ciò che ognuno presta nella giornata si conta allo stesso modo anche se la connessione cade e torna.
+- Il Bluetooth di un contatto non viene più dato per perso quando risponde ancora.
+</it-IT>
+<en-US>
+- Borrowed internet: when a nearby phone has already lent you today’s share, the app looks for another. What each phone lends in a day is counted the same even if the connection drops and comes back.
+- A contact’s Bluetooth is no longer treated as lost while it still responds.
+</en-US>
+<pt-BR>
+- Internet emprestada: quando um telefone próximo já emprestou a parte de hoje, o app procura outro. O que cada um empresta no dia é contado igual mesmo que a conexão caia e volte.
+- O Bluetooth de um contato não é mais dado como perdido quando ainda responde.
+</pt-BR>
+<fr-FR>
+- Internet prêté : quand un téléphone proche vous a déjà prêté sa part du jour, l’app en cherche un autre. Ce que chacun prête dans la journée est compté pareil même si la connexion se coupe et revient.
+- Le Bluetooth d’un contact n’est plus considéré comme perdu quand il répond encore.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3882
+<es-419>
 - Con la pregunta personal puesta, si borras o bloqueas a quien guardaba una parte de tu respaldo, verás cuándo cambia. Contestando, cambia ya.
 - Ajustes muestra el cambio pendiente y cuántos contactos nuevos pueden guardarlo.
 - Recuperar tu cuenta funciona aunque haya muchos teléfonos cerca.
@@ -53,9 +78,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Les messages passant par un autre téléphone ne se répètent plus inutilement.
 - En arrière-plan en Wi-Fi, moins de signaux.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3879 y 3877 (SEG-M2 pregunta personal, F-191 (b) y F-194; 25-12-2026)
 
