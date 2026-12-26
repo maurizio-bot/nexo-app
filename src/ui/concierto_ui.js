@@ -15,6 +15,7 @@
  *    grupo con el modo activo va en ÁMBAR (fila .nx-cc-row) para distinguirlo de los demás.
  *  - 15 min antes de las 12 h: «¿Sigues en modo concierto?»; sin respuesta, se apaga solo a esa persona (concierto.js).
  */
+import { ocultoMudo, aLaVista } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { _normId } from './ble_helpers.js';
 import { _getCurrentContactId } from './chat_format.js';
@@ -189,7 +190,7 @@ function _topStyles() {
 }
 export function renderCcTop() {
   if (typeof document === 'undefined') return null;
-  var gs = ccGroups() || [], top = document.getElementById('nexo-cc-top'), root = document.documentElement;
+  var gs = aLaVista(ccGroups(), function(g) { return g.id; }), top = document.getElementById('nexo-cc-top'), root = document.documentElement;
   // chat abierto = hay contacto activo (chat_nav lo pone a null al cerrar, justo después del evento: por eso el setTimeout de abajo)
   var cur = _normId(_getCurrentContactId());
   var show = gs.filter(function(g) { return !(cur && _normId(g.id) === cur); });
@@ -201,10 +202,10 @@ export function renderCcTop() {
     top.addEventListener('click', function() { var g = top.dataset.g, b = _bi(); if (g && b && typeof b.openChat === 'function') b.openChat(g); });
     document.body.appendChild(top);
   }
-  var g0 = show[0], sb = ccSoughtBy();
+  var g0 = show[0], sb = _meBuscan();
   top.dataset.g = g0.id;
   top.querySelector('.cct-n').textContent = t('cc_top', 'Modo concierto activo') + ' · ' + (show.length > 1 ? t('cc_top_n', '{n} grupos').replace('{n}', show.length) : (g0.name || _gname(g0.id)));
-  top.querySelector('.cct-s').textContent = sb.length ? (sb.length > 1 ? t('cc_sought_n', '{names} te están buscando') : t('cc_sought', '{names} te está buscando')).replace('{names}', sb.map(function(x) { return findName(x.nx); }).join(', '))
+  top.querySelector('.cct-s').textContent = sb.con.length || sb.sin ? _meBuscanTxt(sb)
     : t('cc_top_left', 'Quedan {t} · toca para abrir el grupo').replace('{t}', ccLeft(ccUntil(g0.id) - Date.now()));
   root.classList.add('nx-cctop');
   root.style.setProperty('--nx-cct-h', top.offsetHeight + 'px');
@@ -280,21 +281,31 @@ export function openCcAll(gid) {
 }
 
 // ─── al buscado: «Ana te está buscando» (fijo y silencioso) ───
+// D-11: si quien te busca es un oculto, o es en un grupo oculto, el letrero sale igual pero sin nombres: tu ubicación nunca se comparte sin que lo veas.
+function _meBuscan() {
+  var todos = ccSoughtBy(), grupos = aLaVista(todos, function(s) { return s.g; }), con = aLaVista(grupos, function(s) { return s.nx; });
+  return { con: con, sin: todos.length - con.length, g: (con[0] || grupos[0] || {}).g || '' }; // g: el grupo a la vista al que se puede escribir
+}
+function _meBuscanTxt(b) {
+  if (!b.con.length) return t('cc_sought_x', 'Te están buscando');
+  var n = b.con.map(function(s) { return findName(s.nx); }).join(', ');
+  return (b.con.length > 1 ? t('cc_sought_n', '{names} te están buscando') : t('cc_sought', '{names} te está buscando')).replace('{names}', n) + (b.sin ? ' · ' + t('cc_sought_y', 'Alguien más te busca') : '');
+}
 export function renderSought() {
   if (typeof document === 'undefined') return null;
-  var who = ccSoughtBy(), box = document.getElementById('nexo-cc-sought');
-  if (!who.length) { if (box) box.remove(); return null; }
+  var who = _meBuscan(), box = document.getElementById('nexo-cc-sought');
+  if (!who.con.length && !who.sin) { if (box) box.remove(); return null; }
   _styles();
-  var key = who.map(function(s) { return s.nx; }).sort().join(',');
+  var key = who.con.map(function(s) { return s.nx; }).sort().join(',') + '|' + (who.sin ? 1 : 0) + '|' + who.g;
   if (box && box.dataset.k === key) return box;
   var wasOpen = !!(box && box.classList.contains('open'));
   if (box) box.remove();
   box = _el('div'); box.id = 'nexo-cc-sought'; box.dataset.k = key; box.setAttribute('role', 'status');
-  var names = who.map(function(s) { return findName(s.nx); });
-  var gid = who[0].g;
+  var gid = who.g;
   var head = _el('div', 'cc-s-head');
   head.appendChild(_el('span', '', '📡'));
-  head.appendChild(_el('div', 'cc-s-t', (names.length > 1 ? t('cc_sought_n', '{names} te están buscando') : t('cc_sought', '{names} te está buscando')).replace('{names}', names.join(', '))));
+  head.appendChild(_el('div', 'cc-s-t', _meBuscanTxt(who)));
+  if (!gid) { box.appendChild(head); document.body.appendChild(box); return box; } // solo en un grupo oculto: ni se abre ni deja escribirle
   head.appendChild(_el('span', 'cc-s-chev', '▾'));
   head.onclick = function() { box.classList.toggle('open'); };
   box.appendChild(head);
@@ -322,7 +333,7 @@ export function renderSought() {
 
 // ─── «¿Sigues en modo concierto?» ───
 function _askRenew(gid) {
-  if (!ccOn(gid) || document.getElementById('nexo-cc-ask')) return;
+  if (!ccOn(gid) || ocultoMudo(gid) || document.getElementById('nexo-cc-ask')) return;
   _styles();
   var ov = _el('div'); ov.id = 'nexo-cc-ask'; ov.dataset.g = gid;
   ov.appendChild(_el('div', 'cc-all-title', '🎵 ' + t('cc_ask', '¿Sigues en modo concierto?')));
@@ -350,14 +361,16 @@ export function installCcUi() {
   if (typeof window === 'undefined' || window.__nexoCcUi) return;
   window.__nexoCcUi = true;
   installConcierto();
+  window.addEventListener('nexo:ocultos', function() { renderSought(); renderCcTop(); var a = document.getElementById('nexo-cc-ask'); if (a && ocultoMudo(a.dataset.g)) a.remove(); }); // D-11
   window.addEventListener('nexo:cc', function(e) {
     var d = (e && e.detail) || {};
     renderCcBar(); renderSought(); renderCcTop();
     var bi = _bi(); if (bi && typeof bi.renderContactsList === 'function' && d.g && !d.seek && !d.unseek && !d.sought) { try { bi.renderContactsList(); } catch (er) {} }
     if (d.ask && d.g) _askRenew(d.g);
-    if (d.call && d.g) _callShow(d.call, d.g);
-    if (d.sought && d.end && d.found) _toast(t('cc_found_you', '{name} te encontró 🎉').replace('{name}', findName(d.sought)));
-    if (d.off && d.why === 'venció') _toast(t('cc_expired', 'El modo concierto de «{group}» se apagó (12 h).').replace('{group}', _gname(d.g)));
+    // D-11: manda el grupo; en uno a la vista todo sigue normal aunque quien lo haga esté oculto (dueño 26-12)
+    if (d.call && d.g && !ocultoMudo(d.g)) _callShow(d.call, d.g);
+    if (d.sought && d.end && d.found && !ocultoMudo(d.g)) _toast(t('cc_found_you', '{name} te encontró 🎉').replace('{name}', findName(d.sought)));
+    if (d.off && d.why === 'venció' && !ocultoMudo(d.g)) _toast(t('cc_expired', 'El modo concierto de «{group}» se apagó (12 h).').replace('{group}', _gname(d.g)));
     if (d.off) { var a = document.getElementById('nexo-cc-ask'); if (a && a.dataset.g === d.g) a.remove(); }
   });
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(renderCcBar, 40); setTimeout(renderCcTop, 60); });

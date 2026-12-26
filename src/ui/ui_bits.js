@@ -4,6 +4,7 @@
  * contacto tiene Wi-Fi Direct.
  */
 
+import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { personAvatar } from './person_avatar.js';
@@ -27,7 +28,7 @@ export function _pickContact(opts) {
   sheet.className = 'nx-chat-sheet-body nx-sheet-tall';
   var h = document.createElement('div'); h.className = 'nx-sheet-title'; h.textContent = opts.title || t('call_add_pick', 'Agregar a la llamada');
   var list = document.createElement('div'); list.className = 'nx-sheet-scroll nx-sheet-list';
-  var contacts = (vaultLoadContacts() || []).filter(function(c) { var id = (c && c.nexoId || '').toLowerCase(); return id && !exclude[id]; });
+  var contacts = sinOcultos(vaultLoadContacts()).filter(function(c) { var id = (c && c.nexoId || '').toLowerCase(); return id && !exclude[id]; });
   if (!contacts.length) { var em = document.createElement('div'); em.className = 'nx-sheet-note'; em.textContent = t('call_add_none', 'No hay contactos para agregar'); list.appendChild(em); }
   contacts.forEach(function(c) {
     // 3140 (zona hojas): fila como las de Contactos (círculo de color de la persona + nombre)

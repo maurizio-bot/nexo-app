@@ -1,6 +1,8 @@
+import com.nexo.ble.SobreOculto
 import com.nexo.ble.AtRestStore
 import com.nexo.ble.BgInbox
 import com.nexo.ble.MutedChats
+import com.nexo.ble.NetBg
 import com.nexo.ble.NetBgSaved
 import com.nexo.ble.NetBgSaved.Notice
 import org.json.JSONArray
@@ -136,5 +138,48 @@ class MutedChatsTest {
         MutedChats.setSinMn(emptySet()); assertTrue(MutedChats.avisaMencion(A, G))
         MutedChats.set(MutedChats.all(), setOf(A)); assertFalse(MutedChats.avisaMencion(A, G), "de un bloqueado")
         MutedChats.clear()
+    }
+
+    // D-11: la llamada de un grupo oculto se conoce por la marca de su id, y solo con la clave de quien llama (gemelo: ble_send._idLlamadaGrupo)
+    @Test fun grupoDeLlamada() {
+        val k = ByteArray(32) { it.toByte() }; val mac = java.util.Base64.getDecoder().decode(NetBg.ackMac(k, "gcall|a1b2c3|$G"))
+        val id = "gcsa1b2c3" + mac.take(3).joinToString("") { "%02x".format(it) }
+        MutedChats.clear(); assertEquals("", MutedChats.grupoDeLlamada(id, k), "sin ocultos")
+        MutedChats.setOcultos(mapOf(A to false, G to false), emptySet())
+        assertEquals(G, MutedChats.grupoDeLlamada(id, k)); assertEquals("", MutedChats.grupoDeLlamada(id, ByteArray(32)), "otra clave")
+        assertEquals("", MutedChats.grupoDeLlamada(id, null)); assertEquals("", MutedChats.grupoDeLlamada("gcsa1b2c4" + id.takeLast(6), k)); assertEquals("", MutedChats.grupoDeLlamada("cs" + id.drop(3), k))
+        // uno mío que no está oculto también se reconoce, y entonces manda el grupo: suena aunque quien llame (A) esté oculto
+        val o = "gr00000009"; val m2 = java.util.Base64.getDecoder().decode(NetBg.ackMac(k, "gcall|a1b2c3|$o")).take(3).joinToString("") { "%02x".format(it) }
+        assertEquals(o, MutedChats.grupoDeLlamada("gcsa1b2c3$m2", k, setOf("nx00000001", o))); assertEquals("", MutedChats.grupoDeLlamada("gcsa1b2c3$m2", k))
+        assertEquals("", MutedChats.mandaLlamada(A, o, true)); assertEquals(G, MutedChats.mandaLlamada(B, G, true)); assertEquals(A, MutedChats.mandaLlamada(A, "", false))
+        assertEquals(A, MutedChats.mandaLlamada(A, o, false), "de un grupo que no es mío no se fía")
+        MutedChats.clear()
+    }
+
+    // D-11, parte 2: los ocultos callan siempre salvo abiertos Y con la app a la vista; se recuerdan sin la app (abiertos, no) y se olvidan con la cuenta
+    @Test fun ocultos() {
+        fun oc(vararg p: Pair<String, Boolean>) = JSONArray(p.map { org.json.JSONObject().put("id", it.first).put("vib", it.second) })
+        MutedChats.clear(); assertFalse(MutedChats.ocultoCallado(A, false))
+        MutedChats.setOcultos(MutedChats.ocultosFromApp(oc(A.uppercase() to false, G to true, "raro" to true)), MutedChats.gruposYPersonas(JSONArray(listOf(A, "x"))))
+        assertTrue(MutedChats.ocultoCallado(A, false), "abierto, pero la app no está a la vista"); assertFalse(MutedChats.ocultoCallado(A.uppercase(), true), "abierto y a la vista")
+        assertTrue(MutedChats.ocultoCallado(G, true), "cerrado"); assertFalse(MutedChats.ocultoCallado(B, false), "no es oculto"); assertFalse(MutedChats.ocultoCallado("", false))
+        assertTrue(MutedChats.ocultoVibra(G)); assertFalse(MutedChats.ocultoVibra(A))
+        assertEquals("", MutedChats.firma(A, "Secreta"), "en el aviso de un grupo a la vista, sin su nombre"); assertEquals("Ana: ", MutedChats.firma(B, "Ana"))
+        val d = tmp(); val k = key()
+        MutedChats.save(AtRestStore(d) { k }, NetBgSaved.Writer(), MutedChats.all()); MutedChats.clear(); assertFalse(MutedChats.ocultoCallado(G, false))
+        MutedChats.ensureLoaded({ AtRestStore(d) { k }.read(MutedChats.FILE) }, now)
+        assertTrue(MutedChats.ocultoCallado(G, false)); assertTrue(MutedChats.ocultoVibra(G)); assertTrue(MutedChats.ocultoCallado(A, true), "abierto no se guarda")
+        MutedChats.clear()
+    }
+
+    // D-11: la llamada de un grupo OCULTO tampoco suena si quien llama está en el grupo pero no es contacto mío
+    @Test fun llamadaDeGrupoOcultoDeQuienNoEsContacto() {
+        val k = ByteArray(32) { 5 }; val azar = "a1b2c3"
+        SobreOculto.olvida(); SobreOculto.pon(emptyMap(), mapOf(B to SobreOculto.Miembro(k, setOf(G))))
+        MutedChats.clear(); MutedChats.setOcultos(mapOf(G to false), emptySet())
+        val marca = java.util.Base64.getDecoder().decode(NetBg.ackMac(k, "gcall|$azar|$G")).take(3).joinToString("") { "%02x".format(it) }
+        val g = MutedChats.grupoDeLlamada("gcs$azar$marca", SobreOculto.claveDe(B.uppercase()))
+        assertEquals(G, g); assertTrue(MutedChats.ocultoCallado(MutedChats.mandaLlamada(B, g, true), false))
+        SobreOculto.olvida(); MutedChats.clear()
     }
 }

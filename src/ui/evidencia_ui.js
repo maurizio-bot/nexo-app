@@ -3,6 +3,7 @@
  * «Evidencia»). El botón está siempre, haya algo o no: verlo en Ajustes no dice nada a quien revise el teléfono. Abrirla pide SIEMPRE la huella,
  * la cara o el PIN del teléfono; sin ninguno no se abre. Se cierra al salir de la app.
  */
+import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { t, getLang } from './i18n.js';
 import { openSheet, sheetRow } from './chat_sheet.js';
 import { _showInfoToast } from './ui_bits.js';
@@ -44,7 +45,7 @@ export async function openEvid(nx) {
   return true;
 }
 async function _lista() {
-  var ids = await evidDe(); blockedIds().forEach(function(x) { if (ids.indexOf(x) < 0) ids.push(x); });
+  var ids = await evidDe(); blockedIds().forEach(function(x) { if (ids.indexOf(x) < 0) ids.push(x); }); ids = sinOcultos(ids, function(x) { return x; });
   openSheet('nexo-evid', t('evid_title', 'Evidencia'), ids.length ? '' : t('evid_empty', 'No hay nada guardado.'), ids.map(function(x) {
     return { label: _nombre(x), cls: 'nx-evid-de', icon: 'nx-history', fn: function() { _uno(x).catch(function() {}); } };
   }).concat([{ label: t('chat_cancel', 'Cancelar'), cls: 'mm-cancel', fn: function() {} }]));

@@ -52,6 +52,11 @@ function _observe(el) {
   if (!_io) _io = new IntersectionObserver(function(es) { es.forEach(function(e) { e.target.classList.toggle('nx-env-on', e.isIntersecting); }); });
   _io.observe(el);
 }
+// F-191: todos los círculos a la vez en el mismo paso; si cada uno lleva el suyo, los pasos se suman y la pantalla vuelve a componerse sin parar
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('animationstart', function(e) {
+  if (e.animationName !== 'nxEnvGira' || !e.target || !e.target.getAnimations) return;
+  try { e.target.getAnimations().forEach(function(a) { if (a.animationName === 'nxEnvGira') a.startTime = 0; }); } catch (x) {}
+});
 function _unobserve(el) { try { if (_io && el) _io.unobserve(el); } catch (e) {} }
 
 // El envio (span tocable) que va donde las palomitas

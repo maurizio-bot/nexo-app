@@ -18,7 +18,7 @@ class NexoConnectionService : ConnectionService() {
         val ctx = applicationContext
         val inner = request?.extras?.getBundle(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS)
         val from = inner?.getString(CallTelecom.EX_FROM) ?: ""
-        val name = inner?.getString(CallTelecom.EX_NAME) ?: "Nexbeat"
+        val name = inner?.getString(CallTelecom.EX_NAME) ?: "Nexbeat" // D-11: ya viene sin el nombre de un oculto (MsgNotifier.incomingCall)
         val video = inner?.getBoolean(CallTelecom.EX_VIDEO) ?: false
         val offer = inner?.getString(CallTelecom.EX_OFFER) ?: ""
         // F-29: atendida o cortada mientras el sistema la registraba: no se abre (nadie la cerraría)
@@ -42,7 +42,7 @@ class NexoConnectionService : ConnectionService() {
         val ctx = applicationContext
         val inner = request?.extras?.getBundle(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS)
         val to = inner?.getString(CallTelecom.EX_FROM) ?: (request?.address?.schemeSpecificPart ?: "")
-        val name = inner?.getString(CallTelecom.EX_NAME) ?: "Nexbeat"
+        val name = MutedChats.nombre(to, inner?.getString(CallTelecom.EX_NAME) ?: "Nexbeat")
         val video = inner?.getBoolean(CallTelecom.EX_VIDEO) ?: false
         val conn = NexoConnection(ctx, to, name, video, "")
         try {

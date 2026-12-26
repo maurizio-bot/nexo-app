@@ -205,6 +205,15 @@ export const BLE_SEND_METHODS = {
   // (la de las confirmaciones, e2eAckTag) de «msg|msgId|de|para». Con la app del otro cerrada o dormida, su parte nativa solo guarda,
   // avisa y confirma (✓✓) un mensaje cuyo sello cuadra: alguien cerca ya no puede hacer sonar avisos con el nombre de un contacto ni
   // pedir una ✓✓ firmada de un mensaje que no llegó. Milisegundos (un HMAC); el mismo sello en cada reintento.
+  // D-11: el id de la invitación a una llamada de grupo lleva, tras 6 al azar, una marca de qué grupo es: solo la entiende quien tiene la clave de
+  // la pareja (Kotlin: MutedChats.grupoDeLlamada). La forma es la de siempre (gcs + 12) y nadie más puede saber que la lleva. '' = sin clave.
+  _idLlamadaGrupo(to, grupo, azar) {
+    var nx = _normId(to), c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }) || this.miembroDe(nx);
+    if (!c || !c.publicKey || !/^gr[0-9a-z]{8}$/.test(grupo || '')) return Promise.resolve('');
+    return e2eAckTag(c.publicKey, 'gcall|' + azar + '|' + grupo).then(function(m) {
+      return m ? 'gcs' + azar + Array.from(atob(m).slice(0, 3), function(x) { return ('0' + x.charCodeAt(0).toString(16)).slice(-2); }).join('') : '';
+    }).catch(function() { return ''; });
+  },
   _pairSeal(msgId, to) {
     var self = this, nx = _normId(to), me = _normId(self.localNexoId);
     if (!msgId || !/^nx[0-9a-z]{8}$/.test(nx) || !/^nx[0-9a-z]{8}$/.test(me)) return Promise.resolve('');

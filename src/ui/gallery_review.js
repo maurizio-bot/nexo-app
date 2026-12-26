@@ -34,6 +34,7 @@ export function _openGalleryReview(files, opts, onSend) {
   var nPhotos = files.filter(function(f) { return !_isVideo(f); }).length;
   var ov = document.createElement('div');
   ov.id = 'nexo-gallery-review';
+  if (opts && opts.chat) ov.dataset.chat = opts.chat; // D-11: de qué chat es (ocultos_ui.js la cierra al salir)
   ov.className = 'nx-grev' + (files.length === 1 ? ' nx-grev-one' : files.length === 2 ? ' nx-grev-two' : '');
   ov.setAttribute('role', 'dialog');
   var cancelTxt = t('media_cancel', 'Cancelar');

@@ -452,6 +452,8 @@ export default {
   cc_not_in: "मोड में नहीं",
   cc_sought_n: "{names} आपको खोज रहे हैं",
   cc_sought: "{names} आपको खोज रहे हैं",
+  cc_sought_x: "कोई आपको खोज रहा है",
+  cc_sought_y: "कोई और भी आपको खोज रहा है",
   cc_sought_ph: "ग्रुप में लिखें…",
   cc_q_near: "मैं … के पास हूँ",
   cc_q_near_txt: "मैं इसके पास हूँ: ",

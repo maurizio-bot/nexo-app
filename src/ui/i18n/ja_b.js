@@ -452,6 +452,8 @@ export default {
   cc_not_in: "モード未参加",
   cc_sought_n: "{names} があなたを探しています",
   cc_sought: "{names} さんがあなたを探しています",
+  cc_sought_x: "誰かがあなたを探しています",
+  cc_sought_y: "ほかにもあなたを探している人がいます",
   cc_sought_ph: "グループにメッセージ…",
   cc_q_near: "…の近くにいます",
   cc_q_near_txt: "今いる場所の近く：",

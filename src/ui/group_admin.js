@@ -13,6 +13,7 @@
  *   pi la foto del grupo (data URL), solo cuando el cambio la trae (su huella va firmada en el estado: ph)
  * El texto (c) de un cambio lleva gs:1: el que recibe NO lo muestra; escribe él mismo el aviso con lo que de verdad cambió.
  */
+import { ocultoMudo } from './chats_ocultos.js'; // D-11
 import { corta } from './corta.js'; // F-167
 import { gsClean, gsVerify, gsImplicit, gsCan, gsStepError, gsJumpError, gsGenesisError, gsBranchWins, gsWriteOk, gsNext, gsDiff, gsSigned, gsSigToB64, gsIsBoss, gsOpen, gsId, GS_LOG_KEEP, GS_CHAIN_SEND, GS_MAX_MEMBERS } from './group_state.js';
 import { e2eSign, e2eMyPublicKey } from '../vault/e2e_crypto.js';
@@ -291,10 +292,10 @@ export var groupAdminMethods = {
         if (okFrom && typeof inner.img === 'string') {
           ensureChatWallpaperFor(gid).then(function(cur) {
             if (cur.img && !cur.from && cur.img !== inner.img) {
-              if (setGroupWpOffer(gid, inner.img, from)) { console.log('[GROUP] Fondo del grupo ' + gid + ' compartido por ' + from + ': tengo uno propio, queda para usarlo si quiero'); _toast('🎨 ' + who + ' ' + t('grp_wp_got_offer', 'compartió un fondo del grupo. El tuyo se queda; para usarlo: ⚙️ → Fondo del grupo')); }
+              if (setGroupWpOffer(gid, inner.img, from)) { console.log('[GROUP] Fondo del grupo ' + gid + ' compartido por ' + from + ': tengo uno propio, queda para usarlo si quiero'); if (!ocultoMudo(gid)) _toast('🎨 ' + who + ' ' + t('grp_wp_got_offer', 'compartió un fondo del grupo. El tuyo se queda; para usarlo: ⚙️ → Fondo del grupo')); }
             } else if (setChatWallpaperFor(gid, inner.img, from)) {
               console.log('[GROUP] Fondo del grupo ' + gid + ' compartido por ' + from);
-              _toast('🎨 ' + who + ' ' + t('grp_wp_got', 'compartió el fondo del grupo'));
+              if (!ocultoMudo(gid)) _toast('🎨 ' + who + ' ' + t('grp_wp_got', 'compartió el fondo del grupo'));
             } else console.warn('[GROUP] Fondo del grupo ' + gid + ' de ' + from + ' descartado (no válido)');
           }).catch(function() {});
         } else console.warn('[GROUP] Fondo del grupo ' + gid + ' de ' + from + ' descartado (sin permiso o no válido)');
@@ -446,7 +447,7 @@ export var groupAdminMethods = {
       // Expulsado (dueño 22-11, opción B): el grupo DESAPARECE de su lista (como al salir); solo un aviso de por qué.
       // Lo guardado no se borra: si lo vuelven a agregar, el grupo vuelve como estaba.
       g.kicked = true; g.left = true; gone = true;
-      _toast('🚫 ' + t('grp_n_you_out', 'Te expulsaron del grupo') + ' «' + g.name + '»');
+      if (!ocultoMudo(g.id)) _toast('🚫 ' + t('grp_n_you_out', 'Te expulsaron del grupo') + ' «' + g.name + '»');
     } else if (inNow && g.kicked && !applied.some(function(a) { return a.join; })) {
       // La expulsión perdió un cruce (o se deshizo): vuelvo a estar dentro
       g.kicked = false; g.left = false; delete g.lv;

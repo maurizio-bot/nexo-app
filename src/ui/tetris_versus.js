@@ -22,6 +22,7 @@
  *   - tras el 'over' propio o del rival, se ignora todo lo demás.
  *   - el tablero del rival NUNCA se pinta como HTML; solo se muestra su ESTADO (jugando / perdió) y la basura.
  */
+import { ocultoMudo } from './chats_ocultos.js'; // D-11
 import { _normId } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { _contactName, _getCurrentContactId } from './chat_format.js';
@@ -204,6 +205,7 @@ function _notify(g, isNew) {
   if (!g.over) g.autoOpenPending = true;
   var msg = isNew ? ('🧱 ' + g.oppName + t('chat_tvs_invited', ' te retó a Tetris versus'))
     : (g.over ? (t('chat_tvs_with', '🧱 Tetris versus con ') + g.oppName + ': ' + _endText(g)) : '🧱 ' + g.oppName);
+  if (ocultoMudo(g.opp)) return; // D-11
   if (!visible) _fireGameNotif(g, msg);
   else { try { _showInfoToast(msg, 3200); } catch (e) {} }
 }

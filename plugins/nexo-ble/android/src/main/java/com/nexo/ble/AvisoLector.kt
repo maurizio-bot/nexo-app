@@ -45,7 +45,7 @@ object AvisoLector {
     private val vez = AvisoUnaVez()
     private fun largoYa(app: Context, from: String, msgId: String, g: String, paquete: () -> String?) {
         if (sobra(from, g)) return
-        val quien = if (g.isEmpty()) "" else (NetBgHome.peek()?.nameOf(from) ?: return) + ": " // sin saber quién es, como hasta ahora
+        val quien = if (g.isEmpty()) "" else MutedChats.firma(from, NetBgHome.peek()?.nameOf(from) ?: return) // sin saber quién es, como hasta ahora
         val t = lee(app, from, msgId, paquete() ?: return, g)
         if (t.isNotEmpty() && !sobra(from, g)) MsgNotifier.get(app).texto(g.ifEmpty { from }, msgId, quien + t)
     }
@@ -67,10 +67,10 @@ object AvisoLector {
         if (p.isNullOrEmpty() || fuera()) return
         val quien = NetBgHome.peek()?.nameOf(from) ?: return; val nombre = NetBgHome.groupNameOf(app, g) ?: return
         val t = abre(app, from, msgId, p, g, true) ?: return
-        if (!fuera()) MsgNotifier.get(app).message(g, nombre, msgId, "$quien: " + if (AvisoTexto.oculto(g)) NativeLang.t(app, "msg_new") else t, true, from)
+        if (!fuera()) MsgNotifier.get(app).message(g, nombre, msgId, MutedChats.firma(from, quien) + if (AvisoTexto.oculto(g)) NativeLang.t(app, "msg_new") else t, true, from)
     }
 
-    private fun aLaVista(): Boolean = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true
+    internal fun aLaVista(): Boolean = NexoBlePlugin.live?.let { !it.appInBackground && !it.closedMode } == true
     // Lo que se miró antes de leer puede haber cambiado: la app ya está a la vista (lo enseña ella), o el chat se silenció o bloqueó
     // (el bloqueo de un contacto no toca lo de un grupo: BgInbox.classify)
     private fun sobra(from: String, grupo: String): Boolean = aLaVista() ||

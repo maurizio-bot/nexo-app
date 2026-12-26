@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Ocultar un chat o un grupo: está en su menú. Solo aparece al hacer tu dibujo. Mientras está oculto, sus mensajes no avisan y sus llamadas no suenan.
+- Menos gasto con muchos chats: la app ya no relee los de todos cada vez que se entrega un mensaje.
+</es-419>
+<it-IT>
+- Nascondere una chat o un gruppo: è nel suo menu. Appare solo facendo il tuo disegno. Finché è nascosta, i messaggi non avvisano e le chiamate non suonano.
+- Meno consumo con molte chat: l’app non rilegge più quelle di tutti a ogni messaggio consegnato.
+</it-IT>
+<en-US>
+- Hide a chat or a group: it’s in its menu. It only appears when you make your drawing. While it’s hidden, its messages don’t notify and its calls don’t ring.
+- Less battery use with many chats: the app no longer rereads all of them each time a message is delivered.
+</en-US>
+<pt-BR>
+- Ocultar uma conversa ou um grupo: está no menu dela. Só aparece ao fazer o seu desenho. Enquanto está oculta, as mensagens não avisam e as chamadas não tocam.
+- Menos gasto com muitas conversas: o app não relê mais todas a cada mensagem entregue.
+</pt-BR>
+<fr-FR>
+- Masquer une discussion ou un groupe : c’est dans son menu. Elle n’apparaît qu’avec votre dessin. Masquée, ses messages n’avertissent pas et ses appels ne sonnent pas.
+- Moins de consommation avec beaucoup de discussions : l’app ne les relit plus toutes à chaque message remis.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3885 (F-192 y la medida de F-165; 26-12-2026)
+<es-419>
 - Internet prestado: cuando un teléfono cercano ya te prestó lo de hoy, la app busca otro. Lo que cada quien presta en el día se cuenta igual aunque la conexión se corte y vuelva.
 - El Bluetooth de un contacto ya no se da por caído cuando sigue respondiendo.
 </es-419>
@@ -33,9 +58,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Internet prêté : quand un téléphone proche vous a déjà prêté sa part du jour, l’app en cherche un autre. Ce que chacun prête dans la journée est compté pareil même si la connexion se coupe et revient.
 - Le Bluetooth d’un contact n’est plus considéré comme perdu quand il répond encore.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3882
 <es-419>

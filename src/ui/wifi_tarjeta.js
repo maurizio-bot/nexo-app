@@ -12,6 +12,7 @@
  * Solo se pide a quien dice entenderlo (kx «wp»). Quien lo recibe lo enseña solo si es un contacto suyo, no bloqueado, con enlace directo, y
  * como mucho una vez cada PIDE_CADA_MS por contacto. El texto lo pone cada teléfono: por el aire no viaja ninguno.
  */
+import { ocultoMudo } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { isBlocked } from './bloqueo.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
@@ -151,7 +152,7 @@ export class WifiTarjeta {
   // Con la app fuera de la pantalla, el aviso del teléfono: abre ese chat, donde está la tarjeta con «Encender»
   _aviso(nx) {
     var pl = _plugin();
-    if (typeof document === 'undefined' || document.visibilityState !== 'hidden' || !pl || typeof pl.notifyMessage !== 'function' || _callado(nx)) return;
+    if (typeof document === 'undefined' || document.visibilityState !== 'hidden' || !pl || typeof pl.notifyMessage !== 'function' || _callado(nx) || ocultoMudo(nx)) return;
     try { pl.notifyMessage({ chatId: nx, name: _nombre(nx), msgId: 'wifi_' + nx, text: t('wt_pide_aviso', 'Quiere mandarte un archivo. Enciende tu Wi-Fi para recibirlo más rápido.'), count: 1 }).catch(function() {}); } catch (e) {}
   }
   _quitaAviso(nx) { var pl = _plugin(); if (pl && typeof pl.dropMsgNotification === 'function') try { pl.dropMsgNotification({ msgId: 'wifi_' + nx, from: nx }).catch(function() {}); } catch (e) {} }

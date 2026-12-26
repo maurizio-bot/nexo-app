@@ -111,7 +111,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
             if (type == "nexo_call" && o.optString("op") == "offer" && NX.matches(from))
                 return Info(Kind.NOTIFY_ONLY, from, o.optString("id").ifEmpty { o.optString("msgId") }, false, "call", true, video = o.optInt("v") == 1)
             if (type == "nexo_gcall" && o.optString("op") == "invite" && NX.matches(from))
-                return Info(Kind.NOTIFY_ONLY, from, o.optString("gid").ifEmpty { o.optString("id") }, false, "call", true)
+                return Info(Kind.NOTIFY_ONLY, from, o.optString("gid").ifEmpty { o.optString("id") }, false, "call", true, group = o.optString("cg").lowercase().takeIf { GID.matches(it) } ?: "")
             if (type == "chat" && o.optString("msgId").isNotEmpty() && NX.matches(from)) {
                 val to = o.optString("to").lowercase()
                 // ronda 2763: mensaje de grupo directo: el id del grupo (para el nombre en el aviso)

@@ -325,7 +325,7 @@ class NexoBlePlugin : Plugin() {
         val who = netBgShared?.nameOf(info.from)
         val gname = groupName(info.group); conSuTexto(ctx, info) // D-8b
         if (mutedNotice(info, gname != null)) return AvisoLector.mencion(ctx, info.from, info.msgId, info.group) { info.paquete } // 3219: silenciado: sin aviso, salvo una mención (D-1)
-        if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else "$who: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from, info.dudoso) } // D-8b
+        if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else MutedChats.firma(info.from, who) + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from, info.dudoso) } // D-8b
         else AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete) { MsgNotifier.get(ctx).message(SobreOculto.chat(info, who != null), who ?: "Nexbeat", info.msgId, it, true, info.from, info.dudoso) } // D-8
     }
 

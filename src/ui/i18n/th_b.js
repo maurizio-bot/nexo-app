@@ -452,6 +452,8 @@ export default {
   cc_not_in: "ไม่ได้อยู่ในโหมด",
   cc_sought_n: "{names} กำลังตามหาคุณ",
   cc_sought: "{names} กำลังตามหาคุณ",
+  cc_sought_x: "มีคนกำลังตามหาคุณ",
+  cc_sought_y: "มีคนอื่นกำลังตามหาคุณด้วย",
   cc_sought_ph: "เขียนถึงกลุ่ม…",
   cc_q_near: "ฉันอยู่ใกล้ …",
   cc_q_near_txt: "ฉันอยู่ใกล้ ",

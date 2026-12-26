@@ -9,12 +9,14 @@
  *    lleva un numerito con lo no leído de los archivados (para que nada se pierda sin verse).
  * Es solo de este teléfono. Se guarda en el vault (nexo_listview.json), como los silenciados.
  */
+import { sinOcultos, esOculto, ocultosListos } from './chats_ocultos.js'; // D-11
 import { notasMarca, marcaSeGuarda, marcaLeida, listaLeida } from './notas_marca.js'; // D-2
 import { t } from './i18n.js';
 import { storeGuard } from '../vault/carga_segura.js';
 import { isMuted, setMuted } from './chat_mute.js';
 import { pistaQuitar, pistaVista } from './pistas.js'; // dueño 01-12: pista de primer uso del gesto de quitar
 
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:ocultos', function() { _redraw(); });
 export var LISTVIEW_FILE = 'nexo_listview.json';
 var ID_RE = /^(nx|gr)[0-9a-z]{8}$/;
 var SWIPE_MIN = 0.35, SWIPE_EDGE = 24, SWIPE_SLOP = 10, UNDO_MS = 4500;
@@ -79,10 +81,10 @@ export function _lvShow(c, view, arch, hid) {
   return !(h && !((c.lastMessageAt || 0) > h));
 }
 // F-105: ¿se busca en los mensajes de este chat? Los que se ven en la lista (con la vista de archivados, solo ellos)
-export function seVeEnLista(id, lastMessageAt) { return _lvShow({ id: id, lastMessageAt: lastMessageAt || 0 }, _view, _arch, _hid); }
+export function seVeEnLista(id, lastMessageAt) { return ocultosListos() && !esOculto(id) && _lvShow({ id: id, lastMessageAt: lastMessageAt || 0 }, _view, _arch, _hid); }
 // Lo que dibuja la lista (ble_ui._renderContactsListNow): idOf(c) da el id de la fila. Los quitados con un mensaje nuevo se olvidan.
 export function listViewFilter(rows, idOf, searching) {
-  var drop = false;
+  var drop = false; rows = sinOcultos(rows, idOf);
   var out = rows.filter(function(c) {
     var id = _n(idOf(c)), lm = c.lastMessageAt || 0;
     if (_hid[id] && lm > _hid[id]) { delete _hid[id]; drop = true; }
@@ -95,8 +97,8 @@ export function listViewFilter(rows, idOf, searching) {
 // El numerito de la cajita: lo no leído de los archivados (contactos y grupos)
 export function archivedUnread(rows, idOf) {
   var n = 0, any = false;
-  rows.forEach(function(c) { if (_arch[_n(idOf(c))]) { any = true; n += c.unreadCount || 0; } });
-  return { any: any || Object.keys(_arch).length > 0, unread: n };
+  sinOcultos(rows, idOf).forEach(function(c) { if (_arch[_n(idOf(c))]) { any = true; n += c.unreadCount || 0; } });
+  return { any: any || sinOcultos(Object.keys(_arch), _n).length > 0, unread: n };
 }
 
 export function loadListView() {

@@ -10,6 +10,7 @@
  * - Al abrir un chat o volver a la app con él abierto: contador a 0 y se quita su notificación.
  * Con el bloqueo de la app activado la notificación no lleva el texto del mensaje.
  */
+import { ocultoMudo, ocultoVibra } from './chats_ocultos.js'; // D-11
 import { storeGuard } from '../vault/carga_segura.js';
 var MAX_SEEN = 2000;
 // 3069 (desatasco, resync.js): lo ya contado se guarda en el teléfono (los últimos SEEN_KEEP). Tras reiniciar, un mensaje que el otro
@@ -149,6 +150,10 @@ export class Notifier {
     // Notificación del teléfono solo con la app en segundo plano (a la vista ya se ve la burbuja numerada)
     // 3219: un chat SILENCIADO no avisa (ni suena ni vibra); el número de no leídos sí sube (en gris en la lista)
     if (!_visible() && this.muted(cid) && !m.mencion /* D-1: lo que me menciona sí avisa */) { console.log('[NOTIF] ' + cid + ' está silenciado: sin aviso'); return; }
+    if (!_visible() && ocultoMudo(cid)) { // D-11: ni aviso ni nombre; si se eligió, el nativo da un toque de vibración
+      if (ocultoVibra(cid)) _call('notifyMessage', { chatId: cid, name: '', msgId: m.msgId || String(Date.now()), text: '', count: count });
+      return;
+    }
     if (!_visible()) {
       this.notified.add(cid);
       _call('notifyMessage', { chatId: cid, name: m.name || 'NEXO', msgId: m.msgId || String(Date.now()), text: this.hidePreview(cid) ? '' : (m.preview || ''), count: count });

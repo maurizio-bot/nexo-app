@@ -1,12 +1,13 @@
 /* dueño 07-12 (decisión final, envio_estado.js): las palomitas ✓ / ✓✓ como siempre; mientras se manda, un CÍRCULO que da vueltas en
    su sitio (del alto de la tinta de ✓✓); si no se pudo, una ✕ quieta. Tocar el de un mensaje atascado (~30 s) o la ✕ explica y deja
    «Intentar ya». Sustituye a «↻ Reintentar», al ⏳ y al ○. */
+/* F-191: gira en 24 pasos por vuelta (a 8-13 px no se nota). Seguido, el teléfono compone la pantalla en cada refresco (60-120 veces por segundo) mientras se vea. */
 @keyframes nxEnvGira { to { transform: rotate(360deg); } }
 /* Lo que se está mandando (desde el principio): el texto (°, ⏳, ○) se oculta y en su lugar gira un círculo del color de su estado */
 .message.own .msg-status.status-pending:not(.nx-pct), .message.own .msg-status.status-queued:not(.nx-pct), .message.own .msg-status.status-sending:not(.nx-pct),
 .message.own .nx-blk-status.status-pending, .message.own .nx-blk-status.status-queued, .message.own .nx-blk-status.status-sending {
   display: inline-block; font-size: 0 !important; width: 8px; height: 8px; box-sizing: border-box; vertical-align: middle;
-  border: 1.6px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: nxEnvGira 1s linear infinite; }
+  border: 1.6px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: nxEnvGira 1s steps(24) infinite; }
 .message.own .msg-status.status-pending:not(.nx-pct), .message.own .nx-blk-status.status-pending { color: rgba(255, 255, 255, 0.6); }
 @media (prefers-reduced-motion: reduce) {
   .message.own .msg-status.status-pending:not(.nx-pct), .message.own .msg-status.status-queued:not(.nx-pct), .message.own .msg-status.status-sending:not(.nx-pct),
@@ -20,7 +21,7 @@
 .nx-envio, .nx-blk-env { display: inline-flex; align-items: center; justify-content: center; padding: 10px; margin: -10px;
   cursor: pointer; -webkit-tap-highlight-color: transparent; flex-shrink: 0; color: rgba(255, 255, 255, 0.75); }
 .nx-env-svg { height: 8px; width: 8px; display: block; overflow: visible; transform-origin: 50% 50%; }
-.nx-env-on:not(.nx-envio-dead) .nx-env-svg { animation: nxEnvGira 1s linear infinite; }
+.nx-env-on:not(.nx-envio-dead) .nx-env-svg { animation: nxEnvGira 1s steps(24) infinite; }
 @media (prefers-reduced-motion: reduce) { .nx-env-on:not(.nx-envio-dead) .nx-env-svg { animation: none; } }
 .nx-env-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 4px; padding: 0 4px; font-size: 12px; line-height: 1.35; }
 .message.own .nx-env-info { color: rgba(255, 255, 255, 0.92); }
@@ -32,5 +33,5 @@
   text-underline-offset: 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .message.own .nx-env-fail .nx-env-now { color: #fff; }
 /* Dueño 08-12: «Conectando…» en la cabecera del chat = el mismo círculo girando, donde va el símbolo del camino */
-.via-wait .nx-env-svg { width: 13px; height: 13px; animation: nxEnvGira 1s linear infinite; }
+.via-wait .nx-env-svg { width: 13px; height: 13px; animation: nxEnvGira 1s steps(24) infinite; }
 @media (prefers-reduced-motion: reduce) { .via-wait .nx-env-svg { animation: none; } }

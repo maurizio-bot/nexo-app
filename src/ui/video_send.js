@@ -297,17 +297,20 @@ export function _onHdSent(cid, msgId) {
 }
 
 // La previa se entregó por un reenvío (p.ej. tras reabrir la app): buscar si tiene HD pendiente
-export function _resumeHdForMsg(msgId) {
+// F-191: corre con CADA ✓✓. Se mira solo el chat de ese mensaje (de); sin saberlo (la app se reabrió), uno por uno y hasta dar con él.
+// Antes leía del disco el historial de todos los contactos cada vez (la caché guarda 20 chats).
+export async function _resumeHdForMsg(msgId, de) {
   if (_hdInFlight[msgId]) return;
-  var contacts = (typeof vaultLoadContacts === 'function') ? vaultLoadContacts() : [];
-  (contacts || []).forEach(function(c) {
-    var cid = _normId(c.nexoId || c.deviceUUID);
-    if (!cid) return;
-    vaultLoadMessages(cid).then(function(msgs) {
-      var m = (msgs || []).find(function(x) { return x.msgId === msgId; });
-      if (m && m._own && m.hdRef && m.hdStatus !== 'sent') _startHd(cid, msgId, !!(m.attachmentMeta && m.attachmentMeta.once));
-    }).catch(function() {});
-  });
+  var cs = de ? [{ nexoId: de }] : (typeof vaultLoadContacts === 'function' && vaultLoadContacts()) || [];
+  for (var i = 0; i < cs.length; i++) {
+    var cid = _normId(cs[i].nexoId || cs[i].deviceUUID), msgs = null;
+    if (!cid) continue;
+    try { msgs = await vaultLoadMessages(cid); } catch (e) { continue; }
+    var m = (msgs || []).find(function(x) { return x.msgId === msgId; });
+    if (!m) continue;
+    if (m._own && m.hdRef && m.hdStatus !== 'sent') _startHd(cid, msgId, !!(m.attachmentMeta && m.attachmentMeta.once));
+    return;
+  }
 }
 
 export function _resumeHdTransfers(cid) {

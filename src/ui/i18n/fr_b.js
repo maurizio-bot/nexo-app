@@ -452,6 +452,8 @@ export default {
   cc_not_in: "Pas dans le mode",
   cc_sought_n: "{names} vous cherchent",
   cc_sought: "{names} vous cherche",
+  cc_sought_x: "On vous cherche",
+  cc_sought_y: "Quelqu'un d'autre vous cherche",
   cc_sought_ph: "Écrivez au groupe…",
   cc_q_near: "Je suis près de …",
   cc_q_near_txt: "Je suis près de ",

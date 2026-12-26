@@ -452,6 +452,8 @@ export default {
   cc_not_in: "Не в режиме",
   cc_sought_n: "Вас ищут: {names}",
   cc_sought: "Вас ищет {names}",
+  cc_sought_x: "Вас ищут",
+  cc_sought_y: "Вас ищет кто-то ещё",
   cc_sought_ph: "Напишите группе…",
   cc_q_near: "Я рядом с …",
   cc_q_near_txt: "Я рядом с ",

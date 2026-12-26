@@ -452,6 +452,8 @@ export default {
   cc_not_in: "모드 미참여",
   cc_sought_n: "{names}님이 나를 찾고 있어요",
   cc_sought: "{names}님이 나를 찾고 있어요",
+  cc_sought_x: "누군가 나를 찾고 있어요",
+  cc_sought_y: "다른 사람도 나를 찾고 있어요",
   cc_sought_ph: "그룹에 메시지 쓰기…",
   cc_q_near: "나 … 근처야",
   cc_q_near_txt: "나 여기 근처야: ",

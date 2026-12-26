@@ -452,6 +452,8 @@ export default {
   cc_not_in: "Wala sa mode",
   cc_sought_n: "Hinahanap ka nina {names}",
   cc_sought: "Hinahanap ka ni {names}",
+  cc_sought_x: "May naghahanap sa iyo",
+  cc_sought_y: "May iba pang naghahanap sa iyo",
   cc_sought_ph: "Sumulat sa grupo…",
   cc_q_near: "Malapit ako sa …",
   cc_q_near_txt: "Malapit ako sa ",
