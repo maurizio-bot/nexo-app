@@ -84,11 +84,11 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
         r.fallos = NetBgBackoff.failsAfterClose(r.fallos, if (r.s == null) 0L else el() - r.abierto); r.vez++; r.s = null; r.luego = el() + minOf(MAX_ESPERA_MS, NetBgBackoff.retryDelayMs(r.fallos))
         salen.values.forEach { if (it.faltan.remove(r)) it.callo = true }; candado.notifyAll(); sinNadie()
     } }
-    /** De las etiquetas que ya se bajaron enteras de ese relé, lo de después (con un margen); de las demás, los 8 días. */
+    /** De las etiquetas que ya se bajaron enteras de ese relé, lo de después (con un margen); de las demás, 5 días: más atrás ya no guarda nada. */
     private fun pide(r: R) {
         val (s, t) = synchronized(candado) {
             val l = oye.map { it.pub }; r.hechas.keys.retainAll(l.toSet()); r.hechas.keys.removeAll(r.debe); r.debe.clear(); r.pedidas = l; r.pedidoAt = ms(); val j = JSONArray(listOf("REQ", SUB))
-            l.groupBy { r.hechas[it] }.forEach { (at, p) -> j.put(JSONObject().put("kinds", JSONArray(listOf(KIND))).put("#p", JSONArray(p)).put("since", if (at == null) (ms() - 9 * DIA_MS) / 1000 else at / 1000 - ATRAS_S)) }
+            l.groupBy { r.hechas[it] }.forEach { (at, p) -> j.put(JSONObject().put("kinds", JSONArray(listOf(KIND))).put("#p", JSONArray(p)).put("since", if (at == null) (ms() - 5 * DIA_MS) / 1000 else at / 1000 - ATRAS_S)) }
             Pair(r.s, j.toString()) }
         s?.send(t)
     }
@@ -126,6 +126,6 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
         const val SUB = "nxb"; const val KIND = 1059; const val ESPERA_MS = 4000L
         private const val LARGO = 60_000; private const val LATE_MS = 60_000L; private const val MUDO_MS = 180_000L; private const val REPIDE_MS = 3_600_000L; private const val MAX_ESPERA_MS = 300_000L
         private const val RELES = 4; private const val ABRE_MS = 20_000L; private const val VISTOS = 2000
-        private const val DIA_MS = 86_400_000L; private const val ATRAS_S = 3600L; private const val VIVE_S = 16 * 86_400L
+        private const val DIA_MS = 86_400_000L; private const val ATRAS_S = 3600L; private const val VIVE_S = 3 * 86_400L // regla del dueño: en el relé, 3 días
     }
 }

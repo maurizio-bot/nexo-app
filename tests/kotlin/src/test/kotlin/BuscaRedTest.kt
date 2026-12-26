@@ -32,11 +32,11 @@ class BuscaRedTest {
         cabe = false; val f = ev(oye(1).pub, "lleno"); ss[0].manda(f); assertEquals(1, llego.size); cabe = true; ss[1].manda(f); assertEquals("dia1:lleno", llego.last(), "si no cupo, no se da por visto")
     }
     @Test fun `R3 lo guardado se pide entero una vez, y al volver solo lo de despues`() {
-        red.escucha(listOf(oye(1))); val s = ss[0]; val todo = s.de("REQ").single().getJSONObject(2).getLong("since"); assertTrue(todo <= ms / 1000 - 8 * 86_400)
+        red.escucha(listOf(oye(1))); val s = ss[0]; val todo = s.de("REQ").single().getJSONObject(2).getLong("since"); assertEquals(ms / 1000 - 5 * 86_400, todo, "más atrás el relé ya no guarda nada")
         ms += 60_000; el += 60_000; s.texto("[\"EOSE\",\"nxb\"]"); val pedido = ms - 60_000; s.cierra(); el += 600_000; ms += 600_000; red.mantiene()
         val v = ss.last { it.url == "wss://a" }; assertNotSame(s, v); val since = v.de("REQ").single().getJSONObject(2).getLong("since"); assertTrue(since in (pedido / 1000 - 86_400)..(pedido / 1000), "$since")
         red.escucha(listOf(oye(1), oye(2))); val r = v.de("REQ").last(); assertEquals(setOf(oye(1).pub, oye(2).pub), pubs(r).toSet())
-        for (i in 2 until r.length()) r.getJSONObject(i).let { assertEquals(it.getJSONArray("#p").getString(0) == oye(2).pub, it.getLong("since") <= ms / 1000 - 8 * 86_400, "la nueva, entera; la otra, no") }
+        for (i in 2 until r.length()) r.getJSONObject(i).let { assertEquals(it.getJSONArray("#p").getString(0) == oye(2).pub, it.getLong("since") <= ms / 1000 - 4 * 86_400, "la nueva, entera; la otra, no") }
         red.escucha(listOf(oye(1), oye(2))); assertEquals(2, v.de("REQ").size, "sin cambios no se vuelve a pedir")
     }
     @Test fun `R4 se identifica con sus etiquetas y vuelve a pedir`() {
@@ -51,6 +51,7 @@ class BuscaRedTest {
         assertEquals(BuscaRecibe.Salida.SI, va { s, id -> s.ok(id, s.url == "wss://b") }); val e = ss[0].de("EVENT").single().getJSONObject(1)
         assertEquals(Secp256k1.hex(Secp256k1.xOnly(sk)), e.getString("pubkey")); assertEquals(1059, e.getInt("kind")); assertEquals("c", e.getString("content")); assertEquals(ms / 1000, e.getLong("created_at"))
         assertEquals(listOf("p", Secp256k1.hex(b)), e.getJSONArray("tags").getJSONArray(0).toList()); assertEquals(listOf("p", "expiration"), List(e.getJSONArray("tags").length()) { e.getJSONArray("tags").getJSONArray(it).getString(0) })
+        assertEquals((ms / 1000 + 3 * 86_400).toString(), e.getJSONArray("tags").getJSONArray(1).getString(1), "en el relé, 3 días")
         assertEquals(BuscaRecibe.Salida.NO, va { s, id -> s.ok(id, false) }, "todos dijeron que no: no la tiene nadie"); assertEquals(BuscaRecibe.Salida.SIN_OK, va { s, _ -> s.cierra() }, "se cayeron con ella dentro")
         assertEquals(BuscaRecibe.Salida.NO, red.publica(b, "c", sk)); assertNull(red.conectado())
         el += 1_000_000; red.mantiene(); ss.forEach { it.va = false }; assertEquals(BuscaRecibe.Salida.NO, red.publica(b, "c", sk))
@@ -65,7 +66,7 @@ class BuscaRedTest {
         urls = listOf("wss://a"); alAbrir = { it.texto("[\"AUTH\",\"pronto\"]") }; red.escucha(listOf(oye(1))); assertEquals(1, ss[0].de("AUTH").size)
         urls = listOf("wss://b"); alAbrir = { it.cierra() }; red.mantiene(); assertNull(red.conectado(), "se cerró antes de acabar de abrir"); assertTrue(ss.last().cerrado)
     }
-    private val S.todo get() = de("REQ").last().getJSONObject(2).getLong("since") <= ms / 1000 - 8 * 86_400
+    private val S.todo get() = de("REQ").last().getJSONObject(2).getLong("since") <= ms / 1000 - 4 * 86_400
     @Test fun `R8 otra con el id de la buena no la tapa, y lo enorme no entra`() {
         red.escucha(listOf(oye(1))); val e = ev(oye(1).pub, "buena"); ss[0].manda(JSONObject(e.toString()).put("content", "basura")); ss[1].manda(e); assertEquals(listOf("dia1:basura", "dia1:buena"), llego)
         ss[0].manda(ev(oye(1).pub, "x".repeat(60_001))); assertEquals(2, llego.size)

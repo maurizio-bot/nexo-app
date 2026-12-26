@@ -88,12 +88,12 @@ class BuscaCaja(private val d: Disco, private val el: () -> Long = { 0L }) {
     }
 }
 
-/** Qué etiquetas escucha quien es buscado: hoy y los 7 días de antes (una pregunta más vieja ya no la abre nadie), por cada clase encendida. */
+/** Qué etiquetas escucha quien es buscado: hoy y los 3 días de antes (una pregunta más vieja ya no la abre nadie), por cada clase encendida. */
 object BuscaEscucha {
     data class Etiqueta(val clase: String, val dia: String, val pub: String, val sk: ByteArray)
     /** [faltan]: las clases encendidas de las que ahora no se pudo saber alguna etiqueta: hay que volver a mirar pronto, y no darlas por apagadas. */
     class Escucha(val oye: List<Etiqueta>, val faltan: List<String>)
-    private const val DIA_MS = 86_400_000L; private const val DIAS = 8
+    private const val DIA_MS = 86_400_000L; private const val DIAS = 4
     /** [base]: la del mes de ese día; null o excepción = ahora no se tiene. */
     fun etiquetas(ms: Long, encendidas: List<String>, base: (String, String) -> ByteArray?): Escucha {
         val faltan = LinkedHashSet<String>()

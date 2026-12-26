@@ -122,7 +122,7 @@ class BuscaRecibeTest : FabricaChip() {
         r.repasa(T); assertTrue(cajon.isEmpty()); assertEquals(1, contesta())
     }
 
-    @Test fun losCertificadosSeMiranALaHoraDeLaPregunta() { retiradas = null; r.llega(pregunta(1), "correo", FECHA, T); retiradas = setOf("ab"); r.repasa(T + 5 * D); assertEquals(T, cuando); assertEquals(1, contesta(T + 5 * D)) }
+    @Test fun losCertificadosSeMiranALaHoraDeLaPregunta() { retiradas = null; r.llega(pregunta(1), "correo", FECHA, T); retiradas = setOf("ab"); r.repasa(T + 2 * D); assertEquals(T, cuando); assertEquals(1, contesta(T + 2 * D)) }
 
     @Test fun otraConLaMismaRidNoTapaLaBuena() { // con una llave filtrada se copia la rid en una pregunta propia
         val mia = a64(ByteArray(32) { 9 }); r.llega(pregunta(1, buz = mia), "correo", FECHA, T); assertEquals(BuscaRecibe.PENDIENTE, r.llega(pregunta(1), "correo", FECHA, T)); assertEquals(2, contesta()); assertEquals(setOf(mia, claro.getString("buzR")), publicado.map { it.first }.toSet())
@@ -131,7 +131,7 @@ class BuscaRecibeTest : FabricaChip() {
     @Test fun conLaColaLlenaNoSeGuardaMas() {
         retiradas = null; for (i in 0 until BuscaContesta.ESPERAN) r.llega(pregunta(i), "correo", FECHA, T); assertEquals(BuscaRecibe.LUEGO, r.llega(pregunta(200), "correo", FECHA, T)); assertEquals(BuscaContesta.ESPERAN, cajon.size)
         cajon["huérfana"] = "x"; r.repasa(T); assertEquals(BuscaContesta.ESPERAN, cajon.size, "lo que no está en la lista se tira")
-        r.repasa(T + 9 * D); assertEquals(BuscaContesta.ESPERAN, cajon.size, "escondidas"); r.repasa(T + 10 * D); assertTrue(cajon.isEmpty())
+        r.repasa(T + 5 * D); assertEquals(BuscaContesta.ESPERAN, cajon.size, "escondidas"); r.repasa(T + 6 * D); assertTrue(cajon.isEmpty())
     }
 
     @Test fun siLaClaseSeApagaNoSeContesta() { r.llega(pregunta(1), "correo", FECHA, T); fichas = null; assertEquals(0, contesta()); fichas = BuscaRecibe.Ficha("Ana", listOf(ByteArray(0)), "", ""); assertEquals(0, contesta(), "tampoco si lo vuelve a encender"); assertTrue(publicado.isEmpty()) }

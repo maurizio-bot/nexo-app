@@ -79,18 +79,18 @@ class BuscaCajaTest {
         assertEquals(32, s.size); assertContentEquals(s, c.secreto(azar)); assertContentEquals(s, BuscaCaja(d).secreto(azar))
         d.cerrado = true; assertFailsWith<java.io.IOException> { BuscaCaja(d).secreto(azar) }; d.cerrado = false; assertContentEquals(s, BuscaCaja(d).secreto(azar))
     }
-    @Test fun `C6 se escucha hoy y los 7 dias de antes, cada dia con la base de su mes`() {
+    @Test fun `C6 se escucha hoy y los 3 dias de antes, cada dia con la base de su mes`() {
         val dia1 = java.time.LocalDate.parse("2027-02-03").toEpochDay() * 86_400_000L; val pedidas = ArrayList<String>()
         val x = BuscaEscucha.etiquetas(dia1 + 5, listOf("correo")) { _, d -> pedidas.add(d); ByteArray(32) { d.substring(5, 7).toInt().toByte() } }; val l = x.oye
-        assertEquals(listOf("2027-02-03", "2027-02-02", "2027-02-01", "2027-01-31", "2027-01-30", "2027-01-29", "2027-01-28", "2027-01-27"), l.map { it.dia }); assertEquals(l.map { it.dia }, pedidas)
-        assertTrue(l.all { it.clase == "correo" }, "la apagada no se escucha"); assertTrue(x.faltan.isEmpty()); assertEquals(8, l.map { it.pub }.toSet().size)
+        assertEquals(listOf("2027-02-03", "2027-02-02", "2027-02-01", "2027-01-31"), l.map { it.dia }); assertEquals(l.map { it.dia }, pedidas)
+        assertTrue(l.all { it.clase == "correo" }, "la apagada no se escucha"); assertTrue(x.faltan.isEmpty()); assertEquals(4, l.map { it.pub }.toSet().size)
         assertEquals(Secp256k1.hex(BuscaFormato.etiqueta("correo", ByteArray(32) { 1 }, "2027-01-31").second), l[3].pub)
         assertEquals(86_400_000L - 5 + 1, BuscaEscucha.cambiaEn(dia1 + 5)); assertEquals(l[2], BuscaEscucha.de(l, l[2].pub.uppercase())); assertNull(BuscaEscucha.de(l, "00"))
     }
     @Test fun `C7 lo que falta de una clase se dice, y la otra se sigue escuchando`() {
         val x = BuscaEscucha.etiquetas(T0, listOf("correo", "numero")) { c, _ -> if (c == "correo") throw java.io.IOException("sin llave") else base }
-        assertEquals(8, x.oye.size); assertTrue(x.oye.all { it.clase == "numero" }); assertEquals(listOf("correo"), x.faltan)
+        assertEquals(4, x.oye.size); assertTrue(x.oye.all { it.clase == "numero" }); assertEquals(listOf("correo"), x.faltan)
         val hoy = BuscaPide.utc(T0); val y = BuscaEscucha.etiquetas(T0, listOf("correo")) { _, d -> if (d == hoy) null else base }
-        assertEquals(7, y.oye.size, "la base del mes nuevo aún no está"); assertEquals(listOf("correo"), y.faltan)
+        assertEquals(3, y.oye.size, "la base del mes nuevo aún no está"); assertEquals(listOf("correo"), y.faltan)
     }
 }

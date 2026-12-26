@@ -27,7 +27,7 @@ object BuscaFormato {
     const val CLARO = 24576          // todos los mensajes miden lo mismo por dentro: largo (4) + texto + ceros
     private const val PUNTO = 65
     private const val PREGUNTA = 1 + 12 + CLARO + 16
-    private const val TARDE_S = 7 * 86400L; private const val PRONTO_S = 600L
+    private const val TARDE_S = 3 * 86400L; private const val PRONTO_S = 600L
     private val N_K1 = BigInteger("fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141", 16) // orden de secp256k1 (los buzones)
     private val b64 = "[A-Za-z0-9+/]"
     // El texto de una pregunta solo vale escrito así, letra por letra: por eso no hace falta (ni conviene) un lector de JSON

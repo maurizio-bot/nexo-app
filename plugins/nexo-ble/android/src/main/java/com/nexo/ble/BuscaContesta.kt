@@ -100,7 +100,7 @@ class BuscaContesta(lee: () -> String, guarda: (String) -> Boolean) {
 
     /** Antes de dar un boleto de la puerta de ese día: que quede dicho que hay que escucharla. */
     fun abrePuerta(clase: String, dia: String, t: BuscaHora): Boolean = hoja(t) { x -> val k = Pair(clase, dia); x.u[k] = BuscaEdad(maxOf(t.ms, x.u[k]?.at ?: 0L)); disco.guarda(x.texto()) }
-    /** Las puertas (clase y día) que se escuchan: 15 días desde su último boleto. */
+    /** Las puertas (clase y día) que se escuchan: 9 días desde su último boleto. */
     fun puertas(t: BuscaHora): List<Pair<String, String>> = hoja(t) { x -> x.u.filterValues { it.viva }.keys.toList() }
 
     /** Se deja esperando (tope de la hora, no caben más por contestar, lista de retiradas vieja o la hora de aquí atrasada). true = quien llama guarda su contenido. */
@@ -119,8 +119,8 @@ class BuscaContesta(lee: () -> String, guarda: (String) -> Boolean) {
     companion object {
         const val CONTESTA_YA = 20; const val CONTESTA_DIA = 100; const val COMPRUEBA_HORA = 200
         const val PENDIENTES = 300; const val ESPERAN = 50; const val INTENTOS = 3; const val ENVIOS = 5
-        const val VISTA_MS = 9 * 86_400_000L // una pregunta vale 7 días: más tarde ya no se abre
-        const val PUERTA_MS = 15 * 86_400_000L
+        const val VISTA_MS = 5 * 86_400_000L // una pregunta vale 3 días: más tarde ya no se abre
+        const val PUERTA_MS = 9 * 86_400_000L // 3 días la respuesta, 3 para tocar a esa persona y 3 la solicitud
         private const val HORA_MS = 3_600_000L
         private val CANDADO = Any()
         private fun b64(b: ByteArray) = Base64.getEncoder().encodeToString(b)

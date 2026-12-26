@@ -48,7 +48,7 @@ class BuscaPide(lee: () -> String, guarda: (String) -> Boolean) {
     }
     /** Deja de buscar. La pregunta se guarda hasta acabar su día: si vuelve a buscar a esa persona sale la misma, y no le llegan dos. */
     fun cancela(rid: ByteArray, t: BuscaHora): Boolean = synchronized(CANDADO) { val h = hoja(t); val x = h.una(rid) ?: return true; x.cancelada = true; disco.guarda(h.texto()) }
-    /** Las que se publican hoy. PORQUÉ menos que las que se escuchan: una pregunta de más de 7 días ya no la abre nadie. */
+    /** Las que se publican hoy. PORQUÉ menos que las que se escuchan: una pregunta de más de 3 días ya no la abre nadie. */
     fun publicables(t: BuscaHora): List<ByteArray> = synchronized(CANDADO) { hoja(t).l.filter { !it.cancelada && t.ms - it.edad.at < PUBLICA_MS }.map { Secp256k1.unhex(it.rid) } }
     /** Las que se escuchan. */
     fun abiertas(t: BuscaHora): List<ByteArray> = synchronized(CANDADO) { hoja(t).l.filter { !it.cancelada && it.edad.viva }.map { Secp256k1.unhex(it.rid) } }
@@ -70,7 +70,8 @@ class BuscaPide(lee: () -> String, guarda: (String) -> Boolean) {
     companion object {
         const val NUEVA = "nueva"; const val YA = "ya"; const val PRONTO = "pronto"; const val MANANA = "mañana"; const val NO_PUDO = "no pudo"
         const val PERSONAS_DIA = 50; const val ENTRE_MS = 3000L; const val RESPUESTAS = 20
-        const val VIVE_MS = 16 * 86_400_000L; const val PUBLICA_MS = 7 * 86_400_000L
+        /** 3 días la pregunta, 5 la cola de quien contesta y 3 la respuesta. */
+        const val VIVE_MS = 11 * 86_400_000L; const val PUBLICA_MS = 3 * 86_400_000L
         private val CANDADO = Any()
         internal fun utc(ms: Long): String = LocalDate.ofEpochDay(Math.floorDiv(ms, 86_400_000L)).toString()
     }
