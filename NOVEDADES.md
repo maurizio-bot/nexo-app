@@ -14,6 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- La videollamada puede usar la pieza de video del teléfono, que gasta menos batería. En esta versión se turna cada 2 minutos con la forma de antes para medir cuál gasta menos.
+</es-419>
+<it-IT>
+- La videochiamata può usare il chip video del telefono, che consuma meno batteria. In questa versione si alterna ogni 2 minuti con il modo di prima per misurare quale consuma meno.
+</it-IT>
+<en-US>
+- Video calls can use the phone's video chip, which uses less battery. In this version it alternates every 2 minutes with the previous way to measure which one uses less.
+</en-US>
+<pt-BR>
+- A videochamada pode usar o chip de vídeo do celular, que gasta menos bateria. Nesta versão ela alterna a cada 2 minutos com o modo anterior para medir qual gasta menos.
+</pt-BR>
+<fr-FR>
+- L'appel vidéo peut utiliser la puce vidéo du téléphone, qui consomme moins de batterie. Dans cette version, il alterne toutes les 2 minutes avec l'ancienne méthode pour mesurer laquelle consomme le moins.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3922 (F-209 y la huella; 26-12-2026)
+<es-419>
 - Los avisos internos entre teléfonos ya no aparecen como un mensaje raro en el chat.
 - Para decir «Sí, soy yo» cuando alguien recupera tu cuenta, ahora hace falta tu huella. Una huella nueva espera 3 días.
 - En el modo concierto se ve de hace cuánto es la ubicación de tu amigo.
@@ -38,9 +58,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Pour dire « Oui, c'est moi » quand quelqu'un récupère ton compte, il faut maintenant ton empreinte. Une nouvelle empreinte attend 3 jours.
 - En mode concert, tu vois de quand date la position de ton ami.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3919 (F-102 y F-207; 26-12-2026)
 <es-419>
