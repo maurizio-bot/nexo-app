@@ -731,7 +731,7 @@ export class GroupCall {
       // que está, manda el grupo: en uno a la vista todo sigue normal aunque quien llame esté oculto (dueño 26-12)
       if (!upg && !ocultosListos()) { setTimeout(function() { self.onSignal(fromNexoId, o); }, 300); return; }
       var cg = _nid(o.cg), gd = cg && self.ble && self.ble.groups && self.ble.groups.get(cg);
-      if (!gd || gd.left || gd.inv || (gd.members || []).map(_nid).indexOf(nx) < 0) cg = '';
+      if (!gd || gd.left || (gd.members || []).map(_nid).indexOf(nx) < 0) cg = '';
       if (!upg && (ocultoMudo(cg || nx) || ocultoMudo(o.cg))) { self._markDead(o.gid); return; }
       // #220 (dueño 15-11: «dos llamadas al mismo tiempo y nada más»): con dos 1-a-1 en curso, la de grupo no entra (ocupado)
       var b1 = self.ble && self.ble.calls && self.ble.calls.call, b2 = self.ble && self.ble.calls2 && self.ble.calls2.call;
