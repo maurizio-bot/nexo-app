@@ -90,4 +90,12 @@ export default {
   fxg_pend: "Thay đổi đang chờ: {d}",
   fxg_pend2: "Thay đổi đang chờ: khi bạn trả lời câu hỏi của mình",
   fxg_nuevos: "Liên hệ mới có thể giữ bản sao lưu của bạn: {n}",
+  bmd_t: "Kiểm tra cho tìm kiếm",
+  bmd_d: "Kiểm tra kỹ thuật để tìm bằng email hoặc số điện thoại. Google sẽ hiện các số của bạn: hãy chọn một số. Số không được lưu hay gửi đi.",
+  bmd_medir: "Kiểm tra",
+  bmd_cuantos: "Google đã hiện bao nhiêu số?",
+  bmd_ninguno: "Không có",
+  bmd_dos: "2 trở lên",
+  bmd_otro: "Thử số khác",
+  bmd_copiar: "Sao chép kết quả",
 };

@@ -90,4 +90,12 @@ export default {
   fxg_pend: "Perubahan tertunda: {d}",
   fxg_pend2: "Perubahan tertunda: saat kamu menjawab pertanyaanmu",
   fxg_nuevos: "Kontak baru yang bisa menyimpan cadanganmu: {n}",
+  bmd_t: "Uji untuk pencarian",
+  bmd_d: "Uji teknis untuk mencari lewat email atau nomor. Google akan menampilkan nomormu: pilih satu. Nomor tidak disimpan atau dikirim.",
+  bmd_medir: "Uji",
+  bmd_cuantos: "Berapa nomor yang ditampilkan Google?",
+  bmd_ninguno: "Tidak ada",
+  bmd_dos: "2 atau lebih",
+  bmd_otro: "Coba nomor lain",
+  bmd_copiar: "Salin hasilnya",
 };

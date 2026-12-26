@@ -90,4 +90,12 @@ export default {
   fxg_pend: "待处理的更改：{d}",
   fxg_pend2: "待处理的更改：等你回答自己的问题后",
   fxg_nuevos: "可以保管你的备份的新联系人：{n}",
+  bmd_t: "搜索测试",
+  bmd_d: "用于按邮箱或号码搜索的技术测试。Google 会显示你的号码：选择一个。号码不会被保存或发送。",
+  bmd_medir: "测试",
+  bmd_cuantos: "Google 显示了几个号码？",
+  bmd_ninguno: "没有",
+  bmd_dos: "2 个或更多",
+  bmd_otro: "试试另一个号码",
+  bmd_copiar: "复制结果",
 };

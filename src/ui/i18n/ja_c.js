@@ -90,4 +90,12 @@ export default {
   fxg_pend: "保留中の変更：{d}",
   fxg_pend2: "保留中の変更：質問に答えたとき",
   fxg_nuevos: "バックアップを預かれる新しい連絡先：{n}",
+  bmd_t: "検索のためのテスト",
+  bmd_d: "メールや番号で検索するための技術テストです。Googleがあなたの番号を表示するので、1つ選んでください。番号は保存も送信もされません。",
+  bmd_medir: "テストする",
+  bmd_cuantos: "Googleはいくつ番号を表示しましたか？",
+  bmd_ninguno: "なし",
+  bmd_dos: "2つ以上",
+  bmd_otro: "別の番号で試す",
+  bmd_copiar: "結果をコピー",
 };

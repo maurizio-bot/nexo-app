@@ -66,6 +66,9 @@ internal object GwPruebaHome {
         return true
     }
 
+    /** ¿Da este teléfono un comprobante bueno? "" = sí; si no, por qué no. Tarda: llamar dentro de [aparte]. */
+    fun propia(ctx: Context): String { val r = ByteArray(32); return GwPrueba.comprueba(certificados(r), r, GwRecipHome.ahora(ctx)) }
+
     /**
      * Desde Android 12 las llaves con que el chip firma las reparte Google por internet, y quien necesita el comprobante es justo quien no tiene:
      * con internet propio, una de prueba cada semana para que ya esté. Se comprueba aquí mismo y el diagnóstico dice si vale o por qué no.
@@ -73,8 +76,7 @@ internal object GwPruebaHome {
     fun prepara(ctx: Context) {
         if (!GwRecipHome.toca(ctx, if (GwRecipHome.propio(ctx) == "sí") PRUEBA_MS else PRUEBA_MS / 7)) return
         aparte {
-            val r = ByteArray(32)
-            val por = try { GwPrueba.comprueba(certificados(r), r, GwRecipHome.ahora(ctx)) } catch (e: Exception) { "el teléfono no lo da: ${motivo(e)}" }
+            val por = try { propia(ctx) } catch (e: Exception) { "el teléfono no lo da: ${motivo(e)}" }
             GwRecipHome.propio(ctx, if (por.isEmpty()) "sí" else "no ($por)")
         }
     }

@@ -90,4 +90,12 @@ export default {
   fxg_pend: "Modifica in sospeso: {d}",
   fxg_pend2: "Modifica in sospeso: quando risponderai alla tua domanda",
   fxg_nuevos: "Nuovi contatti che possono custodire il tuo backup: {n}",
+  bmd_t: "Prova per la ricerca",
+  bmd_d: "Prova tecnica per cercare per email o per numero. Google ti mostrerà i tuoi numeri: scegline uno. Il numero non viene salvato né inviato.",
+  bmd_medir: "Prova",
+  bmd_cuantos: "Quanti numeri ti ha mostrato Google?",
+  bmd_ninguno: "Nessuno",
+  bmd_dos: "2 o più",
+  bmd_otro: "Prova con un altro numero",
+  bmd_copiar: "Copia il risultato",
 };

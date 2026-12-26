@@ -90,4 +90,12 @@ export default {
   fxg_pend: "Ausstehende Änderung: {d}",
   fxg_pend2: "Ausstehende Änderung: sobald du deine Frage beantwortest",
   fxg_nuevos: "Neue Kontakte, die deine Sicherung aufbewahren können: {n}",
+  bmd_t: "Test für die Suche",
+  bmd_d: "Technischer Test für die Suche per E-Mail oder Nummer. Google zeigt dir deine Nummern: Wähle eine aus. Die Nummer wird weder gespeichert noch gesendet.",
+  bmd_medir: "Testen",
+  bmd_cuantos: "Wie viele Nummern hat Google angezeigt?",
+  bmd_ninguno: "Keine",
+  bmd_dos: "2 oder mehr",
+  bmd_otro: "Andere Nummer testen",
+  bmd_copiar: "Ergebnis kopieren",
 };

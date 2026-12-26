@@ -90,4 +90,12 @@ export default {
   fxg_pend: "Mudança pendente: {d}",
   fxg_pend2: "Mudança pendente: quando você responder à sua pergunta",
   fxg_nuevos: "Novos contatos que podem guardar seu backup: {n}",
+  bmd_t: "Teste para a busca",
+  bmd_d: "Teste técnico para buscar por e-mail ou por número. O Google vai mostrar seus números: escolha um. O número não é salvo nem enviado.",
+  bmd_medir: "Testar",
+  bmd_cuantos: "Quantos números o Google mostrou?",
+  bmd_ninguno: "Nenhum",
+  bmd_dos: "2 ou mais",
+  bmd_otro: "Testar outro número",
+  bmd_copiar: "Copiar o resultado",
 };

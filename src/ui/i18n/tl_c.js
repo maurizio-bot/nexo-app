@@ -90,4 +90,12 @@ export default {
   fxg_pend: "Nakabinbing pagbabago: {d}",
   fxg_pend2: "Nakabinbing pagbabago: kapag sinagot mo ang tanong mo",
   fxg_nuevos: "Mga bagong contact na puwedeng mag-ingat ng backup mo: {n}",
+  bmd_t: "Pagsubok para sa paghahanap",
+  bmd_d: "Teknikal na pagsubok para maghanap gamit ang email o numero. Ipapakita ng Google ang mga numero mo: pumili ng isa. Hindi sine-save o ipinapadala ang numero.",
+  bmd_medir: "Subukan",
+  bmd_cuantos: "Ilang numero ang ipinakita ng Google?",
+  bmd_ninguno: "Wala",
+  bmd_dos: "2 o higit pa",
+  bmd_otro: "Subukan ang ibang numero",
+  bmd_copiar: "Kopyahin ang resulta",
 };
