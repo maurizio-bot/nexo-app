@@ -637,6 +637,18 @@ class GwServeTest {
         assertTrue(dePasoSube(r, "cc03", "a1b2c3d4e5f60718", 9) in 5..6, "quien da la marca no paga por ellos")
     }
 
+    @Test fun enUnEnlaceUnaSolaMarcaAlDia() {
+        val s = GwMarca.Saludos(); val p = GwMarca.Saludos(); val o = s.ofrece(GwMarca.semilla("0f1e2d3c4b5a6978"), "m1", p.pregunta("x"), 20812)!!
+        fun d(id: String) = p.responde(GwMarca.semilla(id), "x", o.e, o.t, 20812)!!.d
+        assertTrue(s.recibe("m1", d("a1b2c3d4e5f60718"), 20812)); val una = s.marca("m1", 20812); s.recibe("m1", d("1111222233334444"), 20812); assertEquals(una, s.marca("m1", 20812))
+    }
+
+    @Test fun unContactoDeAntesQuePreguntoDePasoLlevaSuCuenta() {
+        val r = paso(); assertTrue(dePasoSube(r, "cc01", null, 9) in 5..6) // los desconocidos ya la gastaron
+        r.gw.handle("cc02", ig("q", "nxzzzzzzzz") { it.put("pa", 1) }); r.gw.contacto = { m, n -> m == "cc02" && n == A }; r.gw.dueno = { if (it == "cc02") A else null }
+        assertTrue(dePasoSube(r, "cc02", null, 9) in 5..6)
+    }
+
     @Test fun losDosPuentesNativosLlevanLaMismaCuentaDePaso() {
         val c = CuentaFalsa(); val x = dePasoSube(paso(cuenta = c), "aa01", "a1b2c3d4e5f60718", 4); val y = dePasoSube(paso(cuenta = c), "aa02", "a1b2c3d4e5f60718", 9)
         assertEquals(4, x); assertTrue(x + y in 5..6, "${x + y}")

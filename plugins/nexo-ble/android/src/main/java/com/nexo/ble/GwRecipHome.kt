@@ -38,6 +38,8 @@ internal object GwRecipHome {
         out
     }
     fun hoy(ctx: Context): Int = hora(ctx) { h, tel, el, boot -> h.dia(tel, el, boot, java.util.TimeZone.getDefault()) }
+    /** F-192: el día de al lado si la medianoche está a menos de media hora; si no, hoy. */
+    fun vecino(ctx: Context): Int { val n = ahora(ctx); val tz = java.util.TimeZone.getDefault(); val d = GwRecip.dia(n, tz); return listOf(-1, 1).map { GwRecip.dia(n + it * 30 * 60_000L, tz) }.firstOrNull { it != d } ?: hoy(ctx) }
     fun ahora(ctx: Context): Long = hora(ctx) { h, tel, el, boot -> h.ahora(tel, el, boot) }
     /** La llave de prueba (GwPruebaHome.prepara): ¿pasó este rato? Y se apunta. */
     fun toca(ctx: Context, ms: Long): Boolean = synchronized(relojLock) {

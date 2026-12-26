@@ -112,12 +112,15 @@ object GwMarca {
             return Oferta(a64(s.mia.pub), sella(s.z, ata(OFRECE, s.ePide, s.mia.pub), t(k, dia), dia))
         }
 
-        /** Quien pide: la oferta trae T. null = no vale o es de otro día. */
-        @Synchronized fun responde(k: ByteArray?, enlace: String, e: String, t: String, hoy: Int): Respuesta? {
+        /**
+         * Quien pide: la oferta trae T. null = no vale o es de otro día. [otro]: el día de al lado, solo cerca de la medianoche, por si los relojes no van
+         * iguales. PORQUÉ no siempre: quien enseñara la T de mañana tendría hoy la marca de mañana, y me reconocería de un día a otro.
+         */
+        @Synchronized fun responde(k: ByteArray?, enlace: String, e: String, t: String, hoy: Int, otro: Int = hoy): Respuesta? {
             if (k == null) return null
             val mia = pide[limpio(enlace)] ?: return null; val suya = de64(e, PUNTO) ?: return null; val z = acuerdo(mia, suya) ?: return null
             val (suT, dia) = abre(z, ata(OFRECE, mia.pub, suya), t) ?: return null
-            if (dia.toLong() - hoy !in -1L..1L) return null
+            if (dia != hoy && dia != otro) return null
             return Respuesta(hex(suT), sella(z, ata(RESPONDE, mia.pub, suya), marca(k, suT, dia), dia))
         }
 
@@ -126,6 +129,7 @@ object GwMarca {
             val s = presta[limpio(enlace)] ?: return false
             val (m, dia) = abre(s.z, ata(RESPONDE, s.ePide, s.mia.pub), d) ?: return false
             if (dia != hoy) return false
+            if (s.dia == hoy && s.marca.isNotEmpty()) return s.marca == hex(m) // una por enlace y día: otra sería estrenar cuenta sin reconectar
             s.marca = hex(m); s.dia = dia; return true
         }
 

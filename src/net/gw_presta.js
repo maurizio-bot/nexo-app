@@ -94,6 +94,8 @@ GwPresta.prototype = {
       gw._tx(dev, a);
     });
   },
+  // Con la sesión abierta aquí, el saludo de hoy pudo atenderlo el puente sin la app
+  miraMarca: function(gw, dev) { if (!this.marca(gw, dev)) this.oyeMarca(gw, dev); },
   // d = la suya, sellada; sin d, la que ya recibió el nativo
   oyeMarca: function(gw, dev, d) {
     var self = this, z = gw._paso(dev); if (!z || (d !== undefined && (typeof d !== 'string' || d.length > 200))) return;
@@ -109,7 +111,7 @@ GwPresta.prototype = {
   // ¿Le subo este sobre? (y lo cuenta). Por persona y por enlace: decir otro nombre no da otros 50 KB
   sube: function(from, link, bytes, gw, dev) {
     if (gw._paso(dev)) {
-      var k = this.marca(gw, dev) || SIN_MARCA, si = this._de(k).n < GW_RECIP.BYTES_DIA;
+      this.miraMarca(gw, dev); var k = this.marca(gw, dev) || SIN_MARCA, si = this._de(k).n < GW_RECIP.BYTES_DIA;
       this._anota(k, si ? bytes : 0, gw, dev); return si;
     }
     if (ayudo(gw, from, dev) || (this._de(from).ok && _suyo(gw, from, dev))) return true;

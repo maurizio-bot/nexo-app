@@ -424,7 +424,7 @@ export class GwLink {
     // 3342 (dueño 25-11, Wi-Fi y datos apagados con 3 NEXO cerca: «debe ser más rápido»): sin ninguna red en el teléfono no hay relé propio
     // que esperar: se busca puente a los 1,5 s (con red, como antes: 8 s por si los relés propios vuelven solos)
     if (now - this._realOffSince < (net._noNet ? 1500 : GW_AFTER_MS)) return;
-    this.ped.repasa(this, now); // F-192
+    this.ped.repasa(this, now, GW_MAX); // F-192
     var nadie = this.ped.sinNadie(this);
     if (nadie) this._pasoMarca(); // F-124
     var nb = this._neighbors();
@@ -962,6 +962,7 @@ export class GwLink {
     if (!this.sess.size) return;
     var nb = this._neighbors();
     this.sess.forEach(function(s, k) {
+      if (s.paso) self.pre.miraMarca(self, s.dev); // F-192
       if (share !== 'ok' && !blip) self._srvClose(k, share, false);
       else if (now - s.rxAt > SRV_IDLE_MS) self._srvClose(k, 'sin actividad', false);
       else if (!nb.has(s.from) && now - s.rxAt > 60000) self._srvClose(k, 'ya no está cerca', true);

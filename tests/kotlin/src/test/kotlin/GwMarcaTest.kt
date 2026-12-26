@@ -11,9 +11,9 @@ class GwMarcaTest {
 
     /** Todo el saludo por un enlace; cada lado es otro proceso, y conoce el enlace por otro nombre. */
     private class Par(val pide: GwMarca.Saludos = GwMarca.Saludos(), val presta: GwMarca.Saludos = GwMarca.Saludos())
-    private fun saluda(p: Par, a: ByteArray?, b: ByteArray?, mac: String, dia: Int = DIA, hoyPide: Int = dia): GwMarca.Respuesta? {
+    private fun saluda(p: Par, a: ByteArray?, b: ByteArray?, mac: String, dia: Int = DIA, hoyPide: Int = dia, otro: Int = hoyPide): GwMarca.Respuesta? {
         val o = p.presta.ofrece(b, mac, p.pide.pregunta("yo-$mac"), dia) ?: return null
-        val r = p.pide.responde(a, "yo-$mac", o.e, o.t, hoyPide) ?: return null
+        val r = p.pide.responde(a, "yo-$mac", o.e, o.t, hoyPide, otro) ?: return null
         return if (p.presta.recibe(mac, r.d, dia)) r else null
     }
     private fun marcaDe(a: ByteArray?, b: ByteArray?, mac: String = "m1", dia: Int = DIA): String? { val p = Par(); saluda(p, a, b, mac, dia); return p.presta.marca(mac, dia) }
@@ -34,6 +34,11 @@ class GwMarcaTest {
     @Test fun conOtroTelefonoUOtroDiaEsOtra() {
         val todas = listOf(marcaDe(kp, kq), marcaDe(kp, kr), marcaDe(kr, kq), marcaDe(kp, kq, dia = DIA + 1), marcaDe(kq, kp)).map { assertNotNull(it) }
         assertEquals(todas.size, todas.toSet().size)
+    }
+
+    @Test fun aLaDeOtroDiaSoloSeContestaCercaDeLaMedianoche() {
+        val p = Par(); val o = p.presta.ofrece(kq, "m1", p.pide.pregunta("x"), DIA + 1)!!
+        assertNull(p.pide.responde(kp, "x", o.e, o.t, DIA)); assertNotNull(p.pide.responde(kp, "x", o.e, o.t, DIA, DIA + 1)); assertNull(p.pide.responde(kp, "x", o.e, o.t, DIA, DIA - 1))
     }
 
     @Test fun nadaFijoPorElAire() {
@@ -81,8 +86,8 @@ class GwMarcaTest {
         assertNull(GwMarca.semilla("")); assertNull(GwMarca.semilla("  ")); assertNull(marcaDe(null, kq)); assertNull(marcaDe(kp, null))
     }
 
-    @Test fun elDiaDeUnoYOtroPuedeDiferirEnUno() {
-        for ((d, vale) in listOf(-2 to false, -1 to true, 0 to true, 1 to true, 2 to false)) { val p = Par(); assertEquals(vale, saluda(p, kp, kq, "m1", DIA, DIA + d) != null, "día $d"); assertEquals(vale, p.presta.marca("m1", DIA) != null) }
+    @Test fun cercaDeLaMedianocheElDiaPuedeDiferirEnUno() {
+        for ((d, vale) in listOf(-2 to false, -1 to true, 0 to true, 1 to true, 2 to false)) { val p = Par(); assertEquals(vale, saluda(p, kp, kq, "m1", DIA, DIA + d, if (d > 0) DIA + d - 1 else DIA + d + 1) != null, "día $d"); assertEquals(vale, p.presta.marca("m1", DIA) != null) }
     }
 
     @Test fun aMedianocheHayQueVolverASaludar() {

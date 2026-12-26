@@ -33,6 +33,9 @@
 //  P41 a P43, los dos lados de verdad, uno contra otro, y uno de los dos con una versión anterior (NEXO_VIEJA=<dir_build> usa una de verdad; sin él,
 //      a la de ahora se le quita lo nuevo): P41 los dos nuevos, reconectar no da otros 50 KB;  P42 con una versión anterior en cualquiera de los lados
 //      se presta como antes;  P43 entre contactos, con cualquier mezcla, por la radio va lo mismo que entre dos versiones anteriores.
+//  Lectura en frío del 26-12: P44 si el saludo de hoy lo atendió el puente sin la app con la sesión abierta aquí, vale aquí también;  P45 en un enlace,
+//      una sola marca al día;  P46 con todos los sitios ocupados por quien ya dio lo suyo, se suelta a uno para preguntar a otro;  P47 un contacto va
+//      siempre antes que un desconocido;  P48 lejos de la medianoche no se contesta a la marca de otro día.
 // Uso: node gwpaso.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -349,7 +352,7 @@ const { importSrc } = require('./srcmod');
   p1.ofrece(); await espera(() => ops(t, D, 'f').length); ok('P39_m_y_luego_el_texto', enOrden(t, D) === 'qmf', enOrden(t, D)); ok('P39_la_de_hoy', p1.marca() === p1.toca(UNO)); ok('P39_misma_sesion', !vs._closed && t.gw.bridges.size === 1);
   t.sale.length = 0; vs.send(texto()); t.gw.tick(); await sleep(20); ok('P39_ya_no_mas', enOrden(t, D) === 'f', enOrden(t, D)); vuelve();
   // … con el reloj de quien presta atrasado: su marca de ayer aún vale allí; y se le vuelve a preguntar
-  Date.now = () => dNow() + corre; nc = pidePor(UNO); t = nuevo(false); p1 = prest(t, D, DOS); await busca(t, [D]); p1.ofrece(); vs = await p1.abre(); manana(); nc.dia++; t.sale.length = 0;
+  Date.now = () => dNow() + corre; nc = pidePor(UNO); t = nuevo(false); p1 = prest(t, D, DOS); await busca(t, [D]); p1.ofrece(); vs = await p1.abre(); manana(); nc.otro = nc.dia++; t.sale.length = 0;
   t.gw.tick(); await espera(() => ops(t, D, 'q').length); vs.send(texto()); p1.ofrece(); await espera(() => ops(t, D, 'f').length); ok('P39_atrasado', /^qm?f$/.test(enOrden(t, D)), enOrden(t, D));
   corre = 15000; p1.dia++; t.gw.tick(); await espera(() => ops(t, D, 'q').length === 2); p1.ofrece(); await espera(() => p1.marca()); ok('P39_atrasado_luego', p1.marca() === p1.toca(UNO)); vuelve();
   // … y si no contesta, el texto sale igual
@@ -383,6 +386,22 @@ const { importSrc } = require('./srcmod');
   }
   const forma = async (a, b) => { const x = par(a, b, true), v = await x.une(); if (v) await manda(x, v, 7); return JSON.stringify([x.aire.map((q) => [q.op, q.from, Object.keys(q).sort().join()]), x.subio(), Object.keys(x.gente).sort()]); };
   const base = await forma(true, true); ok('P43_base', /"f"/.test(base), base.slice(0, 300)); for (const [k, a, b] of [['nuevas', false, false], ['pide_vieja', true, false], ['presta_vieja', false, true]]) { const f = await forma(a, b); ok('P43_' + k, f === base, [f, base].map((z) => z.slice(0, 400))); }
+
+  // P44
+  nat = nativo(); window.Capacitor = { Plugins: { NexoBLE: nat } }; t = nuevo(true); c = await conecta(t, dir(1), UNO, nat); await c.f(1); manana(); nat.dia++; nat.gente = {};
+  const s44 = new G.Saludos(), o44 = nat.saludos.ofrece(G.semilla(V.presta), dir(1), s44.pregunta('x'), nat.dia); nat.saludos.recibe(dir(1), s44.responde(vk, 'x', o44.e, o44.t, nat.dia).d, nat.dia);
+  t.gw._srvTick(Date.now()); await sleep(20); await c.f(3); ok('P44_la_del_nativo', !nat.gente.sin && Object.keys(nat.gente).some((k) => /^m\|/.test(k) && nat.gente[k] > 30000), nat.gente); vuelve();
+  // P45: la segunda marca llega bien sellada, con otra semilla
+  nat = nativo(); window.Capacitor = { Plugins: { NexoBLE: nat } }; t = nuevo(true); t.sube(D); const s45 = new G.Saludos(), de45 = { from: 'nxaaaaaaaa', pa: 1 }; t.gw.handle(ig(Object.assign({ op: 'q', e: s45.pregunta('x') }, de45)), D); await espera(() => t.ult('a')); const a45 = t.ult('a').p, vistas = [];
+  for (const id of [UNO, DOS]) { t.gw.handle(ig(Object.assign({ op: 'm', d: s45.responde(G.semilla(id), 'x', a45.e, a45.t, V.dia).d }, de45)), D); await sleep(10); vistas.push(t.gw.pre.marca(t.gw, D)); } ok('P45_una_por_enlace', !!vistas[0] && vistas[0] === vistas[1], vistas);
+  // P46
+  memo.clear(); pidePor(UNO); t = nuevo(false); ps = [1, 2, 3].map((i) => prest(t, dir(i), quien(i))); await busca(t, [1, 2, 3].map(dir)); for (const p of ps) { p.ofrece(); vs = await p.abre(); for (let i = 0; i < 6; i++) vs.send(pesa(9000)); }
+  ok('P46_llenos', t.gw.bridges.size === 3 && t.gw.ped.sinNadie(t.gw)); prest(t, dir(4), quien(4)); t.gw.tick(); await sleep(20); ok('P46_pregunta_al_cuarto', ops(t, dir(4), 'q').length === 1 && t.gw.bridges.size === 2, t.gw.bridges.size);
+  // P47
+  memo.clear(); t = nuevo(false); t.sube(E, AMIGO); p1 = prest(t, D, DOS); t.net.relays.set(R, { open: true }); t.gw.ped._anota(AMIGO, 60000); for (const [d, de] of [[D, 'nxbbbbbbbb'], [E, AMIGO]]) t.gw.handle(ig({ op: 'a', from: de, u: [R] }), d);
+  const ord = t.gw.ped.orden(t.gw, () => true).map((x) => x.nx); ok('P47_contacto_primero', ord.length === 2 && ord[0] === AMIGO, ord);
+  // P48
+  nc = pidePor(UNO); nc.dia++; t = nuevo(false); p1 = prest(t, D, DOS); await busca(t, [D]); p1.ofrece(); await p1.abre(); ok('P48_otro_dia_sin_m', enOrden(t, D) === 'qo', enOrden(t, D));
   global.localStorage = lsAntes;
   window.Capacitor = capAntes;
 

@@ -12,7 +12,7 @@ internal object GwMarcaHome {
 
     fun pregunta(ctx: Context, enlace: String): String? = con(null) { if (semilla(ctx) == null) null else GwMarca.saludos.pregunta(enlace) }
     fun ofrece(ctx: Context, enlace: String, e: String): GwMarca.Oferta? = con(null) { GwMarca.saludos.ofrece(semilla(ctx), enlace, e, GwRecipHome.hoy(ctx)) }
-    fun responde(ctx: Context, enlace: String, e: String, t: String): GwMarca.Respuesta? = con(null) { GwMarca.saludos.responde(semilla(ctx), enlace, e, t, GwRecipHome.hoy(ctx)) }
+    fun responde(ctx: Context, enlace: String, e: String, t: String): GwMarca.Respuesta? = con(null) { GwMarca.saludos.responde(semilla(ctx), enlace, e, t, GwRecipHome.hoy(ctx), GwRecipHome.vecino(ctx)) }
     fun recibe(ctx: Context, enlace: String, d: String): Boolean = con(false) { GwMarca.saludos.recibe(enlace, d, GwRecipHome.hoy(ctx)) }
     fun de(ctx: Context, enlace: String): String? = con(null) { GwMarca.saludos.marca(enlace, GwRecipHome.hoy(ctx)) }
     fun olvida(enlace: String) = GwMarca.saludos.olvida(enlace)

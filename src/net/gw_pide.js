@@ -92,12 +92,12 @@ GwPide.prototype = {
   // Con qué nombre se lleva lo pedido: la marca de hoy del otro, mi contacto, o (versión anterior) el nombre de ese enlace
   quien: function(b, nx) { return b.mar ? 'm|' + b.mar.quien : nx; },
   _lleno: function(b) { return !!b.paso && (this._de()[b.quien] || 0) >= GW_RECIP.BYTES_DIA; },
-  // Las ofertas que valen, primero la de quien menos me ha dado hoy. Un desconocido que ya dio lo suyo, solo si no hay otro; un contacto lleva su
+  // Las ofertas que valen: antes los contactos, como siempre, y luego la de quien menos me ha dado hoy. Un desconocido que ya dio lo suyo, solo si no hay otro; un contacto lleva su
   // propia cuenta conmigo y no se aparta
   orden: function(gw, vale) {
     var self = this, n = this._de(), l = [], hay = false;
     gw.offers.forEach(function(o, nx) { if (vale(o, nx)) l.push({ nx: nx, o: o, g: n[self.quien(o, nx)] || 0, paso: !!gw._paso(o.dev) }); });
-    l.sort(function(a, b) { return a.g - b.g; });
+    l.sort(function(a, b) { return a.paso - b.paso || a.g - b.g; });
     gw.bridges.forEach(function(b) { if (!self._lleno(b)) hay = true; });
     return l.filter(function(x) {
       if (!x.paso || x.g < GW_RECIP.BYTES_DIA) { hay = true; return true; }
@@ -106,11 +106,13 @@ GwPide.prototype = {
     });
   },
   // Del latido: renueva lo de ayer y suelta al que ya dio lo suyo si otro está listo para lo mismo
-  repasa: function(gw, now) {
-    var self = this, l = Array.from(gw.bridges.values());
+  repasa: function(gw, now, max) {
+    var self = this, l = Array.from(gw.bridges.values()), sitio = l.length < max || !this.sinNadie(gw);
     l.forEach(function(b) {
       self.renueva(gw, b, now);
-      if (!self._lleno(b) || !l.some(function(x) { return x !== b && !self._lleno(x) && x.sock && x.sock._opened && (x.files || !b.files); })) return;
+      if (!self._lleno(b)) return;
+      if (!sitio) sitio = true; // todos llenos y ni un sitio para preguntar a otro: el primero lo deja
+      else if (!l.some(function(x) { return x !== b && !self._lleno(x) && x.sock && x.sock._opened && (x.files || !b.files); })) return;
       gw.asked.set(gw._quien(b.nx, b.dev), now + NO_MS); gw.offers.delete(b.nx); gw._drop(b, 'ya me prestó lo de hoy y hay otro');
     });
   },

@@ -262,7 +262,7 @@ class GwServe(
         if (o.optString("op") in setOf("q", "o")) dePaso(mac, from, o.optInt("pa", 0) == 1) // F-124
         when (o.optString("op")) {
             "q" -> { ask(mac, from, o.optInt("n", 0) == 1, o.optString("e")); return true }
-            "m" -> { if (synchronized(paso) { mac in paso }) marcas?.recibe(mac, o.optString("d")); return true } // F-192
+            "m" -> { marcas?.recibe(mac, o.optString("d")); return true } // F-192: a quien no se le ofreció, no vale; la pregunta pudo atenderla la app
             "o" -> { open(mac, from, o); return true }
             "f" -> { val s = sess[clave(mac, from, o.optString("s"))] ?: return false; up(s, mac, o.optString("d"), t); return true }
             "c" -> { val k = clave(mac, from, o.optString("s")); val s = sess[k] ?: return false; if (s.mac == mac) close(k, "el otro la cerró", true); return true }
@@ -398,7 +398,9 @@ class GwServe(
         val c = cuenta ?: return true
         if (ayudo(mac, s.from)) return true
         // F-192: quien está de paso, por la marca de su teléfono y no por conexión: reconectar no da otros 50. Sin marca, una cuenta entre todos
-        if (synchronized(paso) { mac in paso }) {
+        // Un contacto que preguntó de paso (versión anterior, sin saber quién soy) lleva la suya al probar que es él
+        val amigo = dueno(mac)?.takeIf { contacto(mac, it) }
+        if (amigo == null && synchronized(paso) { mac in paso }) {
             val k = marca(mac) ?: GwRecipCaja.SIN_MARCA
             if (c.sube(k, 0) >= GwRecip.BYTES_DIA) return false
             c.sube(k, n); return true
