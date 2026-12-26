@@ -18,6 +18,7 @@ import { ocultoMudo, ocultosListos } from './chats_ocultos.js'; // D-11
 import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino va la llamada lo decide el mando único
 import { createCallP2P } from './call_p2p.js';
 import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo veo en miniatura
+import { claveDiag, tocaDiag } from './call_ritmo.js'; // F-210: el diagnóstico, una tanda por minuto o cuando algo cambia
 import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 import { corta } from './corta.js'; // F-167
@@ -584,7 +585,7 @@ export class Calls {
       if (gap > rmax) { self._signal(cc.nx, 'end'); self._finish('lost', false); return; }
       var recon = gap > wmin;
       if (recon !== !!cc.reconnecting) self._set({ reconnecting: recon });
-      if (Date.now() - (cc.diagAt || cc.startedAt) >= DIAG_EVERY_MS) { cc.diagAt = Date.now(); self._diag(cc, ''); }
+      if (Date.now() - (cc.diagAt || cc.startedAt) >= DIAG_EVERY_MS) { cc.diagAt = Date.now(); self._diagRitmo(cc); }
       // Ronda 2769: el estado se repite cada 5 s (un aviso perdido no deja al otro con lo de antes)
       if (cc.camState && Date.now() - (cc.stateAt || 0) >= DIAG_EVERY_MS) self._sendState(cc);
     }, 1000);
@@ -602,11 +603,16 @@ export class Calls {
   // ¿Se ve la imagen del otro? (si no, la pantalla muestra su foto y el motivo en vez de negro)
   remoteVideoLive() { var m = this.call && this.call.media; return !m || typeof m.remoteLive !== 'function' || m.remoteLive(); }
 
+  // F-210: se mira cada 5 s y se escribe una vez por minuto, o en el momento si algo cambió o va mal (call_ritmo.js)
+  _diagRitmo(c) {
+    try { callPowerTick(c); } catch (e) {} // 3256: una muestra de batería y temperatura por minuto
+    var m = c.media && typeof c.media.stats === 'function' ? c.media.stats() : null, q = tocaDiag(c, Date.now(), claveDiag(c, m, this.stats, this._link(c.nx)));
+    if (q === 'si') this._diag(c, ''); else if (q === 'eco') this._vpTick(c);
+  }
   // Ronda 2761 (informe del dueño: en una videollamada un teléfono no oía nada): al diagnóstico cada 5 s y al colgar,
   // para ver dónde se pierde la voz: enviada / recibida / reproducida, nivel del micrófono, camino y estado del audio
   _diag(c, prefix) {
     var m = c.media && typeof c.media.stats === 'function' ? c.media.stats() : null, st = this.stats;
-    try { callPowerTick(c); } catch (e) {} // 3256: una muestra de batería y temperatura por minuto
     _outDiag(); // 3278: por qué volumen de Android suena de verdad la llamada (llamada / multimedia)
     var link = this._link(c.nx), pct = function(x) { return Math.round((x || 0) * 1000) / 10 + ' %'; };
     this._vpTick(c);
