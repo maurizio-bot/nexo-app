@@ -70,7 +70,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     await waitFor(() => { const s = c.state(); if (s && s.rang) sono = true; return visto ? visto(sono) : sono; }, 20000);
     await sleep(500); c.hangup(); await listo(); return sono;
   };
-  const enPantalla = () => /\bA\b/.test(Array.from(B.win.document.querySelectorAll('#nexo-call-screen, #nexo-toast, .nexo-toast, .nx-toast, [id*="toast"]')).map((e) => e.textContent).join(' '));
+  const enPantalla = () => !!B.win.document.getElementById('nexo-call-screen'); // la pantalla de llamada (en la app a la vista, lo que suena)
   const avisos = (t0) => nB.notifLog.filter((n) => n.t >= t0 && n.chatId !== 'nexo_fenix');
 
   // Control: sin ocultar, avisa y suena
@@ -78,6 +78,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   sendText(A, 'control'); await llega('control'); di('control_avisa', await waitFor(() => avisos(t0).some((n) => !n.call), 20000) !== null);
   await llama(() => avisos(t0).some((n) => n.call)); di('control_suena', avisos(t0).some((n) => n.call));
   await waitFor(() => nB.notifications.size > 0, 5000);
+  setVisible(B, true); let cp = false; await llama(() => (cp = cp || enPantalla())); di('control_pantalla', cp); setVisible(B, false); await sleep(300);
 
   // Se oculta y se abre la app otra vez (el archivo, como lo deja «Ocultar chat»)
   const oculta = async (vib) => {
