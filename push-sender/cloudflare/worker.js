@@ -382,16 +382,18 @@ async function turnReply(env, body) {
 // F-104 (dueño 26-12): LA SEÑAL.
 //   { fecha: <resumen de la huella de la cuenta y un número al azar, 64 hex: aquí no se sabe de quién es> } → { ok, d, f, p }: sello de fecha. d = el día de hoy, o 'antes' hasta SENAL_ANTES_HASTA (las cuentas
 //   que ya existían no son nuevas; sin esa fecha, 503); f = firma del servicio sobre 'nexo-fecha-1|resumen|d'; p = su clave pública.
-//   { senal: { k, q, f }, g } → señalar. k = clave de la cuenta señalada; q = clave de la pareja, que sale de la de quien recibió su solicitud sin
+//   { senal: { k, q, f, n }, g } → señalar. k = clave de la cuenta señalada; q = clave de la pareja, que sale de la de quien recibió su solicitud sin
 //   decir cuál es; f = firma de k sobre 'nexo-vale-2|k|q' (la dio ella misma en su solicitud: sin haber recibido una no se puede); g = firma de q
-//   sobre 'nexo-senal-pon|k|q': solo quien la recibió, no quien copie el vale ni quien lo dio. Cada pareja cuenta una sola vez.
-//   { quita: { k, q }, g } → quitarla: g = firma de q sobre 'nexo-senal-quita|k|q'. Contestan lo mismo hubiera o no: no sirven para averiguar nada.
+//   sobre 'nexo-senal-pon|k|q|n': solo quien la recibió, no quien copie el vale ni quien lo dio. Cada pareja cuenta una sola vez. n = número de
+//   la vez, que sube al volver a señalar: así una petición ya usada no vale otra vez.
+//   { quita: { k, q, n }, g } → quitarla: g = firma de q sobre 'nexo-senal-quita|k|q|n'. Contestan lo mismo hubiera o no: no sirven para averiguar nada.
 //   { mira: <2 primeras letras de la huella> } → { ok, l, p }: las cuentas de ese grupo con SENAL_MIN personas o más (letras 3 a 26 de su huella).
-// Se guarda, hasta que se quite: huella de la señalada y resumen de la clave de cada pareja. Ni quién señala, ni cuándo, ni la IP. Del sello de fecha no se guarda
+// Se guarda, hasta que se quite: huella de la señalada, resumen de la clave de cada pareja y n. Quitada, queda solo ese resumen con n, sin la
+// cuenta a la que era. Ni quién señala ni la IP. Del sello de fecha no se guarda
 // nada. La clave de firma sale de la del servicio: no hay que poner otro secreto.
 // AL PEGAR ESTE ARCHIVO: poner aquí la fecha de ese día + 14 días ('2027-01-15'). Hasta ella los sellos dicen «de antes»; ya no se cambia. Vacía: no da sellos.
 const SENAL_ANTES_HASTA = '';
-const SENAL_IP_MAX = 100, HUELLA_RE = /^[0-9a-f]{64}$/;
+const SENAL_IP_MAX = 100, HUELLA_RE = /^[0-9a-f]{64}$/, SENAL_N_MAX = 1e8;
 const SENAL_MIN = 3, SENAL_MIRA_MS = 5 * 60000, SENAL_LISTA_MAX = 5000, CLAVE_RE = /^[A-Za-z0-9+/]{87}=$/, FIRMA_RE = /^[A-Za-z0-9+/]{86}==$/;
 const senalMirado = new Map(); // grupo → { t, l }: preguntas seguidas no gastan objeto
 let senalFirma = null; // { de, priv, p }
@@ -415,10 +417,12 @@ async function senalDo(env, name, op) {
 }
 export async function senalOp(st, op) {
   if (op.sn === 'mira') return { ok: true, l: [...(await st.list({ prefix: 'a:', limit: SENAL_LISTA_MAX })).keys()].map((k) => k.slice(4, 28)) };
-  const kv = 'v:' + op.h + ':' + op.q, kn = 'n:' + op.h, ka = 'a:' + op.h, esta = !!(await st.get(kv)), pon = op.sn === 'pon';
-  if (esta === pon) return { ok: true };
+  const kv = 'v:' + op.h + ':' + op.q, kn = 'n:' + op.h, ka = 'a:' + op.h, kx = 'x:' + op.q, hay = (await st.get(kv)) || 0, ido = (await st.get(kx)) || 0, pon = op.sn === 'pon';
+  if (pon ? hay || op.n <= ido : op.n < hay) return { ok: true };
+  if (!pon && op.n > ido) await st.put(kx, op.n);
+  if (!pon && !hay) return { ok: true };
   const n = Math.max(0, ((await st.get(kn)) || 0) + (pon ? 1 : -1));
-  if (pon) await st.put(kv, 1); else await st.delete(kv);
+  if (pon) await st.put(kv, op.n); else await st.delete(kv);
   if (n) await st.put(kn, n); else await st.delete(kn);
   if (pon && n === SENAL_MIN) { await st.put(ka, 1); return { ok: true, cambia: true }; }
   if (!pon && n === SENAL_MIN - 1) { await st.delete(ka); return { ok: true, cambia: true }; }
@@ -431,11 +435,11 @@ async function senalFirmo(clave, firma, texto) {
 }
 async function senalCambia(env, body) {
   const pon = body.senal !== undefined, v = (pon ? body.senal : body.quita) || {}, es = (re, x) => typeof x === 'string' && re.test(x);
-  if (!es(CLAVE_RE, v.k) || !es(CLAVE_RE, v.q) || !es(FIRMA_RE, body.g) || (pon && !es(FIRMA_RE, v.f))) return reply({ error: 'petición no válida' }, { status: 400 });
+  if (!es(CLAVE_RE, v.k) || !es(CLAVE_RE, v.q) || !es(FIRMA_RE, body.g) || (pon && !es(FIRMA_RE, v.f)) || !(Number.isInteger(v.n) && v.n > 0 && v.n < SENAL_N_MAX)) return reply({ error: 'petición no válida' }, { status: 400 });
   const kq = v.k + '|' + v.q;
-  if (!(await senalFirmo(v.q, body.g, (pon ? 'nexo-senal-pon|' : 'nexo-senal-quita|') + kq)) || (pon && !(await senalFirmo(v.k, v.f, 'nexo-vale-2|' + kq)))) return reply({ error: 'vale no válido' }, { status: 403 });
+  if (!(await senalFirmo(v.q, body.g, (pon ? 'nexo-senal-pon|' : 'nexo-senal-quita|') + kq + '|' + v.n)) || (pon && !(await senalFirmo(v.k, v.f, 'nexo-vale-2|' + kq)))) return reply({ error: 'vale no válido' }, { status: 403 });
   const h = await senalHex('nexo-huella-1|' + v.k), g = h.slice(0, 2);
-  const r = await senalDo(env, senalGrupo(g), { sn: pon ? 'pon' : 'quita', h, q: await senalHex(v.q) });
+  const r = await senalDo(env, senalGrupo(g), { sn: pon ? 'pon' : 'quita', h, q: await senalHex(v.q), n: v.n });
   if (r.cambia) senalMirado.delete(g); // solo si cambió la lista: si no, cualquiera obligaría a releerla sin parar
   return r.ok ? reply({ ok: true }) : reply({ error: 'interno' }, { status: 500 });
 }

@@ -51,14 +51,20 @@ export function senalPublica(p) { if (P_RE.test(p)) _s().p = p; }
 /** Pruebas: como al abrir la app de nuevo. */
 export function reiniciaSenal() { _st = null; _guard = null; _pide = null; _s(); return _carga; }
 
+/** Una petición, con f (fetch o el camino por Tor), y lo que saque `lee` de la respuesta. Con tope de tiempo: si se cuelga, falla y se sigue. */
+export async function senalManda(f, url, cuerpo, lee) {
+  var corta = null;
+  try {
+    return await Promise.race([Promise.resolve(f(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(cuerpo) })).then(lee), new Promise(function(_, no) { corta = setTimeout(function() { no(new Error('tope')); }, TOPE_MS); })]);
+  } finally { clearTimeout(corta); }
+}
 /** Una pregunta al servicio → { status, d }. Con «Usar Tor siempre» no sale (por ahí no vuelve la respuesta, y directo no va nunca). */
 export async function senalPregunta(net, cuerpo) {
-  var url = net.senderUrl(), corta = null;
+  var url = net.senderUrl();
   if (!url || net.torAlways() || typeof fetch !== 'function') return null;
   try {
-    var res = await Promise.race([fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(cuerpo) }), new Promise(function(_, no) { corta = setTimeout(function() { no(new Error('tope')); }, TOPE_MS); })]);
-    return { status: res.status, d: res.status === 200 ? await res.json() : {} };
-  } catch (e) { return { status: 0, d: {} }; } finally { clearTimeout(corta); }
+    return await senalManda(fetch, url, cuerpo, async function(res) { return { status: res.status, d: res.status === 200 ? await res.json() : {} }; });
+  } catch (e) { return { status: 0, d: {} }; }
 }
 
 export function selloOk(x) { return !!x && typeof x.d === 'string' && D_RE.test(x.d) && typeof x.f === 'string' && F_RE.test(x.f) && typeof x.n === 'string' && N_RE.test(x.n); }

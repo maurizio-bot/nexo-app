@@ -3,6 +3,7 @@
 //  N3 desbloquear antes de que salga: no sale nunca · N4 desbloquear después: se quita en el servicio y no queda nada en el teléfono
 //  N5 el servicio no contesta: se guarda y sale luego, sin insistir · N6 con la cuenta recuperada se puede quitar · N7 con «Usar Tor siempre» sale por Tor
 //  N8 «señalada» se pregunta una vez al recibirla, no en cada repintado, y sin respuesta no se dice nada · N12 otra señalada cuya huella empieza igual (14 letras) no la marca
+//  N13 volver a señalar tras quitarla vale, y la petición vieja no · N14 si una petición se cuelga, las demás salen · N15 varias pendientes a la vez no salen juntas
 //  N9 sin servicio no se puede señalar
 //  N10 si no se sabe si llegó, al desbloquear se manda quitarla · N11 quitarla quedó pendiente y se cambia de teléfono: con la cuenta recuperada se quita
 'use strict';
@@ -36,7 +37,7 @@ const LOG = console.log, { cuenta, vale: deA } = nube;
     await pasa(5 * DIA, DIA); ok('N1b_no_se_repite', sale.length === 1, sale.length);
     const horas = []; for (let i = 0; i < 40; i++) { const q = 'nxbbbbbb' + String(i).padStart(2, '0'); await Z.senala(q, vA); horas.push(Z.senalCuando(q) - ahora); Z.quitaSenal(q); }
     ok('N1c_entre_1_y_24_h', horas.every((x) => x >= H1 && x <= DIA) && new Set(horas).size > 30, horas.slice(0, 5));
-    const t1 = JSON.stringify(sale[0]); ok('N2_no_dice_quien', Object.keys(sale[0]).sort().join() === 'g,senal' && Object.keys(sale[0].senal).sort().join() === 'f,k,q' && !t1.includes(vA.s) && !t1.includes(PK) && !t1.toLowerCase().includes(YO), t1);
+    const t1 = JSON.stringify(sale[0]); ok('N2_no_dice_quien', Object.keys(sale[0]).sort().join() === 'g,senal' && Object.keys(sale[0].senal).sort().join() === 'f,k,n,q' && !t1.includes(vA.s) && !t1.includes(PK) && !t1.toLowerCase().includes(YO), t1);
     BK.setBlocked(A.nx, false); await pasa(H1); ok('N4_desbloquear_la_quita', !hay(A) && !Z.senalado(A.nx) && sale.length === 2 && !ls.nexo_senal.includes(A.k), [hay(A), sale.length]);
     sale = []; const B = await cuenta('nxccccccc1'), vB = await vale(B); await bloquea(B, vB); BK.setBlocked(B.nx, false); await pasa(2 * DIA); ok('N3_antes_de_salir_no_sale', sale.length === 0 && !Z.senalado(B.nx), sale.length);
     modo = 'sinred'; await bloquea(B, vB); await pasa(DIA); const s1 = sale.length; modo = 'viejo'; await pasa(3 * DIA); const s2 = sale.length; modo = 'bien'; await pasa(2 * DIA);
@@ -48,9 +49,24 @@ const LOG = console.log, { cuenta, vale: deA } = nube;
     const D = await cuenta('nxddddddd1'), vD = await vale(D); await S.pideFecha(net, PK); await bloquea(D, vD); modo = 'corta'; for (let i = 0; i < 60 && !hay(D); i++) await pasa(H1 / 2); modo = 'bien'; const lleg = hay(D); BK.setBlocked(D.nx, false); await pasa(2 * H1);
     ok('N10_no_se_sabe_si_llego', lleg && !hay(D), [lleg, hay(D)]);
     await bloquea(D, vD); await pasa(DIA); const puso = hay(D); modo = 'sinred'; BK.setBlocked(D.nx, false); await pasa(H1); const acc2 = JSON.parse(JSON.stringify(await CD.cuentaLeer({ localNexoId: YO, localDeviceName: 'X' }, [])));
-    for (const k in ls) delete ls[k]; delete disk['nexo_senal.json']; await S.reiniciaSenal(); modo = 'bien'; await CD.cuentaEscribirLlaves(acc2, async () => {}, { sinLlaves: true }); const dice = Z.senalado(D.nx); await pasa(3 * H1);
+    for (const k in ls) delete ls[k]; delete disk['nexo_senal.json']; await S.reiniciaSenal(); modo = 'bien'; await CD.cuentaEscribirLlaves(acc2, async () => {}, { sinLlaves: true }); const dice = Z.senalado(D.nx); await pasa(25 * H1);
     ok('N11_pendiente_de_quitar_en_la_copia', puso && !dice && !hay(D) && !ls.nexo_senal.includes(D.k), [puso, dice, hay(D)]); await S.pideFecha(net, PK);
     tor = true; await bloquea(D, vD); await pasa(DIA); ok('N7_por_tor', porTor === 1 && hay(D), porTor);
+    BK.setBlocked(D.nx, false); await pasa(H1); tor = false;
+    sale = []; await bloquea(D, vD); await pasa(DIA); const pone1 = sale[0]; BK.setBlocked(D.nx, false); await pasa(H1); const fuera = !hay(D); await n.pide(pone1); const sigue = !hay(D); await bloquea(D, vD); await pasa(DIA); const otra = hay(D); BK.setBlocked(D.nx, false); await pasa(H1);
+    ok('N13_volver_a_senalar', !!pone1 && fuera && sigue && otra && !hay(D), [fuera, sigue, otra, hay(D)]);
+    // N14: una que no contesta nunca (los topes de tiempo se acortan)
+    const st0 = global.setTimeout; global.setTimeout = (f, ms, ...a) => st0(f, ms >= 1000 ? 5 : ms, ...a); let cuelga = true; const f0 = global.fetch;
+    global.fetch = (u, i) => (cuelga ? new Promise(() => {}) : f0(u, i)); await bloquea(D, vD); ahora += 25 * H1; let salio = 0; await Promise.race([Z.senalRepasa(net).then(() => { salio = 1; }), new Promise((s) => st0(s, 1500))]);
+    cuelga = false; await pasa(2 * H1); ok('N14_colgada_no_atasca', salio === 1 && hay(D), [salio, hay(D)]); global.setTimeout = st0; global.fetch = f0; BK.setBlocked(D.nx, false); await pasa(H1);
+    // N15: seis pendientes con el teléfono apagado dos días, con el servicio caído, y al recuperar la cuenta
+    const seis = []; for (let i = 0; i < 6; i++) { const c = await cuenta('nxgggggg' + String(i).padStart(2, '0')); seis.push([c, await vale(c)]); } const cuando = [], v0 = global.fetch; global.fetch = (u, i) => { cuando.push(ahora); return v0(u, i); };
+    const juntas = () => { let m = 0; const c = cuando.splice(0); c.forEach((x) => { m = Math.max(m, c.filter((y) => y >= x && y - x < H1 / 4).length); }); return [c.length, m]; };
+    for (const [c, v] of seis) await bloquea(c, v); ahora += 2 * DIA; await pasa(3 * H1, 60000); const a1 = juntas(); modo = 'viejo'; await pasa(3 * DIA, 15 * 60000); const a2 = juntas();
+    const acc3 = JSON.parse(JSON.stringify(await CD.cuentaLeer({ localNexoId: YO, localDeviceName: 'X' }, []))); for (const k in ls) delete ls[k]; delete disk['nexo_senal.json']; await S.reiniciaSenal(); modo = 'bien'; await CD.cuentaEscribirLlaves(acc3, async () => {}, { sinLlaves: true });
+    const horas3 = seis.map(([c]) => Z.senalCuando(c.nx)); ahora += H1; await pasa(3 * DIA, 15 * 60000); const a3 = juntas(), quedo = seis.every(([c]) => hay(c));
+    ok('N15_no_salen_juntas', a1[0] >= 1 && a1[1] <= 3 && a2[1] <= 3 && new Set(horas3).size > 3 && horas3.every((x) => x > 0) && a3[1] <= 3 && quedo, [a1, a2, a3, new Set(horas3).size, quedo]);
+    global.fetch = v0; await S.pideFecha(net, PK); await bloquea(D, vD); await pasa(DIA); tor = true;
     // N8
     sale = []; const E = await cuenta('nxeeeeeee1'), e = { id: E.nx, pk: E.k }; let supo = 0; const mira = () => Z.senalada(net, e, () => { supo++; });
     ok('N8_con_tor_nada', mira() === false && (await Z.senalLista(), mira() === false) && sale.length === 0); tor = false;

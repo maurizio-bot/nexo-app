@@ -10,13 +10,14 @@ async function cuenta(nx) {
   const p = await sub.generateKey(EC, true, ['sign', 'verify']), k = b64(await sub.exportKey('raw', p.publicKey));
   return { nx, p, k, h: (await sha('nexo-huella-1|' + k)).toString('hex'), d: Buffer.from((await sub.exportKey('jwk', p.privateKey)).d, 'base64url') };
 }
-async function vale(A, B, n) {
+// num: el número de la vez (sube cada vez que se vuelve a señalar; va firmado)
+async function vale(A, B, n, num = 10) {
   const { p256 } = await import(pathToFileURL(path.join(__dirname, '../../node_modules/@noble/curves/nist.js')).href), P = p256.Point, big = (u) => P.Fn.create(BigInt('0x' + Buffer.from(u).toString('hex')));
   const s = b64(Buffer.alloc(16, n || 5)), x = big(await sha('nexo-vale-q|' + A.k + '|' + B.k + '|' + s)), Q = P.fromBytes(new Uint8Array(Buffer.from(B.k, 'base64'))).add(P.BASE.multiply(x)).toBytes(false), q = b64(Q);
   const v = { k: A.k, s, q, f: await firma(A.p.privateKey, 'nexo-vale-2|' + A.k + '|' + q) };
   if (B.d) {
     const u = (a) => Buffer.from(a).toString('base64url'), key = await sub.importKey('jwk', { kty: 'EC', crv: 'P-256', d: u(P.Fn.toBytes(P.Fn.add(big(B.d), x))), x: u(Q.slice(1, 33)), y: u(Q.slice(33)) }, EC, false, ['sign']);
-    v.pon = { senal: { k: v.k, q, f: v.f }, g: await firma(key, 'nexo-senal-pon|' + v.k + '|' + q) }; v.quita = { quita: { k: v.k, q }, g: await firma(key, 'nexo-senal-quita|' + v.k + '|' + q) };
+    v.pon = { senal: { k: v.k, q, f: v.f, n: num }, g: await firma(key, 'nexo-senal-pon|' + v.k + '|' + q + '|' + num) }; v.quita = { quita: { k: v.k, q, n: num }, g: await firma(key, 'nexo-senal-quita|' + v.k + '|' + q + '|' + num) };
   }
   return v;
 }
