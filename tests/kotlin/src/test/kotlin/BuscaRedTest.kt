@@ -114,4 +114,5 @@ class BuscaRedTest {
         red.escucha(listOf(oye(1), oye(2))); val a = ev(oye(1).pub, "hola"); val b = ev(oye(2).pub, "otra"); ss[0].manda(a); ss[0].manda(b); assertEquals(2, llego.size)
         red.escucha(listOf(oye(2))); red.escucha(listOf(oye(1), oye(2))); ss[0].manda(a); ss[0].manda(b); assertEquals(listOf("dia1:hola", "dia2:otra", "dia1:hola"), llego)
     }
+    @Test fun `R32 si el rele corta, lo suyo se cierra`() { red.escucha(listOf(oye(1))); ss[0].cierra(); assertTrue(ss[0].cerrado); assertFalse(ss[1].cerrado) }
 }

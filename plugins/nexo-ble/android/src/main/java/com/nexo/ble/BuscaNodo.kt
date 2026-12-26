@@ -54,12 +54,14 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
 
     // ---------- lo que la persona eligió ----------
     /** en: ¿se ve cuándo estoy en línea? Sin saberlo, no: se contesta por tandas. { a: 0|1, en: 0|1, ficha: {nombre, fotos}, bases: {clase: {mes: hex}}, mio: {clase: valor} } */
+    private val CANDADO_A = Any()
     @Volatile private var eligio: JSONObject? = null
-    private fun ajustes(): JSONObject = eligio ?: caja.lee(BuscaCaja.AJUSTES).let { if (it.isEmpty()) JSONObject() else JSONObject(it) }.also { eligio = it }
+    private fun ajustes(): JSONObject = eligio ?: synchronized(CANDADO_A) { eligio ?: caja.lee(BuscaCaja.AJUSTES).let { if (it.isEmpty()) JSONObject() else JSONObject(it) }.also { eligio = it } }
     private fun bases(a: JSONObject, c: String): JSONObject = a.optJSONObject("bases")?.optJSONObject(c) ?: JSONObject()
     /** Un único ajuste para el correo y el número (dueño 26-12). De fábrica, aparece; pero sin elegir con qué no hay por dónde. */
     private fun encendidas(): List<String> = if (!tel.encontrar) emptyList() else ajustes().let { a -> if (a.optInt("a", 1) != 1) emptyList() else CLASES.filter { bases(a, it).length() > 0 } }
     private fun ajusta(o: JSONObject, t: BuscaHora): Boolean {
+        if (o.opt("a").let { it != 0 && it != 1 }) return false // otra cosa no puede acabar en «aparezco»
         val a = ajustes(); val n = JSONObject(a.toString()).put("a", if (o.optInt("a", 1) == 1) 1 else 0).put("en", if (o.optInt("en") == 1) 1 else 0)
         o.optJSONObject("ficha")?.let { f -> val l = f.optJSONArray("fotos") ?: JSONArray(); n.put("ficha", JSONObject().put("nombre", f.optString("nombre")).put("fotos", JSONArray((0 until minOf(l.length(), 3)).map { l.getString(it) }.filter { it.length <= 10_924 }))) }
         o.optJSONObject("bases")?.let { b -> val g = JSONObject(); for (c in CLASES) { val x = b.optJSONObject(c) ?: continue; val y = JSONObject(); for (m in x.keys()) if (MES.matches(m) && BASE.matches(x.getString(m))) y.put(m, x.getString(m)); g.put(c, y) }; n.put("bases", g) }
@@ -67,7 +69,7 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
     }
     /** Lo apagado, o lo de un correo o número que ya no es el suyo, se olvida: ni se contesta ni se escucha más. */
     private fun pon(a: JSONObject, n: JSONObject, t: BuscaHora): Boolean {
-        if (!caja.guarda(BuscaCaja.AJUSTES, n.toString())) return false; eligio = n
+        if (!synchronized(CANDADO_A) { caja.guarda(BuscaCaja.AJUSTES, n.toString()).also { if (it) eligio = n } }) return false
         for (c in CLASES) { val x = bases(a, c); val y = bases(n, c); val otra = x.keys().asSequence().any { y.has(it) && y.getString(it) != x.getString(it) }
             if (otra || n.optInt("a", 1) != 1 || (x.length() > 0 && y.length() == 0)) cuenta.olvida(c, t) }
         cambia = 0L; return true
@@ -106,6 +108,9 @@ class BuscaNodo(private val tel: Tel, disco: BuscaCaja.Disco) : BuscaRecibe.Tele
     /** Los buzones de mis búsquedas y de mis solicitudes. Al cambiar algo, y cada hora. */
     private fun buzones(t: BuscaHora) {
         if (buzonesAt != 0L && t.el - buzonesAt < HORA_MS) return
+        try { buzonesYa(t) } catch (e: Exception) { buzonesAt = 0L; throw e }
+    }
+    private fun buzonesYa(t: BuscaHora) {
         paso("limpieza") { caja.limpiaLlaves(pideTopes, t) }
         val at = t.el; buzonesAt = at; var faltan = false
         val l = mia.buzones(t) { faltan = true }.map { Pair(it.clase, BuscaRed.Oye(Secp256k1.hex(it.rid), Secp256k1.hex(it.pub), it.sk)) } + trato.buzones(t).map { Pair(it.clase, BuscaRed.Oye(SI + it.que, Secp256k1.hex(it.pub), it.sk)) }

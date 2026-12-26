@@ -114,7 +114,7 @@ class BuscaTrato(private val tel: Telefono) {
     fun aceptacion(ref: String, contenido: String, t: BuscaHora): Boolean {
         val a = synchronized(candado) {
             val o = de(ref) ?: return true; if (!o.has("skA") || o.has("si")) return true
-            val a = BuscaFormato.abreAceptacion(contenido, o.getString("claro"), un(o.getString("skA")), t.ms) ?: return true
+            val a = BuscaFormato.abreAceptacion(contenido, o.getString("claro"), un(o.getString("skA")), t.ms) ?: return true; if (a.jwt.isEmpty() && o.getString("clase") == "correo") return true // por correo, sin testigo no es un sí
             if (!pon(ref, o.put("si", JSONObject().put("id", a.id).put("k", a64(a.k)).put("nombre", a.nombre).put("jwt", a.jwt).put("ts", a.ts)))) return false; a
         }
         tel.avisa(true, a.id, a.nombre); return true

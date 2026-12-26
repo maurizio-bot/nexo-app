@@ -102,11 +102,11 @@ class BuscaRed(private val urls: () -> List<String>, private val abre: (String, 
     private fun abiertosTodos() = synchronized(candado) { rs.values.filter { it.s != null } }
     private fun abiertos() = abiertosTodos().filter { it.s?.vale() == true }
     private fun sinNadie() { if (rs.values.none { it.s != null }) desde = null }
-    private fun cerro(r: R, vez: Int) { synchronized(candado) {
-        if (r.vez != vez) return
+    private fun cerro(r: R, vez: Int) { var s: Sock? = null; synchronized(candado) {
+        if (r.vez != vez) return; s = r.s // también el que cortó el relé: tiene su hilo
         r.fallos = NetBgBackoff.failsAfterClose(r.fallos, if (r.s == null) 0L else el() - r.abierto); r.vez++; r.s = null; r.luego = el() + minOf(MAX_ESPERA_MS, NetBgBackoff.retryDelayMs(r.fallos))
         salen.values.forEach { if (it.faltan.remove(r)) it.callo = true }; candado.notifyAll(); sinNadie()
-    } }
+    }; s?.close() }
     /** De las etiquetas que ya se bajaron enteras de ese relé, lo de después (con un margen); de las demás, 5 días: más atrás ya no guarda nada. */
     private fun pide(r: R) {
         val (s, t) = synchronized(candado) {

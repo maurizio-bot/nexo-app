@@ -30,7 +30,7 @@ class BuscaNodoTest {
     private inner class Tel(val yo: String, val nombre: String) : BuscaNodo.Tel, BuscaCaja.Disco {
         val cta = Cuenta(); val disco = HashMap<String, String>(); val cola = ArrayDeque<() -> Unit>(); val avisos = ArrayList<String>(); var cambios = 0; var jwt: String? = null; val notas = ArrayList<String>(); var muertos = false
         val elegido = HashMap<String, String>(); override var busca = true; override var encontrar = true; var n = BuscaNodo(this, this); var parada = false; var chipVale: Boolean? = true
-        override fun lee(n: String) = disco[n]; override fun escribe(n: String, t: String) { disco[n] = t }; override fun llave() = true
+        var rota = ""; override fun lee(n: String): String? { if (rota.isNotEmpty() && n.startsWith(rota)) throw java.io.IOException("sin llave"); return disco[n] }; override fun escribe(n: String, t: String) { disco[n] = t }; override fun llave() = true
         override fun hora() = BuscaHora(20_000 + Math.floorDiv(ms - T0, D).toInt(), ms, ms - T0 + 1_000, 1)
         override fun azar(n: Int) = ByteArray(n).also { SecureRandom().nextBytes(it) }
         override fun certifica(reto: ByteArray) = listOf(reto)
@@ -100,5 +100,14 @@ class BuscaNodoTest {
     }
     @Test fun `N6 lista, estado y llegadas no esperan a los reles`() {
         ana.n.mira(); ana.parada = true; for (q in listOf("estado", "lista", "llegadas")) { var r: JSONObject? = null; ana.n.pide(q, JSONObject()) { r = it }; assertNotNull(r, q) }
+    }
+    @Test fun `N8 lo elegido tiene que ser 0 o 1`() {
+        aparece("numero", a = 0); assertFalse(beto.pide("ajustes", "a" to mapOf("porCorreo" to 1)).getBoolean("ok")); assertFalse(beto.pide("ajustes").getBoolean("ok")); pasa(); assertTrue(rele.cs.none { it.de == "beto" && !it.cerrado })
+    }
+    @Test fun `N9 si ahora no se pueden leer mis solicitudes, se vuelve a mirar enseguida`() {
+        aparece("numero"); val rid = busca("numero"); pasa(2); ana.firma(manda(rid)); pasa(2); ana.muere(); ana.rota = "nexo_busca_t_"; pasa(); ana.rota = ""; beto.firma(acepta()); pasa(3); assertEquals(1, ana.avisos.size)
+    }
+    @Test fun `N10 por correo, un si sin testigo ni se avisa`() {
+        beto.elegido["correo"] = "beto@x"; beto.pide("elige", "clase" to "correo"); aparece("correo"); beto.jwt = ""; val rid = busca("correo"); pasa(2); ana.firma(manda(rid)); pasa(2); beto.firma(acepta()); pasa(2); assertTrue(ana.avisos.isEmpty())
     }
 }
