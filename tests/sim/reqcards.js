@@ -116,7 +116,9 @@ async function boot(name, native, seed) {
   bi._msgRequest(TRES, 'Fuera', pk(), () => {}, 'msg_2', null); await sleep(200);
   r.R8_no_vuelve = !queda(TRES);
   r.R8_nada_sale = salen.length === 0 && !r.suelto;
-  r.R8_ok = r.R8_se_va && r.R8_no_vuelve && r.R8_nada_sale;
+  w.__nexoBlock.set('nx0solic12', true); // sin solicitud en la bandeja (frenada o ya rechazada): su aviso también se quita
+  r.R8_aviso = quitados.indexOf('nx0solic12') >= 0;
+  r.R8_ok = r.R8_aviso && r.R8_se_va && r.R8_no_vuelve && r.R8_nada_sale;
   w.__nexoOpenSettings();
   await sleep(600);
   const filas = () => $$('#nexo-blocked-list .nx-blocked-row');

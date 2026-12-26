@@ -3,6 +3,7 @@
 //  C2  lo mismo con la aceptación de A a la solicitud de B que ya iba en camino;
 //  C3  lo mismo cuando la aceptación llegó antes que la llave dicha de cerca (kx) y el bloqueo cae en medio;
 //  C4  control: desbloqueado, la solicitud de A vuelve a entrar.
+//  C5  B acepta la solicitud de A y lo bloquea en el mismo momento: la aceptación ya no sale (A no lo tiene).
 // Imprime SOLICITUDBLOQUEO {json} y escribe last_logs_solicitudbloqueo.txt. Uso: node solicitudbloqueo.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -120,6 +121,12 @@ async function reqButton(p, fromName, which) {
   ai._sendNear(b, 'req', null);
   r.C4_desbloqueado_entra_s = await waitFor(() => inbox(B).some((x) => x.id === a), 15000);
 
-  const ok = r.C1_mas && r.C1_pedida_s !== null && r.C1_kx_s !== null && r.C1_mi_solicitud && r.C1_llega_s !== null && r.C1_no_agrega && r.C1_no_contesta && r.C2_llega_s !== null && r.C2_no_agrega && r.C3_no_agrega && r.C4_desbloqueado_entra_s !== null;
+  // ---- C5 ----
+  A.win.localStorage.setItem('nexo_req_out', JSON.stringify([{ id: b, at: Date.now(), name: 'B', near: 1, pk: ((ai._kxPeers || new Map()).get(b) || {}).pk || '' }]));
+  const c5 = bi.acceptRequest(a); B.win.__nexoBlock.set(a, true); await Promise.resolve(c5).catch(() => {});
+  await sleep(3000);
+  r.C5_no_sale = !isContact(A, B);
+
+  const ok = r.C5_no_sale && r.C1_mas && r.C1_pedida_s !== null && r.C1_kx_s !== null && r.C1_mi_solicitud && r.C1_llega_s !== null && r.C1_no_agrega && r.C1_no_contesta && r.C2_llega_s !== null && r.C2_no_agrega && r.C3_no_agrega && r.C4_desbloqueado_entra_s !== null;
   fin(ok);
 })().catch((e) => { console.log('SOLICITUDBLOQUEO ' + JSON.stringify({ prueba: 'solicitudbloqueo', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); console.error(e && e.stack); fs.writeFileSync(path.join(__dirname, 'last_logs_solicitudbloqueo.txt'), logs.join('\n')); process.exit(1); });

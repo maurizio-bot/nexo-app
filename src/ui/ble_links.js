@@ -574,7 +574,7 @@ export const BLE_LINK_METHODS = {
       // 14-12 (diag. 3323): guardar → nativo con su llave → aceptar (ver _nearAddContact)
       return keysP.then(function() {
         self._sendNear(nx, 'acc', req.dev || null);
-        if (!self.net) return;
+        if (!self.net || isBlocked(nx)) return; // F-104: lo bloqueé mientras se guardaba su llave
         var _mpn = myProfile();
         return self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { ph: maskPhone(_mpn.phone), em: maskEmail(_mpn.email) }).catch(function() {});
       });
@@ -595,7 +595,7 @@ export const BLE_LINK_METHODS = {
     accX.sealTo = req.pk; // S8 (validador, condición 1): mi «sí» va SELLADO a la clave de la solicitud (ya re-verificada si venía firmada)
     // 14-12 (diag. 3323): la aceptación sale cuando el nativo ya tiene su llave (guardar → nativo → aceptar)
     return Promise.resolve(typeof self._keysNow === 'function' ? self._keysNow() : null).then(function() {
-      return self.net ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : null;
+      return self.net && !isBlocked(nx) ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : null;
     }).catch(function() {});
   },
 

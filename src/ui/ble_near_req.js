@@ -113,6 +113,7 @@ export const BLE_NEARREQ_METHODS = {
   // Manda la solicitud o la respuesta por el enlace directo con ese teléfono (la dirección que dio, o la de su NEXO ID)
   _sendNear(nx, kind, devId) {
     var self = this;
+    if (isBlocked(nx)) return Promise.resolve(false); // F-104: a un bloqueado no le sale nada
     // F24 c1: la aceptación repite el nonce de la solicitud que contesta (`rn`, dentro de la firma): prueba que se contesta a ESTA solicitud, no una repetición
     var rnEcho = kind === 'acc' && self._nearReqNn ? self._nearReqNn[_normId(nx)] : '';
     var dev = devId || (typeof self._resolveDeviceIdForNexoId === 'function' ? self._resolveDeviceIdForNexoId(nx) : null);

@@ -20,8 +20,8 @@ function _fuera(bi, id) {
     bi._reqSave(k, q);
   });
   bi._held = (bi._held || []).filter(function(h) { return !(h.req && suyo(h.nx)); });
+  if (id) quitaAviso(id); else Object.keys(idos).forEach(quitaAviso); // con id, siempre: su aviso puede seguir puesto sin solicitud en la bandeja
   if (!Object.keys(idos).length) return;
-  Object.keys(idos).forEach(quitaAviso);
   if (typeof bi._pushAddKeysIfChanged === 'function') bi._pushAddKeysIfChanged();
   window.dispatchEvent(new CustomEvent('nexo:ble:reqIncoming', { detail: { count: bi._reqStore('nexo_req_in').length } }));
   if (typeof bi.renderRequests === 'function') bi.renderRequests();

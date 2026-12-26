@@ -864,7 +864,7 @@ class NetBg(
     private fun onReqEvent(ev: JSONObject, ts: Long) {
         // Seguridad 07-12: una solicitud SELLADA con mi clave (enlace de invitación nuevo) solo la abre la app: se le guarda para cuando abra
         if (ev.optString("content").startsWith("S1:")) { keepForApp(ev.toString()); log("Solicitud sellada: para la app"); return }
-        val r = openReq(me, ev.optString("content")) ?: return; if (MutedChats.isBlocked(r.from) && !known.containsKey(r.from) && contacts.none { it.nx == r.from }) { log("Solicitud de ${r.from} (bloqueado): descartada"); return } // F-104: ni aviso ni se guarda; de un contacto la app sí apunta que me tiene
+        val r = openReq(me, ev.optString("content")) ?: return; if (MutedChats.isBlocked(r.from) && !known.containsKey(r.from) && contacts.none { it.nx == r.from }) { log("Solicitud de ${r.from} (bloqueado): descartada"); return } // F-104: por si la app aún no lo mandó en known (si va ahí, se guarda sin aviso y la app la descarta)
         keepForApp(ev.toString())
         if (ts < reqSince) return
         if (known.containsKey(r.from) || contacts.any { !it.gm && it.nx == r.from }) { log("Solicitud de ${r.from}: ya es contacto: sin aviso"); return }
