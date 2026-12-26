@@ -105,6 +105,9 @@ async function caso(nombre, on, extra, red) {
     const gA = A.win.bleInterface.bigFiles, st = () => Object.keys(gA.st).map((k) => gA.st[k])[0] || {}, llego = () => Array.from((nB.big || new Map()).values()).some((x) => x.done);
     if (on) { chk('enlace_primero', (await waitFor(() => arriba(A, nxB) && enl(A).act && enl(A).act.visto, 25000)) !== null); enl(A).cierra('prueba'); await waitFor(() => !arriba(A, nxB) && !enl(B).act, 10000); }
     [A, B].forEach((x) => { enl(x).sinUsoMs = 1500; });
+    // «grandeno»: el aviso «recibido» del nativo de B se queda en el puente (lo que hace la carga) hasta que la prueba lo suelta
+    let suelta = () => {}; if (nombre === 'grandeno') { const emB = nB.emit, cola = []; nB.emit = function (ev, d) { if (ev === 'onBigDone' && d && d.dir === 'in' && d.ok) { cola.push([ev, d]); return; } return emB.call(this, ev, d); };
+      suelta = () => { nB.emit = emB; cola.splice(0).forEach((x) => nB.emit(x[0], x[1])); return true; }; }
     await pickFile(A, new A.win.File([bytes(24 * 1048576, 31)], 'grande.bin', { type: 'application/octet-stream' }));
     const vias = new Set(); let cortado = false;
     const t = await waitFor(() => { const s = st(); if (s.state === 'sending') vias.add(s.via); if (s.via === 'lan' && s.state === 'sending' && s.bytes > 8e6 && nombre === 'grandecorte' && !cortado) { cortado = true; nA.awCorta(); } return llego() && s.state === 'done'; }, 75000);
@@ -113,7 +116,11 @@ async function caso(nombre, on, extra, red) {
     if (nombre === 'grandeapagado') chk('como_hoy', n === 0 && vias.size === 1 && vias.has('l2') && !(nA.stats.awEnlaces || nB.stats.awEnlaces));
     else chk('sale_ya_por_bluetooth', vias.has('l2'));
     if (nombre === 'grande') { chk('pasa_al_enlace', n === 1 && st().via === 'lan'); chk('sin_uso_se_cierra', (await waitFor(() => !enl(A).act && !enl(B).act, 15000)) !== null); }
-    { const gB = B.win.bleInterface.bigFiles, id = Object.keys(gB.st)[0]; gB._done({ id, dir: 'in', ok: false, error: 'Accept timed out' }); chk('lo_recibido_no_pasa_a_fallido', (gB.state(id) || {}).state === 'done'); }
+    { const gB = B.win.bleInterface.bigFiles, id = Object.keys(gB.st)[0], estB = () => (gB.state(id) || {}).state;
+      // el nativo de B ya lo tiene, pero su app se entera por el puente: el «recibido» se espera en la app. Con el orden malo (el fallo de otro intento, antes) también acaba en recibido
+      if (nombre === 'grandeno') { chk('aviso_en_el_puente ' + estB(), estB() !== 'done'); gB._done({ id, dir: 'in', ok: false, error: 'Accept timed out' }); suelta(); }
+      chk('la_app_lo_apunta ' + estB(), (await waitFor(() => estB() === 'done', 60000)) !== null);
+      gB._done({ id, dir: 'in', ok: false, error: 'Accept timed out' }); chk('lo_recibido_no_pasa_a_fallido', estB() === 'done'); }
     if (nombre === 'grandecorte') { chk('hubo_corte', cortado); chk('sigue_desde_lo_recibido ' + nA.stats.bigFrom, (nA.stats.bigFrom || []).slice(-1)[0] > 8e6); }
     if (nombre === 'grandeno') { chk('no_por_el_enlace', n === 0 && st().via === 'l2'); chk('no_insiste', logs.filter((l) => /por el enlace.*no pasa/.test(l)).length === 1); }
     chk('llega_3', (await manda('tercero tras el grande')) !== null);
