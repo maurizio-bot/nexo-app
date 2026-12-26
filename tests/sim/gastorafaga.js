@@ -36,6 +36,9 @@ const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeO
   await hasta(B, () => !!document.querySelector('#main-contacts-list .ble-contact-row')); await click(B, '#main-contacts-list .ble-contact-row'); await click(A, '#main-contacts-list .ble-contact-row');
   const escribe = (p, t) => p.evaluate((t) => { const i = document.getElementById('message-input'); i.value = t; i.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('send-btn').click(); }, t);
   const visto = (p, t) => hasta(p, (t) => document.getElementById('messages-container').textContent.includes(t), t);
+  // La app junta por HORA (5 s entre uno y otro, y ninguno del otro lado a menos de 5 s): la hora la pone la prueba, no lo rápida que vaya la máquina
+  // (rev/2e12214: en el CI «Mando» caía a menos de 5 s de «De golpe» y sus bloques se partían, con razón)
+  let corre = 0; const hora = async (d) => { corre += d; await Promise.all([A, B].map((p) => p.evaluate((d) => { if (!window.__hora) { const n = Date.now.bind(Date); window.__hora = { d: 0 }; Date.now = () => n() + window.__hora.d; } window.__hora.d = d; }, corre))); };
   // calma: nada cambia en la pantalla del chat durante 1,5 s seguidos (animaciones y palomitas acabadas)
   const calma = () => A.evaluate(() => new Promise((ok) => { let t = setTimeout(fin, 1500); const m = new MutationObserver(() => { clearTimeout(t); t = setTimeout(fin, 1500); }); m.observe(document.body, { subtree: true, childList: true, attributes: true }); function fin() { m.disconnect(); ok(); } setTimeout(fin, 20000); }));
   r.sembrado = await visto(A, 'contesta 59'); await calma();
@@ -45,14 +48,14 @@ const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeO
     if (!window.__cont) { const f = window.__cont = DOMTokenList.prototype.contains; DOMTokenList.prototype.contains = function(x) { if (x === 'message') window.__cta.mira++; return f.call(this, x); }; } });
   await cuenta(); for (let i = 0; i < 10; i++) { await escribe(B, 'De golpe ' + i); await visto(A, 'De golpe ' + i); } await calma();
   r.recibir = await A.evaluate(() => window.__cta); r.R2 = r.recibir.nombre <= 2;
-  await cuenta(); for (let i = 0; i < 6; i++) { await escribe(A, 'Mando ' + i); await visto(B, 'Mando ' + i); } await calma();
+  await hora(60000); await cuenta(); for (let i = 0; i < 6; i++) { await escribe(A, 'Mando ' + i); await visto(B, 'Mando ' + i); } await calma();
   r.mandar = await A.evaluate(() => Object.assign({ hay: document.querySelectorAll('#messages-container .message[data-msg-id]').length }, window.__cta));
   r.R3 = r.bloques >= 10 && r.mandar.viejas === 0; r.R4 = r.burbujas >= 60 && r.mandar.mira <= r.mandar.hay * 6 * 20;
   // R5
   const nombre = (v) => A.evaluate((v) => { const n = document.getElementById('chat-contact-name'); if (v !== null) { n.value = v; n.dispatchEvent(new Event('input', { bubbles: true })); } return { px: parseFloat(getComputedStyle(n).fontSize), alto: n.offsetHeight, cabe: n.scrollHeight <= n.offsetHeight + 1 }; }, v);
   const n0 = await nombre(null), n1 = await nombre('Maximiliano Alejandro Constantinopolitano de la Santísima Trinidad y Villavicencio'), n2 = await nombre('Beto'); r.nombre = [n0, n1, n2];
   const anchos = () => A.evaluate(() => { const o = [], f = Array.from(document.querySelectorAll('#messages-container .message.nx-blk-first')).pop(); let e = f; while (e && e.classList.contains('nx-blk')) { o.push(e.offsetWidth); if (e.classList.contains('nx-blk-last')) break; e = e.nextElementSibling; } return o; });
-  await escribe(A, 'corta'); await visto(B, 'corta'); await calma(); r.antes = await anchos(); await escribe(A, 'esta línea es bastante más larga que las demás'); await visto(B, 'bastante más larga'); await calma(); r.despues = await anchos();
+  await hora(60000); await escribe(A, 'corta uno'); const t0 = Date.now(); await escribe(A, 'corta'); await visto(B, 'corta'); await calma(); r.antes = await anchos(); await hora(1000 - (Date.now() - t0)); await escribe(A, 'esta línea es bastante más larga que las demás'); await visto(B, 'bastante más larga'); await calma(); r.despues = await anchos();
   r.R5 = n1.px < n0.px && n2.px === n0.px && n2.alto === n0.alto && r.antes.length >= 2 && new Set(r.antes).size === 1 && r.despues.length === r.antes.length + 1 && new Set(r.despues).size === 1 && r.despues[0] > r.antes[0];
   fs.writeFileSync(LOG, JSON.stringify(r) + '\n'); console.log('GASTORAFAGA ' + JSON.stringify(r)); await Promise.all([bA.close(), bB.close()]); process.exit(0);
 })().catch((e) => { const m = 'GASTORAFAGA ERROR ' + String(e && e.stack || e).slice(0, 600); fs.writeFileSync(LOG, m + '\n'); console.log(m); process.exit(1); });

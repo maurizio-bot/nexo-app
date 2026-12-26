@@ -140,7 +140,9 @@ const online = (p) => p.win.bleInterface.net.online();
 
   r.M1_cola_a_C_s = await waitFor(() => has(C, gid, 'cero de A'), 30000);
   // y con su ✓✓ de vuelta (si no, sigue pendiente y entra en la bandeja junto al de T1)
-  r.M1_visto_s = await waitFor(async () => (await A.win.vaultLoadMessages(idC)).filter((m) => m._own && /^gm/.test(m.msgId || '')).every((m) => /delivered|read/.test(String(m.status))), 30000);
+  const vistos = async (x) => (await A.win.vaultLoadMessages(x)).filter((m) => m._own && /^gm/.test(m.msgId || '')).every((m) => /delivered|read/.test(String(m.status)));
+  // los dos: con el de B sin volver, «cero de A» para B entraba en la bandeja y T1 contaba dos suyos (rev/2e12214)
+  r.M1_visto_s = await waitFor(async () => (await vistos(idC)) && (await vistos(idB)), 30000);
 
   // T0: a C se le mandó «cero de A» siendo contacto. Ya borrado, ese mismo mensaje no se queda con el sello de antes a medias: si seguía sin ✓✓ (en el
   // CI, según lo que tardara), no se podía armar y la bandeja entera esperaba por él
