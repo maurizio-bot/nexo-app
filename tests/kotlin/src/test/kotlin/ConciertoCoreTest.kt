@@ -59,18 +59,18 @@ class ConciertoCoreTest {
         val t = longArrayOf(u - 60000L)
         val c = coreB(t)
         c.onMark(a, v.getString("markAB"))
-        val l1 = c.locFor(19.4326, -99.1332, 8.0, 1700000005000L)
+        val l1 = c.locFor(19.4326, -99.1332, 8.0, 1700000005000L, 0L)
         assertEquals(1, l1.size)
         assertEquals(a, l1[0].first)
         val plain = ConciertoCore.openLoc(kA, g, b, a, l1[0].third)
         assertEquals(19.4326, JSONObject(plain!!).getDouble("la"))
         t[0] += 5000L
-        assertTrue(c.locFor(19.0, -99.0, 8.0, t[0]).isEmpty(), "antes de 15 s no sale otra")
+        assertTrue(c.locFor(19.0, -99.0, 8.0, t[0], 0L).isEmpty(), "antes de 15 s no sale otra")
         t[0] += ConciertoCore.LOC_MS
-        assertEquals(1, c.locFor(19.0, -99.0, 8.0, t[0]).size)
+        assertEquals(1, c.locFor(19.0, -99.0, 8.0, t[0], 0L).size)
         t[0] = u + 1
         assertTrue(c.active().isEmpty(), "a los 20 min se acaba sola")
-        assertTrue(c.locFor(19.0, -99.0, 8.0, t[0]).isEmpty())
+        assertTrue(c.locFor(19.0, -99.0, 8.0, t[0], 0L).isEmpty())
     }
 
     /** F-135: aunque la app no haya vuelto a dar los modos, a un bloqueado no le sale la ubicación ni enciende el GPS. */
@@ -80,7 +80,7 @@ class ConciertoCoreTest {
             val c = coreB(t)
             assertEquals("seek", c.onMark(a, v.getString("markAB")))
             MutedChats.set(emptyMap(), setOf(a)) // lo bloqueo a media búsqueda
-            assertTrue(c.locFor(19.0, -99.0, 8.0, t[0]).isEmpty(), "bloqueado: no sale la ubicación")
+            assertTrue(c.locFor(19.0, -99.0, 8.0, t[0], 0L).isEmpty(), "bloqueado: no sale la ubicación")
             assertTrue(c.active().isEmpty(), "bloqueado: se apaga el GPS")
             assertNull(c.onMark(a, v.getString("markAB")), "bloqueado: su búsqueda no vale")
             MutedChats.set(emptyMap(), emptySet())

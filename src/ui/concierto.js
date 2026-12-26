@@ -130,7 +130,7 @@ export function ccNativeLoc(from, ccl) {
   return ccOpenLoc(c.k, gid, nx, _me(), ccl.substring(i + 1)).then(function(s) {
     var o = null; try { o = s && JSON.parse(s); } catch (e) {}
     if (!o || typeof o.la !== 'number' || typeof o.lo !== 'number') { _st.natBad++; return false; }
-    ccOnAction(nx, { g: gid, op: 'loc', la: o.la, lo: o.lo, ac: Number(o.ac) || 0, ts: Number(o.ts) || Date.now(), _nat: 1 });
+    ccOnAction(nx, { g: gid, op: 'loc', la: o.la, lo: o.lo, ac: Number(o.ac) || 0, ts: Number(o.ts) || Date.now(), ag: o.ag, _nat: 1 });
     return true;
   });
 }
@@ -268,7 +268,7 @@ export function ccUnseek(nx, found) {
 }
 export function ccSeeking(nx) { var s = _seeking.get(_normId(nx)); return s && s.until > Date.now() ? s : null; }
 /** Quién me está buscando ahora: [{ nx, g, until }]. */
-export function ccSoughtBy() { var now = Date.now(), a = []; _sought.forEach(function(s, nx) { if (s.until > now) a.push({ nx: nx, g: s.g, until: s.until }); }); return a; }
+export function ccSoughtBy() { var now = Date.now(), a = []; _sought.forEach(function(s, nx) { if (s.until > now) a.push({ nx: nx, g: s.g, until: s.until, u: s.u }); }); return a; }
 /** «Búsquenme»: a los del modo en el grupo les llega «X pide que lo busquen». */
 export function ccCallAll(gid) {
   if (!ccOn(gid)) return 0;
@@ -314,7 +314,7 @@ export function ccOnAction(sender, act) {
     var until = Math.min(Number(act.u) || 0, now + SEEK_MS + 60000);
     if (until <= now) return;
     var was = _sought.has(nx);
-    _sought.set(nx, { g: gid, until: until });
+    _sought.set(nx, { g: gid, until: until, u: act.u });
     console.log('[CC] ' + nx + ' me está buscando (grupo ' + gid + ')');
     _locAt.delete(nx); _geoCheck(); _tick();
     _nativeMark(nx, act.m); // el nativo la guarda: si la app se duerme, él sigue mandando la ubicación
@@ -329,7 +329,7 @@ export function ccOnAction(sender, act) {
     return;
   }
   if (op === 'loc') {
-    var sk = _seeking.get(nx), okL = !!sk && locNote(nx, act);
+    var sk = _seeking.get(nx), okL = !!sk && locNote(nx, act, now, act._nat ? 120000 : act.s === sk.until ? now - sk.t0 : Infinity); // lo más que pudo tardar: el nativo caduca a los 2 min; `s` es mi búsqueda
     if (okL) {
       _st.locIn++; if (act._nat) _st.locNat++;
       if (!sk.n) console.log('[CC] Primera ubicación de ' + nx + ' a los ' + Math.round((now - (sk.t0 || now)) / 100) / 10 + ' s de buscarlo' + (act._nat ? ' (la mandó su teléfono con la app oculta)' : ' (la mandó su app)') + ', precisión ' + Math.round(Number(act.ac) || 0) + ' m'); // i18n-ok: registro
@@ -375,7 +375,7 @@ function _locSend() {
   ccSoughtBy().forEach(function(s) {
     if (now - (_locAt.get(s.nx) || 0) < CC_LOC_MS) return;
     _locAt.set(s.nx, now);
-    _send(s.nx, { g: s.g, op: 'loc', la: Math.round(me.la * 1e6) / 1e6, lo: Math.round(me.lo * 1e6) / 1e6, ac: Math.round(me.ac || 0), ts: me.ts || now });
+    _send(s.nx, { g: s.g, op: 'loc', la: Math.round(me.la * 1e6) / 1e6, lo: Math.round(me.lo * 1e6) / 1e6, ac: Math.round(me.ac || 0), ts: me.ts || now, ag: Math.max(0, now - (me.ts || now)), s: s.u });
   });
 }
 
