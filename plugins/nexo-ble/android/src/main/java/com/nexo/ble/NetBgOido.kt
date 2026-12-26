@@ -84,7 +84,7 @@ internal class NetBgOido {
             // Del que lleva marca nueva no hace falta decir que le falta algo: la marca se queda en donde dejó de oírlo
             n.drainGapsForApp().forEach { (u, at) -> if (u !in oido) faltan[u] = at }
             bajan.forEach { (u, at) -> faltan[u] = minOf(faltan[u] ?: Long.MAX_VALUE, at) }
-            return Entrega(t, oido, faltan)
+            return Entrega(NetForApp.Tanda(n.oido.daSaludos() + t.evs, t.red, t.trozos), oido, faltan)
         }
     }
     class Entrega(val tanda: NetForApp.Tanda, val oido: Map<String, Long>, val gaps: Map<String, Long>)

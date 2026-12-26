@@ -288,12 +288,12 @@ class NetBg(
     fun daForApp(): NetForApp.Tanda { // F-73: dárselo no lo borra del disco; lo borra guardadoForApp, cuando la app lo guardó
         val (t, k) = synchronized(acuse) { acuse.olvida(); Pair(try { spool?.da() } catch (e: Throwable) { null } ?: Pair(emptyList<String>(), 0L), try { keep?.da() } catch (e: Throwable) { null }) } // F-65: a la vez que se deja de contar
         if (t.first.isNotEmpty()) log("Internet en segundo plano: ${t.first.size} trozo(s) de archivo guardados sin la app pasan a ella")
-        return NetForApp.Tanda(oido.daSaludos() + t.first + (k?.evs ?: emptyList()) + synchronized(forApp) { val l = ArrayList(forApp); forApp.clear(); forAppChars = 0; l }, k?.red ?: 0L, t.second)
+        return NetForApp.Tanda(t.first + (k?.evs ?: emptyList()) + synchronized(forApp) { val l = ArrayList(forApp); forApp.clear(); forAppChars = 0; l }, k?.red ?: 0L, t.second)
     }
     fun guardadoForApp(red: Long, trozos: Long, quedan: Set<String> = emptySet()) { try { spool?.guardado(trozos, quedan); keep?.guardado(red, quedan) } catch (e: Throwable) { } }
     // 3205: los relés soltados con datos a los que aún no se les pidió lo suyo (url → desde cuándo, ms) pasan a la app al volver ella
     // (netBgDrain): stop() los guarda aquí antes de olvidarlos, y los que sigan pendientes al recoger (si recoge antes de parar) también.
-    private val gapsForApp = HashMap<String, Long>(); private val oido = NetBgOido(); internal fun oidoForApp() = synchronized(lock) { oido.entrega(if (running) relays.values else emptyList(), since) } // F-215
+    private val gapsForApp = HashMap<String, Long>(); internal val oido = NetBgOido(); internal fun oidoForApp() = synchronized(lock) { oido.entrega(if (running) relays.values else emptyList(), since) } // F-215
     fun drainGapsForApp(): Map<String, Long> {
         val out = HashMap<String, Long>()
         synchronized(lock) {
@@ -562,8 +562,7 @@ class NetBg(
         // 3205: …pero antes se le pasan a la app (drainGapsForApp → netBgDrain): lo que quedó solo en ellos se lo pide ella desde ahí
         synchronized(lock) { lock.notifyAll(); oido.para(relays.values, since); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); ws?.close() } }; MedidaRed.alParar()
         log("Internet en segundo plano: parado (la app vuelve a encargarse)")
-    }
-    fun lastSeen() = since
+    }; fun lastSeen() = since
 
     private fun refreshTags(): Boolean {
         val d0 = day(0)
