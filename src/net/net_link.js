@@ -217,10 +217,10 @@ export class NetLink {
     if (me && (typeof document === 'undefined' || document.visibilityState !== 'hidden') && this._wantReq !== false) {
       [0, -1].forEach(function(o) { var sk = _reqScalar(me, _day(o)), pb = _reqTagPub(me, _day(o)); reqTags.set(pb, sk); keys.push(sk); tagSk.set(pb, sk); });
     }
-    this._viejasPon(reqTags.size ? me : '', tagSk); this.inTags = inTags; this._ayerPon(ayer); this.reqTags = reqTags; this.tagKeys = keys; if (reqTags.size) this._reqMias = new Set(Array.from(reqTags.keys()).concat(Array.from(this.reqViejas.keys()))); // F-85: con la app oculta no se escuchan, pero siguen siendo de todos los relés
+    this._viejasPon(reqTags.size ? me : '', tagSk); this.inTags = inTags; this.reqTags = reqTags; this.tagKeys = keys; if (reqTags.size) this._reqMias = new Set(Array.from(reqTags.keys()).concat(Array.from(this.reqViejas.keys()))); // F-85: con la app oculta no se escuchan, pero siguen siendo de todos los relés
     var pa = this._presAuthors(cs.filter(function(c) { return !c.miembro; })); // 06-12: los avisos de presencia de mis contactos (por firmante)
     var gt = { map: new Map(), keys: [] }; try { gt = this._grpTagsCalc(); } catch (e) {} // 06-12: las etiquetas de mis grupos (un sobre por mensaje)
-    if (gt.keys.length) this.tagKeys = keys.concat(gt.keys);
+    if (gt.keys.length) this.tagKeys = keys.concat(gt.keys); this._ayerPon(ayer); // F-191: con las de solicitudes y grupos ya puestas
     Array.from(gt.map.keys()).forEach(function(pb, i) { if (gt.keys[i]) tagSk.set(pb, gt.keys[i]); });
     this.tagSk = tagSk;
     // SEG-3: el reparto depende de dónde leo, de lo que anuncié y de quién publica repartido: si cambia, se vuelve a suscribir
@@ -280,7 +280,7 @@ export class NetLink {
       if (!up && p.up && oidoR && !p.torUp && typeof self.reconnecting === 'function' && self.reconnecting()) up = true;
       // Pasó a Wi-Fi estando en línea: lo que esperaba (archivos) puede salir ya
       if (up && p.up && p.wifi && !p.wifiWas && self.wifi && self.ble && typeof self.ble._netUp === 'function') self.ble._netUp(nx);
-      p.wifiWas = !!p.wifi;
+      p.wifiWas = !!p.wifi; self._preguntaCallado(nx, p, sil, up); // F-191
       if (up !== !!p.up) {
         p.up = up;
         console.log('[NET] ' + nx + (up ? ' en línea por internet' + (p.wifi ? ' (Wi-Fi)' : ' (datos móviles)') : ' ya no está en línea por internet'));

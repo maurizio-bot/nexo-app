@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- El icono de la app vuelve a ser el de siempre.
+- Lo que se mueve en la app se detiene cuando no lo estás viendo: menos gasto de batería.
+</es-419>
+<it-IT>
+- L’icona dell’app torna quella di sempre.
+- Ciò che si muove nell’app si ferma quando non lo vedi: meno consumo di batteria.
+</it-IT>
+<en-US>
+- The app icon is back to its usual look.
+- Anything that moves in the app stops while you can’t see it: less battery use.
+</en-US>
+<pt-BR>
+- O ícone do app voltou a ser o de sempre.
+- O que se move no app para quando você não está vendo: menos gasto de bateria.
+</pt-BR>
+<fr-FR>
+- L’icône de l’app redevient celle de toujours.
+- Ce qui bouge dans l’app s’arrête quand vous ne le voyez pas : moins de batterie consommée.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3893 (F-104 «Bloquear» y parte de F-191; 26-12-2026)
+<es-419>
 - Bloquear a quien te manda una solicitud: el botón está junto a Aceptar y Rechazar. No podrá escribirte ni llamarte ni volver a mandarte solicitud.
 - Si quieres agregar a alguien que tienes bloqueado, la app te lo dice y puedes desbloquearlo ahí mismo.
 - Gasta menos batería con la app abierta.
@@ -38,9 +63,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Pour ajouter quelqu’un que vous avez bloqué, l’app vous le dit et vous pouvez le débloquer sur place.
 - Moins de batterie consommée quand l’app est ouverte.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3889 (D-11 y parte de F-191; 26-12-2026)
 <es-419>

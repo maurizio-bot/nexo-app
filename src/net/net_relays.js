@@ -595,8 +595,8 @@ export const netRelays = {
     return cs.map(function(c, i) { return [c, i]; }).sort(function(a, b) { return at(b[0]) - at(a[0]) || a[1] - b[1]; }).map(function(x) { return x[0]; });
   },
   _ayerPon(ayer) {
-    var self = this, vale = this.inTags; this.tagAyer = ayer;
-    this.relays.forEach(function(r) { self._ayerOido(r); if (r.oido) r.oido.forEach(function(at, t) { if (!vale.has(t)) r.oido.delete(t); }); });
+    var self = this; this.tagAyer = ayer;
+    this.relays.forEach(function(r) { self._ayerOido(r); if (r.oido) r.oido.forEach(function(at, t) { if (!self._tagMia(t)) r.oido.delete(t); }); });
   },
   _ayerOido(r) { // hasta aquí me dio todo lo de estas etiquetas (rxAt: lo último que se le oyó; una conexión muerta no cuenta)
     if (!r || r.gw || !r.open || !r.sub || !r.subPs || r.liveSub !== r.sub || !r.markOk || r.repFrom || !(r.rxAt > 0) || this._enEspera(r)) return;
@@ -615,7 +615,7 @@ export const netRelays = {
   },
   // ¿Esta etiqueta es de ayer y a este relé no le toca aún? (la que ya se le pidió o se le firmó en esta conexión se queda)
   _ayerSobra(r, t) {
-    if (!r || r.gw || !this.tagAyer || !this.tagAyer.has(t)) return false;
+    if (!r || r.gw || !this.tagAyer || !this.tagAyer.has(t) || (r.hueco && r.hueco.ps.has(t))) return false; // F-191: aún se le debe un tramo de esta
     if ((r.ws && r.authWs === r.ws && r.authP && r.authP.has(t)) || (r.sub && r.subPs && r.subPs.indexOf(t) >= 0)) return false;
     return !this._ayerVence(r, t);
   },
@@ -751,7 +751,7 @@ export const netRelays = {
     var m = (this.state && this.state.seenBy) || {}, out = {}, self = this;
     Object.keys(m).forEach(function(u) {
       var r = self.relays.get(u), at = Number(m[u]) + 1000;
-      if (at > 1000 && at < since && !(r && r.open && r.sub && r.liveSub === r.sub && r.markOk && !r.repFrom)) out[u] = at; // repFrom: identificándose, aún le falta por pedir
+      if (at > 1000 && at < since && !(r && r.open && r.sub && r.liveSub === r.sub && r.markOk && !r.repFrom && !r.hueco)) out[u] = at; // repFrom: identificándose, aún le falta por pedir
     });
     return out;
   },
@@ -764,7 +764,8 @@ export const netRelays = {
     return l.sort(function(a, b) { return b[0] - a[0]; }).slice(0, 1000).map(function(x) { return x[1].slice(0, 16); });
   },
   _seenUp(r, at) {
-    if (!r || !r.url || r.gw || r.hueco || !(at > 0) || this._enEspera(r) || (r.repFrom && r.sub !== r.repSub)) return; // F-33: en espera (o recién acabada) no se le pidió todo lo que le toca: la marca no sube
+    if (!r || !r.url || r.gw || !(at > 0) || this._enEspera(r) || (r.repFrom && r.sub !== r.repSub)) return; // F-33: en espera (o recién acabada) no se le pidió todo lo que le toca: la marca no sube
+    if (r.hueco) { r.hueco.marca = Math.max(r.hueco.marca || 0, Math.min(at, Date.now())); return; } // F-191: subirá al saldarlo
     var st = this.state || (this.state = {}), m = st.seenBy || (st.seenBy = {}), self = this;
     at = Math.min(at, Date.now());
     if (at <= (Number(m[r.url]) || 0)) return;
@@ -855,7 +856,7 @@ export const netRelays = {
     if (m[0] === 'EVENT' && m[2] && r.subP && m[1] === r.subP) { if (m[2].kind === PRES_KIND) this._onEvent(m[2]); } // 06-12: la de presencia (puente)
     else if (this._huecoEs(r, m[1])) { if (m[0] === 'EVENT') { if (m[2]) this._onEvent(m[2], r); } else this._huecoFin(r, m[0] === 'EOSE'); } // F-191
     else if (m[0] === 'EVENT' && m[1] === r.sub && m[2]) { if (r.liveSub === r.sub) this._noteLag(m[2]); var okAt = this._okAt && this._okAt.get(m[2].id); if (okAt) this._seenRel(r, okAt); this._onEvent(m[2], r); } // F-25: un repetido ya abierto también cuenta para la marca de ESTE relé
-    else if (m[0] === 'EOSE' && m[1] === r.sub) { if (r.histS && r.histS.sub === r.sub && this._histM) { r.histS.nxs.forEach(function(nx) { var x = this._histM.get(nx); if (x) x.ya.add(r.url); }, this); r.histS = null; } r.liveSub = r.sub; this._seenEose(r); this._viejasEose(r); if (!r.eoseOnce) { r.eoseOnce = true; this._ownSync(); } } // 3151: suscripción confirmada; 3212: desde aquí, en vivo
+    else if (m[0] === 'EOSE' && m[1] === r.sub) { if (r.histS && r.histS.sub === r.sub && this._histM) { r.histS.nxs.forEach(function(nx) { var x = this._histM.get(nx); if (x) x.ya.add(r.url); }, this); r.histS = null; } r.liveSub = r.sub; this._huecoEose(r); this._seenEose(r); this._viejasEose(r); if (!r.eoseOnce) { r.eoseOnce = true; this._ownSync(); } } // 3151: suscripción confirmada; 3212: desde aquí, en vivo
     else if (m[0] === 'OK') {
       r.okAt = Date.now(); // (b)9: contestó a algo que publiqué (sí o no): lo que mando le llega
       this._respondio(r, m[1]);

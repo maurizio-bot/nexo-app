@@ -46,5 +46,17 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
   v.rel._handleRouteAd({ type: 'rt', from: B, r: { [C]: 1 }, d: [] }, 'net:' + B); chk(v.rel.routes.has(C), 'R8a se guarda'); ahora += 100000; v.rel._periodic(); chk(!v.rel.routes.has(C), 'R8b y sin renovar caduca a los 95 s');
   // R9: el de internet que deja de renovar, a los 11 min
   b.rel._handleRouteAd({ type: 'rt', from: A, r: { [C]: 1 }, d: [], l: 1 }, 'net:' + A); ahora += 670000; b.rel._periodic(); chk(!b.rel.routes.has(C), 'R9 sin renovar en 11 min, caduca');
+  // Lectura en frío 26-12. R11: el enlace se cayó solo para uno (borra lo del otro) → al volver, el otro repite lo suyo una vez y no rebotan
+  const p = tel(A, [[B, 'net:' + B], [C, 'AA:00:00:00:00:0C']]), q = tel(B, [[A, 'net:' + A], [D, 'AA:00:00:00:00:0D']]);
+  p.otro = { ['net:' + B]: (j) => q.rel._handleRouteAd(j, 'net:' + A) }; q.otro = { ['net:' + A]: (j) => p.rel._handleRouteAd(j, 'net:' + B) }; [B, C].forEach((n) => p.rel.capable.add(n)); [A, D].forEach((n) => q.rel.capable.add(n));
+  const vv = async (ms) => { ahora += ms; for (const t of [p, q]) if (t.pide) { t.pide = false; t.rel._advertise(); } await new Promise((r) => setImmediate(r)); };
+  p.rel._periodic(); q.rel._periodic(); for (let i = 0; i < 4; i++) await vv(300);
+  const habia = p.rel.routes.has(D); p.vec.delete(B); p.rel.onLinkChange(); await vv(300); const borro = !p.rel.routes.has(D); p.vec.set(B, 'net:' + B); p.salen = []; q.salen = []; p.rel.onLinkChange(); for (let i = 0; i < 6; i++) await vv(300);
+  chk(habia && borro && p.rel.routes.has(D), 'R11 al volver recupera las rutas del otro'); chk(cuantos(q, 'net:' + A) === 1 && cuantos(p, 'net:' + B) <= 2, 'R11b sin rebotar (' + cuantos(q, 'net:' + A) + ',' + cuantos(p, 'net:' + B) + ')');
+  // R12: cae la ruta que sustituyó a otra buena → vuelve la otra ya; R13: la que su vecino ya retiró, no; R14: una respuesta no recorta el plazo
+  const E = 'nxeeee0001', z = tel(A, [[B, 'net:' + B], [E, 'net:' + E]]), ad = (de, r) => z.rel._handleRouteAd({ type: 'rt', from: de, r, d: [], l: 1, s: 1 }, 'net:' + de); z.rel.capable.add(B); z.rel.capable.add(E);
+  ad(B, { [C]: 2 }); ad(E, { [C]: 1 }); const de = (z.rel.routes.get(C) || {}).via; ad(E, {}); chk(de === E && (z.rel.routes.get(C) || {}).via === B, 'R12 vuelve la ruta del otro vecino');
+  ad(E, { [C]: 1 }); ad(B, {}); ad(E, {}); chk(!z.rel.routes.has(C) && !(z.rel._rtAlts.get(C) || new Map()).size, 'R13 la retirada no queda de alternativa');
+  ad(B, { [C]: 1 }); z.rel._rtOffer(C, B, 2, ahora); ahora += 120000; const alt = z.rel._rtAlts.get(C).get(B); chk(ahora - alt.ts < (alt.ttl || 95000), 'R14 una respuesta no recorta el plazo del anuncio');
   console.log('RUTASNET ' + JSON.stringify({ resultado: fallos.length ? 'FALLA' : 'OK', r, fallos })); process.exit(fallos.length ? 1 : 0);
 })().catch((e) => { console.log('RUTASNET ' + JSON.stringify({ resultado: 'ERROR ' + String(e && e.stack || e).slice(0, 500) })); process.exit(1); });

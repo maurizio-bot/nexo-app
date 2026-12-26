@@ -10,6 +10,7 @@
  *  - «Pantalla de luz»: la pantalla parpadea en colores con tu nombre, para que te vean entre la gente.
  * Datos y cuentas: find_near.js.
  */
+import { alVerse } from './freno_vista.js'; // F-191
 import { t } from './i18n.js';
 import { scanPedir, scanSoltar, scanRelanzar } from '../core/scan_usuario.js';
 import { _normId, _getBLEContacts, _hasNativeMethod, _safeNativeCall, _getInitials } from './ble_helpers.js';
@@ -47,9 +48,9 @@ export function openLight() {
   ov.appendChild(_el('div', 'font-size:14px;margin-top:12px;opacity:0.7;padding:0 24px;', t('find_light_hint', 'Levanta el teléfono para que te vean. Toca para cerrar.')));
   var cs = ['#ffffff', '#00e5ff', '#ff2bd6', '#ffe600'], i = 0;
   ov.style.background = cs[0];
-  var tm = setInterval(function() { if (!ov.isConnected) { clearInterval(tm); return; } i = (i + 1) % cs.length; ov.style.background = cs[i]; }, 450);
+  var ve = true, tm = setInterval(function() { if (!ov.isConnected) { clearInterval(tm); return; } if (!ve) return; i = (i + 1) % cs.length; ov.style.background = cs[i]; }, 450);
   ov.addEventListener('click', function() { clearInterval(tm); ov.remove(); });
-  document.body.appendChild(ov);
+  document.body.appendChild(ov); alVerse(ov, function(x) { ve = x; });
   return ov;
 }
 

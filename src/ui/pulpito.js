@@ -5,6 +5,7 @@
  * pide menos movimiento. Para el lector de pantalla es una imagen que dice «escribiendo…».
  */
 import { t } from './i18n.js';
+import { alVerse } from './freno_vista.js'; // F-191
 import { PULPO } from './pulpo_trazo.js';
 
 var CUADRO_MS = 50, VUELTA_MS = 1800, K = 2048 / 430, NS = 'http://www.w3.org/2000/svg';
@@ -69,10 +70,12 @@ function _crea() {
   _teclas = TECLAS.map(function(x) { return _el('rect', { x: x - 30, y: 422, width: 60, height: 15, rx: 7.5 }, _svg); });
   _cuerpo = _el('path', { fill: 'url(#nxpulpitog)', 'fill-rule': 'evenodd' }, _svg);
   _dibuja(0);
+  if (_sinVer) _sinVer(); _sinVer = alVerse(_svg, function(ve) { _ve = ve; if (ve) _anda(); else _para(); });
   return true;
 }
 function _quieto() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
-function _aLaVista() { return _on && document.visibilityState !== 'hidden' && document.body.classList.contains('chat-view-active'); }
+function _aLaVista() { return _on && _ve && document.visibilityState !== 'hidden' && document.body.classList.contains('chat-view-active'); }
+var _ve = true, _sinVer = null; // fuera de la vista o con otra pantalla encima no toca (freno_vista.js)
 function _para() { clearInterval(_timer); _timer = null; }
 function _anda() {
   if (_timer || !_aLaVista()) return;

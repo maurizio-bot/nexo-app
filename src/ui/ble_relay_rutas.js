@@ -22,13 +22,25 @@ export var RUTAS_CASTIGO = {
     return true;
   },
   // Cada vecino que ofreció camino hacia d (anuncio 'rt' o respuesta 'rp'): se guardan unos pocos por destino para tener alternativa
-  _rtOffer: function(d, via, hops, now, ttl) {
+  _rtOffer: function(d, via, hops, now, ttl, net) {
     this._rtAlts = this._rtAlts || new Map();
     var m = this._rtAlts.get(d);
     if (!m) { m = new Map(); this._rtAlts.set(d, m); if (this._rtAlts.size > RT_ALT_DESTS) this._rtAlts.delete(this._rtAlts.keys().next().value); }
-    m.delete(via); m.set(via, { hops: hops, ts: now || Date.now(), ttl: ttl });
+    var pz = this._rtPlazo(m.get(via), now || Date.now(), ttl);
+    m.delete(via); m.set(via, { hops: hops, ts: pz.ts, ttl: pz.ttl, net: !!net });
     if (m.size > RT_ALT_PER_DEST) m.delete(m.keys().next().value);
   },
+  // Una respuesta ('rp', plazo corto) no recorta lo que ese mismo vecino ya había anunciado para más rato
+  _rtPlazo: function(prev, now, ttl) { return prev && prev.ts + (prev.ttl || ROUTE_TTL_MS) > now + (ttl || ROUTE_TTL_MS) ? { ts: prev.ts, ttl: prev.ttl } : { ts: now, ttl: ttl }; },
+  // Se va la ruta hacia d: si otro vecino la había ofrecido y sigue valiendo, queda la suya (su anuncio puede tardar 5 min en repetirse)
+  _rtQuita: function(d) {
+    var self = this, m = self._rtAlts && self._rtAlts.get(d), via = null, best = null, now = Date.now();
+    self.routes.delete(d); if (!m || self.neighbors.has(d)) return;
+    m.forEach(function(o, v) { if (now - o.ts <= (o.ttl || ROUTE_TTL_MS) && self.neighbors.has(v) && !self._rtPenal(d, v) && (!best || o.hops < best.hops)) { best = o; via = v; } });
+    if (best) setTope(self.routes, d, { via: via, hops: best.hops, ts: best.ts, net: best.net, ttl: best.ttl }, MAPAS_MAX.routes, esContacto, self);
+  },
+  // Lo que ese vecino ya no trae en su anuncio deja de ser alternativa
+  _rtYaNo: function(x, r) { if (this._rtAlts) this._rtAlts.forEach(function(m, d) { if (m.has(x) && !Object.prototype.hasOwnProperty.call(r, d)) m.delete(x); }); },
   // F-191: ¿toca mandarle este anuncio? Por internet, solo si cambió, si es otro enlace o si ya pasó AD_NET_MS; y solo a quien dijo (l:1) que
   // las rutas de internet le duran más: a los demás, cada vez, como siempre
   _adToca: function(x, dev, red, r, d, i) {
@@ -37,12 +49,12 @@ export var RUTAS_CASTIGO = {
     if (!red || !this._adLargo || !this._adLargo.has(x)) { m.delete(x); return true; }
     var sig = JSON.stringify([Object.keys(r).sort().map(function(k) { return [k, r[k]]; }), (d || []).slice().sort(), (i || []).slice().sort()]);
     if (a && a.dev === dev && a.sig === sig && now >= a.at && now - a.at < AD_NET_MS) return false;
-    m.set(x, { dev: dev, sig: sig, at: now });
+    m.set(x, { dev: dev, sig: sig, at: now, n: !a }); // n: el primero desde que está
     return true;
   },
-  // l: 1 = las rutas que me den por internet me duran más; s = esta vez que se abrió la app
+  // l: 1 = las rutas que me den por internet me duran más; s = esta vez que se abrió la app; n: 1 = acabo de verte (quizá borré lo tuyo): repíteme
   _adManda: function(x, dev, pkt) {
-    var self = this; pkt.l = 1; pkt.s = self._adSes || (self._adSes = 1 + Math.floor(Math.random() * 1e9));
+    var self = this, e = self._adNet && self._adNet.get(x); if (e && e.n) { pkt.n = 1; e.n = false; } pkt.l = 1; pkt.s = self._adSes || (self._adSes = 1 + Math.floor(Math.random() * 1e9));
     self.ble._sendMessageNative(dev, JSON.stringify(pkt), null).catch(function() { if (self._adNet) self._adNet.delete(x); }); // no salió: en la vuelta siguiente
   },
   // Llegó su anuncio: ¿aguanta el plazo largo? Si es nuevo o volvió a abrir su app, no sabe nada de lo mío: se le dice ya
@@ -50,6 +62,7 @@ export var RUTAS_CASTIGO = {
     var m = this._adLargo || (this._adLargo = new Map());
     if (p.l !== 1) { m.delete(x); return false; }
     if (m.get(x) !== p.s) { setTope(m, x, p.s, MAPAS_MAX.capable, esContacto, this); if (this._adNet) this._adNet.delete(x); this._scheduleAdvertise(300); }
+    else if (p.n === 1) { var a = this._adNet && this._adNet.get(x); if (a) { a.at = 0; this._scheduleAdvertise(300); } } // una vez y sin marca: no rebota
     return true;
   },
   _rtPenal: function(d, via) { var b = this._rtBad && this._rtBad.get(d + '|' + _nid(via)); return !!(b && Date.now() < b.until); },
