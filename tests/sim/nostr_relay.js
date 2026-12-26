@@ -206,7 +206,7 @@ class NostrRelay {
         ws.subs.set(sub, filters);
         // F-25 (cursorrele.js): reqLog = cada REQ recibido (quién, cuándo, filtros); y `limit` como NIP-01: los N más recientes de lo guardado
         (this.reqLog = this.reqLog || []).push({ tag: ws.tag || '', at: Date.now(), filters: filters });
-        const lim = (f) => (this.opts.honraLimit && f && typeof f.limit === 'number' && f.limit >= 0 ? f.limit : Infinity); // solo con opts.honraLimit (las demás pruebas, como siempre)
+        const lim = (f) => ((this.opts.honraLimit || (f && f.limit === 1)) && f && typeof f.limit === 'number' && f.limit >= 0 ? f.limit : Infinity); // solo con opts.honraLimit (las demás pruebas, como siempre) o limit 1 (F-215: el filtro de lo vivo)
         const visible = (ev) => !this._expired(ev, now) && this._canRead(ws, ev) && !this._hidden(ws, ev);
         const ids = new Set(); filters.forEach((f) => this.events.filter((ev) => visible(ev) && this._match(f, ev)).sort((a, b) => b.created_at - a.created_at).slice(0, lim(f)).forEach((ev) => ids.add(ev.id)));
         const list = this.events.filter((ev) => ids.has(ev.id));

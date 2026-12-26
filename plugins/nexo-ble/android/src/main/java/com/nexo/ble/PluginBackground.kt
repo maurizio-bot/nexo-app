@@ -432,7 +432,7 @@ internal fun NexoBlePlugin.netBgConfigImpl(call: PluginCall) {
     // solicitud de contacto (NetBg.onReqEvent): todos mis contactos (NEXO ID → nombre: «ya es contacto» y el aviso de posible impostor),
     // a quién mandé yo una solicitud y desde cuándo la app ya no escucha su buzón
     val cfg = try { NetBgSaved.fromApp(call.data) } catch (e: NetBgSaved.BadConfig) { call.reject(e.message); return }
-    netBg().configure(cfg.me, cfg.relays, cfg.since, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags, cfg.ru, cfg.rh, cfg.sb, cfg.vis, cfg.una, cfg.mg, cfg.entera, cfg.at)
+    netBg().configure(cfg.me, cfg.relays, cfg.since, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags, cfg.ru, cfg.rh, cfg.sb, cfg.vis, cfg.una, cfg.mg, cfg.entera, cfg.at); netBg().atraso.deLaApp(cfg.atr)
     netBg().gwHelp = cfg.gwHelp // 3323
     netBg().setAckKeys(HashMap(ackKeys))   // #87: para confirmar la ENTREGA (✓✓) con la app cerrada
     // 3192 (#87, dueño 17-11 «Ok»): y se guarda CIFRADA en el teléfono (solo si cambió) para que la escucha arranque aunque Android haya
@@ -466,7 +466,7 @@ internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
     try { netBgShared?.sentForApp()?.forEach { (u, l) -> val a = JSArray(); l.forEach { a.put(it) }; sent.put(u, a) } } catch (e: Exception) { }
     try { netBgShared?.cupoForApp()?.forEach { (u, c) -> cupo.put(u, JSObject().put("cap", c.cap).put("at", c.at)) } } catch (e: Exception) { }
     val oido = JSObject(); ent?.oido?.forEach { (u, at) -> oido.put(u, at) }
-    call.resolve(JSObject().put("events", arr).put("oido", oido).put("gaps", gaps).put("cool", cool).put("rx", rx).put("sent", sent).put("cupo", cupo).put("red", tanda.red).put("trozos", tanda.trozos))
+    call.resolve(JSObject().put("events", arr).put("oido", oido).put("atr", JSObject((netBgShared?.atraso?.let { NetBgAtraso.json(it.paraApp()) } ?: org.json.JSONObject()).toString())).put("gaps", gaps).put("cool", cool).put("rx", rx).put("sent", sent).put("cupo", cupo).put("red", tanda.red).put("trozos", tanda.trozos))
 }
 
 // 3268 (PRIORIDAD 1, fase 3; COLA 29): la app da la lista ENTERA de sus textos pendientes ya cifrados de punta a punta

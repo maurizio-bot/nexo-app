@@ -293,7 +293,9 @@ class NetBg(
     fun guardadoForApp(red: Long, trozos: Long, quedan: Set<String> = emptySet()) { try { spool?.guardado(trozos, quedan); keep?.guardado(red, quedan) } catch (e: Throwable) { } }
     // 3205: los relés soltados con datos a los que aún no se les pidió lo suyo (url → desde cuándo, ms) pasan a la app al volver ella
     // (netBgDrain): stop() los guarda aquí antes de olvidarlos, y los que sigan pendientes al recoger (si recoge antes de parar) también.
-    private val gapsForApp = HashMap<String, Long>(); internal val oido = NetBgOido(); internal fun oidoForApp() = synchronized(lock) { oido.entrega(if (running) relays.values else emptyList(), since) } // F-215
+    private val gapsForApp = HashMap<String, Long>(); internal val oido = NetBgOido(); internal fun oidoForApp() = synchronized(lock) { oido.entrega(if (running) relays.values else emptyList(), since) } // F-215; quien tiene el reloj atrasado:
+    internal val atraso = NetBgAtraso(); private fun deQuien(p: String): String? = synchronized(lock) { tags[p]?.nx ?: gtags[p]?.from }?.lowercase()
+    private fun atrasado(de: NetBgRele?, nx: String, ts: Long) { val q = atraso.oye(de ?: return, nx.lowercase(), ts, System.currentTimeMillis(), KIND) ?: return; synchronized(lock) { relays.values.toList() }.forEach { r -> r.pedidasSi { deQuien(it) == nx.lowercase() }.let { l -> if (l.isNotEmpty() && r.ws?.open == true) r.ws?.send(q(l)) } }; log("Internet en segundo plano: ${nx} tiene el reloj atrasado: se pide lo suyo desde lo último que se le oyó") }
     fun drainGapsForApp(): Map<String, Long> {
         val out = HashMap<String, Long>()
         synchronized(lock) {
@@ -378,7 +380,7 @@ class NetBg(
         synchronized(lock) {
             this.repU = ru; this.repHist = rh
             // 3204: otra cuenta: lo pendiente de pedir a los relés soltados era de la anterior
-            if (me.lowercase() != this.me) { relays.values.forEach { it.olvida() }; gapsForApp.clear(); sincePiso = 0L; oido.otraCuenta() }
+            if (me.lowercase() != this.me) { relays.values.forEach { it.olvida() }; gapsForApp.clear(); sincePiso = 0L; oido.otraCuenta(); atraso.otraCuenta() }
             val nueva = oido.config(running, mg, entera, gtags.isNotEmpty(), at); val ya = HashSet(relays.keys); if (nueva) { relays.values.forEach { if (!running) it.olvida(); it.empieza() }; oido.tomaPerdidos().let { p -> synchronized(seen) { seen.removeAll(p) } } } else if (!contacts.map { it.nx }.containsAll(list.map { it.nx })) relays.values.forEach { it.toca() } // F-215: parada, las marcas de la app sustituyen a lo de configuraciones anteriores
             this.me = me.lowercase(); this.contacts = list
             this.known = known; this.reqOut = reqOut; this.reqSince = reqSince; this.gtags = gtags
@@ -726,9 +728,8 @@ class NetBg(
     @Volatile private var leoKey = ""; private fun urgeDecirlo(dicho: List<String>, leo: List<String>): Boolean = RelayPolicy.urgeDecirlo(dicho, leo, synchronized(lock) { val u = repU; tags.entries.filter { !NetBgGrp.solo(it.value) }.distinctBy { it.value.nx }.map { (pub, c) -> if (c.rf) RelayPolicy.reparto(pub, u) else emptyList() } + contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet().let { rf -> gtags.entries.filter { it.value.from.lowercase() in rf }.distinctBy { it.value.gid + it.value.from }.map { RelayPolicy.reparto(it.key, u) } } }) // F-143: el par donde me publica cada contacto (vacío si no reparte), con la etiqueta de hoy (la primera de cada uno)
     private fun subscribe(r: NetBgRele) {
         val todas = pubsFor(r.url); synchronized(lock) { tagsAyer + reqViejas }.let { v -> r.quiere(todas.filter { it !in v }, System.currentTimeMillis()) }; val pubs = todas.filter { r.sePide(it) } // F-85: identificándose poco a poco, solo las aceptadas
-        if (pubs.isEmpty()) return
-        // F-25: desde la marca de ESTE relé (lo pendiente se da por recibido con su EOSE); F-152: lo de ayer, en su filtro (NetBgRele.pide)
-        if (r.ws?.send(r.pide(SUB, KIND, pubs, subSince(since, r.gapSince, System.currentTimeMillis()), synchronized(lock) { tagsAyer }, synchronized(lock) { reqViejas })) == true && r.gapSince >= 0) r.gapAsked = true
+        if (pubs.isEmpty()) return // F-25: desde la marca de ESTE relé (lo pendiente, recibido con su EOSE); F-152: lo de ayer, en su filtro (NetBgRele.pide)
+        val d = subSince(since, r.gapSince, System.currentTimeMillis()); if (r.ws?.send(r.pide(SUB, KIND, pubs, d, synchronized(lock) { tagsAyer }, synchronized(lock) { reqViejas }) { atraso.filtros(r, KIND, it, d, System.currentTimeMillis(), ::deQuien) }) == true && r.gapSince >= 0) r.gapAsked = true
     }
 
     private fun onRelayText(r: NetBgRele, text: String, vieja: Boolean = false) {
@@ -756,9 +757,8 @@ class NetBg(
                 if (m.optBoolean(2)) { r.llego(m.optString(1)); rechazos.llego(m.optString(1)); outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1), r.url) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
                 if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2), m.optString(3))) subscribe(r) } else if (!vieja && !r.authed && m.optBoolean(2)) { r.authed = true; subscribe(r) }
             }
-            "EVENT" -> if (m.optString(1) == SUB) { val ev = m.optJSONObject(2) ?: return; try { RxTurno.corre { onEvent(ev) } } catch (e: Throwable) { oido.pierde(ev.optLong("created_at") * 1000, ev.optString("id")); throw e } } // F-213, F-215
-            // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: queda al día
-            "EOSE" -> if (m.optString(1) == SUB) { r.eose(); r.viejaEose(System.currentTimeMillis(), SUB) }
+            "EVENT" -> if (m.optString(1).let { it == SUB || it.startsWith(NetBgAtraso.SUB) }) { val ev = m.optJSONObject(2) ?: return; if (m.optString(1) == SUB && atraso.sobra(r, ev)) return; try { RxTurno.corre { onEvent(ev, r.takeIf { m.optString(1) == SUB }) } } catch (e: Throwable) { oido.pierde(ev.optLong("created_at") * 1000, ev.optString("id")); throw e } }
+            "EOSE" -> if (m.optString(1) == SUB) { r.eose(); r.viejaEose(System.currentTimeMillis(), SUB) } else if (m.optString(1).startsWith(NetBgAtraso.SUB)) { atraso.acaba(m.optString(1)); r.ws?.send("[\"CLOSE\",\"${m.optString(1)}\"]") } // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: queda al día
         }
     }
 
@@ -775,7 +775,7 @@ class NetBg(
         if (r.authLimita(msg, now, evId)) MedidaRed.limite(r.url).also { log("Relé ${host(r.url)} limita la identificación («${msg.take(90)}»): ni me identifico ni lo reabro en ${(r.authHasta(now) - now) / 1000} s; los demás siguen") }
     }
 
-    private fun onEvent(ev: JSONObject) {
+    private fun onEvent(ev: JSONObject, de: NetBgRele? = null) {
         val id = ev.optString("id"); if (id.take(NetBgSaved.VIS) in vistosApp) return; NetForApp.conHora(ev, System.currentTimeMillis()) // F-201: vale para lo entero, los trozos y los grupos
         synchronized(seen) { if (!seen.add(id)) return; if (seen.size > 3000) seen.remove(seen.first()) }
         val ts = ev.optLong("created_at") * 1000
@@ -793,9 +793,9 @@ class NetBg(
                 if (grp == null) { grp = synchronized(lock) { gtags[p] }; if (grp != null) gp = p }
             }
         }
-        if (c == null) { if (toReq) onReqEvent(ev, ts) else grp?.let { onGrpEvent(ev, it, gp) } ?: oido.pierde(ts, id); return }
+        if (c == null) { if (toReq) onReqEvent(ev, ts) else grp?.let { if (NetBgGrp.signed(ev, gp)) atrasado(de, it.from, ts); onGrpEvent(ev, it, gp) } ?: oido.pierde(ts, id); return }
         val o = open(c.kraw, c.nx, me, ev.optString("content")) ?: return oido.pierde(ts, id)
-        since = advanceSince(since, ts, System.currentTimeMillis())   // auditoría 23-11 (S-A2): solo lo que abrió bien, nunca al futuro
+        atrasado(de, c.nx, ts); since = advanceSince(since, ts, System.currentTimeMillis())   // auditoría 23-11 (S-A2): solo lo que abrió bien, nunca al futuro
         if (o.optInt("h") == 1 && !MutedChats.mudo(c.nx)) oido.saludo(ev); if (NetBgGrp.solo(c)) { if (NetBgGrp.guarda(c.nx, o)) keepForApp(ev.toString()); acuses(c.nx, o); NetBgGrp.deMiembro(o, c.nx).forEach { (n, p) -> onSobre?.invoke(c.nx, c.name, n, groupOf(p), false, p) ?: onMessage(c.nx, c.name, n, false, groupOf(p), false) }; return } // F-84
         run { /* 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea) */ val now = System.currentTimeMillis(); val t = o.optLong("t"); if (t > 0 && now - t in 0..150_000L) synchronized(rxAt) { if (t > (rxAt[c.nx] ?: 0L)) rxAt[c.nx] = t } }
         if (o.optInt("h") == 1) {

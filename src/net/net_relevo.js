@@ -23,13 +23,13 @@ export const netRelevo = {
   // relé, el nativo no los avisa como nuevos. Menos los que no se pudieron guardar (_bgSin): esos tienen que volver
   _seenIds(sb) {
     var ks = Object.keys(sb), l = [], sin = this._bgSin; if (!ks.length || !this._okAt) return l;
-    var desde = Math.min.apply(null, ks.map(function(u) { return sb[u]; })) - 1000;
+    var desde = Math.min.apply(null, ks.map(function(u) { return sb[u]; })) - 86400000; // un día más atrás: a un contacto con el reloj atrasado se le pide lo suyo desde antes (net_atraso.js)
     this._okAt.forEach(function(at, id) { if (at >= desde && !(sin && sin.has(id))) l.push([at, id]); });
     return l.sort(function(a, b) { return b[0] - a[0]; }).slice(0, 1000).map(function(x) { return x[1].slice(0, 16); });
   },
   // Lo que acompaña a las marcas: el margen (el mismo para él al reconectar), la hora y si falta algún contacto o grupo (entonces no da marcas)
   _relevoCfg(cfg, falta) {
-    cfg.mg = this._sinceMarginS() * 1000; cfg.at = Date.now();
+    cfg.mg = this._sinceMarginS() * 1000; cfg.at = Date.now(); cfg.atr = this._atrCfg(cfg.contacts);
     if (falta || (cfg.gt && cfg.gt.length >= GRUPOS_TOPE)) cfg.inc = 1;
     return cfg;
   },

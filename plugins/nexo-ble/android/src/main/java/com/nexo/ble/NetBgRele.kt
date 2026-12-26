@@ -81,7 +81,11 @@ internal class NetBgRele(val url: String) {
     }
     // F-215 (NetBgOido): lo que se puede dar por oído. base = desde dónde se le pidió en esta escucha (la marca de la app); -1 = sin marca suya
     @Volatile var margen = MARGEN_MS; @Volatile var base = -1L; private var tocado = false; private var quiere: Set<String>? = null; private var quiereDia = 0L; private var pedidoAt = 0L
-    @Synchronized fun empieza() { base = -1L; tocado = false; quiere = null }
+    @Synchronized fun pedidasSi(f: (String) -> Boolean): List<String> = pedidas.toList().filter(f)
+    @Volatile var soloVivo: Set<String> = emptySet(); @Volatile var desdeMin = -1L // lo más atrás que se le pidió en esta escucha (NetBgAtraso)
+    /** Ya dio lo guardado: lo que llegue ahora es en vivo. */
+    @Synchronized fun enVivo() = porEose == 0 && gapSince < 0
+    @Synchronized fun empieza() { desdeMin = -1L; base = -1L; tocado = false; quiere = null }
     @Synchronized fun toca() { if (quiere != null) tocado = true }
     /** Las etiquetas que le tocan. Una que gana a medias (cambió el reparto, un contacto nuevo) solo se le pide desde hace poco: no se da por oída.
      *  Las del día nuevo, sí: nada suyo es anterior a la medianoche, y desde ahí se le pide. */
@@ -206,12 +210,12 @@ internal class NetBgRele(val url: String) {
         return if (l.isEmpty()) null else Pair(l, l.minOf { oido.getValue(it) } - AYER_CADA_MS)
     }
     /** El REQ de estas etiquetas desde [desde]; las de ayer que ya oí, además en su filtro, desde entonces. Quedan apuntadas como pedidas. */
-    fun pide(sub: String, kind: Int, pubs: List<String>, desde: Long, ayer: Set<String>, deAntesDeAyer: Set<String> = emptySet()): String {
+    fun pide(sub: String, kind: Int, pubs: List<String>, desde: Long, ayer: Set<String>, deAntesDeAyer: Set<String> = emptySet(), mas: (List<String>) -> List<JSONObject> = { emptyList() }): String {
         fun filtro(l: List<String>, ms: Long) = JSONObject().put("kinds", JSONArray(listOf(kind))).put("#p", JSONArray(l)).put("since", ms / 1000)
         val ay = desdeAyer(pubs, ayer)?.let { (l, d) -> filtro(l, maxOf(d, System.currentTimeMillis() - NetBg.TTL_MSG_MS)) }
         val vj = pubs.filter { it in deAntesDeAyer }.takeIf { it.isNotEmpty() && !viejasOk }?.let { filtro(it, NetBgViejas.desde(System.currentTimeMillis())) }
         oye(); pidio(pubs); if (vj != null) synchronized(this) { viejas = deAntesDeAyer; viejasPed = true }
-        return JSONArray(listOfNotNull("REQ", sub, filtro(pubs, desde), ay, vj)).toString()
+        return JSONArray(listOfNotNull("REQ", sub, filtro(pubs, desde), ay, vj) + mas(pubs.filter { it !in ayer && it !in deAntesDeAyer })).toString() // F-215: quien va atrasado
     }
     // F-176: mi buzón de los días de antes de ayer (NetBgViejas): pedido en esta conexión, y contestado
     private var viejas: Set<String> = emptySet(); private var viejasPed = false; private var viejasOk = false
