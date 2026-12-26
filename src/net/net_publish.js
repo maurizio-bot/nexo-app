@@ -1,10 +1,10 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
-import { _event, BLOB_KIND, KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
+import { _event, BLOB_KIND, KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS, RELAY_PROBE_ID } from './net_link_shared.js';
 import { redRele } from '../core/diag/uso_red.js'; import { admiteSonda } from './net_sonda.js'; // F-162
 import { sinPaso } from './gw_paso.js'; // F-124
 var NO_SEGUIDOS = 10, NO_PAUSA_MS = 60000, NO_PAUSA_MAX_MS = 600000; // F-76: relé que dice que no a TODO (con un «no» que no es un límite)
 var SENAL_PAUSA_N = 12, SENAL_PAUSA_MS = 60000; // F-76: señales de llamada que pueden salir por minuto por un relé en pausa
-var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000, OCUPA_B = 4096, OCUPA_MAX_MS = 60000; // (b)9: relé que no confirma lo que publico
+var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000, OCUPA_B = 4096, OCUPA_MAX_MS = 60000, SUBE_MIN_BPS = 4096, SUBE_MAX_MS = 90000, MUDO_MS = 1500; // (b)9: relé que no confirma lo que publico
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, esperaPedida, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
 import { huellaUniverso, escuchaEn, destinosReparto, repartoDe, urgeDecirlo, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
@@ -753,8 +753,25 @@ export const netPublish = {
       var oks = [], left = open.length, done = false, grace = null;
       var enough = opts && opts.enough ? Math.min(opts.enough, open.length) : open.length;
       if (viaGw && opts && opts.enough) enough = 1; // puente parte 4: un relé (por cualquier puente) ya lo tiene; los demás, con margen
-      var finish = function() { if (done) return; done = true; clearTimeout(timer); clearTimeout(grace); open.forEach(function(o) { o.r.waits.delete(ev.id); }); resolve(oks); };
-      var timer = setTimeout(finish, timeoutMs || 10000);
+      var finish = function() { if (done) return; done = true; clearTimeout(timer); clearTimeout(grace); suma(-open.length); open.forEach(function(o) { o.r.waits.delete(ev.id); }); resolve(oks); };
+      // F-102: vencido el tope, lo pesado puede seguir SALIENDO (2G: dos copias de un trozo son 18 s): darlo por perdido era subir otras dos a otros
+      // relés por la misma línea. Se pregunta lo mínimo por la misma conexión, que hace cola detrás del trozo: si contesta, el trozo ya salió y ese
+      // relé calla (no se le espera más); mientras no conteste, se espera hasta lo que tardaría lo que está subiendo a SUBE_MIN_BPS.
+      var pesa = bulk0 && !viaGw ? JSON.stringify(ev).length : 0, tope = 0;
+      var suma = function(n) { if (pesa) self._subeB = Math.max(0, (self._subeB || 0) + n * pesa); };
+      var vence = function() {
+        if (done || (grace && pesa)) return; // con copias de sobra ya manda su margen
+        if (!pesa) { finish(); return; }
+        var faltan = open.filter(function(o) { return o.r.open && o.r.waits.has(ev.id) && !o.mudo; });
+        if (!tope) {
+          tope = Math.min(SUBE_MAX_MS, (timeoutMs || 10000) + Math.round(self._subeB * 1000 / SUBE_MIN_BPS));
+          faltan.forEach(function(o) { self.fetchEvents(o.u, [RELAY_PROBE_ID], tope).then(function() { setTimeout(function() { o.mudo = true; vence(); }, MUDO_MS); }); });
+        }
+        var queda = tope - (Date.now() - t0);
+        if (!faltan.length || queda <= 0) { finish(); return; }
+        clearTimeout(timer); timer = setTimeout(vence, queda);
+      };
+      var timer = setTimeout(vence, timeoutMs || 10000); suma(open.length);
       open.forEach(function(o) {
         o.r.waits.set(ev.id, function(ok, msg) {
           if (ok && oks.indexOf(o.u) < 0) oks.push(o.u);

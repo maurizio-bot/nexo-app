@@ -1,0 +1,54 @@
+// F-102: con la subida muy lenta (2G), un archivo por el buzón de archivos con datos móviles sube DOS copias, no cuatro ni más.
+// Aquí, stageBlob y NetLink de verdad; los relés son de mentira detrás de UNA subida común y lenta (todo a 1/10: 60 KB/s y tope de 1 s).
+//  V1 una voz de 40 KB: el tope vence con el trozo aún saliendo y no se sube a nadie más; quedan dos copias y el archivo se arma igual;
+//  V2 los dos relés reciben el trozo y callan: se pasa a los otros dos en cuanto se sabe, sin esperar el tope largo;
+//  V3 las dos conexiones se cierran a mitad: se pasa a los otros dos;  V4 dos que no contestan nada: hay un tope y se pasa a los otros.
+// Uso: node vozlenta.js
+'use strict';
+const { importSrc } = require('./srcmod');
+const BPS = 60000, TOPE = 1000;
+const salida = console.log;
+(async () => {
+  const r = { prueba: 'vozlenta' }; console.log = console.warn = () => {};
+  const { NetLink } = await importSrc('net/net_link.js'), B = await importSrc('net/blob_mailbox.js'); B.blobCryptoUse(globalThis.crypto);
+  const mk = () => {
+    const net = new NetLink({ localNexoId: 'nxa0000001', getBLEContacts: () => [] }), urls = [1, 2, 3, 4].map((i) => 'wss://r' + i + '.test');
+    const linea = { libre: 0 }, que = {}, trozos = [], guardado = new Map();
+    net._metered = true; net.relayUrls = () => urls; net.relays.clear();
+    urls.forEach((u) => {
+      que[u] = 'bien';
+      const rl = { url: u, open: true, waits: new Map(), fetches: new Map(), seen: new Set() }; net.relays.set(u, rl);
+      const di = (m) => { if (rl.open) net._onRelayMsg(u, rl, JSON.stringify(m)); };
+      rl.ws = { readyState: 1, bufferedAmount: 0, close() {}, send: (s) => {
+        const m = JSON.parse(s); if (m[0] === 'EVENT') trozos.push(u);
+        linea.libre = Math.max(linea.libre, Date.now()) + s.length * 1000 / BPS;
+        setTimeout(() => {
+          if (!rl.open || que[u] === 'muerto') return;
+          if (m[0] === 'REQ') di(['EOSE', m[1]]);
+          if (m[0] === 'EVENT' && que[u] === 'bien') { guardado.set(m[1].id, m[1].content); di(['OK', m[1].id, true, '']); }
+        }, linea.libre - Date.now());
+      } };
+    });
+    const corta = (u) => { const rl = net.relays.get(u); rl.open = false; rl.waits.forEach((f) => f(false)); rl.waits.clear(); };
+    return { net, urls, que, trozos, guardado, corta };
+  };
+  const datos = (kb) => { const a = new Uint8Array(kb * 1024); let x = 7; for (let i = 0; i < a.length; i++) { x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff; a[i] = x >> 8; } return a; };
+  const sube = async (T, kb) => {
+    const f = datos(kb), t0 = Date.now(), s = await B.stageBlob(T.net, Buffer.from(f).toString('base64'), { publishTimeoutMs: TOPE }), ms = Date.now() - t0, p = s.pointer;
+    const ct = B.assembleChunks(p.chunks.map((c) => new Uint8Array(Buffer.from(T.guardado.get(c.id) || '', 'base64'))), p), k = (x) => new Uint8Array(Buffer.from(x, 'base64'));
+    return { copias: T.trozos.length, a: Array.from(new Set(T.trozos)).map((u) => u.slice(6, 8)).join(), quedan: p.relays.map((u) => u.slice(6, 8)).sort().join(), ms, igual: Buffer.from(await B.decryptBlob(ct, k(p.k), k(p.nonce))).equals(Buffer.from(f)) };
+  };
+  const casos = await Promise.all([
+    (async () => sube(mk(), 38))(),
+    (async () => { const T = mk(); T.que[T.urls[0]] = T.que[T.urls[1]] = 'calla'; return sube(T, 38); })(),
+    (async () => { const T = mk(); T.que[T.urls[0]] = T.que[T.urls[1]] = 'muerto'; setTimeout(() => { T.corta(T.urls[0]); T.corta(T.urls[1]); }, TOPE * 1.5); return sube(T, 38); })(),
+    (async () => { const T = mk(); T.que[T.urls[0]] = T.que[T.urls[1]] = 'muerto'; return sube(T, 6); })(),
+  ]);
+  casos.forEach((c, i) => { r['v' + (i + 1)] = c; });
+  r.V1 = casos[0].copias === 2 && casos[0].quedan === 'r1,r2' && casos[0].igual;
+  r.V2 = casos[1].copias === 4 && casos[1].quedan === 'r3,r4' && casos[1].igual && casos[1].ms < 15000;
+  r.V3 = casos[2].copias === 4 && casos[2].quedan === 'r3,r4' && casos[2].igual;
+  r.V4 = casos[3].copias === 4 && casos[3].quedan === 'r3,r4' && casos[3].igual;
+  r.FALLOS = ['V1', 'V2', 'V3', 'V4'].filter((k) => !r[k]).length; r.resultado = r.FALLOS ? 'FALLO' : 'OK';
+  salida('VOZLENTA ' + JSON.stringify(r)); process.exit(r.FALLOS ? 1 : 0);
+})().catch((e) => { salida('VOZLENTA ' + JSON.stringify({ prueba: 'vozlenta', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 500) })); process.exit(1); });
