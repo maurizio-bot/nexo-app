@@ -5,6 +5,7 @@
  */
 import { usoPaquete } from '../core/diag/uso_datos.js';
 import { t } from './i18n.js';
+import { valeAlContacto } from '../core/senal/vale.js'; // F-104
 import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
@@ -414,6 +415,7 @@ export const BLE_LINK_METHODS = {
     var cur = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
     if (info.kind === 'gone') { if (info.sgK) llegaFuera(nx, pk, info.ts); return; } // F-90 (nunca abre una solicitud)
     if (cur) { // ya es contacto
+      if (info.va && !isBlocked(nx)) self._guardaVale(nx, info.va); // F-104
       // F-90: firmado con la clave que tengo suya: me tiene, o quiere agregarme otra vez. Yo lo conservo: eso es mi «sí» (de cerca ya era así)
       if (cur.publicKey && pk === cur.publicKey && info.sgK) {
         if (info.kind === 'req' && !info.bc && !isBlocked(nx) && !info.near && self.net && self._reqFlood(nx, true)) self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { sealTo: pk }).catch(function() {});
@@ -440,9 +442,9 @@ export const BLE_LINK_METHODS = {
     }
     // Anti-IA: frenar una inundación de solicitudes antes de tocar nada (buzón, avisos). El exceso se descarta en silencio.
     // SEG-E: la firmada entera (n3) que corrige una copia sin esa firma de la MISMA solicitud no cuenta para el freno (pasa una vez)
-    var _p0 = self._reqStore('nexo_req_in').find(function(x) { return x.id === nx; }), corrige = !!(info.n3 && info.sgOk && _p0 && !_p0.n3 && _p0.pk === pk && _p0.sk && Number(_p0.sk.ts) === Number(info.ts));
+    var _p0 = self._reqStore('nexo_req_in').find(function(x) { return x.id === nx; }), corrige = !!(((info.n3 && _p0 && !_p0.n3) || (info.n4 && _p0 && !_p0.n4)) && info.sgOk && _p0.pk === pk && _p0.sk && Number(_p0.sk.ts) === Number(info.ts));
     // (frenada: solo queda por ver si trae el nombre firmado que le falta a la copia de la bandeja; si no, vista, para que no vuelva tras rechazarla)
-    if (!corrige && !self._reqFlood(nx, isMyAcc, isMyAcc ? Number((out.find(function(x) { return x.id === nx; }) || {}).at) : undefined)) return info.n3 && _p0 && !_p0.near && !_p0.n3 && _p0.pk === pk ? false : undefined;
+    if (!corrige && !self._reqFlood(nx, isMyAcc, isMyAcc ? Number((out.find(function(x) { return x.id === nx; }) || {}).at) : undefined)) return _p0 && !_p0.near && ((info.n3 && !_p0.n3) || (info.n4 && !_p0.n4)) && _p0.pk === pk ? false : undefined;
     // 3207: aceptó por internet una solicitud que le mandé DE CERCA, con la misma llave que me dijo de cerca → agregado (dueño 17-11)
     var outE = out.find(function(x) { return x.id === nx; });
     if (isMyAcc && outE && outE.near && outE.pk && outE.pk === pk && typeof self._nearAddContact === 'function') {
@@ -497,9 +499,11 @@ export const BLE_LINK_METHODS = {
     // SEG-E: el nombre y los datos que ya vinieron firmados no los cambia una copia sin esa firma
     var n3 = info && info.n3 ? 1 : 0, ph = (info && info.ph) || '', em = (info && info.em) || '';
     if (!n3 && !(info && info.near) && prev && prev.n3 && prev.pk === pk) { n3 = 1; name = prev.name; ph = prev.ph; em = prev.em; }
+    var n4 = info && info.n4 ? 1 : 0, va = (n4 && info.va) || null; // F-104: ni el vale
+    if (!va && prev && prev.va && prev.pk === pk) { n4 = 1; va = prev.va; }
     // la copia por internet de una que llegó de cerca no le quita esa marca (aceptarla sigue siendo «de cerca»)
     if (!(info && info.near) && prev && prev.near && prev.pk === pk) info = Object.assign({}, info, { near: 1, pf: prev.pf, dev: prev.dev });
-    inbox.unshift({ id: nx, pk: pk, name: name, n3: n3, ph: ph, em: em, at: Date.now(), v: (isMyAcc && prev && prev.acc && prev.pk === pk && prev.v) || 0, acc: isMyAcc, inv: inv, bc: info && info.sgOk && (info.bc === 'correo' || info.bc === 'numero') ? info.bc : (prev && prev.pk === pk && prev.bc) || '', near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
+    inbox.unshift({ id: nx, pk: pk, name: name, n3: n3, n4: n4, va: va, ph: ph, em: em, at: Date.now(), v: (isMyAcc && prev && prev.acc && prev.pk === pk && prev.v) || 0, acc: isMyAcc, inv: inv, bc: info && info.sgOk && (info.bc === 'correo' || info.bc === 'numero') ? info.bc : (prev && prev.pk === pk && prev.bc) || '', near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
       sg: info && info.sgOk ? 1 : 0, sl: info && info.sl ? 1 : 0, ic: inv && info.ic ? info.ic : ((prev && prev.ic) || ''),
       // S8: si llegó sellada y lo firmado, para volver a comprobarlo al aceptar (reqSigCheck)
       sealed: info && info.sealed ? 1 : 0, sgv: info && info.sgOk && typeof info.sgv === 'string' ? info.sgv : '',
@@ -560,6 +564,13 @@ export const BLE_LINK_METHODS = {
     return self._acceptRequestNow(nx);
   },
   _acceptRequestNow(id, porBusca) {
+    var va = (this._reqStore('nexo_req_in').find(function(x) { return x.id === _normId(id); }) || {}).va, p = this._acceptRequestYa(id, porBusca);
+    this._guardaVale(id, va);
+    return p;
+  },
+  // F-104: el vale de su solicitud se queda con el contacto
+  _guardaVale(id, va) { var cs = va ? _getBLEContacts() : null; if (cs && valeAlContacto(cs, id, va)) _saveBLEContacts(cs); },
+  _acceptRequestYa(id, porBusca) {
     var self = this, nx = _normId(id);
     var inbox = self._reqStore('nexo_req_in'), req = inbox.find(function(x) { return x.id === nx; });
     if (!req || !req.pk) return Promise.reject(new Error(t('add_err_gone', 'Esa solicitud ya no está')));

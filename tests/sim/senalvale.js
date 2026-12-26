@@ -30,7 +30,7 @@ const LOG = console.log;
     const abre = async (b, id) => { const raw = SH._unb64(b); return JSON.parse(new TextDecoder().decode(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, await llave(id || RID, ['decrypt']), raw.subarray(12))))); };
     const cierra = async (o, id) => { const iv = SH._rnd(12); return SH._b64(SH._cat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await llave(id || RID, ['encrypt']), new TextEncoder().encode(JSON.stringify(o)))))); };
     const firma = async (txt, sg, pk) => crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await crypto.subtle.importKey('raw', SH._unb64(pk || PK), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']), SH._unb64(sg), new TextEncoder().encode(txt));
-    const nuevo = () => { M._sgReset(); const b = Object.assign(Object.create(Object.assign({}, BC.BLE_CONTACT_METHODS, BL.BLE_LINK_METHODS, BN.BLE_NEARREQ_METHODS)), { localNexoId: RID, net: null, renderContactsList() {}, _pushAddKeysIfChanged() {}, _markPeerLost() {}, _macToNexoId: new Map(), _kxPeers: new Map() }); ls.nexo_req_in = '[]'; return b; };
+    const nuevo = () => { M._sgReset(); const b = Object.assign(Object.create(Object.assign({}, BC.BLE_CONTACT_METHODS, BL.BLE_LINK_METHODS, BN.BLE_NEARREQ_METHODS)), { localNexoId: RID, net: null, renderContactsList() {}, _pushAddKeysIfChanged() {}, _markPeerLost() {}, _startPresenceSearch() {}, _macToNexoId: new Map(), _kxPeers: new Map() }); ls.nexo_req_in = '[]'; return b; };
     const red = (b) => Object.assign({}, netReq, { me: () => RID, online: () => true, ble: b });
     const bandeja = (b) => b._reqStore('nexo_req_in')[0] || {};
 
@@ -46,6 +46,8 @@ const LOG = console.log;
     b = nuevo(); const x = JSON.parse(o1.x4 || '{}'); x.s = 'AAAAAAAAAAAAAAAAAAAAAA==';
     await red(b)._onReq(await cierra(Object.assign({}, o1, { x4: JSON.stringify(x) }))); const n5 = b._reqStore('nexo_req_in').length;
     await red(b)._onReq(p1); ok('V5_tocado_no_entra_y_la_buena_si', n5 === 0 && !!bandeja(b).va, 'n=' + n5);
+    b = nuevo(); const sinNombre = Object.assign({}, o1, { name: 'Mamá' }); delete sinNombre.sg3;
+    await red(b)._onReq(await cierra(sinNombre)); ok('V5b_quitarle_la_firma_del_nombre_no_cuela', b._reqStore('nexo_req_in').length === 0);
     b = nuevo(); const viejo = Object.assign({}, o1); delete viejo.x4; delete viejo.sg4;
     await red(b)._onReq(await cierra(viejo)); ok('V6_sin_vale_entra', bandeja(b).id === SID && !bandeja(b).va, JSON.stringify(bandeja(b)));
     await red(b)._onReq(p1); ok('V7_la_buena_lo_repone', !!bandeja(b).va);
