@@ -62,6 +62,16 @@ const grupo = (id, name) => ({ id, name, members: [ID.ana], createdBy: ID.ana, c
     await P.evaluate((s) => window.bleInterface.noteContactMessage(s, 'recado', Date.now(), 'msg_nuevo'), ID.sec);
     r.sigue_llegando = await P.evaluate((s) => (window.vaultLoadContacts().find((c) => c.nexoId === s) || {}).lastMessage === 'recado', ID.sec); if (!r.sigue_llegando) fallos.push('no apunta lo que llega');
     await P.evaluate(() => window.bleInterface._renderContactsListNow()); await mira('lista_tras_llegar', '#main-contacts-list');
+    // Se borra el contacto (menú del contacto) o se sale del grupo: su marca de oculto se va con él y, si vuelve, vuelve a la vista. Unido a su
+    // teléfono nuevo, no: el chat pasa al otro y sigue oculto, sin asomar
+    const marca = () => JSON.parse(nA.files.get('nexo_ocultos.json')).g.reduce((l, g) => l.concat(g.ids), []).sort().join();
+    await P.evaluate((x) => window.bleInterface.removeContact(x, 'el usuario lo borró (menú del contacto)'), ID.arc);
+    r.borrado_se_quita = !!(await espera(() => !marca().includes(ID.arc) && marca().includes(ID.sec), 5000)); if (!r.borrado_se_quita) fallos.push('borrado: sigue apuntado como oculto (' + marca() + ')');
+    await P.evaluate((x) => window.bleInterface.groups.leave(x), GID);
+    r.grupo_dejado_se_quita = !!(await espera(() => !marca().includes(GID), 5000)); if (!r.grupo_dejado_se_quita) fallos.push('grupo dejado: sigue apuntado como oculto');
+    await P.evaluate(([v, n]) => { const c = window.vaultLoadContacts(); c.push({ nexoId: n, deviceUUID: n, name: 'Secreta Uno', addedAt: Date.now() }); window.vaultSaveContacts(c); return window.bleInterface._mergeContactInto(v, n); }, [ID.sec, 'nxsecre009']);
+    r.unido_sigue_oculto = !!(await espera(() => marca().includes('nxsecre009') && !marca().includes(ID.sec), 5000)); if (!r.unido_sigue_oculto) fallos.push('unido a su teléfono nuevo: no pasa (' + marca() + ')');
+    await P.evaluate(() => window.bleInterface._renderContactsListNow()); await mira('lista_tras_unir', '#main-contacts-list');
   } catch (e) { fallos.push('error: ' + String(e && e.message || e).slice(0, 200)); }
   await browser.close();
   console.log('OCULTOSUI ' + JSON.stringify({ ok: !fallos.length, n: Object.keys(r).length, fallos })); process.exit(fallos.length ? 1 : 0);

@@ -1,6 +1,8 @@
 // D-11, parte 2: la llamada de un GRUPO oculto tampoco suena. B tiene oculto el grupo «Familia» (no a A); A llama desde ese grupo con B detrás,
 // congelado, cerrado y a la vista: ni timbre, ni pantalla, ni aviso. La invitación dice de qué grupo es (cifrado) y su id lleva una marca que solo
 // entiende quien tiene la clave de la pareja. El id sigue con la forma de siempre (gcs + 12), que es lo que miran las versiones anteriores.
+// Al revés, en ocultosengrupo.js (dueño 26-12): con A oculto y el grupo a la vista, la llamada de ese grupo SÍ suena y avisa, con el nombre del grupo y nunca el de A; la
+// que hace A fuera de un grupo sigue callada.
 // Antes de ocultarlo, lo mismo SÍ suena; y con otro grupo de A a la vista, también. Dos teléfonos, app real en jsdom. Uso: node ocultosgrupo.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -11,6 +13,7 @@ const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wi
 const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let RELAYS = [];
+const PERSONA = process.env.NEXO_OC_PERSONA === '1', NOMBRE = PERSONA ? 'OCULTOSENGRUPO' : 'OCULTOSGRUPO'; // la pone ocultosengrupo.js
 class DistLoader extends ResourceLoader {
   constructor(dir) { super(); this.dir = dir; }
   fetch(url) { const f = path.join(this.dir, decodeURIComponent(new URL(url).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('no existe ' + f)); }
@@ -73,12 +76,13 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     const s = (await waitFor(sono, callado ? 9000 : 30000)) !== null;
     g0.hangup(); await listo(); await waitFor(() => !enPantalla(), 20000); nB.ringingCall = null; return s;
   };
-  const oculta = async (con) => {
+  const oculta = async (con, ids = [oculto]) => {
     if (B.win) { B.win.close(); nB.destroyActivity(); await sleep(600); }
-    if (con) nB.files.set('nexo_ocultos.json', JSON.stringify({ v: 1, s: 'ab'.repeat(16), g: [{ h: 'cd'.repeat(32), ids: [oculto], vib: false }] }));
+    if (con) nB.files.set('nexo_ocultos.json', JSON.stringify({ v: 1, s: 'ab'.repeat(16), g: [{ h: 'cd'.repeat(32), ids, vib: false }] }));
     nB.load(); nB.setAppActive(true); vis.B = 'visible'; B = await boot('B', nB); await listo();
   };
   const congela = () => { setVisible(B, false); B.win.bleInterface._stopConnectionSupervisor(); nB.setFrozen(true); };
+  if (!PERSONA) {
   // Control: sin ocultar
   di('control_a_la_vista_suena', await llama(oculto)); congela(); di('control_congelada_suena', await llama(oculto)); nB.setFrozen(false);
   await oculta(true);
@@ -88,8 +92,26 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   di('congelada_calla', !(await llama(oculto, true))); nB.setFrozen(false);
   B.win.close(); nB.destroyActivity(); B.win = null; await sleep(800);
   di('cerrada_calla', !(await llama(oculto, true)));
-  di('id_de_siempre', ids.length >= 7 && ids.every((x) => /^gcs[0-9a-f]{12}$/.test(x)) && new Set(ids).size === ids.length);
+  } else {
+  // A oculto, los grupos a la vista
+  await oculta(true, [idA]);
+  const otraVez = async (k, gid, nombre) => { // [nombre]: el que tiene que decir el aviso del teléfono (null = la app a la vista, sin aviso)
+    const n0 = nB.notifLog.length, s = await llama(gid, !gid); di(k, gid ? s : !s);
+    const av = nB.notifLog.slice(n0).filter((n) => n.chatId !== 'nexo_fenix'); if (nombre && s) { r[k + '_dice'] = [...new Set(av.map((n) => n.name))].join('|'); di(k + '_nombre', av.length > 0 && av.every((n) => n.name === nombre)); }
+  };
+  await otraVez('persona_a_la_vista_suena', otro, null);
+  await otraVez('persona_sin_grupo_calla', '', null);
+  setVisible(B, false); await otraVez('persona_detras_suena', otro, 'Trabajo');
+  congela(); await otraVez('persona_congelada_suena', otro, 'Trabajo'); await otraVez('persona_congelada_sin_grupo_calla', '', null); nB.setFrozen(false);
+  B.win.close(); nB.destroyActivity(); B.win = null; await sleep(800);
+  await otraVez('persona_cerrada_suena', otro, 'Trabajo');
+  // sin atender (se acaba el timbre): la perdida es del grupo y tocarla abre el grupo
+  nB.callRingMs = 1500; const nP = nB.notifLog.length; g0.start([idB], false, otro).catch(() => {});
+  await waitFor(() => nB.notifLog.slice(nP).some((n) => n.missedCall), 20000); g0.hangup(); const per = nB.notifLog.slice(nP).filter((n) => n.missedCall);
+  r.perdida = per.map((n) => n.name + '|' + (n.chatId === otro ? 'grupo' : n.chatId === idA ? 'A' : '?')); di('persona_perdida_del_grupo', per.length === 1 && per[0].name === 'Trabajo' && per[0].chatId === otro);
+  }
+  di('id_de_siempre', ids.length >= (PERSONA ? 6 : 7) && ids.every((x) => /^gcs[0-9a-f]{12}$/.test(x)) && new Set(ids).size === ids.length);
   r.ids = ids.length; r.fallos = fallos; r.ok = !fallos.length;
-  console.log('OCULTOSGRUPO ' + JSON.stringify(r));
-  fs.writeFileSync(path.join(__dirname, 'last_logs_ocultosgrupo.txt'), logs.join('\n')); process.exit(r.ok ? 0 : 1);
-})().catch((e) => { console.log('OCULTOSGRUPO ' + JSON.stringify({ ok: false, error: String(e && e.stack || e).slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_ocultosgrupo.txt'), logs.join('\n')); process.exit(1); });
+  console.log(NOMBRE + ' ' + JSON.stringify(r));
+  fs.writeFileSync(path.join(__dirname, 'last_logs_' + NOMBRE.toLowerCase() + '.txt'), logs.concat(JSON.stringify(r)).join('\n')); process.exit(r.ok ? 0 : 1);
+})().catch((e) => { console.log(NOMBRE + ' ' + JSON.stringify({ ok: false, error: String(e && e.stack || e).slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_' + NOMBRE.toLowerCase() + '.txt'), logs.join('\n')); process.exit(1); });

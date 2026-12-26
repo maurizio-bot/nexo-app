@@ -33,7 +33,7 @@ object MutedChats {
     @Volatile private var ocultosAb: Set<String> = emptySet()
     fun setOcultos(o: Map<String, Boolean>, abiertos: Set<String>) { ocultosAb = HashSet(abiertos); ocultosMap = HashMap(o) }
     fun ocultos(): Set<String> = ocultosMap.keys
-    private fun esOculto(id: String): Boolean = id.isNotEmpty() && ocultosMap.containsKey(id.lowercase())
+    fun esOculto(id: String): Boolean = id.isNotEmpty() && ocultosMap.containsKey(id.lowercase())
     /** ¿No debe avisar ni sonar? aLaVista = la app está delante (solo entonces cuentan los abiertos). */
     fun ocultoCallado(id: String, aLaVista: Boolean): Boolean = esOculto(id) && !(aLaVista && ocultosAb.contains(id.lowercase()))
     /** ¿Se eligió para él un toque de vibración por mensaje? */
@@ -43,10 +43,15 @@ object MutedChats {
     /** El nombre que ve el sistema (Telecom, coche, aviso de llamada): de un oculto, el de la app. */
     fun nombre(nx: String, nombre: String): String = if (esOculto(nx)) "Nexbeat" else nombre
     private val INVITA = Regex("^gcs([0-9a-f]{6})([0-9a-f]{6})$")
-    /** De qué grupo OCULTO es esta llamada: lo dice la marca del id de la invitación, con la clave de quien llama (ble_send._idLlamadaGrupo). "" = de ninguno. */
-    fun grupoDeLlamada(id: String, clave: ByteArray?): String {
+    /**
+     * Una llamada de grupo la decide el grupo si es uno mío (dueño 26-12): en uno que no está oculto todo sigue normal aunque quien llame lo esté.
+     * → a quién mirar con ocultoCallado: el grupo, quien llama, o "" (suena).
+     */
+    fun mandaLlamada(from: String, grupo: String, mio: Boolean): String = if (esOculto(grupo)) grupo else if (grupo.isNotEmpty() && mio) "" else from
+    /** De qué grupo de los míos es esta llamada: lo dice la marca del id de la invitación, con la clave de quien llama (ble_send._idLlamadaGrupo). "" = de ninguno. */
+    fun grupoDeLlamada(id: String, clave: ByteArray?, mios: Collection<String> = emptyList()): String {
         val m = INVITA.find(id) ?: return ""; if (clave == null) return ""
-        return ocultosMap.keys.firstOrNull { g -> GR.matches(g) && try {
+        return (ocultosMap.keys + mios).firstOrNull { g -> GR.matches(g) && try {
             java.util.Base64.getDecoder().decode(NetBg.ackMac(clave, "gcall|${m.groupValues[1]}|$g")).take(3).joinToString("") { "%02x".format(it) } == m.groupValues[2]
         } catch (e: Exception) { false } } ?: ""
     }

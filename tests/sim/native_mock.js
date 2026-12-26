@@ -1063,29 +1063,39 @@ class NativePhone {
   // Kotlin 2763 MsgNotifier.incomingCall; ronda 2768 (CallDedupe): un aviso por oferta (mismo remitente y mismo id de la
   // oferta en 2 min: nada; los reenvíos del primer trozo ya no vuelven a sonar, tampoco tras "Rechazar")
   _incomingCall(from, name, video, offerId, flags) {
-    if (this._callaOculto('incomingCall', from)) return;
-    // Kotlin MutedChats.grupoDeLlamada: la marca del id de la invitación dice si es de un grupo oculto
+    // Kotlin MutedChats.grupoDeLlamada (la marca del id de la invitación dice de qué grupo mío es) y mandaLlamada (si es de uno mío, manda el grupo)
+    let g = String((flags && flags.grupo) || '').toLowerCase(); if (flags) delete flags.grupo;
     const mg = /^gcs([0-9a-f]{6})([0-9a-f]{6})$/.exec(String(offerId || '')), kg = this.ackKeys && this.ackKeys.get(String(from || '').toLowerCase());
-    if (NativePhone._ocGr === undefined) NativePhone._ocGr = /grupoDeLlamada\(offerId/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/MsgNotifier.kt'), 'utf8'));
-    if (NativePhone._ocGr && mg && kg && this.ocultos) for (const g of this.ocultos.keys())
-      if (nodeCrypto.createHmac('sha256', kg).update('nexo-ack|gcall|' + mg[1] + '|' + g).digest('hex').slice(0, 6) === mg[2] && this._callaOculto('incomingCall', g)) return;
+    const lee = (f) => require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8');
+    if (NativePhone._ocGr === undefined) { NativePhone._ocGr = /grupoDeLlamada\(offerId/.test(lee('MsgNotifier.kt')); NativePhone._ocMio = /if \(callaLlamada\(from, g\)\) return/.test(lee('MsgNotifier.kt')) && /call\.getString\("grupo"\)/.test(lee('PluginAlerts.kt')); }
+    if (!NativePhone._ocMio && this._callaOculto('incomingCall', from)) return;
+    let mios = []; try { mios = Object.keys(JSON.parse(this.files.get('nexo_groups.json') || '{}').groups || {}); } catch (e) { }
+    if (!g && NativePhone._ocGr && mg && kg) g = [...(this.ocultos ? this.ocultos.keys() : []), ...(NativePhone._ocMio ? mios : [])]
+      .find((x) => /^gr/.test(x) && nodeCrypto.createHmac('sha256', kg).update('nexo-ack|gcall|' + mg[1] + '|' + x).digest('hex').slice(0, 6) === mg[2]) || '';
+    const gOc = !!(g && this.ocultos && this.ocultos.has(g)), gn = NativePhone._ocMio && g && !gOc ? this._groupName(g) : null;
+    if (gOc ? this._callaOculto('callaLlamada', g) : !gn && this._callaOculto('callaLlamada', from)) return;
+    const deG = gn && this.ocultos && this.ocultos.has(String(from || '').toLowerCase()) ? g : ''; if (deG) name = gn; // de un oculto, el nombre del grupo
     const f = String(from || '').toLowerCase(), now = Date.now();
     if (!this.callSeen) this.callSeen = new Map();
     for (const [k, t] of this.callSeen) if (now - t > 120000) this.callSeen.delete(k);
     if (offerId) { const k = f + '|' + offerId, seen = this.callSeen.has(k); this.callSeen.set(k, now); if (seen) return; }
-    const cn = { from: f, name, video: !!video, offer: offerId || '', at: now }, k = this._huecoAviso(f);
+    const cn = { from: f, name, video: !!video, offer: offerId || '', at: now, grupo: deG }, k = this._huecoAviso(f);
     const antes = this[k]; if (antes && antes.from !== f) this._missedCall(antes); // F-67: otra llamada ocupa el aviso → la de antes queda perdida
     this[k] = cn; this._wake();
     // Kotlin MsgNotifier: setTimeoutAfter(45000) → deleteIntent → «Llamada perdida» (F-67; el sistema, aunque la app esté cerrada)
     const tt = setTimeout(() => { const h = this._avisoDe(cn.from); if (h && this[h] === cn) { this[h] = null; this._missedCall(cn); } }, this.callRingMs || 45000); if (tt.unref) tt.unref();
     this.notifLog.push(Object.assign({ t: now, chatId: f, name, text: '📞 Llamada entrante', call: true, offer: offerId || '' }, flags || {}));
   }
+  // Kotlin ProgramadosHome.toca → MsgNotifier.programado: sonó el despertador de un mensaje programado y la app no lo mandó
+  tocaProgramado(x) { if (!this._callaOculto('programado', x.chat)) this.notifLog.push({ t: Date.now(), chatId: String(x.chat).toLowerCase(), name: x.name, programado: true }); }
+  // Kotlin NetBgHome.requestNotify → MsgNotifier.contactRequest: llegó una solicitud de contacto por internet con la app cerrada o detrás
+  tocaSolicitud(from, name) { if (!this._callaOculto('contactRequest', from)) this.notifLog.push({ t: Date.now(), chatId: 'nexo_requests', name, solicitud: true }); }
   // Kotlin F-67 (CallMiss + MsgNotifier.postMissed): aviso «Llamada perdida», uno por contacto y una vez por oferta
   _missedCall(c) {
-    if (this._callaOculto('postMissed', c.from)) return;
+    if (!c.grupo && this._callaOculto('callaLlamada', c.from)) return;
     this.missed = this.missed || new Map(); this.missTold = this.missTold || new Set();
     const k = c.from + '|' + c.offer; if (c.offer && this.missTold.has(k)) return; if (c.offer) this.missTold.add(k);
-    this.missed.set(c.from, { name: c.name, video: !!c.video }); this.notifLog.push({ t: Date.now(), chatId: c.from, name: c.name, missedCall: true, video: !!c.video });
+    const chat = c.grupo || c.from; this.missed.set(chat, { name: c.name, video: !!c.video }); this.notifLog.push({ t: Date.now(), chatId: chat, name: c.name, missedCall: true, video: !!c.video });
   }
   // F-29 (CallMiss.CABEN): cuántas llamadas suenan a la vez en los avisos del teléfono; se lee del Kotlin (1 = el de antes)
   static avisosLlamada() {
@@ -2820,7 +2830,7 @@ class NativePhone {
         c.resolve({});
       }),
       // Ronda 2763 (MsgNotifier.incomingCall): aviso de llamada con tono; Contestar / Rechazar quedan en pendingAnswer / pendingDecline
-      notifyCall: wrap('notifyCall', (c, a) => { self._incomingCall(a.chatId, a.name, !!a.video, a.offerId || '', {}); c.resolve({}); }),
+      notifyCall: wrap('notifyCall', (c, a) => { self._incomingCall(a.chatId, a.name, !!a.video, a.offerId || '', { grupo: a.grupo }); c.resolve({}); }),
       clearCall: wrap('clearCall', (c, a) => {
         const f = String((a && a.chatId) || '').toLowerCase(), h = self._avisoDe(f), n = h && self[h];
         if (!a || !a.missed) self._callAtendida(f);

@@ -97,6 +97,14 @@ export function cambiarDibujo(codigo) {
 }
 /** Vuelve a la lista de siempre. Un grupo sin chats no deja rastro de su dibujo. */
 export function mostrarChat(id) { return _enOrden(async function() { var k = _n(id); if (!_guard.ok || !_grupoDe(k)) return false; _saca(k); var ok = await _save(); _avisa(); return ok; }); }
+/** Se borró el contacto o se dejó el grupo: su marca se va con él. [nuevo]: su chat pasó a ese (el mismo teléfono, reinstalado) y ese queda oculto igual. */
+export function quitarOculto(id, nuevo) {
+  return _enOrden(async function() {
+    var k = _n(id), n = _n(nuevo), g = _grupoDe(k); if (!_guard.ok || !g) return false;
+    if (ID_RE.test(n) && !_grupoDe(n)) g.ids.push(n);
+    _saca(k); var ok = await _save(); _avisa(); return ok;
+  });
+}
 /** Con los suyos abiertos: que un mensaje de ellos dé un toque de vibración, sin nada en pantalla (de fábrica, no). */
 export function vibrarAvisos(on) { if (!_ab) return Promise.resolve(false); _ab.vib = !!on; _avisa(); return _save(); }
 /** Sin nada en pantalla ni que suene: oculto y cerrado, o la app no está a la vista. */

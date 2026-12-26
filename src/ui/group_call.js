@@ -100,7 +100,7 @@ export class GroupCall {
     var legs = []; g.legs.forEach(function(l, nx) { legs.push({ nx: nx, state: (l.noRoute && l.state !== 'active' && l.state !== 'gone' && g.roster.has(nx)) ? 'noroute' : l.state, talking: !!l.talking, reconnecting: !!l.reconnecting, peerScreen: !!l.peerScreen, peerHeld: !!l.peerHeld, peerFront: l.peerFront !== false, peerCam: l.peerCam !== false, unv: !!l.unverified, nomark: !!l.nomark, oldvia: l.oldVia || '',
       via: (l.state !== 'active' && l.relayAt && now - l.relayAt < fresh) ? (l.via || '') : '' }); }); // cola 13-12: lo oigo a través de «via»
     var bridging = []; if (g.relaying) Object.keys(g.relaying).forEach(function(k) { var kk = k.split('>'); if (now - g.relaying[k] < fresh && g.roster.has(kk[0]) && g.roster.has(kk[1])) bridging.push(kk); });
-    return { gid: g.gid, dir: g.dir, state: g.state, video: !!g.video, cameraOn: !!g.cameraOn, muted: !!g.muted, screen: !!g.screen, held: !!g.held, host: g.host || '', legs: legs, members: Array.from(g.roster), chatId: g.chatId || '',
+    return { gid: g.gid, dir: g.dir, state: g.state, video: !!g.video, cameraOn: !!g.cameraOn, muted: !!g.muted, screen: !!g.screen, held: !!g.held, host: g.host || '', legs: legs, members: Array.from(g.roster), chatId: g.chatId || '', cg: g.cg || g.chatId || '',
       adopt: g.adopt ? g.adopt.nx : '', since: (g.adopt && g.adopt.since) || g.startedAt || 0, front: !(g.hub && g.hub.facing) || g.hub.facing() === 'user', // #224
       bridging: bridging, // cola 13-12: [origen, destino] que se oyen a través de mí
       up: !!g.up }; // 3216: entré desde una llamada 1-a-1 EN CURSO con el que invita (los que llegan después «se unen» a ella)
@@ -727,9 +727,12 @@ export class GroupCall {
       if (o.ts && Date.now() - Number(o.ts) > GINVITE_MAX_AGE) return;
       if (g) { if (g.gid === o.gid) return; self._signal(nx, 'leave', { gid: o.gid }); return; } // ya en otra llamada → ocupado (si es la MISMA, es re-entrega: ignorar, no avisar «leave»)
       var upg = o.up ? self._upgradeFrom(nx, o.up, o.ul === 1) : null; // #221: viene de «Agregar» en la llamada que tenía con él (3216: o de «Unir»)
-      // D-11: de un contacto o de un grupo oculto y cerrado, ni suena ni se ve (a quien llama le sale sin respuesta)
+      // D-11: de un contacto o de un grupo oculto y cerrado, ni suena ni se ve (a quien llama le sale sin respuesta). Si es de un grupo mío en el
+      // que está, manda el grupo: en uno a la vista todo sigue normal aunque quien llame esté oculto (dueño 26-12)
       if (!upg && !ocultosListos()) { setTimeout(function() { self.onSignal(fromNexoId, o); }, 300); return; }
-      if (!upg && (ocultoMudo(nx) || ocultoMudo(o.cg))) { self._markDead(o.gid); return; }
+      var cg = _nid(o.cg), gd = cg && self.ble && self.ble.groups && self.ble.groups.get(cg);
+      if (!gd || gd.left || gd.inv || (gd.members || []).map(_nid).indexOf(nx) < 0) cg = '';
+      if (!upg && (ocultoMudo(cg || nx) || ocultoMudo(o.cg))) { self._markDead(o.gid); return; }
       // #220 (dueño 15-11: «dos llamadas al mismo tiempo y nada más»): con dos 1-a-1 en curso, la de grupo no entra (ocupado)
       var b1 = self.ble && self.ble.calls && self.ble.calls.call, b2 = self.ble && self.ble.calls2 && self.ble.calls2.call;
       if (b1 && b2 && !(upg && upg.live)) { self._signal(nx, 'leave', { gid: o.gid }); return; }
@@ -737,7 +740,7 @@ export class GroupCall {
       var roster = new Set((o.roster || []).map(_nid)); roster.add(nx); roster.add(me);
       if (roster.size > _gmax()) return;
       // 3216: el que entra solo (#221/«Unir») sigue con la cámara como la tenía en SU llamada: la invitación no puede encenderla si era de voz
-      self.gc = { gid: o.gid, dir: 'in', state: 'ringing', key: o.k, video: o.v === 1 && !(upg && upg.video === false), host: nx, legs: new Map(), roster: roster, startedAt: 0, createdAt: Date.now(), late: o.late === 1,
+      self.gc = { gid: o.gid, dir: 'in', state: 'ringing', cg: cg, key: o.k, video: o.v === 1 && !(upg && upg.video === false), host: nx, legs: new Map(), roster: roster, startedAt: 0, createdAt: Date.now(), late: o.late === 1,
         up: !!(upg && upg.wasActive) };
       self._unpark(o.gid);
       self._markIdsIn(o.ids, true); // etapa 2: identidades que presenta el creador (modelo sender keys)
@@ -977,7 +980,7 @@ export class GroupCall {
     _emit('nexo:gcall', null);
     // #130 (dueño 31-10): al cortarse, la pantalla da «Volver a llamar» y vuelve al chat del grupo (como la 1-a-1). Se
     // mandan el chat del grupo (si se llamó desde uno) y los miembros, para rehacer la llamada.
-    _emit('nexo:gcallEnded', { gid: g.gid, why: why, chatId: g.chatId || '', host: g.host || '', video: !!g.video, members: Array.from(g.roster) });
+    _emit('nexo:gcallEnded', { gid: g.gid, why: why, chatId: g.chatId || '', cg: g.cg || g.chatId || '', host: g.host || '', video: !!g.video, members: Array.from(g.roster) });
     console.log('[GCALL] fin (' + why + ') ' + g.gid);
   }
 }

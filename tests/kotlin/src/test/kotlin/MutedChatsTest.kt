@@ -147,6 +147,11 @@ class MutedChatsTest {
         MutedChats.setOcultos(mapOf(A to false, G to false), emptySet())
         assertEquals(G, MutedChats.grupoDeLlamada(id, k)); assertEquals("", MutedChats.grupoDeLlamada(id, ByteArray(32)), "otra clave")
         assertEquals("", MutedChats.grupoDeLlamada(id, null)); assertEquals("", MutedChats.grupoDeLlamada("gcsa1b2c4" + id.takeLast(6), k)); assertEquals("", MutedChats.grupoDeLlamada("cs" + id.drop(3), k))
+        // uno mío que no está oculto también se reconoce, y entonces manda el grupo: suena aunque quien llame (A) esté oculto
+        val o = "gr00000009"; val m2 = java.util.Base64.getDecoder().decode(NetBg.ackMac(k, "gcall|a1b2c3|$o")).take(3).joinToString("") { "%02x".format(it) }
+        assertEquals(o, MutedChats.grupoDeLlamada("gcsa1b2c3$m2", k, setOf("nx00000001", o))); assertEquals("", MutedChats.grupoDeLlamada("gcsa1b2c3$m2", k))
+        assertEquals("", MutedChats.mandaLlamada(A, o, true)); assertEquals(G, MutedChats.mandaLlamada(B, G, true)); assertEquals(A, MutedChats.mandaLlamada(A, "", false))
+        assertEquals(A, MutedChats.mandaLlamada(A, o, false), "de un grupo que no es mío no se fía")
         MutedChats.clear()
     }
 

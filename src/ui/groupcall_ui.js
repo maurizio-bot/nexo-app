@@ -23,6 +23,12 @@ function _bi() { return window.bleInterface || (window.NEXO && window.NEXO.app &
 function _gcall() { var b = _bi(); return b && b.gcall; }
 function _groups() { var b = _bi(); return b && b.groups; }
 function _me() { return _normId(_bi() && _bi().localNexoId); }
+// D-11: el nombre que ve el teléfono fuera de la app (aviso, «En llamada», perdida). Con alguien oculto en la llamada: el de su grupo si está a la
+// vista, si no el de la app; nunca el suyo
+function _nombreFuera(nx, st) {
+  if (!(st && (st.members || []).concat(st.cg || '', nx || '').some(esOculto))) return '';
+  var gs = _groups(), g = st.cg && !esOculto(st.cg) && gs && gs.get(st.cg); return (g && g.name) || 'Nexbeat';
+}
 function _memberName(nx) { var gs = _groups(); return (gs && typeof gs.memberName === 'function' && gs.memberName(nx)) || (nx || '').toUpperCase(); }
 
 var _GC_BTNS_CSS = 'display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:14px 0 6px;';
@@ -103,7 +109,7 @@ function _gAudioMode(on) {
   // #220: al colgar la de grupo, si sigue una 1-a-1, el teléfono sigue en modo llamada
   if (!on) { var bo = window.bleInterface; if (bo && ((bo.calls && bo.calls.call) || (bo.calls2 && bo.calls2.call))) return; }
   var inf = on ? callInfo('g') : null, gs0 = on && _gcall() && _gcall().state ? _gcall().state() : null; // 03-12: para el aviso «En llamada» fuera de la app
-  try { var pl = _plugin(); if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _gcSpeaker, who: (inf && (gs0 && (gs0.members || []).concat(gs0.chatId || '').some(esOculto) ? 'Nexbeat' : inf.name)) || '', since: (inf && inf.since) || 0, video: !!(gs0 && gs0.video), ear: !!on && _alOido(gs0), group: true }).then(function() { if (!on) callEndedBg(window.bleInterface); }).catch(function() {}); } catch (e) {} // 3318
+  try { var pl = _plugin(); if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _gcSpeaker, who: (inf && (_nombreFuera('', gs0) || inf.name)) || '', since: (inf && inf.since) || 0, video: !!(gs0 && gs0.video), ear: !!on && _alOido(gs0), group: true }).then(function() { if (!on) callEndedBg(window.bleInterface); }).catch(function() {}); } catch (e) {} // 3318
 }
 
 // 3216 («Unir», dueño 17-11: «A y B ven al momento quién entró»): «B se unió a la llamada» cuando alguien entra a una llamada en la
@@ -356,7 +362,7 @@ function _notifyGroupIncoming(ring) {
   var pl = _plugin(), gc = _gcall(), st = gc && gc.state ? gc.state() : null;
   if (!pl || !st || st.state !== 'ringing' || typeof pl.notifyCall !== 'function') return;
   var host = (ring && ring.from) || st.host || '';
-  pl.notifyCall({ chatId: host, name: _memberName(host), video: !!st.video, offerId: (ring && ring.gid) || st.gid || '' }).catch(function() {});
+  pl.notifyCall({ chatId: host, name: (esOculto(host) && _nombreFuera(host, st)) || _memberName(host), video: !!st.video, offerId: (ring && ring.gid) || st.gid || '', grupo: st.cg || '' }).catch(function() {});
 }
 
 // «Contestar»/«Rechazar» tocados en el aviso nativo (pantalla de bloqueo): solo si hay una llamada de GRUPO sonando.
@@ -416,7 +422,7 @@ export function installGroupCallUi() {
     if (d && d.why === 'missed') {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         var pl = _plugin();
-        if (pl && typeof pl.notifyMessage === 'function') pl.notifyMessage({ chatId: _normId(d.host) || 'nexo_gcall', name: _memberName(d.host), msgId: 'gmiss_' + (d.gid || ''), text: t('grp_call_missed', 'Llamada de grupo perdida'), count: 1 }).catch(function() {});
+        if (pl && typeof pl.notifyMessage === 'function') pl.notifyMessage({ chatId: (esOculto(d.host) && d.cg) || _normId(d.host) || 'nexo_gcall', name: (esOculto(d.host) && _nombreFuera(d.host, d)) || _memberName(d.host), msgId: 'gmiss_' + (d.gid || ''), text: t('grp_call_missed', 'Llamada de grupo perdida'), count: 1 }).catch(function() {});
       } else callToast(t('grp_call_missed', 'Llamada de grupo perdida'), 3500);
     }
   });

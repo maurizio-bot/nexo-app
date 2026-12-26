@@ -307,6 +307,7 @@ object NetBgHome {
     fun requestNotify(ctx: Context, req: NetBg.Req) {
         val lv = NexoBlePlugin.live
         if (lv != null && !lv.appInBackground && !lv.closedMode) { log(ctx, "Solicitud de ${req.from}: la app está a la vista: sin aviso del teléfono"); return }
+        if (MsgNotifier.get(ctx).callaOculto(req.from, req.from)) return // D-11: ni aviso, ni cuenta en el agrupado, ni su ID en el registro
         val now = System.currentTimeMillis()
         val (verdict, grouped) = synchronized(ReqNotifyPolicy) {
             val prefs = ctx.getSharedPreferences(MsgNotifier.PREFS, Context.MODE_PRIVATE)
@@ -461,6 +462,7 @@ object NetBgHome {
 
     // Nombre de un grupo (nexo_groups.json, cifrado en reposo) para el aviso sin la app; un minuto en memoria, como en la app
     fun groupNameOf(ctx: Context, gid: String): String? = groupName(ctx, gid) // 3254: para BleSinApp
+    fun gruposMios(ctx: Context): Set<String> { groupName(ctx, "-"); return groups?.second?.keys ?: emptySet() } // D-11: para saber de cuál es una llamada
     private fun groupName(ctx: Context, gid: String): String? {
         if (gid.isEmpty()) return null
         val now = System.currentTimeMillis()
