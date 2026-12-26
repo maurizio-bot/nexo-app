@@ -35,7 +35,7 @@ class NetBgGrpTest {
         val lines = CopyOnWriteArrayList<String>()
         private val w = p.outputStream.bufferedWriter()
         init { val rd = BufferedReader(InputStreamReader(p.inputStream)); Thread { try { while (true) { lines.add(rd.readLine() ?: break) } } catch (e: Exception) { } }.apply { isDaemon = true; start() } }
-        fun await(prefix: String, from: Int = 0, ms: Long = 20000): String {
+        fun await(prefix: String, from: Int = 0, ms: Long = Hecho.TOPE_MS): String {
             val t0 = System.currentTimeMillis()
             while (System.currentTimeMillis() - t0 < ms) { lines.drop(from).firstOrNull { it.startsWith(prefix) }?.let { return it.removePrefix(prefix) }; lines.drop(from).firstOrNull { it.startsWith("ERROR ") }?.let { fail(it) }; Thread.sleep(50) }
             fail("sin «$prefix»: $lines")
@@ -69,10 +69,9 @@ class NetBgGrpTest {
             val since0 = System.currentTimeMillis() - 60_000
             bg.configure(cfg.me, cfg.relays, since0, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags)
             bg.start()
-            Thread.sleep(1500)
+            assertTrue(Hecho.escucha(bg), "no escucha: $logs")
             val evId = h.ask(JSONObject().put("grp", JSONObject().put("gid", gid).put("k", k)).toString(), "PUBLISHED ").trim()
-            val t0 = System.currentTimeMillis()
-            while (got.isEmpty() && System.currentTimeMillis() - t0 < 8000) Thread.sleep(100)
+            Hecho.espera { got.isNotEmpty() }
             val kept = bg.drainForApp().map { JSONObject(it) }
             bg.stop()
             // G1
@@ -95,13 +94,12 @@ class NetBgGrpTest {
             val bg = NetBg({ nx, name, msgId, isCall, group, _ -> got.add(listOf(nx, name, msgId, isCall, group)) }, { logs.add(it) })
             bg.configure(cfg.me, cfg.relays, System.currentTimeMillis() - 60_000, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags)
             bg.start()
-            Thread.sleep(1500)
+            assertTrue(Hecho.escucha(bg), "no escucha: $logs")
             val ev1 = h.ask(JSONObject().put("grp", JSONObject().put("gid", gid).put("k", k).put("old", true)).toString(), "PUBLISHED ").trim()
-            val t0 = System.currentTimeMillis()
-            while (got.isEmpty() && System.currentTimeMillis() - t0 < 8000) Thread.sleep(100)
+            Hecho.espera { got.isNotEmpty() }
             val ev2 = h.ask(JSONObject().put("grp", JSONObject().put("gid", gid).put("k", k).put("old", true)).toString(), "PUBLISHED ").trim()
-            Thread.sleep(1500)
-            val kept = bg.drainForApp().map { JSONObject(it).optString("id") }
+            val kept = ArrayList<String>(); fun recoge() = bg.drainForApp().forEach { kept.add(JSONObject(it).optString("id")) }
+            Hecho.espera { recoge(); kept.size >= 2 }; Thread.sleep(1500); recoge() // y sin un segundo aviso
             bg.stop()
             assertEquals(1, got.size, "un solo aviso genérico (el segundo, frenado): $got / $logs")
             assertEquals(listOf<Any>("", NetBg.GRP_GEN_NAME, NetBgGrp.noticeId(ev1), false, ""), got[0], "sin grupo ni nombre")

@@ -96,7 +96,7 @@ class NetBgTest {
             bg.configure("nxbbbbbbbb", listOf(url), System.currentTimeMillis() - 60000, listOf(NetBg.Contact("nxaaaaaaaa", "Ana", kraw)))
             bg.setAckKeys(mapOf("nxaaaaaaaa" to ackKey))
             bg.start()
-            Thread.sleep(1500)
+            assertTrue(Hecho.escucha(bg), "no escucha")
             fun send(body: String) { w.write("{\"kraw\":\"${Secp256k1.hex(kraw)}\",\"from\":\"nxaaaaaaaa\",\"to\":\"nxbbbbbbbb\",\"body\":$body}\n"); w.flush() }
             send("{\"t\":1,\"h\":1}")                                                     // saludo: no avisa
             send("{\"t\":1,\"p\":\"{\\\"t\\\":\\\"a\\\"}\"}")                              // confirmación: no avisa
@@ -112,9 +112,8 @@ class NetBgTest {
             send("{\"t\":1,\"p\":\"{\\\"type\\\":\\\"chat\\\",\\\"msgId\\\":\\\"gm1_ab\\\",\\\"g\\\":\\\"grabcdefgh\\\"}\",\"n\":\"gm1_ab\"}")
             // Para otro contacto (otra pareja): no se ve
             w.write("{\"kraw\":\"${Secp256k1.hex(ByteArray(32))}\",\"from\":\"nxcccccccc\",\"to\":\"nxbbbbbbbb\",\"body\":{\"t\":1,\"p\":\"x\",\"n\":\"m9\"}}\n"); w.flush()
-            val t0 = System.currentTimeMillis()
-            while (got.size < 5 && System.currentTimeMillis() - t0 < 10000) Thread.sleep(100)
-            Thread.sleep(800)
+            Hecho.espera { got.size >= 5 }
+            Thread.sleep(800) // y ni uno más
             assertEquals(listOf("nxaaaaaaaa|Ana|m1", "nxaaaaaaaa|Ana|m2", "nxaaaaaaaa|Ana|cl9|CALL", "nxaaaaaaaa|Ana|cv7|CALL|VIDEO", "nxaaaaaaaa|Ana|gm1_ab|grabcdefgh"), got.toList())
             assertEquals(listOf("nxaaaaaaaa|cs0123456789ab"), ended.toList(), "el que llama colgó: la llamada que suena se quita")
             // 3033: lo recibido queda guardado para la app (evento del relé tal cual): confirmación + 2 mensajes + oferta; ni el
@@ -126,10 +125,11 @@ class NetBgTest {
             // #87: NetBg devolvió la confirmación de ENTREGA (✓✓) de cada mensaje NUEVO, por el buzón del EMISOR (su
             // etiqueta del día), sellada para que solo él la abra y firmada con la clave de la pareja. Ni el saludo ni la
             // confirmación entrante ni el mensaje de otro contacto generan confirmación (solo los que traen msgId).
-            w.write("DUMP\n"); w.flush()
             var dump: String? = null
-            val td = System.currentTimeMillis()
-            while (dump == null && System.currentTimeMillis() - td < 5000) { dump = lines.lastOrNull { it.startsWith("EVENTS ") }; if (dump == null) Thread.sleep(100) }
+            Hecho.espera { // el ✓✓ sale DESPUÉS del aviso: se espera a que el relé tenga los 5
+                val n0 = lines.size; w.write("DUMP\n"); w.flush(); Hecho.espera { lines.size > n0 && lines.drop(n0).any { it.startsWith("EVENTS ") } }
+                dump = lines.lastOrNull { it.startsWith("EVENTS ") }; dump != null && JSONArray(dump!!.removePrefix("EVENTS ")).let { a -> (0 until a.length()).count { NetBg.open(kraw, "nxbbbbbbbb", "nxaaaaaaaa", a.getJSONObject(it).getString("content")) != null } } >= 5
+            }
             assertNotNull(dump, "el relé no devolvió sus eventos (DUMP)")
             val events = JSONArray(dump!!.removePrefix("EVENTS "))
             val ackTagPub = Secp256k1.hex(Secp256k1.xOnly(NetBg.tagKey(kraw, "nxaaaaaaaa", NetBg.day(0))))
@@ -149,7 +149,7 @@ class NetBgTest {
                 assertEquals("nxbbbbbbbb", a.getString("from"))
                 assertEquals(NetBg.ackMac(ackKey, "ack|$msgId|nxbbbbbbbb|nxaaaaaaaa"), a.getString("a"), "la confirmación va firmada con la clave de la pareja")
             }
-            w.write("STATS\n"); w.flush(); Thread.sleep(500)
+            w.write("STATS\n"); w.flush(); Hecho.espera { lines.any { it.startsWith("STATS ") } }
             val stats = lines.lastOrNull { it.startsWith("STATS ") }
             assertNotNull(stats); assertTrue(JSONObject(stats.removePrefix("STATS ")).getInt("auths") >= 1, "se identificó ante el relé (NIP-42): $stats")
             bg.stop()

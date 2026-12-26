@@ -44,7 +44,7 @@ class NetBgSinAppTest {
         }
         fun send(s: String) { w.write(s + "\n"); w.flush() }
         // La primera línea con ese prefijo que llegue después de `from` (índice en lines)
-        fun await(prefix: String, from: Int = 0, ms: Long = 20000): String {
+        fun await(prefix: String, from: Int = 0, ms: Long = Hecho.TOPE_MS): String {
             val t0 = System.currentTimeMillis()
             while (System.currentTimeMillis() - t0 < ms) {
                 for (i in from until lines.size) { val l = lines[i]; if (l.startsWith(prefix)) return l.removePrefix(prefix).trim() }
@@ -102,7 +102,7 @@ class NetBgSinAppTest {
             bg.start()
             assertTrue(bg.running, "arrancó solo con lo guardado")
             assertFalse(FcmWakePolicy.noticeAfterWake(true, NetBgSaved.listening(step, bg.running)), "toque FCM: escucha, sin aviso genérico")
-            Thread.sleep(1500)
+            assertTrue(Hecho.escucha(bg), "no escucha: $logs")
 
             // 3. A (real) manda: un mensaje, una oferta de llamada de hace 30 min y una nueva
             var r0 = relay.lines.size
@@ -115,15 +115,17 @@ class NetBgSinAppTest {
             relay.send(JSONObject().put("send", JSONObject().put("from", A).put("to", B).put("toPk", pkB)
                 .put("p", JSONObject().put("type", "nexo_call").put("op", "offer").put("id", "cnew1").put("v", 1).toString())).toString())
             relay.await("PUBLISHED ", r0)
-            val t0 = System.currentTimeMillis()
-            while (notices.size < 2 && System.currentTimeMillis() - t0 < 10000) Thread.sleep(100)
-            Thread.sleep(1500)
+            Hecho.espera { notices.size >= 2 }
+            Thread.sleep(1500) // y ni uno más
             assertEquals(listOf("$A|Ana|mreal1|${Notice.CHAT}", "$A|Ana|cnew1|${Notice.CALL}|VIDEO"), notices.toList(), "avisa del mensaje y de la llamada nueva")
             assertTrue(logs.any { it.contains("cold1") && it.contains("ya no suena") }, "la oferta vieja no suena: $logs")
             // El ✓✓ de los tres, comprobado por la app REAL del emisor
-            r0 = relay.lines.size
-            relay.send(JSONObject().put("acks", JSONObject().put("me", A).put("peer", B).put("peerPk", pkB)).toString())
-            val acks = JSONArray(relay.await("ACKS ", r0))
+            var acks = JSONArray()
+            Hecho.espera {
+                r0 = relay.lines.size
+                relay.send(JSONObject().put("acks", JSONObject().put("me", A).put("peer", B).put("peerPk", pkB)).toString())
+                acks = JSONArray(relay.await("ACKS ", r0)); acks.length() >= 3
+            }
             val ok = (0 until acks.length()).map { acks.getJSONObject(it) }.filter { it.getBoolean("ok") && it.getString("from") == B }.map { it.getString("msgId") }.toSet()
             assertEquals(setOf("mreal1", "cold1", "cnew1"), ok, "✓✓ firmado y aceptado por el emisor: $acks")
 

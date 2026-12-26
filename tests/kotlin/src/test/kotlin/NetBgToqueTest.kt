@@ -20,7 +20,7 @@ import kotlin.test.*
 class NetBgToqueTest {
     private val kraw = ByteArray(32) { (it * 7 + 3).toByte() }
     private val A = "nxaaaaaaaa"; private val B = "nxbbbbbbbb"
-    private fun hasta(ms: Long, f: () -> Boolean): Boolean { val t0 = System.currentTimeMillis(); while (System.currentTimeMillis() - t0 < ms) { if (f()) return true; Thread.sleep(50) }; return f() }
+    private fun hasta(ms: Long = Hecho.TOPE_MS, f: () -> Boolean): Boolean = Hecho.espera(ms, f)
 
     /** Entre NetBg y el relé: `congela` deja las conexiones abiertas pero mudas en los dos sentidos (las nuevas funcionan). */
     private class Paso(destino: URI) {
@@ -62,42 +62,40 @@ class NetBgToqueTest {
     }
     // Por reflexión: con el NetBg de antes no existen
     private fun toqueFin(bg: NetBg, token: String, code: Int) { bg.javaClass.methods.firstOrNull { it.name == "toqueFin" }?.invoke(bg, token, code) }
-    private fun repasa(bg: NetBg): Boolean = try {
+    private fun repasa(bg: NetBg, contesta: Long = 1500L): Boolean = try {
         val k = Class.forName("com.nexo.ble.NetBgVida"); val m = k.methods.first { it.name == "repasa" }
-        m.invoke(k.getField("INSTANCE").get(null), bg, 500L, 1500L, null) as Boolean
+        m.invoke(k.getField("INSTANCE").get(null), bg, 500L, contesta, null) as Boolean
     } catch (e: ClassNotFoundException) { false }
 
     @Test fun elToqueQueNoSalioSeRepite() {
         val tok = "s1." + "T".repeat(40); val toques = CopyOnWriteArrayList<Long>()
-        var codigo = 503; var b: Banco? = null
+        var b: Banco? = null // el servicio falla las dos primeras veces y vuelve en la 3.ª (por cuenta, no por reloj)
         try {
-            b = Banco { _, t -> toques.add(System.currentTimeMillis()); val bg = b?.bg; if (bg != null) toqueFin(bg, t, codigo) }
+            b = Banco { _, t -> toques.add(System.currentTimeMillis()); val bg = b?.bg; if (bg != null) toqueFin(bg, t, if (toques.size < 3) 503 else 200) }
             b.bg.javaClass.methods.firstOrNull { it.name.startsWith("getToques") }?.invoke(b.bg)?.let { q -> q.javaClass.methods.first { it.name == "setEsperas" }.invoke(q, listOf(1000L, 1000L)) }
             b.bg.outboxSet(listOf(NetOutbox.Item("msj_100a", A, "{\"v\":1,\"type\":\"chat\",\"msgId\":\"msj_100a\"}", System.currentTimeMillis(), tok, "")), "", "https://sender.test/wake")
-            assertTrue(hasta(15000) { toques.size == 1 }, "primer toque: ${b.logs}")
-            assertTrue(hasta(15000) { toques.size >= 2 }, "con el servicio caído el toque no se repitió")
-            codigo = 200
-            val n = toques.size
-            assertTrue(hasta(15000) { toques.size == n + 1 }, "sale al volver el servicio")
+            assertTrue(hasta { toques.size >= 1 }, "primer toque: ${b.logs}")
+            assertTrue(hasta { toques.size >= 2 }, "con el servicio caído el toque no se repitió")
+            assertTrue(hasta { toques.size >= 3 }, "sale al volver el servicio")
             Thread.sleep(7000)
-            assertEquals(n + 1, toques.size, "salió: no se repite más")
+            assertEquals(3, toques.size, "salió: no se repite más")
         } finally { b?.fin() }
     }
 
     @Test fun conexionMudaSeRehaceConElRepasoDeLaAlarma() {
         val b = Banco()
         try {
-            assertTrue(hasta(10000) { b.manda("vivo0001"); b.avisos.contains("vivo0001") }, "escucha: ${b.logs}")
+            b.manda("vivo0001"); assertTrue(hasta { b.avisos.contains("vivo0001") }, "escucha: ${b.logs}")
             Thread.sleep(1000)
             val antes = b.paso.abiertas
             // sana: el repaso la comprueba y no la toca
-            repasa(b.bg); Thread.sleep(500)
+            assertFalse(repasa(b.bg, Hecho.TOPE_MS), "conexión sana: contesta el latido"); Thread.sleep(500)
             assertEquals(antes, b.paso.abiertas, "conexión sana: no se rehace")
             b.paso.congela()
             b.manda("dormido1")
             assertFalse(hasta(3000) { "dormido1" in b.avisos }, "la conexión está muda")
-            repasa(b.bg)
-            assertTrue(hasta(10000) { "dormido1" in b.avisos }, "tras el repaso de la alarma el mensaje no llegó: ${b.logs}")
+            assertTrue(repasa(b.bg), "el repaso rehace la muda")
+            assertTrue(hasta { "dormido1" in b.avisos }, "tras el repaso de la alarma el mensaje no llegó: ${b.logs}")
         } finally { b.fin() }
     }
 }

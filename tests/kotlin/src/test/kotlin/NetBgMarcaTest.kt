@@ -1,6 +1,7 @@
 import com.nexo.ble.NetBg
 import com.nexo.ble.NetBgRele
 import com.nexo.ble.NetBgSaved
+import com.nexo.ble.NetBgViejas
 import com.nexo.ble.WsClient
 import org.json.JSONArray
 import org.json.JSONObject
@@ -29,7 +30,7 @@ class NetBgMarcaTest {
             Thread { try { while (true) { val l = rd.readLine() ?: break; lines.add(l) } } catch (e: Exception) { } }.apply { isDaemon = true; start() }
         }
         fun send(s: String) { w.write(s + "\n"); w.flush() }
-        fun await(prefix: String, from: Int = 0, ms: Long = 20000): String {
+        fun await(prefix: String, from: Int = 0, ms: Long = Hecho.TOPE_MS): String {
             val t0 = System.currentTimeMillis()
             while (System.currentTimeMillis() - t0 < ms) {
                 for (i in from until lines.size) { val l = lines[i]; if (l.startsWith(prefix)) return l.removePrefix(prefix).trim() }
@@ -43,7 +44,7 @@ class NetBgMarcaTest {
     }
     private fun node(vararg args: String) = Proc(ProcessBuilder(listOf("node", helper.path) + args).redirectError(ProcessBuilder.Redirect.INHERIT).start())
 
-    private fun waitFor(ms: Long, ok: () -> Boolean): Boolean { val t0 = System.currentTimeMillis(); while (!ok() && System.currentTimeMillis() - t0 < ms) Thread.sleep(100); return ok() }
+    private fun waitFor(ms: Long = Hecho.TOPE_MS, ok: () -> Boolean): Boolean = Hecho.espera(ms, ok)
     private val A = "nxaaaaaaaa"; private val B = "nxbbbbbbbb"
 
     private inner class Mesa : AutoCloseable {
@@ -65,7 +66,8 @@ class NetBgMarcaTest {
             bg.setNet("wifi"); bg.start()
         }
         fun stat(i: Int): JSONObject = JSONArray(relay.ask("STATS", "STATS ")).getJSONObject(i)
-        fun oye(i: Int, ms: Long = 25000) = waitFor(ms) { stat(i).getInt("subs") == 1 }
+        fun rele(i: Int): NetBgRele = Hecho.reles(bg).first { it.url == urls[i] }
+        fun oye(i: Int, ms: Long = Hecho.TOPE_MS) = waitFor(ms) { stat(i).getInt("subs") == 1 }
         fun manda(id: String, only: List<Int>, ago: Int) {
             val o = JSONObject().put("from", A).put("to", B).put("toPk", pkB).put("ago", ago).put("only", JSONArray(only))
                 .put("p", JSONObject().put("type", "chat").put("msgId", id).put("content", "hola $id").toString())
@@ -80,12 +82,12 @@ class NetBgMarcaTest {
     @Test fun m1_loQueSoloTieneElReleQueSeCayoLlegaAlVolver() = Mesa().use { m ->
         m.arranca(System.currentTimeMillis() - 3_600_000)
         assertTrue(m.oye(0) && m.oye(1), "escucha los 2")
-        m.manda("dm1", listOf(0, 1), 60); assertTrue(waitFor(10000) { "dm1" in m.got }, "dm1: ${m.got}")
+        m.manda("dm1", listOf(0, 1), 60); assertTrue(waitFor { "dm1" in m.got }, "dm1: ${m.got}")
         m.cae(0); m.vuelve(0)
         m.manda("solo0", listOf(0), 20)
-        m.manda("nuevo", listOf(1), 0); assertTrue(waitFor(10000) { "nuevo" in m.got }, "nuevo: ${m.got}")
+        m.manda("nuevo", listOf(1), 0); assertTrue(waitFor { "nuevo" in m.got }, "nuevo: ${m.got}")
         assertTrue(m.oye(0), "el 1.º se vuelve a oír")
-        assertTrue(waitFor(8000) { "solo0" in m.got }, "lo que solo guardaba el relé caído: ${m.got}")
+        assertTrue(waitFor { "solo0" in m.got }, "lo que solo guardaba el relé caído: ${m.got}")
         assertEquals(1, m.got.count { it == "dm1" }, "sin repetir avisos: ${m.got}")
     }
 
@@ -93,10 +95,10 @@ class NetBgMarcaTest {
         m.cae(0)
         m.arranca(System.currentTimeMillis() - 3_600_000)
         assertTrue(m.oye(1), "escucha el 2.º")
-        m.manda("nuevo", listOf(1), 0); assertTrue(waitFor(10000) { "nuevo" in m.got }, "nuevo: ${m.got}")
+        m.manda("nuevo", listOf(1), 0); assertTrue(waitFor { "nuevo" in m.got }, "nuevo: ${m.got}")
         m.vuelve(0); m.manda("solo0", listOf(0), 600)
         assertTrue(m.oye(0), "el 1.º se oye al volver")
-        assertTrue(waitFor(8000) { "solo0" in m.got }, "lo que solo guardaba el caído al empezar: ${m.got}")
+        assertTrue(waitFor { "solo0" in m.got }, "lo que solo guardaba el caído al empezar: ${m.got}")
     }
 
     @Test fun m3_laAppLoOiaConRetraso() = Mesa().use { m ->
@@ -104,7 +106,7 @@ class NetBgMarcaTest {
         m.manda("solo0", listOf(0), 600); m.manda("visto1", listOf(1), 600)
         m.arranca(now, JSONObject().put(m.urls[0], now - 1_800_000).put(m.urls[1], now))
         assertTrue(m.oye(0) && m.oye(1), "escucha los 2")
-        assertTrue(waitFor(8000) { "solo0" in m.got }, "la app oyó al 1.º hasta hace 30 min: ${m.got}")
+        assertTrue(waitFor { "solo0" in m.got }, "la app oyó al 1.º hasta hace 30 min: ${m.got}")
         assertFalse("visto1" in m.got, "al que iba al día no se le pide de más: ${m.got}")
     }
 
@@ -115,7 +117,7 @@ class NetBgMarcaTest {
         m.manda("abierto", listOf(0, 1), 600); val id = m.ultimoId()
         m.manda("solo0", listOf(0), 500)
         m.arranca(now, JSONObject().put(m.urls[0], now - 1_800_000).put(m.urls[1], now), JSONObject().put(id, now - 600_000))
-        assertTrue(waitFor(15000) { "solo0" in m.got }, "lo que faltaba: ${m.got}"); Thread.sleep(500)
+        assertTrue(waitFor { "solo0" in m.got }, "lo que faltaba: ${m.got}"); Thread.sleep(500)
         assertEquals(listOf("solo0"), m.got.toList(), "lo ya abierto no se avisa otra vez")
     }
 
@@ -129,11 +131,12 @@ class NetBgMarcaTest {
         m.arranca(System.currentTimeMillis() - 3_600_000)
         assertTrue(m.oye(0) && m.oye(1), "escucha los 2")
         val t0 = m.stat(0).getInt("tries"); assertEquals(6, t0, "al empezar: Ana (hoy y ayer) y mi buzón de solicitudes (hoy y los 3 días anteriores, F-176)")
-        m.manda("vivo", listOf(0), 0); assertTrue(waitFor(10000) { "vivo" in m.got }); Thread.sleep(6000) // una vuelta del bucle: consta que lo de ayer se oyó
-        m.cae(0); m.vuelve(0); assertTrue(m.oye(0), "se vuelve a oír"); Thread.sleep(6000)
+        m.manda("vivo", listOf(0), 0); assertTrue(waitFor { "vivo" in m.got })
+        assertTrue(waitFor { Hecho.oyoLoDeAyer(m.bg, m.rele(0)) && !NetBgViejas.toca(m.urls[0], System.currentTimeMillis()) }, "consta que lo de ayer y lo de antes se oyó: ${m.logs}")
+        m.cae(0); m.vuelve(0); assertTrue(m.oye(0), "se vuelve a oír"); waitFor { m.stat(0).getInt("tries") - t0 >= 3 }; Thread.sleep(6000) // y en la vuelta siguiente, ni una más
         val cerca = System.currentTimeMillis() % 86_400_000L < 900_000L // recién cambiado el día sí toca otra vez
         if (!cerca) assertEquals(3, m.stat(0).getInt("tries") - t0, "al volver, sin lo de ayer de Ana ni las solicitudes de antes de ayer (una vez al día)")
-        m.manda("luego", listOf(0), 0); assertTrue(waitFor(10000) { "luego" in m.got }, "lo de hoy, como siempre: ${m.got}")
+        m.manda("luego", listOf(0), 0); assertTrue(waitFor { "luego" in m.got }, "lo de hoy, como siempre: ${m.got}")
     }
     // F-152: con más de 40, las de los chats recientes (las primeras de la lista) y a los 8 s las demás; antes, de la 41 en adelante, ninguna
     @Test fun u7_conMasDe40SeFirmanTodasPorTandas() {
@@ -181,17 +184,20 @@ class NetBgMarcaTest {
     }
 
     @Test fun f33_limiteDeIdentificarseNoEsDePublicarYVuelve() = Mesa().use { m ->
-        m.relay.ask("{\"authlim\":0,\"ms\":8000}", "AUTHLIM ")
+        m.relay.ask("{\"authlim\":0,\"ms\":3600000}", "AUTHLIM ")
         m.arranca(System.currentTimeMillis() - 3_600_000)
         assertTrue(m.oye(1), "escucha el 2.º")
-        assertTrue(waitFor(5000) { m.stat(0).getInt("tries") > 0 }, "se identifica en el 1.º: ${m.logs}")
-        Thread.sleep(1000)
-        val n = m.stat(0).getInt("tries")
+        assertTrue(waitFor { m.stat(0).getInt("tries") >= 6 }, "se identifica en el 1.º: ${m.logs}") // las 6 van juntas
+        assertTrue(waitFor { m.logs.any { "limita la identificación" in it } }, "nota el límite: ${m.logs}")
+        val n = m.stat(0).getInt("tries"); val pasa = m.rele(0).authHasta(0L)
         assertTrue(m.bg.pausesForApp().isEmpty(), "identificarse de más no es un límite de publicar: ${m.logs}")
-        Thread.sleep(5000)
-        assertEquals(n, m.stat(0).getInt("tries"), "durante el límite no se vuelve a identificar: ${m.logs}")
-        assertTrue(m.oye(0, 60000), "pasado el límite, el 1.º se vuelve a oír: ${m.logs}")
-        m.manda("solo0", listOf(0), 0); assertTrue(waitFor(8000) { "solo0" in m.got }, "y llega lo suyo: ${m.got}")
+        repeat(5) { // cada medida vale si acabó antes de que pase su límite
+            Thread.sleep(1000); val x = m.stat(0).getInt("tries")
+            if (System.currentTimeMillis() < pasa) assertEquals(n, x, "durante el límite no se vuelve a identificar: ${m.logs}")
+        }
+        m.relay.ask("{\"authlim\":0,\"ms\":0}", "AUTHLIM ")
+        assertTrue(m.oye(0, 120000), "pasado el límite, el 1.º se vuelve a oír: ${m.logs}")
+        m.manda("solo0", listOf(0), 0); assertTrue(waitFor { "solo0" in m.got }, "y llega lo suyo: ${m.got}")
         assertEquals(0, JSONArray(m.relay.ask("PUBS", "PUBS ")).getJSONObject(0).getInt("no"), "nada rechazado")
     }
 }

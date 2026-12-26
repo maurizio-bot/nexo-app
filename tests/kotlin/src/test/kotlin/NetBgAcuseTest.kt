@@ -40,13 +40,12 @@ class NetBgAcuseTest {
         fun acuses(): List<String> {
             lines.removeIf { it.startsWith("EVENTS ") }
             w.write("DUMP\n"); w.flush()
-            val t0 = System.currentTimeMillis()
-            while (lines.none { it.startsWith("EVENTS ") } && System.currentTimeMillis() - t0 < 5000) Thread.sleep(20)
+            Hecho.espera { lines.any { it.startsWith("EVENTS ") } }
             val evs = JSONArray(lines.last { it.startsWith("EVENTS ") }.removePrefix("EVENTS "))
             return (0 until evs.length()).mapNotNull { NetBg.open(kraw, "nxbbbbbbbb", "nxaaaaaaaa", evs.getJSONObject(it).getString("content")) }
                 .mapNotNull { try { JSONObject(it.getString("p")) } catch (e: Exception) { null } }.filter { it.optString("type") == "ack" }.map { it.getString("msgId") }
         }
-        fun hasta(ms: Long = 10000, f: () -> Boolean): Boolean { val t0 = System.currentTimeMillis(); while (System.currentTimeMillis() - t0 < ms) { if (f()) return true; Thread.sleep(50) }; return false }
+        fun hasta(ms: Long = Hecho.TOPE_MS, f: () -> Boolean): Boolean = Hecho.espera(ms, f)
         // «testigo»: un mensaje suelto mandado DESPUÉS; con su aviso dado, lo de antes ya pasó por el nativo
         fun testigo(id: String) { manda("{\"type\":\"chat\",\"msgId\":\"$id\"}", id); assertTrue(hasta { id in avisos }, "el testigo $id no llegó: $avisos") }
         fun fin() { bg.stop(); try { w.close() } catch (e: Exception) { }; p.destroy() }
@@ -93,7 +92,7 @@ class NetBgAcuseTest {
     @Test fun buzonLlenoNoTiraLoConfirmado() {
         val dir = tmp(); val b = Banco(NetForApp(File(dir, NetForApp.FILE), maxCount = 2))
         try {
-            b.testigo("lleno1"); b.testigo("lleno2"); b.testigo("lleno3"); Thread.sleep(800)
+            b.testigo("lleno1"); b.testigo("lleno2"); b.testigo("lleno3"); b.hasta { b.acuses().containsAll(listOf("lleno1", "lleno2")) }; Thread.sleep(800)
             assertEquals(listOf("lleno1", "lleno2"), b.acuses().sorted(), "✓✓ solo de lo que está en disco")
             assertEquals(2, NetForApp(File(dir, NetForApp.FILE)).size(), "lo confirmado sigue en disco")
             assertEquals(3, b.bg.drainForApp().size, "y los tres pasan a la app")

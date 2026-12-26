@@ -19,9 +19,9 @@ class NetBgUnaTest {
         val bg = NetBg({ _, _, msgId, _, _, _ -> got.add(msgId) }, { log.add(it) }, { _, _ -> })
         fun configura(n: Int) = bg.configure("nxbbbbbbbb", listOf(url), System.currentTimeMillis() - 60_000, (0 until n).map { NetBg.Contact(nx(it), "C$it", kraw(it)) })
         fun manda(i: Int, id: String) { w.write("{\"kraw\":\"${Secp256k1.hex(kraw(i))}\",\"from\":\"${nx(i)}\",\"to\":\"nxbbbbbbbb\",\"body\":{\"t\":1,\"p\":\"x\",\"n\":\"$id\"}}\n"); w.flush() }
-        fun llega(id: String): Boolean { val t0 = System.currentTimeMillis(); while (id !in got && System.currentTimeMillis() - t0 < 8000) Thread.sleep(50); return id in got }
+        fun llega(id: String): Boolean = Hecho.espera { id in got }
         try {
-            configura(26); bg.start(); Thread.sleep(2500)
+            configura(26); bg.start(); assertTrue(Hecho.escucha(bg), "no escucha: $log")
             manda(25, "m1"); assertTrue(llega("m1"), "el último de los 26: $log")
             configura(27); Thread.sleep(500); manda(26, "m2"); assertTrue(llega("m2"), "el añadido después: $log")
             assertTrue(log.none { "limita la identificación" in it }, "sin pausa: $log")
