@@ -5,7 +5,7 @@
  * PORQUÉ: antes tocar a un miembro abría su chat directo (o solo «Agregar»); la tarjeta deja elegir sin salir del grupo.
  * Vive encima de todo (también de «Información», que es una pantalla completa); atrás o tocar fuera la cierra.
  */
-import { nombreO } from './sin_nombre.js'; // F-221
+import { nombreO } from './i18n.js'; // F-221
 import { ofreceDesbloquear } from './bloqueo_ui.js'; // F-104
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { t } from './i18n.js';

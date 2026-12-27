@@ -12,7 +12,7 @@
  *   (estados_screen.js). Aquí quedan el visor y «Mis estados»; publicar (la ventana «Mi estado») está en estados_compose.js
  *   desde la reestructuración del 17-11. La pantalla los abre con lo que se exporta abajo.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { sinOcultos, ocultoMudo } from './chats_ocultos.js'; // D-11
 import { corta } from './corta.js'; // F-167
 import { _getBLEContacts, _normId, _saveBLEContacts } from './ble_helpers.js';

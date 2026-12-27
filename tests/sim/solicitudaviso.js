@@ -103,7 +103,7 @@ const VOSEO = /(^|[^a-záéíóúüñ])(mirá|confirmá|tocá|aceptá|abrí|pod�
   obs.disconnect();
   r.S2_ok = r.S2_en_bandeja_s !== null && r.S2_en_bandeja_s <= 3;
   r.S2_aviso = toastS2.filter((x) => /👋|✅/.test(x));
-  const nameA = (B.bi.pendingRequests().find((x) => x.id === idA) || {}).name || idA.toUpperCase();
+  const nameA = (B.bi.pendingRequests().find((x) => x.id === idA) || {}).name || 'Alguien nuevo';
   r.S2_aviso_ok = r.S2_aviso.length === 1 && r.S2_aviso[0] === '👋 ' + nameA + ' quiere agregarte — mira «Solicitudes para ti»';
 
   // S3: tocar el aviso del teléfono (el nativo manda onNotificationOpened con el destino nexo_requests)
@@ -112,7 +112,7 @@ const VOSEO = /(^|[^a-záéíóúüñ])(mirá|confirmá|tocá|aceptá|abrí|pod�
   nB.emit('onNotificationOpened', { deviceId: 'nexo_requests', source: 'notification' });
   r.S3_abre_s = await waitFor(() => {
     const box = B.win.document.getElementById('ble-requests'), list = B.win.document.getElementById('ble-requests-list');
-    return panel.classList.contains('active') && box && box.style.display !== 'none' && list && list.textContent.indexOf(idA.toUpperCase()) >= 0;
+    return panel.classList.contains('active') && box && box.style.display !== 'none' && list && !!list.querySelector('.ble-req-row[data-id="' + idA.toLowerCase() + '"]') && list.textContent.indexOf(idA.toUpperCase()) < 0; // F-222: el ID no se enseña
   }, 8000);
   const rowTxt = (B.win.document.getElementById('ble-requests-list') || {}).textContent || '';
   r.S3_fila = rowTxt.slice(0, 120);
@@ -124,14 +124,14 @@ const VOSEO = /(^|[^a-záéíóúüñ])(mirá|confirmá|tocá|aceptá|abrí|pod�
   const p = B;
   for (const l of ['es', 'it', 'en', 'pt', 'fr']) {
     p.win.NEXO_FORCE_LANG = l;
-    const T = (await importSrc('ui/i18n/' + l + '.js')).default;
+    const T = (await importSrc('ui/i18n/' + l + '.js')).default, C = (await importSrc('ui/i18n/' + l + '_c.js')).default;
     const fire = (detail) => toastsOf(p, () => p.win.dispatchEvent(new p.win.CustomEvent('nexo:ble:reqIncoming', { detail })));
     const req = fire({ id: 'nx1a2b3c4d', name: 'Ana $& Co', count: 1, acc: false }); // «$&» tal cual (no es un patrón de replace)
     const acc = fire({ id: 'nx1a2b3c4e', name: 'Beto', count: 2, acc: true });
     const sinNombre = fire({ id: 'nx1a2b3c4f', name: '', count: 3, acc: false });
     const sinId = fire({ count: 0 }); // así avisan aceptar y eliminar
     const tr = (k, nm) => (typeof T[k] === 'string' ? T[k].split('{name}').join(nm) : '(falta la clave ' + k + ')');
-    const want = [tr('req_toast', 'Ana $& Co'), tr('req_toast_acc', 'Beto'), tr('req_toast', 'NX1A2B3C4F')];
+    const want = [tr('req_toast', 'Ana $& Co'), tr('req_toast_acc', 'Beto'), tr('req_toast', C.alguien_nuevo)]; // F-222: sin nombre, nunca el ID
     const ok = req.length === 1 && req[0] === want[0] && acc.length === 1 && acc[0] === want[1] && sinNombre.length === 1 && sinNombre[0] === want[2] && sinId.length === 0 && !VOSEO.test(req.concat(acc).join(' '));
     r.S4[l] = ok ? req[0] : { req, acc, sinNombre, sinId, want };
     s4ok = s4ok && ok;

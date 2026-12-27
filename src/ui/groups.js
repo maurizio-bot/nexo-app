@@ -20,7 +20,7 @@ import { vaultDeleteMessage, vaultLoadMessages, vaultPatchMessage } from '../vau
 import { _failStatus, _getBLEContacts, _isBLEContact } from './ble_helpers.js';
 import { vaultContactosLeidos } from '../vault/vault_contacts.js'; import { retGuarda } from './rx_retenidos.js';
 import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
-import { nombreO } from './sin_nombre.js'; import { getContactProfile } from './profile_share.js'; // F-221
+import { nombreO } from './i18n.js'; import { getContactProfile } from './profile_share.js'; // F-221
 import { t } from './i18n.js'; import { myDisplayName } from './display_name.js'; // D-1
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe

@@ -14,7 +14,7 @@
  * Se guarda en este teléfono (localStorage, lectura al instante desde el primer paquete) y la parte nativa lo guarda cifrado.
  */
 // Sin dependencias de la interfaz (lo importan también net_link y ble_send); lo de pantalla está en bloqueo_ui.js
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { storeGuard } from '../vault/carga_segura.js';
 import { t } from './i18n.js';
 

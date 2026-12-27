@@ -8,7 +8,7 @@
  *  - secondAvatar: el segundo participante, pequeño, junto al primero;
  *  - mergeKey: lo que se puede unir ahora (para rehacer los botones solo si cambia).
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { ponLetrero } from './toast.js';
 import { _normId } from './chat_format.js';

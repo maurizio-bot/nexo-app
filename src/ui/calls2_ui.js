@@ -6,7 +6,7 @@
  * Contestar / Rechazar; en curso: Silenciar, Cámara (videollamada), Colgar. Con la app en segundo plano o cerrada, el aviso de llamada
  * del teléfono, en su propio aviso (F-29).
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { callButton, ensureCallStyle, fitCallLabels, syncCallSplit, callCount, holdLabel, holdButton, replyButton, mergeButton, notifyIncoming, clearCallNotif, checkCallAction } from './calls_ui.js';
 import { callingLabel, mergeKey, confNotice, callShownName, callToast } from './call_join_ui.js';
 import { bridgeOf } from './call_bridge.js';

@@ -3,7 +3,7 @@
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { redRele } from '../core/diag/uso_red.js';
 import { _rnd, _relayHost, RELAY_PROBE_ID, BLOB_KIND, KIND, SEND_SILENT_MS } from './net_link_shared.js';
-var OCUPA_B = 2048, OCUPA_MAX_MS = 60000, SUBE_MIN_BPS = 4096, SUBE_TAPA_MS = 30000;
+var OCUPA_B = 2048, OCUPA_MAX_MS = 60000, SUBE_MIN_BPS = 4096, SUBE_TAPA_MS = 30000, TEXTO_B = 8192;
 export var SUBE_MAX_MS = 90000;
 var LADO_ABRE_MS = 15000, LADO_OYE_MS = 5000, LADO_MIRA_MS = 5000, LADO_MIDE_N = 30, LADO_MIDE_VALE_MS = 10000, LADO_MARGEN = 1.5, LADO_NO_MS = 15000, LADO_SORDO_MS = 3000, LADO_ATRAS_S = 120;
 export var LADO_ESPERA_MS = 2000; // lo que un texto espera, tras los 5 s, a que abra la conexión de al lado
@@ -19,9 +19,9 @@ export const netLento = {
     self.relays.forEach(function(r) { bs.set(r, r._rxB || 0); });
     return function() {
       var n = self._rxB || 0, si = (n - b >= OCUPA_B || self._subiendo()) && Date.now() - t0 < OCUPA_MAX_MS, propia = false; b = n;
-      rs.forEach(function(r) { if ((r._sube && r._sube.n > 0) || (r._rxB || 0) - (bs.get(r) || 0) >= OCUPA_B) propia = true; bs.set(r, r._rxB || 0); });
+      rs.forEach(function(r) { if ((r._sube && r._sube.n > 0) || self._textoCola([r]).b >= TEXTO_B || (r._rxB || 0) - (bs.get(r) || 0) >= OCUPA_B) propia = true; bs.set(r, r._rxB || 0); });
       if (!si || propia) return si;
-      var otros = Array.from(self.relays.values()).filter(function(r) { return r.open && r.ws && !r.gw && !(r._sube && r._sube.n > 0) && rs.indexOf(r) < 0; });
+      var otros = Array.from(self.relays.values()).filter(function(r) { return r.open && r.ws && !r.gw && !(r._sube && r._sube.n > 0) && self._textoCola([r]).b < TEXTO_B && rs.indexOf(r) < 0; });
       if (otros.some(function(r) { return (r.sacaAt || 0) >= t0; })) return false;
       if (!pedido && otros.length) { pedido = true; self._sendProbe(otros.slice(0, 2), t0, function() {}); }
       return true;
@@ -35,6 +35,25 @@ export const netLento = {
     if (this._ladoBps && Date.now() - this._ladoBpsAt < SUBE_MAX_MS) t = Math.max(t, LADO_MARGEN * p / this._ladoBps);
     return Math.min(SUBE_MAX_MS, Math.round(t));
   },
+  // Los textos largos (una calcomanía propia, un mensaje largo: van en trozos) también llenan la subida sin ningún archivo de por medio: se apunta lo que
+  // sale por cada conexión (la de siempre y la de al lado) y se quita al contestarse. Un relé contesta en orden: lo de antes de esa respuesta ya salió.
+  _colaPon(r, id, b, w) { var c = r._cola || (r._cola = []); c.push({ id: id, b: b || 0, w: w, t: Date.now() }); if (c.length > 400) c.shift(); },
+  _colaSale(r, id) {
+    var w = r._oyeLado || r.ws, c = r._cola, i = c ? c.findIndex(function(x) { return x.id === id && x.w === w; }) : -1; if (i < 0) return;
+    r._cola = c.filter(function(x, k) { return k > i || x.w !== w; }); r._colaAv = Date.now();
+  },
+  // b: lo que falta por contestar en las conexiones que siguen vivas; at: desde cuándo no avanza
+  _textoCola(rs) {
+    var b = 0, at = 0, prim = Infinity;
+    rs.forEach(function(r) {
+      if (!r._cola || r.gw) return;
+      r._cola = r._cola.filter(function(x) { return x.w && (x.w === r.ws || (r.lado && x.w === r.lado.ws)); });
+      r._cola.forEach(function(x) { b += x.b; prim = Math.min(prim, x.t); }); if (r._cola.length) at = Math.max(at, r._colaAv || 0);
+    });
+    return { b: b, at: b ? Math.max(at, prim) : 0 };
+  },
+  // ¿Hay bastante texto en cola para que tarde en contestarse, y aún va a tiempo? Con menos de TEXTO_B, no: se decide como siempre
+  _textoSube(rs) { var c = this._textoCola(rs || Array.from(this.relays.values())); return c.b >= TEXTO_B && Date.now() - c.at < Math.min(SUBE_TAPA_MS, c.b * 1000 / SUBE_MIN_BPS); },
   // La conexión de al lado: una por relé, solo con duda y solo para lo urgente (los sobres; nunca trozos, y no pide lo atrasado: no llega nada repetido).
   // Al abrir manda lo que esperaba y dos preguntas mínimas seguidas, la segunda de unos 2 KB: lo que tarda de más esa es el ritmo de la línea AHORA, y
   // con él se sabe cuánto puede tardar de verdad lo que la vieja tiene a medias. Si la vieja contesta, se cierra la nueva; si no, la nueva ocupa su
@@ -78,7 +97,7 @@ export const netLento = {
   },
   // ¿Alguna abrió (o ya ocupa el sitio)?
   _ladoAbrio(rs, desde) { return rs.some(function(r) { return r.lado ? r.lado.abierta : (r.ladoNoAt || 0) < desde; }); },
-  _ladoManda(r, L, arr) { try { var s = JSON.stringify(arr); L.ws.send(s); redRele(r, s, true); return true; } catch (e) { return false; } },
+  _ladoManda(r, L, arr) { try { var s = JSON.stringify(arr); L.ws.send(s); redRele(r, s, true); if (arr[0] === 'EVENT') this._colaPon(r, arr[1].id, s.length, L.ws); return true; } catch (e) { return false; } },
   // Lo que se manda a un relé con una conexión al lado abierta: los sobres, por ella
   _ladoLleva(r, arr) {
     var L = r.lado; if (!L || !L.abierta || arr[0] !== 'EVENT' || !arr[1] || arr[1].kind === BLOB_KIND) return false;
@@ -94,7 +113,7 @@ export const netLento = {
     if (m[0] === 'OK') {
       if (!m[2] && /^auth-required/i.test(String(m[3] || ''))) return;
       L.oyeAt = now;
-      var a = [r.okAt, r.probeOkAt, r.sacaAt, r.rxAt]; this._onRelayMsg(r.url, r, data); // la respuesta no dice nada de la vieja
+      var a = [r.okAt, r.probeOkAt, r.sacaAt, r.rxAt]; r._oyeLado = L.ws; try { this._onRelayMsg(r.url, r, data); } finally { r._oyeLado = null; } // la respuesta no dice nada de la vieja
       r.okAt = a[0]; r.probeOkAt = a[1]; r.sacaAt = a[2]; r.rxAt = a[3]; r.ladoOkAt = now;
       return;
     }
@@ -112,7 +131,13 @@ export const netLento = {
     this._ladoManda(r, L, ['REQ', L.sub, { kinds: [KIND], '#p': r.subPs, since: Math.floor(Math.max(now - LADO_ATRAS_S * 1000, Math.min(L.t0, r.rxAt || L.t0)) / 1000) - 30 }]);
   },
   // Hasta cuándo puede tardar lo que la vieja tiene a medias, con el ritmo medido
-  _ladoHasta(r) { var s = r._sube; return s && s.n > 0 && this._ladoBps ? Math.min(s.at + LADO_MARGEN * (this._subeB || 0) * 1000 / this._ladoBps, s.at + SUBE_MAX_MS) : 0; },
+  _ladoHasta(r) {
+    var s = r._sube, bps = this._ladoBps, h = 0; if (!bps) return 0;
+    if (s && s.n > 0) h = Math.min(s.at + LADO_MARGEN * (this._subeB || 0) * 1000 / bps, s.at + SUBE_MAX_MS);
+    var suyo = this._textoCola([r]); if (suyo.b < TEXTO_B) return h;
+    var c = this._textoCola(Array.from(this.relays.values())); // la línea es una: lo de todos hace la misma cola
+    return Math.max(h, suyo.at + Math.min(SUBE_MAX_MS, LADO_MARGEN * c.b * 1000 / bps));
+  },
   _ladoJuzga(r, L) {
     if (r.lado !== L) return;
     var self = this, now = Date.now(), otra = function(ms) { clearTimeout(L.t); L.t = setTimeout(function() { self._ladoJuzga(r, L); }, Math.max(200, ms)); };
@@ -120,7 +145,7 @@ export const netLento = {
       if (now - L.abreAt < LADO_OYE_MS * 2 && Array.from(L.evs.keys()).some(function(id) { return r.waits.has(id); })) { otra(1000); return; }
       self._ladoFin(r); return;
     }
-    var sube = r._sube && r._sube.n > 0, midiendo = L.pg && sube && now - r._sube.at < SUBE_MAX_MS; // la respuesta a los 2 KB aún no llega: la línea va muy lenta
+    var archivo = r._sube && r._sube.n > 0, tx = self._textoCola([r]), sube = archivo || tx.b >= TEXTO_B, midiendo = L.pg && sube && now - (archivo ? r._sube.at : tx.at) < SUBE_MAX_MS; // la respuesta a los 2 KB aún no llega: la línea va muy lenta
     if (!L.oyeAt) { if ((sube && now - L.abreAt < LADO_OYE_MS * 3) || L.ocupa()) otra(LADO_MIRA_MS); else self._ladoFalla(r, L); return; } // abre y tampoco contesta: con la bajada ocupada, su respuesta también hace cola
     var b = (r._rxB || 0) - L.rx;
     if ((b > 0 || now - (r.rxAt || 0) < 2000) && now - (L.rxAt || L.t0) < LADO_MIRA_MS) { otra(LADO_MIRA_MS - now + (L.rxAt || L.t0)); return; }
@@ -168,5 +193,5 @@ export const netLento = {
     var L = r.lado; if (!L || !L.abierta) return null;
     r.lado = null; clearTimeout(L.t); if (L.sub) this._ladoManda(r, L, ['CLOSE', L.sub]); r._ladoReto = L.auth; return L.ws;
   },
-  _subiendo() { return (this._subeB || 0) > 0 && Date.now() - this._subeAv < Math.min(SUBE_TAPA_MS, this._subeTarda()); },
+  _subiendo() { return this._textoSube() || (this._subeB || 0) > 0 && Date.now() - this._subeAv < Math.min(SUBE_TAPA_MS, this._subeTarda()); },
 };

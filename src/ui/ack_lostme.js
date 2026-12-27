@@ -8,7 +8,7 @@
  *  2. si sigue pasando (3 veces en 10 min), se avisa UNA vez al día al usuario, en claro: que el otro no lo tiene como contacto y qué hacer.
  * Pura la decisión (lostMeStep): prueba lostme.js.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 
 export var LOSTME_WINDOW_MS = 600000, LOSTME_KX_EVERY_MS = 600000, LOSTME_TELL_AFTER = 3, LOSTME_TELL_EVERY_MS = 86400000;

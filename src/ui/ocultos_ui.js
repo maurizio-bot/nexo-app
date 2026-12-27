@@ -1,7 +1,7 @@
 // ocultos_ui.js — D-11 (dueño 25-12, segundo boceto): «Ocultar chat» (dónde y qué se dibuja, dos veces), el dibujo que los abre y la pantalla
 // «Solo tú». La de ocultar es siempre igual, haya o no ocultos. Al abrir, el trazo no se ve y uno malo no dice nada: el toque hace lo de siempre
 // (aquí solo se mira pasar el dedo, nunca se detiene). «Solo tú» se cierra al salir de ella o de la app.
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { trazoCodigo } from '../core/trazo_codigo.js';
 import { ocultarChat, abrirOcultos, cambiarDibujo, cerrarOcultos, ocultosAbiertos, mostrarChat, olvidarOcultos, vibrarAvisos, ocultoVibra, esOculto, quitarOculto, salidaPropia, fueSalidaPropia } from './chats_ocultos.js';

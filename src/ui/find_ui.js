@@ -10,7 +10,7 @@
  *  - «Pantalla de luz»: la pantalla parpadea en colores con tu nombre, para que te vean entre la gente.
  * Datos y cuentas: find_near.js.
  */
-import { nombreO } from './sin_nombre.js'; // F-221
+import { nombreO } from './i18n.js'; // F-221
 import { alVerse } from './freno_vista.js'; // F-191
 import { t, getLang } from './i18n.js';
 import { scanPedir, scanSoltar, scanRelanzar } from '../core/scan_usuario.js';

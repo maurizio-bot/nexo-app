@@ -12,7 +12,7 @@
  * Solo se pide a quien dice entenderlo (kx «wp»). Quien lo recibe lo enseña solo si es un contacto suyo, no bloqueado, con enlace directo, y
  * como mucho una vez cada PIDE_CADA_MS por contacto. El texto lo pone cada teléfono: por el aire no viaja ninguno.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { ocultoMudo } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { isBlocked } from './bloqueo.js';

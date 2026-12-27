@@ -1,4 +1,4 @@
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { esNotas, abrirNotas } from './notas.js'; // D-2
 import { createRelay } from './ble_relay.js';
 import { createWifiDirect } from './wifi_direct.js';

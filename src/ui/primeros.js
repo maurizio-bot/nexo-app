@@ -16,7 +16,7 @@
  *  - PISTA (#8): la primera vez que se abre un chat, sus gestos; desde 01-12 en pistas.js (archivo común de pistas de primer uso).
  * Prueba: tests/sim/primeros.js (recorrido completo, #12).
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { isBlocked } from './bloqueo.js'; import { openBlockSheet } from './bloqueo_ui.js'; // F-104
 import { esOculto } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';

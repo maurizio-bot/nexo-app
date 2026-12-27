@@ -617,7 +617,7 @@ class NetBg(
             try { spool?.pendingAcks()?.forEach { (nx, a) -> synchronized(lock) { contacts.firstOrNull { it.nx == nx && !NetBgGrp.solo(it) } }?.let { publishBlockAck(it, a, null) } } } catch (e: Throwable) { }
             sinSalida(list); list.forEach { it.viejaTarda(NetBgRele.reloj()) }
             if (now - lastPing > 60000) { list.forEach { it.ws?.ping() }; lastPing = now; MedidaRed.latido() }
-            NetBgPres.tick(now, netType == "wifi") { publishEvent(it, null, true) } // F1 E3: con la app oculta, el aviso de presencia (subllave certificada)
+            NetBgFicha.contesta(me, now, MutedChats::isBlocked, ::fichaSale); NetBgPres.tick(now, netType == "wifi") { publishEvent(it, null, true) } // F1 E3: con la app oculta, el aviso de presencia (subllave certificada)
             mira(); synchronized(lock) { if (running && g == gen && c0 == cambios) try { lock.wait(5000) } catch (e: InterruptedException) { } }
         }
     }
@@ -862,8 +862,8 @@ class NetBg(
     // Al registro: el NEXO ID, nunca el contenido.
     private fun onReqEvent(ev: JSONObject, ts: Long) {
         // Seguridad 07-12: una solicitud SELLADA con mi clave (enlace de invitación nuevo) solo la abre la app: se le guarda para cuando abra
-        if (ev.optString("content").startsWith("S1:")) { keepForApp(ev.toString()); log("Solicitud sellada: para la app"); return }
-        val r = openReq(me, ev.optString("content")) ?: return oido.pierde(ts, ev.optString("id")); if (MutedChats.isBlocked(r.from) && !known.containsKey(r.from) && contacts.none { it.nx == r.from }) { log("Solicitud de ${r.from} (bloqueado): descartada"); return } // F-104: por si la app aún no lo mandó en known (si va ahí, se guarda sin aviso y la app la descarta)
+        if (ev.optString("content").startsWith("S1:")) { keepForApp(ev.toString()); log("Solicitud sellada: para la app"); return } // F-222, abajo: preguntan quién soy
+        if (NetBgFicha.oye(me, ev.optString("content"), System.currentTimeMillis(), MutedChats::isBlocked, ::fichaSale)) return; val r = openReq(me, ev.optString("content")) ?: return oido.pierde(ts, ev.optString("id")); if (MutedChats.isBlocked(r.from) && !known.containsKey(r.from) && contacts.none { it.nx == r.from }) { log("Solicitud de ${r.from} (bloqueado): descartada"); return } // F-104: por si la app aún no lo mandó en known (si va ahí, se guarda sin aviso y la app la descarta)
         keepForApp(ev.toString())
         if (ts < reqSince) return
         if (known.containsKey(r.from) || contacts.any { !it.gm && it.nx == r.from }) { log("Solicitud de ${r.from}: ya es contacto: sin aviso"); return }
@@ -939,7 +939,7 @@ class NetBg(
         for (r in open) try { if (sendTo(r, frame)) sent = true } catch (e: Exception) {}
         return sent
     }
-    private fun pTagOf(ev: JSONObject): String? = try { val t = ev.optJSONArray("tags"); (0 until (t?.length() ?: 0)).map { t!!.optJSONArray(it) }.firstOrNull { it != null && it.optString(0) == "p" }?.optString(1) } catch (e: Exception) { null }
+    private fun fichaSale(para: String, b64: String) = publishEvent(NetBgFicha.sobre(para, b64, System.currentTimeMillis()), null); private fun pTagOf(ev: JSONObject): String? = try { val t = ev.optJSONArray("tags"); (0 until (t?.length() ?: 0)).map { t!!.optJSONArray(it) }.firstOrNull { it != null && it.optString(0) == "p" }?.optString(1) } catch (e: Exception) { null }
     private fun sendTo(r: NetBgRele, frame: String): Boolean {
         if (r.ws?.send(frame) != true) return false
         synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) }; return true

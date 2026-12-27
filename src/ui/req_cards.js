@@ -10,7 +10,7 @@
  */
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { haptic } from './haptics.js';
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
 import { miraVista } from './req_vistas.js'; // F-176
@@ -71,7 +71,7 @@ export function greetHint(id, name) {
 /** Una solicitud de contacto: foto, nombre, aviso de impostor, datos enmascarados, Aceptar / Rechazar / Bloquear. */
 export function requestRow(self, req) {
   var row = document.createElement('div');
-  row.className = 'ble-req-row';
+  row.className = 'ble-req-row'; row.dataset.id = String(req.id || '').toLowerCase();
   row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px;border-radius:var(--nx-radius);margin:2px 0;';
   var info = document.createElement('div'); info.style.cssText = 'flex:1 1 calc(100% - 64px);min-width:0;'; // D-15b: los botones, debajo: a su lado dejaban el texto en una palabra por renglón
   var nm = document.createElement('div'); nm.className = 'ble-contact-name'; nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';

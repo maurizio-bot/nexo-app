@@ -4,7 +4,7 @@
  * contacto tiene Wi-Fi Direct.
  */
 
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';

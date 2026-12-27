@@ -35,7 +35,7 @@
 import { usoPaquete } from '../core/diag/uso_datos.js'; import { oidoFresco, OIDO_NET_MS, FUTURO_MS } from './presence_clock.js';
 import { GwLink, GW_FILE_MAX_B64 } from './gw_link.js';
 import { helperList } from './gw_helpers.js';
-import { isBlocked, blockedIds } from '../ui/bloqueo.js'; import { avisaPendientes } from '../ui/sin_mi.js'; import { netFicha } from './net_ficha.js'; // F-90; F-222
+import { isBlocked, blockedIds } from '../ui/bloqueo.js'; import { avisaPendientes } from '../ui/sin_mi.js'; import { nombreO, ES_ID } from '../ui/i18n.js'; // F-90; F-222
 import { fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { noNetStep, DEFAULT_RELAYS, SPARE_RELAYS, OWN_PUBLIC_BACKUP, OWN_BLOB_PAR, _relaySafe, _nid, _plugin, STATE_FILE, RELAY_BG_PROBE_MS, TICK_MS, _cat, _utf8, _scalar, _day, _reqScalar, _reqTagPub, UP_MS, RELAY_IDLE_PROBE_MS, netEventValid, _unb64, _reqAesKey, TTL_CHUNK, TTL_MSG, TTL_RT, _rnd, _b64, MAX_CONTENT, TTL_HELLO, _event, KIND, HELLO_MS, RELAY_PROBE_ID } from './net_link_shared.js';
 import { e2eIdentityDH, e2eMyPublicKey, e2eSealAnon } from '../vault/e2e_crypto.js';
@@ -66,7 +66,7 @@ var ENTRY_MS = 600000;        // 06-12: volver tras ≥ 10 min fuera = entrada n
 var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, como mucho uno cada 20 s por contacto
 // Fase 1b (29-11): juntar paquetes ligeros en un sobre (contrato B.4.3). El sobre juntado queda por debajo de lo «pesado» (4000 car. cifrados).
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
-import { netReq, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
+import { netReq, netFicha, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
 import { nexoIdMatchesPk, _netHeldNx } from '../ui/ble_helpers.js'; // S8: llave oída/de la bandeja solo si el ID sale de ella
 import { tandasEnOrden } from './net_join_orden.js'; import { tandaIni, tandaVa, tandaFin } from './net_bgtanda.js'; // F-11b, F-73
 // F1 E1/#20: ¿oído hace poco, por reloj real? De módulo (no método): canReach/enGracia no dependen de `this.oidoAhora`.
@@ -606,7 +606,7 @@ export class NetLink {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
       var blq = isBlocked(nx), gs = this.ble && this.ble.groups; // F-135: de un bloqueado, solo lo del grupo que compartimos (gm, como un miembro que no es contacto); sin grupo, nada
       if (fxRevHas(nx) || (blq && !(gs && typeof gs._comparte === 'function' && gs._comparte(nx)))) continue; // bloqueo (24-11); Fénix fase 3: «No fue él» → internet en pausa con él: sin su clave la escucha nativa no abre sus sobres (ni aviso, ni llamada, ni ✓✓)
-      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || (cs[i].miembro ? nx.toUpperCase() : ''), kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repToV(nx) ? 1 : 0, rf: this._repFromV(nx) ? 1 : 0, gm: cs[i].miembro || blq ? 1 : 0 }); } catch (e) { falta = true; } // SEG-3: rep (le publico repartido) y rf (me publica repartido); (b)7: salvo «no llego»
+      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: nombreO(cs[i].name), kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repToV(nx) ? 1 : 0, rf: this._repFromV(nx) ? 1 : 0, gm: cs[i].miembro || blq ? 1 : 0 }); } catch (e) { falta = true; } // SEG-3: rep (le publico repartido) y rf (me publica repartido); (b)7: salvo «no llego»
     }
     // 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): la parte nativa también escucha mi
     // buzón de solicitudes en segundo plano y avisa. Para eso: todos mis contactos (NEXO ID y nombre: «ya es contacto» y el aviso de
@@ -614,7 +614,7 @@ export class NetLink {
     // la app ya no escucha su buzón (lo de antes ya lo recibió ella a la vista: sin aviso doble). Nada secreto: el buzón sale de mi ID.
     var me = this.me(), known = [], seenNx = {};
     var all = (this.ble && typeof this.ble.getBLEContacts === 'function') ? (this.ble.getBLEContacts() || []) : [];
-    all.forEach(function(c) { var nx = _nid(c && (c.nexoId || c.deviceUUID)); if (/^nx[0-9a-z]{8}$/.test(nx) && nx !== me && !seenNx[nx]) { seenNx[nx] = 1; known.push({ nx: nx, name: String(c.name || '') }); } });
+    all.forEach(function(c) { var nx = _nid(c && (c.nexoId || c.deviceUUID)); if (/^nx[0-9a-z]{8}$/.test(nx) && nx !== me && !seenNx[nx]) { seenNx[nx] = 1; known.push({ nx: nx, name: ES_ID.test(c.name) ? '' : String(c.name || '') }); } });
     blockedIds().forEach(function(nx) { if (!seenNx[nx] && nx !== me) { seenNx[nx] = 1; known.push({ nx: nx, name: '' }); } }); // bloqueo (24-11): sus solicitudes tampoco avisan
     var reqOut = ((this.ble && typeof this.ble._reqStore === 'function') ? this.ble._reqStore('nexo_req_out') : []).map(function(x) { return _nid(x && x.id); }).filter(function(nx) { return /^nx[0-9a-z]{8}$/.test(nx); });
     var reqSince = (this._hiddenAt && this.online()) ? this._hiddenAt - 120000 : 0;

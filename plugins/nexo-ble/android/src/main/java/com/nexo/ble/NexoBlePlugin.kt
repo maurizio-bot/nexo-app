@@ -986,7 +986,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
     @PluginMethod fun transcodePut(call: PluginCall) = transcodePutImpl(call)
     @PluginMethod fun transcodeVideo(call: PluginCall) = transcodeVideoImpl(call)
     @PluginMethod fun cancelTranscode(call: PluginCall) = cancelTranscodeImpl(call)
-    @PluginMethod fun gwRecip(call: PluginCall) = gwRecipImpl(call); @PluginMethod fun buscaGente(call: PluginCall) = buscaGenteImpl(call) // F-165 (PluginBusca.kt, apagado); F-150 (GwRecipHome.kt)
+    @PluginMethod fun gwRecip(call: PluginCall) = gwRecipImpl(call); @PluginMethod fun buscaGente(call: PluginCall) = buscaGenteImpl(call); @PluginMethod fun ficha(call: PluginCall) = fichaImpl(call) // F-222 (PluginFicha.kt); F-165 (PluginBusca.kt, apagado); F-150 (GwRecipHome.kt)
     @PluginMethod fun medirBusca(call: PluginCall) = medirBuscaImpl(call); @ActivityCallback private fun numeroMedido(call: PluginCall?, result: ActivityResult) = numeroMedidoImpl(call, result) // F-165, temporal (MedidaBuscarHome.kt)
 }
 

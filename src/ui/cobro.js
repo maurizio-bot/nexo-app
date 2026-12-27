@@ -4,7 +4,7 @@
  * "mensajería de cobros" (como una factura o un "Request to Pay"), así que no necesita licencia ni servidor; el cobro
  * viaja cifrado como cualquier mensaje (Bluetooth/Wi-Fi/Jump/internet). _sendAttachment lo da main.js con cobroUse().
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { _closeAttachMenu, _showPermissionError, _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';

@@ -2,10 +2,10 @@
  * enviadas.js — F-94 (dueño 23-12): la solicitud que mandé y aún no me aceptan SE VE en la lista de chats («Ana · Esperando que acepte»).
  * Antes la lista decía «Eres de los primeros en Nexbeat», como si no hubiera salido nada. Al aceptar, la fila deja paso al chat normal y,
  * si la solicitud fue por la invitación de un amigo, ese chat se abre con el saludo sugerido, una sola vez (primeros.js).
- * F-222: su nombre y su foto, en cuanto su teléfono dice quién es (ficha_id.js); el ID, solo al tocarla.
+ * F-222: su nombre y su foto, en cuanto su teléfono dice quién es (busca_gente.js); el ID, solo al tocarla.
  * Los datos son los de siempre (nexo_req_out, ble_links.js): aquí solo se dibujan. El nombre es el que traía el enlace: sin comprobar.
  */
-import { nombreO } from './sin_nombre.js'; import { fichaDe } from '../core/ficha_guardada.js'; import { fotoPon } from './busca_gente.js'; // F-222
+import { nombreO } from './i18n.js'; import { fichaDe } from '../net/net_req.js'; import { fotoPon } from './busca_gente.js'; // F-222
 import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
 import { _showInfoToast } from './ui_bits.js';

@@ -3,7 +3,7 @@
  * Dueño 27-12: sin opción de ocultarse («no es una cuestión que el usuario pueda decidir»: a quien se quita nadie lo encuentra). Al encontrar a
  * alguien se ven su nombre, su foto y una parte del número o del correo con que se le buscó.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { limpiaNombre } from './display_name.js';
 import { personAvatar } from './person_avatar.js';

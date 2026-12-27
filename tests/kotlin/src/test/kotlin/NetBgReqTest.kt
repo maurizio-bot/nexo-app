@@ -111,9 +111,9 @@ class NetBgReqTest {
             Hecho.espera { got.size >= 3 }
             Thread.sleep(1000)
             assertEquals(listOf(
-                "nxaaaaaaaa|req|Luis||NOTIFY|Luis (NXAAAAAAAA) quiere agregarte en Nexbeat",
-                "nxeeeeeeee|req|ana  lópez|Ana López|NOTIFY|⚠ NXEEEEEEEE usa el nombre de tu contacto Ana López y quiere agregarte: puede ser un impostor",
-                "nxaaaaaaaa|req|Luis||SAME_SENDER|Luis (NXAAAAAAAA) quiere agregarte en Nexbeat",
+                "nxaaaaaaaa|req|Luis||NOTIFY|Luis quiere agregarte en Nexbeat",
+                "nxeeeeeeee|req|ana  lópez|Ana López|NOTIFY|⚠ Alguien nuevo usa el nombre de tu contacto Ana López y quiere agregarte: puede ser un impostor",
+                "nxaaaaaaaa|req|Luis||SAME_SENDER|Luis quiere agregarte en Nexbeat",
             ), got.toList())
             assertTrue(logs.any { it == "Solicitud de nxcccccccc: ya es contacto: sin aviso" }, "registro: $logs")
             assertEquals(2, logs.count { it == "Solicitud sellada: para la app" }, "las 2 aceptaciones selladas: $logs")
