@@ -1,9 +1,9 @@
-# Pendientes (cuenta única; la lleva coordinación) · corte 27-12 05:20 UTC, APK 3939
-Por hacer: **7** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **15**. El detalle de cada una, en COLA_S y COLA_F.
+# Pendientes (cuenta única; la lleva coordinación) · corte 27-12 04:50 UTC, APK 3939
+Por hacer: **7** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **9** · total: **16**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
 - **Mensajes, llamadas y caminos (3):** F-100 (segundo servicio) · F-107 · F-38
 - **Pantallas, medidas y textos (0)**
-- **Funciones nuevas, en marcha (8; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-106 · F-159 (guardar y llevar copias)
+- **Funciones nuevas, en marcha (9; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-104 (falta la señal; «Bloquear» salió en la 3893) · F-106 · F-159 (guardar y llevar copias)
 
 **REGLA (dueño 26-12, segunda vez): cada APK CIERRA mínimo DOS pendientes. Una parte de un pendiente no cuenta.** Al publicar una APK se quita de aquí lo que salió y se corrige la cuenta; lo nuevo entra aquí y en su cola a la vez.
 
