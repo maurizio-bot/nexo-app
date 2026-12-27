@@ -37,7 +37,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK 3965 (F-224 y F-225; 27-12-2026)
+### APK 3966 (F-224 y F-225; 27-12-2026)
 <es-419>
 - Pasa tu cuenta a otro teléfono aunque no tengas huella: un contacto de confianza confirma que eres tú.
 - Si tu cuenta quedó cerrada en un teléfono, puedes traerla de vuelta ahí sin reinstalar.
