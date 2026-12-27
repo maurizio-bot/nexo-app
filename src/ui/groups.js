@@ -290,7 +290,7 @@ export class Groups {
     var g = this.get(id);
     if (!g || !g.inv) return false;
     g.joinedAt = Date.now(); g.joinBy = g.invBy || ''; // historial para los nuevos (24-11): el botón y a quién pedírselo primero
-    g.inv = 0; delete g.invBy; delete g.invAt;
+    g.inv = 0; delete g.invBy; delete g.invAt; delete g.histGot; // F-218: cada entrada es como la primera
     if (typeof this._tarjetasAlEntrar === 'function') this._tarjetasAlEntrar(g); // F-104
     this._save();
     _emit('nexo:groups', { id: g.id });
@@ -340,7 +340,7 @@ export class Groups {
     }
     var others = g.members.filter(function(x) { return x !== me; });
     this.sendText(id, JSON.stringify({ type: 'nexo_txt', t: notice || t('grp_left_msg', '👋 Salió del grupo'), gl: 1 }), null, null, others);
-    g.left = true;
+    g.left = true; g.lt = Date.now(); // F-218
     g.members = others;
     this._save();
     _emit('nexo:groups', { id: id });
