@@ -92,6 +92,35 @@ class LanHubLatidoTest {
         repeat(3) { t += 4_000; assertTrue(vuelta(a, c, o, ida = 1_500), "vuelta ${it + 1}") }
         o.s.close(); a.stop()
     }
+    // F-210 (el teléfono dormido): este a la vista y el otro con la app detrás, sin nada en curso. Cada pregunta despierta al que duerme
+    private fun conDormido(abre: Boolean) = listo(false, abre).also { (a, _, p) -> p.first.manda("""{"h":3,"z":1}"""); espera("aviso") { a.isDozing(p.first.nx) } }
+    @Test fun alQueDuermeSeLeDespiertaLaMitad() {
+        for (abre in listOf(false, true)) for (idas in listOf(longArrayOf(40, 90), longArrayOf(376, 52, 471, 280, 719, 324, 917, 125))) {
+            t = 1_000_000L; val (a, c, p) = conDormido(abre); val (o, r) = p; var preguntas = 0; var peor = 0L; var app = 0L
+            repeat(75) { t += 4_000; peor = maxOf(peor, a.quality().single().third); app = maxOf(app, a.idleApp(o.nx)); if (vuelta(a, c, o, ida = idas[preguntas % idas.size])) preguntas++ } // 5 minutos
+            println("F-210: a la vista con uno que duerme (contesta en ${idas.min()}-${idas.max()} ms): $preguntas veces despierto en 5 min; lo más callado, $peor ms (la app ve $app)")
+            assertTrue(preguntas <= 40, "$preguntas veces en 5 min (antes 75)")
+            assertTrue(peor <= 8_000L && app <= 4_000L, "sano: ni callado de más ni mala señal en la app: $peor, $app")
+            assertTrue(r.down.isEmpty()); o.s.close(); a.stop()
+        }
+    }
+    @Test fun siElQueDuermeSeVaSeNotaIgualDePronto() {
+        for (abre in listOf(false, true)) for (vueltas in 1..9) {
+            fun malo(duerme: Boolean): Long {
+                t = 1_000_000L; val (a, c, p) = if (duerme) conDormido(abre) else listo(false, abre); val (o, _) = p
+                vuelta(a, c, o, ida = 700); repeat(vueltas) { t += 4_000; vuelta(a, c, o, ida = 700) }; val seFue = t
+                while (a.idleApp(o.nx) <= 12_000L) { t += 1_000; if ((t - seFue) % 4_000L == 0L) vuelta(a, c, o, contesta = false); if (t - seFue > 60_000) fail("no se nota") }
+                o.s.close(); a.stop(); return t - seFue
+            }
+            val hoy = malo(false); val ahora = malo(true); assertTrue(ahora <= hoy, "tras $vueltas vueltas la app lo nota más tarde: $hoy → $ahora")
+        }
+    }
+    @Test fun conElQueDuermeYAlgoEnCursoCadaVuelta() {
+        val (a, c, p) = conDormido(false); val (o, _) = p; vuelta(a, c, o); t += 1_000; assertTrue(a.send(o.nx, """{"type":"x"}""")); o.lee()
+        t += 3_000; assertTrue(vuelta(a, c, o, contesta = false), "mandado y sin oír nada después"); t += 4_000; assertTrue(vuelta(a, c, o))
+        o.manda("""{"h":3,"z":0}"""); espera("despertó") { !a.isDozing(o.nx) }; repeat(3) { t += 4_000; assertTrue(vuelta(a, c, o), "despierto: como siempre") }
+        o.s.close(); a.stop()
+    }
     private fun siSeVa(abre: Boolean, ida: Long = 0) {
         for (vueltas in 1..9) {
             val tiempos = listOf(false, true).map { detras ->
