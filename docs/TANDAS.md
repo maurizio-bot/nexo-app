@@ -2,6 +2,8 @@
 **DE TRES EN TRES (dueño 23-12 12:38 UTC):** cada fila son tres frentes que no tocan los mismos archivos; dentro de un frente, las tareas van seguidas por la misma sesión porque sí los comparten.
 **A** = cuentas, contactos, llamadas y pantallas · **B** = internet, avisos y app cerrada · **C** = cercanía: Bluetooth, Wi-Fi Direct, Aware y puente. Mientras no haya tercera sesión, B lleva B y C.
 
+**Al día 27-12:** de esta tabla solo siguen abiertas F-100, F-107, F-38, D-16, D-19 y D-20, y de la última fila SEG-M1, F-106, F-39 y V-2b. La cuenta y el orden: docs/CUENTA_PENDIENTES.md; quién lleva qué ahora: docs/TRASPASO.md. La tabla queda como historia; las normas de abajo siguen igual.
+
 | Tanda | A | B | C |
 |---|---|---|---|
 | 1 (en marcha) | SEG-M2 + SEG-N (`src/fenix/*`, ble_keys, ble_receive, net_link, profile) | F-84b (ble_outbox.js, NetBg.kt) | F-114 → F-40 + F-41 (ble_relay.js, BleService.kt, ScanRunner.kt) |
