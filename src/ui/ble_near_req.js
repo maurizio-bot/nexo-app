@@ -9,6 +9,7 @@
  * solo. Paquete: { v:1, type:'nq', k:'req'|'acc', from, pk, nm, ph?, em? } (claro, como el kx: lleva la llave pública y el
  * nombre; el teléfono y el correo van ENMASCARADOS, como por internet).
  */
+import { nombreO } from './sin_nombre.js'; // F-222
 import { t } from './i18n.js';
 import { _netHeld, _addBLEContact, _getBLEContacts, _saveBLEContacts, _isBLEContact, _normId, _normMac, _safeDispatchEvent, _showToast, _vaultGetOrCreateContact } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js';
@@ -77,7 +78,7 @@ export const BLE_NEARREQ_METHODS = {
       console.warn('[ADD] ' + nx + ': a los ' + (ms / 1000) + ' s la solicitud sigue sin aceptarse · cortes del enlace en medio ' + tr.cuts + ' · Bluetooth ' + (bt ? 'listo' : 'sin enlace') + ' · internet ' + (net ? 'sí' : 'no')); // i18n-ok: registro
       if (ms >= 90000) delete self._addTrace[nx];
     }, ms); });
-    if (!previa) _showToast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, function() { return name || nx.toUpperCase(); }), 'info');
+    if (!previa) _showToast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, function() { return nombreO(name); }), 'info');
     var devId = device && device.id;
     RETRY_MS.forEach(function(ms) { setTimeout(function() { if (self._nearOut(nx) && !_isBLEContact(nx)) self._sendNear(nx, 'req', devId); }, ms); });
     if (!previa) setTimeout(function() {
@@ -312,7 +313,7 @@ export const BLE_NEARREQ_METHODS = {
       if (trA) delete self._addTrace[nx];
       self._nearAddContact(nx, name || out.name || '', pk, deviceId, true);
       _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || out.name || '' });
-      _showToast(t('near_req_accepted', '✅ {name} aceptó tu solicitud: ya es tu contacto').replace(/\{name\}/g, function() { return name || out.name || nx.toUpperCase(); }), 'info');
+      _showToast(t('near_req_accepted', '✅ {name} aceptó tu solicitud: ya es tu contacto').replace(/\{name\}/g, function() { return nombreO(name, out.name); }), 'info');
       return;
     }
     // 02-12 (btcopias.js, MTU 23: su kx tardó ~40 s en llegar, detrás de su foto): la aceptación llegó y su kx no en los ~12 s de
@@ -340,6 +341,6 @@ export const BLE_NEARREQ_METHODS = {
     var nm = out.accName || out.name || kxp.name || '';
     self._nearAddContact(nx, nm, out.accPk, kxp.deviceId, true);
     _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: nm });
-    _showToast(t('near_req_accepted', '✅ {name} aceptó tu solicitud: ya es tu contacto').replace(/\{name\}/g, function() { return nm || nx.toUpperCase(); }), 'info');
+    _showToast(t('near_req_accepted', '✅ {name} aceptó tu solicitud: ya es tu contacto').replace(/\{name\}/g, function() { return nombreO(nm); }), 'info');
   },
 };

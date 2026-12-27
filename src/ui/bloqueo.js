@@ -14,6 +14,7 @@
  * Se guarda en este teléfono (localStorage, lectura al instante desde el primer paquete) y la parte nativa lo guarda cifrado.
  */
 // Sin dependencias de la interfaz (lo importan también net_link y ble_send); lo de pantalla está en bloqueo_ui.js
+import { nombreO } from './sin_nombre.js'; // F-222
 import { storeGuard } from '../vault/carga_segura.js';
 import { t } from './i18n.js';
 
@@ -177,4 +178,4 @@ export function isGroupWire(content) {
 try { if (typeof window !== 'undefined') window.__nexoBlock = { set: setBlocked, isBlocked: isBlocked, list: blockedIds }; } catch (e) {} // gancho de pruebas (bloqueo.js)
 
 // F-104: «Tienes a X en tus bloqueados» (al pedirle agregarse)
-export function unblockAskText(nx, name) { var who = String(name || '').trim() || blockedName(nx) || _n(nx).toUpperCase(); return t('unblock_ask_t', 'Tienes a {name} en tus bloqueados').replace(/\{name\}/g, function() { return who; }); }
+export function unblockAskText(nx, name) { var who = nombreO(name, blockedName(nx)); return t('unblock_ask_t', 'Tienes a {name} en tus bloqueados').replace(/\{name\}/g, function() { return who; }); }

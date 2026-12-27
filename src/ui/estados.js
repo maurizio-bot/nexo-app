@@ -12,6 +12,7 @@
  *   (estados_screen.js). Aquí quedan el visor y «Mis estados»; publicar (la ventana «Mi estado») está en estados_compose.js
  *   desde la reestructuración del 17-11. La pantalla los abre con lo que se exporta abajo.
  */
+import { nombreO } from './sin_nombre.js'; // F-222
 import { sinOcultos, ocultoMudo } from './chats_ocultos.js'; // D-11
 import { corta } from './corta.js'; // F-167
 import { _getBLEContacts, _normId, _saveBLEContacts } from './ble_helpers.js';
@@ -120,7 +121,7 @@ export function setStatusPrivacy(m, list) {
   if (changed) _saveSent();
   return p;
 }
-function _contactName(nx) { var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(nx); }); return (c && c.name) || String(nx || '').toUpperCase(); }
+function _contactName(nx) { var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(nx); }); return nombreO(c && c.name); }
 // Un estado está activo si tiene texto, foto, audio O video, con ts dentro de las 24 h
 function _active(s) { return !!(s && typeof s.ts === 'number' && ((typeof s.t === 'string' && s.t) || (typeof s.img === 'string' && s.img) || (typeof s.aud === 'string' && s.aud) || (typeof s.vid === 'string' && s.vid) || (s.big && s.big.k)) && (Date.now() - s.ts) < TTL_MS); }
 function _validImg(v) { return typeof v === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(v) && v.length <= IMG_MAX; }
@@ -704,7 +705,7 @@ export function activeStatusContacts() {
     var l = statusesOf(nx);
     if (!l.length) return;
     var last = l[l.length - 1], seen = _seen.get(nx);
-    out.push({ nx: nx, name: c.name || nx.toUpperCase(), items: l, img: (l.filter(function(x) { return x.img; }).pop() || {}).img || '', n: l.length, unseen: l.filter(function(x) { return !(seen && seen.has(x.sid)); }).length, ts: last.ts });
+    out.push({ nx: nx, name: nombreO(c.name), items: l, img: (l.filter(function(x) { return x.img; }).pop() || {}).img || '', n: l.length, unseen: l.filter(function(x) { return !(seen && seen.has(x.sid)); }).length, ts: last.ts });
   });
   return out;
 }

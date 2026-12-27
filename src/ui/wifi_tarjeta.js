@@ -12,6 +12,7 @@
  * Solo se pide a quien dice entenderlo (kx «wp»). Quien lo recibe lo enseña solo si es un contacto suyo, no bloqueado, con enlace directo, y
  * como mucho una vez cada PIDE_CADA_MS por contacto. El texto lo pone cada teléfono: por el aire no viaja ninguno.
  */
+import { nombreO } from './sin_nombre.js'; // F-222
 import { ocultoMudo } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { isBlocked } from './bloqueo.js';
@@ -31,7 +32,7 @@ function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _nombre(nx) {
   var c = (vaultLoadContacts() || []).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
-  return (c && c.name) || nx.toUpperCase();
+  return nombreO(c && c.name);
 }
 // La barra de escribir es fija y tapa lo que haya detrás: la tarjeta va dentro, encima de ella, y el chat le deja sitio (chat_actions.js)
 function _sitio() { try { window.dispatchEvent(new CustomEvent('nexo:barras')); } catch (e) {} }

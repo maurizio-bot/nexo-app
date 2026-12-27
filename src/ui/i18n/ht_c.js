@@ -184,4 +184,6 @@ export default {
   env_canc_s: "Si li poko reponn, l ap disparèt nan telefòn li tou.",
   env_canc_si: "Anile demann lan",
   env_canc_ok: "Demann lan anile.",
+  alguien_nuevo: "Yon nouvo moun",
+  idf_igual: "Ou ka voye demann lan ba li kanmenm.",
 };

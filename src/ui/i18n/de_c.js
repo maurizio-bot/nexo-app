@@ -192,4 +192,6 @@ export default {
   env_canc_s: "Wenn sie noch nicht beantwortet ist, verschwindet sie auch vom anderen Handy.",
   env_canc_si: "Anfrage zurückziehen",
   env_canc_ok: "Anfrage zurückgezogen.",
+  alguien_nuevo: "Jemand Neues",
+  idf_igual: "Du kannst die Anfrage trotzdem senden.",
 };

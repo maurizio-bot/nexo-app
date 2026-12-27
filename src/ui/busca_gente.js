@@ -19,7 +19,7 @@ export function buscaGenteHtml() {
 }
 
 /** La foto llega de otro teléfono: se vuelve a dibujar y solo se enseña lo dibujado. */
-function _foto(b64, av) {
+export function fotoPon(b64, av) {
   if (typeof b64 !== 'string' || !b64 || b64.length > 11000 || !/^[A-Za-z0-9+/]+=*$/.test(b64)) return;
   var im = new Image();
   im.onload = function() { try {
@@ -34,8 +34,18 @@ function _foto(b64, av) {
 export function buscaParte(b) {
   var v = String((b && b.valor) || ''), d = _el('div', 'nx-add-s nx-bg-parte');
   if (b.clase === 'correo') { var i = v.lastIndexOf('@'); if (i < 1) return null; d.append(_el('bdi', '', v.slice(0, i > 2 ? 2 : 1) + '…' + v.slice(i))); return d; }
-  var n = v.replace(/\D/g, '').slice(-4); if (n.length < 4) return null;
-  var x = t('bg_termina', 'Termina en {n}').split('{n}'); d.append(x[0], _el('bdi', '', n.slice(0, 2) + ' ' + n.slice(2)), x[1] || ''); return d;
+  var n = v.replace(/\D/g, '').slice(-4); return n.length < 4 ? null : parteNumero(n);
+}
+export function parteNumero(n) { var d = _el('div', 'nx-add-s nx-bg-parte'), x = t('bg_termina', 'Termina en {n}').split('{n}'); d.append(x[0], _el('bdi', '', n.slice(0, 2) + ' ' + n.slice(2)), x[1] || ''); return d; }
+export function partePon(txt) { var d = _el('div', 'nx-add-s nx-bg-parte'); d.append(_el('bdi', '', txt)); return d; }
+
+/** La tarjeta de alguien encontrado: la misma por correo, por número y por ID (ficha_id.js). lineas: texto o elemento; lo vacío no sale. */
+export function tarjetaPersona(nombre, foto, lineas) {
+  var c = _el('div', 'nx-add-card nx-bg-p'), f = _el('div', 'nx-bg-f'), d = _el('div', 'nx-bg-d'), av = personAvatar('', nombre, 56); fotoPon(foto, av);
+  f.append(av, d); d.append(_el('div', 'nx-bg-n', nombre)); lineas.forEach(function(x) { if (x) d.append(typeof x === 'string' ? _el('div', 'nx-add-s', x) : x); }); c.append(f); return c;
+}
+export function tarjetaNada(lineas) {
+  var c = _el('div', 'nx-add-card nx-bg-nada'); c.append(_el('div', 'nx-add-h', t('bg_nada_t', 'Todavía no hay respuesta'))); lineas.forEach(function(x) { c.append(_el('div', 'nx-add-s', x)); }); return c;
 }
 
 export function buscaGentePon(self, panel) {
@@ -49,16 +59,14 @@ export function buscaGentePon(self, panel) {
   var cierra = function(rid) { if (espera === rid) espera = ''; return buscaPide('cierra', { rid: rid }).then(lista); };
 
   function _persona(b, x, ultima) {
-    var c = _el('div', 'nx-add-card nx-bg-p'), f = _el('div', 'nx-bg-f'), d = _el('div', 'nx-bg-d'), nombre = limpiaNombre(x.nombre) || t('bg_sin_nombre', 'Sin nombre');
-    var av = personAvatar('', nombre, 56); _foto(x.foto, av); f.append(av, d); d.append(_el('div', 'nx-bg-n', nombre)); var parte = buscaParte(b); if (parte) d.append(parte);
-    d.append(_el('div', 'nx-add-s', b.clase === 'correo' ? t('bg_sub_correo', 'El correo se comprueba con Google cuando acepte') : t('bg_sub_numero', 'Número no comprobado')));
+    var c = tarjetaPersona(limpiaNombre(x.nombre) || t('bg_sin_nombre', 'Sin nombre'), x.foto, [buscaParte(b), b.clase === 'correo' ? t('bg_sub_correo', 'El correo se comprueba con Google cuando acepte') : t('bg_sub_numero', 'Número no comprobado')]);
     var k = b.rid + '/' + x.n, ya = !!x.enviada, m = _el('button', 'nx-bg-b g nx-bg-manda', ya ? t('bg_enviada', 'Solicitud enviada') : t('bg_enviar', 'Enviar solicitud')); m.disabled = ya || !!mandando[k];
     m.onclick = function() {
       if (mandando[k]) return; mandando[k] = 1; m.disabled = true;
       conNombre(self).then(function(ok) { return ok ? buscaManda(self, b.rid, x.n) : { no: 1 }; }).then(function(r) {
         delete mandando[k]; if (!r || (!r.ok && !r.no)) di(t('bg_no_ahora', 'Ahora no se pudo. Prueba otra vez en un momento.')); return lista(); });
     };
-    c.append(f, m);
+    c.append(m);
     if (ultima) { var z = _el('button', 'nx-bg-b nx-bg-cierra', t('close', 'Cerrar')); z.onclick = function() { cierra(b.rid); }; c.append(z); }
     return c;
   }
@@ -72,8 +80,8 @@ export function buscaGentePon(self, panel) {
         hay.forEach(function(x, i) { sale.append(_persona(b, x, i === hay.length - 1)); });
         if (b.clase === 'numero' && hay.length > 1) { var a = _el('div', 'nx-add-card nx-bg-dos'); a.append(_el('div', 'nx-add-s', hay.length === 2 ? t('bg_dos', 'Dos personas tienen este número en su teléfono. Confirma quién es antes de enviar.') : t('bg_varias', 'Varias personas tienen este número en su teléfono. Confirma quién es antes de enviar.'))); sale.append(a); }
       } else if (espera === b.rid) {
-        var c = _el('div', 'nx-add-card nx-bg-nada'), z = _el('button', 'nx-bg-b nx-bg-cierra', t('close', 'Cerrar')); z.onclick = function() { espera = ''; c.remove(); }; // solo se quita de la vista: la búsqueda sigue
-        c.append(_el('div', 'nx-add-h', t('bg_nada_t', 'Todavía no hay respuesta')), _el('div', 'nx-add-s', t('bg_nada_1', 'Si su teléfono está sin internet, sus datos saldrán aquí cuando se conecte.')), _el('div', 'nx-add-s', t('bg_nada_2', 'También puedes agregar a esa persona con su Nexbeat ID o su QR.')), z); sale.prepend(c);
+        var c = tarjetaNada([t('bg_nada_1', 'Si su teléfono está sin internet, sus datos saldrán aquí cuando se conecte.'), t('bg_nada_2', 'También puedes agregar a esa persona con su Nexbeat ID o su QR.')]), z = _el('button', 'nx-bg-b nx-bg-cierra', t('close', 'Cerrar')); z.onclick = function() { espera = ''; c.remove(); }; // solo se quita de la vista: la búsqueda sigue
+        c.append(z); sale.prepend(c);
       }
     });
   }

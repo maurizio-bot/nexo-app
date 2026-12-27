@@ -182,4 +182,6 @@ export default {
   env_canc_s: "Idan bai amsa ba tukuna, za ta ɓace daga wayarsa ma.",
   env_canc_si: "Soke buƙata",
   env_canc_ok: "An soke buƙatar.",
+  alguien_nuevo: "Sabon mutum",
+  idf_igual: "Duk da haka za ka iya aika masa buƙatar.",
 };

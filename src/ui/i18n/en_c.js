@@ -192,4 +192,6 @@ export default {
   env_canc_s: "If they haven't answered it yet, it also disappears from their phone.",
   env_canc_si: "Cancel request",
   env_canc_ok: "Request canceled.",
+  alguien_nuevo: "Someone new",
+  idf_igual: "You can still send them the request.",
 };

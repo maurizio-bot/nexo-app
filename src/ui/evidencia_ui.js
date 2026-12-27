@@ -3,6 +3,7 @@
  * «Evidencia»). El botón está siempre, haya algo o no: verlo en Ajustes no dice nada a quien revise el teléfono. Abrirla pide SIEMPRE la huella,
  * la cara o el PIN del teléfono; sin ninguno no se abre. Se cierra al salir de la app.
  */
+import { nombreO } from './sin_nombre.js'; // F-222
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { t, getLang } from './i18n.js';
 import { openSheet, sheetRow } from './chat_sheet.js';
@@ -13,7 +14,7 @@ import { _getContactByUUID } from './ble_helpers.js';
 import { evidMensaje, evidOn, evidSet, evidLoad, evidList, evidDe, evidBorra, evidAdjunto, evidLlena, evidCierre, evidClaves } from './evidencia.js';
 
 function _el(n, c, x) { var e = document.createElement(n); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
-function _nombre(nx) { var c = _getContactByUUID(nx); return String((c && c.name) || '').trim() || nx.toUpperCase(); }
+function _nombre(nx) { var c = _getContactByUUID(nx); return nombreO(c && c.name); }
 
 // Casilla con su aviso; → elemento. fn(marcada)
 export function evidCasilla(on, fn, corta) {

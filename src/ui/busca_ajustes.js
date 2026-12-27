@@ -3,6 +3,7 @@
  * Dueño 27-12: sin opción de ocultarse («no es una cuestión que el usuario pueda decidir»: a quien se quita nadie lo encuentra). Al encontrar a
  * alguien se ven su nombre, su foto y una parte del número o del correo con que se le buscó.
  */
+import { nombreO } from './sin_nombre.js'; // F-222
 import { t } from './i18n.js';
 import { limpiaNombre } from './display_name.js';
 import { personAvatar } from './person_avatar.js';
@@ -71,6 +72,6 @@ export function buscaAviso() {
 export function buscaReq(req, info) {
   if (!buscaOn() || (req.bc !== 'correo' && req.bc !== 'numero')) return;
   var d = _el('div', 'ble-req-busca', req.bc === 'correo' ? t('bg_te_correo', 'Te buscó por tu correo') : t('bg_te_numero', 'Te buscó por tu número')); d.style.cssText = 'font-size:12px;color:var(--nx-muted);margin-top:2px;';
-  var r = _el('div', 'ble-req-rech', t('bg_rech', 'Rechazar no avisa a {name}.').replace('{name}', function() { return req.name || String(req.id || '').toUpperCase(); })); r.style.cssText = d.style.cssText + 'white-space:normal;';
+  var r = _el('div', 'ble-req-rech', t('bg_rech', 'Rechazar no avisa a {name}.').replace('{name}', function() { return nombreO(req.name); })); r.style.cssText = d.style.cssText + 'white-space:normal;';
   info.append(d, r);
 }

@@ -182,4 +182,6 @@ export default {
   env_canc_s: "Raha mbola tsy namaly izy, dia hiala ao amin'ny findainy koa izany.",
   env_canc_si: "Foano ny fangatahana",
   env_canc_ok: "Voafoana ny fangatahana.",
+  alguien_nuevo: "Olona vaovao",
+  idf_igual: "Afaka mandefa ny fangatahana ihany ianao.",
 };
