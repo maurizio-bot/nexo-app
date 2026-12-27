@@ -10,6 +10,7 @@ import { medidaNativa, medidaTexto } from '../net/net_medida.js'; // F-85 paso 1
 // es de la build vieja y no se usa, y del REGISTRO NATIVO solo van las líneas desde el corte.
 var DIAG_CORTE_KEY = 'nexo_diag_corte', _diagCorte = 0, _diagPrevVieja = false;
 try { _diagCorte = Number(localStorage.getItem(DIAG_CORTE_KEY)) || 0; if (!_diagCorte) { _diagCorte = Date.now(); _diagPrevVieja = true; localStorage.setItem(DIAG_CORTE_KEY, String(_diagCorte)); } } catch (e) { _diagCorte = Date.now(); _diagPrevVieja = true; }
+import { diagGuardaCon, diagGuarda, diagTocaGuardar } from './diag_guarda.js'; // F-210
 import { diagStateText, diagCompactLines, diagStateInit } from './diag_state.js'; // 3020: ESTADO + compactación de repetidas
 // ===================== v9.9.32: registro de diagnóstico =====================
 // Últimas líneas de la consola (también de la sesión anterior) para verlas en Perfil → Diagnóstico y
@@ -80,7 +81,7 @@ var DIAG_KEY_RE = /\[CC\]|\[CAMINO\]|\[CALIDAD\] (?!resumen)|congelado|Congelado
     });
     if (typeof pl.deleteFile === 'function') pl.deleteFile({ filename: DIAG_OLD_FILE }).catch(function() {});
   }, 500);
-  setInterval(function() {
+  diagGuardaCon(function() {
     var pl = plugin();
     if (!_diagDirty || !pl || typeof pl.saveToFile !== 'function') return;
     _diagDirty = false;
@@ -89,7 +90,8 @@ var DIAG_KEY_RE = /\[CC\]|\[CAMINO\]|\[CALIDAD\] (?!resumen)|congelado|Congelado
     pl.saveToFile({ filename: DIAG_FILE, content: '#guardado ' + Date.now() + '\n' + _diagSessionText(true) }).catch(function() {});
     // Refrescar el registro nativo (crece mientras la app está en segundo plano)
     if (typeof pl.readNativeLog === 'function') pl.readNativeLog().then(_natLeido).catch(function() {});
-  }, 20000);
+  });
+  setInterval(function() { if (diagTocaGuardar(Date.now())) diagGuarda(); }, 20000); // F-210: en llamada, cada 2 min
 })();
 
 function _diagSessionText(hourOnly) {

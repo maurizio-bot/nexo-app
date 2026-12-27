@@ -295,7 +295,7 @@ export const BLE_BLOB_METHODS = {
     // 3197 (hallazgo del ayudante de la 3193, 17-11): en vuelo desde ya hasta que lo toma el sistema de envío (flujo por trozos o buzón
     // de archivos, que tienen su propia marca) o falla. Antes, en el margen de 0,5 s de abajo el reenvío de pendientes lo mandaba por
     // trozos y este envío lo subía además al buzón de archivos
-    var held = self._holdOut(fileId);
+    var held = self._holdOut(fileId); if (typeof self._frenoNuevo === 'function') self._frenoNuevo(deviceUUID, fileId); // F-210
     var out = new Promise(function(resolve, reject) {
       try {
         var uuid = _normId(deviceUUID);

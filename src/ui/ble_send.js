@@ -446,6 +446,7 @@ export const BLE_SEND_METHODS = {
       try {
         var uuid = _normId(deviceUUID);
         if (!uuid) { reject(new Error('deviceUUID vacio')); return; }
+        if (typeof self._frenoNuevo === 'function') self._frenoNuevo(uuid, messageId); // F-210: escrito en la llamada: no espera
         // Bloqueo (dueño 24-11): a un contacto bloqueado no le sale nada mío (mensajes, llamadas, estados, foto, datos); lo de grupo sí
         if (isBlocked(uuid) && isGroupWire(content)) { messageId = messageId || ('msg_' + Date.now() + '_' + rndId(5)); dejaId(messageId); }
         if (!puedeSalir(uuid, messageId)) { var be = new Error('Contacto bloqueado'); be.code = 'BLOCKED'; reject(be); return; }

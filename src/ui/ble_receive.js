@@ -71,6 +71,7 @@ export const BLE_RECEIVE_METHODS = {
     }
     var raw = (data && (data.content || data.data || data.message) || '').trim();
     if (raw.charAt(0) !== '{') return Promise.resolve(data);
+    if (data && typeof self._appOida === 'function') self._appOida(data.deviceId, raw); // F-210
     // F-ROTID2: sin mi ID aún (recién abierta, almacén lento) no se sabe si lo que lleva destino es para mí: lo mío se tomaba por ajeno y se
     // guardaba para reenviarlo. Se espera a tenerlo (lo demás de la cola va detrás, en orden)
     if (!self.localNexoId && self._nexoIdP && !(data && data._sinId) && /"(to|dn|dt)":"nx|"type":"(r[tqp]|ig)"/i.test(raw))

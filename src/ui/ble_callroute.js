@@ -112,6 +112,7 @@ export const BLE_CALLROUTE_METHODS = {
       });
       try { if (self.ackSystem && typeof self.ackSystem.resumeOutgoingTransfers === 'function') self.ackSystem.resumeOutgoingTransfers(); } catch (e) {}
       try { if (self.relay && typeof self.relay._flushQueue === 'function') self.relay._flushQueue(); } catch (e) {}
+      try { if (typeof self._frenoSuelta === 'function') self._frenoSuelta(); } catch (e) {} // F-210: lo de fondo que esperó (ble_freno.js)
     }, 1500);
   },
 

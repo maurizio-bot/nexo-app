@@ -147,6 +147,7 @@ export var BLE_LINK_VIEW_METHODS = {
     // paso 3: sin enlaces también se guarda la foto si el contacto está en espera o congelado: la leen `btPaused`, `btFrozen` y el chat
     var waiting = s.state === 'EN_PAUSA' || s.state === 'CONGELADO';
     if (!links.length && !waiting) { this._linkView.delete(nx); this._linkRttAt.delete(nx); } else this._linkView.set(nx, s);
+    if (s.awake && s.awakeAt && typeof this._appDespierta === 'function') this._appDespierta(nx); // F-210
     if (!seeded || s.state === 'CONGELADO') this._linkFrozen(nx, s.state === 'CONGELADO' ? s : {}, seeded);
     // S4 (seguridad 3341, N10): la ÚNICA forma de que una dirección pase a ser de un contacto con clave: que la pruebe (lp firmado)
     if (/^nx[0-9a-z]{8}$/.test(nx)) links.forEach(function(e) { if (e.proven && e.state === 'LISTO') self._linkProof(self._linkRawId(e.mac), nx, 'probado'); });
@@ -623,7 +624,7 @@ export var BLE_LINK_VIEW_METHODS = {
   btWant(nx) { var s = this.linkSnap(nx); return s && typeof s.want === 'number' ? s.want : -1; },
   /** ¿La app del otro está despierta? true / false con enlace listo (lo dijo su última respuesta a la prueba de vida); null si no hay
    *  enlace listo. Un enlace listo con la app dormida NO se corta: lo que llega lo guarda y confirma su nativo. */
-  btAwake(nx) { var s = this.linkSnap(nx); return s && s.state === 'LISTO' ? !!s.awake : null; },
+  btAwake(nx) { var s = this.linkSnap(nx); return s && s.state === 'LISTO' && s.awakeAt ? !!s.awake : null; },
   /** Ida y vuelta (ms) que midió el nativo en cada enlace listo: para las medidas de rendimiento. */
   linkRtts() { var out = []; this._linkView.forEach(function(s) { if (s && s.state === 'LISTO' && typeof s.rttMs === 'number' && s.rttMs >= 0) out.push(s.rttMs); }); return out; },
 };
