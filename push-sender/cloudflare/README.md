@@ -8,6 +8,10 @@ haciendo Firebase**; esto solo se lo pide, firmando con la cuenta de servicio de
 - **Sin tarjeta, sin facturación** → no aparecen los errores de billing de Google.
 - La criptografía (firma del token de Google) está **probada**: `node push-sender/cloudflare/test_sign.mjs`.
 
+> **Estado (27-12-2026): publicado, con su almacén (`WAKE_GUARD`) creado.** Para volver a publicar, usar wrangler: pegar el código en el panel
+> no crea el almacén. En producción `compatibility_date` es 2026-11-03 y NO hay reloj de cada 5 min (solo sirve con el servidor de paso, sin
+> configurar): no publicar tal cual el `wrangler.toml` de aquí. Los pasos de abajo son para montarlo desde cero.
+
 ## Pasos (una vez, ~10 min, en 2 lugares: consola de Firebase y Cloudflare)
 
 ### 1) Bajar la «llave» de Google (gratis, NO necesita Blaze)
