@@ -113,6 +113,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
         val parts = Utf8Split.split(json, (l.mtu - 3).coerceIn(20, 512))
         if (l.q.isNotEmpty() && l.q.size + parts.size > MAX_QUEUE) return false
         parts.forEach { l.q.addLast(it.toByteArray(Charsets.UTF_8)) }
+        PrioridadBtHome.trafico(l.gatt, 0, PrioridadBt.esGrande(json), l.q.sumOf { it.size }) // F-210
         pump(l)
         return true
     }
@@ -189,7 +190,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
             }
         } catch (e: Throwable) { false }
         if (!ok) { l.q.clear(); return } // no se martilla: la bandeja lo reintenta a su ritmo (el otro tira el resto cortado)
-        l.writing = true; l.lastAt = now()
+        l.writing = true; l.lastAt = now(); PrioridadBtHome.trafico(g, data.size, false)
         val seq = l.writeSeq
         handler.postDelayed({ if (links[l.link] === l && l.writing && l.writeSeq == seq) close(l, "una escritura no terminó en 6 s") }, WRITE_TIMEOUT_MS)
     }
@@ -205,7 +206,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
                 }
                 if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                     l.lastAt = now()
-                    try { gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) } catch (e: Throwable) { }
+                    PrioridadBtHome.conectado(gatt) // F-210: ALTA para abrir; NORMAL al quedar quieto (PrioridadBt)
                     val asked = try { gatt.discoverServices() } catch (e: Throwable) { false }
                     if (!asked) close(l, "no se pudieron pedir los servicios")
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
@@ -244,7 +245,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
             handler.post {
                 if (links[l.link] !== l || l.ready) return@post
                 if (status != BluetoothGatt.GATT_SUCCESS) { close(l, "no aceptó las notificaciones (estado $status)"); return@post }
-                l.ready = true; l.lastAt = now()
+                l.ready = true; l.lastAt = now(); PrioridadBtHome.listo(gatt)
                 try { host.ready(l.link, l.nx) } catch (e: Throwable) { }
                 pump(l)
             }
@@ -279,7 +280,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
         private fun deliver(v: ByteArray) {
             handler.post {
                 if (links[l.link] !== l) return@post
-                l.lastAt = now()
+                l.lastAt = now(); PrioridadBtHome.trafico(l.gatt, v.size, PrioridadBt.esGrande(v))
                 try { host.bytes(l.link, v) } catch (e: Throwable) { }
             }
         }

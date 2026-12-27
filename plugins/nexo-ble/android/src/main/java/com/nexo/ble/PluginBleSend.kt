@@ -45,6 +45,7 @@ internal fun NexoBlePlugin.sendBinaryImpl(call: PluginCall) {
             else { writes.forEach { queue.add(WriteQueueItem(macNorm, rawDeviceId, "", msgId, it, false)) }; true }
         }
         if (!ok) { call.reject("Cola de escritura llena para $macNorm", "BLE_BUSY"); return@post }
+        PrioridadBtHome.trafico(gattClients[macNorm], 0, true) // F-210: un archivo: el enlace, a toda velocidad
         remLog("INFO", "SEND", "sendBinary MAC='$macNorm' bytes=${frame.size} writes=${writes.size}")
         processWriteQueue(macNorm)
         call.resolve(JSObject().put("sent", true).put("mode", "queued").put("deviceId", rawDeviceId).put("mtu", mtu))
@@ -193,6 +194,7 @@ internal fun NexoBlePlugin.sendChunkedOrSingle(macNorm: String, rawDeviceId: Str
         val rank = if (!urgent) 0 else if (WritePacing.isReceipt(message)) WritePacing.RANK_RECEIPT else WritePacing.RANK_LP
         var at = if (urgent) WritePacing.rankedIndex(queue.map { it.msgId }, queue.map { it.rank }, rank) else WritePacing.insertIndex(queue.map { it.isHigh }, true)
         chunks.forEach { queue.add(at, WriteQueueItem(macNorm, rawDeviceId, it, msgId, key = key, t0 = t0, n = chunks.size, rank = rank)); at++ }
+        gattClients[macNorm]?.let { g -> PrioridadBtHome.trafico(g, 0, PrioridadBt.esGrande(message), queue.sumOf { it.bytes?.size ?: it.chunk.length }) } // F-210
     }
     // La cola se procesa solo en el hilo principal (los callbacks de Android también llegan ahí)
     mainHandler.post { processWriteQueue(macNorm) }
@@ -290,6 +292,7 @@ internal fun NexoBlePlugin.processWriteQueue(macNorm: String) {
         }, delay)
         return
     }
+    PrioridadBtHome.trafico(gattClients[macNorm], item.bytes?.size ?: item.chunk.length, item.bytes != null) // F-210
     writeRetryCount.remove(macNorm)
     writeDropStreak.remove(macNorm) // #129: salió una escritura → el enlace NO está atascado, reiniciar el conteo de atasco
     removeHead(queue, item)
