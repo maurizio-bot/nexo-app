@@ -73,6 +73,7 @@ if (require.main === module) {
   let s = ''; process.stdin.on('data', (d) => { s += d; }); process.stdin.on('end', () => {
     let r = null; try { r = manejar(JSON.parse(s || '{}')); } catch (e) { r = null; } // un fallo del candado nunca deja colgada a la sesión
     if (!r) try { r = require('./gancho_dueno').manejar(JSON.parse(s || '{}')); } catch (e) { r = null; } // candados del dueño (26-12)
+    if (!r) try { r = require('./gancho_callado').manejar(JSON.parse(s || '{}')); } catch (e) { r = null; } // candado de silencio (dueño 27-12)
     if (r) process.stdout.write(JSON.stringify(r));
   });
 }
