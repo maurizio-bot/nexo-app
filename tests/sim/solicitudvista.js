@@ -21,7 +21,7 @@ const fin = (e) => { const ok = !e && Object.keys(r).every((k) => r[k] !== false
     const real = Date.now.bind(Date); window.__mas = 0; Date.now = () => real() + window.__mas;
     window.H = 3600000; window.bi = window.bleInterface; window.ids = () => bi.pendingRequests().map((x) => x.id).sort().join();
     window.v = (id) => (JSON.parse(localStorage.getItem('nexo_req_in')).find((x) => x.id === id) || {}).v || 0;
-    window.fila = (id) => Array.from(document.querySelectorAll('#ble-req-banner .ble-req-row')).some((e) => e.textContent.includes(id.toUpperCase()));
+    window.fila = (id) => Array.from(document.querySelectorAll('#ble-req-banner .ble-req-row')).some((e) => e.dataset.id === id);
     window.pinta = () => bi.renderContactsList();
     window.pk = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(65))));
     ['#nexo-bat-overlay', '#nexo-welcome-overlay', '#nx-navidad', '#nexo-permisos'].forEach((s) => document.querySelectorAll(s).forEach((e) => e.remove()));

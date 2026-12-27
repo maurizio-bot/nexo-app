@@ -4,6 +4,7 @@
  * se quedaba esperando sin clave. Aquí: (1) saber si MI cuenta es de esas, para decirlo en pantalla; (2) si esa solicitud sigue
  * pendiente y su teléfono aparece cerca, mandársela por el camino de cerca (`_nearRequest`), que sí llega a su bandeja.
  */
+import { nombreO } from './i18n.js'; // F-222
 import { nexoIdFromPk, _isBLEContact, _normId, _showToast } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
@@ -83,7 +84,7 @@ export const BLE_CUENTAVIEJA_METHODS = {
     if (!e || !e.at0 || !kxp || e.sal === kxp.pk) return;
     e.sal = kxp.pk;
     this._reqSave('nexo_req_out', out);
-    _showToast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, function() { return e.name || nx.toUpperCase(); }), 'info');
+    _showToast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, function() { return nombreO(e.name); }), 'info');
   },
 
   // «Agregar» es intención del usuario: deseo «a mano» (el nativo hace un intento ya, aunque el contacto estuviera en espera)

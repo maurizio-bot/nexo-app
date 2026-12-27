@@ -192,4 +192,6 @@ export default {
   env_canc_s: "Si la personne n'a pas encore répondu, elle disparaît aussi de son téléphone.",
   env_canc_si: "Annuler la demande",
   env_canc_ok: "Demande annulée.",
+  alguien_nuevo: "Une nouvelle personne",
+  idf_igual: "Vous pouvez quand même lui envoyer la demande.",
 };

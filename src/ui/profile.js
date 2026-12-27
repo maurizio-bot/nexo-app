@@ -4,6 +4,7 @@
  * configurable: tu cuenta Fénix/cambiar de teléfono, seguridad, avisos, llamadas/tono, internet, diagnóstico). El
  * gesto secreto (dibujar la «N») vive ahora en AJUSTES. Lo que usa del resto de la app se lo da main.js con profileUse().
  */
+import { nombreO } from './i18n.js'; // F-222
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { buscaMedirHtml, buscaMedirPon } from './busca_medir.js'; // F-165, temporal
 import { haptic, hapticMode, setHapticMode } from './haptics.js'; // NEXO Touch (2968): ajuste «Vibración al tocar»
@@ -190,7 +191,7 @@ window.addEventListener('nexo:ui:profile', _openProfileSheet);
 function _openContactProfile(uuid) {
   var nx = _normId(uuid);
   var c = _getBLEContacts().find(function (x) { return _normId(x.nexoId || x.deviceUUID) === nx; }) || {};
-  var name = String(c.name || '').trim() || nx.toUpperCase();
+  var name = nombreO(c.name);
   var online = !!(c.connected || c.online || c.isOnline);
   // Dueño 27-12: ni teléfono ni correo en la ficha (profile_share.js); solo el nombre que se puso, si no es el que tengo
   var prof = null; try { prof = getContactProfile(nx); } catch (e) {}
@@ -280,7 +281,7 @@ function _commonInner(nx, online) {
   return ids.map(function (id) {
     var cnx = _normId(id);
     var c = all.find(function (x) { return _normId(x.nexoId || x.deviceUUID) === cnx; }) || {};
-    var name = String(c.name || '').trim() || cnx.toUpperCase();
+    var name = nombreO(c.name);
     // 3140: fila como las de Contactos (círculo de color + nombre), sin línea
     return '<div class="nx-common-row" style="display:flex;align-items:center;gap:12px;padding:6px 0;">' + personAvatarHtml(cnx, name, 40) +
       '<span class="ble-contact-name" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + _esc(name) + '</span></div>';

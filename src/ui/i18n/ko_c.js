@@ -192,4 +192,6 @@ export default {
   env_canc_s: "아직 답하지 않았다면 상대방 휴대폰에서도 사라져요.",
   env_canc_si: "요청 취소",
   env_canc_ok: "요청을 취소했어요.",
+  alguien_nuevo: "새로운 사람",
+  idf_igual: "그래도 요청을 보낼 수 있어요.",
 };

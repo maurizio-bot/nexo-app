@@ -7,6 +7,7 @@
  * en la caja (no se envía solo: el usuario puede añadir algo y lo manda con su botón). Sin chats, un aviso.
  * Fase 1: solo texto (las fotos y vídeos compartidos, después).
  */
+import { nombreO } from './i18n.js'; // F-222
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { corta } from './corta.js'; // F-167
 import { t } from './i18n.js';
@@ -65,7 +66,7 @@ function _chats() {
     var id = _normId(c && (c.nexoId || c.deviceUUID));
     if (!/^nx[0-9a-z]{8}$/.test(id)) return;
     if (byId[id]) { byId[id].at = Math.max(byId[id].at, c.lastMessageAt || 0); return; }
-    byId[id] = { id: id, name: String(c.name || '') || id.toUpperCase(), sub: id.toUpperCase(), at: c.lastMessageAt || 0, added: c.addedAt || 0 };
+    byId[id] = { id: id, name: nombreO(c.name), sub: '', at: c.lastMessageAt || 0, added: c.addedAt || 0 };
     rows.push(byId[id]);
   });
   var gs = _bi() && _bi().groups;

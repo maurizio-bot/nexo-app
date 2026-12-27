@@ -192,4 +192,6 @@ export default {
   env_canc_s: "Se ainda não foi respondida, ela também some do telefone dessa pessoa.",
   env_canc_si: "Cancelar solicitação",
   env_canc_ok: "Solicitação cancelada.",
+  alguien_nuevo: "Alguém novo",
+  idf_igual: "Você pode enviar a solicitação mesmo assim.",
 };

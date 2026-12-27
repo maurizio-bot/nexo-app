@@ -12,19 +12,19 @@ import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
 import { metaRow, unreadN } from './contact_meta.js'; // S24 (P-33c)
 import { t } from './i18n.js'; // #132 idioma
 import { _sinCodigo } from './chat_format.js'; import { notasFila, notasAvatar } from './notas.js'; // F-137; D-2
-import { parseInvite, shareInvite } from './invite.js'; import { buscaGenteHtml, buscaGentePon } from './busca_gente.js'; // 3129: enlace de invitación; F-165 (apagado)
+import { shareInvite } from './invite.js'; import { buscaGenteHtml, buscaGentePon, fichaPon } from './busca_gente.js'; import { nombreO } from './i18n.js'; // 3129: enlace de invitación; F-165 (apagado)
 import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
 import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
 import { btOffAviso } from './bt_aviso.js'; // dueño 05-12: Bluetooth apagado al buscar
 import { enviadasFilas } from './enviadas.js'; // F-94
 import { invitacionLlego, listaVacia } from './primeros.js'; // DOC2: invitación de un toque y lista vacía con tarjetas
 import { aroFila, aroConfirma, aroNeutro } from './aro_camino.js'; // F-3b: aro del camino en la foto
-import { personAvatar } from './person_avatar.js'; // 3140: el círculo de color de Contactos
+import { personAvatar, siluetaSi } from './person_avatar.js'; // 3140: el círculo de color de Contactos
 import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
 import { markMutedRow, muteMenuLabel, isMuted, openMuteSheet } from './chat_mute.js';
 import { sheetSvg, SHEET_ICONS } from './chat_sheet.js';
 function _escMenu(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); } // 3219: silenciar un chat
-import { blockMenuLabel, ofreceDesbloquear, openBlockSheet } from './bloqueo_ui.js'; // bloquear contacto (24-11)
+import { blockMenuLabel, openBlockSheet } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { groupInviteRow } from './group_invite_row.js'; // invitación a grupo (24-11)
 import { requestRow, prependReqCards } from './req_cards.js'; // 28-11: solicitudes arriba de la lista
 import { pintaBusca } from './buscar_todo.js'; // F-105
@@ -221,10 +221,10 @@ export const BLE_UI_METHODS = {
       '<div class="nx-add-h">' + t('add_by_id2', 'Con su Nexbeat ID') + '</div>' +
       '<div id="ble-addid-row" class="nx-add-idrow">' +
       '<input id="ble-addid-input" type="text" placeholder="' + t('ph_addid2', 'Su ID o su enlace (NX…)') + '" autocomplete="off" spellcheck="false" maxlength="600">' +
-      '<button id="ble-addid-btn">' + t('add', 'Agregar') + '</button>' +
+      '<button id="ble-addid-btn">' + t('bg_buscar', 'Buscar') + '</button>' +
       '</div>' +
       '<div id="ble-addid-note" class="nx-add-s nx-add-note" style="min-height:1px;"></div>' +
-      '</div>' + buscaGenteHtml() +
+      '</div><div id="nx-id-sale"></div>' + buscaGenteHtml() +
       '</div>' +
       '<div id="ble-requests" style="display:none;">' +
       '<div class="ble-section-label">' + t('requests_for_you', 'Solicitudes para ti') + '</div>' +
@@ -306,23 +306,7 @@ export const BLE_UI_METHODS = {
     this.elements.addBtn.addEventListener('click', function() { conNombre(self).then(function(ok) { if (ok) self._addNewDevice(); }); }); // 05-12: seguro del nombre
     // Ronda 2779 (pedido del dueño): agregar por NEXO ID a alguien que está lejos (solicitud por internet) + bandeja
     buscaGentePon(self, this.elements.panel);
-    var addIdBtn = document.getElementById('ble-addid-btn'), addIdInput = document.getElementById('ble-addid-input'), addNote = document.getElementById('ble-addid-note');
-    var doAddId = function() {
-      if (!addIdInput) return;
-      var v = String(addIdInput.value || '').trim().toUpperCase();
-      if (!v) return;
-      // si pegó un mensaje entero ("Agrégame… ID: NX…") o un enlace de invitación (3129), saca el ID y el código
-      var inv = parseInvite(v), code = '', x = '';
-      if (inv) { v = inv.id.toUpperCase(); code = inv.code; x = inv.x || ''; }
-      // seguridad 07-12: lo del enlace que abrió la app (su clave y el secreto) si es el mismo ID y código
-      if (!x && code && self._invX && self._invX.id === v && self._invX.code === code) x = self._invX.x;
-      if (addNote) { addNote.style.color = ''; addNote.textContent = t('add_sending', 'Enviando solicitud…'); }
-      if (typeof self.addByNexoId !== 'function') { if (addNote) addNote.textContent = t('add_unsupported', 'Esta versión no lo permite.'); return; }
-      conNombre(self).then(function(ok) { if (!ok) { if (addNote) addNote.textContent = ''; return Promise.reject(null); } return self.addByNexoId(v, code, x); }).then(function(res) {
-        addIdInput.value = '';
-        if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = (res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.') : t('ble_req_sent', 'Solicitud enviada a {id}. Aparecerás cuando la acepte.')).replace(/\{id\}/g, v); }
-      }).catch(function(e) { if (e === null) return; if (e && e.bloqueado) { if (addNote) addNote.textContent = ''; ofreceDesbloquear(e.bloqueado); return; } if (addNote) { addNote.style.color = '#ff8a80'; addNote.textContent = (e && e.message) || t('ble_req_fail', 'No se pudo enviar la solicitud.'); } });
-    };
+    var addIdInput = document.getElementById('ble-addid-input'), addNote = document.getElementById('ble-addid-note'), buscaId = fichaPon(self, this.elements.panel); // F-222: se ve quién es antes de mandar nada
     // 3129: invitar por WhatsApp / TikTok / el menú del teléfono (una invitación nueva por toque: código de un uso, 7 días)
     ['whatsapp', 'tiktok', 'more'].forEach(function(k) {
       var b = document.getElementById('ble-inv-' + k);
@@ -343,13 +327,11 @@ export const BLE_UI_METHODS = {
         if (d.code && invitacionLlego(d)) return; // DOC2 #3: con código, «X te está esperando» y un toque (primeros.js)
         if (!self.elements.panel.classList.contains('active')) self.togglePanel();
         addIdInput.value = id + (d.code ? '-' + d.code : '');
-        if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = t('invite_opened', 'Te invitó {id}: toca «Agregar» para mandarle la solicitud.').replace(/\{id\}/g, id); }
+        if (buscaId) buscaId(); // quién me invita
       };
       window.addEventListener('nexo:invite', onInvite);
       if (self._pendingInvite) onInvite({ detail: self._pendingInvite }); // llegó antes de que existiera la pantalla
     }
-    if (addIdBtn) addIdBtn.addEventListener('click', doAddId);
-    if (addIdInput) addIdInput.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); doAddId(); } });
     if (typeof window !== 'undefined' && window.addEventListener) {
       window.addEventListener('nexo:ble:reqIncoming', function(e) {
         self.renderRequests();
@@ -358,7 +340,7 @@ export const BLE_UI_METHODS = {
         // salía «Alguien quiere agregarte»)
         try {
           var d = (e && e.detail) || {};
-          if (d.id) { var nm = d.name || String(d.id).toUpperCase(), put = function() { return nm; }; _showToast(d.acc ? t('req_toast_acc', '✅ {name} aceptó tu solicitud — confírmala en «Solicitudes para ti»').replace(/\{name\}/g, put) : t('req_toast', '👋 {name} quiere agregarte — mira «Solicitudes para ti»').replace(/\{name\}/g, put), 'info'); }
+          if (d.id) { var nm = nombreO(d.name), put = function() { return nm; }; _showToast(d.acc ? t('req_toast_acc', '✅ {name} aceptó tu solicitud — confírmala en «Solicitudes para ti»').replace(/\{name\}/g, put) : t('req_toast', '👋 {name} quiere agregarte — mira «Solicitudes para ti»').replace(/\{name\}/g, put), 'info'); }
         } catch (x) {}
       });
       // Invitación a grupo (24-11): aviso y a «Solicitudes para ti»
@@ -370,7 +352,7 @@ export const BLE_UI_METHODS = {
       window.addEventListener('nexo:ble:reqSent', function() { self.renderContactsList(); }); // F-94
       window.addEventListener('nexo:ble:reqAccepted', function(e) {
         self.renderRequests(); self.renderContactsList();
-        if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = t('add_accepted', '{name} te aceptó. Ya están conectados.').replace(/\{name\}/g, (e.detail && (e.detail.name || e.detail.id)) || t('add_your_contact', 'Tu contacto')); }
+        if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = t('add_accepted', '{name} te aceptó. Ya están conectados.').replace(/\{name\}/g, (e.detail && e.detail.name) || t('add_your_contact', 'Tu contacto')); }
       });
     }
     // Ronda 2771 (revisión, parte 4): el buscador de "Agregar" filtra tus contactos y los teléfonos encontrados
@@ -703,7 +685,7 @@ export const BLE_UI_METHODS = {
     });
     paintInParts(list, contacts, function(list, contact, index) { // EDC cambio 7: por partes (contacts_chunks.js)
       var uuid = _normId(contact.nexoId || contact.deviceUUID);
-      var initials = _getInitials(contact.name);
+      var initials = _getInitials(nombreO(contact.name));
       var gradClass = _getGradientForUUID(uuid);
       var lastMsg = contact.isGroup ? (_sinCodigo(contact.lastMessage) || 'Grupo') : _sinCodigo(contact.lastMessage) || _viasLista(uuid, contact.isNewShared);
       var timeStr = _formatTime(contact.lastMessageAt);
@@ -716,7 +698,7 @@ export const BLE_UI_METHODS = {
       });
       var avatar = document.createElement('div');
       avatar.className = 'ble-contact-avatar ' + gradClass;
-      avatar.textContent = initials;
+      avatar.textContent = initials; siluetaSi(avatar, nombreO(contact.name));
       if (contact.isNotas) notasAvatar(avatar);
       else if (!contact.isGroup) paintAvatar(avatar, uuid); // ronda 2765: foto de perfil
       else { var gph = window.NEXO_groupPhoto && window.NEXO_groupPhoto(uuid); if (gph) { avatar.style.backgroundImage = 'url("' + gph + '")'; avatar.style.backgroundSize = 'cover'; avatar.classList.add('nx-has-photo'); avatar.textContent = ''; } } // 22-11 (COLA 4b, G6): foto del grupo
@@ -733,7 +715,7 @@ export const BLE_UI_METHODS = {
       var info = document.createElement('div');
       info.className = 'ble-contact-info';
       // v6.1.11: texto, no HTML (nombres y mensajes vienen de otros teléfonos)
-      var nameDiv = document.createElement('div'); nameDiv.className = 'ble-contact-name'; nameDiv.textContent = contact.name || '';
+      var nameDiv = document.createElement('div'); nameDiv.className = 'ble-contact-name'; nameDiv.textContent = nombreO(contact.name);
       var msgDiv = document.createElement('div'); msgDiv.className = 'ble-contact-msg'; msgDiv.textContent = lastMsg;
       info.appendChild(nameDiv); info.appendChild(msgDiv);
       row.appendChild(info);
@@ -806,7 +788,7 @@ export const BLE_UI_METHODS = {
       else if (action === 'block') { var bc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); }); openBlockSheet(uuid, bc && bc.name); } // bloqueo (24-11)
       else if (action === 'delete') { // 01-12: borrar un contacto es irreversible (se pierde su clave): antes se borraba al primer toque, sin preguntar
         var dc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); });
-        var okDel = false; try { okDel = window.confirm(t('contact_delete_q', '¿Eliminar a {name}? Se borra de este teléfono toda la conversación con sus archivos, y no se puede deshacer. Lo que te escriba no te llegará hasta que vuelvas a agregarlo.').replace('{name}', (dc && dc.name) || String(uuid).toUpperCase())); } catch (e) { okDel = false; }
+        var okDel = false; try { okDel = window.confirm(t('contact_delete_q', '¿Eliminar a {name}? Se borra de este teléfono toda la conversación con sus archivos, y no se puede deshacer. Lo que te escriba no te llegará hasta que vuelvas a agregarlo.').replace('{name}', nombreO(dc && dc.name))); } catch (e) { okDel = false; }
         if (okDel) self.removeContact(uuid, 'el usuario lo borró (menú del contacto)'); // i18n-ok: motivo para el diagnóstico
       }
       else if (action === 'profile') { _safeDispatchEvent('nexo:ble:goToProfile', { deviceUUID: uuid }); }

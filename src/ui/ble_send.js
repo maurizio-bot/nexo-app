@@ -1,3 +1,4 @@
+import { nombreO } from './i18n.js'; // F-222
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { miraAviso } from '../net/gw_texto.js';
 import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _isResendable, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _vaultLoadMessages, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
@@ -455,7 +456,7 @@ export const BLE_SEND_METHODS = {
         // F-84: a un miembro de un grupo que no es contacto solo le sale lo del grupo
         if (self.miembroDe(uuid) && !self.groups.deGrupo(content, messageId)) { var me84 = new Error('No es contacto: solo le sale lo del grupo'); me84.code = 'PEER_ABSENT'; reject(me84); return; } // i18n-ok: error interno
         // Fénix fase 3: con un «No fue él», nada mío sale hacia un enlace que no sea el teléfono de siempre (fenix_rev.js)
-        if (fxRevHas(uuid) && fxRevoked(uuid, self._resolveDeviceIdForNexoId(uuid, false, 'text'))) { var fe = new Error(t('fx3_send_rev', 'Ya no se confía en el teléfono nuevo de {name}: el mensaje no sale. Habla con {name} en persona.').replace(/\{name\}/g, function() { var cR = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(uuid); }); return (cR && cR.name) || String(uuid).toUpperCase(); })); fe.code = 'FENIX_REVOKED'; reject(fe); return; }
+        if (fxRevHas(uuid) && fxRevoked(uuid, self._resolveDeviceIdForNexoId(uuid, false, 'text'))) { var fe = new Error(t('fx3_send_rev', 'Ya no se confía en el teléfono nuevo de {name}: el mensaje no sale. Habla con {name} en persona.').replace(/\{name\}/g, function() { var cR = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(uuid); }); return nombreO(cR && cR.name); })); fe.code = 'FENIX_REVOKED'; reject(fe); return; }
         var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(5));
         var msgSeq = (typeof seq === 'number') ? seq : self.getNextSeq();
         // Ronda 2766: a quién va, desde el principio (dn del paquete y para quién se cifra)

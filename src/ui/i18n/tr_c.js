@@ -192,4 +192,6 @@ export default {
   env_canc_s: "Henüz yanıtlamadıysa onun telefonundan da silinir.",
   env_canc_si: "İsteği iptal et",
   env_canc_ok: "İstek iptal edildi.",
+  alguien_nuevo: "Yeni biri",
+  idf_igual: "Yine de istek gönderebilirsiniz.",
 };

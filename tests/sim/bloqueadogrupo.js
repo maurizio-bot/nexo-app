@@ -217,7 +217,7 @@ const online = (p) => p.win.bleInterface.net.online();
   r.G5_desbloquea = !hoja() && !bloq() && !pedida();
   // C conserva a A de contacto y contesta «sí» en el acto: la solicitud pasa de enviada a «aceptó tu solicitud» y A la confirma (SEC-2)
   const acepto = () => JSON.parse(A.win.localStorage.getItem('nexo_req_in') || '[]').find((x) => String(x.id).toLowerCase() === idC);
-  porId(); r.G5_ahora_si_s = await waitFor(() => { const x = acepto(); return !!x && x.acc === true; }, 30000); r.G5_nota = 'nota: ' + dA.getElementById('ble-addid-note').textContent;
+  porId(); await waitFor(() => dA.querySelector('#nx-id-sale .nx-bg-manda'), 12000); click(A.win, dA.querySelector('#nx-id-sale .nx-bg-manda')); r.G5_ahora_si_s = await waitFor(() => { const x = acepto(); return !!x && x.acc === true; }, 30000); r.G5_nota = 'nota: ' + dA.getElementById('ble-addid-note').textContent;
   A.win.bleInterface.renderRequests(); await waitFor(() => !!dA.querySelector('#ble-requests-list .ble-req-accept'), 5000);
   click(A.win, dA.querySelector('#ble-requests-list .ble-req-accept'));
   r.G5_agregado_s = await waitFor(() => libreta(A).includes(idC) && !pedida() && !acepto(), 15000);

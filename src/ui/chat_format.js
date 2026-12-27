@@ -3,6 +3,7 @@
  * chat abierto, tipo de mensaje (respuesta, reenviado, acción), texto plano y vista previa sin partir emojis, nombres,
  * buscar un mensaje en pantalla y orden de los estados (enviando → enviado → entregado → leído).
  */
+import { nombreO } from './i18n.js'; // F-222
 import { vistaInterna } from '../core/interno.js';
 import { corta } from './corta.js';
 import { vaultLoadContacts, vaultLoadMessages } from '../vault/vault_manager.js';
@@ -64,7 +65,7 @@ export function _myNexoId() { var bi = window.bleInterface; return _normId(bi &&
 
 export function _contactName(nx) {
   var c = (vaultLoadContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(nx); });
-  return (c && c.name) || String(nx || '').toUpperCase();
+  return nombreO(c && c.name);
 }
 
 export function _peerUnderstands(cid) {

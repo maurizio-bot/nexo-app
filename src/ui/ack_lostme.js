@@ -8,6 +8,7 @@
  *  2. si sigue pasando (3 veces en 10 min), se avisa UNA vez al día al usuario, en claro: que el otro no lo tiene como contacto y qué hacer.
  * Pura la decisión (lostMeStep): prueba lostme.js.
  */
+import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 
 export var LOSTME_WINDOW_MS = 600000, LOSTME_KX_EVERY_MS = 600000, LOSTME_TELL_AFTER = 3, LOSTME_TELL_EVERY_MS = 86400000;
@@ -37,7 +38,7 @@ export function noteUnsignedAck(ble, nx, name) {
     } catch (e) {}
   }
   if (r.tell) {
-    var who = name || nx.toUpperCase();
+    var who = nombreO(name);
     var msg = who + t('ack_lostme_a', ' no te tiene como contacto: tus mensajes le llegan pero no puede confirmarlos.') + ' ' + t('ack_lostme_b', 'Pídele que acepte tu solicitud en Nexbeat.');
     console.warn('[E2E] Aviso al usuario: ' + nx + ' no lo tiene como contacto (3 confirmaciones sin firma en 10 min)'); // i18n-ok: registro
     try { if (typeof window !== 'undefined' && window.NEXO_toast) window.NEXO_toast(msg); } catch (e) {}

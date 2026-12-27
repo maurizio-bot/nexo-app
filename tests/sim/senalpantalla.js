@@ -66,11 +66,11 @@ const LOG = console.log, sub = globalThis.crypto.subtle, DIA = 86400000, b64 = (
     }, [llaves, { nx: L.nx, k: L.k }, vL]);
     const limpia = () => p.evaluate(() => ['nexo-bat-overlay', 'nexo-permisos', 'nx-navidad', 'nexo-name-overlay', 'nexo-welcome-overlay', 'nx-guia', 'nx-espera', 'nx-pista'].forEach((i) => { const e = document.getElementById(i); if (e) e.remove(); }));
     const pinta = (l) => p.evaluate((l) => { const bi = window.bleInterface; if (l) bi._reqSave('nexo_req_in', l); bi.renderContactsList(); }, l);
-    const fila = (id) => p.evaluate((id) => { const f = [...document.querySelectorAll('.ble-req-row')].find((x) => x.textContent.toLowerCase().includes(id)); const s = (q) => [...f.querySelectorAll(q)].map((x) => x.textContent); return f ? { aviso: s('.ble-req-senal'), datos: s('.ble-req-datos') } : null; }, id);
+    const fila = (id) => p.evaluate((id) => { const f = [...document.querySelectorAll('.ble-req-row')].find((x) => x.dataset.id === id); const s = (q) => [...f.querySelectorAll(q)].map((x) => x.textContent); return f ? { aviso: s('.ble-req-senal'), datos: s('.ble-req-datos') } : null; }, id);
     const hoja = (id) => p.evaluate((id) => { const m = document.getElementById(id); return m ? { nota: (m.querySelector('.nx-sheet-note') || {}).textContent || '', b: [...m.querySelectorAll('.mm-item .nx-sheet-label')].map((x) => x.textContent), ancho: [...m.querySelectorAll('*')].every((x) => x.getBoundingClientRect().right <= innerWidth + 1) } : null; }, id);
     const espera = (f, a) => p.waitForFunction(f, a, { timeout: 6000 }).then(() => true, () => false);
     const foto = async (k) => { if (!FOTOS) return; await limpia(); await p.waitForTimeout(3200); await p.screenshot({ path: path.join(FOTOS, k + '.png') }); };
-    const bloqueaDe = async (id) => { await limpia(); await p.evaluate((id) => [...document.querySelectorAll('.ble-req-row')].find((x) => x.textContent.toLowerCase().includes(id)).querySelector('.ble-req-block').click(), id); };
+    const bloqueaDe = async (id) => { await limpia(); await p.evaluate((id) => [...document.querySelectorAll('.ble-req-row')].find((x) => x.dataset.id === id).querySelector('.ble-req-block').click(), id); };
     const toca = (s) => p.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, s);
     const senal = () => p.evaluate(() => (JSON.parse(localStorage.getItem('nexo_senal') || '{}').q) || {});
     const E = IDIOMA === 'es', T = E ? null : (await importSrc('ui/i18n/' + IDIOMA + '_c.js')).default, d = (es, k) => (E ? es : T[k].replace('{n}', k === 'senal_com' ? 3 : 2));

@@ -2,6 +2,7 @@
  * Bloquear contacto (dueño 24-11): lo de pantalla (la confirmación, el texto de las opciones y la lista de Ajustes). El núcleo
  * (quién está bloqueado, guardar, avisar a la parte nativa) está en bloqueo.js.
  */
+import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { openSheet } from './chat_sheet.js';
 import { _showInfoToast } from './ui_bits.js';
@@ -32,7 +33,7 @@ export function ofreceDesbloquear(nx, name) {
 export function openBlockSheet(nx, name, done, solicitud) {
   var id = _n(nx);
   if (!NX_RE.test(id)) return null;
-  var who = String(name || '').trim() || id.toUpperCase();
+  var who = nombreO(name);
   if (isBlocked(id)) {
     var quito = senalQuito(id); // antes de desbloquear: con eso se quita
     setBlocked(id, false);
@@ -92,7 +93,7 @@ export function paintBlockedList(box, ids, nameOf) {
     var row = document.createElement('div');
     row.className = 'nx-blocked-row';
     var nm = document.createElement('span');
-    nm.textContent = (nameOf && nameOf(nx)) || blockedName(nx) || nx.toUpperCase();
+    nm.textContent = nombreO(nameOf && nameOf(nx), blockedName(nx));
     var b = document.createElement('button');
     b.className = 'nx-link';
     b.type = 'button';

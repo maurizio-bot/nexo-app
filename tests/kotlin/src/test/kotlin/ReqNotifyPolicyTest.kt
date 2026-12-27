@@ -7,8 +7,8 @@ import kotlin.test.assertTrue
 
 /**
  * 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): el freno del aviso del teléfono por una
- * solicitud de contacto (1 por remitente cada 24 h, 3 por hora; el resto en un aviso agrupado) y su texto (nombre saneado, NEXO ID
- * completo, advertencia si el nombre es el de un contacto que ya tengo con otro ID) en los 5 idiomas, sin voseo.
+ * solicitud de contacto (1 por remitente cada 24 h, 3 por hora; el resto en un aviso agrupado) y su texto (nombre saneado, sin el
+ * NEXO ID (F-222), advertencia si el nombre es el de un contacto que ya tengo con otro ID) en los 5 idiomas, sin voseo.
  */
 class ReqNotifyPolicyTest {
     private val H = 3600_000L
@@ -61,17 +61,17 @@ class ReqNotifyPolicyTest {
         for (bad in listOf(null, "", "{", "[]", "{\"l\":5}", "x".repeat(300_000))) assertEquals(Verdict.NOTIFY, ReqNotifyPolicy.decide(ReqNotifyPolicy.State.fromJson(bad), "nxaaaaaaaa", t0), "estado ilegible → de cero: $bad")
     }
 
-    @Test fun textoConIdCompletoEnCincoIdiomasSinVoseo() {
-        assertEquals("Ana (NX1A2B3C4D) quiere agregarte en Nexbeat", ReqNotifyPolicy.body("es", "Ana", "nx1a2b3c4d", false, ""))
-        assertEquals("Ana (NX1A2B3C4D) vuole aggiungerti su Nexbeat", ReqNotifyPolicy.body("it", "Ana", "nx1a2b3c4d", false, ""))
-        assertEquals("Ana (NX1A2B3C4D) wants to add you on Nexbeat", ReqNotifyPolicy.body("en", "Ana", "nx1a2b3c4d", false, ""))
-        assertEquals("Ana (NX1A2B3C4D) quer adicionar você no Nexbeat", ReqNotifyPolicy.body("pt", "Ana", "nx1a2b3c4d", false, ""))
-        assertEquals("Ana (NX1A2B3C4D) veut vous ajouter sur Nexbeat", ReqNotifyPolicy.body("fr", "Ana", "nx1a2b3c4d", false, ""))
-        assertEquals("NX1A2B3C4D quiere agregarte en Nexbeat", ReqNotifyPolicy.body("es", "  ", "nx1a2b3c4d", false, ""), "sin nombre: solo el ID")
-        assertEquals("Ana (NX1A2B3C4D) aceptó tu solicitud: confírmala en Nexbeat", ReqNotifyPolicy.body("es", "Ana", "nx1a2b3c4d", true, ""))
-        assertEquals("Ana (NX1A2B3C4D) accepted your request: confirm it in Nexbeat", ReqNotifyPolicy.body("en", "Ana", "nx1a2b3c4d", true, ""))
-        assertEquals("⚠ NX1A2B3C4D usa el nombre de tu contacto Ana y quiere agregarte: puede ser un impostor", ReqNotifyPolicy.body("es", "Ana", "nx1a2b3c4d", false, "Ana"))
-        assertEquals("⚠ NX1A2B3C4D is using the name of your contact Ana and wants to add you: it may be an impostor", ReqNotifyPolicy.body("en", "Ana", "nx1a2b3c4d", false, "Ana"))
+    @Test fun textoSinIdEnCincoIdiomasSinVoseo() {
+        assertEquals("Ana quiere agregarte en Nexbeat", ReqNotifyPolicy.body("es", "Ana", "nx1a2b3c4d", false, ""))
+        assertEquals("Ana vuole aggiungerti su Nexbeat", ReqNotifyPolicy.body("it", "Ana", "nx1a2b3c4d", false, ""))
+        assertEquals("Ana wants to add you on Nexbeat", ReqNotifyPolicy.body("en", "Ana", "nx1a2b3c4d", false, ""))
+        assertEquals("Ana quer adicionar você no Nexbeat", ReqNotifyPolicy.body("pt", "Ana", "nx1a2b3c4d", false, ""))
+        assertEquals("Ana veut vous ajouter sur Nexbeat", ReqNotifyPolicy.body("fr", "Ana", "nx1a2b3c4d", false, ""))
+        assertEquals("Alguien nuevo quiere agregarte en Nexbeat", ReqNotifyPolicy.body("es", "  ", "nx1a2b3c4d", false, ""), "sin nombre: nunca el ID (F-222)")
+        assertEquals("Ana aceptó tu solicitud: confírmala en Nexbeat", ReqNotifyPolicy.body("es", "Ana", "nx1a2b3c4d", true, ""))
+        assertEquals("Ana accepted your request: confirm it in Nexbeat", ReqNotifyPolicy.body("en", "Ana", "nx1a2b3c4d", true, ""))
+        assertEquals("⚠ Alguien nuevo usa el nombre de tu contacto Ana y quiere agregarte: puede ser un impostor", ReqNotifyPolicy.body("es", "Ana", "nx1a2b3c4d", false, "Ana"))
+        assertEquals("⚠ Someone new is using the name of your contact Ana and wants to add you: it may be an impostor", ReqNotifyPolicy.body("en", "Ana", "nx1a2b3c4d", false, "Ana"))
         assertEquals("Otra persona quiere agregarte en Nexbeat", ReqNotifyPolicy.groupBody("es", 1))
         assertEquals("4 personas más quieren agregarte en Nexbeat", ReqNotifyPolicy.groupBody("es", 4))
         assertEquals("Altre 4 persone vogliono aggiungerti su Nexbeat", ReqNotifyPolicy.groupBody("it", 4))
@@ -86,7 +86,7 @@ class ReqNotifyPolicyTest {
         // U+202E invierte lo que sigue (el ID se leería al revés); U+200B y U+FEFF son invisibles; saltos de línea y < > fuera
         val raro = "Ana‮​﻿\n<b>  López\t</b>"
         assertEquals("Ana b López /b", ReqNotifyPolicy.cleanName(raro))
-        assertEquals("Ana b López /b (NX1A2B3C4D) quiere agregarte en Nexbeat", ReqNotifyPolicy.body("es", raro, "nx1a2b3c4d", false, ""))
+        assertEquals("Ana b López /b quiere agregarte en Nexbeat", ReqNotifyPolicy.body("es", raro, "nx1a2b3c4d", false, ""))
         assertEquals(40, ReqNotifyPolicy.cleanName("x".repeat(500)).length)
     }
 
