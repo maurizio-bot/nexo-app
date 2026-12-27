@@ -1,4 +1,4 @@
-import { _normId, _isLanDevice, _isNetDevice } from './ble_ack_shared.js'; import { puedeSalir } from './bloqueo.js'; import { readReceiptsOn } from './chat_state.js';
+import { _normId, _isLanDevice, _isNetDevice } from './ble_ack_shared.js'; import { puedeSalir } from './bloqueo.js'; import { readReceiptsOn } from './chat_state.js'; import { notaCallado } from './leidos_repite.js';
 // Reestructuración 07-12 (tamano.js): acuses juntos por Bluetooth (paquete «acks») y acuses que no salieron (3178), sacados de
 // ble_ack.js sin cambios; se unen a BleAckSystem como sus métodos (_mixAck).
 // 3178: acuses que no salieron (ver _rcptNote): por contacto como mucho, intentos de cada uno, vida, pausa entre vueltas por eventos
@@ -42,7 +42,7 @@ export const ackRcpt = {
   },
   _ackBatchFlush(deviceId, items) {
     var self = this, ble = this.ble, groups = [], cur = null, len = 0;
-    var itemOf = function(o) { var it = { t: o.type === 'read_receipt' ? 'r' : 'a', m: o.msgId }; if (o.a) it.a = o.a; if (o.got === 1) it.g = 1; return it; };
+    var itemOf = function(o) { var it = { t: o.type === 'read_receipt' ? 'r' : 'a', m: o.msgId }; if (o.a) it.a = o.a; if (o.got === 1) it.g = 1; if (o.p) it.p = o.p; return it; };
     items.forEach(function(e) {
       var n = JSON.stringify(itemOf(e.obj)).length + 1;
       if (!cur || len + n > ACK_BATCH_CHARS) { cur = []; groups.push(cur); len = 80; }
@@ -65,6 +65,7 @@ export const ackRcpt = {
       var o = { v: 1, type: it.t === 'r' ? 'read_receipt' : 'ack', msgId: it.m, from: msg.from, ts: msg.ts };
       if (typeof it.a === 'string') o.a = it.a;
       if (it.g === 1) o.got = 1;
+      if (it.p > 0) o.p = it.p; // F-223
       self.processIncomingAck(JSON.stringify(o), deviceId);
     });
     return true;
@@ -143,7 +144,7 @@ export const ackRcpt = {
     if (!force && path.via === s.via && now < s.next) return 0; // por el mismo camino que ya falló: espera su turno
     s.at = now; s.via = path.via;
     if (!readReceiptsOn()) { // F-153: se apagaron las confirmaciones con «leído» aún sin salir: ya no salen, ni si se vuelven a encender
-      m.forEach(function(e, k) { if (e.type === 'read_receipt') { m.delete(k); self._lrQuita(nx, e.msgId); } });
+      m.forEach(function(e, k) { if (e.type === 'read_receipt') { m.delete(k); self._lrQuita(nx, e.msgId); notaCallado(nx, e.msgId); } });
     }
     var list = [], dropped = 0;
     m.forEach(function(e, k) { if (!puedeSalir(nx, e.msgId)) return; if (++e.tries > RCPT_TRIES || now - e.at > RCPT_TTL_MS) { m.delete(k); dropped++; } else list.push(e); });
