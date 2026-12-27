@@ -14,6 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Pasar tu cuenta a otro teléfono pide tu huella. Si recuperas tu cuenta en otro, en el anterior se cierra.
+- Puedes borrar tus datos de internet desde Ajustes.
+- Empezar es más corto: una sola pantalla.
+</es-419>
+<it-IT>
+- Per passare l'account a un altro telefono serve la tua impronta. Se lo recuperi su un altro, sul precedente si chiude.
+- Puoi eliminare i tuoi dati da internet nelle Impostazioni.
+- L'inizio è più breve: una sola schermata.
+</it-IT>
+<en-US>
+- Moving your account to another phone asks for your fingerprint. If you recover it on another one, it closes on the old phone.
+- You can delete your internet data in Settings.
+- Getting started is shorter: just one screen.
+</en-US>
+<pt-BR>
+- Passar sua conta para outro telefone pede sua digital. Se você a recuperar em outro, ela se fecha no anterior.
+- Você pode apagar seus dados da internet nos Ajustes.
+- Começar ficou mais curto: uma só tela.
+</pt-BR>
+<fr-FR>
+- Transférer ton compte vers un autre téléphone demande ton empreinte. Si tu le récupères ailleurs, il se ferme sur l’ancien.
+- Tu peux supprimer tes données internet dans les Réglages.
+- Démarrer est plus court : un seul écran.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3955 (F-220, F-222, F-223; 27-12-2026)
+<es-419>
 - Al buscar a alguien por su ID, ves su foto y su nombre antes de mandar la solicitud.
 - Cuando ven tu último mensaje, los anteriores se marcan como vistos al mismo tiempo.
 - En los grupos, lo que escribe alguien recién agregado ya no se pierde.
@@ -38,9 +68,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Quand ton dernier message est vu, les précédents sont marqués vus en même temps.
 - Dans les groupes, les messages d'une personne tout juste ajoutée ne se perdent plus.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3952 (F-218, F-219, F-102; 27-12-2026)
 <es-419>
