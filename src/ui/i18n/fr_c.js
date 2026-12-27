@@ -180,6 +180,7 @@ export default {
   senal_quitara: "Ton signalement sera aussi retiré.",
   senal_quito: "Ton signalement a été retiré.",
   call_bt_weak: "Ton signal est faible",
+  call_no_video_wifi: "Pas de vidéo : les téléphones n'ont pas pu se connecter en Wi-Fi",
   find_uwb_at: "{name} est à {d}",
   find_uwb_front: "Droit devant",
   find_uwb_right: "À ta droite",

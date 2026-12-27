@@ -180,6 +180,7 @@ export default {
   senal_quitara: "O seu sinal também será retirado.",
   senal_quito: "O seu sinal foi retirado.",
   call_bt_weak: "Seu sinal está fraco",
+  call_no_video_wifi: "Sem vídeo: os telefones não conseguiram se conectar por Wi-Fi",
   find_uwb_at: "{name} está a {d} de você",
   find_uwb_front: "À sua frente",
   find_uwb_right: "À sua direita",

@@ -180,6 +180,7 @@ export default {
   senal_quitara: "Verrà tolta anche la tua segnalazione.",
   senal_quito: "La tua segnalazione è stata tolta.",
   call_bt_weak: "Hai un segnale debole",
+  call_no_video_wifi: "Niente video: i telefoni non sono riusciti a collegarsi tramite Wi-Fi",
   find_uwb_at: "{name} è a {d}",
   find_uwb_front: "Davanti a te",
   find_uwb_right: "Alla tua destra",

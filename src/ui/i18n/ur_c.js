@@ -170,6 +170,7 @@ export default {
   senal_quitara: "آپ کا نشان بھی ہٹ جائے گا۔",
   senal_quito: "آپ کا نشان ہٹا دیا گیا۔",
   call_bt_weak: "آپ کا سگنل کمزور ہے",
+  call_no_video_wifi: "ویڈیو نہیں: فون Wi-Fi کے ذریعے منسلک نہیں ہو سکے",
   find_uwb_at: "{name} {d} دور ہے",
   find_uwb_front: "بالکل سامنے",
   find_uwb_right: "آپ کے دائیں طرف",

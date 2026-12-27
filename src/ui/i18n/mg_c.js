@@ -170,6 +170,7 @@ export default {
   senal_quitara: "Hesorina koa ny marikao.",
   senal_quito: "Nesorina ny marikao.",
   call_bt_weak: "Malemy ny signal-nao",
+  call_no_video_wifi: "Tsy misy video: tsy afaka nifandray tamin'ny Wi-Fi ny finday",
   find_uwb_at: "{d} miala aminao i {name}",
   find_uwb_front: "Eo anoloanao indrindra",
   find_uwb_right: "Eo ankavananao",

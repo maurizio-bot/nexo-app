@@ -180,6 +180,7 @@ export default {
   senal_quitara: "내 표시도 지워집니다.",
   senal_quito: "내 표시를 지웠습니다.",
   call_bt_weak: "신호가 약해요",
+  call_no_video_wifi: "영상 없음: 두 휴대폰이 Wi-Fi로 연결되지 못했습니다",
   find_uwb_at: "{name}님까지 {d}",
   find_uwb_front: "바로 앞",
   find_uwb_right: "오른쪽",

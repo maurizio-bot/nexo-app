@@ -180,6 +180,7 @@ export default {
   senal_quitara: "Cờ của bạn cũng sẽ được gỡ.",
   senal_quito: "Đã gỡ cờ của bạn.",
   call_bt_weak: "Tín hiệu của bạn yếu",
+  call_no_video_wifi: "Không có video: hai điện thoại không kết nối được qua Wi-Fi",
   find_uwb_at: "{name} cách bạn {d}",
   find_uwb_front: "Ngay phía trước",
   find_uwb_right: "Bên phải bạn",

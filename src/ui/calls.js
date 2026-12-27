@@ -192,7 +192,7 @@ export class Calls {
     var k = /^lan:/.test(link) ? 'lan' : /^p2p:/.test(link) ? 'p2p' : /^net:/.test(link) ? 'net' : 'ble';
     if (c.camino === k) return;
     var antes = c.camino, e = this._ultElegir;
-    c.camino = k; if (k !== 'ble') c.conImagen = true;
+    c.camino = k;
     if (antes === 'lan') c.lanFueraAt = Date.now();
     if (!antes) return;
     c.cambiosCamino = (c.cambiosCamino || 0) + 1;
@@ -219,7 +219,7 @@ export class Calls {
   _abreVideo(nx) {
     var self = this, k = self.ble && self.ble.caminos, e = k && k.enlace;
     return (e ? e.paraVideo(nx) : Promise.resolve(false)).then(function(ok) {
-      if (!ok || !self.canVideo(nx)) throw new Error(t('call_err_need_wifi_video', 'Para una videollamada hace falta Wi-Fi o internet (por Bluetooth solo voz)'));
+      if (!ok || !self.canVideo(nx)) throw new Error(t('call_no_video_wifi', 'Sin video: los teléfonos no lograron conectarse por Wi-Fi'));
     });
   }
   canVideo(nexoId) { var l = this._link(_nid(nexoId)); return !!l && (l.indexOf('lan:') === 0 || l.indexOf('net:') === 0); }
@@ -247,7 +247,7 @@ export class Calls {
     if (l.indexOf('net:') === 0) return true;
     if (/^(lan|p2p):/.test(l)) return false;
     var c = this.call;
-    return !!(c && c.video && c.conImagen && c.nx === _nid(nexoId)); // F-38: solo si ya hubo imagen de verdad; empezada por Bluetooth, no (dueño 27-12)
+    return !!(c && c.video && !c.sinRed && c.nx === _nid(nexoId)); // F-38: empezada sin Wi-Fi ni internet, solo la voz hasta que vuelva el enlace (dueño 27-12)
   }
   // Cada cuánto una imagen de la cámara: por relés 2 s; por Bluetooth 4 s
   _camSlideMs(link, nx) {
@@ -312,7 +312,7 @@ export class Calls {
     var startLink = self._link(nx);
     if (startLink && startLink.indexOf('net:') === 0 && self.ble && self.ble.net && typeof self.ble.net.ensureTor === 'function') self.ble.net.ensureTor();
     var id = 'cl' + Date.now().toString(36) + _hex(4), key = _hex(32);
-    self.call = { id: id, nx: nx, dir: 'out', state: 'calling', key: key, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, video: !!video };
+    self.call = { id: id, nx: nx, dir: 'out', state: 'calling', key: key, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, video: !!video, sinRed: abrir };
     if (abrir) self._abreVideo(nx).catch(function(e) { if (self.call && self.call.id === id) _emit('nexo:callAviso', { texto: e.message }); });
     else if (self.ble && self.ble.caminos && self.ble.caminos.enlace) self.ble.caminos.enlace.alMandar(nx); // F-38 (apagado): se abre mientras suena; la llamada va ya por el de hoy
     _emit(self._ev, self.state());
@@ -329,7 +329,7 @@ export class Calls {
     return Promise.all([self._importKey(key), self._codecs()]).then(function(r) {
       if (!self.call || self.call.id !== id) return;
       self.call.cryptoKey = r[0];
-      return self._signal(nx, 'offer', video ? { k: key, co: r[1], v: 1 } : { k: key, co: r[1] });
+      return self._signal(nx, 'offer', video ? (abrir ? { k: key, co: r[1], v: 1, sr: 1 } : { k: key, co: r[1], v: 1 }) : { k: key, co: r[1] });
     });
   }
 
@@ -390,7 +390,7 @@ export class Calls {
   toVideo() {
     var self = this, c = self.call;
     if (!c || c.state !== 'active' || c.video || !c.media || typeof c.media.enableVideo !== 'function') return Promise.resolve(false);
-    if (!self.canVideo(c.nx)) return self._abreVideo(c.nx).then(function() { return self.call === c ? self.toVideo() : false; });
+    if (!self.canVideo(c.nx)) return self._abreVideo(c.nx).then(function() { if (self.call !== c) return false; c.sinRed = true; return self.toVideo(); });
     c.video = true; c.cameraOff = false;
     if (self.lane === 1) _pipActive(true);
     console.log('[CALL] Pasa a videollamada (' + c.nx + ')');
@@ -400,7 +400,7 @@ export class Calls {
   }
   _peerToVideo(c) { // el otro pasó la llamada a vídeo
     if (c.video || !c.media || typeof c.media.enableVideo !== 'function') return;
-    c.video = true; c.cameraOff = true;
+    c.video = true; c.cameraOff = true; c.sinRed = this._porAware(c.nx);
     if (this.lane === 1 && this.call === c && c.state === 'active') _pipActive(true); // 3282: solo con ESA llamada viva (un aviso tardío, tras colgar, dejaba la marca puesta)
     console.log('[CALL] ' + c.nx + ' pasó la llamada a vídeo (mi cámara, apagada hasta que la encienda)');
     c.media.enableVideo(false);
@@ -821,7 +821,7 @@ export class Calls {
         if (typeof o.k !== 'string' || !/^[0-9a-f]{64}$/.test(o.k)) return;
         clearTimeout(self._ringTimer); clearTimeout(self._noReachTimer); self._signal(nx, 'end'); self._markDead(c.id);
         if (c.media && c.media.stop) { try { c.media.stop(); } catch (e) {} c.media = null; } // (3152: la mía ya tenía micrófono y cámara abiertos)
-        self.call = { id: o.id, nx: nx, dir: 'in', state: 'ringing', key: o.k, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, peerCodecs: o.co || 'ulaw', video: o.v === 1, offerMid: mid || '' };
+        self.call = { id: o.id, nx: nx, dir: 'in', state: 'ringing', key: o.k, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, peerCodecs: o.co || 'ulaw', video: o.v === 1, sinRed: o.sr === 1, offerMid: mid || '' };
         return self._importKey(o.k).then(function(k) { if (self.call && self.call.id === o.id) { self.call.cryptoKey = k; console.log('[CALL] Cruce de llamadas con ' + nx + ': se contesta la suya'); self.accept(); } });
       }
       // Del mismo contacto con otra llamada en curso: el otro la dejó (p.ej. reinició la app): fuera la vieja
@@ -831,7 +831,7 @@ export class Calls {
       if (ocultoMudo(nx)) { self._signal(nx, 'ring', { id: o.id, tr: 1 }); self._markDead(o.id); self._log(nx, 'missed', 0, false, o.v === 1); return; }
       if (c) { self._signal(nx, 'busy', { id: o.id }); self._log(nx, 'missed', 0, false); self._ignored(nx, 'ocupado', o, mid); return; }
       if (typeof o.k !== 'string' || !/^[0-9a-f]{64}$/.test(o.k)) return;
-      self.call = { id: o.id, nx: nx, dir: 'in', state: 'ringing', key: o.k, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, peerCodecs: o.co || 'ulaw', video: o.v === 1, offerMid: mid || '' };
+      self.call = { id: o.id, nx: nx, dir: 'in', state: 'ringing', key: o.k, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, peerCodecs: o.co || 'ulaw', video: o.v === 1, sinRed: o.sr === 1, offerMid: mid || '' };
       self._importKey(o.k).then(function(k) { if (self.call && self.call.id === o.id) self.call.cryptoKey = k; });
       // #dueño 01-11 (diagnóstico vídeo): una llamada entrante por INTERNET solo va en tiempo real por Tor directo (el
       // vídeo SOLO por Tor), y la conexión onion entre los dos tarda en enlazar. Encender Tor YA, al LLEGAR la oferta

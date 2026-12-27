@@ -180,6 +180,7 @@ export default {
   senal_quitara: "Your flag will be removed too.",
   senal_quito: "Your flag was removed.",
   call_bt_weak: "Your signal is weak",
+  call_no_video_wifi: "No video: the phones couldn't connect over Wi-Fi",
   find_uwb_at: "{name} is {d} away",
   find_uwb_front: "Straight ahead",
   find_uwb_right: "To your right",

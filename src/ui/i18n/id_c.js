@@ -180,6 +180,7 @@ export default {
   senal_quitara: "Tandamu juga akan dicabut.",
   senal_quito: "Tandamu sudah dicabut.",
   call_bt_weak: "Sinyalmu lemah",
+  call_no_video_wifi: "Tanpa video: kedua ponsel gagal terhubung lewat Wi-Fi",
   find_uwb_at: "{name} berjarak {d}",
   find_uwb_front: "Lurus di depan",
   find_uwb_right: "Di sebelah kananmu",

@@ -69,6 +69,17 @@ class LanHubLatidoTest {
     }
 
     // El contacto se va del Wi-Fi: a la vista (hoy) y detrás, con la misma vuelta; se vaya cuando se vaya, detrás no se nota más tarde
+    // F-38 (dueño 27-12): por la red de Wi-Fi Aware, el mismo latido espaciado
+    @Test fun porWifiAwareTambienSeEspacia() {
+        val c = CuentaRed(); val a = hub("nxaaaaaaaa", c, Rec()); val b = hub("nxbbbbbbbb", c, Rec()); a.start(); val p = b.start()
+        a.connectPor(java.net.InetAddress.getByName("127.0.0.1"), p, {}) { _, _ -> }
+        espera("conexión") { a.isUp("nxbbbbbbbb") && b.isUp("nxaaaaaaaa") }; a.markVerified("nxbbbbbbbb"); b.markVerified("nxaaaaaaaa")
+        a.setDozing(true); b.setDozing(true); espera("avisos") { a.isDozing("nxbbbbbbbb") && b.isDozing("nxaaaaaaaa") && latidos(c, 0) == 4L && latidos(c, 2) == 2L }
+        val base = latidos(c, 0)
+        fun quieto() = espera("respuestas") { val f = c.foto()["latido"]!!; f[0] == f[2] + 2 && (f[0] - base) % 2 == 0L }
+        repeat(60) { t += 2_000; b.tick(t, 4_000); quieto(); t += 2_000; a.tick(t, 4_000); quieto() } // 4 minutos
+        val porMin = (latidos(c, 0) - base) / 4.0; assertTrue(porMin <= 20.0, "$porMin marcos por minuto"); assertTrue(a.isUp("nxbbbbbbbb")); a.stop(); b.stop()
+    }
     @Test fun siSeVaSeNotaIgualDePronto() = siSeVa(abre = false)
     @Test fun siSeVaYLaAbrioEsteTelefonoSeNotaIgualDePronto() = siSeVa(abre = true)
     @Test fun siSeVaUnDormidoQueContestaTardeSeNotaIgualDePronto() { siSeVa(abre = false, ida = 700); siSeVa(abre = true, ida = 700) }
