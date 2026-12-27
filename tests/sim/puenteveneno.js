@@ -60,8 +60,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   rel.queue.splice(rel.queue.indexOf(fItem), 1); rel.queue.unshift(fItem); // la falsa delante
   rel._sending.clear(); rel._trySend(fItem); await sleep(20);
   if (rel._hopFail) { rel._hopFail.forEach((v) => { if (v.timer) clearTimeout(v.timer); }); rel._hopFail.clear(); }
-  tried.length = 0; rel._flushQueue(); await sleep(20);
-  r.real_no_se_queda_detras = tried[0] === 'CIFRADO-REAL';
+  // (desde el 27-12 la real, que aún no había salido, sale ya, sin esperar a la vuelta siguiente: la primera vez no espera por lo que falló)
+  rel._flushQueue(); await sleep(20);
+  r.real_no_se_queda_detras = tried[0] === 'CIFRADO-FALSO' && tried[1] === 'CIFRADO-REAL';
   if (rel._hopFail) { rel._hopFail.forEach((v) => { if (v.timer) clearTimeout(v.timer); }); rel._hopFail.clear(); }
   rel.nextHop = () => null; delete ackS.sendRawWithRetry;
 
