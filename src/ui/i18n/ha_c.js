@@ -251,8 +251,5 @@ export default {
   ps_grupo: "Ƙirƙiri ƙungiya",
   ps_omitir: "Tsallake",
   invite_cerca: "Sauke Nexbeat ka aiko mini saƙo ba tare da intanet ba, taki biyu ne tsakaninmu: {link}",
-  grp_inv_canc_q: "A soke gayyatar {name}?",
-  grp_inv_canc_s: "Ba za a iya shiga ƙungiyar da ita ba kuma.",
-  grp_inv_canc_si: "Soke gayyata",
   grp_inv_ya: "{name} ya riga ya shiga ƙungiyar.",
 };

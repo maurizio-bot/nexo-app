@@ -261,8 +261,5 @@ export default {
   ps_grupo: "Create group",
   ps_omitir: "Skip",
   invite_cerca: "Download Nexbeat and send me a message without internet, we are two steps apart: {link}",
-  grp_inv_canc_q: "Cancel the invitation to {name}?",
-  grp_inv_canc_s: "They won't be able to join the group with it anymore.",
-  grp_inv_canc_si: "Cancel invitation",
   grp_inv_ya: "{name} has already joined the group.",
 };

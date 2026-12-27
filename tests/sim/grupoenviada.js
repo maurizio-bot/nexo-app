@@ -113,7 +113,7 @@ const entregado = (s) => s === 'delivered' || s === 'read';
     p.win.NEXO_openGroupSettings(gid); const h = p.win.document.getElementById('nexo-gset'), f = h.querySelector('[data-nx="' + nx + '"]');
     return { fila: !!f, enviada: !!f && /Invitación enviada/.test(f.textContent), cancelar: f && f.querySelector('.gset-inv-no'), expulsar: !!(f && f.querySelector('.gset-kick')), cuenta: parseInt((Array.from(h.querySelectorAll('.gset-sec')).find((e) => /^\d+ personas?/.test(e.textContent)) || {}).textContent, 10) };
   };
-  const cancela = (p, gid) => { click(p.win, ve(p, gid, idB).cancelar); click(p.win, p.win.document.querySelector('#nx-inv-aviso .inv-si')); };
+  const cancela = (p, gid) => { click(p.win, ve(p, gid, idB).cancelar); };
   const invitado = async (gid, falla) => { if ((await waitFor(() => gs(B).isInvited(gid) && !!B.win.document.querySelector('.ble-group-invite .grp-inv-accept'), 20000)) === null) falla('a B no le llega la solicitud'); };
   const acepta = async (gid) => { await waitFor(() => dentro(C, gid, idB), 20000); click(B.win, B.win.document.querySelector('.ble-group-invite .grp-inv-accept')); };
   const espera = async (p, gid, donde, falla, n) => { const x = ve(p, gid, idB); if (!x.fila || !x.enviada) falla(donde + ': no dice «Invitación enviada»'); if (x.expulsar) falla(donde + ': deja expulsarlo'); if (x.cuenta !== n) falla(donde + ': cuenta ' + x.cuenta); return x; };

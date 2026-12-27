@@ -261,8 +261,5 @@ export default {
   ps_grupo: "Grup oluştur",
   ps_omitir: "Atla",
   invite_cerca: "Nexbeat'i indir ve bana internetsiz mesaj at, iki adım ötedeyiz: {link}",
-  grp_inv_canc_q: "{name} için gönderilen davet iptal edilsin mi?",
-  grp_inv_canc_s: "Bu davetle artık gruba katılamaz.",
-  grp_inv_canc_si: "Daveti iptal et",
   grp_inv_ya: "{name} zaten gruba katıldı.",
 };

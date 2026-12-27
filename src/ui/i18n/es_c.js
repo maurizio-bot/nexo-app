@@ -262,8 +262,5 @@ export default {
   ps_grupo: "Crear grupo",
   ps_omitir: "Omitir",
   invite_cerca: "Baja Nexbeat y mándame un mensaje sin internet, estamos a dos pasos: {link}",
-  grp_inv_canc_q: "¿Cancelar la invitación de {name}?",
-  grp_inv_canc_s: "Ya no podrá entrar al grupo con ella.",
-  grp_inv_canc_si: "Cancelar invitación",
   grp_inv_ya: "{name} ya entró al grupo.",
 };

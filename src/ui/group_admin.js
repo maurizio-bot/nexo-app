@@ -188,7 +188,7 @@ export var groupAdminMethods = {
   // sale solo si sigue sin contestar y la invitación es de quien lo pide
   cancelaInvitacion(gid, nx) {
     var g = this.get(gid), s = this.state(gid); nx = _nid(nx);
-    if (g && this._isMember(g, nx) && !this.invitado(gid, nx)) { var quien = this.memberName(nx); return Promise.reject(new Error(t('grp_inv_ya', '{name} ya entró al grupo.').replace('{name}', function() { return quien; }))); } // aceptó con la pregunta abierta: no se le saca
+    if (g && this._isMember(g, nx) && !this.invitado(gid, nx)) { var quien = this.memberName(nx); return Promise.reject(new Error(t('grp_inv_ya', '{name} ya entró al grupo.').replace('{name}', function() { return quien; }))); } // su «sí» llegó antes de tocar «Cancelar»: no se le saca
     if (!this.puedeCancelar(gid, nx)) return Promise.resolve(null);
     if (this.can(gid, 'kick', nx)) return this.change(gid, { m: s.m.filter(function(x) { return x !== nx; }), ad: s.ad.filter(function(x) { return x !== nx; }) }, Object.assign(this._avisa([[t('grp_n_inv_cancel', 'Invitación cancelada: '), [nx]]]), { ci: nx })); // ci: aunque haya aceptado sin conexión, leerá que se canceló, no que lo expulsaron
     (g.wc = g.wc || {})[nx] = 1; this._save(); _emit('nexo:groups', { id: gid });
