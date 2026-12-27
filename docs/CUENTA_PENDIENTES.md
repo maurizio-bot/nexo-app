@@ -1,7 +1,7 @@
-# Pendientes (cuenta única; la lleva coordinación) · corte 27-12 22:15 UTC, APK 3966
-Por hacer: **11** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **19**. El detalle de cada una, en COLA_S y COLA_F.
+# Pendientes (cuenta única; la lleva coordinación) · corte 27-12 22:30 UTC, APK 3968
+Por hacer: **9** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **17**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (7):** F-231 (botones de la videollamada) y F-229 (contacto compartido sin clave): hechas, en claude/junta-1227t · F-230 (audio que nunca entra) · F-228 (invitación enviada a un grupo, con cancelar) · F-100 (segundo servicio) · F-107 · F-38 (ENCENDIDA en la 3948: se cierra cuando el dueño la pruebe)
+- **Mensajes, llamadas y caminos (5):** F-230 (audio que nunca entra; hecha, en claude/junta-1227u) · F-228 (invitación enviada a un grupo, con cancelar) · F-100 (segundo servicio) · F-107 · F-38 (ENCENDIDA en la 3948: se cierra cuando el dueño la pruebe)
 - **Pantallas, medidas y textos (0)**
 - **Funciones nuevas, en marcha (8; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-106 · F-159 (guardar y llevar copias)
 
