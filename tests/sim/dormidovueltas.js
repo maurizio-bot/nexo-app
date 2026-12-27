@@ -6,7 +6,9 @@
 //  D3  nativa muda y sin internet: ≤ 12 envíos en 100 s (el envío y dos pruebas) y luego se espera;
 //  D4  al despertar su app llega a los ≤ 5 s, una vez, con su ✓✓;
 //  --net: nativa muda y con internet: a los ≤ 8 s está en su buzón, ≤ 5 envíos; el siguiente, igual; al despertar, cada uno una vez.
-// Uso: node dormidovueltas.js <dir_build> [--net]
+//  --puente: uno que salió por un puente y sigue sin ✓✓, con la app del otro dormida: cada vez que su Bluetooth volvía a quedar listo salía otra
+//        vez directo (5 reintentos cada una). P1 con 4 enlaces rehechos en ~1 min, UNA; P2 al despertar, ya (≤ 5 s) y una.
+// Uso: node dormidovueltas.js <dir_build> [--net | --puente]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -96,6 +98,25 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const ACT = (n) => JSON.stringify({ type: 'nexo_act', act: 'nada', x: 'y'.repeat(n) });
   let ok = r.wifi !== null;
   await duerme();
+  if (process.argv.includes('--puente')) {
+    // A se abre con B ya dormida: su Wi-Fi lo avala solo su teléfono (así estaba en el caso real)
+    A.win.close(); nA.destroyActivity(); await sleep(1000); nA.load(); A = await boot('A', nA);
+    r.reto_s = await waitFor(async () => A.win.bleInterface.lan.sinApp(idB), 20000); nB.opts.noBgNotify = true;
+    const bi = A.win.bleInterface, id = 'msg' + Date.now() + 'puentezzz', re = new RegExp('\\[JUMP\\] ' + id + ' salió por un puente'), van = () => logs.filter((l) => re.test(l)).length;
+    await A.win.vaultAppendMessage(idB, { msgId: id, messageId: id, contactNexoId: idB, content: 'por el puente', _own: true, status: 'sent', timestamp: Date.now(), seq: bi.getNextSeq() });
+    bi._noteRelayedOut(id, idB); r.listos = 0;
+    for (let i = 0; i < 4; i++) { const m = logs.length; nB.setOffline(true); await sleep(400); nB.setOffline(false); if (await waitFor(async () => logs.slice(m).some((l) => /\[A\].*Peer ready/.test(l)), 25000) !== null) r.listos++; await sleep(13000); }
+    r.P1_directos = van(); r.P1_envios = sale[id] || 0;
+    if (nB.frozenQ) nB.frozenQ = nB.frozenQ.filter((x) => JSON.stringify(x).indexOf(id) < 0); // lo que le llegó dormida se pierde: solo vale lo que salga al despertar
+    r.P2_sin_llegar = !A.win.bleInterface.ackSystem.isDone(id); nB.opts.noBgNotify = false; despierta();
+    r.P2_visto_s = await waitFor(async () => A.win.bleInterface.ackSystem.isDone(id), 30000); await sleep(4000);
+    r.P2_directos = van() - r.P1_directos; r.P2_copias = await enB({ id });
+    ok = ok && r.reto_s !== null && r.listos >= 3 && r.P1_directos === 1 && r.P2_sin_llegar && r.P2_visto_s !== null && r.P2_visto_s <= 5 && r.P2_directos === 1 && r.P2_copias === 1;
+    r.resultado = ok ? 'OK' : 'FALLO';
+    console.log('DORMIDOVUELTAS ' + JSON.stringify(r));
+    fs.writeFileSync(path.join(__dirname, 'last_logs_dormidovueltas.txt'), logs.join('\n'));
+    process.exit(ok ? 0 : 1);
+  }
   if (!CON_NET) {
     const tanda = async () => { const l = [['corto', 'hola corto'], ['callado', ACT(5), true], ['largo', 'x'.repeat(900)], ['calladolargo', ACT(900), true], ['grupo', 'algo del grupo', true]].map((a) => manda(...a)); const s = await waitFor(async () => { for (const x of l) if (x.ok === undefined) return false; return true; }, 15000); return { s, envios: l.map((x) => sale[x.id] || 0) }; };
     r.D1_enlace_de_antes = await tanda();
