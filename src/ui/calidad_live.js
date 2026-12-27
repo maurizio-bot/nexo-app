@@ -452,6 +452,12 @@ CalidadLive.prototype._recalc = function(nx) {
 };
 
 // Evento nativo: { deviceId, rssi, media, pend10 (décimas de dB por 10 s), n }
+// El otro perdió el Wi-Fi, aquí no se supo, y ya volvió con una conexión nueva (comprobada): lo que se midió era de la conexión muerta. Se empieza de
+// cero, como ya hace el teléfono que sí lo vio caer. Sin esto, 8 lecturas buenas (~38 s) antes de que la llamada volviera al Wi-Fi con su video
+CalidadLive.prototype.renace = function(nx, carril) {
+  nx = _nid(nx); if (this.rangoDe(nx, carril) !== 'b') console.log('[CALIDAD] ' + nx + ' ' + carril + ': conexión nueva tras un rato callada, se mide de cero'); // i18n-ok: registro
+  this.c.olvidar(nx, carril); this._recalc(nx);
+};
 CalidadLive.prototype.bleRssi = function(d) {
   var ble = this.ble, mac = _normMac(d.deviceId || ''), nx = '';
   try { nx = _nid((ble._macToNexoId && ble._macToNexoId.get(mac)) || ''); } catch (e) {}

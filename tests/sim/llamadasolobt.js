@@ -4,6 +4,8 @@
 //     vez: la voz llega con menos de 1 s de retraso y sin perderse, y llegan los mensajes y la foto. Antes el retraso crecía sin fin: 12 s a los 40 s
 //  W  videollamada por Wi-Fi; se va el Wi-Fi: sigue la voz sin huecos y llega la imagen chica, sin dar la cámara por parada (antes: un aviso y reanudar
 //     el video cada 4 s, toda la llamada); vuelve el Wi-Fi: vuelve el video solo
+//  M  como W, pero el Wi-Fi lo pierde solo A y B no se entera: al volver, el video regresa solo en menos de 15 s. Antes, 38 s: B juzgaba la conexión
+//     nueva con las notas de la vieja, ya muerta
 // Uso: node tests/sim/zona.js llamadasolobt.js · medir: BT_CASO='<a|b|c> <segundos> <ms por escritura> <MTU> <1: solo A pierde el Wi-Fi>' SALIDA_LOG=…
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -101,10 +103,11 @@ async function junta() {
 (async () => {
   fs.writeFileSync(SALIDA, '');
   if (process.env.BT_CASO) { const o = await caso(...process.env.BT_CASO.split(' ').map((x, i) => i ? Number(x) : x)); fs.writeFileSync(SALIDA + '.json', JSON.stringify(o, null, 1)); console.log('LLAMADASOLOBT ' + JSON.stringify({ medido: !o.error })); process.exit(0); }
-  const r = { J: await junta() }, [c, b] = await Promise.all([caso('c', 20, 50), caso('b', 13, 15)]);
+  const r = { J: await junta() }, [c, b, m] = await Promise.all([caso('c', 20, 50), caso('b', 13, 15), caso('b', 25, 15, 0, 1)]);
   const dos = (x, f) => !!x && ['A_a_B', 'B_a_A'].every((d) => x[d] && f(x[d]));
   const voz = c.todo && [c.todo.A_a_B.a, c.todo.B_a_A.a].map((x) => [x.retraso_ms.p95, x.retraso_ms.max, x.perdidos]);
   r.V = dos(c.todo, (x) => x.a.retraso_ms.p95 < 1000 && x.a.retraso_ms.max < 2000 && x.a.perdidos <= 5) && /^ok/.test(c.foto || c.tras_colgar.foto) && c.deC >= 4 && c.lectura.filter((x) => /en llamada/.test(x)).length >= 4;
   r.W = dos(b.bt, (x) => x.a.hueco_max < 1500 && x.a.perdidos <= 5 && x.s && x.s.mandados - x.s.perdidos >= 3) && dos(b.vuelta, (x) => x.v && x.v.mandados > 15) && b.vuelve_video_s !== null && b.camara === 0;
-  console.log('LLAMADASOLOBT ' + JSON.stringify(Object.assign(r, { voz, foto: c.foto, camara: b.camara, vuelve_s: b.vuelve_video_s, errores: [c.error, b.error].concat(c.errores, b.errores).filter(Boolean) }))); process.exit(0);
+  r.M = dos(m.bt, (x) => x.a.hueco_max < 5000 && x.a.perdidos <= 90) && m.vuelve_video_s !== null && m.vuelve_video_s < 15;
+  console.log('LLAMADASOLOBT ' + JSON.stringify(Object.assign(r, { vuelve_uno_s: m.vuelve_video_s, voz, foto: c.foto, camara: b.camara, vuelve_s: b.vuelve_video_s, errores: [c.error, b.error, m.error].concat(c.errores, b.errores, m.errores).filter(Boolean) }))); process.exit(0);
 })();
