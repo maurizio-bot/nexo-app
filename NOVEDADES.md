@@ -14,6 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- En los grupos, cada persona sale con su propio nombre de Nexbeat, igual para todos y desde que entra.
+- Gasta menos datos móviles: ya no vuelve a bajar lo que ya tenía.
+- Menos trabajo para tu teléfono en Wi-Fi.
+</es-419>
+<it-IT>
+- Nei gruppi ogni persona appare con il proprio nome Nexbeat, uguale per tutti e da quando entra.
+- Consuma meno dati mobili: non scarica di nuovo ciò che aveva già.
+- Meno lavoro per il telefono in Wi-Fi.
+</it-IT>
+<en-US>
+- In groups, each person shows their own Nexbeat name, the same for everyone and from the moment they join.
+- Uses less mobile data: it no longer downloads again what it already had.
+- Less work for your phone on Wi-Fi.
+</en-US>
+<pt-BR>
+- Nos grupos, cada pessoa aparece com seu próprio nome no Nexbeat, igual para todos e desde que entra.
+- Gasta menos dados móveis: não baixa de novo o que já tinha.
+- Menos trabalho para o telefone no Wi-Fi.
+</pt-BR>
+<fr-FR>
+- Dans les groupes, chaque personne apparaît avec son propre nom Nexbeat, le même pour tous et dès son arrivée.
+- Consomme moins de données mobiles : ne retélécharge plus ce qu’il avait déjà.
+- Moins de travail pour ton téléphone en Wi-Fi.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3961 (F-226, F-227; 27-12-2026)
+<es-419>
 - Nuevo: prueba guiada para escribirte sin internet con alguien que está cerca. Puedes omitirla cuando quieras.
 - Gasta menos batería cuando estás en el mismo Wi-Fi que tus contactos.
 </es-419>
@@ -33,9 +63,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Nouveau : un essai guidé pour écrire sans internet à quelqu’un de proche. Tu peux le passer quand tu veux.
 - Consomme moins de batterie quand tu es sur le même Wi-Fi que tes contacts.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3958 (inicio, borrar datos de internet, pasar cuenta; 27-12-2026)
 <es-419>
