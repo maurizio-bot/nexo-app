@@ -51,10 +51,10 @@ class Escucha {
 (async () => {
   const r = { prueba: 'relevodos' }, rel = [new NostrRelay(), new NostrRelay(), new NostrRelay()], urls = []; for (const x of rel) urls.push(await x.start());
   // Lo que cuesta: conexiones abiertas y bytes, de la app de B y de su teléfono (cada uno entra con su dirección)
-  const m = { app: { con: 0, b: 0 }, tel: { con: 0, b: 0 } }, viva = { app: new Set(), tel: new Set() };
+  const m = { app: { con: 0, b: 0 }, tel: { con: 0, b: 0 } }, viva = { app: new Set(), tel: new Set() }, por = {}, nota = (q, d, x) => { if (q !== 'app') return; let k = '?'; try { const j = JSON.parse(String(x)), e = j.find((y) => y && y.kind); k = j[0] + (e ? ' ' + e.kind : ''); } catch (e) {} k = d + ' ' + k; const t = por[k] = por[k] || [0, 0]; t[0]++; t[1] += String(x).length; };
   rel.forEach((x) => x.wss.on('connection', (ws, req) => {
     const q = /p=tel/.test(req.url) ? 'tel' : /p=B/.test(req.url) ? 'app' : ''; if (!q) return;
-    m[q].con++; viva[q].add(ws); ws.on('close', () => viva[q].delete(ws)); ws.on('message', (d) => { m[q].b += d.length; }); const s = ws.send; ws.send = function (d) { m[q].b += String(d).length; return s.apply(this, arguments); };
+    m[q].con++; viva[q].add(ws); ws.on('close', () => viva[q].delete(ws)); ws.on('message', (d) => { m[q].b += d.length; nota(q, 'sale', d); }); const s = ws.send; ws.send = function (d) { m[q].b += String(d).length; nota(q, 'entra', d); return s.apply(this, arguments); };
   }));
   const radio = new Radio(), nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base, { wifi: 'casa' })), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { wifi: 'oficina' }));
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
@@ -92,8 +92,8 @@ class Escucha {
     const reloj = setInterval(() => { tot++; if (viva.app.size && viva.tel.size) doble++; }, 500);
     for (let i = 0; i < 4; i++) { escribe(A, 'mide ' + i); await sleep(2000); }
     const foto = () => ({ b: m.app.b, con: m.app.con }), kb = (q) => +((m[q].b - a0[q].b) / 1024).toFixed(1), va = (x, y) => ({ kb: +((y.b - x.b) / 1024).toFixed(1), conexiones: y.con - x.con });
-    await sleep(37000); const c0 = foto(); await sleep(seg * 1000 - 80000); const c1 = foto(); escribe(A, 'mide suelto'); await sleep(35000); const c2 = foto(); clearInterval(reloj); // calma de seg − 80 s; luego un texto solo y sus 35 s
-    console.log('RELEVODOS_MIDE ' + JSON.stringify({ modo: MIDE, seg, doble_escucha_pct: Math.round(100 * doble / tot), doble_escucha_s: doble / 2, conexiones_app_al_ocultarse: abiertas, conexiones_app_al_final: viva.app.size, conexiones_nuevas_app: m.app.con - a0.app.con, kb_app: kb('app'), calma: va(c0, c1), un_texto_en_calma: va(c1, c2), kb_telefono: kb('tel'), llegaron: await llegan(['mide 0', 'mide 1', 'mide 2', 'mide 3', 'mide suelto']) }));
+    await sleep(37000); const c0 = foto(); await sleep(seg * 1000 - 80000); const c1 = foto(), p1 = JSON.parse(JSON.stringify(por)); escribe(A, 'mide suelto'); await sleep(35000); const c2 = foto(); clearInterval(reloj); // calma de seg − 80 s; luego un texto solo y sus 35 s
+    console.log('RELEVODOS_MIDE ' + JSON.stringify({ modo: MIDE, seg, doble_escucha_pct: Math.round(100 * doble / tot), doble_escucha_s: doble / 2, conexiones_app_al_ocultarse: abiertas, conexiones_app_al_final: viva.app.size, conexiones_nuevas_app: m.app.con - a0.app.con, kb_app: kb('app'), calma: va(c0, c1), un_texto_en_calma: va(c1, c2), un_texto_por: Object.fromEntries(Object.entries(por).map(([k, t]) => [k, [t[0] - (p1[k] || [0])[0], +((t[1] - (p1[k] || [0, 0])[1]) / 1024).toFixed(1)]]).filter((x) => x[1][0])), kb_telefono: kb('tel'), llegaron: await llegan(['mide 0', 'mide 1', 'mide 2', 'mide 3', 'mide suelto']) }));
     fs.writeFileSync(SAL, logs.join('\n')); process.exit(0);
   }
 
