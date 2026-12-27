@@ -83,7 +83,7 @@ export function uwbNow(nx) { var d = _ses && _ses.nx === nx && _ses.med; return 
 function _llega(nx, g, m) {
   if (!UWB_ON || !_pl() || !(m.s > 0)) return;
   var mia = _ses && _ses.nx === nx && _ses.s === m.s;
-  if (m.p === 0) { if (mia) { if (_ses.busca && !_ses.abierta) { _tries.get(nx).n = INTENTOS; _no('el otro no puede'); } _fin(true); } return; }
+  if (m.p === 0) { if (mia) { if (_ses.busca && !_ses.abierta) { _tries.get(nx).n = INTENTOS; _no('el otro no puede'); } _fin(true); } return; } // i18n-ok: diagnóstico
   if (m.p === 2) { if (mia && _ses.busca && !_ses.abierta && _ses.p && HEX4.test(m.a) && m.a !== _ses.mia) _abre(_ses, m.a); return; }
   if (m.p !== 1 || mia || !HEX4.test(m.a) || !HEX32.test(m.k)) return;
   var x = { nx: nx, g: g, s: m.s, busca: false, abierta: false, hasta: Date.now() + ESPERA_MS, mia: _dir(m.a), p: { k: m.k, c: m.c, q: m.q }, med: null };

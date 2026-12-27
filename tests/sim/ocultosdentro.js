@@ -71,7 +71,7 @@ const PNG = 'data:image/jpeg;base64,' + Buffer.alloc(300, 7).toString('base64');
     nB.files.set('nexo_ocultos.json', JSON.stringify({ v: 1, s: 'ab'.repeat(16), g: ocultos.length ? [{ h: 'cd'.repeat(32), ids: ocultos, vib: false }] : [] }));
     nB.load(); nB.setAppActive(true); vis.B = 'visible'; B = await boot('B', nB); await waitFor(() => A.win.bleInterface.linkOf(idB), 60000);
   };
-  const ESPERA = { fondo: /compartió el fondo de este chat/, fondo_ok: /aplicó el fondo|ya tenía este fondo/, me_gusta: /le gustó tu estado/, comentario: /comentó tu estado/, raya: /Tres en raya/, tetris: /Tetris versus/, duelo: /te reta/,
+  const ESPERA = { fondo: /compartió el fondo de este chat/, fondo_ok: /aplicó el fondo|ya tenía este fondo/, me_gusta: /le gustó tu estado/, comentario: /comentó tu estado/, raya: /Tres en raya/, tetris: /Bloques versus/, duelo: /te reta/,
     cerca: /está cerca/, concierto_busca: /pide que lo busquen/, concierto_hallo: /te encontró/, fondo_grupo: /compartió (el|un) fondo del grupo/,
     concierto_barra: /Modo concierto activo · Viaje|· Viaje/, concierto_me_busca: /te está buscando/, concierto_sigue: /En «Viaje» se apaga/ };
   // En un grupo A LA VISTA todo sigue normal aunque lo haga un contacto oculto (dueño 26-12); en un grupo oculto, nada
