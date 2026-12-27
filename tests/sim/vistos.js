@@ -6,6 +6,7 @@
 //  V4  con el bloqueo de la app puesto no se marca; al quitarlo, sí.
 //  V5  confirmaciones apagadas: no sale nada, y al encenderlas el siguiente visto no descubre los leídos entonces.
 //  V6  los que ya quedaron mal se arreglan al abrir el chat; la línea de una llamada no cuenta como visto.
+//  V9  con la app detrás no se lee; al volver, sí.  V10  texto, dos fotos, audio y documento: con el «leído» del último, los seis a la vez.
 //  V7  en un grupo, por miembro: B leyó hasta el último y C no; al leer C, todos en leído.
 //  V8  grupo leído tras reiniciar la app de B: el «leído» también sale.
 // Uso: node vistos.js <dir_build> [--grupo]   (sin --grupo: V1 a V6; con --grupo: V7 y V8; dos partes para que corran a la vez)
@@ -97,6 +98,7 @@ function pantalla(p) { // B: lo que un teléfono sabe de su pantalla
   P.ve(antes + 8);
   ok('V3_los_8', (await waitFor(() => todos(treinta.slice(0, 8), 'read'), 8000)) !== null, estados(treinta)); await sleep(2000);
   ok('V3_solo_8', todos(treinta.slice(8), 'delivered'), estados(treinta));
+  ok('V3_un_solo_aviso', leidos.length === 1, leidos); // la tanda gasta un «leído», no ocho
   P.ve(8); await sleep(1500); ok('V3_no_retrocede', todos(treinta.slice(0, 8), 'read') && todos(treinta.slice(8), 'delivered'));
   await m.closeChat(B); await sleep(500);
   ok('V3_contador_22', sinLeer(A.id) === 22, sinLeer(A.id));
@@ -107,6 +109,23 @@ function pantalla(p) { // B: lo que un teléfono sabe de su pantalla
   lock.remove();
   ok('V4_al_quitarlo_si', (await waitFor(() => todos(treinta, 'read'), 10000)) !== null, estados(treinta));
   await sleep(500); ok('V3_contador_0', sinLeer(A.id) === 0, sinLeer(A.id));
+
+  // V9: la app detrás no lee; al volver, sí
+  B.setVis('hidden'); ok('V9_entregados', await manda(['atras1', 'atras2'])); await sleep(2500);
+  ok('V9_detras_no', todos(['atras1', 'atras2'], 'delivered'), estados(['atras1', 'atras2'])); B.setVis('visible');
+  ok('V9_al_volver', (await waitFor(() => todos(['atras1', 'atras2'], 'read'), 8000)) !== null, estados(['atras1', 'atras2']));
+
+  // V10: seis de tipos distintos y se pierden todos los «leído» menos el del último: cambian los seis a la vez
+  await m.closeChat(B); const n0 = propios().length, b64 = (n) => Buffer.alloc(n, 7).toString('base64');
+  m.sendText(A, 'seis'); await sleep(150);
+  for (const [t, n, mm] of [['image', 'f.jpg', 'image/jpeg'], ['audio', 'a.webm', 'audio/webm'], ['document', 'd.pdf', 'application/pdf'], ['image', 'g.jpg', 'image/jpeg']]) { A.win.NEXO_sendAttachment(t, b64(6000), { name: n, mime: mm, size: 6000, duration: 3 }); await sleep(250); }
+  m.sendText(A, 'fin'); await sleep(300);
+  const seis = () => propios().slice(n0).map((x) => (x.querySelector('.msg-status').className.match(/status-(\w+)/) || [])[1]);
+  ok('V10_entregados', (await waitFor(() => seis().length === 6 && seis().every((e) => e === 'delivered'), 40000)) !== null, seis()); await sleep(1500);
+  let foto6 = null; const mo6 = new A.win.MutationObserver(() => { if (!foto6 && seis().includes('read')) foto6 = seis(); });
+  mo6.observe(A.win.document.getElementById('messages-container'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+  const fin = idDe('fin'); pierde = (id) => id !== fin; await m.openChatWith(B, ['A', 'B']); P.ve(P.total());
+  ok('V10_a_la_vez', (await waitFor(() => !!foto6, 10000)) !== null && foto6.every((e) => e === 'read'), [foto6, seis()]); mo6.disconnect(); pierde = () => false; await sleep(800);
 
   // V5
   B.win.localStorage.setItem('nexo_read_receipts', '0'); leidos.length = 0;

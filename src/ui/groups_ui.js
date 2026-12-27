@@ -3,6 +3,7 @@
  * botón 👥 en la cabecera para crear un grupo (nombre + elegir contactos), abrir el chat de un grupo y su menú
  * (miembros y salir del grupo).
  */
+import { nombreO } from './i18n.js'; // F-221
 import { openOcultar } from './ocultos_ui.js'; // D-11
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
@@ -102,8 +103,8 @@ export function openCreateGroupSheet(pre) {
     var row = document.createElement('label');
     row.className = 'nexo-pick-row';
     var cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.nx = id;
-    var nm = document.createElement('div'); nm.className = 'nx-pick-name'; nm.textContent = c.name || id.toUpperCase();
-    row.appendChild(_pickAvatar(id, c.name || id)); row.appendChild(nm); row.appendChild(cb); // como la lista de contactos: la palomita a la derecha
+    var nm = document.createElement('div'); nm.className = 'nx-pick-name'; nm.textContent = nombreO(c.name);
+    row.appendChild(_pickAvatar(id, nombreO(c.name))); row.appendChild(nm); row.appendChild(cb); // como la lista de contactos: la palomita a la derecha
     cb.addEventListener('change', function() { if (cb.checked) chosen[id] = true; else delete chosen[id]; refresh(); });
     if (id === preNx) { cb.checked = true; chosen[id] = true; }
     listEl.appendChild(row);
@@ -128,14 +129,15 @@ export function openCreateGroupSheet(pre) {
     var txt = '👥 ' + t('grp_n_created', 'Creó el grupo ') + '«' + g.name + '»';
     var p = typeof gs.signGenesis === 'function' ? gs.signGenesis(g.id, opts) : Promise.resolve(null);
     p.then(function(chain) {
-      sendGroupText(g.id, JSON.stringify(chain ? { type: 'nexo_txt', t: txt, gs: 1 } : { type: 'nexo_txt', t: txt }), '👥 ' + t('grp_n_created', 'Creó el grupo '), null, memberCards(g), chain ? { extra: { s: chain } } : null);
+      sendGroupText(g.id, JSON.stringify(chain ? { type: 'nexo_txt', t: txt, gs: 1 } : { type: 'nexo_txt', t: txt }), '👥 ' + t('grp_n_created', 'Creó el grupo '), null, memberCards(g), chain ? { extra: { s: chain, nn: g.nn } } : null);
       if (withCc) ccStart(g.id); // modo concierto: entro yo y a cada uno le llega la invitación con el aviso amarillo
     });
   };
 }
 
 // Mandar un texto al grupo desde la app (burbuja propia, último mensaje y envío a cada miembro)
-// opt (22-11, COLA 4b): { to: a quién (por defecto, los miembros), extra: campos del estado del grupo } — un cambio del estado
+// opt (22-11, COLA 4b): { to: a quién (por defecto, los miembros), extra: campos del estado del grupo } — un cambio del estado; aqui: lo que se
+// guarda y se ve en este teléfono si no es lo mismo que sale (F-221: con el nombre que yo le puse a esa persona)
 export function sendGroupText(gid, wire, plain, msgId, cards, opt) {
   var gs = _groups(), bi = _bi();
   if (!gs || !gs.isGroup(gid)) return null;
@@ -143,7 +145,7 @@ export function sendGroupText(gid, wire, plain, msgId, cards, opt) {
   if (!opt.extra && typeof gs.canWrite === 'function' && gs.get(gid).s && !gs.canWrite(gid)) { _toast(groupWriteBlockReason(gid)); return null; }
   msgId = msgId || ('gm' + Date.now() + rndId(6));
   var seq = bi && typeof bi.getNextSeq === 'function' ? bi.getNextSeq() : 0;
-  var vm = { msgId: msgId, messageId: msgId, contactNexoId: gid, content: wire, _own: true, status: 'sending', timestamp: Date.now(), seq: seq };
+  var vm = { msgId: msgId, messageId: msgId, contactNexoId: gid, content: opt.aqui || wire, _own: true, status: 'sending', timestamp: Date.now(), seq: seq };
   // Se dibuja si el chat del grupo está abierto y se guarda en su historial
   _renderMessage(vm);
   if (bi && typeof bi.noteContactMessage === 'function') bi.noteContactMessage(gid, corta(plain, 50), vm.timestamp);
@@ -159,13 +161,13 @@ export function groupWriteBlockReason(gid) {
   return t('grp_only_admins_write', 'Solo los administradores pueden escribir en este grupo');
 }
 
-// Tarjetas de los miembros (como compartir contactos: NEXO ID, nombre y claves aceptadas)
+// Tarjetas de los miembros (NEXO ID, claves aceptadas y el nombre que cada quien dice tener, o ninguno: el que YO le puse no sale de aquí, F-221)
 export function memberCards(g) {
-  var all = vaultLoadContacts() || [];
+  var all = vaultLoadContacts() || [], gs = _groups();
   return g.members.map(function(nx) {
     var c = all.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
     if (!c || !c.publicKey || c.pendingKey || c.netHold) return null; // S-7: ni una clave que yo no he aceptado
-    var card = { nexoId: nx.toUpperCase(), name: c.name || '', publicKey: c.publicKey };
+    var card = { nexoId: nx.toUpperCase(), name: (gs && gs.nombreQueDice(nx)) || '', publicKey: c.publicKey };
     var b2 = ratchetPeerBundle(nx);
     if (b2 && b2.ik === c.publicKey) card.b2 = b2;
     if (c.ss) card.ss = 1;
