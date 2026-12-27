@@ -12,7 +12,7 @@ import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): mo
 import { btFalla } from './bt_fallos.js';
 import { _isFenixTx, _netArchivo, UPGRADE_MIN_LEFT, UPGRADE_NET_RATE } from './ble_ack_shared.js'; // 14 E4a
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js';
-import { t } from './i18n.js';
+import { t } from './i18n.js'; import { hayNet } from '../net/net_oida.js';
 import { esNotas } from './notas.js'; // D-2
 var LAN_ALT_RATE = 200000;  // 14 E4a: car./s que se dan por buenos al Wi-Fi local para comparar con un Bluetooth a cuentagotas
 var FLUJO_SANO_MS = 30000;   // 14 E4a: con un ACK en estos ms el flujo sigue «sano» (= CAL.RESPALDO_VENTANA_MS)
@@ -439,7 +439,7 @@ export const BLE_SEND_METHODS = {
 
   sendChatMessage(deviceUUID, content, messageId, seq) {
     if (esNotas(deviceUUID)) return Promise.resolve(); // D-2: una nota para mí se queda en este teléfono
-    var self = this, ackY = self.ackSystem;
+    var self = this, ackY = self.ackSystem; if (self.net && self.net._oida && !self.net._oidaChico(content)) self.net._oidaManda('un envío'); // F-212: escuchaba solo el teléfono; lo chico sale por él // i18n-ok: registro
     var sinYo = ackY && ackY._sinMyNx && ackY._sinMyNx(function() { return self.sendChatMessage(deviceUUID, content, messageId, seq); }, messageId);
     if (sinYo) return sinYo; // F-ROTID2: el camino, el puente y el cifrado necesitan mi ID
     return new Promise(function(resolve, reject) {
@@ -583,7 +583,7 @@ export const BLE_SEND_METHODS = {
       if (this._quietOut && this._quietOut.has(msgId)) return;
       var net = this.net, lan = this.lan;
       if (!this._sombra) { this._sombra = new Sombra(function(l) { console.log(l); }); if (typeof window !== 'undefined') window.NEXO_rutaSombra = this._sombra; }
-      var yo = !!(net && net.online && net.online()), gw = !!(net && net.gwOnly && net.gwOnly());
+      var yo = hayNet(net), gw = !!(net && net.gwOnly && net.gwOnly());
       var hechos = {
         lan: !!(lan && lan.canReach && lan.canReach(uuid)),
         cerca: !!(typeof this.btNear === 'function' && this.btNear(uuid)),
@@ -652,7 +652,7 @@ export const BLE_SEND_METHODS = {
       if (typeof self._noteWakePending === 'function') self._noteWakePending(nx);
       // sin internet/token: vuelve al reintento (cond. 3) sin gastar el tope por hora (F-17 S2). Revisión 2: 'sin_red' solo si de verdad no
       // hay internet (espera corta, ≤ 60 s); con internet pero sin buzón de ese contacto, 'sin_token' (puede ser permanente: espera creciente)
-      if (!self.net || !self.net.mailboxOk(nx)) return Promise.resolve(!self.net || (typeof self.net.online === 'function' && !self.net.online()) ? 'sin_red' : 'sin_token'); // F-17b: sin net tampoco hay internet
+      if (!self.net || !self.net.mailboxOk(nx)) return Promise.resolve(!self.net || (typeof self.net.online === 'function' && !hayNet(self.net)) ? 'sin_red' : 'sin_token'); // F-17b: sin net tampoco hay internet
       console.log('[NET] red de seguridad de entrega: ' + msgId + ' sin confirmar por Bluetooth → buzón + toque FCM');
       // 3211 (diagnóstico del HONOR 17-11 16:05): si el mismo mensaje aún espera su confirmación por Bluetooth, el envío por el buzón
       // se quedaba esperando con él (ble_ack._sendWithRetryRaw) y NO salía nada; al agotarse los reintentos, ✗. Ahora sale YA por

@@ -70,6 +70,8 @@ export var RUTAS_CASTIGO = {
     if (!red || !this._adLargo || !this._adLargo.has(x)) { m.delete(x); return true; }
     var sig = JSON.stringify([Object.keys(r).sort().map(function(k) { return [k, r[k]]; }), (d || []).slice().sort(), (i || []).slice().sort()]);
     var igual = !!a && a.dev === dev && a.sig === sig, van = a ? now - a.at : 0, net = this.ble && this.ble.net;
+    // F-212: escucha solo el teléfono: repetir lo mismo no vale reabrir las conexiones. Que no tengo a nadie cerca, nada; con alguien, cada 5 min
+    if (igual && net && net._oida) return sig !== '[[],[],[]]' && van >= AD_NET_MS;
     if (igual && van >= 0 && van < (a.otra || (net && typeof net.charlaCon === 'function' && net.charlaCon(x)) ? AD_INTERVAL_MS - 5000 : AD_NET_MS)) return false;
     m.set(x, { dev: dev, sig: sig, at: now, n: !a, otra: !igual }); // n: el primero desde que está
     return true;

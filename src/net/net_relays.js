@@ -97,7 +97,7 @@ export const netRelays = {
   // ya (F-88): conexión ya abierta que ocupa el sitio de la de antes (_relevo)
   _connect(url, ya) {
     var self = this, r = self.relays.get(url) || { backoff: 2000, waits: new Map() };
-    self.relays.set(url, r);
+    self.relays.set(url, r); if (self._oida && !ya) return; // F-212: escucha el teléfono
     r.url = url; // 3151: para saber qué suscripción le toca (net_own.js)
     // F-33: limitó la identificación: no se reabre hasta que pase, salvo que sea el único camino (se vuelve a mirar en cada latido)
     if (!ya && !r.gw && self._authNoHasta(r) && self._realOpenCount()) { r.retryAt = Math.min(self._authNoHasta(r), Date.now() + 15000); return; }
@@ -237,7 +237,7 @@ export const netRelays = {
     return tot;
   },
   /** ¿Se está esperando a que vuelvan los relés tras perderlos todos? (calidad_live no da a nadie por caído mientras tanto) */
-  reconnecting() { return !!this._downT; },
+  reconnecting() { return !!this._downT || this._oidaAun(); }, // F-212: sueltas no es caídas: escucha el teléfono
   _peersDown() {
     var self = this;
     self.peers.forEach(function(p, nx) {
@@ -541,7 +541,7 @@ export const netRelays = {
     // contacto dejó solo en él mientras tanto, p. ej. si a él no le abrían los 2 que yo escuchaba). Con datos, lo de siempre.
     var gap = (this._unread && r.url && !(fromMs > 0)) ? this._unread.get(r.url) : undefined;   // 17: un resync no gasta el hueco pendiente
     if (gap !== undefined && !this._cellMode()) { from = Math.max(Math.min(from, gap), Date.now() - TTL_MSG * 1000); this._unread.delete(r.url); }
-    var since = Math.max(0, Math.floor(from / 1000) - this._sinceMarginS());
+    var since = Math.max(0, Math.floor(from / 1000) - this._oidaMargen(r)); // F-212
     // 17: resync: solo lo de desde que salió el envío (30 s de margen), no el margen largo de siempre (serían datos repetidos)
     if (typeof fromMs === 'number' && fromMs > 0) {
       since = Math.max(Math.floor((Date.now() - RESYNC_MAX_BACK_MS) / 1000), Math.floor(fromMs / 1000) - 30);   // como mucho 2 min (lección 3130)

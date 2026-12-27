@@ -215,7 +215,7 @@ export const netReq = {
 
   // D1: mi clave pública al buzón de solicitudes de `to` ('kq' pide la suya). Cifrado con la clave de SU ID (su contenido es público);
   // firmado y ligado a él. Cuenta vieja (mi ID no sale de mi clave): no va (el otro no podría comprobarla). Resuelve true si se publicó.
-  async sendKeyMsg(toId, t) {
+  async sendKeyMsg(toId, t) { if (this._oidaAun()) await this._oidaLista();
     var to = _nid(toId), me = this.me(), pk = e2eMyPublicKey();
     if (!/^nx[0-9a-z]{8}$/.test(to) || !me || to === me || !pk || !this.online()) return false;
     var idk = false;
@@ -239,7 +239,7 @@ export const netReq = {
   // Alta por ID (ronda 2779): deja una solicitud ('req') o una aceptación ('acc') en el buzón del ID `to`, cifrada con la
   // clave de ese ID. Lleva mi NEXO ID, mi clave pública (para que el otro pueda encender el canal seguro) y mi nombre.
   // Se conecta a los relés si hace falta. Resuelve cuando un relé la guardó.
-  async sendRequest(toId, type, name, extra) {
+  async sendRequest(toId, type, name, extra) { if (this._oidaAun()) await this._oidaLista(); // F-212
     var to = _nid(toId), me = this.me(), pk = e2eMyPublicKey();
     if (!/^nx[0-9a-z]{8}$/.test(to)) throw new Error('ID no válido (debe ser NX y 8 más)');
     if (to === me) throw new Error('Ese es tu propio ID');

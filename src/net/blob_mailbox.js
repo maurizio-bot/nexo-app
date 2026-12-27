@@ -24,7 +24,7 @@
 import { pesaAlPasar } from './gw_megas.js'; // F-178
 import { usoNota } from '../core/diag/uso_datos.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
+import { bytesToHex } from '@noble/hashes/utils.js'; import { abreNet } from './net_oida.js';
 
 // 3151: el mismo con el relé propio (no se agranda): un puntero tiene UN tamaño de trozo, y si el propio cae a mitad de la subida los
 // trozos que faltan van a los públicos (tope ~64 KB); el que recibe sigue con los mismos techos (MAX_CHUNK_BYTES, MAX_RELAY_FRAME)
@@ -202,7 +202,7 @@ export function stageAbsorb(key, ptr, done) {
 }
 export function stageForget(key) { _stageCache.delete(String(key)); }
 export async function stageBlob(net, dataB64, opts) {
-  var o = opts || {};
+  var o = opts || {}, ab = abreNet(net); if (ab) await ab; // F-212
   var bytes = _b64ToBytes(dataB64);
   if (bytes.length > MAILBOX_MAX_BYTES) throw Object.assign(new Error('Archivo demasiado grande para el buzón de archivos'), { code: 'BLOB_TOO_BIG' });
   var nowMs = Date.now();
@@ -304,7 +304,7 @@ export async function stageBlob(net, dataB64, opts) {
 export async function fetchBlob(net, ptr, opts) {
   var o = opts || {}, log = o.log || function() {};
   var why = validatePointer(ptr);
-  if (why) throw Object.assign(new Error('Puntero rechazado: ' + why), { code: 'BLOB_PTR' });
+  if (why) throw Object.assign(new Error('Puntero rechazado: ' + why), { code: 'BLOB_PTR' }); var ab = abreNet(net); if (ab) await ab; // F-212
   // relés: primero los del puntero (se abren a demanda si hace falta), después cualquier otro abierto
   // Auditoría 23-11 (T-R1): un relé del puntero que NO es de los míos se abre «solo para bajar por id» (sin mi suscripción, sin AUTH,
   // sin publicar) y se cierra al terminar; uno de los míos, como siempre (3073: aunque esté apartado)

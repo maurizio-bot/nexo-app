@@ -13,7 +13,7 @@ import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, r
 import { feNoteOldKey } from '../fenix/fenix_entorno.js';
 import { esperaKx } from '../core/ruta/calendario.js';
 import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEXO ID sale de su clave?
-import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
+import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js'; import { hayNet } from '../net/net_oida.js';
 import { rxTandaPunto, rxTandaEspera, rxTandaListo } from './rx_disco.js'; import { retCallado, retGuarda, retSueltos, retSuelto, retYaEsta } from './rx_retenidos.js'; // F-73, F-73b
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
 // P6c: espera del pedido de clave (kx) por contacto: 5 s → 5 min (APROBACIONES 13-12 10:38)
@@ -338,7 +338,7 @@ export const BLE_KEY_METHODS = {
   // cuenta si salió) y solo con internet; se añade a Jump/BLE/kx nativo, no los reemplaza (Nexbeat).
   _netKeyAsk(nexoId) {
     var nx = _normId(nexoId), net = this.net, now = Date.now();
-    if (!/^nx[0-9a-z]{8}$/.test(nx) || !net || typeof net.sendKeyMsg !== 'function' || !(typeof net.online === 'function' && net.online())) return false;
+    if (!/^nx[0-9a-z]{8}$/.test(nx) || !net || typeof net.sendKeyMsg !== 'function' || !hayNet(net)) return false;
     var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
     if (!c || c.publicKey) return false;
     var m = this._netKeyAt || (this._netKeyAt = new Map());

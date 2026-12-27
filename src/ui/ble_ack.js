@@ -909,6 +909,7 @@ export class BleAckSystem {
     if (extra && extra.got === 1) obj.got = 1;
     var target = _normId(routeTo) || _normId(this._resolveNexoId(deviceId));
     if (type === 'read_receipt') this._lrNota(target, msgId, ''); // F-113
+    if (type === 'ack' && !routeTo && !obj.got && _isNetDevice(deviceId) && this.ble && this.ble.net && this.ble.net._oidaDio && this.ble.net._oidaDio(target, msgId)) { this._rcptNote(target, type, msgId, extra, true); return Promise.resolve(true); } // F-212: la dio ya el teléfono
     if (!puedeSalir(target, msgId)) { this._rcptNote(target, type, msgId, extra, false); return Promise.resolve(false); } // F-90: espera a que lo desbloquee
     // 3178: por Bluetooth solo «sale» con el enlace listo: con el otro lejos el nativo la acepta igual y la deja en una cola que solo
     // se vacía si vuelven a conectar por Bluetooth (si después se ven por internet, nunca llegaba)

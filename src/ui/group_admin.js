@@ -23,7 +23,7 @@ import { setChatWallpaperFor, ensureChatWallpaperFor, setGroupWpOffer } from './
 import { t } from './i18n.js';
 import { groupPhotoBigSet } from './group_photo_big.js'; // 30-11: la foto del grupo también en grande
 import { sha256 } from '@noble/hashes/sha2.js';
-import { bytesToHex } from '@noble/hashes/utils.js';
+import { bytesToHex } from '@noble/hashes/utils.js'; import { hayNet } from '../net/net_oida.js';
 
 var SYNC_EVERY_MS = 60000;      // pedir o mandar el estado a un mismo miembro, como mucho una vez por minuto
 var HEAL_EVERY_MS = 10 * 60000; // quien hace de creador reafirma el estado (para quien no puede engancharse), como mucho cada 10 min por grupo
@@ -605,7 +605,7 @@ export var groupAdminMethods = {
   // ---- copia cifrada del estado en el buzón de archivos (relés; 7 días; cada cambio sube una nueva) ----
   _stageCopy(g) {
     var self = this, net = this.ble && this.ble.net;
-    if (!net || typeof net.online !== 'function' || !net.online() || !g.sl || !g.sl.length) return;
+    if (!hayNet(net) || !g.sl || !g.sl.length) return;
     var data = _bytesToB64(new TextEncoder().encode(JSON.stringify({ t: 'nexo_gs', g: g.id, s: g.sl })));
     var v = g.s.v;
     stageBlob(net, data).then(function(res) {
@@ -617,7 +617,7 @@ export var groupAdminMethods = {
   // pend: los estados que llegaron con el sobre y no se pudieron aplicar por el hueco (se aplican después de la copia)
   _fetchCopy(gid, ptr, pend) {
     var self = this, net = this.ble && this.ble.net;
-    if (!ptr || validatePointer(ptr) || !net || typeof net.online !== 'function' || !net.online() || !this._throttle('f|' + gid)) return;
+    if (!ptr || validatePointer(ptr) || !hayNet(net) || !this._throttle('f|' + gid)) return;
     fetchBlob(net, ptr).then(function(res) {
       var o = JSON.parse(new TextDecoder().decode(_b64ToBytes(res.b64)));
       if (!o || o.t !== 'nexo_gs' || _nid(o.g) !== gid || !Array.isArray(o.s)) return;

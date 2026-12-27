@@ -19,7 +19,7 @@ import { blobMailboxEligible, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from
 import { t } from './i18n.js'; import { esNotas } from './notas.js'; // D-2
 import { _takeReplyFor, _takeChatReply } from './chat_actions.js'; // 27-11: responder con un adjunto (nota de voz, foto…)
 import { miraTexto } from '../net/gw_texto.js';
-import { feHoldSends } from '../fenix/fenix_entorno.js';
+import { feHoldSends } from '../fenix/fenix_entorno.js'; import { hayNet } from '../net/net_oida.js';
 
 // Fénix Entorno fase 2 (07-12, punto 4): la llave anterior de este contacto sigue hablando tras recuperar su cuenta en otro teléfono
 // (uno de los dos puede ser un impostor) → lo sensible (fotos, vídeos, audios, archivos, ubicación, contacto, cobro) no sale hasta
@@ -76,7 +76,7 @@ var GROUP_BLOB_MIN_CHARS = 60000;
 function _soloPrestado(net) { return typeof net.gwOnly === 'function' && net.gwOnly() && !!net.gw && !!net.gw.mb; }
 export function _groupBlobCap() {
   var bi = window.bleInterface, ack = bi && bi.ackSystem, net = bi && bi.net;
-  if (!ack || typeof ack.stageBlobFor !== 'function' || !net || typeof net.online !== 'function' || !net.online() || window.NEXO_BLOB_MAILBOX === false) return 0;
+  if (!ack || typeof ack.stageBlobFor !== 'function' || !hayNet(net) || window.NEXO_BLOB_MAILBOX === false) return 0;
   if (_soloPrestado(net)) return Math.floor(net.gw.fileMaxB64() * 3 / 4); // F-178
   return BLOB_MAILBOX_MAX_BYTES;
 }

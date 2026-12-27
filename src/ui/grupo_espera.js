@@ -3,7 +3,7 @@
  * internet, al prestar yo o al mes siguiente. PORQUÉ: dentro del sobre iría entero a cada miembro como si fuera texto, y los grupos no tienen
  * reintento propio antes de haber salido una vez. Se recuerda en el teléfono (solo el chat y el id): sigue tras cerrar la app.
  */
-import { _hydrateAttachments } from './ble_helpers.js';
+import { _hydrateAttachments } from './ble_helpers.js'; import { hayNet } from '../net/net_oida.js';
 
 var KEY = 'nexo_grupo_espera', CADA_MS = 30000, MAX = 100, PLAZO_MS = 24 * 3600000; // el mismo plazo que un archivo a una persona (envio_estado.js)
 var _manda = null, _iv = null, _en = false;
@@ -20,7 +20,7 @@ function _late() { if (!_iv && _lee().length) _iv = setInterval(_mira, CADA_MS);
 function _mira() {
   var l = _lee(), net = window.bleInterface && window.bleInterface.net;
   if (!l.length) { clearInterval(_iv); _iv = null; return; }
-  if (_en || !_manda || !net || !net.online() || typeof window.vaultLoadMessages !== 'function') return;
+  if (_en || !_manda || !hayNet(net) || typeof window.vaultLoadMessages !== 'function') return;
   _en = true;
   // De uno en uno y en orden: el que no cabe no frena a los demás
   l.reduce(function(p, x) {

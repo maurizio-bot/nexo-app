@@ -467,7 +467,8 @@ internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
     try { netBgShared?.sentForApp()?.forEach { (u, l) -> val a = JSArray(); l.forEach { a.put(it) }; sent.put(u, a) } } catch (e: Exception) { }
     try { netBgShared?.cupoForApp()?.forEach { (u, c) -> cupo.put(u, JSObject().put("cap", c.cap).put("at", c.at)) } } catch (e: Exception) { }
     val oido = JSObject(); ent?.oido?.forEach { (u, at) -> oido.put(u, at) }
-    call.resolve(JSObject().put("events", arr).put("oido", oido).put("atr", JSObject((netBgShared?.atraso?.let { NetBgAtraso.json(it.paraApp()) } ?: org.json.JSONObject()).toString())).put("gaps", gaps).put("cool", cool).put("rx", rx).put("sent", sent).put("cupo", cupo).put("red", tanda.red).put("trozos", tanda.trozos))
+    val acuses = JSObject(); try { ent?.acuses?.forEach { (nx, l) -> acuses.put(nx, JSArray(l)) } } catch (e: Exception) { } // F-212: las ✓✓ que ya di yo
+    call.resolve(JSObject().put("events", arr).put("acuses", acuses).put("oido", oido).put("atr", JSObject((netBgShared?.atraso?.let { NetBgAtraso.json(it.paraApp()) } ?: org.json.JSONObject()).toString())).put("gaps", gaps).put("cool", cool).put("rx", rx).put("sent", sent).put("cupo", cupo).put("red", tanda.red).put("trozos", tanda.trozos))
 }
 
 // 3268 (PRIORIDAD 1, fase 3; COLA 29): la app da la lista ENTERA de sus textos pendientes ya cifrados de punta a punta

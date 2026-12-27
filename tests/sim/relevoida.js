@@ -1,0 +1,148 @@
+// F-212: con la app detrás escuchaban los relés la app y el teléfono a la vez. Con el NetLink real y relés de mentira:
+//  S1 el teléfono confirma 3 → la app espera su plazo y queda con 0 conexiones, y sus latidos no las reabren;
+//  S2 confirma 1, no confirma o no contesta al soltar → no suelta;  S4 con llamada, archivo, puente o algo en vuelo no suelta, y al acabar sí;
+//  S7 con la app suelta, el teléfono guarda un sobre → entra ya; si trae un archivo que bajar, la app reabre en el acto; si no, sigue suelta;
+//  S8 lo que se manda con las conexiones sueltas (texto por net.send, vuelta de pendientes) reabre, sale por un relé y luego se vuelve a soltar;
+//  S9 con datos móviles (2 relés) también suelta, y no si el teléfono no oye uno de los suyos;  S10 cambia el día → reabre;
+//  S11 un archivo pendiente que el teléfono no tiene en su bandeja reabre en el acto, aunque acabe de reabrirse por otra cosa; lo que sí tiene, no;
+//  S12 subir y bajar del buzón de archivos, pedir una clave y el sobre de grupo no creen que no hay internet con las conexiones sueltas;
+//  S14 lo chico (un ✓✓, un texto, varios juntos) sale por la conexión del teléfono: el relé lo tiene y la app sigue con 0 conexiones; S15 si él no puede,
+//      reabre y sale una vez;  S16 el ✓✓ que el teléfono ya dio no se repite (una vez; de otro contacto o sin constar, sí sale);
+//  S17 al reabrir con el teléfono oyendo pide desde lo último entregado (no 2 min) y, si él deja de oír, vuelve a pedir con el margen de siempre;
+//  S5 el teléfono baja de 2 relés, para o no contesta → reabre;  S6 vuelve a los 2 s de soltar → conexiones y suscripción otra vez.
+// (S3, un texto en pleno cambio, necesita dos teléfonos: aparte.) Los 30 s se adelantan a mano: la prueba no espera al reloj. Uso: node relevoida.js
+'use strict';
+const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nostr_relay');
+(async () => {
+  const r = { prueba: 'relevoida' }, st = new Map(), sleep = (ms) => new Promise((s) => setTimeout(s, ms)), espera = async (f, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return true; await sleep(10); } return false; };
+  global.localStorage = { getItem: (k) => (st.has(k) ? st.get(k) : null), setItem: (k, v) => st.set(k, String(v)), removeItem: (k) => st.delete(k) };
+  const olog = console.log; console.log = console.warn = () => {};
+  let oyen = [], vis = 'visible'; global.document = { get visibilityState() { return vis; }, addEventListener: (t, f) => { if (t === 'visibilitychange') oyen.push(f); }, removeEventListener() {}, getElementById: () => null, querySelectorAll: () => [] };
+  // el plazo de 30 s de la app: se guarda y lo dispara la prueba
+  const real = global.setTimeout; let plazo = null; global.setTimeout = function (f, ms, ...a) { if (ms !== 30000 || !/_oidaSuelta/.test(String(f))) return real(f, ms, ...a); const t = real(() => {}, 0); plazo = f; return t; };
+  const vence = async () => { const f = plazo; plazo = null; if (f) { f(); await sleep(50); } return !!f; }; // la respuesta del teléfono de mentira es inmediata
+  global.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} }; const { NetLink } = await importSrc('net/net_link.js');
+  const pon = (v) => { vis = v; oyen.forEach((f) => f()); };
+  const caso = async (n, prueba) => {
+    vis = 'visible'; plazo = null; const rel = [new NostrRelay(), new NostrRelay(), new NostrRelay()], urls = []; for (const x of rel) urls.push(await x.start()); window.NEXO_NET_RELAYS = urls; oyen = [];
+    const nat = { corre: true, listos: 0, llamada: false, mudo: false, dice: () => {}, nuevo: () => {}, evs: [], urls: null };
+    const estado = () => ({ corre: nat.corre, listos: nat.listos, llamada: nat.llamada, urls: nat.urls || urls.slice(0, nat.listos) });
+    const pl = { saveToFile: async () => ({}), loadFromFile: async () => ({ exists: false }), addListener: (e, f) => { if (e === 'onNetBgEscucha') nat.dice = () => f(estado()); if (e === 'onNetBgNuevo') nat.nuevo = f; }, netBgConfig: async () => ({}), netBgDrain: async () => ({ events: nat.evs.splice(0) }), netBgSuelta: async () => ({ seguia: true }), netBgEscucha: async () => { if (nat.mudo) throw new Error('mudo'); return estado(); } };
+    window.Capacitor = { Plugins: { NexoBLE: pl } }; global.Capacitor = window.Capacitor;
+    const ble = { localNexoId: 'nxa0000001', getBLEContacts: () => [], _blobIn: new Map(), ackSystem: { _blobOutRunning: new Map() } }, net = new NetLink(ble); net._helloAll = () => {};
+    const abiertas = () => net._openCount(), enRele = () => rel.reduce((s, x) => s + Array.from(x.wss.clients).filter((c) => c.readyState === 1).length, 0);
+    const suscrita = () => Array.from(net.relays.values()).filter((x) => x.open && x.sub && x.liveSub === x.sub).length === 3;
+    await net.init(); await net.tick(); if (!await espera(suscrita, 15000)) throw new Error(n + ': no arrancó');
+    net._refreshTags = async () => false; // sin contactos, al ocultarse no quedaría nada que escuchar y cerraría por eso: siguen las etiquetas de ahora
+    pon('hidden'); r[n] = await prueba({ net, nat, ble, abiertas, enRele, suscrita, suelto: async () => { nat.listos = 3; nat.dice(); await vence(); return abiertas() === 0; } });
+    oyen = []; net._closeAll(); net.relays.forEach((x) => { x.retryAt = Date.now() + 9e6; }); clearInterval(net._timer); rel.forEach((x) => x.stop());
+  };
+  await caso('S1', async (c) => { c.nat.listos = 3; c.nat.dice(); const antes = c.abiertas() === 3; await vence(); await espera(() => c.enRele() === 0, 5000); await c.net.tick(); await c.net.tick(); await sleep(300); r.S1_conexiones = c.enRele(); return antes && c.abiertas() === 0 && c.enRele() === 0; });
+  await caso('S2', async (c) => { await vence(); const nada = c.abiertas() === 3; c.nat.listos = 1; c.nat.dice(); await vence(); const una = c.abiertas() === 3; c.nat.listos = 3; c.nat.dice(); c.nat.mudo = true; await vence(); return nada && una && c.abiertas() === 3; });
+  await caso('S4', async (c) => {
+    const no = async (pone, quita) => { pone(); const s = await c.suelto(); quita(); return !s && c.abiertas() === 3; };
+    r.S4_no = [await no(() => { c.nat.llamada = true; }, () => { c.nat.llamada = false; }), await no(() => c.ble._blobIn.set('x', {}), () => c.ble._blobIn.clear()), await no(() => c.ble.ackSystem._blobOutRunning.set('x', 1), () => c.ble.ackSystem._blobOutRunning.clear()),
+      await no(() => c.net.gw.sess.set('x', {}), () => c.net.gw.sess.clear()), await no(() => c.net.relays.values().next().value.waits.set('x', () => {}), () => c.net.relays.values().next().value.waits.clear())];
+    return r.S4_no.every(Boolean) && await c.suelto();
+  });
+  await caso('S5', async (c) => {
+    r.S5_reabre = [];
+    for (const f of [() => { c.nat.listos = 1; c.nat.dice(); }, () => { c.nat.corre = false; return c.net.tick(); }, () => { c.nat.mudo = true; return c.net.tick(); }]) {
+      const s = await c.suelto(); await f(); r.S5_reabre.push(s && await espera(c.suscrita, 10000)); c.nat.corre = true; c.nat.mudo = false;
+    }
+    return r.S5_reabre.every(Boolean);
+  });
+  await caso('S6', async (c) => { const s = await c.suelto(); await sleep(2000); pon('visible'); return s && await espera(c.suscrita, 10000) && c.enRele() === 3; });
+  await caso('S7', async (c) => {
+    const s = await c.suelto(); let vistos = 0, foto = false; c.net._onEvent = async () => { vistos++; if (foto) c.ble._blobIn.set('f', {}); };
+    c.nat.evs = [{ id: 'texto' }]; c.nat.nuevo(); await espera(() => vistos === 1, 3000); await sleep(200); const sigue = vistos === 1 && c.abiertas() === 0;
+    foto = true; c.nat.evs = [{ id: 'foto' }]; c.nat.nuevo(); const baja = await espera(c.suscrita, 10000); c.ble._blobIn.clear();
+    r.S7_pasos = [s, sigue, baja, await c.suelto()]; return r.S7_pasos.every(Boolean);
+  });
+  await caso('S8', async (c) => {
+    const nx = 'nxb0000002', aes = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    c.ble.getBLEContacts = () => [{ nexoId: nx, nt: 1, publicKey: 'k' }]; c.net._pair = async () => { const p = { pub: 'k', kraw: new Uint8Array(32).fill(7), aes }; c.net.pairs.set(nx, p); return p; };
+    const s = await c.suelto(), buzon = c.net.mailboxOk(nx);
+    const llega = await Promise.race([c.net.send(nx, JSON.stringify({ type: 'nexo_msg', id: 'm1', content: 'hola' })).then(() => true, (e) => String(e && e.message)), sleep(12000).then(() => 'sin respuesta')]);
+    const otra = await espera(() => !!plazo, 5000) && (await vence(), c.abiertas() === 0); // el teléfono sigue oyendo: a los 30 s de calma, otra vez suelta
+    c.net._oidaManda('pendiente', true); const vuelta = await espera(c.suscrita, 10000);
+    r.S8_pasos = [s, buzon, llega, otra, vuelta]; return r.S8_pasos.every((x) => x === true);
+  });
+  await caso('S9', async (c) => {
+    const tres = Array.from(c.net.relays.values())[2]; tres.ws.onclose = null; tres.ws.close(); tres.open = false; tres.ws = null; tres.retryAt = Date.now() + 9e6; // datos móviles: solo 2
+    c.nat.listos = 2; const mios = Array.from(c.net.relays.values()).filter((x) => x.open).map((x) => x.url); c.nat.urls = [mios[0], tres.url]; c.nat.dice(); await vence(); const no = c.abiertas() === 2;
+    c.nat.urls = mios; c.nat.dice(); await vence(); r.S9_pasos = [no, c.abiertas() === 0]; return r.S9_pasos.every(Boolean);
+  });
+  await caso('S10', async (c) => { const s = await c.suelto(); if (c.net._oida) c.net._oida.dia = 1; await c.net.tick(); return s && await espera(c.suscrita, 10000); });
+  const { bleMessages } = await importSrc('ui/ble_messages.js').then((m) => ({ bleMessages: Object.values(m).find((x) => x && typeof x._resendPendingMessages === 'function') }));
+  await caso('S11', async (c) => {
+    const nx = 'nxb0000002', uno = (id) => { window.vaultGetPendingMessages = async () => [{ msgId: id, _own: true, status: 'pending', attachmentType: 'image', attachmentRef: 'x' }]; };
+    c.net.mailboxOk = () => true; c.net._oidaPendAt = Date.now(); // acaba de reabrirse por un pendiente: el tope de 5 min está corriendo
+    const vuelta = () => { const b = Object.create(bleMessages); Object.assign(b, { net: c.net, _outboxSig: 'm_suyo', _resendRun: new Map(), _resendBackoff: new Map(), _callRadioHold: () => false, _resendCamino: () => 'sin' }); try { Promise.resolve(b._resendPendingMessages(nx)).catch(() => {}); } catch (e) {} };
+    const s = await c.suelto(); uno('m_suyo'); vuelta(); await sleep(300); const sigue = c.abiertas() === 0;
+    uno('m_foto'); vuelta(); const sale = await espera(c.suscrita, 4000); clearTimeout(c.net._oidaPendT);
+    r.S11_pasos = [s, sigue, sale]; return r.S11_pasos.every(Boolean);
+  });
+  await caso('S12', async (c) => {
+    const { stageBlob, fetchBlob } = await importSrc('net/blob_mailbox.js'), mod = async (f, k) => Object.values(await importSrc(f)).find((x) => x && typeof (x.prototype || x)[k] === 'function');
+    const ap = async (f, k, yo, ...a) => { const m = await mod(f, k); return (m.prototype || m)[k].apply(yo, a); }, dato = Buffer.from('copia del grupo').toString('base64');
+    const sl = await c.suelto(), sub = await stageBlob(c.net, dato).then((x) => x, () => null), otra = async () => { await sleep(50); return c.suelto(); };
+    const s2 = await otra(), baja = sub ? await fetchBlob(c.net, sub.pointer).then((x) => x.b64 === dato, () => false) : false;
+    const s3 = await otra(), g = { id: 'gr00000001', sl: [{}], s: { v: 1 } }; await ap('ui/group_admin.js', '_stageCopy', { ble: { net: c.net }, _save() {} }, g); const copia = await espera(() => !!g.sp, 12000);
+    const s4 = await otra(); window.vaultLoadContacts = () => [{ nexoId: 'nxb0000002', name: 'B' }]; let pidio = 0; const sk = c.net.sendKeyMsg; c.net.sendKeyMsg = async () => { pidio++; return true; };
+    await ap('ui/ble_keys.js', '_netKeyAsk', { net: c.net }, 'nxb0000002'); c.net.sendKeyMsg = sk;
+    c.net.peerVisible = () => true; c.net.peerReads = () => ['x']; c.net.pairs.set('nxb0000002', {});
+    const cub = await ap('ui/group_sobre.js', '_sobreCubiertos', { ble: { net: c.net }, _sobreOn: () => true, _skMine: () => ({ i: 'k1' }) }, { gv: { nxb0000002: 1 }, skOk: { nxb0000002: 'k1' } }, ['nxb0000002']);
+    r.S12_pasos = [sl, !!sub, s2, baja, s3, copia, s4, pidio === 1, cub.length === 1]; return r.S12_pasos.every(Boolean);
+  });
+  // S13: el anuncio de rutas que ya se le dio no reabre: vacío, nunca; con alguien cerca, cada 5 min; si cambia, en el acto
+  await caso('S13', async (c) => {
+    const m = Object.values(await importSrc('ui/ble_relay_rutas.js')).find((x) => x && typeof (x.prototype || x)._adToca === 'function'), f = (m.prototype || m)._adToca, x = 'nxb0000002';
+    c.net.charlaCon = () => true; const y = { neighbors: new Map([[x, 'net:' + x]]), _adLargo: new Set([x]), ble: { net: c.net } }, va = (r, hace) => { if (hace) y._adNet.get(x).at -= hace; return f.call(y, x, 'net:' + x, true, r, [], []); };
+    va({}); va({}, 30000); const antes = va({}, 30000), s = await c.suelto();
+    r.S13_pasos = [antes, s, !va({}, 30000), !va({}, 900000), va({ nxc0000003: 1 }), !va({ nxc0000003: 1 }, 100000), va({ nxc0000003: 1 }, 300000), va({}), c.net.reconnecting()]; return r.S13_pasos.every(Boolean);
+  });
+  const pareja = async (c, nx) => {
+    const aes = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    c.ble.getBLEContacts = () => [{ nexoId: nx, nt: 1, publicKey: 'k' }]; c.net._pair = async () => { const p = { pub: 'k', kraw: new Uint8Array(32).fill(7), aes }; c.net.pairs.set(nx, p); return p; };
+  };
+  const acuse = (id) => JSON.stringify({ v: 1, type: 'ack', msgId: id, from: 'nxa0000001', ts: 1 }), pronto = (p) => Promise.race([p.then(() => true, (e) => String(e && e.message)), sleep(15000).then(() => 'sin respuesta')]);
+  await caso('S14', async (c) => {
+    const nx = 'nxb0000002', dados = []; await pareja(c, nx); window.Capacitor.Plugins.NexoBLE.netBgPublica = async (a) => { dados.push(a); return { ok: true }; };
+    const s = await c.suelto(), a = await pronto(c.net.send(nx, acuse('m1'))), b = await pronto(c.net.send(nx, JSON.stringify({ type: 'nexo_msg', id: 'm2', content: 'hola' })));
+    (c.net.state.peerJv || (c.net.state.peerJv = {}))[nx] = 1; const j = await pronto(Promise.all([c.net.send(nx, acuse('m3')), c.net.send(nx, acuse('m4'))]));
+    const ev = dados.map((x) => JSON.parse(x.ev)); await sleep(300);
+    r.S14_pasos = [s, a, b, j, dados.length === 3, dados.every((x) => x.nx === nx), ev.every((e) => e.kind === 1059 && /^[0-9a-f]{128}$/.test(e.sig) && !/m1|hola/.test(e.content)), c.abiertas() === 0];
+    // lo que contesta sola la app cuando el otro la saluda: el saludo y el aviso de calidad
+    c.net.peerReads = () => Array.from(c.net.relays.keys()); const h = await pronto(c.net.send(nx, '', { hello: true })), q = await pronto(c.net.send(nx, JSON.stringify({ type: 'cq', v: 1 })));
+    c.net.peerReads = () => null; const h2 = await pronto(c.net.send(nx, '', { hello: true })); // hace rato que no dice dónde lee: a todos
+    r.S14_pasos.push(h, q, h2, dados.length === 6, c.abiertas() === 0); dados.length = 3;
+    const s2 = await pronto(c.net.send(nx, 'x'.repeat(40000))); r.S14_pasos.push(s2 === true && c.abiertas() > 0 && dados.length === 3); return r.S14_pasos.every((x) => x === true); // lo grande, por las suyas
+  });
+  await caso('S15', async (c) => {
+    const nx = 'nxb0000002'; let n = 0; await pareja(c, nx); window.Capacitor.Plugins.NexoBLE.netBgPublica = async () => { n++; return { ok: false }; };
+    const s = await c.suelto(), a = await pronto(c.net.send(nx, acuse('m1'))); r.S15_pasos = [s, a, n === 1, c.abiertas() > 0]; return r.S15_pasos.every((x) => x === true);
+  });
+  await caso('S16', async (c) => {
+    const nx = 'nxb0000002', otro = 'nxc0000003', M = Object.values(await importSrc('ui/ble_ack.js')).find((x) => x && x.prototype && typeof x.prototype._sendReceipt === 'function'), sale = [];
+    const y = Object.create(M.prototype); Object.assign(y, { ble: { localNexoId: 'nxa0000001', net: c.net, _sendMessageNative: async (d, j) => { const o = JSON.parse(j); sale.push(d + ' ' + o.type + (o.got ? '+got' : '') + ' ' + o.msgId); return { sent: true }; } }, _contactOf: () => null, _lrNota() {}, _rcptNote() {}, _rcptLinkReady: () => true, _ackBatchOk: () => false });
+    window.Capacitor.Plugins.NexoBLE.netBgDrain = async () => ({ events: [], acuses: { [nx]: ['m1', 'm5'] } }); await c.net._drainBg();
+    const d = 'net:' + nx; await y.sendAck(d, 'm1'); r.S16_primero = sale.length === 0; // ya lo dio él
+    await y.sendAck(d, 'm1'); await y.sendAck(d, 'm2'); await y.sendAck('net:' + otro, 'm5'); await y.sendAck(d, 'm5', undefined, { got: 1 }); await y.sendReadReceipt(d, 'm5');
+    r.S16_sale = sale; return r.S16_primero && sale.join() === [d + ' ack m1', d + ' ack m2', 'net:' + otro + ' ack m5', d + ' ack+got m5', d + ' read_receipt m5'].join();
+  });
+  await caso('S17', async (c) => {
+    const pide = [], envia = c.net._send; c.net._send = function (rr, m) { if (m[0] === 'REQ' && /^nx/.test(m[1])) pide.push(m[2].since); return envia.call(this, rr, m); };
+    const s = await c.suelto(); c.net._oidaPregunta = (function (f) { return function (x) { const v = f.call(this, x); if (x) pide.suelta = true; return v; }; })(c.net._oidaPregunta);
+    const ahora = Math.floor(Date.now() / 1000), oido = {}; c.net.relays.forEach((x) => { oido[x.url] = Date.now(); c.net.state.seenBy[x.url] = c.net.state.seenBy[x.url] || Date.now() - 600000; }); c.net.state.lastSeen = c.net.state.lastSeen || Date.now() - 600000;
+    window.Capacitor.Plugins.NexoBLE.netBgDrain = async () => ({ events: [], oido }); pide.length = 0; c.net._oidaManda('un archivo'); const abre = await espera(c.suscrita, 10000), corto = pide.slice();
+    // mientras, uno con el reloj 90 s atrás: a la app su relé no se lo da; lo oyó el teléfono y entra una vez
+    const entra = [], on = c.net._onEvent; c.net._onEvent = async (e) => { entra.push(e.id); }; const evs = [{ id: 'tarde', created_at: ahora - 90 }]; window.Capacitor.Plugins.NexoBLE.netBgDrain = async () => ({ events: evs.splice(0), oido });
+    c.nat.nuevo(); await espera(() => entra.length > 0, 3000); await sleep(200); const tarde = entra.join() === 'tarde'; c.net._onEvent = on;
+    pide.length = 0; c.nat.listos = 1; c.nat.dice(); await espera(() => pide.length >= 3, 5000);
+    r.S17_pasos = [s, abre, corto.length === 3 && corto.every((x) => x >= ahora - 45), pide.suelta === true, pide.length === 3 && pide.every((x) => x <= ahora - 110), tarde]; r.S17_desde = [corto.map((x) => x - ahora), pide.map((x) => x - ahora)];
+    return r.S17_pasos.every(Boolean);
+  });
+  const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
+  console.log = olog; console.log('RELEVOIDA ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
+})().catch((e) => { process.stdout.write('RELEVOIDA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) }) + '\n'); process.exit(1); });

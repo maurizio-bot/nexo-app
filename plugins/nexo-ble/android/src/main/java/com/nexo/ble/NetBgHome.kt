@@ -69,7 +69,7 @@ object NetBgHome {
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },
         { json -> saveOutbox(app, json) }, { url, token -> wakePost(app, url, token) }, { reportNoInternet(app); NetDatosHome.sospecha(app, "ningún relé abre o un mensaje no sale") },
-        { id, json -> saveBlob(app, id, json) }).also { watchNet(app, it); it.onRelayOpen = { relayOpened() }; it.onSobre = { nx, name, id, g, v, p -> avisa(app, nx, name, id, false, g, v, p) }; it.onParte = { nx, p -> largos.llega(nx, p)?.let { e -> AvisoLector.largo(app, nx, e.msgId, e.grupo, true) { e.paquete } } }; it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)); bigFiles(app, it) } } // 3336; 03-12 keep
+        { id, json -> saveBlob(app, id, json) }).also { watchNet(app, it); it.escucha.alCambiar = ::escuchaCambio; it.escucha.alGuardar = ::escuchaGuardo; it.onRelayOpen = { relayOpened() }; it.onSobre = { nx, name, id, g, v, p -> avisa(app, nx, name, id, false, g, v, p) }; it.onParte = { nx, p -> largos.llega(nx, p)?.let { e -> AvisoLector.largo(app, nx, e.msgId, e.grupo, true) { e.paquete } } }; it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)); bigFiles(app, it) } } // 3336; 03-12 keep
     // p = el sobre (D-8: su texto, si se puede abrir, va en el aviso)
     private fun avisa(app: Context, nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean, p: String) {
         val h = host()

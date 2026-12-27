@@ -22,7 +22,7 @@
 import { p256 } from '@noble/curves/nist.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { e2eSign } from '../vault/e2e_crypto.js';
+import { e2eSign } from '../vault/e2e_crypto.js'; import { hayNet } from '../net/net_oida.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var K_RE = /^[A-Za-z0-9+/]{43}=$/;
@@ -110,7 +110,7 @@ export var groupSobreMethods = {
   // Los miembros de `to` que cubre un sobre de grupo ahora
   _sobreCubiertos(g, to) {
     var net = this.ble && this.ble.net;
-    if (!this._sobreOn() || !net || typeof net.publishGroup !== 'function' || typeof net.online !== 'function' || !net.online()) return [];
+    if (!this._sobreOn() || !net || typeof net.publishGroup !== 'function' || !hayNet(net)) return [];
     var sk = this._skMine(g), ok = g.skOk || {}, gv = g.gv || {};
     return (to || []).filter(function(nx) {
       return gv[nx] && ok[nx] === sk.i && net.peerVisible(nx) && !!net.peerReads(nx) && (!net.pairs || net.pairs.has(nx));

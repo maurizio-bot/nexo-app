@@ -3,7 +3,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
-import { destinosReparto } from '../core/ruta/reparto.js';
+import { destinosReparto } from '../core/ruta/reparto.js'; import { abreNet } from './net_oida.js';
 // Métodos de NetLink: UN SOBRE POR MENSAJE DE GRUPO (docs/PRESENCIA_RELES.md condición 7, aprobado por el dueño 06-12; diag. S24 3229:
 // los relés nos frenaron, «too many gift wraps»). Antes un mensaje de grupo era un sobre por miembro (groups.js sendText): 25 sobres por
 // mensaje en un grupo de 26. Ahora, a los miembros que pueden leerlo (su build sabe, ya tienen mi llave del grupo y su app está a la
@@ -71,7 +71,7 @@ export const netGrp = {
   // Publicar el sobre de un grupo (b64 = lo cifrado) para los miembros `cub`. Va a los relés que los cubren a todos: hasta 2 de los que lee
   // cada uno (prefiriendo los ya elegidos). Devuelve { ev: id, oks: [urls que lo guardaron] } (oks vacío si no salió).
   // k = mi llave de remitente de ahora (de ella sale la etiqueta; sin ella no sale: van los sobres por miembro de siempre)
-  publishGroup(gid, b64, cub, k) {
+  async publishGroup(gid, b64, cub, k) { var ab = abreNet(this); if (ab) await ab; // F-212
     var self = this, now = Date.now();
     var tag = this._grpTag(gid, _day(0), k);
     if (!tag || typeof b64 !== 'string' || b64.length > MAX_CONTENT) return Promise.resolve({ ev: '', oks: [] });

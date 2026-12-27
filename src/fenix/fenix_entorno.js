@@ -36,7 +36,7 @@ import { ratchetForget, ratchetMySigningKey, ratchetPeerBundle, ratchetSignFe } 
 import { _recWindowOk } from './fenix_pure.js';
 import { fxMinT, fxRule } from './fenix_regla.js';
 import { t } from '../ui/i18n.js';
-import { storeGuard } from '../vault/carga_segura.js';
+import { storeGuard } from '../vault/carga_segura.js'; import { hayNet } from '../net/net_oida.js';
 
 // P2·S3 (P-19; decisión del dueño 13-12 17:40, APROBADO 08:56): Entorno fase 1 ENCENDIDO para todos (antes apagado: en una APK
 // numérica feEnabled() era siempre false y el registro de sucesión, la fe de los guardianes y el veto no corrían)
@@ -579,7 +579,7 @@ export class FenixEntorno {
     var to = this._contacts().filter(function(c) { return c && c.publicKey; }).map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).filter(_isNx);
     for (var i = 0; i < to.length; i++) {
       if (now - (this.to[to[i]] || 0) < FS_NET_MS) continue;
-      if (typeof net.online === 'function' && !net.online()) break; // sin red: la próxima vuelta
+      if (typeof net.online === 'function' && !hayNet(net)) break; // sin red: la próxima vuelta
       try { await net.sendFenix(to[i], { k: 'fs', p: this.mine }); this.to[to[i]] = now; n++; } catch (e) { this.to[to[i]] = now - FS_NET_MS + 5 * MIN; /* no en cada vuelta */ console.warn('[FENIX-E] Registro por internet a ' + to[i] + ': ' + (e && e.message)); }
     }
     if (n) { await this._save(); console.log('[FENIX-E] Registro de sucesión por internet a ' + n + ' contacto(s)'); }
@@ -607,7 +607,7 @@ export class FenixEntorno {
     for (var i = 0; i < vs.length; i++) for (var j = 0; j < ids.length; j++) {
       var k = vs[i].id + ids[j];
       if (now - (this.to[k] || 0) < FS_NET_MS) continue;
-      if (typeof net.online === 'function' && !net.online()) { i = vs.length; break; }
+      if (typeof net.online === 'function' && !hayNet(net)) { i = vs.length; break; }
       try { await net.sendFenix(ids[j], { k: vs[i].k, p: vs[i].p }); this.to[k] = now; n++; } catch (e) { this.to[k] = now - FS_NET_MS + 5 * MIN; }
     }
     if (n) { await this._save(); console.log('[FENIX-E] «No fui yo» / «sí, soy yo» por internet: ' + n + ' envío(s)'); }

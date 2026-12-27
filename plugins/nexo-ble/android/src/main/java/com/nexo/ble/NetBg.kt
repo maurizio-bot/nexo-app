@@ -293,7 +293,7 @@ class NetBg(
     fun guardadoForApp(red: Long, trozos: Long, quedan: Set<String> = emptySet()) { try { spool?.guardado(trozos, quedan); keep?.guardado(red, quedan) } catch (e: Throwable) { } }
     // 3205: los relés soltados con datos a los que aún no se les pidió lo suyo (url → desde cuándo, ms) pasan a la app al volver ella
     // (netBgDrain): stop() los guarda aquí antes de olvidarlos, y los que sigan pendientes al recoger (si recoge antes de parar) también.
-    private val gapsForApp = HashMap<String, Long>(); internal val oido = NetBgOido(); internal fun oidoForApp() = synchronized(lock) { oido.entrega(if (running) relays.values else emptyList(), since) } // F-215; quien tiene el reloj atrasado:
+    private val gapsForApp = HashMap<String, Long>(); internal val oido = NetBgOido(); internal val escucha = NetBgEscucha(); internal val salida = NetBgSalida(); internal fun publicaDeLaApp(nx: String, ev: JSONObject, fin: (Boolean) -> Unit) = if (!running || contacts.none { it.nx == nx } || MutedChats.isBlocked(nx)) fin(false) else salida.publica(ev, { publishEvent(it, nx) }, fin); private fun mira() = escucha.mira { synchronized(lock) { if (running) relays.values.filter { it.oyeTodo() }.map { it.url } else emptyList() } }; internal fun oidoForApp() = synchronized(lock) { oido.entrega(if (running) relays.values else emptyList(), since) } // F-215; quien tiene el reloj atrasado:
     internal val atraso = NetBgAtraso(); private fun deQuien(p: String): String? = synchronized(lock) { tags[p]?.nx ?: gtags[p]?.from }?.lowercase()
     private fun atrasado(de: NetBgRele?, nx: String, ts: Long) { val q = atraso.oye(de ?: return, nx.lowercase(), ts, System.currentTimeMillis(), KIND) ?: return; synchronized(lock) { relays.values.toList() }.forEach { r -> r.pedidasSi { deQuien(it) == nx.lowercase() }.let { l -> if (l.isNotEmpty() && r.ws?.open == true) r.ws?.send(q(l)) } }; log("Internet en segundo plano: ${nx} tiene el reloj atrasado: se pide lo suyo desde lo último que se le oyó") }
     fun drainGapsForApp(): Map<String, Long> {
@@ -357,7 +357,7 @@ class NetBg(
     }
     // true = en disco (03-12: antes de la ✓✓). F-65: lleno o sin poder escribir → en memoria y false: no se confirma ni saca lo confirmado
     private fun keepForApp(ev: String): Boolean {
-        val k = keep; if (k == null || k.lleno(ev) || !k.add(ev)) { keepInRam(ev); if (k != null) RxTurno.falla(); return k == null } else return true
+        val k = keep; try { if (k == null || k.lleno(ev) || !k.add(ev)) { keepInRam(ev); if (k != null) RxTurno.falla(); return k == null } else return true } finally { escucha.guardo() }
     }
     private fun keepInRam(ev: String) = synchronized(forApp) {
         oido.pierde(ev); forApp.add(ev); forAppChars += ev.length
@@ -562,7 +562,7 @@ class NetBg(
         // lo pendiente de los relés soltados se olvida: escucha la app (con su propio orden de datos móviles) y, al volver a segundo plano,
         // se empieza desde lo último que ella vio (si no, se volverían a bajar y confirmar horas de mensajes que ella ya recibió)
         // 3205: …pero antes se le pasan a la app (drainGapsForApp → netBgDrain): lo que quedó solo en ellos se lo pide ella desde ahí
-        synchronized(lock) { lock.notifyAll(); oido.para(relays.values, since); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); ws?.close() } }; MedidaRed.alParar()
+        synchronized(lock) { lock.notifyAll(); oido.para(relays.values, since); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); ws?.close() } }; escucha.para(); MedidaRed.alParar()
         log("Internet en segundo plano: parado (la app vuelve a encargarse)")
     }; fun lastSeen() = since
 
@@ -586,7 +586,7 @@ class NetBg(
         var lastPing = System.currentTimeMillis()
         modeKey = ""
         while (running && g == gen) {
-            var changed = synchronized(lock) { refreshTags() }
+            mira(); var changed = synchronized(lock) { refreshTags() }
             // SEG-3 (07-12): cambió dónde leo (un relé abrió o cayó): lo repartido se vuelve a pedir con la lista nueva (escuchaEn)
             val lk = myReads().joinToString(",") + "|" + synchronized(lock) { relays.values.filter { it.cuenta() }.joinToString(",") { it.url } }
             if (lk != leoKey) { val had = leoKey.isNotEmpty(); leoKey = lk; if (had && contacts.any { it.rf }) changed = true }
@@ -618,7 +618,7 @@ class NetBg(
             sinSalida(list); list.forEach { it.viejaTarda(NetBgRele.reloj()) }
             if (now - lastPing > 60000) { list.forEach { it.ws?.ping() }; lastPing = now; MedidaRed.latido() }
             NetBgPres.tick(now, netType == "wifi") { publishEvent(it, null, true) } // F1 E3: con la app oculta, el aviso de presencia (subllave certificada)
-            synchronized(lock) { if (running && g == gen && c0 == cambios) try { lock.wait(5000) } catch (e: InterruptedException) { } }
+            mira(); synchronized(lock) { if (running && g == gen && c0 == cambios) try { lock.wait(5000) } catch (e: InterruptedException) { } }
         }
     }
 
@@ -686,7 +686,7 @@ class NetBg(
                 self?.let { r.sinVieja(it) }; if (self == null || r.ws !== self) return@WsClient
                 val now = System.currentTimeMillis()
                 MedidaRed.cierra(r.url, "rele"); r.deja(since, sincePiso) // F-25: al volver, desde aquí (o desde antes, si no llegó al final de lo que se le debía); antes de soltarla, que el bucle no reabra sin la marca
-                r.hereda(self!!); r.ws = null
+                r.hereda(self!!); r.ws = null; mira() // F-212: que la app vuelva a escuchar ya
                 if (r.openedAt > 0 && running) r.closedAt = now // al pararse NetBg (vuelve la app) no cuenta como caída
                 r.fails = NetBgBackoff.failsAfterClose(r.fails, if (r.openedAt > 0) now - r.openedAt else 0L)
                 r.retryAt = now + NetBgBackoff.conJitter(NetBgBackoff.retryDelayMs(r.fails), Math.random()) // F6 r1: sin ráfaga
@@ -741,7 +741,7 @@ class NetBg(
             "AUTH" -> { r.nuevoReto(m.optString(1)); r.repide = (auth(r) == 0 && r.authHasta(System.currentTimeMillis()) > 0) || r.porLotes }
             "NOTICE" -> if (NetBgRele.esLimiteAuth(m.optString(1))) authLimite(r, m.optString(1))
             // «auth-required»: se resuscribe tras identificarse
-            "CLOSED" -> if (m.optString(1) == SUB) { val ya = r.soloAceptadas; r.cerro(m.optString(2))?.let { r.deja(since, sincePiso); r.repide = true; authLimite(r, it); if (!ya && r.soloAceptadas) subscribe(r) } }
+            "CLOSED" -> if (m.optString(1) == SUB) { val ya = r.soloAceptadas; r.cerro(m.optString(2))?.let { r.deja(since, sincePiso); r.repide = true; authLimite(r, it); if (!ya && r.soloAceptadas) subscribe(r) }; mira() }
             "OK" -> {
                 // Fase 1 (28-11): un «no» de límite, castigo o política pone a ESTE relé en pausa para publicar (como la app; antes se ignoraba)
                 val deAuth = r.esAuth(m.optString(1)); val limA = !m.optBoolean(2) && NetBgRele.esLimiteAuth(m.optString(3)) // F-33: ni cuenta ni frena lo que publico
@@ -754,11 +754,11 @@ class NetBg(
                     log("Relé ${host(r.url)} limita («${m.optString(3).take(90)}»): en pausa ${(p.hasta - p.at) / 1000} s para publicar (${p.n}.ª vez), también para la app")
                 }
                 copiaRespuesta(r, m.optString(1), m.optBoolean(2)) // 06-12: 2 copias (un «no» deja sitio a la reserva)
-                if (m.optBoolean(2)) { r.llego(m.optString(1)); rechazos.llego(m.optString(1)); outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1), r.url) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
+                if (m.optBoolean(2)) { r.llego(m.optString(1)); rechazos.llego(m.optString(1)); salida.llego(m.optString(1)); outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1), r.url) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
                 if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2), m.optString(3))) subscribe(r) } else if (!vieja && !r.authed && m.optBoolean(2)) { r.authed = true; subscribe(r) }
             }
             "EVENT" -> if (m.optString(1).let { it == SUB || it.startsWith(NetBgAtraso.SUB) }) { val ev = m.optJSONObject(2) ?: return; if (m.optString(1) == SUB && atraso.sobra(r, ev)) return; try { RxTurno.corre { onEvent(ev, r.takeIf { m.optString(1) == SUB }) } } catch (e: Throwable) { oido.pierde(ev.optLong("created_at") * 1000, ev.optString("id")); throw e } }
-            "EOSE" -> if (m.optString(1) == SUB) { r.eose(); r.viejaEose(System.currentTimeMillis(), SUB) } else if (m.optString(1).startsWith(NetBgAtraso.SUB)) { atraso.acaba(m.optString(1)); r.ws?.send("[\"CLOSE\",\"${m.optString(1)}\"]") } // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: queda al día
+            "EOSE" -> if (m.optString(1) == SUB) { r.eose(); mira(); r.viejaEose(System.currentTimeMillis(), SUB) } else if (m.optString(1).startsWith(NetBgAtraso.SUB)) { atraso.acaba(m.optString(1)); r.ws?.send("[\"CLOSE\",\"${m.optString(1)}\"]") } // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: queda al día
         }
     }
 
@@ -796,7 +796,7 @@ class NetBg(
         if (c == null) { if (toReq) onReqEvent(ev, ts) else grp?.let { if (NetBgGrp.signed(ev, gp)) atrasado(de, it.from, ts); onGrpEvent(ev, it, gp) } ?: oido.pierde(ts, id); return }
         val o = open(c.kraw, c.nx, me, ev.optString("content")) ?: return oido.pierde(ts, id)
         atrasado(de, c.nx, ts); since = advanceSince(since, ts, System.currentTimeMillis())   // auditoría 23-11 (S-A2): solo lo que abrió bien, nunca al futuro
-        if (o.optInt("h") == 1 && !MutedChats.mudo(c.nx)) oido.saludo(ev); if (NetBgGrp.solo(c)) { if (NetBgGrp.guarda(c.nx, o)) keepForApp(ev.toString()); acuses(c.nx, o); NetBgGrp.deMiembro(o, c.nx).forEach { (n, p) -> onSobre?.invoke(c.nx, c.name, n, groupOf(p), false, p) ?: onMessage(c.nx, c.name, n, false, groupOf(p), false) }; return } // F-84
+        if (o.optInt("h") == 1 && !MutedChats.mudo(c.nx)) { oido.saludo(ev); escucha.guardo() }; if (NetBgGrp.solo(c)) { if (NetBgGrp.guarda(c.nx, o)) keepForApp(ev.toString()); acuses(c.nx, o); NetBgGrp.deMiembro(o, c.nx).forEach { (n, p) -> onSobre?.invoke(c.nx, c.name, n, groupOf(p), false, p) ?: onMessage(c.nx, c.name, n, false, groupOf(p), false) }; return } // F-84
         run { /* 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea) */ val now = System.currentTimeMillis(); val t = o.optLong("t"); if (t > 0 && now - t in 0..150_000L) synchronized(rxAt) { if (t > (rxAt[c.nx] ?: 0L)) rxAt[c.nx] = t } }
         if (o.optInt("h") == 1) {
             // Fase 1: su anuncio de dónde lee (saludo de su app o de su nativo)
@@ -813,7 +813,7 @@ class NetBg(
         // 3336: un trozo de archivo se guarda en disco y se confirma lo guardado (el que envía no se para con esta app congelada)
         val sp = spool
         val fr = (if (sp != null) NetChunkSpool.frameOf(o.optString("p")) else null)?.takeUnless { MutedChats.deEntonces(c.nx, it.msgId, ts) } // F-90
-        val ack = if (sp != null && fr != null) try { sp.add(c.nx, fr, ev.toString()) } catch (e: Throwable) { null } else null
+        val ack = if (sp != null && fr != null) try { sp.add(c.nx, fr, ev.toString()).also { escucha.guardo() } } catch (e: Throwable) { null } else null
         val confirma = synchronized(acuse) { val enDisco = if (ack == null) keepForApp(ev.toString()) else true; partsOf(o).map { acuse.toca(c.nx, it.optString("p"), it.optString("n"), enDisco, if (ack != null) sp else null) } } // F-65: qué ids van con ✓✓. 3033: para la app al volver (mensajes, confirmaciones, acciones: lo procesa como si llegara)
         if (!ack.isNullOrEmpty()) publishBlockAck(c, ack, fr!!)
         // Fase 1b (29-11, contrato B.4.3 / F8): un sobre puede traer VARIOS paquetes juntos (pp: textos y confirmaciones al mismo
@@ -826,7 +826,7 @@ class NetBg(
             if (BgInbox.CALL_ID.matches(ce)) onCallEnd(c.nx, ce)
             // #130b: cl:1 = oferta de llamada (1-a-1 o invitación de grupo) → pantalla de llamada, no aviso de mensaje
             if (n.isNotEmpty()) {
-                val isCall = part.optInt("cl") == 1
+                val isCall = part.optInt("cl") == 1; if (isCall) escucha.ya()
                 // 3192: una oferta vieja (p. ej. leída otra vez por la escucha sin la app tras morir el proceso) ya no suena
                 if (isCall && staleCall(ts)) log("Internet en segundo plano: oferta de llamada de ${c.nx} (msgId $n) de hace ${(System.currentTimeMillis() - ts) / 60000} min: ya no suena (la app la verá como perdida)")
                 else { val p = part.optString("p"); val v = part.optInt("cv") == 1; onSobre?.takeUnless { isCall }?.invoke(c.nx, c.name, n, groupOf(p), v, p) ?: onMessage(c.nx, c.name, n, isCall, groupOf(p), v) }
@@ -886,7 +886,7 @@ class NetBg(
             val ack = if (no) CallReject.payload(me, c.nx, msgId, now) { f -> ackKeys[c.nx]?.let { ackMac(it, f) } } ?: return false
             else JSONObject().put("v", 1).put("type", "ack").put("msgId", msgId).put("from", me).put("ts", now).apply { ackKeys[c.nx]?.let { put("a", ackMac(it, "ack|$msgId|$me|${c.nx}")) } }.toString()
             val o = JSONObject().put("t", now).put("w", 0).put("p", ack); if (no) return rechazos.paso(this, "${c.nx}|$msgId", { sealedEvent(c, o, 7 * 86400L) }) { ev -> publishEvent(ev, c.nx).also { if (it) log("Internet en segundo plano: llamada rechazada a $msgId de ${c.nx}") } }
-            if (!publishSealed(c, o, 7 * 86400L)) return false   // TTL_MSG en la app (net_link._ttlFor de un ack)
+            if (!publishSealed(c, o, 7 * 86400L) { if (ackKeys[c.nx] != null) salida.acuse(it, c.nx, msgId) }) return false   // TTL_MSG en la app (net_link._ttlFor de un ack)
             log("Internet en segundo plano: confirmación de entrega (✓✓) a $msgId de ${c.nx}"); return true
         } catch (e: Exception) { log("Internet en segundo plano: no se pudo confirmar la entrega ($e)"); return false }
     }
@@ -916,10 +916,10 @@ class NetBg(
     }
 
     // Sella `body` para la pareja y lo sube a los relés abiertos (misma etiqueta y sobre que NetLink.send). false si no hay relé abierto.
-    private fun publishSealed(c: Contact, body: JSONObject, ttlSecs: Long, baja: Boolean = false): Boolean {
+    private fun publishSealed(c: Contact, body: JSONObject, ttlSecs: Long, baja: Boolean = false, alSalir: (String) -> Unit = {}): Boolean {
         if (synchronized(lock) { relays.values.none { it.ws?.open == true } }) return false
         if (targetsFor(c.nx, baja, Secp256k1.hex(Secp256k1.xOnly(tagKey(c.kraw, c.nx, day(0))))).isEmpty()) return false // fase 1: sus relés en pausa o cerrados (02-12: o llenos este minuto): no se sella para nada
-        return publishEvent(sealedEvent(c, body, ttlSecs), c.nx, baja)
+        return publishEvent(sealedEvent(c, body, ttlSecs).also { alSalir(it.optString("id")) }, c.nx, baja)
     }
     private fun sealedEvent(c: Contact, body: JSONObject, ttlSecs: Long): JSONObject {
         val b64 = seal(c.kraw, me, c.nx, body.toString())

@@ -80,13 +80,13 @@ internal class NetBgOido {
 
         /** Todo lo que se le da a la app al volver, en su orden (netBgDrain). null sin escucha viva. */
         fun paraApp(n: NetBg): Entrega {
-            val (oido, bajan) = n.oidoForApp()
+            val acuses = n.salida.acuses(); val (oido, bajan) = n.oidoForApp()
             val t = n.daForApp(); val faltan = HashMap<String, Long>()
             // Del que lleva marca nueva no hace falta decir que le falta algo: la marca se queda en donde dejó de oírlo
             n.drainGapsForApp().forEach { (u, at) -> if (u !in oido) faltan[u] = at }
             bajan.forEach { (u, at) -> faltan[u] = minOf(faltan[u] ?: Long.MAX_VALUE, at) }
-            return Entrega(NetForApp.Tanda(n.oido.daSaludos() + t.evs, t.red, t.trozos), oido, faltan)
+            return Entrega(NetForApp.Tanda(n.oido.daSaludos() + t.evs, t.red, t.trozos), oido, faltan, acuses)
         }
     }
-    class Entrega(val tanda: NetForApp.Tanda, val oido: Map<String, Long>, val gaps: Map<String, Long>)
+    class Entrega(val tanda: NetForApp.Tanda, val oido: Map<String, Long>, val gaps: Map<String, Long>, val acuses: Map<String, List<String>> = emptyMap())
 }

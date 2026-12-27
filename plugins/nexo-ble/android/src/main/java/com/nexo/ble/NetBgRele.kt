@@ -77,7 +77,7 @@ internal class NetBgRele(val url: String) {
         if (gapSince < 0) gapSince = since
         gapAsked = false; gapConn = gapSince; authed = false; openedAt = 0L
         reto = ""; repide = false; porLotes = false; soloAceptadas = false; unaN = 0; aceptadas.clear(); firmadas.clear(); pend.clear(); pubDe.clear(); deAntes.clear()
-        viejasPed = false; viejasOk = false; pedidas = emptySet(); porEose = 0; if (mas) { mas = false; loteAt = 0L }
+        oyo = false; viejasPed = false; viejasOk = false; pedidas = emptySet(); porEose = 0; if (mas) { mas = false; loteAt = 0L }
     }
     // F-215 (NetBgOido): lo que se puede dar por oído. base = desde dónde se le pidió en esta escucha (la marca de la app); -1 = sin marca suya
     @Volatile var margen = MARGEN_MS; @Volatile var base = -1L; private var tocado = false; private var quiere: Set<String>? = null; private var quiereDia = 0L; private var pedidoAt = 0L
@@ -113,6 +113,14 @@ internal class NetBgRele(val url: String) {
     }
     /** F-213: abierto y con todo lo guardado ya entregado (si pide identificarse, también lo de después). */
     @Synchronized fun alDia() = ws?.open == true && gapSince < 0 && !repide && porEose == 0 && (reto.isEmpty() || gapConn < 0)
+    // F-212: ya oyó todo en esta conexión. Pedirle otra vez con ella abierta (lo de ayer, cada hora) no la deja sorda: el relé sigue dando lo nuevo
+    private var oyo = false
+    /** Lo oye todo: abierto, con algo pedido, lo guardado ya entregado, sin cerrar la petición y sin etiquetas por firmar. */
+    @Synchronized fun oyeTodo(): Boolean {
+        if (pedidas.isEmpty() || cerrada || porLotes || ws?.open != true || gapSince >= 0) { oyo = false; return false }
+        if (!oyo) oyo = alDia()
+        return oyo
+    }
     @Synchronized fun olvida() { gapSince = -1L; gapConn = -1L; gapAsked = false }
 
     /** Toca firmarle lo que falte y volver a pedirle (cambiaron las etiquetas, hubo un límite o contestó tarde); con un límite en marcha, espera. */
