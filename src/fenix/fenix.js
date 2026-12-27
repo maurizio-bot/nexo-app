@@ -66,7 +66,7 @@ var CFG = { n: 10, t: 6, min: 1, mirror: 20, pingMs: DAY, lostMs: 7 * DAY, tickM
   // Bluetooth en closeMinDays días distintos (de los últimos closeWinDays) es CERCANO; cuántos cambios de guardián por día, como mucho
   closeMinDays: 3, closeWinDays: 60, closeKeepDays: 90, swapsPerDay: 2 };
 
-import { _fenixSkipHolder, _fenixFgPaused, _recWindowOk, _fenixNoteBt, _fenixBtDays, _fenixRank } from './fenix_pure.js';
+import { _fxLlamada, _fenixSkipHolder, _fenixFgPaused, _recWindowOk, _fenixNoteBt, _fenixBtDays, _fenixRank } from './fenix_pure.js';
 export { _fenixSkipHolder, _fenixFgPaused, _recWindowOk, _fenixNoteBt, _fenixBtDays, _fenixRank };
 var MED_TYPES = { image: 1, video: 1, audio: 1, file: 1 };
 import { _medFile, _nodeMedFile, _del, _plugin, _nid, _isNx, _subtle, _rand, _hex, _unhex, _b64, _unb64, _utf8, _jsonB64, _b64Json, _sha, _aad, _load, _save } from './fenix_util.js';
@@ -273,7 +273,7 @@ export class Fenix {
     // quieto y reanuda en el siguiente tick, cuando el usuario quede libre. Evita el atasco/caída de «archivo grande del
     // usuario + copias de Fénix a la vez», sobre todo en un enlace malo (MTU 23). _transferActive() ya ignora las propias
     // transferencias Fénix (type:'fenix'), así que esto pausa solo por la actividad real del usuario, no por sí mismo.
-    try {
+    try { if (_fxLlamada(this.ble)) return; // F-210
       if (this.ble && typeof this.ble._transferActive === 'function' && this.ble._transferActive()) {
         console.log('[FENIX] En pausa: el usuario está transfiriendo; reanudo cuando quede libre');
         return;
@@ -465,7 +465,7 @@ export class Fenix {
   async _put(nx, dev, node) {
     var self = this, s = self.state, pg = s.r === FX_RULE ? self._pgPut(nx) : undefined; if (pg === null || !self._fmLista(nx)) return; // SEG-M2: fuera de este reparto de la pregunta o la firma, espera al siguiente
     if (self.inflight.has(nx) || !self.ble.ackSystem || !s.blob) return;
-    if (_fenixFgPaused(self.ble && self.ble._foreground)) return; // regla del dueño: app en primer plano → el respaldo espera (el usuario primero)
+    if (_fenixFgPaused(self.ble && self.ble._foreground) || _fxLlamada(self.ble)) return; // regla del dueño: app en primer plano → el respaldo espera (el usuario primero)
     if (s.pin && !self.pz) return; // 07-12: sin el PIN (no se pudo leer) un pedazo saldría sin su sal y la cuenta no se abriría: espera
     self.inflight.add(nx);
     var ep = s.ep;
@@ -809,9 +809,9 @@ export class Fenix {
   async _putSeg(nx, dev, g) {
     var self = this;
     if (self.inflight.has(nx) || !self.ble.ackSystem) return;
-    if (_fenixFgPaused(self.ble && self.ble._foreground)) return; // regla del dueño: app en primer plano → el respaldo espera (el usuario primero)
+    if (_fenixFgPaused(self.ble && self.ble._foreground) || _fxLlamada(self.ble)) return; // regla del dueño: app en primer plano → el respaldo espera (el usuario primero)
     var blob = g.med ? await _load(g.ref) : g.blob;
-    if (_fenixFgPaused(self.ble && self.ble._foreground)) return; // #dueño 09-11 (diagnóstico S24 12:15): la lectura del disco se cruzó con la vuelta al frente y un segmento salió 90 ms después de «App de vuelta en primer plano»
+    if (_fenixFgPaused(self.ble && self.ble._foreground) || _fxLlamada(self.ble)) return; // #dueño 09-11 (diagnóstico S24 12:15): la lectura del disco se cruzó con la vuelta al frente y un segmento salió 90 ms después de «App de vuelta en primer plano»
     if (!blob) { console.warn('[FENIX] ' + g.id + ': ya no está en este teléfono'); return; }
     self.inflight.add(nx);
     var payload = { v: 1, k: 'seg', o: self.me(), id: g.id, ts: g.ts, blob: blob, bh: g.bh };

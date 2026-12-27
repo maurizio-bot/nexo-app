@@ -22,6 +22,8 @@ export function _fenixSkipHolder(now, coldUntil, dev, isDead) {
 // para no dejar nunca el respaldo sin hacerse. En uso real el teléfono pasa a segundo plano a cada rato (pantalla apagada,
 // cambio de app), así que el respaldo tiene ventanas de sobra. Pura y testable.
 export function _fenixFgPaused(foreground) { return foreground === true; }
+// F-210 (dueño 27-12): con una llamada viva la copia hacia otros espera a colgar (ble_freno.js; al colgar, tick)
+export function _fxLlamada(ble) { return !!(ble && typeof ble._frenoEspera === 'function' && ble._frenoEspera('fenix')); }
 
 // Anti-abuso / anti-IA (07-11): ¿cabe otra petición de recuperación en la ventana, o es spam? Poda `win` a las de la
 // última `winMs` y, si ya hay `max`, devuelve false (no mostrar); si cabe, apunta `now` y devuelve true. Pura y testable.
