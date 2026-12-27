@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- En la videollamada, los botones de abajo vuelven siempre que tocas la pantalla, aunque hayas cambiado de imagen o salido y vuelto.
+- Escribe a un contacto que te compartieron: recibe tu solicitud y, cuando la acepta, envías tus mensajes.
+</es-419>
+<it-IT>
+- Nella videochiamata, i pulsanti in basso tornano sempre quando tocchi lo schermo, anche se hai cambiato immagine o sei uscito e rientrato.
+- Scrivi a un contatto che ti hanno condiviso: riceve la tua richiesta e, quando la accetta, invii i tuoi messaggi.
+</it-IT>
+<en-US>
+- In video calls, the bottom buttons always come back when you tap the screen, even after swapping images or leaving and returning.
+- Write to a contact someone shared with you: they get your request and, once they accept, you send your messages.
+</en-US>
+<pt-BR>
+- Na videochamada, os botões de baixo sempre voltam quando você toca na tela, mesmo depois de trocar de imagem ou sair e voltar.
+- Escreva para um contato que compartilharam com você: ele recebe sua solicitação e, quando aceita, você envia suas mensagens.
+</pt-BR>
+<fr-FR>
+- En appel vidéo, les boutons du bas reviennent toujours quand tu touches l’écran, même après avoir changé d’image ou être sorti puis revenu.
+- Écris à un contact qu’on t’a partagé : il reçoit ta demande et, quand il l’accepte, tu envoies tes messages.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3966 (F-224 y F-225; 27-12-2026)
+<es-419>
 - Pasa tu cuenta a otro teléfono aunque no tengas huella: un contacto de confianza confirma que eres tú.
 - Si tu cuenta quedó cerrada en un teléfono, puedes traerla de vuelta ahí sin reinstalar.
 </es-419>
@@ -33,9 +58,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Passe ton compte sur un autre téléphone même sans empreinte : un contact de confiance confirme que c’est toi.
 - Si ton compte est resté fermé sur un téléphone, tu peux l’y ramener sans réinstaller.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3964 (F-221; 27-12-2026)
 <es-419>

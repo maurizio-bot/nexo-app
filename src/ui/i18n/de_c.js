@@ -261,11 +261,8 @@ export default {
   ps_grupo: "Gruppe erstellen",
   ps_omitir: "Überspringen",
   invite_cerca: "Lade Nexbeat herunter und schick mir eine Nachricht ohne Internet, wir sind zwei Schritte voneinander entfernt: {link}",
-  grp_inv_sent: "Einladung gesendet",
   grp_inv_canc_q: "Einladung an {name} zurückziehen?",
   grp_inv_canc_s: "Damit ist kein Beitritt zur Gruppe mehr möglich.",
   grp_inv_canc_si: "Einladung zurückziehen",
-  grp_n_inv_canc: "Einladung zurückgezogen: ",
-  grp_inv_canc_tu: "Deine Einladung zur Gruppe wurde zurückgezogen",
   grp_inv_ya: "{name} ist der Gruppe schon beigetreten.",
 };

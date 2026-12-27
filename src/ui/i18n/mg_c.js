@@ -251,11 +251,8 @@ export default {
   ps_grupo: "Hamorona vondrona",
   ps_omitir: "Dingano",
   invite_cerca: "Alaivo ny Nexbeat dia andefaso hafatra tsy misy internet aho, dingana roa monja no elanelantsika: {link}",
-  grp_inv_sent: "Lasa ny fanasana",
   grp_inv_canc_q: "Hofoanana ve ny fanasana an'i {name}?",
   grp_inv_canc_s: "Tsy ho afaka hiditra ao amin'ny vondrona amin'io fanasana io intsony izy.",
   grp_inv_canc_si: "Foano ny fanasana",
-  grp_n_inv_canc: "Fanasana nofoanana: ",
-  grp_inv_canc_tu: "Nofoanana ny fanasana anao ho ao amin'ny vondrona",
   grp_inv_ya: "Efa tafiditra ao amin'ny vondrona i {name}.",
 };

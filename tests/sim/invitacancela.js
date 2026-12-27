@@ -81,7 +81,7 @@ const logs = [];
     // I5
     await panel(A); ok('I5_otra_vez', (await invita(A, C)) && (await invitado(C, 30000))); await hay(A, (s) => document.querySelector(s), boton(C));
     await toca(A, boton(C)); await sleep(300); await toca(C, '.grp-inv-accept');
-    await hay(A, ([g, y]) => { const o = window.bleInterface.groups.get(g); return !o.iv || !o.iv[y]; }, [gid, C.id], 25000); await toca(A, SI); await sleep(4000);
+    await hay(A, ([g, y]) => { const o = window.bleInterface.groups.get(g); return !o.wi || !o.wi[y]; }, [gid, C.id], 25000); await toca(A, SI); await sleep(4000);
     ok('I5_dentro_en_los_tres', (await dentro(A, C)) && (await dentro(B, C)) && (await dentro(C, C)));
     ok('I5_expulsar', ((await fila(A, C)) || {}).exp === true, await fila(A, C));
 

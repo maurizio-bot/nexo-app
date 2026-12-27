@@ -487,8 +487,8 @@ function _makeDraggable(el, node) {
   });
   var up = function(e) {
     if (!down) return;
-    down = false; node.style.transition = '';
-    if (moved) {
+    down = false; node.style.transition = ''; _pip.at = Date.now(); // F-231: el clic de este mismo toque no cuenta para la barra
+    if (moved || e.type === 'pointercancel') { // (cortado por Android al irse: no es un toque)
       var W = el.clientWidth || window.innerWidth, H = el.clientHeight || window.innerHeight;
       _pip.corner = (node.offsetTop + 74 < H / 2 ? 't' : 'b') + (node.offsetLeft + 52 < W / 2 ? 'l' : 'r');
       _placePip(el, node);
@@ -497,9 +497,8 @@ function _makeDraggable(el, node) {
   };
   node.addEventListener('pointerup', up);
   node.addEventListener('pointercancel', up);
-  node.addEventListener('click', function(e) { e.stopPropagation(); });
+  node.addEventListener('click', function(e) { if (node.classList.contains('nc-pip') || Date.now() - (_pip.at || 0) < 400) e.stopPropagation(); }); // F-231: hecha grande, sus toques son de la pantalla (los botones no volvían)
 }
-
 // Ronda 2772: ¿la imagen grande llena la pantalla? Sí si así se ve al menos el 78 % de ella (si no, se ve entera con
 // bandas: en vertical, una imagen 3:4 en un teléfono alargado solo enseñaría el 62 %); dos toques lo cambian
 var _fit = { user: null };

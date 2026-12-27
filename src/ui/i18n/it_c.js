@@ -261,11 +261,8 @@ export default {
   ps_grupo: "Crea gruppo",
   ps_omitir: "Salta",
   invite_cerca: "Scarica Nexbeat e mandami un messaggio senza internet, siamo a due passi: {link}",
-  grp_inv_sent: "Invito inviato",
   grp_inv_canc_q: "Annullare l'invito a {name}?",
   grp_inv_canc_s: "Non potrà più entrare nel gruppo con questo invito.",
   grp_inv_canc_si: "Annulla invito",
-  grp_n_inv_canc: "Invito annullato: ",
-  grp_inv_canc_tu: "Il tuo invito al gruppo è stato annullato",
   grp_inv_ya: "{name} è già nel gruppo.",
 };
