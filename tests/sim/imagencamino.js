@@ -3,6 +3,10 @@
 //  I1  el Wi-Fi empeora (la voz pasa a Bluetooth, sin imagen) y vuelve: la primera imagen que le llega a B por el camino nuevo es completa;
 //  I2  una imagen que llega tarde, después de las siguientes, no se decodifica: a B siempre en orden;
 //  I3  se pierden 20 seguidas: A recibe el pedido de una completa en ≤ 1 s.
+// F-232 (diagnóstico del dueño 27-12: videollamada directa de 37 min con 57 y 116 fallos al decodificar y casi nada de voz perdida). Una imagen va en
+// varios trozos: con uno que se pierda no llega entera, y con UNA que falte el decodificador de VP8 falla en la siguiente (medido en Chromium):
+//  I4  se pierde una suelta, seis veces: a B le llegan todas, en orden y sin parones, y no hace falta ninguna completa;
+//  I5  se pierde una y también las veces que se vuelve a mandar: a B no le llega ninguna que se apoye en ella hasta la completa, en ≤ 1 s.
 // Uso: node imagencamino.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -45,12 +49,13 @@ async function boot(name, native) {
   // por qué camino sale cada trama de voz (vf): 'lan', 'net', 'p2p' o 'ble'
   const via = [];
   const bi = win.bleInterface, orig = bi._sendMessageNative.bind(bi);
-  const ctl = { tarde: 0, pierde: 0 };
+  const ctl = { tarde: 0, pierde: 0, nunca: 0, esa: null };
   bi._sendMessageNative = function (dev, txt) {
     if (typeof txt === 'string' && txt.indexOf('"type":"vf"') >= 0) {
       const foto = /"k":"v"/.test(txt);
       if (!foto) { const d = String(dev); via.push({ t: Date.now(), k: /^lan:/.test(d) ? 'lan' : /^net:/.test(d) ? 'net' : /^p2p:/.test(d) ? 'p2p' : 'ble' }); }
       // el camino, no la app: una imagen que tarda 400 ms más que las demás, o que se pierde
+      if (foto && ctl.nunca) { const s = /"s":(\d+)/.exec(txt)[1]; if (ctl.esa === null) ctl.esa = s; if (ctl.esa === s) return Promise.resolve({ sent: true }); }
       if (foto && ctl.pierde > 0) { ctl.pierde--; return Promise.resolve({ sent: true }); }
       if (foto && ctl.tarde > 0) { ctl.tarde--; return sleep(400).then(() => orig(dev, txt)); }
     }
@@ -106,6 +111,13 @@ const camino = (p) => { const now = Date.now(), c = {}; p.via.filter((v) => now 
   let desde = B.media.fotos.length;
   for (let i = 0; i < 3; i++) { A.ctl.tarde = 1; await sleep(1200); }
   r.I2_en_orden = enOrden(B.media.fotos.slice(desde)) && B.media.fotos.length - desde > 30;
+  // I4: seis imágenes sueltas perdidas, una cada segundo
+  await sleep(1500); desde = B.media.fotos.length; const p4 = A.media.pedidas.length;
+  for (let i = 0; i < 6; i++) { A.ctl.pierde = 1; await sleep(1000); }
+  { const l = B.media.fotos.slice(desde - 1); let huecos = 0, paron = 0; l.forEach((x, i) => { if (i) { huecos += x.n - l[i - 1].n - 1; paron = Math.max(paron, x.t - l[i - 1].t); } }); r.I4 = { imagenes: l.length, faltan: huecos, en_orden: enOrden(l), paron_ms: paron, pedidas: A.media.pedidas.length - p4 }; }
+  // I5: una que no llega nunca
+  await sleep(500); desde = B.media.fotos.length; const p5 = A.media.pedidas.length; A.ctl.esa = null; A.ctl.nunca = 1; const tI5 = Date.now(); await sleep(2500); A.ctl.nunca = 0;
+  { const l = B.media.fotos.slice(desde - 1), h = l.findIndex((x, i) => i && x.n !== l[i - 1].n + 1); r.I5 = h < 0 ? null : { completa: l[h].k, en_ms: l[h].t - tI5, pedidas: A.media.pedidas.length - p5 }; }
   // I3: 20 perdidas seguidas
   await sleep(1500); const p0 = A.media.pedidas.length; A.ctl.pierde = 20;
   await waitFor(() => A.ctl.pierde === 0, 5000); const tI3 = Date.now();
@@ -126,6 +138,8 @@ const camino = (p) => { const now = Date.now(), c = {}; p.via.filter((v) => now 
   if (typeof r.llega_imagen_s !== 'number') fails.push('imagen');
   if (!(typeof r.I1_a_ble_s === 'number' && r.I1_sin_imagen_por_bt && typeof r.I1_vuelve_s === 'number' && r.I1_primera_completa_ms !== null && r.I1_primera_completa_ms <= 300)) fails.push('I1');
   if (!r.I2_en_orden) fails.push('I2');
+  if (!(r.I4.imagenes > 70 && r.I4.faltan === 0 && r.I4.en_orden && r.I4.paron_ms < 450 && r.I4.pedidas === 0)) fails.push('I4');
+  if (!(r.I5 && r.I5.completa && r.I5.en_ms <= 1000 && r.I5.pedidas === 1)) fails.push('I5');
   if (!(r.I3_ms !== null && r.I3_ms <= 1000)) fails.push('I3');
   if (r.errores.length) fails.push('errores');
   r.resultado = fails.length ? 'FALLO' : 'OK';
