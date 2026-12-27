@@ -30,7 +30,7 @@ export const BLE_SEND_METHODS = {
     var found = this.foundDevices && this.foundDevices.get(nx);
     if (found && _isGenericName(found.name)) { found.name = name; this._newBarSoon(true); } // 3184: su nombre (kx), al momento
     var contacts = _getBLEContacts(), c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
-    if (!c || !_isGenericName(c.name)) return;
+    if (!c || !(_isGenericName(c.name) || /^nx[0-9a-z]{8}$/i.test(String(c.name).trim()))) return; // también el que entró con su ID por nombre
     c.name = name;
     _saveBLEContacts(contacts);
     console.log('[ADD] Nombre de ' + nx + ' recibido (' + Array.from(String(name)).length + ' letras)'); // S6 (E-6): el registro no escribe nombres, se anonimiza en el origen // i18n-ok: registro

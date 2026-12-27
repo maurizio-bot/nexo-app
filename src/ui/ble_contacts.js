@@ -106,7 +106,7 @@ export const BLE_CONTACT_METHODS = {
     var res = { added: [], existing: [], blocked: [] }, keyFilled = false, bundles = [], addedIds = [];
     var me = _normId(self.localNexoId);
     var contacts = _getBLEContacts(), por = _normId(sharedBy); // por: quién manda la tarjeta (null = no viene de otra persona)
-    var gs = por && self.groups && typeof self.groups.tarjetaVale === 'function' ? self.groups : null; // group_tarjetas.js
+    var gs = por && self.groups && typeof self.groups.tarjetaVale === 'function' ? self.groups : null; // group_claves.js
     (Array.isArray(list) ? list.slice(0, 500) : []).forEach(function(c) { // 2805: tope anti-DoS (lista enorme de un contacto)
       var id = String((c && c.nexoId) || '').trim();
       if (!/^NX[0-9A-Z]{8}$/i.test(id)) return;

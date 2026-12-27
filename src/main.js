@@ -114,7 +114,7 @@ import {
 } from './vault/vault_manager.js';
 import { initBLEInterface } from './ui/ble_interface.js';
 import { initAppLock, securitySectionHtml, renderSecuritySection, lockEnabled } from './ui/app_lock.js';
-import { applyStaticI18n, syncNativeLang, t as _t } from './ui/i18n.js'; // #132 idioma: traducir el HTML estático + textos de estado
+import { applyStaticI18n, nombreO, syncNativeLang, t as _t } from './ui/i18n.js'; import { siluetaSi } from './ui/person_avatar.js'; // #132 idioma: traducir el HTML estático + textos de estado
 import { initPerf } from './ui/perf.js';
 import { initPress } from './ui/press.js'; // NEXO Touch (build 2968): un motor de presionado + háptica del sistema
 import { welcomeGuide } from './ui/welcome_guide.js'; // #dueño 05-11: guía de bienvenida la primera vez (antes del aviso de batería)
@@ -487,7 +487,7 @@ function _paintChatAvatar(d) {
     _chatAvId = group ? '' : id;
     el.className = 'ble-contact-avatar ' + _getGradientForUUID(id || String(name));
     el.style.backgroundImage = '';
-    el.textContent = _getInitials(name || id);
+    el.textContent = _getInitials(name || id); if (!group) siluetaSi(el, nombreO(name)); // F-221
     if (!group && id) paintAvatar(el, id);
     var gph = group && window.NEXO_groupPhoto ? window.NEXO_groupPhoto(id) : null; // 22-11 (COLA 4b, G6): foto del grupo
     if (gph) { el.style.backgroundImage = 'url("' + gph + '")'; el.style.backgroundSize = 'cover'; el.textContent = ''; }

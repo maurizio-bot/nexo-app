@@ -59,7 +59,7 @@ export function pintaMenciones(el, content) {
       s.className = 'nx-mn' + (x.nx === yo ? ' nx-mn-yo' : '');
       var c = x.nx === yo ? null : _contacto(x.nx); // a mis contactos los veo con el nombre que tienen en mi teléfono
       var gsM = _grupo(_normId(_getCurrentContactId())), dice = x.nx === yo ? myDisplayName() : gsM && gsM.nombreQueDice(x.nx) ? gsM.memberName(x.nx) : ''; // F-221: quien lo escribió pudo no saberlo
-      s.textContent = c && c.name ? '@' + c.name : dice ? '@' + dice : x.t;
+      s.textContent = c && nombreO(c.name) === c.name ? '@' + c.name : dice ? '@' + dice : x.t;
       s.dataset.t = x.t; // lo que dice el mensaje (una cita no lleva el nombre de mi libreta)
       if (x.nx !== yo) {
         s.setAttribute('role', 'button');

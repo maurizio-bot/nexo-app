@@ -14,6 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al buscar a alguien por su ID, ves su foto y su nombre antes de mandar la solicitud.
+- Cuando ven tu último mensaje, los anteriores se marcan como vistos al mismo tiempo.
+- En los grupos, lo que escribe alguien recién agregado ya no se pierde.
+</es-419>
+<it-IT>
+- Quando cerchi qualcuno con il suo ID, vedi foto e nome prima di inviare la richiesta.
+- Quando vedono il tuo ultimo messaggio, i precedenti risultano visti nello stesso momento.
+- Nei gruppi non si perde più ciò che scrive chi è appena stato aggiunto.
+</it-IT>
+<en-US>
+- When you look someone up by ID, you see their photo and name before sending the request.
+- When your last message is seen, the earlier ones are marked as seen at the same time.
+- In groups, messages from someone just added no longer get lost.
+</en-US>
+<pt-BR>
+- Ao buscar alguém pelo ID, você vê a foto e o nome antes de enviar a solicitação.
+- Quando veem sua última mensagem, as anteriores são marcadas como vistas ao mesmo tempo.
+- Nos grupos, o que escreve quem acabou de entrar não se perde mais.
+</pt-BR>
+<fr-FR>
+- En cherchant quelqu'un par son ID, tu vois sa photo et son nom avant d'envoyer la demande.
+- Quand ton dernier message est vu, les précédents sont marqués vus en même temps.
+- Dans les groupes, les messages d'une personne tout juste ajoutée ne se perdent plus.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3952 (F-218, F-219, F-102; 27-12-2026)
+<es-419>
 - Si te equivocas, ya puedes cancelar una solicitud que mandaste.
 - Si saliste de un grupo y te vuelven a invitar, te llega la solicitud igual que la primera vez.
 </es-419>
@@ -33,9 +63,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - En cas d'erreur, tu peux maintenant annuler une demande envoyée.
 - Si tu as quitté un groupe et qu'on t'invite à nouveau, tu reçois la demande comme la première fois.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3948 (F-38, SEG-T; 27-12-2026)
 <es-419>

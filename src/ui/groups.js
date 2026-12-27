@@ -20,12 +20,12 @@ import { vaultDeleteMessage, vaultLoadMessages, vaultPatchMessage } from '../vau
 import { _failStatus, _getBLEContacts, _isBLEContact } from './ble_helpers.js';
 import { vaultContactosLeidos } from '../vault/vault_contacts.js'; import { retGuarda } from './rx_retenidos.js';
 import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
-import { nombreO } from './i18n.js'; import { getContactProfile } from './profile_share.js'; // F-221
+import { nombreO } from './i18n.js'; import { getContactProfile } from './profile_share.js'; import { personAvatar } from './person_avatar.js'; // F-221
 import { t } from './i18n.js'; import { myDisplayName } from './display_name.js'; // D-1
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
-import { groupClavesMethods } from './group_claves.js'; // F-84: claves de los miembros que no son contactos
-import { groupTarjetasMethods, groupRecienMethods } from './group_tarjetas.js'; // Recien: F-220
+import { groupClavesMethods, groupTarjetasMethods } from './group_claves.js'; // F-84: claves de los miembros que no son contactos
+import { groupRecienMethods } from './group_recien.js'; // F-220
 import { groupAdminMethods } from './group_admin.js'; // 22-11 (COLA 4b): estado firmado del grupo, permisos y administración
 
 var STORE_FILE = 'nexo_groups.json';
@@ -135,7 +135,7 @@ export class Groups {
     var later = this._later; this._later = [];
     later.forEach(function(x) { try { x.fn(); } catch (e) {} });
     this._lateReplay(later.map(function(x) { return x.key; }));
-    this._recienMira(); // F-220
+    if (typeof this._recienMira === 'function') this._recienMira(); // F-220
     if (this._loadRes) { this._loadRes(); this._loadRes = null; }
   }
   // Guarda en disco un sobre (texto largo ya descifrado) ANTES de confirmarlo → promesa de true si quedó guardado
@@ -300,7 +300,7 @@ export class Groups {
     var me = this._me(), others = (g.members || []).filter(function(x) { return x !== me; });
     try { this.sendText(g.id, JSON.stringify({ type: 'nexo_txt', t: t('grp_joined_msg', '✅ Se unió al grupo'), gj: 1 }), null, null, others); } catch (e) {}
     console.log('[GROUP] Invitación a ' + g.id + ' aceptada');
-    this._recienMira(g.id); // F-220
+    if (typeof this._recienMira === 'function') this._recienMira(g.id); // F-220
     return true;
   }
   rejectInvite(id) {
@@ -535,7 +535,7 @@ export class Groups {
   // largos (main_chats) y el del puntero, y los tres pasan por receive.
   receive(env, from, wireId) {
     var r = this._receive(env, from, wireId);
-    this.espera = !r && !this.lastCtl ? this._recienRecibe(env, from, wireId) : null; // F-220: no se descarta, espera el cambio que mete a quien lo manda (promesa: ¿quedó en el disco?)
+    this.espera = !r && !this.lastCtl && typeof this._recienRecibe === 'function' ? this._recienRecibe(env, from, wireId) : null; // F-220: no se descarta, espera el cambio que mete a quien lo manda (promesa: ¿quedó en el disco?)
     // SEG-R 8: una acción o un diagnóstico van siempre directos (1 a 1), nunca dentro de un mensaje de grupo: aquí no valen (se aplicaban como
     // 1 a 1, también las de alguien bloqueado, porque lo de un grupo sí entra)
     if (r && _esAccion(r.content)) { console.warn('[GROUP] Acción de ' + _nid(from) + ' dentro de un mensaje de grupo: descartada'); r = null; } // i18n-ok: registro
@@ -658,8 +658,12 @@ export class Groups {
     if (!suyo || (g.nom && g.nom[nx] === suyo)) return;
     (g.nom = g.nom || {})[nx] = suyo;
     if (typeof document === 'undefined') return;
+    if (this.ble && typeof this.ble._notePeerName === 'function') this.ble._notePeerName(nx, suyo); // a un contacto que entró sin nombre (con la tarjeta de un miembro)
     var n = this.memberName(nx);
-    document.querySelectorAll('.msg-group-from[data-nx="' + nx + '"] .msg-group-sender').forEach(function(e) { e.textContent = n; });
+    document.querySelectorAll('.msg-group-from[data-nx="' + nx + '"]').forEach(function(e) {
+      var s = e.querySelector('.msg-group-sender'), a = e.querySelector('.msg-group-av'); if (s) s.textContent = n;
+      if (a && a.querySelector('.nx-silueta')) { var b = personAvatar(nx, n, 22); b.classList.add('msg-group-av'); a.replaceWith(b); } // ya no es «Alguien nuevo»
+    });
   }
 }
 

@@ -11,7 +11,7 @@
 import { nombreO } from './i18n.js'; import { esOculto } from './chats_ocultos.js'; import { callEndedBg } from './call_bg.js';
 import { isStoreBuild } from './store_flag.js';
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
-import { paintAvatar } from './avatar.js';
+import { paintAvatar } from './avatar.js'; import { siluetaSi } from './person_avatar.js'; // F-221
 import { _normId, _getCurrentContactId } from './chat_format.js';
 import { _renderMessage } from './render.js';
 import { _pickContact } from './ui_bits.js';
@@ -682,7 +682,7 @@ function _render(st) {
   var av = el.querySelector('.nc-av');
   av.className = 'nc-av ble-contact-avatar nx-person-av ' + _getGradientForUUID(String(st.nx || ''));
   av.style.backgroundImage = '';
-  av.textContent = _getInitials(name);
+  av.textContent = _getInitials(name); siluetaSi(av, name); // F-221
   paintAvatar(av, st.nx); // ronda 2765: foto de perfil
   var brg = st.state === 'active' ? bridgeOf(_bi()) : null, shown = callShownName(st); // 3217: puente
   el.classList.toggle('nc-bridge', !!brg);

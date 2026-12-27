@@ -23,7 +23,7 @@ function _toast(s) { try { _showInfoToast(s, 3200); } catch (e) {} }
 function _me() { var b = _bi(); return _normId(b && b.localNexoId); }
 export function isContactNx(nx) { try { return _getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; }); } catch (e) { return false; } }
 function _nameOf(nx, fallback) {
-  try { var c = _getBLEContacts().filter(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; })[0]; if (c && c.name) return c.name; } catch (e) {}
+  try { var c = _getBLEContacts().filter(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; })[0]; if (c && nombreO(c.name) === c.name) return c.name; } catch (e) {}
   var gs = _bi() && _bi().groups;
   if (gs && typeof gs.memberName === 'function') { try { return gs.memberName(nx); } catch (e) {} }
   return nombreO(fallback);

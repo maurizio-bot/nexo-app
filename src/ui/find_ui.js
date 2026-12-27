@@ -15,7 +15,7 @@ import { alVerse } from './freno_vista.js'; // F-191
 import { t, getLang } from './i18n.js';
 import { scanPedir, scanSoltar, scanRelanzar } from '../core/scan_usuario.js';
 import { _normId, _getBLEContacts, _hasNativeMethod, _safeNativeCall, _getInitials } from './ble_helpers.js';
-import { paintAvatar } from './avatar.js';
+import { paintAvatar } from './avatar.js'; import { siluetaSi } from './person_avatar.js'; // F-221
 import { _getAttachmentPlugins } from './ui_bits.js';
 import { myDisplayName } from './display_name.js';
 import { haptic } from './haptics.js';
@@ -33,7 +33,7 @@ var _st = null;            // pantalla de buscar abierta
 function _bi() { return (typeof window !== 'undefined' && window.bleInterface) || null; }
 export function findName(nx) {
   var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
-  if (c && c.name) return c.name;
+  if (c && nombreO(c.name) === c.name) return c.name;
   var gs = _bi() && _bi().groups; // alguien del grupo que no es mi contacto (dueño 25-11, punto 19)
   return (gs && typeof gs.memberName === 'function' && gs.memberName(nx)) || nombreO();
 }
@@ -162,7 +162,7 @@ export function openFind(nx, name, gid) {
   ov.id = 'nexo-find'; ov.__nexoClose = function() { closeFind(); }; // 03-12: sin ✕, el gesto de atrás (chat_nav.js)
   var head = _el('div', 'display:flex;align-items:center;gap:12px;text-align:left;margin-bottom:8px;');
   var av = _el('div', 'width:44px;height:44px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.12);font-weight:700;position:relative;');
-  var avs = _el('span', '', _getInitials(nm)); av.appendChild(avs);
+  var avs = _el('span', '', _getInitials(nm)); siluetaSi(avs, nm); av.appendChild(avs);
   try { paintAvatar(av, nx, avs); } catch (e) {}
   head.appendChild(av);
   head.appendChild(_el('div', 'flex:1;min-width:0;font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', t('find_title', 'Buscar a {name}').replace('{name}', nm)));

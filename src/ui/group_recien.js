@@ -1,37 +1,15 @@
 /**
- * group_tarjetas.js — LAS TARJETAS DE MIEMBROS (NEXO ID, nombre y clave) que llegan por otra persona. Se mezcla en Groups.prototype.
- * Los cambios firmados que ya guardo de mis grupos dicen con qué clave firmó cada quien: una tarjeta que no concuerda con ellos no entra.
- * Una clave que ya tengo no la cambia ninguna tarjeta. Sin cambios suyos guardados, como siempre (un NEXO ID de los de antes no sale de su
- * clave: eso solo no es motivo para no tomarla). De un administrador se toma igual: puede traer la clave de una cuenta recuperada.
+ * group_recien.js — F-220: lo que escribe al grupo alguien recién agregado puede llegar ANTES que el cambio firmado que lo mete (van por separado y
+ * por caminos distintos). Se tiraba callado y ya confirmado: a ese teléfono no le llegaba nunca. Aquí espera, en el disco, y entra por el camino de
+ * siempre cuando el cambio llega; sin él no se enseña jamás. Se mezcla en Groups.prototype.
  */
-import { gsVerify } from './group_state.js';
 import { rxClave } from '../core/id_autor.js';
 import { rxApunta, rxTrasGuardar } from './rx_disco.js';
 import { _netId } from './ble_helpers.js';
 
-function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
-
-export var groupTarjetasMethods = {
-  // Lo que dicen los cambios guardados: 1 = `nx` firmó con esta clave; -1 = firmó, pero con otra; 0 = no hay ninguno suyo
-  firmoCon(nx, k) {
-    var r = 0; nx = _nid(nx);
-    this._vivos().forEach(function(g) { (g.sl || []).forEach(function(s) { if (r < 1 && s.by === nx) r = gsVerify(s, k) ? 1 : -1; }); });
-    return r;
-  },
-  // ¿Se toma la clave `k` de `nx` que manda `por`?
-  tarjetaVale(nx, k, por) {
-    var self = this; por = _nid(por);
-    return this.firmoCon(nx, k) >= 0 || this._vivos().some(function(g) { return self._isMember(g, nx) && self.isAdminOf(g.id, por); });
-  }
-};
-
-/**
- * F-220 (vivía en group_recien.js; aquí para no pasar del tope de módulos al abrir): lo que escribe al grupo alguien recién agregado puede llegar ANTES que el cambio firmado que lo mete (van por separado y
- * por caminos distintos). Se tiraba callado y ya confirmado: a ese teléfono no le llegaba nunca. Aquí espera, en el disco, y entra por el camino de
- * siempre cuando el cambio llega; sin él no se enseña jamás. Se mezcla en Groups.prototype.
- */
 var KEY = 'nexo_groups_recien', PLAZO_MS = 3 * 24 * 3600000; // el mismo plazo con que se reintenta un texto (late_ts.js VENCE_MS)
 var MAX = 100, MAX_QUIEN = 20, MAX_LETRAS = 200000, MAX_TODO = 4000000; // cuántos en total, de cada quien, y cuánto ocupa cada uno y todos
+function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
 function _pl() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _lee() { try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function _pon(a) { try { if (a.length) localStorage.setItem(KEY, JSON.stringify(a)); else localStorage.removeItem(KEY); } catch (e) {} }

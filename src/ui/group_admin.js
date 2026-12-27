@@ -20,7 +20,7 @@ import { e2eSign, e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { _getBLEContacts } from './ble_helpers.js';
 import { stageBlob, fetchBlob, validatePointer, _bytesToB64, _b64ToBytes } from '../net/blob_mailbox.js';
 import { setChatWallpaperFor, ensureChatWallpaperFor, setGroupWpOffer } from './wallpaper.js';
-import { t } from './i18n.js';
+import { nombreO, t } from './i18n.js';
 import { groupPhotoBigSet } from './group_photo_big.js'; // 30-11: la foto del grupo también en grande
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js'; import { hayNet } from '../net/net_oida.js';
@@ -102,7 +102,7 @@ export var groupAdminMethods = {
   _chain(g) { var l = g.sl || (g.s ? [g.s] : []); return l.slice(Math.max(0, l.length - GS_CHAIN_SEND)); },
 
   // ---- hacer un cambio ----
-  // ch: campos nuevos del estado (m, ad, bl, n, ph, md, ow, oa). opts: { notice: texto, to: a quién además, pi: foto, cards }
+  // ch: campos nuevos del estado (m, ad, bl, n, ph, md, ow, oa). opts: { notice: texto, sale: el que viaja si no es ese (_avisa), to: a quién además, pi: foto, cards }
   // Devuelve una promesa con el estado nuevo (o lanza si no está permitido).
   change(gid, ch, opts) {
     var self = this, g = this.get(gid), me = this._me();
@@ -119,11 +119,12 @@ export var groupAdminMethods = {
       self._logPut(g, sn);
       self._applied(g, [{ prev: prev, next: sn }], true);
       var to = prev.m.concat(sn.m).filter(function(x, i, a) { return x !== me && a.indexOf(x) === i; });
-      var wire = JSON.stringify(Object.assign({ type: 'nexo_txt', t: opts.notice || '👥', gs: 1 }, opts.gl ? { gl: 1 } : {}, opts.rj ? { rj: 1 } : {})); // rj: no aceptó la invitación (24-11)
+      var txt = function(x) { return JSON.stringify(Object.assign({ type: 'nexo_txt', t: x || '👥', gs: 1 }, opts.gl ? { gl: 1 } : {}, opts.rj ? { rj: 1 } : {})); }; // rj: no aceptó la invitación (24-11)
+      var wire = txt(opts.sale || opts.notice);
       var extra = { s: self._chain(g) };
       if (opts.pi) extra.pi = opts.pi;
       if (g.sp) extra.sp = g.sp;
-      if (typeof window.NEXO_sendGroupText === 'function' && !opts.quiet) window.NEXO_sendGroupText(gid, wire, opts.notice || '👥', null, opts.cards || null, { to: to, extra: extra });
+      if (typeof window.NEXO_sendGroupText === 'function' && !opts.quiet) window.NEXO_sendGroupText(gid, wire, opts.notice || '👥', null, opts.cards || null, { to: to, extra: extra, aqui: txt(opts.notice) });
       else self.sendText(gid, wire, null, null, to, opts.cards || null, extra);
       self._stageCopy(g);
       console.log('[GROUP] Cambio v' + sn.v + ' en ' + gid + ' (' + JSON.stringify(gsDiff(prev, sn)).substring(0, 160) + ')');
@@ -149,22 +150,30 @@ export var groupAdminMethods = {
     return this._sign(s).then(function(sn) { g.sl = []; self._logPut(g, sn); self._save(); self._stageCopy(g); return self._chain(g); }).catch(function(e) { console.warn('[GROUP] Sin estado firmado para ' + gid + ': ' + (e && e.message)); return null; });
   },
 
+  // El aviso de un cambio con nombres: en mi teléfono, los que yo tengo puestos; el que sale, solo con los que cada quien dice tener (F-221). Cada
+  // teléfono escribe el suyo (_diffText); el texto que viaja solo lo enseña una versión de antes
+  _avisa(partes) {
+    var self = this, dice = function(x) { return nombreO(self.nombreQueDice(x)); };
+    var con = function(nm) { return '👥 ' + partes.map(function(p) { return p[0] + p[1].map(nm).join(', '); }).join(' · '); };
+    return { notice: con(function(x) { return self.memberName(x); }), sale: con(dice) };
+  },
+
   // Atajos (los usa el panel «Ajustes del grupo»)
   addMembers(gid, list, cards) {
     var s = this.state(gid), add = (list || []).map(_nid).filter(function(x) { return s.m.indexOf(x) < 0; });
     if (!add.length) return Promise.resolve(s);
     var bl = s.bl.filter(function(x) { return add.indexOf(x) < 0; });   // volver a agregar a un bloqueado = desbloquearlo (solo quien puede)
-    return this.change(gid, { m: s.m.concat(add), bl: bl }, { notice: '👥 ' + t('grp_n_added', 'Nuevo en el grupo: ') + add.map(this.memberName, this).join(', '), cards: cards });
+    return this.change(gid, { m: s.m.concat(add), bl: bl }, Object.assign(this._avisa([[t('grp_n_added', 'Nuevo en el grupo: '), add]]), { cards: cards }));
   },
   kick(gid, nx, block) {
     var s = this.state(gid); nx = _nid(nx);
     var ch = { m: s.m.filter(function(x) { return x !== nx; }), ad: s.ad.filter(function(x) { return x !== nx; }) };
     if (block && s.bl.indexOf(nx) < 0) ch.bl = s.bl.concat([nx]);
-    return this.change(gid, ch, { notice: '👥 ' + (block ? t('grp_n_kicked_bl', 'Expulsado y bloqueado en este grupo: ') : t('grp_n_kicked', 'Expulsado del grupo: ')) + this.memberName(nx) });
+    return this.change(gid, ch, this._avisa([[block ? t('grp_n_kicked_bl', 'Expulsado y bloqueado en este grupo: ') : t('grp_n_kicked', 'Expulsado del grupo: '), [nx]]]));
   },
   unblock(gid, nx) {
     var s = this.state(gid); nx = _nid(nx);
-    return this.change(gid, { bl: s.bl.filter(function(x) { return x !== nx; }) }, { notice: '👥 ' + t('grp_n_unblocked', 'Desbloqueado en este grupo: ') + this.memberName(nx) });
+    return this.change(gid, { bl: s.bl.filter(function(x) { return x !== nx; }) }, this._avisa([[t('grp_n_unblocked', 'Desbloqueado en este grupo: '), [nx]]]));
   },
   setAdmins(gid, list) {
     var s = this.state(gid), want = (list || []).map(_nid).filter(function(x) { return s.m.indexOf(x) >= 0; });
@@ -173,9 +182,9 @@ export var groupAdminMethods = {
     var plus = ad.filter(function(x) { return s.ad.indexOf(x) < 0; }), minus = s.ad.filter(function(x) { return ad.indexOf(x) < 0; });
     if (!plus.length && !minus.length) return Promise.resolve(s);
     var n = [];
-    if (plus.length) n.push(t('grp_n_admin', 'Ahora es admin: ') + plus.map(this.memberName, this).join(', '));
-    if (minus.length) n.push(t('grp_n_unadmin', 'Ya no es admin: ') + minus.map(this.memberName, this).join(', '));
-    return this.change(gid, { ad: ad }, { notice: '👥 ' + n.join(' · ') });
+    if (plus.length) n.push([t('grp_n_admin', 'Ahora es admin: '), plus]);
+    if (minus.length) n.push([t('grp_n_unadmin', 'Ya no es admin: '), minus]);
+    return this.change(gid, { ad: ad }, this._avisa(n));
   },
   setSettings(gid, ch) {
     var s = this.state(gid), o = {}, n = [];
