@@ -237,6 +237,7 @@ export default {
   mv_c_tarde: "Lany daty ity fangatahana ity.",
   mv_c_listo: "Vita. Afaka manohy amin’ny findainy i {name}.",
   mv_c_cancela: "Najanon’i {name}: tsy hifindra amin’ny finday hafa ny kaontiny.",
+  call_bt_video_off: "Malemy ny onja: feo ihany aloha",
   ps_1_t: "Eo akaiky i {name}: andramo tsy misy internet",
   ps_1: "Vonoy ny Wi-Fi sy ny data amin'ny finday roa.",
   ps_apagar: "Vonoy ny internet",

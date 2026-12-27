@@ -364,14 +364,14 @@ export const BLE_SEND_METHODS = {
   },
 
   // Ronda 2753: trozo de archivo en binario (BinFrame.kt). Solo Bluetooth directo
-  _sendBinaryNative(deviceId, header, b64) {
+  _sendBinaryNative(deviceId, header, b64, alta) { // alta: voz de una llamada (delante de los archivos)
     var self = this;
     if (_lanNx(deviceId) || _netNx(deviceId) || !self.nativePlugin || !_hasNativeMethod(self.nativePlugin, 'sendBinary')) {
       var e = new Error('sendBinary no disponible'); e.code = 'UNIMPLEMENTED';
       return Promise.reject(e);
     }
     var targetId = self._nexoIdToMac.get(_normId(deviceId)) || deviceId;
-    return _safeNativeCall(self.nativePlugin, 'sendBinary', { deviceId: targetId, header: header, data: b64 }).then(function(r) {
+    return _safeNativeCall(self.nativePlugin, 'sendBinary', alta ? { deviceId: targetId, header: header, data: b64, alta: true } : { deviceId: targetId, header: header, data: b64 }).then(function(r) {
       if (r && typeof r.mtu === 'number' && r.mtu >= 23) self._noteMtu(targetId, r.mtu);
       return r;
     });

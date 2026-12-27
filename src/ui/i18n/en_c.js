@@ -247,6 +247,7 @@ export default {
   mv_c_tarde: "This request has expired.",
   mv_c_listo: "Done. {name} can continue on their phone.",
   mv_c_cancela: "{name} canceled: their account will not move to another phone.",
+  call_bt_video_off: "Weak signal: voice only for now",
   ps_1_t: "{name} is nearby: try it without internet",
   ps_1: "Turn off Wi-Fi and mobile data on both phones.",
   ps_apagar: "Turn off internet",

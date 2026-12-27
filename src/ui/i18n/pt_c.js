@@ -247,6 +247,7 @@ export default {
   mv_c_tarde: "Este pedido já expirou.",
   mv_c_listo: "Pronto. {name} já pode continuar no próprio celular.",
   mv_c_cancela: "{name} cancelou: a conta não vai passar para outro celular.",
+  call_bt_video_off: "Sinal fraco: por enquanto, só voz",
   ps_1_t: "{name} está por perto: testem sem internet",
   ps_1: "Desliguem o Wi-Fi e os dados nos dois celulares.",
   ps_apagar: "Desligar internet",

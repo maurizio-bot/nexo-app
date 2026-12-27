@@ -43,7 +43,7 @@ import { crearVq, VQ_NIVELES } from './call_video_q.js'; // F20: calidad de víd
 import { CHICO_LADO } from './call_chico.js'; // F-141
 import { readPower } from './call_power.js';
 import { chipPregunta, chipEnc, chipDec, chipMedida, crearChip } from './call_chip.js'; // F-210: vídeo por el chip (H.264)
-import { crearCuadro, abreVp8 } from './call_cuadro.js'; // F-210: la imagen de la cámara, directa al codificador, con su color
+import { videoBtOn } from './voz_bt.js'; import { crearCuadro, abreVp8 } from './call_cuadro.js'; // F-210: la imagen de la cámara, directa al codificador, con su color
 var VW = 320, VH = 240, FPS = 15;
 var VLONG = 480;                               // ronda 2772: lado largo de la imagen que se manda (la otra, según la cámara)
 var RATE = 48000;
@@ -139,7 +139,7 @@ function _hardFinal(e) { var n = e && e.name; return n === 'NotFoundError' || n 
 function _stopAll(s) { try { s.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {} }
 
 // Ronda 2761: lo que este teléfono puede recibir (va en la oferta y en la respuesta; antes se anunciaba Opus siempre)
-export function callCodecs() { return Promise.all([_hasOpus(), chipPregunta()]).then(function(r) { return (r[0] ? 'opus2,opus,ulaw' : 'ulaw') + (r[1] ? ',h264' : '') + (typeof window.VideoDecoder === 'function' ? ',vcol' : ''); }); } // P1·F1a: opus2 = Opus con RED
+export function callCodecs() { return Promise.all([_hasOpus(), chipPregunta()]).then(function(r) { return (r[0] ? 'opus2,opus,ulaw' : 'ulaw') + (r[1] ? ',h264' : '') + (typeof window.VideoDecoder === 'function' ? ',vcol' + (videoBtOn() && typeof window.VideoEncoder === 'function' ? ',vbt' : '') : ''); }); } // P1·F1a: opus2 = Opus con RED
 
 export function createCallMedia(opts) {
   var onPacket = opts.onPacket, peerCodecs = String(opts.codecs || 'ulaw');

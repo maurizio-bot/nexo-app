@@ -247,6 +247,7 @@ export default {
   mv_c_tarde: "Permintaan ini sudah kedaluwarsa.",
   mv_c_listo: "Selesai. {name} bisa melanjutkan di ponselnya.",
   mv_c_cancela: "{name} membatalkan: akunnya tidak akan pindah ke ponsel lain.",
+  call_bt_video_off: "Sinyal lemah: sementara hanya suara",
   ps_1_t: "{name} ada di dekat Anda: coba tanpa internet",
   ps_1: "Matikan Wi-Fi dan data di kedua ponsel.",
   ps_apagar: "Matikan internet",

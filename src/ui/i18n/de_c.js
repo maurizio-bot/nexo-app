@@ -247,6 +247,7 @@ export default {
   mv_c_tarde: "Diese Anfrage ist abgelaufen.",
   mv_c_listo: "Fertig. {name} kann auf dem eigenen Handy weitermachen.",
   mv_c_cancela: "{name} hat abgebrochen: Das Konto wird nicht auf ein anderes Handy übertragen.",
+  call_bt_video_off: "Schwaches Signal: vorerst nur Ton",
   ps_1_t: "{name} ist in der Nähe: Probiert es ohne Internet",
   ps_1: "Schaltet WLAN und mobile Daten auf beiden Handys aus.",
   ps_apagar: "Internet ausschalten",

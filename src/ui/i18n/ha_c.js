@@ -237,6 +237,7 @@ export default {
   mv_c_tarde: "Lokacin wannan buƙatar ya wuce.",
   mv_c_listo: "An gama. {name} na iya ci gaba a wayar.",
   mv_c_cancela: "An soke daga {name}: asusun ba zai koma wata waya ba.",
+  call_bt_video_off: "Sigina ba ta da ƙarfi: a yanzu murya kawai",
   ps_1_t: "{name} yana kusa: ku gwada ba tare da intanet ba",
   ps_1: "Ku kashe Wi-Fi da data a duka wayoyin biyu.",
   ps_apagar: "Kashe intanet",
