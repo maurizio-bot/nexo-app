@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ Se unió al grupo",
   grp_reject_msg: "🚫 No aceptó la invitación",
+  grp_inv_sent: "Invitación enviada",
+  grp_n_inv_cancel: "Invitación cancelada: ",
+  grp_n_inv_you: "Se canceló la invitación al grupo",
+  grp_n_inv_cancel1: "🚫 Se canceló su invitación",
+  grp_inv_canceling: "Cancelando…",
   grp_inv_sub: "{name} te agregó al grupo ({n} personas)",
   grp_inv_reject: "Rechazar",
   grp_inv_toast: "👥 {name} te agregó a «{group}» — acepta o rechaza en «Solicitudes para ti»",

@@ -261,4 +261,8 @@ export default {
   ps_grupo: "グループを作成",
   ps_omitir: "スキップ",
   invite_cerca: "Nexbeat をダウンロードして、ネットなしでメッセージを送って。すぐそばにいるよ：{link}",
+  grp_inv_canc_q: "{name}さんへの招待を取り消しますか？",
+  grp_inv_canc_s: "この招待ではグループに参加できなくなります。",
+  grp_inv_canc_si: "招待を取り消す",
+  grp_inv_ya: "{name}さんはすでにグループに参加しています。",
 };

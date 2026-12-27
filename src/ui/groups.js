@@ -299,7 +299,9 @@ export class Groups {
     _emit('nexo:groups', { id: g.id });
     _emit('nexo:mute:refresh', {});
     var me = this._me(), others = (g.members || []).filter(function(x) { return x !== me; });
-    try { this.sendText(g.id, JSON.stringify({ type: 'nexo_txt', t: t('grp_joined_msg', '✅ Se unió al grupo'), gj: 1 }), null, null, others); } catch (e) {}
+    // F-228: sin permiso para escribir también se avisa (extra): quien invitó tiene que saber que aceptó. Quien lo recibe solo lo apunta
+    var mudo = typeof this.canWrite === 'function' && !this.canWrite(g.id);
+    try { this.sendText(g.id, JSON.stringify({ type: 'nexo_txt', t: t('grp_joined_msg', '✅ Se unió al grupo'), gj: 1 }), null, null, others, null, mudo ? {} : null); } catch (e) {}
     console.log('[GROUP] Invitación a ' + g.id + ' aceptada');
     if (typeof this._recienMira === 'function') this._recienMira(g.id); // F-220
     return true;
@@ -323,6 +325,7 @@ export class Groups {
     if (m.length > MAX_MEMBERS) throw new Error(t('grp_max_a', 'Máximo ') + MAX_MEMBERS + t('grp_max_people', ' personas'));
     var id = 'gr' + _rnd(8);
     var g = { id: id, name: corta(String(name || '').trim(), 60) || t('grp_default_name', 'Grupo'), members: m, createdBy: me, createdAt: Date.now(), lastMessageAt: Date.now(), unreadCount: 0 };
+    m.forEach(function(x) { if (x !== me) (g.wi = g.wi || {})[x] = me; }); // F-228
     this.list[id] = g;
     this._save();
     _emit('nexo:groups', { id: id });

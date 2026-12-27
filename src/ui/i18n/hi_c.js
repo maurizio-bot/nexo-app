@@ -261,4 +261,8 @@ export default {
   ps_grupo: "ग्रुप बनाएँ",
   ps_omitir: "छोड़ें",
   invite_cerca: "Nexbeat डाउनलोड करो और मुझे बिना इंटरनेट मैसेज भेजो, हम दो कदम दूर हैं: {link}",
+  grp_inv_canc_q: "{name} का न्योता रद्द करें?",
+  grp_inv_canc_s: "इस न्योते से अब ग्रुप में नहीं आ पाएँगे।",
+  grp_inv_canc_si: "न्योता रद्द करें",
+  grp_inv_ya: "{name} पहले ही ग्रुप में आ चुके हैं।",
 };

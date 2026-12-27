@@ -253,4 +253,8 @@ export default {
   ps_grupo: "Kreye gwoup",
   ps_omitir: "Sote",
   invite_cerca: "Telechaje Nexbeat epi voye yon mesaj ban mwen san entènèt, nou a de pa: {link}",
+  grp_inv_canc_q: "Anile envitasyon {name} an?",
+  grp_inv_canc_s: "Li pap ka antre nan gwoup la ak li ankò.",
+  grp_inv_canc_si: "Anile envitasyon an",
+  grp_inv_ya: "{name} antre nan gwoup la deja.",
 };
