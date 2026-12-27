@@ -663,7 +663,7 @@ export class NetLink {
 
   // Manda un paquete (texto JSON del protocolo) al contacto: por Tor si hay conexión comprobada con él; si no, a los
   // relés. Se resuelve cuando salió por Tor o al menos un relé lo guardó
-  async send(nexoId, content, opts) { var tel = this._oidaChico(content, _nid(nexoId), opts); if (!tel && this._oidaAun()) await this._oidaLista(); // F-212: lo chico, por el teléfono
+  async send(nexoId, content, opts) { var tel = this._oidaChico(content, _nid(nexoId), opts); if (!tel && this._oidaAun()) await this._oidaLista(opts && opts.hello ? 'saludo' : this._claseDe(content)); // F-212: lo chico, por el teléfono
     var nx = _nid(nexoId), me = this.me();
     var c = this._netContacts(true).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
     var tp = this.peers.get(nx);

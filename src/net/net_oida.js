@@ -6,7 +6,7 @@
 // espera a un relé (_oidaManda, _oidaLista). Métodos de NetLink.
 // Lo chico NO reabre: la app cierra y firma su sobre como siempre y lo publica el teléfono por las conexiones que ya tiene (netBgPublica →
 // { ok: un relé lo aceptó }); si no puede, se reabre y sale por aquí. Y la ✓✓ que él ya dio (netBgDrain: acuses) la app no la repite.
-import { _plugin, TTL_MSG } from './net_link_shared.js';
+import { _plugin, TTL_CHUNK } from './net_link_shared.js';
 import { medCierra } from './net_medida.js';
 export var OIDA_LISTOS = 3, OIDA_SIGUE = 2, OIDA_ESPERA_MS = 30000;
 var CONTESTA_MS = 5000, ABRE_MS = 8000, PEND_MS = 300000, PUBLICA_MS = 10000, CHICO_MAX = 8000, ACUSE_VIVE_MS = 600000, CORTO_S = 10;
@@ -134,12 +134,14 @@ export const netOida = {
     if (pend) this._oidaPendAt = Date.now();
     this._oidaReabre(por, true);
   },
-  /** ¿Puede salir por la conexión del teléfono? Un texto, un ✓✓, una acción: ni trozos, ni llamadas, ni lo que va por Tor. */
+  /** ¿Puede salir por la conexión del teléfono? Un texto, un ✓✓, una acción, un aviso de calidad, un saludo a quien se sabe dónde lee: ni trozos, ni
+   *  llamadas, ni lo que va por Tor. */
   _oidaChico(content, nx, opts) {
     var pl = this._oida && _oculta() ? _plugin() : null;
-    if (!pl || typeof pl.netBgPublica !== 'function' || typeof content !== 'string' || !content || content.length > CHICO_MAX) return false;
-    if (opts && (opts.hello || opts.calCausa === 'REPARTO') || this._preferTor(opts) || (nx && this._torPreferred(nx))) return false;
-    return this._ttlFor(content) === TTL_MSG && !this._isCallOffer(content) && content.indexOf('nexo_call') < 0 && content.indexOf('nexo_gcall') < 0;
+    if (!pl || typeof pl.netBgPublica !== 'function' || (opts && opts.calCausa === 'REPARTO') || this._preferTor(opts) || (nx && this._torPreferred(nx))) return false;
+    if (opts && opts.hello) return !!(nx && this.peerReads(nx));
+    if (typeof content !== 'string' || !content || content.length > CHICO_MAX) return false;
+    return this._ttlFor(content) !== TTL_CHUNK && !/^\{"type":"vf"/.test(content) && !this._isCallOffer(content) && content.indexOf('nexo_call') < 0 && content.indexOf('nexo_gcall') < 0;
   },
   /** El sobre, ya cerrado y firmado, por el teléfono. true = un relé lo aceptó; false = hay que mandarlo por las conexiones de la app (ya reabiertas). */
   async _oidaSale(ev, nx) {
@@ -164,9 +166,9 @@ export const netOida = {
     a.delete(k); return Date.now() - at <= ACUSE_VIVE_MS;
   },
   /** Antes de mandar: reabre si hace falta y espera a tener un relé (ABRE_MS como mucho). */
-  async _oidaLista() {
+  async _oidaLista(que) {
     if (!this._oidaAun()) return;
-    this._oidaManda('hay algo que mandar'); // i18n-ok: registro
+    this._oidaManda('hay algo que mandar' + (que ? ' (' + que + ')' : '')); // i18n-ok: registro
     while (this._oidaAun()) await new Promise(function(ok) { setTimeout(ok, 50); });
   },
   _oidaFin() { this._oida = null; clearTimeout(this._oidaT); this._oidaT = null; }
