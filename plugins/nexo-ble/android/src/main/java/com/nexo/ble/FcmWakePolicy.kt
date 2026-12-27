@@ -17,6 +17,8 @@ object FcmWakePolicy {
     // F-161: el toque guardado (g = número del último toque que mandó el servicio) no hace nada si este teléfono ya despertó bien con ese o con
     // uno posterior. Sin g (toque del momento, o servicio de antes) o ante la duda, despierta.
     fun yaAtendido(g: String?, hecho: Long): Boolean { val n = g?.toLongOrNull() ?: return false; return n in 1..hecho }
+    // Con la app a la vista escucha ella, no el nativo: el toque n que dice haber atendido cuenta si de verdad llegó aquí (ultimo) y nunca hacia atrás
+    fun oidoPorLaApp(n: Long, ultimo: Long, hecho: Long): Long = if (n in 1..ultimo && n > hecho) n else hecho
     fun linea(enviado: Long, ahora: Long, guardado: Boolean, prio: Int, pedida: Int): String =
         "Despierta recibido (" + (if (enviado > 0) "tardó ${(ahora - enviado) / 1000} s, " else "") + (if (guardado) "guardado, " else "") + "prio=$prio/$pedida)"
 }
