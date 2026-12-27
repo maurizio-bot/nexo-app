@@ -33,8 +33,8 @@ export function groupSubtitle(g) {
   var gs = _groups(), me = _normId(_bi() && _bi().localNexoId);
   if (!g || !gs) return '';
   var dentro = typeof gs.dentroDe === 'function' ? gs.dentroDe(g) : g.members; // F-228: quien no ha aceptado aún no cuenta
-  var nom = function(nx) { return nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx); }, esperan = g.members.filter(function(x) { return dentro.indexOf(x) < 0; });
-  return dentro.length + t('prof_group_people', ' personas: ') + dentro.map(nom).join(', ') + (esperan.length ? ' · ' + t('grp_inv_sent', 'Invitación enviada') + ': ' + esperan.map(nom).join(', ') : '');
+  var nom = function(nx) { return nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx); };
+  return dentro.length + t('prof_group_people', ' personas: ') + dentro.map(nom).join(', ');
 }
 
 // Abrir el chat de un grupo (como openChat de un contacto, sin Bluetooth: cada mensaje va a cada miembro por su camino)

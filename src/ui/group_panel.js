@@ -243,7 +243,8 @@ export function openGroupSettings(gid, opts) {
       if (nx !== me) { row.style.cursor = 'pointer'; row.setAttribute('role', 'button'); row.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('.gset-kick, .gset-inv-no')) return; _memberTap(p.sheet, nx, name); }); }
       var tag = _roleTag(s, nx); if (tag) { var tg = _el('span', 'gset-role nx-role-tag', tag); row.appendChild(tg); }
       if (esperan.indexOf(nx) >= 0) { // F-228: invitado y aún no acepta: no está dentro; en vez de «Expulsar», cancelar la invitación
-        var yaC = !!(g.wc && g.wc[nx]); row.appendChild(_el('span', 'gset-role gset-inv nx-role-tag', yaC ? t('grp_inv_canceling', 'Cancelando…') : t('grp_inv_sent', 'Invitación enviada')));
+        var yaC = !!(g.wc && g.wc[nx]), dos = _el('div', 'gset-inv-dos'); dos.style.cssText = 'flex:1;min-width:0;'; // debajo del nombre: al lado no cabían los dos
+        row.replaceChild(dos, nmEl); dos.appendChild(nmEl); dos.appendChild(_el('div', 'gset-inv nx-role-tag', yaC ? t('grp_inv_canceling', 'Cancelando…') : t('grp_inv_sent', 'Invitación enviada')));
         if (!yaC && gs.puedeCancelar(gid, nx)) {
           var no = _el('button', 'gset-inv-no nx-chip', t('cancel')); no.type = 'button';
           no.addEventListener('click', function() { no.disabled = true; _run(gs.cancelaInvitacion(gid, nx).catch(function(e) { no.disabled = false; throw e; })); });
