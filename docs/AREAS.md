@@ -1,5 +1,7 @@
 # Nexbeat — Estado por área (orden de trabajo y pendientes al día 22-12-2026, APK 3647; los % son del 09-12 y no se han recalculado)
 
+> **27-12, APK 3964:** el orden de trabajo y lo que falta están en `docs/CUENTA_PENDIENTES.md`, que manda. Lo de abajo es la foto del 22-12 (APK 3647) y los porcentajes, del 09-12: sin volver a medir.
+
 > **Estado del documento (22-12):** VIGENTE · tipo: estado/avance + orden de trabajo. Última APK verde: APK 3647. «Falta» de cada área sin repasar línea a línea: si choca con «Orden de trabajo», manda ese.
 
 **Método:** cada área cuenta sus bloques de trabajo grandes sin repetir (se quitan los que dejó viejos una build posterior o la regla
