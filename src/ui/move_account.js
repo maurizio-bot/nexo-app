@@ -17,7 +17,7 @@ import { fenixPuerta } from './fenix_pregunta_ui.js'; // SEG-M2 parte 3
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
 
-var _listening = false, _screen = null;
+var _listening = false, _screen = null, _contacto = false; // _contacto: sin huella, falta que confirme un contacto (F-224)
 function _listen() {
   var pl = _plugin();
   if (_listening || !pl || typeof pl.addListener !== 'function') return;
@@ -72,7 +72,7 @@ function _overlay() {
 }
 
 // Teléfono NUEVO
-export function startReceiveAccount() {
+export function startReceiveAccount(como) { // como: qué decir junto al código (F-225: desde la cuenta cerrada, el otro teléfono no es el «anterior»)
   var pl = _plugin();
   _listen();
   _screen = _overlay();
@@ -81,7 +81,7 @@ export function startReceiveAccount() {
   return pl.moveReceive().then(function(r) {
     var text = ['NEXO-MOVE1', r.ip, r.port, r.id, r.token, r.key].join('|');
     _screen.qr(text);
-    _screen.status(t('prof_move_recv_instr', 'En tu teléfono ANTERIOR: Perfil → "Pasar mi cuenta a un teléfono nuevo" y apunta la cámara a este código.\nLos dos en el mismo Wi-Fi. Todo lo que había en este teléfono se sustituye por tu cuenta.'));
+    _screen.status(typeof como === 'string' ? como : t('prof_move_recv_instr', 'En tu teléfono ANTERIOR: Perfil → "Pasar mi cuenta a un teléfono nuevo" y apunta la cámara a este código.\nLos dos en el mismo Wi-Fi. Todo lo que había en este teléfono se sustituye por tu cuenta.'));
     return text;
   }).catch(function(e) {
     _screen.status((e && e.message) || t('prof_move_prepare_fail', 'No se pudo preparar'));
@@ -99,7 +99,8 @@ export function sendAccountTo(qrText) {
   // SEG-M2 parte 3: con pregunta personal puesta, sin haberla contestado no sale nada (venga de donde venga la llamada)
   var fx = window.bleInterface && window.bleInterface.fenix;
   return (fx && fx.puertaPasar ? fx.puertaPasar() : Promise.resolve(false)).catch(function() { return false; }).then(function(ok) {
-    if (ok) return _manda(pl, p);
+    // F-224: el aviso grande con «Cancelar» (y, sin huella, el contacto que confirma). Si no se puede enseñar, no se pasa nada
+    if (ok) return import(/* webpackChunkName: "pasar" */ './pasar_ui.js').then(function(m) { return m.pasarAntes({ ip: p[1], port: Number(p[2]), id: p[3], token: p[4], key: p[5] }, _contacto); }).then(function(si) { return si ? _manda(pl, p) : false; }, function(e) { console.warn('[MOVE] ' + (e && e.message)); return false; });
     console.log('[MOVE] Pasar la cuenta: falta contestar la pregunta personal, no se sigue');
     _screen = _overlay(); _screen.status(t('fxp_np', 'No se pasó nada')); _screen.closable(); return false;
   });
@@ -144,6 +145,7 @@ export function startSendAccount() {
       return false;
     }
     if (!r || !r.ok) { console.log('[MOVE] Pasar la cuenta: sin la huella/PIN, no se sigue'); return false; }
+    _contacto = !!r.contacto;
     return fenixPuerta('mover').then(function(ok) {
       if (!ok) return false;
       openQrScanner(function(text) { sendAccountTo(text); }, t('prof_move_scan_caption', 'Apunta al código de «Traer mi cuenta» del teléfono nuevo'));

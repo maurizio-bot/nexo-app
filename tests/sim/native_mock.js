@@ -139,6 +139,7 @@ class Radio {
 
 class NativePhone {
   // opts.readsContentFallback: true si el Kotlin incluye `?: call.getString("content")`
+  paso() { return this._paso || (this._paso = new (require('./paso_contacto_mock').Paso)()); }
   constructor(name, address, opts = {}) {
     // NEXO_SIM_K3262=1: toda la prueba con el Kotlin de antes de la fase 2 (cortaba los enlaces entrantes al abrir la app), para comparar
     if (process.env.NEXO_SIM_K3262 && opts && opts.kotlin3262 === undefined) opts.kotlin3262 = true;
@@ -2713,11 +2714,13 @@ class NativePhone {
         if (h !== 'lista' && h !== 'sin') return c.resolve({ ok: false, huella: h, falta: 3 * 86400000 });
         self.stats.bioAsked = (self.stats.bioAsked || 0) + 1; self.stats.pasarPor = h === 'lista' ? 'huella' : 'pantalla';
         const ok = self.bioAnswer === undefined ? true : !!self.bioAnswer;
-        setTimeout(() => { if (ok) self.permisoPasar = Date.now(); c.resolve(ok ? { ok: true } : { ok: false, reason: 'Cancelado', code: 13 }); }, 50);
+        setTimeout(() => { if (ok && h === 'lista') self.permisoPasar = Date.now(); else if (ok) self.paso().pinBien(); c.resolve(ok ? { ok: true, contacto: h === 'sin' } : { ok: false, reason: 'Cancelado', code: 13 }); }, 50);
       }),
+      // Sin huella: PasoContacto.kt. self.confiaDesde (ms): cuánto llevan ya los contactos de confianza (por defecto, de sobra)
+      movePaso: wrap('movePaso', (c, a) => { if (a.op === 'cancela') self.permisoPasar = 0; self.paso().op(a).then((r) => { if (a.op === 'conf') { Object.values(self.paso().conf).forEach((x) => { if (!x.ya) { x.ya = 1; x.lleva += self.confiaDesde === undefined ? 9 * 86400000 : self.confiaDesde; } }); Object.keys(r.falta).forEach((g) => { r.falta[g] = Math.max(0, 3 * 86400000 - self.paso().conf[g].lleva); }); } c.resolve(r); }); }),
       moveSend: wrap('moveSend', (c, a) => {
-        const pe = self.permisoPasar; self.permisoPasar = 0;
-        if (!pe || Date.now() - pe > 5 * 60000) return c.reject('Confirma otra vez que eres tú', 'MOVE_PERMISO');
+        const pe = self.permisoPasar, pc = self.paso().gasta(a); self.permisoPasar = 0;
+        if (!pc && (!pe || Date.now() - pe > 5 * 60000)) return c.reject('Confirma otra vez que eres tú', 'MOVE_PERMISO');
         const srv = self.radio.moveServers && self.radio.moveServers.get(a.port);
         if (!srv || !self.wifiNet || srv.host.wifiNet !== self.wifiNet || srv.id !== a.id || srv.token !== a.token || srv.key !== a.key || !String(a.ip).startsWith('192.168.1.')) {
           return setTimeout(() => { self.emit('onMoveDone', { dir: 'out', ok: false, error: 'Connection refused' }); c.reject('No se pudo pasar la cuenta: Connection refused', 'MOVE_SEND'); }, 500);

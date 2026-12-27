@@ -524,7 +524,7 @@ export class Fenix {
   // info (fase 3): { sealed } si llegó en un sobre de Jump (no es Bluetooth directo aunque el enlace lo sea)
   handle(p, deviceId, info) {
     var self = this;
-    if (p && /^f[svcyw]$/.test(p.type || '') && self.ent) return self.ent.handle(p, deviceId); // 3148; fase 2 (07-12): 'fc' 'fy' 'fw'
+    if (p && /^f[svcywt]$/.test(p.type || '') && self.ent) return self.ent.handle(p, deviceId); // 3148; fase 2 (07-12): 'fc' 'fy' 'fw'
     if (p && (p.type === 'fa' || p.type === 'fn') && self.aviso) return self.aviso.handle(p, deviceId, info); // fase 3 punto 5
     if (!p || !/^(f[poqdekrz]|fq[crnp])$/.test(p.type || '')) return false; // S7a: fqc/fqr/fqn = el código de la petición (fenix_rec.js)
     var from = _nid(p.from);

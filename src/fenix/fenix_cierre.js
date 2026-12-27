@@ -55,6 +55,19 @@ export const CIERRE = {
     if (!this.cerrada()) this._cierreDi();
     return s;
   },
+  // F-224: mis contactos de confianza con su llave de firma, para pasar la cuenta sin huella (fenix_pasar.js). El nativo cuenta desde cuándo lo son
+  confiables() {
+    var self = this, list = self._contacts(), nodes = (self.fx && self.fx.state && self.fx.state.nodes) || {};
+    return Object.keys(nodes).map(_nid).map(function(g) {
+      var c = self._find(list, g), b = c && c.publicKey && !c.pendingKey && !c.pkHearsay && !nodes[g].lost ? self._bundle(g) : null;
+      return b && b.sk && b.ik === c.publicKey ? { g: g, pub: b.sk } : null;
+    }).filter(Boolean);
+  },
+  async cuentaConfiables(now) {
+    var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
+    if (!pl || typeof pl.movePaso !== 'function' || now - (this._confAt || 0) < 3600000) return;
+    try { if (this.fx && this.fx.init) await this.fx.init(); var l = this.confiables(); if (l.length) { this._confAt = now; await pl.movePaso({ op: 'conf', lista: l }); } } catch (e) {}
+  },
   // Teléfono nuevo: mi registro, a mi propio buzón, para el teléfono de antes
   async _avisaViejo(net, now) {
     var m = this.mine, me = this.me();

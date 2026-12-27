@@ -1,7 +1,7 @@
 // F-209 (dueño 26-12, captura del S24): la ÚNICA lista de lo que los teléfonos se dicen entre ellos y no es un mensaje (acuses, saludos, trozos,
 // preguntas de un camino…). La usan quien manda, quien recibe, quien guarda y quien pinta: había cuatro copias y a tres les faltaban tipos.
 // Un tipo interno nuevo se añade AQUÍ y en ningún otro sitio. Sin dependencias.
-var TIPOS = /^(acks?|read_receipt|ping|pong|kx|n[qi]|r[tkqp]|w[qanfxsk]|cq|pv|l[qanx]|y[qankx]|g[qanfr]|vf|f[poqdsvanerkcywz]|fq[crnp]|ig|o[cr]|chat_meta|chat_chunk|block_ack|file_meta|file_chunk|file_resume)$/;
+var TIPOS = /^(acks?|read_receipt|ping|pong|kx|n[qi]|r[tkqp]|w[qanfxsk]|cq|pv|l[qanx]|y[qankx]|g[qanfr]|vf|f[poqdsvanerkcywzt]|fq[crnp]|ig|o[cr]|chat_meta|chat_chunk|block_ack|file_meta|file_chunk|file_resume)$/;
 var CORTOS = /^(c|f|n|a|ba|ss|sr|sd)$/; // los compactos no llevan `type`: en una respuesta (`nexo_txt`), `t` es lo que escribió la persona
 
 export function esInterno(content) {

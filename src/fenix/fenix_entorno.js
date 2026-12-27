@@ -576,7 +576,7 @@ export class FenixEntorno {
   async pumpNet() {
     var net = this.ble && this.ble.net, now = Date.now(), n = 0;
     if (!this.on() || !net || typeof net.sendFenix !== 'function') return 0;
-    await this.init();
+    await this.init(); await this.cuentaConfiables(now);
     await this._pumpNo(net, now);
     if (!this.mine || now - this.mine.ts > STALE_MS || this._meRechazaron()) return 0;
     n += await this._avisaViejo(net, now);
@@ -666,6 +666,7 @@ export class FenixEntorno {
       if (p.type === 'fc') return self.onClaim(p.r);
       if (p.type === 'fy') return self.onYes(p.r);
       if (p.type === 'fw') return self.onVkAnn(p.r);
+      if (p.type === 'ft') return import(/* webpackChunkName: "pasar" */ '../ui/pasar_ui.js').then(function(m) { return m.pasarEntra(self, p.r); }); // F-224: pasar la cuenta con un contacto
     })
       .catch(function(e) { console.warn('[FENIX-E] ' + (e && e.message)); });
     return true;
