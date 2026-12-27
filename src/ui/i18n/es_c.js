@@ -188,4 +188,5 @@ export default {
   senal_nota: "Si además señalas y lo hacen tres personas, quien reciba una solicitud suya verá un aviso. No se dice quién señaló. Solo tú puedes quitar tu señal.",
   senal_quitara: "También se quitará tu señal.",
   senal_quito: "Se quitó tu señal.",
+  call_bt_weak: "Tienes una señal débil",
 };

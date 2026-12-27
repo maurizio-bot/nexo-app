@@ -691,7 +691,7 @@ export class Calls {
     if (kind !== 'v') self._notaCamino(c, String(link)); // E4 (la imagen sigue a la voz; sola no cuenta)
     var porBt = !/^(lan|net|p2p):/.test(String(link)), vbt = porBt ? c.vozBt || (c.vozBt = crearVozBt()) : c.vozBt;
     if (!kind && porBt) { bytes = vbt.mete(bytes, now); if (!bytes) return; }
-    else if (!kind && vbt && !ya) { var resto = vbt.saca(); if (resto) self._sendPacket(resto, '', true); } // cambió de camino: lo que esperaba, primero
+    else if (!kind && vbt && !ya) { vbt.sano(); var resto = vbt.saca(); if (resto) self._sendPacket(resto, '', true); } // cambió de camino: lo que esperaba, primero
     if (!c.netTrouble && /^(net|p2p):/.test(String(link))) c.netTrouble = true; // 3156: por internet: aguanta más un corte
     // #dueño 01-11 (P1): el VÍDEO va por Wi-Fi (lan:) y por INTERNET cuando es Tor DIRECTO (net.via==='tor'). Por relés NO
     // (15 fps los inundaría y llegaría con segundos de retraso = inservible) ni por Bluetooth (no cabe). El audio sigue por

@@ -177,4 +177,5 @@ export default {
   senal_nota: "Raha manamarika koa ianao ary olona telo no manao izany, dia hahita fampitandremana izay mahazo fangatahana avy aminy. Tsy lazaina hoe iza no nanamarika. Ianao irery no afaka manala ny marikao.",
   senal_quitara: "Hesorina koa ny marikao.",
   senal_quito: "Nesorina ny marikao.",
+  call_bt_weak: "Malemy ny signal-nao",
 };

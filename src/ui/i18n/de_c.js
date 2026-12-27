@@ -187,4 +187,5 @@ export default {
   senal_nota: "Wenn du das Konto auch meldest und drei Personen das tun, sieht jeder, der eine Anfrage davon bekommt, einen Hinweis. Es wird nicht gesagt, wer gemeldet hat. Nur du kannst deine Meldung zurücknehmen.",
   senal_quitara: "Deine Meldung wird auch zurückgenommen.",
   senal_quito: "Deine Meldung wurde zurückgenommen.",
+  call_bt_weak: "Dein Signal ist schwach",
 };

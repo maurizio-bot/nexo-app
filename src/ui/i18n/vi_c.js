@@ -187,4 +187,5 @@ export default {
   senal_nota: "Nếu bạn cũng gắn cờ và có ba người làm vậy, ai nhận được lời mời từ người này sẽ thấy cảnh báo. Không cho biết ai đã gắn cờ. Chỉ bạn mới gỡ được cờ của mình.",
   senal_quitara: "Cờ của bạn cũng sẽ được gỡ.",
   senal_quito: "Đã gỡ cờ của bạn.",
+  call_bt_weak: "Tín hiệu của bạn yếu",
 };

@@ -187,4 +187,5 @@ export default {
   senal_nota: "Puoi anche segnalare. Se lo fanno tre persone, chi riceve una sua richiesta vedrà un avviso. Non si dice chi ha segnalato. Solo tu puoi togliere la tua segnalazione.",
   senal_quitara: "Verrà tolta anche la tua segnalazione.",
   senal_quito: "La tua segnalazione è stata tolta.",
+  call_bt_weak: "Hai un segnale debole",
 };
