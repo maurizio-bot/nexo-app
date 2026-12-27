@@ -19,13 +19,17 @@ import com.nexo.ble.NexoBlePlugin.Companion.RX_WAKE_MS
 // Play vigila que no pase de 2 h al día: aquí son 15 s por mensaje. Reproducido en tests/sim/notify.js (fase 1c).
 // F-213: 15 s es el tope; se suelta antes si consta que lo recibido está guardado, avisado y confirmado (RxDespierto, RxTurno).
 internal fun NexoBlePlugin.rxWake(llamada: Boolean = false) {
-    synchronized(this) {
-        val ctx = appCtx ?: return
-        try {
-            (rxDespierto ?: RxDespierto(despiertoDe(ctx, "nexo:recibir", "recibir"), RX_WAKE_MS, NetBgHome::quieto, AvisoLector::tras).also { rxDespierto = it; it.dePaso = ColaDePaso(java.io.File(ctx.filesDir, "nexo_relay_queue.json")) { atRest().read("nexo_relay_queue.json") }::hay }).llega(llamada)
-            rxWakes++
-        } catch (e: Exception) { Log.w(TAG, "Despertar al recibir: ${e.message}") }
-    }
+    val ctx = appCtx ?: return
+    try {
+        // F-210: fuera del cerrojo del plugin (dePaso lee un archivo y pregunta a la bandeja: F-157)
+        synchronized(this) { rxWakes++; rxDespierto ?: RxDespierto(despiertoDe(ctx, "nexo:recibir", "recibir"), RX_WAKE_MS, NetBgHome::quieto, AvisoLector::tras).also { rx -> rxDespierto = rx; rx.dePaso = quedaPorDar(ctx) } }.llega(llamada)
+    } catch (e: Exception) { Log.w(TAG, "Despertar al recibir: ${e.message}") }
+}
+// F-210: cada anuncio de rutas hace además que la app mande lo pendiente a ese vecino y lo guardado de paso (_kickPeer, _flushQueue): habiendo
+// algo así que pueda salir por un enlace de ahora, el teléfono sigue despierto el plazo entero, como siempre
+private fun NexoBlePlugin.quedaPorDar(ctx: Context): () -> Boolean {
+    val cola = ColaDePaso(java.io.File(ctx.filesDir, "nexo_relay_queue.json")) { atRest().read("nexo_relay_queue.json") }
+    return { cola.hay() || NetBgHome.peek()?.outbox?.conAlgo()?.any { lanHub?.isUp(it) == true || outBle().enlacesDe(it).isNotEmpty() } == true }
 }
 
 // ===== Ronda 2785 (#87, informe del dueño: con la app CERRADA y la pantalla apagada no llegan los mensajes por

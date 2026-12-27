@@ -65,7 +65,7 @@ object RxTurno {
 /** F-213: el candado de RECIBIR. [trasAviso]: corre algo cuando ya salieron los avisos en marcha (AvisoLector.tras). [quieto] = NetBg.quieto: con
  *  algo por mandar, hasta el tope: lo pendiente aprovechaba ese rato despierto. */
 class RxDespierto(private val d: Despierto, private val ms: Long, private val quieto: () -> Boolean, private val trasAviso: (() -> Unit) -> Unit) {
-    /** F-210: ¿hay algo guardado de paso para otros (la cola del puente)? Lo reintenta la app mientras el teléfono está despierto. */
+    /** F-210: ¿hay algo pendiente que la app pueda dar ahora (a un vecino, o de paso para otros)? Lo intenta mientras el teléfono está despierto. */
     var dePaso: () -> Boolean = { true }
     /** Llega algo. Una llamada tiene el teléfono despierto todo el plazo, como siempre. */
     fun llega(llamada: Boolean = false) {
@@ -93,8 +93,8 @@ class BandejaDespierto(private val d: Despierto) {
 class RxRutas(private val reloj: () -> Long) {
     private class Uno(val firma: String, val at: Long, val n: Int)
     private val m = object : LinkedHashMap<String, Uno>(16, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Uno>?) = size > 100 }
-    /** ¿Es el mismo anuncio que ya llegó por [link] al menos dos veces seguidas, la última hace menos de [VALE_MS]? La app solo le renueva la hora
-     *  (ble_relay._handleRouteAd). Dos y no una: el primero pudo llegar antes de que la app diera el enlace por listo. */
+    /** ¿Es el mismo anuncio que ya llegó por [link] al menos dos veces seguidas, la última hace menos de [VALE_MS]? La app le renueva la hora
+     *  (ble_relay._handleRouteAd) y, si hay algo pendiente con ese vecino, lo manda (_kickPeer: para eso, [RxDespierto.dePaso]). Dos y no una: el primero pudo llegar antes de que la app diera el enlace por listo. */
     @Synchronized fun sabido(link: String, json: String): Boolean {
         val firma = firma(json) ?: return false
         val now = reloj(); val a = m[link]; val sigue = a != null && a.firma == firma && now - a.at < VALE_MS

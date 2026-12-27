@@ -187,7 +187,7 @@ class DespiertoTest {
     private fun lee(f: String) = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/$f").readText()
     @Test fun elTelefonoLoUsa() {
         assertTrue("RxTurno.recibe(macNorm + source, extraction.json, rxRutas" in lee("PluginRx.kt") && "RxTurno.recibe(\"lan:$" in lee("PluginLan.kt"), "F-210")
-        assertTrue("dePaso = ColaDePaso(" in lee("PluginAwake.kt"), "F-210")
+        assertTrue("rx.dePaso = quedaPorDar(ctx)" in lee("PluginAwake.kt") && "outbox?.conAlgo()" in lee("PluginAwake.kt"), "F-210")
         val avisa = lee("NetBgHome.kt").substringAfter("private fun avisa(").substringBefore("\n    }\n")
         assertTrue(avisa.indexOf("rxWake(app, isCall)") in 0 until avisa.indexOf("notifyMessage("), "tomado antes de avisar, y la llamada marcada")
         assertTrue("rxWake(isCall)" in lee("PluginBackground.kt").substringAfter("fun NexoBlePlugin.netBgOnMessage(").substringBefore("\n}\n"))
