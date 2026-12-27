@@ -2,7 +2,7 @@
 //  N1  una acción del chat 1 a 1 (cambiar su foto) dentro de un mensaje de grupo no se aplica, corta ni larga, y no queda como mensaje;
 //      directa y sin bloquear sí se aplica (la prueba mira donde debe); N2 tampoco si lo tengo bloqueado;
 //  N5  nada 1 a 1 de alguien bloqueado entra por decir «nexo_grp» en cualquier parte: ni una acción (corta o larga) ni un texto;
-//  N3  el aviso de un mensaje de grupo de quien no es mi contacto dice «Alguien nuevo» o el nombre con que se presenta en el grupo (F-221), no el del teléfono que mande con el mensaje;
+//  N3  el aviso de un mensaje de grupo de quien no es mi contacto dice el nombre con que se presenta en el grupo o el que le puso quien lo invitó (F-221), no el del teléfono que mande con el mensaje;
 //  N4  los mensajes normales del grupo siguen llegando.
 //  R1  SEG-R 6: un adjunto que trae dentro referencias que son de cada teléfono (al buzón de otro archivo, a un archivo guardado) se guarda sin
 //      ellas, en el grupo y 1 a 1, corto, largo y por el buzón de archivos; el del buzón conserva la suya, y el adjunto sigue llegando.
@@ -166,7 +166,7 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   r.N3_llega_s = await deB('dos'); r.N3_largo_s = await deB('largo ' + 'x'.repeat(1500));
   await waitFor(() => A.avisos.filter((a) => String(a.chatId).toLowerCase() === gid).length >= 2, 10000);
   r.N3_avisos = A.avisos.filter((a) => String(a.chatId).toLowerCase() === gid).map((a) => String(a.text).substring(0, 40));
-  r.N3_ok = r.N3_avisos.length >= 2 && r.N3_avisos.every((t) => /^(B|Alguien nuevo): /.test(t)) /* F-221: el nombre con que se presentó en el grupo; ni el ID ni el que puso después su teléfono */;
+  r.N3_ok = r.N3_avisos.length >= 2 && r.N3_avisos.every((t) => /^B: /.test(t)) /* F-221: el nombre con que se presentó en el grupo; ni el ID ni el que puso después su teléfono */;
   r.N4_ok = r.normal_s !== null && r.N3_llega_s !== null && r.N3_largo_s !== null;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = r.N1_ok && r.N2_ok && r.N5_ok && r.sin_burbuja && r.N3_ok && r.N4_ok && r.R1_ok && !r.errores.length;

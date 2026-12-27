@@ -3,7 +3,7 @@
  * ficha. Qué es una mención y cómo viaja: menciones_texto.js. El aviso con el grupo silenciado: main_chats.js, notify.js y, con la app
  * cerrada o congelada, la parte nativa (AvisoLector.mencion); se apaga por grupo (chat_mute.js, mencionesOn).
  */
-import { nombreO } from './i18n.js'; // F-221
+import { nombreO, nombreG } from './i18n.js'; // F-221
 import { t } from './i18n.js';
 import { _getCurrentContactId, _myNexoId, _normId } from './chat_format.js';
 import { menciones, trozos, buscaMenciones, enCurso } from './menciones_texto.js';
@@ -24,12 +24,11 @@ function _miembros(cid) {
   return ((g.s && g.s.m) || g.members || []).map(_normId).filter(function(nx) { return nx && nx !== yo; }).map(function(nx) { return [nx, String(gs.memberName(nx) || '').trim(), _suNombre(nx, g)]; });
 }
 function _contacto(nx) { return window.vaultFindContactByNexoId ? window.vaultFindContactByNexoId(nx) : null; }
-// El nombre que viaja es el que esa persona dice tener, por un canal cifrado con ella: el de sus mensajes en el grupo (nom) o el de su
-// perfil. Si no lo sé, «Alguien nuevo» (F-221): el nombre de mi libreta puede ser un apodo mío y no se le
-// enseña al grupo. Cada teléfono pinta a sus contactos con el nombre que les tiene.
+// El nombre que viaja: el que esa persona dice tener o, si no me consta, el que le tengo (el mismo que sale con los cambios del grupo: F-221,
+// group_claves.js). Cada teléfono pinta a sus contactos con el nombre que les tiene.
 function _suNombre(nx, g) {
-  var p = getContactProfile(nx);
-  return nombreO(g.nom && g.nom[nx], p && p.name);
+  var p = getContactProfile(nx), gs = window.bleInterface && window.bleInterface.groups;
+  return nombreG(g.nom && g.nom[nx], p && p.name, gs && typeof gs._nomSale === 'function' && gs._nomSale(nx));
 }
 
 /** Lo que se manda a un grupo: el texto suelto, o envuelto si responde a algo o menciona a alguien. */
@@ -58,7 +57,7 @@ export function pintaMenciones(el, content) {
       var s = document.createElement('span');
       s.className = 'nx-mn' + (x.nx === yo ? ' nx-mn-yo' : '');
       var c = x.nx === yo ? null : _contacto(x.nx); // a mis contactos los veo con el nombre que tienen en mi teléfono
-      var gsM = _grupo(_normId(_getCurrentContactId())), dice = x.nx === yo ? myDisplayName() : gsM && gsM.nombreQueDice(x.nx) ? gsM.memberName(x.nx) : ''; // F-221: quien lo escribió pudo no saberlo
+      var gsM = _grupo(_normId(_getCurrentContactId())), dice = x.nx === yo ? myDisplayName() : gsM && (gsM.nombreQueDice(x.nx) || gsM.nombrePuesto(x.nx)) ? gsM.memberName(x.nx) : ''; // F-221: quien lo escribió pudo no saberlo
       s.textContent = c && nombreO(c.name) === c.name ? '@' + c.name : dice ? '@' + dice : x.t;
       s.dataset.t = x.t; // lo que dice el mensaje (una cita no lleva el nombre de mi libreta)
       if (x.nx !== yo) {

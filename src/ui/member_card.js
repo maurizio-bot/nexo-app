@@ -5,7 +5,7 @@
  * PORQUÉ: antes tocar a un miembro abría su chat directo (o solo «Agregar»); la tarjeta deja elegir sin salir del grupo.
  * Vive encima de todo (también de «Información», que es una pantalla completa); atrás o tocar fuera la cierra.
  */
-import { nombreO } from './i18n.js'; // F-221
+import { nombreO, nombreG } from './i18n.js'; // F-221
 import { ofreceDesbloquear } from './bloqueo_ui.js'; // F-104
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { t } from './i18n.js';
@@ -26,7 +26,7 @@ function _nameOf(nx, fallback) {
   try { var c = _getBLEContacts().filter(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; })[0]; if (c && nombreO(c.name) === c.name) return c.name; } catch (e) {}
   var gs = _bi() && _bi().groups;
   if (gs && typeof gs.memberName === 'function') { try { return gs.memberName(nx); } catch (e) {} }
-  return nombreO(fallback);
+  return nombreG(fallback);
 }
 // Cierra las pantallas de encima del chat (Información, Ajustes del grupo y sus hojas) antes de ir a otro chat
 function _closePanels() { document.querySelectorAll('.nx-panel').forEach(function(p) { p.remove(); }); }
@@ -69,7 +69,7 @@ export function openMemberCard(nx, name) {
     sheet.appendChild(row);
   } else {
     sheet.appendChild(_el('div', 'nx-sheet-note nx-mcard-note', t('grp_not_contact', 'No está en tus contactos.')));
-    var gs = _bi() && _bi().groups, dicho = (gs && gs.nombreQueDice && gs.nombreQueDice(nx)) || undefined; // «Alguien nuevo» no se guarda como nombre
+    var gs = _bi() && _bi().groups, dicho = (gs && gs.nombreQueDice && (gs.nombreQueDice(nx) || gs.nombrePuesto(nx))) || undefined; // «Alguien nuevo» no se guarda como nombre
     var add = sheetRow(t('add', 'Agregar'), 'nx-person-add', 'mcard-add gset-mem-add');
     add.addEventListener('click', function(e) {
       e.stopPropagation(); close();

@@ -20,7 +20,7 @@ import { vaultDeleteMessage, vaultLoadMessages, vaultPatchMessage } from '../vau
 import { _failStatus, _getBLEContacts, _isBLEContact } from './ble_helpers.js';
 import { vaultContactosLeidos } from '../vault/vault_contacts.js'; import { retGuarda } from './rx_retenidos.js';
 import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
-import { nombreO } from './i18n.js'; import { getContactProfile } from './profile_share.js'; import { personAvatar } from './person_avatar.js'; // F-221
+import { nombreG } from './i18n.js'; import { getContactProfile } from './profile_share.js'; import { personAvatar } from './person_avatar.js'; // F-221
 import { t } from './i18n.js'; import { myDisplayName } from './display_name.js'; // D-1
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
@@ -634,22 +634,24 @@ export class Groups {
   ponSinLeer(gid, n) { var g = this.get(gid); if (!g || (g.unreadCount || 0) === n) return false; g.unreadCount = n; this._save(); _emit('nexo:groups', { id: g.id }); return true; } // F-223
   unreadList() { return this.all().filter(function(g) { return g.unreadCount > 0; }).map(function(g) { return { chatId: g.id, count: g.unreadCount }; }); }
 
-  // Nombre de un miembro: el que le tengo puesto; si no es contacto, el que dice él; si aún no lo sé, «Alguien nuevo» (F-221, dueño 27-12: «el ID
-  // ya no debe de aparecer»; el ID, solo en su ficha). Si dice llamarse como un contacto mío (y no es él) o como la app, con «~»
+  // Nombre de un miembro: el que le tengo puesto; si no es contacto, el que dice él; si no se sabe, el que le puso quien lo invitó (F-221, dueño
+  // 27-12: «El nombre debe ser visible siempre!»; el ID, solo en su ficha). Si dice llamarse como un contacto mío (y no es él) o como la app, con «~»
   // delante: que no se confundan (SEG-R 8)
   memberName(nx) {
-    var c = window.vaultFindContactByNexoId ? window.vaultFindContactByNexoId(nx) : null, d = this.nombreQueDice(nx);
-    return nombreO(c && c.name, c && c.displayName, d && this._esDeOtro(nx, d) ? '~' + d : d);
+    var c = window.vaultFindContactByNexoId ? window.vaultFindContactByNexoId(nx) : null, d = this.nombreQueDice(nx) || this.nombrePuesto(nx);
+    return nombreG(c && c.name, c && c.displayName, d && this._esDeOtro(nx, d) ? '~' + d : d);
   }
   // El nombre con el que se presenta: el de sus mensajes en un grupo o el de su perfil; '' = no lo sé
   nombreQueDice(nx) {
     var id = _nid(nx), p = getContactProfile(id), l = this.list, d = '';
     Object.keys(l).forEach(function(k) { if (l[k].nom && l[k].nom[id]) d = l[k].nom[id]; });
     if (!d) d = (p && p.name) || (window.vaultFindContactByNexoId && (window.vaultFindContactByNexoId(id) || {}).suyo); // suyo: el que me dijo al conectar o en su solicitud
-    if (!d) Object.keys(l).forEach(function(k) { if (l[k].nomA && l[k].nomA[id]) d = l[k].nomA[id]; }); // el que trajo quien lo agregó
+    if (!d) Object.keys(l).forEach(function(k) { if (l[k].nomA && l[k].nomA[id] && !(l[k].nomP && l[k].nomP[id])) d = l[k].nomA[id]; }); // el que trajo quien lo agregó
     d = String(d || '').trim();
     return NX_RE.test(d.toLowerCase()) ? '' : d;
   }
+  // El que le puso quien lo invitó (nomP), mientras no se sepa el suyo; '' = ninguno
+  nombrePuesto(nx) { var id = _nid(nx), l = this.list, d = ''; Object.keys(l).forEach(function(k) { if (!d && l[k].nomP && l[k].nomP[id] && l[k].nomA && l[k].nomA[id]) d = l[k].nomA[id]; }); return d; }
   _esDeOtro(nx, d) {
     var id = _nid(nx), k = function(s) { return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f\s~]/g, '').toLowerCase(); }, q = k(d);
     return /nexbeat|nexo/.test(q) || _getBLEContacts().some(function(c) { return _nid(c.nexoId || c.deviceUUID) !== id && k(c.name) === q; });
@@ -669,7 +671,7 @@ export class Groups {
     var n = this.memberName(nx);
     document.querySelectorAll('.msg-group-from[data-nx="' + nx + '"]').forEach(function(e) {
       var s = e.querySelector('.msg-group-sender'), a = e.querySelector('.msg-group-av'); if (s) s.textContent = n;
-      if (a && a.querySelector('.nx-silueta')) { var b = personAvatar(nx, n, 22); b.classList.add('msg-group-av'); a.replaceWith(b); } // ya no es «Alguien nuevo»
+      if (a && a.querySelector('.nx-silueta')) { var b = personAvatar(nx, n, 22); b.classList.add('msg-group-av'); a.replaceWith(b); } // ya tiene nombre
     });
   }
 }

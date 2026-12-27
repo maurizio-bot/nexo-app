@@ -3,7 +3,7 @@
  * botón 👥 en la cabecera para crear un grupo (nombre + elegir contactos), abrir el chat de un grupo y su menú
  * (miembros y salir del grupo).
  */
-import { nombreO } from './i18n.js'; // F-221
+import { nombreG } from './i18n.js'; // F-221
 import { openOcultar } from './ocultos_ui.js'; // D-11
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
@@ -103,8 +103,8 @@ export function openCreateGroupSheet(pre) {
     var row = document.createElement('label');
     row.className = 'nexo-pick-row';
     var cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.nx = id;
-    var nm = document.createElement('div'); nm.className = 'nx-pick-name'; nm.textContent = nombreO(c.name);
-    row.appendChild(_pickAvatar(id, nombreO(c.name))); row.appendChild(nm); row.appendChild(cb); // como la lista de contactos: la palomita a la derecha
+    var nm = document.createElement('div'); nm.className = 'nx-pick-name'; nm.textContent = nombreG(c.name);
+    row.appendChild(_pickAvatar(id, nombreG(c.name))); row.appendChild(nm); row.appendChild(cb); // como la lista de contactos: la palomita a la derecha
     cb.addEventListener('change', function() { if (cb.checked) chosen[id] = true; else delete chosen[id]; refresh(); });
     if (id === preNx) { cb.checked = true; chosen[id] = true; }
     listEl.appendChild(row);
