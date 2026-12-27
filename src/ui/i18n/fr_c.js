@@ -193,5 +193,5 @@ export default {
   env_canc_si: "Annuler la demande",
   env_canc_ok: "Demande annulée.",
   alguien_nuevo: "Une nouvelle personne",
-  idf_igual: "Tu peux quand même lui envoyer la demande.",
+  idf_igual: "Vous pouvez quand même lui envoyer la demande.",
 };

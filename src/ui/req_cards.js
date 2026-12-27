@@ -10,7 +10,7 @@
  */
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { haptic } from './haptics.js';
-import { nombreO } from './i18n.js'; // F-222
+import { nombreO, sinNombre } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
 import { miraVista } from './req_vistas.js'; // F-176
@@ -79,7 +79,7 @@ export function requestRow(self, req) {
   var sub = document.createElement('div'); sub.style.cssText = 'font-size:12px;color:var(--nx-muted);margin-top:2px;';
   sub.textContent = req.acc ? t('req_sub_acc', 'aceptó tu solicitud — confírmala') : req.inv ? t('req_from_invite', 'te mandó su solicitud con tu enlace') : t('req_sub_in', 'quiere agregarte');
   info.appendChild(nm);
-  if (!req.near && !req.acc) { // S8 (dueño 16-12 07:40): el nombre lo escribe quien manda; nadie lo comprobó
+  if (!req.near && !req.acc && nombreO(req.name) !== sinNombre()) { // F-222: sin nombre no hay nada que comprobar · S8 (dueño 16-12 07:40): el nombre lo escribe quien manda; nadie lo comprobó
     var nu = document.createElement('div'); nu.className = 'ble-req-nameunv'; nu.style.cssText = 'font-size:11px;color:var(--nx-muted);margin-top:1px;font-style:italic;';
     nu.textContent = t('req_name_unv', 'Nombre sin comprobar'); info.appendChild(nu);
   }
