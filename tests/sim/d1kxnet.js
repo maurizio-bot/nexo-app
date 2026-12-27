@@ -28,7 +28,7 @@ const { importSrc } = require('./srcmod');
   await C.initE2E().catch(() => null);
   const H = await importSrc('ui/ble_helpers.js');
   const SH = await importSrc('net/net_link_shared.js');
-  const { netReq } = await importSrc('net/net_req.js');
+  const netReq = Object.assign({ _oidaAun: () => false }, (await importSrc('net/net_req.js')).netReq); // F-212: _oidaAun, en la app, viene de net_oida
   const { BLE_KEY_METHODS } = await importSrc('ui/ble_keys.js');
   const { ackKeys } = await importSrc('ui/ble_ack_keys.js');
   const pkS = C.e2eMyPublicKey();

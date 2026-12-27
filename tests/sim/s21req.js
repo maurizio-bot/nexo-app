@@ -15,7 +15,7 @@ const LOG = console.log;
   const w0 = console.warn, l0 = console.log; if (!process.env.DBG) { console.log = () => {}; console.warn = () => {}; }
   const C = await importSrc('vault/e2e_crypto.js'); await C.initE2E().catch(() => null);
   const H = await importSrc('ui/ble_helpers.js');
-  const M = await importSrc('net/net_req.js'); const { netReq } = M;
+  const M = await importSrc('net/net_req.js'); const netReq = Object.assign({ _oidaAun: () => false }, M.netReq); // F-212: _oidaAun, en la app, viene de net_oida
   const SID = String(await H.nexoIdFromPk(C.e2eMyPublicKey())).toLowerCase(), RID = 'nx5r0000aa';
   const pubS = [];
   const S = Object.assign({}, netReq, { _sealKeyFor: async () => null, me: () => SID, online: () => true, _publish: async (ev) => { pubS.push(ev); return true; } });
