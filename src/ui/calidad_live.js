@@ -187,6 +187,7 @@ CalidadLive.prototype._avisar = function(nx, carril, rango, now, respuesta, siem
   // 06-12 (auditoría, hallazgo 2): la pausa de 10 s no frena un rango DISTINTO del último que le dije (antes: si le había contestado «m»
   // hacía < 10 s y yo pasaba a «b», no se lo decía y él seguía con mi «m» 2 min: el Wi-Fi no volvía aunque los dos lo midieran bueno).
   // siempre: el «ya no está malo» (06-12) sale aunque sea el mismo rango
+  if (this._cqEspera(nx, carril, rango, now)) return; // F-210
   if (!siempre && rango !== 'm' && this._cqAt[k] && now - this._cqAt[k] < CQ_GAP_MS && this._cqDicho[k] === rango) return;
   this._cqAt[k] = now; this._cqDicho[k] = rango;
   var me = _nid(ble.localNexoId);
@@ -198,6 +199,20 @@ CalidadLive.prototype._avisar = function(nx, carril, rango, now, respuesta, siem
   try { if (ble.net && (typeof ble._netLlego === 'function' ? ble._netLlego(nx) : ble.net.canReach(nx))) devs.push('net:' + nx); } catch (e) {}
   devs.forEach(function(d) { try { var pr = ble._sendMessageNative(d, obj, null); if (pr && pr.catch) pr.catch(function() {}); } catch (e) {} });
   if (devs.length) console.log('[CALIDAD] aviso a ' + nx + ': ' + carril + '=' + rango + (respuesta ? ' (respuesta)' : '') + ' por ' + devs.length + ' camino(s)');
+};
+// F-210 (dueño 27-12: 42 de 63 avisos eran para apps dormidas, por todos los caminos): a una app dormida no le sirve; al despertar se le dice cómo
+// están AHORA los caminos que cambiaron, una vez (_appDespierta, ble_freno.js)
+CalidadLive.prototype._cqEspera = function(nx, carril, rango, now) {
+  if (typeof this.ble._appDuerme !== 'function' || !this.ble._appDuerme(nx)) return false;
+  var d = this._cqDebe = this._cqDebe || {};
+  (d[nx] = d[nx] || {})[carril] = { r: rango, at: now };
+  return true;
+};
+CalidadLive.prototype.despierta = function(nx) {
+  var d = this._cqDebe && this._cqDebe[nx], self = this, now = Date.now();
+  if (!d) return;
+  delete this._cqDebe[nx];
+  Object.keys(d).forEach(function(c) { var r = self.c.rango(nx, c) || (now - d[c].at < CQ_VIGENTE_MS ? d[c].r : null); if (r) self._avisar(nx, c, r, now, false, true); });
 };
 // Llegó su «cq». `deviceId` dice por dónde: solo vale si ese camino es de quien dice ser (enlace comprobado / Wi-Fi / internet cifrado).
 CalidadLive.prototype.onPeer = function(p, deviceId) {
@@ -311,6 +326,7 @@ CalidadLive.prototype.avisarEst = function(nx, respuesta, urgente) {
   nx = _nid(nx);
   this._estAt = this._estAt || {}; this._estSent = this._estSent || {};
   if (!nx || (!urgente && this._estAt[nx] && now - this._estAt[nx] < EST_GAP_MS)) return false;
+  if (typeof ble._appDuerme === 'function' && ble._appDuerme(nx)) return false; // F-210: _estCambio lo vuelve a intentar
   var me = _nid(ble.localNexoId);
   if (!me || typeof ble._sendMessageNative !== 'function') return false;
   var dev = null;
