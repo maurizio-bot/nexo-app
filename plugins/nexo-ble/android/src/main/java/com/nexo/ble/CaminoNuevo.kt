@@ -65,3 +65,22 @@ object CaminoNuevo {
     // Quien recibe: cómo cerrar la espera de cada transferencia (la app lo pide con «cancelar»: quien envía se rindió)
     val cierres = java.util.concurrent.ConcurrentHashMap<String, () -> Unit>()
 }
+
+/**
+ * F-38: el acuerdo por el aviso de Wi-Fi Aware antes de pedir la red. Si quien busca la pide antes que quien publica, Android rechaza la
+ * petición al llegar («nadie la espera») y la red no se forma. Quien busca avisa («nx:»), quien publica pide su lado y contesta («ok:»), y solo
+ * entonces la pide quien busca; si la respuesta no llega (se perdió, o el otro no contesta), la pide igual a los OK_MS. PURA.
+ */
+class AwareCita(val id: String) {
+    private var pedida = false
+    private var otraVez = false
+    fun hola(): ByteArray = "nx:$id".toByteArray(Charsets.UTF_8)
+    fun lista(): ByteArray = "ok:$id".toByteArray(Charsets.UTF_8)
+    fun esHola(m: ByteArray): Boolean = String(m, Charsets.UTF_8) == "nx:$id"
+    fun esLista(m: ByteArray): Boolean = String(m, Charsets.UTF_8) == "ok:$id"
+    /** Quien busca: ¿pide ya la red? Una sola vez, venga de la respuesta o del plazo. */
+    @Synchronized fun pide(): Boolean { if (pedida) return false; pedida = true; return true }
+    /** La red no se formó: una vuelta más, una sola, y si queda tiempo para montarla. */
+    @Synchronized fun repite(quedaMs: Long): Boolean { if (otraVez || quedaMs < REPITE_MIN_MS) return false; otraVez = true; return true }
+    companion object { const val OK_MS = 2_500L; const val REPITE_MS = 700L; const val REPITE_MIN_MS = 8_000L }
+}

@@ -361,6 +361,7 @@ export class BigFiles {
       if (self._wait) delete self._wait[id];
       self.saved[id] = 'sent'; self._save();
       var secsT = tSend ? Math.max(0.1, (Date.now() - tSend) / 1000) : 0; // 3260: la tarjeta termina diciendo por dónde fue y a qué velocidad
+      if (via === 'lan' && ae) ae.grandeListo(nx, sendBytes, secsT * 1000); // F-38: diagnóstico
       self._set(id, { state: 'done', via: via, mbps: secsT && sendBytes ? Math.round(sendBytes / 1048576 / secsT * 10) / 10 : 0 });
       console.log('[BIG] ' + id + ' entregado');
       if (typeof self.onSent === 'function') self.onSent(nx, id); // grupos (group_media.js)

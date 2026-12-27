@@ -978,7 +978,7 @@ export function installCallsUi() {
     if ((!st || (st.state === 'ended' && st.reason !== 'upgrade' && st.reason !== 'merged')) && !_enLlamada()) _lockScreenDone(); // F-29
     _onCountChange();
   });
-  window.addEventListener('nexo:callBridge', _onCountChange); // 3217
+  window.addEventListener('nexo:callAviso', function(e) { callToast(e.detail.texto, 5000); }); window.addEventListener('nexo:callBridge', _onCountChange); // F-38, 3217
   window.addEventListener('nexo:gcall', _onCountChange);
   // Abierta por una llamada que ya no está (se cortó antes de abrir): detrás de la pantalla de bloqueo
   setTimeout(function() { if (!_enLlamada()) _lockScreenDone(); }, 8000);

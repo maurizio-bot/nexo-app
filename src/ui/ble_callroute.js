@@ -101,6 +101,7 @@ export const BLE_CALLROUTE_METHODS = {
     clearTimeout(self._afterCallT);
     self._afterCallT = setTimeout(function() {
       if (self._callBusy()) return;
+      try { if (self.caminos && self.caminos.enlace) self.caminos.enlace.alColgar(); } catch (e) {} // F-38
       var held = self._callHeld ? Array.from(self._callHeld) : [];
       self._callHeld = new Set();
       if (held.length) console.log('[BLEInterface] Llamada terminada: sale lo que esperaba por Bluetooth (' + held.join(', ') + ')');

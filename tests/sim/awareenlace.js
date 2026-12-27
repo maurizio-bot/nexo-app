@@ -1,4 +1,4 @@
-// F-38 parte 1 (dueño 26-12): enlace sostenido por Wi-Fi Aware para los TEXTOS, tras un interruptor apagado (localStorage nexo_aware_enlace = '1').
+// F-38 parte 1 (dueño 26-12; encendido el 27-12): enlace sostenido por Wi-Fi Aware. Se apaga con localStorage nexo_aware_enlace = '0'.
 //   encendido   sin Wi-Fi, los dos con Aware: el 1.er texto no espera (Bluetooth); se abre el enlace y el siguiente va por él, con acuse
 //   apagado     ni se pide el enlace: todo como siempre
 //   falla       Aware no se monta: los textos llegan igual por Bluetooth
@@ -8,6 +8,8 @@
 //   cruce       los dos escriben a la vez: queda un enlace
 //   archivo     otro archivo pide la radio de Aware: el enlace se quita y los textos siguen
 //   otroviejo   el otro no lo anuncia: ni se le ofrece
+//   video       (dueño 27-12) videollamada empezada sin Wi-Fi ni internet: suena ya por Bluetooth, imagen y voz por el enlace en cuanto está, nada por Bluetooth ni
+//               repetido, lo de fondo espera, si el enlace muere se vuelve a abrir, al colgar la radio se apaga; videono: no se monta, sigue solo la voz y lo dice
 //   grande      (parte 2) un archivo de 24 MB sale ya por Bluetooth, abre el enlace, pasa a él y mientras va no se cierra
 //   grandecorte el enlace muere a mitad: sigue por Bluetooth desde lo recibido y llega
 //   grandeno    por el enlace no entra otro puerto: el archivo vuelve a Bluetooth y no insiste
@@ -37,7 +39,7 @@ async function boot(name, native) {
   const vc = new VirtualConsole(); ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), { url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.NEXO_FILE_REVIEW = false;
-      win.NEXO_callMediaFactory = (o) => { let t = null, n = 0; return { start() { const c = { codec: 'opus', video: false }; t = setInterval(() => { const f = new Uint8Array(45); f[0] = 1; f[1] = 1; f[2] = 42; f[4] = 65; f[5] = n++ & 255; f.fill(0x5a, 6); o.onPacket(f); }, 100); return Promise.resolve(c); }, play() { win.__voz = (win.__voz || 0) + 1; }, playVideo() {}, mute() {}, stop() { clearInterval(t); } }; };
+      win.NEXO_callMediaFactory = (o) => { let t = null, n = 0, tv = null, m = 0; return { start() { const c = { codec: 'opus', video: !!o.video }; if (o.video) tv = setInterval(() => { const f = new Uint8Array(3000).fill(0x33); m++; f[0] = m >> 16; f[1] = m >> 8 & 255; f[2] = m & 255; o.onVideoPacket(f); }, 66); t = setInterval(() => { const f = new Uint8Array(45); f[0] = 1; f[1] = 1; f[2] = 42; f[4] = 65; f[5] = n++ & 255; f.fill(0x5a, 6); o.onPacket(f); }, 100); return Promise.resolve(c); }, play() { win.__voz = (win.__voz || 0) + 1; }, playVideo(f) { win.__img = (win.__img || 0) + 1; (win.__nums = win.__nums || []).push(f[0] * 65536 + f[1] * 256 + f[2]); }, mute() {}, stop() { clearInterval(t); clearInterval(tv); } }; };
       win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; } });
   const win = dom.window; for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100); await sleep(800);
   return { name, native, win };
@@ -59,7 +61,8 @@ async function caso(nombre, on, extra, red) {
   if (red) { nA.setWifi('casa'); nB.setWifi('casa'); }
   radio.add(nA); radio.add(nB); nA.load(); nB.load();
   const [A, B] = await Promise.all([boot('A', nA), boot('B', nB)]);
-  if (on) (nombre === 'otroviejo' ? [A] : [A, B]).forEach((x) => x.win.localStorage.setItem('nexo_aware_enlace', '1'));
+  // De fábrica, encendido (dueño 27-12): aquí solo se apaga
+  (on ? (nombre === 'otroviejo' ? [B] : []) : [A, B]).forEach((x) => x.win.localStorage.setItem('nexo_aware_enlace', '0'));
   A.win.bleInterface.togglePanel();
   let add = null;
   for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !A.win.bleInterface.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
@@ -125,6 +128,47 @@ async function caso(nombre, on, extra, red) {
     if (nombre === 'grandeno') { chk('no_por_el_enlace', n === 0 && st().via === 'l2'); chk('no_insiste', logs.filter((l) => /por el enlace.*no pasa/.test(l)).length === 1); }
     chk('llega_3', (await manda('tercero tras el grande')) !== null);
   }
+  if (nombre === 'wifivideo') { // la referencia: lo mismo por el Wi-Fi local de siempre
+    const cb = B.win.bleInterface.calls, tq = Date.now(); let tS = 0; click(A.win, A.win.document.getElementById('nexo-video-btn'));
+    while (!tS && Date.now() - tq < 15000) { if ((cb.call || {}).state === 'ringing') { tS = Date.now() - tq; click(B.win, B.win.document.querySelector('#nexo-call-screen .call-accept')); } await sleep(20); }
+    chk('imagen', (await waitFor(() => B.win.__img, 15000)) !== null); console.log('TIEMPOS wifi: suena ' + tS + ' ms, primera imagen ~' + (Date.now() - tq) + ' ms'); click(A.win, A.win.document.querySelector('#nexo-call-screen .call-hangup')); await sleep(1000);
+  }
+  if (/^video/.test(nombre)) { // F-38 (dueño 27-12): empezar una videollamada sin Wi-Fi ni internet, solo con Wi-Fi Aware, y con el gasto de siempre
+    const ca = A.win.bleInterface.calls, cb = B.win.bleInterface.calls, tipo = (l) => l.filter((x) => /"type":"vf"/.test(x)), boton = A.win.document.getElementById('nexo-video-btn');
+    const imgs = async (x) => { const v = x.win.__img || 0; return (await waitFor(() => (x.win.__img || 0) > v + 8, 8000)) !== null; };
+    if (listo !== null || enl(A).act) { enl(A).cierra('prueba'); await waitFor(() => !arriba(A, nxB) && !enl(B).act && !enl(A).act, 10000); }
+    if (nombre === 'videono') nA.opts.awFail = nB.opts.awFail = true;
+    chk('sin_otro_camino', !ca.canVideo(nxB) && ca.canCall(nxB));
+    const e0 = nA.stats.awEnlaces || 0, e1 = nB.stats.awEnlaces || 0; air = []; let sono = 0;
+    const mira = setInterval(() => { if (cb.call) sono++; }, 50);
+    click(A.win, boton); click(A.win, boton); // dos toques seguidos: una sola
+    // De tocar a sonar y a la primera imagen, con la radio apagada antes. Suena ya por Bluetooth, sin esperar al enlace
+    const tq = Date.now(); let tS = 0, tI = 0; const reloj = setInterval(() => { if (!tS && (cb.call || {}).state === 'ringing') { tS = Date.now() - tq; click(B.win, B.win.document.querySelector('#nexo-call-screen .call-accept')); } if (!tI && B.win.__img) { tI = Date.now() - tq; clearInterval(reloj); } }, 20);
+    if (nombre === 'videono') {
+      chk('lo_dice', (await waitFor(() => /hace falta Wi-Fi o internet/.test(A.win.document.body.textContent), 30000)) !== null); chk('suena_igual', sono > 0); chk('hablan', (await waitFor(() => (A.win.__voz || 0) > 8 && (B.win.__voz || 0) > 8, 15000)) !== null);
+      chk('ni_una_imagen_suelta', !B.win.__img && !ca._camSlidesLinkOk(ca._link(nxB), nxB) && !cb._camSlidesLinkOk(cb._link(idA), idA)); chk('sigue', (ca.call || {}).state === 'active');
+      click(A.win, A.win.document.querySelector('#nexo-call-screen .call-hangup')); await waitFor(() => !cb.call, 10000);
+    } else {
+      chk('suena', (await waitFor(() => tS, 15000)) !== null); chk('es_video', !!(cb.call && cb.call.video)); await waitFor(() => tI, 20000); const tE = Math.round(enl(A).cuenta.montar * 1000);
+      console.log('TIEMPOS video: suena ' + tS + ' ms, enlace ' + tE + ' ms, primera imagen ' + tI + ' ms'); chk('suena_sin_esperar_al_enlace ' + tS, tS > 0 && tS < 1500 && tS < tE); chk('imagen_al_estar_el_enlace ' + tI, tI > 0 && tI < tE + 1500);
+      chk('imagen_de_verdad', (await imgs(B)) && (await imgs(A))); chk('por_el_enlace', enl(A).va(nxB) && ca.call.camino === 'lan' && cb.call.camino === 'lan');
+      chk('un_enlace', (nA.stats.awEnlaces || 0) + (nB.stats.awEnlaces || 0) - e0 - e1 === 1);
+      // gasto: nada de la llamada por Bluetooth (ni repetido), y lo de fondo por Bluetooth para él no hace falta que espere
+      air = []; const g0 = B.win.__img || 0, r0 = ca.stats.sent; await sleep(4000);
+      chk('nada_por_bluetooth ' + tipo(air).length, tipo(air).length === 0); chk('bluetooth_libre', !A.win.bleInterface._callUsesBle());
+      // lo que no urge espera a colgar, sin búsquedas de Bluetooth, y para el chip y la calidad es un camino directo como el Wi-Fi local
+      const bA = A.win.bleInterface, busca = () => nA.stats.scans || 0, b0 = busca(); chk('lo_de_fondo_espera', bA._frenoEspera('fenix', 'nxotro0001') && bA._frenoEspera('calendario', 'nxotro0001') && !bA._llamadaSinCamino());
+      await sleep(3000); chk('sin_busquedas ' + (busca() - b0), busca() === b0); chk('camino_directo', /^lan:/.test(String(ca._link(nxB))) && ca._videoLinkOk(ca._link(nxB), nxB) && !ca._camSlidesLinkOk(ca._link(nxB), nxB));
+      chk('una_app_quieta_por_bluetooth ' + air.length, air.length < 12);
+      const nums = B.win.__nums || []; chk('ninguna_repetida', new Set(nums).size === nums.length && (B.win.__img || 0) > g0 && ca.stats.sent > r0);
+      nA.awCorta(); chk('se_vuelve_a_abrir', (await waitFor(() => !enl(A).va(nxB), 5000)) !== null && (await waitFor(() => enl(A).va(nxB) && ca.call && ca.call.camino === 'lan', 25000)) !== null); chk('sigue_la_imagen', await imgs(B));
+      chk('misma_llamada', (ca.call || {}).state === 'active' && (cb.call || {}).state === 'active');
+      const t0 = Date.now(); click(A.win, A.win.document.querySelector('#nexo-call-screen .call-hangup'));
+      chk('radio_apagada_al_colgar', (await waitFor(() => !cb.call && !enl(A).act && !enl(B).act && !(nA.awRed && nA.awRed.size), 15000)) !== null); const seg = (Date.now() - t0) / 1000; chk('pronto ' + seg, seg < 12);
+      const d = enl(A).resumen(); chk('diagnostico ' + d, /^enlaces \d.*llamadas [\d.]+ MB a [\d.]+ Mb\/s/.test(d) && /mensajes y avisos \d/.test(d));
+    }
+    clearInterval(mira); chk('llega_3', (await manda('tercero tras la videollamada')) !== null);
+  }
   if (/^llamada/.test(nombre)) {
     const cam = (x) => (x.win.bleInterface.calls.call || {}).camino, voz = async (x) => { const v = x.win.__voz || 0; return (await waitFor(() => (x.win.__voz || 0) > v + 8, 8000)) !== null; };
     if (on) { chk('enlace_primero', (await waitFor(() => arriba(A, nxB) && enl(A).act && enl(A).act.visto, 25000)) !== null); enl(A).cierra('prueba'); await waitFor(() => !arriba(A, nxB) && !enl(B).act, 10000); }
@@ -157,7 +201,7 @@ async function caso(nombre, on, extra, red) {
   [A, B].forEach((x) => { try { x.win.close(); } catch (e) {} });
   return { caso: nombre, anuncia, s1, listo, s2, porAw, pedidos, fallos: mal, resultado: mal.length ? 'FALLO' : 'OK' };
 }
-const CASOS = [['encendido', true], ['wifiluego', true], ['apagado', false], ['falla', true, { awFail: true }], ['conwifi', true, null, true], ['cruce', true], ['archivo', true], ['otroviejo', true],
+const CASOS = [['video', true, {}], ['videono', true, {}], ['wifivideo', true, null, true], ['encendido', true], ['wifiluego', true], ['apagado', false], ['falla', true, { awFail: true }], ['conwifi', true, null, true], ['cruce', true], ['archivo', true], ['otroviejo', true],
   ['llamada', true, {}], ['llamadaapagado', false, {}], ['grande', true, { awBps: 4e6 }], ['grandecorte', true, { awBps: 4e6, l2Bps: 3e6 }], ['grandeno', true, { awPuertoNo: true, l2Bps: 3e6 }], ['grandeapagado', false, { l2Bps: 3e6 }]];
 // Cada caso en su proceso (cada uno tiene su aire y sus teléfonos), de cuatro en cuatro
 const MALOS = [];

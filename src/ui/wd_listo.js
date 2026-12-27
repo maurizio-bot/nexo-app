@@ -42,9 +42,17 @@ export class WdListo {
     window.addEventListener('nexo:ble:closeChat', function() { self.cerrar(); });
     // el Bluetooth con él se puso listo con el chat ya abierto
     window.addEventListener('nexo:ble:peerReady', function(e) { if (self.chat && _nid(e && e.detail && e.detail.nexoId) === self.chat) self.pedir(self.chat); });
+    // F-38 (dueño 27-12): en una llamada la radio es de la llamada: lo preparado se baja y no se prepara nada hasta colgar (un archivo que se
+    // mande lo monta él, como siempre)
+    ['nexo:call', 'nexo:call2', 'nexo:gcall'].forEach(function(n) { window.addEventListener(n, function() {
+      if (!self._enLlamada()) return;
+      if (self.mio) self.bajar('empezó una llamada'); // i18n-ok: registro
+      if (self.pedido) { var c = self.chat; self.cerrar(); self.chat = c; }
+    }); });
     window.addEventListener('nexo:adjuntar', function() { if (self.chat) self.pedir(self.chat, true); });
   }
 
+  _enLlamada() { var b = this.wd.ble; try { return !!(b && typeof b._llamadaViva === 'function' && b._llamadaViva()); } catch (e) { return false; } }
   // ¿Hay otro camino rápido con él? (Wi-Fi local o internet)
   _otroCamino(nx) {
     var b = this.wd.ble || {};
@@ -61,7 +69,7 @@ export class WdListo {
   // ----- quien va a enviar -----
   pedir(nx, ya) {
     var wd = this.wd, now = Date.now();
-    if (!nx || wd.busy || (this.mio && !ya) || !(wd.status && wd.status.granted) || !this._bateriaOk()) return false;
+    if (!nx || wd.busy || this._enLlamada() || (this.mio && !ya) || !(wd.status && wd.status.granted) || !this._bateriaOk()) return false;
     if (!wd._shouldPrepareWD(nx) || this._otroCamino(nx)) return false;
     var falta = REPETIR_MS - (now - (this.ultimo[nx] || 0)), self = this;
     if (falta > 0) {
@@ -100,7 +108,7 @@ export class WdListo {
   }
   _puedo(nx, deviceId) {
     var wd = this.wd, b = wd.ble, now = Date.now();
-    if (this.mio || wd.busy || wd.incoming.size || !wd.supported() || !wd.status.granted || wd.status.wifiOn === false) return false;
+    if (this.mio || wd.busy || this._enLlamada() || wd.incoming.size || !wd.supported() || !wd.status.granted || wd.status.wifiOn === false) return false;
     if (wd._notDirect(deviceId) || !(typeof b._contactKey === 'function' && b._contactKey(nx)) || isBlocked(nx)) return false;
     if (!this._bateriaOk() || this._otroCamino(nx)) return false;
     // los dos lo pedimos a la vez: monta el del NEXO ID mayor (el menor se queda con su pedido; la misma cuenta en los dos)
