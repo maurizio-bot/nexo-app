@@ -261,4 +261,11 @@ export default {
   ps_grupo: "创建群组",
   ps_omitir: "跳过",
   invite_cerca: "下载 Nexbeat，不用网络给我发条消息，我们就隔两步：{link}",
+  grp_inv_sent: "邀请已发送",
+  grp_inv_canc_q: "取消发给 {name} 的邀请？",
+  grp_inv_canc_s: "对方将无法再通过此邀请加入群组。",
+  grp_inv_canc_si: "取消邀请",
+  grp_n_inv_canc: "已取消邀请：",
+  grp_inv_canc_tu: "你的群组邀请已被取消",
+  grp_inv_ya: "{name} 已经加入群组。",
 };

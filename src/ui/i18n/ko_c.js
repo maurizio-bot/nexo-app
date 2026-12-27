@@ -261,4 +261,11 @@ export default {
   ps_grupo: "그룹 만들기",
   ps_omitir: "건너뛰기",
   invite_cerca: "Nexbeat를 받아서 인터넷 없이 나한테 메시지 보내 봐, 우리 두 걸음 거리야: {link}",
+  grp_inv_sent: "초대 보냄",
+  grp_inv_canc_q: "{name}님에게 보낸 초대를 취소할까요?",
+  grp_inv_canc_s: "이 초대로는 더 이상 그룹에 들어올 수 없어요.",
+  grp_inv_canc_si: "초대 취소",
+  grp_n_inv_canc: "초대 취소됨: ",
+  grp_inv_canc_tu: "그룹 초대가 취소되었어요",
+  grp_inv_ya: "{name}님은 이미 그룹에 들어왔어요.",
 };

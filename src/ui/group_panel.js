@@ -20,6 +20,7 @@ import { t } from './i18n.js';
 import { installGroupReject } from './group_reject.js'; // dueño 05-12: «No se entregó» a quien escribió sin permiso
 import { _doChatBack } from './chat_nav.js';
 import { openMemberCard } from './member_card.js'; // 27-11: la tarjeta de un miembro
+import { _tarjeta } from './fenix_pregunta_ui.js'; // F-228
 import { sheetSvg, SHEET_ICONS } from './chat_sheet.js'; // B-EST (26-11): iconos de trazo de las hojas
 
 function _bi() { return window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface) || null; }
@@ -239,9 +240,13 @@ export function openGroupSettings(gid, opts) {
       row.appendChild(_pickAvatar(nx, name));
       var nmEl = _el('div', 'gset-member-name nx-pick-name', name); row.appendChild(nmEl);
       // Dueño 23-11: tocar a un miembro abre su chat si ya es contacto; si no, «Agregar» (solicitud de contacto)
-      if (nx !== me) { row.style.cursor = 'pointer'; row.setAttribute('role', 'button'); row.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('.gset-kick')) return; _memberTap(p.sheet, nx, name); }); }
-      var tag = _roleTag(s, nx); if (tag) { var tg = _el('span', 'gset-role nx-role-tag', tag); row.appendChild(tg); }
-      if (nx !== me && can('kick', nx)) {
+      if (nx !== me) { row.style.cursor = 'pointer'; row.setAttribute('role', 'button'); row.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('.gset-kick, .gset-inv-no')) return; _memberTap(p.sheet, nx, name); }); }
+      var inv = nx !== me && g.iv && g.iv[nx]; if (inv) { var iv = _el('div', 'gset-inv', t('grp_inv_sent', 'Invitación enviada')); iv.style.cssText = 'font-size:12px;font-weight:600;color:var(--nx-cyan);margin-top:2px;'; nmEl.appendChild(iv); } // F-228: debajo del nombre, que no se corte
+      var tag = inv ? '' : _roleTag(s, nx); if (tag) { var tg = _el('span', 'gset-role nx-role-tag', tag); row.appendChild(tg); }
+      if (inv && can('kick', nx)) {
+        var q = _el('button', 'gset-inv-no nx-chip', t('cancel')); q.type = 'button'; q.style.minHeight = '44px'; q.setAttribute('aria-label', t('grp_inv_canc_si', 'Cancelar invitación') + ': ' + name);
+        q.addEventListener('click', function() { _cancelaSheet(gid, nx, name); }); row.appendChild(q);
+      } else if (nx !== me && can('kick', nx)) {
         var k = _el('button', 'gset-kick nx-chip nx-chip-danger', t('grp_kick', 'Expulsar')); k.type = 'button';
         k.addEventListener('click', function() { _kickSheet(gid, nx, name); });
         row.appendChild(k);
@@ -275,6 +280,14 @@ function _memberTap(panel, nx, name) { openMemberCard(nx, name); }
 export function refreshGroupGear() {
   var b = document.getElementById('nexo-gset-btn');
   if (b) b.remove();
+}
+
+// F-228: la misma pregunta corta de cancelar una solicitud (enviadas.js)
+function _cancelaSheet(gid, nx, name) {
+  _tarjeta('nx-inv-aviso', t('grp_inv_canc_q', '¿Cancelar la invitación de {name}?').replace('{name}', function() { return name; }), [t('grp_inv_canc_s', 'Ya no podrá entrar al grupo con ella.')], [
+    { label: t('ci_volver', 'Volver'), cls: 'inv-no' },
+    { label: t('grp_inv_canc_si', 'Cancelar invitación'), primary: true, cls: 'inv-si', go: function() { document.getElementById('nx-inv-aviso').remove(); _run(_gs().cancelInvite(gid, nx)); } }
+  ]);
 }
 
 function _kickSheet(gid, nx, name) {

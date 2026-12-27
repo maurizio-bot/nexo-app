@@ -251,4 +251,11 @@ export default {
   ps_grupo: "ساختن گروه",
   ps_omitir: "رد شدن",
   invite_cerca: "Nexbeat را بگیر و بدون اینترنت به من پیام بده، دو قدم با هم فاصله داریم: {link}",
+  grp_inv_sent: "دعوت فرستاده شد",
+  grp_inv_canc_q: "دعوت {name} لغو شود؟",
+  grp_inv_canc_s: "دیگر نمی‌تواند با این دعوت وارد گروه شود.",
+  grp_inv_canc_si: "لغو دعوت",
+  grp_n_inv_canc: "دعوت لغو شد: ",
+  grp_inv_canc_tu: "دعوت شما به گروه لغو شد",
+  grp_inv_ya: "{name} قبلاً وارد گروه شده است.",
 };

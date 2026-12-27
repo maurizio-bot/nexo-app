@@ -251,4 +251,11 @@ export default {
   ps_grupo: "ډله جوړه کړئ",
   ps_omitir: "پرېږدئ",
   invite_cerca: "Nexbeat ښکته کړه او بې انټرنېټه راته پیغام ولېږه، دوه ګامه لرې یو: {link}",
+  grp_inv_sent: "بلنه ولېږل شوه",
+  grp_inv_canc_q: "د {name} بلنه لغوه شي؟",
+  grp_inv_canc_s: "نور به په دې بلنه ډلې ته نه شي راتلای.",
+  grp_inv_canc_si: "بلنه لغوه کړئ",
+  grp_n_inv_canc: "بلنه لغوه شوه: ",
+  grp_inv_canc_tu: "ډلې ته ستاسو بلنه لغوه شوه",
+  grp_inv_ya: "{name} لا دمخه ډلې ته راغلی دی.",
 };

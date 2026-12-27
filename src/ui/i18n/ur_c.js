@@ -251,4 +251,11 @@ export default {
   ps_grupo: "گروپ بنائیں",
   ps_omitir: "چھوڑیں",
   invite_cerca: "Nexbeat ڈاؤن لوڈ کرو اور مجھے انٹرنیٹ کے بغیر پیغام بھیجو، ہم دو قدم دور ہیں: {link}",
+  grp_inv_sent: "دعوت بھیج دی گئی",
+  grp_inv_canc_q: "{name} کی دعوت منسوخ کریں؟",
+  grp_inv_canc_s: "اب اس دعوت سے گروپ میں نہیں آ سکیں گے۔",
+  grp_inv_canc_si: "دعوت منسوخ کریں",
+  grp_n_inv_canc: "دعوت منسوخ ہوئی: ",
+  grp_inv_canc_tu: "گروپ میں آنے کی آپ کی دعوت منسوخ کر دی گئی",
+  grp_inv_ya: "{name} پہلے ہی گروپ میں آ چکے ہیں۔",
 };

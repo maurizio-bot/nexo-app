@@ -261,4 +261,11 @@ export default {
   ps_grupo: "Gumawa ng grupo",
   ps_omitir: "Laktawan",
   invite_cerca: "I-download ang Nexbeat at padalhan mo ako ng mensahe nang walang internet, dalawang hakbang lang tayo: {link}",
+  grp_inv_sent: "Naipadala ang imbitasyon",
+  grp_inv_canc_q: "Kanselahin ang imbitasyon kay {name}?",
+  grp_inv_canc_s: "Hindi na siya makakapasok sa grupo gamit ito.",
+  grp_inv_canc_si: "Kanselahin ang imbitasyon",
+  grp_n_inv_canc: "Kinansela ang imbitasyon: ",
+  grp_inv_canc_tu: "Kinansela ang imbitasyon mo sa grupo",
+  grp_inv_ya: "Nasa grupo na si {name}.",
 };
