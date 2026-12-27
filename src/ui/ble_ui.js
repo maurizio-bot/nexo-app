@@ -366,6 +366,7 @@ export const BLE_UI_METHODS = {
         self.renderRequests(); self.renderContactsList();
         try { var d = (e && e.detail) || {}; var who = (self.groups && d.by) ? self.groups.memberName(d.by) : ''; _showToast(t('grp_inv_toast', '👥 {name} te agregó a «{group}» — acepta o rechaza en «Solicitudes para ti»').replace('{name}', function() { return who || '?'; }).replace('{group}', function() { return d.name || ''; }), 'info'); } catch (x) {}
       });
+      window.addEventListener('nexo:groups', function(e) { if (e && e.detail && e.detail.gone) self.renderRequests(); }); // F-218: me sacan sin haber contestado: la solicitud se va
       window.addEventListener('nexo:ble:reqSent', function() { self.renderContactsList(); }); // F-94
       window.addEventListener('nexo:ble:reqAccepted', function(e) {
         self.renderRequests(); self.renderContactsList();

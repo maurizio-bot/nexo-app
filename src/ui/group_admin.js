@@ -309,7 +309,7 @@ export var groupAdminMethods = {
         // Salí (o me sacaron) y alguien me sigue escribiendo al grupo: en su teléfono sigo dentro (mi salida perdió un cruce,
         // o me volvieron a meter). Le pido su estado: si de verdad sigo dentro, repito la salida (o vuelvo a entrar si me sacaron).
         this._syncCheck(g, env, from);
-      }
+      } else if (g && !g.s && g.left && Number(env.sv) > 0 && (g.members || []).indexOf(_nid(from)) >= 0 && this._throttle('o|' + gid + '|' + from, 10 * SYNC_EVERY_MS)) this._askState(gid, from); // F-218: salí de un grupo viejo y me escriben con estado: el suyo no me llegó
       return undefined;
     } finally { this._cardKeys = null; }
   },
@@ -322,28 +322,36 @@ export var groupAdminMethods = {
     var chain = raw.slice(0, GS_LOG_KEEP + GS_CHAIN_SEND).map(gsClean).filter(function(s) { return s && s.g === gid; }).sort(function(a, b) { return a.v - b.v; });
     var applied = [], gap = false, lost = [];
     if (!chain.length) return { applied: applied, gap: false };
-    if (g && g.left && !g.kicked && !g.s) return { applied: applied, gap: false };   // salí de un grupo viejo: nada
-    if (g && !g.pend) {
+    // F-218 (dueño 27-12: «Si un contacto sale de un grupo y vuelve a ser invitado el proceso es igual que la primera vez»): salí por mi cuenta. Lo
+    // firmado DESPUÉS de mi salida (lt) y conmigo dentro es que me invitan otra vez, también en un grupo viejo (antes se tiraba callado)
+    var fuera = !!g && !!g.left && !g.kicked;
+    if (g && !g.pend && !(fuera && !g.s)) {
       var r = this._applyKnown(g, chain);
       applied = r.applied; gap = r.gap; lost = r.lost;
     }
     // Entrar (invitación) o volver a entrar tras una expulsión: vale el último, firmado por un miembro, con quien manda y conmigo
     // dentro. (Si el grupo ya lo llevo y la cadena engancha, se resolvió arriba con las reglas de siempre.) También un grupo VIEJO
     // que se perdió su primer estado firmado (ya no viaja): entra como quien llega de nuevo.
-    var oldLate = g && !g.pend && !g.kicked && !g.s && chain[0].v > 1;
-    if (!applied.length && (!g || g.pend || g.kicked || oldLate)) {
-      var top = chain[chain.length - 1];
+    var oldLate = g && !g.pend && !g.kicked && !fuera && !g.s && chain[0].v > 1;
+    if (!applied.length && (!g || g.pend || g.kicked || oldLate || (fuera && chain[chain.length - 1].m.indexOf(me) >= 0 && (!g.s || chain[chain.length - 1].v > g.s.v)))) {
+      var top = chain[chain.length - 1], salida = fuera ? this._salidaT(g) : 0;
+      if (fuera && top.t <= salida) {
+        console.log('[GROUP] Estado de ' + gid + ' v' + top.v + ' (de ' + from + ') anterior a mi salida: sigo fuera'); // i18n-ok: registro
+        // Grupo viejo: mi salida (sin firmar) se cruzó con su primer cambio y ya no les vale: la repito firmada, como en uno con estado
+        if (!g.s && !this._joinError(top) && top.m.indexOf(from) >= 0 && top.m.indexOf(top.by) >= 0 && this._verify(top, true)) { g.sl = [top]; g.s = top; g.members = top.m.slice(); this._repiteSalida(g); }
+        return { applied: applied, gap: gap };
+      }
       // Auditoría 23-11 (G-O1): un grupo VIEJO (sin estado firmado) solo lo puede «tomar» quien ya estaba en su lista
       var oldOk = !oldLate || ((g.members || []).map(_nid).indexOf(_nid(from)) >= 0 && (g.members || []).map(_nid).indexOf(_nid(top.by)) >= 0);
       var jerr = oldLate ? null : this._joinError(top);
       if (jerr) console.warn('[GROUP] Estado de ' + gid + ' (de ' + from + ') para entrar descartado: ' + jerr);
       var ok = oldOk && !jerr && top.m.indexOf(me) >= 0 && top.m.indexOf(from) >= 0 && top.m.indexOf(top.by) >= 0 && (!g || !g.s || top.v > g.s.v) && this._verify(top, true);
-      if (!ok) { if (!g || g.pend) console.warn('[GROUP] Estado de ' + gid + ' (de ' + from + ') no sirve para entrar al grupo'); return { applied: applied, gap: false }; }
+      if (!ok) { if (!g || g.pend || fuera) console.warn('[GROUP] Estado de ' + gid + ' (de ' + from + ') no sirve para entrar al grupo'); return { applied: applied, gap: fuera && gap }; }
       var prev = g && g.s ? g.s : null, joinOut = !g || !!g.kicked || !!g.left; // invitación (dueño 24-11): entro desde fuera
       if (!g) g = this.list[gid] = { id: gid, name: top.n, members: top.m.slice(), createdBy: top.cr || top.by, createdAt: Date.now(), lastMessageAt: 0, unreadCount: 0 };
       var impl = oldLate ? gsImplicit(g) : null;
       g.sl = [top]; g.s = top;
-      g.pend = 0; g.kicked = false; g.left = false;
+      g.pend = 0; g.kicked = false; g.left = false; delete g.lv; delete g.lt;
       if (joinOut && top.by !== me && typeof this._invited === 'function') this._invited(g, top.by);
       applied.push(oldLate ? { prev: impl, next: top } : { prev: prev, next: top, join: true });
       gap = false;
@@ -435,6 +443,21 @@ export var groupAdminMethods = {
     if (applied.some(function(a) { return a.fork; }) && first) applied = [{ prev: first, next: g.s, fork: true }];
     return { applied: applied, lost: lost, gap: gap && !applied.length };
   },
+  // F-218: cuándo salí yo por mi cuenta, con el reloj de quien firma (0: no se sabe, salí con una versión anterior)
+  _salidaT(g) { return Number(g.lt) || (g.s && g.s.by === this._me() && g.s.m.indexOf(this._me()) < 0 ? g.s.t : 0) || 0; },
+  _repiteSalida(g) {
+    this._save();
+    if (this._throttle('L|' + g.id)) this.leaveSigned(g.id, true).catch(function(e) { console.warn('[GROUP] No se pudo repetir la salida de ' + g.id + ': ' + (e && e.message)); });
+  },
+  // Salí y el estado de ahora (ya aplicado) me lleva dentro: ¿me invitan otra vez, o es que mi salida perdió un cruce? Me invitan si mi salida
+  // sigue en la cadena (G-O3), si después de ella hay un estado sin mí, o (F-218) si la cadena que llega empieza más allá de mi salida (hubo
+  // más cambios de los que viajan juntos) y se firmó después. prev: el estado que tenía al salir.
+  _meVuelven(g, prev) {
+    var me = this._me(), sl = g.sl || [], v = prev ? prev.v : 0;
+    if (g.lv && sl.some(function(x) { return gsId(x) === g.lv; })) return true;
+    if (sl.some(function(x) { return x.v > v && x.m.indexOf(me) < 0; })) return true;
+    return !!sl.length && sl[0].v > v && g.s.t > (Number(g.lt) || (prev && prev.t) || 0);
+  },
   // Después de aplicar: lista, nombre, si me sacaron (o volví), y los avisos en el chat
   _applied(g, applied, mine) {
     var self = this, me = this._me(), s = g.s, inNow = s.m.indexOf(me) >= 0;
@@ -442,27 +465,26 @@ export var groupAdminMethods = {
     g.name = s.n;
     if (this.ble && this.ble._outboxSig && typeof this.ble._outboxSoon === 'function') this.ble._outboxSoon('cambió un grupo'); // F-84b: a quien salió, que el teléfono no le mande lo que esperaba
     var by = applied[applied.length - 1].next.by, wasOut = !!(g.kicked || g.left), gone = false;
-    if (!inNow && mine) { g.left = true; g.lv = gsId(s); }   // mi propia salida: fuera, pero no «expulsado» (lv: cuál fue)
+    if (!inNow && mine) { g.left = true; g.lv = gsId(s); g.lt = s.t; }   // mi propia salida: fuera, pero no «expulsado» (lv: cuál fue)
     else if (!inNow && !g.left && !g.kicked) {
       // Expulsado (dueño 22-11, opción B): el grupo DESAPARECE de su lista (como al salir); solo un aviso de por qué.
       // Lo guardado no se borra: si lo vuelven a agregar, el grupo vuelve como estaba.
-      g.kicked = true; g.left = true; gone = true; delete g.kb;
+      g.kicked = true; g.left = true; gone = true; delete g.kb; g.inv = 0; delete g.invBy; delete g.invAt; // F-218: una invitación sin contestar se va con él
       if (!ocultoMudo(g.id)) _toast('🚫 ' + t('grp_n_you_out', 'Te expulsaron del grupo') + ' «' + g.name + '»');
     } else if (inNow && g.kicked && !applied.some(function(a) { return a.join; })) {
       // La expulsión perdió un cruce (o se deshizo): vuelvo a estar dentro
       g.kicked = false; g.left = false; delete g.lv;
       if (typeof self._invited === 'function') self._invited(g, by); // dueño 24-11: volver a entrar también es una invitación
       self._notice(g.id, by, '👥 ' + t('grp_n_you_in', 'Te agregaron al grupo'));
-    } else if (inNow && g.left && !g.kicked && !mine && g.lv && (g.sl || []).some(function(x) { return gsId(x) === g.lv; })) {
+    } else if (inNow && g.left && !g.kicked && !mine && this._meVuelven(g, applied[0].prev)) {
       // Auditoría 23-11 (G-O3): mi salida SIGUE en la cadena y un estado posterior me vuelve a meter: me agregaron otra vez (antes
       // se tomaba por una salida que perdió un cruce y se repetía en silencio: quien salió por su cuenta no podía volver)
-      g.left = false; delete g.lv;
+      g.left = false; delete g.lv; delete g.lt;
       if (typeof self._invited === 'function') self._invited(g, by); // dueño 24-11
       self._notice(g.id, by, '👥 ' + t('grp_n_you_in', 'Te agregaron al grupo'));
     } else if (inNow && g.left && !g.kicked && !mine) {
       // Salí yo y mi salida perdió un cruce con otro cambio: la repito sobre el estado de ahora (sin avisos aquí: ya no lo veo)
-      this._save();
-      if (this._throttle('L|' + g.id)) this.leaveSigned(g.id, true).catch(function(e) { console.warn('[GROUP] No se pudo repetir la salida de ' + g.id + ': ' + (e && e.message)); });
+      this._repiteSalida(g);
       return;
     }
     // Dueño 26-11 (3160: «al entrar alguien salen 3–4 avisos; con uno es suficiente»): UN aviso por teléfono. El que entra ve solo «Te
