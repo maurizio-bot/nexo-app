@@ -3,7 +3,7 @@ import { modoAviso } from './wifi_aviso.js'; // F-140
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
 import { _LOCALES, _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
-import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, stageDetrasPara, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
+import { segundaDisco } from './segunda_disco.js'; import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, stageDetrasPara, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64 } from '../vault/e2e_proto.js';
 import { ChatStream } from './chat_stream.js'; import { nfPone } from './sello_nombre.js'; import { archivoMudo, sinSalida } from './bloqueo.js';
 import { XS_ANTES, opCampos, opDeChat, opDesde, opRecorta, opSabe } from './adj_opciones.js';
@@ -313,7 +313,7 @@ export const ackFiles = {
     var olvida = function(todo) {
       todo = todo && puede;
       if (self._blobOut.get(fileId) !== rec) return;
-      if (todo) { if (typeof window !== 'undefined' && window.vaultSetMessageFields) window.vaultSetMessageFields(k, fileId, { resubeAt: Date.now() }).catch(function() {}); stageForget(fileId); self._blobOut.delete(fileId); } else { delete rec.to[k]; rec.rn = (rec.rn || 0) + 1; }
+      if (todo) { if (typeof window !== 'undefined' && window.vaultSetMessageFields) window.vaultSetMessageFields(k, fileId, { resubeAt: Date.now() }).catch(function() {}); stageForget(fileId); stageDetrasPara(fileId); segundaDisco(self.ble).quita(fileId); self._blobOut.delete(fileId); } else { delete rec.to[k]; rec.rn = (rec.rn || 0) + 1; }
       saveBlobOut(self._blobOut);
       console.log('[BLOB] ' + fileId + ' no le llegó a ' + k + ': ' + (todo ? 'se sube otra vez' : 'se le manda otra vez el aviso')); // i18n-ok: registro
     };
@@ -369,7 +369,7 @@ export const ackFiles = {
     self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, _progExtra(meta, 'NET'));
     console.log('[BLOB] ' + fileId + ' (' + type + ', ' + Math.round(data.length * 3 / 4 / 1024) + ' KB) → buzón de archivos: cifro una vez y subo trozos a los relés');
     var tUp = Date.now(); // 3081: velocidad de subida al buzón de archivos
-    var p = stageBlob(net, data, { resumeKey: fileId, onChunk: function(i, evId, urls) { if (typeof self.ble._outboxBigUp === 'function') self.ble._outboxBigUp(fileId, i, evId, urls); }, onProgress: function(i, n) { self._dispatchFileProgress(fileId, i, n, 'sending', Math.max(1, Math.round(95 * i / n)), _progExtra(meta, 'NET')); } }).then(function(res) {
+    var p = stageBlob(net, data, { resumeKey: fileId, disco: segundaDisco(self.ble), onChunk: function(i, evId, urls) { if (typeof self.ble._outboxBigUp === 'function') self.ble._outboxBigUp(fileId, i, evId, urls); }, onProgress: function(i, n) { self._dispatchFileProgress(fileId, i, n, 'sending', Math.max(1, Math.round(95 * i / n)), _progExtra(meta, 'NET')); } }).then(function(res) {
       try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('buzon', 'out', Math.round(data.length * 3 / 4), Date.now() - tUp); } catch (e) {}
       var rec = { expires: res.pointer.expires * 1000, rec: res.outRecord, ptr: res.pointer, to: {} };
       self._blobOut.set(fileId, rec); saveBlobOut(self._blobOut);
@@ -490,7 +490,7 @@ export const ackFiles = {
     if (who) rec.to[who] = 'delivered'; else Object.keys(rec.to).forEach(function(k) { rec.to[k] = 'delivered'; });
     var left = Object.keys(rec.to).filter(function(k) { return rec.to[k] !== 'delivered'; });
     if (left.length) { saveBlobOut(self._blobOut); console.log('[BLOB] ' + key + ' confirmado por ' + (who || '?') + '; faltan ' + left.length + ' destinatario(s)'); return; }
-    self._blobOut.delete(key); saveBlobOut(self._blobOut); stageDetrasPara(key); // ya lo tienen todos: la segunda copia no hace falta
+    self._blobOut.delete(key); saveBlobOut(self._blobOut); stageDetrasPara(key); segundaDisco(self.ble).quita(key); // ya lo tienen todos: la segunda copia no hace falta
     var net = self.ble && self.ble.net;
     if (rec.byRef || !net || !rec.rec || !rec.rec.sk || typeof net.blobDeleteEvent !== 'function') { console.log('[BLOB] ' + key + ' confirmado por todos' + (rec.byRef ? ' (por referencia: los trozos son de otro envío y caducan solos)' : '')); return; }
     try {

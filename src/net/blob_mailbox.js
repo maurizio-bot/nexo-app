@@ -202,7 +202,8 @@ export function stageAbsorb(key, ptr, done) {
 }
 // Dueño 27-12: LA SEGUNDA COPIA, DETRÁS DE LA PRIMERA. Con datos, las dos copias de cada trozo salían a la vez y, con la línea lenta, la foto
 // tardaba el doble en verse. Ahora sube una copia de todo, sale el aviso (que ya nombra el segundo relé) y detrás, de uno en uno, la segunda.
-// Cede a la primera copia de cualquier otro archivo y se para si el otro ya lo tiene (✓✓). Si se cierra NEXO a medias, queda la primera.
+// Cede a la primera copia de cualquier otro archivo y se para si el otro ya lo tiene (✓✓).
+// o.disco (segunda_disco.js): lo pendiente se apunta en el teléfono; si se cierra NEXO a medias o ningún otro relé la guarda, sale en otro momento.
 var DETRAS_MS = 1500, _detras = new Map(); // archivo → { para }
 export function stageDetrasPara(key) { var d = _detras.get(String(key)); if (d) d.para = true; return !!d; }
 // Al terminar la primera: qué trozos tienen una sola copia y a qué relé va la otra (se apunta ya en el puntero, para que el otro lo busque ahí)
@@ -215,28 +216,53 @@ function _detrasPlan(net, st) {
     return { i: c.i, u: u || '', tiene: tiene };
   });
 }
-async function _detrasSube(net, st, plan, key, o, tmo) {
-  var d = { para: false }, malos = [], hechos = 0; if (key) _detras.set(key, d);
+// Los trozos de la segunda copia, ya firmados (lo mismo que está en el primer relé: cifrado, sin la clave), al disco; de 20 en 20
+async function _detrasGuarda(net, st, plan, key, d, disco) {
+  try {
+    if (!(await disco.empieza(key, st.hash.slice(0, 16), st.exp, plan.map(function(x) { return [x.i, x.u, x.tiene]; })))) return;
+    for (var a = 0, n = 0; a < plan.length && !d.para; a += DETRAS_TANDA, n++) {
+      var l = [];
+      for (var x of plan.slice(a, a + DETRAS_TANDA)) l.push([x.i, st.una[x.i] === true ? (st.una[x.i] = await _stageEv(net, st, x.i)) : st.una[x.i]]);
+      if (!(await disco.tanda(key, n, l))) break;
+      if (a + DETRAS_TANDA >= plan.length) d.disco = true; // entera: lo que no salga ahora sale en otra apertura
+    }
+  } catch (e) { console.warn('[BLOB] segunda copia sin apuntar: ' + ((e && e.message) || e)); } // i18n-ok: registro
+}
+export var DETRAS_TANDA = 20;
+export function stageDetrasViva(key) { return _detras.has(String(key)); }
+/** Otra apertura de la app: lo que quedó en disco. ev(i) = el trozo guardado, o null (roto). false: ya está en marcha. */
+export function stageDetrasSigue(net, key, plan, ids, ev, opts) {
+  if (_detras.has(key) || !net || !net.blobCellUrls) return false;
+  var o = opts || {}, st = { una: {} }, d = { para: false, disco: true }; _detras.set(key, d);
+  plan.forEach(function(x) { st.una[x.i] = function() { return Promise.resolve(ev(x.i)).then(function(e) { return e && _eventId(e) === e.id && ids[x.i] === e.id ? e : null; }); }; });
+  var tmo = function() { return net.blobPublishMs ? net.blobPublishMs(10000) : 10000; };
+  return (net._blobDetras = Promise.resolve(net._blobDetras).then(function() { return _detrasSube(net, st, plan, key, o, tmo, d); }));
+}
+async function _detrasSube(net, st, plan, key, o, tmo, d) {
+  var malos = [], hechos = 0, quedan = 0;
   var pausa = function(ms) { return new Promise(function(res) { setTimeout(res, ms); }); };
   try {
-    await pausa(o.detrasMs || DETRAS_MS); // el aviso, primero
+    if (!d.para) await pausa(o.detrasMs || DETRAS_MS); // el aviso, primero
     for (var j = 0; j < plan.length; j++) {
-      var x = plan[j], ok = false;
+      var x = plan[j], ok = false, roto = false;
       for (var t0 = Date.now(); !ok && !d.para && Date.now() - t0 < (o.stallMs || STAGE_STALL_MS); ) {
         if (net._blobUps && net._blobUps.size) { t0 = Date.now(); await pausa(o.detrasMs ? 10 : 250); continue; }
         var u = x.u && malos.indexOf(x.u) < 0 ? x.u : net.blobCellUrls(1, [x.tiene].concat(malos))[0];
         if (!u) { malos = []; await pausa(o.retryMs || STAGE_RETRY_MS); continue; } // sin otro relé abierto ahora: se espera un poco
-        var ev = st.una[x.i] === true ? await _stageEv(net, st, x.i) : st.una[x.i];
+        var ev = st.una[x.i] === true ? await _stageEv(net, st, x.i) : typeof st.una[x.i] === 'function' ? await st.una[x.i]() : st.una[x.i];
+        if ((roto = !ev)) break; // el del disco no vale: queda su primera copia
         ok = !d.para && (await net.publishEach(ev, tmo(), { only: [u], enough: 1, graceMs: PUBLISH_GRACE_MS, graceX: 1 })).length > 0;
         if (!ok) malos.push(u);
       }
       if (d.para) break;
-      if (ok) hechos++;
+      if (ok) hechos++; else if (!roto) quedan++;
+      if (o.disco && (ok || roto)) o.disco.hecho(key, x.i);
+      if (!ok && !roto && d.disco) break; // ningún otro relé la guarda ahora: no se insiste, sale cuando vuelva internet o al abrir NEXO
       st.una[x.i] = null;
     }
     console.log('[BLOB] ' + (key || 'archivo') + ': segunda copia, ' + hechos + ' de ' + plan.length + ' trozos' + (d.para ? ' (ya le llegó: no hace falta más)' : '')); // i18n-ok: registro
-  } catch (e) { console.warn('[BLOB] segunda copia sin terminar: ' + ((e && e.message) || e)); } // i18n-ok: registro
-  finally { if (key && _detras.get(key) === d) _detras.delete(key); }
+  } catch (e) { if (d.disco) quedan++; console.warn('[BLOB] segunda copia sin terminar: ' + ((e && e.message) || e)); } // i18n-ok: registro
+  finally { if (key && _detras.get(key) === d) _detras.delete(key); if (o.disco && (d.para || !quedan)) await o.disco.quita(key); }
 }
 export function stageForget(key) { _stageCache.delete(String(key)); }
 export async function stageBlob(net, dataB64, opts) {
@@ -328,7 +354,10 @@ export async function stageBlob(net, dataB64, opts) {
   }
   } finally { ups.delete(upKey); if (net.gw && net.gw.mb) net.gw.mb.cierra(mbId); }
   var plan = net.blobCellUrls ? _detrasPlan(net, st) : [];
-  if (plan.length) net._blobDetras = Promise.resolve(net._blobDetras).then(function() { return _detrasSube(net, st, plan, rk, o, tmo); });
+  if (plan.length) {
+    var d = { para: false }, ya = rk && o.disco ? _detrasGuarda(net, st, plan, rk, d, o.disco) : null; if (rk) _detras.set(rk, d); // desde ya: el ✓✓ la para aunque espere su turno
+    net._blobDetras = Promise.resolve(net._blobDetras).then(function() { return ya; }).then(function() { return _detrasSube(net, st, plan, rk, o, tmo, d); });
+  }
   // 3151: el relé propio, primero en el puntero (el que recibe lo intenta antes que a los públicos)
   var own = net.ownRelayUrls ? net.ownRelayUrls() : [];
   if (own.length && relays.length > 1) {

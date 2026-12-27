@@ -97,6 +97,10 @@
    "re": "^nexo_grpw_[0-9A-Za-z_.-]{0,130}\\.json$"
   },
   {
+   "t": "segunda",
+   "re": "^nexo_segunda(_[0-9a-f]{12,16}_[0-9a-z]{1,12})?\\.json$"
+  },
+  {
    "t": "evid",
    "re": "^nexo_evid(_nx[0-9a-z]{8})?(\\.roto\\.[0-9]{1,16})?\\.json$"
   },
@@ -167,6 +171,8 @@
   "nexo_gavb_grabcd1234.json",
   "nexo_grpav_grabcd1234.json",
   "nexo_grpw_Ab.c_d-1.json",
+  "nexo_segunda.json",
+  "nexo_segunda_0123456789abcdef_12.json",
   "nexo_evid.json",
   "nexo_evid_nxabcd1234.json",
   "nexo_evida_nxabcd1234_0123456789abcdef.b64",
@@ -206,6 +212,8 @@
   "nexo_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json",
   "nexo_a..b.json",
   "nexo_grpw_a..b.json",
+  "nexo_segunda_0123456789ABCDEF_1.json",
+  "nexo_segunda_0123456789abcdef.json",
   "..",
   "nexo_x\\y.json",
   "",

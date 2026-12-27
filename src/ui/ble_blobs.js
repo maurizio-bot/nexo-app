@@ -1,6 +1,6 @@
 import { esNotas } from './notas.js'; // D-2
 import { rxClave } from '../core/id_autor.js';
-import { rxTrasGuardar, rxTandaEspera } from './rx_disco.js'; import { ptrGuarda, ptrQuita, ptrVuelve } from './ble_blobs_disco.js'; // S-29, F-73
+import { rxTrasGuardar, rxTandaEspera } from './rx_disco.js'; import { ptrGuarda, ptrQuita, ptrVuelve } from './ble_blobs_disco.js'; import { segundaVuelve } from './segunda_disco.js'; // S-29, F-73
 import { _normId, _vaultLoadMessages, _vaultAppendMessage, _safeDispatchEvent, _netNx, BLE_STATES, BT_FILE_MAX_CHARS, _isPathDev, _hasNativeMethod, _safeNativeCall } from './ble_helpers.js';
 import { pointerReusable, blobMailboxEligible, validatePointer, loadBlobSeen, _b64Bytes as _blobB64Bytes, saveBlobSeen, MAX_CONCURRENT as BLOB_MAX_CONCURRENT, fetchBlob, _fetchRetryDelay, loadCitaOut, loadCitaIn, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES, saveCitaOut, validateCita, saveCitaIn } from '../net/blob_mailbox.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
@@ -252,7 +252,7 @@ export const BLE_BLOB_METHODS = {
   // Volvió internet / un relé: reintentar ya lo que esperaba su turno
   _blobRetryNow() {
     var self = this;
-    ptrVuelve(self);
+    ptrVuelve(self); segundaVuelve(self);
     if (!self._blobIn || !self._blobIn.size) return;
     self._blobIn.forEach(function(j) { self._blobSenal(j, 'red'); });
     self._blobRunQueue();

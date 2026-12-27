@@ -47,6 +47,7 @@ object NombresWeb {
         "gavb" to """^nexo_gavb_gr[0-9a-z]{8}\.json$""",
         "grpav" to """^nexo_grpav_gr[0-9a-z]{8}\.json$""",
         "grpw" to """^nexo_grpw_[0-9A-Za-z_.-]{0,130}\.json$""",
+        "segunda" to """^nexo_segunda(_[0-9a-f]{12,16}_[0-9a-z]{1,12})?\.json$""",
         "evid" to """^nexo_evid(_nx[0-9a-z]{8})?(\.roto\.[0-9]{1,16})?\.json$""",
         "evida" to """^nexo_evida_nx[0-9a-z]{8}_[0-9a-f]{16}\.b64$"""
     )
@@ -65,7 +66,7 @@ object NombresWeb {
     }
 
     /** SEG-A 1b: de qué familia es (para el registro): una de estas palabras fijas o «otra»; nunca un trozo del nombre, que puede llevar un NEXO ID. */
-    private val FAMILIAS = setOf("att", "av", "avb", "evid", "evida", "fenix", "game", "gavb", "groups", "grpav", "grpw", "mios", "my", "prof", "psi", "ratchet", "relay", "stc", "stm", "status", "thumb", "vault", "wp")
+    private val FAMILIAS = setOf("att", "av", "avb", "evid", "evida", "fenix", "game", "gavb", "groups", "grpav", "grpw", "mios", "my", "prof", "psi", "ratchet", "relay", "segunda", "stc", "stm", "status", "thumb", "vault", "wp")
     fun clase(name: String): String = (Regex("^nexo_([a-z]{1,12})(?![a-z0-9])").find(name)?.groupValues?.get(1)?.takeIf { it in FAMILIAS } ?: "otra") + (if (name.endsWith("_copia.json")) "+copia" else if (name.contains("roto")) "+roto" else "")
 
     /** SEG-A etapa 2, APAGADA: se enciende solo con la sombra en 0 en diagnósticos reales de varios teléfonos y días. */
