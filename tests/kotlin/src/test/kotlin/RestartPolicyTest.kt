@@ -48,6 +48,19 @@ class RestartPolicyTest {
         assertFalse(RestartPolicy.configured(true, 0), "archivo vacío: no hay cuenta")
     }
 
+    // F-206: la alarma suena al cambiar el código del anuncio; con el mayor retraso de Android, aún dentro de la época de margen, y sin ser más
+    @Test fun laAlarmaSuenaAlCambiarElCodigo_sinSerMas() {
+        val e = 15 * 60_000L; var t = 7 * e + 400_000L; var n = 0; val fin = t + 96 * e
+        while (t < fin) {
+            val falta = com.nexo.ble.RidToken.nextChangeMs("a".repeat(64), 0L, t, 900L); val pide = RestartPolicy.nextAt(0L, falta)
+            assertEquals(falta + 1_000L, pide)
+            val suena = t + pide + pide * 3 / 4; assertTrue(suena - (t + falta) < e, "fuera del margen del otro: ${suena - t - falta}")
+            t = suena; n++
+        }
+        assertTrue(n <= 97, "$n alarmas en un día")
+        assertEquals(e, RestartPolicy.nextAt(0L, -1L)); assertEquals(e, RestartPolicy.nextAt(0L, e + 1))
+    }
+
     @Test fun alarmaInexactaCadaQuinceMinutos() {
         assertEquals(15 * 60_000L, RestartPolicy.INTERVAL_MS)
         assertEquals(1_000L + 15 * 60_000L, RestartPolicy.nextAt(1_000L))

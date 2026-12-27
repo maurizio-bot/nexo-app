@@ -40,7 +40,9 @@ object RestartPolicy {
     // despertares y, en reposo profundo (Doze), la deja para su ventana de mantenimiento. Con NEXO viva solo se reprograma
     // (mirar si existe un archivo y volver a poner la alarma): casi gratis. Solo hace trabajo de verdad cuando NEXO estaba muerta.
     const val INTERVAL_MS = 15 * 60_000L
-    fun nextAt(nowElapsedMs: Long): Long = nowElapsedMs + INTERVAL_MS
+    // F-206: [cambioMs] = lo que falta para que cambie el código del anuncio Bluetooth (-1: no cambia). La misma alarma suena entonces y lo
+    // renueva: siguen siendo unas 96 al día. Con lo que Android la puede retrasar (3/4 del plazo) cae dentro de la época de margen del otro
+    fun nextAt(nowElapsedMs: Long, cambioMs: Long = -1L): Long = nowElapsedMs + if (cambioMs in 1L..INTERVAL_MS) cambioMs + 1_000L else INTERVAL_MS
 
     // Solo con NEXO configurada en el teléfono: hay NEXO ID guardado. Es el archivo que escribe la app al crear o recuperar la
     // cuenta (ble_helpers.js _saveNexoIdToVault, fenix.js; cifrado en reposo: aquí solo se mira que exista y no esté vacío). Ni el

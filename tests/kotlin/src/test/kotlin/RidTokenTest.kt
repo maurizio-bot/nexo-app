@@ -35,4 +35,12 @@ class RidTokenTest {
         assertEquals(RidToken.epoch(now, epochS) + 1, RidToken.epoch(now + next, epochS))
         assertEquals(-1L, RidToken.nextChangeMs(null, 0, now, epochS))
     }
+
+    // F-206: lo que quedó en el aire con el teléfono dormido
+    @Test fun codigoViejo_soloSiYaNoEsElQueToca() {
+        val k = "ab".repeat(32); val t = 900_000L * 1000; val a = com.nexo.ble.RidToken.advertised("NX1", k, 0L, t, 900L)
+        fun v(x: String?, ms: Long, hasta: Long = 0L) = com.nexo.ble.RidToken.viejo(x, "NX1", k, hasta, ms, 900L)
+        kotlin.test.assertEquals(listOf(false, true, false), listOf(v(a, t + 899_000), v(a, t + 900_000), v(null, t + 900_000)))
+        kotlin.test.assertEquals(listOf(false, true), listOf(v("NX1", t, t + 5), v("NX1", t + 5, t + 5))) // «Agregar» acabó: fuera el NEXO ID
+    }
 }
