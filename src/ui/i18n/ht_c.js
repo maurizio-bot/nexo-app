@@ -172,4 +172,11 @@ export default {
   senal_quitara: "Mak ou ap retire tou.",
   senal_quito: "Mak ou retire.",
   call_bt_weak: "Siyal ou fèb",
+  find_uwb_at: "{name} a {d} de ou",
+  find_uwb_front: "Tou dwat devan w",
+  find_uwb_right: "Sou bò dwat ou",
+  find_uwb_left: "Sou bò goch ou",
+  find_uwb_back: "Dèyè w",
+  find_uwb_hint_dir: "Kenbe telefòn nan dwat, tankou w ap pran yon foto.",
+  find_uwb_hint_m: "Vire dousman epi gade si distans lan ap bese.",
 };

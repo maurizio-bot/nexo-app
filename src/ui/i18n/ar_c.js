@@ -180,4 +180,11 @@ export default {
   senal_quitara: "ستُزال علامتك أيضًا.",
   senal_quito: "أُزيلت علامتك.",
   call_bt_weak: "إشارتك ضعيفة",
+  find_uwb_at: "{name} على بُعد {d}",
+  find_uwb_front: "أمامك مباشرة",
+  find_uwb_right: "إلى يمينك",
+  find_uwb_left: "إلى يسارك",
+  find_uwb_back: "خلفك",
+  find_uwb_hint_dir: "أمسك الهاتف بشكل مستقيم كأنك تلتقط صورة.",
+  find_uwb_hint_m: "استدر ببطء وانظر إن كانت المسافة تقل.",
 };

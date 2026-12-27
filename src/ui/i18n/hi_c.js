@@ -180,4 +180,11 @@ export default {
   senal_quitara: "आपका चिह्न भी हट जाएगा।",
   senal_quito: "आपका चिह्न हटा दिया गया।",
   call_bt_weak: "आपका सिग्नल कमज़ोर है",
+  find_uwb_at: "{name} {d} दूर है",
+  find_uwb_front: "ठीक सामने",
+  find_uwb_right: "आपके दाईं ओर",
+  find_uwb_left: "आपके बाईं ओर",
+  find_uwb_back: "आपके पीछे",
+  find_uwb_hint_dir: "फ़ोन को सीधा पकड़ें, जैसे फ़ोटो लेते समय।",
+  find_uwb_hint_m: "धीरे-धीरे घूमें और देखें कि दूरी कम होती है या नहीं।",
 };

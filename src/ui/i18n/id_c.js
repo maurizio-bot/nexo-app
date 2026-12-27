@@ -180,4 +180,11 @@ export default {
   senal_quitara: "Tandamu juga akan dicabut.",
   senal_quito: "Tandamu sudah dicabut.",
   call_bt_weak: "Sinyalmu lemah",
+  find_uwb_at: "{name} berjarak {d}",
+  find_uwb_front: "Lurus di depan",
+  find_uwb_right: "Di sebelah kananmu",
+  find_uwb_left: "Di sebelah kirimu",
+  find_uwb_back: "Di belakangmu",
+  find_uwb_hint_dir: "Pegang ponsel tegak, seperti saat memotret.",
+  find_uwb_hint_m: "Berputarlah perlahan dan lihat apakah jaraknya berkurang.",
 };

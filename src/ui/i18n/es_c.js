@@ -181,4 +181,11 @@ export default {
   senal_quitara: "También se quitará tu señal.",
   senal_quito: "Se quitó tu señal.",
   call_bt_weak: "Tienes una señal débil",
+  find_uwb_at: "{name} está a {d}",
+  find_uwb_front: "De frente",
+  find_uwb_right: "A tu derecha",
+  find_uwb_left: "A tu izquierda",
+  find_uwb_back: "Detrás de ti",
+  find_uwb_hint_dir: "Lleva el teléfono derecho, como para tomar una foto.",
+  find_uwb_hint_m: "Gira despacio y mira si baja la distancia.",
 };

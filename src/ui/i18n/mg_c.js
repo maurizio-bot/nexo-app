@@ -170,4 +170,11 @@ export default {
   senal_quitara: "Hesorina koa ny marikao.",
   senal_quito: "Nesorina ny marikao.",
   call_bt_weak: "Malemy ny signal-nao",
+  find_uwb_at: "{d} miala aminao i {name}",
+  find_uwb_front: "Eo anoloanao indrindra",
+  find_uwb_right: "Eo ankavananao",
+  find_uwb_left: "Eo ankavianao",
+  find_uwb_back: "Ao ambadikao",
+  find_uwb_hint_dir: "Tazony mijoro ny finday, toy ny haka sary.",
+  find_uwb_hint_m: "Mihodìna moramora ary jereo raha mihena ny elanelana.",
 };

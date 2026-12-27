@@ -71,6 +71,11 @@
     <!-- Instalar una APK recibida por chat (Android pide permitirlo la primera vez) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- D-19 (dueño 27-12): metros y flecha en «Buscar a…» del modo concierto, por UWB (Android 16). Se pide al entrar al modo. La de la
+         TIENDA va sin él (src/release/AndroidManifest.xml) -->
+    <uses-permission android:name="android.permission.RANGING" />
+
+    <uses-feature android:name="android.hardware.uwb" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
     <!-- B.2.10: Wi-Fi Aware solo si el teléfono lo tiene (la app lo mira con FEATURE_WIFI_AWARE); no deja fuera a nadie en la tienda -->
     <uses-feature android:name="android.hardware.wifi.aware" android:required="false" />

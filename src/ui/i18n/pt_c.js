@@ -180,4 +180,11 @@ export default {
   senal_quitara: "O seu sinal também será retirado.",
   senal_quito: "O seu sinal foi retirado.",
   call_bt_weak: "Seu sinal está fraco",
+  find_uwb_at: "{name} está a {d} de você",
+  find_uwb_front: "À sua frente",
+  find_uwb_right: "À sua direita",
+  find_uwb_left: "À sua esquerda",
+  find_uwb_back: "Atrás de você",
+  find_uwb_hint_dir: "Segure o telefone em pé, como para tirar uma foto.",
+  find_uwb_hint_m: "Gire devagar e veja se a distância diminui.",
 };

@@ -180,4 +180,11 @@ export default {
   senal_quitara: "Deine Meldung wird auch zurückgenommen.",
   senal_quito: "Deine Meldung wurde zurückgenommen.",
   call_bt_weak: "Dein Signal ist schwach",
+  find_uwb_at: "{name} ist {d} entfernt",
+  find_uwb_front: "Geradeaus",
+  find_uwb_right: "Rechts von dir",
+  find_uwb_left: "Links von dir",
+  find_uwb_back: "Hinter dir",
+  find_uwb_hint_dir: "Halte das Telefon aufrecht, wie beim Fotografieren.",
+  find_uwb_hint_m: "Dreh dich langsam und schau, ob die Entfernung kleiner wird.",
 };

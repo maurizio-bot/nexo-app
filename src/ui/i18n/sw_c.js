@@ -170,4 +170,11 @@ export default {
   senal_quitara: "Alama yako pia itaondolewa.",
   senal_quito: "Alama yako imeondolewa.",
   call_bt_weak: "Mawimbi yako ni dhaifu",
+  find_uwb_at: "{name} yuko umbali wa {d}",
+  find_uwb_front: "Mbele yako moja kwa moja",
+  find_uwb_right: "Kulia kwako",
+  find_uwb_left: "Kushoto kwako",
+  find_uwb_back: "Nyuma yako",
+  find_uwb_hint_dir: "Shika simu wima, kama unapopiga picha.",
+  find_uwb_hint_m: "Geuka polepole uone kama umbali unapungua.",
 };

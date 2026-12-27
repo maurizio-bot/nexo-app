@@ -32,7 +32,7 @@ var _seeking = new Map();  // a quién busco yo: nx → { g, until }
 var _early = [];           // acciones de un grupo que aún no conozco: { from, act, at }
 var _geo = null;           // mi ubicación mientras me buscan: { stop, me }
 // 02-12 (diagnóstico): cuentas desde que se abrió la app; salen en una línea del ESTADO (window.__nexoCCDiag)
-var _st = { seeks: 0, locIn: 0, locNat: 0, locTarde: 0, sinLoc: 0, natBad: 0 };
+var _st = { seeks: 0, locIn: 0, locNat: 0, sinLoc: 0 };
 var _locAt = new Map();    // nx → cuándo le mandé mi ubicación
 var _timer = null;
 
@@ -129,7 +129,7 @@ export function ccNativeLoc(from, ccl) {
   if (!c || !B64K.test(c.k || '') || !_seeking.has(nx)) return Promise.resolve(false);
   return ccOpenLoc(c.k, gid, nx, _me(), ccl.substring(i + 1)).then(function(s) {
     var o = null; try { o = s && JSON.parse(s); } catch (e) {}
-    if (!o || typeof o.la !== 'number' || typeof o.lo !== 'number') { _st.natBad++; return false; }
+    if (!o || typeof o.la !== 'number' || typeof o.lo !== 'number') return false;
     ccOnAction(nx, { g: gid, op: 'loc', la: o.la, lo: o.lo, ac: Number(o.ac) || 0, ts: Number(o.ts) || Date.now(), ag: o.ag, _nat: 1 });
     return true;
   });
@@ -335,7 +335,7 @@ export function ccOnAction(sender, act) {
       if (!sk.n) console.log('[CC] Primera ubicación de ' + nx + ' a los ' + Math.round((now - (sk.t0 || now)) / 100) / 10 + ' s de buscarlo' + (act._nat ? ' (la mandó su teléfono con la app oculta)' : ' (la mandó su app)') + ', precisión ' + Math.round(Number(act.ac) || 0) + ' m'); // i18n-ok: registro
       sk.n = (sk.n || 0) + 1;
       _emit({ g: gid, loc: nx });
-    } else if (!sk) _st.locTarde++;
+    }
     return;
   }
   if (op === 'uwb') { if (_uwbImpl) _uwbImpl(nx, gid, act); return; } // D-19 (uwb_cerca.js, apagado)
@@ -358,9 +358,14 @@ var _geoImpl = null; // geoWatch de find_ui.js (lo registra al cargar: evita el 
 var _geoAsk = null; // geoAsk de find_ui.js: pide el permiso de ubicación «mientras se usa» al ENTRAR al modo (opción B del dueño)
 export function ccSetGeo(fn, ask) { _geoImpl = fn; if (ask) _geoAsk = ask; }
 var _uwbImpl = null; // D-19: uwb_cerca.js (lo registra al cargar: evita el ciclo de módulos)
-export function ccSetUwb(fn) { _uwbImpl = fn; }
+var _uwbAsk = null, _uwbDiag = null; // su permiso, al entrar al modo, y su parte de la línea del diagnóstico
+export function ccSetUwb(fn, ask, diag) { _uwbImpl = fn; _uwbAsk = ask || null; _uwbDiag = diag || null; }
 export function ccUwbSend(nx, gid, o) { return _send(nx, Object.assign({ g: gid, op: 'uwb' }, o)); }
-function _askLoc() { if (_geoAsk) { try { Promise.resolve(_geoAsk()).then(_nativeSync, _nativeSync); } catch (e) {} } }
+// Los permisos del modo, uno detrás de otro (Android no enseña dos preguntas a la vez): ubicación y, si el teléfono mide, distancia
+function _askLoc() {
+  var u = function() { if (_uwbAsk) return _uwbAsk(); };
+  try { Promise.resolve(_geoAsk ? _geoAsk().then(_nativeSync, _nativeSync) : null).then(u, u).catch(function() {}); } catch (e) {}
+}
 function _geoCheck() {
   var need = ccSoughtBy().length > 0;
   if (need && !_geo && _geoImpl) {
@@ -402,7 +407,7 @@ export function installConcierto() {
     var now = Date.now(), gs = ccGroups(now) || [], sb = ccSoughtBy();
     var sk = 0; _seeking.forEach(function(s) { if (s.until > now) sk++; });
     if (!gs.length && !_st.seeks && !_st.locIn) return '';
-    return 'Modo concierto: activo en ' + gs.length + ' grupo(s) · me buscan ' + sb.length + ' · busco a ' + sk + ' · desde que abrí: búsquedas ' + _st.seeks + ', ubicaciones recibidas ' + _st.locIn + ' (' + _st.locNat + ' de su teléfono con la app oculta), sin ubicación a los 45 s ' + _st.sinLoc + ', llegadas sin estar buscando ' + _st.locTarde + ', del nativo que no abrieron ' + _st.natBad; // i18n-ok: diagnóstico
+    return 'Modo concierto: activo en ' + gs.length + ' grupo(s) · me buscan ' + sb.length + ' · busco a ' + sk + ' · desde que abrí: búsquedas ' + _st.seeks + ', ubicaciones recibidas ' + _st.locIn + ' (' + _st.locNat + ' de su teléfono con la app oculta), sin ubicación a los 45 s ' + _st.sinLoc + '' + (_uwbDiag ? _uwbDiag() : ''); // i18n-ok: diagnóstico
   };
   window.__nexoCCLoc = ccNativeLoc; // la ubicación del nativo del buscado (net_link._deliver, ble_receive): sin ciclo de módulos
   window.addEventListener('nexo:groups', function(e) {

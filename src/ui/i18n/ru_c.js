@@ -180,4 +180,11 @@ export default {
   senal_quitara: "Твоя отметка тоже будет снята.",
   senal_quito: "Твоя отметка снята.",
   call_bt_weak: "У тебя слабый сигнал",
+  find_uwb_at: "{name}: {d} от вас",
+  find_uwb_front: "Прямо перед вами",
+  find_uwb_right: "Справа от вас",
+  find_uwb_left: "Слева от вас",
+  find_uwb_back: "Позади вас",
+  find_uwb_hint_dir: "Держите телефон прямо, как будто делаете фото.",
+  find_uwb_hint_m: "Медленно поворачивайтесь и смотрите, уменьшается ли расстояние.",
 };

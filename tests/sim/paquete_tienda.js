@@ -44,6 +44,7 @@ const C = [
   ['tienda_actualizador_nativo', 'revisa_paquete.py', { aab: true, libs: [], dex: BIEN + CON }, false, /apkNotOurs/],
   ['tienda_actualizador_web', 'revisa_paquete.py', { aab: true, libs: [], dex: BIEN, js: 'pl.updateInstall({})' }, false, /updateInstall/],
   ['tienda_permiso', 'revisa_paquete.py', { aab: true, libs: [], dex: BIEN, permisos: ['android.permission.REQUEST_INSTALL_PACKAGES'] }, false, /REQUEST_INSTALL_PACKAGES/],
+  ['tienda_medir', 'revisa_paquete.py', { aab: true, libs: [], dex: BIEN, permisos: ['android.permission.RANGING'] }, false, /RANGING/], // D-19: solo en la de GitHub
   ['tienda_ubicacion', 'revisa_paquete.py', { aab: true, libs: [], dex: BIEN, tipo: '0x98' }, false, /BleService/],
   ['tienda_otro_paquete', 'revisa_paquete.py', { aab: true, libs: [], dex: BIEN, paq: 'com.nexo.app' }, false, /com\.nexo\.app/],
   ['siempre_bien', 'revisa_paquete.py', { libs: [], dex: BIEN + CON, js: 'pl.updateCheck({}) pl.updateInstall({})' }, true, /actualizador/],

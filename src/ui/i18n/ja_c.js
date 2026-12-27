@@ -180,4 +180,11 @@ export default {
   senal_quitara: "あなたの印も外れます。",
   senal_quito: "あなたの印を外しました。",
   call_bt_weak: "電波が弱くなっています",
+  find_uwb_at: "{name}さんまで{d}",
+  find_uwb_front: "正面です",
+  find_uwb_right: "あなたの右側",
+  find_uwb_left: "あなたの左側",
+  find_uwb_back: "あなたの後ろ",
+  find_uwb_hint_dir: "写真を撮るときのように、スマホをまっすぐ立てて持ってください。",
+  find_uwb_hint_m: "ゆっくり回って、距離が縮まるか見てください。",
 };
