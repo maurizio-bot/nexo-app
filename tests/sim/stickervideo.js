@@ -81,11 +81,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const stickerEls = (p) => Array.from(p.win.document.querySelectorAll('#messages-container .msg-sticker'));
   const VID = A.win.NEXO_makeStickerVideo({ start: 0, len: 1 });
   // V1
-  const V = A.win.__nexoIsValidStickerVid, CT = A.win.__nexoClampTrim;
+  const V = A.win.__nexoIsValidStickerVid;
   r.V1_valida = typeof V === 'function' && V(VID) === true && V('data:video/mp4;base64,AAAAIGZ0eXBpc29t') === false && V('<video src=x onerror=alert(1)>') === false
     && V('data:video/webm;base64,' + 'A'.repeat(160000)) === false;
-  r.V1_tramo = typeof CT === 'function' ? [CT(12, 9, 5), CT(2.4, 0, 5), CT(30, 0, 9)].map((x) => x.start + '+' + x.len).join(' ') : null;
-  r.V1_tramo_ok = r.V1_tramo === '7+5 0+2.4 0+5';
   // Emparejar
   A.win.bleInterface.togglePanel(); const ok = await addFound(A, 'B'); A.win.bleInterface.togglePanel();
   if (!ok) { console.log('STICKERVIDEO ' + JSON.stringify(Object.assign(r, { resultado: 'FALLO', error: 'no empareja' }))); process.exit(1); }
@@ -93,9 +91,13 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const openAny = async (p, names) => { for (const n of names) if (await openChatWith(p, n)) return true; return false; };
   await openAny(A, ['B', 'Tester']); await sendText(A, 'hola B'); await sleep(2500);
   // V2: editor
-  A.win.__nexoOpenStickerEditor(id('B'), A.win.__nexoSendSticker);
-  await sleep(400);
+  // por donde lo abre la persona: + → Sticker → Crear (el editor se carga ahí, no al abrir la app: abreligero.js L6)
   const q = (s) => A.win.document.querySelector(s);
+  click(A.win, q('#attach-menu [data-type="sticker"]')); await sleep(700); click(A.win, q('.sticker-create'));
+  for (let i = 0; i < 100 && !q('#stedit-cancel'); i++) await sleep(100);
+  const CT = A.win.__nexoClampTrim;
+  r.V1_tramo = typeof CT === 'function' ? [CT(12, 9, 5), CT(2.4, 0, 5), CT(30, 0, 9)].map((x) => x.start + '+' + x.len).join(' ') : null;
+  r.V1_tramo_ok = r.V1_tramo === '7+5 0+2.4 0+5';
   r.V2_boton_video = !!q('#stedit-pick-vid');
   if (r.V2_boton_video) {
     click(A.win, q('#stedit-pick-vid'));

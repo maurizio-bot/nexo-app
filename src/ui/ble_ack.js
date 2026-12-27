@@ -731,7 +731,7 @@ export class BleAckSystem {
         if (entry.retries < maxR) {
           entry.retries++;
           console.warn('[BleAckSystem] Envio nativo fallo msgId=' + entry.msgId + ', reintento ' + entry.retries + '/' + maxR + ' DIAG ' + (err && err.code) + ' ' + (err && err.message) + ' dev=' + entry.deviceId);
-          setTimeout(function() { if (entry.vuelta === vuelta) self._doSend(entry); }, delay);
+          clearTimeout(entry.reint); entry.reintV = vuelta; entry.reint = setTimeout(function() { self._reintenta(entry); }, delay);
         } else {
           self.pendingAcks.delete(entry.msgId);
           entry.reject(err);
@@ -740,6 +740,13 @@ export class BleAckSystem {
           if (!entry.quiet) self._dispatchStatus(entry.msgId, 'pending');
         }
       });
+  }
+  // F-11b (27-12): al volver la red, el primer reintento que toca se lleva por delante los que se escribieron ANTES al mismo contacto y aún esperaban su
+  // turno (fallaron una vez más y su espera es más larga): si no, el primero que se escribió llegaba el último. pendingAcks va en orden de escritura.
+  _reintenta(entry) {
+    var self = this, van = [];
+    if (_isNetDevice(entry.deviceId)) { var ya = false; this.pendingAcks.forEach(function(x) { if (x === entry) ya = true; if (!ya && x.reint && x.deviceId === entry.deviceId) van.push(x); }); if (!ya) van = []; }
+    van.concat(entry).forEach(function(x) { clearTimeout(x.reint); x.reint = null; if (x.vuelta === x.reintV) self._doSend(x); });
   }
   // 02-12: la espera del acuse por Bluetooth aprende lo que tarda cada enlace (_btIsBt/_btRttNote/_btAckWait en ble_ack_bt.js)
   _onAckTimeout(msgId) {

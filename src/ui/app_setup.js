@@ -21,7 +21,6 @@ import { _renderMessage, _updateMessageStatus, _updateMessageStorageStatus, armS
 import { _failStatus } from './ble_helpers.js'; import { textoDeGrupo, instalaMenciones } from './menciones.js'; // D-1
 import { haptic } from './haptics.js'; // NEXO Touch (2968): confirm al enviar, reject si falla de verdad
 import { openStickerPicker, isValidStickerImg, isValidStickerVid } from './stickers.js';
-import { openStickerEditor } from './sticker_editor.js';
 import { openTttForContact } from './ttt.js';
 import { openGamePicker } from './game_menu.js';
 import { programarEscrito } from './programados_ui.js'; // D-5
@@ -102,7 +101,7 @@ export function _bindAttachmentHandlers() {
       else if (type === 'cobro') _handleCobro();
       else if (type === 'poll') openPollSheet(); // 3361
       else if (type === 'contact') _handleShareContacts();
-      else if (type === 'sticker') { _closeAttachMenu(); var _scid = _getCurrentContactId(); openStickerPicker(_scid, _sendStickerTo, function() { openStickerEditor(_scid, _sendStickerTo); }); }
+      else if (type === 'sticker') { _closeAttachMenu(); var _scid = _getCurrentContactId(); openStickerPicker(_scid, _sendStickerTo, function() { import('./sticker_editor.js').then(function(m) { m.openStickerEditor(_scid, _sendStickerTo); }).catch(function(e) { console.warn('[STICKER] El editor no cargó: ' + (e && e.message)); }); }); }
       else if (type === 'ttt') { _closeAttachMenu(); openTttForContact(_getCurrentContactId()); } // compat: por si quedó algún item viejo
       else if (type === 'games') { _closeAttachMenu(); openGamePicker(_getCurrentContactId()); } // salón de juegos (game_menu.js)
       else if (type === 'programar') { _closeAttachMenu(); programarEscrito(_tomaEscrito, _vaciaCaja); } // D-5
