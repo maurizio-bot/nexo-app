@@ -505,7 +505,7 @@ export const bleStartup = {
     // apuntada como anónima y a los 60 s se cerraba «sin uso» con mensajes para él. Al estar listo, ya se sabe quién es.
     if (this.relay && typeof this.relay.identify === 'function') { try { this.relay.identify(deviceId, nexoId); } catch (e) {} }
     if (this.relay) this.relay.onLinkChange();
-    try { if (typeof this._dormidoVida === 'function') this._dormidoVida(_normId(nexoId), 'peer_ready'); } catch (e) {} // Z dormido d5: su app saludó
+    try { if (typeof this._dormidoVida === 'function') this._dormidoVida(_normId(nexoId), 'peer_ready'); this._suAppVuelve(_normId(nexoId), 'enlace Bluetooth', false); } catch (e) {} // Z dormido d5: su app saludó; F-217: también saluda su nativa: una prueba
     this._resendRelayedDirect(nexoId, deviceId);
     this._processPendingMessages(deviceId);
     this._colaSinDueno(ndPeer, _normId(nexoId));

@@ -205,7 +205,8 @@ export const BLE_JUMP_METHODS = {
     var ids = [], gone = false, now = Date.now();
     self._relayedOut.forEach(function(v, id) {
       if (now - v.ts > RO_TTL_MS) { self._relayedOut.delete(id); gone = true; }
-      else if (v.nx === nx && !(v.d && now - v.d < 3000)) ids.push(id);
+      // F-217: a quien duerme, lo que ya se le reenvió directo no se repite en cada aviso de enlace: 1, 2, 4… 30 min, o ya al despertar (_suAppVuelve)
+      else if (v.nx === nx && !(v.d && now - v.d < (v.dn && self._duermeSuApp(nx) ? Math.min(1800000, 60000 * Math.pow(2, v.dn - 1)) : 3000))) ids.push(id);
     });
     if (gone) self._relayedOutSave();
     if (!ids.length) return;
@@ -234,7 +235,7 @@ export const BLE_JUMP_METHODS = {
         if (m.attachmentType && !m.attachmentPayload) return;
         // 07-12: sigue apuntado hasta el ✓✓ (si la app se cierra a medio reenvío, al volver se rescata otra vez); la marca del reenvío
         // (d, solo en memoria) evita repetirlo en los próximos 3 s (varios «listo» seguidos del mismo enlace)
-        var ro = self._relayedOut.get(id); if (ro) { ro.d = Date.now(); }
+        var ro = self._relayedOut.get(id); if (ro) { ro.d = Date.now(); ro.dn = Math.min((ro.dn || 0) + 1, 6); }
         console.log('[JUMP] ' + id + ' salió por un puente sin ✓✓: se reenvía directo a ' + nx);
         // Como al enviarlo: fotos, vídeos y archivos como archivo; nota de voz, ubicación… como texto con el adjunto
         // dentro (antes la nota de voz salía como archivo); y a quién va (ronda 2766)

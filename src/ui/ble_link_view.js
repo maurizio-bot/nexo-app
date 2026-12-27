@@ -209,6 +209,25 @@ export var BLE_LINK_VIEW_METHODS = {
     return n;
   },
 
+  /** F-217: ¿consta que su app duerme y solo contesta su teléfono? */
+  _duermeSuApp(nx) {
+    var bo = this._resendBackoff && this._resendBackoff.get(nx);
+    try { return !!((bo && bo.dormido) || (this.lan && this.lan.sinApp(nx))); } catch (e) { return false; }
+  },
+  /** F-217: lo suyo ya se probó y espera a que su app despierte (_resendPendingMessages, bo.espera). Señales: contesta la comprobación del Wi-Fi,
+   *  aparece por internet, o hay enlace nuevo con él. app = es su app (sale todo ya); si no, otra prueba. */
+  _suAppVuelve(nx, senal, app) {
+    var map = this._resendBackoff, bo = map && map.get(nx);
+    if (app && this._relayedOut) this._relayedOut.forEach(function(v) { if (v.nx === nx) { v.d = 0; v.dn = 0; } });
+    var dev = app && this._relayedOut && this._relayedOut.size && this._resolveDeviceIdForNexoId(nx, false, 'text');
+    if (dev) this._resendRelayedDirect(nx, dev);
+    if (!bo || !bo.espera) return;
+    if (bo.timer) clearTimeout(bo.timer);
+    if (app) map.delete(nx); else { bo.timer = null; bo.until = 0; }
+    console.log('[BLEInterface] ' + nx + ': ' + senal + ': sale lo que esperaba'); // i18n-ok: registro
+    this._avisar(nx, 'app_vuelve', 0);
+  },
+
   /** El nativo dio por perdido un enlace de ese contacto y dice por qué. El estado lo pone el repaso (`_linkReconcile`) con este motivo. */
   _linkLost(nx, why) {
     var isNx = /^nx[0-9a-z]{8}$/.test(nx);
