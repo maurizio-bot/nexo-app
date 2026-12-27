@@ -165,7 +165,8 @@ function _hintFree() {
   // sin ninguno no hay nada que ver deslizando, y abajo están las tarjetas para empezar. Espera al primer contacto (o a la próxima vez).
   var ev = document.getElementById('main-contacts-empty-msg');
   if (ev && ev.classList.contains('visible')) return false;
-  return !!b && !_open && !_anim && !_g && !b.classList.contains('chat-view-active') && !(bp && bp.classList.contains('active')) && !!document.getElementById('contacts-view') &&
+  // F-199: «Agregar» ya cerrado tarda 0,3 s en irse de la pantalla: en ese rato la pista salía debajo y gastaba ahí su única vez
+  return !!b && !_open && !_anim && !_g && !b.classList.contains('chat-view-active') && !(bp && (bp.classList.contains('active') || bp.getBoundingClientRect().right > 1)) && !!document.getElementById('contacts-view') &&
     // 29-11 (revisión de capas): también la pantalla del nombre de un teléfono nuevo y cualquier ventana modal: el aviso salía DEBAJO de
     // ellas, se daba por visto y el usuario nunca lo veía
     !document.querySelector('#nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #nexo-permisos, #estado-overlay, #nexo-profile-sheet, #nexo-settings-sheet, #fullscreen-media-overlay, [aria-modal="true"]') && document.visibilityState !== 'hidden';
