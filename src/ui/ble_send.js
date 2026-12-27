@@ -439,7 +439,7 @@ export const BLE_SEND_METHODS = {
 
   sendChatMessage(deviceUUID, content, messageId, seq) {
     if (esNotas(deviceUUID)) return Promise.resolve(); // D-2: una nota para mí se queda en este teléfono
-    var self = this, ackY = self.ackSystem; if (self.net && self.net._oida) self.net._oidaManda('un envío'); // F-212: escuchaba solo el teléfono // i18n-ok: registro
+    var self = this, ackY = self.ackSystem; if (self.net && self.net._oida && !self.net._oidaChico(content)) self.net._oidaManda('un envío'); // F-212: escuchaba solo el teléfono; lo chico sale por él // i18n-ok: registro
     var sinYo = ackY && ackY._sinMyNx && ackY._sinMyNx(function() { return self.sendChatMessage(deviceUUID, content, messageId, seq); }, messageId);
     if (sinYo) return sinYo; // F-ROTID2: el camino, el puente y el cifrado necesitan mi ID
     return new Promise(function(resolve, reject) {

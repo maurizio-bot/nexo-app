@@ -293,7 +293,7 @@ class NetBg(
     fun guardadoForApp(red: Long, trozos: Long, quedan: Set<String> = emptySet()) { try { spool?.guardado(trozos, quedan); keep?.guardado(red, quedan) } catch (e: Throwable) { } }
     // 3205: los relés soltados con datos a los que aún no se les pidió lo suyo (url → desde cuándo, ms) pasan a la app al volver ella
     // (netBgDrain): stop() los guarda aquí antes de olvidarlos, y los que sigan pendientes al recoger (si recoge antes de parar) también.
-    private val gapsForApp = HashMap<String, Long>(); internal val oido = NetBgOido(); internal val escucha = NetBgEscucha(); private fun mira() = escucha.mira { synchronized(lock) { if (running) relays.values.filter { it.oyeTodo() }.map { it.url } else emptyList() } }; internal fun oidoForApp() = synchronized(lock) { oido.entrega(if (running) relays.values else emptyList(), since) } // F-215; quien tiene el reloj atrasado:
+    private val gapsForApp = HashMap<String, Long>(); internal val oido = NetBgOido(); internal val escucha = NetBgEscucha(); internal val salida = NetBgSalida(); internal fun publicaDeLaApp(nx: String, ev: JSONObject, fin: (Boolean) -> Unit) = if (!running || contacts.none { it.nx == nx } || MutedChats.isBlocked(nx)) fin(false) else salida.publica(ev, { publishEvent(it, nx) }, fin); private fun mira() = escucha.mira { synchronized(lock) { if (running) relays.values.filter { it.oyeTodo() }.map { it.url } else emptyList() } }; internal fun oidoForApp() = synchronized(lock) { oido.entrega(if (running) relays.values else emptyList(), since) } // F-215; quien tiene el reloj atrasado:
     internal val atraso = NetBgAtraso(); private fun deQuien(p: String): String? = synchronized(lock) { tags[p]?.nx ?: gtags[p]?.from }?.lowercase()
     private fun atrasado(de: NetBgRele?, nx: String, ts: Long) { val q = atraso.oye(de ?: return, nx.lowercase(), ts, System.currentTimeMillis(), KIND) ?: return; synchronized(lock) { relays.values.toList() }.forEach { r -> r.pedidasSi { deQuien(it) == nx.lowercase() }.let { l -> if (l.isNotEmpty() && r.ws?.open == true) r.ws?.send(q(l)) } }; log("Internet en segundo plano: ${nx} tiene el reloj atrasado: se pide lo suyo desde lo último que se le oyó") }
     fun drainGapsForApp(): Map<String, Long> {
@@ -754,7 +754,7 @@ class NetBg(
                     log("Relé ${host(r.url)} limita («${m.optString(3).take(90)}»): en pausa ${(p.hasta - p.at) / 1000} s para publicar (${p.n}.ª vez), también para la app")
                 }
                 copiaRespuesta(r, m.optString(1), m.optBoolean(2)) // 06-12: 2 copias (un «no» deja sitio a la reserva)
-                if (m.optBoolean(2)) { r.llego(m.optString(1)); rechazos.llego(m.optString(1)); outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1), r.url) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
+                if (m.optBoolean(2)) { r.llego(m.optString(1)); rechazos.llego(m.optString(1)); salida.llego(m.optString(1)); outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1), r.url) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
                 if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2), m.optString(3))) subscribe(r) } else if (!vieja && !r.authed && m.optBoolean(2)) { r.authed = true; subscribe(r) }
             }
             "EVENT" -> if (m.optString(1).let { it == SUB || it.startsWith(NetBgAtraso.SUB) }) { val ev = m.optJSONObject(2) ?: return; if (m.optString(1) == SUB && atraso.sobra(r, ev)) return; try { RxTurno.corre { onEvent(ev, r.takeIf { m.optString(1) == SUB }) } } catch (e: Throwable) { oido.pierde(ev.optLong("created_at") * 1000, ev.optString("id")); throw e } }
@@ -886,7 +886,7 @@ class NetBg(
             val ack = if (no) CallReject.payload(me, c.nx, msgId, now) { f -> ackKeys[c.nx]?.let { ackMac(it, f) } } ?: return false
             else JSONObject().put("v", 1).put("type", "ack").put("msgId", msgId).put("from", me).put("ts", now).apply { ackKeys[c.nx]?.let { put("a", ackMac(it, "ack|$msgId|$me|${c.nx}")) } }.toString()
             val o = JSONObject().put("t", now).put("w", 0).put("p", ack); if (no) return rechazos.paso(this, "${c.nx}|$msgId", { sealedEvent(c, o, 7 * 86400L) }) { ev -> publishEvent(ev, c.nx).also { if (it) log("Internet en segundo plano: llamada rechazada a $msgId de ${c.nx}") } }
-            if (!publishSealed(c, o, 7 * 86400L)) return false   // TTL_MSG en la app (net_link._ttlFor de un ack)
+            if (!publishSealed(c, o, 7 * 86400L) { if (ackKeys[c.nx] != null) salida.acuse(it, c.nx, msgId) }) return false   // TTL_MSG en la app (net_link._ttlFor de un ack)
             log("Internet en segundo plano: confirmación de entrega (✓✓) a $msgId de ${c.nx}"); return true
         } catch (e: Exception) { log("Internet en segundo plano: no se pudo confirmar la entrega ($e)"); return false }
     }
@@ -916,10 +916,10 @@ class NetBg(
     }
 
     // Sella `body` para la pareja y lo sube a los relés abiertos (misma etiqueta y sobre que NetLink.send). false si no hay relé abierto.
-    private fun publishSealed(c: Contact, body: JSONObject, ttlSecs: Long, baja: Boolean = false): Boolean {
+    private fun publishSealed(c: Contact, body: JSONObject, ttlSecs: Long, baja: Boolean = false, alSalir: (String) -> Unit = {}): Boolean {
         if (synchronized(lock) { relays.values.none { it.ws?.open == true } }) return false
         if (targetsFor(c.nx, baja, Secp256k1.hex(Secp256k1.xOnly(tagKey(c.kraw, c.nx, day(0))))).isEmpty()) return false // fase 1: sus relés en pausa o cerrados (02-12: o llenos este minuto): no se sella para nada
-        return publishEvent(sealedEvent(c, body, ttlSecs), c.nx, baja)
+        return publishEvent(sealedEvent(c, body, ttlSecs).also { alSalir(it.optString("id")) }, c.nx, baja)
     }
     private fun sealedEvent(c: Contact, body: JSONObject, ttlSecs: Long): JSONObject {
         val b64 = seal(c.kraw, me, c.nx, body.toString())

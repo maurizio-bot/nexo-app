@@ -140,7 +140,7 @@ export class NetLink {
       // 3099 (S24 3054 14-11 17:48: «Relés listos tras el cambio de red en 3173,6 s»): lo que tarde con la app en segundo plano no es
       // lo que tarda en conectar: la medida del cambio de red se abandona al irse (no entra en la velocidad del diagnóstico)
       if (document.visibilityState === 'hidden') { self._bgSinceDirty = true; self._hiddenAt = Date.now(); self._netChangeAt = 0; self._vueltaFin(); self._bgConfig(); try { self._presMeVoy(); } catch (e) {} }
-      if (document.visibilityState === 'visible') { self._oidaFin(); // F-212
+      if (document.visibilityState === 'visible') { self._oidaFin(); self._oidaLarga(); // F-212
         // Tras un rato en segundo plano las conexiones pueden haberse caído: reconectar ya (sin esperar la pausa)
         self._retryNow(); // F-17 S5: menos el apartado por no abrir (net_relays.js)
         // 3011: y las que siguen «abiertas» pueden estar muertas sin saberlo (S24 3010: 12 min fuera → todo ✗): comprobarlas
@@ -451,7 +451,7 @@ export class NetLink {
     if (!pl || typeof pl.netBgDrain !== 'function') return 0;
     var res = null;
     try { res = await pl.netBgDrain(); } catch (e) { this._oidoFin(); return 0; }
-    try { this._atrDe(res && res.atr); this._bgOido(res && res.oido); this._bgGaps(res && res.gaps); } catch (e) {} this._oidoFin(); // 3205: y a qué relés que soltó con datos hay que pedirles desde cuándo
+    try { this._oidaAcuses(res && res.acuses); this._atrDe(res && res.atr); this._bgOido(res && res.oido); this._bgGaps(res && res.gaps); } catch (e) {} this._oidoFin(); // 3205: y a qué relés que soltó con datos hay que pedirles desde cuándo
     try { if (res && res.cool && typeof res.cool === 'object') this.mergeRelayPauses(res.cool); } catch (e) {} // fase 1: las pausas que puso el nativo
     this._mergeBgRx(res && res.rx); // 06-12 (auditoría, hallazgo 8)
     try { this._mergeBgSent(res && res.sent, res && res.cupo); } catch (e) {} // 10-12 ((b)8): la cuenta y el tope de cada relé del nativo
@@ -663,11 +663,11 @@ export class NetLink {
 
   // Manda un paquete (texto JSON del protocolo) al contacto: por Tor si hay conexión comprobada con él; si no, a los
   // relés. Se resuelve cuando salió por Tor o al menos un relé lo guardó
-  async send(nexoId, content, opts) { if (this._oidaAun()) await this._oidaLista(); // F-212
+  async send(nexoId, content, opts) { var tel = this._oidaChico(content, _nid(nexoId), opts); if (!tel && this._oidaAun()) await this._oidaLista(); // F-212: lo chico, por el teléfono
     var nx = _nid(nexoId), me = this.me();
     var c = this._netContacts(true).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
     var tp = this.peers.get(nx);
-    if (!c || (c.miembro && !this.ble.groups.dejaSalir(content)) || !(this.online() || (tp && tp.torUp))) throw Object.assign(new Error('Sin internet con ' + nx), { code: 'NET_DOWN' });
+    if (!c || (c.miembro && !this.ble.groups.dejaSalir(content)) || !(this.online() || tel || (tp && tp.torUp))) throw Object.assign(new Error('Sin internet con ' + nx), { code: 'NET_DOWN' });
     usoPaquete(content); this._charlaPon(nx, content); var pair = await this._pair(nx, c.publicKey); // F-82: datos móviles por uso
     // Fase 1 (contrato B.4.2/D.2): el MISMO paquete al mismo contacto (un reintento: ventana que venció, vuelta de pendientes, buzón) se
     // republica con el evento YA firmado y cifrado (mismo id): el relé que lo tenía dice «duplicate» y no cuenta otro sobre para su
@@ -801,10 +801,10 @@ export class NetLink {
     tandasEnOrden(g.items, function(c) { return self._newMsgId(c); }, JOIN_MAX_CHARS, JOIN_MAX_ITEMS).reduce(function(prev, tn) { return prev.then(function() {
       var its = tn.items, p = its.length === 1 ? self.send(nx, its[0].content, { solo: true }) : self._sendJoined(nx, its.map(function(it) { return it.content; })); return p.then(function(v) { its.forEach(function(it) { it.resolve(v); }); }, function(e) { its.forEach(function(it) { it.reject(e); }); }); }); }, Promise.resolve());
   }
-  async _sendJoined(nx, contents) { if (this._oidaAun()) await this._oidaLista();
+  async _sendJoined(nx, contents) { var yo = this, tel = contents.every(function(p) { return yo._oidaChico(p, nx); }); if (!tel && this._oidaAun()) await this._oidaLista();
     var self = this, me = this.me();
     var c = this._netContacts(true).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
-    if (!c || !this.online()) throw Object.assign(new Error('Sin internet con ' + nx), { code: 'NET_DOWN' });
+    if (!c || !(tel || this.online())) throw Object.assign(new Error('Sin internet con ' + nx), { code: 'NET_DOWN' });
     var pair = await this._pair(nx, c.publicKey), rdia = _day(0) + '|' + huella(c.publicKey || '');
     try { if (this._wakeK) await this._wakeTicketWarm(nx); } catch (eW) {} // SEG-1
     var body = { t: Date.now(), w: this.wifi ? 1 : 0 }, wake = false;

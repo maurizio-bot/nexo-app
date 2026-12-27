@@ -541,7 +541,7 @@ export const netRelays = {
     // contacto dejó solo en él mientras tanto, p. ej. si a él no le abrían los 2 que yo escuchaba). Con datos, lo de siempre.
     var gap = (this._unread && r.url && !(fromMs > 0)) ? this._unread.get(r.url) : undefined;   // 17: un resync no gasta el hueco pendiente
     if (gap !== undefined && !this._cellMode()) { from = Math.max(Math.min(from, gap), Date.now() - TTL_MSG * 1000); this._unread.delete(r.url); }
-    var since = Math.max(0, Math.floor(from / 1000) - this._sinceMarginS());
+    var since = Math.max(0, Math.floor(from / 1000) - this._oidaMargen(r)); // F-212
     // 17: resync: solo lo de desde que salió el envío (30 s de margen), no el margen largo de siempre (serían datos repetidos)
     if (typeof fromMs === 'number' && fromMs > 0) {
       since = Math.max(Math.floor((Date.now() - RESYNC_MAX_BACK_MS) / 1000), Math.floor(fromMs / 1000) - 30);   // como mucho 2 min (lección 3130)

@@ -98,6 +98,11 @@ export const netOwn = {
   },
   _publishOwn(ev, only, nx) {
     var self = this;
+    if (nx && this._oidaAun()) return this._oidaSale(ev, nx).then(function(ya) { return ya || self._publishOwn1(ev, only, nx); }); // F-212: por el teléfono
+    return this._publishOwn1(ev, only, nx);
+  },
+  _publishOwn1(ev, only, nx) {
+    var self = this;
     if (!only || !only.length) return this._publish(ev, null, nx);
     return this._publish(ev, only).catch(function() { self.ownMarkBad('no contestó a un envío'); return self._publish(ev, null, nx); });
   },

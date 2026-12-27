@@ -1,5 +1,7 @@
 import com.nexo.ble.NetBg
 import com.nexo.ble.NetBgEscucha
+import com.nexo.ble.NetBgOido
+import com.nexo.ble.NetBgSalida
 import com.nexo.ble.NetBgRele
 import com.nexo.ble.NetBgSaved
 import com.nexo.ble.WsClient
@@ -12,7 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.*
 
 /**
- * F-212: con la app detrás escucha solo el teléfono. Aquí, lo que él le dice a la app, con relés locales y las dos apps reales (netbg_helper.mjs):
+ * F-212: con la app detrás escucha solo el teléfono (E6-E8: y lo chico sale por sus conexiones: NetBgSalida). Aquí, lo que él le dice a la app, con relés locales y las dos apps reales (netbg_helper.mjs):
  *  E1 qué relés oye ya de verdad (con lo guardado entregado), que uno cayó, que volvió y que paró; E2 con la app suelta, avisa de lo que guarda.
  */
 class NetBgEscuchaTest {
@@ -80,7 +82,34 @@ class NetBgEscuchaTest {
         assertTrue(m.bg.daForApp().evs.size >= 2, "y lo tiene guardado")
     }
 
+    /** La ✓✓ que él ya dio (guardado el mensaje y aceptada por un relé) se la dice a la app, una vez; sin clave para firmarla, no. */
+    @Test fun e6_diceQueConfirmacionesYaDio() = Mesa().use { m ->
+        m.arranca(); assertTrue(Hecho.escucha(m.bg, 2))
+        m.manda("sinclave"); assertTrue(Hecho.espera { "sinclave" in m.got }); Thread.sleep(700); assertTrue(NetBgOido.paraApp(m.bg).acuses.isEmpty(), "sin firma no se da por dicha")
+        m.bg.setAckKeys(mapOf(A to ByteArray(32) { 3 })); m.manda("m1")
+        val dichas = ArrayList<String>(); var evs = 0
+        assertTrue(Hecho.espera { NetBgOido.paraApp(m.bg).let { e -> evs += e.tanda.evs.size; e.acuses[A]?.let { dichas.addAll(it) } }; dichas.isNotEmpty() }, "la dice")
+        assertEquals(listOf("m1"), dichas); assertEquals(1, evs, "y el mensaje va con ella o antes"); assertTrue(NetBgOido.paraApp(m.bg).acuses.isEmpty(), "una vez")
+    }
+    /** Un sobre de la app sale por las conexiones del teléfono y contesta sí solo si un relé lo aceptó. */
+    @Test fun e7_publicaElSobreDeLaApp() = Mesa().use { m ->
+        fun da(nx: String, ev: JSONObject): Boolean? { val r = CopyOnWriteArrayList<Boolean>(); m.bg.publicaDeLaApp(nx, ev) { r.add(it) }; Hecho.espera(12000) { r.isNotEmpty() }; Thread.sleep(200); return r.singleOrNull() }
+        fun sobre(kind: Int = 1059) = NetBg.event(NetBg.randomSk(), kind, listOf(listOf("p", "ab".repeat(32))), "x")
+        assertEquals(false, da(A, sobre()), "sin escuchar no puede")
+        m.arranca(); assertTrue(Hecho.escucha(m.bg, 2)); assertEquals(true, da(A, sobre()))
+        assertEquals(false, da("nxcccccccc", sobre()), "de quien no es contacto, no"); assertEquals(false, da(A, sobre(1)), "ni otra cosa que un sobre")
+        m.bg.stop(); assertEquals(false, da(A, sobre()), "parado, no")
+    }
+
     // ---- a solas
+    @Test fun e8_sinRespuestaDeUnReleDiceQueNo() {
+        val cola = ArrayList<() -> Unit>(); val s = NetBgSalida { _, f -> cola.add(f) }; val r = ArrayList<Boolean>(); val ev = JSONObject().put("id", "a".repeat(64)).put("kind", 1059)
+        s.publica(ev, { true }) { r.add(it) }; assertTrue(r.isEmpty(), "aún no se sabe"); cola.removeAt(0)(); assertEquals(listOf(false), r, "nadie contestó")
+        s.llego("a".repeat(64)); assertEquals(1, r.size, "una sola respuesta")
+        s.publica(ev, { true }) { r.add(it) }; s.llego("a".repeat(64)); cola.removeAt(0)(); assertEquals(listOf(false, true), r)
+        s.publica(ev, { false }) { r.add(it) }; assertEquals(listOf(false, true, false), r, "no salió por ninguno")
+        s.acuse("b", "nxa", "m1"); assertTrue(s.acuses().isEmpty(), "sin el sí de un relé no cuenta"); s.llego("b"); assertEquals(mapOf("nxa" to listOf("m1")), s.acuses())
+    }
     @Test fun e3_juntaLosAvisosYLoDeUnaLlamadaVaEnElActo() {
         val cola = ArrayList<() -> Unit>(); var n = 0; val e = NetBgEscucha { ms, f -> assertEquals(500L, ms); cola.add(f) }; e.alGuardar = { n++ }
         e.guardo(); assertEquals(0, cola.size, "sin soltar, nada")

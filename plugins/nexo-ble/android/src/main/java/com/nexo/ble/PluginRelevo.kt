@@ -28,6 +28,14 @@ internal fun NexoBlePlugin.netBgEscuchaImpl(call: PluginCall) {
     call.resolve(escuchaDice())
 }
 
+/** Un sobre de la app, ya cerrado y firmado, por las conexiones del teléfono (NetBgSalida). ok = un relé lo aceptó. */
+internal fun NexoBlePlugin.netBgPublicaImpl(call: PluginCall) {
+    fun di(ok: Boolean) = call.resolve(JSObject().put("ok", ok))
+    val n = NexoBlePlugin.netBgShared; val ev = try { org.json.JSONObject(call.getString("ev") ?: "") } catch (e: Exception) { null }
+    if (n == null || ev == null || !appInBackground) return di(false)
+    try { n.publicaDeLaApp((call.getString("nx") ?: "").lowercase(), ev, ::di) } catch (e: Exception) { di(false) }
+}
+
 private fun NexoBlePlugin.avisaApp() = notifyListeners("onNetBgNuevo", JSObject())
 
 internal fun NexoBlePlugin.relevoAlVolver() {

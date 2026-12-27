@@ -6,6 +6,9 @@
 //  S9 con datos móviles (2 relés) también suelta, y no si el teléfono no oye uno de los suyos;  S10 cambia el día → reabre;
 //  S11 un archivo pendiente que el teléfono no tiene en su bandeja reabre en el acto, aunque acabe de reabrirse por otra cosa; lo que sí tiene, no;
 //  S12 subir y bajar del buzón de archivos, pedir una clave y el sobre de grupo no creen que no hay internet con las conexiones sueltas;
+//  S14 lo chico (un ✓✓, un texto, varios juntos) sale por la conexión del teléfono: el relé lo tiene y la app sigue con 0 conexiones; S15 si él no puede,
+//      reabre y sale una vez;  S16 el ✓✓ que el teléfono ya dio no se repite (una vez; de otro contacto o sin constar, sí sale);
+//  S17 al reabrir con el teléfono oyendo pide desde lo último entregado (no 2 min) y, si él deja de oír, vuelve a pedir con el margen de siempre;
 //  S5 el teléfono baja de 2 relés, para o no contesta → reabre;  S6 vuelve a los 2 s de soltar → conexiones y suscripción otra vez.
 // (S3, un texto en pleno cambio, necesita dos teléfonos: aparte.) Los 30 s se adelantan a mano: la prueba no espera al reloj. Uso: node relevoida.js
 'use strict';
@@ -99,6 +102,40 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
     va({}); va({}, 30000); const antes = va({}, 30000), s = await c.suelto();
     r.S13_pasos = [antes, s, !va({}, 30000), !va({}, 900000), va({ nxc0000003: 1 }), !va({ nxc0000003: 1 }, 100000), va({ nxc0000003: 1 }, 300000), va({}), c.net.reconnecting()]; return r.S13_pasos.every(Boolean);
   });
-  const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
+  const pareja = async (c, nx) => {
+    const aes = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    c.ble.getBLEContacts = () => [{ nexoId: nx, nt: 1, publicKey: 'k' }]; c.net._pair = async () => { const p = { pub: 'k', kraw: new Uint8Array(32).fill(7), aes }; c.net.pairs.set(nx, p); return p; };
+  };
+  const acuse = (id) => JSON.stringify({ v: 1, type: 'ack', msgId: id, from: 'nxa0000001', ts: 1 }), pronto = (p) => Promise.race([p.then(() => true, (e) => String(e && e.message)), sleep(15000).then(() => 'sin respuesta')]);
+  await caso('S14', async (c) => {
+    const nx = 'nxb0000002', dados = []; await pareja(c, nx); window.Capacitor.Plugins.NexoBLE.netBgPublica = async (a) => { dados.push(a); return { ok: true }; };
+    const s = await c.suelto(), a = await pronto(c.net.send(nx, acuse('m1'))), b = await pronto(c.net.send(nx, JSON.stringify({ type: 'nexo_msg', id: 'm2', content: 'hola' })));
+    (c.net.state.peerJv || (c.net.state.peerJv = {}))[nx] = 1; const j = await pronto(Promise.all([c.net.send(nx, acuse('m3')), c.net.send(nx, acuse('m4'))]));
+    const ev = dados.map((x) => JSON.parse(x.ev)); await sleep(300);
+    r.S14_pasos = [s, a, b, j, dados.length === 3, dados.every((x) => x.nx === nx), ev.every((e) => e.kind === 1059 && /^[0-9a-f]{128}$/.test(e.sig) && !/m1|hola/.test(e.content)), c.abiertas() === 0];
+    const s2 = await pronto(c.net.send(nx, 'x'.repeat(40000))); r.S14_pasos.push(s2 === true && c.abiertas() > 0 && dados.length === 3); return r.S14_pasos.every((x) => x === true); // lo grande, por las suyas
+  });
+  await caso('S15', async (c) => {
+    const nx = 'nxb0000002'; let n = 0; await pareja(c, nx); window.Capacitor.Plugins.NexoBLE.netBgPublica = async () => { n++; return { ok: false }; };
+    const s = await c.suelto(), a = await pronto(c.net.send(nx, acuse('m1'))); r.S15_pasos = [s, a, n === 1, c.abiertas() > 0]; return r.S15_pasos.every((x) => x === true);
+  });
+  await caso('S16', async (c) => {
+    const nx = 'nxb0000002', otro = 'nxc0000003', M = Object.values(await importSrc('ui/ble_ack.js')).find((x) => x && x.prototype && typeof x.prototype._sendReceipt === 'function'), sale = [];
+    const y = Object.create(M.prototype); Object.assign(y, { ble: { localNexoId: 'nxa0000001', net: c.net, _sendMessageNative: async (d, j) => { const o = JSON.parse(j); sale.push(d + ' ' + o.type + (o.got ? '+got' : '') + ' ' + o.msgId); return { sent: true }; } }, _contactOf: () => null, _lrNota() {}, _rcptNote() {}, _rcptLinkReady: () => true, _ackBatchOk: () => false });
+    window.Capacitor.Plugins.NexoBLE.netBgDrain = async () => ({ events: [], acuses: { [nx]: ['m1', 'm5'] } }); await c.net._drainBg();
+    const d = 'net:' + nx; await y.sendAck(d, 'm1'); r.S16_primero = sale.length === 0; // ya lo dio él
+    await y.sendAck(d, 'm1'); await y.sendAck(d, 'm2'); await y.sendAck('net:' + otro, 'm5'); await y.sendAck(d, 'm5', undefined, { got: 1 }); await y.sendReadReceipt(d, 'm5');
+    r.S16_sale = sale; return r.S16_primero && sale.join() === [d + ' ack m1', d + ' ack m2', 'net:' + otro + ' ack m5', d + ' ack+got m5', d + ' read_receipt m5'].join();
+  });
+  await caso('S17', async (c) => {
+    const pide = [], envia = c.net._send; c.net._send = function (rr, m) { if (m[0] === 'REQ' && /^nx/.test(m[1])) pide.push(m[2].since); return envia.call(this, rr, m); };
+    const s = await c.suelto(); c.net._oidaPregunta = (function (f) { return function (x) { const v = f.call(this, x); if (x) pide.suelta = true; return v; }; })(c.net._oidaPregunta);
+    const ahora = Math.floor(Date.now() / 1000), oido = {}; c.net.relays.forEach((x) => { oido[x.url] = Date.now(); c.net.state.seenBy[x.url] = c.net.state.seenBy[x.url] || Date.now() - 600000; }); c.net.state.lastSeen = c.net.state.lastSeen || Date.now() - 600000;
+    window.Capacitor.Plugins.NexoBLE.netBgDrain = async () => ({ events: [], oido }); pide.length = 0; c.net._oidaManda('un archivo'); const abre = await espera(c.suscrita, 10000), corto = pide.slice();
+    pide.length = 0; c.nat.listos = 1; c.nat.dice(); await espera(() => pide.length >= 3, 5000);
+    r.S17_pasos = [s, abre, corto.length === 3 && corto.every((x) => x >= ahora - 45), pide.suelta === true, pide.length === 3 && pide.every((x) => x <= ahora - 110)]; r.S17_desde = [corto.map((x) => x - ahora), pide.map((x) => x - ahora)];
+    return r.S17_pasos.every(Boolean);
+  });
+  const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
   console.log = olog; console.log('RELEVOIDA ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
 })().catch((e) => { process.stdout.write('RELEVOIDA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) }) + '\n'); process.exit(1); });
