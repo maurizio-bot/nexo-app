@@ -52,7 +52,7 @@ private fun NexoBlePlugin.laDormida(): Dormida = dormida.de(this) {
         atiende = { t -> if (!appInBackground || closedMode || retired) { if (t.entero) ConfirmaDormida.nota(t.info.from, ConfirmaDormida.Que.VOLVIO) } else if (t.entero) enteros.llega(t) else trozos.llega(t.link, t.json, t.info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, t.sello) },
         log = { msg -> remLog("INFO", "BG", msg) },
         now = { android.os.SystemClock.elapsedRealtime() },
-        deLaApp = { t -> if (t.entero) ConfirmaDormida.nota(t.info.from, ConfirmaDormida.Que.APP) }
+        deLaApp = { t -> if (t.entero) ConfirmaDormida.deja(t.info.from, t.info.msgId, android.os.SystemClock.elapsedRealtime()) }
     ))
 }
 internal fun porLan(link: String): String? = if (link.startsWith("lan:")) link.substring(4) else null
@@ -64,6 +64,7 @@ internal fun NexoBlePlugin.trozoDormida(link: String, json: String, info: BgInbo
 /** F-173: un mensaje entero con la app en segundo plano. Si está congelada, guardado y con ✓✓ ya, y también a cada copia. [repaso]: a los 4 s. */
 internal fun NexoBlePlugin.enteroDormida(link: String, json: String, info: BgInbox.Info, repaso: Boolean = false) {
     if (!appInBackground || closedMode || retired) return // retirada: lo que guardara ya no lo recogería la app nueva
+    if (!repaso) ConfirmaDormida.copia(info.from, info.msgId, android.os.SystemClock.elapsedRealtime()) // F-217 (diagnóstico)
     val d = laDormida(); val t = TrozosDormida.Trozo(link, json, info, true, entero = true)
     if (!repaso || !d.enteros.tiene(t)) d.decide.llega(t)
 }
