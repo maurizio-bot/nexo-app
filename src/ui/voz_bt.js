@@ -5,13 +5,15 @@
  *  - sin atraso, como siempre: cada paquete según sale, con sus tramas repetidas;
  *  - con la cola esperando, se juntan 6 tramas (120 ms) por escritura y sin repetir ninguna (el Bluetooth ya reenvía lo que se pierde): ~8 por segundo;
  *  - si ni así, se deja vaciar la cola y se suelta la voz vieja: se oye algún corte, pero lo que se oye es de ahora.
- * Solo el formato 3 (lleva el índice de cada trama); lo demás pasa tal cual.
+ * Formato 3 (uno a uno: lleva el índice de cada trama y repite las dos anteriores) y formato 1 (llamada de grupo: tramas seguidas, sin repetir);
+ * lo demás pasa tal cual.
  */
 export var JUNTA_MS = 150, SUELTA_MS = 500, CALMA_MS = 5000, TRAMAS = 6, ESPERA_MAX_MS = 1000;
 
-function _lee(b) { // [3, n, índice (4 B), {largo (2 B), trama}…] → { ini, tramas } o null
-  if (!b || b[0] !== 3 || b.length < 6) return null;
-  var ini = ((b[2] << 24) | (b[3] << 16) | (b[4] << 8) | b[5]) >>> 0, o = 6, tramas = [];
+function _lee(b, sigue) { // [3, n, índice (4 B), {largo (2 B), trama}…] o [1, n, {…}] → { ini, tramas } o null
+  var con = !!b && b[0] === 3;
+  if (!b || !b[1] || (con ? b.length < 6 : b[0] !== 1)) return null;
+  var ini = con ? ((b[2] << 24) | (b[3] << 16) | (b[4] << 8) | b[5]) >>> 0 : sigue, o = con ? 6 : 2, tramas = [];
   for (var i = 0; i < b[1]; i++) {
     if (o + 2 > b.length) return null;
     var n = (b[o] << 8) | b[o + 1]; o += 2;
@@ -20,28 +22,30 @@ function _lee(b) { // [3, n, índice (4 B), {largo (2 B), trama}…] → { ini, 
   }
   return { ini: ini, tramas: tramas };
 }
-function _arma(ini, tramas) {
-  var t = 6; tramas.forEach(function(f) { t += 2 + f.length; });
-  var b = new Uint8Array(t), o = 6;
-  b.set([3, tramas.length, (ini >>> 24) & 255, (ini >>> 16) & 255, (ini >>> 8) & 255, ini & 255]);
+function _arma(fmt, ini, tramas) {
+  var cab = fmt === 3 ? [3, tramas.length, (ini >>> 24) & 255, (ini >>> 16) & 255, (ini >>> 8) & 255, ini & 255] : [1, tramas.length];
+  var t = cab.length; tramas.forEach(function(f) { t += 2 + f.length; });
+  var b = new Uint8Array(t), o = cab.length;
+  b.set(cab);
   tramas.forEach(function(f) { b[o] = f.length >> 8; b[o + 1] = f.length & 255; b.set(f, o + 2); o += 2 + f.length; });
   return b;
 }
 
 export function crearVozBt() {
-  var junta = false, malAt = 0, noAntes = 0, fin = -1, ini = 0, pend = [], me;
+  var junta = false, malAt = 0, noAntes = 0, fin = -1, ini = 0, fmt = 0, pend = [], me;
   me = {
     soltadas: 0, // tramas de voz vieja que no salieron
     /** Lo que dijo el nativo al encolar: ms que lleva esperando lo primero de la cola. Un nativo que no lo dice: nada cambia. */
     atraso: function(ms, now) {
       if (typeof ms !== 'number' || !(ms >= 0)) return;
       if (ms >= JUNTA_MS) { junta = true; malAt = now; } else if (junta && now - malAt >= CALMA_MS) junta = false;
-      noAntes = ms >= SUELTA_MS ? now + Math.min(ESPERA_MAX_MS, ms - JUNTA_MS) : 0;
+      if (ms >= SUELTA_MS) noAntes = Math.max(noAntes, now + Math.min(ESPERA_MAX_MS, ms - JUNTA_MS)); // vence solo; en grupo, manda el más lento
     },
     apretado: function() { return junta; },
     /** Un paquete de voz del micrófono: devuelve lo que sale ahora, o null si espera al siguiente. */
     mete: function(b, now) {
-      var p = _lee(b);
+      if (b && b[0] !== fmt && b[1]) { fmt = b[0]; fin = -1; } // otra manera de contar
+      var p = _lee(b, Math.max(0, fin));
       if (!p) return b;
       var f = p.ini + p.tramas.length, cont = fin >= 0 && f > fin && p.ini <= fin;
       if (!cont) pend = []; // el primero, o la cuenta empezó de nuevo
@@ -52,7 +56,7 @@ export function crearVozBt() {
       return pend.length >= TRAMAS ? me.saca() : null;
     },
     /** Lo que esperaba, para que salga ya (la llamada cambió de camino); null si nada. */
-    saca: function() { var r = pend.length ? _arma(ini, pend) : null; pend = []; return r; }
+    saca: function() { var r = pend.length ? _arma(fmt, ini, pend) : null; pend = []; return r; }
   };
   return me;
 }

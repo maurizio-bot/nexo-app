@@ -38,6 +38,7 @@ var GRACE_MS = 15000;         // (hasta la 3022) margen fijo tras un corte; desd
 // y «5 s máximo»): margen tras un corte = promedio de las últimas reconexiones REALES con ese contacto + 2 s, entre 2 y 5 s; sin
 // medidas, 5 s. Si ESTE teléfono no tiene Wi-Fi (apagado/sin red), no hay nada que esperar: se cambia al momento.
 var GRACE_MIN_MS = 2000, GRACE_MAX_MS = 5000, GRACE_EXTRA_MS = 2000, GRACE_DEFAULT_MS = 5000, RECOV_KEEP = 5, RECOV_MAX_MS = 60000;
+var MUDO_MS = 5000; // sin oír nada por el Wi-Fi: como LAN_CAIDO_HOLD_MS (calidad_live.js), lo que ya cuenta como caída donde sí se ve caer
 var VERIFY_LIMIT_MS = 30000;  // una conexión sin comprobar se cierra (impostor)
 // 2978 (diagnósticos del dueño 09-11 13:42 y 15:57: «Conexión con la tablet/el vivo sin comprobar: se cierra» SIEMPRE a los 30 s, y el
 // APK esperando Wi-Fi): la comprobación la contesta el JS del otro; si su app está dormida (pantalla apagada, WebView congelado)
@@ -285,6 +286,7 @@ export class LanLink {
     if (this._motivos && !(l && l.graceUntil)) this._motivos.delete(nx);
     if (!l) { l = { routable: false }; this.links.set(nx, l); }
     l.aw = ev.aw === true; // F-38: por la red de Wi-Fi Aware
+    l.renace = !!l.renace || (l.up && l.idle >= MUDO_MS); l.idle = undefined; // conexión nueva en lugar de una que llevaba rato callada, sin que nadie avisara de que se cayó
     l.up = true; l.callado = false; l.sinApp = false; l.verified = false; l.nonce = null; l.retoN = null; l.retoAt = 0; l.upAt = Date.now(); l.verifyAt = 0;
     this._verify(nx);
   }
@@ -451,6 +453,7 @@ export class LanLink {
     l.verified = true; l.vistoAt = Date.now();
     try { var plv = _plugin(); if (plv && typeof plv.lanVerified === 'function') plv.lanVerified({ nx: nx }).catch(function() {}); } catch (e) {} // auditoría 23-11 (T-D2)
     var again = l.routable;
+    if (l.renace) { l.renace = false; if (this.ble && this.ble.calidad && typeof this.ble.calidad.renace === 'function') this.ble.calidad.renace(nx, 'lan'); }
     l.routable = true; l.graceUntil = 0; if (this._motivos) this._motivos.delete(nx); if (this._reint && this._reint.get(nx)) { clearTimeout(this._reint.get(nx).t); this._reint.delete(nx); } // F8 B: vuelve a 5 s
     var recMs = this._noteRecovery(nx), ae = this._enlace();
     if (ae) ae.listo(nx, l.aw === true);

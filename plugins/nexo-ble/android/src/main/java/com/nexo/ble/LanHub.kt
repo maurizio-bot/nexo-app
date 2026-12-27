@@ -379,7 +379,8 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         val old = conns[nx]
         if (old != null && old !== c && !old.socket.isClosed) {
             // F-26: un dormido callado puede haber vuelto con otra dirección: la vieja, muda, no le cierra la puerta (la nueva se comprueba igual)
-            val keepNew = (c.outbound == (myId().lowercase() < nx)) || (old.peerDoze && clock() - old.lastRx > deadMs)
+            // y quien perdió el Wi-Fi sin que aquí se supiera, tampoco: tras 3 latidos callada (la app ya la da por floja), no a los 30 s del cierre
+            val keepNew = (c.outbound == (myId().lowercase() < nx)) || clock() - old.lastRx > (if (old.peerDoze) deadMs else pingMs * 3)
             if (!keepNew) return false
             conns[nx] = c
             c.adoptedAt = clock()
