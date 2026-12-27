@@ -187,4 +187,5 @@ export default {
   senal_nota: "如果你同时标记，并且有三个人这样做，收到此人请求的人会看到提醒。不会说明是谁标记的。只有你能取消自己的标记。",
   senal_quitara: "你的标记也会取消。",
   senal_quito: "你的标记已取消。",
+  call_bt_weak: "你的信号较弱",
 };

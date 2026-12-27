@@ -187,4 +187,5 @@ export default {
   senal_nota: "You can also flag them. If three people do, anyone who gets a request from them will see a notice. It doesn't say who flagged. Only you can remove your flag.",
   senal_quitara: "Your flag will be removed too.",
   senal_quito: "Your flag was removed.",
+  call_bt_weak: "Your signal is weak",
 };

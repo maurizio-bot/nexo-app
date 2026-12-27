@@ -187,4 +187,5 @@ export default {
   senal_nota: "Sen de işaretlersen ve bunu üç kişi yaparsa, ondan istek alan herkes bir uyarı görür. Kimin işaretlediği söylenmez. İşaretini yalnızca sen kaldırabilirsin.",
   senal_quitara: "İşaretin de kaldırılacak.",
   senal_quito: "İşaretin kaldırıldı.",
+  call_bt_weak: "Sinyalin zayıf",
 };

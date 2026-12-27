@@ -584,7 +584,7 @@ function _warnText(st, name) {
   if (st.video && st.camState === 'retry' && !st.cameraOff) return t('call_cam_retrying', 'Tu cámara no está disponible: reintentando…');
   if (st.video && st.camState === 'none' && _camBlocked(st)) return t('call_cam_no_perm', 'Nexbeat no tiene permiso para la cámara: toca aquí para darlo');
   if (st.video && st.camState === 'none') return t('call_cam_voice_only', 'Tu cámara no funciona: solo voz');
-  return '';
+  return st.vozBt && st.vozBt.floja(Date.now()) ? t('call_bt_weak', 'Tienes una señal débil') : ''; // dueño 27-12
 }
 // 3098: la cámara no abre porque el permiso de NEXO está bloqueado (el Honor del 14-11: tres «NotAllowedError» y solo voz)
 function _camBlocked(st) { return !!st && st.camState === 'none' && /NotAllowed|PermissionDenied/.test(String(st.camError || '')); }

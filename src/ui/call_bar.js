@@ -22,8 +22,6 @@ function _css() {
   s.textContent = [
     '#nexo-call-screen.nc-minimized,#nexo-gcall-screen.nc-minimized{display:none !important}',
     '#nexo-call-bar{position:fixed;top:0;left:0;right:0;z-index:2147483644;display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px 14px;min-height:52px;background:var(--nx-grad,linear-gradient(135deg,#00c8ff,#a855f7));color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35);cursor:pointer;-webkit-tap-highlight-color:transparent;font-family:inherit}',
-    '#nexo-call-bar .ncb-dot{width:9px;height:9px;border-radius:50%;background:#fff;flex:none;animation:ncbPulse 1.6s ease-in-out infinite}',
-    '@keyframes ncbPulse{0%,100%{opacity:1}50%{opacity:.35}}',
     '#nexo-call-bar .ncb-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}',
     '#nexo-call-bar .ncb-name{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}',
     '#nexo-call-bar .ncb-sub{font-size:12px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -72,7 +70,7 @@ export function restoreCall() {
   var el = _kind ? _screenOf(_kind) : null;
   if (el) el.classList.remove('nc-minimized');
   _kind = '';
-  clearInterval(_timer); _timer = null;
+  _para();
   var b = document.getElementById('nexo-call-bar'); if (b) b.remove();
   document.documentElement.classList.remove('nx-callbar');
   window.dispatchEvent(new CustomEvent('nexo:callMin'));
@@ -83,31 +81,41 @@ function _bar() {
   if (!b) {
     b = document.createElement('div');
     b.id = 'nexo-call-bar'; b.setAttribute('role', 'button');
-    b.innerHTML = '<span class="ncb-dot"></span><div class="ncb-txt"><div class="ncb-name"></div><div class="ncb-sub"></div></div><button class="ncb-mute"></button><button class="ncb-hang"></button>';
+    b.innerHTML = '<div class="ncb-txt"><div class="ncb-name"></div><div class="ncb-sub"></div></div><button class="ncb-mute"></button><button class="ncb-hang"></button>';
     b.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('button')) return; restoreCall(); });
     b.querySelector('.ncb-mute').addEventListener('click', function(e) { e.stopPropagation(); var p = _prov[_kind], i = p && p.info && p.info(); if (p && p.mute && i) p.mute(!i.muted); setTimeout(_paint, 0); });
     b.querySelector('.ncb-hang').addEventListener('click', function(e) { e.stopPropagation(); var p = _prov[_kind]; if (p && p.hangup) p.hangup(); });
     document.body.appendChild(b);
-    clearInterval(_timer); _timer = setInterval(_paint, 1000);
   }
-  _paint();
+  _paint(); if (!_kind) return; // la llamada ya había terminado
   document.documentElement.classList.add('nx-callbar');
   document.documentElement.style.setProperty('--nx-cb-h', b.offsetHeight + 'px');
 }
+
+// 27-12 (dueño): nada se mueve en la barra; solo cambia el número, justo al cumplirse cada segundo, y nada con la app detrás
+function _para() { clearTimeout(_timer); _timer = null; }
+function _oculta() { return document.visibilityState === 'hidden'; }
+function _sigue(i) {
+  _para(); if (_oculta()) return;
+  _timer = setTimeout(_paint, i.live && i.since ? 1000 - (((Date.now() - i.since) % 1000) + 1000) % 1000 : 1000);
+}
+function _pon(e, txt) { if (e.textContent !== txt) e.textContent = txt; }
+function _marca(e, k, v) { if (e.getAttribute(k) !== v) e.setAttribute(k, v); }
 
 function _paint() {
   var b = document.getElementById('nexo-call-bar'), p = _prov[_kind], i = p && p.info ? p.info() : null;
   if (!b) return;
   if (!i || !p.can()) { restoreCall(); return; } // la llamada terminó
-  var dur = i.live && i.since ? _fmt(Math.max(0, Math.round((Date.now() - i.since) / 1000))) : (i.ring || t('call_calling', 'Llamando…'));
-  b.querySelector('.ncb-name').textContent = (i.name || '') + ' · ' + dur;
-  b.querySelector('.ncb-sub').textContent = t('call_bar_back', 'Toca para volver');
+  var dur = i.live && i.since ? _fmt(Math.max(0, Math.floor((Date.now() - i.since) / 1000))) : (i.ring || t('call_calling', 'Llamando…'));
+  _pon(b.querySelector('.ncb-name'), (i.name || '') + ' · ' + dur);
+  _pon(b.querySelector('.ncb-sub'), t('call_bar_back', 'Toca para volver'));
   var m = b.querySelector('.ncb-mute'), ic = i.muted ? 'off' : 'on';
   // 3181: el icono solo se rehace si cambia (rehacerlo cada segundo borraba la onda del dedo a mitad del toque)
   if (m.getAttribute('data-ic') !== ic) { m.innerHTML = _svg(i.muted ? IC_MICOFF : IC_MIC); m.setAttribute('data-ic', ic); }
-  m.classList.toggle('ncb-on', !!i.muted);
-  m.setAttribute('aria-label', i.muted ? t('call_muted', 'Silenciado') : t('call_mute', 'Silenciar'));
-  var h = b.querySelector('.ncb-hang'); if (!h.firstChild) h.innerHTML = _svg(IC_PHONE); h.setAttribute('aria-label', t('call_hangup', 'Colgar'));
+  if (m.classList.contains('ncb-on') !== !!i.muted) m.classList.toggle('ncb-on', !!i.muted);
+  _marca(m, 'aria-label', i.muted ? t('call_muted', 'Silenciado') : t('call_mute', 'Silenciar'));
+  var h = b.querySelector('.ncb-hang'); if (!h.firstChild) h.innerHTML = _svg(IC_PHONE); _marca(h, 'aria-label', t('call_hangup', 'Colgar'));
+  _sigue(i);
 }
 
 if (typeof window !== 'undefined') {
@@ -131,4 +139,5 @@ if (typeof window !== 'undefined') {
   var _upd = function() { if (_kind) setTimeout(_paint, 0); };
   window.addEventListener('nexo:call', _upd);
   window.addEventListener('nexo:gcall', _upd);
+  document.addEventListener('visibilitychange', function() { if (!_kind) return; if (_oculta()) _para(); else _paint(); });
 }
