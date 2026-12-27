@@ -173,4 +173,18 @@ export default {
   bg_av_1: "E-postanız ve numaranız hesabınız değildir: hesabınız telefonunuzda durur ve Nexbeat uygulamasını onlar olmadan da kullanabilirsiniz. Kişi listenizi de istemeyiz ve yüklemeyiz.",
   bg_av_2: "E-postanız, Google ile siz olduğunuzu doğrulamaya yarar. Numaranız, arkadaşlarınızın ve yakınlarınızın sizi bulmasına yarar.",
   bg_av_3: "E-postanızı veya numaranızı zaten bilen kişiler sizi arayabilir ve yalnızca adınızı ve fotoğrafınızı görebilir. İstediğiniz zaman Ayarlar bölümünden aramalarda görünmeyi bırakabilirsiniz.",
+  // F-104: la señal
+  senal_aviso: "Üç veya daha fazla kişi bu hesabı işaretledi. Kabul etmeden önce kim olduğunu doğrula.",
+  senal_hoy: "Hesap bugün oluşturuldu",
+  senal_dia: "Hesap 1 gün önce oluşturuldu",
+  senal_dias: "Hesap {n} gün önce oluşturuldu",
+  senal_nose: "Ne zamandır hesabı olduğu bilinmiyor",
+  senal_com0: "Ortak kişi yok",
+  senal_com1: "1 ortak kişi",
+  senal_com: "{n} ortak kişi",
+  senal_si: "Engelle ve işaretle",
+  senal_no: "Yalnızca engelle",
+  senal_nota: "Sen de işaretlersen ve bunu üç kişi yaparsa, ondan istek alan herkes bir uyarı görür. Kimin işaretlediği söylenmez. İşaretini yalnızca sen kaldırabilirsin.",
+  senal_quitara: "İşaretin de kaldırılacak.",
+  senal_quito: "İşaretin kaldırıldı.",
 };

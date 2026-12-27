@@ -379,6 +379,91 @@ async function turnReply(env, body) {
   return reply({ ok: true, iceServers: c.ice, ttl: TURN_TTL_S }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
+// F-104 (dueño 26-12): LA SEÑAL.
+//   { fecha: <resumen de la huella de la cuenta y un número al azar, 64 hex: aquí no se sabe de quién es> } → { ok, d, f, p }: sello de fecha. d = el día de hoy, o 'antes' hasta SENAL_ANTES_HASTA (las cuentas
+//   que ya existían no son nuevas; sin esa fecha, 503); f = firma del servicio sobre 'nexo-fecha-1|resumen|d'; p = su clave pública.
+//   { senal: { k, q, f, n }, g } → señalar. k = clave de la cuenta señalada; q = clave de la pareja, que sale de la de quien recibió su solicitud sin
+//   decir cuál es; f = firma de k sobre 'nexo-vale-2|k|q' (la dio ella misma en su solicitud: sin haber recibido una no se puede); g = firma de q
+//   sobre 'nexo-senal-pon|k|q|n': solo quien la recibió, no quien copie el vale ni quien lo dio. Cada pareja cuenta una sola vez. n = número de
+//   la vez, que sube al volver a señalar: así una petición ya usada no vale otra vez.
+//   { quita: { k, q, n }, g } → quitarla: g = firma de q sobre 'nexo-senal-quita|k|q|n'. Contestan lo mismo hubiera o no: no sirven para averiguar nada.
+//   { mira: <2 primeras letras de la huella> } → { ok, l, p }: las cuentas de ese grupo con SENAL_MIN personas o más (letras 3 a 26 de su huella).
+// Se guarda, hasta que se quite: huella de la señalada, resumen de la clave de cada pareja y n. Quitada, queda solo ese resumen con n, sin la
+// cuenta a la que era. Ni quién señala ni la IP. Del sello de fecha no se guarda
+// nada. La clave de firma sale de la del servicio: no hay que poner otro secreto.
+// AL PEGAR ESTE ARCHIVO: poner aquí la fecha de ese día + 14 días ('2027-01-15'). Hasta ella los sellos dicen «de antes»; ya no se cambia. Vacía: no da sellos.
+const SENAL_ANTES_HASTA = '2027-01-09';
+const SENAL_IP_MAX = 100, HUELLA_RE = /^[0-9a-f]{64}$/, SENAL_N_MAX = 1e8;
+const SENAL_MIN = 3, SENAL_MIRA_MS = 5 * 60000, SENAL_LISTA_MAX = 5000, CLAVE_RE = /^[A-Za-z0-9+/]{87}=$/, FIRMA_RE = /^[A-Za-z0-9+/]{86}==$/;
+const senalMirado = new Map(); // grupo → { t, l }: preguntas seguidas no gastan objeto
+let senalFirma = null; // { de, priv, p }
+const b64De = (u) => btoa(String.fromCharCode(...u));
+async function senalClave(env) {
+  const de = await claveServicio(env); if (!de) return null;
+  if (senalFirma && senalFirma.de === de) return senalFirma;
+  const alg = { name: 'ECDSA', namedCurve: 'P-256' }, cab = Uint8Array.from('3041020100301306072a8648ce3d020106082a8648ce3d030107042730250201010420'.match(/../g), (x) => parseInt(x, 16));
+  for (let i = 0; i < 9; i++) { // un número fuera del rango de la curva (1 de 4.000 millones) no entra: el siguiente
+    try {
+      const pk8 = new Uint8Array(cab.length + 32); pk8.set(cab); pk8.set(await hmacRaw(bytesFromB64(de), 'nexo-senal-firma1|' + i), cab.length);
+      const priv = await crypto.subtle.importKey('pkcs8', pk8, alg, true, ['sign']), j = await crypto.subtle.exportKey('jwk', priv);
+      senalFirma = { de, priv, p: b64De([4, ...bytesFromB64(j.x), ...bytesFromB64(j.y)]) };
+      return senalFirma;
+    } catch (e) {}
+  }
+  return null;
+}
+async function senalDo(env, name, op) {
+  return (await env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName(name)).fetch('https://guard/', { method: 'POST', body: JSON.stringify(op) })).json();
+}
+export async function senalOp(st, op) {
+  if (op.sn === 'mira') return { ok: true, l: [...(await st.list({ prefix: 'a:', limit: SENAL_LISTA_MAX })).keys()].map((k) => k.slice(4, 28)) };
+  const kv = 'v:' + op.h + ':' + op.q, kn = 'n:' + op.h, ka = 'a:' + op.h, kx = 'x:' + op.q, hay = (await st.get(kv)) || 0, ido = (await st.get(kx)) || 0, pon = op.sn === 'pon';
+  if (pon ? hay || op.n <= ido : op.n < hay) return { ok: true };
+  if (!pon && op.n > ido) await st.put(kx, op.n);
+  if (!pon && !hay) return { ok: true };
+  const n = Math.max(0, ((await st.get(kn)) || 0) + (pon ? 1 : -1));
+  if (pon) await st.put(kv, op.n); else await st.delete(kv);
+  if (n) await st.put(kn, n); else await st.delete(kn);
+  if (pon && n === SENAL_MIN) { await st.put(ka, 1); return { ok: true, cambia: true }; }
+  if (!pon && n === SENAL_MIN - 1) { await st.delete(ka); return { ok: true, cambia: true }; }
+  return { ok: true };
+}
+const senalHex = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', enc(s)))].map((b) => (b + 256).toString(16).slice(1)).join('');
+const senalGrupo = (g) => 'nexo-senal-g|' + g;
+async function senalFirmo(clave, firma, texto) {
+  try { return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await crypto.subtle.importKey('raw', bytesFromB64(clave), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']), bytesFromB64(firma), enc(texto)); } catch (e) { return false; }
+}
+async function senalCambia(env, body) {
+  const pon = body.senal !== undefined, v = (pon ? body.senal : body.quita) || {}, es = (re, x) => typeof x === 'string' && re.test(x);
+  if (!es(CLAVE_RE, v.k) || !es(CLAVE_RE, v.q) || !es(FIRMA_RE, body.g) || (pon && !es(FIRMA_RE, v.f)) || !(Number.isInteger(v.n) && v.n > 0 && v.n < SENAL_N_MAX)) return reply({ error: 'petición no válida' }, { status: 400 });
+  const kq = v.k + '|' + v.q;
+  if (!(await senalFirmo(v.q, body.g, (pon ? 'nexo-senal-pon|' : 'nexo-senal-quita|') + kq + '|' + v.n)) || (pon && !(await senalFirmo(v.k, v.f, 'nexo-vale-2|' + kq)))) return reply({ error: 'vale no válido' }, { status: 403 });
+  const h = await senalHex('nexo-huella-1|' + v.k), g = h.slice(0, 2);
+  const r = await senalDo(env, senalGrupo(g), { sn: pon ? 'pon' : 'quita', h, q: await senalHex(v.q), n: v.n });
+  if (r.cambia) senalMirado.delete(g); // solo si cambió la lista: si no, cualquiera obligaría a releerla sin parar
+  return r.ok ? reply({ ok: true }) : reply({ error: 'interno' }, { status: 500 });
+}
+async function senalReply(env, body, ip) {
+  if (!env || !env.WAKE_GUARD) return reply({ error: 'sin señal' }, { status: 503 });
+  if (rateLimitedMem('ip:' + ip, SENAL_IP_MAX)) return reply({ error: 'demasiadas peticiones; espera' }, { status: 429 });
+  if (body.senal !== undefined || body.quita !== undefined) return await senalCambia(env, body);
+  const now = Date.now(), h = body.fecha;
+  if (body.mira !== undefined) {
+    const g = body.mira; if (typeof g !== 'string' || !/^[0-9a-f]{2}$/.test(g)) return reply({ error: 'petición no válida' }, { status: 400 });
+    const c = await senalClave(env); if (!c) return reply({ error: 'sin señal' }, { status: 503 });
+    let v = senalMirado.get(g);
+    if (!v || !(now - v.t < SENAL_MIRA_MS && now >= v.t)) { v = { t: now, l: (await senalDo(env, senalGrupo(g), { sn: 'mira' })).l }; if (!Array.isArray(v.l)) return reply({ error: 'interno' }, { status: 500 }); senalMirado.set(g, v); }
+    return reply({ ok: true, l: v.l, p: c.p }, { headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (typeof h !== 'string' || !HUELLA_RE.test(h)) return reply({ error: 'petición no válida' }, { status: 400 });
+  const c = await senalClave(env); if (!c) return reply({ error: 'sin señal' }, { status: 503 });
+  const hasta = Date.parse(env.SENAL_ANTES_HASTA !== undefined ? env.SENAL_ANTES_HASTA : SENAL_ANTES_HASTA);
+  if (!hasta) return reply({ error: 'sin señal' }, { status: 503 });
+  const d = now < hasta ? 'antes' : diaDe(now);
+  const f = new Uint8Array(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, c.priv, enc('nexo-fecha-1|' + h + '|' + d)));
+  return reply({ ok: true, d, f: b64De(f), p: c.p }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
 // El Durable Object: uno por token (por su huella), con su almacenamiento propio. Declarado en wrangler.toml (se crea al publicar).
 export class WakeGuard {
   constructor(state, env) { this.state = state; this.env = env; }
@@ -389,6 +474,7 @@ export class WakeGuard {
   async fetch(request) {
     let op = {}; try { op = await request.json(); } catch (e) {}
     const st = this.state.storage;
+    if (op.sn) return Response.json(await senalOp(st, op));
     if (op.stats || op.statsGet) return Response.json(await statsOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
     if (op.t) {
       const t = await turnOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op);
@@ -483,6 +569,7 @@ export default {
     try {
       // 14A: pedir el sello → va SOLO al teléfono dueño del token (nunca en la respuesta). SEG-1: con su llave de boletos (k).
       if (body.stats !== undefined) return reply(await cuenta(env, { statsGet: 1 }));
+      if (body.fecha !== undefined || body.mira !== undefined || body.senal !== undefined || body.quita !== undefined) return await senalReply(env, body, request.headers.get('CF-Connecting-IP') || '');
       if (body.turn !== undefined || body.turnEnd !== undefined) {
         const p = turnReply(env, body);
         if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p.catch(() => {})); // si el teléfono corta, la cuenta se termina igual

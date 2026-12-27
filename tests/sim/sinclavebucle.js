@@ -31,7 +31,7 @@ const DUR = Number(process.env.SCB_SEG || 120) * 1000, TOPE = 5;
   const fs = require('fs'), os = require('os'), path = require('path'), { pathToFileURL } = require('url');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-scb-')), SRCV = path.join(buildDir, 'src', 'vault');
   const MLKEM = pathToFileURL(path.join(buildDir, 'node_modules', '@noble', 'post-quantum', 'ml-kem.js')).href;
-  fs.writeFileSync(path.join(tmp, 'e2e_crypto.mjs'), fs.readFileSync(path.join(SRCV, 'e2e_crypto.js')));
+  fs.writeFileSync(path.join(tmp, 'e2e_crypto.mjs'), fs.readFileSync(path.join(SRCV, 'e2e_crypto.js'), 'utf8').replace(/'(\.\.\/[^']+\.js)'/g, (_, f) => "'" + pathToFileURL(path.join(SRCV, f)).href + "'"));
   fs.writeFileSync(path.join(tmp, 'e2e_ratchet.mjs'), fs.readFileSync(path.join(SRCV, 'e2e_ratchet.js'), 'utf8').replace("'./e2e_crypto.js'", "'./e2e_crypto.mjs'").replace("'@noble/post-quantum/ml-kem.js'", "'" + MLKEM + "'"));
   window.Capacitor.Plugins.NexoBLE = plugS;
   const Sc = await import(pathToFileURL(path.join(tmp, 'e2e_crypto.mjs')).href), Sm = await import(pathToFileURL(path.join(tmp, 'e2e_ratchet.mjs')).href);

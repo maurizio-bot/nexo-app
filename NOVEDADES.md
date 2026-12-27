@@ -17,36 +17,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Al cerrar y abrir la app, se bajan de nuevo muchos menos mensajes de los que tu teléfono ya tenía: menos datos y batería.
 - Si dos personas se agregan casi al mismo tiempo, a las dos les aparece la aceptación.
 - Durante una llamada, lo que se mueve detrás y no se ve ya no gasta batería.
-- El Bluetooth solo va a máxima velocidad cuando hace falta, y el micrófono trabaja menos en las llamadas: menos batería.
-- Tu cámara gasta menos en la videollamada.
+- El Bluetooth, el micrófono y la cámara gastan menos batería en las llamadas.
+- Al bloquear a alguien puedes señalarlo: con tres señales, quien reciba su solicitud verá un aviso.
 </es-419>
 <it-IT>
 - Quando chiudi e riapri l'app, si riscaricano molti meno messaggi già presenti sul telefono: meno dati e batteria.
 - Se due persone si aggiungono quasi insieme, l'accettazione appare a entrambe.
 - Durante una chiamata, ciò che si muove dietro e non si vede non consuma più batteria.
-- Il Bluetooth va alla massima velocità solo quando serve e il microfono lavora meno in chiamata: meno batteria.
-- La tua fotocamera consuma meno in videochiamata.
+- Bluetooth, microfono e fotocamera consumano meno batteria in chiamata.
+- Quando blocchi qualcuno puoi segnalarlo: con tre segnalazioni, chi riceve una sua richiesta vedrà un avviso.
 </it-IT>
 <en-US>
 - When you close and reopen the app, far fewer messages your phone already had are downloaded again: less data and battery.
 - If two people add each other at almost the same time, both now see the acceptance.
 - During a call, anything moving behind it that you can't see no longer uses battery.
-- Bluetooth runs at full speed only when needed, and the microphone does less work during calls: less battery.
-- Your camera uses less power in video calls.
+- Bluetooth, the microphone and the camera use less battery in calls.
+- When you block someone you can flag them: if three people do, whoever gets a request from them sees a warning.
 </en-US>
 <pt-BR>
 - Ao fechar e abrir o app, são baixadas de novo bem menos mensagens que seu celular já tinha: menos dados e bateria.
 - Se duas pessoas se adicionam quase ao mesmo tempo, a aceitação aparece para as duas.
 - Durante uma chamada, o que se move atrás e não aparece já não gasta bateria.
-- O Bluetooth só vai à velocidade máxima quando precisa, e o microfone trabalha menos nas chamadas: menos bateria.
-- Sua câmera gasta menos na videochamada.
+- O Bluetooth, o microfone e a câmera gastam menos bateria nas chamadas.
+- Ao bloquear alguém, você pode sinalizá-lo: se três pessoas fizerem isso, quem receber uma solicitação dele verá um aviso.
 </pt-BR>
 <fr-FR>
-- Quand tu fermes et rouvres l'app, bien moins de messages déjà présents sur ton téléphone sont retéléchargés : moins de données et de batterie.
+- À la réouverture de l'app, bien moins de messages déjà reçus sont retéléchargés : moins de données et de batterie.
 - Si deux personnes s'ajoutent presque en même temps, l'acceptation apparaît chez les deux.
 - Pendant un appel, ce qui bouge derrière sans être vu ne consomme plus de batterie.
-- Le Bluetooth ne va à pleine vitesse que si nécessaire et le micro travaille moins en appel : moins de batterie.
-- Ta caméra consomme moins en appel vidéo.
+- Le Bluetooth, le micro et la caméra consomment moins de batterie en appel.
+- En bloquant quelqu'un, tu peux le signaler : à trois signalements, sa demande affiche un avertissement.
 </fr-FR>
 <!-- /APK -->
 

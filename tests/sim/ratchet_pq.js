@@ -24,7 +24,7 @@ const di = console.log; console.log = () => {}; console.warn = () => {};
 async function phone(name) {
   stores[name] = stores[name] || {}; eventos[name] = [];
   const dir = path.join(tmp, name + '-' + (++copies)); fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(dir, 'e2e_crypto.mjs'), fs.readFileSync(path.join(SRC, 'e2e_crypto.js')));
+  fs.writeFileSync(path.join(dir, 'e2e_crypto.mjs'), fs.readFileSync(path.join(SRC, 'e2e_crypto.js'), 'utf8').replace(/'(\.\.\/[^']+\.js)'/g, (_, f) => "'" + pathToFileURL(path.join(SRC, f)).href + "'"));
   fs.writeFileSync(path.join(dir, 'e2e_ratchet.mjs'), fs.readFileSync(ANTES && /^VIEJO/.test(name) ? ANTES : path.join(SRC, 'e2e_ratchet.js'), 'utf8').replace("'./e2e_crypto.js'", "'./e2e_crypto.mjs'")
     .replace("'@noble/post-quantum/ml-kem.js'", "'" + pathToFileURL(path.join(__dirname, '.deps/node_modules/@noble/post-quantum/ml-kem.js')).href + "'"));
   const m = await import(pathToFileURL(path.join(dir, 'e2e_ratchet.mjs')).href), c = await import(pathToFileURL(path.join(dir, 'e2e_crypto.mjs')).href);
