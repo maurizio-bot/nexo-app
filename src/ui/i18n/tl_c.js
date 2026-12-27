@@ -173,4 +173,18 @@ export default {
   bg_av_1: "Hindi ang email at numero mo ang account mo: nasa telepono mo ang account mo at magagamit mo ang Nexbeat nang wala ang mga ito. Hindi rin namin hinihingi o ina-upload ang listahan mo ng contact.",
   bg_av_2: "Ginagamit ang email mo para tiyakin, sa pamamagitan ng Google, na ikaw nga ito. Ginagamit ang numero mo para mahanap ka ng mga kaibigan at malalapit sa iyo.",
   bg_av_3: "Puwede kang hanapin ng sinumang may email o numero mo na, at ang pangalan at larawan mo lang ang makikita niya. Puwede kang tumigil sa paglabas kahit kailan sa Settings.",
+  // F-104: la señal
+  senal_aviso: "Tatlo o higit pang tao ang nagmarka sa account na ito. Tiyakin kung sino ito bago tanggapin.",
+  senal_hoy: "Ginawa ang account ngayon",
+  senal_dia: "Ginawa ang account 1 araw na ang nakalipas",
+  senal_dias: "Ginawa ang account {n} araw na ang nakalipas",
+  senal_nose: "Hindi alam kung kailan pa may account",
+  senal_com0: "Walang contact na pareho kayo",
+  senal_com1: "1 contact na pareho kayo",
+  senal_com: "{n} contact na pareho kayo",
+  senal_si: "I-block at markahan",
+  senal_no: "I-block lang",
+  senal_nota: "Kung mamarkahan mo rin at tatlong tao ang gumawa nito, makakakita ng babala ang sinumang makatanggap ng request niya. Hindi sinasabi kung sino ang nagmarka. Ikaw lang ang makakapag-alis ng marka mo.",
+  senal_quitara: "Aalisin din ang marka mo.",
+  senal_quito: "Inalis na ang marka mo.",
 };

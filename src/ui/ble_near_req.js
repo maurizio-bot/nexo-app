@@ -23,7 +23,7 @@ function _b64e(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.f
 function _b64d(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 import { agEtapa } from './agregar_diag.js'; // chico 9
 import { llegaFuera, meTiene } from './sin_mi.js'; // F-90
-import { isBlocked } from './bloqueo.js'; // F-104
+import { isBlocked } from './bloqueo.js'; import { ponExtra, leeExtra } from '../core/senal/vale.js'; import { valeFalta, valePende, valeSale } from './senal_vale.js'; // F-104
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var RETRY_MS = [900, 3000, 8000];   // la solicitud se repite si aún no contestan (el enlace puede tardar en quedar listo)
@@ -132,10 +132,11 @@ export const BLE_NEARREQ_METHODS = {
       pkt.to = _normId(nx); pkt.ts = Date.now();
       var nn = new Uint8Array(12); try { crypto.getRandomValues(nn); } catch (e) { /* */ }
       pkt.nn = _b64e(nn);
+      var kx = self._kxPeers && self._kxPeers.get(pkt.to), kxPk = kx && !kx.cf ? kx.pk : ''; // F-104: la clave que dijo de cerca
       if (kind === 'gone') { delete pkt.nm; delete pkt.ph; delete pkt.em; }
       if (kind === 'req') { self._nearNn = self._nearNn || {}; var l = self._nearNn[_normId(nx)] = (self._nearNn[_normId(nx)] || []).slice(-9); l.push(pkt.nn); }
       else if (rnEcho && typeof rnEcho === 'string' && rnEcho.length <= 40) pkt.rn = rnEcho;
-      return Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt)))).then(function(sg) { if (sg) pkt.qs = _b64e(sg); }, function() {}).then(function() { return pkt.rn ? Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt, true)))).then(function(sg2) { if (sg2) pkt.qs2 = _b64e(sg2); }, function() {}) : null; }).then(function() {
+      return Promise.resolve(kind === 'req' ? ponExtra(pkt, pkt.to, kxPk ? { clave: kxPk, sella: true, mc: self.net && self.net.comunMarcas ? self.net.comunMarcas(pkt.to, pkt.ts) : '' } : null) : null).then(function() { return e2eSign(new TextEncoder().encode(_nqSigText(pkt))); }).then(function(sg) { if (sg) pkt.qs = _b64e(sg); }, function() {}).then(function() { return pkt.rn ? Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt, true)))).then(function(sg2) { if (sg2) pkt.qs2 = _b64e(sg2); }, function() {}) : null; }).then(function() {
         var txt = JSON.stringify(pkt);
         return self._sendMessageNative(dev, txt, null).catch(function(e) {
           // 25-12 (fotorenueva): la fila de «cerca» puede apuntar a una dirección ya sin enlace mientras hay otra conexión lista con ese MISMO
@@ -146,7 +147,7 @@ export const BLE_NEARREQ_METHODS = {
           console.log('[ADD] Sin enlace con la dirección de la fila de ' + nx + ': la solicitud sigue por su conexión lista'); // i18n-ok: registro
           return self._sendMessageNative(otra, txt, null);
         });
-      }).then(function() { agEtapa(nx, ag, 'enviado'); if (kind === 'req' && typeof self._cercaSalio === 'function') self._cercaSalio(_normId(nx)); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
+      }).then(function() { agEtapa(nx, ag, 'enviado'); if (kxPk && pkt.x4) valeSale(self, nx, true); if (kind === 'req' && typeof self._cercaSalio === 'function') self._cercaSalio(_normId(nx)); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
     }).catch(function(e) { agEtapa(nx, ag, 'fallo_e2e=' + String((e && (e.code || e.name)) || 'sin_codigo').slice(0, 24)); return false; });
   },
 
@@ -182,6 +183,7 @@ export const BLE_NEARREQ_METHODS = {
       // S9 (dueño 16-12): se guarda la prueba de cerca (la llave que dijo de cerca); sin ella o con otra llave después, el chat avisa
       if (pk && deCerca === true) { var csP = _getBLEContacts(), cP = csP.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }); if (cP && cP.publicKey === pk && cP.nearPk !== pk) { cP.nearPk = pk; cP.nearAt = Date.now(); _saveBLEContacts(csP); } }
     } catch (e) {}
+    if (valeFalta(self, nx)) valePende(self, nx); // F-104
     self._reqSave('nexo_req_out', self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; }));
     self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
     if (typeof self.renderContactsList === 'function') self.renderContactsList();
@@ -222,7 +224,14 @@ export const BLE_NEARREQ_METHODS = {
   _onNearReq(deviceId, p, late, proof) {
     var self = this;
     // S9: la prueba se mira UNA vez por paquete (su nonce queda gastado); la vuelta «tarde» (late) trae la ya mirada
-    if (proof === undefined) { return self._nqProof(p).then(function(ok) { self._onNearReq(deviceId, p, late, !!ok); }); }
+    if (proof === undefined) {
+      return self._nqProof(p).then(function(ok) {
+        return (ok && p.k === 'req' ? leeExtra(p, self.localNexoId) : Promise.resolve(null)).then(function(x) {
+          if (x === false) { console.warn('[REQ] ' + _normId(p.from) + ': su vale de cerca no es el que firmó: descartada'); return; } // i18n-ok: registro
+          p.x = x; self._onNearReq(deviceId, p, late, !!ok); // F-104: su vale, ya comprobado
+        });
+      });
+    }
     var nx = _normId(p && p.from), pk = p && p.pk;
     if (!NX_RE.test(nx) || typeof pk !== 'string' || !pk || nx === _normId(self.localNexoId)) return;
     if (p.k === 'gone') { if (proof) llegaFuera(nx, pk, p.ts); return; } // F-90
@@ -247,6 +256,7 @@ export const BLE_NEARREQ_METHODS = {
     if (p.k === 'req') {
       // ya es mi contacto (me borró, o se repite): le contesto solo
       if (known) {
+        if (p.x && p.x.va && typeof self._guardaVale === 'function') self._guardaVale(nx, p.x.va); // F-104
         var sendAcc = !known.publicKey || known.publicKey === pk;
         Promise.resolve(keyless && saidNear && proof ? self._nearAddContact(nx, known.name || name, pk, deviceId, true) : null).then(function() { if (sendAcc) self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
         return;
@@ -257,12 +267,12 @@ export const BLE_NEARREQ_METHODS = {
         // los dos se pidieron a la vez (o el simulador): quedan agregados
         // S9 (validador n1): agregar solo (a la vez o el simulador) pide la prueba de posesión; sin ella, a la bandeja (a mano)
         if (proof && (auto || (mine && (!mine.pk || mine.pk === pk)))) {
-          Promise.resolve().then(function() { return self._nearAddContact(nx, name, pk, deviceId, true); }).then(function() { self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
+          Promise.resolve().then(function() { return self._nearAddContact(nx, name, pk, deviceId, true); }).then(function() { if (p.x && p.x.va && typeof self._guardaVale === 'function') self._guardaVale(nx, p.x.va); self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
           if (mine) _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name });
           return;
         }
         // S-6 (frío): pf = llegó con prueba de posesión y la llave no choca con su kx: aceptarla a mano sí es «de cerca»
-        self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'req', near: 1, dev: deviceId, pf: proof && (!kxp || !kxp.pk || kxp.pk === pk) ? 1 : 0 });
+        self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'req', n4: !!p.x, va: (p.x && p.x.va) || null, mc: (p.x && p.x.mc) || null, sd: (p.x && p.x.sd) || null, near: 1, dev: deviceId, pf: proof && (!kxp || !kxp.pk || kxp.pk === pk) ? 1 : 0 });
       });
       return;
     }

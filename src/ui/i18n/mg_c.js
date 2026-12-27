@@ -163,4 +163,18 @@ export default {
   bg_av_1: "Tsy ny e-mail na ny laharanao no kaontinao: ao amin'ny findainao ny kaontinao, ary afaka mampiasa Nexbeat ianao na tsy misy azy ireo aza. Tsy angatahinay sy tsy alefanay na aiza na aiza koa ny lisitry ny olona ao amin'ny findainao.",
   bg_av_2: "Ny e-mail-nao dia hanamarinana amin'i Google fa tena ianao. Ny laharanao dia hahitan'ny namanao sy ny akaikinao anao.",
   bg_av_3: "Izay efa manana ny e-mail na laharanao dia afaka mitady anao, ary ny anaranao sy ny sarinao ihany no hitany. Azonao atsahatra amin'ny Fikirana izany na oviana na oviana.",
+  // F-104: la señal
+  senal_aviso: "Olona telo na mihoatra no nanamarika ity kaonty ity. Hamarino hoe iza izy alohan'ny hanekena.",
+  senal_hoy: "Kaonty noforonina androany",
+  senal_dia: "Kaonty noforonina 1 andro lasa izay",
+  senal_dias: "Kaonty noforonina {n} andro lasa izay",
+  senal_nose: "Tsy fantatra hoe hatramin'ny oviana no nananany kaonty",
+  senal_com0: "Tsy misy fifandraisana iombonana",
+  senal_com1: "Fifandraisana iombonana 1",
+  senal_com: "Fifandraisana iombonana {n}",
+  senal_si: "Sakano sy mariho",
+  senal_no: "Sakano fotsiny",
+  senal_nota: "Raha manamarika koa ianao ary olona telo no manao izany, dia hahita fampitandremana izay mahazo fangatahana avy aminy. Tsy lazaina hoe iza no nanamarika. Ianao irery no afaka manala ny marikao.",
+  senal_quitara: "Hesorina koa ny marikao.",
+  senal_quito: "Nesorina ny marikao.",
 };

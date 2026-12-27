@@ -12,6 +12,8 @@
  */
 var IDENTITY_FILE = 'nexo_e2e_identity.json';
 var PREFIX = 'E1:';
+import { parejaPrivada } from '../core/senal/pareja.js'; // F-104
+
 var _identity = null;      // { priv: CryptoKey, pubB64: string, sig: CryptoKey ECDSA (22-11, firmas del estado de los grupos) }
 var _initPromise = null;
 var _keyCache = new Map(); // pública del otro → CryptoKey AES-GCM
@@ -51,7 +53,7 @@ async function _readIdentity(pl, subtle, file) {
     var data = JSON.parse(r.content);
     if (!(data && data.priv && data.pub)) throw new Error('sin clave privada o pública');
     var priv = await subtle.importKey('jwk', data.priv, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
-    return { st: 'ok', content: r.content, id: { priv: priv, pubB64: data.pub, sig: await _sigKey(data.priv) } };
+    return { st: 'ok', content: r.content, id: { priv: priv, pubB64: data.pub, sig: await _sigKey(data.priv), at: Number(data.createdAt) || 0 } };
   } catch (e) { return { st: 'fail', err: (e && e.message) || String(e) }; }
 }
 function _paused(err) {
@@ -66,6 +68,9 @@ function _paused(err) {
 }
 // ¿Cifrado en pausa? (la identidad existe pero aún no se pudo leer) → { since, tries, err } o null
 export function e2eIdentityPaused() { return _pause && !_identity ? Object.assign({}, _pause) : null; }
+
+// Cuándo se creó mi identidad (va con ella en la copia de la cuenta); 0 = no se sabe
+export function e2eIdentidadDesde() { return (_identity && _identity.at) || 0; }
 
 // Carga o crea la identidad. Idempotente; en pausa, cada llamada (como mucho una cada 2 s) vuelve a intentar leerla.
 export function initE2E() {
@@ -105,7 +110,7 @@ function _attempt() {
     var pubRaw = new Uint8Array(await subtle.exportKey('raw', kp.publicKey));
     var privJwk = await subtle.exportKey('jwk', kp.privateKey);
     var pubB64 = _bytesToB64(pubRaw);
-    _identity = { priv: kp.privateKey, pubB64: pubB64, sig: await _sigKey(privJwk) };
+    _identity = { priv: kp.privateKey, pubB64: pubB64, sig: await _sigKey(privJwk), at: Date.now() };
     if (canSave) {
       var content = JSON.stringify({ v: 1, priv: privJwk, pub: pubB64, createdAt: Date.now() });
       try { await pl.saveToFile({ filename: IDENTITY_FILE, content: content }); await pl.saveToFile({ filename: IDENTITY_BAK, content: content }); }
@@ -132,6 +137,17 @@ export async function e2eSign(bytes) {
   await initE2E();
   if (!_identity || !_identity.sig) return null;
   return new Uint8Array(await _subtle().sign({ name: 'ECDSA', hash: 'SHA-256' }, _identity.sig, bytes));
+}
+
+// F-104: firmas con la clave de una pareja (mi clave + un número, core/senal/pareja.js). La privada se lee del archivo solo aquí y no se queda
+// en memoria (es raro: al señalar a alguien). null si no se puede.
+export async function e2eFirmaPareja(numero, textos) {
+  await initE2E();
+  var pl = _plugin(), subtle = _subtle(), r = null; if (!_identity || !pl) return null;
+  for (var f of [IDENTITY_FILE, IDENTITY_BAK]) { r = await _readIdentity(pl, subtle, f); if (r.st === 'ok' && r.id.pubB64 === _identity.pubB64) break; r = null; }
+  if (!r) return null;
+  var key = await subtle.importKey('jwk', parejaPrivada(JSON.parse(r.content).priv.d, numero), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  return Promise.all(textos.map(async function(t) { return new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(t))); }));
 }
 
 export function e2eMyPublicKey() { return _identity ? _identity.pubB64 : null; }
