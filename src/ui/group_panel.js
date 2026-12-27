@@ -5,6 +5,7 @@
  * salir. Cada botón aparece solo si quien mira tiene permiso (group_state.gsCan); aun así, el que recibe vuelve a comprobarlo.
  * También bloquea la barra de escribir con el motivo cuando no se puede escribir en el grupo abierto (G5).
  */
+import { nombreO } from './sin_nombre.js'; // F-221
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { ccSettingsSection } from './concierto_ui.js'; // modo concierto (docs/MODO_CONCIERTO.md)
 import { _contactsStyles, _pickAvatar } from './share_contacts.js';
@@ -222,7 +223,7 @@ export function openGroupSettings(gid, opts) {
     if (can('add') && s.m.length < GS_MAX_MEMBERS) b.appendChild(_btn('gset-add', '➕  ' + t('grp_add', 'Agregar personas'), function() {
       var all = sinOcultos(vaultLoadContacts()).map(function(c) { return { nx: _normId(c.nexoId || c.deviceUUID), name: c.name || '' }; })
         .filter(function(c) { return /^nx[0-9a-z]{8}$/.test(c.nx) && s.m.indexOf(c.nx) < 0 && s.bl.indexOf(c.nx) < 0; })
-        .map(function(c) { return { nx: c.nx, name: c.name || c.nx.toUpperCase() }; });
+        .map(function(c) { return { nx: c.nx, name: nombreO(c.name) }; });
       var pk = _pickList('nexo-gset-addl', t('grp_add', 'Agregar personas'), all, t('grp_add_go', 'Agregar'), function(list) {
         if (!list.length) return;
         var cards = typeof window.NEXO_groupCards === 'function' ? window.NEXO_groupCards({ members: s.m.concat(list) }) : null;
@@ -323,7 +324,7 @@ function _wpSheet(gid) {
   }
   groupWpOffer(gid).then(function(o) {
     if (!o || !o.img || !document.body.contains(p.sheet)) return;
-    var who = (gs && typeof gs.memberName === 'function') ? gs.memberName(o.from) : o.from.toUpperCase();
+    var who = (gs && typeof gs.memberName === 'function') ? gs.memberName(o.from) : nombreO();
     var b = _btn('gset-wp-offer', '🎨  ' + t('grp_wp_use_offer', 'Usar el fondo que compartió') + ' ' + who, function() {
       p.sheet.remove();
       if (useGroupWpOffer(gid)) _toast(t('grp_wp_set', 'Fondo puesto en este teléfono'));

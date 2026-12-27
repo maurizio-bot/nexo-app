@@ -9,6 +9,7 @@ import { openAfterAccept } from './req_cards.js';
 import { ccInvite, ccAccept } from './concierto.js';
 import { ccNote, ccInviteText } from './concierto_ui.js';
 
+import { nombreO } from './sin_nombre.js'; // F-221
 export function groupInviteRow(self, g) {
   var row = document.createElement('div');
   row.className = 'ble-group-invite';
@@ -17,7 +18,7 @@ export function groupInviteRow(self, g) {
   var nm = document.createElement('div'); nm.className = 'ble-contact-name'; nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
   nm.textContent = '👥 ' + (g.name || t('grp_default_name', 'Grupo'));
   var sub = document.createElement('div'); sub.style.cssText = 'font-size:12px;color:var(--nx-muted);margin-top:2px;white-space:normal;';
-  var who = (self.groups && typeof self.groups.memberName === 'function' && g.invBy) ? self.groups.memberName(g.invBy) : String(g.invBy || '').toUpperCase();
+  var who = (self.groups && typeof self.groups.memberName === 'function' && g.invBy) ? self.groups.memberName(g.invBy) : nombreO();
   sub.textContent = t('grp_inv_sub', '{name} te agregó al grupo ({n} personas)').replace('{name}', who || '?').replace('{n}', String((g.members || []).length));
   info.appendChild(nm); info.appendChild(sub);
   // Modo concierto (dueño 25-11, punto 4): la invitación lleva el mismo aviso amarillo; «Aceptar» entra al grupo y al modo

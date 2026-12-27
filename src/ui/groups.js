@@ -17,9 +17,10 @@
  */
 import { corta } from './corta.js'; // F-167
 import { vaultDeleteMessage, vaultLoadMessages, vaultPatchMessage } from '../vault/vault_manager.js'; import { faltaArchivo, horaDeId } from './leidos_repite.js';
-import { _failStatus, _isBLEContact } from './ble_helpers.js';
+import { _failStatus, _getBLEContacts, _isBLEContact } from './ble_helpers.js';
 import { vaultContactosLeidos } from '../vault/vault_contacts.js'; import { retGuarda } from './rx_retenidos.js';
 import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
+import { nombreO } from './sin_nombre.js'; import { getContactProfile } from './profile_share.js'; // F-221
 import { t } from './i18n.js'; import { myDisplayName } from './display_name.js'; // D-1
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
@@ -548,7 +549,7 @@ export class Groups {
     var adm = typeof this._adminReceive === 'function' ? this._adminReceive(env, nx, wireId) : undefined;
     if (adm) {
       // 06-12: la llave de remitente también viaja en los sobres de control (el de crear el grupo, cambios del estado)
-      try { var ga = this.list[gid]; if (ga && this._isMember(ga, nx) && this._sobreRx(ga, nx, env)) this._save(); } catch (eR) {}
+      try { var ga = this.list[gid]; if (ga && this._isMember(ga, nx)) { this._apuntaNombre(ga, nx, env); if (this._sobreRx(ga, nx, env)) this._save(); } } catch (eR) {}
       this.lastCtl = adm.ret === null; return adm.ret;
     }
     if (members.indexOf(nx) < 0) return null;
@@ -580,7 +581,7 @@ export class Groups {
       var cards = env.k.filter(function(c) { var id = _nid(c && c.nexoId); return id !== me && id !== nx && g.members.indexOf(id) >= 0; });
       if (cards.length) { if (typeof this._tarjetasBloq === 'function') this._tarjetasBloq(g, cards, nx); this.ble.addSharedContacts(cards, nx, { quiet: true }); }
     }
-    if (typeof env.u === 'string') { var suyo = corta(env.u.replace(/[\u0000-\u001f<>@]/g, '').trim(), 40); if (suyo) (g.nom = g.nom || {})[nx] = suyo; } // D-1: lo dice él, por su canal cifrado
+    this._apuntaNombre(g, nx, env); // D-1
     try { this._sobreRx(g, nx, env); } catch (eR) {} // 06-12: su llave de remitente del grupo y si su build sabe de sobres de grupo
     if (wireId) { this.senders.set(wireId, nx); if (this.senders.size > 500) this.senders.delete(this.senders.keys().next().value); }
     this._save();
@@ -629,10 +630,33 @@ export class Groups {
   ponSinLeer(gid, n) { var g = this.get(gid); if (!g || (g.unreadCount || 0) === n) return false; g.unreadCount = n; this._save(); _emit('nexo:groups', { id: g.id }); return true; } // F-223
   unreadList() { return this.all().filter(function(g) { return g.unreadCount > 0; }).map(function(g) { return { chatId: g.id, count: g.unreadCount }; }); }
 
-  // Nombre corto de un miembro (contacto guardado o su NEXO ID)
+  // Nombre de un miembro: el que le tengo puesto; si no es contacto, el que dice él; si aún no lo sé, «Alguien nuevo» (F-221, dueño 27-12: «el ID
+  // ya no debe de aparecer»; el ID, solo en su ficha). Si dice llamarse como un contacto mío (y no es él) o como la app, con «~»
+  // delante: que no se confundan (SEG-R 8)
   memberName(nx) {
-    var c = window.vaultFindContactByNexoId ? window.vaultFindContactByNexoId(nx) : null;
-    return (c && (c.name || c.displayName)) || String(nx || '').toUpperCase();
+    var c = window.vaultFindContactByNexoId ? window.vaultFindContactByNexoId(nx) : null, d = this.nombreQueDice(nx);
+    return nombreO(c && c.name, c && c.displayName, d && this._esDeOtro(nx, d) ? '~' + d : d);
+  }
+  // El nombre con el que se presenta: el de sus mensajes en un grupo o el de su perfil; '' = no lo sé
+  nombreQueDice(nx) {
+    var id = _nid(nx), p = getContactProfile(id), l = this.list, d = '';
+    Object.keys(l).forEach(function(k) { if (l[k].nom && l[k].nom[id]) d = l[k].nom[id]; });
+    d = String(d || (p && p.name) || '').trim();
+    return NX_RE.test(d.toLowerCase()) ? '' : d;
+  }
+  _esDeOtro(nx, d) {
+    var id = _nid(nx), k = function(s) { return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f\s~]/g, '').toLowerCase(); }, q = k(d);
+    return /nexbeat|nexo/.test(q) || _getBLEContacts().some(function(c) { return _nid(c.nexoId || c.deviceUUID) !== id && k(c.name) === q; });
+  }
+  // Cómo se llama quien manda el sobre (lo dice él, por su canal cifrado). Al saberse, cambia también en lo ya pintado
+  _apuntaNombre(g, nx, env) {
+    if (typeof env.u !== 'string') return;
+    var suyo = corta(env.u.replace(/[\u0000-\u001f<>@]/g, '').trim(), 40);
+    if (!suyo || (g.nom && g.nom[nx] === suyo)) return;
+    (g.nom = g.nom || {})[nx] = suyo;
+    if (typeof document === 'undefined') return;
+    var n = this.memberName(nx);
+    document.querySelectorAll('.msg-group-from[data-nx="' + nx + '"] .msg-group-sender').forEach(function(e) { e.textContent = n; });
   }
 }
 
