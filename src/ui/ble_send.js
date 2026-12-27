@@ -1,4 +1,4 @@
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { miraAviso } from '../net/gw_texto.js';
 import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _isResendable, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _vaultLoadMessages, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';

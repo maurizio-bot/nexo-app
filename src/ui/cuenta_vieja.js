@@ -4,7 +4,7 @@
  * se quedaba esperando sin clave. Aquí: (1) saber si MI cuenta es de esas, para decirlo en pantalla; (2) si esa solicitud sigue
  * pendiente y su teléfono aparece cerca, mandársela por el camino de cerca (`_nearRequest`), que sí llega a su bandeja.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { nexoIdFromPk, _isBLEContact, _normId, _showToast } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';

@@ -3,7 +3,7 @@
  * adjuntos (foto, vídeo, audio, ubicación, contacto, archivo) por el mejor camino, esperar al Bluetooth tras la
  * cámara y anotar el último mensaje de cada chat.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { gwAvisoArchivo } from './gw_aviso.js';
 import { grupoEspera, grupoEsperaInicia, grupoSale } from './grupo_espera.js'; // F-178
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues

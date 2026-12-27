@@ -2,7 +2,7 @@
  * Bloquear contacto (dueño 24-11): lo de pantalla (la confirmación, el texto de las opciones y la lista de Ajustes). El núcleo
  * (quién está bloqueado, guardar, avisar a la parte nativa) está en bloqueo.js.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { openSheet } from './chat_sheet.js';
 import { _showInfoToast } from './ui_bits.js';

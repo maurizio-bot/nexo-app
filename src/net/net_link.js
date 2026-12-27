@@ -35,7 +35,7 @@
 import { usoPaquete } from '../core/diag/uso_datos.js'; import { oidoFresco, OIDO_NET_MS, FUTURO_MS } from './presence_clock.js';
 import { GwLink, GW_FILE_MAX_B64 } from './gw_link.js';
 import { helperList } from './gw_helpers.js';
-import { isBlocked, blockedIds } from '../ui/bloqueo.js'; import { avisaPendientes } from '../ui/sin_mi.js'; import { netFicha } from './net_ficha.js'; import { nombreO, ES_ID } from '../ui/sin_nombre.js'; // F-90; F-222
+import { isBlocked, blockedIds } from '../ui/bloqueo.js'; import { avisaPendientes } from '../ui/sin_mi.js'; import { nombreO, ES_ID } from '../ui/i18n.js'; // F-90; F-222
 import { fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { noNetStep, DEFAULT_RELAYS, SPARE_RELAYS, OWN_PUBLIC_BACKUP, OWN_BLOB_PAR, _relaySafe, _nid, _plugin, STATE_FILE, RELAY_BG_PROBE_MS, TICK_MS, _cat, _utf8, _scalar, _day, _reqScalar, _reqTagPub, UP_MS, RELAY_IDLE_PROBE_MS, netEventValid, _unb64, _reqAesKey, TTL_CHUNK, TTL_MSG, TTL_RT, _rnd, _b64, MAX_CONTENT, TTL_HELLO, _event, KIND, HELLO_MS, RELAY_PROBE_ID } from './net_link_shared.js';
 import { e2eIdentityDH, e2eMyPublicKey, e2eSealAnon } from '../vault/e2e_crypto.js';
@@ -66,7 +66,7 @@ var ENTRY_MS = 600000;        // 06-12: volver tras ≥ 10 min fuera = entrada n
 var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, como mucho uno cada 20 s por contacto
 // Fase 1b (29-11): juntar paquetes ligeros en un sobre (contrato B.4.3). El sobre juntado queda por debajo de lo «pesado» (4000 car. cifrados).
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
-import { netReq, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
+import { netReq, netFicha, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
 import { nexoIdMatchesPk, _netHeldNx } from '../ui/ble_helpers.js'; // S8: llave oída/de la bandeja solo si el ID sale de ella
 import { tandasEnOrden } from './net_join_orden.js'; import { tandaIni, tandaVa, tandaFin } from './net_bgtanda.js'; // F-11b, F-73
 // F1 E1/#20: ¿oído hace poco, por reloj real? De módulo (no método): canReach/enGracia no dependen de `this.oidoAhora`.

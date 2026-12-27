@@ -9,7 +9,7 @@
  * solo. Paquete: { v:1, type:'nq', k:'req'|'acc', from, pk, nm, ph?, em? } (claro, como el kx: lleva la llave pública y el
  * nombre; el teléfono y el correo van ENMASCARADOS, como por internet).
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { _netHeld, _addBLEContact, _getBLEContacts, _saveBLEContacts, _isBLEContact, _normId, _normMac, _safeDispatchEvent, _showToast, _vaultGetOrCreateContact } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js';

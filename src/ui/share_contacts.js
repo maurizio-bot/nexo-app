@@ -2,7 +2,7 @@
  * NEXO — Compartir contactos (sacado de main.js en la ronda 2752, sin cambios en su código): hoja para elegir
  * contactos, envío como tarjeta y la tarjeta en el chat. _sendAttachment lo da main.js con shareContactsUse().
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { ofreceDesbloquear } from './bloqueo_ui.js'; // F-104
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { corta } from './corta.js'; // F-167

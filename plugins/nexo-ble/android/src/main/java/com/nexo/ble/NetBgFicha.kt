@@ -14,7 +14,7 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * F-222 (dueño 27-12: al buscar a alguien por su ID «ya tiene que venir con el nombre y la foto»): quién soy, CONTESTADO CON LA APP DETRÁS O CERRADA. El
- * gemelo de src/net/net_ficha.js (ahí, el formato y los porqués): misma pregunta ('iq'), misma respuesta ('ir') y mismos frenos.
+ * gemelo de src/net/net_req.js (ahí, el formato y los porqués): misma pregunta ('iq'), misma respuesta ('ir') y mismos frenos.
  * La clave de la cuenta vive en la app, así que aquí se firma con una propia del teléfono (Tel.firma, no sale del almacén del sistema) que la cuenta
  * autoriza por unos días y solo para esto (`cd`). Lo mío lo da la app ([pon]) ya en pedazos: aquí nunca está el número ni el correo completos.
  * Sin Android: se prueba en JVM (NetBgFichaTest). Lo que no se pueda contestar aquí se le guarda a la app (quien llama).

@@ -15,7 +15,7 @@ import kotlin.test.*
 
 /**
  * F-222 (dueño 27-12): con la app detrás o cerrada, el teléfono dice quién soy a quien me busca por mi ID. Contra el código REAL de la app
- * (net_ficha.js, vía netbg_helper.mjs ficha): Ana pregunta con su app; aquí contesta la parte nativa de Beto; la app de Ana lo comprueba.
+ * (net_req.js, vía netbg_helper.mjs ficha): Ana pregunta con su app; aquí contesta la parte nativa de Beto; la app de Ana lo comprueba.
  */
 class NetBgFichaTest {
     private class App { // una cuenta de verdad, en su propio proceso

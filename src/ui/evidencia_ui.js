@@ -3,7 +3,7 @@
  * «Evidencia»). El botón está siempre, haya algo o no: verlo en Ajustes no dice nada a quien revise el teléfono. Abrirla pide SIEMPRE la huella,
  * la cara o el PIN del teléfono; sin ninguno no se abre. Se cierra al salir de la app.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { t, getLang } from './i18n.js';
 import { openSheet, sheetRow } from './chat_sheet.js';

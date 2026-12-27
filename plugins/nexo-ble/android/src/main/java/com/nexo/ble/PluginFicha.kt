@@ -13,7 +13,7 @@ import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 
 // F-222: lo de Android de NetBgFicha (contestar quién soy con la app detrás o cerrada): su archivo, cifrado como los demás de la cuenta, y su clave, en el
-// almacén del sistema (no se puede sacar). La app la autoriza y le da mi nombre, mi foto y los pedazos (src/ui/ficha_id.js).
+// almacén del sistema (no se puede sacar). La app la autoriza y le da mi nombre, mi foto y los pedazos (src/ui/busca_gente.js).
 internal object NetBgFichaHome {
     fun prepara(ctx: Context) {
         if (NetBgFicha.tel != null) return

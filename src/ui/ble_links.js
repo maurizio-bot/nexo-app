@@ -15,7 +15,7 @@ import { solicitudCaducada, solicitudOlvidada, vistaCaducada } from '../core/sol
 import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-90
 import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; import { cancelada, cancelaOlvida, llegaCancela, retirada } from './req_cancela.js'; // F-90; dueño 27-12
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
-import { cuentaVieja } from './cuenta_vieja.js'; import { fichaDe } from '../core/ficha_guardada.js'; // F-79; F-222
+import { cuentaVieja } from './cuenta_vieja.js'; import { fichaDe } from '../net/net_req.js'; // F-79; F-222
 import { miraAviso } from '../net/gw_texto.js'; import { hayNet } from '../net/net_oida.js';
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
 import { buscaAcepta, buscaNoAhora } from './busca_puerto.js'; import { rxTandaRed } from './rx_disco.js'; import { rxTelefono } from '../core/late_ts.js'; // F-73, F-168; F-201

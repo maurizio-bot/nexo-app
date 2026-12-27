@@ -2,7 +2,7 @@
  * NEXO — Aviso de cifrado del chat (sacado de main.js en la ronda 2752, sin cambios): estado del cifrado (poscuántico,
  * número de seguridad, clave cambiada) y verificación con QR.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { isGroupId } from './groups.js';
 import { _getCurrentContactId, _normId } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';

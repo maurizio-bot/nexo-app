@@ -14,7 +14,7 @@
  * nexo_wp_s_<pantalla>.json). Un solo detector en `document` (installScreenGestures) + un observador que pinta las pantallas
  * que se crean al abrirse. Los grupos no entran aquí.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { ocultoMudo } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { sheetSvg, SHEET_ICONS } from './chat_sheet.js'; // B-EST (26-11): iconos de trazo de las hojas

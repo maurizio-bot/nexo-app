@@ -12,7 +12,7 @@ import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
 import { metaRow, unreadN } from './contact_meta.js'; // S24 (P-33c)
 import { t } from './i18n.js'; // #132 idioma
 import { _sinCodigo } from './chat_format.js'; import { notasFila, notasAvatar } from './notas.js'; // F-137; D-2
-import { shareInvite } from './invite.js'; import { buscaGenteHtml, buscaGentePon } from './busca_gente.js'; import { fichaPon } from './ficha_id.js'; import { nombreO } from './sin_nombre.js'; // 3129: enlace de invitación; F-165 (apagado)
+import { shareInvite } from './invite.js'; import { buscaGenteHtml, buscaGentePon, fichaPon } from './busca_gente.js'; import { nombreO } from './i18n.js'; // 3129: enlace de invitación; F-165 (apagado)
 import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
 import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
 import { btOffAviso } from './bt_aviso.js'; // dueño 05-12: Bluetooth apagado al buscar

@@ -8,7 +8,7 @@
  * esquina; tocarla cambia cuál se ve en grande), girar la cámara, y tocar la pantalla oculta o muestra los controles (se
  * ocultan solos a los 5 s). "Conexión inestable" si la voz del otro deja de llegar unos segundos.
  */
-import { nombreO } from './sin_nombre.js'; import { esOculto } from './chats_ocultos.js'; import { callEndedBg } from './call_bg.js';
+import { nombreO } from './i18n.js'; import { esOculto } from './chats_ocultos.js'; import { callEndedBg } from './call_bg.js';
 import { isStoreBuild } from './store_flag.js';
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { paintAvatar } from './avatar.js';

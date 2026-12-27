@@ -80,7 +80,7 @@ const ID = /NX[0-9A-Z]{8}/i, logs = [];
     ok('T12_lo_que_no_toca_ahora', nC.cola.length === 1 && nC.cola[0].id === D.nx, nC.cola);
     // T5: respuestas que no valen, por el buzón de verdad. K es otra persona; O, quien se hace pasar por ella
     const { importSrc } = require('./srcmod'), wc = require('crypto').webcrypto; if (!global.window) global.window = { crypto: globalThis.crypto || wc };
-    const N = await importSrc('net/net_ficha.js').catch(() => null), S = await importSrc('net/net_link_shared.js'), E = await importSrc('vault/e2e_crypto.js'), H = await importSrc('ui/ble_helpers.js');
+    const N = await importSrc('net/net_req.js').catch(() => null), S = await importSrc('net/net_link_shared.js'), E = await importSrc('vault/e2e_crypto.js'), H = await importSrc('ui/ble_helpers.js');
     const yo = async () => { const k = await wc.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']), pk = Buffer.from(await wc.subtle.exportKey('raw', k.publicKey)).toString('base64'); return { pk, id: (await H.nexoIdFromPk(pk)).toLowerCase(), firma: async (o) => Object.assign({}, o, { sg: Buffer.from(await wc.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k.privateKey, Buffer.from(N.fichaTexto(o)))).toString('base64') }) }; };
     if (N) {
       const K = await yo(), O = await yo(), pkA = (await lee(B, 'nexo_req_in')).find((q) => q.id === A.nx).pk, pkB = (await lee(A, 'nexo_req_out')).find((q) => q.id === B.nx).k;

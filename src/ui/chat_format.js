@@ -3,7 +3,7 @@
  * chat abierto, tipo de mensaje (respuesta, reenviado, acción), texto plano y vista previa sin partir emojis, nombres,
  * buscar un mensaje en pantalla y orden de los estados (enviando → enviado → entregado → leído).
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { vistaInterna } from '../core/interno.js';
 import { corta } from './corta.js';
 import { vaultLoadContacts, vaultLoadMessages } from '../vault/vault_manager.js';

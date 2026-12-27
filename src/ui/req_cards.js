@@ -10,7 +10,7 @@
  */
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { haptic } from './haptics.js';
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
 import { miraVista } from './req_vistas.js'; // F-176

@@ -8,7 +8,7 @@
  * - Vale solo si lo firma la clave que tengo de ese contacto, y solo si es más nuevo que lo último que probó tenerme (c.conMi).
  * En la ficha del contacto: sinMi (cuándo dejó de tenerme), conMi (última prueba de que me tiene), sinMiReq (cuándo le pedí agregarme).
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { nexoIdMatchesPk, _getBLEContacts, _normId, _safeDispatchEvent, _saveBLEContacts } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';

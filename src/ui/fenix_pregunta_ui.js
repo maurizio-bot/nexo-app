@@ -5,7 +5,7 @@
  *  - guardián, con el código ya escrito: falta la respuesta, y puede rechazar.
  * La respuesta solo vive en el campo mientras se escribe: ni se guarda ni va al registro.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { t, getLang } from './i18n.js';
 import { appLockConfirm } from './app_lock.js';
 import { _showInfoToast } from './ui_bits.js';

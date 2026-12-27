@@ -4,7 +4,7 @@
  *    si mientras tanto no habría partes suficientes para recuperar, lo dice («Contesta ahora…»);
  *  - en Ajustes, junto a la pregunta: cuánto falta, y cuántos contactos nuevos podrían guardar una parte.
  */
-import { nombreO } from './sin_nombre.js'; // F-222
+import { nombreO } from './i18n.js'; // F-222
 import { t, getLang } from './i18n.js';
 import { _showInfoToast } from './ui_bits.js';
 import { isBlocked } from './bloqueo.js';
