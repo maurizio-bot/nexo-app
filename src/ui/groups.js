@@ -25,8 +25,7 @@ import { t } from './i18n.js'; import { myDisplayName } from './display_name.js'
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
 import { groupClavesMethods } from './group_claves.js'; // F-84: claves de los miembros que no son contactos
-import { groupTarjetasMethods } from './group_tarjetas.js';
-import { groupRecienMethods } from './group_recien.js'; // F-220
+import { groupTarjetasMethods, groupRecienMethods } from './group_tarjetas.js'; // Recien: F-220
 import { groupAdminMethods } from './group_admin.js'; // 22-11 (COLA 4b): estado firmado del grupo, permisos y administración
 
 var STORE_FILE = 'nexo_groups.json';
