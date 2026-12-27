@@ -21,7 +21,7 @@ function _estilos() {
     '#nx-prueba .c{display:flex;gap:6px;margin-bottom:10px}#nx-prueba .c i{height:5px;flex:1;border-radius:3px;background:rgba(255,255,255,.14)}#nx-prueba .c i.y{background:linear-gradient(135deg,#00c8ff,#a855f7)}' +
     '#nx-prueba .t{font-size:16.5px;font-weight:800;line-height:1.25;margin-bottom:4px}#nx-prueba .s{font-size:14px;line-height:1.4;color:var(--nx-muted,#aab)}#nx-prueba .b{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}' +
     '#nx-prueba button{flex:1 1 auto;min-height:44px;padding:8px 14px;border-radius:14px;border:1px solid var(--nx-line,#2a2b40);background:rgba(255,255,255,.06);color:inherit;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer}' +
-    '#nx-prueba button.g{flex:2 1 auto;border:none;color:#fff;background:linear-gradient(135deg,#00c8ff,#a855f7)}';
+    '#nx-prueba button.g{flex:2 1 auto;border:none;color:#fff;background:linear-gradient(135deg,#0090c0,#7a3fd0)}';
   document.head.appendChild(s);
 }
 function _quita() { var e = document.getElementById('nx-prueba'), mc = document.getElementById('messages-container'); if (e) { e.remove(); if (mc) mc.style.paddingBottom = ''; } }
