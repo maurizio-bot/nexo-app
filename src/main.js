@@ -113,7 +113,7 @@ import {
   vaultDeleteMessage, vaultBlankMessage, vaultFlushAll, vaultPendMaybe, vaultPendIdxInfo, vaultOlvidaChat
 } from './vault/vault_manager.js';
 import { initBLEInterface } from './ui/ble_interface.js';
-import { initAppLock, securitySectionHtml, renderSecuritySection, lockEnabled } from './ui/app_lock.js';
+import { initCuentaCerrada } from './ui/cuenta_cerrada.js'; import { initAppLock, securitySectionHtml, renderSecuritySection, lockEnabled } from './ui/app_lock.js';
 import { applyStaticI18n, syncNativeLang, t as _t } from './ui/i18n.js'; // #132 idioma: traducir el HTML estático + textos de estado
 import { initPerf } from './ui/perf.js';
 import { initPress } from './ui/press.js'; // NEXO Touch (build 2968): un motor de presionado + háptica del sistema
@@ -229,6 +229,7 @@ window.vaultLoadContacts = vaultLoadContacts;
 // v9.9.36: identidad de cifrado de extremo a extremo (se crea la primera vez)
 // v9.9.41: y la del protocolo 2 (como Signal: claves que cambian con cada mensaje)
 // v9.9.47 (seguridad fase 3): bloqueo con huella y capturas (Perfil → Seguridad)
+initCuentaCerrada(); // la cuenta se abrió en otro teléfono
 initAppLock({ toast: function(t, ms) { _showInfoToast(t, ms); } });
 installOcultos(); // D-11: el dibujo que abre los chats ocultos
 initPress(); // NEXO Touch (build 2968, dueño 09-11): hundirse/onda/pulso + tick háptico + áreas de toque

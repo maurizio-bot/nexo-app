@@ -72,14 +72,23 @@ async function tapSend(p) {
   r.sin_bloqueo_tambien_la_pide = (await tapSend(C)) === false && (C.n.stats.bioAsked || 0) === bc + 1;
   C.n.bioAnswer = true;
   r.sin_bloqueo_con_huella_sigue = (await tapSend(C)) === true && (C.n.stats.bioAsked || 0) === bc + 2;
-  C.win.Capacitor.Plugins.NexoBLE.biometricStatus = async () => ({ available: false }); // teléfono sin huella, patrón ni PIN
+  C.n.sinPantalla = true; // teléfono sin huella, patrón ni PIN
   r.sin_pantalla_bloqueada_no_sigue = (await tapSend(C)) === false;
   r.lo_dice = /huella o un PIN/.test((C.win.document.querySelector('#nexo-move-screen .move-status') || {}).textContent || '');
+  // Dueño 27-12: huella nueva (o recién quitada) espera 3 días y no se pide nada; solo quien nunca la tuvo pasa con el bloqueo de pantalla
+  C.n.sinPantalla = false; const dice = () => (C.win.document.querySelector('#nexo-move-screen .move-status') || {}).textContent || '', b1 = C.n.stats.bioAsked;
+  const quita = () => { const o = C.win.document.getElementById('nexo-move-screen'); if (o) o.remove(); };
+  quita(); C.n.huella = 'espera'; r.huella_nueva_no_sigue = (await tapSend(C)) === false && /nueva.*3 días/.test(dice());
+  quita(); C.n.huella = 'quitada'; r.huella_quitada_no_sigue = (await tapSend(C)) === false && /quitó.*3 días/.test(dice()) && C.n.stats.bioAsked === b1;
+  quita(); C.n.huella = 'sin'; r.nunca_huella_pantalla = (await tapSend(C)) === true && C.n.stats.pasarPor === 'pantalla';
+  C.n.huella = 'lista'; r.con_su_huella = (await tapSend(C)) === true && C.n.stats.pasarPor === 'huella';
+  // sin permiso, el nativo no manda nada, venga de donde venga
+  C.n.permisoPasar = 0; r.nativo_sin_permiso = await C.win.Capacitor.Plugins.NexoBLE.moveSend({ ip: '192.168.1.2', port: 1, id: 'movexx', token: 'a'.repeat(32), key: 'b'.repeat(64) }).then(() => 'mandó', (e) => e && e.code) === 'MOVE_PERMISO';
   r.apk_sin_ganchos = C.win.NEXO_BUILD === '3300' && C.win.NEXO_moveSendTo === undefined && C.win.NEXO_moveReceive === undefined;
   C.win.close();
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch|getUserMedia|mediaDevices/.test(l)).slice(0, 5);
-  const ok = r.A_desbloqueada && r.boton && r.sin_huella_no_sigue && r.con_huella_sigue && r.dev_con_ganchos && r.sin_bloqueo_tambien_la_pide && r.sin_bloqueo_con_huella_sigue && r.sin_pantalla_bloqueada_no_sigue && r.lo_dice && r.apk_sin_ganchos && r.errores.length === 0;
+  const ok = r.A_desbloqueada && r.boton && r.sin_huella_no_sigue && r.con_huella_sigue && r.dev_con_ganchos && r.sin_bloqueo_tambien_la_pide && r.sin_bloqueo_con_huella_sigue && r.sin_pantalla_bloqueada_no_sigue && r.lo_dice && r.huella_nueva_no_sigue && r.huella_quitada_no_sigue && r.nunca_huella_pantalla && r.con_su_huella && r.nativo_sin_permiso && r.apk_sin_ganchos && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FAIL';
   console.log('MOVELOCK ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_movelock.txt'), logs.join('\n'));

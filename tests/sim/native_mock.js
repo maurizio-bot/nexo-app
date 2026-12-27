@@ -2705,7 +2705,19 @@ class NativePhone {
         self.radio.moveServers.set(port, srv);
         c.resolve({ ip: '192.168.1.' + (10 + self.radio.phones.indexOf(self)), port, id: srv.id, token: srv.token, key: srv.key });
       }),
+      // Permiso de un uso para moveSend (Kotlin movePermiso: FenixVeto.kt + FenixHuella.kt). self.huella: 'lista' (por defecto) | 'espera' | 'quitada' |
+      // 'falla' | 'sin' (nunca la hubo: vale el bloqueo de pantalla); self.sinPantalla: sin bloqueo de pantalla
+      movePermiso: wrap('movePermiso', (c) => {
+        if (self.opts.noBiometric || self.sinPantalla) return c.resolve({ ok: false, none: true });
+        const h = self.huella || 'lista';
+        if (h !== 'lista' && h !== 'sin') return c.resolve({ ok: false, huella: h, falta: 3 * 86400000 });
+        self.stats.bioAsked = (self.stats.bioAsked || 0) + 1; self.stats.pasarPor = h === 'lista' ? 'huella' : 'pantalla';
+        const ok = self.bioAnswer === undefined ? true : !!self.bioAnswer;
+        setTimeout(() => { if (ok) self.permisoPasar = Date.now(); c.resolve(ok ? { ok: true } : { ok: false, reason: 'Cancelado', code: 13 }); }, 50);
+      }),
       moveSend: wrap('moveSend', (c, a) => {
+        const pe = self.permisoPasar; self.permisoPasar = 0;
+        if (!pe || Date.now() - pe > 5 * 60000) return c.reject('Confirma otra vez que eres tú', 'MOVE_PERMISO');
         const srv = self.radio.moveServers && self.radio.moveServers.get(a.port);
         if (!srv || !self.wifiNet || srv.host.wifiNet !== self.wifiNet || srv.id !== a.id || srv.token !== a.token || srv.key !== a.key || !String(a.ip).startsWith('192.168.1.')) {
           return setTimeout(() => { self.emit('onMoveDone', { dir: 'out', ok: false, error: 'Connection refused' }); c.reject('No se pudo pasar la cuenta: Connection refused', 'MOVE_SEND'); }, 500);

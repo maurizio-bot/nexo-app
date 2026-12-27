@@ -36,6 +36,7 @@ import { ratchetForget, ratchetMySigningKey, ratchetPeerBundle, ratchetSignFe } 
 import { _recWindowOk } from './fenix_pure.js';
 import { fxMinT, fxRule } from './fenix_regla.js';
 import { t } from '../ui/i18n.js';
+import { CIERRE } from './fenix_cierre.js';
 import { storeGuard } from '../vault/carga_segura.js'; import { hayNet } from '../net/net_oida.js';
 
 // P2·S3 (P-19; decisión del dueño 13-12 17:40, APROBADO 08:56): Entorno fase 1 ENCENDIDO para todos (antes apagado: en una APK
@@ -366,7 +367,7 @@ export class FenixEntorno {
     this.vkPub = null;     // fase 2: pública de mi llave del veto del Keystore (null: este teléfono no la tiene)
     this.vkApi = null;     // pruebas: sustituye al nativo { key(), sign(texto, título) }
     this._win = [];
-    this.ready = null;
+    this.ready = null; this._reglas = { mira: feCheckRecord, veto: feApplyVeto };
     var self = this;
     this._g = storeGuard(FE_FILE, function() { self._save(); }); // S-28: sin poder leerlo no se escribe encima
     if (_devBuild() && typeof window !== 'undefined') window.nexoDevFenixEntorno = feSetDev;
@@ -394,6 +395,7 @@ export class FenixEntorno {
     }).then(function() {
       self._leyendo = false;
       if (self.on()) self.ensureVk();
+      self._cierreDi();
     });
     return self.ready;
   }
@@ -438,6 +440,7 @@ export class FenixEntorno {
       });
       if (o) return o;
       if (st.renew) { console.warn('[FENIX-E] La llave del veto se invalidó (cambió el bloqueo de pantalla): nueva, se anuncia otra vez'); self.vkPub = null; self.ensureVk(); }
+      self._huella = st.huella || '';
       if (st.huella || (solo && st.none)) return 'no_huella';
       if (st.none) return 'no_lock';
       console.warn('[FENIX-E] Desbloqueo del sistema no confirmado: ' + (st.reason || '?'));
@@ -576,6 +579,7 @@ export class FenixEntorno {
     await this.init();
     await this._pumpNo(net, now);
     if (!this.mine || now - this.mine.ts > STALE_MS || this._meRechazaron()) return 0;
+    n += await this._avisaViejo(net, now);
     var to = this._contacts().filter(function(c) { return c && c.publicKey; }).map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).filter(_isNx);
     for (var i = 0; i < to.length; i++) {
       if (now - (this.to[to[i]] || 0) < FS_NET_MS) continue;
@@ -726,11 +730,13 @@ export class FenixEntorno {
       // Alguien reclama MI cuenta (yo soy el teléfono viejo): se le pregunta al usuario si quiere vetarlo
       if (!_recShape(r)) return 'ignored';
       var kr = this._clave(r.n, r.ep, r.nw.ik, r.nw.sk), ya = this.claims[kr];
-      if ( !r.old || r.old.ik !== this._myIk() || (ya && (ya.k !== 'fc' || ya.dec))) return 'ignored';
+      if (!r.old || r.old.ik !== this._myIk()) return 'ignored';
+      if (ya && (ya.k !== 'fc' || ya.dec)) return (await this.cerrarSi(kr, r)) ? 'closed' : 'ignored'; // ya se sabía de ella: quizá esta copia trae más fe
       if (!(await this._guardianSays(r.ep, r.n, r.nw.ik, r.nw.sk, r.att))) { console.warn('[FENIX-E] Registro que reclama mi cuenta sin la atestación válida de un guardián mío: ignorado'); return 'no_guardian'; }
       // solo lo que firma: `dec` y `at` son de aquí (quien pide no puede dar por decidido el «No fui yo»)
       this.claims[kr] = { v: 1, k: 'fs', nx: me, ep: r.ep, ts: r.ts, n: r.n, old: r.old, nw: r.nw, t: r.t, att: r.att, ros: r.ros, at: Date.now(), g: ya ? ya.g : undefined, vn: ya ? ya.vn : undefined };
       await this._save();
+      if (await this.cerrarSi(kr, r)) return 'closed';
       // SEG-M2: ya se le preguntó mientras la pedían y no decidió: ahora la recuperación terminó → el aviso con «No fui yo»
       if (ya) { var ul = this.reclamos().find(function(x) { return x.n === kr; }); if (ul) _ev('nexo:fenix:aviso', { self: true, nx: me, rd: 'fe:' + kr, rs: ul.rs, until: ul.until, canVeto: true }); return 'claim'; }
       console.warn('[FENIX-E] Otro teléfono reclama mi cuenta (época ' + r.ep + ')');
@@ -841,6 +847,7 @@ export class FenixEntorno {
   _askClaim(n) {
     var self = this;
     if (typeof window === 'undefined' || typeof window.confirm !== 'function' || self._asking) return;
+    if (self.cerrada()) return;
     self._asking = true;
     setTimeout(function() {
       var me = false, notMe = false;
@@ -859,17 +866,18 @@ export class FenixEntorno {
     return Object.keys(c).map(function(n) { return { n: n, k: c[n].k, dec: c[n].dec, rs: Math.min(Number(c[n].ts) || now, now), until: (c[n].at || Number(c[n].ts) || 0) + STALE_MS }; })
       .filter(function(x) { return x.k === 'fs' && !x.dec && x.until > now && !yes.some(function(y) { return _deEsta(c[x.n], x.n, y); }) && !(!c[x.n].at && out.some(function(v) { return v.ep === c[x.n].ep && v.ts >= x.rs; })); });
   }
-  async veto(n) {
+  async veto(n, solo) {
     if (!this.on()) return 'off';
     var r = this.claims[n];
     if (!r) return 'no_claim';
+    if (r.cer && !this._abre) return this.reabrir(n); // ya cerrada: solo se abre con lo que pide la pantalla cerrada
     // 3150 (dueño 16-11, opción 1): vetar exige el desbloqueo de NEXO o, si no lo hay, el bloqueo de pantalla del teléfono. Sin
     // ninguno no hay veto (antes: veto «sin desbloqueo», rango 3, con el que un ladrón con el teléfono abierto frenaba al dueño).
     // Fase 2: con la llave del Keystore, el desbloqueo lo pide el propio sistema al firmar (prueba real, no declarada por la app)
     var self = this;
     var v = await self._unlockSign(t('fe_veto_auth', 'Confirma que no eres tú'), function(vk, hw) {
       return feBuildVeto(self._sign.bind(self), { nx: self.me(), ep: r.ep, n: r.n, nik: r.nw && r.nw.ik, nsk: r.nw && r.nw.sk, old: self._myIk(), ts: Date.now(), au: 'lock', vk: vk }, hw);
-    });
+    }, solo === true);
     if (typeof v === 'string') {
       if (v === 'no_lock') { console.warn('[FENIX-E] Veto imposible: el teléfono no tiene bloqueo de pantalla'); _ev('nexo:fenix:veto_nolock', { n: n }); }
       else console.warn('[FENIX-E] Veto cancelado: no se confirmó el desbloqueo');
@@ -899,4 +907,5 @@ export class FenixEntorno {
   }
 }
 
+Object.assign(FenixEntorno.prototype, CIERRE);
 export function createFenixEntorno(ble, fx) { return new FenixEntorno(ble, fx); }

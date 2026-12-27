@@ -12,7 +12,6 @@
 import { qrSvg, openQrScanner } from './qr_verify.js';
 import { vaultFlushAll } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
-import { appLockConfirm } from './app_lock.js';
 import { fenixPuerta } from './fenix_pregunta_ui.js'; // SEG-M2 parte 3
 
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
@@ -113,7 +112,8 @@ function _manda(pl, p) {
   return vaultFlushAll().then(function() {
     _screen.status(t('prof_move_sending', 'Pasando tu cuenta…'));
     return pl.moveSend({ ip: p[1], port: Number(p[2]), id: p[3], token: p[4], key: p[5] });
-  }).then(function() { return true; }, function() {
+  }).then(function() { return true; }, function(e) {
+    if (e && e.code === 'MOVE_PERMISO') { console.log('[MOVE] El permiso para pasar la cuenta venció o ya se usó'); _screen.status(t('mv_permiso', 'Pasó demasiado tiempo y no se pasó nada. Confirma otra vez que eres tú.')); _screen.closable(); return false; }
     try { _screen.status(t('prof_move_flush_fail', 'No se pudo guardar todo antes de pasar la cuenta. No se pasó nada; tu cuenta sigue aquí. Prueba de nuevo.')); _screen.closable(); } catch (x) {}
     return false;
   });
@@ -124,7 +124,18 @@ export function startSendAccount() {
   // C-N6 (23-11) y SEG-C (dueño 22-12): pasar la cuenta pide SIEMPRE la huella o el PIN del teléfono, esté o no puesto el bloqueo de
   // Nexbeat (un «Aceptar» no basta: quien tome el teléfono desbloqueado un momento se llevaría la cuenta entera). Sin bloqueo de
   // pantalla no se pasa: se dice y se pide poner uno.
-  return appLockConfirm(t('prof_move_auth', 'Pasar tu cuenta a otro teléfono')).then(function(r) {
+  // Dueño 27-12: con la huella que ya estaba; una nueva espera 3 días. La pide el nativo, y sin su permiso (un uso, 5 min) moveSend no manda nada.
+  var pl = _plugin();
+  return Promise.resolve(pl && typeof pl.movePermiso === 'function' ? pl.movePermiso({ title: t('prof_move_auth', 'Pasar tu cuenta a otro teléfono'), cerrar: t('close', 'Cerrar') }) : null).catch(function() { return null; }).then(function(r) {
+    if (r && r.huella) {
+      console.log('[MOVE] Pasar la cuenta: huella ' + r.huella + ', no se sigue');
+      _screen = _overlay();
+      _screen.status(r.huella === 'quitada' ? t('mv_huella_quitada', 'La huella de este teléfono se quitó hace poco. Podrás pasar tu cuenta 3 días después de quitarla.')
+        : r.huella === 'espera' ? t('mv_huella_nueva', 'Tu huella es nueva. Podrás pasar tu cuenta cuando lleve 3 días en este teléfono.')
+          : t('prof_move_prepare_fail', 'No se pudo preparar'));
+      _screen.closable();
+      return false;
+    }
     if (r && r.none) {
       console.log('[MOVE] Pasar la cuenta: el teléfono no tiene huella ni PIN, no se sigue');
       _screen = _overlay();

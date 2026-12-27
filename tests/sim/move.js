@@ -71,7 +71,7 @@ const json = (n, f) => { try { return JSON.parse(n.files.get(f)); } catch (e) { 
   const g = A.win.bleInterface.groups.create('Familia', [idB]); A.win.NEXO_sendGroupText(g.id, 'hola familia', 'hola familia'); await sleep(3000);
   const r = { build: path.basename(buildDir) };
   // 5 (primero): un código falso no hace nada
-  await A.win.NEXO_moveSendTo('NEXO-MOVE1|192.168.1.99|1234|movexx|' + 'a'.repeat(32) + '|' + 'b'.repeat(64)); await sleep(1500);
+  await A.win.Capacitor.Plugins.NexoBLE.movePermiso({}); await A.win.NEXO_moveSendTo('NEXO-MOVE1|192.168.1.99|1234|movexx|' + 'a'.repeat(32) + '|' + 'b'.repeat(64)); await sleep(1500);
   r.codigo_falso_no_borra = (json(nA, 'nexo_e2e_identity.json') || {}).pub === pubA && !nA.moveFrozen;
   // 1. N (nuevo) trae la cuenta de A
   radio.add(nN); nN.load();
@@ -80,7 +80,7 @@ const json = (n, f) => { try { return JSON.parse(n.files.get(f)); } catch (e) { 
   const qr = await N.win.NEXO_moveReceive();
   r.codigo = !!qr && /^NEXO-MOVE1\|192\.168\.1\.\d+\|\d+\|move/.test(qr);
   r.qr_visible = !!N.win.document.querySelector('#nexo-move-screen .move-qr svg');
-  await A.win.NEXO_moveSendTo(qr);
+  await A.win.Capacitor.Plugins.NexoBLE.movePermiso({}); await A.win.NEXO_moveSendTo(qr);
   r.A_dice_hecho = await wait(() => /ya está en el teléfono nuevo/.test((A.win.document.querySelector('#nexo-move-screen .move-status') || {}).textContent || ''), 30);
   r.N_dice_hecho = await wait(() => /Cuenta recibida/.test((N.win.document.querySelector('#nexo-move-screen .move-status') || {}).textContent || ''), 30);
   r.archivos = nA.stats.moveFiles; r.KB = Math.round((nA.stats.moveBytes || 0) / 1024);
