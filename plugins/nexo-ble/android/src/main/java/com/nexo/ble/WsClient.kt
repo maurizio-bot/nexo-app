@@ -157,8 +157,9 @@ class WsClient(
                 }
                 val mask = ByteArray(4).also { rnd.nextBytes(it) }
                 hdr.write(mask)
-                val body = ByteArray(n) { (payload[it].toInt() xor mask[it % 4].toInt()).toByte() }
-                o.write(hdr.toByteArray()); o.write(body); o.flush()
+                // F-226: la cabecera y lo demás, de una sola vez. En dos eran dos paquetes con su acuse, y el segundo esperaba al acuse del primero (~40 ms)
+                val cab = hdr.toByteArray(); val todo = cab.copyOf(cab.size + n); for (k in 0 until n) todo[cab.size + k] = (payload[k].toInt() xor mask[k % 4].toInt()).toByte()
+                o.write(todo); o.flush()
                 causa?.let { CuentaRed.shared.nota(it, true, n + 10) }
                 return true
             } catch (e: Exception) { return false }

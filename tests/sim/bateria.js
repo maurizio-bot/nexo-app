@@ -83,12 +83,19 @@ const { importSrc } = require('./srcmod');
   now += 30 * min; real += 30 * min; lat = { v: 110, n: 220, esp: 140, lento: 60, curso: 20, rn: 100, rt: 45000, dorm: 200 }; px = [px[0] + 600, px[1] + 400]; red = Object.assign({}, red, { tor: [50, 5000, 50, 5000] }); await muestra();
   r.linea_horas = P.powerLines('2026-11-16').find((l) => /^resto del Wi-Fi por horas/.test(l)) || ''; r.linea_tor = P.powerLines('2026-11-16').some((l) => /mensajes por Tor 100 /.test(l));
   r.B10_horas = r.linea_tor && / · 12 h 900 de 1000 \(2 en el Wi-Fi local, dormidos 100 %, ida y vuelta 450 ms, latido espaciado 60 %; si no: más de 1 s 30 %, algo en curso 10 %; Tor 100 % del rato\)/.test(r.linea_horas);
+  // B11 (F-226): con la app detrás, Android mata dos veces el proceso; lo que contó cada uno está en el resumen y no en el «resto», una sola vez
+  const antesB11 = P.powerLines('2026-11-16').find((l) => /^paquetes por Wi-Fi/.test(l)), num = (l, q) => +((new RegExp(q + ' (\\d+)').exec(l) || [])[1] || 0), iniV = ini, base = (red.latido || [0, 0, 0, 0]).slice();
+  const muertos = [{ ini: iniV - 5, at: now - 1000, red: { latido: [9999, 1, 9999, 1] } }, { ini: iniV, at: now + 2 * H, red: { ...red, latido: [base[0] + 3000, base[1] + 9e4, base[2] + 3000, base[3] + 9e4] } }, { ini: iniV + 7, at: now + 3 * H, red: { latido: [500, 15000, 500, 15000] } }];
+  now += 4 * H; real += 4 * H; ini = iniV + 9; red = { latido: [100, 3000, 100, 3000] }; px = [px[0] + 6000, px[1] + 6000]; const gp2 = window.Capacitor.Plugins.NexoBLE.getPowerStatus;
+  window.Capacitor.Plugins.NexoBLE.getPowerStatus = async (q) => { const x = await gp2(q); if (q && q.gasto) x.med.antes = muertos; return x; }; await muestra();
+  const trasB11 = P.powerLines('2026-11-16').find((l) => /^paquetes por Wi-Fi/.test(l)); now += min; real += min; await muestra(); const otraB11 = P.powerLines('2026-11-16').find((l) => /^paquetes por Wi-Fi/.test(l)), LT = 'latido de la red local';
+  r.B11 = [num(trasB11, LT) - num(antesB11, LT), num(trasB11, 'resto') - num(antesB11, 'resto'), num(otraB11, LT) - num(trasB11, LT)]; r.B11_murio = r.B11[0] === 7200 && r.B11[1] === 4800 && r.B11[2] === 0;
   // B9: la llamada directa se cuenta una vez por par de candidatos, aunque haya dos elegidos a la vez
   const C = await importSrc('ui/call_p2p.js'), pares = [{ id: 'A', q: 1000 }, { id: 'B', q: 300 }], cp = new C.CallP2P({}); R.redToma();
   cp.peers.set('nx1', { open: true, pc: { getStats: async () => pares.map((x) => ({ id: x.id, type: 'candidate-pair', nominated: true, state: 'succeeded', currentRoundTripTime: 0.05, packetsSent: x.q, packetsReceived: 0, bytesSent: x.q * 100, bytesReceived: 0 })) } });
   await cp.rtt('nx1'); pares[0].q = 1500; await cp.rtt('nx1'); await cp.rtt('nx1');
   r.B9_llamada = (R.redToma().llamada || [])[0] === 1800;
-  const ok = r.B10_horas && r.B9_llamada && r.B8_cerrada && r.B6_vista && r.B6_detras && r.B7_wifi && r.B7_movil && r.B5_recorte && r.B5_rato && r.B5_procesador && r.B5_telefono && r.B5_radios && r.B5_candados && r.B5_datos && r.B1_tiempo && r.B1_vista && r.B2_fondo && r.B3_carga_no_cuenta;
+  const ok = r.B11_murio && r.B10_horas && r.B9_llamada && r.B8_cerrada && r.B6_vista && r.B6_detras && r.B7_wifi && r.B7_movil && r.B5_recorte && r.B5_rato && r.B5_procesador && r.B5_telefono && r.B5_radios && r.B5_candados && r.B5_datos && r.B1_tiempo && r.B1_vista && r.B2_fondo && r.B3_carga_no_cuenta;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BATERIA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

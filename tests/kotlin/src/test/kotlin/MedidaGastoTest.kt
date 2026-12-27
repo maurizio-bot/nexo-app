@@ -73,4 +73,13 @@ class MedidaGastoTest {
             assertTrue(d("local", 0) >= 3 && d("local", 1) >= 3000); assertTrue(d("local", 2) >= 3 && d("local", 3) >= 3000)
         } finally { a.stop(); b.stop() }
     }
+
+    /** F-226: lo contado por un proceso que Android mata sigue ahí para el siguiente; ni el suyo ni lo de hace más de un día, ni un archivo roto. */
+    @Test fun loContadoSobreviveAlProceso() {
+        var disco: String? = null; val t0 = System.currentTimeMillis(); val q = java.util.concurrent.LinkedBlockingQueue<String>()
+        val a = CuentaRed(); a.conDisco(100L, null, t0 - CuentaRed.CADA_MS) { q.put(it) }; a.nota("latido", true, 30); a.nota("latido", false, 30); disco = q.poll(10, java.util.concurrent.TimeUnit.SECONDS); assertNotNull(disco, "se escribe")
+        val b = CuentaRed(); b.conDisco(200L, disco) { q.put(it) }; assertEquals(1, b.deAntes().length()); b.deAntes().getJSONObject(0).let { assertEquals(100L, it.getLong("ini")); assertEquals(1L, it.getJSONObject("red").getJSONArray("latido").getLong(0)) }
+        b.nota("rele", true, 5); Thread.sleep(50); assertTrue(q.isEmpty(), "no en cada paquete")
+        val c = CuentaRed(); c.conDisco(100L, disco) { }; assertEquals(0, c.deAntes().length(), "el mismo proceso"); c.conDisco(3L, disco, t0 + 90_000_000L) { }; assertEquals(0, c.deAntes().length()); c.conDisco(3L, "{roto", t0) { }; assertEquals(0, c.deAntes().length())
+    }
 }

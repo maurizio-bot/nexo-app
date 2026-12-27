@@ -50,6 +50,14 @@ export function gastoResta(p, c) {
     var o = (a.red || {})[n] || [], b = m.red[n], d = [0, 1, 2, 3].map(function(i) { return _crece(o[i], b[i], nuevo); });
     if (d[0] + d[2] > 0) r.red[n] = [d[0] + d[2], d[1] + d[3], d[0]];
   });
+  // F-226: y lo que contaron los procesos que Android mató después de la muestra anterior (CuentaRed.kt); el de la muestra, desde donde iba
+  if (!(m.real < a.real)) (m.antes || []).forEach(function(x) {
+    if (!x || !(x.at > p.at) || x.ini === m.ini) return;
+    Object.keys(x.red || {}).forEach(function(n) {
+      var o = (x.ini === a.ini && (a.red || {})[n]) || [], d = [0, 1, 2, 3].map(function(i) { return Math.max(0, (x.red[n][i] || 0) - (o[i] || 0)); }), s = r.red[n] || [0, 0, 0];
+      if (d[0] + d[2] > 0) r.red[n] = [s[0] + d[0] + d[2], s[1] + d[1] + d[3], s[2] + d[0]];
+    });
+  });
   if (m.lat) { r.lat = {}; Object.keys(m.lat).forEach(function(n) { var x = _crece((a.lat || {})[n], m.lat[n], nuevo); if (x > 0) r.lat[n] = x; }); } // F-226
   if (typeof c.ptx === 'number' && typeof p.ptx === 'number') { r.e = _crece(p.ptx, c.ptx, false); r.r = _crece(p.prx, c.prx, false); }
   return r;
