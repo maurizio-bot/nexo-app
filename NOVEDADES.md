@@ -14,6 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si el otro teléfono está dormido y no confirma, tu mensaje cambia de camino en vez de repetirse una y otra vez: menos batería y datos.
+</es-419>
+<it-IT>
+- Se l'altro telefono è inattivo e non conferma, il tuo messaggio cambia strada invece di ripetersi più volte: meno batteria e dati.
+</it-IT>
+<en-US>
+- If the other phone is asleep and doesn't confirm, your message takes another path instead of repeating over and over: less battery and data.
+</en-US>
+<pt-BR>
+- Se o outro celular está inativo e não confirma, sua mensagem muda de caminho em vez de se repetir várias vezes: menos bateria e dados.
+</pt-BR>
+<fr-FR>
+- Si l'autre téléphone est en veille et ne confirme pas, ton message change de chemin au lieu de se répéter sans cesse : moins de batterie et de données.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3932 (F-215 y F-216; 27-12-2026)
+<es-419>
 - Al cerrar y abrir la app, se bajan de nuevo muchos menos mensajes de los que tu teléfono ya tenía: menos datos y batería.
 - Si dos personas se agregan casi al mismo tiempo, a las dos les aparece la aceptación.
 - Durante una llamada, lo que se mueve detrás y no se ve ya no gasta batería.
@@ -48,9 +68,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Le Bluetooth, le micro et ta caméra consomment moins en appel.
 - Dans un appel Bluetooth avec peu de signal, la voix ne prend plus de retard.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3926 (F-211, F-213 y F-214; 26-12-2026)
 <es-419>
