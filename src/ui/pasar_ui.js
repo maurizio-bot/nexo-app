@@ -11,7 +11,7 @@ export var CUENTA_S = 10;
 function _ent() { var f = window.bleInterface && window.bleInterface.fenix; return f && f.ent; }
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function _nombre(nx) { var e = _ent(), c = e && e._find(e._contacts(), nx); return nombreO(c && c.name); }
-function _pon(k, d, n) { return t(k, d).split('{name}').join(n || ''); }
+function _pon(x, n) { return x.split('{name}').join(n || ''); }
 function _reloj(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
 
 // ---------- el teléfono de siempre ----------
@@ -66,14 +66,14 @@ export function pasarAntes(codigo, contacto) {
     };
     var pide = function(g) {
       var quien = _nombre(g), hasta = Date.now() + PASAR_MS; s.l.textContent = ''; _rojo(s.b);
-      var pinta = function() { s.dice(_reloj(hasta - Date.now()), t('mv_va', 'Tu cuenta va a pasar a otro teléfono'), _pon('mv_espera', 'Falta que {name} lo confirme. Pídele que abra Nexbeat.', quien)); };
+      var pinta = function() { s.dice(_reloj(hasta - Date.now()), t('mv_va', 'Tu cuenta va a pasar a otro teléfono'), _pon(t('mv_espera', 'Falta que {name} lo confirme. Pídele que abra Nexbeat.'), quien)); };
       s.b.onclick = function() { if (ent) pasarCancela(ent); cierra(false); };
       pinta(); reloj = setInterval(pinta, 1000);
       pasarPide(ent, g, codigo, function(que) {
         if (fuera) return;
         clearInterval(reloj); reloj = null;
         if (que === 'si') { dado = mia; cuenta(); return; }
-        acaba(t('fxp_np', 'No se pasó nada'), que === 'no' ? _pon('mv_dijo_no', '{name} dijo que no.', quien) : _pon('mv_vencio', '{name} no contestó a tiempo.', quien));
+        acaba(t('fxp_np', 'No se pasó nada'), que === 'no' ? _pon(t('mv_dijo_no', '{name} dijo que no.'), quien) : _pon(t('mv_vencio', '{name} no contestó a tiempo.'), quien));
       }).then(function(ok) { mia = pasarMia() || mia; if (!ok && !fuera) acaba(t('fxp_np', 'No se pasó nada'), t('mv_permiso', 'Pasó demasiado tiempo y no se pasó nada. Confirma otra vez que eres tú.')); });
     };
     var mia = null;
@@ -97,21 +97,21 @@ export function pasarPregunta(d) {
   if (document.getElementById('nexo-lock')) { setTimeout(function() { if (_abierta[d.n]) pasarPregunta(d); }, 1000); return; } // con el bloqueo de Nexbeat puesto, manda él
   var q = _nombre(d.nx), a = _tarjeta('nx-pasar-q'), fila = _el('div', 'nx-ask-actions'), no = _el('button', 'nx-btn nx-pasar-q-no', t('mv_c_no', 'No')), si = _el('button', 'nx-btn nx-btn-primary nx-pasar-q-si', t('mv_c_si', 'Sí, confirmo'));
   a.box.dataset.n = d.n;
-  a.card.appendChild(_el('div', 'nx-ask-title', _pon('mv_c_t', '{name} quiere pasar su cuenta a otro teléfono', q)));
-  a.card.appendChild(_el('div', 'nx-ask-text', _pon('mv_c_p', '¿Estás con {name} o acabas de hablar por teléfono? Confirma solo si lo sabes seguro: quien tenga su teléfono sin permiso se llevaría su cuenta y sus chats.', q)));
-  var va = function(x) { return function() { si.disabled = no.disabled = true; pasarContesta(_ent(), d.n, x).then(function(r) { delete _abierta[d.n]; a.box.remove(); if (r === 'vencio') _avisa(d.nx, '', t('mv_c_tarde', 'Esta petición ya venció.')); else if (r === 'si') _avisa(d.nx, '', _pon('mv_c_listo', 'Listo. {name} ya puede seguir en su teléfono.', q)); }, function() { a.box.remove(); }); }; };
+  a.card.appendChild(_el('div', 'nx-ask-title', _pon(t('mv_c_t', '{name} quiere pasar su cuenta a otro teléfono'), q)));
+  a.card.appendChild(_el('div', 'nx-ask-text', _pon(t('mv_c_p', '¿Estás con {name} o acabas de hablar por teléfono? Confirma solo si lo sabes seguro: quien tenga su teléfono sin permiso se llevaría su cuenta y sus chats.'), q)));
+  var va = function(x) { return function() { si.disabled = no.disabled = true; pasarContesta(_ent(), d.n, x).then(function(r) { delete _abierta[d.n]; a.box.remove(); if (r === 'vencio') _avisa(d.nx, '', t('mv_c_tarde', 'Esta petición ya venció.')); else if (r === 'si') _avisa(d.nx, '', _pon(t('mv_c_listo', 'Listo. {name} ya puede seguir en su teléfono.'), q)); }, function() { a.box.remove(); }); }; };
   no.onclick = va(false); si.onclick = va(true); fila.appendChild(no); fila.appendChild(si); a.card.appendChild(fila); document.body.appendChild(a.box);
   setTimeout(function() { if (a.box.isConnected && _abierta[d.n]) { delete _abierta[d.n]; a.box.remove(); } }, Math.max(0, d.hasta - Date.now()));
 }
 function _quita(n, dilo, nx) {
   delete _abierta[n];
   var b = document.getElementById('nx-pasar-q'); if (b && b.dataset.n === n) b.remove();
-  if (dilo) _avisa(nx, '', _pon('mv_c_cancela', '{name} canceló: su cuenta no va a pasar a otro teléfono.', _nombre(nx)));
+  if (dilo) _avisa(nx, '', _pon(t('mv_c_cancela', '{name} canceló: su cuenta no va a pasar a otro teléfono.'), _nombre(nx)));
 }
 function _notifica(d) { // con la app detrás no se ve la tarjeta
   var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
   if (document.visibilityState !== 'hidden' || !pl || typeof pl.notifyMessage !== 'function') return;
-  try { Promise.resolve(pl.notifyMessage({ chatId: 'nexo_fenix', name: 'Nexbeat', msgId: 'pasar_' + d.n.slice(0, 8), text: _pon('mv_c_t', '{name} quiere pasar su cuenta a otro teléfono', _nombre(d.nx)), count: 1 })).catch(function() {}); } catch (e) {}
+  try { Promise.resolve(pl.notifyMessage({ chatId: 'nexo_fenix', name: 'Nexbeat', msgId: 'pasar_' + d.n.slice(0, 8), text: _pon(t('mv_c_t', '{name} quiere pasar su cuenta a otro teléfono'), _nombre(d.nx)), count: 1 })).catch(function() {}); } catch (e) {}
 }
 /** Lo que llega por el carril de Fénix ('ft') */
 export function pasarEntra(ent, r) {

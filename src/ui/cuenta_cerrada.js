@@ -17,12 +17,12 @@ function _muestra() {
   o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:var(--nx-bg,#000);color:var(--nx-text,#f4f5fb);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;box-sizing:border-box;text-align:center;';
   var h = document.createElement('div'); h.style.cssText = 'font-size:22px;font-weight:800;letter-spacing:-0.3px;max-width:320px;'; h.textContent = t('cc_titulo', 'Tu cuenta se abrió en otro teléfono');
   var p = document.createElement('div'); p.style.cssText = 'font-size:15px;line-height:1.5;color:var(--nx-muted);max-width:320px;'; p.textContent = t('cc_texto', 'En este teléfono quedó cerrada. No se borró nada.');
-  var b = document.createElement('button'); b.className = 'nx-btn nx-cc-no'; b.style.minHeight = '48px'; b.style.padding = '0 24px'; b.textContent = t('fx3_self_no', 'No fui yo');
+  var b = document.createElement('button'); b.className = 'nx-btn nx-cc-no'; b.style.minHeight = '48px'; b.style.padding = '0 24px'; b.textContent = t('cc_nofui', 'No fui yo: recuperarla');
   var m = document.createElement('div'); m.className = 'nx-cc-dice'; m.setAttribute('aria-live', 'polite'); m.style.cssText = 'font-size:14px;line-height:1.5;max-width:320px;min-height:42px;';
   b.onclick = _noFui;
   // F-225: es de su dueño y lo quiere volver a usar: trae la cuenta del otro teléfono, sin reinstalar. La manda el otro, con su huella o su contacto; la de
   // aquí no se toca hasta que la nueva llega entera
-  var tr = document.createElement('button'); tr.className = 'nx-btn nx-cc-trae'; tr.style.cssText = 'min-height:48px;padding:0 24px;max-width:320px;margin:0;'; tr.textContent = t('cc_traer', 'Traer mi cuenta a este teléfono');
+  var tr = document.createElement('button'); tr.className = 'nx-btn nx-cc-trae'; tr.style.cssText = 'min-height:48px;padding:0 24px;max-width:320px;margin:0;'; tr.textContent = t('cc_traer', 'Fui yo: traerla aquí');
   b.style.maxWidth = '320px'; b.style.margin = '0'; tr.onclick = _trae;
   [h, p, tr, b, m].forEach(function(x) { o.appendChild(x); });
   document.body.appendChild(o);
