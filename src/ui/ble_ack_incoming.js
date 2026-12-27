@@ -117,6 +117,9 @@ export const ackIncoming = {
     // mismo msgId (en claro) se recibe entero y el puente compara su huella (ble_relay_seen.js): antes un falso adelantado hacía que al
     // real se le diera la custodia sin guardarlo
     if (completed && completed.relayDev && !self._sameLinkPeer(completed.relayDev, deviceId)) completed = null;
+    // F-230: ni si es otro intento (otra marca): puede venir sellado de nuevo porque el anterior no se pudo guardar allá. Contestar «ya lo
+    // tengo» lo tiraba, y el puente seguía con la copia vieja, que ya nadie puede abrir
+    if (completed && completed.relayDev && completed.intentos.indexOf(msg.a || '') < 0) completed = null;
     if (completed) {
       // Ronda 2767: mientras se descifra no se confirma (si no se puede descifrar, el emisor no lo da por entregado)
       if (!completed.pending) {
@@ -482,6 +485,7 @@ export const ackIncoming = {
     // trozos: si no se podía descifrar, se perdía y el emisor lo daba por entregado. Mientras se descifra, los trozos
     // repetidos no se confirman; si no se puede, se olvida y el emisor lo reintenta (o lo marca como no enviado)
     var entry = { total: buf.total, expireAt: Date.now() + COMPLETED_TTL_MS, pending: true, relayDev: (buf.meta && buf.meta.dst) ? deviceId : null, dev: deviceId, de: _deQuien(buf.meta) };
+    var yaI = self.completedMessages.get(msgId); entry.intentos = ((yaI && yaI.relayDev && yaI.intentos) || []).slice(-7).concat(buf.a || ''); // F-230
     self.completedMessages.set(msgId, entry);
     var finalAck = function(ok) {
       rxTandaListo(self.ble, msgId, ok === true); // F-37
@@ -508,12 +512,15 @@ export const ackIncoming = {
   },
   _finishAssembly(buf, deviceId, senderId, msgId, assembled, finalAck) {
     var self = this, called = false;
-    var done = function(ok) {
+    var done = function(ok, pedido) { // pedido (F-230): promesa de true cuando su copia nueva ya está pedida
       if (called) return; // una sola vez (un fallo después de leerlo no lo deshace)
       called = true;
       if (finalAck) finalAck(ok);
       // Llegó por otro teléfono: confirmación de extremo a extremo al origen (ronda 2767: cuando ya se pudo leer)
       if (ok && buf.meta.hp > 0 && buf.meta.fr) self.sendAck(deviceId, msgId, buf.meta.fr);
+      // F-230: la copia del puente no se puede abrir otra vez y ya se pidió otra a quien lo mandó: que el puente la suelte (sin ✓✓ para el
+      // origen). Sin esto la reenviaba horas, tapaba a la nueva, y cada vuelta era otro pedido
+      if (!ok && pedido && buf.meta.hp > 0 && buf.meta.dst) pedido.then(function(si) { if (si) self._sendFinalAck(deviceId, msgId, buf.total); }, function() {});
     };
     if (buf.isChat) {
       self._dispatchChunkedMessageComplete(senderId, assembled, buf.meta, deviceId, msgId, done);

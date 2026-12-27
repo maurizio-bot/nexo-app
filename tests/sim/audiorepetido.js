@@ -62,7 +62,7 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   radio.block(nat.A, nat.B); // A y B solo se alcanzan por C
   r.ruta_s = await wait(() => !!P.A.win.bleInterface.relay.relayHop(idB), 60);
   const audio = Buffer.alloc(30000); for (let i = 0, x = 7; i < audio.length; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; audio[i] = (x >> 8) & 255; }
-  nat.B.failSaves = ATTF;
+  nat.B.failSaves = caso === 'ausente' ? /^nexo_(vault_msgs_v2|att)_/ : ATTF; // ausente: ni el mensaje ni su archivo; salto: solo falta el archivo
   P.A.win.NEXO_sendAttachment('audio', audio.toString('base64'), { format: 'webm', mime: 'audio/webm', duration: 5 }, { contactId: idB });
   const mio = async () => (await P.A.win.vaultLoadMessages(idB)).find((m) => m._own && m.attachmentType);
   await wait(async () => !!(await mio()), 20); const mid = (await mio()).msgId;
@@ -73,12 +73,12 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   nat.B.vida = (nat.B.vida || 0) + 1; P.B.win.close(); nat.B.destroyActivity(); await sleep(500);
   nat.B.failSaves = null; r.perdido = !enDisco(); nat.B.load(); P.B = await boot('B', nat.B);
   logs.push('=== VUELVE'); const n0 = logs.length, cuenta = (t) => logs.slice(n0).filter((l) => l.includes(t)).length;
-  if (caso === 'ausente') { await wait(() => cuenta('llega repetido y no está') >= 1, 120); await sleep(40000); r.repetido_sin_A = cuenta(mid + ' llega repetido y no está'); logs.push('=== A VUELVE'); radio.unblock(nat.A, nat.C); }
+  if (caso === 'ausente') { await wait(() => cuenta('le pido que reenvíe') >= 1, 120); await sleep(40000); r.pedido_sin_A = cuenta('le pido que reenvíe'); logs.push('=== A VUELVE'); radio.unblock(nat.A, nat.C); }
   r.fin_s = await wait(async () => enDisco() && /delivered|read/.test((await mio()).status), 200);
   const suyos = (await P.B.win.vaultLoadMessages(idA)).filter((m) => m.msgId === mid);
   r.estado = (await mio()).status; r.veces = suyos.length;
   await sleep(5000);
-  r.repetido = cuenta(mid + ' llega repetido y no está'); r.enviado = cuenta('sendFile START fileId=' + mid); r.cola_C = P.C.win.bleInterface.relay.queue.filter((q) => q.id === mid).length;
-  r.resultado = r.perdido && r.fin_s !== null && r.veces === 1 && r.repetido === 1 && r.enviado === 1 && r.cola_C === 0 ? 'OK' : 'FALLO';
+  r.pedido = cuenta('le pido que reenvíe'); r.enviado = cuenta('sendFile START fileId=' + mid); r.cola_C = P.C.win.bleInterface.relay.queue.filter((q) => q.id === mid).length;
+  r.resultado = r.perdido && r.fin_s !== null && r.veces === 1 && r.pedido === 1 && r.enviado === 1 && r.cola_C === 0 ? 'OK' : 'FALLO';
   console.log('AUDIOREPETIDO ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_audiorepetido_' + caso + '.txt'), logs.join('\n')); process.exit(0);
 })();
