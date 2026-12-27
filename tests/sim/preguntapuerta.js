@@ -21,7 +21,7 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', Q2 = '¿Cómo
   let huella = true, manda = 0, camara = 0; const tel = { ms: 1000, arranque: 1 }; w.confirm = () => true; w.NEXO_BUILD = '';
   w.navigator.mediaDevices = { getUserMedia: async () => { camara++; throw new Error('sin cámara'); } };
   Object.defineProperty(global, 'navigator', { value: w.navigator, configurable: true });
-  w.Capacitor = { Plugins: { NexoBLE: { biometricStatus: async () => ({ available: true }), biometricAuth: async () => ({ ok: huella }), addListener() { return { remove() {} }; }, moveSend: async () => { manda++; }, fxTiempo: async () => Object.assign({}, tel) } } };
+  w.Capacitor = { Plugins: { NexoBLE: { biometricStatus: async () => ({ available: true }), biometricAuth: async () => ({ ok: huella }), addListener() { return { remove() {} }; }, movePermiso: async () => ({ ok: huella }), moveSend: async () => { manda++; }, fxTiempo: async () => Object.assign({}, tel) } } };
   const PG = await importSrc('fenix/fenix_pregunta.js'), GD = await importSrc('fenix/fenix_guarda.js'), REC = await importSrc('fenix/fenix_rec.js'), FM = await importSrc('fenix/fenix_firma.js');
   let guarda = true, disco = null;
   const fx = Object.assign({}, REC.fenixRecMixin, PG.fenixPreguntaMixin, GD.fenixGuardaMixin, FM.fenixFirmaMixin, { roto: {}, requests: new Map(), store: { owners: {} }, opPeers: new Map(), init: async () => {}, tick() {}, _contacts: () => [], _eligible: () => [], _tierFor: () => null, _saveStore: async () => {}, me: () => 'nxduenno01', _readyDevice: () => null, _devArchivo: () => null,

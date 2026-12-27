@@ -874,6 +874,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
     @PluginMethod fun moveReceive(call: PluginCall) = moveReceiveImpl(call)
 
     @PluginMethod fun moveSend(call: PluginCall) = moveSendImpl(call)
+    @PluginMethod fun movePermiso(call: PluginCall) = movePermisoImpl(call)
 
     @PluginMethod fun ringerMode(call: PluginCall) = ringerModeImpl(call)
     @PluginMethod fun silencedState(call: PluginCall) = silencedStateImpl(call)
