@@ -13,7 +13,7 @@ import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHas
 import { isBlocked, unblockAskText } from './bloqueo.js'; // bloquear contacto (24-11)
 import { solicitudCaducada, solicitudOlvidada, vistaCaducada } from '../core/solicitud_dias.js'; // F-176
 import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-90
-import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; import { cancelada, cancelaOlvida, llegaCancela, retirada } from './req_cancela.js'; // F-90; dueño 27-12
+import { avisaFuera, llegaFuera, meTiene, traeSuClave } from './sin_mi.js'; import { cancelada, cancelaOlvida, llegaCancela, retirada } from './req_cancela.js'; // F-90; dueño 27-12
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
 import { cuentaVieja } from './cuenta_vieja.js'; import { fichaDe } from '../net/net_req.js'; // F-79; F-222
 import { miraAviso } from '../net/gw_texto.js'; import { hayNet } from '../net/net_oida.js';
@@ -437,6 +437,7 @@ export const BLE_LINK_METHODS = {
         if (debo) valePende(self, nx, true); // F-104: lo agregué por otro lado antes de su «sí»
         return;
       }
+      if (!cur.publicKey && traeSuClave(self, nx, pk, info)) return; // F-229: me lo compartieron sin su clave
       // Seguridad 07-12 (punto 2e): con OTRA clave nunca se sustituye: va al flujo de «clave cambiada» de siempre, y solo si la solicitud
       // viene FIRMADA con esa clave (prueba de que la tiene) y es posterior a la última clave aceptada; si no, se ignora
       if (cur.publicKey && pk !== cur.publicKey && pk !== cur.rejectedKey) {

@@ -12,7 +12,8 @@ import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { nexoIdMatchesPk, _getBLEContacts, _normId, _safeDispatchEvent, _saveBLEContacts } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
-import { cancelaOlvida, cancelaPendientes } from './req_cancela.js';
+import { cancelada, cancelaOlvida, cancelaPendientes } from './req_cancela.js';
+import { valePende } from './senal_vale.js'; import { hayNet } from '../net/net_oida.js'; // F-229
 import { ratchetResetPeer } from '../vault/e2e_ratchet.js';
 import { removedEspera, removedKey, removedMudo, removedPending, removedSent } from './eliminados.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js';
@@ -107,6 +108,34 @@ export function pideAgregarme(ble, nexoId) {
     _safeDispatchEvent('nexo:sinmi', { nexoId: nx });
     return true;
   });
+}
+
+// ---------- un contacto del que no tengo su clave (F-229) ----------
+// PORQUÉ (diagnóstico del dueño 27-12): me compartieron a alguien y la tarjeta llegó sin su clave (quien la mandó tampoco la había aceptado).
+// Pedírsela por su buzón (kq) no sirve: a quien no tiene agregado no le contesta. Al escribirle sale una solicitud de contacto, la de siempre:
+// la ve en Solicitudes, como cuando la clave sí venía, y su «sí» firmado la trae.
+// Una sola vez, y solo si yo le escribí: ni las fotos, ni los grupos, ni volver a tener red mandan solicitudes a nadie.
+export function pideSuClave(ble, nexoId) {
+  var nx = _normId(nexoId), c = _c(_getBLEContacts() || [], nx), fuera = function() { return ble._reqStore('nexo_req_out').filter(function(o) { return o.id !== nx; }); };
+  if (!c || c.publicKey || c.rejectedKey || !c.lastMessageAt || isBlocked(nx) || cancelada(nx)) return false;
+  if (!ble || !ble.net || typeof ble._reqStore !== 'function' || !hayNet(ble.net) || ble._reqStore('nexo_req_out').some(function(o) { return o.id === nx; })) return false;
+  ble._reqSave('nexo_req_out', [{ id: nx, at: Date.now() }].concat(fuera())); // apuntada antes de salir: su «sí» puede llegar enseguida
+  console.log('[ADD] ' + nx + ': sin su clave y le escribo: le mando mi solicitud'); // i18n-ok: registro
+  ble.net.sendRequest(nx, 'req', ble.localDeviceName || '').catch(function() { ble._reqSave('nexo_req_out', fuera()); }); // no salió: la siguiente vuelta lo repite
+  return true;
+}
+// Su solicitud o su «sí», firmados por la clave de la que sale su NEXO ID, cuando es contacto mío sin clave. Entra como toda clave que llega
+// por internet: sin verificar y en espera de «Aceptar y enviar» (_noteNetKey, S-7). true = era eso
+export function traeSuClave(ble, nexoId, pk, info) {
+  var nx = _normId(nexoId), c = _c(_getBLEContacts() || [], nx);
+  if (!c || c.publicKey || !info || !info.sgOk || isBlocked(nx) || !ble._noteNetKey(nx, pk)) return false;
+  var all = _getBLEContacts(), cc = _c(all, nx); if (cc && !cc.nt) { cc.nt = 1; _saveBLEContacts(all); }
+  var l = ble._reqStore('nexo_req_out'), mia = l.find(function(o) { return o.id === nx; });
+  if (mia) ble._reqSave('nexo_req_out', l.filter(function(o) { return o !== mia; }));
+  if (info.kind === 'acc' && mia && !mia.cv) valePende(ble, nx, false); // F-104: mi solicitud salió sin vale; sale al aceptar su clave
+  // me pide agregarlo y ya lo tengo: eso es mi «sí» (F-90)
+  if (info.kind === 'req' && !info.bc && !info.near && ble.net && ble._reqFlood(nx, true)) ble.net.sendRequest(nx, 'acc', ble.localDeviceName || '', { sealTo: pk }).catch(function() {});
+  return true;
 }
 
 // ---------- la caja de escribir ----------
