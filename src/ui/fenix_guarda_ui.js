@@ -4,6 +4,7 @@
  *    si mientras tanto no habría partes suficientes para recuperar, lo dice («Contesta ahora…»);
  *  - en Ajustes, junto a la pregunta: cuánto falta, y cuántos contactos nuevos podrían guardar una parte.
  */
+import { nombreO } from './i18n.js'; // F-222
 import { t, getLang } from './i18n.js';
 import { _showInfoToast } from './ui_bits.js';
 import { isBlocked } from './bloqueo.js';
@@ -43,6 +44,6 @@ export function fenixGuardaAjustes(cont, otra) {
 }
 
 if (typeof window !== 'undefined' && window.addEventListener) {
-  window.addEventListener('nexo:fenix:apartado', function(ev) { var d = (ev && ev.detail) || {}; if (d.nexoId) _avisa(d.nexoId, d.name || String(d.nexoId).toUpperCase(), 0); });
+  window.addEventListener('nexo:fenix:apartado', function(ev) { var d = (ev && ev.detail) || {}; if (d.nexoId) _avisa(d.nexoId, nombreO(d.name), 0); });
   window.addEventListener('nexo:block', function(ev) { var d = (ev && ev.detail) || {}, nx = String(d.id || '').toLowerCase(); if (d.blocked && nx && isBlocked(nx)) _avisa(nx, _nombre(nx), 0); });
 }

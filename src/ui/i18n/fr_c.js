@@ -217,4 +217,6 @@ export default {
   bi_off: "Votre compte n’est plus enregistré sur Google.",
   bi_s: "Retire la copie de votre compte sur Google et l’avis enregistré pour réveiller ce téléphone. Vos discussions et vos contacts restent ici.",
   bi_volver: "Enregistrer à nouveau mon compte sur Google",
+  alguien_nuevo: "Une nouvelle personne",
+  idf_igual: "Vous pouvez quand même lui envoyer la demande.",
 };

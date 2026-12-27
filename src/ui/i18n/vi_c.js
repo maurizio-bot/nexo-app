@@ -217,4 +217,6 @@ export default {
   bi_off: "Tài khoản của bạn không còn được lưu trên Google.",
   bi_s: "Xóa bản sao tài khoản của bạn trên Google và thông báo đã lưu để đánh thức điện thoại này. Các cuộc trò chuyện và liên hệ của bạn vẫn ở đây.",
   bi_volver: "Lưu lại tài khoản của tôi trên Google",
+  alguien_nuevo: "Người mới",
+  idf_igual: "Bạn vẫn có thể gửi yêu cầu.",
 };

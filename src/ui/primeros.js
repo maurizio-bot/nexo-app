@@ -16,6 +16,7 @@
  *  - PISTA (#8): la primera vez que se abre un chat, sus gestos; desde 01-12 en pistas.js (archivo común de pistas de primer uso).
  * Prueba: tests/sim/primeros.js (recorrido completo, #12).
  */
+import { nombreO } from './i18n.js'; // F-222
 import { isBlocked } from './bloqueo.js'; import { openBlockSheet } from './bloqueo_ui.js'; // F-104
 import { esOculto } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
@@ -202,7 +203,7 @@ function _showEspera() {
   var known = (vaultLoadContacts() || []).some(function(c) { return _nid(c.nexoId || c.deviceUUID) === inv.id; });
   if (known) { _openChat(inv.id); return; } // ya es contacto: directo a su chat
   _styles();
-  var who = inv.name || inv.id.toUpperCase(), put = function() { return who; };
+  var who = nombreO(inv.name), put = function() { return who; };
   var ov = _el('div'); ov.id = 'nx-espera'; ov.setAttribute('role', 'dialog');
   var box = _el('div', 'ei'); ov.appendChild(box);
   box.appendChild(_el('div', 'ea', (inv.name || 'N').charAt(0).toUpperCase()));
@@ -310,7 +311,7 @@ function _cercaVivo(el, box) {
     if (found.length) {
       if (s) s.textContent = (found.length === 1 ? t('pri_cerca_uno', '1 persona con Nexbeat cerca de ti') : t('pri_cerca_n', '{n} personas con Nexbeat cerca de ti').replace('{n}', String(found.length)));
       found.slice(0, CERCA_MAX).forEach(function(f) {
-        var nm = String((f.d && f.d.name) || '').trim() || String(f.d.deviceUUID || '').toUpperCase();
+        var nm = nombreO(f.d && f.d.name);
         var row = _el('div', 'nx-pri-near-row'); row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;background:var(--nx-surface,#16172a);border:1px solid var(--nx-line,#2a2b40);';
         var n = _el('span', '', nm); n.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;';
         var add = _el('button', 'nx-pri-near-add', t('pri_cerca_add', 'Agregar')); add.style.cssText = 'border:none;border-radius:12px;padding:8px 14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#00c8ff,#a855f7);font-family:inherit;cursor:pointer;';

@@ -3,6 +3,7 @@
  * adjuntos (foto, vídeo, audio, ubicación, contacto, archivo) por el mejor camino, esperar al Bluetooth tras la
  * cámara y anotar el último mensaje de cada chat.
  */
+import { nombreO } from './i18n.js'; // F-222
 import { gwAvisoArchivo } from './gw_aviso.js';
 import { grupoEspera, grupoEsperaInicia, grupoSale } from './grupo_espera.js'; // F-178
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
@@ -30,7 +31,7 @@ function _feHeld(contactId) {
   var c = (bi.getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
   if (!feHoldSends(c)) return false;
   console.warn('[FENIX-E] Envío sensible a ' + nx + ' retenido: conflicto de llaves sin resolver');
-  _showPermissionError(t('fe_hold_send', 'No se envió: el teléfono anterior de {name} sigue hablando después de recuperar su cuenta. Comparen el número de seguridad en persona antes de mandar fotos, archivos, ubicación o cobros.').replace('{name}', (c && c.name) || nx.toUpperCase()));
+  _showPermissionError(t('fe_hold_send', 'No se envió: el teléfono anterior de {name} sigue hablando después de recuperar su cuenta. Comparen el número de seguridad en persona antes de mandar fotos, archivos, ubicación o cobros.').replace('{name}', nombreO(c && c.name)));
   return true;
 }
 

@@ -45,6 +45,18 @@ export const BLE_CONTACT_METHODS = {
     _safeDispatchEvent('nexo:unread', { nexoId: nx, count: 0 });
   },
 
+  // F-223: cuántos quedan sin verse en el chat abierto
+  ponSinLeer(nexoId, n) {
+    var nx = _normId(nexoId), cambia = false;
+    if (this.groups && this.groups.isGroup(nx)) cambia = this.groups.ponSinLeer(nx, n);
+    else {
+      var contacts = _getBLEContacts(), c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+      if (c && (c.unreadCount || 0) !== n) { c.unreadCount = n; _saveBLEContacts(contacts); cambia = true; }
+    }
+    if (cambia) { this.renderContactsList(); if (n > 0) _safeDispatchEvent('nexo:unread', { nexoId: nx, count: n }); }
+    return cambia;
+  },
+
   unreadSummary() {
     return sinOcultos(_getBLEContacts().map(function(c) {
       return { chatId: _normId(c.nexoId || c.deviceUUID), name: c.name || '', count: c.unreadCount || 0 };
@@ -94,7 +106,7 @@ export const BLE_CONTACT_METHODS = {
     var res = { added: [], existing: [], blocked: [] }, keyFilled = false, bundles = [], addedIds = [];
     var me = _normId(self.localNexoId);
     var contacts = _getBLEContacts(), por = _normId(sharedBy); // por: quién manda la tarjeta (null = no viene de otra persona)
-    var gs = por && self.groups && typeof self.groups.tarjetaVale === 'function' ? self.groups : null; // group_tarjetas.js
+    var gs = por && self.groups && typeof self.groups.tarjetaVale === 'function' ? self.groups : null; // group_claves.js
     (Array.isArray(list) ? list.slice(0, 500) : []).forEach(function(c) { // 2805: tope anti-DoS (lista enorme de un contacto)
       var id = String((c && c.nexoId) || '').trim();
       if (!/^NX[0-9A-Z]{8}$/i.test(id)) return;

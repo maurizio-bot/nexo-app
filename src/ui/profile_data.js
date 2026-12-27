@@ -49,6 +49,7 @@ export function setMyProfile(fields) {
     _mine.email = e;
   }
   _save(MY_FILE, { phone: _mine.phone, email: _mine.email });
+  try { window.dispatchEvent(new CustomEvent('nexo:perfil')); } catch (x) {} // F-222: lo que se contesta con la app cerrada
   return { ok: true, email_bad: email_bad };
 }
 

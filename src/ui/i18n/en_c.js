@@ -217,4 +217,6 @@ export default {
   bi_off: "Your account is no longer saved on Google.",
   bi_s: "Removes the copy of your account on Google and the saved notice used to wake this phone. Your chats and contacts stay here.",
   bi_volver: "Save my account on Google again",
+  alguien_nuevo: "Someone new",
+  idf_igual: "You can still send them the request.",
 };

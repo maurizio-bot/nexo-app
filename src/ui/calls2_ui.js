@@ -6,6 +6,7 @@
  * Contestar / Rechazar; en curso: Silenciar, Cámara (videollamada), Colgar. Con la app en segundo plano o cerrada, el aviso de llamada
  * del teléfono, en su propio aviso (F-29).
  */
+import { nombreO } from './i18n.js'; // F-222
 import { callButton, ensureCallStyle, fitCallLabels, syncCallSplit, callCount, holdLabel, holdButton, replyButton, mergeButton, notifyIncoming, clearCallNotif, checkCallAction } from './calls_ui.js';
 import { callingLabel, mergeKey, confNotice, callShownName, callToast } from './call_join_ui.js';
 import { bridgeOf } from './call_bridge.js';
@@ -15,7 +16,7 @@ import { t } from './i18n.js';
 
 function _bi() { return window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface) || null; }
 function _calls2() { var b = _bi(); return b && b.calls2; }
-function _name(nx) { var c = vaultFindContactByNexoId(nx); return (c && (c.name || c.displayName)) || String(nx || '').toUpperCase(); }
+function _name(nx) { var c = vaultFindContactByNexoId(nx); return nombreO(c && (c.name || c.displayName)); }
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _fmt(s) { s = Math.max(0, Math.floor(s)); var m = Math.floor(s / 60), r = s % 60; return m + ':' + (r < 10 ? '0' : '') + r; }
 

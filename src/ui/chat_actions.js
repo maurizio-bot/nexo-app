@@ -3,6 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
+import { nombreO } from './i18n.js'; // F-222
 import { internoRecibido } from '../core/interno.js'; import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { cortaEnvio } from './ble_borrado.js';
 import { corta } from './corta.js'; // F-167
@@ -640,8 +641,8 @@ export function _openForwardSheet(msg, onSent) {
     cb.onchange = function() { if (cb.checked) chosen[id] = true; else delete chosen[id]; refresh(); };
     var nm = document.createElement('span');
     nm.className = 'fw-name nx-pick-name';
-    nm.textContent = c.name || id.toUpperCase();
-    var fav = _pickAvatar(id, c.name || id); if (c.isNotas) notasAvatar(fav);
+    nm.textContent = nombreO(c.name);
+    var fav = _pickAvatar(id, nombreO(c.name)); if (c.isNotas) notasAvatar(fav);
     row.appendChild(cb); row.appendChild(fav); row.appendChild(nm);
     list.appendChild(row);
   });

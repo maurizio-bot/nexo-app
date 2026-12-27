@@ -209,4 +209,6 @@ export default {
   bi_off: "Kont ou pa sere sou Google ankò.",
   bi_s: "Retire kopi kont ou sou Google ak avi ki te sere pou reveye telefòn sa a. Konvèsasyon ak kontak ou yo rete isit la.",
   bi_volver: "Sere kont mwen sou Google ankò",
+  alguien_nuevo: "Yon nouvo moun",
+  idf_igual: "Ou ka voye demann lan ba li kanmenm.",
 };

@@ -217,4 +217,6 @@ export default {
   bi_off: "Hindi na sine-save sa Google ang account mo.",
   bi_s: "Inaalis ang kopya ng account mo sa Google at ang naka-save na abiso na gumigising sa teleponong ito. Mananatili rito ang mga chat at contact mo.",
   bi_volver: "I-save ulit ang account ko sa Google",
+  alguien_nuevo: "Bagong tao",
+  idf_igual: "Puwede mo pa ring ipadala ang request.",
 };

@@ -64,7 +64,7 @@ const click = (p, el) => !!el && el.dispatchEvent(new p.win.MouseEvent('click', 
       // C1
       await A.bi.addByNexoId(B.id, null, null, 'Beto'); const l = await hay(() => deEl(B, A)), b = boton(A, B);
       ok('C1a_boton', l && b && b.textContent === 'Cancelar' && b.getAttribute('aria-label'), [!!l, b && b.outerHTML]);
-      click(A, b); const q = aviso(A); ok('C1b_pregunta', q && /Beto/.test(q.textContent) && mia(A, B) && deEl(B, A), q && q.textContent);
+      click(A, b); const q = aviso(A); ok('C1b_pregunta', q && /a (Beto|B)\?/.test(q.textContent) && mia(A, B) && deEl(B, A), q && q.textContent);
       click(A, q && q.querySelector('.env-no')); ok('C1c_volver_no_cancela', !aviso(A) && mia(A, B));
       cancela(A, B); ok('C1d_se_va_aqui', !mia(A, B) && await hay(() => !fila(A, B), 2000));
       ok('C1e_se_le_quita', await hay(() => !deEl(B, A)), deEl(B, A)); await sleep(1500);

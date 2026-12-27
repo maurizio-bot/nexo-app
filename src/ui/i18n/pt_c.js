@@ -217,4 +217,6 @@ export default {
   bi_off: "Sua conta não é mais salva no Google.",
   bi_s: "Remove a cópia da sua conta no Google e o aviso guardado para despertar este celular. Suas conversas e contatos ficam aqui.",
   bi_volver: "Voltar a salvar minha conta no Google",
+  alguien_nuevo: "Alguém novo",
+  idf_igual: "Você pode enviar a solicitação mesmo assim.",
 };

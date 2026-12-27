@@ -217,4 +217,6 @@ export default {
   bi_off: "계정이 더 이상 Google에 저장되지 않아요.",
   bi_s: "Google에 있는 계정 사본과 이 휴대전화를 깨우려고 저장한 알림을 지워요. 채팅과 연락처는 여기에 그대로 있어요.",
   bi_volver: "내 계정을 다시 Google에 저장",
+  alguien_nuevo: "새로운 사람",
+  idf_igual: "그래도 요청을 보낼 수 있어요.",
 };

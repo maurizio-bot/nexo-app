@@ -4,6 +4,7 @@
  * contacto tiene Wi-Fi Direct.
  */
 
+import { nombreO } from './i18n.js'; // F-222
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
@@ -35,7 +36,7 @@ export function _pickContact(opts) {
     var row = document.createElement('button');
     row.className = 'nx-person-row';
     row.style.cssText = 'width:100%;text-align:left;background:transparent;border:none;color:#fff;font-size:15px;cursor:pointer;';
-    var nmTxt = c.name || c.displayName || (c.nexoId || '').toUpperCase();
+    var nmTxt = nombreO(c.name, c.displayName);
     var nm = document.createElement('span'); nm.className = 'ble-contact-name'; nm.textContent = nmTxt;
     nm.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
     row.appendChild(personAvatar(c.nexoId || '', nmTxt)); row.appendChild(nm);

@@ -2,8 +2,10 @@
  * enviadas.js — F-94 (dueño 23-12): la solicitud que mandé y aún no me aceptan SE VE en la lista de chats («Ana · Esperando que acepte»).
  * Antes la lista decía «Eres de los primeros en Nexbeat», como si no hubiera salido nada. Al aceptar, la fila deja paso al chat normal y,
  * si la solicitud fue por la invitación de un amigo, ese chat se abre con el saludo sugerido, una sola vez (primeros.js).
+ * F-222: su nombre y su foto, en cuanto su teléfono dice quién es (busca_gente.js); el ID, solo al tocarla.
  * Los datos son los de siempre (nexo_req_out, ble_links.js): aquí solo se dibujan. El nombre es el que traía el enlace: sin comprobar.
  */
+import { nombreO } from './i18n.js'; import { fichaDe } from '../net/net_req.js'; import { fotoPon } from './busca_gente.js'; // F-222
 import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
 import { _showInfoToast } from './ui_bits.js';
@@ -27,7 +29,8 @@ export function enviadasFilas(self, list, contactos, norm) {
   document.querySelectorAll('#main-contacts-empty-msg .eh, #main-contacts-empty-msg .eb').forEach(function(e) { e.style.display = vivas.length ? 'none' : ''; });
   if (!list) return;
   vivas.slice(0, MAX).forEach(function(o) {
-    var vencida = solicitudCaducada(o.at, Date.now()), quien = o.name || o.id.toUpperCase();
+    var vencida = solicitudCaducada(o.at, Date.now()), ficha = fichaDe(o.id), quien = nombreO(ficha && ficha.nombre, o.name), av = personAvatar(o.id, quien);
+    if (ficha) fotoPon(ficha.foto, av);
     var row = document.createElement('div');
     row.className = 'nx-enviada'; row.dataset.id = o.id; row.setAttribute('role', 'button');
     row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px 16px;cursor:pointer;opacity:.85;';
@@ -41,11 +44,11 @@ export function enviadasFilas(self, list, contactos, norm) {
     no.style.cssText = 'flex-shrink:0;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--nx-line);background:transparent;color:var(--nx-text);font:inherit;font-size:14px;cursor:pointer;';
     no.setAttribute('aria-label', t('env_canc_si', 'Cancelar solicitud') + ': ' + quien);
     no.onclick = function(e) { e.stopPropagation(); _pregunta(self, o.id, quien); };
-    row.append(personAvatar(o.id, quien), info, no);
+    row.append(av, info, no);
     if (vencida) row.onclick = function() {
       if (row.dataset.va) return; row.dataset.va = '1';
       self.reqOtraVez(o.id).then(function() { _showInfoToast(t('env_otra', 'Solicitud enviada otra vez a {name}.').replace('{name}', function() { return quien; })); self.renderContactsList(); }, function(e) { delete row.dataset.va; _showInfoToast((e && e.message) || t('env_fallo', 'No se pudo enviar. Prueba otra vez.')); });
-    }; else row.onclick = function() { _showInfoToast(t('env_nota', 'Cuando {name} acepte tu solicitud, su chat aparece aquí.').replace('{name}', function() { return quien; })); };
+    }; else row.onclick = function() { _tarjeta('nx-env-ficha', quien, [t('env_nota', 'Cuando {name} acepte tu solicitud, su chat aparece aquí.').replace('{name}', function() { return quien; }), 'Nexbeat ID: ' + o.id.toUpperCase()], [{ label: t('close', 'Cerrar') }]); };
     list.appendChild(row);
   });
 }

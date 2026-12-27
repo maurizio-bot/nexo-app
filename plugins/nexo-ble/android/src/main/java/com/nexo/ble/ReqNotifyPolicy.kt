@@ -9,7 +9,7 @@ import org.json.JSONObject
  * El NEXO ID es semipúblico (se pasa por WhatsApp): cualquiera que lo conozca puede dejar solicitudes, así que el aviso lleva FRENO:
  * como mucho UNO por remitente cada 24 h y TRES por hora en total; lo que pase de ahí va a un solo aviso agrupado y callado
  * («N personas más quieren agregarte»). La solicitud no se pierde: la app la pone en «Solicitudes para ti» al abrirse (con su propio
- * freno, _reqFlood). Y el texto: nombre saneado + NEXO ID completo (que nadie se haga pasar por otro) y, si el nombre es el de un
+ * freno, _reqFlood). Y el texto: el nombre saneado, sin el ID (F-222, dueño 27-12) y, si el nombre es el de un
  * contacto que ya tengo con otro ID, la advertencia de posible impostor (como la bandeja de la app, 3135).
  * Parte pura (se prueba en JVM: tests/kotlin ReqNotifyPolicyTest).
  */
@@ -86,12 +86,11 @@ object ReqNotifyPolicy {
 
     /** Texto del aviso en [lang]: acc = aceptó una solicitud MÍA; twin = nombre del contacto al que se parece (o ""). */
     fun body(lang: String?, name: String, from: String, acc: Boolean, twin: String): String {
-        val id = from.trim().uppercase()
-        val nm = cleanName(name)
-        val who = if (nm.isEmpty()) id else "$nm ($id)"
+        val nuevo = NativeText.t(lang, "someone_new") // F-222 (dueño 27-12): el ID no se enseña; sin nombre, «Alguien nuevo»
+        val who = cleanName(name).let { if (it.isEmpty() || it.equals(from.trim(), true)) nuevo else it }
         return when {
             acc -> NativeText.t(lang, "req_acc", "who" to who)
-            twin.isNotEmpty() -> NativeText.t(lang, "req_in_twin", "id" to id, "name" to twin)
+            twin.isNotEmpty() -> NativeText.t(lang, "req_in_twin", "id" to nuevo, "name" to twin)
             else -> NativeText.t(lang, "req_in", "who" to who)
         }
     }

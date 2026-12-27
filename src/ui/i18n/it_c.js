@@ -217,4 +217,6 @@ export default {
   bi_off: "Il tuo account non viene più salvato su Google.",
   bi_s: "Rimuove la copia del tuo account su Google e l'avviso salvato per risvegliare questo telefono. Le tue chat e i tuoi contatti restano qui.",
   bi_volver: "Salva di nuovo il mio account su Google",
+  alguien_nuevo: "Una nuova persona",
+  idf_igual: "Puoi comunque inviare la richiesta.",
 };

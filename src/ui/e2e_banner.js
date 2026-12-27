@@ -2,6 +2,7 @@
  * NEXO — Aviso de cifrado del chat (sacado de main.js en la ronda 2752, sin cambios): estado del cifrado (poscuántico,
  * número de seguridad, clave cambiada) y verificación con QR.
  */
+import { nombreO } from './i18n.js'; // F-222
 import { isGroupId } from './groups.js';
 import { _getCurrentContactId, _normId } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
@@ -42,7 +43,7 @@ function _esperanGrupo(b, gid) {
     if ((!_netHeld(c) || c.pendingKey) && !_netRejected(c)) return;
     var d = document.createElement('div');
     d.style.cssText = 'margin-top:10px;';
-    d.textContent = t('chat_e2e_net_1', '⚠️ La clave de ') + (c.name || nx.toUpperCase()) + t('chat_e2e_net_2', ' llegó por internet, SIN verificar (su Nexbeat ID la respalda solo en parte). Toca y comparen el número de seguridad en persona para confirmar que es de verdad quien dice ser.');
+    d.textContent = t('chat_e2e_net_1', '⚠️ La clave de ') + nombreO(c.name) + t('chat_e2e_net_2', ' llegó por internet, SIN verificar (su Nexbeat ID la respalda solo en parte). Toca y comparen el número de seguridad en persona para confirmar que es de verdad quien dice ser.');
     d.appendChild(_filaEspera(bi, nx, _netRejected(c)));
     b.appendChild(d);
   });
@@ -54,7 +55,7 @@ export function _renderE2EBanner() {
   var cid = _normId(_getCurrentContactId());
   if (!mc || !cid) return;
   var c = (vaultLoadContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === cid; }) || {};
-  var name = c.name || cid.toUpperCase();
+  var name = nombreO(c.name);
   var b = document.getElementById('e2e-banner');
   if (!b) {
     b = document.createElement('div');

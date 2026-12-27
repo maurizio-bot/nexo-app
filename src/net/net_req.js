@@ -145,6 +145,7 @@ export const netReq = {
     // secas y lo de Fénix que puede no tener clave (_FX_OPEN). Lo demás sin sellar (una 'acc', los trozos 'rec'…) se descarta.
     if (sealed && o && o.to && _nid(o.to) !== this.me()) return;
     if (o && (o.t === 'kq' || o.t === 'kx')) { await this._onKeyMsg(o); return; } // D1: la clave pública (pública: va sin sellar)
+    if (o && (o.t === 'iq' || o.t === 'ir')) { await this._onFicha(o, sealed); return; } // F-222: ¿quién es? y su respuesta (net_req.js)
     if (!sealed && o && !(o.t === 'req' || o.t === 'off' || (o.t === 'fx' && _FX_OPEN[o.k]))) { console.warn('[REQ] ' + String(o.t) + ' sin sellar: descartado'); return; }
     if (o && o.t === 'fx') { this._onFenix(o); return; } // Fénix fase 3: recuperar por internet, aviso y «No fue él» (sendFenix)
     if (!o || (o.t !== 'req' && o.t !== 'acc' && o.t !== 'gone' && o.t !== 'off')) return;
@@ -294,3 +295,158 @@ export const netReq = {
   // F-104: mi sello de fecha, si aún no lo tengo, y las señales que toque poner o quitar
   senalPide() { senalRepasa(this).catch(function() {}); valesPendientes(this.ble); return pideFecha(this, e2eMyPublicKey(), e2eIdentidadDesde()); },
 };
+
+// ===== F-222 (dueño 27-12: al buscar a alguien por su ID «ya tiene que venir con el nombre y la foto»): LA PREGUNTA Y LA RESPUESTA POR EL BUZÓN DE ESE ID.
+// 'iq' = ¿quién eres?, al buzón de solicitudes de ese ID, firmada por quien pregunta. 'ir' = la respuesta, sellada con la clave de quien preguntó: la
+// abre solo él. Métodos de NetLink (los une net_link.js); entran por net_req._onReq. Una versión anterior no conoce 'iq' y la ignora.
+// - La respuesta vale si la firma la clave de la que sale ese ID, si trae el número de MI pregunta (una vez) y si nadie cambió nada.
+// - Contesta también la parte nativa con la app cerrada (NetBgFicha.kt), con una clave suya que la cuenta firma por unos días (rk, ha, cd).
+// - Lo de cada uno sale en pedazos: 4 cifras del número y 2 letras del correo. Lo completo no se manda nunca por aquí. Lo vacío no va.
+// - Frenos: 50 personas al día quien pregunta; quien contesta, 10 al momento y luego por tandas de una hora hasta 50 al día (otras tantas la parte
+//   nativa: 20 y 100, lo aprobado para F-165), y 4 al día por persona. Con «en línea» apagado, solo por tandas. A un bloqueado, nada.
+var HORA_MS = 3600000, IDQ_VIVE = SOLICITUD_DIAS * DIA_MS, FUTURO = 10 * 60000;
+export var FICHA_PIDE_DIA = 50, FICHA_YA = 10, FICHA_DIA = 50, FICHA_PERSONA = 4, FICHA_REPITE = 10 * 60000;
+var PERMISO = 30 * DIA_MS; // lo que vale el permiso; se renueva cada vez que se abre la app
+var COLA_MAX = 60, VISTAS_MAX = 400, INTENTOS = 5;
+var IDQ_MIAS = 'nexo_idq_mias', IDQ_DE = 'nexo_idq_de';
+var ID_NX = /^nx[0-9a-z]{8}$/, PK_64 = /^[A-Za-z0-9+/=]{80,100}$/, NUM_32 = /^[0-9a-f]{32}$/, B64_OK = /^[A-Za-z0-9+/]*={0,2}$/;
+export var FICHA_FOTO_MAX = 10920; // 8.190 bytes en base64
+
+/** Lo que se firma. Ningún campo puede traer '|': son cifras, IDs o base64. */
+export function fichaTexto(o) {
+  var c = ['nexo-ficha-1', o.t, _nid(o.from), _nid(o.to), o.pk, String(Number(o.ts)), o.n];
+  if (o.t === 'ir') c.push(o.nm || '', o.tel || '', o.co || '', o.foto || '', o.rk || '');
+  return c.join('|');
+}
+/** Lo que la cuenta firma para que conteste la parte nativa: con esa clave (rk) solo se firman respuestas de estas, y hasta `ha`. */
+export function fichaPermiso(from, pk, rk, ha) { return ['nexo-ficha-k1', _nid(from), pk, rk, String(Number(ha))].join('|'); }
+
+async function _firmaVale(pk, sg, texto) {
+  try {
+    if (typeof sg !== 'string' || sg.length !== 88 || _b64(_unb64(sg)) !== sg) return false;
+    var k = await crypto.subtle.importKey('raw', _unb64(pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _unb64(sg), _utf8(texto));
+  } catch (e) { return false; }
+}
+async function _suya(id, pk) { try { return await nexoIdMatchesPk(id, pk); } catch (e) { return false; } }
+function _idqForma(o, me) {
+  return ID_NX.test(_nid(o.from)) && _nid(o.from) !== me && _nid(o.to) === me && typeof o.pk === 'string' && PK_64.test(o.pk) && _b64(_unb64(o.pk)) === o.pk &&
+    typeof o.n === 'string' && NUM_32.test(o.n) && Number(o.ts) > 0 && Number(o.ts) - Date.now() < FUTURO;
+}
+function _idqCampo(v, max) { return v === undefined || v === '' || (typeof v === 'string' && v.length <= max && B64_OK.test(v)); }
+function _idqTexto(b64) { try { return new TextDecoder().decode(_unb64(b64 || '')); } catch (e) { return ''; } }
+function _idqLee(k, d) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } }
+function _idqPon(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function _idqMias() { var a = _idqLee(IDQ_MIAS, []); return (Array.isArray(a) ? a : []).filter(function(x) { return x && Date.now() - x.at < IDQ_VIVE + DIA_MS && x.at <= Date.now() + FUTURO; }); }
+
+// Lo que ponen las pantallas (busca_gente.js): mia() → { nombre, tel, co, foto }; no(nx) = bloqueado; enLinea(); llega(ficha). Sin ellas no se contesta.
+var _de = null;
+// encola(o) → true = la parte nativa se queda con esa pregunta (las que no salen al momento: aquí solo se contesta con la app abierta).
+export function fichaPuente(o) { _de = o; }
+
+export const netFicha = {
+  /** Preguntar quién es. 'va' = ya salió; 'mañana' = tope del día; 'vieja' = mi cuenta es de una versión anterior y no podría comprobarme; 'no' = no salió. */
+  async fichaPide(toId) {
+    if (this._oidaAun()) await this._oidaLista();
+    var to = _nid(toId), me = this.me(), pk = e2eMyPublicKey(); if (!ID_NX.test(to) || !me || to === me || !pk) return 'no';
+    if (!(await _suya(me, pk))) return 'vieja';
+    var l = _idqMias(), ahora = Date.now(), viva = l.find(function(x) { return x.id === to; });
+    if (viva && !viva.ok && ahora - viva.at < FICHA_REPITE) return 'va'; // la de hace un momento sigue preguntada
+    if (!viva && l.filter(function(x) { return ahora - x.at < DIA_MS; }).length >= FICHA_PIDE_DIA) return 'mañana';
+    if (!this.online()) { try { await this.tick(); } catch (e) {} } if (!this.online()) return 'no';
+    var o = { v: 1, t: 'iq', from: me, to: to, pk: pk, ts: ahora,
+      n: viva && !viva.ok ? viva.n : Array.from(_rnd(16), function(x) { return ('0' + x.toString(16)).slice(-2); }).join('') }; // sin contestar aún: la misma pregunta otra vez, no una más
+    var sg = await e2eSign(_utf8(fichaTexto(o))); if (!sg) return 'no'; o.sg = _b64(sg);
+    _idqPon(IDQ_MIAS, [{ id: to, n: o.n, at: ahora }].concat(_idqMias().filter(function(x) { return x.id !== to; })).slice(0, FICHA_PIDE_DIA * (SOLICITUD_DIAS + 1))); // antes de salir: puede contestar al momento
+    try {
+      var key = await crypto.subtle.importKey('raw', _reqAesKey(to), 'AES-GCM', false, ['encrypt']), iv = _rnd(12);
+      await this._fichaSale(to, _b64(_cat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(o)))))));
+    } catch (e) { _idqPon(IDQ_MIAS, (viva ? [viva] : []).concat(_idqMias().filter(function(x) { return x.id !== to; }))); return 'no'; }
+    console.log('[FICHA] Pregunta a ' + to); return 'va'; // i18n-ok: registro
+  },
+  _fichaSale(to, b64) {
+    return this._publish(aSuBuzon(_event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor((Date.now() + IDQ_VIVE) / 1000))]], b64)));
+  },
+  /** De net_req._onReq: 'iq' o 'ir' ya abierto. */
+  async _onFicha(o, sellada) {
+    try { if (!_de || !_idqForma(o, this.me())) return; await (o.t === 'ir' ? (sellada ? this._fichaLlega(o) : null) : this._fichaPregunta(o)); } catch (e) { console.warn('[FICHA] ' + ((e && e.name) || 'error')); }
+  },
+
+  // ---------- quien contesta ----------
+  /** Mi permiso para que conteste la parte nativa con su clave rk: { me, pk, rk, ha, cd } o null. */
+  async fichaPermite(rk) {
+    var me = this.me(), pk = e2eMyPublicKey(), ha = Date.now() + PERMISO; if (!me || !pk || !PK_64.test(String(rk)) || !(await _suya(me, pk))) return null;
+    var cd = await e2eSign(_utf8(fichaPermiso(me, pk, rk, ha))); return cd ? { me: me, pk: pk, rk: rk, ha: ha, cd: _b64(cd) } : null;
+  },
+  async _fichaPregunta(o) {
+    var de = _nid(o.from), k = de + o.n, ahora = Date.now(), e = _idqEstado(), yendo = this._fichaYendo || (this._fichaYendo = new Set());
+    if (ahora - Number(o.ts) > IDQ_VIVE || e.v[k] || _de.no(de) || yendo.has(k + o.sg)) return;
+    yendo.add(k + o.sg); var vale = false;
+    try { vale = (await _firmaVale(o.pk, o.sg, fichaTexto(o))) && (await _suya(de, o.pk)); } finally { yendo.delete(k + o.sg); }
+    if (!vale) { console.warn('[FICHA] ' + de + ': la pregunta no la firma ese ID: fuera'); return; } // i18n-ok: registro
+    e = _idqEstado(); if (e.v[k]) return;
+    if (Object.keys(e.v).filter(function(x) { return x.indexOf(de) === 0 && ahora - e.v[x] < DIA_MS; }).length >= FICHA_PERSONA || e.q.length >= COLA_MAX) return;
+    e.v[k] = ahora;
+    if (!(_de.enLinea() && e.h.length < FICHA_YA) && _de.encola && await _de.encola({ id: de, pk: o.pk, n: o.n })) { e = _idqEstado(); e.v[k] = ahora; _idqPon(IDQ_DE, e); return; }
+    e = _idqEstado(); e.v[k] = ahora; e.q.push({ id: de, pk: o.pk, n: o.n, at: ahora, i: 0 });
+    if (!_idqPon(IDQ_DE, e)) return; // sin apuntarla no se contesta: se contestaría dos veces
+    await this._fichaContesta();
+  },
+  /** Las que tocan ahora, de una en una. También con el latido (busca_gente.js). */
+  async _fichaContesta() {
+    if (this._fichaVa) { this._fichaOtra = true; return; } if (!_de || !this.online() || !_idqEstado().q.length) return;
+    this._fichaVa = true;
+    try { do {
+      this._fichaOtra = false;
+      for (var i = 0; i < COLA_MAX; i++) {
+        var e = _idqEstado(), ahora = Date.now(), linea = _de.enLinea(), van = e.h.length, hora = function(x) { return Math.floor((x + e.f) / HORA_MS); };
+        var s = e.q.find(function(x) { return (linea && van < FICHA_YA && (!x.i || ahora - x.at >= 60000 * x.i)) || (hora(x.at) < hora(ahora) && van < FICHA_DIA); });
+        if (!s) break;
+        s.i++; s.at = ahora; e.h.push(ahora); if (_de.no(s.id) || s.i > INTENTOS) { e.h.pop(); e.q.splice(e.q.indexOf(s), 1); _idqPon(IDQ_DE, e); continue; }
+        if (!_idqPon(IDQ_DE, e)) break;
+        var bien = false; try { bien = await this._fichaManda(s); } catch (x) {}
+        e = _idqEstado(); if (bien) e.q = e.q.filter(function(x) { return x.n !== s.n || x.id !== s.id; }); else e.h.pop(); _idqPon(IDQ_DE, e);
+        if (!bien) break; // no salió: en 1, 2, 3… minutos
+      }
+    } while (this._fichaOtra); } finally { this._fichaVa = false; }
+  },
+  async _fichaManda(s) {
+    var me = this.me(), pk = e2eMyPublicKey(); if (!pk || !(await _suya(me, pk))) return true; // cuenta de antes: el otro no podría comprobarlo
+    var f = await _de.mia(), o = { v: 1, t: 'ir', from: me, to: s.id, pk: pk, ts: Date.now(), n: s.n };
+    if (f.nombre) o.nm = _b64(_utf8(f.nombre)); if (f.tel) o.tel = f.tel; if (f.co) o.co = _b64(_utf8(f.co)); if (f.foto && f.foto.length <= FICHA_FOTO_MAX) o.foto = f.foto;
+    var sg = await e2eSign(_utf8(fichaTexto(o))); if (!sg) return false; o.sg = _b64(sg);
+    await this._fichaSale(s.id, await e2eSealAnon(s.pk, JSON.stringify(o)));
+    console.log('[FICHA] Contestado a ' + s.id); return true; // i18n-ok: registro
+  },
+
+  // ---------- quien preguntó ----------
+  async _fichaLlega(o) {
+    var de = _nid(o.from), mia = function() { return _idqMias().find(function(x) { return x.id === de && x.n === o.n && !x.ok; }); };
+    if (!mia() || _de.no(de) || Date.now() - Number(o.ts) > IDQ_VIVE + DIA_MS) return;
+    if (!_idqCampo(o.nm, 400) || !_idqCampo(o.co, 40) || !_idqCampo(o.foto, FICHA_FOTO_MAX) || !(o.tel === undefined || o.tel === '' || /^\d{4}$/.test(o.tel))) return;
+    var con = o.pk;
+    if (o.rk !== undefined) { // la contestó su parte nativa: con la clave que su cuenta firmó para eso
+      if (!PK_64.test(String(o.rk)) || !(Number(o.ha) > Number(o.ts)) || Number(o.ha) - Number(o.ts) > PERMISO + DIA_MS || !(await _firmaVale(o.pk, o.cd, fichaPermiso(de, o.pk, o.rk, o.ha)))) return;
+      con = o.rk;
+    }
+    if (!(await _firmaVale(con, o.sg, fichaTexto(o))) || !(await _suya(de, o.pk))) { console.warn('[FICHA] ' + de + ': la respuesta no es de ese ID: fuera'); return; } // i18n-ok: registro
+    if (!mia()) return; // otra copia llegó mientras se comprobaba
+    _idqPon(IDQ_MIAS, _idqMias().map(function(x) { return x.id === de && x.n === o.n ? Object.assign({}, x, { ok: 1 }) : x; }));
+    console.log('[FICHA] Ya se sabe quién es ' + de); // i18n-ok: registro
+    _de.llega({ id: de, pk: o.pk, nombre: _idqTexto(o.nm), tel: o.tel || '', co: _idqTexto(o.co), foto: o.foto || '' });
+  },
+};
+/** v: preguntas vistas (persona + número → cuándo); q: por contestar; h: las contestadas en el último día; f: en qué minuto cambia de hora este teléfono (al azar: que no se vea cuándo está). */
+function _idqEstado() {
+  var e = _idqLee(IDQ_DE, {}), ahora = Date.now(), v = {};
+  Object.keys(e.v || {}).filter(function(k) { return ahora - e.v[k] < IDQ_VIVE + DIA_MS; }).sort(function(a, b) { return e.v[b] - e.v[a]; }).slice(0, VISTAS_MAX).forEach(function(k) { v[k] = e.v[k]; });
+  return { v: v, q: (Array.isArray(e.q) ? e.q : []).filter(function(x) { return x && PK_64.test(x.pk) && v[x.id + x.n]; }), h: (Array.isArray(e.h) ? e.h : []).filter(function(x) { return ahora - x < DIA_MS && x <= ahora; }), f: e.f >= 0 ? e.f : (_rnd(2)[0] * 256 + _rnd(1)[0]) * 54 };
+}
+
+// Lo que ya sé de alguien a quien busqué por su ID y aún no es contacto, contestado y firmado por su teléfono. Caduca con la solicitud (6 días).
+var FICHAS = 'nexo_fichas', FICHAS_MAX = 20, FICHAS_VIVE = 2 * SOLICITUD_DIAS * 86400000; // (cada foto, hasta 11 KB)
+function _fichas() { try { var a = JSON.parse(localStorage.getItem(FICHAS) || '[]'); return Array.isArray(a) ? a.filter(function(x) { return x && Date.now() - x.at < FICHAS_VIVE; }) : []; } catch (e) { return []; } }
+function _fichasPon(a) { for (var n = Math.min(a.length, FICHAS_MAX); n >= 0; n = n > 1 ? n >> 1 : n - 1) { try { localStorage.setItem(FICHAS, JSON.stringify(a.slice(0, n))); return; } catch (e) {} } } // sin sitio: menos
+/** { id, pk, nombre, tel, co, foto, at } o null */
+export function fichaDe(id) { var nx = _nid(id); return _fichas().find(function(x) { return x.id === nx; }) || null; }
+export function fichaGuarda(f) { var nx = _nid(f.id); _fichasPon([Object.assign({}, f, { id: nx, at: Date.now() })].concat(_fichas().filter(function(x) { return x.id !== nx; }))); }

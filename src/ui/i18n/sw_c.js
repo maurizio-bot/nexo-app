@@ -207,4 +207,6 @@ export default {
   bi_off: "Akaunti yako haihifadhiwi tena kwenye Google.",
   bi_s: "Huondoa nakala ya akaunti yako kwenye Google na arifa iliyohifadhiwa ya kuamsha simu hii. Mazungumzo na watu wako vinabaki hapa.",
   bi_volver: "Hifadhi tena akaunti yangu kwenye Google",
+  alguien_nuevo: "Mtu mpya",
+  idf_igual: "Bado unaweza kumtumia ombi.",
 };

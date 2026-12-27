@@ -217,4 +217,6 @@ export default {
   bi_off: "Dein Konto wird nicht mehr bei Google gespeichert.",
   bi_s: "Entfernt die Kopie deines Kontos bei Google und den gespeicherten Hinweis zum Wecken dieses Handys. Deine Chats und Kontakte bleiben hier.",
   bi_volver: "Mein Konto wieder bei Google speichern",
+  alguien_nuevo: "Jemand Neues",
+  idf_igual: "Du kannst die Anfrage trotzdem senden.",
 };

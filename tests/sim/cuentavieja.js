@@ -47,7 +47,9 @@ async function agregar(p, texto) {
   const d = p.win.document, note = d.getElementById('ble-addid-note');
   d.getElementById('ble-addid-input').value = texto; note.textContent = '';
   d.getElementById('ble-addid-btn').click();
-  await waitFor(() => note.textContent && !/Enviando/.test(note.textContent), 15000);
+  await waitFor(() => d.querySelector('#nx-id-sale .nx-bg-manda'), 15000); // F-222: antes de mandar nada se ve quién es (o que aún no contesta)
+  const m = d.querySelector('#nx-id-sale .nx-bg-manda'); if (m) m.click();
+  await waitFor(() => note.textContent && !/Enviando|Buscando/.test(note.textContent), 15000);
   return note.textContent;
 }
 // lo que la nota pide: los dos se acercan y abren «Agregar»
@@ -87,7 +89,7 @@ async function avisoChat(p, id) {
   [A, C].forEach((p) => p.bi.addSharedContacts([{ nexoId: SIN, name: 'Lejos' }], null, { quiet: true }));
   r.V4_chat_vieja = await avisoChat(A, SIN.toLowerCase());
   r.V4_chat_nueva = await avisoChat(C, SIN.toLowerCase());
-  r.V4_ok = /^Solicitud enviada a NX/.test(r.V4_nota_nueva) && !/ac[eé]rca/i.test(r.V4_nota_nueva) && r.V4_nueva_llega && /ac[eé]rca/i.test(r.V4_chat_vieja) && !!r.V4_chat_nueva && !/ac[eé]rca/i.test(r.V4_chat_nueva);
+  r.V4_ok = /^Solicitud enviada a (?!NX)/.test(r.V4_nota_nueva) && !/ac[eé]rca/i.test(r.V4_nota_nueva) && r.V4_nueva_llega && /ac[eé]rca/i.test(r.V4_chat_vieja) && !!r.V4_chat_nueva && !/ac[eé]rca/i.test(r.V4_chat_nueva);
 
   // V3: A entra con un enlace «de C» que lleva la clave de OTRO y luego ve de cerca a C
   const kO = await require('crypto').webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);

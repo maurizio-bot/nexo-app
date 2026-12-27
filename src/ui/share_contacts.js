@@ -2,6 +2,7 @@
  * NEXO — Compartir contactos (sacado de main.js en la ronda 2752, sin cambios en su código): hoja para elegir
  * contactos, envío como tarjeta y la tarjeta en el chat. _sendAttachment lo da main.js con shareContactsUse().
  */
+import { nombreO } from './i18n.js'; // F-222
 import { ofreceDesbloquear } from './bloqueo_ui.js'; // F-104
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { corta } from './corta.js'; // F-167
@@ -99,10 +100,9 @@ export function _handleShareContacts() {
         refreshBtn();
       };
       var txt = document.createElement('div'); txt.className = 'nx-pick-txt';
-      var nm = document.createElement('div'); nm.className = 'nx-pick-name'; nm.textContent = c.name || id.toUpperCase();
-      var sub = document.createElement('div'); sub.className = 'nx-pick-sub'; sub.textContent = id.toUpperCase();
-      txt.appendChild(nm); txt.appendChild(sub);
-      row.appendChild(cb); row.appendChild(_pickAvatar(id, c.name || id)); row.appendChild(txt);
+      var nm = document.createElement('div'); nm.className = 'nx-pick-name'; nm.textContent = nombreO(c.name);
+      txt.appendChild(nm);
+      row.appendChild(cb); row.appendChild(_pickAvatar(id, nombreO(c.name))); row.appendChild(txt);
       listEl.appendChild(row);
     });
   }
@@ -140,9 +140,8 @@ export function _renderContactCard(container, meta, msg) {
     row.className = 'nexo-card-row';
     var txt = document.createElement('div');
     txt.style.cssText = 'flex:1;min-width:0;';
-    var nm = document.createElement('div'); nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'; nm.textContent = corta(c.name, 40) || String(c.nexoId).toUpperCase();
-    var sub = document.createElement('div'); sub.style.cssText = 'font-size:11px;opacity:0.6;'; sub.textContent = String(c.nexoId).toUpperCase();
-    txt.appendChild(nm); txt.appendChild(sub);
+    var nm = document.createElement('div'); nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'; nm.textContent = nombreO(corta(c.name, 40));
+    txt.appendChild(nm);
     var go = document.createElement('button');
     go.className = 'contact-card-write';
     go.style.cssText = 'background:var(--nx-surface-2,rgba(255,255,255,0.1));color:#fff;border:1px solid var(--nx-line,rgba(255,255,255,0.08));border-radius:14px;padding:4px 10px;font-size:12px;';

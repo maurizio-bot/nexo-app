@@ -207,4 +207,6 @@ export default {
   bi_off: "Tsy voatahiry ao amin'i Google intsony ny kaontinao.",
   bi_s: "Manala ny dika mitovin'ny kaontinao ao amin'i Google sy ny fampandrenesana voatahiry hamohazana ity finday ity. Mijanona eto ny resakao sy ny olonao.",
   bi_volver: "Tehirizo indray ao amin'i Google ny kaontiko",
+  alguien_nuevo: "Olona vaovao",
+  idf_igual: "Afaka mandefa ny fangatahana ihany ianao.",
 };

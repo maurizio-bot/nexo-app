@@ -217,4 +217,6 @@ export default {
   bi_off: "Hesabınız artık Google'a kaydedilmiyor.",
   bi_s: "Hesabınızın Google'daki kopyasını ve bu telefonu uyandırmak için kayıtlı bildirimi kaldırır. Sohbetleriniz ve kişileriniz burada kalır.",
   bi_volver: "Hesabımı yeniden Google'a kaydet",
+  alguien_nuevo: "Yeni biri",
+  idf_igual: "Yine de istek gönderebilirsiniz.",
 };

@@ -217,4 +217,6 @@ export default {
   bi_off: "你的账号不再保存到 Google。",
   bi_s: "删除你在 Google 上的账号副本，以及用于唤醒这部手机的已存通知。你的聊天和联系人会留在这里。",
   bi_volver: "重新把我的账号保存到 Google",
+  alguien_nuevo: "新朋友",
+  idf_igual: "你仍然可以发送请求。",
 };

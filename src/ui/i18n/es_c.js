@@ -218,4 +218,6 @@ export default {
   bi_off: "Tu cuenta ya no se guarda en Google.",
   bi_s: "Quita la copia de tu cuenta en Google y el aviso guardado para despertar este teléfono. Tus chats y contactos se quedan aquí.",
   bi_volver: "Volver a guardar mi cuenta en Google",
+  alguien_nuevo: "Alguien nuevo",
+  idf_igual: "Puedes mandarle la solicitud igual.",
 };

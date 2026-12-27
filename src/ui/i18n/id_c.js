@@ -217,4 +217,6 @@ export default {
   bi_off: "Akun Anda tidak lagi disimpan di Google.",
   bi_s: "Menghapus salinan akun Anda di Google dan pemberitahuan tersimpan untuk membangunkan ponsel ini. Obrolan dan kontak Anda tetap di sini.",
   bi_volver: "Simpan lagi akun saya di Google",
+  alguien_nuevo: "Seseorang yang baru",
+  idf_igual: "Anda tetap bisa mengirim permintaan.",
 };

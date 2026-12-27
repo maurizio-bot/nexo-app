@@ -207,4 +207,6 @@ export default {
   bi_off: "Ba a ƙara ajiye asusunka a Google.",
   bi_s: "Yana cire kwafin asusunka a Google da sanarwar da aka ajiye don tayar da wannan wayar. Hirarrakinka da mutanenka suna nan a nan.",
   bi_volver: "Sake ajiye asusuna a Google",
+  alguien_nuevo: "Sabon mutum",
+  idf_igual: "Duk da haka za ka iya aika masa buƙatar.",
 };

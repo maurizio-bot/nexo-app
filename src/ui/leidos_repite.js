@@ -6,6 +6,8 @@ import { storeGuard } from '../vault/carga_segura.js';
 import { _normId, _isLanDevice, _isNetDevice } from './ble_ack_shared.js';
 import { puedeSalir } from './bloqueo.js';
 import { readReceiptsOn } from './chat_state.js';
+import { vaultLoadMessages } from '../vault/vault_manager.js';
+import { vaultMarcaLeidos, conMeta } from '../vault/vault_quita.js';
 
 var ARCHIVO = 'nexo_leidos.json';
 var DIAS_MS = 3 * 86400000, POR_CONTACTO = 100, CONTACTOS = 200;
@@ -15,7 +17,66 @@ var NX = /^nx[0-9a-z]{8}$/;
 
 function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 
+// F-223 (dueño 27-12: «si vio el último, también vio los anteriores»): el «leído» de un mensaje mío vale para todos los míos de ANTES en ese chat que ya
+// estén entregados, por el orden de MI chat. Uno que no llegó no se toca. Los de un grupo, por miembro (groups.js).
+/** La hora que lleva dentro un id de mensaje: la del teléfono que lo escribió. */
+export function horaDeId(id) { var m = /^[a-z_]+(\d{13})/.exec(String(id || '')); return m ? Number(m[1]) : 0; }
+// Leído con las confirmaciones apagadas: hasta esa hora (del que escribió) mi «leído» no cuenta de los anteriores, tampoco al volver a encenderlas.
+// Por persona; lo de los grupos, aparte.
+var SUELO = 'nexo_leido_suelo';
+function isGroupWire(id) { return /^gm[0-9a-z]+_[0-9a-z]{8}$/.test(String(id || '')); } // = group_media.js, que aquí haría un ciclo al cargar
+function _suelos() { try { var o = JSON.parse(localStorage.getItem(SUELO) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+function _kSuelo(nx, id) { return _normId(nx) + (isGroupWire(id) ? '|g' : ''); }
+export function calladoHasta(nx, id) { return Number(_suelos()[_kSuelo(nx, id)]) || 0; }
+export function notaCallado(nx, id) {
+  var o = _suelos(), k = _kSuelo(nx, id), h = horaDeId(id);
+  if (!h || !(h > (o[k] || 0))) return;
+  o[k] = h; try { localStorage.setItem(SUELO, JSON.stringify(o)); } catch (e) {}
+}
+/** ¿Falta que llegue el archivo de este mensaje mío (solo llegó su aviso)? */
+export function faltaArchivo(id, nx, m) {
+  var b = typeof window !== 'undefined' && window.bleInterface, a = b && b.ackSystem, r = a && a._blobOut && (a._blobOut.get(id) || a._blobOut.get(String(id).split('_')[0]));
+  if (r && !(r.to && r.to[nx] === 'delivered')) return true;
+  var g = m && conMeta(m).attachmentMeta; g = g && g.big && g.big.id;
+  if (!g) return false;
+  var s = b && b.bigFiles && b.bigFiles.state && b.bigFiles.state(g);
+  return !(s && s.state === 'done');
+}
+function _id(m) { return m.msgId || m.messageId || m.id; }
+// Los que quedaron mal antes de esta versión: una vez por chat, al abrirlo, y solo lo escrito antes de estrenarla
+var REPARA = 'nexo_vistos_rep';
+export async function reparaLeidos(cid, lista) {
+  var o = {}, nx = _normId(cid), gs = window.bleInterface && window.bleInterface.groups, grupo = !!(gs && gs.isGroup && gs.isGroup(nx));
+  try { o = JSON.parse(localStorage.getItem(REPARA) || '{}') || {}; } catch (e) {}
+  if (!o.t) o.t = Date.now();
+  if ((o.c = o.c || []).indexOf(nx) >= 0 || !lista || lista._nxPend || !lista.length) return lista;
+  try {
+    var mal = grupo ? gs.reparaVistos(nx) : [];
+    var ids = await vaultMarcaLeidos(nx, function(l) {
+      var x = l.length - 1;
+      while (x >= 0 && !(l[x]._own === true && l[x].status === 'read' && !/^cl\d/.test(_id(l[x])) && (l[x].timestamp || 0) < o.t)) x--; // cl… = la línea de una llamada
+      return l.filter(function(m, i) { return mal.indexOf(_id(m)) >= 0 || (i < x && !(grupo && gs.st[_id(m)]) && !faltaArchivo(_id(m), nx, m)); });
+    });
+    o.c.push(nx); localStorage.setItem(REPARA, JSON.stringify(o));
+    return ids.length ? await vaultLoadMessages(nx) : lista;
+  } catch (e) { console.warn('[ACUSE] vistos de antes sin arreglar: ' + (e && e.message)); return lista; } // i18n-ok: registro
+}
+try { if (!localStorage.getItem(REPARA)) localStorage.setItem(REPARA, JSON.stringify({ t: Date.now(), c: [] })); } catch (e) {}
+
 export const ackLeidos = {
+  // Llegó su «leído» de id: se marcan él y los de antes en el mismo momento (un solo pintado), y se guardan de una vez
+  _leidoHasta(id, ack) {
+    var self = this, nx = _normId(ack.from), desde = Number(ack.p) || 0;
+    if (!NX.test(nx) || isGroupWire(id)) { self._dispatchStatus(id, 'read', desde); return Promise.resolve(); }
+    return vaultMarcaLeidos(nx, function(l) {
+      var x = l.findIndex(function(m) { return m._own === true && _id(m) === id; });
+      return l.slice(0, Math.max(0, x)).filter(function(m) { return !(desde && (horaDeId(_id(m)) || m.timestamp || 0) <= desde) && !faltaArchivo(_id(m), nx, m); });
+    }).catch(function() { return []; }).then(function(ids) {
+      self._dispatchStatus(id, 'read');
+      ids.forEach(function(x) { self._done.set(x, Date.now()); if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(x, 'read'); });
+      if (ids.length) console.log('[ACUSE] «leído» de ' + id + ': ' + ids.length + ' de antes también'); // i18n-ok: registro
+    });
+  },
   _lrCarga() {
     var self = this;
     if (self._lrListo) return self._lrListo;
@@ -28,7 +89,7 @@ export const ackLeidos = {
         var ahora = self._lr.get(nx), m = new Map();
         o[nx].forEach(function(e) {
           if (!Array.isArray(e) || typeof e[0] !== 'string' || !(e[1] > corte) || self._lrRep.has(e[0])) return;
-          if (!e[2] && !readReceiptsOn()) return; // F-153: apagadas: lo que no llegó a salir ya no sale
+          if (!e[2] && !readReceiptsOn()) { notaCallado(nx, e[0]); return; } // F-153: apagadas: lo que no llegó a salir ya no sale
           m.set(e[0], { at: e[1], via: String(e[2] || '') });
           // Se cerró la app con él sin salir: vuelve a los pendientes (ble_ack_rcpt), que lo mandan por el camino que haya
           if (!e[2] && !(ahora && ahora.has(e[0]))) self._rcptNote(nx, 'read_receipt', e[0], null, false);
