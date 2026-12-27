@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "Profil",
   prof_cp_name: "Name",
-  prof_cp_phone: "Telefon",
-  prof_cp_email: "E-Mail",
-  prof_cp_none: "Dieser Kontakt hat noch keine Telefonnummer oder E-Mail geteilt.",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "Gemeinsame Kontakte",
   psi_calc: "Suche gemeinsame Kontakte…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "Vor dem Umzug konnte nicht alles gespeichert werden. Nichts wurde übertragen; dein Konto ist noch hier. Versuche es erneut.",
   misc_gallery_cap: "Bis zu {n} auf einmal: Ich sende die ersten {n}.",
   prof_my_data: "Meine Daten",
-  prof_my_data_sub: "Optional. Was du ausfüllst, kannst du beim Hinzufügen eines Kontakts teilen (du wählst, was sichtbar ist).",
+  prof_my_data_sub: "Optional. Deine Kontakte sehen sie nicht. Bei einer Anfrage ist nur ein Teil zu sehen, damit klar ist, dass du es bist.",
   prof_field_phone: "Telefon",
   prof_field_email: "E-Mail",
   prof_email_bad: "Das sieht nicht nach einer E-Mail-Adresse aus (trotzdem gespeichert).",

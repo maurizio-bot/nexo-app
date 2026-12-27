@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "Hồ sơ",
   prof_cp_name: "Tên",
-  prof_cp_phone: "Điện thoại",
-  prof_cp_email: "Email",
-  prof_cp_none: "Liên hệ này chưa chia sẻ số điện thoại hay email.",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "Liên hệ chung",
   psi_calc: "Đang tìm liên hệ chung…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "Không thể lưu hết trước khi chuyển tài khoản. Chưa có gì được chuyển; tài khoản vẫn ở đây. Hãy thử lại.",
   misc_gallery_cap: "Tối đa {n} mục mỗi lần: đang gửi {n} mục đầu tiên.",
   prof_my_data: "Thông tin của tôi",
-  prof_my_data_sub: "Không bắt buộc. Những gì bạn điền có thể được chia sẻ khi thêm liên hệ (bạn chọn hiện gì).",
+  prof_my_data_sub: "Không bắt buộc. Danh bạ của bạn không thấy. Khi gửi lời mời chỉ hiện một phần để họ biết đó là bạn.",
   prof_field_phone: "Điện thoại",
   prof_field_email: "Email",
   prof_email_bad: "Đó có vẻ không phải địa chỉ email (vẫn đã được lưu).",

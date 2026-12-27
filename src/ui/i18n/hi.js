@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "प्रोफ़ाइल",
   prof_cp_name: "नाम",
-  prof_cp_phone: "फ़ोन",
-  prof_cp_email: "ईमेल",
-  prof_cp_none: "इस संपर्क ने अभी अपना फ़ोन या ईमेल शेयर नहीं किया है।",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "साझा संपर्क",
   psi_calc: "साझा संपर्क खोजे जा रहे हैं…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "अकाउंट ले जाने से पहले सब कुछ सेव नहीं हो सका। कुछ नहीं गया; आपका अकाउंट यहीं है। फिर कोशिश करें।",
   misc_gallery_cap: "एक बार में {n} तक: पहले {n} भेजे जा रहे हैं।",
   prof_my_data: "मेरी जानकारी",
-  prof_my_data_sub: "वैकल्पिक। आप जो भरते हैं वह संपर्क जोड़ते समय शेयर हो सकता है (आप चुनते हैं क्या दिखाना है)।",
+  prof_my_data_sub: "वैकल्पिक। आपके संपर्क इन्हें नहीं देखते। रिक्वेस्ट भेजने पर सिर्फ़ एक हिस्सा दिखता है, ताकि पता चले कि यह आप हैं।",
   prof_field_phone: "फ़ोन",
   prof_field_email: "ईमेल",
   prof_email_bad: "यह ईमेल पता नहीं लगता (फिर भी सेव कर लिया गया)।",

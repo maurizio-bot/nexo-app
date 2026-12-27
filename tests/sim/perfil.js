@@ -8,6 +8,8 @@
 //   (4) la pantalla Perfil NO tiene campo de nombre (es fijo); sí teléfono y correo (editables); la línea «te ven como»
 //       muestra el nombre fijo y aclara que no se puede cambiar
 //   (5) ⋮ → Perfil de un contacto: antes NO hacía nada; ahora abre la ficha del contacto con su NEXO ID
+//   (7) dueño 27-12: el teléfono y el correo NO se mandan a los contactos ni se ven en su ficha: a quien ya los tenía de antes le sale UNA vez
+//       la acción sin ellos; a los demás, nada; lo que llegue de una versión anterior no se guarda y lo ya guardado se borra
 // Uso: node perfil.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -37,6 +39,9 @@ async function boot(name, native, seed) {
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', { wifi: 'casa', ioDelay: 5 });
   radio.add(nA); nA.load();
+  nA.files.set('nexo_vault_contacts.json', JSON.stringify({ contacts: [{ nexoId: 'nx12345678', name: 'Zoe' }, { nexoId: 'nx87654321', name: 'Raúl' }] }));
+  nA.files.set('nexo_prof_sent.json', JSON.stringify({ nx12345678: '1abcde' })); // a este ya se los mandó una versión anterior
+  nA.files.set('nexo_prof_nx12345678.json', JSON.stringify({ n: 'Zoe Ruiz', p: '+52 55 1111 2222', e: 'zoe@correo.com' }));
   // #dueño 06-11: el nombre ya está fijado (nexo_display_name) → NO sale la pantalla del nombre; es el FIJO del install
   // (bi.localDeviceName) y el MISMO en todos lados. nexo_welcome_done evita que la guía tape la hoja de Perfil.
   const A = await boot('A', nA, { nexo_display_name: 'Juan Pérez', nexo_welcome_done: '1' });
@@ -105,6 +110,17 @@ async function boot(name, native, seed) {
   r.perfil_contacto_muestra_id = !!cp && /NX12345678/.test(cp.textContent || '');
   r.perfil_contacto_antes_nada = prevNada;
 
+  // (7) ni teléfono ni correo: en la ficha, en el disco y en lo que sale
+  const SUYO = /1111|3333|@correo/, ficha = async () => { w.dispatchEvent(new w.CustomEvent('nexo:ble:goToProfile', { detail: { deviceUUID: 'nx12345678' } })); await sleep(80); return (w.document.getElementById('nexo-contact-profile') || {}).textContent || ''; };
+  const disco = () => String(nA.files.get('nexo_prof_nx12345678.json') || '');
+  const f1 = await ficha(); r.ficha_sin_datos_guardados = /Zoe Ruiz/.test(f1) && !SUYO.test(f1) && !/Teléfono|Correo/.test(f1) && /Zoe Ruiz/.test(disco()) && !SUYO.test(disco());
+  w.__nexoApplyContactProfile('nx12345678', { n: 'Zoe Ruiz', p: '+52 55 3333 4444', e: 'zoe2@correo.com' }); await sleep(50);
+  const f2 = await ficha(); r.ficha_sin_datos_que_llegan = /Zoe Ruiz/.test(f2) && !SUYO.test(f2) && !SUYO.test(disco());
+  const profs = async (nx) => (await w.vaultLoadMessages(nx)).map((m) => String(m.content || '')).filter((x) => /"act":"prof"/.test(x));
+  for (let i = 0; i < 2; i++) { w.__nexoSendProfileTo('nx12345678'); w.__nexoSendProfileTo('nx87654321'); await sleep(300); }
+  const p1 = await profs('nx12345678'); r.sale_una_vez_sin_datos = p1.length === 1 && !JSON.parse(p1[0]).p && !JSON.parse(p1[0]).e && !/0000|@correo/.test(p1[0]);
+  r.a_los_demas_nada = (await profs('nx87654321')).length === 0; r.profs = p1;
+
   // (6) #dueño 04-11: una solicitud de contacto pendiente AVISA en la lista principal (banner), no solo dentro de «Agregar»
   //     (antes: si no entrabas a «Agregar», no te enterabas). Y al quedar sin solicitudes, el banner desaparece.
   w.bleInterface._reqSave('nexo_req_in', [{ id: 'nx0solic1', pk: 'xx', name: 'Fulano', at: Date.now() }]);
@@ -123,6 +139,7 @@ async function boot(name, native, seed) {
     r.mask_tel && r.mask_correo && r.mask_vacio &&
     r.pantalla_sin_campo_nombre && r.pantalla_tiene_campos && r.pantalla_muestra_datos && r.pantalla_muestra_nombre_fijo && r.editar_en_pantalla_guarda &&
     r.perfil_contacto_abre && r.perfil_contacto_muestra_id && r.perfil_contacto_antes_nada &&
+    r.ficha_sin_datos_guardados && r.ficha_sin_datos_que_llegan && r.sale_una_vez_sin_datos && r.a_los_demas_nada &&
     r.solicitud_banner_en_lista && r.sin_solicitud_sin_banner &&
     r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
