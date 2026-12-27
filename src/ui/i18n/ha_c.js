@@ -215,4 +215,7 @@ export default {
   cc_titulo: "An buɗe asusunka a wata waya",
   cc_texto: "A wannan wayar an rufe shi. Ba a goge komai ba.",
   cc_huella: "Don buɗe shi a nan ana buƙatar hoton yatsa da ya yi kwana 3 a wannan wayar.",
+  cc_traer: "Kawo asusuna zuwa wannan wayar",
+  cc_traer_p: "A wayar da asusunka yake: Bayanana → \"Kai asusuna sabuwar waya\" ka nuna kyamara kan wannan lambar.\nWayoyin biyu su kasance kan Wi-Fi ɗaya. Asusunka zai maye gurbin duk abin da ke cikin wannan wayar.",
+  cc_traer_aviso: "Hirarrakin da ke kan wannan wayar kaɗai za su ɓace.",
 };

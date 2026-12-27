@@ -225,4 +225,7 @@ export default {
   cc_titulo: "Dein Konto wurde auf einem anderen Handy geöffnet",
   cc_texto: "Auf diesem Handy wurde es geschlossen. Es wurde nichts gelöscht.",
   cc_huella: "Um es hier zu öffnen, brauchst du einen Fingerabdruck, der seit 3 Tagen auf diesem Handy ist.",
+  cc_traer: "Mein Konto auf dieses Handy holen",
+  cc_traer_p: "Auf dem Handy, auf dem dein Konto ist: Profil → \"Mein Konto auf ein neues Handy übertragen\" und die Kamera auf diesen Code richten.\nBeide im selben WLAN. Alles auf diesem Handy wird durch dein Konto ersetzt.",
+  cc_traer_aviso: "Chats, die nur auf diesem Handy waren, gehen verloren.",
 };

@@ -225,4 +225,7 @@ export default {
   cc_titulo: "Your account was opened on another phone",
   cc_texto: "It was closed on this phone. Nothing was deleted.",
   cc_huella: "To open it here you need a fingerprint that has been on this phone for 3 days.",
+  cc_traer: "Bring my account to this phone",
+  cc_traer_p: "On the phone where your account is: Profile → \"Transfer my account to a new phone\" and point the camera at this code.\nBoth on the same Wi-Fi. Everything that was on this phone is replaced by your account.",
+  cc_traer_aviso: "Chats that were only on this phone will be lost.",
 };

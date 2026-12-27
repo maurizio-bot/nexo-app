@@ -225,4 +225,7 @@ export default {
   cc_titulo: "Sua conta foi aberta em outro celular",
   cc_texto: "Neste celular ela foi fechada. Nada foi apagado.",
   cc_huella: "Para abri-la aqui é preciso uma digital que esteja há 3 dias neste celular.",
+  cc_traer: "Trazer minha conta para este celular",
+  cc_traer_p: "No celular onde está a sua conta: Perfil → \"Transferir minha conta para um celular novo\" e aponte a câmera para este código.\nOs dois no mesmo Wi-Fi. Tudo o que havia neste celular será substituído pela sua conta.",
+  cc_traer_aviso: "As conversas que só estavam neste celular serão perdidas.",
 };

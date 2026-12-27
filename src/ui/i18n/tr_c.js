@@ -225,4 +225,7 @@ export default {
   cc_titulo: "Hesabınız başka bir telefonda açıldı",
   cc_texto: "Bu telefonda kapatıldı. Hiçbir şey silinmedi.",
   cc_huella: "Burada açmak için 3 gündür bu telefonda olan bir parmak izi gerekir.",
+  cc_traer: "Hesabımı bu telefona getir",
+  cc_traer_p: "Hesabınızın bulunduğu telefonda: Profil → \"Hesabımı yeni telefona aktar\" deyin ve kamerayı bu koda doğrultun.\nİkisi de aynı Wi-Fi'da olmalı. Bu telefondaki her şey hesabınızla değiştirilir.",
+  cc_traer_aviso: "Yalnızca bu telefonda olan sohbetler kaybolur.",
 };

@@ -225,4 +225,7 @@ export default {
   cc_titulo: "Akun Anda dibuka di ponsel lain",
   cc_texto: "Di ponsel ini akun sudah ditutup. Tidak ada yang dihapus.",
   cc_huella: "Untuk membukanya di sini diperlukan sidik jari yang sudah 3 hari ada di ponsel ini.",
+  cc_traer: "Bawa akun saya ke ponsel ini",
+  cc_traer_p: "Di ponsel tempat akun Anda berada: Profil → \"Pindahkan akun saya ke ponsel baru\" lalu arahkan kamera ke kode ini.\nKeduanya di Wi-Fi yang sama. Semua yang ada di ponsel ini akan diganti dengan akun Anda.",
+  cc_traer_aviso: "Obrolan yang hanya ada di ponsel ini akan hilang.",
 };

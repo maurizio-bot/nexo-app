@@ -225,4 +225,7 @@ export default {
   cc_titulo: "Il tuo account è stato aperto su un altro telefono",
   cc_texto: "Su questo telefono è stato chiuso. Non è stato cancellato nulla.",
   cc_huella: "Per aprirlo qui serve un'impronta che sia su questo telefono da 3 giorni.",
+  cc_traer: "Portare il mio account su questo telefono",
+  cc_traer_p: "Sul telefono dove si trova il tuo account: Profilo → \"Trasferisci il mio account su un nuovo telefono\" e inquadra questo codice con la fotocamera.\nEntrambi sulla stessa rete Wi-Fi. Tutto ciò che c'era su questo telefono viene sostituito dal tuo account.",
+  cc_traer_aviso: "Le chat che erano solo su questo telefono andranno perse.",
 };

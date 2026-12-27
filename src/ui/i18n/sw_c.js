@@ -215,4 +215,7 @@ export default {
   cc_titulo: "Akaunti yako imefunguliwa kwenye simu nyingine",
   cc_texto: "Kwenye simu hii imefungwa. Hakuna kilichofutwa.",
   cc_huella: "Ili kuifungua hapa inahitajika alama ya kidole iliyokaa siku 3 kwenye simu hii.",
+  cc_traer: "Leta akaunti yangu kwenye simu hii",
+  cc_traer_p: "Kwenye simu yenye akaunti yako: Wasifu → “Hamisha akaunti yangu kwenda simu mpya”, kisha elekeza kamera kwenye msimbo huu.\nSimu zote mbili ziwe kwenye Wi-Fi moja. Vilivyokuwa kwenye simu hii vitaondolewa na akaunti yako itawekwa.",
+  cc_traer_aviso: "Gumzo zilizokuwa kwenye simu hii tu zitapotea.",
 };

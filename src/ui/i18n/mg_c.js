@@ -215,4 +215,7 @@ export default {
   cc_titulo: "Nosokafana tamin'ny finday hafa ny kaontinao",
   cc_texto: "Mihidy izy amin'ity finday ity. Tsy nisy voafafa.",
   cc_huella: "Mba hanokafana azy eto dia ilaina ny dian-tanana efa 3 andro amin'ity finday ity.",
+  cc_traer: "Entina amin’ity finday ity ny kaontiko",
+  cc_traer_p: "Ao amin’ny finday misy ny kaontinao: Mombamomba → \"Afindrao ny kaontiko amin'ny finday vaovao\" dia atodiho amin'ity kaody ity ny fakan-tsary.\nMila Wi-Fi iray ihany izy roa. Hosoloin'ny kaontinao izay rehetra tato amin'ity finday ity.",
+  cc_traer_aviso: "Ho very ny resaka teto amin’ity finday ity irery ihany.",
 };

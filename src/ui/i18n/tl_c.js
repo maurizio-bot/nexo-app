@@ -225,4 +225,7 @@ export default {
   cc_titulo: "Nabuksan ang account mo sa ibang telepono",
   cc_texto: "Isinara ito sa teleponong ito. Walang nabura.",
   cc_huella: "Para mabuksan ito rito, kailangan ng fingerprint na 3 araw na sa teleponong ito.",
+  cc_traer: "Dalhin ang account ko sa teleponong ito",
+  cc_traer_p: "Sa teleponong kinaroroonan ng account mo: Profile → \"Ilipat ang account ko sa bagong telepono\" at itutok ang camera sa code na ito.\nDapat nasa parehong Wi-Fi ang dalawa. Papalitan ng account mo ang lahat ng nasa teleponong ito.",
+  cc_traer_aviso: "Mawawala ang mga chat na nasa teleponong ito lang.",
 };

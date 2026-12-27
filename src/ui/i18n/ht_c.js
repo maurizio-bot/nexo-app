@@ -217,4 +217,7 @@ export default {
   cc_titulo: "Kont ou louvri sou yon lòt telefòn",
   cc_texto: "Li fèmen sou telefòn sa a. Anyen pa efase.",
   cc_huella: "Pou louvri l isit la, fòk gen yon anprent ki gen 3 jou sou telefòn sa a.",
+  cc_traer: "Mennen kont mwen sou telefòn sa a",
+  cc_traer_p: "Sou telefòn kote kont ou ye a: Pwofil → \"Voye kont mwen sou yon nouvo telefòn\" epi vize kòd sa a ak kamera a.\nMete tou de sou menm Wi-Fi. Tout sa ki te sou telefòn sa a ap ranplase ak kont ou.",
+  cc_traer_aviso: "Konvèsasyon ki te sèlman sou telefòn sa a ap pèdi.",
 };
