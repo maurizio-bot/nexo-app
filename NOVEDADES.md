@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Pasa tu cuenta a otro teléfono aunque no tengas huella: un contacto de confianza confirma que eres tú.
+- Si tu cuenta quedó cerrada en un teléfono, puedes traerla de vuelta ahí sin reinstalar.
+</es-419>
+<it-IT>
+- Passa il tuo account a un altro telefono anche senza impronta: un contatto fidato conferma che sei tu.
+- Se il tuo account è rimasto chiuso su un telefono, puoi riportarlo lì senza reinstallare.
+</it-IT>
+<en-US>
+- Move your account to another phone even without a fingerprint: a trusted contact confirms it is you.
+- If your account was closed on a phone, you can bring it back there without reinstalling.
+</en-US>
+<pt-BR>
+- Passe sua conta para outro telefone mesmo sem digital: um contato de confiança confirma que é você.
+- Se sua conta ficou fechada em um telefone, você pode trazê-la de volta sem reinstalar.
+</pt-BR>
+<fr-FR>
+- Passe ton compte sur un autre téléphone même sans empreinte : un contact de confiance confirme que c’est toi.
+- Si ton compte est resté fermé sur un téléphone, tu peux l’y ramener sans réinstaller.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3964 (F-221; 27-12-2026)
+<es-419>
 - En los grupos, cada persona sale con su propio nombre de Nexbeat, igual para todos y desde que entra.
 - Gasta menos datos móviles: ya no vuelve a bajar lo que ya tenía.
 - Menos trabajo para tu teléfono en Wi-Fi.
@@ -38,9 +63,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Consomme moins de données mobiles : ne retélécharge plus ce qu’il avait déjà.
 - Moins de travail pour ton téléphone en Wi-Fi.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3961 (F-226, F-227; 27-12-2026)
 <es-419>
