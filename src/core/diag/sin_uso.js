@@ -72,10 +72,6 @@ function _gastoRed(l) { // paquetes: el total redondeado y cada causa en parte d
   return m[1] + ': ' + tot + ps.map(function(p) { return ' · ' + p; }).join('').replace(/ (\d+)(?: \([^)]*\))?(?= ·|$)/g, function(x, n) { return ' ' + _pc(+n, t); });
 }
 
-function _gastoHoras(l) { // F-226: el resto, en parte de lo de esa hora; cuándo está la app a la vista es uso
-  return l.replace(/ h (\d+) de (\d+) \(/g, function(x, a, b) { return ' h ' + _pc(+a, +b) + ' ('; }).replace(/los dos a la vista \d+ %(?:, )?/g, '').replace(/(?:, |; si no: )(?=;)/g, '');
-}
-
 // [qué línea, qué se hace con ella]; null = no sale. La primera que coincide.
 var REGLAS = [
   [/^\s*tiempo con la app a la vista:/, function(l) { var m = / · (lecturas de chats: .*)$/.exec(l); return m ? '  ' + m[1] : null; }], // F-211: lo técnico queda; el tiempo, no
@@ -83,7 +79,7 @@ var REGLAS = [
   [/^\s*Nexbeat en segundo plano \(/, _fondo],
   [/^\s*procesador de Nexbeat \(/, _gastoCpu],
   [/^\s*paquetes por /, _gastoRed],
-  [/^\s*resto del Wi-Fi por horas: /, _gastoHoras],
+  [/^\s*resto del Wi-Fi por horas: /, null], // F-226: solo en lo que la persona copia a mano
   [/^\s*datos móviles por uso: /, _datos],
   [/^\s*gasto por versión, /, function(l) { return l.replace(/(mAh\/h|%\/h) \([\d.,]+ → [\d.,]+ h\)/, '$1'); }], // cuánto estuvo a la vista es uso
   [/^\s+archivos por /, function(l) { return l.replace(/enviados \d+, /, 'al mandar, ').replace(/recibidos \d+, /, 'al recibir, '); }],
