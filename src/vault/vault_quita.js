@@ -76,6 +76,17 @@ export async function vaultMarcaVistos(contactNexoId, vistos) {
     return n;
   });
 }
+/** F-223: de los que devuelve elige(lista), los míos que están ENTREGADOS pasan a leídos (una sola escritura). → sus ids */
+export async function vaultMarcaLeidos(contactNexoId, elige) {
+  var cid = _normId(contactNexoId);
+  if (!cid) return [];
+  return _withMsgLock(cid, async function() {
+    var l = await vaultLoadMessages(cid), ids = [];
+    elige(l).forEach(function(m) { if (m._own !== true || m.status !== 'delivered' || m.hidden) return; ids.push(m.msgId || m.messageId || m.id); l[l.indexOf(m)] = Object.assign({}, m, { status: 'read' }); });
+    if (ids.length) _persistMessages(cid, l);
+    return ids;
+  });
+}
 /** Cambia la lista ENTERA de un chat (unir contactos, Fénix) sin perder lo que se apunte entretanto: fn recibe la de ahora y devuelve la nueva. */
 export function vaultUneMensajes(contactNexoId, fn) {
   var cid = _normId(contactNexoId);

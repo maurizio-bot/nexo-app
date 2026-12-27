@@ -11,7 +11,7 @@ import { ackIncoming } from './ble_ack_incoming.js';
 import { ackSync } from './ble_sync.js';
 import { ackResume } from './ble_ack_resume.js';
 import { ackBt } from './ble_ack_bt.js'; // 02-12: espera del acuse por Bluetooth
-import { ackRcpt } from './ble_ack_rcpt.js'; import { ackLeidos } from './leidos_repite.js'; // acuses juntos y acuses que no salieron; «leído» repetido una vez (F-113)
+import { ackRcpt } from './ble_ack_rcpt.js'; import { ackLeidos, calladoHasta } from './leidos_repite.js'; // acuses juntos y acuses que no salieron; «leído» repetido una vez (F-113)
 import { ackKeys } from './ble_ack_keys.js'; // clave para cifrar al contacto y su pedido (kx)
 import { noteUnsignedAck } from './ack_lostme.js';
 import { msgEntregado } from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea MSG
@@ -863,7 +863,7 @@ export class BleAckSystem {
             console.log('[BleAckSystem] «Leído» de ' + ackMsgId + ' ignorado: el archivo aún no se entregó (es el de su tarjeta de cita)');
             return;
           }
-          selfR._dispatchStatus(ackMsgId, status);
+          selfR._leidoHasta(ackMsgId, ack); // F-223: y los de antes
         }).catch(function() { selfR._dispatchStatus(ackMsgId, status); });
         return true;
       }
@@ -877,7 +877,7 @@ export class BleAckSystem {
         // 15-12 (rojo btcopias): si salió más de una copia, las que aún no empezaron sobran: el nativo las suelta (la que sale termina)
         if (!entry.raw && (entry.retries > 0 || entry.qWaits) && this.ble && typeof this.ble._dropQueuedText === 'function' && this._btIsBt(entry.deviceId)) this.ble._dropQueuedText(entry.deviceId, ackMsgId);
         entry.resolve();
-        if (!entry.quiet) this._dispatchStatus(ackMsgId, status);
+        if (!entry.quiet) { if (status === 'read') this._leidoHasta(ackMsgId, ack); else this._dispatchStatus(ackMsgId, status); }
         if (!entry.quiet && !entry.raw && entry.t0) {
           // 3096 (wifivuelve): el camino de verdad (antes decía «Bluetooth» siempre, también por Wi-Fi o internet: confundía el diagnóstico)
           var dvia = String(entry.deviceId || '').toLowerCase();
@@ -886,9 +886,8 @@ export class BleAckSystem {
             entry.outMs + ' ms, reintentos ' + entry.retries + (entry.qWaits ? ', esperas a que salga la copia anterior ' + entry.qWaits : '') + ')'); // i18n-ok: registro
           console.log(msgEntregado(_normId(ack.from), ackMsgId, entry.deviceId, Date.now() - entry.t0, entry.retries)); if (typeof window !== 'undefined' && typeof window.NEXO_tEnvio === 'function') window.NEXO_tEnvio(entry, ackMsgId); // i18n-ok: registro (D1: evento v2 MSG y flujo T del envío)
         }
-      } else {
-        this._dispatchStatus(ackMsgId, status);
-      }
+      } else if (status === 'read') this._leidoHasta(ackMsgId, ack);
+      else this._dispatchStatus(ackMsgId, status);
       return true;
     } catch (e) { return false; }
   }
@@ -908,7 +907,7 @@ export class BleAckSystem {
     var obj = { v: 1, type: type, msgId: msgId, from: myNx, ts: Date.now() };
     if (extra && extra.got === 1) obj.got = 1;
     var target = _normId(routeTo) || _normId(this._resolveNexoId(deviceId));
-    if (type === 'read_receipt') this._lrNota(target, msgId, ''); // F-113
+    if (type === 'read_receipt') { this._lrNota(target, msgId, ''); var callado = calladoHasta(target, msgId); if (callado) obj.p = callado; } // F-113; F-223: hasta dónde no cuenta de los anteriores
     if (type === 'ack' && !routeTo && !obj.got && _isNetDevice(deviceId) && this.ble && this.ble.net && this.ble.net._oidaDio && this.ble.net._oidaDio(target, msgId)) { this._rcptNote(target, type, msgId, extra, true); return Promise.resolve(true); } // F-212: la dio ya el teléfono
     if (!puedeSalir(target, msgId)) { this._rcptNote(target, type, msgId, extra, false); return Promise.resolve(false); } // F-90: espera a que lo desbloquee
     // 3178: por Bluetooth solo «sale» con el enlace listo: con el otro lejos el nativo la acepta igual y la deja en una cola que solo

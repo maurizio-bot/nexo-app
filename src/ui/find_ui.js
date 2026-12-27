@@ -10,6 +10,7 @@
  *  - «Pantalla de luz»: la pantalla parpadea en colores con tu nombre, para que te vean entre la gente.
  * Datos y cuentas: find_near.js.
  */
+import { nombreO } from './sin_nombre.js'; // F-221
 import { alVerse } from './freno_vista.js'; // F-191
 import { t, getLang } from './i18n.js';
 import { scanPedir, scanSoltar, scanRelanzar } from '../core/scan_usuario.js';
@@ -34,7 +35,7 @@ export function findName(nx) {
   var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
   if (c && c.name) return c.name;
   var gs = _bi() && _bi().groups; // alguien del grupo que no es mi contacto (dueño 25-11, punto 19)
-  return (gs && typeof gs.memberName === 'function' && gs.memberName(nx)) || String(nx || '').toUpperCase();
+  return (gs && typeof gs.memberName === 'function' && gs.memberName(nx)) || nombreO();
 }
 function _el(tag, css, txt) { var e = document.createElement(tag); if (css) e.style.cssText = css; if (txt) e.textContent = txt; return e; }
 function _btn(label, fn, cls) { var b = _el('button', BTN, label); b.type = 'button'; if (cls) b.className = cls; b.addEventListener('click', function(e) { e.stopPropagation(); fn(); }); return b; }
