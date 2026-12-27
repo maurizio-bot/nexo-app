@@ -11,7 +11,8 @@
  *    va con CANDADO (copia_cripto.js, v2): para abrirla hace falta ese PIN o que un guardián confirme en persona; sin PIN ni guardianes, desde la 3247 (E)
  *    no va a Google (y se borra lo de antes); Ajustes dice que primero la proteja (copiaEstado().sinCandado).
  *  - Tras recuperar con una copia, el kx lleva «rs» (copiaResetMark, como Fénix): los contactos empiezan sesiones nuevas del protocolo 2.
- * Estado en nexo_copia.json (almacenamiento de la app, cifrado en reposo): { nx, on, L, uri, D, kdf, wp, hash, wlL, bsHash, perdido, restoredAt }.
+ * Estado en nexo_copia.json (almacenamiento de la app, cifrado en reposo): { nx, on, L, uri, D, kdf, wp, hash, wlL, bsHash, perdido, restoredAt,
+ *   sinNube (dueño 27-12: «Borrar mis datos de internet»; nada va a Google hasta que lo vuelva a encender), nubePend (falta borrar lo de Google) }.
  */
 import { _plugin, _nid, _load, _save, _sha } from './fenix_util.js';
 import { cuentaSerializar, cuentaEscribir, cuentaValida } from './cuenta_datos.js';
@@ -32,11 +33,11 @@ export function copiaNativa() { var p = _pl(); return { abrir: !!(p && typeof p.
 /** Para el kx (ble_keys.js): fecha de la recuperación con una copia (7 días), como Fenix.resetMark() */
 export function copiaResetMark() { if (!_st) { _loadSt().catch(function() {}); return 0; } return (_st && _st.restoredAt && Date.now() - _st.restoredAt < RESET_MS) ? _st.restoredAt : 0; }
 /** Estado para la pantalla: { on (interruptor), hay, perdido, uri } */
-export function copiaEstado() { var on = !!(_st && _st.on); return { on: on, hay: on && !!_st.uri, perdido: on && !!_st.perdido, uri: (on && _st.uri) || '', googleAbierta: !!(_st && _st.bsAbierta),
+export function copiaEstado() { var on = !!(_st && _st.on); return { on: on, hay: on && !!_st.uri, perdido: on && !!_st.perdido, uri: (on && _st.uri) || '', googleAbierta: !!(_st && _st.bsAbierta), sinNube: !!(_st && _st.sinNube),
   // 3247 (E): hay Google pero la cuenta no va porque no tiene PIN de Fénix ni guardianes (Ajustes dice que primero la proteja)
-  sinCandado: !!(_st && _st.bsHash === 'sin-candado' && !_candado(_bi || window.bleInterface || null)),
+  sinCandado: !!(_st && !_st.sinNube && _st.bsHash === 'sin-candado' && !_candado(_bi || window.bleInterface || null)),
   // P-21 D: PIN de Fénix del formato anterior (PBKDF2): la copia de Google está en pausa hasta cambiarlo (Ajustes lo dice)
-  pinViejo: !_sinGoogle && copiaNativa().bs && _pinViejo(_bi || window.bleInterface || null),
+  pinViejo: !(_st && _st.sinNube) && !_sinGoogle && copiaNativa().bs && _pinViejo(_bi || window.bleInterface || null),
   // S #6 opción C: copia de Google congelada (sin actualizar y con protección reducida) hasta crear el PIN o reunir a los guardianes
   kwPend: !!(_st && _st.kwPend) }; }
 
@@ -102,9 +103,11 @@ export async function copiaSync() {
     // borra ni se sube nada) y la app pide crear el PIN (1 vez; «Ahora no» = 7 días; Ajustes lo dice siempre). Se sale en el mismo turno en
     // que haya PIN Argon2id (sella ya por PIN + Google) o ≥ tw partes (v4 con g.kw); un PIN PBKDF2 viejo cuenta como sin PIN (q5)
     var fxs = _bi.fenix && _bi.fenix.state;
-    st.kwPend = !cd && copiaKwEstado(fxs, false) === 'pendiente';
+    var google = copiaNativa().bs && !st.sinNube;
+    if (st.nubePend) await _nubeQuita(st);
+    st.kwPend = !cd && !st.sinNube && copiaKwEstado(fxs, false) === 'pendiente';
     if (st.kwPend && kwAvisoToca(st, Date.now())) { st.pinPideAt = Date.now(); try { window.dispatchEvent(new CustomEvent('nexo:copia:kwpend', { detail: {} })); } catch (e) {} }
-    if (!cd && !st.kwPend && copiaNativa().bs && !buscando && !_sinGoogle && st.bsHash !== 'sin-candado') {
+    if (!cd && !st.kwPend && google && !buscando && !_sinGoogle && st.bsHash !== 'sin-candado') {
       var r0 = await pl.bsLeer().catch(function() { return null; });
       if (r0 && r0.disponible) {
         var nuestras = Object.keys(r0.entradas || {}).filter(function(k) { return /^nexbeat_/.test(k); });
@@ -114,13 +117,13 @@ export async function copiaSync() {
       } else if (r0 && r0.disponible === false) _sinGoogle = true;
     }
     // P-21 D: con el PIN viejo y Google, aviso para cambiarlo como mucho 1 vez al día («Ahora no» = hasta mañana) mientras siga así
-    if (_pinViejo(_bi) && copiaNativa().bs && !buscando && !_sinGoogle && Date.now() - (st.pvAt || 0) >= PINVIEJO_MS) {
+    if (_pinViejo(_bi) && google && !buscando && !_sinGoogle && Date.now() - (st.pvAt || 0) >= PINVIEJO_MS) {
       var rp = await pl.bsLeer().catch(function() { return null; }); // sin Google no hay vía «PIN + Google» que perder: nada que decir
       if (rp && rp.disponible) { st.pvAt = Date.now(); try { window.dispatchEvent(new CustomEvent('nexo:copia:pinviejo', { detail: { guardianes: !!(cd && (cd.kb || cd.kw)) } })); } catch (e3) {} }
       else if (rp && rp.disponible === false) _sinGoogle = true;
     }
     // Google Block Store
-    if (cd && copiaNativa().bs && !buscando && !_sinGoogle && (hBS !== st.bsHash || st.bsV !== (cd.kw ? 4 : 3))) {
+    if (cd && google && !buscando && !_sinGoogle && (hBS !== st.bsHash || st.bsV !== (cd.kw ? 4 : 3))) {
       var r = await pl.bsLeer().catch(function() { return null; });
       if (r && r.disponible) {
         var e = await entradasBS(acc, null, cd, st.M);
@@ -185,6 +188,35 @@ export async function copiaApagar() {
   }
   console.log('[COPIA] Copia del teléfono apagada' + (borrada ? ' y borrada' : ''));
   return { borrada: borrada };
+}
+
+// ── «Borrar mis datos de internet» (dueño 27-12) ────────────────────────────────────────────────────────────────────────────
+async function _nubeQuita(st) {
+  var r = await _pl().bsBorrar().catch(function() { return null; });
+  if (r && r.ok) { st.nubePend = false; return 'borrado'; }
+  if (r && r.disponible === false) { st.nubePend = false; return 'nada'; } // sin servicios de Google no hay copia allí
+  st.nubePend = true; return 'fallo';
+}
+/** Quita la copia de Google y deja de subirla. → 'borrado' | 'nada' | 'fallo' (se reintenta solo) | 'puerta' (falta la pregunta personal) */
+export async function nubeBorrar() {
+  _bi = _bi || window.bleInterface || null;
+  // quien tome el teléfono abierto no puede dejar al dueño sin su forma de recuperar la cuenta
+  var fx = _bi && _bi.fenix; if (!(fx && fx.puertaPasar && await fx.puertaPasar().catch(function() { return false; }))) return 'puerta';
+  if (!copiaNativa().bs || typeof _pl().bsBorrar !== 'function') return 'nada';
+  (await _loadSt()).sinNube = true;
+  while (_busy) await new Promise(function(ok) { setTimeout(ok, 50); }); // una subida a medias acaba antes de borrar
+  _busy = true;
+  try {
+    var st = await _loadSt(), r; st.nx = st.nx || _nid(_bi.localNexoId); st.sinNube = true; st.nubePend = true; await _saveSt(); // si la app se cierra a mitad, sigue al abrir
+    r = await _nubeQuita(st); st.bsHash = ''; st.bsV = 0; st.bsAbierta = false; st.kwPend = false; await _saveSt();
+    console.log('[COPIA] Borrar mis datos de internet: Google ' + r);
+    return r;
+  } finally { _busy = false; }
+}
+/** «Volver a guardar mi cuenta en Google»: con llave nueva (lo que quedara de la copia de antes no abre la nueva) */
+export async function nubeVolver() {
+  var st = await _loadSt(); st.sinNube = false; st.nubePend = false; st.bsHash = ''; st.mTag = ''; await _saveSt();
+  return copiaSync();
 }
 
 // ── Antes de arrancar (portada: «Ya tengo cuenta» / «Crear cuenta») ─────────────────────────────────────────────────────────

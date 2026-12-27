@@ -141,6 +141,26 @@ export const netWake = {
     })).then(function() { self._rvBusy = false; if (typeof self._saveState === 'function') self._saveState(); }, function() { self._rvBusy = false; });
   },
 
+  // «Borrar mis datos de internet» (dueño 27-12): el enviador borra el toque que tenga guardado para este teléfono. → 'borrado' | 'nada' (este
+  // teléfono no usa el servicio) | 'fallo' (sin red, o un enviador que no conoce la petición: nunca se da por hecho)
+  async avisosBorrar() {
+    var k = this._wakeK, sealed = this.fcmToken, url = this.senderUrl(), dif = 0;
+    if (!sealed && !this._rawTok) return 'nada';
+    var f = (typeof this.wakeFetch === 'function' && this.wakeFetch()) || (typeof fetch === 'function' ? fetch : null);
+    if (!k || !url || !f || typeof sealed !== 'string' || sealed.indexOf('s1.') !== 0) return 'fallo';
+    try {
+      for (var i = 0; i < 2; i++) {
+        var ts = Math.floor(Date.now() / 1000) + dif, m = await _hmac16(k, 'nexo-wake-b1|' + ts);
+        var res = await Promise.race([f(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ borra: sealed, ts: ts, m: m }) }),
+          new Promise(function(_, no) { setTimeout(function() { no(new Error('tope')); }, SEAL_TOPE_MS); })]);
+        var d = await res.json().catch(function() { return {}; });
+        if (res.status === 403 && Number.isInteger(d.ahora)) { dif = d.ahora - Math.floor(Date.now() / 1000); continue; } // reloj del teléfono mal
+        return res.status === 200 && d.borrado === true ? 'borrado' : 'fallo';
+      }
+    } catch (e) { console.log('[NET] Borrar el toque guardado: el enviador no contestó (' + (e && e.message) + ')'); } // i18n-ok: registro
+    return 'fallo';
+  },
+
   // F-76b: credenciales de 1 h del servidor de paso (contrato: push-sender/cloudflare/worker.js). Prueba que es un teléfono de la app con la
   // llave de boletos. Resuelve { u, exp, iceServers } o null (sin sello, sin red, tope, servicio sin configurar, «Usar Tor siempre»).
   async turnPide() {

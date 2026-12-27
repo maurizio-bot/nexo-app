@@ -406,6 +406,7 @@ function _openSettings(fromProfile) {
     card('📲', t('prof_change_phone', 'Cambiar de teléfono'), '<div class="nx-sub">' + t('prof_change_phone_sub', 'Con los dos teléfonos en el mismo Wi-Fi: en el nuevo, «Traer mi cuenta»; en este, «Pasar mi cuenta» y lee su código. Pasa todo (contactos, chats, fotos, grupos) y este queda vacío.') + '</div>' +
       '<button id="nexo-move-send" class="nx-btn">' + t('prof_move_send', 'Pasar mi cuenta a un teléfono nuevo') + '</button>' +
       '<button id="nexo-move-receive" class="nx-btn">' + t('prof_move_receive', 'Traer mi cuenta de otro teléfono') + '</button>') +
+    card('☁️', t('bi_t', 'Borrar mis datos de internet'), '<div id="nx-bi-st" class="nx-sub"></div><div id="nx-bi-bt"></div>') + // (borrar_internet.js, al abrir Ajustes: abreligero.js L6)
     '</div>' +
     '<div class="nx-set-pane" data-sec="diag">' +
     // #dueño 05-11: volver a ver la guía de bienvenida (welcome_guide.js) cuando se quiera
@@ -531,6 +532,7 @@ function _openSettings(fromProfile) {
   };
   try { aboutBind(sheet); } catch (eAb) {}
   try { copiaAjustes(sheet); } catch (eCo) {}
+  import('./borrar_internet.js').then(function(m) { m.borrarInternetPon(sheet); }).catch(function() {});
   { var wB = sheet.querySelector('#nexo-show-welcome'); if (wB) wB.onclick = function() { sheet.remove(); welcomeGuide({ force: true }); }; }
   var dcB = sheet.querySelector('#nexo-diag-copy');
   if (dcB) dcB.onclick = function() {
