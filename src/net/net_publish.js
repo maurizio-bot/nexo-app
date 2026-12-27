@@ -932,6 +932,7 @@ export const netPublish = {
           } else why = msg || why;
           siguiente();
         });
+        if (!bulk0) r.waits.get(ev.id).ev = ev; // F-102: _sueltaWaits
         self._markBulk(r, ev);
         if (self._sondaPasa(r, ev, prio, Date.now())) self._sondaSale(r, ev.id, Date.now());
         if (!bulk0 && ev.kind !== 30078) { var mI = r._msgIds || (r._msgIds = new Set()); mI.add(ev.id); if (mI.size > 300) mI.delete(mI.values().next().value); }

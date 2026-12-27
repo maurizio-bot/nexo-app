@@ -5,7 +5,7 @@
 //  M3 con datos y los dos primeros relés muertos, el primer trozo de una foto pasa a los otros dos en unos 11 s;
 //  M4 subida lenta y sana: volver a la app (pregunta mínima a todos) no corta la conexión ni sube el trozo otra vez;
 //  M5 las conexiones se cierran y vuelven con el trozo a medias: la espera acaba al cerrarse, y al terminar no queda nada apuntado como «subiendo»;
-//  M6 una foto de 300 KB por 2G (6 KB/s): cada trozo, dos copias.   M7 dos archivos a la vez con un relé que se cierra: nada queda apuntado.
+//  M6 una foto de 300 KB por 2G (6 KB/s): cada trozo, dos copias (la segunda, detrás: 27-12).   M7 dos archivos a la vez con un relé que se cierra: nada queda apuntado.
 // Uso: node lineamuerta.js
 'use strict';
 const { importSrc } = require('./srcmod'); const { relojMentira } = require('./reloj_mentira');
@@ -57,9 +57,9 @@ const salida = console.log, espera = (ms) => new Promise((ok) => setTimeout(ok, 
       const t0 = Date.now(), c = await T.corto('', 'nxb0000002'); clearInterval(iv); return { corto: c, ms: Date.now() - t0, cortes: T.cortes.length };
     })(),
     (async () => { const T = await mk(100000); T.ws[T.urls[0]].muerta = T.ws[T.urls[1]].muerta = true; const t0 = Date.now(); void sube(T, 300); let ms = null; while (Date.now() - t0 < 100000 && ms === null) { await espera(100); if (T.guardado.size) ms = Date.now() - t0; } return { ms }; })(),
-    (async () => { const T = await mk(6000), v = sube(T, 38); await espera(1000); T.net._probeRelays('al volver a la app'); const s = await v; return { copias: T.trozos.length, cortes: T.cortes.length, relés: s.pointer ? s.pointer.relays.length : s.error }; })(),
+    (async () => { const T = await mk(6000), v = sube(T, 38); await espera(1000); T.net._probeRelays('al volver a la app'); const s = await v; await T.net._blobDetras; return { copias: T.trozos.length, cortes: T.cortes.length, relés: s.pointer ? s.pointer.relays.length : s.error }; })(),
     ...[false, true].map(async (alReves) => { const T = await mk(6000), ev = T.net.blobEvent(T.net.randomKey(), b64(38, 3), Math.floor(Date.now() / 1000) + 9e5), p = T.net.publishEach(ev, 1000, { only: T.urls.slice(0, 2), enough: 1 }); await espera(3000); const t0 = Date.now(); const cerradas = T.cierra(T.urls[0], alReves) + T.cierra(T.urls[1], alReves); const ok = await tope(p, 5000); await espera(3000); return { cerradas, ok: Array.isArray(ok) ? ok.length : ok, ms: Date.now() - t0 - 3000, subeB: T.net._subeB, subiendo: T.net._subiendo && T.net._subiendo() }; }),
-    (async () => { const T = await mk(6000), s = await sube(T, 300); return { copias: T.trozos.length, trozos: s.pointer ? s.pointer.chunks.length : s.error, cortes: T.cortes.length }; })(),
+    (async () => { const T = await mk(6000), s = await sube(T, 300); await T.net._blobDetras; return { copias: T.trozos.length, trozos: s.pointer ? s.pointer.chunks.length : s.error, cortes: T.cortes.length }; })(),
     (async () => { const T = await mk(60000), a = sube(T, 200, 5), b = sube(T, 90, 9); await espera(1500); T.cierra(T.urls[0]); const x = await Promise.all([a, b]); return { bien: x.every((s) => !!s.pointer), subeB: T.net._subeB }; })(),
   ]), 600000);
   ['m1', 'm1ll', 'm2', 'm3', 'm4', 'm5', 'm5r', 'm6', 'm7'].forEach((k, i) => { r[k] = casos[i]; });
