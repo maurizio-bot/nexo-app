@@ -170,6 +170,7 @@ export default {
   senal_quitara: "ምልክትህም ይነሳል።",
   senal_quito: "ምልክትህ ተነስቷል።",
   call_bt_weak: "ሲግናልህ ደካማ ነው",
+  call_no_video_wifi: "ያለ ቪዲዮ፦ ስልኮቹ በWi-Fi መገናኘት አልቻሉም",
   find_uwb_at: "{name} በ{d} ርቀት ላይ",
   find_uwb_front: "ፊት ለፊትዎ",
   find_uwb_right: "በቀኝዎ በኩል",

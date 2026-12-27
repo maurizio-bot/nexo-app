@@ -170,6 +170,7 @@ export default {
   senal_quitara: "သင့်အမှတ်အသားကိုလည်း ဖယ်ရှားပါမည်။",
   senal_quito: "သင့်အမှတ်အသားကို ဖယ်ရှားပြီးပါပြီ။",
   call_bt_weak: "သင့်လိုင်း အားနည်းနေသည်",
+  call_no_video_wifi: "ဗီဒီယိုမရပါ - ဖုန်းများ Wi-Fi ဖြင့် မချိတ်ဆက်နိုင်ပါ",
   find_uwb_at: "{name} သည် {d} အကွာတွင် ရှိသည်",
   find_uwb_front: "ရှေ့တည့်တည့်",
   find_uwb_right: "သင့်ညာဘက်",

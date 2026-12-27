@@ -145,7 +145,7 @@ async function caso(nombre, on, extra, red) {
     // De tocar a sonar y a la primera imagen, con la radio apagada antes. Suena ya por Bluetooth, sin esperar al enlace
     const tq = Date.now(); let tS = 0, tI = 0; const reloj = setInterval(() => { if (!tS && (cb.call || {}).state === 'ringing') { tS = Date.now() - tq; click(B.win, B.win.document.querySelector('#nexo-call-screen .call-accept')); } if (!tI && B.win.__img) { tI = Date.now() - tq; clearInterval(reloj); } }, 20);
     if (nombre === 'videono') {
-      chk('lo_dice', (await waitFor(() => /hace falta Wi-Fi o internet/.test(A.win.document.body.textContent), 30000)) !== null); chk('suena_igual', sono > 0); chk('hablan', (await waitFor(() => (A.win.__voz || 0) > 8 && (B.win.__voz || 0) > 8, 15000)) !== null);
+      chk('lo_dice', (await waitFor(() => /Sin video: los teléfonos no lograron conectarse por Wi-Fi/.test(A.win.document.body.textContent), 30000)) !== null); chk('suena_igual', sono > 0); chk('hablan', (await waitFor(() => (A.win.__voz || 0) > 8 && (B.win.__voz || 0) > 8, 15000)) !== null);
       chk('ni_una_imagen_suelta', !B.win.__img && !ca._camSlidesLinkOk(ca._link(nxB), nxB) && !cb._camSlidesLinkOk(cb._link(idA), idA)); chk('sigue', (ca.call || {}).state === 'active');
       click(A.win, A.win.document.querySelector('#nexo-call-screen .call-hangup')); await waitFor(() => !cb.call, 10000);
     } else {
@@ -161,7 +161,9 @@ async function caso(nombre, on, extra, red) {
       await sleep(3000); chk('sin_busquedas ' + (busca() - b0), busca() === b0); chk('camino_directo', /^lan:/.test(String(ca._link(nxB))) && ca._videoLinkOk(ca._link(nxB), nxB) && !ca._camSlidesLinkOk(ca._link(nxB), nxB));
       chk('una_app_quieta_por_bluetooth ' + air.length, air.length < 12);
       const nums = B.win.__nums || []; chk('ninguna_repetida', new Set(nums).size === nums.length && (B.win.__img || 0) > g0 && ca.stats.sent > r0);
-      nA.awCorta(); chk('se_vuelve_a_abrir', (await waitFor(() => !enl(A).va(nxB), 5000)) !== null && (await waitFor(() => enl(A).va(nxB) && ca.call && ca.call.camino === 'lan', 25000)) !== null); chk('sigue_la_imagen', await imgs(B));
+      nA.awCorta(); chk('se_corta', (await waitFor(() => !enl(A).va(nxB) && !enl(B).va(idA.toLowerCase()), 5000)) !== null);
+      chk('sin_fotos_sueltas', !ca._camSlidesLinkOk(ca._link(nxB, true), nxB) && !cb._camSlidesLinkOk(cb._link(idA, true), idA) && !!ca._link(nxB, true)); // cayó: sigue la voz, y el video vuelve solo
+      chk('se_vuelve_a_abrir', (await waitFor(() => enl(A).va(nxB) && ca.call && ca.call.camino === 'lan', 25000)) !== null); chk('sigue_la_imagen', await imgs(B));
       chk('misma_llamada', (ca.call || {}).state === 'active' && (cb.call || {}).state === 'active');
       const t0 = Date.now(); click(A.win, A.win.document.querySelector('#nexo-call-screen .call-hangup'));
       chk('radio_apagada_al_colgar', (await waitFor(() => !cb.call && !enl(A).act && !enl(B).act && !(nA.awRed && nA.awRed.size), 15000)) !== null); const seg = (Date.now() - t0) / 1000; chk('pronto ' + seg, seg < 12);

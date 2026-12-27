@@ -180,6 +180,7 @@ export default {
   senal_quitara: "Твою позначку також буде знято.",
   senal_quito: "Твою позначку знято.",
   call_bt_weak: "У тебе слабкий сигнал",
+  call_no_video_wifi: "Без відео: телефонам не вдалося з'єднатися через Wi-Fi",
   find_uwb_at: "{name}: {d} від вас",
   find_uwb_front: "Прямо перед вами",
   find_uwb_right: "Праворуч від вас",

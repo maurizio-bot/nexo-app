@@ -170,6 +170,7 @@ export default {
   senal_quitara: "আপনার চিহ্নও সরানো হবে।",
   senal_quito: "আপনার চিহ্ন সরানো হয়েছে।",
   call_bt_weak: "আপনার সিগন্যাল দুর্বল",
+  call_no_video_wifi: "ভিডিও নেই: ফোন দুটি Wi-Fi দিয়ে সংযুক্ত হতে পারেনি",
   find_uwb_at: "{name} {d} দূরে",
   find_uwb_front: "ঠিক সামনে",
   find_uwb_right: "আপনার ডানদিকে",

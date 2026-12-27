@@ -181,6 +181,7 @@ export default {
   senal_quitara: "También se quitará tu señal.",
   senal_quito: "Se quitó tu señal.",
   call_bt_weak: "Tienes una señal débil",
+  call_no_video_wifi: "Sin video: los teléfonos no lograron conectarse por Wi-Fi",
   find_uwb_at: "{name} está a {d}",
   find_uwb_front: "De frente",
   find_uwb_right: "A tu derecha",

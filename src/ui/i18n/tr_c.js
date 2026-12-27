@@ -180,6 +180,7 @@ export default {
   senal_quitara: "İşaretin de kaldırılacak.",
   senal_quito: "İşaretin kaldırıldı.",
   call_bt_weak: "Sinyalin zayıf",
+  call_no_video_wifi: "Video yok: telefonlar Wi-Fi üzerinden bağlanamadı",
   find_uwb_at: "{name} {d} uzakta",
   find_uwb_front: "Tam karşında",
   find_uwb_right: "Sağında",

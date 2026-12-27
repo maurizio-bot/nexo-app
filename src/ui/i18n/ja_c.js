@@ -180,6 +180,7 @@ export default {
   senal_quitara: "あなたの印も外れます。",
   senal_quito: "あなたの印を外しました。",
   call_bt_weak: "電波が弱くなっています",
+  call_no_video_wifi: "ビデオなし：スマホ同士がWi-Fiで接続できませんでした",
   find_uwb_at: "{name}さんまで{d}",
   find_uwb_front: "正面です",
   find_uwb_right: "あなたの右側",

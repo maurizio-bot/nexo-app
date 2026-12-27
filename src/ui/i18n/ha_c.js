@@ -170,6 +170,7 @@ export default {
   senal_quitara: "Za a cire alamarka ma.",
   senal_quito: "An cire alamarka.",
   call_bt_weak: "Siginar ka ba ta da ƙarfi",
+  call_no_video_wifi: "Babu bidiyo: wayoyin ba su iya haɗuwa ta Wi-Fi ba",
   find_uwb_at: "Nisan {name} daga gare ka: {d}",
   find_uwb_front: "Kai tsaye a gabanka",
   find_uwb_right: "A damanka",

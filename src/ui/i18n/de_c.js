@@ -180,6 +180,7 @@ export default {
   senal_quitara: "Deine Meldung wird auch zurückgenommen.",
   senal_quito: "Deine Meldung wurde zurückgenommen.",
   call_bt_weak: "Dein Signal ist schwach",
+  call_no_video_wifi: "Kein Video: Die Telefone konnten sich nicht über WLAN verbinden",
   find_uwb_at: "{name} ist {d} entfernt",
   find_uwb_front: "Geradeaus",
   find_uwb_right: "Rechts von dir",

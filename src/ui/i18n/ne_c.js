@@ -170,6 +170,7 @@ export default {
   senal_quitara: "तपाईंको चिन्ह पनि हट्नेछ।",
   senal_quito: "तपाईंको चिन्ह हटाइयो।",
   call_bt_weak: "तपाईंको सिग्नल कमजोर छ",
+  call_no_video_wifi: "भिडियो छैन: फोनहरू Wi-Fi बाट जोडिन सकेनन्",
   find_uwb_at: "{name} {d} टाढा",
   find_uwb_front: "ठीक अगाडि",
   find_uwb_right: "तपाईंको दायाँतिर",

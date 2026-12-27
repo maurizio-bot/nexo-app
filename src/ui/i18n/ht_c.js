@@ -172,6 +172,7 @@ export default {
   senal_quitara: "Mak ou ap retire tou.",
   senal_quito: "Mak ou retire.",
   call_bt_weak: "Siyal ou fèb",
+  call_no_video_wifi: "Pa gen videyo: telefòn yo pa rive konekte pa Wi-Fi",
   find_uwb_at: "{name} a {d} de ou",
   find_uwb_front: "Tou dwat devan w",
   find_uwb_right: "Sou bò dwat ou",

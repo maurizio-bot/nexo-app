@@ -180,6 +180,7 @@ export default {
   senal_quitara: "เครื่องหมายของคุณจะถูกเอาออกด้วย",
   senal_quito: "เอาเครื่องหมายของคุณออกแล้ว",
   call_bt_weak: "สัญญาณของคุณอ่อน",
+  call_no_video_wifi: "ไม่มีวิดีโอ: โทรศัพท์เชื่อมต่อกันผ่าน Wi-Fi ไม่ได้",
   find_uwb_at: "{name} อยู่ห่างออกไป {d}",
   find_uwb_front: "ตรงหน้าคุณ",
   find_uwb_right: "ทางขวาของคุณ",

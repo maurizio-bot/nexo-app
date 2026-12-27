@@ -180,6 +180,7 @@ export default {
   senal_quitara: "ستُزال علامتك أيضًا.",
   senal_quito: "أُزيلت علامتك.",
   call_bt_weak: "إشارتك ضعيفة",
+  call_no_video_wifi: "بلا فيديو: لم يتمكن الهاتفان من الاتصال عبر Wi-Fi",
   find_uwb_at: "{name} على بُعد {d}",
   find_uwb_front: "أمامك مباشرة",
   find_uwb_right: "إلى يمينك",

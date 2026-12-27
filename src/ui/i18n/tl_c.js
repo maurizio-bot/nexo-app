@@ -180,6 +180,7 @@ export default {
   senal_quitara: "Aalisin din ang marka mo.",
   senal_quito: "Inalis na ang marka mo.",
   call_bt_weak: "Mahina ang signal mo",
+  call_no_video_wifi: "Walang video: hindi nakakonekta ang mga telepono sa Wi-Fi",
   find_uwb_at: "{name}: {d} ang layo",
   find_uwb_front: "Diretso sa harap mo",
   find_uwb_right: "Sa kanan mo",

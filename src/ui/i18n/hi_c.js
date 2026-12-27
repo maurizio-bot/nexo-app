@@ -180,6 +180,7 @@ export default {
   senal_quitara: "आपका चिह्न भी हट जाएगा।",
   senal_quito: "आपका चिह्न हटा दिया गया।",
   call_bt_weak: "आपका सिग्नल कमज़ोर है",
+  call_no_video_wifi: "वीडियो नहीं: फ़ोन Wi-Fi से कनेक्ट नहीं हो पाए",
   find_uwb_at: "{name} {d} दूर है",
   find_uwb_front: "ठीक सामने",
   find_uwb_right: "आपके दाईं ओर",

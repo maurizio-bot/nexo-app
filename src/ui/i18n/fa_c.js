@@ -170,6 +170,7 @@ export default {
   senal_quitara: "علامت تو هم برداشته می‌شود.",
   senal_quito: "علامت تو برداشته شد.",
   call_bt_weak: "سیگنال شما ضعیف است",
+  call_no_video_wifi: "بدون ویدیو: گوشی‌ها نتوانستند از طریق Wi-Fi وصل شوند",
   find_uwb_at: "{name} در فاصلهٔ {d} است",
   find_uwb_front: "روبه‌روی شما",
   find_uwb_right: "سمت راست شما",

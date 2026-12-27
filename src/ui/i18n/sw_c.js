@@ -170,6 +170,7 @@ export default {
   senal_quitara: "Alama yako pia itaondolewa.",
   senal_quito: "Alama yako imeondolewa.",
   call_bt_weak: "Mawimbi yako ni dhaifu",
+  call_no_video_wifi: "Hakuna video: simu hazikuweza kuunganishwa kwa Wi-Fi",
   find_uwb_at: "{name} yuko umbali wa {d}",
   find_uwb_front: "Mbele yako moja kwa moja",
   find_uwb_right: "Kulia kwako",

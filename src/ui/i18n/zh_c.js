@@ -180,6 +180,7 @@ export default {
   senal_quitara: "你的标记也会取消。",
   senal_quito: "你的标记已取消。",
   call_bt_weak: "你的信号较弱",
+  call_no_video_wifi: "无视频：两部手机未能通过 Wi-Fi 连接",
   find_uwb_at: "{name} 距你 {d}",
   find_uwb_front: "正前方",
   find_uwb_right: "在你右边",

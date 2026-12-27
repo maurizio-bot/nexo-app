@@ -170,6 +170,7 @@ export default {
   senal_quitara: "ستا نښه به هم لرې شي.",
   senal_quito: "ستا نښه لرې شوه.",
   call_bt_weak: "ستاسو سیګنال کمزوری دی",
+  call_no_video_wifi: "ویډیو نشته: تلیفونونه د Wi-Fi له لارې ونه نښلول شول",
   find_uwb_at: "{name} {d} لرې دی",
   find_uwb_front: "مخامخ",
   find_uwb_right: "ستاسو ښي لور ته",
