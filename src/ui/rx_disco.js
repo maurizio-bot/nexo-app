@@ -34,7 +34,7 @@ function _protNota(id) { if (!id || _prot.has(id)) return; _prot.add(id); _protG
 export function rxNoVuelve(nx, ids) { (ids || []).slice(0, 100).forEach(function(id) { if (typeof id === 'string' && id && id.length <= 80) _protNota(rxClave(nx, id)); }); }
 function _durable(cid, id) { return typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(cid, id) : true; }
 
-function _pide(nx, id) { if (typeof window.NEXO_resyncNote === 'function') window.NEXO_resyncNote(nx, id, 'DUP'); }
+function _pide(nx, id) { return typeof window.NEXO_resyncNote === 'function' ? window.NEXO_resyncNote(nx, id, 'DUP') : null; }
 
 /** msg se está guardando en el chat cid (p = vaultAppendMessage). */
 export function rxGuarda(cid, msg, p) {
@@ -82,7 +82,7 @@ export function rxTrasGuardar(bi, id, done, de) {
   w.then(done);
 }
 /** Llega repetido (su clave ya se gastó) y no se sabe si se guardó: la app pudo morir entre abrirlo y guardarlo. Solo se confirma si está en el chat
- *  (o en un grupo que compartimos); si no, sin ✓✓ y se le pide otra vez con clave nueva. */
+ *  (o en un grupo que compartimos); si no, sin ✓✓ y se le pide otra vez con clave nueva: done(false, promesa de que el pedido está en el disco). */
 export function rxSiLoTengo(bi, from, id, done) {
   _atendido(bi, id);
   if (typeof done !== 'function') return;
@@ -93,6 +93,7 @@ export function rxSiLoTengo(bi, from, id, done) {
   });
 }
 function _enChat(bi, from, id, done) {
+  var pedido = null; // F-230
   var nx = String(from || '').toLowerCase().trim(), chats = [nx], gs = bi && bi.groups;
   var hd = /_hd$/.test(String(id)), mid = hd ? String(id).slice(0, -3) : id; // el vídeo en HD mejora el mensaje de su previa: no tiene uno suyo
   if (/^gm/.test(String(id)) && gs && typeof gs.all === 'function') gs.all().forEach(function(g) { if (g && (g.members || []).indexOf(nx) >= 0) chats.push(g.id); });
@@ -102,16 +103,16 @@ function _enChat(bi, from, id, done) {
       if (m && !m.attachmentRef && !m.attachmentPayload && !m.deleted && !m.attQuitado && String(m.content).indexOf('"payload":"cita"') >= 0) m = null; return m ? { cid: cid, m: m } : null; }, function() { return null; });
     });
   }, Promise.resolve(null)).then(function(en) {
-    if (en && (!hd || en.m.onceSeen || en.m.attQuitado || en.m.deleted || (en.m.attachmentMeta || {}).hd)) return Promise.resolve(_durable(en.cid, en.m.msgId || mid)).then(function(ok) { if (!ok && !hd) _pide(nx, id); return ok; });
+    if (en && (!hd || en.m.onceSeen || en.m.attQuitado || en.m.deleted || (en.m.attachmentMeta || {}).hd)) return Promise.resolve(_durable(en.cid, en.m.msgId || mid)).then(function(ok) { if (!ok && !hd) pedido = _pide(nx, id); return ok; });
     if (hd) return !en; // sin su previa: se borró, no hay qué mejorar; con ella y sin el HD: que lo mande otra vez
     // lo borré yo (o caducó): lo tuve; pedirlo otra vez lo haría volver al chat
     return Promise.all(chats.map(vaultSyncTombs)).then(function(l) {
       if (l.some(function(t) { return t.some(function(x) { return x === id || x === id + '|' + nx || (String(x).indexOf(id + '|') === 0 && !/\|(~|nx[0-9a-z]{8})$/.test(x)); }); })) return true;
       console.warn('[ACK] ' + id + ' llega repetido y no está guardado: no se confirma y se pide otra vez'); // i18n-ok: registro
-      _pide(nx, id);
+      pedido = _pide(nx, id);
       return false;
     });
-  }).then(function(ok) { done(ok === true); }, function() { done(false); });
+  }).then(function(ok) { done(ok === true, pedido); }, function() { done(false); });
 }
 
 // F-73 (22-12): lo que el nativo recibió por la app (con su ✓✓ dada) sigue en SU disco hasta que la app diga que ya está en el de ella
