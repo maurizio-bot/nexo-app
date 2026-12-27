@@ -14,27 +14,22 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En los grupos, todos ven el nombre de quien entra desde que lo agregan.
 - Nuevo: prueba guiada para escribirte sin internet con alguien que está cerca. Puedes omitirla cuando quieras.
 - Gasta menos batería cuando estás en el mismo Wi-Fi que tus contactos.
 </es-419>
 <it-IT>
-- Nei gruppi tutti vedono il nome di chi entra appena viene aggiunto.
 - Novità: prova guidata per scriverti senza internet con chi è vicino. Puoi saltarla quando vuoi.
 - Consuma meno batteria quando sei sulla stessa rete Wi-Fi dei tuoi contatti.
 </it-IT>
 <en-US>
-- In groups, everyone sees a new member’s name as soon as they are added.
 - New: a guided test to message someone nearby without internet. You can skip it at any time.
 - Uses less battery when you are on the same Wi-Fi as your contacts.
 </en-US>
 <pt-BR>
-- Nos grupos, todos veem o nome de quem entra assim que é adicionado.
 - Novo: teste guiado para conversar sem internet com quem está perto. Você pode pular quando quiser.
 - Gasta menos bateria quando você está no mesmo Wi-Fi que seus contatos.
 </pt-BR>
 <fr-FR>
-- Dans les groupes, tout le monde voit le nom de la personne dès qu’elle est ajoutée.
 - Nouveau : un essai guidé pour écrire sans internet à quelqu’un de proche. Tu peux le passer quand tu veux.
 - Consomme moins de batterie quand tu es sur le même Wi-Fi que tes contacts.
 </fr-FR>

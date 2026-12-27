@@ -58,7 +58,8 @@ function ayuda(SEL) {
       const f = [], ru = rueda(e);
       const caja = (e.tagName === 'INPUT' && e.closest('label')) || e; // una casilla se toca en todo su renglón
       let r = caja.getBoundingClientRect();
-      if (ru && (r.top < 0 || r.bottom > innerHeight || !suyo(e, en(r.left + r.width / 2, r.top + r.height / 2)))) { e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); await new Promise((s) => requestAnimationFrame(s)); r = caja.getBoundingClientRect(); }
+      const mr = ru && ru.getBoundingClientRect(); // a medio esconder tras el borde de lo que se desplaza: se trae entero antes de medir
+      if (ru && (r.top < Math.max(0, mr.top) || r.bottom > innerHeight || !suyo(e, en(r.left + r.width / 2, r.top + r.height / 2)))) { e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); await new Promise((s) => requestAnimationFrame(s)); r = caja.getBoundingClientRect(); }
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       if (!suyo(e, en(cx, cy))) continue; // tapado por otra capa: no es de esta pantalla
       if (!accion(e)) f.push('sin acción');
