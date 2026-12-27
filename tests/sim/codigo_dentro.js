@@ -71,10 +71,10 @@ for (const [n, , dice] of C) {
   const err = x.stdout.split('\n').filter((l) => l.startsWith('::error::'));
   if (/Traceback/.test(x.stderr) || (dice ? x.status !== 1 || err.length !== (n === 'otro_nombre' ? 2 : 1) || !dice.test(err[0]) : x.status !== 0 || !/CODIGO OK/.test(x.stdout))) r.fallos.push(n + ': sale ' + x.status + ' · ' + (x.stdout + x.stderr).trim().slice(-200));
 }
-// El CI lo pasa por la APK antes de publicarla y por el AAB de tienda, sin permiso para fallar
+// El CI lo pasa por el AAB de tienda, sin permiso para fallar; por la APK de GitHub NO (el permiso del dueño es solo para la versión de la tienda, 27-12)
 const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/build-apk.yml'), 'utf8');
 const paso = (nombre) => { const i = wf.indexOf('- name: ' + nombre), f = wf.indexOf('\n      - name:', i + 5); return i < 0 ? '' : wf.slice(i, f < 0 ? undefined : f); };
-if (!/^\s*python3 tools\/codigo_dentro\.py \S*app-debug\.apk\s*$/m.test(paso('Revisar la APK'))) r.fallos.push('CI: no revisa la APK');
+if (!paso('Revisar la APK') || /codigo_dentro/.test(paso('Revisar la APK')) || (wf.match(/codigo_dentro\.py/g) || []).length !== 1) r.fallos.push('CI: solo tiene que revisar el AAB');
 if (!/^\s*python3 tools\/codigo_dentro\.py "\$AAB"\s*$/m.test(paso('Paquete de tienda (Google Play)'))) r.fallos.push('CI: no revisa el AAB');
 r.casos = C.length; r.resultado = r.fallos.length ? 'FALLO' : 'OK';
 console.log('CODIGO_DENTRO ' + JSON.stringify(r));

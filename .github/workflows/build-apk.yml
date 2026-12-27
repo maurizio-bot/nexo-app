@@ -509,7 +509,6 @@ jobs:
         run: |
           python3 tools/pagina16k.py android/app/build/outputs/apk/debug/app-debug.apk
           python3 tools/revisa_paquete.py android/app/build/outputs/apk/debug/app-debug.apk
-          python3 tools/codigo_dentro.py android/app/build/outputs/apk/debug/app-debug.apk
           if [ -n "$APK64" ]; then
             APK=android/app/build/outputs/apk/debug/app-debug.apk
             python3 tools/pagina16k.py "$APK64"
