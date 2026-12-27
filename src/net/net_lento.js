@@ -3,7 +3,7 @@
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { redRele } from '../core/diag/uso_red.js';
 import { _rnd, _relayHost, RELAY_PROBE_ID, BLOB_KIND, KIND, SEND_SILENT_MS } from './net_link_shared.js';
-var OCUPA_B = 2048, OCUPA_MAX_MS = 60000, SUBE_MIN_BPS = 4096, SUBE_TAPA_MS = 30000, TEXTO_B = 8192;
+var OCUPA_B = 2048, OCUPA_MAX_MS = 60000, SUBE_MIN_BPS = 4096, SUBE_TAPA_MS = 30000, TEXTO_B = 8192, TEXTO_TAPA_MS = 12000;
 export var SUBE_MAX_MS = 90000;
 var LADO_ABRE_MS = 15000, LADO_OYE_MS = 5000, LADO_MIRA_MS = 5000, LADO_MIDE_N = 30, LADO_MIDE_VALE_MS = 10000, LADO_MARGEN = 1.5, LADO_NO_MS = 15000, LADO_SORDO_MS = 3000, LADO_ATRAS_S = 120;
 export var LADO_ESPERA_MS = 2000; // lo que un texto espera, tras los 5 s, a que abra la conexión de al lado
@@ -53,7 +53,9 @@ export const netLento = {
     return { b: b, at: b ? Math.max(at, prim) : 0 };
   },
   // ¿Hay bastante texto en cola para que tarde en contestarse, y aún va a tiempo? Con menos de TEXTO_B, no: se decide como siempre
-  _textoSube(rs) { var c = this._textoCola(rs || Array.from(this.relays.values())); return c.b >= TEXTO_B && Date.now() - c.at < Math.min(SUBE_TAPA_MS, c.b * 1000 / SUBE_MIN_BPS); },
+  _textoSube(rs) { var c = this._textoCola(rs || Array.from(this.relays.values())); return c.b >= TEXTO_B && Date.now() - c.at < Math.min(TEXTO_TAPA_MS, c.b * 1000 / SUBE_MIN_BPS); },
+  // Lo que prueba que la línea SACA esos textos: uno se contestó hace nada. Sin eso y sin poder abrir otra conexión, no va lenta: está muerta
+  _textoAvanza() { var self = this, av = 0; this.relays.forEach(function(r) { av = Math.max(av, r._colaAv || 0); }); return Date.now() - av <= SEND_SILENT_MS && self._textoSube(); },
   // La conexión de al lado: una por relé, solo con duda y solo para lo urgente (los sobres; nunca trozos, y no pide lo atrasado: no llega nada repetido).
   // Al abrir manda lo que esperaba y dos preguntas mínimas seguidas, la segunda de unos 2 KB: lo que tarda de más esa es el ritmo de la línea AHORA, y
   // con él se sabe cuánto puede tardar de verdad lo que la vieja tiene a medias. Si la vieja contesta, se cierra la nueva; si no, la nueva ocupa su

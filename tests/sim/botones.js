@@ -64,6 +64,7 @@ const P = [
   ['lista: solicitudes', '#ble-req-banner', 'lista', async () => { localStorage.setItem('nexo_req_in', JSON.stringify([{ id: 'nx0solic01', name: 'Carla', at: Date.now() }])); window.bleInterface.renderContactsList(); await z(700); }, async () => { localStorage.removeItem('nexo_req_in'); window.bleInterface.renderContactsList(); await z(400); }],
   ['lista: archivar y deshacer', '#nx-lv-undo', 'lista', async () => { fila('Beto').querySelector('.ble-contact-avatar').click(); await z(300); c('.ble-contact-menu [data-action="archive"]'); await z(300); }, () => c('#nx-lv-undo button')],
   ['agregar', '#ble-panel', 'lista', async () => { c('#ble-fab-btn'); await z(700); }, () => window.__nexoHandleBack()],
+  ['agregar: buscar por ID', '#ble-panel', 'lista', async () => { c('#ble-fab-btn'); await z(700); document.getElementById('ble-addid-input').value = 'NX0NADIE01'; c('#ble-addid-btn'); for (let i = 0; i < 150 && !document.querySelector('#nx-id-sale .nx-bg-manda'); i++) await z(100); await z(300); }, () => { c('#nx-id-sale .nx-bg-cierra'); window.__nexoHandleBack(); }],
   ['crear grupo', '#nexo-group-sheet', 'lista', () => window.NEXO_newGroupWith(), () => c('#nexo-group-cancel')],
   ['chat', '#chat-header, #input-area, #messages-container, #e2e-banner', 'chat', () => {}, () => {}],
   ['chat: aviso de cifrado', '#e2e-banner', 'chat', async () => { c('#e2e-banner'); await z(800); }, () => {}],

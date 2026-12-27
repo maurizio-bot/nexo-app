@@ -110,7 +110,7 @@ export function buscaGentePon(self, panel) {
     } catch (e) { di(t('bg_luego', 'Ahora no se pudo buscar. Prueba otra vez en un momento.')); } finally { va = false; ir.disabled = false; if (bien) { ir.style.display = 'none'; var v = sale.querySelector('.nx-bg-manda, .nx-bg-nada'); if (v) v.scrollIntoView({ block: 'nearest' }); } }
   };
   ir.onclick = busca; inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') busca(); });
-  panel.classList.add('nx-bg-on'); buscaOye(lista); self._buscaGenteMira = mira; mira();
+  buscaOye(lista); self._buscaGenteMira = mira; mira();
 }
 
 // ===== F-222 (dueño 27-12): «Con su Nexbeat ID» en «Agregar contactos». Al escribir el ID (o su enlace) se ve quién es, con la MISMA tarjeta que
