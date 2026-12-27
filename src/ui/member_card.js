@@ -5,6 +5,7 @@
  * PORQUÉ: antes tocar a un miembro abría su chat directo (o solo «Agregar»); la tarjeta deja elegir sin salir del grupo.
  * Vive encima de todo (también de «Información», que es una pantalla completa); atrás o tocar fuera la cierra.
  */
+import { nombreO, nombreG } from './i18n.js'; // F-221
 import { ofreceDesbloquear } from './bloqueo_ui.js'; // F-104
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { t } from './i18n.js';
@@ -22,10 +23,10 @@ function _toast(s) { try { _showInfoToast(s, 3200); } catch (e) {} }
 function _me() { var b = _bi(); return _normId(b && b.localNexoId); }
 export function isContactNx(nx) { try { return _getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; }); } catch (e) { return false; } }
 function _nameOf(nx, fallback) {
-  try { var c = _getBLEContacts().filter(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; })[0]; if (c && c.name) return c.name; } catch (e) {}
+  try { var c = _getBLEContacts().filter(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; })[0]; if (c && nombreO(c.name) === c.name) return c.name; } catch (e) {}
   var gs = _bi() && _bi().groups;
   if (gs && typeof gs.memberName === 'function') { try { return gs.memberName(nx); } catch (e) {} }
-  return fallback || nx.toUpperCase();
+  return nombreG(fallback);
 }
 // Cierra las pantallas de encima del chat (Información, Ajustes del grupo y sus hojas) antes de ir a otro chat
 function _closePanels() { document.querySelectorAll('.nx-panel').forEach(function(p) { p.remove(); }); }
@@ -68,11 +69,12 @@ export function openMemberCard(nx, name) {
     sheet.appendChild(row);
   } else {
     sheet.appendChild(_el('div', 'nx-sheet-note nx-mcard-note', t('grp_not_contact', 'No está en tus contactos.')));
+    var gs = _bi() && _bi().groups, dicho = (gs && gs.nombreQueDice && (gs.nombreQueDice(nx) || gs.nombrePuesto(nx))) || undefined; // «Alguien nuevo» no se guarda como nombre
     var add = sheetRow(t('add', 'Agregar'), 'nx-person-add', 'mcard-add gset-mem-add');
     add.addEventListener('click', function(e) {
       e.stopPropagation(); close();
       var bi = _bi(); if (!bi || typeof bi.addByNexoId !== 'function') return;
-      conNombre(bi).then(function(ok) { if (!ok) return; Promise.resolve(bi.addByNexoId(nx, undefined, undefined, name)).then(function(res) { _toast(res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.').replace(/\{id\}/g, String(nx).toUpperCase()) : t('grp_req_sent', 'Solicitud enviada')); }, function(err) { if (err && err.bloqueado) ofreceDesbloquear(nx, name); else _toast((err && err.message) || 'Error'); }); }); // 05-12: seguro del nombre
+      conNombre(bi).then(function(ok) { if (!ok) return; Promise.resolve(bi.addByNexoId(nx, undefined, undefined, dicho)).then(function(res) { _toast(res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.').replace(/\{id\}/g, String(nx).toUpperCase()) : t('grp_req_sent', 'Solicitud enviada')); }, function(err) { if (err && err.bloqueado) ofreceDesbloquear(nx, name); else _toast((err && err.message) || 'Error'); }); }); // 05-12: seguro del nombre
     });
     sheet.appendChild(add);
   }

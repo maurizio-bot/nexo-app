@@ -180,3 +180,6 @@ export var ES_ID = /^nx[0-9a-z]{8}$/i;
 export function sinNombre() { return t('alguien_nuevo', 'Alguien nuevo'); }
 /** El primer nombre que haya (un ID guardado como nombre no lo es: así entraban los contactos sin nombre); si no, «Alguien nuevo». */
 export function nombreO() { for (var i = 0; i < arguments.length; i++) { var s = String(arguments[i] || '').trim(); if (s && !ES_ID.test(s)) return s; } return sinNombre(); }
+/** En las pantallas de un grupo (dueño 27-12: ahí nadie es «Alguien nuevo»): quien no tenga ninguno, porque no se lo ha puesto ni quien lo invitó, «Sin nombre». */
+export function nombreG() { for (var i = 0; i < arguments.length; i++) { var s = String(arguments[i] || '').trim(); if (s && !ES_ID.test(s)) return s; } return t('bg_sin_nombre', 'Sin nombre'); }
+export function esSinNombre(n) { return n === sinNombre() || n === t('bg_sin_nombre', 'Sin nombre'); }

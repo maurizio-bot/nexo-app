@@ -114,7 +114,7 @@ import {
 } from './vault/vault_manager.js';
 import { initBLEInterface } from './ui/ble_interface.js';
 import { initCuentaCerrada } from './ui/cuenta_cerrada.js'; import { initAppLock, securitySectionHtml, renderSecuritySection, lockEnabled } from './ui/app_lock.js';
-import { applyStaticI18n, syncNativeLang, t as _t } from './ui/i18n.js'; // #132 idioma: traducir el HTML estático + textos de estado
+import { applyStaticI18n, nombreO, syncNativeLang, t as _t } from './ui/i18n.js'; import { siluetaSi } from './ui/person_avatar.js'; // #132 idioma: traducir el HTML estático + textos de estado
 import { initPerf } from './ui/perf.js';
 import { initPress } from './ui/press.js'; // NEXO Touch (build 2968): un motor de presionado + háptica del sistema
 import { welcomeGuide } from './ui/welcome_guide.js'; // #dueño 05-11: guía de bienvenida la primera vez (antes del aviso de batería)
@@ -181,7 +181,7 @@ import { chatActionsUse, _renderedMessageIds, _replyTo, DELETE_ALL_MS, _fillText
 import { _objectURLRegistry, MAX_BLE_B64_BYTES, MAX_BLE_FILE_BYTES, WD_MAX_B64_BYTES, _maxB64For, _tooBigMessage, _cleanupObjectURLs } from './ui/media_limits.js';
 import { videoSendUse, MAX_HD_B64_BYTES, _videoTimes, _hdOutbox, _hdInFlight, _showOwnPreparing, _sendVideo, _videoViaBle, _registerHd, _startHd, _onHdSent, _resumeHdForMsg, _resumeHdTransfers, _applyHdUpgrade, _swapVideoInBubble, _setHdBadge } from './ui/video_send.js';
 import { _renderE2EBanner, _onSafetyQr } from './ui/e2e_banner.js';
-import { _msgContactMap, readReceiptsOn } from './ui/chat_state.js'; import { notaCallado } from './ui/leidos_repite.js';
+import { _msgContactMap, readReceiptsOn } from './ui/chat_state.js'; import { horaDeId, notaCallado } from './ui/leidos_repite.js';
 import { _closeFullscreenMedia, _openFullscreenMedia, _thumbsInProgress, _buildFileCard, _openingFile, _openAttachmentFile, _ensurePdfThumb, _ensureVideoThumb } from './ui/file_card.js';
 import { _clearMessageContainer, _setupBackButton, _chatNavToken, _doChatBack } from './ui/chat_nav.js';
 import { pickersUse, _pendingPicker, _pickFile, _readFailed, _handleGallery, _handleFile, _reviewAndSendPhotos } from './ui/pickers.js';
@@ -259,18 +259,25 @@ var _notifier = createNotifier({
   currentChat: function() { var b = window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface); return b ? b._activeChatDeviceId : _getCurrentContactId(); },
   hidePreview: function(cid) { return lockEnabled() || isPreviewHidden(cid); }, // + opción por chat «Ocultar el texto en los avisos»
   muted: function(cid) { var gs = window.bleInterface && window.bleInterface.groups; return isMuted(cid) || !!(gs && typeof gs.isInvited === 'function' && gs.isInvited(cid)); }, // + invitación a grupo sin aceptar (24-11) // 3219: chat silenciado: sin aviso (las llamadas van aparte y sí suenan)
-  sendRead: function(nexoId, msgId) {
-    // Build 2835 (pedido del dueño): si apagaste las confirmaciones de lectura en Ajustes, no se manda el acuse (el
-    // otro no ve el ✓✓ azul). El "entregado" gris no se toca.
-    if (/#cita$/.test(String(msgId || ''))) return; // 3004: la tarjeta de cita no se confirma como leída (ver incoming)
+  // F-223: de una tanda sale UN «leído» por persona, el del último que escribió: vale por sus anteriores. Los archivos llevan además el suyo (el del
+  // último no cuenta para uno que aún se estaba bajando)
+  sendRead: function(cid, ids, archivo) {
+    ids = [].concat(ids).filter(function(id) { return id && !/#cita$/.test(String(id)); }); // 3004: la tarjeta de cita no se confirma como leída (ver incoming)
+    // Build 2835 (pedido del dueño): si apagaste las confirmaciones de lectura en Ajustes, no se manda el acuse (el otro no ve el ✓✓ azul). El "entregado" gris no se toca.
     // Ronda 2758: en un grupo el "leído" va a quien escribió el mensaje
-    var gs = window.bleInterface && window.bleInterface.groups, on = readReceiptsOn();
-    var va = function(nx) {
-      if (!nx) return;
-      if (!on) { notaCallado(nx, msgId); return; } // F-223: el siguiente «leído» no descubre este
-      setTimeout(function() { window.dispatchEvent(new CustomEvent('nexo:ble:sendReadReceipt', { detail: { nexoId: nx, msgId: msgId } })); }, 400);
-    };
-    if (gs && gs.isGroup(nexoId)) gs.deQuien(nexoId, msgId).then(va, function() {}); else va(nexoId);
+    var gs = window.bleInterface && window.bleInterface.groups, on = readReceiptsOn(), grupo = !!(gs && gs.isGroup(cid));
+    Promise.all(ids.map(function(id) { return grupo ? gs.deQuien(cid, id) : cid; })).then(function(de) {
+      var ult = {};
+      ids.forEach(function(id, i) {
+        if (!de[i]) return;
+        if (!on) { notaCallado(de[i], id); return; } // el siguiente «leído» no descubre este
+        if (!ult[de[i]] || horaDeId(id) >= horaDeId(ult[de[i]])) ult[de[i]] = id;
+      });
+      if (!on) return;
+      var va = Object.keys(ult).map(function(nx) { return [nx, ult[nx]]; });
+      ids.forEach(function(id, i) { if (de[i] && ult[de[i]] !== id && (!horaDeId(id) || (archivo && archivo(id)))) va.push([de[i], id]); });
+      setTimeout(function() { va.forEach(function(x) { window.dispatchEvent(new CustomEvent('nexo:ble:sendReadReceipt', { detail: { nexoId: x[0], msgId: x[1] } })); }); }, 400);
+    }).catch(function(e) { console.warn('[ACUSE] «leído» sin mandar: ' + (e && e.message)); }); // i18n-ok: registro
   }
 });
 fijaCallado(isMuted); // F-140: sin aviso de «enciende tu Wi-Fi» de un chat silenciado
@@ -481,7 +488,7 @@ function _paintChatAvatar(d) {
     _chatAvId = group ? '' : id;
     el.className = 'ble-contact-avatar ' + _getGradientForUUID(id || String(name));
     el.style.backgroundImage = '';
-    el.textContent = _getInitials(name || id);
+    el.textContent = _getInitials(name || id); if (!group) siluetaSi(el, nombreO(name)); // F-221
     if (!group && id) paintAvatar(el, id);
     var gph = group && window.NEXO_groupPhoto ? window.NEXO_groupPhoto(id) : null; // 22-11 (COLA 4b, G6): foto del grupo
     if (gph) { el.style.backgroundImage = 'url("' + gph + '")'; el.style.backgroundSize = 'cover'; el.textContent = ''; }
