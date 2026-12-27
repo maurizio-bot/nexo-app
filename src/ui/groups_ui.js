@@ -129,7 +129,7 @@ export function openCreateGroupSheet(pre) {
     var txt = '👥 ' + t('grp_n_created', 'Creó el grupo ') + '«' + g.name + '»';
     var p = typeof gs.signGenesis === 'function' ? gs.signGenesis(g.id, opts) : Promise.resolve(null);
     p.then(function(chain) {
-      sendGroupText(g.id, JSON.stringify(chain ? { type: 'nexo_txt', t: txt, gs: 1 } : { type: 'nexo_txt', t: txt }), '👥 ' + t('grp_n_created', 'Creó el grupo '), null, memberCards(g), chain ? { extra: { s: chain } } : null);
+      sendGroupText(g.id, JSON.stringify(chain ? { type: 'nexo_txt', t: txt, gs: 1 } : { type: 'nexo_txt', t: txt }), '👥 ' + t('grp_n_created', 'Creó el grupo '), null, memberCards(g), chain ? { extra: { s: chain, nn: g.nn } } : null);
       if (withCc) ccStart(g.id); // modo concierto: entro yo y a cada uno le llega la invitación con el aviso amarillo
     });
   };

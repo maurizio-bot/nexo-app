@@ -112,7 +112,7 @@ export var groupAdminMethods = {
     var err = gsStepError(prev, next);
     if (err) { console.warn('[GROUP] Cambio no permitido en ' + gid + ': ' + err); return Promise.reject(new Error(t('grp_err_not_allowed', 'No tienes permiso para hacer eso en este grupo'))); }
     if (next.m.length > GS_MAX_MEMBERS) return Promise.reject(new Error(t('grp_max_a', 'Máximo ') + GS_MAX_MEMBERS + t('grp_max_people', ' personas')));
-    return this._sign(next).then(function(sn) {
+    return this._sign(next).then(function(sn) { return typeof self._nombresFirma === 'function' ? self._nombresFirma(g, sn).then(function() { return sn; }) : sn; }).then(function(sn) {
       // llegó otro cambio mientras se firmaba: este ya no sale del estado de ahora
       if (prev.v > 0 ? g.s !== prev : !!g.s) throw new Error(t('grp_change_lost', 'Tu último cambio en este grupo no se aplicó: otro cambio llegó antes. Si hace falta, hazlo de nuevo.'));
       if (!g.sl) g.sl = [];
@@ -121,7 +121,7 @@ export var groupAdminMethods = {
       var to = prev.m.concat(sn.m).filter(function(x, i, a) { return x !== me && a.indexOf(x) === i; });
       var txt = function(x) { return JSON.stringify(Object.assign({ type: 'nexo_txt', t: x || '👥', gs: 1 }, opts.gl ? { gl: 1 } : {}, opts.rj ? { rj: 1 } : {})); }; // rj: no aceptó la invitación (24-11)
       var wire = txt(opts.sale || opts.notice);
-      var extra = { s: self._chain(g) };
+      var extra = { s: self._chain(g), nn: g.nn }; // nn: los nombres de los miembros (F-221)
       if (opts.pi) extra.pi = opts.pi;
       if (g.sp) extra.sp = g.sp;
       if (typeof window.NEXO_sendGroupText === 'function' && !opts.quiet) window.NEXO_sendGroupText(gid, wire, opts.notice || '👥', null, opts.cards || null, { to: to, extra: extra, aqui: txt(opts.notice) });
@@ -147,7 +147,8 @@ export var groupAdminMethods = {
     var want = (o.ad || []).map(_nid);
     var ad = [me].concat(g.members.filter(function(x) { return x !== me && want.indexOf(x) >= 0; }));   // por antigüedad de miembro
     var s = { g: g.id, v: 1, p: '', cr: me, ad: ad, md: o.md === 'c' ? 'c' : 'o', ow: o.ow ? 1 : 0, oa: o.oa ? 1 : 0, m: g.members.slice(), bl: [], n: g.name, ph: '', by: me, t: Date.now(), sg: '' };
-    return this._sign(s).then(function(sn) { g.sl = []; self._logPut(g, sn); self._save(); self._stageCopy(g); return self._chain(g); }).catch(function(e) { console.warn('[GROUP] Sin estado firmado para ' + gid + ': ' + (e && e.message)); return null; });
+    var esp = typeof this._nombresEspera === 'function' ? this._nombresEspera(g, s.m) : null; g.nv = 1; // F-221
+    return Promise.resolve(esp).then(function() { return self._sign(s); }).then(function(sn) { return typeof self._nombresFirma === 'function' ? self._nombresFirma(g, sn).then(function() { return sn; }) : sn; }).then(function(sn) { g.sl = []; self._logPut(g, sn); self._save(); self._stageCopy(g); return self._chain(g); }).catch(function(e) { console.warn('[GROUP] Sin estado firmado para ' + gid + ': ' + (e && e.message)); return null; });
   },
 
   // El aviso de un cambio con nombres: en mi teléfono, los que yo tengo puestos; el que sale, solo con los que cada quien dice tener (F-221). Cada
@@ -159,9 +160,11 @@ export var groupAdminMethods = {
   },
 
   // Atajos (los usa el panel «Ajustes del grupo»)
-  addMembers(gid, list, cards) {
-    var s = this.state(gid), add = (list || []).map(_nid).filter(function(x) { return s.m.indexOf(x) < 0; });
+  addMembers(gid, list, cards, ya) {
+    var self = this, s = this.state(gid), add = (list || []).map(_nid).filter(function(x) { return s.m.indexOf(x) < 0; });
     if (!add.length) return Promise.resolve(s);
+    var esp = !ya && typeof this._nombresEspera === 'function' && this.get(gid) ? this._nombresEspera(this.get(gid), s.m.concat(add)) : null; // F-221: entra con su nombre
+    if (esp) return esp.then(function() { return self.addMembers(gid, list, cards, true); });
     var bl = s.bl.filter(function(x) { return add.indexOf(x) < 0; });   // volver a agregar a un bloqueado = desbloquearlo (solo quien puede)
     return this.change(gid, { m: s.m.concat(add), bl: bl }, Object.assign(this._avisa([[t('grp_n_added', 'Nuevo en el grupo: '), add]]), { cards: cards }));
   },
@@ -248,6 +251,7 @@ export var groupAdminMethods = {
   _adminReceive(env, from, wireId) {
     var self = this, gid = _nid(env.g), g = this.list[gid], me = this._me(), inner = _inner(env.c);
     if (Array.isArray(env.k)) { this._cardKeys = {}; env.k.forEach(function(c) { var id = _nid(c && c.nexoId); if (/^nx[0-9a-z]{8}$/.test(id) && typeof c.publicKey === 'string') self._cardKeys[id] = c.publicKey; }); }
+    this._nnVa = env.nn; // F-221: los nombres de los miembros que vienen con el cambio
     if (Array.isArray(env.k) && typeof this._tomaClaves === 'function') this._tomaClaves(g, env.k, _nid(from)); // F-84
     try {
       // Auditoría 23-11 (G-L1): los estados de quien NO es miembro de mi estado ni dice serlo en lo que manda no se miran (antes
@@ -260,6 +264,7 @@ export var groupAdminMethods = {
         var res = this._applyChain(gid, env.s, from, env);
         this._rjFrom = null;
         g = this.list[gid];
+        if (env.nn && g && !g.left && typeof this._nombresToma === 'function') this._nombresToma(g);
         if (g && !g.left && res.applied.length) this._takeCards(g, env, from);
         this._gapN = this._gapN || {};
         if (res.applied.length) delete this._gapN[gid];
@@ -277,6 +282,7 @@ export var groupAdminMethods = {
         if (!res.applied.length && inner && inner.gl && g && !g.s) return undefined;
         if (inner && inner.gs) { if (env.nk) this._nkCheck(gid, env, from); return { ret: null }; }
       }
+      else if (env.nn && g && !g.left && this._isMember(g, from) && typeof this._nombresToma === 'function') this._nombresToma(g);
       if (env.nk) { this._nkCheck(gid, env, from); return { ret: null }; }
       if (env.q && Array.isArray(env.kp) && typeof this._daClaves === 'function') { this._daClaves(g, _nid(from), env.kp); return { ret: null }; } // F-84: pide claves de miembros, no el estado
       if (env.q) {
@@ -320,7 +326,7 @@ export var groupAdminMethods = {
         this._syncCheck(g, env, from);
       } else if (g && !g.s && g.left && Number(env.sv) > 0 && (g.members || []).indexOf(_nid(from)) >= 0 && this._throttle('o|' + gid + '|' + from, 10 * SYNC_EVERY_MS)) this._askState(gid, from); // F-218: salí de un grupo viejo y me escriben con estado: el suyo no me llegó
       return undefined;
-    } finally { this._cardKeys = null; }
+    } finally { this._cardKeys = null; this._nnVa = null; }
   },
   // Un grupo que se crea por un sobre de un grupo CON estado que aún no llegó: se marca y se pide el estado
   _adminCreated(g, env, from) { if (Number(env.sv) > 0) { g.pend = 1; this._askState(g.id, from); } },
@@ -472,6 +478,8 @@ export var groupAdminMethods = {
     var self = this, me = this._me(), s = g.s, inNow = s.m.indexOf(me) >= 0;
     g.members = s.m.slice();
     g.name = s.n;
+    if (g.nomA) Object.keys(g.nomA).forEach(function(x) { if (s.m.indexOf(x) < 0) delete g.nomA[x]; }); // F-221: si vuelve, con el nombre que traiga
+    if (!mine && typeof this._nombresToma === 'function') { this._nombresToma(g, applied.some(function(a) { return a.join; })); if (inNow && this._sinNombre(s.m).length) this._nombresPide(g); } // antes de los letreros
     if (this.ble && this.ble._outboxSig && typeof this.ble._outboxSoon === 'function') this.ble._outboxSoon('cambió un grupo'); // F-84b: a quien salió, que el teléfono no le mande lo que esperaba
     var by = applied[applied.length - 1].next.by, wasOut = !!(g.kicked || g.left), gone = false;
     if (!inNow && mine) { g.left = true; g.lv = gsId(s); g.lt = s.t; }   // mi propia salida: fuera, pero no «expulsado» (lv: cuál fue)
@@ -607,7 +615,7 @@ export var groupAdminMethods = {
     var g = this.get(gid);
     if (!g || !g.s || (!force && !this._throttle('p|' + gid + '|' + nx)) || (force && !this._throttle('P|' + gid + '|' + nx, 1000))) return;
     console.log('[GROUP] ' + nx + ' va atrasado (o en otra rama) en ' + gid + ': le mando el estado v' + g.s.v);
-    var extra = { s: force ? (g.sl || [g.s]).slice() : this._chain(g) }, ph = this.photoOf(gid);
+    var extra = { s: force ? (g.sl || [g.s]).slice() : this._chain(g), nn: g.nn }, ph = this.photoOf(gid);
     if (ph) extra.pi = ph;
     if (g.sp) extra.sp = g.sp;
     var cards = typeof window.NEXO_groupCards === 'function' ? window.NEXO_groupCards(g) : null;
@@ -638,7 +646,7 @@ export var groupAdminMethods = {
   _stageCopy(g) {
     var self = this, net = this.ble && this.ble.net;
     if (!hayNet(net) || !g.sl || !g.sl.length) return;
-    var data = _bytesToB64(new TextEncoder().encode(JSON.stringify({ t: 'nexo_gs', g: g.id, s: g.sl })));
+    var data = _bytesToB64(new TextEncoder().encode(JSON.stringify({ t: 'nexo_gs', g: g.id, s: g.sl, nn: g.nn })));
     var v = g.s.v;
     stageBlob(net, data).then(function(res) {
       if (!g.s || g.s.v !== v) return;   // ya hubo otro cambio
@@ -655,8 +663,9 @@ export var groupAdminMethods = {
       if (!o || o.t !== 'nexo_gs' || _nid(o.g) !== gid || !Array.isArray(o.s)) return;
       var g = self.list[gid];
       if (!g || g.left || g.kicked) return;
-      var r = self._applyChain(gid, o.s.concat(Array.isArray(pend) ? pend : []), (g.s && g.s.by) || '', null);
+      self._nnVa = o.nn; var r = self._applyChain(gid, o.s.concat(Array.isArray(pend) ? pend : []), (g.s && g.s.by) || '', null);
       console.log('[GROUP] Copia del estado de ' + gid + ' bajada del buzón: ' + r.applied.length + ' cambio(s) aplicados');
+      if (o.nn && typeof self._nombresToma === 'function') self._nombresToma(g); self._nnVa = null; // F-221
     }).catch(function(e) { console.warn('[GROUP] No se pudo bajar la copia del estado de ' + gid + ': ' + ((e && e.message) || e)); });
   }
 };

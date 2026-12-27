@@ -1,6 +1,6 @@
 // F-221 (dueño 27-12: «el ID ya no debe de aparecer»): en un grupo, quien no es mi contacto sale con el nombre que dice tener, no con su ID.
 // Tres teléfonos con la app real por Bluetooth. B crea el grupo con A y C; A no tiene a C en su libreta.
-//  N1  C aún no ha dicho nada: en la cabecera del grupo y en la lista de personas de A sale «Alguien nuevo», nunca un ID.
+//  N1  un grupo de antes en el que C aún no ha dicho nada: en la cabecera del grupo y en la lista de personas de A sale «Alguien nuevo», nunca un ID.
 //  N2  C escribe: su mensaje, la cabecera, la lista de chats y la hoja «Llegó a N de M» dicen «Carla».
 //  N3  su ficha enseña el nombre y, ahí sí, el ID.
 //  N4  un contacto de A (B) también se llama Carla en su libreta: C sale con «~» delante.
@@ -57,7 +57,7 @@ const cierra = async (p) => { p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   ok('C_no_es_contacto', !A.win.vaultLoadContacts().some((c) => String(c.nexoId || c.deviceUUID).toLowerCase() === C.id) && gs.get(gid).members.includes(C.id));
 
   // N1: como llega quien aún no ha dicho su nombre
-  gs.list[gid].nom = {};
+  { const g0 = gs.list[gid]; g0.nom = {}; g0.nomA = {}; delete g0.nn; clearTimeout((gs._nomP || {})[gid]); gs._nomP = { [gid]: 1 }; } // un grupo de antes: nadie ha dado aún su nombre
   await abre(A, G); const cab = () => d.getElementById('chat-contact-subtitle').textContent;
   ok('N1_cabecera', /Alguien nuevo/.test(cab()) && !ID.test(cab()), cab());
   // N6

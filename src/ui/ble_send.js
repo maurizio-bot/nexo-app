@@ -30,8 +30,13 @@ export const BLE_SEND_METHODS = {
     var found = this.foundDevices && this.foundDevices.get(nx);
     if (found && _isGenericName(found.name)) { found.name = name; this._newBarSoon(true); } // 3184: su nombre (kx), al momento
     var contacts = _getBLEContacts(), c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
-    if (!c || !(_isGenericName(c.name) || /^nx[0-9a-z]{8}$/i.test(String(c.name).trim()))) return; // también el que entró con su ID por nombre
-    c.name = name;
+    // F-221: el suyo se guarda aparte del que yo le ponga (es el que sale hacia un grupo). El de la libreta solo cambia si no era de nadie, era su
+    // ID o lo trajo otra persona (nomT)
+    var gsN = this.groups, pon = !!c && (_isGenericName(c.name) || /^nx[0-9a-z]{8}$/i.test(String(c.name).trim()) || (!!c.nomT && c.nomT === c.name)) && c.name !== name;
+    if (!c || (c.suyo === name && !pon)) return;
+    c.suyo = name; if (pon) c.name = name; delete c.nomT;
+    if (gsN && typeof gsN._nombreLlego === 'function') setTimeout(function() { gsN._nombreLlego(nx); }, 0);
+    if (!pon) { _saveBLEContacts(contacts); return; }
     _saveBLEContacts(contacts);
     console.log('[ADD] Nombre de ' + nx + ' recibido (' + Array.from(String(name)).length + ' letras)'); // S6 (E-6): el registro no escribe nombres, se anonimiza en el origen // i18n-ok: registro
     this.renderContactsList();
