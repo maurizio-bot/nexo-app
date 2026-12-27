@@ -14,43 +14,70 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al bloquear a un desconocido puedes señalarlo: con tres señales, a quien reciba su solicitud le sale un aviso.
+- En las solicitudes se ve cuántos contactos tienen en común.
+- Un mensaje que iba por el teléfono de un amigo sin internet sale ya, en cuanto hay otro camino.
+- Se confirman más mensajes cuando la app está cerrada.
+</es-419>
+<it-IT>
+- Quando blocchi uno sconosciuto puoi segnalarlo: con tre segnalazioni, chi riceve una sua richiesta vede un avviso.
+- Nelle richieste vedi quanti contatti avete in comune.
+- Un messaggio affidato al telefono di un amico senza internet parte subito appena c'è un'altra strada.
+- Più messaggi vengono confermati quando l'app è chiusa.
+</it-IT>
+<en-US>
+- When you block a stranger you can flag them: with three flags, whoever gets their request sees a warning.
+- Requests show how many contacts you have in common.
+- A message going through a friend's phone with no internet now leaves as soon as there is another path.
+- More messages are confirmed when the app is closed.
+</en-US>
+<pt-BR>
+- Ao bloquear um desconhecido você pode sinalizá-lo: com três sinais, quem receber a solicitação vê um aviso.
+- Nas solicitações aparece quantos contatos vocês têm em comum.
+- Uma mensagem que ia pelo celular de um amigo sem internet sai assim que há outro caminho.
+- Mais mensagens são confirmadas com o app fechado.
+</pt-BR>
+<fr-FR>
+- En bloquant un inconnu, tu peux le signaler : avec trois signalements, celui qui reçoit sa demande voit un avertissement.
+- Les demandes montrent combien de contacts vous avez en commun.
+- Un message passant par le téléphone d'un ami sans internet part dès qu'un autre chemin existe.
+- Plus de messages sont confirmés quand l'app est fermée.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3939 (F-212, F-206 y F-199; 27-12-2026)
+<es-419>
 - Con la app cerrada, los mensajes que llegan gastan menos datos y batería.
 - Con la pantalla apagada, los teléfonos cercanos despiertan menos al tuyo.
 - La pista de los estados ya no sale debajo de otra ventana.
 - Un teléfono que lleva rato quieto se sigue reconociendo por Bluetooth.
-- Al bloquear a alguien puedes señalarlo: con tres señales, quien reciba su solicitud verá un aviso.
 </es-419>
 <it-IT>
 - Con l'app chiusa, i messaggi in arrivo consumano meno dati e batteria.
 - A schermo spento, i telefoni vicini risvegliano meno il tuo.
 - Il suggerimento degli stati non appare più sotto un'altra finestra.
 - Un telefono fermo da un po' viene ancora riconosciuto via Bluetooth.
-- Quando blocchi qualcuno puoi segnalarlo: con tre segnalazioni, chi riceve una sua richiesta vedrà un avviso.
 </it-IT>
 <en-US>
 - With the app closed, incoming messages use less data and battery.
 - With the screen off, nearby phones wake yours less often.
 - The status tip no longer appears underneath another window.
 - A phone that has been still for a while is still recognized over Bluetooth.
-- When you block someone you can flag them: if three people do, whoever gets a request from them sees a warning.
 </en-US>
 <pt-BR>
 - Com o app fechado, as mensagens que chegam gastam menos dados e bateria.
 - Com a tela apagada, os celulares próximos despertam menos o seu.
 - A dica dos status não aparece mais embaixo de outra janela.
 - Um celular parado há algum tempo continua sendo reconhecido por Bluetooth.
-- Ao bloquear alguém, você pode sinalizá-lo: se três pessoas fizerem isso, quem receber uma solicitação dele verá um aviso.
 </pt-BR>
 <fr-FR>
 - App fermée, les messages reçus consomment moins de données et de batterie.
 - Écran éteint, les téléphones proches réveillent moins le tien.
 - L'astuce des statuts n'apparaît plus sous une autre fenêtre.
 - Un téléphone immobile depuis un moment reste reconnu en Bluetooth.
-- En bloquant quelqu'un, tu peux le signaler : à trois signalements, sa demande affiche un avertissement.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3935 (F-217 y F-210; 27-12-2026)
 <es-419>
