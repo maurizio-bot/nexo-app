@@ -80,7 +80,7 @@ function _styles() {
     '#nx-portada .pp{font-size:13px;line-height:1.5;color:rgba(255,255,255,.72);margin:0 0 12px;}#nx-portada .pp.pq{align-self:flex-start;text-align:left;font-size:15px;font-weight:700;color:#fff;margin:0 0 8px;}',
     '#nx-portada li b{display:block;font-size:14.5px;color:#fff;}#nx-portada li small{display:block;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.72);}#nx-portada ul{margin:0 0 6px;}',
     '@media (max-height:760px){#nx-portada{padding-top:14px;padding-bottom:10px;}#nx-portada .pm{width:44px;height:44px;border-radius:12px;margin-bottom:6px;}#nx-portada .pn{font-size:22px;}#nx-portada .pf{font-size:14px;margin-bottom:8px;}#nx-portada li{margin-bottom:6px;}#nx-portada li b{font-size:14px;}#nx-portada li small{font-size:12px;line-height:1.3;}#nx-portada .pp{font-size:12px;line-height:1.4;margin-bottom:8px;}#nx-portada .nx-pri-btn{padding:12px;}#nx-portada .nx-pri-ghost{margin-top:4px;}}',
-    '#nx-portada .pp a{color:#5fd8ff;text-decoration:underline;padding:6px 0;}',
+    '#nx-portada .pp a{color:#5fd8ff;text-decoration:underline;padding:15px 0 14px;position:relative;}',
     '.nx-pri-btn{display:block;width:100%;padding:15px;border:none;border-radius:16px;font-size:17px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#00c8ff,#a855f7);box-shadow:0 10px 30px rgba(0,200,255,.3),0 4px 14px rgba(168,85,247,.32);font-family:inherit;}',
     '.nx-pri-ghost{display:block;width:100%;margin-top:10px;padding:11px;border:none;background:transparent;color:rgba(255,255,255,.66);font-size:14px;cursor:pointer;font-family:inherit;}',
     '#nx-espera{position:fixed;inset:0;z-index:2147483647;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px 18px;box-sizing:border-box;}',
@@ -110,7 +110,7 @@ function _legal() {
   var d = _el('div', 'pp'), W = 'https://maurizio-bot.github.io/nexo-app/', hay = { '{t}': [t('in_terminos', 'Términos de uso'), 'terminos.html'], '{p}': [t('about_privacy', 'Política de privacidad'), 'privacidad.html'] };
   t('in_legal', 'Al continuar aceptas los {t} y la {p}.').split(/(\{[tp]\})/).forEach(function(x) {
     if (!hay[x]) { d.append(x); return; }
-    var a = _el('a', '', hay[x][0]); a.href = W + hay[x][1]; a.onclick = function(e) { e.preventDefault(); openExternal(a.href); }; d.append(a);
+    var a = _el('a', '', hay[x][0]); a.setAttribute('role', 'button'); a.href = W + hay[x][1]; a.onclick = function(e) { e.preventDefault(); openExternal(a.href); }; d.append(a);
   });
   d.append(' ' + t('in_edad', 'Edad recomendada: 16 años o más.'));
   return d;
