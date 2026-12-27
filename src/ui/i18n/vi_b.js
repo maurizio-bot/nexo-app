@@ -378,7 +378,6 @@ export default {
   pri_c_id: "Tôi có ID hoặc liên kết của họ",
   pri_c_id_s: "Dán vào và gửi lời mời.",
   pri_unio: "🎉 {name} đã có Nexbeat: chào họ nhé.",
-  pri_magia_cerca: "✨ {name} đang ở gần. Hãy tắt Internet và nhắn cho họ: tin sẽ đến qua Bluetooth.",
   pri_magia_llego: "Đã gửi không cần Internet ✨",
   pista_cerrar: "Chạm để đóng",
   pista_chat: "Vuốt tin nhắn sang phải để trả lời, sang trái để chuyển tiếp. Chạm hai lần để thả ❤️; giữ để chọn.",

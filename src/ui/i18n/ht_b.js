@@ -365,7 +365,6 @@ export default {
   pri_c_id: "Mwen gen ID li oswa lyen li",
   pri_c_id_s: "Kole l la a epi voye demann ou.",
   pri_unio: "🎉 {name} sou Nexbeat kounye a: ekri l.",
-  pri_magia_cerca: "✨ {name} toupre. Etenn entènèt ou epi ekri l: l ap resevwa l pa Bluetooth.",
   pri_magia_llego: "Li rive san entènèt ✨",
   pista_cerrar: "Peze pou w fèmen",
   pista_chat: "Glise yon mesaj adwat pou w reponn, agoch pou w transfere l. Peze l de fwa pou w mete ❤️; kenbe dwèt ou sou li pou w chwazi l.",

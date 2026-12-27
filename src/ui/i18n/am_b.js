@@ -363,7 +363,6 @@ export default {
   pri_c_id: "ID ወይም ሊንክ አለኝ",
   pri_c_id_s: "ይለጥፉትና ጥያቄ ይላኩ።",
   pri_unio: "🎉 {name} Nexbeat ላይ ገብተዋል፦ ይጻፉላቸው።",
-  pri_magia_cerca: "✨ {name} አጠገብዎ ናቸው። ኢንተርኔትዎን ያጥፉና ይጻፉላቸው፦ በ Bluetooth ይደርሳቸዋል።",
   pri_magia_llego: "ያለ ኢንተርኔት ደርሷል ✨",
   pista_cerrar: "ለመዝጋት ይንኩ",
   pista_chat: "ለመመለስ መልእክቱን ወደ ቀኝ፣ ለማስተላለፍ ወደ ግራ ያንሸራትቱ። ሁለት ጊዜ ሲነኩት ❤️ ያገኛል፤ ለመምረጥ ተጭነው ይያዙት።",

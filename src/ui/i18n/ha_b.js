@@ -363,7 +363,6 @@ export default {
   pri_c_id: "Ina da ID ko link ɗinsa",
   pri_c_id_s: "Liƙa shi, sai ka aika masa buƙata.",
   pri_unio: "🎉 {name} yana Nexbeat yanzu: rubuta masa.",
-  pri_magia_cerca: "✨ {name} yana kusa. Kashe intanet ɗinka ka rubuta masa: zai isa ta Bluetooth.",
   pri_magia_llego: "Ya isa ba intanet ✨",
   pista_cerrar: "Taɓa don rufewa",
   pista_chat: "Ja saƙo zuwa dama don ba da amsa, zuwa hagu don tura shi. Taɓawa biyu tana sa masa ❤️; danna ka riƙe don zaɓar sa.",

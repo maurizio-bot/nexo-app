@@ -34,7 +34,7 @@ import { ponLetrero } from './toast.js';
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los permisos
 var K_PORTADA = 'nexbeat_portada';     // '1' = ya se vio la portada
-var K_MAGIA_CERCA = 'nexbeat_magia_cerca', K_MAGIA_LLEGO = 'nexbeat_magia_llego', K_PISTA_LLAMADA = 'nexbeat_pista_llamada';
+var K_MAGIA_LLEGO = 'nexbeat_magia_llego', K_PISTA_LLAMADA = 'nexbeat_pista_llamada';
 var WELCOME_DONE = 'nexo_welcome_done'; // el de welcome_guide.js: la guía larga ya no sale sola
 // 05-12 (§1.9 l): desde la portada hasta el primer chat (o 3 días) no se pide nada que no haga falta aún (p. ej. el diagnóstico)
 var K_BIEN = 'nexbeat_bienvenida', BIEN_MAX_MS = 3 * 86400000;
@@ -343,15 +343,16 @@ export function primerosInstall() {
   if (typeof window === 'undefined' || window.__nexbeatPrimeros) return;
   window.__nexbeatPrimeros = true;
   // C2 (dueño 08-12): ya nadie se agrega solo con mi enlace → sin aviso «X se agregó con tu enlace · Deshacer» (llega a Solicitudes)
-  window.addEventListener('nexo:ble:linkChange', function(e) {
-    var d = (e && e.detail) || {};
-    if (d.via !== 'bluetooth' || _get(K_MAGIA_CERCA) === '1') return;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return; // sin internet ya: no hay nada que apagar
-    var nm = _nameOf(d.nexoId); if (!nm || esOculto(d.nexoId)) return;
-    _set(K_MAGIA_CERCA, '1');
-    var put = function() { return nm; };
-    _toast(t('pri_magia_cerca', '✨ {name} está cerca. Apaga tu internet y escríbele: le llega por Bluetooth.').replace(/\{name\}/g, put), 9000);
-  });
+  // F-227: la prueba guiada sin internet (antes, un aviso de 9 s). Sale una vez, dentro del chat de quien está cerca; se carga al usarla
+  var prueba = null, abierto = function() { var ax = window.NEXO && window.NEXO.app && window.NEXO.app.activeContact, app = document.getElementById('app'); return ax && !(app && app.classList.contains('hidden')) ? _nid(ax.nexoId || ax.id) : null; };
+  var miraPrueba = function() {
+    var nx = abierto(); if (prueba) prueba.pruebaChat(nx);
+    if (!nx || _get('nexbeat_prueba_sin_net') === '1' || esOculto(nx) || isBlocked(nx)) return;
+    var bi = _bi(), nm = _nameOf(nx); if (!nm || !bi || typeof bi._bleReadyFor !== 'function' || !bi._bleReadyFor(nx)) return;
+    import('./prueba_sin_net.js').then(function(m) { prueba = m; if (abierto() === nx) m.pruebaSinNet(nx, nm); }).catch(function() {});
+  };
+  window.addEventListener('nexo:ble:linkChange', miraPrueba); window.addEventListener('nexo:ble:peerReady', miraPrueba);
+  window.addEventListener('nexo:ble:openChat', function() { setTimeout(miraPrueba, 600); }); window.addEventListener('nexo:ble:closeChat', function() { setTimeout(miraPrueba, 0); });
   window.addEventListener('nexo:ble:messageReceived', function(e) {
     var d = (e && e.detail) || {};
     if (d.groupId || _get(K_MAGIA_LLEGO) === '1') return;

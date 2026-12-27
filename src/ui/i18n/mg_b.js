@@ -363,7 +363,6 @@ export default {
   pri_c_id: "Manana ny ID na rohiny aho",
   pri_c_id_s: "Apetaho eto izy dia handefa fangatahana ianao.",
   pri_unio: "🎉 Efa ato amin'i Nexbeat i {name}: soraty izy.",
-  pri_magia_cerca: "✨ Eo akaiky i {name}. Vonoy ny internet dia soraty izy: ho tonga amin'ny Bluetooth izany.",
   pri_magia_llego: "Tonga tsy nisy internet ✨",
   pista_cerrar: "Tsindrio hanidiana",
   pista_chat: "Atosiho miankavanana ny hafatra raha hamaly, miankavia raha hampita azy. Tsindrio indroa raha hametraka ❤️; tsindrio ela raha hifidy azy.",

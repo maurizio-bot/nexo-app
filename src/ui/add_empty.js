@@ -60,7 +60,7 @@ export function addEmptyNote(ble) {
     try { ble._startUserScan(); } catch (e) {}
   }));
   d.appendChild(btn(t('add_empty_invite', 'Invitar por enlace'), 'nx-add-empty-invite', function() {
-    shareInvite('more', ble.localNexoId, ble.localDeviceName).then(function(via) {
+    shareInvite('more', ble.localNexoId, ble.localDeviceName, true).then(function(via) {
       if (via === 'copiado') _showToast(t('invite_copied', 'Invitación copiada: pégala donde quieras.'), 'info');
     }).catch(function(e) { _showToast((e && e.message) || t('invite_copied', 'Invitación copiada: pégala donde quieras.'), 'info'); });
   }));
