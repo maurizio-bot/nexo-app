@@ -38,6 +38,7 @@ var GRACE_MS = 15000;         // (hasta la 3022) margen fijo tras un corte; desd
 // y «5 s máximo»): margen tras un corte = promedio de las últimas reconexiones REALES con ese contacto + 2 s, entre 2 y 5 s; sin
 // medidas, 5 s. Si ESTE teléfono no tiene Wi-Fi (apagado/sin red), no hay nada que esperar: se cambia al momento.
 var GRACE_MIN_MS = 2000, GRACE_MAX_MS = 5000, GRACE_EXTRA_MS = 2000, GRACE_DEFAULT_MS = 5000, RECOV_KEEP = 5, RECOV_MAX_MS = 60000;
+var MUDO_MS = 5000; // sin oír nada por el Wi-Fi: como LAN_CAIDO_HOLD_MS (calidad_live.js), lo que ya cuenta como caída donde sí se ve caer
 var VERIFY_LIMIT_MS = 30000;  // una conexión sin comprobar se cierra (impostor)
 // 2978 (diagnósticos del dueño 09-11 13:42 y 15:57: «Conexión con la tablet/el vivo sin comprobar: se cierra» SIEMPRE a los 30 s, y el
 // APK esperando Wi-Fi): la comprobación la contesta el JS del otro; si su app está dormida (pantalla apagada, WebView congelado)
@@ -154,6 +155,11 @@ export class LanLink {
   // F-169: ¿este Wi-Fi lo avala solo su teléfono (reto F-69), o su app dejó de contestar? Sigue siendo camino (lo guarda y confirma su
   // teléfono), pero no quiere decir que su app esté despierta. Se quita en cuanto su app contesta la comprobación o manda la suya.
   sinApp(nexoId) { var l = this.links.get(_nid(nexoId)); return !!(l && l.up && l.verified && l.sinApp); }
+  _corre(nx, l) { // F-217: y lo que esperaba a que despertara sale ya
+    var dormia = l.sinApp, b = this.ble, bo = b && b._resendBackoff && b._resendBackoff.get(nx); l.sinApp = false;
+    if (b && typeof b._appDespierta === 'function') b._appDespierta(nx); // F-210
+    if ((dormia || (bo && bo.espera)) && b && typeof b._suAppVuelve === 'function') b._suAppVuelve(nx, 'su app contesta por Wi-Fi', true); // (bo.espera: el enlace se pudo rehacer entretanto)
+  }
   appCalla(nexoId) {
     var nx = _nid(nexoId), l = this.links.get(nx);
     if (!l || !l.up || !l.verified || l.sinApp) return;
@@ -162,7 +168,7 @@ export class LanLink {
   // Su estado para elegir(): recheck (3069) y gracia (3022) → h.prueba.lan; degradado (2760) → h.malo.lan (ble_startup._rutaHechos)
   estado(nexoId) {
     var l = this.links.get(_nid(nexoId)); if (!l) return null;
-    return { recheck: !!(l.rechecking && Date.now() < l.rechecking), gracia: !!(!l.up && l.graceUntil), degradado: !!l.degraded };
+    return { recheck: !!(l.rechecking && Date.now() < l.rechecking), gracia: !!((!l.up && l.graceUntil) || (l.up && !l.verified)), degradado: !!l.degraded };
   }
   // ¿Es el Wi-Fi el camino para este contacto? (también durante el margen tras un corte: se espera a que vuelva)
   // Con mala señal se deja el Wi-Fi solo si hay otro camino (2760, regla del dueño: internet; si no, Bluetooth); si no,
@@ -178,7 +184,8 @@ export class LanLink {
     // 3022 (prueba del dueño 12-11, los dos apagan el Wi-Fi con el Bluetooth listo): en el margen de un corte (regla del dueño
     // 23-10: se espera a que vuelva) lo NUEVO no va al Wi-Fi caído si hay otro camino listo; antes el nativo fallaba 5 veces por
     // texto y llegaban a los ~40 s. Un archivo a medias sigue esperando el margen (no se re-resuelve: va con su enlace).
-    if (!l.up && l.graceUntil && this._otherPath(nx)) return false;
+    // F-217: y ya de vuelta pero sin comprobar, igual: lo que llega por él se descarta (también las ✓✓), y lo mandado se repetía sin necesidad
+    if ((l.up ? !l.verified : l.graceUntil) && this._otherPath(nx)) return false;
     // CAMINOS §6 (apuntado 1, 07-12; lanmalo.js): el Wi-Fi degradado (rango MALO) cede SOLO a otro camino listo que no esté también MALO,
     // como elegir() (regla E3: «todos malos → el de siempre»). Antes cedía a cualquiera: con todo MALO, el Wi-Fi quedaba escondido para
     // lo nuevo y para big_file.route aunque elegir() lo habría dejado primero.
@@ -282,6 +289,7 @@ export class LanLink {
     if (this._motivos && !(l && l.graceUntil)) this._motivos.delete(nx);
     if (!l) { l = { routable: false }; this.links.set(nx, l); }
     l.aw = ev.aw === true; // F-38: por la red de Wi-Fi Aware
+    l.renace = !!l.renace || (l.up && l.idle >= MUDO_MS); l.idle = undefined; // conexión nueva en lugar de una que llevaba rato callada, sin que nadie avisara de que se cayó
     l.up = true; l.callado = false; l.sinApp = false; l.verified = false; l.nonce = null; l.retoN = null; l.retoAt = 0; l.upAt = Date.now(); l.verifyAt = 0;
     this._verify(nx);
   }
@@ -296,6 +304,7 @@ export class LanLink {
   async mira() {
     var self = this, pl = _plugin(), st = null;
     if (pl && typeof pl.lanStatus === 'function') { try { st = await pl.lanStatus(); } catch (e) {} }
+    if (st && st.dormida) this.dormida = st.dormida; // F-217 (diagnóstico): lo que hizo mi parte nativa con lo de cada uno mientras la app dormía
     (st && st.peers || []).forEach(function(p) { var l = self.links.get(_nid(p.nx)); if (l) self._oido(l, p.oido >= 0 ? p.oido : p.idle); });
     return st;
   }
@@ -408,8 +417,7 @@ export class LanLink {
       try {
         var r = await e2eOpenText(nx, o.c, e2eOuterAd(nx, me, o.id));
         if (r.proto !== 2 && e1Retired()) throw Object.assign(new Error('protocolo 1 retirado'), { code: 'E1' }); // SEG-4
-        l.sinApp = false; // F-169: su app corre
-        if (this.ble && typeof this.ble._appDespierta === 'function') this.ble._appDespierta(nx); // F-210
+        this._corre(nx, l); // F-169: su app corre
         var t = ack && ack._target(null, nx);
         if (!t) return;
         var id2 = 'lw' + _rand();
@@ -429,7 +437,7 @@ export class LanLink {
       try {
         var r2 = await e2eOpenText(nx, o.c, e2eOuterAd(nx, me, o.id));
         if (r2.proto !== 2 && e1Retired()) throw Object.assign(new Error('protocolo 1 retirado'), { code: 'E1' }); // SEG-4
-        if (l.nonce && r2.text === l.nonce) { l.vistoAt = Date.now(); l.sinApp = false; if (this.ble && typeof this.ble._appDespierta === 'function') this.ble._appDespierta(nx); } // F-87, F-169, F-210
+        if (l.nonce && r2.text === l.nonce) { l.vistoAt = Date.now(); this._corre(nx, l); } // F-87, F-169
         if (l.nonce && r2.text === l.nonce && l.verified && l.rechecking) { l.rechecking = 0; console.log('[WIFI] Wi-Fi con ' + nx + ' comprobado otra vez tras el desfase de cifrado'); }
         else if (l.nonce && r2.text === l.nonce && !l.verified) {
           this._comprobado(nx, l);
@@ -448,6 +456,7 @@ export class LanLink {
     l.verified = true; l.vistoAt = Date.now();
     try { var plv = _plugin(); if (plv && typeof plv.lanVerified === 'function') plv.lanVerified({ nx: nx }).catch(function() {}); } catch (e) {} // auditoría 23-11 (T-D2)
     var again = l.routable;
+    if (l.renace) { l.renace = false; if (this.ble && this.ble.calidad && typeof this.ble.calidad.renace === 'function') this.ble.calidad.renace(nx, 'lan'); }
     l.routable = true; l.graceUntil = 0; if (this._motivos) this._motivos.delete(nx); if (this._reint && this._reint.get(nx)) { clearTimeout(this._reint.get(nx).t); this._reint.delete(nx); } // F8 B: vuelve a 5 s
     var recMs = this._noteRecovery(nx), ae = this._enlace();
     if (ae) ae.listo(nx, l.aw === true);

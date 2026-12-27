@@ -748,6 +748,7 @@ export class BleAckSystem {
     var maxR = typeof entry.maxRetries === 'number' ? entry.maxRetries : this.maxRetries;
     if (typeof window !== 'undefined' && typeof window.NEXO_noAck === 'function') window.NEXO_noAck(entry, msgId, this._resolveNexoId(entry.deviceId)); // D1: ANOM noack (> 30 s)
     if (entry.rescue && entry.retries >= 2 && this._btMoveIfBetter(entry)) return; // M10c: el rescate entero tampoco se confirma e internet/Wi-Fi ya está listo → por ahí (ble_ack_bt.js)
+    if (this._sinAppCorto(entry, maxR)) return; // F-217
     if (entry.retries < maxR) {
       entry.retries++;
       console.log('[BleAckSystem] ACK timeout msgId=' + msgId + ' reintento ' + entry.retries + '/' + maxR);

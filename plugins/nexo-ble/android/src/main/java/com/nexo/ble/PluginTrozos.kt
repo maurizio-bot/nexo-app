@@ -44,14 +44,15 @@ private fun NexoBlePlugin.laDormida(): Dormida = dormida.de(this) {
         vez = buzon::vez
     )
     // F-173: un mensaje entero, guardado en el buzón antes de su ✓✓ (frozenKeep); por Wi-Fi, solo a quien lo mandó (sendDeliveredAckLan)
-    val enteros = EnterosDormida(guarda = { t -> frozenKeep(t.link, t.json, t.info) }, confirma = { t -> sendDeliveredAck(t.link, t.info) })
+    val enteros = EnterosDormida(guarda = { t -> frozenKeep(t.link, t.json, t.info) }, confirma = { t -> ConfirmaDormida.nota(t.info.from, ConfirmaDormida.Que.VISTO); sendDeliveredAck(t.link, t.info) })
     Dormida(trozos, enteros, TrozosDormida(
         pregunta = { viva -> mainHandler.post { try { bridge?.webView?.evaluateJavascript("1") { hilo.luego(0) { viva() } } } catch (e: Throwable) { } } },
         luego = hilo::luego,
         // de vuelta a la vista (o ya cerrada) no se guarda nada más: lo que esperaba la app ya le llega a ella
-        atiende = { t -> if (appInBackground && !closedMode && !retired) if (t.entero) enteros.llega(t) else trozos.llega(t.link, t.json, t.info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, t.sello) },
+        atiende = { t -> if (!appInBackground || closedMode || retired) { if (t.entero) ConfirmaDormida.nota(t.info.from, ConfirmaDormida.Que.VOLVIO) } else if (t.entero) enteros.llega(t) else trozos.llega(t.link, t.json, t.info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, t.sello) },
         log = { msg -> remLog("INFO", "BG", msg) },
-        now = { android.os.SystemClock.elapsedRealtime() }
+        now = { android.os.SystemClock.elapsedRealtime() },
+        deLaApp = { t -> if (t.entero) ConfirmaDormida.nota(t.info.from, ConfirmaDormida.Que.APP) }
     ))
 }
 internal fun porLan(link: String): String? = if (link.startsWith("lan:")) link.substring(4) else null

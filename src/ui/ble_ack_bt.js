@@ -48,6 +48,26 @@ export const ackBt = {
     this.sendChunkedMessage(best, entry.content, { to: nx }, mid, undefined, true).then(entry.resolve, entry.reject);
     return true;
   },
+  // F-217 (S23 3926, 26-12): un texto corto que sale por el Wi-Fi local o el Bluetooth y nadie confirma. Los trozos ya cambiaban de camino
+  // (F-169, _lanSinApp); lo corto no, y lo oculto tampoco tiene la red de seguridad de los 10 s: vuelta tras vuelta por el mismo enlace, que
+  // sigue «listo» porque lo sostiene el teléfono con la app dormida. Se le pregunta a su app; si duerme (o ya se gastaron los intentos), el
+  // mismo sobre con el mismo id va a su buzón de internet: si ya lo tenía, lo descarta. Sin internet no cambia nada aquí.
+  _sinAppCorto(entry, maxR) {
+    var ble = this.ble, dev = entry.deviceId;
+    if (entry.raw || entry.dst || entry.rescue || _isNetDevice(dev) || !ble || typeof ble._duermeSuApp !== 'function') return false;
+    var nx = _normId(this._resolveNexoId(dev) || ''), net = ble.net, id = entry.msgId, fin = entry.retries >= maxR;
+    if (!/^nx[0-9a-z]{8}$/.test(nx) || (entry.retries < 2 && !fin)) return false;
+    if (_isLanDevice(dev) && ble.lan && !entry.preguntado) { entry.preguntado = true; try { ble.lan.appCalla(nx); } catch (e) {} if (!fin) return false; }
+    if (!fin && !ble._duermeSuApp(nx)) return false;
+    if (!net || typeof net.mailboxOk !== 'function' || !net.mailboxOk(nx) || (net.gw && net.gw.rec && net.gw.rec.frena(id))) return false;
+    if (ble._netSafeOut && ble._netSafeOut.has(id)) return false; // la red de seguridad ya lo dejó en su buzón
+    console.log('[BleAckSystem] ' + id + ': nadie lo confirma por ' + (_isLanDevice(dev) ? 'Wi-Fi local' : 'Bluetooth') + ' en ' + (entry.retries + 1) + ' envíos: va al buzón de internet'); // i18n-ok: registro
+    clearTimeout(entry.timer);
+    _notaCamb(this, { ej: 'relink', id: id, de: dev, a: 'net:' + nx, causa: 'sin_app', tipo: 'texto' });
+    entry.vuelta = (entry.vuelta || 0) + 1; entry.deviceId = 'net:' + nx;
+    this._doSend(entry);
+    return true;
+  },
   // F-187: se cortó el último enlace Bluetooth con `nx`: los textos que salieron por él y esperan su acuse van YA por internet o el Wi-Fi si
   // están listos (mismo id: el que lo reciba dos veces lo descarta), sin gastar los reintentos por el enlace caído. Sin otro camino no se
   // toca nada. No van ni lo crudo (su acuse exige el mismo enlace) ni lo que lleva un puente (dst).

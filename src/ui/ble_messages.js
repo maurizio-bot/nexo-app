@@ -21,6 +21,7 @@ export function _carrilArchivo(ble, nexoId) {
 }
 export function _carrilNoBt(c) { return !!c && !/^(ble|jump|buzon|PAUSADO)$/.test(c); }
 // (a) 15-12: tope de la espera del paquete del protocolo 2 y su retroceso (2 → 5 → 30 min): 14 E7b, calendario común esperaE1
+var UNA_MS = 5000, ESPERA_APP_MS = 30 * 60000; // F-217
 var REOF_GAP_MS = 20000; // 13-12: relé → enlace directo (ver _resendPendingMessages)
 
 
@@ -261,7 +262,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     // enlace aún listo no es «camino nuevo»); sin enlace directo (relé, buzón) la vuelta sale (no se recorta camino); si esa falla, su
     // propia espera (cam 'sin') la frena como siempre
     var famCam = function(c) { return /^ble/.test(String(c)) ? 'ble' : c; };
-    var pasa = bo && bo.dormido ? (famCam(camNuevo) !== 'ble' && famCam(bo.cam) === 'ble') : (camNuevo !== 'sin' && camNuevo !== bo.cam);
+    var pasa = bo && bo.espera && self.net && self.net.mailboxOk(nxKey) ? true : bo && bo.dormido ? (famCam(camNuevo) !== 'ble' && famCam(bo.cam) === 'ble') : (camNuevo !== 'sin' && camNuevo !== bo.cam);
     if (bo && Date.now() < bo.until && !pasa) {
       if (!bo.timer) {
         console.log('[BLEInterface] ' + nxKey + ': no confirma lo reenviado; próxima vuelta en ' + Math.round((bo.until - Date.now()) / 1000) + ' s');
@@ -276,8 +277,10 @@ const _BLE_MESSAGE_METHODS_BASE = {
     // 3058 (la tablet del diagnóstico 07:28: conectada, con la app dormida y lejos): si la vuelta anterior no confirmó NADA, esta
     // empieza por UNA prueba (lo más corto, sin reanudar lo grande): si se confirma sigue todo al momento; si no, no se manda el
     // resto (antes: los 6 pendientes, uno de 55 trozos, ~1,5 min de radio por vuelta, y otra vez a los 15–120 s)
-    var probe = !!(bo && bo.n >= 1);
+    var probe = !!(bo && bo.n >= 1), duerme = typeof self._duermeSuApp === 'function' && self._duermeSuApp(nxKey);
+    var una = duerme ? { maxRetries: 0, ackMinMs: UNA_MS } : {}; // F-217: a quien duerme, lo que no confirmó sale UNA vez por vuelta (su teléfono, si puede, confirma en menos de 2 s)
     var run = { at: Date.now(), again: false, ok: 0, noAck: 0, other: 0 };
+    var probe0 = probe;
     self._resendRun.set(nxKey, run);
     var finish = function() {
       if (self._resendRun.get(nxKey) !== run) return;
@@ -294,6 +297,13 @@ const _BLE_MESSAGE_METHODS_BASE = {
         self._resendBackoff.set(nxKey, b);
         // Z dormido (CAMBIOS 2): la prueba no confirmó → la siguiente se arma sola (sin red ni avisos nadie más despierta la vuelta)
         if (b.dormido && !b.timer) b.timer = setTimeout(function() { b.timer = null; self._resendPendingMessages(nexoId); }, b.until - Date.now() + 50);
+        // F-217: su app duerme, por ahí nadie confirma y no hay otro camino: tras dos vueltas de un envío, se espera a que despierte (_suAppVuelve). El reloj
+        // largo es solo por si se pierde esa señal
+        if (b.n >= 2 && run.noAck && !b.dormido && self._duermeSuApp(nxKey) && !(self.net && self.net.mailboxOk(nxKey))) {
+          b.espera = true; b.until = Date.now() + ESPERA_APP_MS; if (b.timer) clearTimeout(b.timer);
+          b.timer = setTimeout(function() { b.timer = null; self._resendPendingMessages(nexoId); }, ESPERA_APP_MS + 50);
+          console.log('[BLEInterface] ' + nxKey + ': su app duerme y no hay otro camino: lo pendiente espera a que despierte'); // i18n-ok: registro
+        }
         // 3020: síntoma para el diagnóstico automático (una vez por racha: desde la 3.ª vuelta, si algo salió y no se confirmó)
         if (b.n >= 3 && run.noAck > 0 && !b.dicho) { b.dicho = true; _safeDispatchEvent('nexo:diag:symptom', { kind: 'reenvio_sin_fin', info: nxKey + ' ' + run.noAck + ' sin confirmar, ' + b.n + ' vueltas' }); }
       }
@@ -684,7 +694,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
           }
           // F-150/F-178: gastó sus textos de hoy por el internet de otro: por ahí no sale. Si alguien cerca llega al contacto, por él; si no, espera ⏳.
           // PORQUÉ aquí también: escribirlo ya lo miraba (ble_send.js), pero lo que vuelve a salir iba siempre directo por internet y se quedaba
-          var gwR = !relayDst && /^(net|gw):/i.test(String(deviceId || '')) && self.net && self.net.gw && self.net.gw.rec;
+          var gwR0 = self.net && self.net.gw && self.net.gw.rec, gwR = !relayDst && /^(net|gw):/i.test(String(deviceId || '')) && gwR0;
           if (gwR && gwR.frena(mid)) {
             if (!(self.relay && self.relay.relayHop(nxKey))) {
               _vaultUpdateMessageStatus(nexoId, mid, 'pending');
@@ -707,13 +717,15 @@ const _BLE_MESSAGE_METHODS_BASE = {
               );
             };
           } else if (self.ackSystem) {
+            // F-217: su app duerme y la vuelta anterior no confirmó nada por el enlace local: ya, a su buzón de internet
+            var aBuzon = !relayDst && duerme && probe0 && self.net && self.net.mailboxOk(nxKey) && !(gwR0 && gwR0.frena(mid));
             doSend = function() {
               return self.ackSystem.sendWithRetry(
-                deviceId,
+                aBuzon ? 'net:' + nxKey : deviceId,
                 txt,
                 mid,
                 msgSeq,
-                relayDst ? { dst: relayDst } : { to: nxKey }
+                relayDst ? { dst: relayDst } : Object.assign({ to: nxKey }, una)
               );
             };
           } else {

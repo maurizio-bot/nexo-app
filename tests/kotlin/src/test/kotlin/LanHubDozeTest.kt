@@ -257,4 +257,17 @@ class LanHubDozeTest {
         assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") }, "socket nuevo sin aviso: 31 s y cae")
         s2.close(); a.stop()
     }
+
+    // R12 (llamada 27-12): perdió el Wi-Fi sin que aquí se supiera (no iba dormido) y vuelve él: si la vieja lleva 3 latidos callada, la nueva
+    // entra ya, no a los 30 s. Con la vieja sana, a igualdad sigue mandando la que abrí yo
+    @Test fun r12MudoQueVuelveEntraSinEsperarElCierre() {
+        val otro = java.net.ServerSocket(0); var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }; val puerto = a.start()
+        a.connect("127.0.0.1", otro.localPort); val vieja = otro.accept(); frame(DataOutputStream(vieja.getOutputStream()), """{"h":1,"nx":"nxbbbbbbbb"}""")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        t += 9_000; val (s1, _) = peer(puerto, "nxbbbbbbbb"); Thread.sleep(300)
+        assertEquals(1, ra.up.size, "la vieja aún puede estar sana: se queda")
+        t += 4_000; val (s2, _) = peer(puerto, "nxbbbbbbbb")
+        assertTrue(waitFor { ra.up.size == 2 }, "13 s callada: entra la nueva"); assertFalse(a.isVerified("nxbbbbbbbb"), "y se comprueba de nuevo")
+        listOf(s1, s2, vieja).forEach { it.close() }; otro.close(); a.stop()
+    }
 }
