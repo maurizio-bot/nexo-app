@@ -11,6 +11,16 @@ import { vendorKey, vendorLabel, vendorHint } from './battery_prompt.js';
 import { isStoreBuild } from './store_flag.js';
 
 var KEY = 'nexbeat_permisos_fila'; // { paso: 1 } = ya contestado
+// Dueño 27-12: quien aceptó la pantalla única de inicio (primeros.js) ya leyó para qué es cada uno: lo de Android sale seguido, sin otra pantalla
+// que contestar. Solo se para en «sobre otras aplicaciones» si salió en gris: ahí hay que decir cómo quitarlo.
+var K_TERM = 'nexbeat_terminos', TERMINOS = '2026-12-27', DIALOGO_MS = 3000;
+export function terminosAcepta() { try { localStorage.setItem(K_TERM, TERMINOS); } catch (e) {} }
+function _seguido() { try { return !!localStorage.getItem(K_TERM); } catch (e) { return false; } }
+/** Lo que falta por pedir, con su explicación (para la pantalla única). */
+export function permisosQueFaltan() {
+  var pl = _plugin(); if (!pl || typeof pl.alertSettings !== 'function') return Promise.resolve([]);
+  return _mira(pl).then(function(r) { return r ? ORDEN.filter(function(k) { return r[k] === false; }).map(function(k) { return _paso(k); }) : []; });
+}
 var RAPIDO_MS = 400;               // «denegado» antes de esto: Android ya no deja preguntar, se abren sus ajustes
 var ORDEN = ['notifications', 'fullScreen', 'overlay', 'battery'];
 
@@ -46,21 +56,25 @@ function _estilo() {
 }
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; }
 
-function _fila(pl, pasos, vendor, fin) {
+function _fila(pl, pasos, vendor, seguido, fin) {
   _estilo();
   var o = _el('div'); o.id = 'nexo-permisos'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
   document.body.appendChild(o);
-  var i = -1, esperando = false, abiertoEn = 0, reloj = null, turno = 0;
+  var i = -1, enGris = false, esperando = false, abiertoEn = 0, reloj = null, turno = 0;
   function cierra() { clearInterval(reloj); document.removeEventListener('visibilitychange', alVolver); document.removeEventListener('resume', alVolver); o.remove(); fin(); }
   function sigue() {
     if (i >= 0) _apunta(pasos[i]);
-    esperando = false; turno++; i++;
+    esperando = false; enGris = false; turno++; i++;
     if (i >= pasos.length) { cierra(); return; }
     pinta();
   }
   function pinta() {
     var k = pasos[i], d = _paso(k, vendor), c = _el('div', 'pf');
     o.setAttribute('data-paso', k); o.innerHTML = '';
+    if (seguido && !enGris) { // detrás de lo que pregunta Android: qué es, sin botones
+      c.appendChild(_el('div', 'pf-i', d.ic)); c.appendChild(_el('h2', '', d.t)); if (d.como) c.appendChild(_el('p', 'pf-c', d.como));
+      o.appendChild(c); pide(); return;
+    }
     c.appendChild(_el('div', 'pf-n', t('perm_paso', 'Permiso {n} de {m}').replace('{n}', i + 1).replace('{m}', pasos.length)));
     var b = _el('div', 'pf-b'); pasos.forEach(function(x, j) { b.appendChild(_el('i', j <= i ? 'on' : '')); }); c.appendChild(b);
     c.appendChild(_el('div', 'pf-i', d.ic)); c.appendChild(_el('h2', '', d.t)); c.appendChild(_el('p', '', d.p));
@@ -77,7 +91,7 @@ function _fila(pl, pasos, vendor, fin) {
     Promise.resolve(pl.ensureNotificationPermission()).then(function(r) {
       if (n !== turno) return;
       var lento = Date.now() - t0 >= RAPIDO_MS; // contestado en el diálogo de Android, sí o no
-      if (!(r && r.granted === true)) { if (lento) sigue(); else abre(k); return; }
+      if (!(r && r.granted === true)) { if (lento || seguido) sigue(); else abre(k); return; }
       // Permiso dado, pero los avisos de la app pueden estar apagados en el sistema (o Android 12 y anteriores, que no pregunta)
       _mira(pl).then(function(r2) { if (n !== turno) return; if (r2 && r2.notifications === false) abre(k); else sigue(); });
     }).catch(function() { if (n === turno) abre(k); });
@@ -88,7 +102,13 @@ function _fila(pl, pasos, vendor, fin) {
     var n = turno;
     _mira(pl).then(function(r) {
       if (n !== turno || !r) return;
+      var pasado = Date.now() - abiertoEn;
       if (r[pasos[i]] === true) sigue();
+      else if (seguido && !enGris) { // volvió sin permitirlo. El diálogo de la batería no avisa al cerrarse: cuando la pantalla vuelve a ser de Nexbeat
+        if (!(vuelta && pasado > 200) && !(pasado > DIALOGO_MS && (pasos[i] === 'battery' ? document.hasFocus() || pasado > 10000 : document.hasFocus()))) return;
+        if (pasos[i] !== 'overlay') { sigue(); return; }
+        enGris = true; pinta(); gris();
+      }
       else if (vuelta && pasos[i] === 'overlay' && Date.now() - abiertoEn > 200) gris();
     });
   }
@@ -118,9 +138,9 @@ export function permisosEnFila() {
         if (_enLlamada() || pistaTapada() || document.getElementById('nexo-lock')) { setTimeout(espera, 700); return; }
         _mira(pl).then(function(r) {
           var p = faltan(r); if (!p.length) { res(); return; }
-          var v = vendorKey(r.vendor); if (v && p.indexOf('battery') >= 0) p.push('vendor'); // lo que el fabricante esconde aparte
+          var v = vendorKey(r.vendor); if (v && p.indexOf('battery') >= 0 && !_seguido()) p.push('vendor'); // lo que el fabricante esconde aparte
           console.log('[PERMISOS] Se piden una sola vez: ' + p.join(', ')); // i18n-ok: registro
-          _fila(pl, p, v, res);
+          _fila(pl, p, v, _seguido(), res);
         });
       })();
     });
