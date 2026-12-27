@@ -6,7 +6,7 @@
  *  - Se abre al mandar un texto con Bluetooth directo y sin enlace local ya hecho. Ese texto NO espera: sale por Bluetooth.
  *  - El acuerdo va por Bluetooth con los paquetes de los caminos (yq, yk, ya, yn, yx) y k: 'ae'; una versión sin esto no contesta a esa k.
  *  - Se cierra tras SIN_USO_MS sin nada de la app (el latido no cuenta); nunca en llamada ni con una transferencia por él. Al colgar, a los COLGAR_MS.
- *  - Una videollamada sin Wi-Fi ni internet lo abre primero (paraVideo) y sale cuando está listo; si no se monta, no sale. Si se cae a mitad,
+ *  - Una videollamada sin Wi-Fi ni internet lo abre (paraVideo): suena ya por Bluetooth y la imagen entra al estar listo. Si se cae a mitad,
  *    la llamada sigue por Bluetooth y se vuelve a abrir.
  *  - Los archivos por Aware van primero: si uno necesita la radio, el enlace se quita (alTomar); lo que iba por él sigue por Bluetooth.
  */
@@ -15,7 +15,7 @@ import { e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js
 export var AE_SIN_USO_MS = 60000;
 export var AE_MONTAR_MS = 45000;   // de la oferta a la conexión: acuerdo, encontrarse y enlace de datos
 export var AE_COLGAR_MS = 4000;    // tras colgar: lo justo para que salga lo que esperaba
-export var AE_VIDEO_MS = 25000;    // quien toca «Videollamada» no espera más
+export var AE_VIDEO_MS = 25000;    // si en esto no está, se avisa (la llamada sigue con la voz)
 export var AE_ACUSE_MS = 8000;     // sin 'yk' en esto: el otro duerme o no lo entiende
 export var AE_GRANDE_MAL_MS = 600000; // un archivo grande falló por el enlace: los siguientes, por los otros caminos este rato
 var CONTROL = /^\{[^{]{0,80}"type":"(l[pvw]|o[cr]|r[tkqp]|cq|kx)"/; // comprobaciones del enlace y avisos de fondo (rutas, calidad, claves): no son uso (LanHub.fondo, igual)

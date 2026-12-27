@@ -898,7 +898,7 @@ function _startCall(cid, video) {
   var busyWith = [c1.call, c2 && c2.call].filter(Boolean).some(function(c) { return _normId(c.nx) === nx; });
   if (busyWith) { callToast(t('call_already_with', 'Ya estás en una llamada con este contacto'), 3000); return; }
   var lane = c1.call && c2 ? c2 : c1;
-  var go = function() { if (video && lane.videoAbriendo && lane.videoAbriendo(nx)) callToast(t('call_connecting', 'Conectando…'), 4000); lane.start(nx, !!video).catch(function(err) { callToast((err && err.message) || 'Error', 3500); }); };
+  var go = function() { lane.start(nx, !!video).catch(function(err) { callToast((err && err.message) || 'Error', 3500); }); };
   // 01-12 (escalón 3, dueño: «abrir mira, no conecta»): sin nada pendiente dos contactos cercanos no tienen enlace; LLAMAR es quien lo
   // abre (no un parche: sin enlace es lo normal por diseño, §3). 30-11 (dueño: «tocar Llamar sin enlace no hace nada»): sin camino AHORA
   // no se rinde al momento: «Conectando…», se pide el enlace como gesto del usuario (el nativo llama ya si está cerca), se le busca y se
@@ -978,7 +978,7 @@ export function installCallsUi() {
     if ((!st || (st.state === 'ended' && st.reason !== 'upgrade' && st.reason !== 'merged')) && !_enLlamada()) _lockScreenDone(); // F-29
     _onCountChange();
   });
-  window.addEventListener('nexo:callBridge', _onCountChange); // 3217
+  window.addEventListener('nexo:callAviso', function(e) { callToast(e.detail.texto, 5000); }); window.addEventListener('nexo:callBridge', _onCountChange); // F-38, 3217
   window.addEventListener('nexo:gcall', _onCountChange);
   // Abierta por una llamada que ya no está (se cortó antes de abrir): detrás de la pantalla de bloqueo
   setTimeout(function() { if (!_enLlamada()) _lockScreenDone(); }, 8000);

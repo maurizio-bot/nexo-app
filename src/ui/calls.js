@@ -192,7 +192,7 @@ export class Calls {
     var k = /^lan:/.test(link) ? 'lan' : /^p2p:/.test(link) ? 'p2p' : /^net:/.test(link) ? 'net' : 'ble';
     if (c.camino === k) return;
     var antes = c.camino, e = this._ultElegir;
-    c.camino = k;
+    c.camino = k; if (k !== 'ble') c.conImagen = true;
     if (antes === 'lan') c.lanFueraAt = Date.now();
     if (!antes) return;
     c.cambiosCamino = (c.cambiosCamino || 0) + 1;
@@ -213,8 +213,8 @@ export class Calls {
   // Vídeo por Wi-Fi o por internet (por Bluetooth no cabe: solo voz). Permisivo para PODER iniciar la videollamada por
   // internet; los fotogramas de vídeo solo salen cuando el camino los soporta (_videoLinkOk): el audio va enseguida y el
   // vídeo aparece al establecerse Tor directo.
-  // F-38 (dueño 27-12): sin Wi-Fi ni internet con él, la imagen puede ir por un enlace Wi-Fi Aware: se abre y la videollamada sale cuando está
-  // listo. Si no se puede o no se monta, no sale (por Bluetooth no cabe): el aviso de siempre
+  // F-38 (dueño 27-12): sin Wi-Fi ni internet con él, la imagen puede ir por un enlace Wi-Fi Aware: la llamada suena YA por
+  // Bluetooth y la imagen entra en cuanto el enlace está. Si no se puede abrir, no sale; si no se monta, sigue solo la voz y se avisa
   videoAbriendo(nexoId) { var k = this.ble && this.ble.caminos, e = k && k.enlace, nx = _nid(nexoId); return !!e && !this.canVideo(nx) && e.puedeVideo(nx); }
   _abreVideo(nx) {
     var self = this, k = self.ble && self.ble.caminos, e = k && k.enlace;
@@ -247,7 +247,7 @@ export class Calls {
     if (l.indexOf('net:') === 0) return true;
     if (/^(lan|p2p):/.test(l)) return false;
     var c = this.call;
-    return !!(c && c.video && c.nx === _nid(nexoId));
+    return !!(c && c.video && c.conImagen && c.nx === _nid(nexoId)); // F-38: solo si ya hubo imagen de verdad; empezada por Bluetooth, no (dueño 27-12)
   }
   // Cada cuánto una imagen de la cámara: por relés 2 s; por Bluetooth 4 s
   _camSlideMs(link, nx) {
@@ -305,14 +305,16 @@ export class Calls {
     // #222 (dueño 15-11: «solo pueden ser dos llamadas independientes al mismo tiempo»): con dos (contando la de grupo), no
     if (self.ble && typeof self.ble._callCount === 'function' && self.ble._callCount() >= 2) return Promise.reject(new Error(t('call_max_two', 'Ya tienes dos llamadas a la vez. Cuelga una para llamar a alguien más')));
     if (!self._link(nx)) return Promise.reject(new Error(t('call_err_need_near', 'Para llamar hace falta Bluetooth, Wi-Fi o internet con el contacto')));
-    if (video && !self.canVideo(nx)) return self._abreVideo(nx).then(function() { return self.start(nx, true); });
+    var abrir = !!video && !self.canVideo(nx);
+    if (abrir && !self.videoAbriendo(nx)) return Promise.reject(new Error(t('call_err_need_wifi_video', 'Para una videollamada hace falta Wi-Fi o internet (por Bluetooth solo voz)')));
     // Si la llamada va por INTERNET, el único camino en tiempo real es Tor directo (los relés tienen segundos de retraso).
     // Tor ya no corre por defecto (#dueño 01-11: más lento para lo normal); se enciende AQUÍ, bajo demanda, para la llamada.
     var startLink = self._link(nx);
     if (startLink && startLink.indexOf('net:') === 0 && self.ble && self.ble.net && typeof self.ble.net.ensureTor === 'function') self.ble.net.ensureTor();
     var id = 'cl' + Date.now().toString(36) + _hex(4), key = _hex(32);
     self.call = { id: id, nx: nx, dir: 'out', state: 'calling', key: key, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, video: !!video };
-    if (self.ble && self.ble.caminos && self.ble.caminos.enlace) self.ble.caminos.enlace.alMandar(nx); // F-38 (apagado): se abre mientras suena; la llamada va ya por el de hoy
+    if (abrir) self._abreVideo(nx).catch(function(e) { if (self.call && self.call.id === id) _emit('nexo:callAviso', { texto: e.message }); });
+    else if (self.ble && self.ble.caminos && self.ble.caminos.enlace) self.ble.caminos.enlace.alMandar(nx); // F-38 (apagado): se abre mientras suena; la llamada va ya por el de hoy
     _emit(self._ev, self.state());
     if (self.lane === 1) _telecom('out', { to: nx, video: !!video });  // parte 2: la saliente aparece como llamada real del sistema
     console.log('[CALL] Llamando a ' + nx + ' (' + id + ')');
