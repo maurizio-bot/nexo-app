@@ -92,7 +92,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
 
     // F-191 (b): el latido (y el aviso de sueño) aparte de los mensajes; por Tor no: no es la red local
     private val cuenta = proxy == null && bindHost == null
-    private fun nota(t: String, sale: Boolean) { if (cuenta) red.nota(if (t.startsWith("{\"h\":")) "latido" else "local", sale, t.length + 4) }
+    private fun nota(t: String, sale: Boolean, bytes: Int) { if (cuenta) red.nota(if (t.startsWith("{\"h\":")) "latido" else "local", sale, bytes + 4) } // bytes: lo que viaja
 
     private inner class Conn(val socket: Socket, val outbound: Boolean) {
         val out = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), 65536))
@@ -102,6 +102,8 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         @Volatile var graceUntil = 0L
         @Volatile var rtt = -1L
         @Volatile var verified = false
+        @Volatile var corto = false // F-210: entiende las llamadas en binario (LanCorto), lo dijo en su saludo
+        @Volatile var leidos = 0 // bytes del último marco (solo su hilo de lectura)
         @Volatile var adoptedAt = 0L
         // F1 E4 (#28/#36): el otro avisó que se duerme ({"h":3,"z":1}, solo tras comprobar la conexión): plazo largo (DOZE_DEAD_MS)
         @Volatile var peerDoze = false
@@ -112,15 +114,16 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         @Volatile var reloj: () -> Long = { 0L }
         private val lock = java.util.concurrent.locks.ReentrantLock()
         fun write(text: String) {
-            val b = text.toByteArray(Charsets.UTF_8)
+            val b = (if (corto) LanCorto.mete(text) else null) ?: text.toByteArray(Charsets.UTF_8)
             lock.lock(); try { escribeDesde = reloj(); out.writeInt(b.size); out.write(b); out.flush() } finally { escribeDesde = 0L; lock.unlock() }
-            nota(text, true) // ya suelto el candado: contado = se puede volver a escribir
+            nota(text, true, b.size) // ya suelto el candado: contado = se puede volver a escribir
         }
         // F1 E4: el latido no espera detrás de una escritura grande (si hay una en curso, ya salen bytes): false = no se mandó
         fun tryWrite(text: String): Boolean {
             if (!lock.tryLock()) return false
-            try { val b = text.toByteArray(Charsets.UTF_8); out.writeInt(b.size); out.write(b); out.flush() } finally { lock.unlock() }
-            nota(text, true); return true
+            val b = text.toByteArray(Charsets.UTF_8)
+            try { out.writeInt(b.size); out.write(b); out.flush() } finally { lock.unlock() }
+            nota(text, true, b.size); return true
         }
         fun close() { try { socket.close() } catch (e: Exception) {} }
     }
@@ -314,7 +317,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
             try {
                 c.socket.tcpNoDelay = true
                 c.socket.soTimeout = if (proxy != null || bindHost != null) HELLO_TIMEOUT_MS * 6 else HELLO_TIMEOUT_MS
-                val myHello = JSONObject().put("h", 1).put("nx", myId()).toString()
+                val myHello = JSONObject().put("h", 1).put("nx", myId()).toString().dropLast(1) + ",\"b\":1}" // «h» siempre primero (nota)
                 if (c.outbound) c.write(myHello) // quien conecta (ya reconoció la marca de su contacto) saluda primero
                 val input = DataInputStream(BufferedInputStream(c.socket.getInputStream(), 65536))
                 val helloStr = readFrame(input, HELLO_MAX)
@@ -326,6 +329,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                     if (knows?.invoke(nx) == false) throw Exception("saludo de quien no es contacto")
                     c.write(myHello)
                 }
+                c.corto = hello.optInt("b") == 1
                 c.nx = nx
                 c.socket.soTimeout = 0
                 preAuth.remove(c)
@@ -336,9 +340,9 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                     // El tope se mira al llegar el marco. Uno grande de una conexión aún sin comprobar se lee y se tira por partes, sin
                     // reservarlo ni cortar la conexión: la app tampoco lo usaría (lan.js no acepta nada hasta comprobarla).
                     val antes = c.lastRx
-                    val f = readFrame(input, true, { c.lastRx = clock() }) { if (c.verified) MAX_FRAME else UNVERIFIED_FRAME }
+                    val f = readFrame(input, true, { c.lastRx = clock() }, { c.leidos = it }) { if (c.verified) MAX_FRAME else UNVERIFIED_FRAME }
                     if (f == null) { listener.onLog("INFO", "Wi-Fi: marco grande de ${c.nx} antes de comprobar la conexión: descartado"); continue }
-                    c.lastRx = clock(); nota(f, false)
+                    c.lastRx = clock(); nota(f, false, c.leidos)
                     if (f.startsWith("{\"h\":0,")) { c.write("{\"h\":2," + f.substring(7)); continue }
                     // F1 E4: aviso de sueño del otro; solo cuenta de una conexión ya comprobada (un extraño de la red no alarga plazos)
                     // e3: el aviso no es vida (z:1 repetido no alarga el tope de 10 min desde el último byte real); es por socket (Conn)
@@ -421,10 +425,10 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     }
 
     private fun readFrame(input: DataInputStream, max: Int = MAX_FRAME): String =
-        readFrame(input, false, null) { max }!!
+        readFrame(input, false, null, null) { max }!!
     // skip = true: un marco que pasa del tope (pero no del máximo absoluto) se lee y se tira sin reservarlo (null); si no, se cierra
     // vida: F1 E4 — cada bloque leído del cuerpo cuenta como «oído» (un marco grande por Wi-Fi lento no es silencio)
-    private fun readFrame(input: DataInputStream, skip: Boolean, vida: (() -> Unit)?, maxOf: () -> Int): String? {
+    private fun readFrame(input: DataInputStream, skip: Boolean, vida: (() -> Unit)?, leidos: ((Int) -> Unit)?, maxOf: () -> Int): String? {
         val len = input.readInt()
         val max = maxOf()
         if (len < 0 || len > MAX_FRAME || (len > max && !skip)) throw Exception("marco de $len bytes")
@@ -432,6 +436,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         val b = ByteArray(len)
         var off = 0
         while (off < len) { val n = minOf(READ_BLOCK, len - off); input.readFully(b, off, n); off += n; vida?.invoke() }
-        return String(b, Charsets.UTF_8)
+        leidos?.invoke(len)
+        return LanCorto.saca(b)
     }
 }
