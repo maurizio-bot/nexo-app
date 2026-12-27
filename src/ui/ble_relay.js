@@ -28,7 +28,7 @@
 import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, ROUTE_NET_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, HOP_MAX_FILES, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry, passCortes, passEnCurso } from './ble_relay_pass.js'; import { juntaLinea } from '../core/diag/junta_linea.js';
-import { FRENO, URGE_MS } from './ble_relay_freno.js'; import { BATERIA } from './ble_relay_bateria.js'; // F-210
+import { FRENO, URGE_MS } from './ble_relay_freno.js'; import { BATERIA } from './ble_relay_bateria.js'; import { ESPERA } from './ble_relay_espera.js'; // F-210
 import { PASO } from './ble_relay_paso.js'; import { SALTO_GW } from './ble_relay_gw.js'; // F-120, F-150
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
@@ -109,7 +109,7 @@ export class BleRelay {
       // para la malla: si no, un impostor con un kx repetido quedaba como él y sus 'rt'/'rp' y lo que se le daba de paso valían como suyos
       if (_isNx(nx) && ble._linkIdFail && _nid(ble._linkIdFail.get(_mac(key))) === nx) return;
       // Por internet solo si no hay otro enlace listo con ese vecino
-      if (_isNx(nx) && nx !== me && (!out.has(nx) || (_isNetDev(out.get(nx)) && !_isNetDev(key)))) out.set(nx, key);
+      if (_isNx(nx) && nx !== me && (!out.has(nx) || (_isNetDev(out.get(nx)) && !_isNetDev(key)))) { out.set(nx, key); if (!rel.neighbors.has(nx)) rel._enlazo(nx); }
     });
     return out;
   }
@@ -119,11 +119,11 @@ export class BleRelay {
     var self = this, prev = self.neighbors;
     passCortes(self); self._pasoLimpia(); self._pasoLuego(); // F-164 · F-120
     self.neighbors = self._computeNeighbors();
-    var changed = prev.size !== self.neighbors.size;
+    var changed = prev.size !== self.neighbors.size, otro = false; // otro: el mismo vecino por otro camino
     // Un enlace de paso que cae deja de contar (si no, no se volvía a conectar)
     prev.forEach(function(dev, nx) { if (!self.neighbors.has(nx)) { changed = true; self.transient.delete(nx); if (self._adNet) self._adNet.delete(nx); if (!self.routes.has(nx)) self._rtQuita(nx); } }); // F-191: era vecino; si otro lo ofrece, por ahí
     self.neighbors.forEach(function(dev, nx) {
-      if (prev.has(nx)) return;
+      if (prev.has(nx)) { if (prev.get(nx) !== dev) otro = true; return; }
       changed = true;
       // Vecino (de nuevo) conectado que entiende Jump: preguntarle por las búsquedas pendientes
       if (self._entiende(nx)) self.discoveries.forEach(function(d, id) { self._sendRq(id, d, nx, dev); });
@@ -133,7 +133,7 @@ export class BleRelay {
     if (changed) {
       self._scheduleAdvertise(300);
       self._onReachChanged();
-    } else if (self._pasoPistaLista()) self._flushQueue(); // F-120: ya hay enlace con quien esperaba lo suyo
+    } else if (self._pasoPistaLista() || otro) self._flushQueue(); // F-120: ya hay enlace con quien esperaba lo suyo
   }
 
   markCapable(nexoId) {
@@ -501,7 +501,9 @@ export class BleRelay {
     // ese mismo camino (destino + siguiente teléfono) se espera 15 s, 30, 60… hasta 2 min; un camino nuevo se prueba al momento
     var fk = item.dst + '|' + _mac(hop.deviceId), fw = self._hopFail && self._hopFail.get(fk);
     if (self._frenaCola(item, hop, fw)) return; // F-210
-    if (fw && Date.now() < fw.until) {
+    var turno = self._turno(item, hop); if (turno === 'no') return; // la espera de este mensaje, además de la del camino (ble_relay_espera.js)
+    if (fw && fw.at > Date.now()) { clearTimeout(fw.timer); self._hopFail.delete(fk); fw = null; } // la hora del teléfono se atrasó
+    if (turno !== 'ya' && fw && Date.now() < fw.until) {
       if (!fw.timer) fw.timer = setTimeout(function() { fw.timer = null; self._flushQueue(); }, fw.until - Date.now() + 50);
       return;
     }
@@ -544,8 +546,9 @@ export class BleRelay {
       self._sending.delete(sk);
       if (e && e.message === 'datos perdidos') { self._remove(item); return; }
       yieldVariant(self.queue, item); // seguridad 07-12: otra variante del mismo msgId (p. ej. la real tras una falsa) va primero
-      var f = null;
+      var f = null, suya = 0;
       if (item.kind !== 'pkt' || item.reliable) {
+        suya = self._turnoFalla(item, hop);
         self._hopFail = self._hopFail || new Map();
         f = self._hopFail.get(fk) || { n: 0, until: 0, timer: null, at: 0 };
         // 09-12: los que iban en vuelo y fallan juntos (radio saturada) son UN fallo; antes cada uno subía la espera (15 → 30 → 60 s)
@@ -554,7 +557,7 @@ export class BleRelay {
         if (self._hopFail.size > 200) self._hopFail.delete(self._hopFail.keys().next().value);
         if (!hop.direct && hop.via) self.routeFailed(item.dst, hop.via); // seguridad 07-12: ruta que no entrega → otra / difusión
       }
-      console.warn('[JUMP] No se pudo reenviar ' + item.id + ': ' + (e && e.message) + ' (queda en espera' + (f ? '; por este camino otra vez en ' + Math.round((f.until - Date.now()) / 1000) + ' s' : '') + ')');
+      console.warn('[JUMP] No se pudo reenviar ' + item.id + ': ' + (e && e.message) + ' (queda en espera' + (f ? '; por este camino otra vez en ' + Math.round(Math.max(f.until - Date.now(), suya) / 1000) + ' s' : '') + ')');
     });
   }
 
@@ -966,5 +969,5 @@ export class BleRelay {
   _loadQueue() { loadQueue(this); }
 }
 
-Object.assign(BleRelay.prototype, RUTAS_CASTIGO, RQ_FRENO, PASO, SALTO_GW, BATERIA, FRENO);
+Object.assign(BleRelay.prototype, RUTAS_CASTIGO, RQ_FRENO, PASO, SALTO_GW, BATERIA, FRENO, ESPERA);
 export function createRelay(ble) { return new BleRelay(ble); }
