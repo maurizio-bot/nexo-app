@@ -16,22 +16,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Al cerrar y abrir la app, ya no se vuelven a bajar los mensajes que tu teléfono ya tenía: menos datos y batería.
 - Si dos personas se agregan casi al mismo tiempo, a las dos les aparece la aceptación.
+- Durante una llamada, lo que se mueve detrás y no se ve ya no gasta batería.
 </es-419>
 <it-IT>
 - Quando chiudi e riapri l'app, non si riscaricano più i messaggi che il telefono aveva già: meno dati e batteria.
 - Se due persone si aggiungono quasi insieme, l'accettazione appare a entrambe.
+- Durante una chiamata, ciò che si muove dietro e non si vede non consuma più batteria.
 </it-IT>
 <en-US>
 - When you close and reopen the app, messages your phone already had are no longer downloaded again: less data and battery.
 - If two people add each other at almost the same time, both now see the acceptance.
+- During a call, anything moving behind it that you can't see no longer uses battery.
 </en-US>
 <pt-BR>
 - Ao fechar e abrir o app, as mensagens que seu celular já tinha não são baixadas de novo: menos dados e bateria.
 - Se duas pessoas se adicionam quase ao mesmo tempo, a aceitação aparece para as duas.
+- Durante uma chamada, o que se move atrás e não aparece já não gasta bateria.
 </pt-BR>
 <fr-FR>
 - Quand tu fermes et rouvres l'app, les messages que ton téléphone avait déjà ne sont plus retéléchargés : moins de données et de batterie.
 - Si deux personnes s'ajoutent presque en même temps, l'acceptation apparaît chez les deux.
+- Pendant un appel, ce qui bouge derrière sans être vu ne consomme plus de batterie.
 </fr-FR>
 <!-- /APK -->
 
