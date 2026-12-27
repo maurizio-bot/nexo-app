@@ -121,7 +121,7 @@ internal fun NexoBlePlugin.sendMessageImpl(call: PluginCall) {
         // MTU negociado: el JS ajusta el tamaño de los trozos de archivos (ble_ack.js)
         val mtu = negotiatedMtu[macNorm] ?: 23
         if (result.sent) {
-            call.resolve(JSObject().put("sent", true).put("mode", result.mode).put("deviceId", rawDeviceId).put("mtu", mtu).put("left", result.left).put("hasta", result.hasta))
+            call.resolve(JSObject().put("sent", true).put("mode", result.mode).put("deviceId", rawDeviceId).put("mtu", mtu).put("left", result.left).put("hasta", result.hasta).put("atraso", result.atraso))
         } else {
             // v2729: solo pasa con la cola de escritura llena (el mensaje entero no cabe). "Ocupado": la app lo
             // reintenta en un momento. Antes se aparcaba en la cola de pendientes (solo se vaciaba al reconectar)
@@ -182,6 +182,7 @@ internal fun NexoBlePlugin.sendChunkedOrSingle(macNorm: String, rawDeviceId: Str
     val chunks = Utf8Split.split(message, maxBytes)
     val msgId = writeMsgCounter.incrementAndGet()
     val t0 = System.currentTimeMillis()
+    var atraso = 0L
     synchronized(queue) {
         // (un mensaje más grande que la cola entera entra cuando está vacía: si no, esperaría para siempre)
         if (queue.isNotEmpty() && queue.size + chunks.size > MAX_QUEUE_SIZE) {
@@ -194,11 +195,12 @@ internal fun NexoBlePlugin.sendChunkedOrSingle(macNorm: String, rawDeviceId: Str
         val rank = if (!urgent) 0 else if (WritePacing.isReceipt(message)) WritePacing.RANK_RECEIPT else WritePacing.RANK_LP
         var at = if (urgent) WritePacing.rankedIndex(queue.map { it.msgId }, queue.map { it.rank }, rank) else WritePacing.insertIndex(queue.map { it.isHigh }, true)
         chunks.forEach { queue.add(at, WriteQueueItem(macNorm, rawDeviceId, it, msgId, key = key, t0 = t0, n = chunks.size, rank = rank)); at++ }
+        atraso = WritePacing.atraso(queue.map { it.isHigh }, queue.map { it.t0 }, t0)
         gattClients[macNorm]?.let { g -> PrioridadBtHome.trafico(g, 0, PrioridadBt.esGrande(message), queue.sumOf { it.bytes?.size ?: it.chunk.length }) } // F-210
     }
     // La cola se procesa solo en el hilo principal (los callbacks de Android también llegan ahí)
     mainHandler.post { processWriteQueue(macNorm) }
-    return SendResult(true, "queued")
+    return SendResult(true, "queued", atraso = atraso)
 }
 
 // === FIX F0: Pacing diferenciado server vs client ===

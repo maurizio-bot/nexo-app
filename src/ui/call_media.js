@@ -166,7 +166,7 @@ export function createCallMedia(opts) {
   var CAM_SLIDE_LONG = 240, CAM_SLIDE_Q = 0.4, CAM_SLIDE_MS = 2000;
   var wantCamSlides = typeof opts.wantCamSlides === 'function' ? opts.wantCamSlides : function() { return false; };
   var camSlideMs = typeof opts.camSlideMs === 'function' ? opts.camSlideMs : function() { return CAM_SLIDE_MS; }; // 3058: por Bluetooth, 4 s
-  var camSlideAt = 0;
+  var camSlideAt = 0, camVa = -1; // camVa: por dónde va el <video> de mi cámara (si avanza, la cámara está viva aunque aún no toque mandar imagen)
   var slideAt = 0, slideNew = false, slideId = 0, slideCanvas = null, slideSending = false, slidesIn = new Map(), lastSlideAt = 0;
   var vstats = window.NEXO_callVideoStats = { sent: 0, keys: 0, decoded: 0, bytes: 0, frames: 0, keyReq: 0, encErr: 0, decErr: 0 };
   window.NEXO_callAudioStats = { samples: 0, seconds: 0, energy: 0 }; // por llamada
@@ -597,7 +597,7 @@ export function createCallMedia(opts) {
   }
   // Por relés (y, 3058, por Bluetooth en una videollamada): una imagen pequeña de la cámara cada camSlideMs()
   function camSlideTick() {
-    var now = Date.now();
+    var now = Date.now(), va = localV && localV.currentTime; if (va !== camVa) { camVa = va; lastFrameAt = now; }
     if (!camOn || slideSending || !localV || localV.readyState < 2 || typeof opts.onSlidePacket !== 'function' || now - camSlideAt < (Number(camSlideMs()) || CAM_SLIDE_MS)) return;
     camSlideAt = now;
     var bytes = null;
@@ -611,7 +611,7 @@ export function createCallMedia(opts) {
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     } catch (e) { bytes = null; }
     if (!bytes || bytes.length < 100 || bytes.length > SLIDE_MAX) return;
-    lastFrameAt = now; vstats.camSlides = (vstats.camSlides || 0) + 1;
+    if (typeof va !== 'number') lastFrameAt = now; vstats.camSlides = (vstats.camSlides || 0) + 1;
     sendSlide(bytes);
   }
   function sendSlide(bytes) {

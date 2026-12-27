@@ -1,0 +1,58 @@
+/**
+ * voz_bt.js — la voz de la llamada por Bluetooth cuando el enlace no da para tanto (lejos, o con varios enlaces a la vez).
+ * Cada paquete de voz (40 ms) es una escritura, y salen ~22 por segundo. Con menos hueco que ese, la cola del teléfono crecía sin tope: a los 40 s
+ * el otro oía con 12 s de retraso, y nadie avisaba ni soltaba nada. Ahora el nativo dice cuánto lleva esperando lo primero de la cola (`atraso`) y:
+ *  - sin atraso, como siempre: cada paquete según sale, con sus tramas repetidas;
+ *  - con la cola esperando, se juntan 6 tramas (120 ms) por escritura y sin repetir ninguna (el Bluetooth ya reenvía lo que se pierde): ~8 por segundo;
+ *  - si ni así, se deja vaciar la cola y se suelta la voz vieja: se oye algún corte, pero lo que se oye es de ahora.
+ * Solo el formato 3 (lleva el índice de cada trama); lo demás pasa tal cual.
+ */
+export var JUNTA_MS = 150, SUELTA_MS = 500, CALMA_MS = 5000, TRAMAS = 6, ESPERA_MAX_MS = 1000;
+
+function _lee(b) { // [3, n, índice (4 B), {largo (2 B), trama}…] → { ini, tramas } o null
+  if (!b || b[0] !== 3 || b.length < 6) return null;
+  var ini = ((b[2] << 24) | (b[3] << 16) | (b[4] << 8) | b[5]) >>> 0, o = 6, tramas = [];
+  for (var i = 0; i < b[1]; i++) {
+    if (o + 2 > b.length) return null;
+    var n = (b[o] << 8) | b[o + 1]; o += 2;
+    if (o + n > b.length) return null;
+    tramas.push(b.subarray(o, o + n)); o += n;
+  }
+  return { ini: ini, tramas: tramas };
+}
+function _arma(ini, tramas) {
+  var t = 6; tramas.forEach(function(f) { t += 2 + f.length; });
+  var b = new Uint8Array(t), o = 6;
+  b.set([3, tramas.length, (ini >>> 24) & 255, (ini >>> 16) & 255, (ini >>> 8) & 255, ini & 255]);
+  tramas.forEach(function(f) { b[o] = f.length >> 8; b[o + 1] = f.length & 255; b.set(f, o + 2); o += 2 + f.length; });
+  return b;
+}
+
+export function crearVozBt() {
+  var junta = false, malAt = 0, noAntes = 0, fin = -1, ini = 0, pend = [], me;
+  me = {
+    soltadas: 0, // tramas de voz vieja que no salieron
+    /** Lo que dijo el nativo al encolar: ms que lleva esperando lo primero de la cola. Un nativo que no lo dice: nada cambia. */
+    atraso: function(ms, now) {
+      if (typeof ms !== 'number' || !(ms >= 0)) return;
+      if (ms >= JUNTA_MS) { junta = true; malAt = now; } else if (junta && now - malAt >= CALMA_MS) junta = false;
+      noAntes = ms >= SUELTA_MS ? now + Math.min(ESPERA_MAX_MS, ms - JUNTA_MS) : 0;
+    },
+    apretado: function() { return junta; },
+    /** Un paquete de voz del micrófono: devuelve lo que sale ahora, o null si espera al siguiente. */
+    mete: function(b, now) {
+      var p = _lee(b);
+      if (!p) return b;
+      var f = p.ini + p.tramas.length, cont = fin >= 0 && f > fin && p.ini <= fin;
+      if (!cont) pend = []; // el primero, o la cuenta empezó de nuevo
+      if (!pend.length) ini = cont ? fin : p.ini;
+      pend = pend.concat(p.tramas.slice(cont ? fin - p.ini : 0)); fin = f;
+      if (!junta) return pend.length > p.tramas.length ? me.saca() : (pend = [], b);
+      if (now < noAntes) { var de = pend.length - TRAMAS; if (de > 0) { pend = pend.slice(de); ini += de; me.soltadas += de; } return null; }
+      return pend.length >= TRAMAS ? me.saca() : null;
+    },
+    /** Lo que esperaba, para que salga ya (la llamada cambió de camino); null si nada. */
+    saca: function() { var r = pend.length ? _arma(ini, pend) : null; pend = []; return r; }
+  };
+  return me;
+}
