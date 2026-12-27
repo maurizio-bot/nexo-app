@@ -34,6 +34,7 @@ import { blockMenuLabel, openBlockSheet, blockedListHtml, paintBlockedList } fro
 import { blockedIds } from './bloqueo.js';
 import { welcomeGuide } from './welcome_guide.js';
 import { copiaAjustes } from './cuenta_inicio.js'; // Fénix fase 3 (06-12)
+import { borrarInternetHtml, borrarInternetPon } from './borrar_internet.js';
 import { nameGate, displayNameLocked, nombreQueda, myDisplayName } from './display_name.js'; import { avisaNombre } from './nombre_corrige.js'; // D-12 // 05-12: sin nombre elegido, se pone aquí (una vez)
 import { fenixPinSetup, fenixAvisosRender as _renderFenixAvisos, fenixPinEsperaTexto } from './fenix_aviso_ui.js'; // Fénix fase 3: PIN, aviso tras recuperar y «No fue él»
 import { fenixPreguntaAjustes } from './fenix_pregunta_ui.js';
@@ -406,6 +407,7 @@ function _openSettings(fromProfile) {
     card('📲', t('prof_change_phone', 'Cambiar de teléfono'), '<div class="nx-sub">' + t('prof_change_phone_sub', 'Con los dos teléfonos en el mismo Wi-Fi: en el nuevo, «Traer mi cuenta»; en este, «Pasar mi cuenta» y lee su código. Pasa todo (contactos, chats, fotos, grupos) y este queda vacío.') + '</div>' +
       '<button id="nexo-move-send" class="nx-btn">' + t('prof_move_send', 'Pasar mi cuenta a un teléfono nuevo') + '</button>' +
       '<button id="nexo-move-receive" class="nx-btn">' + t('prof_move_receive', 'Traer mi cuenta de otro teléfono') + '</button>') +
+    borrarInternetHtml(card) +
     '</div>' +
     '<div class="nx-set-pane" data-sec="diag">' +
     // #dueño 05-11: volver a ver la guía de bienvenida (welcome_guide.js) cuando se quiera
@@ -531,6 +533,7 @@ function _openSettings(fromProfile) {
   };
   try { aboutBind(sheet); } catch (eAb) {}
   try { copiaAjustes(sheet); } catch (eCo) {}
+  try { borrarInternetPon(sheet); } catch (eBi) {}
   { var wB = sheet.querySelector('#nexo-show-welcome'); if (wB) wB.onclick = function() { sheet.remove(); welcomeGuide({ force: true }); }; }
   var dcB = sheet.querySelector('#nexo-diag-copy');
   if (dcB) dcB.onclick = function() {
