@@ -449,7 +449,7 @@ internal fun NexoBlePlugin.netBgConfigImpl(call: PluginCall) {
 internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
     // 03-12: sin escucha viva (el proceso murió y la app arranca en frío) lo guardado en disco se recoge igual
     relevoRecoge() // antes de leer: lo que entre después cuenta como no recogido
-    val ent = try { netBgShared?.let { NetBgOido.paraApp(it) } } catch (e: Exception) { null } // F-215: lo guardado y hasta dónde oyó a cada relé
+    val ent = try { NetBgOido.paraApp(netBg()) } catch (e: Exception) { null } // F-215: lo guardado y hasta dónde oyó a cada relé (F-226: también la escucha del proceso que murió)
     val tanda = try { ent?.tanda ?: NetForApp.daFile((appCtx ?: activity.applicationContext).filesDir) } catch (e: Exception) { NetForApp.Tanda(emptyList()) }
     val arr = JSArray()
     for (s in tanda.evs) arr.put(s)

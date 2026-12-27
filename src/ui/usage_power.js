@@ -14,7 +14,7 @@
  * Perillas de prueba: window.NEXO_POWER_NOW (reloj), window.NEXO_POWER_SAMPLE_MS.
  */
 import { usoToma, usoLinea, usoActToma, usoPersonaToma } from '../core/diag/uso_datos.js';
-import { redToma, lecturaToma, gastoResta, gastoSuma, gastoLineas } from '../core/diag/uso_red.js'; // F-191 (b)
+import { redToma, lecturaToma, gastoResta, gastoSuma, gastoLineas, redMovil } from '../core/diag/uso_red.js'; // F-191 (b)
 import { versionSuma, versionLineas, versionBuild } from '../core/diag/gasto_version.js'; // 26-12: el gasto de esta versión contra la anterior
 import { fondoResta, fondoSuma, fondoLinea } from './usage_fondo.js'; // F-32
 var CC_MAX_MA = 5000, CC_CHECK_PCT = 3; // D2: más de 5 A de media no es un teléfono; el cuadre con el % solo en tramos de ≥ 3 puntos
@@ -87,6 +87,7 @@ export function powerLines(key) {
     if (d.no > 0) dp.push('otra red ' + _mb(d.no)); // i18n-ok: texto para el desarrollador
     out.push('datos de NEXO: ' + _mb(nt) + ' (' + dp.join(' · ') + ')' + (d.act > 0 ? ' · de actualizaciones de la app ' + _mb(d.act) : '')); // i18n-ok: texto para el desarrollador
     var ul = usoLinea(d.mu, d.nm || 0, _mb); if (ul) out.push(ul); // F-82: en qué se van los datos móviles
+    var rm = redMovil(d, d.nm || 0, _mb); if (rm) out.push(rm); // F-226: y por qué causa, en megas
   }
   return out;
 }

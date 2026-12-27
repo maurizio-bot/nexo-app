@@ -20,9 +20,14 @@ export function redRele(r, trama, sale) {
   try {
     if ((r && r.gw) || typeof trama !== 'string') return;
     var n = trama.length, buz = n > 2000 && (trama.slice(0, 700).indexOf(BLOB) >= 0 || trama.slice(-700).indexOf(BLOB) >= 0);
-    redNota(buz ? 'buzon' : 'rele_app', sale, 0, n);
+    redNota(buz ? 'buzon' : 'rele_app', sale, 0, n); if (trama.slice(0, 7) === '["AUTH"') _suma(acu, 'rele_app_id', _paq(n), n);
   } catch (e) {}
 }
+// F-226 (27-12): qué parte de lo de los relés no es un mensaje nuevo: identificarse, la copia de otro relé, y lo atrasado que se vuelve a bajar al
+// reconectar y se tira. Va dentro de lo del relé: no se suma. Las del nativo (rele_*), NetBg.kt y WsClient.kt.
+var PARTES = { id: 'identificaciones', cop: 'copias de otro relé', rep: 'atrasado repetido', buz: 'archivos' }; // i18n-ok: texto para el desarrollador
+/** Un sobre que un relé manda y ya se tenía. `vivo`: en vivo; si no, de lo guardado que se pidió al conectar */
+export function redRepe(r, vivo, bytes) { if (!(r && r.gw)) _suma(acu, vivo ? 'rele_app_cop' : 'rele_app_rep', _paq(bytes), bytes); }
 /** Un paquete del respaldo o de voz que va por los relés: su trama ya se contó en ellos; se dice aparte y no se suma. Por el internet de otro, no */
 export function redDentro(clase, bytes) {
   try { var n = window.bleInterface && window.bleInterface.net; if (n && typeof n.gwOnly === 'function' && n.gwOnly()) return; } catch (e) {}
@@ -65,6 +70,17 @@ function _cpu(o, que) {
   if (!o || !(o.ms >= 60000)) return '';
   var hs = Object.keys(o.h).sort(function(a, b) { return o.h[b] - o.h[a]; }).slice(0, tope);
   return que + ' ' + _t(o.cpu) + ' en ' + _rato(o.ms) + (hs.length ? ' (' + hs.map(function(n) { return n + ' ' + _t(o.h[n]); }).join(', ') + ')' : '');
+}
+/** F-226: los megas de los datos móviles por causa. mu = uso_datos.js (la actualización la baja Android); total = los del día según Android */
+export function redMovil(d, total, mb) {
+  var c = ((d.r || {}).m || {}).c || {}, act = (d.mu || {}).actualizacion || 0, suma = 0, ks = Object.keys(CAUSAS).filter(function(n) { return !LOCALES[n] && c[n] && c[n][1] > 0; }).map(function(n) { return [n, c[n][1]]; });
+  if (!(total > 0) || !ks.length) return '';
+  if (act > 0) ks.push(['app', act]);
+  ks.sort(function(a, b) { return b[1] - a[1]; }); ks.forEach(function(x) { suma += x[1]; });
+  return 'datos móviles por causa: ' + ks.map(function(x) { // i18n-ok: texto para el desarrollador
+    var ps = Object.keys(PARTES).filter(function(p) { return c[x[0] + '_' + p] && c[x[0] + '_' + p][1] > 0; });
+    return CAUSAS[x[0]] + ' ' + mb(x[1]) + (ps.length ? ' (' + ps.map(function(p) { return PARTES[p] + ' ' + mb(c[x[0] + '_' + p][1]); }).join(', ') + ')' : '');
+  }).join(' · ') + (total > suma ? ' · resto ' + mb(total - suma) : ''); // i18n-ok: texto para el desarrollador
 }
 /** Las líneas del día */
 export function gastoLineas(d, mb) {

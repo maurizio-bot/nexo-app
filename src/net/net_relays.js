@@ -1,5 +1,5 @@
 import { BLOB_KIND, CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_SILENT_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event, UP_MS } from './net_link_shared.js';
-import { redRele } from '../core/diag/uso_red.js'; import { medAbre, medCierra, medAuth, medLimite, medRed, medLatido } from './net_medida.js'; // F-85 paso 1: solo cuenta
+import { redRele, redRepe } from '../core/diag/uso_red.js'; import { medAbre, medCierra, medAuth, medLimite, medRed, medLatido } from './net_medida.js'; // F-85 paso 1: solo cuenta
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { PRES_KIND } from './net_pres.js';
 import { NO_NET_AFTER_MS } from './net_link_shared.js';
@@ -829,7 +829,7 @@ export const netRelays = {
     try { m = JSON.parse(data); } catch (e) { return; }
     if (!Array.isArray(m)) return;
     // 3128 (diagnóstico S24 3067: 66 MB en 17 min sin saber de dónde): lo que llega de cada relé y cuánto era REPETIDO (ya visto)
-    if (m[0] === 'EVENT' && m[2] && typeof m[2].id === 'string') { rx.all.ev++; if (this.seen && this.seen.has(m[2].id)) { rx.all.dup++; rx.all.dupBytes += len; rx.one.dupBytes += len; } }
+    if (m[0] === 'EVENT' && m[2] && typeof m[2].id === 'string') { rx.all.ev++; if (this.seen && this.seen.has(m[2].id)) { rx.all.dup++; rx.all.dupBytes += len; rx.one.dupBytes += len; redRepe(r, r.liveSub === r.sub, len); } }
     // Fase B (2969): respuestas a una bajada por id (fetchEvents) — van a su recolector, no al buzón
     if (r.fetches && typeof m[1] === 'string' && r.fetches.has(m[1])) {
       var fj = r.fetches.get(m[1]);
