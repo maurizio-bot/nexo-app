@@ -68,6 +68,34 @@ class LanHubLatidoTest {
         }
     }
 
+    // F-226 (dueño 27-12: «Busca en qué se va esa tercera parte del Wi-Fi»): el diagnóstico dice si el latido va espaciado y, si no, por qué
+    @Test fun diceSiVaEspaciadoYPorQueNo() {
+        val (a, c, p) = conDormido(false); val (o, _) = p; fun n(k: String) = c.latido()[k] ?: 0L
+        vuelta(a, c, o, ida = 500); assertEquals(1L, n("sinmed")); t += 4_000; vuelta(a, c, o); assertEquals(1L, n("esp"))
+        t += 1_000; a.send(o.nx, "{}"); o.lee(); t += 3_000; vuelta(a, c, o, ida = 1_500); assertEquals(1L, n("curso")); t += 4_000; vuelta(a, c, o, ida = 40); assertEquals(1L, n("lento"))
+        o.manda("""{"h":3,"z":0}"""); espera("despertó") { !a.isDozing(o.nx) }; t += 4_000; vuelta(a, c, o); assertEquals(1L, n("vista"))
+        assertEquals(5L, n("v")); assertEquals(5L, n("n")); assertEquals(4L, n("dorm")); assertEquals(4L, n("rn")); assertTrue(n("rt") in 2_000L..4_000L, "ida y vuelta: ${n("rt")}"); o.s.close(); a.stop()
+    }
+    // F-226: lo de Tor (con proxy o solo para dentro del teléfono) no se contaba: aparte, y no como red local
+    @Test fun loDeTorSeCuentaAparte() {
+        val c = CuentaRed(); val lo = java.net.InetAddress.getByName("127.0.0.1"); val a = LanHub({ "nxaaaaaaaa" }, Rec(), 4_000L, 30_000L, null, lo, clock = { t }, autoPing = false, red = c)
+        val o = Otro(Socket(lo, a.start())); espera("conexión") { a.isUp(o.nx) }; a.markVerified(o.nx); a.tick(t, 4_000); o.lee()
+        assertTrue((c.foto()["tor"]?.get(0) ?: 0L) >= 2L, "${c.foto().keys}"); assertNull(c.foto()["latido"]); assertTrue(c.latido().isEmpty()); o.s.close(); a.stop()
+    }
+
+    // F-226 (banco con dos teléfonos dormidos, 27-12): con el que contesta en 300-800 ms preguntaban LOS DOS, y salían 33 marcos por minuto en vez de 19.
+    // Si el que abrió la conexión ya pregunta, el que espera no pregunta también; si deja de preguntar, se nota igual de pronto
+    @Test fun conUnDormidoLentoNoPreguntanLosDos() {
+        val (a, c, p) = listo(true); val (o, r) = p; vuelta(a, c, o, ida = 500); var preguntas = 0; var peor = 0L
+        fun pregunta() { val x = latidos(c, 2); o.manda("""{"h":0,"ts":$t}"""); assertEquals("""{"h":2,"ts":$t}""", o.lee()); espera("contado") { latidos(c, 2) > x } }
+        repeat(37) { pregunta(); repeat(2) { t += if (it == 0) 2_500 else 4_000; peor = maxOf(peor, a.quality().single().third); if (vuelta(a, c, o, ida = 300L + 100 * (preguntas % 6))) preguntas++ }; t += 1_500; peor = maxOf(peor, a.quality().single().third) } // 5 minutos: él, cada 8 s
+        println("F-226: contesta en 300-800 ms y ya pregunta él: $preguntas preguntas de más en 5 min; lo más callado, $peor ms"); assertTrue(preguntas <= 12, "$preguntas preguntas de más en 5 min"); assertTrue(peor <= 12_000L)
+        // deja de preguntar pero sigue ahí (se durmió del todo): se le pregunta antes de los 12 s; y si se fue, malo a los 12 s y cerrado a los 30, como siempre
+        pregunta(); val seFue = t; var primera = -1L; var malo = -1L; t -= 1_500
+        while (r.down.isEmpty()) { t += 4_000; if (vuelta(a, c, o, contesta = false) && primera < 0) primera = t - seFue; if (malo < 0 && a.idleApp(o.nx) > 12_000L) malo = t - seFue; if (t - seFue > 11 * 60_000L) fail("no se cierra") }
+        assertTrue(primera in 1..12_000L, "primera pregunta a los $primera ms"); assertTrue(malo in 12_000L..16_000L, "malo a los $malo ms"); println("F-226: se va: se le pregunta a los $primera ms, malo a los $malo, cerrado a los ${t - seFue}"); o.s.close(); a.stop()
+    }
+
     // El contacto se va del Wi-Fi: a la vista (hoy) y detrás, con la misma vuelta; se vaya cuando se vaya, detrás no se nota más tarde
     // F-38 (dueño 27-12): por la red de Wi-Fi Aware, el mismo latido espaciado
     @Test fun porWifiAwareTambienSeEspacia() {

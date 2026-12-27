@@ -95,7 +95,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
 
     // F-191 (b): el latido (y el aviso de sueño) aparte de los mensajes; por Tor no: no es la red local
     private val cuenta = proxy == null && bindHost == null
-    private fun nota(t: String, sale: Boolean, bytes: Int) { if (cuenta) red.nota(if (t.startsWith("{\"h\":")) "latido" else "local", sale, bytes + 4) } // bytes: lo que viaja
+    private fun nota(t: String, sale: Boolean, bytes: Int) { red.nota(if (!cuenta) "tor" else if (t.startsWith("{\"h\":")) "latido" else "local", sale, bytes + 4) } // bytes: lo que viaja · F-226: lo de Tor, aparte
 
     private inner class Conn(val socket: Socket, val outbound: Boolean) {
         val out = DataOutputStream(BufferedOutputStream(socket.getOutputStream(), 65536))
@@ -113,6 +113,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         @Volatile var peerDoze = false
         @Volatile var pendingDoze = false // CAMBIOS (b): su z:1 llegó antes de comprobarlo; cuenta al comprobarlo (markVerified)
         @Volatile var lastPing = 0L
+        @Volatile var oidoPing = -1L // F-226: cuándo preguntó él por última vez
         @Volatile var lastTx = 0L // F-191 (b) 2: último mensaje mandado; sin oír nada después = hay algo en curso
         @Volatile var escribeDesde = 0L // F-26: desde cuándo hay una escritura en curso (hora del hub; 0 = ninguna)
         @Volatile var reloj: () -> Long = { 0L }
@@ -216,6 +217,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
             if (slept && quiet > dead - grace) c.graceUntil = maxOf(c.graceUntil, now + grace)
             if (quiet > dead && now >= c.graceUntil) { listener.onLog("INFO", "${c.nx} sin respuesta en ${quiet / 1000} s${if (c.peerDoze) " (dormido)" else ""}: se cierra"); drop(c, "silencio ${quiet / 1000} s"); false } else true
         }
+        if (cuenta && vivos.isNotEmpty()) { red.late("v"); vivos.forEach { apunta(it, now) } }
         vivos.forEach { c ->
             // F-26: mientras conteste (oculto pero despierto), el latido de siempre; callado, cada minuto (no despertarlo cada 4 s)
             if (c.peerDoze && now - c.lastRx > deadMs && now - c.lastPing < DOZE_PING_MS) return@forEach
@@ -231,10 +233,27 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
      * contacto se va se nota igual de pronto. Una versión vieja sigue preguntando cada 4 s y se le contesta: no corta.
      */
     private fun espaciado(c: Conn): Boolean = ((dozing || c.peerDoze) && c.verified || siempreDuerme) && c.rtt in 0..RTT_SANO_MS && c.ida <= RTT_SANO_MS && c.lastTx <= c.lastRx // (en el servicio sin la app nadie comprueba)
+    // F-226: solo cuenta. esp = espaciado; si no, el porqué: vista (los dos a la vista), sinver (sin comprobar), sinmed (sin medir aún), lento (más de 1 s),
+    // curso (algo mandado y sin oír nada después); callado = dormido que no contesta, cada minuto
+    private fun apunta(c: Conn, now: Long) {
+        red.late("n"); if (c.peerDoze) red.late("dorm"); if (dozing) red.late("yo")
+        if (c.rtt >= 0) { red.late("rn"); red.late("rt", c.rtt); if (c.ida > RTT_LENTO_MS) red.late("r250") }
+        red.late(when {
+            c.peerDoze && now - c.lastRx > deadMs -> "callado"
+            espaciado(c) -> "esp"
+            !dozing && !c.peerDoze && !siempreDuerme -> "vista"
+            !c.verified && !siempreDuerme -> "sinver"
+            c.rtt < 0 -> "sinmed"
+            c.rtt > RTT_SANO_MS || c.ida > RTT_SANO_MS -> "lento"
+            else -> "curso"
+        })
+    }
     private fun toca(c: Conn, now: Long): Boolean {
         if (!espaciado(c)) return true
         // F-210: a la vista y el otro dormido, cada pregunta lo despierta y él no puede preguntar: una vuelta sí y otra no
-        return now - c.lastRx >= (if (!dozing && !siempreDuerme || c.outbound || c.rtt > RTT_LENTO_MS || c.ida > RTT_LENTO_MS) pingMs * 3 / 2 else pingMs * 2) || now - c.lastPing >= MEDIR_MS
+        // F-226: con uno lento preguntaban los dos (33 marcos por minuto en vez de 19, medido): mientras el que abrió ya pregunte, el que espera no
+        val lento = (c.rtt > RTT_LENTO_MS || c.ida > RTT_LENTO_MS) && !(c.oidoPing >= 0 && now - c.oidoPing <= pingMs * 3)
+        return now - c.lastRx >= (if (!dozing && !siempreDuerme || c.outbound || lento) pingMs * 3 / 2 else pingMs * 2) || now - c.lastPing >= MEDIR_MS
     }
 
     // F1 E4 (#28/#36): este teléfono pasa a segundo plano (z = true) o vuelve (false). Con la CPU dormida el latido no sale y el otro
@@ -348,7 +367,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                     val f = readFrame(input, true, { c.lastRx = clock() }, { c.leidos = it }) { if (c.verified) MAX_FRAME else UNVERIFIED_FRAME }
                     if (f == null) { listener.onLog("INFO", "Wi-Fi: marco grande de ${c.nx} antes de comprobar la conexión: descartado"); continue }
                     c.lastRx = clock(); nota(f, false, c.leidos)
-                    if (f.startsWith("{\"h\":0,")) { c.write("{\"h\":2," + f.substring(7)); continue }
+                    if (f.startsWith("{\"h\":0,")) { c.oidoPing = c.lastRx; c.write("{\"h\":2," + f.substring(7)); continue }
                     // F1 E4: aviso de sueño del otro; solo cuenta de una conexión ya comprobada (un extraño de la red no alarga plazos)
                     // e3: el aviso no es vida (z:1 repetido no alarga el tope de 10 min desde el último byte real); es por socket (Conn)
                     if (f.startsWith("{\"h\":3,")) {

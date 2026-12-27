@@ -6,7 +6,7 @@
  * por cada MTU bytes, sin los acuses que pone la red: lo que falta hasta el total de Android es «resto».
  */
 var MTU = 1400, BLOB = '"kind":1064'; // el de net_link_shared.js (los trozos del buzón de archivos)
-var CAUSAS = { latido: 'latido de la red local', local: 'mensajes por la red local', busca: 'buscar en la red local', directo: 'archivos de teléfono a teléfono', rele_app: 'relés de la app', rele: 'relés del nativo', prestado: 'internet prestado', buzon: 'buzón de archivos', app: 'actualizaciones', llamada: 'llamadas' }; // i18n-ok: texto para el desarrollador
+var CAUSAS = { latido: 'latido de la red local', local: 'mensajes por la red local', busca: 'buscar en la red local', directo: 'archivos de teléfono a teléfono', rele_app: 'relés de la app', rele: 'relés del nativo', prestado: 'internet prestado', buzon: 'buzón de archivos', app: 'actualizaciones', llamada: 'llamadas', tor: 'mensajes por Tor' }; // i18n-ok: texto para el desarrollador
 var DENTRO = { respaldo: 'respaldo', llamadas: 'llamadas' }; // i18n-ok: texto para el desarrollador
 var LOCALES = { latido: 1, local: 1, busca: 1, directo: 1 }; // siempre por Wi-Fi, aunque la red del teléfono sean los datos (un Wi-Fi sin internet)
 var acu = {}, tope = 6, lecturas = 0;
@@ -45,11 +45,32 @@ export function gastoResta(p, c) {
     var o = (a.red || {})[n] || [], b = m.red[n], d = [0, 1, 2, 3].map(function(i) { return _crece(o[i], b[i], nuevo); });
     if (d[0] + d[2] > 0) r.red[n] = [d[0] + d[2], d[1] + d[3], d[0]];
   });
+  if (m.lat) { r.lat = {}; Object.keys(m.lat).forEach(function(n) { var x = _crece((a.lat || {})[n], m.lat[n], nuevo); if (x > 0) r.lat[n] = x; }); } // F-226
   if (typeof c.ptx === 'number' && typeof p.ptx === 'number') { r.e = _crece(p.ptx, c.ptx, false); r.r = _crece(p.prx, c.prx, false); }
   return r;
 }
-/** Suma un rato al día: el procesador, a la vista o detrás; los paquetes, a su red ('wifi' | 'movil' | 'otra'). `app` = redToma() */
-export function gastoSuma(d, g, vista, red, app) {
+// F-226 (dueño 27-12: «Busca en qué se va esa tercera parte del Wi-Fi»): el «resto» del Wi-Fi por horas junto a lo que puede causarlo: cuántos teléfonos
+// hay en el Wi-Fi local, su ida y vuelta, si el latido va espaciado (y si no, por qué: LanHub.apunta) y si Tor está encendido
+var LAT = ['v', 'n', 'rn', 'rt', 'esp', 'vista', 'lento', 'curso', 'callado', 'sinmed', 'sinver', 'dorm'];
+var NOESP = { vista: 'los dos a la vista', lento: 'más de 1 s', curso: 'algo en curso', callado: 'dormido que no contesta', sinmed: 'sin medir', sinver: 'sin comprobar' }; // i18n-ok: texto para el desarrollador
+function _resto(t) { return t ? t.e + t.r - Object.keys(t.c).reduce(function(s, n) { return s + (CAUSAS[n] ? t.c[n][0] : 0); }, 0) : 0; }
+function _hora(d, g, h, tor, tot, resto) {
+  var o = (d.hw || (d.hw = {}))[h] || (d.hw[h] = [0, 0, 0, 0].concat(LAT.map(function() { return 0; }))); // total, resto, ms, ms con Tor, y LAT
+  o[0] += tot; o[1] += resto; o[2] += g.ms; if (tor) o[3] += g.ms; LAT.forEach(function(k, i) { o[4 + i] += (g.lat || {})[k] || 0; });
+}
+function _horas(hw) {
+  var hs = Object.keys(hw || {}).filter(function(h) { return hw[h][1] >= 100; }).sort(function(a, b) { return hw[b][1] - hw[a][1]; }).slice(0, 8).sort(function(a, b) { return a - b; });
+  if (!hs.length) return '';
+  return 'resto del Wi-Fi por horas: ' + hs.map(function(h) { // i18n-ok: texto para el desarrollador
+    var o = hw[h], L = {}, pc = function(x, t) { return Math.round(100 * x / t) + ' %'; }; LAT.forEach(function(k, i) { L[k] = o[4 + i]; });
+    var no = Object.keys(NOESP).filter(function(k) { return L[k] >= L.n / 100 && L[k] > 0; }).sort(function(a, b) { return L[b] - L[a]; });
+    return h + ' h ' + Math.round(o[1]) + ' de ' + Math.round(o[0]) + ' (' + (L.n > 0 ? (Math.round(10 * L.n / L.v) / 10).toString().replace('.', ',') + ' en el Wi-Fi local, dormidos ' + pc(L.dorm, L.n) + (L.rn ? ', ida y vuelta ' + Math.round(L.rt / L.rn) + ' ms' : '') + ', latido espaciado ' + pc(L.esp, L.n) + // i18n-ok: texto para el desarrollador
+      (no.length ? '; si no: ' + no.map(function(k) { return NOESP[k] + ' ' + pc(L[k], L.n); }).join(', ') : '') : 'nadie en el Wi-Fi local') + '; Tor ' + (o[3] > 0 ? pc(o[3], o[2]) + ' del rato' : 'no') + ')'; // i18n-ok: texto para el desarrollador
+  }).join(' · ');
+}
+/** Suma un rato al día: el procesador, a la vista o detrás; los paquetes, a su red ('wifi' | 'movil' | 'otra'). `app` = redToma(); hora y Tor: F-226 */
+export function gastoSuma(d, g, vista, red, app, hora, tor) {
+  var w0 = (d.r || {}).w, tot0 = w0 ? w0.e + w0.r : 0, res0 = _resto(w0);
   var c = d.c || (d.c = {}), l = vista ? 'v' : 'a', o = c[l] || (c[l] = { ms: 0, cpu: 0, h: {} });
   o.ms += g.ms; o.cpu += g.cpu; Object.keys(g.h).forEach(function(n) { o.h[n] = (o.h[n] || 0) + g.h[n]; });
   var k = red === 'wifi' ? 'w' : red === 'movil' ? 'm' : 'o', dia = d.r || (d.r = {}), de = function(x) { return dia[x] || (dia[x] = { e: 0, r: 0, c: {} }); }, t = de(k);
@@ -58,6 +79,7 @@ export function gastoSuma(d, g, vista, red, app) {
     if (LOCALES[n] && k !== 'w') { u = de('w'); u.e += y[2]; u.r += y[0] - y[2]; t.e = Math.max(0, t.e - y[2]); t.r = Math.max(0, t.r - (y[0] - y[2])); }
     _suma(u.c, n, y[0], y[1]);
   }); });
+  var w = dia.w; if (hora !== undefined && w && w.e + w.r > tot0) _hora(d, g, hora, tor, w.e + w.r - tot0, _resto(w) - res0);
 }
 function _t(ms) { return ms >= 60000 ? Math.round(ms / 60000) + ' min' : Math.round(ms / 1000) + ' s'; }
 function _rato(ms) { return ms >= 3600000 ? (Math.round(ms / 360000) / 10).toString().replace('.', ',') + ' h' : _t(ms); }
@@ -77,5 +99,6 @@ export function gastoLineas(d, mb) {
     var resto = t.e + t.r - ks.reduce(function(s, n) { return s + t.c[n][0]; }, 0);
     out.push('paquetes por ' + x[1] + ': enviados ' + t.e + ', recibidos ' + t.r + ks.map(function(n) { return ' · ' + CAUSAS[n] + ' ' + t.c[n][0] + ' (' + mb(Math.max(0, t.c[n][1])) + ')'; }).join('') + (resto > 0 ? ' · resto ' + resto : '') + (ds.length ? ' · de los relés: ' + ds.map(function(n) { return DENTRO[n] + ' ' + t.c[n][0] + ' (' + mb(t.c[n][1]) + ')'; }).join(', ') : '')); // i18n-ok: texto para el desarrollador
   });
+  var hs = _horas(d.hw); if (hs) out.push(hs);
   return out;
 }
