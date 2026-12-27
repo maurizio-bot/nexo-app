@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si te equivocas, ya puedes cancelar una solicitud que mandaste.
+- Si saliste de un grupo y te vuelven a invitar, te llega la solicitud igual que la primera vez.
+</es-419>
+<it-IT>
+- Se sbagli, ora puoi annullare una richiesta che hai inviato.
+- Se sei uscito da un gruppo e ti invitano di nuovo, ricevi la richiesta come la prima volta.
+</it-IT>
+<en-US>
+- If you make a mistake, you can now cancel a request you sent.
+- If you left a group and are invited again, you get the request just like the first time.
+</en-US>
+<pt-BR>
+- Se você errar, agora pode cancelar uma solicitação que enviou.
+- Se você saiu de um grupo e convidarem você de novo, a solicitação chega como da primeira vez.
+</pt-BR>
+<fr-FR>
+- En cas d'erreur, tu peux maintenant annuler une demande envoyée.
+- Si tu as quitté un groupe et qu'on t'invite à nouveau, tu reçois la demande comme la première fois.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3948 (F-38, SEG-T; 27-12-2026)
+<es-419>
 - Videollamada sin internet ni red Wi-Fi: si están cerca y los teléfonos lo permiten, se conectan entre ellos.
 - Suena de inmediato; si el video no se logra, la llamada sigue con voz y te avisa.
 - Si cierras la app con una foto a medio respaldar, termina al volver a abrirla.
@@ -38,9 +63,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Ça sonne tout de suite ; si la vidéo échoue, l'appel continue en voix et te prévient.
 - Si tu fermes l'app avec une photo à moitié sauvegardée, elle finit à la réouverture.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3946 (D-19, foto con segunda copia detrás; 27-12-2026)
 <es-419>
