@@ -3,7 +3,7 @@
 //  T1  8 s de videollamada, mirando cada 25 ms: ninguna animación de debajo corre ni un momento. PORQUÉ: el reloj de la llamada reescribe cada
 //      segundo las mismas clases de su pantalla y el freno (freno_vista.js) lo tomaba por «se está quitando»: soltaba lo de debajo ~0,4 s cada segundo
 //  T2  al minimizar, el círculo gira; al volver a la llamada, se para     T3  al colgar, gira otra vez y al mismo paso que si no hubiera parado
-//  T4  cuadros que salen a la pantalla: a lo más uno por imagen recibida y 4 más (reloj y textos)
+//  T4  cuadros que saca la página: a lo más uno por imagen recibida y 4 más (reloj y textos). Mi miniatura es un vídeo y saca los suyos aparte
 // Uso: node zona.js llamadatapa.js
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -33,7 +33,7 @@ const T0 = Date.now(), r = {}, paso = {}, ya = (k) => { paso[k] = Math.round((Da
     return { miradas: n, corre, quien: q, s: (performance.now() - t) / 1000, imagenes: window.NEXO_callVideoStats.decoded - v0, hay: document.getAnimations().filter((a) => a.animationName === 'nxEnvGira').length };
   });
   const fin = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok)); await cdp.send('Tracing.end'); await fin;
-  const pid = evs.find((e) => e.name === 'SOY_A').pid; // un suceso con principio (b) y final (e): se cuenta una vez
+  const pid = evs.find((e) => e.name === 'SOY_A').pid; // cada cuadro trae principio (b) y final (e): se cuenta una vez
   m.cuadros_s = +(evs.filter((e) => e.pid === pid && e.ph === 'b' && e.name === 'SubmitCompositorFrameToPresentationCompositorFrame').length / m.s).toFixed(1); m.imagenes_s = +(m.imagenes / m.s).toFixed(1); r.m = m;
   r.T1 = r.espera && r.activa && m.miradas > 100 && m.hay > 0 && m.corre === 0;
   r.T4 = m.imagenes_s > 8 && m.cuadros_s > 0 && m.cuadros_s <= m.imagenes_s + 4;
