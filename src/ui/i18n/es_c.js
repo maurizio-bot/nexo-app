@@ -188,4 +188,8 @@ export default {
   find_uwb_back: "Detrás de ti",
   find_uwb_hint_dir: "Lleva el teléfono derecho, como para tomar una foto.",
   find_uwb_hint_m: "Gira despacio y mira si baja la distancia.",
+  env_canc_q: "¿Cancelar la solicitud a {name}?",
+  env_canc_s: "Si aún no la contesta, también desaparece de su teléfono.",
+  env_canc_si: "Cancelar solicitud",
+  env_canc_ok: "Solicitud cancelada.",
 };

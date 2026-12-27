@@ -177,4 +177,8 @@ export default {
   find_uwb_back: "A bayanka",
   find_uwb_hint_dir: "Riƙe wayar a tsaye, kamar za ka ɗauki hoto.",
   find_uwb_hint_m: "Juya a hankali ka ga ko nisan yana raguwa.",
+  env_canc_q: "A soke buƙatar da ka tura wa {name}?",
+  env_canc_s: "Idan bai amsa ba tukuna, za ta ɓace daga wayarsa ma.",
+  env_canc_si: "Soke buƙata",
+  env_canc_ok: "An soke buƙatar.",
 };

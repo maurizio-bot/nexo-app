@@ -187,4 +187,8 @@ export default {
   find_uwb_back: "뒤쪽",
   find_uwb_hint_dir: "사진을 찍을 때처럼 휴대폰을 똑바로 드세요.",
   find_uwb_hint_m: "천천히 돌면서 거리가 줄어드는지 보세요.",
+  env_canc_q: "{name}님에게 보낸 요청을 취소할까요?",
+  env_canc_s: "아직 답하지 않았다면 상대방 휴대폰에서도 사라져요.",
+  env_canc_si: "요청 취소",
+  env_canc_ok: "요청을 취소했어요.",
 };

@@ -187,4 +187,8 @@ export default {
   find_uwb_back: "Phía sau bạn",
   find_uwb_hint_dir: "Giữ điện thoại thẳng đứng như khi chụp ảnh.",
   find_uwb_hint_m: "Xoay người từ từ và xem khoảng cách có giảm không.",
+  env_canc_q: "Hủy yêu cầu gửi đến {name}?",
+  env_canc_s: "Nếu người đó chưa trả lời, yêu cầu cũng biến mất khỏi điện thoại của họ.",
+  env_canc_si: "Hủy yêu cầu",
+  env_canc_ok: "Đã hủy yêu cầu.",
 };

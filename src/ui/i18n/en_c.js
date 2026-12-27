@@ -187,4 +187,8 @@ export default {
   find_uwb_back: "Behind you",
   find_uwb_hint_dir: "Hold the phone upright, as if taking a photo.",
   find_uwb_hint_m: "Turn slowly and see if the distance goes down.",
+  env_canc_q: "Cancel the request to {name}?",
+  env_canc_s: "If they haven't answered it yet, it also disappears from their phone.",
+  env_canc_si: "Cancel request",
+  env_canc_ok: "Request canceled.",
 };
