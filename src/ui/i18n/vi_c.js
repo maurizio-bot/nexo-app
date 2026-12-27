@@ -173,18 +173,4 @@ export default {
   bg_av_1: "Email và số điện thoại không phải là tài khoản của bạn: tài khoản nằm trên điện thoại của bạn và bạn có thể dùng Nexbeat mà không cần chúng. Chúng tôi cũng không yêu cầu hay tải lên danh bạ của bạn.",
   bg_av_2: "Email dùng để xác minh với Google rằng đó là bạn. Số điện thoại dùng để bạn bè và người thân tìm thấy bạn.",
   bg_av_3: "Người đã có email hoặc số điện thoại của bạn có thể tìm bạn và chỉ thấy tên và ảnh của bạn. Bạn có thể ngừng xuất hiện bất cứ lúc nào trong Cài đặt.",
-  // F-104: la señal
-  senal_aviso: "Ba người trở lên đã gắn cờ tài khoản này. Hãy xác nhận đó là ai trước khi chấp nhận.",
-  senal_hoy: "Tài khoản tạo hôm nay",
-  senal_dia: "Tài khoản tạo 1 ngày trước",
-  senal_dias: "Tài khoản tạo {n} ngày trước",
-  senal_nose: "Không rõ có tài khoản từ khi nào",
-  senal_com0: "Không có liên hệ chung",
-  senal_com1: "1 liên hệ chung",
-  senal_com: "{n} liên hệ chung",
-  senal_si: "Chặn và gắn cờ",
-  senal_no: "Chỉ chặn",
-  senal_nota: "Nếu bạn cũng gắn cờ và có ba người làm vậy, ai nhận được lời mời từ người này sẽ thấy cảnh báo. Không cho biết ai đã gắn cờ. Chỉ bạn mới gỡ được cờ của mình.",
-  senal_quitara: "Cờ của bạn cũng sẽ được gỡ.",
-  senal_quito: "Đã gỡ cờ của bạn.",
 };

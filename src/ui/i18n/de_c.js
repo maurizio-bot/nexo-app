@@ -173,18 +173,4 @@ export default {
   bg_av_1: "Deine E-Mail und deine Nummer sind nicht dein Konto: Dein Konto liegt auf deinem Handy und du kannst Nexbeat ohne sie nutzen. Wir fragen auch nicht nach deiner Kontaktliste und laden sie nicht hoch.",
   bg_av_2: "Mit deiner E-Mail wird über Google geprüft, dass du es bist. Über deine Nummer können dich deine Freunde und Menschen, die dir nahestehen, finden.",
   bg_av_3: "Wer deine E-Mail oder deine Nummer schon hat, kann dich suchen und sieht nur deinen Namen und dein Foto. In den Einstellungen kannst du jederzeit festlegen, dass du nicht mehr erscheinst.",
-  // F-104: la señal
-  senal_aviso: "Drei oder mehr Personen haben dieses Konto gemeldet. Prüfe, wer es ist, bevor du annimmst.",
-  senal_hoy: "Konto heute erstellt",
-  senal_dia: "Konto vor 1 Tag erstellt",
-  senal_dias: "Konto vor {n} Tagen erstellt",
-  senal_nose: "Unbekannt, seit wann das Konto besteht",
-  senal_com0: "Keine gemeinsamen Kontakte",
-  senal_com1: "1 gemeinsamer Kontakt",
-  senal_com: "{n} gemeinsame Kontakte",
-  senal_si: "Blockieren und melden",
-  senal_no: "Nur blockieren",
-  senal_nota: "Wenn du das Konto auch meldest und drei Personen das tun, sieht jeder, der eine Anfrage davon bekommt, einen Hinweis. Es wird nicht gesagt, wer gemeldet hat. Nur du kannst deine Meldung zurücknehmen.",
-  senal_quitara: "Deine Meldung wird auch zurückgenommen.",
-  senal_quito: "Deine Meldung wurde zurückgenommen.",
 };

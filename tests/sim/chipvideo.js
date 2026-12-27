@@ -125,7 +125,7 @@ global.setTimeout = (f, ms) => pon(f, ms); global.setInterval = (f, ms) => pon(f
       const ord = (d) => P.pide.filter((x) => x[0] >= d).map((x) => x[1]).filter((x, i, l) => !i || x !== l[i - 1]).join(), nueva = () => { P.pide = []; P.hz = 120; P.no = ''; P.sorda = false; marcas.clear(); document.visibilityState = 'visible'; };
       const linea = () => dice(/Pantalla por turnos/);
       let L = await llama(), t0 = L.A.calls.call.startedAt; await pasa(110000);
-      ok('P1_sin_chip', (await M.callCodecs()) === 'ulaw' && chips().length === 0 && /^(0,)?1$/.test(bytes(L.A, 0, ahora)) && L.A.v.length > 1000, [await M.callCodecs(), chips().length]);
+      ok('P1_sin_chip', (await M.callCodecs()) === 'ulaw,vcol' && chips().length === 0 && /^(0,)?1$/.test(bytes(L.A, 0, ahora)) && L.A.v.length > 1000, [await M.callCodecs(), chips().length]);
       ok('P2a_empieza_normal', P.pide.length === 0, P.pide);
       await pasa(20000); ok('P2b_a_los_2_min_60', P.pide.length === 2 && ord(0) === '60' && P.pide.every((x) => x[0] - t0 >= 119000 && x[0] - t0 <= 122000) /* el otro empezó a contar hasta medio segundo antes */, P.pide.map((x) => [x[0] - t0, x[1]]));
       // P3: deja de verse de cada manera
@@ -162,7 +162,7 @@ global.setTimeout = (f, ms) => pon(f, ms); global.setInterval = (f, ms) => pon(f
     await pasa(120000);
     ok('C2e_turno_chip_otra_vez', bytes(L.A, t0 + 241000, t0 + 259000) === '2,3', bytes(L.A, t0 + 241000, t0 + 259000));
     ok('C2f_se_abre_lo_que_llega', decs.length >= 6 && decs.every((d) => d.mal === 0) && decs.reduce((a, d) => a + d.ok, 0) >= L.A.v.length + L.B.v.length - 40, [decs.map((d) => [d.ok, d.mal]), L.A.v.length + L.B.v.length]);
-    ok('C2g_se_pregunta_una_vez', pedidos > 0 && encs.length > 0 && (await M.callCodecs()) === 'ulaw,h264', await M.callCodecs());
+    ok('C2g_se_pregunta_una_vez', pedidos > 0 && encs.length > 0 && (await M.callCodecs()) === 'ulaw,h264,vcol', await M.callCodecs());
     // C11: el registro de esos ~4,3 min en calma, por teléfono
     const tandas = reg.filter((l) => /\[CALL\] \d+ s: voz enviada/.test(l[1])).map((l) => Math.round((l[0] - t0) / 1000)).sort((a, b) => a - b);
     ok('C11a_una_tanda_por_minuto', tandas.length >= 8 && tandas.length <= 12, tandas);
@@ -210,7 +210,7 @@ global.setTimeout = (f, ms) => pon(f, ms); global.setInterval = (f, ms) => pon(f
     // C9: sin chip en este teléfono (arranque nuevo: se vuelve a preguntar)
     S.chipEnc = false; global.VideoEncoder = class extends VEnc { static isConfigSupported(c) { return VEnc.isConfigSupported(c); } };
     const co = await M.callCodecs(); L = await llama(); await pasa(10000);
-    ok('C9_sin_chip_no_se_anuncia', co === 'ulaw' && L.activos() && L.A.v.length > 100 && chips().length === 0, [co, L.A.v.length]); await L.cuelga();
+    ok('C9_sin_chip_no_se_anuncia', co === 'ulaw,vcol' && L.activos() && L.A.v.length > 100 && chips().length === 0, [co, L.A.v.length]); await L.cuelga();
   } catch (e) { fallos.push('EXC ' + (e && e.stack)); }
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   olog('CHIPVIDEO ' + JSON.stringify(r)); process.exit(fallos.length ? 1 : 0);

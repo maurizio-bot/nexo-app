@@ -174,18 +174,4 @@ export default {
   bg_av_1: "Tu correo y tu número no son tu cuenta: tu cuenta vive en tu teléfono y puedes usar Nexbeat sin ellos. Tampoco pedimos ni subimos tu lista de contactos.",
   bg_av_2: "Tu correo sirve para comprobar, con Google, que eres tú. Tu número sirve para que tus amigos y personas cercanas te encuentren.",
   bg_av_3: "Quien ya tenga tu correo o tu número puede buscarte y ver solo tu nombre y tu foto. Puedes dejar de aparecer cuando quieras en Ajustes.",
-  // F-104: la señal
-  senal_aviso: "Tres personas o más señalaron esta cuenta. Confirma quién es antes de aceptar.",
-  senal_hoy: "Cuenta creada hoy",
-  senal_dia: "Cuenta creada hace 1 día",
-  senal_dias: "Cuenta creada hace {n} días",
-  senal_nose: "No se sabe desde cuándo tiene cuenta",
-  senal_com0: "Sin contactos en común",
-  senal_com1: "1 contacto en común",
-  senal_com: "{n} contactos en común",
-  senal_si: "Bloquear y señalar",
-  senal_no: "Solo bloquear",
-  senal_nota: "Si además señalas y lo hacen tres personas, quien reciba una solicitud suya verá un aviso. No se dice quién señaló. Solo tú puedes quitar tu señal.",
-  senal_quitara: "También se quitará tu señal.",
-  senal_quito: "Se quitó tu señal.",
 };

@@ -165,18 +165,4 @@ export default {
   bg_av_1: "Imèl ou ak nimewo w se pa kont ou: kont ou sou telefòn ou, epi ou ka sèvi ak Nexbeat san yo. Nou pa mande lis kontak ki sou telefòn ou ni nou pa voye l okenn kote.",
   bg_av_2: "Imèl ou sèvi pou verifye, ak Google, se ou menm vre. Nimewo w sèvi pou zanmi w ak moun pwòch ou yo jwenn ou.",
   bg_av_3: "Moun ki gen imèl ou oswa nimewo w deja ka chèche w epi wè sèlman non ou ak foto w. Ou ka sispann parèt nenpòt lè nan Paramèt.",
-  // F-104: la señal
-  senal_aviso: "Twa moun oswa plis make kont sa a. Konfime ki moun li ye anvan ou aksepte.",
-  senal_hoy: "Kont kreye jodi a",
-  senal_dia: "Kont kreye sa gen 1 jou",
-  senal_dias: "Kont kreye sa gen {n} jou",
-  senal_nose: "Yo pa konnen depi kilè li gen kont",
-  senal_com0: "Pa gen kontak an komen",
-  senal_com1: "1 kontak an komen",
-  senal_com: "{n} kontak an komen",
-  senal_si: "Bloke epi make",
-  senal_no: "Bloke sèlman",
-  senal_nota: "Si ou make l tou epi twa moun fè sa, nenpòt moun ki resevwa yon demann nan men li ap wè yon avètisman. Yo pa di ki moun ki make. Se ou sèl ki ka retire mak ou.",
-  senal_quitara: "Mak ou ap retire tou.",
-  senal_quito: "Mak ou retire.",
 };

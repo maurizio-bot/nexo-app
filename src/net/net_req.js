@@ -1,11 +1,10 @@
 // Métodos de NetLink: el BUZÓN DE SOLICITUDES (alta por ID, ronda 2779; sellado y firmas, seguridad 07-12 y 3247). Salen de net_link.js
 // (dueño 15-11: archivos de tamaño manejable) y se unen a la clase como sus métodos normales (_mixNetLink).
 import { _nid, _cat, _utf8, _day, _reqScalar, _reqTagPub, _unb64, _reqAesKey, _rnd, _b64, _event, KIND, TTL_MSG } from './net_link_shared.js';
-import { e2eIdentidadDesde, e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
+import { e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { aSuBuzon } from './gw_paso.js'; // F-124
 import { SOLICITUD_DIAS } from '../core/solicitud_dias.js';
-import { ponExtra, leeExtra } from '../core/senal/vale.js'; import { pideFecha } from '../core/senal/servicio.js'; import { senalRepasa } from '../core/senal/senalar.js'; import { valeFalta, valeNoSalio, valeSale, valesPendientes } from '../ui/senal_vale.js'; // F-104
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
 // D1 (diag. 3479/3483 «Sin clave pública» con NET bueno; diseño docs/diseños_grandes/D1_kx_net.md r2): la clave pública por el buzón de
 // solicitudes. 'kq' = te doy la mía y pido la tuya; 'kx' = la respuesta. Firmada y ligada al destino (kx|from|to|pk|ts|nonce), ±10 min,
@@ -163,25 +162,21 @@ export const netReq = {
     // SEG-E: la firma de todo (nombre incluido), antes de quitar nada: si viene y no cuadra, alguien la tocó por el camino: fuera
     var f3 = o.sg3 !== undefined;
     if (f3 && !(typeof o.sg3 === 'string' && _canon(o.sg3) && (await _reqSigOk(o, this.me(), _req3Text, o.sg3)))) { console.warn('[REQ] ' + from + ': el nombre o los datos no son los que firmó: descartada'); return; }
-    // F-104: el vale va con su firma aparte (sg4). Si viene y no cuadra, lo tocaron: fuera, y la buena entra cuando llegue
-    var x4 = o.t === 'req' || o.t === 'acc' ? await leeExtra(o, this.me(), sealed) : null;
-    if (x4 === false) { console.warn('[REQ] ' + from + ': su vale no es el que firmó: descartada'); return; } // i18n-ok: registro
     var sgOk = sigOk && idk, nowSg = Date.now();
     var fr = false;
     if (sgOk && !_sgFresh(o.ts, nowSg)) { sgOk = false; fr = true; console.warn('[REQ] ' + from + ': firma fuera de 7 d (o ts futuro): a la bandeja a mano (cuenta vieja) o descartada (idk)'); } // S21
-    var sgKey = sgOk ? _sgKey(o, this.me()) : '', sgKey4 = sgKey && x4 ? sgKey + '4' : '', sgKey3 = sgKey && f3 ? sgKey + '3' : '';
-    if (sgKey3 && !sgKey4 && _sgSeen(sgKey + '4')) sgKey3 = ''; // ya entró la entera: esta copia es la misma con menos
+    var sgKey = sgOk ? _sgKey(o, this.me()) : '', sgKey3 = sgKey && f3 ? sgKey + '3' : '';
     // (SEG-E: la firmada entera pasa aunque antes llegara una copia sin esa firma: trae el nombre de verdad)
-    if (sgOk && _sgSeen(sgKey) && (sgKey4 ? _sgSeen(sgKey4) : (!sgKey3 || _sgSeen(sgKey3)))) { console.warn('[REQ] ' + from + ': solicitud/aceptación repetida (misma firma): se ignora'); return; } // S21
+    if (sgOk && _sgSeen(sgKey) && (!sgKey3 || _sgSeen(sgKey3))) { console.warn('[REQ] ' + from + ': solicitud/aceptación repetida (misma firma): se ignora'); return; } // S21
     // S8 (P-12): sin sellar no cuentan tel./correo/código/secreto (los manda solo una build vieja y cualquiera los lee)
     // (lo firmado se guarda tal cual llegó, sic/sis, solo para re-comprobar la firma al aceptar: nunca da «aceptó tu invitación»)
     var sic = typeof o.ic === 'string' ? o.ic : '', sis = typeof o.is === 'string' ? o.is : '';
     if (!sealed) { delete o.ph; delete o.em; delete o.ic; delete o.is; }
     if (this.ble && typeof this.ble._onNetRequest === 'function') {
-      var entro = this.ble._onNetRequest({ fr: fr, n3: f3, n4: !!x4, va: (x4 && x4.va) || null, mc: (x4 && x4.mc) || null, sd: (x4 && x4.sd) || null, id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
+      var entro = this.ble._onNetRequest({ fr: fr, n3: f3, id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
         is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, sgK: sigOk && !fr && _sgFresh(o.ts, nowSg), idk: idk, sgv: sgOk ? o.sg : '', sic: sgOk ? sic : '', sis: sgOk ? sis : '', ts: Number(o.ts) || 0 });
       if (entro === false) return; // frenada por ir muy seguida: no cuenta como vista
-      if (sgKey4 || sgKey3) _sgNote(sgKey4 || sgKey3, o.ts, Date.now()); // una sola: con el vale, la suya vale por las dos
+      if (sgKey3) _sgNote(sgKey3, o.ts, Date.now());
       if (sgOk) _sgNote(sgKey, o.ts, Date.now()); // S21: solo tras entregarla a la bandeja (si _onNetRequest falla, el reintento pasa)
     }
   },
@@ -271,11 +266,6 @@ export const netReq = {
     }
     payload.sl = 1; // «sé abrir lo sellado»
     try { var sg = await e2eSign(_utf8(_reqSigText(payload, to))); if (sg) payload.sg = _b64(sg); var sg3 = await e2eSign(_utf8(_req3Text(payload, to))); if (sg3) payload.sg3 = _b64(sg3); } catch (e) {}
-    // F-104: sin sellar la abre quien sepa el ID: sin vale ni marcas. Una aceptación lo lleva solo si mi solicitud salió sin él (senal_vale.js)
-    var ble = this.ble, vale = !!sealTo && (payload.t === 'req' || (payload.t === 'acc' && !!ble && valeFalta(ble, to)));
-    if (payload.t === 'req' || vale) await ponExtra(payload, to, { clave: sealTo, mc: payload.t === 'req' && sealTo && this.comunMarcas ? this.comunMarcas(to, payload.ts) : '' });
-    vale = vale && !!payload.x4 && !!ble; if (extra && extra.vale && !vale) throw new Error('no se pudo hacer el vale'); // iba solo para eso
-    if (vale) valeSale(ble, to);
     var b64;
     payload.to = to; // va dentro del sellado: quien lo abre comprueba que era para él
     if (sealTo) b64 = await e2eSealAnon(sealTo, JSON.stringify(payload));
@@ -287,9 +277,6 @@ export const netReq = {
       b64 = _b64(_cat(iv, ct));
     }
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64);
-    var salio; try { salio = await this._publish(aSuBuzon(ev)); } catch (e) { if (vale) valeNoSalio(ble, to); throw e; } if (vale) valeSale(ble, to, true);
-    return salio;
+    return this._publish(aSuBuzon(ev));
   },
-  // F-104: mi sello de fecha, si aún no lo tengo, y las señales que toque poner o quitar
-  senalPide() { senalRepasa(this).catch(function() {}); valesPendientes(this.ble); return pideFecha(this, e2eMyPublicKey(), e2eIdentidadDesde()); },
 };

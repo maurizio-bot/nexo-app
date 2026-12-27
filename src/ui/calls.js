@@ -17,6 +17,7 @@ import { t } from './i18n.js';
 import { ocultoMudo, ocultosListos } from './chats_ocultos.js'; // D-11
 import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino va la llamada lo decide el mando único
 import { createCallP2P } from './call_p2p.js';
+import { crearVozBt } from './voz_bt.js'; // la voz por un Bluetooth que no da para tanto
 import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo veo en miniatura
 import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
@@ -241,7 +242,7 @@ export class Calls {
   }
   // Cada cuánto una imagen de la cámara: por relés 2 s; por Bluetooth 4 s
   _camSlideMs(link, nx) {
-    if (!link || String(link).indexOf('net:') !== 0) return 4000;
+    if (!link || String(link).indexOf('net:') !== 0) return this.call && this.call.vozBt && this.call.vozBt.apretado() ? 12000 : 4000; // sin hueco, la voz va primero
     var n = this.ble && this.ble.net; // F-76 (c): sin directa, una por segundo si los relés la aguantan
     return n && nx && typeof n.relesHolgados === 'function' && n.relesHolgados(nx) ? 1000 : 2000;
   }
@@ -671,7 +672,7 @@ export class Calls {
     return (c.rttMs != null ? ', ida y vuelta de la voz ' + c.rttMs + ' ms' : '') + (partes.length ? ', mandado ' + partes.join(', ') : ''); // i18n-ok: texto del diagnóstico
   }
 
-  _sendPacket(bytes, kind) {
+  _sendPacket(bytes, kind, ya) {
     var self = this, c = self.call;
     if (!c || c.state !== 'active' || !c.cryptoKey) return;
     // Ronda 2768: la voz del otro llega por Bluetooth → la mía también (su Wi-Fi pudo caerse sin cierre limpio). E4: salvo que el Wi-Fi
@@ -688,6 +689,9 @@ export class Calls {
     }
     c.seeking = false;
     if (kind !== 'v') self._notaCamino(c, String(link)); // E4 (la imagen sigue a la voz; sola no cuenta)
+    var porBt = !/^(lan|net|p2p):/.test(String(link)), vbt = porBt ? c.vozBt || (c.vozBt = crearVozBt()) : c.vozBt;
+    if (!kind && porBt) { bytes = vbt.mete(bytes, now); if (!bytes) return; }
+    else if (!kind && vbt && !ya) { var resto = vbt.saca(); if (resto) self._sendPacket(resto, '', true); } // cambió de camino: lo que esperaba, primero
     if (!c.netTrouble && /^(net|p2p):/.test(String(link))) c.netTrouble = true; // 3156: por internet: aguanta más un corte
     // #dueño 01-11 (P1): el VÍDEO va por Wi-Fi (lan:) y por INTERNET cuando es Tor DIRECTO (net.via==='tor'). Por relés NO
     // (15 fps los inundaría y llegaría con segundos de retraso = inservible) ni por Bluetooth (no cabe). El audio sigue por
@@ -715,7 +719,7 @@ export class Calls {
         link = self._link(c.nx); if (!link || String(link).indexOf('p2p:') === 0) return;
       }
       var tx = enTexto(); cuenta(tx);
-      return self.ble._sendMessageNative(link, tx, null);
+      return self.ble._sendMessageNative(link, tx, null).then(function(r) { if (porBt && r) vbt.atraso(r.atraso, Date.now()); });
     }).catch(function() {});
   }
 

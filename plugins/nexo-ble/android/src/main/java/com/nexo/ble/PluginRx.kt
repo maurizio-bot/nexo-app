@@ -94,6 +94,9 @@ private fun NexoBlePlugin.processReceivedBytesLocked(deviceId: String, value: By
     if (value.isNotEmpty()) LinkHost.heard(if (source == "gatt_server") "s" else "c", normalizeMac(deviceId), linkNow())
     if (value.isNotEmpty()) { lastRxAt[normalizeMac(deviceId)] = System.currentTimeMillis(); if (lastRxAt.size > 200) lastRxAt.keys.firstOrNull()?.let { lastRxAt.remove(it) } } // 06-12 (hallazgo 4)
     val out = binAssembler.feed(normalizeMac(deviceId), value, System.currentTimeMillis())
+    // F-210: un trozo de archivo (binario, entero o a medias) o de voz sube la velocidad del enlace; lo demás solo suma
+    val nuestro = gattClients[normalizeMac(deviceId)]
+    if (nuestro != null) PrioridadBtHome.trafico(nuestro, value.size, out.frames.isNotEmpty() || binAssembler.pending(normalizeMac(deviceId)) || PrioridadBt.esGrande(value))
     if (out.dropped > 0) btErr("bin_drop", "Trozo binario incompleto de ${normalizeMac(deviceId)} descartado")
     // 3203 (diagnóstico de Roberto, Motorola edge 40 neo 3087, 17-11): un trozo binario entero = un NEXO que habla: nunca se le frena
     if (out.frames.isNotEmpty()) serverFlap.spoke(normalizeMac(deviceId), System.currentTimeMillis())

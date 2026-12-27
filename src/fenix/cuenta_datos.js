@@ -6,7 +6,6 @@
  *    ANTES de arrancar la app: los contactos van directos a su archivo porque el vault aún no está abierto).
  */
 import { _plugin, _nid, _load, _save } from './fenix_util.js';
-import { valeDeCopia } from '../core/senal/vale.js'; import { selloCopia, selloDeCopia } from '../core/senal/servicio.js'; import { senalCopia, senalDeCopia } from '../core/senal/senalar.js'; import { e2eMyPublicKey } from '../vault/e2e_crypto.js'; // F-104
 import { blockedIds, traeBloqueados } from '../ui/bloqueo.js';
 
 var IDENTITY_FILE = 'nexo_e2e_identity.json';
@@ -23,7 +22,7 @@ export function cuentaContactos(list) {
   return (list || []).filter(function(c) { return c && (c.nexoId || c.deviceUUID); }).map(function(c) {
     // S-7: una clave de internet aún sin aceptar no se guarda (al recuperar volvería como aceptada): se pide otra vez
     return { nexoId: _nid(c.nexoId || c.deviceUUID), name: c.name || '', publicKey: (c.netHold ? '' : c.publicKey) || '', proto: (c.netHold ? 0 : c.proto) || 0,
-      proto2At: c.proto2At || 0, fx: c.fx || 0, pg: c.pg === 1 ? 1 : undefined, verified: c.verified || null, addedAt: c.addedAt || 0, rid: _ridDe(c), nomAt: c.nomAt || undefined, va: c.va || undefined, vp: c.vp || undefined }; // F-104: su vale, y si le debo el mío · D-12: ya corrigió su nombre una vez
+      proto2At: c.proto2At || 0, fx: c.fx || 0, pg: c.pg === 1 ? 1 : undefined, verified: c.verified || null, addedAt: c.addedAt || 0, rid: _ridDe(c), nomAt: c.nomAt || undefined }; // D-12: ya corrigió su nombre una vez
   }).sort(function(a, b) { return a.nexoId < b.nexoId ? -1 : 1; });
 }
 // Seguridad 07-12 (código rotativo v2, ble_rid.js; revisión previa fenix3 F4): lo del código Bluetooth de cada contacto (su llave v2 y si
@@ -54,8 +53,6 @@ export async function cuentaLeer(ble, list) {
   try { var r = JSON.parse(await _load(RATCHET_FILE) || 'null'); if (r) rat = { ik: r.ik, sign: r.sign, spks: r.spks }; } catch (e) {}
   var acc = { v: 1, nexoId: String((ble && ble.localNexoId) || ''), name: (ble && ble.localDeviceName) || '', identity: id, ratchet: rat, contacts: cuentaContactos(list), rid2g: _ridLeer() };
   var bl = blockedIds().slice(0, 500); if (bl.length) acc.blq = bl; // los bloqueados (25-12): al final y solo si hay, para no cambiar la copia de los demás
-  var sn = selloCopia(e2eMyPublicKey()); if (sn) acc.sn = sn; // F-104: su sello de fecha (otro diría que la cuenta es nueva)
-  var sq = senalCopia(); if (sq) acc.sq = sq; // y lo que señaló, para poder quitarlo
   return acc;
 }
 
@@ -85,7 +82,7 @@ export function cuentaContactosRecuperados(acc, now, o) {
       // SEG-0 (22-12): la copia no guarda si el contacto entiende internet (nt) y sin eso no se escucha su etiqueta: con los de lejos no había
       // camino hasta volver a verlos por Bluetooth. Toda app lo entiende desde la 6.13
       nt: c.publicKey ? 1 : undefined,
-      fx: c.fx || undefined, pg: c.pg === 1 ? 1 : undefined, verified: c.verified || undefined, addedAt: c.addedAt || now, nomAt: Number(c.nomAt) || undefined, va: o && o.sinLlaves ? undefined : valeDeCopia(c.va), /* F-104: es para mi clave de antes */ vp: Number(c.vp) || undefined, deviceId: null, lastSeen: 0, online: false, unreadCount: 0, lastMessage: '' });
+      fx: c.fx || undefined, pg: c.pg === 1 ? 1 : undefined, verified: c.verified || undefined, addedAt: c.addedAt || now, nomAt: Number(c.nomAt) || undefined, deviceId: null, lastSeen: 0, online: false, unreadCount: 0, lastMessage: '' });
   });
 }
 
@@ -96,9 +93,7 @@ export async function cuentaEscribirLlaves(acc, save, o) {
   await save(NEXO_ID_FILE, nx);
   await save(NEXO_ID_BAK, nx); // 07-12: su copia también (si al arrancar el archivo tarda en leerse, la copia no debe dar el NEXO ID viejo)
   if (Array.isArray(acc.blq)) traeBloqueados(acc.blq);
-  senalDeCopia(acc.sq); // F-104
   if (o && o.sinLlaves) return;
-  selloDeCopia(acc.sn); // F-104: es de esta identidad
   await save(IDENTITY_FILE, acc.identity);
   await save(IDENTITY_FILE.replace(/\.json$/, '.bak.json'), acc.identity); // igual su copia (e2e_crypto la usa si el archivo no se lee)
   // seguridad 07-12: mi g del código v2 (misma identidad + sal fija + mismo g → la misma llave v2 que ya tienen mis contactos)
