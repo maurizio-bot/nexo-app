@@ -378,7 +378,6 @@ export default {
   pri_c_id: "Saya punya ID atau link-nya",
   pri_c_id_s: "Tempel dan kirim permintaan Anda.",
   pri_unio: "🎉 {name} sudah di Nexbeat: sapa dia.",
-  pri_magia_cerca: "✨ {name} ada di dekat Anda. Matikan internet dan kirimi dia pesan: sampai lewat Bluetooth.",
   pri_magia_llego: "Terkirim tanpa internet ✨",
   pista_cerrar: "Ketuk untuk menutup",
   pista_chat: "Geser pesan ke kanan untuk membalas dan ke kiri untuk meneruskan. Ketuk dua kali untuk ❤️; tahan untuk memilih.",

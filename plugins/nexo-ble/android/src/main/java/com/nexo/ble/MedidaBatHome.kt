@@ -44,7 +44,7 @@ internal object MedidaBatHome {
         val k = org.json.JSONObject()
         for ((n, v) in med.foto(now())) k.put(n, org.json.JSONArray().put(v[0]).put(v[1]))
         val o = org.json.JSONObject().put("cpu", android.os.Process.getElapsedCpuTime()).put("desp", SystemClock.uptimeMillis()).put("real", now()).put("k", k)
-        if (gasto) try { o.put("ini", android.os.Process.getStartElapsedRealtime()).put("hilos", hilos()).put("red", red()) } catch (e: Throwable) { } // F-191 (b)
+        if (gasto) try { o.put("ini", android.os.Process.getStartElapsedRealtime()).put("hilos", hilos()).put("red", red()).put("lat", org.json.JSONObject(CuentaRed.shared.latido())) } catch (e: Throwable) { } // F-191 (b)
         return o
     }
 }

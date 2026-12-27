@@ -4,6 +4,7 @@
 //  U2  y sí lo técnico: porcentaje que llegó y en cuánto, rapidez, fallos con causa, batería, temperatura y datos de la app
 //  U3  el aviso de un fallo, tampoco: ni mensajes por contacto, ni lista de contactos, ni último mensaje; lo que falló sí sale
 //  U4  el máximo de avisos al día que dice Ajustes es el del código, en los 18 idiomas; ninguno habla ya de «resumen de uso»
+//  U6  el resto del Wi-Fi por horas (F-226), solo en lo que la persona copia a mano
 // Uso: node sinuso.js [dir_build]
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -46,7 +47,7 @@ const { importSrc } = require('./srcmod');
     mem.nexo_power = JSON.stringify({ [hoy]: { fg: 67 * 60000, fm: 35 * 60000, fd: 10, bm: 12 * h, bd: 107, tmx: 40, tmxAt: ahora, nw: 281e6, nm: 2.7e6, no: 0, mu: { mensajes: 360000, respaldo: 5000 },
       f: { ms: 12 * h, cpu: 32 * 60000, desp: 9 * h, nb: 5e6, k: { pantalla: [7.2 * h, 40], wifi: [12 * h, 1], esc_normal: [13000, 3], esc_rapido: [8000, 2], candados: [21 * 60000, 600], recibir: [19 * 60000, 534] } },
       c: { v: { ms: 0.5 * h, cpu: 0.75 * h, h: { RenderThread: 0.25 * h } }, a: { ms: 10 * h, cpu: 0.5 * h, h: { 'nexo-ws': 0.2 * h } } },
-      r: { w: { e: 700000, r: 701731, c: { latido: [497000, 32e6], rele_app: [90000, 9e6], llamada: [1000, 1e6], local: [13000, 1e6], buzon: [14000, 1e6] } } } } });
+      r: { w: { e: 700000, r: 701731, c: { latido: [497000, 32e6], rele_app: [90000, 9e6], llamada: [1000, 1e6], local: [13000, 1e6], buzon: [14000, 1e6] } } }, hw: { 9: [100000, 40000, h, 0, 900, 1800, 1700, 1700 * 340, 1080, 360, 270, 90, 0, 0, 0, 1700], 10: [50000, 5000, h, h, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] } } });
     // U1 y U2: lo que queda en la bandeja del desarrollador (el mismo texto que sale por el canal)
     AD.setAutoDiagEnabled(true);
     const e1 = AD.autoDiagSendSummary(hoy, us.usageSummaryText(hoy)), res = (AD.autoDiagInbox()[0] || {}).text || '';
@@ -56,10 +57,15 @@ const { importSrc } = require('./srcmod');
       /datos de NEXO: [^\n]*MB/, /datos móviles por uso[^\n]*mensajes \d+ %/, /salió el 67 % \(fallos: el otro no llegó a conectar \(90 s\) ×1\)/, /teléfono despierto 75 %/, /recibir 3 %, 45 por hora/, /preparado al abrir el chat: se usó el 50 %/,
       /procesador de Nexbeat[^\n]*a la vista 150 % \(RenderThread 50 %\) · detrás 5 % \(nexo-ws 2 %\)/, /paquetes por Wi-Fi: 1,4 millones[^\n]*latido de la red local 35 %[^\n]*mensajes, archivos y llamadas 2 %[^\n]*resto 5\d %/];
     ok('U2_lo_tecnico', pide.every((x) => x.test(res)), pide.filter((x) => !x.test(res)).join(' | ') + '\n' + res);
+    // U6 (F-226): el resto del Wi-Fi por horas diría a qué horas hubo tráfico y cuántos teléfonos hay en casa: está en lo que se copia a mano, nunca en lo que se manda solo
+    const HORAS = /por horas|en el Wi-Fi local|Tor \d+ % del rato/;
+    ok('U6_a_mano_si', /resto del Wi-Fi por horas: 9 h 40000 de 100000 \(2 en el Wi-Fi local/.test(us.usageSummaryText(hoy)), us.usageSummaryText(hoy));
+    ok('U6_solo_no', !HORAS.test(res), (/^.*(?:por horas|en el Wi-Fi local).*$/m.exec(res) || [''])[0]);
     // U3: un aviso suelto, con uno que de verdad no llegó
     const e3 = AD.autoDiagReport('error', 'prueba'), av = (AD.autoDiagInbox()[0] || {}).text || '';
     if (process.env.SINUSO_VER) ol(av);
     ok('U3_aviso_sin_uso', e3 === 'local' && /ESTADO|CUADRE/.test(av) && !lleva(av).length, lleva(av).join(' | ') || e3 + ' ' + av);
+    ok('U6_aviso_no', !HORAS.test(av), av);
     ok('U3_lo_que_fallo', /⇄ [^\n]*llegó el \d+ %[^\n]*pendientes 1/.test(av), av);
     void pw;
     // U5 (F-193): el resumen dice con qué contacto fue cada «congelado» y por qué, por la vista de verdad (ble_link_view.js); abreviado y sin cuentas de uso

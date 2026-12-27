@@ -11,13 +11,21 @@ class CuentaRed {
         val v = m.getOrPut(causa) { LongArray(4) }; val i = if (sale) 0 else 2
         v[i] += if (bytes <= 0) 1L else 1L + (bytes - 1) / MTU; v[i + 1] += maxOf(0, bytes).toLong()
     }
+    /** F-226: qué parte de lo de un relé no es un mensaje nuevo (uso_red.js PARTES); va aparte y no se suma. */
+    fun parte(causa: String, que: String, sale: Boolean, bytes: Int) = nota("${causa}_$que", sale, bytes)
+    /** Lo que sale hacia un relé: identificarse, o un trozo del buzón de archivos. */
+    fun sale(causa: String, t: String) { if (t.startsWith("[\"AUTH\"")) parte(causa, "id", true, t.length) else if (t.length > 2000 && (BLOB in t.take(700) || BLOB in t.takeLast(700))) parte(causa, "buz", true, t.length) }
     private val pico = HashMap<String, Long>()
     /** Un archivo que va seguido: los trozos en que se lee no son paquetes; se juntan los bytes y se cuenta uno por cada MTU. */
     @Synchronized fun corrido(causa: String, sale: Boolean, bytes: Int) {
         val v = m.getOrPut(causa) { LongArray(4) }; val i = if (sale) 0 else 2; val k = "$causa|$sale"
         val t = (pico[k] ?: 0L) + bytes; v[i] += t / MTU; v[i + 1] += bytes.toLong(); pico[k] = t % MTU
     }
+    /** F-226: cómo va el latido de la red local, en cuentas que solo crecen (LanHub.apunta): vueltas, teléfonos por vuelta, su ida y vuelta y por qué se pregunta. */
+    private val lat = LinkedHashMap<String, Long>()
+    @Synchronized fun late(k: String, n: Long = 1L) { lat[k] = (lat[k] ?: 0L) + n }
+    @Synchronized fun latido(): Map<String, Long> = LinkedHashMap(lat)
     /** causa → [paquetes mandados, bytes mandados, paquetes recibidos, bytes recibidos] */
     @Synchronized fun foto(): Map<String, LongArray> = m.mapValues { it.value.copyOf() }
-    companion object { const val MTU = 1400; val shared = CuentaRed() } // una para todo el proceso
+    companion object { const val MTU = 1400; private const val BLOB = "\"kind\":1064"; val shared = CuentaRed() } // una para todo el proceso
 }

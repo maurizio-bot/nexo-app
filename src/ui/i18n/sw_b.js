@@ -363,7 +363,6 @@ export default {
   pri_c_id: "Nina ID yake au kiungo chake",
   pri_c_id_s: "Bandika hapa na umtumie ombi.",
   pri_unio: "🎉 {name} sasa yuko kwenye Nexbeat: mwandikie.",
-  pri_magia_cerca: "✨ {name} yuko karibu. Zima intaneti yako umwandikie: ujumbe utafika kwa Bluetooth.",
   pri_magia_llego: "Umefika bila intaneti ✨",
   pista_cerrar: "Gusa ili kufunga",
   pista_chat: "Telezesha ujumbe kulia ili kuujibu, na kushoto ili kuusambaza. Ugonge mara mbili kuweka ❤️; ushikilie ili kuuchagua.",

@@ -378,7 +378,6 @@ export default {
   pri_c_id: "Tenho o ID ou o link",
   pri_c_id_s: "Cole e mande sua solicitação.",
   pri_unio: "🎉 {name} já está no Nexbeat: mande uma mensagem.",
-  pri_magia_cerca: "✨ {name} está perto. Desligue sua internet e escreva: chega pelo Bluetooth.",
   pri_magia_llego: "Chegou sem internet ✨",
   pista_cerrar: "Toque para fechar",
   pista_chat: "Deslize uma mensagem para a direita para responder e para a esquerda para encaminhar. Dois toques colocam ❤️; segure para selecionar.",

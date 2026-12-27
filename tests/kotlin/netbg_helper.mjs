@@ -326,7 +326,7 @@ if (mode === 'multi') {
   const calla = []; // F-215: calla[i] = acepta la conexión y no dice nada; {"muda":i} = las que ya están abiertas dejan de recibir, sin cerrarse
   const watch = (i) => relays[i].wss.on('connection', (ws) => { if (calla[i] && ws.tag.indexOf('pub') < 0) ws.mute = true; const manda = ws.send.bind(ws), c = sirve[i] || (sirve[i] = { ev: 0, by: 0 }); ws.send = (d, ...a) => { if (String(d).startsWith('["EVENT","at')) c.at = (c.at || 0) + 1; else if (String(d).startsWith('["EVENT"')) { c.ev++; c.by += String(d).length; } return manda(d, ...a); }; ws.on('message', (d) => { try { if (JSON.parse(String(d))[0] === 'REQ') reqs[i]++; } catch (e) {} }); });
   for (let i = 0; i < n; i++) {
-    const r = new NostrRelay({ authRequired: true, latencyMs: 5, honraLimit: true });
+    const r = new NostrRelay({ authRequired: process.argv[4] !== 'libre', latencyMs: 5, honraLimit: true }) /* libre (F-226): no pide identificarse */;
     const u = await r.start();
     relays.push(r); ports.push(Number(new URL(u).port)); reqs.push(0); down.push(false); watch(i);
   }

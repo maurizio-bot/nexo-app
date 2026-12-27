@@ -34,7 +34,7 @@ import { ponLetrero } from './toast.js';
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los permisos
 var K_PORTADA = 'nexbeat_portada';     // '1' = ya se vio la portada
-var K_MAGIA_CERCA = 'nexbeat_magia_cerca', K_MAGIA_LLEGO = 'nexbeat_magia_llego', K_PISTA_LLAMADA = 'nexbeat_pista_llamada';
+var K_MAGIA_LLEGO = 'nexbeat_magia_llego', K_PISTA_LLAMADA = 'nexbeat_pista_llamada';
 var WELCOME_DONE = 'nexo_welcome_done'; // el de welcome_guide.js: la guía larga ya no sale sola
 // 05-12 (§1.9 l): desde la portada hasta el primer chat (o 3 días) no se pide nada que no haga falta aún (p. ej. el diagnóstico)
 var K_BIEN = 'nexbeat_bienvenida', BIEN_MAX_MS = 3 * 86400000;
@@ -80,7 +80,7 @@ function _styles() {
     '#nx-portada .pp{font-size:13px;line-height:1.5;color:rgba(255,255,255,.72);margin:0 0 12px;}#nx-portada .pp.pq{align-self:flex-start;text-align:left;font-size:15px;font-weight:700;color:#fff;margin:0 0 8px;}',
     '#nx-portada li b{display:block;font-size:14.5px;color:#fff;}#nx-portada li small{display:block;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.72);}#nx-portada ul{margin:0 0 6px;}',
     '@media (max-height:760px){#nx-portada{padding-top:14px;padding-bottom:10px;}#nx-portada .pm{width:44px;height:44px;border-radius:12px;margin-bottom:6px;}#nx-portada .pn{font-size:22px;}#nx-portada .pf{font-size:14px;margin-bottom:8px;}#nx-portada li{margin-bottom:6px;}#nx-portada li b{font-size:14px;}#nx-portada li small{font-size:12px;line-height:1.3;}#nx-portada .pp{font-size:12px;line-height:1.4;margin-bottom:8px;}#nx-portada .nx-pri-btn{padding:12px;}#nx-portada .nx-pri-ghost{margin-top:4px;}}',
-    '#nx-portada .pp a{color:#5fd8ff;text-decoration:underline;padding:6px 0;}',
+    '#nx-portada .pp a{color:#5fd8ff;text-decoration:underline;padding:15px 0 14px;position:relative;}',
     '.nx-pri-btn{display:block;width:100%;padding:15px;border:none;border-radius:16px;font-size:17px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#00c8ff,#a855f7);box-shadow:0 10px 30px rgba(0,200,255,.3),0 4px 14px rgba(168,85,247,.32);font-family:inherit;}',
     '.nx-pri-ghost{display:block;width:100%;margin-top:10px;padding:11px;border:none;background:transparent;color:rgba(255,255,255,.66);font-size:14px;cursor:pointer;font-family:inherit;}',
     '#nx-espera{position:fixed;inset:0;z-index:2147483647;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px 18px;box-sizing:border-box;}',
@@ -110,7 +110,7 @@ function _legal() {
   var d = _el('div', 'pp'), W = 'https://maurizio-bot.github.io/nexo-app/', hay = { '{t}': [t('in_terminos', 'Términos de uso'), 'terminos.html'], '{p}': [t('about_privacy', 'Política de privacidad'), 'privacidad.html'] };
   t('in_legal', 'Al continuar aceptas los {t} y la {p}.').split(/(\{[tp]\})/).forEach(function(x) {
     if (!hay[x]) { d.append(x); return; }
-    var a = _el('a', '', hay[x][0]); a.href = W + hay[x][1]; a.onclick = function(e) { e.preventDefault(); openExternal(a.href); }; d.append(a);
+    var a = _el('a', '', hay[x][0]); a.setAttribute('role', 'button'); a.href = W + hay[x][1]; a.onclick = function(e) { e.preventDefault(); openExternal(a.href); }; d.append(a);
   });
   d.append(' ' + t('in_edad', 'Edad recomendada: 16 años o más.'));
   return d;
@@ -343,15 +343,16 @@ export function primerosInstall() {
   if (typeof window === 'undefined' || window.__nexbeatPrimeros) return;
   window.__nexbeatPrimeros = true;
   // C2 (dueño 08-12): ya nadie se agrega solo con mi enlace → sin aviso «X se agregó con tu enlace · Deshacer» (llega a Solicitudes)
-  window.addEventListener('nexo:ble:linkChange', function(e) {
-    var d = (e && e.detail) || {};
-    if (d.via !== 'bluetooth' || _get(K_MAGIA_CERCA) === '1') return;
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return; // sin internet ya: no hay nada que apagar
-    var nm = _nameOf(d.nexoId); if (!nm || esOculto(d.nexoId)) return;
-    _set(K_MAGIA_CERCA, '1');
-    var put = function() { return nm; };
-    _toast(t('pri_magia_cerca', '✨ {name} está cerca. Apaga tu internet y escríbele: le llega por Bluetooth.').replace(/\{name\}/g, put), 9000);
-  });
+  // F-227: la prueba guiada sin internet (antes, un aviso de 9 s). Sale una vez, dentro del chat de quien está cerca; se carga al usarla
+  var prueba = null, abierto = function() { var ax = window.NEXO && window.NEXO.app && window.NEXO.app.activeContact, app = document.getElementById('app'); return ax && !(app && app.classList.contains('hidden')) ? _nid(ax.nexoId || ax.id) : null; };
+  var miraPrueba = function() {
+    var nx = abierto(); if (prueba) prueba.pruebaChat(nx);
+    if (!nx || _get('nexbeat_prueba_sin_net') === '1' || esOculto(nx) || isBlocked(nx)) return;
+    var bi = _bi(), nm = _nameOf(nx); if (!nm || !bi || typeof bi._bleReadyFor !== 'function' || !bi._bleReadyFor(nx)) return;
+    import('./prueba_sin_net.js').then(function(m) { prueba = m; if (abierto() === nx) m.pruebaSinNet(nx, nm); }).catch(function() {});
+  };
+  window.addEventListener('nexo:ble:linkChange', miraPrueba); window.addEventListener('nexo:ble:peerReady', miraPrueba);
+  window.addEventListener('nexo:ble:openChat', function() { setTimeout(miraPrueba, 600); }); window.addEventListener('nexo:ble:closeChat', function() { setTimeout(miraPrueba, 0); });
   window.addEventListener('nexo:ble:messageReceived', function(e) {
     var d = (e && e.detail) || {};
     if (d.groupId || _get(K_MAGIA_LLEGO) === '1') return;

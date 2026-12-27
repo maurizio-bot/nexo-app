@@ -615,7 +615,7 @@ class NetBg(
             try { if (OutboxRitmo.hayRed(netType) && kickGate.vencido(System.currentTimeMillis(), outbox.size() == 0)) kickYa("disparo pendiente"); pumpOutbox(System.currentTimeMillis()); toques.debidos(System.currentTimeMillis(), outbox::tokensSinAcuse).forEach { wakeToken(it) } } catch (e: Throwable) { } // 3268: la bandeja de salida (F-100: y el toque que no salió)
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
             try { spool?.pendingAcks()?.forEach { (nx, a) -> synchronized(lock) { contacts.firstOrNull { it.nx == nx && !NetBgGrp.solo(it) } }?.let { publishBlockAck(it, a, null) } } } catch (e: Throwable) { }
-            sinSalida(list); list.forEach { it.viejaTarda(NetBgRele.reloj()) }
+            sinSalida(list); list.forEach { it.viejaTarda(NetBgRele.reloj()) }; oido.aDisco(me, list, since)
             if (now - lastPing > 60000) { list.forEach { it.ws?.ping() }; lastPing = now; MedidaRed.latido() }
             NetBgFicha.contesta(me, now, MutedChats::isBlocked, ::fichaSale); NetBgPres.tick(now, netType == "wifi") { publishEvent(it, null, true) } // F1 E3: con la app oculta, el aviso de presencia (subllave certificada)
             mira(); synchronized(lock) { if (running && g == gen && c0 == cambios) try { lock.wait(5000) } catch (e: InterruptedException) { } }
@@ -755,7 +755,7 @@ class NetBg(
                 }
                 copiaRespuesta(r, m.optString(1), m.optBoolean(2)) // 06-12: 2 copias (un «no» deja sitio a la reserva)
                 if (m.optBoolean(2)) { r.llego(m.optString(1)); rechazos.llego(m.optString(1)); salida.llego(m.optString(1)); outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1), r.url) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
-                if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2), m.optString(3))) subscribe(r) } else if (!vieja && !r.authed && m.optBoolean(2)) { r.authed = true; subscribe(r) }
+                if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2), m.optString(3))) subscribe(r) } else if (!vieja && !r.authed && m.optBoolean(2)) { r.authed = true; if (!r.yaPidio()) subscribe(r) }
             }
             "EVENT" -> if (m.optString(1).let { it == SUB || it.startsWith(NetBgAtraso.SUB) }) { val ev = m.optJSONObject(2) ?: return; if (m.optString(1) == SUB && atraso.sobra(r, ev)) return; try { RxTurno.corre { onEvent(ev, r.takeIf { m.optString(1) == SUB }) } } catch (e: Throwable) { oido.pierde(ev.optLong("created_at") * 1000, ev.optString("id")); throw e } }
             "EOSE" -> if (m.optString(1) == SUB) { r.eose(); mira(); r.viejaEose(System.currentTimeMillis(), SUB) } else if (m.optString(1).startsWith(NetBgAtraso.SUB)) { atraso.acaba(m.optString(1)); r.ws?.send("[\"CLOSE\",\"${m.optString(1)}\"]") } // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: queda al día
@@ -776,8 +776,8 @@ class NetBg(
     }
 
     private fun onEvent(ev: JSONObject, de: NetBgRele? = null) {
-        val id = ev.optString("id"); if (id.take(NetBgSaved.VIS) in vistosApp) return; NetForApp.conHora(ev, System.currentTimeMillis()) // F-201: vale para lo entero, los trozos y los grupos
-        synchronized(seen) { if (!seen.add(id)) return; if (seen.size > 3000) seen.remove(seen.first()) }
+        val id = ev.optString("id"); val repe = { CuentaRed.shared.parte("rele", if (de?.enVivo() == true) "cop" else "rep", false, ev.optString("content").length + 420) }; if (id.take(NetBgSaved.VIS) in vistosApp) return repe(); NetForApp.conHora(ev, System.currentTimeMillis()) // F-201: vale para lo entero, los trozos y los grupos
+        synchronized(seen) { if (!seen.add(id)) return repe(); if (seen.size > 3000) seen.remove(seen.first()) }
         val ts = ev.optLong("created_at") * 1000
         val tgs = ev.optJSONArray("tags") ?: return
         var c: Contact? = null

@@ -14,7 +14,7 @@
  * Perillas de prueba: window.NEXO_POWER_NOW (reloj), window.NEXO_POWER_SAMPLE_MS.
  */
 import { usoToma, usoLinea, usoActToma, usoPersonaToma } from '../core/diag/uso_datos.js';
-import { redToma, lecturaToma, gastoResta, gastoSuma, gastoLineas } from '../core/diag/uso_red.js'; // F-191 (b)
+import { redToma, lecturaToma, gastoResta, gastoSuma, gastoLineas, redMovil } from '../core/diag/uso_red.js'; // F-191 (b)
 import { versionSuma, versionLineas, versionBuild } from '../core/diag/gasto_version.js'; // 26-12: el gasto de esta versión contra la anterior
 import { fondoResta, fondoSuma, fondoLinea } from './usage_fondo.js'; // F-32
 var CC_MAX_MA = 5000, CC_CHECK_PCT = 3; // D2: más de 5 A de media no es un teléfono; el cuadre con el % solo en tramos de ≥ 3 puntos
@@ -87,6 +87,7 @@ export function powerLines(key) {
     if (d.no > 0) dp.push('otra red ' + _mb(d.no)); // i18n-ok: texto para el desarrollador
     out.push('datos de NEXO: ' + _mb(nt) + ' (' + dp.join(' · ') + ')' + (d.act > 0 ? ' · de actualizaciones de la app ' + _mb(d.act) : '')); // i18n-ok: texto para el desarrollador
     var ul = usoLinea(d.mu, d.nm || 0, _mb); if (ul) out.push(ul); // F-82: en qué se van los datos móviles
+    var rm = redMovil(d, d.nm || 0, _mb); if (rm) out.push(rm); // F-226: y por qué causa, en megas
   }
   return out;
 }
@@ -99,12 +100,13 @@ function _flushVis() {
   _visAccum += ms; _visT = now;
   var le = lecturaToma(); _note(function(d) { d.fg += ms; d.lt = (d.lt || 0) + ms; d.lc = (d.lc || 0) + le; }); // F-211: lt = lo de fg desde que se cuentan
 }
+function _tor() { try { var n = window.bleInterface.net; return !!(n && n.tor && (n.tor.ready || n.tor.starting)); } catch (e) { return false; } } // F-226
 // F-191 (b): procesador y paquetes desde la muestra anterior, también si fue antes de abrir la app y aunque esté cargando
 function _gasto(cur, vis) {
   try {
     var p = _last || JSON.parse(_lsGet(ULT) || 'null'), app = redToma(), dt = p ? cur.at - p.at : 0, g = dt > 0 && dt <= MAX_GAP_MS ? gastoResta(p, cur) : null;
     var red = g && p.net === cur.net ? (cur.net === 'Wi-Fi' ? 'wifi' : cur.net === 'datos móviles' ? 'movil' : 'otra') : 'otra';
-    if (g) _note(function(d) { gastoSuma(d, g, vis >= dt / 2, red, app); });
+    if (g) _note(function(d) { gastoSuma(d, g, vis >= dt / 2, red, app, new Date(cur.at).getHours(), _tor()); });
     _lsSet(ULT, JSON.stringify(cur));
     return app;
   } catch (e) {}

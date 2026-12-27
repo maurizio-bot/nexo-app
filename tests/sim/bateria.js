@@ -77,12 +77,18 @@ const { importSrc } = require('./srcmod');
   now += 60 * min; real += 60 * min; cpu += 3 * min; px[1] += 100;
   const P2 = await import(require('url').pathToFileURL(require('path').join(require('./srcmod').buildDir, 'src/ui/usage_power.js')).href + '?otra'); vis = 'visible'; P2.powerInit(); await tick(); await tick();
   r.B8_cerrada = P2.powerLines('2026-11-16').some((l) => /detrás 9 min en 2 h/.test(l)) && P2.powerLines('2026-11-16').some((l) => /datos móviles: enviados 470,/.test(l));
+  // B10 (F-226): ese resto, en la hora en que fue, con los teléfonos del Wi-Fi local, su ida y vuelta, el latido y Tor
+  window.bleInterface = Object.assign(window.bleInterface || {}, { net: { tor: { ready: true } } }); net = 'Wi-Fi'; now += min; real += min; let lat = { v: 10, n: 20, esp: 20 }; const gps = window.Capacitor.Plugins.NexoBLE.getPowerStatus;
+  window.Capacitor.Plugins.NexoBLE.getPowerStatus = async (q) => { const x = await gps(q); if (q && q.gasto) x.med.lat = Object.assign({}, lat); return x; }; await muestra();
+  now += 30 * min; real += 30 * min; lat = { v: 110, n: 220, esp: 140, lento: 60, curso: 20, rn: 100, rt: 45000, dorm: 200 }; px = [px[0] + 600, px[1] + 400]; red = Object.assign({}, red, { tor: [50, 5000, 50, 5000] }); await muestra();
+  r.linea_horas = P.powerLines('2026-11-16').find((l) => /^resto del Wi-Fi por horas/.test(l)) || ''; r.linea_tor = P.powerLines('2026-11-16').some((l) => /mensajes por Tor 100 /.test(l));
+  r.B10_horas = r.linea_tor && / · 12 h 900 de 1000 \(2 en el Wi-Fi local, dormidos 100 %, ida y vuelta 450 ms, latido espaciado 60 %; si no: más de 1 s 30 %, algo en curso 10 %; Tor 100 % del rato\)/.test(r.linea_horas);
   // B9: la llamada directa se cuenta una vez por par de candidatos, aunque haya dos elegidos a la vez
   const C = await importSrc('ui/call_p2p.js'), pares = [{ id: 'A', q: 1000 }, { id: 'B', q: 300 }], cp = new C.CallP2P({}); R.redToma();
   cp.peers.set('nx1', { open: true, pc: { getStats: async () => pares.map((x) => ({ id: x.id, type: 'candidate-pair', nominated: true, state: 'succeeded', currentRoundTripTime: 0.05, packetsSent: x.q, packetsReceived: 0, bytesSent: x.q * 100, bytesReceived: 0 })) } });
   await cp.rtt('nx1'); pares[0].q = 1500; await cp.rtt('nx1'); await cp.rtt('nx1');
   r.B9_llamada = (R.redToma().llamada || [])[0] === 1800;
-  const ok = r.B9_llamada && r.B8_cerrada && r.B6_vista && r.B6_detras && r.B7_wifi && r.B7_movil && r.B5_recorte && r.B5_rato && r.B5_procesador && r.B5_telefono && r.B5_radios && r.B5_candados && r.B5_datos && r.B1_tiempo && r.B1_vista && r.B2_fondo && r.B3_carga_no_cuenta;
+  const ok = r.B10_horas && r.B9_llamada && r.B8_cerrada && r.B6_vista && r.B6_detras && r.B7_wifi && r.B7_movil && r.B5_recorte && r.B5_rato && r.B5_procesador && r.B5_telefono && r.B5_radios && r.B5_candados && r.B5_datos && r.B1_tiempo && r.B1_vista && r.B2_fondo && r.B3_carga_no_cuenta;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BATERIA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

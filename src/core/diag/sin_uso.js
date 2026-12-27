@@ -56,6 +56,11 @@ function _datos(l) {
   return l.slice(0, i) + c.map(function(x) { return x[0] + ' ' + _pc(x[1], t); }).join(' · ');
 }
 
+function _causas(l) { // F-226: los megas de lo técnico; lo que hace la persona, junto en una sola parte
+  var i = l.indexOf(': ') + 2, uso = 0, ps = l.slice(i).split(' · ').filter(function(p) { var m = /^(?:llamadas|buzón de archivos) ([\d.,]+) (MB|KB)$/.exec(p); if (m) uso += _kb(m[1], m[2]); return !m; });
+  if (uso) ps.splice(ps.length && /^resto /.test(ps[ps.length - 1]) ? ps.length - 1 : ps.length, 0, 'archivos y llamadas ' + (uso >= 1024 ? (Math.round(uso / 102.4) / 10).toString().replace('.', ',') + ' MB' : Math.round(uso) + ' KB'));
+  return l.slice(0, i) + ps.join(' · ').replace(/, archivos [\d.,]+ [MK]B(?=\))/g, '').replace(/ \(archivos [\d.,]+ [MK]B\)/g, '');
+}
 function _gastoCpu(l) { // F-191 (b): minutos de procesador → parte del rato; cuánto duró el rato a la vista es uso
   return l.replace(/(a la vista|detrás) ([\d.,]+) (min|s) en ([\d.,]+) (h|min|s)(?: \(([^)]*)\))?/g, function(x, q, n, u, r, v, hs) {
     var t = _ms(r, v), pc = function(ms) { return Math.round(100 * ms / t) + ' %'; }; // más de 100 % = más de un núcleo entero
@@ -79,7 +84,9 @@ var REGLAS = [
   [/^\s*Nexbeat en segundo plano \(/, _fondo],
   [/^\s*procesador de Nexbeat \(/, _gastoCpu],
   [/^\s*paquetes por /, _gastoRed],
+  [/^\s*resto del Wi-Fi por horas: /, null], // F-226: solo en lo que la persona copia a mano
   [/^\s*datos móviles por uso: /, _datos],
+  [/^\s*datos móviles por causa: /, _causas],
   [/^\s*gasto por versión, /, function(l) { return l.replace(/(mAh\/h|%\/h) \([\d.,]+ → [\d.,]+ h\)/, '$1'); }], // cuánto estuvo a la vista es uso
   [/^\s+archivos por /, function(l) { return l.replace(/enviados \d+, /, 'al mandar, ').replace(/recibidos \d+, /, 'al recibir, '); }],
   [/^\s+fallos con causa por camino hoy: /, function(l) { return l.replace(/×(\d+) intentos? de (\d+)(?: o más)? envíos?/g, function(x, n, e) { return '×' + n + ' (' + Math.round(n / e) + ' por envío)'; }); }], // F-194: sin cuántos envíos

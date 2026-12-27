@@ -27,18 +27,22 @@ class NetBgRelevoTest {
     }
     private val A = "nxaaaaaaaa"; private val B = "nxbbbbbbbb"
 
-    private inner class Mesa(val n: Int) : AutoCloseable {
-        val relay = Proc("multi", "$n"); val app = Proc("app")
+    private inner class Mesa(val n: Int, libre: Boolean = false) : AutoCloseable {
+        val relay = Proc("multi", "$n", if (libre) "libre" else ""); val app = Proc("app")
         val urls = JSONArray(relay.ask(null, "URLS ")).let { a -> (0 until a.length()).map { a.getString(it) } }
         val pkA = relay.ask("PK", "PK "); val pkB = app.ask(null, "PK ")
         val dir: File = java.nio.file.Files.createTempDirectory("f215").toFile()
         val avisos = CopyOnWriteArrayList<String>(); val dadas = CopyOnWriteArrayList<Map<String, Long>>() // las marcas que el teléfono dio a la app
-        val bg = NetBg({ _, _, id, _, _, _ -> avisos.add(id) }, { }).also { it.keep = NetForApp(File(dir, "red")) }
+        var guardada: NetBgSaved.Config? = null; @Volatile var disco: String? = null // lo que está en el disco del teléfono (NetBgHome)
+        private fun nueva() = NetBg({ _, _, id, _, _, _ -> avisos.add(id) }, { }).also { it.keep = NetForApp(File(dir, "red")); it.oido.discoMs = 0; it.oido.guarda = { t -> disco = t }; it.oido.retoma(NetBgOido.deDisco(disco)) }
+        var bg = nueva()
+        /** Android mata el proceso (o se instala una versión): otra escucha, con lo que haya en disco. [sola]: el servicio la arranca sin la app. */
+        fun muere(sola: Boolean) { bg.stop(); val c = NetBgSaved.configFrom(NetBgSaved.configJson(guardada!!))!!; bg = nueva(); if (sola) { NetBgSaved.apply(bg, NetBgSaved.Saved(NetBgOido.alDia(c, bg.oido.disco()), HashMap())); bg.setNet("wifi"); bg.start() } }
         val t0 = System.currentTimeMillis() // las fechas se cuentan desde aquí
         init { Thread { try { while (true) { val q = app.pide.take(); app.send(JSONObject().put("n", q.getInt("n")).put("r", plugin(q.getString("m"), q.getJSONObject("x"))).toString()) } } catch (e: Exception) { } }.apply { isDaemon = true; start() } }
         // Lo que hace el plugin (netBgConfigImpl, netBgDrainImpl y PluginRelevo)
         private fun plugin(m: String, x: JSONObject): JSONObject = when (m) {
-            "config" -> { NetBgSaved.apply(bg, NetBgSaved.Saved(NetBgSaved.fromApp(x), HashMap())); JSONObject() }
+            "config" -> { val c = NetBgSaved.fromApp(x); guardada = c; NetBgSaved.apply(bg, NetBgSaved.Saved(c, HashMap())); JSONObject() }
             "drain" -> NetBgOido.paraApp(bg).let { e -> dadas.add(e.oido); JSONObject().put("events", JSONArray(e.tanda.evs)).put("gaps", JSONObject(e.gaps)).put("oido", JSONObject(e.oido)) }
             else -> { bg.stop(); JSONObject().put("seguia", true) }
         }
@@ -148,5 +152,49 @@ class NetBgRelevoTest {
     @Test fun r11_deUnAtrasadoConocidoNoHaceFaltaOirleOtraVez() = mesa { m ->
         m.manda("b", 5, dos); m.entra("b", "en vivo"); m.app.ask("{\"oculta\":1}", "OCULTA"); m.bg.atraso.deLaApp(mapOf(A to com.nexo.ble.NetBgAtraso.De(System.currentTimeMillis() - 600_000L, 600_000L, System.currentTimeMillis())))
         m.manda("hueco1", 600, listOf(1)); m.bg.setNet("wifi"); m.bg.start(); m.avisa("hueco1")
+    }
+
+    // F-226 (161 MB de datos móviles en un día): Android mataba el proceso y la escucha nueva pedía a cada relé todo desde que la app se ocultó.
+    private fun Mesa.oyeDiez(p: String): List<String> { val l = (0 until 10).map { "$p$it" }; l.forEachIndexed { i, id -> manda(id, 5000 - i * 300, dos) }; l.forEach { avisa(it) }; quieto()
+        assertTrue(Hecho.espera { disco?.let { NetBgOido.deDisco(it)!!.m.let { m -> m.size == 2 && m.values.all { t -> t >= fecha(2300 + 5) } } } == true }, "la marca queda en disco: $disco"); return l }
+    @Test fun r12_siAndroidMataElProcesoNoSeVuelveABajar() = mesa { m ->
+        m.oculta(2); m.oyeDiez("n"); val (e0, _) = m.sirvio()
+        m.muere(true); assertTrue(Hecho.escucha(m.bg, 2)); m.manda("solo1", 2200, listOf(1)); m.avisa("solo1"); m.quieto()
+        val rep = m.sirvio().first - e0 - 1; println("F226 repetidos tras morir el proceso: $rep"); assertTrue(rep <= 6, "sobres servidos otra vez: $rep (antes, los 20)")
+        m.vuelve(2); m.entra("solo1", "lo de la escucha nueva"); for (i in 0 until 10) m.entra("n$i", "y lo de la que murió"); assertEquals(m.got().distinct(), m.got(), "todo, una vez")
+    }
+    // Lo mismo si quien abre es la app: lo oído está en el disco del teléfono y los relés no lo mandan otra vez
+    @Test fun r13_laAppAbreTrasMorirElProceso() = mesa { m ->
+        m.oculta(2); m.oyeDiez("n"); val (e0, _) = m.sirvio()
+        m.muere(false); m.manda("hueco", 1500, listOf(0)); m.vuelve(2); m.entra("hueco", "lo de cuando no escuchaba nadie"); for (i in 0 until 10) m.entra("n$i", "lo del teléfono"); m.quieto()
+        val rep = m.sirvio().first - e0 - 1; println("F226 repetidos al abrir la app: $rep"); assertTrue(rep <= 6, "sobres servidos otra vez: $rep (antes, los 20)")
+    }
+    // Lo que no quedó guardado no se da por oído tampoco en disco
+    @Test fun r14_loQueNoSeGuardoBajaLaMarcaDelDisco() = mesa { m ->
+        m.oculta(2); m.oyeDiez("n"); m.bg.keep = NetForApp(File(m.dir, "lleno"), 0); m.manda("perdido", 2100, dos); m.avisa("perdido")
+        assertTrue(NetBgOido.deDisco(m.disco)!!.let { d -> d.since <= m.fecha(2100) + 1000 && d.m.values.all { it <= m.fecha(2100) + 1000 } }, "${m.disco}")
+        m.bg.keep = NetForApp(File(m.dir, "red")); m.muere(true); m.vuelve(2); m.entra("perdido", "se vuelve a pedir")
+    }
+    // La configuración de la app más nueva que las marcas manda; de otra cuenta, no valen
+    @Test fun r15_cuandoNoValenLasMarcasDelDisco() { val now = System.currentTimeMillis(); val c = NetBgSaved.Config("nxbbbbbbbb", listOf("ws://127.0.0.1:1", "ws://127.0.0.1:2"), now - 9_000_000, emptyList(), sb = mapOf("ws://127.0.0.1:1" to now - 9_900_000), at = now - 9_000_000)
+        fun d(me: String = "nxbbbbbbbb", at: Long = now - 60_000) = NetBgOido.Disco(me, at, now - 100_000, mapOf("ws://127.0.0.1:1" to now - 100_000))
+        NetBgOido.alDia(c, d()).let { assertEquals(now - 100_000, it.since); assertEquals(mapOf("ws://127.0.0.1:1" to now - 160_000, "ws://127.0.0.1:2" to now - 9_000_000), it.sb, "el que no tiene marca, desde donde estaba") }
+        assertSame(c, NetBgOido.alDia(c, d(me = "nxcccccccc"))); assertSame(c, NetBgOido.alDia(c, d(at = now - 9_100_000))); assertSame(c, NetBgOido.alDia(c, d(at = now + 3_600_000)), "con el reloj cambiado"); assertSame(c, NetBgOido.alDia(c, null)); assertNull(NetBgOido.deDisco("{roto"))
+    }
+    // F-226: un relé que limitó mis identificaciones debía lo de su espera; tras oírlo el teléfono, la app se lo volvía a pedir entero
+    @Test fun r16_elReleQueLimitoTampocoLoRepite() = Mesa(2).use { m ->
+        m.manda("a", 6000, dos); m.relay.ask("{\"authlim\":0,\"ms\":1500}", "AUTHLIM "); m.abre(110); m.appOye(1); m.entra("a", "lo guardado")
+        m.oculta(2); val l = (0 until 10).map { "n$it" }; l.forEachIndexed { i, id -> m.manda(id, 5000 - i * 300, dos) }; l.forEach { m.avisa(it) }; m.quieto(); val (e0, _) = m.sirvio()
+        m.vuelve(1); l.forEach { m.entra(it, "lo del teléfono") }; m.appOye(2); m.quieto()
+        val rep = m.sirvio().first - e0; println("F226 repetidos del relé que limitó: $rep"); assertTrue(rep <= 5, "sobres servidos otra vez: $rep (antes, 10 más)")
+    }
+    // F-226: a un relé que no pide identificarse, el primer OK a algo mío (la ✓✓) le volvía a pedir todo. Y lo repetido se cuenta aparte, en bytes
+    @Test fun r17_unOkNoVuelveAPedirYLoRepetidoSeCuenta() = Mesa(2, libre = true).use { m ->
+        fun reqs() = JSONArray(m.relay.ask("STATS", "STATS ")).let { a -> (0 until a.length()).map { a.getJSONObject(it).getInt("reqs") } }
+        fun cop() = com.nexo.ble.CuentaRed.shared.foto().let { f -> (f["rele_cop"]?.get(3) ?: 0L) + (f["rele_rep"]?.get(3) ?: 0L) }
+        m.manda("a", 6000, dos); m.abre(110); m.appOye(2); m.entra("a", "lo guardado"); m.oculta(2); m.quieto(); val q0 = reqs(); val c0 = cop()
+        m.manda("b", 5, dos); m.avisa("b"); fun oks() = JSONArray(m.relay.ask("PUBS", "PUBS ")).let { a -> (0 until a.length()).all { a.getJSONObject(it).getInt("ok") >= 3 } }
+        assertTrue(Hecho.espera { oks() }, "la ✓✓ en los dos relés (a, b y ella)"); assertTrue(Hecho.espera { cop() - c0 >= 600 }, "la copia del otro relé, contada: ${cop() - c0}")
+        assertTrue(Hecho.espera { Hecho.reles(m.bg).all { it.authed } }, "el OK llegó"); m.quieto(); assertEquals(q0, reqs(), "ninguna petición más")
     }
 }

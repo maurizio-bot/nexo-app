@@ -230,6 +230,8 @@ internal fun NexoBlePlugin.openAlertSettingImpl(call: PluginCall) {
         "fullScreen" -> if (Build.VERSION.SDK_INT >= 34) Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else null
         "overlay" -> Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg) // F-132: la llamada, encima de la app que esté abierta
         // F-140: el panel de Wi-Fi de Android, encima de la app (desde Android 10 una app no puede encenderlo sola); antes, la pantalla de Wi-Fi
+        // F-227: el panel de internet (Wi-Fi y datos), encima de la app; antes de Android 10, los ajustes de red
+        "internet" -> Intent(if (Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY else android.provider.Settings.ACTION_WIRELESS_SETTINGS)
         "wifi" -> Intent(if (Build.VERSION.SDK_INT >= 29) android.provider.Settings.Panel.ACTION_WIFI else android.provider.Settings.ACTION_WIFI_SETTINGS)
         // 3225: la categoría del aviso fijo del servicio, para ocultarla (NEXO sigue recibiendo); sin categorías (< 8), los avisos de la app
         "serviceNotice" -> if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)

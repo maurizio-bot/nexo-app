@@ -32,7 +32,7 @@ function _quita() { if (_obs) { _obs.disconnect(); _obs = null; } var o = _tapa(
 
 function _trae() {
   if (_va || !window.confirm(t('prof_move_receive_confirm', 'Traer tu cuenta de otro teléfono: lo que haya en ESTE teléfono se sustituye por tu cuenta. ¿Seguir?') + '\n\n' + t('cc_traer_aviso', 'Los chats que solo estaban en este teléfono se pierden.'))) return;
-  _va = true; import('./move_account.js').then(function(m) { return m.startReceiveAccount(t('cc_traer_p', 'En el teléfono donde está tu cuenta: Perfil → «Pasar mi cuenta a un teléfono nuevo» y apunta la cámara a este código.\nLos dos en el mismo Wi-Fi. Lo que hay en este teléfono se sustituye por tu cuenta.')); }).catch(function(e) { console.warn('[MOVE] ' + (e && e.message)); }).then(function() { _va = false; });
+  _va = true; import('./move_account.js').then(function(m) { return m.startReceiveAccount(t('cc_traer_p', 'En el teléfono donde está tu cuenta: Perfil → «Pasar mi cuenta a un teléfono nuevo» y apunta la cámara a este código.\nLos dos en el mismo Wi-Fi. Lo que hay en este teléfono se sustituye por tu cuenta.') + '\n' + t('cc_traer_aviso', 'Los chats que solo estaban en este teléfono se pierden.')); }).catch(function(e) { console.warn('[MOVE] ' + (e && e.message)); }).then(function() { _va = false; });
 }
 function _noFui() {
   var fx = window.bleInterface && window.bleInterface.fenix, ent = fx && fx.ent;
