@@ -194,4 +194,10 @@ export default {
   env_canc_ok: "İstek iptal edildi.",
   alguien_nuevo: "Yeni biri",
   idf_igual: "Yine de istek gönderebilirsiniz.",
+  mv_permiso: "Çok fazla zaman geçti ve hiçbir şey aktarılmadı. Siz olduğunuzu yeniden doğrulayın.",
+  mv_huella_nueva: "Parmak iziniz yeni. Bu telefonda 3 gün kaldıktan sonra hesabınızı aktarabilirsiniz.",
+  mv_huella_quitada: "Bu telefondaki parmak izi yakın zamanda kaldırıldı. Kaldırıldıktan 3 gün sonra hesabınızı aktarabilirsiniz.",
+  cc_titulo: "Hesabınız başka bir telefonda açıldı",
+  cc_texto: "Bu telefonda kapatıldı. Hiçbir şey silinmedi.",
+  cc_huella: "Burada açmak için 3 gündür bu telefonda olan bir parmak izi gerekir.",
 };

@@ -194,4 +194,10 @@ export default {
   env_canc_ok: "请求已取消。",
   alguien_nuevo: "新朋友",
   idf_igual: "你仍然可以发送请求。",
+  mv_permiso: "时间过长，没有转移任何内容。请再次确认是你本人。",
+  mv_huella_nueva: "你的指纹是新添加的。它在这部手机上满 3 天后，你才能转移账号。",
+  mv_huella_quitada: "这部手机的指纹最近被移除。移除满 3 天后，你才能转移账号。",
+  cc_titulo: "你的账号已在另一部手机上打开",
+  cc_texto: "在这部手机上已关闭。没有删除任何内容。",
+  cc_huella: "要在这里打开，需要一个在这部手机上已满 3 天的指纹。",
 };

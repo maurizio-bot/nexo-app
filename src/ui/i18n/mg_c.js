@@ -184,4 +184,10 @@ export default {
   env_canc_ok: "Voafoana ny fangatahana.",
   alguien_nuevo: "Olona vaovao",
   idf_igual: "Afaka mandefa ny fangatahana ihany ianao.",
+  mv_permiso: "Ela loatra ny fotoana lasa ary tsy nisy nafindra. Hamafiso indray fa ianao io.",
+  mv_huella_nueva: "Vaovao ny dian-tananao. Azonao afindra ny kaontinao rehefa feno 3 andro amin'ity finday ity izy.",
+  mv_huella_quitada: "Vao nesorina ny dian-tanana amin'ity finday ity. Azonao afindra ny kaontinao 3 andro aorian'ny nanesorana azy.",
+  cc_titulo: "Nosokafana tamin'ny finday hafa ny kaontinao",
+  cc_texto: "Mihidy izy amin'ity finday ity. Tsy nisy voafafa.",
+  cc_huella: "Mba hanokafana azy eto dia ilaina ny dian-tanana efa 3 andro amin'ity finday ity.",
 };

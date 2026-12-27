@@ -194,4 +194,10 @@ export default {
   env_canc_ok: "Richiesta annullata.",
   alguien_nuevo: "Una nuova persona",
   idf_igual: "Puoi comunque inviare la richiesta.",
+  mv_permiso: "È passato troppo tempo e non è stato trasferito nulla. Conferma di nuovo che sei tu.",
+  mv_huella_nueva: "La tua impronta è nuova. Potrai trasferire il tuo account quando sarà su questo telefono da 3 giorni.",
+  mv_huella_quitada: "L'impronta di questo telefono è stata rimossa da poco. Potrai trasferire il tuo account 3 giorni dopo averla rimossa.",
+  cc_titulo: "Il tuo account è stato aperto su un altro telefono",
+  cc_texto: "Su questo telefono è stato chiuso. Non è stato cancellato nulla.",
+  cc_huella: "Per aprirlo qui serve un'impronta che sia su questo telefono da 3 giorni.",
 };

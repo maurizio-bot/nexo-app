@@ -184,4 +184,10 @@ export default {
   env_canc_ok: "An soke buƙatar.",
   alguien_nuevo: "Sabon mutum",
   idf_igual: "Duk da haka za ka iya aika masa buƙatar.",
+  mv_permiso: "Lokaci mai yawa ya wuce kuma ba a tura komai ba. Sake tabbatar cewa kai ne.",
+  mv_huella_nueva: "Hoton yatsanka sabo ne. Za ka iya tura asusunka idan ya yi kwana 3 a wannan wayar.",
+  mv_huella_quitada: "An cire hoton yatsa na wannan wayar kwanan nan. Za ka iya tura asusunka kwana 3 bayan cire shi.",
+  cc_titulo: "An buɗe asusunka a wata waya",
+  cc_texto: "A wannan wayar an rufe shi. Ba a goge komai ba.",
+  cc_huella: "Don buɗe shi a nan ana buƙatar hoton yatsa da ya yi kwana 3 a wannan wayar.",
 };

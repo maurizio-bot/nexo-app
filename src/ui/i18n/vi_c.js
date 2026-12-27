@@ -194,4 +194,10 @@ export default {
   env_canc_ok: "Đã hủy yêu cầu.",
   alguien_nuevo: "Người mới",
   idf_igual: "Bạn vẫn có thể gửi yêu cầu.",
+  mv_permiso: "Đã quá lâu mà chưa chuyển được gì. Hãy xác nhận lại đó là bạn.",
+  mv_huella_nueva: "Vân tay của bạn còn mới. Bạn có thể chuyển tài khoản khi vân tay đã có trên điện thoại này 3 ngày.",
+  mv_huella_quitada: "Vân tay trên điện thoại này vừa bị gỡ gần đây. Bạn có thể chuyển tài khoản sau 3 ngày kể từ khi gỡ.",
+  cc_titulo: "Tài khoản của bạn đã được mở trên điện thoại khác",
+  cc_texto: "Trên điện thoại này tài khoản đã đóng. Không có gì bị xóa.",
+  cc_huella: "Để mở tại đây, cần một vân tay đã có trên điện thoại này 3 ngày.",
 };

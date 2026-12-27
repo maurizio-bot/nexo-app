@@ -184,4 +184,10 @@ export default {
   env_canc_ok: "Ombi limeghairiwa.",
   alguien_nuevo: "Mtu mpya",
   idf_igual: "Bado unaweza kumtumia ombi.",
+  mv_permiso: "Muda mwingi umepita na hakuna kilichohamishwa. Thibitisha tena kuwa ni wewe.",
+  mv_huella_nueva: "Alama yako ya kidole ni mpya. Utaweza kuhamisha akaunti yako ikishakaa siku 3 kwenye simu hii.",
+  mv_huella_quitada: "Alama ya kidole ya simu hii iliondolewa hivi karibuni. Utaweza kuhamisha akaunti yako siku 3 baada ya kuiondoa.",
+  cc_titulo: "Akaunti yako imefunguliwa kwenye simu nyingine",
+  cc_texto: "Kwenye simu hii imefungwa. Hakuna kilichofutwa.",
+  cc_huella: "Ili kuifungua hapa inahitajika alama ya kidole iliyokaa siku 3 kwenye simu hii.",
 };

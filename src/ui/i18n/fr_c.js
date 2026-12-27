@@ -194,4 +194,10 @@ export default {
   env_canc_ok: "Demande annulée.",
   alguien_nuevo: "Une nouvelle personne",
   idf_igual: "Vous pouvez quand même lui envoyer la demande.",
+  mv_permiso: "Trop de temps a passé et rien n’a été transféré. Confirmez de nouveau que c’est bien vous.",
+  mv_huella_nueva: "Votre empreinte est nouvelle. Vous pourrez transférer votre compte quand elle sera sur ce téléphone depuis 3 jours.",
+  mv_huella_quitada: "L’empreinte de ce téléphone a été retirée récemment. Vous pourrez transférer votre compte 3 jours après l’avoir retirée.",
+  cc_titulo: "Votre compte a été ouvert sur un autre téléphone",
+  cc_texto: "Il a été fermé sur ce téléphone. Rien n’a été supprimé.",
+  cc_huella: "Pour l’ouvrir ici, il faut une empreinte présente sur ce téléphone depuis 3 jours.",
 };

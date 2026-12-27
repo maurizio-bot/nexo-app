@@ -194,4 +194,10 @@ export default {
   env_canc_ok: "Anfrage zurückgezogen.",
   alguien_nuevo: "Jemand Neues",
   idf_igual: "Du kannst die Anfrage trotzdem senden.",
+  mv_permiso: "Es ist zu viel Zeit vergangen und nichts wurde übertragen. Bestätige noch einmal, dass du es bist.",
+  mv_huella_nueva: "Dein Fingerabdruck ist neu. Du kannst dein Konto übertragen, wenn er seit 3 Tagen auf diesem Handy ist.",
+  mv_huella_quitada: "Der Fingerabdruck auf diesem Handy wurde vor Kurzem entfernt. Du kannst dein Konto 3 Tage nach dem Entfernen übertragen.",
+  cc_titulo: "Dein Konto wurde auf einem anderen Handy geöffnet",
+  cc_texto: "Auf diesem Handy wurde es geschlossen. Es wurde nichts gelöscht.",
+  cc_huella: "Um es hier zu öffnen, brauchst du einen Fingerabdruck, der seit 3 Tagen auf diesem Handy ist.",
 };

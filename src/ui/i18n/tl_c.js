@@ -194,4 +194,10 @@ export default {
   env_canc_ok: "Nakansela ang request.",
   alguien_nuevo: "Bagong tao",
   idf_igual: "Puwede mo pa ring ipadala ang request.",
+  mv_permiso: "Masyadong matagal na at walang nailipat. Kumpirmahin ulit na ikaw nga ito.",
+  mv_huella_nueva: "Bago ang fingerprint mo. Maililipat mo ang account mo kapag 3 araw na ito sa teleponong ito.",
+  mv_huella_quitada: "Kamakailan lang inalis ang fingerprint sa teleponong ito. Maililipat mo ang account mo 3 araw matapos itong alisin.",
+  cc_titulo: "Nabuksan ang account mo sa ibang telepono",
+  cc_texto: "Isinara ito sa teleponong ito. Walang nabura.",
+  cc_huella: "Para mabuksan ito rito, kailangan ng fingerprint na 3 araw na sa teleponong ito.",
 };

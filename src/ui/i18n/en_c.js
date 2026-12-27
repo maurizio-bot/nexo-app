@@ -194,4 +194,10 @@ export default {
   env_canc_ok: "Request canceled.",
   alguien_nuevo: "Someone new",
   idf_igual: "You can still send them the request.",
+  mv_permiso: "Too much time passed and nothing was transferred. Confirm again that it is you.",
+  mv_huella_nueva: "Your fingerprint is new. You can transfer your account once it has been on this phone for 3 days.",
+  mv_huella_quitada: "The fingerprint on this phone was removed recently. You can transfer your account 3 days after removing it.",
+  cc_titulo: "Your account was opened on another phone",
+  cc_texto: "It was closed on this phone. Nothing was deleted.",
+  cc_huella: "To open it here you need a fingerprint that has been on this phone for 3 days.",
 };
