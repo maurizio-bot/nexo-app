@@ -183,5 +183,6 @@ export default {
   env_canc_si: "غوښتنه لغوه کړئ",
   env_canc_ok: "غوښتنه لغوه شوه.",
   alguien_nuevo: "یو نوی کس",
+  alguien_de: "د {name} اړیکه",
   idf_igual: "بیا هم ورته غوښتنه لېږلی شئ.",
 };

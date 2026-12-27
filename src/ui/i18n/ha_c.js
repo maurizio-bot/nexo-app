@@ -183,5 +183,6 @@ export default {
   env_canc_si: "Soke buƙata",
   env_canc_ok: "An soke buƙatar.",
   alguien_nuevo: "Sabon mutum",
+  alguien_de: "Abokin hulɗar {name}",
   idf_igual: "Duk da haka za ka iya aika masa buƙatar.",
 };

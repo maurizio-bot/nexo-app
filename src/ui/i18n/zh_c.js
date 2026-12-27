@@ -193,5 +193,6 @@ export default {
   env_canc_si: "取消请求",
   env_canc_ok: "请求已取消。",
   alguien_nuevo: "新朋友",
+  alguien_de: "{name}的联系人",
   idf_igual: "你仍然可以发送请求。",
 };

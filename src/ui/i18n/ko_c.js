@@ -193,5 +193,6 @@ export default {
   env_canc_si: "요청 취소",
   env_canc_ok: "요청을 취소했어요.",
   alguien_nuevo: "새로운 사람",
+  alguien_de: "{name}님의 연락처",
   idf_igual: "그래도 요청을 보낼 수 있어요.",
 };

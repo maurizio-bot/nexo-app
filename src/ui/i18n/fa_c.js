@@ -183,5 +183,6 @@ export default {
   env_canc_si: "لغو درخواست",
   env_canc_ok: "درخواست لغو شد.",
   alguien_nuevo: "یک فرد جدید",
+  alguien_de: "مخاطبِ {name}",
   idf_igual: "با این حال می‌توانید برایش درخواست بفرستید.",
 };

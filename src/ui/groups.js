@@ -20,7 +20,7 @@ import { vaultDeleteMessage, vaultLoadMessages, vaultPatchMessage } from '../vau
 import { _failStatus, _getBLEContacts, _isBLEContact } from './ble_helpers.js';
 import { vaultContactosLeidos } from '../vault/vault_contacts.js'; import { retGuarda } from './rx_retenidos.js';
 import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
-import { nombreO } from './i18n.js'; import { getContactProfile } from './profile_share.js'; import { personAvatar } from './person_avatar.js'; // F-221
+import { contactoDe, nombreO, sinNombre } from './i18n.js'; import { getContactProfile } from './profile_share.js'; import { personAvatar } from './person_avatar.js'; // F-221
 import { t } from './i18n.js'; import { myDisplayName } from './display_name.js'; // D-1
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
@@ -637,9 +637,23 @@ export class Groups {
   // Nombre de un miembro: el que le tengo puesto; si no es contacto, el que dice él; si aún no lo sé, «Alguien nuevo» (F-221, dueño 27-12: «el ID
   // ya no debe de aparecer»; el ID, solo en su ficha). Si dice llamarse como un contacto mío (y no es él) o como la app, con «~»
   // delante: que no se confundan (SEG-R 8)
-  memberName(nx) {
+  memberName(nx, solo) { // solo: sin mirar quién lo agregó
     var c = window.vaultFindContactByNexoId ? window.vaultFindContactByNexoId(nx) : null, d = this.nombreQueDice(nx);
-    return nombreO(c && c.name, c && c.displayName, d && this._esDeOtro(nx, d) ? '~' + d : d);
+    var n = nombreO(c && c.name, c && c.displayName, d && this._esDeOtro(nx, d) ? '~' + d : d);
+    return n === sinNombre() && !solo ? this._deQuien(_nid(nx)) || n : n;
+  }
+  // De quien nadie ha dado aún el nombre: el contacto de quien lo agregó, según el cambio firmado (g.por), o del creador; '' si tampoco se sabe
+  _deQuien(nx) {
+    var self = this, l = this.list, me = this._me(), r = '';
+    Object.keys(l).some(function(k) {
+      var g = l[k]; if ((g.members || []).indexOf(nx) < 0) return false;
+      return [g.por && g.por[nx], (g.s && g.s.cr) || g.createdBy].some(function(q) {
+        q = _nid(q); if (!q || q === nx) return false;
+        var n = q === me ? myDisplayName() : self.memberName(q, true); if (!n || n === sinNombre()) return false;
+        r = contactoDe(n); return true;
+      });
+    });
+    return r;
   }
   // El nombre con el que se presenta: el de sus mensajes en un grupo o el de su perfil; '' = no lo sé
   nombreQueDice(nx) {

@@ -193,5 +193,6 @@ export default {
   env_canc_si: "申請を取り消す",
   env_canc_ok: "申請を取り消しました。",
   alguien_nuevo: "新しい人",
+  alguien_de: "{name}さんの連絡先",
   idf_igual: "このまま申請を送ることもできます。",
 };

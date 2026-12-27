@@ -193,5 +193,6 @@ export default {
   env_canc_si: "Batalkan permintaan",
   env_canc_ok: "Permintaan dibatalkan.",
   alguien_nuevo: "Seseorang yang baru",
+  alguien_de: "Kontak {name}",
   idf_igual: "Anda tetap bisa mengirim permintaan.",
 };

@@ -193,5 +193,6 @@ export default {
   env_canc_si: "Отменить запрос",
   env_canc_ok: "Запрос отменён.",
   alguien_nuevo: "Новый человек",
+  alguien_de: "Контакт {name}",
   idf_igual: "Запрос всё равно можно отправить.",
 };

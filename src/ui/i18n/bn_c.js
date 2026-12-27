@@ -183,5 +183,6 @@ export default {
   env_canc_si: "অনুরোধ বাতিল করুন",
   env_canc_ok: "অনুরোধ বাতিল হয়েছে।",
   alguien_nuevo: "নতুন কেউ",
+  alguien_de: "{name}-এর পরিচিত",
   idf_igual: "তবুও আপনি তাকে অনুরোধ পাঠাতে পারেন।",
 };

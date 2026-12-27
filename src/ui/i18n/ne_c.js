@@ -183,5 +183,6 @@ export default {
   env_canc_si: "अनुरोध रद्द गर्नुहोस्",
   env_canc_ok: "अनुरोध रद्द भयो।",
   alguien_nuevo: "नयाँ व्यक्ति",
+  alguien_de: "{name} को सम्पर्क",
   idf_igual: "तैपनि तपाईं अनुरोध पठाउन सक्नुहुन्छ।",
 };

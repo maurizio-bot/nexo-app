@@ -193,5 +193,6 @@ export default {
   env_canc_si: "Скасувати запит",
   env_canc_ok: "Запит скасовано.",
   alguien_nuevo: "Нова людина",
+  alguien_de: "Контакт {name}",
   idf_igual: "Запит усе одно можна надіслати.",
 };

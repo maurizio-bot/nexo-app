@@ -193,5 +193,6 @@ export default {
   env_canc_si: "Kanselahin ang request",
   env_canc_ok: "Nakansela ang request.",
   alguien_nuevo: "Bagong tao",
+  alguien_de: "Contact ni {name}",
   idf_igual: "Puwede mo pa ring ipadala ang request.",
 };

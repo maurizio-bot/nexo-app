@@ -3,7 +3,7 @@
  * ficha. Qué es una mención y cómo viaja: menciones_texto.js. El aviso con el grupo silenciado: main_chats.js, notify.js y, con la app
  * cerrada o congelada, la parte nativa (AvisoLector.mencion); se apaga por grupo (chat_mute.js, mencionesOn).
  */
-import { nombreO } from './i18n.js'; // F-221
+import { nombreO, sinNombre } from './i18n.js'; // F-221
 import { t } from './i18n.js';
 import { _getCurrentContactId, _myNexoId, _normId } from './chat_format.js';
 import { menciones, trozos, buscaMenciones, enCurso } from './menciones_texto.js';
@@ -58,7 +58,7 @@ export function pintaMenciones(el, content) {
       var s = document.createElement('span');
       s.className = 'nx-mn' + (x.nx === yo ? ' nx-mn-yo' : '');
       var c = x.nx === yo ? null : _contacto(x.nx); // a mis contactos los veo con el nombre que tienen en mi teléfono
-      var gsM = _grupo(_normId(_getCurrentContactId())), dice = x.nx === yo ? myDisplayName() : gsM && gsM.nombreQueDice(x.nx) ? gsM.memberName(x.nx) : ''; // F-221: quien lo escribió pudo no saberlo
+      var gsM = _grupo(_normId(_getCurrentContactId())), dice = x.nx === yo ? myDisplayName() : gsM && (gsM.nombreQueDice(x.nx) || x.t === '@' + sinNombre()) ? gsM.memberName(x.nx) : ''; // F-221: quien lo escribió pudo no saberlo
       s.textContent = c && nombreO(c.name) === c.name ? '@' + c.name : dice ? '@' + dice : x.t;
       s.dataset.t = x.t; // lo que dice el mensaje (una cita no lleva el nombre de mi libreta)
       if (x.nx !== yo) {

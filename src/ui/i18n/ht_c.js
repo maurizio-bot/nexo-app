@@ -185,5 +185,6 @@ export default {
   env_canc_si: "Anile demann lan",
   env_canc_ok: "Demann lan anile.",
   alguien_nuevo: "Yon nouvo moun",
+  alguien_de: "Kontak {name}",
   idf_igual: "Ou ka voye demann lan ba li kanmenm.",
 };

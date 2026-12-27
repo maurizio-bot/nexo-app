@@ -183,5 +183,6 @@ export default {
   env_canc_si: "ጥያቄውን ሰርዝ",
   env_canc_ok: "ጥያቄው ተሰርዟል።",
   alguien_nuevo: "አዲስ ሰው",
+  alguien_de: "የ{name} እውቂያ",
   idf_igual: "ጥያቄውን አሁንም መላክ ይችላሉ።",
 };

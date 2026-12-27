@@ -178,5 +178,9 @@ export function _resetForTest() { _lang = null; }
 // sale solo en la ficha de esa persona (y en mi perfil), nunca como nombre.
 export var ES_ID = /^nx[0-9a-z]{8}$/i;
 export function sinNombre() { return t('alguien_nuevo', 'Alguien nuevo'); }
+// F-221: en un grupo, de quien nadie ha dado aún el nombre, por quién llegó: «Contacto de Ana». Se recuerda: con él también va la silueta y no unas iniciales
+var _de = new Set();
+export function contactoDe(quien) { var s = t('alguien_de', 'Contacto de {name}').replace('{name}', function() { return quien; }); _de.add(s); return s; }
+export function esSinNombre(s) { return s === sinNombre() || _de.has(s); }
 /** El primer nombre que haya (un ID guardado como nombre no lo es: así entraban los contactos sin nombre); si no, «Alguien nuevo». */
 export function nombreO() { for (var i = 0; i < arguments.length; i++) { var s = String(arguments[i] || '').trim(); if (s && !ES_ID.test(s)) return s; } return sinNombre(); }

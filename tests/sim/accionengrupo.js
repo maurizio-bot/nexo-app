@@ -166,7 +166,7 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   r.N3_llega_s = await deB('dos'); r.N3_largo_s = await deB('largo ' + 'x'.repeat(1500));
   await waitFor(() => A.avisos.filter((a) => String(a.chatId).toLowerCase() === gid).length >= 2, 10000);
   r.N3_avisos = A.avisos.filter((a) => String(a.chatId).toLowerCase() === gid).map((a) => String(a.text).substring(0, 40));
-  r.N3_ok = r.N3_avisos.length >= 2 && r.N3_avisos.every((t) => /^(B|Alguien nuevo): /.test(t)) /* F-221: el nombre con que se presentó en el grupo; ni el ID ni el que puso después su teléfono */;
+  r.N3_ok = r.N3_avisos.length >= 2 && r.N3_avisos.every((t) => /^(B|Contacto de .+): /.test(t)) /* F-221: el nombre con que se presentó en el grupo; ni el ID ni el que puso después su teléfono */;
   r.N4_ok = r.normal_s !== null && r.N3_llega_s !== null && r.N3_largo_s !== null;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = r.N1_ok && r.N2_ok && r.N5_ok && r.sin_burbuja && r.N3_ok && r.N4_ok && r.R1_ok && !r.errores.length;

@@ -1,6 +1,7 @@
 // F-221 (dueño 27-12: «el ID ya no debe de aparecer»): en un grupo, quien no es mi contacto sale con el nombre que dice tener, no con su ID.
 // Tres teléfonos con la app real por Bluetooth. B crea el grupo con A y C; A no tiene a C en su libreta.
-//  N1  un grupo de antes en el que C aún no ha dicho nada: en la cabecera del grupo y en la lista de personas de A sale «Alguien nuevo», nunca un ID.
+//  N1  un grupo de antes en el que C aún no ha dicho nada: en la cabecera del grupo y en la lista de personas de A sale «Contacto de B» (B creó el grupo), nunca un ID ni «Alguien nuevo»; si
+//      quien lo agregó fue A, «Contacto de Ana»; y si tampoco se sabe el nombre de quien lo agregó, el del creador.
 //  N2  C escribe: su mensaje, la cabecera, la lista de chats y la hoja «Llegó a N de M» dicen «Carla».
 //  N3  su ficha enseña el nombre y, ahí sí, el ID.
 //  N4  un contacto de A (B) también se llama Carla en su libreta: C sale con «~» delante.
@@ -22,7 +23,7 @@ class DL extends ResourceLoader { fetch(u) { const f = path.join(dist, decodeURI
 async function boot(name, native) {
   const vc = new VirtualConsole(); ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
   const win = new JSDOM(fs.readFileSync(path.join(dist, 'index.html'), 'utf8'), { url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(), pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(w) { w.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(w); w.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; w.HTMLElement.prototype.scrollTo = function () {}; if (name === 'C') w.localStorage.setItem('nexo_display_name', 'Carla'); } }).window;
+    beforeParse(w) { w.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(w); w.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; w.HTMLElement.prototype.scrollTo = function () {}; if (name !== 'B') w.localStorage.setItem('nexo_display_name', name === 'C' ? 'Carla' : 'Ana'); } }).window;
   win.addEventListener('nexo:groups:invite', (e) => setTimeout(() => { try { win.bleInterface.groups.acceptInvite(e.detail.id); } catch (x) {} }, 50));
   for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
   await sleep(800); return { name, native, win, bi: win.bleInterface, id: win.bleInterface.localNexoId.toLowerCase() };
@@ -46,7 +47,7 @@ const cierra = async (p) => { p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
     click(B, add); await sleep(2000);
   }
   B.bi.togglePanel(); await sleep(1000);
-  for (const n of ['A', 'C', 'Carla']) if (filas(B).some((x) => nombre(x) === n)) { await abre(B, n); manda(B, 'hola ' + n); await sleep(2000); await cierra(B); }
+  for (const n of ['A', 'Ana', 'C', 'Carla']) if (filas(B).some((x) => nombre(x) === n)) { await abre(B, n); manda(B, 'hola ' + n); await sleep(2000); await cierra(B); }
   B.win.NEXO_newGroupWith(); await sleep(400);
   const h = B.win.document.getElementById('nexo-group-sheet');
   h.querySelectorAll('.nexo-pick-row input').forEach((cb) => { cb.checked = true; cb.dispatchEvent(new B.win.Event('change')); });
@@ -59,15 +60,16 @@ const cierra = async (p) => { p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   // N1: como llega quien aún no ha dicho su nombre
   { const g0 = gs.list[gid]; g0.nom = {}; g0.nomA = {}; delete g0.nn; clearTimeout((gs._nomP || {})[gid]); gs._nomP = { [gid]: 1 }; } // un grupo de antes: nadie ha dado aún su nombre
   await abre(A, G); const cab = () => d.getElementById('chat-contact-subtitle').textContent;
-  ok('N1_cabecera', /Alguien nuevo/.test(cab()) && !ID.test(cab()), cab());
+  const deB = 'Contacto de ' + gs.memberName(B.id); ok('N1_cabecera', cab().includes(deB) && !/Alguien nuevo/.test(cab()) && !ID.test(cab()), cab());
+  { const g0 = gs.list[gid], p0 = g0.por; g0.por = { [C.id]: A.id }; const x = gs.memberName(C.id); g0.por = { [C.id]: 'nxqqqqqqqq' }; const y = gs.memberName(C.id); g0.por = p0; ok('N1_quien_lo_agrego', x === 'Contacto de Ana' && y === deB, [x, y]); }
   // N6
   const sil = (raiz, sel) => { const l = Array.from(raiz ? raiz.querySelectorAll(sel) : []); return l.length > 0 && l.every((e) => !!e.querySelector('svg.nx-silueta') && !e.textContent.trim()); };
   const suAv = '#messages-container .msg-group-from[data-nx="' + C.id + '"] .msg-group-av';
   ok('N6_chat', sil(d, suAv), Array.from(d.querySelectorAll(suAv)).map((e) => e.textContent));
   A.win.NEXO_openGroupSettings(gid); await sleep(400);
-  const fm = d.querySelector('#nexo-gset .gset-member[data-nx="' + C.id + '"]'); ok('N6_miembros', sil(fm, '.ble-contact-avatar') && /Alguien nuevo/.test(fm.textContent), fm && fm.textContent);
+  const fm = d.querySelector('#nexo-gset .gset-member[data-nx="' + C.id + '"]'); ok('N6_miembros', sil(fm, '.ble-contact-avatar') && fm.textContent.includes(deB), fm && fm.textContent);
   click(A, fm); await sleep(300); const f0 = d.getElementById('nexo-member-card');
-  ok('N6_ficha', sil(f0, '.nx-mcard-av') && f0.querySelector('.nx-mcard-name').textContent === 'Alguien nuevo', f0 && f0.textContent); if (f0) f0.remove(); d.querySelectorAll('.nx-panel').forEach((p) => p.remove());
+  ok('N6_ficha', sil(f0, '.nx-mcard-av') && f0.querySelector('.nx-mcard-name').textContent === deB, f0 && f0.textContent); if (f0) f0.remove(); d.querySelectorAll('.nx-panel').forEach((p) => p.remove());
   A.win.dispatchEvent(new A.win.CustomEvent('nexo:gcall', { detail: { gid: 'gcprueba01', cg: gid, dir: 'out', state: 'active', video: true, cameraOn: true, muted: false, host: A.id, members: [A.id, B.id, C.id], startedAt: Date.now(), since: Date.now(), legs: [{ nx: B.id, state: 'active' }, { nx: C.id, state: 'active' }] } })); await sleep(300);
   const ll = d.getElementById('nexo-gcall-screen'), av3 = ll && ll.querySelectorAll('.gc-members .ble-contact-avatar'), bal = ll && ll.querySelector('.gcs-tile[data-nx="' + C.id + '"]');
   ok('N6_llamada', !!av3 && av3.length === 3 && !!av3[2].querySelector('svg.nx-silueta') && sil(bal, '.nx-person-av') && !ID.test(ll.textContent), ll && ll.textContent);

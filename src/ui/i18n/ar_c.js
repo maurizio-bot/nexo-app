@@ -193,5 +193,6 @@ export default {
   env_canc_si: "إلغاء الطلب",
   env_canc_ok: "تم إلغاء الطلب.",
   alguien_nuevo: "شخص جديد",
+  alguien_de: "جهة اتصال لدى {name}",
   idf_igual: "يمكنك إرسال الطلب إليه على أي حال.",
 };

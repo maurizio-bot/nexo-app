@@ -193,5 +193,6 @@ export default {
   env_canc_si: "Hủy yêu cầu",
   env_canc_ok: "Đã hủy yêu cầu.",
   alguien_nuevo: "Người mới",
+  alguien_de: "Liên hệ của {name}",
   idf_igual: "Bạn vẫn có thể gửi yêu cầu.",
 };

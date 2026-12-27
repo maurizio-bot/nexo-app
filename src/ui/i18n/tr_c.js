@@ -193,5 +193,6 @@ export default {
   env_canc_si: "İsteği iptal et",
   env_canc_ok: "İstek iptal edildi.",
   alguien_nuevo: "Yeni biri",
+  alguien_de: "{name} adlı kişinin tanıdığı",
   idf_igual: "Yine de istek gönderebilirsiniz.",
 };

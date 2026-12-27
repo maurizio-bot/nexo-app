@@ -9,14 +9,14 @@
  */
 import { _getGradientForUUID, _getInitials, _normId } from './ble_helpers.js';
 import { paintAvatar } from './avatar.js';
-import { sinNombre } from './i18n.js';
+import { esSinNombre } from './i18n.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 
 function _esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 /** F-222: de quien aún no se sabe el nombre, una silueta: unas iniciales («AN») parecerían un nombre. */
 var SILUETA = '<svg class="nx-silueta" viewBox="0 0 24 24" width="60%" height="60%" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.8 20.5c.5-4.4 3.9-6.9 8.2-6.9s7.7 2.5 8.2 6.9z"/></svg>';
-export function siluetaSi(el, name) { if (name === sinNombre()) el.innerHTML = SILUETA; }
+export function siluetaSi(el, name) { if (esSinNombre(name)) el.innerHTML = SILUETA; }
 function _sizeStyle(size) {
   var n = Number(size) || 0;
   if (!n) return '';
@@ -37,7 +37,7 @@ export function personAvatar(nx, name, size) {
 export function personAvatarHtml(nx, name, size) {
   var id = _normId(nx || '');
   return '<div class="ble-contact-avatar nx-person-av ' + _getGradientForUUID(id || String(name || '')) + '"' +
-    (NX_RE.test(id) ? ' data-nx="' + id + '"' : '') + (size ? ' style="' + _sizeStyle(size) + '"' : '') + '>' + (name === sinNombre() ? SILUETA : _esc(_getInitials(name || id || ''))) + '</div>';
+    (NX_RE.test(id) ? ' data-nx="' + id + '"' : '') + (size ? ' style="' + _sizeStyle(size) + '"' : '') + '>' + (esSinNombre(name) ? SILUETA : _esc(_getInitials(name || id || ''))) + '</div>';
 }
 
 // Pone la foto de perfil en los círculos hechos con personAvatarHtml (los que tengan foto)

@@ -478,6 +478,8 @@ export var groupAdminMethods = {
     var self = this, me = this._me(), s = g.s, inNow = s.m.indexOf(me) >= 0;
     g.members = s.m.slice();
     g.name = s.n;
+    applied.forEach(function(a) { if (a.prev) a.next.m.forEach(function(x) { if (a.prev.m.indexOf(x) < 0) (g.por = g.por || {})[x] = a.next.by; }); }); // F-221: quién agregó a quién
+    if (g.por) Object.keys(g.por).forEach(function(x) { if (s.m.indexOf(x) < 0) delete g.por[x]; });
     if (g.nomA) Object.keys(g.nomA).forEach(function(x) { if (s.m.indexOf(x) < 0) delete g.nomA[x]; }); // F-221: si vuelve, con el nombre que traiga
     if (!mine && typeof this._nombresToma === 'function') { this._nombresToma(g, applied.some(function(a) { return a.join; })); if (inNow && this._sinNombre(s.m).length) this._nombresPide(g); } // antes de los letreros
     if (this.ble && this.ble._outboxSig && typeof this.ble._outboxSoon === 'function') this.ble._outboxSoon('cambió un grupo'); // F-84b: a quien salió, que el teléfono no le mande lo que esperaba

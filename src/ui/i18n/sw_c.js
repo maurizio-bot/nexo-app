@@ -183,5 +183,6 @@ export default {
   env_canc_si: "Ghairi ombi",
   env_canc_ok: "Ombi limeghairiwa.",
   alguien_nuevo: "Mtu mpya",
+  alguien_de: "Mwasiliani wa {name}",
   idf_igual: "Bado unaweza kumtumia ombi.",
 };

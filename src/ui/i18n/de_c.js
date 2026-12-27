@@ -193,5 +193,6 @@ export default {
   env_canc_si: "Anfrage zurückziehen",
   env_canc_ok: "Anfrage zurückgezogen.",
   alguien_nuevo: "Jemand Neues",
+  alguien_de: "Kontakt von {name}",
   idf_igual: "Du kannst die Anfrage trotzdem senden.",
 };

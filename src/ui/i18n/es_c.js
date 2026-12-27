@@ -194,5 +194,6 @@ export default {
   env_canc_si: "Cancelar solicitud",
   env_canc_ok: "Solicitud cancelada.",
   alguien_nuevo: "Alguien nuevo",
+  alguien_de: "Contacto de {name}",
   idf_igual: "Puedes mandarle la solicitud igual.",
 };

@@ -193,5 +193,6 @@ export default {
   env_canc_si: "ยกเลิกคำขอ",
   env_canc_ok: "ยกเลิกคำขอแล้ว",
   alguien_nuevo: "คนใหม่",
+  alguien_de: "ผู้ติดต่อของ {name}",
   idf_igual: "คุณยังส่งคำขอได้เหมือนเดิม",
 };
