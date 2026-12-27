@@ -34,6 +34,7 @@ export function groupSubtitle(g) {
   if (!g || !gs) return '';
   var dentro = typeof gs.dentroDe === 'function' ? gs.dentroDe(g) : g.members; // F-228: quien no ha aceptado aún no cuenta
   var nom = function(nx) { return nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx); };
+  if (dentro.length < 2 && dentro.length < g.members.length) return t('grp_inv_sent', 'Invitación enviada') + ': ' + g.members.filter(function(x) { return dentro.indexOf(x) < 0; }).map(nom).join(', '); // aún no entra nadie
   return dentro.length + t('prof_group_people', ' personas: ') + dentro.map(nom).join(', ');
 }
 

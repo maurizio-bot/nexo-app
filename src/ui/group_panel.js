@@ -232,7 +232,8 @@ export function openGroupSettings(gid, opts) {
       var note = _el('div', 'gset-note nx-note', s.hx ? t('grp_add_note', 'Quien entra no ve los mensajes de antes.') : t('grp_add_note_hist', 'Le llega una invitación; al entrar puede pedir los mensajes de los últimos 30 días.')); pk.sheet.insertBefore(note, pk.sheet.lastChild);
     }));
     // Miembros, con expulsar (G4/G9)
-    var mt = _el('div', 'gset-sec nx-sec-label', s.m.filter(function(x) { return !gs.invitado(gid, x); }).length + t('prof_group_people', ' personas: ').replace(/:\s*$/, '')); b.appendChild(mt);
+    var dentroN = s.m.filter(function(x) { return !gs.invitado(gid, x); }).length;
+    var mt = _el('div', 'gset-sec nx-sec-label', dentroN + t('prof_group_people', ' personas: ').replace(/:\s*$/, '')); if (dentroN > 1 || s.m.length < 2) b.appendChild(mt); // solo yo: sobra contar
     var esperan = s.m.filter(function(x) { return gs.invitado(gid, x); }); // F-228: van al final
     s.m.filter(function(x) { return esperan.indexOf(x) < 0; }).concat(esperan).forEach(function(nx) {
       var row = _el('div', 'gset-member nx-person-row'); row.dataset.nx = nx; // como una fila de Contactos (sin rayas)
