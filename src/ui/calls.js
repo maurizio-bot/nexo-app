@@ -19,6 +19,7 @@ import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino 
 import { createCallP2P } from './call_p2p.js';
 import { crearVozBt } from './voz_bt.js'; // la voz por un Bluetooth que no da para tanto
 import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo veo en miniatura
+import { crearOrden, crearGuarda, pideTexto } from './call_video_orden.js'; // F-232
 import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 import { corta } from './corta.js'; // F-167
@@ -88,7 +89,6 @@ export function parseCallSignal(content) {
   try { var o = JSON.parse(content); return o && o.type === 'nexo_call' && typeof o.id === 'string' && /^[a-z0-9]{6,40}$/.test(o.id) ? o : null; } catch (e) { return null; }
 }
 
-var V_FALTAN = 5, V_PIDE_MS = 1500; // F-19: imágenes seguidas perdidas para pedir una completa, y cada cuánto como mucho
 export class Calls {
   constructor(ble, mediaFactory, opts) {
     this.ble = ble;
@@ -648,7 +648,8 @@ export class Calls {
       console.log('[CALL] Estado: micrófono con pista ' + m.micTrack + (m.micErr ? ' (' + m.micErr + ')' : '') + (m.micReopens ? ', reabierto ' + m.micReopens : '') +
         (v ? '; cámara ' + v.cam + ', pista ' + v.track + (v.err ? ' (' + v.err + ')' : '') + ', imagen local ' + v.local + ', codificador ' + v.enc +
           ', imágenes ' + v.frames + ' (completas ' + v.keys + ')' + (v.size ? ' de ' + v.size + (v.camSize ? ' (cámara ' + v.camSize + ')' : '') : '') + (v.reopens ? ', reabierta ' + v.reopens : '') + (v.encErr ? ', fallos al codificar ' + v.encErr : '') +
-          '; del otro: decodificadas ' + v.decoded + (v.rxSize ? ' de ' + v.rxSize : '') + ', decodificador ' + v.dec + (v.decErr ? ', fallos ' + v.decErr : '') + (v.keyReq ? ', pedidas completas ' + v.keyReq : '') +
+          '; del otro: decodificadas ' + v.decoded + (v.rxSize ? ' de ' + v.rxSize : '') + ', decodificador ' + v.dec + (v.decErr ? ', fallos ' + v.decErr : '') + (v.keyReq ? ', pedidas completas ' + v.keyReq : '') + (c.vOrden && c.vOrden.pedidas ? ', perdidas pedidas otra vez ' + c.vOrden.pedidas + ' (llegaron ' + c.vOrden.llegaron + ')' : '') + (this.stats.vOtra ? ', repetidas al otro ' + this.stats.vOtra : '') + // i18n-ok: diagnóstico
+         
           (c.peerCam ? ', su cámara ' + c.peerCam : '') + (c.peerMic && c.peerMic !== 'on' ? ', su micrófono ' + c.peerMic : '') : ''));
     }
   }
@@ -716,6 +717,7 @@ export class Calls {
       var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
       // (ronda 2769: los "sigo aquí" sin voz, de 2 bytes, aparte: si no, el diagnóstico los daba por voz)
       if (kind === 'v') self.stats.sentV = (self.stats.sentV || 0) + 1; else if (kind === 's') self.stats.sentS = (self.stats.sentS || 0) + 1; else if (!kind && bytes.length <= 2) self.stats.sentKeep = (self.stats.sentKeep || 0) + 1; else if (kind !== 'k' && kind !== 'c') self.stats.sent++;
+      if (kind === 'v') (c.vGuarda || (c.vGuarda = crearGuarda())).mete(seq, out);
       var enTexto = function() { var pk = { type: 'vf', c: c.id, s: seq, d: _b64(out) }; if (kind) pk.k = kind; return JSON.stringify(pk); };
       var cuenta = function(x) { // P1·F1a: bytes/s por camino · F-141: y el total de la llamada, imagen y voz aparte
         var cam = gastoCamino(link);
@@ -732,6 +734,17 @@ export class Calls {
       var tx = enTexto(); cuenta(tx);
       return self.ble._sendMessageNative(link, tx, null).then(function(r) { if (porBt && r) vbt.atraso(r.atraso, Date.now()); });
     }).catch(function() {});
+  }
+
+  // F-232: al otro le falta una imagen mía: se repite tal cual salió
+  _otraVez(c, pt) {
+    var self = this, link = self._link(c.nx);
+    if (!c.vGuarda || c.held || !link || !self._videoLinkOk(link, c.nx)) return;
+    c.vGuarda.saca(pt).forEach(function(x) {
+      var directa = String(link).indexOf('p2p:') === 0, t = (directa && self.p2p.bin(c.nx) && vfPack(c.id, x.s, 'v', x.b)) || JSON.stringify({ type: 'vf', c: c.id, s: x.s, d: _b64(x.b), k: 'v' });
+      c.gasto = gastoSuma(c.gasto, gastoCamino(link), 'v', t.length, false); self.stats.vOtra = (self.stats.vOtra || 0) + 1;
+      if (directa) self.p2p.send(c.nx, t); else Promise.resolve(self.ble._sendMessageNative(link, t, null)).catch(function() {});
+    });
   }
 
   // Paquete de voz recibido (ble_messages.js). bin: iv + cifrado, si vino en binario (F-141)
@@ -765,6 +778,7 @@ export class Calls {
       if (via && /^(net|p2p)/i.test(String(via))) cc.netTrouble = true; // 3156
       if (fin) { self._finish('ended', false); return; } // el otro colgó (aviso por el canal de la voz)
       // Ronda 2769: el otro no tiene mi imagen (manda una completa) / estado de su cámara y su micrófono
+      if (k === 'k' && pt.byteLength > 4 && new Uint8Array(pt)[0] === 2) { self._otraVez(cc, new Uint8Array(pt)); return; } // F-232
       if (k === 'k') { if (cc.media && typeof cc.media.requestKey === 'function') cc.media.requestKey(); return; }
       if (k === 'p') { if (pt.byteLength === 8) self._sendPacket(new Uint8Array(pt), 'q'); return; } // P1·F1a: eco tal cual
       if (k === 'q') {
@@ -792,14 +806,18 @@ export class Calls {
       if (!k && pt.byteLength > 2) self.stats.rx = sumaTramas(self.stats.rx, new Uint8Array(pt)); // F-126: también en espera (llegó; si no, saldría como que falta)
       if (cc.held && (vid || !k)) return; // #222: llamada en espera: ni su voz ni su imagen (el enlace sigue vivo)
       if (vid) {
-        // F-19: al cambiar de camino llegan juntas las del viejo y las del nuevo: una atrasada ya no sirve y estropea las siguientes; si faltan
-        // muchas seguidas, lo que viene se apoya en imágenes que no llegaron: se pide una completa sin esperar a que falle
-        var s = Number(p.s), falta = cc.vMax >= 0 ? s - cc.vMax - 1 : 0;
-        if (falta < 0) { self.stats.vTarde = (self.stats.vTarde || 0) + 1; return; }
-        cc.vMax = s;
-        if (falta >= V_FALTAN && Date.now() - (cc.vPideAt || 0) >= V_PIDE_MS) { cc.vPideAt = Date.now(); console.log('[CALL] Faltan ' + falta + ' imágenes seguidas: pido una completa'); self._sendPacket(new Uint8Array([1]), 'k'); } // i18n-ok: registro
+        // F-19: al cambiar de camino llegan juntas las del viejo y las del nuevo: una atrasada ya no sirve y estropea las siguientes · F-232: y con una
+        // que falte, tampoco las de detrás: se esperan un momento mientras se vuelve a pedir la que falta (call_video_orden.js)
+        self.stats.gotV = (self.stats.gotV || 0) + 1;
+        if (!cc.vOrden) cc.vOrden = crearOrden({
+          entrega: function(b) { if (self.call === cc && cc.media && cc.media.playVideo) cc.media.playVideo(b); },
+          pide: function(l) { if (self.call === cc) self._sendPacket(pideTexto(l), 'k'); },
+          completa: function() { if (self.call === cc) self._sendPacket(new Uint8Array([1]), 'k'); },
+          rtt: function() { return cc.rttMs; }
+        });
+        if (!cc.vOrden.llega(Number(p.s), new Uint8Array(pt))) self.stats.vTarde = (self.stats.vTarde || 0) + 1;
+        return;
       }
-      if (vid) { self.stats.gotV = (self.stats.gotV || 0) + 1; if (cc.media && cc.media.playVideo) cc.media.playVideo(new Uint8Array(pt)); return; }
       if (k === 's') { self.stats.gotS = (self.stats.gotS || 0) + 1; if (cc.media && typeof cc.media.slidePart === 'function') cc.media.slidePart(new Uint8Array(pt)); return; } // parte 3: diapositiva de su pantalla
       if (pt.byteLength <= 2) { self.stats.gotKeep = (self.stats.gotKeep || 0) + 1; return; } // ronda 2769: "sigo aquí" del otro (sin voz que mandar)
       self.stats.got++;
@@ -911,6 +929,7 @@ export class Calls {
     if (c.startedAt) try { self._diag(c, 'Al colgar (' + secs + ' s)'); } catch (e) {}
     if (c.startedAt) try { callPowerEnd(c, secs); } catch (e) {} // 3256
     if (c.gasto) console.log('[CALL] Datos de la llamada (' + secs + ' s): ' + gastoTexto(c.gasto)); // F-141
+    if (c.vOrden) c.vOrden.cierra(); // F-232
     if (c.media && c.media.stop) { try { c.media.stop(); } catch (e) {} }
     self.lastEnded = { id: c.id, nx: c.nx, at: Date.now(), active: !!c.startedAt, video: !!c.video }; // #221: «Agregar» la pasa a grupo y el otro entra solo (3216: video)
     var br = self._br(), brEnd = br ? (br.ending ? 'me' : 'peer') : ''; // 3217
