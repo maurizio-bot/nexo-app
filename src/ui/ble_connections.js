@@ -428,8 +428,14 @@ const _BLE_CONNECTION_METHODS_BASE = {
   },
 
   // Una vuelta de escaneo (sirve a todos los contactos a los que les tocaba).
-  _calScanOnce(list) {
+  _calScanOnce(list, ya) {
     var self = this;
+    // F-210: en llamada espera a colgar, salvo lo escrito durante la llamada, una llamada que busca al otro y si la propia llamada se quedó sin camino
+    if (!ya && typeof self._frenoEspera === 'function') list = list.filter(function(nx) {
+      var e = self._scanCal && self._scanCal.c.get(nx);
+      return (nx === SCAN_CAL_NONET && self._llamadaSinCamino()) || !!(e && e.why === 'llamada') || !self._frenoEspera('calendario', nx);
+    });
+    if (!list.length) return;
     // v6.1.13 / 3099 → M1c paso B (06-12): con una transferencia en curso ya no se aplaza aquí (5 s cada vez, hasta 3 min seguidos sin
     // buscar): se pide igual diciendo que hay transferencia y el único escáner (ScanPlan) la atiende como mucho a los 60 s del último
     // arranque. Que el mensaje llegue manda: lo pendiente de los demás no espera 3 min.
@@ -616,7 +622,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
       // escalón 3: con el Bluetooth apagado lo pendiente ya FALLÓ por Bluetooth: su calendario arranca ya (sin esperar el margen del ✓✓)
       try { if (self._scanCal && self._scanCal.sigue(Date.now())) self._calArm(false); self._calRestartPending('bt'); } catch (e) {} // F-34: y los demás siguen donde iban
       try { self._flushAllPendingMessages(); } catch (e) {}
-      try { var nx = btChatContacto(); if (nx) self._calScanOnce([nx]); } catch (e) {} // F-207: el del chat abierto se busca ya, tenga o no algo pendiente
+      try { var nx = btChatContacto(); if (nx) self._calScanOnce([nx], true); } catch (e) {} // F-207: el del chat abierto se busca ya, tenga o no algo pendiente
       // dueño 05-12 (bt_aviso.js): se tocó «Buscar» con el Bluetooth apagado: al encenderse, la búsqueda arranca sola
       // F-34: también con «Agregar» abierto. Se PIDE (_startUserScan), no se alterna: si el calendario ya busca, alternar lo apagaba
       try { if (btBuscarAlEncender(self) || self.elements.panel.classList.contains('active')) self._startUserScan(); } catch (e) {}

@@ -160,6 +160,9 @@ export const BLE_JUMP_METHODS = {
     if (!ack || (typeof ack.isDone === 'function' && ack.isDone(msgId))) return;
     if (contactoBorrado(self, nx)) { self._bridgeWatch(msgId, nx, via, n); return; } // F-78: no sale, pero se sigue mirando por si se vuelve a agregar
     if (!self._relayedOut || !self._relayedOut.has(msgId)) return; // ya con su ✓✓ (o caducó)
+    // F-210: en llamada, repetirle lo viejo a quien no contesta (app dormida: su teléfono solo puede avisar) espera a que despierte o a colgar
+    if (n >= 2 && typeof self._frenoEspera === 'function' && !self._frenoEsNuevo(msgId) && (self._appDuerme(nx) || !self._appOidaDesde(nx, Date.now() - 90000)) &&
+      self._frenoEspera('rescate', nx, { id: msgId, nx: nx, via: via, n: n })) { self._bridgeWatch(msgId, nx, via, n); return; }
     if (via && rel && typeof rel.routeFailed === 'function') rel.routeFailed(nx, via);
     var otraVez = function() { self._bridgeWatch(msgId, nx, null, n + 1); };
     if (typeof self._isMsgInFlight === 'function' && self._isMsgInFlight(msgId)) { otraVez(); return; }

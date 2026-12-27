@@ -25,9 +25,10 @@
  * un contacto manda en el 'rq' sus códigos de ahora ('dk', 15 min): un puente que no lo conoce lo reconoce al escanear. Con un desconocido
  * ("anónimo") el enlace sirve de camino con un nombre de paso, sin decirse quién es cada uno (F-120, ble_relay_paso.js).
  */
-import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, ROUTE_NET_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, HOP_MAX_FILES, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
+import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, ROUTE_NET_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, HOP_MAX_FILES, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry, passCortes, passEnCurso } from './ble_relay_pass.js'; import { juntaLinea } from '../core/diag/junta_linea.js';
+import { FRENO } from './ble_relay_freno.js'; import { BATERIA } from './ble_relay_bateria.js'; // F-210
 import { PASO } from './ble_relay_paso.js'; import { SALTO_GW } from './ble_relay_gw.js'; // F-120, F-150
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
@@ -335,6 +336,7 @@ export class BleRelay {
     // Batería baja: no hace de puente para mensajes nuevos (sin custodia: el emisor buscará otro camino)
     var isMsg = p.type === 'chat' || p.type === 'sx'; // 'sx': sobre sellado (remitente oculto)
     if (isMsg && !self.canRelay()) { console.warn('[JUMP] ' + self._relayStopReason() + ': no hago de puente para ' + p.msgId); return true; }
+    if (isMsg || _nid(p.from) === me) { var mio = self._mioDePaso(p.msgId, p.from, to, deviceId); if (mio) { if (isMsg && mio.sigo) self._sendCustody(deviceId, p.msgId); return true; } } // F-210
     // Paquete para otro teléfono: hacer de puente (T-J1: hp ≥ 0; uno negativo daba saltos sin fin)
     var hp = Math.max(0, Number(p.hp) || 0) + 1;
     var id = p.msgId || (p.type + ':' + (p.from || '') + ':' + (p.ts || ''));
@@ -348,7 +350,7 @@ export class BleRelay {
     if (self.seen.has(key)) { if (isChat) self._custodyWhenSaved(deviceId, p.msgId, self._queued('pkt', id, to, h)); return true; }
     self._seenAdd(key);
     p.hp = hp; if (p.type === 'sx') self._pasoTrajo(id, deviceId); // F-120
-    var item = { id: id, kind: 'pkt', reliable: isChat, dst: to, origin: _nid(p.from), data: JSON.stringify(p), h: h, prev: _mac(deviceId), re: typeof p.re === 'string' ? p.re : undefined, ts: Date.now(), tries: 0 };
+    var item = { id: id, kind: 'pkt', reliable: isChat, dst: to, origin: _nid(p.from), data: JSON.stringify(p), h: h, prev: _mac(deviceId), prevNx: self._dueno(deviceId) || undefined, re: typeof p.re === 'string' ? p.re : undefined, ts: Date.now(), tries: 0 };
     console.log('[JUMP] Puente: ' + p.type + ' ' + id + (item.origin ? ' de ' + item.origin : '') + ' para ' + to + ' (salto ' + hp + ')');
     self._enqueue(item);
     if (isChat) self._custodyWhenSaved(deviceId, p.msgId, item, key);
@@ -380,6 +382,7 @@ export class BleRelay {
     var to = _nid(meta && meta.dst);
     if (to && to === me && Number(meta.hp) > 0) self.pasoLlega(deviceId, msgId, msgId); // F-120
     if (!to || to === me) return false; if (!me) { fin(false); return true; } // F-ROTID2
+    var mio = self._mioDePaso(msgId, meta.fr, to, deviceId); if (mio) { fin(mio.sigo); return true; } // F-210
     self._pasoTrajo(msgId, deviceId);
     var hp = Math.max(0, Number(meta.hp) || 0) + 1; // T-J1: hp ≥ 0
     if (hp > MAX_HOPS) { console.warn('[JUMP] Descartado (demasiados saltos): ' + msgId); fin(true); return true; }
@@ -395,7 +398,7 @@ export class BleRelay {
     self._seenAdd(key);
     m.hp = hp;
     var sealed = String(meta.fr || '').indexOf('sx:') === 0;
-    var item = { id: msgId, kind: kind, dst: to, origin: sealed ? '' : _nid(meta.fr), meta: m, h: h, ref: 'nexo_relay_' + String(msgId).replace(/[^A-Za-z0-9_]/g, '') + '_' + h.slice(0, 12) + '.dat', prev: _mac(deviceId), ts: Date.now(), tries: 0 };
+    var item = { id: msgId, kind: kind, dst: to, origin: sealed ? '' : _nid(meta.fr), meta: m, h: h, ref: 'nexo_relay_' + String(msgId).replace(/[^A-Za-z0-9_]/g, '') + '_' + h.slice(0, 12) + '.dat', prev: _mac(deviceId), prevNx: self._dueno(deviceId) || undefined, ts: Date.now(), tries: 0 };
     console.log('[JUMP] Puente: ' + kind + ' ' + msgId + ' (' + Math.round(data.length / 1024) + ' KB)' + (item.origin ? ' de ' + item.origin : '') + ' para ' + to + ' (salto ' + hp + ')');
     item._data = data;
     item.size = data.length;
@@ -479,12 +482,12 @@ export class BleRelay {
     var hop = self.nextHop(item.dst, { files: item.kind === 'file' }) || self._pasoVuelta(item);
     // Sin camino: si está a la vista, conectar; si no, buscarlo (con espera creciente) y reintentar
     if (!hop) {
+      if (self._frena(item.origin === self.me() ? 'buscar' : 'ajeno', item.dst)) return; // F-210
       if (self._seenRecently(item.dst)) self._connectNearby(item.dst);
       else if (item.origin === self.me() || self.canRelay()) self.discover(item.dst, false, item.origin !== self.me());
       return;
     }
-    // Nunca de vuelta al teléfono del que llegó (evita bucles con rutas viejas)
-    if (item.prev && _mac(hop.deviceId) === item.prev) return;
+    if (self._vuelveAtras(item, hop)) return; // evita bucles con rutas viejas
     hop = self._saltoHop(item, hop); if (!hop || self._pasoSella(item, hop)) return; // F-150, F-120
     var btHop = !/^(lan|net)/i.test(String(hop.deviceId));
     // 3058 (diagnóstico del dueño 13-11 07:28): en llamada, lo que este teléfono guarda para otro (custodia) no sale por Bluetooth
@@ -497,6 +500,7 @@ export class BleRelay {
     // 3058: el vivo le reenviaba a la tablet (app dormida, lejos) lo guardado cada 15–30 s, 5 intentos cada vez. Tras un fallo por
     // ese mismo camino (destino + siguiente teléfono) se espera 15 s, 30, 60… hasta 2 min; un camino nuevo se prueba al momento
     var fk = item.dst + '|' + _mac(hop.deviceId), fw = self._hopFail && self._hopFail.get(fk);
+    if (self._frenaCola(item, hop, fw)) return; // F-210
     if (fw && Date.now() < fw.until) {
       if (!fw.timer) fw.timer = setTimeout(function() { fw.timer = null; self._flushQueue(); }, fw.until - Date.now() + 50);
       return;
@@ -619,12 +623,12 @@ export class BleRelay {
     var t = self.transient.get(key);
     if (passEnCurso(self, t)) return true;
     var aRec = self.anon.get(_mac(deviceId));
-    if (forJump && !self._passOk(deviceId, aRec && aRec.rssi)) return false; // 3024
+    if (forJump && (!self._passOk(deviceId, aRec && aRec.rssi) || self._repetido(aRec))) return false; // 3024, F-210
     if (t) self.transient.delete(key);
     var cap = self._transientCap();
     if (self.transient.size >= cap) self._closeIdleTransient(true);
     if (self.transient.size >= cap || (forJump && !self._passTry(deviceId))) return false; // F-31: el intento se apunta solo si de verdad se pide (antes, un tope lleno lo contaba)
-    self.transient.set(key, { deviceId: deviceId, since: Date.now(), lastUse: Date.now() });
+    self.transient.set(key, { deviceId: deviceId, tok: aRec && aRec.tok, since: Date.now(), lastUse: Date.now() });
     noteProbe(self, _mac(deviceId)); // 3332
     console.log('[JUMP] Conectando con un NEXO anónimo (de paso) para saber quién es');
     ble._linkPassWant(deviceId, !forJump); // paso 3: se PIDE la conexión de paso; la abre el nativo (si cabe y nadie con prisa espera)
@@ -778,40 +782,7 @@ export class BleRelay {
     var self = this;
     var wanted = self.queue.some(function(q) { return q.dst === nx; });
     self.discoveries.forEach(function(d) { if (d.dst === nx) wanted = true; });
-    if (wanted) self._connectNearby(nx);
-  }
-
-  // ---------- batería ----------
-  _refreshPower() {
-    var self = this, pl = _plugin();
-    if (!pl || typeof pl.getPowerStatus !== 'function' || Date.now() - self.power.ts < 60000) return;
-    self.power.ts = Date.now();
-    pl.getPowerStatus().then(function(r) {
-      if (!r) return;
-      var was = self.canRelay();
-      self.power = { level: Number(r.level), charging: !!r.charging, powerSave: !!r.powerSave, ts: Date.now() };
-      var now = self.canRelay();
-      if (was !== now) {
-        console.log('[JUMP] ' + (now ? 'Vuelvo a hacer de puente' : self._relayStopReason() + ': dejo de hacer de puente'));
-        self._advertise();
-      }
-    }).catch(function() {});
-  }
-
-  canRelay() {
-    var p = this.power;
-    if (p.charging) return true;                  // cargando: siempre
-    if (!(p.level >= 0)) return true;             // sin dato de batería: no bloquear (compat.)
-    // P7 (dueño 01-11): el modo-ahorro YA NO para el puente por sí solo. Solo manda la batería: en ahorro se pide más
-    // holgura (30 %); sin ahorro, el umbral normal (15 %). Así al 82 % con ahorro SÍ se hace de puente (antes se cortaba).
-    return p.level >= (p.powerSave ? LOW_BATTERY_PCT_SAVER : LOW_BATTERY_PCT);
-  }
-  // P7: motivo (para el registro) por el que NO se hace de puente ahora — batería baja de verdad, o ahorro con batería media
-  _relayStopReason() {
-    var p = this.power;
-    if (p.level >= 0 && p.level < LOW_BATTERY_PCT) return 'Batería baja (' + p.level + ' %)';
-    if (p.powerSave) return 'Ahorro de energía (' + p.level + ' %)';
-    return 'No hago de puente';
+    if (wanted && !self._frenaPara(nx)) self._connectNearby(nx);
   }
 
   // ---------- búsqueda de camino bajo demanda ----------
@@ -820,7 +791,7 @@ export class BleRelay {
   discover(dst, force, notMine) {
     var self = this, d = _nid(dst), now = Date.now();
     if (!_isNx(d) || d === self.me()) return;
-    if (self.nextHop(d)) return;
+    if (self.nextHop(d) || self._frena(notMine ? 'ajeno' : 'buscar', d)) return; // F-210: en llamada, lo viejo y lo de otros espera a colgar
     if (!notMine) self.needAt = now; // puente a internet (gw_link): hay algo mío sin camino → buscar puente también entre desconocidos
     // Visto hace nada: lo más cercano es ir directo; si en 8 s no hay enlace, se busca puente
     if (!force && self._seenRecently(d, NEARBY_FRESH_MS)) {
@@ -854,8 +825,8 @@ export class BleRelay {
   _spreadRq(id, disc, connectedOnly) {
     var self = this;
     if (!self.discoveries.has(id) && !self.rqFrom.has(id)) return;
-    // ¿El destino está a la vista? Conectar directo (no hace falta puente)
-    if (self._seenRecently(disc.dst)) { self._connectNearby(disc.dst); }
+    // ¿El destino está a la vista? Conectar directo (no hace falta puente). F-210: en llamada, solo a los ya conectados
+    if (self._frena(self.rqFrom.has(id) ? 'ajeno' : 'buscar', disc.dst)) connectedOnly = true; else if (self._seenRecently(disc.dst)) { self._connectNearby(disc.dst); }
     self._pasoMarcaTodos(); self.neighbors = self._computeNeighbors(); // F-120
     self.neighbors.forEach(function(dev, nx) { if (!_inPath(disc.path, id, nx)) self._sendRq(id, disc, nx, dev); });
     if (connectedOnly) return;
@@ -871,7 +842,7 @@ export class BleRelay {
     var anon = [];
     self.anon.forEach(function(a) { if (Date.now() - a.ts <= NEARBY_TTL_MS && !self._isReady(a.deviceId) && self._passOk(a.deviceId, a.rssi)) anon.push(a); });
     anon.sort(function(a, b) { return b.rssi - a.rssi; });
-    anon.slice(0, Math.max(0, MAX_TRANSIENT - cands.length)).forEach(function(a) { self._connectAnon(a.deviceId, true); });
+    self._unoPorCodigo(anon).slice(0, Math.max(0, MAX_TRANSIENT - cands.length)).forEach(function(a) { self._connectAnon(a.deviceId, true); });
   }
 
   _sendRq(id, disc, nx, dev) {
@@ -911,7 +882,7 @@ export class BleRelay {
     var disc = { dst: d, ts: now, sent: new Set(), ttl: ttl - 1, path: path };
     if (dk.length) disc.dk = dk;
     // Escanear (si hace falta) por si el destino está cerca de aquí; si no, preguntar más allá
-    self._scan().then(function() {
+    (self._frenaPara(d, true) ? Promise.resolve() : self._scan()).then(function() {
       var h = self._distanceTo(d, id, pasados);
       if (h !== null) { self._sendRp(id, d, h, deviceId, pa); return; }
       setTope(self.discoveries, id, disc, DISC_MAX);
@@ -927,7 +898,7 @@ export class BleRelay {
     if (d === me) return 0;
     var h = this.nextHop(d);
     if (h && !(pasados && h.via && _inPath(pasados, id, h.via)) && this._sinRoaming({ [d]: 1 })[d]) return h.hops; // F-150
-    if (this._seenRecently(d, NEARBY_FRESH_MS)) {
+    if (this._seenRecently(d, NEARBY_FRESH_MS) && !this._frenaPara(d, true)) {
       // A la vista hace nada: ruta "cercana" (se conecta al usarla)
       setTope(this.routes, d, { via: d, hops: 1, ts: Date.now(), nearby: true }, MAPAS_MAX.routes, esContacto, this);
       return 1;
@@ -995,5 +966,5 @@ export class BleRelay {
   _loadQueue() { loadQueue(this); }
 }
 
-Object.assign(BleRelay.prototype, RUTAS_CASTIGO, RQ_FRENO, PASO, SALTO_GW);
+Object.assign(BleRelay.prototype, RUTAS_CASTIGO, RQ_FRENO, PASO, SALTO_GW, BATERIA, FRENO);
 export function createRelay(ble) { return new BleRelay(ble); }
