@@ -56,7 +56,7 @@ class NexoRestartReceiver : BroadcastReceiver() {
             try {
                 val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
                 val pi = watchdogIntent(ctx, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
-                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, RestartPolicy.nextAt(SystemClock.elapsedRealtime()), pi)
+                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, RestartPolicy.nextAt(SystemClock.elapsedRealtime(), BleService.live?.hastaCambio() ?: -1L), pi)
             } catch (e: Throwable) { Log.w(TAG, "No se pudo programar la alarma de vigilancia: ${e.message}") }
         }
 
@@ -130,9 +130,17 @@ class NexoRestartReceiver : BroadcastReceiver() {
         }
     }
 
+    // F-206: despierto por la alarma: si el código del anuncio es de antes, uno nuevo. goAsync: el teléfono no se duerme entre quitar uno y poner otro
+    private fun renuevaCodigo() {
+        val s = BleService.live ?: return
+        if (!s.codigoViejo()) return
+        val r = goAsync()
+        s.renueva { try { r.finish() } catch (e: Throwable) { } }
+    }
+
     override fun onReceive(context: Context, intent: Intent?) {
         // 3280: el despertador de la bandeja de salida por Bluetooth (OutboxWake): un repaso ya, con el teléfono despierto unos segundos
-        if (intent?.action == OutboxWake.ACTION) { try { OutboxWake.fired(context.applicationContext ?: context) } catch (e: Throwable) { }; return }
+        if (intent?.action == OutboxWake.ACTION) { try { OutboxWake.fired(context.applicationContext ?: context) } catch (e: Throwable) { }; renuevaCodigo(); return }
         val ctx = context.applicationContext ?: context
         if (intent?.action == ProgramadosHome.ACTION) { val r = goAsync(); ProgramadosHome.toca(ctx) { try { r.finish() } catch (e: Throwable) { } }; return } // D-5
         val reason = RestartPolicy.reasonOf(intent?.action) ?: return
@@ -142,7 +150,7 @@ class NexoRestartReceiver : BroadcastReceiver() {
         when (RestartPolicy.receivePlan(configured(ctx), userOff(ctx), alive, reason)) {
             RestartPolicy.Step.STOP -> { if (configured(ctx) && userOff(ctx)) nlog(ctx, "INFO", "Aviso ${reason.why}: Nexbeat apagado por el usuario, no se arranca"); cancel(ctx) }
             // 3280: NEXO viva: de paso, un repaso de la bandeja de salida (lo que ya está en el buzón de internet se busca por Bluetooth a este ritmo)
-            RestartPolicy.Step.REARM -> { schedule(ctx); if (reason == RestartPolicy.Reason.WATCHDOG) { try { OutboxWake.fired(ctx) } catch (e: Throwable) { }; try { OutboxWake.repasoInternet(ctx) } catch (e: Throwable) { } } }
+            RestartPolicy.Step.REARM -> { schedule(ctx); if (reason == RestartPolicy.Reason.WATCHDOG) { try { OutboxWake.fired(ctx) } catch (e: Throwable) { }; try { OutboxWake.repasoInternet(ctx) } catch (e: Throwable) { }; renuevaCodigo() } }
             RestartPolicy.Step.START -> { schedule(ctx); start(ctx, reason) }
         }
     }

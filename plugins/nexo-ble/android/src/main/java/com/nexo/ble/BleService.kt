@@ -88,6 +88,11 @@ class BleService : Service() {
     private val rotate = Runnable {
         if (!currentNexoId.isNullOrEmpty()) { stopAdvertisingInternal(); handler.removeCallbacks(restartAfterGap); handler.postDelayed(restartAfterGap, RidToken.RESTART_GAP_MS) }
     }
+    // F-206: el Handler no corre con el teléfono dormido y el chip sigue anunciando el código de antes: lo renueva la alarma de vigilancia
+    private var enElAire: String? = null
+    internal fun hastaCambio(): Long = RidToken.nextChangeMs(ridKey, visibleUntil, System.currentTimeMillis(), ridEpochS)
+    internal fun codigoViejo(): Boolean = isAdvertising && RidToken.viejo(enElAire, currentNexoId ?: "", ridKey, visibleUntil, System.currentTimeMillis(), ridEpochS)
+    internal fun renueva(fin: () -> Unit) { handler.removeCallbacks(rotate); rotate.run(); handler.postDelayed({ fin() }, RidToken.RESTART_GAP_MS + 500L) }
     // 3189 (#87): la alarma de vigilancia ya está programada por este servicio (NexoRestartReceiver.arm) y por qué falló el último
     // startForeground (null = quedó en primer plano), para anotar en el registro si NEXO pudo volver sola
     private var watchdogArmed = false
@@ -365,6 +370,7 @@ class BleService : Service() {
         handler.removeCallbacks(restartAfterGap)
         val next = RidToken.nextChangeMs(ridKey, visibleUntil, now, ridEpochS)
         if (next > 0) handler.postDelayed(rotate, next + 50)
+        enElAire = advertised
         val nexoIdBytes = advertised.toByteArray(Charset.forName("UTF-8"))
         val manufacturerData = ByteArray(2 + nexoIdBytes.size)
         manufacturerData[0] = NEXO_MAGIC_HIGH
@@ -509,7 +515,7 @@ class BleService : Service() {
                 Log.w(TAG, "Error stopAdvertising: ${e.message}")
             }
         }
-        isAdvertising = false
+        isAdvertising = false; enElAire = null
         advertiseCallback = null
     }
 }

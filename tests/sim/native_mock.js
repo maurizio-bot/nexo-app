@@ -497,7 +497,7 @@ class NativePhone {
   _awake() { return !this.screenOff || Date.now() < (this.rxWakeUntil || 0); }
   _sleepTick() {
     const asleep = !this._awake();
-    if (asleep && !this.cpuAsleep) { this.cpuAsleep = true; this.jsFrozen = true; this.stats.sleeps = (this.stats.sleeps || 0) + 1; }
+    if (asleep && !this.cpuAsleep) { this.advertised(); this.cpuAsleep = true; this.jsFrozen = true; this.stats.sleeps = (this.stats.sleeps || 0) + 1; }
     else if (!asleep && this.cpuAsleep) { this.cpuAsleep = false; if (!this.procFrozen) this.setFrozen(false); if (this._linkTickLate) this._linkTick(); }
     if (!this.screenOff && this._sleepTimer) { clearInterval(this._sleepTimer); this._sleepTimer = null; }
   }
@@ -2010,7 +2010,16 @@ class NativePhone {
   advertised() {
     if (!this.advertisingId) return null;
     if (this.advertisedVisible()) return this.advertisingId;
-    return ridToken(this.ridKey, Math.floor(Date.now() / 1000 / this.ridEpochS));
+    // F-206: el código lo cambia un reloj que solo corre despierto; dormido se queda el último en el aire, salvo que la alarma de vigilancia lo
+    // renueve (se lee del Kotlin). Es inexacta: Android la puede retrasar hasta 3/4 del plazo
+    const e = Date.now() / 1000 / this.ridEpochS;
+    if (!this.cpuAsleep || !this._ridEp || this._ridDe !== this.ridKey) { this._ridEp = Math.floor(e); this._ridDe = this.ridKey; }
+    else if (NativePhone.ridAlarma()) this._ridEp = Math.max(this._ridEp, Math.floor(e - 0.75));
+    return ridToken(this.ridKey, this._ridEp);
+  }
+  static ridAlarma() {
+    if (NativePhone._ridAl === undefined) { const lee = (f) => require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8'); NativePhone._ridAl = /renuevaCodigo\(/.test(lee('NexoRestartReceiver.kt')) && /hastaCambio\(\)/.test(lee('NexoRestartReceiver.kt')); }
+    return NativePhone._ridAl;
   }
 
   // F-30: baja el grupo de Wi-Fi Direct preparado (si lo hay) y lo devuelve; montado = ya estaba listo
