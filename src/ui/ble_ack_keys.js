@@ -2,6 +2,7 @@ import { e2eOuterAd, e1SendRetired } from '../vault/e2e_proto.js';
 import { ratchetCanEncrypt } from '../vault/e2e_ratchet.js';
 import { _normId, _nxOf } from './ble_ack_shared.js';
 import { _netHeld } from './ble_helpers.js'; // S-7: una clave en espera no se usa
+import { pideSuClave } from './sin_mi.js'; // F-229
 // Métodos de BleAckSystem: con QUÉ clave se cifra a un contacto y el pedido de su clave (kx) cuando falta.
 // Partido 14-12 (prueba TAMAÑO: ble_ack.js pasaba de 1.000 líneas con S2): movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase.
 
@@ -93,7 +94,7 @@ export const ackKeys = {
     // 13-12 10:38). Mientras dura, ni kx ni 5 s de espera: NO_KEY al momento y queda ⏳. Sale por el hecho (_kxGot: llega su clave o su paquete).
     var wnx = _normId(who || (typeof self._resolveNexoId === 'function' ? self._resolveNexoId(deviceId) : '') || '');
     // D1: sin su clave, además se pide por el buzón de internet (kq), con su propio tope de 10 min y aunque dure la espera P6c
-    if (wnx && c && !c.publicKey && self.ble && typeof self.ble._netKeyAsk === 'function') { try { self.ble._netKeyAsk(wnx); } catch (eN) {} }
+    if (wnx && c && !c.publicKey && self.ble && typeof self.ble._netKeyAsk === 'function') { try { self.ble._netKeyAsk(wnx); pideSuClave(self.ble, wnx); } catch (eN) {} } // F-229: y si no me tiene, mi solicitud
     var kw = wnx && self.ble && typeof self.ble._kxWaitOf === 'function' ? self.ble._kxWaitOf(wnx) : null;
     if (kw) {
       var ew2 = new Error('Sin clave de cifrado del contacto (pedida; espera su respuesta)'); ew2.code = 'NO_KEY'; ew2.kxWait = kw.until; // i18n-ok: error interno
