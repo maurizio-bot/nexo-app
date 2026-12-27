@@ -974,9 +974,3 @@ label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-heig
 .nx-bg-yo .nx-person-av { overflow: hidden; }
 .nx-bg-no { color: var(--nx-muted); }
 .nx-bg-l { display: block; width: 100%; min-height: 44px; padding: 8px; border: none; background: none; color: var(--nx-muted); font-size: 14px; font-family: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.nx-bg-nadie { background: rgba(255, 176, 32, 0.1); border-color: rgba(255, 176, 32, 0.6); }
-.nx-bg-nadie .nx-bg-b { margin-top: 14px; }
-#nx-bg-dejar { position: fixed; inset: 0; z-index: 2147483646; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.65); }
-.nx-bg-hoja { width: 100%; max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 22px 18px calc(20px + env(safe-area-inset-bottom, 0px)); border: 1px solid var(--nx-line); border-radius: 20px 20px 0 0; background: #141416; color: var(--nx-text); }
-.nx-bg-hoja .nx-bg-th { font-size: 18px; }
-.nx-bg-hoja p { margin: 8px 0 14px; font-size: 14.5px; line-height: 1.45; color: var(--nx-muted); }

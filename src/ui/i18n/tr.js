@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "Profil",
   prof_cp_name: "Ad",
-  prof_cp_phone: "Telefon",
-  prof_cp_email: "E-posta",
-  prof_cp_none: "Bu kişi henüz telefonunu veya e-postasını paylaşmadı.",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "Ortak kişiler",
   psi_calc: "Ortak kişiler aranıyor…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "Hesap taşınmadan önce her şey kaydedilemedi. Hiçbir şey taşınmadı; hesabınız hâlâ burada. Tekrar deneyin.",
   misc_gallery_cap: "Bir seferde en fazla {n}: ilk {n} tanesini gönderiyorum.",
   prof_my_data: "Bilgilerim",
-  prof_my_data_sub: "İsteğe bağlı. Doldurduklarınız bir kişi eklediğinizde paylaşılabilir (neyin görüneceğini siz seçersiniz).",
+  prof_my_data_sub: "İsteğe bağlı. Kişileriniz bunları görmez. İstek gönderdiğinizde siz olduğunuz anlaşılsın diye yalnızca bir kısmı görünür.",
   prof_field_phone: "Telefon",
   prof_field_email: "E-posta",
   prof_email_bad: "Bu bir e-posta adresine benzemiyor (yine de kaydedildi).",

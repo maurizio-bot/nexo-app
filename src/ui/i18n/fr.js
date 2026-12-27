@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "Profil",
   prof_cp_name: "Nom",
-  prof_cp_phone: "Téléphone",
-  prof_cp_email: "E-mail",
-  prof_cp_none: "Ce contact n'a pas encore partagé son téléphone ni son e-mail.",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "Contacts en commun",
   psi_calc: "Calcul des contacts en commun…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "Impossible de tout enregistrer avant de transférer le compte. Rien n'a été transféré ; votre compte est toujours ici. Réessayez.",
   misc_gallery_cap: "Jusqu'à {n} à la fois : j'envoie les {n} premières.",
   prof_my_data: "Mes informations",
-  prof_my_data_sub: "Facultatif. Ce que vous remplissez pourra être partagé quand vous ajoutez un contact (vous choisissez ce que vous montrez).",
+  prof_my_data_sub: "Facultatif. Vos contacts ne les voient pas. Dans une demande, seule une partie est visible, pour qu’on sache que c’est vous.",
   prof_field_phone: "Téléphone",
   prof_field_email: "E-mail",
   prof_email_bad: "Cette adresse ne ressemble pas à un e-mail (elle a quand même été enregistrée).",

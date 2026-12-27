@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "Profil",
   prof_cp_name: "Nama",
-  prof_cp_phone: "Telepon",
-  prof_cp_email: "Email",
-  prof_cp_none: "Kontak ini belum membagikan nomor telepon atau email-nya.",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "Kontak yang sama",
   psi_calc: "Mencari kontak yang sama…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "Gagal menyimpan semuanya sebelum memindahkan akun. Tidak ada yang dipindahkan; akun Anda masih di sini. Coba lagi.",
   misc_gallery_cap: "Maksimal {n} sekaligus: saya kirim {n} yang pertama.",
   prof_my_data: "Data saya",
-  prof_my_data_sub: "Opsional. Yang Anda isi bisa dibagikan saat menambah kontak (Anda memilih yang ditampilkan).",
+  prof_my_data_sub: "Opsional. Kontak Anda tidak melihatnya. Saat mengirim permintaan, hanya sebagian yang terlihat agar mereka tahu itu Anda.",
   prof_field_phone: "Telepon",
   prof_field_email: "Email",
   prof_email_bad: "Sepertinya itu bukan alamat email (tetap disimpan).",

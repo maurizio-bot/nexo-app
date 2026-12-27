@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "Profile",
   prof_cp_name: "Pangalan",
-  prof_cp_phone: "Telepono",
-  prof_cp_email: "Email",
-  prof_cp_none: "Hindi pa ibinabahagi ng contact na ito ang telepono o email niya.",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "Mga kaparehong contact",
   psi_calc: "Hinahanap ang mga kaparehong contact…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "Hindi na-save lahat bago ilipat ang account. Walang nailipat; nandito pa rin ang account mo. Subukan ulit.",
   misc_gallery_cap: "Hanggang {n} kada beses: ipinapadala ko ang unang {n}.",
   prof_my_data: "Mga detalye ko",
-  prof_my_data_sub: "Opsyonal. Ang ilalagay mo ay puwedeng ibahagi kapag nagdagdag ka ng contact (ikaw ang pipili kung ano ang ipapakita).",
+  prof_my_data_sub: "Opsyonal. Hindi ito nakikita ng mga contact mo. Kapag nagpadala ka ng request, bahagi lang ang makikita para malaman nilang ikaw iyon.",
   prof_field_phone: "Telepono",
   prof_field_email: "Email",
   prof_email_bad: "Mukhang hindi iyan email address (na-save pa rin).",

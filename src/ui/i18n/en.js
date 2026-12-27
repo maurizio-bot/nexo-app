@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "Profile",
   prof_cp_name: "Name",
-  prof_cp_phone: "Phone",
-  prof_cp_email: "Email",
-  prof_cp_none: "This contact hasn't shared their phone or email yet.",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "Contacts in common",
   psi_calc: "Finding contacts in common…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "Couldn't save everything before moving the account. Nothing was moved; your account is still here. Try again.",
   misc_gallery_cap: "Up to {n} at a time: I'm sending the first {n}.",
   prof_my_data: "My details",
-  prof_my_data_sub: "Optional. What you fill in can be shared when you add a contact (you choose what to show).",
+  prof_my_data_sub: "Optional. Your contacts don't see them. When you send a request, only part is shown, so they know it's you.",
   prof_field_phone: "Phone",
   prof_field_email: "Email",
   prof_email_bad: "That doesn't look like an email address (it was saved anyway).",

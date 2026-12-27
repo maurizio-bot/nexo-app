@@ -30,6 +30,14 @@ function _foto(b64, av) {
   im.src = 'data:' + (b64.slice(0, 4) === '/9j/' ? 'image/jpeg' : 'image/avif') + ';base64,' + b64;
 }
 
+/** Dueño 27-12: una PARTE del número o del correo, para saber que sí es. Sale de lo que yo escribí completo: su teléfono no manda nada de más. */
+export function buscaParte(b) {
+  var v = String((b && b.valor) || ''), d = _el('div', 'nx-add-s nx-bg-parte');
+  if (b.clase === 'correo') { var i = v.lastIndexOf('@'); if (i < 1) return null; d.append(_el('bdi', '', v.slice(0, i > 2 ? 2 : 1) + '…' + v.slice(i))); return d; }
+  var n = v.replace(/\D/g, '').slice(-4); if (n.length < 4) return null;
+  var x = t('bg_termina', 'Termina en {n}').split('{n}'); d.append(x[0], _el('bdi', '', n.slice(0, 2) + ' ' + n.slice(2)), x[1] || ''); return d;
+}
+
 export function buscaGentePon(self, panel) {
   if (!buscaOn()) return;
   var inp = panel.querySelector('#nx-bg-in'), nota = panel.querySelector('#nx-bg-nota'), ir = panel.querySelector('#nx-bg-ir'), sale = panel.querySelector('#nx-bg-sale'); if (!inp) return;
@@ -42,7 +50,7 @@ export function buscaGentePon(self, panel) {
 
   function _persona(b, x, ultima) {
     var c = _el('div', 'nx-add-card nx-bg-p'), f = _el('div', 'nx-bg-f'), d = _el('div', 'nx-bg-d'), nombre = limpiaNombre(x.nombre) || t('bg_sin_nombre', 'Sin nombre');
-    var av = personAvatar('', nombre, 56); _foto(x.foto, av); f.append(av, d); d.append(_el('div', 'nx-bg-n', nombre));
+    var av = personAvatar('', nombre, 56); _foto(x.foto, av); f.append(av, d); d.append(_el('div', 'nx-bg-n', nombre)); var parte = buscaParte(b); if (parte) d.append(parte);
     d.append(_el('div', 'nx-add-s', b.clase === 'correo' ? t('bg_sub_correo', 'El correo se comprueba con Google cuando acepte') : t('bg_sub_numero', 'Número no comprobado')));
     var k = b.rid + '/' + x.n, ya = !!x.enviada, m = _el('button', 'nx-bg-b g nx-bg-manda', ya ? t('bg_enviada', 'Solicitud enviada') : t('bg_enviar', 'Enviar solicitud')); m.disabled = ya || !!mandando[k];
     m.onclick = function() {

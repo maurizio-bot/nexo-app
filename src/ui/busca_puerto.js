@@ -14,9 +14,9 @@
  *  que:'google', nuevas → { aud, keys: [] }   las llaves con que Google firma; nuevas = bajarlas otra vez. PUNTO DE CONEXIÓN: aud, el id de la consola
  *  que:'cierra', rid   → {}                deja de buscar
  *  que:'ajustes', a: 0|1, en: 0|1, ficha, bases → { ok: bool }   lo mío (busca_mio.js). ok = quedó en disco: sin ok:true la app no cambia lo que enseña
- *      a     = aparezco: el único ajuste de «Que me encuentren», para el correo y el número a la vez. 0 = no se contesta a nadie
+ *      a     = 1 siempre (dueño 27-12: sin opción de ocultarse)
  *      en    = el ajuste «en línea»; con 0 se contesta por tandas, sin decir cuándo estoy
- *      ficha = { nombre, fotos: [b64 de 8 KB, b64 de 4 KB] }: lo único que ve quien me encuentra. Sin ella, se queda la que había
+ *      ficha = { nombre, fotos: [b64 de 8 KB, b64 de 4 KB] }: lo único mío que sale (la parte del número o del correo la pone el teléfono de quien busca, de lo que él escribió). Sin ella, se queda la que había
  *      bases = { correo: { 'AAAA-MM': hex }, numero: {…} }, del mes anterior a dentro de 3. REEMPLAZA las que había; sin ella, se quedan
  *      Se manda al cambiarlo, al arrancar, tras 'elige' y al cambiar mi nombre, mi foto o «en línea»; bases, solo si es otro mes o se eligió otro correo o número
  *  que:'elige', clase  → { ok: bool }      PUNTO DE CONEXIÓN con Google: la hoja de la cuenta ('correo') y la del número ('numero'). Falta la consola de Google.

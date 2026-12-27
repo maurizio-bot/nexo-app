@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "个人资料",
   prof_cp_name: "名字",
-  prof_cp_phone: "电话",
-  prof_cp_email: "邮箱",
-  prof_cp_none: "该联系人尚未分享电话或邮箱。",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "共同联系人",
   psi_calc: "正在查找共同联系人…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "转移账号前未能保存所有内容。没有转移任何东西，你的账号仍在这里。请重试。",
   misc_gallery_cap: "一次最多 {n} 个：先发送前 {n} 个。",
   prof_my_data: "我的信息",
-  prof_my_data_sub: "可选。你填写的内容可在添加联系人时分享（由你选择显示什么）。",
+  prof_my_data_sub: "选填。你的联系人看不到。发送请求时只显示一部分，让对方知道是你。",
   prof_field_phone: "电话",
   prof_field_email: "邮箱",
   prof_email_bad: "这看起来不像邮箱地址（仍已保存）。",
