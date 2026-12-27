@@ -36,7 +36,7 @@ const { importSrc, buildDir } = require('./srcmod');
   ok('O4_existe', typeof g === 'function');
   if (typeof g === 'function') {
     const peers = new Map([[NX, { up: true, lastRx: Date.now() }]]), pairs = new Set([NX]);
-    const base = { peers, pairs, online: () => false };
+    const base = { peers, pairs, _oidaAun: () => false /* F-212: en la app viene de net_oida */, online: () => false };
     ok('O4_en_gracia_cuenta', g.call(Object.assign({ _downT: 1 }, base), NX) === true);
     ok('O4_sin_gracia_no', g.call(Object.assign({ _downT: null }, base), NX) === false);
     ok('O4_sin_par_no_sube', g.call(Object.assign({ _downT: 1 }, base, { pairs: new Set() }), NX) === false);

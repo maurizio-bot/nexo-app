@@ -14,6 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Con la app cerrada, los mensajes que llegan gastan menos datos y batería.
+- Con la pantalla apagada, los teléfonos cercanos despiertan menos al tuyo.
+- La pista de los estados ya no sale debajo de otra ventana.
+</es-419>
+<it-IT>
+- Con l'app chiusa, i messaggi in arrivo consumano meno dati e batteria.
+- A schermo spento, i telefoni vicini risvegliano meno il tuo.
+- Il suggerimento degli stati non appare più sotto un'altra finestra.
+</it-IT>
+<en-US>
+- With the app closed, incoming messages use less data and battery.
+- With the screen off, nearby phones wake yours less often.
+- The status tip no longer appears underneath another window.
+</en-US>
+<pt-BR>
+- Com o app fechado, as mensagens que chegam gastam menos dados e bateria.
+- Com a tela apagada, os celulares próximos despertam menos o seu.
+- A dica dos status não aparece mais embaixo de outra janela.
+</pt-BR>
+<fr-FR>
+- App fermée, les messages reçus consomment moins de données et de batterie.
+- Écran éteint, les téléphones proches réveillent moins le tien.
+- L'astuce des statuts n'apparaît plus sous une autre fenêtre.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3935 (F-217 y F-210; 27-12-2026)
+<es-419>
 - Si el otro teléfono está dormido y no confirma, tu mensaje cambia de camino en vez de repetirse una y otra vez: menos batería y datos.
 - Si en una llamada uno pierde el Wi-Fi y vuelve, el video regresa en unos segundos.
 - En las llamadas de grupo por Bluetooth con poca señal, la voz ya no se atrasa.
@@ -43,9 +73,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Dans les appels de groupe Bluetooth avec peu de signal, la voix ne prend plus de retard.
 - Pendant un appel, ce qui peut attendre attend la fin, et moins de données passent sur le même Wi-Fi : moins de batterie.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3932 (F-215 y F-216; 27-12-2026)
 <es-419>
