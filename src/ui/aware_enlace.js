@@ -1,17 +1,21 @@
 /**
  * F-38 (dueño 26-12): UN enlace sostenido por Wi-Fi Aware con el contacto que está al lado, sin red Wi-Fi. El nativo (AwareEnlace.kt) monta
  * la red y conecta por ella el mismo LanHub del Wi-Fi local: para la app es un enlace «lan:» más, con su comprobación cifrada (lv/lw) y sus
- * acuses. APAGADO: solo con localStorage nexo_aware_enlace = '1' (se lee al usarlo) y si los dos lo anuncian (kx aw: 2).
+ * acuses. ENCENDIDO (dueño 27-12), y solo si los dos lo anuncian (kx aw: 2); localStorage nexo_aware_enlace = '0' lo apaga (se lee al usarlo).
  *
  *  - Se abre al mandar un texto con Bluetooth directo y sin enlace local ya hecho. Ese texto NO espera: sale por Bluetooth.
  *  - El acuerdo va por Bluetooth con los paquetes de los caminos (yq, yk, ya, yn, yx) y k: 'ae'; una versión sin esto no contesta a esa k.
- *  - Se cierra tras SIN_USO_MS sin nada de la app (el latido no cuenta); nunca en llamada ni con una transferencia por él.
+ *  - Se cierra tras SIN_USO_MS sin nada de la app (el latido no cuenta); nunca en llamada ni con una transferencia por él. Al colgar, a los COLGAR_MS.
+ *  - Una videollamada sin Wi-Fi ni internet lo abre primero (paraVideo) y sale cuando está listo; si no se monta, no sale. Si se cae a mitad,
+ *    la llamada sigue por Bluetooth y se vuelve a abrir.
  *  - Los archivos por Aware van primero: si uno necesita la radio, el enlace se quita (alTomar); lo que iba por él sigue por Bluetooth.
  */
 import { e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js';
 
 export var AE_SIN_USO_MS = 60000;
 export var AE_MONTAR_MS = 45000;   // de la oferta a la conexión: acuerdo, encontrarse y enlace de datos
+export var AE_COLGAR_MS = 4000;    // tras colgar: lo justo para que salga lo que esperaba
+export var AE_VIDEO_MS = 25000;    // quien toca «Videollamada» no espera más
 export var AE_ACUSE_MS = 8000;     // sin 'yk' en esto: el otro duerme o no lo entiende
 export var AE_GRANDE_MAL_MS = 600000; // un archivo grande falló por el enlace: los siguientes, por los otros caminos este rato
 var CONTROL = /^\{[^{]{0,80}"type":"(l[pvw]|o[cr]|r[tkqp]|cq|kx)"/; // comprobaciones del enlace y avisos de fondo (rutas, calidad, claves): no son uso (LanHub.fondo, igual)
@@ -28,8 +32,10 @@ export class AwareEnlace {
     this.act = null;             // { id, nx, dir: 'out'|'in', dev, t0, uso, visto, t }
     this.failUntil = {}; this._racha = {}; this._sinGrandes = {}; this._wifiHasta = {};
     this.sinUsoMs = AE_SIN_USO_MS;
+    this._esperan = [];          // paraVideo: a quien avisar cuando el enlace queda listo o se suelta
+    this.cuenta = { n: 0, mal: 0, cod: '', montar: 0, textos: 0, vf: 0, vfA: 0, vfMs: 0, big: 0, bigMs: 0 }; // diagnóstico
   }
-  on() { try { return localStorage.getItem('nexo_aware_enlace') === '1'; } catch (e) { return false; } }
+  on() { try { return localStorage.getItem('nexo_aware_enlace') !== '0'; } catch (e) { return false; } }
   markPeer(nx, si) { nx = _nid(nx); if (!nx) return; if (si) this.pares.add(nx); else this.pares.delete(nx); }
   _lan(nx) { var b = this.ble; return (b && b.lan && b.lan.links && b.lan.links.get(nx)) || null; }
   _clave(dev, nx) { var a = this.ble && this.ble.ackSystem; return (a && a._peerKey(dev, nx)) || null; }
@@ -37,6 +43,8 @@ export class AwareEnlace {
 
   /** ¿El enlace local con nx va por Aware? (y no por el Wi-Fi) */
   va(nx) { var l = this._lan(_nid(nx)); return !!(l && l.aw); }
+  /** ¿Quedó listo después de t? (la llamada dejó el de antes: por el nuevo, los dos vuelven a él) */
+  nuevoDesde(t) { return !t || !!(this.act && this.act.listoAt > t); }
   /** Archivos grandes (big_file.js): van por el enlace solo si no hay Wi-Fi local ni Wi-Fi Direct, y antes que por Bluetooth */
   grandeOk(nx) { return !((this._sinGrandes[_nid(nx)] || 0) > Date.now()); }
   grandeMal(nx, why) {
@@ -77,47 +85,99 @@ export class AwareEnlace {
   /** Sale un texto para nx: si se puede y no hay enlace local, se abre (después de que el texto salga por donde iba). */
   alMandar(nx) {
     var self = this;
-    if (!self.on() || self.act) return;
     nx = _nid(nx);
+    if (self.act && self.act.nx === nx) self.act.corto = false; // tras una llamada siguen escribiendo: el plazo de siempre
+    if (!self.on() || self.act) return;
     if (self.pares.has(nx)) setTimeout(function() { self.abre(nx); }, 0);
   }
-  abre(nx) {
+  // ¿Se puede abrir ahora con nx? El Bluetooth por el que se acuerda, o null. gesto: lo pide la persona (no espera al castigo de un fallo anterior)
+  _puede(nx, gesto) {
     var self = this, aw = self.aw, b = self.ble, dev = typeof b._bleReadyFor === 'function' ? b._bleReadyFor(nx) : null, l = self._lan(nx), pl = _plugin();
-    if (!self.on() || self.act || !pl || typeof pl.caminoSend !== 'function' || !aw.ok || !dev || !aw._directReady(dev) || !self.pares.has(nx) || (l && l.up)) return false;
-    if (aw.turno || aw.incoming.size || aw._wifiOff(nx) || (self.failUntil[nx] || 0) > Date.now() || !self._clave(dev, nx)) return false;
+    if (!self.on() || !pl || typeof pl.caminoSend !== 'function' || !aw.ok || !dev || !aw._directReady(dev) || !self.pares.has(nx) || (l && l.up)) return null;
+    if (aw.turno || aw.incoming.size || aw._wifiOff(nx) || (!gesto && (self.failUntil[nx] || 0) > Date.now()) || !self._clave(dev, nx)) return null;
+    return dev;
+  }
+  /** Videollamada sin otro camino para la imagen: ¿la puede llevar el enlace? (montándose ya con nx, o se puede abrir) */
+  puedeVideo(nx) { nx = _nid(nx); var a = this.act; return a && a.nx === nx ? this.on() : !!this._puede(nx, true) && !(a && this.fijo()); }
+  /** Lo abre (o espera al que se está abriendo) y dice si quedó listo: true / false */
+  paraVideo(nx) {
+    var self = this; nx = _nid(nx);
+    if (!self.puedeVideo(nx)) return Promise.resolve(false);
+    return new Promise(function(ok) {
+      var x = { nx: nx, ok: function(v) { clearTimeout(x.t); self._esperan = self._esperan.filter(function(y) { return y !== x; }); ok(v); } };
+      if (self.act && self.act.nx === nx && self.act.visto) { ok(true); return; }
+      x.t = setTimeout(function() { x.ok(false); }, AE_VIDEO_MS);
+      self._esperan.push(x);
+      if (self.act && self.act.nx !== nx) self.cierra('lo pide una videollamada'); // i18n-ok: registro
+      if (!self.act && !self.abre(nx, true)) x.ok(false);
+    });
+  }
+  _avisa(nx, v) { this._esperan.filter(function(x) { return x.nx === nx; }).forEach(function(x) { x.ok(v); }); }
+  // Una llamada en curso con nx, vaya por donde vaya: si el enlace se cae, se vuelve a abrir (la imagen no cabe por Bluetooth)
+  _enLlamada(nx) { var b = this.ble; return [b.calls, b.calls2].some(function(x) { var c = x && x.call; return !!c && _nid(c.nx) === nx && c.state === 'active'; }); }
+  _otraVez(nx, ms) { var self = this; setTimeout(function() { if (self._enLlamada(nx)) self.alMandar(nx); }, ms); }
+  /** Se colgó (ble_callroute.js): si nada más lo usa, la radio se apaga enseguida, no al plazo de sin uso */
+  alColgar() { var a = this.act; if (a && a.visto && !this.fijo()) { a.corto = true; this._vigila(a); } }
+  abre(nx, gesto) {
+    var self = this, dev = self.act ? null : self._puede(nx, gesto);
+    if (!dev) return false;
     var a = self._toma({ id: _id(), nx: nx, dir: 'out', dev: dev });
     a.acuse = setTimeout(function() { if (self.act === a && !a.oido) self._falla(a, 'sin respuesta', 'CN_NO_ANSWER'); }, AE_ACUSE_MS); // i18n-ok: registro
     self._ctl(dev, { type: 'yq', id: a.id }).catch(function(e) { self._falla(a, e && e.message, 'CN_NO_ANSWER'); });
     return true;
   }
   _toma(a) { a.t0 = a.uso = Date.now(); this.act = a; this._vigila(a); return a; }
-  _suelta(a) { clearTimeout(a.t); clearTimeout(a.acuse); if (this.act === a) this.act = null; }
+  _suelta(a) { clearTimeout(a.t); clearTimeout(a.acuse); if (this.act === a) this.act = null; this._avisa(a.nx, false); }
   _nativo(a) { var pl = _plugin(); if (pl && typeof pl.caminoCancel === 'function') { try { pl.caminoCancel({ k: 'aw', enlace: 1, transferId: a.id }).catch(function() {}); } catch (e) {} } }
 
+  _plazo(a) { return a.corto ? Math.min(AE_COLGAR_MS, this.sinUsoMs) : this.sinUsoMs; }
   // Un solo reloj, puesto para cuando toca mirar: montar tiene su plazo; ya montado, SIN_USO_MS desde el último uso
   _vigila(a) {
-    var self = this, falta = (a.visto ? a.uso + self.sinUsoMs : a.t0 + AE_MONTAR_MS) - Date.now();
+    var self = this, falta = (a.visto ? a.uso + self._plazo(a) : a.t0 + AE_MONTAR_MS) - Date.now();
     clearTimeout(a.t);
     a.t = setTimeout(function() {
       if (self.act !== a) return;
       if (!a.visto) { self._falla(a, 'no se montó', 'AW_NDP'); return; } // i18n-ok: registro
       if (a.wifi && !self.fijo()) { self.cierra('ya hay Wi-Fi local'); return; } // i18n-ok: registro
-      if (Date.now() - a.uso < self.sinUsoMs || self.fijo()) { if (self.fijo()) a.uso = Date.now(); self._vigila(a); return; }
+      if (Date.now() - a.uso < self._plazo(a) || self.fijo()) { if (self.fijo()) a.uso = Date.now(); self._vigila(a); return; }
       self.cierra('sin uso'); // i18n-ok: registro
     }, Math.max(50, falta));
   }
   /** Algo de la app fue o vino por el enlace local con nx (lan.js). Solo apunta la hora. */
-  uso(nx, content) { var a = this.act; if (a && a.nx === nx && !CONTROL.test(content || '')) a.uso = Date.now(); }
+  uso(nx, content) {
+    var a = this.act, k = this.cuenta, now = Date.now(), t = content || '';
+    if (!a || a.nx !== nx || CONTROL.test(t)) return;
+    if (a.visto && t.startsWith('{"type":"vf"')) {
+      if (now - k.vfA < 5000) k.vfMs += now - k.vfA; // rato con voz o imagen: para la velocidad
+      k.vfA = now; k.vf += Math.round(t.length * 0.75); // lo cifrado viaja en binario (LanCorto)
+    } else if (a.visto) k.textos++;
+    a.uso = now;
+  }
+  /** big_file.js: un archivo grande acabó por el enlace */
+  grandeListo(nx, bytes, ms) { if (this.va(nx)) { this.cuenta.big += bytes || 0; this.cuenta.bigMs += Math.max(1, ms || 0); } }
+  /** Diagnóstico: si hubo enlace, qué viajó y a qué velocidad. Lo que mide es de este arranque de la app */
+  resumen() {
+    var k = this.cuenta, r = [], mb = function(n) { return (n / 1e6).toFixed(1) + ' MB'; }, vel = function(n, ms) { return (n * 8 / 1000 / Math.max(1, ms)).toFixed(1) + ' Mb/s'; };
+    if (!this.on()) return 'enlace apagado'; // i18n-ok: texto del diagnóstico
+    r.push(k.n ? 'enlaces ' + k.n + ' (el último, listo en ' + k.montar + ' s)' + (this.act && this.act.visto ? ', uno abierto' : '') : 'sin enlaces'); // i18n-ok: texto del diagnóstico
+    if (k.mal) r.push('no se montó ' + k.mal + ' (' + k.cod + ')'); // i18n-ok: texto del diagnóstico
+    if (k.textos) r.push('mensajes y avisos ' + k.textos); // i18n-ok: texto del diagnóstico
+    if (k.vf) r.push('llamadas ' + mb(k.vf) + ' a ' + vel(k.vf, k.vfMs)); // i18n-ok: texto del diagnóstico
+    if (k.big) r.push('archivos ' + mb(k.big) + ' a ' + vel(k.big, k.bigMs)); // i18n-ok: texto del diagnóstico
+    return r.join(', ');
+  }
   /** lan.js: el enlace local con nx ya está comprobado. aw: va por la red de Aware (lo dice el nativo); si no, es el Wi-Fi de siempre y este sobra */
   listo(nx, aw) {
     var a = this.act;
     if (!a || a.nx !== nx) return;
     if (!aw) { this.cierra('ya hay Wi-Fi local'); return; } // i18n-ok: registro
     if (a.visto) return;
-    a.visto = true; a.uso = Date.now(); clearTimeout(a.acuse);
+    a.visto = true; a.uso = a.listoAt = Date.now(); clearTimeout(a.acuse);
+    this.cuenta.n++; this.cuenta.montar = Math.round((a.uso - a.t0) / 100) / 10;
     delete this.failUntil[nx]; delete this._racha[nx];
     console.log('[AWARE] Enlace con ' + nx + ' listo en ' + Math.round((Date.now() - a.t0) / 100) / 10 + ' s: los textos van por él'); // i18n-ok: registro
     this._vigila(a);
+    this._avisa(nx, true);
   }
   /** lan.js: el contacto se ve en el mismo Wi-Fi local, que va antes: el enlace sobra (en cuanto no lleve nada que no se pueda cortar).
    *  Una vez cada 10 min: si por ese Wi-Fi no se llegan (red que aísla), no se cierra y abre sin parar. */
@@ -127,8 +187,8 @@ export class AwareEnlace {
     this._wifiHasta[nx] = Date.now() + 600000;
     if (this.fijo()) a.wifi = true; else this.cierra('ya hay Wi-Fi local'); // i18n-ok: registro
   }
-  /** lan.js: cayó la conexión por Aware con nx: no vuelve sola */
-  caido(nx) { var a = this.act; if (a && a.nx === nx && a.visto) { this._suelta(a); this._nativo(a); } }
+  /** lan.js: cayó la conexión por Aware con nx: no vuelve sola; en una llamada se vuelve a abrir */
+  caido(nx) { var a = this.act; if (a && a.nx === nx && a.visto) { this._suelta(a); this._nativo(a); this._otraVez(nx, 3000); } }
   /** Se cierra y se avisa al otro; lo pendiente sigue por Bluetooth (lan.js, al caer la conexión) */
   cierra(why, callado) {
     var a = this.act; if (!a) return;
@@ -142,9 +202,12 @@ export class AwareEnlace {
     console.warn('[AWARE] Enlace con ' + a.nx + ': ' + why + ' (' + code + '); todo sigue por Bluetooth'); // i18n-ok: registro
     this._suelta(a); this._nativo(a);
     this._ctl(a.dev, { type: a.dir === 'in' ? 'yn' : 'yx', id: a.id, code: code }).catch(function() {});
-    if (a.dir === 'in' || code === 'CN_BUSY') return;
+    if (a.dir === 'in') return;
+    this.cuenta.mal++; this.cuenta.cod = String(code || '').slice(0, 20);
+    if (code === 'CN_BUSY') { this._otraVez(a.nx, 10000); return; }
     var n = this._racha[a.nx] = (this._racha[a.nx] || 0) + 1, ms = Math.max(60000, this.castigo(code, n));
     this.failUntil[a.nx] = Date.now() + ms;
+    this._otraVez(a.nx, ms + 500);
   }
 
   /** Acuerdo (llega por Bluetooth, k: 'ae') */

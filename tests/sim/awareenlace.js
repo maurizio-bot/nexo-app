@@ -37,7 +37,7 @@ async function boot(name, native) {
   const vc = new VirtualConsole(); ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), { url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.NEXO_FILE_REVIEW = false;
-      win.NEXO_callMediaFactory = (o) => { let t = null, n = 0; return { start() { const c = { codec: 'opus', video: false }; t = setInterval(() => { const f = new Uint8Array(45); f[0] = 1; f[1] = 1; f[2] = 42; f[4] = 65; f[5] = n++ & 255; f.fill(0x5a, 6); o.onPacket(f); }, 100); return Promise.resolve(c); }, play() { win.__voz = (win.__voz || 0) + 1; }, playVideo() {}, mute() {}, stop() { clearInterval(t); } }; };
+      win.NEXO_callMediaFactory = (o) => { let t = null, n = 0, tv = null, m = 0; return { start() { const c = { codec: 'opus', video: !!o.video }; if (o.video) tv = setInterval(() => { const f = new Uint8Array(3000).fill(0x33); m++; f[0] = m >> 16; f[1] = m >> 8 & 255; f[2] = m & 255; o.onVideoPacket(f); }, 66); t = setInterval(() => { const f = new Uint8Array(45); f[0] = 1; f[1] = 1; f[2] = 42; f[4] = 65; f[5] = n++ & 255; f.fill(0x5a, 6); o.onPacket(f); }, 100); return Promise.resolve(c); }, play() { win.__voz = (win.__voz || 0) + 1; }, playVideo(f) { win.__img = (win.__img || 0) + 1; (win.__nums = win.__nums || []).push(f[0] * 65536 + f[1] * 256 + f[2]); }, mute() {}, stop() { clearInterval(t); clearInterval(tv); } }; };
       win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; } });
   const win = dom.window; for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100); await sleep(800);
   return { name, native, win };
@@ -59,7 +59,8 @@ async function caso(nombre, on, extra, red) {
   if (red) { nA.setWifi('casa'); nB.setWifi('casa'); }
   radio.add(nA); radio.add(nB); nA.load(); nB.load();
   const [A, B] = await Promise.all([boot('A', nA), boot('B', nB)]);
-  if (on) (nombre === 'otroviejo' ? [A] : [A, B]).forEach((x) => x.win.localStorage.setItem('nexo_aware_enlace', '1'));
+  // De fábrica, encendido (dueño 27-12): aquí solo se apaga
+  (on ? (nombre === 'otroviejo' ? [B] : []) : [A, B]).forEach((x) => x.win.localStorage.setItem('nexo_aware_enlace', '0'));
   A.win.bleInterface.togglePanel();
   let add = null;
   for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !A.win.bleInterface.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
@@ -125,6 +126,34 @@ async function caso(nombre, on, extra, red) {
     if (nombre === 'grandeno') { chk('no_por_el_enlace', n === 0 && st().via === 'l2'); chk('no_insiste', logs.filter((l) => /por el enlace.*no pasa/.test(l)).length === 1); }
     chk('llega_3', (await manda('tercero tras el grande')) !== null);
   }
+  if (/^video/.test(nombre)) { // F-38 (dueño 27-12): empezar una videollamada sin Wi-Fi ni internet, solo con Wi-Fi Aware, y con el gasto de siempre
+    const ca = A.win.bleInterface.calls, cb = B.win.bleInterface.calls, tipo = (l) => l.filter((x) => /"type":"vf"/.test(x)), boton = A.win.document.getElementById('nexo-video-btn');
+    const imgs = async (x) => { const v = x.win.__img || 0; return (await waitFor(() => (x.win.__img || 0) > v + 8, 8000)) !== null; };
+    if (listo !== null || enl(A).act) { enl(A).cierra('prueba'); await waitFor(() => !arriba(A, nxB) && !enl(B).act && !enl(A).act, 10000); }
+    if (nombre === 'videono') nA.opts.awFail = nB.opts.awFail = true;
+    chk('sin_otro_camino', !ca.canVideo(nxB) && ca.canCall(nxB));
+    const e0 = nA.stats.awEnlaces || 0, e1 = nB.stats.awEnlaces || 0; air = []; let sono = 0, antesDeEnlace = false;
+    const mira = setInterval(() => { if (cb.call) { sono++; if (!arriba(B, idA.toLowerCase()) && cb.call.state === 'ringing') antesDeEnlace = true; } }, 50);
+    click(A.win, boton); click(A.win, boton); // dos toques seguidos: una sola
+    if (nombre === 'videono') {
+      chk('lo_dice', (await waitFor(() => /hace falta Wi-Fi o internet/.test(A.win.document.body.textContent), 30000)) !== null); await sleep(3000); chk('no_suena', sono === 0 && !ca.call);
+    } else {
+      chk('suena', (await waitFor(() => (cb.call || {}).state === 'ringing', 30000)) !== null); chk('suena_con_el_enlace_listo', !antesDeEnlace); chk('es_video', !!(cb.call && cb.call.video));
+      click(B.win, B.win.document.querySelector('#nexo-call-screen .call-accept'));
+      chk('imagen_de_verdad', (await imgs(B)) && (await imgs(A))); chk('por_el_enlace', enl(A).va(nxB) && ca.call.camino === 'lan' && cb.call.camino === 'lan');
+      chk('un_enlace', (nA.stats.awEnlaces || 0) + (nB.stats.awEnlaces || 0) - e0 - e1 === 1);
+      // gasto: nada de la llamada por Bluetooth (ni repetido), y lo de fondo por Bluetooth para él no hace falta que espere
+      air = []; const g0 = B.win.__img || 0, r0 = ca.stats.sent; await sleep(4000);
+      chk('nada_por_bluetooth ' + tipo(air).length, tipo(air).length === 0); chk('bluetooth_libre', !A.win.bleInterface._callUsesBle());
+      const nums = B.win.__nums || []; chk('ninguna_repetida', new Set(nums).size === nums.length && (B.win.__img || 0) > g0 && ca.stats.sent > r0);
+      nA.awCorta(); chk('se_vuelve_a_abrir', (await waitFor(() => !enl(A).va(nxB), 5000)) !== null && (await waitFor(() => enl(A).va(nxB) && ca.call && ca.call.camino === 'lan', 25000)) !== null); chk('sigue_la_imagen', await imgs(B));
+      chk('misma_llamada', (ca.call || {}).state === 'active' && (cb.call || {}).state === 'active');
+      const t0 = Date.now(); click(A.win, A.win.document.querySelector('#nexo-call-screen .call-hangup'));
+      chk('radio_apagada_al_colgar', (await waitFor(() => !cb.call && !enl(A).act && !enl(B).act && !(nA.awRed && nA.awRed.size), 15000)) !== null); const seg = (Date.now() - t0) / 1000; chk('pronto ' + seg, seg < 12);
+      const d = enl(A).resumen(); chk('diagnostico ' + d, /^enlaces \d.*llamadas [\d.]+ MB a [\d.]+ Mb\/s/.test(d) && /mensajes y avisos \d/.test(d));
+    }
+    clearInterval(mira); chk('llega_3', (await manda('tercero tras la videollamada')) !== null);
+  }
   if (/^llamada/.test(nombre)) {
     const cam = (x) => (x.win.bleInterface.calls.call || {}).camino, voz = async (x) => { const v = x.win.__voz || 0; return (await waitFor(() => (x.win.__voz || 0) > v + 8, 8000)) !== null; };
     if (on) { chk('enlace_primero', (await waitFor(() => arriba(A, nxB) && enl(A).act && enl(A).act.visto, 25000)) !== null); enl(A).cierra('prueba'); await waitFor(() => !arriba(A, nxB) && !enl(B).act, 10000); }
@@ -157,7 +186,7 @@ async function caso(nombre, on, extra, red) {
   [A, B].forEach((x) => { try { x.win.close(); } catch (e) {} });
   return { caso: nombre, anuncia, s1, listo, s2, porAw, pedidos, fallos: mal, resultado: mal.length ? 'FALLO' : 'OK' };
 }
-const CASOS = [['encendido', true], ['wifiluego', true], ['apagado', false], ['falla', true, { awFail: true }], ['conwifi', true, null, true], ['cruce', true], ['archivo', true], ['otroviejo', true],
+const CASOS = [['video', true, {}], ['videono', true, {}], ['encendido', true], ['wifiluego', true], ['apagado', false], ['falla', true, { awFail: true }], ['conwifi', true, null, true], ['cruce', true], ['archivo', true], ['otroviejo', true],
   ['llamada', true, {}], ['llamadaapagado', false, {}], ['grande', true, { awBps: 4e6 }], ['grandecorte', true, { awBps: 4e6, l2Bps: 3e6 }], ['grandeno', true, { awPuertoNo: true, l2Bps: 3e6 }], ['grandeapagado', false, { l2Bps: 3e6 }]];
 // Cada caso en su proceso (cada uno tiene su aire y sus teléfonos), de cuatro en cuatro
 const MALOS = [];

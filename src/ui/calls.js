@@ -213,6 +213,15 @@ export class Calls {
   // Vídeo por Wi-Fi o por internet (por Bluetooth no cabe: solo voz). Permisivo para PODER iniciar la videollamada por
   // internet; los fotogramas de vídeo solo salen cuando el camino los soporta (_videoLinkOk): el audio va enseguida y el
   // vídeo aparece al establecerse Tor directo.
+  // F-38 (dueño 27-12): sin Wi-Fi ni internet con él, la imagen puede ir por un enlace Wi-Fi Aware: se abre y la videollamada sale cuando está
+  // listo. Si no se puede o no se monta, no sale (por Bluetooth no cabe): el aviso de siempre
+  videoAbriendo(nexoId) { var k = this.ble && this.ble.caminos, e = k && k.enlace, nx = _nid(nexoId); return !!e && !this.canVideo(nx) && e.puedeVideo(nx); }
+  _abreVideo(nx) {
+    var self = this, k = self.ble && self.ble.caminos, e = k && k.enlace;
+    return (e ? e.paraVideo(nx) : Promise.resolve(false)).then(function(ok) {
+      if (!ok || !self.canVideo(nx)) throw new Error(t('call_err_need_wifi_video', 'Para una videollamada hace falta Wi-Fi o internet (por Bluetooth solo voz)'));
+    });
+  }
   canVideo(nexoId) { var l = this._link(_nid(nexoId)); return !!l && (l.indexOf('lan:') === 0 || l.indexOf('net:') === 0); }
   // #dueño 01-11 (P1): ¿por este enlace pueden ir los FOTOGRAMAS de vídeo? Wi-Fi (lan:) siempre; internet (net:) solo si es
   // Tor DIRECTO (net.via==='tor'); por relés (15 fps los inundaría, segundos de retraso) o Bluetooth, no.
@@ -296,7 +305,7 @@ export class Calls {
     // #222 (dueño 15-11: «solo pueden ser dos llamadas independientes al mismo tiempo»): con dos (contando la de grupo), no
     if (self.ble && typeof self.ble._callCount === 'function' && self.ble._callCount() >= 2) return Promise.reject(new Error(t('call_max_two', 'Ya tienes dos llamadas a la vez. Cuelga una para llamar a alguien más')));
     if (!self._link(nx)) return Promise.reject(new Error(t('call_err_need_near', 'Para llamar hace falta Bluetooth, Wi-Fi o internet con el contacto')));
-    if (video && !self.canVideo(nx)) return Promise.reject(new Error(t('call_err_need_wifi_video', 'Para una videollamada hace falta Wi-Fi o internet (por Bluetooth solo voz)')));
+    if (video && !self.canVideo(nx)) return self._abreVideo(nx).then(function() { return self.start(nx, true); });
     // Si la llamada va por INTERNET, el único camino en tiempo real es Tor directo (los relés tienen segundos de retraso).
     // Tor ya no corre por defecto (#dueño 01-11: más lento para lo normal); se enciende AQUÍ, bajo demanda, para la llamada.
     var startLink = self._link(nx);
@@ -379,7 +388,7 @@ export class Calls {
   toVideo() {
     var self = this, c = self.call;
     if (!c || c.state !== 'active' || c.video || !c.media || typeof c.media.enableVideo !== 'function') return Promise.resolve(false);
-    if (!self.canVideo(c.nx)) return Promise.reject(new Error(t('call_err_need_wifi_video', 'Para una videollamada hace falta Wi-Fi o internet (por Bluetooth solo voz)')));
+    if (!self.canVideo(c.nx)) return self._abreVideo(c.nx).then(function() { return self.call === c ? self.toVideo() : false; });
     c.video = true; c.cameraOff = false;
     if (self.lane === 1) _pipActive(true);
     console.log('[CALL] Pasa a videollamada (' + c.nx + ')');
@@ -680,7 +689,7 @@ export class Calls {
     // siempre); si aun así su voz no llega, a los 3 s vuelve a Bluetooth (lastRx)
     var now = Date.now(), rxBle = !!(c.rxBleAt && now - c.rxBleAt < 2000), cal = self.ble && self.ble.calidad;
     try { if (rxBle && c.lanFueraAt && cal && typeof cal.buenoTras === 'function' && cal.buenoTras(c.nx, 'lan', c.lanFueraAt)) rxBle = false; } catch (eB) {}
-    if (rxBle && !c.lanFueraAt && self._porAware(c.nx)) rxBle = false; // F-38: enlace recién abierto en la llamada: los dos pasan a él (si no, se seguían por Bluetooth)
+    if (rxBle && self._porAware(c.nx) && self.ble.caminos.enlace.nuevoDesde(c.lanFueraAt)) rxBle = false; // F-38: enlace recién abierto en la llamada: los dos pasan a él (si no, se seguían por Bluetooth)
     var link = self._link(c.nx, (c.lastRx && now - c.lastRx > 3000) || rxBle);
     if (!link) {
       // Se fue el Wi-Fi y aún no hay Bluetooth: buscarlo ya (sin esperar al margen de espera del Wi-Fi de lan.js)

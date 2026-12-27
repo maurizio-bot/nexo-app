@@ -39,6 +39,7 @@ internal class AwareEnlace(val id: String, val nx: String, val dir: String) {
     @Volatile var addr: InetAddress? = null      // la dirección del otro en esta red
     @Volatile var red: Network? = null           // la red del enlace: por ella va también el socket de un archivo grande
     val grandes = java.util.concurrent.CopyOnWriteArraySet<java.io.Closeable>()
+    val cita = AwareCita(id)
     val fin = AtomicBoolean(false)
     val resuelto = AtomicBoolean(false)
     companion object {
@@ -168,13 +169,15 @@ internal fun NexoBlePlugin.awareEnlaceHostImpl(call: PluginCall) {
                     if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("svc", svc).put("pass", pass))
                 }
                 override fun onMessageReceived(peer: PeerHandle, message: ByteArray) {
-                    if (String(message, Charsets.UTF_8) != "nx:${e.id}" || e.netCb != null || e.fin.get()) return
+                    if (!e.cita.esHola(message) || e.fin.get()) return
+                    if (e.netCb != null) { try { e.disc?.sendMessage(peer, 4, e.cita.lista()) } catch (x: Exception) {}; return }   // no le llegó la respuesta
                     val ps = e.disc as? PublishDiscoverySession ?: return
                     val port = lanHub?.port ?: 0
                     if (port <= 0) { awareEnlaceFin(e, "Wi-Fi local parado"); return }
                     try {
                         aeRed(e, WifiAwareNetworkSpecifier.Builder(ps, peer).setPskPassphrase(pass).setPort(port).setTransportProtocol(6).build(),
                             { awareEnlaceFin(e, "no se formó la red") }) { _, _, _ -> remLog("INFO", "CAMINOS", "[aw] Enlace ${e.id}: red lista en ${android.os.SystemClock.elapsedRealtime() - t0} ms; espero su conexión") }
+                        ps.sendMessage(peer, 3, e.cita.lista())   // mi lado ya está pedido: ahora él
                     } catch (x: Exception) { awareEnlaceFin(e, "no se pudo pedir la red: ${x.message}") }
                 }
                 override fun onSessionConfigFailed() { aeKo(e, call, "No se pudo publicar el servicio Wi-Fi Aware", "AW_PUBLISH") }
@@ -202,12 +205,22 @@ internal fun NexoBlePlugin.awareEnlaceSendImpl(call: PluginCall) {
                 override fun onSubscribeStarted(ss: SubscribeDiscoverySession) { e.disc = ss; if (e.fin.get()) ss.close() }
                 override fun onServiceDiscovered(peer: PeerHandle, serviceSpecificInfo: ByteArray?, matchFilter: List<ByteArray>?) {
                     val ss = e.disc as? SubscribeDiscoverySession ?: return
-                    if (e.netCb != null || e.fin.get()) return
+                    if (e.peer != null || e.fin.get()) return
                     e.peer = peer
+                    try { ss.sendMessage(peer, 1, e.cita.hola()) } catch (x: Exception) { aeKo(e, call, "No se pudo avisar al otro: ${x.message}", "AW_NDP"); return }
+                    mainHandler.postDelayed({ if (!e.fin.get() && e.cita.pide()) pideRed(ss, peer) }, AwareCita.OK_MS)
+                }
+                override fun onMessageReceived(peer: PeerHandle, message: ByteArray) {
+                    val ss = e.disc as? SubscribeDiscoverySession ?: return
+                    if (e.cita.esLista(message) && !e.fin.get() && e.cita.pide()) pideRed(ss, peer)
+                }
+                private fun pideRed(ss: SubscribeDiscoverySession, peer: PeerHandle) {
                     try {
-                        ss.sendMessage(peer, 1, "nx:${e.id}".toByteArray(Charsets.UTF_8))
-                        aeRed(e, WifiAwareNetworkSpecifier.Builder(ss, peer).setPskPassphrase(pass!!).build(),
-                            { aeKo(e, call, "No se formó el enlace Wi-Fi Aware", "AW_NDP") }) { net, addr, port ->
+                        aeRed(e, WifiAwareNetworkSpecifier.Builder(ss, peer).setPskPassphrase(pass!!).build(), {
+                            if (!e.fin.get() && e.cita.repite(AE_MONTAR_MS - (android.os.SystemClock.elapsedRealtime() - t0)))
+                                mainHandler.postDelayed({ if (!e.fin.get()) { e.netCb = null; pideRed(ss, peer) } }, AwareCita.REPITE_MS)
+                            else aeKo(e, call, "No se formó el enlace Wi-Fi Aware", "AW_NDP")
+                        }) { net, addr, port ->
                             val hub = lanHub
                             if (hub == null || port <= 0) aeKo(e, call, "sin puerto del otro", "AW_NDP")
                             // La dirección es de enlace local: trae su interfaz (scope) y el socket se ata a esa red
@@ -222,7 +235,7 @@ internal fun NexoBlePlugin.awareEnlaceSendImpl(call: PluginCall) {
                 override fun onMessageSendFailed(messageId: Int) {
                     val ss = e.disc as? SubscribeDiscoverySession ?: return
                     val p = e.peer ?: return
-                    if (messageId == 1) mainHandler.postDelayed({ if (!e.fin.get()) try { ss.sendMessage(p, 2, "nx:${e.id}".toByteArray(Charsets.UTF_8)) } catch (x: Exception) {} }, 500)
+                    if (messageId == 1) mainHandler.postDelayed({ if (!e.fin.get()) try { ss.sendMessage(p, 2, e.cita.hola()) } catch (x: Exception) {} }, 500)
                 }
                 override fun onSessionConfigFailed() { aeKo(e, call, "No se pudo buscar el servicio Wi-Fi Aware", "AW_SUBSCRIBE") }
                 override fun onSessionTerminated() { aeKo(e, call, "Android cerró la búsqueda", "AW_SUBSCRIBE") }

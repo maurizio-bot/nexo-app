@@ -50,4 +50,20 @@ class LanHubEnlaceTest {
         assertTrue(a.closeSi("nxbbbbbbbb", lo)); assertTrue(espera { !b.isUp("nxaaaaaaaa") }); assertEquals(listOf("nxbbbbbbbb"), ra.down.toList())
         a.stop(); b.stop()
     }
+
+    // F-38/F-210: la llamada por Wi-Fi Aware viaja en binario como por el Wi-Fi local, y llega el mismo texto
+    @Test fun laLlamadaPorElEnlaceVaEnBinario() {
+        val rb = Rec(); val a = hub("nxaaaaaaaa", Rec()); val b = hub("nxbbbbbbbb", rb); a.start()
+        val bytes = java.util.concurrent.atomic.AtomicLong(0)
+        val tubo = java.net.ServerSocket(0, 5, lo); val pb = b.start()
+        fun pasa(de: java.net.Socket, x: java.net.Socket, cuenta: Boolean) = Thread { try { val bf = ByteArray(65536); while (true) { val n = de.getInputStream().read(bf); if (n < 0) break; if (cuenta) bytes.addAndGet(n.toLong()); x.getOutputStream().write(bf, 0, n) } } catch (e: Exception) {} }.apply { isDaemon = true }.start()
+        Thread { val s = tubo.accept(); val d = java.net.Socket(lo, pb); pasa(s, d, true); pasa(d, s, false) }.apply { isDaemon = true }.start()
+        a.connectPor(lo, tubo.localPort, {}) { _, _ -> }
+        assertTrue(espera { a.isUp("nxbbbbbbbb") && b.isUp("nxaaaaaaaa") })
+        val dato = java.util.Base64.getEncoder().encodeToString(ByteArray(30_000) { (it * 7).toByte() })
+        val t = "{\"type\":\"vf\",\"v\":1,\"d\":\"$dato\",\"n\":7}"
+        val antes = bytes.get(); assertTrue(a.send("nxbbbbbbbb", t)); assertTrue(espera { rb.msgs.contains(t) })
+        assertTrue(bytes.get() - antes < 30_200, "viajaron ${bytes.get() - antes} bytes")
+        a.stop(); b.stop(); tubo.close()
+    }
 }

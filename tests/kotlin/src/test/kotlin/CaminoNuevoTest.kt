@@ -81,4 +81,13 @@ class CaminoNuevoTest {
         assertTrue(CaminoNuevo.turno("rf").tomar("out", "x2"), "otro camino, otro turno")
         assertTrue(CaminoNuevo.turno("aw").soltar("in", "x1")); assertTrue(CaminoNuevo.turno("rf").soltar("out", "x2"))
     }
+
+    // F-38: quien busca no pide la red hasta que quien publica pidió la suya (si no, Android la rechaza), la pide una vez y repite una
+    @Test fun laCitaDeAwarePideUnaVezYRepiteUna() {
+        val a = com.nexo.ble.AwareCita("ae01"); val b = com.nexo.ble.AwareCita("ae01"); val otra = com.nexo.ble.AwareCita("ae02")
+        assertTrue(b.esHola(a.hola())); assertTrue(a.esLista(b.lista()))
+        assertFalse(b.esHola(otra.hola())); assertFalse(a.esLista(otra.lista())); assertFalse(a.esLista(a.hola()))
+        assertTrue(a.pide()); assertFalse(a.pide())             // la respuesta y el plazo a la vez: una sola red
+        assertFalse(a.repite(1_000)); assertTrue(a.repite(20_000)); assertFalse(a.repite(20_000))
+    }
 }
