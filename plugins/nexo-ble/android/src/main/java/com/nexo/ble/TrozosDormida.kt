@@ -17,10 +17,13 @@ class TrozosDormida(
     private val atiende: (Trozo) -> Unit,
     private val log: (msg: String) -> Unit,
     private val now: () -> Long,
-    private val deLaApp: (Trozo) -> Unit = {} // F-217: contestó: es cosa suya
+    private val deLaApp: (Trozo) -> Unit = {}, // F-217: contestó: es cosa suya
+    // F-217: ¿se le dejó a la app y vuelve a llegar? Contestar solo prueba que la web corre, no que lo guarde y lo confirme: lo hace el nativo
+    // (primero al disco). Si la app también lo tenía, el cifrado descarta la copia. Hasta la 3850 era así siempre, a los 4 s
+    private val vuelve: (Trozo) -> Boolean = { false }
 ) {
     /** [entero]: no es un trozo sino un mensaje completo (F-173). */
-    class Trozo(val link: String, val json: String, val info: BgInbox.Info, val sello: Boolean, val entero: Boolean = false)
+    class Trozo(val link: String, val json: String, val info: BgInbox.Info, val sello: Boolean, val entero: Boolean = false, val repaso: Boolean = false) // [repaso]: el propio de los 4 s, no otra copia
     companion object {
         const val PLAZO_MS = 1500L
         const val VALE_MS = 2000L
@@ -33,6 +36,7 @@ class TrozosDormida(
     private val cola = ArrayList<Trozo>(); private var pesa = 0L
 
     @Synchronized fun llega(t: Trozo) {
+        if (t.entero && !t.repaso && vuelve(t)) { atiende(t); return }
         if (congelada) { atiende(t); return }
         if (!t.entero && !preguntando && now() - vivaAt in 0..VALE_MS) return
         if (pesa + t.json.length <= MAX_COLA) { cola.add(t); pesa += t.json.length }

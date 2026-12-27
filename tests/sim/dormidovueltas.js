@@ -8,7 +8,9 @@
 //  --net: nativa muda y con internet: a los ≤ 8 s está en su buzón, ≤ 5 envíos; el siguiente, igual; al despertar, cada uno una vez.
 //  --puente: uno que salió por un puente y sigue sin ✓✓, con la app del otro dormida: cada vez que su Bluetooth volvía a quedar listo salía otra
 //        vez directo (5 reintentos cada una). P1 con 4 enlaces rehechos en ~1 min, UNA; P2 al despertar, ya (≤ 5 s) y una.
-// Uso: node dormidovueltas.js <dir_build> [--net | --puente]
+//  --media: la app de B contesta la pregunta del nativo («corro») y no confirma nada: M1 su nativo guarda y confirma al volver a llegar (≤ 8 s),
+//        también lo callado y por Bluetooth; M2 nunca una ✓✓ sin tenerlo en disco; M3 al despertar, UNA copia en el chat
+// Uso: node dormidovueltas.js <dir_build> [--net | --puente | --media]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -97,6 +99,18 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const enB = async (x) => (await B.win.vaultLoadMessages(idA)).filter((m) => (m.msgId || m.id) === x.id).length;
   const ACT = (n) => JSON.stringify({ type: 'nexo_act', act: 'nada', x: 'y'.repeat(n) });
   let ok = r.wifi !== null;
+  if (process.argv.includes('--media')) {
+    nB.setAppActive(false); nB.jsContesta = true; nB.setFrozen(true);
+    const disco = (x) => (nB.bgInbox || []).some((y) => y.c.indexOf(x.id) >= 0), una = async (k, t, q) => { const x = manda(k, t, q); let sin = false; x.s = await waitFor(async () => { const d = A.win.bleInterface.ackSystem.isDone(x.id); if (d && !disco(x)) sin = true; return d; }, 9000); x.sin = sin; return x; };
+    const l = await Promise.all([una('medio', 'hola a medias'), una('callado', ACT(5), true)]);
+    nA.setWifi(null); nB.setWifi(null); await sleep(6000); l.push(await una('porbt', 'hola por bluetooth'));
+    r.M1_visto_s = l.map((x) => x.s); r.M2_sin_disco = l.filter((x) => x.sin).length;
+    nB.jsContesta = false; despierta(); await waitFor(async () => (await enB(l[0])) && (await enB(l[2])), 15000); await sleep(3000);
+    r.M3_copias = [await enB(l[0]), await enB(l[2])];
+    ok = ok && r.M1_visto_s.every((s) => s !== null && s <= 8) && !r.M2_sin_disco && r.M3_copias.every((n) => n === 1);
+    r.resultado = ok ? 'OK' : 'FALLO'; console.log('DORMIDOVUELTAS ' + JSON.stringify(r));
+    fs.writeFileSync(path.join(__dirname, 'last_logs_dormidovueltas.txt'), logs.join('\n')); process.exit(ok ? 0 : 1);
+  }
   await duerme();
   if (process.argv.includes('--puente')) {
     // A se abre con B ya dormida: su Wi-Fi lo avala solo su teléfono (así estaba en el caso real)

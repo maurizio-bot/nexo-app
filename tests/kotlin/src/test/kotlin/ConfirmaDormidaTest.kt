@@ -28,4 +28,15 @@ class ConfirmaDormidaTest {
         ConfirmaDormida.copia(a, "m2", 9_000L); ConfirmaDormida.copia("nx00000003", "m1", 9_000L)
         assertEquals("se los dejé a la app y volvieron a llegar 1", hay()); assertNull(ConfirmaDormida.resumen()["nx00000003"])
     }
+    // F-217: la app contesta «corro» y nunca confirma. Al volver a llegar, el nativo: primero al disco y luego la ✓✓; sin sitio, nada
+    @Test fun laAppContestaYNoConfirma_loQueVuelveLoGuardaYConfirmaElNativo() {
+        var t = 0L; var sitio = false; val h = ArrayList<String>()
+        val en = EnterosDormida(guarda = { if (sitio) h.add("disco"); sitio }, confirma = { h.add("ok") })
+        val d = TrozosDormida(pregunta = { it() }, luego = { _, _ -> }, atiende = { en.llega(it) }, log = {}, now = { t },
+            deLaApp = { ConfirmaDormida.deja(it.info.from, it.info.msgId, t) }, vuelve = { ConfirmaDormida.copia(it.info.from, it.info.msgId, t) })
+        fun llega(ms: Long, repaso: Boolean = false) { t = ms; d.llega(TrozosDormida.Trozo("aa", "{}", BgInbox.Info(BgInbox.Kind.MESSAGE, "nx00000009", "m1", true, "text"), true, entero = true, repaso = repaso)) }
+        llega(0); llega(1_000); llega(4_000, repaso = true); assertEquals(emptyList<String>(), h) // aún es cosa suya; y sin copia nadie espera
+        llega(4_500); assertEquals(emptyList<String>(), h)
+        sitio = true; llega(6_000); llega(7_000); assertEquals(listOf("disco", "ok", "ok"), h)
+    }
 }

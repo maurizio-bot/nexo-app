@@ -1296,10 +1296,12 @@ class NativePhone {
     const o = JSON.parse(json);
     return JSON.stringify([o.type, o.to, o.q, o.cl, o.cv, o.ce, o.g, o.cs, o.tp, o.payload && o.payload.text]);
   }
+  // Kotlin F-217: lo dejado a una app que contesta y no confirma, el nativo lo guarda y lo confirma (se lee de él). jsContesta: esa app
+  static respaldo() { return /vuelve = \{ t -> /.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginTrozos.kt'), 'utf8')); }
   _enteroDormida(link, json, info, repaso) {
     if (this.appActive !== false || this.closedMode) return;
     const d = this._laDormida(), k = String(info.from).toLowerCase() + '|' + info.msgId + '|' + NativePhone.claveEntera(json);
-    if (!repaso || !d.enteros.has(k)) d.llega({ link, json, info, entero: k });
+    if (!repaso || !d.enteros.has(k)) d.llega({ link, json, info, entero: k, repaso });
   }
   // F-37 y F-68 (PluginTrozos.kt): solo si el Kotlin lo hace en cada camino (se lee de él, como lanGuarda)
   static trozosSinApp() {
@@ -1341,12 +1343,12 @@ class NativePhone {
   _laDormida() {
     if (this._dormida) return this._dormida;
     const tr = this._trozosBt(), enteros = new Set();
-    this._dormida = new TrozosDormida((viva) => { if (this.jsFrozen) (this._evalQ = this._evalQ || []).push(viva); else setTimeout(viva, 1); }, (x) => {
+    this._dormida = new TrozosDormida((viva) => { if (this.jsFrozen && !this.jsContesta) (this._evalQ = this._evalQ || []).push(viva); else setTimeout(viva, 1); }, (x) => {
       if (this.appActive !== false || this.closedMode) return;
       if (!x.entero) { tr.llega(x.link, x.json, x.info, x.sello); return; }
       if (!enteros.has(x.entero)) { this._frozenKeep(x.link, x.json); enteros.add(x.entero); }
       if (/^lan:/.test(x.link)) this._sendDeliveredAckLan(x.link.slice(4), x.info); else this._sendDeliveredAck(x.link, x.info);
-    });
+    }, NativePhone.respaldo());
     this._dormida.enteros = enteros;
     return this._dormida;
   }
