@@ -29,6 +29,7 @@ export const TABLA = [
   ["gavb", /^nexo_gavb_gr[0-9a-z]{8}\.json$/],
   ["grpav", /^nexo_grpav_gr[0-9a-z]{8}\.json$/],
   ["grpw", /^nexo_grpw_[0-9A-Za-z_.-]{0,130}\.json$/],
+  ["segunda", /^nexo_segunda(_[0-9a-f]{16}_[0-9]{1,3})?\.json$/],
   ["evid", /^nexo_evid(_nx[0-9a-z]{8})?(\.roto\.[0-9]{1,16})?\.json$/],
   ["evida", /^nexo_evida_nx[0-9a-z]{8}_[0-9a-f]{16}\.b64$/],
 ];
