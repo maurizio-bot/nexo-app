@@ -299,7 +299,9 @@ export class Groups {
     _emit('nexo:groups', { id: g.id });
     _emit('nexo:mute:refresh', {});
     var me = this._me(), others = (g.members || []).filter(function(x) { return x !== me; });
-    try { this.sendText(g.id, JSON.stringify({ type: 'nexo_txt', t: t('grp_joined_msg', '✅ Se unió al grupo'), gj: 1 }), null, null, others); } catch (e) {}
+    // F-228: donde solo escriben los administradores ese mensaje no sale: va por dentro (ga, sin burbuja), para que quien me invitó sepa que ya entré
+    var mudo = g.s && typeof this.canWrite === 'function' && !this.canWrite(g.id);
+    try { this.sendText(g.id, JSON.stringify(mudo ? { type: 'nexo_txt', t: '', gs: 1, ga: 1 } : { type: 'nexo_txt', t: t('grp_joined_msg', '✅ Se unió al grupo'), gj: 1 }), null, null, others, null, mudo ? {} : null); } catch (e) {}
     console.log('[GROUP] Invitación a ' + g.id + ' aceptada');
     if (typeof this._recienMira === 'function') this._recienMira(g.id); // F-220
     return true;

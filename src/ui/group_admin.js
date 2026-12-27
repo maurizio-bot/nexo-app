@@ -315,10 +315,10 @@ export var groupAdminMethods = {
         }
         return { ret: null };
       }
+      if (inner && (!inner.gs || inner.ga) && g && this._isMember(g, from)) this._yaEntro(g, _nid(from)); // F-228
       if (inner && inner.gs) return { ret: null };   // un aviso de cambio sin estado válido: no se muestra
       // Dueño 26-11: «✅ Se unió al grupo» no se muestra si aquí ya salió «Nuevo en el grupo: X» (un solo aviso por entrada)
       if (env.u && g && this._isMember(g, from) && typeof this._apuntaNombre === 'function') this._apuntaNombre(g, _nid(from), env); // F-221: entra con su nombre; su aviso, si esperaba, sale aquí
-      if (inner && !inner.gs && g && this._isMember(g, from)) this._yaEntro(g, _nid(from)); // F-228
       if (inner && inner.gj && g && g.addN && g.addN[from]) { delete g.addN[from]; this._save(); return { ret: null }; }
       // G7: fondo del grupo compartido: solo de quien puede cambiar el grupo; se aplica aquí (local) y no se muestra como mensaje
       // Dueño 26-11: cada quien pone el fondo SOLO para sí y compartirlo es a propósito (lo puede hacer quien escribe en el grupo). El que

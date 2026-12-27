@@ -5,6 +5,7 @@
 //  I3 Carla con el teléfono apagado: se cancela; al encenderlo ya no tiene la invitación ni el grupo; nadie lee «Expulsado»
 //  I4 Carla acepta sin conexión y a la vez se cancela: al volver, fuera en los tres · I5 acepta con la pregunta de cancelar abierta: se queda dentro
 //     en los tres y se dice · I6 toques de 44 px y nada se sale de la pantalla
+//  I7 en un grupo donde solo escriben los administradores, al aceptar también se sabe
 // Uso: node invitacancela.js <dir_build>   (F228_SHOTS=<carpeta>: capturas)
 'use strict';
 const path = require('path');
@@ -83,6 +84,11 @@ const logs = [];
     await hay(A, ([g, y]) => { const o = window.bleInterface.groups.get(g); return !o.iv || !o.iv[y]; }, [gid, C.id], 25000); await toca(A, SI); await sleep(4000);
     ok('I5_dentro_en_los_tres', (await dentro(A, C)) && (await dentro(B, C)) && (await dentro(C, C)));
     ok('I5_expulsar', ((await fila(A, C)) || {}).exp === true, await fila(A, C));
+
+    // I7
+    await A.P.evaluate(([g, y]) => window.bleInterface.groups.kick(g, y).then(() => window.bleInterface.groups.setSettings(g, { ow: 1 })), [gid, C.id]); ok('I7_expulsada', await hay(C, (g) => window.bleInterface.groups.get(g).kicked, gid, 30000));
+    await panel(A); ok('I7_otra_vez', (await invita(A, C)) && (await invitado(C, 30000)) && (await hay(A, (s) => document.querySelector(s), boton(C)))); await toca(C, '.grp-inv-accept');
+    ok('I7_se_sabe_que_entro', await hay(A, (y) => document.querySelector('#nexo-gset .nx-person-row[data-nx="' + y + '"] .gset-kick'), C.id, 25000), await fila(A, C));
   } catch (e) { fallos.push('excepción ' + String(e && e.stack || e).slice(0, 400)); }
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   require('fs').writeFileSync(path.join(__dirname, 'last_logs_invitacancela.txt'), logs.join('\n'));
