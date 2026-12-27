@@ -3,7 +3,7 @@
  * botón 👥 en la cabecera para crear un grupo (nombre + elegir contactos), abrir el chat de un grupo y su menú
  * (miembros y salir del grupo).
  */
-import { nombreO } from './sin_nombre.js'; // F-221
+import { nombreO } from './i18n.js'; // F-221
 import { openOcultar } from './ocultos_ui.js'; // D-11
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues

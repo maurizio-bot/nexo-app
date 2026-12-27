@@ -5,7 +5,7 @@
  * salir. Cada botón aparece solo si quien mira tiene permiso (group_state.gsCan); aun así, el que recibe vuelve a comprobarlo.
  * También bloquea la barra de escribir con el motivo cuando no se puede escribir en el grupo abierto (G5).
  */
-import { nombreO } from './sin_nombre.js'; // F-221
+import { nombreO } from './i18n.js'; // F-221
 import { sinOcultos } from './chats_ocultos.js'; // D-11
 import { ccSettingsSection } from './concierto_ui.js'; // modo concierto (docs/MODO_CONCIERTO.md)
 import { _contactsStyles, _pickAvatar } from './share_contacts.js';

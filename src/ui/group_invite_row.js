@@ -9,7 +9,7 @@ import { openAfterAccept } from './req_cards.js';
 import { ccInvite, ccAccept } from './concierto.js';
 import { ccNote, ccInviteText } from './concierto_ui.js';
 
-import { nombreO } from './sin_nombre.js'; // F-221
+import { nombreO } from './i18n.js'; // F-221
 export function groupInviteRow(self, g) {
   var row = document.createElement('div');
   row.className = 'ble-group-invite';

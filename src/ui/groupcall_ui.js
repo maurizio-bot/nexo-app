@@ -6,7 +6,7 @@
  * Botón «Llamar al grupo» en la cabecera del chat (solo cuando el chat es un grupo; los botones 1-a-1 de calls_ui se
  * ocultan ahí). La pantalla escucha nexo:gcall (estado), nexo:gcallRing (entrante) y nexo:gcallEnded (fin).
  */
-import { nombreO } from './sin_nombre.js'; // F-221
+import { nombreO } from './i18n.js'; // F-221
 import { esOculto } from './chats_ocultos.js'; // D-11
 import { trasDesbloquear } from './call_full.js';
 import { callEndedBg } from './call_bg.js';
