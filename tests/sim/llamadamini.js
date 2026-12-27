@@ -51,7 +51,7 @@ const SHOTS = process.env.AV_SHOTS || '';
   });
 
   // F-141 (3): lado largo de la imagen que MANDA cada uno, y sus imágenes completas
-  const manda = (p) => p.evaluate(() => { const v = window.bleInterface.calls.call.media.stats().video; return { largo: Math.max(...String(v.size || '0x0').split('x').map(Number)), completas: v.keys, enviadas: v.sent }; });
+  const manda = (p) => p.evaluate(() => { const v = window.bleInterface.calls.call.media.stats().video; return { largo: Math.max(...String(v.size || '0x0').split('x').map((n) => parseInt(n, 10))), completas: v.keys, enviadas: v.sent }; });
   // ── p: la videollamada en la ventanita (sigue la de v)
   await fase('p', async () => {
     await P.A.evaluate(() => document.getElementById('nexo-call-screen').classList.add('nc-hide')); // 29b: los botones ya se habían ocultado solos (5 s) antes de ir a la ventanita

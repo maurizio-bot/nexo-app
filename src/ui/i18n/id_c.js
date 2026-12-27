@@ -173,18 +173,4 @@ export default {
   bg_av_1: "Email dan nomor Anda bukan akun Anda: akun Anda ada di ponsel Anda dan Anda bisa memakai Nexbeat tanpa keduanya. Kami juga tidak meminta atau mengunggah daftar kontak Anda.",
   bg_av_2: "Email Anda dipakai untuk memastikan, lewat Google, bahwa ini memang Anda. Nomor Anda dipakai agar teman dan orang dekat bisa menemukan Anda.",
   bg_av_3: "Orang yang sudah punya email atau nomor Anda bisa mencari Anda dan hanya melihat nama dan foto Anda. Anda bisa berhenti muncul kapan saja di Setelan.",
-  // F-104: la señal
-  senal_aviso: "Tiga orang atau lebih menandai akun ini. Pastikan siapa orangnya sebelum menerima.",
-  senal_hoy: "Akun dibuat hari ini",
-  senal_dia: "Akun dibuat 1 hari lalu",
-  senal_dias: "Akun dibuat {n} hari lalu",
-  senal_nose: "Tidak diketahui sejak kapan punya akun",
-  senal_com0: "Tidak ada kontak yang sama",
-  senal_com1: "1 kontak yang sama",
-  senal_com: "{n} kontak yang sama",
-  senal_si: "Blokir dan tandai",
-  senal_no: "Blokir saja",
-  senal_nota: "Jika kamu juga menandai dan tiga orang melakukannya, siapa pun yang menerima permintaan darinya akan melihat peringatan. Tidak disebutkan siapa yang menandai. Hanya kamu yang bisa mencabut tandamu.",
-  senal_quitara: "Tandamu juga akan dicabut.",
-  senal_quito: "Tandamu sudah dicabut.",
 };

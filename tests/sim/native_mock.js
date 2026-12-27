@@ -709,13 +709,16 @@ class NativePhone {
     // Kotlin MAX_QUEUE_SIZE = 500: con la cola llena descarta
     if (this.opts.kotlin2722 && q.items.length >= 500) { this.stats.dropped = (this.stats.dropped || 0) + 1; return; }
     const item = () => toPhone._processReceivedChunk(fromAddress, bytes, source);
-    item.tag = tag || {}; item.tries = 0;
+    item.tag = tag || {}; item.tries = 0; item.t0 = Date.now();
     // Kotlin WritePacing.rankedIndex (paso 2, la prueba de vida; esperas eternas, punto 4): delante de todo lo encolado, pero detrás de
     // los trozos que le quedan al mensaje que está saliendo (q.cur) y de lo urgente de igual o más rango que ya espera (urgent = rango:
     // 2 la prueba de vida, 1 un acuse)
     if (item.tag.urgent) {
       let at = 0;
       while (at < q.items.length && ((q.cur != null && q.items[at].tag.mid === q.cur) || (q.items[at].tag.urgent || 0) >= item.tag.urgent)) at++;
+      q.items.splice(at, 0, item);
+    } else if (this.opts.archivoDetras && !item.tag.baja && q.items.length) { // Kotlin WritePacing.insertIndex: delante de los trozos de archivo que esperan
+      let at = q.cur != null ? 0 : 1; while (at < q.items.length && (!q.items[at].tag.baja || (q.cur != null && q.items[at].tag.mid === q.cur))) at++;
       q.items.splice(at, 0, item);
     } else q.items.push(item);
     this.stats.maxQueue = Math.max(this.stats.maxQueue || 0, q.items.length);
@@ -778,6 +781,11 @@ class NativePhone {
     if (!q.busy) pump();
   }
 
+  // Kotlin WritePacing.atraso: ms que lleva esperando lo primero de la cola que no es de un archivo
+  _atraso(macNorm) {
+    const pa = (this.serverConnected.get(macNorm) || (this.clients.get(macNorm) || {}).peer || {}).address, q = pa && this.writeQ && this.writeQ.get(norm(pa));
+    const x = q && q.items.find((i) => !i.tag.baja); return x ? Math.max(0, Date.now() - x.t0) : 0;
+  }
   _sendSingleChunk(macNorm, chunk, tag) {
     // Kotlin writeQueues[macNorm]: cada trozo sabe por qué dirección va (la cola se suelta si esa dirección se queda sin enlace)
     tag = Object.assign({}, tag, { lk: macNorm });
@@ -2169,14 +2177,14 @@ class NativePhone {
           const q = peerAddr && self.writeQ && self.writeQ.get(norm(peerAddr));
           if (q && q.items.length > 0 && q.items.length + writes.length > 500) return c.reject('Cola de escritura llena', 'BLE_BUSY');
           const mid = (self._mid = (self._mid || 0) + 1);
-          const first = self._sendSingleChunk(mac, writes[0], { mid, last: writes.length === 1 });
+          const first = self._sendSingleChunk(mac, writes[0], { mid, baja: true, last: writes.length === 1 });
           // 13-12 (colacruzada): sin enlace con esa dirección = NOT_CONNECTED, como el Kotlin (antes BLE_BUSY: la app lo tomaba por cola llena)
           // conectándose (cliente en el aire o sin terminar la puesta en marcha): el Kotlin lo encola y espera (WriteRetry.waitForClientSetup):
           // es esperar, no «sin enlace» (condición 2 de la revisora: no gasta reintentos ni baja el contacto)
           const clW = self.clients.get(mac);
           if (!first.sent && clW && clW.state === 'connecting') return c.reject('Enlace con ' + mac + ' conectándose', 'BLE_BUSY');
           if (!first.sent) return c.reject('Sin enlace con ' + mac, self.opts.sinEnlaceBusy ? 'BLE_BUSY' : 'NOT_CONNECTED');
-          writes.slice(1).forEach((w, k) => self._sendSingleChunk(mac, w, { mid, last: k === writes.length - 2 }));
+          writes.slice(1).forEach((w, k) => self._sendSingleChunk(mac, w, { mid, baja: true, last: k === writes.length - 2 }));
           c.resolve({ sent: true, mode: 'queued', deviceId: raw, mtu });
         }, 0);
       }),
@@ -2213,7 +2221,7 @@ class NativePhone {
           // Kotlin 02-12 (WritePacing.isReceipt): el acuse va delante (como la prueba de vida); opts.copiasRepetidas: como antes
           const r = self._sendChunkedOrSingle(mac, message, !self.opts.copiasRepetidas && message.length < 1500 && /^\{"v":1,"type":"(ack|acks|read_receipt)"/.test(message));
           const mtu = self.mtu.get(mac) || 23;
-          if (r.sent) c.resolve({ sent: true, mode: r.mode, deviceId: raw, mtu, left: r.left || 0, hasta: r.hasta || 0 });
+          if (r.sent) c.resolve({ sent: true, mode: r.mode, deviceId: raw, mtu, left: r.left || 0, hasta: r.hasta || 0, atraso: self._atraso(mac) });
           // Kotlin 2729: cola llena (lo único que da sent:false con enlace) → "ocupado", la app reintenta
           else if (!self.opts.kotlin2722 && r.full) c.reject('Cola de escritura llena', 'BLE_BUSY');
           else { if (!self.pendingQueue.has(mac)) self.pendingQueue.set(mac, []); self.pendingQueue.get(mac).push(message); c.resolve({ sent: false, queued: true, mode: 'pending', deviceId: raw, mtu }); }

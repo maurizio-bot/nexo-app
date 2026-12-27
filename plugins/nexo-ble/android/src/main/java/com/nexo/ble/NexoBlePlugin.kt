@@ -569,7 +569,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
     @PluginMethod fun sendBinary(call: PluginCall) = sendBinaryImpl(call)
     @PluginMethod fun sendMessage(call: PluginCall) = sendMessageImpl(call)
     @PluginMethod fun dropQueuedText(call: PluginCall) = dropQueuedTextImpl(call) // 15-12: acuse llegado → fuera sus copias no empezadas
-    internal data class SendResult(val sent: Boolean, val mode: String, val left: Int = 0, val hasta: Int = 0) // 02-12: left = trozos que le quedan a la copia anterior (already-queued); 14-12: hasta = trozos de la cola hasta su último (los de delante también salen antes)
+    internal data class SendResult(val sent: Boolean, val mode: String, val left: Int = 0, val hasta: Int = 0, val atraso: Long = 0L) // 02-12: left = trozos que le quedan a la copia anterior (already-queued); 14-12: hasta = trozos de la cola hasta su último (los de delante también salen antes)
     @PluginMethod fun setAdvertisingData(call: PluginCall) = setAdvertisingDataImpl(call)
     @PluginMethod fun startAdvertising(call: PluginCall) = startAdvertisingImpl(call)
     @PluginMethod fun startScan(call: PluginCall) = startScanImpl(call)
@@ -935,6 +935,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
     @PluginMethod fun pdfThumbnail(call: PluginCall) = pdfThumbnailImpl(call)
 
     @PluginMethod fun getPowerStatus(call: PluginCall) = getPowerStatusImpl(call)
+    @PluginMethod fun callHz(call: PluginCall) = callHzImpl(call) // F-210 (PluginPantalla.kt)
     @PluginMethod fun getExitReasons(call: PluginCall) = getExitReasonsImpl(call)
     @PluginMethod fun setAppLang(call: PluginCall) = setAppLangImpl(call)
     @PluginMethod fun shareText(call: PluginCall) = shareTextImpl(call) // 3129: invitación por WhatsApp/TikTok/menú (PluginShare.kt)

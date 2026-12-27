@@ -68,10 +68,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
                     .put("servicesReady", false)
                 )
                 try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
-                        remLog("INFO", "GATT_CLIENT_CB", "ConnectionPriority HIGH set para $address")
-                    }
+                    PrioridadBtHome.conectado(gatt) // F-210: ALTA para abrir; NORMAL al quedar quieto (PrioridadBt)
                     // PHY 2M (2 Mbps) si ambos lo soportan; si no, Android se queda en 1M
                     // (no con un enlace de largo alcance: 2M tiene menos alcance y se cortaría)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !codedLinks.contains(normalizeMac(address))) {
@@ -200,6 +197,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
                 mainHandler.post { setup?.answered(false) }
             }
             if (status == BluetoothGatt.GATT_SUCCESS && descriptor.uuid == NexoBleSpec.CCCD_UUID) {
+                PrioridadBtHome.listo(gatt)
                 clientNotifOn[macNorm] = true // paso 1: NUESTRA suscripción confirmada = enlace de cliente listo (linkSyncNow)
                 notifyListeners("onNotificationsEnabled", JSObject().put("deviceId", address).put("notificationsEnabled", true))
                 startKeepAlive(macNorm)

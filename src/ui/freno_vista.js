@@ -98,13 +98,25 @@ function _limpia() {
 function _vigila() {
   if (!_mo) return;
   _mo.disconnect(); if (!_cajas.size) return;
-  var op = { childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] }, ya = new Set();
+  var op = { childList: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'hidden'] }, ya = new Set();
   var ve = function(e, o) { if (e && !ya.has(e)) { ya.add(e); _mo.observe(e, o || op); } };
-  var solo = { attributes: true, attributeFilter: ['class', 'style', 'hidden'] };
+  var solo = { attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'hidden'] };
   _cajas.forEach(function(r) { for (var p = r.tapa; p && p !== document.documentElement; p = p.parentElement) ve(p); });
   ve(document.documentElement, solo); ve(document.body); Array.prototype.forEach.call(document.body.children, function(e) { ve(e, solo); });
 }
+// F-210: escribir la misma clase no es un cambio (el reloj de la llamada reescribe las de su pantalla cada segundo y lo de debajo se soltaba un
+// tercio del tiempo). Cuenta cómo estaba antes del primer aviso de cada atributo y cómo queda al final, no los pasos de en medio
+function _deVerdad(ms) {
+  var ya = new Map();
+  return ms.filter(function(m) {
+    if (m.type !== 'attributes') return true;
+    var a = ya.get(m.target); if (!a) ya.set(m.target, a = {});
+    if (a[m.attributeName]) return false;
+    a[m.attributeName] = 1; return m.oldValue !== m.target.getAttribute(m.attributeName);
+  });
+}
 function _cambio(ms) {
+  ms = _deVerdad(ms); if (!ms.length) return;
   var suelta = false;
   if (_escondida && ms.some(function(m) { return m.target === document.documentElement; })) _visible(); // entra o sale de la miniatura de la llamada
   ms.forEach(function(m) { _cajas.forEach(function(r, c) {

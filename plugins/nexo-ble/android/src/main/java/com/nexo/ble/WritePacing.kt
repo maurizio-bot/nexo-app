@@ -26,6 +26,13 @@ object WritePacing {
         return i                              // delante del primer BAJA (o al final si no hay ninguno BAJA)
     }
 
+    // Llamada por Bluetooth: cuánto lleva esperando lo primero que no es de un archivo (los trozos de archivo van detrás y no cuentan). Se le
+    // dice a la app en cada envío: si crece, el enlace no da para la voz y la app junta o suelta (voz_bt.js). t0 = cuándo se encoló.
+    fun atraso(highFlags: List<Boolean>, t0s: List<Long>, now: Long): Long {
+        val i = highFlags.indexOf(true)
+        return if (i < 0 || t0s[i] <= 0L) 0L else (now - t0s[i]).coerceAtLeast(0L)
+    }
+
     // Fase 2 de Bluetooth, paso 2: la pregunta de la prueba de vida (`lp`) es URGENTE: si espera detrás de un texto largo o de un
     // archivo, el enlace parecería muerto justo cuando más se usa. Va delante de TODO lo encolado, pero nunca en medio de un mensaje
     // (los trozos de un mensaje llegan seguidos: algo metido entre ellos lo rompería): justo detrás de los trozos que le quedan al

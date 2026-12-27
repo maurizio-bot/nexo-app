@@ -75,7 +75,7 @@ const LOG = console.log;
   ok('Q11_nombre_cambiado_no_entra', got.length === 0, 'n=' + got.length + ' ' + (got[0] && got[0].name));
   await R._onReq(p11); ok('Q12_la_buena_entra_con_su_nombre', got.length === 1 && got[0].name === 'Ana' && got[0].sgOk === true, 'n=' + got.length);
   M._sgReset(); got.length = 0; // (versión de antes: solo la firma req-2; y quien le quite la nueva no deja fuera a la buena)
-  await R._onReq(await reenc(p11, (o) => { delete o.sg3; delete o.x4; delete o.sg4; o.name = 'Otra'; }));
+  await R._onReq(await reenc(p11, (o) => { delete o.sg3; o.name = 'Otra'; }));
   ok('Q13_version_de_antes_entra', got.length === 1 && got[0].sgOk === true, 'n=' + got.length);
   await R._onReq(p11); ok('Q14_la_firmada_entera_corrige_el_nombre', got.length === 2 && got[1].name === 'Ana', 'n=' + got.length);
   await R._onReq(p11); ok('Q15_y_repetida_se_ignora', got.length === 2, 'n=' + got.length);
@@ -84,11 +84,11 @@ const LOG = console.log;
   const real2 = Object.assign(Object.create(BL.BLE_LINK_METHODS), { localNexoId: RID, net: null });
   const R2 = Object.assign({}, netReq, { me: () => RID, online: () => true, ble: real2 });
   const p12 = await mk(0), enBandeja = () => real2._reqStore('nexo_req_in').map((x) => x.name);
-  await R2._onReq(await reenc(p12, (o) => { delete o.sg3; delete o.x4; delete o.sg4; o.name = 'Mamá'; }));
+  await R2._onReq(await reenc(p12, (o) => { delete o.sg3; o.name = 'Mamá'; }));
   ok('Q16_la_copia_entra_en_la_bandeja', JSON.stringify(enBandeja()) === '["Mamá"]', JSON.stringify(enBandeja()));
   await R2._onReq(p12); ok('Q17_la_buena_la_corrige_sin_esperar', JSON.stringify(enBandeja()) === '["Ana"]', JSON.stringify(enBandeja()));
   real2._reqSeen = new Map(); M._sgReset(); // (más tarde, otra vez la copia: no pisa el nombre firmado)
-  await R2._onReq(await reenc(p12, (o) => { delete o.sg3; delete o.x4; delete o.sg4; o.name = 'Mamá'; }));
+  await R2._onReq(await reenc(p12, (o) => { delete o.sg3; o.name = 'Mamá'; }));
   ok('Q18_la_copia_no_pisa_el_nombre_firmado', JSON.stringify(enBandeja()) === '["Ana"]', JSON.stringify(enBandeja()));
   // la copia por internet de una solicitud que ya llegó DE CERCA no le quita esa marca (con ella se agrega por el camino de cerca)
   const cerca = real2._reqStore('nexo_req_in'); cerca[0] = { id: SID, pk: cerca[0].pk, name: 'Ana', near: 1, pf: 1, dev: 'AA:BB', at: Date.now(), sk: null }; real2._reqSave('nexo_req_in', cerca);

@@ -95,5 +95,12 @@ class WritePacingTest {
         assertEquals(emptySet<Long>(), WritePacing.unstartedCopies(w, keys, ns, "chat|m9"))
         assertEquals(emptySet<Long>(), WritePacing.unstartedCopies(emptyList(), emptyList(), emptyList(), k))
     }
+    // Llamada por Bluetooth: lo que espera la voz. Los trozos de archivo van detrás y no cuentan, aunque lleven más tiempo
+    @Test fun atrasoDeLaCola() {
+        assertEquals(0L, WritePacing.atraso(emptyList(), emptyList(), 1000L))
+        assertEquals(400L, WritePacing.atraso(listOf(true, true), listOf(600L, 900L), 1000L))
+        assertEquals(100L, WritePacing.atraso(listOf(false, true, false), listOf(1L, 900L, 5L), 1000L))
+        assertEquals(0L, WritePacing.atraso(listOf(false, false), listOf(1L, 2L), 1000L))
+        assertEquals(0L, WritePacing.atraso(listOf(true), listOf(0L), 1000L)) // sin hora: no se inventa
+    }
 }
-
