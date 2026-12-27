@@ -68,7 +68,11 @@ class RxDespierto(private val d: Despierto, private val ms: Long, private val qu
     /** F-210: ¿hay algo guardado de paso para otros (la cola del puente)? Lo reintenta la app mientras el teléfono está despierto. */
     var dePaso: () -> Boolean = { true }
     /** Llega algo. Una llamada tiene el teléfono despierto todo el plazo, como siempre. */
-    fun llega(llamada: Boolean = false) { val t = d.abre(ms, llamada); if (!llamada) RxTurno.alFin { trasAviso { if (quieto()) t.listo() } } }
+    fun llega(llamada: Boolean = false) {
+        val corto = !llamada && RxTurno.esCorto() // F-210: con algo por mandar o de paso, el plazo entero
+        if (corto) { d.abre(if (quieto() && !dePaso()) RxRutas.CORTO_MS else ms); return }
+        val t = d.abre(ms, llamada); if (!llamada) RxTurno.alFin { trasAviso { if (quieto()) t.listo() } }
+    }
 }
 
 /** F-213: el candado de la BANDEJA por Bluetooth: un enlace abierto para escribir lo pendiente de alguien, hasta que no le quede nada. */
@@ -87,11 +91,40 @@ class BandejaDespierto(private val d: Despierto) {
  * despierto 15 s aunque dijera lo mismo que el anterior: con un solo vecino despierto, la mitad del tiempo.
  */
 class RxRutas(private val reloj: () -> Long) {
-    fun sabido(link: String, json: String): Boolean = false
-    companion object { const val CORTO_MS = 2_000L } // para que la app lo apunte
+    private class Uno(val firma: String, val at: Long, val n: Int)
+    private val m = object : LinkedHashMap<String, Uno>(16, 0.75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Uno>?) = size > 100 }
+    /** ¿Es el mismo anuncio que ya llegó por [link] al menos dos veces seguidas, la última hace menos de [VALE_MS]? La app solo le renueva la hora
+     *  (ble_relay._handleRouteAd). Dos y no una: el primero pudo llegar antes de que la app diera el enlace por listo. */
+    @Synchronized fun sabido(link: String, json: String): Boolean {
+        val firma = firma(json) ?: return false
+        val now = reloj(); val a = m[link]; val sigue = a != null && a.firma == firma && now - a.at < VALE_MS
+        m[link] = Uno(firma, now, if (sigue) minOf(a!!.n + 1, 3) else 1)
+        return m[link]!!.n > 2
+    }
+    companion object {
+        const val CORTO_MS = 2_000L  // para que la app lo apunte
+        const val VALE_MS = 90_000L // sin oírlo ROUTE_TTL_MS (95 s) la app borra sus rutas: al volver a ponerlas manda lo que esperaba
+        /** Todo lo que dice, menos la hora; null = no es un anuncio de rutas, o pide que le repitan las mías (n). */
+        fun firma(json: String): String? {
+            if (json.length > 20_000 || !json.contains("\"type\":\"rt\"")) return null
+            return try {
+                val o = org.json.JSONObject(json); if (o.optString("type") != "rt" || o.optInt("n") != 0) return null
+                val r = o.optJSONObject("r")
+                val claves = o.keys().asSequence().filter { it != "ts" && it != "r" }.toList().sorted().joinToString { it + "=" + o.opt(it) }
+                claves + "|" + if (r == null) "" + o.opt("r") else r.keys().asSequence().toList().sorted().joinToString { it + ":" + r.opt(it) }
+            } catch (e: Throwable) { null }
+        }
+    }
 }
 
-/** F-210: ¿está vacía la cola de lo guardado de paso (nexo_relay_queue.json)? Solo se lee si cambió. Si no se sabe, no lo está. */
+/** F-210: ¿hay algo en la cola de lo guardado de paso (nexo_relay_queue.json)? Solo se lee si cambió. Si no se sabe, es que sí. */
 class ColaDePaso(private val f: java.io.File, private val lee: () -> String?) {
-    fun hay(): Boolean = true
+    private var visto = ""; private var hay = true
+    @Synchronized fun hay(): Boolean = try {
+        if (!f.exists()) false else {
+            val v = "${f.lastModified()}:${f.length()}"
+            if (v != visto) { hay = true; hay = org.json.JSONObject(lee()!!).getJSONArray("queue").length() > 0; visto = v }
+            hay
+        }
+    } catch (e: Throwable) { true }
 }
