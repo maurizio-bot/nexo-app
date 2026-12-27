@@ -59,7 +59,7 @@ const logs = [], out = (r, c) => { console.log('ACCESOS ' + JSON.stringify(r)); 
   const pista = () => A.evaluate(() => { const i = document.getElementById('chat-contact-info'), c = getComputedStyle(i, '::after').content; return i.classList.contains('nx-pista-op') ? c : ''; });
   const sub = () => A.evaluate(() => { const e = document.getElementById('chat-contact-subtitle'); return e.getClientRects().length > 0; });
   const entra = async () => { await A.evaluate(() => document.querySelector('#main-contacts-list .ble-contact-row').click()); return espera(() => A.evaluate(() => document.body.classList.contains('chat-view-active')), 5000); };
-  const sale = async () => { await A.evaluate(() => window.dispatchEvent(new CustomEvent('nexo:ble:closeChat', { detail: {} }))); await espera(() => A.evaluate(() => !document.body.classList.contains('chat-view-active')), 5000); };
+  const sale = async () => { await A.evaluate(() => window.__nexoHandleBack()); await espera(() => A.evaluate(() => !document.body.classList.contains('chat-view-active') && document.getElementById('app').classList.contains('hidden')), 5000); };
   await entra(); const p1 = await pista(), tapa = !(await sub()); await foto('chat');
   const seVa = await espera(async () => (await pista()) === '' && (await sub()), 10000);
   await sale(); await entra(); const p2 = await pista(); // sin haberla usado, vuelve
