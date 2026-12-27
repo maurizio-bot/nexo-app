@@ -118,7 +118,7 @@ async function junta() {
 (async () => {
   fs.writeFileSync(SALIDA, '');
   if (process.env.BT_CASO) { const o = await caso(...process.env.BT_CASO.split(' ').map((x, i) => i ? Number(x) : x)); fs.writeFileSync(SALIDA + '.json', JSON.stringify(o, null, 1)); console.log('LLAMADASOLOBT ' + JSON.stringify({ medido: !o.error })); process.exit(0); }
-  const r = { J: await junta() }, [c, b, m] = await Promise.all([caso('c', 20, 50), caso('b', 13, 15), caso('b', 25, 15, 0, 1)]), g = await caso('g', 15, 50);
+  const r = { J: await junta() }, [c, b] = await Promise.all([caso('c', 20, 50), caso('b', 13, 15)]), m = await caso('b', 25, 15, 0, 1), g = await caso('g', 15, 50); // de a pocos: con siete teléfonos a la vez, la cámara de mentira se para sola en la máquina del CI (rev/cd068af)
   const dos = (x, f) => !!x && ['A_a_B', 'B_a_A'].every((d) => x[d] && f(x[d]));
   const voz = c.todo && [c.todo.A_a_B.a, c.todo.B_a_A.a].map((x) => [x.retraso_ms.p95, x.retraso_ms.max, x.perdidos]);
   r.V = dos(c.todo, (x) => x.a.retraso_ms.p95 < 1000 && x.a.retraso_ms.max < 2000 && x.a.perdidos <= 5) && /^ok/.test(c.foto || c.tras_colgar.foto) && c.deC >= 4 && c.lectura.filter((x) => /en llamada/.test(x)).length >= 4;

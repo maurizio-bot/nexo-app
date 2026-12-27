@@ -168,7 +168,7 @@ export class LanLink {
   // Su estado para elegir(): recheck (3069) y gracia (3022) → h.prueba.lan; degradado (2760) → h.malo.lan (ble_startup._rutaHechos)
   estado(nexoId) {
     var l = this.links.get(_nid(nexoId)); if (!l) return null;
-    return { recheck: !!(l.rechecking && Date.now() < l.rechecking), gracia: !!((!l.up && l.graceUntil) || (l.up && !l.verified)), degradado: !!l.degraded };
+    return { recheck: !!(l.rechecking && Date.now() < l.rechecking), gracia: !!((!l.up && l.graceUntil) || (l.up && l.verified === false)), degradado: !!l.degraded };
   }
   // ¿Es el Wi-Fi el camino para este contacto? (también durante el margen tras un corte: se espera a que vuelva)
   // Con mala señal se deja el Wi-Fi solo si hay otro camino (2760, regla del dueño: internet; si no, Bluetooth); si no,
@@ -185,7 +185,7 @@ export class LanLink {
     // 23-10: se espera a que vuelva) lo NUEVO no va al Wi-Fi caído si hay otro camino listo; antes el nativo fallaba 5 veces por
     // texto y llegaban a los ~40 s. Un archivo a medias sigue esperando el margen (no se re-resuelve: va con su enlace).
     // F-217: y ya de vuelta pero sin comprobar, igual: lo que llega por él se descarta (también las ✓✓), y lo mandado se repetía sin necesidad
-    if ((l.up ? !l.verified : l.graceUntil) && this._otherPath(nx)) return false;
+    if ((l.up ? l.verified === false : l.graceUntil) && this._otherPath(nx)) return false;
     // CAMINOS §6 (apuntado 1, 07-12; lanmalo.js): el Wi-Fi degradado (rango MALO) cede SOLO a otro camino listo que no esté también MALO,
     // como elegir() (regla E3: «todos malos → el de siempre»). Antes cedía a cualquiera: con todo MALO, el Wi-Fi quedaba escondido para
     // lo nuevo y para big_file.route aunque elegir() lo habría dejado primero.
