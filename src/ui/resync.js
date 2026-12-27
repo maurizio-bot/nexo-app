@@ -28,6 +28,7 @@ var RST_EVERY_MS = 15000;     // como mucho un aviso por contacto cada 15 s (lo 
 var BAD_RESYNC_MS = 2500;     // tras «no se pudo leer», se espera un poco por si llega un aviso del otro (él ya lo detectó)
 
 var _need = {};      // nx → Set(ids que no se pudieron leer)
+var _esperan = {};   // nx → quién espera a que el pedido esté en el disco (F-230)
 var _since = {};     // nx → desde cuándo pedir
 var _timer = {};     // nx → temporizador del aviso
 var _rstAt = {};     // nx → hora del último aviso mandado
@@ -55,6 +56,7 @@ function _isContact(nx) {
 }
 
 // Paso 2: apuntar un mensaje suyo que no se pudo leer (code 'BAD' o 'DESYNC'). Desde ble_messages / ble_ack / lan.
+// Con 'DUP' (F-230): promesa de true cuando el pedido ya está en el disco (desde ahí sale aunque NEXO se cierre)
 export function resyncNote(fromNx, msgId, code) {
   var nx = _normId(fromNx);
   if (!/^nx[0-9a-z]{8}$/.test(nx) || !_isContact(nx)) return;
@@ -75,12 +77,19 @@ export function resyncNote(fromNx, msgId, code) {
     return;
   }
   _schedule(nx, FLUSH_MS);
+  if (code === 'DUP' && msgId) return new Promise(function(r) { (_esperan[nx] || (_esperan[nx] = [])).push(r); });
 }
 
 function _schedule(nx, ms) {
   if (_timer[nx]) return;
   var wait = Math.max(ms, RST_EVERY_MS - (Date.now() - (_rstAt[nx] || 0)));
   _timer[nx] = setTimeout(function() { _timer[nx] = null; _flush(nx); }, Math.max(0, wait));
+}
+
+// F-230: lo que pedí de nx va en el mensaje id: se avisa a quien espera cuando esté en el disco
+function _pedidoEn(nx, id) {
+  var esp = _esperan[nx] || []; delete _esperan[nx];
+  if (esp.length) Promise.resolve(id && typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(nx, id) : false).then(function(ok) { return ok === true; }, function() { return false; }).then(function(ok) { esp.forEach(function(r) { r(ok); }); });
 }
 
 // Paso 3: el aviso al otro (oculto; por la sesión nueva si se acaba de retirar la vieja)
@@ -94,6 +103,7 @@ function _flush(nx) {
   var act = { type: 'nexo_act', act: 'e2e', st: 'rst', need: need, since: since };
   var id = _sendTextTo(nx, JSON.stringify(act), '', true);
   _noteLoop(nx, 'le pido');
+  _pedidoEn(nx, id);
   console.log('[E2E] Desatasco con ' + nx + ': le pido que reenvíe ' + need.length + ' mensaje(s) que no pude leer' + (since ? ' y lo suyo desde ' + new Date(since).toISOString().substring(11, 19) : '') + (id ? '' : ' (no salió)'));
 }
 
@@ -186,7 +196,7 @@ function _resend(nx, need, since, reply, nueva) {
         var no = need.filter(function(id) { return avisos[id] || (/^msg\d/.test(id) && !/_hd$/.test(id) && (msgs || []).length && !hay[id]); }); // lo de un grupo no está en este chat: no se sabe
         var lista = { type: 'nexo_act', act: 'e2e', st: 'ok', n: pick.length, need: mine };
         if (no.length) lista.no = no;
-        _sendTextTo(nx, JSON.stringify(lista), '', true);
+        _pedidoEn(nx, _sendTextTo(nx, JSON.stringify(lista), '', true));
       }
     });
   }).catch(function(e) { console.warn('[E2E] Desatasco con ' + nx + ': no se pudo preparar el reenvío: ' + (e && e.message)); });
