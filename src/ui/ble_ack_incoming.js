@@ -119,7 +119,7 @@ export const ackIncoming = {
     if (completed && completed.relayDev && !self._sameLinkPeer(completed.relayDev, deviceId)) completed = null;
     // F-230: ni si es otro intento (otra marca): puede venir sellado de nuevo porque el anterior no se pudo guardar allá. Contestar «ya lo
     // tengo» lo tiraba, y el puente seguía con la copia vieja, que ya nadie puede abrir
-    if (completed && completed.relayDev && completed.intentos.indexOf(msg.a || '') < 0) completed = null;
+    if (completed && completed.relayDev && completed.intentos && completed.intentos.indexOf(msg.a || '') < 0) completed = null;
     if (completed) {
       // Ronda 2767: mientras se descifra no se confirma (si no se puede descifrar, el emisor no lo da por entregado)
       if (!completed.pending) {
