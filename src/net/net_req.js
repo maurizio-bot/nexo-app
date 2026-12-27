@@ -4,9 +4,8 @@ import { _nid, _cat, _utf8, _day, _reqScalar, _reqTagPub, _unb64, _reqAesKey, _r
 import { e2eIdentidadDesde, e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { aSuBuzon } from './gw_paso.js'; // F-124
-import { SOLICITUD_DIAS } from '../core/solicitud_dias.js';
+import { SOLICITUD_DIAS, cancelada } from '../core/solicitud_dias.js';
 import { ponExtra, leeExtra } from '../core/senal/vale.js'; import { pideFecha } from '../core/senal/servicio.js'; import { senalRepasa } from '../core/senal/senalar.js'; import { valeFalta, valeNoSalio, valeSale, valesPendientes } from '../ui/senal_vale.js'; // F-104
-import { cancelada } from '../core/solicitud_cancelada.js';
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
 // D1 (diag. 3479/3483 «Sin clave pública» con NET bueno; diseño docs/diseños_grandes/D1_kx_net.md r2): la clave pública por el buzón de
 // solicitudes. 'kq' = te doy la mía y pido la tuya; 'kx' = la respuesta. Firmada y ligada al destino (kx|from|to|pk|ts|nonce), ±10 min,
