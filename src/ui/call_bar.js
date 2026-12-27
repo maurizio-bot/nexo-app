@@ -139,5 +139,5 @@ if (typeof window !== 'undefined') {
   var _upd = function() { if (_kind) setTimeout(_paint, 0); };
   window.addEventListener('nexo:call', _upd);
   window.addEventListener('nexo:gcall', _upd);
-  document.addEventListener('visibilitychange', function() { if (!_kind) return; if (_oculta()) _para(); else _paint(); });
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() { if (!_kind) return; if (_oculta()) _para(); else _paint(); });
 }

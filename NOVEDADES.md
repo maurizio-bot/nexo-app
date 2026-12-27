@@ -14,6 +14,51 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al minimizar una llamada ves un cronómetro, y gasta menos batería.
+- Si la llamada por Bluetooth va floja, te avisa: «Tienes una señal débil».
+- El aviso de Bluetooth del chat se quita solo cuando el mensaje llega.
+- Con internet lento, las fotos llegan antes.
+- Tu teléfono y tu correo ya no se muestran a tus contactos.
+- El juego de bloques ahora se llama Bloques.
+</es-419>
+<it-IT>
+- Riducendo una chiamata vedi un cronometro, e consuma meno batteria.
+- Se la chiamata via Bluetooth è debole, ti avvisa: «Hai un segnale debole».
+- L'avviso Bluetooth della chat sparisce da solo quando il messaggio arriva.
+- Con internet lento, le foto arrivano prima.
+- Il tuo telefono e la tua email non sono più mostrati ai contatti.
+- Il gioco dei blocchi ora si chiama Blocchi.
+</it-IT>
+<en-US>
+- When you minimize a call you see a timer, and it uses less battery.
+- If a Bluetooth call is weak, it tells you: "Your signal is weak".
+- The Bluetooth notice in the chat goes away once the message arrives.
+- On slow internet, photos arrive sooner.
+- Your phone number and email are no longer shown to your contacts.
+- The block game is now called Blocks.
+</en-US>
+<pt-BR>
+- Ao minimizar uma chamada você vê um cronômetro, e gasta menos bateria.
+- Se a chamada por Bluetooth estiver fraca, ele avisa: «Seu sinal está fraco».
+- O aviso de Bluetooth do chat some sozinho quando a mensagem chega.
+- Com internet lenta, as fotos chegam antes.
+- Seu telefone e seu e-mail não aparecem mais para seus contatos.
+- O jogo de blocos agora se chama Blocos.
+</pt-BR>
+<fr-FR>
+- En réduisant un appel, tu vois un chronomètre, et il consomme moins.
+- Si l'appel Bluetooth est faible, il te prévient : « Ton signal est faible ».
+- L'avis Bluetooth du chat disparaît quand le message arrive.
+- Avec un internet lent, les photos arrivent plus tôt.
+- Ton téléphone et ton e-mail ne sont plus montrés à tes contacts.
+- Le jeu de blocs s'appelle maintenant Blocs.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3943 (F-104 y F-195; 27-12-2026)
+<es-419>
 - Al bloquear a un desconocido puedes señalarlo: con tres señales, a quien reciba su solicitud le sale un aviso.
 - En las solicitudes se ve cuántos contactos tienen en común.
 - Un mensaje que iba por el teléfono de un amigo sin internet sale ya, en cuanto hay otro camino.
@@ -43,9 +88,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Un message passant par le téléphone d'un ami sans internet part dès qu'un autre chemin existe.
 - Plus de messages sont confirmés quand l'app est fermée.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3939 (F-212, F-206 y F-199; 27-12-2026)
 <es-419>
