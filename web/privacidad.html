@@ -69,13 +69,16 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:0 16px 32px}
 <li><strong>Vista previa de enlaces:</strong> si un mensaje trae un enlace, tu teléfono pide al sitio el título y la imagen a través de la red Tor, para que el sitio no vea tu IP.</li>
 <li><strong>Actualizaciones:</strong> si instalaste Nexbeat fuera de Google Play, la app consulta <strong>GitHub</strong> para saber si hay una versión nueva y descargarla. GitHub ve tu IP. Puedes apagar la búsqueda automática en Ajustes → Aplicación.</li>
 </ul>
-<h3 id="señalar-una-cuenta">3.10 Señalar una cuenta</h3>
-<p>Al bloquear a alguien que te mandó una solicitud puedes, si quieres, señalar su cuenta. Si tres personas o más la señalan, quien reciba una solicitud de esa cuenta verá un aviso. La app no bloquea a nadie por esto.</p>
-<p><strong>Qué se recibe y qué se guarda.</strong> Al señalar, el servicio del desarrollador en Cloudflare recibe la clave pública de la cuenta señalada, una clave que solo vale entre esa cuenta y tú, un número de orden y las firmas que prueban que esa cuenta te mandó una solicitud. Guarda un código sacado de la clave de la cuenta señalada, un código con su número por cada señal y cuántas hay. No recibe tu identificador ni el de la cuenta señalada en Nexbeat, el motivo, nombres, mensajes ni contactos, y no puede saber a quién pertenece la clave de cada señal. Como cualquier servicio de internet, ve la dirección IP de quien se conecta; la usa unos minutos en memoria para frenar abusos y no la guarda.</p>
-<p><strong>Cuánto tiempo.</strong> Hasta que la persona que señaló quite su señal; no caduca. Al desbloquear, la app la quita sola; si tiene varias pendientes, puede tardar hasta un día, o más si el teléfono no tiene internet. Después queda solo el código de esa señal y su número, sin la cuenta a la que era, para que no se pueda volver a poner con la misma petición.</p>
-<p><strong>Fecha de la cuenta.</strong> Tu teléfono pide al servicio un sello con la fecha. Manda un código mezclado con un número al azar: el servicio no sabe de qué cuenta es, lo firma y no lo guarda. Va dentro de tus solicitudes, y quien las recibe puede ver cuántos días tiene tu cuenta si son menos de 30.</p>
-<p><strong>Contactos en común.</strong> Tus solicitudes llevan marcas cifradas con las que el teléfono de quien las recibe cuenta cuántos contactos tienen en común. Solo ve el número, y si tiene menos de tres contactos no se le dice. Estas marcas no pasan por el servicio.</p>
-<p><strong>Preguntar por una cuenta.</strong> Al recibir una solicitud, tu teléfono pregunta al servicio con las dos primeras letras de un código, que comparten muchas cuentas: el servicio no sabe por cuál preguntas.</p>
+<h3>3.10 Señalar una cuenta</h3>
+<p>Si bloqueas a alguien que te mandó una solicitud, puedes señalar su cuenta. Es opcional. Cuando tres personas o más la señalan, quien reciba una solicitud de esa cuenta ve un aviso. Nexbeat no bloquea a nadie por esto.</p>
+<ul>
+<li><strong>Qué guardamos:</strong> un código de la cuenta señalada, cuántas señales tiene y, por cada señal, un código que no dice quién la puso. No recibimos tu Nexbeat ID, nombres, mensajes, contactos ni el motivo.</li>
+<li><strong>Cuánto tiempo:</strong> hasta que quites tu señal; no caduca. Se quita sola al desbloquear a esa persona, normalmente el mismo día. Después queda solo un código, sin la cuenta, para que esa misma señal no se pueda repetir.</li>
+<li><strong>Tu dirección de internet (IP):</strong> el servicio la ve cuando tu teléfono se conecta, como cualquier página. La usa unos minutos para frenar abusos y no la guarda.</li>
+<li><strong>Cuentas nuevas:</strong> si tu cuenta tiene menos de 30 días, quien recibe tu solicitud puede ver cuántos días tiene. Para eso tu teléfono pide un sello con la fecha; el servicio no sabe de qué cuenta es ni lo guarda.</li>
+<li><strong>Contactos en común:</strong> quien recibe tu solicitud puede ver cuántos contactos tienen en común. Solo el número, nunca quiénes son. Eso lo calcula su teléfono, no nosotros.</li>
+<li><strong>Cuando recibes una solicitud:</strong> tu teléfono pregunta si hay señales usando un código que comparten muchas cuentas, así que no sabemos por cuál preguntas.</li>
+</ul>
 <h2 id="datos-que-nexbeat-puede-mandar-al-desarrollador-solo-si-lo-aceptas">4. Datos que Nexbeat puede mandar al desarrollador (solo si lo aceptas)</h2>
 <p>Al empezar a usar Nexbeat, la app te pregunta si quieres ayudar a mejorarla. <strong>Si dices «Ahora no», no se manda nada</strong>; te lo pregunta una vez más a los 7 días y después nunca. Si aceptas, Nexbeat puede mandar al desarrollador, cifrados:</p>
 <ul>
