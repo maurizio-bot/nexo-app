@@ -269,6 +269,8 @@ if (mode === 'relay') {
 // F-215: la app REAL de B con sus conexiones a los relés; el plugin es el Kotlin de la prueba: a cada PIDE {n, m, x} contesta {n, r}. OCULTA =
 // a segundo plano y congelada (Android corta sus conexiones, sin latidos); VUELVE = otra vez a la vista. EST = qué relés oye y qué le llegó
 if (mode === 'app') {
+  // El WebSocket de Node 22.23.5 (el del CI) se queda «conectando» para siempre con un servidor que estuvo caído y vuelve; en el teléfono es el de Chromium
+  globalThis.WebSocket = createRequire(path.join(here, '../sim/nostr_relay.js'))('ws');
   const { pk } = await realNet(), { NetLink } = await realNet(); say('PK ' + pk);
   let vis = 'visible', nP = 0, nl = null; const oyen = [], esperan = new Map(), got = [];
   const st = new Map(); globalThis.localStorage = { getItem: (k) => (st.has(k) ? st.get(k) : null), setItem: (k, v) => st.set(k, String(v)), removeItem: (k) => st.delete(k) };
@@ -277,7 +279,7 @@ if (mode === 'app') {
   const pl = { saveToFile: async () => ({}), loadFromFile: async () => ({ exists: false }), addListener: () => {}, netBgConfig: pide('config'), netBgDrain: pide('drain'), netBgSuelta: pide('suelta') };
   globalThis.window.Capacitor = globalThis.Capacitor = { Plugins: { NexoBLE: pl } };
   const pon = (v) => { vis = v; oyen.forEach((f) => f()); };
-  let tick = null, oculta = false, miro = 0;
+  let tick = null, oculta = false;
   readline.createInterface({ input: process.stdin }).on('line', (line) => {
     const o = JSON.parse(line);
     (async () => {
@@ -291,7 +293,7 @@ if (mode === 'app') {
       } else if (o.oculta) { oculta = true; pon('hidden'); await nl._bgConfig(); nl.tick = async () => {}; nl.relays.forEach((r) => { if (r.ws) { const w = r.ws; r.retryAt = Date.now() + 9e6; w.close(); } }); say('OCULTA'); }
       else if (o.vuelve) { oculta = false; delete nl.tick; nl.relays.forEach((r) => { r.retryAt = 0; }); pon('visible'); say('VUELVE'); }
       else if (o.est) { // la prueba espera el relé, no su castigo de 5 min
-        nl.relays.forEach((r) => { if (!oculta && !r.open && !r.ws) { r.retryAt = 0; r.fails = 0; r._sidelined = false; if (Date.now() - miro > 1000) { miro = Date.now(); nl._connect(r.url); } } }); say('EST ' + JSON.stringify({ rs: Array.from(nl.relays.values()).map((r) => [r.open ? 1 : 0, r.ws ? 1 : 0, r.sub || '', r.liveSub === r.sub ? 1 : 0, r.fails || 0, r._sidelined ? 1 : 0, Math.round((r.retryAt || 0) - Date.now())]), oye: !!nl._oidoP, vivos: Array.from(nl.relays.values()).filter((r) => r.open && r.ws && r.sub && r.liveSub === r.sub).length, got, marca: nl.state.seenBy, last: nl.state.lastSeen, va: esperan.size + (nl._drena ? 1 : 0) + (nl._vuelta ? 1 : 0) })); }
+        nl.relays.forEach((r) => { if (!oculta && !r.open && !r.ws) { r.retryAt = 0; r.fails = 0; r._sidelined = false; } }); say('EST ' + JSON.stringify({ rs: Array.from(nl.relays.values()).map((r) => [r.open ? 1 : 0, r.ws ? 1 : 0, r.sub || '', r.liveSub === r.sub ? 1 : 0, r.fails || 0, r._sidelined ? 1 : 0, Math.round((r.retryAt || 0) - Date.now())]), oye: !!nl._oidoP, vivos: Array.from(nl.relays.values()).filter((r) => r.open && r.ws && r.sub && r.liveSub === r.sub).length, got, marca: nl.state.seenBy, last: nl.state.lastSeen, va: esperan.size + (nl._drena ? 1 : 0) + (nl._vuelta ? 1 : 0) })); }
     })().catch((e) => say('ERROR ' + (e && e.stack)));
   });
 }
