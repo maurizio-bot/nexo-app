@@ -63,8 +63,7 @@ var _replyCid = '';                     // 24-11 (dueño): de qué chat es la re
 export var _replyTo = null;               // { id, a: autor (NEXO ID), s: resumen, k: tipo }
 
 export var DELETE_ALL_MS = 24 * 3600000;  // "eliminar para todos" hasta 24 h después de enviarlo
-export var EDIT_MS = 24 * 3600000;         // D-4 (dueño 22-12; antes 15 min): editar un mensaje propio hasta 24 h después de enviarlo
-export var EDIT_GRACE_MS = 2 * 60000;      // 3195: margen para escribir la edición si se abrió justo antes de las 24 h
+import { EDIT_MS, EDIT_GRACE_MS } from '../core/late_ts.js'; export { EDIT_MS, EDIT_GRACE_MS }; // D-4 (dueño 22-12; antes 15 min): editar un mensaje propio hasta 24 h después de enviarlo
 export var _editing = null;                // ronda 2782: { id, cid, ts, orig } del mensaje que se está editando (lo lee _doSend)
 export var QUICK_REACTION = '❤️';           // ronda 2783: doble toque en un mensaje = reaccionar con este emoji
 export var REACTION_SET = ['👍', '❤️', '😂', '😮', '😢', '🙏']; // emojis del menú "Reaccionar"
@@ -862,7 +861,7 @@ export function _rerenderEdited(cid, id) {
 }
 
 // Recibido: el contacto eliminó para todos uno de SUS mensajes
-export function _applyChatAction(senderId, act) {
+export function _applyChatAction(senderId, act, llega) { // llega: cuándo la recibió este teléfono
   if (act && act.act === 'bh') { bigOnActH(senderId, act).catch(function() {}); return; } // F13a-2: h del .enc de un grande de tubería
   if (act && act.act === 'av') { applyAvatar(senderId, act); return; } // ronda 2765: foto de perfil (avatar.js)
   if (act && act.act === 'ad') { aplicarAdorno(senderId, act); return; } // D-22: adorno de Navidad (adornos.js)
@@ -914,9 +913,10 @@ export function _applyChatAction(senderId, act) {
       if (!ge || ge.left || (ge.members || []).indexOf(who) < 0 || !/^gm[0-9a-z]+$/.test(mide) || !me) { console.warn('[CHAT] Edición de grupo descartada (de ' + who + ': no es miembro o el grupo no está)'); return; }
       cide = ge.id; mide = mide + '_' + me.substring(2);
     }
-    vaultEditMessage(cide, mide, act.t, { fromPeer: true, author: who, ts: ets }).then(function(r) { // solo texto suyo, no borrado
+    vaultEditMessage(cide, mide, act.t, { fromPeer: true, author: who, ts: ets, llega: llega }).then(function(r) { // solo texto suyo, no borrado
       if (r === 'queued') { console.log('[CHAT] ' + who + ' editó un mensaje que aún no llegó (' + mide + '): se aplicará al llegar'); return; }
       if (r === 'author') { console.warn('[CHAT] Edición de ' + mide + ' descartada: ' + who + ' no lo escribió (suplantación)'); return; }
+      if (r === 'tarde') { console.log('[CHAT] Edición de ' + mide + ' fuera de plazo: se queda como estaba'); return; } // i18n-ok: registro
       if (r === 'stale') { console.log('[CHAT] Edición de ' + mide + ' más vieja o repetida: se queda la más nueva'); return; }
       if (r !== true) return;
       console.log('[CHAT] ' + who + ' editó ' + mide);

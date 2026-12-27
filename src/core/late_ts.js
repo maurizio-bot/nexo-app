@@ -78,3 +78,15 @@ export function ocultoIntento(m, now) {
   if (!_ocultoViejo(m, n) || _enPlazo(m, n)) return null;
   return { ocultoN: Math.min((Number(m.ocultoN) || 0) + 1, OCULTO_ESPERAS_MS.length), ocultoT0: n };
 }
+
+// SEG-R (dueño 22-12, D-4: editar, hasta 24 h): el mismo límite al RECIBIR. Se cuenta desde que YO recibí el mensaje, no desde lo que diga el otro.
+// Pasado, solo vale lo que se hizo a tiempo y tardó en llegar (por la hora de quien lo manda, contra la del propio mensaje), y no más de lo que
+// una acción puede tardar: 3 días en su cola y 7 en el buzón.
+export var EDIT_MS = 24 * 3600000, EDIT_GRACE_MS = 2 * 60000; // el margen: 3195, para escribir la edición si se abrió justo antes de las 24 h
+export var EDIT_VIAJE_MS = OCULTO_TOPE_MS + 7 * DIA_MS;
+/** m: mi copia del mensaje; hecha: hora de la edición según quien la manda (0 = no la dice); llega: cuándo llegó a este teléfono */
+export function edicionTarde(m, hecha, llega) {
+  var n = Number(llega) || Date.now(), rx = Number(m.rxTs) || Number(m.timestamp) || 0, plazo = EDIT_MS + EDIT_GRACE_MS;
+  if (!(rx > 0) || n - rx <= plazo) return false;
+  return !(hecha > 0) || hecha - (idTs(m.msgId || m.messageId) || rx) > plazo || n - rx > plazo + EDIT_VIAJE_MS;
+}

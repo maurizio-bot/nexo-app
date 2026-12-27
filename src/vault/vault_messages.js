@@ -1,5 +1,5 @@
 import { _noteGone, goneHay, goneVuelve, goneBorrado, goneAcuse } from './vault_gone.js';
-import { idEnLista, idxDe, idArchivo } from '../core/id_autor.js'; import { lateTs, vencido, ocultoEspera } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado, histChoque, histCoser } from '../core/firma_forma.js'; // F-11a, F-11c, F-22 · SEG-F
+import { idEnLista, idxDe, idArchivo } from '../core/id_autor.js'; import { lateTs, vencido, ocultoEspera, edicionTarde } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado, histChoque, histCoser } from '../core/firma_forma.js'; // F-11a, F-11c, F-22 · SEG-F
 import { sinEnvio } from './vault_transfers.js'; import { esInterno } from '../core/interno.js'; import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
@@ -585,6 +585,8 @@ async function _appendMessageNow(cid, message) {
       // antes) ni frente a una edición más vieja que llegó con otra copia
       merged.content = existing.content; merged.text = existing.content; merged.edited = true;
       if (existing.editTs) merged.editTs = existing.editTs;
+    } else if (!existing._own && !existing.attachmentType && !normalized.attachmentType && normalized.content && _editableText(existing.content) != null && normalized.content !== existing.content && edicionTarde(existing, normalized.editTs || 0, 0)) {
+      merged.content = existing.content; merged.text = existing.text; delete merged.edited; delete merged.editTs; // SEG-R: otra copia con otro texto, fuera de plazo, tampoco lo cambia
     }
     messages[existingIdx] = merged;
   } else if (cambia) histCoser(messages, normalized, cambia, function(m) { _deleteMessageFiles(m, msgId); }); // SEG-F
@@ -800,6 +802,7 @@ export async function vaultEditMessage(contactNexoId, msgId, newText, opts) {
     if (o.fromPeer && author && _GID_RE.test(cid) && _normId(m.senderNexoId) !== author) return 'author'; // (en 1-a-1 el chat ya es el suyo)
     if (m.deleted || m.attachmentType || _editableText(m.content || m.text || '') == null) return false; // solo texto; ni borrados ni adjuntos
     if (m.editTs && (!ts || ts <= m.editTs)) return 'stale';
+    if (o.fromPeer && edicionTarde(m, ts, o.llega)) return 'tarde'; // SEG-R
     var c = _editedContent(m.content || '', newText);
     var upd = { content: c, text: c, edited: true };
     if (ts) upd.editTs = ts;
