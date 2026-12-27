@@ -19,7 +19,9 @@
 #      (DEBUG_KEYSTORE_BASE64 se QUEDA: la llave vieja sigue firmando v1/v2 y el linaje.)
 #   3) Probar ANTES con «Run workflow» (workflow_dispatch) en una rama que no sea NEXOCHAT: el paso «Rotación de la llave (v3)» debe
 #      decir «Firma con rotación correcta»; instalar esa APK ENCIMA de la actual en un Android 9+ y en uno 8 si hay.
-#   4) Borrar ./nexo-llave-nueva/ de la computadora una vez guardada la llave en los sitios seguros.
+#   4) Publicada la primera APK rotada, crear la VARIABLE (no secret) NEXO_APK_ROTADA = 1 en la misma página: desde entonces, si falta la
+#      llave, el CI falla en vez de publicar una APK que ya no se instalaría encima.
+#   5) Borrar ./nexo-llave-nueva/ de la computadora una vez guardada la llave en los sitios seguros.
 #
 # Qué pasa en cada teléfono (minSdk 26):
 #   - Android 9 o más nuevo (API 28+): entiende v3 → valida con la llave NUEVA y acepta la actualización gracias al linaje.
