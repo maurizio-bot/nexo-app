@@ -3,7 +3,7 @@ import { modoAviso } from './wifi_aviso.js'; // F-140
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
 import { _LOCALES, _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
-import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
+import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, stageDetrasPara, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64 } from '../vault/e2e_proto.js';
 import { ChatStream } from './chat_stream.js'; import { nfPone } from './sello_nombre.js'; import { archivoMudo, sinSalida } from './bloqueo.js';
 import { XS_ANTES, opCampos, opDeChat, opDesde, opRecorta, opSabe } from './adj_opciones.js';
@@ -490,7 +490,7 @@ export const ackFiles = {
     if (who) rec.to[who] = 'delivered'; else Object.keys(rec.to).forEach(function(k) { rec.to[k] = 'delivered'; });
     var left = Object.keys(rec.to).filter(function(k) { return rec.to[k] !== 'delivered'; });
     if (left.length) { saveBlobOut(self._blobOut); console.log('[BLOB] ' + key + ' confirmado por ' + (who || '?') + '; faltan ' + left.length + ' destinatario(s)'); return; }
-    self._blobOut.delete(key); saveBlobOut(self._blobOut);
+    self._blobOut.delete(key); saveBlobOut(self._blobOut); stageDetrasPara(key); // ya lo tienen todos: la segunda copia no hace falta
     var net = self.ble && self.ble.net;
     if (rec.byRef || !net || !rec.rec || !rec.rec.sk || typeof net.blobDeleteEvent !== 'function') { console.log('[BLOB] ' + key + ' confirmado por todos' + (rec.byRef ? ' (por referencia: los trozos son de otro envío y caducan solos)' : '')); return; }
     try {
