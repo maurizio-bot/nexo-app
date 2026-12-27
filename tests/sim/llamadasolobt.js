@@ -16,6 +16,9 @@ const buildDir = path.resolve(process.argv[2]), SALIDA = process.env.SALIDA_LOG 
 // Apunta cada paquete de la llamada al salir y al llegar (el mismo reloj en las tres páginas)
 const mide = (page) => page.evaluate(() => {
   const bi = window.bleInterface; if (window.__m) return; const m = window.__m = { tx: {}, rx: {}, cam: [] };
+  // la cámara «dada por parada»: falsa si su <video> venía avanzando; si no avanzaba, se paró de verdad (la de mentira, con la máquina del CI ocupada) y avisar es lo correcto
+  m.falsas = 0; m.paradas = 0; let ct = -1, ctAt = Date.now(); setInterval(() => { const c = bi.calls.call, v = c && c.media && c.media.localVideo, t = v ? v.currentTime : -1; if (t !== ct) { ct = t; ctAt = Date.now(); } }, 100);
+  const w0 = console.warn; console.warn = function() { if (/Cámara sin imágenes/.test(String(arguments[0]))) { if (Date.now() - ctAt < 1500) m.falsas++; else m.paradas++; } return w0.apply(console, arguments); };
   const s0 = bi._sendMessageNative.bind(bi);
   bi._sendMessageNative = function(link, tx, x) {
     if (typeof tx === 'string' && tx.indexOf('{"type":"vf"') === 0) { const p = JSON.parse(tx); const g = bi.gcall.gc; m.tx[(g ? 'g' + p.c : '') + (p.k || 'a') + p.s] = [Date.now(), tx.length, String(link).slice(0, 3)]; }
@@ -95,7 +98,7 @@ async function caso(CASO, SEG, PACE, MTU, UNO) {
       out.tras_colgar = { deC: await P.A.evaluate(async (nx) => (await window.vaultLoadMessages(nx)).filter((m) => /^de C/.test(m.content || '')).length, id.C || ''), foto: await P.A.evaluate(() => window.__foto || '') };
     }
   } catch (e) { out.error = e.stack; }
-  out.camara = H.logs.filter((l) => /Cámara sin imágenes/.test(l)).length; out.errores = H.logs.filter((l) => /PAGEERROR/.test(l)).slice(0, 4);
+  out.camara = 0; out.paradas = 0; for (const x of Object.keys(P)) { const q = await P[x].evaluate(() => [window.__m.falsas, window.__m.paradas]).catch(() => [0, 0]); out.camara += q[0]; out.paradas += q[1]; } out.errores = H.logs.filter((l) => /PAGEERROR/.test(l)).slice(0, 4);
   fs.appendFileSync(SALIDA, JSON.stringify(out, null, 1) + '\n' + H.logs.join('\n') + '\n'); await H.close(); return out;
 }
 const trama = (i) => Uint8Array.from([i & 255, 7, 7]);
@@ -131,5 +134,5 @@ async function junta() {
   r.N = (n.notas || []).includes('Tienes una señal débil') && !(c.notas || []).some((x) => x); r.notas = [c.notas, n.notas, n.error];
   r.G = !!g.grupo && Object.keys(g.grupo).length === 3 && Object.values(g.grupo).every((x) => x.mandados > 100 && x.p95 < 1000 && x.max < 2000 && x.perdidos <= 5);
   r.M = dos(m.bt, (x) => x.a.hueco_max < 5000 && x.a.perdidos <= 90) && m.vuelve_video_s !== null && m.vuelve_video_s < 15;
-  console.log('LLAMADASOLOBT ' + JSON.stringify(Object.assign(r, { grupo: Object.values(g.grupo || {}).map((x) => [x.p95, x.max, x.perdidos]), vuelve_uno_s: m.vuelve_video_s, voz, foto: c.foto, camara: b.camara, vuelve_s: b.vuelve_video_s, errores: [c.error, b.error, m.error, g.error].concat(c.errores, b.errores, m.errores, g.errores).filter(Boolean) }))); process.exit(0);
+  console.log('LLAMADASOLOBT ' + JSON.stringify(Object.assign(r, { grupo: Object.values(g.grupo || {}).map((x) => [x.p95, x.max, x.perdidos]), vuelve_uno_s: m.vuelve_video_s, voz, foto: c.foto, camara: b.camara, paradas: b.paradas, vuelve_s: b.vuelve_video_s, errores: [c.error, b.error, m.error, g.error].concat(c.errores, b.errores, m.errores, g.errores).filter(Boolean) }))); process.exit(0);
 })();
