@@ -82,13 +82,51 @@ internal fun NexoBlePlugin.moveReceiveImpl(call: PluginCall) {
     } catch (e: Exception) { call.reject("No se pudo abrir el puerto: ${e.message}", "MOVE_SOCKET") }
 }
 
+internal val pasoContacto = PasoContacto { BigFile.token() }
+// Los contactos de confianza y desde cuándo lo son (con el reloj de encendido); se borra con la cuenta
+private const val CONF_PREFS = "nexo_move_conf"
+private fun NexoBlePlugin.confLee(): Map<String, ContactoCuenta> = context.getSharedPreferences(CONF_PREFS, android.content.Context.MODE_PRIVATE).all.mapNotNull { (g, v) ->
+    val p = v.toString().split("|"); val e = p.getOrNull(1)?.toIntOrNull(); val s = p.getOrNull(2)?.toLongOrNull(); val l = p.getOrNull(3)?.toLongOrNull()
+    if (e == null || s == null || l == null) null else g to ContactoCuenta(p[0], HuellaCuenta(e, s, l))
+}.toMap()
+
+/** Pasar la cuenta sin huella, con un contacto de confianza (PasoContacto.kt; la página: src/fenix/fenix_pasar.js). op:
+ *  'conf' { lista: [{ g, pub }] } → { falta: { g: ms } } · 'pide' { yo, g, ip, port, id, token, key } → { n, h } · 'si' { n, ts, sig } → { ok } · 'cancela' */
+internal fun NexoBlePlugin.movePasoImpl(call: PluginCall) {
+    val ahora = android.os.SystemClock.elapsedRealtime()
+    fun s(k: String) = call.getString(k) ?: ""
+    try {
+        when (s("op")) {
+            "conf" -> synchronized(pasoContacto) {
+                val a = call.getArray("lista"); val lista = HashMap<String, String>()
+                for (i in 0 until minOf(a?.length() ?: 0, 60)) { val o = a!!.getJSONObject(i); if (o.getString("pub").length in 80..100) lista[o.getString("g")] = o.getString("pub") }
+                val c = contactosSuma(confLee(), lista, android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1), ahora)
+                val e = context.getSharedPreferences(CONF_PREFS, android.content.Context.MODE_PRIVATE).edit().clear()
+                c.forEach { (g, x) -> e.putString(g, "${x.pub}|${x.c.encendido}|${x.c.visto}|${x.c.lleva}") }
+                check(e.commit()) { "no se guardó" }
+                val f = JSObject(); c.forEach { (g, x) -> f.put(g, contactoFalta(x)) }
+                call.resolve(JSObject().put("falta", f))
+            }
+            "pide" -> {
+                val cod = PasoContacto.codigo(s("ip"), call.getInt("port") ?: 0, s("id"), s("token"), s("key"))
+                val n = pasoContacto.pide(s("yo"), s("g"), confLee()[s("g")], cod, ahora)
+                call.resolve(if (n == null) JSObject().put("ok", false) else JSObject().put("ok", true).put("n", n).put("h", PasoContacto.huellaDe(cod)))
+            }
+            "si" -> call.resolve(JSObject().put("ok", pasoContacto.confirma(s("n"), s("ts").toLongOrNull() ?: 0L, s("sig"), ahora)))
+            "cancela" -> { pasoContacto.fuera(); permisoPasar.gasta(ahora); call.resolve(JSObject().put("ok", true)) }
+            else -> call.reject("op")
+        }
+    } catch (e: Exception) { call.reject("Pasar la cuenta: ${e.message}") }
+}
+
 // Teléfono VIEJO: empaqueta y manda la cuenta; con la confirmación del nuevo, la borra de aquí y deja de anunciarse
 internal fun NexoBlePlugin.moveSendImpl(call: PluginCall) {
     val ip = call.getString("ip") ?: ""; val port = call.getInt("port") ?: 0
     val id = call.getString("id") ?: ""; val token = call.getString("token") ?: ""; val keyHex = call.getString("key") ?: ""
     val key = try { BigFile.key(keyHex) } catch (e: Exception) { call.reject("Código no válido", "MOVE_QR"); return }
     if (ip.isEmpty() || port <= 0 || !id.startsWith("move") || token.length < 16) { call.reject("Código no válido", "MOVE_QR"); return }
-    if (!permisoPasar.gasta(android.os.SystemClock.elapsedRealtime())) { call.reject("Confirma otra vez que eres tú", "MOVE_PERMISO"); return } // lo da movePermiso (FenixVeto.kt)
+    val ya = android.os.SystemClock.elapsedRealtime(); val huella = permisoPasar.gasta(ya); val contacto = pasoContacto.gasta(PasoContacto.codigo(ip, port, id, token, keyHex), ya)
+    if (!huella && !contacto) { call.reject("Confirma otra vez que eres tú", "MOVE_PERMISO"); return } // lo da movePermiso (FenixVeto.kt)
     moveFrozen = true
     Thread {
         val enc = File(context.cacheDir, "$id.out.enc")

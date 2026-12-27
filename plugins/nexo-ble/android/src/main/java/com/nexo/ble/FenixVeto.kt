@@ -101,7 +101,7 @@ private fun NexoBlePlugin.vkFalta(h: HuellaEstado): Long {
 /**
  * Pasar la cuenta (dueño 27-12): movePermiso({ title, cerrar }) pide la huella y deja un permiso de un uso para moveSend. Solo la huella que ya
  * estaba; la nueva espera 3 días, y quitarla también. Con un teléfono que nunca la tuvo (o Android < 11, donde no se puede saber si es nueva), el
- * bloqueo de pantalla. → { ok } | { ok: false, none?, huella?: 'espera' | 'quitada' | 'falla', falta? (ms), reason?, code? }
+ * bloqueo de pantalla y además un contacto de confianza (PasoContacto.kt). → { ok, contacto? } | { ok: false, none?, huella?: 'espera' | 'quitada' | 'falla', falta? (ms), reason?, code? }
  */
 internal val permisoPasar = PermisoUnaVez()
 internal fun NexoBlePlugin.movePermisoImpl(call: PluginCall) {
@@ -116,8 +116,8 @@ internal fun NexoBlePlugin.movePermisoImpl(call: PluginCall) {
             val prompt = BiometricPrompt(act, ContextCompat.getMainExecutor(context), object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     val bien = !solo || vkHuella() == HuellaEstado.LISTA // entretanto no cambiaron las huellas
-                    if (bien) permisoPasar.da(SystemClock.elapsedRealtime())
-                    call.resolve(JSObject().put("ok", bien))
+                    if (solo && bien) permisoPasar.da(SystemClock.elapsedRealtime()) else if (!solo) pasoContacto.pinBien(SystemClock.elapsedRealtime())
+                    call.resolve(JSObject().put("ok", bien).put("contacto", !solo))
                 }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
                     call.resolve(JSObject().put("ok", false).put("reason", errString.toString()).put("code", errorCode))

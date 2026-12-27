@@ -35,6 +35,7 @@ function _sobre() {
   var e, b;
   // D-15: estas tapaban la pantalla y atrás cerraba lo de DEBAJO
   if ((e = $('nexo-call-reply'))) return { el: e, cerrar: _quita(e) };
+  if ((e = $('nx-pasar'))) return { el: e, cerrar: _pulsa(e, '.nx-pasar-no') }; // F-224: atrás = «Cancelar»
   if ((e = $('nexo-move-screen'))) { // sin botón a la vista, la cuenta está pasando: no se corta
     b = e.querySelector('.move-close');
     return b && b.style.display !== 'none' ? { el: e, cerrar: function() { b.click(); } } : { el: e, cerrar: function() {}, fijo: true };

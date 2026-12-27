@@ -334,7 +334,7 @@ export var fenixRecMixin = {
         return self._openRec(o.d, from).then(function(r) { return r && self._onRecoveryPiece(r.obj, from, { net: true, s: r.s }); });
       }
       // Fénix Entorno fase 2 (07-12): pregunta al teléfono de siempre, su «sí»/veto y el anuncio de su llave del veto
-      if (/^f[scyvw]$/.test(o.k || '') && self.ent && o.p && typeof o.p === 'object') return self.ent.handle({ type: o.k, r: o.p }, 'net:' + from);
+      if (/^f[scyvwt]$/.test(o.k || '') && self.ent && o.p && typeof o.p === 'object') return self.ent.handle({ type: o.k, r: o.p }, 'net:' + from);
       if ((o.k === 'fa' || o.k === 'fn') && self.aviso && o.p && typeof o.p === 'object') return self.aviso.handle(Object.assign({}, o.p, { type: o.k }), 'net:' + from, { net: true, mailbox: true });
     }).catch(function(e) { console.warn('[FENIX] Buzón: ' + (e && e.message)); });
   },
