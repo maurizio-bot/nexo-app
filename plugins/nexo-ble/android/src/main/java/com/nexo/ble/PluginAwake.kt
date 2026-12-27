@@ -22,7 +22,7 @@ internal fun NexoBlePlugin.rxWake(llamada: Boolean = false) {
     synchronized(this) {
         val ctx = appCtx ?: return
         try {
-            (rxDespierto ?: RxDespierto(despiertoDe(ctx, "nexo:recibir", "recibir"), RX_WAKE_MS, NetBgHome::quieto, AvisoLector::tras).also { rxDespierto = it }).llega(llamada)
+            (rxDespierto ?: RxDespierto(despiertoDe(ctx, "nexo:recibir", "recibir"), RX_WAKE_MS, NetBgHome::quieto, AvisoLector::tras).also { rxDespierto = it; it.dePaso = ColaDePaso(java.io.File(ctx.filesDir, "nexo_relay_queue.json")) { atRest().read("nexo_relay_queue.json") }::hay }).llega(llamada)
             rxWakes++
         } catch (e: Exception) { Log.w(TAG, "Despertar al recibir: ${e.message}") }
     }

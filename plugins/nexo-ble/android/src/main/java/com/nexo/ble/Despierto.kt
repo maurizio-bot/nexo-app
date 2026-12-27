@@ -30,7 +30,7 @@ class Despierto(private val reloj: () -> Long, private val toma: (ms: Long, nuev
  * contesta, no se da por acabado nunca y el candado llega a su tope.
  */
 object RxTurno {
-    private class Uno { var faltan = 1; var roto = false; val fines = ArrayList<() -> Unit>() }
+    private class Uno { var faltan = 1; var roto = false; var corto = false; val fines = ArrayList<() -> Unit>() }
     private val actual = ThreadLocal<Uno?>()
     private const val MAX = 200
     private val esperan = object : LinkedHashMap<String, Uno>() { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Uno>?) = size > MAX }
@@ -48,6 +48,12 @@ object RxTurno {
         return { if (ya.compareAndSet(false, true)) resta(u) }
     }
     fun falla() { actual.get()?.let(::rompe) }
+    /** F-210: llega algo por Bluetooth o Wi-Fi local con la app viva: [atiende] lo mira (true = se sabrá cuándo acaba) y [entrega] se lo da a la app. */
+    fun recibe(link: String, json: String, rutas: RxRutas, atiende: () -> Boolean, entrega: () -> Unit) {
+        val sabido = rutas.sabido(link, json)
+        corre { val a = atiende(); if (sabido) actual.get()?.corto = true else if (!a) falla(); entrega() }
+    }
+    internal fun esCorto() = actual.get()?.corto == true
     /** Sale el sobre evId (la ✓✓): falta que un relé diga que lo tiene. Antes de mandarlo, que puede contestar enseguida. */
     fun espera(evId: String) { val u = actual.get() ?: return; synchronized(u) { u.faltan++ }; synchronized(esperan) { esperan[evId] = u } }
     fun llego(evId: String) { synchronized(esperan) { esperan.remove(evId) }?.let(::resta) }
@@ -59,6 +65,8 @@ object RxTurno {
 /** F-213: el candado de RECIBIR. [trasAviso]: corre algo cuando ya salieron los avisos en marcha (AvisoLector.tras). [quieto] = NetBg.quieto: con
  *  algo por mandar, hasta el tope: lo pendiente aprovechaba ese rato despierto. */
 class RxDespierto(private val d: Despierto, private val ms: Long, private val quieto: () -> Boolean, private val trasAviso: (() -> Unit) -> Unit) {
+    /** F-210: ¿hay algo guardado de paso para otros (la cola del puente)? Lo reintenta la app mientras el teléfono está despierto. */
+    var dePaso: () -> Boolean = { true }
     /** Llega algo. Una llamada tiene el teléfono despierto todo el plazo, como siempre. */
     fun llega(llamada: Boolean = false) { val t = d.abre(ms, llamada); if (!llamada) RxTurno.alFin { trasAviso { if (quieto()) t.listo() } } }
 }
@@ -72,4 +80,18 @@ class BandejaDespierto(private val d: Despierto) {
     /** Cambió la bandeja: a quien ya no le queda nada (llegó su ✓✓), listo. */
     fun revisa(queda: (String) -> Boolean) { synchronized(enlaces) { enlaces.keys.toList() }.forEach { if (!queda(it)) cerrado(it) } }
     fun cerrado(nx: String) { synchronized(enlaces) { enlaces.remove(nx) }?.listo() }
+}
+
+/**
+ * F-210 (batería con la pantalla apagada): cada vecino con enlace repite su anuncio de rutas («rt») cada 30 s, y cada uno tenía el teléfono
+ * despierto 15 s aunque dijera lo mismo que el anterior: con un solo vecino despierto, la mitad del tiempo.
+ */
+class RxRutas(private val reloj: () -> Long) {
+    fun sabido(link: String, json: String): Boolean = false
+    companion object { const val CORTO_MS = 2_000L } // para que la app lo apunte
+}
+
+/** F-210: ¿está vacía la cola de lo guardado de paso (nexo_relay_queue.json)? Solo se lee si cambió. Si no se sabe, no lo está. */
+class ColaDePaso(private val f: java.io.File, private val lee: () -> String?) {
+    fun hay(): Boolean = true
 }
