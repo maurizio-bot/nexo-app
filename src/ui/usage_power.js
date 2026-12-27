@@ -99,12 +99,13 @@ function _flushVis() {
   _visAccum += ms; _visT = now;
   var le = lecturaToma(); _note(function(d) { d.fg += ms; d.lt = (d.lt || 0) + ms; d.lc = (d.lc || 0) + le; }); // F-211: lt = lo de fg desde que se cuentan
 }
+function _tor() { try { var n = window.bleInterface.net; return !!(n && n.tor && (n.tor.ready || n.tor.starting)); } catch (e) { return false; } } // F-226
 // F-191 (b): procesador y paquetes desde la muestra anterior, también si fue antes de abrir la app y aunque esté cargando
 function _gasto(cur, vis) {
   try {
     var p = _last || JSON.parse(_lsGet(ULT) || 'null'), app = redToma(), dt = p ? cur.at - p.at : 0, g = dt > 0 && dt <= MAX_GAP_MS ? gastoResta(p, cur) : null;
     var red = g && p.net === cur.net ? (cur.net === 'Wi-Fi' ? 'wifi' : cur.net === 'datos móviles' ? 'movil' : 'otra') : 'otra';
-    if (g) _note(function(d) { gastoSuma(d, g, vis >= dt / 2, red, app); });
+    if (g) _note(function(d) { gastoSuma(d, g, vis >= dt / 2, red, app, new Date(cur.at).getHours(), _tor()); });
     _lsSet(ULT, JSON.stringify(cur));
     return app;
   } catch (e) {}

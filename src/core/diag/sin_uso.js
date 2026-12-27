@@ -79,6 +79,7 @@ var REGLAS = [
   [/^\s*Nexbeat en segundo plano \(/, _fondo],
   [/^\s*procesador de Nexbeat \(/, _gastoCpu],
   [/^\s*paquetes por /, _gastoRed],
+  [/^\s*resto del Wi-Fi por horas: /, null], // F-226: solo en lo que la persona copia a mano
   [/^\s*datos móviles por uso: /, _datos],
   [/^\s*gasto por versión, /, function(l) { return l.replace(/(mAh\/h|%\/h) \([\d.,]+ → [\d.,]+ h\)/, '$1'); }], // cuánto estuvo a la vista es uso
   [/^\s+archivos por /, function(l) { return l.replace(/enviados \d+, /, 'al mandar, ').replace(/recibidos \d+, /, 'al recibir, '); }],

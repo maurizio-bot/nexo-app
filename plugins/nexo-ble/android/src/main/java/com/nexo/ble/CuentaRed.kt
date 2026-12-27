@@ -17,6 +17,10 @@ class CuentaRed {
         val v = m.getOrPut(causa) { LongArray(4) }; val i = if (sale) 0 else 2; val k = "$causa|$sale"
         val t = (pico[k] ?: 0L) + bytes; v[i] += t / MTU; v[i + 1] += bytes.toLong(); pico[k] = t % MTU
     }
+    /** F-226: cómo va el latido de la red local, en cuentas que solo crecen (LanHub.apunta): vueltas, teléfonos por vuelta, su ida y vuelta y por qué se pregunta. */
+    private val lat = LinkedHashMap<String, Long>()
+    @Synchronized fun late(k: String, n: Long = 1L) { lat[k] = (lat[k] ?: 0L) + n }
+    @Synchronized fun latido(): Map<String, Long> = LinkedHashMap(lat)
     /** causa → [paquetes mandados, bytes mandados, paquetes recibidos, bytes recibidos] */
     @Synchronized fun foto(): Map<String, LongArray> = m.mapValues { it.value.copyOf() }
     companion object { const val MTU = 1400; val shared = CuentaRed() } // una para todo el proceso
