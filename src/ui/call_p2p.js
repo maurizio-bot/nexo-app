@@ -22,6 +22,7 @@
  * Los candidatos de otro intento se tiran y se cuentan (stats.candDropped); los que llegan antes de la remoteDescription del MISMO
  * intento se encolan y se aplican después; con «Usar Tor siempre» no sale ni entra ninguno; ≤600 caracteres, «candidate:», ≤40 por intento.
  */
+import { mismaRed } from './directa_wifi.js'; // F-210
 import { redNota } from '../core/diag/uso_red.js'; // F-191 (b)
 
 var STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
@@ -61,6 +62,7 @@ export class CallP2P {
   // ¿Se puede intentar? (WebView con WebRTC y sin «Usar Tor siempre»)
   enabled() { return !!_RTC() && !(typeof this.opts.privacy === 'function' && this.opts.privacy()); }
   ready(nx) { var p = this.peers.get(nx); return !!(p && p.open && p.dc && p.dc.readyState === 'open'); }
+  misma(nx) { var p = this.peers.get(nx); return !!(p && p.misma && this.ready(nx)); } // F-210: ¿va por dentro del mismo Wi-Fi? (comprobado)
   bin(nx) { var p = this.peers.get(nx); return !!(p && p.bin); } // F-141: el otro entiende los paquetes en binario
   trying(nx) { var p = this.peers.get(nx); return this.espera.has(nx) || !!(p && !p.open); }
   // E1 cambio de caminos (CAMBIO_CAMINOS_PLAN §1): ida y vuelta del par de candidatos en uso (ms), o null. Para el rango «p2p».
@@ -68,7 +70,8 @@ export class CallP2P {
     var p = this.peers.get(nx);
     if (!p || !p.open || !p.pc || typeof p.pc.getStats !== 'function') return Promise.resolve(null);
     return p.pc.getStats().then(function(st) {
-      var ms = null;
+      var ms = null, va = mismaRed(st);
+      if (va !== p.misma) { p.misma = va; console.log('[P2P] La conexión directa con ' + nx + (va ? ' va por dentro del mismo Wi-Fi' : ' sale a internet')); } // i18n-ok: registro
       st.forEach(function(r) { if (r && r.type === 'candidate-pair' && (r.nominated || r.selected) && r.state === 'succeeded' && typeof r.currentRoundTripTime === 'number') { ms = Math.round(r.currentRoundTripTime * 1000); _cuentaRed(p, r); } });
       return ms;
     }).catch(function() { return null; });
@@ -86,7 +89,7 @@ export class CallP2P {
     });
     return true;
   }
-  _hayPaso(nx) { var e = this.creds.get(nx); return !!this.opts.turn && !(e && e.no > Date.now()); }
+  _hayPaso(nx) { var e = this.creds.get(nx), t = this.opts.turn; return !!t && !(typeof t.hay === 'function' && !t.hay(nx)) && !(e && e.no > Date.now()); }
   // F-76b: credenciales del servidor de paso para esta llamada: { u, exp, iceServers } o null (nunca falla)
   _cred(nx) {
     if (!this._hayPaso(nx)) return Promise.resolve(null);
@@ -280,7 +283,7 @@ export class CallP2P {
       if (self.peers.get(nx) !== p || p.open) return;
       p.open = true; clearTimeout(p.timer); self.stats.opened++;
       console.log('[P2P] Conexión ' + (p.paso ? 'por internet (con servidor de paso)' : 'DIRECTA por internet') + ' con ' + nx + ' en ' + ((Date.now() - p.t0) / 1000).toFixed(1) + ' s: voz y vídeo ' + (p.paso ? 'por ella' : 'directos'));
-      self._diag(nx, p);
+      self._diag(nx, p); self.rtt(nx); // F-210: por dónde va, ya
       if (typeof self.opts.onOpen === 'function') self.opts.onOpen(nx);
     };
     dc.onclose = function() { if (self.peers.get(nx) === p) self._fail(nx, p, 'se cerró'); };

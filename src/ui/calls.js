@@ -17,6 +17,7 @@ import { t } from './i18n.js';
 import { ocultoMudo, ocultosListos } from './chats_ocultos.js'; // D-11
 import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino va la llamada lo decide el mando único
 import { createCallP2P } from './call_p2p.js';
+import { directaWifi, directaVigila, directaRecibe } from './directa_wifi.js'; // F-210
 import { crearVozBt } from './voz_bt.js'; // la voz por un Bluetooth que no da para tanto
 import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo veo en miniatura
 import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
@@ -109,16 +110,16 @@ export class Calls {
       trickle: function(nx) { var c = self.call; return !!(c && c.nx === nx && c.peerTr); }, // P2·F2: el otro anunció tr en su 'ring'
       onMessage: function(nx, str) { var pk = null; try { pk = JSON.parse(str); } catch (e) {} if (pk && pk.type === 'vf') self.onFrame(pk, 'p2p:' + nx); },
       onBin: function(nx, buf) { var x = vfUnpack(buf); if (x) self.onFrame(x.p, 'p2p:' + nx, x.raw); },
-      onOpen: function(nx) { var c = self.call; if (c && c.nx === nx) { c.p2pOk = true; self._set({ direct: true }); } },
+      onOpen: function(nx) { var c = self.call; if (c && c.nx === nx) { c.p2pOk = true; c.dwNo = 0; self._set({ direct: true }); } },
       // F-76b: servidor de paso, solo en la llamada de dos (en grupo no: cada tramo gastaría el suyo)
-      turn: { pide: function() { var n = self.ble && self.ble.net; return n && typeof n.turnPide === 'function' ? n.turnPide() : null; }, fin: function(u) { var n = self.ble && self.ble.net; if (n && typeof n.turnFin === 'function') n.turnFin(u); } },
+      turn: { hay: function(nx) { return !self._wifiBueno(nx); }, pide: function() { var n = self.ble && self.ble.net; return n && typeof n.turnPide === 'function' ? n.turnPide() : null; }, fin: function(u) { var n = self.ble && self.ble.net; if (n && typeof n.turnFin === 'function') n.turnFin(u); } },
       onDown: function(nx, why, was, paso) {
         var c = self.call; if (!c || c.nx !== nx) return;
         c.p2pOk = false;
         // 3156: se cortó una que funcionaba (o la llamada está en apuros): otra vez enseguida, unas pocas veces; si nunca abrió, al minuto
         if (was) c.netTrouble = true;
         var quick = (was || c.netTrouble) && (c.p2pQuick = (c.p2pQuick || 0) + 1) <= P2P_QUICK_MAX;
-        c.p2pRetryAt = Date.now() + (quick || paso ? P2P_QUICK_MS : P2P_RETRY_MS); // paso: ya mismo, con el servidor de paso
+        c.p2pRetryAt = Date.now() + (quick || paso ? P2P_QUICK_MS : P2P_RETRY_MS * Math.min(8, Math.max(1, c.p2pConLan || 0))); // paso: ya mismo, con el servidor de paso
         self._set({ direct: false });
       },
       // «Usar Tor siempre» (Ajustes) = no quiero que vean mi IP: sin conexión directa
@@ -129,12 +130,18 @@ export class Calls {
   _p2pTick(c) {
     var p2p = this.p2p, ble = this.ble;
     if (!c || c.state !== 'active' || c.dir !== 'out' || !p2p || !p2p.enabled() || p2p.ready(c.nx) || p2p.trying(c.nx)) return;
-    if (Date.now() < (c.p2pRetryAt || 0)) return;
-    var lan = ble && ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(c.nx) && !this._porAware(c.nx); // F-38: el enlace Aware va detrás de la directa
+    var lan = this._wifiBueno(c.nx) && !this._flojo(c);
     var net = ble && ble.net && typeof ble.net.canReach === 'function' && (typeof ble._netLlego === 'function' ? ble._netLlego(c.nx) : ble.net.canReach(c.nx));
-    if ((lan && !this._flojo(c)) || !net) return; // misma Wi-Fi BUENA: ya va directo (E4: floja, se prepara); sin internet con él: nada
+    // F-210: con el mismo Wi-Fi también se abre (gasta menos; _link la prefiere si va por dentro de la red). Allí no urge ni gasta servidor de
+    // paso; y si ese Wi-Fi se va o empeora, se busca ya, sin esperar lo que faltara de aquel intento
+    if (!lan && c.p2pConLan) { c.p2pConLan = 0; c.p2pRetryAt = 0; }
+    if (Date.now() < (c.p2pRetryAt || 0)) return;
+    if (!lan && !net) return; // sin internet con él: nada
+    if (lan) c.p2pConLan = (c.p2pConLan || 0) + 1;
     p2p.start(c.nx);
   }
+  // ¿Lo tengo en el mismo Wi-Fi? (F-38: el enlace Aware no cuenta: va detrás de la directa)
+  _wifiBueno(nx) { var l = this.ble && this.ble.lan; return !!(l && typeof l.canReach === 'function' && l.canReach(nx) && !this._porAware(nx)); }
   // 3156: la red del teléfono cambió (Wi-Fi ↔ datos) en plena llamada: la conexión directa vieja ya no sirve. El que llama la rehace
   // ya por la red nueva; el que recibe le pide que la rehaga ('rtc' again: le llega en cuanto la red nueva tiene salida)
   _onNetChange(ev) {
@@ -181,11 +188,15 @@ export class Calls {
     // cualquier camino. Lo de antes (preferBle: «la voz del otro dejó de llegar por Wi-Fi») sigue como red de seguridad.
     // F-38 (apagado: nunca hay): el enlace por Wi-Fi Aware no va antes que la conexión directa por internet, solo antes que el Bluetooth
     var malos = _malosDe(ble, nx), p2p = !!(this.p2p && this.p2p.ready(nx));
-    if (wifi && p2p && !malos.p2p && _porAware(ble, nx)) wifi = false;
+    if (wifi && this.call && this.call.dwNo > Date.now()) malos.p2p = true; // F-210: recién dejada por muda
+    // F-210: la directa que va por el MISMO Wi-Fi (comprobado) gasta menos que el Wi-Fi local: primero ella, y él de reserva
+    if (wifi && p2p && !malos.p2p && (_porAware(ble, nx) || directaWifi(this, nx))) wifi = false;
     var e = elegir({ lan: !!wifi, p2p: p2p, ble: !!bt, net: net, sin: preferBle && bt ? 'lan' : undefined, malo: malos }, 'call'), c = e.orden[0];
     this._ultElegir = e;
     return c === 'lan' ? 'lan:' + nx : c === 'p2p' ? 'p2p:' + nx : c === 'ble' ? bt : c === 'net' ? 'net:' + nx : null;
   }
+  // Para la llamada de grupo (group_call.js): la directa de la llamada de dos no es la suya
+  _linkGrupo(nx, preferBle) { this._sinDirecta = true; try { return this._link(nx, preferBle); } finally { this._sinDirecta = false; } }
   _porAware(nx) { return _porAware(this.ble, nx); }
   // E4: por qué camino salen de verdad las tramas de la llamada; cada cambio queda en el diagnóstico (y cuántos hubo)
   _notaCamino(c, link) {
@@ -213,7 +224,7 @@ export class Calls {
   // Vídeo por Wi-Fi o por internet (por Bluetooth no cabe: solo voz). Permisivo para PODER iniciar la videollamada por
   // internet; los fotogramas de vídeo solo salen cuando el camino los soporta (_videoLinkOk): el audio va enseguida y el
   // vídeo aparece al establecerse Tor directo.
-  canVideo(nexoId) { var l = this._link(_nid(nexoId)); return !!l && (l.indexOf('lan:') === 0 || l.indexOf('net:') === 0); }
+  canVideo(nexoId) { var l = this._link(_nid(nexoId)); return !!l && (/^(lan|net|p2p):/.test(l)); }
   // #dueño 01-11 (P1): ¿por este enlace pueden ir los FOTOGRAMAS de vídeo? Wi-Fi (lan:) siempre; internet (net:) solo si es
   // Tor DIRECTO (net.via==='tor'); por relés (15 fps los inundaría, segundos de retraso) o Bluetooth, no.
   _videoLinkOk(link, nexoId) {
@@ -648,7 +659,7 @@ export class Calls {
   _linkLabel(link, nx) {
     if (!link) return 'ningún camino';
     if (link.indexOf('lan:') === 0) return 'Wi-Fi';
-    if (link.indexOf('p2p:') === 0) return 'internet directo'; // i18n-ok: texto del diagnóstico
+    if (link.indexOf('p2p:') === 0) return directaWifi(this, _nid(nx)) ? 'directa por el mismo Wi-Fi' : 'internet directo'; // i18n-ok: texto del diagnóstico
     if (link.indexOf('net:') !== 0) return 'Bluetooth';
     var n = this.ble && this.ble.net;
     if (n && typeof n.via === 'function' && n.via(_nid(nx)) === 'tor') return 'internet (Tor directo)';
@@ -681,6 +692,7 @@ export class Calls {
     var now = Date.now(), rxBle = !!(c.rxBleAt && now - c.rxBleAt < 2000), cal = self.ble && self.ble.calidad;
     try { if (rxBle && c.lanFueraAt && cal && typeof cal.buenoTras === 'function' && cal.buenoTras(c.nx, 'lan', c.lanFueraAt)) rxBle = false; } catch (eB) {}
     if (rxBle && !c.lanFueraAt && self._porAware(c.nx)) rxBle = false; // F-38: enlace recién abierto en la llamada: los dos pasan a él (si no, se seguían por Bluetooth)
+    directaVigila(self, c, now); // F-210: por la directa ya no llega nada → al Wi-Fi local en este mismo paquete
     var link = self._link(c.nx, (c.lastRx && now - c.lastRx > 3000) || rxBle);
     if (!link) {
       // Se fue el Wi-Fi y aún no hay Bluetooth: buscarlo ya (sin esperar al margen de espera del Wi-Fi de lan.js)
@@ -692,7 +704,7 @@ export class Calls {
     var porBt = !/^(lan|net|p2p):/.test(String(link)), vbt = porBt ? c.vozBt || (c.vozBt = crearVozBt()) : c.vozBt;
     if (!kind && porBt) { bytes = vbt.mete(bytes, now); if (!bytes) return; }
     else if (!kind && vbt && !ya) { var resto = vbt.saca(); if (resto) self._sendPacket(resto, '', true); } // cambió de camino: lo que esperaba, primero
-    if (!c.netTrouble && /^(net|p2p):/.test(String(link))) c.netTrouble = true; // 3156: por internet: aguanta más un corte
+    if (!c.netTrouble && /^(net|p2p):/.test(String(link)) && !directaWifi(self, c.nx)) c.netTrouble = true; // 3156: por internet: aguanta más un corte
     // #dueño 01-11 (P1): el VÍDEO va por Wi-Fi (lan:) y por INTERNET cuando es Tor DIRECTO (net.via==='tor'). Por relés NO
     // (15 fps los inundaría y llegaría con segundos de retraso = inservible) ni por Bluetooth (no cabe). El audio sigue por
     // cualquier camino. Antes el vídeo solo salía por lan: → la videollamada por internet conectaba pero no mandaba imagen.
@@ -747,11 +759,12 @@ export class Calls {
       if (cc.seen.has(seenKey)) return;
       cc.seen.add(seenKey);
       if (cc.seen.size > 1000) cc.seen.delete(cc.seen.values().next().value);
+      directaRecibe(self, cc, via, Date.now());
       cc.lastRx = Date.now();
       // Ronda 2768: se sigue el camino por el que llega la voz del otro (si se le cayó el Wi-Fi sin cierre limpio, aquí
       // aún parecía arriba y la voz seguía saliendo por él: el otro dejaba de oír y cortaba a los 12 s)
       if (via && !/^(lan|net|p2p)/i.test(String(via))) cc.rxBleAt = Date.now(); else if (via) cc.rxBleAt = 0;
-      if (via && /^(net|p2p)/i.test(String(via))) cc.netTrouble = true; // 3156
+      if (via && /^(net|p2p)/i.test(String(via)) && !directaWifi(self, cc.nx)) cc.netTrouble = true; // 3156
       if (fin) { self._finish('ended', false); return; } // el otro colgó (aviso por el canal de la voz)
       // Ronda 2769: el otro no tiene mi imagen (manda una completa) / estado de su cámara y su micrófono
       if (k === 'k') { if (cc.media && typeof cc.media.requestKey === 'function') cc.media.requestKey(); return; }

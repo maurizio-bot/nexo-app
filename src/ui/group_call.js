@@ -184,7 +184,7 @@ export class GroupCall {
   }
   _linkBase(nx, preferBle) {
     var c = this.ble && this.ble.calls;
-    if (c && typeof c._link === 'function') return c._link(nx, preferBle);
+    if (c && typeof c._link === 'function') return c._linkGrupo ? c._linkGrupo(nx, preferBle) : c._link(nx, preferBle);
     var ble = this.ble;
     var bt = ble && typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null;
     var q = ble && ble.lan && typeof ble.lan.quality === 'function' ? ble.lan.quality(nx) : null;
