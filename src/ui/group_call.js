@@ -27,6 +27,7 @@ import { installMark, gmWin } from './gcall_mark.js'; // etapa 2: marca por emis
 import { createCallP2P } from './call_p2p.js'; // F12: conexión directa por internet (WebRTC) por tramo
 import { miraTamano } from './call_chico.js'; // F-141: decirle a cada uno si lo veo en miniatura
 import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
+import { crearVozBt } from './voz_bt.js'; // la voz por un Bluetooth que no da para tanto
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // COLA 7: batería y temperatura también en la llamada de grupo
 
 var GMAX_AUDIO = 5;          // tope de participantes en audio (malla N²; ≤5 es cómodo)
@@ -498,6 +499,7 @@ export class GroupCall {
   // Mandar el paquete de voz (ya codificado) a cada tramo con enlace directo
   _broadcast(bytes) {
     var self = this, g = self.gc; if (!g || g.state !== 'active' || !g.cryptoKey) return;
+    bytes = (g.vozBt || (g.vozBt = crearVozBt())).mete(bytes, Date.now()); if (!bytes) return; // antes de las marcas: el mismo paquete para todos, al paso del Bluetooth más lento
     g._txAt = Date.now(); // v2: el latido sale solo si callo
     // CAMBIOS 07:10 punto 3: a los tramos que entienden marcas, SIEMPRE 'w' (época + nº del origen; marcas para quien no me oye
     // directo, también el latido: un puente no puede fingir que el flujo sigue vivo). A las versiones viejas, la voz tal cual.
@@ -585,7 +587,7 @@ export class GroupCall {
         link = self._linkBase(l.nx); if (!self._sendOk(link, kind)) return;
       }
       var tx = enTexto(); cuenta(tx);
-      return self.ble._sendMessageNative(link, tx, null);
+      return self.ble._sendMessageNative(link, tx, null).then(function(r) { if (r && g.vozBt && !/^(lan|net|p2p):/.test(String(link))) g.vozBt.atraso(r.atraso, Date.now()); });
     }).catch(function() {});
   }
 

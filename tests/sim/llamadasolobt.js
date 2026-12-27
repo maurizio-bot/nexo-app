@@ -4,6 +4,7 @@
 //     vez: la voz llega con menos de 1 s de retraso y sin perderse, y llegan los mensajes y la foto. Antes el retraso crecía sin fin: 12 s a los 40 s
 //  W  videollamada por Wi-Fi; se va el Wi-Fi: sigue la voz sin huecos y llega la imagen chica, sin dar la cámara por parada (antes: un aviso y reanudar
 //     el video cada 4 s, toda la llamada); vuelve el Wi-Fi: vuelve el video solo
+//  G  llamada de voz de grupo, tres teléfonos solo por ese Bluetooth flojo: lo mismo que V. Antes, 10 s de retraso a los 40 s
 // Uso: node tests/sim/zona.js llamadasolobt.js · medir: BT_CASO='<a|b|c> <segundos> <ms por escritura> <MTU> <1: solo A pierde el Wi-Fi>' SALIDA_LOG=…
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -15,10 +16,12 @@ const mide = (page) => page.evaluate(() => {
   const bi = window.bleInterface; if (window.__m) return; const m = window.__m = { tx: {}, rx: {}, cam: [] };
   const s0 = bi._sendMessageNative.bind(bi);
   bi._sendMessageNative = function(link, tx, x) {
-    if (typeof tx === 'string' && tx.indexOf('{"type":"vf"') === 0) { const p = JSON.parse(tx); m.tx[(p.k || 'a') + p.s] = [Date.now(), tx.length, String(link).slice(0, 3)]; }
+    if (typeof tx === 'string' && tx.indexOf('{"type":"vf"') === 0) { const p = JSON.parse(tx); const g = bi.gcall.gc; m.tx[(g ? 'g' + p.c : '') + (p.k || 'a') + p.s] = [Date.now(), tx.length, String(link).slice(0, 3)]; }
     return s0(link, tx, x);
   };
   const f0 = bi.calls.onFrame.bind(bi.calls);
+  const g0 = bi.gcall.onFrame.bind(bi.gcall); // en grupo, la voz va marcada ('w'); la clave lleva el tramo
+  bi.gcall.onFrame = function(p, via, bin) { const k = 'g' + p.c + (p.k || 'a') + p.s; if (!m.rx[k]) m.rx[k] = [Date.now(), '']; return g0(p, via, bin); };
   bi.calls.onFrame = function(p, via, bin) { const k = (p.k || 'a') + p.s; if (!m.rx[k]) m.rx[k] = [Date.now(), String(via || '').slice(0, 3)]; return f0(p, via, bin); };
 });
 const datos = (page) => page.evaluate(() => { const c = window.bleInterface.calls, md = c.call && c.call.media; return { m: window.__m, st: { sent: c.stats.sent, got: c.stats.got, bad: c.stats.bad, tx: c.stats.tx && { n: c.stats.tx.n }, rx: c.stats.rx && { n: c.stats.rx.n, faltan: c.stats.rx.faltan } }, media: md && md.stats ? md.stats() : null, rec: !!(c.call && c.call.reconnecting), estado: c.call ? c.call.state : null }; });
@@ -33,10 +36,10 @@ function resume(de, a, desde, hasta) { // lo que mandó `de` y le llegó a `a`
 }
 async function caso(CASO, SEG, PACE, MTU, UNO) {
   const wifi = CASO === 'b' ? 'casa' : null, n = { wifi, pace: [PACE, PACE], archivoDetras: true }; if (MTU) n.mtu = MTU; if (UNO) n.lanSilent = true; // UNO: solo A se queda sin Wi-Fi y B no se entera
-  const H = await callHarness({ buildDir, names: CASO === 'c' ? ['A', 'B', 'C'] : ['A', 'B'], shots: '', nativo: { A: n, B: n, C: n }, sinReles: true });
+  const H = await callHarness({ buildDir, names: CASO === 'c' || CASO === 'g' ? ['A', 'B', 'C'] : ['A', 'B'], shots: '', nativo: { A: n, B: n, C: n }, sinReles: true });
   const { P, nat, id } = H, out = { caso: CASO, seg: SEG, pace: PACE };
   try {
-    out.par_AB = await H.pair('A', 'B'); if (CASO === 'c') out.par_AC = await H.pair('A', 'C');
+    out.par_AB = await H.pair('A', 'B'); if (CASO === 'c' || CASO === 'g') out.par_AC = await H.pair('A', 'C'); if (CASO === 'g') out.par_BC = await H.pair('B', 'C');
     for (const x of Object.keys(P)) await mide(P[x]);
     out.lista = await waitFor(() => P.A.evaluate((nx) => window.bleInterface.calls.canCall(nx), id.B), 30000);
     if (CASO === 'a') {
@@ -45,6 +48,15 @@ async function caso(CASO, SEG, PACE, MTU, UNO) {
       await click(P.A, '#nexo-video-btn'); await sleep(1500);
       out.llamadas = [(await calls(P.A)).uno, (await calls(P.B)).uno];
       out.aviso = await P.A.evaluate(() => Array.from(document.querySelectorAll('body *')).filter((e) => !e.children.length && /videollamada hace falta/.test(e.textContent)).map((e) => e.textContent));
+    } else if (CASO === 'g') {
+      await P.A.evaluate((l) => window.bleInterface.gcall.start(l, false), [id.B, id.C]);
+      for (const x of ['B', 'C']) { await waitFor(async () => (await calls(P[x])).grupo === 'ringing', 20000); await P[x].evaluate(() => window.bleInterface.gcall.accept()); }
+      out.activos = await waitFor(async () => { for (const x of Object.keys(P)) if (((await calls(P[x])).tramos.match(/active/g) || []).length < 2) return false; return true; }, 40000);
+      const t0 = Date.now(); await sleep(SEG * 1000); const t9 = Date.now(), m = {}; for (const x of Object.keys(P)) m[x] = await P[x].evaluate(() => window.__m);
+      out.grupo = {};
+      for (const x of Object.keys(P)) { const ks = Object.keys(m[x].tx).filter((k) => k[0] === 'g' && m[x].tx[k][0] >= t0 && m[x].tx[k][0] < t9 - 1500), otros = Object.keys(P).filter((y) => y !== x).map((y) => m[y].rx), lat = []; let no = 0;
+        ks.forEach((k) => { const q = otros.find((r) => r[k] && r[k][0] >= m[x].tx[k][0]); if (q) lat.push(q[k][0] - m[x].tx[k][0]); else no++; });
+        out.grupo[x] = { mandados: ks.length, por_s: +(ks.length / SEG).toFixed(1), perdidos: no, p50: pct(lat, 0.5), p95: pct(lat, 0.95), max: pct(lat, 1) }; }
     } else {
       if (CASO === 'b') out.wifi = await H.wifiAll();
       out.conecta_s = await H.call('A', 'B', { voice: CASO === 'c' });
@@ -96,15 +108,19 @@ async function junta() {
   v.atraso(900, t); mete(10); const d = sale.length === 0 && v.soltadas === 14; let n = 0; while (!sale.length && n++ < 20) mete(1); const e = n === 10 && sale[0].length === 8 && sale[0][7] === k - 1; // 750 ms callado, y lo que sale es lo último
   v.atraso(0, t); t += M.CALMA_MS; v.atraso(0, t); mete(2); const f = sale[sale.length - 1] === 'igual' && !v.apretado();
   v.atraso(undefined, t); const g = !v.apretado() && v.mete(Uint8Array.from([0, 0]), t).length === 2; // un nativo que no lo dice, y un «sigo aquí»
-  return [a, b, c, d, e, f, g].every((x) => x) || [a, b, c, d, e, f, g];
+  const w = M.crearVozBt(), p1 = (i) => Uint8Array.from([1, 2, 0, 1, i, 0, 1, i + 1]), l = []; // la de grupo: sin índice
+  for (let i = 0; i < 18; i += 2) { if (i === 6) w.atraso(300, 0); const x = w.mete(p1(i), i); if (x) l.push(Array.from(x).join(' ')); }
+  const h = l.length === 5 && l[2] === '1 2 0 1 4 0 1 5' && l[3] === '1 6 0 1 6 0 1 7 0 1 8 0 1 9 0 1 10 0 1 11' && l[4] === '1 6 0 1 12 0 1 13 0 1 14 0 1 15 0 1 16 0 1 17';
+  return [a, b, c, d, e, f, g, h].every((x) => x) || [a, b, c, d, e, f, g, h];
 }
 (async () => {
   fs.writeFileSync(SALIDA, '');
   if (process.env.BT_CASO) { const o = await caso(...process.env.BT_CASO.split(' ').map((x, i) => i ? Number(x) : x)); fs.writeFileSync(SALIDA + '.json', JSON.stringify(o, null, 1)); console.log('LLAMADASOLOBT ' + JSON.stringify({ medido: !o.error })); process.exit(0); }
-  const r = { J: await junta() }, [c, b] = await Promise.all([caso('c', 20, 50), caso('b', 13, 15)]);
+  const r = { J: await junta() }, [c, b] = await Promise.all([caso('c', 20, 50), caso('b', 13, 15)]), g = await caso('g', 15, 50);
   const dos = (x, f) => !!x && ['A_a_B', 'B_a_A'].every((d) => x[d] && f(x[d]));
   const voz = c.todo && [c.todo.A_a_B.a, c.todo.B_a_A.a].map((x) => [x.retraso_ms.p95, x.retraso_ms.max, x.perdidos]);
   r.V = dos(c.todo, (x) => x.a.retraso_ms.p95 < 1000 && x.a.retraso_ms.max < 2000 && x.a.perdidos <= 5) && /^ok/.test(c.foto || c.tras_colgar.foto) && c.deC >= 4 && c.lectura.filter((x) => /en llamada/.test(x)).length >= 4;
   r.W = dos(b.bt, (x) => x.a.hueco_max < 1500 && x.a.perdidos <= 5 && x.s && x.s.mandados - x.s.perdidos >= 3) && dos(b.vuelta, (x) => x.v && x.v.mandados > 15) && b.vuelve_video_s !== null && b.camara === 0;
-  console.log('LLAMADASOLOBT ' + JSON.stringify(Object.assign(r, { voz, foto: c.foto, camara: b.camara, vuelve_s: b.vuelve_video_s, errores: [c.error, b.error].concat(c.errores, b.errores).filter(Boolean) }))); process.exit(0);
+  r.G = !!g.grupo && Object.keys(g.grupo).length === 3 && Object.values(g.grupo).every((x) => x.mandados > 100 && x.p95 < 1000 && x.max < 2000 && x.perdidos <= 5);
+  console.log('LLAMADASOLOBT ' + JSON.stringify(Object.assign(r, { grupo: Object.values(g.grupo || {}).map((x) => [x.p95, x.max, x.perdidos]), voz, foto: c.foto, camara: b.camara, vuelve_s: b.vuelve_video_s, errores: [c.error, b.error, g.error].concat(c.errores, b.errores, g.errores).filter(Boolean) }))); process.exit(0);
 })();
