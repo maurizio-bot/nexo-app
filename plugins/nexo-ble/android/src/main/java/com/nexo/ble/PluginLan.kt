@@ -102,7 +102,9 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
         }).also { lanBeacon = it }
         beacon.start(token, port, call.getString("key") ?: "", (call.getInt("epochS") ?: 900).toLong(), call.getString("pk") ?: "") // seguridad 07-12: marca que rota sola
         BleSinApp.saveLan(appCtx ?: context, call.getString("key") ?: "", call.getString("pk") ?: "") // F-69: para que el servicio lo abra sin la app
-        if (lanOnWifi()) beacon.scan(true, siempre = false) // F-191: una a una solo si esta red no se miró hace poco
+        // F-191: una a una solo si esta red no se miró hace poco. F-210: «espera» = hay una llamada viva con camino: solo la difusión (lo dice la app en
+        // cada pedido, no queda guardado; la que se dejó de hacer sale al colgar)
+        if (lanOnWifi()) beacon.scan(call.getBoolean("espera") != true, siempre = false)
         lanWatchWifi()
         val nsd = nsdManager ?: (context.getSystemService(Context.NSD_SERVICE) as android.net.nsd.NsdManager).also { nsdManager = it }
         if (lanMcLock == null) {

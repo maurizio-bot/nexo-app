@@ -125,6 +125,8 @@ export class LanLink {
       await this.refreshTokens();
       var args = { nexoId: me, token: this._myToken, sweep: !!sweep, pk: myPk }; // pk (F-69): la marca del día la sigue calculando el nativo con la app cerrada
       if (k3) { args.key = k3; args.epochS = ridEpochSeconds(); }
+      // F-210: en llamada no se pregunta una a una a las 254 direcciones (la difusión sale igual); si la llamada se quedó sin camino, sí
+      var bf = this.ble; if (bf && typeof bf._frenoEspera === 'function' && !bf._llamadaSinCamino() && bf._frenoEspera('wifi')) args.espera = true;
       var r = await pl.lanStart(args);
       if (r && r.wifi && !this._announced) { this._announced = true; console.log('[WIFI] Buscando contactos en la misma red Wi-Fi'); }
       if (r && !r.wifi) this._announced = false;
@@ -407,6 +409,7 @@ export class LanLink {
         var r = await e2eOpenText(nx, o.c, e2eOuterAd(nx, me, o.id));
         if (r.proto !== 2 && e1Retired()) throw Object.assign(new Error('protocolo 1 retirado'), { code: 'E1' }); // SEG-4
         l.sinApp = false; // F-169: su app corre
+        if (this.ble && typeof this.ble._appDespierta === 'function') this.ble._appDespierta(nx); // F-210
         var t = ack && ack._target(null, nx);
         if (!t) return;
         var id2 = 'lw' + _rand();
@@ -426,7 +429,7 @@ export class LanLink {
       try {
         var r2 = await e2eOpenText(nx, o.c, e2eOuterAd(nx, me, o.id));
         if (r2.proto !== 2 && e1Retired()) throw Object.assign(new Error('protocolo 1 retirado'), { code: 'E1' }); // SEG-4
-        if (l.nonce && r2.text === l.nonce) { l.vistoAt = Date.now(); l.sinApp = false; } // F-87, F-169
+        if (l.nonce && r2.text === l.nonce) { l.vistoAt = Date.now(); l.sinApp = false; if (this.ble && typeof this.ble._appDespierta === 'function') this.ble._appDespierta(nx); } // F-87, F-169, F-210
         if (l.nonce && r2.text === l.nonce && l.verified && l.rechecking) { l.rechecking = 0; console.log('[WIFI] Wi-Fi con ' + nx + ' comprobado otra vez tras el desfase de cifrado'); }
         else if (l.nonce && r2.text === l.nonce && !l.verified) {
           this._comprobado(nx, l);
