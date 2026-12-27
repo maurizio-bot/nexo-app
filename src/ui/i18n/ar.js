@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 اختر لعبة",
-  game_tetris_name: "تتريس",
+  game_tetris_name: "المكعبات",
   game_tetris_score: "النقاط ",
   game_tetris_lines: "الصفوف ",
-  game_tetvs_name: "تتريس ضد",
-  chat_tvs_title: "تتريس ضد",
-  chat_tvs_invited: " تحدّاك في تتريس ضد",
-  chat_tvs_with: "🧱 تتريس ضد مع ",
+  game_tetvs_name: "مباراة المكعبات",
+  chat_tvs_title: "مباراة المكعبات",
+  chat_tvs_invited: " تحدّاك في مباراة المكعبات",
+  chat_tvs_with: "🧱 مباراة المكعبات مع ",
   chat_tvs_rival: "المنافس: ",
   chat_tvs_sent: "أرسلت ",
   chat_tvs_recv: "استلمت ",

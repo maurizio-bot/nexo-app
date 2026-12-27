@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 选择游戏",
-  game_tetris_name: "俄罗斯方块",
+  game_tetris_name: "方块",
   game_tetris_score: "得分 ",
   game_tetris_lines: "行数 ",
-  game_tetvs_name: "俄罗斯方块对战",
-  chat_tvs_title: "俄罗斯方块对战",
-  chat_tvs_invited: " 向你发起俄罗斯方块对战",
-  chat_tvs_with: "🧱 俄罗斯方块对战 vs ",
+  game_tetvs_name: "方块对战",
+  chat_tvs_title: "方块对战",
+  chat_tvs_invited: " 向你发起方块对战",
+  chat_tvs_with: "🧱 方块对战 vs ",
   chat_tvs_rival: "对手：",
   chat_tvs_sent: "已发送 ",
   chat_tvs_recv: "已接收 ",

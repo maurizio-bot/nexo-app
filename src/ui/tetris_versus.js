@@ -203,8 +203,8 @@ function _notify(g, isNew) {
   var visible = (typeof document === 'undefined' || document.visibilityState !== 'hidden');
   if (cur === _normId(g.opp) && visible && isNew) { _openOverlay(g.gid); return; }
   if (!g.over) g.autoOpenPending = true;
-  var msg = isNew ? ('🧱 ' + g.oppName + t('chat_tvs_invited', ' te retó a Tetris versus'))
-    : (g.over ? (t('chat_tvs_with', '🧱 Tetris versus con ') + g.oppName + ': ' + _endText(g)) : '🧱 ' + g.oppName);
+  var msg = isNew ? ('🧱 ' + g.oppName + t('chat_tvs_invited', ' te retó a Bloques versus'))
+    : (g.over ? (t('chat_tvs_with', '🧱 Bloques versus con ') + g.oppName + ': ' + _endText(g)) : '🧱 ' + g.oppName);
   if (ocultoMudo(g.opp)) return; // D-11
   if (!visible) _fireGameNotif(g, msg);
   else { try { _showInfoToast(msg, 3200); } catch (e) {} }
@@ -226,7 +226,7 @@ function _openOverlay(gid) {
   var ov = document.createElement('div'); ov.id = 'tvs-overlay'; ov.className = 'tetris-overlay';
   var panel = document.createElement('div'); panel.className = 'tetris-panel';
   var head = document.createElement('div'); head.className = 'tetris-head';
-  var title = document.createElement('div'); title.className = 'tetris-title'; title.textContent = t('chat_tvs_title', 'Tetris versus');
+  var title = document.createElement('div'); title.className = 'tetris-title'; title.textContent = t('chat_tvs_title', 'Bloques versus');
   var stat = document.createElement('div'); stat.className = 'tetris-stat tvs-stat';
   head.appendChild(title); head.appendChild(stat); head.appendChild(botonPausa(function() { _pausa(g); })); head.appendChild(botonCerrar(_closeOverlay));
   var boardWrap = document.createElement('div'); boardWrap.className = 'tetris-board-wrap';

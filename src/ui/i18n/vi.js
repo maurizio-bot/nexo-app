@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Chọn trò chơi",
-  game_tetris_name: "Tetris",
+  game_tetris_name: "Xếp khối",
   game_tetris_score: "Điểm ",
   game_tetris_lines: "Hàng ",
-  game_tetvs_name: "Tetris đối kháng",
-  chat_tvs_title: "Tetris đối kháng",
-  chat_tvs_invited: " thách đấu bạn Tetris đối kháng",
-  chat_tvs_with: "🧱 Tetris đối kháng với ",
+  game_tetvs_name: "Xếp khối đối kháng",
+  chat_tvs_title: "Xếp khối đối kháng",
+  chat_tvs_invited: " thách đấu bạn Xếp khối đối kháng",
+  chat_tvs_with: "🧱 Xếp khối đối kháng với ",
   chat_tvs_rival: "Đối thủ: ",
   chat_tvs_sent: "đã gửi ",
   chat_tvs_recv: "đã nhận ",

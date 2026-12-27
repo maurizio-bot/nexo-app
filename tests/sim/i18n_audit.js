@@ -49,6 +49,10 @@ for (const f of ['index.html']) {
   while ((m = r2.exec(txt))) { if (!used.has(m[1])) used.set(m[1], new Set()); used.get(m[1]).add(f); }
 }
 
+// Dueño 27-12: «Tetris» es marca ajena; ningún texto que ve el usuario la nombra (tablas de todos los idiomas y textos de respaldo de t()).
+const AJENA = /tetris|т[еє]тр[иі]с|تتريس|تتریس|ٹیٹرس|टेट्रिस|টেট্রিস|テトリス|테트리스|เตตริส|俄罗斯方块/i, marcaAjena = [];
+for (const k of keys) for (const l of LANGS) if (AJENA.test(STR[k][l] || '')) marcaAjena.push(k + ':' + l);
+for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/\bt\(\s*'([a-zA-Z0-9_.]+)'\s*,\s*'([^']*)'/g)) if (AJENA.test(m[2])) marcaAjena.push(m[1] + ':' + path.relative(root, f));
 const VACIAS_OK = new Set(['it', 'en', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ja', 'ko', 'zh', 'fa', 'ur', 'my', 'sw', 'bn', 'ps', 'ne', 'ha'].map((l) => 'grp_ago_prefix:' + l)); // vacías a propósito: en estos idiomas «hace» va detrás del número (en grp_ago_min/_h)
 const faltan = [], vacias = [], iguales = [], sinTabla = [], sinUso = [];
 for (const k of keys) {
@@ -63,14 +67,15 @@ for (const k of keys) {
 }
 for (const [k, fs_] of used) if (!(k in STR)) sinTabla.push(k + '  (' + Array.from(fs_).slice(0, 2).join(', ') + ')');
 
-const ok = !duplicadas.length && !faltan.length && !vacias.length && !sinTabla.length && !deMas.length;
-const r = { prueba: 'i18n_audit', resultado: ok ? 'OK' : 'FALLO', idiomas: LANGS.join(','), de_mas: deMas.length, claves: keys.length, usadas: used.size, faltan_idioma: faltan.length, vacias: vacias.length, usadas_sin_tabla: sinTabla.length, iguales_al_es: iguales.length, sin_uso: sinUso.length };
+const ok = !duplicadas.length && !faltan.length && !vacias.length && !sinTabla.length && !deMas.length && !marcaAjena.length;
+const r = { prueba: 'i18n_audit', resultado: ok ? 'OK' : 'FALLO', idiomas: LANGS.join(','), de_mas: deMas.length, claves: keys.length, usadas: used.size, faltan_idioma: faltan.length, vacias: vacias.length, usadas_sin_tabla: sinTabla.length, iguales_al_es: iguales.length, sin_uso: sinUso.length, marca_ajena: marcaAjena.length };
 console.log('I18NAUDIT ' + JSON.stringify(r));
 const show = (t, a_) => { if (a_.length) console.log('\n' + t + ' (' + a_.length + '):\n  ' + a_.slice(0, 60).join('\n  ') + (a_.length > 60 ? '\n  …' : '')); };
 show('Claves DUPLICADAS en un mismo archivo de idioma (gana la última)', duplicadas);
 show('Claves con idioma que falta o vacío', faltan.concat(vacias));
 show('Claves que no están en español (sobran o mal escritas)', deMas);
 show('Claves USADAS que no están en la tabla (en it/en se verá el respaldo en español)', sinTabla);
+show('Nombra una MARCA AJENA (Tetris): el juego se llama «Bloques»', marcaAjena);
 show('Traducción igual al español (posible sin traducir)', iguales);
 
 // (5) Textos FIJOS en español dentro de src/ui (A1b, 10-11): cadenas con ≥2 palabras vacías del español que no pasan por t().

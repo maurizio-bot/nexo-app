@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Escolha um jogo",
-  game_tetris_name: "Tetris",
+  game_tetris_name: "Blocos",
   game_tetris_score: "Pontos ",
   game_tetris_lines: "Linhas ",
-  game_tetvs_name: "Tetris versus",
-  chat_tvs_title: "Tetris versus",
-  chat_tvs_invited: " desafiou você para o Tetris versus",
-  chat_tvs_with: "🧱 Tetris versus com ",
+  game_tetvs_name: "Blocos versus",
+  chat_tvs_title: "Blocos versus",
+  chat_tvs_invited: " desafiou você para o Blocos versus",
+  chat_tvs_with: "🧱 Blocos versus com ",
   chat_tvs_rival: "Adversário: ",
   chat_tvs_sent: "enviadas ",
   chat_tvs_recv: "recebidas ",
