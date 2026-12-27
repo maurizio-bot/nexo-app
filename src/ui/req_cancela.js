@@ -10,15 +10,11 @@
  */
 import { _normId, _safeDispatchEvent } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
-import { saludoToca } from './enviadas.js';
+import { saludoToca } from './saludo_primero.js';
+import { lee as _lee, pon as _pon, mias as _mias, cancelada } from '../core/solicitud_cancelada.js';
+export { cancelada };
 
-var DIAS_MS = 7 * 86400000, MAX = 100, SUELTA_MAX = 3, _van = new Set(), _suelta = new Map();
-function _lee(k) { try { var a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-function _pon(k, a) { try { localStorage.setItem(k, JSON.stringify(a.slice(0, MAX))); } catch (e) {} }
-function _mias() { return _lee('nexo_req_off').filter(function(x) { return x && Date.now() - x.at < DIAS_MS; }); }
-
-/** La cancelación mía de esa solicitud, o null. desde: solo si se canceló de entonces en adelante (¿aún debe salir lo que se está armando?) */
-export function cancelada(id, desde) { var nx = _normId(id); return _mias().find(function(x) { return x.id === nx && !(x.at < (desde || 0)); }) || null; }
+var DIAS_MS = 7 * 86400000, SUELTA_MAX = 3, _van = new Set(), _suelta = new Map();
 /** Se le vuelve a mandar: lo cancelado antes ya no cuenta (la nueva es más reciente que el aviso, si alguno estaba saliendo). */
 export function cancelaOlvida(id) { var nx = _normId(id), a = _mias(); if (a.some(function(x) { return x.id === nx; })) _pon('nexo_req_off', a.filter(function(x) { return x.id !== nx; })); }
 

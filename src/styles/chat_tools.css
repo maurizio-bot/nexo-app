@@ -76,6 +76,14 @@ body:not(.chat-view-active) #nexo-pin-bar, body.vault-visible #nexo-pin-bar { di
   .vn-wrap.vn-own { --vn-played: color-mix(in srgb, var(--burbuja-1, #00c8ff) 38%, #050816); --vn-thumb: color-mix(in srgb, var(--burbuja-1, #00c8ff) 38%, #050816); }
 }
 .vn-wrap .vn-thumb { background: var(--vn-thumb); box-shadow: 0 0 0 2px var(--vn-ring); }
+/* Dueño 27-12: nota de voz: ▶ y onda a la izquierda; a la derecha, la hora con las palomitas y debajo, pegado, el botón de velocidad (abajo se
+   alcanza mejor con el dedo). Antes la hora iba en su propia línea y la burbuja quedaba alta. Con otra marca (destacado, tarde, editado, sin
+   salir) no cabe ahí: sigue debajo */
+.message:has(.vn-wrap) { max-width: min(80%, 320px); }
+.message:not(:has(.msg-star, .msg-late, .msg-edited, .nx-envio)) .vn-rate { align-self: flex-end; margin-left: 18px; }
+.message.own:not(:has(.msg-star, .msg-late, .msg-edited, .nx-envio)) .vn-rate { margin-left: 36px; }
+.message:has(.vn-wrap) > .msg-meta:not(:has(.msg-star, .msg-late, .msg-edited, .nx-envio)) { height: 17px; margin: -48px 0 31px; gap: 5px; position: relative; pointer-events: none; white-space: nowrap; }
+@media (max-width: 345px) { .message:has(.vn-wrap) { max-width: 94%; } }
 /* Bloquear contacto (dueño 24-11): en el chat de un bloqueado, la barra en lugar de la caja de escribir */
 #input-area.nx-blocked > :not(#nx-blocked-bar):not(#nx-sinmi-bar) { display: none !important; }
 #input-area.nx-gro > :not(#nx-gro-bar) { display: none !important; }

@@ -622,7 +622,7 @@ export function _renderMessage(msg, skipSave) {
         // botón y la bolita en cian y un punto junto al tiempo; al darle a reproducir pasan a escuchadas (voice_heard.js, solo aquí).
         var NBARS = 28, seed = 0;
         for (var si = 0; si < String(msgId).length; si++) seed = (seed * 31 + String(msgId).charCodeAt(si)) >>> 0;
-        var audioHtml = '<div class="vn-wrap' + (isOwn ? ' vn-own' : '') + '" style="display:flex;align-items:center;gap:10px;padding:8px 4px;box-sizing:border-box;width:248px;max-width:100%;" id="' + audioId + '_wrap">';
+        var audioHtml = '<div class="vn-wrap' + (isOwn ? ' vn-own' : '') + '" style="display:flex;align-items:center;gap:8px;padding:5px 4px 1px;box-sizing:border-box;width:284px;max-width:100%;" id="' + audioId + '_wrap">';
         audioHtml += '<button id="' + audioId + '_play" class="vn-play" style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.15);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;">▶</button>';
         audioHtml += '<div style="flex:1;min-width:0;">';
         audioHtml += '<div id="' + audioId + '_seek" class="vn-seek" role="slider" style="position:relative;height:26px;display:flex;align-items:center;justify-content:space-between;gap:1px;touch-action:none;cursor:ew-resize;">';
@@ -633,10 +633,10 @@ export function _renderMessage(msg, skipSave) {
         }
         audioHtml += '<div class="vn-thumb" style="position:absolute;top:50%;left:0;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;pointer-events:none;"></div>';
         audioHtml += '</div>';
-        audioHtml += '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;"><span id="' + audioId + '_time" style="font-size:11px;color:#aaa;">00:00 / ' + durStr + '</span><span class="vn-dot" style="display:none;width:7px;height:7px;border-radius:50%;background:#00c8ff;"></span></div>';
+        audioHtml += '<div style="display:flex;align-items:center;gap:6px;margin-top:3px;"><span id="' + audioId + '_time" style="font-size:11px;color:rgba(255,255,255,0.7);white-space:nowrap;">00:00 / ' + durStr + '</span><span class="vn-dot" style="display:none;width:7px;height:7px;border-radius:50%;background:#00c8ff;"></span></div>';
         audioHtml += '</div>';
         // 3131 (dueño 15-11: «el botón de ×1.5 y ×2 para acelerar al escuchar un audio»): velocidad de las notas de voz
-        audioHtml += '<button id="' + audioId + '_rate" class="vn-rate" style="position:relative;overflow:hidden;flex-shrink:0;min-width:42px;height:26px;padding:0 8px;border-radius:13px;background:rgba(255,255,255,0.18);border:none;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">' + _rateLabel(_voiceRate()) + '</button>';
+        audioHtml += '<button id="' + audioId + '_rate" class="vn-rate" style="position:relative;overflow:hidden;flex-shrink:0;min-width:44px;height:26px;padding:0 8px;border-radius:13px;background:rgba(255,255,255,0.18);border:none;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">' + _rateLabel(_voiceRate()) + '</button>';
         audioHtml += '</div>';
         contentDiv.innerHTML = audioHtml;
         if (audioBroken) _brokenMediaNote(contentDiv);

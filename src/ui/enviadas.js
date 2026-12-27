@@ -13,7 +13,6 @@ import { isBlocked } from './bloqueo.js';
 import { solicitudCaducada, solicitudOlvidada } from '../core/solicitud_dias.js';
 
 var MAX = 3; // las 3 más recientes: no empujan los chats fuera de la pantalla. A los 3 días la solicitud caduca, la fila lo dice otros 3 y se quita (F-176)
-var K_SALUDO = 'nexbeat_saludo';
 
 /** Las que siguen esperando: ni contactos, ni bloqueados, ni olvidadas (6 días). */
 export function enviadasVivas(out, esContacto, ahora) {
@@ -64,13 +63,4 @@ function _pregunta(self, id, quien) {
   ]);
 }
 
-function _ids() { try { var a = JSON.parse(localStorage.getItem(K_SALUDO) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-function _guarda(a) { try { if (a.length) localStorage.setItem(K_SALUDO, JSON.stringify(a.slice(0, 20))); else localStorage.removeItem(K_SALUDO); } catch (e) {} }
-/** Salió la solicitud por la invitación de un amigo: su chat, la primera vez que se abra, lleva el saludo listo. */
-export function saludoPendiente(id) { _guarda([id].concat(_ids().filter(function(x) { return x !== id; }))); }
-/** ¿Le toca el saludo a este chat que se abre? Solo la primera vez. */
-export function saludoToca(id) {
-  var a = _ids(); if (a.indexOf(id) < 0) return false;
-  _guarda(a.filter(function(x) { return x !== id; }));
-  return true;
-}
+export { saludoPendiente, saludoToca } from './saludo_primero.js';
