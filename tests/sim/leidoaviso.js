@@ -23,7 +23,7 @@ class DistLoader extends ResourceLoader {
   fetch(url) { const f = path.join(this.dir, decodeURIComponent(new URL(url).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('no existe ' + f)); }
 }
 const logs = [];
-async function boot(name, native) {
+async function boot(name, native, guardado) { // guardado: el localStorage de antes (la vista web lo conserva al reiniciar)
   native.listeners = new Map();
   const vc = new VirtualConsole();
   ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`${new Date().toISOString().substring(14, 23)} [${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
@@ -32,6 +32,7 @@ async function boot(name, native) {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
     resources: new DistLoader(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
+      (guardado || []).forEach(([k, v]) => win.localStorage.setItem(k, v));
       win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
       Object.defineProperty(win.document, 'visibilityState', { configurable: true, get: () => vis });
       Object.defineProperty(win.document, 'hidden', { configurable: true, get: () => vis === 'hidden' });
@@ -120,10 +121,11 @@ const delivered = (p, t) => /^(delivered|read)$/.test(status(p, t) || '');
   // (b) ARRANQUE EN FRÍO: B los recibe y avisa en segundo plano; Android mata la app; B toca el aviso y la app arranca de cero
   const b = r.b_frio = await twoWhileHidden('frio uno', 'frio dos');
   await sleep(4000); // lo que la app guarda «enseguida» (vistos, sin leer) ya está en disco
+  const guardado = Object.keys(B.win.localStorage).map((k) => [k, B.win.localStorage.getItem(k)]);
   B.win.close(); nB.destroyActivity(); await sleep(1500);
   b.aviso_sigue_tras_matar = nB.notifications.has(idA);
   nB.emit('onNotificationOpened', { deviceId: idA, source: 'notification' }); // el nativo lo retiene hasta que el JS escucha
-  nB.load(); B = await boot('B', nB);
+  nB.load(); B = await boot('B', nB, guardado);
   b.abre_chat = (await waitFor(inChatB, 30000)) !== null;
   b.leidos_s = await waitFor(() => status(A, 'frio uno') === 'read' && status(A, 'frio dos') === 'read', 40000);
   b.estado_final = [status(A, 'frio uno'), status(A, 'frio dos')];
