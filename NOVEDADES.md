@@ -15,23 +15,18 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - En un grupo, a quien invitaste y todavía no acepta le sale «Invitación enviada», y puedes cancelarla.
-- Un audio que no alcanzó a guardarse ya no se queda dando vueltas: se pide de nuevo una vez y llega.
 </es-419>
 <it-IT>
 - In un gruppo, chi hai invitato e non ha ancora accettato appare come «Invito inviato», e puoi annullarlo.
-- Un audio che non si è salvato in tempo non resta più a girare: viene richiesto una volta e arriva.
 </it-IT>
 <en-US>
 - In a group, people you invited who haven’t accepted yet show “Invitation sent”, and you can cancel it.
-- A voice message that didn’t get saved in time no longer keeps looping: it’s requested once and arrives.
 </en-US>
 <pt-BR>
 - Em um grupo, quem você convidou e ainda não aceitou aparece com «Convite enviado», e você pode cancelar.
-- Um áudio que não chegou a ser salvo não fica mais dando voltas: é pedido de novo uma vez e chega.
 </pt-BR>
 <fr-FR>
 - Dans un groupe, les personnes invitées qui n’ont pas encore accepté affichent « Invitation envoyée », et tu peux l’annuler.
-- Un audio qui n’a pas pu être enregistré ne tourne plus en boucle : il est redemandé une fois et arrive.
 </fr-FR>
 <!-- /APK -->
 
