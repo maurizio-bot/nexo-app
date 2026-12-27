@@ -200,6 +200,44 @@ export function stageAbsorb(key, ptr, done) {
   if (n) ptr.relays.forEach(function(u) { if (st.relays.indexOf(u) < 0 && st.relays.length < MAX_POINTER_RELAYS) st.relays.push(u); });
   return n;
 }
+// Dueño 27-12: LA SEGUNDA COPIA, DETRÁS DE LA PRIMERA. Con datos, las dos copias de cada trozo salían a la vez y, con la línea lenta, la foto
+// tardaba el doble en verse. Ahora sube una copia de todo, sale el aviso (que ya nombra el segundo relé) y detrás, de uno en uno, la segunda.
+// Cede a la primera copia de cualquier otro archivo y se para si el otro ya lo tiene (✓✓). Si se cierra NEXO a medias, queda la primera.
+var DETRAS_MS = 1500, _detras = new Map(); // archivo → { para }
+export function stageDetrasPara(key) { var d = _detras.get(String(key)); if (d) d.para = true; return !!d; }
+// Al terminar la primera: qué trozos tienen una sola copia y a qué relé va la otra (se apunta ya en el puntero, para que el otro lo busque ahí)
+function _detrasPlan(net, st) {
+  return st.chunks.filter(function(c) { return c.r && c.r.length === 1 && st.una && st.una[c.i]; }).map(function(c) {
+    var tiene = st.relays[c.r[0]], malos = st.malos || [], libre = function(u) { return u !== tiene && malos.indexOf(u) < 0; };
+    var u = st.relays.filter(libre)[0] || net.blobCellUrls(1, [tiene].concat(malos))[0];
+    if (u && st.relays.indexOf(u) < 0) { if (st.relays.length >= MAX_POINTER_RELAYS) u = ''; else st.relays.push(u); }
+    if (u) c.r.push(st.relays.indexOf(u));
+    return { i: c.i, u: u || '', tiene: tiene };
+  });
+}
+async function _detrasSube(net, st, plan, key, o, tmo) {
+  var d = { para: false }, malos = [], hechos = 0; if (key) _detras.set(key, d);
+  var pausa = function(ms) { return new Promise(function(res) { setTimeout(res, ms); }); };
+  try {
+    await pausa(o.detrasMs || DETRAS_MS); // el aviso, primero
+    for (var j = 0; j < plan.length; j++) {
+      var x = plan[j], ok = false;
+      for (var t0 = Date.now(); !ok && !d.para && Date.now() - t0 < (o.stallMs || STAGE_STALL_MS); ) {
+        if (net._blobUps && net._blobUps.size) { t0 = Date.now(); await pausa(o.detrasMs ? 10 : 250); continue; }
+        var u = x.u && malos.indexOf(x.u) < 0 ? x.u : net.blobCellUrls(1, [x.tiene].concat(malos))[0];
+        if (!u) { malos = []; await pausa(o.retryMs || STAGE_RETRY_MS); continue; } // sin otro relé abierto ahora: se espera un poco
+        var ev = st.una[x.i] === true ? await _stageEv(net, st, x.i) : st.una[x.i];
+        ok = !d.para && (await net.publishEach(ev, tmo(), { only: [u], enough: 1, graceMs: PUBLISH_GRACE_MS, graceX: 1 })).length > 0;
+        if (!ok) malos.push(u);
+      }
+      if (d.para) break;
+      if (ok) hechos++;
+      st.una[x.i] = null;
+    }
+    console.log('[BLOB] ' + (key || 'archivo') + ': segunda copia, ' + hechos + ' de ' + plan.length + ' trozos' + (d.para ? ' (ya le llegó: no hace falta más)' : '')); // i18n-ok: registro
+  } catch (e) { console.warn('[BLOB] segunda copia sin terminar: ' + ((e && e.message) || e)); } // i18n-ok: registro
+  finally { if (key && _detras.get(key) === d) _detras.delete(key); }
+}
 export function stageForget(key) { _stageCache.delete(String(key)); }
 export async function stageBlob(net, dataB64, opts) {
   var o = opts || {}, ab = abreNet(net); if (ab) await ab; // F-212
@@ -248,15 +286,19 @@ export async function stageBlob(net, dataB64, opts) {
     var only = net.blobTargets ? net.blobTargets() : null, ok = [];
     if (only) { ok = await net.publishEach(ev, tms, { enough: 1, only: only }); if (!ok.length && net.ownMarkBad) net.ownMarkBad('no guardó un trozo del buzón de archivos'); }
     // 3193 (dueño 17-11: «Ok» a 2 copias con datos móviles; una nota de voz de 97 KB tardó 14,3 s en subir: cada trozo iba a todos los
-    // relés abiertos): con datos, el trozo va a 2 relés (los primeros abiertos de la lista); si uno no lo guarda, al siguiente abierto
-    // hasta tener 2 (o no quedar más). Si ninguno, lo de siempre (a todos). Con Wi-Fi, como antes.
+    // relés abiertos): con datos, el trozo va a 2 relés (los primeros abiertos de la lista). Dueño 27-12: primero a UNO y la otra copia detrás
+    // (_detrasSube); si ese no lo guarda, ya, a los 2 siguientes (o hasta no quedar más), y los demás trozos no vuelven a esperar por él. Si ninguno, lo de siempre (a todos). Con Wi-Fi, como antes.
     var copies = (!ok.length && net.blobCopies) ? net.blobCopies() : 0, tried = [];
     for (var round = 0; copies && ok.length < copies && round < 4; round++) {
-      var urls = net.blobCellUrls(copies - ok.length, tried);
+      var malos = st.malos || (st.malos = []), cuantos = round ? copies - ok.length : 1, urls = net.blobCellUrls(cuantos, tried.concat(malos));
+      if (!urls.length) urls = net.blobCellUrls(cuantos, tried);
       if (!urls.length) break;
       tried = tried.concat(urls);
       (await net.publishEach(ev, tms, { only: urls, enough: 1, graceMs: PUBLISH_GRACE_MS, graceX: 1 })).forEach(function(u) { if (ok.indexOf(u) < 0) ok.push(u); });
+      urls.forEach(function(u) { if (ok.indexOf(u) < 0 && malos.indexOf(u) < 0) malos.push(u); });
+      if (ok.length) break;
     }
+    if (copies > 1 && ok.length === 1) (st.una || (st.una = {}))[i] = st.read ? ev : true; // el del teléfono se guarda: al dar el aviso, él lo olvida
     // 3042: con 2 relés que lo guardaron se sigue (1,5 s de margen para los demás): un relé muerto ya no frena cada tanda 10 s
     if (!ok.length) ok = await net.publishEach(ev, tms, { enough: PUBLISH_ENOUGH, graceMs: PUBLISH_GRACE_MS });
     if (!ok.length) ok = await net.publishEach(ev, tms, { enough: PUBLISH_ENOUGH, graceMs: PUBLISH_GRACE_MS }); // un reintento (el mismo evento: mismo id)
@@ -285,6 +327,8 @@ export async function stageBlob(net, dataB64, opts) {
     ups.set(upKey, pieces.length - b);
   }
   } finally { ups.delete(upKey); if (net.gw && net.gw.mb) net.gw.mb.cierra(mbId); }
+  var plan = net.blobCellUrls ? _detrasPlan(net, st) : [];
+  if (plan.length) net._blobDetras = Promise.resolve(net._blobDetras).then(function() { return _detrasSube(net, st, plan, rk, o, tmo); });
   // 3151: el relé propio, primero en el puntero (el que recibe lo intenta antes que a los públicos)
   var own = net.ownRelayUrls ? net.ownRelayUrls() : [];
   if (own.length && relays.length > 1) {
