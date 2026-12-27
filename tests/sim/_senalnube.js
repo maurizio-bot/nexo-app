@@ -12,7 +12,7 @@ async function cuenta(nx) {
 }
 // num: el número de la vez (sube cada vez que se vuelve a señalar; va firmado)
 async function vale(A, B, n, num = 10) {
-  const { p256 } = await import(pathToFileURL(path.join(__dirname, '../../node_modules/@noble/curves/nist.js')).href), P = p256.Point, big = (u) => P.Fn.create(BigInt('0x' + Buffer.from(u).toString('hex')));
+  const { p256 } = await import(pathToFileURL(path.join(__dirname, '.deps/node_modules/@noble/curves/nist.js')).href), P = p256.Point, big = (u) => P.Fn.create(BigInt('0x' + Buffer.from(u).toString('hex')));
   const s = b64(Buffer.alloc(16, n || 5)), x = big(await sha('nexo-vale-q|' + A.k + '|' + B.k + '|' + s)), Q = P.fromBytes(new Uint8Array(Buffer.from(B.k, 'base64'))).add(P.BASE.multiply(x)).toBytes(false), q = b64(Q);
   const v = { k: A.k, s, q, f: await firma(A.p.privateKey, 'nexo-vale-2|' + A.k + '|' + q) };
   if (B.d) {

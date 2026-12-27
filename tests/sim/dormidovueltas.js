@@ -126,7 +126,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     r.P2_sin_llegar = !A.win.bleInterface.ackSystem.isDone(id); nB.opts.noBgNotify = false; despierta();
     r.P2_visto_s = await waitFor(async () => A.win.bleInterface.ackSystem.isDone(id), 30000); await sleep(4000);
     r.P2_directos = van() - r.P1_directos; r.P2_copias = await enB({ id });
-    ok = ok && r.reto_s !== null && r.listos >= 3 && r.P1_directos >= 1 && r.P1_pronto === 0 && r.P2_sin_llegar && r.P2_visto_s !== null && r.P2_visto_s <= 5 && r.P2_directos === 1 && r.P2_copias === 1;
+    ok = ok && r.reto_s !== null && r.listos >= 3 && r.P1_directos >= 1 && r.P1_pronto === 0 && r.P2_sin_llegar && r.P2_visto_s !== null && r.P2_visto_s <= 5 && r.P2_directos <= 1 && r.P2_copias === 1 /* F-195: puede llegarle por otro lado antes que el directo; en pantalla, una */;
     r.resultado = ok ? 'OK' : 'FALLO';
     console.log('DORMIDOVUELTAS ' + JSON.stringify(r));
     fs.writeFileSync(path.join(__dirname, 'last_logs_dormidovueltas.txt'), logs.join('\n'));

@@ -62,6 +62,7 @@ function installFetchSpy(win) {
   const calls = [];
   win.fetch = function (url, opts) {
     let body = null; try { body = opts && opts.body ? JSON.parse(opts.body) : null; } catch (e) {}
+    if (body && (body.mira || body.fecha || body.senal || body.quita)) return Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve({}) }); // F-104: la señal va al mismo servicio y no es un toque (lo suyo, en senal*.js)
     calls.push({ url: String(url), body: body });
     return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) });
   };

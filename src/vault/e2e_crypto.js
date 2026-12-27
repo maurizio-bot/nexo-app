@@ -12,7 +12,6 @@
  */
 var IDENTITY_FILE = 'nexo_e2e_identity.json';
 var PREFIX = 'E1:';
-import { parejaPrivada } from '../core/senal/pareja.js'; // F-104
 
 var _identity = null;      // { priv: CryptoKey, pubB64: string, sig: CryptoKey ECDSA (22-11, firmas del estado de los grupos) }
 var _initPromise = null;
@@ -146,6 +145,7 @@ export async function e2eFirmaPareja(numero, textos) {
   var pl = _plugin(), subtle = _subtle(), r = null; if (!_identity || !pl) return null;
   for (var f of [IDENTITY_FILE, IDENTITY_BAK]) { r = await _readIdentity(pl, subtle, f); if (r.st === 'ok' && r.id.pubB64 === _identity.pubB64) break; r = null; }
   if (!r) return null;
+  var { parejaPrivada } = await import(/* webpackMode: "eager" */ '../core/senal/pareja.js'); // va dentro del mismo archivo de la app; se carga al firmar
   var key = await subtle.importKey('jwk', parejaPrivada(JSON.parse(r.content).priv.d, numero), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   return Promise.all(textos.map(async function(t) { return new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(t))); }));
 }
