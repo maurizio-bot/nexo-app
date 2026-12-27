@@ -225,7 +225,7 @@ function _openTetrisWith(G0, paused) {
   var ov = document.createElement('div'); ov.id = 'tetris-overlay'; ov.className = 'tetris-overlay';
   var panel = document.createElement('div'); panel.className = 'tetris-panel';
   var head = document.createElement('div'); head.className = 'tetris-head';
-  var title = document.createElement('div'); title.className = 'tetris-title'; title.textContent = G0.dia ? t('game_dia_t', 'Reto de hoy') : t('game_tetris_name', 'Tetris');
+  var title = document.createElement('div'); title.className = 'tetris-title'; title.textContent = G0.dia ? t('game_dia_t', 'Reto de hoy') : t('game_tetris_name', 'Bloques');
   var stat = document.createElement('div'); stat.className = 'tetris-stat';
   var pauseBtn = botonPausa(function() { if (_paused) _resumeTetris(); else _pauseTetris('user'); }); pauseBtn.classList.add('tetris-pause-btn');
   head.appendChild(title); head.appendChild(stat); head.appendChild(pauseBtn); head.appendChild(botonCerrar(_closeSaving));

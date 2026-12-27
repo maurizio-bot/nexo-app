@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 गेम चुनें",
-  game_tetris_name: "टेट्रिस",
+  game_tetris_name: "ब्लॉक्स",
   game_tetris_score: "स्कोर ",
   game_tetris_lines: "लाइनें ",
-  game_tetvs_name: "टेट्रिस वर्सेस",
-  chat_tvs_title: "टेट्रिस वर्सेस",
-  chat_tvs_invited: " ने आपको टेट्रिस वर्सेस की चुनौती दी",
-  chat_tvs_with: "🧱 टेट्रिस वर्सेस, इनके साथ: ",
+  game_tetvs_name: "ब्लॉक्स वर्सेस",
+  chat_tvs_title: "ब्लॉक्स वर्सेस",
+  chat_tvs_invited: " ने आपको ब्लॉक्स वर्सेस की चुनौती दी",
+  chat_tvs_with: "🧱 ब्लॉक्स वर्सेस, इनके साथ: ",
   chat_tvs_rival: "प्रतिद्वंद्वी: ",
   chat_tvs_sent: "भेजीं ",
   chat_tvs_recv: "मिलीं ",

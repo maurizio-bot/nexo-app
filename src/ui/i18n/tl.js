@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Pumili ng laro",
-  game_tetris_name: "Tetris",
+  game_tetris_name: "Bloke",
   game_tetris_score: "Score ",
   game_tetris_lines: "Linya ",
-  game_tetvs_name: "Tetris versus",
-  chat_tvs_title: "Tetris versus",
-  chat_tvs_invited: " ay naghamon sa iyo sa Tetris versus",
-  chat_tvs_with: "🧱 Tetris versus kasama si ",
+  game_tetvs_name: "Bloke versus",
+  chat_tvs_title: "Bloke versus",
+  chat_tvs_invited: " ay naghamon sa iyo sa Bloke versus",
+  chat_tvs_with: "🧱 Bloke versus kasama si ",
   chat_tvs_rival: "Kalaban: ",
   chat_tvs_sent: "naipadala ",
   chat_tvs_recv: "natanggap ",

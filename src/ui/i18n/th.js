@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 เลือกเกม",
-  game_tetris_name: "Tetris",
+  game_tetris_name: "บล็อก",
   game_tetris_score: "คะแนน ",
   game_tetris_lines: "แถว ",
-  game_tetvs_name: "Tetris ประลอง",
-  chat_tvs_title: "Tetris ประลอง",
-  chat_tvs_invited: " ท้าคุณเล่น Tetris ประลอง",
-  chat_tvs_with: "🧱 Tetris ประลองกับ ",
+  game_tetvs_name: "บล็อกประลอง",
+  chat_tvs_title: "บล็อกประลอง",
+  chat_tvs_invited: " ท้าคุณเล่นบล็อกประลอง",
+  chat_tvs_with: "🧱 บล็อกประลองกับ ",
   chat_tvs_rival: "คู่แข่ง: ",
   chat_tvs_sent: "ส่ง ",
   chat_tvs_recv: "ได้รับ ",

@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Oyun seçin",
-  game_tetris_name: "Tetris",
+  game_tetris_name: "Bloklar",
   game_tetris_score: "Puan ",
   game_tetris_lines: "Satır ",
-  game_tetvs_name: "Tetris düello",
-  chat_tvs_title: "Tetris düello",
-  chat_tvs_invited: " size Tetris düello teklif etti",
-  chat_tvs_with: "🧱 Tetris düello: ",
+  game_tetvs_name: "Bloklar düello",
+  chat_tvs_title: "Bloklar düello",
+  chat_tvs_invited: " size Bloklar düello teklif etti",
+  chat_tvs_with: "🧱 Bloklar düello: ",
   chat_tvs_rival: "Rakip: ",
   chat_tvs_sent: "gönderilen ",
   chat_tvs_recv: "alınan ",
