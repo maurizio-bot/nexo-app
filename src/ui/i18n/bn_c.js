@@ -178,4 +178,11 @@ export default {
   senal_quitara: "আপনার চিহ্নও সরানো হবে।",
   senal_quito: "আপনার চিহ্ন সরানো হয়েছে।",
   call_bt_weak: "আপনার সিগন্যাল দুর্বল",
+  find_uwb_at: "{name} {d} দূরে",
+  find_uwb_front: "ঠিক সামনে",
+  find_uwb_right: "আপনার ডানদিকে",
+  find_uwb_left: "আপনার বাঁদিকে",
+  find_uwb_back: "আপনার পেছনে",
+  find_uwb_hint_dir: "ছবি তোলার মতো করে ফোনটি সোজা ধরুন।",
+  find_uwb_hint_m: "ধীরে ধীরে ঘুরুন এবং দেখুন দূরত্ব কমছে কি না।",
 };

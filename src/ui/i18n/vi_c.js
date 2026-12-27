@@ -188,4 +188,11 @@ export default {
   senal_quitara: "Cờ của bạn cũng sẽ được gỡ.",
   senal_quito: "Đã gỡ cờ của bạn.",
   call_bt_weak: "Tín hiệu của bạn yếu",
+  find_uwb_at: "{name} cách bạn {d}",
+  find_uwb_front: "Ngay phía trước",
+  find_uwb_right: "Bên phải bạn",
+  find_uwb_left: "Bên trái bạn",
+  find_uwb_back: "Phía sau bạn",
+  find_uwb_hint_dir: "Giữ điện thoại thẳng đứng như khi chụp ảnh.",
+  find_uwb_hint_m: "Xoay người từ từ và xem khoảng cách có giảm không.",
 };

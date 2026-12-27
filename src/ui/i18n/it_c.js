@@ -188,4 +188,11 @@ export default {
   senal_quitara: "Verrà tolta anche la tua segnalazione.",
   senal_quito: "La tua segnalazione è stata tolta.",
   call_bt_weak: "Hai un segnale debole",
+  find_uwb_at: "{name} è a {d}",
+  find_uwb_front: "Davanti a te",
+  find_uwb_right: "Alla tua destra",
+  find_uwb_left: "Alla tua sinistra",
+  find_uwb_back: "Dietro di te",
+  find_uwb_hint_dir: "Tieni il telefono dritto, come per fare una foto.",
+  find_uwb_hint_m: "Gira lentamente e guarda se la distanza diminuisce.",
 };

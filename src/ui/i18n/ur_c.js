@@ -178,4 +178,11 @@ export default {
   senal_quitara: "آپ کا نشان بھی ہٹ جائے گا۔",
   senal_quito: "آپ کا نشان ہٹا دیا گیا۔",
   call_bt_weak: "آپ کا سگنل کمزور ہے",
+  find_uwb_at: "{name} {d} دور ہے",
+  find_uwb_front: "بالکل سامنے",
+  find_uwb_right: "آپ کے دائیں طرف",
+  find_uwb_left: "آپ کے بائیں طرف",
+  find_uwb_back: "آپ کے پیچھے",
+  find_uwb_hint_dir: "فون کو سیدھا پکڑیں، جیسے تصویر لیتے وقت۔",
+  find_uwb_hint_m: "آہستہ آہستہ گھومیں اور دیکھیں کہ فاصلہ کم ہوتا ہے یا نہیں۔",
 };

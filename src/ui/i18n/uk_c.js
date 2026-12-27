@@ -188,4 +188,11 @@ export default {
   senal_quitara: "Твою позначку також буде знято.",
   senal_quito: "Твою позначку знято.",
   call_bt_weak: "У тебе слабкий сигнал",
+  find_uwb_at: "{name}: {d} від вас",
+  find_uwb_front: "Прямо перед вами",
+  find_uwb_right: "Праворуч від вас",
+  find_uwb_left: "Ліворуч від вас",
+  find_uwb_back: "Позаду вас",
+  find_uwb_hint_dir: "Тримайте телефон прямо, наче робите фото.",
+  find_uwb_hint_m: "Повільно повертайтеся й дивіться, чи зменшується відстань.",
 };

@@ -188,4 +188,11 @@ export default {
   senal_quitara: "Aalisin din ang marka mo.",
   senal_quito: "Inalis na ang marka mo.",
   call_bt_weak: "Mahina ang signal mo",
+  find_uwb_at: "{name}: {d} ang layo",
+  find_uwb_front: "Diretso sa harap mo",
+  find_uwb_right: "Sa kanan mo",
+  find_uwb_left: "Sa kaliwa mo",
+  find_uwb_back: "Sa likod mo",
+  find_uwb_hint_dir: "Hawakan nang patayo ang telepono, parang kukuha ng litrato.",
+  find_uwb_hint_m: "Dahan-dahang umikot at tingnan kung lumiliit ang distansya.",
 };

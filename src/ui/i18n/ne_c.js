@@ -178,4 +178,11 @@ export default {
   senal_quitara: "तपाईंको चिन्ह पनि हट्नेछ।",
   senal_quito: "तपाईंको चिन्ह हटाइयो।",
   call_bt_weak: "तपाईंको सिग्नल कमजोर छ",
+  find_uwb_at: "{name} {d} टाढा",
+  find_uwb_front: "ठीक अगाडि",
+  find_uwb_right: "तपाईंको दायाँतिर",
+  find_uwb_left: "तपाईंको बायाँतिर",
+  find_uwb_back: "तपाईंको पछाडि",
+  find_uwb_hint_dir: "फोटो खिच्दा जस्तै फोन सीधा समात्नुहोस्।",
+  find_uwb_hint_m: "बिस्तारै घुम्नुहोस् र दूरी घट्छ कि हेर्नुहोस्।",
 };

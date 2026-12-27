@@ -178,4 +178,11 @@ export default {
   senal_quitara: "علامت تو هم برداشته می‌شود.",
   senal_quito: "علامت تو برداشته شد.",
   call_bt_weak: "سیگنال شما ضعیف است",
+  find_uwb_at: "{name} در فاصلهٔ {d} است",
+  find_uwb_front: "روبه‌روی شما",
+  find_uwb_right: "سمت راست شما",
+  find_uwb_left: "سمت چپ شما",
+  find_uwb_back: "پشت سر شما",
+  find_uwb_hint_dir: "گوشی را صاف نگه دارید، مثل وقتی عکس می‌گیرید.",
+  find_uwb_hint_m: "آرام بچرخید و ببینید فاصله کم می‌شود یا نه.",
 };

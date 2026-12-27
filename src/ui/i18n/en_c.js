@@ -188,4 +188,11 @@ export default {
   senal_quitara: "Your flag will be removed too.",
   senal_quito: "Your flag was removed.",
   call_bt_weak: "Your signal is weak",
+  find_uwb_at: "{name} is {d} away",
+  find_uwb_front: "Straight ahead",
+  find_uwb_right: "To your right",
+  find_uwb_left: "To your left",
+  find_uwb_back: "Behind you",
+  find_uwb_hint_dir: "Hold the phone upright, as if taking a photo.",
+  find_uwb_hint_m: "Turn slowly and see if the distance goes down.",
 };

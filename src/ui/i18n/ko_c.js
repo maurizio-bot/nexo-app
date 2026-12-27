@@ -188,4 +188,11 @@ export default {
   senal_quitara: "내 표시도 지워집니다.",
   senal_quito: "내 표시를 지웠습니다.",
   call_bt_weak: "신호가 약해요",
+  find_uwb_at: "{name}님까지 {d}",
+  find_uwb_front: "바로 앞",
+  find_uwb_right: "오른쪽",
+  find_uwb_left: "왼쪽",
+  find_uwb_back: "뒤쪽",
+  find_uwb_hint_dir: "사진을 찍을 때처럼 휴대폰을 똑바로 드세요.",
+  find_uwb_hint_m: "천천히 돌면서 거리가 줄어드는지 보세요.",
 };

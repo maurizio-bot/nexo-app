@@ -188,4 +188,11 @@ export default {
   senal_quitara: "Ton signalement sera aussi retiré.",
   senal_quito: "Ton signalement a été retiré.",
   call_bt_weak: "Ton signal est faible",
+  find_uwb_at: "{name} est à {d}",
+  find_uwb_front: "Droit devant",
+  find_uwb_right: "À ta droite",
+  find_uwb_left: "À ta gauche",
+  find_uwb_back: "Derrière toi",
+  find_uwb_hint_dir: "Tiens le téléphone droit, comme pour prendre une photo.",
+  find_uwb_hint_m: "Tourne lentement et regarde si la distance diminue.",
 };

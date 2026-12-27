@@ -178,4 +178,11 @@ export default {
   senal_quitara: "ምልክትህም ይነሳል።",
   senal_quito: "ምልክትህ ተነስቷል።",
   call_bt_weak: "ሲግናልህ ደካማ ነው",
+  find_uwb_at: "{name} በ{d} ርቀት ላይ",
+  find_uwb_front: "ፊት ለፊትዎ",
+  find_uwb_right: "በቀኝዎ በኩል",
+  find_uwb_left: "በግራዎ በኩል",
+  find_uwb_back: "ከኋላዎ",
+  find_uwb_hint_dir: "ፎቶ እንደሚያነሱ ስልኩን ቀጥ አድርገው ይያዙ።",
+  find_uwb_hint_m: "ቀስ ብለው ይዙሩ እና ርቀቱ ይቀንስ እንደሆነ ይመልከቱ።",
 };

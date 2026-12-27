@@ -188,4 +188,11 @@ export default {
   senal_quitara: "เครื่องหมายของคุณจะถูกเอาออกด้วย",
   senal_quito: "เอาเครื่องหมายของคุณออกแล้ว",
   call_bt_weak: "สัญญาณของคุณอ่อน",
+  find_uwb_at: "{name} อยู่ห่างออกไป {d}",
+  find_uwb_front: "ตรงหน้าคุณ",
+  find_uwb_right: "ทางขวาของคุณ",
+  find_uwb_left: "ทางซ้ายของคุณ",
+  find_uwb_back: "ด้านหลังคุณ",
+  find_uwb_hint_dir: "ถือโทรศัพท์ตั้งตรงเหมือนตอนถ่ายรูป",
+  find_uwb_hint_m: "หมุนตัวช้าๆ แล้วดูว่าระยะทางลดลงไหม",
 };

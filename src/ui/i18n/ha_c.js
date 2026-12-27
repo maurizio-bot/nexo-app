@@ -178,4 +178,11 @@ export default {
   senal_quitara: "Za a cire alamarka ma.",
   senal_quito: "An cire alamarka.",
   call_bt_weak: "Siginar ka ba ta da ƙarfi",
+  find_uwb_at: "Nisan {name} daga gare ka: {d}",
+  find_uwb_front: "Kai tsaye a gabanka",
+  find_uwb_right: "A damanka",
+  find_uwb_left: "A hagunka",
+  find_uwb_back: "A bayanka",
+  find_uwb_hint_dir: "Riƙe wayar a tsaye, kamar za ka ɗauki hoto.",
+  find_uwb_hint_m: "Juya a hankali ka ga ko nisan yana raguwa.",
 };

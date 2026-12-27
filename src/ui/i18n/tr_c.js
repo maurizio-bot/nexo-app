@@ -188,4 +188,11 @@ export default {
   senal_quitara: "İşaretin de kaldırılacak.",
   senal_quito: "İşaretin kaldırıldı.",
   call_bt_weak: "Sinyalin zayıf",
+  find_uwb_at: "{name} {d} uzakta",
+  find_uwb_front: "Tam karşında",
+  find_uwb_right: "Sağında",
+  find_uwb_left: "Solunda",
+  find_uwb_back: "Arkanda",
+  find_uwb_hint_dir: "Telefonu fotoğraf çeker gibi dik tut.",
+  find_uwb_hint_m: "Yavaşça dön ve mesafenin azalıp azalmadığına bak.",
 };

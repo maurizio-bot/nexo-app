@@ -178,4 +178,11 @@ export default {
   senal_quitara: "ستا نښه به هم لرې شي.",
   senal_quito: "ستا نښه لرې شوه.",
   call_bt_weak: "ستاسو سیګنال کمزوری دی",
+  find_uwb_at: "{name} {d} لرې دی",
+  find_uwb_front: "مخامخ",
+  find_uwb_right: "ستاسو ښي لور ته",
+  find_uwb_left: "ستاسو کیڼ لور ته",
+  find_uwb_back: "ستاسو شاته",
+  find_uwb_hint_dir: "ټلیفون نېغ ونیسئ، لکه عکس چې اخلئ.",
+  find_uwb_hint_m: "ورو وګرځئ او وګورئ چې واټن کمېږي که نه.",
 };

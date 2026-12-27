@@ -188,4 +188,11 @@ export default {
   senal_quitara: "你的标记也会取消。",
   senal_quito: "你的标记已取消。",
   call_bt_weak: "你的信号较弱",
+  find_uwb_at: "{name} 距你 {d}",
+  find_uwb_front: "正前方",
+  find_uwb_right: "在你右边",
+  find_uwb_left: "在你左边",
+  find_uwb_back: "在你身后",
+  find_uwb_hint_dir: "像拍照一样把手机竖直拿好。",
+  find_uwb_hint_m: "慢慢转身，看看距离是否变小。",
 };
