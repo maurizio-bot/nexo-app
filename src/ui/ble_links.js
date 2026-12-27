@@ -15,7 +15,7 @@ import { solicitudCaducada, solicitudOlvidada, vistaCaducada } from '../core/sol
 import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-90
 import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; import { cancelada, cancelaOlvida, llegaCancela, retirada } from './req_cancela.js'; // F-90; dueño 27-12
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
-import { cuentaVieja } from './cuenta_vieja.js'; // F-79
+import { cuentaVieja } from './cuenta_vieja.js'; import { fichaDe } from '../core/ficha_guardada.js'; // F-79; F-222
 import { miraAviso } from '../net/gw_texto.js'; import { hayNet } from '../net/net_oida.js';
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
 import { buscaAcepta, buscaNoAhora } from './busca_puerto.js'; import { rxTandaRed } from './rx_disco.js'; import { rxTelefono } from '../core/late_ts.js'; // F-73, F-168; F-201
@@ -354,29 +354,36 @@ export const BLE_LINK_METHODS = {
     return true;
   },
 
+  /** Por qué no se puede agregar ese ID (un Error con su texto), o null. */
+  addNoVale(id, nombre) {
+    var nx = _normId(id);
+    if (!/^nx[0-9a-z]{8}$/.test(nx)) return new Error(t('add_err_badid', 'Ese no parece un Nexbeat ID (empieza por NX y 8 más)'));
+    if (nx === _normId(this.localNexoId)) return new Error(t('add_err_self', 'Ese es tu propio ID'));
+    if (_getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; })) return new Error(t('add_err_dup', 'Ya tienes a ese contacto'));
+    if (isBlocked(nx)) { var eB = new Error(unblockAskText(nx, nombre)); eB.bloqueado = nx; return eB; } // F-104: no sale; quien llama ofrece desbloquear
+    return this.net ? null : new Error(t('add_err_nonet', 'Esta versión no tiene internet'));
+  },
+
   // Mandar una solicitud de contacto a un NEXO ID. Devuelve una promesa (error legible si falla): true, o con una cuenta vieja
   // { cerca: 'falta' } = hay que acercarse (F-79)
   // Seguridad 07-12 (punto 2): x = «cifras de su clave.cifras del secreto» de un enlace nuevo (parseInvite): la solicitud va SELLADA con su
   // clave, lleva el secreto y queda apuntado que solo vale su «sí» con ESA clave (_onNetRequest)
   // F-94: nombre = el que se conoce de esa persona (el de su enlace, la ficha del grupo): solo para la fila «esperando que acepte»
   addByNexoId(id, inviteCode, x, nombre) {
-    var self = this, nx = _normId(id);
-    if (!/^nx[0-9a-z]{8}$/.test(nx)) return Promise.reject(new Error(t('add_err_badid', 'Ese no parece un Nexbeat ID (empieza por NX y 8 más)')));
-    if (nx === _normId(self.localNexoId)) return Promise.reject(new Error(t('add_err_self', 'Ese es tu propio ID')));
-    if (_getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; })) return Promise.reject(new Error(t('add_err_dup', 'Ya tienes a ese contacto')));
-    if (isBlocked(nx)) { var eB = new Error(unblockAskText(nx, nombre)); eB.bloqueado = nx; return Promise.reject(eB); } // F-104: no sale; quien llama ofrece desbloquear
-    if (!self.net) return Promise.reject(new Error(t('add_err_nonet', 'Esta versión no tiene internet')));
+    var self = this, nx = _normId(id), no = self.addNoVale(nx, nombre); if (no) return Promise.reject(no);
+    var fi = fichaDe(nx); if (fi && !nombre) nombre = fi.nombre; // F-222: ya contestó quién es
     var _mp = myProfile(); // perfil 2b: mando mis datos ENMASCARADOS (los completos van al aceptar, por E2E)
     var extra = { ph: maskPhone(_mp.phone), em: maskEmail(_mp.email) };
     if (inviteCodeOk(inviteCode)) extra.ic = inviteCode; // 3129: viene de su enlace de invitación (en su bandeja: «aceptó tu invitación»)
     var xs = extra.ic ? inviteExtra(x) : null;
-    if (xs) { extra.is = xs.s; extra.sealTo = xs.pk; }
+    if (xs) { extra.is = xs.s; extra.sealTo = xs.pk; } else if (fi) extra.sealTo = fi.pk;
     // F-90: apuntada ANTES de salir: quien aún me tiene contesta al momento y su «sí» llegaba antes que el apunte (parecía una solicitud suya)
     var antes = self._reqStore('nexo_req_out').find(function(o) { return o.id === nx; });
     var out = self._reqStore('nexo_req_out').filter(function(o) { return o.id !== nx; });
     var ent = extra.ic ? { id: nx, at: Date.now(), ic: extra.ic } : { id: nx, at: Date.now() }; // DOC2 #3: con su código (su «sí» viene con él)
     if (nombre) ent.name = String(nombre).replace(/[<>]/g, '').slice(0, 30);
     if (xs) { ent.k = xs.pk; ent.is = xs.s; } // seguridad 07-12: la clave de su enlace (solo vale su «sí» con esta); is, el secreto, para mandarla otra vez igual (F-176)
+    else if (fi) ent.k = fi.pk; // la clave que dijo su teléfono, y de la que sale su ID
     out.unshift(ent); cancelaOlvida(nx);
     self._reqSave('nexo_req_out', out);
     return self.net.sendRequest(nx, 'req', self.localDeviceName || '', extra).catch(function(e) { // no salió: como estaba
@@ -386,6 +393,7 @@ export const BLE_LINK_METHODS = {
       throw e;
     }).then(function() {
       _safeDispatchEvent('nexo:ble:reqSent', { id: nx });
+      if (!fi && typeof self.net.fichaPide === 'function') self.net.fichaPide(nx).catch(function() {}); // F-222: cuando conteste, la fila dice quién es
       // F-79: con una cuenta vieja el otro no puede comprobarla y la descarta: se dice, y si su teléfono se ve ahora, sale de cerca
       return cuentaVieja(self.localNexoId).then(function(vieja) {
         if (!vieja || isBlocked(nx)) return true;

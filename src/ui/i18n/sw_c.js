@@ -182,4 +182,6 @@ export default {
   env_canc_s: "Ikiwa bado hajajibu, litaondoka pia kwenye simu yake.",
   env_canc_si: "Ghairi ombi",
   env_canc_ok: "Ombi limeghairiwa.",
+  alguien_nuevo: "Mtu mpya",
+  idf_igual: "Bado unaweza kumtumia ombi.",
 };

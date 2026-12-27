@@ -10,6 +10,7 @@
  */
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { haptic } from './haptics.js';
+import { nombreO } from './sin_nombre.js'; // F-222
 import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
 import { miraVista } from './req_vistas.js'; // F-176
@@ -52,7 +53,7 @@ export function greetHint(id, name) {
   var inp = document.getElementById('message-input');
   if (!inp) return;
   var orig = t('ph_mensaje', 'Mensaje...');
-  inp.placeholder = t('req_greet_ph', 'Saluda a {name} 👋').replace('{name}', function() { return name || String(id || '').toUpperCase(); });
+  inp.placeholder = t('req_greet_ph', 'Saluda a {name} 👋').replace('{name}', function() { return nombreO(name); });
   var me = String(id || '').toLowerCase(), timer = null;
   function restore() {
     try { inp.placeholder = orig; inp.removeEventListener('input', restore); } catch (e) {}
@@ -67,16 +68,16 @@ export function greetHint(id, name) {
   }, 1000);
 }
 
-/** Una solicitud de contacto: foto, nombre, NEXO ID, aviso de impostor, datos enmascarados, Aceptar / Rechazar / Bloquear. */
+/** Una solicitud de contacto: foto, nombre, aviso de impostor, datos enmascarados, Aceptar / Rechazar / Bloquear. */
 export function requestRow(self, req) {
   var row = document.createElement('div');
   row.className = 'ble-req-row';
   row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px;border-radius:var(--nx-radius);margin:2px 0;';
   var info = document.createElement('div'); info.style.cssText = 'flex:1 1 calc(100% - 64px);min-width:0;'; // D-15b: los botones, debajo: a su lado dejaban el texto en una palabra por renglón
   var nm = document.createElement('div'); nm.className = 'ble-contact-name'; nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
-  nm.textContent = req.name || String(req.id || '').toUpperCase();
+  nm.textContent = nombreO(req.name);
   var sub = document.createElement('div'); sub.style.cssText = 'font-size:12px;color:var(--nx-muted);margin-top:2px;';
-  sub.textContent = String(req.id || '').toUpperCase() + ' · ' + (req.acc ? t('req_sub_acc', 'aceptó tu solicitud — confírmala') : req.inv ? t('req_from_invite', 'te mandó su solicitud con tu enlace') : t('req_sub_in', 'quiere agregarte'));
+  sub.textContent = req.acc ? t('req_sub_acc', 'aceptó tu solicitud — confírmala') : req.inv ? t('req_from_invite', 'te mandó su solicitud con tu enlace') : t('req_sub_in', 'quiere agregarte');
   info.appendChild(nm);
   if (!req.near && !req.acc) { // S8 (dueño 16-12 07:40): el nombre lo escribe quien manda; nadie lo comprobó
     var nu = document.createElement('div'); nu.className = 'ble-req-nameunv'; nu.style.cssText = 'font-size:11px;color:var(--nx-muted);margin-top:1px;font-style:italic;';
@@ -130,7 +131,7 @@ export function requestRow(self, req) {
     if (e && e.stopPropagation) e.stopPropagation();
     self.rejectRequest(req.id); self.renderRequests(); self.renderContactsList();
   });
-  row.appendChild(personAvatar(req.id, req.name || String(req.id || '')));
+  row.appendChild(personAvatar(req.id, nombreO(req.name)));
   row.style.flexWrap = 'wrap'; row.appendChild(info); row.appendChild(ok); row.appendChild(no); row.appendChild(bl);
   miraVista(self, req, row);
   return row;

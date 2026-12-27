@@ -146,6 +146,7 @@ export const netReq = {
     // secas y lo de Fénix que puede no tener clave (_FX_OPEN). Lo demás sin sellar (una 'acc', los trozos 'rec'…) se descarta.
     if (sealed && o && o.to && _nid(o.to) !== this.me()) return;
     if (o && (o.t === 'kq' || o.t === 'kx')) { await this._onKeyMsg(o); return; } // D1: la clave pública (pública: va sin sellar)
+    if (o && (o.t === 'iq' || o.t === 'ir')) { await this._onFicha(o, sealed); return; } // F-222: ¿quién es? y su respuesta (net_ficha.js)
     if (!sealed && o && !(o.t === 'req' || o.t === 'off' || (o.t === 'fx' && _FX_OPEN[o.k]))) { console.warn('[REQ] ' + String(o.t) + ' sin sellar: descartado'); return; }
     if (o && o.t === 'fx') { this._onFenix(o); return; } // Fénix fase 3: recuperar por internet, aviso y «No fue él» (sendFenix)
     if (!o || (o.t !== 'req' && o.t !== 'acc' && o.t !== 'gone' && o.t !== 'off')) return;

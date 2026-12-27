@@ -5,6 +5,7 @@
  *  - guardián, con el código ya escrito: falta la respuesta, y puede rechazar.
  * La respuesta solo vive en el campo mientras se escribe: ni se guarda ni va al registro.
  */
+import { nombreO } from './sin_nombre.js'; // F-222
 import { t, getLang } from './i18n.js';
 import { appLockConfirm } from './app_lock.js';
 import { _showInfoToast } from './ui_bits.js';
@@ -44,7 +45,7 @@ function _campo(cls, ph, max) {
 export function _nombre(g) {
   var l = []; try { l = window.bleInterface.getBLEContacts() || []; } catch (e) {}
   var c = l.find(function(x) { return String(x.nexoId || x.deviceUUID || '').toLowerCase() === g; });
-  return (c && c.name) || String(g).toUpperCase();
+  return nombreO(c && c.name);
 }
 export function fenixPreguntaAjustes(cont) {
   var fx = _fx(); if (!cont) return;

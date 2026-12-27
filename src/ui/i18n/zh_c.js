@@ -192,4 +192,6 @@ export default {
   env_canc_s: "如果对方还没有回应，请求也会从对方手机上消失。",
   env_canc_si: "取消请求",
   env_canc_ok: "请求已取消。",
+  alguien_nuevo: "新朋友",
+  idf_igual: "你仍然可以发送请求。",
 };

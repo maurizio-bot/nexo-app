@@ -8,6 +8,7 @@
  *  - secondAvatar: el segundo participante, pequeño, junto al primero;
  *  - mergeKey: lo que se puede unir ahora (para rehacer los botones solo si cambia).
  */
+import { nombreO } from './sin_nombre.js'; // F-222
 import { t } from './i18n.js';
 import { ponLetrero } from './toast.js';
 import { _normId } from './chat_format.js';
@@ -18,7 +19,7 @@ import { mergeCheck } from './call_merge.js';
 import { bridgeOf } from './call_bridge.js';
 
 function _bi() { return window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface) || null; }
-export function contactName(nx) { var c = vaultFindContactByNexoId(nx); return (c && (c.name || c.displayName)) || String(nx || '').toUpperCase(); }
+export function contactName(nx) { var c = vaultFindContactByNexoId(nx); return nombreO(c && (c.name || c.displayName)); }
 
 // P2·F2: texto del estado «llamando» del que llama: «Sonando…» si el otro teléfono acusó el timbre, «No le llega» si a los 15 s no acusó
 export function callingLabel(st, base) { return st && st.dir === 'out' && st.state === 'calling' ? (st.rang ? t('call_ringing', 'Sonando…') : st.noReach ? t('call_noreach', 'No le llega') : base) : base; }
@@ -35,7 +36,7 @@ export function callToast(text, ms) {
 export function mergeKey() { var b = _bi(), m = mergeCheck(b, contactName); return (m ? (m.ok ? m.kind : 'n') : '') + (bridgeOf(b) ? '|b' : ''); }
 
 function _both(a, b) { return t('call_bridge_names', '{a} y {b}').replace('{a}', a).replace('{b}', b); }
-function _confName(w) { var c = vaultFindContactByNexoId(w.nx); return (c && (c.name || c.displayName)) || w.n || String(w.nx || '').toUpperCase(); }
+function _confName(w) { var c = vaultFindContactByNexoId(w.nx); return nombreO(c && (c.name || c.displayName), w.n); }
 // En el teléfono que une: el otro participante del puente (el de mi otra llamada)
 export function bridgeOther(st) { var br = st && st.state === 'active' ? bridgeOf(_bi()) : null; return br ? br.peers().filter(function(x) { return x !== _normId(st.nx); })[0] || '' : ''; }
 export function callShownName(st) {

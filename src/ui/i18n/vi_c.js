@@ -192,4 +192,6 @@ export default {
   env_canc_s: "Nếu người đó chưa trả lời, yêu cầu cũng biến mất khỏi điện thoại của họ.",
   env_canc_si: "Hủy yêu cầu",
   env_canc_ok: "Đã hủy yêu cầu.",
+  alguien_nuevo: "Người mới",
+  idf_igual: "Bạn vẫn có thể gửi yêu cầu.",
 };

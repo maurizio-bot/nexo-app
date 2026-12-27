@@ -4,6 +4,7 @@
  * "mensajería de cobros" (como una factura o un "Request to Pay"), así que no necesita licencia ni servidor; el cobro
  * viaja cifrado como cualquier mensaje (Bluetooth/Wi-Fi/Jump/internet). _sendAttachment lo da main.js con cobroUse().
  */
+import { nombreO } from './sin_nombre.js'; // F-222
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { _closeAttachMenu, _showPermissionError, _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
@@ -111,7 +112,7 @@ function _cobroWarn(fromNx) {
   var bi = window.bleInterface, nx = String(fromNx || '').toLowerCase();
   if (!nx || !bi || typeof bi.getBLEContacts !== 'function') return '';
   var c = (bi.getBLEContacts() || []).find(function(x) { return String(x.nexoId || x.deviceUUID || '').toLowerCase() === nx; });
-  var name = (c && c.name) || nx.toUpperCase();
+  var name = nombreO(c && c.name);
   if (c && c.publicKey && c.verified === c.publicKey && !c.pendingKey) return '';
   var risky = !c || c.pendingKey || c.pkHearsay || c.mergeUnverified || c.feConflict || c.recoveredAt; // 3148: cuenta recuperada sin verificar
   var txt = risky

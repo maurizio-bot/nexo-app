@@ -182,4 +182,6 @@ export default {
   env_canc_s: "እስካሁን ካልመለሱ ከስልካቸውም ይጠፋል።",
   env_canc_si: "ጥያቄውን ሰርዝ",
   env_canc_ok: "ጥያቄው ተሰርዟል።",
+  alguien_nuevo: "አዲስ ሰው",
+  idf_igual: "ጥያቄውን አሁንም መላክ ይችላሉ።",
 };

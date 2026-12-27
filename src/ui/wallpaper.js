@@ -14,6 +14,7 @@
  * nexo_wp_s_<pantalla>.json). Un solo detector en `document` (installScreenGestures) + un observador que pinta las pantallas
  * que se crean al abrirse. Los grupos no entran aquí.
  */
+import { nombreO } from './sin_nombre.js'; // F-222
 import { ocultoMudo } from './chats_ocultos.js'; // D-11
 import { t } from './i18n.js';
 import { sheetSvg, SHEET_ICONS } from './chat_sheet.js'; // B-EST (26-11): iconos de trazo de las hojas
@@ -77,8 +78,8 @@ function _chatImgFor(nx) { return (nx && _per.get(nx)) || _chat; }
 function _nameOf(nx) {
   try {
     var c = _getBLEContacts().find(function (x) { return _normId(x.nexoId || x.deviceUUID) === _normId(nx); });
-    return (c && c.name) || String(nx || '').toUpperCase();
-  } catch (e) { return String(nx || '').toUpperCase(); }
+    return nombreO(c && c.name);
+  } catch (e) { return nombreO(); }
 }
 
 // Pinta el fondo en un elemento (con el oscurecido). #dueño 04-11: el tema pone `background:transparent!important` en #app y

@@ -192,4 +192,6 @@ export default {
   env_canc_s: "Se non ha ancora risposto, sparisce anche dal suo telefono.",
   env_canc_si: "Annulla richiesta",
   env_canc_ok: "Richiesta annullata.",
+  alguien_nuevo: "Una nuova persona",
+  idf_igual: "Puoi comunque inviare la richiesta.",
 };

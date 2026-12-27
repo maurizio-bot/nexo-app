@@ -1,3 +1,4 @@
+import { nombreO } from './sin_nombre.js'; // F-222
 import { esNotas, abrirNotas } from './notas.js'; // D-2
 import { createRelay } from './ble_relay.js';
 import { createWifiDirect } from './wifi_direct.js';
@@ -329,7 +330,7 @@ export class BLEInterface {
         self._activeChatDeviceId = uuid;
         self._activeChatDeviceIdNative = deviceId;
         if (window.NEXO && window.NEXO.app) {
-          window.NEXO.app.activeContact = contact || { nexoId: uuid, name: (contact && contact.name) || 'NEXO', displayName: (contact && contact.name) || 'NEXO' };
+          window.NEXO.app.activeContact = contact || { nexoId: uuid, name: contact ? nombreO(contact.name) : 'NEXO', displayName: (contact && contact.name) || 'NEXO' };
         }
         self.newDevicesCount = 0;
         self.updateBadge();

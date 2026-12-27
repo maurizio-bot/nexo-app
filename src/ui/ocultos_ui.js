@@ -1,6 +1,7 @@
 // ocultos_ui.js — D-11 (dueño 25-12, segundo boceto): «Ocultar chat» (dónde y qué se dibuja, dos veces), el dibujo que los abre y la pantalla
 // «Solo tú». La de ocultar es siempre igual, haya o no ocultos. Al abrir, el trazo no se ve y uno malo no dice nada: el toque hace lo de siempre
 // (aquí solo se mira pasar el dedo, nunca se detiene). «Solo tú» se cierra al salir de ella o de la app.
+import { nombreO } from './sin_nombre.js'; // F-222
 import { t } from './i18n.js';
 import { trazoCodigo } from '../core/trazo_codigo.js';
 import { ocultarChat, abrirOcultos, cambiarDibujo, cerrarOcultos, ocultosAbiertos, mostrarChat, olvidarOcultos, vibrarAvisos, ocultoVibra, esOculto, quitarOculto, salidaPropia, fueSalidaPropia } from './chats_ocultos.js';
@@ -74,7 +75,7 @@ function _filas() {
   var ids = ocultosAbiertos() || [], bi = window.bleInterface, gs = bi && bi.groups, cs = _getBLEContacts();
   return ids.map(function(id) {
     var g = gs && gs.isGroup(id) ? gs.get(id) : null, c = g || cs.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === id; });
-    return c ? { id: id, name: c.name || id.toUpperCase(), txt: _sinCodigo(c.lastMessage) || '', at: c.lastMessageAt || 0, n: c.unreadCount || 0 } : null;
+    return c ? { id: id, name: nombreO(c.name), txt: _sinCodigo(c.lastMessage) || '', at: c.lastMessageAt || 0, n: c.unreadCount || 0 } : null;
   }).filter(Boolean).sort(function(a, b) { return b.at - a.at; });
 }
 function _pintaSolo() {

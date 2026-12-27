@@ -8,7 +8,7 @@
  * esquina; tocarla cambia cuál se ve en grande), girar la cámara, y tocar la pantalla oculta o muestra los controles (se
  * ocultan solos a los 5 s). "Conexión inestable" si la voz del otro deja de llegar unos segundos.
  */
-import { esOculto } from './chats_ocultos.js'; import { callEndedBg } from './call_bg.js';
+import { nombreO } from './sin_nombre.js'; import { esOculto } from './chats_ocultos.js'; import { callEndedBg } from './call_bg.js';
 import { isStoreBuild } from './store_flag.js';
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { paintAvatar } from './avatar.js';
@@ -32,7 +32,7 @@ import { callToast, callingLabel, mergeKey, callShownName, confNotice, bridgeOth
 function _bi() { return window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface) || null; }
 function _calls() { var b = _bi(); return b && b.calls; }
 function _calls2() { var b = _bi(); return b && b.calls2; }
-function _name(nx) { var c = vaultFindContactByNexoId(nx); return (c && (c.name || c.displayName)) || String(nx || '').toUpperCase(); }
+function _name(nx) { var c = vaultFindContactByNexoId(nx); return nombreO(c && (c.name || c.displayName)); }
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 
 var _tick = null, _ring = null, _speaker = false, _rmTimer = null;
