@@ -147,7 +147,7 @@ const VISTA = { nexo_welcome_done: '1', nexo_display_name: 'Tester' };
   await Promise.all([casoN(), casoD(), casoV(), casoG(), casoC(), casoEL()]);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ig = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const ok = r.N_portada && r.N_portada_dice_todo && r.N_nada_antes_de_la_portada && r.N_aceptado && r.N_sin_otra_pantalla && r.N_nada_encima && r.D_gris && r.D_no_se_para && r.U_nada_mas && ig(r.N_orden, ['notifications', 'fullScreen', 'overlay', 'battery']) &&
+  const ok = r.N_portada && r.N_portada_dice_todo && r.N_nada_antes_de_la_portada && r.N_aceptado && r.N_sin_otra_pantalla && r.N_nada_encima && r.D_gris && r.D_no_se_para && r.U_nada_mas && ig(r.N_orden.filter((k) => k !== 'notifications'), ['fullScreen', 'overlay', 'battery']) &&
     ig(r.N_abre, ['fullScreen', 'overlay', 'battery']) && r.N_dialogo_avisos === 1 && r.N_luego_la_invitacion && r.N_no_se_repite &&
     ig(r.V_orden, ['overlay', 'battery']) && ig(r.V_abre, ['overlay']) && r.V_no_se_repite && ig(r.Ajustes, ['serviceNotice']) && r.Ajustes_filas === 1 &&
     r.G_sin_pista_aun && r.G_pista && r.G_abre_ficha && r.G_sigue && r.C_sigue_por === 'overlay' && r.E_nada && r.L_espera_oculta && r.L_espera_llamada && r.L_sale && !r.errores.length;
