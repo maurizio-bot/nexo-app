@@ -206,7 +206,7 @@ export const BLE_JUMP_METHODS = {
     self._relayedOut.forEach(function(v, id) {
       if (now - v.ts > RO_TTL_MS) { self._relayedOut.delete(id); gone = true; }
       // F-217: a quien duerme, lo que ya se le reenvió directo no se repite en cada aviso de enlace: 1, 2, 4… 30 min, o ya al despertar (_suAppVuelve)
-      else if (v.nx === nx && !(v.d && now - v.d < (v.dn && self._duermeSuApp(nx) ? Math.min(1800000, 60000 * Math.pow(2, v.dn - 1)) : 3000))) ids.push(id);
+      else if (v.nx === nx && !(v.d && now - v.d < (v.dn && self._duermeSuApp && self._duermeSuApp(nx) ? Math.min(1800000, 60000 * Math.pow(2, v.dn - 1)) : 3000))) ids.push(id);
     });
     if (gone) self._relayedOutSave();
     if (!ids.length) return;
