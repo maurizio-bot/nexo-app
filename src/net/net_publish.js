@@ -971,17 +971,18 @@ export const netPublish = {
         // (b)9: «dijo algo» = contestó ESTE sobre; que llegue otra cosa (rxAt) no prueba que lo que mando le llegue
         if (done || contestaron) return;
         var preguntados = enviados.slice(); // el de reserva que salga después (a los 4 s) no tuvo la pregunta: no se corta por no contestarla
-        var duda = ocupadaE(); if (duda) lados = preguntados.filter(function(r) { return !self._saca(r, tSent); }).slice(0, COPIAS.N).filter(function(r) { return self._alLado(r, ev); }); // F-102: con duda, por otra conexión; la vieja no se corta
-        var abierta = function() { return self._ladoAbrio(lados, tSent); }, sube = preguntados.some(function(r) { return r._sube && r._sube.n > 0; });
+        var duda = false, dudar = function() { duda = ocupadaE(); if (duda) lados = preguntados.filter(function(r) { return !self._saca(r, tSent); }).slice(0, COPIAS.N).filter(function(r) { return self._alLado(r, ev); }); }; dudar(); // F-102: con duda, por otra conexión; la vieja no se corta
+        var abierta = function() { return self._ladoAbrio(lados, tSent); }, sube = function() { return self._textoSube() || preguntados.some(function(r) { return r._sube && r._sube.n > 0; }); };
         self._sendProbe(preguntados, tSent, function(alive) {
           if (done || alive) return;
+          if (!duda && self._textoSube()) dudar(); // los textos que llenan la subida salieron después de este
           var cae = function(corta) {
             done = true; terminar();
             if (corta) self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', preguntados.map(function(r) { return r.url; }), true);
             reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
           };
           // F-102: con duda no se corta aún; si no hay otra por donde salga y la línea ya no va ocupada (o la ocupa un archivo), que salga por otro camino
-          if (!duda) cae(true); else if (!abierta()) early = setTimeout(function() { if (!done && !abierta() && (sube || !ocupadaE())) cae(!sube); }, LADO_ESPERA_MS);
+          if (!duda) cae(true); else if (!abierta()) early = setTimeout(function() { if (!done && !abierta() && (sube() || !ocupadaE())) cae(!sube()); }, LADO_ESPERA_MS);
         });
       }, SEND_SILENT_MS);
       self._quotaNote(ev);
