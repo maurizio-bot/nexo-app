@@ -172,6 +172,7 @@ export const BLE_NEARREQ_METHODS = {
     if (!_isBLEContact(NX)) {
       _addBLEContact({ deviceUUID: NX, name: name || (kxp && kxp.name) || NX, deviceId: (devId && !/^net:/i.test(String(devId))) ? devId : ((kxp && kxp.deviceId) || null) });
       _vaultGetOrCreateContact(NX, name || NX, name || '');
+      if (name || (kxp && kxp.name)) self._notePeerName(NX, name || kxp.name); // F-221: el que dijo él
       if (typeof self._applyNtNow === 'function') self._applyNtNow(NX);
       if (typeof self._offerReinstallMerge === 'function') self._offerReinstallMerge(NX);
     }

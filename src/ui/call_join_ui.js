@@ -13,7 +13,7 @@ import { t } from './i18n.js';
 import { ponLetrero } from './toast.js';
 import { _normId } from './chat_format.js';
 import { _getGradientForUUID, _getInitials } from './ble_helpers.js';
-import { paintAvatar } from './avatar.js';
+import { paintAvatar } from './avatar.js'; import { siluetaSi } from './person_avatar.js'; // F-221
 import { vaultFindContactByNexoId } from '../vault/vault_manager.js';
 import { mergeCheck } from './call_merge.js';
 import { bridgeOf } from './call_bridge.js';
@@ -60,5 +60,5 @@ export function secondAvatar(wrap, nx) {
   if (!wrap) return;
   if (!a2) { a2 = document.createElement('div'); wrap.appendChild(a2); }
   a2.className = 'nc-av2 ble-contact-avatar nx-person-av ' + _getGradientForUUID(String(nx));
-  a2.style.backgroundImage = ''; a2.textContent = _getInitials(contactName(nx)); paintAvatar(a2, nx);
+  a2.style.backgroundImage = ''; a2.textContent = _getInitials(contactName(nx)); siluetaSi(a2, contactName(nx)); paintAvatar(a2, nx);
 }

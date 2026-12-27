@@ -24,7 +24,7 @@ export function shareContactsUse(d) { _sendAttachment = d._sendAttachment; } // 
 // va en data-ini y se pinta con ::before: así el texto de la fila (textContent) sigue siendo solo el nombre (lo leen las pruebas).
 export function _pickAvatar(id, name, size) {
   var av = personAvatar(id, name, size);
-  av.classList.add('nx-pick-av');
+  av.classList.add('nx-pick-av'); if (av.querySelector('.nx-silueta')) return av; // F-221: sin nombre aún, la silueta
   av.setAttribute('data-ini', av.textContent);
   av.textContent = '';
   return av;

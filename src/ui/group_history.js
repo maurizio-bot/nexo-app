@@ -76,6 +76,8 @@ function _askNext(gid) {
 }
 
 // ---------- contestar ----------
+// El de un cambio que hice yo: hasta el 27-12 se guardaba con el nombre que YO le puse a esa persona, y salía de aquí (F-221)
+function _avisoMio(m) { try { var o = JSON.parse(m.content); return !!o && o.type === 'nexo_txt' && o.gs === 1; } catch (e) { return false; } }
 export function onHistoryQuery(from, act) {
   var gs = _gs(), nx = _n(from), gid = _n(act && act.g), me = _me();
   var g = gs && GID_RE.test(gid) ? gs.get(gid) : null;
@@ -88,7 +90,7 @@ export function onHistoryQuery(from, act) {
   var load = window.vaultLoadMessages ? window.vaultLoadMessages(gid) : Promise.resolve([]);
   Promise.resolve(load).then(function(list) {
     var msgs = (list || []).filter(function(m) { return m && !m.hidden && !m.deleted && !m.once && (m.timestamp || 0) >= since && ID_RE.test(String(m.msgId || m.messageId || '')) &&
-        String(m.msgId || m.messageId).indexOf('gsn') !== 0; }); // los avisos que cada teléfono se pone a sí mismo («Te agregaron…») no viajan
+        String(m.msgId || m.messageId).indexOf('gsn') !== 0 && !(m._own && _avisoMio(m)); }); // los avisos que cada teléfono se pone a sí mismo («Te agregaron…») no viajan
     msgs.sort(function(a, b) { return (a.timestamp || 0) - (b.timestamp || 0); });
     if (msgs.length > HIST_MAX) msgs = msgs.slice(msgs.length - HIST_MAX);
     var hyd = typeof window.vaultHydrateAttachments === 'function' ? window.vaultHydrateAttachments(msgs) : Promise.resolve(msgs);

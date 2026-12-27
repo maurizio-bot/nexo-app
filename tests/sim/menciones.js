@@ -124,10 +124,10 @@ const burbuja = (p, marca) => Array.from(p.win.document.querySelectorAll('.messa
   const llama = async (n) => { await closeChat(A); await openChat(A, idB); click(A.win, $(A, '#chat-contact-name')); await sleep(250); const i = $(A, '.nx-info-name'); i.value = n; i.dispatchEvent(new A.win.Event('change')); await sleep(200); A.win.document.querySelectorAll('.nx-panel').forEach((x) => x.remove()); await closeChat(A); A.win.NEXO_openGroupChat(gid); await sleep(500); };
   const nomDeB = () => ((A.win.bleInterface.groups.get(gid).nom || {})[idB]) || null; r.M2_nombre_de_B = nomDeB();
   await llama('Mi apodo'); r.M2_llamado = A.win.bleInterface.groups.memberName(idB);
-  escribe(A, 'hey @Mi apodo [M2b]'); envia(A); const m2b = await llega(C, gid, '[M2b]'); await sleep(500);
+  escribe(A, 'hey @' + nomB + ' [M2b]'); envia(A); const m2b = await llega(C, gid, '[M2b]'); await sleep(500);
   r.M2_apodo = { viaja: m2b && m2b.content, A: (((burbuja(A, '[M2b]') || A.win.document).querySelector('.nx-mn')) || {}).textContent };
-  delete A.win.bleInterface.groups.get(gid).nom; escribe(A, 'eh @Mi apodo [M2c]'); envia(A); const m2c = await llega(C, gid, '[M2c]'); r.M2_sin_nombre = m2c && m2c.content;
-  r.M2_ok = r.M2_ok && r.M2_llamado === 'Mi apodo' && !!r.M2_nombre_de_B && !!m2b && !!m2c && !/apodo/.test(m2b.content + m2c.content) && m2b.content.indexOf('"' + r.M2_nombre_de_B + '"') > 0 && m2c.content.toLowerCase().indexOf('@' + idB) > 0 && /"mn":\[\[/.test(m2c.content) && r.M2_apodo.A === '@Mi apodo';
+  delete A.win.bleInterface.groups.get(gid).nom; escribe(A, 'eh @' + nomB + ' [M2c]'); envia(A); const m2c = await llega(C, gid, '[M2c]'); r.M2_sin_nombre = m2c && m2c.content;
+  r.M2_ok = r.M2_ok && r.M2_llamado === nomB /* en el grupo, el suyo también en mi teléfono (F-221) */ && !!r.M2_nombre_de_B && !!m2b && !!m2c && !/apodo/.test(m2b.content + m2c.content) && m2b.content.indexOf('"' + r.M2_nombre_de_B + '"') > 0 && !/Alguien nuevo/.test(m2c.content) && m2c.content.indexOf('"' + r.M2_nombre_de_B + '"') > 0 && m2c.content.toLowerCase().indexOf('@' + idB) < 0 /* F-221 */ && /"mn":\[\[/.test(m2c.content) && r.M2_apodo.A === '@' + nomB;
   await llama(nomB);
 
   // ---------- M3: silenciado, solo avisa lo que lo menciona ----------

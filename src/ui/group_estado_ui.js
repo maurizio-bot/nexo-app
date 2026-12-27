@@ -2,7 +2,7 @@
 // estado de cada miembro (Leído / Entregado / Enviado / Pendiente / No se envió). Sin detalle (reinicio, podado) → aviso corto.
 // Solo lee groups.memberStatus; en un chat 1-a-1 no hace nada.
 import { t } from './i18n.js';
-import { _contactName, _getCurrentContactId } from './chat_format.js';
+import { _getCurrentContactId } from './chat_format.js';
 import { SHEET_CLOSE_SVG } from './share_contacts.js';
 
 var ID = 'nexo-gstatus-sheet';
@@ -22,7 +22,7 @@ export function openGroupStatus(msgId) {
   (d ? d.lista : []).forEach(function(m) {
     var row = document.createElement('div'); row.className = 'nx-gst-row'; row.dataset.estado = m.estado;
     row.style.cssText = 'display:flex;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--nx-line);';
-    var n = document.createElement('span'); n.textContent = _contactName(m.nx) || t('gst_someone', 'Alguien');
+    var n = document.createElement('span'); n.textContent = gs.memberName(m.nx);
     var s = document.createElement('span'); s.textContent = _txt(m.estado);
     row.appendChild(n); row.appendChild(s); list.appendChild(row);
   });
