@@ -38,6 +38,12 @@ class NexoFcmService : FirebaseMessagingService() {
         const val PREF_SEAL_K = "seal_k"
         fun sealKeyOk(k: String?): Boolean = k != null && k.length in 40..64 && k.all { it.isLetterOrDigit() || it == '-' || it == '_' }
         const val PREF_TOQUE_OK = "toque_ok" // F-161: el último toque con el que despertó bien
+        @Volatile private var ultimoN = 0L // el mayor número de toque que llegó en este proceso
+        /** La app viva atendió el toque n (lo dice ella un rato después, si oyó a un relé). */
+        fun oido(ctx: Context, n: Long) {
+            val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE); val hecho = p.getLong(PREF_TOQUE_OK, 0L)
+            val v = FcmWakePolicy.oidoPorLaApp(n, ultimoN, hecho); if (v != hecho) p.edit().putLong(PREF_TOQUE_OK, v).apply()
+        }
         const val PREF_DEG_AT = "deg_at"; const val PREF_OK_AT = "ok_at"
         // ¿Los toques de este teléfono llegan degradados? (el último toque de alta prioridad llegó normal, hace < 7 días)
         fun degradado(ctx: Context): Boolean = try {
@@ -114,7 +120,9 @@ class NexoFcmService : FirebaseMessagingService() {
         // 3334 (diag. vivo 24-11 22:27, adjunto atorado en 589/601 ~43 min): con la app viva pero oculta, el toque solo arrancaba el
         // servicio y la escucha nativa (que no recibe trozos de archivo) y la app no se enteraba: sus relés llevaban rato callados (sin
         // comprobarlos en segundo plano) y el archivo no avanzaba. Ahora la app recibe el toque y comprueba/repide a sus relés.
-        try { NexoBlePlugin.live?.wakeTouchToApp() } catch (e: Throwable) { }
+        val n = message.data["n"]?.toLongOrNull() ?: 0L
+        if (n > ultimoN) ultimoN = n
+        try { NexoBlePlugin.live?.wakeTouchToApp(n) } catch (e: Throwable) { }
 
         // 2) 3076 (dueño 14-11: «notificaciones fantasmas… la de cuando recibo un diagnóstico me aparece como notificación»): ANTES
         //    cada toque ponía un aviso «NEXO · Mensaje nuevo», hubiera o no un mensaje: el toque no dice nada (solo despierta) y
@@ -124,7 +132,6 @@ class NexoFcmService : FirebaseMessagingService() {
         //    3192: y si nadie puede escuchar internet (sin configuración guardada o no arrancó): tampoco bajaría nada.
         if (FcmWakePolicy.noticeAfterWake(started, canListen)) try { wakeNotice() } catch (e: Throwable) { nlog("Aviso de despertar: ${e.message}", "WARN") }
         // F-161: atendido solo si 15 s después sigue vivo y con algún relé conectado (si el fabricante lo mata antes, el guardado lo despierta)
-        val n = message.data["n"]?.toLongOrNull() ?: 0L
         if (n > 0 && canListen && prefsT != null) try {
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 try { if (NetBgHome.peek()?.openUrls()?.isNotEmpty() == true && n > prefsT.getLong(PREF_TOQUE_OK, 0L)) prefsT.edit().putLong(PREF_TOQUE_OK, n).apply() } catch (e: Exception) { }

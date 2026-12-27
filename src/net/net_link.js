@@ -161,7 +161,7 @@ export class NetLink {
       // 3085: cambió la red por defecto del teléfono (Wi-Fi ↔ datos móviles; Kotlin watchDefaultNetwork)
       pl.addListener('onNetChange', function(ev) { try { self._onNetChange(ev); } catch (e) {} });
       // 3334: un toque FCM con la app viva (oculta: sus relés no se comprueban en segundo plano y un archivo se quedaba a medias)
-      pl.addListener('onWakeTouch', function(x) { try { if (x && typeof x.deg === 'boolean') self._setFcmDeg(x.deg); self.refresh('toque FCM'); self.tick(); self.ble._blobPrisa(); } catch (e) {} });
+      pl.addListener('onWakeTouch', function(x) { try { if (x && typeof x.deg === 'boolean') self._setFcmDeg(x.deg); self.refresh('toque FCM'); self.tick(); self.ble._blobPrisa(); self._toqueOido(pl, x && x.n); } catch (e) {} });
       if (typeof pl.torStart === 'function') {
         pl.addListener('onTorReady', function(ev) { self._onTorReady(ev); });
         pl.addListener('onTorUp', function(ev) { var p = self._peer(_nid(ev && ev.nx)); p.torUp = true; p.torOk = false; self._hello(_nid(ev.nx)); });
