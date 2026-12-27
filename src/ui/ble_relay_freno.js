@@ -10,7 +10,9 @@ import { passEnCurso } from './ble_relay_pass.js';
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
 
+export var URGE_MS = 25000; // menos que el reloj de 30 s de ble_relay._periodic: así la búsqueda sale en cada vuelta
 export const FRENO = {
+  _urge(nx) { var b = this.ble; return !!(b && typeof b._frenoUrge === 'function' && b._frenoUrge(nx)); },
   _frena(que, nx, extra, ajeno) { var b = this.ble; return !!(b && typeof b._frenoEspera === 'function' && b._frenoEspera(que, nx, extra, ajeno)); },
   _frenaPara(nx, ajeno) { var b = this.ble; return !!(b && typeof b._frenoPara === 'function' && b._frenoPara(nx, ajeno)); },
 

@@ -28,7 +28,7 @@
 import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, ROUTE_NET_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, HOP_MAX_FILES, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry, passCortes, passEnCurso } from './ble_relay_pass.js'; import { juntaLinea } from '../core/diag/junta_linea.js';
-import { FRENO } from './ble_relay_freno.js'; import { BATERIA } from './ble_relay_bateria.js'; // F-210
+import { FRENO, URGE_MS } from './ble_relay_freno.js'; import { BATERIA } from './ble_relay_bateria.js'; // F-210
 import { PASO } from './ble_relay_paso.js'; import { SALTO_GW } from './ble_relay_gw.js'; // F-120, F-150
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
@@ -802,9 +802,9 @@ export class BleRelay {
       }
       return;
     }
-    var dEnt = self._discoverAt.get(d) || {}, wait = dEnt.wait || DISCOVER_THROTTLE_MS;
+    var dEnt = self._discoverAt.get(d) || {}, urge = !notMine && self._urge(d), wait = urge ? URGE_MS : (dEnt.wait || DISCOVER_THROTTLE_MS); // F-210
     if (now - (dEnt.ts || 0) < wait) return;
-    var nwait = Math.min(600000, wait * 2); // espera creciente sin camino (45 s…10 min)
+    var nwait = urge ? DISCOVER_THROTTLE_MS : Math.min(600000, wait * 2); // espera creciente sin camino (45 s…10 min)
     if (!self._discoverAt.has(d) && self._discoverAt.size >= MAPAS_MAX.disc) { var _full = true, _mx = DISCOVER_THROTTLE_MS; self._discoverAt.forEach(function(v) { if (now - v.ts >= v.wait) _full = false; if (v.wait > _mx) _mx = v.wait; }); if (_full) nwait = Math.min(600000, _mx); } // S26-mapas m1: mapa lleno y todo en espera: se busca UNA vez (lo propio nunca se salta) y entra con la espera más larga vista
     setTope(self._discoverAt, d, { ts: now, wait: nwait }, MAPAS_MAX.disc, function(k, v) { return now - v.ts < v.wait; }); // S26-mapas: expulsada = se olvida el freno y se busca de nuevo (sin ruta), nunca a medias
     var id = 'q' + now.toString(36) + Math.random().toString(36).substr(2, 5);

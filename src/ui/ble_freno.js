@@ -16,7 +16,7 @@ import { idTs } from '../core/late_ts.js';
 import { diagGuarda } from './diag_guarda.js';
 
 export var VIVA_MS = 180000, MIRA_MS = 15000, APP_OIDA_MS = 90000;
-var NUEVO_ANTES_MS = 30000; // escrito justo antes de llamar: también es nuevo
+var URGE_TOPE_MS = 5 * 60000, NUEVO_ANTES_MS = 30000; // escrito justo antes de llamar: también es nuevo
 // Lo que solo manda la APP (el nativo no): saludo, rutas, calidad, escribiendo, búsquedas, comprobación del Wi-Fi, señal de llamada
 var DE_APP_RE = /"type":"(kx|rt|cq|pv|rq|rp|lw)"/;
 
@@ -61,7 +61,18 @@ export const BLE_FRENO_METHODS = {
     var t = idTs(msgId), v = t ? this._llamadasVivas() : [];
     return v.length > 0 && t >= Math.min.apply(null, v.map(function(x) { return (x.c || x.g).createdAt || 0; })) - NUEVO_ANTES_MS;
   },
-  _frenoNuevo(nexoId, msgId) { if (this._frenoEsNuevo(msgId)) (this._frenoNuevos || (this._frenoNuevos = new Set())).add(_normId(nexoId)); },
+  _frenoNuevo(nexoId, msgId) {
+    if (!this._frenoEsNuevo(msgId)) return;
+    var s = this._frenoNuevos || (this._frenoNuevos = new Map()), nx = _normId(nexoId), rel = this.relay, ya = s.has(nx);
+    s.set(nx, Math.max(s.get(nx) || 0, idTs(msgId)));
+    if (ya) return;
+    if (rel && rel._discoverAt) rel._discoverAt.delete(nx); // la primera búsqueda para lo nuevo sale ya: no hereda la espera (45 s a 10 min) de las de lo viejo
+  },
+
+  /** ¿Hay algo escrito en esta llamada para él, aún sin camino? Se le busca cada ~30 s: quien puede ayudar solo mira cada 30 s, y si llegó justo después
+   *  de mirar, la pregunta siguiente no puede ser a los 90 s (llamadapuente.js). Solo 5 min desde que se escribió lo último: en una llamada larga con
+   *  alguien lejos gastaría de más; después, la espera de siempre */
+  _frenoUrge(nexoId) { var t = this._frenoNuevos && this._frenoNuevos.get(_normId(nexoId)); return !!t && Date.now() - t < URGE_TOPE_MS && this._llamadaViva(); },
 
   /** ¿Eso espera a colgar? Pregunta sin apuntar nada. ajeno: es para otro (lo nuevo mío hacia ese contacto no lo exime) */
   _frenoPara(nexoId, ajeno) {

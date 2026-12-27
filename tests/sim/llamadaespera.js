@@ -3,7 +3,7 @@
 //  E1  búsquedas Bluetooth, conexiones de paso, barridos de la red Wi-Fi y copias Fénix de A en la llamada: 0; registro entero: cada 2 min;
 //  E2  en la llamada salen y llegan como siempre: texto nuevo por Bluetooth y por Wi-Fi en los dos sentidos, foto y audio, ✓✓, y otra llamada suena;
 //  E3  al colgar sale todo lo que esperó en ≤ 15 s;
-//  E4  en llamada, un mensaje NUEVO a quien solo está detrás de un puente busca camino y llega.
+//  E4  en llamada, un mensaje NUEVO a quien solo está detrás de un puente busca camino ya (≤ 5 s) y llega sin colgar, aunque D no la haya visto antes.
 // Uso: node llamadaespera.js <dir_build> [--s=300]
 'use strict';
 const fs = require('fs');
@@ -30,8 +30,12 @@ async function boot(name, native) {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
     resources: new DistLoader(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
+      win.addEventListener('nexo:copia:kwpend', (e) => e.stopImmediatePropagation()); // el aviso de la copia sale solo y no es de esta prueba (lo cubre avisocalmo.js)
       win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
       win.NEXO_CALL_RING_MS = 30000;
+      // aquí no hay relés: sin esto A buscaría sin parar quien le preste internet. Esa búsqueda no espera a colgar (sin internet es por donde
+      // llegan los mensajes) y taparía la cuenta; los teléfonos del informe tenían internet
+      win.NEXO_GW = false;
       // micrófono falso (como calls2.js): un paquete de voz numerado cada 100 ms
       win.NEXO_callMediaFactory = (o) => {
         let t = null, n = 0;
@@ -137,15 +141,16 @@ const nadaF = () => {};
   const sale = () => { const n = cuenta(c1); return n.buscando_camino > 0 && n.buscar_puente > 0 && n.buscar_calendario > 0 && n.barridos_wifi > 0 && n.registro_entero > 0 && (!r.guardianes || n.copias_fenix > 0); };
   r.E3_sale_todo_s = await waitFor(sale, 15000); await sleep(4000); r.al_colgar = cuenta(c1);
   // E4: otra llamada; C aparece solo al lado de D
-  await sleep(6000); await llama(); abre('D', 'C');
-  r.E4_D_ve_a_C_s = await waitFor(() => !!bi('D')._bleReadyFor(id('C')), 60000);
-  await openChatWith(P.A, 'C'); await sendText(P.A, 'nuevo por puente'); await closeChat(P.A);
-  r.E4_llega_por_puente_s = await waitFor(async () => (await textos('C', 'A')).includes('nuevo por puente'), 60000); r.E4_en_llamada = activo('A') && activo('B');
+  await sleep(6000); await llama(); await sleep(2000);
+  await openChatWith(P.A, 'C'); abre('D', 'C'); const e4 = logs.length; await sendText(P.A, 'nuevo por puente'); await closeChat(P.A); // D aún no ha visto a C: hay que buscarla
+  // el teléfono en llamada busca YA; cuándo la ve D depende de D (escanea como mucho cada 30 s): por eso el tope es 200 s (las cuentas, en llamadapuente.js, que mide ese tramo)
+  r.E4_busca_s = await waitFor(() => logs.slice(e4).some((l) => /\[A\].*Buscando camino hacia/.test(l)), 200000);
+  r.E4_llega_por_puente_s = await waitFor(async () => (await textos('C', 'A')).includes('nuevo por puente'), 200000); r.E4_en_llamada = activo('A') && activo('B');
   r.errores = logs.filter((l) => /Error procesando|No se pudo descifrar|ilegible|TypeError|ReferenceError/.test(l)).slice(0, 3);
   const d = r.durante, num = (k) => typeof r[k] === 'number';
   r.E1_ok = d.buscar_puente === 0 && d.buscar_calendario === 0 && d.conexiones_de_paso === 0 && d.barridos_wifi === 0 && d.copias_fenix === 0 && d.registro_entero <= Math.floor(r.duracion_s / 120) + 1;
   r.E2_ok = Object.keys(r).filter((k) => /^E2_.*_s$/.test(k)).every(num) && r.sigue_en_llamada;
-  r.E3_ok = num('E3_sale_todo_s') && r.guardianes > 0; r.E4_ok = num('E4_llega_por_puente_s') && r.E4_en_llamada;
+  r.E3_ok = num('E3_sale_todo_s') && r.guardianes > 0; r.E4_ok = num('E4_llega_por_puente_s') && num('E4_busca_s') && r.E4_busca_s <= 5 && r.E4_en_llamada;
   r.resultado = num('en_llamada_s') && r.camino === 'lan' && r.E1_ok && r.E2_ok && r.E3_ok && r.E4_ok && !r.errores.length ? 'OK' : 'FALLO';
   fin();
 })().catch((e) => { console.log('LLAMADAESPERA ' + JSON.stringify({ prueba: 'llamadaespera', resultado: 'FALLO', error: String(e && e.message) })); console.error(e && e.stack); fs.writeFileSync(path.join(__dirname, 'last_logs_llamadaespera.txt'), logs.join('\n')); process.exit(1); });
