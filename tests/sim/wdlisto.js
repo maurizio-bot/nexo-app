@@ -118,6 +118,14 @@ const fotoWd = async (x, name, k) => {
   r.L9_pedidos = pides() - p0; ok('L9_con_tope', r.L9_pedidos > 0 && r.L9_pedidos <= 8, r.L9_pedidos);
   x = await pareja({}, {}); await openChat(x.A);
   ok('L10_montado', await wait(() => montados(x) === 1 && wdA()._isWdReady(x.nxB), 8));
+  // F-38 (dueño 27-12): en una llamada la radio de Wi-Fi Direct se apaga y no se vuelve a montar con el chat abierto; al colgar, como siempre
+  const cA = x.A.win.bleInterface.calls; await cA.start(x.nxB);
+  ok('L11_suena', await wait(() => !!x.B.win.bleInterface.calls.call, 10));
+  ok('L11_en_llamada_se_apaga', await wait(() => montados(x) === 0 && !wdA()._isWdReady(x.nxB), 3));
+  await sleep(8500); x.A.win.bleInterface.wifiDirect.listo.pedir(x.nxB); await wdA()._ctl(x.A.win.bleInterface._bleReadyFor(x.nxB), { type: 'ws', on: 1, pr: 1 }); await sleep(1500);
+  ok('L11_no_se_monta_hablando', montados(x) === 0);
+  cA.hangup(); await wait(() => !x.B.win.bleInterface.calls.call, 10); cerrarChat(x.A); await sleep(8500); await openChat(x.A);
+  ok('L11_tras_colgar_vuelve', await wait(() => montados(x) === 1 && wdA()._isWdReady(x.nxB), 14));
   x.B.native.opts.wdBusy = true;
   await sendFile(x.A, 'diez.bin', 'application/octet-stream', rnd(150000, 23));
   ok('L10_sin_usarse_se_baja', await wait(() => montados(x) === 0, 8));
