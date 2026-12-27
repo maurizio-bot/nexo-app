@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ Приєднався(-лася) до групи",
   grp_reject_msg: "🚫 Відхилив(-ла) запрошення",
+  grp_inv_sent: "Запрошення надіслано",
+  grp_n_inv_cancel: "Запрошення скасовано: ",
+  grp_n_inv_you: "Скасовано запрошення до групи",
+  grp_n_inv_cancel1: "🚫 Запрошення скасовано",
+  grp_inv_canceling: "Скасування…",
   grp_inv_sub: "{name} додає вас до групи (учасників: {n})",
   grp_inv_reject: "Відхилити",
   grp_inv_toast: "👥 {name} додає вас до «{group}» — прийміть або відхиліть у «Запитах до вас»",

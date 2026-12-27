@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ انضم إلى المجموعة",
   grp_reject_msg: "🚫 رفض الدعوة",
+  grp_inv_sent: "تم إرسال الدعوة",
+  grp_n_inv_cancel: "أُلغيت الدعوة: ",
+  grp_n_inv_you: "أُلغيت الدعوة إلى المجموعة",
+  grp_n_inv_cancel1: "🚫 أُلغيت الدعوة",
+  grp_inv_canceling: "جارٍ الإلغاء…",
   grp_inv_sub: "أضافك {name} إلى المجموعة ({n} أشخاص)",
   grp_inv_reject: "رفض",
   grp_inv_toast: "👥 أضافك {name} إلى «{group}» — اقبل أو ارفض في «طلبات لك»",

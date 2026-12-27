@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ Đã vào nhóm",
   grp_reject_msg: "🚫 Đã từ chối lời mời",
+  grp_inv_sent: "Đã gửi lời mời",
+  grp_n_inv_cancel: "Đã hủy lời mời: ",
+  grp_n_inv_you: "Đã hủy lời mời vào nhóm",
+  grp_n_inv_cancel1: "🚫 Lời mời đã bị hủy",
+  grp_inv_canceling: "Đang hủy…",
   grp_inv_sub: "{name} đã thêm bạn vào nhóm ({n} người)",
   grp_inv_reject: "Từ chối",
   grp_inv_toast: "👥 {name} đã thêm bạn vào «{group}» — chấp nhận hoặc từ chối trong «Lời mời gửi bạn»",

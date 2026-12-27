@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ Sumali sa grupo",
   grp_reject_msg: "🚫 Tinanggihan ang imbitasyon",
+  grp_inv_sent: "Naipadala ang imbitasyon",
+  grp_n_inv_cancel: "Kinansela ang imbitasyon: ",
+  grp_n_inv_you: "Kinansela ang imbitasyon sa grupo",
+  grp_n_inv_cancel1: "🚫 Kinansela ang imbitasyon",
+  grp_inv_canceling: "Kinakansela…",
   grp_inv_sub: "Idinagdag ka ni {name} sa grupo ({n} tao)",
   grp_inv_reject: "Tanggihan",
   grp_inv_toast: "👥 Idinagdag ka ni {name} sa «{group}» — tanggapin o tanggihan sa «Mga request para sa iyo»",

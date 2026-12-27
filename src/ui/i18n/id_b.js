@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ Bergabung ke grup",
   grp_reject_msg: "🚫 Menolak undangan",
+  grp_inv_sent: "Undangan terkirim",
+  grp_n_inv_cancel: "Undangan dibatalkan: ",
+  grp_n_inv_you: "Dibatalkan: undangan ke grup",
+  grp_n_inv_cancel1: "🚫 Undangan dibatalkan",
+  grp_inv_canceling: "Membatalkan…",
   grp_inv_sub: "{name} menambahkan Anda ke grup ({n} orang)",
   grp_inv_reject: "Tolak",
   grp_inv_toast: "👥 {name} menambahkan Anda ke «{group}» — terima atau tolak di «Permintaan untuk Anda»",

@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ เข้าร่วมกลุ่มแล้ว",
   grp_reject_msg: "🚫 ปฏิเสธคำเชิญแล้ว",
+  grp_inv_sent: "ส่งคำเชิญแล้ว",
+  grp_n_inv_cancel: "ยกเลิกคำเชิญแล้ว: ",
+  grp_n_inv_you: "ยกเลิกคำเชิญเข้ากลุ่มแล้ว",
+  grp_n_inv_cancel1: "🚫 คำเชิญถูกยกเลิกแล้ว",
+  grp_inv_canceling: "กำลังยกเลิก…",
   grp_inv_sub: "{name} เพิ่มคุณเข้ากลุ่ม ({n} คน)",
   grp_inv_reject: "ปฏิเสธ",
   grp_inv_toast: "👥 {name} เพิ่มคุณเข้า «{group}» — ยอมรับหรือปฏิเสธใน «คำขอถึงคุณ»",

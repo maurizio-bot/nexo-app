@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ Gruba katıldı",
   grp_reject_msg: "🚫 Daveti reddetti",
+  grp_inv_sent: "Davet gönderildi",
+  grp_n_inv_cancel: "Davet iptal edildi: ",
+  grp_n_inv_you: "Grup daveti iptal edildi:",
+  grp_n_inv_cancel1: "🚫 Davet iptal edildi",
+  grp_inv_canceling: "İptal ediliyor…",
   grp_inv_sub: "{name} sizi gruba ekledi ({n} kişi)",
   grp_inv_reject: "Reddet",
   grp_inv_toast: "👥 {name} sizi «{group}» grubuna ekledi — «Size gelen istekler»den kabul edin veya reddedin",

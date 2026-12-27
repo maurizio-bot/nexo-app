@@ -118,7 +118,7 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   const fuera = async (gid, falla) => {
     if ((await waitFor(() => !dentro(A, gid, idB) && !dentro(C, gid, idB), 20000)) === null) falla('cancelada y sigue en el grupo');
     if ((await waitFor(() => !gs(B).isInvited(gid) && !B.win.document.querySelector('.ble-group-invite .grp-inv-accept'), 20000)) === null) falla('cancelada y B la sigue viendo');
-    if (enLista(gid)) falla('B tiene el grupo en la lista');
+    if ((await waitFor(() => !enLista(gid), 20000)) === null) falla('B tiene el grupo en la lista');
   };
   const lee = async (p, gid, re) => (await p.win.vaultLoadMessages(gid)).some((m) => re.test(vis(m.content)));
   const g0 = gs(A).create('Vecinos', [idB, idC]), gid = g0.id;
