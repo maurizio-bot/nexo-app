@@ -1,7 +1,7 @@
 # Pendientes (cuenta única; la lleva coordinación) · corte 27-12 09:35 UTC, APK 3952
-Por hacer: **14** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **22**. El detalle de cada una, en COLA_S y COLA_F.
+Por hacer: **15** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **23**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (10):** F-220 (el texto de un recién agregado al grupo se pierde; su rama trae el aviso de F-218 con la app cerrada) · F-221 (nombre en los grupos) · F-222 (tarjeta al buscar por ID) · F-223 (vistos) · F-224 (pasar la cuenta sin huella) · F-225 (volver a usar el teléfono recuperado) · F-226 (el latido del Wi-Fi local gasta de más) · F-100 (segundo servicio) · F-107 · F-38 (ENCENDIDA en la 3948: se cierra cuando el dueño la pruebe)
+- **Mensajes, llamadas y caminos (11):** F-220 (el texto de un recién agregado al grupo se pierde; su rama trae el aviso de F-218 con la app cerrada) · F-221 (nombre en los grupos) · F-222 (tarjeta al buscar por ID) · F-223 (vistos) · F-224 (pasar la cuenta sin huella) · F-225 (volver a usar el teléfono recuperado) · F-226 (el latido del Wi-Fi local gasta de más) · F-227 (prueba guiada sin internet) · F-100 (segundo servicio) · F-107 · F-38 (ENCENDIDA en la 3948: se cierra cuando el dueño la pruebe)
 - **Pantallas, medidas y textos (0)**
 - **Funciones nuevas, en marcha (8; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-106 · F-159 (guardar y llevar copias)
 

@@ -6,7 +6,7 @@ package com.nexo.ble
 // del teléfono: entre dos miradas del mismo encendido se suma lo que pasó; con un reinicio en medio, ese tramo no se cuenta.
 internal const val HUELLA_ESPERA_MS = 3L * 24 * 60 * 60 * 1000
 
-internal enum class HuellaEstado { LISTA, ESPERA, SIN, FALLA }
+internal enum class HuellaEstado { LISTA, ESPERA, SIN, FALLA, QUITADA }
 
 /** Lo que se guarda: en qué encendido y a qué hora de ese encendido se miró por última vez, y cuánto lleva esta testigo. */
 internal data class HuellaCuenta(val encendido: Int, val visto: Long, val lleva: Long)
@@ -27,4 +27,22 @@ internal fun huellaRevisa(hay: Boolean, k: HuellaTestigo, c: HuellaCuenta?, ence
         if (!sigue) { k.borrar(); k.crear() }
         if (nueva.lleva >= HUELLA_ESPERA_MS) HuellaEstado.LISTA else HuellaEstado.ESPERA
     } catch (e: Exception) { HuellaEstado.FALLA }
+}
+
+/** Sin huellas ahora. Si aquí nunca las hubo (previa == null), SIN. Si las hubo, quitarlas espera lo mismo que poner otra: QUITADA. */
+internal fun huellaFalta(previa: HuellaCuenta?, sin: HuellaCuenta?, encendido: Int, ahora: Long, guarda: (HuellaCuenta) -> Unit): HuellaEstado {
+    if (previa == null) return HuellaEstado.SIN
+    return try {
+        val c = if (sin != null) huellaSuma(sin, encendido, ahora) else HuellaCuenta(encendido, ahora, 0L)
+        guarda(c)
+        if (c.lleva >= HUELLA_ESPERA_MS) HuellaEstado.SIN else HuellaEstado.QUITADA
+    } catch (e: Exception) { HuellaEstado.FALLA }
+}
+
+/** Permiso para pasar la cuenta: lo da el sistema al confirmar quién es, vale una vez y PERMISO_MS (reloj de encendido). */
+internal const val PERMISO_MS = 5L * 60 * 1000
+internal class PermisoUnaVez {
+    private var desde = -1L
+    @Synchronized fun da(ahora: Long) { desde = ahora }
+    @Synchronized fun gasta(ahora: Long): Boolean { val d = desde; desde = -1L; return d >= 0 && ahora >= d && ahora - d <= PERMISO_MS }
 }

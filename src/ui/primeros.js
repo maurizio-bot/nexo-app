@@ -28,7 +28,8 @@ import { guiaEmpieza, guiaAbrir, guiaAviso } from './guia_chat.js'; // dueño 05
 import { saludoPendiente, saludoToca } from './enviadas.js'; // F-94
 import { _vaultLoadMessages } from './ble_helpers.js';
 import { cuentaPortada } from './cuenta_inicio.js'; // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta»
-import { copiaNativa } from '../fenix/copia_cuenta.js';
+import { permisosQueFaltan, terminosAcepta } from './permisos_fila.js';
+import { openExternal } from './links.js';
 import { ponLetrero } from './toast.js';
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los permisos
@@ -75,7 +76,11 @@ function _styles() {
     '#nx-portada ul{list-style:none;padding:0;margin:0 0 18px;text-align:left;width:100%;}',
     '#nx-portada li{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.45;color:rgba(255,255,255,.86);margin:0 0 10px;}',
     '#nx-portada li span:first-child{font-size:18px;line-height:1.2;}',
-    '#nx-portada .pp{font-size:13px;line-height:1.5;color:rgba(255,255,255,.62);margin:0 0 16px;}',
+    '#nx-portada{align-items:flex-start;overflow-y:auto;}#nx-portada .pi{margin:auto;}#nx-portada .pm{width:64px;height:64px;border-radius:18px;margin-bottom:10px;}#nx-portada .pn{font-size:28px;}#nx-portada .pf{font-size:16px;margin:2px 0 14px;}',
+    '#nx-portada .pp{font-size:13px;line-height:1.5;color:rgba(255,255,255,.72);margin:0 0 12px;}#nx-portada .pp.pq{align-self:flex-start;text-align:left;font-size:15px;font-weight:700;color:#fff;margin:0 0 8px;}',
+    '#nx-portada li b{display:block;font-size:14.5px;color:#fff;}#nx-portada li small{display:block;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.72);}#nx-portada ul{margin:0 0 6px;}',
+    '@media (max-height:760px){#nx-portada{padding-top:14px;padding-bottom:10px;}#nx-portada .pm{width:44px;height:44px;border-radius:12px;margin-bottom:6px;}#nx-portada .pn{font-size:22px;}#nx-portada .pf{font-size:14px;margin-bottom:8px;}#nx-portada li{margin-bottom:6px;}#nx-portada li b{font-size:14px;}#nx-portada li small{font-size:12px;line-height:1.3;}#nx-portada .pp{font-size:12px;line-height:1.4;margin-bottom:8px;}#nx-portada .nx-pri-btn{padding:12px;}#nx-portada .nx-pri-ghost{margin-top:4px;}}',
+    '#nx-portada .pp a{color:#5fd8ff;text-decoration:underline;padding:6px 0;}',
     '.nx-pri-btn{display:block;width:100%;padding:15px;border:none;border-radius:16px;font-size:17px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#00c8ff,#a855f7);box-shadow:0 10px 30px rgba(0,200,255,.3),0 4px 14px rgba(168,85,247,.32);font-family:inherit;}',
     '.nx-pri-ghost{display:block;width:100%;margin-top:10px;padding:11px;border:none;background:transparent;color:rgba(255,255,255,.66);font-size:14px;cursor:pointer;font-family:inherit;}',
     '#nx-espera{position:fixed;inset:0;z-index:2147483647;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px 18px;box-sizing:border-box;}',
@@ -100,6 +105,16 @@ function _styles() {
   document.head.appendChild(s);
 }
 
+// «Al continuar aceptas los Términos de uso y la Política de privacidad», con los dos enlaces, y la edad, que es una recomendación (dueño 27-12)
+function _legal() {
+  var d = _el('div', 'pp'), W = 'https://maurizio-bot.github.io/nexo-app/', hay = { '{t}': [t('in_terminos', 'Términos de uso'), 'terminos.html'], '{p}': [t('about_privacy', 'Política de privacidad'), 'privacidad.html'] };
+  t('in_legal', 'Al continuar aceptas los {t} y la {p}.').split(/(\{[tp]\})/).forEach(function(x) {
+    if (!hay[x]) { d.append(x); return; }
+    var a = _el('a', '', hay[x][0]); a.href = W + hay[x][1]; a.onclick = function(e) { e.preventDefault(); openExternal(a.href); }; d.append(a);
+  });
+  d.append(' ' + t('in_edad', 'Edad recomendada: 16 años o más.'));
+  return d;
+}
 /** PORTADA (#4/#8). Resuelve al tocar «Empezar». Marca la primera vez y da la guía larga por vista (queda en Ajustes). */
 export function portada() {
   return new Promise(function(resolve) {
@@ -110,19 +125,21 @@ export function portada() {
     box.appendChild(_el('div', 'pm'));
     box.appendChild(_el('div', 'pn', 'Nexbeat'));
     var f = _el('div', 'pf'); f.innerHTML = t('pri_frase', 'Una app, <b>todos los caminos.</b>'); box.appendChild(f); // texto fijo de la app
-    var ul = _el('ul');
-    [['📶', t('pri_p1', 'Con internet, Wi-Fi o sin señal: tus mensajes buscan siempre un camino.')],
-     ['🔒', t('pri_p2', 'Solo tú y con quien hablas pueden leerlos.')],
-     ['🙅', t('pri_p3', 'Sin número de teléfono.')]].forEach(function(p) { var li = _el('li'); li.append(_el('span', '', p[0]), _el('span', '', p[1])); ul.appendChild(li); });
+    // Dueño 27-12: PANTALLA ÚNICA: los términos y todo lo que Android va a preguntar, aquí; al aceptar sale seguido (permisos_fila.js)
+    var viejo = /Android (?:[5-9]|1[01])(?!\d)/.test(navigator.userAgent || ''), ul = _el('ul'); // hasta Android 11, el Bluetooth pide la ubicación
+    box.appendChild(_el('div', 'pp pq', t('in_pide', 'Android te va a preguntar por:')));
+    var pon = function(d) { var li = _el('li'), x = _el('span'); x.append(_el('b', '', d.t), _el('small', '', d.p)); li.append(_el('span', '', d.ic), x); ul.appendChild(li); };
+    pon(viejo ? { ic: '📶', t: t('in_ubic_t', 'Ubicación'), p: t('in_ubic_p', 'Tu versión de Android la exige para usar el Bluetooth y hablar sin internet.') }
+      : { ic: '📶', t: t('in_cerca_t', 'Dispositivos cercanos'), p: t('in_cerca_p', 'Para hablar por Bluetooth aunque no haya internet.') });
+    permisosQueFaltan().then(function(l) { l.forEach(pon); }, function() {});
     box.appendChild(ul);
-    box.appendChild(_el('div', 'pp', t('pri_perm', 'Para hablar aunque no haya internet, Nexbeat usa el Bluetooth. Android te va a preguntar por «Dispositivos cercanos»: toca «Permitir».')));
-    // Fénix fase 3 (06-12): «Crear cuenta» (el botón de siempre) y «Ya tengo cuenta» (cuenta_inicio.js). Con un Kotlin sin la copia
-    // de la cuenta solo sale «Empezar», como antes.
-    var nat = copiaNativa();
-    var go = _el('button', 'nx-pri-btn', (nat.abrir || nat.bs) ? t('ci_crear', 'Crear cuenta') : t('pri_empezar', 'Empezar')); go.id = 'nx-portada-ok';
+    box.appendChild(_el('div', 'pp', viejo ? t('in_luego_v', 'La cámara, el micrófono y lo demás se piden cuando los uses.') : t('in_luego', 'La ubicación, la cámara, el micrófono y lo demás se piden cuando los uses.')));
+    box.appendChild(_legal());
+    // «Aceptar y continuar» crea la cuenta, como antes «Crear cuenta»; debajo, «Ya tengo cuenta» (cuenta_inicio.js)
+    var go = _el('button', 'nx-pri-btn', t('in_aceptar', 'Aceptar y continuar')); go.id = 'nx-portada-ok';
     box.appendChild(go);
     var fin = function(modo) {
-      _set(K_PORTADA, '1'); _set(WELCOME_DONE, '1');
+      _set(K_PORTADA, '1'); _set(WELCOME_DONE, '1'); terminosAcepta();
       // una cuenta recuperada (o que se está recuperando con Fénix) no es «la primera vez»: ni guía ni bienvenida
       if (modo === 'nueva') { _set(K_FIRST, '1'); _set(K_BIEN, String(Date.now())); guiaEmpieza(); }
       console.log('[PRIMEROS] Portada vista (' + modo + '): ahora el permiso del Bluetooth');

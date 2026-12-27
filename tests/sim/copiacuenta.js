@@ -260,7 +260,7 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   A = boot('A2', nA2);
   r.R1_portada_s = await waitFor(() => !!$(A, 'nx-portada'), 20000);
   r.R1_botones = txt(A, 'nx-portada-ok') + ' | ' + txt(A, 'nx-portada-tengo');
-  r.R1_ok = !!r.R1_portada_s && r.R1_botones === 'Crear cuenta | Ya tengo cuenta' && !nA2.bleAsked;
+  r.R1_ok = !!r.R1_portada_s && r.R1_botones === 'Aceptar y continuar | Ya tengo cuenta' && !nA2.bleAsked;
 
   // R2: «Ya tengo cuenta» → selector (un toque) → contraseña mala
   click(A, $(A, 'nx-portada-tengo'));

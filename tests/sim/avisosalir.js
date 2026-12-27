@@ -15,14 +15,17 @@ const setReal = global.setTimeout;
 global.setTimeout = (f, ms) => { const t = { f, a: ahora + (ms || 0) }; timers.push(t); return t; }; global.clearTimeout = (t) => { timers = timers.filter((x) => x !== t); };
 const pasan = (ms) => { const fin = ahora + ms; for (;;) { const t = timers.filter((x) => x.a <= fin).sort((x, y) => x.a - y.a)[0]; if (!t) break; timers = timers.filter((x) => x !== t); ahora = Math.max(ahora, t.a); t.f(); } ahora = fin; };
 const avisos = [], enviado = {}, leidos = [];
-global.document = { visibilityState: 'visible', addEventListener(n, f) { if (n === 'visibilitychange') oyen.push(f); } };
+// F-223: lo leído es lo que está dibujado en el chat abierto; aquí, todo lo que ha llegado a ese chat (sin medidas: no hay maqueta)
+const dibujado = [];
+const caja = { querySelectorAll: () => dibujado, children: dibujado };
+global.document = { visibilityState: 'visible', documentElement: { clientHeight: 0 }, getElementById: (id) => (id === 'messages-container' ? caja : null), addEventListener(n, f) { if (n === 'visibilitychange') oyen.push(f); } };
 global.window = { addEventListener() {}, Capacitor: { Plugins: { NexoBLE: { notifyMessage: async (o) => { avisos.push(o.msgId); enviado[o.msgId] = o; return { count: 1 }; } } } } };
 const ver = (si) => { document.visibilityState = si ? 'visible' : 'hidden'; oyen.forEach((f) => f()); };
 (async () => {
   const { createNotifier } = await importSrc('ui/notify.js');
   let mudo = false;
   const n = createNotifier({ ble: () => null, currentChat: () => 'nx1e50c95d', muted: () => mudo, sendRead: (c, id) => leidos.push(id) });
-  const llega = (id, cid, mas) => n.incoming({ ...mas, cid: cid || 'nx1e50c95d', name: 'Beto', msgId: id, preview: 'hola' }), hay = (id) => avisos.filter((x) => x === id).length;
+  const llega = (id, cid, mas) => { if (!cid) dibujado.push({ dataset: { msgId: id }, classList: { contains: () => false } }); return n.incoming({ ...mas, cid: cid || 'nx1e50c95d', name: 'Beto', msgId: id, preview: 'hola' }); }, hay = (id) => avisos.filter((x) => x === id).length;
   const r = { prueba: 'avisosalir', build: path.basename(buildDir) };
   llega('s1'); pasan(60000); r.S1 = hay('s1') === 0 && leidos.includes('s1');
   ver(false); pasan(2000); llega('s2'); const antes = hay('s2'); pasan(20000); r.S2 = antes === 0 && hay('s2') === 1;

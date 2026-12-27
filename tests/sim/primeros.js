@@ -133,7 +133,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
 
   // P5: con el primer contacto ya no se pide nada
   await sleep(2000);
-  r.P5_ok = r.P5_fila === 'notifications,battery' && r.P5_pide && !$(L, 'nx-pri-ask') && !$(L, 'nexo-permisos') && nL.notifPermAsked === 1;
+  r.P5_ok = String(nL.alertOpened) === 'battery' && r.P5_pide && !$(L, 'nx-pri-ask') && !$(L, 'nexo-permisos') && nL.notifPermAsked === 1;
   click(L, $(L, 'send-btn'));
 
   // P6: nada encima del primer chat (batería, versión nueva)

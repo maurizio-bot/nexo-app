@@ -950,11 +950,11 @@ label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-heig
 .nx-bg-b { display: block; width: 100%; min-height: 46px; margin-top: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--nx-line); background: rgba(255, 255, 255, 0.06); color: var(--nx-text); font-size: 15px; font-weight: 700; font-family: inherit; cursor: pointer; }
 .nx-bg-b.g { background: var(--nx-grad); border: none; color: #fff; }
 .nx-bg-b:disabled { opacity: 0.55; cursor: default; }
-/* Con esta casilla «Agregar» ya no cabe en una pantalla: baja entera, con el título quieto */
-#ble-panel.nx-bg-on { overflow-y: auto; overscroll-behavior: contain; }
-#ble-panel.nx-bg-on > * { flex-shrink: 0; }
-#ble-panel.nx-bg-on > .ble-contacts-list { flex: 1 0 auto; }
-#ble-panel.nx-bg-on > .ble-header { position: sticky !important; top: 0; z-index: 2; background: var(--nx-bg) !important; }
+/* «Agregar» no cabe en una pantalla chica (360×640) con la tarjeta de quien buscas o el aviso de que no hay nadie: baja entera, con el título quieto */
+#ble-panel { overflow-y: auto; overscroll-behavior: contain; }
+#ble-panel > * { flex-shrink: 0; }
+#ble-panel > .ble-contacts-list { flex: 1 0 auto; }
+#ble-panel > .ble-header { position: sticky !important; top: 0; z-index: 2; background: var(--nx-bg) !important; }
 #ble-panel #nx-bg-in { min-height: 46px; box-sizing: border-box; }
 #nx-bg-sale { display: flex; flex-direction: column; gap: 10px; }
 #nx-bg-sale .nx-bg-manda, .nx-bg-nada { scroll-margin-bottom: 16px; }

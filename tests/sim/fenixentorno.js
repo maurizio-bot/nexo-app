@@ -143,7 +143,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   const O2 = mkEnt(A, A0, oldC, {}); O2.claims[R.n] = R; O2.gate = async () => ({ need: true, ok: false, none: true }); // 3150: teléfono sin bloqueo de pantalla
   const vNone = await O2.veto(R.n);
   r.E6 = { reclamo: claim, sin_desbloqueo_confirmado: noAuth, veto: vetoRes, veto_en_contacto: v6, registro: rec6, llave: c6.list[0].publicKey === A0.ik ? 'vieja' : 'nueva', sin_metodo: vNone };
-  r.E6_ok = claim === 'claim' && noAuth === 'auth_failed' && vetoRes === 'sent:lock' && v6 === 'store' && rec6 === 'vetoed' && r.E6.llave === 'vieja' && vNone === 'no_lock';
+  r.E6_ok = claim === 'closed' /* dueño 27-12: con todas las confirmaciones se cierra, no solo pregunta */ && noAuth === 'auth_failed' && vetoRes === 'sent:lock' && v6 === 'store' && rec6 === 'vetoed' && r.E6.llave === 'vieja' && vNone === 'no_lock';
 
   // E7: veto DESPUÉS de aceptar (C ya aceptó en E1). Primero vetos falsos
   const fakeX = await feBuildVeto(XK.sign, { nx: A, ep: 1, old: A0.ik, ts: Date.now(), au: 'lock' });

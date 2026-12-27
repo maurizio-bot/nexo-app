@@ -88,6 +88,7 @@ internal fun NexoBlePlugin.moveSendImpl(call: PluginCall) {
     val id = call.getString("id") ?: ""; val token = call.getString("token") ?: ""; val keyHex = call.getString("key") ?: ""
     val key = try { BigFile.key(keyHex) } catch (e: Exception) { call.reject("Código no válido", "MOVE_QR"); return }
     if (ip.isEmpty() || port <= 0 || !id.startsWith("move") || token.length < 16) { call.reject("Código no válido", "MOVE_QR"); return }
+    if (!permisoPasar.gasta(android.os.SystemClock.elapsedRealtime())) { call.reject("Confirma otra vez que eres tú", "MOVE_PERMISO"); return } // lo da movePermiso (FenixVeto.kt)
     moveFrozen = true
     Thread {
         val enc = File(context.cacheDir, "$id.out.enc")

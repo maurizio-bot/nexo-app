@@ -323,7 +323,7 @@ export var fenixRecMixin = {
   // Lo que llega por el buzón de internet (net_link._onReq, t:'fx'): peticiones, fragmentos, avisos y «No fue él»
   onNet(o) {
     var self = this, from = _nid(o && o.from);
-    if (!o || !_isNx(from) || (from === self.me() && o.k !== 'fa' && o.k !== 'fn')) return; // (el aviso y el «No fue él» de mi otro teléfono llegan con mi mismo NEXO ID)
+    if (!o || !_isNx(from) || (from === self.me() && o.k !== 'fa' && o.k !== 'fn' && o.k !== 'fs')) return; // (el aviso y el «No fue él» de mi otro teléfono llegan con mi mismo NEXO ID)
     self.init().then(function() {
       if (o.k === 'fq') return self._onRecoveryRequest(o, from, 'net:' + from, { net: true });
       // S7a: el código de la petición por internet, en el mismo orden que de cerca (llegan sellados: net_req descarta lo demás)

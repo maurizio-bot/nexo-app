@@ -17,6 +17,7 @@
 import { nombreO } from './i18n.js'; // F-222
 import { storeGuard } from '../vault/carga_segura.js';
 import { t } from './i18n.js';
+import { cierreMarca } from '../fenix/fenix_cierre.js';
 
 export var BLOCK_KEY = 'nexo_blocked';
 var _guard = null; // 07-12: sin poder leer la copia guardada no se escribe encima (carga_segura.js); se crea al usarse
@@ -152,7 +153,7 @@ export function loadBlocked() {
 // F-90: a un bloqueado solo le sale lo de un grupo (la copia de un mensaje suyo se reconoce por su id) y lo que se deja pasar por su id
 var COPIA_RE = /^gm[0-9a-z]+_[0-9a-z]{8}(?:_hd)?$/, _libres = new Set();
 export function dejaId(id) { if (!id) return; _libres.add(String(id)); if (_libres.size > 500) _libres.delete(_libres.values().next().value); }
-export function puedeSalir(nx, id) { return !isBlocked(nx) || COPIA_RE.test(String(id || '')) || _libres.has(String(id || '')); }
+export function puedeSalir(nx, id) { if (cierreMarca()) return false; /* cuenta cerrada aquí: queda pendiente */ return !isBlocked(nx) || COPIA_RE.test(String(id || '')) || _libres.has(String(id || '')); }
 // ¿Un archivo 1 a 1 para alguien a quien ahora no le sale nada? (lo que solo pasa por él y los respaldos, sí)
 export function archivoMudo(nx, id, meta) { var m = meta || {}; return !m.fwd && !/^(fenix|gavbig)$/.test(m.type || '') && !puedeSalir(nx, id); }
 export function sinSalida() { return Promise.reject(Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' })); } // i18n-ok: error interno
