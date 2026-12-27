@@ -16,7 +16,7 @@
  * desatasco (resync.js) la reenvía desde ahí. Sin copia, ese mensaje de grupo se perdía para él.
  */
 import { corta } from './corta.js'; // F-167
-import { vaultDeleteMessage, vaultPatchMessage } from '../vault/vault_manager.js';
+import { vaultDeleteMessage, vaultLoadMessages, vaultPatchMessage } from '../vault/vault_manager.js'; import { faltaArchivo, horaDeId } from './leidos_repite.js';
 import { _failStatus, _isBLEContact } from './ble_helpers.js';
 import { vaultContactosLeidos } from '../vault/vault_contacts.js'; import { retGuarda } from './rx_retenidos.js';
 import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
@@ -110,7 +110,7 @@ export class Groups {
     var self = this;
     if (typeof self.miembroDe === 'function') window.NEXO_miembroDe = function(nx) { return self.miembroDe(nx); }; // F-84 (e2e_proto)
     this.ready = this._load().then(function() { if (typeof self._photosLoad === 'function') self._photosLoad(); });
-    window.addEventListener('nexo:ble:ackStatus', function(e) { var d = e && e.detail; if (d && d.msgId) self._onMemberStatus(d.msgId, d.status); });
+    window.addEventListener('nexo:ble:ackStatus', function(e) { var d = e && e.detail; if (d && d.msgId) self._onMemberStatus(d.msgId, d.status, d.desde); });
   }
 
   // 07-12 (pérdida de datos): ANTES, si la lista no se podía LEER (Keystore aún no listo, E/S) o no era JSON, se seguía con la lista vacía
@@ -460,7 +460,7 @@ export class Groups {
   }
 
   // Estado de la copia de un miembro → estado de la burbuja del grupo (el menor de todos)
-  _onMemberStatus(wid, status) {
+  _onMemberStatus(wid, status, desde) {
     var mm = /^(gm[0-9a-z]+)_([0-9a-z]{8})$/.exec(String(wid || ''));
     if (!mm || !this.st[mm[1]] || !(status in STATUS_RANK)) return;
     var per = this.st[mm[1]].m, gid = this.st[mm[1]].g, nx = 'nx' + mm[2];
@@ -476,12 +476,19 @@ export class Groups {
     // L6 F31c / P-32c (16-12): un miembro en «fallido» es terminal para un reintento viejo (sent/pending/sending); solo un acuse real lo corrige
     if (per[nx] === 'failed' && (STATUS_RANK[status] || 0) < STATUS_RANK.delivered) return;
     per[nx] = status;
+    var antes = status === 'read' ? this._leidosAntes(mm[1], nx, desde) : []; // F-223
     // Ya le llegó: la copia oculta de su chat sobra (con fotos o archivos ocuparía el tamaño una vez por miembro).
     // 3071: un sobre pequeño se guarda hasta que lo lee (o 6 h, _sweepKept): su ✓✓ pudo darlo su nativo sin poder descifrarlo
     var kept = !!this.st[mm[1]].k;
     if (STATUS_RANK[status] >= STATUS_RANK.delivered && (!kept || status === 'read')) vaultDeleteMessage(nx, wid).catch(function() {});
     else if (kept && STATUS_RANK[status] >= STATUS_RANK.delivered) vaultPatchMessage(nx, wid, { status: status }).catch(function() {});
     this._sweepKept();
+    this._save();
+    this._pintaEstado(mm[1]);
+    antes.forEach(this._pintaEstado, this);
+  }
+  _pintaEstado(id) {
+    var gid = this.st[id].g, per = this.st[id].m;
     // #131: la burbuja del grupo muestra el MEJOR progreso común, como WhatsApp — NO el mínimo crudo (un miembro
     // inalcanzable, atascado en 'sending'/'pending'/'failed', dejaba la burbuja en ○ aunque a otro ya le hubiera llegado).
     // ✓✓ (entregado) solo cuando TODOS confirman; ✓ (enviado) en cuanto salió para alguien; ○/⏳ solo mientras no ha
@@ -495,8 +502,29 @@ export class Groups {
     else if (all.some(function(s) { return s === 'sending'; })) min = 'sending';
     else if (all.some(function(s) { return s === 'pending'; })) min = 'pending';
     else min = 'failed';
-    this._save();
-    _emit('nexo:groups:status', { msgId: mm[1], gid: gid, status: min, per: per });
+    _emit('nexo:groups:status', { msgId: id, gid: gid, status: min, per: per });
+    return min;
+  }
+  // F-223: nx leyó el mío id: también los míos de antes en ese grupo que ya le llegaron (st va en el orden en que los mandé). → los que cambiaron
+  _leidosAntes(id, nx, desde) {
+    var self = this, gid = self.st[id].g, ids = Object.keys(self.st);
+    return ids.slice(0, ids.indexOf(id)).filter(function(x) {
+      var e = self.st[x];
+      if (e.g !== gid || !e.m || e.m[nx] !== 'delivered' || (desde && horaDeId(x) <= desde) || (e.big && e.big[nx] !== 'sent') || faltaArchivo(x, nx)) return false;
+      e.m[nx] = 'read';
+      vaultDeleteMessage(nx, x + '_' + nx.substring(2)).catch(function() {});
+      return true;
+    });
+  }
+  // F-223: los que quedaron mal antes: por miembro, desde el último que leyó. → los que ya leyeron todos
+  reparaVistos(gid) {
+    var self = this, ids = Object.keys(self.st).filter(function(x) { return self.st[x].g === gid && self.st[x].m; }), hechos = {}, vistos = {};
+    ids.slice().reverse().forEach(function(x) { Object.keys(self.st[x].m).forEach(function(nx) {
+      if (self.st[x].m[nx] !== 'read' || vistos[nx]) return;
+      vistos[nx] = 1; self._leidosAntes(x, nx).forEach(function(y) { hechos[y] = 1; });
+    }); });
+    if (Object.keys(hechos).length) self._save();
+    return Object.keys(hechos).filter(function(y) { return self._pintaEstado(y) === 'read'; });
   }
 
   // Lo recibido: sobre de grupo de 'from' → { gid, content } (o null si no vale: remitente o yo fuera del grupo)
@@ -564,6 +592,11 @@ export class Groups {
   }
 
   senderOf(wireId) { return this.senders.get(wireId) || null; }
+  // F-223: de quién es uno recibido; tras reiniciar la app `senders` está vacío y su «leído» no salía: se mira en el chat
+  deQuien(gid, wireId) {
+    var de = this.senderOf(wireId);
+    return de ? Promise.resolve(de) : vaultLoadMessages(gid).then(function(l) { var m = l.filter(function(x) { return !x._own && (x.msgId || x.messageId) === wireId; })[0]; return (m && _nid(m.senderNexoId)) || null; });
+  }
 
   // Cambiar el nombre (desde la cabecera del chat): los demás lo ven con el siguiente mensaje
   rename(id, name) {
@@ -596,6 +629,7 @@ export class Groups {
   }
   bumpUnread(gid) { var g = this.get(gid); if (!g) return 0; g.unreadCount = (g.unreadCount || 0) + 1; this._save(); _emit('nexo:groups', { id: g.id }); return g.unreadCount; }
   clearUnread(gid) { var g = this.get(gid); if (!g || !g.unreadCount) return; g.unreadCount = 0; this._save(); _emit('nexo:groups', { id: g.id }); }
+  ponSinLeer(gid, n) { var g = this.get(gid); if (!g || (g.unreadCount || 0) === n) return false; g.unreadCount = n; this._save(); _emit('nexo:groups', { id: g.id }); return true; } // F-223
   unreadList() { return this.all().filter(function(g) { return g.unreadCount > 0; }).map(function(g) { return { chatId: g.id, count: g.unreadCount }; }); }
 
   // Nombre corto de un miembro (contacto guardado o su NEXO ID)

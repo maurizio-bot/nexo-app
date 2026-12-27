@@ -29,7 +29,7 @@ import { vaultAppendMessage, vaultChatUnreadable, vaultHydrateAttachments, vault
 import { _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
 import { dudaDe, dudaFuera } from './hist_duda.js'; // SEG-F
-import { pintaQuitado } from './tope_chat.js'; import { alVerlo, vigilaVisto } from './visto_archivo.js'; import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
+import { pintaQuitado } from './tope_chat.js'; import { reparaLeidos } from './leidos_repite.js'; import { alVerlo, vigilaVisto } from './visto_archivo.js'; import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
 import { chatLayoutNow, chatLayoutSchedule, chatLayoutHold } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
 import { armEnvio, envioProgress, setEnvioLayout } from './envio_estado.js'; // dueño 07-12: el envio en vez de «Reintentar»
 import { paintRejected } from './group_reject.js'; // dueño 05-12: «No se entregó» en grupos de solo administradores
@@ -235,7 +235,7 @@ export async function _loadPersistedMessages() {
 // buscar y el envío). Se repinta la última página (deduplicada por msgId → no duplica) por si la cola iba algo atrás.
 async function _loadFullHistory(contactId, alreadyPainted) {
   try {
-    var all = await vaultLoadMessages(contactId);
+    var all = await reparaLeidos(contactId, await vaultLoadMessages(contactId)); // F-223
     if (_normId(_getCurrentContactId()) !== _normId(contactId)) return;
     // A2 (07-12): historial que aún no se pudo leer del teléfono: se dice (no es un chat vacío); al poder leerlo se repinta solo
     if (vaultChatUnreadable(contactId)) _showInfoToast(t('chat_unreadable', 'Aún no se pudo leer el historial de este chat. No se borró nada: se vuelve a intentar solo.'), 5000);
