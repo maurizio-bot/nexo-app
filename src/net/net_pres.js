@@ -7,7 +7,8 @@ import { p256 } from '@noble/curves/nist.js';
 import { e2eSign } from '../vault/e2e_crypto.js';
 import { e1Retired } from '../vault/e2e_proto.js'; // P5·S5 (#13): tras el corte del protocolo 1, presencia solo firmada
 import { isBlocked } from '../ui/bloqueo.js';
-import { _netHeldNx } from '../ui/ble_helpers.js';
+import { _netHeldNx, _getBLEContacts } from '../ui/ble_helpers.js';
+import { COMUN_MS, cuentaComunes, marcas } from '../core/senal/comun.js'; // F-104
 // Métodos de NetLink: AVISO DE PRESENCIA (docs/PRESENCIA_RELES.md, aprobado por el dueño 06-12; diag. S24 3229: 465 saludos/h de un
 // teléfono, relés «too many gift wraps», textos 173 s «en espera»). Antes «estoy en línea» era UN saludo por contacto (a todos al
 // volver, cada minuto a los en línea y contestando cada saludo): los sobres crecían con la lista. Ahora es UN aviso por persona:
@@ -77,6 +78,8 @@ export const netPres = {
     // SEG-2: su llave de presencia solo por sobres de pareja (o.ps = llegó en un aviso de presencia: nunca la cambia)
     if (!o.ps && typeof o.pk === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(o.pk)) {
       var pp = st.peerPres || (st.peerPres = {});
+      var pc = st.peerPresC || (st.peerPresC = {}), ya = Date.now(); // F-104: cuándo supe que esta es su llave de ahora (al guardar, como mucho una vez por hora)
+      if (pp[nx] !== o.pk || !(ya - pc[nx] < 3600000 && ya >= pc[nx])) { pc[nx] = ya; ch = true; }
       if (pp[nx] !== o.pk) { pp[nx] = o.pk; ch = true; this._tagSig = ''; console.log('[NET] ' + nx + ': tengo su llave de presencia'); } // i18n-ok: registro
     }
     // su copia de MI llave falta o no es la de ahora (saludonuevo.js: si mi saludo le llegaba antes que el suyo a mí, me tenía por «pv»,
@@ -85,6 +88,22 @@ export const netPres = {
     if (falta && st.presSent && st.presSent[nx]) { delete st.presSent[nx]; ch = true; }
     if (ch) this._saveState();
     return falta;
+  },
+  // F-104: las llaves de mis contactos (menos `fuera` y los bloqueados). ahora = solo las comprobadas hace poco: su llave misma, o un aviso suyo que se abrió con ella
+  _comunLlaves(fuera, ahora) {
+    var st = this.state || {}, pp = st.peerPres || {}, pc = st.peerPresC || {}, pt = st.peerPresT || {}, no = _nid(fuera);
+    return _getBLEContacts().map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).filter(function(nx) {
+      return pp[nx] && nx !== no && !isBlocked(nx) && (!ahora || ahora - Math.max(pc[nx] || 0, pt[nx] || 0) < COMUN_MS);
+    }).map(function(nx) { return pp[nx]; });
+  },
+  // Las que van en mi solicitud a `para`
+  comunMarcas(para, ts) { try { return marcas(this._comunLlaves(para, 0), this.me(), _nid(para), ts); } catch (e) { return ''; } },
+  // Contactos en común con quien mandó la solicitud `e` de la bandeja (se rehace cada vez: una llave nueva deja de contar en cuanto llega).
+  // null = no se dice: no trae marcas, o tengo menos de 3 contactos y el número señalaría a uno
+  comunDe(e) {
+    if (!e || !e.mc || !this.state) return null;
+    var mios = _getBLEContacts().filter(function(c) { var nx = _nid(c.nexoId || c.deviceUUID); return nx !== _nid(e.id) && !isBlocked(nx); });
+    return mios.length < 3 ? null : cuentaComunes(e.mc.d, this._comunLlaves(e.id, Date.now()), _nid(e.id), this.me(), e.mc.ts);
   },
   // Firmantes de los avisos de mis contactos (ventana actual, anterior y siguiente: relojes algo distintos) → nx
   _presAuthors(cs) {
@@ -171,6 +190,7 @@ export const netPres = {
     }, dilo = function() {
       console.log('[NET] Llave de presencia nueva'); // i18n-ok: registro
       if (self.state && self.state.presV === 1) self._presPublish(1, 'llave nueva', true).catch(function() {});
+      self._presReparte();
     };
     window.addEventListener('nexo:ble:contactRemoved', function(e) {
       var nx = _nid(e && e.detail && e.detail.nexoId), st = self.state || {};
@@ -179,6 +199,7 @@ export const netPres = {
       if (st.peerPv) delete st.peerPv[nx];
       if (st.peerPi) delete st.peerPi[nx];
       if (st.peerPresT) delete st.peerPresT[nx]; // 3248 (F2-V7)
+      if (st.peerPresC) delete st.peerPresC[nx];
       llaveNueva();
       try { if (typeof self.wakeRevoke === 'function') self.wakeRevoke(nx); } catch (eR) {} // SEG-1: su boleto del toque deja de valer
       dilo();
@@ -193,6 +214,20 @@ export const netPres = {
       var pk = self.ble && self.ble._outboxPk; // lo ya preparado para él llevaba el boleto retirado: se prepara de nuevo si se desbloquea
       if (pk && typeof pk.forEach === 'function') pk.forEach(function(it, id) { if (it && _nid(it.nx) === _nid(d.id)) pk.delete(id); });
     });
+  },
+  // F-104: la llave nueva, a los contactos que están en línea: a quien sabe de presencia ya no se le saluda uno a uno y no la tenía hasta
+  // escribirnos (me perdía de vista, y me seguía contando en común con quien acabo de quitar). Uno cada 1,5 s: los relés frenan las ráfagas
+  _presReparte() {
+    var self = this, l = [];
+    this.peers.forEach(function(p, nx) { if (p.up && !isBlocked(nx)) l.push(nx); });
+    if (this._reparteT) clearTimeout(this._reparteT);
+    (function sig() {
+      self._reparteT = null;
+      while (l.length && self.state && (self.state.presSent || {})[l[0]] === self._presKey().kid) l.shift(); // ya la tiene: le salió algo entretanto
+      if (!l.length) return;
+      self._hello(l.shift());
+      if (l.length) self._reparteT = setTimeout(sig, 1500);
+    })();
   },
   // Del latido: a la vista, uno cada 100 s
   // y en cuanto cambia algo de lo que dice (net.js --tor: mi onion iba en el saludo de cada minuto; sin él, el contacto no la sabía y

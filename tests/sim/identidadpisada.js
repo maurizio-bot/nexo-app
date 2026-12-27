@@ -50,7 +50,7 @@ const ID = 'nexo_e2e_identity.json', RAT = 'nexo_ratchet.json';
   let n = 0;
   async function app() {
     const dir = path.join(tmp, 'a' + (++n)); fs.mkdirSync(dir);
-    fs.writeFileSync(path.join(dir, 'e2e_crypto.mjs'), fs.readFileSync(path.join(SRC, 'e2e_crypto.js')));
+    fs.writeFileSync(path.join(dir, 'e2e_crypto.mjs'), fs.readFileSync(path.join(SRC, 'e2e_crypto.js'), 'utf8').replace(/'(\.\.\/[^']+\.js)'/g, (_, f) => "'" + pathToFileURL(path.join(SRC, f)).href + "'"));
     fs.writeFileSync(path.join(dir, 'e2e_ratchet.mjs'), fs.readFileSync(path.join(SRC, 'e2e_ratchet.js'), 'utf8')
       .replace("'./e2e_crypto.js'", "'./e2e_crypto.mjs'").replace("'@noble/post-quantum/ml-kem.js'", "'" + MLKEM + "'"));
     const c = await import(pathToFileURL(path.join(dir, 'e2e_crypto.mjs')).href);
