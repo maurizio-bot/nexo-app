@@ -132,8 +132,11 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
     const s = await c.suelto(); c.net._oidaPregunta = (function (f) { return function (x) { const v = f.call(this, x); if (x) pide.suelta = true; return v; }; })(c.net._oidaPregunta);
     const ahora = Math.floor(Date.now() / 1000), oido = {}; c.net.relays.forEach((x) => { oido[x.url] = Date.now(); c.net.state.seenBy[x.url] = c.net.state.seenBy[x.url] || Date.now() - 600000; }); c.net.state.lastSeen = c.net.state.lastSeen || Date.now() - 600000;
     window.Capacitor.Plugins.NexoBLE.netBgDrain = async () => ({ events: [], oido }); pide.length = 0; c.net._oidaManda('un archivo'); const abre = await espera(c.suscrita, 10000), corto = pide.slice();
+    // mientras, uno con el reloj 90 s atrás: a la app su relé no se lo da; lo oyó el teléfono y entra una vez
+    const entra = [], on = c.net._onEvent; c.net._onEvent = async (e) => { entra.push(e.id); }; const evs = [{ id: 'tarde', created_at: ahora - 90 }]; window.Capacitor.Plugins.NexoBLE.netBgDrain = async () => ({ events: evs.splice(0), oido });
+    c.nat.nuevo(); await espera(() => entra.length > 0, 3000); await sleep(200); const tarde = entra.join() === 'tarde'; c.net._onEvent = on;
     pide.length = 0; c.nat.listos = 1; c.nat.dice(); await espera(() => pide.length >= 3, 5000);
-    r.S17_pasos = [s, abre, corto.length === 3 && corto.every((x) => x >= ahora - 45), pide.suelta === true, pide.length === 3 && pide.every((x) => x <= ahora - 110)]; r.S17_desde = [corto.map((x) => x - ahora), pide.map((x) => x - ahora)];
+    r.S17_pasos = [s, abre, corto.length === 3 && corto.every((x) => x >= ahora - 45), pide.suelta === true, pide.length === 3 && pide.every((x) => x <= ahora - 110), tarde]; r.S17_desde = [corto.map((x) => x - ahora), pide.map((x) => x - ahora)];
     return r.S17_pasos.every(Boolean);
   });
   const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
