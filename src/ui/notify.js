@@ -31,7 +31,7 @@ function _pantalla() {
   if (!mc || document.getElementById('nexo-lock')) return null;
   var els = new Map(), ult = null, sinMaqueta = !document.documentElement.clientHeight, fondo = 0;
   mc.querySelectorAll('.message[data-msg-id]').forEach(function(e) { if (!e.classList.contains('own')) { els.set(e.dataset.msgId, e); ult = e; } });
-  if (!ult) return null;
+  if (!ult && !mc.children.length) return null; // sin nada recibido dibujado, pero ya pintado (solo lo mío o avisos): lo sin leer es de lo que no se dibuja
   if (!sinMaqueta) {
     var c = mc.getBoundingClientRect(), barra = document.getElementById('input-area'), b = barra && barra.getBoundingClientRect(), x = c.left + c.width / 2;
     fondo = Math.min(c.bottom, b && b.height > 0 ? b.top : c.bottom); // la barra de escribir tapa el final
@@ -39,7 +39,7 @@ function _pantalla() {
     if (typeof document.elementFromPoint === 'function' && ![0.2, 0.5, 0.8].some(function(k) { var h = document.elementFromPoint(x, c.top + (fondo - c.top) * k); return !!h && mc.contains(h); })) return null;
   }
   var ve = function(e) { if (sinMaqueta) return true; var r = e.getBoundingClientRect(); return r.top + Math.min(r.height / 2, 60) <= fondo; };
-  return { abajo: ve(ult), ve: function(id) { var e = els.get(String(id).replace(/#cita$/, '')); return e ? ve(e) : undefined; }, alto: function(id) { var e = els.get(String(id).replace(/#cita$/, '')); return e ? Array.prototype.indexOf.call(mc.children, e) : -1; } };
+  return { abajo: !ult || ve(ult), ve: function(id) { var e = els.get(String(id).replace(/#cita$/, '')); return e ? ve(e) : undefined; }, alto: function(id) { var e = els.get(String(id).replace(/#cita$/, '')); return e ? Array.prototype.indexOf.call(mc.children, e) : -1; } };
 }
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
