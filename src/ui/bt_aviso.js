@@ -9,7 +9,7 @@
  * F-207 (dueño 26-12): EL LETRERO DE LA LISTA («Enciende el Bluetooth para hablar con teléfonos cercanos»), TAMBIÉN EN EL CHAT. Con el
  * Bluetooth apagado y (sin internet, o con un mensaje mío a ese contacto sin ✓✓ pasado el margen de siempre, _calAckWaitMs) sale arriba del
  * chat, con el mismo aspecto (.nx-aviso-warn). No flota: ocupa su sitio entre la cabecera y los mensajes, así no tapa nada. Se queda hasta
- * que se encienda o la persona lo cierre (cerrado, no vuelve en esa visita). El estado ya se sabe (_btOffLogged): no se escanea para esto.
+ * que se encienda, la persona lo cierre (cerrado, no vuelve en esa visita) o lo que esperaba llegue (✓✓, dueño 27-12: se quita solo). El estado ya se sabe (_btOffLogged): no se escanea para esto.
  * En un grupo sale solo sin internet; en «Notas» nunca. Prueba: tests/sim/btchat.js.
  */
 import { t } from './i18n.js';
@@ -123,7 +123,7 @@ export function btChatMira(bi) {
   if (!bi._btOffLogged || isBlocked(c.nx)) { _quitaDelChat(); return false; } // a un bloqueado no se le puede hablar: nada que encender para él
   if (c.cerrado) return false;
   if (document.getElementById('nx-btchat')) return true;
-  if (bi._sinInternet()) { _ponEnChat(bi); return true; }
+  if (bi._sinInternet() && !c.llego) { _ponEnChat(bi); return true; } // ya le llegó por otro camino (Wi-Fi): solo si algo vuelve a no llegar
   if (c.grupo || c.reloj) return false;
   // con internet: solo si algo mío para este contacto no le está llegando; si aún es reciente, se vuelve a mirar al cumplirse el margen
   bi._pendingAgeOf(c.nx).then(function(edad) {
@@ -133,6 +133,17 @@ export function btChatMira(bi) {
     c.reloj = setTimeout(function() { c.reloj = 0; if (_chat === c) btChatMira(bi); }, falta + 50);
   });
   return false;
+}
+
+/** Dueño 27-12: en cuanto mi mensaje llega (✓✓) y no queda otro esperando de más, el letrero se quita solo. */
+function _alLlegar(bi) {
+  var c = _chat;
+  if (!c || c.grupo || !document.getElementById('nx-btchat')) return;
+  bi._pendingAgeOf(c.nx).then(function(edad) {
+    if (_chat !== c || edad >= bi._calAckWaitMs()) return;
+    c.llego = true; _quitaDelChat();
+    btChatMira(bi); // uno recién mandado: se vuelve a mirar al cumplirse su margen
+  });
 }
 
 /** El contacto del chat abierto (para buscarlo a él al encenderse), o '' */
@@ -149,6 +160,10 @@ export function btChatInstall(bi) {
   });
   window.addEventListener('nexo:ble:closeChat', _sal);
   window.addEventListener('nexo:block', function() { btChatMira(bi); }); // bloquear o desbloquear con su chat abierto
+  window.addEventListener('nexo:ble:ackStatus', function(e) { // 0,4 s: el ✓✓ ya guardado; 3 s: si el guardado tardó
+    var st = e && e.detail && e.detail.status;
+    if ((st === 'delivered' || st === 'read') && document.getElementById('nx-btchat')) [400, 3000].forEach(function(ms) { setTimeout(function() { _alLlegar(bi); }, ms); });
+  });
   window.addEventListener('nexo:msg:sent', function() { setTimeout(function() { btChatMira(bi); }, bi._calAckWaitMs() + 100); }); // ya guardado y con su margen cumplido
 }
 function _sal() { if (_chat) clearTimeout(_chat.reloj); _chat = null; _quitaDelChat(); }

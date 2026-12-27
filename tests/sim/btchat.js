@@ -6,6 +6,7 @@
 //  C2  un texto que no llega (los relés caen, el teléfono no sabe que se quedó sin internet): sale el letrero en el chat;
 //  C3  arriba y centrado, sin tapar cabecera, llamada, mensajes ni la caja de escribir; botones «Activar Bluetooth» y «Cerrar», sin ✕;
 //  C4  se queda (más de los 7 s del corto); «Cerrar» lo quita y no vuelve en esa visita aunque otro texto no salga; al volver a entrar, sí;
+//  C10 (dueño 27-12) vuelven los relés y lo que esperaba llega (✓✓): se quita solo, sin tocar nada y sin salir del chat; otro que no llegue lo saca otra vez;
 //  C5  sin internet sale nada más entrar y no dice que «por internet sigues conectado»; ni en el letrero de la lista;
 //  C6  «Activar Bluetooth» abre el diálogo de Android; al encenderse se va solo, busca y lo pendiente le llega a B por Bluetooth;
 //  C7  dentro del chat y sin internet, apagarlo lo saca al momento y sin el corto encima; encenderlo desde los ajustes rápidos lo quita y
@@ -115,6 +116,17 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   await sale(A); await sleep(500); await entra(A);
   r.C4_otra_visita = await hasta(() => hay(A), 3000);
 
+  // ---- C10: llega por internet con el Bluetooth aún apagado: se quita solo ----
+  const puerto = (u) => Number(new URL(u).port);
+  await r1.start(puerto(RELAYS[0])); await r2.start(puerto(RELAYS[1]));
+  r.C10_llega = await hasta(() => A.evaluate((x) => { window.bleInterface.net.tick(); return window.bleInterface._pendingAgeOf(x).then((e) => e < 0); }, idB), 60000);
+  r.C10_llego_a_B = (await llego(B, idA, 'Llego en diez minutos')) && (await llego(B, idA, 'Ya salí'));
+  r.C10_se_quita = await hasta(async () => !(await hay(A)), 4500);
+  r.C10_sigue_apagado = nA.btOff === true;
+  await r1.stop(); await r2.stop();
+  await manda(A, 'Compra pan');
+  r.C10_vuelve = r.C10_se_quita && await hasta(() => hay(A), 12000);
+
   // ---- C5: sin internet, nada más entrar ----
   await sale(A); nA.setNetwork('none'); await sleep(500);
   r.C5_fuera_del_chat = await A.evaluate(() => !document.getElementById('nx-btchat'));
@@ -127,7 +139,7 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   r.C6_dialogo = await hasta(() => nA.btEnableAsked === 1, 2000);
   r.C6_se_va = r.C5_sale && await hasta(async () => !(await hay(A)), 1500);
   if (nA.btOff) nA.setBt(true); // (sin el arreglo no hay botón que lo encienda: que lo demás se pueda medir)
-  r.C6_llega = await hasta(async () => (await llego(B, idA, 'Llego en diez minutos')) && (await llego(B, idA, 'Ya salí')), 40000);
+  r.C6_llega = await hasta(async () => llego(B, idA, 'Compra pan'), 40000);
 
   // ---- C7: se apaga estando dentro ----
   r.C7_enlazados = await hasta(() => listo(A, idB), 30000);
