@@ -7,10 +7,15 @@
 //  C8 internet no directo: VP8 · C9 este teléfono no comprime por chip: no lo anuncia · C10 línea «Vídeo por formato» con la corriente de cada uno
 //  C11 registro: una tanda por minuto; si algo cambia, al momento; el estado 'c' sigue cada 5 s
 // Uso: node chipvideo.js [dir_build]
+// Con «pantalla» (node chipvideo.js <dir_build> pantalla): el chip apagado (como sale en la app) y los turnos de 2 min comparan la pantalla normal con
+// la de 60 Hz, solo con la videollamada a la vista:
+//  P1 sin chip: no se anuncia y todo VP8 · P2 normal, 60 Hz a los 2 min y normal a los 4 · P3 minimizada, en la ventanita, detrás o sin cámara: se
+//  suelta al momento, no se mide, y vuelve · P4 al colgar se suelta · P5 la línea · P6 el teléfono no la acepta: se pide una vez y se dice
+//  P7 la acepta pero sigue a 120: no se cuenta y se dice · P8 sin la función en el nativo: nada
 'use strict';
 const { importSrc } = require('./srcmod');
 const { webcrypto } = require('crypto');
-const olog = console.log;
+const olog = console.log, PANTALLA = process.argv.includes('pantalla'); if (!PANTALLA) global.NEXO_CHIP = true; // el chip va apagado en la app: aquí se sigue probando entero
 // ── Reloj falso ──
 let ahora = 1_700_000_000_000, nT = 1; const cola = new Map();
 Date.now = () => ahora;
@@ -64,9 +69,11 @@ class VDec {
   static isConfigSupported(c) { return Promise.resolve({ supported: !h264(c) || S.chipDec }); }
 }
 const poner = (k, v) => Object.defineProperty(global, k, { value: v, configurable: true, writable: true });
-global.window = global; poner('document', { visibilityState: 'visible', createElement: el, addEventListener() {}, removeEventListener() {} });
+global.window = global; const oye = {}; const marcas = new Set(), pant = { isConnected: true, classList: { contains: (c) => marcas.has(c) } }, avisa = (n) => (oye[n] || []).slice().forEach((f) => f({ type: n }));
+const pon1 = (n, f) => { (oye[n] = oye[n] || []).push(f); }, quita1 = (n, f) => { oye[n] = (oye[n] || []).filter((x) => x !== f); };
+poner('document', { visibilityState: 'visible', createElement: el, getElementById: (i) => (i === 'nexo-call-screen' ? pant : null), documentElement: { classList: { contains: (c) => marcas.has(c) } }, addEventListener: pon1, removeEventListener: quita1 });
 poner('navigator', { mediaDevices: { getUserMedia: (c) => Promise.resolve(new Flujo([].concat(c.audio ? [new Pista('audio')] : [], c.video ? [new Pista('video')] : []))) } });
-global.addEventListener = () => {}; global.removeEventListener = () => {}; global.dispatchEvent = () => true;
+global.addEventListener = pon1; global.removeEventListener = quita1; global.dispatchEvent = () => true;
 poner('CustomEvent', class { constructor(t, i) { this.type = t; this.detail = i && i.detail; } }); global.MediaStream = Flujo;
 global.VideoEncoder = VEnc; global.VideoDecoder = VDec; global.VideoFrame = class { close() {} }; global.EncodedVideoChunk = class { constructor(i) { Object.assign(this, i); } };
 global.Image = class { set src(v) { this.naturalWidth = 1080; this.naturalHeight = 2340; pon(() => this.onload(), 1); } };
@@ -76,6 +83,11 @@ const mem = {}; poner('localStorage', { getItem: (k) => (k in mem ? mem[k] : nul
 let lecturas = [];
 const ultFmt = () => { const e = encs.filter((x) => x.state === 'configured').pop(); return e && h264(e.c) ? 1 : 0; };
 global.Capacitor = { Plugins: { NexoBLE: { getPowerStatus: (o) => { if (o && o.corriente) { lecturas.push(ahora); return Promise.resolve({ charging: false, ua: S.ua[ultFmt()], temp: 30 + lecturas.length / 100 }); } return Promise.resolve({ level: 60, charging: false, temp: 30, thermal: S.termico }); } } } };
+// La pantalla del teléfono: 120 Hz y, si la app se lo pide y la acepta, 60 (gasta menos)
+const P = { hz: 120, pide: [], no: '', sorda: false };
+if (PANTALLA) { const b = global.Capacitor.Plugins.NexoBLE;
+  b.callHz = (o) => { P.pide.push([ahora, o.hz]); if (o.hz && P.no) return Promise.resolve({ ok: false, por: P.no }); P.hz = o.hz && !P.sorda ? 60 : 120; return Promise.resolve({ ok: true }); };
+  b.getPowerStatus = (o) => { if (o && o.corriente) { lecturas.push(ahora); return Promise.resolve({ charging: false, ua: P.hz === 60 ? -700000 : -900000, temp: 30, hz: P.hz }); } return Promise.resolve({ level: 60, charging: false, temp: 30, thermal: 0 }); }; }
 let reg = []; ['log', 'warn'].forEach((k) => { console[k] = (...a) => { reg.push([ahora, a.join(' ')]); }; });
 global.setTimeout = (f, ms) => pon(f, ms); global.setInterval = (f, ms) => pon(f, ms, Math.max(1, ms)); global.clearTimeout = global.clearInterval = (id) => { cola.delete(id); };
 
@@ -107,6 +119,36 @@ global.setTimeout = (f, ms) => pon(f, ms); global.setInterval = (f, ms) => pon(f
   const bytes = (t, d, h) => [...new Set(t.v.filter((x) => x[0] >= d && x[0] < h).map((x) => x[1]))].sort().join();
   const de16 = (c) => c.width % 16 === 0 && c.height % 16 === 0;
   const dice = (re) => reg.filter((l) => re.test(l[1])).map((l) => l[1]);
+  if (PANTALLA) {
+    try {
+      // las órdenes de los dos teléfonos van a la misma pantalla de mentira: se miran las distintas, en orden
+      const ord = (d) => P.pide.filter((x) => x[0] >= d).map((x) => x[1]).filter((x, i, l) => !i || x !== l[i - 1]).join(), nueva = () => { P.pide = []; P.hz = 120; P.no = ''; P.sorda = false; marcas.clear(); document.visibilityState = 'visible'; };
+      const linea = () => dice(/Pantalla por turnos/);
+      let L = await llama(), t0 = L.A.calls.call.startedAt; await pasa(110000);
+      ok('P1_sin_chip', (await M.callCodecs()) === 'ulaw' && chips().length === 0 && /^(0,)?1$/.test(bytes(L.A, 0, ahora)) && L.A.v.length > 1000, [await M.callCodecs(), chips().length]);
+      ok('P2a_empieza_normal', P.pide.length === 0, P.pide);
+      await pasa(20000); ok('P2b_a_los_2_min_60', P.pide.length === 2 && ord(0) === '60' && P.pide.every((x) => x[0] - t0 >= 119000 && x[0] - t0 <= 122000) /* el otro empezó a contar hasta medio segundo antes */, P.pide.map((x) => [x[0] - t0, x[1]]));
+      // P3: deja de verse de cada manera
+      for (const [k, sale, entra] of [['minimizada', () => { marcas.add('nc-minimized'); avisa('nexo:callMin'); }, () => { marcas.clear(); avisa('nexo:callMin'); }],
+        ['mini', () => marcas.add('nc-appmini'), () => marcas.clear()], ['ventanita', () => marcas.add('nx-pip'), () => marcas.clear()],
+        ['detras', () => { document.visibilityState = 'hidden'; avisa('visibilitychange'); }, () => { document.visibilityState = 'visible'; avisa('visibilitychange'); }],
+        ['sin_camara', () => { L.A.media.camera(false); L.B.media.camera(false); }, () => { L.A.media.camera(true); L.B.media.camera(true); }]]) {
+        const d = ahora; sale(); await pasa(k === 'sin_camara' ? 5000 : 1100); const fuera = ord(d), nl = lecturas.length; await pasa(4000); const lee = lecturas.length - nl; const e = ahora; entra(); await pasa(1500);
+        ok('P3_' + k, fuera === '0' && lee === 0 && ord(e) === '60', [fuera, lee, ord(e)]);
+      }
+      await pasa(t0 + 235000 - ahora); const d2 = ahora; await pasa(10000); ok('P2c_a_los_4_normal', ord(d2) === '0' && P.hz === 120, ord(d2));
+      await pasa(t0 + 400000 - ahora); const d4 = ahora; ok('P4a_colgando_en_60', P.hz === 60, P.hz); await L.cuelga(); await pasa(5000);
+      ok('P4b_al_colgar_se_suelta', ord(d4) === '0' && P.hz === 120, ord(d4)); const n4 = P.pide.length; await pasa(300000); ok('P4c_colgada_no_pide', P.pide.length === n4 && (oye['nexo:callMin'] || []).length === 0, [P.pide.length - n4]);
+      ok('P5_linea', linea().length === 2 && linea().every((x) => /Pantalla por turnos: 60 Hz 700 mAh\/h en \d+,\d min · normal 900 mAh\/h en \d+,\d min \(a 60 Hz gasta 22,2 % menos/.test(x)) && dice(/Vídeo por formato/).length === 0, linea());
+      nueva(); P.no = 'no tiene 60 Hz'; L = await llama(); await pasa(500000); await L.cuelga();
+      ok('P6_no_la_acepta', P.pide.length === 2 && linea().length === 2 && linea().every((x) => /no la acepta: no tiene 60 Hz/.test(x)), [P.pide.length, linea()]);
+      nueva(); P.sorda = true; L = await llama(); await pasa(300000); await L.cuelga();
+      ok('P7_sigue_a_120', linea().length === 2 && linea().every((x) => /60 Hz sin medir/.test(x) && /siguió a 120 Hz/.test(x)), linea());
+      nueva(); delete global.Capacitor.Plugins.NexoBLE.callHz; L = await llama(); await pasa(150000); const viva = L.activos(); await L.cuelga();
+      ok('P8_sin_la_funcion', viva && P.pide.length === 0 && linea().length === 0 && lecturas.length === 0, [viva, linea(), lecturas.length]);
+    } catch (e) { fallos.push('EXC ' + (e && e.stack)); }
+    r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK'; olog('CHIPVIDEO ' + JSON.stringify(r)); process.exit(fallos.length ? 1 : 0);
+  }
   try {
     // C2 primero: los dos nuevos
     let L = await llama(), t0 = L.A.calls.call && L.A.calls.call.startedAt; await pasa(20000);

@@ -314,7 +314,7 @@ internal fun NexoBlePlugin.callScreen(on: Boolean, earpiece: Boolean) {
     act?.runOnUiThread {
         try {
             val f = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-            if (on) act.window.addFlags(f) else act.window.clearFlags(f)
+            if (on) act.window.addFlags(f) else { act.window.clearFlags(f); sueltaHz(act) }
         } catch (e: Exception) { Log.w(TAG, "Pantalla en llamada: ${e.message}") }
     }
     try {
