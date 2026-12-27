@@ -98,11 +98,14 @@ internal class NetBgRele(val url: String) {
     @Synchronized fun hasta(since: Long, now: Long): Long = when {
         base <= 0 -> -1L
         tocado -> base
-        gapConn >= 0 && reto.isNotEmpty() -> if (gapSince >= 0) minOf(gapConn, gapSince) else gapConn
+        gapConn >= 0 && reto.isNotEmpty() && !leeSinFirma() -> if (gapSince >= 0) minOf(gapConn, gapSince) else gapConn
         gapSince >= 0 -> gapSince
         porEose > 0 && now - pedidoAt in 0..60_000L -> -1L // un fin de lo guardado que puede ser de la petición anterior
         else -> ws?.let { minOf(since, it.vida) } ?: -1L
     }
+    /** F-226: los de una clave por conexión (F-170) dejan leer sin identificarse: su fin de lo guardado vale aunque rechacen las demás firmas. Sin esto
+     *  su marca se quedaba en la de la app y, al volver ella, mandaban otra vez todo lo de la noche. */
+    private fun leeSinFirma() = una && !cerrada && !soloAceptadas
     @Synchronized fun debe(desde: Long) { gapSince = if (gapSince < 0) desde else minOf(gapSince, desde); gapAsked = false }
     @Synchronized fun eose() {
         if (porEose > 0) porEose--
@@ -208,6 +211,8 @@ internal class NetBgRele(val url: String) {
         pedidas.forEach { if (vale(it) && at > (oido[it] ?: 0L)) oido[it] = at }
     }
     @Synchronized fun pidio(pubs: Collection<String>) { pedidas = pubs.toSet(); alPedir = aceptadas.toSet(); cerrada = false; porEose++; pedidoAt = System.currentTimeMillis() }
+    /** F-226: sin reto y con la petición en pie, un OK a lo que publico no cambia nada: volver a pedir le hacía mandar todo lo guardado otra vez. */
+    @Synchronized fun yaPidio() = reto.isEmpty() && pedidas.isNotEmpty() && !cerrada
     /** En una conexión que sigue abierta: ya toca pedir alguna de ayer que no se le pidió. */
     @Synchronized fun tocaAyer(pubs: Collection<String>, ayer: Set<String>) = pubs.any { it in ayer && it !in pedidas }
     /** Una etiqueta de ayer que a este relé no le toca aún (la que ya se le firmó o se le pidió en esta conexión se queda). */

@@ -165,7 +165,7 @@ class WsClient(
         }
     }
 
-    fun send(text: String): Boolean = open && chico(0x1, text.toByteArray(Charsets.UTF_8))
+    fun send(text: String): Boolean = open && chico(0x1, text.toByteArray(Charsets.UTF_8)).also { if (it) causa?.let { c -> CuentaRed.shared.sale(c, text) } }
     fun ping(): Boolean = open && chico(0x9, ByteArray(0))
     private fun chico(op: Int, b: ByteArray): Boolean = cola.chico(op, b) ?: frame(op, b)
     // F-102: algo grande ([de] = su id), con un latido detrás para saber cuándo lo tiene el relé (WsCarga)
@@ -173,7 +173,7 @@ class WsClient(
     /** ¿Tiene algo grande sin llegar? (un texto va mejor por otra) */
     internal val ocupada get() = cola.ocupada()
     /** [lee] lo da cuando le toca salir (null = ya no hace falta): lo que espera su turno no ocupa memoria. */
-    internal fun sendGrande(de: String, bytes: Int, lee: () -> String?): Boolean = open && cola.grande(de, bytes) { lee()?.toByteArray(Charsets.UTF_8) }
+    internal fun sendGrande(de: String, bytes: Int, lee: () -> String?): Boolean = open && cola.grande(de, bytes) { lee()?.also { t -> causa?.let { c -> CuentaRed.shared.sale(c, t) } }?.toByteArray(Charsets.UTF_8) }
     internal fun sigue(de: String, t: Long): Boolean = open && (carga.sigue(de, t) || (cola.espera(de) && carga.saliendo(t)))
     internal fun sube(t: Long): Boolean = open && carga.sube(t)
     /** F-102: los sobres que aún hacían cola detrás de lo grande, para que salgan por la conexión que la releva. [cierra]: por aquí ya no entra ninguno más. */

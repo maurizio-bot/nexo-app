@@ -18,6 +18,10 @@ class NetBgOidoTest {
         assertEquals(-1L, r.hasta(since, System.currentTimeMillis()), "falta el de la segunda"); r.eose(); assertEquals(since, r.hasta(since, System.currentTimeMillis())) }
     @Test fun identificandoseNoSeDaPorOido() { val r = rele(); r.nuevoReto("reto"); r.firmada("t1", "ev1", ahora); r.pideYaCaba(); assertEquals(base, r.hasta(since, ahora), "dijo «no hay más» sin haber aceptado la etiqueta")
         assertTrue(r.authContesta("ev1", true)); r.pideYaCaba(); assertEquals(since, r.hasta(since, ahora), "ya aceptada y pedida otra vez") }
+    // F-226: nos.lol y nostr.mom (F-170) aceptan una clave por conexión y dejan leer sin ninguna: rechazar las demás no quita lo ya oído
+    @Test fun elDeUnaClavePorConexionTambienSeDaPorOido() { val r = rele(); r.nuevoReto("reto"); r.firmada("t1", "ev1", ahora); r.firmada("t2", "ev2", ahora); assertFalse(r.authContesta("ev1", true)); r.repide = true
+        assertTrue(r.authContesta("ev2", false, "auth failed: already authenticated as different pubkey")); r.pideYaCaba(listOf("t1", "t2")); assertEquals(since, r.hasta(since, ahora))
+        r.cerro("auth-required: x"); assertTrue(r.hasta(since, ahora) <= base, "si cierra la petición, no") }
     @Test fun unaEtiquetaQueGanaAMediasNoSeDaPorOida() { val r = rele(); r.pideYaCaba(); r.quiere(listOf("t1", "t2"), ahora); assertEquals(base, r.hasta(since, ahora))
         val s = rele(); s.pideYaCaba(); s.toca(); assertEquals(base, s.hasta(since, ahora), "un contacto nuevo") }
     @Test fun lasDelDiaNuevoSePidenDesdeLaMedianoche() { val r = rele(); r.pideYaCaba(); val man = ahora + 86_400_000L; r.margen = 120_000; r.quiere(listOf("t1", "t2"), man)

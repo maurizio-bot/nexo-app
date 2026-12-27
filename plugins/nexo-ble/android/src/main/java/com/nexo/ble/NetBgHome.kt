@@ -69,7 +69,7 @@ object NetBgHome {
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },
         { json -> saveOutbox(app, json) }, { url, token -> wakePost(app, url, token) }, { reportNoInternet(app); NetDatosHome.sospecha(app, "ningún relé abre o un mensaje no sale") },
-        { id, json -> saveBlob(app, id, json) }).also { watchNet(app, it); it.escucha.alCambiar = ::escuchaCambio; it.escucha.alGuardar = ::escuchaGuardo; it.onRelayOpen = { relayOpened() }; it.onSobre = { nx, name, id, g, v, p -> avisa(app, nx, name, id, false, g, v, p) }; it.onParte = { nx, p -> largos.llega(nx, p)?.let { e -> AvisoLector.largo(app, nx, e.msgId, e.grupo, true) { e.paquete } } }; it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)); bigFiles(app, it) } } // 3336; 03-12 keep
+        { id, json -> saveBlob(app, id, json) }).also { oidoDisco(app, it); watchNet(app, it); it.escucha.alCambiar = ::escuchaCambio; it.escucha.alGuardar = ::escuchaGuardo; it.onRelayOpen = { relayOpened() }; it.onSobre = { nx, name, id, g, v, p -> avisa(app, nx, name, id, false, g, v, p) }; it.onParte = { nx, p -> largos.llega(nx, p)?.let { e -> AvisoLector.largo(app, nx, e.msgId, e.grupo, true) { e.paquete } } }; it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)); bigFiles(app, it) } } // 3336; 03-12 keep
     // p = el sobre (D-8: su texto, si se puede abrir, va en el aviso)
     private fun avisa(app: Context, nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean, p: String) {
         val h = host()
@@ -78,6 +78,11 @@ object NetBgHome {
             rxWake(app, isCall) // como la app en segundo plano (ronda 2774): despierto para avisar antes de que el teléfono vuelva a dormir (15 s como mucho: F-213)
             notifyMessage(app, nx, name, msgId, isCall, group, video, false, paquete = BgInbox.paqueteDe(p)) { groupName(app, it) } // sin la app no hay chat abierto
         }
+    }
+    /** F-226: hasta dónde oyó cada relé, en disco (cifrado). Si es de otra cuenta, no vale; pasando la cuenta a otro teléfono no se escribe. */
+    private fun oidoDisco(app: Context, bg: NetBg) {
+        bg.oido.guarda = { t -> val p = host(); if (p?.moveFrozen != true) save(app) { (p?.atRest() ?: store(app)).write(NetBgSaved.OIDO_FILE, t); true } }
+        try { val st = host()?.atRest() ?: store(app); NetBgOido.deDisco(st.read(NetBgSaved.OIDO_FILE))?.takeIf { NetBgSaved.sameAccount(it.me, NetBgSaved.accountIdOf(st.read(RestartPolicy.NEXO_ID_FILE))) }?.let { bg.oido.retoma(it) } } catch (e: Throwable) { }
     }
     /** F-85 paso 1: lo medido (relés y red) se guarda para el día; solo nombres de relé y números. */
     private fun medida(app: Context) {
@@ -422,7 +427,7 @@ object NetBgHome {
             if (TorRoute.always) torEnsureForBg(app) { log(app, it) }
             val bg = get(app)
             outAdopted = true
-            NetBgSaved.apply(bg, s) { id -> NetBgSaved.blobFrom(store(app).read(NetBgSaved.blobFile(id))) }
+            NetBgSaved.apply(bg, NetBgSaved.Saved(NetBgOido.alDia(s.cfg, bg.oido.disco()), s.ack, s.out)) { id -> NetBgSaved.blobFrom(store(app).read(NetBgSaved.blobFile(id))) }
             // Las claves del ✓✓ también para el plugin si carga después en este proceso (la app las vuelve a dar al arrancar)
             if (NexoBlePlugin.ackKeys.isEmpty()) { SelloMarcas.desde.putAll(s.desde); OutboxChallenge.nuevos.addAll(s.retos); if (SobreOculto.miembros.isEmpty()) SobreOculto.miembros = s.miembros; NexoBlePlugin.ackKeys.putAll(s.ack) }
             withoutApp = true

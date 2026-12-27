@@ -20,6 +20,7 @@ object NetBgSaved {
     const val ACK_FILE = "nexo_netbg_ack.json"
     /** 3268 (fase 3): la bandeja de salida (NetOutbox.toJson): textos pendientes ya cifrados de punta a punta, para subirlos sin la app. */
     const val OUT_FILE = "nexo_netbg_out.json"
+    const val OIDO_FILE = "nexo_netbg_oido.json" // F-226: hasta dónde oyó la escucha cada relé (NetBgOido.aDisco)
     /**
      * 3281: los trozos (eventos ya firmados y cifrados por la app) de un archivo de la bandeja de salida, un archivo por mensaje. El
      * nombre sale de la huella del id del mensaje (el id no se usa tal cual: no es un nombre de archivo). Empieza por PREFIX: no viaja

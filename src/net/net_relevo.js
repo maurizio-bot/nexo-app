@@ -60,6 +60,8 @@ export const netRelevo = {
       var at = Math.min(Number(oido[u]) || 0, now), mk = Number(m[u]) || 0;
       if (!(at > 0) || !(mk > 0)) return;
       if (falta && at > falta.get(u)) falta.delete(u);
+      // F-226: el relé que limitó mis identificaciones debe lo de su espera (F-33); él empezó a oírlo desde esa misma marca, así que ya no se le debe
+      var r = self.relays.get(u); if (r && r.repFrom && at > r.repFrom) r.repFrom = at;
       if (at > mk) { m[u] = at; n++; }
       // La común también (_seenFrom pide desde la más vieja de las dos): su fecha es la de un sobre que él ya abrió y da en esta recogida
       if (at > (self.state.lastSeen || 0)) { self.state.lastSeen = at; n++; }
