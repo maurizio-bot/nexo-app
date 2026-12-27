@@ -58,6 +58,8 @@ var _invSig = null;
 try {
   if (typeof window !== 'undefined') {
     window.addEventListener('nexo:mute:refresh', function() { _pushNative(); });
+    // F-218: vuelven a invitarme: como la primera vez, sin el silencio de cuando estuve
+    window.addEventListener('nexo:groups:invite', function(e) { var id = _n(e && e.detail && e.detail.id); if (!GR_RE.test(id)) return; if (_sinMn[id]) setMenciones(id, true); if (id in _all()) setMuted(id, null); });
     // al cargar los grupos (y si cambia quién está invitado) la parte nativa lo sabe
     window.addEventListener('nexo:groups', function() {
       try {

@@ -302,7 +302,7 @@ export var groupAdminMethods = {
         return { ret: null };
       }
       if (g && g.s && !g.left && !g.kicked) {
-        if (g.s.m.indexOf(from) < 0) { this._pushRemoval(g, from); return undefined; }   // lo de siempre lo descarta (no es miembro)
+        if (g.s.m.indexOf(from) < 0) { if (!this._recien(env, from)) this._pushRemoval(g, from); return undefined; }   // lo de siempre lo descarta (no es miembro)
         this._syncCheck(g, env, from);
         if (!gsWriteOk(g, from, Date.now(), 'vivo')) { console.warn('[GROUP] Mensaje de ' + from + ' en ' + gid + ' descartado: solo los administradores escriben'); this._rejectWrite(g, from, env.i); return { ret: null }; }
       } else if (g && g.s && (g.left || g.kicked) && g.s.m.indexOf(me) < 0 && env.sv !== undefined && this._keyOf(from)) {
@@ -507,6 +507,7 @@ export var groupAdminMethods = {
     if (s.ph && !this.photoOf(g.id)) this._photosLoad();
     this._save();
     _emit('nexo:groups', gone ? { id: g.id, gone: 1 } : { id: g.id });
+    if (typeof this._recienMira === 'function') this._recienMira(g.id); // F-220
   },
   _diffText(prev, next, noMe) {
     var d = gsDiff(prev, next), n = [], nm = this.memberName.bind(this), me = this._me();
