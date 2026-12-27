@@ -1,7 +1,7 @@
-# Pendientes (cuenta única; la lleva coordinación) · corte 27-12 07:09 UTC, APK 3946
-Por hacer: **8** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **16**. El detalle de cada una, en COLA_S y COLA_F.
-- **Seguridad (5):** SEG-A etapa 2 · SEG-T (nueva, 27-12) · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (3):** F-100 (segundo servicio) · F-107 · F-38
+# Pendientes (cuenta única; la lleva coordinación) · corte 27-12 07:50 UTC, APK 3948
+Por hacer: **9** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **17**. El detalle de cada una, en COLA_S y COLA_F.
+- **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
+- **Mensajes, llamadas y caminos (5):** F-218 (la solicitud de grupo no llega, dueño 27-12) · F-219 (cancelar una solicitud enviada, dueño 27-12) · F-100 (segundo servicio) · F-107 · F-38 (ENCENDIDA en la 3948: se cierra cuando el dueño la pruebe)
 - **Pantallas, medidas y textos (0)**
 - **Funciones nuevas, en marcha (8; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-106 · F-159 (guardar y llevar copias)
 
