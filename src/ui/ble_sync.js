@@ -595,6 +595,8 @@ export const ackSync = Object.assign({
         if (gm && av === 'espera') return false;
         if (why === 'acuse') { if (age < REOF_ACUSE_MIN_MS || (m.hidden && !gm && !oc) || !(ts < antesDe || (solo === 'avisos' && av === 'aviso')) || vencido(m, now)) return false; }
         else if (why === 'tiene') { if (!solo || !solo[id] || m.hidden) return false; } // F-80: adjuntos cuyo mensaje tiene (_syncHasIt)
+        // F-230: por internet, con un sobre ya guardado en un relé, la compuerta no deja salir otro: no gasta la espera (la comparación, que sabe si le falta, sí lo saca)
+        else if (why === 'sr' && /^net/i.test(String(deviceId)) && bi && bi.net && typeof bi.net.calDe === 'function' && (bi.net.calDe(k, id) || {}).estado === 'GUARDADO') return false;
         else if (why === 'sr' ? !((m.seq || 0) > (peerLastSeq || 0)) : (age < REOF_ENLACE_MS || (m.hidden && !oc))) {
           // F-80b: al volver un enlace ya no se compara el chat otra vez, y lo recién salido (✓ de un relé o de un puente que ya no le llega) solo lo
           // cubría eso: lo de más de 20 s sin ✓✓ sale ya, y lo que aún no los cumple, en cuanto los cumpla

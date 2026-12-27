@@ -162,6 +162,9 @@ function _resend(nx, need, since, reply, nueva) {
       seen[id] = 1;
       pick.push(id);
     });
+    // F-230: una acción oculta con su ✓✓ ya se atendió allá (B perdió la cuenta al reiniciarse): no se manda otra vez, se le dice que no vuelve
+    (msgs || []).forEach(function(m) { var id = m && (m.msgId || m.messageId || m.id); if (id && byNeed[id] && m._own === true && m.hidden === true && /^(delivered|read)$/.test(m.status)) avisos[id] = 1; });
+    pick = pick.filter(function(id) { return !(byNeed[id] && avisos[id]); });
     // Paso 4: purga de lo viejo — envíos en curso y reanudaciones guardadas con cifrado de la sesión retirada
     var ack = bi && bi.ackSystem;
     var jobs = pick.map(function(id) {
@@ -183,6 +186,7 @@ function _resend(nx, need, since, reply, nueva) {
     if (nueva) _cortado[nx] = Date.now();
     if (nueva && typeof window.vaultBigxOutDropDe === 'function') jobs.push((ack && typeof ack.bigxSesionNueva === 'function' ? ack.bigxSesionNueva(nx) : Promise.resolve()).then(function() { return window.vaultBigxOutDropDe(nx); }).catch(function() {}));
     return Promise.all(jobs).then(function() {
+      try { if (pick.length && bi && bi.net && typeof bi.net.calPedido === 'function') bi.net.calPedido(nx, pick, now); } catch (e) {} // F-230: la compuerta de los relés no frena lo recién sellado
       if (bi && bi._resendBackoff) bi._resendBackoff.delete(nx);
       // Paso 5: reenviar (cifra otra vez desde lo guardado: ya con la sesión nueva)
       if (pick.length && bi && typeof bi._resendPendingMessages === 'function') { try { (typeof bi._avisar === 'function' ? bi._avisar(nx, 'resync') : bi._resendPendingMessages(nx)); } catch (e) {} }
