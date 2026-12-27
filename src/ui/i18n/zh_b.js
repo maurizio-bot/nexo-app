@@ -378,7 +378,6 @@ export default {
   pri_c_id: "我有对方的 ID 或链接",
   pri_c_id_s: "粘贴后发送请求。",
   pri_unio: "🎉 {name} 已加入 Nexbeat：打个招呼吧。",
-  pri_magia_cerca: "✨ {name} 就在附近。关掉网络给对方发消息试试：会通过蓝牙送达。",
   pri_magia_llego: "无网络送达 ✨",
   pista_cerrar: "点按关闭",
   pista_chat: "向右滑动消息可回复，向左滑动可转发。双击可点 ❤️；长按可选择。",

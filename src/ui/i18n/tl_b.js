@@ -378,7 +378,6 @@ export default {
   pri_c_id: "May ID o link niya ako",
   pri_c_id_s: "I-paste ito at ipadala ang request mo.",
   pri_unio: "🎉 Nasa Nexbeat na si {name}: batiin mo.",
-  pri_magia_cerca: "✨ Malapit si {name}. I-off ang internet mo at i-message siya: darating ito sa Bluetooth.",
   pri_magia_llego: "Naihatid nang walang internet ✨",
   pista_cerrar: "I-tap para isara",
   pista_chat: "I-swipe pakanan ang mensahe para sumagot at pakaliwa para i-forward. I-double tap para i-❤️; pindutin nang matagal para piliin.",

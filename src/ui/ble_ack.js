@@ -82,6 +82,8 @@ function _noCryptoReject(content) {
   return Promise.reject(Object.assign(new Error('Sin cifrar: no enviado'), { code: 'NO_CRYPTO' })); // i18n-ok: registro (se ve ⏳)
 }
 
+// F-227: un ✓✓ firmado y por dónde entró (prueba_sin_net.js: «Llegó por Bluetooth» solo si de verdad llegó por ahí)
+function _porDonde(id, de, dev) { try { window.dispatchEvent(new CustomEvent('nexo:ble:ackPor', { detail: { msgId: id, de: de, via: !dev ? '' : _isNetDevice(dev) ? 'internet' : _isLanDevice(dev) ? 'wifi' : 'bluetooth' } })); } catch (e) {} }
 export class BleAckSystem {
   constructor(bleInterface) {
     this.ble = bleInterface;
@@ -795,7 +797,7 @@ export class BleAckSystem {
         // auditoría 23-11 (C-N8): «ya lo bajé» (got) va dentro de lo firmado: un tercero no se lo puede añadir a una ✓✓ ajena
         return e2eAckTag(c.publicKey, ack.type + (ack.got === 1 ? '+got' : '') + '|' + ackMsgId + '|' + acker + '|' + _normId(me));
       }).then(function(exp) {
-        if (ack.a && exp && _ctEq(String(ack.a), exp)) { self._applyAck(ack, ackMsgId); if (ack.cr && self.ble && self.ble._callRejected) return self.ble._callRejected(acker, ackMsgId, String(ack.cr), c.publicKey); }
+        if (ack.a && exp && _ctEq(String(ack.a), exp)) { self._applyAck(ack, ackMsgId); _porDonde(ackMsgId, acker, deviceId); if (ack.cr && self.ble && self.ble._callRejected) return self.ble._callRejected(acker, ackMsgId, String(ack.cr), c.publicKey); }
         else { console.warn('[BleAckSystem] Confirmación sin firma válida de ' + acker + ' (' + ackMsgId + '): ignorada'); noteUnsignedAck(self.ble, acker, c.name || ''); } // 28-11: ¿me perdió? (ack_lostme.js)
       }).catch(function() {});
       return true;

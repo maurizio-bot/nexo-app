@@ -378,7 +378,6 @@ export default {
   pri_c_id: "ID나 링크가 있어요",
   pri_c_id_s: "붙여 넣고 요청을 보내세요.",
   pri_unio: "🎉 {name}님이 Nexbeat를 시작했어요: 인사해 보세요.",
-  pri_magia_cerca: "✨ {name}님이 근처에 있어요. 인터넷을 끄고 메시지를 보내 보세요: Bluetooth로 도착해요.",
   pri_magia_llego: "인터넷 없이 전달됐어요 ✨",
   pista_cerrar: "탭해서 닫기",
   pista_chat: "메시지를 오른쪽으로 밀면 답장, 왼쪽으로 밀면 전달이에요. 두 번 탭하면 ❤️, 길게 누르면 선택돼요.",

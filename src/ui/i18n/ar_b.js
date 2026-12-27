@@ -378,7 +378,6 @@ export default {
   pri_c_id: "لديّ معرّفه أو رابطه",
   pri_c_id_s: "الصقه وأرسل طلبك.",
   pri_unio: "🎉 {name} على Nexbeat: قل له مرحبًا.",
-  pri_magia_cerca: "✨ {name} قريب منك. أوقف Internet وراسله: ستصل الرسالة عبر Bluetooth.",
   pri_magia_llego: "وصلت دون Internet ✨",
   pista_cerrar: "انقر للإغلاق",
   pista_chat: "اسحب رسالة لليمين للرد ولليسار لإعادة توجيهها. انقر مرتين لتمنحها ❤️؛ واضغط مطولًا لتحديدها.",

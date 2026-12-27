@@ -378,7 +378,6 @@ export default {
   pri_c_id: "ID'si veya bağlantısı bende",
   pri_c_id_s: "Yapıştırın ve isteğinizi gönderin.",
   pri_unio: "🎉 {name} Nexbeat'te: merhaba deyin.",
-  pri_magia_cerca: "✨ {name} yakında. İnternetinizi kapatıp ona yazın: Bluetooth ile ulaşır.",
   pri_magia_llego: "İnternetsiz teslim edildi ✨",
   pista_cerrar: "Kapatmak için dokunun",
   pista_chat: "Yanıtlamak için mesajı sağa, iletmek için sola kaydırın. ❤️ için iki kez dokunun; seçmek için basılı tutun.",

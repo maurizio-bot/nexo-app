@@ -73,7 +73,7 @@ export function inviteText(link) { return t('invite_text', 'Te invito a Nexbeat:
 
 /** Invitación nueva: guarda el código (7 días, un uso) y devuelve { code, link, text }; null sin NEXO ID. Con myPk (mi clave pública,
  *  base64) el enlace lleva la clave y un secreto de 128 bits (seguridad 07-12); el secreto queda guardado con el código. */
-export function createInvite(myId, myName, myPk) {
+export function createInvite(myId, myName, myPk, cerca) {
   if (!/^nx[0-9a-z]{8}$/i.test(String(myId || ''))) return null;
   var m = _prune(_load()), code = _code();
   while (m[code]) code = _code();
@@ -82,7 +82,7 @@ export function createInvite(myId, myName, myPk) {
   m[code] = sec ? { at: _now(), used: 0, sh: inviteSecretHash(code, sec) } : { at: _now(), used: 0 }; // S19: solo el hash
   _save(_prune(m));
   var link = inviteLink(myId, code, myName, sec ? kd + '.' + sec : '');
-  return { code: code, link: link, text: inviteText(link) };
+  return { code: code, link: link, text: cerca ? t('invite_cerca', 'Baja Nexbeat y mándame un mensaje sin internet, estamos a dos pasos: {link}').replace('{link}', function() { return link; }) : inviteText(link) };
 }
 function _secret() {
   var r = new Uint8Array(16);
@@ -159,16 +159,16 @@ export function takeInviteCode(code, use) {
 export function inviteCodeOk(code) { return CODE_RE.test(String(code || '')); }
 
 /** Compartir una invitación nueva por WhatsApp / TikTok / el menú del teléfono. Devuelve una promesa con el camino ('copiado' si solo se pudo copiar). */
-export function shareInvite(target, myId, myName) {
+export function shareInvite(target, myId, myName, cerca) { // cerca (F-227): a quien está al lado, el texto corto
   // 05-12 (dueño): seguro del nombre: sin nombre no sale ninguna invitación («Ahora no» → no se comparte nada, resuelve null)
   return conNombre(null, t('name_gate_invitar', 'Antes de invitar, pon tu nombre: así sabe quién le escribe.')).then(function(ok) {
     if (!ok) return null;
     var bi = (typeof window !== 'undefined') && window.bleInterface;
-    return _shareInvite(target, myId, (bi && bi.localDeviceName) || myName);
+    return _shareInvite(target, myId, (bi && bi.localDeviceName) || myName, cerca);
   });
 }
-function _shareInvite(target, myId, myName) {
-  var inv = createInvite(myId, myName, e2eMyPublicKey());
+function _shareInvite(target, myId, myName, cerca) {
+  var inv = createInvite(myId, myName, e2eMyPublicKey(), cerca);
   if (!inv) return Promise.reject(new Error(t('invite_share_fail', 'No se pudo compartir la invitación')));
   var pl = (typeof window !== 'undefined') && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
   var pkgs = SHARE_TARGETS[target] || [];
