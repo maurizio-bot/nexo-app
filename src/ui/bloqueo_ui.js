@@ -8,7 +8,6 @@ import { _showInfoToast } from './ui_bits.js';
 import { blockedName, isBlocked, setBlocked, unblockAskText } from './bloqueo.js';
 import { evidCasilla, openEvid } from './evidencia_ui.js'; // F-91
 import { evidSet } from './evidencia.js';
-import { senalNota, senalPon, senalQuitara, senalQuito, senalVale } from './senal_ui.js'; // F-104
 
 function _n(id) { return (id || '').toString().toLowerCase().trim(); }
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -21,7 +20,7 @@ function _encima(box) { if (box && box.style) box.style.zIndex = '2147483646'; r
 export function ofreceDesbloquear(nx, name) {
   var id = _n(nx);
   if (!isBlocked(id)) return null;
-  return _encima(openSheet('nexo-unblock-menu', unblockAskText(id, name), t('unblock_ask_n', 'Para mandarle una solicitud, desbloquea primero este contacto.') + senalQuitara(id), [
+  return _encima(openSheet('nexo-unblock-menu', unblockAskText(id, name), t('unblock_ask_n', 'Para mandarle una solicitud, desbloquea primero este contacto.'), [
     { label: t('block_off', 'Desbloquear'), cls: 'chat-unblock', icon: 'chat-block', fn: function() { if (isBlocked(id)) openBlockSheet(id, name || blockedName(id)); } },
     { label: t('chat_cancel', 'Cancelar'), cls: 'mm-cancel', fn: function() {} }
   ]));
@@ -34,23 +33,20 @@ export function openBlockSheet(nx, name, done, solicitud) {
   if (!NX_RE.test(id)) return null;
   var who = String(name || '').trim() || id.toUpperCase();
   if (isBlocked(id)) {
-    var quito = senalQuito(id); // antes de desbloquear: con eso se quita
     setBlocked(id, false);
-    _showInfoToast(t('block_off_done', 'Desbloqueaste a ') + who + quito, quito ? 3500 : 2200);
+    _showInfoToast(t('block_off_done', 'Desbloqueaste a ') + who, 2200);
     if (typeof done === 'function') done(false);
     return null;
   }
-  var vale = senalVale(id), bloquea = function(senalar) {
-    setBlocked(id, true, String(name || '').trim()); evidSet(id, evid).catch(function() {}); // F-91
-    if (senalar) senalPon(id, vale);
-    _showInfoToast(t('block_on_done', 'Bloqueaste a ') + who, 2200);
-    if (typeof done === 'function') done(true);
-  };
   var evid = false, op = openSheet('nexo-block-menu', t('block_ask', '¿Bloquear a ') + who + '?',
-    (solicitud ? t('block_note_req', 'No podrá escribirte ni llamarte ni volver a mandarte solicitud.') : t('block_note', 'No recibirás sus mensajes, llamadas ni estados, y no verá tu foto ni tus estados. No se le avisa. En los grupos se le sigue viendo.')) + (vale ? senalNota() : ''), (vale ? [{ label: t('senal_si', 'Bloquear y señalar'), cls: 'chat-senala', icon: 'chat-block', danger: true, fn: function() { bloquea(true); } }] : []).concat([
-    { label: vale ? t('senal_no', 'Solo bloquear') : t('block_on', 'Bloquear'), cls: 'chat-block', danger: true, fn: function() { bloquea(false); } },
+    solicitud ? t('block_note_req', 'No podrá escribirte ni llamarte ni volver a mandarte solicitud.') : t('block_note', 'No recibirás sus mensajes, llamadas ni estados, y no verá tu foto ni tus estados. No se le avisa. En los grupos se le sigue viendo.'), [
+    { label: t('block_on', 'Bloquear'), cls: 'chat-block', danger: true, fn: function() {
+      setBlocked(id, true, String(name || '').trim()); evidSet(id, evid).catch(function() {}); // F-91
+      _showInfoToast(t('block_on_done', 'Bloqueaste a ') + who, 2200);
+      if (typeof done === 'function') done(true);
+    } },
     { label: t('chat_cancel', 'Cancelar'), cls: 'mm-cancel', fn: function() {} }
-  ])), antes = document.querySelector('#nexo-block-menu .chat-senala, #nexo-block-menu .chat-block'); _encima(op);
+  ]), antes = document.querySelector('#nexo-block-menu .chat-block'); _encima(op);
   if (antes && !solicitud) antes.parentNode.insertBefore(evidCasilla(false, function(v) { evid = v; }), antes);
   return op;
 }

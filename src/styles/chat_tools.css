@@ -11,7 +11,7 @@
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); animation: nxUp 0.22s ease-out; }
 .nx-chat-sheet-body::before { content: ''; position: absolute; top: 9px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: rgba(255, 255, 255, 0.25); }
 .nx-chat-sheet .nx-sheet-title { padding: 4px 14px 2px; font-size: 17px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nx-chat-sheet .nx-sheet-note { white-space: pre-line; padding: 2px 14px 8px; font-size: 13px; line-height: 1.35; color: var(--nx-muted); }
+.nx-chat-sheet .nx-sheet-note { padding: 2px 14px 8px; font-size: 13px; line-height: 1.35; color: var(--nx-muted); }
 .nx-chat-sheet .mm-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: none; border: none; color: #fff; font-family: inherit; cursor: pointer; }
 .nx-chat-sheet .mm-item.nx-danger { color: #ff6b6b; }
 .nx-chat-sheet .mm-ico { width: 20px; height: 20px; flex-shrink: 0; display: inline-flex; }

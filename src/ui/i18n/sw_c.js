@@ -163,18 +163,4 @@ export default {
   bg_av_1: "Barua pepe na namba yako si akaunti yako: akaunti yako iko kwenye simu yako na unaweza kutumia Nexbeat bila hivyo. Pia hatuombi wala hatutumi popote orodha ya watu walio kwenye simu yako.",
   bg_av_2: "Barua pepe yako inatumika kuhakikisha, kupitia Google, kuwa ni wewe. Namba yako inasaidia marafiki na watu wako wa karibu wakupate.",
   bg_av_3: "Mtu ambaye tayari ana barua pepe au namba yako anaweza kukutafuta na kuona jina na picha yako tu. Unaweza kuacha kuonekana wakati wowote kwenye Mipangilio.",
-  // F-104: la señal
-  senal_aviso: "Watu watatu au zaidi wameitia alama akaunti hii. Hakikisha ni nani kabla ya kukubali.",
-  senal_hoy: "Akaunti imefunguliwa leo",
-  senal_dia: "Akaunti ilifunguliwa siku 1 iliyopita",
-  senal_dias: "Akaunti ilifunguliwa siku {n} zilizopita",
-  senal_nose: "Haijulikani ana akaunti tangu lini",
-  senal_com0: "Hakuna anwani mnazoshiriki",
-  senal_com1: "Anwani 1 mnayoshiriki",
-  senal_com: "Anwani {n} mnazoshiriki",
-  senal_si: "Zuia na utie alama",
-  senal_no: "Zuia tu",
-  senal_nota: "Ukitia alama pia na watu watatu wakifanya hivyo, atakayepokea ombi lake ataona onyo. Haisemwi nani aliyetia alama. Ni wewe tu unayeweza kuondoa alama yako.",
-  senal_quitara: "Alama yako pia itaondolewa.",
-  senal_quito: "Alama yako imeondolewa.",
 };
