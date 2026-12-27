@@ -8,7 +8,7 @@
 //  E  la señal se hunde: se apaga la imagen y se dice en los dos, y la voz sigue; al mejorar, la imagen vuelve sola
 //  W  videollamada por Wi-Fi que se queda en Bluetooth y vuelve: sigue la imagen, y al volver el Wi-Fi, la de siempre
 //  M  escrituras chicas (MTU 23): solo voz, como hoy
-// Uso: node tests/sim/zona.js videobtchico.js
+// Uso: node tests/sim/zona.js videobtchico.js (SALIDA_FOTO=<carpeta>: capturas)
 'use strict';
 const path = require('path'), fs = require('fs');
 const { importSrc } = require('./srcmod'), { callHarness, waitFor, clickRowNamed, click, calls, sleep } = require('./callharness');
@@ -46,6 +46,7 @@ async function caso(nombre, o, fn) {
 const dos = (v, f) => !!v && f(v.AB) && f(v.BA), corto = (v) => v && [v.AB, v.BA].map((x) => [x.img_s, x.lado, x.p95, x.max, x.perdidas, x.binario]);
 async function llama(X, out) { out.conecta_s = await X.H.call('A', 'B', { voice: false }); if (out.conecta_s === null) throw new Error('no conecta'); }
 
+const foto = async (X, n) => { if (process.env.SALIDA_FOTO) await X.H.P.A.screenshot({ path: path.join(process.env.SALIDA_FOTO, n + '.png') }); };
 async function formato() {
   let V, M; try { V = await importSrc('ui/voz_bt.js'); M = await importSrc('ui/video_bt.js'); } catch (e) { return ['sin la pieza']; }
   if (!V.mezclaArma) return ['sin la pieza'];
@@ -69,14 +70,14 @@ async function formato() {
       out.anuncia = await X.H.P.A.evaluate(async () => { const c = window.bleInterface.calls; return c._btVideoOk ? c._btVideoOk(Array.from(window.bleInterface.getBLEContacts())[0].nexoId) : false; });
       await clickRowNamed(X.H.P.A, '#main-contacts-list .ble-contact-row', 'B'); await sleep(500); await click(X.H.P.A, '#nexo-video-btn'); await sleep(2500); out.uno = [(await calls(X.H.P.A)).uno, (await calls(X.H.P.B)).uno];
     }),
-    caso('B', { ms: 25 }, async (X, out) => { await llama(X, out); await sleep(8000); const t0 = Date.now(); await sleep(10000); out.v = await X.ve(t0, Date.now()); }),
+    caso('B', { ms: 25 }, async (X, out) => { await llama(X, out); await sleep(8000); const t0 = Date.now(); await sleep(10000); out.v = await X.ve(t0, Date.now()); await foto(X, 'con_imagen'); }),
     caso('D', { ms: 60 }, async (X, out) => { await llama(X, out); await sleep(15000); const t0 = Date.now(); await sleep(10000); out.v = await X.ve(t0, Date.now()); }),
   ]);
   const [e, w, m] = await Promise.all([
     caso('E', { ms: 25 }, async (X, out) => {
       await llama(X, out); await sleep(6000); X.ms(160);
       out.apaga_s = await waitFor(async () => { const v = await X.ve(0, 1); return v.A.no && v.B.no && /solo voz/.test(v.A.nota) && /solo voz/.test(v.B.nota); }, 30000);
-      const t0 = Date.now(); await sleep(8000); out.solo_voz = await X.ve(t0, Date.now()); X.ms(25); const t1 = Date.now();
+      const t0 = Date.now(); await sleep(8000); out.solo_voz = await X.ve(t0, Date.now()); await foto(X, 'solo_voz'); X.ms(25); const t1 = Date.now();
       out.vuelve_s = await waitFor(async () => { const v = await X.ve(Date.now() - 3000, Date.now()); return Date.now() - t1 > 3000 && v.AB.img_s >= 5 && v.BA.img_s >= 5 && !v.A.nota && !v.B.nota; }, 60000);
     }),
     caso('W', { ms: 25, wifi: 'casa' }, async (X, out) => {
