@@ -52,4 +52,20 @@ class FenixHuellaTest {
         assertEquals(HuellaEstado.ESPERA, t.mira(1, 9 * dia + 1))
         val u = Telefono(); u.k.crear(); assertEquals(HuellaEstado.ESPERA, u.mira(1, 9 * dia))
     }
+    // Pasar la cuenta: quitar la huella para que baste el PIN espera lo mismo que poner otra
+    @Test fun quitarLaHuellaTambienEspera() {
+        var sin: HuellaCuenta? = null; val habia = HuellaCuenta(1, 0, 9 * dia)
+        fun mira(e: Int, t: Long, previa: HuellaCuenta? = habia) = huellaFalta(previa, sin, e, t) { sin = it }
+        assertEquals(HuellaEstado.SIN, mira(1, 100, null)); assertEquals(null, sin) // aquí nunca hubo
+        assertEquals(HuellaEstado.QUITADA, mira(1, 1000)); assertEquals(HuellaEstado.QUITADA, mira(1, 1000 + 3 * dia - 1))
+        assertEquals(HuellaEstado.QUITADA, mira(2, 9 * dia)) // con un reinicio en medio ese tramo no cuenta
+        assertEquals(HuellaEstado.SIN, mira(2, 9 * dia + 1))
+        assertEquals(HuellaEstado.FALLA, huellaFalta(habia, sin, 2, 9 * dia) { throw IllegalStateException("disco") })
+    }
+    @Test fun elPermisoValeUnaVezYCincoMinutos() {
+        val p = PermisoUnaVez(); assertEquals(false, p.gasta(5))
+        p.da(1000); assertEquals(true, p.gasta(1000 + PERMISO_MS)); assertEquals(false, p.gasta(1001))
+        p.da(1000); assertEquals(false, p.gasta(1001 + PERMISO_MS)); assertEquals(false, p.gasta(1001))
+        p.da(9000); assertEquals(false, p.gasta(10)) // otro encendido
+    }
 }

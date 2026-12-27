@@ -219,4 +219,10 @@ export default {
   bi_volver: "Simpan lagi akun saya di Google",
   alguien_nuevo: "Seseorang yang baru",
   idf_igual: "Anda tetap bisa mengirim permintaan.",
+  mv_permiso: "Terlalu lama dan tidak ada yang dipindahkan. Konfirmasi lagi bahwa ini memang Anda.",
+  mv_huella_nueva: "Sidik jari Anda masih baru. Anda bisa memindahkan akun setelah sidik jari itu 3 hari ada di ponsel ini.",
+  mv_huella_quitada: "Sidik jari di ponsel ini baru saja dihapus. Anda bisa memindahkan akun 3 hari setelah menghapusnya.",
+  cc_titulo: "Akun Anda dibuka di ponsel lain",
+  cc_texto: "Di ponsel ini akun sudah ditutup. Tidak ada yang dihapus.",
+  cc_huella: "Untuk membukanya di sini diperlukan sidik jari yang sudah 3 hari ada di ponsel ini.",
 };

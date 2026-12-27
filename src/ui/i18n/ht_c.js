@@ -211,4 +211,10 @@ export default {
   bi_volver: "Sere kont mwen sou Google ankò",
   alguien_nuevo: "Yon nouvo moun",
   idf_igual: "Ou ka voye demann lan ba li kanmenm.",
+  mv_permiso: "Twòp tan pase epi anyen pa t transfere. Konfime ankò se ou menm.",
+  mv_huella_nueva: "Anprent ou nouvo. W ap ka transfere kont ou lè l gen 3 jou sou telefòn sa a.",
+  mv_huella_quitada: "Yo te retire anprent telefòn sa a pa gen lontan. W ap ka transfere kont ou 3 jou apre yo retire l.",
+  cc_titulo: "Kont ou louvri sou yon lòt telefòn",
+  cc_texto: "Li fèmen sou telefòn sa a. Anyen pa efase.",
+  cc_huella: "Pou louvri l isit la, fòk gen yon anprent ki gen 3 jou sou telefòn sa a.",
 };

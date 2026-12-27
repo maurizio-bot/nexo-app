@@ -82,10 +82,50 @@ private object VkTestigo : HuellaTestigo {
 private fun NexoBlePlugin.vkHuella(): HuellaEstado {
     val hay = BiometricManager.from(context).canAuthenticate(VK_SOLO_HUELLA) == BiometricManager.BIOMETRIC_SUCCESS
     val p = context.getSharedPreferences("nexo_fe_huella", Context.MODE_PRIVATE)
-    val c = if (p.contains("lleva")) HuellaCuenta(p.getInt("encendido", -1), p.getLong("visto", 0L), p.getLong("lleva", 0L)) else null
-    val encendido = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
-    return huellaRevisa(hay, VkTestigo, c, encendido, SystemClock.elapsedRealtime()) {
-        check(p.edit().putInt("encendido", it.encendido).putLong("visto", it.visto).putLong("lleva", it.lleva).commit()) { "no se guardó" }
+    fun lee(q: String) = if (p.contains(q + "lleva")) HuellaCuenta(p.getInt(q + "encendido", -1), p.getLong(q + "visto", 0L), p.getLong(q + "lleva", 0L)) else null
+    fun pon(q: String, h: HuellaCuenta, tira: Boolean) {
+        val e = p.edit().putInt(q + "encendido", h.encendido).putLong(q + "visto", h.visto).putLong(q + "lleva", h.lleva)
+        if (tira) e.remove("sin_lleva")
+        check(e.commit()) { "no se guardó" }
+    }
+    val encendido = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1); val ahora = SystemClock.elapsedRealtime()
+    if (!hay) return huellaFalta(lee(""), lee("sin_"), encendido, ahora) { pon("sin_", it, false) }
+    return huellaRevisa(hay, VkTestigo, lee(""), encendido, ahora) { pon("", it, true) }
+}
+// Lo que le falta a la espera, para decirlo en días
+private fun NexoBlePlugin.vkFalta(h: HuellaEstado): Long {
+    val q = when (h) { HuellaEstado.ESPERA -> ""; HuellaEstado.QUITADA -> "sin_"; else -> return 0L }
+    return (HUELLA_ESPERA_MS - context.getSharedPreferences("nexo_fe_huella", Context.MODE_PRIVATE).getLong(q + "lleva", 0L)).coerceAtLeast(0L)
+}
+
+/**
+ * Pasar la cuenta (dueño 27-12): movePermiso({ title, cerrar }) pide la huella y deja un permiso de un uso para moveSend. Solo la huella que ya
+ * estaba; la nueva espera 3 días, y quitarla también. Con un teléfono que nunca la tuvo (o Android < 11, donde no se puede saber si es nueva), el
+ * bloqueo de pantalla. → { ok } | { ok: false, none?, huella?: 'espera' | 'quitada' | 'falla', falta? (ms), reason?, code? }
+ */
+internal val permisoPasar = PermisoUnaVez()
+internal fun NexoBlePlugin.movePermisoImpl(call: PluginCall) {
+    val act = activity as? FragmentActivity ?: run { call.resolve(JSObject().put("ok", false).put("reason", "sin actividad")); return }
+    if (!vkSeguro()) { call.resolve(JSObject().put("ok", false).put("none", true)); return }
+    val puede = Build.VERSION.SDK_INT >= 30; val h = if (puede) vkHuella() else HuellaEstado.SIN
+    if (h != HuellaEstado.LISTA && h != HuellaEstado.SIN) { call.resolve(JSObject().put("ok", false).put("huella", h.name.lowercase()).put("falta", vkFalta(h))); return }
+    val solo = h == HuellaEstado.LISTA
+    val con = if (solo) VK_SOLO_HUELLA else if (puede) VK_AUTH else BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+    act.runOnUiThread {
+        try {
+            val prompt = BiometricPrompt(act, ContextCompat.getMainExecutor(context), object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    val bien = !solo || vkHuella() == HuellaEstado.LISTA // entretanto no cambiaron las huellas
+                    if (bien) permisoPasar.da(SystemClock.elapsedRealtime())
+                    call.resolve(JSObject().put("ok", bien))
+                }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    call.resolve(JSObject().put("ok", false).put("reason", errString.toString()).put("code", errorCode))
+                }
+            })
+            prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(call.getString("title") ?: "Nexbeat").setAllowedAuthenticators(con)
+                .apply { if (solo) setNegativeButtonText(call.getString("cerrar") ?: "Cerrar") }.build())
+        } catch (e: Exception) { call.resolve(JSObject().put("ok", false).put("reason", e.message ?: "error")) }
     }
 }
 

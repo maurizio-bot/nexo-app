@@ -219,4 +219,10 @@ export default {
   bi_volver: "Voltar a salvar minha conta no Google",
   alguien_nuevo: "Alguém novo",
   idf_igual: "Você pode enviar a solicitação mesmo assim.",
+  mv_permiso: "Passou tempo demais e nada foi transferido. Confirme de novo que é você.",
+  mv_huella_nueva: "Sua digital é nova. Você poderá transferir sua conta quando ela estiver há 3 dias neste celular.",
+  mv_huella_quitada: "A digital deste celular foi removida há pouco. Você poderá transferir sua conta 3 dias depois de removê-la.",
+  cc_titulo: "Sua conta foi aberta em outro celular",
+  cc_texto: "Neste celular ela foi fechada. Nada foi apagado.",
+  cc_huella: "Para abri-la aqui é preciso uma digital que esteja há 3 dias neste celular.",
 };
