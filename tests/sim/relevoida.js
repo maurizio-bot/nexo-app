@@ -115,7 +115,8 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
     r.S14_pasos = [s, a, b, j, dados.length === 3, dados.every((x) => x.nx === nx), ev.every((e) => e.kind === 1059 && /^[0-9a-f]{128}$/.test(e.sig) && !/m1|hola/.test(e.content)), c.abiertas() === 0];
     // lo que contesta sola la app cuando el otro la saluda: el saludo y el aviso de calidad
     c.net.peerReads = () => Array.from(c.net.relays.keys()); const h = await pronto(c.net.send(nx, '', { hello: true })), q = await pronto(c.net.send(nx, JSON.stringify({ type: 'cq', v: 1 })));
-    r.S14_pasos.push(h, q, dados.length === 5, c.abiertas() === 0); c.net.peerReads = () => null; dados.length = 3;
+    c.net.peerReads = () => null; const h2 = await pronto(c.net.send(nx, '', { hello: true })); // hace rato que no dice dónde lee: a todos
+    r.S14_pasos.push(h, q, h2, dados.length === 6, c.abiertas() === 0); dados.length = 3;
     const s2 = await pronto(c.net.send(nx, 'x'.repeat(40000))); r.S14_pasos.push(s2 === true && c.abiertas() > 0 && dados.length === 3); return r.S14_pasos.every((x) => x === true); // lo grande, por las suyas
   });
   await caso('S15', async (c) => {

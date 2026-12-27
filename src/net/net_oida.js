@@ -134,12 +134,12 @@ export const netOida = {
     if (pend) this._oidaPendAt = Date.now();
     this._oidaReabre(por, true);
   },
-  /** ¿Puede salir por la conexión del teléfono? Un texto, un ✓✓, una acción, un aviso de calidad, un saludo a quien se sabe dónde lee: ni trozos, ni
+  /** ¿Puede salir por la conexión del teléfono? Un texto, un ✓✓, una acción, un aviso de calidad, un saludo: ni trozos, ni
    *  llamadas, ni lo que va por Tor. */
   _oidaChico(content, nx, opts) {
     var pl = this._oida && _oculta() ? _plugin() : null;
     if (!pl || typeof pl.netBgPublica !== 'function' || (opts && opts.calCausa === 'REPARTO') || this._preferTor(opts) || (nx && this._torPreferred(nx))) return false;
-    if (opts && opts.hello) return !!(nx && this.peerReads(nx));
+    if (opts && opts.hello) return !!nx; // sin saber dónde lee él, el teléfono lo manda a todos los suyos, como la app
     if (typeof content !== 'string' || !content || content.length > CHICO_MAX) return false;
     return this._ttlFor(content) !== TTL_CHUNK && !/^\{"type":"vf"/.test(content) && !this._isCallOffer(content) && content.indexOf('nexo_call') < 0 && content.indexOf('nexo_gcall') < 0;
   },

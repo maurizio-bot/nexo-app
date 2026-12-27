@@ -763,7 +763,7 @@ export class NetLink {
     this._marcar(ev, hello0 ? 'saludo' : (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : this._claseDe(content)), prio);
     // fase 1: lo demás, a los relés que él lee. El saludo iba a TODOS (aún no sé dónde lee); 02-12 (damus «noting too much»): si ya sé dónde
     // lee (su anuncio vigente), el saludo va solo ahí: es donde lo va a leer, y a 27 contactos × todos los relés se pasaba el tope de damus
-    var helloNx = hello0 && this.peerReads(nx) ? nx : null;
+    var helloNx = hello0 && (tel || this.peerReads(nx)) ? nx : null;
     if (sinRepAll) (this._sinRep || (this._sinRep = new WeakSet())).add(ev);
     var pub = this._publishOwn(ev, hello0 || ttl === TTL_MSG ? null : this._ownOnlyFor(nx), hello0 ? helloNx : nx);
     if (repOk) { var selfG = this; pub.then(function() { selfG._repub.guardado(nx, content, rdia); }, function() {}); } // 3172: guardado → el reintento va nuevo
