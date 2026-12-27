@@ -1,0 +1,89 @@
+// F-230 por internet (diag. del dueño 27-12 15:18, 3964): dos textos con 39 h y 11 h sin ✓✓, los dos en línea. B lo abrió y su app murió antes de guardarlo:
+// la clave ya se gastó y esa copia no se abre otra vez. Daba vueltas porque
+//  (1) B no decía nada de un texto corto repetido que no tiene: ni ✓✓ ni pedirlo;
+//  (2) A reenviaba «un envío más» con el MISMO sobre ya gastado, y a todo intento recién sellado la compuerta le contestaba «ya está guardado donde él lee»;
+//  (3) la sincronía «sr» gastaba en eso la espera del mensaje, y la comparación, que sí sabe que a B le falta, decía «ya reenviado: espera», cada vez más.
+// Casos: corto · cortoviejo y largoviejo: 26 h después y con las dos apps abiertas de nuevo (lo que ya estaba atorado al actualizar): B lo pide UNA vez y entra
+//  callado: como cortoviejo, pero B no lo pide (una versión de antes): lo destraba A con la comparación
+//  hecho: una acción oculta ya atendida, cuyo ✓✓ se perdió, vuelve tras reiniciar B: se confirma sin pedirla ni hacerla otra vez
+// Uso: node gastadonet.js <dir_build> <caso>
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
+const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
+const { NostrRelay } = require('./nostr_relay');
+let SKEW = 0;
+
+const buildDir = path.resolve(process.argv[2]);
+const opts = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noL2: true, noTor: true };
+let RELAYS = null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
+const logs = [];
+async function boot(name, native) {
+  native.listeners = new Map();
+  const vc = new VirtualConsole();
+  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`${new Date().toISOString().substring(14, 23)} [${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
+  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
+    url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(win) { const D = win.Date, n0 = D.now; D.now = () => n0.call(D) + SKEW;  if (RELAYS) win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; },
+  });
+  const win = dom.window;
+  for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
+  await sleep(800);
+  return { name, native, win };
+}
+const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+async function openChatWith(p, name) {
+  let row; for (let i = 0; i < 300 && !row; i++) { row = Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((r) => (r.querySelector('.ble-contact-name') || {}).textContent === name); if (!row) await sleep(100); }
+  click(p.win, row); await sleep(600); return !!row;
+}
+function sendText(p, t) { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p.win, p.win.document.getElementById('send-btn')); }
+const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5; i++) { if (await c()) return Math.round((Date.now() - t0) / 100) / 10; await sleep(200); } return null; };
+
+
+(async () => {
+  const caso = process.argv[3] || 'largo', r = { prueba: 'gastadonet', caso }, MSGF = /^nexo_vault_msgs_v2_/;
+  const rl = [new NostrRelay(), new NostrRelay()]; RELAYS = [await rl[0].start(), await rl[1].start()];
+  const radio = new Radio(), nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
+  [nA, nB].forEach((n) => { radio.add(n); n.load(); });
+  let [A, B] = await Promise.all([boot('A', nA), boot('B', nB)]);
+  const idA = A.win.bleInterface.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
+  A.win.bleInterface.togglePanel(); let add = null;
+  for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !A.win.bleInterface.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
+  click(A.win, add); await sleep(1500); if (A.win.document.getElementById('ble-panel').classList.contains('active')) A.win.bleInterface.togglePanel();
+  await openChatWith(A, 'B'); sendText(A, 'hola');
+  r.contactos_s = await wait(async () => (await A.win.vaultLoadMessages(idB)).some((m) => m.content === 'hola' && /delivered|read/.test(m.status)), 40);
+  radio.block(nA, nB); r.en_linea_s = await wait(() => A.win.bleInterface.net.canReach(idB) && B.win.bleInterface.net.canReach(idA) && A.win.bleInterface.linkOf(idB) === 'internet', 60);
+  if (caso === 'hecho') {
+    const act = { type: 'nexo_act', act: 'prueba_f230', x: 1 }; let hecho = 0;
+    const oye = () => { const f = B.win.bleInterface._handlePayload.bind(B.win.bleInterface); B.win.bleInterface._handlePayload = (d) => { if (String(d && d.content).includes('prueba_f230')) hecho++; return f(d); }; };
+    oye(); const acks = B.win.bleInterface.ackSystem; const env = acks.sendAck.bind(acks); let calla = true, paso = null; const s0 = A.win.bleInterface.net.send.bind(A.win.bleInterface.net);
+    A.win.bleInterface.net.send = (nx, c, o) => { if (!paso && typeof c === 'string' && c.includes(r.mid || '\u0000')) paso = c; return s0(nx, c, o); };
+    r.mid = 'msg' + Date.now() + 'hechoabcd'; acks.sendAck = (d, id, x, y) => (calla && id === r.mid ? undefined : env(d, id, x, y));
+    A.win.bleInterface.sendChatMessage(idB, JSON.stringify(act), r.mid, 0).catch(() => {});
+    r.atendido_s = await wait(() => hecho > 0, 30); await sleep(1500);
+    nB.vida = 1; B.win.close(); nB.destroyActivity(); await sleep(400); nB.load(); B = await boot('B', nB); hecho = 0; oye();
+    const n1 = logs.length, dichos = []; const a2 = B.win.bleInterface.ackSystem, e2 = a2.sendAck.bind(a2); a2.sendAck = (d, id, x, y) => { dichos.push(id); return e2(d, id, x, y); };
+    r.repetido = !!paso; if (paso) B.win.bleInterface.net.ble._onNetPayload(idA, paso, false, null, {});
+    r.confirma_s = await wait(() => dichos.includes(r.mid), 20); await sleep(3000);
+    r.pide = logs.slice(n1).some((l) => /\[B\].*le pido que reenvíe/.test(l));
+    r.resultado = r.atendido_s !== null && r.repetido && r.confirma_s !== null && !r.pide ? 'OK' : 'FALLO';
+    console.log('GASTADONET ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_gastadonet_hecho.txt'), logs.join('\n')); process.exit(0);
+  }
+  const mata = async (p, n, antes) => { n.vida = (n.vida || 0) + 1; const ls = p.win.localStorage; p.win.close(); n.destroyActivity(); await sleep(400); if (antes) antes(); };
+  const txt = caso !== 'largoviejo' ? 'corto de verdad' : 'L' + 'argo '.repeat(110) + 'fin';
+  nB.failSaves = MSGF; sendText(A, txt);
+  const mio = async () => (await A.win.vaultLoadMessages(idB)).find((m) => m._own && m.content === txt);
+  await wait(async () => !!(await mio()), 20); const mid = (await mio()).msgId;
+  const enDisco = () => Array.from(nB.files.entries()).some(([f, c]) => MSGF.test(f) && String(c).includes('"msgId":"' + mid + '"'));
+  r.abierto_s = await wait(() => (nB.stats.failedSaves || 0) > 0, 60); await sleep(300);
+  logs.push('=== MUERE ' + mid); await mata(B, nB, () => { nB.failSaves = null; }); r.perdido = !enDisco(); r.estado0 = (await mio()).status;
+  if (caso !== 'corto') { await sleep(3000); await mata(A, nA); SKEW = 26 * 3600000; nA.load(); A = await boot('A', nA); await sleep(1000); }
+  nB.load(); B = await boot('B', nB); if (caso === 'callado') B.win.NEXO_resyncNote = null; logs.push('=== VUELVE'); const n0 = logs.length, cuenta = (t) => logs.slice(n0).filter((l) => l.includes(t)).length;
+  r.fin_s = await wait(async () => enDisco() && /delivered|read/.test((await mio()).status), 100);
+  r.estado = (await mio()).status; r.veces = (await B.win.vaultLoadMessages(idA)).filter((m) => m.msgId === mid).length; r.pedido = cuenta('le pido que reenvíe');
+  r.resultado = r.perdido && r.fin_s !== null && r.veces === 1 && (!/viejo/.test(caso) || r.pedido === 1) ? 'OK' : 'FALLO';
+  console.log('GASTADONET ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_gastadonet_' + caso + '.txt'), logs.join('\n')); process.exit(0);
+})().catch((e) => { console.log('GASTADONET ' + JSON.stringify({ prueba: 'gastadonet', resultado: 'FALLO', error: String(e && e.stack).slice(0, 300) })); process.exit(1); });
