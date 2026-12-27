@@ -188,4 +188,8 @@ export default {
   find_uwb_back: "Sa likod mo",
   find_uwb_hint_dir: "Hawakan nang patayo ang telepono, parang kukuha ng litrato.",
   find_uwb_hint_m: "Dahan-dahang umikot at tingnan kung lumiliit ang distansya.",
+  env_canc_q: "Kanselahin ang request kay {name}?",
+  env_canc_s: "Kung hindi pa niya nasasagot, mawawala rin ito sa telepono niya.",
+  env_canc_si: "Kanselahin ang request",
+  env_canc_ok: "Nakansela ang request.",
 };

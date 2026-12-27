@@ -188,4 +188,8 @@ export default {
   find_uwb_back: "あなたの後ろ",
   find_uwb_hint_dir: "写真を撮るときのように、スマホをまっすぐ立てて持ってください。",
   find_uwb_hint_m: "ゆっくり回って、距離が縮まるか見てください。",
+  env_canc_q: "{name}さんへの申請を取り消しますか？",
+  env_canc_s: "まだ返事がなければ、相手のスマホからも消えます。",
+  env_canc_si: "申請を取り消す",
+  env_canc_ok: "申請を取り消しました。",
 };

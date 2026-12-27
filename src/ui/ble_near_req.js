@@ -23,6 +23,7 @@ function _b64e(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.f
 function _b64d(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 import { agEtapa } from './agregar_diag.js'; // chico 9
 import { llegaFuera, meTiene } from './sin_mi.js'; // F-90
+import { cancelada, cancelaOlvida, cancelaPendientes, llegaCancela } from './req_cancela.js';
 import { isBlocked } from './bloqueo.js'; import { ponExtra, leeExtra } from '../core/senal/vale.js'; import { valeFalta, valePende, valeSale } from './senal_vale.js'; // F-104
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -61,7 +62,7 @@ export const BLE_NEARREQ_METHODS = {
     var out = self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; });
     var ent = { id: nx, at: Date.now(), near: 1, pk: (kxp && kxp.pk) || '', name: name || '' };
     if (previa) { ent.pk = pkPrevia || ''; ent.at0 = previa.at0 || previa.at || ent.at; if (previa.sal) ent.sal = previa.sal; if (previa.ic) ent.ic = previa.ic; if (previa.k) ent.k = previa.k; }
-    out.unshift(ent);
+    out.unshift(ent); cancelaOlvida(nx); self._nearReadyHook();
     self._reqSave('nexo_req_out', out);
     _safeDispatchEvent('nexo:ble:reqSent', { id: nx, near: true });
     if (typeof self._pushAddKeysIfChanged === 'function') self._pushAddKeysIfChanged(); // diag. 3232: la prueba de vida del enlace, ya firmada con él
@@ -78,7 +79,6 @@ export const BLE_NEARREQ_METHODS = {
     }, ms); });
     if (!previa) _showToast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, function() { return name || nx.toUpperCase(); }), 'info');
     var devId = device && device.id;
-    self._nearReadyHook();
     RETRY_MS.forEach(function(ms) { setTimeout(function() { if (self._nearOut(nx) && !_isBLEContact(nx)) self._sendNear(nx, 'req', devId); }, ms); });
     if (!previa) setTimeout(function() {
       if (!self._nearOut(nx) || _isBLEContact(nx) || !self.net || typeof self.net.sendRequest !== 'function') return;
@@ -102,6 +102,7 @@ export const BLE_NEARREQ_METHODS = {
     window.addEventListener('nexo:ble:peerReady', function(e) {
       var d = (e && e.detail) || {}, nx = _normId(d.nexoId || '');
       if (!NX_RE.test(nx) || _isBLEContact(nx)) return;
+      if (cancelada(nx)) { cancelaPendientes(self, nx); return; }
       var out = self._nearOut(nx);
       if (!out || !out.near || Date.now() - (out.at || 0) > 600000) return;
       if (Date.now() - (self._nearReadyAt[nx] || 0) < 3000) return;
@@ -112,7 +113,7 @@ export const BLE_NEARREQ_METHODS = {
   },
 
   // Manda la solicitud o la respuesta por el enlace directo con ese teléfono (la dirección que dio, o la de su NEXO ID)
-  _sendNear(nx, kind, devId) {
+  _sendNear(nx, kind, devId, ts) {
     var self = this;
     if (isBlocked(nx)) return Promise.resolve(false); // F-104: a un bloqueado no le sale nada
     // F24 c1: la aceptación repite el nonce de la solicitud que contesta (`rn`, dentro de la firma): prueba que se contesta a ESTA solicitud, no una repetición
@@ -129,14 +130,15 @@ export const BLE_NEARREQ_METHODS = {
       var ph = maskPhone(mp.phone), em = maskEmail(mp.email);
       if (ph) pkt.ph = ph;
       if (em) pkt.em = em;
-      pkt.to = _normId(nx); pkt.ts = Date.now();
+      pkt.to = _normId(nx); pkt.ts = (kind === 'off' && ts) || Date.now();
       var nn = new Uint8Array(12); try { crypto.getRandomValues(nn); } catch (e) { /* */ }
       pkt.nn = _b64e(nn);
       var kx = self._kxPeers && self._kxPeers.get(pkt.to), kxPk = kx && !kx.cf ? kx.pk : ''; // F-104: la clave que dijo de cerca
-      if (kind === 'gone') { delete pkt.nm; delete pkt.ph; delete pkt.em; }
+      if (kind === 'gone' || kind === 'off') { delete pkt.nm; delete pkt.ph; delete pkt.em; }
       if (kind === 'req') { self._nearNn = self._nearNn || {}; var l = self._nearNn[_normId(nx)] = (self._nearNn[_normId(nx)] || []).slice(-9); l.push(pkt.nn); }
       else if (rnEcho && typeof rnEcho === 'string' && rnEcho.length <= 40) pkt.rn = rnEcho;
       return Promise.resolve(kind === 'req' ? ponExtra(pkt, pkt.to, kxPk ? { clave: kxPk, sella: true, mc: self.net && self.net.comunMarcas ? self.net.comunMarcas(pkt.to, pkt.ts) : '' } : null) : null).then(function() { return e2eSign(new TextEncoder().encode(_nqSigText(pkt))); }).then(function(sg) { if (sg) pkt.qs = _b64e(sg); }, function() {}).then(function() { return pkt.rn ? Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt, true)))).then(function(sg2) { if (sg2) pkt.qs2 = _b64e(sg2); }, function() {}) : null; }).then(function() {
+        if (kind === 'req' && cancelada(nx, pkt.ts)) throw Object.assign(new Error('cancelada'), { code: 'CANCELADA' }); // dueño 27-12: se canceló mientras se armaba
         var txt = JSON.stringify(pkt);
         return self._sendMessageNative(dev, txt, null).catch(function(e) {
           // 25-12 (fotorenueva): la fila de «cerca» puede apuntar a una dirección ya sin enlace mientras hay otra conexión lista con ese MISMO
@@ -235,6 +237,7 @@ export const BLE_NEARREQ_METHODS = {
     var nx = _normId(p && p.from), pk = p && p.pk;
     if (!NX_RE.test(nx) || typeof pk !== 'string' || !pk || nx === _normId(self.localNexoId)) return;
     if (p.k === 'gone') { if (proof) llegaFuera(nx, pk, p.ts); return; } // F-90
+    if (p.k === 'off') { if (proof) llegaCancela(self, nx, pk, p.ts); return; } // dueño 27-12: retira la solicitud que me mandó
     if (p.k !== 'req' && p.k !== 'acc') return;
     // la llave tiene que ser la que ese teléfono dijo de cerca (su kx), y la conexión la suya: si no, es otro hablando por él
     var kxp = self._kxPeers && self._kxPeers.get(nx);
@@ -272,7 +275,7 @@ export const BLE_NEARREQ_METHODS = {
           return;
         }
         // S-6 (frío): pf = llegó con prueba de posesión y la llave no choca con su kx: aceptarla a mano sí es «de cerca»
-        self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'req', n4: !!p.x, va: (p.x && p.x.va) || null, mc: (p.x && p.x.mc) || null, sd: (p.x && p.x.sd) || null, near: 1, dev: deviceId, pf: proof && (!kxp || !kxp.pk || kxp.pk === pk) ? 1 : 0 });
+        self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'req', rt: proof ? Number(p.ts) : 0, n4: !!p.x, va: (p.x && p.x.va) || null, mc: (p.x && p.x.mc) || null, sd: (p.x && p.x.sd) || null, near: 1, dev: deviceId, pf: proof && (!kxp || !kxp.pk || kxp.pk === pk) ? 1 : 0 });
       });
       return;
     }

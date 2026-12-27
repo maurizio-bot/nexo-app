@@ -188,4 +188,8 @@ export default {
   find_uwb_back: "Arkanda",
   find_uwb_hint_dir: "Telefonu fotoğraf çeker gibi dik tut.",
   find_uwb_hint_m: "Yavaşça dön ve mesafenin azalıp azalmadığına bak.",
+  env_canc_q: "{name} için gönderilen istek iptal edilsin mi?",
+  env_canc_s: "Henüz yanıtlamadıysa onun telefonundan da silinir.",
+  env_canc_si: "İsteği iptal et",
+  env_canc_ok: "İstek iptal edildi.",
 };

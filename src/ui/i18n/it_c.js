@@ -188,4 +188,8 @@ export default {
   find_uwb_back: "Dietro di te",
   find_uwb_hint_dir: "Tieni il telefono dritto, come per fare una foto.",
   find_uwb_hint_m: "Gira lentamente e guarda se la distanza diminuisce.",
+  env_canc_q: "Annullare la richiesta a {name}?",
+  env_canc_s: "Se non ha ancora risposto, sparisce anche dal suo telefono.",
+  env_canc_si: "Annulla richiesta",
+  env_canc_ok: "Richiesta annullata.",
 };

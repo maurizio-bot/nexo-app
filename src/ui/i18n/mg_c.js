@@ -178,4 +178,8 @@ export default {
   find_uwb_back: "Ao ambadikao",
   find_uwb_hint_dir: "Tazony mijoro ny finday, toy ny haka sary.",
   find_uwb_hint_m: "Mihodìna moramora ary jereo raha mihena ny elanelana.",
+  env_canc_q: "Hofoanana ve ny fangatahana ho an'i {name}?",
+  env_canc_s: "Raha mbola tsy namaly izy, dia hiala ao amin'ny findainy koa izany.",
+  env_canc_si: "Foano ny fangatahana",
+  env_canc_ok: "Voafoana ny fangatahana.",
 };

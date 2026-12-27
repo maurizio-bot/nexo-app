@@ -188,4 +188,8 @@ export default {
   find_uwb_back: "在你身后",
   find_uwb_hint_dir: "像拍照一样把手机竖直拿好。",
   find_uwb_hint_m: "慢慢转身，看看距离是否变小。",
+  env_canc_q: "取消发给 {name} 的请求？",
+  env_canc_s: "如果对方还没有回应，请求也会从对方手机上消失。",
+  env_canc_si: "取消请求",
+  env_canc_ok: "请求已取消。",
 };

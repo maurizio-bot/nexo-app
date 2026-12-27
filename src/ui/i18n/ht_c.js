@@ -180,4 +180,8 @@ export default {
   find_uwb_back: "Dèyè w",
   find_uwb_hint_dir: "Kenbe telefòn nan dwat, tankou w ap pran yon foto.",
   find_uwb_hint_m: "Vire dousman epi gade si distans lan ap bese.",
+  env_canc_q: "Anile demann ou voye bay {name} a?",
+  env_canc_s: "Si li poko reponn, l ap disparèt nan telefòn li tou.",
+  env_canc_si: "Anile demann lan",
+  env_canc_ok: "Demann lan anile.",
 };

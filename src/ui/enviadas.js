@@ -7,6 +7,8 @@
 import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
 import { _showInfoToast } from './ui_bits.js';
+import { _tarjeta } from './fenix_pregunta_ui.js';
+import { cancelaSolicitud } from './req_cancela.js';
 import { isBlocked } from './bloqueo.js';
 import { solicitudCaducada, solicitudOlvidada } from '../core/solicitud_dias.js';
 
@@ -28,7 +30,7 @@ export function enviadasFilas(self, list, contactos, norm) {
   vivas.slice(0, MAX).forEach(function(o) {
     var vencida = solicitudCaducada(o.at, Date.now()), quien = o.name || o.id.toUpperCase();
     var row = document.createElement('div');
-    row.className = 'nx-enviada'; row.setAttribute('role', 'button');
+    row.className = 'nx-enviada'; row.dataset.id = o.id; row.setAttribute('role', 'button');
     row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px 16px;cursor:pointer;opacity:.85;';
     var info = document.createElement('div'); info.style.cssText = 'flex:1;min-width:0;';
     var nm = document.createElement('div'); nm.className = 'ble-contact-name'; nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
@@ -36,13 +38,30 @@ export function enviadasFilas(self, list, contactos, norm) {
     var sub = document.createElement('div'); sub.style.cssText = 'font-size:13px;color:var(--nx-muted);margin-top:2px;';
     sub.textContent = vencida ? t('env_caduco', 'Caducó sin respuesta. Toca para mandarla otra vez') : t('env_espera', 'Esperando que acepte');
     info.append(nm, sub);
-    row.append(personAvatar(o.id, quien), info);
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'nx-env-canc'; no.textContent = t('cancel');
+    no.style.cssText = 'flex-shrink:0;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--nx-line);background:transparent;color:var(--nx-text);font:inherit;font-size:14px;cursor:pointer;';
+    no.setAttribute('aria-label', t('env_canc_si', 'Cancelar solicitud') + ': ' + quien);
+    no.onclick = function(e) { e.stopPropagation(); _pregunta(self, o.id, quien); };
+    row.append(personAvatar(o.id, quien), info, no);
     if (vencida) row.onclick = function() {
       if (row.dataset.va) return; row.dataset.va = '1';
       self.reqOtraVez(o.id).then(function() { _showInfoToast(t('env_otra', 'Solicitud enviada otra vez a {name}.').replace('{name}', function() { return quien; })); self.renderContactsList(); }, function(e) { delete row.dataset.va; _showInfoToast((e && e.message) || t('env_fallo', 'No se pudo enviar. Prueba otra vez.')); });
     }; else row.onclick = function() { _showInfoToast(t('env_nota', 'Cuando {name} acepte tu solicitud, su chat aparece aquí.').replace('{name}', function() { return quien; })); };
     list.appendChild(row);
   });
+}
+
+// Dueño 27-12: me equivoqué de persona: se cancela, con una confirmación corta
+function _pregunta(self, id, quien) {
+  var pon = function(s) { return s.replace('{name}', function() { return quien; }); };
+  _tarjeta('nx-env-aviso', pon(t('env_canc_q', '¿Cancelar la solicitud a {name}?')), [t('env_canc_s', 'Si aún no la contesta, también desaparece de su teléfono.')], [
+    { label: t('ci_volver', 'Volver'), cls: 'env-no' },
+    { label: t('env_canc_si', 'Cancelar solicitud'), primary: true, cls: 'env-si', go: function() {
+      document.getElementById('nx-env-aviso').remove();
+      if (cancelaSolicitud(self, id)) _showInfoToast(t('env_canc_ok', 'Solicitud cancelada.'));
+      self.renderContactsList();
+    } }
+  ]);
 }
 
 function _ids() { try { var a = JSON.parse(localStorage.getItem(K_SALUDO) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }

@@ -178,4 +178,8 @@ export default {
   find_uwb_back: "ከኋላዎ",
   find_uwb_hint_dir: "ፎቶ እንደሚያነሱ ስልኩን ቀጥ አድርገው ይያዙ።",
   find_uwb_hint_m: "ቀስ ብለው ይዙሩ እና ርቀቱ ይቀንስ እንደሆነ ይመልከቱ።",
+  env_canc_q: "ለ{name} የላኩት ጥያቄ ይሰረዝ?",
+  env_canc_s: "እስካሁን ካልመለሱ ከስልካቸውም ይጠፋል።",
+  env_canc_si: "ጥያቄውን ሰርዝ",
+  env_canc_ok: "ጥያቄው ተሰርዟል።",
 };

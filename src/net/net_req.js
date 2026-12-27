@@ -6,6 +6,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { aSuBuzon } from './gw_paso.js'; // F-124
 import { SOLICITUD_DIAS } from '../core/solicitud_dias.js';
 import { ponExtra, leeExtra } from '../core/senal/vale.js'; import { pideFecha } from '../core/senal/servicio.js'; import { senalRepasa } from '../core/senal/senalar.js'; import { valeFalta, valeNoSalio, valeSale, valesPendientes } from '../ui/senal_vale.js'; // F-104
+import { cancelada } from '../ui/req_cancela.js';
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
 // D1 (diag. 3479/3483 «Sin clave pública» con NET bueno; diseño docs/diseños_grandes/D1_kx_net.md r2): la clave pública por el buzón de
 // solicitudes. 'kq' = te doy la mía y pido la tuya; 'kx' = la respuesta. Firmada y ligada al destino (kx|from|to|pk|ts|nonce), ±10 min,
@@ -145,9 +146,9 @@ export const netReq = {
     // secas y lo de Fénix que puede no tener clave (_FX_OPEN). Lo demás sin sellar (una 'acc', los trozos 'rec'…) se descarta.
     if (sealed && o && o.to && _nid(o.to) !== this.me()) return;
     if (o && (o.t === 'kq' || o.t === 'kx')) { await this._onKeyMsg(o); return; } // D1: la clave pública (pública: va sin sellar)
-    if (!sealed && o && !(o.t === 'req' || (o.t === 'fx' && _FX_OPEN[o.k]))) { console.warn('[REQ] ' + String(o.t) + ' sin sellar: descartado'); return; }
+    if (!sealed && o && !(o.t === 'req' || o.t === 'off' || (o.t === 'fx' && _FX_OPEN[o.k]))) { console.warn('[REQ] ' + String(o.t) + ' sin sellar: descartado'); return; }
     if (o && o.t === 'fx') { this._onFenix(o); return; } // Fénix fase 3: recuperar por internet, aviso y «No fue él» (sendFenix)
-    if (!o || (o.t !== 'req' && o.t !== 'acc' && o.t !== 'gone')) return;
+    if (!o || (o.t !== 'req' && o.t !== 'acc' && o.t !== 'gone' && o.t !== 'off')) return;
     var from = _nid(o.from);
     if (!/^nx[0-9a-z]{8}$/.test(from) || from === this.me()) return;
     if (typeof o.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(o.pk)) return;
@@ -251,8 +252,8 @@ export const netReq = {
     if (!pk) throw new Error('Este teléfono aún no tiene clave de identidad');
     if (!this.online()) { await this.tick(); }
     if (!this.online()) throw Object.assign(new Error('Sin internet para mandar la solicitud'), { code: 'NET_DOWN' });
-    var payload = { v: 1, t: type === 'acc' || type === 'gone' ? type : 'req', // gone (F-90): «para escribirse, los dos tienen que tenerse» (sin_mi.js)
-      from: me, pk: pk, name: String(name || '').replace(/[<>]/g, '').slice(0, 40), ts: Date.now() };
+    var payload = { v: 1, t: type === 'acc' || type === 'gone' || type === 'off' ? type : 'req', // off (dueño 27-12): cancelo la que te mandé (req_cancela.js) · gone (F-90): «para escribirse, los dos tienen que tenerse» (sin_mi.js)
+      from: me, pk: pk, name: String(name || '').replace(/[<>]/g, '').slice(0, 40), ts: (type === 'off' && extra && Number(extra.ts)) || Date.now() };
     // #dueño 04-11 (perfil 2b): la solicitud lleva SOLO los datos ENMASCARADOS (tel = últimos dígitos, correo = primeras
     // letras). El buzón se cifra con una clave derivable del ID destino (no es E2E fuerte), así que los datos COMPLETOS
     // NUNCA viajan acá: llegan por el canal seguro recién al aceptar. Enmascarado = reconocer sin regalar el dato.
@@ -279,7 +280,7 @@ export const netReq = {
     var b64;
     payload.to = to; // va dentro del sellado: quien lo abre comprueba que era para él
     if (sealTo) b64 = await e2eSealAnon(sealTo, JSON.stringify(payload));
-    else if (payload.t !== 'req') throw new Error('Sin la clave de ' + to + ' para sellar la respuesta');
+    else if (payload.t !== 'req' && payload.t !== 'off') throw new Error('Sin la clave de ' + to + ' para sellar la respuesta');
     else {
       var key = await crypto.subtle.importKey('raw', _reqAesKey(to), 'AES-GCM', false, ['encrypt']);
       var iv = _rnd(12);
@@ -287,6 +288,7 @@ export const netReq = {
       b64 = _b64(_cat(iv, ct));
     }
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64);
+    if (payload.t === 'req' && cancelada(to, payload.ts)) { if (vale) valeNoSalio(ble, to); throw Object.assign(new Error('Solicitud cancelada'), { code: 'CANCELADA' }); } // se canceló mientras se armaba
     var salio; try { salio = await this._publish(aSuBuzon(ev)); } catch (e) { if (vale) valeNoSalio(ble, to); throw e; } if (vale) valeSale(ble, to, true);
     return salio;
   },

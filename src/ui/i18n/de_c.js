@@ -188,4 +188,8 @@ export default {
   find_uwb_back: "Hinter dir",
   find_uwb_hint_dir: "Halte das Telefon aufrecht, wie beim Fotografieren.",
   find_uwb_hint_m: "Dreh dich langsam und schau, ob die Entfernung kleiner wird.",
+  env_canc_q: "Anfrage an {name} zurückziehen?",
+  env_canc_s: "Wenn sie noch nicht beantwortet ist, verschwindet sie auch vom anderen Handy.",
+  env_canc_si: "Anfrage zurückziehen",
+  env_canc_ok: "Anfrage zurückgezogen.",
 };

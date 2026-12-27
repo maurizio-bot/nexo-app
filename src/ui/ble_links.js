@@ -13,7 +13,7 @@ import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHas
 import { isBlocked, unblockAskText } from './bloqueo.js'; // bloquear contacto (24-11)
 import { solicitudCaducada, solicitudOlvidada, vistaCaducada } from '../core/solicitud_dias.js'; // F-176
 import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-90
-import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; // F-90
+import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; import { cancelada, cancelaOlvida, llegaCancela, retirada } from './req_cancela.js'; // F-90; dueño 27-12
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
 import { cuentaVieja } from './cuenta_vieja.js'; // F-79
 import { miraAviso } from '../net/gw_texto.js'; import { hayNet } from '../net/net_oida.js';
@@ -377,11 +377,11 @@ export const BLE_LINK_METHODS = {
     var ent = extra.ic ? { id: nx, at: Date.now(), ic: extra.ic } : { id: nx, at: Date.now() }; // DOC2 #3: con su código (su «sí» viene con él)
     if (nombre) ent.name = String(nombre).replace(/[<>]/g, '').slice(0, 30);
     if (xs) { ent.k = xs.pk; ent.is = xs.s; } // seguridad 07-12: la clave de su enlace (solo vale su «sí» con esta); is, el secreto, para mandarla otra vez igual (F-176)
-    out.unshift(ent);
+    out.unshift(ent); cancelaOlvida(nx);
     self._reqSave('nexo_req_out', out);
     return self.net.sendRequest(nx, 'req', self.localDeviceName || '', extra).catch(function(e) { // no salió: como estaba
       var sin = self._reqStore('nexo_req_out').filter(function(o) { return o.id !== nx; });
-      if (antes) sin.unshift(antes);
+      if (antes && !cancelada(nx)) sin.unshift(antes);
       self._reqSave('nexo_req_out', sin);
       throw e;
     }).then(function() {
@@ -404,8 +404,8 @@ export const BLE_LINK_METHODS = {
     if (o.ic) extra.ic = o.ic;
     if (o.k) { extra.sealTo = o.k; if (o.is) extra.is = o.is; }
     var pon = function(e) { self._reqSave('nexo_req_out', [e].concat(self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; }))); };
-    pon(Object.assign({}, o, { at: Date.now() })); // apuntada ANTES de salir, como la primera (F-90)
-    return self.net.sendRequest(nx, 'req', self.localDeviceName || '', extra).then(function() { _safeDispatchEvent('nexo:ble:reqSent', { id: nx }); }, function(e) { pon(o); throw e; });
+    cancelaOlvida(nx); pon(Object.assign({}, o, { at: Date.now() })); // apuntada ANTES de salir, como la primera (F-90)
+    return self.net.sendRequest(nx, 'req', self.localDeviceName || '', extra).then(function() { _safeDispatchEvent('nexo:ble:reqSent', { id: nx }); }, function(e) { if (!cancelada(nx)) pon(o); throw e; });
   },
 
   // Llega algo a mi buzón de solicitudes (lo descifró net_link). req = me quieren agregar; acc = aceptaron mi solicitud.
@@ -417,6 +417,8 @@ export const BLE_LINK_METHODS = {
     if (info.idk && !info.sgOk && !info.near) { console.warn('[REQ] ' + nx + ': su ID sale de su clave y la firma no vale' + (info.fr ? ' (fuera de 7 d o ts a futuro: reloj o replay viejo)' : '') + ': descartada'); return; } // S21: el descarte por reloj queda dicho en el registro
     var cur = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
     if (info.kind === 'gone') { if (info.sgK) llegaFuera(nx, pk, info.ts); return; } // F-90 (nunca abre una solicitud)
+    if (info.kind === 'off') { if (info.sgK) llegaCancela(self, nx, pk, info.ts); return; } // dueño 27-12: retira la solicitud que me mandó
+    if (info.kind === 'req' && retirada(nx, pk, info.near ? info.rt : info.ts)) { console.log('[REQ] ' + nx + ' ya había retirado esta solicitud: no entra'); return; } // i18n-ok: registro
     if (cur) { // ya es contacto
       if (info.va) self._guardaVale(nx, info.va); // F-104 (bloqueado también: no sale nada, y si lo desbloqueo ya no volvería a llegar)
       // F-90: firmado con la clave que tengo suya: me tiene, o quiere agregarme otra vez. Yo lo conservo: eso es mi «sí» (de cerca ya era así)
@@ -438,8 +440,11 @@ export const BLE_LINK_METHODS = {
     if (isBlocked(nx)) { console.log('[BLOQUEO] Solicitud de ' + nx + ' (bloqueado): descartada'); return; } // bloqueo (24-11)
     var out = self._reqStore('nexo_req_out');
     var isMyAcc = info.kind === 'acc' && out.some(function(x) { return x.id === nx; });
+    // dueño 27-12: aceptó una que cancelé: no se agrega sola por ningún camino; entra en la bandeja y se pregunta
+    var canc = info.kind === 'acc' && !isMyAcc ? cancelada(nx) : null;
+    if (canc && canc.k && canc.k !== pk) { console.warn('[REQ] ' + nx + ' acepta una cancelada con otra clave: descartada'); return; } // i18n-ok: registro
     // F-104: una aceptación que no espero y trae vale es solo para dármelo (senal_vale.js): al «sí» que tengo por confirmar, o a nadie
-    if (info.kind === 'acc' && info.va && !isMyAcc) {
+    if (info.kind === 'acc' && info.va && !isMyAcc && !canc) {
       var lv = self._reqStore('nexo_req_in'), ev = lv.find(function(x) { return x.id === nx && x.pk === pk && !x.va; });
       if (ev) { ev.va = info.va; ev.n4 = 1; self._reqSave('nexo_req_in', lv); }
       return;
@@ -456,9 +461,13 @@ export const BLE_LINK_METHODS = {
     var _p0 = self._reqStore('nexo_req_in').find(function(x) { return x.id === nx; }), corrige = !!(((info.n3 && _p0 && !_p0.n3) || (info.n4 && _p0 && !_p0.n4)) && info.sgOk && _p0.pk === pk && _p0.sk && Number(_p0.sk.ts) === Number(info.ts));
     // (frenada: solo queda por ver si trae el nombre firmado que le falta a la copia de la bandeja; si no, vista, para que no vuelva tras rechazarla)
     // F-216: las dos solicitudes se cruzaron (la suya llegó con la mía ya salida): su «sí», comprobado, tampoco es repetición. Uno por solicitud mía
-    var mia = isMyAcc ? out.find(function(x) { return x.id === nx; }) : null, paso = self._reqSi || (self._reqSi = new Map());
+    var mia = isMyAcc ? out.find(function(x) { return x.id === nx; }) : canc && { at: canc.sal, k: canc.k }, paso = self._reqSi || (self._reqSi = new Map());
     var suSi = !!mia && (info.sgOk || mia.k === pk || mia.pk === pk) && paso.get(nx) !== mia.at;
-    if (!corrige && !self._reqFlood(nx, isMyAcc, suSi ? Infinity : mia ? Number(mia.at) : undefined)) return _p0 && !_p0.near && ((info.n3 && !_p0.n3) || (info.n4 && !_p0.n4)) && _p0.pk === pk ? false : undefined;
+    if (!corrige && !self._reqFlood(nx, isMyAcc || !!canc, suSi ? Infinity : mia ? Number(mia.at) : undefined)) {
+      // dueño 27-12: la canceló y la mandó otra vez enseguida: la de la bandeja cuenta como la nueva, y el aviso de la anterior, si llega después, no la quita
+      if (_p0 && info.kind === 'req' && info.sgOk && _p0.pk === pk && Number(info.ts) > (_p0.rt || 0)) { _p0.rt = Number(info.ts); self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').map(function(x) { return x.id === nx ? _p0 : x; })); }
+      return _p0 && !_p0.near && ((info.n3 && !_p0.n3) || (info.n4 && !_p0.n4)) && _p0.pk === pk ? false : undefined;
+    }
     if (suSi) paso.set(nx, mia.at);
     // 3207: aceptó por internet una solicitud que le mandé DE CERCA, con la misma llave que me dijo de cerca → agregado (dueño 17-11)
     var outE = out.find(function(x) { return x.id === nx; });
@@ -521,13 +530,13 @@ export const BLE_LINK_METHODS = {
     if (!va && prev && prev.va && prev.pk === pk) { n4 = 1; va = prev.va; }
     // la copia por internet de una que llegó de cerca no le quita esa marca (aceptarla sigue siendo «de cerca»)
     if (!(info && info.near) && prev && prev.near && prev.pk === pk) info = Object.assign({}, info, { near: 1, pf: prev.pf, dev: prev.dev });
-    inbox.unshift({ id: nx, pk: pk, name: name, n3: n3, n4: n4, va: va, mc: mc, sd: sd, sv: (isMyAcc && outE && !outE.cv) || (prev && prev.pk === pk && prev.sv) ? 1 : 0, ph: ph, em: em, at: Date.now(), v: (isMyAcc && prev && prev.acc && prev.pk === pk && prev.v) || 0, acc: isMyAcc, inv: inv, bc: info && info.sgOk && (info.bc === 'correo' || info.bc === 'numero') ? info.bc : (prev && prev.pk === pk && prev.bc) || '', near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
+    inbox.unshift({ id: nx, pk: pk, name: name, n3: n3, n4: n4, va: va, mc: mc, sd: sd, sv: (isMyAcc && outE && !outE.cv) || canc || (prev && prev.pk === pk && prev.sv) ? 1 : 0, ph: ph, em: em, at: Date.now(), v: (isMyAcc && prev && prev.acc && prev.pk === pk && prev.v) || 0, acc: isMyAcc || !!canc, rt: Number(info.near && info.rt !== undefined ? info.rt : info.ts) || 0, inv: inv, bc: info && info.sgOk && (info.bc === 'correo' || info.bc === 'numero') ? info.bc : (prev && prev.pk === pk && prev.bc) || '', near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
       sg: info && info.sgOk ? 1 : 0, sl: info && info.sl ? 1 : 0, ic: inv && info.ic ? info.ic : ((prev && prev.ic) || ''),
       // S8: si llegó sellada y lo firmado, para volver a comprobarlo al aceptar (reqSigCheck)
       sealed: info && info.sealed ? 1 : 0, sgv: info && info.sgOk && typeof info.sgv === 'string' ? info.sgv : '',
       sk: info && info.sgOk ? { t: info.kind === 'acc' ? 'acc' : 'req', ts: Number(info.ts) || 0, ic: typeof info.sic === 'string' ? info.sic : (info.ic || ''), is: typeof info.sis === 'string' ? info.sis : (info.is || '') } : null });
     self._reqSave('nexo_req_in', inbox);
-    _safeDispatchEvent('nexo:ble:reqIncoming', { id: nx, name: name, count: inbox.length, acc: isMyAcc });
+    _safeDispatchEvent('nexo:ble:reqIncoming', { id: nx, name: name, count: inbox.length, acc: isMyAcc || !!canc });
     if (info && info.near && typeof self._pushAddKeysIfChanged === 'function') self._pushAddKeysIfChanged(); // diag. 3232
   },
 

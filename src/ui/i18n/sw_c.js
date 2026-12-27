@@ -178,4 +178,8 @@ export default {
   find_uwb_back: "Nyuma yako",
   find_uwb_hint_dir: "Shika simu wima, kama unapopiga picha.",
   find_uwb_hint_m: "Geuka polepole uone kama umbali unapungua.",
+  env_canc_q: "Ughairi ombi kwa {name}?",
+  env_canc_s: "Ikiwa bado hajajibu, litaondoka pia kwenye simu yake.",
+  env_canc_si: "Ghairi ombi",
+  env_canc_ok: "Ombi limeghairiwa.",
 };

@@ -188,4 +188,8 @@ export default {
   find_uwb_back: "Di belakangmu",
   find_uwb_hint_dir: "Pegang ponsel tegak, seperti saat memotret.",
   find_uwb_hint_m: "Berputarlah perlahan dan lihat apakah jaraknya berkurang.",
+  env_canc_q: "Batalkan permintaan ke {name}?",
+  env_canc_s: "Jika belum dijawab, permintaan ini juga hilang dari ponselnya.",
+  env_canc_si: "Batalkan permintaan",
+  env_canc_ok: "Permintaan dibatalkan.",
 };

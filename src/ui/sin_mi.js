@@ -11,6 +11,7 @@
 import { t } from './i18n.js';
 import { nexoIdMatchesPk, _getBLEContacts, _normId, _safeDispatchEvent, _saveBLEContacts } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
+import { cancelaOlvida, cancelaPendientes } from './req_cancela.js';
 import { ratchetResetPeer } from '../vault/e2e_ratchet.js';
 import { removedEspera, removedKey, removedMudo, removedPending, removedSent } from './eliminados.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js';
@@ -50,6 +51,7 @@ function _porNet(ble, nx, pk) {
 }
 // Se eliminó sin internet: sale cuando lo haya (7 días). La llama el latido de net_link
 export function avisaPendientes(ble) {
+  cancelaPendientes(ble);
   removedPending().forEach(function(x) { if (!isBlocked(x.nx) && !_espera(ble, x.nx)) _porNet(ble, x.nx, x.pk); });
 }
 
@@ -92,7 +94,7 @@ export function pideAgregarme(ble, nexoId) {
   var nx = _normId(nexoId), c = _c(_getBLEContacts() || [], nx);
   if (!ble || !c || !c.publicKey) return Promise.resolve(false);
   var mp = myProfile(), dev = typeof ble._resolveDeviceIdForNexoId === 'function' ? ble._resolveDeviceIdForNexoId(nx) : null;
-  // apuntada antes de salir: su «sí» puede llegar enseguida
+  cancelaOlvida(nx); // apuntada antes de salir: su «sí» puede llegar enseguida
   ble._reqSave('nexo_req_out', [{ id: nx, at: Date.now(), k: c.publicKey }].concat(ble._reqStore('nexo_req_out').filter(function(o) { return o.id !== nx; })));
   return Promise.all([
     ble.net ? ble.net.sendRequest(nx, 'req', ble.localDeviceName || '', { sealTo: c.publicKey, ph: maskPhone(mp.phone), em: maskEmail(mp.email) }).then(function() { return true; }, function() { return false; }) : false,
