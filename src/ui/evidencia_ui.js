@@ -12,7 +12,6 @@ import { appLockConfirm } from './app_lock.js';
 import { isBlocked, blockedIds } from './bloqueo.js';
 import { _getContactByUUID } from './ble_helpers.js';
 import { evidMensaje, evidOn, evidSet, evidLoad, evidList, evidDe, evidBorra, evidAdjunto, evidLlena, evidCierre, evidClaves } from './evidencia.js';
-import { evidHtml } from './evidencia_html.js';
 
 function _el(n, c, x) { var e = document.createElement(n); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
 function _nombre(nx) { var c = _getContactByUUID(nx); return nombreO(c && c.name); }
@@ -86,6 +85,7 @@ async function _exporta(nx) {
   if (window.confirm(t('evid_export_ask', 'El archivo se guarda en Descargas y no va cifrado: cualquiera que lo abra podrá leerlo. ¿Exportar?')) !== true) return;
   var l = await evidList(nx), att = {}, enc = new TextEncoder();
   for (var i = 0; i < l.length; i++) if (l[i].att && l[i].att.f) att[i] = await evidAdjunto(l[i]);
+  var { evidHtml } = await import('./evidencia_html.js'); // al exportar, no al abrir la app (abreligero.js L6)
   var h = enc.encode(evidHtml(l, att, _textos(), getLang(), await evidCierre(l))), s = [];
   for (var j = 0; j < h.length; j += 0x8000) s.push(String.fromCharCode.apply(null, h.subarray(j, j + 0x8000)));
   var r = await window.Capacitor.Plugins.NexoBLE.saveToGallery({ base64: btoa(s.join('')), name: 'Nexbeat-' + nx + '-' + new Date().toISOString().slice(0, 16).replace(/[^0-9]/g, '') + '.html', mime: 'text/html' });

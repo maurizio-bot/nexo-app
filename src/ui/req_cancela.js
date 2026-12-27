@@ -10,8 +10,7 @@
  */
 import { _normId, _safeDispatchEvent } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
-import { saludoToca } from './saludo_primero.js';
-import { lee as _lee, pon as _pon, mias as _mias, cancelada } from '../core/solicitud_cancelada.js';
+import { lee as _lee, pon as _pon, mias as _mias, cancelada } from '../core/solicitud_dias.js';
 export { cancelada };
 
 var DIAS_MS = 7 * 86400000, SUELTA_MAX = 3, _van = new Set(), _suelta = new Map();
@@ -61,3 +60,17 @@ export function llegaCancela(ble, id, pk, ts) {
 }
 /** ¿Esa solicitud ya la había retirado quien la mandó? */
 export function retirada(id, pk, ts) { var nx = _normId(id); return _lee('nexo_req_ret').some(function(x) { return x.id === nx && x.pk === pk && Number(ts) > 0 && Number(ts) <= x.ts; }); }
+
+// ---------- el saludo sugerido del primer chat (F-94), solo su apunte ----------
+// Aquí y no en enviadas.js: esto lo carga también el transporte (sin_mi.js), y enviadas.js trae la interfaz entera.
+var K_SALUDO = 'nexbeat_saludo';
+function _ids() { try { var a = JSON.parse(localStorage.getItem(K_SALUDO) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function _guarda(a) { try { if (a.length) localStorage.setItem(K_SALUDO, JSON.stringify(a.slice(0, 20))); else localStorage.removeItem(K_SALUDO); } catch (e) {} }
+/** Salió la solicitud por la invitación de un amigo: su chat, la primera vez que se abra, lleva el saludo listo. */
+export function saludoPendiente(id) { _guarda([id].concat(_ids().filter(function(x) { return x !== id; }))); }
+/** ¿Le toca el saludo a este chat que se abre? Solo la primera vez. */
+export function saludoToca(id) {
+  var a = _ids(); if (a.indexOf(id) < 0) return false;
+  _guarda(a.filter(function(x) { return x !== id; }));
+  return true;
+}

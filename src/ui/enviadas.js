@@ -66,4 +66,4 @@ function _pregunta(self, id, quien) {
   ]);
 }
 
-export { saludoPendiente, saludoToca } from './saludo_primero.js';
+export { saludoPendiente, saludoToca } from './req_cancela.js';
