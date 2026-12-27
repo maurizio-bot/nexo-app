@@ -88,13 +88,11 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // El canal seguro de pareja se enciende solo (se ven en línea por internet)
   r.se_conectan = await waitFor(() => A.bi.net.canReach(idB) && B.bi.net.canReach(idA), 40000);
 
-  // #dueño 04-11 (perfil 2b/3): ya conectados, A comparte su perfil COMPLETO por el canal seguro E2E; B lo guarda y lo
-  // vería en la ficha (⋮→Perfil). A diferencia de la solicitud (enmascarado), acá viaja el dato COMPLETO.
+  // Dueño 27-12: ya conectados, el teléfono y el correo de A NO le llegan a B (sirven para encontrarlo, no se enseñan)
   A.win.__nexoSendProfileTo(idB);
-  r.B_recibe_perfil = await waitFor(() => { const p = B.win.__nexoGetContactProfile(idA); return !!(p && p.phone); }, 15000);
+  await sleep(5000);
   const profB = B.win.__nexoGetContactProfile(idA) || {};
-  r.B_ve_tel_completo = !!(profB.phone && profB.phone.indexOf('5555') >= 0);   // el COMPLETO (no «•••••88»)
-  r.B_ve_correo_completo = profB.email === 'ana@correo.com';
+  r.B_sin_tel_ni_correo = !profB.phone && !profB.email && !/5555|correo\.com/.test(JSON.stringify(profB));
 
   // 3) Anti-spam: C (desconocido) manda una solicitud a A; queda pendiente; A la elimina y no se agrega nada
   try { await C.bi.addByNexoId(idA); } catch (e) { logs.push('[C] addByNexoId: ' + (e && e.message)); }
@@ -108,7 +106,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     r.A_ve_aceptacion && r.A_no_agrego_en_silencio &&
     r.A_agrego_a_B && r.sin_verificar && r.se_conectan && r.A_ve_solicitud_C && r.C_no_agregado_solo && r.rechazo_funciona &&
     r.B_ve_tel_enmascarado && r.B_ve_correo_enmascarado && r.enmascarado_no_filtra &&
-    r.B_recibe_perfil && r.B_ve_tel_completo && r.B_ve_correo_completo;
+    r.B_sin_tel_ni_correo;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('REQADD ' + JSON.stringify(r));
   // S8: el CI muestra solo el final de los registros: los checks que fallan van al final para que se vean

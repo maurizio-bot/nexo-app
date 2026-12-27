@@ -82,7 +82,7 @@ const salida = console.log;
   await caso('l6', 6000, false, sana(38, 6000, [1000, 9000, 14000]));
   await caso('l8', 4000, true, sana(38, 4000, [1000, 30000]));
   await caso('l7', 1e6, false, async (T) => { T.net.peerReads = () => T.urls.slice(0, 1); T.net._repToV = () => false; const w = T.ws[T.urls[0]]; w.soloBaja = true; const iv = setInterval(() => w.di(['EVENT', 'x', { id: String(Date.now()).padStart(64, '0'), kind: 1059, content: 'x'.repeat(3000) }]), 300); const c = await T.corto('', 'nxb0000002'); await espera(8000); c.porque = T.porque; c.sigueTrayendo = w.readyState === 1; clearInterval(iv); return c; });
-  await caso('l9', 100000, false, async (T) => { T.mata(T.urls); void sube(T, 300); await espera(300); const cs = []; for (let i = 0; i < 10; i++) { cs.push(T.corto('')); await espera(200); } const x = await Promise.all(cs); await espera(30000); return { llegan: x.filter((c) => enLlega(c, 5000)).length, maxPorRele: T.maxPorRele, abre: Math.max(...T.urls.map((u) => T.abre[u])), deMas: T.deMas() }; });
+  await caso('l9', 100000, false, async (T) => { T.mata(T.urls); void sube(T, 300); await espera(300); const cs = []; for (let i = 0; i < 10; i++) { cs.push(T.corto('')); await espera(200); } const x = await Promise.all(cs); await espera(30000); return { ms: x.map((c) => c.que + ' ' + c.ms), trozos: T.trozos.length, porque: T.porque, llegan: x.filter((c) => enLlega(c, 5000)).length, maxPorRele: T.maxPorRele, abre: Math.max(...T.urls.map((u) => T.abre[u])), deMas: T.deMas() }; });
   await caso('l10', 100000, false, async (T) => { T.mata(T.urls); T.sinRed = true; void sube(T, 300); await espera(300); return T.corto(''); });
   const baja = (bps, kb, muertos) => async (T) => {
     T.baja = bps; if (muertos) T.mata(T.urls.slice(0, 2));
@@ -126,7 +126,7 @@ const salida = console.log;
       for (let k = 0; k < 8; k++) { await espera(az(2500)); cs.push(T.corto(k % 4 ? '' : 'llamada')); }
       const a = await Promise.all(cs); await corta; noSalio += a.filter((c) => c.que === 'no').length;
       const b = []; for (const c of a) if (c.que === 'no') { let y = null; for (let k = 0; k < 6 && (!y || y.que === 'no'); k++) { y = await T.corto(''); if (y.que === 'no') await espera(5000); } b.push(y); }
-      await espera(150000); return { a, b };
+      await espera(150000); await T.net._blobDetras; await espera(20000); return { a, b }; // 27-12: la segunda copia del archivo va detrás y a 4 KB/s puede acabar después
     })(), 600000);
     const cola = Array.from(T.net.relays.values()), bien = dicho !== 'tope' && dicho.a.length === 8 && !T.perdido && dicho.a.every((c) => c.ms <= 62000) && dicho.b.every((c) => c.que === 'llega')
       && T.maxPorRele <= 2 && T.deMas() <= 0 && cola.every((q) => !q.lado && q.waits.size === 0) && !(T.net._subeB > 0);

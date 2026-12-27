@@ -159,8 +159,9 @@ export const netLento = {
     if (queda > 0) setTimeout(mira, queda); else mira();
   },
   // Al cortar la vieja, lo que lleva la de al lado sigue esperando su respuesta por ella
+  // y lo urgente que solo iba por la vieja (x.ev, _publish) sale ya por la de al lado: si no, se daba por contestado con un no y esperaba 18 s
   _sueltaWaits(r, msg) {
-    var L = r.lado; Array.from(r.waits).forEach(function(x) { if (L && L.evs.has(x[0])) return; r.waits.delete(x[0]); try { x[1](false, msg); } catch (e) {} });
+    var self = this, L = r.lado; Array.from(r.waits).forEach(function(x) { if (L && (L.evs.has(x[0]) || (L.abierta && x[1].ev && self._alLado(r, x[1].ev)))) return; r.waits.delete(x[0]); try { x[1](false, msg); } catch (e) {} });
   },
   // _connect: la de al lado, ya abierta, ocupa el sitio. Devuelve su socket y, luego, su reto de identificación
   _ladoToma(r) {
