@@ -34,13 +34,14 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
     const suscrita = () => Array.from(net.relays.values()).filter((x) => x.open && x.sub && x.liveSub === x.sub).length === 3;
     await net.init(); await net.tick(); if (!await espera(suscrita, 15000)) throw new Error(n + ': no arrancó');
     net._refreshTags = async () => false; // sin contactos, al ocultarse no quedaría nada que escuchar y cerraría por eso: siguen las etiquetas de ahora
-    pon('hidden'); r[n] = await prueba({ net, nat, ble, abiertas, enRele, suscrita, suelto: async () => { nat.listos = 3; nat.dice(); await vence(); return abiertas() === 0; } });
+    // al esconderse la app publica un momento lo suyo: en una máquina lenta coincidía con soltar, y con algo en vuelo la app espera otra vuelta (bien). `ya`: sin esperar
+    pon('hidden'); r[n] = await prueba({ net, nat, ble, abiertas, enRele, suscrita, suelto: async (ya) => { if (!ya) await espera(() => !net._oidaOcupada(), 5000); nat.listos = 3; nat.dice(); await vence(); return abiertas() === 0; } });
     oyen = []; net._closeAll(); net.relays.forEach((x) => { x.retryAt = Date.now() + 9e6; }); clearInterval(net._timer); rel.forEach((x) => x.stop());
   };
   await caso('S1', async (c) => { c.nat.listos = 3; c.nat.dice(); const antes = c.abiertas() === 3; await vence(); await espera(() => c.enRele() === 0, 5000); await c.net.tick(); await c.net.tick(); await sleep(300); r.S1_conexiones = c.enRele(); return antes && c.abiertas() === 0 && c.enRele() === 0; });
   await caso('S2', async (c) => { await vence(); const nada = c.abiertas() === 3; c.nat.listos = 1; c.nat.dice(); await vence(); const una = c.abiertas() === 3; c.nat.listos = 3; c.nat.dice(); c.nat.mudo = true; await vence(); return nada && una && c.abiertas() === 3; });
   await caso('S4', async (c) => {
-    const no = async (pone, quita) => { pone(); const s = await c.suelto(); quita(); return !s && c.abiertas() === 3; };
+    const no = async (pone, quita) => { pone(); const s = await c.suelto(true); quita(); return !s && c.abiertas() === 3; };
     r.S4_no = [await no(() => { c.nat.llamada = true; }, () => { c.nat.llamada = false; }), await no(() => c.ble._blobIn.set('x', {}), () => c.ble._blobIn.clear()), await no(() => c.ble.ackSystem._blobOutRunning.set('x', 1), () => c.ble.ackSystem._blobOutRunning.clear()),
       await no(() => c.net.gw.sess.set('x', {}), () => c.net.gw.sess.clear()), await no(() => c.net.relays.values().next().value.waits.set('x', () => {}), () => c.net.relays.values().next().value.waits.clear())];
     return r.S4_no.every(Boolean) && await c.suelto();

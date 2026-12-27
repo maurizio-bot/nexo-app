@@ -24,7 +24,7 @@ const ver = (si) => { document.visibilityState = si ? 'visible' : 'hidden'; oyen
 (async () => {
   const { createNotifier } = await importSrc('ui/notify.js');
   let mudo = false;
-  const n = createNotifier({ ble: () => null, currentChat: () => 'nx1e50c95d', muted: () => mudo, sendRead: (c, id) => leidos.push(id) });
+  const n = createNotifier({ ble: () => null, currentChat: () => 'nx1e50c95d', muted: () => mudo, sendRead: (c, ids) => leidos.push(...[].concat(ids)) });
   const llega = (id, cid, mas) => { if (!cid) dibujado.push({ dataset: { msgId: id }, classList: { contains: () => false } }); return n.incoming({ ...mas, cid: cid || 'nx1e50c95d', name: 'Beto', msgId: id, preview: 'hola' }); }, hay = (id) => avisos.filter((x) => x === id).length;
   const r = { prueba: 'avisosalir', build: path.basename(buildDir) };
   llega('s1'); pasan(60000); r.S1 = hay('s1') === 0 && leidos.includes('s1');

@@ -10,7 +10,7 @@ arnes('archivogrupouno', async ({ r, relays, A, B, BLOB, texto, nota, tiene, con
   const g = { id: A.bi.groups.create('Paseo', [B.id]).id }, ack = A.bi.ackSystem;
   await A.bi.openChat(g.id); await sleep(800);
   const traga = (si) => relays.forEach((x) => (si ? x.tragaTag('p=A_') : x.noTragaTag('p=A_')));
-  const env = A.bi.groups.sendText; A.bi.groups.sendText = function () { traga(true); return env.apply(this, arguments); };
+  const env = A.bi.groups.sendText; A.bi.groups.sendText = function () { A.bi.groups.sendText = env; traga(true); return env.apply(this, arguments); }; // solo el de la nota: el grupo manda después otros (F-221: los nombres)
   const n = await nota(A, g, 6);
   const copia = async () => (await A.msgs(B.id)).find((x) => x._own && x.hidden && String(x.msgId || x.messageId).indexOf(n.id) === 0);
   r.pre_copia = (await waitFor(async () => ((await copia()) || {}).status === 'sent', 40000)) !== null;
