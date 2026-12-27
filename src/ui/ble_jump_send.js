@@ -3,12 +3,14 @@
  * por otro teléfono, reenvío directo cuando vuelve el contacto y claves por la ruta.
  */
 import { e2eMyPublicKey, initE2E } from '../vault/e2e_crypto.js';
+import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { ratchetMyBundle, ratchetPeerPqId } from '../vault/e2e_ratchet.js';
 import { _failStatus, _hydrateAttachments, _tooBigForBt, _normId, _normMac, _vaultLoadMessages, _vaultUpdateMessageStatus } from './ble_helpers.js';
 import { contactoBorrado } from './ble_borrado.js';
 
 // 07-12: lo que salió por un puente sin ✓✓ todavía, en disco (como mucho RO_MAX y RO_TTL_MS: el puente lo guarda 24 h; el rescate dura más)
 var RO_FILE = 'nexo_relayed_out.json', RO_MAX = 500, RO_TTL_MS = 7 * 86400000;
+var COPIA_MAX = 20000, COPIA_MAX_BT = 4096, COPIA_CADA_MS = 250, COPIA_VECES = 40; // F-195: letras (ya cifrado) por internet o Wi-Fi (como NET_TEXT_ONE) y por Bluetooth; espera a que acabe de cifrarse
 // Prueba destructiva 3248 (F2-V1, grave): plazo del ✓✓ del destino tras la custodia de un puente (90 s, 3 min, 6 min… hasta 30 min;
 // BR_MAX vueltas). Sin él, ese puente queda castigado y el mensaje sale otra vez por otra ruta (o en cuanto haya una).
 // F-122: a un puente que no contesta, UN reintento a los 3 s (como ble_relay._trySend) y ya: cuándo otra vez lo dice el castigo de la ruta
@@ -195,6 +197,35 @@ export const BLE_JUMP_METHODS = {
     }).catch(function() { otraVez(); });
   },
 
+  // F-195: quedó listo un camino directo con nx. Lo que aún va por un puente (que puede haberse quedado sin internet: ~2,5 min hasta vencer) sale YA
+  // también por el directo: UNA copia del mismo sobre, con el mismo id (el otro lo cuenta una vez). El envío por el puente sigue como estaba, y el
+  // ✓✓ lo cierra, venga por donde venga. Una copia por envío y clase de camino. Solo textos y sobres: un archivo no se manda dos veces
+  _copiaDirecta(nexoId, deviceId) {
+    var self = this, nx = _normId(nexoId), ack = self.ackSystem, cl = (/^(lan|net)/i.exec(String(deviceId)) || ['bt'])[0].toLowerCase();
+    if (!ack || !deviceId || !self._relayedOut || !self._relayedOut.size || contactoBorrado(self, nx)) return;
+    var mira = function(id, ro, veces) {
+      if (self._relayedOut.get(id) !== ro || (ack.isDone && ack.isDone(id))) return; // otro envío, o ya entregado
+      var st = ack.outgoingStreams.get(id), pe = ack.pendingAcks.get(id), txt = null, por = null, seq;
+      if (st && !st.aborted && st.type === 'chat' && st.meta && _normId(st.meta.dst) === nx) { txt = st.content; por = st.deviceId; seq = st.meta.seq; }
+      else if (pe && !pe.raw && _normId(pe.dst) === nx) { txt = pe.content; por = pe.deviceId; seq = pe.seq; }
+      if (typeof txt !== 'string') { // aún cifrándose para el puente: en cuanto acabe
+        if (veces < COPIA_VECES && self._isMsgInFlight(id)) setTimeout(function() { mira(id, ro, veces + 1); }, COPIA_CADA_MS);
+        else ro.dc[cl] = 0;
+        return;
+      }
+      if (_normMac(por) === _normMac(deviceId) || !e2eAnyEncrypted(txt) || txt.length > (cl === 'bt' ? COPIA_MAX_BT : COPIA_MAX) || ack._bloqueado(deviceId, nx, id)) return;
+      if (cl === 'net' ? !(self.net && self.net.canReach(nx)) : (cl === 'lan' ? !(self.lan && self.lan.canReach(nx)) : !self._bleReadyFor(nx))) { ro.dc[cl] = 0; return; }
+      ro.d = Date.now();
+      console.log('[JUMP] ' + id + ' espera a un puente: sale también directo a ' + nx); // i18n-ok: registro
+      Promise.resolve(self._sendMessageNative(deviceId, txt, id, seq)).catch(function() { ro.dc[cl] = 0; });
+    };
+    self._relayedOut.forEach(function(ro, id) {
+      if (ro.nx !== nx || !self._isMsgInFlight(id)) return;
+      ro.dc = ro.dc || {}; if (ro.dc[cl]) return;
+      ro.dc[cl] = 1; mira(id, ro, 0);
+    });
+  },
+
   _resendRelayedDirect(nexoId, deviceId) {
     var self = this, nx = _normId(nexoId);
     if (!self.ackSystem) return;
@@ -221,6 +252,7 @@ export const BLE_JUMP_METHODS = {
     var btDev = !!(deviceId && !/^(lan|net)/i.test(String(deviceId)));
     // Z dormido d2/d3: con el Bluetooth a nx en pausa, el rescate directo por Bluetooth espera a la prueba (o a su señal de vida)
     if (btDev && typeof self._dormidoActivo === 'function' && self._dormidoActivo(nx)) { console.log('[JUMP] ' + nx + ' dormido: el reenvío directo por Bluetooth espera a la prueba'); return; }
+    self._copiaDirecta(nx, deviceId); // F-195
     var better = !!((self.net && typeof self.net.canReach === 'function' && (typeof self._netLlego === 'function' ? self._netLlego(nx) : self.net.canReach(nx))) || (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nx)));
     _vaultLoadMessages(nx).then(function(msgs) {
       return _hydrateAttachments((msgs || []).filter(function(m) {
