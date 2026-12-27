@@ -216,24 +216,24 @@ export function openGroupSettings(gid, opts) {
     if (!g.inv) b.appendChild(mnRow);
     // Designar administradores
     if (can('promote')) b.appendChild(_btn('gset-admins', '⭐  ' + t('grp_admins', 'Designar administradores'), function() {
-      var items = gs.conNombre(s.m).map(function(nx) { return { nx: nx, name: nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx), on: s.ad.indexOf(nx) >= 0, locked: nx === s.cr || (s.ad.indexOf(nx) >= 0 && !can('demote') && nx !== me) }; });
+      var items = s.m.map(function(nx) { return { nx: nx, name: nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx), on: s.ad.indexOf(nx) >= 0, locked: nx === s.cr || (s.ad.indexOf(nx) >= 0 && !can('demote') && nx !== me) }; });
       _pickList('nexo-gset-admins', t('grp_admins', 'Designar administradores'), items, t('grp_save', 'Guardar'), function(list) { _run(gs.setAdmins(gid, list)); });
     }));
     // Agregar personas (G3): contactos que no están ni bloqueados aquí; el nuevo no ve lo anterior
     if (can('add') && s.m.length < GS_MAX_MEMBERS) b.appendChild(_btn('gset-add', '➕  ' + t('grp_add', 'Agregar personas'), function() {
       var all = sinOcultos(vaultLoadContacts()).map(function(c) { return { nx: _normId(c.nexoId || c.deviceUUID), name: c.name || '' }; })
-        .filter(function(c) { return /^nx[0-9a-z]{8}$/.test(c.nx) && s.m.indexOf(c.nx) < 0 && s.bl.indexOf(c.nx) < 0; })
+        .filter(function(c) { return /^nx[0-9a-z]{8}$/.test(c.nx) && s.m.indexOf(c.nx) < 0 && s.bl.indexOf(c.nx) < 0 && (g.pa || []).indexOf(c.nx) < 0; })
         .map(function(c) { return { nx: c.nx, name: nombreG(c.name) }; });
       var pk = _pickList('nexo-gset-addl', t('grp_add', 'Agregar personas'), all, t('grp_add_go', 'Agregar'), function(list) {
         if (!list.length) return;
         var cards = typeof window.NEXO_groupCards === 'function' ? window.NEXO_groupCards({ members: s.m.concat(list) }) : null;
-        _run(gs.addMembers(gid, list, cards));
+        _run(gs.agrega(gid, list, cards));
       }, GS_MAX_MEMBERS - s.m.length);
       var note = _el('div', 'gset-note nx-note', s.hx ? t('grp_add_note', 'Quien entra no ve los mensajes de antes.') : t('grp_add_note_hist', 'Le llega una invitación; al entrar puede pedir los mensajes de los últimos 30 días.')); pk.sheet.insertBefore(note, pk.sheet.lastChild);
     }));
     // Miembros, con expulsar (G4/G9)
     var mt = _el('div', 'gset-sec nx-sec-label', s.m.length + t('prof_group_people', ' personas: ').replace(/:\s*$/, '')); b.appendChild(mt);
-    gs.conNombre(s.m).forEach(function(nx) { // F-221: a quien aún no ha entrado y no se sabe cómo se llama no se le enseña dentro; la cuenta sí lo dice
+    s.m.forEach(function(nx) {
       var row = _el('div', 'gset-member nx-person-row'); row.dataset.nx = nx; // como una fila de Contactos (sin rayas)
       var name = nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx);
       row.appendChild(_pickAvatar(nx, name));
@@ -246,6 +246,13 @@ export function openGroupSettings(gid, opts) {
         k.addEventListener('click', function() { _kickSheet(gid, nx, name); });
         row.appendChild(k);
       }
+      b.appendChild(row);
+    });
+    // F-221: los que agregué y aún no me consta cómo se llaman: entran solos, ya con su nombre; hasta entonces no están dentro (ni leen, ni cuentan)
+    (g.pa || []).forEach(function(nx) {
+      var row = _el('div', 'gset-pend nx-person-row'), name = gs.memberName(nx); row.dataset.nx = nx; row.appendChild(_pickAvatar(nx, name));
+      row.appendChild(_el('div', 'nx-pick-name', name)); row.appendChild(_el('span', 'gset-role nx-role-tag', t('gst_pending', 'Pendiente')));
+      var q = _el('button', 'gset-pend-no nx-chip', t('cancel')); q.type = 'button'; q.addEventListener('click', function() { gs.noAgregues(gid, nx); }); row.appendChild(q);
       b.appendChild(row);
     });
     // Personas bloqueadas (solo si hay)

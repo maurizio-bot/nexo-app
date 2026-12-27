@@ -325,13 +325,14 @@ export var groupTarjetasMethods = {
  * enseña. Viaja con lo suyo (env.u de cada mensaje, también al aceptar) y, para que se sepa antes, quien crea el grupo o agrega a alguien manda,
  * firmados y junto al cambio, los que él sabe de TODOS (nn = { g, by, t, m: { NEXO ID: nombre }, sg }); quien reenvía el estado los reenvía con él.
  * Quién manda: lo que la persona dice (g.nom, su perfil, su saludo) > lo que trae quien puede agregar (g.nomA) > lo que trae otro miembro (nomA con
- * nomD), que solo llena un hueco. A quien aún no se le sabe no se le enseña dentro, y su aviso «Nuevo en el grupo» espera (g.av).
+ * nomD), que solo llena un hueco. Nadie que pueda leer falta en la lista: a quien agrego sin que me conste su nombre no se le mete hasta saberlo (g.pa,
+ * _nombresApartan); de uno que metió otro sin nombre, su aviso «Nuevo en el grupo» espera (g.av).
  */
 var NOM_ESPERA_MS = 2500, NOM_UNA_MS = 30000; // lo que se espera el nombre que falta antes de mandar el cambio · tras abrir, lo de los grupos de antes
 function _nomLimpia(x) { var s = typeof x === 'string' ? corta(x.replace(/[\u0000-\u001f<>@]/g, '').trim(), 40) : ''; return NX_RE.test(s.toLowerCase()) ? '' : s; }
 export var groupNombresMethods = {
   _sinNombre(l) { var self = this, me = this._me(); return l.map(_nid).filter(function(nx) { return nx !== me && !self.nombreQueDice(nx); }); },
-  // De esos miembros, a los que se puede enseñar: yo y los que tienen nombre
+  // De esos miembros, los que ya se sabe cómo se llaman (y yo): solo a ellos se les nombra en lo que viaja
   conNombre(l) { var self = this, me = this._me(); return (l || []).map(_nid).filter(function(nx) { return nx && (nx === me || !!self.nombreQueDice(nx)); }); },
   // Antes de meter a alguien: a los contactos cuyo nombre no me consta se les pide, y se espera un momento. null = no falta ninguno
   _nombresEspera(g, l) {
@@ -341,6 +342,25 @@ export var groupNombresMethods = {
     if (!pide.length) return null;
     return new Promise(function(ok) { (function mira() { if (!self._sinNombre(pide).length || Date.now() - t0 >= NOM_ESPERA_MS) ok(); else setTimeout(mira, 100); })(); });
   },
+  // Agregar desde la pantalla: entra cada uno con su nombre. De quien no me conste, se le pide y entra solo al saberlo (_nombreLlego); hasta entonces no es
+  // miembro: ni se le manda nada del grupo ni cuenta. PORQUÉ así y no metiéndolo callado: metido ya lee (y tiene las llaves) antes de aceptar
+  agrega(gid, list, cards) {
+    var self = this, g = this.get(gid), l = (list || []).map(_nid), va = function() {
+      var si = self._nombresApartan(g, l); return si.length ? self.addMembers(gid, si, cards, true) : self.state(gid);
+    };
+    if (!g) return Promise.reject(new Error(t('grp_err_not_member', 'Ya no estás en este grupo')));
+    return Promise.resolve(this._nombresEspera(g, l)).then(va);
+  },
+  // → los que tienen nombre; los demás quedan apuntados
+  _nombresApartan(g, l) {
+    var sin = this._sinNombre(l); if (!sin.length) return l;
+    g.pa = (g.pa || []).concat(sin).filter(function(x, i, a) { return a.indexOf(x) === i; }).slice(0, PIDE_MAX);
+    if (g.nf) { g.nf = g.nf.filter(function(x) { return sin.indexOf(x) < 0; }); if (!g.nf.length) delete g.nf; }
+    this._save(); try { window.dispatchEvent(new CustomEvent('nexo:groups', { detail: { id: g.id } })); } catch (e) {}
+    console.log('[GROUP] ' + g.id + ': ' + sin.length + ' persona(s) esperan a que conste su nombre para entrar'); // i18n-ok: registro
+    return l.filter(function(x) { return sin.indexOf(_nid(x)) < 0; });
+  },
+  noAgregues(gid, nx) { var g = this.get(gid); nx = _nid(nx); if (!g || !g.pa) return; g.pa = g.pa.filter(function(x) { return x !== nx; }); if (!g.pa.length) delete g.pa; this._save(); try { window.dispatchEvent(new CustomEvent('nexo:groups', { detail: { id: gid } })); } catch (e) {} },
   // A cada contacto, el suyo (nombre_corrige.js: con freno)
   _nombresPregunta(l) { var c = l.filter(function(nx) { return _contacto(nx); }); c.forEach(function(nx) { nombrePide(nx); }); return c; },
   // Los nombres que sé de los miembros del estado `s`, firmados por mí; si no puedo agregar, los últimos que me llegaron (salvo mio: los míos igual)
@@ -387,6 +407,13 @@ export var groupNombresMethods = {
       self._notice(g.id, by === me ? nx : by, '👥 ' + t('grp_n_added', 'Nuevo en el grupo: ') + self.memberName(nx));
     });
     this._vivos().forEach(function(g) {
+      if (g.pa && g.pa.indexOf(nx) >= 0) {
+        self.noAgregues(g.id, nx);
+        if (!self._isMember(g, nx)) setTimeout(function() {
+          var m = self.state(g.id).m; if (m.indexOf(nx) >= 0) return;
+          Promise.resolve(self.addMembers(g.id, [nx], typeof window.NEXO_groupCards === 'function' ? window.NEXO_groupCards({ members: m.concat([nx]) }) : null, true)).catch(function(e) { console.warn('[GROUP] ' + g.id + ': no entró ' + nx + ': ' + (e && e.message)); }); // i18n-ok: registro
+        }, 0);
+      }
       if (self._isMember(g, nx)) setTimeout(function() { try { window.dispatchEvent(new CustomEvent('nexo:groups', { detail: { id: g.id } })); } catch (e) {} }, 0); // la lista de personas y la cabecera
       if (!g.nf || g.nf.indexOf(nx) < 0) return;
       g.nf = self._sinNombre(g.nf); if (!g.nf.length) delete g.nf;
@@ -417,7 +444,7 @@ export var groupNombresMethods = {
     setTimeout(function va() {
       var g = self._vivos().filter(function(x) { return !x.nv; })[0];
       if (!g) {
-        self._vivos().forEach(function(x) { Object.keys(x.av || {}).forEach(function(nx) { self._nombreLlego(nx); }); if (x.s && self._sinNombre(x.s.m).length) self._nombresPide(x); });
+        self._vivos().forEach(function(x) { (x.pa || []).forEach(function(nx) { if (self.nombreQueDice(nx)) self._nombreLlego(nx); else self._nombresPregunta([nx]); }); Object.keys(x.av || {}).forEach(function(nx) { self._nombreLlego(nx); }); if (x.s && self._sinNombre(x.s.m).length) self._nombresPide(x); });
         setTimeout(completa, ms * (2 + 4 * Math.random())); return;
       }
       if (!self._me() || !myDisplayName()) { if (++i < 20) setTimeout(va, ms); return; }

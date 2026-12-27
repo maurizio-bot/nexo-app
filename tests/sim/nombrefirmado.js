@@ -2,15 +2,17 @@
 // tienen que ver todos para que sepan quién es»). Cuatro teléfonos con la app real por Bluetooth. A tiene de contactos a B, C y D (a D le puso un
 // nombre en su libreta, «Dora plomera»); B, C y D no se conocen. A crea el grupo con B y C y luego agrega a D.
 //  G1  al crear el grupo, B ve «Caro» y C ve «Beto» sin que se hayan escrito.
-//  G2  a A no le consta cómo se llama D y D no ha contestado: en ningún teléfono sale D (ni con el nombre que le puso A, ni «Sin nombre»); en cuanto se
-//      sabe, el aviso «Nuevo en el grupo: Dora Ríos» y D en la lista, a la vez y en todos.
+//  G2  a A no le consta cómo se llama D y D no ha contestado: A la ve «Pendiente» con el nombre que ella le puso; D no está dentro en ningún teléfono, ni
+//      cuenta, ni se le manda nada del grupo. En cuanto se sabe entra sola: aviso «Nuevo en el grupo: Dora Ríos» y D en la lista, a la vez y en todos.
 //  G3  D, antes de aceptar, ya sabe los nombres de B y C.
 //  G4  el que A le puso a D en su libreta no viaja en ningún sobre ni se ve en ningún teléfono; en el grupo, tampoco en el de A.
 //  G6  a A no le constaba el nombre de C (contacto de antes): se lo pide antes de crear el grupo y C entra ya con el suyo.
 //  G5  un miembro no le cambia el nombre a otro (nombres firmados por él, o a nombre de otro); lo que la persona dice de sí misma manda.
 //  G7  con una versión anterior en medio (C reenvía el estado sin nombres a B, que no lo tenía): B se los pide a quien los tiene.
 //  G8  un grupo de antes, sin nombres guardados: al abrir la app se reparten una vez.
-//  G9  grupo de antes y solo B con esta versión: quien falta no sale con el nombre de la libreta de nadie; escribe y sale con el suyo.
+//  G9  grupo de antes y solo B con esta versión: quien falta no sale con el nombre de la libreta de otro; escribe y sale con el suyo.
+//  G11 al actualizar, un contacto de antes que nunca escribió sigue en la lista de A, con el nombre que A le tenía (que no viaja) hasta saber el suyo;
+//      los de la lista, los de la cuenta y los que reciben son los mismos.
 //  G10 un miembro que no puede agregar completa los que faltan, una vez.
 // Uso: node nombrefirmado.js <dir_build>
 'use strict';
@@ -72,17 +74,21 @@ const r = { prueba: 'nombrefirmado' };
   // agregar, por los ajustes del grupo. Nadie sabe nada de D: ni B ni C lo tienen
   B.bi.removeContact(D.id); C.bi.removeContact(D.id);
   for (const p of [B, C]) { await espera(() => filas(p).some((x) => nombre(x) === G), 10000); await abre(p, G); }
-  const visto = {}; for (const [k, p] of [['B', B], ['C', C]]) { const f = p.bi.groups._applied; p.bi.groups._applied = function (g, ap) { const x = f.apply(this, arguments); if (g.s && g.s.m.includes(D.id) && !visto[k]) visto[k] = [this.conNombre ? this.conNombre(g.s.m).includes(D.id) : true, this.memberName(D.id)]; return x; }; }
+  const visto = {}; for (const [k, p] of [['B', B], ['C', C]]) { const f = p.bi.groups._applied; p.bi.groups._applied = function (g, ap) { const x = f.apply(this, arguments); if (g.s && g.s.m.includes(D.id) && !visto[k]) visto[k] = [1, this.memberName(D.id)]; return x; }; }
   A.win.NEXO_openGroupSettings(gid); await sleep(300); click(A, ad.querySelector('#nexo-gset .gset-add')); await sleep(300);
   const pk = ad.querySelector('#nexo-gset-addl .gset-pick[data-nx="' + D.id + '"] input'); if (pk) { pk.checked = true; pk.dispatchEvent(new A.win.Event('change')); }
   let calla = true, dijo = null; { const f = A.bi._notePeerName; A.bi._notePeerName = function (nx, n) { if (calla && String(nx).toLowerCase() === D.id) { dijo = n; return; } return f.call(A.bi, nx, n); }; } // D aún no ha contestado
   const t0 = Date.now(); click(A, ad.querySelector('#nexo-gset-addl .gset-save'));
-  ok('G2_llega', await espera(() => [B, C].every((p) => G1(p).s.m.includes(D.id)), 30000)); r.tarda_s = (Date.now() - t0) / 1000;
-  ok('G2_al_llegar', !!visto.B && !!visto.C && !visto.B[0] && !visto.C[0], visto);
-  await sleep(500); const chat = (p) => p.win.document.getElementById('messages-container').textContent;
-  await abre(A, G); const cab = (p) => p.win.document.getElementById('chat-contact-subtitle').textContent, feo = /Alguien nuevo|Sin nombre|Dora/;
-  ok('G2_aun_no_sale', [A, B, C].every((p) => !/Nuevo en el grupo/.test(chat(p)) && !feo.test(chat(p)) && !feo.test(cab(p)) && !ID.test(chat(p))), [A, B, C].map((p) => cab(p) + '|' + chat(p).slice(-90)));
+  const chat = (p) => p.win.document.getElementById('messages-container').textContent, cab = (p) => p.win.document.getElementById('chat-contact-subtitle').textContent, feo = /Alguien nuevo|Sin nombre|Dora/;
+  const enLista = (p) => { p.win.NEXO_openGroupSettings(gid); const x = Array.from(p.win.document.querySelectorAll('#nexo-gset .gset-member')).map((e) => ({ nx: e.dataset.nx, n: e.querySelector('.gset-member-name').textContent })); const q = Array.from(p.win.document.querySelectorAll('#nexo-gset .gset-pend')).map((e) => e.textContent); p.win.document.querySelectorAll('.nx-panel').forEach((e) => e.remove()); return { x, q }; };
+  await sleep(6000); await abre(A, G);
+  { const l = enLista(A), alD = sale.filter((x) => /nexo_grp/.test(x) && x.toLowerCase().includes('"' + D.id + '",')).length;
+    ok('G2_pendiente', l.q.length === 1 && l.q[0].includes(APODO) && /Pendiente/.test(l.q[0]) && l.x.length === 3, l);
+    ok('G2_no_lee', [A, B, C].every((p) => !G1(p).s.m.includes(D.id)) && !D.bi.groups.get(gid) && !alD, alD); }
+  ok('G2_aun_no_sale', [A, B, C].every((p) => !/Nuevo en el grupo/.test(chat(p)) && !feo.test(chat(p)) && /^3 /.test(cab(p)) && !feo.test(cab(p)) && !ID.test(chat(p))), [A, B, C].map((p) => cab(p) + '|' + chat(p).slice(-90)));
   calla = false; ok('G2_contesta', await espera(() => dijo, 15000), dijo); A.bi._notePeerName(D.id, dijo || 'Dora Ríos');
+  ok('G2_llega', await espera(() => [B, C].every((p) => G1(p).s.m.includes(D.id)), 30000)); r.tarda_s = (Date.now() - t0) / 1000;
+  ok('G2_al_llegar', !!visto.B && !!visto.C && [visto.B, visto.C].every((x) => x[1] === 'Dora Ríos'), visto); ok('G2_ya_no_pendiente', !G1(A).pa);
   ok('G2_el_suyo', await espera(() => [B, C].every((p) => p.bi.groups.memberName(D.id) === 'Dora Ríos'), 30000), [B, C].map((p) => p.bi.groups.memberName(D.id))); await sleep(500);
   ok('G2_letrero', await espera(() => [A, B, C].every((p) => (chat(p).match(/Nuevo en el grupo: Dora Ríos/g) || []).length === 1 && !/plomera|Sin nombre/.test(chat(p)) && !ID.test(chat(p))), 8000), [A, B, C].map((p) => chat(p).slice(-120)));
   B.win.NEXO_openGroupSettings(gid); await sleep(400); const lista = Array.from(B.win.document.querySelectorAll('#nexo-gset .gset-member-name')).map((e) => e.textContent); B.win.document.querySelectorAll('.nx-panel').forEach((p) => p.remove());
@@ -111,6 +117,16 @@ const r = { prueba: 'nombrefirmado' };
   ok('G8_grupo_de_antes', await espera(todos, 25000), [A, B, C, D].map((p) => [A, B, C, D].map((q) => p.bi.groups.nombreQueDice(q.id)))); await sleep(4000);
   const van = sale.slice(antes).filter((x) => /nexo_grp/.test(x)).length; r.G8_salen_de_A = van; ok('G8_una_vez', van <= 12 && [A, B, C, D].every((p) => G1(p).nv === 1), van);
 
+  // G11
+  await cierra(A); { const np = A.bi._notePeerName; A.bi._notePeerName = function (nx, n) { return String(nx).toLowerCase() === D.id ? undefined : np.call(A.bi, nx, n); };
+    olvida(A); const de0 = sale.length; await abre(A, G); const l = enLista(A); ok('G11_sigue', l.x.length === 4 && l.x.some((e) => e.nx === D.id && e.n === APODO) && /^4 /.test(cab(A)) && cab(A).includes(APODO), [l, cab(A)]);
+    const id = A.bi.groups.sendText(gid, 'quien recibe'); await espera(() => A.bi.groups.st[id] && Object.keys(A.bi.groups.st[id].m).length >= 3, 5000);
+    ok('G11_lista_cuenta_reciben', JSON.stringify(l.x.map((e) => e.nx).filter((x) => x !== A.id).sort()) === JSON.stringify(Object.keys(A.bi.groups.st[id].m).sort()), Object.keys(A.bi.groups.st[id].m)); await A.bi.groups._nombresReparte(G1(A)); await sleep(1500);
+    // el historial que A le da a uno nuevo: los avisos de su pantalla, con el nombre de su libreta (también los que guardó una versión anterior), no van
+    await A.win.vaultAppendMessage(gid, { msgId: 'gm' + Date.now() + 'aviso1', messageId: 'gm' + Date.now() + 'aviso1', _own: true, status: 'sent', timestamp: Date.now(), content: JSON.stringify({ type: 'nexo_txt', t: '👥 Expulsado del grupo: ' + APODO, gs: 1 }) });
+    await A.win.vaultAppendMessage(gid, { msgId: 'gm' + Date.now() + 'testig', messageId: 'gm' + Date.now() + 'testig', _own: true, status: 'sent', timestamp: Date.now(), content: 'este sí va' });
+    const d1 = sale.length; C.bi.sendChatMessage(A.id, JSON.stringify({ type: 'nexo_act', act: 'ghq', g: gid, since: 0 }), 'mhq' + Date.now()); ok('G11_historial', await espera(() => sale.slice(d1).some((x) => /ghr/.test(x) && /este sí va/.test(x)), 15000) && !sale.slice(d1).some((x) => /ghr/.test(x) && x.includes(APODO)), sale.slice(d1).filter((x) => x.includes(APODO)).map((x) => x.slice(0, 200)));
+    ok('G11_no_viaja', !sale.slice(de0).some((x) => /nexo_grp/.test(x) && x.includes(APODO))); A.bi._notePeerName = np; D.bi.groups.sendText(gid, 'soy yo'); ok('G11_luego_el_suyo', await espera(() => A.bi.groups.memberName(D.id) === 'Dora Ríos' && /Dora Ríos/.test(cab(A)), 20000), [A.bi.groups.memberName(D.id), cab(A)]); }
   // B y D, lejos uno del otro: enlazados, D le dice su nombre a B al conectar y ya no falta nada que completar
   radio.block(nat[1], nat[3]); await espera(() => !B.bi._resolveDeviceIdForNexoId(D.id, false, 'text'), 15000);
   // G10: solo los administradores agregan; A no los da (versión anterior); C, que no es administrador, sí los tiene

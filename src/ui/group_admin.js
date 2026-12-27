@@ -102,7 +102,7 @@ export var groupAdminMethods = {
   _chain(g) { var l = g.sl || (g.s ? [g.s] : []); return l.slice(Math.max(0, l.length - GS_CHAIN_SEND)); },
 
   // ---- hacer un cambio ----
-  // ch: campos nuevos del estado (m, ad, bl, n, ph, md, ow, oa). opts: { notice: texto, sale: el que viaja si no es ese (_avisa), to: a quién además, pi: foto, cards }
+  // ch: campos nuevos del estado (m, ad, bl, n, ph, md, ow, oa). opts: { notice: texto (_avisa), to: a quién además, pi: foto, cards }
   // Devuelve una promesa con el estado nuevo (o lanza si no está permitido).
   change(gid, ch, opts) {
     var self = this, g = this.get(gid), me = this._me();
@@ -146,13 +146,16 @@ export var groupAdminMethods = {
     if (!g || g.s) return Promise.resolve(g && g.s ? this._chain(g) : null);
     var want = (o.ad || []).map(_nid);
     var ad = [me].concat(g.members.filter(function(x) { return x !== me && want.indexOf(x) >= 0; }));   // por antigüedad de miembro
-    var s = { g: g.id, v: 1, p: '', cr: me, ad: ad, md: o.md === 'c' ? 'c' : 'o', ow: o.ow ? 1 : 0, oa: o.oa ? 1 : 0, m: g.members.slice(), bl: [], n: g.name, ph: '', by: me, t: Date.now(), sg: '' };
-    var esp = typeof this._nombresEspera === 'function' ? this._nombresEspera(g, s.m) : null; g.nv = 1; // F-221
-    return Promise.resolve(esp).then(function() { return self._sign(s); }).then(function(sn) { return typeof self._nombresFirma === 'function' ? self._nombresFirma(g, sn).then(function() { return sn; }) : sn; }).then(function(sn) { g.sl = []; self._logPut(g, sn); self._save(); self._stageCopy(g); return self._chain(g); }).catch(function(e) { console.warn('[GROUP] Sin estado firmado para ' + gid + ': ' + (e && e.message)); return null; });
+    var esp = typeof this._nombresEspera === 'function' ? this._nombresEspera(g, g.members) : null; g.nv = 1; // F-221
+    return Promise.resolve(esp).then(function() {
+      if (o.espera && typeof self._nombresApartan === 'function') g.members = self._nombresApartan(g, g.members); // quien aún no tiene nombre entra después, con él
+      ad = ad.filter(function(x) { return g.members.indexOf(x) >= 0; });
+      return self._sign({ g: g.id, v: 1, p: '', cr: me, ad: ad, md: o.md === 'c' ? 'c' : 'o', ow: o.ow ? 1 : 0, oa: o.oa ? 1 : 0, m: g.members.slice(), bl: [], n: g.name, ph: '', by: me, t: Date.now(), sg: '' });
+    }).then(function(sn) { return typeof self._nombresFirma === 'function' ? self._nombresFirma(g, sn).then(function() { return sn; }) : sn; }).then(function(sn) { g.sl = []; self._logPut(g, sn); self._save(); self._stageCopy(g); _emit('nexo:groups', { id: g.id }); return self._chain(g); }).catch(function(e) { console.warn('[GROUP] Sin estado firmado para ' + gid + ': ' + (e && e.message)); return null; });
   },
 
-  // El aviso de un cambio, con el nombre que cada quien dice tener (F-221); de quien no se sabe no se dice nada hasta saberlo (_nombreLlego). '' =
-  // nadie a quien nombrar. Cada teléfono escribe el suyo (_diffText); el texto que viaja solo lo enseña una versión de antes
+  // El aviso de un cambio que hago yo, el que viaja y el que se queda en mi chat (se puede citar): solo con el nombre que cada quien dice (F-221). Cada
+  // teléfono escribe el suyo (_diffText); el que viaja solo lo enseña una versión de antes. '' = nadie a quien nombrar: no hay burbuja
   _avisa(partes) {
     var self = this, l = partes.map(function(p) { return [p[0], self.conNombre(p[1])]; }).filter(function(p) { return p[1].length; });
     return { notice: l.length ? '👥 ' + l.map(function(p) { return p[0] + p[1].map(function(x) { return self.memberName(x); }).join(', '); }).join(' · ') : '' };
@@ -532,8 +535,8 @@ export var groupAdminMethods = {
     if (typeof this._recienMira === 'function') this._recienMira(g.id); // F-220
   },
   _diffText(prev, next, noMe) {
-    var d = gsDiff(prev, next), n = [], nm = this.memberName.bind(this), me = this._me(), self = this;
-    ['added', 'removed', 'unblocked', 'promoted', 'demoted'].forEach(function(k) { if (d[k]) d[k] = self.conNombre(d[k]); }); // F-221: de quien no se sabe el nombre, nada
+    var d = gsDiff(prev, next), n = [], nm = this.memberName.bind(this), me = this._me();
+    d.added = this.conNombre(d.added); // F-221: el aviso de su entrada espera a su nombre
     if (noMe && d.added) d.added = d.added.filter(function(x) { return x !== me; }); // «Te agregaron al grupo» ya lo dice
     var who = function(l) { return l.map(function(x) { return x === me ? t('prof_group_you', 'tú') : nm(x); }).join(', '); };
     if (d.left && this._rjFrom && next.by === this._rjFrom) return t('grp_reject_msg', '🚫 No aceptó la invitación') + (d.creator ? ' · ' + t('grp_n_boss', 'Ahora administra el grupo: ') + who([d.creator]) : '');

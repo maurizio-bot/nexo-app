@@ -634,13 +634,16 @@ export class Groups {
   ponSinLeer(gid, n) { var g = this.get(gid); if (!g || (g.unreadCount || 0) === n) return false; g.unreadCount = n; this._save(); _emit('nexo:groups', { id: g.id }); return true; } // F-223
   unreadList() { return this.all().filter(function(g) { return g.unreadCount > 0; }).map(function(g) { return { chatId: g.id, count: g.unreadCount }; }); }
 
-  // Nombre de un miembro EN EL GRUPO: el suyo, el que él dice, igual en todos los teléfonos; nunca el de mi libreta, tampoco para mí (F-221, dueño
-  // 27-12: «el nombre que le vas a poner es el suyo de él», «los grupos son zonas neutras»; el ID, solo en su ficha). Si dice llamarse como un contacto mío (y no es él) o como la app, con «~»
+  // Nombre de un miembro EN EL GRUPO: el suyo, el que él dice, igual en todos los teléfonos (F-221, dueño 27-12: «el
+  // nombre que le vas a poner es el suyo de él», «los grupos son zonas neutras»; el ID, solo en su ficha). Mientras no me conste (al actualizar, tras
+  // recuperar la cuenta), en MI pantalla el que ya le tenía: quien puede leer el grupo no falta en la lista. Ese no sale de aquí: lo que viaja, con nombreQueDice. Si dice llamarse como un contacto mío (y no es él) o como la app, con «~»
   // delante: que no se confundan (SEG-R 8)
   memberName(nx) {
     var d = this.nombreQueDice(nx);
-    return nombreG(d && this._esDeOtro(nx, d) ? '~' + d : d);
+    return nombreG(d && this._esDeOtro(nx, d) ? '~' + d : d, d ? '' : this.nombreMio(nx));
   }
+  // El de mi libreta; '' si no hay o si lo trajo otro (nomT)
+  nombreMio(nx) { var c = window.vaultFindContactByNexoId ? window.vaultFindContactByNexoId(nx) : null, n = String((c && c.name) || '').trim(); return !n || NX_RE.test(n.toLowerCase()) || c.nomT === c.name ? '' : n; }
   // Fuera de los grupos (los avisos de su chat): el de mi libreta y, si no es contacto, el suyo
   nombreFuera(nx) { var c = window.vaultFindContactByNexoId ? window.vaultFindContactByNexoId(nx) : null; return nombreG(c && c.name, c && c.displayName, this.memberName(nx)); }
   // El nombre con el que se presenta: el de sus mensajes en un grupo o el de su perfil; '' = no lo sé

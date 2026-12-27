@@ -32,7 +32,7 @@ function _toast(t) { try { _showInfoToast(t, 3000); } catch (e) { console.log('[
 export function groupSubtitle(g) {
   var gs = _groups(), me = _normId(_bi() && _bi().localNexoId);
   if (!g || !gs) return '';
-  var names = gs.conNombre(g.members).map(function(nx) { return nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx); });
+  var names = g.members.map(function(nx) { return nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx); });
   return g.members.length + t('prof_group_people', ' personas: ') + names.join(', ');
 }
 
@@ -127,7 +127,7 @@ export function openCreateGroupSheet(pre) {
     // window.__nexoGrpOpts: solo las pruebas (gruposadmin.js) crean un grupo con otras opciones de entrada
     var opts = Object.assign({ md: 'o', ow: 0, oa: 0, ad: [] }, window.__nexoGrpOpts || {});
     var txt = '👥 ' + t('grp_n_created', 'Creó el grupo ') + '«' + g.name + '»';
-    var p = typeof gs.signGenesis === 'function' ? gs.signGenesis(g.id, opts) : Promise.resolve(null);
+    var p = typeof gs.signGenesis === 'function' ? gs.signGenesis(g.id, Object.assign({ espera: 1 }, opts)) : Promise.resolve(null);
     p.then(function(chain) {
       sendGroupText(g.id, JSON.stringify(chain ? { type: 'nexo_txt', t: txt, gs: 1 } : { type: 'nexo_txt', t: txt }), '👥 ' + t('grp_n_created', 'Creó el grupo '), null, memberCards(g), chain ? { extra: { s: chain, nn: g.nn } } : null);
       if (withCc) ccStart(g.id); // modo concierto: entro yo y a cada uno le llega la invitación con el aviso amarillo

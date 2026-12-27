@@ -1,11 +1,11 @@
 // F-221 (dueño 27-12: «el ID ya no debe de aparecer»): en un grupo, quien no es mi contacto sale con el nombre que dice tener, no con su ID.
 // Tres teléfonos con la app real por Bluetooth. B crea el grupo con A y C; A no tiene a C en su libreta.
-//  N1  un grupo de antes en el que C aún no ha dicho nada: A no lo ve dentro (ni en la cabecera ni en la lista de personas), y la cuenta sí lo dice: ni «Sin nombre» ni un ID.
+//  N1  un grupo de antes en el que C aún no ha dicho nada: ni es contacto de A: está en la cabecera y en la lista de personas (puede leer), «Sin nombre», nunca un ID.
 //  N2  C escribe: su mensaje, la cabecera, la lista de chats y la hoja «Llegó a N de M» dicen «Carla».
 //  N3  su ficha enseña el nombre y, ahí sí, el ID.
 //  N4  un contacto de A (B) se llama Carla en su libreta: en el grupo sigue siendo B, y C sale con «~» delante.
 //  N5  A menciona a C: ni en su teléfono ni en el de C sale el ID.
-//  N6  sin nombre aún, su círculo es la silueta y no unas iniciales («AN»): en el chat del grupo, en su ficha y en la
+//  N6  sin nombre aún, su círculo es la silueta y no unas iniciales («AN»): en el chat del grupo, en la lista de miembros, en su ficha y en la
 //      llamada de grupo (lista y baldosa); al saberse el nombre, la del chat ya pintado cambia a sus iniciales.
 //  N7  B le tiene puesto un apodo a C y lo expulsa, lo vuelve a agregar y lo hace administrador: nada de lo que sale de su teléfono lleva el apodo
 //      (ni el aviso ni las tarjetas de los miembros), también para quien tenga una versión de antes; en el grupo, en el suyo tampoco se lee.
@@ -59,14 +59,14 @@ const cierra = async (p) => { p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   // N1: como llega quien aún no ha dicho su nombre
   { const g0 = gs.list[gid]; g0.nom = {}; g0.nomA = {}; delete g0.nn; clearTimeout((gs._nomP || {})[gid]); gs._nomP = { [gid]: 1 }; } // un grupo de antes: nadie ha dado aún su nombre
   await abre(A, G); const cab = () => d.getElementById('chat-contact-subtitle').textContent;
-  ok('N1_cabecera', /^3 /.test(cab()) && !/Sin nombre|Alguien|Carla/.test(cab()) && !ID.test(cab()), cab());
+  ok('N1_cabecera', /^3 /.test(cab()) && /Sin nombre/.test(cab()) && !ID.test(cab()), cab());
   // N6
   const sil = (raiz, sel) => { const l = Array.from(raiz ? raiz.querySelectorAll(sel) : []); return l.length > 0 && l.every((e) => !!e.querySelector('svg.nx-silueta') && !e.textContent.trim()); };
   const suAv = '#messages-container .msg-group-from[data-nx="' + C.id + '"] .msg-group-av';
   ok('N6_chat', sil(d, suAv), Array.from(d.querySelectorAll(suAv)).map((e) => e.textContent));
   A.win.NEXO_openGroupSettings(gid); await sleep(400);
-  const fm = d.querySelector('#nexo-gset .gset-member[data-nx="' + C.id + '"]'); ok('N1_miembros', !fm && !!d.querySelector('#nexo-gset .gset-member[data-nx="' + B.id + '"]'), fm && fm.textContent); d.querySelectorAll('.nx-panel').forEach((p) => p.remove());
-  click(A, d.querySelector('#messages-container .msg-group-from[data-nx="' + C.id + '"]')); await sleep(300); const f0 = d.getElementById('nexo-member-card');
+  const fm = d.querySelector('#nexo-gset .gset-member[data-nx="' + C.id + '"]'); ok('N6_miembros', sil(fm, '.ble-contact-avatar') && /Sin nombre/.test(fm.textContent), fm && fm.textContent);
+  click(A, fm); await sleep(300); const f0 = d.getElementById('nexo-member-card');
   ok('N6_ficha', sil(f0, '.nx-mcard-av') && f0.querySelector('.nx-mcard-name').textContent === 'Sin nombre', f0 && f0.textContent); if (f0) f0.remove(); d.querySelectorAll('.nx-panel').forEach((p) => p.remove());
   A.win.dispatchEvent(new A.win.CustomEvent('nexo:gcall', { detail: { gid: 'gcprueba01', cg: gid, dir: 'out', state: 'active', video: true, cameraOn: true, muted: false, host: A.id, members: [A.id, B.id, C.id], startedAt: Date.now(), since: Date.now(), legs: [{ nx: B.id, state: 'active' }, { nx: C.id, state: 'active' }] } })); await sleep(300);
   const ll = d.getElementById('nexo-gcall-screen'), av3 = ll && ll.querySelectorAll('.gc-members .ble-contact-avatar'), bal = ll && ll.querySelector('.gcs-tile[data-nx="' + C.id + '"]');
