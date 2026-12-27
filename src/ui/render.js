@@ -622,14 +622,14 @@ export function _renderMessage(msg, skipSave) {
         // botón y la bolita en cian y un punto junto al tiempo; al darle a reproducir pasan a escuchadas (voice_heard.js, solo aquí).
         var NBARS = 28, seed = 0;
         for (var si = 0; si < String(msgId).length; si++) seed = (seed * 31 + String(msgId).charCodeAt(si)) >>> 0;
-        var audioHtml = '<div class="vn-wrap' + (isOwn ? ' vn-own' : '') + '" style="display:flex;align-items:center;gap:10px;padding:8px 12px;min-width:220px;" id="' + audioId + '_wrap">';
+        var audioHtml = '<div class="vn-wrap' + (isOwn ? ' vn-own' : '') + '" style="display:flex;align-items:center;gap:10px;padding:8px 4px;box-sizing:border-box;width:248px;max-width:100%;" id="' + audioId + '_wrap">';
         audioHtml += '<button id="' + audioId + '_play" class="vn-play" style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.15);border:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0;">▶</button>';
         audioHtml += '<div style="flex:1;min-width:0;">';
-        audioHtml += '<div id="' + audioId + '_seek" class="vn-seek" role="slider" style="position:relative;height:26px;display:flex;align-items:center;gap:2px;touch-action:none;cursor:ew-resize;">';
+        audioHtml += '<div id="' + audioId + '_seek" class="vn-seek" role="slider" style="position:relative;height:26px;display:flex;align-items:center;justify-content:space-between;gap:1px;touch-action:none;cursor:ew-resize;">';
         for (var w = 0; w < NBARS; w++) {
           seed = (seed * 1103515245 + 12345) >>> 0;
           var h = 4 + (seed % 17);
-          audioHtml += '<div class="wave-bar" data-idx="' + w + '" style="width:3px;height:' + h + 'px;background:rgba(255,255,255,0.45);border-radius:1px;flex-shrink:0;"></div>';
+          audioHtml += '<div class="wave-bar" data-idx="' + w + '" style="flex:0 1 3px;min-width:1px;height:' + h + 'px;background:rgba(255,255,255,0.45);border-radius:1px;"></div>';
         }
         audioHtml += '<div class="vn-thumb" style="position:absolute;top:50%;left:0;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;pointer-events:none;"></div>';
         audioHtml += '</div>';
