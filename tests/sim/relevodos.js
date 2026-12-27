@@ -91,8 +91,9 @@ class Escucha {
     const seg = Number(process.env.MIDE_SEG) || 180; await tel.arranca(); await espera(() => tel.listos.size === 3, 5000); const a0 = JSON.parse(JSON.stringify(m)); let doble = 0, tot = 0; const abiertas = viva.app.size;
     const reloj = setInterval(() => { tot++; if (viva.app.size && viva.tel.size) doble++; }, 500);
     for (let i = 0; i < 4; i++) { escribe(A, 'mide ' + i); await sleep(2000); }
-    await sleep(seg * 1000 - 8000); clearInterval(reloj); const kb = (q) => +((m[q].b - a0[q].b) / 1024).toFixed(1);
-    console.log('RELEVODOS_MIDE ' + JSON.stringify({ modo: MIDE, seg, doble_escucha_pct: Math.round(100 * doble / tot), doble_escucha_s: doble / 2, conexiones_app_al_ocultarse: abiertas, conexiones_app_al_final: viva.app.size, conexiones_nuevas_app: m.app.con - a0.app.con, kb_app: kb('app'), kb_telefono: kb('tel'), llegaron: await llegan(['mide 0', 'mide 1', 'mide 2', 'mide 3']) }));
+    const foto = () => ({ b: m.app.b, con: m.app.con }), kb = (q) => +((m[q].b - a0[q].b) / 1024).toFixed(1), va = (x, y) => ({ kb: +((y.b - x.b) / 1024).toFixed(1), conexiones: y.con - x.con });
+    await sleep(37000); const c0 = foto(); await sleep(seg * 1000 - 80000); const c1 = foto(); escribe(A, 'mide suelto'); await sleep(35000); const c2 = foto(); clearInterval(reloj); // calma de seg − 80 s; luego un texto solo y sus 35 s
+    console.log('RELEVODOS_MIDE ' + JSON.stringify({ modo: MIDE, seg, doble_escucha_pct: Math.round(100 * doble / tot), doble_escucha_s: doble / 2, conexiones_app_al_ocultarse: abiertas, conexiones_app_al_final: viva.app.size, conexiones_nuevas_app: m.app.con - a0.app.con, kb_app: kb('app'), calma: va(c0, c1), un_texto_en_calma: va(c1, c2), kb_telefono: kb('tel'), llegaron: await llegan(['mide 0', 'mide 1', 'mide 2', 'mide 3', 'mide suelto']) }));
     fs.writeFileSync(SAL, logs.join('\n')); process.exit(0);
   }
 
