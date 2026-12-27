@@ -31,6 +31,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           directos.push({ dev, id, t: Date.now() }); return Promise.resolve(true);
         },
         sendChunkedMessage: () => Promise.resolve(true),
+        outgoingStreams: new Map(), pendingAcks: new Map(), // F-195: en la app son de ble_ack
       },
       _isMsgInFlight: (id) => inflight.has(id),
       _bleReadyFor: (nx) => (ready && nx === D ? DDEV : null),

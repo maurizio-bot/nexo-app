@@ -214,7 +214,7 @@ export const BLE_JUMP_METHODS = {
         return;
       }
       if (_normMac(por) === _normMac(deviceId) || !e2eAnyEncrypted(txt) || txt.length > (cl === 'bt' ? COPIA_MAX_BT : COPIA_MAX) || ack._bloqueado(deviceId, nx, id)) return;
-      if (cl === 'net' ? !(self.net && self.net.canReach(nx)) : (cl === 'lan' ? !(self.lan && self.lan.canReach(nx)) : !self._bleReadyFor(nx))) { ro.dc[cl] = 0; return; }
+      if (cl === 'net' ? !(self.net && (typeof self._netLlego === 'function' ? self._netLlego(nx) : self.net.canReach(nx))) : (cl === 'lan' ? !(self.lan && self.lan.canReach(nx)) : !self._bleReadyFor(nx))) { ro.dc[cl] = 0; return; }
       ro.d = Date.now();
       console.log('[JUMP] ' + id + ' espera a un puente: sale también directo a ' + nx); // i18n-ok: registro
       Promise.resolve(self._sendMessageNative(deviceId, txt, id, seq)).catch(function() { ro.dc[cl] = 0; });
