@@ -1,4 +1,4 @@
-// F-38 parte 1 (dueño 26-12): enlace sostenido por Wi-Fi Aware para los TEXTOS, tras un interruptor apagado (localStorage nexo_aware_enlace = '1').
+// F-38 parte 1 (dueño 26-12; encendido el 27-12): enlace sostenido por Wi-Fi Aware. Se apaga con localStorage nexo_aware_enlace = '0'.
 //   encendido   sin Wi-Fi, los dos con Aware: el 1.er texto no espera (Bluetooth); se abre el enlace y el siguiente va por él, con acuse
 //   apagado     ni se pide el enlace: todo como siempre
 //   falla       Aware no se monta: los textos llegan igual por Bluetooth
@@ -8,6 +8,8 @@
 //   cruce       los dos escriben a la vez: queda un enlace
 //   archivo     otro archivo pide la radio de Aware: el enlace se quita y los textos siguen
 //   otroviejo   el otro no lo anuncia: ni se le ofrece
+//   video       (dueño 27-12) videollamada empezada sin Wi-Fi ni internet: suena con el enlace listo, imagen y voz por él, nada por Bluetooth ni
+//               repetido, lo de fondo espera, si el enlace muere se vuelve a abrir, al colgar la radio se apaga; videono: no se monta, no suena y lo dice
 //   grande      (parte 2) un archivo de 24 MB sale ya por Bluetooth, abre el enlace, pasa a él y mientras va no se cierra
 //   grandecorte el enlace muere a mitad: sigue por Bluetooth desde lo recibido y llega
 //   grandeno    por el enlace no entra otro puerto: el archivo vuelve a Bluetooth y no insiste
@@ -145,6 +147,10 @@ async function caso(nombre, on, extra, red) {
       // gasto: nada de la llamada por Bluetooth (ni repetido), y lo de fondo por Bluetooth para él no hace falta que espere
       air = []; const g0 = B.win.__img || 0, r0 = ca.stats.sent; await sleep(4000);
       chk('nada_por_bluetooth ' + tipo(air).length, tipo(air).length === 0); chk('bluetooth_libre', !A.win.bleInterface._callUsesBle());
+      // lo que no urge espera a colgar, sin búsquedas de Bluetooth, y para el chip y la calidad es un camino directo como el Wi-Fi local
+      const bA = A.win.bleInterface, busca = () => nA.stats.scans || 0, b0 = busca(); chk('lo_de_fondo_espera', bA._frenoEspera('fenix', 'nxotro0001') && bA._frenoEspera('calendario', 'nxotro0001') && !bA._llamadaSinCamino());
+      await sleep(3000); chk('sin_busquedas ' + (busca() - b0), busca() === b0); chk('camino_directo', /^lan:/.test(String(ca._link(nxB))) && ca._videoLinkOk(ca._link(nxB), nxB) && !ca._camSlidesLinkOk(ca._link(nxB), nxB));
+      chk('una_app_quieta_por_bluetooth ' + air.length, air.length < 12);
       const nums = B.win.__nums || []; chk('ninguna_repetida', new Set(nums).size === nums.length && (B.win.__img || 0) > g0 && ca.stats.sent > r0);
       nA.awCorta(); chk('se_vuelve_a_abrir', (await waitFor(() => !enl(A).va(nxB), 5000)) !== null && (await waitFor(() => enl(A).va(nxB) && ca.call && ca.call.camino === 'lan', 25000)) !== null); chk('sigue_la_imagen', await imgs(B));
       chk('misma_llamada', (ca.call || {}).state === 'active' && (cb.call || {}).state === 'active');
