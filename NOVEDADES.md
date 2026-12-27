@@ -14,6 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Videollamada sin internet ni red Wi-Fi: si están cerca y los teléfonos lo permiten, se conectan entre ellos.
+- Suena de inmediato; si el video no se logra, la llamada sigue con voz y te avisa.
+- Si cierras la app con una foto a medio respaldar, termina al volver a abrirla.
+</es-419>
+<it-IT>
+- Videochiamata senza internet né rete Wi-Fi: se siete vicini e i telefoni lo permettono, si collegano tra loro.
+- Squilla subito; se il video non riesce, la chiamata continua a voce e ti avvisa.
+- Se chiudi l'app con una foto salvata a metà, finisce quando la riapri.
+</it-IT>
+<en-US>
+- Video calls with no internet or Wi-Fi network: if you are close and the phones allow it, they connect to each other.
+- It rings right away; if video fails, the call continues with voice and tells you.
+- If you close the app while a photo is half backed up, it finishes when you reopen it.
+</en-US>
+<pt-BR>
+- Videochamada sem internet nem rede Wi-Fi: se estiverem perto e os celulares permitirem, eles se conectam entre si.
+- Toca na hora; se o vídeo não der certo, a chamada segue com voz e avisa você.
+- Se você fechar o app com uma foto pela metade, ela termina ao abrir de novo.
+</pt-BR>
+<fr-FR>
+- Appel vidéo sans internet ni réseau Wi-Fi : si vous êtes proches et que les téléphones le permettent, ils se connectent entre eux.
+- Ça sonne tout de suite ; si la vidéo échoue, l'appel continue en voix et te prévient.
+- Si tu fermes l'app avec une photo à moitié sauvegardée, elle finit à la réouverture.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3946 (D-19, foto con segunda copia detrás; 27-12-2026)
+<es-419>
 - Al minimizar una llamada ves un cronómetro, y gasta menos batería.
 - Si la llamada por Bluetooth va floja, te avisa: «Tienes una señal débil».
 - El aviso de Bluetooth del chat se quita solo cuando el mensaje llega.
@@ -58,9 +88,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Le jeu de blocs s'appelle maintenant Blocs.
 - En mode concert, si les deux téléphones le permettent, tu vois à combien de mètres il est et dans quelle direction.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3943 (F-104 y F-195; 27-12-2026)
 <es-419>
