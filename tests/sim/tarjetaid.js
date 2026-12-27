@@ -5,6 +5,7 @@
 //     la fila dice «Alguien nuevo» (el ID, solo al tocarla) y, cuando el otro enciende, cambia sola al nombre y la foto
 //  T4 a quien tiene bloqueado no le contesta · T5 no vale una respuesta de otra clave, de otra pregunta, cambiada, repetida o sin sellar
 //  T6 nunca salen el número ni el correo completos, y lo vacío no sale · T7 frenos: la misma pregunta una vez; muchas seguidas esperan
+//  T12 a la parte nativa (que contesta con la app cerrada: NetBgFichaTest.kt) se le da lo mío ya en pedazos, con permiso firmado, y se renueva al cambiar
 //  T8 una solicitud sin nombre tampoco enseña el ID · T9 con «en línea» apagado no contesta al momento · T10 toque de 44 px y nada se sale
 // Uso: node tarjetaid.js <dir_build>   (BUSCA_SHOTS=<carpeta>: capturas)
 'use strict';
@@ -41,7 +42,8 @@ const ID = /NX[0-9A-Z]{8}/i, logs = [];
     const ya = await hay(p, () => window.NEXO_avatarOf('me')); await p.P.evaluate(() => { for (let i = 0; i < 3; i++) window.__nexoHandleBack(); }); return !!ya;
   };
   try {
-    const nA = nat('A', 1), nB = nat('B', 2), nC = nat('C', 3), nD = nat('D', 4);
+    const nat0 = (x) => { const p0 = x.plugin.bind(x), k = require('crypto').createECDH('prime256v1'); x.rk = k.generateKeys('base64'); x.pon = []; x.cola = []; x.plugin = () => Object.assign(p0(), { ficha: async (o) => { if (o.que === 'llave') return { rk: x.rk }; if (o.que === 'encola') { x.cola.push(o); return { ok: true }; } x.pon.push(o); return { ok: true }; } }); return x; };
+    const nA = nat('A', 1), nB = nat0(nat('B', 2)), nC = nat0(nat('C', 3)), nD = nat('D', 4);
     const [A, B, C0, D] = await Promise.all([abre('A', nA, 'Ana'), abre('B', nB, 'Beto Ruiz'), abre('C', nC, 'Carla Soto'), abre('D', nD, 'Dani')]); let C = C0;
     ok('T0_en_internet', (await Promise.all([A, B, C, D].map(online))).every(Boolean));
     await Promise.all([pinta(B, 14), pinta(C, 200)]);
@@ -58,7 +60,7 @@ const ID = /NX[0-9A-Z]{8}/i, logs = [];
     // T2
     await toca(A, '#nx-id-sale .nx-bg-manda'); ok('T2_llega', !!(await hay(B, (x) => window.bleInterface._reqStore('nexo_req_in').some((q) => q.id === x && q.name === 'Ana' && q.sg), A.nx)), await lee(B, 'nexo_req_in'));
     ok('T2_boton', !!(await hay(A, () => { const b = document.querySelector('#nx-id-sale .nx-bg-manda'); return b && b.disabled && /enviada/.test(b.textContent); }))); await cierraPanel(A);
-    await sleep(300); const f2 = await fila(A, B.nx); ok('T2_fila', !!f2 && /Beto Ruiz/.test(f2.t) && !ID.test(f2.t), f2); ok('T2_fila_foto', !!(await hay(A, (x) => document.querySelector('.nx-enviada[data-id="' + x + '"] .nx-person-av img'), B.nx, 3000)));
+    await sleep(300); const f2 = await fila(A, B.nx); ok('T2_fila', !!f2 && /Beto Ruiz/.test(f2.t) && !ID.test(f2.t), f2); ok('T2_fila_foto', !!(await hay(A, (x) => { const i = document.querySelector('.nx-enviada[data-id="' + x + '"] .nx-person-av img'), b = i && i.getBoundingClientRect(); return b && b.width > 20 && b.width < 60; }, B.nx, 3000)));
 
     // T3: Carla, apagada
     await C.P.close(); nC.listeners = new Map(); await busca(A, C.id); const t3 = await nada(A, 20000); ok('T3_lo_dice', !!t3 && /Todavía no hay respuesta/.test(t3) && !ID.test(t3), t3); const m3 = await mal(); await foto(A, '2_no_contesta');
@@ -66,7 +68,7 @@ const ID = /NX[0-9A-Z]{8}/i, logs = [];
     const f3 = await fila(A, C.nx); ok('T3_alguien_nuevo', !!f3 && /Alguien nuevo/.test(f3.t) && !ID.test(f3.t), f3); await foto(A, '3_esperando_sin_nombre');
     await toca(A, '.nx-enviada[data-id="' + C.nx + '"]'); ok('T3_id_en_su_ficha', !!(await hay(A, (x) => { const e = document.querySelector('#nx-env-ficha'); return e && e.textContent.indexOf(x) >= 0; }, C.id, 3000))); await toca(A, '#nx-env-ficha button');
     C = await abre('C', nC, 'Carla Soto'); await online(C);
-    ok('T3_cambia_sola', !!(await hay(A, (x) => { const f = document.querySelector('.nx-enviada[data-id="' + x + '"]'); return f && /Carla Soto/.test(f.textContent) && f.querySelector('.nx-person-av img'); }, C.nx, 25000)), await fila(A, C.nx)); await foto(A, '4_esperando_con_nombre');
+    ok('T3_cambia_sola', !!(await hay(A, (x) => { const f = document.querySelector('.nx-enviada[data-id="' + x + '"]'); return f && /Carla Soto/.test(f.textContent) && f.querySelector('.nx-person-av img') && f.querySelector('.nx-person-av img').getBoundingClientRect().width < 60; }, C.nx, 25000)), await fila(A, C.nx)); await foto(A, '4_esperando_con_nombre');
     const c3 = await A.P.evaluate((x) => JSON.stringify(JSON.parse(localStorage.getItem('nexo_fichas') || '[]').filter((q) => q.id === x)), C.nx); ok('T6_vacio_no_sale', c3.length > 10 && !/"(tel|co)":"[^"]/.test(c3), c3.slice(0, 120));
 
     // T4 y T9
@@ -74,6 +76,8 @@ const ID = /NX[0-9A-Z]{8}/i, logs = [];
     await busca(B, D.id); ok('T4_bloqueado', !!(await nada(B, 20000)) && !(await tarjeta(B, 1500))); await cierraPanel(B);
     await C.P.evaluate(() => localStorage.setItem('nexo_presencia', '0')); await busca(D, C.id); ok('T9_sin_en_linea', !!(await nada(D, 20000)) && !(await tarjeta(D, 1500))); await cierraPanel(D);
 
+    const pb = nB.pon[nB.pon.length - 1] || {}; ok('T12_en_pedazos', pb.me === B.nx && pb.rk === nB.rk && pb.tel === '5678' && Buffer.from(pb.co || '', 'base64').toString() === 'be' && Buffer.from(pb.nm || '', 'base64').toString() === 'Beto Ruiz' && (pb.foto || '').length > 100 && pb.en === 1 && pb.ha > Date.now() + 20 * 86400000 && !/5512345678|gmail/.test(JSON.stringify(nB.pon)), Object.assign({}, pb, { foto: (pb.foto || '').length }));
+    ok('T12_lo_que_no_toca_ahora', nC.cola.length === 1 && nC.cola[0].id === D.nx, nC.cola);
     // T5: respuestas que no valen, por el buzón de verdad. K es otra persona; O, quien se hace pasar por ella
     const { importSrc } = require('./srcmod'), wc = require('crypto').webcrypto; if (!global.window) global.window = { crypto: globalThis.crypto || wc };
     const N = await importSrc('net/net_ficha.js').catch(() => null), S = await importSrc('net/net_link_shared.js'), E = await importSrc('vault/e2e_crypto.js'), H = await importSrc('ui/ble_helpers.js');
@@ -88,6 +92,7 @@ const ID = /NX[0-9A-Z]{8}/i, logs = [];
       const l5 = [await manda(await O.firma(o)), await manda(await O.firma(Object.assign({}, o, { pk: O.pk }))), await manda(await K.firma(Object.assign({}, o, { n: '0'.repeat(32) }))), await manda(await K.firma(Object.assign({}, o, { to: B.nx }))), await manda(await K.firma(Object.assign({}, o, { ts: Date.now() - 9 * 86400000 })))];
       for (const m of [{ nm: b64('Otro') }, { tel: '9999' }, { co: b64('xx') }, { foto: 'AAAA' }, { ts: o.ts + 1 }]) l5.push(await manda(Object.assign({}, buena, m)));
       l5.push(await A.P.evaluate((x) => window.bleInterface.net._onReq(x).then(() => window.__c.length), await suelta(A.nx, buena)));
+      const cp = await require('crypto').webcrypto.subtle.importKey('raw', Buffer.from(pb.pk || pkA, 'base64'), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']); ok('T12_permiso', await wc.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, cp, Buffer.from(pb.cd || '', 'base64'), Buffer.from(N.fichaPermiso(B.nx, pb.pk, pb.rk, pb.ha))));
       ok('T5_no_valen', l5.every((x) => x === 0), l5); ok('T5_la_buena', await manda(buena) === 1 && await manda(buena) === 1);
       // T7: la misma pregunta otra vez, y muchas distintas de la misma persona; una sin firmar o de otro, ninguna
       const pre = async (q, m) => suelta(B.nx, Object.assign(await q.firma(Object.assign({ v: 1, t: 'iq', from: K.id, to: B.nx, pk: K.pk, ts: Date.now(), n: Buffer.from(wc.getRandomValues(new Uint8Array(16))).toString('hex') }, m || {})), {}));

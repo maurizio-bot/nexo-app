@@ -15,6 +15,7 @@ import { SOLICITUD_DIAS } from '../core/solicitud_dias.js';
 
 var HORA = 3600000, DIA = 24 * HORA, VIVE = SOLICITUD_DIAS * DIA, FUTURO = 10 * 60000;
 export var FICHA_PIDE_DIA = 50, FICHA_YA = 10, FICHA_DIA = 50, FICHA_PERSONA = 4, FICHA_REPITE = 10 * 60000;
+var PERMISO = 30 * DIA; // lo que vale el permiso; se renueva cada vez que se abre la app
 var COLA_MAX = 60, VISTAS_MAX = 400, INTENTOS = 5;
 var MIAS = 'nexo_idq_mias', DE = 'nexo_idq_de';
 var NX = /^nx[0-9a-z]{8}$/, PK = /^[A-Za-z0-9+/=]{80,100}$/, NUM = /^[0-9a-f]{32}$/, B64 = /^[A-Za-z0-9+/]*={0,2}$/;
@@ -49,6 +50,7 @@ function _mias() { var a = _lee(MIAS, []); return (Array.isArray(a) ? a : []).fi
 
 // Lo que ponen las pantallas (ficha_id.js): mia() → { nombre, tel, co, foto }; no(nx) = bloqueado; enLinea(); llega(ficha). Sin ellas no se contesta.
 var _de = null;
+// encola(o) → true = la parte nativa se queda con esa pregunta (las que no salen al momento: aquí solo se contesta con la app abierta).
 export function fichaPuente(o) { _de = o; }
 
 export const netFicha = {
@@ -80,6 +82,11 @@ export const netFicha = {
   },
 
   // ---------- quien contesta ----------
+  /** Mi permiso para que conteste la parte nativa con su clave rk: { me, pk, rk, ha, cd } o null. */
+  async fichaPermite(rk) {
+    var me = this.me(), pk = e2eMyPublicKey(), ha = Date.now() + PERMISO; if (!me || !pk || !PK.test(String(rk)) || !(await _suya(me, pk))) return null;
+    var cd = await e2eSign(_utf8(fichaPermiso(me, pk, rk, ha))); return cd ? { me: me, pk: pk, rk: rk, ha: ha, cd: _b64(cd) } : null;
+  },
   async _fichaPregunta(o) {
     var de = _nid(o.from), k = de + o.n, ahora = Date.now(), e = _estado(), yendo = this._fichaYendo || (this._fichaYendo = new Set());
     if (ahora - Number(o.ts) > VIVE || e.v[k] || _de.no(de) || yendo.has(k + o.sg)) return;
@@ -88,7 +95,9 @@ export const netFicha = {
     if (!vale) { console.warn('[FICHA] ' + de + ': la pregunta no la firma ese ID: fuera'); return; } // i18n-ok: registro
     e = _estado(); if (e.v[k]) return;
     if (Object.keys(e.v).filter(function(x) { return x.indexOf(de) === 0 && ahora - e.v[x] < DIA; }).length >= FICHA_PERSONA || e.q.length >= COLA_MAX) return;
-    e.v[k] = ahora; e.q.push({ id: de, pk: o.pk, n: o.n, at: ahora, i: 0 });
+    e.v[k] = ahora;
+    if (!(_de.enLinea() && e.h.length < FICHA_YA) && _de.encola && await _de.encola({ id: de, pk: o.pk, n: o.n })) { e = _estado(); e.v[k] = ahora; _pon(DE, e); return; }
+    e = _estado(); e.v[k] = ahora; e.q.push({ id: de, pk: o.pk, n: o.n, at: ahora, i: 0 });
     if (!_pon(DE, e)) return; // sin apuntarla no se contesta: se contestaría dos veces
     await this._fichaContesta();
   },
@@ -100,13 +109,13 @@ export const netFicha = {
       this._fichaOtra = false;
       for (var i = 0; i < COLA_MAX; i++) {
         var e = _estado(), ahora = Date.now(), linea = _de.enLinea(), van = e.h.length, hora = function(x) { return Math.floor((x + e.f) / HORA); };
-        var s = e.q.find(function(x) { return (linea && van < FICHA_YA && !x.i) || (hora(x.at) < hora(ahora) && van < FICHA_DIA); });
+        var s = e.q.find(function(x) { return (linea && van < FICHA_YA && (!x.i || ahora - x.at >= 60000 * x.i)) || (hora(x.at) < hora(ahora) && van < FICHA_DIA); });
         if (!s) break;
         s.i++; s.at = ahora; e.h.push(ahora); if (_de.no(s.id) || s.i > INTENTOS) { e.h.pop(); e.q.splice(e.q.indexOf(s), 1); _pon(DE, e); continue; }
         if (!_pon(DE, e)) break;
         var bien = false; try { bien = await this._fichaManda(s); } catch (x) {}
         e = _estado(); if (bien) e.q = e.q.filter(function(x) { return x.n !== s.n || x.id !== s.id; }); else e.h.pop(); _pon(DE, e);
-        if (!bien) break; // sin red: en la siguiente tanda
+        if (!bien) break; // no salió: en 1, 2, 3… minutos
       }
     } while (this._fichaOtra); } finally { this._fichaVa = false; }
   },
@@ -126,7 +135,7 @@ export const netFicha = {
     if (!_campo(o.nm, 400) || !_campo(o.co, 40) || !_campo(o.foto, FICHA_FOTO_MAX) || !(o.tel === undefined || o.tel === '' || /^\d{4}$/.test(o.tel))) return;
     var con = o.pk;
     if (o.rk !== undefined) { // la contestó su parte nativa: con la clave que su cuenta firmó para eso
-      if (!PK.test(String(o.rk)) || !(Number(o.ha) > Number(o.ts)) || !(await _firmaVale(o.pk, o.cd, fichaPermiso(de, o.pk, o.rk, o.ha)))) return;
+      if (!PK.test(String(o.rk)) || !(Number(o.ha) > Number(o.ts)) || Number(o.ha) - Number(o.ts) > PERMISO + DIA || !(await _firmaVale(o.pk, o.cd, fichaPermiso(de, o.pk, o.rk, o.ha)))) return;
       con = o.rk;
     }
     if (!(await _firmaVale(con, o.sg, fichaTexto(o))) || !(await _suya(de, o.pk))) { console.warn('[FICHA] ' + de + ': la respuesta no es de ese ID: fuera'); return; } // i18n-ok: registro

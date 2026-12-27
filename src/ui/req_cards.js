@@ -71,7 +71,7 @@ export function greetHint(id, name) {
 /** Una solicitud de contacto: foto, nombre, aviso de impostor, datos enmascarados, Aceptar / Rechazar / Bloquear. */
 export function requestRow(self, req) {
   var row = document.createElement('div');
-  row.className = 'ble-req-row';
+  row.className = 'ble-req-row'; row.dataset.id = String(req.id || '').toLowerCase();
   row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px;border-radius:var(--nx-radius);margin:2px 0;';
   var info = document.createElement('div'); info.style.cssText = 'flex:1 1 calc(100% - 64px);min-width:0;'; // D-15b: los botones, debajo: a su lado dejaban el texto en una palabra por renglón
   var nm = document.createElement('div'); nm.className = 'ble-contact-name'; nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';

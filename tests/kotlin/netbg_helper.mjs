@@ -134,6 +134,23 @@ if (mode === 'peer') {
     }).catch((e) => say('ERROR ' + (e && e.message)));
   });
 }
+// F-222: una cuenta REAL (su ID sale de su clave) que pregunta y contesta por el buzón de un ID con el código de la app (net_ficha.js):
+//  {"permite":rk} → PERMITE <lo que va a NetBgFicha.pon>; {"pide":nx} → PIDE <evento>; {"llega":sellado} → LLEGA <la ficha, o null si no vale>
+if (mode === 'ficha') {
+  const mem = new Map(); globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const { pk, NetLink } = await realNet(), src = path.resolve(here, '../sim/builds', process.env.NEXO_BUILD || 'wip', 'src');
+  const H = await import(pathToFileURL(path.join(src, 'ui/ble_helpers.js')).href), F = await import(pathToFileURL(path.join(src, 'net/net_ficha.js')).href), me = (await H.nexoIdFromPk(pk)).toLowerCase();
+  let llego = null, ev = null; F.fichaPuente({ mia: async () => ({}), no: () => false, enLinea: () => true, llega: (f) => { llego = f; } });
+  const nl = new NetLink({ localNexoId: me }); nl.online = () => true; nl.tick = async () => {}; nl._publish = async (e) => { ev = e; return true; };
+  say('YO ' + JSON.stringify({ id: me, pk }));
+  let chain = Promise.resolve();
+  readline.createInterface({ input: process.stdin }).on('line', (line) => { if (line.trim()) chain = chain.then(async () => {
+    const o = JSON.parse(line);
+    if (o.permite) say('PERMITE ' + JSON.stringify(await nl.fichaPermite(o.permite)));
+    if (o.pide) { ev = null; if (o.otra) mem.clear(); await nl.fichaPide(o.pide); say('PIDE ' + JSON.stringify(ev)); }
+    if (o.llega) { llego = null; await nl._onReq(o.llega); say('LLEGA ' + JSON.stringify(llego)); }
+  }).catch((e) => { console.error(e); say('ERROR ' + e); }); });
+}
 if (mode === 'reqvectors') {
   const { shared, pk, NetLink } = await realNet();
   const out = { tags: [], reqs: [], pk };

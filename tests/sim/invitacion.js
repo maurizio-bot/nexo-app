@@ -72,6 +72,7 @@ async function addByText(p, text) {
   if (!inp) return false;
   inp.value = text.slice(0, Number(inp.getAttribute('maxlength')) || 1e9); // lo que deja pegar el campo
   click(p.win, p.win.document.getElementById('ble-addid-btn'));
+  const m = () => p.win.document.querySelector('#nx-id-sale .nx-bg-manda'); await waitFor(m, 12000); click(p.win, m()); // F-222: primero se ve quién es
   return true;
 }
 
@@ -207,7 +208,7 @@ async function addByText(p, text) {
     await sleep(200);
     try { A.bi.renderRequests(); } catch (e) {}
     await sleep(200);
-    const fila = (id) => Array.from(A.win.document.querySelectorAll('.ble-req-row')).find((row) => row.textContent.indexOf(id.toUpperCase()) >= 0);
+    const fila = (id) => Array.from(A.win.document.querySelectorAll('.ble-req-row')).find((row) => row.dataset.id === id.toLowerCase());
     const fY = fila(idY), fF = fila('nx4f6f8f2f');
     I11_sin_firma = !!fY && !!fY.querySelector('.ble-req-nosig') && /Sin firma/.test(fY.textContent);
     I11_con_firma = !!fF && !fF.querySelector('.ble-req-nosig');

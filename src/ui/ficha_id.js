@@ -23,8 +23,31 @@ export async function fichaMia() {
   var p = myProfile(), cifras = String(p.phone || '').replace(/\D/g, ''), c = String(p.email || ''), i = c.indexOf('@');
   return { nombre: limpiaNombre(p.name), tel: cifras.length >= 8 ? cifras.slice(-4) : '', co: i > 0 ? c.slice(0, i > 2 ? 2 : 1) : '', foto: await buscaFoto(FICHA_FOTO_MAX) };
 }
+// ---------- con la app detrás o cerrada (NetBgFicha.kt) ----------
+function _nativo(que, mas) {
+  var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE; if (!pl || typeof pl.ficha !== 'function') return Promise.resolve(null);
+  return Promise.resolve().then(function() { return pl.ficha(Object.assign({ que: que }, mas || {})); }).then(function(r) { return r || null; }, function() { return null; });
+}
+var _reloj = null, _dia = '', _ya = '';
+async function _alNativo() {
+  var net = (window.bleInterface || {}).net, r = net && typeof net.fichaPermite === 'function' ? await _nativo('llave') : null; if (!r || !r.rk) return;
+  var f = await fichaMia(), hoy = new Date().toISOString().slice(0, 10), s = JSON.stringify([f, r.rk, presenciaOn(), net.me()]); if (_dia === hoy && _ya === s) return;
+  var p = await net.fichaPermite(r.rk); if (!p) return;
+  var ok = await _nativo('pon', Object.assign(p, { en: presenciaOn() ? 1 : 0, nm: _b64u(f.nombre), tel: f.tel, co: _b64u(f.co), foto: f.foto }));
+  if (ok && ok.ok) { _dia = hoy; _ya = s; } else _dia = '';
+}
+function _b64u(s) { return btoa(Array.from(new TextEncoder().encode(s || ''), function(c) { return String.fromCharCode(c); }).join('')); }
+/** Lo mío y su permiso, a la parte nativa: al arrancar, con cada cambio y un día sí y otro también (el permiso dura 30). Varios seguidos = uno. */
+function _pronto() { clearTimeout(_reloj); _reloj = setTimeout(function() { _alNativo().catch(function(e) { console.warn('[FICHA] sin pasar a la parte nativa: ' + ((e && e.name) || 'error')); }); }, 600); }
+if (typeof window !== 'undefined' && window.addEventListener) {
+  ['nexo:me', 'nexo:presencia', 'nexo:perfil'].forEach(function(n) { window.addEventListener(n, _pronto); });
+  window.addEventListener('nexo:avatar', function(e) { if (e && e.detail && e.detail.nx === 'me') _pronto(); });
+  document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') _pronto(); });
+}
+
 fichaPuente({
   mia: fichaMia, no: isBlocked, enLinea: presenciaOn,
+  encola: function(o) { return _nativo('encola', o).then(function(r) { return !!r && r.ok === true; }); },
   llega: function(f) {
     var nombre = limpiaNombre(f.nombre), b = window.bleInterface;
     fichaGuarda({ id: f.id, pk: f.pk, nombre: nombre, tel: f.tel, co: limpiaNombre(f.co).slice(0, 2), foto: f.foto });
@@ -62,7 +85,7 @@ export function fichaPon(self, panel) {
   }
   function pinta(f) {
     if (!va.env) di(''); sale.textContent = '';
-    var c = tarjetaPersona(limpiaNombre(f.nombre) || t('bg_sin_nombre', 'Sin nombre'), f.foto, [f.tel && parteNumero(f.tel), f.co && partePon(f.co + '…'), t('req_name_unv', 'Nombre sin comprobar')]);
+    var c = tarjetaPersona(limpiaNombre(f.nombre) || t('bg_sin_nombre', 'Sin nombre'), f.foto, [f.tel && parteNumero(f.tel), f.co && partePon(f.co + '…@…'), t('req_name_unv', 'Nombre sin comprobar')]);
     c.append(boton(), cierra()); sale.append(c); aLaVista();
   }
   function cierra() { var z = document.createElement('button'); z.className = 'nx-bg-b nx-bg-cierra'; z.textContent = t('close', 'Cerrar'); z.onclick = function() { quita(); di(''); }; return z; }

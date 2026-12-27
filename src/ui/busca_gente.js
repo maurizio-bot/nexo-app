@@ -25,7 +25,7 @@ export function fotoPon(b64, av) {
   im.onload = function() { try {
     var c = document.createElement('canvas'); c.width = c.height = 128; var l = Math.min(im.naturalWidth, im.naturalHeight); if (!l) return;
     c.getContext('2d').drawImage(im, (im.naturalWidth - l) / 2, (im.naturalHeight - l) / 2, l, l, 0, 0, 128, 128);
-    var v = _el('img'); v.alt = ''; v.src = c.toDataURL('image/jpeg', 0.9); av.textContent = ''; av.appendChild(v);
+    var v = _el('img'); v.alt = ''; v.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;'; v.src = c.toDataURL('image/jpeg', 0.9); av.textContent = ''; av.appendChild(v);
   } catch (e) {} };
   im.src = 'data:' + (b64.slice(0, 4) === '/9j/' ? 'image/jpeg' : 'image/avif') + ';base64,' + b64;
 }

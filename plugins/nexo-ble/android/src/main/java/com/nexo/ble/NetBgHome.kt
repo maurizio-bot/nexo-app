@@ -64,7 +64,7 @@ object NetBgHome {
         val p = app.getSharedPreferences(MsgNotifier.PREFS, Context.MODE_PRIVATE)
         NetBgViejas.lee = { p.getString("req_viejas", "") ?: "" }; NetBgViejas.guarda = { p.edit().putString("req_viejas", it).apply() }
     }
-    private fun create(app: Context): NetBg = loadTor(app).also { viejas(app) }.also { loadMuted(app) }.also { medida(app) }.let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
+    private fun create(app: Context): NetBg = loadTor(app).also { viejas(app) }.also { loadMuted(app) }.also { medida(app) }.also { NetBgFichaHome.prepara(app) }.let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
         // 3087: el que llama colgó (sobre con ce, por internet) → deja de sonar ya
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },
@@ -461,7 +461,7 @@ object NetBgHome {
     fun forget(ctx: Context) {
         writer.forget()
         shared?.let { bg -> try { bg.stop(); bg.configure("", emptyList(), 0L, emptyList()); bg.setAckKeys(emptyMap()); bg.outbox.clear() } catch (e: Throwable) { } }
-        SobreOculto.olvida(); GwVecinos.olvida(); SelloMarcas.desde.clear(); OutboxChallenge.nuevos.clear() // (NexoBlePlugin.ackKeys es SobreOculto.claves)
+        NetBgFichaHome.olvida(); SobreOculto.olvida(); GwVecinos.olvida(); SelloMarcas.desde.clear(); OutboxChallenge.nuevos.clear() // (NexoBlePlugin.ackKeys es SobreOculto.claves)
         NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
         AvisoTexto.clear(); ProgramadosHome.olvida(ctx); AvisoBotonesHome.libro(ctx).olvida() // F-72; D-5; F-196
