@@ -43,6 +43,7 @@ import java.util.concurrent.ConcurrentHashMap
         Permission(strings = [android.Manifest.permission.FOREGROUND_SERVICE], alias = "foregroundService"),
         Permission(strings = [android.Manifest.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE], alias = "foregroundServiceConnectedDevice"),
         Permission(strings = ["android.permission.NEARBY_WIFI_DEVICES"], alias = "nearbyWifi"),
+        Permission(strings = ["android.permission.RANGING"], alias = "ranging"), // D-19: Android 16, solo en la APK de GitHub
         // dueño 07-12: copia de la cuenta en Documentos/Nexbeat en Android 8–9 (en 10+ no hace falta: MediaStore); PluginCopia.kt
         Permission(strings = [android.Manifest.permission.WRITE_EXTERNAL_STORAGE], alias = "almacen")
     ]
@@ -311,7 +312,8 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
     @PluginMethod fun xferKeepAwake(call: PluginCall) = xferKeepAwakeImpl(call)
     @PluginMethod fun lightSensor(call: PluginCall) = lightSensorImpl(call) // modo sol (PluginLight.kt)
     @PluginMethod fun ccSetModes(call: PluginCall) = ccSetModesImpl(call) // modo concierto, parte nativa (ConciertoNative.kt)
-    @PluginMethod fun ccMark(call: PluginCall) = ccMarkImpl(call); @PluginMethod fun uwb(call: PluginCall) = uwbImpl(call) // D-19, apagado (UwbSesion.kt)
+    @PluginMethod fun ccMark(call: PluginCall) = ccMarkImpl(call); @PluginMethod fun uwb(call: PluginCall) = uwbImpl(call) // D-19 (UwbSesion.kt)
+    @PermissionCallback private fun uwbPermiso(call: PluginCall) = uwbPermisoImpl(call); internal fun uwbPedir(call: PluginCall) = requestPermissionForAlias("ranging", call, "uwbPermiso")
 
     // Ronda 2763: nombre de un grupo (nexo_groups.json, cifrado en reposo) para el aviso con la app cerrada
     @Volatile internal var groupNames: Pair<Long, Map<String, String>>? = null

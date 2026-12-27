@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "Perfil",
   prof_cp_name: "Nombre",
-  prof_cp_phone: "Teléfono",
-  prof_cp_email: "Correo",
-  prof_cp_none: "Este contacto todavía no compartió su teléfono ni correo.",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "Contactos en común",
   psi_calc: "Calculando contactos en común…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "No se pudo guardar todo antes de pasar la cuenta. No se pasó nada; tu cuenta sigue aquí. Prueba de nuevo.",
   misc_gallery_cap: "Hasta {n} a la vez: mando las primeras {n}.",
   prof_my_data: "Mis datos",
-  prof_my_data_sub: "Opcional. Lo que llenes lo podrás compartir al agregar un contacto (tú eliges qué mostrar).",
+  prof_my_data_sub: "Opcional. Tus contactos no los ven. Al mandar una solicitud solo se ve una parte, para que sepan que eres tú.",
   prof_field_phone: "Teléfono",
   prof_field_email: "Correo",
   prof_email_bad: "Ese correo no parece un correo (se guardó igual).",

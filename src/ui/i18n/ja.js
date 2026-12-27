@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "プロフィール",
   prof_cp_name: "名前",
-  prof_cp_phone: "電話番号",
-  prof_cp_email: "メール",
-  prof_cp_none: "この連絡先はまだ電話番号やメールを共有していません。",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "共通の連絡先",
   psi_calc: "共通の連絡先を探しています…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "アカウントを移行する前にすべてを保存できませんでした。何も移行されていません。アカウントはこのスマホにあります。もう一度お試しください。",
   misc_gallery_cap: "一度に送れるのは {n} 件までです：最初の {n} 件を送ります。",
   prof_my_data: "自分の情報",
-  prof_my_data_sub: "任意。入力した情報は、連絡先を追加するときに共有できます（表示する内容は選べます）。",
+  prof_my_data_sub: "任意。連絡先には表示されません。リクエストを送るときは、あなただとわかるように一部だけが表示されます。",
   prof_field_phone: "電話番号",
   prof_field_email: "メール",
   prof_email_bad: "メールアドレスの形式ではないようです（保存はされました）。",

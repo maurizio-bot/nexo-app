@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "الملف الشخصي",
   prof_cp_name: "الاسم",
-  prof_cp_phone: "الهاتف",
-  prof_cp_email: "البريد الإلكتروني",
-  prof_cp_none: "لم تشارك جهة الاتصال هذه رقم هاتفها أو بريدها الإلكتروني بعد.",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "جهات اتصال مشتركة",
   psi_calc: "جارٍ البحث عن جهات اتصال مشتركة…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "تعذّر حفظ كل شيء قبل نقل الحساب. لم يُنقل شيء؛ حسابك ما زال هنا. حاول مجددًا.",
   misc_gallery_cap: "حتى {n} في المرة الواحدة: سأرسل أول {n}.",
   prof_my_data: "بياناتي",
-  prof_my_data_sub: "اختياري. ما تملؤه يمكن مشاركته عند إضافة جهة اتصال (أنت تختار ما تعرضه).",
+  prof_my_data_sub: "اختياري. لا يراها جهات اتصالك. عند إرسال طلب يظهر جزء فقط ليعرفوا أنه أنت.",
   prof_field_phone: "الهاتف",
   prof_field_email: "البريد الإلكتروني",
   prof_email_bad: "لا يبدو هذا عنوان بريد إلكتروني (تم حفظه على أي حال).",

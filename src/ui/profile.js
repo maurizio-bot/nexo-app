@@ -15,7 +15,7 @@ import { autoDiagInnerHtml, renderAutoDiagSection, autoDiagNewCount } from './au
 import { startReceiveAccount, startSendAccount } from './move_account.js';
 import { AVATAR_MAX_BYTES, avatarClash, avatarOf, claimAvatarMine, clearMyAvatar, makeAvatar, myAvatar, paintAvatar, setMyAvatar } from './avatar.js';
 import { myProfile, setMyProfile } from './profile_data.js';
-import { getContactProfile, profileShareResend } from './profile_share.js';
+import { getContactProfile } from './profile_share.js';
 import { getCommonContacts, psiEnsure } from './psi.js'; // #dueño 04-11 paso 3: contactos en común (PSI)
 import { _getBLEContacts, _normId, _getGradientForUUID, _getInitials } from './ble_helpers.js';
 import { ponerBotonAdorno } from './adorno_ui.js'; // D-22: «+» sobre mi foto en Navidad
@@ -176,7 +176,6 @@ function _openProfileSheet() {
     if (fPhone) fPhone.value = mp.phone; if (fEmail) fEmail.value = mp.email;
     var save = function () {
       var r = setMyProfile({ phone: fPhone ? fPhone.value : '', email: fEmail ? fEmail.value : '' });
-      try { profileShareResend(); } catch (e) {}   // #dueño 04-11: al cambiar mis datos, reenviarlos a los contactos (E2E)
       if (r && r.email_bad && _showInfoToast) _showInfoToast(t('prof_email_bad', 'Ese correo no parece un correo (se guardó igual).'), 2600);
     };
     [fPhone, fEmail].forEach(function (el) { if (el) el.addEventListener('change', save); });
@@ -193,17 +192,13 @@ function _openContactProfile(uuid) {
   var c = _getBLEContacts().find(function (x) { return _normId(x.nexoId || x.deviceUUID) === nx; }) || {};
   var name = String(c.name || '').trim() || nx.toUpperCase();
   var online = !!(c.connected || c.online || c.isOnline);
-  // #dueño 04-11 (perfil 2b/3): si el contacto compartió sus datos COMPLETOS (por E2E, profile_share.js), se muestran acá.
+  // Dueño 27-12: ni teléfono ni correo en la ficha (profile_share.js); solo el nombre que se puso, si no es el que tengo
   var prof = null; try { prof = getContactProfile(nx); } catch (e) {}
-  var datosHtml;
-  if (prof && (prof.phone || prof.email || (prof.name && prof.name !== name))) {
+  var datosHtml = '';
+  if (prof && prof.name && prof.name !== name) {
     datosHtml = '<div class="nx-card" style="margin-top:10px;display:flex;flex-direction:column;gap:4px;text-align:left;">';
-    if (prof.name && prof.name !== name) datosHtml += '<div class="nx-idtxt">' + t('prof_cp_name', 'Nombre') + '</div><b>' + _esc(prof.name) + '</b>';
-    if (prof.phone) datosHtml += '<div class="nx-idtxt" style="margin-top:6px;">' + t('prof_cp_phone', 'Teléfono') + '</div><b>' + _esc(prof.phone) + '</b>';
-    if (prof.email) datosHtml += '<div class="nx-idtxt" style="margin-top:6px;">' + t('prof_cp_email', 'Correo') + '</div><b>' + _esc(prof.email) + '</b>';
+    datosHtml += '<div class="nx-idtxt">' + t('prof_cp_name', 'Nombre') + '</div><b>' + _esc(prof.name) + '</b>';
     datosHtml += '</div>';
-  } else {
-    datosHtml = '<div class="nx-sub" style="text-align:center;margin-top:6px;">' + t('prof_cp_none', 'Este contacto todavía no compartió su teléfono ni correo.') + '</div>';
   }
   // #dueño 04-11 paso 3: contactos en común (PSI). Tarjeta con su propio id para refrescar en vivo cuando llegue el cálculo.
   var commonHtml = '<div class="nx-card"><div class="nx-h"><span class="nx-ico">🤝</span>' + t('psi_title', 'Contactos en común') + '</div>' +

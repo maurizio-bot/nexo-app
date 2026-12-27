@@ -25,14 +25,21 @@ import com.getcapacitor.PluginCall
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * D-19: distancia y dirección por UWB para los últimos metros del modo concierto. APAGADO: la app no lo llama (UWB_ON en
- * src/ui/uwb_cerca.js) y el permiso no está en el manifiesto. Usa la API que trae Android 16 (sin bibliotecas nuevas). Una sesión como
+ * D-19: distancia y dirección por UWB para los últimos metros del modo concierto. Encendido (dueño 27-12) en la APK de
+ * GitHub; la de la tienda va sin el permiso RANGING y contesta «no_tiene». Lo lleva src/ui/uwb_cerca.js. Usa la API que trae Android 16 (sin bibliotecas nuevas). Una sesión como
  * mucho, solo con la app a la vista, al ritmo lento (una medida cada 600 ms); se apaga sola si no hay nadie. Todo en el hilo principal.
  */
 internal fun NexoBlePlugin.uwbImpl(call: PluginCall) {
     val c = context
     if (Build.VERSION.SDK_INT < 36 || !c.packageManager.hasSystemFeature("android.hardware.uwb")) { call.resolve(JSObject().put("ok", false).put("why", "no_tiene")); return }
-    if (c.checkSelfPermission("android.permission.RANGING") != android.content.pm.PackageManager.PERMISSION_GRANTED) { call.resolve(JSObject().put("ok", false).put("why", "permiso")); return }
+    if (c.checkSelfPermission("android.permission.RANGING") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        // solo se pregunta al entrar al modo (op «permiso»), y solo si esta versión lo lleva: la de la tienda no
+        val lleva = try { c.packageManager.getPackageInfo(c.packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions?.contains("android.permission.RANGING") == true } catch (e: Exception) { false }
+        if (lleva && call.getString("op") == "permiso") mainHandler.post { try { uwbPedir(call) } catch (e: Exception) { call.resolve(JSObject().put("ok", false).put("why", "error")) } }
+        else call.resolve(JSObject().put("ok", false).put("why", if (lleva) "permiso" else "no_tiene"))
+        return
+    }
+    if (call.getString("op") == "permiso") { call.resolve(JSObject().put("ok", true)); return }
     mainHandler.post {
         try {
             when (call.getString("op")) {
@@ -43,6 +50,12 @@ internal fun NexoBlePlugin.uwbImpl(call: PluginCall) {
             }
         } catch (e: Exception) { UwbSesion.cerrar("error"); call.resolve(JSObject().put("ok", false).put("why", "error")) } // sin el texto: podría llevar los datos de la sesión
     }
+}
+
+/** Lo que contestó la persona; si dijo que no, la búsqueda sigue como siempre, sin insistir. */
+internal fun NexoBlePlugin.uwbPermisoImpl(call: PluginCall) {
+    val si = context.checkSelfPermission("android.permission.RANGING") == android.content.pm.PackageManager.PERMISSION_GRANTED
+    call.resolve(JSObject().put("ok", si).put("why", if (si) "" else "permiso"))
 }
 
 @android.annotation.TargetApi(36)

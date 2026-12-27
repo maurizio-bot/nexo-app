@@ -435,9 +435,6 @@ export default {
   // Perfil y Ajustes - Fase 2f
   prof_title: "프로필",
   prof_cp_name: "이름",
-  prof_cp_phone: "전화번호",
-  prof_cp_email: "이메일",
-  prof_cp_none: "이 연락처는 아직 전화번호나 이메일을 공유하지 않았어요.",
   // Contactos en común (PSI) — psi.js (#dueño 04-11 paso 3)
   psi_title: "함께 아는 연락처",
   psi_calc: "함께 아는 연락처 찾는 중…",
@@ -799,7 +796,7 @@ export default {
   prof_move_flush_fail: "계정을 옮기기 전에 모두 저장하지 못했어요. 아무것도 옮겨지지 않았고 계정은 그대로 여기 있어요. 다시 시도하세요.",
   misc_gallery_cap: "한 번에 최대 {n}개예요: 처음 {n}개를 보낼게요.",
   prof_my_data: "내 정보",
-  prof_my_data_sub: "선택 사항이에요. 입력한 정보는 연락처를 추가할 때 공유할 수 있어요 (보여 줄 항목은 직접 골라요).",
+  prof_my_data_sub: "선택 사항. 연락처에는 보이지 않아요. 요청을 보낼 때 나인지 알 수 있도록 일부만 보여요.",
   prof_field_phone: "전화번호",
   prof_field_email: "이메일",
   prof_email_bad: "이메일 주소 형식이 아닌 것 같아요 (그래도 저장했어요).",
