@@ -277,7 +277,7 @@ if (mode === 'app') {
   const pl = { saveToFile: async () => ({}), loadFromFile: async () => ({ exists: false }), addListener: () => {}, netBgConfig: pide('config'), netBgDrain: pide('drain'), netBgSuelta: pide('suelta') };
   globalThis.window.Capacitor = globalThis.Capacitor = { Plugins: { NexoBLE: pl } };
   const pon = (v) => { vis = v; oyen.forEach((f) => f()); };
-  let tick = null, oculta = false;
+  let tick = null, oculta = false, miro = 0;
   readline.createInterface({ input: process.stdin }).on('line', (line) => {
     const o = JSON.parse(line);
     (async () => {
@@ -291,7 +291,7 @@ if (mode === 'app') {
       } else if (o.oculta) { oculta = true; pon('hidden'); await nl._bgConfig(); nl.tick = async () => {}; nl.relays.forEach((r) => { if (r.ws) { const w = r.ws; r.retryAt = Date.now() + 9e6; w.close(); } }); say('OCULTA'); }
       else if (o.vuelve) { oculta = false; delete nl.tick; nl.relays.forEach((r) => { r.retryAt = 0; }); pon('visible'); say('VUELVE'); }
       else if (o.est) { // la prueba espera el relé, no su castigo de 5 min
-        nl.relays.forEach((r) => { if (!oculta && !r.open && !r.ws) { r.retryAt = 0; r.fails = 0; } }); say('EST ' + JSON.stringify({ vivos: Array.from(nl.relays.values()).filter((r) => r.open && r.ws && r.sub && r.liveSub === r.sub).length, got, marca: nl.state.seenBy, last: nl.state.lastSeen, va: esperan.size + (nl._drena ? 1 : 0) + (nl._vuelta ? 1 : 0) })); }
+        nl.relays.forEach((r) => { if (!oculta && !r.open && !r.ws) { r.retryAt = 0; r.fails = 0; r._sidelined = false; if (Date.now() - miro > 1000) { miro = Date.now(); nl._connect(r.url); } } }); say('EST ' + JSON.stringify({ rs: Array.from(nl.relays.values()).map((r) => [r.open ? 1 : 0, r.ws ? 1 : 0, r.sub || '', r.liveSub === r.sub ? 1 : 0, r.fails || 0, r._sidelined ? 1 : 0, Math.round((r.retryAt || 0) - Date.now())]), oye: !!nl._oidoP, vivos: Array.from(nl.relays.values()).filter((r) => r.open && r.ws && r.sub && r.liveSub === r.sub).length, got, marca: nl.state.seenBy, last: nl.state.lastSeen, va: esperan.size + (nl._drena ? 1 : 0) + (nl._vuelta ? 1 : 0) })); }
     })().catch((e) => say('ERROR ' + (e && e.stack)));
   });
 }
