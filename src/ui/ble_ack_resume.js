@@ -347,6 +347,7 @@ export const ackResume = {
     var a = !gs ? false : dm ? (typeof gs.admiteHd === 'function' && gs.admiteHd(nx, dm.hdFor, key)) : (typeof gs.admite === 'function' && gs.admite(nx, text, key, false));
     return Promise.resolve(a).then(function(si) {
       if (si === true || _isBLEContact(nx)) return entra();
+      if (!dm && gs && typeof gs.recienAjeno === 'function' && gs.recienAjeno(nx, text, key, id)) return false; // F-220
       if (!(gs && typeof gs.soloAviso === 'function' && gs.soloAviso(nx, text))) nfVale(nf, key, id, nx, bi.localNexoId, name).then(function(n) { bi._msgRequest(nx, n, key, go, id || null); });
       return false;
     });

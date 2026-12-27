@@ -378,6 +378,7 @@ export const BLE_RECEIVE_METHODS = {
         // 07-12: con la lista de grupos aún sin leer, se atiende al leerla (como en _handlePayload)
         if (self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function') { self.groups.whenLoaded(rxClave(senderUUID, messageId), function() { self._routeBlobPointer(deviceId, senderUUID, messageId, content, ctrl, data, ackTo); }); return true; }
         var grpP = self.groups ? self.groups.receive(genvP, senderUUID, messageId) : null;
+        if (!grpP && self.groups && self.groups.espera) { if (data && data._hecho) data._hecho(false); return true; } // F-220: su ✓✓, con el archivo bajado
         if (!grpP) { console.warn('[GROUP] Sobre de grupo con puntero descartado (de ' + senderUUID + ')'); if (data && data._hecho) data._hecho(true); return true; }
         self._blobPointerReceived(deviceId, senderUUID, messageId, gatt, data, ackTo, genvP);
         return true;
@@ -558,6 +559,7 @@ export const BLE_RECEIVE_METHODS = {
           // Prueba destructiva 3247 (decisión A del dueño): CIFRADO y SIN id también va a Solicitudes. Antes exigía id y lo que no lo traía
           // seguía al auto-agregado de abajo (contacto nuevo con el nombre que él quisiera, saltándose la bandeja). Nunca se agrega solo.
           if (self.groups && typeof self.groups.soloAviso === 'function' && self.groups.soloAviso(snx, content)) return; // F-84
+          if (data.e2eOk === true && self.groups && typeof self.groups.recienAjeno === 'function' && self.groups.recienAjeno(snx, content, data.e2eSenderKey, messageId)) return; // F-220
           if (typeof self._msgRequest === 'function') pide();
           return;
           }
@@ -648,6 +650,7 @@ export const BLE_RECEIVE_METHODS = {
         var grp = null, genv = !attachmentData ? parseGroupEnvelope(msgContent) : null;
         if (genv) {
           grp = senderUUID && self.groups ? self.groups.receive(genv, senderUUID, messageId) : null;
+          if (!grp && self.groups && self.groups.espera) { ackSent = true; rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); }, senderUUID); return; } // F-220
           if (!grp) { ackNow(); if (!(self.groups && self.groups.lastCtl)) console.warn('[GROUP] Sobre de grupo descartado (de ' + senderUUID + ')'); return; }
           msgContent = data._blobResolved ? grp.content : sinLocales(grp.content);
           attachmentData = groupAttachment(msgContent); // foto, audio, archivo… dentro del sobre (fase 2)

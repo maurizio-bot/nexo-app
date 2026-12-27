@@ -5,7 +5,7 @@
 //  viejo_expulsado / firmado_expulsado  A lo expulsa: vuelta 1 acepta, vuelta 2 rechaza;
 //  cambios      mientras B está fuera el grupo cambia más veces de las que viajan juntas; pendiente: lo expulsan sin haber contestado y lo invitan otra vez;
 //  cruce        un cambio firmado antes de su salida, que llega después, no lo mete en el grupo ni le pide nada, y lo dice en el registro.
-// Imprime GRUPOVUELVE {json} y escribe last_logs_grupovuelve.txt. Uso: node grupovuelve.js <dir_build> [cruces]
+// Imprime GRUPOVUELVE {json} y escribe last_logs_grupovuelve.txt. Uso: node grupovuelve.js <dir_build> [cruces|cerrada]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -140,8 +140,23 @@ const entregado = (s) => s === 'delivered' || s === 'read';
     for (const acepta of plan) { i++; const f = (t) => falla('vuelta ' + i + ', ' + t); if (i === 1 || plan[i - 2]) await fuera(gid, f); if (!(await vuelta(gid, nombre, acepta, f))) return; }
   });
   const CRUCES = process.argv.slice(2).indexOf('cruces') >= 0; r.parte = CRUCES ? 'cruces' : 'vueltas';
-  if (!CRUCES) await Promise.all([serie('viejo_sale', false, sale, [true, false, true]), serie('firmado_sale', true, sale, [true, false, true])]);
-  if (!CRUCES) await Promise.all([serie('viejo_expulsado', false, expulsa, [true, false, true]), serie('firmado_expulsado', true, expulsa, [true, false, true])]);
+  const CERRADA = process.argv.slice(2).indexOf('cerrada') >= 0; if (CERRADA) r.parte = 'cerrada';
+  // con la app de B cerrada: el aviso del teléfono al volver a invitarlo es el mismo que la primera vez, aunque hubiera silenciado el grupo
+  if (CERRADA) await caso('cerrada', async (falla) => {
+    const nB = B.native, gids = {}; let ls = [], total = 0;
+    const cierra = async () => { ls = Object.keys(B.win.localStorage).map((k) => [k, B.win.localStorage.getItem(k)]); B.win.close(); nB.destroyActivity(); await sleep(1500); };
+    const abre2 = async () => { nB.load(); await boot(B, ls); B.win.addEventListener('nexo:groups:invite', (e) => { avisos[e.detail.id] = (avisos[e.detail.id] || 0) + 1; }); };
+    // (sin contar a C, que en el grupo nuevo saluda al entrar)
+    const avisoDe = async (f, que) => { const a = nB.notifLog.length; await f(); if ((await waitFor(() => nB.notifLog.length > a, 20000)) === null) { falla(que + ': sin aviso'); return ''; } await sleep(2500); total += nB.notifLog.length - a; return nB.notifLog.slice(a).filter((z) => z.chatId !== idC).map((z) => (z.chatId || z.chat || z.id || '') + '·' + (z.name || z.title || '') + '·' + (z.text || '')).join(' / '); };
+    for (const k of ['sale', 'expulsado']) { gids[k] = await crea('cerrada_' + k, true, falla); B.win.__nexoMute.set(gids[k], 0); }
+    await sleep(1000); await sale(gids.sale, falla); await expulsa(gids.expulsado, falla); await sleep(1500); await cierra();
+    r.primera = await avisoDe(async () => { const g = gs(A).create('primera', [idB, idC]); gs(A).sendText(g.id, JSON.stringify({ type: 'nexo_txt', t: 'creado' }), null, null, null, null, { s: await gs(A).signGenesis(g.id, 'o', 0) }); }, 'la primera vez');
+    for (const k of ['sale', 'expulsado']) { r[k] = await avisoDe(() => gs(A).addMembers(gids[k], [idB]), k); if (r[k] !== r.primera) falla(k + ': otro aviso que la primera vez'); }
+    await abre2();
+    for (const k of ['sale', 'expulsado']) { if ((await waitFor(() => !!fila('cerrada_' + k), 20000)) === null) { falla(k + ': al abrir no ve la solicitud'); continue; } click(B.win, fila('cerrada_' + k).querySelector('.grp-inv-accept')); if ((await waitFor(() => enLista(gids[k]), 10000)) === null) falla(k + ': al aceptar no entra'); if (B.win.__nexoMute.isMuted(gids[k])) falla(k + ': sigue silenciado'); }
+  });
+  if (!CRUCES && !CERRADA) await Promise.all([serie('viejo_sale', false, sale, [true, false, true]), serie('firmado_sale', true, sale, [true, false, true])]);
+  if (!CRUCES && !CERRADA) await Promise.all([serie('viejo_expulsado', false, expulsa, [true, false, true]), serie('firmado_expulsado', true, expulsa, [true, false, true])]);
   if (CRUCES) await Promise.all([
     ...[true, false].map((sp) => caso(sp ? 'cambios_sale' : 'cambios_expulsado', async (falla) => {
       const nombre = sp ? 'cambios_sale' : 'cambios_expulsado', gid = await crea(nombre, true, falla); await (sp ? sale : expulsa)(gid, falla);

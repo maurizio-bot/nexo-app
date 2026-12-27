@@ -279,11 +279,11 @@ object NetBgSaved {
     fun callTooOld(tsMs: Long, nowMs: Long): Boolean = tsMs > 0 && nowMs - tsMs > CALL_MAX_AGE_MS
 
     // Nombres de los grupos (nexo_groups.json: {"groups":{gid:{name}}}) para el aviso de un mensaje de grupo (ronda 2763). Lanza si
-    // no se entiende (quien llama no lo guarda en caché).
+    // no se entiende (quien llama no lo guarda en caché). F-218: los que dejé (left, kicked) no: si vuelven a invitarme, avisa como la 1.ª vez.
     fun groupNames(json: String?): Map<String, String> {
         val g = JSONObject(json ?: "{}").optJSONObject("groups")
         val m = HashMap<String, String>()
-        g?.keys()?.forEach { k -> g.optJSONObject(k)?.optString("name")?.takeIf { it.isNotEmpty() }?.let { m[k.lowercase()] = it } }
+        g?.keys()?.forEach { k -> g.optJSONObject(k)?.takeIf { !it.optBoolean("left") && !it.optBoolean("kicked") }?.optString("name")?.takeIf { it.isNotEmpty() }?.let { m[k.lowercase()] = it } }
         return m
     }
 }
