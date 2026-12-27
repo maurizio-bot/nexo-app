@@ -187,4 +187,5 @@ export default {
   senal_nota: "Você também pode sinalizar. Se três pessoas fizerem isso, quem receber uma solicitação dessa conta verá um aviso. Não se diz quem sinalizou. Só você pode retirar o seu sinal.",
   senal_quitara: "O seu sinal também será retirado.",
   senal_quito: "O seu sinal foi retirado.",
+  call_bt_weak: "Seu sinal está fraco",
 };

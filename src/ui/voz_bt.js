@@ -8,7 +8,7 @@
  * Formato 3 (uno a uno: lleva el índice de cada trama y repite las dos anteriores) y formato 1 (llamada de grupo: tramas seguidas, sin repetir);
  * lo demás pasa tal cual.
  */
-export var JUNTA_MS = 150, SUELTA_MS = 500, CALMA_MS = 5000, TRAMAS = 6, ESPERA_MAX_MS = 1000;
+export var JUNTA_MS = 150, SUELTA_MS = 500, CALMA_MS = 5000, TRAMAS = 6, ESPERA_MAX_MS = 1000, FLOJA_MS = 3000, OLVIDA_MS = 6000;
 
 function _lee(b, sigue) { // [3, n, índice (4 B), {largo (2 B), trama}…] o [1, n, {…}] → { ini, tramas } o null
   var con = !!b && b[0] === 3;
@@ -32,16 +32,23 @@ function _arma(fmt, ini, tramas) {
 }
 
 export function crearVozBt() {
-  var junta = false, malAt = 0, noAntes = 0, fin = -1, ini = 0, fmt = 0, pend = [], me;
+  var junta = false, malAt = 0, noAntes = 0, maloDe = 0, maloAt = 0, fin = -1, ini = 0, fmt = 0, pend = [], me;
   me = {
     soltadas: 0, // tramas de voz vieja que no salieron
     /** Lo que dijo el nativo al encolar: ms que lleva esperando lo primero de la cola. Un nativo que no lo dice: nada cambia. */
     atraso: function(ms, now) {
       if (typeof ms !== 'number' || !(ms >= 0)) return;
       if (ms >= JUNTA_MS) { junta = true; malAt = now; } else if (junta && now - malAt >= CALMA_MS) junta = false;
-      if (ms >= SUELTA_MS) noAntes = Math.max(noAntes, now + Math.min(ESPERA_MAX_MS, ms - JUNTA_MS)); // vence solo; en grupo, manda el más lento
+      if (ms < SUELTA_MS) return;
+      noAntes = Math.max(noAntes, now + Math.min(ESPERA_MAX_MS, ms - JUNTA_MS)); // vence solo; en grupo, manda el más lento
+      if (now - maloAt >= OLVIDA_MS) maloDe = now;
+      maloAt = now;
     },
     apretado: function() { return junta; },
+    /** ¿Se le dice a la persona? Solo si ya se está soltando voz y lleva 3 s así (no por una foto que pasa); se quita a los 6 s de ir bien. */
+    floja: function(now) { return !!maloAt && now - maloAt < OLVIDA_MS && maloAt - maloDe >= FLOJA_MS; },
+    /** La voz ya sale por otro camino: nada que decir. */
+    sano: function() { maloAt = 0; maloDe = 0; },
     /** Un paquete de voz del micrófono: devuelve lo que sale ahora, o null si espera al siguiente. */
     mete: function(b, now) {
       if (b && b[0] !== fmt && b[1]) { fmt = b[0]; fin = -1; } // otra manera de contar

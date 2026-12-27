@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 게임 선택",
-  game_tetris_name: "테트리스",
+  game_tetris_name: "블록",
   game_tetris_score: "점수 ",
   game_tetris_lines: "줄 ",
-  game_tetvs_name: "테트리스 대전",
-  chat_tvs_title: "테트리스 대전",
-  chat_tvs_invited: "님이 테트리스 대전을 신청했어요",
-  chat_tvs_with: "🧱 테트리스 대전 상대: ",
+  game_tetvs_name: "블록 대전",
+  chat_tvs_title: "블록 대전",
+  chat_tvs_invited: "님이 블록 대전을 신청했어요",
+  chat_tvs_with: "🧱 블록 대전 상대: ",
   chat_tvs_rival: "상대: ",
   chat_tvs_sent: "보냄 ",
   chat_tvs_recv: "받음 ",

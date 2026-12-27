@@ -16,6 +16,9 @@ const buildDir = path.resolve(process.argv[2]), SALIDA = process.env.SALIDA_LOG 
 // Apunta cada paquete de la llamada al salir y al llegar (el mismo reloj en las tres páginas)
 const mide = (page) => page.evaluate(() => {
   const bi = window.bleInterface; if (window.__m) return; const m = window.__m = { tx: {}, rx: {}, cam: [] };
+  // la cámara «dada por parada»: falsa si su <video> venía avanzando; si no avanzaba, se paró de verdad (la de mentira, con la máquina del CI ocupada) y avisar es lo correcto
+  m.falsas = 0; m.paradas = 0; let ct = -1, ctAt = Date.now(); setInterval(() => { const c = bi.calls.call, v = c && c.media && c.media.localVideo, t = v ? v.currentTime : -1; if (t !== ct) { ct = t; ctAt = Date.now(); } }, 100);
+  const w0 = console.warn; console.warn = function() { if (/Cámara sin imágenes/.test(String(arguments[0]))) { if (Date.now() - ctAt < 1500) m.falsas++; else m.paradas++; } return w0.apply(console, arguments); };
   const s0 = bi._sendMessageNative.bind(bi);
   bi._sendMessageNative = function(link, tx, x) {
     if (typeof tx === 'string' && tx.indexOf('{"type":"vf"') === 0) { const p = JSON.parse(tx); const g = bi.gcall.gc; m.tx[(g ? 'g' + p.c : '') + (p.k || 'a') + p.s] = [Date.now(), tx.length, String(link).slice(0, 3)]; }
@@ -73,8 +76,9 @@ async function caso(CASO, SEG, PACE, MTU, UNO) {
           await P.A.evaluate(([nx, t]) => { window.bleInterface.sendChatMessage(nx, t); }, [id.B, 'de A en llamada ' + k]);
           await P.B.evaluate(([nx, t]) => { window.bleInterface.sendChatMessage(nx, t); }, [id.A, 'de B en llamada ' + k]);
           await P.C.evaluate(([nx, t]) => { window.bleInterface.sendChatMessage(nx, t); }, [id.A, 'de C ' + k]);
-          if (k === 2) { nota('foto A→B'); await P.A.evaluate(([nx, b]) => { window.__foto = 'va'; const t = Date.now(); window.bleInterface.sendFile(nx, 'f_bt_1', b, { name: 'foto.jpg', type: 'image/jpeg', size: Math.round(b.length * 0.75) }).then(() => { window.__foto = 'ok ' + (Date.now() - t) / 1000 + ' s'; }, (e) => { window.__foto = 'no: ' + (e && e.message); }); }, [id.B, foto]); }
-          await sleep(Math.min(5000, Math.max(100, fin - Date.now())));
+          if (k === 2 && PACE < 100) { nota('foto A→B'); await P.A.evaluate(([nx, b]) => { window.__foto = 'va'; const t = Date.now(); window.bleInterface.sendFile(nx, 'f_bt_1', b, { name: 'foto.jpg', type: 'image/jpeg', size: Math.round(b.length * 0.75) }).then(() => { window.__foto = 'ok ' + (Date.now() - t) / 1000 + ' s'; }, (e) => { window.__foto = 'no: ' + (e && e.message); }); }, [id.B, foto]); }
+          for (const y = Math.min(fin, Date.now() + 5000); Date.now() < y;) { await sleep(Math.min(500, Math.max(50, y - Date.now()))); // ¿se le dice a la persona?
+            const q = await P.A.evaluate(() => (document.querySelector('#nexo-call-screen .call-note') || {}).textContent || ''); if (q !== out.nota) { out.nota = q; (out.notas = out.notas || []).push(q); if (q && process.env.SALIDA_FOTO) await P.A.screenshot({ path: process.env.SALIDA_FOTO }); } }
         }
         out.foto = await P.A.evaluate(() => window.__foto);
       } else {
@@ -94,7 +98,7 @@ async function caso(CASO, SEG, PACE, MTU, UNO) {
       out.tras_colgar = { deC: await P.A.evaluate(async (nx) => (await window.vaultLoadMessages(nx)).filter((m) => /^de C/.test(m.content || '')).length, id.C || ''), foto: await P.A.evaluate(() => window.__foto || '') };
     }
   } catch (e) { out.error = e.stack; }
-  out.camara = H.logs.filter((l) => /Cámara sin imágenes/.test(l)).length; out.errores = H.logs.filter((l) => /PAGEERROR/.test(l)).slice(0, 4);
+  out.camara = 0; out.paradas = 0; for (const x of Object.keys(P)) { const q = await P[x].evaluate(() => [window.__m.falsas, window.__m.paradas]).catch(() => [0, 0]); out.camara += q[0]; out.paradas += q[1]; } out.errores = H.logs.filter((l) => /PAGEERROR/.test(l)).slice(0, 4);
   fs.appendFileSync(SALIDA, JSON.stringify(out, null, 1) + '\n' + H.logs.join('\n') + '\n'); await H.close(); return out;
 }
 const trama = (i) => Uint8Array.from([i & 255, 7, 7]);
@@ -113,17 +117,22 @@ async function junta() {
   const w = M.crearVozBt(), p1 = (i) => Uint8Array.from([1, 2, 0, 1, i, 0, 1, i + 1]), l = []; // la de grupo: sin índice
   for (let i = 0; i < 18; i += 2) { if (i === 6) w.atraso(300, 0); const x = w.mete(p1(i), i); if (x) l.push(Array.from(x).join(' ')); }
   const h = l.length === 5 && l[2] === '1 2 0 1 4 0 1 5' && l[3] === '1 6 0 1 6 0 1 7 0 1 8 0 1 9 0 1 10 0 1 11' && l[4] === '1 6 0 1 12 0 1 13 0 1 14 0 1 15 0 1 16 0 1 17';
-  return [a, b, c, d, e, f, g, h].every((x) => x) || [a, b, c, d, e, f, g, h];
+  // el aviso: solo soltando voz 3 s seguidos; se va a los 6 s de ir bien, o en cuanto la voz sale por otro camino
+  const z = M.crearVozBt(), dice = (t) => !!(z.floja && z.floja(t)), av = []; for (const q of [0, 1000, 2000]) z.atraso(900, q); av.push(!dice(2100)); z.atraso(900, 3100); av.push(dice(3200)); z.atraso(0, 5000); av.push(dice(9000), !dice(9200));
+  for (const q of [20000, 21000, 22000, 23500]) z.atraso(900, q); av.push(dice(23600)); if (z.sano) z.sano(); av.push(!dice(23601)); for (const q of [40000, 47000, 54000]) z.atraso(900, q); av.push(!dice(54100)); // fotos sueltas
+  const l1 = [a, b, c, d, e, f, g, h, av.every((x) => x)]; return l1.every((x) => x) || l1.concat([av]);
 }
 (async () => {
   fs.writeFileSync(SALIDA, '');
   if (process.env.BT_CASO) { const o = await caso(...process.env.BT_CASO.split(' ').map((x, i) => i ? Number(x) : x)); fs.writeFileSync(SALIDA + '.json', JSON.stringify(o, null, 1)); console.log('LLAMADASOLOBT ' + JSON.stringify({ medido: !o.error })); process.exit(0); }
-  const r = { J: await junta() }, [c, b] = await Promise.all([caso('c', 20, 50), caso('b', 13, 15)]), m = await caso('b', 25, 15, 0, 1), g = await caso('g', 15, 50); // de a pocos: con siete teléfonos a la vez, la cámara de mentira se para sola en la máquina del CI (rev/cd068af)
+  const r = { J: await junta() }, [c, b] = await Promise.all([caso('c', 20, 50), caso('b', 13, 15)]), m = await caso('b', 25, 15, 0, 1), g = await caso('g', 15, 50), n = await caso('c', 16, 160); // n: 6 escrituras por segundo, ni juntando cabe la voz
+  // de a pocos: con siete teléfonos a la vez, la cámara de mentira se para sola en la máquina del CI (rev/cd068af)
   const dos = (x, f) => !!x && ['A_a_B', 'B_a_A'].every((d) => x[d] && f(x[d]));
   const voz = c.todo && [c.todo.A_a_B.a, c.todo.B_a_A.a].map((x) => [x.retraso_ms.p95, x.retraso_ms.max, x.perdidos]);
   r.V = dos(c.todo, (x) => x.a.retraso_ms.p95 < 1000 && x.a.retraso_ms.max < 2000 && x.a.perdidos <= 5) && /^ok/.test(c.foto || c.tras_colgar.foto) && c.deC >= 4 && c.lectura.filter((x) => /en llamada/.test(x)).length >= 4;
   r.W = dos(b.bt, (x) => x.a.hueco_max < 1500 && x.a.perdidos <= 5 && x.s && x.s.mandados - x.s.perdidos >= 3) && dos(b.vuelta, (x) => x.v && x.v.mandados > 15) && b.vuelve_video_s !== null && b.camara === 0;
+  r.N = (n.notas || []).includes('Tienes una señal débil') && !(c.notas || []).some((x) => x); r.notas = [c.notas, n.notas, n.error];
   r.G = !!g.grupo && Object.keys(g.grupo).length === 3 && Object.values(g.grupo).every((x) => x.mandados > 100 && x.p95 < 1000 && x.max < 2000 && x.perdidos <= 5);
   r.M = dos(m.bt, (x) => x.a.hueco_max < 5000 && x.a.perdidos <= 90) && m.vuelve_video_s !== null && m.vuelve_video_s < 15;
-  console.log('LLAMADASOLOBT ' + JSON.stringify(Object.assign(r, { grupo: Object.values(g.grupo || {}).map((x) => [x.p95, x.max, x.perdidos]), vuelve_uno_s: m.vuelve_video_s, voz, foto: c.foto, camara: b.camara, vuelve_s: b.vuelve_video_s, errores: [c.error, b.error, m.error, g.error].concat(c.errores, b.errores, m.errores, g.errores).filter(Boolean) }))); process.exit(0);
+  console.log('LLAMADASOLOBT ' + JSON.stringify(Object.assign(r, { grupo: Object.values(g.grupo || {}).map((x) => [x.p95, x.max, x.perdidos]), vuelve_uno_s: m.vuelve_video_s, voz, foto: c.foto, camara: b.camara, paradas: b.paradas, vuelve_s: b.vuelve_video_s, errores: [c.error, b.error, m.error, g.error].concat(c.errores, b.errores, m.errores, g.errores).filter(Boolean) }))); process.exit(0);
 })();

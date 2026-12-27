@@ -187,4 +187,5 @@ export default {
   senal_nota: "Kung mamarkahan mo rin at tatlong tao ang gumawa nito, makakakita ng babala ang sinumang makatanggap ng request niya. Hindi sinasabi kung sino ang nagmarka. Ikaw lang ang makakapag-alis ng marka mo.",
   senal_quitara: "Aalisin din ang marka mo.",
   senal_quito: "Inalis na ang marka mo.",
+  call_bt_weak: "Mahina ang signal mo",
 };

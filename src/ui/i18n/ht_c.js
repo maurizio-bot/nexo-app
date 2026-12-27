@@ -179,4 +179,5 @@ export default {
   senal_nota: "Si ou make l tou epi twa moun fè sa, nenpòt moun ki resevwa yon demann nan men li ap wè yon avètisman. Yo pa di ki moun ki make. Se ou sèl ki ka retire mak ou.",
   senal_quitara: "Mak ou ap retire tou.",
   senal_quito: "Mak ou retire.",
+  call_bt_weak: "Siyal ou fèb",
 };

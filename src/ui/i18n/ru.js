@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Выберите игру",
-  game_tetris_name: "Тетрис",
+  game_tetris_name: "Блоки",
   game_tetris_score: "Очки ",
   game_tetris_lines: "Линии ",
-  game_tetvs_name: "Тетрис дуэль",
-  chat_tvs_title: "Тетрис дуэль",
-  chat_tvs_invited: " вызывает вас на тетрис-дуэль",
-  chat_tvs_with: "🧱 Тетрис-дуэль с ",
+  game_tetvs_name: "Блоки: дуэль",
+  chat_tvs_title: "Блоки: дуэль",
+  chat_tvs_invited: " вызывает вас на дуэль в «Блоки»",
+  chat_tvs_with: "🧱 Блоки: дуэль с ",
   chat_tvs_rival: "Соперник: ",
   chat_tvs_sent: "отправлено ",
   chat_tvs_recv: "получено ",

@@ -177,4 +177,5 @@ export default {
   senal_nota: "Idan ka yi alama kuma mutane uku suka yi haka, duk wanda ya samu buƙatarsa zai ga gargaɗi. Ba a faɗin wanda ya yi alamar. Kai kaɗai ne za ka iya cire alamarka.",
   senal_quitara: "Za a cire alamarka ma.",
   senal_quito: "An cire alamarka.",
+  call_bt_weak: "Siginar ka ba ta da ƙarfi",
 };

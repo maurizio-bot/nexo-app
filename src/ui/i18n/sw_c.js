@@ -177,4 +177,5 @@ export default {
   senal_nota: "Ukitia alama pia na watu watatu wakifanya hivyo, atakayepokea ombi lake ataona onyo. Haisemwi nani aliyetia alama. Ni wewe tu unayeweza kuondoa alama yako.",
   senal_quitara: "Alama yako pia itaondolewa.",
   senal_quito: "Alama yako imeondolewa.",
+  call_bt_weak: "Mawimbi yako ni dhaifu",
 };

@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 Pilih permainan",
-  game_tetris_name: "Tetris",
+  game_tetris_name: "Balok",
   game_tetris_score: "Skor ",
   game_tetris_lines: "Baris ",
-  game_tetvs_name: "Tetris versus",
-  chat_tvs_title: "Tetris versus",
-  chat_tvs_invited: " menantang Anda main Tetris versus",
-  chat_tvs_with: "🧱 Tetris versus dengan ",
+  game_tetvs_name: "Balok versus",
+  chat_tvs_title: "Balok versus",
+  chat_tvs_invited: " menantang Anda main Balok versus",
+  chat_tvs_with: "🧱 Balok versus dengan ",
   chat_tvs_rival: "Lawan: ",
   chat_tvs_sent: "dikirim ",
   chat_tvs_recv: "diterima ",

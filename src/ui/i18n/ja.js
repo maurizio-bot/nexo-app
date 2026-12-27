@@ -216,13 +216,13 @@ export default {
 
   // Salón de juegos + Conecta 4 (Fase A entretenimiento)
   game_pick_title: "🎮 ゲームを選ぶ",
-  game_tetris_name: "テトリス",
+  game_tetris_name: "ブロック",
   game_tetris_score: "スコア ",
   game_tetris_lines: "ライン ",
-  game_tetvs_name: "テトリス対戦",
-  chat_tvs_title: "テトリス対戦",
-  chat_tvs_invited: " さんからテトリス対戦を挑まれました",
-  chat_tvs_with: "🧱 テトリス対戦：",
+  game_tetvs_name: "ブロック対戦",
+  chat_tvs_title: "ブロック対戦",
+  chat_tvs_invited: " さんからブロック対戦を挑まれました",
+  chat_tvs_with: "🧱 ブロック対戦：",
   chat_tvs_rival: "相手：",
   chat_tvs_sent: "送った ",
   chat_tvs_recv: "受けた ",

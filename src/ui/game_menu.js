@@ -21,8 +21,8 @@ var NX_RE = /^nx[0-9a-z]{8}$/;
 // `solo:true` = juego de 1 jugador (no necesita contacto; el picker se abre desde un chat pero se ignora el contacto).
 function _catalog() {
   return [
-    { id: 'tetris', emoji: '🧩', name: t('game_tetris_name', 'Tetris'), open: function() { openTetris(); }, solo: true, best: myTetrisBest },
-    { id: 'tetvs', emoji: '🧱', name: t('game_tetvs_name', 'Tetris versus'), open: openTetrisVersusForContact },
+    { id: 'tetris', emoji: '🧩', name: t('game_tetris_name', 'Bloques'), open: function() { openTetris(); }, solo: true, best: myTetrisBest },
+    { id: 'tetvs', emoji: '🧱', name: t('game_tetvs_name', 'Bloques versus'), open: openTetrisVersusForContact },
     { id: 'tenis', emoji: '🎾', name: t('game_ten_t', 'Tenis versus'), open: openTenis }, // D-21
     { id: 'lab', emoji: '🐙', name: t('game_lab_t', 'Laberinto versus'), open: openLaberinto },
     { id: 'dia', emoji: '📅', name: t('game_dia_t', 'Reto de hoy'), open: function() { openReto(); }, solo: true, best: myDia }, // D-21

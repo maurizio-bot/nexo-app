@@ -187,4 +187,5 @@ export default {
   senal_nota: "Jika kamu juga menandai dan tiga orang melakukannya, siapa pun yang menerima permintaan darinya akan melihat peringatan. Tidak disebutkan siapa yang menandai. Hanya kamu yang bisa mencabut tandamu.",
   senal_quitara: "Tandamu juga akan dicabut.",
   senal_quito: "Tandamu sudah dicabut.",
+  call_bt_weak: "Sinyalmu lemah",
 };

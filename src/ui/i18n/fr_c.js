@@ -187,4 +187,5 @@ export default {
   senal_nota: "Tu peux aussi signaler. Si trois personnes le font, ceux qui reçoivent une demande de ce compte verront un message. On ne dit pas qui a signalé. Toi seul peux retirer ton signalement.",
   senal_quitara: "Ton signalement sera aussi retiré.",
   senal_quito: "Ton signalement a été retiré.",
+  call_bt_weak: "Ton signal est faible",
 };

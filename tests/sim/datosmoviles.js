@@ -9,7 +9,7 @@
 // móviles la subida del teléfono va a CELL_UP_BPS (la comparten todas sus conexiones, como en el teléfono):
 //  F1  los dos con datos: cada uno escucha en 2 de los 4 abiertos; 4 textos de ida y 4 de vuelta + un cambio de red de B (sin red →
 //      datos) + 1 texto más: llegan todos; se mide lo bajado de los relés (eventos, KB, repetidos) y los pedidos de la ventana (REQ);
-//  F2  un archivo de 97 KB de A (datos) a B (datos) por el buzón de archivos: cada trozo en 2 relés; tiempo y KB subidos; llega idéntico;
+//  F2  un archivo de 97 KB de A (datos) a B (datos) por el buzón de archivos: cada trozo en 2 relés (dueño 27-12: la segunda copia, detrás; si B lo tiene antes, se para, y el puntero ya nombra los dos); tiempo y KB subidos; llega idéntico;
 //  F3  mezclas: A con Wi-Fi y B con datos (A escucha los 4, B 2) y al revés: textos en los dos sentidos llegan;
 //  F4  uno de los 2 que escucha B se CAE (los dos con datos): B pasa al siguiente (≤ 8 s) y los textos llegan; al volver, regresa a él;
 //  F5  un texto que quedó SOLO en los relés que B no escucha (a A no le abrían los otros): al pasar B al Wi-Fi llega (se les pide desde
@@ -327,7 +327,7 @@ const settled = (p, n) => () => { const s = subs(p); return s.open === RELAYS.le
   r.ahorro = {
     escucha_todos: r.F1_suscripciones.A.sub === want && r.F1_suscripciones.B.sub === want && r.F1_suscripciones.A.open === RELAYS.length && r.F1_suscripciones.A.escucha === r.F1_suscripciones.B.escucha,
     repetidos: F1.repetidos <= 7 * F1.nuevos, // 3355: con todos escuchados cada evento llega por cada relé (~5,5× medido); se mide para bajarlos luego, el tope solo frena un bucle
-    copias_2: !!r.F2_copias_por_trozo && r.F2_copias_por_trozo.split(',').every((x) => x === '2'),
+    copias_2: !!r.F2_copias_por_trozo && r.F2_copias_por_trozo.split(',').every((x) => x === '1' || x === '2') && String(r.F2_puntero_reles).split(',').length === 2,
     subida: r.F2_subido_por_kb_de_archivo <= 3.2, // 2 copias en base64 (×1,33) ≈ 2,7; 4 copias ≈ 5,4
   };
   r.llegan = {

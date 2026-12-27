@@ -1,0 +1,305 @@
+{
+ "caso": "c",
+ "seg": 16,
+ "pace": 160,
+ "par_AB": true,
+ "par_AC": true,
+ "lista": 5.9,
+ "conecta_s": 1.4,
+ "ev": [],
+ "nota": "Tienes una señal débil",
+ "notas": [
+  "",
+  "Tienes una señal débil"
+ ],
+ "todo": {
+  "A_a_B": {
+   "a": {
+    "mandados": 63,
+    "perdidos": 0,
+    "por_s": 4.2,
+    "bytes": 392,
+    "retraso_ms": {
+     "p50": 515,
+     "p95": 1273,
+     "max": 1354
+    },
+    "hueco_max": 1021,
+    "huecos": [
+     [
+      0.6,
+      511
+     ],
+     [
+      1.1,
+      340
+     ],
+     [
+      2,
+      341
+     ],
+     [
+      2.5,
+      414
+     ],
+     [
+      3.1,
+      340
+     ],
+     [
+      4.8,
+      341
+     ],
+     [
+      5.8,
+      1021
+     ],
+     [
+      6.8,
+      342
+     ],
+     [
+      7.2,
+      681
+     ],
+     [
+      10.4,
+      852
+     ],
+     [
+      11.6,
+      341
+     ],
+     [
+      14.2,
+      341
+     ]
+    ],
+    "caminos": [
+     "bbb"
+    ]
+   }
+  },
+  "B_a_A": {
+   "a": {
+    "mandados": 55,
+    "perdidos": 0,
+    "por_s": 3.7,
+    "bytes": 421,
+    "retraso_ms": {
+     "p50": 565,
+     "p95": 943,
+     "max": 1351
+    },
+    "hueco_max": 851,
+    "huecos": [
+     [
+      0.7,
+      851
+     ],
+     [
+      1.6,
+      342
+     ],
+     [
+      4.1,
+      341
+     ],
+     [
+      5.1,
+      338
+     ],
+     [
+      5.4,
+      510
+     ],
+     [
+      6.1,
+      341
+     ],
+     [
+      6.5,
+      511
+     ],
+     [
+      7,
+      341
+     ],
+     [
+      7.3,
+      340
+     ],
+     [
+      7.7,
+      341
+     ],
+     [
+      8,
+      511
+     ],
+     [
+      8.7,
+      511
+     ]
+    ],
+    "caminos": [
+     "aaa"
+    ]
+   }
+  }
+ },
+ "estado": [
+  "active",
+  "active",
+  false,
+  false
+ ],
+ "st": [
+  {
+   "sent": 74,
+   "got": 61,
+   "bad": 0,
+   "tx": {
+    "n": 476
+   },
+   "rx": {
+    "n": 432,
+    "faltan": 390
+   }
+  },
+  {
+   "sent": 67,
+   "got": 66,
+   "bad": 0,
+   "tx": {
+    "n": 447
+   },
+   "rx": {
+    "n": 443,
+    "faltan": 329
+   }
+  }
+ ],
+ "media": [
+  {
+   "ctx": "running",
+   "codec": "opus",
+   "micLevel": 0.030186750031158893,
+   "micPeak": 0.45820884800195294,
+   "playedS": 8.679999999999904,
+   "playedLevel": 0.06660368629130153,
+   "mic": true,
+   "micTrack": "viva",
+   "micState": "on",
+   "micErr": "",
+   "micReopens": 0,
+   "fx": {
+    "duck": 0.2994296577946768,
+    "dt": 0.3602661596958175,
+    "gate": 0.24429657794676807,
+    "echo": 0.03,
+    "delayMs": -1,
+    "floor": 0.000010715193052376067,
+    "limited": 647,
+    "headset": false
+   },
+   "aec": "true (puede: true/false/remote-only)",
+   "jitterMs": 373,
+   "colchonMs": 200,
+   "plc": 2,
+   "recortes": 79,
+   "vozTirada": 0,
+   "tarde": 0,
+   "opus": "voz",
+   "bridge": null
+  },
+  {
+   "ctx": "running",
+   "codec": "opus",
+   "micLevel": 0.030070305943795027,
+   "micPeak": 0.43183513210869234,
+   "playedS": 8.939999999999898,
+   "playedLevel": 0.06518147403434144,
+   "mic": true,
+   "micTrack": "viva",
+   "micState": "on",
+   "micErr": "",
+   "micReopens": 0,
+   "fx": {
+    "duck": 0.4,
+    "dt": 0.3839080459770115,
+    "gate": 0.23908045977011494,
+    "echo": 0.03,
+    "delayMs": -1,
+    "floor": 0.000011402497875611691,
+    "limited": 218,
+    "headset": false
+   },
+   "aec": "true (puede: true/false/remote-only)",
+   "jitterMs": 359,
+   "colchonMs": 200,
+   "plc": 4,
+   "recortes": 59,
+   "vozTirada": 0,
+   "tarde": 0,
+   "opus": "voz",
+   "bridge": null
+  }
+ ],
+ "nativo": {
+  "A": {
+   "sendMessage": 95,
+   "saveToFile": 67,
+   "pipState": 2,
+   "setLinkWants": 1,
+   "linkSeen": 3,
+   "dropQueuedText": 3,
+   "linkBeat": 3,
+   "markMsgsSeen": 3,
+   "isBluetoothEnabled": 1,
+   "callOut": 2,
+   "clearCall": 1,
+   "gwRecip": 4,
+   "lanStatus": 1,
+   "loadFromFile": 2
+  },
+  "B": {
+   "saveToFile": 46,
+   "sendMessage": 76,
+   "dropQueuedText": 2,
+   "pipState": 1,
+   "setLinkWants": 1,
+   "linkBeat": 3,
+   "callOut": 1,
+   "markMsgsSeen": 3,
+   "gwRecip": 3,
+   "lanStatus": 1,
+   "setAdvertisingData": 1
+  },
+  "C": {
+   "markMsgsSeen": 1,
+   "saveToFile": 19,
+   "sendMessage": 7,
+   "setLinkWants": 1,
+   "linkBeat": 3,
+   "gwRecip": 1,
+   "lanStatus": 1
+  }
+ },
+ "cola_A": 49,
+ "cola_B": 26,
+ "cola_C": 27,
+ "lectura": [
+  "text:de A en llamada 1",
+  "text:de A en llamada 2",
+  "text:de A en llamada 3",
+  "text:de A en llamada 4"
+ ],
+ "deC": 4,
+ "tras_colgar": {
+  "deC": 4,
+  "foto": ""
+ },
+ "camara": 0,
+ "errores": []
+}
