@@ -84,7 +84,7 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
             override fun onMessage(nx: String, text: String) {
                 if (outboxLanHeard(nx, text)) return // E3 dormida: reto de la bandeja o reenviado para otro (ya atendido por el nativo)
                 if (lanCerrada(nx, text)) return // F-69
-                RxTurno.corre { if (!backgroundNotify(text, null, nx)) RxTurno.falla(); notifyListeners("onLanMessage", JSObject().put("nx", nx).put("content", text), true) } // F-213
+                RxTurno.recibe("lan:$nx", text, rxRutas, { backgroundNotify(text, null, nx) }) { notifyListeners("onLanMessage", JSObject().put("nx", nx).put("content", text), true) } // F-213, F-210
             }
             override fun onLog(level: String, message: String) { remLog(level, "LAN", message) }
         }, clock = { android.os.SystemClock.elapsedRealtime() },

@@ -374,6 +374,8 @@ class NetOutbox {
     // ---------- 3269: por Bluetooth ----------
     // (3281: de un archivo que aún está subiendo sus trozos no sale el aviso; con su contenido a mano (bt, F-70) sale él entero, en trozos)
     @Synchronized fun nxs(): Set<String> = items.values.filter { it.porEnlace() }.map { it.nx }.toSet()
+    /** F-210: todos los que tienen algo aquí, salga por donde salga. */
+    @Synchronized fun conAlgo(): Set<String> = items.values.map { it.nx }.toSet()
     /** 3280: contactos con algo que AÚN no aceptó ningún relé (no está a salvo en el buzón de internet): el Bluetooth es su único camino ahora. */
     @Synchronized fun unsentNxs(): Set<String> = items.values.filter { it.okAt == 0L && it.porEnlace() }.map { it.nx }.toSet()
     /** ¿Hay algo pendiente para ese contacto? */

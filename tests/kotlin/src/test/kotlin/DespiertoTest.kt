@@ -142,9 +142,52 @@ class DespiertoTest {
         r.entra(deAna("m1")); assertTrue(Hecho.espera { acuse(r, "m1") != null }); contesta(r, "m1"); quieto(); assertFalse("suelta" in pasos)
     }
 
+    // ===== F-210: el anuncio de rutas repetido de un vecino (Bluetooth o Wi-Fi local), cada 30 s, con la app detrás =====
+    private fun rt(ts: Long, r: String = """{"nxcccccccc":1,"nxdddddddd":2}""", mas: String = "") = """{"v":1,"type":"rt","from":"$A","r":$r,"d":["nxcccccccc"],"i":[],"ts":$ts,"l":1,"s":77$mas}"""
+    private inner class Vecino(val q: Candado = Candado()) {
+        var quieto = true; var cola = false; var dados = 0; val rutas = RxRutas { q.t }
+        val rx = RxDespierto(q.d, 15_000, { quieto }) { it() }.also { it.dePaso = { cola } }
+        fun llega(j: String, link: String = "aac") = RxTurno.recibe(link, j, rutas, { false }) { dados++; rx.llega() }
+        /** ms despierto por un anuncio, 30 s después del anterior */
+        fun cuesta(j: String, link: String = "aac"): Long { q.t += 30_000; q.m.foto(q.t); val a = q.m.foto(q.t)["k"]?.get(0) ?: 0L; llega(j, link); q.t += 29_000; val b = q.m.foto(q.t)["k"]!![0]; q.t -= 29_000; return b - a }
+    }
+    @Test fun rutas_unaHoraConUnVecino() {
+        val v = Vecino(); repeat(120) { v.q.t += 30_000; v.llega(rt(it.toLong())) }; v.q.t += 30_000
+        val ms = v.q.ms(); println("F-210: una hora con un vecino que repite su anuncio: ${ms / 1000} s despierto (antes 1800 s)")
+        assertEquals(120, v.dados, "a la app le llegan todos"); assertTrue(ms <= 300_000, "$ms ms")
+    }
+    @Test fun rutas_loNuevoComoSiempre() {
+        val v = Vecino(); fun llano() { repeat(3) { v.cuesta(rt(1)) }; assertEquals(RxRutas.CORTO_MS, v.cuesta(rt(2)), "repetido") }
+        assertEquals(15_000, v.cuesta(rt(1)), "el primero"); assertEquals(15_000, v.cuesta(rt(2)), "la app pudo no tener aún el enlace listo"); llano()
+        assertEquals(15_000, v.cuesta(rt(3, r = """{"nxcccccccc":1}""")), "cambió una ruta"); llano()
+        assertEquals(15_000, v.cuesta(rt(3, r = """{"nxcccccccc":1,"nxdddddddd":3}""")), "más saltos"); llano()
+        assertEquals(15_000, v.cuesta(rt(4, mas = ""","n":1""")), "pide que le repita lo mío"); llano()
+        assertEquals(15_000, v.cuesta(rt(4).replace(":77", ":78")), "volvió a abrir su app"); llano()
+        assertEquals(15_000, v.cuesta(rt(5), link = "lan:$A"), "por otro enlace"); llano()
+        v.q.t += 60_000; assertEquals(15_000, v.cuesta(rt(6)), "90 s sin oírlo: la app pudo borrar sus rutas")
+        assertEquals(15_000, v.cuesta("""{"v":1,"type":"cq","from":"$A"}"""), "lo demás, igual que siempre")
+    }
+    @Test fun rutas_elOrdenNoCuenta() { val v = Vecino(); repeat(3) { v.cuesta(rt(1)) }; assertEquals(RxRutas.CORTO_MS, v.cuesta(rt(2, r = """{"nxdddddddd":2,"nxcccccccc":1}"""))) }
+    @Test fun rutas_conAlgoPorMandarODePasoElPlazoEntero() {
+        val v = Vecino(); repeat(3) { v.cuesta(rt(1)) }; v.quieto = false; assertEquals(15_000, v.cuesta(rt(1))); v.quieto = true
+        v.cola = true; assertEquals(15_000, v.cuesta(rt(1))); v.cola = false; assertEquals(RxRutas.CORTO_MS, v.cuesta(rt(1)))
+    }
+    @Test fun rutas_noRecortaLoDeUnMensaje() {
+        val v = Vecino(); repeat(3) { v.cuesta(rt(1)) }; v.q.t += 30_000; RxTurno.corre { v.rx.llega(); RxTurno.falla() }; v.q.t += 1_000; v.llega(rt(1)); v.q.t += 13_999; assertTrue(v.q.tomado)
+    }
+    @Test fun rutas_raroNoRompe() { val v = Vecino(); for (j in listOf("""{"type":"rt"}""", """{"type":"rt","r":5,"d":7}""", "\"type\":\"rt\"")) { repeat(4) { v.llega(j) } }; assertEquals(12, v.dados) }
+    @Test fun colaDePaso() {
+        val f = File(dir, "q.json"); var lee = 0; var txt: String? = null; val c = ColaDePaso(f) { lee++; txt }
+        assertFalse(c.hay(), "nunca hubo"); f.writeText("a"); f.setLastModified(10_000); txt = """{"v":1,"queue":[]}"""; assertFalse(c.hay()); c.hay(); assertEquals(1, lee, "sin cambios no se lee")
+        f.writeText("bb"); f.setLastModified(20_000); txt = """{"v":1,"queue":[{"id":"x"}]}"""; assertTrue(c.hay())
+        f.writeText("ccc"); f.setLastModified(30_000); txt = null; assertTrue(c.hay(), "sin poder leerla, se supone que hay"); txt = "roto"; assertTrue(c.hay())
+    }
+
     // Lo que solo corre en un teléfono: que use esto y en este orden
     private fun lee(f: String) = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/$f").readText()
     @Test fun elTelefonoLoUsa() {
+        assertTrue("RxTurno.recibe(macNorm + source, extraction.json, rxRutas" in lee("PluginRx.kt") && "RxTurno.recibe(\"lan:$" in lee("PluginLan.kt"), "F-210")
+        assertTrue("rx.dePaso = quedaPorDar(ctx)" in lee("PluginAwake.kt") && "outbox?.conAlgo()" in lee("PluginAwake.kt"), "F-210")
         val avisa = lee("NetBgHome.kt").substringAfter("private fun avisa(").substringBefore("\n    }\n")
         assertTrue(avisa.indexOf("rxWake(app, isCall)") in 0 until avisa.indexOf("notifyMessage("), "tomado antes de avisar, y la llamada marcada")
         assertTrue("rxWake(isCall)" in lee("PluginBackground.kt").substringAfter("fun NexoBlePlugin.netBgOnMessage(").substringBefore("\n}\n"))
