@@ -230,10 +230,11 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
      * conexión y el otro espera a oírlo. Los plazos no cambian (12 s la app, 30 s el cierre, siempre desde lo último que se oyó), así que si el
      * contacto se va se nota igual de pronto. Una versión vieja sigue preguntando cada 4 s y se le contesta: no corta.
      */
-    private fun espaciado(c: Conn): Boolean = (dozing && c.verified || siempreDuerme) && c.rtt in 0..RTT_SANO_MS && c.ida <= RTT_SANO_MS && c.lastTx <= c.lastRx // (en el servicio sin la app nadie comprueba)
+    private fun espaciado(c: Conn): Boolean = ((dozing || c.peerDoze) && c.verified || siempreDuerme) && c.rtt in 0..RTT_SANO_MS && c.ida <= RTT_SANO_MS && c.lastTx <= c.lastRx // (en el servicio sin la app nadie comprueba)
     private fun toca(c: Conn, now: Long): Boolean {
         if (!espaciado(c)) return true
-        return now - c.lastRx >= (if (c.outbound || c.rtt > RTT_LENTO_MS || c.ida > RTT_LENTO_MS) pingMs * 3 / 2 else pingMs * 2) || now - c.lastPing >= MEDIR_MS
+        // F-210: a la vista y el otro dormido, cada pregunta lo despierta y él no puede preguntar: una vuelta sí y otra no
+        return now - c.lastRx >= (if (!dozing && !siempreDuerme || c.outbound || c.rtt > RTT_LENTO_MS || c.ida > RTT_LENTO_MS) pingMs * 3 / 2 else pingMs * 2) || now - c.lastPing >= MEDIR_MS
     }
 
     // F1 E4 (#28/#36): este teléfono pasa a segundo plano (z = true) o vuelve (false). Con la CPU dormida el latido no sale y el otro
