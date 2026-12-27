@@ -93,6 +93,8 @@ export function arranqueFalla(paso, e) {
   if (_hecho || _avisado || typeof document === 'undefined') return;
   _avisa('falló «' + paso + '» (' + ((e && e.message) || e) + ')'); // i18n-ok: registro
 }
+/** Montada la app, la lista aún no se ha puesto (teléfono lento): lo que pueda esperar, espera. Si no pudo abrir, no. */
+export function arranqueSinLista() { return !_lista && !_avisado && _pasos.indexOf('interfaz') >= 0; }
 /** Se quitó la pantalla de inicio. */
 export function arranqueSinPulpo() { _fuera = true; _mirarHecho(); }
 /** Mientras Android pregunta algo a la persona. */

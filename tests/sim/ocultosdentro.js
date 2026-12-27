@@ -81,7 +81,7 @@ const PNG = 'data:image/jpeg;base64,' + Buffer.alloc(300, 7).toString('base64');
   const todo = async (vuelta) => {
     const w = B.win, visto = [];
     const mo = new w.MutationObserver((l) => l.forEach((m) => { const pon = (x) => { const s = (x.textContent || '').trim(); if (s && !(x.closest && x.closest('#main-contacts-list'))) visto.push(s.slice(0, 160)); }; m.addedNodes.forEach(pon); if (m.type === 'characterData' && m.target.parentNode) pon(m.target.parentNode); }));
-    w.localStorage.removeItem('nexbeat_magia_cerca'); w.NEXO_setMyStatus('mi estado ' + vuelta); await sleep(600);
+    w.localStorage.removeItem('nexbeat_prueba_sin_net'); w.NEXO_setMyStatus('mi estado ' + vuelta); await sleep(600);
     const manda = (o) => A.win.bleInterface.sendChatMessage(idB, JSON.stringify(Object.assign({ type: 'nexo_act' }, o)), 'act' + vuelta + Math.random().toString(36).slice(2, 10));
     // mi fondo para su chat, para que su confirmación cuente
     const suyo = PNG.slice(0, -4) + (vuelta === 1 ? 'CCCC' : 'DDDD'), miFondo = PNG.slice(0, -4) + (vuelta === 1 ? 'AAAA' : 'BBBB');
@@ -103,10 +103,13 @@ const PNG = 'data:image/jpeg;base64,' + Buffer.alloc(300, 7).toString('base64');
     r['llega_fondo_grupo' + vuelta] = (await waitFor(() => w.chatWallpaperFor(gid) === fg, 40000)) !== null; if (!r['llega_fondo_grupo' + vuelta]) fallos.push('llega_fondo_grupo' + vuelta);
     A.win.bleInterface.sendChatMessage(idB, 'fin ' + vuelta, 'msg_fin' + vuelta + Date.now()); await waitFor(() => tiene(B, idA, 'fin ' + vuelta), 40000);
     const salio = (k) => visto.some((x) => ESPERA[k].test(x));
-    if (vuelta === 2) await waitFor(() => Object.keys(ESPERA).every(salio), 20000); else { if (vuelta === 1) await waitFor(() => GRUPO.every(salio), 10000); await waitFor(() => false, 3000); }
+    const contesta = () => ['#nexo-cc-ask .cc-ask-yes', '#nexo-cc-call .cc-call-close'].forEach((q) => { const b = w.document.querySelector(q); if (b) click(w, b); }); // como haría la persona: tapan la pantalla
+    if (vuelta === 2) { // F-227: su «está cerca» sale dentro de su chat (la prueba guiada); lo demás, con el chat cerrado
+      await waitFor(() => Object.keys(ESPERA).every((k) => k === 'cerca' || salio(k)), 20000); contesta(); await openChatWith(B, 'Secreta'); await waitFor(() => salio('cerca'), 15000); await closeChat(B);
+    } else { if (vuelta === 1) await waitFor(() => GRUPO.every(salio), 10000); await waitFor(() => false, 3000); }
     const caja = w.document.getElementById('nexo-cc-sought'), gen = !!caja && GENERICO.test(caja.textContent) && !/Secreta|Viaje/.test(caja.textContent); if (caja) click(w, caja.querySelector('.cc-s-head'));
     const escribe = !!caja && caja.classList.contains('open') && !!caja.querySelector('input'); if (caja) caja.classList.remove('open');
-    ['#nexo-cc-ask .cc-ask-yes', '#nexo-cc-call .cc-call-close'].forEach((q) => click(w, w.document.querySelector(q))); // se contestan antes, como haría la persona: tapan la pantalla
+    contesta();
     w.NEXO_openMyStatuses(); await sleep(300); const est = Array.from(w.document.querySelectorAll('.estado-likes, .estado-comentario')).map((e) => e.textContent).join(' | ');
     mo.disconnect(); const fuera = Object.keys(ESPERA).filter(salio), nombran = [...new Set(visto.filter((x) => /Secreta|Viaje/.test(x) && !(vuelta === 1 && delGrupo(x))))];
     // detrás: el aviso «enciende tu Wi-Fi»; cerrada: solicitud y programado

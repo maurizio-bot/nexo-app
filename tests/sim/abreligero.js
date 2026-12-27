@@ -29,6 +29,7 @@ const LIBRETA = JSON.stringify({ contacts: [{ nexoId: 'nxaaaa1111', deviceUUID: 
   const r = { prueba: 'abreligero' }, fallos = [];
   const ok = (k, v, info) => { r[k] = v === true; if (v !== true) fallos.push(k + ' ' + String(info === undefined ? '' : JSON.stringify(info)).slice(0, 300)); };
   const radio = new Radio(), nat = new NativePhone('A', 'CC:CC:CC:CC:CC:01', opts); radio.add(nat); nat.load(); nat.files.set('nexo_vault_contacts.json', LIBRETA);
+  nat.slowLoads = { re: /^nexo_(?!vault_contacts)/, ms: 1500 }; // la lista sale bastante después de irse la pantalla de inicio (teléfono lento u ocupado): L4 no depende de la carga de la máquina
   const n = { partidor: 0, areas: 0, nombre: 0 }; let foto = null; // la cuenta en el momento en que la lista queda puesta (paso «lista» del arranque)
   const vc = new VirtualConsole(); let win;
   vc.on('log', (x) => { if (!foto && /^\[ARRANQUE\] lista: /.test(String(x))) foto = Object.assign({ mods: Object.keys(win.__mods || {}) }, n); });

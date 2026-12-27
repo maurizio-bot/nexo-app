@@ -24,6 +24,7 @@
  * Todo con transform/opacity (GPU, sin relayout): cero impacto en la radio. Pruebas: tests/sim/press.js.
  */
 import { haptic } from './haptics.js';
+import { arranqueSinLista } from './arranque_red.js';
 
 export var PRESS_SELECTOR = 'button, [role="button"], [role="switch"], .ble-contact-row, .attach-menu-item, .ble-menu-item, .mm-item, .sticker-cell, .nx-btn, .ble-nav-item, .game-pick-item, .nexo-pick-row, .fw-row, .input-btn, .nc-btn, .camera-btn, .nx-est-row';
 export var PRESS_SLOP_PX = 12;        // touch slop de Android = 8 dp, con margen
@@ -160,7 +161,7 @@ function _ponArea(w, el, s) {
   });
 }
 // Con el pulpo de arranque tapando todo no hay nada que tocar: se mide cuando se quita (antes retrasaba la lista).
-function _tapada(d) { var s = d.getElementById('splash-native'); return !!s && s.style.opacity !== '0' && s.style.display !== 'none'; }
+function _tapada(d) { if (arranqueSinLista()) return true; var s = d.getElementById('splash-native'); return !!s && s.style.opacity !== '0' && s.style.display !== 'none'; }
 // Aplica las áreas de toque con la geometría REAL (vecinos = todo lo interactivo cercano; contenedor = offsetParent ∩ ventana).
 export function applyHitAreas(doc) {
   var d = doc || document, w = d.defaultView || window;
