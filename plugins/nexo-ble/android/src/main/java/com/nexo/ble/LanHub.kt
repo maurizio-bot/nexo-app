@@ -69,7 +69,10 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         const val DOZE_PING_MS = 60_000L
         // F-191 (b) 2: con la app detrás y nada en curso (ver toca): la señal se vuelve a medir cada tanto, y una lenta se mide como siempre
         const val MEDIR_MS = 30_000L
-        const val RTT_SANO_MS = 250L // por debajo de lo que la app llama «intermedio» (300 ms, calidad.js): una sola muestra mala ya la pasa
+        // F-210: eran 250 ms, y el Wi-Fi de un teléfono dormido contesta en 300-900 (S23, 26-12): al que más dormía se le preguntaba cada 4 s.
+        // Hasta 1 s se espacia igual: los plazos cuentan desde lo último que se oyó, no desde la pregunta. Más de 1 s, cada vuelta
+        const val RTT_SANO_MS = 1_000L
+        const val RTT_LENTO_MS = 250L // desde aquí pregunta también el que espera, una vuelta antes: así su respuesta tardía no pasa de los 12 s de la app
         private const val READ_BLOCK = 64 * 1024
         // Auditoría (ronda 2774): el saludo es un JSON diminuto ({"h":1,"nx":"nx········"}, unas decenas de bytes). Se
         // lee con este tope, no con MAX_FRAME: así alguien de la misma red no puede decir que su saludo mide 48 MB para
@@ -101,6 +104,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         @Volatile var usoAt = 0L // F-38: último mensaje de la app, de ida o de vuelta (sin el latido)
         @Volatile var graceUntil = 0L
         @Volatile var rtt = -1L
+        @Volatile var ida = 0L // F-210: la última ida y vuelta, sin media: una muy lenta se vuelve a medir ya
         @Volatile var verified = false
         @Volatile var corto = false // F-210: entiende las llamadas en binario (LanCorto), lo dijo en su saludo
         @Volatile var leidos = 0 // bytes del último marco (solo su hilo de lectura)
@@ -226,10 +230,10 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
      * conexión y el otro espera a oírlo. Los plazos no cambian (12 s la app, 30 s el cierre, siempre desde lo último que se oyó), así que si el
      * contacto se va se nota igual de pronto. Una versión vieja sigue preguntando cada 4 s y se le contesta: no corta.
      */
-    private fun espaciado(c: Conn): Boolean = (dozing && c.verified || siempreDuerme) && c.rtt in 0..RTT_SANO_MS && c.lastTx <= c.lastRx // (en el servicio sin la app nadie comprueba)
+    private fun espaciado(c: Conn): Boolean = (dozing && c.verified || siempreDuerme) && c.rtt in 0..RTT_SANO_MS && c.ida <= RTT_SANO_MS && c.lastTx <= c.lastRx // (en el servicio sin la app nadie comprueba)
     private fun toca(c: Conn, now: Long): Boolean {
         if (!espaciado(c)) return true
-        return now - c.lastRx >= (if (c.outbound) pingMs * 3 / 2 else pingMs * 2) || now - c.lastPing >= MEDIR_MS
+        return now - c.lastRx >= (if (c.outbound || c.rtt > RTT_LENTO_MS || c.ida > RTT_LENTO_MS) pingMs * 3 / 2 else pingMs * 2) || now - c.lastPing >= MEDIR_MS
     }
 
     // F1 E4 (#28/#36): este teléfono pasa a segundo plano (z = true) o vuelve (false). Con la CPU dormida el latido no sale y el otro
@@ -354,7 +358,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                     }
                     if (f.startsWith("{\"h\":2,")) {
                         val ts = f.substringAfter("\"ts\":").trimEnd('}').toLongOrNull()
-                        if (ts != null && c.lastRx - ts <= deadMs) { val r = c.lastRx - ts; c.rtt = if (c.rtt < 0) r else (c.rtt * 3 + r) / 4 }
+                        if (ts != null && c.lastRx - ts <= deadMs) { val r = c.lastRx - ts; c.ida = r; c.rtt = if (c.rtt < 0) r else (c.rtt * 3 + r) / 4 }
                         continue // F-26: lo contestado al despertar (> deadMs) no mide la señal
                     }
                     // F-26: un mensaje suyo no lo da por despierto: con la app cerrada también los manda su nativo (✓✓, F-69) y vuelve a dormirse.
