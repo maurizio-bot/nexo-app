@@ -261,8 +261,5 @@ export default {
   ps_grupo: "Buat grup",
   ps_omitir: "Lewati",
   invite_cerca: "Unduh Nexbeat dan kirimi aku pesan tanpa internet, kita cuma dua langkah: {link}",
-  grp_inv_canc_q: "Batalkan undangan untuk {name}?",
-  grp_inv_canc_s: "Undangan ini tidak bisa lagi dipakai untuk masuk ke grup.",
-  grp_inv_canc_si: "Batalkan undangan",
   grp_inv_ya: "{name} sudah masuk ke grup.",
 };

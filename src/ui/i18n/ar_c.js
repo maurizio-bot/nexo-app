@@ -261,8 +261,5 @@ export default {
   ps_grupo: "إنشاء مجموعة",
   ps_omitir: "تخطٍّ",
   invite_cerca: "نزّل Nexbeat وأرسل لي رسالة دون إنترنت، نحن على بُعد خطوتين: {link}",
-  grp_inv_canc_q: "هل تريد إلغاء دعوة {name}؟",
-  grp_inv_canc_s: "لن يمكن الانضمام إلى المجموعة بهذه الدعوة بعد الآن.",
-  grp_inv_canc_si: "إلغاء الدعوة",
   grp_inv_ya: "{name} موجود بالفعل في المجموعة.",
 };

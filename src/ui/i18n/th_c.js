@@ -261,8 +261,5 @@ export default {
   ps_grupo: "สร้างกลุ่ม",
   ps_omitir: "ข้าม",
   invite_cerca: "โหลด Nexbeat แล้วส่งข้อความหาฉันแบบไม่ใช้เน็ต เราห่างกันแค่สองก้าว: {link}",
-  grp_inv_canc_q: "ยกเลิกคำเชิญถึง {name} ไหม",
-  grp_inv_canc_s: "จะใช้คำเชิญนี้เข้ากลุ่มไม่ได้อีก",
-  grp_inv_canc_si: "ยกเลิกคำเชิญ",
   grp_inv_ya: "{name} เข้ากลุ่มแล้ว",
 };

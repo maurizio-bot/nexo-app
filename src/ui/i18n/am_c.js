@@ -251,8 +251,5 @@ export default {
   ps_grupo: "ቡድን ፍጠር",
   ps_omitir: "ዝለል",
   invite_cerca: "Nexbeat አውርድና ያለ ኢንተርኔት መልእክት ላክልኝ፣ በሁለት እርምጃ ርቀት ላይ ነን፦ {link}",
-  grp_inv_canc_q: "ለ{name} የላኩት ግብዣ ይሰረዝ?",
-  grp_inv_canc_s: "ከዚህ በኋላ በዚህ ግብዣ ወደ ቡድኑ መግባት አይችሉም።",
-  grp_inv_canc_si: "ግብዣውን ሰርዝ",
   grp_inv_ya: "{name} ቀድሞውኑ ቡድኑን ተቀላቅለዋል።",
 };

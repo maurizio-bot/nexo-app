@@ -20,7 +20,6 @@ import { t } from './i18n.js';
 import { installGroupReject } from './group_reject.js'; // dueño 05-12: «No se entregó» a quien escribió sin permiso
 import { _doChatBack } from './chat_nav.js';
 import { openMemberCard } from './member_card.js'; // 27-11: la tarjeta de un miembro
-import { _tarjeta } from './fenix_pregunta_ui.js'; // F-228
 import { sheetSvg, SHEET_ICONS } from './chat_sheet.js'; // B-EST (26-11): iconos de trazo de las hojas
 
 function _bi() { return window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface) || null; }
@@ -249,8 +248,7 @@ export function openGroupSettings(gid, opts) {
         row.replaceChild(dos, nmEl); dos.appendChild(nmEl); dos.appendChild(_el('div', 'gset-inv nx-role-tag', yaC ? t('grp_inv_canceling', 'Cancelando…') : t('grp_inv_sent', 'Invitación enviada')));
         if (!yaC && gs.puedeCancelar(gid, nx)) {
           var no = _el('button', 'gset-inv-no nx-chip', t('cancel')); no.type = 'button';
-          no.style.minHeight = '44px'; no.setAttribute('aria-label', t('grp_inv_canc_si', 'Cancelar invitación') + ': ' + name);
-          no.addEventListener('click', function() { _cancelaSheet(gid, nx, name); });
+          no.addEventListener('click', function() { no.disabled = true; _run(gs.cancelaInvitacion(gid, nx).catch(function(e) { no.disabled = false; throw e; })); });
           row.appendChild(no);
         }
       } else if (nx !== me && can('kick', nx)) {
@@ -287,14 +285,6 @@ function _memberTap(panel, nx, name) { openMemberCard(nx, name); }
 export function refreshGroupGear() {
   var b = document.getElementById('nexo-gset-btn');
   if (b) b.remove();
-}
-
-// F-228: la misma pregunta corta de cancelar una solicitud (enviadas.js)
-function _cancelaSheet(gid, nx, name) {
-  _tarjeta('nx-inv-aviso', t('grp_inv_canc_q', '¿Cancelar la invitación de {name}?').replace('{name}', function() { return name; }), [t('grp_inv_canc_s', 'Ya no podrá entrar al grupo con ella.')], [
-    { label: t('ci_volver', 'Volver'), cls: 'inv-no' },
-    { label: t('grp_inv_canc_si', 'Cancelar invitación'), primary: true, cls: 'inv-si', go: function() { document.getElementById('nx-inv-aviso').remove(); _run(_gs().cancelaInvitacion(gid, nx)); } }
-  ]);
 }
 
 function _kickSheet(gid, nx, name) {

@@ -1,9 +1,9 @@
 // F-228 (dueño 27-12: «Si»): en un grupo, a quien invité y aún no acepta se le ve «Invitación enviada» con un botón para cancelarla (salía como si
 // ya hubiera entrado y solo se podía expulsar). Chromium real a 360 px, tres teléfonos con la app entera, por internet (relés de mentira); todo se
 // toca como una persona. Ana crea el grupo con Beto y Carla.
-//  I1 los dos salen con «Invitación enviada» y «Cancelar»; al aceptar, Beto pasa a tener «Expulsar» · I2 «Volver» no cancela nada
+//  I1 los dos salen con «Invitación enviada» y «Cancelar»; al aceptar, Beto pasa a tener «Expulsar»
 //  I3 Carla con el teléfono apagado: se cancela; al encenderlo ya no tiene la invitación ni el grupo; nadie lee «Expulsado»
-//  I4 Carla acepta sin conexión y a la vez se cancela: al volver, fuera en los tres · I5 acepta con la pregunta de cancelar abierta: se queda dentro
+//  I4 Carla acepta sin conexión y a la vez se cancela: al volver, fuera en los tres · I5 su «sí» llega justo antes de tocar «Cancelar»: se queda dentro
 //     en los tres y se dice · I6 toques de 44 px y nada se sale de la pantalla
 //  I7 en un grupo donde solo escriben los administradores, al aceptar también se sabe
 // Uso: node invitacancela.js <dir_build>   (F228_SHOTS=<carpeta>: capturas)
@@ -38,7 +38,7 @@ const logs = [];
   const dentro = (p, x) => p.P.evaluate(([g, y]) => { const gs = window.bleInterface.groups, o = gs.get(g); return !!o && !o.left && !o.inv && gs._isMember(o, y); }, [gid, x.id]);
   const panel = (p) => p.P.evaluate((g) => { const o = document.querySelector('#nexo-gset'); if (o) o.remove(); window.NEXO_openGroupSettings(g); }, gid);
   const fila = (p, x) => p.P.evaluate((y) => { const f = document.querySelector('#nexo-gset .nx-person-row[data-nx="' + y + '"]'); return f && { t: f.textContent, exp: !!f.querySelector('.gset-kick'), can: !!f.querySelector('.gset-inv-no') }; }, x.id);
-  const boton = (x) => '#nexo-gset .nx-person-row[data-nx="' + x.id + '"] .gset-inv-no', SI = '#nx-inv-aviso .inv-si', NO = '#nx-inv-aviso .inv-no';
+  const boton = (x) => '#nexo-gset .nx-person-row[data-nx="' + x.id + '"] .gset-inv-no';
   const invitado = (p, ms) => hay(p, (g) => { const b = window.bleInterface; if (!b.groups.isInvited(g)) return 0; const pn = document.querySelector('#ble-panel'); if (pn && pn.classList.contains('active')) b.togglePanel(); if (document.body.classList.contains('chat-view-active')) window.dispatchEvent(new CustomEvent('nexo:ble:closeChat', { detail: {} })); b.renderRequests(); b.renderContactsList(); return !!document.querySelector('.grp-inv-accept'); }, gid, ms);
   const avisos = (p) => p.P.evaluate((g) => window.vaultLoadMessages(g).then((l) => l.map((m) => { try { return JSON.parse(m.content).t; } catch (e) { return ''; } }).filter(Boolean)), gid);
   const invita = (p, x) => p.P.evaluate(([g, y]) => { document.querySelector('#nexo-gset .gset-add').click(); const c = document.querySelector('#nexo-gset-addl [data-nx="' + y + '"]'), i = c && (c.matches('input') ? c : c.querySelector('input')); if (i) { i.checked = true; i.dispatchEvent(new Event('change', { bubbles: true })); } else if (c) c.click();
@@ -57,16 +57,14 @@ const logs = [];
     ok('I1_enviada', b1 && c1 && [b1, c1].every((f) => /Invitación enviada/.test(f.t) && f.can && !f.exp), [b1, c1]);
     await toca(B, '.grp-inv-accept'); ok('I1_entra_y_cambia', await hay(A, (y) => { const f = document.querySelector('#nexo-gset .nx-person-row[data-nx="' + y + '"]'); return f && f.querySelector('.gset-kick') && !/Invitación/.test(f.textContent); }, B.id, 25000), await fila(A, B));
     const c1b = await fila(A, C); ok('I1_carla_sigue', c1b && c1b.can, c1b);
-    const mide = () => A.P.evaluate(() => { const m = []; document.querySelectorAll('#nexo-gset .nx-person-row *, #nx-inv-aviso *').forEach((e) => { const q = e.getBoundingClientRect(); if (!q.width) return; if (q.left < -0.5 || q.right > 360.5) m.push('se sale ' + e.className); if (e.matches('.gset-inv-no, .inv-si, .inv-no') && q.height < 43.5) m.push('toque ' + e.className + ' ' + q.height); }); return m; });
+    const mide = () => A.P.evaluate(() => { const m = []; document.querySelectorAll('#nexo-gset .nx-person-row *').forEach((e) => { const q = e.getBoundingClientRect(); if (!q.width) return; if (q.left < -0.5 || q.right > 360.5) m.push('se sale ' + e.className); if (e.matches('.gset-inv-no') && q.height < 43.5) m.push('toque ' + e.className + ' ' + q.height); }); return m; });
     await A.P.evaluate((s) => { const e = document.querySelector(s); if (e) e.scrollIntoView({ block: 'center' }); }, boton(C)); await sleep(shots ? 5000 : 0); await foto(A, 'F-228_1_panel'); const m1 = await mide();
 
-    // I2
-    ok('I2_pregunta', (await toca(A, boton(C))) && (await hay(A, (s) => { const e = document.querySelector(s); return e && /Carla/.test(document.querySelector('#nx-inv-aviso').textContent); }, SI, 3000))); await foto(A, 'F-228_2_confirmar'); const m2 = await mide();
-    ok('I6_tamanos', !m1.length && !m2.length, m1.concat(m2)); await toca(A, NO); await sleep(500); ok('I2_volver_no_cancela', await A.P.evaluate(([g, y]) => window.bleInterface.groups._isMember(window.bleInterface.groups.get(g), y), [gid, C.id]));
+    ok('I6_tamanos', !m1.length, m1);
 
     // I3
     await C.P.close(); nat[2].listeners = new Map(); await sleep(500);
-    await toca(A, boton(C)); await sleep(300); await toca(A, SI);
+    await toca(A, boton(C));
     ok('I3_fuera_en_ana_y_beto', !!(await hay(A, (y) => !document.querySelector('#nexo-gset .nx-person-row[data-nx="' + y + '"]'), C.id)) && !!(await hay(B, ([g, y]) => !window.bleInterface.groups._isMember(window.bleInterface.groups.get(g), y), [gid, C.id])));
     await sleep(2000); C = await abre('C', nat[2], 'Carla'); await online(C);
     ok('I3_sin_invitacion', await hay(C, (g) => { const gs = window.bleInterface.groups; if (!gs.loaded || gs.isInvited(g)) return 0; window.bleInterface.renderRequests(); return !document.querySelector('.grp-inv-accept'); }, gid, 45000)); ok('I3_no_puede_entrar', !(await C.P.evaluate((g) => window.bleInterface.groups.acceptInvite(g), gid)) && !(await dentro(C, C)));
@@ -75,13 +73,14 @@ const logs = [];
     // I4
     await panel(A); ok('I4_otra_vez', (await invita(A, C)) && (await invitado(C, 30000))); await hay(A, (s) => document.querySelector(s), boton(C));
     await C.P.context().setOffline(true); await sleep(1500); await toca(C, '.grp-inv-accept'); ok('I4_acepto_sin_red', await hay(C, (g) => { const o = window.bleInterface.groups.get(g); return o && !o.inv && !o.left; }, gid, 5000));
-    await toca(A, boton(C)); await sleep(300); await toca(A, SI); await sleep(1500); await C.P.context().setOffline(false);
+    await toca(A, boton(C)); await sleep(1500); await C.P.context().setOffline(false);
     ok('I4_fuera_en_carla', await hay(C, (g) => { const o = window.bleInterface.groups.get(g); return o && o.left; }, gid, 60000)); await sleep(2000); ok('I4_igual_en_los_tres', !(await dentro(A, C)) && !(await dentro(B, C)) && !(await dentro(C, C)));
 
     // I5
     await panel(A); ok('I5_otra_vez', (await invita(A, C)) && (await invitado(C, 30000))); await hay(A, (s) => document.querySelector(s), boton(C));
-    await toca(A, boton(C)); await sleep(300); await toca(C, '.grp-inv-accept');
-    await hay(A, ([g, y]) => { const o = window.bleInterface.groups.get(g); return !o.wi || !o.wi[y]; }, [gid, C.id], 25000); await toca(A, SI); await sleep(4000);
+    // el botón se toca justo cuando su «sí» acaba de llegar (la fila aún no se ha vuelto a pintar)
+    await A.P.evaluate((q) => { window.__viejo = document.querySelector(q); }, boton(C)); await toca(C, '.grp-inv-accept');
+    await hay(A, ([g, y]) => { const o = window.bleInterface.groups.get(g); return !o.wi || !o.wi[y]; }, [gid, C.id], 25000); await A.P.evaluate(() => window.__viejo.click()); ok('I5_lo_dice', await hay(A, () => /Carla ya entró al grupo/.test(document.body.textContent), null, 3000)); await sleep(4000);
     ok('I5_dentro_en_los_tres', (await dentro(A, C)) && (await dentro(B, C)) && (await dentro(C, C)));
     ok('I5_expulsar', ((await fila(A, C)) || {}).exp === true, await fila(A, C));
 
