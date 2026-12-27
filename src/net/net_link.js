@@ -156,7 +156,7 @@ export class NetLink {
     if (pl && typeof pl.addListener === 'function') {
       // Entró a una red Wi-Fi: si no tengo internet propio, reconectar YA (antes se esperaba la pausa de reintento, hasta 2 min)
       // 13-12 (colacruzada, cond. 7): el nativo soltó la cola de una dirección sin enlace: las sesiones del puente por ella se reabren
-      self._oidaIni(pl); pl.addListener('onNetBgNuevo', function() { self._bgNuevo(); }); pl.addListener('onAppStateChange', function(st) { if (st && st.isActive) self._vueltaIni(); }); pl.addListener('onLinkQueueLost', function(ev) { try { self.gw.onLinkQueueLost(ev); } catch (e) {} });
+      self._oidaIni(pl); pl.addListener('onNetBgNuevo', function() { self._oidaNuevo(); }); pl.addListener('onAppStateChange', function(st) { if (st && st.isActive) self._vueltaIni(); }); pl.addListener('onLinkQueueLost', function(ev) { try { self.gw.onLinkQueueLost(ev); } catch (e) {} });
       pl.addListener('onLanNet', function() { if (!self._realOpenCount()) self.relays.forEach(function(r) { if (!r.gw && !r.ws) { r.retryAt = 0; r.backoff = 2000; } }); self.tick(); });
       // 3085: cambió la red por defecto del teléfono (Wi-Fi ↔ datos móviles; Kotlin watchDefaultNetwork)
       pl.addListener('onNetChange', function(ev) { try { self._onNetChange(ev); } catch (e) {} });
@@ -340,7 +340,7 @@ export class NetLink {
   // (amortiguación de rutas, RFC 2439 / retención de NetworkCallback de Android). Solo RETRASA soltarlo y con tope (la gracia, segundos):
   // nunca sube un camino nuevo (exige p.up y par de antes). Solo lo usa _rutaHechos; send y _readsOpen siguen con los relés reales.
   enGracia(nexoId) {
-    if (!this._downT || this.online()) return false;
+    if (!(this._downT || this._oidaAun()) || this.online()) return false;
     var nx = _nid(nexoId), p = this.peers.get(nx);
     return !!(p && p.up && this.pairs.has(nx) && _oidoAhora(this, nx)); // F1 #20: la gracia tampoco sostiene un p.up viejo sin oír
   }
@@ -385,7 +385,7 @@ export class NetLink {
   // Buzón: dejarle un texto aunque no esté en línea
   mailboxOk(nexoId) {
     var nx = _nid(nexoId);
-    return this.online() && this._netContacts(true).some(function(c) { return _nid(c.nexoId || c.deviceUUID) === nx; });
+    return (this.online() || this._oidaAun()) && this._netContacts(true).some(function(c) { return _nid(c.nexoId || c.deviceUUID) === nx; });
   }
 
   async _onEvent(ev, src, tn) { // src (F-25): el relé que lo entregó, si vino de uno; tn (F-168): de qué tanda del nativo sale
@@ -663,7 +663,7 @@ export class NetLink {
 
   // Manda un paquete (texto JSON del protocolo) al contacto: por Tor si hay conexión comprobada con él; si no, a los
   // relés. Se resuelve cuando salió por Tor o al menos un relé lo guardó
-  async send(nexoId, content, opts) {
+  async send(nexoId, content, opts) { if (this._oidaAun()) await this._oidaLista(); // F-212
     var nx = _nid(nexoId), me = this.me();
     var c = this._netContacts(true).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
     var tp = this.peers.get(nx);
@@ -801,7 +801,7 @@ export class NetLink {
     tandasEnOrden(g.items, function(c) { return self._newMsgId(c); }, JOIN_MAX_CHARS, JOIN_MAX_ITEMS).reduce(function(prev, tn) { return prev.then(function() {
       var its = tn.items, p = its.length === 1 ? self.send(nx, its[0].content, { solo: true }) : self._sendJoined(nx, its.map(function(it) { return it.content; })); return p.then(function(v) { its.forEach(function(it) { it.resolve(v); }); }, function(e) { its.forEach(function(it) { it.reject(e); }); }); }); }, Promise.resolve());
   }
-  async _sendJoined(nx, contents) {
+  async _sendJoined(nx, contents) { if (this._oidaAun()) await this._oidaLista();
     var self = this, me = this.me();
     var c = this._netContacts(true).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
     if (!c || !this.online()) throw Object.assign(new Error('Sin internet con ' + nx), { code: 'NET_DOWN' });
@@ -857,7 +857,7 @@ export class NetLink {
   // 3247 (decisión B): SELLADO con la clave del destino si se conoce (sealTo, o la de ese contacto / su solicitud); sin ella va como antes,
   // con la clave del ID, solo lo que puede no tenerla (_FX_OPEN: el teléfono nuevo que aún no tiene a nadie pide 'fq' a un guardián; los
   // avisos firmados 'fa' / 'fn', que también van a mi propio buzón o a guardianes ajenos) y quien recibe solo acepta así esos.
-  async sendFenix(toId, body, sealTo) {
+  async sendFenix(toId, body, sealTo) { if (this._oidaAun()) await this._oidaLista();
     var to = _nid(toId), me = this.me(), pk = e2eMyPublicKey();
     if (!/^nx[0-9a-z]{8}$/.test(to) || !me || !pk) throw new Error('Fénix: destino o identidad no válidos');
     if (!this.online()) { await this.tick(); }

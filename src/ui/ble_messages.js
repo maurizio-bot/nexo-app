@@ -325,6 +325,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       : _vaultLoadMessages(nexoId).then(function(msgs) {
           return msgs.filter(function(m) { return _isResendable(m, nexoId); });
         });
+    if (self.net && self.net._oida) getPending.then(function(l) { if (l && l.length) self.net._oidaManda('algo pendiente', true); }, function() {}); // F-212 // i18n-ok: registro
     // No reenviar lo que sigue en vuelo en esta sesión (cola JS, ACK pendiente o stream activo); se mira antes de cargar
     // los adjuntos de disco (antes se cargaban todos en cada vuelta)
     // El camino se decide ANTES de cargar los adjuntos del disco (2970): si no hay enlace ni ruta, solo se cargan los que
