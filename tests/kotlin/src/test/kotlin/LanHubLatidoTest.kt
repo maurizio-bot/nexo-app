@@ -71,11 +71,32 @@ class LanHubLatidoTest {
     // El contacto se va del Wi-Fi: a la vista (hoy) y detrás, con la misma vuelta; se vaya cuando se vaya, detrás no se nota más tarde
     @Test fun siSeVaSeNotaIgualDePronto() = siSeVa(abre = false)
     @Test fun siSeVaYLaAbrioEsteTelefonoSeNotaIgualDePronto() = siSeVa(abre = true)
-    private fun siSeVa(abre: Boolean) {
+    @Test fun siSeVaUnDormidoQueContestaTardeSeNotaIgualDePronto() { siSeVa(abre = false, ida = 700); siSeVa(abre = true, ida = 700) }
+
+    // F-210: el Wi-Fi de un teléfono dormido guarda lo que le llega y contesta tarde (S23, 26-12: 376, 471, 719, 917 ms). Con más de 250 ms el
+    // latido dejaba de espaciarse y volvía a los 4 s: el teléfono que más dormía era al que más se le preguntaba
+    @Test fun elQueContestaTardePorDormirTambienSeEspacia() {
+        for (abre in listOf(false, true)) {
+            val (a, c, p) = listo(true, abre); val (o, r) = p; var preguntas = 0; var peor = 0L; var app = 0L; var i = 0
+            val idas = longArrayOf(376, 52, 471, 280, 719, 324, 917, 125)
+            repeat(75) { t += 4_000; peor = maxOf(peor, a.quality().single().third); app = maxOf(app, a.idleApp(o.nx)); if (vuelta(a, c, o, ida = idas[i % idas.size])) { preguntas++; i++ } } // 5 minutos
+            println("F-210: contesta en 52-917 ms, ${if (abre) "la abrió este" else "la abrió el otro"}: $preguntas preguntas en 5 min; lo más callado, $peor ms (la app ve $app)")
+            assertTrue(preguntas <= 40, "$preguntas preguntas en 5 min (sin espaciar, 75)")
+            assertTrue(peor <= 12_000L && app <= 4_000L, "sano: ni callado de más ni mala señal en la app: $peor, $app")
+            assertTrue(r.down.isEmpty()); o.s.close(); a.stop()
+        }
+    }
+    // Una sola respuesta de más de 1 s basta para volver a medir cada 4 s (no se espera a que suba la media)
+    @Test fun unaRespuestaMuyLentaSeMideCadaVuelta() {
+        val (a, c, p) = listo(true); val (o, _) = p; vuelta(a, c, o, ida = 50); t += 12_000; assertTrue(vuelta(a, c, o, ida = 1_500))
+        repeat(3) { t += 4_000; assertTrue(vuelta(a, c, o, ida = 1_500), "vuelta ${it + 1}") }
+        o.s.close(); a.stop()
+    }
+    private fun siSeVa(abre: Boolean, ida: Long = 0) {
         for (vueltas in 1..9) {
             val tiempos = listOf(false, true).map { detras ->
                 t = 1_000_000L; val (a, c, p) = listo(detras, abre); val (o, r) = p
-                vuelta(a, c, o); repeat(vueltas) { t += 4_000; vuelta(a, c, o) }
+                vuelta(a, c, o, ida = ida); repeat(vueltas) { t += 4_000; vuelta(a, c, o, ida = ida) }
                 val seFue = t; var malo = -1L; var cae = -1L
                 while (cae < 0) {
                     t += 1_000
