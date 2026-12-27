@@ -411,7 +411,7 @@ export const BLE_RECEIVE_METHODS = {
         } catch (kickErr) {}
         var source = data.source || 'unknown';
         if (source !== 'gatt_server' && source !== 'gatt_client' && source !== 'broadcast') source = 'gatt_client';
-        var messageId = null, senderName = null, senderUUID = null, nomSello = '';
+        var messageId = null, senderName = null, senderUUID = null, nomSello = '', suNombre = '';
         var content = data.content || data.data || data.message || '';
         var trimmedContent = (content || '').trim();
         // v6.9.1: paquete dañado (JSON roto o un trozo suelto de otro mensaje): se descarta. Antes se mostraba en
@@ -450,7 +450,7 @@ export const BLE_RECEIVE_METHODS = {
 
             if (json.v === 1 && json.type === 'chat' && json.payload) {
               if (typeof json.payload.text === 'string') content = json.payload.text;
-              if (json.payload.senderName) { senderName = json.payload.senderName; nomSello = json.nf; }
+              if (json.payload.senderName) { senderName = json.payload.senderName; nomSello = json.nf; suNombre = json.payload.senderName; }
               if (json.payload.senderNexoId) senderUUID = json.payload.senderNexoId;
               if (!messageId && json.msgId) messageId = json.msgId;
             } else {
@@ -574,6 +574,7 @@ export const BLE_RECEIVE_METHODS = {
             var idx2 = contacts2.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(senderUUID); });
             // S4 (P-6): «en línea» y su dirección solo si esta dirección ya es SUYA (probada); un paquete de control lo puede repetir otro
             if (idx2 >= 0 && !data.viaRelay && _normId(self._macToNexoId.get(_normMac(deviceId)) || '') === _normId(senderUUID)) { contacts2[idx2].online = true; contacts2[idx2].lastSeen = Date.now(); contacts2[idx2].deviceId = deviceId; _saveBLEContacts(contacts2); }
+            if (suNombre && data.e2eOk === true && !isControl && !data.grpSobre) self._notePeerName(senderUUID, suNombre); // F-221: cómo se llama, dicho por él en un mensaje suyo
             _vaultGetOrCreateContact(senderUUID, senderName, self.connectedDevices.get(deviceId) && self.connectedDevices.get(deviceId).name);
           }
         }

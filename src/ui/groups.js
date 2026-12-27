@@ -634,24 +634,24 @@ export class Groups {
   ponSinLeer(gid, n) { var g = this.get(gid); if (!g || (g.unreadCount || 0) === n) return false; g.unreadCount = n; this._save(); _emit('nexo:groups', { id: g.id }); return true; } // F-223
   unreadList() { return this.all().filter(function(g) { return g.unreadCount > 0; }).map(function(g) { return { chatId: g.id, count: g.unreadCount }; }); }
 
-  // Nombre de un miembro: el que le tengo puesto; si no es contacto, el que dice él; si no se sabe, el que le puso quien lo invitó (F-221, dueño
-  // 27-12: «El nombre debe ser visible siempre!»; el ID, solo en su ficha). Si dice llamarse como un contacto mío (y no es él) o como la app, con «~»
+  // Nombre de un miembro EN EL GRUPO: el suyo, el que él dice, igual en todos los teléfonos; nunca el de mi libreta, tampoco para mí (F-221, dueño
+  // 27-12: «el nombre que le vas a poner es el suyo de él», «los grupos son zonas neutras»; el ID, solo en su ficha). Si dice llamarse como un contacto mío (y no es él) o como la app, con «~»
   // delante: que no se confundan (SEG-R 8)
   memberName(nx) {
-    var c = window.vaultFindContactByNexoId ? window.vaultFindContactByNexoId(nx) : null, d = this.nombreQueDice(nx) || this.nombrePuesto(nx);
-    return nombreG(c && c.name, c && c.displayName, d && this._esDeOtro(nx, d) ? '~' + d : d);
+    var d = this.nombreQueDice(nx);
+    return nombreG(d && this._esDeOtro(nx, d) ? '~' + d : d);
   }
+  // Fuera de los grupos (los avisos de su chat): el de mi libreta y, si no es contacto, el suyo
+  nombreFuera(nx) { var c = window.vaultFindContactByNexoId ? window.vaultFindContactByNexoId(nx) : null; return nombreG(c && c.name, c && c.displayName, this.memberName(nx)); }
   // El nombre con el que se presenta: el de sus mensajes en un grupo o el de su perfil; '' = no lo sé
   nombreQueDice(nx) {
     var id = _nid(nx), p = getContactProfile(id), l = this.list, d = '';
     Object.keys(l).forEach(function(k) { if (l[k].nom && l[k].nom[id]) d = l[k].nom[id]; });
     if (!d) d = (p && p.name) || (window.vaultFindContactByNexoId && (window.vaultFindContactByNexoId(id) || {}).suyo); // suyo: el que me dijo al conectar o en su solicitud
-    if (!d) Object.keys(l).forEach(function(k) { if (l[k].nomA && l[k].nomA[id] && !(l[k].nomP && l[k].nomP[id])) d = l[k].nomA[id]; }); // el que trajo quien lo agregó
+    if (!d) Object.keys(l).forEach(function(k) { if (l[k].nomA && l[k].nomA[id]) d = l[k].nomA[id]; }); // el que trajo quien lo agregó
     d = String(d || '').trim();
     return NX_RE.test(d.toLowerCase()) ? '' : d;
   }
-  // El que le puso quien lo invitó (nomP), mientras no se sepa el suyo; '' = ninguno
-  nombrePuesto(nx) { var id = _nid(nx), l = this.list, d = ''; Object.keys(l).forEach(function(k) { if (!d && l[k].nomP && l[k].nomP[id] && l[k].nomA && l[k].nomA[id]) d = l[k].nomA[id]; }); return d; }
   _esDeOtro(nx, d) {
     var id = _nid(nx), k = function(s) { return String(s || '').normalize('NFKD').replace(/[\u0300-\u036f\s~]/g, '').toLowerCase(); }, q = k(d);
     return /nexbeat|nexo/.test(q) || _getBLEContacts().some(function(c) { return _nid(c.nexoId || c.deviceUUID) !== id && k(c.name) === q; });

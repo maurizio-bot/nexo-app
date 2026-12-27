@@ -216,7 +216,7 @@ export function openGroupSettings(gid, opts) {
     if (!g.inv) b.appendChild(mnRow);
     // Designar administradores
     if (can('promote')) b.appendChild(_btn('gset-admins', '⭐  ' + t('grp_admins', 'Designar administradores'), function() {
-      var items = s.m.map(function(nx) { return { nx: nx, name: nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx), on: s.ad.indexOf(nx) >= 0, locked: nx === s.cr || (s.ad.indexOf(nx) >= 0 && !can('demote') && nx !== me) }; });
+      var items = gs.conNombre(s.m).map(function(nx) { return { nx: nx, name: nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx), on: s.ad.indexOf(nx) >= 0, locked: nx === s.cr || (s.ad.indexOf(nx) >= 0 && !can('demote') && nx !== me) }; });
       _pickList('nexo-gset-admins', t('grp_admins', 'Designar administradores'), items, t('grp_save', 'Guardar'), function(list) { _run(gs.setAdmins(gid, list)); });
     }));
     // Agregar personas (G3): contactos que no están ni bloqueados aquí; el nuevo no ve lo anterior
@@ -233,7 +233,7 @@ export function openGroupSettings(gid, opts) {
     }));
     // Miembros, con expulsar (G4/G9)
     var mt = _el('div', 'gset-sec nx-sec-label', s.m.length + t('prof_group_people', ' personas: ').replace(/:\s*$/, '')); b.appendChild(mt);
-    s.m.forEach(function(nx) {
+    gs.conNombre(s.m).forEach(function(nx) { // F-221: a quien aún no ha entrado y no se sabe cómo se llama no se le enseña dentro; la cuenta sí lo dice
       var row = _el('div', 'gset-member nx-person-row'); row.dataset.nx = nx; // como una fila de Contactos (sin rayas)
       var name = nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx);
       row.appendChild(_pickAvatar(nx, name));

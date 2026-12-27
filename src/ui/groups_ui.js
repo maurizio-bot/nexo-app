@@ -32,7 +32,7 @@ function _toast(t) { try { _showInfoToast(t, 3000); } catch (e) { console.log('[
 export function groupSubtitle(g) {
   var gs = _groups(), me = _normId(_bi() && _bi().localNexoId);
   if (!g || !gs) return '';
-  var names = g.members.map(function(nx) { return nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx); });
+  var names = gs.conNombre(g.members).map(function(nx) { return nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx); });
   return g.members.length + t('prof_group_people', ' personas: ') + names.join(', ');
 }
 

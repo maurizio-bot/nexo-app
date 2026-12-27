@@ -97,7 +97,7 @@ export function gsVerify(s, pubB64) {
   } catch (e) { return false; }
 }
 // F-221: los NOMBRES de los miembros viajan aparte del estado (así una versión anterior sigue comprobando su firma igual), firmados por quien puede agregar
-export function gsNomBytes(r) { return new TextEncoder().encode(JSON.stringify(['nexo-gsn-1', r.g, r.by, r.t, Object.keys(r.m).sort().map(function(k) { return [k, r.m[k]]; })].concat(Array.isArray(r.p) && r.p.length ? [r.p] : []))); } // p: los que puso quien invita, no la persona
+export function gsNomBytes(r) { return new TextEncoder().encode(JSON.stringify(['nexo-gsn-1', r.g, r.by, r.t, Object.keys(r.m).sort().map(function(k) { return [k, r.m[k]]; })])); }
 export function gsNomVerify(r, pubB64) { try { return !!pubB64 && p256.verify(_unb64(r.sg), gsNomBytes(r), _unb64(pubB64), { lowS: false }) === true; } catch (e) { return false; } }
 export function gsSigToB64(bytes) { return _b64(bytes); }
 

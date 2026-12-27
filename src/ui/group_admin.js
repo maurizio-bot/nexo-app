@@ -120,11 +120,11 @@ export var groupAdminMethods = {
       self._applied(g, [{ prev: prev, next: sn }], true);
       var to = prev.m.concat(sn.m).filter(function(x, i, a) { return x !== me && a.indexOf(x) === i; });
       var txt = function(x) { return JSON.stringify(Object.assign({ type: 'nexo_txt', t: x || '👥', gs: 1 }, opts.gl ? { gl: 1 } : {}, opts.rj ? { rj: 1 } : {})); }; // rj: no aceptó la invitación (24-11)
-      var wire = txt(opts.sale || opts.notice);
+      var wire = txt(opts.notice);
       var extra = { s: self._chain(g), nn: g.nn }; // nn: los nombres de los miembros (F-221)
       if (opts.pi) extra.pi = opts.pi;
       if (g.sp) extra.sp = g.sp;
-      if (typeof window.NEXO_sendGroupText === 'function' && !opts.quiet) window.NEXO_sendGroupText(gid, wire, opts.notice || '👥', null, opts.cards || null, { to: to, extra: extra, aqui: txt(opts.notice) });
+      if (typeof window.NEXO_sendGroupText === 'function' && !opts.quiet && opts.notice !== '') window.NEXO_sendGroupText(gid, wire, opts.notice || '👥', null, opts.cards || null, { to: to, extra: extra, aqui: txt(opts.notice) });
       else self.sendText(gid, wire, null, null, to, opts.cards || null, extra);
       self._stageCopy(g);
       console.log('[GROUP] Cambio v' + sn.v + ' en ' + gid + ' (' + JSON.stringify(gsDiff(prev, sn)).substring(0, 160) + ')');
@@ -151,12 +151,11 @@ export var groupAdminMethods = {
     return Promise.resolve(esp).then(function() { return self._sign(s); }).then(function(sn) { return typeof self._nombresFirma === 'function' ? self._nombresFirma(g, sn).then(function() { return sn; }) : sn; }).then(function(sn) { g.sl = []; self._logPut(g, sn); self._save(); self._stageCopy(g); return self._chain(g); }).catch(function(e) { console.warn('[GROUP] Sin estado firmado para ' + gid + ': ' + (e && e.message)); return null; });
   },
 
-  // El aviso de un cambio con nombres: en mi teléfono, los que yo tengo puestos; el que sale, con el que cada quien dice tener o, si no me consta, el que le tengo (F-221). Cada
-  // teléfono escribe el suyo (_diffText); el texto que viaja solo lo enseña una versión de antes
+  // El aviso de un cambio, con el nombre que cada quien dice tener (F-221); de quien no se sabe no se dice nada hasta saberlo (_nombreLlego). '' =
+  // nadie a quien nombrar. Cada teléfono escribe el suyo (_diffText); el texto que viaja solo lo enseña una versión de antes
   _avisa(partes) {
-    var self = this, dice = function(x) { return nombreG(typeof self._nomSale === 'function' ? self._nomSale(x) : self.nombreQueDice(x)); };
-    var con = function(nm) { return '👥 ' + partes.map(function(p) { return p[0] + p[1].map(nm).join(', '); }).join(' · '); };
-    return { notice: con(function(x) { return self.memberName(x); }), sale: con(dice) };
+    var self = this, l = partes.map(function(p) { return [p[0], self.conNombre(p[1])]; }).filter(function(p) { return p[1].length; });
+    return { notice: l.length ? '👥 ' + l.map(function(p) { return p[0] + p[1].map(function(x) { return self.memberName(x); }).join(', '); }).join(' · ') : '' };
   },
 
   // Atajos (los usa el panel «Ajustes del grupo»)
@@ -251,7 +250,7 @@ export var groupAdminMethods = {
   _adminReceive(env, from, wireId) {
     var self = this, gid = _nid(env.g), g = this.list[gid], me = this._me(), inner = _inner(env.c);
     if (Array.isArray(env.k)) { this._cardKeys = {}; env.k.forEach(function(c) { var id = _nid(c && c.nexoId); if (/^nx[0-9a-z]{8}$/.test(id) && typeof c.publicKey === 'string') self._cardKeys[id] = c.publicKey; }); }
-    this._nnVa = env.nn; this._kVa = Array.isArray(env.k) ? { de: _nid(from), l: env.k } : null; // F-221: los nombres de los miembros que vienen con el cambio
+    this._nnVa = env.nn; // F-221: los nombres de los miembros que vienen con el cambio
     if (Array.isArray(env.k) && typeof this._tomaClaves === 'function') this._tomaClaves(g, env.k, _nid(from)); // F-84
     try {
       // Auditoría 23-11 (G-L1): los estados de quien NO es miembro de mi estado ni dice serlo en lo que manda no se miran (antes
@@ -264,7 +263,7 @@ export var groupAdminMethods = {
         var res = this._applyChain(gid, env.s, from, env);
         this._rjFrom = null;
         g = this.list[gid];
-        if ((env.nn || env.k) && g && !g.left && typeof this._nombresToma === 'function') this._nombresToma(g);
+        if (env.nn && g && !g.left && typeof this._nombresToma === 'function') this._nombresToma(g);
         if (g && !g.left && res.applied.length) this._takeCards(g, env, from);
         this._gapN = this._gapN || {};
         if (res.applied.length) delete this._gapN[gid];
@@ -282,7 +281,7 @@ export var groupAdminMethods = {
         if (!res.applied.length && inner && inner.gl && g && !g.s) return undefined;
         if (inner && inner.gs) { if (env.nk) this._nkCheck(gid, env, from); return { ret: null }; }
       }
-      else if ((env.nn || env.k) && g && !g.left && this._isMember(g, from) && typeof this._nombresToma === 'function') this._nombresToma(g);
+      else if (env.nn && g && !g.left && this._isMember(g, from) && typeof this._nombresToma === 'function') this._nombresToma(g);
       if (env.nk) { this._nkCheck(gid, env, from); return { ret: null }; }
       if (env.q && Array.isArray(env.kp) && typeof this._daClaves === 'function') { this._daClaves(g, _nid(from), env.kp); return { ret: null }; } // F-84: pide claves de miembros, no el estado
       if (env.q) {
@@ -297,6 +296,7 @@ export var groupAdminMethods = {
       }
       if (inner && inner.gs) return { ret: null };   // un aviso de cambio sin estado válido: no se muestra
       // Dueño 26-11: «✅ Se unió al grupo» no se muestra si aquí ya salió «Nuevo en el grupo: X» (un solo aviso por entrada)
+      if (env.u && g && this._isMember(g, from) && typeof this._apuntaNombre === 'function') this._apuntaNombre(g, _nid(from), env); // F-221: entra con su nombre; su aviso, si esperaba, sale aquí
       if (inner && inner.gj && g && g.addN && g.addN[from]) { delete g.addN[from]; this._save(); return { ret: null }; }
       // G7: fondo del grupo compartido: solo de quien puede cambiar el grupo; se aplica aquí (local) y no se muestra como mensaje
       // Dueño 26-11: cada quien pone el fondo SOLO para sí y compartirlo es a propósito (lo puede hacer quien escribe en el grupo). El que
@@ -478,8 +478,8 @@ export var groupAdminMethods = {
     var self = this, me = this._me(), s = g.s, inNow = s.m.indexOf(me) >= 0;
     g.members = s.m.slice();
     g.name = s.n;
-    if (g.nomA) Object.keys(g.nomA).forEach(function(x) { if (s.m.indexOf(x) < 0) { delete g.nomA[x]; if (g.nomP) delete g.nomP[x]; } }); // F-221: si vuelve, con el nombre que traiga
-    if (!mine && typeof this._nombresToma === 'function') { this._nombresToma(g, applied.some(function(a) { return a.join; })); if (inNow && this._sinNada(s.m).length) this._nombresPide(g); } // antes de los letreros
+    if (g.av) Object.keys(g.av).forEach(function(x) { if (s.m.indexOf(x) < 0) delete g.av[x]; });
+    if (!mine && typeof this._nombresToma === 'function') { this._nombresToma(g, applied.some(function(a) { return a.join; })); if (inNow && this._sinNombre(s.m).length) this._nombresPide(g); } // antes de los letreros
     if (this.ble && this.ble._outboxSig && typeof this.ble._outboxSoon === 'function') this.ble._outboxSoon('cambió un grupo'); // F-84b: a quien salió, que el teléfono no le mande lo que esperaba
     var by = applied[applied.length - 1].next.by, wasOut = !!(g.kicked || g.left), gone = false;
     if (!inNow && mine) { g.left = true; g.lv = gsId(s); g.lt = s.t; }   // mi propia salida: fuera, pero no «expulsado» (lv: cuál fue)
@@ -511,7 +511,11 @@ export var groupAdminMethods = {
     applied.forEach(function(a) {
       if (a.join || !a.prev) return;
       var ad = gsDiff(a.prev, a.next).added || [];
-      ad.forEach(function(x) { if (x !== me) { g.addN = g.addN || {}; g.addN[x] = Date.now(); } });
+      ad.forEach(function(x) {
+        if (x === me) return;
+        if (self.nombreQueDice(x)) { g.addN = g.addN || {}; g.addN[x] = Date.now(); }
+        else if (!g.left) (g.av = g.av || {})[x] = a.next.by; // F-221: su aviso espera a su nombre (_nombreLlego)
+      });
     });
     // (quien ya estaba fuera y sigue fuera no ve avisos de lo que pase después en el grupo)
     if (!mine && !g.left && !(wasOut && !inNow)) applied.forEach(function(a) {
@@ -521,13 +525,15 @@ export var groupAdminMethods = {
       if (addedMe && !youIn) { youIn = true; self._notice(g.id, a.next.by, '👥 ' + t('grp_n_you_in', 'Te agregaron al grupo')); }
       if (txt && a.next.by !== me) self._notice(g.id, a.next.by, txt);
     });
+    if (g.nomA) Object.keys(g.nomA).forEach(function(x) { if (s.m.indexOf(x) < 0) { delete g.nomA[x]; if (g.nomD) delete g.nomD[x]; } }); // F-221: si vuelve, con el nombre que traiga (después de los avisos: el de que salió lo dice)
     if (s.ph && !this.photoOf(g.id)) this._photosLoad();
     this._save();
     _emit('nexo:groups', gone ? { id: g.id, gone: 1 } : { id: g.id });
     if (typeof this._recienMira === 'function') this._recienMira(g.id); // F-220
   },
   _diffText(prev, next, noMe) {
-    var d = gsDiff(prev, next), n = [], nm = this.memberName.bind(this), me = this._me();
+    var d = gsDiff(prev, next), n = [], nm = this.memberName.bind(this), me = this._me(), self = this;
+    ['added', 'removed', 'unblocked', 'promoted', 'demoted'].forEach(function(k) { if (d[k]) d[k] = self.conNombre(d[k]); }); // F-221: de quien no se sabe el nombre, nada
     if (noMe && d.added) d.added = d.added.filter(function(x) { return x !== me; }); // «Te agregaron al grupo» ya lo dice
     var who = function(l) { return l.map(function(x) { return x === me ? t('prof_group_you', 'tú') : nm(x); }).join(', '); };
     if (d.left && this._rjFrom && next.by === this._rjFrom) return t('grp_reject_msg', '🚫 No aceptó la invitación') + (d.creator ? ' · ' + t('grp_n_boss', 'Ahora administra el grupo: ') + who([d.creator]) : '');
@@ -663,7 +669,7 @@ export var groupAdminMethods = {
       if (!o || o.t !== 'nexo_gs' || _nid(o.g) !== gid || !Array.isArray(o.s)) return;
       var g = self.list[gid];
       if (!g || g.left || g.kicked) return;
-      self._nnVa = o.nn; self._kVa = null; var r = self._applyChain(gid, o.s.concat(Array.isArray(pend) ? pend : []), (g.s && g.s.by) || '', null);
+      self._nnVa = o.nn; var r = self._applyChain(gid, o.s.concat(Array.isArray(pend) ? pend : []), (g.s && g.s.by) || '', null);
       console.log('[GROUP] Copia del estado de ' + gid + ' bajada del buzón: ' + r.applied.length + ' cambio(s) aplicados');
       if (o.nn && typeof self._nombresToma === 'function') self._nombresToma(g); self._nnVa = null; // F-221
     }).catch(function(e) { console.warn('[GROUP] No se pudo bajar la copia del estado de ' + gid + ': ' + ((e && e.message) || e)); });

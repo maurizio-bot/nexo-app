@@ -3,14 +3,13 @@
  * ficha. Qué es una mención y cómo viaja: menciones_texto.js. El aviso con el grupo silenciado: main_chats.js, notify.js y, con la app
  * cerrada o congelada, la parte nativa (AvisoLector.mencion); se apaga por grupo (chat_mute.js, mencionesOn).
  */
-import { nombreO, nombreG } from './i18n.js'; // F-221
 import { t } from './i18n.js';
 import { _getCurrentContactId, _myNexoId, _normId } from './chat_format.js';
 import { menciones, trozos, buscaMenciones, enCurso } from './menciones_texto.js';
 import { openMemberCard } from './member_card.js';
 import { personAvatar } from './person_avatar.js';
 import { isSelecting } from './msg_select.js';
-import { getContactProfile } from './profile_share.js'; import { myDisplayName } from './display_name.js';
+import { myDisplayName } from './display_name.js';
 
 var _elegidos = [], _de = ''; // los tocados en la lista para el mensaje que se está escribiendo, y en qué grupo
 
@@ -21,16 +20,9 @@ function _grupo(cid) {
 function _miembros(cid) {
   var gs = _grupo(cid), g = gs && gs.get(cid), yo = _myNexoId();
   if (!g) return [];
-  return ((g.s && g.s.m) || g.members || []).map(_normId).filter(function(nx) { return nx && nx !== yo; }).map(function(nx) { return [nx, String(gs.memberName(nx) || '').trim(), _suNombre(nx, g)]; });
+  // el mismo nombre en la lista, en el texto que viaja y en todos los teléfonos: el que esa persona dice (F-221)
+  return gs.conNombre((g.s && g.s.m) || g.members || []).filter(function(nx) { return nx !== yo; }).map(function(nx) { return [nx, gs.memberName(nx), gs.nombreQueDice(nx)]; });
 }
-function _contacto(nx) { return window.vaultFindContactByNexoId ? window.vaultFindContactByNexoId(nx) : null; }
-// El nombre que viaja: el que esa persona dice tener o, si no me consta, el que le tengo (el mismo que sale con los cambios del grupo: F-221,
-// group_claves.js). Cada teléfono pinta a sus contactos con el nombre que les tiene.
-function _suNombre(nx, g) {
-  var p = getContactProfile(nx), gs = window.bleInterface && window.bleInterface.groups;
-  return nombreG(g.nom && g.nom[nx], p && p.name, gs && typeof gs._nomSale === 'function' && gs._nomSale(nx));
-}
-
 /** Lo que se manda a un grupo: el texto suelto, o envuelto si responde a algo o menciona a alguien. */
 export function textoDeGrupo(cid, texto, rp, soloMira) { // soloMira (D-5): lo escrito sigue en la caja
   var b = buscaMenciones(texto, _miembros(cid), _de === _normId(cid) ? _elegidos : []), mn = b.mn;
@@ -56,9 +48,8 @@ export function pintaMenciones(el, content) {
       if (!x.nx) { f.appendChild(document.createTextNode(x.t)); return; }
       var s = document.createElement('span');
       s.className = 'nx-mn' + (x.nx === yo ? ' nx-mn-yo' : '');
-      var c = x.nx === yo ? null : _contacto(x.nx); // a mis contactos los veo con el nombre que tienen en mi teléfono
-      var gsM = _grupo(_normId(_getCurrentContactId())), dice = x.nx === yo ? myDisplayName() : gsM && (gsM.nombreQueDice(x.nx) || gsM.nombrePuesto(x.nx)) ? gsM.memberName(x.nx) : ''; // F-221: quien lo escribió pudo no saberlo
-      s.textContent = c && nombreO(c.name) === c.name ? '@' + c.name : dice ? '@' + dice : x.t;
+      var gsM = _grupo(_normId(_getCurrentContactId())), dice = x.nx === yo ? myDisplayName() : gsM && gsM.nombreQueDice(x.nx) ? gsM.memberName(x.nx) : ''; // F-221: quien lo escribió pudo no saberlo
+      s.textContent = dice ? '@' + dice : x.t;
       s.dataset.t = x.t; // lo que dice el mensaje (una cita no lleva el nombre de mi libreta)
       if (x.nx !== yo) {
         s.setAttribute('role', 'button');

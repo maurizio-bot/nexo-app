@@ -2,14 +2,16 @@
 // tienen que ver todos para que sepan quién es»). Cuatro teléfonos con la app real por Bluetooth. A tiene de contactos a B, C y D (a D le puso un
 // nombre en su libreta, «Dora plomera»); B, C y D no se conocen. A crea el grupo con B y C y luego agrega a D.
 //  G1  al crear el grupo, B ve «Caro» y C ve «Beto» sin que se hayan escrito.
-//  G2  a A no le consta cómo se llama D: al llegar el cambio, sin esperar, B y C ven «Dora plomera» (letrero y nombre), con D aún sin aceptar ni escribir;
-//      en cuanto se sabe, «Dora Ríos» en todos.  G9 grupo de antes y solo B con esta versión: los nombres le llegan en las tarjetas de siempre.
-//  G10 un miembro que no puede agregar completa los que faltan, una vez.
+//  G2  a A no le consta cómo se llama D y D no ha contestado: en ningún teléfono sale D (ni con el nombre que le puso A, ni «Sin nombre»); en cuanto se
+//      sabe, el aviso «Nuevo en el grupo: Dora Ríos» y D en la lista, a la vez y en todos.
 //  G3  D, antes de aceptar, ya sabe los nombres de B y C.
-//  G4  sabido el suyo, el que A le puso a D ya no sale del teléfono de A; en el suyo sí se lee.
+//  G4  el que A le puso a D en su libreta no viaja en ningún sobre ni se ve en ningún teléfono; en el grupo, tampoco en el de A.
+//  G6  a A no le constaba el nombre de C (contacto de antes): se lo pide antes de crear el grupo y C entra ya con el suyo.
 //  G5  un miembro no le cambia el nombre a otro (nombres firmados por él, o a nombre de otro); lo que la persona dice de sí misma manda.
 //  G7  con una versión anterior en medio (C reenvía el estado sin nombres a B, que no lo tenía): B se los pide a quien los tiene.
 //  G8  un grupo de antes, sin nombres guardados: al abrir la app se reparten una vez.
+//  G9  grupo de antes y solo B con esta versión: quien falta no sale con el nombre de la libreta de nadie; escribe y sale con el suyo.
+//  G10 un miembro que no puede agregar completa los que faltan, una vez.
 // Uso: node nombrefirmado.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -57,35 +59,38 @@ const r = { prueba: 'nombrefirmado' };
   ok('apodo', con(A, D).name === APODO, con(A, D).name);
   // crear
   const sale = [], envia = A.bi.sendChatMessage; A.bi.sendChatMessage = function () { sale.push(JSON.stringify(Array.from(arguments).map((x) => (typeof x === 'function' ? '' : x)))); return envia.apply(A.bi, arguments); };
+  { const l = libreta(A), c = l.find((x) => String(x.nexoId || x.deviceUUID).toLowerCase() === C.id); delete c.suyo; A.win.vaultSaveContacts(l); } ok('G6_C_no_consta', A.bi.groups.nombreQueDice(C.id) === '');
   A.win.NEXO_newGroupWith(); await sleep(400); const h = ad.getElementById('nexo-group-sheet');
   h.querySelectorAll('.nexo-pick-row input').forEach((cb) => { if (cb.dataset.nx !== D.id) { cb.checked = true; cb.dispatchEvent(new A.win.Event('change')); } });
   const nm = h.querySelector('#nexo-group-name'); nm.value = 'Amigos'; nm.dispatchEvent(new A.win.Event('input')); click(A, h.querySelector('#nexo-group-create'));
   const gid = await (async () => { let g; await espera(() => (g = Object.keys(A.bi.groups.list)[0]), 5000); return g; })(), G1 = (p) => p.bi.groups.get(gid);
   ok('G1_crear', await espera(() => (G1(B).s && G1(C).s && B.bi.groups.memberName(C.id) === 'Caro' && C.bi.groups.memberName(B.id) === 'Beto'), 40000), [B.bi.groups.memberName(C.id), C.bi.groups.memberName(B.id)]);
-  await sleep(3000);
-  // G6: a A no le consta cómo se llama D (contacto de antes de esta versión)
+  ok('G6_entra_con_el_suyo', sale.some((x) => /Creó el grupo/.test(x) && /Caro/.test(x)), sale.length); await sleep(3000);
+  // a A no le consta cómo se llama D (contacto de antes de esta versión)
   { const l = libreta(A), c = l.find((x) => String(x.nexoId || x.deviceUUID).toLowerCase() === D.id); delete c.suyo; A.win.vaultSaveContacts(l); } await sleep(500);
   ok('G6_no_consta', A.bi.groups.nombreQueDice(D.id) === '', A.bi.groups.nombreQueDice(D.id));
   // agregar, por los ajustes del grupo. Nadie sabe nada de D: ni B ni C lo tienen
   B.bi.removeContact(D.id); C.bi.removeContact(D.id);
   for (const p of [B, C]) { await espera(() => filas(p).some((x) => nombre(x) === G), 10000); await abre(p, G); }
-  const visto = {}; for (const [k, p] of [['B', B], ['C', C]]) { const f = p.bi.groups._applied; p.bi.groups._applied = function (g, ap) { const x = f.apply(this, arguments); if (g.s && g.s.m.includes(D.id) && !visto[k]) visto[k] = this.memberName(D.id); return x; }; }
+  const visto = {}; for (const [k, p] of [['B', B], ['C', C]]) { const f = p.bi.groups._applied; p.bi.groups._applied = function (g, ap) { const x = f.apply(this, arguments); if (g.s && g.s.m.includes(D.id) && !visto[k]) visto[k] = [this.conNombre ? this.conNombre(g.s.m).includes(D.id) : true, this.memberName(D.id)]; return x; }; }
   A.win.NEXO_openGroupSettings(gid); await sleep(300); click(A, ad.querySelector('#nexo-gset .gset-add')); await sleep(300);
   const pk = ad.querySelector('#nexo-gset-addl .gset-pick[data-nx="' + D.id + '"] input'); if (pk) { pk.checked = true; pk.dispatchEvent(new A.win.Event('change')); }
   let calla = true, dijo = null; { const f = A.bi._notePeerName; A.bi._notePeerName = function (nx, n) { if (calla && String(nx).toLowerCase() === D.id) { dijo = n; return; } return f.call(A.bi, nx, n); }; } // D aún no ha contestado
   const t0 = Date.now(); click(A, ad.querySelector('#nexo-gset-addl .gset-save'));
   ok('G2_llega', await espera(() => [B, C].every((p) => G1(p).s.m.includes(D.id)), 30000)); r.tarda_s = (Date.now() - t0) / 1000;
-  ok('G2_al_llegar', visto.B === APODO && visto.C === APODO, visto);
+  ok('G2_al_llegar', !!visto.B && !!visto.C && !visto.B[0] && !visto.C[0], visto);
   await sleep(500); const chat = (p) => p.win.document.getElementById('messages-container').textContent;
-  ok('G2_letrero', [B, C].every((p) => /Nuevo en el grupo: Dora plomera/.test(chat(p)) && !/Alguien nuevo|Sin nombre/.test(chat(p)) && !ID.test(chat(p))), [chat(B).slice(-120), chat(C).slice(-120)]);
+  await abre(A, G); const cab = (p) => p.win.document.getElementById('chat-contact-subtitle').textContent, feo = /Alguien nuevo|Sin nombre|Dora/;
+  ok('G2_aun_no_sale', [A, B, C].every((p) => !/Nuevo en el grupo/.test(chat(p)) && !feo.test(chat(p)) && !feo.test(cab(p)) && !ID.test(chat(p))), [A, B, C].map((p) => cab(p) + '|' + chat(p).slice(-90)));
   calla = false; ok('G2_contesta', await espera(() => dijo, 15000), dijo); A.bi._notePeerName(D.id, dijo || 'Dora Ríos');
   ok('G2_el_suyo', await espera(() => [B, C].every((p) => p.bi.groups.memberName(D.id) === 'Dora Ríos'), 30000), [B, C].map((p) => p.bi.groups.memberName(D.id))); await sleep(500);
+  ok('G2_letrero', await espera(() => [A, B, C].every((p) => (chat(p).match(/Nuevo en el grupo: Dora Ríos/g) || []).length === 1 && !/plomera|Sin nombre/.test(chat(p)) && !ID.test(chat(p))), 8000), [A, B, C].map((p) => chat(p).slice(-120)));
   B.win.NEXO_openGroupSettings(gid); await sleep(400); const lista = Array.from(B.win.document.querySelectorAll('#nexo-gset .gset-member-name')).map((e) => e.textContent); B.win.document.querySelectorAll('.nx-panel').forEach((p) => p.remove());
   ok('G2_lista', ['Ana', 'Caro', 'Dora Ríos'].every((x) => lista.includes(x)), lista);
   ok('G3_D_los_ve', await espera(() => D.bi.groups.isInvited(gid) && D.bi.groups.memberName(B.id) === 'Beto' && D.bi.groups.memberName(C.id) === 'Caro', 20000), [D.bi.groups.memberName(B.id), D.bi.groups.memberName(C.id)]);
-  sale.length = 0; A.bi.groups.sendText(gid, 'ya se sabe'); A.bi.groups._pushState(gid, B.id, true); await sleep(1500);
-  const gr = sale.filter((x) => /nexo_grp/.test(x)); ok('G4_apodo', gr.length >= 2 && !gr.some((x) => x.includes(APODO)) && A.bi.groups.memberName(D.id) === APODO, gr.length);
-  await abre(A, G); ok('G4_en_el_mio', new RegExp('Nuevo en el grupo: ' + APODO).test(chat(A)), chat(A).slice(-150));
+  A.bi.groups.sendText(gid, 'ya se sabe'); A.bi.groups._pushState(gid, B.id, true); await sleep(1500);
+  const gr = sale.filter((x) => /nexo_grp/.test(x)); ok('G4_apodo', gr.length >= 2 && !gr.some((x) => x.includes(APODO)) && A.bi.groups.memberName(D.id) === 'Dora Ríos' && con(A, D).name === APODO, gr.filter((x) => x.includes(APODO)).map((x) => x.slice(0, 200)));
+  A.win.NEXO_openGroupSettings(gid); await sleep(400); { const l = Array.from(ad.querySelectorAll('#nexo-gset .gset-member-name')).map((e) => e.textContent); ok('G4_en_el_mio', l.includes('Dora Ríos') && !l.includes(APODO), l); } ad.querySelectorAll('.nx-panel').forEach((p) => p.remove());
   // G5: C (que también puede agregar) manda otros nombres
   const falso = async (p, by, m) => { const e = { g: gid, by, t: Date.now(), m }; const kk = await p.win.NEXO_firmaNombres(e); return kk; };
   const f1 = await falso(C, C.id, { [D.id]: 'Mentira', [A.id]: 'Mentira' }), f2 = Object.assign({}, f1, { by: A.id }), f3 = Object.assign({}, f1, { m: { [D.id]: 'Otra' } });
@@ -111,11 +116,13 @@ const r = { prueba: 'nombrefirmado' };
   // G10: solo los administradores agregan; A no los da (versión anterior); C, que no es administrador, sí los tiene
   const vieja = (p) => { p.bi.groups._nombresFirma = async () => undefined; p.bi.groups._nombresReparte = async () => {}; G1(p).nv = G1(p).nc = 1; /* sin el reloj de G8: si no, mandaba su nombre él solo */ p.bi.groups._nombresUnaVez = () => {}; p.bi.groups._nombresPide = () => {}; const c0 = p.win.NEXO_groupCards; p.win.NEXO_groupCards = (g) => c0(g).map((c) => Object.assign({}, c, { name: (con(p, { id: c.nexoId.toLowerCase() }) || {}).name || '' })); };
   await A.bi.groups.change(gid, { oa: 1 }); await espera(() => [B, C, D].every((p) => G1(p).s.oa === 1), 15000); vieja(A); vieja(D); const nada = (p) => { olvida(p); delete G1(p).nq; /* a quién le toca preguntar: empieza por A, que contesta con las tarjetas (D contesta con su nombre) */ const l = libreta(p); l.forEach((c) => { if (c.name) c.name = String(c.nexoId || c.deviceUUID); delete c.displayName; delete c.nomT; }); p.win.vaultSaveContacts(l); };
-  await sleep(1500); { const l = libreta(B); l.forEach((c) => { c.displayName = c.name; }); B.win.vaultSaveContacts(l); } nada(B); G1(B).nv = G1(B).nc = 1; delete G1(C).nc; delete G1(C).nn; let deC = 0; { const f = C.bi.groups._nombresReparte; C.bi.groups._nombresReparte = function () { deC++; return f.apply(this, arguments); }; } ok('G10_antes', B.bi.groups.memberName(D.id) === 'Sin nombre', B.bi.groups.memberName(D.id));
+  await sleep(1500); { const l = libreta(B); l.forEach((c) => { c.displayName = c.name; }); B.win.vaultSaveContacts(l); } nada(B); G1(B).nv = G1(B).nc = 1; delete G1(C).nc; delete G1(C).nn; let deC = 0; { const f = C.bi.groups._nombresReparte; C.bi.groups._nombresReparte = function () { deC++; return f.apply(this, arguments); }; } ok('G10_antes', B.bi.groups.nombreQueDice(D.id) === '', B.bi.groups.nombreQueDice(D.id));
   C.bi.groups._nombresUnaVez(); ok('G10_un_miembro', await espera(() => B.bi.groups.memberName(D.id) === 'Dora Ríos' && B.bi.groups.memberName(A.id) === 'Ana', 45000), [B.bi.groups.memberName(D.id), B.bi.groups.memberName(A.id)]); await espera(() => deC, 5000); await sleep(3000); ok('G10_una_vez', deC === 1 && G1(C).nc === 1, deC);
   // G9: C también es de antes; solo B tiene esta versión
   vieja(C); delete G1(A).nn; delete G1(C).nn; delete G1(D).nn; await sleep(500); nada(B); delete G1(B).nv; B.bi.groups._syncAt = new B.win.Map(); B.bi.groups._nombresUnaVez();
-  ok('G9_solo_uno_nuevo', await espera(() => B.bi.groups.memberName(D.id) === APODO && B.bi.groups.memberName(C.id) === 'Caro', 30000), [B.bi.groups.memberName(D.id), B.bi.groups.memberName(C.id)]);
+{ const ve = new Set(); for (let k = 0; k < 60; k++) { ve.add(B.bi.groups.memberName(D.id)); await sleep(200); } // A y C contestan con las tarjetas de antes, que llevan el nombre de su libreta; a D se le pregunta el suyo
+    ok('G9_no_el_de_la_libreta', !ve.has(APODO), Array.from(ve)); }
+  D.bi.groups.sendText(gid, 'aquí ando'); ok('G9_con_el_suyo', await espera(() => B.bi.groups.memberName(D.id) === 'Dora Ríos', 25000), B.bi.groups.memberName(D.id));
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5); if (r.errores.length) fallos.push('errores');
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK'; console.log('NOMBREFIRMADO ' + JSON.stringify(r));
