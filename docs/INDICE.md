@@ -1,11 +1,13 @@
 # Índice de documentos (creado 03-12-2026)
 
-> **Estado del documento:** VIGENTE · tipo: índice · al día 22-12, APK 3647. Al crear, cerrar o pasar a historia un documento, se cambia su fila aquí.
+> **Estado del documento:** VIGENTE · tipo: índice · al día 27-12, APK 3964 (filas nuevas y lo que manda hoy; las demás, del 22-12). Al crear, cerrar o pasar a historia un documento, se cambia su fila aquí.
 
 **Para qué (dueño 03-12):** saber de un vistazo qué documento manda para cada objetivo, si sigue vigente, cuánto va y qué prioridad
 tiene, sin abrirlos todos. **Cómo se lee:** se busca el objetivo y se abre solo el documento que manda. El estado vivo por área está en
 `docs/AREAS.md`; lo que no es código (tienda, lanzamiento, marca, negocio, legal), en el `TABLERO.md` del repositorio privado.
 Cada documento vigente lleva arriba una línea «Estado del documento» con lo mismo que su fila.
+
+**Lo que manda hoy (27-12):** qué falta y cuánto, `docs/CUENTA_PENDIENTES.md` · cada tarea, `docs/COLA_S.md` y `docs/COLA_F.md` · quién lleva qué, `docs/TRASPASO.md` · cómo se reparte y se sube, `docs/TANDAS.md` · candados puestos, `docs/CANDADOS.md` · lo que espera al dueño, `docs/ESPERAN_A_MAU_26-12.md` del privado. Historia, no se mantienen: APROBACIONES.md, INVESTIGACION.md, PLAN_3464.md, PROCESO_RECORTE.md, RECORTE_REGLAS_21-12.md, prompt_sucesora.md, traspaso_historia.md.
 
 **Tipo:** estado (foto de hoy) · reglas · diseño (cómo debe funcionar) · plan (escalones por hacer) · contrato (especificación para
 programar) · estudio/auditoría (foto de un día) · registro · historia. **Vigente:** ✅ manda · 📎 referencia (se consulta, no se mantiene)

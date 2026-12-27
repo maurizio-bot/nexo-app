@@ -1,7 +1,7 @@
-# Pendientes (cuenta única; la lleva coordinación) · corte 27-12 15:47 UTC, APK 3964
-Por hacer: **12** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **20**. El detalle de cada una, en COLA_S y COLA_F.
+# Pendientes (cuenta única; la lleva coordinación) · corte 27-12 21:45 UTC, APK 3964
+Por hacer: **13** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **21**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (8):** F-229 (contacto compartido sin clave) · F-230 (audio que nunca entra) · F-228 (invitación enviada a un grupo, con cancelar) · F-224 (pasar la cuenta sin huella) · F-225 (volver a usar el teléfono recuperado) · F-100 (segundo servicio) · F-107 · F-38 (ENCENDIDA en la 3948: se cierra cuando el dueño la pruebe)
+- **Mensajes, llamadas y caminos (9):** F-231 (botones de la videollamada; hecha, por salir) · F-229 (contacto compartido sin clave) · F-230 (audio que nunca entra) · F-228 (invitación enviada a un grupo, con cancelar) · F-224 (pasar la cuenta sin huella) y F-225 (volver a usar el teléfono recuperado): vistas por el dueño, en revisión rev/acac21b · F-100 (segundo servicio) · F-107 · F-38 (ENCENDIDA en la 3948: se cierra cuando el dueño la pruebe)
 - **Pantallas, medidas y textos (0)**
 - **Funciones nuevas, en marcha (8; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-106 · F-159 (guardar y llevar copias)
 
@@ -12,8 +12,7 @@ Por hacer: **12** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** ·
 8. **D-19 UWB en modo concierto (ENCENDIDO en la 3946; se cierra cuando el dueño lo pruebe en dos teléfonos):** en teléfonos que lo tienen, dirección y distancia más exactas para encontrarse.
 9. **D-20 Donaciones:** «Apoya a Nexbeat», una forma de aportar dinero; la decide el dueño.
 10. **F-39 Conexión satelital:** funcionar por satélite donde la compañía lo dé, mandando solo lo ligero.
-11. **F-104 Reportar:** avisar de un contacto o grupo abusivo; falta decidir a dónde llega y quién lo lee.
 12. **F-106 Misma cuenta en varios aparatos:** usarla en otro teléfono o en la computadora; por ahora solo estudio.
 16. **F-159 Guardar y llevar mensajes de otros:** los teléfonos que se cruzan llevan copias cerradas, sin poder leerlas, hasta el destinatario.
 17. **F-165 Buscar por correo:** encontrar a alguien por su correo, comprobado con Google; va implícito, no se pregunta.
-18. **F-166 Buscar por número:** igual, con el número que trae su SIM, unido a su correo.
+18. **F-166 Buscar por número:** igual, con el número que trae su SIM, unido a su correo. Las dos están programadas y APAGADAS: falta la consola de Google (dueño).
