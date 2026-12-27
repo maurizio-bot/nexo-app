@@ -17,6 +17,6 @@ object ConfirmaDormida {
     // de quién y qué mensaje se dejó a la app, y desde cuándo (solo en memoria)
     private val dejados = object : LinkedHashMap<String, Long>() { override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Long>?) = size > 200 }
     @Synchronized fun deja(nx: String, id: String, now: Long) { val k = nx.lowercase() + "|" + id; if (k !in dejados) dejados[k] = now }
-    /** Llega (de verdad, no el repaso propio) un mensaje entero: ¿ya se le había dejado a la app? */
-    @Synchronized fun copia(nx: String, id: String, now: Long) { val t = dejados[nx.lowercase() + "|" + id] ?: return; if (now - t >= VUELVE_MS) nota(nx, Que.VUELVE) }
+    /** Llega (de verdad, no el repaso propio) un mensaje entero: ¿ya se le había dejado a la app hace [VUELVE_MS]? */
+    @Synchronized fun copia(nx: String, id: String, now: Long): Boolean = (dejados[nx.lowercase() + "|" + id]?.let { now - it >= VUELVE_MS } == true).also { if (it) nota(nx, Que.VUELVE) }
 }
