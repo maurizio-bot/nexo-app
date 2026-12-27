@@ -65,7 +65,7 @@ const ID = /NX[0-9A-Z]{8}/i, logs = [];
     // T3: Carla, apagada
     await C.P.close(); nC.listeners = new Map(); await busca(A, C.id); const t3 = await nada(A, 20000); ok('T3_lo_dice', !!t3 && /Todavía no hay respuesta/.test(t3) && !ID.test(t3), t3); const m3 = await mal(); await foto(A, '2_no_contesta');
     ok('T3_mandar_igual', await toca(A, '#nx-id-sale .nx-bg-manda') === true); ok('T3_sale', !!(await hay(A, (x) => window.bleInterface._reqStore('nexo_req_out').some((q) => q.id === x), C.nx))); await sleep(500); await cierraPanel(A);
-    const f3 = await fila(A, C.nx); ok('T3_alguien_nuevo', !!f3 && /Alguien nuevo/.test(f3.t) && !ID.test(f3.t), f3); await foto(A, '3_esperando_sin_nombre');
+    const f3 = await fila(A, C.nx); ok('T3_silueta', await A.P.evaluate((x) => { const s = document.querySelector('.nx-enviada[data-id="' + x + '"] .nx-person-av svg'); return !!s && s.getBoundingClientRect().width > 15; }, C.nx)); ok('T3_alguien_nuevo', !!f3 && /Alguien nuevo/.test(f3.t) && !ID.test(f3.t), f3); await foto(A, '3_esperando_sin_nombre');
     await toca(A, '.nx-enviada[data-id="' + C.nx + '"]'); ok('T3_id_en_su_ficha', !!(await hay(A, (x) => { const e = document.querySelector('#nx-env-ficha'); return e && e.textContent.indexOf(x) >= 0; }, C.id, 3000))); await toca(A, '#nx-env-ficha button');
     C = await abre('C', nC, 'Carla Soto'); await online(C);
     ok('T3_cambia_sola', !!(await hay(A, (x) => { const f = document.querySelector('.nx-enviada[data-id="' + x + '"]'); return f && /Carla Soto/.test(f.textContent) && f.querySelector('.nx-person-av img') && f.querySelector('.nx-person-av img').getBoundingClientRect().width < 60; }, C.nx, 25000)), await fila(A, C.nx)); await foto(A, '4_esperando_con_nombre');
@@ -104,7 +104,7 @@ const ID = /NX[0-9A-Z]{8}/i, logs = [];
 
     // T8: sin nombre, y con otro que ya tiene su nombre
     await D.P.evaluate(() => { const bi = window.bleInterface; bi._reqSave('nexo_req_in', [{ id: 'nx0sin0001', name: '', at: Date.now(), sg: 1 }, { id: 'nx0luis001', name: 'Luis', at: Date.now(), sg: 1 }]); bi.renderContactsList(); bi.renderRequests(); });
-    const t8 = await D.P.evaluate(() => (document.querySelector('#ble-req-banner') || {}).textContent || ''); ok('T8_solicitudes', /Alguien nuevo/.test(t8) && /Luis/.test(t8) && !ID.test(t8), t8); await foto(D, '5_solicitudes');
+    const t8 = await D.P.evaluate(() => (document.querySelector('#ble-req-banner') || {}).textContent || ''); ok('T8_silueta', await D.P.evaluate(() => { const f = Array.from(document.querySelectorAll('#ble-req-banner .ble-req-row')), s = f.map((x) => [!!x.querySelector('.nx-person-av svg'), x.querySelector('.nx-person-av').textContent, !!x.querySelector('.ble-req-nameunv')].join()); return s.join('|') === 'true,,false|false,L,true'; })); ok('T8_solicitudes', /Alguien nuevo/.test(t8) && /Luis/.test(t8) && !ID.test(t8), t8); await foto(D, '5_solicitudes');
     ok('T10_medidas', m1.concat(m3).length === 0, m1.concat(m3)); ok('T11_registro', !/beto\.ruiz|12345678/.test(logs.join('\n')));
   } catch (e) { fallos.push('error: ' + String(e && e.stack || e).slice(0, 500)); } finally { await browser.close().catch(() => {}); }
   console.log('TARJETAID ' + JSON.stringify({ prueba: 'tarjetaid', fallos, r, resultado: fallos.length ? 'FALLA' : 'OK' })); if (fallos.length) console.log(logs.filter((l) => /FICHA|PAGEERROR|\[REQ\]/.test(l)).slice(-15).join('\n'));

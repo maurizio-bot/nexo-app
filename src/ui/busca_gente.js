@@ -185,7 +185,7 @@ export function fichaPon(self, panel) {
   }
   function pinta(f) {
     if (!va.env) di(''); sale.textContent = '';
-    var c = tarjetaPersona(limpiaNombre(f.nombre) || t('bg_sin_nombre', 'Sin nombre'), f.foto, [f.tel && parteNumero(f.tel), f.co && partePon(f.co + '…@…'), t('req_name_unv', 'Nombre sin comprobar')]);
+    var c = tarjetaPersona(nombreO(limpiaNombre(f.nombre)), f.foto, [f.tel && parteNumero(f.tel), f.co && partePon(f.co + '…@…'), limpiaNombre(f.nombre) && t('req_name_unv', 'Nombre sin comprobar')]);
     c.append(boton(), cierra()); sale.append(c); aLaVista();
   }
   function cierra() { var z = document.createElement('button'); z.className = 'nx-bg-b nx-bg-cierra'; z.textContent = t('close', 'Cerrar'); z.onclick = function() { quita(); di(''); }; return z; }

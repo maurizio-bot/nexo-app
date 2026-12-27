@@ -19,7 +19,7 @@ import { btOffAviso } from './bt_aviso.js'; // dueño 05-12: Bluetooth apagado a
 import { enviadasFilas } from './enviadas.js'; // F-94
 import { invitacionLlego, listaVacia } from './primeros.js'; // DOC2: invitación de un toque y lista vacía con tarjetas
 import { aroFila, aroConfirma, aroNeutro } from './aro_camino.js'; // F-3b: aro del camino en la foto
-import { personAvatar } from './person_avatar.js'; // 3140: el círculo de color de Contactos
+import { personAvatar, siluetaSi } from './person_avatar.js'; // 3140: el círculo de color de Contactos
 import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
 import { markMutedRow, muteMenuLabel, isMuted, openMuteSheet } from './chat_mute.js';
 import { sheetSvg, SHEET_ICONS } from './chat_sheet.js';
@@ -698,7 +698,7 @@ export const BLE_UI_METHODS = {
       });
       var avatar = document.createElement('div');
       avatar.className = 'ble-contact-avatar ' + gradClass;
-      avatar.textContent = initials;
+      avatar.textContent = initials; siluetaSi(avatar, nombreO(contact.name));
       if (contact.isNotas) notasAvatar(avatar);
       else if (!contact.isGroup) paintAvatar(avatar, uuid); // ronda 2765: foto de perfil
       else { var gph = window.NEXO_groupPhoto && window.NEXO_groupPhoto(uuid); if (gph) { avatar.style.backgroundImage = 'url("' + gph + '")'; avatar.style.backgroundSize = 'cover'; avatar.classList.add('nx-has-photo'); avatar.textContent = ''; } } // 22-11 (COLA 4b, G6): foto del grupo
