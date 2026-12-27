@@ -16,7 +16,8 @@ class TrozosDormida(
     private val luego: (ms: Long, f: () -> Unit) -> Unit,
     private val atiende: (Trozo) -> Unit,
     private val log: (msg: String) -> Unit,
-    private val now: () -> Long
+    private val now: () -> Long,
+    private val deLaApp: (Trozo) -> Unit = {} // F-217: contestó: es cosa suya
 ) {
     /** [entero]: no es un trozo sino un mensaje completo (F-173). */
     class Trozo(val link: String, val json: String, val info: BgInbox.Info, val sello: Boolean, val entero: Boolean = false)
@@ -43,7 +44,7 @@ class TrozosDormida(
     }
     @Synchronized private fun viva() {
         if (congelada) log("la app vuelve a correr: los trozos que lleguen son cosa suya")
-        congelada = false; preguntando = false; vivaAt = now(); suelta()
+        congelada = false; preguntando = false; vivaAt = now(); cola.forEach(deLaApp); suelta()
     }
     @Synchronized private fun vence(v: Int) {
         if (!preguntando || v != vuelta) return

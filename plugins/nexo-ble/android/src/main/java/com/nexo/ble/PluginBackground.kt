@@ -73,7 +73,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
     val trozo = TrozosBt.parece(json)
     if (info.kind == BgInbox.Kind.IGNORE) (deviceId ?: lanNx?.let { "lan:$it" })?.let { evidLlega(it, json) } // F-91
     if (info.msgId.isEmpty() && !trozo) return false
-    if (!sealOk(json, info)) { remLog("WARN", "BG", "Mensaje que dice ser de ${info.from} sin su sello de pareja: sin aviso ni ✓✓"); return false } // 2A (23-11)
+    if (!sealOk(json, info)) { remLog("WARN", "BG", "Mensaje que dice ser de ${info.from} sin su sello de pareja: sin aviso ni ✓✓"); ConfirmaDormida.nota(info.from, ConfirmaDormida.Que.SELLO); return false } // 2A (23-11)
     if (trozo) (deviceId ?: lanNx?.let { "lan:$it" })?.let { link -> // F-37 parte 2 y F-68: con la app congelada, guardado y confirmado sin ella
         trozoDormida(link, if (datos != null) TrozosBt.conDatos(json, datos) else json, info, sealGood(json, info))
     }
@@ -133,6 +133,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
 // F-65 (22-12): también lo que llega por Wi-Fi (deviceId «lan:<NEXO ID>», como lo nombra la app); antes se confirmaba sin guardar.
 internal fun NexoBlePlugin.frozenKeep(deviceId: String, json: String, info: BgInbox.Info): Boolean {
     val ok = try { inbox().add(deviceId, json) } catch (e: Exception) { false }
+    if (!ok) ConfirmaDormida.nota(info.from, ConfirmaDormida.Que.LLENO)
     if (!ok) remLog("WARN", "BG", "Buzón lleno: mensaje de ${info.from} con la app congelada sin guardar (sin ✓✓: el otro reintenta)")
     else frozenKept = true
     return ok
