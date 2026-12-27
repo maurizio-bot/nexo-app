@@ -20,6 +20,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Con internet lento, las fotos llegan antes.
 - Tu teléfono y tu correo ya no se muestran a tus contactos.
 - El juego de bloques ahora se llama Bloques.
+- En el modo concierto, si los dos teléfonos lo permiten, ves a cuántos metros está y hacia dónde.
 </es-419>
 <it-IT>
 - Riducendo una chiamata vedi un cronometro, e consuma meno batteria.
@@ -28,6 +29,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Con internet lento, le foto arrivano prima.
 - Il tuo telefono e la tua email non sono più mostrati ai contatti.
 - Il gioco dei blocchi ora si chiama Blocchi.
+- In modalità concerto, se entrambi i telefoni lo permettono, vedi a quanti metri è e in che direzione.
 </it-IT>
 <en-US>
 - When you minimize a call you see a timer, and it uses less battery.
@@ -36,6 +38,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - On slow internet, photos arrive sooner.
 - Your phone number and email are no longer shown to your contacts.
 - The block game is now called Blocks.
+- In concert mode, if both phones support it, you see how many meters away they are and which way.
 </en-US>
 <pt-BR>
 - Ao minimizar uma chamada você vê um cronômetro, e gasta menos bateria.
@@ -44,6 +47,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Com internet lenta, as fotos chegam antes.
 - Seu telefone e seu e-mail não aparecem mais para seus contatos.
 - O jogo de blocos agora se chama Blocos.
+- No modo show, se os dois celulares permitirem, você vê a quantos metros a pessoa está e para que lado.
 </pt-BR>
 <fr-FR>
 - En réduisant un appel, tu vois un chronomètre, et il consomme moins.
@@ -52,6 +56,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Avec un internet lent, les photos arrivent plus tôt.
 - Ton téléphone et ton e-mail ne sont plus montrés à tes contacts.
 - Le jeu de blocs s'appelle maintenant Blocs.
+- En mode concert, si les deux téléphones le permettent, tu vois à combien de mètres il est et dans quelle direction.
 </fr-FR>
 <!-- /APK -->
 
