@@ -92,7 +92,7 @@ async function formato() {
   r.B = dos(b.v, (x) => x.img_s >= 8 && x.p95 < 300 && x.perdidas <= 2 && x.binario > 50) && b.v.A.fotos + b.v.B.fotos === 0;
   r.D = dos(d.v, (x) => x.p95 < 600 && x.perdidas <= 2) && [['AB', 'A'], ['BA', 'B']].every(([k, q]) => d.v[k].img_s >= 5 || (d.v[q].no && d.v[k].img_s === 0));
   r.E = !e.error && e.apaga_s !== null && e.vuelve_s !== null && dos(e.solo_voz, (x) => x.img_s === 0 && x.escrituras > 10 && x.perdidas <= 5) && e.solo_voz.A.fotos + e.solo_voz.B.fotos === 0;
-  r.nota = e.nota; r.E = r.E && (e.nota || []).every((x) => x.split('solo voz').length === 2); // dicho una vez, no dos
+  r.nota = e.nota; r.E = r.E && (e.nota || []).every((x) => x.split('|').every((y) => y.split('solo voz').length === 2)); // una vez en cada letrero (hay dos: el que se ve sin imagen y el de encima del video)
   r.W = !w.error && dos(w.bt, (x) => x.img_s >= 5 && x.perdidas <= 5) && w.vuelve_wifi_s !== null;
   r.medidas = { B: corto(b.v), D: corto(d.v), D_no: d.v && [d.v.A.no, d.v.B.no], E: [e.apaga_s, e.vuelve_s, corto(e.solo_voz)], W: [corto(w.bt), w.vuelve_wifi_s], A: a.uno, M: m.uno };
   r.errores = [a, b, d, e, w, m].flatMap((x) => [x.error].concat(x.errores)).filter(Boolean).slice(0, 4);

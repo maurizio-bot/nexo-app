@@ -742,7 +742,7 @@ function _render(st) {
         // Ronda 2769: en videollamada los avisos van arriba; sin imagen del otro, debajo de su nombre el motivo
         var w = _warnText(cur, name);
         if (warnbar) warnbar.textContent = w;
-        note.textContent = el.classList.contains('nc-novideo') ? _peerVideoText(cur, _isBtLink(st.nx)) + (w ? ' · ' + w : '') : w;
+        var pv = el.classList.contains('nc-novideo') ? _peerVideoText(cur, _isBtLink(st.nx)) : ''; note.textContent = pv + (w && w !== pv ? (pv ? ' · ' : '') + w : ''); // lo mismo de los dos lados, una vez
       } else note.textContent = _warnText(cur, name) || (bridgeOf(_bi()) ? t('call_bridge_note', 'Unidas por tu teléfono: si cuelgas, termina para los dos') : '');
     };
     upd(); _tick = setInterval(upd, 1000);
