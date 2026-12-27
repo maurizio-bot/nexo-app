@@ -29,17 +29,18 @@ var MIRA_MS = 500, AUSENTE_MS = 1500;
 function _pantalla() {
   var mc = document.getElementById('messages-container');
   if (!mc || document.getElementById('nexo-lock')) return null;
-  var els = new Map(), ult = null, sinMaqueta = !document.documentElement.clientHeight, fondo = 0;
+  var els = new Map(), ult = null, sinMaqueta = !document.documentElement.clientHeight, fondo = 0, techo = 0;
   mc.querySelectorAll('.message[data-msg-id]').forEach(function(e) { if (!e.classList.contains('own')) { els.set(e.dataset.msgId, e); ult = e; } });
   if (!ult) return null;
   if (!sinMaqueta) {
     var c = mc.getBoundingClientRect(), barra = document.getElementById('input-area'), b = barra && barra.getBoundingClientRect(), x = c.left + c.width / 2;
     fondo = Math.min(c.bottom, b && b.height > 0 ? b.top : c.bottom); // la barra de escribir tapa el final
-    if (!(fondo > c.top)) return null;
+    techo = c.top; if (!(fondo > techo)) return null;
     if (typeof document.elementFromPoint === 'function' && ![0.2, 0.5, 0.8].some(function(k) { var h = document.elementFromPoint(x, c.top + (fondo - c.top) * k); return !!h && mc.contains(h); })) return null;
   }
-  var ve = function(e) { if (sinMaqueta) return true; var r = e.getBoundingClientRect(); return r.top + Math.min(r.height / 2, 60) <= fondo; };
-  return { abajo: ve(ult), ve: function(id) { var e = els.get(String(id).replace(/#cita$/, '')); return e ? ve(e) : undefined; }, alto: function(id) { var e = els.get(String(id).replace(/#cita$/, '')); return e ? Array.prototype.indexOf.call(mc.children, e) : -1; } };
+  var ve = function(e) { if (sinMaqueta) return true; var r = e.getBoundingClientRect(); return r.bottom - Math.min(r.height / 2, 40) <= fondo || (r.top <= techo + 4 && r.bottom >= fondo); }; // uno más alto que la pantalla: al verse su final o llenarla
+  var el = function(id) { return els.get(String(id).replace(/#cita$/, '')); };
+  return { abajo: ve(ult), ve: function(id) { var e = el(id); return e ? ve(e) : undefined; }, archivo: function(id) { var e = el(id); return !!e && !!e.querySelector('.file-attachment, .msg-content img, video, audio'); } };
 }
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -64,7 +65,7 @@ export class Notifier {
     this.hidePreview = opts.hidePreview || function() { return false; };
     this.muted = opts.muted || function() { return false; };   // 3219: chat silenciado (chat_mute.js): cuenta como no leído, sin aviso
     this.suave = opts.suave || function() {};  // F-202: con la app a la vista y sin usarse, un sonido leve
-    this.sendRead = opts.sendRead;             // (nexoId, msgId) => confirmación de leído
+    this.sendRead = opts.sendRead;             // (nexoId, msgId o varios, archivo) => confirmación de leído
     this.seen = new Map();                     // msgId de lo ya contado
     this.notified = new Set();                 // chats con notificación puesta
     this.unreadIds = new Map();                // chat → msgId sin leer (al abrirlo se confirma su lectura)
@@ -206,8 +207,7 @@ export class Notifier {
       vistos.forEach(function(id) { self._aus.delete(cid + '|' + id); self._mudos.delete(id); });
       if (quedan.length) this.unreadIds.set(cid, quedan); else this.unreadIds.delete(cid);
       this._saveUnreadSoon();
-      // el último primero: el que lo recibe marca con él todos los anteriores a la vez
-      if (p) vistos.map(function(id, i) { return [id, p.alto(id), i]; }).sort(function(a, b) { return b[1] - a[1] || b[2] - a[2]; }).forEach(function(x) { self.sendRead(cid, x[0]); });
+      this.sendRead(cid, vistos, p && p.archivo); // uno por tanda: el último vale por los anteriores
     }
     this._ciego = p ? 0 : (this._ciego || 0) + 1; // recién abierto aún no hay nada pintado: no es que quede sin verse
     if (vistos.length || (p ? !espera : this._ciego > 2)) this._cuenta(cid);

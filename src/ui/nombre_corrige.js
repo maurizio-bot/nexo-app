@@ -13,7 +13,7 @@ import { _getCurrentContactId } from './chat_format.js';
 import { _sendTextTo } from './send.js';
 import { isBlocked } from './bloqueo.js';
 import { vaultAppendMessage, vaultDeleteMessage } from '../vault/vault_manager.js';
-import { NAME_FIX_MS, limpiaNombre } from './display_name.js';
+import { NAME_FIX_MS, limpiaNombre, myDisplayName } from './display_name.js';
 
 var FILE = 'nexo_name_fix.json', NX_RE = /^nx[0-9a-z]{8}$/, TARDA_MS = 3 * 86400000; // lo que la app insiste como mucho con un aviso oculto (late_ts.js)
 var _st = null;          // { a, n, ts, to: [NEXO ID a los que aún no salió] }
@@ -74,6 +74,7 @@ export function nombreLlega(sender, act) {
   // queda el mío y solo se dice cómo se llama ahora.
   var antes = String(c.name || '').trim(), n = limpiaNombre(act.n), era = antes === String(act.a).trim();
   c.nomAt = now;
+  c.suyo = n; // F-221
   if (era) { c.name = n; if (String(c.displayName || '').trim() === antes) c.displayName = n; }
   _saveBLEContacts(l);
   var id = 'nom' + now.toString(36), txt = era ? t('name_fix_note', '✏️ Corrigió su nombre: antes «{a}», ahora «{b}».') : t('name_fix_note2', '✏️ Corrigió su nombre: ahora «{b}».');
@@ -85,6 +86,18 @@ export function nombreLlega(sender, act) {
   if (abierto) { var el = document.getElementById('chat-contact-name'); if (el) el.value = c.name; }
   var bi = window.bleInterface; if (bi && typeof bi.renderContactsList === 'function') bi.renderContactsList();
   console.log('[NOMBRE] ' + nx + ' corrigió su nombre'); // i18n-ok: registro, sin el nombre
+}
+
+// F-221: el nombre que un contacto se puso, cuando no me consta (quien lo mete en un grupo lo manda con el cambio). Oculto y cifrado, como mucho uno
+// por minuto y contacto; se lo contesta su app sin que él haga nada: el mismo nombre que ya ven sus contactos
+var _pedi = new Map(), _di = new Map(), PEDIR_MS = 60000;
+function _toca(m, nx) { var a = Date.now(); if (a - (m.get(nx) || 0) < PEDIR_MS) return false; m.set(nx, a); return true; }
+function _oculta(nx, act) { var id = _sendTextTo(nx, JSON.stringify(Object.assign({ type: 'nexo_act' }, act)), '', true); if (id) _ids.set(id, nx); }
+export function nombrePide(nx) { nx = _normId(nx); if (NX_RE.test(nx) && !isBlocked(nx) && _toca(_pedi, nx)) _oculta(nx, { act: 'nmq' }); }
+export function nombrePedido(sender, act) {
+  var nx = _normId(sender), bi = window.bleInterface; if (!NX_RE.test(nx) || isBlocked(nx)) return;
+  if (act.act === 'nmr') { if (typeof act.n === 'string' && bi && typeof bi._notePeerName === 'function') bi._notePeerName(nx, act.n); return; }
+  if (myDisplayName() && _getBLEContacts().some(function(c) { return _id(c) === nx; }) && _toca(_di, nx)) _oculta(nx, { act: 'nmr', n: myDisplayName() });
 }
 
 if (typeof window !== 'undefined') { // pruebas

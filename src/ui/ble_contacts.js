@@ -149,6 +149,7 @@ export const BLE_CONTACT_METHODS = {
         online: false, unreadCount: 0, lastMessage: '', isNewShared: !(opts && opts.quiet), sharedBy: _normId(sharedBy) || null,
         publicKey: pk, ss: pk && c.ss ? 1 : undefined, // v6.11.1: así el primer mensaje ya puede ir sellado
         nt: pk && c.nt ? 1 : undefined, // v6.13.0: y por internet
+        suyo: !_normId(sharedBy) && c.name ? name : undefined, nomT: _normId(sharedBy) && opts && opts.quiet && c.name ? name : undefined, // F-221: lo dijo él (su solicitud) · lo trajo un miembro del grupo
         s9: pk && _normId(sharedBy) ? undefined : 1, // 23-12: agregado por internet (solicitud, invitación, «te escribió») o en una tarjeta sin clave: el chat dice que falta verificarlo (near_proof.js); no frena nada
         pkHearsay: (pk && _normId(sharedBy)) ? 1 : undefined // H3 (07-11): clave «de oídas» (tarjeta/grupo) → sin verificar hasta contacto directo o número de seguridad
       });

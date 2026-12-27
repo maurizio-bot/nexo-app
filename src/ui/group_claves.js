@@ -13,10 +13,11 @@
  *    paquete del protocolo 2 lo comprueba e2e_ratchet (certificado por esa clave). Queda «de oídas» (pkHearsay): no vale para un salto de
  *    estado del grupo. Una clave ya guardada no se cambia.
  */
-import { _failStatus, _getBLEContacts, _hydrateAttachments, _isResendable, _netHeld, nexoIdMatchesPk } from './ble_helpers.js';
+import { _failStatus, _getBLEContacts, _saveBLEContacts, _hydrateAttachments, _isResendable, _netHeld, nexoIdMatchesPk } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
 import { parseGroupEnvelope } from './groups.js';
-import { gsVerify } from './group_state.js';
+import { gsVerify, gsCan, gsNomBytes, gsNomVerify, gsSigToB64 } from './group_state.js';
+import { corta } from './corta.js'; import { e2eSign } from '../vault/e2e_crypto.js'; import { myDisplayName } from './display_name.js'; import { nombrePide } from './nombre_corrige.js'; // F-221
 import { vencido } from '../core/late_ts.js';
 import { ratchetCanEncrypt, ratchetInit } from '../vault/e2e_ratchet.js';
 
@@ -317,3 +318,83 @@ export var groupTarjetasMethods = {
     return this.firmoCon(nx, k) >= 0 || this._vivos().some(function(g) { return self._isMember(g, nx) && self.isAdminOf(g.id, por); });
   }
 };
+
+/**
+ * F-221 (dueño 27-12: «una vez que alguien, el que sea del grupo, agrega a una persona al grupo, en primero debe de aparecer con su nombre. Y eso lo
+ * tienen que ver todos»): LOS NOMBRES DE LOS MIEMBROS. Quien crea el grupo o agrega a alguien manda, firmados y junto al cambio, los nombres de TODOS
+ * los que están (nn = { g, by, t, m: { NEXO ID: nombre }, sg }); quien reenvía el estado los reenvía con él. Son los que cada quien dice tener,
+ * nunca el que yo le puse. Vale el de quien puede agregar y solo para quien aún no tenía: nadie le cambia el nombre a otro. Lo que la persona
+ * dice de sí misma (env.u, g.nom) manda siempre sobre esto (g.nomA). Se mezcla en Groups.prototype.
+ */
+var NOM_ESPERA_MS = 2500, NOM_UNA_MS = 30000; // lo que se espera el nombre que falta antes de mandar el cambio · tras abrir, lo de los grupos de antes
+function _nomLimpia(x) { var s = typeof x === 'string' ? corta(x.replace(/[\u0000-\u001f<>@]/g, '').trim(), 40) : ''; return NX_RE.test(s.toLowerCase()) ? '' : s; }
+export var groupNombresMethods = {
+  _sinNombre(l) { var self = this, me = this._me(); return l.map(_nid).filter(function(nx) { return nx !== me && !self.nombreQueDice(nx); }); },
+  // Antes de meter a alguien: a los contactos cuyo nombre no me consta se les pide, y se espera un momento. null = no falta ninguno
+  _nombresEspera(g, l) {
+    var self = this, faltan = this._sinNombre(l), t0 = Date.now(), pide = faltan.filter(function(nx) { return _contacto(nx); });
+    if (!faltan.length) return null;
+    g.nf = faltan; pide.forEach(function(nx) { nombrePide(nx); }); // nf: al saberse, se reparte (_nombreLlego)
+    if (!pide.length) return null;
+    return new Promise(function(ok) { (function mira() { if (!self._sinNombre(pide).length || Date.now() - t0 >= NOM_ESPERA_MS) ok(); else setTimeout(mira, 100); })(); });
+  },
+  // Los nombres que sé de los miembros del estado `s`, firmados por mí; si no puedo agregar, los últimos que me llegaron
+  _nombresFirma(g, s) {
+    var self = this, me = this._me(), m = {};
+    if (!s || !gsCan(s, me, 'add')) return Promise.resolve(g.nn);
+    s.m.forEach(function(nx) { var n = _nomLimpia(nx === me ? myDisplayName() : self.nombreQueDice(nx)); if (n) m[nx] = n; });
+    if (!Object.keys(m).length) return Promise.resolve(g.nn);
+    var r = { g: g.id, by: me, t: Date.now(), m: m };
+    return Promise.resolve(e2eSign(gsNomBytes(r))).then(function(sig) { if (sig && sig.length === 64) { r.sg = gsSigToB64(sig); g.nn = r; } return g.nn; }).catch(function() { return g.nn; });
+  },
+  // Llegan nombres (this._nnVa, del sobre que se está mirando). entro: acabo de entrar, y la clave de quien firma puede venir en ese sobre
+  _nombresToma(g, entro) {
+    var self = this, r = this._nnVa, s = g && this.state(g.id), me = this._me();
+    if (!r || typeof r !== 'object' || !s || _nid(r.g) !== g.id || !r.m || typeof r.m !== 'object' || typeof r.by !== 'string' || (g.nn && g.nn.sg === r.sg)) return;
+    if (r.by === me || s.m.indexOf(r.by) < 0 || !gsCan(s, r.by, 'add') || !gsNomVerify(r, this._keyOf(r.by, entro))) { if (r.by !== me) console.warn('[GROUP] Nombres de ' + g.id + ' firmados por ' + r.by + ': no valen'); return; } // i18n-ok: registro
+    var de = function(x) { return x ? s.m.filter(function(nx) { return _nomLimpia(x.m[nx]); }).length : 0; }, a = g.nomA = g.nomA || {}, n = 0;
+    s.m.forEach(function(nx) { var x = _nomLimpia(r.m[nx]); if (nx === me || !x || a[nx]) return; a[nx] = x; n++; self._nombrePon(nx, x); });
+    if (de(r) >= de(g.nn)) g.nn = { g: g.id, by: r.by, t: r.t, m: r.m, sg: r.sg };
+    if (n) { console.log('[GROUP] ' + g.id + ': ' + n + ' nombre(s) de miembros, de ' + r.by); this._save(); } // i18n-ok: registro
+  },
+  // El que entró en mi libreta sin nombre (con la tarjeta de un miembro) toma este; si él dice otro después, se cambia (ble_send._notePeerName)
+  _nombrePon(nx, n) {
+    var l = _getBLEContacts() || [], c = l.find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
+    if (c && (!c.name || NX_RE.test(_nid(c.name)))) { c.name = c.nomT = n; _saveBLEContacts(l); if (this.ble && typeof this.ble.renderContactsList === 'function') this.ble.renderContactsList(); }
+    if (typeof this._repintaNombre === 'function') this._repintaNombre(nx);
+  },
+  // Se supo el nombre de alguien que metí sin él: a los demás, una vez y juntos
+  _nombreLlego(nx) {
+    var self = this; nx = _nid(nx);
+    this._vivos().forEach(function(g) {
+      if (!g.nf || g.nf.indexOf(nx) < 0) return;
+      g.nf = self._sinNombre(g.nf); if (!g.nf.length) delete g.nf;
+      self._nomT = self._nomT || {}; clearTimeout(self._nomT[g.id]); self._nomT[g.id] = setTimeout(function() { self._nombresReparte(g); }, 1500);
+    });
+  },
+  _nombresReparte(g, a) {
+    var self = this, me = this._me(), s = this.state(g.id), to = a ? [a] : ((s && s.m) || []).filter(function(x) { return x !== me; });
+    return this._nombresFirma(g, s).then(function(nn) { self._save(); if (to.length) self.sendText(g.id, _ctl(), null, null, to, null, nn ? { nn: nn } : { nv: 1 }); }); // (con extra: también donde solo escriben los administradores)
+  },
+  // Me falta el nombre de alguien (me llegó el cambio por quien no los tiene): se le piden, con el estado, a quien puede tenerlos
+  _nombresPide(g) {
+    var self = this; if (this._nomP && this._nomP[g.id]) return;
+    (this._nomP = this._nomP || {})[g.id] = setTimeout(function() {
+      delete self._nomP[g.id]; var s = g.s, me = self._me();
+      if (!s || g.left || g.kicked || !self._sinNombre(s.m).length) return;
+      var q = [g.nn && g.nn.by, s.by].concat(s.ad, s.m).filter(function(x, i, l) { return x && x !== me && l.indexOf(x) === i && s.m.indexOf(x) >= 0 && self._conClave(x); })[0]; if (q) self._askState(g.id, q);
+    }, 6000);
+  },
+  // Grupos de antes, sin nombres: una vez por grupo, espaciados, cada quien manda el suyo (env.u) y los administradores los que tienen
+  _nombresUnaVez() {
+    var self = this, i = 0, ms = Number(window.NEXO_GNOM_MS) || NOM_UNA_MS;
+    setTimeout(function va() {
+      var g = self._vivos().filter(function(x) { return !x.nv; })[0]; if (!g) { self._vivos().forEach(function(x) { if (x.s && self._sinNombre(x.s.m).length) self._nombresPide(x); }); return; }
+      if (!self._me() || !myDisplayName()) { if (++i < 20) setTimeout(va, ms); return; }
+      g.nv = 1; var p; if (self.isAdminOf(g.id, self._me())) p = self._nombresReparte(g); else { self._save(); self.sendText(g.id, _ctl(), null, null, g.members.filter(function(x) { return x !== self._me(); }), null, { nv: 1 }); }
+      Promise.resolve(p).catch(function() {}).then(function() { setTimeout(va, ms / 6); });
+    }, ms * (1 + Math.random()));
+  }
+};
+
+if (typeof window !== 'undefined') window.NEXO_firmaNombres = function(r) { return Promise.resolve(e2eSign(gsNomBytes(r))).then(function(sig) { r.sg = gsSigToB64(sig); return r; }); }; // pruebas
