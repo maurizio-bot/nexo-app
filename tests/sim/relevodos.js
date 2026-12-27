@@ -2,7 +2,8 @@
 // NetBg: pide las etiquetas de netBgConfig, guarda lo que llega y avisa) empieza a oír, y la app suelta sus conexiones mientras A no deja de escribir:
 //  T1 la app soltó: 0 conexiones suyas con B oculta;  T2 los textos mandados antes, durante y después del cambio llegan UNA vez y A ve sus ✓✓;
 //  T3 con las conexiones ya sueltas, un texto y un archivo entran en B sin abrir la app;  T4 el teléfono deja de oír → la app vuelve a escuchar en
-//  segundos y el texto siguiente llega. Uso: node zona.js relevodos.js   ·   Medir (no es prueba): RELEVODOS_MIDE=antes|despues
+//  segundos y el texto siguiente llega;  T5 en 35 s de calma no reabre por nada (ni por el anuncio de rutas vacío, cada 30 s) ni da por caído al
+//  contacto. Uso: node zona.js relevodos.js   ·   Medir (no es prueba): RELEVODOS_MIDE=antes|despues
 'use strict';
 const fs = require('fs'), path = require('path'), WebSocket = require('ws');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
@@ -17,7 +18,7 @@ const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubb
 
 // El oyente del teléfono de B
 class Escucha {
-  constructor(nat, urls) { this.nat = nat; this.urls = urls; this.ws = new Map(); this.listos = new Set(); this.suelta = false; this.corre = false; this.vistos = new Set(); }
+  constructor(nat, urls) { this.nat = nat; this.urls = urls; this.ws = new Map(); this.listos = new Set(); this.suelta = false; this.corre = false; this.vistos = new Set(); this.hasta = {}; }
   async etiquetas() {
     const d = path.join(__dirname, '.deps/node_modules'), i = (f) => import(require('url').pathToFileURL(path.join(d, f)).href);
     const { schnorr } = await i('@noble/curves/secp256k1.js'), { sha256 } = await i('@noble/hashes/sha2.js'), { hmac } = await i('@noble/hashes/hmac.js'), { hexToBytes, bytesToHex } = await i('@noble/hashes/utils.js');
@@ -35,7 +36,7 @@ class Escucha {
     for (const u of this.urls) {
       const ws = new WebSocket(u + '?p=tel'); this.ws.set(u, ws);
       ws.on('open', () => ws.send(JSON.stringify(['REQ', 'nexobg', { kinds: [1059], '#p': tags, since: desde }])));
-      ws.on('message', (m) => { const j = JSON.parse(String(m)); if (j[0] === 'EOSE') { this.listos.add(u); this.dice(); } if (j[0] === 'EVENT') this.guarda(j[2]); });
+      ws.on('message', (m) => { const j = JSON.parse(String(m)); this.hasta[u + '?p=B'] = Date.now(); if (j[0] === 'EOSE') { this.listos.add(u); this.dice(); } if (j[0] === 'EVENT') this.guarda(j[2]); });
       ws.on('close', () => { if (this.listos.delete(u)) this.dice(); }); ws.on('error', () => {});
     }
   }
@@ -63,6 +64,7 @@ class Escucha {
     const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), { url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(), pretendToBeVisual: true, virtualConsole: vc, beforeParse(win) {
       win.NEXO_NET_RELAYS = urls.map((u) => con(u, name)); win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); const pl = native.plugin();
       if (name === 'B' && MIDE !== 'antes') pl.netBgEscucha = async (a) => { tel.suelta = !!(a && a.suelta) && tel.corre; return tel.estado(); };
+      if (name === 'B') { const da = pl.netBgDrain; pl.netBgDrain = async (a) => Object.assign(await da(a), { oido: Object.assign({}, tel.hasta) }); } // F-215: hasta dónde oyó cada relé
       win.Capacitor = { Plugins: { NexoBLE: pl } }; win.HTMLElement.prototype.scrollTo = function () {};
       if (!MIDE) { const st = win.setTimeout; win.setTimeout = function (f, ms, ...a) { return st.call(win, f, ms === 30000 && /_oidaSuelta/.test(String(f)) ? 1500 : ms, ...a); }; } // el plazo de calma, corto
     } });
@@ -98,6 +100,9 @@ class Escucha {
   for (let i = 0; i < 14; i++) { const t = 'cambio ' + i; textos.push(t); escribe(A, t); if (i === 2) await tel.arranca(); await sleep(350); }
   r.T2_llegan_s = await espera(() => llegan(textos), 20000); r.T2_vv_s = await espera(() => conVV(textos), 30000);
   r.T1_suelta = !!(await espera(() => viva.app.size === 0, 20000)) && !!net._oida; clearInterval(mira); r.veces_a_cero = cero > 0;
+  // el primer anuncio de rutas tras quedarse sin Bluetooth sí sale (y reabre una vez): se espera a que haya salido
+  r.anunciado_s = await espera(() => { const y = B.win.bleInterface, m = (y.relay || {})._adNet; return m && m.size > 0 && Array.from(m.values()).every((x) => !x.n && x.at > 0 && /^net/i.test(x.dev)); }, 45000); await sleep(500); await espera(() => viva.app.size === 0, 20000);
+  const n5 = logs.length, reabre = () => logs.slice(n5).filter((l) => /\[B\].*(La app vuelve a escuchar|caído|→ninguno)/.test(l)); await sleep(32000); r.T5_calma = reabre().map((l) => l.slice(0, 160));
   r.T3_pasos = []; const eraSuelta = viva.app.size === 0; escribe(A, 'con la app suelta'); r.T3_pasos.push(eraSuelta, await espera(() => llegan(['con la app suelta']), 10000), await espera(() => conVV(['con la app suelta']), 15000));
   await espera(() => viva.app.size === 0, 20000); r.T3_pasos.push(viva.app.size === 0);
   const datos = Buffer.alloc(120000, 7); click(A.win, A.win.document.querySelector('.attach-menu-item[data-type="file"]')); const f = Array.from(A.win.document.querySelectorAll('input[type=file]')).pop();
@@ -105,6 +110,6 @@ class Escucha {
   r.T3_pasos.push(await espera(async () => (await enB()).some((x) => x.attachmentType === 'file' && (x.attachmentRef || x.attachmentPayload)), 40000), B.win.document.visibilityState === 'hidden');
   const s4 = await espera(() => viva.app.size === 0, 20000); tel.para(); r.T4_reabre_s = await espera(() => net._openCount() === 3, 10000); escribe(A, 'sin el telefono'); r.T4_pasos = [!!s4, !!r.T4_reabre_s, await espera(() => llegan(['sin el telefono']), 15000)];
   const v = await enB(), todos = textos.concat(['con la app suelta', 'sin el telefono']); r.una_vez = todos.every((t) => v.filter((x) => String(x.content).trim() === t).length === 1);
-  const ok = r.T1_suelta && r.T2_llegan_s && r.T2_vv_s && r.una_vez && r.T3_pasos.every(Boolean) && r.T4_pasos.every(Boolean);
+  const ok = r.T1_suelta && r.T2_llegan_s && r.T2_vv_s && r.una_vez && r.T3_pasos.every(Boolean) && r.T4_pasos.every(Boolean) && !r.T5_calma.length;
   r.resultado = ok ? 'OK' : 'FALLO'; console.log('RELEVODOS ' + JSON.stringify(r)); fs.writeFileSync(SAL, logs.join('\n')); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('RELEVODOS ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); fs.writeFileSync(SAL, logs.join('\n')); process.exit(1); });

@@ -602,7 +602,7 @@ CalidadLive.prototype.tick = function(now) {
       if (f.carril === 'net' && !conNet[f.nx]) { self._anotar(f.nx, 'net', { caido: true }, now); self.c.olvidar(f.nx, 'net'); self._recalc(f.nx); }
     });
   } catch (e) {}
-  this._vigilarCamino(now);
+  if (!(ble.net && ble.net._oida)) this._vigilarCamino(now); // F-212: con las conexiones sueltas no hay cambio de camino que contar
   if (now - this._resumenAt >= RESUMEN_MS) {
     this._resumenAt = now;
     var f = this.c.foto();

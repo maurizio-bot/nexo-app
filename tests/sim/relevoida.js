@@ -92,6 +92,13 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
     const cub = await ap('ui/group_sobre.js', '_sobreCubiertos', { ble: { net: c.net }, _sobreOn: () => true, _skMine: () => ({ i: 'k1' }) }, { gv: { nxb0000002: 1 }, skOk: { nxb0000002: 'k1' } }, ['nxb0000002']);
     r.S12_pasos = [sl, !!sub, s2, baja, s3, copia, s4, pidio === 1, cub.length === 1]; return r.S12_pasos.every(Boolean);
   });
-  const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
+  // S13: el anuncio de rutas que ya se le dio no reabre: vacío, nunca; con alguien cerca, cada 5 min; si cambia, en el acto
+  await caso('S13', async (c) => {
+    const m = Object.values(await importSrc('ui/ble_relay_rutas.js')).find((x) => x && typeof (x.prototype || x)._adToca === 'function'), f = (m.prototype || m)._adToca, x = 'nxb0000002';
+    c.net.charlaCon = () => true; const y = { neighbors: new Map([[x, 'net:' + x]]), _adLargo: new Set([x]), ble: { net: c.net } }, va = (r, hace) => { if (hace) y._adNet.get(x).at -= hace; return f.call(y, x, 'net:' + x, true, r, [], []); };
+    va({}); va({}, 30000); const antes = va({}, 30000), s = await c.suelto();
+    r.S13_pasos = [antes, s, !va({}, 30000), !va({}, 900000), va({ nxc0000003: 1 }), !va({ nxc0000003: 1 }, 100000), va({ nxc0000003: 1 }, 300000), va({}), c.net.reconnecting()]; return r.S13_pasos.every(Boolean);
+  });
+  const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
   console.log = olog; console.log('RELEVOIDA ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
 })().catch((e) => { process.stdout.write('RELEVOIDA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) }) + '\n'); process.exit(1); });

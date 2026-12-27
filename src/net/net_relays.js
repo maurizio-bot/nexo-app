@@ -237,7 +237,7 @@ export const netRelays = {
     return tot;
   },
   /** ¿Se está esperando a que vuelvan los relés tras perderlos todos? (calidad_live no da a nadie por caído mientras tanto) */
-  reconnecting() { return !!this._downT; },
+  reconnecting() { return !!this._downT || this._oidaAun(); }, // F-212: sueltas no es caídas: escucha el teléfono
   _peersDown() {
     var self = this;
     self.peers.forEach(function(p, nx) {
