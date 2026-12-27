@@ -64,6 +64,8 @@ export async function unsealToken(env, sealed) {
 // El boleto viaja DENTRO del sobre cifrado de la pareja, como el sello. Aquí se abre el sello (el token real), se recalcula k y se
 // comprueba la firma y la caducidad (como mucho TICKET_MAX_S por delante: nada de boletos eternos). Al BORRAR un contacto, su teléfono
 // manda { revoke: <sello>, cid, ep, m } (m = HMAC(k, 'nexo-wake-r2|cid|ep')): desde ahí los boletos de ese cid con época < ep no valen.
+// «Borrar mis datos de internet» (27-12): { borra: <sello>, ts, m } (m = HMAC(k, 'nexo-wake-b1|ts'), ts en segundos) borra el toque guardado de
+// ese teléfono. Los retirados y los topes NO se borran (volverían a valer boletos retirados): vencen solos.
 // La lista de retirados y el tope antiabuso viven en un Durable Object (WakeGuard, uno por token), compartido por todas las copias del
 // servicio; si el binding WAKE_GUARD no existe aún, se cae al tope en memoria (como antes) y la retirada solo dura lo que la copia viva.
 // Transición: el s1 y el token crudo se siguen aceptando; ONLY_TICKETS = "1" rechaza todo lo que no sea boleto (ver wrangler.toml).
@@ -125,6 +127,7 @@ export async function guardOp(store, op, now) {
     if (!cur || op.ep > cur.ep) await store.put('rv:' + op.cid, { ep: op.ep, until: now + TICKET_MAX_S * 1000 });
     return { ok: true };
   }
+  if (op.op === 'borra') { await store.delete('p'); return { ok: true }; }
   if (op.cid) {
     const rv = await store.get('rv:' + op.cid);
     if (rv && rv.until > now && op.ep < rv.ep) return { ok: false, why: 'retirado' };
@@ -249,6 +252,7 @@ async function guard(env, tok, op) {
     } catch (e) { if (op.kind !== 'wake') throw e; } // F-161: sin cupo del día en el objeto, el toque sale con el tope en memoria: antes se perdía
   }
   if (op.op === 'revoke') { const k = tok + '|' + op.cid; if (!(memRevoked.get(k) >= op.ep)) memRevoked.set(k, op.ep); return { ok: true }; }
+  if (op.op === 'borra') return { ok: true }; // en memoria no se guarda ningún toque
   if (op.cid && op.ep < (memRevoked.get(tok + '|' + op.cid) || 0)) return { ok: false, why: 'retirado' };
   return rateLimitedMem((op.kind === 'seal' ? 'seal:' : '') + tok + '|' + (op.cid || '')) || (op.kind === 'wake' && rateLimitedMem('tel:' + tok, MAX_TEL)) ? { ok: false, why: 'tope' } : { ok: true, n: Date.now() };
 }
@@ -481,9 +485,9 @@ export class WakeGuard {
       if (op.t === 'pide' || op.t === 'anota') await programaLimpieza(st, Date.now()); // solo el objeto del teléfono; el de todos, no
       return Response.json(t);
     }
-    const r = await guardOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op);
+    const r = await guardOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v), delete: (k) => st.delete(k) }, op);
     if (op.tok && (r.ok || r.why === 'tope')) r.guarda = await guardaToque(st, this.env, op.tok, Date.now(), !r.ok, this.vuela);
-    if (!r.guarda) await programaLimpieza(st, Date.now(), r.ok && op.op !== 'revoke'); // con guardado ya hay alarma
+    if (!r.guarda) await programaLimpieza(st, Date.now(), r.ok && !op.op); // con guardado ya hay alarma
     return Response.json(r);
   }
 }
@@ -595,6 +599,14 @@ export default {
         await guard(env, tok, { op: 'revoke', cid, ep });
         anota('revoke');
         return reply({ ok: true });
+      }
+      if (body.borra !== undefined) {
+        const tok = await unsealToken(env, String(body.borra || '')), ts = Number(body.ts), k = tok && validToken(tok) ? await phoneKey(env, tok) : null;
+        if (!k || !Number.isInteger(ts) || !sameStr(String(body.m || ''), await macOf(k, 'nexo-wake-b1|' + ts))) return reply({ error: 'petición no válida' }, { status: 403 });
+        const ahora = Math.floor(Date.now() / 1000);
+        if (Math.abs(ts - ahora) > TURN_SKEW_S) return reply({ error: 'hora', ahora }, { status: 403 });
+        const r = await guard(env, tok, { op: 'borra' });
+        return r.ok ? reply({ ok: true, borrado: true }) : reply({ error: 'interno' }, { status: 500 });
       }
       let to = String(body.to || '').trim(), tk = null;
       const tipo = to.startsWith(TICKET_PREFIX) ? 's2' : to.startsWith(SEAL_PREFIX) ? 's1' : 'crudo';
