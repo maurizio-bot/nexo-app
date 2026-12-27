@@ -43,6 +43,7 @@ import { crearVq, VQ_NIVELES } from './call_video_q.js'; // F20: calidad de víd
 import { CHICO_LADO } from './call_chico.js'; // F-141
 import { readPower } from './call_power.js';
 import { chipPregunta, chipEnc, chipDec, chipMedida, crearChip } from './call_chip.js'; // F-210: vídeo por el chip (H.264)
+import { crearCuadro } from './call_cuadro.js'; // F-210: la imagen de la cámara, directa al codificador
 var VW = 320, VH = 240, FPS = 15;
 var VLONG = 480;                               // ronda 2772: lado largo de la imagen que se manda (la otra, según la cámara)
 var RATE = 48000;
@@ -505,7 +506,7 @@ export function createCallMedia(opts) {
     var k = Math.min(1, lim / Math.max(sw, sh)), m16 = vChip && !normal && chipMedida(sw, sh, lim); if (m16) return m16;
     return { w: Math.max(2, Math.round(sw * k / 2) * 2), h: Math.max(2, Math.round(sh * k / 2) * 2) };
   }
-  var vChico = false;
+  var vChico = false, cuadro = crearCuadro(); // F-210: la imagen de la cámara, sin pasar por el lienzo
   var vFps = FPS, vLado = 0; // F20: fps y lado largo del nivel de calidad de ahora
   var vq = crearVq(function(n, que) { // F20: «degrada» / «recupera»: nuevo ritmo y codificador (con imagen completa); la voz no se toca
     vFps = VQ_NIVELES[n].fps; vLado = VQ_NIVELES[n].lado;
@@ -526,7 +527,7 @@ export function createCallMedia(opts) {
         vstats.sent++; vstats.bytes += b.length; if (b[0] & 1) vstats.keys++; chip.saleTx(h264, b.length);
         if (opts.onVideoPacket) opts.onVideoPacket(b);
       },
-      error: function(e) { if (me === venc) { if (h264) chip.fallaTx((e && e.message) || 'error'); vstats.encErr++; if (vstats.encErr <= 5) console.warn('[CALL] Vídeo (codificar): ' + (e && e.message) + ': se rehace'); } }
+      error: function(e) { if (me === venc) { cuadro.falla(); if (h264) chip.fallaTx((e && e.message) || 'error'); vstats.encErr++; if (vstats.encErr <= 5) console.warn('[CALL] Vídeo (codificar): ' + (e && e.message) + ': se rehace'); } }
     });
     var w = vcanvas ? vcanvas.width : VW, h = vcanvas ? vcanvas.height : VH;
     var nz = h264 ? sendSize(true) : null;
@@ -551,8 +552,7 @@ export function createCallMedia(opts) {
     if (sz.w !== vcanvas.width || sz.h !== vcanvas.height) { vcanvas.width = sz.w; vcanvas.height = sz.h; makeEncoder(); return; }
     var f = null;
     try {
-      vctx.drawImage(localV, 0, 0, vcanvas.width, vcanvas.height);
-      f = new window.VideoFrame(vcanvas, { timestamp: Math.round(vN * 1e6 / vFps) }); if (vChip) chip.entraTx(Date.now());
+      f = cuadro.toma(localV, vcanvas, vctx, Math.round(vN * 1e6 / vFps), vChip); if (vChip) chip.entraTx(Date.now());
       venc.encode(f, { keyFrame: forceKey || vN % (vFps * 5) === 0 }); vN++; forceKey = false; // ronda 2772: completa cada 5 s
       lastFrameAt = Date.now(); vstats.frames++;
     } catch (e) {}
