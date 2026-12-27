@@ -253,7 +253,7 @@ function _paint() {
   var now = Date.now();
   if (now >= st.until) { closeFind(); return; }
   var i = nearInfo(st.nx, now), rl = locOf(st.nx, now);
-  uwbTick(st.nx, st.g, i.level >= 0); // D-19 (apagado: no hace nada)
+  uwbTick(st.nx, st.g, i.level >= 0); // D-19 (sin el chip o sin permiso, no hace nada)
   var u = uwbNow(st.nx);
   // su ubicación llegó: también hace falta la mía (distancia y flecha); sin ella, el GPS no se enciende
   if (rl && !st.stopGeo) st.stopGeo = geoWatch(function(me) { if (_st === st) { st.me = me; st.geoErr = ''; } }, function(e) { if (_st === st) st.geoErr = e; });

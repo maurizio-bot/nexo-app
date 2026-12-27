@@ -8,7 +8,8 @@
 import re, sys, zipfile
 
 QUITADOS = ['android.permission.REQUEST_INSTALL_PACKAGES', 'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
-            'android.permission.FOREGROUND_SERVICE_LOCATION', 'com.google.android.gms.permission.NEARBY_CONNECTIONS']
+            'android.permission.FOREGROUND_SERVICE_LOCATION', 'com.google.android.gms.permission.NEARBY_CONNECTIONS',
+            'android.permission.RANGING']
 NATIVO = [b'updateInstallImpl', b'apkNotOurs', b'Lcom/nexo/ble/UpdateSpec;']
 WEB = [b'.updateInstall(', b'.updateCheck(']
 UBICACION = 8  # ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION

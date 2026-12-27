@@ -1,7 +1,7 @@
 // D-19 (dueño 26-12: «Ana está a 12 metros» y la flecha): lo que se ve en «Buscar a…» con UWB, por el camino real (openFind, la
 // propuesta y la respuesta por las acciones del modo, la medida por onUwb). Mentira: el plugin, el grupo y el reloj.
 // Uso: node uwbpantalla.js [dir_build]
-//  A  apagado (como nace): ni metros ni llamadas al nativo; la pantalla dice lo de siempre
+//  A  encendido, pero este teléfono no tiene el chip o no dio el permiso: ni metros ni avisos; la pantalla dice lo de siempre
 //  B  con medida y dirección: metros, flecha girada y la palabra (de frente, derecha, izquierda, detrás)
 //  C  sin dirección fiable: solo metros, sin flecha; dice si te acercas por los metros
 //  D  la medida vieja se olvida sola; el color y «¡Ya lo encontraste!» van con los metros, no con la señal
@@ -21,7 +21,7 @@ const vuelta = async () => { for (let i = 0; i < 20; i++) await new Promise((x) 
 (async () => {
   const r = { prueba: 'uwbpantalla', build: path.basename(buildDir) };
   const olog = console.log; console.log = () => {}; console.warn = () => {};
-  const mandado = [], nativo = []; let oye = null;
+  const mandado = [], nativo = []; let oye = null, tiene = false;
   let t = Date.now(); const dn = Date.now; Date.now = () => t;
   // el repaso de cada segundo, a mano: la prueba no espera al reloj
   const cada = new Map(); let nT = 0; const si = global.setInterval, ci = global.clearInterval;
@@ -31,7 +31,7 @@ const vuelta = async () => { for (let i = 0; i < 20; i++) await new Promise((x) 
   window.NEXO_FORCE_LANG = 'es';
   window.bleInterface = { localNexoId: yo, groups: { get: (g) => (g === G ? grupo : null), all: () => [grupo], _save() {}, memberName: () => 'Ana' },
     sendChatMessage: (nx, txt) => { const o = JSON.parse(txt); if (o.op === 'uwb') mandado.push(o); return Promise.resolve(); } };
-  window.Capacitor = { Plugins: { NexoBLE: { uwb: (a) => { nativo.push(a); return Promise.resolve(a.op === 'puede' ? { ok: true, c: [9], q: [11], az: true } : { ok: true }); }, addListener: (n, f) => { if (n === 'onUwb') oye = f; return Promise.resolve({ remove() {} }); } } } };
+  window.Capacitor = { Plugins: { NexoBLE: { uwb: (a) => { nativo.push(a); return Promise.resolve(!tiene ? { ok: false, why: 'no_tiene' } : a.op === 'puede' ? { ok: true, c: [9], q: [11], az: true } : { ok: true }); }, addListener: (n, f) => { if (n === 'onUwb') oye = f; return Promise.resolve({ remove() {} }); } } } };
   try {
     const C = await importSrc('ui/concierto.js'), N = await importSrc('ui/find_near.js'), F = await importSrc('ui/find_ui.js'), U = await importSrc('ui/uwb_cerca.js'), I = await importSrc('ui/i18n.js');
     const v = (c) => document.querySelector('#nexo-find .find-' + c), tx = (c) => v(c).textContent, flecha = () => (v('arrow').style.display === 'none' ? null : v('arrow').style.transform);
@@ -39,11 +39,11 @@ const vuelta = async () => { for (let i = 0; i < 20; i++) await new Promise((x) 
     const paso = async (m, az, n) => { for (let i = 0; i < (n || 1); i++) { t += 1000; senal(el, rssi, t); if (m !== null) oye({ s: mandado[0].s, m, az }); [...cada.values()].forEach((f) => f()); await vuelta(); } };
     // A
     F.openFind(el, 'Ana', G); await paso(null, 0, 3);
-    r.A_apagado = U.UWB_ON === false && nativo.length === 0 && mandado.length === 0 && tx('level') === 'Cerca' && tx('geo') === 'Ya está cerca: sigue el color.' && flecha() === null;
+    r.A_apagado = U.UWB_ON === true && nativo.length === 1 && mandado.length === 0 && document.body.children.length === 1 && tx('level') === 'Cerca' && tx('geo') === 'Ya está cerca: sigue el color.' && flecha() === null;
     r.F_barra_no_tapa = /--nx-arriba/.test(document.getElementById('nexo-find').getAttribute('style'));
     F.closeFind();
     // B
-    window.NEXO_UWB_ON = true; F.openFind(el, 'Ana', G); await paso(null, 0, 1);
+    tiene = true; F.openFind(el, 'Ana', G); await paso(null, 0, 1);
     C.ccOnAction(el, { act: 'cc', g: G, op: 'uwb', p: 2, s: mandado[0].s, a: mandado[0].a === 'aabb' ? 'aabc' : 'aabb' }); await vuelta();
     const abrio = nativo.some((a) => a.op === 'abrir');
     await paso(12.2, 50);
