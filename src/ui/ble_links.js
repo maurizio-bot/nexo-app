@@ -16,7 +16,7 @@ import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-9
 import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; // F-90
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
 import { cuentaVieja } from './cuenta_vieja.js'; // F-79
-import { miraAviso } from '../net/gw_texto.js';
+import { miraAviso } from '../net/gw_texto.js'; import { hayNet } from '../net/net_oida.js';
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
 import { buscaAcepta, buscaNoAhora } from './busca_puerto.js'; import { rxTandaRed } from './rx_disco.js'; import { rxTelefono } from '../core/late_ts.js'; // F-73, F-168; F-201
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
@@ -648,7 +648,7 @@ export const BLE_LINK_METHODS = {
     if (!this.net || !this.net.mailboxOk(nx) || !this.ackSystem) {
       // P4·F4 r2: con internet PROPIO pero sin buzón para este contacto (solo le queda el token del toque FCM, que despierta pero no entrega),
       // «le llega por buzón/FCM» no se cree (net.alcanza false) hasta que llegue algo real suyo. Sin internet propio no es falla de su buzón.
-      try { if (this.net && this.ackSystem && typeof this.net.online === 'function' && this.net.online() && typeof this.net.alcFalla === 'function') this.net.alcFalla(nx); } catch (x) {}
+      try { if (this.net && this.ackSystem && hayNet(this.net) && typeof this.net.alcFalla === 'function') this.net.alcFalla(nx); } catch (x) {}
       return Promise.reject(Object.assign(new Error('Sin internet'), { code: 'PEER_ABSENT' }));
     }
     miraAviso(this, msgId, content); // F-178

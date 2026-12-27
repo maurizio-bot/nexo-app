@@ -13,6 +13,11 @@ function _oculta() { return typeof document !== 'undefined' && document.visibili
 function _hoy() { return Math.floor(Date.now() / 86400000); }
 function _n(m) { return (m && m.size) || 0; }
 
+/** ¿Hay internet? Con las conexiones sueltas también: escucha el teléfono y al mandar o bajar se reabre (abreNet). Para lo que preguntaba net.online(). */
+export function hayNet(net) { return !!net && typeof net.online === 'function' && (net.online() || (typeof net._oidaAun === 'function' && net._oidaAun())); }
+/** Antes de subir, bajar o publicar: con las conexiones sueltas, reabre y da la promesa de un relé; null = no hace falta esperar. */
+export function abreNet(net) { return net && typeof net._oidaAun === 'function' && net._oidaAun() ? net._oidaLista() : null; }
+
 export const netOida = {
   _oidaIni(pl) {
     var self = this;

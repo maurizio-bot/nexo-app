@@ -2,6 +2,7 @@ package com.nexo.ble
 
 import android.os.Handler
 import android.os.Looper
+import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PluginCall
 
@@ -13,10 +14,24 @@ private fun paraEscucha() {
     try { NexoBlePlugin.netBgShared?.stop() } catch (e: Exception) { }
     NexoBlePlugin.live?.wifiLockHold(false) // la app vuelve a encargarse: suelta la Wi-Fi
 }
+
+// F-212: qué oye el teléfono (NetBgEscucha.kt), para que con la app detrás no escuchen los relés los dos. Se arma al mandar, en el hilo principal: así
+// el último aviso lleva siempre lo último
+private fun NexoBlePlugin.escuchaDice(): JSObject {
+    val n = NexoBlePlugin.netBgShared; val l = n?.escucha?.listos() ?: emptyList()
+    return JSObject().put("corre", n?.running == true).put("listos", l.size).put("urls", JSArray(l)).put("llamada", BleService.inCall)
+}
+internal fun escuchaCambio() { relevoHilo.post { NexoBlePlugin.live?.let { it.notifyListeners("onNetBgEscucha", it.escuchaDice()) } } }
+internal fun escuchaGuardo() { relevoHilo.post { NexoBlePlugin.live?.let { if (it.appInBackground) it.avisaApp() } } }
+internal fun NexoBlePlugin.netBgEscuchaImpl(call: PluginCall) {
+    NexoBlePlugin.netBgShared?.let { it.escucha.suelta = call.getBoolean("suelta", false) == true && it.running && appInBackground }
+    call.resolve(escuchaDice())
+}
+
 private fun NexoBlePlugin.avisaApp() = notifyListeners("onNetBgNuevo", JSObject())
 
 internal fun NexoBlePlugin.relevoAlVolver() {
-    val n = NexoBlePlugin.netBgShared
+    val n = NexoBlePlugin.netBgShared; n?.escucha?.suelta = false
     if (n == null || !n.running || BleService.inCall || closedMode) { relevo.olvida(); paraEscucha(); wifiLockHold(false); return }
     n.relevo = true; relevo.pide()
 }

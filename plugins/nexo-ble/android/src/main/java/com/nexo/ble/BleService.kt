@@ -40,7 +40,7 @@ class BleService : Service() {
         private const val NEXO_MAGIC_LOW: Byte = 0x58
         // Ronda 2770: el servicio en marcha (para cambiar sus tipos al empezar y acabar una llamada) y si hay llamada
         @Volatile var live: BleService? = null
-        @Volatile var inCall = false
+        @Volatile var inCall = false; set(v) { val cambia = v != field; field = v; if (cambia) escuchaCambio() } // F-212
         /** 03-12 (dueño: fuera de la app no se veía la llamada): con quién y desde cuándo, para el aviso «En llamada» con cronómetro. */
         @Volatile var callWho = ""
         @Volatile var callSince = 0L

@@ -50,7 +50,7 @@ class NetBgRelevoTest {
         fun oculta(k: Int) { app.ask("{\"oculta\":1}", "OCULTA"); bg.setNet("wifi"); bg.start(); assertTrue(Hecho.escucha(bg, k), "el teléfono oye $k") }
         fun vuelve(k: Int) { bg.relevo = true; app.ask("{\"vuelve\":1}", "VUELVE"); appOye(k) }
         fun manda(id: String, haceS: Int, en: List<Int>, hola: Boolean = false) { val ago = haceS + (System.currentTimeMillis() - t0) / 1000
-            val o = JSONObject().apply { if (hola) put("hola", id) }.put("from", A).put("to", B).put("toPk", pkB).put("ago", ago).put("only", JSONArray(en)).put("p", JSONObject().put("type", "chat").put("msgId", id).put("content", "hola $id " + "x".repeat(400)).toString())
+            val o = JSONObject().apply { if (hola) put("hola", id) }.put("from", A).put("to", B).put("toPk", pkB).put("ago", ago).put("hoy", true).put("only", JSONArray(en)).put("p", JSONObject().put("type", "chat").put("msgId", id).put("content", "hola $id " + "x".repeat(400)).toString())
             assertEquals(en.size, JSONArray(relay.ask(JSONObject().put("send", o).toString(), "PUBLISHED ")).length(), id) }
         fun sirvio(): Pair<Int, Int> = JSONArray(relay.ask("STATS", "STATS ")).let { a -> (0 until a.length()).map { a.getJSONObject(it) }.let { l -> Pair(l.sumOf { it.getInt("ev") }, l.sumOf { it.getInt("by") }) } }
         fun delAtraso(): Int = JSONArray(relay.ask("STATS", "STATS ")).let { a -> (0 until a.length()).sumOf { a.getJSONObject(it).getInt("at") } } // lo que se pidió aparte por tener A el reloj atrasado

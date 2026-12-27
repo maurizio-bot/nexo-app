@@ -277,7 +277,7 @@ if (mode === 'app') {
   const pl = { saveToFile: async () => ({}), loadFromFile: async () => ({ exists: false }), addListener: () => {}, netBgConfig: pide('config'), netBgDrain: pide('drain'), netBgSuelta: pide('suelta') };
   globalThis.window.Capacitor = globalThis.Capacitor = { Plugins: { NexoBLE: pl } };
   const pon = (v) => { vis = v; oyen.forEach((f) => f()); };
-  let tick = null;
+  let tick = null, oculta = false;
   readline.createInterface({ input: process.stdin }).on('line', (line) => {
     const o = JSON.parse(line);
     (async () => {
@@ -288,9 +288,10 @@ if (mode === 'app') {
         nl._hello = nl._helloAll = () => {}; nl._wake = () => {}; nl.online = () => true; if (a.oye) { const d = nl._deliver; nl._deliver = function(nx, b, t) { if (b && b.h) got.push('saludo:' + (b.x || '')); return d.call(this, nx, b, t); }; }
         nl.state.lastSeen = a.lastSeen; if (a.lagS) { nl.state.lagS = a.lagS; nl.state.lagAt = Date.now(); } nl.state.seenBy = Object.fromEntries(a.relays.map((u) => [u, a.lastSeen]));
         tick = nl.tick; await nl.init(); await nl.tick(); say('ABIERTA');
-      } else if (o.oculta) { pon('hidden'); await nl._bgConfig(); nl.tick = async () => {}; nl.relays.forEach((r) => { if (r.ws) { const w = r.ws; r.retryAt = Date.now() + 9e6; w.close(); } }); say('OCULTA'); }
-      else if (o.vuelve) { delete nl.tick; nl.relays.forEach((r) => { r.retryAt = 0; }); pon('visible'); say('VUELVE'); }
-      else if (o.est) say('EST ' + JSON.stringify({ vivos: Array.from(nl.relays.values()).filter((r) => r.open && r.ws && r.sub && r.liveSub === r.sub).length, got, marca: nl.state.seenBy, last: nl.state.lastSeen, va: esperan.size + (nl._drena ? 1 : 0) + (nl._vuelta ? 1 : 0) }));
+      } else if (o.oculta) { oculta = true; pon('hidden'); await nl._bgConfig(); nl.tick = async () => {}; nl.relays.forEach((r) => { if (r.ws) { const w = r.ws; r.retryAt = Date.now() + 9e6; w.close(); } }); say('OCULTA'); }
+      else if (o.vuelve) { oculta = false; delete nl.tick; nl.relays.forEach((r) => { r.retryAt = 0; }); pon('visible'); say('VUELVE'); }
+      else if (o.est) { // la prueba espera el relé, no su castigo de 5 min
+        nl.relays.forEach((r) => { if (!oculta && !r.open && !r.ws) { r.retryAt = 0; r.fails = 0; } }); say('EST ' + JSON.stringify({ vivos: Array.from(nl.relays.values()).filter((r) => r.open && r.ws && r.sub && r.liveSub === r.sub).length, got, marca: nl.state.seenBy, last: nl.state.lastSeen, va: esperan.size + (nl._drena ? 1 : 0) + (nl._vuelta ? 1 : 0) })); }
     })().catch((e) => say('ERROR ' + (e && e.stack)));
   });
 }
@@ -353,6 +354,7 @@ if (mode === 'multi') {
         nl._publishOwn = (e) => { ev = e; return Promise.resolve(true); };
         const realNow = Date.now;
         if (s.ago) Date.now = () => realNow() - s.ago * 1000;
+        if (s.hoy) { const d = new Date(realNow()).toISOString().slice(0, 10), t = nl._tag; nl._tag = function(par, a) { return t.call(this, par, a, d); }; } // F-215: las fechas hacen de reloj dentro de hoy, sea la hora que sea
         if (s.hola) nl._helloFields = (b) => { b.x = s.hola; }; // F-215: un saludo (lo que trae, en x)
         try { await nl.send(s.to, s.p, s.hola ? { hello: true } : undefined); } finally { Date.now = realNow; }
         const on = [];

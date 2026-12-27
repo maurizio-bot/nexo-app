@@ -20,7 +20,7 @@ import { e2eAnyEncrypted, e2eOpenText, e2eOuterAd } from '../vault/e2e_proto.js'
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { ratchetInit } from '../vault/e2e_ratchet.js';
 import { _chunkBad } from './ble_ack_shared.js';
-import { fetchBlob, validatePointer, _sha256Hex, _b64Bytes } from '../net/blob_mailbox.js';
+import { fetchBlob, validatePointer, _sha256Hex, _b64Bytes } from '../net/blob_mailbox.js'; import { hayNet } from '../net/net_oida.js';
 
 var FLAGS = 'nexo_evid.json', NX_RE = /^nx[0-9a-z]{8}$/;
 var MAX_N = 3000, MAX_TXT = 3000000, MAX_ATT = 25 * 1024 * 1024, MAX_ONE = 6 * 1024 * 1024; // por contacto
@@ -228,7 +228,7 @@ function _mios(net, ptr) {
 }
 async function _baja() {
   var net = typeof window !== 'undefined' && window.bleInterface && window.bleInterface.net;
-  if (_bajando || !net || !net.online() || !_on) return;
+  if (_bajando || !hayNet(net) || !_on) return;
   _bajando = true;
   try {
     for (var nx of Object.keys(_on)) await _bajaDe(net, nx);

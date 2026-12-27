@@ -4,6 +4,8 @@
 //  S7 con la app suelta, el teléfono guarda un sobre → entra ya; si trae un archivo que bajar, la app reabre en el acto; si no, sigue suelta;
 //  S8 lo que se manda con las conexiones sueltas (texto por net.send, vuelta de pendientes) reabre, sale por un relé y luego se vuelve a soltar;
 //  S9 con datos móviles (2 relés) también suelta, y no si el teléfono no oye uno de los suyos;  S10 cambia el día → reabre;
+//  S11 un archivo pendiente que el teléfono no tiene en su bandeja reabre en el acto, aunque acabe de reabrirse por otra cosa; lo que sí tiene, no;
+//  S12 subir y bajar del buzón de archivos, pedir una clave y el sobre de grupo no creen que no hay internet con las conexiones sueltas;
 //  S5 el teléfono baja de 2 relés, para o no contesta → reabre;  S6 vuelve a los 2 s de soltar → conexiones y suscripción otra vez.
 // (S3, un texto en pleno cambio, necesita dos teléfonos: aparte.) Los 30 s se adelantan a mano: la prueba no espera al reloj. Uso: node relevoida.js
 'use strict';
@@ -16,7 +18,7 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
   // el plazo de 30 s de la app: se guarda y lo dispara la prueba
   const real = global.setTimeout; let plazo = null; global.setTimeout = function (f, ms, ...a) { if (ms !== 30000 || !/_oidaSuelta/.test(String(f))) return real(f, ms, ...a); const t = real(() => {}, 0); plazo = f; return t; };
   const vence = async () => { const f = plazo; plazo = null; if (f) { f(); await sleep(50); } return !!f; }; // la respuesta del teléfono de mentira es inmediata
-  global.window = {}; const { NetLink } = await importSrc('net/net_link.js');
+  global.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} }; const { NetLink } = await importSrc('net/net_link.js');
   const pon = (v) => { vis = v; oyen.forEach((f) => f()); };
   const caso = async (n, prueba) => {
     vis = 'visible'; plazo = null; const rel = [new NostrRelay(), new NostrRelay(), new NostrRelay()], urls = []; for (const x of rel) urls.push(await x.start()); window.NEXO_NET_RELAYS = urls; oyen = [];
@@ -69,6 +71,27 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
     c.nat.urls = mios; c.nat.dice(); await vence(); r.S9_pasos = [no, c.abiertas() === 0]; return r.S9_pasos.every(Boolean);
   });
   await caso('S10', async (c) => { const s = await c.suelto(); if (c.net._oida) c.net._oida.dia = 1; await c.net.tick(); return s && await espera(c.suscrita, 10000); });
-  const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
+  const { bleMessages } = await importSrc('ui/ble_messages.js').then((m) => ({ bleMessages: Object.values(m).find((x) => x && typeof x._resendPendingMessages === 'function') }));
+  await caso('S11', async (c) => {
+    const nx = 'nxb0000002', uno = (id) => { window.vaultGetPendingMessages = async () => [{ msgId: id, _own: true, status: 'pending', attachmentType: 'image', attachmentRef: 'x' }]; };
+    c.net.mailboxOk = () => true; c.net._oidaPendAt = Date.now(); // acaba de reabrirse por un pendiente: el tope de 5 min está corriendo
+    const vuelta = () => { const b = Object.create(bleMessages); Object.assign(b, { net: c.net, _outboxSig: 'm_suyo', _resendRun: new Map(), _resendBackoff: new Map(), _callRadioHold: () => false, _resendCamino: () => 'sin' }); try { Promise.resolve(b._resendPendingMessages(nx)).catch(() => {}); } catch (e) {} };
+    const s = await c.suelto(); uno('m_suyo'); vuelta(); await sleep(300); const sigue = c.abiertas() === 0;
+    uno('m_foto'); vuelta(); const sale = await espera(c.suscrita, 4000); clearTimeout(c.net._oidaPendT);
+    r.S11_pasos = [s, sigue, sale]; return r.S11_pasos.every(Boolean);
+  });
+  await caso('S12', async (c) => {
+    const { stageBlob, fetchBlob } = await importSrc('net/blob_mailbox.js'), mod = async (f, k) => Object.values(await importSrc(f)).find((x) => x && typeof (x.prototype || x)[k] === 'function');
+    const ap = async (f, k, yo, ...a) => { const m = await mod(f, k); return (m.prototype || m)[k].apply(yo, a); }, dato = Buffer.from('copia del grupo').toString('base64');
+    const sl = await c.suelto(), sub = await stageBlob(c.net, dato).then((x) => x, () => null), otra = async () => { await sleep(50); return c.suelto(); };
+    const s2 = await otra(), baja = sub ? await fetchBlob(c.net, sub.pointer).then((x) => x.b64 === dato, () => false) : false;
+    const s3 = await otra(), g = { id: 'gr00000001', sl: [{}], s: { v: 1 } }; await ap('ui/group_admin.js', '_stageCopy', { ble: { net: c.net }, _save() {} }, g); const copia = await espera(() => !!g.sp, 12000);
+    const s4 = await otra(); window.vaultLoadContacts = () => [{ nexoId: 'nxb0000002', name: 'B' }]; let pidio = 0; const sk = c.net.sendKeyMsg; c.net.sendKeyMsg = async () => { pidio++; return true; };
+    await ap('ui/ble_keys.js', '_netKeyAsk', { net: c.net }, 'nxb0000002'); c.net.sendKeyMsg = sk;
+    c.net.peerVisible = () => true; c.net.peerReads = () => ['x']; c.net.pairs.set('nxb0000002', {});
+    const cub = await ap('ui/group_sobre.js', '_sobreCubiertos', { ble: { net: c.net }, _sobreOn: () => true, _skMine: () => ({ i: 'k1' }) }, { gv: { nxb0000002: 1 }, skOk: { nxb0000002: 'k1' } }, ['nxb0000002']);
+    r.S12_pasos = [sl, !!sub, s2, baja, s3, copia, s4, pidio === 1, cub.length === 1]; return r.S12_pasos.every(Boolean);
+  });
+  const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
   console.log = olog; console.log('RELEVOIDA ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
 })().catch((e) => { process.stdout.write('RELEVOIDA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) }) + '\n'); process.exit(1); });

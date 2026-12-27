@@ -220,7 +220,7 @@ export const netReq = {
 
   // D1: mi clave pública al buzón de solicitudes de `to` ('kq' pide la suya). Cifrado con la clave de SU ID (su contenido es público);
   // firmado y ligado a él. Cuenta vieja (mi ID no sale de mi clave): no va (el otro no podría comprobarla). Resuelve true si se publicó.
-  async sendKeyMsg(toId, t) {
+  async sendKeyMsg(toId, t) { if (this._oidaAun()) await this._oidaLista();
     var to = _nid(toId), me = this.me(), pk = e2eMyPublicKey();
     if (!/^nx[0-9a-z]{8}$/.test(to) || !me || to === me || !pk || !this.online()) return false;
     var idk = false;

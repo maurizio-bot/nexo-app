@@ -24,7 +24,7 @@ import { t } from './i18n.js';
 import { stageBlob, fetchBlob, validatePointer } from '../net/blob_mailbox.js';
 import { _compose } from './estados_compose.js'; // reestructuración 17-11
 import { createPullPulpo } from './pull_pulpo.js'; // dueño 06-12: el pulpo al deslizar para actualizar
-import { ponLetrero } from './toast.js';
+import { ponLetrero } from './toast.js'; import { hayNet } from '../net/net_oida.js';
 
 var MY_FILE = 'nexo_my_status.json', SENT_FILE = 'nexo_status_sent.json';
 // 3059 (dueño 13-11: «cuando ves un estado se quita el marcador azul, pero al cerrar y volver a abrir la app vuelven a aparecer
@@ -370,7 +370,7 @@ export function addMyStatus(text, img, mime, aud, amime, vid, vmime) {
 }
 function _stageMine(it, data) {
   var bi = window.bleInterface, net = bi && bi.net;
-  if (!net || typeof net.online !== 'function' || !net.online()) return Promise.resolve();
+  if (!hayNet(net)) return Promise.resolve();
   if (_subiendo.has(it.sid)) return _subiendo.get(it.sid);
   var p = stageBlob(net, _b64Of(data), { ttlSec: BIG_TTL_SEC }).then(function(res) {
     it.ptr = res.pointer; _saveMine();
@@ -472,7 +472,7 @@ export function applyStatus(senderNx, act) {
     else if (ok) { list = list.filter(function(x) { return x.sid !== sid && !x.lg; }).concat([it]); } // ya manda con sid: lo de antes sobra
     list = _activeList(list).slice(-MAX_ITEMS);
     var w = ok && it.ptr && _smWait.get(nx + '|' + sid), net = window.bleInterface && window.bleInterface.net;
-    if (w && net && typeof net.online === 'function' && net.online()) w.forEach(function(fn) { var baja = fn.ptr; if (baja) { fn.ptr = null; baja(it.ptr, net); } }); // F-151
+    if (w && hayNet(net)) w.forEach(function(fn) { var baja = fn.ptr; if (baja) { fn.ptr = null; baja(it.ptr, net); } }); // F-151
   }
   if (list.length) _cache.set(nx, list); else _cache.delete(nx);
   _saveContact(nx);
@@ -559,7 +559,7 @@ export function statusMedia(owner, it, onStep) {
     if (d) { _media.set(key, d); return d; }
     if (owner === 'me') return null;
     var net = window.bleInterface && window.bleInterface.net;
-    var viaPtr = (it.ptr && net && typeof net.online === 'function' && net.online())
+    var viaPtr = (it.ptr && hayNet(net))
       ? (step({ via: 'relay', done: 0, total: (it.ptr.chunks || []).length }), fetchBlob(net, it.ptr, { progress: function(n, tot) { step({ via: 'relay', done: n, total: tot }); } })).then(function(res) { return 'data:' + it.big.mime + ';base64,' + res.b64; }).catch(function(e) { console.warn('[ESTADO] media de ' + owner + ' ' + it.sid + ' no bajó del buzón (' + ((e && e.message) || e) + '): la pido directo'); return null; })
       : Promise.resolve(null);
     return viaPtr.then(function(d2) { if (d2) return d2; step({ via: 'direct' }); return _requestMedia(owner, it, step); }).then(function(d3) {
@@ -582,7 +582,7 @@ function _requestMedia(nx, it, step) {
     _smOut.set(key, now);
     console.log('[ESTADO] pido la media de ' + it.sid + ' a ' + nx + ' por el enlace directo');
     var net = window.bleInterface && window.bleInterface.net; // np (F-151): no tengo su puntero y podría bajarla del buzón
-    _sendAct(nx, Object.assign({ type: 'nexo_act', act: 'sm', sid: it.sid, ts: now }, !it.ptr && net && typeof net.online === 'function' && net.online() ? { np: 1 } : {}));
+    _sendAct(nx, Object.assign({ type: 'nexo_act', act: 'sm', sid: it.sid, ts: now }, !it.ptr && hayNet(net) ? { np: 1 } : {}));
   });
 }
 // Me piden la media de uno de mis estados: se la mando como archivo («stmedia») por el enlace directo de ahora

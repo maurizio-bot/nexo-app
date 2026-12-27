@@ -219,6 +219,14 @@ const _BLE_MESSAGE_METHODS_BASE = {
     if (n) console.log('[BLEInterface] ' + nx + ': ' + n + ' acción(es) oculta(s) de más de 24 h sin salir: esperan más entre intentos (o a que dé señal)'); // i18n-ok: registro
   },
 
+  // F-212: hay algo pendiente y escucha solo el teléfono. Lo que él ya tiene en su bandeja lo sube él (se mira cada 5 min como mucho); si falta algo
+  // que solo puede mandar la app (un archivo que no cabe en la bandeja o que aún no se le dio), se reabre en el acto, como antes de soltar
+  _pendReabre(nexoId, ids) {
+    if (!ids.length) return;
+    var suyos = ',' + (this._outboxSig || '') + ',', solo = ids.some(function(id) { return suyos.indexOf(',' + id + ',') < 0; });
+    this.net._oidaManda('algo pendiente', !(solo && this.net.mailboxOk(nexoId))); // i18n-ok: registro
+  },
+
   _resendPendingMessages(nexoId) {
     var self = this;
     if (!nexoId) return;
@@ -325,7 +333,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       : _vaultLoadMessages(nexoId).then(function(msgs) {
           return msgs.filter(function(m) { return _isResendable(m, nexoId); });
         });
-    if (self.net && self.net._oida) getPending.then(function(l) { if (l && l.length) self.net._oidaManda('algo pendiente', true); }, function() {}); // F-212 // i18n-ok: registro
+    if (self.net && self.net._oida) getPending.then(function(l) { self._pendReabre(nexoId, (l || []).map(idOf)); }, function() {}); // F-212: escucha solo el teléfono
     // No reenviar lo que sigue en vuelo en esta sesión (cola JS, ACK pendiente o stream activo); se mira antes de cargar
     // los adjuntos de disco (antes se cargaban todos en cada vuelta)
     // El camino se decide ANTES de cargar los adjuntos del disco (2970): si no hay enlace ni ruta, solo se cargan los que
