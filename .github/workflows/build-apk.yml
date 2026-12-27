@@ -451,11 +451,16 @@ jobs:
           NEXO_APK_KEYSTORE_BASE64: ${{ secrets.NEXO_APK_KEYSTORE_BASE64 }}
           NEXO_APK_KEYSTORE_PASS: ${{ secrets.NEXO_APK_KEYSTORE_PASS }}
           NEXO_APK_LINEAGE_BASE64: ${{ secrets.NEXO_APK_LINEAGE_BASE64 }}
+          NEXO_APK_ROTADA: ${{ vars.NEXO_APK_ROTADA }}
         run: |
-          if [ -z "$NEXO_APK_KEYSTORE_BASE64" ] || [ -z "$NEXO_APK_LINEAGE_BASE64" ]; then
+          if [ -z "$NEXO_APK_KEYSTORE_BASE64$NEXO_APK_KEYSTORE_PASS$NEXO_APK_LINEAGE_BASE64" ] && [ "$NEXO_APK_ROTADA" != 1 ]; then
             echo "Sin llave nueva: se firma solo con la llave fija (sin rotación)"; exit 0
           fi
-          if [ -z "$NEXO_APK_KEYSTORE_PASS" ]; then echo "::error::Falta el secret NEXO_APK_KEYSTORE_PASS"; exit 1; fi
+          # SEG-Q: a medias, o con la variable NEXO_APK_ROTADA=1 (se pone tras publicar la primera rotada), faltar uno es un fallo: una APK
+          # firmada solo con la llave vieja ya no se instala encima de una rotada
+          for N in NEXO_APK_KEYSTORE_BASE64 NEXO_APK_KEYSTORE_PASS NEXO_APK_LINEAGE_BASE64; do
+            if [ -z "${!N}" ]; then echo "::error::Falta el secret $N: no se firma a medias"; exit 1; fi
+          done
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
           NEW_KS="$RUNNER_TEMP/nexo-release.keystore"; LIN="$RUNNER_TEMP/nexo.lineage"
           echo "$NEXO_APK_KEYSTORE_BASE64" | base64 -d > "$NEW_KS"
