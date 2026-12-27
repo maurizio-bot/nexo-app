@@ -1,4 +1,4 @@
-# Pendientes (cuenta única; la lleva coordinación) · corte 27-12 10:55 UTC, APK 3955
+# Pendientes (cuenta única; la lleva coordinación) · corte 27-12 13:16 UTC, APK 3958
 Por hacer: **12** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **20**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
 - **Mensajes, llamadas y caminos (8):** F-221 (nombre en los grupos) · F-224 (pasar la cuenta sin huella) · F-225 (volver a usar el teléfono recuperado) · F-226 (el latido del Wi-Fi local gasta de más) · F-227 (prueba guiada sin internet) · F-100 (segundo servicio) · F-107 · F-38 (ENCENDIDA en la 3948: se cierra cuando el dueño la pruebe)
