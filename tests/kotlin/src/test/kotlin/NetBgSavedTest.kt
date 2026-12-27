@@ -2,6 +2,7 @@ import com.nexo.ble.AccountMove
 import com.nexo.ble.AtRestStore
 import com.nexo.ble.FcmWakePolicy
 import com.nexo.ble.NetBg
+import com.nexo.ble.MutedChats
 import com.nexo.ble.NetBgSaved
 import com.nexo.ble.NetBgSaved.Notice
 import com.nexo.ble.NetBgSaved.Start
@@ -219,6 +220,13 @@ class NetBgSavedTest {
         assertFalse(NetBgSaved.callTooOld(0, now), "sin fecha: suena")
         assertEquals(mapOf("grabcdefgh" to "Familia"), NetBgSaved.groupNames("""{"groups":{"GRABCDEFGH":{"name":"Familia"},"gr00000000":{"name":""}}}"""))
         assertTrue(NetBgSaved.groupNames(null).isEmpty())
+        // F-218: un grupo del que salí (o del que me sacaron) no es mío: si vuelven a invitarme con la app cerrada, avisa como la primera vez, a
+        // nombre de quien invita, aunque hubiera silenciado el grupo cuando estaba
+        val antes = NetBgSaved.groupNames("""{"groups":{"gr11111111":{"name":"Me fui","left":true},"gr22222222":{"name":"Me sacaron","left":true,"kicked":true},"gr33333333":{"name":"Sigo","left":false,"kicked":false,"inv":1}}}""")
+        assertEquals(mapOf("gr33333333" to "Sigo"), antes)
+        val mudo = mapOf("gr11111111" to 0L, "gr33333333" to 0L)
+        assertFalse(MutedChats.silences(mudo, false, "nxaaaaaaaa", "gr11111111", antes["gr11111111"] != null, 1L))
+        assertTrue(MutedChats.silences(mudo, false, "nxaaaaaaaa", "gr33333333", antes["gr33333333"] != null, 1L))
         assertFailsWith<Exception> { NetBgSaved.groupNames("no") }
     }
 

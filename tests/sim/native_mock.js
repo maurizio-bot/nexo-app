@@ -1176,7 +1176,7 @@ class NativePhone {
   // Kotlin 2765 MsgNotifier.wakeScreen: con la pantalla apagada (screenOn === false) se enciende unos segundos
   _wake() { if (this.screenOn === false) this.screenWakes = (this.screenWakes || 0) + 1; }
   // Kotlin 2763 groupName: nombre del grupo (nexo_groups.json)
-  _groupName(gid) { if (!gid) return null; try { const g = (JSON.parse(this.files.get('nexo_groups.json') || '{}').groups || {})[gid]; return (g && g.name) || null; } catch (e) { return null; } }
+  _groupName(gid) { if (!gid) return null; try { const g = (JSON.parse(this.files.get('nexo_groups.json') || '{}').groups || {})[gid]; return (g && !g.left && !g.kicked && g.name) || null; } catch (e) { return null; } } // F-218
   // Kotlin 2763 notifyMessage: en un grupo, en el chat del grupo con su nombre
   _notifyMsg(info, flags) {
     if (this._mutedInfo(info)) { this._mencion(info, info.paquete, flags); return; } // Kotlin 3219 (MutedChats.silences): chat o grupo silenciado → sin aviso, salvo una mención (D-1)
