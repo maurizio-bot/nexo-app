@@ -101,7 +101,7 @@ internal fun NexoBlePlugin.torConnectImpl(call: PluginCall) {
 }
 
 internal fun NexoBlePlugin.torSendImpl(call: PluginCall) {
-    call.getString("ws")?.let { id -> prestadas[id]?.let { p -> val c = call.getString("content") ?: ""; p.second.execute { if (p.first.manda(c)) call.resolve(JSObject().put("sent", true)) else call.reject("sin conexión", "TOR_DOWN") }; return }
+    call.getString("ws")?.let { id -> prestadas[id]?.let { p -> val c = call.getString("content") ?: ""; NetBgDescansa.enSuHilo(p.second, { p.first.manda(c) }) { if (it) call.resolve(JSObject().put("sent", true)) else call.reject("sin conexión", "TOR_DOWN") }; return }
         val w = torWs[id] ?: run { call.reject("sin conexión", "TOR_DOWN"); return }; val c = call.getString("content") ?: ""
         torSendExec.execute { if (w.send(c)) call.resolve(JSObject().put("sent", true)) else call.reject("sin conexión", "TOR_DOWN") }; return }
     val nx = call.getString("nx") ?: run { call.reject("nx requerido"); return }
