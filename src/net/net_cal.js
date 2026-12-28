@@ -14,6 +14,7 @@ import { sinAcuseVencido, VENCE_MS } from '../core/late_ts.js';
 //   CADUCA       está por caducar en el relé (7 días);
 //   USUARIO      «Reintentar» a mano;
 //   AVISO        el archivo se subió otra vez: sale su aviso nuevo (calAvisoNuevo).
+//   PEDIDO       el otro lo pide porque no pudo abrirlo o no le quedó guardado (calPedido, F-230): sale recién sellado;
 //   SINCRO       la sincronía (ble_sync.js) comprobó que el otro NO lo tiene aunque dio ✓✓ (calSincro, 02-12).
 // Los toques que despiertan al que duerme siguen como siempre (net_wake). Otros caminos (Bluetooth, Wi-Fi local, Tor directo) no pasan
 // por aquí: no se cierra ningún camino. Lo que el nativo subió con la app oculta se une al volver (su bandeja dice cuándo lo guardó).
@@ -337,6 +338,20 @@ export const netCal = {
       self._calSinc.set(k, now); if (self._calSinc.size > 500) self._calSinc.delete(self._calSinc.keys().next().value);
       cal.m.delete(k); self._calX.delete(k);
       var st = self._calStats; st.causas.SINCRO = (st.causas.SINCRO || 0) + 1; n++;
+    });
+    if (n) this._calSave();
+    return n;
+  },
+  // F-230: el otro pidió otra vez estos (no pudo abrirlos, o no le quedaron guardados), o cambió la sesión: el sobre que se guardó ya no le sirve. Se
+  // olvida, con su paquete (causa PEDIDO): lo que sale ahora va recién sellado, y ningún «un envío más» repite el viejo. Uno cada minuto por mensaje
+  calPedido(nexoId, ids, now) {
+    var cal = this._cal(), self = this, nx = _nid(nexoId), m = this._calPed || (this._calPed = new Map()), n = 0;
+    (ids || []).forEach(function(id) {
+      var k = self._calKey(nx, id);
+      if (!cal.get(k) || Math.abs(now - (m.get(k) || 0)) < 60000) return;
+      m.delete(k); m.set(k, now); if (m.size > 500) m.delete(m.keys().next().value);
+      cal.m.delete(k); self._calX.delete(k);
+      self._calStats.causas.PEDIDO = (self._calStats.causas.PEDIDO || 0) + 1; n++;
     });
     if (n) this._calSave();
     return n;

@@ -14,6 +14,53 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- La conexión por internet con tus contactos ya no aparece y desaparece cuando el otro tiene la app detrás.
+- En las videollamadas de grupo la imagen también se para menos.
+</es-419>
+<it-IT>
+- La connessione internet con i tuoi contatti non va più e viene quando l’altro ha l’app in secondo piano.
+- Anche nelle videochiamate di gruppo l’immagine si blocca meno.
+</it-IT>
+<en-US>
+- The internet connection with your contacts no longer comes and goes when the other person has the app in the background.
+- The picture also freezes less in group video calls.
+</en-US>
+<pt-BR>
+- A conexão pela internet com seus contatos não fica mais indo e voltando quando o outro está com o app em segundo plano.
+- Nas chamadas de vídeo em grupo a imagem também trava menos.
+</pt-BR>
+<fr-FR>
+- La connexion Internet avec tes contacts ne va et vient plus quand l’autre a l’app en arrière-plan.
+- L’image se fige moins aussi dans les appels vidéo de groupe.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3976 (F-230 y F-233; 28-12-2026)
+<es-419>
+- Contesta desde la notificación: tu respuesta sale en ese momento, sin abrir la app. Ábrela una vez después de actualizar.
+- Un mensaje que se quedaba sin entregar aunque los dos tuvieran internet ahora se manda de nuevo y llega.
+</es-419>
+<it-IT>
+- Rispondi dalla notifica: la risposta parte subito, senza aprire l’app. Aprila una volta dopo l’aggiornamento.
+- Un messaggio che restava non consegnato anche con internet su entrambi i telefoni ora viene rinviato e arriva.
+</it-IT>
+<en-US>
+- Reply from the notification: your answer goes out right away, without opening the app. Open it once after updating.
+- A message that stayed undelivered even with both phones online is now sent again and arrives.
+</en-US>
+<pt-BR>
+- Responda pela notificação: sua resposta sai na hora, sem abrir o app. Abra-o uma vez depois de atualizar.
+- Uma mensagem que ficava sem ser entregue mesmo com internet nos dois celulares agora é reenviada e chega.
+</pt-BR>
+<fr-FR>
+- Réponds depuis la notification : ta réponse part aussitôt, sans ouvrir l’app. Ouvre-la une fois après la mise à jour.
+- Un message qui restait non remis alors que les deux téléphones avaient internet est maintenant renvoyé et arrive.
+</fr-FR>
+
+### APK 3974 (F-228 y F-232; 28-12-2026)
+<es-419>
 - En un grupo, a quien invitaste y todavía no acepta le sale «Invitación enviada», y puedes cancelarla.
 - En la videollamada la imagen se para menos cuando la conexión falla un momento.
 </es-419>
@@ -33,30 +80,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Dans un groupe, les personnes invitées qui n’ont pas encore accepté affichent « Invitation envoyée », et tu peux l’annuler.
 - En appel vidéo, l’image se fige moins quand la connexion faiblit un instant.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3968 (F-229 y F-231; 27-12-2026)
 <es-419>
 - En la videollamada, los botones de abajo vuelven siempre que tocas la pantalla, aunque hayas cambiado de imagen o salido y vuelto.
 - Escribe a un contacto que te compartieron: recibe tu solicitud y, cuando la acepta, envías tus mensajes.
+- Contesta desde la notificación: tu mensaje sale en el momento, sin abrir la app.
 </es-419>
 <it-IT>
 - Nella videochiamata, i pulsanti in basso tornano sempre quando tocchi lo schermo, anche se hai cambiato immagine o sei uscito e rientrato.
 - Scrivi a un contatto che ti hanno condiviso: riceve la tua richiesta e, quando la accetta, invii i tuoi messaggi.
+- Rispondi dalla notifica: il tuo messaggio parte subito, senza aprire l’app.
 </it-IT>
 <en-US>
 - In video calls, the bottom buttons always come back when you tap the screen, even after swapping images or leaving and returning.
 - Write to a contact someone shared with you: they get your request and, once they accept, you send your messages.
+- Reply from the notification: your message goes out right away, without opening the app.
 </en-US>
 <pt-BR>
 - Na videochamada, os botões de baixo sempre voltam quando você toca na tela, mesmo depois de trocar de imagem ou sair e voltar.
 - Escreva para um contato que compartilharam com você: ele recebe sua solicitação e, quando aceita, você envia suas mensagens.
+- Responda pela notificação: sua mensagem sai na hora, sem abrir o app.
 </pt-BR>
 <fr-FR>
 - En appel vidéo, les boutons du bas reviennent toujours quand tu touches l’écran, même après avoir changé d’image ou être sorti puis revenu.
 - Écris à un contact qu’on t’a partagé : il reçoit ta demande et, quand il l’accepte, tu envoies tes messages.
+- Réponds depuis la notification : ton message part tout de suite, sans ouvrir l’app.
 </fr-FR>
 
 ### APK 3966 (F-224 y F-225; 27-12-2026)

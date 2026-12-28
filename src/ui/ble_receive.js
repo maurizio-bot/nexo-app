@@ -1,6 +1,6 @@
 import { presenciaRecibe, presenciaSabe } from './presencia_viva.js'; // D-10
 import { rxClave } from '../core/id_autor.js';
-import { rxApunta, rxTrasGuardar, rxMarca, rxTandaCaja, rxTandaFin, rxTandaEspera, rxTandaListo, rxConfirma } from './rx_disco.js'; // S-29, F-73
+import { rxApunta, rxTrasGuardar, rxMarca, rxTandaCaja, rxTandaFin, rxTandaEspera, rxTandaListo, rxConfirma, rxHecho, rxSiLoTengo } from './rx_disco.js'; // S-29, F-73
 import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isControlPacket, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
@@ -338,7 +338,9 @@ export const BLE_RECEIVE_METHODS = {
         return out;
       }).catch(function(e) {
         // Reintento de uno ya descifrado (tras reiniciar no queda el texto): confirmarlo si se guardó
-        if (e && e.code === 'DUP') { if (isBlocked(_normId(sender))) evidPerdido(sender, p.msgId, p.ts).catch(function() {}); self._ackIfStored(data.deviceId, sender, p.msgId, viaRelay ? _normId(p.from) : null); return null; }
+        if (e && e.code === 'DUP') { var vuelta = viaRelay ? _normId(p.from) : null; if (isBlocked(_normId(sender))) { evidPerdido(sender, p.msgId, p.ts).catch(function() {}); self._ackIfStored(data.deviceId, sender, p.msgId, vuelta); return null; }
+          // F-230: si no está guardado, esa copia ya no se abre: se le pide otra (antes, callado: el otro la reenviaba horas)
+          rxSiLoTengo(self, sender, p.msgId, function(ok) { if (ok && p.msgId && self.ackSystem) self.ackSystem.sendAck(data.deviceId, p.msgId, vuelta); }); return null; }
         // F-ROTID2: sin mi ID no se puede abrir: no se da por visto (el buzón del teléfono lo conserva y el otro lo repite)
         if (e && e.code === 'SIN_ID') { console.warn('[E2E] ' + p.msgId + ' espera: ' + e.message); rxMarca(self, p.msgId, false, sender); return null; }
         console.warn('[E2E] No se pudo descifrar un mensaje de ' + (p.from || '?') + ': ' + (e && e.message));
@@ -642,7 +644,7 @@ export const BLE_RECEIVE_METHODS = {
         // S-19 (diag. 3600: «PÉRDIDA comprobada» de mensajes con ✓✓): el ✓✓ dice «lo tengo». Antes salía aquí, ANTES de guardar: con el
         // disco lento o fallando (Keystore en 2.º plano) el otro lo daba por entregado y Android, al matar la app, se lo llevaba.
         // Lo que se guarda en el chat da su ✓✓ cuando está en el disco (más abajo); lo que no se guarda (señales), ya.
-        var ackSent = false, ackNow = function() { if (ackSent) return; ackSent = true; if (!isControl0 && messageId && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); };
+        var ackSent = false, ackNow = function() { if (ackSent) return; ackSent = true; if (!isControl0 && messageId && self.ackSystem) { rxHecho(senderUUID, messageId); self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); } };
         var isControl0 = isControl;
         var attachmentData = null;
         if (ctrl && ctrl.payload && ctrl.payload.attachment) attachmentData = ctrl.payload.attachment;
@@ -698,7 +700,7 @@ export const BLE_RECEIVE_METHODS = {
             ackSent = true;
             if (!self._rxDurable) self._rxDurable = new Map();
             var rxDone = _vaultAppendMessage(rxCid, vaultMsg, false).then(function(saved) {
-              if (saved == null) return true; // rechazado a propósito (forma de protocolo) o sin almacén: se confirma como siempre
+              if (saved == null) { rxHecho(senderUUID, messageId); return true; } // rechazado a propósito (forma de protocolo) o sin almacén: se confirma como siempre
               return saved && typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(rxCid, saved.msgId || messageId) : !!saved;
             }).then(function(ok) { return ok === true; }, function() { return false; });
             self._rxDurable.set(rxK, rxDone);

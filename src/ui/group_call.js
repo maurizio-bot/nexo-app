@@ -26,7 +26,7 @@ import { installBridge, GB_TICK_MS } from './gcall_bridge.js';
 import { installMark, gmWin } from './gcall_mark.js'; // etapa 2: marca por emisor (el puente no puede falsificar voz) // puente de llamada v2 (docs/PUENTE_LLAMADA.md)
 import { createCallP2P } from './call_p2p.js'; // F12: conexión directa por internet (WebRTC) por tramo
 import { miraTamano } from './call_chico.js'; // F-141: decirle a cada uno si lo veo en miniatura
-import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
+import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto, imagenGuarda, imagenLlega, imagenOtraVez, imagenDeCero } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
 import { crearVozBt } from './voz_bt.js'; // la voz por un Bluetooth que no da para tanto
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // COLA 7: batería y temperatura también en la llamada de grupo
 
@@ -577,7 +577,7 @@ export class GroupCall {
     var kp = self._tramo(l.nx).then(function(x) { self._lkSigCheck(l); return (x.v2 || l.peerLk || l.lkOk || l.lkStrict) ? x.k : null; });
     var usedLk = false;
     kp.then(function(lk) { usedLk = !!lk; return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, lk || g.cryptoKey, bytes); }).then(function(ct) {
-      var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
+      var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12); if (kind === 'v' && usedLk) imagenGuarda(l, seq, out);
       var enTexto = function() { var pk = { type: 'vf', c: l.id, s: seq, d: _b64GC(out) }; if (kind) pk.k = kind; return JSON.stringify(pk); };
       var cuenta = function(x) { g.gasto = gastoSuma(g.gasto, gastoCamino(link), kind, x.length, false); }; // F-141
       if (/^p2p:/i.test(String(link))) { // F12: directa por internet; por ella SOLO con llave del tramo (CAMBIOS 1-2); si no hay o cayó justo ahora: Wi-Fi/Bluetooth con las MISMAS guardas
@@ -632,11 +632,11 @@ export class GroupCall {
       else { leg.rxw = leg.rxw || {}; if (!gmWin(leg.rxw, cls, seq)) return; if (!leg.lkOk) { leg.lkOk = true; if (g.oldVerW && g.oldVerW[leg.nx]) { delete g.oldVerW[leg.nx]; if (g.oldVer) delete g.oldVer[leg.nx]; } /* S6 R-6: la marca débil cae */ console.log('[GCALL] Tramo con ' + leg.nx + ' con su llave propia'); } }
       leg.lastRx = Date.now();
       if (g.held && k !== 'c') return; // #222: en espera: ni voz ni imagen (el tramo sigue vivo)
-      if (k === 'k') { if (g.hub && g.hub.requestKey) g.hub.requestKey(); return; } // #224
+      if (k === 'k') { if (!imagenOtraVez(self, g, leg, new Uint8Array(pt), _b64GC) && g.hub && g.hub.requestKey) g.hub.requestKey(); return; } // #224
       if (k === 'r') { self._onRelayed(leg, new Uint8Array(pt)); return; } // cola 13-12: voz de otro a través de este tramo
       if (k === 's') { self._onRelayedS(leg, new Uint8Array(pt)); return; } // etapa 2: voz de otro con su marca para mí
       if (k === 'w') { self._onDirectW(leg, new Uint8Array(pt), weak); return; } // voz del par con su época y nº (y marcas para los que lo oyen por puente)
-      if (k === 'v') { if (g.hub && g.hub.playVideo) g.hub.playVideo(leg.nx, new Uint8Array(pt)); return; } // imagen del par
+      if (k === 'v') { imagenLlega(self, g, leg, seq, new Uint8Array(pt)); return; } // imagen del par
       if (k === 'c') { // estado del par: ¿comparte su pantalla? (para verla entera y sin espejo)
         var o = null; try { o = JSON.parse(new TextDecoder().decode(pt)); } catch (e) {}
         var scr = !!(o && o.scr === true);
@@ -813,7 +813,7 @@ export class GroupCall {
     } else if (o.op === 'accept') {
       l.state = 'active'; l.opened = true;
     }
-    if (was !== 'active' && l.state === 'active') { l.rxw = null; l.rxk = null; l.lkOk = false; l.peerLk = false; l.lkStrict = undefined; l.lkBad = false; self._legUp(); } // #224 · S1: tramo (re)abierto: su nº y su llave empiezan de nuevo
+    if (was !== 'active' && l.state === 'active') { imagenDeCero(l); l.rxw = null; l.rxk = null; l.lkOk = false; l.peerLk = false; l.lkStrict = undefined; l.lkBad = false; self._legUp(); } // #224 · S1: tramo (re)abierto: su nº y su llave empiezan de nuevo
     if (g.held && (o.op === 'offer' || o.op === 'accept')) self._signal(nx, 'hold', {}); // el que entra con la llamada en espera
     self._set(null);
   }

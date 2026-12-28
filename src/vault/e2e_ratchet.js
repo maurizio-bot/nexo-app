@@ -684,6 +684,35 @@ export function ratchetEncrypt(nexoId, peerIk, bytes, outerAd) {
   });
 }
 
+// F-233: llaves de mensaje apartadas para contestar desde un aviso con la app cerrada (RespLlaves.kt). l = [{ nx, ik, n }] → { nx: { sid, ad, es: [{ h, k }] } }.
+// La cadena de envío avanza y se GUARDA antes de entregarlas: aquí ya no se pueden volver a usar. Cada una sirve para un solo mensaje, con su
+// cabecera; quien lo recibe las guarda como «mensajes saltados» hasta que llegan. Solo de una sesión que ya existe: nunca abre una.
+function _reservable(x, ik) { return x.rik === ik && !!x.cks && !x.stale && !x.retired; }
+export function ratchetReserva(l) {
+  return _serial(async function() {
+    await ratchetInit();
+    if (!_store) throw _err('Protocolo 2 no disponible', 'NO_KEY');
+    var r = {}, hay = false;
+    for (var i = 0; i < l.length; i++) {
+      var nx = _nid(l[i].nx), s = (_store.sessions[nx] || []).filter(function(x) { return _reservable(x, l[i].ik); })[0];
+      if (!s) continue;
+      var es = [];
+      for (var k = 0; k < l[i].n; k++) {
+        var c = await _kdfCK(s.cks), h = { dh: s.dhs.pub, pn: s.pn, n: s.ns };
+        s.cks = c.ck; s.ns++; hay = true;
+        if (s.pending) { h.ik = s.pending.ik; h.ek = s.pending.ek; h.spkId = s.pending.spkId; if (s.pending.ct) h.ct = s.pending.ct; }
+        else if (s.es && s.es.dh === s.dhs.pub) h.e = s.es.e;
+        es.push({ h: _headerStr(h), k: c.mk });
+      }
+      if (es.length) { s.sent = true; r[nx] = { sid: s.id, ad: s.ad, es: es }; }
+    }
+    if (hay) await _save();
+    return r;
+  });
+}
+// La sesión con la que se le cifraría ahora ('' = ninguna): las apartadas de otra ya no se usan
+export function ratchetSesionDe(nexoId, ik) { var s = _store && (_store.sessions[_nid(nexoId)] || []).filter(function(x) { return _reservable(x, ik); })[0]; return s ? s.id : ''; }
+
 // Descifra. Devuelve { bytes, senderKey } (senderKey: clave de identidad del emisor; la confianza la decide
 // quien llama). Errores: code 'DUP' (reintento de algo ya recibido), 'BAD' (no válido / no es para nosotros).
 export function ratchetDecrypt(nexoId, packed, outerAd) {

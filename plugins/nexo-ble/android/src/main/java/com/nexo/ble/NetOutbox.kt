@@ -230,6 +230,10 @@ class NetOutbox {
     @Synchronized fun nadaPorSubir(t: Long) = items.values.all { it.soloBt || (it.okAt > 0L && it.nextAt > t) }
     @Synchronized fun ids(): List<String> = items.keys.toList()
     @Synchronized fun get(id: String): Item? = items[id]
+    /** F-233: lo que hay y, detrás, lo recién contestado (dos respuestas seguidas salen en orden). Si no cabe todo, cede lo último que dejó la app: lo suyo sale al abrirse. */
+    @Synchronized fun con(l: List<Item>): List<Item> = items.values.toList().let { h -> val ids = l.map { it.id }.toSet(); h.filter { it.id !in ids }.take(maxOf(0, MAX_ITEMS - l.size)) + l }
+    /** F-233: ¿queda alguna copia de ese mensaje (o de su grupo) que aún no tiene ningún relé ni salió por un enlace? */
+    @Synchronized fun faltaSalir(id: String): Boolean = items.values.any { (it.id == id || it.id.startsWith(id + "_")) && it.okAt == 0L && it.bleTries == 0 }
 
     /**
      * La app da la lista ENTERA de lo pendiente (reemplaza a la anterior). Lo que ya estaba conserva su cuenta de intentos (no se vuelve

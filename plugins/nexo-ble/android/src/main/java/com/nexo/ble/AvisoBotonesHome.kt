@@ -48,6 +48,23 @@ object AvisoBotonesHome {
         }
         override fun borra(f: String) { AtRestKey.store(ctx).delete(f) }
         override fun avisaApp(): Boolean = NexoBlePlugin.live?.let { try { it.notifyListenersExt("onAvisoBoton", com.getcapacitor.JSObject()); true } catch (e: Throwable) { false } } ?: false
+        // F-233: sin la app: se cifra con una llave apartada (RespLlaves) y va a la bandeja de siempre (internet, Bluetooth, Wi-Fi, ✓✓)
+        override fun manda(r: AvisoBotones.Resp): Int {
+            if (NexoBlePlugin.live?.moveFrozen == true) return 0
+            NetBgHome.startWithoutApp(ctx, "una respuesta en un aviso") // si ya escucha, no hace nada; sin ella no están las claves de la pareja
+            val bg = NetBgHome.peek() ?: return 0
+            val h = llaves(ctx).sella(r, ahora(), { !MutedChats.isBlocked(it) }) { nx, f -> NexoBlePlugin.ackKeys[nx]?.let { NexoBlePlugin.ackTag(it, f) } } ?: return 0
+            bg.outboxSet(bg.outbox.con(h.items), bg.outbox.myToken, bg.outbox.wakeUrl)
+            if (r.chat.startsWith("nx") && r.vistos.isNotEmpty() && llaves(ctx).leer()) leidos(r.chat, r.vistos.takeLast(MAX_LEIDOS), 0)
+            NexoBlePlugin.live?.let { p -> android.os.Handler(android.os.Looper.getMainLooper()).post { try { p.outboxKick() } catch (e: Throwable) { } } }
+            return if (h.entera) 2 else 1
+        }
+        // el leído, por internet; si aún no hay un relé abierto, dos veces más. Lo que no salga lo dice la app al abrirse
+        private fun leidos(nx: String, ids: List<String>, n: Int) {
+            val quedan = ids.filter { NetBgHome.peek()?.leido(nx, it) != true }
+            if (quedan.isNotEmpty() && n < 2) enHilo(5_000L * (n + 1)) { leidos(nx, quedan, n + 1) }
+        }
+        override fun falta(id: String) = NetBgHome.peek()?.outbox?.faltaSalir(id) == true
         override fun puestos(): List<AvisoLibro.Puesto> = try {
             (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications.filter { it.tag == null }
                 .mapNotNull { n -> puesto(n.notification.extras?.getBundle(PUESTO))?.takeIf { MsgNotifier.notifId(it.chat) == n.id } }
@@ -83,6 +100,16 @@ object AvisoBotonesHome {
         override fun log(s: String) = NetBgHome.log(ctx, s)
         override fun falla(que: String, e: Throwable) = AvisoBotonesHome.falla(ctx, que, e)
     }
+    private const val MAX_LEIDOS = 10
+    @Volatile private var llav: RespLlaves? = null
+    fun llaves(ctx: Context): RespLlaves = llav ?: synchronized(this) { llav ?: Android(ctx.applicationContext).let { a -> RespLlaves(object : RespLlaves.Disco {
+        override fun lee() = a.lee(RespLlaves.FILE)
+        override fun escribe(t: String) = a.escribe(RespLlaves.FILE, t)
+    }) }.also { llav = it } }
+    fun olvidaLlaves(ctx: Context) { llaves(ctx).olvida(); try { AtRestKey.store(ctx).delete(RespLlaves.FILE) } catch (e: Throwable) { falla(ctx, "borrar las llaves", e) } }
+    /** F-233: algo salió de la bandeja o volvió la red. Solo si algún aviso lo espera. */
+    fun cambiaBandeja(ctx: Context) { val l = uno ?: return; if (l.enRed) hilo.execute { try { l.alDia() } catch (e: Throwable) { falla(ctx, "poner al día", e) } } }
+    fun reintenta(ctx: Context) = hilo.execute { try { libro(ctx).reintenta() } catch (e: Throwable) { falla(ctx, "mandar lo que faltaba", e) } }
     @Volatile private var uno: AvisoLibro? = null
     fun libro(ctx: Context): AvisoLibro = uno ?: synchronized(this) { uno ?: AvisoLibro(Android(ctx.applicationContext)).also { uno = it } }
     @Volatile private var otra = 0L

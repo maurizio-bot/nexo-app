@@ -74,13 +74,14 @@ function makeHub(rec) {
 let N = 0;
 
 // Conexión directa simulada (misma interfaz que CallP2P): offer/answer viajan por la señal de grupo 'rtc' (chat E2E); send entrega al otro con vía «p2p:<nx>»
+let PIERDE = null; // F-235: (de, a, paquete) → true: ese no llega
 let BIN = false; // F-141: el otro dice que entiende los paquetes en binario
 function fakeP2P(nx, opts) {
   const f = { opts, up: new Set(), pend: new Set(), starts: 0, sig: 0, sent: {}, log: [], closed: [],
     enabled() { return !(opts.privacy && opts.privacy()); }, bin() { return BIN; }, ready(o) { return f.up.has(_n(o)); }, trying(o) { return f.pend.has(_n(o)); },
     start(o) { o = _n(o); if (!f.enabled() || f.up.has(o) || f.pend.has(o)) return false; f.starts++; f.pend.add(o); opts.signal(o, { t: 'offer', sdp: 'x', a: '1' }); return true; },
     onSignal(o, s) { o = _n(o); f.sig++; if (s.t === 'offer') { f.up.add(o); opts.signal(o, { t: 'answer', sdp: 'y', a: '1' }); setTimeout(() => opts.onOpen && opts.onOpen(o), 0); } else if (s.t === 'answer') { f.pend.delete(o); f.up.add(o); setTimeout(() => opts.onOpen && opts.onOpen(o), 0); } },
-    send(o, str) { o = _n(o); if (!f.up.has(o) || P2PCUT.has(key(nx, o))) return false; f.sent[o] = (f.sent[o] || 0) + 1; f.log.push(str);
+    send(o, str) { o = _n(o); if (!f.up.has(o) || P2PCUT.has(key(nx, o))) return false; f.sent[o] = (f.sent[o] || 0) + 1; f.log.push(str); if (PIERDE && PIERDE(nx, o, str)) return true;
       setTimeout(() => { const t = FAKES[o], reg = registry[o]; if (!t || !reg || !t.up.has(nx) || P2PCUT.has(key(nx, o))) return; if (typeof str !== 'string') { t.opts.onBin(nx, Uint8Array.from(str).buffer); return; } let p; try { p = JSON.parse(str); } catch (e) { return; } reg.onFrame(p, 'p2p:' + nx); }, 3); return true; },
     down(o) { opts.onDown && opts.onDown(_n(o), 'cortó', true); },
     close(o) { o = _n(o); f.up.delete(o); f.pend.delete(o); f.closed.push(o); } };
@@ -149,6 +150,20 @@ async function forjaP2P(P, from, to, by, kind, bytes, seq, via) { // M cifra con
     r.F141_binario = pares.every(([rx, tx]) => heard(P, rx, tx).length >= 10) && Object.values(vids).every((v) => v >= 2) && dups(P) === 0 && nuevos.length >= 60 && nuevos.every((x) => typeof x !== 'string');
     r.F141_cuenta = !!(ga && ga.p2p) && ga.p2p.m.every((x) => x > 0) && ga.p2p.r.every((x) => x > 0) && ga.p2p.m[1] > ga.p2p.m[0];
     BIN = false; }
+  // F-235 (lo de F-232, en grupo): por la directa nada se repite y cada imagen se apoya en la anterior. Cuatro sueltas que se pierden hacia B: le llegan
+  // todas, en orden y sin pedir ninguna completa (C, igual); y una que no llega nunca: nada que se apoye en ella hasta la completa, en ≤ 1 s
+  { const nS = (x) => { const p = JSON.parse(x); return p.k === 'v' ? p.s : null; }; // (aquí van en texto: BIN = false)
+    const vis = { B: [], C: [] }; let n = 0, clave = true, pedidas = 0, tira = 0, nunca = false, esa = null;
+    ['B', 'C'].forEach((s) => { P[s].rec.hub.playVideo = (nx, b) => { if (_n(nx) === P.A.nx) vis[s].push({ n: b[1] * 256 + b[2], k: b[0], at: Date.now() }); }; });
+    P.A.rec.hub.requestKey = () => { clave = true; pedidas++; };
+    PIERDE = (de, a, x) => { if (de !== P.A.nx || a !== P.B.nx) return false; const q = nS(x); if (q === null) return false; if (nunca) { if (esa === null) esa = q; return q === esa; } if (tira > 0) { tira--; return true; } return false; };
+    const manda = async (cuantas) => { for (let i = 0; i < cuantas; i++) { P.A.inst._broadcastVideo(new Uint8Array([clave ? 1 : 0, n >> 8, n & 255, 4, 5, 6, 7, 8])); n++; clave = false; await sleep(66); } };
+    const enOrden = (l) => l.every((x, i) => !i || x.n === l[i - 1].n + 1);
+    for (let i = 0; i < 4; i++) { await manda(4); tira = 1; await manda(6); } await sleep(500);
+    r.F235_sueltas = vis.B.length === n && vis.C.length === n && enOrden(vis.B) && enOrden(vis.C) && pedidas === 0;
+    const d = vis.B.length, t0 = Date.now(); nunca = true; await manda(20); await sleep(500); nunca = false; PIERDE = null;
+    const h = vis.B.slice(d); console.log('GCP2P_F235 ' + JSON.stringify({ mandadas: n, B: vis.B.length, C: vis.C.length, pedidas, tras_el_hueco: h.slice(0, 3).map((x) => [x.n, x.k, x.at - t0]) }));
+    r.F235_nunca = h.length > 5 && h[0].k === 1 && h[0].at - t0 <= 1000 && enOrden(h) && pedidas === 1 && enOrden(vis.C); }
   // F-141 (3): A manda la imagen pequeña solo si TODOS los que lo ven lo tienen en miniatura; en cuanto uno lo amplía, entera
   { const dice = async (s, ch) => { const l = P[s].inst.gc.legs.get(P.A.nx); l.chica = ch; P[s].inst._sendStateAll(); await sleep(150); };
     await dice('B', true); const uno = !!P.A.rec.hub.chica; await dice('C', true); const todos = P.A.rec.hub.chica === true; await dice('B', false);
