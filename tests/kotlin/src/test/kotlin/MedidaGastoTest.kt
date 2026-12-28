@@ -22,13 +22,13 @@ class MedidaGastoTest {
         assertEquals(530L, h.foto(listOf(hilo(7, "nexo-ws", 3, 0, 77)), 10)["nexo-ws"]) // otro hilo: nació después
         assertEquals(550L, h.foto(listOf(hilo(7, "nexo-ws", 5, 0, 77)), 10)["nexo-ws"])
     }
-    // F-211: cada grupo de hilos del plugin con su nombre, entero en las 15 letras que guarda el sistema; ninguno sin nombre
+    // F-211 (el octavo, nexo-prestada, de F-240): cada grupo de hilos del plugin con su nombre, entero en las 15 letras que guarda el sistema; ninguno sin nombre
     @Test fun losGruposDeHilosTienenNombrePropio() {
         val dir = generateSequence(java.io.File("").absoluteFile) { it.parentFile }.map { java.io.File(it, "plugins/nexo-ble/android/src/main/java/com/nexo/ble") }.first { it.isDirectory }
         val fuente = dir.listFiles()!!.filter { it.extension == "kt" }.joinToString("\n") { it.readText() }
         assertEquals(emptyList(), Regex("Executors\\.new\\w+\\(\\)(?! *\\{)").findAll(fuente).map { it.value }.toList())
         val nombres = Regex("hilosDe\\(\"([^\"]+)\"\\)").findAll(fuente).map { it.groupValues[1] }.toList()
-        assertEquals(7, nombres.size); assertEquals(7, nombres.toSet().size); assertTrue(nombres.all { it.length <= 15 })
+        assertEquals(8, nombres.size); assertEquals(8, nombres.toSet().size); assertTrue(nombres.all { it.length <= 15 })
     }
     @Test fun nombreRaroOLineaRotaNoRompe() {
         val f = MedidaHilos(1).foto(listOf("", "x", hilo(4, "a) (b", 1, 1, 3), "9 (corto) S 1"), 10)
