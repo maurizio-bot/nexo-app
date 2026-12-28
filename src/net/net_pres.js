@@ -311,6 +311,8 @@ export const netPres = {
     if (p.alcFallaAt && Math.max(rx, p.presV ? pt : 0) <= p.alcFallaAt) return false; // el buzón falló y no llegó nada real suyo después
     return !!(p.fcmToken || this.mailboxOk(nx));
   },
+  /** ¿Dijo que se iba y no se le ha oído después? Cuenta cuándo se FUE, no la última vez que su parte nativa lo repitió (F-236) */
+  seFue(p) { return !!(p && p.presT && !p.presV && (p.presSe || p.presT) >= (p.lastRx || 0)); },
   alcFalla(nexoId) { var p = this.peers.get(_nid(nexoId)); if (p) p.alcFallaAt = Date.now(); },
   alcLimpia(nexoId) { var p = this.peers.get(_nid(nexoId)); if (p) { p.presSig = false; p.alcFallaAt = 0; } },
   // Un aviso que llega de un relé (de _onEvent): quién es lo dice el firmante; se abre con su llave
@@ -339,6 +341,9 @@ export const netPres = {
     var st = this.state || {}, ptG = st.peerPresT || (st.peerPresT = {});
     if (!(t > Math.max(p.presT || 0, Number(ptG[nx]) || 0))) return; // uno viejo (el relé puede mandar el anterior, o repetido)
     p.presFue = o.v === 1 ? 0 : now; // con MI reloj: presencia_viva.js
+    // F-236 (diagnóstico de un S23, 3968): su parte nativa repite «con la app detrás» cada 100 s y cada vez se leía como si se acabara de ir;
+    // lo siguiente que mandaba lo volvía a poner: vaivén sin fin. Se fue UNA vez (presSe); repetirlo no lo da por ido si después se le oyó
+    p.presSe = o.bg === 1 && o.v === 0 && p.presT && !p.presV && (p.appAt || 0) <= (p.presSe || p.presT) ? (p.presSe || p.presT) : 0;
     p.presT = t; p.presV = o.v === 1; p.presBgT = o.bg === 1 && o.v === 0 ? t : 0; // F1 E3 n4: bg = su nativo con la app oculta
     p.presSig = !!(st.peerPi && st.peerPi[nx]); // P4·F4: ¿su aviso viene FIRMADO por su identidad? (con peerPi, uno sin firma ya se descartó arriba)
     ptG[nx] = t; this._saveState();
