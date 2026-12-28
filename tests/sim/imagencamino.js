@@ -7,6 +7,7 @@
 // varios trozos: con uno que se pierda no llega entera, y con UNA que falte el decodificador de VP8 falla en la siguiente (medido en Chromium):
 //  I4  se pierde una suelta, seis veces: a B le llegan todas, en orden y sin parones, y no hace falta ninguna completa;
 //  I5  se pierde una y también las veces que se vuelve a mandar: a B no le llega ninguna que se apoye en ella hasta la completa, en ≤ 1 s.
+//  I6  llega un número de imagen disparatado (o que no es un número): no congela la app ni un momento.
 // Uso: node imagencamino.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -130,6 +131,7 @@ const camino = (p) => { const now = Date.now(), c = {}; p.via.filter((v) => now 
   r.I1_vuelve_s = await waitFor(() => B.media.fotos.length > desde + 5, 90000);
   const nuevas = B.media.fotos.slice(desde); const iK = nuevas.findIndex((x) => x.k);
   r.I1_primera_completa_ms = iK < 0 ? null : nuevas[iK].t - nuevas[0].t;
+  { const o = B.win.bleInterface.calls.call.vOrden, t6 = Date.now(); [3e7].forEach((s) => o.llega(s, new Uint8Array([0]))); r.I6_ms = Date.now() - t6; r.I6_malos = [NaN, -1, 1.5].every((s) => o.llega(s, new Uint8Array([0])) === false); }
   try { A.win.bleInterface.calls.hangup(); } catch (e) {}
   await sleep(1500);
   r.errores = logs.filter((l) => /Error procesando|No se pudo descifrar|ilegible|\[RUTA-ERR\]/.test(l)).slice(0, 3);
@@ -141,6 +143,7 @@ const camino = (p) => { const now = Date.now(), c = {}; p.via.filter((v) => now 
   if (!(r.I4.imagenes > 70 && r.I4.faltan === 0 && r.I4.en_orden && r.I4.paron_ms < 450 && r.I4.pedidas === 0)) fails.push('I4');
   if (!(r.I5 && r.I5.completa && r.I5.en_ms <= 1000 && r.I5.pedidas === 1)) fails.push('I5');
   if (!(r.I3_ms !== null && r.I3_ms <= 1000)) fails.push('I3');
+  if (!(r.I6_ms < 100 && r.I6_malos)) fails.push('I6');
   if (r.errores.length) fails.push('errores');
   r.resultado = fails.length ? 'FALLO' : 'OK';
   if (fails.length) r.fallan = fails;

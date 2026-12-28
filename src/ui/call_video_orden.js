@@ -23,7 +23,8 @@ export function crearOrden(o) {
   }
   function primera() { return Math.min.apply(null, Array.from(esp.keys())); }
   function sigue() { while (esp.has(max + 1)) { var s = max + 1, b = esp.get(s); esp.delete(s); da(s, b); } }
-  function faltan() { var l = []; if (esp.size) for (var s = max + 1, f = Math.max.apply(null, Array.from(esp.keys())); s < f; s++) if (!esp.has(s)) l.push(s); return l; }
+  // Con V_FALTAN basta (ya se pide una completa): sin tope, un número disparatado hacía una lista tan larga que colgaba la app
+  function faltan() { var l = []; if (esp.size) for (var s = max + 1, f = Math.max.apply(null, Array.from(esp.keys())); s < f && l.length < V_FALTAN; s++) if (!esp.has(s)) l.push(s); return l; }
   function pide(l) { if (l.length) { q.pedidas += l.length; o.pide(l); } }
   // Desde la que está guardada más atrás; lo de antes se da por perdido
   function salta(s) { max = s - 1; rota = true; sigue(); if (rota) completa(); }
@@ -35,7 +36,7 @@ export function crearOrden(o) {
   }
   /** s: su número. false = atrasada, ya no sirve */
   q.llega = function(s, b) {
-    if (cerrado) return false;
+    if (cerrado || !(s >= 0 && s <= 4294967295 && s % 1 === 0)) return false;
     if (max >= 0 && s <= max) { q.tarde++; return false; }
     if (esp.has(s)) return true;
     var antes = faltan();
@@ -46,7 +47,7 @@ export function crearOrden(o) {
     }
     esp.set(s, b);
     var l = faltan();
-    if (l.length >= V_FALTAN) { para(); console.log('[CALL] Faltan ' + l.length + ' imágenes seguidas: pido una completa'); salta(primera()); arma(); return true; } // i18n-ok: registro
+    if (l.length >= V_FALTAN) { para(); console.log('[CALL] Faltan ' + (s - max - 1) + ' imágenes seguidas: pido una completa'); salta(primera()); arma(); return true; } // i18n-ok: registro
     var nuevas = l.filter(function(x) { return antes.indexOf(x) < 0; });
     pide(nuevas); if (!reloj) arma();
     return true;
