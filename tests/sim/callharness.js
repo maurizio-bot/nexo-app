@@ -70,7 +70,7 @@ async function callHarness({ buildDir, names, shots, nativo, sinReles }) {
   const dist = path.join(buildDir, 'dist');
   const logs = [], T0 = Date.now();
   const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
-  const browser = await PW.chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  const browser = await PW.chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'].concat(process.env.CAMARA ? ['--use-file-for-fake-video-capture=' + process.env.CAMARA] : []) }); // CAMARA=<.mjpeg>: medir y capturar con una persona
   async function boot(name, native) {
     const page = await browser.newPage({ viewport: { width: 384, height: 830 }, deviceScaleFactor: shots ? 2 : 1, isMobile: true, hasTouch: true });
     page.on('console', (m) => logs.push(`${ts()} [${name}] ${m.text()}`.substring(0, 400)));
