@@ -111,7 +111,9 @@ const CONG = process.argv.includes('--congelada');
   if (r.P1_s === null) return fin();
   r.fallos = logs.slice(desde).filter((l) => /\[C\].*No se pudo reenviar/.test(l)).length; ok.P2_sin_fallos = r.fallos === 0;
   await sleep(4500); r.avisos = A.native.notifLog.slice(antes).filter((z) => !z.call && !z.missedCall && !z.update && z.chatId === idB).length; ok.P3_avisa_con_nombre = r.avisos === 2; r.P3 = A.native.notifLog.slice(antes).map((z) => [z.msgId, z.name, String(z.text || '').slice(0, 20)].join('|'));
-  ok.P6_C_no_ve_quien = visto.length > 0 && !visto.some((t) => /"(dt|to)":"/.test(t) && t.toLowerCase().includes('"' + idB + '"') && /"type":"(sx|chat)"|"t":"c"/.test(t));
+  r.P6 = visto.filter((t) => t.toLowerCase().includes('"' + idB + '"') && /"(dt|to)":"/.test(t)).map((t) => t.replace(/[A-Za-z0-9+/=]{60,}/g, '…').split(idA).join('ID_A').split(idB).join('ID_B').split(idC).join('ID_C').slice(0, 260)); r.P6.forEach((t) => logs.push('P6 ' + t));
+  // lo que va para A; lo que B le escribe a C («to»: C) sí dice de quién es
+  ok.P6_C_no_ve_quien = visto.length > 0 && !visto.some((t) => t.toLowerCase().match(new RegExp('"(dt|to)":"' + idA + '"')) && t.toLowerCase().includes('"' + idB + '"') && /"type":"(sx|chat)"|"t":"c"/.test(t));
   // C y B se van; y si estaba congelada, Android mata el proceso
   radio.block(A.native, C.native); await sleep(500);
   if (CONG) { ls = Object.keys(A.win.localStorage).map((k) => [k, A.win.localStorage.getItem(k)]); A.win.close(); A.native.frozenQ = []; A.native.destroyActivity(); A.native.setFrozen(false); A.native.frozenQ = []; }
