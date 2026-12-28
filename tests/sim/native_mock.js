@@ -699,7 +699,9 @@ class NativePhone {
     // (40/80 fijos); con control de flujo por callback el ritmo lo marca la radio (p.ej. 15/15).
     const pace = this.opts.pace || [40, 80];
     let delay = this.opts.realTiming === false ? 1 : (source === 'gatt_client' ? pace[1] : pace[0]);
-    if (this.opts.paceKB) delay += Math.round((Buffer.isBuffer(bytes) ? bytes.length : Buffer.byteLength(bytes, 'utf8')) * this.opts.paceKB / 1024); // y según su tamaño, como la radio
+    // El ritmo es el de AHORA y el tamaño, el de cada escritura (opts.paceKB: ms por KB, como la radio): antes la cola seguía con el ritmo del primero
+    // hasta vaciarse, aunque la señal hubiera mejorado (videobtchico.js: 40 s «mala» con la radio ya buena)
+    const lado = source === 'gatt_client' ? 1 : 0, ritmo0 = pace[lado], suTam = Buffer.isBuffer(bytes) ? bytes.length : Buffer.byteLength(bytes, 'utf8');
     // Radio real: escanear comparte el tiempo de radio con las conexiones (opts.scanPenalty, p.ej. 1.6)
     if (this.opts.scanPenalty && (this.scanningUntil || 0) > Date.now()) { delay = Math.round(delay * this.opts.scanPenalty); this.stats.slowWrites = (this.stats.slowWrites || 0) + 1; }
     if (!this.writeQ) this.writeQ = new Map();
@@ -711,7 +713,7 @@ class NativePhone {
     // Kotlin MAX_QUEUE_SIZE = 500: con la cola llena descarta
     if (this.opts.kotlin2722 && q.items.length >= 500) { this.stats.dropped = (this.stats.dropped || 0) + 1; return; }
     const item = () => toPhone._processReceivedChunk(fromAddress, bytes, source);
-    item.tag = tag || {}; item.tries = 0; item.t0 = Date.now();
+    item.tam = suTam; item.tag = tag || {}; item.tries = 0; item.t0 = Date.now();
     // Kotlin WritePacing.rankedIndex (paso 2, la prueba de vida; esperas eternas, punto 4): delante de todo lo encolado, pero detrás de
     // los trozos que le quedan al mensaje que está saliendo (q.cur) y de lo urgente de igual o más rango que ya espera (urgent = rango:
     // 2 la prueba de vida, 1 un acuse)
@@ -778,7 +780,7 @@ class NativePhone {
       q.items.shift(); q.cur = fn.tag.last ? null : fn.tag.mid;
       if (q.streak && lk) q.streak[lk] = 0; // salió una escritura: el enlace no está atascado (Kotlin writeDropStreak.remove)
       // Un error al entregar no debe dejar la cola de ese enlace parada para siempre
-      setTimeout(() => { try { fn(); } catch (e) { this.radio.log(this.name, 'ERROR entregando', e && e.stack); (this.stats.deliverErrors = (this.stats.deliverErrors || 0) + 1); } setTimeout(pump, delay); }, 10);
+      setTimeout(() => { try { fn(); } catch (e) { this.radio.log(this.name, 'ERROR entregando', e && e.stack); (this.stats.deliverErrors = (this.stats.deliverErrors || 0) + 1); } setTimeout(pump, Math.max(1, delay + (this.opts.realTiming === false ? 0 : (this.opts.pace || [40, 80])[lado] - ritmo0) + Math.round(fn.tam * (this.opts.paceKB || 0) / 1024))); }, 10);
     };
     if (!q.busy) pump();
   }
