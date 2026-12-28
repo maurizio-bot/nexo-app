@@ -14,5 +14,9 @@ Por hacer: **11** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **6** ·
 17. **F-165 Buscar por correo:** encontrar a alguien por su correo, comprobado con Google; va implícito, no se pregunta.
 18. **F-166 Buscar por número:** igual, con el número que trae su SIM, unido a su correo. Las dos están programadas y APAGADAS: falta la consola de Google (dueño).
 
+## Orden del dueño (28-12 tarde, con 80 % del semanal gastado)
+1º F-263, F-107 y F-259 · 2º D-20, F-165 y F-166 (de una en una: qué hace falta de él) · después, lo demás en su orden. F-230, F-238 y F-262: buscar en los diagnósticos que mande; D-19 la prueba él.
+Mirado en los de las 16:34 y 16:35: F-107, los 2 envíos por Wi-Fi Direct del S24 fallaron porque el otro no acusó la oferta por Bluetooth en 8 s, no por el canal · F-259, un corte «medio muerto» S24-S23 a las 16:21:27 · F-230, richard 7 de 7 con ✓✓ y sin rastro de los dos audios atorados · F-238, sin datos para saber si gasta.
+
 ## Encargo del dueño 28-12, después de F-39, D-20 y F-159
 Ordenar y poner al día los documentos, la página, las políticas y el tutorial, y un análisis completo de los primeros 60 segundos de experiencia (de abrir la app por primera vez al primer mensaje).
