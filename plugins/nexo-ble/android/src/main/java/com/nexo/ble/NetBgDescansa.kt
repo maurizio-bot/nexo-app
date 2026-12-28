@@ -14,7 +14,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * respuestas a lo suyo van a ella; lo demás, a la escucha, como siempre. Mientras la use, no caduca. Si se corta, se le dice y abre la suya.
  */
 internal class NetBgDescansa {
-    private class Quieta(val ws: WsClient, @Volatile var at: Long, val solo: Boolean, val via: Proxy?, val red: NetDatos.Salida?)
+    private class Quieta(val ws: WsClient, @Volatile var at: Long, val solo: Boolean, val via: Proxy?, val red: NetDatos.Salida?) { @Volatile var callada = false } // callada: ya salió lo de dejar de pedir
     @Volatile private var quieta: Quieta? = null
     /** La conexión en manos de la app. [dice]: una trama para ella; null = se cerró. [firma] y [contesta]: lo que se identifica por aquí, para la escucha. */
     inner class Prestada(val ws: WsClient, val dice: (String?) -> Unit, private val reto: String, private val firma: (String, String) -> Unit, private val contesta: (String, Boolean, String) -> Unit, private val muere: () -> Unit) {
@@ -64,7 +64,9 @@ internal class NetBgDescansa {
     fun guarda(ws: WsClient, sub: String, solo: Boolean = false) {
         val via = try { TorRoute.route() } catch (e: TorRoute.WaitTor) { ws.close(); return }
         tira(); val q = Quieta(ws, ahora(), solo, via, if (via == null) NetDatos.salida() else null)
-        quieta = q; todas.add(this); ws.send("[\"CLOSE\",\"$sub\"]")
+        quieta = q; todas.add(this)
+        // en su hilo: parar la escucha lo hace el hilo principal, y con la conexión parada mandar espera a la red. Sin salir, no se vuelve a pedir por ella (toma)
+        Thread({ ws.send("[\"CLOSE\",\"$sub\"]"); q.callada = true }, "nexo-netbg-calla").apply { isDaemon = true; start() }
         Thread({ cuida(q) }, "nexo-netbg-descansa").apply { isDaemon = true; start() }
     }
     private fun cuida(q: Quieta) {
@@ -89,7 +91,7 @@ internal class NetBgDescansa {
     fun toma(): WsClient? {
         val q = synchronized(this) { quieta.also { quieta = null } } ?: return null; todas.remove(this); val t = ahora()
         // recién soltada, aún puede llegar su respuesta al CLOSE, que parecería la de la petición nueva
-        if (q.ws.open && t - q.at in RECIEN_MS..(if (usada(q.ws)) Long.MAX_VALUE else DURA_MS) && !q.solo && t - q.ws.vida in 0..CALLA_MS && mismoCamino(q)) return q.ws
+        if (q.ws.open && q.callada && t - q.at in RECIEN_MS..(if (usada(q.ws)) Long.MAX_VALUE else DURA_MS) && !q.solo && t - q.ws.vida in 0..CALLA_MS && mismoCamino(q)) return q.ws
         q.ws.close(); return null
     }
     fun tira() = tira(quieta)
