@@ -55,7 +55,9 @@ const { importSrc } = require('./srcmod');
   // 3058 (diagnóstico 07:28): en una VIDEOLLAMADA que sigue por Bluetooth, la cámara también en imágenes (cada 4 s; por relés 2 s);
   // en una llamada de voz, no
   calls.call = { nx: 'nxb0000002', video: true };
-  r.camara_bt_en_videollamada = cs('aa:bb:cc:dd:ee:ff') === true && calls._camSlideMs('aa:bb:cc:dd:ee:ff') === 4000 && calls._camSlideMs('net:nxb0000002') === 2000;
+  // dueño 27-12 («o es video o no es video»): con el video por Bluetooth encendido, ninguna foto suelta; apagado, como antes. Por relés, igual
+  const w0 = global.window; global.window = Object.assign({}, w0, { NEXO_VIDEO_BT: false }); const apagado = calls._camSlideMs('aa:bb:cc:dd:ee:ff'); global.window = { NEXO_VIDEO_BT: true }; const prendido = calls._camSlideMs('aa:bb:cc:dd:ee:ff'); if (w0) global.window = w0; else delete global.window;
+  r.camara_bt_en_videollamada = cs('aa:bb:cc:dd:ee:ff') === true && apagado === 4000 && prendido === Infinity && calls._camSlideMs('net:nxb0000002') === 2000;
   r.camara_no_wifi_en_videollamada = cs('lan:nxb0000002') === false;
   calls.call = { nx: 'nxb0000002', video: false };
   r.camara_no_bt_en_voz = cs('aa:bb:cc:dd:ee:ff') === false;

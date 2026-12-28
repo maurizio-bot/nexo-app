@@ -236,7 +236,7 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
 /* F-255 (llamada_wifi.js): lo mismo, en la pantalla de la llamada, encima de sus botones */
 #nx-wifi-llamada { position: relative; left: auto; right: auto; bottom: auto; width: 100%; max-width: 420px; margin: 0 auto 14px; text-align: start; }
 @media (min-width: 301px) and (orientation: portrait) {
-  html:not(.nc-split) #nexo-call-screen#nexo-call-screen.nc-bt.nc-wifiav:not(.nc-hide) { --t: calc(72px + env(safe-area-inset-top, 0px)); --d: min(50vw, 27vh, 260px, calc((100vh - var(--nb) - var(--t) - 28px) / 2)); --y1: calc(var(--t) + var(--d) / 2); --y2: calc(var(--t) + 14px + var(--d) * 1.5); }
+  html:not(.nc-split) #nexo-call-screen#nexo-call-screen.nc-bt.nc-wifiav:not(.nc-hide) { --t: calc(88px + env(safe-area-inset-top, 0px)); --d: min(50vw, 27vh, 260px, calc((100vh - var(--nb) - var(--t) - 28px) / 2)); --y1: calc(var(--t) + var(--d) / 2); --y2: calc(var(--t) + 14px + var(--d) * 1.5); }
 }
 #nexo-call-screen:is(.nc-minimized, .nc-pipwin, .nc-appmini) #nx-wifi-llamada, html.nx-pip #nx-wifi-llamada { display: none; }
 /* D-1: menciones con @ en grupos (menciones.js): el nombre en la burbuja y la lista de miembros encima de la caja de escribir */

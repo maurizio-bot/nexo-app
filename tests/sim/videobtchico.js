@@ -84,7 +84,7 @@ async function aros() { // reloj de mentira, por la pieza de verdad
   const pasa = (plan) => { const a = M.mideAro(), v = []; let now = 1e6, foto = 0; plan.forEach(([seg, fps, lado, justa]) => { for (const z = now + seg * 1000; now < z; now += 20) { if (fps && now - foto >= 1000 / fps) { foto = now; a.llega(now, lado, !!justa); } if (now % 1000 === 0) { const c = a.color(now); if (v[v.length - 1] !== c) v.push(c); } } }); return v.join(); };
   const igual = (n, plan, q) => { const v = pasa(plan); if (v !== q) mal.push(n + ': ' + v + ' en vez de ' + q); };
   igual('muy buena', [[20, 12, 144]], 'azul'); igual('buena en mediana', [[20, 10, 112]], 'azul'); igual('no es la mejor', [[20, 8, 80]], 'amarillo'); igual('baja, rojo y vuelve', [[8, 12, 144], [6, 8, 80], [4, 8, 80, true], [8, 8, 80], [8, 12, 144]], 'azul,amarillo,rojo,amarillo,azul');
-  igual('un tropiezo de medio segundo no cambia nada', [[8, 12, 144], [0.5, 0, 0], [8, 12, 144]], 'azul'); igual('se corta', [[8, 12, 144], [2.5, 0, 0]], 'azul,rojo'); igual('va y viene cada 0,6 s', Array.from({ length: 20 }, (_, i) => [0.6, 10, i % 2 ? 144 : 80]), 'amarillo');
+  igual('un tropiezo de medio segundo no cambia nada', [[8, 12, 144], [0.5, 0, 0], [8, 12, 144]], 'azul'); igual('se corta', [[8, 12, 144], [2.5, 0, 0]], 'azul,rojo'); igual('una imagen suelta tras el corte no es azul', [[8, 12, 144], [4, 0, 0], [0.04, 25, 144], [2.9, 0, 0]], 'azul,rojo'); igual('vuelve de verdad', [[8, 12, 144], [4, 0, 0], [8, 12, 144]], 'azul,rojo,azul'); igual('va y viene cada 0,6 s', Array.from({ length: 20 }, (_, i) => [0.6, 10, i % 2 ? 144 : 80]), 'amarillo');
   return mal;
 }
 // [ms fijos por escritura, ms por KB]: 512 bytes tardan 25, 55, 85, 115 y 155 ms; la voz sola pide ~4 a 5,5 KB/s
