@@ -122,10 +122,11 @@ class NetBgEscuchaTest {
         m.arranca(); assertTrue(Hecho.espera { m.dichos.lastOrNull()?.size == 2 })
         val r = Hecho.reles(m.bg)[0]
         r.pidio(listOf("x")); assertFalse(r.alDia()); assertTrue(r.oyeTodo(), "sigue oyendo lo nuevo")
-        r.debe(1000L); assertFalse(r.oyeTodo(), "si se le debe algo, no")
+        assertEquals("", r.porQueNo()); assertTrue(m.bg.faltan().isEmpty())
+        r.debe(1000L); assertFalse(r.oyeTodo(), "si se le debe algo, no"); assertEquals(mapOf(r.url to "falta lo guardado"), m.bg.faltan())
         r.eose(); r.eose()
     }
     @Test fun e5_unoRecienAbiertoSinNadaPedidoNoCuenta() {
-        val r = NetBgRele("ws://x"); r.ws = WsClient("ws://127.0.0.1:1", {}, {}); assertFalse(r.oyeTodo())
+        val r = NetBgRele("ws://x"); r.ws = WsClient("ws://127.0.0.1:1", {}, {}); assertFalse(r.oyeTodo()); assertEquals("sin abrir", r.porQueNo())
     }
 }

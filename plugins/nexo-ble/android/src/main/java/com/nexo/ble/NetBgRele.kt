@@ -124,6 +124,17 @@ internal class NetBgRele(val url: String) {
         if (!oyo) oyo = alDia()
         return oyo
     }
+    /** F-226: por qué no lo oye todo ('' = lo oye), para el diagnóstico de la app: es lo que le impide soltar ese relé. */
+    @Synchronized fun porQueNo(): String = when {
+        oyeTodo() -> ""
+        ws?.open != true -> "sin abrir"
+        cerrada -> "cerró la petición"
+        porLotes -> "firma por partes"
+        pedidas.isEmpty() -> "sin pedir"
+        gapSince >= 0 || porEose > 0 -> "falta lo guardado"
+        repide -> "toca pedirle otra vez"
+        else -> "sin identificar del todo"
+    }
     @Synchronized fun olvida() { gapSince = -1L; gapConn = -1L; gapAsked = false }
 
     /** Toca firmarle lo que falte y volver a pedirle (cambiaron las etiquetas, hubo un límite o contestó tarde); con un límite en marcha, espera. */
