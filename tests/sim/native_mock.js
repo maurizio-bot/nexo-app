@@ -829,6 +829,7 @@ class NativePhone {
   }
 
   _sendChunkedOrSingle(macNorm, message, urgent) {
+    if (this.opts.lpMudo) return { sent: true, mode: 'queued' }; // F-259 (cortebt.js): oye al otro y nada suyo llega a salir
     const mtu = this.mtu.get(macNorm) || 23;
     if (urgent) urgent = /^\{"v":1,"type":"(ack|acks|read_receipt)"/.test(message) ? 1 : 2; // rango (Kotlin WritePacing.RANK_*)
     const mid = (this._mid = (this._mid || 0) + 1);

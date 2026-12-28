@@ -16,6 +16,7 @@
 //        escritura sin suscripción (HalfOpenPolicy, que ya existía), A reconecta, verifica y el texto llega (nada se pierde).
 //   S14  copia LE Coded primero (diag. 26-11 08:30): A conecta a la copia de largo alcance de B, que abre pero no lleva nada. Nunca
 //        llega a «listo» (no verifica: se corta a los 6 s), la app no escribe nada por ella, y al verse la normal queda un enlace bueno.
+//   CORTE (F-259): el otro oye y no contesta; la línea ENL- de cada teléfono dice por qué se cortó el Bluetooth.
 //   VUELTA y DEDUP: lo que antes cubrían zombivuelta.js, pingcongelado.js y pingdedup.js (ver cada bloque).
 // CONTRAPRUEBA (todas): con la build anterior y el nativo de antes del paso 2 → FALLO
 //   tests/sim/build.sh 75b78928 && NEXO_SIM_KPASO1=1 node lpvida.js builds/75b78928 S3
@@ -200,6 +201,25 @@ function fin(r, ok) {
     const ok = r.medio_muerto_s !== null && r.medio_muerto_s <= 30 && r.motivo === 'medio_muerto' && r.los_dos_papeles_cortados && r.app_ya_no_lo_da_por_listo &&
       r.sintoma_zombi === 0 && r.listo_con_B_congelado === 0 && r.listo_al_volver_s !== null && r.texto_llega_s !== null && (CASO !== 'S11' || r.A_solo_servidor);
     return fin(r, ok);
+  }
+
+  // ───────────────────────────── CORTE (F-259) ─────────────────────────────
+  // Diagnóstico 28-12 02:56 (Vivo y S24 pegados): el Vivo cortó por su prueba de vida y el S24 la había recibido o no: ninguno de los dos
+  // registros lo decía. B oye y no contesta: la línea ENL- de A dice por qué cortó, y la de B, hace cuánto oía a A y que le debía respuesta.
+  if (CASO === 'CORTE') {
+    await sleep(2000);
+    const t0 = Date.now(), n0 = logs.length;
+    nB.opts.lpMudo = true;
+    r.medio_muerto_s = await waitFor(() => cuts(nA, t0).some((x) => x.why === 'medio_muerto'), 60000, 100);
+    const enl = (quien, nx) => (logs.slice(n0).filter((l) => l.includes('[' + quien + '] ') && l.includes(' ENL- ctc=…' + nx.slice(-4) + ' cam=BT ')).pop() || '').replace(/^.*ENL- /, '');
+    await waitFor(() => enl('A', idB) && enl('B', idA), 15000, 100);
+    r.linea_A = enl('A', idB); r.linea_B = enl('B', idA);
+    const seg = (l, k) => { const m = new RegExp(' ' + k + '=(\\d+)s').exec(l); return m ? Number(m[1]) : null; };
+    r.A_dice_por_que = / mot=medio_muerto/.test(r.linea_A);
+    r.B_oia_s = seg(r.linea_B, 'oido'); r.B_debia_s = seg(r.linea_B, 'debe');
+    nB.opts.lpMudo = false;
+    r.vuelve_s = await waitFor(() => listo(A, idB) && listo(B, idA), 90000);
+    return fin(r, r.medio_muerto_s !== null && r.A_dice_por_que && r.B_oia_s !== null && r.B_oia_s <= 8 && r.B_debia_s !== null && r.B_debia_s >= 5 && r.vuelve_s !== null);
   }
 
   // ───────────────────────────── S20 ─────────────────────────────
