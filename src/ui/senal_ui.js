@@ -40,6 +40,7 @@ export function senalRenglones(self, req, info) {
   var net = self.net; if (!net || typeof net.comunDe !== 'function' || req.acc || req.msg) return;
   var caja = document.createElement('div'), id = _n(req.id); caja.className = 'ble-req-info'; caja.dataset.nx = id;
   _pinta(caja, net, req, function _supo() {
+    if (!document) return; // la respuesta llegó con la página ya cerrada: no hay renglones que cambiar
     document.querySelectorAll('.ble-req-info').forEach(function(c) { if (c.dataset.nx === id) _pinta(c, net, req, _supo); });
   });
   info.appendChild(caja);
