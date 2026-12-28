@@ -18,7 +18,7 @@ export function redNota(causa, sale, paq, bytes) { if (CAUSAS[causa] && bytes >=
 /** Una trama entre la app y un relé (no la que va por Bluetooth a quien presta su internet) */
 export function redRele(r, trama, sale) {
   try {
-    if ((r && r.gw) || typeof trama !== 'string') return;
+    if ((r && (r.gw || (r.ws && r.ws.presta))) || typeof trama !== 'string') return;
     var n = trama.length, buz = n > 2000 && (trama.slice(0, 700).indexOf(BLOB) >= 0 || trama.slice(-700).indexOf(BLOB) >= 0);
     redNota(buz ? 'buzon' : 'rele_app', sale, 0, n); if (trama.slice(0, 7) === '["AUTH"') _suma(acu, 'rele_app_id', _paq(n), n);
   } catch (e) {}

@@ -79,8 +79,18 @@ internal class NetBgRele(val url: String) {
     fun estabaMuerta() = callaba.also { callaba = false }
     /** La app vuelve: ¿se queda [w] esperando? Solo si de verdad ahorra firmas y no le falta nada por contestar. */
     fun aDescansar(w: WsClient, sub: String, now: Long): Boolean {
-        if (!synchronized(this) { w.open && !w.ocupada && !una && !cerrada && !soloAceptadas && !porLotes && !repide && pend.isEmpty() && porEose == 0 && aceptadas.size >= NetBgDescansa.MINIMO && authHasta(now) == 0L }) return false
-        descansa.guarda(w, sub); return true
+        val usa = descansa.usada(w) && w.open; val vale = limpia(w, now) && (usa || !w.ocupada); if (!vale && !usa) return false
+        descansa.guarda(w, sub, !vale); return true
+    }
+    @Synchronized private fun limpia(w: WsClient, now: Long) = w.open && !una && !cerrada && !soloAceptadas && !porLotes && !repide && pend.isEmpty() && porEose == 0 && aceptadas.size >= NetBgDescansa.MINIMO && authHasta(now) == 0L
+    /** La app la quiere usar: la de la escucha o la que descansa, si está limpia. null = que abra la suya. La respuesta: su reto y lo ya firmado en ella. */
+    fun presta(dice: (String?) -> Unit): Pair<NetBgDescansa.Prestada, JSONObject>? {
+        val w = ws ?: descansa.ws ?: return null; if (!descansa.viva(w)) return null
+        val x = synchronized(this) { if (!limpia(w, System.currentTimeMillis()) || reto.isEmpty() || !aceptadas.containsAll(firmadas)) return null; JSONObject().put("reto", reto).put("pubs", JSONArray(firmadas)) }
+        val p = descansa.Prestada(w, dice, x.getString("reto"), { pub, id -> firmada(pub, id, System.currentTimeMillis()) }, { id, ok, por ->
+            if (!ok && esLimiteAuth(por)) authLimita(por, System.currentTimeMillis(), id) else authContesta(id, ok, por)
+        }, { if (ws === w) callaba = true })
+        descansa.presta(p); return p to x
     }
     /** La app se oculta: true = la que descansaba vuelve a ser la de este relé, ya identificada; falta pedirle. [pubs] = lo que le puede tocar
      *  (también mi buzón de solicitudes de días atrás, que es de todos los relés aunque hoy no se pida). */

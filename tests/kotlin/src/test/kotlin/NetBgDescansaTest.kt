@@ -76,5 +76,67 @@ class NetBgDescansaTest {
         } finally { TorRoute.save(dir, false); NetBgDescansa.DURA_MS = dura; dir.deleteRecursively() }
     }
 
+    private fun Mesa.presta(l: CopyOnWriteArrayList<String>) = bg.rele(url)?.presta { l.add(it ?: "CERRADA") }
+    private fun pide(x: JSONObject) = "[\"REQ\",\"nxapp\",{\"kinds\":[1059],\"#p\":${x.getJSONArray("pubs")}}]"
+
+    @Test fun laAppLaUsaSinFirmarNadaYElTelefonoLaRecupera() = Mesa().use { m -> // F-240: net_tor.js TelWs
+        val antes = m.lista(); val l = CopyOnWriteArrayList<String>(); val (p, x) = assertNotNull(m.presta(l)); assertEquals(antes, x.getJSONArray("pubs").length()); assertTrue(x.getString("reto").isNotEmpty())
+        val ev = { l.count { it.startsWith("[\"EVENT\",\"nxapp\"") } }; assertTrue(p.manda(pide(x))); assertTrue(Hecho.espera { l.any { it.startsWith("[\"EOSE\",\"nxapp\"") } }, "$l"); l.clear()
+        m.manda(1, "los dos"); assertTrue(Hecho.espera { "los dos" in m.got && ev() == 1 }, "mientras escuchan los dos, cada uno lo suyo: ${m.got} $l")
+        m.vuelve(); Thread.sleep(2500); m.manda(2, "a la vista"); assertTrue(Hecho.espera { ev() == 2 }, "a la vista le llega a la app"); assertFalse("a la vista" in m.got, "y no al teléfono")
+        m.seOculta(); m.manda(3, "detrás"); assertTrue(Hecho.espera { "detrás" in m.got && ev() == 3 }, "detrás, a los dos hasta que ella la deje: ${m.got}")
+        p.acaba(true); assertFalse(p.manda(pide(x)), "ya no es suya"); m.manda(4, "sola"); assertTrue(Hecho.espera { "sola" in m.got }); assertEquals(3, ev())
+        assertEquals(antes, m.auths(), "nadie firmó otra vez"); assertTrue(Hecho.espera { m.rele().getInt("open") == 1 }, "ni otra conexión"); assertFalse("CERRADA" in l)
+    }
+
+    @Test fun mientrasLaUsaLaAppNoCaducaYSiSeCortaSeLoDice() = Mesa().use { m ->
+        val dura = NetBgDescansa.DURA_MS
+        try {
+            m.lista(); val l = CopyOnWriteArrayList<String>(); val (p, x) = assertNotNull(m.presta(l)); p.manda(pide(x)); m.vuelve(); NetBgDescansa.DURA_MS = 1_000L; Thread.sleep(7_000)
+            m.manda(1, "sigue"); assertTrue(Hecho.espera { l.any { it.startsWith("[\"EVENT\"") } }, "sigue abierta"); m.pide("CORTA", "HECHO"); assertTrue(Hecho.espera { l.last() == "CERRADA" }, "se lo dice: $l"); assertNull(m.presta(l), "ya no la hay")
+        } finally { NetBgDescansa.DURA_MS = dura }
+    }
+
+    @Test fun siLaAppLaDaPorMuertaSeCortaDeVerdad() = Mesa().use { m ->
+        m.lista(); val l = CopyOnWriteArrayList<String>(); val (p, _) = assertNotNull(m.presta(l)); m.vuelve(); assertTrue(Hecho.espera { m.rele().getInt("open") == 1 }); p.acaba(false); assertTrue(Hecho.espera { m.rele().getInt("open") == 0 }, "cortada"); assertNull(m.presta(l))
+        m.seOculta(); m.llegaDetras("b")
+    }
+
+    @Test fun elMismoRetoNoCambiaNadaYUnoNuevoSeLoDice() = Mesa().use { m ->
+        val a0 = m.lista(); val l = CopyOnWriteArrayList<String>(); val (p, x) = assertNotNull(m.presta(l)); p.manda(pide(x)); m.vuelve(); Thread.sleep(500); m.pide("REPITE", "HECHO"); assertTrue(Hecho.espera { l.any { it.startsWith("[\"AUTH\"") } }, "$l")
+        assertTrue(p.manda("")); m.manda(1, "sigue"); assertTrue(Hecho.espera { l.any { it.startsWith("[\"EVENT\"") } }); assertEquals(a0, m.auths()); m.pide("RETO", "HECHO"); assertTrue(Hecho.espera { l.last() == "CERRADA" }, "lo firmado ya no vale: abre la suya. $l")
+        m.seOculta(); m.llegaDetras("b")
+    }
+
+    @Test fun elLimiteQueLeDicenALaAppTambienLoSabeElTelefono() = Mesa().use { m ->
+        m.lista(); val l = CopyOnWriteArrayList<String>(); val (p, x) = assertNotNull(m.presta(l)); m.pide("LIMITE", "HECHO")
+        val ev = NetBg.event(kraw(77), 22242, listOf(listOf("relay", m.url), listOf("challenge", x.getString("reto"))), ""); p.manda(org.json.JSONArray(listOf("AUTH", ev)).toString()); assertTrue(Hecho.espera { l.any { it.startsWith("[\"OK\",\"${ev.getString("id")}\",false") } }, "a la app: $l")
+        assertTrue(Hecho.espera { m.bg.rele(m.url)!!.authHasta(System.currentTimeMillis()) > 0L }, "y al teléfono: ni se identifica ni reabre hasta que pase")
+    }
+
+    @Test fun siMurioCalladaNoSeLaDa() = Mesa().use { m ->
+        m.lista(); m.pide("PARADA", "HECHO"); Thread.sleep(6_000); val t0 = System.currentTimeMillis(); assertNull(m.presta(CopyOnWriteArrayList()), "no contesta: que abra la suya"); assertTrue(System.currentTimeMillis() - t0 < 1_000, "y sin hacerla esperar")
+    }
+
+    @Test fun siLaAppDesapareceSinDecirloVuelveASerDelTelefono() = Mesa().use { m -> // su página se recargó o murió
+        val olvida = NetBgDescansa.OLVIDA_MS
+        try {
+            m.lista(); val l = CopyOnWriteArrayList<String>(); val (p, x) = assertNotNull(m.presta(l)); p.manda(pide(x)); m.vuelve(); NetBgDescansa.OLVIDA_MS = 1_000L; assertTrue(Hecho.espera(15_000) { "CERRADA" in l }, "$l"); assertFalse(p.manda(""))
+            l.clear(); m.seOculta(); m.llegaDetras("b"); assertTrue(l.isEmpty(), "sus peticiones ya no se oyen: $l")
+        } finally { NetBgDescansa.OLVIDA_MS = olvida }
+    }
+
+    @Test fun siParaPorOtraCosaLaAppLaConservaYAlDejarlaSeCierra() = Mesa().use { m -> // una llamada: recibe la app
+        m.lista(); val l = CopyOnWriteArrayList<String>(); val (p, x) = assertNotNull(m.presta(l)); p.manda(pide(x)); m.bg.stop(); Thread.sleep(500); l.clear(); m.manda(1, "en llamada"); assertTrue(Hecho.espera { l.any { it.startsWith("[\"EVENT\"") } }, "la app sigue oyendo")
+        assertTrue(p.manda("[\"REQ\",\"at0123456789ab\",{\"kinds\":[1059],\"#p\":${x.getJSONArray("pubs")}}]"), "lo atrasado de la app también se pide"); assertTrue(Hecho.espera { l.any { it.startsWith("[\"EOSE\",\"at0123456789ab\"") } }, "$l"); assertFalse("CERRADA" in l)
+    }
+
+    @Test fun loQueFirmaLaAppPorEllaElTelefonoLoSabe() = Mesa(3).use { m -> // un contacto añadido con la app a la vista: al ocultarse no se firma otra vez
+        val a0 = m.lista(); val l = CopyOnWriteArrayList<String>(); val (p, x) = assertNotNull(m.presta(l)); m.vuelve(); Thread.sleep(2500)
+        val sk = kraw(77); val pub = Secp256k1.hex(Secp256k1.xOnly(sk)); val ev = NetBg.event(sk, 22242, listOf(listOf("relay", m.url), listOf("challenge", x.getString("reto"))), "")
+        assertTrue(p.manda(org.json.JSONArray(listOf("AUTH", ev)).toString())); assertTrue(Hecho.espera { l.any { it.startsWith("[\"OK\",\"${ev.getString("id")}\",true") } }, "$l"); assertEquals(a0 + 1, m.auths())
+        assertTrue(Hecho.espera { val y = m.presta(l)?.second?.getJSONArray("pubs")?.toString() ?: ""; pub in y }, "queda apuntada como firmada en esa conexión (SEG-3)")
+    }
+
     @Test fun siParaPorOtraCosaSeCierraComoSiempre() = Mesa().use { m -> m.lista(); m.bg.stop(); assertTrue(Hecho.espera { m.rele().getInt("open") == 0 }, "sin la app a la vista no queda nada abierto") }
 }

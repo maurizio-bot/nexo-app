@@ -114,7 +114,7 @@ export const netOida = {
       // sin su onclose: no es una caída (ni «sin internet», ni reintento, ni pedir un puente)
       ws.onopen = ws.onmessage = ws.onclose = null; self._ayerOido(r); if (r.open) medCierra(r, 'oida');
       r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.eoseOnce = false; r.openedAt = 0; r.closedAt = Date.now();
-      try { ws.close(); } catch (e) {}
+      try { if (ws.presta) ws.deja(); else ws.close(); } catch (e) {} // F-240: la prestada sigue siendo del teléfono
     });
     if (!antes) self._deafStart(Date.now());
     if (!antes || cubre.si.length) medOida(queda.size ? 'parte' : 'todo', _faltan(x, self));

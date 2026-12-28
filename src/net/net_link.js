@@ -620,7 +620,8 @@ export class NetLink {
     var reqSince = (this._hiddenAt && this.online()) ? this._hiddenAt - 120000 : 0;
     // Fase 1 (28-11, contrato B.5): la parte nativa escucha LO MISMO que la app (los de reserva que yo solo escucho, lo) y publica con la
     // misma política: dónde lee cada contacto (lee) y las pausas de los relés que limitan (cool), compartidas en los dos sentidos
-    var lo = [], self0 = this; this.relays.forEach(function(r, u) { if (r.lo && !r.gw && self0.relayUrls().indexOf(u) < 0) lo.push(u); });
+    var lo = [], usa = this.relayUrls(), pool = this._listenSpares() ? this._sparePool() : []; // F-240: también los que aún no abrió; sin ellos, al abrir la app el teléfono cerraba los suyos
+    this.relays.forEach(function(r, u) { if (r.lo && !r.gw) lo.push(u); }); lo = pool.concat(lo).filter(function(u, i, l) { return usa.indexOf(u) < 0 && l.indexOf(u) === i; });
     var cool = this.relayPauses(), nowS = Date.now(), una = this._unaBg();
     var gt = []; try { gt = this._bgGrpTags(); } catch (e) { falta = true; } // 07-12: etiquetas PÚBLICAS de los sobres de mis grupos → grupo y quién (aviso sin la app)
     this._repNote(this.relayUrls()); // SEG-3: lo que leerá mi parte nativa también es una lista que alguien puede tener

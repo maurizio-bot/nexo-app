@@ -64,7 +64,7 @@ export function medidaApp() {
   return { h: d.h, c: d.c, a: d.a, l: d.l, k: k, o: d.o };
 }
 // F-226: con la app detrás, qué pasó con soltar los relés, por día y desde que esta versión corre (el contador del día mezclaba versiones).
-// que: todo | parte | no | retoma | vuelve; porque: qué lo impidió o qué relés no oye el teléfono
+// que: todo | parte | no | retoma | vuelve | presta (F-240); porque: qué lo impidió o qué relés no oye el teléfono
 function _ver() { var b = typeof window !== 'undefined' && window ? window.NEXO_BUILD : ''; return /^\d+$/.test(String(b || '')) ? String(b) : 'dev'; }
 function _dia() { var x = new Date(); return x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); }
 function oidaDia() { var o = carga().o; return o && o.v === _ver() && o.dia === _dia() ? o : (d.o = { v: _ver(), dia: _dia(), de: _s(), n: {}, por: {}, s: 0 }); }
@@ -76,7 +76,7 @@ export function medOida(que, porque, ms) {
 }
 function oidaTexto() {
   var o = oidaDia(), n = o.n, por = Object.keys(o.por).sort(function(a, b) { return o.por[b] - o.por[a]; }).slice(0, 8);
-  return 'Con la app detrás, versión ' + o.v + ' desde las ' + hora(o.de) + ': escuchó solo el teléfono ' + dur(o.s) + ' (soltó todo ' + (n.todo || 0) + ', parte ' + (n.parte || 0) + ', no pudo ' + (n.no || 0) + ', retomó ' + (n.retoma || 0) + ')' + // i18n-ok: diagnóstico
+  return 'Con la app detrás, versión ' + o.v + ' desde las ' + hora(o.de) + ': escuchó solo el teléfono ' + dur(o.s) + ' (soltó todo ' + (n.todo || 0) + ', parte ' + (n.parte || 0) + ', no pudo ' + (n.no || 0) + ', retomó ' + (n.retoma || 0) + '; usó la conexión del teléfono ' + (n.presta || 0) + ')' + // i18n-ok: diagnóstico
     (por.length ? '; lo impidió o no lo oía el teléfono: ' + por.map(function(p) { return p + ' ×' + o.por[p]; }).join(', ') : '') + '\n'; // i18n-ok: diagnóstico
 }
 

@@ -102,7 +102,7 @@ class NetBg(
         const val HELLO_GAP_MS = 20_000L
         fun helloReplyDue(now: Long, t: Long, lastReplyAt: Long, isReply: Boolean): Boolean =
             !isReply && t > 0 && now - t < HELLO_FRESH_MS && now - lastReplyAt >= HELLO_GAP_MS
-        private val SUB = "nexobg"
+        internal const val SUB = "nexobg"
         // 3204/fase 1 (28-11, contrato B.5.5): también con datos móviles se escuchan todos los relés, los mismos que la app (con solo 2, lo
         // que un contacto dejaba en otro no llegaba con la app oculta: S23 27-11 21:53). listenPlan queda (con n) por si una medida de datos
         // pide bajar repetidos sin cerrar caminos: a un relé soltado se le pide desde que se soltó (gapSince).
@@ -562,9 +562,9 @@ class NetBg(
         // lo pendiente de los relés soltados se olvida: escucha la app (con su propio orden de datos móviles) y, al volver a segundo plano,
         // se empieza desde lo último que ella vio (si no, se volverían a bajar y confirmar horas de mensajes que ella ya recibió)
         // 3205: …pero antes se le pasan a la app (drainGapsForApp → netBgDrain): lo que quedó solo en ellos se lo pide ella desde ahí
-        synchronized(lock) { lock.notifyAll(); oido.para(relays.values, since); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); if (!vuelve || ws == null || !it.aDescansar(ws, SUB, System.currentTimeMillis())) ws?.close() } }; escucha.para(); MedidaRed.alParar()
+        synchronized(lock) { lock.notifyAll(); oido.para(relays.values, since); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); if (ws == null || !(vuelve || it.descansa.usada(ws)) || !it.aDescansar(ws, SUB, System.currentTimeMillis())) ws?.close() } }; escucha.para(); MedidaRed.alParar()
         log("Internet en segundo plano: parado (la app vuelve a encargarse)")
-    }; fun lastSeen() = since
+    }; fun lastSeen() = since; internal fun rele(url: String) = synchronized(lock) { relays[url] } // F-240: la app usa su conexión
 
     private fun refreshTags(): Boolean {
         val ah = NetBgVispera.ahora(); val dias = NetBgVispera.dias(ah); val d0 = day(0, ah) + dias.size; val man = HashSet<String>() // F-234
@@ -683,7 +683,7 @@ class NetBg(
             val ws = WsClient(r.url, { if (!r.descansa.oye(self, it)) onRelayText(r, it, self != null && r.vieja === self) }, { why ->
                 // 3204: una conexión que ya no es la de este relé (la cerramos nosotros: parar, soltarlo con datos, relé quitado) no es una
                 // caída: ni cuenta fallos ni retrasa el siguiente intento ni va al registro
-                self?.let { r.sinVieja(it) }; if (self == null || r.ws !== self) return@WsClient
+                r.descansa.cayo(self); self?.let { r.sinVieja(it) }; if (self == null || r.ws !== self) return@WsClient
                 val now = System.currentTimeMillis()
                 MedidaRed.cierra(r.url, "rele"); r.deja(since, sincePiso) // F-25: al volver, desde aquí (o desde antes, si no llegó al final de lo que se le debía); antes de soltarla, que el bucle no reabra sin la marca
                 r.hereda(self!!); r.ws = null; mira() // F-212: que la app vuelva a escuchar ya
