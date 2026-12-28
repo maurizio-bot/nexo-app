@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Internet por satélite, donde tu compañía lo ofrezca: salen los textos y los audios cortos. Las fotos, los archivos y las videollamadas esperan a que vuelva el Wi-Fi o los datos.
+- Durante una llamada, lo que queda detrás de la pantalla deja de gastar batería.
+</es-419>
+<it-IT>
+- Internet via satellite, dove il tuo operatore lo offre: partono testi e audio brevi. Foto, file e videochiamate aspettano il ritorno del Wi-Fi o dei dati.
+- Durante una chiamata, ciò che resta dietro lo schermo non consuma più batteria.
+</it-IT>
+<en-US>
+- Satellite internet, where your carrier offers it: texts and short audio go out. Photos, files and video calls wait until Wi-Fi or mobile data is back.
+- During a call, whatever is behind the screen no longer uses battery.
+</en-US>
+<pt-BR>
+- Internet por satélite, onde sua operadora oferecer: saem textos e áudios curtos. Fotos, arquivos e chamadas de vídeo esperam o Wi-Fi ou os dados voltarem.
+- Durante uma chamada, o que fica atrás da tela deixa de gastar bateria.
+</pt-BR>
+<fr-FR>
+- Internet par satellite, là où votre opérateur le propose : les textes et les audios courts partent. Photos, fichiers et appels vidéo attendent le retour du Wi-Fi ou des données.
+- Pendant un appel, ce qui reste derrière l’écran ne consomme plus de batterie.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4008 (F-252 y F-256; 28-12-2026)
+
+<es-419>
 - Videollamada más fluida: la imagen se ajusta sola a lo que aguantan los dos teléfonos, y baja si hay calor o poca batería.
 - En el mismo Wi-Fi, si la conexión entre los dos teléfonos deja de responder, se cambia antes a otro camino.
 </es-419>
@@ -33,9 +59,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Appel vidéo plus fluide : l’image s’adapte seule à ce que supportent les deux téléphones, et baisse en cas de chaleur ou de batterie faible.
 - Sur le même Wi-Fi, si la liaison entre les deux téléphones ne répond plus, on passe plus tôt par un autre chemin.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4005 (F-248, F-255 y F-257; 28-12-2026)
 

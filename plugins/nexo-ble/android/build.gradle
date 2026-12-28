@@ -80,4 +80,7 @@ dependencies {
     implementation 'androidx.media3:media3-common:1.8.0'
     implementation 'androidx.media3:media3-effect:1.8.0'
     implementation 'androidx.media3:media3-transformer:1.8.0'
+    // D-20 (dueño 26-12): «Apoya a Nexbeat» con el cobro de Google Play, SOLO en la versión de tienda (src/release/…/Apoyo.kt): la APK de pruebas no la
+    // lleva. 9.2.1 (8-dic-2026), la vigente en developer.android.com; pide minSdk 23 desde la 8.1.0
+    releaseImplementation 'com.android.billingclient:billing:9.2.1'
 }

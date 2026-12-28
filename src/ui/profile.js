@@ -11,7 +11,7 @@ import { securitySectionHtml, renderSecuritySection } from './app_lock.js';
 import { _diagnosticText } from './diag.js';
 import { updaterInnerHtml, renderUpdaterSection, updaterAvailable, updaterEnabled } from './updater.js'; // 2986: actualizador automático
 import { alTocar } from './ui_bits.js';
-import { isStoreBuild } from './store_flag.js'; // COLA 26: la versión de Google Play oculta «Actualizaciones»
+import { isStoreBuild, apoyoOn } from './store_flag.js'; // COLA 26: la versión de Google Play oculta «Actualizaciones»
 import { autoDiagInnerHtml, renderAutoDiagSection, autoDiagNewCount } from './autodiag.js'; // 2974: diagnóstico automático al desarrollador
 import { AVATAR_MAX_BYTES, avatarClash, avatarOf, claimAvatarMine, clearMyAvatar, makeAvatar, myAvatar, paintAvatar, setMyAvatar } from './avatar.js';
 import { myProfile, setMyProfile } from './profile_data.js';
@@ -327,6 +327,7 @@ function _openSettings(fromProfile) {
     diag: [t('set_sec_diag', 'Diagnóstico y ayuda'), (isStoreBuild() ? t('set_sec_diag_d_store', 'Envío automático de diagnósticos y guía de bienvenida') : t('set_sec_diag_d', 'Copiar diagnóstico, envío automático y guía de bienvenida'))]
   };
   if (buscaAjusteSec()) SECS.busca = buscaAjusteSec();
+  if (apoyoOn()) SECS.apoyo = [t('ap_t', 'Apoya a Nexbeat'), t('ap_d', 'Ayuda a mantenerla, si quieres')]; // D-20 (apagado)
   var setRow = function(k, d) {
     return '<button class="nx-set-row" data-sec="' + k + '"><span class="nx-set-ico"><svg viewBox="0 0 24 24"><path d="' + d + '"/></svg></span>' +
       '<span class="nx-set-txt"><span class="nx-set-t">' + SECS[k][0] + '</span><span class="nx-set-d">' + SECS[k][1] + '</span></span>' +
@@ -344,6 +345,7 @@ function _openSettings(fromProfile) {
       ['notif', 'M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20a2 2 0 0 0 4 0'],
       ['net', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9s1.3-6.3 3.8-9'],
       ['backup', 'M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5'],
+      ['apoyo', 'M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z'],
       ['diag', 'M4 12h4l2-6 4 12 2-6h4']
     ].filter(function(r) { return SECS[r[0]]; }).map(function(r) { return setRow(r[0], r[1]); }).join('') + '</div>' +
     '<div class="nx-set-pane" data-sec="look">' + aparienciaCardHtml() +
@@ -413,6 +415,7 @@ function _openSettings(fromProfile) {
       '<button id="nexo-move-receive" class="nx-btn">' + t('prof_move_receive', 'Traer mi cuenta de otro teléfono') + '</button>') +
     card('☁️', t('bi_t', 'Borrar mis datos de internet'), '<div id="nx-bi-st" class="nx-sub"></div><div id="nx-bi-bt"></div>') + // (borrar_internet.js, al abrir Ajustes: abreligero.js L6)
     '</div>' +
+    (apoyoOn() ? '<div class="nx-set-pane" data-sec="apoyo"></div>' : '') +
     '<div class="nx-set-pane" data-sec="diag">' +
     // #dueño 05-11: volver a ver la guía de bienvenida (welcome_guide.js) cuando se quiera
     card('👋', t('welcome_settings_title', 'Guía de bienvenida'), '<div class="nx-sub" style="margin-bottom:8px;">' + t('welcome_settings_sub', 'Vuelve a ver la introducción: cómo agregar un contacto y mandar tu primer mensaje.') + '</div>' +
@@ -446,6 +449,7 @@ function _openSettings(fromProfile) {
     setList.style.display = k ? 'none' : '';
     setTitle.textContent = k ? SECS[k][0] : t('settings_title');
     sheet.scrollTop = 0;
+    if (k === 'apoyo') import('./apoyo.js').then(function(m) { m.apoyoPon(sheet.querySelector('.nx-set-pane[data-sec="apoyo"]'), function() { showSec(null); }); }).catch(function(e) { console.warn('[APOYO] ' + (e && e.message)); });
   };
   Array.prototype.forEach.call(sheet.querySelectorAll('.nx-set-row'), function(r) { r.onclick = function() { showSec(r.getAttribute('data-sec')); }; });
   sheet.__nexoSecBack = function() { if (!sheet.__sec) return false; showSec(null); return true; };
@@ -764,3 +768,5 @@ window.addEventListener('nexo:fenix:restored', function(e) {
   setTimeout(function() { try { window.location.reload(); } catch (err) {} }, 2500);
 });
 // (la tarjeta «un teléfono nuevo pide recuperar…» con su código está en fenix_aviso_ui.js desde S7a)
+// D-20: un pago que se quedó a medias (pendiente de efectivo, o la app se cerró) se confirma al abrir; sin confirmar, Google lo devuelve a los 3 días
+try { if (apoyoOn() && localStorage.getItem('nexo_apoyo_medias') === '1') setTimeout(function() { import('./apoyo.js').then(function(m) { m.apoyoRecoge(); }).catch(function() {}); }, 12000); } catch (e) {}

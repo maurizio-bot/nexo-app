@@ -9,6 +9,10 @@
 export function isStoreBuild() {
   try { var s = (typeof window !== 'undefined') ? window.NEXO_STORE : undefined; return s === '1' || s === 1 || s === true; } catch (e) { return false; }
 }
+// D-20 (dueño 26-12): «Apoya a Nexbeat» (apoyo.js). APAGADO: se enciende cuando el dueño vea la pantalla, elija los montos y cree los productos en su
+// consola de Google. Encendido, solo sale en la versión de tienda: la APK de GitHub no lleva el cobro. NEXO_APOYO: solo las pruebas.
+export var APOYO_ON = false;
+export function apoyoOn() { return isStoreBuild() && (APOYO_ON || window.NEXO_APOYO === true); }
 // I-S1/T-A1 (auditoría 23-11): la MISMA regla que el nativo (OpenType.kt), con los mismos casos (tests/sim/opentype_vectors.json):
 // el nombre se sanea igual (sin control ni RTL, solo [A-Za-z0-9._ ()-], tope 80 conservando la extensión) y «es APK» = ese nombre
 // termina en «.apk». Antes «x.apk » (con espacio) o un nombre largo pasaban por PDF aquí y el nativo los instalaba. Un tipo de APK
