@@ -14,6 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Una foto que ya se entregó ya no vuelve a salir entera: menos datos y batería.
+- Lo que guardas para otra persona y nadie confirma se intenta menos veces al día. En cuanto se abre su app, sale.
+- El diagnóstico ya no cuenta como tardanza el rato con la app cerrada.
+</es-419>
+<it-IT>
+- Una foto già consegnata non viene più rimandata intera: meno dati e batteria.
+- Quello che tieni per un’altra persona e nessuno conferma si prova meno volte al giorno. Appena si apre la sua app, parte.
+- La diagnosi non conta più come ritardo il tempo con l’app chiusa.
+</it-IT>
+<en-US>
+- A photo that was already delivered is no longer sent in full again: less data and battery.
+- What you hold for someone else and nobody confirms is tried fewer times a day. As soon as their app opens, it goes out.
+- The diagnosis no longer counts time with the app closed as delay.
+</en-US>
+<pt-BR>
+- Uma foto que já foi entregue não é mais enviada inteira de novo: menos dados e bateria.
+- O que você guarda para outra pessoa e ninguém confirma é tentado menos vezes por dia. Assim que o app dela abre, sai.
+- O diagnóstico não conta mais como atraso o tempo com o app fechado.
+</pt-BR>
+<fr-FR>
+- Une photo déjà livrée n’est plus renvoyée en entier : moins de données et de batterie.
+- Ce que tu gardes pour quelqu’un et que personne ne confirme est essayé moins de fois par jour. Dès que son app s’ouvre, ça part.
+- Le diagnostic ne compte plus comme retard le temps avec l’app fermée.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3993 (F-242 y F-244; 28-12-2026)
+<es-419>
 - En los grupos: si a alguien no se le guardó un mensaje, se le vuelve a mandar y le entra como mensaje normal.
 - En los grupos: ya no se piden sin parar las claves de personas que no tienes de contacto.
 </es-419>
@@ -33,9 +63,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Dans les groupes : si un message n’a pas été enregistré chez quelqu’un, il est renvoyé et arrive comme un message normal.
 - Dans les groupes : elle ne demande plus sans arrêt les clés de personnes qui ne sont pas tes contacts.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3990 (F-240 y F-243; 28-12-2026)
 <es-419>
