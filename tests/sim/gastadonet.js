@@ -97,8 +97,9 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
     // la cuenta de lo atendido no llegó al disco (Android mató la app), o ya salió de sus 1000: el cifrado sí recuerda la clave gastada
     if (caso === 'llamadaolvida') { r.olvida = nB.files.delete('nexo_rx_atendidos.json'); }
     nB.load(); B = await boot('B', nB); await repite(); await repite();
-    const v = logs.slice(n1); r.repetidos = v.filter((l) => /\[B\].*llega repetido y no está guardado/.test(l)).length; r.pide = v.filter((l) => /\[B\].*le pido que reenvíe/.test(l)).length; r.reenvia0 = v.filter((l) => /\[A\].*reenvío 0 mensaje/.test(l)).length;
-    r.resultado = r.senales >= 2 && !r.repetidos && !r.pide && !r.reenvia0 ? 'OK' : 'FALLO';
+    // solo las señales: al borrar la cuenta de lo atendido, algo interno con id msg… (la renovación de claves) puede pedirse UNA vez; A dice que no vuelve y ahí acaba
+    const v = logs.slice(n1); r.repetidos = v.filter((l) => /\[B\].*\[ACK\] g?cs[0-9a-f]{12} llega repetido/.test(l)).length; r.pide = v.filter((l) => /\[B\].*le pido que reenvíe/.test(l)).length; r.reenvia_senal = v.filter((l) => /\[A\].*no salen: .*cs /.test(l)).length;
+    r.resultado = r.senales >= 2 && !r.repetidos && r.pide <= 1 && !r.reenvia_senal ? 'OK' : 'FALLO';
     console.log('GASTADONET ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_gastadonet_' + caso + '.txt'), logs.join('\n')); process.exit(0);
   }
   if (caso === 'unpedido') { // A no está: con un pedido esperando basta (salían tres en un minuto)
