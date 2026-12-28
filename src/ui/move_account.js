@@ -156,5 +156,3 @@ export function startSendAccount() {
 
 // Para las pruebas del simulador. C-N6: SOLO en compilaciones de desarrollo (sin número de build: el simulador y las locales); en
 // una APK del CI (NEXO_BUILD numérico) no quedan ganchos que pasen o traigan la cuenta sin pasar por la pantalla.
-function _devBuild() { var b = typeof window !== 'undefined' ? window.NEXO_BUILD : ''; return !/^\d+$/.test(String(b || '')); }
-if (typeof window !== 'undefined' && _devBuild()) { window.NEXO_moveReceive = startReceiveAccount; window.NEXO_moveSendTo = sendAccountTo; }
