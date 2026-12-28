@@ -236,7 +236,7 @@ export const BLE_SEND_METHODS = {
     }).catch(function() { return ''; });
   },
 
-  // Los de un envío en trozos por un puente: { so, sh } (el segundo ata el contenido entero, F-248)
+  // Los de un envío en trozos por un puente: { so, sh } (el segundo ata el contenido entero, F-251)
   _selloOculto(o, to, texto) {
     var me = this.localNexoId, nx = _normId(to), c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }), k = this._sealKeyFor(to) || (c && c.publicKey);
     return soSello(o, me, to, k).then(function(so) { return spSello(o.t, o.m, me, to, o.q, texto, k).then(function(sh) { return { so: so || '', sh: so ? sh || '' : '' }; }); });

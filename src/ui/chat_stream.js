@@ -180,7 +180,7 @@ ChatStream.prototype._shouldDeferTinyMtu = function() {
 // por Jump con remitente oculto no lo lleva (no es suyo).
 ChatStream.prototype.start = function() {
   var self = this, ble = self.ble, m = self.meta || {};
-  if (m.dst && !m.fwd && self._so === undefined && ble && typeof ble._selloOculto === 'function') { // por un puente: de quién es y su contenido, sellados (sello_oculto.js; F-248)
+  if (m.dst && !m.fwd && self._so === undefined && ble && typeof ble._selloOculto === 'function') { // por un puente: de quién es y su contenido, sellados (sello_oculto.js; F-251)
     self._mk = self._marcas();
     return ble._selloOculto(Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId }, self._mk), m.dst, self.content).then(function(s) { self._so = (s && s.so) || ''; self._sh = (s && s.sh) || ''; }, function() { self._so = ''; }).then(function() { return self.start(); });
   }

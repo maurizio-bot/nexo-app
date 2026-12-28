@@ -15,7 +15,7 @@ import org.json.JSONObject
  *  - oferta de llamada (marca cl:1, ronda 2759): como un mensaje, pero el aviso dice "📞 Llamada entrante" (al abrir la
  *    app en menos de 60 s suena)
  *  - ronda 2760: lo que llega por Jump para este teléfono (sobre sellado 'sx', mensaje o primer trozo con destino = mi
- *    NEXO ID): notificación; F-248: si su sello dice de qué contacto es, además al buzón y «lo tengo» al puente (SobreOculto.Paso)
+ *    NEXO ID): notificación; F-251: si su sello dice de qué contacto es, además al buzón y «lo tengo» al puente (SobreOculto.Paso)
  *  - ronda 2764: lo que dice ir a otro NEXO ID ('dn'): nada (la conexión estaba apuntada como de otro en el emisor)
  *  - lo demás (control, trozos, rutas…): nada (al abrir la app se rehace)
  * Al abrir la app, el buzón se entrega en orden como si acabara de llegar (la app descifra y quita repetidos).
@@ -28,9 +28,9 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
     class Info(val kind: Kind, val from: String, val msgId: String, val quiet: Boolean, val what: String, val call: Boolean = false, val group: String = "", val callEnd: String = "", val video: Boolean = false,
         val paquete: String = "", // D-8: el texto cifrado (AvisoDescifra), para que el aviso lo diga
         val dudoso: Boolean = false, // SobreOculto.sinClave: no se puede saber si es quien dice
-        val paso: SobreOculto.Paso? = null) // F-248: vino por un puente para este teléfono
+        val paso: SobreOculto.Paso? = null) // F-251: vino por un puente para este teléfono
     {
-        /** F-248: un mensaje entero que trajo un puente ([sello]: lo que dijo sealCheck; el oculto ya lo comprobó classify). */
+        /** F-251: un mensaje entero que trajo un puente ([sello]: lo que dijo sealCheck; el oculto ya lo comprobó classify). */
         fun enteroPorPuente(sello: Boolean?): Boolean = kind == Kind.NOTIFY_ONLY && paso != null && !paso.trozo && (paso.oculto || sello == true)
     }
 
@@ -67,7 +67,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
                 val mid = o.optString("msgId").ifEmpty { o.optString("m") }
                 val from = (o.optString("from").ifEmpty { o.optString("fr") }).lowercase()
                 if (!NX.matches(from)) return null
-                // F-248: el primer trozo de lo que viene por un puente lleva `so` en vez de `sl` (el contenido, `sh`, al tenerlo entero)
+                // F-251: el primer trozo de lo que viene por un puente lleva `so` en vez de `sl` (el contenido, `sh`, al tenerlo entero)
                 if (o.optString("dt").isNotEmpty() && o.optString("so").isNotEmpty()) return java.security.MessageDigest.isEqual((sign(SobreOculto.campos(o, from, me)) ?: return null).toByteArray(Charsets.UTF_8), o.optString("so").toByteArray(Charsets.UTF_8))
                 // SEG-I (22-12): sin msgId no hay sello que comprobar. Una llamada suelta (nexo_call / nexo_gcall) nunca viaja así por
                 // Bluetooth (va en un mensaje sellado): no vale de nadie; lo demás, tampoco de un contacto cuya clave tenemos
@@ -137,7 +137,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
                 // (✓✓, «leído») y las claves van en sobres cuyo id es uno al azar («sx…», ble_keys._sealString), y las acciones
                 // ocultas llevan q:1: nada de eso avisa. Solo avisa el sobre con el id de un mensaje de verdad.
                 val sid = o.optString("msgId")
-                // F-248: el id es siempre uno al azar (_sxAlias), también el de un mensaje: aquí se tiraba todo, sin aviso ni «lo tengo»
+                // F-251: el id es siempre uno al azar (_sxAlias), también el de un mensaje: aquí se tiraba todo, sin aviso ni «lo tengo»
                 val quien = SobreOculto.deSobre(o, me)
                 if (quien.isNotEmpty()) return Info(Kind.NOTIFY_ONLY, quien, sid, o.optInt("q") == 1, "text", paso = SobreOculto.Paso(true, false))
                 if (sid.startsWith("sx")) return Info(Kind.IGNORE, "", "", false, "")

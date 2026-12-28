@@ -15,7 +15,7 @@ class TrozosBt {
     let o; try { o = JSON.parse(json); } catch (e) { return false; }
     const { t, m, i, n } = o, a = o.a || '';
     if ((t !== 'c' && t !== 'f') || !m || !(i >= 0) || !(n > 0) || i >= n) return false;
-    if (o.dt && !this.h.porPuente) return false; // el nativo de antes de F-248: ni lo apunta
+    if (o.dt && !this.h.porPuente) return false; // el nativo de antes de F-251: ni lo apunta
     if (o.dt && (i !== 0 || !info || !info.paso || !info.paso.trozo || !/^H/.test(a) || !o.sh)) { if (i === 0) this.fuera.add(m); return false; }
     if (this.h.integro && /^H/.test(a) && (['data', 'idx', 'total', 'from', 'type', 'msgId'].some((x) => x in o) || !Number.isInteger(i) || !Number.isInteger(n) || typeof o.d !== 'string' || !o.d || ('k' in o && typeof o.k !== 'string') || ('ro' in o && !(o.ro > 0)))) return true; // SelloMarcas.limpio
     if (i === 0) {

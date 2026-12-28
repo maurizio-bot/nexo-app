@@ -189,7 +189,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
             sink.log("WARN", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return
         }
         if (info.kind != BgInbox.Kind.IGNORE && suyo && (info.call || info.what == "call")) sink.callVia(info, link) { sink.send(link, it) }
-        if (TrozosBt.parece(json)) trozos.llega(link, json, info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, (sello == true && suyo) || (info.paso != null && (info.paso.oculto || sello == true))) // F-37, F-248
+        if (TrozosBt.parece(json)) trozos.llega(link, json, info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, (sello == true && suyo) || (info.paso != null && (info.paso.oculto || sello == true))) // F-37, F-251
         when (info.kind) {
             BgInbox.Kind.MESSAGE -> {
                 if (!sink.store(link, json)) { sink.log("WARN", "buzón lleno: mensaje de ${info.from} sin guardar"); return }
@@ -201,7 +201,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
             }
             BgInbox.Kind.RECEIPT -> sink.store(link, json)
             BgInbox.Kind.NOTIFY_ONLY -> {
-                val entero = info.enteroPorPuente(sello) && SobreOculto.guardaUna(info, json) { sink.store(link, json) } // F-248
+                val entero = info.enteroPorPuente(sello) && SobreOculto.guardaUna(info, json) { sink.store(link, json) } // F-251
                 if (entero) { received++; sink.log("INFO", "llega por un puente sin la app: mensaje de ${info.from} (msgId ${info.msgId})"); ack(link, info) }
                 if (!info.quiet) sink.notify(info, !entero)
             }
@@ -240,7 +240,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
     }
 
     private fun ack(link: String, info: BgInbox.Info) {
-        if (info.paso != null) { SobreOculto.respuestas(info, me, now()) { sink.ackSign(info.from, it) }.forEach { sink.send(link, it) }; return } // F-248
+        if (info.paso != null) { SobreOculto.respuestas(info, me, now()) { sink.ackSign(info.from, it) }.forEach { sink.send(link, it) }; return } // F-251
         val my = me.lowercase()
         if (my.isEmpty() || info.from.isEmpty() || !suyo(link, info.from)) return
         val o = JSONObject().put("v", 1).put("type", "ack").put("msgId", info.msgId).put("from", my).put("ts", now())

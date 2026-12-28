@@ -59,7 +59,7 @@ private fun NexoBlePlugin.laDormida(): Dormida = dormida.de(this) {
 internal fun porLan(link: String): String? = if (link.startsWith("lan:")) link.substring(4) else null
 internal fun NexoBlePlugin.trozoDormida(link: String, json: String, info: BgInbox.Info, sello: Boolean) {
     // por Wi-Fi, solo lo que manda el mismo contacto de esa conexión (como la confirmación, sendDeliveredAckLan)
-    val suyo = info.paso != null || porLan(link)?.let { it.equals(info.from, true) } ?: true // F-248: por un puente, con su sello, sea quien sea el del enlace
+    val suyo = info.paso != null || porLan(link)?.let { it.equals(info.from, true) } ?: true // F-251: por un puente, con su sello, sea quien sea el del enlace
     laDormida().decide.llega(TrozosDormida.Trozo(link, json, info, sello && suyo))
 }
 /** F-173: un mensaje entero con la app en segundo plano. Si está congelada, guardado y con ✓✓ ya, y también a cada copia. [repaso]: a los 4 s. */

@@ -4,7 +4,7 @@ import java.io.File
 import java.security.MessageDigest
 import kotlin.test.*
 
-// F-248 (S24 3981: 99 «ACK timeout» y 74 «Contacto no disponible» en un día): lo que llega POR UN PUENTE con la app cerrada o congelada. El nativo solo
+// F-251 (S24 3981: 99 «ACK timeout» y 74 «Contacto no disponible» en un día): lo que llega POR UN PUENTE con la app cerrada o congelada. El nativo solo
 // avisaba (y de un sobre sellado, ni eso): ni lo guardaba ni lo confirmaba, y del primer trozo de un envío pedía otra copia sin parar. El puente lo
 // volvía a mandar 24 h y al final lo tiraba. Entra por donde entra la radio: SinAppCore.onBytes.
 class PorPuenteTest {

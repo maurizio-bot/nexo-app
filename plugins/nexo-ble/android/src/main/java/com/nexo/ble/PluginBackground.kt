@@ -70,7 +70,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
     MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) }) // bloqueo (24-11): classify ignora lo de un bloqueado
     NetBgHome.loadAck(ctx)
     val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
-    val trozo = TrozosBt.parece(json); val entero = info.kind == BgInbox.Kind.MESSAGE || info.enteroPorPuente(sealGood(json, info)) // F-248
+    val trozo = TrozosBt.parece(json); val entero = info.kind == BgInbox.Kind.MESSAGE || info.enteroPorPuente(sealGood(json, info)) // F-251
     if (info.kind == BgInbox.Kind.IGNORE) (deviceId ?: lanNx?.let { "lan:$it" })?.let { evidLlega(it, json) } // F-91
     if (info.msgId.isEmpty() && !trozo) return false
     if (!sealOk(json, info)) { remLog("WARN", "BG", "Mensaje que dice ser de ${info.from} sin su sello de pareja: sin aviso ni ✓✓"); ConfirmaDormida.nota(info.from, ConfirmaDormida.Que.SELLO); return false } // 2A (23-11)
@@ -192,7 +192,7 @@ private fun NexoBlePlugin.sealOk(json: String, info: BgInbox.Info): Boolean {
 // F-37: para guardar trozos sin la app, el sello tiene que cuadrar de verdad (sin clave no basta)
 private fun NexoBlePlugin.sealGood(json: String, info: BgInbox.Info): Boolean {
     val me = nexoAdvertisingId ?: return false
-    if (info.paso?.oculto == true) return true // F-248: ya lo comprobó classify
+    if (info.paso?.oculto == true) return true // F-251: ya lo comprobó classify
     return info.kind == BgInbox.Kind.NOTIFY_ONLY && BgInbox.sealCheck(json, me, SelloMarcas.de(info.from)) { f -> ackKeys[info.from]?.let { k -> ackTag(k, f) } } == true
 }
 
@@ -224,7 +224,7 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String): Boolea
         }
         BgInbox.Kind.RECEIPT -> inbox().add(deviceId, json)
         BgInbox.Kind.NOTIFY_ONLY -> { if (info.what == "call") callVia(info, deviceId.takeIf { lan == null }, lan)
-            val ya = info.enteroPorPuente(sealGood(json, info)) && SobreOculto.guardaUna(info, json) { inbox().add(deviceId, json) }; if (ya) sendDeliveredAck(deviceId, info) // F-248
+            val ya = info.enteroPorPuente(sealGood(json, info)) && SobreOculto.guardaUna(info, json) { inbox().add(deviceId, json) }; if (ya) sendDeliveredAck(deviceId, info) // F-251
             if (ya && !info.call) { if (!info.quiet) notifyMessage(ctx, info) } else notifyOnly(ctx, info)
             ya && !info.call }
         BgInbox.Kind.IGNORE -> !trozo && !TrozosBt.parece(json)
@@ -295,7 +295,7 @@ private fun NexoBlePlugin.callVia(info: BgInbox.Info, deviceId: String?, lanNx: 
     }
 }
 
-// F-248: ya en disco: «lo tengo» al puente que lo trajo (y la ✓✓ para quien lo mandó, si el puente ya ve quién es)
+// F-251: ya en disco: «lo tengo» al puente que lo trajo (y la ✓✓ para quien lo mandó, si el puente ya ve quién es)
 private fun NexoBlePlugin.contestaAlPuente(link: String, info: BgInbox.Info) =
     SobreOculto.respuestas(info, nexoAdvertisingId ?: "", System.currentTimeMillis()) { f -> ackKeys[info.from]?.let { ackTag(it, f) } }.forEach { j ->
         porLan(link)?.let { lanManda(it, j) } ?: sendChunkedOrSingle(normalizeMac(link), link, j) }

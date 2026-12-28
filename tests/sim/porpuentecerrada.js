@@ -1,4 +1,4 @@
-// F-248 (S24 3981, 28-12: 99 «ACK timeout» y 74 «Contacto no disponible» en un día): lo que va POR UN PUENTE a un teléfono con la app cerrada o
+// F-251 (S24 3981, 28-12: 99 «ACK timeout» y 74 «Contacto no disponible» en un día): lo que va POR UN PUENTE a un teléfono con la app cerrada o
 // congelada nunca se confirmaba: su nativo no lo guardaba ni lo decía, y el puente lo repetía 24 h y lo tiraba. A y B son contactos y no se
 // alcanzan; C, en medio, es contacto de los dos. A tiene la app cerrada (o congelada, con --congelada). Solo Bluetooth. B escribe un texto corto y uno largo:
 //  P1  A los guarda sin abrir la app y C deja de tenerlos en su cola;  P2  C no apunta ni un «No se pudo reenviar»;  P3  A avisa, con el nombre de B;

@@ -116,7 +116,7 @@ const entregado = (s) => s === 'delivered' || s === 'read';
     const llego = await waitFor(() => vistos.has(id), 20000); await sleep(1500);
     bi.sealedFrom = deVerdad; bi._selloOculto = sello;
     const l = nA.notifLog.filter((z) => z.msgId === id || z.offer === id);
-    return { llego: llego !== null, suena: l.filter((z) => z.call).length, avisos: l.filter((z) => !z.call && !z.missedCall).length, de: l.map((z) => z.chatId).join(), nombre: l.map((z) => z.name).join() };
+    return { llego: llego !== null, suena: l.filter((z) => z.call).length, avisos: l.filter((z) => !z.call && !z.missedCall && !z.update).length /* (update: el mismo aviso toma su texto, sin sonar: F-251) */, de: l.map((z) => z.chatId).join(), nombre: l.map((z) => z.name).join() };
   };
   const nada = (c) => c.llego && !c.suena && !c.avisos;
   let ls = [];

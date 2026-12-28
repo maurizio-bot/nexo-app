@@ -976,7 +976,7 @@ class NativePhone {
   }
   // Kotlin SobreOculto (solo si está en el Kotlin): lo que llega por otro teléfono con el remitente oculto dice de quién es por su sello `so`
   _clasifica(json) { const info = this._clasifica0(json); return NativePhone.porPuente() ? this._conPaso(info, json) : info; }
-  // Kotlin F-248 (SobreOculto.Paso): lo que trajo un puente para este teléfono y dice de qué contacto es. Solo si está en el Kotlin
+  // Kotlin F-251 (SobreOculto.Paso): lo que trajo un puente para este teléfono y dice de qué contacto es. Solo si está en el Kotlin
   static porPuente() {
     if (NativePhone._porPuente === undefined) NativePhone._porPuente = /fun enteroPorPuente\(/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/BgInbox.kt'), 'utf8'));
     return NativePhone._porPuente;
@@ -1289,7 +1289,7 @@ class NativePhone {
     const me = String(this.advertisingId || '').toLowerCase(), k = this.ackKeys && this.ackKeys.get(String(info.from).toLowerCase());
     if (!me || !k) return null;
     let o = null; try { o = JSON.parse(json); } catch (e) { return null; }
-    if (info.paso && info.paso.oculto) return true; // F-248: ya comprobado
+    if (info.paso && info.paso.oculto) return true; // F-251: ya comprobado
     const mid = o.msgId || o.m, from = String(o.from || o.fr || '').toLowerCase();
     if (info.paso && info.paso.trozo && o.so) return o.so === this._firmaDe(k, ['msgo', o.t, o.m, from, me].concat(['q', 'cl', 'cv'].map((z) => (o[z] === 1 ? 1 : 0))).join('|'));
     if (!mid || !/^nx[0-9a-z]{8}$/.test(from)) return null;
@@ -1699,7 +1699,7 @@ class NativePhone {
     if (this._outTick.unref) this._outTick.unref();
   }
   _sendDeliveredAck(fromAddress, info) {
-    if (info.paso) { if (fromAddress) this._contestaAlPuente(fromAddress, info); return; } // F-248
+    if (info.paso) { if (fromAddress) this._contestaAlPuente(fromAddress, info); return; } // F-251
     if (/^lan:/.test(fromAddress || '')) { this._sendDeliveredAckLan(fromAddress.slice(4), info); return; } // F-69
     const j = fromAddress ? this._deliveredAckJson(info) : null;
     if (j) this._sendChunkedOrSingle(norm(fromAddress), j);
@@ -1717,7 +1717,7 @@ class NativePhone {
   }
   _sendDeliveredAckLan(nx, info, json) {
     nx = String(nx || '').toLowerCase();
-    if (info.paso) { if (nx) this._contestaAlPuente('lan:' + nx, info); return; } // F-248
+    if (info.paso) { if (nx) this._contestaAlPuente('lan:' + nx, info); return; } // F-251
     if (!nx || String(info.from || '').toLowerCase() !== nx) return;
     const j = json || this._deliveredAckJson(info);
     if (j) this._lanManda(nx, j);

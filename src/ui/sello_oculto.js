@@ -16,7 +16,7 @@ export function soCampos(o, from, to) {
 }
 // o = { t, m, q, cl, cv } del primer trozo; key = la clave aceptada del destino
 export function soSello(o, from, to, key) { return key ? e2eAckTag(key, soCampos(o, from, to)) : Promise.resolve(''); }
-// F-248: el sello `sh` de TODO lo que va por un puente (tipo 'sx', o t de un envío en trozos): con la app del otro cerrada, su nativo sabe de quién es y
+// F-251: el sello `sh` de TODO lo que va por un puente (tipo 'sx', o t de un envío en trozos): con la app del otro cerrada, su nativo sabe de quién es y
 // que es eso lo que mandó, lo guarda y le dice al puente que ya está. Antes nadie se lo decía y el puente lo repetía 24 h. Gemelo: SobreOculto.camposPaso
 export function spSello(tipo, id, from, to, q, texto, key) {
   if (!key || typeof texto !== 'string' || texto.length > 6000000) return Promise.resolve(''); // TrozosBt.MAX_UNO

@@ -128,7 +128,7 @@ class TrozosBt(
         val o = try { JSONObject(json) } catch (e: Throwable) { return false }
         val t = o.optString("t"); val m = o.optString("m"); val i = o.optInt("i", -1); val n = o.optInt("n", -1); val d = o.optString("d")
         if ((t != "c" && t != "f") || m.isEmpty() || i < 0 || n <= 0 || i >= n || n > MAX_TROZOS || d.length > MAX_TROZO) return false
-        // F-248: por un puente (`dt`), solo con el sello de su contenido. Antes se dejaba el primero sin apuntarlo y los demás lo pedían sin parar
+        // F-251: por un puente (`dt`), solo con el sello de su contenido. Antes se dejaba el primero sin apuntarlo y los demás lo pedían sin parar
         val porPuente = o.optString("dt").isNotEmpty()
         if (porPuente && (i != 0 || info?.paso?.trozo != true || !SelloMarcas.conEntero(o) || o.optString("sh").isEmpty())) { if (i == 0) noCupo(link, m); return false }
         val a = o.optString("a")

@@ -71,7 +71,7 @@ object SelloMarcas {
         for (o in trozos) { val i = o.optInt("i", -1); if (i in 0 until n && l[i] == null) l[i] = o }
         val p = l.firstOrNull() ?: return false
         if (!conEntero(p)) return true
-        val paso = p.optString("dt").isNotEmpty() // F-248: por un puente, su sello es `sh` (SobreOculto.camposPaso): la marca la pone cada puente
+        val paso = p.optString("dt").isNotEmpty() // F-251: por un puente, su sello es `sh` (SobreOculto.camposPaso): la marca la pone cada puente
         val s3 = p.optString(if (paso) "sh" else "s3"); if (s3.isEmpty() || p.has("ro")) return false
         val md = MessageDigest.getInstance("SHA-256"); var largo = 0L
         for (o in l) { val d = (o ?: return false).optString("d"); if (!limpio(o) || o.optString("t") != p.optString("t")) return false; largo += d.length; md.update(d.toByteArray(Charsets.UTF_8)) }

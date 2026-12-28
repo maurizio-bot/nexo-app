@@ -29,7 +29,7 @@ object SobreOculto {
     }
 
     /**
-     * F-248: lo que llega por un puente PARA este teléfono y se sabe de qué contacto es ([oculto]: con el remitente escondido; lo dice su sello).
+     * F-251: lo que llega por un puente PARA este teléfono y se sabe de qué contacto es ([oculto]: con el remitente escondido; lo dice su sello).
      * Se guarda en el buzón y se le dice al puente que ya está ([respuestas]); antes solo se avisaba, y el puente lo repetía 24 h y lo tiraba.
      */
     class Paso(val oculto: Boolean, val trozo: Boolean)
