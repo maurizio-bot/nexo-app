@@ -48,6 +48,19 @@ object TorKeep {
         }
     }
 
+    // F-239: lo que Tor bajó y mandó desde que arrancó, según él mismo (conectarse, mantenerse y lo de la app que va por él): no lo contaba nadie. Se
+    // pregunta en su propio hilo y se da lo último que dijo: si no contesta, no espera nadie.
+    @Volatile private var bytes: LongArray? = null
+    private val preguntando = java.util.concurrent.atomic.AtomicBoolean()
+    /** [mandados, bajados] o null si Tor no se ha usado. */
+    fun trafico(): LongArray? {
+        val s = svc ?: return bytes
+        if (preguntando.compareAndSet(false, true)) Thread({
+            try { val c = s.torControlConnection; bytes = longArrayOf(c.getInfo("traffic/written").trim().toLong(), c.getInfo("traffic/read").trim().toLong()) } catch (e: Throwable) { } finally { preguntando.set(false) }
+        }, "nexo-tor-cuenta").apply { isDaemon = true }.start()
+        return bytes
+    }
+
     /** Despierta a Tor (si estaba dormido) antes de usarlo. */
     fun active() {
         val s = svc ?: return

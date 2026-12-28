@@ -9,7 +9,6 @@ import com.getcapacitor.JSObject
 import com.getcapacitor.PluginCall
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileOutputStream
 import org.json.JSONObject
 
 // Actualizador del APK de probadores (UpdateSpec): buscar, avisar, bajar e instalar.
@@ -48,7 +47,7 @@ internal fun NexoBlePlugin.updateCheckImpl(call: PluginCall) {
                 val chunk = ByteArray(8192)
                 while (true) {
                     val n = ins.read(chunk); if (n < 0) break
-                    buf.write(chunk, 0, n)
+                    buf.write(chunk, 0, n); CuentaRed.shared.corrido("app", false, n)
                     if (buf.size() > UpdateSpec.MAX_JSON_BYTES) { call.resolve(JSObject().put("build", JSONObject.NULL).put("reason", "too_big")); return@Thread }
                 }
             }
@@ -144,57 +143,23 @@ internal fun NexoBlePlugin.updateInstallImpl(call: PluginCall) {
     }.start()
 }
 
-// Baja `url0` a `out` y comprueba que es de NEXO (paquete, firma y número). null = lista en `out`; si no, el motivo, y `out` queda borrado.
+// Baja `url0` a `out` (UpdateBaja) y comprueba que es de NEXO (paquete, firma y número). null = lista en `out`; si no, el motivo.
 private fun NexoBlePlugin.bajaApk(url0: String, dir: File, out: File, build: Int): String? {
-    var c: java.net.HttpURLConnection? = null
-    try {
-        if (!UpdateSpec.isAllowedStartUrl(url0)) return "bad_url"
-        var url = url0
-        var hops = 0
-        while (true) {
-            c = updAbrir(url).apply {
-                connectTimeout = 15_000 + updMasPlazo(); readTimeout = 30_000 + updMasPlazo(); instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "NEXO-updater")
-            }
-            val code = c.responseCode
-            if (code in 300..399) {
-                val loc = c.getHeaderField("Location")
-                val next = try { java.net.URL(java.net.URL(url), loc ?: "").toString() } catch (e: Exception) { "" }
-                c.disconnect()
-                if (++hops > 5 || !UpdateSpec.isAllowedRedirect(next)) return "bad_redirect"
-                url = next; continue
-            }
-            if (code != 200) return "http_$code"
-            break
+    if (!UpdateSpec.isAllowedStartUrl(url0)) return "bad_url"
+    var lastPct = -1
+    val mal = UpdateBaja.baja(url0, dir, out, { u -> updAbrir(u).apply {
+        connectTimeout = 15_000 + updMasPlazo(); readTimeout = 30_000 + updMasPlazo(); setRequestProperty("User-Agent", "NEXO-updater")
+    } }, nota = { n -> CuentaRed.shared.corrido("app", false, n) }, avance = { done, total ->
+        val pct = if (total > 0) (done * 100 / total).toInt() else -1
+        if (pct >= 0 && pct != lastPct && pct % 5 == 0) {
+            lastPct = pct
+            mainHandler.post { try { notifyListeners("onUpdateProgress", JSObject().put("pct", pct).put("done", done).put("total", total)) } catch (e: Exception) {} }
         }
-        val total = c!!.contentLengthLong
-        if (total > UpdateSpec.MAX_APK_BYTES) return "too_big"
-        dir.listFiles()?.forEach { if (it.name.startsWith("nexo-update")) it.delete() }
-        var done = 0L; var lastPct = -1
-        FileOutputStream(out).use { os ->
-            c!!.inputStream.use { ins ->
-                val chunk = ByteArray(64 * 1024)
-                while (true) {
-                    val n = ins.read(chunk); if (n < 0) break
-                    done += n; CuentaRed.shared.corrido("app", false, n)
-                    if (done > UpdateSpec.MAX_APK_BYTES) throw java.io.IOException("demasiado grande")
-                    os.write(chunk, 0, n)
-                    val pct = if (total > 0) (done * 100 / total).toInt() else -1
-                    if (pct >= 0 && pct != lastPct && pct % 5 == 0) {
-                        lastPct = pct
-                        mainHandler.post { try { notifyListeners("onUpdateProgress", JSObject().put("pct", pct).put("done", done).put("total", total)) } catch (e: Exception) {} }
-                    }
-                }
-            }
-        }
-        if (total > 0 && done != total) { out.delete(); return "incomplete" }
-        val bad = apkNotOurs(out) ?: return null
-        out.delete(); remLog("WARN", "UPDATE", "La actualización $build no es de NEXO ($bad): borrada")
-        return "not_ours"
-    } catch (e: Exception) {
-        out.delete(); remLog("WARN", "UPDATE", "No se pudo bajar la actualización: ${e.message}")
-        return "net"
-    } finally { try { c?.disconnect() } catch (e: Exception) {} }
+    })
+    if (mal != null) return mal
+    val bad = apkNotOurs(out) ?: return null
+    out.delete(); remLog("WARN", "UPDATE", "La actualización $build no es de NEXO ($bad): borrada")
+    return "not_ours"
 }
 
 // Auditoría 23-11 (I-U1): antes de abrir el instalador se comprueba que el APK es de NEXO: mismo paquete y misma firma que la app

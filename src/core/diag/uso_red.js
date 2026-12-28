@@ -101,16 +101,21 @@ function _cpu(o, que) {
   var hs = Object.keys(o.h).sort(function(a, b) { return o.h[b] - o.h[a]; }).slice(0, tope);
   return que + ' ' + _t(o.cpu) + ' en ' + _rato(o.ms) + (hs.length ? ' (' + hs.map(function(n) { return n + ' ' + _t(o.h[n]); }).join(', ') + ')' : '');
 }
-/** F-226: los megas de los datos móviles por causa. mu = uso_datos.js (la actualización la baja Android); total = los del día según Android */
+/** F-226: los megas de los datos móviles por causa. mu = uso_datos.js; total = los del día según Android. F-239: la actualización está en las dos cuentas
+ *  (lo que de verdad se bajó, CuentaRed.kt, y las que acabaron, uso_datos.js): sale una vez, y la diferencia son descargas cortadas o repetidas. Del
+ *  resto se dice lo que se sabe: las cabeceras de cada paquete (52 bytes como poco) y lo de Tor, que cuenta él mismo (TorKeep.kt) */
 export function redMovil(d, total, mb) {
   var c = ((d.r || {}).m || {}).c || {}, act = (d.mu || {}).actualizacion || 0, suma = 0, ks = Object.keys(CAUSAS).filter(function(n) { return !LOCALES[n] && c[n] && c[n][1] > 0; }).map(function(n) { return [n, c[n][1]]; });
   if (!(total > 0) || !ks.length) return '';
-  if (act > 0) ks.push(['app', act]);
+  var app = ks.find(function(x) { return x[0] === 'app'; }), corta = app ? app[1] - act : 0, m = (d.r || {}).m || {}, cab = ((m.e || 0) + (m.r || 0)) * 52, tor = (c.tor_red || [0, 0])[1], de = [];
+  if (app) app[1] = Math.max(app[1], act); else if (act > 0) ks.push(['app', act]);
+  if (cab >= 1048576) de.push('cabeceras de red, al menos ' + mb(cab)); if (tor >= 1048576) de.push('Tor en total ' + mb(tor) + ', parte ya contada arriba'); // i18n-ok: texto para el desarrollador
   ks.sort(function(a, b) { return b[1] - a[1]; }); ks.forEach(function(x) { suma += x[1]; });
   return 'datos móviles por causa: ' + ks.map(function(x) { // i18n-ok: texto para el desarrollador
     var ps = Object.keys(PARTES).filter(function(p) { return c[x[0] + '_' + p] && c[x[0] + '_' + p][1] > 0; });
+    if (x[0] === 'app' && corta >= 1048576) return CAUSAS.app + ' ' + mb(x[1]) + ' (descargas cortadas o repetidas ' + mb(corta) + ')'; // i18n-ok: texto para el desarrollador
     return CAUSAS[x[0]] + ' ' + mb(x[1]) + (ps.length ? ' (' + ps.map(function(p) { return PARTES[p] + ' ' + mb(c[x[0] + '_' + p][1]); }).join(', ') + ')' : '');
-  }).join(' · ') + (total > suma ? ' · resto ' + mb(total - suma) : ''); // i18n-ok: texto para el desarrollador
+  }).join(' · ') + (total > suma ? ' · resto ' + mb(total - suma) + (de.length ? ' (' + de.join('; ') + ')' : '') : ''); // i18n-ok: texto para el desarrollador
 }
 /** Las líneas del día */
 export function gastoLineas(d, mb) {
