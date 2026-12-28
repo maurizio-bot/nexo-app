@@ -902,3 +902,4 @@ DESCARTADA rev/17fbe98 · 22-12 S-22dic-j: cancelada, le faltaba F-3b+F-6+F-18; 
 DESCARTADA rev/6a0208f · 25-12 F69-24dic: verde, pero le faltan los arreglos de la lectura en frío de D-18; la sustituye el rev/* siguiente de claude/d18-captura
 DESCARTADA rev/108ff59 · 28-12 coordinación: verde, pero cierra un solo pendiente (F-228) y cada APK cierra dos; la sustituye el rev/* siguiente de claude/junta-1228a, con F-232
 DESCARTADA rev/9e9ada3 · 28-12 coordinación: verde, pero cierra un solo pendiente (F-240, lado del teléfono) y cada APK cierra dos; la sustituye el rev/* siguiente de claude/junta-1228e, con el lado de la app de F-240 y otro cierre
+DESCARTADA rev/97d7753 · 28-12 coordinación: verde, pero cierra un solo pendiente (F-245) y cada APK cierra dos; la sustituye el rev/* siguiente de claude/junta-1228n, que la contiene, con F-246 y F-247
