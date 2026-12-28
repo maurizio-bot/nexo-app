@@ -102,6 +102,18 @@ class NetBgDescansaTest {
         m.seOculta(); m.llegaDetras("b")
     }
 
+    @Test fun elMismoRetoNoCambiaNadaYUnoNuevoSeLoDice() = Mesa().use { m ->
+        val a0 = m.lista(); val l = CopyOnWriteArrayList<String>(); val (p, x) = assertNotNull(m.presta(l)); p.manda(pide(x)); m.vuelve(); Thread.sleep(500); m.pide("REPITE", "HECHO"); assertTrue(Hecho.espera { l.any { it.startsWith("[\"AUTH\"") } }, "$l")
+        assertTrue(p.manda("")); m.manda(1, "sigue"); assertTrue(Hecho.espera { l.any { it.startsWith("[\"EVENT\"") } }); assertEquals(a0, m.auths()); m.pide("RETO", "HECHO"); assertTrue(Hecho.espera { l.last() == "CERRADA" }, "lo firmado ya no vale: abre la suya. $l")
+        m.seOculta(); m.llegaDetras("b")
+    }
+
+    @Test fun elLimiteQueLeDicenALaAppTambienLoSabeElTelefono() = Mesa().use { m ->
+        m.lista(); val l = CopyOnWriteArrayList<String>(); val (p, x) = assertNotNull(m.presta(l)); m.pide("LIMITE", "HECHO")
+        val ev = NetBg.event(kraw(77), 22242, listOf(listOf("relay", m.url), listOf("challenge", x.getString("reto"))), ""); p.manda(org.json.JSONArray(listOf("AUTH", ev)).toString()); assertTrue(Hecho.espera { l.any { it.startsWith("[\"OK\",\"${ev.getString("id")}\",false") } }, "a la app: $l")
+        assertTrue(Hecho.espera { m.bg.rele(m.url)!!.authHasta(System.currentTimeMillis()) > 0L }, "y al teléfono: ni se identifica ni reabre hasta que pase")
+    }
+
     @Test fun siMurioCalladaNoSeLaDa() = Mesa().use { m ->
         m.lista(); m.pide("PARADA", "HECHO"); Thread.sleep(6_000); val t0 = System.currentTimeMillis(); assertNull(m.presta(CopyOnWriteArrayList()), "no contesta: que abra la suya"); assertTrue(System.currentTimeMillis() - t0 < 1_000, "y sin hacerla esperar")
     }

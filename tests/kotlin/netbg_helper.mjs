@@ -228,7 +228,7 @@ if (mode === 'relay') {
   rl.on('line', (line) => {
     if (!line.trim()) return;
     if (line.trim() === 'STATS') { chain = chain.then(() => { say('STATS ' + JSON.stringify({ auths: relay.stats.auths, published: relay.stats.published, rejected: relay.stats.rejected, conns: relay.stats.conns, open: relay.wss.clients.size })); }); return; }
-    if (['CORTA', 'MUDA', 'PARADA'].includes(line.trim())) { chain = chain.then(() => { if (line.trim() === 'PARADA') relay.wss.clients.forEach((c) => c._socket.pause()); else if (line.trim() === 'MUDA') relay.muteAll(); else relay.dropAll(); say('HECHO'); }); return; } // F-240: corta las abiertas, o las deja calladas (MUDA) o como una red muerta: ni al latido contesta (PARADA)
+    if (['CORTA', 'MUDA', 'PARADA', 'RETO', 'REPITE', 'LIMITE'].includes(line.trim())) { chain = chain.then(() => { const q = line.trim(); if (q === 'LIMITE') relay.castigaAuth(60000); else if (q === 'RETO' || q === 'REPITE') relay.wss.clients.forEach((c) => { if (q === 'RETO') c.challenge = 'otro' + Date.now(); c.send(JSON.stringify(['AUTH', c.challenge])); }); else if (line.trim() === 'PARADA') relay.wss.clients.forEach((c) => c._socket.pause()); else if (line.trim() === 'MUDA') relay.muteAll(); else relay.dropAll(); say('HECHO'); }); return; } // F-240: corta las abiertas, o las deja calladas (MUDA) o como una red muerta: ni al latido contesta (PARADA)
     // 3192: la identidad real de este proceso (el emisor A de NetBgSinAppTest)
     if (line.trim() === 'PK') { chain = chain.then(async () => { const { pk } = await realNet(); say('PK ' + pk); }).catch((e) => say('ERROR ' + (e && e.message))); return; }
     if (/^\{"send"/.test(line.trim())) {
