@@ -9,6 +9,15 @@ const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const { NostrRelay } = require('./nostr_relay');
 
 const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true, noL2: true };
+// La prueba empieza siempre a mediodía UTC: con adelanta() un solo teléfono puede pasar a otro día y mandar al buzón de mañana, que el otro no
+// escucha hasta su medianoche (rojo de rev/44315ad a las 23:43 UTC). HORA_UTC=23.8 lo repite. El reloj sigue andando; solo cambia de dónde parte.
+const _d0 = Date.now(), MUEVE = Math.round((Number(process.env.HORA_UTC) || 12) * 3600000) - _d0 % 86400000;
+function mueveReloj(w) {
+  const D = w.Date, ahora = D.now.bind(D);
+  class R extends D { constructor(...a) { if (a.length) super(...a); else super(R.now()); } }
+  R.now = () => ahora() + MUEVE; w.Date = R;
+}
+mueveReloj(global);
 const BLOB = 1064;
 const SENDER = 'https://sender.test/wake';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,6 +45,7 @@ async function arnes(prueba, corre) {
       const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
         url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(), pretendToBeVisual: true, virtualConsole: vc,
         beforeParse(win) {
+          mueveReloj(win);
           win.NEXO_NET_RELAYS = urls.slice(); win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
           win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
           // la etiqueta del teléfono va en cada conexión, no en la dirección del relé (esa viaja en el aviso del archivo y la abre el otro)
