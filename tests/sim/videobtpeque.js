@@ -23,7 +23,7 @@ const camino = (p) => p.evaluate(() => { const c = window.bleInterface.calls.cal
 (async () => {
   const r = { prueba: 'videobtpeque' }, mal = [], chk = (k, v) => { if (!v) mal.push(k); };
   const n = { pace: [15, 15], wifi: null, wifiDirect: true };
-  const H = await callHarness({ buildDir, names: ['A', 'B'], shots: '', nativo: { A: Object.assign({}, n), B: Object.assign({}, n, { wifiOff: true }) }, sinReles: true }), { P, nat } = H;
+  const H = await callHarness({ buildDir, names: ['A', 'B'], shots: process.env.SALIDA_FOTO || '', nativo: { A: Object.assign({}, n), B: Object.assign({}, n, { wifiOff: true }) }, sinReles: true }), { P, nat } = H;
   const foto = async (x) => { if (process.env.SALIDA_FOTO) await P.A.screenshot({ path: path.join(process.env.SALIDA_FOTO, x + '.png') }); };
   const llega = async (k, x) => { const g = (await media1(P[x || 'A'])).video_recibido, s = await waitFor(async () => (await media1(P[x || 'A'])).video_recibido > g + 8, 9000); chk(k, s !== null); };
   const wifiB = (on) => { nat.B.opts.wifiOff = !on; nat.B.emit('onWifiStateChanged', { wifiOn: on }); };
@@ -31,10 +31,18 @@ const camino = (p) => p.evaluate(() => { const c = window.bleInterface.calls.cal
   const ventanita = async (on) => { nat.A.pipNow = on; await P.A.setViewportSize(on ? { width: 132, height: 236 } : { width: 384, height: 830 }); await P.A.evaluate((v) => window.__nexoPipChanged(v), on); await sleep(900); };
   try {
     chk('empareja', await H.pair('A', 'B'));
+    if (process.env.SALIDA_FOTO) await P.B.evaluate(() => { const l = window.vaultLoadContacts(); l.forEach((c) => { c.name = 'Daniel'; }); window.vaultSaveContacts(l); }); // para la captura
     await waitFor(() => P.A.evaluate((nx) => window.bleInterface.calls.canCall(nx) && window.bleInterface.caminos.enlace.directos.has(nx), H.id.B), 30000);
     chk('conecta', (await H.call('A', 'B', { voice: false })) !== null); const id = (await camino(P.A)).split(' ')[0];
     const redondo = async (k) => { const s = await waitFor(async () => { const q = await aro(P.A); return q.circulos === 2 && q.marco; }, 12000); chk(k + ' ' + JSON.stringify(await aro(P.A)), s !== null); };
-    await redondo('circulos'); await llega('imagen'); chk('por_bluetooth', await por('ble', 3000) !== null); await foto('1_circulos');
+    await redondo('circulos'); await llega('imagen');
+    // B tiene el Wi-Fi apagado: el aviso sale en su pantalla y no tapa ningún círculo
+    const libre = () => P.B.evaluate(() => { const c = document.getElementById('nx-wifi-llamada'); if (!c) return null; document.getElementById('nexo-call-screen').classList.remove('nc-hide');
+      const b = c.getBoundingClientRect(), v = Array.from(document.querySelectorAll('#nexo-call-screen .call-remote-video, #nexo-call-screen .call-local-video')).map((e) => e.getBoundingClientRect()); return { aviso: Math.round(b.top), circulos: v.map((x) => [Math.round(x.top), Math.round(x.bottom), Math.round(x.width)]), bien: v.length === 2 && v.every((x) => x.bottom <= b.top && x.top >= 50 && x.width > 90 && Math.abs(x.width - x.height) < 2) }; });
+    chk('aviso_sin_tapar ' + JSON.stringify(await libre()), (await waitFor(async () => (await libre() || {}).bien, 9000)) !== null);
+    if (process.env.SALIDA_FOTO) { await sleep(6500); await P.B.evaluate(() => Array.from(document.querySelectorAll('body > *')).filter((e) => /Dos dedos acercan/.test(e.textContent) && e.id !== 'app' && e.id !== 'nexo-call-screen').forEach((e) => e.remove())); await libre(); await sleep(400); await P.B.screenshot({ path: path.join(process.env.SALIDA_FOTO, '0_aviso.png') }); } // sin el consejo de la primera llamada
+    await P.B.setViewportSize({ width: 360, height: 640 }); await sleep(400); chk('aviso_sin_tapar_chica ' + JSON.stringify(await libre()), (await waitFor(async () => (await libre() || {}).bien, 4000)) !== null); await P.B.setViewportSize({ width: 384, height: 830 });
+    chk('por_bluetooth', await por('ble', 3000) !== null); await foto('1_circulos');
     // a
     await P.A.evaluate(() => window.__nexoHandleBack()); await sleep(800);
     let b = await barLook(P.A); chk('a_barra ' + JSON.stringify(b), b.barra && b.arriba && b.app_debajo && !b.pantalla_llamada); await llega('a_sigue'); await llega('a_sigue_B', 'B'); await foto('2_barra');

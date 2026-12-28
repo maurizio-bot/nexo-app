@@ -9,6 +9,9 @@
 //   cuelga     colgar mientras se monta el grupo: la radio se apaga ya, no a los 60 s
 //   ajeno      un contacto pide el grupo sin que haya llamada: no se monta
 //   grande     un archivo grande al mismo contacto en la llamada va por el enlace (Wi-Fi Direct lo tiene la llamada: por él no saldría hasta colgar)
+//   propio     la dirección del otro en NUESTRO grupo (192.168.49.x) no es «hay Wi-Fi local»: el enlace no se cierra por ella; la de un Wi-Fi de verdad, sí cuenta
+//   tarde      la llamada baja a Bluetooth más tarde, con el Wi-Fi ya apagado: también se dice
+//   espera     la llamada que vuelve de «en espera» no repite el aviso ya cerrado ni perdona un fallo reciente
 // Uso: node llamadadirecto.js [dir_build] [--solo=caso]
 'use strict';
 const fs = require('fs');
@@ -39,7 +42,7 @@ async function caso(nombre, extra) {
   logs.length = 0;
   const radio = new Radio(), o = Object.assign({}, base, extra);
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', o), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, o));
-  if (nombre === 'apagado') nB.opts.wifiOff = true;
+  if (nombre === 'apagado' || nombre === 'espera') nB.opts.wifiOff = true;
   radio.add(nA); radio.add(nB); nA.load(); nB.load();
   const [A, B] = await Promise.all([boot('A', nA), boot('B', nB)]);
   A.win.bleInterface.togglePanel();
@@ -120,6 +123,26 @@ async function caso(nombre, extra) {
     await llama('nexo-call-btn'); chk('sube', (await waitFor(arriba, 20000)) !== null);
     chk('conoce_grandes', (await waitFor(() => bA.bigFiles.peers.has(nxB), 10000)) !== null); chk('por_el_enlace ' + bA.bigFiles.route(nxB), bA.bigFiles.route(nxB) === 'lan'); await cuelga();
   }
+  if (nombre === 'propio') {
+    await llama('nexo-call-btn'); chk('sube', (await waitFor(arriba, 20000)) !== null); const e = bA.caminos.enlace, a = e.act;
+    await bA.lan.refreshTokens(); const tk = Array.from(bA.lan.tokens.entries()).find((x) => x[1] === nxB); chk('marca', !!tk); if (tk) {
+      await bA.lan._onPeer({ token: tk[0], host: '192.168.49.1', port: 41000 }); chk('sigue_sin_wifi', e.act === a && !a.wifi);
+      await bA.lan._onPeer({ token: tk[0], host: '192.168.1.20', port: 41000 }); chk('uno_de_verdad', !!a.wifi); }
+    await cuelga();
+  }
+  if (nombre === 'tarde') {
+    const cB = bB.calls, nota = cB._notaCamino; cB._notaCamino = function (c) { c.camino = 'lan'; }; // de momento, no va por Bluetooth
+    await llama('nexo-call-btn'); await waitFor(() => bA.calls.call.camino === 'lan', 15000);
+    nB.opts.wifiOff = true; nB.emit('onWifiStateChanged', { wifiOn: false }); await sleep(4000); chk('aun_no', !B.win.document.getElementById('nx-wifi-llamada'));
+    cB._notaCamino = nota; nA.awCorta(); chk('se_dice', (await waitFor(() => B.win.document.getElementById('nx-wifi-llamada'), 16000)) !== null); await cuelga();
+  }
+  if (nombre === 'espera') {
+    await llama('nexo-call-btn'); const tj = () => B.win.document.getElementById('nx-wifi-llamada'), e = bB.caminos.enlace;
+    chk('aviso', (await waitFor(tj, 12000)) !== null); click(B.win, tj() && tj().querySelector('.no')); await sleep(3500); e.failUntil['wd:' + nxA] = Date.now() + 60000;
+    const c = bB.calls.state(); B.win.dispatchEvent(new B.win.CustomEvent('nexo:call', { detail: Object.assign({}, c, { id: 'clotra1', nx: 'nxotro0001' }) })); await sleep(300);
+    B.win.dispatchEvent(new B.win.CustomEvent('nexo:call', { detail: c })); await sleep(5500);
+    chk('no_se_repite', !tj()); chk('sigue_el_castigo', (e.failUntil['wd:' + nxA] || 0) > Date.now()); await cuelga();
+  }
   if (nombre === 'internet') {
     await llama('nexo-call-btn'); chk('sube', (await waitFor(arriba, 20000)) !== null);
     const ca = bA.calls, p0 = ca.p2p; let abre = 0, lista = false; ca.p2p = { enabled: () => true, ready: () => lista, trying: () => false, start: () => { abre++; }, close() {}, send: () => Promise.resolve() };
@@ -130,7 +153,7 @@ async function caso(nombre, extra) {
   [A, B].forEach((x) => { try { x.win.close(); } catch (e) {} });
   return { caso: nombre, fallos: mal, resultado: mal.length ? 'FALLO' : 'OK' };
 }
-const CASOS = [['corte', {}], ['video', {}], ['awfalla', { aware: true, awFail: true }], ['apagado', {}], ['internet', {}], ['textos', {}], ['ocupado', {}], ['cuelga', {}], ['ajeno', {}], ['grande', {}]];
+const CASOS = [['corte', {}], ['video', {}], ['awfalla', { aware: true, awFail: true }], ['apagado', {}], ['internet', {}], ['textos', {}], ['ocupado', {}], ['cuelga', {}], ['ajeno', {}], ['grande', {}], ['propio', {}], ['tarde', {}], ['espera', {}]];
 const MALOS = [];
 const aparte = (n) => new Promise((ok) => { let out = ''; const h = require('child_process').spawn(process.execPath, [__filename, buildDir, '--solo=' + n]);
   h.stdout.on('data', (d) => { out += d; }); h.stderr.on('data', (d) => { out += d; }); h.on('close', (c) => { console.log(out.trim()); const m = /"fallos":(\[.+?\]),"resultado"/.exec(out); if (c !== 0) MALOS.push(n + ' ' + (m ? m[1] : 'sin resultado').slice(0, 300)); ok(c !== 0); }); });

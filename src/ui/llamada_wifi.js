@@ -10,7 +10,8 @@ var dichas = new Set();
 
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-function _quita() { var v = document.getElementById('nx-wifi-llamada'); if (v) v.remove(); }
+function _pantalla() { return document.getElementById('nexo-call-screen'); }
+function _quita() { var v = document.getElementById('nx-wifi-llamada'), p = _pantalla(); if (v) v.remove(); if (p) p.classList.remove('nc-wifiav'); }
 
 export function avisaWifi(id) {
   var sc = document.querySelector('#nexo-call-screen .nc-bottom');
@@ -26,6 +27,8 @@ export function avisaWifi(id) {
   si.onclick = function(e) { e.stopPropagation(); var pl = _plugin(); if (pl && typeof pl.openAlertSetting === 'function') try { pl.openAlertSetting({ what: 'wifi' }).catch(function() {}); } catch (x) {} };
   c.append(ic, tx, no, si);
   sc.insertBefore(c, sc.firstChild);
+  // Con los dos círculos de la videollamada por Bluetooth, se achican para que el aviso no tape ninguno (chat_tools.css)
+  var p = _pantalla(); p.style.setProperty('--nb', sc.offsetHeight + 'px'); p.classList.add('nc-wifiav');
 }
 /** El Wi-Fi ya está encendido: el aviso sobra */
 export function yaHayWifi() { _quita(); }
