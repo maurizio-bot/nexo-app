@@ -14,24 +14,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- La videollamada ya no se niega cuando hay internet y el Bluetooth también está conectado.
-- Ajustes más claros: las actualizaciones están en «Seguridad y privacidad»; el idioma y los fondos, en «Apariencia».
+- Videollamada solo con Bluetooth: dos círculos, con la imagen junto a la voz, sin Wi-Fi ni internet. El color del borde dice cómo va la conexión. Los dos con esta versión.
+- Modo concierto: una flecha que gira contigo hacia tu compañero, y te avisa cuando ya están juntos.
+- Lo que pasa por el teléfono de otro llega y se confirma aunque la app esté cerrada.
 </es-419>
 <it-IT>
-- La videochiamata non viene più rifiutata quando c’è internet e anche il Bluetooth è collegato.
-- Impostazioni più chiare: gli aggiornamenti sono in «Sicurezza e privacy»; lingua e sfondi, in «Aspetto».
+- Videochiamata solo con il Bluetooth: due cerchi, immagine insieme alla voce, senza Wi-Fi né internet. Il colore del bordo dice come va la connessione. Entrambi con questa versione.
+- Modalità concerto: una freccia che gira con te verso il tuo compagno e ti avvisa quando siete insieme.
+- Ciò che passa dal telefono di un altro arriva e si conferma anche con l’app chiusa.
 </it-IT>
 <en-US>
-- Video calls are no longer refused when there is internet and Bluetooth is also connected.
-- Clearer settings: updates are in “Security and privacy”; language and wallpapers, in “Appearance”.
+- Video call over Bluetooth only: two circles, picture along with the voice, no Wi-Fi or internet. The border color shows how the connection is doing. Both on this version.
+- Concert mode: an arrow that turns with you toward your friend, and tells you when you are together.
+- What travels through someone else’s phone arrives and is confirmed even with the app closed.
 </en-US>
 <pt-BR>
-- A chamada de vídeo não é mais recusada quando há internet e o Bluetooth também está conectado.
-- Ajustes mais claros: as atualizações ficam em «Segurança e privacidade»; o idioma e os fundos, em «Aparência».
+- Chamada de vídeo só com Bluetooth: dois círculos, imagem junto com a voz, sem Wi-Fi nem internet. A cor da borda mostra como está a conexão. Os dois com esta versão.
+- Modo show: uma seta que gira com você em direção ao seu amigo e avisa quando já estão juntos.
+- O que passa pelo telefone de outra pessoa chega e é confirmado mesmo com o app fechado.
 </pt-BR>
 <fr-FR>
-- L’appel vidéo n’est plus refusé quand il y a internet et que le Bluetooth est aussi connecté.
-- Réglages plus clairs : les mises à jour sont dans « Sécurité et confidentialité » ; la langue et les fonds, dans « Apparence ».
+- Appel vidéo en Bluetooth seul : deux cercles, l’image avec la voix, sans Wi-Fi ni internet. La couleur du bord indique l’état de la connexion. Les deux avec cette version.
+- Mode concert : une flèche qui tourne avec vous vers votre ami et vous prévient quand vous êtes ensemble.
+- Ce qui passe par le téléphone d’un autre arrive et est confirmé même avec l’app fermée.
 </fr-FR>
 <!-- /APK -->
 

@@ -353,7 +353,7 @@ function _screen() {
   bindCallGestures(el, {
     miniOpen: miniOpen, autoHide: _autoHide,
     isLive: function(e) { return e.classList.contains('nc-live'); },
-    target: function() { var c = _calls(), v = c && typeof c.videoViews === 'function' ? c.videoViews() : null, r = v && v.remote; return r && r.classList.contains('nc-full') && r.parentNode === el ? r : null; },
+    target: function() { var c = _calls(), v = c && typeof c.videoViews === 'function' ? c.videoViews() : null, r = v && v.remote; return r && r.classList.contains('nc-full') && r.parentNode === el && !el.classList.contains('nc-bt') ? r : null; },
     toggleFill: function(e) { _fit.user = e.classList.contains('nc-fill') ? 'fit' : 'fill'; e.classList.toggle('nc-fill', _fit.user === 'fill'); }
   });
   document.body.appendChild(el);
@@ -474,7 +474,7 @@ function _makeDraggable(el, node) {
   node._ncDrag = true;
   var sx = 0, sy = 0, ox = 0, oy = 0, moved = false, down = false;
   node.addEventListener('pointerdown', function(e) {
-    if (!node.classList.contains('nc-pip')) return;
+    if (!node.classList.contains('nc-pip') || el.classList.contains('nc-bt')) return; // por Bluetooth, dos círculos fijos (video_bt.js)
     down = true; moved = false; sx = e.clientX; sy = e.clientY; ox = node.offsetLeft; oy = node.offsetTop;
     node.style.transition = 'none';
     try { node.setPointerCapture(e.pointerId); } catch (x) {}
@@ -522,21 +522,22 @@ function _videoLayout(el, st) {
   if (v.local && v.local.parentNode !== el) { v.local.classList.add('call-local-video'); el.appendChild(v.local); }
   if (v.local) v.local.classList.remove('nc-preview'); // 3152: la vista previa de mientras sonaba pasa a ser la pequeña
   Array.prototype.forEach.call(el.querySelectorAll('.call-local-video, .call-remote-video'), function(n) { if (n !== v.local && n !== v.remote) n.remove(); }); // (de una llamada anterior: cruce)
-  var big = _pip.swapped ? v.local : v.remote, small = _pip.swapped ? v.remote : v.local;
+  var sinMia = !!st.vbt && (st.btNo || (st.btVuelve && st.vbt.activo())); // dueño 28-12: mientras mi imagen no sale (no cabe por Bluetooth), mi recuadro tampoco
+  var bt = !st.peerScreen && (calls.btVista() || !!(st.vbt && st.vbt.activo())), cambiadas = _pip.swapped && !sinMia && !bt, big = cambiadas ? v.local : v.remote, small = cambiadas ? v.remote : v.local;
   if (big) { big.classList.remove('nc-pip'); big.classList.add('nc-full'); big.style.left = ''; big.style.top = ''; }
   if (small) { small.classList.remove('nc-full'); small.classList.add('nc-pip'); _placePip(el, small); _makeDraggable(el, small); }
   if (v.local) v.local.style.transform = (st.facing || 'user') === 'user' ? 'scaleX(-1)' : 'none'; // la de delante, como un espejo
   // 13-11: la pantalla del otro, entera y sin espejo (con el zoom de dos dedos si lo hay)
   el.classList.toggle('nc-peer-screen', !!st.peerScreen);
   // zoom (call_gestos.js) solo de la imagen del otro cuando es la grande; con la mía grande o sin imagen, tamaño normal
-  if (_pip.swapped || !v.remote) zoomReset();
+  if (cambiadas || bt || !v.remote) zoomReset();
   if (v.remote) v.remote.style.transform = peerTransform(!st.peerScreen && st.peerFront === true && mirrorPeerPref());
   el.classList.toggle('nc-fill', !st.peerScreen && (_fit.user ? _fit.user === 'fill' : _autoFill(el, big)));
-  if (v.local) v.local.style.visibility = st.screen || st.cameraOff || (st.camState && st.camState !== 'on') ? 'hidden' : '';
+  if (v.local) v.local.style.visibility = st.screen || st.cameraOff || sinMia || (st.camState && st.camState !== 'on') ? 'hidden' : '';
   _screenBar(el, st);
   el.classList.add('nc-live');
   // Ronda 2769: sin imagen del otro, su foto y el motivo (antes la pantalla quedaba negra)
-  el.classList.toggle('nc-novideo', !!(st.peerCam && st.peerCam !== 'on') || !calls.remoteVideoLive());
+  el.classList.toggle('nc-novideo', !!(st.peerCam && st.peerCam !== 'on') || !calls.remoteVideoLive()); el.classList.toggle('nc-bt', bt); if (st.vbtPinta) st.vbtPinta(el, v.remote, bt && calls.btVista() ? st.vbtAro.color(Date.now()) : ''); // video_bt.js: dos círculos y el marco
 }
 
 // 13-11: compartir pantalla — barra roja mientras comparto (tocarla detiene) y aviso antes de empezar
@@ -583,16 +584,16 @@ function _warnText(st, name) {
   if (st.video && st.camState === 'retry' && !st.cameraOff) return t('call_cam_retrying', 'Tu cámara no está disponible: reintentando…');
   if (st.video && st.camState === 'none' && _camBlocked(st)) return t('call_cam_no_perm', 'Nexbeat no tiene permiso para la cámara: toca aquí para darlo');
   if (st.video && st.camState === 'none') return t('call_cam_voice_only', 'Tu cámara no funciona: solo voz');
-  return st.vozBt && st.vozBt.floja(Date.now()) ? t('call_bt_weak', 'Tienes una señal débil') : ''; // dueño 27-12
+  if (st.btNo && st.vbt && st.vbt.activo() && !st.cameraOff) return Date.now() - (st.btVistaAt || 0) < 3000 ? t('call_bt_no_te_ve', 'Señal débil: {name} no te ve por ahora').split('{name}').join(name) : t('call_bt_video_off', 'Señal débil: por ahora, solo voz');  return st.vozBt && st.vozBt.floja(Date.now()) ? t('call_bt_weak', 'Tienes una señal débil') : ''; // dueño 27-12
 }
 // 3098: la cámara no abre porque el permiso de NEXO está bloqueado (el Honor del 14-11: tres «NotAllowedError» y solo voz)
 function _camBlocked(st) { return !!st && st.camState === 'none' && /NotAllowed|PermissionDenied/.test(String(st.camError || '')); }
 // Lo que se ve en lugar de la imagen del otro (el vídeo solo va por Wi-Fi: por Bluetooth, solo voz)
 // `isBt` es un booleano (no el texto ya traducido) para no depender del idioma en la lógica.
-function _peerVideoText(st, isBt) {
+function _peerVideoText(st, isBt, name) {
   if (st.peerCam === 'off') return t('call_peer_cam_off', 'Cámara apagada');
   if (st.peerCam === 'none') return t('call_peer_cam_none', 'Sin cámara: solo voz');
-  if (st.peerCam === 'retry') return t('call_peer_cam_retry', 'Su cámara no está disponible');
+  if (st.peerCam === 'retry') return t('call_peer_cam_retry', 'Su cámara no está disponible'); if (isBt && st.peerBtNo) return st.vbt && st.vbt.activo() && !st.btNo && !st.btVuelve && !st.cameraOff && !st.screen && st.camState === 'on' ? t('call_bt_no_ves', 'Señal débil: no ves a {name}, pero {name} sí te ve').split('{name}').join(name) : t('call_bt_video_off', 'Señal débil: por ahora, solo voz');
   return isBt ? t('call_no_wifi_voice_only', 'Sin Wi-Fi: solo voz (el vídeo vuelve con el Wi-Fi)') : t('call_waiting_image', 'Esperando imagen…');
 }
 
@@ -742,7 +743,7 @@ function _render(st) {
         // Ronda 2769: en videollamada los avisos van arriba; sin imagen del otro, debajo de su nombre el motivo
         var w = _warnText(cur, name);
         if (warnbar) warnbar.textContent = w;
-        note.textContent = el.classList.contains('nc-novideo') ? _peerVideoText(cur, _isBtLink(st.nx)) + (w ? ' · ' + w : '') : w;
+        var pv = el.classList.contains('nc-novideo') ? _peerVideoText(cur, _isBtLink(st.nx), name) : ''; note.textContent = pv + (w && w !== pv ? (pv ? ' · ' : '') + w : ''); // lo mismo de los dos lados, una vez
       } else note.textContent = _warnText(cur, name) || (bridgeOf(_bi()) ? t('call_bridge_note', 'Unidas por tu teléfono: si cuelgas, termina para los dos') : '');
     };
     upd(); _tick = setInterval(upd, 1000);

@@ -17,9 +17,9 @@ import { t } from './i18n.js';
 import { ocultoMudo, ocultosListos } from './chats_ocultos.js'; // D-11
 import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino va la llamada lo decide el mando único
 import { createCallP2P } from './call_p2p.js';
-import { crearVozBt } from './voz_bt.js'; // la voz por un Bluetooth que no da para tanto
+import { crearVozBt, videoBtOn, mezclaLee } from './voz_bt.js'; // la voz por un Bluetooth que no da para tanto
 import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo veo en miniatura
-import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto, crearOrden, crearGuarda, pideTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado; F-232
+import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto, crearOrden, crearGuarda, pideTexto, V_PIDE_MS } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado; F-232
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 import { corta } from './corta.js'; // F-167
 import { claveDiag, tocaDiag } from './call_ritmo.js'; // F-210: el diagnóstico, una tanda por minuto o cuando algo cambia
@@ -221,6 +221,27 @@ export class Calls {
       if (!ok || !self.canVideo(nx)) throw new Error(t('call_no_video_wifi', 'Sin video: los teléfonos no lograron conectarse por Wi-Fi'));
     });
   }
+  // Video chico por Bluetooth (video_bt.js; apagado). Lo que cabe en una escritura del enlace: con las de 20 bytes (MTU 23) no hay video
+  _btCap(link) { var mtu = this.ble && typeof this.ble.getMtu === 'function' ? this.ble.getMtu(link) : 0; return mtu >= 247 ? Math.min(512, mtu - 3) - 7 - 28 - (this.call ? this.call.id.length : 20) - 48 : 0; } // 7 y 48: BinFrame y su cabecera; 28: iv y sello
+  _btVideoOk(nx, c) { if (!videoBtOn()) return false; var l = this._link(_nid(nx)); return !!l && !/^(lan|net|p2p):/.test(l) && this._btCap(l) > 0 && (!c || /(^|,)vbt(,|$)/.test(String(c.peerCodecs || ''))); }
+  // La mezcla de esta llamada si ahora toca (Bluetooth, videollamada, el otro la entiende y cabe); null = como siempre
+  _mezcla(c, link) {
+    var self = this;
+    if (!c.video || c.held || c.vbtNo || !videoBtOn() || !/(^|,)vbt(,|$)/.test(String(c.peerCodecs || '')) || !(self._btCap(link) > 0)) return null;
+    c.btLink = link;
+    if (!c.vbt && !(Date.now() - c.vbtCarga < 5000)) { c.vbtCarga = Date.now(); import('./video_bt.js').then(function(M) {
+      if (self.call !== c || c.vbt) return;
+      c.vbtAro = M.mideAro(); c.vbtPinta = M.pintaAro; c.vbtJunta = M.juntaVideoBt(function(b, justa) { var rc = c.media && c.media.remoteCanvas; c.vbtAro.llega(Date.now(), rc && c.btVistaAt ? Math.max(rc.width, rc.height) : 0, justa); self.stats.gotV = (self.stats.gotV || 0) + 1; c.btVistaAt = Date.now(); if (c.held || !c.media || !c.media.playVideo) return false; c.media.playVideo(b); }, function() { var h = Date.now(); if (!c.held && h - (c.vPideAt || 0) >= V_PIDE_MS) { c.vPideAt = h; self._sendPacket(new Uint8Array([1]), 'k'); } });
+      c.vbt = M.crearVideoBt({ cap: function() { return self._btCap(c.btLink); }, envia: function(b) { return Promise.resolve(self._sendPacket(b, 'm')).then(function(r) { if (r && c.vozBt) c.vozBt.atraso(r.atraso, Date.now()); return r; }); }, // y al aviso de señal débil
+        camara: function() { var v = c.media && c.media.localVideo; return self.call === c && !c.held && !c.peerHeld && !c.cameraOff && !c.screen && !c.btNo && v && v.srcObject && v.readyState >= 2 && v.videoWidth ? (c.btVuelve && self._set({ btVuelve: false }), v) : null; },
+        cambia: function(no) { c.btNo = no; c.btVuelve = !no; if (c.media && c.media.reposa) c.media.reposa(no); self._sendState(c); // btVuelve: mi recuadro, cuando ya haya imagen
+          _emit(self._ev, self.state()); } });
+    }).catch(function(e) { console.warn('[CALL] Video por Bluetooth: ' + (e && e.message)); }); }
+    if (c.vbt) c.vbt.anda();
+    return c.vbt || null;
+  }
+  /** ¿La imagen del otro llega por Bluetooth? (se ve en un recuadro: es chica) */
+  btVista() { var c = this.call; return !!(c && c.btVistaAt && Date.now() - c.btVistaAt < 3000); }
   // F-251: cuenta CUALQUIER camino listo que no sea Bluetooth, no solo el que ahora lleva la voz (con Bluetooth cerca, la voz va por él aunque haya internet)
   canVideo(nexoId) { return !!this._link(_nid(nexoId)) && this._ultElegir.orden.some(function(x) { return x !== 'ble'; }); }
   // #dueño 01-11 (P1): ¿por este enlace pueden ir los FOTOGRAMAS de vídeo? Wi-Fi (lan:) siempre; internet (net:) solo si es
@@ -251,6 +272,7 @@ export class Calls {
   }
   // Cada cuánto una imagen de la cámara: por relés 2 s; por Bluetooth 4 s
   _camSlideMs(link, nx) {
+    if (videoBtOn() && link && !/^(lan|net|p2p):/.test(String(link))) return Infinity; // por Bluetooth, video o nada: ninguna foto suelta (dueño 27-12)
     if (!link || String(link).indexOf('net:') !== 0) return this.call && this.call.vozBt && this.call.vozBt.apretado() ? 12000 : 4000; // sin hueco, la voz va primero
     var n = this.ble && this.ble.net; // F-76 (c): sin directa, una por segundo si los relés la aguantan
     return n && nx && typeof n.relesHolgados === 'function' && n.relesHolgados(nx) ? 1000 : 2000;
@@ -306,14 +328,18 @@ export class Calls {
     if (self.ble && typeof self.ble._callCount === 'function' && self.ble._callCount() >= 2) return Promise.reject(new Error(t('call_max_two', 'Ya tienes dos llamadas a la vez. Cuelga una para llamar a alguien más')));
     if (!self._link(nx)) return Promise.reject(new Error(t('call_err_need_near', 'Para llamar hace falta Bluetooth, Wi-Fi o internet con el contacto')));
     var abrir = !!video && !self.canVideo(nx);
-    if (abrir && !self.videoAbriendo(nx)) return Promise.reject(new Error(t('call_err_need_wifi_video', 'Para una videollamada hace falta Wi-Fi o internet (por Bluetooth solo voz)')));
+    if (abrir && !self.videoAbriendo(nx) && !self._btVideoOk(nx)) return Promise.reject(new Error(t('call_err_need_wifi_video', 'Para una videollamada hace falta Wi-Fi o internet (por Bluetooth solo voz)')));
     // Si la llamada va por INTERNET, el único camino en tiempo real es Tor directo (los relés tienen segundos de retraso).
     // Tor ya no corre por defecto (#dueño 01-11: más lento para lo normal); se enciende AQUÍ, bajo demanda, para la llamada.
     var startLink = self._link(nx);
     if (startLink && startLink.indexOf('net:') === 0 && self.ble && self.ble.net && typeof self.ble.net.ensureTor === 'function') self.ble.net.ensureTor();
     var id = 'cl' + Date.now().toString(36) + _hex(4), key = _hex(32);
     self.call = { id: id, nx: nx, dir: 'out', state: 'calling', key: key, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, video: !!video, sinRed: abrir };
-    if (abrir) self._abreVideo(nx).catch(function(e) { if (self.call && self.call.id === id) _emit('nexo:callAviso', { texto: e.message }); });
+    if (abrir && self._btVideoOk(nx) && !self.videoAbriendo(nx)) self.call.sinRed = false; else if (abrir) self._abreVideo(nx).catch(function dice(e) { // con video por Bluetooth se espera a que conteste: ahí se sabe si el otro lo admite
+      var c1 = self.call, bt = self._btVideoOk(nx); if (!c1 || c1.id !== id) return;
+      if (bt && c1.state !== 'active') { setTimeout(function() { dice(e); }, 500); return; }
+      if (!bt || !self._btVideoOk(nx, c1)) _emit('nexo:callAviso', { texto: e.message });
+    });
     else if (self.ble && self.ble.caminos && self.ble.caminos.enlace) self.ble.caminos.enlace.alMandar(nx); // F-38 (apagado): se abre mientras suena; la llamada va ya por el de hoy
     _emit(self._ev, self.state());
     if (self.lane === 1) _telecom('out', { to: nx, video: !!video });  // parte 2: la saliente aparece como llamada real del sistema
@@ -390,7 +416,8 @@ export class Calls {
   toVideo() {
     var self = this, c = self.call;
     if (!c || c.state !== 'active' || c.video || !c.media || typeof c.media.enableVideo !== 'function') return Promise.resolve(false);
-    if (!self.canVideo(c.nx)) return self._abreVideo(c.nx).then(function() { if (self.call !== c) return false; c.sinRed = true; return self.toVideo(); });
+    if (!self.canVideo(c.nx) && !self._btVideoOk(c.nx, c)) return self._abreVideo(c.nx).then(function() { if (self.call !== c) return false; c.sinRed = true; return self.toVideo(); });
+    if (videoBtOn() && self.videoAbriendo(c.nx)) self._abreVideo(c.nx).catch(function() {}); // la imagen sale ya por Bluetooth; la grande, en cuanto se unan por Wi-Fi
     c.video = true; c.cameraOff = false;
     if (self.lane === 1) _pipActive(true);
     console.log('[CALL] Pasa a videollamada (' + c.nx + ')');
@@ -524,7 +551,7 @@ export class Calls {
         // Compartir pantalla parte 3: por Bluetooth (sin vídeo) la pantalla va en diapositivas ('s')
         onSlidePacket: function(bytes) { if (self.call === c) self._sendPacket(bytes, 's'); },
         wantSlides: function() { return self.call === c && self._slidesLink(c); },
-        wantCamSlides: function() { return self.call === c && self._camSlidesLinkOk(self._link(c.nx), c.nx); },
+        wantCamSlides: function() { var l = self._link(c.nx); return self.call === c && (self._camSlidesLinkOk(l, c.nx) || (videoBtOn() && !!l && !/^(lan|net|p2p):/.test(l))); }, // con video_bt.js, por Bluetooth el codificador del Wi-Fi no trabaja (ni sale foto: _camSlideMs)
         camSlideMs: function() { return self._camSlideMs(self._link(c.nx), c.nx); },
         // F-210: vídeo por el chip: reloj de la llamada (turnos), solo por conexión directa, y decirle al otro que siga en VP8 (en el estado 'c')
         chip: { desde: function() { return self.call === c && c.state === 'active' ? c.startedAt : 0; }, directa: function() { return /^(lan|p2p):/.test(String(self._link(c.nx))); },
@@ -612,7 +639,7 @@ export class Calls {
     // (ronda 2772: front = cámara de delante: el otro la ve en espejo, si lo tiene puesto)
     // (13-11: scr = estoy compartiendo la pantalla; las versiones anteriores lo ignoran)
     // (3155: vid = es videollamada; si el otro la tenía de voz, pasa a vídeo sin colgar)
-    this._sendPacket(new TextEncoder().encode(JSON.stringify({ cam: c.camState || 'none', mic: c.micState || 'on', front: (c.facing || 'user') === 'user', scr: !!c.screen, vid: !!c.video, ch: !!c.chica, nh: c.sinChip ? true : undefined })), 'c');
+    this._sendPacket(new TextEncoder().encode(JSON.stringify({ cam: c.camState || 'none', mic: c.micState || 'on', front: (c.facing || 'user') === 'user', scr: !!c.screen, vid: !!c.video, ch: !!c.chica, nh: c.sinChip ? true : undefined, bn: c.btNo ? true : undefined })), 'c');
   }
 
   // ¿Se ve la imagen del otro? (si no, la pantalla muestra su foto y el motivo en vez de negro)
@@ -640,7 +667,7 @@ export class Calls {
         (m.aec ? ', cancelador de eco ' + m.aec : '') + (m.opus ? ', Opus ' + m.opus : '') +
         (m.colchonMs !== undefined ? ', colchón ' + m.colchonMs + ' ms (jitter ' + m.jitterMs + ' ms, PLC ' + m.plc + ', recortes ' + m.recortes + (m.vozTirada ? ', con voz ' + m.vozTirada : '') + ')' : '') + // i18n-ok: texto del diagnóstico
         (m.bridge ? ', puente: voz del otro mezclada ' + m.bridge.mixedS + ' s' + (m.bridge.droppedS ? ' (tirada ' + m.bridge.droppedS + ' s)' : '') : '') : ', sin audio') +
-      ', por ' + this._linkLabel(link, c.nx) + (c.cambiosCamino ? ' (cambios de camino ' + c.cambiosCamino + ')' : '') + this._vpTexto(c));
+      ', por ' + this._linkLabel(link, c.nx) + (c.cambiosCamino ? ' (cambios de camino ' + c.cambiosCamino + ')' : '') + this._vpTexto(c) + (c.vbt && c.vbt.activo() ? c.vbt.texto() : ''));
     // Ronda 2769: pistas y vídeo de los dos sentidos (para ver en el diagnóstico por qué no se ve o no se oye)
     if (m && (m.micTrack || m.video)) {
       var v = m.video;
@@ -702,6 +729,9 @@ export class Calls {
     c.seeking = false;
     if (kind !== 'v') self._notaCamino(c, String(link)); // E4 (la imagen sigue a la voz; sola no cuenta)
     var porBt = !/^(lan|net|p2p):/.test(String(link)), vbt = porBt ? c.vozBt || (c.vozBt = crearVozBt()) : c.vozBt;
+    if (kind === 'm' && !porBt) { var ml = mezclaLee(bytes); if (!ml || !ml.voz.length) return; bytes = ml.voz; kind = ''; ya = true; } // ya no va por Bluetooth: la voz que llevaba, sin perderla
+    var mez = !kind && porBt ? self._mezcla(c, link) : null; if (!kind && !mez && c.vbt && c.vbt.activo()) { var rv = c.vbt.para(); if (rv) self._sendPacket(rv, '', true); } // otro camino, en espera o ya sin sitio: la voz que llevaba, primero
+    if (mez) { var de = vbt.saca(); if (de) mez.voz(de, now); if (mez.voz(bytes, now)) return; if (bytes.length > 2) { c.vbtNo = true; mez.para(); } } // voz sin Opus: no se junta y ocupa todo; sin imagen
     if (!kind && porBt) { bytes = vbt.mete(bytes, now); if (!bytes) return; }
     else if (!kind && vbt && !ya) { vbt.sano(); var resto = vbt.saca(); if (resto) self._sendPacket(resto, '', true); } // cambió de camino: lo que esperaba, primero
     if (!c.netTrouble && /^(net|p2p):/.test(String(link))) c.netTrouble = true; // 3156: por internet: aguanta más un corte
@@ -713,7 +743,7 @@ export class Calls {
     var seq = kind === 'v' ? c.vSeq++ : kind === 's' ? (c.sSeq = (c.sSeq || 0) + 1) : kind === 'e' ? 0 : (kind === 'k' || kind === 'c') ? (c.cSeq = (c.cSeq || 0) + 1) : (kind === 'p' || kind === 'q') ? (c.pSeq = (c.pSeq || 0) + 1) : c.sendSeq++;
     var iv = crypto.getRandomValues(new Uint8Array(12)), st = self.stats;
     var ad = new TextEncoder().encode(c.id + '|' + (c.dir === 'out' ? 'o' : 'i') + '|' + (kind || '') + seq);
-    crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, c.cryptoKey, bytes).then(function(ct) {
+    return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, c.cryptoKey, bytes).then(function(ct) {
       var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
       // (ronda 2769: los "sigo aquí" sin voz, de 2 bytes, aparte: si no, el diagnóstico los daba por voz)
       if (kind === 'v') self.stats.sentV = (self.stats.sentV || 0) + 1; else if (kind === 's') self.stats.sentS = (self.stats.sentS || 0) + 1; else if (!kind && bytes.length <= 2) self.stats.sentKeep = (self.stats.sentKeep || 0) + 1; else if (kind !== 'k' && kind !== 'c') self.stats.sent++;
@@ -725,6 +755,9 @@ export class Calls {
         c.gasto = gastoSuma(c.gasto, cam, kind, x.length, false);
         if (!kind && bytes.length > 2) st.tx = sumaTramas(st.tx, bytes); // F-126: solo lo que sale de verdad
       };
+      if (kind === 'm') { // en binario y en una sola escritura (BinFrame.kt); mismo cifrado y mismo sello que la voz
+        cuenta(out); return self.ble._sendBinaryNative(link, JSON.stringify({ v: 2, type: 'vf', c: c.id, s: seq, k: 'm' }), _b64(out), true);
+      }
       if (String(link).indexOf('p2p:') === 0) {
         var x = (self.p2p.bin(c.nx) && vfPack(c.id, seq, kind, out)) || enTexto();
         var va = self.p2p.send(c.nx, x);
@@ -755,13 +788,13 @@ export class Calls {
     if (!raw) try { raw = _unb64(p.d); } catch (e) { return; }
     if (raw.length < 29) return;
     var k = p.k || '';
-    if (k && !/^[veckspq]$/.test(k)) return; // P1·F1a: p/q = eco para medir la ida y vuelta
+    if (k && !/^[veckspqm]$/.test(k)) return; // P1·F1a: p/q = eco para medir la ida y vuelta
     c.gasto = gastoSuma(c.gasto, gastoCamino(via), k, bin ? bin.length + 7 + c.id.length : p.d.length + c.id.length + 40, true);
-    var vid = k === 'v', fin = k === 'e';
+    var vid = k === 'v', fin = k === 'e', mz = k === 'm';
     var ad = new TextEncoder().encode(c.id + '|' + (c.dir === 'out' ? 'i' : 'o') + '|' + k + p.s);
     var abre = crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: ad }, c.cryptoKey, raw.subarray(12));
     // F-19: la imagen se entrega en el orden en que llegó: una completa (grande) tarda más en descifrarse que las que la siguen
-    if (vid) { var turno = c.vCola || Promise.resolve(), mia = abre; c.vCola = mia.then(function() {}, function() {}); abre = turno.then(function() { return mia; }); }
+    if (vid || mz) { var turno = c.vCola || Promise.resolve(), mia = abre; c.vCola = mia.then(function() {}, function() {}); abre = turno.then(function() { return mia; }); }
     abre.then(function(pt) {
       var cc = self.call;
       if (!cc || cc.id !== c.id) return;
@@ -779,7 +812,7 @@ export class Calls {
       if (fin) { self._finish('ended', false); return; } // el otro colgó (aviso por el canal de la voz)
       // Ronda 2769: el otro no tiene mi imagen (manda una completa) / estado de su cámara y su micrófono
       if (k === 'k' && pt.byteLength > 4 && new Uint8Array(pt)[0] === 2) { self._otraVez(cc, new Uint8Array(pt)); return; } // F-232
-      if (k === 'k') { if (cc.media && typeof cc.media.requestKey === 'function') cc.media.requestKey(); return; }
+      if (k === 'k') { if (cc.media && typeof cc.media.requestKey === 'function') cc.media.requestKey(); if (cc.vbt) cc.vbt.completa(); return; }
       if (k === 'p') { if (pt.byteLength === 8) self._sendPacket(new Uint8Array(pt), 'q'); return; } // P1·F1a: eco tal cual
       if (k === 'q') {
         var t0 = pt.byteLength === 8 ? new DataView(pt).getFloat64(0) : NaN;
@@ -794,6 +827,7 @@ export class Calls {
         var nueva = Number(p.s) > (cc.cMax || 0); if (nueva) cc.cMax = Number(p.s); // uno atrasado (otro camino, sin orden) no la devuelve a pequeña
         if (s2 && nueva && ch !== !!cc.peerChica) { cc.peerChica = ch; if (cc.media && typeof cc.media.achica === 'function') cc.media.achica(ch); }
         if (s2 && s2.nh === true && !cc.peerSinChip) { cc.peerSinChip = true; if (cc.media && typeof cc.media.sinChip === 'function') cc.media.sinChip(); } // F-210: no puede con H.264
+        if (s2 && nueva && (s2.bn === true) !== !!cc.peerBtNo) { cc.peerBtNo = s2.bn === true; _emit(self._ev, self.state()); } // su imagen no cabe por Bluetooth
         var front = s2 && typeof s2.front === 'boolean' ? s2.front : null; // ronda 2772 (las versiones anteriores no lo mandan)
         var scr = !!(s2 && s2.scr === true); // 13-11: el otro comparte su pantalla
         if (s2 && s2.vid === true && !cc.video) { self._peerToVideo(cc); _emit(self._ev, self.state()); } // 3155
@@ -802,6 +836,11 @@ export class Calls {
           cc.peerCam = okv(s2.cam); cc.peerMic = okv(s2.mic); cc.peerFront = front; cc.peerScreen = scr; _emit(self._ev, self.state());
         }
         return;
+      }
+      if (mz) { // la voz, como siempre; los trozos de imagen, a juntarse
+        var ms = mezclaLee(new Uint8Array(pt)); if (!ms) return;
+        if (ms.trozos.length && !cc.vbtJunta) self._mezcla(cc, via); if (ms.trozos.length && cc.vbtJunta) cc.vbtJunta(ms.trozos);
+        if (!ms.voz.length) return; pt = ms.voz.slice().buffer; k = '';
       }
       if (!k && pt.byteLength > 2) self.stats.rx = sumaTramas(self.stats.rx, new Uint8Array(pt)); // F-126: también en espera (llegó; si no, saldría como que falta)
       if (cc.held && (vid || !k)) return; // #222: llamada en espera: ni su voz ni su imagen (el enlace sigue vivo)
@@ -930,6 +969,7 @@ export class Calls {
     if (c.startedAt) try { callPowerEnd(c, secs); } catch (e) {} // 3256
     if (c.gasto) console.log('[CALL] Datos de la llamada (' + secs + ' s): ' + gastoTexto(c.gasto)); // F-141
     if (c.vOrden) c.vOrden.cierra(); // F-232
+    if (c.vbt) c.vbt.para(true);
     if (c.media && c.media.stop) { try { c.media.stop(); } catch (e) {} }
     self.lastEnded = { id: c.id, nx: c.nx, at: Date.now(), active: !!c.startedAt, video: !!c.video }; // #221: «Agregar» la pasa a grupo y el otro entra solo (3216: video)
     var br = self._br(), brEnd = br ? (br.ending ? 'me' : 'peer') : ''; // 3217
