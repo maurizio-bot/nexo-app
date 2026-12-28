@@ -68,6 +68,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     private val setupOtra = HashMap<String, Long>()   // F-193: conexión mía (dirección y hora) → desde cuándo cuenta su segundo plazo
     private class Eco { var c = 0; var n = 0; var at = 0L }
     private val eco = HashMap<String, Eco>()          // F-189: conexión mía (dirección y hora) → veces cortada por repetida (c) y preguntada antes (n, la última en at)
+    private val repe = HashMap<String, String>()      // F-248: conexión de paso cortada por repetida → el contacto que resultó ser
     private val tardes = HashMap<String, Int>()       // F-193: contacto → plazos vencidos tarde desde la última vez que estuvo listo
     // 30-11 (puente5.js, verificación del paso 3): a quien falló la CONEXIÓN (12 s en el aire sin contestar = no está al alcance) no se le
     // vuelve a llamar hasta verlo en un anuncio POSTERIOR al fallo. Antes se le llamaba a ciegas mientras constara «cerca» (2 min desde
@@ -222,7 +223,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             // sin clave suya («sinclave») quién es cada dirección solo se cree; si él sí tiene la mía, mi enlace no le prueba quién soy,
             // me llama por otra dirección y yo le cortaba esa llamada una y otra vez (tormenta sin fin). Se dejan los dos hasta que
             // lleguen las claves: entonces se vuelve a preguntar firmado y se queda uno.
-            if (keep != null && keep.proven) for (m in macs.sorted()) if (m != keep.mac) cut(m, "repetido")
+            if (keep != null && keep.proven) for (m in macs.sorted()) if (m != keep.mac) { repe[m] = nx; cut(m, "repetido") }
         }
         // 3. el tope: los enlaces por dirección (los dos papeles de una dirección son una sola conexión)
         fun capList(): List<LinkCap.Link> {
@@ -258,6 +259,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         val inAir = live.filter { it.role == 'c' && !it.connected && vivo(it) }
         val macsUsadas = v.links.map { it.mac }.toSet(); val nxEnlazados = v.links.map { it.nx }.toSet()
         val cont = v.contacts.associateBy { it.nx }
+        if (repe.isNotEmpty()) repe.values.retainAll(nxEnlazados)
         fun pr(w: W) = if (w.nx in manual) maxOf(w.prio, LinkCap.PENDIENTE) else w.prio
         val cands = wants.values.filter { it.nx !in nxEnlazados }.sortedWith(compareByDescending<W> { pr(it) }.thenBy { it.since }.thenBy { it.nx })
         val candSet = cands.map { it.nx }.toSet()
@@ -267,6 +269,9 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             val mac = if (anon) nx.substring(2) else if (c != null && c.near) c.mac else ""
             if (mac.isEmpty()) { elig.remove(nx); continue }             // no está cerca: no se intenta
             if (mac in macsUsadas || mac in cutMacs) continue             // esa dirección ya tiene un enlace (p. ej. uno sin dueño)
+            // F-248: ya se sabe de quién es y tiene su enlace: volver a llamarla la conectaba y la cortaba unas 10 veces por segundo mientras la
+            // app la pidiera, quitándole la radio al enlace bueno. Si ese enlace cae o deja de contestar, se le llama como siempre
+            if (anon && nx !in manual) { val de = repe[mac]; if (de != null && v.links.any { it.nx == de && it.ok }) continue }
             // S24 3909 (26-12, 11 llamadas de 10 s en 8 min): la app pide una de paso por 10 s y la retira ella; con su JS parado no la retiraba nadie
             // y aquí se repetía hasta 10 min. Con la app detrás solo se le llama si hay algo esperando que ese equipo pueda llevar; recién vuelta,
             // manda la lista nueva, no lo pedido antes.

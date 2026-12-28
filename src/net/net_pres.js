@@ -344,6 +344,9 @@ export const netPres = {
     // F-236 (diagnóstico de un S23, 3968): su parte nativa repite «con la app detrás» cada 100 s y cada vez se leía como si se acabara de ir;
     // lo siguiente que mandaba lo volvía a poner: vaivén sin fin. Se fue UNA vez (presSe); repetirlo no lo da por ido si después se le oyó
     p.presSe = o.bg === 1 && o.v === 0 && p.presT && !p.presV && (p.appAt || 0) <= (p.presSe || p.presT) ? (p.presSe || p.presT) : 0;
+    // F-248 (S24 ↔ Vivo 28-12: 9 caídas en 14 min): si su app saludó una vez más desde detrás, lo de arriba lo tomaba por vuelto y el aviso del
+    // nativo, 30 s después, por otra ida. El nativo dice desde cuándo está detrás (ido): lo oído después de eso cuenta
+    if (!p.presSe && o.bg === 1 && o.v === 0 && Number(o.ido) > 0 && Number(o.ido) <= t) p.presSe = Number(o.ido);
     p.presT = t; p.presV = o.v === 1; p.presBgT = o.bg === 1 && o.v === 0 ? t : 0; // F1 E3 n4: bg = su nativo con la app oculta
     p.presSig = !!(st.peerPi && st.peerPi[nx]); // P4·F4: ¿su aviso viene FIRMADO por su identidad? (con peerPi, uno sin firma ya se descartó arriba)
     ptG[nx] = t; this._saveState();

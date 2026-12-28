@@ -235,6 +235,24 @@
    ]
   },
   {
+   "nombre": "D7e (F-248) la conexión de paso que resultó ser de un contacto ya enlazado se corta por repetida y NO se vuelve a llamar mientras ese enlace siga (antes: ~10 llamadas por segundo mientras la app la pidiera); caído ese enlace, sí",
+   "my": "nxzzzzzzzz",
+   "azar": [0.5],
+   "pasos": [
+    {"ev":["setWants","app",[{"nx":"nxbbbbbbbb","prio":1},{"nx":"a:aabbccddee02","prio":0}],1000,0],"out":["connect aabbccddee02 a:aabbccddee02 0"],"wake":3000},
+    {"ev":["sync",[],[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],1100],"out":["emit nxbbbbbbbb","lp aabbccddee01 nxbbbbbbbb 00000001"],"wake":3000},
+    {"ev":["lpAck","aabbccddee01","00000001","ok",true,1200],"out":["emit nxbbbbbbbb"],"wake":3000},
+    {"ev":["sync",[{"mac":"aabbccddee02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],1500],"out":["emit a:aabbccddee02"],"wake":1900},
+    {"ev":["identified","aabbccddee02","nxbbbbbbbb",2000],"out":["emit a:aabbccddee02","emit nxbbbbbbbb","lp aabbccddee02 nxbbbbbbbb 00000002","cut aabbccddee02 repetido"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:aabbccddee01"}}},
+    {"ev":["sync",[],[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],2100],"out":[],"wake":16200,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:aabbccddee01","fails":0}}},
+    {"ev":["tick",2200],"out":[],"wake":16200},
+    {"ev":["setWants","app",[{"nx":"nxbbbbbbbb","prio":1},{"nx":"a:aabbccddee02","prio":0}],3000,0],"out":[],"wake":16200},
+    {"ev":["tick",9000],"out":[],"wake":16200,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:aabbccddee01"}}},
+    {"ev":["sync",[],[],90000],"out":["emit nxbbbbbbbb","connect aabbccddee02 a:aabbccddee02 0"],"wake":92000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
+    {"ev":["tick",95000],"out":["emit a:aabbccddee02"],"wake":96000}
+   ]
+  },
+  {
    "nombre": "D7d (diag. S24 04-12 19:13, esperas eternas) una conexión de paso que resultó ser el ÚNICO enlace de un contacto: si la app la suelta «de paso» (su repaso de transitorias, al volver) NO se corta: ya es SU enlace y lo llevan las reglas de siempre",
    "my": "nxzzzzzzzz",
    "azar": [0.5],

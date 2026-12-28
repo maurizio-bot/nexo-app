@@ -168,6 +168,19 @@ caso('D7b (S15) una conexión de paso que resulta ser de un contacto ya enlazado
   [['setWants', 'app', [want(B, 1)], 2020, 0], {}],
   [['sync', [], [up(MB, B)], 2100], { [B]: ['state', 'link', 'fails', 'pausedUntil'] }],
 ]);
+caso('D7e (F-248) la conexión de paso que resultó ser de un contacto ya enlazado se corta por repetida y NO se vuelve a llamar mientras ese enlace siga (antes: ~10 llamadas por segundo mientras la app la pidiera); caído ese enlace, sí', MAYOR, [0.5], [
+  [['setWants', 'app', [want(B, 1), want('a:' + MB2, 0)], 1000, 0], {}],
+  [['sync', [], [up(MB, B)], 1100], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 1200], {}],
+  [['sync', [up(MB2, '')], [up(MB, B)], 1500], {}],
+  [['identified', MB2, B, 2000], { [B]: ['state', 'link'] }],
+  [['sync', [], [up(MB, B)], 2100], { [B]: ['state', 'link', 'fails'] }],
+  [['tick', 2200], {}],
+  [['setWants', 'app', [want(B, 1), want('a:' + MB2, 0)], 3000, 0], {}],
+  [['tick', 9000], { [B]: ['state', 'link'] }],
+  [['sync', [], [], 90000], { [B]: ['state'] }],
+  [['tick', 95000], {}],
+]);
 caso('D7d (diag. S24 04-12 19:13, esperas eternas) una conexión de paso que resultó ser el ÚNICO enlace de un contacto: si la app la suelta «de paso» (su repaso de transitorias, al volver) NO se corta: ya es SU enlace y lo llevan las reglas de siempre', MAYOR, [0.5], [
   [['setWants', 'app', [want('a:' + MB2, 0)], 1000, 0], {}],
   [['sync', [up(MB2, '')], [], 1500], {}],

@@ -54,8 +54,9 @@ object NetBgPres {
     }
 
     /** Cuerpo exacto (mismo orden de campos que el vector de tests/sim/presoculta.js; el receptor firma/verifica este texto). */
-    fun cuerpo(c: Cfg, now: Long, wifi: Boolean): String =
-        "{\"t\":$now,\"v\":0,\"bg\":1,\"pv\":2,\"w\":${if (wifi) 1 else 0},\"sub\":${NetBg.q(c.sub)},\"cert\":${NetBg.q(c.cert)},\"desde\":${c.desde},\"hasta\":${c.hasta}}"
+    // F-248: ido = desde cuándo está detrás: con él, el que lo lee sabe que repetirlo no es irse otra vez
+    fun cuerpo(c: Cfg, now: Long, wifi: Boolean, ido: Long = 0L): String =
+        "{\"t\":$now,\"v\":0,\"bg\":1,\"pv\":2,\"w\":${if (wifi) 1 else 0},\"sub\":${NetBg.q(c.sub)},\"cert\":${NetBg.q(c.cert)},\"desde\":${c.desde},\"hasta\":${c.hasta}${if (ido > 0L) ",\"ido\":$ido" else ""}}"
 
     /** DER (SEQUENCE{INTEGER r, INTEGER s}, lo que da Keystore) → r‖s de 64 bytes (lo que verifica noble p256 en la app). null si no es DER válido. */
     fun derToRaw(der: ByteArray): ByteArray? {
@@ -80,11 +81,11 @@ object NetBgPres {
     }
 
     /** El evento del aviso; `firmar` firma con la subllave (en producción Keystore) y devuelve r‖s de 64 bytes. null = no se pudo firmar. */
-    fun arma(c: Cfg, now: Long, wifi: Boolean, iv: ByteArray, firmar: (ByteArray) -> ByteArray?): JSONObject? {
+    fun arma(c: Cfg, now: Long, wifi: Boolean, iv: ByteArray, ido: Long = 0L, firmar: (ByteArray) -> ByteArray?): JSONObject? {
         val w = now / WIN_MS
         val sk = skVentana(c.presK, w)
         val pub = Secp256k1.hex(Secp256k1.xOnly(sk))
-        val pre = cuerpo(c, now, wifi)
+        val pre = cuerpo(c, now, wifi, ido)
         val sig = firmar("$SIG_TAG$w|$pub|$pre".toByteArray(Charsets.UTF_8)) ?: return null
         if (sig.size != 64) return null
         val txt = pre.dropLast(1) + ",\"is2\":\"" + Base64.getEncoder().encodeToString(sig) + "\"}"
@@ -122,7 +123,7 @@ object NetBgPres {
         val c = cfg
         if (!toca(oculta, c, now, last) || reciente(now, desde)) return
         val iv = ByteArray(12); SecureRandom().nextBytes(iv)
-        val ev = try { arma(c!!, now, wifi, iv, { m -> keys?.firmar(m) }) } catch (e: Throwable) { null } ?: run { last = now; return }
+        val ev = try { arma(c!!, now, wifi, iv, desde, { m -> keys?.firmar(m) }) } catch (e: Throwable) { null } ?: run { last = now; return }
         last = if (publicar(ev)) now else now - EVERY_MS + 20_000L
     }
 }

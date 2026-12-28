@@ -64,6 +64,7 @@ class LinkDial {
     this.appAt = 0; this.addOpenUntil = 0;
     this.paso = new PasoEspera(); this.oculta = false; this.vistaAt = 0;
     this.setupOtra = new Map();     // F-193: conexión mía (dirección y hora) → desde cuándo cuenta su segundo plazo
+    this.repe = new Map();          // F-248: conexión de paso cortada por repetida → el contacto que resultó ser
     this.eco = new Map();           // F-189: conexión mía (dirección y hora) → veces cortada por repetida (c) y preguntada antes (n, la última en at)
     this.tardes = new Map();        // F-193: contacto → plazos vencidos tarde desde la última vez que estuvo listo
     this.manual = new Set();        // contactos con un intento «a mano» por gastar (se salta la espera UNA vez)
@@ -198,7 +199,7 @@ class LinkDial {
       const eco = (l) => l.role === 's' && !l.setUp && ls.some((c) => c.role === 'c' && c.connected && c.mac === l.mac), reales = ls.filter((l) => !eco(l));
       if (!keep && reales.every((l) => l.role === 'c')) keep = reales.length === ls.length ? mejor(ls.filter((l) => l.ok)) : this._sinEco(ls, eco, acts, cut, now);
       // solo se corta «por repetido» si el que se queda PROBÓ ser el contacto; sin clave suya se dejan los dos hasta que lleguen las claves (30-11, ver LinkDial.kt)
-      if (keep && keep.proven) for (const m of macs.sort()) if (m !== keep.mac) cut(m, 'repetido');
+      if (keep && keep.proven) for (const m of macs.sort()) if (m !== keep.mac) { this.repe.set(m, nx); cut(m, 'repetido'); }
     }
     // 3. el tope: los enlaces por dirección (los dos papeles de una dirección son una sola conexión)
     const capList = () => {
@@ -234,6 +235,7 @@ class LinkDial {
     const inAir = live.filter((l) => l.role === 'c' && !l.connected && vivo(l));
     const macsUsadas = new Set(v.links.map((l) => l.mac)), nxEnlazados = new Set(v.links.map((l) => l.nx));
     const cont = new Map(v.contacts.map((c) => [c.nx, c]));
+    for (const [m, nx] of [...this.repe]) if (!nxEnlazados.has(nx)) this.repe.delete(m);
     const pr = (w) => (this.manual.has(w.nx) ? Math.max(w.prio, PENDIENTE) : w.prio);
     const cands = [...W.values()].filter((w) => !nxEnlazados.has(w.nx)).sort((a, b) => (pr(b) - pr(a)) || (a.since - b.since) || cmp(a.nx, b.nx));
     const candSet = new Set(cands.map((w) => w.nx));
@@ -243,6 +245,7 @@ class LinkDial {
       const mac = anon ? nx.slice(2) : (c && c.near ? c.mac : '');
       if (!mac) { this.elig.delete(nx); continue; }             // no está cerca: no se intenta
       if (macsUsadas.has(mac) || cutMacs.has(mac)) continue;     // esa dirección ya tiene un enlace (p. ej. uno sin dueño)
+      if (anon && !this.manual.has(nx) && this.repe.has(mac) && v.links.some((l) => l.nx === this.repe.get(mac) && l.ok)) continue; // F-248: ya se sabe de quién es y tiene su enlace (LinkDial.kt)
       if (anon && !w.carga && (this.oculta || this.appAt < this.vistaAt)) continue; // app detrás y nada esperando, o recién vuelta y aún sin su lista (LinkDial.kt)
       const manual = this.manual.has(nx), prisa = manual || w.prio >= PENDIENTE;
       if (c) { const cf = this.connFail.get(nx); if (cf != null) { if (c.seenAt <= cf) continue; else this.connFail.delete(nx); } } // falló la conexión: hasta verlo de nuevo (también con gesto del usuario)

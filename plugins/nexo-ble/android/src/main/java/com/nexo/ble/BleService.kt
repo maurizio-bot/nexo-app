@@ -68,9 +68,9 @@ class BleService : Service() {
     }
 
     private var bluetoothLeAdvertiser: BluetoothLeAdvertiser? = null
-    private var isAdvertising = false
+    private val puesto = AnuncioPuesto<AdvertiseCallback> { bluetoothLeAdvertiser?.stopAdvertising(it) }
+    private var isAdvertising: Boolean get() = puesto.activo; set(v) { puesto.activo = v }
     private var currentNexoId: String? = null
-    private var advertiseCallback: AdvertiseCallback? = null
     // Largo alcance (LE Coded PHY, ~4x distancia): anuncio extendido aparte del normal, si el teléfono lo tiene
     private var codedCallback: AdvertisingSetCallback? = null
     private var espaciadoCallback: AdvertisingSetCallback? = null // F-40: el anuncio normal, cada 500 ms
@@ -89,9 +89,8 @@ class BleService : Service() {
         if (!currentNexoId.isNullOrEmpty()) { stopAdvertisingInternal(); handler.removeCallbacks(restartAfterGap); handler.postDelayed(restartAfterGap, RidToken.RESTART_GAP_MS) }
     }
     // F-206: el Handler no corre con el teléfono dormido y el chip sigue anunciando el código de antes: lo renueva la alarma de vigilancia
-    private var enElAire: String? = null
     internal fun hastaCambio(): Long = RidToken.nextChangeMs(ridKey, visibleUntil, System.currentTimeMillis(), ridEpochS)
-    internal fun codigoViejo(): Boolean = isAdvertising && RidToken.viejo(enElAire, currentNexoId ?: "", ridKey, visibleUntil, System.currentTimeMillis(), ridEpochS)
+    internal fun codigoViejo(): Boolean = puesto.viejo(RidToken.advertised(currentNexoId ?: "", ridKey, visibleUntil, System.currentTimeMillis(), ridEpochS))
     internal fun renueva(fin: () -> Unit) { handler.removeCallbacks(rotate); rotate.run(); handler.postDelayed({ fin() }, RidToken.RESTART_GAP_MS + 500L) }
     // 3189 (#87): la alarma de vigilancia ya está programada por este servicio (NexoRestartReceiver.arm) y por qué falló el último
     // startForeground (null = quedó en primer plano), para anotar en el registro si NEXO pudo volver sola
@@ -344,10 +343,7 @@ class BleService : Service() {
     } catch (e: Exception) { Log.w(TAG, "Aviso de llamada en curso: ${e.message}"); null }
 
     private fun startAdvertisingInternal(nexoId: String) {
-        if (isAdvertising) {
-            Log.w(TAG, "Advertising ya activo, reiniciando con nuevo nexoId")
-            stopAdvertisingInternal()
-        }
+        stopAdvertisingInternal() // F-248: siempre, también el que Android aún no confirmó
 
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val adapter = bluetoothManager?.adapter
@@ -370,7 +366,7 @@ class BleService : Service() {
         handler.removeCallbacks(restartAfterGap)
         val next = RidToken.nextChangeMs(ridKey, visibleUntil, now, ridEpochS)
         if (next > 0) handler.postDelayed(rotate, next + 50)
-        enElAire = advertised
+        puesto.codigo = advertised
         val nexoIdBytes = advertised.toByteArray(Charset.forName("UTF-8"))
         val manufacturerData = ByteArray(2 + nexoIdBytes.size)
         manufacturerData[0] = NEXO_MAGIC_HIGH
@@ -405,17 +401,17 @@ class BleService : Service() {
 
         val cbNormal = object : AdvertiseCallback() {
             override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
-                isAdvertising = true
+                puesto.listo(this)
                 Log.i(TAG, if (visible) "Advertising iniciado con NEXO ID: $nexoId" else "Advertising iniciado con código rotativo")
             }
             override fun onStartFailure(errorCode: Int) {
-                isAdvertising = false
+                puesto.fallo(this)
                 Log.e(TAG, "Advertising fallo: errorCode=$errorCode")
             }
         }
 
         val normal: () -> Unit = {
-            advertiseCallback = cbNormal
+            puesto.pide(cbNormal)
             try {
                 bluetoothLeAdvertiser?.startAdvertising(settings, data, scanResponse, cbNormal)
             } catch (e: SecurityException) {
@@ -507,15 +503,6 @@ class BleService : Service() {
             espaciadoCallback = null
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) try { bluetoothLeAdvertiser?.stopAdvertisingSet(cb) } catch (e: Exception) { }
         }
-        if (!isAdvertising) return
-        advertiseCallback?.let { callback ->
-            try {
-                bluetoothLeAdvertiser?.stopAdvertising(callback)
-            } catch (e: Exception) {
-                Log.w(TAG, "Error stopAdvertising: ${e.message}")
-            }
-        }
-        isAdvertising = false; enElAire = null
-        advertiseCallback = null
+        try { puesto.quita() } catch (e: Exception) { Log.w(TAG, "Error stopAdvertising: ${e.message}") }
     }
 }

@@ -124,4 +124,11 @@ class NetBgPresTest {
         assertEquals(1, n, "pasados los 30 s, sí")
         NetBgPres.oculta = false; NetBgPres.borrar()
     }
+
+    // F-248: el aviso dice desde cuándo está detrás; sin saberlo, el texto de siempre
+    @Test fun diceDesdeCuandoEstaDetras() {
+        val c = NetBgPres.Cfg(ByteArray(32) { 1 }, "S", "C", 5L, 9L)
+        assertEquals(7L, JSONObject(NetBgPres.cuerpo(c, 8L, true, 7L)).getLong("ido"))
+        assertFalse(JSONObject(NetBgPres.cuerpo(c, 8L, true)).has("ido"))
+    }
 }
