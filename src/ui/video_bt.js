@@ -11,7 +11,7 @@ import { leeVoz, armaVoz, mezclaArma, SUELTA_MS, ESPERA_MAX_MS } from './voz_bt.
 
 export var NIVELES = [{ lado: 160, fps: 12, kbps: 44 }, { lado: 128, fps: 10, kbps: 20 }, { lado: 96, fps: 8, kbps: 9 }];
 export var MIN_FPS = 5, MIRA_MS = 1000, FLOJO_MS = 4000, VUELVE_MS = 8000, SUBE_MS = 5000;
-var NMIN = 2, NMAX = 6, APRIETA_MS = 60, MUCHO_MS = 150, CALMA_MS = 4000, CALMA_MAX_MS = 12000, CUPO_MIN = 0.125, CUPO_INI = 0.25, CUPO_PASO = 0.7, CEDE_MS = 300, CRECE_MS = 1000, CRECE_MAX_MS = 8000, DURA_MS = 30000, VUELVE_MAX_MS = 120000, TROZO = 6, KBPS_MAX = 80, USO = 0.75, INI = 1;
+var NMIN = 2, NMAX = 6, APRIETA_MS = 60, MUCHO_MS = 150, CALMA_MS = 4000, CALMA_MAX_MS = 12000, CUPO_MIN = 0.125, CUPO_INI = 0.25, CUPO_PASO = 0.7, CEDE_MS = 300, CRECE_MS = 1000, ARRANCA_MS = 3000, CRECE_MAX_MS = 8000, DURA_MS = 30000, VUELVE_MAX_MS = 120000, TROZO = 6, KBPS_MAX = 80, USO = 0.75, INI = 1;
 
 /** o: { cap(): bytes que caben por escritura (0 = no se puede), envia(bytes): Promise de { atraso }, camara(): <video> con mi cámara o null, cambia(apagado) } */
 export function crearVideoBt(o) {
@@ -88,27 +88,27 @@ export function crearVideoBt(o) {
       if (!miraAt) { miraAt = now; libre = 0; return; }
       var dt = now - miraAt; if (dt < MIRA_MS) return;
       var k = libre * 8 / dt; kb = kb ? kb * 0.6 + k * 0.4 : k; libre = 0; miraAt = now;
-      if (con && !habia) { salidas = []; t0 = now; } habia = con; // la cámara acaba de volver: sus imágenes se cuentan desde ahora
+      if (con && !habia) { salidas = []; t0 = now + ARRANCA_MS; noCabeDe = 0; } habia = con; // la primera es completa (varias escrituras) y el sitio empieza en poco: la cámara acaba de volver: sus imágenes se cuentan desde ahora
       if (me.escrituras === salieron && now - malAt > CRECE_MS) { cupo = Math.max(cupo, CUPO_MIN); if (apagado) kb = Math.max(kb, NIVELES[NIVELES.length - 1].kbps * 1.3 / USO); } salieron = me.escrituras; // nada que mandar (sin micrófono): nadie dice cómo va el enlace; que se pueda volver a probar
       while (salidas.length && now - salidas[0] > FLOJO_MS) salidas.shift();
       var u = kb * USO, antes = apagado, ult = NIVELES.length - 1;
       if (apagado) {
-        if (u >= NIVELES[ult].kbps * 1.3 && n < NMAX) sitioDe = sitioDe || now; else sitioDe = 0;
-        if (sitioDe && now - sitioDe >= espera) { apagado = false; volvioAt = now; kb = NIVELES[ult].kbps / USO; cupo = Math.min(cupo, CUPO_INI); prueba = true; nivel = ult; pideK = true; sitioDe = noCabeDe = cabeDe = 0; salidas = []; t0 = now; }
+        if (u >= NIVELES[ult].kbps && n < NMAX) sitioDe = sitioDe || now; else sitioDe = 0;
+        if (sitioDe && now - sitioDe >= espera) { apagado = false; volvioAt = now; kb = NIVELES[ult].kbps / USO; cupo = CUPO_INI; prueba = true; nivel = ult; pideK = true; sitioDe = noCabeDe = cabeDe = 0; salidas = []; t0 = now + ARRANCA_MS; }
       } else {
         if (u < NIVELES[nivel].kbps * 0.85) noCabeDe = noCabeDe || now; else noCabeDe = 0;
         if (nivel > 0 && u >= NIVELES[nivel - 1].kbps * 1.1) cabeDe = cabeDe || now; else cabeDe = 0;
         if (noCabeDe && now - noCabeDe >= 1500 && nivel < ult) { nivel++; noCabeDe = 0; } else if (cabeDe && now - cabeDe >= SUBE_MS) { nivel--; cabeDe = 0; }
         t0 = t0 || now;
         var poco = con && now - t0 >= FLOJO_MS && salidas.length * 1000 / FLOJO_MS < MIN_FPS;
-        if (poco && nivel < ult) { nivel++; salidas = []; t0 = now; } else if (poco || (nivel === ult && noCabeDe && now - noCabeDe >= FLOJO_MS)) { apagado = true; cola = []; espera = volvioAt && now - volvioAt < DURA_MS ? Math.min(VUELVE_MAX_MS, espera * 3) : VUELVE_MS; } // volvió y no cupo: la próxima, más tarde (no encender y apagar a cada rato)
+        if (poco && nivel < ult) { nivel++; salidas = []; t0 = now; } else if (poco || (nivel === ult && now >= t0 && noCabeDe && now - noCabeDe >= FLOJO_MS)) { apagado = true; cola = []; espera = volvioAt && now - volvioAt < DURA_MS ? Math.min(VUELVE_MAX_MS, espera * 3) : VUELVE_MS; } // volvió y no cupo: la próxima, más tarde (no encender y apagar a cada rato)
       }
       if (apagado !== antes) { console.log('[CALL] Video por Bluetooth: ' + (apagado ? 'no cabe, solo voz' : 'vuelve a caber')); if (o.cambia) o.cambia(apagado); } // i18n-ok: registro
     },
     kbps: function() { return Math.max(8, Math.min(KBPS_MAX, Math.round(kb * USO) || NIVELES[nivel].kbps)); },
     activo: function() { return vivo; },
     /** Empieza (o sigue) por Bluetooth: cámara, codificador y reloj. */
-    anda: function() { if (vivo) return; vivo = true; cupo = Math.min(cupo, CUPO_INI); prueba = true; miraAt = 0; t0 = 0; salidas = []; pideK = true; tic = setInterval(_reloj, 20); },
+    anda: function() { if (vivo) return; vivo = true; cupo = CUPO_INI; prueba = true; miraAt = 0; t0 = 0; habia = false; salidas = []; pideK = true; tic = setInterval(_reloj, 20); },
     /** La llamada ya va por otro camino, o terminó. Devuelve la voz que esperaba, para que salga por el nuevo. */
     para: function() {
       if (!vivo && !pend.length) return null;
