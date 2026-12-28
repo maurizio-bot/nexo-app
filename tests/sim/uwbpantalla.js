@@ -2,10 +2,10 @@
 // propuesta y la respuesta por las acciones del modo, la medida por onUwb). Mentira: el plugin, el grupo y el reloj.
 // Uso: node uwbpantalla.js [dir_build]
 //  A  encendido, pero este teléfono no tiene el chip o no dio el permiso: ni metros ni avisos; la pantalla dice lo de siempre
-//  B  con medida y dirección: metros, flecha girada y la palabra (de frente, derecha, izquierda, detrás)
+//  B  con medida y dirección: metros en el círculo, flecha girada y la palabra (de frente, derecha, izquierda, detrás)
 //  C  sin dirección fiable: solo metros, sin flecha; dice si te acercas por los metros
 //  D  la medida vieja se olvida sola; el color y «¡Ya lo encontraste!» van con los metros, no con la señal
-//  E  los 29 idiomas tienen los textos, con el nombre y la distancia; ninguno se queda en español
+//  E  los 29 idiomas tienen los textos y la distancia; ninguno se queda en español
 //  F  al cerrar se apaga la radio; la barra amarilla del modo no tapa el nombre de arriba
 'use strict';
 const path = require('path');
@@ -39,7 +39,7 @@ const vuelta = async () => { for (let i = 0; i < 20; i++) await new Promise((x) 
     const paso = async (m, az, n) => { for (let i = 0; i < (n || 1); i++) { t += 1000; senal(el, rssi, t); if (m !== null) oye({ s: mandado[0].s, m, az }); [...cada.values()].forEach((f) => f()); await vuelta(); } };
     // A
     F.openFind(el, 'Ana', G); await paso(null, 0, 3);
-    r.A_apagado = U.UWB_ON === true && nativo.length === 1 && mandado.length === 0 && document.body.children.length === 1 && tx('level') === 'Cerca' && tx('geo') === 'Ya está cerca: sigue el color.' && flecha() === null;
+    r.A_apagado = U.UWB_ON === true && nativo.length === 1 && mandado.length === 0 && document.body.children.length === 1 && tx('dist') === 'Cerca' && tx('level') === 'Camina despacio' && flecha() === null;
     r.F_barra_no_tapa = /--nx-arriba/.test(document.getElementById('nexo-find').getAttribute('style'));
     F.closeFind();
     // B
@@ -47,23 +47,23 @@ const vuelta = async () => { for (let i = 0; i < 20; i++) await new Promise((x) 
     C.ccOnAction(el, { act: 'cc', g: G, op: 'uwb', p: 2, s: mandado[0].s, a: mandado[0].a === 'aabb' ? 'aabc' : 'aabb' }); await vuelta();
     const abrio = nativo.some((a) => a.op === 'abrir');
     await paso(12.2, 50);
-    r.B_metros = abrio && tx('level') === 'Ana está a 12 metros' && tx('trend') === 'A tu derecha' && flecha() === 'rotate(50deg)' && tx('geo') === '' && /derecho/.test(tx('hint'));
-    const dir = []; for (const a of [0, -20, -90, 90, 170, -170]) { await paso(12, a); dir.push(tx('trend') + ' ' + flecha()); }
-    r.B_dir = dir.map((d) => d.replace(/ rotate.*/, '')).join('|') === 'De frente|De frente|A tu izquierda|A tu derecha|Detrás de ti|Detrás de ti' && dir.every((d, i) => ((parseInt(d.split('rotate(')[1], 10) - [0, -20, -90, 90, 170, -170][i]) % 360) === 0);
+    r.B_metros = abrio && tx('dist') === '12 m' && tx('level') === 'Hacia tu derecha' && flecha() === 'rotate(50deg)' && tx('geo') === '';
+    const dir = []; for (const a of [0, -20, -90, 90, 170, -170]) { await paso(12, a); dir.push(tx('level') + ' ' + flecha()); }
+    r.B_dir = dir.map((d) => d.replace(/ rotate.*/, '')).join('|') === 'De frente|De frente|Hacia tu izquierda|Hacia tu derecha|Detrás de ti|Detrás de ti' && dir.every((d, i) => ((parseInt(d.split('rotate(')[1], 10) - [0, -20, -90, 90, 170, -170][i]) % 360) === 0);
     const g1 = parseInt(dir[4].split('rotate(')[1], 10), g2 = parseInt(dir[5].split('rotate(')[1], 10); r.B_gira_por_lo_corto = Math.abs(g2 - g1) === 20;
     // C
-    await paso(12, null, 7); r.C_quieto = tx('trend') === '' && flecha() === null && tx('level') === 'Ana está a 12 metros' && /distancia/.test(tx('hint'));
-    await paso(9, null, 2); r.C_acerca = tx('trend') === 'Te estás acercando ▲'; await paso(9, null, 8); await paso(11, null, 2); r.C_aleja = tx('trend') === 'Te estás alejando ▼';
+    await paso(12, null, 7); r.C_quieto = tx('geo') === '' && flecha() === null && tx('dist') === '12 m' && tx('level') === 'Camina despacio';
+    await paso(9, null, 2); r.C_acerca = tx('geo') === 'Te estás acercando'; await paso(9, null, 8); await paso(11, null, 2); r.C_aleja = tx('geo') === 'Te estás alejando';
     // D: la señal dice «juntos», los metros no
     rssi = -50; await paso(12, null, 14); r.D_manda_el_metro = v('dot').dataset.color !== 'blue' && !document.getElementById('nexo-find-found');
-    rssi = -80; await paso(1.1, null, 1); r.D_un_metro = tx('level') === 'Ana está a 1 metro' && v('dot').dataset.color === 'blue'; await paso(0.2, null, 1); r.D_pegados = tx('level') === 'Ana está a 1 metro';
+    rssi = -80; await paso(1.1, null, 1); r.D_un_metro = tx('dist') === '1 m' && v('dot').dataset.color === 'blue'; await paso(0.2, null, 1); r.D_pegados = tx('dist') === '1 m';
     await paso(1.2, null, 11); r.D_encontrado = !!document.getElementById('nexo-find-found');
-    await paso(null, null, 4); r.D_vieja_fuera = tx('level') === 'Intermedio' && tx('geo') === 'Ya está cerca: sigue el color.';
+    await paso(null, null, 4); r.D_vieja_fuera = tx('dist') === 'Intermedio';
     // E
-    await I._loadAllForTest(); const mal = [], K = ['find_uwb_at', 'find_uwb_front', 'find_uwb_right', 'find_uwb_left', 'find_uwb_back', 'find_uwb_hint_dir', 'find_uwb_hint_m'];
+    await I._loadAllForTest(); const mal = [], K = ['find_uwb_front', 'find_uwb_back', 'find_g_right', 'find_g_left', 'find_g_fright', 'find_g_fleft', 'find_g_turn', 'find_g_walk', 'find_g_turns', 'find_g_sure', 'find_up', 'find_down'];
     const es = {}; I.setLang('es'); K.forEach((k) => { es[k] = I.t(k, ''); });
-    for (const l of I.LANGS) { I.setLang(l); window.NEXO_FORCE_LANG = l; const m = K.map((k) => I.t(k, '')); if (m.some((x) => !x) || !/\{name\}/.test(m[0]) || !/\{d\}/.test(m[0]) || (l !== 'es' && m.some((x, i) => x === es[K[i]])) || new Set(m).size !== K.length) mal.push(l);
-      await paso(12, null, 1); if (!/Ana/.test(tx('level')) || !/12|١٢|۱۲|১২|१२|၁၂/.test(tx('level')) || /[{}]/.test(tx('level'))) mal.push(l + ':' + tx('level')); (r._muestra = r._muestra || []).push(l + ' ' + tx('level')); }
+    for (const l of I.LANGS) { I.setLang(l); window.NEXO_FORCE_LANG = l; const m = K.map((k) => I.t(k, '')); if (m.some((x) => !x) || m.some((x) => /[▲▼{}]/.test(x)) || (l !== 'es' && m.some((x, i) => x === es[K[i]])) || new Set(m).size !== K.length) mal.push(l);
+      await paso(12, null, 1); if (!/12|١٢|۱۲|১২|१२|၁၂/.test(tx('dist')) || tx('dist').length > 13) mal.push(l + ':' + tx('dist')); (r._muestra = r._muestra || []).push(l + ' ' + tx('dist')); }
     r.E_idiomas = mal.length === 0 || mal.join(',').slice(0, 300);
     // F
     nativo.length = 0; F.closeFind(); await vuelta(); r.F_apaga = nativo.map((a) => a.op).join() === 'cerrar';

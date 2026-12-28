@@ -176,11 +176,11 @@ const cc = (p) => p.win.bleInterface.groups;
   }
   r.A_recibe_ubicacion = await wait(() => gA.watches >= 1, 30); // A solo enciende su GPS (para la distancia) cuando llega la ubicación de B
   const lvl = () => { const e = $(A, '#nexo-find .find-level'); return e ? e.dataset.color : ''; };
-  r.amarillo_sigue_color = await wait(() => lvl() === 'yellow' && /sigue el color/.test(($(A, '#nexo-find .find-geo') || {}).textContent || ''), 15);
+  r.amarillo_por_senal = await wait(() => lvl() === 'yellow' && ($(A, '#nexo-find .find-dist') || {}).textContent === 'Intermedio' && /Camina despacio/.test($(A, '#nexo-find .find-level').textContent), 15);
   // sin Bluetooth: 🔴 con la distancia y la flecha por GPS
   radio.block(nA, nB);
-  r.rojo_gps = await wait(() => lvl() === 'red' && /A unos 1[0-9]0 m hacia el suroeste/.test(($(A, '#nexo-find .find-geo') || {}).textContent || '') && $(A, '#nexo-find .find-arrow').style.display === 'flex', 30);
-  r.rojo_texto = ($(A, '#nexo-find .find-geo') || {}).textContent;
+  r.rojo_gps = await wait(() => lvl() === 'red' && /A unos 1[0-9]0 m hacia el suroeste/.test(($(A, '#nexo-find .find-level') || {}).textContent || '') && /^1[0-9]0 m$/.test($(A, '#nexo-find .find-dist').textContent) && $(A, '#nexo-find .find-arrow').style.display === 'none', 30);
+  r.rojo_texto = ($(A, '#nexo-find .find-level') || {}).textContent;
   radio.unblock(nA, nB);
   nB.opts.rssi = -55;
   r.azul_juntos = await wait(() => lvl() === 'blue', 20);

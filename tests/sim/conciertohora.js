@@ -31,7 +31,7 @@ const vuelta = async () => { for (let i = 0; i < 20; i++) await new Promise((x) 
   let miGps = null; Object.defineProperty(global.navigator, 'geolocation', { value: { watchPosition: (ok) => { miGps = ok; return 1; }, clearWatch() {} }, configurable: true });
   const C = await importSrc('ui/concierto.js'), F = await importSrc('ui/find_ui.js');
   const abre = async () => { F.closeFind(); mandado.length = 0; F.openFind(el, 'Beto', G); await vuelta(); };
-  const geo = () => (document.querySelector('#nexo-find .find-geo') || {}).textContent || '';
+  const geo = () => [...document.querySelectorAll('#nexo-find .find-level, #nexo-find .find-geo')].map((e) => e.textContent).join(' · ');
   const ve = async () => { await pasa(); if (miGps) miGps({ coords: { latitude: 19.4326, longitude: -99.1332, accuracy: 5 } }); await pasa(); return geo(); };
   // lo que manda su nativo: tomada hace `ag`, con su reloj corrido `reloj`; `viaje`: lo que tardó en llegar
   const nativa = async (ag, reloj, viaje, la) => { await C.ccNativeLoc(el, sella({ la: la || 19.4317, lo: -99.1343, ac: 9, ts: t - (viaje || 0) + (reloj || 0) - ag, ag })); };

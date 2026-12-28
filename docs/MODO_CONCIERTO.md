@@ -49,7 +49,10 @@ separan → abre el grupo → toca al amigo → «Buscar» → de lejos: distanc
 «te acercas / te alejas») → «¡Ya lo encontraste!».
 
 ## Cómo se hace (técnico)
-- **De cerca (≈ 30–80 m): señal Bluetooth** del teléfono buscado (mediana de 4 s, niveles y tendencia: `find_near.js`, ya hecho). Funciona
+- **Un solo cálculo (F-250, 28-12)**: `find_guia.js` junta UWB, los dos GPS, la señal, la brújula y si vas caminando, y de ahí sale todo lo
+  que se ve: color, distancia, flecha y frase (la pantalla solo pinta: `find_ui.js`, `find_dial.js`). Sin dirección segura no hay flecha: se
+  pide dar una vuelta despacio. Precisión de cada fuente: arriba de `find_guia.js`. Con la app detrás o el teléfono apagado no gasta nada.
+- **De cerca (≈ 30–80 m): señal Bluetooth** del teléfono buscado (filtrada, y niveles con margen de ida y vuelta: `find_near.js`). Funciona
   con la app cerrada y el teléfono en el bolsillo (el servicio nativo sigue anunciando). Durante la búsqueda, el buscado anuncia más seguido.
 - **De lejos: GPS del buscado, que su teléfono manda SOLO** cada ~15 s mientras lo buscan. **Pieza grande que falta: en el NATIVO**
   (el buscado tendrá la app congelada; hoy la ubicación solo la manda la app abierta). Cifrada, solo a quien lo busca, solo durante la búsqueda.
