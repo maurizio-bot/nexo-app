@@ -14,18 +14,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- La videollamada ya no se niega cuando hay internet y el Bluetooth también está conectado.
 - Ajustes más claros: las actualizaciones están en «Seguridad y privacidad»; el idioma y los fondos, en «Apariencia».
 </es-419>
 <it-IT>
+- La videochiamata non viene più rifiutata quando c’è internet e anche il Bluetooth è collegato.
 - Impostazioni più chiare: gli aggiornamenti sono in «Sicurezza e privacy»; lingua e sfondi, in «Aspetto».
 </it-IT>
 <en-US>
+- Video calls are no longer refused when there is internet and Bluetooth is also connected.
 - Clearer settings: updates are in “Security and privacy”; language and wallpapers, in “Appearance”.
 </en-US>
 <pt-BR>
+- A chamada de vídeo não é mais recusada quando há internet e o Bluetooth também está conectado.
 - Ajustes mais claros: as atualizações ficam em «Segurança e privacidade»; o idioma e os fundos, em «Aparência».
 </pt-BR>
 <fr-FR>
+- L’appel vidéo n’est plus refusé quand il y a internet et que le Bluetooth est aussi connecté.
 - Réglages plus clairs : les mises à jour sont dans « Sécurité et confidentialité » ; la langue et les fonds, dans « Apparence ».
 </fr-FR>
 <!-- /APK -->
