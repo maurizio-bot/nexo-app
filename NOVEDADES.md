@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- En los grupos: si a alguien no se le guardó un mensaje, se le vuelve a mandar y le entra como mensaje normal.
+- En los grupos: ya no se piden sin parar las claves de personas que no tienes de contacto.
+</es-419>
+<it-IT>
+- Nei gruppi: se a qualcuno non si è salvato un messaggio, viene rimandato e arriva come un messaggio normale.
+- Nei gruppi: non si chiedono più di continuo le chiavi di persone che non hai tra i contatti.
+</it-IT>
+<en-US>
+- In groups: if a message was not saved on someone’s phone, it is sent again and arrives as a normal message.
+- In groups: it no longer keeps asking for the keys of people who are not your contacts.
+</en-US>
+<pt-BR>
+- Nos grupos: se uma mensagem não ficou salva para alguém, ela é enviada de novo e chega como mensagem normal.
+- Nos grupos: não pede mais sem parar as chaves de pessoas que não são seus contatos.
+</pt-BR>
+<fr-FR>
+- Dans les groupes : si un message n’a pas été enregistré chez quelqu’un, il est renvoyé et arrive comme un message normal.
+- Dans les groupes : elle ne demande plus sans arrêt les clés de personnes qui ne sont pas tes contacts.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3990 (F-240 y F-243; 28-12-2026)
+<es-419>
 - Al volver a la app ya no se conecta otra vez desde cero: menos datos y batería.
 - Si un servidor de internet tarda en contestar, pasa antes a otro.
 </es-419>
@@ -33,9 +58,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Au retour dans l’app, elle ne se reconnecte plus de zéro : moins de données et de batterie.
 - Si un serveur internet tarde à répondre, elle passe plus vite à un autre.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3981 (F-226, F-237 y F-239; 28-12-2026)
 <es-419>

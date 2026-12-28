@@ -26,7 +26,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { decideKotlin } = require('./reuso_ci'), { afectadas, verdesDe, verdesPorAvisos, reparte } = require('./solo_rojo');
+const { decideKotlin, sinPruebas } = require('./reuso_ci'), { afectadas, verdesDe, verdesPorAvisos, reparte } = require('./solo_rojo');
 const { eligeKotlin, lineaVerde, DIR: KD } = require('./kotlin_rojo');
 
 const r = { prueba: 'reusoci' }, fallos = [];
@@ -48,6 +48,8 @@ const D = (cambiados, extra) => { const x = afectadas(Object.assign({ guiones: G
 
 const kt = ['tests/kotlin/src/test/kotlin/BigFileTest.kt'];
 ok('R1_kotlin_solo_no_toca_simulador', D(kt) === '', D(kt));
+{ const T = '2026-12-28T06:32:27.1279946Z ', roja = T + 'XTest > y FAILED\n' + T + '> Could not GET \'x\'', red = T + '> Could not GET \'https://repo.maven.apache.org/x.pom\'. Received status code 429 from server';
+  ok('R1b_sin_red_no_es_base', sinPruebas('failure', red) && !sinPruebas('failure', roja) && !sinPruebas('success', red) && !sinPruebas('failure', T + 'e: file:///x.kt:1:1 Unresolved\n' + red) && !sinPruebas('failure', null)); } // 28-12, rev/4c254b0
 ok('R1_kotlin_corre', decideKotlin(kt).reusa === false && decideKotlin(['src/x.js', 'docs/a.md']).reusa === true);
 ok('R2_src_solo_quien_lo_ejecuta', D(['src/x.js']) === 'a.js' && D(['src/y.js']) === 'b.js', D(['src/x.js']));
 ok('R3_guion_o_ayudante', D(['tests/sim/a.js']) === 'a.js' && D(['tests/sim/ayuda.js']) === 'a.js' && D(['tests/sim/b.js']) === 'b.js');

@@ -1,7 +1,7 @@
 // Pruebas en JVM del código Kotlin del plugin que no depende de Android (cifrado en reposo).
 // Uso: cd tests/kotlin && gradle --no-daemon test
 plugins { kotlin("jvm") version "2.0.21" }
-repositories { mavenCentral() }
+repositories { maven("https://maven-central.storage-download.googleapis.com/maven2/"); mavenCentral() } // la copia, primero: settings.gradle.kts
 dependencies { implementation("org.json:json:20240303"); testImplementation(kotlin("test")); testImplementation("info.guardianproject:jtorctl:0.4.5.7") }
 kotlin { jvmToolchain(21) }
 sourceSets {

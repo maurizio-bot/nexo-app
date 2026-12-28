@@ -109,6 +109,7 @@ function main() {
   } catch (e) { console.log('::warning title=SIN REUSO::parte ' + parte + ': corre entera (reuso: ' + causa(e) + ')'); sim = 'corre'; }
   out('sim', sim);
 }
+const sinPruebas = (c, registro) => c === 'failure' && !!registro && !/^\S*\s*\w+ > .+ (PASSED|FAILED)\r?$/m.test(registro) && /Could not (resolve|GET|download)/.test(registro) && !/^\S*\s*e: /m.test(registro);
 // la última corrida del camino en que Gradle llegó a correr (saltado = no dice nada: se mira la anterior) y su registro
 function baseKotlin(head) {
   for (const { r, j } of anteriores(head, 'kotlin')) {
@@ -118,6 +119,8 @@ function baseKotlin(head) {
     if (/^(success|failure)$/.test(s.conclusion || '')) for (let i = 0; i < 2 && !registro; i++) { // como en verdesDeTrabajo
       try { registro = sh('gh api' + (i ? ' --allow-escape-sequences' : '') + ' repos/' + REPO + '/actions/jobs/' + j.id + '/logs'); } catch (e) { console.log('(sin el registro de ' + r.head_branch + ': ' + causa(e) + ')'); espera(3); }
     }
+    // 28-12 (rev/4c254b0): Gradle no pudo bajar sus piezas y no corrió ni una prueba: no dice nada, se mira la anterior (antes: repetir todas)
+    if (sinPruebas(s.conclusion, registro)) continue;
     return { sha: r.head_sha, num: r.run_number, conclusion: s.conclusion, registro, de: r.head_branch, at: j.completed_at };
   }
   return null;
@@ -144,5 +147,5 @@ function kotlin(head, out, cambiadosDesde) {
   out('kotlin', kt); out('pruebas', pruebas);
 }
 
-module.exports = { decideKotlin };
+module.exports = { decideKotlin, sinPruebas };
 if (require.main === module) main();
