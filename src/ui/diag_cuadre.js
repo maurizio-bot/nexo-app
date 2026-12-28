@@ -11,7 +11,7 @@
  */
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): tiempos y causas por etapa de cada archivo
 var KEY = 'nexo_cuadre', OPEN_MAX = 300, OPEN_DAYS = 3, OLD_MS = 30 * 60 * 1000, LOST_EV = 5, WF_MAX = 500, DIF_MAX = 20, DIF_MS = 3 * 86400000;
-var _naci = Date.now(); // F-244: cuándo se abrió la app (esta página)
+var _naci = Date.now(); // F-245: cuándo se abrió la app (esta página)
 var _s = null, _fileIds = new Set(), _sentIds = new Set(), _dirty = false;
 var FX_MAX = 15, FX_STUCK_MS = 10 * 60 * 1000, _ctx = { nxOf: null, via: null };
 /** diag_state da cómo saber a quién va un id y por dónde se llega ahora a un contacto (sin importar ble_interface aquí). */
@@ -87,7 +87,7 @@ export function cuadreSent(nx, id, via) {
 /** Cambio de estado de un mensaje propio: ✓✓/leído cierra; «failed» lo marca fallido (si después llega, se cierra igual). */
 // 04-12 (CALIDAD_CAMINOS §6 hueco 3: «calidad por contacto»): con la ✓✓ de un TEXTO se apunta cuánto tardó, por contacto y por el
 // camino de salida, salvo que la app haya estado atrás mientras esperaba (backAt > salida: ese tiempo no es de la red).
-// F-244 (diag. 27-12, «Wi-Fi máx 2798 s»; por camino, ese día, 12 s): tampoco si salió antes de abrir la app: estuvo cerrada y nadie podía ver la ✓✓
+// F-245 (diag. 27-12, «Wi-Fi máx 2798 s»; por camino, ese día, 12 s): tampoco si salió antes de abrir la app: estuvo cerrada y nadie podía ver la ✓✓
 export function cuadreStatus(id, status, backAt) {
   // 04-12 (diag. 14:21, «A MEDIAS 95 %» con los 3 archivos YA en el buzón): el ✓ del buzón/puente (custodia, «sent») de un archivo solo
   // llega por aquí —fileProgress del buzón se queda en 95 %—: lo cierra como «en el buzón, esperando al contacto», no atascado

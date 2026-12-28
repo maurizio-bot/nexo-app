@@ -1,4 +1,4 @@
-// F-244 (diagnóstico 27-12, APK 3964): «texto hasta ✓✓: Wi-Fi máx 2798,4 s» y, el mismo día y en el mismo teléfono, la entrega por camino decía
+// F-245 (diagnóstico 27-12, APK 3964): «texto hasta ✓✓: Wi-Fi máx 2798,4 s» y, el mismo día y en el mismo teléfono, la entrega por camino decía
 // 12,2 s de máximo por Wi-Fi. Los dos libros miran los mismos cuatro textos; la diferencia es uno que esperaba su ✓✓ con la app CERRADA: la
 // entrega por camino lo aparta («con la app dormida»), y el cuadre contaba las horas cerrada como tardanza de la red.
 //  T1  sale un texto, Android mata la app, 46 min después se abre y llega su ✓✓: cuenta como llegado y NO como tardanza;
