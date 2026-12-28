@@ -54,6 +54,7 @@ export const netOida = {
     if (!Array.isArray(x.urls)) return;
     var self = this, o = this._oida, oye = new Set(x.urls), falta = function(y) { var s = new Set(y.urls); return Array.from(o.sueltos).filter(function(u) { return !s.has(u); }); };
     o.urls = x.urls;
+    Array.from(o.queda).forEach(function(u) { var r = self.relays.get(u); if (oye.has(u) && !(r && r.ws)) { o.queda.delete(u); o.sueltos.add(u); } }); // se me cayó y él lo oye: ya está suelto
     if (Array.from(o.queda).some(function(u) { return oye.has(u); })) this._oidaEspera();
     if (o.falta || !falta(x).length) return;
     o.falta = setTimeout(async function() { // se cae y vuelve en segundos: no merece otra conexión ni otra identificación
@@ -106,7 +107,7 @@ export const netOida = {
     if (!x || x.corre !== true || x.llamada || !(cubre = self._oidaCubre(x))) { if (antes) { self._oidaDice(x); return; } medOida('no', [!x ? 'no contesta' : x.corre !== true ? 'parado' : x.llamada ? 'llamada' : 'oye en ' + (Number(x.listos) || 0)].concat(_faltan(x, self))); self._oidaPregunta(!!self._oidaCorta).then(function(y) { self._oidaDice(y); }); return; } // si oye en 2 o más, otra vez en 30 s
     if (self._oidaOcupada()) { if (!antes) { self._oidaPregunta(!!self._oidaCorta); self._oidaEspera(); } return; }
     var queda = new Set(cubre.no), o = self._oida || { at: Date.now(), dia: _hoy(), sueltos: new Set() }; self._oidaVuelveFin();
-    if (antes) antes.queda.forEach(function(u) { var r = self.relays.get(u); if (!(r && r.open) && x.urls && x.urls.indexOf(u) < 0) queda.add(u); }); // aún abriendo
+    if (antes) antes.queda.forEach(function(u) { var r = self.relays.get(u); if (r && r.open) return; (x.urls && x.urls.indexOf(u) < 0 ? queda : o.sueltos).add(u); }); // aún abriendo
     cubre.si.forEach(function(u) { o.sueltos.add(u); }); o.queda = queda; o.urls = x.urls; self._oida = o; self._oidaCorta = null;
     self.relays.forEach(function(r) {
       var ws = r.ws; if (!ws || queda.has(r.url)) return;
