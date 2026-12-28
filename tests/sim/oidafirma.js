@@ -4,6 +4,7 @@
 //  V1 cinco salidas y vueltas: ninguna firma más, lo que solo está en ese relé entra (a la vista, y lo de mientras se volvía) y una sola conexión en él;
 //  V2 la prestada se cae con la app a la vista → la app abre la suya, firma las suyas y entra lo que llegó mientras;
 //  V3 el teléfono dice que no (Tor, por partes, no contesta) → la suya, como siempre;  V4 sobra una etiqueta de las firmadas (SEG-3) → la suya;
+//  V7 la app se abre desde cerrada con el teléfono ya identificado en ese relé → tampoco firma;  V8 igual, pero el teléfono no la tiene, no contesta o le sobra una → la suya;
 //  V5 falta una (contacto nuevo) → por la prestada, firmando solo las suyas;  V6 al ocultarse otra vez la app la deja sin cortarle nada al teléfono.
 // Uso: node oidafirma.js [dir_build]
 'use strict';
@@ -40,21 +41,25 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
       torDrop: async (a) => { if (a.ws !== tel.app) return {}; tel.app = null; if (a.deja) tel.deja(); else { tel.cortes++; if (tel.ws) tel.ws.close(); } return { dropped: true }; } };
     window.Capacitor = { Plugins: { NexoBLE: pl } }; global.Capacitor = window.Capacitor;
     const lista = Array.from({ length: 15 }, (_, i) => ({ nexoId: 'nxc0000' + String(100 + i), nt: 1, publicKey: 'clave-' + i, lastSeen: Date.now() }));
-    const ble = { localNexoId: 'nxa0000001', getBLEContacts: () => lista, _blobIn: new Map(), ackSystem: { _blobOutRunning: new Map() } }, net = new NetLink(ble), llego = new Map();
+    const ble = { localNexoId: 'nxa0000001', getBLEContacts: () => lista, _blobIn: new Map(), ackSystem: { _blobOutRunning: new Map() } }, llego = new Map(), pares = new Map(); let net, firmasApp = 0;
+    const nace = () => { net = new NetLink(ble); net.pairs = pares;
     net._saveState = () => {}; net._hello = () => {}; net._helloAll = () => {}; net._presPublish = () => Promise.resolve(false); net._onEvent = async (e) => { llego.set(e.id, (llego.get(e.id) || 0) + 1); };
-    const claves = async (nx, pub) => { const kraw = crypto.getRandomValues(new Uint8Array(32)); net.pairs.set(nx, { pub, kraw, aes: await crypto.subtle.importKey('raw', kraw, 'AES-GCM', false, ['encrypt', 'decrypt']) }); }; for (const c of lista) await claves(c.nexoId, c.publicKey);
-    let firmasApp = 0; const envia = net._send; net._send = function (x, m) { if (m[0] === 'AUTH') firmasApp++; return envia.call(this, x, m); };
-    const c = { net, tel, caro, lista, claves, urls, llego, abreTel: (ps) => abreTel(net, ps), firmas: () => firmasApp, conex: () => caro.wss.clients.size, url: urls[2],
+    const envia = net._send; net._send = function (x, m) { if (m[0] === 'AUTH') firmasApp++; return envia.call(this, x, m); }; }; nace();
+    const claves = async (nx, pub) => { const kraw = crypto.getRandomValues(new Uint8Array(32)); pares.set(nx, { pub, kraw, aes: await crypto.subtle.importKey('raw', kraw, 'AES-GCM', false, ['encrypt', 'decrypt']) }); }; for (const c of lista) await claves(c.nexoId, c.publicKey);
+    const calla = () => { clearInterval(net._timer); net.relays.forEach((x) => { x.retryAt = Date.now() + 9e6; }); net._connect = () => {}; net._closeAll(); };
+    const c = { get net() { return net; }, tel, caro, lista, claves, urls, llego, abreTel: (ps) => abreTel(net, ps), firmas: () => firmasApp, conex: () => caro.wss.clients.size, url: urls[2],
       vivos: () => Array.from(net.relays.values()).filter((x) => x.open && x.sub && x.liveSub === x.sub).length === 3,
       // un sobre que SOLO está en el relé caro
       sobre: () => { const p = Array.from(net.inTags.keys())[0], ev = S._event(crypto.getRandomValues(new Uint8Array(32)), S.KIND, [['p', p]], 'x'); const w = new WS(urls[2]); w.on('open', () => { w.send(JSON.stringify(['EVENT', ev])); setTimeout(() => w.close(), 300); }); w.on('error', () => {}); return ev.id; },
       llega: (id, ms) => espera(() => llego.has(id), ms || 6000), n: () => net._tagsOn(net.relays.get(urls[2])).p.length,
       pon: (x) => { vis = x; oyen.forEach((f) => f()); },
       sale: async () => { c.pon('hidden'); await espera(() => !net._oidaOcupada(), 5000); if (!tel.ws) await c.abreTel(); tel.oye = 3; oye.onNetBgEscucha(estado()); const f = plazo; plazo = null; if (f) f(); return espera(() => net._oida && net._oida.queda.size === 0 && !tel.app, 3000); },
+      // El sistema mató la app estando detrás (el teléfono sigue escuchando) y se abre otra vez: todo nuevo menos lo guardado
+      frio: async () => { calla(); oyen = []; plazo = null; tel.app = null; tel.oye = 0; vis = 'visible'; nace(); await net.init(); return espera(c.vivos, 15000); },
       vuelve: async () => { tel.oye = 0; c.pon('visible'); return espera(c.vivos, 15000); } };
     await net.init(); await net.tick(); if (!await espera(c.vivos, 15000)) throw new Error(n + ': no arrancó');
     try { r[n] = await prueba(c); } catch (e) { r[n] = String(e && e.stack); }
-    oyen = []; clearInterval(net._timer); net.relays.forEach((x) => { x.retryAt = Date.now() + 9e6; }); net._connect = () => {}; net._closeAll(); if (tel.ws) tel.ws.terminate(); rel.forEach((x) => x.stop());
+    oyen = []; calla(); if (tel.ws) tel.ws.terminate(); rel.forEach((x) => x.stop());
   };
   const bien = (n, pasos) => { r[n + '_pasos'] = pasos; return pasos.every((x) => x === true); };
   await caso('V1', async (c) => {
@@ -78,6 +83,14 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
     const firma = await espera(() => c.firmas() - a >= 2 && c.vivos(), 8000); await sleep(300); r.V5_firmas = c.firmas() - a; return bien('V5', [s, v, firma, r.V5_firmas <= 2, !!c.tel.app, c.conex() === 1, await c.llega(c.sobre())]);
   });
   await caso('V6', async (c) => { const s = await c.sale(), v = await c.vuelve(), dada = !!c.tel.app, w = c.tel.ws, s2 = await c.sale(); await sleep(200); return bien('V6', [s, v, dada, s2, c.tel.ws === w && w.readyState === 1, c.tel.cortes === 0, c.conex() === 1]); });
-  r.resultado = ['V1', 'V2', 'V3', 'V4', 'V5', 'V6'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  await caso('V7', async (c) => {
+    const s = await c.sale(), a = c.firmas(), mientras = c.sobre(); await sleep(200); const v = await c.frio(); await espera(() => c.conex() === 1, 1000); r.V7_firmas = c.firmas() - a; r.V7_etiquetas = c.n();
+    return bien('V7', [s, v, r.V7_firmas === 0, !!c.tel.app, c.tel.cortes === 0, c.conex() === 1, await c.llega(mientras), await c.llega(c.sobre())]);
+  });
+  await caso('V8', async (c) => {
+    const ok = []; for (const no of [true, 'calla', 'sobra']) { const s = await c.sale(); c.tel.no = no === 'sobra' ? false : no; if (no === 'sobra') c.tel.pubs.add('f'.repeat(64)); const a = c.firmas(), v = await c.frio(); ok.push(s, v, c.firmas() - a === c.n(), !c.tel.app, await c.llega(c.sobre())); c.tel.no = false; if (no === 'sobra') c.tel.pubs.delete('f'.repeat(64)); }
+    return bien('V8', ok);
+  });
+  r.resultado = ['V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log = olog; console.log('OIDAFIRMA ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { process.stdout.write('OIDAFIRMA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) }) + '\n'); process.exit(1); });
