@@ -13,7 +13,7 @@
 //  S18 suelta los que él oye y se queda con el otro, que sigue dando lo suyo una vez; lo que anuncia (dónde leo) no cambia; cuando él lo oye, también lo suelta;
 //  S19 con todos sueltos, él deja de oír uno → la app retoma ese y solo ese, pidiendo lo suyo; si él lo recupera en segundos, no;
 //  S20 con uno propio, lo chico sale por el teléfono y lo grande reabre todos; si el propio se cae, vuelve solo él y nadie queda «sin internet»;
-//  S21 al volver a la vista, los tres;  S22 el diagnóstico dice que la soltó porque la oye el teléfono, cuántas veces, qué relé faltaba y con qué versión.
+//  S21 al volver a la vista, los tres;  S23 el que se quedó se cae y él ya lo oye: no se reabre;  S22 el diagnóstico dice que la soltó porque la oye el teléfono, cuántas veces, qué relé faltaba y con qué versión.
 //  S5 el teléfono baja de 2 relés, para o no contesta → reabre;  S6 vuelve a los 2 s de soltar → conexiones y suscripción otra vez.
 // (S3, un texto en pleno cambio, necesita dos teléfonos: aparte.) Los 30 s se adelantan a mano: la prueba no espera al reloj. Uso: node relevoida.js
 'use strict';
@@ -172,12 +172,16 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
     const solo = c.enRele() === 1 && sin === 0 && !c.net._downT; c.net.wifi = true; const g = await pronto(c.net.send(nx, 'x'.repeat(40000))), todos = await espera(c.suscrita, 10000);
     r.S20_pasos = [a, chico, cae, solo, g, todos, dados.length === 1]; return r.S20_pasos.every((x) => x === true);
   });
+  await caso('S23', async (c) => { // el que se quedó se cae y el teléfono ya lo oye: no se abre otra vez para soltarlo a los 30 s; y si luego deja de oírlo, se retoma
+    const u = await parte(c), x = c.net.relays.get(u[2]); c.corta(u[2]); await espera(() => !x.ws, 3000); x.retryAt = Date.now() + 9e6; c.nat.urls = u; c.nat.listos = 3; c.nat.dice(); x.retryAt = 0; await c.net.tick(); await sleep(500); const quieto = c.enRele() === 0;
+    c.nat.urls = u.slice(0, 2); c.nat.listos = 2; c.nat.dice(); r.S23_pasos = [quieto, await espera(() => vivo(c, u[2]) && c.enRele() === 1, 10000)]; return r.S23_pasos.every(Boolean);
+  });
   await caso('S21', async (c) => { await parte(c); const uno = c.enRele() === 1; pon('visible'); r.S21_pasos = [uno, await espera(c.suscrita, 10000), c.enRele() === 3, await espera(() => c.net.online(), 3000)]; return r.S21_pasos.every(Boolean); });
   await caso('S22', async (c) => {
     window.NEXO_BUILD = '4001'; const m = await importSrc('net/net_medida.js'); await parte(c); pon('visible'); await espera(c.suscrita, 10000); const t = r.S22_dice = m.medidaTexto().split('\n').filter((x) => /la oye el teléfono|escuchó solo el teléfono|4001/.test(x)).join(' / ').slice(0, 700);
     window.NEXO_BUILD = '4002'; const t2 = m.medidaTexto(); delete window.NEXO_BUILD;
     r.S22_pasos = [/cortes:[^/]*la oye el teléfono 1/.test(t), /versión 4001[^/]*parte 1/.test(t), /127\.0\.0\.1:\d+ \(firma por partes\)/.test(t), !/4001/.test(t2)]; return r.S22_pasos.every(Boolean);
   });
-  const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S20', 'S21', 'S22'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
+  const ok = ['S1', 'S2', 'S4', 'S5', 'S6', 'S7', 'S8', 'S9', 'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S20', 'S21', 'S22', 'S23'].every((k) => r[k] === true); r.resultado = ok ? 'OK' : 'FALLO';
   console.log = olog; console.log('RELEVOIDA ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
 })().catch((e) => { process.stdout.write('RELEVOIDA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) }) + '\n'); process.exit(1); });
