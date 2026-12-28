@@ -7,7 +7,7 @@ import { sinAcuseVencido, vencido } from '../core/late_ts.js'; // F-119
 import { isBlocked, isGroupWire, dejaId, puedeSalir } from './bloqueo.js';
 import { sinMi } from './sin_mi.js'; // F-90
 import { smCampos, smDesde, smEntero, smHuella } from './sello_marcas.js';
-import { soSello } from './sello_oculto.js';
+import { soSello, spSello } from './sello_oculto.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): modo sombra del cambio entre caminos (solo anota)
 import { btFalla } from './bt_fallos.js';
@@ -236,7 +236,11 @@ export const BLE_SEND_METHODS = {
     }).catch(function() { return ''; });
   },
 
-  _selloOculto(o, to) { return soSello(o, this.localNexoId, to, this._sealKeyFor(to)); },
+  // Los de un envío en trozos por un puente: { so, sh } (el segundo ata el contenido entero, F-248)
+  _selloOculto(o, to, texto) {
+    var me = this.localNexoId, nx = _normId(to), c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }), k = this._sealKeyFor(to) || (c && c.publicKey);
+    return soSello(o, me, to, k).then(function(so) { return spSello(o.t, o.m, me, to, o.q, texto, k).then(function(sh) { return { so: so || '', sh: so ? sh || '' : '' }; }); });
+  },
   // Pone en el sobre (o primer trozo) `o` los dos sellos: `sl` y el de sus marcas y contenido (`s2`, sello_marcas.js). Va lo último: con `o` completo.
   // texto = lo que va por trozos, entero (`s3`)
   _ponSellos(o, msgId, to, texto) {
