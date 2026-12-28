@@ -853,6 +853,7 @@ export default {
   notas_d: "Weka hapa mawazo, orodha, picha au faili. Havitumwi kwa mtu yeyote.",
   wt_yo_t: "Wi-Fi yako imezimwa",
   wt_yo_s: "Iwashe na faili zitatumwa haraka zaidi. Intaneti haihitajiki.",
+  wt_llamada_s: "Iwashe na simu itakuwa bora zaidi. Intaneti haihitajiki.",
   wt_espera: "Faili inasubiri na itatumwa yenyewe ikiwashwa. Intaneti haihitajiki.",
   wt_encender: "Washa",
   wt_otro_t: "Wi-Fi ya {name} imezimwa",

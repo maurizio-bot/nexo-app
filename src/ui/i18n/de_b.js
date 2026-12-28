@@ -880,6 +880,7 @@ export default {
   notas_d: "Speichere hier Ideen, Listen, Fotos oder Dateien. Sie werden an niemanden gesendet.",
   wt_yo_t: "Dein WLAN ist aus",
   wt_yo_s: "Schalte es ein, dann gehen Dateien schneller raus. Kein Internet nötig.",
+  wt_llamada_s: "Schalte es ein, dann wird der Anruf besser. Kein Internet nötig.",
   wt_espera: "Die Datei wartet und wird von selbst gesendet, sobald WLAN an ist. Kein Internet nötig.",
   wt_encender: "Einschalten",
   wt_otro_t: "Das WLAN von {name} ist aus",

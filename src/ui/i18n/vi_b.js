@@ -880,6 +880,7 @@ export default {
   notas_d: "Lưu ý tưởng, danh sách, ảnh hoặc tệp ở đây. Không gửi cho ai cả.",
   wt_yo_t: "Wi-Fi của bạn đang tắt",
   wt_yo_s: "Bật lên để gửi tệp nhanh hơn. Không cần internet.",
+  wt_llamada_s: "Bật lên để cuộc gọi tốt hơn. Không cần internet.",
   wt_espera: "Tệp đang chờ và sẽ tự gửi khi Wi-Fi bật. Không cần internet.",
   wt_encender: "Bật",
   wt_otro_t: "Wi-Fi của {name} đang tắt",

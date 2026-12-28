@@ -25,13 +25,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 // corre nada). Es la red de PluginAware sin el socket de una transferencia: por ella conecta LanHub, así que la app ve un enlace local más.
 //  Quien RECIBE (caminoHost con enlace: 1): publica un servicio al azar y pide la red con el puerto de LanHub.
 //  Quien ABRE (caminoSend con enlace: 1): lo busca, pide la red y conecta LanHub a la dirección que trae.
-// Mientras dura, el turno de Aware es suyo. Lo cierra la app (caminoCancel con enlace: 1) y, por si está congelada, `vigila` de aquí.
+// F-255: el mismo enlace, en una llamada, puede ir por Wi-Fi Direct (WdEnlace.kt, wd = true): cambia cómo se monta la red; lo demás es de aquí.
+// Mientras dura, el turno de Aware (o el de Wi-Fi Direct) es suyo. Lo cierra la app (caminoCancel con enlace: 1) y, por si está congelada, `vigila` de aquí.
 
 private const val AE_MONTAR_MS = 45_000L
 private const val AE_MIRA_MS = 30_000L
 private const val AE_NDP_MS = 20_000
 
-internal class AwareEnlace(val id: String, val nx: String, val dir: String) {
+internal class AwareEnlace(val id: String, val nx: String, val dir: String, val wd: Boolean = false) {
+    @Volatile var aviso: android.content.BroadcastReceiver? = null   // Wi-Fi Direct: lo que Android dice del grupo
     @Volatile var session: WifiAwareSession? = null
     @Volatile var disc: DiscoverySession? = null
     @Volatile var netCb: ConnectivityManager.NetworkCallback? = null
@@ -62,7 +64,7 @@ internal fun NexoBlePlugin.awareEnlaceFin(e: AwareEnlace?, why: String): Boolean
     e.netCb?.let { try { aeCm().unregisterNetworkCallback(it) } catch (x: Exception) {} }
     try { e.disc?.close() } catch (x: Exception) {}
     try { e.session?.close() } catch (x: Exception) {}
-    CaminoNuevo.turno(CaminoNuevo.AWARE).soltar(e.dir, e.id)
+    if (e.wd) wdEnlaceBaja(e) else CaminoNuevo.turno(CaminoNuevo.AWARE).soltar(e.dir, e.id)
     synchronized(AwareEnlace) { if (AwareEnlace.act === e) { AwareEnlace.act = null; lanHub?.cuentaUso = false } }
     return true
 }
@@ -72,6 +74,7 @@ internal fun NexoBlePlugin.awareEnlaceEs(nx: String): Boolean {
     val e = AwareEnlace.act?.takeIf { it.nx == nx.lowercase() } ?: return false
     val a = lanHub?.address(nx) ?: return false
     if (a == e.addr) return true
+    if (e.wd) return wdEnlaceEs(a).also { if (it) e.addr = a }   // quien monta el grupo sabe la dirección del otro al entrar su conexión
     // La conexión que entra puede traer solo el número de la interfaz, sin su nombre
     val a6 = a as? java.net.Inet6Address ?: return false
     val ifn = a6.scopedInterface ?: try { if (a6.scopeId > 0) java.net.NetworkInterface.getByIndex(a6.scopeId) else null } catch (x: Exception) { null }
@@ -82,8 +85,7 @@ internal fun NexoBlePlugin.awareEnlaceEs(nx: String): Boolean {
 internal fun NexoBlePlugin.awareEnlaceAta(nx: String, s: java.net.Socket) {
     if (!awareEnlaceEs(nx)) return
     val e = AwareEnlace.act?.takeIf { it.nx == nx.lowercase() } ?: return
-    val red = e.red ?: throw java.io.IOException("enlace Wi-Fi Aware sin red")
-    red.bindSocket(s)
+    if (!e.wd) (e.red ?: throw java.io.IOException("enlace Wi-Fi Aware sin red")).bindSocket(s)   // la del grupo Direct se alcanza sin atarse, como en sus envíos
     e.grandes.add(s)
     if (e.fin.get()) { e.grandes.remove(s); throw java.io.IOException("enlace Wi-Fi Aware cerrado") }
 }
@@ -108,6 +110,7 @@ private fun NexoBlePlugin.aeEmpieza(call: PluginCall, dir: String): Pair<AwareEn
     val nx = call.getString("nx")?.lowercase() ?: run { call.reject("nx requerido"); return null }
     if ((lanHub?.port ?: 0) <= 0) { call.reject("Wi-Fi local sin iniciar", "AW_UNAVAILABLE"); return null }
     if (AwareEnlace.cancelado(id)) { call.reject("cancelado", "AW_BUSY"); return null }
+    if (AwareEnlace.act?.wd == true) { call.reject("hay un enlace por Wi-Fi Direct", "AW_BUSY"); return null }
     val m = awNo(call) ?: return null
     val turno = CaminoNuevo.turno(CaminoNuevo.AWARE)
     if (!turno.tomar(dir, id)) { call.reject("Wi-Fi Aware ocupado con ${turno.quien()}", "AW_BUSY"); return null }
@@ -116,7 +119,7 @@ private fun NexoBlePlugin.aeEmpieza(call: PluginCall, dir: String): Pair<AwareEn
     return Pair(e, m)
 }
 
-private fun NexoBlePlugin.aeKo(e: AwareEnlace, call: PluginCall, msg: String, code: String) {
+internal fun NexoBlePlugin.aeKo(e: AwareEnlace, call: PluginCall, msg: String, code: String) {
     if (e.resuelto.compareAndSet(false, true)) { remLog("WARN", "CAMINOS", "[aw] Enlace ${e.id}: $msg"); call.reject(msg, code) }
     awareEnlaceFin(e, msg)
 }
@@ -140,9 +143,13 @@ private fun NexoBlePlugin.aeRed(e: AwareEnlace, spec: WifiAwareNetworkSpecifier,
 }
 
 // Respaldo del cierre por falta de uso: la app congelada no lo hace. Mira cada 30 s, y solo mientras hay enlace.
-private fun NexoBlePlugin.aeVigila(e: AwareEnlace, t0: Long) {
+internal fun NexoBlePlugin.aeVigila(e: AwareEnlace, t0: Long) {
     mainHandler.postDelayed({
         if (!e.fin.get()) {
+            if (e.wd) {   // sigue siendo suyo: el turno caduca a los 30 min y una llamada dura más
+                wdTurno.tomar(e.dir, e.id)
+                if (e.fin.get()) { wdTurno.soltar(e.dir, e.id); return@postDelayed }   // se cerró justo ahora
+            }
             val quieto = e.addr?.let { lanHub?.quietoSi(e.nx, it) } ?: -1L
             if (quieto < 0 && android.os.SystemClock.elapsedRealtime() - t0 > AE_MONTAR_MS) awareEnlaceFin(e, "sin conexión por él")
             // Un archivo grande va por otro socket (LanHub no lo ve): con uno en marcha no se cierra
@@ -166,7 +173,7 @@ internal fun NexoBlePlugin.awareEnlaceHostImpl(call: PluginCall) {
                 override fun onPublishStarted(ps: PublishDiscoverySession) {
                     e.disc = ps
                     if (e.fin.get()) { ps.close(); return }
-                    if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("svc", svc).put("pass", pass))
+                    if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("svc", svc).put("pass", pass).put("ms", android.os.SystemClock.elapsedRealtime() - t0))
                 }
                 override fun onMessageReceived(peer: PeerHandle, message: ByteArray) {
                     if (!e.cita.esHola(message) || e.fin.get()) return
@@ -197,16 +204,17 @@ internal fun NexoBlePlugin.awareEnlaceSendImpl(call: PluginCall) {
     if (!CaminoNuevo.svcOk(svc) || !CaminoNuevo.passOk(pass)) { call.reject("credenciales no válidas", "AW_SEND"); return }
     val (e, m) = aeEmpieza(call, "out") ?: return
     val t0 = android.os.SystemClock.elapsedRealtime()
+    var tA = t0; var tD = t0; var tR = t0   // F-255: cuánto tarda cada fase (diagnóstico)
     m.attach(object : AttachCallback() {
         override fun onAttached(s: WifiAwareSession) {
-            e.session = s
+            e.session = s; tA = android.os.SystemClock.elapsedRealtime()
             if (e.fin.get()) { s.close(); return }
             s.subscribe(SubscribeConfig.Builder().setServiceName(svc!!).build(), object : DiscoverySessionCallback() {
                 override fun onSubscribeStarted(ss: SubscribeDiscoverySession) { e.disc = ss; if (e.fin.get()) ss.close() }
                 override fun onServiceDiscovered(peer: PeerHandle, serviceSpecificInfo: ByteArray?, matchFilter: List<ByteArray>?) {
                     val ss = e.disc as? SubscribeDiscoverySession ?: return
                     if (e.peer != null || e.fin.get()) return
-                    e.peer = peer
+                    e.peer = peer; tD = android.os.SystemClock.elapsedRealtime()
                     try { ss.sendMessage(peer, 1, e.cita.hola()) } catch (x: Exception) { aeKo(e, call, "No se pudo avisar al otro: ${x.message}", "AW_NDP"); return }
                     mainHandler.postDelayed({ if (!e.fin.get() && e.cita.pide()) pideRed(ss, peer) }, AwareCita.OK_MS)
                 }
@@ -221,12 +229,16 @@ internal fun NexoBlePlugin.awareEnlaceSendImpl(call: PluginCall) {
                                 mainHandler.postDelayed({ if (!e.fin.get()) { e.netCb = null; pideRed(ss, peer) } }, AwareCita.REPITE_MS)
                             else aeKo(e, call, "No se formó el enlace Wi-Fi Aware", "AW_NDP")
                         }) { net, addr, port ->
+                            tR = android.os.SystemClock.elapsedRealtime()
                             val hub = lanHub
                             if (hub == null || port <= 0) aeKo(e, call, "sin puerto del otro", "AW_NDP")
                             // La dirección es de enlace local: trae su interfaz (scope) y el socket se ata a esa red
                             else hub.connectPor(addr, port, { net.bindSocket(it) }) { ok, msg ->
                                 if (!ok) aeKo(e, call, "No conecta por Wi-Fi Aware: $msg", "AW_SEND")
-                                else if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("ok", true).put("setupMs", android.os.SystemClock.elapsedRealtime() - t0))
+                                else if (e.resuelto.compareAndSet(false, true)) {
+                                    val ya = android.os.SystemClock.elapsedRealtime()
+                                    call.resolve(JSObject().put("ok", true).put("setupMs", ya - t0).put("fases", JSObject().put("adjuntar", tA - t0).put("descubrir", tD - tA).put("red", tR - tD).put("conectar", ya - tR)))
+                                }
                             }
                         }
                     } catch (x: Exception) { aeKo(e, call, "No se pudo pedir el enlace: ${x.message}", "AW_NDP") }

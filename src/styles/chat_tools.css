@@ -224,15 +224,21 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
 .nx-evid-llena { color: #ffb020 !important; }
 
 /* F-140 (wifi_tarjeta.js): por qué un archivo no puede ir rápido y cómo resolverlo; encima de donde se escribe, mientras dure */
-#nx-wifi-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; position: absolute; left: 12px; right: 12px; bottom: 100%; margin: 0 0 4px; box-sizing: border-box; padding: 12px 8px 12px 14px;
+#nx-wifi-card, #nx-wifi-llamada { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; position: absolute; left: 12px; right: 12px; bottom: 100%; margin: 0 0 4px; box-sizing: border-box; padding: 12px 8px 12px 14px;
   background: linear-gradient(var(--nx-surface), var(--nx-surface)), var(--nx-bg); border: 1px solid var(--nx-line); border-radius: var(--nx-radius); color: var(--nx-text); }
 #nx-wifi-card.flota { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 9000; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); }
-#nx-wifi-card .ic { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--nx-surface-2); color: var(--nx-text); }
-#nx-wifi-card .tt { font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-#nx-wifi-card .ts { font-size: 13px; line-height: 1.4; color: var(--nx-muted); margin-top: 2px; }
-#nx-wifi-card .no { align-self: start; width: 40px; height: 40px; margin: -6px 0 0; border: none; background: transparent; color: var(--nx-muted); font-size: 22px; line-height: 1; cursor: pointer; }
-#nx-wifi-card .si { grid-column: 1 / -1; margin: 8px 6px 0 0; min-height: 44px; padding: 10px 14px; border: none; border-radius: 14px; background: var(--nx-grad); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+#nx-wifi-card .ic, #nx-wifi-llamada .ic { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--nx-surface-2); color: var(--nx-text); }
+#nx-wifi-card .tt, #nx-wifi-llamada .tt { font-size: 15px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+#nx-wifi-card .ts, #nx-wifi-llamada .ts { font-size: 13px; line-height: 1.4; color: var(--nx-muted); margin-top: 2px; }
+#nx-wifi-card .no, #nx-wifi-llamada .no { align-self: start; width: 40px; height: 40px; margin: -6px 0 0; border: none; background: transparent; color: var(--nx-muted); font-size: 22px; line-height: 1; cursor: pointer; }
+#nx-wifi-card .si, #nx-wifi-llamada .si { grid-column: 1 / -1; margin: 8px 6px 0 0; min-height: 44px; padding: 10px 14px; border: none; border-radius: 14px; background: var(--nx-grad); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 #nx-wifi-card .si:disabled { opacity: 0.55; cursor: default; }
+/* F-255 (llamada_wifi.js): lo mismo, en la pantalla de la llamada, encima de sus botones */
+#nx-wifi-llamada { position: relative; left: auto; right: auto; bottom: auto; width: 100%; max-width: 420px; margin: 0 auto 14px; text-align: start; }
+@media (min-width: 301px) and (orientation: portrait) {
+  html:not(.nc-split) #nexo-call-screen#nexo-call-screen.nc-bt.nc-wifiav:not(.nc-hide) { --t: calc(88px + env(safe-area-inset-top, 0px)); --d: min(50vw, 27vh, 260px, calc((100vh - var(--nb) - var(--t) - 28px) / 2)); --y1: calc(var(--t) + var(--d) / 2); --y2: calc(var(--t) + 14px + var(--d) * 1.5); }
+}
+#nexo-call-screen:is(.nc-minimized, .nc-pipwin, .nc-appmini) #nx-wifi-llamada, html.nx-pip #nx-wifi-llamada { display: none; }
 /* D-1: menciones con @ en grupos (menciones.js): el nombre en la burbuja y la lista de miembros encima de la caja de escribir */
 .nx-mn { font-weight: 600; color: var(--nx-cyan, #00c8ff); overflow-wrap: anywhere; }
 .message.own .nx-mn { color: #fff; }

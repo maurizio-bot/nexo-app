@@ -95,3 +95,12 @@ class Ocupados {
         if (n.get() <= 0 && espera.remove(f)) f()
     }
 }
+
+/** F-255 (WdEnlace.kt). PURO (WdDecideTest): ¿las dos direcciones son de la misma red de `bits`? */
+object WdEnlaceRed {
+    fun misma(a: ByteArray, b: ByteArray, bits: Int): Boolean {
+        if (a.size != b.size || bits !in 1..a.size * 8) return false
+        for (i in 0 until bits) if (((a[i / 8].toInt() xor b[i / 8].toInt()) shr (7 - i % 8)) and 1 != 0) return false
+        return true
+    }
+}

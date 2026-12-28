@@ -880,6 +880,7 @@ export default {
   notas_d: "Fikirleri, listeleri, fotoğrafları veya dosyaları burada sakla. Kimseye gönderilmez.",
   wt_yo_t: "Wi-Fi'ınız kapalı",
   wt_yo_s: "Açın, dosyalar daha hızlı gitsin. İnternet gerekmez.",
+  wt_llamada_s: "Açın, arama daha iyi olsun. İnternet gerekmez.",
   wt_espera: "Dosya bekliyor; Wi-Fi açılınca kendiliğinden gönderilir. İnternet gerekmez.",
   wt_encender: "Aç",
   wt_otro_t: "{name} adlı kişinin Wi-Fi'ı kapalı",

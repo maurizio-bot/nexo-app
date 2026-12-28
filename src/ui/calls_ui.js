@@ -24,7 +24,7 @@ import { openCallReply, closeCallReply } from './call_reply.js';
 import { registerCallBar, minimizeCall, canMinimize, callInfo } from './call_bar.js';
 import { initCallPip, miniOpen } from './call_pip.js';
 import { installCallFull, suenaEntrante, trasDesbloquear } from './call_full.js';
-import { bindCallGestures, peerTransform, zoomReset } from './call_gestos.js';
+import { bindCallGestures, peerTransform, zoomReset, pocosBotones, muchosBotones } from './call_gestos.js';
 import { mergeCheck, mergeCalls } from './call_merge.js';
 import { bridgeOf } from './call_bridge.js';
 import { callToast, callingLabel, mergeKey, callShownName, confNotice, bridgeOther, secondAvatar } from './call_join_ui.js';
@@ -535,7 +535,7 @@ function _videoLayout(el, st) {
   el.classList.toggle('nc-fill', !st.peerScreen && (_fit.user ? _fit.user === 'fill' : _autoFill(el, big)));
   if (v.local) v.local.style.visibility = st.screen || st.cameraOff || sinMia || (st.camState && st.camState !== 'on') ? 'hidden' : '';
   _screenBar(el, st);
-  el.classList.add('nc-live');
+  el.classList.add('nc-live'); var bs = el.querySelector('.call-buttons'); if (pocosBotones(el, st.id, bt, !st.peerScreen && !!calls._btVideoOk && calls._btVideoOk(st.nx, st)) && bs.children.length) { muchosBotones(bs); _fitLabels(bs); } // F-255
   // Ronda 2769: sin imagen del otro, su foto y el motivo (antes la pantalla quedaba negra)
   el.classList.toggle('nc-novideo', !!(st.peerCam && st.peerCam !== 'on') || !calls.remoteVideoLive()); el.classList.toggle('nc-bt', bt); if (st.vbtPinta) st.vbtPinta(el, v.remote, bt && calls.btVista() ? st.vbtAro.color(Date.now()) : ''); // video_bt.js: dos círculos y el marco
 }
@@ -799,7 +799,7 @@ function _render(st) {
       } }); });
     }, two ? 'nc-off' : ''));
     bt.appendChild(_btn('phone', t('call_hangup', 'Colgar'), 'call-hangup', function() { haptic('confirm'); calls.hangup(); }, 'nc-red'));
-    bt.classList.toggle('nc-many', bt.children.length >= 6); // videollamada (7): letra algo menor; voz (4): como siempre
+    if (!st.video) el.classList.remove('nc-pocos'); muchosBotones(bt); // videollamada (7): letra algo menor; voz (4): como siempre
     _fitLabels(bt); _watchFit();
     if (!_render._modeFor || _render._modeFor !== st.id) { _render._modeFor = st.id; _speaker = !!st.video; _audioMode(true); _render(calls.state()); return; }
     if (st.video) _autoHide(el);

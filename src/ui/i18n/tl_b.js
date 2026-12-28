@@ -880,6 +880,7 @@ export default {
   notas_d: "Itago rito ang mga ideya, listahan, larawan o file. Hindi ito ipinapadala kaninuman.",
   wt_yo_t: "Naka-off ang Wi-Fi mo",
   wt_yo_s: "I-on ito para mas mabilis maipadala ang mga file. Hindi kailangan ng internet.",
+  wt_llamada_s: "I-on ito para mas maganda ang tawag. Hindi kailangan ng internet.",
   wt_espera: "Naghihintay ang file at kusang maipapadala kapag naka-on na ang Wi-Fi. Hindi kailangan ng internet.",
   wt_encender: "I-on",
   wt_otro_t: "Naka-off ang Wi-Fi ni {name}",

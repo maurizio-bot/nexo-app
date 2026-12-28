@@ -60,7 +60,7 @@ internal fun NexoBlePlugin.wdApMhz(): Int = try {
 } catch (e: Exception) { 0 }
 
 // Canal nuevo con el servicio de Wi-Fi Direct (el anterior puede haberse quedado sin servicio)
-private fun NexoBlePlugin.p2pReset() {
+internal fun NexoBlePlugin.p2pReset() {
     try { if (Build.VERSION.SDK_INT >= 27) p2pChannel?.close() } catch (e: Exception) {}
     p2pManager = null
     p2pChannel = null
@@ -124,7 +124,7 @@ internal fun NexoBlePlugin.wdTearDown(waitedMs: Long = 0L) {
         if (!wdTearPending.compareAndSet(false, true)) return
         remLog("INFO", "WIFI_DIRECT", "Grupo sin desmontar: hay un archivo grande por Wi-Fi local (se desmonta al acabar)")
         val hecho = java.util.concurrent.atomic.AtomicBoolean(false)
-        val seguir = { tope: Boolean -> if (hecho.compareAndSet(false, true)) mainHandler.post { wdTearPending.set(false); wdTearDown(if (tope) 30 * 60000L else 0L) } }
+        val seguir = { tope: Boolean -> if (hecho.compareAndSet(false, true)) mainHandler.post { wdTearPending.set(false); if (wdTurno.quien() == null) wdTearDown(if (tope) 30 * 60000L else 0L) } }
         BigLanBusy.alQuedarLibre { seguir(false) }   // acabó: se mira otra vez (si empezó otro grande, se vuelve a esperar)
         mainHandler.postDelayed({ seguir(true) }, 30 * 60000L)
         return

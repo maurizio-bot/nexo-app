@@ -84,4 +84,15 @@ class OcupadosTest {
         o.alQuedarLibre { avisos++ }
         assertEquals(1, avisos)
     }
+
+    // F-255: ¿la conexión que entra viene por la red del grupo? (quien lo monta no sabe la dirección del otro)
+    @Test fun laRedDelGrupo() {
+        fun ip(s: String) = java.net.InetAddress.getByName(s).address
+        org.junit.Assert.assertTrue(com.nexo.ble.WdEnlaceRed.misma(ip("192.168.49.137"), ip("192.168.49.1"), 24))
+        org.junit.Assert.assertFalse(com.nexo.ble.WdEnlaceRed.misma(ip("192.168.1.137"), ip("192.168.49.1"), 24))
+        org.junit.Assert.assertTrue(com.nexo.ble.WdEnlaceRed.misma(ip("10.0.0.6"), ip("10.0.0.5"), 30))
+        org.junit.Assert.assertFalse(com.nexo.ble.WdEnlaceRed.misma(ip("10.0.0.8"), ip("10.0.0.5"), 30))
+        org.junit.Assert.assertFalse(com.nexo.ble.WdEnlaceRed.misma(ip("fe80::1"), ip("192.168.49.1"), 24))
+        org.junit.Assert.assertFalse(com.nexo.ble.WdEnlaceRed.misma(ip("10.0.0.5"), ip("10.0.0.5"), 0))
+    }
 }

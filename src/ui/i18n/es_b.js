@@ -880,6 +880,7 @@ export default {
   notas_d: "Guarda aquí ideas, listas, fotos o archivos. No se mandan a nadie.",
   wt_yo_t: "Tu Wi-Fi está apagado",
   wt_yo_s: "Enciéndelo y los archivos saldrán más rápido. No hace falta internet.",
+  wt_llamada_s: "Enciéndelo y la llamada irá mejor. No hace falta internet.",
   wt_espera: "El archivo espera y sale solo cuando se encienda. No hace falta internet.",
   wt_encender: "Encender",
   wt_otro_t: "El Wi-Fi de {name} está apagado",

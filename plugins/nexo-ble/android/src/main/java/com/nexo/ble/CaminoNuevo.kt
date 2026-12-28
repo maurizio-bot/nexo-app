@@ -16,6 +16,7 @@ import java.io.OutputStream
 object CaminoNuevo {
     const val AWARE = "aw"
     const val HOTSPOT = "hs"
+    const val DIRECTO = "wd"   // F-255: solo el enlace de una llamada; su turno es wdTurno
     const val RFCOMM = "rf"
     val KINDS = setOf(AWARE, HOTSPOT, RFCOMM)
     const val MAX_BYTES = 40_000_000L      // como Wi-Fi Direct (WD_MAX_BYTES): el contenido cifrado en base64

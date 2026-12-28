@@ -880,6 +880,7 @@ export default {
   notas_d: "Simpan ide, daftar, foto, atau file di sini. Tidak dikirim ke siapa pun.",
   wt_yo_t: "Wi-Fi Anda mati",
   wt_yo_s: "Nyalakan agar file terkirim lebih cepat. Tidak perlu internet.",
+  wt_llamada_s: "Nyalakan agar panggilan lebih baik. Tidak perlu internet.",
   wt_espera: "File menunggu dan terkirim sendiri saat Wi-Fi menyala. Tidak perlu internet.",
   wt_encender: "Nyalakan",
   wt_otro_t: "Wi-Fi {name} mati",

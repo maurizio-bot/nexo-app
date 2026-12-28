@@ -280,7 +280,7 @@ export class CaminosNuevos {
     this.aw = new CaminoNuevo(ble, CAMINOS.aw); this.hs = new CaminoNuevo(ble, CAMINOS.hs); this.rf = new CaminoNuevo(ble, CAMINOS.rf);
     this.status = null;
     var enlace = this.enlace = new AwareEnlace(ble, this.aw, castigoMs); // F-38
-    this.aw.alTomar = function() { return enlace.cede(); }; this.aw.fijo = function() { return enlace.fijo(); };
+    this.aw.alTomar = function() { return enlace.cede(); }; this.aw.fijo = this.hs.fijo = function() { return enlace.fijo(); };
     var self = this, pl = _plugin();
     if (pl && typeof pl.addListener === 'function' && typeof pl.caminosStatus === 'function') {
       try { pl.addListener('onCaminoReceived', function(ev) { var c = self.porK(ev && ev.k); if (c) c._onReceived(ev); }); } catch (e) {}
@@ -302,8 +302,10 @@ export class CaminosNuevos {
       return antes !== [self.aw.ok, self.hs.ok, self.rf.ok].join();
     }).catch(function() { return false; });
   }
-  kx(pkt) { if (this.aw.ok) pkt.aw = this.enlace.on() ? 2 : 1; if (this.hs.ok) pkt.hs = 1; if (this.rf.ok) pkt.rf = 1; return pkt; }
-  onKx(p) { if (!p || !p.from) return; this.aw.markPeer(p.from, !!p.aw); this.enlace.markPeer(p.from, p.aw === 2); this.hs.markPeer(p.from, !!p.hs); this.rf.markPeer(p.from, !!p.rf); }
+  // F-255: el Wi-Fi se encendió con la app abierta: lo que hay ahora y, si cambió, un kx nuevo a los conectados
+  alDia() { var b = this.ble; return this.init().then(function(cambio) { if (cambio && b && typeof b._kxATodos === 'function') b._kxATodos(); }); }
+  kx(pkt) { if (this.enlace.directoAqui()) pkt.we = 1; if (this.aw.ok) pkt.aw = this.enlace.on() ? 2 : 1; if (this.hs.ok) pkt.hs = 1; if (this.rf.ok) pkt.rf = 1; return pkt; }
+  onKx(p) { if (!p || !p.from) return; this.aw.markPeer(p.from, !!p.aw); this.enlace.markPeer(p.from, p.aw === 2, p.we === 1); this.hs.markPeer(p.from, !!p.hs); this.rf.markPeer(p.from, !!p.rf); }
   handle(p, deviceId) {
     if (!p || !/^y[qankx]$/.test(p.type || '')) return false;
     if (p.k === 'ae') return this.enlace.handle(p, deviceId); // F-38
