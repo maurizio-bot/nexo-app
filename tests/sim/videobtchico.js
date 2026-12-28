@@ -7,8 +7,11 @@
 //  D  señal floja (~17 escrituras por segundo): o 5 imágenes por segundo o más, o se apaga y se dice; la voz con menos de 0,6 s
 //  E  la señal se hunde: se apaga la imagen y se dice en los dos, y la voz sigue; al mejorar, la imagen vuelve sola
 //  W  videollamada por Wi-Fi que se queda en Bluetooth y vuelve: sigue la imagen, y al volver el Wi-Fi, la de siempre
+//  T  enlace que tarda según los bytes (la radio de verdad, no el simulador): con video, la voz no llega más tarde ni se suelta más que sola; donde no
+//     caben las dos cosas, se apaga la imagen y no vuelve a cada rato
+//  P  lo mismo en la app entera: escrituras que tardan por su tamaño
 //  M  escrituras chicas (MTU 23): solo voz, como hoy
-// Uso: node tests/sim/zona.js videobtchico.js (SALIDA_FOTO=<carpeta>: capturas)
+// Uso: node tests/sim/zona.js videobtchico.js (SALIDA_FOTO=<carpeta>: capturas; para medir: SOLO_T=1, solo la tabla de T; CASOS=EP, solo esos)
 'use strict';
 const path = require('path'), fs = require('fs');
 const { importSrc } = require('./srcmod'), { callHarness, waitFor, clickRowNamed, click, calls, sleep } = require('./callharness');
@@ -22,7 +25,7 @@ const mide = (page) => page.evaluate(() => {
   let g = 0; setInterval(() => { const c = bi.calls, n = c.stats.gotV || 0; for (; g < n; g++) m.vistas.push(Date.now()); if (n < g) g = n;
     const t = Array.from(document.querySelectorAll('#nexo-call-screen *')).filter((e) => !e.children.length && e.offsetParent && /solo voz/.test(e.textContent)).map((e) => e.textContent).join('|'); if (t !== m.nota) { m.nota = t; m.notas.push([Date.now(), t]); } }, 20);
 });
-const lee = (page) => page.evaluate(() => { const c = window.bleInterface.calls, k = c.call; return Object.assign({ no: !!(k && k.btNo), lado: k && k.vbt ? k.vbt.lado() : 0, texto: k && k.vbt ? k.vbt.texto() : '', estado: k && k.state }, JSON.parse(JSON.stringify(window.__m))); });
+const lee = (page) => page.evaluate(() => { const c = window.bleInterface.calls, k = c.call; return Object.assign({ no: !!(k && k.btNo), lado: k && k.vbt ? k.vbt.lado() : 0, texto: k && k.vbt ? k.vbt.texto() : '', soltadas: ((k && k.vozBt && k.vozBt.soltadas) || 0) + ((k && k.vbt && k.vbt.soltadas) || 0), estado: k && k.state }, JSON.parse(JSON.stringify(window.__m))); });
 const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : null; };
 // lo que mandó `de` y le llegó a `a` entre dos horas: la voz va en los 'm' y en los 'a'
 function sentido(de, a, t0, t9) {
@@ -30,7 +33,8 @@ function sentido(de, a, t0, t9) {
   return { escrituras: ks.length, binario: ks.filter((k) => k[0] === 'm').length, perdidas: ks.length - lat.length, p95: pct(lat, 0.95), max: pct(lat, 1), img_s: +(a.vistas.filter((t) => t >= t0 && t < t9).length * 1000 / (t9 - t0)).toFixed(1), lado: de.lado };
 }
 async function caso(nombre, o, fn) {
-  const n = { pace: [o.ms, o.ms], archivoDetras: true, wifi: o.wifi || null }; if (o.mtu) n.mtu = o.mtu;
+  if (process.env.CASOS && !process.env.CASOS.includes(nombre[0])) return { caso: nombre, error: 'sin correr', errores: [] };
+  const n = { pace: [o.ms, o.ms], archivoDetras: true, wifi: o.wifi || null, paceKB: o.kb || 0 }; if (o.mtu) n.mtu = o.mtu;
   const H = await callHarness({ buildDir, names: ['A', 'B'], shots: '', nativo: { A: n, B: n }, sinReles: true }), out = { caso: nombre };
   const X = { H, ms: (v) => { ['A', 'B'].forEach((x) => { H.nat[x].opts.pace = [v, v]; }); }, ve: async (t0, t9) => { const A = await lee(H.P.A), B = await lee(H.P.B); return { AB: sentido(A, B, t0, t9), BA: sentido(B, A, t0, t9), A, B }; } };
   try {
@@ -63,8 +67,36 @@ async function formato() {
   j([t(i5, 0, 60)]); if (vistas.length !== 3) mal.push('no vuelve con la completa');
   return mal;
 }
+// [ms fijos por escritura, ms por KB]: 512 bytes tardan 25, 55, 85, 115 y 155 ms; la voz sola pide ~4 a 5,5 KB/s
+const RADIOS = [[5, 40], [5, 100], [5, 160], [5, 220], [5, 300], [25, 0], [60, 0], [110, 0]];
+async function radios() { // reloj de mentira: dos minutos de llamada, con y sin video, por la pieza de verdad
+  const V = await importSrc('ui/voz_bt.js'), M = await importSrc('ui/video_bt.js'), reloj = Date.now, log = console.log, T0 = 1e6, tabla = [];
+  const una = async (fijo, porKB, con) => {
+    let now = T0, libre = 0, i = 0, foto = 0, imgs = 0; const q = [], lat = [], cambios = []; Date.now = () => now; console.log = () => {};
+    const v = M.crearVideoBt({ cap: () => 400, camara: () => null, cambia: (a) => cambios.push([Math.round((now - T0) / 1000), a]), envia: (b) => {
+      while (q.length && q[0].fin <= now) q.shift();
+      const fin = Math.max(libre, now) + fijo + (b.length + 90) * porKB / 1024, m = V.mezclaLee(b); libre = fin; q.push({ t: now, fin });
+      if (m.voz.length) { const p = V.leeVoz(m.voz, 0); p.tramas.forEach((_, k) => lat.push([now, fin - (T0 + (p.ini + k) * 20)])); }
+      if (now > T0 + 30000) imgs += m.trozos.filter((x) => x.o + x.b.length === x.total).length;
+      return Promise.resolve({ atraso: now - q[0].t });
+    } });
+    try {
+      for (; now < T0 + 120000; now += 5) {
+        if (now % 40 === 0) { const k = [2, 3, 1, 2, 2][(now / 40) % 5]; v.voz(V.armaVoz(3, i, Array.from({ length: k }, () => new Uint8Array(42))), now); i += k; }
+        if (now % 20 === 0) { v.toca(now); v.mira(now, con); const nv = M.NIVELES.find((x) => x.lado === v.lado()); if (con && !v.apagado() && now - foto >= 1000 / nv.fps && v.hueco()) { foto = now; v.imagen(new Uint8Array(Math.round(v.kbps() * 125 / nv.fps))); } }
+        await null; await null; if (process.env.TRAZA === fijo + '+' + porKB && con && now % 1000 === 0 && now < T0 + 45000) fs.appendFileSync(SALIDA, `traza ${Math.round((now - T0) / 1000)}${v.texto()}\n`);
+      }
+    } finally { Date.now = reloj; console.log = log; }
+    const l = lat.filter((x) => x[0] > T0 + 30000).map((x) => Math.round(x[1]));
+    return { p95: pct(l, 0.95), max: pct(l, 1), soltadas: v.soltadas, img_s: +(imgs / 90).toFixed(1), lado: v.lado(), no: v.apagado(), cambios: cambios.length };
+  };
+  for (const [f, k] of RADIOS) { const sola = await una(f, k, false), con = await una(f, k, true); tabla.push({ radio: f + '+' + k, sola, con, bien: con.p95 <= sola.p95 + 100 && con.soltadas <= sola.soltadas + 25 && con.cambios <= 5 && (con.no || con.img_s >= 5) }); }
+  return tabla;
+}
 (async () => {
   fs.writeFileSync(SALIDA, ''); const r = { formato: await formato() }; r.F = !r.formato.length;
+  r.radios = (await radios()).map((x) => [x.radio, x.bien ? 'bien' : 'MAL', 'sola ' + [x.sola.p95, x.sola.max, x.sola.soltadas], 'con ' + [x.con.p95, x.con.max, x.con.soltadas], x.con.img_s + '/s ' + (x.con.no ? 'apagado' : x.con.lado), 'cambios ' + x.con.cambios].join(' · ')); r.T = r.radios.every((x) => / · bien · /.test(x));
+  if (process.env.SOLO_T) { console.log('VIDEOBTCHICO radios\n' + r.radios.join('\n')); process.exit(r.T ? 0 : 1); }
   const [a, b, d] = await Promise.all([
     caso('A', { ms: 25, on: false }, async (X, out) => {
       out.anuncia = await X.H.P.A.evaluate(async () => { const c = window.bleInterface.calls; return c._btVideoOk ? c._btVideoOk(Array.from(window.bleInterface.getBLEContacts())[0].nexoId) : false; });
@@ -73,7 +105,7 @@ async function formato() {
     caso('B', { ms: 25 }, async (X, out) => { await llama(X, out); await sleep(8000); const t0 = Date.now(); await sleep(10000); out.v = await X.ve(t0, Date.now()); await foto(X, 'con_imagen'); }),
     caso('D', { ms: 60 }, async (X, out) => { await llama(X, out); await sleep(15000); const t0 = Date.now(); await sleep(10000); out.v = await X.ve(t0, Date.now()); }),
   ]);
-  const [e, w, m] = await Promise.all([
+  const [e, w, m, p, p0] = await Promise.all([
     caso('E', { ms: 25 }, async (X, out) => {
       await llama(X, out); await sleep(6000); X.ms(160);
       out.apaga_s = await waitFor(async () => { const v = await X.ve(0, 1); return v.A.no && v.B.no && /solo voz/.test(v.A.nota) && /solo voz/.test(v.B.nota); }, 30000);
@@ -86,6 +118,8 @@ async function formato() {
       out.vuelve_wifi_s = await waitFor(async () => (await v(X.H.P.A)) && (await v(X.H.P.B)), 60000);
     }),
     caso('M', { ms: 25, mtu: 23 }, async (X, out) => { await clickRowNamed(X.H.P.A, '#main-contacts-list .ble-contact-row', 'B'); await sleep(500); await click(X.H.P.A, '#nexo-video-btn'); await sleep(2500); out.uno = [(await calls(X.H.P.A)).uno, (await calls(X.H.P.B)).uno]; }),
+    caso('P', { ms: 1, kb: 220 }, async (X, out) => { await llama(X, out); out.va = []; for (let i = 0; i < 12; i++) { const A = await lee(X.H.P.A); out.va.push([A.soltadas, A.texto.replace(/^, video por Bluetooth: /, '').slice(0, 95)]); await sleep(1000); } const t0 = Date.now(); await sleep(12000); out.v = await X.ve(t0, Date.now()); }),
+    caso('P0', { ms: 1, kb: 220 }, async (X, out) => { out.conecta_s = await X.H.call('A', 'B', { voice: true }); await sleep(12000); const t0 = Date.now(); await sleep(12000); out.v = await X.ve(t0, Date.now()); }), // la misma radio, llamada de voz: la vara
   ]);
   const nada = (x) => !x.error && !(x.uno || ['x']).some(Boolean);
   r.A = nada(a) && a.anuncia === false; r.M = nada(m);
@@ -94,8 +128,9 @@ async function formato() {
   r.E = !e.error && e.apaga_s !== null && e.vuelve_s !== null && dos(e.solo_voz, (x) => x.img_s === 0 && x.escrituras > 10 && x.perdidas <= 5) && e.solo_voz.A.fotos + e.solo_voz.B.fotos === 0;
   r.nota = e.nota; r.E = r.E && (e.nota || []).every((x) => x.split('|').every((y) => y.split('solo voz').length === 2)); // una vez en cada letrero (hay dos: el que se ve sin imagen y el de encima del video)
   r.W = !w.error && dos(w.bt, (x) => x.img_s >= 5 && x.perdidas <= 5) && w.vuelve_wifi_s !== null;
-  r.medidas = { B: corto(b.v), D: corto(d.v), D_no: d.v && [d.v.A.no, d.v.B.no], E: [e.apaga_s, e.vuelve_s, corto(e.solo_voz)], W: [corto(w.bt), w.vuelve_wifi_s], A: a.uno, M: m.uno };
-  r.errores = [a, b, d, e, w, m].flatMap((x) => [x.error].concat(x.errores)).filter(Boolean).slice(0, 4);
-  r.resultado = ['F', 'A', 'B', 'D', 'E', 'W', 'M'].every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
+  r.P = dos(p.v, (x) => x.perdidas <= 2) && dos(p0.v, () => true) && ['AB', 'BA'].every((k) => p.v[k].p95 <= p0.v[k].p95 + 150) && p.v.A.soltadas + p.v.B.soltadas <= p0.v.A.soltadas + p0.v.B.soltadas + 50 && [['AB', 'A'], ['BA', 'B']].every(([k, q]) => p.v[k].img_s >= 5 || p.v[q].no);
+  r.medidas = { P: [corto(p.v), p.v && [p.v.A.soltadas, p.v.B.soltadas], 'sola', corto(p0.v), p0.v && [p0.v.A.soltadas, p0.v.B.soltadas]], B: corto(b.v), D: corto(d.v), D_no: d.v && [d.v.A.no, d.v.B.no], E: [e.apaga_s, e.vuelve_s, corto(e.solo_voz)], W: [corto(w.bt), w.vuelve_wifi_s], A: a.uno, M: m.uno };
+  r.errores = [a, b, d, e, w, m, p].flatMap((x) => [x.error].concat(x.errores)).filter(Boolean).slice(0, 4);
+  r.resultado = ['F', 'A', 'B', 'D', 'E', 'W', 'M', 'T', 'P'].every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
   console.log('VIDEOBTCHICO ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })();

@@ -699,6 +699,7 @@ class NativePhone {
     // (40/80 fijos); con control de flujo por callback el ritmo lo marca la radio (p.ej. 15/15).
     const pace = this.opts.pace || [40, 80];
     let delay = this.opts.realTiming === false ? 1 : (source === 'gatt_client' ? pace[1] : pace[0]);
+    if (this.opts.paceKB) delay += Math.round((Buffer.isBuffer(bytes) ? bytes.length : Buffer.byteLength(bytes, 'utf8')) * this.opts.paceKB / 1024); // y según su tamaño, como la radio
     // Radio real: escanear comparte el tiempo de radio con las conexiones (opts.scanPenalty, p.ej. 1.6)
     if (this.opts.scanPenalty && (this.scanningUntil || 0) > Date.now()) { delay = Math.round(delay * this.opts.scanPenalty); this.stats.slowWrites = (this.stats.slowWrites || 0) + 1; }
     if (!this.writeQ) this.writeQ = new Map();
