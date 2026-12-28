@@ -927,7 +927,7 @@ export const netRelays = {
   // toparlo y la pausa se doblaba, sin salir nunca. Con cada límite seguido, menos por vez; media hora desde que pasó. Igual que NetBgRele.lote
   _authLote(r, now) { var l = r.authLim; return !l || now - l.hasta > LIMITES.LIMIT_FORGET_MS ? 0 : Math.max(2, 16 >> Math.min(4, Math.max(1, l.n || 1))); },
   _authFin(r) {
-    r.authed = r.authOk.size > 0; if (!r.authed) return;
+    r.authed = r.authOk.size > 0; if (!r.authed) return; this._caroNota(r); // F-240
     if (r.needSub) { r.needSub = false; this._subscribe(r); } else if (this._enEspera(r) && r.sub && !this._authNoHasta(r)) this._subscribe(r, 0, true); // por lotes: lo recién aceptado
   }, // sin ninguna aceptada no se vuelve a pedir (era un bucle REQ → CLOSED)
   _auth(url, r, challenge) {

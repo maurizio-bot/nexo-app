@@ -8,6 +8,7 @@ import { medOida } from './net_medida.js';
 // listo, se ESPERA (el relé queda sin abrir y se reintenta a los pocos segundos): nunca se sale directo. Si un relé no acepta
 // conexiones desde Tor, se cae como cualquier relé caído y se usan los demás (y los de reserva).
 var _torWsSeq = 0, TEL_MIN = 4; // TEL_MIN: como NetBgDescansa.MINIMO
+var CARO_KEY = 'nexo_rele_caro', CARO_MS = 7 * 86400000; // relés que piden varias firmas: se recuerdan 7 días para saberlo al abrir la app desde cerrada
 // F-86: datos = true → por la red de datos móviles (Wi-Fi sin internet), no por Tor
 function TorWs(net, url, datos) {
   this.net = net; this.url = url; this.id = 'tw' + (++_torWsSeq) + '_' + Math.random().toString(36).slice(2, 8);
@@ -83,10 +84,20 @@ export const netTor = {
   torAlways() { return !!(this.state && this.state.tor === true); },
   /** F-240: pedírsela al teléfono solo donde ahorra: un relé que ya me hizo firmar varias. null = como siempre. */
   _telSocket(r) {
-    var pl = _plugin(); if (r.gw || r.factory || r.fetchOnly || !r.authOk || r.authOk.size < TEL_MIN || this.torAlways() || this._porDatos()) return null;
+    var pl = _plugin(); if (r.gw || r.factory || r.fetchOnly || !(r.authOk ? r.authOk.size >= TEL_MIN : this._esCaro(r.url)) || this.torAlways() || this._porDatos()) return null;
     if (!pl || typeof pl.torConnect !== 'function' || typeof pl.netBgEscucha !== 'function') return null;
     if (!this._torWs) this._torWs = new Map();
     return new TelWs(this, r);
+  },
+  // Al abrir la app desde cerrada aún no ha firmado en ninguno, y el teléfono puede llevar rato identificado en ese relé
+  _caros() { if (!this._caro) { try { this._caro = JSON.parse(localStorage.getItem(CARO_KEY) || '{}') || {}; } catch (e) { this._caro = {}; } } return this._caro; },
+  _esCaro(url) { var t = this._caros()[url], d = Date.now() - t; return d >= 0 && d < CARO_MS; },
+  _caroNota(r) {
+    if (r.gw || r.factory || !r.url) return; var m = this._caros(), now = Date.now(), si = r.authOk.size >= TEL_MIN && !this._unaId(r);
+    if (si ? now - m[r.url] >= 0 && now - m[r.url] < 86400000 : !m[r.url]) return; // una escritura al día por relé
+    if (si) m[r.url] = now; else delete m[r.url];
+    Object.keys(m).forEach(function(u) { if (!(now - m[u] < CARO_MS)) delete m[u]; });
+    try { localStorage.setItem(CARO_KEY, JSON.stringify(m)); } catch (e) {}
   },
   /** ¿Vale la que presta? Queda apuntado lo que el teléfono ya firmó en ella, como si lo hubiera firmado la app; si alguna sobra aquí (SEG-3), no. */
   _telVale(r, ws, x) {
