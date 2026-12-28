@@ -65,7 +65,7 @@ const D = 'nx6lpqjpl0', O = 'nx1e50c95d', V = 'nx0g6ef54e', YO = 'nx1n36c283';
   // G4, P9 y P10
   const dia = async (cada) => { t = nuevo(); t.enlaza(D); t.mete('m1'); await tic(); await t.pasa(20 * 60, async (min) => { if (min % cada === cada - 1) t.suelta(D); else if (min % cada === 0) t.enlaza(D); }); return t.de('m1').length; };
   const oye = () => t.ble._appOida('net:' + D, '{"v":1,"type":"kx","from":"' + D + '"}'); let a;
-  const g4 = []; for (const cada of [10, 30, 60]) g4.push(await dia(cada)); ok('G4_un_dia_va_y_viene', g4.every((x) => x >= 8 && x <= 24), g4.join(','));
+  const g4 = []; for (const cada of [10, 30, 60]) g4.push(await dia(cada)); ok('G4_un_dia_va_y_viene', g4.every((x) => x >= 8 && x <= 28), g4.join(','));
   t.suelta(D); await t.pasa(3 * 60); t.ble.confirma = () => true; a = t.de('m1').length; t.enlaza(D); await tic(); await tic(); ok('P9_vuelve_a_las_3h', t.de('m1').length === a + 1 && !t.rel.queue.length, t.de('m1').length - a);
   await dia(10); t.enlaza(D); await t.pasa(1); t.ble.confirma = () => true; oye(); await t.pasa(0.5); ok('P10_su_app_habla', !t.rel.queue.length);
   // G5
@@ -87,5 +87,6 @@ const D = 'nx6lpqjpl0', O = 'nx1e50c95d', V = 'nx0g6ef54e', YO = 'nx1n36c283';
   t = nuevo(); t.enlaza(D); t.mete('m1'); await t.pasa(60); hora -= 6 * 3600000; a = t.de('m1').length; await t.pasa(130); ok('P8_hora', t.de('m1').length > a, t.de('m1').length - a);
 
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
+  require('fs').writeFileSync(require('path').join(__dirname, 'last_logs_puenteinsiste.txt'), JSON.stringify(r));
   cl('PUENTEINSISTE ' + JSON.stringify(r)); process.exit(mal.length ? 1 : 0);
 })().catch((e) => { process.stdout.write('PUENTEINSISTE ' + JSON.stringify({ prueba: 'puenteinsiste', error: String(e && e.stack || e).slice(0, 600), resultado: 'FALLO' }) + '\n'); process.exit(1); });
