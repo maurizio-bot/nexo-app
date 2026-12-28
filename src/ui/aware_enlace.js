@@ -118,13 +118,22 @@ export class AwareEnlace {
   // espera al castigo de un fallo anterior). llamada: puede ir por Wi-Fi Direct. sin: el camino que acaba de fallar
   _puede(nx, gesto, llamada, sin) {
     var self = this, aw = self.aw, b = self.ble, dev = typeof b._bleReadyFor === 'function' ? b._bleReadyFor(nx) : null, l = self._lan(nx), pl = _plugin();
-    if (!self.on() || !pl || typeof pl.caminoSend !== 'function' || !dev || !aw._directReady(dev) || (l && l.up)) return null;
+    if (!self.on() || !pl || typeof pl.caminoSend !== 'function' || !dev || !aw._directReady(dev) || (l && l.up && !(this._lanSobra(nx) && this._lanVaMal(nx)))) return null;
     if (aw.turno || aw.incoming.size || aw._wifiOff(nx) || !self._clave(dev, nx)) return null;
     var va = function(m) { return m !== sin && (gesto || !((self.failUntil[_fk(nx, m)] || 0) > Date.now())); };
     if (aw.ok && self.pares.has(nx) && va('aw')) return { dev: dev, m: 'aw' };
     if (llamada && self.directos.has(nx) && self._directoOk() && va('wd')) return { dev: dev, m: 'wd' };
     return null;
   }
+  // F-263 (dueño 28-12): en una llamada, un Wi-Fi local que va mal no impide subir al enlace directo. La llamada ya salió de él (va por Bluetooth o por
+  // internet) y no lleva ningún archivo: se deja cuando los dos ya se pusieron de acuerdo, y vuelve si el enlace no se monta o se cierra
+  _lanSobra(nx) {
+    var b = this.ble, l = this._lan(nx), k = b.ackSystem;
+    if (!l || !l.up || l.aw || this._grandeAhora(nx) || (k && typeof k.hasActiveTransferOn === 'function' && k.hasActiveTransferOn('lan:' + nx))) return false;
+    return [b.calls, b.calls2].some(function(x) { var c = x && x.call; return !!c && _nid(c.nx) === nx && c.state === 'active' && !!c.camino && c.camino !== 'lan'; });
+  }
+  _lanVaMal(nx) { var cal = this.ble.calidad; return !!(cal && typeof cal.malo === 'function' && cal.malo(nx, 'lan')); }
+  _dejaLan(a) { var l = this._lan(a.nx), lan = this.ble.lan; if (l && l.up && !l.aw && typeof lan.aparta === 'function') { a.sinLan = true; lan.aparta(a.nx, AE_MONTAR_MS); } }
   /** Videollamada sin otro camino para la imagen: ¿la puede llevar el enlace? (montándose ya con nx, o se puede abrir) */
   puedeVideo(nx) { nx = _nid(nx); var a = this.act; return a && a.nx === nx ? this.on() : !!this._puede(nx, true, true) && !(a && this.fijo()); }
   /** Lo abre (o espera al que se está abriendo) y dice si quedó listo: true / false */
@@ -157,8 +166,8 @@ export class AwareEnlace {
     return true;
   }
   // a.f: cuánto tardó cada fase, en ms (diagnóstico; sin datos de nadie)
-  _toma(a) { a.t0 = a.uso = Date.now(); a.f = {}; this.act = a; this._vigila(a); return a; }
-  _suelta(a, sigue) { clearTimeout(a.t); clearTimeout(a.acuse); if (this.act === a) this.act = null; if (!sigue) this._avisa(a.nx, false); }
+  _toma(a) { var l = this._lan(a.nx); a.conLan = !!(l && l.up && !l.aw); a.t0 = a.uso = Date.now(); a.f = {}; this.act = a; this._vigila(a); return a; }
+  _suelta(a, sigue) { clearTimeout(a.t); clearTimeout(a.acuse); if (this.act === a) this.act = null; if (a.sinLan) this.ble.lan.libera(a.nx); if (!sigue) this._avisa(a.nx, false); }
   _nativo(a) { var pl = _plugin(); if (pl && typeof pl.caminoCancel === 'function') { try { pl.caminoCancel({ k: a.m, enlace: 1, transferId: a.id }).catch(function() {}); } catch (e) {} } }
 
   // En una llamada, Aware que no se monta deja paso a Wi-Fi Direct
@@ -208,6 +217,7 @@ export class AwareEnlace {
   listo(nx, aw) {
     var a = this.act;
     if (!a || a.nx !== nx) return;
+    if (!aw && a.conLan && !a.visto) return; // F-263: es el que va mal, comprobado otra vez
     if (!aw) { this.cierra('ya hay Wi-Fi local'); return; } // i18n-ok: registro
     if (a.visto) return;
     a.visto = true; a.uso = a.listoAt = Date.now(); clearTimeout(a.acuse); a.f.total = a.listoAt - a.t0;
@@ -319,6 +329,7 @@ export class AwareEnlace {
     e2eOpenControl('ya', a.nx, _nid(self.ble.localNexoId), c, { fromPub: pk, id: a.id, c1: e2ePeerC1(a.nx) }).then(function(r) {
       if (self.act !== a) return null;
       if (r.obj.ms >= 0) a.f['montar el otro'] = Math.round(Number(r.obj.ms)); // i18n-ok: texto del diagnóstico
+      self._dejaLan(a);
       return _plugin().caminoSend(a.m === 'wd' ? { k: 'wd', enlace: 1, transferId: a.id, nx: a.nx, ssid: r.obj.ssid, pass: r.obj.pass, port: r.obj.port }
         : { k: 'aw', enlace: 1, transferId: a.id, nx: a.nx, svc: r.obj.svc, pass: r.obj.pass });
     }).then(function(x) { var n = (x && x.fases) || {}; Object.keys(n).forEach(function(k) { if (typeof n[k] === 'number') a.f[k] = n[k]; }); }).catch(function(e) { self._falla(a, e && e.message, (e && e.code) || 'CN_OTHER'); });
@@ -338,7 +349,7 @@ export class AwareEnlace {
     // Las credenciales abren una red de este teléfono: solo para un contacto con su clave guardada, y cifradas para él
     var key = self._clave(dev, nx);
     if (!key || !(typeof self.ble._contactKey === 'function' && self.ble._contactKey(nx)) || !(m === 'wd' ? self.directoAqui() : aw.ok) || !pl || typeof pl.caminoHost !== 'function') { no('CNP_OTHER'); return; }
-    if ((l && l.up) || aw.turno || aw.incoming.size) { no('CN_BUSY'); return; }
+    if ((l && l.up && !self._lanSobra(nx)) || aw.turno || aw.incoming.size) { no('CN_BUSY'); return; }
     if (m === 'wd' && !self._directoOk()) { no(aw._wifiOff(nx) || !self._wd().status.granted ? 'CNP_OTHER' : 'CN_BUSY'); return; }
     if (mio) {
       // Los dos lo pidieron a la vez: sigue el del NEXO ID menor
@@ -349,7 +360,7 @@ export class AwareEnlace {
     self._ctl(dev, { type: 'yk', id: id }).catch(function() {});
     pl.caminoHost({ k: m, enlace: 1, transferId: id, nx: nx }).then(function(cr) {
       if (self.act !== a) { self._nativo(a); return null; }
-      return e2eSealControl('ya', me, nx, key, m === 'wd' ? { ssid: cr.ssid, pass: cr.pass, port: cr.port, ms: cr.ms } : { svc: cr.svc, pass: cr.pass, ms: cr.ms }, { id: id }).then(function(c) { return self._ctl(dev, { type: 'ya', id: id, c: c }); });
+      return e2eSealControl('ya', me, nx, key, m === 'wd' ? { ssid: cr.ssid, pass: cr.pass, port: cr.port, ms: cr.ms } : { svc: cr.svc, pass: cr.pass, ms: cr.ms }, { id: id }).then(function(c) { return self._ctl(dev, { type: 'ya', id: id, c: c }); }).then(function() { if (self.act === a) self._dejaLan(a); });
     }).catch(function(e) { self._falla(a, e && e.message, (e && e.code) || 'CN_OTHER'); });
   }
 }

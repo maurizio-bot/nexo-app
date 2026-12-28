@@ -16,6 +16,8 @@
 //   llamada     (parte 3) al llamar se abre; la voz sale ya por Bluetooth, pasa al enlace en los dos, no se cierra en llamada, y si el
 //               enlace muere la llamada sigue por Bluetooth
 //   llamadaapagado  apagado: la llamada por Bluetooth, como hoy
+//   malwifi     (F-263, dueño 28-12) en llamada, con el Wi-Fi local enlazado pero malo: se abre el enlace y los dos pasan a él sin cortarse; al colgar vuelve el
+//               Wi-Fi local; malwifino: no se monta, la llamada sigue y el Wi-Fi local vuelve; buenwifi: con el Wi-Fi bien, no se toca
 //   grandeapagado  apagado: por Bluetooth, como hoy
 // Uso: node awareenlace.js [dir_build] [--solo=caso]
 'use strict';
@@ -195,6 +197,22 @@ async function caso(nombre, on, extra, red) {
     chk('acaba', (await waitFor(() => !B.win.bleInterface.calls.call && !enl(A).act && !enl(B).act, 15000)) !== null);
     chk('llega_3', (await manda('tercero tras la llamada')) !== null);
   }
+  if (/^(mal|buen)wifi/.test(nombre)) {
+    const los = [[A, nxB], [B, idA.toLowerCase()]], cam = (x) => (x.win.bleInterface.calls.call || {}).camino, voz = async (x) => { const v = x.win.__voz || 0; return (await waitFor(() => (x.win.__voz || 0) > v + 8, 8000)) !== null; };
+    if (nombre !== 'buenwifi') los.forEach(([x, n]) => { const k = x.win.bleInterface.calidad.c, r0 = k.rango.bind(k); k.rango = (q, c) => { const l = x.win.bleInterface.lan.links.get(n); return c === 'lan' && l && !l.aw ? 'm' : r0(q, c); }; });
+    if (nombre === 'malwifino') los.forEach(([x]) => { x.win.Capacitor.Plugins.NexoBLE.caminoSend = () => sleep(1500).then(() => Promise.reject(Object.assign(new Error('no se formó el enlace'), { code: 'AW_NDP' }))); }); // se ponen de acuerdo y no se logra unir
+    click(A.win, A.win.document.getElementById('nexo-call-btn'));
+    chk('suena', (await waitFor(() => (B.win.bleInterface.calls.call || {}).state === 'ringing', 15000)) !== null);
+    click(B.win, B.win.document.querySelector('#nexo-call-screen .call-accept')); chk('hablan', (await voz(A)) && (await voz(B)));
+    const va = () => los.every(([x, n]) => enl(x).va(n) && cam(x) === 'lan');
+    if (nombre === 'malwifi') { chk('pasa_al_enlace', (await waitFor(va, 30000)) !== null); await sleep(4000); chk('se_queda', va()); }
+    if (nombre === 'malwifino') { chk('se_intento', (await waitFor(() => logs.some((l) => /AW_NDP/.test(l)), 30000)) !== null); chk('vuelve_el_wifi', (await waitFor(() => los.every(([x, n]) => arriba(x, n)), 20000)) !== null); }
+    if (nombre === 'buenwifi') { await sleep(14000); chk('no_se_toca', !enl(A).act && !enl(B).act && !(nA.stats.awEnlaces || nB.stats.awEnlaces) && cam(A) === 'lan' && cam(B) === 'lan'); }
+    chk('se_oyen', (await voz(A)) && (await voz(B))); chk('misma_llamada', los.every(([x]) => (x.win.bleInterface.calls.call || {}).state === 'active'));
+    click(A.win, A.win.document.querySelector('#nexo-call-screen .call-hangup'));
+    chk('acaba', (await waitFor(() => !B.win.bleInterface.calls.call && !enl(A).act && !enl(B).act, 15000)) !== null);
+    chk('wifi_al_colgar', (await waitFor(() => los.every(([x, n]) => arriba(x, n) && !enl(x).va(n)), 40000)) !== null); chk('llega_3', (await manda('tercero tras la llamada')) !== null);
+  }
   if (nombre === 'otroviejo') chk('ni_se_pide', pedidos === 0 && !air.some((x) => x.indexOf('"k":"ae"') >= 0));
   if (nombre === 'apagado') { const malos = air.filter((x) => /"aw":2|"k":"ae"/.test(x)); chk('kx_igual ' + [enl(A).pares.size, enl(B).pares.size, malos.slice(0, 2)].join(), !enl(A).pares.size && !enl(B).pares.size && !malos.length); }
   if (nombre === 'encendido') { chk('se_abre_el_enlace', listo !== null && pedidos === 1); chk('el_segundo_va_por_aware', porAw > 0); }
@@ -204,7 +222,7 @@ async function caso(nombre, on, extra, red) {
   return { caso: nombre, anuncia, s1, listo, s2, porAw, pedidos, fallos: mal, resultado: mal.length ? 'FALLO' : 'OK' };
 }
 const CASOS = [['video', true, {}], ['videono', true, {}], ['wifivideo', true, null, true], ['encendido', true], ['wifiluego', true], ['apagado', false], ['falla', true, { awFail: true }], ['conwifi', true, null, true], ['cruce', true], ['archivo', true], ['otroviejo', true],
-  ['llamada', true, {}], ['llamadaapagado', false, {}], ['grande', true, { awBps: 4e6 }], ['grandecorte', true, { awBps: 4e6, l2Bps: 3e6 }], ['grandeno', true, { awPuertoNo: true, l2Bps: 3e6 }], ['grandeapagado', false, { l2Bps: 3e6 }]];
+  ['malwifi', true, null, true], ['malwifino', true, null, true], ['buenwifi', true, null, true], ['llamada', true, {}], ['llamadaapagado', false, {}], ['grande', true, { awBps: 4e6 }], ['grandecorte', true, { awBps: 4e6, l2Bps: 3e6 }], ['grandeno', true, { awPuertoNo: true, l2Bps: 3e6 }], ['grandeapagado', false, { l2Bps: 3e6 }]];
 // Cada caso en su proceso (cada uno tiene su aire y sus teléfonos), de cuatro en cuatro
 const MALOS = [];
 const aparte = (n) => new Promise((ok) => { let out = ''; const h = require('child_process').spawn(process.execPath, [__filename, buildDir, '--solo=' + n]);
@@ -216,7 +234,7 @@ const aparte = (n) => new Promise((ok) => { let out = ''; const h = require('chi
     if (r.resultado !== 'OK') { mal = 1; console.log(logs.filter((l) => /AWARE|WIFI|Error/.test(l)).slice(-25).join('\n')); }
     process.exit(mal);
   }
-  const cola = CASOS.map((c) => c[0]);
+  const cola = CASOS.map((c) => c[0]).filter((n) => !process.env.CASOS || process.env.CASOS.split(',').indexOf(n) >= 0);
   await Promise.all([0, 1, 2, 3].map(async () => { while (cola.length) if (await aparte(cola.shift())) mal++; }));
   MALOS.forEach((m) => console.log('MAL ' + m)); console.log('AWAREENLACE ' + JSON.stringify({ resultado: mal ? 'FALLO' : 'OK' })); process.exit(mal ? 1 : 0);
 })().catch((e) => { console.log('FALLO ' + (e && e.stack)); process.exit(1); });

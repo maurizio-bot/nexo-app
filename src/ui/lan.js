@@ -279,7 +279,14 @@ export class LanLink {
     this._connect(nx);
   }
 
+  // F-263: en una llamada, el Wi-Fi local que va mal se deja un rato para que el enlace directo (aware_enlace.js) ocupe su sitio; lo pendiente sigue por
+  // otro camino, como al perder el Wi-Fi. libera: el enlace acabó o no se montó, y vuelve
+  aparta(nexoId, ms) { var nx = _nid(nexoId); this._aparte = this._aparte || new Map(); this._aparte.set(nx, Date.now() + ms); this._giveUp(nx, 'va mal: la llamada pasa a un enlace directo'); } // i18n-ok: registro
+  libera(nexoId) { var nx = _nid(nexoId), l = this.links.get(nx); if (this._aparte) this._aparte.delete(nx); if (!(l && l.up)) this._connect(nx); }
+  _apartado(nx) { return !!this._aparte && (this._aparte.get(nx) || 0) > Date.now(); }
+
   _connect(nx) {
+    if (this._apartado(nx)) return;
     var a = this.addr.get(nx), pl = _plugin();
     if (a && pl && typeof pl.lanConnect === 'function') pl.lanConnect({ host: a.host, port: a.port }).catch(function() {});
   }
@@ -287,12 +294,13 @@ export class LanLink {
   _onUp(ev) {
     var nx = _nid(ev && ev.nx);
     if (!nx) return;
+    if (ev.aw !== true && this._apartado(nx)) { var pla = _plugin(); if (pla && typeof pla.lanDrop === 'function') pla.lanDrop({ nx: nx }).catch(function() {}); return; } // F-263
     var l = this.links.get(nx);
     // F8 (CAMBIOS 2): con la gracia abierta el motivo del PRIMER corte se conserva a través de las reconexiones; se borra al quedar routable
     if (this._motivos && !(l && l.graceUntil)) this._motivos.delete(nx);
     if (!l) { l = { routable: false }; this.links.set(nx, l); }
     l.aw = ev.aw === true; // F-38: por la red de Wi-Fi Aware
-    l.renace = !!l.renace || (l.up && l.idle >= MUDO_MS); l.idle = undefined; // conexión nueva en lugar de una que llevaba rato callada, sin que nadie avisara de que se cayó
+    l.renace = !!l.renace || this._apartado(nx) || (l.up && l.idle >= MUDO_MS); l.idle = undefined; // conexión nueva en lugar de una que llevaba rato callada, sin que nadie avisara de que se cayó
     if (l.callado) l.routable = false; // F-252: ya se había dado por perdido (_lanDown): al comprobarse avisa como nuevo
     l.up = true; l.callado = false; l.sinApp = false; l.correAt = 0; l.verified = false; l.nonce = null; l.retoN = null; l.retoAt = 0; l.upAt = Date.now(); l.verifyAt = 0;
     this._verify(nx);
