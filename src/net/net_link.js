@@ -305,11 +305,11 @@ export class NetLink {
     self._torTick();
   }
 
-  _openCount() { var n = 0; this.relays.forEach(function(r) { if (r.open) n++; }); return n; }
+  _openCount() { var n = 0; if (this._oida || this._oidaVuelve) return 0; this.relays.forEach(function(r) { if (r.open) n++; }); return n; }
   online() { return this._openCount() > 0; }
   // Dueño 13-11: en línea SOLO por un puente (otro NEXO cercano presta su internet, gw_link.js). Por ahí van textos;
   // archivos y fotos no (filesOk/mailboxFilesOk): quedan ⏳ hasta tener internet propio o un camino directo.
-  _realOpenCount() { var n = 0; this.relays.forEach(function(r) { if (r.open && !r.gw) n++; }); return n; }
+  _realOpenCount() { var n = 0; if (this._oida || this._oidaVuelve) return 0; this.relays.forEach(function(r) { if (r.open && !r.gw) n++; }); return n; }
   gwOnly() { return this._openCount() > 0 && this._realOpenCount() === 0; }
   // F1 E1: ¿lo oí hace poco, por reloj real? (no por el timer del tick, que el SO congela). Solo lo usa el ORDEN del ruteo (_rutaHechos).
   oidoAhora(nexoId) { return _oidoAhora(this, nexoId); }

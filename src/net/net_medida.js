@@ -17,6 +17,7 @@ function carga() {
   try {
     var o = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (o && Array.isArray(o.h)) ['h', 'c', 'a', 'l'].forEach(function(k) { if (Array.isArray(o[k])) d[k] = o[k]; });
+    if (o && o.o && typeof o.o === 'object') d.o = o.o;
     // Las que seguían abiertas al guardar por última vez: el proceso murió con ellas (hasta donde se sabe, su última señal)
     if (o && Array.isArray(o.k)) o.k.forEach(function(x) { d.c.push([x[0], x[1], x[2], x[2], x[3], 'proceso']); });
   } catch (e) {}
@@ -39,7 +40,7 @@ export function medAbre(r) {
     if (!c) por = 'abrir';
     else if (/^(reparto|costo|tor|mudo|red)$/.test(c.por)) por = c.por;
     else if (redAt >= c.t - RED_S) por = 'red';
-    else por = visAt > c.t ? 'volver' : 'caida';
+    else por = visAt > c.t ? 'volver' : c.por === 'oida' ? 'oida' : 'caida';
     vivas.set(r, [i, t, t, por]);
   });
 }
@@ -47,7 +48,7 @@ export function medAbre(r) {
 export function medCierra(r, porque) {
   con(r, function() {
     var v = vivas.get(r); if (!v) return; vivas.delete(r);
-    var t = _s(), por = /^cambio de red/.test(porque) ? 'red' : /costo/.test(porque) ? 'costo' : /Tor/.test(porque) ? 'tor' : porque === 'reparto' ? 'reparto' : porque === 'rele' ? (t - redAt <= RED_S ? 'red' : 'rele') : porque === 'fuera' ? 'fuera' : 'mudo';
+    var t = _s(), por = /^cambio de red/.test(porque) ? 'red' : /costo/.test(porque) ? 'costo' : /Tor/.test(porque) ? 'tor' : porque === 'reparto' ? 'reparto' : porque === 'rele' ? (t - redAt <= RED_S ? 'red' : 'rele') : porque === 'fuera' || porque === 'oida' ? porque : 'mudo';
     cerro.set(r.url, { t: t, por: por });
     d.c.push([v[0], v[1], t, Math.max(v[1], Math.min(t, _s(r.rxAt || v[1] * 1000))), v[3], por]);
   });
@@ -60,7 +61,23 @@ export function medLatido() { if (d && (sucio || vivas.size) && Date.now() - esc
 export function medidaApp() {
   carga(); var k = [];
   vivas.forEach(function(v, r) { k.push([v[0], v[1], Math.max(v[1], _s(r.rxAt || v[1] * 1000)), v[3]]); });
-  return { h: d.h, c: d.c, a: d.a, l: d.l, k: k };
+  return { h: d.h, c: d.c, a: d.a, l: d.l, k: k, o: d.o };
+}
+// F-226: con la app detrás, qué pasó con soltar los relés, por día y desde que esta versión corre (el contador del día mezclaba versiones).
+// que: todo | parte | no | retoma | vuelve; porque: qué lo impidió o qué relés no oye el teléfono
+function _ver() { var b = typeof window !== 'undefined' && window ? window.NEXO_BUILD : ''; return /^\d+$/.test(String(b || '')) ? String(b) : 'dev'; }
+function _dia() { var x = new Date(); return x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate(); }
+function oidaDia() { var o = carga().o; return o && o.v === _ver() && o.dia === _dia() ? o : (d.o = { v: _ver(), dia: _dia(), de: _s(), n: {}, por: {}, s: 0 }); }
+export function medOida(que, porque, ms) {
+  try {
+    var o = oidaDia(); o.n[que] = (o.n[que] || 0) + 1; if (ms) o.s += Math.round(ms / 1000);
+    (porque || []).forEach(function(p) { if (o.por[p] || Object.keys(o.por).length < 30) o.por[p] = (o.por[p] || 0) + 1; }); sucio = true;
+  } catch (e) {}
+}
+function oidaTexto() {
+  var o = oidaDia(), n = o.n, por = Object.keys(o.por).sort(function(a, b) { return o.por[b] - o.por[a]; }).slice(0, 8);
+  return 'Con la app detrás, versión ' + o.v + ' desde las ' + hora(o.de) + ': escuchó solo el teléfono ' + dur(o.s) + ' (soltó todo ' + (n.todo || 0) + ', parte ' + (n.parte || 0) + ', no pudo ' + (n.no || 0) + ', retomó ' + (n.retoma || 0) + ')' + // i18n-ok: diagnóstico
+    (por.length ? '; lo impidió o no lo oía el teléfono: ' + por.map(function(p) { return p + ' ×' + o.por[p]; }).join(', ') : '') + '\n'; // i18n-ok: diagnóstico
 }
 
 var _nativa = null;
@@ -68,7 +85,7 @@ export function medidaNativa(txt) { try { var o = JSON.parse(txt); if (o && Arra
 
 // ===== Lo que se lee =====
 var NOM = { abrir: 'al abrir', volver: 'al volver a la app', caida: 'tras caerse', red: 'cambio de red', reparto: 'reparto', costo: 'cambio de costo', tor: 'cambio Tor', mudo: 'sin respuesta', rele: 'la cerró el relé o la red', // i18n-ok: diagnóstico
-  proceso: 'Android mató el proceso', app: 'paso a la app', nativo: 'paso al nativo', etiquetas: 'etiquetas nuevas', lotes: 'poco a poco', datos: 'por datos', fuera: 'relé quitado' }; // i18n-ok: diagnóstico
+  proceso: 'Android mató el proceso', app: 'paso a la app', nativo: 'paso al nativo', etiquetas: 'etiquetas nuevas', lotes: 'poco a poco', datos: 'por datos', fuera: 'relé quitado', oida: 'la oye el teléfono' }; // i18n-ok: diagnóstico
 function dur(s) { s = Math.round(s); return s < 90 ? s + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1).replace('.', ',') + ' h'; }
 function hora(s) { var x = new Date(s * 1000), p = function(n) { return ('0' + n).slice(-2); }; return p(x.getHours()) + ':' + p(x.getMinutes()) + ':' + p(x.getSeconds()); }
 function cuenta(l, de, n) { var o = {}; l.forEach(function(x) { o[de(x)] = (o[de(x)] || 0) + (n ? n(x) : 1); }); return Object.keys(o).sort(function(a, b) { return o[b] - o[a]; }).map(function(k) { return (NOM[k] || k) + ' ' + o[k]; }).join(', '); }
@@ -122,5 +139,6 @@ export function medidaLineas(ms, detalle) {
 }
 export function medidaTexto() {
   var l = []; try { l = medidaLineas(Date.now(), true); } catch (e) {}
-  return l.length ? 'Medida de relés y de red, hoy:\n' + l.join('\n') + '\n' : 'Medida de relés y de red, hoy: sin dato\n'; // i18n-ok: diagnóstico
+  var o = ''; try { o = oidaTexto(); } catch (e) {}
+  return o + (l.length ? 'Medida de relés y de red, hoy:\n' + l.join('\n') + '\n' : 'Medida de relés y de red, hoy: sin dato\n'); // i18n-ok: diagnóstico
 }

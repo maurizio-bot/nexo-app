@@ -174,7 +174,7 @@ const { importSrc } = require('./srcmod'); const { NostrRelay } = require('./nos
   });
   await caso('S21', async (c) => { await parte(c); const uno = c.enRele() === 1; pon('visible'); r.S21_pasos = [uno, await espera(c.suscrita, 10000), c.enRele() === 3, await espera(() => c.net.online(), 3000)]; return r.S21_pasos.every(Boolean); });
   await caso('S22', async (c) => {
-    window.NEXO_BUILD = '4001'; const m = await importSrc('net/net_medida.js'); await parte(c); pon('visible'); await espera(c.suscrita, 10000); const t = r.S22_dice = m.medidaTexto().split('\n').filter((x) => /la oye el teléfono|escucha solo el teléfono|4001/.test(x)).join(' / ').slice(0, 700);
+    window.NEXO_BUILD = '4001'; const m = await importSrc('net/net_medida.js'); await parte(c); pon('visible'); await espera(c.suscrita, 10000); const t = r.S22_dice = m.medidaTexto().split('\n').filter((x) => /la oye el teléfono|escuchó solo el teléfono|4001/.test(x)).join(' / ').slice(0, 700);
     window.NEXO_BUILD = '4002'; const t2 = m.medidaTexto(); delete window.NEXO_BUILD;
     r.S22_pasos = [/cortes:[^/]*la oye el teléfono 1/.test(t), /versión 4001[^/]*parte 1/.test(t), /127\.0\.0\.1:\d+ \(firma por partes\)/.test(t), !/4001/.test(t2)]; return r.S22_pasos.every(Boolean);
   });
