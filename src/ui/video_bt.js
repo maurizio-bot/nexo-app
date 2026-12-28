@@ -17,7 +17,7 @@ var NMIN = 2, NMAX = 6, APRIETA_MS = 60, MUCHO_MS = 150, CALMA_MS = 4000, CALMA_
 export function crearVideoBt(o) {
   var n = NMIN, pend = [], ini = 0, fin = -1, fmt = 0, salioAt = 0, noAntes = 0, cola = [], vN = 0, me;
   var malAt = 0, bajoAt = 0, calma = CALMA_MS, subioAt = 0, cupo = CUPO_INI, prueba = true, cupoAt = 0, calmaC = CRECE_MS;               // cuántas tramas por escritura y qué parte de ella puede llenar la imagen
-  var libre = 0, kb = 0, miraAt = 0, salidas = [], nivel = INI, cabeDe = 0, noCabeDe = 0, apagado = false, sitioDe = 0, espera = VUELVE_MS, volvioAt = 0; // tamaño de la imagen
+  var libre = 0, kb = 0, miraAt = 0, salidas = [], nivel = INI, cabeDe = 0, noCabeDe = 0, apagado = false, sitioDe = 0, espera = VUELVE_MS, volvioAt = 0, habia = false, salieron = 0; // tamaño de la imagen
   var enc = null, cv = null, cx = null, tic = 0, cuadroAt = 0, pideK = true, cfg = '', t0 = 0, vivo = false;
 
   function _suelta(now) { // la cola está larga: se espera, y fuera la voz vieja que pase de NMAX tramas (sin espera no se tira ninguna)
@@ -88,6 +88,8 @@ export function crearVideoBt(o) {
       if (!miraAt) { miraAt = now; libre = 0; return; }
       var dt = now - miraAt; if (dt < MIRA_MS) return;
       var k = libre * 8 / dt; kb = kb ? kb * 0.6 + k * 0.4 : k; libre = 0; miraAt = now;
+      if (con && !habia) { salidas = []; t0 = now; } habia = con; // la cámara acaba de volver: sus imágenes se cuentan desde ahora
+      if (me.escrituras === salieron && now - malAt > CRECE_MS) { cupo = Math.max(cupo, CUPO_MIN); if (apagado) kb = Math.max(kb, NIVELES[NIVELES.length - 1].kbps * 1.3 / USO); } salieron = me.escrituras; // nada que mandar (sin micrófono): nadie dice cómo va el enlace; que se pueda volver a probar
       while (salidas.length && now - salidas[0] > FLOJO_MS) salidas.shift();
       var u = kb * USO, antes = apagado, ult = NIVELES.length - 1;
       if (apagado) {
@@ -136,7 +138,7 @@ export function crearVideoBt(o) {
   return me;
 }
 
-/** Quien recibe: junta los trozos en orden. pinta(imagen: [1 = completa, …VP8]); falta() = pedir una completa */
+/** Quien recibe: junta los trozos en orden. pinta(imagen: [1 = completa, …VP8]) → false si no se pintó; falta() = pedir una completa */
 export function juntaVideoBt(pinta, falta) {
   var x = null, ult = -1, roto = true;
   return function(trozos) {
@@ -147,7 +149,7 @@ export function juntaVideoBt(pinta, falta) {
       if (x.got < p.total) return;
       var b = x.b, key = b[0] === 1; if (ult >= 0 && x.n !== ((ult + 1) & 65535)) roto = true; ult = x.n; x = null;
       if (key) roto = false;
-      if (roto) falta(); else pinta(b); // sin la anterior, lo que se apoya en ella no vale
+      if (roto) falta(); else if (pinta(b) === false) roto = true; // no se pintó (en espera): la siguiente se apoyaría en ella · sin la anterior, lo que se apoya en ella no vale
     });
   };
 }

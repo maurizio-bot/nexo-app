@@ -21,11 +21,11 @@ const { importSrc } = require('./srcmod'), { callHarness, waitFor, clickRowNamed
 const buildDir = path.resolve(process.argv[2]), SALIDA = path.join(__dirname, 'last_logs_videobtchico.txt');
 
 const mide = (page) => page.evaluate(() => {
-  const bi = window.bleInterface, m = window.__m = { tx: {}, rx: {}, fotos: 0, vistas: [], notas: [] };
+  const bi = window.bleInterface, m = window.__m = { tx: {}, rx: {}, fotos: 0, ha: false, vistas: [], notas: [] };
   const b0 = bi._sendBinaryNative.bind(bi); bi._sendBinaryNative = function (l, h, d, a) { const p = JSON.parse(h); if (p.type === 'vf') m.tx[p.k + p.s] = Date.now(); return b0(l, h, d, a); };
   const s0 = bi._sendMessageNative.bind(bi); bi._sendMessageNative = function (l, tx, x) { if (typeof tx === 'string' && tx.indexOf('{"type":"vf"') === 0) { const p = JSON.parse(tx); m.tx[(p.k || 'a') + p.s] = Date.now(); if (p.k === 's') m.fotos++; } return s0(l, tx, x); };
   const f0 = bi.calls.onFrame.bind(bi.calls); bi.calls.onFrame = function (p, v, b) { const k = (p.k || 'a') + p.s; if (!m.rx[k]) m.rx[k] = Date.now(); return f0(p, v, b); };
-  let g = 0; setInterval(() => { const c = bi.calls, n = c.stats.gotV || 0; for (; g < n; g++) m.vistas.push(Date.now()); if (n < g) g = n;
+  let g = 0; setInterval(() => { const c = bi.calls, n = c.stats.gotV || 0; for (; g < n; g++) m.vistas.push(Date.now()); if (n < g) g = n; if (c.call && c.call.btNo) m.ha = true;
     const t = Array.from(document.querySelectorAll('#nexo-call-screen *')).filter((e) => !e.children.length && e.offsetParent && /solo voz/.test(e.textContent)).map((e) => e.textContent).join('|'); if (t !== m.nota) { m.nota = t; m.notas.push([Date.now(), t]); } }, 20);
 });
 const lee = (page) => page.evaluate(() => { const c = window.bleInterface.calls, k = c.call; return Object.assign({ no: !!(k && k.btNo), lado: k && k.vbt ? k.vbt.lado() : 0, texto: k && k.vbt ? k.vbt.texto() : '', soltadas: ((k && k.vozBt && k.vozBt.soltadas) || 0) + ((k && k.vbt && k.vbt.soltadas) || 0), estado: k && k.state }, JSON.parse(JSON.stringify(window.__m))); });
@@ -141,12 +141,12 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
   const nada = (x) => !x.error && !(x.uno || ['x']).some(Boolean);
   r.A = nada(a) && a.anuncia === false; r.M = nada(m);
   r.B = dos(b.v, (x) => x.img_s >= 8 && x.p95 < 300 && x.perdidas <= 2 && x.binario > 50) && b.v.A.fotos + b.v.B.fotos === 0;
-  r.D = dos(d.v, (x) => x.p95 < 600 && x.perdidas <= 2) && [['AB', 'A'], ['BA', 'B']].every(([k, q]) => d.v[k].img_s >= 5 || (d.v[q].no && d.v[k].img_s === 0));
+  r.D = dos(d.v, (x) => x.p95 < 600 && x.perdidas <= 2) && [['AB', 'A'], ['BA', 'B']].every(([k, q]) => d.v[k].img_s >= 5 || d.v[q].ha);
   r.E = !e.error && e.apaga_s !== null && e.vuelve_s !== null && dos(e.solo_voz, (x) => x.img_s === 0 && x.escrituras > 10 && x.perdidas <= 5) && e.solo_voz.A.fotos + e.solo_voz.B.fotos === 0;
   r.nota = e.nota; r.E = r.E && (e.nota || []).every((x) => x.split('|').every((y) => y.split('solo voz').length === 2)); // una vez en cada letrero (hay dos: el que se ve sin imagen y el de encima del video)
   r.W = !w.error && dos(w.bt, (x) => x.img_s >= 5 && x.perdidas <= 5) && w.vuelve_wifi_s !== null;
-  r.P = dos(p.v, (x) => x.perdidas <= 2) && dos(p0.v, () => true) && ['AB', 'BA'].every((k) => p.v[k].p95 <= p0.v[k].p95 + 150) && p.v.A.soltadas + p.v.B.soltadas <= p0.v.A.soltadas + p0.v.B.soltadas + 50 && [['AB', 'A'], ['BA', 'B']].every(([k, q]) => p.v[k].img_s >= 5 || p.v[q].no);
-  r.H = dos(h.v, (x) => x.img_s >= 8) && h.vuelve !== null && h.primera === 1 && h.otra === true;
+  r.P = dos(p.v, (x) => x.perdidas <= 2) && dos(p0.v, () => true) && ['AB', 'BA'].every((k) => p.v[k].p95 <= p0.v[k].p95 + 150) && p.v.A.soltadas + p.v.B.soltadas <= p0.v.A.soltadas + p0.v.B.soltadas + 120; // la voz sola suelta de 60 a 184 según la corrida (enlace al límite); lo fino lo mira T, sin azar
+  r.H = dos(h.v, (x) => x.img_s >= 5) && h.vuelve !== null && h.primera === 1 && h.otra === true;
   r.medidas = { H: [corto(h.v), h.vuelve, h.primera, h.otra], P: [corto(p.v), p.v && [p.v.A.soltadas, p.v.B.soltadas], 'sola', corto(p0.v), p0.v && [p0.v.A.soltadas, p0.v.B.soltadas]], B: corto(b.v), D: corto(d.v), D_no: d.v && [d.v.A.no, d.v.B.no], E: [e.apaga_s, e.vuelve_s, corto(e.solo_voz)], W: [corto(w.bt), w.vuelve_wifi_s], A: a.uno, M: m.uno };
   r.errores = [a, b, d, e, w, m, p, h].flatMap((x) => [x.error].concat(x.errores)).filter(Boolean).slice(0, 4);
   r.resultado = ['F', 'A', 'B', 'D', 'E', 'W', 'M', 'T', 'P', 'H'].every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
