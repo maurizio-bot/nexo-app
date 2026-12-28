@@ -343,10 +343,7 @@ class BleService : Service() {
     } catch (e: Exception) { Log.w(TAG, "Aviso de llamada en curso: ${e.message}"); null }
 
     private fun startAdvertisingInternal(nexoId: String) {
-        if (isAdvertising) {
-            Log.w(TAG, "Advertising ya activo, reiniciando con nuevo nexoId")
-            stopAdvertisingInternal()
-        }
+        stopAdvertisingInternal() // F-248: siempre, también el que Android aún no confirmó
 
         val bluetoothManager = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
         val adapter = bluetoothManager?.adapter

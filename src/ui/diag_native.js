@@ -2,7 +2,7 @@
 // 150 líneas, y los latidos del Bluetooth (4 líneas cada 18 s) empujaban fuera justo lo que hacía falta: si llegó el toque
 // (FCM), si NEXO volvió sola, cuándo empezó a escuchar internet sin la app. Ahora, de lo anterior a esas 150 líneas, se
 // conservan las líneas clave (despertares, arranques, red y sobres), hasta 60.
-var NAT_TAIL = 150, NAT_TAIL_LETRAS = 10000, NAT_KEY_MAX = 60, NAT_ALM_MAX = 10;
+var NAT_TAIL = 150, NAT_TAIL_LETRAS = 10000, NAT_KEY_MAX = 60, NAT_ALM_MAX = 10, NAT_CORTE_MAX = 12;
 var NAT_KEY = /\[(FCM|VUELVE|AUTO_START|FILE_IO|AVISO)\]|\[CC\]|\[LIFECYCLE\] load|Internet sin la app|escuchando \d+ contacto|sobre de |Red por defecto|No se pudo|\[WARN\]\[NET\]/;
 // S6 cond. 4: solo las líneas desde `corte` (epoch ms). La línea nativa empieza con «MM-dd HH:mm:ss» en hora local y sin año: se toma
 // el año de hoy (o el anterior si quedaría en el futuro). Una línea sin hora sigue a la de antes; antes de la primera con hora, fuera.
@@ -47,10 +47,12 @@ export function nativeDiagText(log) {
   var antes = lines.slice(0, desde), clave = antes.filter(function(l) { return NAT_KEY.test(l); }).slice(-NAT_KEY_MAX);
   // SEG-A: las [ALMACEN] se conservan con su propio tope, sin quitarle sitio a las demás
   var alm = antes.filter(function(l) { return /\[ALMACEN\]/.test(l); }).slice(-NAT_ALM_MAX);
-  var old = antes.filter(function(l) { return clave.indexOf(l) >= 0 || alm.indexOf(l) >= 0; });
+  // F-248 (S24 28-12: cuatro enlaces caídos con la app detrás y ni una línea que dijera por qué): los últimos cortes Bluetooth con su motivo
+  var cortes = antes.filter(function(l) { return /\[LINK\] Enlace |\[GATT_(CLIENT_CB|SERVER)\].* newState=0/.test(l); }).slice(-NAT_CORTE_MAX);
+  var old = antes.filter(function(l) { return clave.indexOf(l) >= 0 || alm.indexOf(l) >= 0 || cortes.indexOf(l) >= 0; });
   return '\n===== REGISTRO NATIVO (segundo plano / app cerrada) =====\n' +
     head +
-    (old.length ? '--- antes: solo despertares, arranques, red y mensajes ---\n' + old.join('\n') + '\n--- últimas líneas ---\n' : '') + // i18n-ok: diagnóstico
+    (old.length ? '--- antes: solo despertares, arranques, red, mensajes y cortes Bluetooth ---\n' + old.join('\n') + '\n--- últimas líneas ---\n' : '') + // i18n-ok: diagnóstico
     tail.join('\n') + '\n';
 }
 
