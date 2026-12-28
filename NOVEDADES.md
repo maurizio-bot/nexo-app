@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - En un grupo, a quien invitaste y todavía no acepta le sale «Invitación enviada», y puedes cancelarla.
+- En la videollamada la imagen se para menos cuando la conexión falla un momento.
 </es-419>
 <it-IT>
 - In un gruppo, chi hai invitato e non ha ancora accettato appare come «Invito inviato», e puoi annullarlo.
+- Nella videochiamata l’immagine si blocca meno quando la connessione cede per un attimo.
 </it-IT>
 <en-US>
 - In a group, people you invited who haven’t accepted yet show “Invitation sent”, and you can cancel it.
+- In video calls the picture freezes less when the connection drops for a moment.
 </en-US>
 <pt-BR>
 - Em um grupo, quem você convidou e ainda não aceitou aparece com «Convite enviado», e você pode cancelar.
+- Na chamada de vídeo a imagem trava menos quando a conexão falha por um instante.
 </pt-BR>
 <fr-FR>
 - Dans un groupe, les personnes invitées qui n’ont pas encore accepté affichent « Invitation envoyée », et tu peux l’annuler.
+- En appel vidéo, l’image se fige moins quand la connexion faiblit un instant.
 </fr-FR>
 <!-- /APK -->
 
