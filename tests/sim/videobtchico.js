@@ -77,32 +77,34 @@ const RADIOS = [[5, 40], [5, 100], [5, 160], [5, 220], [5, 300], [25, 0], [60, 0
 async function radios() { // reloj de mentira: dos minutos de llamada, con y sin video, por la pieza de verdad
   const V = await importSrc('ui/voz_bt.js'), M = await importSrc('ui/video_bt.js'), reloj = Date.now, log = console.log, T0 = 1e6, tabla = [];
   const una = async (fijo, porKB, cam, corte) => { // corte: la cámara, apagada del segundo 40 al 60
-    let now = T0, con = cam, libre = 0, i = 0, foto = 0, imgs = 0; const q = [], lat = [], cambios = []; Date.now = () => now; console.log = () => {};
+    let now = T0, con = cam, libre = 0, i = 0, foto = 0, imgs = 0, completa = true; const q = [], lat = [], cambios = []; Date.now = () => now; console.log = () => {};
     const v = M.crearVideoBt({ cap: () => 400, camara: () => null, cambia: (a) => cambios.push([Math.round((now - T0) / 1000), a]), envia: (b) => {
       while (q.length && q[0].fin <= now) q.shift();
-      const fin = Math.max(libre, now) + fijo + (b.length + 90) * porKB / 1024, m = V.mezclaLee(b); libre = fin; q.push({ t: now, fin });
+      const fin = Math.max(libre, now) + (corte === 'mejora' && now < T0 + 30000 ? 160 : fijo) + (b.length + 90) * porKB / 1024, m = V.mezclaLee(b); libre = fin; q.push({ t: now, fin });
       if (m.voz.length) { const p = V.leeVoz(m.voz, 0); p.tramas.forEach((_, k) => lat.push([now, fin - (T0 + (p.ini + k) * 20)])); }
       if (now > T0 + 30000) imgs += m.trozos.filter((x) => x.o + x.b.length === x.total).length;
       return Promise.resolve({ atraso: now - q[0].t });
     } });
     try {
       for (; now < T0 + 120000; now += 5) {
-        con = cam && !(corte && now > T0 + 40000 && now < T0 + 60000);
+        con = cam && !(corte === true && now > T0 + 40000 && now < T0 + 60000);
         if (now % 40 === 0) { const k = [2, 3, 1, 2, 2][(now / 40) % 5]; v.voz(V.armaVoz(3, i, Array.from({ length: k }, () => new Uint8Array(42))), now); i += k; }
-        if (now % 20 === 0) { v.toca(now); v.mira(now, con); const nv = M.NIVELES.find((x) => x.lado === v.lado()); if (con && !v.apagado() && now - foto >= 1000 / nv.fps && v.hueco()) { foto = now; v.imagen(new Uint8Array(Math.round(v.kbps() * 125 / nv.fps))); } }
+        if (now % 20 === 0) { v.toca(now); v.mira(now, con); const nv = M.NIVELES.find((x) => x.lado === v.lado()); if (con && !v.apagado() && now - foto >= 1000 / nv.fps && v.hueco()) { foto = now; v.imagen(new Uint8Array(completa ? 2200 : Math.round(v.kbps() * 125 / nv.fps))); completa = false; } if (!con || v.apagado() || (corte === 'pide' && (now === T0 + 1500 || now === T0 + 3000))) completa = true; }
         await null; await null; if (process.env.TRAZA === fijo + '+' + porKB && con && now % 1000 === 0 && now < T0 + 45000) fs.appendFileSync(SALIDA, `traza ${Math.round((now - T0) / 1000)}${v.texto()}\n`);
       }
     } finally { Date.now = reloj; console.log = log; }
     const l = lat.filter((x) => x[0] > T0 + 30000).map((x) => Math.round(x[1]));
-    return { p95: pct(l, 0.95), max: pct(l, 1), soltadas: v.soltadas, img_s: +(imgs / 90).toFixed(1), lado: v.lado(), no: v.apagado(), cambios: cambios.length };
+    return { p95: pct(l, 0.95), max: pct(l, 1), soltadas: v.soltadas, img_s: +(imgs / 90).toFixed(1), lado: v.lado(), no: v.apagado(), cambios: cambios.length, cuando: cambios.map((x) => x[0] + (x[1] ? ' no' : ' sí')).join(', ') };
   };
   for (const [f, k] of RADIOS) { const sola = await una(f, k, false), con = await una(f, k, true); tabla.push({ radio: f + '+' + k, sola, con, bien: con.p95 <= sola.p95 + 100 && con.soltadas <= sola.soltadas + 25 && con.cambios <= 5 && (con.no || con.img_s >= 5) }); }
+  const arr = await una(57, 0, true, 'pide'); tabla.push({ radio: '57+0, floja: arranca y no se apaga', sola: arr, con: arr, bien: arr.cambios === 0 && arr.img_s >= 5 }); // la primera imagen, completa (~2,2 KB), y otras dos que pide el otro al empezar
+  const me = await una(57, 0, true, 'mejora'); tabla.push({ radio: '160 y luego 57+0: la imagen vuelve', sola: me, con: me, bien: !me.no && me.cambios === 2 && me.img_s >= 4 });
   const c = await una(60, 0, true, true); tabla.push({ radio: '60+0, cámara apagada un rato', sola: c, con: c, bien: c.cambios === 0 });
   return tabla;
 }
 (async () => {
   fs.writeFileSync(SALIDA, ''); const r = { formato: await formato() }; r.F = !r.formato.length;
-  r.radios = (await radios()).map((x) => [x.radio, x.bien ? 'bien' : 'MAL', 'sola ' + [x.sola.p95, x.sola.max, x.sola.soltadas], 'con ' + [x.con.p95, x.con.max, x.con.soltadas], x.con.img_s + '/s ' + (x.con.no ? 'apagado' : x.con.lado), 'cambios ' + x.con.cambios].join(' · ')); r.T = r.radios.every((x) => / · bien · /.test(x));
+  r.radios = (await radios()).map((x) => [x.radio, x.bien ? 'bien' : 'MAL', 'sola ' + [x.sola.p95, x.sola.max, x.sola.soltadas], 'con ' + [x.con.p95, x.con.max, x.con.soltadas], x.con.img_s + '/s ' + (x.con.no ? 'apagado' : x.con.lado), 'cambios ' + x.con.cambios + ' ' + x.con.cuando].join(' · ')); r.T = r.radios.every((x) => / · bien · /.test(x));
   if (process.env.SOLO_T) { console.log('VIDEOBTCHICO radios\n' + r.radios.join('\n')); process.exit(r.T ? 0 : 1); }
   if (process.env.MIDE) {
     const l = await Promise.all(process.env.MIDE.split(',').map((ms) => caso('X' + ms, { ms: Number(ms) }, async (X, out) => { await llama(X, out); await sleep(14000); await foto(X, 'radio_' + ms); const t0 = Date.now(); await sleep(15000); out.v = await X.ve(t0, Date.now()); })));
@@ -120,7 +122,7 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
     caso('E', { ms: 25 }, async (X, out) => {
       await llama(X, out); await sleep(6000); X.ms(160);
       out.apaga_s = await waitFor(async () => { const v = await X.ve(0, 1); return v.A.no && v.B.no && /solo voz/.test(v.A.nota) && /solo voz/.test(v.B.nota); }, 30000);
-      const t0 = Date.now(); await sleep(8000); out.solo_voz = await X.ve(t0, Date.now()); await foto(X, 'solo_voz'); out.nota = [out.solo_voz.A.nota, out.solo_voz.B.nota]; X.ms(25); const t1 = Date.now();
+      await sleep(1500); /* la última imagen, aún en la cola */ const t0 = Date.now(); await sleep(8000); out.solo_voz = await X.ve(t0, Date.now()); await foto(X, 'solo_voz'); out.nota = [out.solo_voz.A.nota, out.solo_voz.B.nota]; X.ms(25); const t1 = Date.now();
       out.vuelve_s = await waitFor(async () => { const v = await X.ve(Date.now() - 3000, Date.now()); return Date.now() - t1 > 3000 && v.AB.img_s >= 5 && v.BA.img_s >= 5 && !v.A.nota && !v.B.nota; }, 60000);
     }),
     caso('W', { ms: 25, wifi: 'casa' }, async (X, out) => {
