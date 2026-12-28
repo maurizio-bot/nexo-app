@@ -30,7 +30,7 @@ object SelloMarcas {
             o.optString("ce"), o.optString("g"), o.optString("cs"), o.optString("tp"), huella).joinToString("|")
     }
     private fun hexDe(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
-    private fun hex(s: String) = hexDe(MessageDigest.getInstance("SHA-256").digest(s.toByteArray(Charsets.UTF_8)))
+    fun hex(s: String) = hexDe(MessageDigest.getInstance("SHA-256").digest(s.toByteArray(Charsets.UTF_8)))
 
     /**
      * ¿Vale lo que se lee de este mensaje? [d] = desde cuándo su contacto pone `s2` (0 = no lo ha dicho: versión anterior). Si viene, tiene que
@@ -71,9 +71,11 @@ object SelloMarcas {
         for (o in trozos) { val i = o.optInt("i", -1); if (i in 0 until n && l[i] == null) l[i] = o }
         val p = l.firstOrNull() ?: return false
         if (!conEntero(p)) return true
-        val s3 = p.optString("s3"); if (s3.isEmpty() || p.has("ro")) return false
+        val paso = p.optString("dt").isNotEmpty() // F-251: por un puente, su sello es `sh` (SobreOculto.camposPaso): la marca la pone cada puente
+        val s3 = p.optString(if (paso) "sh" else "s3"); if (s3.isEmpty() || p.has("ro")) return false
         val md = MessageDigest.getInstance("SHA-256"); var largo = 0L
         for (o in l) { val d = (o ?: return false).optString("d"); if (!limpio(o) || o.optString("t") != p.optString("t")) return false; largo += d.length; md.update(d.toByteArray(Charsets.UTF_8)) }
+        if (paso) return igual(sign(SobreOculto.camposPaso(p.optString("t"), p.optString("m"), from, me, uno(p, "q"), largo, hexDe(md.digest()))) ?: return false, s3)
         val f = listOf("msg3", p.optString("t"), p.optString("m"), from.lowercase(), me.lowercase(), p.optString("a").substringBefore('n'), largo, hexDe(md.digest())).joinToString("|")
         return igual(sign(f) ?: return false, s3)
     }

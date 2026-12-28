@@ -180,9 +180,9 @@ ChatStream.prototype._shouldDeferTinyMtu = function() {
 // por Jump con remitente oculto no lo lleva (no es suyo).
 ChatStream.prototype.start = function() {
   var self = this, ble = self.ble, m = self.meta || {};
-  if (m.sealedFrom && m.dst && !m.fwd && self._so === undefined && ble && typeof ble._selloOculto === 'function') { // sin nombre a la vista: su sello (sello_oculto.js)
+  if (m.dst && !m.fwd && self._so === undefined && ble && typeof ble._selloOculto === 'function') { // por un puente: de quién es y su contenido, sellados (sello_oculto.js; F-251)
     self._mk = self._marcas();
-    return ble._selloOculto(Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId }, self._mk), m.dst).then(function(s) { self._so = s || ''; }, function() { self._so = ''; }).then(function() { return self._start0(); });
+    return ble._selloOculto(Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId }, self._mk), m.dst, self.content).then(function(s) { self._so = (s && s.so) || ''; self._sh = (s && s.sh) || ''; }, function() { self._so = ''; }).then(function() { return self.start(); });
   }
   if (m.dst && !m.sealedFrom && !m.fwd && self._nf === undefined && ble) return nfPone(self.msgId, ble.localNexoId, m.dst, nomTrozo(m.f)).then(function(nf) { self._nf = nf; return self._start0(); });
   if (self._sl !== undefined || m.fwd || m.dst || m.sealedFrom || !ble || typeof ble._ponSellos !== 'function') return self._start0();
@@ -614,7 +614,7 @@ ChatStream.prototype._buildChunk = function(idx) {
     if (!this.meta.xs && typeof this.meta.caption === 'string' && this.meta.caption) obj.cp = corta(this.meta.caption, 1000); // 3242: comentario
     if (this.meta.dst) obj.dt = this.meta.dst;
     if (this.meta.hp) obj.hp = this.meta.hp;
-    if (this._so) obj.so = this._so; else if (this.meta.dst && this.meta.so) Object.assign(obj, this.meta.so); // de paso: como vino
+    if (this._so) { obj.so = this._so; if (this._sh) obj.sh = this._sh; } else if (this.meta.dst && this.meta.so) Object.assign(obj, this.meta.so); // de paso: como vino
     if (this._s2) obj.s2 = this._s2;
     if (this._s3) obj.s3 = this._s3;
     if (this._sl) obj.sl = this._sl; // 2A (23-11): sello de pareja (lo comprueba la parte nativa del otro antes de avisar)

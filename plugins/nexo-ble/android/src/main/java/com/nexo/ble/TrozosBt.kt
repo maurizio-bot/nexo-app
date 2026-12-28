@@ -89,13 +89,15 @@ class TrozosBt(
     private class Envio(val m: String, val a: String, val n: Int, var link: String, val info: BgInbox.Info) {
         val hay = BitSet(n)                       // en disco
         val cola = LinkedHashMap<Int, String>()   // recibido, aún sin guardar
-        val links = LinkedHashSet<String>(); var sellado = false
+        val links = LinkedHashSet<String>(); var sellado = false; var porPuente = false
         var huecosAt = 0L; var oido = 0L; var espera = false; var porTrozo = 0L
         fun falta() = (n - hay.cardinality()) * porTrozo
         fun tiene(i: Int) = hay.get(i) || cola.containsKey(i)
     }
     // El id de un envío lo elige quien lo manda y se ve en el aire: cada uno es de su remitente (o, sin saberlo, de su enlace)
     private fun clave(quien: String, m: String) = "$quien|$m"
+    // Por un puente, lo que no cuadra es cosa de quien lo trajo: que no cierre la puerta a otro camino
+    private fun claveMalos(de: String, link: String, porPuente: Boolean) = if (porPuente) "$de|$link" else de
     private val abiertos = LinkedHashMap<String, Envio>()
     private val hechos = LinkedHashMap<String, Envio>()   // repetidos de algo ya entero
     private val mirados = LinkedHashMap<String, Boolean>() // msgId ya buscado en el buzón
@@ -125,7 +127,10 @@ class TrozosBt(
         if (cerrado) return false
         val o = try { JSONObject(json) } catch (e: Throwable) { return false }
         val t = o.optString("t"); val m = o.optString("m"); val i = o.optInt("i", -1); val n = o.optInt("n", -1); val d = o.optString("d")
-        if ((t != "c" && t != "f") || m.isEmpty() || i < 0 || n <= 0 || i >= n || n > MAX_TROZOS || d.length > MAX_TROZO || o.optString("dt").isNotEmpty()) return false
+        if ((t != "c" && t != "f") || m.isEmpty() || i < 0 || n <= 0 || i >= n || n > MAX_TROZOS || d.length > MAX_TROZO) return false
+        // F-251: por un puente (`dt`), solo con el sello de su contenido. Antes se dejaba el primero sin apuntarlo y los demás lo pedían sin parar
+        val porPuente = o.optString("dt").isNotEmpty()
+        if (porPuente && (i != 0 || info?.paso?.trozo != true || !SelloMarcas.conEntero(o) || o.optString("sh").isEmpty())) { if (i == 0) noCupo(link, m); return false }
         val a = o.optString("a")
         val sellado = SelloMarcas.conEntero(o); if (sellado && !SelloMarcas.limpio(o)) return true
         cambio()
@@ -136,7 +141,7 @@ class TrozosBt(
             if (malo(o)) { nack(link, m, "0"); return true }
             val de = clave(info.from, m)
             hechos[de]?.let { final(link, m, it.n, info); return true }
-            if ((sellado && o.optString("s3").isEmpty()) || malos[de]?.let { it.first >= MAX_MALOS && now() - it.second < MALOS_MS } == true) { noCupo(link, m); return false }
+            if ((sellado && !porPuente && o.optString("s3").isEmpty()) || malos[claveMalos(de, link, porPuente)]?.let { it.first >= MAX_MALOS && now() - it.second < MALOS_MS } == true) { noCupo(link, m); return false }
             var e = abiertos[de]
             if (e == null || e.a != a || e.n != n) {
                 e?.let { mirados.remove("$de|${it.a}|${it.n}") } // si vuelve ese otro intento, sigue por lo que ya guardó
@@ -150,7 +155,7 @@ class TrozosBt(
                 }
                 e = Envio(m, a, n, link, info); e.porTrozo = d.length + CABECERA
             }
-            fuera.remove(clave(link, m)); e.link = link; e.sellado = sellado; e.links.add(link); abiertos.remove(de); abiertos[de] = e; acota(abiertos, 24)
+            fuera.remove(clave(link, m)); e.porPuente = porPuente; e.link = link; e.sellado = sellado; e.links.add(link); abiertos.remove(de); abiertos[de] = e; acota(abiertos, 24)
             if (e.hay.cardinality() == n) { termina(e); return true }
         }
         // los demás trozos no dicen de quién son: valen por el enlace y la marca de su primero
@@ -225,12 +230,13 @@ class TrozosBt(
         val de = clave(e.info.from, e.m)
         if (e.sellado && !try { integro(e.m, e.info.from, "${e.a}|${e.n}", e.n) } catch (x: Throwable) { false }) {
             abiertos.remove(de); mirados.remove("$de|${e.a}|${e.n}")
-            val v = malos.remove(de)?.takeIf { now() - it.second < MALOS_MS }?.first ?: 0; malos[de] = Pair(v + 1, now()); acota(malos, 200)
+            val dm = claveMalos(de, e.link, e.porPuente)
+            val v = malos.remove(dm)?.takeIf { now() - it.second < MALOS_MS }?.first ?: 0; malos[dm] = Pair(v + 1, now()); acota(malos, 200)
             log("WARN", "${e.m} de ${e.info.from}: lo que llegó no es lo que mandó; se quita y se vuelve a pedir (${v + 1})")
             e.links.forEach { nack(it, e.m, if (e.n <= 1) "0" else "0-${e.n - 1}") }
             return // sin confirmar
         }
-        abiertos.remove(de); malos.remove(de); hechos[de] = e; acota(hechos, 200)
+        abiertos.remove(de); malos.remove(claveMalos(de, e.link, e.porPuente)); hechos[de] = e; acota(hechos, 200)
         log("INFO", "llega entero por Bluetooth sin la app: ${e.m} de ${e.info.from} (${e.n} trozos)")
         final(e.link, e.m, e.n, e.info)
     }

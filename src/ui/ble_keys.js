@@ -7,6 +7,7 @@ import { idxDe, rxClave } from '../core/id_autor.js';
 import { avifMd } from './avif.js'; // M2 (paquete multimedia): md en el kx
 import { copiaResetMark } from '../fenix/copia_cuenta.js';
 import { nfPone } from './sello_nombre.js';
+import { spSello } from './sello_oculto.js'; // F-251
 import { e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, initE2E, e2eSign } from '../vault/e2e_crypto.js';
 import { e2eAllowsE1 } from '../vault/e2e_proto.js';
 import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
@@ -466,8 +467,12 @@ export const BLE_KEY_METHODS = {
     var id = this._sxAlias(msgId);
     // 3012 (dueño 11-11: avisos sin mensaje): q:1 = lo de dentro NO es un mensaje visible (confirmación, clave, acción oculta):
     // el teléfono que lo recibe con la app en segundo plano o cerrada no avisa (BgInbox.kt)
-    var quiet = !msgId || !!(this._quietOut && this._quietOut.has(msgId));
-    return e2eSealAnon(key, json).then(function(c) { var env = { v: 1, type: 'sx', to: nx, msgId: id, c: c }; if (quiet) env.q = 1; return JSON.stringify(env); });
+    // (una llamada, igual: por aquí no suena, y como «mensaje nuevo» engañaría)
+    var quiet = !msgId || !!(this._quietOut && this._quietOut.has(msgId)) || !!(this._callOut && this._callOut.has(msgId)), me = this.localNexoId;
+    return e2eSealAnon(key, json).then(function(c) {
+      var env = { v: 1, type: 'sx', to: nx, msgId: id, c: c }; if (quiet) env.q = 1;
+      return spSello('sx', id, me, nx, env.q, c, key).catch(function() { return ''; }).then(function(sh) { if (sh) env.sh = sh; return JSON.stringify(env); }); // F-251
+    });
   },
 
   _sealObj(nexoId, obj) {

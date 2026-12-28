@@ -115,7 +115,7 @@ const entregado = (s) => s === 'delivered' || s === 'read';
     else ack.sendChunkedMessage(enlace(), LARGO, { dst: idA }, id).catch(() => {});
     const llego = await waitFor(() => vistos.has(id), 20000); await sleep(1500);
     bi.sealedFrom = deVerdad; bi._selloOculto = sello;
-    const l = nA.notifLog.filter((z) => z.msgId === id || z.offer === id);
+    const l = nA.notifLog.filter((z) => (z.msgId === id || z.offer === id) && !z.update); // update: el mismo aviso toma su texto, sin sonar (F-251)
     return { llego: llego !== null, suena: l.filter((z) => z.call).length, avisos: l.filter((z) => !z.call && !z.missedCall).length, de: l.map((z) => z.chatId).join(), nombre: l.map((z) => z.name).join() };
   };
   const nada = (c) => c.llego && !c.suena && !c.avisos;

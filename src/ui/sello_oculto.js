@@ -8,6 +8,7 @@
 import { _normId, _getBLEContacts } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { isBlocked } from './bloqueo.js';
+import { _sha256Hex } from '../net/blob_mailbox.js';
 
 var MARCAS = ['q', 'cl', 'cv'];
 export function soCampos(o, from, to) {
@@ -15,10 +16,16 @@ export function soCampos(o, from, to) {
 }
 // o = { t, m, q, cl, cv } del primer trozo; key = la clave aceptada del destino
 export function soSello(o, from, to, key) { return key ? e2eAckTag(key, soCampos(o, from, to)) : Promise.resolve(''); }
-// Lo que un teléfono de en medio vuelve a poner tal cual: el sello y las marcas que ata
+// F-251: el sello `sh` de TODO lo que va por un puente (tipo 'sx', o t de un envío en trozos): con la app del otro cerrada, su nativo sabe de quién es y
+// que es eso lo que mandó, lo guarda y le dice al puente que ya está. Antes nadie se lo decía y el puente lo repetía 24 h. Gemelo: SobreOculto.camposPaso
+export function spSello(tipo, id, from, to, q, texto, key) {
+  if (!key || typeof texto !== 'string' || texto.length > 6000000) return Promise.resolve(''); // TrozosBt.MAX_UNO
+  return _sha256Hex(new TextEncoder().encode(texto)).then(function(h) { return e2eAckTag(key, ['msgp', tipo, id, _normId(from), _normId(to), q === 1 ? 1 : 0, texto.length, h].join('|')); });
+}
+// Lo que un teléfono de en medio vuelve a poner tal cual: los sellos y las marcas que atan
 export function soLee(msg) {
   if (!msg || !msg.dt || typeof msg.so !== 'string' || !/^[A-Za-z0-9+/=]{16}$/.test(msg.so)) return undefined;
-  var r = { so: msg.so }; MARCAS.forEach(function(k) { if (msg[k] === 1) r[k] = 1; });
+  var r = { so: msg.so }; if (typeof msg.sh === 'string' && /^[A-Za-z0-9+/=]{16}$/.test(msg.sh)) r.sh = msg.sh; MARCAS.forEach(function(k) { if (msg[k] === 1) r[k] = 1; });
   return r;
 }
 

@@ -14,13 +14,15 @@ class TrozosBt {
   llega(link, json, info, sello) {
     let o; try { o = JSON.parse(json); } catch (e) { return false; }
     const { t, m, i, n } = o, a = o.a || '';
-    if ((t !== 'c' && t !== 'f') || !m || !(i >= 0) || !(n > 0) || i >= n || o.dt) return false;
+    if ((t !== 'c' && t !== 'f') || !m || !(i >= 0) || !(n > 0) || i >= n) return false;
+    if (o.dt && !this.h.porPuente) return false; // el nativo de antes de F-251: ni lo apunta
+    if (o.dt && (i !== 0 || !info || !info.paso || !info.paso.trozo || !/^H/.test(a) || !o.sh)) { if (i === 0) this.fuera.add(m); return false; }
     if (this.h.integro && /^H/.test(a) && (['data', 'idx', 'total', 'from', 'type', 'msgId'].some((x) => x in o) || !Number.isInteger(i) || !Number.isInteger(n) || typeof o.d !== 'string' || !o.d || ('k' in o && typeof o.k !== 'string') || ('ro' in o && !(o.ro > 0)))) return true; // SelloMarcas.limpio
     if (i === 0) {
       if (!info || !sello || !info.from || info.msgId !== m || o.tp === 'fenix') { this.fuera.add(m); return false; }
       if (this.hechos.has(m)) { this._ba(link, m, this.hechos.get(m)); this.h.entero(link, info); return true; }
       const sellado = !!this.h.integro && /^H/.test(a);
-      if ((sellado && !o.s3) || (this.malos.get(m) || 0) >= 3) { this.fuera.add(m); return false; }
+      if ((sellado && !o.dt && !o.s3) || (this.malos.get(m) || 0) >= 3) { this.fuera.add(m); return false; }
       let e = this.abiertos.get(m);
       if (!e || e.a !== a || e.n !== n) {
         e = { m, a, n, link, info, hay: new Set(), cola: new Map(), huecosAt: 0 };
