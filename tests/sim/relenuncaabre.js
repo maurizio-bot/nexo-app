@@ -204,8 +204,8 @@ async function alternar(t, min) { for (let i = 0; i < min; i++) { await advance(
   // N13
   t = await telefono(NetLink, SANOS, [RESERVA], [], Object.fromEntries(SANOS.concat(RESERVA).map((u) => [u, Infinity])));
   await advance(90000);
-  r.N13_num = { intentos: SANOS.map((u) => t.m.intentos[u] || 0) };
-  r.N13 = r.N13_num.intentos.every((n) => n >= 2 && n <= 3);
+  r.N13_num = { intentos: SANOS.map((u) => t.m.intentos[u] || 0), reserva: t.m.intentos[RESERVA] || 0 };
+  r.N13 = r.N13_num.intentos.every((n) => n >= 2 && n <= 3) && r.N13_num.reserva === 0; // sin ninguno abierto es la red: no se le echa otra conexión encima
 
   Date.now = realNow;
   r.resultado = ['N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'N10', 'N11', 'N12', 'N13'].every((k) => r[k] === true) ? 'OK' : 'FALLO';

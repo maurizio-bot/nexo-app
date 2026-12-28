@@ -19,7 +19,7 @@ export const netLento = {
       if (r.ws !== ws || r.open || self.relays.get(url) !== r) return;
       if (++n >= ABRE_SUELTA_N) {
         console.log('[NET] Relé ' + _relayHost(url) + ': lleva ' + n * ABRE_CADA_MS / 1000 + ' s abriendo, lo suelto y reintento'); // i18n-ok: registro
-        var fin = ws.onclose; ws.onopen = ws.onmessage = ws.onclose = null; ws.onerror = function() {}; try { ws.close(); } catch (e) {} r.colgado = true; fin(); self._spareCheck(); return; // su cierre tardío ya no llega
+        var fin = ws.onclose; ws.onopen = ws.onmessage = ws.onclose = null; ws.onerror = function() {}; try { ws.close(); } catch (e) {} if (self._realOpenCount()) r.colgado = true; fin(); self._spareCheck(); return; // su cierre tardío ya no llega
       }
       if (n >= ABRE_RESERVA_N && !r.colgado && self._realOpenCount()) { r.colgado = true; self._spareCheck(); } // sin ninguno abierto es la red, no el relé
       r.abreT = setTimeout(mira, ABRE_CADA_MS);
