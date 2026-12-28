@@ -207,8 +207,14 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
       if (hola && gs.st[hola] && typeof gs._sweepKept === 'function') { gs.st[hola].t -= 7 * 3600000; gs._sweptAt = 0; gs._sweepKept(); }
       r.copia_vieja_borrada = (await waitFor(async () => !(await copies()).some((m) => String(m.msgId).indexOf(hola + '_') === 0), 5000)) !== null;
       // y las demás, en cuanto B las lee
+      // CI 52224079777 (dos veces): 30-60 s después de abrir, A reparte solo los nombres del grupo (F-221), un sobre sin burbuja que B nunca «lee»:
+      //  su copia se queda guardada hasta 6 h, como debe, y la cuenta de abajo no llegaba a cero. Se manda aquí SIEMPRE, y se cuentan las de lo que se lee
+      const deTexto = (await A.win.vaultLoadMessages(gid)).filter((m) => m._own && !m.hidden && /^(hola grupo|perdido \d)$/.test(m.content || '')).map((m) => m.msgId);
+      const gA = A.win.bleInterface.groups, antesNom = (await copies()).length;
+      await gA._nombresReparte(gA.get(gid));
+      r.copia_nombres = (await waitFor(async () => (await copies()).length > antesNom, 5000)) !== null;
       await closeChat(B); await openChatWith(B, GNAME);
-      r.copias_borradas_al_leer_s = await waitFor(async () => (await copies()).length === 0, 30000);
+      r.copias_borradas_al_leer_s = await waitFor(async () => { const c = await copies(); return deTexto.length >= 4 && !c.some((m) => deTexto.some((id) => String(m.msgId).indexOf(id + '_') === 0)); }, 30000);
     }
     r.duplicados_A = ['B tras reiniciar'].filter((t) => msA.filter((m) => m.content === t).length > 1).length;
     r.visto_antes_copias_B = msB.filter((m) => m.content === 'visto antes').length;
@@ -221,7 +227,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   }
   r.segundos_total = Math.round((Date.now() - t0) / 1000);
   r.resultado = ((noWifi || r.wifi_tras_reinicio_s !== null) && r.texto_B_a_A_s !== null && r.texto_A_a_B_s !== null && r.conversacion_tras_la_copia &&
-    (!lost || (r.perdidos_llegan_s !== null && r.duplicados_B === 0 && r.duplicados_A === 0 && r.burbujas_aviso === 0 && r.visto_antes_copias_B === 1 && r.visto_antes_avisado && r.visto_antes_reenviado && !r.visto_antes_no_leido_otra_vez && (!grp || (r.grupo_en_B && !r.perdidos_en_chat_1a1_B && r.copias_pendientes_A === 0 && r.copia_vieja_borrada && r.copias_borradas_al_leer_s !== null))))) ? 'OK' : 'FALLO';
+    (!lost || (r.perdidos_llegan_s !== null && r.duplicados_B === 0 && r.duplicados_A === 0 && r.burbujas_aviso === 0 && r.visto_antes_copias_B === 1 && r.visto_antes_avisado && r.visto_antes_reenviado && !r.visto_antes_no_leido_otra_vez && (!grp || (r.grupo_en_B && !r.perdidos_en_chat_1a1_B && r.copias_pendientes_A === 0 && r.copia_vieja_borrada && r.copia_nombres && r.copias_borradas_al_leer_s !== null))))) ? 'OK' : 'FALLO';
   console.log(TAG + ' ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_' + TAG.toLowerCase() + '.txt'), logs.join('\n'));
   process.exit(0);
