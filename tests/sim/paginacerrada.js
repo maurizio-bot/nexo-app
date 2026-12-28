@@ -25,5 +25,5 @@ const srv = new WebSocketServer({ port: 0, host: '127.0.0.1' }, async () => {
   await new Promise((ok) => { const c = new (require('ws'))(u); c.on('open', ok); c.on('error', ok); });
   r.P2_no_tumba = !caida; r.P2_no_abre = abiertas === 2; if (caida) r.caida = caida;
   r.resultado = r.P1_abre && r.P2_no_tumba && r.P2_no_abre ? 'OK' : 'FALLO';
-  console.log('RESULT_PAGINACERRADA ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
+  console.log('PAGINACERRADA ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 });
