@@ -256,6 +256,10 @@ const online = (p) => p.win.bleInterface.net.online();
   }
   r.M9_diag_reabierta = await fila();
   r.M9_nuevo_s = await waitFor(() => pide(n9) >= 1, 60000); r.M9_total = pide(n9);
+  // y con la espera en un día por muchos pedidos, reabrir la app 3 h después del último sí vuelve a pedir (antes, siempre que se abría)
+  const lejos = () => { const g = A.win.bleInterface.groups; g._kpAt.clear(); [idB, idC].forEach((x) => g._kpAt.set(gid + '|' + x, { at: Date.now() - 3 * 3600000, n: 12, f: g._faltan(g.get(gid)) })); g._save(); return g; };
+  n9 = logs.length; lejos().pideClaves(); r.M9_calla = pide(n9) === 0;
+  await reabre(A); await waitFor(() => online(A), 30000); r.M9_a_las_3h_s = await waitFor(() => pide(n9) === 1, 15000);
   const gA9 = A.win.bleInterface.groups;
 
   // M7
@@ -265,7 +269,7 @@ const online = (p) => p.win.bleInterface.net.online();
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
   const s = (k) => r[k] !== null && r[k] !== undefined;
   const ok = r.grupo && r.tarjetas && r.privado_pendiente && r.borrados && s('M1_cola_a_C_s') && r.M6_acciones && s('M1_a_C_s') && s('M1_a_A_s') && s('M1_vistos_s') && r.M2_espera && s('M2_a_C_s') && s('M2_a_A_s') && s('M2_vistos_s') && r.M2_en_disco
-    && r.M3_libreta && r.M3_sin_saludo && r.M3_sin_presencia && r.M4_privado_no_sale && r.M5_cifrado && r.M6_ajeno_no_obtiene && r.M6_miembro_solo_miembros && r.M6_clave_falsa_no_entra && r.M6_ajeno_no_cuela && s('M6_la_buena_entra_s') && s('M8_largo_descartado_s') && r.M8_sin_solicitud && r.M8_no_entra && r.M8_clave_sigue && r.M8_sin_vistos && s('M7_fuera_s') && s('M9_pide_s') && s('M9_descarta_s') && bien(r.M9_diag) && r.M9_ninguna_entra && r.M9_antes_de_v3 === 0 && s('M9_nuevo_s') && r.M9_total === 1 && !r.errores.length;
+    && r.M3_libreta && r.M3_sin_saludo && r.M3_sin_presencia && r.M4_privado_no_sale && r.M5_cifrado && r.M6_ajeno_no_obtiene && r.M6_miembro_solo_miembros && r.M6_clave_falsa_no_entra && r.M6_ajeno_no_cuela && s('M6_la_buena_entra_s') && s('M8_largo_descartado_s') && r.M8_sin_solicitud && r.M8_no_entra && r.M8_clave_sigue && r.M8_sin_vistos && s('M7_fuera_s') && s('M9_pide_s') && s('M9_descarta_s') && bien(r.M9_diag) && r.M9_ninguna_entra && r.M9_antes_de_v3 === 0 && s('M9_nuevo_s') && r.M9_total === 1 && r.M9_calla && s('M9_a_las_3h_s') && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GRUPOMIEMBRO ' + JSON.stringify(r));
   logs.push('RESULTADO ' + JSON.stringify(r));

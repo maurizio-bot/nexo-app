@@ -126,7 +126,7 @@ export class Groups {
   }
   _loadedOk(o) {
     if (this.loaded) return;
-    if (o) { this.list = Object.assign(o.groups || {}, this.list); this.st = Object.assign(o.st || {}, this.st); this.mk = Object.assign(o.mk || {}, this.mk); }
+    if (o) { this.list = Object.assign(o.groups || {}, this.list); this.st = Object.assign(o.st || {}, this.st); this.mk = Object.assign(o.mk || {}, this.mk); if (typeof this._kpLee === 'function') this._kpLee(o.kp); }
     if (this._bad) console.log('[GROUP] Lista de grupos leída tras ' + this._bad.tries + ' intento(s)');
     this._bad = null; this.loaded = true;
     if (this._dirty) { this._dirty = false; this._save(); }
@@ -228,7 +228,7 @@ export class Groups {
     // Solo los estados de los 200 últimos mensajes propios
     var ids = Object.keys(this.st);
     if (ids.length > 200) ids.slice(0, ids.length - 200).forEach(function(k) { this._dropKept(k); delete this.st[k]; }, this);
-    if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: STORE_FILE, content: JSON.stringify({ groups: this.list, st: this.st, mk: this.mk }) }).catch(function() {});
+    if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: STORE_FILE, content: JSON.stringify({ groups: this.list, st: this.st, mk: this.mk, kp: typeof this._kpGuarda === 'function' ? this._kpGuarda() : undefined }) }).catch(function() {});
   }
   _me() { return _nid(this.ble && this.ble.localNexoId); }
   // F-ROTID2: mi ID aún sin leer (recién abierta): promesa que acaba al tenerlo; null = ya está
