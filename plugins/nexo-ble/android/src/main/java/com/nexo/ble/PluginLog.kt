@@ -157,7 +157,8 @@ internal fun NexoBlePlugin.getPowerStatusImpl(call: PluginCall) {
         try {
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             val mi = ActivityManager.MemoryInfo(); am.getMemoryInfo(mi)
-            out.put("gama", TelInfo.gama(am.isLowRamDevice, mi.totalMem)).put("ram", mi.totalMem).put("cpu", Runtime.getRuntime().availableProcessors())
+            val us = telVelocidad()
+            out.put("gama", TelInfo.gama(am.isLowRamDevice, mi.totalMem, us)).put("us", us).put("ram", mi.totalMem).put("cpu", Runtime.getRuntime().availableProcessors())
         } catch (e: Throwable) {}
         // 3120: bytes que NEXO recibió y mandó desde que se encendió el teléfono (cuenta de Android de la propia app; el JS
         // resta entre muestras para los datos del día). -1 = el teléfono no lo da.
@@ -224,4 +225,17 @@ internal fun NexoBlePlugin.getExitReasonsImpl(call: PluginCall) {
     try { val f = File(context.filesDir, ExitReasons.FILE); AtRestStore.ensurePlain(f); if (f.exists()) out.put("crashes", f.readText().take(ExitReasons.MAX_FILE_CHARS)) } catch (e: Throwable) {}
     try { out.put("maxMemMb", Runtime.getRuntime().maxMemory() / 1048576) } catch (e: Throwable) {}
     call.resolve(out)
+}
+
+// F-257: la velocidad de este teléfono, medida una vez por versión de la app (se queda la mejor: con ahorro de batería o calor sale peor de lo
+// que es). 0 mientras no se haya medido: se mide aparte, en un hilo, y la siguiente lectura ya la trae.
+private val telMidiendo = java.util.concurrent.atomic.AtomicBoolean(false)
+internal fun NexoBlePlugin.telVelocidad(): Long {
+    val sp = context.getSharedPreferences("nexo_tel", Context.MODE_PRIVATE)
+    val us = sp.getLong("us", 0L)
+    val v = try { @Suppress("DEPRECATION") context.packageManager.getPackageInfo(context.packageName, 0).versionCode } catch (e: Exception) { 0 }
+    if ((us <= 0L || sp.getInt("us_v", -1) != v) && telMidiendo.compareAndSet(false, true)) Thread({
+        try { val n = TelInfo.mideUs(); sp.edit().putLong("us", if (us > 0L) minOf(us, n) else n).putInt("us_v", v).apply() } catch (e: Throwable) {} finally { telMidiendo.set(false) }
+    }, "nexo-velocidad").apply { isDaemon = true }.start()
+    return us
 }
