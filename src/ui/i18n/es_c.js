@@ -77,6 +77,8 @@ export default {
   mv_c_listo: "Listo. {name} ya puede seguir en su teléfono.",
   mv_c_cancela: "{name} canceló: su cuenta no va a pasar a otro teléfono.",
   call_bt_video_off: "Señal débil: por ahora, solo voz",
+  call_bt_no_ves: "Señal débil: no ves a {name}, pero {name} sí te ve",
+  call_bt_no_te_ve: "Señal débil: {name} no te ve por ahora",
   fxp_np1: "Tu cuenta sigue en este teléfono, completa.",
   fxp_np2: "Para llevarla al nuevo sin la pregunta, recupérala en el teléfono nuevo con tus contactos, en persona.",
   fxp_prim: "Primero contesta la que tienes ahora.",

@@ -248,6 +248,8 @@ export default {
   mv_c_listo: "Fatto. {name} può continuare dal suo telefono.",
   mv_c_cancela: "{name} ha annullato: il suo account non passerà a un altro telefono.",
   call_bt_video_off: "Segnale debole: per ora solo voce",
+  call_bt_no_ves: "Segnale debole: non vedi {name}, ma {name} ti vede",
+  call_bt_no_te_ve: "Segnale debole: per ora {name} non ti vede",
   ps_1_t: "{name} è vicino: provate senza internet",
   ps_1: "Spegnete il Wi-Fi e i dati su tutti e due i telefoni.",
   ps_apagar: "Spegni internet",

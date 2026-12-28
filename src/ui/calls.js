@@ -233,8 +233,9 @@ export class Calls {
       if (self.call !== c || c.vbt) return;
       c.vbtJunta = M.juntaVideoBt(function(b) { self.stats.gotV = (self.stats.gotV || 0) + 1; c.btVistaAt = Date.now(); if (c.held || !c.media || !c.media.playVideo) return false; c.media.playVideo(b); }, function() { var h = Date.now(); if (!c.held && h - (c.vPideAt || 0) >= V_PIDE_MS) { c.vPideAt = h; self._sendPacket(new Uint8Array([1]), 'k'); } });
       c.vbt = M.crearVideoBt({ cap: function() { return self._btCap(c.btLink); }, envia: function(b) { return Promise.resolve(self._sendPacket(b, 'm')).then(function(r) { if (r && c.vozBt) c.vozBt.atraso(r.atraso, Date.now()); return r; }); }, // y al aviso de señal débil
-        camara: function() { var v = c.media && c.media.localVideo; return self.call === c && !c.held && !c.peerHeld && !c.cameraOff && !c.screen && v && v.readyState >= 2 && v.videoWidth ? v : null; },
-        cambia: function(no) { c.btNo = no; self._sendState(c); _emit(self._ev, self.state()); } });
+        camara: function() { var v = c.media && c.media.localVideo; return self.call === c && !c.held && !c.peerHeld && !c.cameraOff && !c.screen && !c.btNo && v && v.srcObject && v.readyState >= 2 && v.videoWidth ? (c.btVuelve && self._set({ btVuelve: false }), v) : null; },
+        cambia: function(no) { c.btNo = no; c.btVuelve = !no; if (c.media && c.media.reposa) c.media.reposa(no); self._sendState(c); // btVuelve: mi recuadro, cuando ya haya imagen
+          _emit(self._ev, self.state()); } });
     }).catch(function(e) { console.warn('[CALL] Video por Bluetooth: ' + (e && e.message)); }); }
     if (c.vbt) c.vbt.anda();
     return c.vbt || null;
@@ -963,7 +964,7 @@ export class Calls {
     if (c.startedAt) try { callPowerEnd(c, secs); } catch (e) {} // 3256
     if (c.gasto) console.log('[CALL] Datos de la llamada (' + secs + ' s): ' + gastoTexto(c.gasto)); // F-141
     if (c.vOrden) c.vOrden.cierra(); // F-232
-    if (c.vbt) c.vbt.para();
+    if (c.vbt) c.vbt.para(true);
     if (c.media && c.media.stop) { try { c.media.stop(); } catch (e) {} }
     self.lastEnded = { id: c.id, nx: c.nx, at: Date.now(), active: !!c.startedAt, video: !!c.video }; // #221: «Agregar» la pasa a grupo y el otro entra solo (3216: video)
     var br = self._br(), brEnd = br ? (br.ending ? 'me' : 'peer') : ''; // 3217

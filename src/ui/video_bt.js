@@ -10,8 +10,8 @@
 import { leeVoz, armaVoz, mezclaArma, SUELTA_MS, ESPERA_MAX_MS } from './voz_bt.js';
 
 export var NIVELES = [{ lado: 160, fps: 12, kbps: 44 }, { lado: 128, fps: 10, kbps: 20 }, { lado: 96, fps: 8, kbps: 9 }];
-export var MIN_FPS = 5, MIRA_MS = 1000, FLOJO_MS = 4000, VUELVE_MS = 8000, SUBE_MS = 5000;
-var NMIN = 2, NMAX = 6, APRIETA_MS = 60, MUCHO_MS = 150, CALMA_MS = 4000, CALMA_MAX_MS = 12000, CUPO_MIN = 0.125, CUPO_INI = 0.25, CUPO_PASO = 0.7, CEDE_MS = 300, CRECE_MS = 1000, ARRANCA_MS = 3000, CRECE_MAX_MS = 8000, DURA_MS = 30000, VUELVE_MAX_MS = 120000, TROZO = 6, KBPS_MAX = 80, USO = 0.75, INI = 1;
+export var MIN_FPS = 5, MIRA_MS = 1000, FLOJO_MS = 4000, VUELVE_MS = 4000, SUBE_MS = 5000;
+var NMIN = 2, NMAX = 6, APRIETA_MS = 60, MUCHO_MS = 150, CALMA_MS = 4000, CALMA_MAX_MS = 12000, CUPO_MIN = 0.125, CUPO_INI = 0.25, CUPO_PASO = 0.7, CEDE_MS = 300, CRECE_MS = 1000, ARRANCA_MS = 3000, CRECE_MAX_MS = 8000, DURA_MS = 12000, VUELVE_MAX_MS = 120000, TROZO = 6, KBPS_MAX = 80, USO = 0.75, INI = 1;
 
 /** o: { cap(): bytes que caben por escritura (0 = no se puede), envia(bytes): Promise de { atraso }, camara(): <video> con mi cámara o null, cambia(apagado) } */
 export function crearVideoBt(o) {
@@ -62,7 +62,7 @@ export function crearVideoBt(o) {
         malAt = now;
       } else if (cupo < 1 && !apagado) { // al empezar, de poco a más y deprisa: un enlace justo no arranca con la cola llena
         if (now - Math.max(malAt, cupoAt) >= (prueba ? 400 : calmaC)) { cupo = Math.min(1, Math.max(CUPO_MIN, cupo / CUPO_PASO)); cupoAt = now; }
-      } else if (n > NMIN) { if (now - Math.max(malAt, bajoAt) >= calma) { n -= 2; bajoAt = now; } } else if (now - malAt > CALMA_MAX_MS) { calma = CALMA_MS; calmaC = CRECE_MS; }
+      } else if (n > NMIN) { if (now - Math.max(malAt, bajoAt) >= (apagado ? 2000 : calma)) { n -= 2; bajoAt = now; } } else if (now - malAt > CALMA_MAX_MS) { calma = CALMA_MS; calmaC = CRECE_MS; }
       if (ms >= SUELTA_MS) noAntes = Math.max(noAntes, now + Math.min(ESPERA_MAX_MS, ms - MUCHO_MS));
     },
     /** Un paquete de voz del micrófono. true = va por aquí; false = no es de los que se juntan (que salga como siempre). */
@@ -87,14 +87,14 @@ export function crearVideoBt(o) {
     mira: function(now, con) {
       if (!miraAt) { miraAt = now; libre = 0; return; }
       var dt = now - miraAt; if (dt < MIRA_MS) return;
-      var k = libre * 8 / dt; kb = kb ? kb * 0.6 + k * 0.4 : k; libre = 0; miraAt = now;
+      var k = libre * 8 / dt; kb = kb && !apagado ? kb * 0.6 + k * 0.4 : k; libre = 0; miraAt = now;
       if (con && !habia) { salidas = []; t0 = now + ARRANCA_MS; noCabeDe = 0; } habia = con; // la primera es completa (varias escrituras) y el sitio empieza en poco: la cámara acaba de volver: sus imágenes se cuentan desde ahora
       if (me.escrituras === salieron && now - malAt > CRECE_MS) { cupo = Math.max(cupo, CUPO_MIN); if (apagado) kb = Math.max(kb, NIVELES[NIVELES.length - 1].kbps * 1.3 / USO); } salieron = me.escrituras; // nada que mandar (sin micrófono): nadie dice cómo va el enlace; que se pueda volver a probar
       while (salidas.length && now - salidas[0] > FLOJO_MS) salidas.shift();
       var u = kb * USO, antes = apagado, ult = NIVELES.length - 1;
       if (apagado) {
         if (u >= NIVELES[ult].kbps && n < NMAX) sitioDe = sitioDe || now; else sitioDe = 0;
-        if (sitioDe && now - sitioDe >= espera) { apagado = false; volvioAt = now; kb = NIVELES[ult].kbps / USO; cupo = CUPO_INI; prueba = true; nivel = ult; pideK = true; sitioDe = noCabeDe = cabeDe = 0; salidas = []; t0 = now + ARRANCA_MS; }
+        if (sitioDe && now - sitioDe >= (n === NMIN ? VUELVE_MS : espera)) { apagado = false; volvioAt = now; kb = NIVELES[ult].kbps / USO; cupo = CUPO_INI; prueba = true; nivel = ult; pideK = true; sitioDe = noCabeDe = cabeDe = 0; salidas = []; t0 = now + ARRANCA_MS; }
       } else {
         if (u < NIVELES[nivel].kbps * 0.85) noCabeDe = noCabeDe || now; else noCabeDe = 0;
         if (nivel > 0 && u >= NIVELES[nivel - 1].kbps * 1.1) cabeDe = cabeDe || now; else cabeDe = 0;
@@ -110,8 +110,9 @@ export function crearVideoBt(o) {
     /** Empieza (o sigue) por Bluetooth: cámara, codificador y reloj. */
     anda: function() { if (vivo) return; vivo = true; cupo = CUPO_INI; prueba = true; miraAt = 0; t0 = 0; habia = false; salidas = []; pideK = true; tic = setInterval(_reloj, 20); },
     /** La llamada ya va por otro camino, o terminó. Devuelve la voz que esperaba, para que salga por el nuevo. */
-    para: function() {
+    para: function(fin) { // fin: se colgó
       if (!vivo && !pend.length) return null;
+      if (apagado && !fin) { apagado = false; sitioDe = 0; nivel = NIVELES.length - 1; kb = 0; if (o.cambia) o.cambia(false); } // por el otro camino, la imagen de siempre
       vivo = false; clearInterval(tic); cola = []; cfg = '';
       try { if (enc && enc.state !== 'closed') enc.close(); } catch (e) {} enc = null;
       var r = pend.length ? armaVoz(fmt, ini, pend) : null; pend = []; fin = -1; return r;
