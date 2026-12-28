@@ -139,7 +139,7 @@ function _hardFinal(e) { var n = e && e.name; return n === 'NotFoundError' || n 
 function _stopAll(s) { try { s.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {} }
 
 // Ronda 2761: lo que este teléfono puede recibir (va en la oferta y en la respuesta; antes se anunciaba Opus siempre)
-export function callCodecs() { return Promise.all([_hasOpus(), chipPregunta()]).then(function(r) { return (r[0] ? 'opus2,opus,ulaw' : 'ulaw') + (r[1] ? ',h264' : '') + (typeof window.VideoDecoder === 'function' ? ',vcol' + (videoBtOn() && typeof window.VideoEncoder === 'function' ? ',vbt' : '') : ''); }); } // P1·F1a: opus2 = Opus con RED
+export function callCodecs() { return Promise.all([_hasOpus(), chipPregunta()]).then(function(r) { return (r[0] ? 'opus2,opus,ulaw' : 'ulaw') + (r[1] ? ',h264' : '') + (typeof window.VideoDecoder === 'function' ? ',vcol' + (r[0] && videoBtOn() && typeof window.VideoEncoder === 'function' ? ',vbt' : '') : ''); }); } // P1·F1a: opus2 = Opus con RED
 
 export function createCallMedia(opts) {
   var onPacket = opts.onPacket, peerCodecs = String(opts.codecs || 'ulaw');

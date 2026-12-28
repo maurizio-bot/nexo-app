@@ -19,7 +19,7 @@ import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino 
 import { createCallP2P } from './call_p2p.js';
 import { crearVozBt, videoBtOn, mezclaLee } from './voz_bt.js'; // la voz por un Bluetooth que no da para tanto
 import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo veo en miniatura
-import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto, crearOrden, crearGuarda, pideTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado; F-232
+import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto, crearOrden, crearGuarda, pideTexto, V_PIDE_MS } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado; F-232
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 import { corta } from './corta.js'; // F-167
 import { claveDiag, tocaDiag } from './call_ritmo.js'; // F-210: el diagnóstico, una tanda por minuto o cuando algo cambia
@@ -227,12 +227,12 @@ export class Calls {
   // La mezcla de esta llamada si ahora toca (Bluetooth, videollamada, el otro la entiende y cabe); null = como siempre
   _mezcla(c, link) {
     var self = this;
-    if (!c.video || c.held || self.lane !== 1 || !videoBtOn() || !/(^|,)vbt(,|$)/.test(String(c.peerCodecs || '')) || !(self._btCap(link) > 0)) return null;
+    if (!c.video || c.held || c.vbtNo || self.lane !== 1 || !videoBtOn() || !/(^|,)vbt(,|$)/.test(String(c.peerCodecs || '')) || !(self._btCap(link) > 0)) return null;
     c.btLink = link;
     if (!c.vbt && !c.vbtCarga) { c.vbtCarga = true; import('./video_bt.js').then(function(M) {
       if (self.call !== c) return;
       c.vbtJunta = M.juntaVideoBt(function(b) { self.stats.gotV = (self.stats.gotV || 0) + 1; c.btVistaAt = Date.now(); if (!c.held && c.media && c.media.playVideo) c.media.playVideo(b); }, function() { var h = Date.now(); if (h - (c.vPideAt || 0) >= V_PIDE_MS) { c.vPideAt = h; self._sendPacket(new Uint8Array([1]), 'k'); } });
-      c.vbt = M.crearVideoBt({ cap: function() { return self._btCap(c.btLink); }, envia: function(b) { return self._sendPacket(b, 'm'); },
+      c.vbt = M.crearVideoBt({ cap: function() { return self._btCap(c.btLink); }, envia: function(b) { return Promise.resolve(self._sendPacket(b, 'm')).then(function(r) { if (r && c.vozBt) c.vozBt.atraso(r.atraso, Date.now()); return r; }); }, // y al aviso de señal débil
         camara: function() { var v = c.media && c.media.localVideo; return self.call === c && !c.held && !c.cameraOff && !c.screen && v && v.readyState >= 2 && v.videoWidth ? v : null; },
         cambia: function(no) { c.btNo = no; self._sendState(c); _emit(self._ev, self.state()); } });
     }).catch(function(e) { console.warn('[CALL] Video por Bluetooth: ' + (e && e.message)); }); }
@@ -723,8 +723,8 @@ export class Calls {
     if (kind !== 'v') self._notaCamino(c, String(link)); // E4 (la imagen sigue a la voz; sola no cuenta)
     var porBt = !/^(lan|net|p2p):/.test(String(link)), vbt = porBt ? c.vozBt || (c.vozBt = crearVozBt()) : c.vozBt;
     if (kind === 'm' && !porBt) { var ml = mezclaLee(bytes); if (!ml || !ml.voz.length) return; bytes = ml.voz; kind = ''; ya = true; } // ya no va por Bluetooth: la voz que llevaba, sin perderla
-    var mez = !kind && porBt ? self._mezcla(c, link) : null; if (!kind && !porBt && c.vbt && c.vbt.activo()) { var rv = c.vbt.para(); if (rv) self._sendPacket(rv, '', true); }
-    if (mez) { var de = vbt.saca(); if (de) mez.voz(de, now); if (mez.voz(bytes, now)) return; }
+    var mez = !kind && porBt ? self._mezcla(c, link) : null; if (!kind && !mez && c.vbt && c.vbt.activo()) { var rv = c.vbt.para(); if (rv) self._sendPacket(rv, '', true); } // otro camino, en espera o ya sin sitio: la voz que llevaba, primero
+    if (mez) { var de = vbt.saca(); if (de) mez.voz(de, now); if (mez.voz(bytes, now)) return; if (bytes.length > 2) { c.vbtNo = true; mez.para(); } } // voz sin Opus: no se junta y ocupa todo; sin imagen
     if (!kind && porBt) { bytes = vbt.mete(bytes, now); if (!bytes) return; }
     else if (!kind && vbt && !ya) { vbt.sano(); var resto = vbt.saca(); if (resto) self._sendPacket(resto, '', true); } // cambió de camino: lo que esperaba, primero
     if (!c.netTrouble && /^(net|p2p):/.test(String(link))) c.netTrouble = true; // 3156: por internet: aguanta más un corte
