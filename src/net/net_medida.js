@@ -85,7 +85,7 @@ export function medidaNativa(txt) { try { var o = JSON.parse(txt); if (o && Arra
 
 // ===== Lo que se lee =====
 var NOM = { abrir: 'al abrir', volver: 'al volver a la app', caida: 'tras caerse', red: 'cambio de red', reparto: 'reparto', costo: 'cambio de costo', tor: 'cambio Tor', mudo: 'sin respuesta', rele: 'la cerró el relé o la red', // i18n-ok: diagnóstico
-  proceso: 'Android mató el proceso', app: 'paso a la app', nativo: 'paso al nativo', etiquetas: 'etiquetas nuevas', lotes: 'poco a poco', datos: 'por datos', fuera: 'relé quitado', oida: 'la oye el teléfono' }; // i18n-ok: diagnóstico
+  proceso: 'Android mató el proceso', app: 'paso a la app', nativo: 'paso al nativo', etiquetas: 'etiquetas nuevas', lotes: 'poco a poco', datos: 'por datos', fuera: 'relé quitado', oida: 'la oye el teléfono', guardada: 'etiquetas que faltaban' }; // i18n-ok: diagnóstico
 function dur(s) { s = Math.round(s); return s < 90 ? s + ' s' : s < 5400 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1).replace('.', ',') + ' h'; }
 function hora(s) { var x = new Date(s * 1000), p = function(n) { return ('0' + n).slice(-2); }; return p(x.getHours()) + ':' + p(x.getMinutes()) + ':' + p(x.getSeconds()); }
 function cuenta(l, de, n) { var o = {}; l.forEach(function(x) { o[de(x)] = (o[de(x)] || 0) + (n ? n(x) : 1); }); return Object.keys(o).sort(function(a, b) { return o[b] - o[a]; }).map(function(k) { return (NOM[k] || k) + ' ' + o[k]; }).join(', '); }
@@ -121,7 +121,8 @@ export function medidaLineas(ms, detalle) {
       var ds = u.t.map(function(x) { return x[1] - x[0]; }), fi = u.t.filter(function(x) { return x[4]; }), tarde = fi.reduce(function(s, x) { return s + (x[1] - x[2]); }, 0);
       out.push('  ' + u.q + ': ' + ds.length + ' conexiones' + (ds.length ? ', media ' + dur(ds.reduce(function(s, x) { return s + x; }, 0) / ds.length) + ', máx. ' + dur(Math.max.apply(null, ds)) : '') + // i18n-ok: diagnóstico
         (fi.length ? '; cortes: ' + cuenta(fi, function(x) { return x[4]; }) + ' (última señal ' + dur(tarde / fi.length) + ' antes)' : '') + // i18n-ok: diagnóstico
-        (u.a.length ? '; identificaciones ' + u.a.reduce(function(s, x) { return s + x[2]; }, 0) + ': ' + cuenta(u.a, function(x) { return x[3]; }, function(x) { return x[2]; }) : '')); // i18n-ok: diagnóstico
+        (u.a.length ? '; identificaciones ' + u.a.reduce(function(s, x) { return s + x[2]; }, 0) + ': ' + cuenta(u.a, function(x) { return x[3]; }, function(x) { return x[2]; }) : '') + // i18n-ok: diagnóstico
+        (function(n) { return n ? '; ' + n + ' vez(ces) siguió con la conexión que ya tenía, sin identificarse otra vez' : ''; })(u.t.filter(function(x) { return x[3] === 'guardada'; }).length)); // F-240 i18n-ok: diagnóstico
       u.l.slice(detalle ? -5 : -2).forEach(function(l) {
         var m = todas.filter(function(x) { return x[1] > l[1] - LIM_S && x[1] <= l[1]; });
         out.push('  ' + u.q + ' «too many auth» a las ' + hora(l[1]) + ': llevaba ' + m.reduce(function(s, x) { return s + x[2]; }, 0) + ' en 60 s (' + cuenta(m, function(x) { return x[3]; }, function(x) { return x[2]; }) + ')'); // i18n-ok: diagnóstico

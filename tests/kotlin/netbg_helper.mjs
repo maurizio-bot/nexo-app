@@ -228,6 +228,7 @@ if (mode === 'relay') {
   rl.on('line', (line) => {
     if (!line.trim()) return;
     if (line.trim() === 'STATS') { chain = chain.then(() => { say('STATS ' + JSON.stringify({ auths: relay.stats.auths, published: relay.stats.published, rejected: relay.stats.rejected, conns: relay.stats.conns, open: relay.wss.clients.size })); }); return; }
+    if (line.trim() === 'CORTA' || line.trim() === 'MUDA') { chain = chain.then(() => { if (line.trim() === 'MUDA') relay.muteAll(); else relay.dropAll(); say('HECHO'); }); return; } // F-240: corta las abiertas, o las deja calladas
     // 3192: la identidad real de este proceso (el emisor A de NetBgSinAppTest)
     if (line.trim() === 'PK') { chain = chain.then(async () => { const { pk } = await realNet(); say('PK ' + pk); }).catch((e) => say('ERROR ' + (e && e.message))); return; }
     if (/^\{"send"/.test(line.trim())) {

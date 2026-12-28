@@ -380,7 +380,7 @@ class NetBg(
         synchronized(lock) {
             this.repU = ru; this.repHist = rh
             // 3204: otra cuenta: lo pendiente de pedir a los relés soltados era de la anterior
-            if (me.lowercase() != this.me) { relays.values.forEach { it.olvida() }; gapsForApp.clear(); sincePiso = 0L; oido.otraCuenta(); atraso.otraCuenta() }
+            if (me.lowercase() != this.me) { relays.values.forEach { it.olvida(); it.descansa.tira() }; gapsForApp.clear(); sincePiso = 0L; oido.otraCuenta(); atraso.otraCuenta() }
             val nueva = oido.config(running, mg, entera, gtags.isNotEmpty(), at); val ya = HashSet(relays.keys); if (nueva) { relays.values.forEach { if (!running) it.olvida(); it.empieza() }; oido.tomaPerdidos().let { p -> synchronized(seen) { seen.removeAll(p) } } } else if (!contacts.map { it.nx }.containsAll(list.map { it.nx })) relays.values.forEach { it.toca() } // F-215: parada, las marcas de la app sustituyen a lo de configuraciones anteriores
             this.me = me.lowercase(); this.contacts = list
             this.known = known; this.reqOut = reqOut; this.reqSince = reqSince; this.gtags = gtags
@@ -393,7 +393,7 @@ class NetBg(
             relayUrls.forEach { if (WsClient.urlOk(it) && !relays.containsKey(it)) relays[it] = (old.remove(it) ?: NetBgRele(it)).also { r -> r.lo = false } }
             // fase 1: y los de reserva que la app solo escucha (la misma escucha en los dos), al final de la lista
             lo.forEach { if (WsClient.urlOk(it) && !relays.containsKey(it)) relays[it] = (old.remove(it) ?: NetBgRele(it)).also { r -> r.lo = true } }
-            old.values.forEach { val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "fuera"); ws?.close() }
+            old.values.forEach { val ws = it.ws; it.ws = null; it.sinVieja(); it.descansa.tira(); MedidaRed.cierra(it.url, "fuera"); ws?.close() }
             // F-25: hasta dónde los oyó la app. F-215: con la escucha en marcha, solo los relés nuevos (a los demás ya los lleva ella)
             relays.values.forEach { it.margen = oido.margen }; sb.forEach { (u, t) -> relays[u]?.let { if (t in 1 until this.since && (nueva || u !in ya)) { it.debe(t); it.base = t } } }
             una.forEach { relays[it]?.esUna() } // F-170: lo que la app sabe de cada relé
@@ -416,7 +416,7 @@ class NetBg(
         if (netType == "none" && type != "none" && type.isNotEmpty()) {
             synchronized(lock) { relays.values.forEach { it.fails = 0; it.retryAt = 0L }; if (running) lock.notifyAll() }
         }
-        netType = type
+        if (netType != type) NetBgDescansa.sueltaTodas(); netType = type
         val now = cellAfter(cell, type)
         if (now == cell) return
         cell = now
@@ -557,12 +557,12 @@ class NetBg(
     }
     @Synchronized fun stop() {
         if (!running) return
-        relevo = false; running = false; desde = 0L
+        val vuelve = relevo; relevo = false; running = false; desde = 0L
         // 3204: la conexión se suelta ANTES de cerrarla: su aviso de cierre ya no es de este relé (no cuenta como caída; ver connect). Y
         // lo pendiente de los relés soltados se olvida: escucha la app (con su propio orden de datos móviles) y, al volver a segundo plano,
         // se empieza desde lo último que ella vio (si no, se volverían a bajar y confirmar horas de mensajes que ella ya recibió)
         // 3205: …pero antes se le pasan a la app (drainGapsForApp → netBgDrain): lo que quedó solo en ellos se lo pide ella desde ahí
-        synchronized(lock) { lock.notifyAll(); oido.para(relays.values, since); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); ws?.close() } }; escucha.para(); MedidaRed.alParar()
+        synchronized(lock) { lock.notifyAll(); oido.para(relays.values, since); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; it.sinVieja(); MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); if (!vuelve || ws == null || !it.aDescansar(ws, SUB, System.currentTimeMillis())) ws?.close() } }; escucha.para(); MedidaRed.alParar()
         log("Internet en segundo plano: parado (la app vuelve a encargarse)")
     }; fun lastSeen() = since
 
@@ -635,7 +635,7 @@ class NetBg(
     }
     @Volatile private var cambios = 0
     /** F-86: lo de internet cambió de red sin que cambie la del teléfono (NetDatos): se cierra lo abierto y se abre ya por la nueva. */
-    fun reabre(solapa: Boolean = false) = synchronized(lock) { cambios++; relays.values.mapNotNull { r -> val sigue = solapa && running && r.ws?.open == true; if (!solapa && r.ws == null) r.sinVieja(); r.fails = 0; r.retryAt = 0L; r.ws?.also { MedidaRed.cierra(r.url, "red"); r.deja(since, sincePiso); if (!sigue) r.hereda(it); r.ws = null; r.authed = false; r.openedAt = 0L; r.closedAt = 0L }?.takeUnless { w -> if (sigue) r.releva(w) else r.sinVieja(); sigue } }.also { if (running) lock.notifyAll() } }.forEach { it.corta() }; fun hayRed() = OutboxRitmo.hayRed(netType) // F-100 (NetBgVida): callados = abiertas sin oír nada hace rato; rehace = soltar las que no contestan (se reabren ya)
+    fun reabre(solapa: Boolean = false) = synchronized(lock) { cambios++; NetBgDescansa.sueltaTodas(); relays.values.mapNotNull { r -> val sigue = solapa && running && r.ws?.open == true; if (!solapa && r.ws == null) r.sinVieja(); r.fails = 0; r.retryAt = 0L; r.ws?.also { MedidaRed.cierra(r.url, "red"); r.deja(since, sincePiso); if (!sigue) r.hereda(it); r.ws = null; r.authed = false; r.openedAt = 0L; r.closedAt = 0L }?.takeUnless { w -> if (sigue) r.releva(w) else r.sinVieja(); sigue } }.also { if (running) lock.notifyAll() } }.forEach { it.corta() }; fun hayRed() = OutboxRitmo.hayRed(netType) // F-100 (NetBgVida): callados = abiertas sin oír nada hace rato; rehace = soltar las que no contestan (se reabren ya)
     /** F-213: tras rehacer conexiones, no queda nada por oír ni por salir: cada relé entregó lo suyo (EOSE) o no vuelve a intentarse antes de [hasta]. */ internal fun alDia(hasta: Long): Boolean = synchronized(lock) { relays.values.any { it.alDia() } && relays.values.all { it.alDia() || (it.ws == null && it.retryAt > hasta) } } && quieto(); /** F-213: nada que este bucle tenga que mandar ya. */ internal fun quieto(): Boolean { val t = System.currentTimeMillis(); return spool?.debeAcuse() != true && outbox.nadaPorSubir(t) && !toques.toca(t) }; internal fun callados(ms: Long, t: Long): List<Pair<NetBgRele, WsClient>> = synchronized(lock) { relays.values.mapNotNull { r -> r.ws?.takeIf { it.open && t - it.vida > ms }?.let { Pair(r, it) } } }; internal fun rehace(m: List<Pair<NetBgRele, WsClient>>) { synchronized(lock) { m.forEach { (r, ws) -> if (r.ws === ws) { r.deja(since, sincePiso); r.suelta("rele"); r.alLado(ws, System.currentTimeMillis()); r.retryAt = r.authHasta(System.currentTimeMillis()); log("Relé ${r.url}: abierto pero sin contestar; se abre otra vez") } }; if (running) lock.notifyAll() }; m.forEach { (r, ws) -> if (r.vieja !== ws) ws.corta() } }
 
     // 3204: con datos móviles, un relé que no es de los 2 escuchados se suelta: se cierra su conexión (sin contar como caída: ya no es la
@@ -671,7 +671,7 @@ class NetBg(
 
     private fun connect(r: NetBgRele) {
         val c0 = cambios
-        try {
+        try { if (r.despierta(since, pubsFor(r.url) + synchronized(lock) { reqViejas })) { MedidaRed.abre(r.url, "guardada") { r.ws?.vida ?: 0L }; try { onRelayOpen?.invoke() } catch (e: Throwable) { }; if (auth(r) == 0) subscribe(r) else r.repide = r.porLotes; r.ws?.let { r.saca(it) }; return } // F-240
             r.conecta(since) // openedAt a 0: si se cierra sin llegar a abrir, no cuenta el tiempo de la conexión anterior
             // Decisión 13A: con «Usar Tor siempre», por el SOCKS de Tor; si aún no está listo se ESPERA (nunca directo)
             val via = try { TorRoute.route() } catch (e: TorRoute.WaitTor) {
@@ -680,7 +680,7 @@ class NetBg(
                 return
             }
             var self: WsClient? = null
-            val ws = WsClient(r.url, { onRelayText(r, it, self != null && r.vieja === self) }, { why ->
+            val ws = WsClient(r.url, { if (!r.descansa.oye(self, it)) onRelayText(r, it, self != null && r.vieja === self) }, { why ->
                 // 3204: una conexión que ya no es la de este relé (la cerramos nosotros: parar, soltarlo con datos, relé quitado) no es una
                 // caída: ni cuenta fallos ni retrasa el siguiente intento ni va al registro
                 self?.let { r.sinVieja(it) }; if (self == null || r.ws !== self) return@WsClient
@@ -690,7 +690,7 @@ class NetBg(
                 if (r.openedAt > 0 && running) r.closedAt = now // al pararse NetBg (vuelve la app) no cuenta como caída
                 r.fails = NetBgBackoff.failsAfterClose(r.fails, if (r.openedAt > 0) now - r.openedAt else 0L)
                 r.retryAt = now + NetBgBackoff.conJitter(NetBgBackoff.retryDelayMs(r.fails), Math.random()) // F6 r1: sin ráfaga
-                r.retryAt = maxOf(r.retryAt, r.authHasta(now)) // F-33: abrir es volver a identificarse
+                r.retryAt = maxOf(r.retryAt, r.authHasta(now)) /* F-33: abrir es volver a identificarse */; if (r.estabaMuerta()) { r.fails = 0; r.retryAt = r.authHasta(now); synchronized(lock) { lock.notifyAll() } } // F-240
                 if (running) log("Relé ${r.url}: $why" + (if (r.fails > 1) " (intento nº ${r.fails}: el siguiente en ${NetBgBackoff.retryDelayMs(r.fails) / 1000} s)" else ""))
                 // 3204: con datos móviles, el siguiente de la lista entra ya (sin esperar a la vuelta del bucle)
                 if (running && cell) synchronized(lock) { lock.notifyAll() }

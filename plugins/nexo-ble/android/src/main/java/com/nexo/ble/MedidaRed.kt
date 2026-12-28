@@ -26,9 +26,9 @@ object MedidaRed {
 
     /** Arranca la escucha: la app se la pasa (o no hay app): lo que se abra ahora es por eso. */
     @Synchronized fun inicio() { cerro.clear(); vivas.clear() }
-    @Synchronized fun abre(url: String, vida: () -> Long) {
+    @Synchronized fun abre(url: String, porque: String = "", vida: () -> Long) {
         val x = cerro[url]
-        val por = when { x == null -> "nativo"; x.second == "red" || redAt >= x.first - RED_S -> "red"; else -> "caida" }
+        val por = when { porque.isNotEmpty() -> porque; x == null -> "nativo"; x.second == "red" || redAt >= x.first - RED_S -> "red"; else -> "caida" }
         vivas[url] = Viva(rele(url), s(), por, vida)
     }
     /** Se cortó (si estaba abierta). por: rele, red, app, datos, fuera. */

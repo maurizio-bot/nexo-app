@@ -33,6 +33,7 @@ object TorRoute {
             try { if (on) File(dir, FILE).writeText("1") else File(dir, FILE).delete() } catch (e: Exception) { }
             antes != on
         }
+        if (otro) NetBgDescansa.sueltaTodas()
         if (otro) try { alCambiar?.invoke() } catch (e: Throwable) { }
     }
 

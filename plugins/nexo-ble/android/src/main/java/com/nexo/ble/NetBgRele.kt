@@ -73,6 +73,31 @@ internal class NetBgRele(val url: String) {
         if (gapSince < 0) { val b = minOf(since, ws?.vida ?: since); gapSince = maxOf(b - margen, minOf(if (base > 0) base else piso, b)) }
         gapConn = if (gapConn < 0) gapSince else minOf(gapConn, gapSince); gapAsked = false
     }
+    // F-240: con la app a la vista, la conexión ya identificada con cada etiqueta espera sin nada pedido (NetBgDescansa)
+    val descansa = NetBgDescansa(); @Volatile private var callaba = false
+    /** Se cortó porque, al despertarla, no contestaba: no es un relé que falla, se abre otra ya. */
+    fun estabaMuerta() = callaba.also { callaba = false }
+    /** La app vuelve: ¿se queda [w] esperando? Solo si de verdad ahorra firmas y no le falta nada por contestar. */
+    fun aDescansar(w: WsClient, sub: String, now: Long): Boolean {
+        if (!synchronized(this) { w.open && !w.ocupada && !una && !cerrada && !soloAceptadas && !porLotes && !repide && pend.isEmpty() && porEose == 0 && aceptadas.size >= NetBgDescansa.MINIMO && authHasta(now) == 0L }) return false
+        descansa.guarda(w, sub); return true
+    }
+    /** La app se oculta: true = la que descansaba vuelve a ser la de este relé, ya identificada; falta pedirle. [pubs] = lo que le puede tocar
+     *  (también mi buzón de solicitudes de días atrás, que es de todos los relés aunque hoy no se pida). */
+    fun despierta(since: Long, pubs: Collection<String>): Boolean {
+        val w = descansa.toma() ?: return false; val s = pubs.toSet()
+        synchronized(this) {
+            if (!una && reto.isNotEmpty() && s.containsAll(firmadas)) { // SEG-3: si sobra una de las firmadas, conexión nueva
+                if (gapSince < 0) gapSince = since
+                gapAsked = false; gapConn = gapSince; authed = true; repide = false; porLotes = false; cerrada = false
+                oyo = false; viejasPed = false; viejasOk = false; pedidas = emptySet(); alPedir = emptySet(); porEose = 0
+                openedAt = System.currentTimeMillis(); closedAt = 0L; ws = w
+                if (w.open) { callaba = false; NetBgDescansa.vigila(w, openedAt) { callaba = true }; return true }
+                ws = null
+            }
+        }
+        w.close(); return false
+    }
     @Synchronized fun conecta(since: Long) {
         if (gapSince < 0) gapSince = since
         gapAsked = false; gapConn = gapSince; authed = false; openedAt = 0L

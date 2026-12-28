@@ -41,6 +41,8 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   const { medidaLineas } = await importSrc('net/net_medida.js'), ay = medidaLineas(ayer.getTime()).join('\n');
   r.M5_proceso = /app: 1 conexiones, media 10 min.*cortes: Android mató el proceso 1/.test(ay) && /las dos partes a la vez 5 min/.test(ay) && /nativo: 1 conexiones, media 15 min.*\(última señal 2 min antes\); identificaciones 12: paso al nativo 12/.test(ay);
   r.M6_red_nativa = /Cambios de red: 1 \(Wi-Fi→datos 1\); la anterior duró: 3 min/.test(ay) && /antes -7:5000:5:-86:sí · después 0:20000/.test(medidaLineas(ayer.getTime(), true).join('\n'));
+  { const { medidaNativa } = await importSrc('net/net_medida.js'), t0 = Math.floor(ayer.getTime() / 1000), u = (n) => medidaNativa(JSON.stringify({ h: ['f240.test'], a: [[0, t0, 12, 'nativo']], l: [], r: [], k: [], c: Array.from({ length: n }, (_, j) => [0, t0 + j * 100, t0 + j * 100 + 50, t0 + j * 100 + 40, j ? 'guardada' : 'nativo', 'app']) })), l = () => medidaLineas(ayer.getTime()).join('\n');
+    u(3); r.M7_guardada = /nativo: 3 conexiones.*identificaciones 12: paso al nativo 12; 2 vez\(ces\) siguió con la conexión/.test(l()); u(1); r.M7_guardada = r.M7_guardada && !/siguió con la conexión/.test(l()); } // F-240
   const US = await importSrc('ui/usage_stats.js'), dia = US.usageDayKey(ayer.getTime()); w.localStorage.setItem('nexo_usage', JSON.stringify({ [dia]: { o: 1, s: 0, r: 0, d: 0, rd: 0, t: {}, c: [] } }));
   r.M7_resumen = /relés y red:\n/.test(US.usageSummaryText(dia) || '');
   r.sin_ids = !/nx[ab]000000/.test(bloque(H[0]) + bloque(H[1]) + ay);
