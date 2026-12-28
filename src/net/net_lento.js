@@ -8,7 +8,23 @@ export var SUBE_MAX_MS = 90000;
 var LADO_ABRE_MS = 15000, LADO_OYE_MS = 5000, LADO_MIRA_MS = 5000, LADO_MIDE_N = 30, LADO_MIDE_VALE_MS = 10000, LADO_MARGEN = 1.5, LADO_NO_MS = 15000, LADO_SORDO_MS = 3000, LADO_ATRAS_S = 120;
 export var LADO_ESPERA_MS = 2000; // lo que un texto espera, tras los 5 s, a que abra la conexión de al lado
 
+// F-243: un relé que ni abre ni falla. Medido en línea simulada, nueve a la vez, el último (p99): 3G 5 s, Tor 13, 2G 23, 2G mala 34. A los 20 s, si otro ya
+// abrió, cuenta como caído para la reserva SIN cerrarlo; a los 60 s se suelta y reintenta. Vueltas de 5 s y no reloj: con la app congelada no corren.
+var ABRE_CADA_MS = 5000, ABRE_RESERVA_N = 4, ABRE_SUELTA_N = 12;
+
 export const netLento = {
+  _abreTope(url, r, ws) {
+    var self = this, n = 0; clearTimeout(r.abreT);
+    r.abreT = setTimeout(function mira() {
+      if (r.ws !== ws || r.open || self.relays.get(url) !== r) return;
+      if (++n >= ABRE_SUELTA_N) {
+        console.log('[NET] Relé ' + _relayHost(url) + ': lleva ' + n * ABRE_CADA_MS / 1000 + ' s abriendo, lo suelto y reintento'); // i18n-ok: registro
+        var fin = ws.onclose; ws.onopen = ws.onmessage = ws.onclose = null; ws.onerror = function() {}; try { ws.close(); } catch (e) {} r.colgado = true; fin(); self._spareCheck(); return; // su cierre tardío ya no llega
+      }
+      if (n >= ABRE_RESERVA_N && !r.colgado && self._realOpenCount()) { r.colgado = true; self._spareCheck(); } // sin ninguno abierto es la red, no el relé
+      r.abreT = setTimeout(mira, ABRE_CADA_MS);
+    }, ABRE_CADA_MS);
+  },
   // F-102: con la bajada del teléfono OCUPADA (red muy lenta trayendo lo atrasado) la respuesta de un relé hace cola detrás: no prueba que esté mudo
   // ni que la conexión esté muerta. Mientras sigan entrando OCUPA_B bytes por ventana (de cualquier relé: la línea es una), se vuelve a mirar en
   // la siguiente en vez de decidir. En cuanto deja de entrar, o a OCUPA_MAX_MS del envío, se decide como siempre.
