@@ -8,6 +8,9 @@
 //  Z  teléfonos con Wi-Fi Aware que no se logran unir: el video chico va igual, y no se dice «Sin video»; pasar de voz a video también lo intenta
 //  D  señal floja (~17 escrituras por segundo): o 5 imágenes por segundo o más, o se apaga y se dice; la voz con menos de 0,6 s
 //  E  la señal se hunde: se apaga la imagen y se dice en los dos, y la voz sigue; al mejorar, la imagen vuelve sola
+//  U  (dueño 28-12) mientras mi imagen no sale, ni mi recuadro ni la cámara encendida; al volver a caber vuelven solos, de una vez; si la persona apagó la
+//     cámara, sigue apagada
+//  I  solo un sentido va mal: quien sí manda sigue viendo su recuadro
 //  W  videollamada por Wi-Fi que se queda en Bluetooth y vuelve: sigue la imagen, y al volver el Wi-Fi, la de siempre
 //  T  enlace que tarda según los bytes (la radio de verdad, no el simulador): con video, la voz no llega más tarde ni se suelta más que sola; donde no
 //     caben las dos cosas, se apaga la imagen y no vuelve a cada rato
@@ -23,15 +26,15 @@ const { importSrc } = require('./srcmod'), { callHarness, waitFor, clickRowNamed
 const buildDir = path.resolve(process.argv[2]), SALIDA = path.join(__dirname, 'last_logs_videobtchico.txt');
 
 const mide = (page) => page.evaluate(() => {
-  const bi = window.bleInterface, m = window.__m = { avisos: [], tx: {}, rx: {}, fotos: 0, ha: false, vistas: [], notas: [] };
+  const bi = window.bleInterface, m = window.__m = { pip: [], avisos: [], tx: {}, rx: {}, fotos: 0, ha: false, vistas: [], notas: [] };
   const b0 = bi._sendBinaryNative.bind(bi); bi._sendBinaryNative = function (l, h, d, a) { const p = JSON.parse(h); if (p.type === 'vf') m.tx[p.k + p.s] = Date.now(); return b0(l, h, d, a); };
   const s0 = bi._sendMessageNative.bind(bi); bi._sendMessageNative = function (l, tx, x) { if (typeof tx === 'string' && tx.indexOf('{"type":"vf"') === 0) { const p = JSON.parse(tx); m.tx[(p.k || 'a') + p.s] = Date.now(); if (p.k === 's') m.fotos++; } return s0(l, tx, x); };
   const f0 = bi.calls.onFrame.bind(bi.calls); bi.calls.onFrame = function (p, v, b) { const k = (p.k || 'a') + p.s; if (!m.rx[k]) m.rx[k] = Date.now(); return f0(p, v, b); };
   window.addEventListener('nexo:callAviso', (e) => m.avisos.push(String((e.detail || {}).texto)));
-  let g = 0; setInterval(() => { const c = bi.calls, n = c.stats.gotV || 0; for (; g < n; g++) m.vistas.push(Date.now()); if (n < g) g = n; if (c.call && c.call.btNo) m.ha = true;
+  let g = 0; setInterval(() => { const c = bi.calls, n = c.stats.gotV || 0; for (; g < n; g++) m.vistas.push(Date.now()); if (n < g) g = n; if (c.call && c.call.btNo) m.ha = true; const lv = document.querySelector('#nexo-call-screen .call-local-video.nc-pip, #nexo-call-screen .call-local-video.nc-full'), ve = !!lv && getComputedStyle(lv).visibility === 'visible'; if (lv && m.pip[m.pip.length - 1] !== ve) m.pip.push(ve);
     const t = Array.from(document.querySelectorAll('#nexo-call-screen *')).filter((e) => !e.children.length && e.offsetParent && /solo voz/.test(e.textContent)).map((e) => e.textContent).join('|'); if (t !== m.nota) { m.nota = t; m.notas.push([Date.now(), t]); } }, 20);
 });
-const lee = (page) => page.evaluate(() => { const c = window.bleInterface.calls, k = c.call; return Object.assign({ no: !!(k && k.btNo), lado: k && k.vbt ? k.vbt.lado() : 0, texto: k && k.vbt ? k.vbt.texto() : '', soltadas: ((k && k.vozBt && k.vozBt.soltadas) || 0) + ((k && k.vbt && k.vbt.soltadas) || 0), estado: k && k.state }, JSON.parse(JSON.stringify(window.__m))); });
+const lee = (page) => page.evaluate(() => { const c = window.bleInterface.calls, k = c.call; return Object.assign({ camara: k && k.media ? ((k.media.stats().video || {}).track) : '', no: !!(k && k.btNo), lado: k && k.vbt ? k.vbt.lado() : 0, texto: k && k.vbt ? k.vbt.texto() : '', soltadas: ((k && k.vozBt && k.vozBt.soltadas) || 0) + ((k && k.vbt && k.vbt.soltadas) || 0), estado: k && k.state }, JSON.parse(JSON.stringify(window.__m))); });
 const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : null; };
 // lo que mandó `de` y le llegó a `a` entre dos horas: la voz va en los 'm' y en los 'a'
 function sentido(de, a, t0, t9) {
@@ -56,7 +59,7 @@ async function caso(nombre, o, fn) {
 const dos = (v, f) => !!v && f(v.AB) && f(v.BA), corto = (v) => v && [v.AB, v.BA].map((x) => [x.img_s, x.lado, x.p95, x.max, x.perdidas, x.binario]);
 async function llama(X, out) { out.conecta_s = await X.H.call('A', 'B', { voice: false }); if (out.conecta_s === null) throw new Error('no conecta'); }
 
-const foto = async (X, n) => { if (process.env.SALIDA_FOTO) await X.H.P.A.screenshot({ path: path.join(process.env.SALIDA_FOTO, n + '.png') }); };
+const foto = async (X, n, q) => { if (process.env.SALIDA_FOTO) await X.H.P[q || 'A'].screenshot({ path: path.join(process.env.SALIDA_FOTO, n + '.png') }); };
 async function formato() {
   let V, M; try { V = await importSrc('ui/voz_bt.js'); M = await importSrc('ui/video_bt.js'); } catch (e) { return ['sin la pieza']; }
   if (!V.mezclaArma) return ['sin la pieza'];
@@ -143,6 +146,20 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
       out.otra = await X.H.P.A.evaluate(async () => { const bi = window.bleInterface, m = 'DE:AD:00:00:00:01', nx = bi.calls.call.nx; bi._remapDevice(m, nx, 'prueba'); bi._macToNexoId.set(m.toLowerCase(), nx); bi._macToNexoId.set(m, nx); try { const r = await bi._sendBinaryNative(m, '{"v":2,"type":"vf","c":"x","s":1,"k":"m"}', 'AAAA', true); return !!r.sent; } catch (e) { return e.code || e.message; } });
     }),
   ]);
+  const recuadro = (v) => v.pip[v.pip.length - 1];
+  const [u, i1] = await Promise.all([
+    caso('U', { ms: 25 }, async (X, out) => {
+      await llama(X, out); await sleep(6000); X.ms(160); const los = async () => [await lee(X.H.P.A), await lee(X.H.P.B)];
+      out.fuera = await waitFor(async () => (await los()).every((v) => v.no && !recuadro(v) && v.camara === 'no'), 30000); await sleep(3000); await foto(X, 'recuadro_fuera'); out.ella = (await los()).map((v) => [v.no, recuadro(v), v.camara]);
+      await X.H.P.B.evaluate(() => window.bleInterface.calls.camera(false)); X.ms(25);
+      out.vuelve = await waitFor(async () => { const v = await lee(X.H.P.A); return !v.no && recuadro(v) && v.camara === 'viva'; }, 60000); await sleep(3000); const t0 = Date.now(); await sleep(4000); out.v = await X.ve(t0, Date.now()); await foto(X, 'recuadro_vuelve'); await foto(X, 'recuadro_vuelve_otro', 'B');
+      const [a1, b1] = await los(); out.fin = [a1.pip, a1.camara, b1.no, recuadro(b1), b1.camara];
+    }),
+    caso('I', { ms: 25 }, async (X, out) => {
+      await llama(X, out); await sleep(6000); X.H.nat.B.opts.pace = [160, 160]; out.fuera = await waitFor(async () => (await lee(X.H.P.B)).no, 30000); await sleep(4000); const t0 = Date.now(); await sleep(4000); out.v = await X.ve(t0, Date.now());
+      await foto(X, 'un_sentido_quien_manda'); await foto(X, 'un_sentido_quien_no', 'B'); out.fin = [recuadro(out.v.A), out.v.A.camara, recuadro(out.v.B), out.v.B.camara];
+    }),
+  ]);
   const z = await caso('Z', { ms: 25, aware: true }, async (X, out) => { // solo, cuando acaban los demás
     const nx = X.H.id.B;
     await llama(X, out); await sleep(12000); const t0 = Date.now(); await sleep(6000); out.v = await X.ve(t0, Date.now()); out.sale = Object.keys(await X.H.P.A.evaluate(() => window.bleInterface.caminos.enlace.failUntil)).length; // lo intentó y no pudo
@@ -156,11 +173,13 @@ async function radios() { // reloj de mentira: dos minutos de llamada, con y sin
   r.E = !e.error && e.apaga_s !== null && e.vuelve_s !== null && dos(e.solo_voz, (x) => x.img_s === 0 && x.escrituras > 10 && x.perdidas <= 5) && e.solo_voz.A.fotos + e.solo_voz.B.fotos === 0;
   r.nota = e.nota; r.E = r.E && (e.nota || []).every((x) => x.split('|').every((y) => y.split('solo voz').length === 2)); // una vez en cada letrero (hay dos: el que se ve sin imagen y el de encima del video)
   r.W = !w.error && dos(w.bt, (x) => x.img_s >= 5 && x.perdidas <= 5) && w.vuelve_wifi_s !== null;
+  r.U = u.fuera !== null && u.vuelve !== null && !!u.v && u.v.AB.img_s >= 5 && JSON.stringify(u.fin) === '[[true,false,true],"viva",false,false,"no"]';
+  r.I = i1.fuera !== null && !!i1.v && i1.v.AB.img_s >= 5 && i1.v.BA.img_s === 0 && JSON.stringify(i1.fin) === '[true,"viva",false,"no"]';
   r.Z = z.sale > 0 && z.intenta > 0 && dos(z.v, (x) => x.img_s >= 5) && !z.v.A.avisos.length && !z.v.B.avisos.length;
   r.P = dos(p.v, (x) => x.perdidas <= 2) && dos(p0.v, () => true) && ['AB', 'BA'].every((k) => p.v[k].p95 <= p0.v[k].p95 + 150) && p.v.A.soltadas + p.v.B.soltadas <= p0.v.A.soltadas + p0.v.B.soltadas + 120; // la voz sola suelta de 60 a 184 según la corrida (enlace al límite); lo fino lo mira T, sin azar
   r.H = dos(h.v, (x) => x.img_s >= 5) && h.vuelve !== null && h.primera === 1 && h.otra === true;
-  r.medidas = { cod: b.cod, Z: [z.sale, z.intenta, z.v && z.v.A.avisos, corto(z.v)], H: [corto(h.v), h.vuelve, h.primera, h.otra], P: [corto(p.v), p.v && [p.v.A.soltadas, p.v.B.soltadas], 'sola', corto(p0.v), p0.v && [p0.v.A.soltadas, p0.v.B.soltadas]], B: corto(b.v), D: corto(d.v), D_no: d.v && [d.v.A.no, d.v.B.no], E: [e.apaga_s, e.vuelve_s, corto(e.solo_voz)], W: [corto(w.bt), w.vuelve_wifi_s], A: a.uno, M: m.uno };
-  r.errores = [a, b, d, e, w, m, p, h, z].flatMap((x) => [x.error].concat(x.errores)).filter(Boolean).slice(0, 4);
-  r.resultado = ['F', 'A', 'B', 'D', 'E', 'W', 'M', 'T', 'P', 'H', 'Z'].every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
+  r.medidas = { U: [u.fuera, u.ella, u.vuelve, u.fin], I: [i1.fuera, i1.fin, corto(i1.v)], cod: b.cod, Z: [z.sale, z.intenta, z.v && z.v.A.avisos, corto(z.v)], H: [corto(h.v), h.vuelve, h.primera, h.otra], P: [corto(p.v), p.v && [p.v.A.soltadas, p.v.B.soltadas], 'sola', corto(p0.v), p0.v && [p0.v.A.soltadas, p0.v.B.soltadas]], B: corto(b.v), D: corto(d.v), D_no: d.v && [d.v.A.no, d.v.B.no], E: [e.apaga_s, e.vuelve_s, corto(e.solo_voz)], W: [corto(w.bt), w.vuelve_wifi_s], A: a.uno, M: m.uno };
+  r.errores = [a, b, d, e, w, m, p, h, z, u, i1].flatMap((x) => [x.error].concat(x.errores)).filter(Boolean).slice(0, 4);
+  r.resultado = ['F', 'A', 'B', 'D', 'E', 'W', 'M', 'T', 'P', 'H', 'Z', 'U', 'I'].every((k) => r[k] === true) && !r.errores.length ? 'OK' : 'FALLO';
   console.log('VIDEOBTCHICO ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })();
