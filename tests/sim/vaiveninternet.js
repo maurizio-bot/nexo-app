@@ -62,16 +62,18 @@ const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wi
     if (await habla(i) !== null) r.V1_vueltas++;
   }
   r.V1_caidas = caidas(k1);
-  // V2: ya no manda nada; su nativo sigue avisando
+  // V2: ya no manda nada (con el ✓✓ de lo último llegado: si no, lo reenvía y se le oye de verdad); su nativo sigue avisando
+  await sleep(6000);
   W.reloj.saltar(100000); await avisoNativo(); W.reloj.saltar(60000);
   r.V2_aviso = await avisoNativo();
   r.V2_ido_s = await W.waitFor(() => !upAB() && !netA.canReach(B.id), 8000);
   // V3: vuelve y, al irse, su app no alcanza a decirlo
   B.setVis('visible');
   r.V3_vuelve = await W.waitFor(() => upAB() && deB().presV === true, 15000) !== null;
-  netB._presMeVoy = () => {}; B.setVis('hidden'); W.reloj.saltar(31000);
+  await sleep(6000); // lo que se dicen al volver, terminado
+  netB._presMeVoy = () => {}; B.setVis('hidden'); W.reloj.saltar(31000); const k3 = W.logs.length;
   r.V3_aviso = await avisoNativo();
-  r.V3_ido_s = await W.waitFor(() => !deB().up, 5000);
+  r.V3_ido_s = await W.waitFor(() => caidas(k3) >= 1, 5000);
 
   const ok = r.certificada && r.en_linea && r.V1_se_fue && r.V1_avisos === 4 && r.V1_vueltas === 4 && r.V1_caidas === 0 &&
     r.V2_aviso && r.V2_ido_s !== null && r.V3_vuelve && r.V3_aviso && r.V3_ido_s !== null;

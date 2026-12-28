@@ -706,7 +706,7 @@ CalidadLive.prototype._vigilarCamino = function(now) {
       // 07-12 (diag. automático Motorola 3239 13:03, Maurizio «net→ninguno»): dejó de estar en línea 5 s después de oírlo, por su aviso
       // «me voy» (puso su app detrás). No es un cambio de camino: su parte nativa sigue escuchando en los relés y lo que se le manda le
       // llega igual. La red lo sigue dando por ido (no se cambia nada del envío); solo el diagnóstico no lo cuenta, ni su vuelta al abrirla
-      if (pr && pr.presT && !pr.presV && pr.presT >= (pr.lastRx || 0)) {
+      if (pr && pr.presT && !pr.presV && (pr.presSe || pr.presT) >= (pr.lastRx || 0)) {
         console.log('[CAMINO] ' + nx + ' net→ninguno: puso su app detrás (aviso «me voy»; su parte nativa sigue escuchando): no es un cambio de camino'); // i18n-ok: registro
         v.c = c; v.ido = now; v.desde = now; return;
       }

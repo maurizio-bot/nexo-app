@@ -269,7 +269,7 @@ export class NetLink {
       // 3050: sin relés no está «en línea por internet». 06-12 (net_pres.js): su aviso «a la vista» cuenta como oírlo (sale cada 100 s: la
       // misma regla de 150 s de siempre); su aviso «me voy», posterior a lo último que oí, lo da por ido ya (como P3 de volverlinea: oculta
       // = la red no lo da en línea; si después contesta su nativo, vuelve)
-      var ido = p.presT && !p.presV && p.presT >= (p.lastRx || 0);
+      var ido = self.seFue(p);
       var rx0 = p.lastRx || 0, sil = now - rx0 - (rx0 && typeof self._deafMs === 'function' ? self._deafMs(rx0, now) : 0); // a0: sin mis ratos sin relés
       var up = sil < UP_MS && !ido && (self.online() || !!p.torUp), oidoR = self.oidoAhora(nx); // #64/F1 (#42): las gracias solo para quien se OYÓ por reloj real
       // 30-11 (diag. S24 29-11 noche: al volver a la app todos «fuera de internet» y 1 s después «en línea»): con la app oculta el JS no
