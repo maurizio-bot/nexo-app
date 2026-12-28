@@ -9,7 +9,7 @@
  * con la de 60 Hz, solo con la videollamada a la vista (nativo callHz: PluginPantalla.kt). Es una medida, no el arreglo.
  */
 export var CHIP_ON = false;
-function _chipOn() { return CHIP_ON || window.NEXO_CHIP === true; } // NEXO_CHIP: solo las pruebas
+export function chipOn() { return CHIP_ON || window.NEXO_CHIP === true; } // NEXO_CHIP: solo las pruebas
 export var TURNO_MS = 120000;
 var CALLA_MS = 2000, CORTE_MS = 1000, DEC_ERR_MAX = 3, PREGUNTA_MS = 1500;
 var LEE_MS = 10000, LEE_CARGANDO_MS = 60000, ASIENTA_MS = 8000;
@@ -27,7 +27,7 @@ export function chipPregunta() {
   var E = window.VideoEncoder, D = window.VideoDecoder;
   if (_pide && _de === E) return _pide;
   _de = E; _ok = false; _dice = 'este teléfono no tiene WebCodecs de vídeo'; // i18n-ok: diagnóstico
-  if (!_chipOn() || typeof E !== 'function' || typeof D !== 'function') return (_pide = Promise.resolve(false));
+  if (!chipOn() || typeof E !== 'function' || typeof D !== 'function') return (_pide = Promise.resolve(false));
   var una = function(C, cfg) { try { return Promise.resolve(C.isConfigSupported(cfg)).then(function(r) { return !!(r && r.supported); }).catch(function() { return false; }); } catch (e) { return Promise.resolve(false); } };
   var tope = null, reloj = new Promise(function(ok) { tope = setTimeout(function() { ok(null); }, PREGUNTA_MS); });
   var vp8 = { codec: 'vp8', hardwareAcceleration: 'prefer-hardware' };
@@ -144,7 +144,7 @@ export function crearChip(o) {
     /** Una lectura de la corriente cada LEE_MS como mucho. e: { chip, rx: -1 nada | 0 | 1, nivel, chico } */
     mide: function(now, e) {
       if (!o || !o.desde() || cerrado) return;
-      var pant = !_chipOn(), f = e.chip ? 1 : 0; // pant: se compara la pantalla (1 = 60 Hz), no el formato
+      var pant = !chipOn(), f = e.chip ? 1 : 0; // pant: se compara la pantalla (1 = 60 Hz), no el formato
       if (pant) {
         var pl = _pl(); if (!pl || typeof pl.callHz !== 'function') return;
         hz.camAt = now; arrancaHz();
@@ -178,7 +178,7 @@ export function crearChip(o) {
       var c = cond[mej] || [{ ms: 0, q: 0 }, { ms: 0, q: 0 }], gm = function(x) { return x.ms ? x.q / x.ms : 0; };
       var uno = function(x) { return x.ms ? Math.round(gm(x)) + ' mAh/h en ' + _n(x.ms / 60000, 1) + ' min' : 'sin medir'; };
       var tt = function(x) { if (!x.t.length) return '—'; var s = x.t.reduce(function(a, b) { return a + b; }, 0) / x.t.length; return (s > 0 ? '+' : '') + _n(s, 1); };
-      if (!_chipOn()) return 'Pantalla por turnos: 60 Hz ' + uno(c[1]) + ' · normal ' + uno(c[0]) + // i18n-ok: diagnóstico
+      if (!chipOn()) return 'Pantalla por turnos: 60 Hz ' + uno(c[1]) + ' · normal ' + uno(c[0]) + // i18n-ok: diagnóstico
         (c[0].ms && c[1].ms ? ' (a 60 Hz gasta ' + _n(Math.abs(gm(c[1]) / gm(c[0]) - 1) * 100, 1) + ' % ' + (gm(c[1]) < gm(c[0]) ? 'menos' : 'más') + '; ' + mej + ')' : '') +
         (hz.normal ? ' · normal = ' + hz.normal + ' Hz' : '') + (hz.no ? ' · el teléfono no la acepta: ' + hz.no : '') + (hz.sorda ? ' · pedida, siguió a ' + hz.sorda + ' Hz' : ''); // i18n-ok: diagnóstico
       F.forEach(function(x) { tot += x.img; });
@@ -191,7 +191,7 @@ export function crearChip(o) {
     },
     cierra: function() {
       if (cerrado || !o) return;
-      cierraTramo(); cerrado = true; var turnos = _chipOn() || !!hz.reloj; sueltaHz();
+      cierraTramo(); cerrado = true; var turnos = chipOn() || !!hz.reloj; sueltaHz();
       if (turnos && o.desde() && (F[0].img || F[1].img)) console.log('[CALL] ' + chip.texto()); // i18n-ok: registro
     }
   };

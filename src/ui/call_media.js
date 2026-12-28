@@ -39,10 +39,10 @@
  * cancelador de eco del teléfono podía no tenerla en cuenta. Con cascos o Bluetooth no se baja el micrófono (no hay eco).
  */
 import { createCapture } from './call_capture.js';
-import { crearVq, VQ_NIVELES } from './call_video_q.js'; // F20: calidad de vídeo por calor y atasco
+import { crearVq, VQ_NIVELES } from './call_video_q.js'; import { crearEscala } from './call_escala.js'; // F20: calidad de vídeo por calor y atasco · F-256
 import { CHICO_LADO } from './call_chico.js'; // F-141
 import { readPower } from './call_power.js';
-import { chipPregunta, chipEnc, chipDec, chipMedida, crearChip } from './call_chip.js'; // F-210: vídeo por el chip (H.264)
+import { chipPregunta, chipEnc, chipDec, chipMedida, crearChip, chipOn } from './call_chip.js'; // F-210: vídeo por el chip (H.264)
 import { videoBtOn } from './voz_bt.js'; import { crearCuadro, abreVp8 } from './call_cuadro.js'; // F-210: la imagen de la cámara, directa al codificador, con su color
 var VW = 320, VH = 240, FPS = 15;
 var VLONG = 480;                               // ronda 2772: lado largo de la imagen que se manda (la otra, según la cámara)
@@ -330,7 +330,7 @@ export function createCallMedia(opts) {
   }
   function openCamStream(f) {
     // Ronda 2772: sin recortes ni estirados del navegador (antes 320x240 "ideal": en vertical recortaba la imagen)
-    return gum({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: FPS }, facingMode: f, resizeMode: 'none' } }, 'Cámara ocupada').catch(function(e) {
+    return gum({ video: camPide({ facingMode: f }) }, 'Cámara ocupada').catch(function(e) {
       if (e && (e.name === 'OverconstrainedError' || e.name === 'ConstraintNotSatisfiedError')) return gum({ video: { facingMode: f } }, 'Cámara ocupada');
       throw e;
     });
@@ -498,7 +498,7 @@ export function createCallMedia(opts) {
   // VLONG (sin cámara aún, el de antes); el VP8 pide medidas pares
   // F-210: por chip, múltiplos de 16 (normal = true: el tamaño que llevaría en VP8, para los mismos kb/s)
   function sendSize(normal) {
-    var sw = localV && localV.videoWidth, sh = localV && localV.videoHeight, lim = VLONG;
+    var sw = localV && localV.videoWidth, sh = localV && localV.videoHeight, lim = Math.max(VLONG, vLado);
     if (screenOn && scrW && scrH) { sw = scrW; sh = scrH; lim = SCR_LONG; }
     if (!sw || !sh) return { w: VW, h: VH };
     if (vLado && !(screenOn && scrW && scrH)) lim = Math.min(lim, vLado); // F20: nivel 2 = 240
@@ -506,25 +506,24 @@ export function createCallMedia(opts) {
     var k = Math.min(1, lim / Math.max(sw, sh)), m16 = vChip && !normal && chipMedida(sw, sh, lim); if (m16) return m16;
     return { w: Math.max(2, Math.round(sw * k / 2) * 2), h: Math.max(2, Math.round(sh * k / 2) * 2) };
   }
-  var reposo = false, vChico = false, cuadro = crearCuadro(peerCodecs); // F-210: la imagen de la cámara, sin pasar por el lienzo
-  var vFps = FPS, vLado = 0; // F20: fps y lado largo del nivel de calidad de ahora
-  var vq = crearVq(function(n, que) { // F20: «degrada» / «recupera»: nuevo ritmo y codificador (con imagen completa); la voz no se toca
-    vFps = VQ_NIVELES[n].fps; vLado = VQ_NIVELES[n].lado;
-    console.log('[CALL] Vídeo: calidad ' + n + ' (' + que + '): ' + vFps + ' fps');
+  var reposo = false, vChico = false, cuadro = crearCuadro(peerCodecs), vFps = FPS, vLado = 0, vKb = 0; // F-210: la imagen de la cámara, sin pasar por el lienzo · F20: fps y lado largo del nivel de calidad de ahora
+  var vq = crearVq(function(n, que) { if (!esc.activa()) calidad(VQ_NIVELES[n], 'calidad ' + n + ' (' + que + '): ' + VQ_NIVELES[n].fps + ' fps'); }); // F20: «degrada» / «recupera»
+  var esc = crearEscala({ avisa: function(i) { if (opts.onTope) opts.onTope(i); }, cambia: function(c, txt) { calidad(c || VQ_NIVELES[vq.nivel()], txt); } }), lee = function() { return readPower().then(function(s) { esc.energia(s); return s; }); }; // F-256
+  function calidad(c, txt) { // nuevo ritmo y codificador (con imagen completa); la voz no se toca
+    vFps = vChico && esc.activa() ? Math.min(FPS, c.fps) : c.fps; vLado = c.lado; vKb = c.kbps; if (!vTimer && !venc) return; console.log('[CALL] Vídeo: ' + txt); camRitmo();
     if (vTimer) { clearInterval(vTimer); vTimer = setInterval(encodeTick, Math.round(1000 / vFps)); }
     if (vcanvas && !screenOn) { var sz = sendSize(); vcanvas.width = sz.w; vcanvas.height = sz.h; } // un solo codificador: el lado nuevo ya está puesto, encodeTick no rehace otro
-    if (venc && venc.state !== 'closed') makeEncoder();
-  });
-  function _vbitrate(w, h) { var kb = VQ_NIVELES[vq.nivel()].kbps; var n = Math.round(w * h * vFps * 0.16), b = kb || Math.max(300000, Math.min(600000, n)); return vChico && !screenOn ? Math.min(b, Math.max(80000, n)) : b; }
-
+    if (venc && venc.state !== 'closed') makeEncoder(); }
+  function camPide(f) { return Object.assign({ width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: Math.max(FPS, vFps) }, resizeMode: 'none' }, f); } function camRitmo() { var vt = stream && stream.getVideoTracks()[0]; try { if (vt && vt.applyConstraints) vt.applyConstraints(camPide()).catch(function() {}); } catch (e) {} } // F-256: la cámara, al mismo paso
+  function _vbitrate(w, h) { var kb = esc.activa() ? vKb : VQ_NIVELES[vq.nivel()].kbps; var n = Math.round(w * h * vFps * 0.16), b = kb || Math.max(300000, Math.min(600000, n)); return vChico && !screenOn ? Math.min(b, Math.max(80000, n)) : b; }
   var vencMadeAt = 0;
   function makeEncoder() {
-    vencMadeAt = Date.now(); chip.nuevoTx(); var h264 = vChip, cab = cuadro.empieza(h264) << 1;
+    vencMadeAt = Date.now(); esc.tx.limpia(); chip.nuevoTx(); var h264 = vChip, cab = cuadro.empieza(h264) << 1;
     try { if (venc && venc.state !== 'closed') venc.close(); } catch (e) {}
     var me = venc = new window.VideoEncoder({
       output: function(chunk) {
         var b = new Uint8Array(1 + chunk.byteLength); b[0] = (chunk.type === 'key' ? 1 : 0) + cab; chunk.copyTo(b.subarray(1));
-        vstats.sent++; vstats.bytes += b.length; if (b[0] & 1) vstats.keys++; chip.saleTx(h264, b.length);
+        if (me === venc) esc.tx.sale(Date.now()); vstats.sent++; vstats.bytes += b.length; if (b[0] & 1) vstats.keys++; chip.saleTx(h264, b.length);
         if (opts.onVideoPacket) opts.onVideoPacket(b);
       },
       error: function(e) { if (me === venc) { cuadro.falla(); if (h264) chip.fallaTx((e && e.message) || 'error'); vstats.encErr++; if (vstats.encErr <= 5) console.warn('[CALL] Vídeo (codificar): ' + (e && e.message) + ': se rehace'); } }
@@ -540,7 +539,8 @@ export function createCallMedia(opts) {
     if (stopped || (!camOn && !screenOn)) return;
     var qChip = !screenOn && chip.quiere(Date.now()); // F-210: toca cambiar de formato (turno, fallo del chip, pantalla): codificador nuevo, con una completa
     if (qChip !== vChip) { vChip = qChip; if (vcanvas) { var zc = sendSize(); vcanvas.width = zc.w; vcanvas.height = zc.h; } makeEncoder(); return; }
-    vq.tick(Date.now(), !!(venc && venc.encodeQueueSize > 3)); vq.sondear(Date.now(), readPower); // F20
+    vq.tick(Date.now(), !!(venc && venc.encodeQueueSize > 3)); vq.sondear(Date.now(), lee); // F20
+    esc.tick(Date.now(), !chipOn() && !screenOn && typeof opts.sube === 'function' ? opts.sube() : null, { cola: !!(venc && venc.encodeQueueSize > 3), quieta: vChico }); // F-256
     if (!venc || venc.state === 'closed') { if (Date.now() - vencMadeAt > 1000) makeEncoder(); return; } // ronda 2769: falló: uno nuevo (como mucho uno por segundo)
     if (screenOn) { if (wantSlides()) slideTick(); else encodeScreen(); return; }
     if (wantCamSlides()) { camSlideTick(); return; } // por relés o Bluetooth: la cámara en imágenes pequeñas
@@ -553,7 +553,7 @@ export function createCallMedia(opts) {
     var f = null;
     try {
       f = cuadro.toma(localV, vcanvas, vctx, Math.round(vN * 1e6 / vFps), vChip); if (cuadro.cambia()) { f.close(); makeEncoder(); return; } if (vChip) chip.entraTx(Date.now());
-      venc.encode(f, { keyFrame: forceKey || vN % (vFps * 5) === 0 }); vN++; forceKey = false; // ronda 2772: completa cada 5 s
+      esc.tx.entra(Date.now()); venc.encode(f, { keyFrame: forceKey || vN % (vFps * 5) === 0 }); vN++; forceKey = false; // ronda 2772: completa cada 5 s
       lastFrameAt = Date.now(); vstats.frames++;
     } catch (e) { cuadro.falla(); }
     try { if (f) f.close(); } catch (e) {}
@@ -662,7 +662,7 @@ export function createCallMedia(opts) {
     });
   }
 
-  function resetDecoder() { try { if (vdec && vdec.state !== 'closed') vdec.close(); } catch (e) {} vdec = null; vGotKey = false; chip.saleRx(); }
+  function resetDecoder() { esc.rx.limpia(); try { if (vdec && vdec.state !== 'closed') vdec.close(); } catch (e) {} vdec = null; vGotKey = false; chip.saleRx(); }
   function needKey(why) {
     var now = Date.now();
     if (now - lastKeyReq < KEY_REQ_MS) return;
@@ -776,22 +776,22 @@ export function createCallMedia(opts) {
               if (fw && fh && (c.width !== fw || c.height !== fh)) { c.width = fw; c.height = fh; }
               rctx.drawImage(frame, 0, 0, c.width, c.height);
             } catch (e) {}
-            frame.close(); vstats.decoded++; lastDecodedAt = Date.now(); if (fmt) chip.saleRx();
+            frame.close(); vstats.decoded++; lastDecodedAt = Date.now(); if (d === vdec) { /* F-256 */ esc.rx.sale(lastDecodedAt); esc.recibe(lastDecodedAt, Math.max(fw || 0, fh || 0), d.decodeQueueSize || 0); } if (fmt) chip.saleRx();
           },
           error: function(e) { if (d !== vdec) return; vstats.decErr++; console.warn('[CALL] Vídeo (recibir): ' + (e && e.message) + ': se rehace'); if (fmt) chip.fallaRx((e && e.message) || 'error'); resetDecoder(); needKey('fallo al decodificar'); }
         });
         try { vdec.configure(fmt ? chipDec() : abreVp8(cab)); } catch (e) { if (!fmt) throw e; chip.fallaRx((e && e.message) || 'no arranca', true); resetDecoder(); return; } // i18n-ok: registro
       }
       if (key) vGotKey = true;
-      if (fmt) chip.entraRx(now);
+      if (fmt) chip.entraRx(now); esc.rx.entra(now);
       try { vdec.decode(new window.EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: Math.round(vIn++ * 1e6 / FPS), data: bytes.subarray(1) })); }
       catch (e) { if (fmt) chip.fallaRx((e && e.message) || 'error'); resetDecoder(); needKey('fallo al decodificar'); }
     },
     // Ronda 2769: el otro no tiene imagen: la siguiente que sale es completa
     requestKey: function() { forceKey = true; },
-    sinChip: function() { chip.delOtro(); }, // F-210: el otro no puede con H.264
+    sinChip: function() { chip.delOtro(); }, topeOtro: function(i) { esc.delOtro(i); }, // F-210: el otro no puede con H.264 · F-256: ni con más que esto
     // F-141: quien me ve me tiene en miniatura (imagen más pequeña) o ya no (entera, con una completa); encodeTick rehace el codificador
-    achica: function(on) { on = !!on; if (on === vChico) return; vChico = on; forceKey = true; console.log('[CALL] Vídeo: ' + (on ? 'me ven en miniatura, imagen pequeña' : 'me ven grande, imagen entera')); }, // i18n-ok: registro
+    achica: function(on) { on = !!on; if (on === vChico) return; vChico = on; forceKey = true; if (esc.activa()) calidad(esc.ahora(), 'miniatura ' + (on ? 'sí' : 'no')); console.log('[CALL] Vídeo: ' + (on ? 'me ven en miniatura, imagen pequeña' : 'me ven grande, imagen entera')); }, // i18n-ok: registro
     // 3152: la llamada saliente abre micrófono y cámara al LLAMAR (antes de saber qué recibe el otro): al contestar, μ-law si el
     // otro no tiene Opus (lo de antes de contestar no salió)
     setPeerCodecs: function(co) {

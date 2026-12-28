@@ -53,7 +53,7 @@ const { importSrc } = require('./srcmod');
   await new Promise((s) => setTimeout(s, 5)); a.q.tick(30001, false);
   ok('V7c_falla_no_bloquea_y_luego_lee', m2 === 1 && a.q.nivel() === 1, [m2, a.q.nivel()]);
   const src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'src', 'ui', 'call_media.js'), 'utf8');
-  ok('V8_call_media_lo_usa', /vq\.tick\(Date\.now\(\)/.test(src) && /vq\.sondear\(Date\.now\(\), readPower\)/.test(src) && /framerate: vFps/.test(src) && /VQ_NIVELES\[vq\.nivel\(\)\]\.kbps/.test(src) && /un solo codificador/.test(src) && src.split('\n').length <= 1000);
+  ok('V8_call_media_lo_usa', /vq\.tick\(Date\.now\(\)/.test(src) && /vq\.sondear\(Date\.now\(\), lee\)/.test(src) && /lee = function\(\) \{ return readPower\(\)/.test(src) && /framerate: vFps/.test(src) && /VQ_NIVELES\[vq\.nivel\(\)\]\.kbps/.test(src) && /un solo codificador/.test(src) && src.split('\n').length <= 1000);
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('F20VQ ' + JSON.stringify(r)); process.exit(fallos.length ? 1 : 0);
 })();
