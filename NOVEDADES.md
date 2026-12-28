@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Contesta desde la notificación: tu respuesta sale en ese momento, sin abrir la app. Ábrela una vez después de actualizar.
+- Un mensaje que se quedaba sin entregar aunque los dos tuvieran internet ahora se manda de nuevo y llega.
+</es-419>
+<it-IT>
+- Rispondi dalla notifica: la risposta parte subito, senza aprire l’app. Aprila una volta dopo l’aggiornamento.
+- Un messaggio che restava non consegnato anche con internet su entrambi i telefoni ora viene rinviato e arriva.
+</it-IT>
+<en-US>
+- Reply from the notification: your answer goes out right away, without opening the app. Open it once after updating.
+- A message that stayed undelivered even with both phones online is now sent again and arrives.
+</en-US>
+<pt-BR>
+- Responda pela notificação: sua resposta sai na hora, sem abrir o app. Abra-o uma vez depois de atualizar.
+- Uma mensagem que ficava sem ser entregue mesmo com internet nos dois celulares agora é reenviada e chega.
+</pt-BR>
+<fr-FR>
+- Réponds depuis la notification : ta réponse part aussitôt, sans ouvrir l’app. Ouvre-la une fois après la mise à jour.
+- Un message qui restait non remis alors que les deux téléphones avaient internet est maintenant renvoyé et arrive.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3974 (F-228 y F-232; 28-12-2026)
+<es-419>
 - En un grupo, a quien invitaste y todavía no acepta le sale «Invitación enviada», y puedes cancelarla.
 - En la videollamada la imagen se para menos cuando la conexión falla un momento.
 </es-419>
@@ -33,9 +58,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Dans un groupe, les personnes invitées qui n’ont pas encore accepté affichent « Invitation envoyée », et tu peux l’annuler.
 - En appel vidéo, l’image se fige moins quand la connexion faiblit un instant.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3968 (F-229 y F-231; 27-12-2026)
 <es-419>
