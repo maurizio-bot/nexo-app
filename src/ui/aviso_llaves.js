@@ -69,10 +69,10 @@ export async function reponeLlaves() {
   finally { _corre = false; if (_otra) reponeLlaves(); }
 }
 
-/** Al arrancar (ya todo leído) y cada vez que la app se oculta, que es cuando pueden hacer falta. */
+/** Un poco después de arrancar (lo llama aviso_botones.js) y cada vez que la app se oculta, que es cuando pueden hacer falta. */
 export function avisoLlavesInstala() {
   document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') reponeLlaves(); });
   // bloqueado, eliminado o con otra clave: las suyas se borran del teléfono ya, no la próxima vez que la app se oculte
   ['nexo:block', 'nexo:ble:contactRemoved', 'nexo:e2e:key'].forEach(function(n) { window.addEventListener(n, function() { if (!_t) _t = setTimeout(function() { _t = null; reponeLlaves(); }, 400); }); });
-  setTimeout(reponeLlaves, 3000);
+  reponeLlaves();
 }

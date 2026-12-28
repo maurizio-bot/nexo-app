@@ -5,7 +5,6 @@
  */
 import { mandaUna, programadoPuede, programadoSinSalir } from './programados.js';
 import { textoDeGrupo } from './menciones.js';
-import { avisoLlavesInstala, reponeLlaves } from './aviso_llaves.js'; // F-233
 import { setMutedHasta } from './chat_mute.js';
 import { vaultLoadContacts, vaultFindContactByNexoId } from '../vault/vault_manager.js';
 
@@ -34,6 +33,9 @@ async function _responde(x) {
   return mandaUna({ cid: cid, t: t, p: x.t, sid: x.id });
 }
 
+// F-233: en su trozo aparte, después de abrir: no hace falta para ver la lista (tope de 600 módulos al abrir, abreligero.js). Sin él, lo contestado sale al abrir la app
+function _llaves(que) { import(/* webpackChunkName: "aviso-llaves" */ './aviso_llaves.js').then(function(m) { m[que](); }).catch(function(e) { console.warn('[AVISO] Llaves para contestar sin la app: ' + (e && e.name)); }); } // i18n-ok: registro
+
 /** Recoge lo tocado y lo atiende en orden. Lo que falle sigue en el teléfono y se vuelve a intentar. */
 export async function repasaAvisoBotones() {
   var p = _pl();
@@ -55,7 +57,7 @@ export async function repasaAvisoBotones() {
       await p.avisoBotones(ok === 'sin' ? { sinChat: [x.id] } : ok === 'no' ? { noSalen: [x.id] } : { hechas: [x.id] });
       console.log('[AVISO] ' + x.id + (ok !== true ? ' escrito en el aviso no puede salir' : ' contestado desde el aviso')); // i18n-ok: registro
     }
-    if (sola) reponeLlaves(); // el teléfono gastó llaves
+    if (sola) _llaves('reponeLlaves'); // el teléfono gastó llaves
   } catch (e) { falta = true; console.warn('[AVISO] sin recoger: ' + (e && e.name)); } finally { _corre = false; } // i18n-ok: registro
   if (_otra) { repasaAvisoBotones(); return; }
   _fallos = falta ? _fallos + 1 : 0;
@@ -68,5 +70,5 @@ export function avisoBotonesInstala(listo) {
   if (!p) return;
   try { p.addListener('onAvisoBoton', function() { repasaAvisoBotones(); }); } catch (e) {}
   document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') repasaAvisoBotones(); });
-  Promise.resolve(listo).catch(function() {}).then(function() { _listo = true; repasaAvisoBotones(); avisoLlavesInstala(); });
+  Promise.resolve(listo).catch(function() {}).then(function() { _listo = true; repasaAvisoBotones(); setTimeout(function() { _llaves('avisoLlavesInstala'); }, 3000); });
 }
