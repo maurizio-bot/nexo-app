@@ -55,6 +55,12 @@ class PorPuenteTest {
         MutedChats.set(emptyMap(), setOf(el)); llega(sobre())
         assertEquals(0, buzon.size()); assertTrue(de("type", "rk").isEmpty()); assertTrue(notes.isEmpty())
     }
+    // Lo que pasa por el aire lo puede repetir cualquiera, y la hora y el número del sobre no van sellados
+    @Test fun repetido_seConfirmaOtraVez_peroSeGuardaUnaSola() {
+        repeat(5) { llega(sobre(), "p$it"); llega(texto().put("ts", it).put("seq", it), "p$it") }
+        assertEquals(2, buzon.size()); assertEquals(10, de("type", "rk").size, "el puente que lo repite también lo suelta")
+    }
+    @Test fun buzonLleno_yLuegoConSitio_seGuarda() { lleno = true; llega(sobre()); lleno = false; llega(sobre()); assertEquals(1, buzon.size()) }
     @Test fun buzonLleno_sinConfirmar() { lleno = true; llega(sobre()); assertTrue(sent.isEmpty()) }
 
     private fun texto(id: String = "msg1798320874448abc"): JSONObject {

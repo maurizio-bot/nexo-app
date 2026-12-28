@@ -201,7 +201,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
             }
             BgInbox.Kind.RECEIPT -> sink.store(link, json)
             BgInbox.Kind.NOTIFY_ONLY -> {
-                val entero = info.enteroPorPuente(sello) && sink.store(link, json) // F-248
+                val entero = info.enteroPorPuente(sello) && SobreOculto.guardaUna(info, json) { sink.store(link, json) } // F-248
                 if (entero) { received++; sink.log("INFO", "llega por un puente sin la app: mensaje de ${info.from} (msgId ${info.msgId})"); ack(link, info) }
                 if (!info.quiet) sink.notify(info, !entero)
             }

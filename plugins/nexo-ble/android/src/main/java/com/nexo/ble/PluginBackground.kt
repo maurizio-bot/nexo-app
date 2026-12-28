@@ -224,7 +224,7 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String): Boolea
         }
         BgInbox.Kind.RECEIPT -> inbox().add(deviceId, json)
         BgInbox.Kind.NOTIFY_ONLY -> { if (info.what == "call") callVia(info, deviceId.takeIf { lan == null }, lan)
-            val ya = info.enteroPorPuente(sealGood(json, info)) && inbox().add(deviceId, json); if (ya) sendDeliveredAck(deviceId, info) // F-248
+            val ya = info.enteroPorPuente(sealGood(json, info)) && SobreOculto.guardaUna(info, json) { inbox().add(deviceId, json) }; if (ya) sendDeliveredAck(deviceId, info) // F-248
             if (ya && !info.call) { if (!info.quiet) notifyMessage(ctx, info) } else notifyOnly(ctx, info)
             ya && !info.call }
         BgInbox.Kind.IGNORE -> !trozo && !TrozosBt.parece(json)

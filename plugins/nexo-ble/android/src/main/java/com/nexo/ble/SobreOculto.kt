@@ -46,6 +46,15 @@ object SobreOculto {
         } catch (e: Exception) { }
         return ""
     }
+    private val enBuzon = LinkedHashSet<String>()
+    /** Al buzón, una vez: repetido por el aire (cualquiera puede; ni la hora ni el número van sellados) solo se vuelve a contestar. false = no quedó guardado. */
+    fun guardaUna(info: BgInbox.Info, json: String, guarda: () -> Boolean): Boolean = synchronized(enBuzon) {
+        val k = try { val o = JSONObject(json); "${info.msgId}|${o.optString("sh")}|${SelloMarcas.campos(o, info.from, "")}" } catch (e: Exception) { return guarda() }
+        if (k in enBuzon) return true
+        if (!guarda()) return false
+        enBuzon.add(k); if (enBuzon.size > 500) enBuzon.remove(enBuzon.first())
+        true
+    }
     /**
      * Lo que se contesta, ya en disco, por el enlace que lo trajo: «lo tengo» (rk; de lo que va en trozos ya lo dice su confirmación final) y, si el
      * puente ya ve de quién es, la ✓✓ firmada para que se la lleve. Con el remitente oculto la ✓✓ la da la app al abrirse, sellada.
@@ -86,7 +95,7 @@ object SobreOculto {
         while (oidas.size > 500) oidas.remove(oidas.keys.first())
         return now - t >= MISMO_MS
     }
-    fun olvida() { synchronized(this) { claves.clear(); miembros = emptyMap(); leidas = false; dadas = false; cuenta++; oidas.clear() }; llamadas.clear(); avisos.clear() }
+    fun olvida() { synchronized(this) { claves.clear(); miembros = emptyMap(); leidas = false; dadas = false; cuenta++; oidas.clear() }; synchronized(enBuzon) { enBuzon.clear() }; llamadas.clear(); avisos.clear() }
 
     /** Lo que se hace con algo sin sello: una llamada solo suena si aún puede ser de un contacto con la versión anterior y el freno deja. */
     fun sinSello(info: BgInbox.Info): BgInbox.Info =
