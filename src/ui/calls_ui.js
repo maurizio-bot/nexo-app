@@ -353,7 +353,7 @@ function _screen() {
   bindCallGestures(el, {
     miniOpen: miniOpen, autoHide: _autoHide,
     isLive: function(e) { return e.classList.contains('nc-live'); },
-    target: function() { var c = _calls(), v = c && typeof c.videoViews === 'function' ? c.videoViews() : null, r = v && v.remote; return r && r.classList.contains('nc-full') && r.parentNode === el && !el.classList.contains('nc-bt') ? r : null; },
+    target: function() { var c = _calls(), v = c && typeof c.videoViews === 'function' ? c.videoViews() : null, r = v && v.remote; return r && r.parentNode === el && r.matches('#nexo-call-screen:not(.nc-bt) > .nc-full') ? r : null; },
     toggleFill: function(e) { _fit.user = e.classList.contains('nc-fill') ? 'fit' : 'fill'; e.classList.toggle('nc-fill', _fit.user === 'fill'); }
   });
   document.body.appendChild(el);
