@@ -106,8 +106,8 @@ const online = (p) => p.win.bleInterface.net.online();
   const rb = B.win.bleInterface.relay; let porNet = true; rb._advertise = () => {};
   const anuncia = () => { const dev = rb.neighbors.get(idA); if (dev && B.win.bleInterface) rb.ble._sendMessageNative(dev, JSON.stringify({ v: 1, type: 'rt', from: idB, r: { [idC]: 1 }, d: [], i: porNet ? [idC] : [], ts: Date.now() }), null).catch(() => {}); };
   const reloj = setInterval(anuncia, 1500);
-  corta(C);
-  if (await waitFor(() => !a.net.canReach(idC) && !rel.neighbors.has(idC), 120000) === null) return fin('A no ve a C fuera');
+  corta(C); await sleep(1500); { const p = a.net.peers.get(idC); p.lastRx = Date.now() - 200000; a.net.tick(); } // 150 s sin oírlo (net_link_shared UP_MS), sin esperarlos aquí
+  if (await waitFor(() => !a.net.canReach(idC) && !rel.neighbors.has(idC), 20000) === null) return fin('A no ve a C fuera');
   const ruta = () => rel.routes.get(idC);
   ok.K1_conoce_la_ruta = (await waitFor(() => ruta() && ruta().via === idB && ruta().net === true, 20000)) !== null && a.net.online() && a.net.mailboxOk(idC);
   const desde = logs.length;
