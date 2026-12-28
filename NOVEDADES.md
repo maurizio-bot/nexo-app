@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Con la app detrás gasta menos datos y batería: ya no escuchan a la vez la app y el teléfono.
+- Abre más ligera: varias pantallas se cargan solo cuando las tocas.
+</es-419>
+<it-IT>
+- Con l’app in secondo piano consuma meno dati e batteria: l’app e il telefono non ascoltano più insieme.
+- Si apre più leggera: diverse schermate si caricano solo quando le tocchi.
+</it-IT>
+<en-US>
+- In the background it uses less data and battery: the app and the phone no longer listen at the same time.
+- It opens lighter: several screens load only when you tap them.
+</en-US>
+<pt-BR>
+- Em segundo plano gasta menos dados e bateria: o app e o telefone não escutam mais ao mesmo tempo.
+- Abre mais leve: várias telas só carregam quando você toca nelas.
+</pt-BR>
+<fr-FR>
+- En arrière-plan, elle utilise moins de données et de batterie : l’app et le téléphone n’écoutent plus en même temps.
+- Elle s’ouvre plus légère : plusieurs écrans ne se chargent que quand tu les touches.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3978 (F-236, F-234, F-235 y resto de F-230; 28-12-2026)
+<es-419>
 - La conexión por internet con tus contactos ya no aparece y desaparece cuando el otro tiene la app detrás.
 - En las videollamadas de grupo la imagen también se para menos.
 </es-419>
@@ -33,9 +58,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - La connexion Internet avec tes contacts ne va et vient plus quand l’autre a l’app en arrière-plan.
 - L’image se fige moins aussi dans les appels vidéo de groupe.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3976 (F-230 y F-233; 28-12-2026)
 <es-419>
