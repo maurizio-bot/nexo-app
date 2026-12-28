@@ -919,8 +919,6 @@ export default {
   media_saved_ok_video: "Video imehifadhiwa kwenye Matunzio yako (folda ya Nexbeat)",
   media_saved_already: "Tayari ipo kwenye Matunzio yako (folda ya Nexbeat)",
   invite_share_fail: "Mwaliko haukuweza kutumwa",
-  set_sec_app: "App",
-  set_sec_app_d: "Matoleo mapya, lugha na picha ya nyuma",
   set_sec_app_d_store: "Lugha na picha ya nyuma",
   set_sec_sec: "Usalama na faragha",
   set_sec_sec_d: "Kufunga app, picha za skrini na alama za kusomwa",

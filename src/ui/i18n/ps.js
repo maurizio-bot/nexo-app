@@ -919,8 +919,6 @@ export default {
   media_saved_ok_video: "ویډیو ستاسو په ګالري کې وساتل شوه (د Nexbeat فولډر)",
   media_saved_already: "له مخکې ستاسو په ګالري کې دی (د Nexbeat فولډر)",
   invite_share_fail: "بلنه شریکه نه شوه",
-  set_sec_app: "اپ",
-  set_sec_app_d: "نوې نسخې، ژبه او شالید",
   set_sec_app_d_store: "ژبه او شالید",
   set_sec_sec: "خوندیتوب او محرمیت",
   set_sec_sec_d: "قلف، سکرین شاټ او د لوستلو نښه",

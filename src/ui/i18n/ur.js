@@ -919,8 +919,6 @@ export default {
   media_saved_ok_video: "ویڈیو آپ کی گیلری میں محفوظ ہو گئی (Nexbeat فولڈر)",
   media_saved_already: "پہلے سے آپ کی گیلری میں ہے (Nexbeat فولڈر)",
   invite_share_fail: "دعوت شیئر نہیں ہو سکی",
-  set_sec_app: "ایپ",
-  set_sec_app_d: "اپ ڈیٹس، زبان اور وال پیپر",
   set_sec_app_d_store: "زبان اور وال پیپر",
   set_sec_sec: "حفاظت اور پرائیویسی",
   set_sec_sec_d: "تالا، اسکرین شاٹ اور میسج پڑھنے کا نشان",

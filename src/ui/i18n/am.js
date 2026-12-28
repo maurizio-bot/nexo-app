@@ -919,8 +919,6 @@ export default {
   media_saved_ok_video: "ቪዲዮው ጋለሪዎ ውስጥ ተቀምጧል (Nexbeat አቃፊ)",
   media_saved_already: "ቀድሞ ጋለሪዎ ውስጥ አለ (Nexbeat አቃፊ)",
   invite_share_fail: "ግብዣውን ማጋራት አልተቻለም",
-  set_sec_app: "መተግበሪያ",
-  set_sec_app_d: "አዲስ ስሪቶች፣ ቋንቋ እና የጀርባ ምስል",
   set_sec_app_d_store: "ቋንቋ እና የጀርባ ምስል",
   set_sec_sec: "ደህንነትና ግላዊነት",
   set_sec_sec_d: "መቆለፊያ፣ የስክሪን ፎቶ እና የመነበብ ምልክት",

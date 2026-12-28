@@ -125,7 +125,7 @@ async function corre(browser, parte) {
   if (parte < 2) return;
   // una sección de Ajustes vuelve a la lista de Ajustes, y otra vez, fuera
   await ev(() => window.__nexoOpenSettings()); await waitFor(() => ve('#nexo-settings-sheet')); await sleep(400);
-  await ev(() => document.querySelector('.nx-set-row[data-sec="app"]').click()); await sleep(300);
+  await ev(() => document.querySelector('.nx-set-row[data-sec="sec"]').click()); await sleep(300);
   const enSec = () => ev(() => { const s = document.getElementById('nexo-settings-sheet'); return !!(s && s.__sec); });
   const s0 = await enSec();
   await dedo(8, 300, 610); const s1 = await waitFor(async () => !(await enSec())); await quietos();

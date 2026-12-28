@@ -919,8 +919,6 @@ export default {
   media_saved_ok_video: "ویدیو در گالری ذخیره شد (پوشهٔ Nexbeat)",
   media_saved_already: "در گالری شما هست (پوشهٔ Nexbeat)",
   invite_share_fail: "دعوت‌نامه فرستاده نشد",
-  set_sec_app: "برنامه",
-  set_sec_app_d: "به‌روزرسانی، زبان و عکس پس‌زمینه",
   set_sec_app_d_store: "زبان و عکس پس‌زمینه",
   set_sec_sec: "امنیت و حریم خصوصی",
   set_sec_sec_d: "قفل، عکس از صفحه و نشانهٔ خوانده شدن",

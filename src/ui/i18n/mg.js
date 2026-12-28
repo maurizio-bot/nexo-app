@@ -919,8 +919,6 @@ export default {
   media_saved_ok_video: "Voatahiry ao amin'ny Galerie ny video (dossier Nexbeat)",
   media_saved_already: "Efa ao amin'ny Galerie (dossier Nexbeat)",
   invite_share_fail: "Tsy nety nozaraina ny fanasana",
-  set_sec_app: "Ny app",
-  set_sec_app_d: "Fanavaozana, fiteny ary sary ambadika",
   set_sec_app_d_store: "Fiteny sy sary ambadika",
   set_sec_sec: "Fiarovana sy tsiambaratelo",
   set_sec_sec_d: "Hidy, fakana sary ny efijery ary marika hoe voavaky",

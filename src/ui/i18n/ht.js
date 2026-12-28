@@ -921,8 +921,6 @@ export default {
   media_saved_ok_video: "Videyo a nan galri w (dosye Nexbeat)",
   media_saved_already: "Li deja nan galri w (dosye Nexbeat)",
   invite_share_fail: "Nou pa rive pataje envitasyon an",
-  set_sec_app: "Aplikasyon",
-  set_sec_app_d: "Nouvo vèsyon, lang ak fon ekran",
   set_sec_app_d_store: "Lang ak fon ekran",
   set_sec_sec: "Sekirite ak vi prive",
   set_sec_sec_d: "Blokaj, foto ekran ak siy ki montre ou li mesaj",

@@ -226,7 +226,7 @@ const R1 = (x) => Math.round(x);
   check('S_ruedita_abre_ajustes', s1.ajustes && !s1.perfil && r.S_abre.titulo === TXT.es.settings_title && r.S_abre.secciones >= 5, JSON.stringify(r.S_abre));
   if (shots) await A.screenshot({ path: path.join(shots, 'ajustes_desde_ruedita_es.png') });
   // una sección y atrás → la lista de Ajustes; otro atrás → Contactos (no Perfil)
-  await tap('#nexo-settings-sheet .nx-set-row[data-sec="app"]');
+  await tap('#nexo-settings-sheet .nx-set-row[data-sec="sec"]');
   const enSec = await ev(() => { const s = document.getElementById('nexo-settings-sheet'); return !!s && s.classList.contains('nx-in-sec'); });
   const b1 = await back(); await sleep(250);
   const trasSec = await ev(() => { const s = document.getElementById('nexo-settings-sheet'); return { abierta: !!s, enSeccion: !!s && s.classList.contains('nx-in-sec') }; });
