@@ -687,6 +687,7 @@ export default {
   envio_wait: "Menunggu {name} berada di dekat atau punya internet; dicoba otomatis",
   envio_wait_grp: "Menunggu anggota grup berada di dekat atau punya internet; dicoba otomatis",
   envio_por: "Tidak ada koneksi. Akan terkirim sendiri.",
+  envio_sat: "Lewat satelit hanya teks dan audio pendek yang terkirim. Ini akan terkirim sendiri saat ada Wi-Fi atau data seluler.",
   envio_wait_big: "File besar: menunggu terhubung dengan {name} lewat Tor langsung atau Wi-Fi yang sama (terlalu besar untuk relai); akan terkirim sendiri",
   envio_wait_big_tor_off: "File besar: akan terkirim saat kamu di Wi-Fi yang sama dengan {name} (Tor mati di Pengaturan dan terlalu besar untuk relai)",
   envio_now: "Coba sekarang",

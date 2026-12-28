@@ -10,6 +10,7 @@
  *    alfabeto (punycode «xn--»): abrir pide confirmación mostrando cómo se lee. Nunca una vista inventada.
  * Todo se pinta con nodos DOM y atributos (data-t + ::before): el texto de la burbuja sigue siendo exactamente el mensaje.
  */
+import { porSat } from '../net/satelite.js';
 import { t } from './i18n.js';
 
 // Qué enlaces tienen vista previa: todos los https (dueño 23-11); solo de mensajes propios o de contactos (links.js, chat_actions.js).
@@ -141,6 +142,7 @@ function _pump() {
     running++;
     (function(u) {
       var done = function(res) { running--; inflight.delete(u); _store(u, sanitize(res)); _pump(); };
+      if (porSat()) { setTimeout(function() { done({ status: 'offline' }); }, 0); return; } // F-39: por satélite no se piden; al volver la red normal, sí
       try { Promise.resolve(pl.linkPreview({ url: u })).then(done, function() { done({ status: 'red' }); }); } catch (e) { done({ status: 'red' }); }
     })(url);
   }
@@ -153,14 +155,15 @@ function _request(url) {
 
 // La red volvió: se piden otra vez las que esperaban internet (o Tor)
 function _retryWaiting() {
-  cache.forEach(function(c, url) { if (c.st === 'offline' || c.st === 'red' || c.st === 'tor') _request(url); });
+  if (porSat()) return;
+  Array.from(cache).forEach(function(x) { var url = x[0], c = x[1]; if (c.st === 'offline' || c.st === 'red' || c.st === 'tor') _request(url); });
 }
 function _listen() {
   if (listening) return; listening = true;
   try { window.addEventListener('online', _retryWaiting); } catch (e) {}
   try {
     var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
-    if (pl && typeof pl.addListener === 'function') pl.addListener('onNetChange', function(ev) { if (ev && ev.type && ev.type !== 'none') _retryWaiting(); });
+    if (pl && typeof pl.addListener === 'function') pl.addListener('onNetChange', function(ev) { if (!ev || !ev.type || ev.type === 'none' || ev.type === 'sat') return; if (porSat()) setTimeout(_retryWaiting, 1000); else _retryWaiting(); });
   } catch (e) {}
 }
 

@@ -688,6 +688,7 @@ export default {
   envio_wait: "Esperando a que {name} esté cerca o tenga internet; se intenta solo",
   envio_wait_grp: "Esperando a que los del grupo estén cerca o tengan internet; se intenta solo",
   envio_por: "Sin conexión. Se enviará solo.",
+  envio_sat: "Por satélite solo salen textos y audios cortos. Esto saldrá solo con Wi-Fi o datos.",
   envio_wait_big: "Archivo grande: espera a conectar con {name} por Tor directo o por el mismo Wi-Fi (por los relés no cabe); sale solo",
   envio_wait_big_tor_off: "Archivo grande: sale cuando estés en el mismo Wi-Fi que {name} (Tor está apagado en Ajustes y por los relés no cabe)",
   envio_retrying: "No se envió · reintentando…",

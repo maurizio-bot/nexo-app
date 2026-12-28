@@ -10,6 +10,7 @@
  * ni para precargar); 2–4 teselas por envío; con la caché HTTP normal (su política pide respetarla y NO mandar «no-cache»); sin
  * cookies. El WebView manda su propio User-Agent (no dice NEXO): ver el informe de la 3201.
  */
+import { porSat } from '../net/satelite.js';
 import { _locMapOk } from '../vault/vault_shared.js';
 import { LOC_MAP_WAIT_MS } from './location.js';
 
@@ -50,7 +51,7 @@ function _zoomFor(acc) { return acc <= 100 ? 16 : acc <= 200 ? 15 : acc <= 400 ?
 
 function _tile(z, tx, ty, signal) {
   var N = Math.pow(2, z);
-  if (ty < 0 || ty >= N) return Promise.resolve(null);
+  if (ty < 0 || ty >= N) return Promise.resolve(null); if (porSat()) return Promise.reject(new Error('satelite')); // F-39
   var x = ((tx % N) + N) % N;
   return fetch(TILE_URL + z + '/' + x + '/' + ty + '.png', { mode: 'cors', credentials: 'omit', signal: signal })
     .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })

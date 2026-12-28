@@ -10,6 +10,7 @@
  * - Lo único que sale del teléfono es una petición pública a GitHub (sin ningún dato del usuario; GitHub ve la IP, como cualquier web).
  * Perillas de prueba (tests/sim): window.NEXO_BUILD, NEXO_UPDATER, NEXO_UPDATER_GAP_MS.
  */
+import { porSat } from '../net/satelite.js';
 import { usoBajaEmpieza, usoBajaAcaba } from '../core/diag/uso_datos.js';
 import { powerGuarda } from './usage_power.js';
 import { t, getLang } from './i18n.js';
@@ -69,6 +70,7 @@ export function updaterNotes() {
 export function updaterCheck(manual) {
   var me = updaterBuildNum(), pl = _plugin();
   if (isStoreBuild() || me == null || !pl || typeof pl.updateCheck !== 'function') return Promise.resolve({ state: 'unsupported' });
+  if (!manual && porSat()) return Promise.resolve({ state: 'skipped' }); // F-39
   if (!manual && !updaterEnabled()) return Promise.resolve({ state: 'skipped' });
   if (!manual && Date.now() - (parseInt(_lsGet(KEY_LAST), 10) || 0) < _gap()) { _renderBanner(); return Promise.resolve({ state: 'skipped' }); }
   _lsSet(KEY_LAST, String(Date.now()));
@@ -156,6 +158,7 @@ function _deferForCall(what) {
 }
 /** Baja el APK de la versión ofrecida (sin instalar). Sigue aunque se cierre la ventana; al terminar avisa. */
 export function updaterDownload(auto) {
+  if (auto && porSat()) return Promise.resolve({ ready: false, reason: 'sat' }); // F-39
   if (_ready !== (updaterAvailable() || {}).build && _deferForCall('download')) return Promise.resolve({ ready: false, reason: 'in_call' });
   if (!auto) { clearTimeout(_retryT); _retryT = null; _retryN = 0; } // tocar «Descargar» empieza la cuenta de reintentos otra vez
   var a = updaterAvailable(), pl = _plugin();

@@ -12,7 +12,7 @@
 // El tiempo se puede acortar en pruebas con window.NEXO_RETRY_MS (lo que serían 30 s; todo lo demás, a escala) y NEXO_RETRY_MAX_MS.
 'use strict';
 
-import { t } from './i18n.js';
+import { porSat } from '../net/satelite.js'; import { t } from './i18n.js';
 import { idTs, plazoDe, sinAcuseVencido, VENCE_MS, VENCE_ARCHIVO_MS } from '../core/late_ts.js'; // F-11c, F-80b
 import { isGroupId } from './groups.js';
 import { vaultLoadMessages, vaultPatchMessage } from '../vault/vault_manager.js';
@@ -80,11 +80,14 @@ function _name(cid) {
 }
 // 13-12 (archivos grandes por relés; APROBACIONES 10:43 «la fila dice por qué espera, no ⏳ mudo»): el motivo propio de ESE envío, si lo
 // hay (ble_ack_files.js lo apunta en window.NEXO_esperaPor: fileId → { motivo })
+// F-39: un adjunto mío por satélite. (El chico sale en segundos: si sigue girando, espera)
+function _pesaSat(msgId) { if (!porSat()) return false; var d = _divOf(msgId); return !!d && Array.prototype.some.call(d.querySelectorAll('.file-attachment, video, audio, img'), function(x) { return !x.closest('.nx-link-card, .nx-loc-map'); }); }
 function _motivo(msgId) {
-  try { var m = msgId && typeof window !== 'undefined' && window.NEXO_esperaPor; var x = m && m.get(String(msgId)); return (x && x.motivo) || ''; } catch (e) { return ''; }
+  try { var m = msgId && typeof window !== 'undefined' && window.NEXO_esperaPor; var x = m && m.get(String(msgId)); return (x && x.motivo) || (_pesaSat(msgId) ? 'satelite' : ''); } catch (e) { return ''; }
 }
 function _motivoText(motivo, cid) {
   var n = _name(cid);
+  if (motivo === 'satelite') return t('envio_sat', 'Por satélite solo salen textos y audios cortos. Esto saldrá solo con Wi-Fi o datos.');
   if (motivo === 'grande_sin_tor') return t('envio_wait_big', 'Archivo grande: espera a conectar con {name} por Tor directo o por el mismo Wi-Fi (por los relés no cabe); sale solo').replace('{name}', n);
   if (motivo === 'grande_sin_tor_apagado') return t('envio_wait_big_tor_off', 'Archivo grande: sale cuando estés en el mismo Wi-Fi que {name} (Tor está apagado en Ajustes y por los relés no cabe)').replace('{name}', n);
   return '';

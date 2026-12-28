@@ -13,6 +13,13 @@ class NetChangeTest {
         assertEquals("vpn", NetChange.typeOf(false, false, false, true))
         assertEquals("other", NetChange.typeOf(false, false, false, false))
     }
+    @Test fun satelite() { // F-39
+        assertEquals("cell", NetChange.typeOf(false, false, false, false, true), "para la parte nativa, datos")
+        assertEquals(true, NetChange.esSat(false, false, true, false)); assertEquals(true, NetChange.esSat(false, false, false, true))
+        assertEquals(false, NetChange.esSat(true, false, false, true), "un Wi-Fi nunca"); assertEquals(false, NetChange.esSat(false, true, true, true)); assertEquals(false, NetChange.esSat(false, false, false, false))
+        val t = NetChange.Tracker(); t.update("cell")
+        assertEquals("cell", t.update(NetChange.paraApp("cell", true)), "de datos a satélite sí avisa"); assertEquals(null, t.update("sat")); assertEquals("sat", t.update(NetChange.paraApp("cell", false)))
+    }
 
     // F-BTSINRED-b: Wi-Fi sin validar 12 s = sin internet; conectar (unos segundos sin validar) y los datos móviles, no
     @Test fun wifiSinSalidaCuentaComoSinInternet() {

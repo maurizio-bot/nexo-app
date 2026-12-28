@@ -687,6 +687,7 @@ export default {
   envio_wait: "Đang chờ {name} ở gần hoặc có internet; tự động thử lại",
   envio_wait_grp: "Đang chờ thành viên nhóm ở gần hoặc có internet; tự động thử lại",
   envio_por: "Không có kết nối. Tin sẽ tự gửi.",
+  envio_sat: "Qua vệ tinh chỉ gửi được tin nhắn chữ và âm thanh ngắn. Mục này sẽ tự gửi khi có Wi-Fi hoặc dữ liệu di động.",
   envio_wait_big: "Tệp lớn: đang chờ kết nối với {name} qua Tor trực tiếp hoặc cùng Wi-Fi (quá lớn cho các relay); sẽ tự gửi",
   envio_wait_big_tor_off: "Tệp lớn: sẽ gửi khi bạn ở cùng Wi-Fi với {name} (Tor đang tắt trong Cài đặt và tệp quá lớn cho các relay)",
   envio_now: "Thử ngay",

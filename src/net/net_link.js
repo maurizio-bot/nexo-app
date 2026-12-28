@@ -68,7 +68,7 @@ var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, co
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
 import { netReq, netFicha, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
 import { nexoIdMatchesPk, _netHeldNx } from '../ui/ble_helpers.js'; // S8: llave oída/de la bandeja solo si el ID sale de ella
-import { tandasEnOrden } from './net_join_orden.js'; import { tandaIni, tandaVa, tandaFin } from './net_bgtanda.js'; // F-11b, F-73
+import { ponSat, cabeSat } from './satelite.js'; import { tandasEnOrden } from './net_join_orden.js'; import { tandaIni, tandaVa, tandaFin } from './net_bgtanda.js'; // F-11b, F-73
 // F1 E1/#20: ¿oído hace poco, por reloj real? De módulo (no método): canReach/enGracia no dependen de `this.oidoAhora`.
 function _oidoAhora(self, nexoId) { var p = self.peers && self.peers.get(_nid(nexoId)), now = Date.now(), rx = p && p.lastRx || 0;
   return oidoFresco(rx, now, rx && typeof self._deafMs === 'function' ? self._deafMs(rx, now) : 0, OIDO_NET_MS); }
@@ -236,7 +236,7 @@ export class NetLink {
     if (!self.me() || (self._oida && await self._oidaTick())) return; // F-212
     try { self.gw.tick(); } catch (e) { console.warn('[GW] ' + (e && e.message)); }
     // 3193: ni Wi-Fi ni cable = datos móviles (escuchar en 2 relés y subir 2 copias); sin la consulta (sin la parte nativa) no se sabe: como siempre
-    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st) self.gw.ponRoaming(st.roaming === true); if (st) self._onNetDatos(st.datos, st.wifi ? 'wifi' : '', st.sigue === true, st.solapa === true); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
+    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st) ponSat(self, st.sat === true, st.roaming === true); if (st) self._onNetDatos(st.datos, st.wifi ? 'wifi' : '', st.sigue === true, st.solapa === true); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
     var changed = await self._refreshTags();
     if (changed) self._bgConfig(); if (self.online()) { avisaPendientes(self.ble); self._fichaContesta(); self.senalPide(); } self._salidaTick(); self._medLatido(); self._teTick(); // F-BTSINRED-b, F-85
     if (!self.inTags.size && !self.reqTags.size) { self._closeAll(); return; }
@@ -365,7 +365,7 @@ export class NetLink {
   // Parte 4: con Wi-Fi Direct al puente y el puente en Wi-Fi, hasta lo que admite el buzón de archivos (gw.fileMaxB64).
   mailboxFilesOk(nexoId, b64len) {
     if (!this.mailboxOk(nexoId)) return false;
-    if (!this.gwOnly()) return true;
+    if (!this.gwOnly()) return cabeSat(this, b64len); // F-39
     var max = this.gw && typeof this.gw.fileMaxB64 === 'function' ? this.gw.fileMaxB64() : GW_FILE_MAX_B64;
     return typeof b64len === 'number' && b64len > 0 && b64len <= max && this.gw.mb.cabe(b64len);
   }

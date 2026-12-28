@@ -687,6 +687,7 @@ export default {
   envio_wait: "In attesa che {name} sia vicino o abbia internet; si riprova da solo",
   envio_wait_grp: "In attesa che i membri del gruppo siano vicini o abbiano internet; si riprova da solo",
   envio_por: "Nessuna connessione. Si invierà da solo.",
+  envio_sat: "Via satellite partono solo testi e audio brevi. Questo partirà da solo con Wi-Fi o dati mobili.",
   envio_wait_big: "File grande: in attesa di collegarsi con {name} tramite Tor diretto o la stessa Wi-Fi (troppo grande per i relay); partirà da solo",
   envio_wait_big_tor_off: "File grande: partirà quando sarai sulla stessa Wi-Fi di {name} (Tor è disattivato nelle Impostazioni ed è troppo grande per i relay)",
   envio_now: "Riprova ora",

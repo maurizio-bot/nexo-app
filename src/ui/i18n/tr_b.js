@@ -687,6 +687,7 @@ export default {
   envio_wait: "{name} yakına gelene veya internete bağlanana kadar bekleniyor; kendiliğinden tekrar denenir",
   envio_wait_grp: "Grup üyeleri yakına gelene veya internete bağlanana kadar bekleniyor; kendiliğinden tekrar denenir",
   envio_por: "Bağlantı yok. Kendiliğinden gönderilecek.",
+  envio_sat: "Uydu üzerinden yalnızca metinler ve kısa sesler gider. Bu, Wi-Fi veya mobil veri gelince kendiliğinden gönderilecek.",
   envio_wait_big: "Büyük dosya: {name} ile doğrudan Tor veya aynı Wi-Fi üzerinden bağlantı bekleniyor (aktarıcılar için çok büyük); kendiliğinden gönderilecek",
   envio_wait_big_tor_off: "Büyük dosya: {name} ile aynı Wi-Fi'de olduğunuzda gönderilecek (Tor Ayarlar'da kapalı ve aktarıcılar için çok büyük)",
   envio_now: "Şimdi dene",

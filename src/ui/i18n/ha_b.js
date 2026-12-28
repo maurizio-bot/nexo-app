@@ -667,6 +667,7 @@ export default {
   envio_wait: "Ana jira {name} ya zo kusa ko ya samu intanet; ana gwadawa da kanta",
   envio_wait_grp: "Ana jira mutanen ƙungiyar su zo kusa ko su samu intanet; ana gwadawa da kanta",
   envio_por: "Babu haɗi. Zai tafi da kansa.",
+  envio_sat: "Ta tauraron ɗan adam, rubutu da gajeren sauti kawai ke tafiya. Wannan zai tafi da kansa idan an sami Wi-Fi ko data.",
   envio_wait_big: "Babban fayil ne: yana jira a haɗu da {name} ta Tor kai tsaye ko Wi-Fi ɗaya (ya yi girma ga sauran hanyoyi); zai tafi da kansa",
   envio_wait_big_tor_off: "Babban fayil ne: zai tafi idan kuna kan Wi-Fi ɗaya da {name} (Tor a kashe yake a Saituna, kuma ya yi girma ga sauran hanyoyi)",
   envio_retrying: "Ba a aika ba · ana sake gwadawa…",

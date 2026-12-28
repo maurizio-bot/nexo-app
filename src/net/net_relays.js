@@ -6,7 +6,7 @@ import { NO_NET_AFTER_MS } from './net_link_shared.js';
 import { costoDeRed } from '../core/ruta/elegir.js'; // Grande 14 E2: el costo de la red, de NOT_METERED del sistema
 import { AUTH_UNA } from './net_una.js'; // F-170
 import { anotarLimite, LIMITES } from '../core/ruta/politica_reles.js'; // F-33: la misma pausa creciente, para la identificación
-import { limitesNip11, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: lo que anuncia cada relé (NIP-11) para el umbral de lo grande
+import { ponSat } from './satelite.js'; import { limitesNip11, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: lo que anuncia cada relé (NIP-11) para el umbral de lo grande
 // Métodos de NetLink: RELÉS: conectar, caídas y relés inestables, cambios de red, comprobar los callados, suscribirse y lo que llega de ellos.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
 // 3212: margen del `since` al (re)suscribir un relé: entre 2 y 10 min según el desfase visto en lo que llega en vivo (se recuerda 12 h)
@@ -412,7 +412,7 @@ export const netRelays = {
   },
   _applyNetChange(prev, seq) {
     var self = this, t = seq[seq.length - 1];
-    var NAMES = { wifi: 'Wi-Fi', cell: 'datos móviles', eth: 'cable', vpn: 'VPN', none: 'sin red', other: 'otra red' }; // i18n-ok: registro
+    var NAMES = { wifi: 'Wi-Fi', cell: 'datos móviles', sat: 'satélite', eth: 'cable', vpn: 'VPN', none: 'sin red', other: 'otra red' }; // i18n-ok: registro
     var nm = function(x) { return NAMES[x] || x || '?'; };
     var burst = seq.length > 1 ? ' (' + seq.length + ' avisos seguidos: ' + [prev].concat(seq).map(nm).join(' → ') + '; una sola vez)' : ''; // i18n-ok: registro
     console.log('[NET] Cambio de red: ' + nm(prev) + ' → ' + nm(t) + burst + (t === 'none' ? ': espero a que vuelva' : ': reconecto los relés ya')); // i18n-ok: registro para el diagnóstico
@@ -423,7 +423,7 @@ export const netRelays = {
     // 3193: el tipo de red manda ya en las suscripciones que se rehacen ahora (sin esperar a la consulta del latido)
     // Grande 14 E2, CAMBIOS (2) a38bf0a: el COSTO no se adivina por el tipo (el hotspot de otro teléfono es Wi-Fi de pago; unos datos
     // ilimitados no): se pregunta YA al sistema (NOT_METERED, costoDeRed) y no se espera al latido. Sin la parte nativa, como antes.
-    if (t === 'wifi' || t === 'eth') self.wifi = true; else if (t === 'cell') self.wifi = false;
+    if (t === 'wifi' || t === 'eth') self.wifi = true; else if (t === 'cell' || t === 'sat') self.wifi = false; ponSat(self, t === 'sat', !!(self.gw && self.gw.roaming) && !self._sat); // F-39
     var plC = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
     if (plC && typeof plC.lanStatus === 'function') {
       Promise.resolve(plC.lanStatus()).then(function(st) {
@@ -433,7 +433,7 @@ export const netRelays = {
         // relés escucho y cuántas copias subo) se rehace otra vez con el costo bueno
         if (antes !== self._metered) { console.log('[NET] Costo de la red: ' + (self._metered ? 'de pago' : 'gratis') + ': rehago el reparto de relés'); self._reRepartoCosto(); } // i18n-ok: registro
       }).catch(function() {});
-    } else if (t === 'wifi' || t === 'eth') self._metered = false; else if (t === 'cell') self._metered = true;
+    } else if (t === 'wifi' || t === 'eth') self._metered = false; else if (t === 'cell' || t === 'sat') self._metered = true;
     self._netChangeAt = Date.now(); self._ownNetAt = self._netChangeAt; // 03-12: la caída es MÍA (calidad_live no la cuenta como cambio de camino del otro)
     var solapa = (t === 'wifi' || t === 'eth') && Date.now() < (self._solapaHasta || 0); // F-88: los datos de antes aún valen unos segundos
     self.relays.forEach(function(r, u) {
@@ -667,7 +667,7 @@ export const netRelays = {
   // ¿Con datos móviles? Lo dice la red (aviso de cambio de red o la consulta del latido: ni Wi-Fi ni cable). Sin saberlo (sin la parte
   // nativa), como siempre. Grande 14 E2 (CAMBIOS (3) a38bf0a): `_metered` sale ahora de NOT_METERED (costoDeRed), no del tipo: un
   // hotspot de otro teléfono (Wi-Fi de pago) también escucha en CELL_READ_RELAYS relés y sube CELL_BLOB_COPIES copias, como con datos. Por un puente (sin internet propio) no aplica: lo de los puentes va aparte.
-  _cellMode() { return this._metered === true && !this.gwOnly(); },
+  _cellMode() { return (this._metered === true || this._sat === true) && !this.gwOnly(); },
   // Los relés que se escuchan con datos: los CELL_READ_RELAYS primeros de la lista (orden fijo: los de siempre y luego los de reserva
   // en uso; el mismo en los dos teléfonos) que están abiertos, saltando los caídos. Uno de ellos que está conectando (aún no abre, sin
   // fallos) cuenta durante CELL_SETTLE_MS: así no se escucha un rato en el siguiente para soltarlo enseguida. wait: cuánto falta.

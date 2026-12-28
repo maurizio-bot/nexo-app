@@ -667,6 +667,7 @@ export default {
   envio_wait: "Miandry an'i {name} ho akaiky na hanana internet; manandrana ho azy izy",
   envio_wait_grp: "Miandry ny ao amin'ny vondrona ho akaiky na hanana internet; manandrana ho azy izy",
   envio_por: "Tsy misy fifandraisana. Ho lasa ho azy izy.",
+  envio_sat: "Amin'ny zanabolana, soratra sy feo fohy ihany no lasa. Ho lasa ho azy ity rehefa misy Wi-Fi na data finday.",
   envio_wait_big: "Rakitra lehibe: miandry hifandray amin'i {name} mivantana amin'ny Tor na amin'ny Wi-Fi iray ihany; ho lasa ho azy izy",
   envio_wait_big_tor_off: "Rakitra lehibe: ho lasa izy rehefa ao amin'ny Wi-Fi iray ihany ianao sy i {name} (maty ny Tor ao amin'ny Fikirana)",
   envio_retrying: "Tsy lasa · manandrana indray…",

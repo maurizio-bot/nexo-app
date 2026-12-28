@@ -669,6 +669,7 @@ export default {
   envio_wait: "N ap tann {name} vin toupre oswa gen entènèt; n ap eseye poukont nou",
   envio_wait_grp: "N ap tann moun gwoup la vin toupre oswa gen entènèt; n ap eseye poukont nou",
   envio_por: "Pa gen koneksyon. L ap ale poukont li.",
+  envio_sat: "Pa satelit, se sèlman tèks ak ti odyo kout ki pati. Sa a ap ale poukont li lè gen Wi-Fi oswa done mobil.",
   envio_wait_big: "Gwo fichye: l ap tann konekte ak {name} pa Tor dirèk oswa sou menm Wi-Fi (li twò gwo pou sèvè yo); l ap ale poukont li",
   envio_wait_big_tor_off: "Gwo fichye: l ap ale lè w sou menm Wi-Fi ak {name} (Tor etenn nan Paramèt epi li twò gwo pou sèvè yo)",
   envio_retrying: "Li pa ale · n ap eseye ankò…",

@@ -76,7 +76,11 @@ object NetDatosHome {
     }
 
     private fun tipoDe(c: NetworkCapabilities) = NetChange.typeOf(c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI), c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
-        c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET), c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
+        c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET), c.hasTransport(NetworkCapabilities.TRANSPORT_VPN), esSat(c))
+    /** F-39: satélite (Android 15 o más) o red angosta (16 o más: antes no se conoce esa señal y todas parecerían angostas). */
+    fun esSat(c: NetworkCapabilities) = try { NetChange.esSat(c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI), c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
+        android.os.Build.VERSION.SDK_INT >= 35 && c.hasTransport(NetworkCapabilities.TRANSPORT_SATELLITE),
+        android.os.Build.VERSION.SDK_INT >= 36 && !c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_BANDWIDTH_CONSTRAINED)) } catch (e: Throwable) { false }
     private fun conVpn(c: NetworkCapabilities) = c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) || !c.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
 
     private class EnRed(private val net: Network) : NetDatos.Salida {

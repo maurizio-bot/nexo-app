@@ -89,6 +89,8 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
+        <!-- F-39: apta para redes por satélite (muy angostas): net/satelite.js deja pasar solo lo ligero -->
+        <meta-data android:name="android.telephony.PROPERTY_SATELLITE_DATA_OPTIMIZED" android:value="${applicationId}" />
         
         <!-- 3277: uiMode|keyboard|navigation en configChanges (como la plantilla de Capacitor): sin ellos, al cambiar el teléfono de tema
              claro/oscuro (a mano, por horario o por el ahorro de batería) o al enlazar un teclado, Android REHACÍA la ventana: la app

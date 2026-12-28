@@ -687,6 +687,7 @@ export default {
   envio_wait: "Waiting for {name} to be nearby or online; it keeps trying on its own",
   envio_wait_grp: "Waiting for group members to be nearby or online; it keeps trying on its own",
   envio_por: "No connection. It will send on its own.",
+  envio_sat: "By satellite, only texts and short audio go out. This will send by itself with Wi-Fi or mobile data.",
   envio_wait_big: "Large file: waiting to connect with {name} over direct Tor or the same Wi-Fi (too big for the relays); it will send on its own",
   envio_wait_big_tor_off: "Large file: it will send when you are on the same Wi-Fi as {name} (Tor is off in Settings and it is too big for the relays)",
   envio_retrying: "Not sent · retrying…",

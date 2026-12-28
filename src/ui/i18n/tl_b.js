@@ -687,6 +687,7 @@ export default {
   envio_wait: "Hinihintay na malapit si {name} o may internet; kusang susubukan ulit",
   envio_wait_grp: "Hinihintay na malapit ang mga nasa grupo o may internet; kusang susubukan ulit",
   envio_por: "Walang koneksyon. Kusa itong ipapadala.",
+  envio_sat: "Sa satellite, mga text at maikling audio lang ang naipapadala. Kusa itong ipapadala kapag may Wi-Fi o mobile data.",
   envio_wait_big: "Malaking file: hinihintay makakonekta kay {name} sa direktang Tor o sa parehong Wi-Fi (masyadong malaki para sa mga relay); kusa itong ipapadala",
   envio_wait_big_tor_off: "Malaking file: ipapadala kapag nasa parehong Wi-Fi kayo ni {name} (naka-off ang Tor sa Settings at masyadong malaki para sa mga relay)",
   envio_now: "Subukan na",

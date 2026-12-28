@@ -192,7 +192,7 @@ object NetBgHome {
     private var netCb: ConnectivityManager.NetworkCallback? = null
     private fun netType(caps: NetworkCapabilities?): String = if (caps == null) "none" else NetChange.typeOf(
         caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI), caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
-        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET), caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET), caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN), NetDatosHome.esSat(caps))
     /** F-BTSINRED-b: lo último que dijo Android de la red por defecto, con su VALIDATED (Wi-Fi sin salida = sin internet). */
     internal val salida = NetChange.Salida()
     private val apuntando = Any()

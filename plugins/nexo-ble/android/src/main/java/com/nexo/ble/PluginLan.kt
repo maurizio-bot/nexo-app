@@ -68,7 +68,7 @@ internal fun NexoBlePlugin.lanStatusImpl(call: PluginCall) {
     // Calidad de cada conexión (latido nativo): ida y vuelta media y tiempo sin recibir
     val peers = JSArray()
     lanHub?.quality()?.forEach { (nx, rtt, idle) -> peers.put(JSObject().put("nx", nx).put("rtt", rtt).put("idle", lanHub?.idleApp(nx)?.takeIf { it >= 0 } ?: idle).put("oido", idle).put("doze", lanHub?.isDozing(nx) == true)) }
-    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).put("roaming", GwCulpaHome.roaming(context)).put("datos", NetDatosHome.activo()).put("sigue", NetDatosHome.estabiliza()).put("solapa", NetDatosHome.solapa()).put("dormida", JSObject().also { o -> ConfirmaDormida.resumen().forEach { (k, v) -> o.put(k, v) } }).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
+    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).put("roaming", GwCulpaHome.roaming(context)).put("sat", porSatelite()).put("datos", NetDatosHome.activo()).put("sigue", NetDatosHome.estabiliza()).put("solapa", NetDatosHome.solapa()).put("dormida", JSObject().also { o -> ConfirmaDormida.resumen().forEach { (k, v) -> o.put(k, v) } }).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
 }
 
 internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
@@ -227,11 +227,11 @@ internal fun NexoBlePlugin.watchDefaultNetwork() {
         val cb = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
                 NetDatosHome.aviso(network, caps)
-                val t = if (NetDatosHome.estabiliza()) "cell" else NetChange.typeOf( // F-88: para la app, lo de internet sigue por datos
+                val t = if (NetDatosHome.estabiliza()) "cell" else NetChange.paraApp(NetChange.typeOf( // F-88: para la app, lo de internet sigue por datos
                     caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI),
                     caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR),
                     caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET),
-                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN))
+                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)), NetDatosHome.esSat(caps)) // F-39
                 mainHandler.post { reportNetType(t) }
             }
             override fun onLost(network: android.net.Network) {
@@ -248,6 +248,7 @@ internal fun NexoBlePlugin.unwatchDefaultNetwork() {
     defNetCb?.let { cb -> try { (context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).unregisterNetworkCallback(cb) } catch (e: Exception) { } }
     defNetCb = null
 }
+private fun NexoBlePlugin.porSatelite(): Boolean = if (NetDatosHome.estabiliza()) false else try { (context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).let { cm -> cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } }?.let { NetDatosHome.esSat(it) } == true } catch (e: Throwable) { false } // F-39
 private fun NexoBlePlugin.reportNetType(t: String) {
     val prev = netTracker.update(t) ?: return
     remLog("INFO", "NET", "Red por defecto: $prev → $t")

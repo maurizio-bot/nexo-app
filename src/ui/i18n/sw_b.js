@@ -667,6 +667,7 @@ export default {
   envio_wait: "Inasubiri {name} awe karibu au awe na intaneti; inajaribu yenyewe",
   envio_wait_grp: "Inasubiri watu wa kikundi wawe karibu au wawe na intaneti; inajaribu yenyewe",
   envio_por: "Hakuna mtandao. Itatumwa yenyewe.",
+  envio_sat: "Kwa setilaiti, ni maandishi na sauti fupi tu zinazotumwa. Hii itatumwa yenyewe ukiwa na Wi-Fi au data ya simu.",
   envio_wait_big: "Faili kubwa: inasubiri kuunganishwa na {name} kwa Tor au kwa Wi-Fi moja (ni kubwa mno kwa njia ya kawaida ya intaneti); itatumwa yenyewe",
   envio_wait_big_tor_off: "Faili kubwa: itatumwa ukiwa kwenye Wi-Fi moja na {name} (Tor imezimwa kwenye Mipangilio na ni kubwa mno kwa njia ya kawaida ya intaneti)",
   envio_retrying: "Haikutumwa · inajaribu tena…",

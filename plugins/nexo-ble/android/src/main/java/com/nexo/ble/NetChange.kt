@@ -4,9 +4,13 @@ package com.nexo.ble
 // enteraba de «entré a un Wi-Fi». Esto decide, a partir de lo que Android dice de la red POR DEFECTO, qué tipo es y si cambió
 // (solo se avisa a la app en un cambio de tipo: Android repite el aviso de capacidades con cada cambio de señal).
 object NetChange {
-    fun typeOf(wifi: Boolean, cell: Boolean, eth: Boolean, vpn: Boolean): String = when {
+    /** F-39: ¿la red es un satélite (o una que Android da por muy angosta)? El Wi-Fi y el cable, nunca. */
+    fun esSat(wifi: Boolean, eth: Boolean, satelite: Boolean, angosta: Boolean): Boolean = !wifi && !eth && (satelite || angosta)
+    /** Lo que se le dice a la app; la parte nativa lo trata como datos. */
+    fun paraApp(tipo: String, sat: Boolean): String = if (sat) "sat" else tipo
+    fun typeOf(wifi: Boolean, cell: Boolean, eth: Boolean, vpn: Boolean, sat: Boolean = false): String = when {
         wifi -> "wifi"
-        cell -> "cell"
+        cell || sat -> "cell"
         eth -> "eth"
         vpn -> "vpn"
         else -> "other"

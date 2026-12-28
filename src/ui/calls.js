@@ -13,7 +13,7 @@
  * en paquetes { type:'vf', k:'v', … } solo por el mismo Wi-Fi (por Bluetooth no cabe); si el Wi-Fi se pierde en plena
  * videollamada, el vídeo se para y la voz sigue por Bluetooth.
  */
-import { t } from './i18n.js';
+import { porSat } from '../net/satelite.js'; import { t } from './i18n.js';
 import { ocultoMudo, ocultosListos } from './chats_ocultos.js'; // D-11
 import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino va la llamada lo decide el mando único
 import { createCallP2P } from './call_p2p.js';
@@ -242,12 +242,12 @@ export class Calls {
   /** ¿La imagen del otro llega por Bluetooth? (se ve en un recuadro: es chica) */
   btVista() { var c = this.call; return !!(c && c.btVistaAt && Date.now() - c.btVistaAt < 3000); }
   // F-251: cuenta CUALQUIER camino listo que no sea Bluetooth, no solo el que ahora lleva la voz (con Bluetooth cerca, la voz va por él aunque haya internet)
-  canVideo(nexoId) { return !!this._link(_nid(nexoId)) && this._ultElegir.orden.some(function(x) { return x !== 'ble'; }); }
+  canVideo(nexoId) { return !!this._link(_nid(nexoId)) && this._ultElegir.orden.some(function(x) { return x !== 'ble' && (x === 'lan' || !porSat()); }); } // F-39: por satélite, solo la voz
   // #dueño 01-11 (P1): ¿por este enlace pueden ir los FOTOGRAMAS de vídeo? Wi-Fi (lan:) siempre; internet (net:) solo si es
   // Tor DIRECTO (net.via==='tor'); por relés (15 fps los inundaría, segundos de retraso) o Bluetooth, no.
   _videoLinkOk(link, nexoId) {
     if (!link) return false;
-    if (link.indexOf('lan:') === 0) return true;
+    if (link.indexOf('lan:') === 0) return true; if (/^(p2p|net):/.test(link) && porSat()) return false; // F-39
     if (link.indexOf('p2p:') === 0) return true; // conexión directa por internet: vídeo siempre
     if (link.indexOf('net:') === 0) { var n = this.ble && this.ble.net; return !!(n && typeof n.via === 'function' && n.via(_nid(nexoId)) === 'tor'); }
     return false;
@@ -255,7 +255,7 @@ export class Calls {
   // Compartir pantalla parte 3: ¿la pantalla va en diapositivas? Cuando el vídeo no puede ir por el camino de ahora: por
   // Bluetooth (no cabe) y por internet por RELÉS sin Tor directo (dueño 13-11: «sí, manda las diapositivas también por relés»).
   // Por Wi-Fi y por Tor directo va el vídeo.
-  _slidesLinkOk(link, nexoId) { return !!link && !this._videoLinkOk(link, nexoId); }
+  _slidesLinkOk(link, nexoId) { return !!link && !this._videoLinkOk(link, nexoId) && !(/^(p2p|net):/.test(link) && porSat()); }
   _slidesLink(c) { return this._slidesLinkOk(this._link(c.nx), c.nx); }
   // Dueño 13-11 («sí, la cámara también en baja calidad por relés»): la cámara en imágenes pequeñas por relés. 3058 (diagnóstico
   // 07:28: videollamada por Wi-Fi, se apagó el Wi-Fi y la imagen del otro se quedó congelada): en una VIDEOLLAMADA que sigue por
@@ -265,7 +265,7 @@ export class Calls {
   _camSlidesLinkOk(link, nexoId) {
     if (!link || this._videoLinkOk(link, nexoId)) return false;
     var l = String(link);
-    if (l.indexOf('net:') === 0) return true;
+    if (l.indexOf('net:') === 0) return !porSat();
     if (/^(lan|p2p):/.test(l)) return false;
     var c = this.call;
     return !!(c && c.video && !c.sinRed && c.nx === _nid(nexoId)); // F-38: empezada sin Wi-Fi ni internet, solo la voz hasta que vuelva el enlace (dueño 27-12)

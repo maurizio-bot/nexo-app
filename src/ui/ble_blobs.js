@@ -1,4 +1,4 @@
-import { esNotas } from './notas.js'; // D-2
+import { cabeSat } from '../net/satelite.js'; import { esNotas } from './notas.js'; // D-2
 import { rxClave } from '../core/id_autor.js';
 import { rxTrasGuardar, rxTandaEspera } from './rx_disco.js'; import { ptrGuarda, ptrQuita, ptrVuelve } from './ble_blobs_disco.js'; import { segundaVuelve } from './segunda_disco.js'; // S-29, F-73
 import { _normId, _vaultLoadMessages, _vaultAppendMessage, _safeDispatchEvent, _netNx, BLE_STATES, BT_FILE_MAX_CHARS, _isPathDev, _hasNativeMethod, _safeNativeCall } from './ble_helpers.js';
@@ -129,7 +129,7 @@ export const BLE_BLOB_METHODS = {
     var running = 0;
     self._blobIn.forEach(function(j) { if (j.running) running++; });
     self._blobIn.forEach(function(j) {
-      if (running >= BLOB_MAX_CONCURRENT || j.running || j.timer) return;
+      if (running >= BLOB_MAX_CONCURRENT || j.running || j.timer || !cabeSat(self.net, j.att && j.att.ptr ? Math.ceil(j.att.ptr.size * 4 / 3) : 0)) return; // F-39: por satélite espera, sin gastar intentos
       running++; j.running = true; j.tries++; j.senal = ''; j.ini = Date.now();
       var att0 = j.att; // F-21: el puntero de ESTE intento (puede llegar otro mientras baja)
       var viaGw = !!(self.net && typeof self.net.gwOnly === 'function' && self.net.gwOnly()); // 3179: este intento va por un puente
