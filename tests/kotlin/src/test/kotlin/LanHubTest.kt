@@ -178,4 +178,34 @@ class LanHubTest {
         assertTrue(ra.up.isEmpty(), "ninguna conexión aceptada: ${ra.up}")
         a.stop()
     }
+
+    // F-252 (28-12 02:43:27-41 y 02:49:33-35): cada aviso de «está en la red» abría otro intento al mismo sitio con el anterior aún esperando; al
+    // abrirse la red entraban los tres juntos y se cerraban entre sí
+    @Test fun unIntentoALaVezAlMismoSitio() {
+        val puerta = CountDownLatch(1); val van = java.util.concurrent.atomic.AtomicInteger(0)
+        val ra = Rec(); val rb = Rec()
+        val a = LanHub({ "nxaaaaaaaa" }, ra, prepare = { van.incrementAndGet(); puerta.await(5, TimeUnit.SECONDS) }); val b = LanHub({ "nxbbbbbbbb" }, rb)
+        a.start(); val pb = b.start()
+        repeat(3) { a.connect("127.0.0.1", pb) }
+        assertTrue(waitFor { van.get() >= 1 }); Thread.sleep(300)
+        assertEquals(1, van.get())
+        puerta.countDown()
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") && b.isUp("nxaaaaaaaa") }); Thread.sleep(300)
+        assertEquals(1, rb.up.size); assertEquals(0, ra.down.size + rb.down.size)
+        b.close("nxaaaaaaaa"); assertTrue(waitFor { !a.isUp("nxbbbbbbbb") })
+        a.connect("127.0.0.1", pb); assertTrue(waitFor { a.isUp("nxbbbbbbbb") }, "acabado el primero, se puede otra vez")
+        a.stop(); b.stop()
+    }
+    // F-252: el fallo dice por qué y cómo está mi Wi-Fi: sin eso no se sabía si el otro no contestaba ni a la pregunta de su dirección
+    @Test fun elFalloDiceSiLaDireccionSeResolvioYMiWifi() {
+        val logs = CopyOnWriteArrayList<String>()
+        val r = object : LanHub.Listener { override fun onUp(nx: String) {}; override fun onDown(nx: String) {}; override fun onMessage(nx: String, text: String) {}; override fun onLog(level: String, message: String) { logs.add(message) } }
+        val libre = java.net.ServerSocket(0).use { it.localPort }
+        val a = LanHub({ "nxaaaaaaaa" }, r, miWifi = { "5785 MHz, -47 dBm" })
+        a.connect("127.0.0.1", libre)
+        assertTrue(waitFor { logs.any { it.contains("conectar") && it.contains("[rechazó la conexión") && it.contains("mi Wi-Fi 5785 MHz, -47 dBm") } }, "$logs")
+        assertEquals("nadie contestó por esa dirección", LanHub.porQue("isConnected failed: EHOSTUNREACH (No route to host)"))
+        assertEquals("sin respuesta", LanHub.porQue("failed to connect to /192.168.100.31 (port 34369) after 5000ms"))
+        a.stop()
+    }
 }

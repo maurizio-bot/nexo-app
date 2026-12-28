@@ -91,7 +91,7 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
             // 3272: cada conexión sale por la red Wi-Fi aunque la red por defecto sean los datos (si no se puede atar, como siempre)
             prepare = { sock -> lanWifiNet()?.bindSocket(sock) },
             // 12A (23-11): contactos = los que tienen clave de pareja en el nativo; sin ninguna aún (recién abierta), no se sabe
-            knows = { n -> if (NexoBlePlugin.ackKeys.isEmpty()) null else NexoBlePlugin.ackKeys.containsKey(n.lowercase()) }).also { lanHub = it; if (appInBackground) it.setDozing(true) }
+            knows = { n -> if (NexoBlePlugin.ackKeys.isEmpty()) null else NexoBlePlugin.ackKeys.containsKey(n.lowercase()) }, miWifi = { lanMiWifi() }).also { lanHub = it; if (appInBackground) it.setDozing(true) }
         val port = hub.start()
         // Escaneo activo: pregunta a toda la red (difusión) y, de vez en cuando o al entrar en una red, una a una
         val beacon = lanBeacon ?: LanBeacon(object : LanBeacon.Listener {
@@ -175,6 +175,13 @@ private fun NexoBlePlugin.lanResolveNext() {
         })
     } catch (e: Exception) { nsdResolving = false; lanResolveNext() }
 }
+
+// F-252: banda y señal del Wi-Fi de este teléfono (sin nombre de red ni direcciones)
+@Suppress("DEPRECATION")
+internal fun NexoBlePlugin.lanMiWifi(): String = try {
+    val i = (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).connectionInfo
+    if (i == null || i.frequency <= 0) "sin conectar" else "${i.frequency} MHz, ${i.rssi} dBm, ${i.linkSpeed} Mbps"
+} catch (e: Exception) { "?" }
 
 internal fun NexoBlePlugin.lanConnectImpl(call: PluginCall) {
     val host = call.getString("host") ?: run { call.reject("host requerido"); return }

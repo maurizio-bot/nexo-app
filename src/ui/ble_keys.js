@@ -12,6 +12,7 @@ import { e2eAllowsE1 } from '../vault/e2e_proto.js';
 import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
 import { feNoteOldKey } from '../fenix/fenix_entorno.js';
 import { esperaKx } from '../core/ruta/calendario.js';
+import { bandaDe } from '../core/ruta/diag_v2.js'; // F-252
 import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEXO ID sale de su clave?
 import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js'; import { hayNet } from '../net/net_oida.js';
 import { rxTandaPunto, rxTandaEspera, rxTandaListo } from './rx_disco.js'; import { retCallado, retGuarda, retSueltos, retSuelto, retYaEsta } from './rx_retenidos.js'; // F-73, F-73b
@@ -70,6 +71,7 @@ export const BLE_KEY_METHODS = {
     if (self.l2Fast && self.l2Fast.supported()) pkt.l2p = 1; // 3288: también los archivos medianos por ese canal (l2_fast.js)
     if (self.wifiDirect && self.wifiDirect.supported()) pkt.wd = 1;
     if (pkt.wd && self.wifiDirect.status && self.wifiDirect.status.wifiOn === false) pkt.wo = 1; // 01-12: mi Wi-Fi está apagado (no me ofrezcas Wi-Fi Direct)
+    if (self.wifiDirect && self.wifiDirect.status) { var gz = bandaDe(self.wifiDirect.status.apMhz); if (gz) pkt.wb = gz; } // F-252: en qué banda está mi Wi-Fi (2, 5 o 6 GHz), para el diagnóstico
     if (pkt.wd) pkt.wp = 1; // F-140: entiende que le pidan encender el Wi-Fi (wifi_tarjeta.js)
     if (self.caminos) self.caminos.kx(pkt); // B.2.10 (07-12): aw / hs / rf = Wi-Fi Aware, punto de acceso local, Bluetooth clásico (caminos_nuevos.js)
     return pkt;

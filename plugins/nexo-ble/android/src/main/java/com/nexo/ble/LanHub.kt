@@ -44,7 +44,9 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
              private val knows: ((String) -> Boolean?)? = null,
              // F-26: el servicio sin la app (LanSinApp): siempre está «dormido» y allí nadie comprueba conexiones; lo dice al conectar
              private val siempreDuerme: Boolean = false,
-             private val red: CuentaRed = CuentaRed.shared) {
+             private val red: CuentaRed = CuentaRed.shared,
+             // F-252: cómo está mi Wi-Fi (banda y señal), para el registro de un fallo
+             private val miWifi: (() -> String)? = null) {
     interface Listener {
         fun onUp(nx: String)
         fun onDown(nx: String)
@@ -88,6 +90,14 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         const val UNVERIFIED_FRAME = 512 * 1024
         const val MAX_UNVERIFIED = 16
         const val CONNECT_TIMEOUT_MS = 5000
+        // F-252: por qué no se pudo: EHOSTUNREACH en la misma red = nadie contestó a la pregunta de «quién tiene esa dirección»
+        fun porQue(m: String): String = when {
+            m.contains("EHOSTUNREACH") -> "nadie contestó por esa dirección"
+            m.contains("ECONNREFUSED") || m.contains("refused", true) -> "rechazó la conexión"
+            m.contains("ENETUNREACH") -> "sin red"
+            m.contains("after") || m.contains("timed out", true) -> "sin respuesta"
+            else -> "otro"
+        }
         const val TOR_CONNECT_TIMEOUT_MS = 90000 // un circuito hasta un .onion puede tardar
         const val HELLO_TIMEOUT_MS = 8000
         const val WAKE_GRACE_MS = 8000L // ronda 2772: al despertar, margen para que el otro conteste antes de cerrar
@@ -163,7 +173,11 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         return s.localPort
     }
 
+    private val intentando = ConcurrentHashMap.newKeySet<String>()
     fun connect(host: String, port: Int) {
+        // F-252: uno a la vez al mismo sitio (cada aviso de «está en la red» abría otro, y al entrar juntos se cerraban entre sí)
+        val sitio = "$host:$port"
+        if (!intentando.add(sitio)) return
         Thread({
             try {
                 // Por Tor: la dirección no se resuelve aquí (createUnresolved): el SOCKS de Tor la lleva al .onion
@@ -172,7 +186,8 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                 val addr = if (proxy != null) InetSocketAddress.createUnresolved(host, port) else InetSocketAddress(host, port)
                 sock.connect(addr, if (proxy != null) TOR_CONNECT_TIMEOUT_MS else CONNECT_TIMEOUT_MS)
                 handle(Conn(sock, true))
-            } catch (e: Exception) { listener.onLog("WARN", "conectar $host:$port: ${e.message}") }
+            } catch (e: Exception) { listener.onLog("WARN", "conectar $host:$port: ${e.message}" + if (proxy == null) " [${porQue(e.message ?: "")}; mi Wi-Fi ${miWifi?.invoke() ?: "?"}]" else "") }
+            finally { intentando.remove(sitio) }
         }, "nexo-lan-connect").apply { isDaemon = true }.start()
     }
 
@@ -215,7 +230,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
             val atascada = c.escribeDesde.let { it > 0L && now - it > deadMs }
             val dead = if (c.peerDoze && !atascada) DOZE_DEAD_MS else deadMs
             if (slept && quiet > dead - grace) c.graceUntil = maxOf(c.graceUntil, now + grace)
-            if (quiet > dead && now >= c.graceUntil) { listener.onLog("INFO", "${c.nx} sin respuesta en ${quiet / 1000} s${if (c.peerDoze) " (dormido)" else ""}: se cierra"); drop(c, "silencio ${quiet / 1000} s"); false } else true
+            if (quiet > dead && now >= c.graceUntil) { listener.onLog("INFO", "${c.nx} sin respuesta en ${quiet / 1000} s${if (c.peerDoze) " (dormido)" else ""}: se cierra [ida y vuelta ${c.rtt} ms, la última ${c.ida} ms; mi Wi-Fi ${miWifi?.invoke() ?: "?"}]"); drop(c, "silencio ${quiet / 1000} s"); false } else true
         }
         if (cuenta && vivos.isNotEmpty()) { red.late("v"); vivos.forEach { apunta(it, now) } }
         vivos.forEach { c ->
