@@ -43,6 +43,7 @@ async function mundo(buildDir) {
       url: 'https://' + p.name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
       beforeParse(win) {
         reloj.instalar(win.Date);
+        (p.ls || []).forEach(([k, v]) => win.localStorage.setItem(k, v)); // reabrir(): la vista web conserva lo suyo
         win.NEXO_NET_RELAYS = RELAYS.slice(); win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
         let vis = 'visible'; p.setVis = (v) => { vis = v; try { win.document.dispatchEvent(new win.Event('visibilitychange')); } catch (e) {} };
         Object.defineProperty(win.document, 'visibilityState', { configurable: true, get: () => vis });
@@ -60,6 +61,8 @@ async function mundo(buildDir) {
     p.win = win; p.bi = win.bleInterface; p.net = win.bleInterface.net; p.id = win.bleInterface.localNexoId.toLowerCase();
     return p;
   }
+  // Android mató el proceso (cerrar) y al rato se vuelve a abrir la app (boot): el disco y lo de la vista web siguen
+  function cerrar(p) { const L = p.win.localStorage; p.ls = Object.keys(L).map((k) => [k, L.getItem(k)]); try { p.net._closeAll(); } catch (e) {} p.win.close(); }
   const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
   async function openChatWith(p, name) {
     let row; for (let i = 0; i < 200 && !row; i++) { row = Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((r) => [].concat(name).indexOf((r.querySelector('.ble-contact-name') || {}).textContent) >= 0); if (!row) await sleep(100); }
@@ -93,7 +96,7 @@ async function mundo(buildDir) {
     return { A, B, llaves };
   }
   async function fin() { await Promise.all(relays.map((x) => x.stop())); }
-  return { reloj, logs, relays, radio, sleep, waitFor, offline, online, boot, pareja, openChatWith, closeChat, sendText, fin };
+  return { reloj, logs, relays, radio, sleep, waitFor, offline, online, boot, cerrar, pareja, openChatWith, closeChat, sendText, fin };
 }
 
 module.exports = { mundo, crearReloj, sleep };
