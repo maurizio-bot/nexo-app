@@ -5,6 +5,8 @@
 //     siempre, y al tocarla los dos círculos y el marco
 //  c  en la ventanita y minimizada, pasar de Bluetooth a Wi-Fi Direct y de vuelta: la misma llamada, abierta y con imagen que sigue llegando; el aviso de
 //     Wi-Fi apagado no se ve en la ventanita. Por Direct, la pantalla es la de una videollamada normal
+//  d  (Mau 28-12) por puro Bluetooth, solo Girar, Cámara, Silenciar, Altavoz y Colgar; por Direct vuelven «Pantalla» y «Agregar»; compartiendo pantalla,
+//     «Detener» sigue; un vaivén corto no mueve los botones, y si el cambio llega con el dedo puesto, el toque vale
 // Uso: node videobtpeque.js <dir_build>   (SALIDA_FOTO=<carpeta>: capturas)
 'use strict';
 const path = require('path');
@@ -18,6 +20,9 @@ const aro = (p) => p.evaluate(() => {
   const m = document.querySelector('#nexo-call-screen .nc-btaro');
   return { circulos: red.length, marco: vis(m), aviso: vis(document.getElementById('nx-wifi-llamada')) };
 });
+// Los botones a la vista, en orden (con la barra oculta por los 5 s, los que saldrían)
+const botones = (p) => p.evaluate(() => Array.from(document.querySelectorAll('#nexo-call-screen .call-buttons .nc-btn')).filter((b) => getComputedStyle(b).display !== 'none').map((b) => b.className.match(/call-(\w+)/)[1]).join(' '));
+const POCOS = 'flip camera mute speaker hangup', TODOS = 'flip screen camera mute speaker add hangup';
 const camino = (p) => p.evaluate(() => { const c = window.bleInterface.calls.call; return c ? c.id + ' ' + c.state + ' ' + c.camino : 'sin llamada'; });
 
 (async () => {
@@ -36,6 +41,11 @@ const camino = (p) => p.evaluate(() => { const c = window.bleInterface.calls.cal
     chk('conecta', (await H.call('A', 'B', { voice: false })) !== null); const id = (await camino(P.A)).split(' ')[0];
     const redondo = async (k) => { const s = await waitFor(async () => { const q = await aro(P.A); return q.circulos === 2 && q.marco; }, 12000); chk(k + ' ' + JSON.stringify(await aro(P.A)), s !== null); };
     await redondo('circulos'); await llega('imagen');
+    const quedan = async (k, x, cual, ms) => { const s = await waitFor(async () => (await botones(P[x])) === cual, ms); chk(k + ' ' + await botones(P[x]), s !== null); };
+    await quedan('d_pocos_A', 'A', POCOS, 3000); await quedan('d_pocos_B', 'B', POCOS, 3000);
+    // compartiendo pantalla: «Detener» sigue ahí hasta parar
+    const scr = (on) => P.A.evaluate((v) => { const c = window.bleInterface.calls; c.call.screen = v; window.dispatchEvent(new CustomEvent('nexo:call', { detail: c.state() })); }, on);
+    await scr(true); await quedan('d_detener', 'A', 'flip screen camera mute speaker hangup', 1000); await scr(false); await quedan('d_detenida', 'A', POCOS, 1000);
     // B tiene el Wi-Fi apagado: el aviso sale en su pantalla y no tapa ningún círculo
     const libre = () => P.B.evaluate(() => { const c = document.getElementById('nx-wifi-llamada'); if (!c) return null; document.getElementById('nexo-call-screen').classList.remove('nc-hide');
       const b = c.getBoundingClientRect(), v = Array.from(document.querySelectorAll('#nexo-call-screen .call-remote-video, #nexo-call-screen .call-local-video')).map((e) => e.getBoundingClientRect()); return { aviso: Math.round(b.top), circulos: v.map((x) => [Math.round(x.top), Math.round(x.bottom), Math.round(x.width)]), bien: v.length === 2 && v.every((x) => x.bottom <= b.top && x.top >= 50 && x.width > 90 && Math.abs(x.width - x.height) < 2) }; });
@@ -62,7 +72,21 @@ const camino = (p) => p.evaluate(() => { const c = window.bleInterface.calls.cal
     wifiB(true); chk('c2_sube', (await por('lan', 40000)) !== null); await llega('c2_imagen_direct'); b = await barLook(P.A); chk('c2_barra', b.barra && !b.pantalla_llamada);
     await click(P.A, '#nexo-call-bar .ncb-name'); let d, pd; // los círculos se quitan a los 3 s de la última imagen por Bluetooth
     const normal = await waitFor(async () => { d = await aro(P.A); pd = await pipLook(P.A); const g = pd.su_imagen[0] || []; return d.circulos === 0 && !d.marco && g[2] >= pd.W - 2 && g[3] >= pd.H - 2; }, 8000);
-    chk('c2_normal ' + JSON.stringify([d, pd]), normal !== null); await foto('6_direct');
+    chk('c2_normal ' + JSON.stringify([d, pd]), normal !== null);
+    await quedan('d_todos', 'A', TODOS, 8000); await foto('6_direct');
+    // un vaivén de menos de un segundo a Bluetooth (los círculos entran y salen) no mueve los botones
+    const vaiven = await P.A.evaluate(async () => { const c = window.bleInterface.calls, ver = () => Array.from(document.querySelectorAll('#nexo-call-screen .call-buttons .nc-btn')).filter((b) => getComputedStyle(b).display !== 'none').length;
+      const pinta = () => window.dispatchEvent(new CustomEvent('nexo:call', { detail: c.state() })), vistos = new Set(); let circ = false; const T = Date.now(); c.btVista = () => true; pinta();
+      while (Date.now() - T < 2600) { if (Date.now() - T > 800 && c.btVista !== Object.getPrototypeOf(c).btVista) { delete c.btVista; pinta(); } circ = circ || document.getElementById('nexo-call-screen').classList.contains('nc-bt'); vistos.add(ver()); await new Promise((r) => setTimeout(r, 30)); }
+      return { circ, vistos: Array.from(vistos) }; });
+    chk('d_vaiven ' + JSON.stringify(vaiven), vaiven.circ && vaiven.vistos.length === 1 && vaiven.vistos[0] === 7);
+    // con el dedo en el borde de «Agregar», que al quitarse dejaría ahí «Colgar»: los botones esperan a que lo levante
+    const p0 = await P.A.evaluate(() => { const e = document.getElementById('nexo-call-screen'), c = window.bleInterface.calls; e.classList.remove('nc-hide'); e.querySelector('.nc-bottom').style.transition = 'none';
+      window.__tocado = ''; window.addEventListener('click', (x) => { const n = x.target.closest('.nc-btn'); window.__tocado = n ? n.className : 'nada'; x.stopImmediatePropagation(); }, { capture: true, once: true });
+      const b = e.querySelector('.call-add').getBoundingClientRect(); c.btVista = () => true; return { x: b.right - 3, y: b.top + b.height / 3 }; });
+    await P.A.mouse.move(p0.x, p0.y); await P.A.mouse.down(); await sleep(4500); const conDedo = await botones(P.A); await P.A.mouse.up();
+    chk('d_dedo ' + conDedo + ' · ' + await P.A.evaluate(() => window.__tocado), conDedo === TODOS && /call-add/.test(await P.A.evaluate(() => window.__tocado)));
+    await quedan('d_tras_dedo', 'A', POCOS, 4000); await P.A.evaluate(() => { delete window.bleInterface.calls.btVista; }); await quedan('d_vuelven', 'A', TODOS, 8000);
     chk('misma_llamada', (await camino(P.A)).split(' ')[0] === id && (await camino(P.B)).split(' ')[0] === id);
     await H.hangAll();
   } catch (e) { mal.push(String(e && e.stack).slice(0, 400)); }
