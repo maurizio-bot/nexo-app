@@ -237,6 +237,7 @@ export default {
   mv_c_tarde: "Ombi hili limekwisha muda.",
   mv_c_listo: "Tayari. {name} anaweza kuendelea kwenye simu yake.",
   mv_c_cancela: "{name} ameghairi: akaunti yake haitahamia simu nyingine.",
+  call_bt_video_off: "Mawimbi dhaifu: kwa sasa sauti pekee",
   ps_1_t: "{name} yuko karibu: jaribuni bila intaneti",
   ps_1: "Zimeni Wi-Fi na data kwenye simu zote mbili.",
   ps_apagar: "Zima intaneti",

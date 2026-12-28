@@ -239,6 +239,7 @@ export default {
   mv_c_tarde: "Demann sa a ekspire.",
   mv_c_listo: "Fini. {name} ka kontinye sou telefòn li.",
   mv_c_cancela: "{name} anile: kont li pap pase sou yon lòt telefòn.",
+  call_bt_video_off: "Siyal fèb: pou kounye a, vwa sèlman",
   ps_1_t: "{name} toupre: eseye san entènèt",
   ps_1: "Fèmen Wi-Fi ak done yo sou toude telefòn yo.",
   ps_apagar: "Fèmen entènèt",

@@ -31,6 +31,33 @@ function _arma(fmt, ini, tramas) {
   return b;
 }
 
+// Voz y video en la misma escritura (video_bt.js). APAGADO hasta el visto del dueño: ni se anuncia ni se manda (tests: window.NEXO_VIDEO_BT)
+var VIDEO_BT = false;
+export function videoBtOn() { return typeof window !== 'undefined' && typeof window.NEXO_VIDEO_BT === 'boolean' ? window.NEXO_VIDEO_BT : VIDEO_BT; }
+export var leeVoz = _lee, armaVoz = _arma, MEZCLA = 1;
+/** [1, largo de la voz (2 B), voz, {nº de imagen (2 B), desde (2 B), total (2 B), largo (2 B), bytes}…]; el último trozo no lleva su largo: es lo que queda */
+export function mezclaArma(voz, trozos) {
+  var t = 3 + voz.length, ult = trozos.length - 1; trozos.forEach(function(p, i) { t += (i < ult ? 8 : 6) + p.b.length; });
+  var b = new Uint8Array(t), d = new DataView(b.buffer), o = 3 + voz.length;
+  b[0] = MEZCLA; d.setUint16(1, voz.length); b.set(voz, 3);
+  trozos.forEach(function(p, i) { var m = i < ult ? 32768 : 0; d.setUint16(o, p.n); d.setUint16(o + 2, p.o | m); d.setUint16(o + 4, p.total); o += 6; if (m) { d.setUint16(o, p.b.length); o += 2; } b.set(p.b, o); o += p.b.length; });
+  return b;
+}
+/** → { voz, trozos } o null si no es de estos */
+export function mezclaLee(b) {
+  if (!b || b.length < 3 || b[0] !== MEZCLA) return null;
+  var d = new DataView(b.buffer, b.byteOffset, b.byteLength), n = d.getUint16(1), o = 3 + n, l = []; if (o > b.length) return null;
+  while (o < b.length) {
+    if (o + 6 > b.length) return null;
+    var p = { n: d.getUint16(o), o: d.getUint16(o + 2), total: d.getUint16(o + 4) }, m = p.o & 32768; p.o &= 32767; o += 6;
+    if (m && o + 2 > b.length) return null;
+    var k = m ? d.getUint16(o) : b.length - o; if (m) o += 2;
+    if (!k || o + k > b.length || p.total > 32767 || p.o + k > p.total) return null;
+    p.b = b.subarray(o, o + k); o += k; l.push(p);
+  }
+  return { voz: b.subarray(3, 3 + n), trozos: l };
+}
+
 export function crearVozBt() {
   var junta = false, malAt = 0, noAntes = 0, maloDe = 0, maloAt = 0, fin = -1, ini = 0, fmt = 0, pend = [], me;
   me = {

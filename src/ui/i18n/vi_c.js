@@ -247,6 +247,7 @@ export default {
   mv_c_tarde: "Yêu cầu này đã hết hạn.",
   mv_c_listo: "Xong. {name} có thể tiếp tục trên điện thoại của mình.",
   mv_c_cancela: "{name} đã hủy: tài khoản sẽ không chuyển sang điện thoại khác.",
+  call_bt_video_off: "Tín hiệu yếu: tạm thời chỉ có thoại",
   ps_1_t: "{name} đang ở gần: hãy thử không cần internet",
   ps_1: "Tắt Wi-Fi và dữ liệu trên cả hai điện thoại.",
   ps_apagar: "Tắt internet",
