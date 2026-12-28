@@ -2,7 +2,7 @@
 //  J  la pieza que junta la voz (voz_bt.js): sin atraso no toca nada; con atraso, 6 tramas por escritura sin perder ni repetir; atascado, suelta lo viejo
 //  V  llamada de voz por un Bluetooth flojo (~17 escrituras por segundo; la voz pide 22), los dos hablando, con mensajes, una foto y otro contacto a la
 //     vez: la voz llega con menos de 1 s de retraso y sin perderse, y llegan los mensajes y la foto. Antes el retraso crecía sin fin: 12 s a los 40 s
-//  W  videollamada por Wi-Fi; se va el Wi-Fi: sigue la voz sin huecos y llega la imagen chica, sin dar la cámara por parada (antes: un aviso y reanudar
+//  W  videollamada por Wi-Fi; se va el Wi-Fi: sigue la voz sin huecos y el video chico (5 imágenes por segundo o más, ninguna foto suelta), sin dar la cámara por parada (antes: un aviso y reanudar
 //     el video cada 4 s, toda la llamada); vuelve el Wi-Fi: vuelve el video solo
 //  G  llamada de voz de grupo, tres teléfonos solo por ese Bluetooth flojo: lo mismo que V. Antes, 10 s de retraso a los 40 s
 //  M  como W, pero el Wi-Fi lo pierde solo A y B no se entera: al volver, el video regresa solo en menos de 15 s. Antes, 38 s: B juzgaba la conexión
@@ -24,10 +24,13 @@ const mide = (page) => page.evaluate(() => {
     if (typeof tx === 'string' && tx.indexOf('{"type":"vf"') === 0) { const p = JSON.parse(tx); const g = bi.gcall.gc; m.tx[(g ? 'g' + p.c : '') + (p.k || 'a') + p.s] = [Date.now(), tx.length, String(link).slice(0, 3)]; }
     return s0(link, tx, x);
   };
+  // voz y video chico en la misma escritura ('m', video_bt.js): cuenta como voz ('a'; llevan la misma numeración)
+  const b0 = bi._sendBinaryNative.bind(bi); bi._sendBinaryNative = function(link, h, d, x) { const p = JSON.parse(h); if (p.type === 'vf') m.tx['a' + p.s] = [Date.now(), d.length, String(link).slice(0, 3)]; return b0(link, h, d, x); };
+  m.vistas = []; let vg = 0; setInterval(() => { const q = bi.calls.stats.gotV || 0; for (; vg < q; vg++) m.vistas.push(Date.now()); if (q < vg) vg = q; }, 20);
   const f0 = bi.calls.onFrame.bind(bi.calls);
   const g0 = bi.gcall.onFrame.bind(bi.gcall); // en grupo, la voz va marcada ('w'); la clave lleva el tramo
   bi.gcall.onFrame = function(p, via, bin) { const k = 'g' + p.c + (p.k || 'a') + p.s; if (!m.rx[k]) m.rx[k] = [Date.now(), '']; return g0(p, via, bin); };
-  bi.calls.onFrame = function(p, via, bin) { const k = (p.k || 'a') + p.s; if (!m.rx[k]) m.rx[k] = [Date.now(), String(via || '').slice(0, 3)]; return f0(p, via, bin); };
+  bi.calls.onFrame = function(p, via, bin) { const k = (p.k === 'm' ? 'a' : p.k || 'a') + p.s; if (!m.rx[k]) m.rx[k] = [Date.now(), String(via || '').slice(0, 3)]; return f0(p, via, bin); };
 });
 const datos = (page) => page.evaluate(() => { const c = window.bleInterface.calls, md = c.call && c.call.media; return { m: window.__m, st: { sent: c.stats.sent, got: c.stats.got, bad: c.stats.bad, tx: c.stats.tx && { n: c.stats.tx.n }, rx: c.stats.rx && { n: c.stats.rx.n, faltan: c.stats.rx.faltan } }, media: md && md.stats ? md.stats() : null, rec: !!(c.call && c.call.reconnecting), estado: c.call ? c.call.state : null }; });
 const pct = (a, p) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : null; };
@@ -37,7 +40,7 @@ function resume(de, a, desde, hasta) { // lo que mandó `de` y le llegó a `a`
     const lat = ks.filter((x) => a.m.rx[x]).map((x) => a.m.rx[x][0] - de.m.tx[x][0]), ll = Object.keys(a.m.rx).filter((x) => x[0] === k).map((x) => a.m.rx[x][0]).filter((t) => t >= desde && t < hasta).sort((x, y) => x - y);
     let hueco = 0; const huecos = []; for (let i = 1; i < ll.length; i++) { const g = ll[i] - ll[i - 1]; if (g > hueco) hueco = g; if (g > 300) huecos.push([Math.round((ll[i - 1] - desde) / 100) / 10, g]); }
     r[k] = { mandados: ks.length, perdidos: ks.length - lat.length, por_s: +(ks.length / ((hasta - desde) / 1000)).toFixed(1), bytes: Math.round(ks.reduce((n, x) => n + de.m.tx[x][1], 0) / ks.length), retraso_ms: { p50: pct(lat, 0.5), p95: pct(lat, 0.95), max: pct(lat, 1) }, hueco_max: hueco, huecos: huecos.slice(0, 12), caminos: Array.from(new Set(ks.map((x) => de.m.tx[x][2]))) };
-  }); return r;
+  }); r.img_s = +(a.m.vistas.filter((t) => t >= desde && t < hasta).length * 1000 / (hasta - desde)).toFixed(1); return r;
 }
 async function caso(CASO, SEG, PACE, MTU, UNO) {
   const wifi = CASO === 'b' ? 'casa' : null, n = { wifi, pace: [PACE, PACE], archivoDetras: true }; if (MTU) n.mtu = MTU; if (UNO) n.lanSilent = true; // UNO: solo A se queda sin Wi-Fi y B no se entera
@@ -130,9 +133,9 @@ async function junta() {
   const dos = (x, f) => !!x && ['A_a_B', 'B_a_A'].every((d) => x[d] && f(x[d]));
   const voz = c.todo && [c.todo.A_a_B.a, c.todo.B_a_A.a].map((x) => [x.retraso_ms.p95, x.retraso_ms.max, x.perdidos]);
   r.V = dos(c.todo, (x) => x.a.retraso_ms.p95 < 1000 && x.a.retraso_ms.max < 2000 && x.a.perdidos <= 5) && /^ok/.test(c.foto || c.tras_colgar.foto) && c.deC >= 4 && c.lectura.filter((x) => /en llamada/.test(x)).length >= 4;
-  r.W = dos(b.bt, (x) => x.a.hueco_max < 1500 && x.a.perdidos <= 5 && x.s && x.s.mandados - x.s.perdidos >= 3) && dos(b.vuelta, (x) => x.v && x.v.mandados > 15) && b.vuelve_video_s !== null && b.camara === 0;
+  r.W = dos(b.bt, (x) => x.a.hueco_max < 1500 && x.a.perdidos <= 5 && !x.s && x.img_s >= 5) && dos(b.vuelta, (x) => x.v && x.v.mandados > 15) && b.vuelve_video_s !== null && b.camara === 0;
   r.N = (n.notas || []).includes('Tienes una señal débil') && !(c.notas || []).some((x) => x); r.notas = [c.notas, n.notas, n.error];
   r.G = !!g.grupo && Object.keys(g.grupo).length === 3 && Object.values(g.grupo).every((x) => x.mandados > 100 && x.p95 < 1000 && x.max < 2000 && x.perdidos <= 5);
   r.M = dos(m.bt, (x) => x.a.hueco_max < 5000 && x.a.perdidos <= 90) && m.vuelve_video_s !== null && m.vuelve_video_s < 15;
-  console.log('LLAMADASOLOBT ' + JSON.stringify(Object.assign(r, { grupo: Object.values(g.grupo || {}).map((x) => [x.p95, x.max, x.perdidos]), vuelve_uno_s: m.vuelve_video_s, voz, foto: c.foto, camara: b.camara, paradas: b.paradas, vuelve_s: b.vuelve_video_s, errores: [c.error, b.error, m.error, g.error].concat(c.errores, b.errores, m.errores, g.errores).filter(Boolean) }))); process.exit(0);
+  console.log('LLAMADASOLOBT ' + JSON.stringify(Object.assign(r, { grupo: Object.values(g.grupo || {}).map((x) => [x.p95, x.max, x.perdidos]), vuelve_uno_s: m.vuelve_video_s, voz, foto: c.foto, camara: b.camara, paradas: b.paradas, vuelve_s: b.vuelve_video_s, img_s: b.bt && [b.bt.A_a_B.img_s, b.bt.B_a_A.img_s], errores: [c.error, b.error, m.error, g.error].concat(c.errores, b.errores, m.errores, g.errores).filter(Boolean) }))); process.exit(0);
 })();

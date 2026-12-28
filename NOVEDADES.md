@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Videollamada solo con Bluetooth: imagen chica junto con la voz, sin Wi-Fi ni internet. Los dos con esta versión.
+- Con señal débil sigue la voz, y la imagen vuelve sola.
+- Ajustes más claros: las actualizaciones están en «Seguridad y privacidad»; el idioma y los fondos, en «Apariencia».
+</es-419>
+<it-IT>
+- Videochiamata solo con il Bluetooth: immagine piccola insieme alla voce, senza Wi-Fi né internet. Entrambi con questa versione.
+- Con segnale debole resta la voce, e l’immagine torna da sola.
+- Impostazioni più chiare: gli aggiornamenti sono in «Sicurezza e privacy»; lingua e sfondi, in «Aspetto».
+</it-IT>
+<en-US>
+- Video call over Bluetooth only: a small picture along with the voice, no Wi-Fi or internet. Both on this version.
+- With a weak signal the voice goes on, and the picture comes back by itself.
+- Clearer settings: updates are in “Security and privacy”; language and wallpapers, in “Appearance”.
+</en-US>
+<pt-BR>
+- Chamada de vídeo só com Bluetooth: imagem pequena junto com a voz, sem Wi-Fi nem internet. Os dois com esta versão.
+- Com sinal fraco a voz continua, e a imagem volta sozinha.
+- Ajustes mais claros: as atualizações ficam em «Segurança e privacidade»; o idioma e os fundos, em «Aparência».
+</pt-BR>
+<fr-FR>
+- Appel vidéo en Bluetooth seul : une petite image avec la voix, sans Wi-Fi ni internet. Les deux avec cette version.
+- Si le signal est faible, la voix continue et l’image revient toute seule.
+- Réglages plus clairs : les mises à jour sont dans « Sécurité et confidentialité » ; la langue et les fonds, dans « Apparence ».
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3996 (F-245, F-246 y F-247; 28-12-2026)
+
+<es-419>
 - Una foto que ya se entregó ya no vuelve a salir entera: menos datos y batería.
 - Lo que guardas para otra persona y nadie confirma se intenta menos veces al día. En cuanto se abre su app, sale.
 - El diagnóstico ya no cuenta como tardanza el rato con la app cerrada.
@@ -38,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Ce que tu gardes pour quelqu’un et que personne ne confirme est essayé moins de fois par jour. Dès que son app s’ouvre, ça part.
 - Le diagnostic ne compte plus comme retard le temps avec l’app fermée.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3993 (F-242 y F-244; 28-12-2026)
 <es-419>

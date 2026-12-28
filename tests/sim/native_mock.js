@@ -699,6 +699,9 @@ class NativePhone {
     // (40/80 fijos); con control de flujo por callback el ritmo lo marca la radio (p.ej. 15/15).
     const pace = this.opts.pace || [40, 80];
     let delay = this.opts.realTiming === false ? 1 : (source === 'gatt_client' ? pace[1] : pace[0]);
+    // El ritmo es el de AHORA y el tamaño, el de cada escritura (opts.paceKB: ms por KB, como la radio): antes la cola seguía con el ritmo del primero
+    // hasta vaciarse, aunque la señal hubiera mejorado (videobtchico.js: 40 s «mala» con la radio ya buena)
+    const lado = source === 'gatt_client' ? 1 : 0, ritmo0 = pace[lado], suTam = Buffer.isBuffer(bytes) ? bytes.length : Buffer.byteLength(bytes, 'utf8');
     // Radio real: escanear comparte el tiempo de radio con las conexiones (opts.scanPenalty, p.ej. 1.6)
     if (this.opts.scanPenalty && (this.scanningUntil || 0) > Date.now()) { delay = Math.round(delay * this.opts.scanPenalty); this.stats.slowWrites = (this.stats.slowWrites || 0) + 1; }
     if (!this.writeQ) this.writeQ = new Map();
@@ -710,7 +713,7 @@ class NativePhone {
     // Kotlin MAX_QUEUE_SIZE = 500: con la cola llena descarta
     if (this.opts.kotlin2722 && q.items.length >= 500) { this.stats.dropped = (this.stats.dropped || 0) + 1; return; }
     const item = () => toPhone._processReceivedChunk(fromAddress, bytes, source);
-    item.tag = tag || {}; item.tries = 0; item.t0 = Date.now();
+    item.tam = suTam; item.tag = tag || {}; item.tries = 0; item.t0 = Date.now();
     // Kotlin WritePacing.rankedIndex (paso 2, la prueba de vida; esperas eternas, punto 4): delante de todo lo encolado, pero detrás de
     // los trozos que le quedan al mensaje que está saliendo (q.cur) y de lo urgente de igual o más rango que ya espera (urgent = rango:
     // 2 la prueba de vida, 1 un acuse)
@@ -777,7 +780,7 @@ class NativePhone {
       q.items.shift(); q.cur = fn.tag.last ? null : fn.tag.mid;
       if (q.streak && lk) q.streak[lk] = 0; // salió una escritura: el enlace no está atascado (Kotlin writeDropStreak.remove)
       // Un error al entregar no debe dejar la cola de ese enlace parada para siempre
-      setTimeout(() => { try { fn(); } catch (e) { this.radio.log(this.name, 'ERROR entregando', e && e.stack); (this.stats.deliverErrors = (this.stats.deliverErrors || 0) + 1); } setTimeout(pump, delay); }, 10);
+      setTimeout(() => { try { fn(); } catch (e) { this.radio.log(this.name, 'ERROR entregando', e && e.stack); (this.stats.deliverErrors = (this.stats.deliverErrors || 0) + 1); } setTimeout(pump, Math.max(1, delay + (this.opts.realTiming === false ? 0 : (this.opts.pace || [40, 80])[lado] - ritmo0) + Math.round(fn.tam * (this.opts.paceKB || 0) / 1024))); }, 10);
     };
     if (!q.busy) pump();
   }
@@ -2185,7 +2188,7 @@ class NativePhone {
       _kViejoHasta: null, // (marca: los cuatro métodos de arriba solo existen con el Kotlin de antes del paso 3; ver plugin())
       sendBinary: wrap('sendBinary', (c) => {
         if (self.opts.noBinNative) return c.reject('"NexoBle.sendBinary()" is not implemented on android', 'UNIMPLEMENTED');
-        const raw = c.getString('deviceId') || '', header = c.getString('header') || '', data = c.getString('data');
+        const raw = c.getString('deviceId') || '', header = c.getString('header') || '', data = c.getString('data'), alta = c.getBoolean('alta', false); // alta: como el Kotlin, delante de los archivos y con su atraso
         if (!raw || !header || data == null) return c.reject('deviceId, header y data requeridos');
         if (classify(raw) === 'invalid') return c.reject('ID invalido: no es NXID ni MAC', 'INVALID_DEVICE_ID');
         setTimeout(() => {
@@ -2200,15 +2203,15 @@ class NativePhone {
           const q = peerAddr && self.writeQ && self.writeQ.get(norm(peerAddr));
           if (q && q.items.length > 0 && q.items.length + writes.length > 500) return c.reject('Cola de escritura llena', 'BLE_BUSY');
           const mid = (self._mid = (self._mid || 0) + 1);
-          const first = self._sendSingleChunk(mac, writes[0], { mid, baja: true, last: writes.length === 1 });
+          const first = self._sendSingleChunk(mac, writes[0], { mid, baja: !alta, last: writes.length === 1 });
           // 13-12 (colacruzada): sin enlace con esa dirección = NOT_CONNECTED, como el Kotlin (antes BLE_BUSY: la app lo tomaba por cola llena)
           // conectándose (cliente en el aire o sin terminar la puesta en marcha): el Kotlin lo encola y espera (WriteRetry.waitForClientSetup):
           // es esperar, no «sin enlace» (condición 2 de la revisora: no gasta reintentos ni baja el contacto)
           const clW = self.clients.get(mac);
           if (!first.sent && clW && clW.state === 'connecting') return c.reject('Enlace con ' + mac + ' conectándose', 'BLE_BUSY');
           if (!first.sent) return c.reject('Sin enlace con ' + mac, self.opts.sinEnlaceBusy ? 'BLE_BUSY' : 'NOT_CONNECTED');
-          writes.slice(1).forEach((w, k) => self._sendSingleChunk(mac, w, { mid, baja: true, last: k === writes.length - 2 }));
-          c.resolve({ sent: true, mode: 'queued', deviceId: raw, mtu });
+          writes.slice(1).forEach((w, k) => self._sendSingleChunk(mac, w, { mid, baja: !alta, last: k === writes.length - 2 }));
+          c.resolve({ sent: true, mode: 'queued', deviceId: raw, mtu, atraso: self._atraso(mac) });
         }, 0);
       }),
       // Kotlin 15-12 (dropQueuedTextImpl, WritePacing.unstartedCopies): acuse llegado → fuera las copias de ese texto aún sin empezar
