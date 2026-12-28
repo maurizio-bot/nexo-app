@@ -84,9 +84,7 @@ const libreta = (p) => p.win.bleInterface.getBLEContacts().map((c) => String(c.n
 async function abre(p, cid) { try { await p.win.bleInterface.openChat(cid); } catch (e) {} await sleep(600); }
 function corta(p) { p.noNet = true; p.win.bleInterface.net.relays.forEach((rl) => { try { if (rl.ws) rl.ws.close(); } catch (e) {} }); }
 // cerrar la app y abrirla: lo que solo vivía en memoria se pierde
-async function reabre(p) { const ls = Object.keys(p.win.localStorage).map((k) => [k, p.win.localStorage.getItem(k)]); try { p.win.bleInterface.net._closeAll(); } catch (e) {}
-  // una página cerrada no hace nada en el teléfono; aquí lo que ya iba en camino abría un WebSocket sin documento y tumbaba la prueba (28-12, «_cookieJar» de null)
-  p.win.WebSocket = function() { this.readyState = 3; this.send = this.close = () => {}; }; p.win.close(); await boot(p, ls); }
+async function reabre(p) { const ls = Object.keys(p.win.localStorage).map((k) => [k, p.win.localStorage.getItem(k)]); try { p.win.bleInterface.net._closeAll(); } catch (e) {} p.win.close(); await boot(p, ls); }
 function vuelve(p) { p.noNet = false; p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = 0; }); p.win.bleInterface.net.tick(); }
 const ajeno0 = 'nx9zz8yy7x';
 const online = (p) => p.win.bleInterface.net.online();

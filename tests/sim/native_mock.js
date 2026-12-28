@@ -3214,6 +3214,13 @@ function installWebCrypto(win) {
   const util = require('util');
   if (!win.TextEncoder) win.TextEncoder = util.TextEncoder;
   if (!win.TextDecoder) win.TextDecoder = util.TextDecoder;
+  // F-242 (paginacerrada.js): lo que una página ya cerrada dejó a medias puede pedir otra conexión, y en una ventana cerrada jsdom revienta y
+  // se lleva la prueba entera. Un teléfono no corre nada de una página cerrada: esa conexión nace cerrada y callada
+  if (win.WebSocket) {
+    win.WebSocket = new Proxy(win.WebSocket, { construct(Real, args) {
+      return win._document ? new Real(...args) : { url: String(args[0]), readyState: 3, send() {}, close() {}, addEventListener() {}, removeEventListener() {} };
+    } });
+  }
   // CAPAS (dueño 29-11): en TODAS las pruebas, una pantalla que se abre tapada por otra es un fallo (capas_guard.js)
   try { require('./capas_guard').installJsdom(win); } catch (e) {}
 }
