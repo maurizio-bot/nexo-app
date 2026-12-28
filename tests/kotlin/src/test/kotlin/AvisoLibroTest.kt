@@ -26,6 +26,9 @@ class AvisoLibroTest {
         override fun escribe(f: String, texto: String) { if (sinLlave) throw IllegalStateException("sin llave"); disco[f] = texto }
         override fun borra(f: String) { disco.remove(f) }
         override fun avisaApp() = viva
+        var llaves = 0; var red = true; val mandadas = ArrayList<String>(); val salidas = HashSet<String>(); var parte = false // F-233
+        override fun manda(r: AvisoBotones.Resp): Int { if (llaves <= 0) return 0; llaves--; mandadas.add(r.id); if (red) salidas.add(r.id); return if (parte) 1 else 2 }
+        override fun falta(id: String) = id !in salidas
         override fun puestos() = avisos.values.toList()
         override fun pinta(p: Puesto, deshacer: Antes?): Boolean { if (sinPermiso) return false; avisos[p.chat] = p; if (deshacer == null) botones.remove(p.chat) else botones[p.chat] = deshacer; return true }
         override fun quita(chat: String) { avisos.remove(chat); botones.remove(chat) }
@@ -67,6 +70,32 @@ class AvisoLibroTest {
         val r = t.resp().single(); t.l.recoge(listOf(r.id), emptyList()); t.pasa(1)
         assertEquals("", t.nota(), "ya salió"); assertEquals("Ana", t.avisos[A]!!.nombre)
         t.proceso(); t.l.aLaVista(); assertNull(t.avisos[A], "con la app a la vista, lo contestado se va")
+    }
+    // F-233 (dueño 27-12: «se tienen que enviar en el mismo momento y no hasta que se abra la app»)
+    @Test fun `F1 con la app cerrada sale en el momento, una vez, y el aviso no dice que espere`() {
+        val t = tel(); t.viva = false; t.llaves = 5; t.llega(A, "msg1", "¿Vienes?"); val fin = t.contesta(A, "voy")
+        assertEquals(1, t.mandadas.size); assertEquals("", t.nota()); assertEquals(0, fin()); t.pasa(60_000); assertEquals(1, fin()); assertEquals("", t.nota()); assertEquals(1, t.mandadas.size)
+        t.proceso(); t.l.reintenta(); assertEquals(1, t.mandadas.size, "otro proceso no la repite")
+        t.viva = true; val r = t.resp().single(); assertEquals(t.mandadas[0], r.id, "la app la guarda con el mismo id"); assertEquals(2, r.sale); t.l.recoge(listOf(r.id), emptyList()); t.pasa(1); assertTrue(t.disco.isEmpty())
+    }
+    @Test fun `F2 sin conexion lo dice, y deja de decirlo al salir sin abrir la app`() {
+        val t = tel(); t.viva = false; t.llaves = 5; t.red = false; t.llega(A, "msg1", "¿Vienes?"); t.contesta(A, "voy"); t.pasa(5_000); assertEquals("nb_net", t.nota())
+        t.l.alDia(); assertEquals("nb_net", t.nota()); t.proceso(); t.salidas.addAll(t.mandadas); t.l.alDia(); assertEquals("", t.nota()); assertFalse(t.l.enRed)
+    }
+    @Test fun `F3 el proceso muere antes de mandarla, el siguiente la manda`() {
+        val t = tel(); t.viva = false; t.llega(A, "msg1", "¿Vienes?"); t.contesta(A, "voy"); assertEquals(LUEGO, t.nota(), "sin llaves: la verdad"); t.proceso(); t.llaves = 1; t.l.reintenta()
+        assertEquals(1, t.mandadas.size); assertEquals("", t.nota())
+    }
+    @Test fun `F4 la app vive pero duerme, sale sin ella al momento`() {
+        val t = tel(); t.llaves = 5; t.llega(A, "msg1", "¿Vienes?"); t.contesta(A, "voy"); assertEquals(0, t.mandadas.size); t.pasa(1_500); assertEquals(1, t.mandadas.size); t.pasa(10_000); assertEquals("", t.nota()); assertEquals(1, t.mandadas.size)
+    }
+    @Test fun `F5 la app viva la recoge, el telefono no la manda`() {
+        val t = tel(); t.llaves = 5; t.llega(A, "msg1", "¿Vienes?"); t.contesta(A, "voy"); val r = t.resp().single(); t.pasa(1_500); assertEquals(0, t.mandadas.size); t.l.recoge(listOf(r.id), emptyList()); t.pasa(10_000); assertEquals(0, t.mandadas.size)
+        t.contesta(A, "ya"); t.resp(); t.pasa(10_000); assertEquals(1, t.mandadas.size, "la cogió y se durmió a medias")
+    }
+    @Test fun `F6 bloqueado no sale, y a parte de un grupo no se dice que ya salio`() {
+        val t = tel(); t.viva = false; t.llaves = 5; t.cerrado = true; t.llega(A, "msg1", "¿Vienes?"); t.contesta(A, "voy"); assertEquals(0, t.mandadas.size); assertEquals("nb_locked", t.nota()); t.proceso(); t.l.reintenta(); assertEquals(0, t.mandadas.size)
+        t.cerrado = false; t.parte = true; t.llega(B, "msg2", "¿Y tú?"); t.contesta(B, "voy"); t.pasa(5_000); assertEquals(LUEGO, t.nota(B)); t.proceso(); t.l.reintenta(); assertEquals(1, t.mandadas.size)
     }
     @Test fun `L1b a la vista no se quita lo que no salió ni lo que espera ni lo que no contesté`() {
         val t = tel(); t.viva = false; t.llega(A, "msg1", "¿Vienes?"); t.contesta(A, "voy"); t.llega(B, "msg2", "hola"); t.proceso(); t.l.aLaVista()

@@ -137,7 +137,8 @@ const barra = (p) => { const b = $(p, '#nx-prog-bar'); return b ? b.textContent 
   await waitFor(() => { const q = nA._respLl().quedan()[idB]; return q && q.n >= 3; }, 10000); r.B2c_quedan = (nA._respLl().quedan()[idB] || {}).n; nA.setFrozen(true);
   nA.tocaResponder(idB, 'dormida secreto9 [R2c]'); r.B2c_s = await waitFor(() => has(B, idA, '[R2c]'), 20000); r.B2c_dormia = nA.jsFrozen === true;
   nA._respLl().o.c = {}; nA.tocaResponder(idB, 'sin llaves secreto3 [R2d]'); await sleep(3000); r.B2d_espera = await cuantos(B, idA, '[R2d]');
-  nA.setFrozen(false); r.B2d_s = await waitFor(() => has(B, idA, '[R2d]'), 25000); await waitFor(() => !pend(), 15000); await sleep(1500);
+  nA.setFrozen(false); nA._avisoToca(); // el aviso a la app que esperaba (evaluateJavascript)
+  r.B2d_s = await waitFor(() => has(B, idA, '[R2d]'), 25000); await waitFor(() => !pend(), 15000); await sleep(1500);
   r.B2c_veces = [await cuantos(A, idB, '[R2c]'), await cuantos(B, idA, '[R2c]'), await cuantos(B, idA, '[R2d]')]; r.B2c_ok = r.B2c_s !== null && r.B2c_dormia && r.B2d_espera === 0 && r.B2d_s !== null && String(r.B2c_veces) === '1,1,1' && !pend();
 
   // ---------- B9: dos al grupo y la primera falla ----------

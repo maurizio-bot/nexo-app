@@ -5,8 +5,8 @@ import org.json.JSONObject
 
 /**
  * F-196 (dueño 26-12): los botones del aviso de un mensaje, «Responder» (se escribe ahí mismo) y «Silenciar» (8 horas, con «Deshacer»).
- * Lo escrito lo cifra y lo manda la app (aviso_botones.js), nunca el nativo: aquí se guarda, cifrado en reposo y con el id del mensaje ya
- * fijado, hasta que la app dice que ya está en su chat. Un archivo por cosa («nexo_netbg_…» no viaja al pasar la cuenta): guardar una
+ * Lo escrito se guarda aquí, cifrado en reposo y con el id del mensaje ya fijado, hasta que la app dice que ya está en su chat (aviso_botones.js). Si la
+ * app no corre, además sale en el momento (F-233, RespLlaves). sale: 0 no · 1 a parte de un grupo · 2 a todos. Un archivo por cosa («nexo_netbg_…» no viaja al pasar la cuenta): guardar una
  * respuesta nunca puede pisar otra que no se pudo leer. Sin Android: se prueba en JVM (AvisoBotonesTest).
  */
 object AvisoBotones {
@@ -17,7 +17,7 @@ object AvisoBotones {
 
     sealed class Cosa { abstract val id: String; abstract val chat: String; abstract val at: Long }
     /** vistos = los mensajes que enseñaba el aviso al contestar: quedan leídos. */
-    data class Resp(override val id: String, override val chat: String, val t: String, override val at: Long, val vistos: List<String>, val no: Boolean = false, val di: Boolean = false) : Cosa() // no = no se manda (teléfono bloqueado, o ya no hay chat): va a la barra del chat. di = ya se dijo en el aviso; se guarda por si el chat vuelve
+    data class Resp(override val id: String, override val chat: String, val t: String, override val at: Long, val vistos: List<String>, val no: Boolean = false, val di: Boolean = false, val sale: Int = 0) : Cosa() // no = no se manda (teléfono bloqueado, o ya no hay chat): va a la barra del chat. di = ya se dijo en el aviso; se guarda por si el chat vuelve
     data class Mudo(override val id: String, override val chat: String, val until: Long, override val at: Long) : Cosa()
 
     fun esChat(c: String): Boolean = CHAT.matches(c)
@@ -29,13 +29,13 @@ object AvisoBotones {
     fun idDe(archivo: String): String? = archivo.removePrefix(PREF).removeSuffix(".json").takeIf { archivo.startsWith(PREF) && archivo.endsWith(".json") && ID.matches(it) }
 
     fun json(c: Cosa): String = JSONObject().put("v", 1).put("id", c.id).put("chat", c.chat).put("at", c.at).also {
-        when (c) { is Resp -> { it.put("t", c.t).put("vistos", JSONArray(c.vistos)); if (c.no) it.put("no", 1); if (c.di) it.put("di", 1) } is Mudo -> it.put("until", c.until) } }.toString()
+        when (c) { is Resp -> { it.put("t", c.t).put("vistos", JSONArray(c.vistos)); if (c.no) it.put("no", 1); if (c.di) it.put("di", 1); if (c.sale > 0) it.put("sale", c.sale) } is Mudo -> it.put("until", c.until) } }.toString()
     fun de(text: String?): Cosa? = try {
         val o = if (text == null || SafeJson.reject(text)) null else JSONObject(text)
         val id = o?.optString("id") ?: ""; val chat = o?.optString("chat") ?: ""
         if (o == null || !ID.matches(id) || !CHAT.matches(chat)) null
         else if (id.startsWith("mu")) o.optLong("until", -2L).let { u -> if (u < QUITAR) null else Mudo(id, chat, u, o.optLong("at")) }
-        else o.optString("t").let { t -> if (t.isEmpty()) null else Resp(id, chat, t, o.optLong("at"), o.optJSONArray("vistos")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(), o.optInt("no") == 1, o.optInt("di") == 1) }
+        else o.optString("t").let { t -> if (t.isEmpty()) null else Resp(id, chat, t, o.optLong("at"), o.optJSONArray("vistos")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(), o.optInt("no") == 1, o.optInt("di") == 1, o.optInt("sale")) }
     } catch (e: Exception) { null }
 
     /** La app da su lista entera de silenciados: lo elegido en un aviso que aún no recogió gana (si no, al arrancar lo borraría). */
