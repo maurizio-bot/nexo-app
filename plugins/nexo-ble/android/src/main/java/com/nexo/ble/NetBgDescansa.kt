@@ -113,6 +113,10 @@ internal class NetBgDescansa {
         @Volatile internal var DURA_MS = 10 * 60_000L // las pruebas
         private val todas = CopyOnWriteArraySet<NetBgDescansa>()
         private fun ahora() = System.currentTimeMillis()
+        /** Lo que manda la app, en el hilo de esa conexión. Si se cierra justo al mandar, ese hilo ya no admite nada: es un «no salió», no un fallo de la app. */
+        fun enSuHilo(hilo: java.util.concurrent.ExecutorService, manda: () -> Boolean, dice: (Boolean) -> Unit) {
+            try { hilo.execute { dice(manda()) } } catch (e: java.util.concurrent.RejectedExecutionException) { dice(false) }
+        }
         /** Cambió la red o se puso o quitó «Usar Tor siempre»: ninguna espera por el camino de antes. */
         fun sueltaTodas() = todas.forEach { it.tira() }
         /** Despertó y debe contestar: si no llega nada en [CONTESTA_MS], estaba muerta. */

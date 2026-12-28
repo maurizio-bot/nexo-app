@@ -139,4 +139,9 @@ class NetBgDescansaTest {
     }
 
     @Test fun siParaPorOtraCosaSeCierraComoSiempre() = Mesa().use { m -> m.lista(); m.bg.stop(); assertTrue(Hecho.espera { m.rele().getInt("open") == 0 }, "sin la app a la vista no queda nada abierto") }
+
+    @Test fun siSeCierraJustoAlMandarDiceQueNoSalio() { // la conexión se corta entre que la app la encuentra y le manda: antes, excepción en el hilo de los plugins (cierra la app)
+        val h = java.util.concurrent.Executors.newSingleThreadExecutor(); val r = CopyOnWriteArrayList<Boolean>(); NetBgDescansa.enSuHilo(h, { true }) { r.add(it) }; assertTrue(Hecho.espera { r.toList() == listOf(true) })
+        h.shutdown(); NetBgDescansa.enSuHilo(h, { true }) { r.add(it) }; assertTrue(Hecho.espera { r.toList() == listOf(true, false) }, "$r")
+    }
 }
