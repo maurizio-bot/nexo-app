@@ -66,7 +66,7 @@ async function shotOf(page, file, keep) {
   await page.evaluate((k) => document.querySelectorAll('body > *' + k).forEach((e) => { e.style.visibility = e.dataset.avv || ''; }), k);
 }
 
-async function callHarness({ buildDir, names, shots, nativo, sinReles }) {
+async function callHarness({ buildDir, names, shots, nativo, sinReles, reles }) {
   const dist = path.join(buildDir, 'dist');
   const logs = [], T0 = Date.now();
   const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
@@ -92,6 +92,7 @@ async function callHarness({ buildDir, names, shots, nativo, sinReles }) {
     });
     await page.addInitScript(require('./capas_guard').NAVIDAD_VISTA); // el saludo de Navidad, ya visto
     if (sinReles) await page.addInitScript(() => { window.NEXO_NET_RELAYS = []; }); // sin internet: lo que espera, espera
+    if (reles) await page.addInitScript((u) => { window.NEXO_NET_RELAYS = u; }, reles); // con internet: relés de mentira
     await page.addInitScript((methods) => {
       window.CapacitorCustomPlatform = { name: 'android' };
       window.NEXO_FORCE_LANG = 'es';
