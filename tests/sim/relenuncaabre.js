@@ -19,6 +19,12 @@
 //  N8  lo mismo sin aviso de cambio de red (la señal vuelve sola): algún relé real abierto en ≤ 20 s.
 //      Los puentes de N7/N8 son entradas `gw` en net.relays montadas como lo hace gw_link.js (_addBridge: r.gw, r.realUrl, r.factory y
 //      _connect), con un socket simulado que abre; GwLink real (Bluetooth) no corre en esta prueba.
+// F-243: un relé que se queda «abriendo» (ni abre ni falla: diagnóstico 3968, ~100 s en un intento) no tenía tope nuestro.
+//  N9  uno de los de siempre no termina de abrir: el de reserva publica ya en ≤ 30 s y el intento colgado sigue vivo (aún puede abrir);
+//  N10 a los ~60 s se suelta y se reintenta como un caído; los avisos tardíos de la conexión vieja no tocan la nueva;
+//  N11 red muy lenta (2G: abren entre 17 y 55 s): un intento por relé, ninguno cortado, ninguna reserva de más, todos abiertos;
+//  N12 la app se congela 10 min con uno abriendo: al volver no se corta; abre 15 s después con su único intento;
+//  N13 no abre ninguno: todos se reintentan en ≤ 90 s (antes, nunca).
 // Imprime RELENUNCAABRE {json}. Uso: node relenuncaabre.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -53,19 +59,20 @@ async function advance(ms) {
 const SANOS = ['wss://a.example', 'wss://b.example', 'wss://c.example', 'wss://d.example'];
 const RESERVA = 'wss://r.example', MUERTO = 'wss://muerto.example';
 function mundo() {
-  const m = { caidos: new Set([MUERTO]), intentos: {}, vivos: new Set() };
+  const m = { caidos: new Set([MUERTO]), intentos: {}, vivos: new Set(), tarda: {}, todos: [], cortados: 0 };
   m.socket = (url) => {
     m.intentos[url] = (m.intentos[url] || 0) + 1;
     const ws = { url, readyState: 0, send(d) {
       let x; try { x = JSON.parse(d); } catch (e) { return; }
       if (x[0] === 'REQ') setTimeout(() => { if (ws.readyState === 1 && ws.onmessage) ws.onmessage({ data: JSON.stringify(['EOSE', x[1]]) }); }, 20);
       if (x[0] === 'EVENT') setTimeout(() => { if (ws.readyState === 1 && ws.onmessage) ws.onmessage({ data: JSON.stringify(['OK', x[1].id, true, '']) }); }, 20);
-    }, close() { if (ws.readyState === 3) return; ws.readyState = 3; m.vivos.delete(ws); setTimeout(() => { if (ws.onclose) ws.onclose({ code: 1000 }); }, 0); } };
+    }, close() { if (ws.readyState === 3) return; if (ws.readyState === 0) m.cortados++; ws.readyState = 3; m.vivos.delete(ws); setTimeout(() => { if (ws.onclose) ws.onclose({ code: 1000 }); }, 0); } };
+    m.todos.push(ws); const tarda = m.tarda[url]; if (tarda === Infinity) return ws; // se queda abriendo
     setTimeout(() => {
       if (ws.readyState !== 0) return;
       if (m.caidos.has(url)) { ws.readyState = 3; if (ws.onerror) ws.onerror({}); if (ws.onclose) ws.onclose({ code: 1006 }); }
       else { ws.readyState = 1; m.vivos.add(ws); if (ws.onopen) ws.onopen({}); }
-    }, 30);
+    }, tarda || 30);
     return ws;
   };
   // el relé se cae de verdad: sus conexiones se cierran y las nuevas no abren
@@ -73,13 +80,13 @@ function mundo() {
   return m;
 }
 
-async function telefono(NetLink, base, reserva, caidos) {
+async function telefono(NetLink, base, reserva, caidos, tarda) {
   timers = [];
   const doc = { visibilityState: 'visible', _l: [], addEventListener(ev, fn) { if (ev === 'visibilitychange') this._l.push(fn); } };
   global.document = doc;
   global.window = { NEXO_NET_RELAYS: base.slice(), NEXO_SPARE_RELAYS: reserva.slice(), addEventListener() {}, dispatchEvent() {} };
   global.CustomEvent = function (n, o) { this.type = n; this.detail = o && o.detail; };
-  const m = mundo(); (caidos || []).forEach((u) => m.caidos.add(u));
+  const m = mundo(); (caidos || []).forEach((u) => m.caidos.add(u)); Object.assign(m.tarda, tarda || {});
   const contactos = [{ nexoId: 'nxb0000002', nt: 1, publicKey: 'pk', lastSeen: NOW }];
   const net = new NetLink({ localNexoId: 'nxa0000001', getBLEContacts: () => contactos });
   net._newSocket = m.socket;
@@ -172,8 +179,36 @@ async function alternar(t, min) { for (let i = 0; i < min; i++) { await advance(
   r.N8_num = { puentes: s7.o.puentes, apartados_antes: s7.o.apartados, reales_abiertos_20s: reales(t).length };
   r.N8 = s7.o.puentes === 2 && s7.o.reales === 0 && r.N8_num.reales_abiertos_20s >= 1;
 
+  // F-243. Tres de siempre (los que tiene que haber sanos) y la reserva, que con datos no se escucha: entrar es abrirla
+  const TRES = SANOS.slice(0, 3), COLGADO = TRES[1], publica = (t, u) => { const x = t.net.relays.get(u); return !!(x && x.open && !x.lo); };
+  t = await telefono(NetLink, TRES, [RESERVA], [], { [COLGADO]: Infinity });
+  let entra = null; for (let i = 1; i <= 50 && entra == null; i++) { await advance(1000); if (publica(t, RESERVA)) entra = i; }
+  r.N9_num = { reserva_entra_s: entra, cortados: t.m.cortados, intentos: t.m.intentos[COLGADO] };
+  r.N9 = entra != null && entra <= 30 && t.m.cortados === 0 && t.m.intentos[COLGADO] === 1;
+  // N10: la segunda sí abre; y luego llegan tarde el cierre y el error de la primera
+  t.m.tarda[COLGADO] = 30; const vieja = t.m.todos.find((w) => w.url === COLGADO), cierra0 = vieja.onclose;
+  let otra = null; for (let i = 1; i <= 80 && otra == null; i++) { await advance(1000); if (publica(t, COLGADO)) otra = i; }
+  const nueva = t.net.relays.get(COLGADO).ws; ['onerror', 'onclose', 'onopen'].forEach((k) => { if (vieja[k]) vieja[k]({ code: 1006 }); }); await advance(5000);
+  r.N10_num = { reabre_s: otra, intentos: t.m.intentos[COLGADO], vieja: vieja.readyState, tenia_cierre: typeof cierra0 === 'function' };
+  r.N10 = otra != null && t.m.intentos[COLGADO] === 2 && nueva !== vieja && vieja.readyState === 3 && t.net.relays.get(COLGADO).ws === nueva && publica(t, COLGADO);
+  // N11: 2G
+  t = await telefono(NetLink, SANOS, [RESERVA], [], { [SANOS[0]]: 17000, [SANOS[1]]: 25000, [SANOS[2]]: 38000, [SANOS[3]]: 55000, [RESERVA]: 40000 });
+  await advance(58000);
+  r.N11_num = { intentos: SANOS.map((u) => t.m.intentos[u] || 0), cortados: t.m.cortados, reserva_publica: publica(t, RESERVA), abiertos: SANOS.filter((u) => publica(t, u)).length };
+  r.N11 = r.N11_num.intentos.every((n) => n === 1) && !t.m.cortados && !r.N11_num.reserva_publica && r.N11_num.abiertos === 4;
+  // N12: congelada (pasa el reloj y no corre ningún temporizador; los del teléfono parado se atrasan lo mismo)
+  t = await telefono(NetLink, TRES, [RESERVA], [], { [COLGADO]: 625000 });
+  await advance(10000); NOW += 600000; await advance(16000); // abre 15 s después de descongelar
+  r.N12_num = { intentos: t.m.intentos[COLGADO], cortados: t.m.cortados, abierto: publica(t, COLGADO) };
+  r.N12 = t.m.intentos[COLGADO] === 1 && !t.m.cortados && r.N12_num.abierto;
+  // N13
+  t = await telefono(NetLink, SANOS, [RESERVA], [], Object.fromEntries(SANOS.concat(RESERVA).map((u) => [u, Infinity])));
+  await advance(90000);
+  r.N13_num = { intentos: SANOS.map((u) => t.m.intentos[u] || 0) };
+  r.N13 = r.N13_num.intentos.every((n) => n >= 2 && n <= 3);
+
   Date.now = realNow;
-  r.resultado = ['N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = ['N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'N10', 'N11', 'N12', 'N13'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('RELENUNCAABRE ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('RELENUNCAABRE {"resultado":"FALLO","error":' + JSON.stringify(String(e && e.stack)) + '}'); process.exit(1); });
