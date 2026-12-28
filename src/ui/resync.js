@@ -155,13 +155,29 @@ export function resyncOnAct(senderId, act) {
   _resend(nx, need, Number(act.since) || 0, true, true);
 }
 
+// F-244: de lo pedido, las copias de un MENSAJE de grupo (son ocultas, como una acción, pero si el otro no lo guardó lo pierde) → { id: 1 }.
+// Lo interno del grupo (sin texto), las acciones y lo que ya borré para todos, no
+function _msjsGrupo(msgs, byNeed) {
+  var out = {}, por = {};
+  (msgs || []).forEach(function(m) {
+    var id = m && (m.msgId || m.messageId || m.id); if (!id || !byNeed[id] || m._own !== true || m.hidden !== true || !/^gm[0-9a-z]+_[0-9a-z]{8}$/.test(id)) return;
+    var o = null, w = null; try { o = JSON.parse(m.content); } catch (e) {} if (!o || o.type !== 'nexo_grp' || o.q || typeof o.c !== 'string') return;
+    try { w = JSON.parse(o.c); } catch (e) {} // (texto a secas: es un mensaje)
+    if (w && (w.type === 'nexo_act' || w.type === 'nexo_diag' || (w.gs === 1 && !w.t))) return;
+    (por[_normId(o.g)] = por[_normId(o.g)] || []).push(id); out[id] = 1;
+  });
+  return Promise.all(Object.keys(por).map(function(g) {
+    return window.vaultLoadMessages(g).then(function(l) { (l || []).forEach(function(m) { if (m && m._own === true && m.deleted) delete out[(m.msgId || m.messageId) + '_' + por[g][0].slice(-8)]; }); }).catch(function() {});
+  })).then(function() { return out; });
+}
+
 // nueva: acaba de cambiar la sesión (en la contestación «ok» ya no: lo que va en curso está sellado con la nueva)
 function _resend(nx, need, since, reply, nueva) {
   var bi = window.bleInterface;
   if (typeof window.vaultLoadMessages !== 'function') return;
-  window.vaultLoadMessages(nx).then(function(msgs) {
+  var byNeed = {}, msgs = []; need.forEach(function(id) { byNeed[id] = 1; });
+  window.vaultLoadMessages(nx).then(function(l) { msgs = l; return _msjsGrupo(l, byNeed); }).then(function(deGrupo) {
     var now = Date.now(), floor = since ? Math.max(since - SINCE_MARGIN_MS, now - WINDOW_MAX_MS) : 0;
-    var byNeed = {}; need.forEach(function(id) { byNeed[id] = 1; });
     var pick = [], seen = {}, nWin = 0, avisos = {}, hay = {};
     (msgs || []).forEach(function(m) {
       if (m && m._own === true) hay[m.msgId || m.messageId || m.id] = 1;
@@ -176,7 +192,7 @@ function _resend(nx, need, since, reply, nueva) {
       pick.push(id);
     });
     // F-230: una acción oculta con su ✓✓ ya se atendió allá (B perdió la cuenta al reiniciarse): no se manda otra vez, se le dice que no vuelve
-    (msgs || []).forEach(function(m) { var id = m && (m.msgId || m.messageId || m.id); if (id && byNeed[id] && m._own === true && m.hidden === true && /^(delivered|read)$/.test(m.status)) avisos[id] = 1; });
+    (msgs || []).forEach(function(m) { var id = m && (m.msgId || m.messageId || m.id); if (id && byNeed[id] && !deGrupo[id] && m._own === true && m.hidden === true && /^(delivered|read)$/.test(m.status)) avisos[id] = 1; });
     pick = pick.filter(function(id) { return !(byNeed[id] && avisos[id]); });
     // Paso 4: purga de lo viejo — envíos en curso y reanudaciones guardadas con cifrado de la sesión retirada
     var ack = bi && bi.ackSystem;
