@@ -4,7 +4,8 @@
 //  T3 con las conexiones ya sueltas, un texto entra y A ve su ✓✓ sin que la app de B abra ni una conexión (la ✓✓ la da el teléfono), una respuesta
 //  de B sale por la conexión del teléfono, y un archivo entra (ahí sí reabre);  T4 el teléfono deja de oír → la app vuelve a escuchar en
 //  segundos y el texto siguiente llega;  T5 en 35 s de calma no reabre por nada (ni por el anuncio de rutas vacío, cada 30 s) ni da por caído al
-//  contacto. Uso: node zona.js relevodos.js   ·   Medir (no es prueba): RELEVODOS_MIDE=antes|despues (MIDE_SEG; o MIDE_CADA=60: 10 textos, uno cada 60 s)
+//  contacto;  T6 (F-226) el teléfono deja de oír UN relé: la app retoma ese y solo ese; lo que A solo pudo dejar ahí, en el hueco y después, entra
+//  una vez con su ✓✓, y cuando él lo recupera la app lo suelta. Uso: node zona.js relevodos.js   ·   Medir (no es prueba): RELEVODOS_MIDE=antes|despues (MIDE_SEG; o MIDE_CADA=60: 10 textos, uno cada 60 s)
 'use strict';
 const fs = require('fs'), path = require('path'), WebSocket = require('ws'), crypto = require('crypto');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
@@ -55,8 +56,11 @@ class Escucha {
   estado() { return { corre: this.corre, listos: this.listos.size, urls: Array.from(this.listos).map((u) => u + '?p=B'), llamada: false }; } // la app conoce sus relés con ?p=B
   dice() { if (MIDE !== 'antes') this.nat.emit('onNetBgEscucha', this.estado()); }
   async arranca() {
-    this.corre = true; const tags = await this.etiquetas(), desde = Math.floor(Date.now() / 1000) - 60;
-    for (const u of this.urls) {
+    this.corre = true; this.tags = await this.etiquetas(); for (const u of this.urls) this.oye(u);
+  }
+  oye(u) {
+    const tags = this.tags, desde = Math.floor(Date.now() / 1000) - 60;
+    {
       const ws = new WebSocket(u + '?p=tel'); this.ws.set(u, ws);
       ws.on('open', () => ws.send(JSON.stringify(['REQ', 'nexobg', { kinds: [1059], '#p': tags, since: desde }])));
       ws.on('message', (m) => { const j = JSON.parse(String(m)); this.hasta[u + '?p=B'] = Date.now(); if (j[0] === 'EOSE') { this.listos.add(u); this.dice(); } if (j[0] === 'EVENT') this.guarda(j[2]); if (j[0] === 'OK' && j[2] && this.ok.has(j[1])) { this.ok.get(j[1])(); this.ok.delete(j[1]); } });
@@ -69,6 +73,7 @@ class Escucha {
     this.acusa(ev).catch((e) => logs.push('ACUSA ' + (e && e.stack)));
     if (this.suelta && !this.t) this.t = setTimeout(() => { this.t = null; if (this.suelta) this.nat.emit('onNetBgNuevo', {}); }, 500);
   }
+  sordo(u) { const w = this.ws.get(u); this.ws.delete(u); w.close(); } // un relé que deja de oír
   para() { this.corre = false; this.suelta = false; this.ws.forEach((w) => w.close()); this.listos.clear(); this.dice(); }
 }
 
@@ -140,8 +145,13 @@ class Escucha {
   const datos = Buffer.alloc(120000, 7); click(A.win, A.win.document.querySelector('.attach-menu-item[data-type="file"]')); const f = Array.from(A.win.document.querySelectorAll('input[type=file]')).pop();
   Object.defineProperty(f, 'files', { configurable: true, value: [new A.win.File([datos], 'cosa.bin', { type: 'application/octet-stream' })] }); f.dispatchEvent(new A.win.Event('change'));
   r.T3_pasos.push(await espera(async () => (await enB()).some((x) => x.attachmentType === 'file' && (x.attachmentRef || x.attachmentPayload)), 40000), B.win.document.visibilityState === 'hidden');
+  // T6: A solo puede publicar en el tercero, justo el que el teléfono de B dejó de oír
+  const s6 = await espera(() => viva.app.size === 0, 20000), con6 = m.app.con; [0, 1].forEach((i) => rel[i].rejectTag('A', 'rate-limited: despacio')); tel.sordo(urls[2]); escribe(A, 'en el hueco');
+  const uno6 = await espera(() => viva.app.size === 1, 15000), hueco = await espera(() => llegan(['en el hueco']), 20000), quien = Array.from(rel[2].wss.clients).filter((x) => viva.app.has(x)).length; escribe(A, 'por el tercero');
+  const vivo6 = await espera(() => llegan(['por el tercero']), 20000), vv6 = await espera(() => conVV(['en el hueco', 'por el tercero']), 30000), solo6 = m.app.con - con6; 
+  tel.oye(urls[2]); const cero6 = await espera(() => viva.app.size === 0, 20000); [0, 1].forEach((i) => rel[i].acceptTag('A')); r.T6_pasos = [!!s6, uno6, hueco, quien === 1, vivo6, vv6, solo6 === 1, cero6]; r.T6_conexiones = solo6;
   const s4 = await espera(() => viva.app.size === 0, 20000); tel.para(); r.T4_reabre_s = await espera(() => net._openCount() === 3, 10000); escribe(A, 'sin el telefono'); r.T4_pasos = [!!s4, !!r.T4_reabre_s, await espera(() => llegan(['sin el telefono']), 15000)];
-  const v = await enB(), todos = textos.concat(['con la app suelta', 'sin el telefono']); r.una_vez = todos.every((t) => v.filter((x) => String(x.content).trim() === t).length === 1);
-  const ok = r.T1_suelta && r.T2_llegan_s && r.T2_vv_s && r.una_vez && r.T3_pasos.every(Boolean) && r.T3_sin_reabrir === 0 && r.T3_responde.every(Boolean) && r.T4_pasos.every(Boolean) && !r.T5_calma.length;
+  const v = await enB(), todos = textos.concat(['con la app suelta', 'sin el telefono', 'en el hueco', 'por el tercero']); r.una_vez = todos.every((t) => v.filter((x) => String(x.content).trim() === t).length === 1);
+  const ok = r.T1_suelta && r.T2_llegan_s && r.T2_vv_s && r.una_vez && r.T3_pasos.every(Boolean) && r.T3_sin_reabrir === 0 && r.T3_responde.every(Boolean) && r.T4_pasos.every(Boolean) && r.T6_pasos.every(Boolean) && !r.T5_calma.length;
   r.resultado = ok ? 'OK' : 'FALLO'; console.log('RELEVODOS ' + JSON.stringify(r)); fs.writeFileSync(SAL, logs.join('\n')); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('RELEVODOS ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); fs.writeFileSync(SAL, logs.join('\n')); process.exit(1); });
