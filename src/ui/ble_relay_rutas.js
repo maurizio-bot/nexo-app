@@ -101,11 +101,17 @@ export var RUTAS_CASTIGO = {
   },
   _rtPenal: function(d, via) { var b = this._rtBad && this._rtBad.get(d + '|' + _nid(via)); return !!(b && Date.now() < b.until); },
   // La mejor otra ruta ofrecida (menos saltos, fresca, sin castigo y con su vecino listo)
-  _rtAlt: function(d, badVia, usable, files) {
+  // F-253 (dueño 28-12, prueba real: a un contacto sin conexión, con internet propio, por «2 saltos» de un vecino de internet, y no llegó): si lo mío
+  // llega a su buzón, un vecino que también va por internet lo deja en los mismos relés: no aporta nada. El que llega a él de cerca, sí
+  _miBuzonLlega: function(dst) {
+    var n = this.ble && this.ble.net;
+    return !!(n && typeof n.mailboxOk === 'function' && typeof n.gwOnly === 'function' && n.online() && !n.gwOnly() && n.mailboxOk(_nid(dst)));
+  },
+  _rtAlt: function(d, badVia, usable, files, cerca) {
     var self = this, m = self._rtAlts && self._rtAlts.get(d), best = null, now = Date.now();
     if (!m) return null;
     m.forEach(function(o, via) {
-      if (via === _nid(badVia) || now - o.ts > (o.ttl || ROUTE_TTL_MS) || self._rtPenal(d, via)) return;
+      if (via === _nid(badVia) || (cerca && o.net) || now - o.ts > (o.ttl || ROUTE_TTL_MS) || self._rtPenal(d, via)) return;
       if (files && self._stalledVia && (self._stalledVia.get(via) || 0) > now) return;
       var dev = usable(self.neighbors.get(via), via);
       if (dev && (!best || o.hops < best.hops)) best = { deviceId: dev, direct: false, via: via, hops: o.hops };
