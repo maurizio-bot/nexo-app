@@ -6,6 +6,7 @@
  */
 import { t } from './i18n.js';
 
+// (ninguna clase con «log», «rem-», «debug» o «toast» dentro: el estilo general las oculta)
 var MEDIAS = 'nexo_apoyo_medias', ESPERA_MS = 15000, _pagos = 0; // (la marca la mira también profile.js al arrancar)
 function _pl() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _pide(o, ms) {
@@ -28,7 +29,7 @@ function _estilo() {
   if (document.getElementById('nexo-apoyo-style')) return;
   var s = document.createElement('style'); s.id = 'nexo-apoyo-style';
   s.textContent = '.nx-apoyo{display:flex;flex-direction:column;align-items:center;text-align:center;padding:28px 2px;gap:14px}' +
-    '.nx-apoyo .nx-apoyo-logo{display:block!important;flex:none;width:84px;height:84px;border-radius:22px;background:#fff url(./assets/nexo_logo.png) center/78% no-repeat}' +
+    '.nx-apoyo-pulpo{flex:none;width:84px;height:84px;box-sizing:border-box;padding:9px;border-radius:22px;background:#fff;object-fit:contain}' +
     '.nx-apoyo h2{margin:0;font-size:23px;line-height:1.25}.nx-apoyo p{margin:0;font-size:15px;line-height:1.45;color:var(--nx-muted);max-width:340px}.nx-apoyo .nx-apoyo-ch{font-size:13px}' +
     '.nx-apoyo-l{display:flex;gap:10px;width:100%;margin-top:6px}' +
     '.nx-apoyo-m{flex:1 1 0;min-width:0;min-height:56px;padding:8px 4px;border-radius:16px;border:1px solid var(--nx-line);background:transparent;color:var(--nx-text);font:inherit;font-size:clamp(13px,4.6vw,19px);font-weight:700;overflow-wrap:anywhere}' +
@@ -47,7 +48,7 @@ function _dice(estado) {
 export function apoyoPon(host, vuelve) {
   if (!host) return;
   _estilo();
-  var caja = function() { host.textContent = ''; var c = _el('div', 'nx-apoyo'), l = _el('div', 'nx-apoyo-logo'); l.setAttribute('aria-hidden', 'true'); c.append(l); host.append(c); return c; };
+  var caja = function() { host.textContent = ''; var c = _el('div', 'nx-apoyo'), l = _el('img', 'nx-apoyo-pulpo'); l.alt = ''; l.src = './assets/nexo_logo.png'; c.append(l); host.append(c); return c; };
   var fin = function(titulo, texto) { var c = caja(), b = _el('button', 'nx-apoyo-b nx-apoyo-cierra', t('close', 'Cerrar')); b.onclick = vuelve; c.setAttribute('role', 'status'); c.append(_el('h2', '', titulo), _el('p', '', texto), b); };
   var c = caja(), lista = _el('div', 'nx-apoyo-l'), pagar = _el('button', 'nx-apoyo-b nx-apoyo-paga'), aviso = _el('p', 'nx-apoyo-aviso'), elegido = null;
   lista.setAttribute('role', 'radiogroup'); lista.setAttribute('aria-label', t('ap_t', 'Apoya a Nexbeat')); aviso.setAttribute('role', 'status');
