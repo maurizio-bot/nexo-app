@@ -19,8 +19,7 @@ import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino 
 import { createCallP2P } from './call_p2p.js';
 import { crearVozBt } from './voz_bt.js'; // la voz por un Bluetooth que no da para tanto
 import { miraTamano } from './call_chico.js'; // F-141: decirle al otro que lo veo en miniatura
-import { crearOrden, crearGuarda, pideTexto } from './call_video_orden.js'; // F-232
-import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
+import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto, crearOrden, crearGuarda, pideTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado; F-232
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 import { corta } from './corta.js'; // F-167
 import { claveDiag, tocaDiag } from './call_ritmo.js'; // F-210: el diagnóstico, una tanda por minuto o cuando algo cambia
@@ -807,7 +806,7 @@ export class Calls {
       if (cc.held && (vid || !k)) return; // #222: llamada en espera: ni su voz ni su imagen (el enlace sigue vivo)
       if (vid) {
         // F-19: al cambiar de camino llegan juntas las del viejo y las del nuevo: una atrasada ya no sirve y estropea las siguientes · F-232: y con una
-        // que falte, tampoco las de detrás: se esperan un momento mientras se vuelve a pedir la que falta (call_video_orden.js)
+        // que falte, tampoco las de detrás: se esperan un momento mientras se vuelve a pedir la que falta (vf_bin.js)
         self.stats.gotV = (self.stats.gotV || 0) + 1;
         if (!cc.vOrden) cc.vOrden = crearOrden({
           entrega: function(b) { if (self.call === cc && cc.media && cc.media.playVideo) cc.media.playVideo(b); },
