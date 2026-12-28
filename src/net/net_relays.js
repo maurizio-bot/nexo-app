@@ -113,7 +113,7 @@ export const netRelays = {
     if (!ws) { r.ws = null; r.open = false; r.torWait = true; r.retryAt = Date.now() + 3000; return; }
     r.ws = ws; r.open = false; r.challenge = null; // F-33: el reto es de cada conexión (firmar el de la anterior era un AUTH fallido por clave)
     ws.onopen = function() {
-      r.open = true; r.backoff = 2000; r.openedAt = Date.now(); r.rxAt = r.openedAt; r.fails = 0; r.eoseOnce = false; self._ladoFin(r); self._relUpAt = r.openedAt; // _relUpAt: puerta de llegadas
+      r.open = true; r.backoff = 2000; r.openedAt = Date.now(); r.rxAt = r.openedAt; r.fails = 0; r.colgado = false; r.eoseOnce = false; self._ladoFin(r); self._relUpAt = r.openedAt; // _relUpAt: puerta de llegadas
       medAbre(r); if (!r.gw) self._salidaTick(); // F-BTSINRED-b
       self._peersDownCancel(); // 06-12: volvió uno dentro del margen de la caída
       self._spareCheck(); // 3114: volvió uno de los de siempre → quizá sobra el de reserva
@@ -185,7 +185,7 @@ export const netRelays = {
         if (!r.ws && self.relays.get(url) === r && Date.now() >= (r.retryAt || 0) && (self.inTags.size || self.reqTags.size) && !self._offlineNow()) self._connect(url);
       }, delay + 50);
     };
-    ws.onerror = function() {};
+    ws.onerror = function() {}; if (!ya && !r.factory) self._abreTope(url, r, ws);
     if (ya) ws.onopen(); if (lado && r._ladoReto) { var reto = r._ladoReto; r._ladoReto = null; ws.onmessage({ data: reto }); }
   },
   // Medición de caminos (3050): sin NINGÚN relé (ni propio ni por puente) los contactos dejan de estar «en línea por internet» YA
@@ -310,7 +310,7 @@ export const netRelays = {
     var self = this, pool = self._sparePool(); if (!pool.length || self._oida) return;
     var base = self._baseRelayUrls(); self._spareOn = self._spareOn || [];
     var nowS = Date.now(), cool = function(r) { return typeof self.relayCooling === 'function' && self.relayCooling(r, nowS, true); }; // 3348: en pausa para publicar = caído para esto; 29-11: también si solo está en pausa para lo PESADO (que entre una reserva para los archivos)
-    var isDown = function(u) { var r = self.relays.get(u); return !!(r && ((!r.open && ((r.fails || 0) >= RELAY_DEAD_FAILS || r._sidelined)) || cool(r))); };
+    var isDown = function(u) { var r = self.relays.get(u); return !!(r && ((!r.open && ((r.fails || 0) >= RELAY_DEAD_FAILS || r.colgado || r._sidelined)) || cool(r))); };
     var want = Math.min(RELAY_TARGET_OPEN, base.length);
     var healthy = base.concat(self._spareOn).filter(function(u) { return !isDown(u); }).length;
     var allBaseDown = base.length > 0 && base.every(isDown);
@@ -441,7 +441,7 @@ export const netRelays = {
       self._ladoFin(r, true); r.sideN = 0; // 01-12: el apartado creciente vuelve a empezar con la red nueva
       // F-17 S5: al que no abría, la red nueva le da UN intento (lo adelanta _neverSoon en el latido), no otra ráfaga: sus fallos siguen contando
       if (self._neverOpens(r)) { if (r.ws) self._dropDead(u, r, 'cambio de red'); return; }
-      r.fails = 0; // 3114: los fallos de la red vieja no cuentan para la reserva
+      r.fails = 0; r.colgado = false; // 3114: los fallos de la red vieja no cuentan para la reserva
       if (solapa && r.open && r.ws) { self._relevo(u, r); return; } // F-88
       if (r.ws) self._dropDead(u, r, 'cambio de red');
       else { r.retryAt = 0; r.backoff = 2000; }
