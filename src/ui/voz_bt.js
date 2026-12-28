@@ -31,8 +31,8 @@ function _arma(fmt, ini, tramas) {
   return b;
 }
 
-// Voz y video en la misma escritura (video_bt.js). APAGADO hasta el visto del dueño: ni se anuncia ni se manda (tests: window.NEXO_VIDEO_BT)
-var VIDEO_BT = false;
+// Voz y video en la misma escritura (video_bt.js). Encendido con el visto del dueño; en false, ni se anuncia ni se manda (tests: window.NEXO_VIDEO_BT)
+var VIDEO_BT = true;
 export function videoBtOn() { return typeof window !== 'undefined' && typeof window.NEXO_VIDEO_BT === 'boolean' ? window.NEXO_VIDEO_BT : VIDEO_BT; }
 export var leeVoz = _lee, armaVoz = _arma, MEZCLA = 1;
 /** [1, largo de la voz (2 B), voz, {nº de imagen (2 B), desde (2 B), total (2 B), largo (2 B), bytes}…]; el último trozo no lleva su largo: es lo que queda */

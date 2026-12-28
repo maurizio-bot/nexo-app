@@ -1,5 +1,5 @@
 /**
- * video_bt.js — videollamada por Bluetooth con video chico de verdad (dueño 27-12: «o es video o no es video»). APAGADO: VIDEO_BT en voz_bt.js.
+ * video_bt.js — videollamada por Bluetooth con video chico de verdad (dueño 27-12: «o es video o no es video»). Se apaga con VIDEO_BT en voz_bt.js.
  * La voz y el video viajan en la MISMA escritura, en binario: el video no añade escrituras, solo llena el hueco que deja la voz, que va siempre delante.
  * Si el enlace no da, primero se juntan más tramas de voz por escritura (2, 4 o 6: el micrófono las da de dos en dos; menos hueco para el video), luego la imagen llena menos de cada
  * escritura (cupo: por la radio una escritura llena tarda más, y la voz va dentro o detrás) y con eso baja el tamaño de la imagen; con

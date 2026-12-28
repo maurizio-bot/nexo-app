@@ -14,24 +14,24 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al volver a la app ya no se conecta otra vez desde cero: menos datos y batería.
-- Si un servidor de internet tarda en contestar, pasa antes a otro.
+- Videollamada solo con Bluetooth: imagen chica junto con la voz, sin Wi-Fi ni internet. Los dos con esta versión.
+- Con señal débil sigue la voz, y la imagen vuelve sola.
 </es-419>
 <it-IT>
-- Quando torni all’app non si ricollega più da zero: meno dati e batteria.
-- Se un server internet tarda a rispondere, passa prima a un altro.
+- Videochiamata solo con il Bluetooth: immagine piccola insieme alla voce, senza Wi-Fi né internet. Entrambi con questa versione.
+- Con segnale debole resta la voce, e l’immagine torna da sola.
 </it-IT>
 <en-US>
-- When you come back to the app it no longer reconnects from scratch: less data and battery.
-- If an internet server is slow to answer, it moves to another one sooner.
+- Video call over Bluetooth only: a small picture along with the voice, no Wi-Fi or internet. Both on this version.
+- With a weak signal the voice goes on, and the picture comes back by itself.
 </en-US>
 <pt-BR>
-- Ao voltar ao app, ele não se conecta mais do zero: menos dados e bateria.
-- Se um servidor de internet demora a responder, passa antes para outro.
+- Chamada de vídeo só com Bluetooth: imagem pequena junto com a voz, sem Wi-Fi nem internet. Os dois com esta versão.
+- Com sinal fraco a voz continua, e a imagem volta sozinha.
 </pt-BR>
 <fr-FR>
-- Au retour dans l’app, elle ne se reconnecte plus de zéro : moins de données et de batterie.
-- Si un serveur internet tarde à répondre, elle passe plus vite à un autre.
+- Appel vidéo en Bluetooth seul : une petite image avec la voix, sans Wi-Fi ni internet. Les deux avec cette version.
+- Si le signal est faible, la voix continue et l’image revient toute seule.
 </fr-FR>
 <!-- /APK -->
 
