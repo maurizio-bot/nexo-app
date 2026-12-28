@@ -24,11 +24,13 @@ var WINDOW_MAX = 60;          // mensajes propios reenviados por la ventana de t
 var WINDOW_MAX_MS = 6 * 3600000;
 var SINCE_MARGIN_MS = 2 * 60000;
 var FLUSH_MS = 1500;          // se juntan los ids de una ráfaga en un solo aviso
+var PEDIDO_MS = 10 * 60000;   // un pedido que aún no llegó no se repite en este rato si no falta nada más (F-230)
 var RST_EVERY_MS = 15000;     // como mucho un aviso por contacto cada 15 s (lo que llegue entre medias va en el siguiente)
 var BAD_RESYNC_MS = 2500;     // tras «no se pudo leer», se espera un poco por si llega un aviso del otro (él ya lo detectó)
 
 var _need = {};      // nx → Set(ids que no se pudieron leer)
 var _esperan = {};   // nx → quién espera a que el pedido esté en el disco (F-230)
+var _ultimo = {};    // nx → el último pedido { id, need, since, at } (F-230)
 var _since = {};     // nx → desde cuándo pedir
 var _timer = {};     // nx → temporizador del aviso
 var _rstAt = {};     // nx → hora del último aviso mandado
@@ -99,9 +101,20 @@ function _flush(nx) {
   if (!need.length && !since) return;
   _need[nx] = new Set();
   _since[nx] = 0;
+  // F-230: si el pedido anterior aún no le llegó y ya pide todo esto, con ese basta (a quien no estaba le salían tres en un minuto)
+  var u = _ultimo[nx];
+  if (u && Math.abs(Date.now() - u.at) < PEDIDO_MS && need.every(function(id) { return u.need.indexOf(id) >= 0; }) && (!since || (u.since && u.since <= since)) && typeof window.vaultLoadMessages === 'function') {
+    window.vaultLoadMessages(nx).then(function(l) { return (l || []).some(function(m) { return m && m._own === true && (m.msgId || m.messageId) === u.id && !/^(delivered|read)$/.test(m.status); }); }, function() { return false; })
+      .then(function(espera) { if (espera) _pedidoEn(nx, u.id); else _pide(nx, need, since); });
+    return;
+  }
+  _pide(nx, need, since);
+}
+function _pide(nx, need, since) {
   _rstAt[nx] = Date.now();
   var act = { type: 'nexo_act', act: 'e2e', st: 'rst', need: need, since: since };
   var id = _sendTextTo(nx, JSON.stringify(act), '', true);
+  if (id) _ultimo[nx] = { id: id, need: need, since: since, at: Date.now() };
   _noteLoop(nx, 'le pido');
   _pedidoEn(nx, id);
   console.log('[E2E] Desatasco con ' + nx + ': le pido que reenvíe ' + need.length + ' mensaje(s) que no pude leer' + (since ? ' y lo suyo desde ' + new Date(since).toISOString().substring(11, 19) : '') + (id ? '' : ' (no salió)'));
@@ -168,7 +181,8 @@ function _resend(nx, need, since, reply, nueva) {
     // Paso 4: purga de lo viejo — envíos en curso y reanudaciones guardadas con cifrado de la sesión retirada
     var ack = bi && bi.ackSystem;
     var jobs = pick.map(function(id) {
-      try { var st = ack && ack.outgoingStreams && ack.outgoingStreams.get(id); if (st) { st.resolve = null; st.reject = null; st.abort(); ack.outgoingStreams.delete(id); } } catch (e) {}
+      try { var st = ack && ack.outgoingStreams && ack.outgoingStreams.get(id); if (st) { var rej = st.reject; st.resolve = null; st.reject = null; st.abort(); ack.outgoingStreams.delete(id); if (rej) rej(Object.assign(new Error('Lo pidió otra vez: sale recién sellado'), { code: 'PEER_ABSENT' })); } } catch (e) {} // i18n-ok: registro. F-230: sin contestar, una reanudación cortada se quedaba con su sitio (hay 3) hasta reiniciar
+      try { if (ack && ack._resumeQueue) ack._resumeQueue = ack._resumeQueue.filter(function(j) { return !(j.tx.transferId === id && _normId(j.cid) === nx); }); } catch (e) {} // F-230: los trozos viejos que esperaban turno volvían a salir después, y a guardarse
       try { if (ack && ack._resumeSeen) ack._resumeSeen.delete(id); if (ack && ack._resumeFail) ack._resumeFail.delete(id); } catch (e) {}
       // el ✓✓ que dio su nativo sin poder leerlo dejó el id como «ya entregado»: sin olvidarlo, el reenvío se lo salta
       try { if (ack && ack._done) ack._done.delete(id); } catch (e) {}
