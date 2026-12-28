@@ -14,6 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Videollamada de cerca: empieza por Bluetooth y sube sola a Wi-Fi directo entre los dos teléfonos, con mejor imagen y sin gastar datos. Si falla, sigue por Bluetooth.
+- Si tu Wi-Fi está apagado, te avisa y lo enciendes con un botón.
+- El Bluetooth aguanta mejor cuando te quedas sin Wi-Fi ni datos.
+</es-419>
+<it-IT>
+- Videochiamata da vicino: parte con il Bluetooth e passa da sola al Wi-Fi diretto tra i due telefoni, con immagine migliore e senza consumare dati. Se fallisce, continua con il Bluetooth.
+- Se il tuo Wi-Fi è spento, ti avvisa e lo accendi con un pulsante.
+- Il Bluetooth regge meglio quando resti senza Wi-Fi né dati.
+</it-IT>
+<en-US>
+- Nearby video calls: they start over Bluetooth and move by themselves to direct Wi-Fi between the two phones, with a better picture and no data used. If it fails, the call goes on over Bluetooth.
+- If your Wi-Fi is off, you get a notice and turn it on with one button.
+- Bluetooth holds up better when you lose Wi-Fi and mobile data.
+</en-US>
+<pt-BR>
+- Chamada de vídeo de perto: começa por Bluetooth e passa sozinha para Wi-Fi direto entre os dois telefones, com imagem melhor e sem gastar dados. Se falhar, continua por Bluetooth.
+- Se o seu Wi-Fi estiver desligado, você recebe um aviso e liga com um botão.
+- O Bluetooth aguenta melhor quando você fica sem Wi-Fi e sem dados.
+</pt-BR>
+<fr-FR>
+- Appel vidéo à proximité : il commence en Bluetooth et passe tout seul en Wi-Fi direct entre les deux téléphones, avec une meilleure image et sans consommer de données. En cas d’échec, il continue en Bluetooth.
+- Si votre Wi-Fi est éteint, un avis vous permet de l’activer d’un bouton.
+- Le Bluetooth tient mieux quand vous n’avez plus ni Wi-Fi ni données.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4003 (F-241, F-250, F-253 y F-254; 28-12-2026)
+
+<es-419>
 - Videollamada solo con Bluetooth: dos círculos, con la imagen junto a la voz, sin Wi-Fi ni internet. El color del borde dice cómo va la conexión. Los dos con esta versión.
 - Modo concierto: una flecha que gira contigo hacia tu compañero, y te avisa cuando ya están juntos.
 - Lo que pasa por el teléfono de otro llega y se confirma aunque la app esté cerrada.
@@ -38,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Mode concert : une flèche qui tourne avec vous vers votre ami et vous prévient quand vous êtes ensemble.
 - Ce qui passe par le téléphone d’un autre arrive et est confirmé même avec l’app fermée.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4000 (F-249 y F-251; 28-12-2026)
 
