@@ -14,6 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Videollamada más fluida: la imagen se ajusta sola a lo que aguantan los dos teléfonos, y baja si hay calor o poca batería.
+- En el mismo Wi-Fi, si la conexión entre los dos teléfonos deja de responder, se cambia antes a otro camino.
+</es-419>
+<it-IT>
+- Videochiamata più fluida: l’immagine si adatta da sola a ciò che reggono i due telefoni e si riduce con il caldo o la batteria scarica.
+- Sullo stesso Wi-Fi, se il collegamento tra i due telefoni smette di rispondere, si passa prima a un’altra via.
+</it-IT>
+<en-US>
+- Smoother video calls: the picture adjusts by itself to what both phones can handle, and goes down with heat or low battery.
+- On the same Wi-Fi, if the link between the two phones stops responding, it switches to another path sooner.
+</en-US>
+<pt-BR>
+- Chamada de vídeo mais fluida: a imagem se ajusta sozinha ao que os dois telefones aguentam e diminui com calor ou pouca bateria.
+- No mesmo Wi-Fi, se a conexão entre os dois telefones parar de responder, muda antes para outro caminho.
+</pt-BR>
+<fr-FR>
+- Appel vidéo plus fluide : l’image s’adapte seule à ce que supportent les deux téléphones, et baisse en cas de chaleur ou de batterie faible.
+- Sur le même Wi-Fi, si la liaison entre les deux téléphones ne répond plus, on passe plus tôt par un autre chemin.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 4005 (F-248, F-255 y F-257; 28-12-2026)
+
+<es-419>
 - Videollamada de cerca: empieza por Bluetooth y sube sola a Wi-Fi directo entre los dos teléfonos, con mejor imagen y sin gastar datos. Si falla, sigue por Bluetooth.
 - Si tu Wi-Fi está apagado, te avisa y lo enciendes con un botón.
 - El Bluetooth aguanta mejor cuando te quedas sin Wi-Fi ni datos.
@@ -38,9 +64,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Si votre Wi-Fi est éteint, un avis vous permet de l’activer d’un bouton.
 - Le Bluetooth tient mieux quand vous n’avez plus ni Wi-Fi ni données.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 4003 (F-241, F-250, F-253 y F-254; 28-12-2026)
 
