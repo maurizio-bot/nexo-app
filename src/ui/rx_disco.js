@@ -9,6 +9,7 @@ import { rxSavesPending } from './ble_helpers.js';
 // F-180 (S24 25-12, «Desatasco repetido 3 veces»): en un archivo y no en localStorage, que se escribe al rato: si Android mataba la app en ese
 // momento, el cifrado sí recordaba la clave gastada y esta lista no; el mismo aviso volvía, y se pedía otra vez algo que ya se había atendido.
 var KEY = 'nexo_rx_prot', FILE_A = 'nexo_rx_atendidos.json', ATEND_MAX = 1000;
+var SENAL = /^g?cs[0-9a-f]{12}$/; // señal de llamada (calls.js, group_call.js)
 var _prot = new Set(), _protLee = null, _protCola = null;
 function _pl() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _protCarga() {
@@ -91,6 +92,8 @@ export function rxSiLoTengo(bi, from, id, done) {
   var rk = rxClave(from, id);
   if (bi && ((bi._rxDurable && bi._rxDurable.has(rk)) || (bi._blobIn && bi._blobIn.has(rk)) || _retenido(bi, id, rk))) { rxTrasGuardar(bi, id, done, from); return; }
   _protCarga().then(function() {
+    // F-230 (28-12): una señal de llamada no se guarda en ningún chat, tampoco en el de quien la mandó: pedirla no la trae. Se confirma y ya
+    if (SENAL.test(String(id))) { _protNota(rk); done(true); return; }
     if (_prot.has(rk) || _prot.has(id)) done(true); else _enChat(bi, from, id, done);
   });
 }

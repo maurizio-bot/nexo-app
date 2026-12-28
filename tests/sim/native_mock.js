@@ -369,7 +369,16 @@ class NativePhone {
       if (LinkLp.proofOf(p, me, sign) === 'FIRMADO') this._linkOut(this.linkFsm.lpIn(source === 'gatt_server' ? 's' : 'c', mac, p.fr, p.aw === 1, now), now);
       reply = LinkLp.answer(p, me, this._linkAwake(), keysLoaded, sign);
     }
+    if (reply) { const u = this._hablaDe(mac); if (!u.debe) u.debe = Date.now(); } // Kotlin EnlaceHabla.pregunta
     if (reply) { this.stats.lpAnswers = (this.stats.lpAnswers || 0) + 1; this._sendChunkedOrSingle(mac, reply, true); }
+  }
+
+  // Kotlin EnlaceHabla.kt (F-259): por enlace, cuándo se oyó, cuándo salió lo último y desde cuándo se debe una respuesta
+  _hablaDe(mac) { const m = this._habla || (this._habla = new Map()); if (!m.has(mac)) m.set(mac, { oido: 0, salio: 0, debe: 0 }); return m.get(mac); }
+  _hablaCae(mac) {
+    const u = this._habla && this._habla.get(mac), o = {}; if (!u) return o;
+    this._habla.delete(mac); [['oidoS', u.oido], ['salioS', u.salio], ['debeS', u.debe]].forEach(([k, t]) => { if (t) o[k] = Math.floor((Date.now() - t) / 1000); });
+    return o;
   }
 
   emit(event, data) {
@@ -379,7 +388,7 @@ class NativePhone {
     if (NativePhone.RX_EVENTS.has(event) && this.appActive === false && !this.opts.noRxWake) this._rxWake();
     // Algunos teléfonos (el Vivo del dueño) congelan la app en segundo plano: lo que llega espera a que vuelva
     // 28-11 (Kotlin NexoBlePlugin.notifyListeners): el corte de un enlace lleva la hora real (evAt): llega tarde si el JS está parado
-    if (event === 'onDeviceDisconnected' && data && data.evAt == null && !this.opts.noEvAt) data = Object.assign({}, data, { evAt: Date.now() });
+    if (event === 'onDeviceDisconnected' && data && data.evAt == null && !this.opts.noEvAt) data = Object.assign({}, data, { evAt: Date.now() }, this._hablaCae(norm(data.deviceId))); // F-259: y lo de EnlaceHabla.kt
     if (this.jsFrozen) { (this.frozenQ = this.frozenQ || []).push([event, data]); return; }
     const cbs = this.listeners.get(event) || [];
     // Capacitor (Plugin.notifyListeners): sin listener JS el evento se DESCARTA, salvo que el nativo lo
@@ -793,6 +802,7 @@ class NativePhone {
   _sendSingleChunk(macNorm, chunk, tag) {
     // Kotlin writeQueues[macNorm]: cada trozo sabe por qué dirección va (la cola se suelta si esa dirección se queda sin enlace)
     tag = Object.assign({}, tag, { lk: macNorm });
+    const uH = this._hablaDe(macNorm); uH.salio = Date.now(); if (uH.debe && String(chunk).includes('"type":"lpa"')) uH.debe = 0; // Kotlin EnlaceHabla.salio
     // 1. Servidor (notify) si el otro está conectado a nosotros como cliente y activó notificaciones
     const srvPeer = this.serverConnected.get(macNorm);
     if (srvPeer && this.serverNotif.get(macNorm)) {
@@ -829,6 +839,7 @@ class NativePhone {
   }
 
   _sendChunkedOrSingle(macNorm, message, urgent) {
+    if (this.opts.lpMudo) return { sent: true, mode: 'queued' }; // F-259 (cortebt.js): oye al otro y nada suyo llega a salir
     const mtu = this.mtu.get(macNorm) || 23;
     if (urgent) urgent = /^\{"v":1,"type":"(ack|acks|read_receipt)"/.test(message) ? 1 : 2; // rango (Kotlin WritePacing.RANK_*)
     const mid = (this._mid = (this._mid || 0) + 1);
@@ -882,6 +893,7 @@ class NativePhone {
     // 03-12 (Kotlin PluginRx.processReceivedBytes): CADA trozo que llega es «oír» al otro por ese enlace, no solo el mensaje entero.
     // PORQUÉ: con MTU 23 un kx de ~2 KB son ~100 trozos (4–8 s): el enlace hablaba sin parar y la prueba de vida lo cortaba
     // («sin_respuesta» / «medio muerto») a mitad de «Agregar» (btcopias.js). Un proceso congelado no escribe: un trozo prueba que vive.
+    this._hablaDe(mac).oido = Date.now(); // Kotlin EnlaceHabla.oido
     if (!this.opts.oirSoloEnteros) this.linkFsm.heard(source === 'gatt_server' ? 's' : 'c', mac, Date.now());
     // Kotlin processReceivedBytes: por la radio llegan bytes; un trozo binario se junta aparte
     if (!this.opts.noBinNative) {

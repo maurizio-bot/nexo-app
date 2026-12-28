@@ -171,6 +171,12 @@ function _msjsGrupo(msgs, byNeed) {
   })).then(function() { return out; });
 }
 
+// F-230 (28-12: «reenvío 0 (13 pedidos)», sin decir de qué eran): lo pedido que no sale, por clase de id y si lo tengo → « · no salen: cs ×2 (no lo tengo)»
+function _clases(need, pick, avisos, hay) {
+  var n = {}; need.forEach(function(id) { if (pick.indexOf(id) >= 0) return; var k = (/^[a-z]{1,4}/.exec(id) || ['?'])[0] + (avisos[id] ? ' ya atendido' : hay[id] ? ' lo tengo' : ' no lo tengo'); n[k] = (n[k] || 0) + 1; });
+  var l = Object.keys(n).map(function(k) { return k + ' ×' + n[k]; }); return l.length ? ' · no salen: ' + l.join(', ') : ''; // i18n-ok: registro
+}
+
 // nueva: acaba de cambiar la sesión (en la contestación «ok» ya no: lo que va en curso está sellado con la nueva)
 function _resend(nx, need, since, reply, nueva) {
   var bi = window.bleInterface;
@@ -221,13 +227,13 @@ function _resend(nx, need, since, reply, nueva) {
       // Paso 5: reenviar (cifra otra vez desde lo guardado: ya con la sesión nueva)
       if (pick.length && bi && typeof bi._resendPendingMessages === 'function') { try { (typeof bi._avisar === 'function' ? bi._avisar(nx, 'resync') : bi._resendPendingMessages(nx)); } catch (e) {} }
       if (nueva) window.dispatchEvent(new CustomEvent('nexo:hd:reanuda', { detail: { nexoId: nx } })); // F-82: el HD que se cortó sale otra vez, sellado de nuevo
-      console.log('[E2E] Desatasco con ' + nx + ': reenvío ' + pick.length + ' mensaje(s) (' + need.length + ' pedidos' + (since ? ', y lo mío desde ' + new Date(since).toISOString().substring(11, 19) : '') + ')');
+      console.log('[E2E] Desatasco con ' + nx + ': reenvío ' + pick.length + ' mensaje(s) (' + need.length + ' pedidos' + (since ? ', y lo mío desde ' + new Date(since).toISOString().substring(11, 19) : '') + ')' + _clases(need, pick, avisos, hay));
       if (reply) {
         // «Listo»: también le pido lo que yo no pude leer de él (si había algo apuntado)
         var mine = _need[nx] ? Array.from(_need[nx]) : [];
         _need[nx] = new Set();
         // F-180: y qué de lo pedido no va a volver: un aviso mío, o algo que ya no tengo. Sin decírselo, lo pedía cada vez que le llegaba
-        var no = need.filter(function(id) { return avisos[id] || (/^msg\d/.test(id) && !/_hd$/.test(id) && (msgs || []).length && !hay[id]); }); // lo de un grupo no está en este chat: no se sabe
+        var no = need.filter(function(id) { return avisos[id] || (/^(msg\d|g?cs[0-9a-f]{12}$)/.test(id) && !/_hd$/.test(id) && (msgs || []).length && !hay[id]); }); // lo de un grupo no está en este chat: no se sabe
         var lista = { type: 'nexo_act', act: 'e2e', st: 'ok', n: pick.length, need: mine };
         if (no.length) lista.no = no;
         _pedidoEn(nx, _sendTextTo(nx, JSON.stringify(lista), '', true));

@@ -11,6 +11,7 @@ import { elegir, internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12)
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
 import { nuevo as rutaNuevo, puedeCambiar, anotarCambio, RUTA } from '../core/ruta/contacto_ruta.js'; // F5 e3 o1: anti-oscilación de la bajada por calidad
 import { arranqueFalla } from './arranque_red.js'; // F-156
+import { corteDe } from './ble_corte.js'; // F-259
 import { parseLinks } from './ble_link_view.js'; // Grande 14 E2: `proven` de S4 por enlace
 // Diagnóstico v2 (evento ENL+/ENL-, D1b resto): un camino directo con el contacto que sube o baja, de los mismos hechos de elegir().
 // Función suelta (no método): _rutaElegir también se usa prestado sobre otros objetos (pruebas de calidad)
@@ -262,6 +263,7 @@ export const bleStartup = {
     if (!h.internetCuenta) inet = false;
     var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) { _rutaErr(this, 'bleReadyFor', e); }
     h.ble = !!bt; h._bt = bt;
+    if (!bt) { var cb = corteDe(this, nx); if (cb) { h.motivo = Object.assign({}, h.motivo, { ble: cb.mot }); h.habla = { ble: cb.habla }; } } // F-259: para ENL-
     if (bt) { var st = this._deviceStates && this._deviceStates.get(_normMac(bt)); h.bleDesde = (st && st.since) || 0; }
     // Grande 14 E2 (cond. 5 del validador): con clave del contacto, un enlace Bluetooth que aún no PROBÓ ser suyo (sin `proven` de S4 en
     // la foto del nativo) es «visto», no «listo»: elegir() lo pone detrás. Sin clave (primer contacto) o sin foto: como hoy.
