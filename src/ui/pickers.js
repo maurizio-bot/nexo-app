@@ -3,7 +3,7 @@
  * del sistema, lectura, compresión de fotos, miniatura de PDF y límites de tamaño. _sendAttachment lo da main.js.
  */
 import { photoForSend } from './avif.js'; // M2 (paquete multimedia): fotos en AVIF
-import { _closeAttachMenu, _hideInfoToast, _showInfoToast, _showPermissionError } from './ui_bits.js';
+import { _closeAttachMenu, _hideInfoToast, _showInfoToast, _showPermissionError, alTocar } from './ui_bits.js';
 import { _capAttachments, _photoTooBig, GALLERY_MAX } from './attach_cap.js';
 import { _compressImageBase64, _compressImageFile, _extOf, _isPdf, _mimeOf, _pdfThumb, _readFileBase64 } from './file_tools.js';
 import { _getCurrentContactId } from './chat_format.js';
@@ -16,7 +16,6 @@ import { groupBigRoute } from './group_media.js';
 import { isGroupId } from './groups.js'; import { esNotas } from './notas.js'; // D-2
 import { GROUP_MAX_BYTES, _groupBlobCap } from './send.js';
 import { t } from './i18n.js';
-import { _openGalleryReview } from './gallery_review.js';
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
 var _sendAttachment, _sendBigFile;
@@ -191,10 +190,14 @@ async function _copyPicked(files) {
 // La revisión «Antes de enviar» (con el ojo «ver una vez») y el envío de lo elegido, de a una. 3171 (dueño 17-11: «las fotos se ven
 // mal»; opción A): la foto tomada con la cámara del propio teléfono (camera.js, _handleCamera) entra por aquí igual que una de la
 // galería: misma revisión, mismo tamaño por camino (_photoTarget), mismo tope de 5 MB y misma miniatura.
+// F-237: la revisión se lee al usarla; si mientras tanto se cambió de chat, no sale encima de otro
+function _revisa(cid, files, opts, onSend) {
+  return alTocar('gallery_review', function() { return import('./gallery_review.js'); }, function(m) { return _getCurrentContactId() === cid ? m._openGalleryReview(files, opts, onSend) : null; });
+}
 export function _reviewAndSendPhotos(files) {
   var cid = _getCurrentContactId(); // el chat es el que había al elegir: si se cerró entretanto, no va a otro
   if (!cid) return null;
-  return _openGalleryReview(files, { eyes: true, chat: cid }, function(once, cap) { _sendGalleryItems(files, 0, once, cap, _fixChat(cid)); });
+  return _revisa(cid, files, { eyes: true, chat: cid }, function(once, cap) { _sendGalleryItems(files, 0, once, cap, _fixChat(cid)); });
 }
 
 // Build 2961: mandar las fotos elegidas DE A UNA por dentro — leer → comprimir → mandar la actual, y recién ENTONCES la
@@ -295,7 +298,7 @@ function _fileChosen(file, cid) {
   if (_getCurrentContactId() !== cid) { console.log('[ATTACH] Archivo: ya no estás en ese chat, no sale'); return; } // también tras esperar el camino
   // Interruptor de las pruebas automáticas (NEXO_FILE_REVIEW = false): el archivo sale directo, sin la revisión
   if (typeof window !== 'undefined' && window.NEXO_FILE_REVIEW === false) { _fileChosenSend(file, '', _fixChat(cid)); return; }
-  _openGalleryReview([file], { eyes: false, file: true, chat: cid }, function(once, cap) { _fileChosenSend(file, cap, _fixChat(cid)); });
+  _revisa(cid, [file], { eyes: false, file: true, chat: cid }, function(once, cap) { _fileChosenSend(file, cap, _fixChat(cid)); });
 }
 function _fileChosenSend(file, cap, chat) {
     // Comprobar antes de leer: leer un archivo enorme ya congela el WebView

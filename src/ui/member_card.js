@@ -83,17 +83,3 @@ export function openMemberCard(nx, name) {
   return box;
 }
 
-// Tocar el nombre (o el círculo) de quien escribió un mensaje en un grupo
-export function installMemberCard() {
-  var mc = document.getElementById('messages-container');
-  if (!mc || mc._nxMcard) return;
-  mc._nxMcard = true;
-  mc.addEventListener('click', function(e) {
-    var f = e.target && e.target.closest && e.target.closest('.msg-group-from');
-    if (!f || !f.dataset || !f.dataset.nx) return;
-    if (isSelecting()) return; // seleccionando mensajes: el toque marca la burbuja
-    e.stopPropagation(); e.preventDefault();
-    var w = f.querySelector('.msg-group-sender');
-    openMemberCard(f.dataset.nx, w ? w.textContent : '');
-  }, true);
-}

@@ -11,20 +11,11 @@ import { _showInfoToast } from './ui_bits.js';
 import { appLockConfirm } from './app_lock.js';
 import { isBlocked, blockedIds } from './bloqueo.js';
 import { _getContactByUUID } from './ble_helpers.js';
-import { evidMensaje, evidOn, evidSet, evidLoad, evidList, evidDe, evidBorra, evidAdjunto, evidLlena, evidCierre, evidClaves } from './evidencia.js';
+import { evidCasilla } from './bloqueo_ui.js';
+import { evidOn, evidSet, evidLoad, evidList, evidDe, evidBorra, evidAdjunto, evidLlena, evidCierre, evidClaves } from './evidencia.js';
 
 function _el(n, c, x) { var e = document.createElement(n); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
 function _nombre(nx) { var c = _getContactByUUID(nx); return nombreO(c && c.name); }
-
-// Casilla con su aviso; → elemento. fn(marcada)
-export function evidCasilla(on, fn, corta) {
-  var box = _el('div', 'nx-evid-op'), l = _el('label', 'nx-evid-label'), c = document.createElement('input'), n = _el('div', 'nx-sheet-note', t('evid_note', 'Lo que te mande se guarda aparte en este teléfono, sin avisarte ni salir en el chat. No se le avisa. Quien revise tu teléfono podría encontrarlo. Se guardan los textos y los archivos que lleguen por internet; los muy grandes o enviados de cerca, no.'));
-  c.type = 'checkbox'; c.id = 'nx-evid-on'; c.checked = !!on; n.id = 'nx-evid-note'; n.hidden = !on;
-  c.onchange = function() { n.hidden = !c.checked; if (fn) fn(c.checked); };
-  l.appendChild(c); l.appendChild(_el('span', '', t('evid_on', 'Guardar como evidencia')));
-  box.appendChild(l); if (!corta) box.appendChild(n); // corta: ya se leyó al encenderla
-  return box;
-}
 
 function _textos() {
   return { title: t('evid_title', 'Evidencia'), prove: t('evid_prove', 'Sirve para ver si algo cambió desde que se guardó. No prueba quién lo escribió ni asegura validez legal. «Recibido» es la hora de este teléfono.'),
@@ -93,4 +84,4 @@ async function _exporta(nx) {
   _showInfoToast(t('evid_exported', 'Guardado en Descargas/Nexbeat.'), 3500);
 }
 
-try { document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') _cierra(); }); window.__nexoEvid = { list: evidList, on: evidOn, open: openEvid, prueba: function(nx, id, x, ts, sent, k) { var c = _getContactByUUID(nx); return evidMensaje(nx, id, x, ts, sent, '', k || (c && c.publicKey)); } }; } catch (e) {} // gancho de pruebas (evidencia.js)
+try { document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') _cierra(); }); } catch (e) {} // gancho de pruebas (evidencia.js)

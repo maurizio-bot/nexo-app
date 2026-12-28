@@ -82,7 +82,7 @@
  */
 import { installOcultos } from './ui/ocultos_ui.js'; // D-11
 import { loadOcultos } from './ui/chats_ocultos.js'; // D-11
-import { installChatHeadFit } from './ui/chat_head_fit.js';
+import { installChatHeadFit, installChatInfo, openChatInfo } from './ui/chat_head_fit.js';
 import { NEXO_CONFIG } from './core/nexo_config.js';
 import { isStoreBuild } from './ui/store_flag.js';
 import './styles/critical.css';
@@ -117,7 +117,6 @@ import { initCuentaCerrada } from './ui/cuenta_cerrada.js'; import { initAppLock
 import { applyStaticI18n, nombreO, syncNativeLang, t as _t } from './ui/i18n.js'; import { siluetaSi } from './ui/person_avatar.js'; // #132 idioma: traducir el HTML estático + textos de estado
 import { initPerf } from './ui/perf.js';
 import { initPress } from './ui/press.js'; // NEXO Touch (build 2968): un motor de presionado + háptica del sistema
-import { welcomeGuide } from './ui/welcome_guide.js'; // #dueño 05-11: guía de bienvenida la primera vez (antes del aviso de batería)
 import { nameGate, loadDisplayName, applyDisplayName } from './ui/display_name.js'; // #dueño 06-11: nombre fijo (pedido 1 vez, no se cambia)
 import { createNotifier } from './ui/notify.js'; import { creaSuave, notaSuave } from './ui/aviso_suave.js'; import { _ocupado } from './ui/latigo.js'; import { oyendoNota } from './ui/render.js'; // F-202
 import { presenciaTexto, presenciaEscribiendo } from './ui/presencia_viva.js'; import { pulpito } from './ui/pulpito.js'; // D-10
@@ -128,9 +127,8 @@ import { isMuted, loadMuted } from './ui/chat_mute.js'; import { fijaCallado } f
 import { loadListView } from './ui/contacts_listview.js'; // 3219: silenciar un chat o grupo
 import { loadTopes } from './ui/tope_chat.js'; import { loadPins } from './ui/chat_pin.js'; // 3219: mensajes fijados arriba del chat
 import { installChatMenu } from './ui/chat_menu.js'; // 3219: opciones del chat (hoy dentro de «Información», chat_info.js)
-import { installChatInfo, openChatInfo } from './ui/chat_info.js'; // dueño 27-11 (propuesta B): foto = ver la foto; nombre › = «Información»
 import { esNotas, installNotas } from './ui/notas.js'; // D-2
-import { installMemberCard } from './ui/member_card.js'; // dueño 27-11: tarjeta de un miembro del grupo
+import { installMemberCard } from './ui/menciones.js'; // dueño 27-11: tarjeta de un miembro del grupo
 import { initE2E } from './vault/e2e_crypto.js';
 import { ratchetInit, ratchetSafetyNumber, ratchetPeerBundle, ratchetSessionPq } from './vault/e2e_ratchet.js';
 import { safetyQrPayload, checkSafetyQr, showSafetyQr, openQrScanner } from './ui/qr_verify.js';
@@ -158,7 +156,6 @@ import { parseGroupCallSignal } from './ui/group_call.js';
 import { installCallsUi } from './ui/calls_ui.js';
 import { installGroupCallUi } from './ui/groupcall_ui.js';
 import { installCalls2Ui } from './ui/calls2_ui.js';
-import { installSearchUi } from './ui/search_ui.js';
 import { installGroupStatusSheet } from './ui/group_estado_ui.js'; // L6 F16: «llegó a N de M» al tocar la palomita de un grupo
 import './ui/keyboard_media.js'; // 3035: GIF y stickers del teclado (NexoWebView.java)
 import { groupSubtitle, installGroupButton, openGroupChat, openGroupMenu, sendGroupText } from './ui/groups_ui.js';
@@ -532,8 +529,6 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installGroupCallUi); else installGroupCallUi();
 // #220 fase 2 (dueño 15-11): la segunda llamada 1-a-1 a la vez (calls2_ui.js)
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installCalls2Ui); else installCalls2Ui();
-// Buscar dentro del chat (lupa en la cabecera, barra debajo): rápido de A_LA_PAR, pedido del dueño
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installSearchUi); else installSearchUi();
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installGroupStatusSheet); else installGroupStatusSheet();
 // 3219: opciones del chat al tocar el círculo de la cabecera (buscar, destacados, silenciar) y el altavoz tachado
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatMenu); else installChatMenu();

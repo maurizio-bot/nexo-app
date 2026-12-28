@@ -13,12 +13,10 @@ import { _normId } from './chat_format.js';
 import { mencionesOn, setMenciones } from './chat_mute.js'; // D-1
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { makeAvatar } from './avatar.js';
-import { makeWallpaper, setChatWallpaperFor, chatWallpaperFor, clearChatWallpaperFor, wpShareLimits, groupWpOffer, useGroupWpOffer, setGroupWpOpener } from './wallpaper.js';
+import { makeWallpaper, setChatWallpaperFor, chatWallpaperFor, clearChatWallpaperFor, wpShareLimits, groupWpOffer, useGroupWpOffer } from './wallpaper.js';
 import { _showInfoToast } from './ui_bits.js';
 import { GS_MAX_MEMBERS } from './group_state.js';
 import { t } from './i18n.js';
-import { installGroupReject } from './group_reject.js'; // dueño 05-12: «No se entregó» a quien escribió sin permiso
-import { _doChatBack } from './chat_nav.js';
 import { openMemberCard } from './member_card.js'; // 27-11: la tarjeta de un miembro
 import { sheetSvg, SHEET_ICONS } from './chat_sheet.js'; // B-EST (26-11): iconos de trazo de las hojas
 
@@ -280,13 +278,6 @@ export function openGroupSettings(gid, opts) {
 // Tocar a un miembro: dueño 27-11, su TARJETA (foto, nombre, NEXO ID; Mensaje / Llamar / Info, o Agregar si no es contacto: member_card.js)
 function _memberTap(panel, nx, name) { openMemberCard(nx, name); }
 
-// Dueño 27-11 (propuesta B): ya NO hay rueda en la cabecera del grupo; todo está en «Información» (tocar el nombre, chat_info.js).
-// Se conserva la función (la llaman al abrir/cerrar el chat) para quitar una rueda que hubiera quedado puesta.
-export function refreshGroupGear() {
-  var b = document.getElementById('nexo-gset-btn');
-  if (b) b.remove();
-}
-
 function _kickSheet(gid, nx, name) {
   var gs = _gs(), p = _sheet('nexo-gset-kick', t('grp_kick', 'Expulsar') + ': ' + name);
   p.body.appendChild(_btn('gset-kick-only', t('grp_kick_only', 'Solo expulsar'), function() { p.sheet.remove(); _run(gs.kick(gid, nx, false)); }, true));
@@ -323,7 +314,7 @@ function _blockedSheet(gid) {
 // Dueño 26-11: cada quien lo cambia SOLO para sí; compartirlo es opcional y lo puede hacer cualquiera que escriba en el grupo. Si otro
 // comparte uno mientras yo tengo el mío, el mío se queda y el suyo aparece aquí para usarlo si quiero.
 function _canShareWp(gs, gid) { return typeof gs.canWrite === 'function' ? gs.canWrite(gid) : gs.can(gid, 'edit'); }
-function _wpSheet(gid) {
+export function _wpSheet(gid) {
   var gs = _gs(), p = _sheet('nexo-gset-wpl', t('grp_wp', 'Fondo del grupo'));
   var sub = _el('div', 'gset-wp-sub', t('grp_wp_only_me', 'El fondo que elijas es solo para ti. Si quieres, compártelo con el grupo.'));
   sub.style.cssText = 'font-size:14px;opacity:.75;padding:4px 4px 10px;line-height:1.35;';
@@ -357,50 +348,3 @@ function _shareWp(gid) {
   if (id) _toast(t('grp_wp_shared', 'Fondo compartido con el grupo'));
 }
 
-// ===== G5: la barra de escribir, bloqueada con el motivo =====
-var _phOrig = null;
-export function refreshGroupComposer() {
-  var input = document.getElementById('message-input'), send = document.getElementById('send-btn'), att = document.getElementById('attach-btn');
-  if (!input) return;
-  var gs = _gs(), bi = _bi(), cid = bi && bi._activeChatDeviceId;
-  var why = '';
-  if (gs && cid && gs.isGroup(cid) && typeof gs.canWrite === 'function') {
-    var g = gs.get(cid);
-    if (g.kicked || g.left) why = t('grp_err_not_member', 'Ya no estás en este grupo');
-    else if (g.s && !gs.canWrite(cid)) why = t('grp_only_admins_write', 'Solo los administradores pueden escribir en este grupo');
-  }
-  // Dueño 05-12: sin permiso NO hay barra de escribir (ni texto, ni adjuntar, ni micrófono): en su lugar, la línea con el motivo
-  // (como el chat de un bloqueado). Así nadie cree que mandó algo que no sale.
-  var area = document.getElementById('input-area'), bar = document.getElementById('nx-gro-bar');
-  if (why) {
-    if (_phOrig === null) _phOrig = input.getAttribute('placeholder') || '';
-    input.value = ''; input.disabled = true; input.setAttribute('placeholder', why); input.classList.add('nx-locked');
-    if (send) send.disabled = true; if (att) att.disabled = true;
-    if (area) {
-      area.classList.add('nx-gro');
-      if (!bar) { bar = document.createElement('div'); bar.id = 'nx-gro-bar'; area.appendChild(bar); }
-      bar.textContent = why;
-    }
-  } else if (input.classList.contains('nx-locked')) {
-    input.disabled = false; input.setAttribute('placeholder', _phOrig || ''); input.classList.remove('nx-locked'); _phOrig = null;
-    if (send) send.disabled = false; if (att) att.disabled = false;
-  }
-  if (!why) { if (area) area.classList.remove('nx-gro'); if (bar) bar.remove(); }
-}
-export function installGroupPanel() {
-  installGroupReject();
-  setGroupWpOpener(function(gid) { _wpSheet(gid); }); // 27-11: pulsación larga sobre el fondo de un grupo → su hoja del fondo
-  window.addEventListener('nexo:ble:openChat', function() { setTimeout(function() { refreshGroupComposer(); refreshGroupGear(); }, 0); });
-  window.addEventListener('nexo:ble:closeChat', function() { setTimeout(function() { refreshGroupComposer(); refreshGroupGear(); }, 0); });
-  window.addEventListener('nexo:me', function() { refreshGroupComposer(); }); // F-ROTID2: ya se sabe si puedo escribir
-  window.addEventListener('nexo:groups', function(e) {
-    // Me expulsaron (dueño 22-11): el grupo desaparece de la lista; si lo tenía abierto, se vuelve a la lista
-    var d = e && e.detail, bi = _bi();
-    if (d && d.gone && bi) {
-      var old = document.getElementById('nexo-gset'); if (old) old.remove();
-      if (bi._activeChatDeviceId === d.id) { try { _doChatBack(); } catch (x) {} }
-      if (typeof bi.renderContactsList === 'function') bi.renderContactsList();
-    }
-    refreshGroupComposer(); refreshGroupGear();
-  });
-}

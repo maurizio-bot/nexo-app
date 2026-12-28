@@ -10,8 +10,8 @@ import { _getCurrentContactId, _normId } from './chat_format.js';
 import { openSheet } from './chat_sheet.js';
 import { isMuted, mutedLabel, muteMenuLabel, openMuteSheet, paintHeaderMute } from './chat_mute.js';
 import { openStarredSheet } from './chat_star.js';
-import { openChatSearch } from './search_ui.js';
-import { capturaPuede } from './captura_larga.js'; import { startCaptura } from './msg_select.js'; // D-18
+import { alTocar } from './ui_bits.js';
+import { capturasBloqueadas } from './app_lock.js'; import { startCaptura } from './msg_select.js'; // D-18
 import { blockMenuLabel, openBlockSheet, paintBlockedBar } from './bloqueo_ui.js';
 import { paintSinMiBar } from './sin_mi.js'; // F-90
 import { ccOn } from './concierto.js';
@@ -22,12 +22,17 @@ import { disappearOf, disappearLabel, openDisappearSheet, installDisappear } fro
 function _name() { var n = document.getElementById('chat-contact-name'); return (n && n.value) || ''; }
 
 // Las opciones del chat (sin «Cancelar»): la página «Información» (chat_info.js, dueño 27-11) las pinta como filas
+// F-237: la búsqueda del chat se lee al pedirla; si mientras tanto se salió del chat, no sale
+export function buscaEnChat() {
+  var cid = _getCurrentContactId();
+  return alTocar('search_ui', function() { return import('./search_ui.js'); }, function(m) { m.installSearchUi(); if (cid && _getCurrentContactId() === cid) m.openChatSearch(); });
+}
 export function chatOptionItems(cid, name) {
   cid = _normId(cid);
   if (!cid) return [];
   name = name || _name();
-  var busca = { label: t('misc_search_in_chat', 'Buscar en el chat'), cls: 'chat-search', fn: function() { openChatSearch(); } }, dest = { label: t('star_title', 'Mensajes destacados'), cls: 'chat-starred', fn: function() { openStarredSheet(cid); } };
-  var capl = capturaPuede() ? [{ label: t('capl_title', 'Captura larga'), cls: 'chat-capl', fn: function() { startCaptura(cid); } }] : []; // D-18
+  var busca = { label: t('misc_search_in_chat', 'Buscar en el chat'), cls: 'chat-search', fn: buscaEnChat }, dest = { label: t('star_title', 'Mensajes destacados'), cls: 'chat-starred', fn: function() { openStarredSheet(cid); } };
+  var capl = !capturasBloqueadas() ? [{ label: t('capl_title', 'Captura larga'), cls: 'chat-capl', fn: function() { startCaptura(cid); } }] : []; // D-18
   if (esNotas(cid)) return [busca, dest].concat(capl); // D-2: aquí no hay a quién silenciar ni bloquear
   var muted = isMuted(cid);
   // Modo concierto (dueño 25-11, docs/MODO_CONCIERTO.md): buscarse entre la gente solo dentro de un grupo con el modo encendido

@@ -6,7 +6,7 @@
 import { t } from './i18n.js';
 import { _getCurrentContactId, _myNexoId, _normId } from './chat_format.js';
 import { menciones, trozos, buscaMenciones, enCurso } from './menciones_texto.js';
-import { openMemberCard } from './member_card.js';
+import { alTocar } from './ui_bits.js';
 import { personAvatar } from './person_avatar.js';
 import { isSelecting } from './msg_select.js';
 import { myDisplayName } from './display_name.js';
@@ -110,4 +110,21 @@ export function instalaMenciones(input, editando) {
   input._nxMn = true;
   input.addEventListener('input', function() { try { _alEscribir(input, editando); } catch (e) { console.warn('[MENCION] ' + (e && e.message)); } });
   ['nexo:ble:openChat', 'nexo:ble:closeChat'].forEach(function(ev) { window.addEventListener(ev, function() { _elegidos = []; _cierra(); }); });
+}
+
+// F-237: la tarjeta de un miembro se lee al tocarlo
+function openMemberCard(nx, name) { return alTocar('member_card', function() { return import('./member_card.js'); }, function(m) { return m.openMemberCard(nx, name); }); }
+// Tocar el nombre (o el círculo) de quien escribió un mensaje en un grupo
+export function installMemberCard() {
+  var mc = document.getElementById('messages-container');
+  if (!mc || mc._nxMcard) return;
+  mc._nxMcard = true;
+  mc.addEventListener('click', function(e) {
+    var f = e.target && e.target.closest && e.target.closest('.msg-group-from');
+    if (!f || !f.dataset || !f.dataset.nx) return;
+    if (isSelecting()) return; // seleccionando mensajes: el toque marca la burbuja
+    e.stopPropagation(); e.preventDefault();
+    var w = f.querySelector('.msg-group-sender');
+    openMemberCard(f.dataset.nx, w ? w.textContent : '');
+  }, true);
 }

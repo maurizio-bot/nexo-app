@@ -11,8 +11,8 @@
  * cookies. El WebView manda su propio User-Agent (no dice NEXO): ver el informe de la 3201.
  */
 import { _locMapOk } from '../vault/vault_shared.js';
+import { LOC_MAP_WAIT_MS } from './location.js';
 
-export var LOC_MAP_WAIT_MS = 4000;       // tope para tener el mapa; pasado, sale sin él
 var TILE_URL = 'https://tile.openstreetmap.org/';   // un solo sitio: para cambiar de servidor de teselas basta con esto
 var WIN_W = 240, WIN_H = 135;            // ventana del mapa en píxeles de tesela (16:9; nunca más de 2×2 teselas)
 // Escala y calidad, de mejor a más chica: se queda la primera que cabe en BUDGET. 480×270 se ve nítido en la burbuja (~260 px).

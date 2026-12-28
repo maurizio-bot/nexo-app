@@ -6,6 +6,8 @@
  * - Temporada: del 1-12 al 6-1 (hora del teléfono). El 7-1 cada teléfono deja de pintarlos solo, sin mandar nada.
  * El selector está en adorno_ui.js. Prueba: tests/sim/adornos.js.
  */
+import { t } from './i18n.js';
+import { alTocar } from './ui_bits.js';
 import { _getBLEContacts, _normId, _saveBLEContacts } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { isBlocked } from './bloqueo.js';
@@ -153,4 +155,14 @@ export function adornoInit() {
     var d = e && e.detail, nx = d && _outIds.get(d.msgId);
     if (nx && (d.status === 'delivered' || d.status === 'read')) { _outIds.delete(d.msgId); vaultDeleteMessage(nx, d.msgId).catch(function() {}); }
   });
+}
+
+/** El «+» junto al círculo de Perfil (solo en temporada). circulo(el): pinta mi círculo en el; alCambiar(): se eligió otro. */
+export function ponerBotonAdorno(caja, circulo, alCambiar) {
+  if (!caja || !adornoTemporada()) return;
+  var b = document.createElement('button');
+  b.type = 'button'; b.id = 'nexo-ad-mas'; b.textContent = '+';
+  b.setAttribute('aria-label', t('ad_titulo', 'Adorno de Navidad'));
+  b.onclick = function(e) { e.stopPropagation(); alTocar('adorno_ui', function() { return import('./adorno_ui.js'); }, function(m) { if (caja.isConnected) m.abrirAdornos(circulo, alCambiar); }); };
+  caja.appendChild(b);
 }

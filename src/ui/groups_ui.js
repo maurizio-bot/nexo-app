@@ -12,12 +12,14 @@ import { ratchetPeerBundle } from '../vault/e2e_ratchet.js';
 import { _normId } from './chat_format.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { _renderMessage } from './render.js';
-import { _showInfoToast } from './ui_bits.js';
+import { _showInfoToast, alTocar } from './ui_bits.js';
 import { t } from './i18n.js';
 import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
 import { isMuted, muteMenuLabel, openMuteSheet } from './chat_mute.js'; // 3219: silenciar el grupo
 import { isArchived, archiveWithUndo } from './contacts_listview.js'; // dueño 01-12: archivar
-import { openGroupSettings, installGroupPanel } from './group_panel.js'; // 22-11 (COLA 4b): Ajustes del grupo
+import { installGroupReject } from './group_reject.js'; // dueño 05-12: «No se entregó» a quien escribió sin permiso
+import { setGroupWpOpener } from './wallpaper.js';
+import { _doChatBack } from './chat_nav.js';
 import { historyAllowed, requestHistory } from './group_history.js'; // 24-11: historial para los nuevos
 import { sheetRow } from './chat_sheet.js'; // B-EST (26-11): filas de hoja comunes
 import { ccStart } from './concierto.js'; // modo concierto (dueño 25-11, docs/MODO_CONCIERTO.md)
@@ -239,3 +241,60 @@ export function installGroupButton() {
   installCcUi();
 }
 
+// F-237: los ajustes del grupo (group_panel.js) se leen al tocarlos; aquí queda lo que hace falta sin abrirlos: la barra de escribir y salir si me sacan
+function _panelG(abre) { return alTocar('group_panel', function() { return import('./group_panel.js'); }, abre); }
+function openGroupSettings(gid, opts) { return _panelG(function(m) { return m.openGroupSettings(gid, opts); }); } // 22-11 (COLA 4b)
+// Dueño 27-11 (propuesta B): ya NO hay rueda en la cabecera del grupo; todo está en «Información» (tocar el nombre, chat_info.js).
+// Se conserva la función (la llaman al abrir/cerrar el chat) para quitar una rueda que hubiera quedado puesta.
+function refreshGroupGear() {
+  var b = document.getElementById('nexo-gset-btn');
+  if (b) b.remove();
+}
+
+// ===== G5: la barra de escribir, bloqueada con el motivo =====
+var _phOrig = null;
+function refreshGroupComposer() {
+  var input = document.getElementById('message-input'), send = document.getElementById('send-btn'), att = document.getElementById('attach-btn');
+  if (!input) return;
+  var gs = _groups(), bi = _bi(), cid = bi && bi._activeChatDeviceId;
+  var why = '';
+  if (gs && cid && gs.isGroup(cid) && typeof gs.canWrite === 'function') {
+    var g = gs.get(cid);
+    if (g.kicked || g.left) why = t('grp_err_not_member', 'Ya no estás en este grupo');
+    else if (g.s && !gs.canWrite(cid)) why = t('grp_only_admins_write', 'Solo los administradores pueden escribir en este grupo');
+  }
+  // Dueño 05-12: sin permiso NO hay barra de escribir (ni texto, ni adjuntar, ni micrófono): en su lugar, la línea con el motivo
+  // (como el chat de un bloqueado). Así nadie cree que mandó algo que no sale.
+  var area = document.getElementById('input-area'), bar = document.getElementById('nx-gro-bar');
+  if (why) {
+    if (_phOrig === null) _phOrig = input.getAttribute('placeholder') || '';
+    input.value = ''; input.disabled = true; input.setAttribute('placeholder', why); input.classList.add('nx-locked');
+    if (send) send.disabled = true; if (att) att.disabled = true;
+    if (area) {
+      area.classList.add('nx-gro');
+      if (!bar) { bar = document.createElement('div'); bar.id = 'nx-gro-bar'; area.appendChild(bar); }
+      bar.textContent = why;
+    }
+  } else if (input.classList.contains('nx-locked')) {
+    input.disabled = false; input.setAttribute('placeholder', _phOrig || ''); input.classList.remove('nx-locked'); _phOrig = null;
+    if (send) send.disabled = false; if (att) att.disabled = false;
+  }
+  if (!why) { if (area) area.classList.remove('nx-gro'); if (bar) bar.remove(); }
+}
+function installGroupPanel() {
+  installGroupReject();
+  setGroupWpOpener(function(gid) { _panelG(function(m) { return m._wpSheet(gid); }); }); // 27-11: pulsación larga sobre el fondo de un grupo → su hoja del fondo
+  window.addEventListener('nexo:ble:openChat', function() { setTimeout(function() { refreshGroupComposer(); refreshGroupGear(); }, 0); });
+  window.addEventListener('nexo:ble:closeChat', function() { setTimeout(function() { refreshGroupComposer(); refreshGroupGear(); }, 0); });
+  window.addEventListener('nexo:me', function() { refreshGroupComposer(); }); // F-ROTID2: ya se sabe si puedo escribir
+  window.addEventListener('nexo:groups', function(e) {
+    // Me expulsaron (dueño 22-11): el grupo desaparece de la lista; si lo tenía abierto, se vuelve a la lista
+    var d = e && e.detail, bi = _bi();
+    if (d && d.gone && bi) {
+      var old = document.getElementById('nexo-gset'); if (old) old.remove();
+      if (bi._activeChatDeviceId === d.id) { try { _doChatBack(); } catch (x) {} }
+      if (typeof bi.renderContactsList === 'function') bi.renderContactsList();
+    }
+    refreshGroupComposer(); refreshGroupGear();
+  });
+}

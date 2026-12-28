@@ -363,11 +363,11 @@ function _like(sl) {
 // ---------- Ventanas encima (publicar, «Mis estados»): se pausa y al cerrarse sigue ----------
 function _above(fn) {
   _pauseAll();
-  fn();
-  try {
+  Promise.resolve(fn()).then(function() { // F-237: la ventana puede estar leyéndose; se vigila cuando ya está puesta
+    if (!document.getElementById('estado-overlay')) { if (_on) _resume(); return; }
     var mo = new MutationObserver(function() { if (document.getElementById('estado-overlay')) return; mo.disconnect(); if (_on) _resume(); });
     mo.observe(document.body, { childList: true });
-  } catch (e) {}
+  }).catch(function() {});
 }
 function _compose() { _above(openStatusCompose); }
 

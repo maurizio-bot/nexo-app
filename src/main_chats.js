@@ -26,7 +26,6 @@ import { rem } from './ui/rem.js';
 import { initBLEInterface } from './ui/ble_interface.js';
 import { createAckSystem } from './ui/ble_ack.js';
 import { loadDisplayName, applyDisplayName } from './ui/display_name.js';
-import { welcomeSeen } from './ui/welcome_guide.js';
 import { guiaInstall } from './ui/guia_chat.js';
 import { navidadArrancar } from './ui/navidad.js'; // dueño 22-12: saludo del 24-12 al 6-1, una vez
 import { copiaInstalar } from './fenix/copia_cuenta.js';
@@ -524,7 +523,7 @@ async function initializeNexoApp() {
     }, 4000);
     // 05-12 (bienvenida ≤ 40 s): la guía larga de 10 pantallas ya NO sale sola (la portada dice lo que ofrecemos en una); se ve en
     // Ajustes → Diagnóstico y ayuda → Guía de bienvenida
-    function _guiaVista() { try { if (!welcomeSeen()) localStorage.setItem('nexo_welcome_done', '1'); } catch (e) {} }
+    function _guiaVista() { try { if (localStorage.getItem('nexo_welcome_done') !== '1') localStorage.setItem('nexo_welcome_done', '1'); } catch (e) {} }
     // La bienvenida termina con la PRIMERA respuesta, ya fuera del chat
     function _finBienvenida() {
       var onMsg = function(e) {

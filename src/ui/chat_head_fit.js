@@ -7,9 +7,10 @@
  *  3b. D-10: mientras el contacto escribe, el pulpito va al final del nombre o, si no cabe, entre la foto y el nombre.
  *  4. En un grupo, tocar esa línea abre la lista de integrantes («Información» del grupo, en su sección de personas).
  */
-import { _getCurrentContactId } from './chat_format.js';
+import { _getCurrentContactId, _normId } from './chat_format.js';
 import { pulpitoOn, pulpitoAlCambiar, pulpitoSitio } from './pulpito.js'; // D-10
-import { openChatInfo } from './chat_info.js'; // dueño 27-11: la página «Información» (con la lista de personas)
+import { alTocar } from './ui_bits.js';
+import { t } from './i18n.js';
 
 function $(id) { return document.getElementById(id); }
 
@@ -59,9 +60,39 @@ export function installChatHeadFit() {
       var cid = String(_getCurrentContactId() || '').toLowerCase(), bi = window.bleInterface;
       if (!cid || !bi || !bi.groups || !bi.groups.isGroup(cid)) return;
       e.stopPropagation();
-      openChatInfo(cid);
-      setTimeout(function() { var m = document.querySelector('.gset-member'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' }); }, 60);
+      Promise.resolve(openChatInfo(cid)).then(function() { setTimeout(function() { var m = document.querySelector('.gset-member'); if (m && m.scrollIntoView) m.scrollIntoView({ block: 'center' }); }, 60); });
     });
   }
   if (typeof MutationObserver === 'function') new MutationObserver(_luego).observe($('chat-header') || document.body, { childList: true, subtree: true });
+}
+
+// F-237: «Información» y el visor de la foto (chat_info.js, group_panel.js) se leen al tocarlos; si mientras tanto se cambió de chat, no salen
+function _info(que, cid) {
+  var de = _getCurrentContactId();
+  return alTocar('chat_info', function() { return import('./chat_info.js'); }, function(m) { var ya = _getCurrentContactId(); return ya === de || (cid && _normId(ya) === _normId(cid)) ? m[que](cid) : null; });
+}
+export function openChatInfo(cid) { return _info('openChatInfo', cid); }
+function openPhotoView() { return _info('openPhotoView'); }
+export function installChatInfo() {
+  var av = $('chat-contact-avatar');
+  if (av && !av._nxInfo) {
+    av._nxInfo = true;
+    av.setAttribute('role', 'button');
+    av.setAttribute('aria-label', t('photo_see', 'Ver foto'));
+    av.removeAttribute('aria-hidden');
+    av.addEventListener('click', function(e) { e.stopPropagation(); openPhotoView(); });
+  }
+  var nm = $('chat-contact-name'), info = $('chat-contact-info');
+  if (nm && info && !info._nxInfo) {
+    info._nxInfo = true;
+    nm.readOnly = true; // dueño 27-11: el nombre se cambia en «Información», no al tocarlo
+    nm.tabIndex = -1;
+    // El botón es el bloque del nombre (nombre + «›» + línea de abajo): un <textarea> no puede llevar la onda de press.js dentro
+    info.setAttribute('role', 'button');
+    info.setAttribute('aria-label', t('chat_info', 'Información'));
+    info.style.cursor = 'pointer';
+    info.addEventListener('click', function(e) { e.stopPropagation(); e.preventDefault(); try { nm.blur(); } catch (x) {} openChatInfo(); });
+    // Dueño 04-12: sin el «›» gris junto al nombre (se veía como un tercer color pegado al nombre); el nombre sigue siendo el botón
+  }
+  // Si la foto cambia con el visor abierto (llega la del contacto o la del grupo), se repinta al reabrir; la cabecera ya la repinta main.js
 }

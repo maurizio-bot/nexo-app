@@ -795,7 +795,7 @@ export const BLE_UI_METHODS = {
       else if (action === 'rename') {
         self.openChat(uuid);
         // Dueño 27-11 (propuesta B): el nombre ya no se edita en la cabecera: se abre «Información» con su campo listo para escribir
-        setTimeout(function() { if (typeof window.NEXO_openChatInfo === 'function') window.NEXO_openChatInfo(uuid); var ni = document.querySelector('#nexo-chat-info .nx-info-name'); if (ni) { ni.focus(); try { ni.select(); } catch (er) {} } }, 300);
+        setTimeout(function() { if (typeof window.NEXO_openChatInfo === 'function') Promise.resolve(window.NEXO_openChatInfo(uuid)).then(function() { var ni = document.querySelector('#nexo-chat-info .nx-info-name'); if (ni) { ni.focus(); try { ni.select(); } catch (er) {} } }); }, 300);
       }
       menu.remove();
     });

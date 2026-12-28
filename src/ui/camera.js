@@ -11,8 +11,7 @@ import { _getCurrentContactId } from './chat_format.js';
 import { salidaPropia } from './chats_ocultos.js';
 import { _fixChat } from './chat_actions.js'; // cola 13-12: chat y cita fijos al tocar «Enviar»
 import { t } from './i18n.js';
-import { _showInfoToast } from './ui_bits.js';
-import { openPhotoEditor } from './photo_edit.js';
+import { _showInfoToast, alTocar } from './ui_bits.js';
 
 // [pegamento] Lo que la cámara usa del resto de la app: main.js lo da al arrancar (cameraUse), antes de que se abra la cámara
 var _wdReach, _photoFast, _photoBridgeOnly, _waitForBLEReady, _sendAttachment, _closeAttachMenu, _releaseMedia, _handleGallery, _sendVideo, _reviewAndSendPhotos;
@@ -427,7 +426,8 @@ function _editReview() {
     for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     file = new File([u8], 'foto.jpg', { type: 'image/jpeg' });
   } catch (e) { return; }
-  openPhotoEditor(file, function(nf) {
+  alTocar('photo_edit', function() { return import('./photo_edit.js'); }, function(m) { if (_cameraReview === r) m.openPhotoEditor(file, lista); });
+  function lista(nf) {
     if (_cameraReview !== r) return;
     var fr = new FileReader();
     fr.onload = function() {
@@ -439,7 +439,7 @@ function _editReview() {
       if (img) { img.onload = function() { r.w = img.naturalWidth || r.w; r.h = img.naturalHeight || r.h; }; img.src = url; }
     };
     fr.readAsDataURL(nf);
-  });
+  }
 }
 
 // #94: alternar «ver una vez» en la revisión (👁; foto o vídeo). Se ata en _bindCameraPreviewHandlers.
