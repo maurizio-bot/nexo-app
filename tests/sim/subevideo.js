@@ -140,7 +140,7 @@ global.setTimeout = (f, ms) => pon(f, ms); global.setInterval = (f, ms) => pon(f
       ok('E6_miniatura', a[0] <= 256 && a[1] <= 15 && b[0] === 640, [a, b]); await L.cuelga();
     },
     E7: async () => {
-      nuevo(); const L = await llama(); await pasa(60000); const a = sale(L.A, 5000); S.lat = 400; await pasa(40000); const b = sale(L.A, 5000);
+      nuevo(); const L = await llama({ viejo: true }); /* B anuncia opus2: con eso A mide la ida y vuelta */ await pasa(60000); const a = sale(L.A, 5000); S.lat = 400; await pasa(40000); const b = sale(L.A, 5000);
       ok('E7_conexion_llena', a[0] === 640 && b[0] <= 360 && b[0] > 0 && L.activos(), [a, b]); await L.cuelga();
     },
     E8: async () => { nuevo(); const L = await llama({ link: 'net' }); await pasa(60000); const a = sale(L.A, 5000); ok('E8_por_tor_como_siempre', a[0] === 480 && a[1] >= 14 && a[1] <= 16, a); await L.cuelga(); }

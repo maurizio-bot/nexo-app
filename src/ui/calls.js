@@ -553,7 +553,7 @@ export class Calls {
         wantCamSlides: function() { var l = self._link(c.nx); return self.call === c && (self._camSlidesLinkOk(l, c.nx) || (videoBtOn() && !!l && !/^(lan|net|p2p):/.test(l))); }, // con video_bt.js, por Bluetooth el codificador del Wi-Fi no trabaja (ni sale foto: _camSlideMs)
         camSlideMs: function() { return self._camSlideMs(self._link(c.nx), c.nx); },
         // F-210: vídeo por el chip: reloj de la llamada (turnos), solo por conexión directa, y decirle al otro que siga en VP8 (en el estado 'c')
-        chip: { desde: function() { return self.call === c && c.state === 'active' ? c.startedAt : 0; }, directa: function() { return /^(lan|p2p):/.test(String(self._link(c.nx))); },
+        sube: function() { return self.call === c && c.state === 'active' && !c.held && /^(lan|p2p):/.test(String(self._link(c.nx))) ? { rtt: c.rttMs, lleno: c.vLleno || 0, pedidas: self.stats.vOtra || 0 } : null; }, onTope: function(i) { c.vTope = i; if (self.call === c) self._sendState(c); }, chip: { desde: function() { return self.call === c && c.state === 'active' ? c.startedAt : 0; }, directa: function() { return /^(lan|p2p):/.test(String(self._link(c.nx))); },
           aviso: function() { c.sinChip = true; var di = function() { if (self.call === c) self._sendState(c); }; di(); setTimeout(di, 400); } },
         // Ronda 2769: la imagen del otro se paró: que mande una completa ('k'); estado de mi cámara y micrófono ('c')
         onNeedKey: function() { if (self.call === c) self._sendPacket(new Uint8Array([1]), 'k'); },
@@ -638,7 +638,7 @@ export class Calls {
     // (ronda 2772: front = cámara de delante: el otro la ve en espejo, si lo tiene puesto)
     // (13-11: scr = estoy compartiendo la pantalla; las versiones anteriores lo ignoran)
     // (3155: vid = es videollamada; si el otro la tenía de voz, pasa a vídeo sin colgar)
-    this._sendPacket(new TextEncoder().encode(JSON.stringify({ cam: c.camState || 'none', mic: c.micState || 'on', front: (c.facing || 'user') === 'user', scr: !!c.screen, vid: !!c.video, ch: !!c.chica, nh: c.sinChip ? true : undefined, bn: c.btNo ? true : undefined })), 'c');
+    this._sendPacket(new TextEncoder().encode(JSON.stringify({ cam: c.camState || 'none', mic: c.micState || 'on', front: (c.facing || 'user') === 'user', scr: !!c.screen, vid: !!c.video, ch: !!c.chica, vt: c.vTope || undefined, nh: c.sinChip ? true : undefined, bn: c.btNo ? true : undefined })), 'c');
   }
 
   // ¿Se ve la imagen del otro? (si no, la pantalla muestra su foto y el motivo en vez de negro)
@@ -760,7 +760,7 @@ export class Calls {
       if (String(link).indexOf('p2p:') === 0) {
         var x = (self.p2p.bin(c.nx) && vfPack(c.id, seq, kind, out)) || enTexto();
         var va = self.p2p.send(c.nx, x);
-        if (va) { if (va !== 'lleno') cuenta(x); return; }
+        if (va) { if (va !== 'lleno') cuenta(x); else if (kind === 'v') c.vLleno = (c.vLleno || 0) + 1; return; }
         link = self._link(c.nx); if (!link || String(link).indexOf('p2p:') === 0) return;
       }
       var tx = enTexto(); cuenta(tx);
@@ -825,7 +825,7 @@ export class Calls {
         var ch = !!(s2 && s2.ch === true); // F-141: me ve en miniatura
         var nueva = Number(p.s) > (cc.cMax || 0); if (nueva) cc.cMax = Number(p.s); // uno atrasado (otro camino, sin orden) no la devuelve a pequeña
         if (s2 && nueva && ch !== !!cc.peerChica) { cc.peerChica = ch; if (cc.media && typeof cc.media.achica === 'function') cc.media.achica(ch); }
-        if (s2 && s2.nh === true && !cc.peerSinChip) { cc.peerSinChip = true; if (cc.media && typeof cc.media.sinChip === 'function') cc.media.sinChip(); } // F-210: no puede con H.264
+        if (s2 && nueva && cc.media && typeof cc.media.topeOtro === 'function') cc.media.topeOtro(s2.vt); if (s2 && s2.nh === true && !cc.peerSinChip) { cc.peerSinChip = true; if (cc.media && typeof cc.media.sinChip === 'function') cc.media.sinChip(); } // F-210: no puede con H.264
         if (s2 && nueva && (s2.bn === true) !== !!cc.peerBtNo) { cc.peerBtNo = s2.bn === true; _emit(self._ev, self.state()); } // su imagen no cabe por Bluetooth
         var front = s2 && typeof s2.front === 'boolean' ? s2.front : null; // ronda 2772 (las versiones anteriores no lo mandan)
         var scr = !!(s2 && s2.scr === true); // 13-11: el otro comparte su pantalla
