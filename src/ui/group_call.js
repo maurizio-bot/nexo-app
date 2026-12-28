@@ -26,8 +26,7 @@ import { installBridge, GB_TICK_MS } from './gcall_bridge.js';
 import { installMark, gmWin } from './gcall_mark.js'; // etapa 2: marca por emisor (el puente no puede falsificar voz) // puente de llamada v2 (docs/PUENTE_LLAMADA.md)
 import { createCallP2P } from './call_p2p.js'; // F12: conexión directa por internet (WebRTC) por tramo
 import { miraTamano } from './call_chico.js'; // F-141: decirle a cada uno si lo veo en miniatura
-import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
-import { imagenGuarda, imagenLlega, imagenOtraVez, imagenDeCero } from './gcall_imagen.js'; // F-235
+import { vfPack, vfUnpack, gastoSuma, gastoCamino, gastoTexto, imagenGuarda, imagenLlega, imagenOtraVez, imagenDeCero } from './vf_bin.js'; // F-141: paquetes en binario por la directa y cuenta de lo gastado
 import { crearVozBt } from './voz_bt.js'; // la voz por un Bluetooth que no da para tanto
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // COLA 7: batería y temperatura también en la llamada de grupo
 

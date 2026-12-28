@@ -14,6 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- La conexión por internet con tus contactos ya no aparece y desaparece cuando el otro tiene la app detrás.
+- En las videollamadas de grupo la imagen también se para menos.
+</es-419>
+<it-IT>
+- La connessione internet con i tuoi contatti non va più e viene quando l’altro ha l’app in secondo piano.
+- Anche nelle videochiamate di gruppo l’immagine si blocca meno.
+</it-IT>
+<en-US>
+- The internet connection with your contacts no longer comes and goes when the other person has the app in the background.
+- The picture also freezes less in group video calls.
+</en-US>
+<pt-BR>
+- A conexão pela internet com seus contatos não fica mais indo e voltando quando o outro está com o app em segundo plano.
+- Nas chamadas de vídeo em grupo a imagem também trava menos.
+</pt-BR>
+<fr-FR>
+- La connexion Internet avec tes contacts ne va et vient plus quand l’autre a l’app en arrière-plan.
+- L’image se fige moins aussi dans les appels vidéo de groupe.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3976 (F-230 y F-233; 28-12-2026)
+<es-419>
 - Contesta desde la notificación: tu respuesta sale en ese momento, sin abrir la app. Ábrela una vez después de actualizar.
 - Un mensaje que se quedaba sin entregar aunque los dos tuvieran internet ahora se manda de nuevo y llega.
 </es-419>
@@ -33,9 +58,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Réponds depuis la notification : ta réponse part aussitôt, sans ouvrir l’app. Ouvre-la une fois après la mise à jour.
 - Un message qui restait non remis alors que les deux téléphones avaient internet est maintenant renvoyé et arrive.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3974 (F-228 y F-232; 28-12-2026)
 <es-419>
