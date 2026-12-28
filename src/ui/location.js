@@ -5,7 +5,8 @@
 import { _closeAttachMenu, _getAttachmentPlugins, _hideInfoToast, _showInfoToast, _showPermissionError } from './ui_bits.js';
 import { t } from './i18n.js';
 import { _getCurrentContactId } from './chat_format.js';
-import { locationMap, LOC_MAP_WAIT_MS } from './location_map.js';
+
+export var LOC_MAP_WAIT_MS = 4000;       // tope para tener el mapa; pasado, sale sin él
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
 var _sendAttachment;
@@ -84,7 +85,7 @@ export function _sendLocation(lat, lng, accuracy) {
   var payload = JSON.stringify(meta);
   var toast = false;
   var slow = setTimeout(function() { toast = true; _showInfoToast(t('media_location_map', '📍 Preparando el mapa…'), LOC_MAP_WAIT_MS + 1000); }, 700);
-  return locationMap(lat, lng, accuracy, LOC_MAP_WAIT_MS).then(function(map) {
+  return import('./location_map.js').then(function(m) { return m.locationMap(lat, lng, accuracy, LOC_MAP_WAIT_MS); }).catch(function() { return ''; }).then(function(map) {
     clearTimeout(slow);
     if (toast) _hideInfoToast();
     if (map) meta.map = map;

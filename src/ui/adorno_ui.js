@@ -14,17 +14,7 @@ function _nombre(a) {
   return t('ad_nada', 'Ninguno');
 }
 
-/** El «+» junto al círculo de Perfil (solo en temporada). circulo(el): pinta mi círculo en el; alCambiar(): se eligió otro. */
-export function ponerBotonAdorno(caja, circulo, alCambiar) {
-  if (!caja || !adornoTemporada()) return;
-  var b = document.createElement('button');
-  b.type = 'button'; b.id = 'nexo-ad-mas'; b.textContent = '+';
-  b.setAttribute('aria-label', t('ad_titulo', 'Adorno de Navidad'));
-  b.onclick = function(e) { e.stopPropagation(); _abrir(circulo, alCambiar); };
-  caja.appendChild(b);
-}
-
-function _abrir(circulo, alCambiar) {
+export function abrirAdornos(circulo, alCambiar) {
   var old = document.getElementById('nexo-adornos'); if (old) old.remove();
   var sel = adornoDe('me'), o = document.createElement('div');
   o.id = 'nexo-adornos'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'nexo-ad-t');

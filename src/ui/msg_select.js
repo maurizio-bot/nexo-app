@@ -11,12 +11,12 @@
 'use strict';
 
 import { t } from './i18n.js';
-import { _findMessage, _plainText, _chatKind } from './chat_format.js';
-import { _showInfoToast } from './ui_bits.js';
+import { _findMessage, _plainText, _chatKind, _getCurrentContactId } from './chat_format.js';
+import { _showInfoToast, alTocar } from './ui_bits.js';
 import { _openForwardSheet, _copyText, _msgActions, _deleteForMe, _reactTo, REACTION_SET, _MM_ICONS } from './chat_actions.js';
 import { canStar, toggleStar } from './chat_star.js';
 import { haptic } from './haptics.js';
-import { capturaLarga, capturaPuede } from './captura_larga.js'; // D-18
+import { capturasBloqueadas } from './app_lock.js'; // D-18
 
 var MAX_SEL = 50;                 // como mucho, mensajes en una selección
 var LONG_TAP_MS = 800;            // tras marcar con una pulsación larga, el «click» que la sigue no vuelve a desmarcar
@@ -243,7 +243,7 @@ function _multi(box, s, list) {
     var allOn = list.every(function(m) { return !!m.starred; });
     box.appendChild(_btn(allOn ? t('chat_unstar', '⭐  Quitar destacado') : t('chat_star', '⭐  Destacar'), 'mm-star', function() { _star(!allOn); }, false, 'nexo-select-star'));
   }
-  if (capturaPuede()) box.appendChild(_btn(t('capl_title', 'Captura larga'), 'mm-capl', _capta, false, 'nexo-select-capl')); // D-18
+  if (!capturasBloqueadas()) box.appendChild(_btn(t('capl_title', 'Captura larga'), 'mm-capl', _capta, false, 'nexo-select-capl')); // D-18
   box.appendChild(_btn(t('chat_delete_me', '🗑  Eliminar para mí'), 'mm-del-me', _delete, true, 'nexo-select-delete'));
 }
 
@@ -253,7 +253,8 @@ function _capta() {
   if (!s) return;
   var ids = s.ids.slice(), n = document.getElementById('chat-contact-name');
   endSelect();
-  capturaLarga(ids, (n && n.value) || '');
+  var nombre = (n && n.value) || '', cid = _getCurrentContactId();
+  alTocar('captura_larga', function() { return import('./captura_larga.js'); }, function(m) { if (_getCurrentContactId() === cid) m.capturaLarga(ids, nombre); });
 }
 // Desde «Información»: abre la selección con el último mensaje marcado y dice cómo elegir el tramo
 export function startCaptura(cid) {

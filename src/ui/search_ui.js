@@ -151,7 +151,9 @@ export function openChatSearch() { _buildBar(); if (!_active) _toggle(); }
 export function closeChatSearch() { if (!_active) return false; _toggle(); return true; }
 if (typeof window !== 'undefined') { window.__nexoCloseSearch = closeChatSearch; window.__nexoSearchOn = function() { return _active; }; } // capas.js
 
-export function installSearchUi() {
+var _puesta = false;
+export function installSearchUi() { // una vez, al cargarse (chat_menu.js, buscaEnChat)
+  if (_puesta) return; _puesta = true;
   // Ya NO se instala el botón en la cabecera (menos amontonamiento; el nombre queda centrado). Se conserva el reset.
   window.addEventListener('nexo:ble:closeChat', _reset);
   window.addEventListener('nexo:ble:openChat', _reset);

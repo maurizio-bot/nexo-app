@@ -23,7 +23,7 @@ import { vaultDeleteMessage } from '../vault/vault_manager.js';
 import { _b64ToBlob } from './video_tools.js';
 import { t } from './i18n.js';
 import { stageBlob, fetchBlob, validatePointer } from '../net/blob_mailbox.js';
-import { _compose } from './estados_compose.js'; // reestructuración 17-11
+import { alTocar } from './ui_bits.js';
 import { createPullPulpo } from './pull_pulpo.js'; // dueño 06-12: el pulpo al deslizar para actualizar
 import { ponLetrero } from './toast.js'; import { hayNet } from '../net/net_oida.js';
 
@@ -715,7 +715,8 @@ function _ago(ts) { var m = Math.floor((Date.now() - ts) / 60000); if (m < 1) re
 export function statusAgo(ts) { return _ago(ts); }
 export function statusSeen(nx, sid) { var s = _seen.get(_normId(nx)); return !!(s && s.has(sid)); }
 export function markStatusSeen(nx, sid) { nx = _normId(nx); _markSeen(nx, sid); _emit(nx); }
-export function openStatusCompose() { _compose(); }
+function _compose() { return alTocar('estados_compose', function() { return import('./estados_compose.js'); }, function(m) { return m._compose(); }); } // F-237
+export function openStatusCompose() { return _compose(); }
 export function openMyStatuses() { _myView(); }
 // 2999 (dueño 10-11: «en un estado no hay razón de que esté el botón de agregar contacto»): el botón flotante de la burbuja de chat
 // (#ble-fab-btn, abre el panel «Agregar contactos») va por encima de todo; mientras hay un estado abierto (verlo o componerlo) se oculta

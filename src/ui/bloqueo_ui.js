@@ -5,10 +5,10 @@
 import { nombreO } from './i18n.js'; // F-222
 import { t } from './i18n.js';
 import { openSheet } from './chat_sheet.js';
-import { _showInfoToast } from './ui_bits.js';
+import { _showInfoToast, alTocar } from './ui_bits.js';
 import { blockedName, isBlocked, setBlocked, unblockAskText } from './bloqueo.js';
-import { evidCasilla, openEvid } from './evidencia_ui.js'; // F-91
-import { evidSet } from './evidencia.js';
+import { evidList, evidMensaje, evidOn, evidSet } from './evidencia.js'; // F-91
+import { _getContactByUUID } from './ble_helpers.js';
 import { senalNota, senalPon, senalQuitara, senalQuito, senalVale } from './senal_ui.js'; // F-104
 
 function _n(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -105,3 +105,18 @@ export function paintBlockedList(box, ids, nameOf) {
 }
 // Desde el Bluetooth (ble_near_req.js), por evento: importar esto allí arrastra media interfaz
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:desbloquear', function(e) { var d = (e && e.detail) || {}; ofreceDesbloquear(d.nexoId, d.name); });
+
+function _el(n, c, x) { var e = document.createElement(n); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+// Casilla con su aviso; → elemento. fn(marcada)
+export function evidCasilla(on, fn, corta) {
+  var box = _el('div', 'nx-evid-op'), l = _el('label', 'nx-evid-label'), c = document.createElement('input'), n = _el('div', 'nx-sheet-note', t('evid_note', 'Lo que te mande se guarda aparte en este teléfono, sin avisarte ni salir en el chat. No se le avisa. Quien revise tu teléfono podría encontrarlo. Se guardan los textos y los archivos que lleguen por internet; los muy grandes o enviados de cerca, no.'));
+  c.type = 'checkbox'; c.id = 'nx-evid-on'; c.checked = !!on; n.id = 'nx-evid-note'; n.hidden = !on;
+  c.onchange = function() { n.hidden = !c.checked; if (fn) fn(c.checked); };
+  l.appendChild(c); l.appendChild(_el('span', '', t('evid_on', 'Guardar como evidencia')));
+  box.appendChild(l); if (!corta) box.appendChild(n); // corta: ya se leyó al encenderla
+  return box;
+}
+
+// F-237: la pantalla de evidencia se lee al abrirla; la casilla está aquí porque sale con la hoja de bloquear
+function openEvid(nx) { return alTocar('evidencia_ui', function() { return import('./evidencia_ui.js'); }, function(m) { return m.openEvid(nx); }); }
+try { window.__nexoEvid = { list: evidList, on: evidOn, open: openEvid, prueba: function(nx, id, x, ts, sent, k) { var c = _getContactByUUID(nx); return evidMensaje(nx, id, x, ts, sent, '', k || (c && c.publicKey)); } }; } catch (e) {} // gancho de pruebas (evidencia.js)

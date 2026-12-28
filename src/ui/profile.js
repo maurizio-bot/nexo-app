@@ -6,20 +6,19 @@
  */
 import { nombreO } from './i18n.js'; // F-222
 import { sinOcultos } from './chats_ocultos.js'; // D-11
-import { buscaMedirHtml, buscaMedirPon } from './busca_medir.js'; // F-165, temporal
 import { haptic, hapticMode, setHapticMode } from './haptics.js'; // NEXO Touch (2968): ajuste «Vibración al tocar»
 import { securitySectionHtml, renderSecuritySection } from './app_lock.js';
 import { _diagnosticText } from './diag.js';
 import { updaterInnerHtml, renderUpdaterSection, updaterAvailable, updaterEnabled } from './updater.js'; // 2986: actualizador automático
+import { alTocar } from './ui_bits.js';
 import { isStoreBuild } from './store_flag.js'; // COLA 26: la versión de Google Play oculta «Actualizaciones»
 import { autoDiagInnerHtml, renderAutoDiagSection, autoDiagNewCount } from './autodiag.js'; // 2974: diagnóstico automático al desarrollador
-import { startReceiveAccount, startSendAccount } from './move_account.js';
 import { AVATAR_MAX_BYTES, avatarClash, avatarOf, claimAvatarMine, clearMyAvatar, makeAvatar, myAvatar, paintAvatar, setMyAvatar } from './avatar.js';
 import { myProfile, setMyProfile } from './profile_data.js';
 import { getContactProfile } from './profile_share.js';
 import { getCommonContacts, psiEnsure } from './psi.js'; // #dueño 04-11 paso 3: contactos en común (PSI)
 import { _getBLEContacts, _normId, _getGradientForUUID, _getInitials } from './ble_helpers.js';
-import { ponerBotonAdorno } from './adorno_ui.js'; // D-22: «+» sobre mi foto en Navidad
+import { ponerBotonAdorno } from './adornos.js'; // D-22: «+» sobre mi foto en Navidad
 import { personAvatar, personAvatarHtml, paintPersonAvatars } from './person_avatar.js'; // 3140: el círculo de color de Contactos
 import { hasListWallpaper, hasChatWallpaper, setListWallpaper, clearListWallpaper, setChatWallpaper, clearChatWallpaper, makeWallpaper } from './wallpaper.js';
 import { mirrorPeerPref, setMirrorPeerPref } from './calls_ui.js';
@@ -28,23 +27,28 @@ import { tecladoAjusteHtml, tecladoAjuste } from './teclado_privado.js'; // D-3
 import { buscaAjusteSec, buscaAjusteHtml, buscaAjustePon } from './busca_ajustes.js'; // F-165 (apagado)
 import { t, getLang, setLang, LANGS, langName } from './i18n.js'; import { NOTAS_ICONO, notasNombre, abrirNotas } from './notas.js'; // D-2
 function _photoQ() { try { var m = localStorage.getItem('nexo_photo_quality'); return m === 'alta' || m === 'ahorro' ? m : 'auto'; } catch (e) { return 'auto'; } } // G1: igual que camera.js photoQualityMode
-import { attachNexoUnlockGesture } from './nexo_game.js';
 import { perfSectionHtml, renderPerfSection } from './perf.js';
 import { aparienciaCardHtml, aparienciaWire } from './apariencia.js'; // cola 33: Ajustes → Apariencia
 import { blockMenuLabel, openBlockSheet, blockedListHtml, paintBlockedList } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { blockedIds } from './bloqueo.js';
-import { welcomeGuide } from './welcome_guide.js';
 import { copiaAjustes } from './cuenta_inicio.js'; // Fénix fase 3 (06-12)
 import { nameGate, displayNameLocked, nombreQueda, myDisplayName } from './display_name.js'; import { avisaNombre } from './nombre_corrige.js'; // D-12 // 05-12: sin nombre elegido, se pone aquí (una vez)
 import { fenixPinSetup, fenixAvisosRender as _renderFenixAvisos, fenixPinEsperaTexto } from './fenix_aviso_ui.js'; // Fénix fase 3: PIN, aviso tras recuperar y «No fue él»
 import { fenixPreguntaAjustes } from './fenix_pregunta_ui.js';
-import { aboutCardHtml, aboutBind } from './about.js'; // dueño 28-11: «Más sobre Nexbeat» y agradecimientos // #dueño 05-11: «ver la guía de bienvenida otra vez»
 
 // 3218: la ruedita de Ajustes, la de la muestra aprobada por el dueño (SVG de línea, sin colores propios: toma el trazo del botón
 // donde va —cabecera o atajo de Perfil—)
 var _GEAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
+// F-237: lo de Perfil y Ajustes que solo se usa al entrar o al tocarlo se lee entonces, no al abrir la app
+function _enHueco(sheet, sel, carga, html, pon) { // la tarjeta ocupa el sitio de su hueco, en cuanto está leída
+  carga().catch(carga).then(function(m) { var h = sheet.querySelector(sel); if (!h) return; h.outerHTML = html(m); pon(m); }).catch(function(e) { console.warn('[PANTALLA] No cargó ' + sel + ': ' + ((e && e.message) || e)); });
+}
+function _pasarCuenta(que) { return alTocar('move_account', function() { return import('./move_account.js'); }, function(m) { return m[que](); }); }
+function _guia(o) { return alTocar('welcome_guide', function() { return import('./welcome_guide.js'); }, function(m) { return m.welcomeGuide(o); }); }
+if (typeof window !== 'undefined') window.NEXO_welcome = _guia; // pruebas
+
 var _showInfoToast;
 export function profileUse(d) { _showInfoToast = d._showInfoToast; } // [/pegamento]
 
@@ -168,7 +172,7 @@ function _openProfileSheet() {
   sheet.querySelector('#nexo-open-settings').onclick = function() { _openSettings(true); }; // 3218: atajo; su «atrás» vuelve a Perfil
   // Juego secreto (pedido del dueño): dibujar la «N» de NEXO en el espacio negro de abajo abre el mini-arcade oculto.
   var gz = sheet.querySelector('#nexo-gesture-zone');
-  if (gz) attachNexoUnlockGesture(gz);
+  if (gz) alTocar('nexo_game', function() { return import('./nexo_game.js'); }, function(m) { m.attachNexoUnlockGesture(gz); });
   // Ronda 2910: mis datos — cargo lo guardado y guardo al salir de cada campo (change = al perder el foco, no en cada tecla).
   // #dueño 06-11: el nombre NO se edita acá (es el fijo del install); solo teléfono y correo.
   (function () {
@@ -365,7 +369,7 @@ function _openSettings(fromProfile) {
       '<label style="display:flex;align-items:center;gap:10px;font-size:14px;margin-top:14px;"><input type="checkbox" id="nexo-presencia"> ' + t('viva_ajuste', 'Escribiendo, en línea y última vez') + '</label>' + // D-10
       '<div class="nx-sub" style="margin-top:6px;">' + t('viva_ajuste_sub', 'Si lo apagas, tus contactos no ven cuándo escribes ni cuándo estás, y tú tampoco ves lo suyo. Solo en los chats de dos.') + '</div>' + tecladoAjusteHtml() +
       blockedListHtml()) +
-    aboutCardHtml() +   // dueño 28-11: «Más sobre Nexbeat» (versión, web, política, agradecimientos)
+    '<div id="nexo-about-hueco"></div>' +   // dueño 28-11: «Más sobre Nexbeat» (versión, web, política, agradecimientos)
     '</div>' +
     '<div class="nx-set-pane" data-sec="notif">' +
     // Ronda 2765 (pedido del dueño): que los avisos y las llamadas lleguen con la pantalla apagada y la enciendan
@@ -418,7 +422,7 @@ function _openSettings(fromProfile) {
     (isStoreBuild() ? '' : card('🩺', t('diagnostics'), '<div class="nx-sub">' + t('prof_diag_sub', 'Registro de lo que hace la app (incluye la sesión anterior). Cópialo y pégalo para revisar un fallo.') + '</div>' +
       '<button id="nexo-diag-copy" class="nx-btn nx-btn-primary">' + t('prof_diag_copy', 'Copiar diagnóstico') + '</button>' +
       '<textarea id="nexo-diag-text" readonly style="min-height:220px;width:100%;box-sizing:border-box;color:var(--nx-muted);font-size:10px;font-family:monospace;padding:8px;"></textarea>')) +
-    buscaMedirHtml(card) + // F-165: medir en teléfonos el chip y la hoja de números (temporal)
+    (isStoreBuild() ? '' : '<div id="nexo-medir-hueco"></div>') + // F-165: medir en teléfonos el chip y la hoja de números (temporal)
     // 2974: diagnóstico automático al desarrollador (interruptor, últimos envíos; en el teléfono del desarrollador, la bandeja)
     card('📡', t('autodiag_title', 'Diagnóstico automático'), autoDiagInnerHtml()) +
     '</div>' +
@@ -516,10 +520,10 @@ function _openSettings(fromProfile) {
     torBox.checked = !!(bi.net && (bi.net.torManual ? bi.net.torManual() : bi.net.torWanted()));
     torBox.onchange = function() { if (bi.net) { bi.net.setTor(torBox.checked); setTimeout(_renderNetStatus, 300); } };
   }
-  sheet.querySelector('#nexo-move-send').onclick = function() { sheet.remove(); startSendAccount(); };
+  sheet.querySelector('#nexo-move-send').onclick = function() { sheet.remove(); _pasarCuenta('startSendAccount'); };
   sheet.querySelector('#nexo-move-receive').onclick = function() {
     if (!window.confirm(t('prof_move_receive_confirm', 'Traer tu cuenta de otro teléfono: lo que haya en ESTE teléfono se sustituye por tu cuenta. ¿Seguir?'))) return;
-    sheet.remove(); startReceiveAccount();
+    sheet.remove(); _pasarCuenta('startReceiveAccount');
   };
   sheet.querySelector('#nexo-fenix-pin').onclick = function() { fenixPinSetup(function() { _renderFenixStatus(); }); };
   sheet.querySelector('#nexo-fenix-rehacer').onclick = function() { if (bi.fenix && bi.fenix.fenixRehacer()) _renderFenixStatus(); }; // 07-12 (A3)
@@ -531,10 +535,10 @@ function _openSettings(fromProfile) {
     fx.startRecovery(bi.localDeviceName || '');
     _renderFenixStatus();
   };
-  try { aboutBind(sheet); } catch (eAb) {}
+  _enHueco(sheet, '#nexo-about-hueco', function() { return import('./about.js'); }, function(m) { return m.aboutCardHtml(); }, function(m) { m.aboutBind(sheet); });
   try { copiaAjustes(sheet); } catch (eCo) {}
   import('./borrar_internet.js').then(function(m) { m.borrarInternetPon(sheet); }).catch(function() {});
-  { var wB = sheet.querySelector('#nexo-show-welcome'); if (wB) wB.onclick = function() { sheet.remove(); welcomeGuide({ force: true }); }; }
+  { var wB = sheet.querySelector('#nexo-show-welcome'); if (wB) wB.onclick = function() { sheet.remove(); _guia({ force: true }); }; }
   var dcB = sheet.querySelector('#nexo-diag-copy');
   if (dcB) dcB.onclick = function() {
     var btn = this, txt = ta.value;
@@ -543,7 +547,7 @@ function _openSettings(fromProfile) {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok).catch(fallback);
     else fallback();
   };
-  buscaMedirPon(sheet);
+  _enHueco(sheet, '#nexo-medir-hueco', function() { return import('./busca_medir.js'); }, function(m) { return m.buscaMedirHtml(card); }, function(m) { m.buscaMedirPon(sheet); });
   renderAutoDiagSection(sheet); // 2974
   renderUpdaterSection(sheet); // 2986
   _refreshProfileBadge(); // dueño 07-12: el puntito también en la fila y la tarjeta de lo nuevo

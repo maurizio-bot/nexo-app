@@ -145,26 +145,3 @@ export function openChatInfo(cid) {
   return p.sheet;
 }
 
-export function installChatInfo() {
-  var av = $('chat-contact-avatar');
-  if (av && !av._nxInfo) {
-    av._nxInfo = true;
-    av.setAttribute('role', 'button');
-    av.setAttribute('aria-label', t('photo_see', 'Ver foto'));
-    av.removeAttribute('aria-hidden');
-    av.addEventListener('click', function(e) { e.stopPropagation(); openPhotoView(); });
-  }
-  var nm = $('chat-contact-name'), info = $('chat-contact-info');
-  if (nm && info && !info._nxInfo) {
-    info._nxInfo = true;
-    nm.readOnly = true; // dueño 27-11: el nombre se cambia en «Información», no al tocarlo
-    nm.tabIndex = -1;
-    // El botón es el bloque del nombre (nombre + «›» + línea de abajo): un <textarea> no puede llevar la onda de press.js dentro
-    info.setAttribute('role', 'button');
-    info.setAttribute('aria-label', t('chat_info', 'Información'));
-    info.style.cursor = 'pointer';
-    info.addEventListener('click', function(e) { e.stopPropagation(); e.preventDefault(); try { nm.blur(); } catch (x) {} openChatInfo(); });
-    // Dueño 04-12: sin el «›» gris junto al nombre (se veía como un tercer color pegado al nombre); el nombre sigue siendo el botón
-  }
-  // Si la foto cambia con el visor abierto (llega la del contacto o la del grupo), se repinta al reabrir; la cabecera ya la repinta main.js
-}
