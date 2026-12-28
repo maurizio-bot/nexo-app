@@ -919,8 +919,6 @@ export default {
   media_saved_ok_video: "An ajiye bidiyo a hotunan wayarka (babban fayil na Nexbeat)",
   media_saved_already: "Yana cikin hotunan wayarka (babban fayil na Nexbeat)",
   invite_share_fail: "Ba a iya raba gayyatar ba",
-  set_sec_app: "Manhaja",
-  set_sec_app_d: "Sabuntawa, harshe da hoton bango",
   set_sec_app_d_store: "Harshe da hoton bango",
   set_sec_sec: "Tsaro da sirri",
   set_sec_sec_d: "Kulle, hoton allo da alamar an karanta",

@@ -919,8 +919,6 @@ export default {
   media_saved_ok_video: "ဗီဒီယိုကို သင့်ပုံတွေထဲ သိမ်းပြီးပါပြီ (Nexbeat ဖိုလ်ဒါ)",
   media_saved_already: "သင့်ပုံတွေထဲ ရှိပြီးသားပါ (Nexbeat ဖိုလ်ဒါ)",
   invite_share_fail: "ဖိတ်စာ မျှဝေလို့ မရပါ",
-  set_sec_app: "အက်ပ်",
-  set_sec_app_d: "အပ်ဒိတ်၊ ဘာသာစကားနဲ့ နောက်ခံပုံ",
   set_sec_app_d_store: "ဘာသာစကားနဲ့ နောက်ခံပုံ",
   set_sec_sec: "လုံခြုံရေးနဲ့ ကိုယ်ရေး",
   set_sec_sec_d: "လော့ခ်၊ ဖန်သားပြင် ဓာတ်ပုံနဲ့ ဖတ်ပြီးကြောင်း ပြခြင်း",

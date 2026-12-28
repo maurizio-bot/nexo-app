@@ -919,8 +919,6 @@ export default {
   media_saved_ok_video: "भिडियो ग्यालरीमा सेभ भयो (Nexbeat फोल्डर)",
   media_saved_already: "ग्यालरीमा पहिले नै छ (Nexbeat फोल्डर)",
   invite_share_fail: "निम्तो पठाउन सकिएन",
-  set_sec_app: "एप",
-  set_sec_app_d: "अपडेट, भाषा र वालपेपर",
   set_sec_app_d_store: "भाषा र वालपेपर",
   set_sec_sec: "सुरक्षा र गोपनीयता",
   set_sec_sec_d: "लक, स्क्रिनसट र पढेको जानकारी",

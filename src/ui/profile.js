@@ -317,9 +317,9 @@ function _openSettings(fromProfile) {
   // 3142 (dueño 16-11: «Ajustes es un menú enorme: por partes»): Ajustes abre una lista corta de secciones y cada una tiene su pantalla.
   // Todos los controles se montan igual (ids intactos); cada sección solo muestra/oculta su panel.
   var SECS = {
-    app: [t('set_sec_app', 'Aplicación'), (isStoreBuild() ? t('set_sec_app_d_store', 'Idioma y fondo de pantalla') : t('set_sec_app_d', 'Actualizaciones, idioma y fondo de pantalla'))],
-    sec: [t('set_sec_sec', 'Seguridad y privacidad'), t('set_sec_sec_d', 'Bloqueo, capturas y confirmaciones de lectura')],
-    look: [t('set_sec_look', 'Apariencia'), t('set_sec_look_d', 'Color de tus burbujas, estilo y tipo de letra')],
+    // F-249 (dueño 28-12): sin sección «Aplicación»: las actualizaciones van en Seguridad y privacidad; idioma y fondos, en Apariencia
+    sec: [t('set_sec_sec', 'Seguridad y privacidad'), (isStoreBuild() ? '' : t('upd_title', 'Actualizaciones') + ' · ') + t('set_sec_sec_d', 'Bloqueo, capturas y confirmaciones de lectura')],
+    look: [t('set_sec_look', 'Apariencia'), t('set_sec_app_d_store', 'Idioma y fondo de pantalla') + ' · ' + t('set_sec_look_d', 'Color de tus burbujas, estilo y tipo de letra')],
     // 3290 (dueño 23-11): «Avisos y vibración» + «Llamadas» en una sola sección, «Notificaciones»
     notif: [t('set_sec_notif', 'Notificaciones'), t('set_sec_notif_d', 'Avisos con la pantalla apagada, vibración y llamadas')],
     net: [t('set_sec_net', 'Conexión e internet'), t('set_sec_net_d', 'Relés públicos, Tor y rendimiento en vivo')],
@@ -338,7 +338,6 @@ function _openSettings(fromProfile) {
     '<div id="nexo-settings-title" class="nx-page-title">' + t('settings_title') + '</div>' +
     '<button id="nexo-settings-close" class="nx-round-btn" aria-label="' + t('close') + '" title="' + t('close') + '"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
     '<div class="nx-set-list">' + [
-      ['app', 'M12 3v12m0 0l-4-4m4 4l4-4M5 21h14'],
       ['sec', 'M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z'],
       ['busca', 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4'],
       ['look', 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.4-2.2-.6-1.2.2-2.3 1.6-2.3H17a4 4 0 0 0 4-4c0-5-4-9.5-9-9.5M7.5 11h.01M10 7.5h.01M14.5 7.5h.01'],
@@ -347,10 +346,7 @@ function _openSettings(fromProfile) {
       ['backup', 'M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5'],
       ['diag', 'M4 12h4l2-6 4 12 2-6h4']
     ].filter(function(r) { return SECS[r[0]]; }).map(function(r) { return setRow(r[0], r[1]); }).join('') + '</div>' +
-    '<div class="nx-set-pane" data-sec="app">' +
-    // 2986: actualizaciones (interruptor + «Buscar ahora»). 3035 (dueño 13-11: «la parte de actualización debería de estar
-    // encima de todo porque entrando uno actualiza»): es la PRIMERA tarjeta de Ajustes.
-    (isStoreBuild() ? '' : card('⬆️', t('upd_title', 'Actualizaciones'), updaterInnerHtml())) +
+    '<div class="nx-set-pane" data-sec="look">' + aparienciaCardHtml() +
     // #132 (pedido del dueño): selección de idioma (es/it/en). Por defecto el del teléfono; al cambiarlo se guarda y la app recarga para aplicarlo en todas las pantallas.
     card('🗣️', t('language'), '<div class="nx-sub" style="margin-bottom:8px;">' + t('language_hint') + '</div>' +
       '<select id="nexo-lang-select" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;font-size:16px;background:#111;color:#fff;border:1px solid #2a2a2a;">' +
@@ -363,8 +359,9 @@ function _openSettings(fromProfile) {
       '<button id="nexo-wp-chat-clear" class="nx-link" style="display:none;">' + t('prof_wallpaper_remove', 'Quitar este fondo') + '</button>') +
     '</div>' +
     buscaAjusteHtml() +
-    '<div class="nx-set-pane" data-sec="look">' + aparienciaCardHtml() + '</div>' +
     '<div class="nx-set-pane" data-sec="sec">' +
+    // 2986: actualizaciones (interruptor + «Buscar ahora»), la PRIMERA de su sección (dueño 13-11: «porque entrando uno actualiza»)
+    (isStoreBuild() ? '' : card('⬆️', t('upd_title', 'Actualizaciones'), updaterInnerHtml())) +
     '<div class="nx-card">' + securitySectionHtml() + '</div>' +
     // Build 2835 (pedido del dueño): encender/apagar las confirmaciones de lectura (el ✓✓ azul que mandás)
     card('🔏', t('privacy'), '<label style="display:flex;align-items:center;gap:10px;font-size:14px;"><input type="checkbox" id="nexo-read-receipts"> ' + t('read_receipts') + '</label>' +
@@ -618,7 +615,7 @@ export function refreshMyHeader() {
 try { if (typeof window !== 'undefined') window.NEXO_refreshMyHeader = refreshMyHeader; } catch (e) {}
 
 // Dueño 07-12: «aparece el puntito en la ruedita y al entrar a Ajustes ya no hay ninguno: no sé dónde tocar». El MISMO puntito va
-// también en la fila de Ajustes que lleva a lo nuevo y en su tarjeta: «Aplicación» → «Actualizaciones» (versión nueva) y «Diagnóstico
+// también en la fila de Ajustes que lleva a lo nuevo y en su tarjeta: «Seguridad y privacidad» → «Actualizaciones» (versión nueva) y «Diagnóstico
 // y ayuda» → «Diagnóstico automático» (diagnósticos sin leer). Todo sale de aquí, así ruedita, fila y tarjeta van siempre a la par.
 var _DOT_CSS = 'min-width:10px;height:10px;border-radius:5px;background:#ff4d6d;box-shadow:0 0 0 2px rgba(10,12,24,0.95);pointer-events:none;';
 function _settingsNews() {
@@ -641,7 +638,7 @@ function _cardHead(sheet, sel) { var el = sheet.querySelector(sel), c = el && el
 function _refreshSettingsDots(news) {
   var sheet = document.getElementById('nexo-settings-sheet'); if (!sheet) return;
   var row = function(k) { return sheet.querySelector('.nx-set-row[data-sec="' + k + '"] .nx-set-ico'); };
-  _paintDot(row('app'), news.upd);
+  _paintDot(row('sec'), news.upd);
   _paintDot(row('diag'), news.diag > 0);
   _paintDot(_cardHead(sheet, '#nexo-updater-now'), news.upd, true);
   _paintDot(_cardHead(sheet, '#nexo-autodiag-on'), news.diag > 0, true);

@@ -919,8 +919,6 @@ export default {
   media_saved_ok_video: "ভিডিও আপনার গ্যালারিতে রাখা হয়েছে (Nexbeat ফোল্ডার)",
   media_saved_already: "আগেই আপনার গ্যালারিতে আছে (Nexbeat ফোল্ডার)",
   invite_share_fail: "আমন্ত্রণ শেয়ার করা যায়নি",
-  set_sec_app: "অ্যাপ",
-  set_sec_app_d: "আপডেট, ভাষা ও ওয়ালপেপার",
   set_sec_app_d_store: "ভাষা ও ওয়ালপেপার",
   set_sec_sec: "নিরাপত্তা ও গোপনীয়তা",
   set_sec_sec_d: "লক, স্ক্রিনশট ও মেসেজ পড়া হয়েছে জানানো",
