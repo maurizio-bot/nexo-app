@@ -265,7 +265,7 @@ internal fun NexoBlePlugin.linkLpRx(macNorm: String, source: String, json: Strin
         val keysLoaded = ackKeys.isNotEmpty()
         val reply = if (retired) LinkLp.read(json)?.let { if (it.ack) null else LinkLp.answer(it, me, false, keysLoaded) { nx, f -> linkSign(nx, f) } }
         else LinkHost.lpRx(if (source == "gatt_server") "s" else "c", macNorm, json, me, linkAwake(), keysLoaded, { nx, f -> linkSign(nx, f) }, linkNow())
-        if (reply != null) sendChunkedOrSingle(macNorm, macNorm, reply, true)
+        if (reply != null) { EnlaceHabla.pregunta(macNorm, linkNow()); sendChunkedOrSingle(macNorm, macNorm, reply, true) }
     } catch (e: Throwable) { }
 }
 

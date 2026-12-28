@@ -92,6 +92,7 @@ private fun NexoBlePlugin.processReceivedBytesLocked(deviceId: String, value: By
     // ~2 KB son ~100 escrituras (4–8 s); el enlace hablaba sin parar y la prueba de vida lo cortaba («sin respuesta» / «medio muerto») a
     // mitad de «Agregar», y con el corte se perdía lo encolado. Un proceso congelado no escribe: un trozo prueba que vive.
     if (value.isNotEmpty()) LinkHost.heard(if (source == "gatt_server") "s" else "c", normalizeMac(deviceId), linkNow())
+    if (value.isNotEmpty()) EnlaceHabla.oido(normalizeMac(deviceId), linkNow()) // F-259
     if (value.isNotEmpty()) { lastRxAt[normalizeMac(deviceId)] = System.currentTimeMillis(); if (lastRxAt.size > 200) lastRxAt.keys.firstOrNull()?.let { lastRxAt.remove(it) } } // 06-12 (hallazgo 4)
     val out = binAssembler.feed(normalizeMac(deviceId), value, System.currentTimeMillis())
     // F-210: un trozo de archivo (binario, entero o a medias) o de voz sube la velocidad del enlace; lo demás solo suma

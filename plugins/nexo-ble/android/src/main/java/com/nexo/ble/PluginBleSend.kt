@@ -297,6 +297,7 @@ internal fun NexoBlePlugin.processWriteQueue(macNorm: String) {
         return
     }
     PrioridadBtHome.trafico(gattClients[macNorm], item.bytes?.size ?: item.chunk.length, item.bytes != null) // F-210
+    EnlaceHabla.salio(macNorm, item.chunk, linkNow()) // F-259
     writeRetryCount.remove(macNorm)
     writeDropStreak.remove(macNorm) // #129: salió una escritura → el enlace NO está atascado, reiniciar el conteo de atasco
     removeHead(queue, item)

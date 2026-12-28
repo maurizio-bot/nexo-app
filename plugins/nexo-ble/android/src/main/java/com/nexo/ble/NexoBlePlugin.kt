@@ -293,7 +293,7 @@ class NexoBlePlugin : PluginActualizador() { // el actualizador: solo en la APK 
         // 28-11 (diagnóstico automático S24 «enlace_abre_cierra … 6 desconexiones en 10 min», build 3172): con la app en segundo plano
         // el WebView no corre y los avisos de enlace se le entregan todos juntos al volver (6 «desconectado» en 15 ms de horas de
         // segundo plano) → la app los contaba como 6 caídas en 10 min. Se marca la hora REAL del corte (evAt) y la app cuenta con ella.
-        if (eventName == "onDeviceDisconnected" && data != null && !data.has("evAt")) data.put("evAt", System.currentTimeMillis())
+        if (eventName == "onDeviceDisconnected" && data != null && !data.has("evAt")) { data.put("evAt", System.currentTimeMillis()); EnlaceHabla.alCaer(normalizeMac(data.optString("deviceId")), linkNow()).forEach { (k, v) -> data.put(k, v) } } // F-259
         super.notifyListeners(eventName, data, retainUntilConsumed)
     }
 
