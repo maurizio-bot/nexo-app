@@ -202,7 +202,7 @@ if (mode === 'relay') {
     const o = JSON.parse(line);
     const kraw = hexToBytes(o.kraw);
     seal(kraw, o.from, o.to, o.body).then((content) => {
-      const t = tag(kraw, o.to, day(0));
+      const t = tag(kraw, o.to, o.dia || day(0));
       const ev = event(schnorr.utils.randomSecretKey(), 1059, [['p', t.pub], ['expiration', String(Math.floor(Date.now() / 1000) + 3600)]], content, o.created_at || Math.floor(Date.now() / 1000));
       const ws = new WS(url);
       ws.on('open', () => ws.send(JSON.stringify(['EVENT', ev])));
