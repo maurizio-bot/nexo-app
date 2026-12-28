@@ -1,5 +1,6 @@
 import com.nexo.ble.NetBg
 import com.nexo.ble.NetBgDescansa
+import com.nexo.ble.NetBgPrestadas
 import com.nexo.ble.TorRoute
 import com.nexo.ble.Secp256k1
 import org.json.JSONObject
@@ -143,5 +144,32 @@ class NetBgDescansaTest {
     @Test fun siSeCierraJustoAlMandarDiceQueNoSalio() { // la conexión se corta entre que la app la encuentra y le manda: antes, excepción en el hilo de los plugins (cierra la app)
         val h = java.util.concurrent.Executors.newSingleThreadExecutor(); val r = CopyOnWriteArrayList<Boolean>(); NetBgDescansa.enSuHilo(h, { true }) { r.add(it) }; assertTrue(Hecho.espera { r.toList() == listOf(true) })
         h.shutdown(); NetBgDescansa.enSuHilo(h, { true }) { r.add(it) }; assertTrue(Hecho.espera { r.toList() == listOf(true, false) }, "$r")
+    }
+
+    @Test fun conUnaParadaLasDemasSiguenYSoltarlaNoEspera() = Mesa().use { a -> Mesa().use { b -> // lo que hace PluginTor con torSend y torDrop
+        a.lista(); b.lista(); val pr = NetBgPrestadas { r -> Thread(r).apply { isDaemon = true } }; val la = CopyOnWriteArrayList<String>(); val lb = CopyOnWriteArrayList<String>()
+        val (pa, _) = assertNotNull(a.presta(la)); val (pb, x) = assertNotNull(b.presta(lb)); pr.pon("a", pa); pr.pon("b", pb)
+        try { a.pide("PARADA", "HECHO"); val n = 40; val dichos = CopyOnWriteArrayList<Boolean>(); val gordo = "x".repeat(1_000_000)
+        for (i in 0 until n) assertTrue(pr.manda("a", "[\"EVENT\",{\"id\":\"${"%064x".format(i)}\",\"content\":\"$gordo\"}]") { dichos.add(it) })
+        var k = -1; while (k != dichos.size) { k = dichos.size; Thread.sleep(700) }; assertTrue(k < n, "parada de verdad: salieron $k de $n") // el relé no lee y ya no cabe más
+        val t0 = System.currentTimeMillis(); val ok = CopyOnWriteArrayList<Boolean>(); assertTrue(pr.manda("b", pide(x)) { ok.add(it) }); assertTrue(Hecho.espera(3_000) { ok.toList() == listOf(true) && lb.any { it.startsWith("[\"EOSE\",\"nxapp\"") } }, "la otra manda y le contestan: $ok $lb")
+        assertTrue(System.currentTimeMillis() - t0 < 3_000); val t1 = System.currentTimeMillis(); pr.suelta("a", false); assertTrue(System.currentTimeMillis() - t1 < 500, "soltarla no espera: ${System.currentTimeMillis() - t1} ms")
+        assertTrue(Hecho.espera(5_000) { dichos.size == n }, "y a cada envío se le contesta: ${dichos.size}"); assertFalse(dichos.last()); assertFalse(pr.manda("a", "") { }, "ya no está"); assertTrue(pb.ws.open) } finally { pa.ws.corta() }
+    } }
+
+    @Test fun dejarUnaParadaTampocoEspera() = Mesa().use { m -> // la app se oculta: la conexión sigue siendo del teléfono, sin cortarla
+        m.lista(); val pr = NetBgPrestadas { r -> Thread(r).apply { isDaemon = true } }; val (p, x) = assertNotNull(m.presta(CopyOnWriteArrayList())); pr.pon("a", p); pr.manda("a", pide(x)) { }; m.pide("PARADA", "HECHO"); val dichos = CopyOnWriteArrayList<Boolean>(); val gordo = "x".repeat(1_000_000)
+        for (i in 0 until 40) pr.manda("a", "[\"EVENT\",{\"id\":\"${"%064x".format(i)}\",\"content\":\"$gordo\"}]") { dichos.add(it) }
+        var k = -1; while (k != dichos.size) { k = dichos.size; Thread.sleep(700) }; assertTrue(k < 40, "parada de verdad: $k"); val t = System.currentTimeMillis(); pr.sueltaTodas(); assertTrue(System.currentTimeMillis() - t < 500, "${System.currentTimeMillis() - t} ms"); assertTrue(p.ws.open, "sin cortarla")
+    }
+
+    @Test fun conLaPrestadaParadaElTelefonoParaSinEsperar() = Mesa().use { m -> // al volver la app la para el hilo principal (PluginRelevo): esperar a la red ahí congela la app
+        m.lista(); val l = CopyOnWriteArrayList<String>(); val pr = NetBgPrestadas { r -> Thread(r).apply { isDaemon = true } }; val (p, x) = assertNotNull(m.presta(l)); pr.pon("a", p); pr.manda("a", pide(x)) { }
+        try {
+            m.pide("PARADA", "HECHO"); val dichos = CopyOnWriteArrayList<Boolean>(); val gordo = "x".repeat(1_000_000); for (i in 0 until 40) pr.manda("a", "[\"EVENT\",{\"id\":\"${"%064x".format(i)}\",\"content\":\"$gordo\"}]") { dichos.add(it) }
+            var k = -1; while (k != dichos.size) { k = dichos.size; Thread.sleep(700) }; assertTrue(k < 40, "parada de verdad: $k")
+            val h = Thread { m.vuelve() }.apply { isDaemon = true; start() }; h.join(1_000); assertFalse(h.isAlive, "parar espera a la red: " + h.stackTrace.take(6).joinToString(" < ") { it.methodName })
+            assertTrue(p.ws.open, "y la app la conserva"); assertNull(m.bg.rele(m.url)!!.descansa.toma(), "sin salir aún la despedida, no vale para volver a pedir por ella")
+        } finally { p.ws.corta() }
     }
 }

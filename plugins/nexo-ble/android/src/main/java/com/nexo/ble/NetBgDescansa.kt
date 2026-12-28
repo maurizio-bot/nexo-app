@@ -125,3 +125,14 @@ internal class NetBgDescansa {
         }
     }
 }
+
+/** Las que tiene la app en la mano (PluginTor: torConnect, torSend, torDrop), cada una con su hilo: con una parada, las demás siguen mandando y soltarla no espera. */
+internal class NetBgPrestadas(private val hilos: java.util.concurrent.ThreadFactory) {
+    private val m = java.util.concurrent.ConcurrentHashMap<String, Pair<NetBgDescansa.Prestada, java.util.concurrent.ExecutorService>>()
+    fun pon(id: String, p: NetBgDescansa.Prestada) { m[id] = p to java.util.concurrent.Executors.newSingleThreadExecutor(hilos); if (!p.ws.open) quita(id) }
+    fun quita(id: String) { m.remove(id)?.second?.shutdown() }
+    /** false = no es una de estas. */
+    fun manda(id: String, t: String, dice: (Boolean) -> Unit): Boolean { val p = m[id] ?: return false; NetBgDescansa.enSuHilo(p.second, { p.first.manda(t) }, dice); return true }
+    fun suelta(id: String, deja: Boolean) { m.remove(id)?.let { it.first.acaba(deja); it.second.shutdown() } }
+    fun sueltaTodas() = m.keys.toList().forEach { suelta(it, true) }
+}
