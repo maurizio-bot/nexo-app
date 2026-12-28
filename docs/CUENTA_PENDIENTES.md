@@ -1,8 +1,8 @@
-# Pendientes (cuenta única; la lleva coordinación) · corte 28-12 01:37 UTC, APK 3976
-Por hacer: **11** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **19**. El detalle de cada una, en COLA_S y COLA_F.
+# Pendientes (cuenta única; la lleva coordinación) · corte 28-12 02:32 UTC, APK 3978
+Por hacer: **10** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **8** · total: **18**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (4):** SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (7):** F-236 (la conexión por internet que va y viene) · F-235 (imagen perdida en videollamada de grupo) · F-234 (reloj adelantado cerca de la medianoche) · F-230 (mensajes que se reenvían sin fin y nunca entran, también por internet; en la 3976; se cierra al verlo en los teléfonos) · F-100 (segundo servicio) · F-107 · F-38 (ENCENDIDA en la 3948: se cierra cuando el dueño la pruebe)
-- **Pantallas, medidas y textos (0)**
+- **Mensajes, llamadas y caminos (5):** F-226 (gasto de datos y batería: app y teléfono escuchando a la vez; estaba en marcha y faltaba en esta cuenta) · F-230 (mensajes que se reenvían sin fin y nunca entran, también por internet; el resto, en la 3978; se cierra al verlo en los teléfonos) · F-100 (segundo servicio) · F-107 · F-38 (ENCENDIDA en la 3948: se cierra cuando el dueño la pruebe)
+- **Pantallas, medidas y textos (1):** F-237 (abrir más ligero; estaba en marcha y faltaba en esta cuenta)
 - **Funciones nuevas, en marcha (8; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-16 · D-19 · D-20 · F-39 · F-106 · F-159 (guardar y llevar copias)
 
 **REGLA (dueño 26-12, segunda vez): cada APK CIERRA mínimo DOS pendientes. Una parte de un pendiente no cuenta.** Al publicar una APK se quita de aquí lo que salió y se corrige la cuenta; lo nuevo entra aquí y en su cola a la vez.
