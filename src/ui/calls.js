@@ -221,7 +221,8 @@ export class Calls {
       if (!ok || !self.canVideo(nx)) throw new Error(t('call_no_video_wifi', 'Sin video: los teléfonos no lograron conectarse por Wi-Fi'));
     });
   }
-  canVideo(nexoId) { var l = this._link(_nid(nexoId)); return !!l && (l.indexOf('lan:') === 0 || l.indexOf('net:') === 0); }
+  // F-251: cuenta CUALQUIER camino listo que no sea Bluetooth, no solo el que ahora lleva la voz (con Bluetooth cerca, la voz va por él aunque haya internet)
+  canVideo(nexoId) { return !!this._link(_nid(nexoId)) && this._ultElegir.orden.some(function(x) { return x !== 'ble'; }); }
   // #dueño 01-11 (P1): ¿por este enlace pueden ir los FOTOGRAMAS de vídeo? Wi-Fi (lan:) siempre; internet (net:) solo si es
   // Tor DIRECTO (net.via==='tor'); por relés (15 fps los inundaría, segundos de retraso) o Bluetooth, no.
   _videoLinkOk(link, nexoId) {
