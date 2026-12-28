@@ -3,6 +3,9 @@
 // camino entregaba otra cosa. Ahora cada mensaje lleva la suya, que crece hasta 2 h, y sale en cuanto algo cambia. BleRelay de verdad, con su
 // reloj de 30 s y su cola; solo la hora y la radio son de mentira.
 //  G1 un día sin confirmar, con el otro siempre enlazado: pocas salidas;  G2 lo mismo entregándole otras cosas cada 5 min;  G3 el enlace va y viene
+//  G4 (F-247, 28-12, 3981: 14 por mensaje) un día entero con el enlace que va y viene cada 10, 30 o 60 min: 54, 54 y 31 salidas; ahora, como con el enlace fijo
+//  G5 un día con su app hablando cada minuto y sin confirmar nunca: igual;  P9 tras ese día, falta 3 h y vuelve: sale ya;  P10 tras un día de idas y
+//     venidas del enlace, la primera señal de su app: sale en la vuelta siguiente
 //  P1 la primera vez sale al momento;  P2 el enlace vuelve: sale ya, aunque le quedaran 2 h;  P3 su app da señal: sale en la vuelta siguiente
 //  P4 aparece otro camino: sale ya;  P5 nunca se descarta antes de sus 24 h;  P6 lo nuevo no espera por lo viejo que no se confirma, tras un cambio
 //  P7 la espera se guarda con la cola: tras reiniciar no empieza de cero;  P8 el cambio de hora del teléfono no lo deja parado
@@ -59,9 +62,18 @@ const D = 'nx6lpqjpl0', O = 'nx1e50c95d', V = 'nx0g6ef54e', YO = 'nx1n36c283';
   await t.pasa(5 * 60, async (min) => { if (min % 2 === 1) t.suelta(D); else if (min % 2 === 0) t.enlaza(D); });
   ok('G3_va_y_viene', t.de('m1').length >= 4 && t.de('m1').length <= 25, t.de('m1').length);
 
+  // G4, P9 y P10
+  const dia = async (cada) => { t = nuevo(); t.enlaza(D); t.mete('m1'); await tic(); await t.pasa(20 * 60, async (min) => { if (min % cada === cada - 1) t.suelta(D); else if (min % cada === 0) t.enlaza(D); }); return t.de('m1').length; };
+  const oye = () => t.ble._appOida('net:' + D, '{"v":1,"type":"kx","from":"' + D + '"}'); let a;
+  const g4 = []; for (const cada of [10, 30, 60]) g4.push(await dia(cada)); ok('G4_un_dia_va_y_viene', g4.every((x) => x >= 8 && x <= 24), g4.join(','));
+  t.suelta(D); await t.pasa(3 * 60); t.ble.confirma = () => true; a = t.de('m1').length; t.enlaza(D); await tic(); await tic(); ok('P9_vuelve_a_las_3h', t.de('m1').length === a + 1 && !t.rel.queue.length, t.de('m1').length - a);
+  await dia(10); t.enlaza(D); await t.pasa(1); t.ble.confirma = () => true; oye(); await t.pasa(0.5); ok('P10_su_app_habla', !t.rel.queue.length);
+  // G5
+  t = nuevo(); t.enlaza(D); t.mete('m1'); await tic(); await t.pasa(20 * 60, async (min) => { if (min % 1 === 0) oye(); }); ok('G5_app_que_no_confirma', t.de('m1').length >= 8 && t.de('m1').length <= 24, t.de('m1').length);
+
   // P2: 12 h sin confirmar; el enlace se cae y vuelve: sale en ese momento y, confirmado, se quita
   t = nuevo(); t.enlaza(D); t.mete('m1'); await t.pasa(12 * 60); t.suelta(D); await t.pasa(1);
-  t.ble.confirma = () => true; let a = t.de('m1').length; t.enlaza(D); await tic(); await tic(); ok('P2_enlace_vuelve', t.de('m1').length === a + 1 && !t.rel.queue.length, t.de('m1').length - a);
+  t.ble.confirma = () => true; a = t.de('m1').length; t.enlaza(D); await tic(); await tic(); ok('P2_enlace_vuelve', t.de('m1').length === a + 1 && !t.rel.queue.length, t.de('m1').length - a);
   // P3: sin caer el enlace, llega algo de su app
   t = nuevo(); t.enlaza(D); t.mete('m1'); await t.pasa(12 * 60); await t.pasa(20); a = t.de('m1').length; t.ble.confirma = () => true;
   t.ble._appOida('net:' + D, '{"v":1,"type":"kx","from":"' + D + '"}'); r.P3_oida = t.ble._appOidaDesde(D, hora - 1); await t.pasa(0.5); ok('P3_da_senal', !t.rel.queue.length, t.de('m1').length - a);
