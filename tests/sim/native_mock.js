@@ -1104,9 +1104,20 @@ class NativePhone {
   // F-196 (Kotlin AvisoBotonesHome): los botones del aviso. Lo tocado queda en el «disco» del teléfono con su id ya fijado y se avisa a la app si vive
   _pend() { return this.avisoPend || (this.avisoPend = { resp: new Map(), mudos: new Map() }); }
   _avisoToca() { if (!this.jsFrozen) this.emit('onAvisoBoton', {}); }
+  // F-233 (Kotlin AvisoLibro.saleSola + AvisoBotonesHome.manda): cerrada, ya; viva y dormida, a los 1,5 s si no la recogió
+  _respLl() { return this.respLlaves || (this.respLlaves = new (require('./resp_llaves').RespLlaves)()); }
+  _respSola(id) {
+    const va = () => {
+      const x = this._pend().resp.get(id); if (!x || x.no || x.sale) return;
+      const h = this._respLl().sella(x, Date.now(), (nx) => !(this.blocked && this.blocked.has(nx)), (nx, f) => this._linkSign(nx, f)); if (!h) return;
+      this.outbox = this.outbox || { items: [] }; this.outbox.items = this.outbox.items.concat(h.items); x.sale = h.entera ? 2 : 1; this.stats.respSola = (this.stats.respSola || 0) + 1;
+      this.outboxBlePump();
+    };
+    if (this.destroyed) va(); else if (this.jsFrozen) setTimeout(va, 1500);
+  }
   tocaResponder(chat, t) {
     const n = this.notifications.get(chat), id = (/^gr/.test(chat) ? 'gm' : 'msg') + Date.now() + nodeCrypto.randomBytes(9).toString('hex').slice(0, 9);
-    this._pend().resp.set(id, { id, chat, t, at: Date.now(), vistos: n ? Array.from(n.ids) : [] }); this.notifications.delete(chat); this._avisoToca(); return id;
+    this._pend().resp.set(id, { id, chat, t, at: Date.now(), vistos: n ? Array.from(n.ids) : [] }); this.notifications.delete(chat); this._avisoToca(); this._respSola(id); return id;
   }
   tocaSilenciar(chat, until) {
     const id = 'mu' + Date.now() + nodeCrypto.randomBytes(4).toString('hex'); this._pend().mudos.forEach((x, k) => { if (x.chat === chat) this._pend().mudos.delete(k); });
@@ -3035,10 +3046,11 @@ class NativePhone {
       setProgramados: wrap('setProgramados', (c, a) => { self.programados = (a && a.lista) || []; self.programadosFuera = (self.programadosFuera || []).concat((a && a.fuera) || []); c.resolve({ ok: true }); }),
       // F-196 (Kotlin avisoBotones → AvisoBotonesHome): lo tocado en los avisos que la app aún no recogió. hechas/mudosHechos: ya lo cuida la app; noSalen: no puede salir (AvisoLibro.noSale: el aviso lo dice)
       avisoBotones: wrap('avisoBotones', (c, a) => {
+        if (a && a.llaves) self._respLl().pon(JSON.parse(JSON.stringify(a.llaves)));
         const p = self._pend(); self.avisoPide = (self.avisoPide || 0) + 1; self.avisoHechas = (self.avisoHechas || []).concat((a && a.hechas) || []);
         self.avisoNo = (self.avisoNo || []).concat((a && a.noSalen) || []); self.avisoSin = (self.avisoSin || []).concat((a && a.sinChat) || []); ((a && a.sinChat) || []).forEach((id) => { const x = p.resp.get(id); if (x && !x.di) Object.assign(x, { no: 1, di: 1 }); }); // sinChat: AvisoLibro.sinSuChat, aquí siempre como la que no cabe en el aviso (se queda)
         ((a && a.hechas) || []).concat((a && a.noSalen) || []).forEach((id) => p.resp.delete(id)); ((a && a.mudosHechos) || []).forEach((id) => p.mudos.delete(id));
-        c.resolve({ resp: Array.from(p.resp.values()), mudos: Array.from(p.mudos.values()) });
+        c.resolve({ resp: Array.from(p.resp.values()), mudos: Array.from(p.mudos.values()), quedan: self._respLl().quedan() });
       }),
       setMutedChats: wrap('setMutedChats', (c, a) => {
         // Bloqueo (24-11): lo que no viene (chats o blocked) se queda como estaba

@@ -116,6 +116,7 @@ object NetBgHome {
         if (p != null && p.moveFrozen) return
         save(ctx) { synchronized(outLock) { NetBgSaved.saveOut(p?.atRest() ?: store(ctx), writer, json) } }
         shared?.outbox?.let { OutboxWake.revisa(it) } // F-213
+        AvisoBotonesHome.cambiaBandeja(ctx) // F-233
     }
 
     // 3281: los trozos de un archivo de la bandeja (ya cifrados y firmados por la app), cifrados en reposo como la lista; json null = borrar
@@ -438,6 +439,7 @@ object NetBgHome {
             if (!bg.running) throw IllegalStateException("no arrancó")
             NetDatosHome.revisa()
             log(app, NetBgSaved.startLine(s.cfg.contacts.size, s.cfg.relays.size, why))
+            AvisoBotonesHome.reintenta(app) // F-233: lo contestado que el proceso anterior no llegó a mandar
             true
         } catch (e: Throwable) {
             withoutApp = false
@@ -471,7 +473,7 @@ object NetBgHome {
         NetBgFichaHome.olvida(); SobreOculto.olvida(); GwVecinos.olvida(); SelloMarcas.desde.clear(); OutboxChallenge.nuevos.clear() // (NexoBlePlugin.ackKeys es SobreOculto.claves)
         NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
-        AvisoTexto.clear(); ProgramadosHome.olvida(ctx); AvisoBotonesHome.libro(ctx).olvida() // F-72; D-5; F-196
+        AvisoTexto.clear(); ProgramadosHome.olvida(ctx); AvisoBotonesHome.libro(ctx).olvida(); AvisoBotonesHome.olvidaLlaves(ctx) // F-72; D-5; F-196; F-233
         if (withoutApp) { withoutApp = false; wifiHold(ctx, false) }; NetDatosHome.revisa()
     }
 

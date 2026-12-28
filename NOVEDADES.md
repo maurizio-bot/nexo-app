@@ -41,22 +41,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - En la videollamada, los botones de abajo vuelven siempre que tocas la pantalla, aunque hayas cambiado de imagen o salido y vuelto.
 - Escribe a un contacto que te compartieron: recibe tu solicitud y, cuando la acepta, envías tus mensajes.
+- Contesta desde la notificación: tu mensaje sale en el momento, sin abrir la app.
 </es-419>
 <it-IT>
 - Nella videochiamata, i pulsanti in basso tornano sempre quando tocchi lo schermo, anche se hai cambiato immagine o sei uscito e rientrato.
 - Scrivi a un contatto che ti hanno condiviso: riceve la tua richiesta e, quando la accetta, invii i tuoi messaggi.
+- Rispondi dalla notifica: il tuo messaggio parte subito, senza aprire l’app.
 </it-IT>
 <en-US>
 - In video calls, the bottom buttons always come back when you tap the screen, even after swapping images or leaving and returning.
 - Write to a contact someone shared with you: they get your request and, once they accept, you send your messages.
+- Reply from the notification: your message goes out right away, without opening the app.
 </en-US>
 <pt-BR>
 - Na videochamada, os botões de baixo sempre voltam quando você toca na tela, mesmo depois de trocar de imagem ou sair e voltar.
 - Escreva para um contato que compartilharam com você: ele recebe sua solicitação e, quando aceita, você envia suas mensagens.
+- Responda pela notificação: sua mensagem sai na hora, sem abrir o app.
 </pt-BR>
 <fr-FR>
 - En appel vidéo, les boutons du bas reviennent toujours quand tu touches l’écran, même après avoir changé d’image ou être sorti puis revenu.
 - Écris à un contact qu’on t’a partagé : il reçoit ta demande et, quand il l’accepte, tu envoies tes messages.
+- Réponds depuis la notification : ton message part tout de suite, sans ouvrir l’app.
 </fr-FR>
 
 ### APK 3966 (F-224 y F-225; 27-12-2026)

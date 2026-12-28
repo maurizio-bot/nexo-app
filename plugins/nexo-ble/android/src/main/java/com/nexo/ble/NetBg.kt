@@ -880,14 +880,14 @@ class NetBg(
     // 3204: por las conexiones abiertas: con datos móviles son solo los 2 relés escuchados (los demás están soltados, sin conexión), los
     // mismos primeros sanos de la lista que escucha el otro teléfono si también va con datos
     /** F-28: esa misma ✓✓ con el rechazo firmado (CallReject); ¿ya lo tiene algún relé? (RechazoNet; en su hilo) */ private val rechazos = RechazoNet(); fun rejectCall(nx: String, offer: String): Boolean = contacts.find { it.nx == nx.lowercase() && !MutedChats.isBlocked(it.nx) }?.let { publishDeliveryAck(it, offer, true) } ?: false
-    private fun publishDeliveryAck(c: Contact, msgId: String, no: Boolean = false): Boolean {
+    /** F-233: leí esto al contestarlo desde su aviso. */ fun leido(nx: String, id: String): Boolean = contacts.find { it.nx == nx.lowercase() }?.let { publishDeliveryAck(it, id, tipo = "read_receipt") } ?: false; private fun publishDeliveryAck(c: Contact, msgId: String, no: Boolean = false, tipo: String = "ack"): Boolean {
         try {
             val now = System.currentTimeMillis()
             val ack = if (no) CallReject.payload(me, c.nx, msgId, now) { f -> ackKeys[c.nx]?.let { ackMac(it, f) } } ?: return false
-            else JSONObject().put("v", 1).put("type", "ack").put("msgId", msgId).put("from", me).put("ts", now).apply { ackKeys[c.nx]?.let { put("a", ackMac(it, "ack|$msgId|$me|${c.nx}")) } }.toString()
+            else JSONObject().put("v", 1).put("type", tipo).put("msgId", msgId).put("from", me).put("ts", now).apply { ackKeys[c.nx]?.let { put("a", ackMac(it, "$tipo|$msgId|$me|${c.nx}")) } }.toString()
             val o = JSONObject().put("t", now).put("w", 0).put("p", ack); if (no) return rechazos.paso(this, "${c.nx}|$msgId", { sealedEvent(c, o, 7 * 86400L) }) { ev -> publishEvent(ev, c.nx).also { if (it) log("Internet en segundo plano: llamada rechazada a $msgId de ${c.nx}") } }
-            if (!publishSealed(c, o, 7 * 86400L) { if (ackKeys[c.nx] != null) salida.acuse(it, c.nx, msgId) }) return false   // TTL_MSG en la app (net_link._ttlFor de un ack)
-            log("Internet en segundo plano: confirmación de entrega (✓✓) a $msgId de ${c.nx}"); return true
+            if (!publishSealed(c, o, 7 * 86400L) { if (ackKeys[c.nx] != null && tipo == "ack") salida.acuse(it, c.nx, msgId) }) return false   // TTL_MSG en la app (net_link._ttlFor de un ack)
+            log("Internet en segundo plano: confirmación de ${if (tipo == "ack") "entrega (✓✓)" else "lectura"} a $msgId de ${c.nx}"); return true
         } catch (e: Exception) { log("Internet en segundo plano: no se pudo confirmar la entrega ($e)"); return false }
     }
 
