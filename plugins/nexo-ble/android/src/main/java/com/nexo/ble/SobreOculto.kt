@@ -28,6 +28,37 @@ object SobreOculto {
         return ""
     }
 
+    /**
+     * F-248: lo que llega por un puente PARA este teléfono y se sabe de qué contacto es ([oculto]: con el remitente escondido; lo dice su sello).
+     * Se guarda en el buzón y se le dice al puente que ya está ([respuestas]); antes solo se avisaba, y el puente lo repetía 24 h y lo tiraba.
+     */
+    class Paso(val oculto: Boolean, val trozo: Boolean)
+    /** El sello `sh` de lo que va por un puente: ata de quién es, para quién, si va callado y TODO su contenido (un vecino no puede poner otra cosa en su lugar). */
+    fun camposPaso(tipo: String, id: String, from: String, me: String, q: Int, largo: Long, hex: String): String =
+        listOf("msgp", tipo, id, from.lowercase(), me.lowercase(), if (q == 1) 1 else 0, largo, hex).joinToString("|")
+    /** El contacto que mandó este sobre sellado (type sx), o "" si no lleva sello o no es de ninguno. */
+    fun deSobre(o: JSONObject, me: String): String {
+        val sh = o.optString("sh"); val c = o.optString("c")
+        if (sh.length != 16 || c.isEmpty() || me.isEmpty()) return ""
+        val hex = SelloMarcas.hex(c); val b = sh.toByteArray(Charsets.UTF_8)
+        for ((nx, k) in claves) try {
+            if (MessageDigest.isEqual(NetBg.ackMac(k, camposPaso("sx", o.optString("msgId"), nx, me, o.optInt("q"), c.length.toLong(), hex)).toByteArray(Charsets.UTF_8), b)) return nx
+        } catch (e: Exception) { }
+        return ""
+    }
+    /**
+     * Lo que se contesta, ya en disco, por el enlace que lo trajo: «lo tengo» (rk; de lo que va en trozos ya lo dice su confirmación final) y, si el
+     * puente ya ve de quién es, la ✓✓ firmada para que se la lleve. Con el remitente oculto la ✓✓ la da la app al abrirse, sellada.
+     */
+    fun respuestas(info: BgInbox.Info, me: String, ahora: Long, firma: (String) -> String?): List<String> {
+        val p = info.paso ?: return emptyList(); val my = me.lowercase(); if (my.isEmpty()) return emptyList()
+        val l = ArrayList<String>()
+        if (!p.trozo) l.add(JSONObject().put("v", 1).put("type", "rk").put("msgId", info.msgId).put("from", my).put("re", 1).toString())
+        if (!p.oculto) (try { firma("ack|${info.msgId}|$my|${info.from}") } catch (e: Throwable) { null })?.let {
+            l.add(JSONObject().put("v", 1).put("type", "ack").put("msgId", info.msgId).put("from", my).put("to", info.from).put("ts", ahora).put("a", it).toString()) }
+        return l
+    }
+
     const val MISMO_MS = 120_000L // CallDedupe: hasta aquí, lo repetido de una oferta es la misma
 
     /** Una vez por minuto y tres por hora, entre todos; lo repetido del mismo envío cuenta una vez y recibe la misma respuesta. Un «sí» vale MISMO_MS. */
