@@ -261,4 +261,5 @@ export default {
   ps_grupo: "Gumawa ng grupo",
   ps_omitir: "Laktawan",
   invite_cerca: "I-download ang Nexbeat at padalhan mo ako ng mensahe nang walang internet, dalawang hakbang lang tayo: {link}",
+  grp_inv_ya: "Nasa grupo na si {name}.",
 };

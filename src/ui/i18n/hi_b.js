@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ ग्रुप में जुड़े",
   grp_reject_msg: "🚫 न्योता अस्वीकार किया",
+  grp_inv_sent: "न्योता भेजा गया",
+  grp_n_inv_cancel: "न्योता रद्द किया गया: ",
+  grp_n_inv_you: "इस ग्रुप का न्योता रद्द किया गया:",
+  grp_n_inv_cancel1: "🚫 न्योता रद्द किया गया",
+  grp_inv_canceling: "रद्द हो रहा है…",
   grp_inv_sub: "{name} ने आपको ग्रुप में जोड़ा ({n} लोग)",
   grp_inv_reject: "अस्वीकार करें",
   grp_inv_toast: "👥 {name} ने आपको «{group}» में जोड़ा — «आपके लिए रिक्वेस्ट» में स्वीकार या अस्वीकार करें",

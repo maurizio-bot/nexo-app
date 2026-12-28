@@ -14,6 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- En un grupo, a quien invitaste y todavía no acepta le sale «Invitación enviada», y puedes cancelarla.
+</es-419>
+<it-IT>
+- In un gruppo, chi hai invitato e non ha ancora accettato appare come «Invito inviato», e puoi annullarlo.
+</it-IT>
+<en-US>
+- In a group, people you invited who haven’t accepted yet show “Invitation sent”, and you can cancel it.
+</en-US>
+<pt-BR>
+- Em um grupo, quem você convidou e ainda não aceitou aparece com «Convite enviado», e você pode cancelar.
+</pt-BR>
+<fr-FR>
+- Dans un groupe, les personnes invitées qui n’ont pas encore accepté affichent « Invitation envoyée », et tu peux l’annuler.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3968 (F-229 y F-231; 27-12-2026)
+<es-419>
 - En la videollamada, los botones de abajo vuelven siempre que tocas la pantalla, aunque hayas cambiado de imagen o salido y vuelto.
 - Escribe a un contacto que te compartieron: recibe tu solicitud y, cuando la acepta, envías tus mensajes.
 </es-419>
@@ -33,9 +53,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - En appel vidéo, les boutons du bas reviennent toujours quand tu touches l’écran, même après avoir changé d’image ou être sorti puis revenu.
 - Écris à un contact qu’on t’a partagé : il reçoit ta demande et, quand il l’accepte, tu envoies tes messages.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3966 (F-224 y F-225; 27-12-2026)
 <es-419>

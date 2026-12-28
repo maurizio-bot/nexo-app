@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ 그룹에 참여했어요",
   grp_reject_msg: "🚫 초대를 거절했어요",
+  grp_inv_sent: "초대 보냄",
+  grp_n_inv_cancel: "초대 취소됨: ",
+  grp_n_inv_you: "그룹 초대가 취소되었어요:",
+  grp_n_inv_cancel1: "🚫 초대가 취소되었어요",
+  grp_inv_canceling: "취소하는 중…",
   grp_inv_sub: "{name}님이 나를 그룹에 추가했어요 ({n}명)",
   grp_inv_reject: "거절",
   grp_inv_toast: "👥 {name}님이 나를 «{group}»에 추가했어요 — «받은 요청»에서 수락하거나 거절하세요",

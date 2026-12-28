@@ -261,4 +261,5 @@ export default {
   ps_grupo: "创建群组",
   ps_omitir: "跳过",
   invite_cerca: "下载 Nexbeat，不用网络给我发条消息，我们就隔两步：{link}",
+  grp_inv_ya: "{name} 已经加入群组。",
 };

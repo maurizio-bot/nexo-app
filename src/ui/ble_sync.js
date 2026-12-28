@@ -373,6 +373,7 @@ export const ackSync = Object.assign({
     list.forEach(function(e) {
       var gid = String((e && e[0]) || ''), g = mine[gid];
       if (!GID_RE.test(gid) || !g) return;
+      if (g.wi && typeof gs._acepto === 'function') gs._acepto(g, nx); // F-228: solo nombra los grupos en los que ya entró: vale también con una versión anterior que no escribe
       var since = Math.max(Number(e[1]) || 0, groupSyncSince(g));
       p = p.then(function() { return self._syncGroupSummary(nx, gid, since); }).then(function(S) {
         sess.sc[gid] = { since: since, inBuf: {} };

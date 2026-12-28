@@ -18,6 +18,16 @@ async function _hmac16(kB64u, msg) {
 async function _cid(me, nx) { var h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('nexo-wake-cid1|' + me + '|' + nx))); var o = ''; for (var i = 0; i < 8; i++) o += (h[i] < 16 ? '0' : '') + h[i].toString(16); return o; }
 export const netWake = {
 
+  // F-161: con la app a la vista escucha ella, no el nativo: si un rato después del toque ya oyó a un relé, se lo dice, y el toque guardado (a los
+  // 200 s) no despierta otra vez. Con los relés callados, o sin número (el guardado, un servicio de antes), nada: el guardado despierta
+  _toqueOido(pl, n) {
+    var self = this, t0 = Date.now(), k = Number(n) || 0;
+    if (!(k > 0) || !pl || typeof pl.toqueOido !== 'function') return;
+    setTimeout(function() {
+      var oyo = false; self.relays.forEach(function(r) { if (!r.gw && r.open && r.ws && (r.rxAt || 0) > t0) oyo = true; });
+      if (oyo) try { Promise.resolve(pl.toqueOido({ n: k })).catch(function() {}); } catch (e) {}
+    }, (typeof window !== 'undefined' && window.NEXO_TOQUE_OIDO_MS) || 15000);
+  },
   // 14A (decisión del dueño 23-11, auditoría T-P1): el «toque» sellado. Lo que se comparte con los contactos para despertar este
   // teléfono es su SELLO (s1.…, el token cifrado por el enviador), no el token: el enviador manda el sello SOLO al propio teléfono (por
   // FCM, lo guarda el nativo) y, cuando exija toques sellados, nadie que no sea contacto podrá gastarle batería. Sin sello aún (enviador

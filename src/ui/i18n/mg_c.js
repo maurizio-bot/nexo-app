@@ -251,4 +251,5 @@ export default {
   ps_grupo: "Hamorona vondrona",
   ps_omitir: "Dingano",
   invite_cerca: "Alaivo ny Nexbeat dia andefaso hafatra tsy misy internet aho, dingana roa monja no elanelantsika: {link}",
+  grp_inv_ya: "Efa tafiditra ao amin'ny vondrona i {name}.",
 };

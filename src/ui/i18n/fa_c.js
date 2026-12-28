@@ -251,4 +251,5 @@ export default {
   ps_grupo: "ساختن گروه",
   ps_omitir: "رد شدن",
   invite_cerca: "Nexbeat را بگیر و بدون اینترنت به من پیام بده، دو قدم با هم فاصله داریم: {link}",
+  grp_inv_ya: "{name} قبلاً وارد گروه شده است.",
 };

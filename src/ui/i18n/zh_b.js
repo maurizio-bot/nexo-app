@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ 已加入群组",
   grp_reject_msg: "🚫 已拒绝邀请",
+  grp_inv_sent: "已发送邀请",
+  grp_n_inv_cancel: "已取消邀请：",
+  grp_n_inv_you: "已取消加入该群组的邀请：",
+  grp_n_inv_cancel1: "🚫 邀请已取消",
+  grp_inv_canceling: "正在取消…",
   grp_inv_sub: "{name} 将你加入了群组（{n} 人）",
   grp_inv_reject: "拒绝",
   grp_inv_toast: "👥 {name} 将你加入了“{group}” — 请在“好友请求”中接受或拒绝",

@@ -261,4 +261,5 @@ export default {
   ps_grupo: "그룹 만들기",
   ps_omitir: "건너뛰기",
   invite_cerca: "Nexbeat를 받아서 인터넷 없이 나한테 메시지 보내 봐, 우리 두 걸음 거리야: {link}",
+  grp_inv_ya: "{name}님은 이미 그룹에 들어왔어요.",
 };

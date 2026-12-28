@@ -597,6 +597,7 @@ jobs:
           # Lo que quedaba «sin comprobar» del AAB: 16 KB, actualizador, permisos y con qué llave va firmado (la huella es pública, no un secreto)
           python3 tools/pagina16k.py "$AAB"
           python3 tools/revisa_paquete.py "$AAB"
+          python3 tools/codigo_dentro.py "$AAB"
           if [ $FIRMAR = 0 ]; then echo "Rama de revisión: el AAB va sin firmar y no se guarda"; exit 0; fi
           huella() { sed -n 's/.*SHA256: *//p' | head -1 | tr -d ': ' | tr 'A-F' 'a-f'; }
           jarsigner -verify "$AAB" | grep -q '^jar verified' || { echo "::error::La firma del AAB no se comprueba"; exit 1; }

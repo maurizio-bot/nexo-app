@@ -12,6 +12,8 @@ arnes('archivounaviso', async ({ r, relays, A, B, BLOB, texto, nota, confirmado,
   r.pre_dos_avisos = avisos === 2 && subidas === 2;
   const tanda = async () => { await waitFor(() => { const e = ack._reofAcuse && ack._reofAcuse.get(B.id); return e && !e.timer; }, 15000); await sleep(4000); };
   A.adelanta(15 * 60000);
+  // Los dos en el mismo día UTC: si no, A manda al buzón de mañana y lo que falla es el reloj de la prueba, no el aviso (archivotoque_arnes.js)
+  const dia = (p) => Math.floor(p.win.Date.now() / 86400000); r.pre_mismo_dia = dia(A) === dia(B);
   texto(A, 'uno'); r.pre_uno = (await confirmado(A, B, 'uno')) !== null; // su ✓✓ y verlo en línea, en la misma tanda
   A.bi._netUp(B.id); await tanda();
   r.avisos_al_verlo = avisos - 2; r.sale_una_vez = avisos === 4;

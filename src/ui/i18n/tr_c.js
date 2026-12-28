@@ -261,4 +261,5 @@ export default {
   ps_grupo: "Grup oluştur",
   ps_omitir: "Atla",
   invite_cerca: "Nexbeat'i indir ve bana internetsiz mesaj at, iki adım ötedeyiz: {link}",
+  grp_inv_ya: "{name} zaten gruba katıldı.",
 };

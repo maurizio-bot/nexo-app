@@ -261,4 +261,5 @@ export default {
   ps_grupo: "إنشاء مجموعة",
   ps_omitir: "تخطٍّ",
   invite_cerca: "نزّل Nexbeat وأرسل لي رسالة دون إنترنت، نحن على بُعد خطوتين: {link}",
+  grp_inv_ya: "{name} موجود بالفعل في المجموعة.",
 };

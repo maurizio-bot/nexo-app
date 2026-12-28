@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ グループに参加しました",
   grp_reject_msg: "🚫 招待を辞退しました",
+  grp_inv_sent: "招待を送信済み",
+  grp_n_inv_cancel: "招待を取り消しました: ",
+  grp_n_inv_you: "グループへの招待が取り消されました:",
+  grp_n_inv_cancel1: "🚫 招待が取り消されました",
+  grp_inv_canceling: "取り消し中…",
   grp_inv_sub: "{name} さんがあなたをグループに追加しました（{n} 人）",
   grp_inv_reject: "辞退",
   grp_inv_toast: "👥 {name} さんがあなたを「{group}」に追加しました —「あなたへのリクエスト」で承認または辞退してください",

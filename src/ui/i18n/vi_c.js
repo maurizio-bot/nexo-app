@@ -261,4 +261,5 @@ export default {
   ps_grupo: "Tạo nhóm",
   ps_omitir: "Bỏ qua",
   invite_cerca: "Tải Nexbeat rồi nhắn cho mình một tin không cần internet, mình cách nhau hai bước: {link}",
+  grp_inv_ya: "{name} đã vào nhóm rồi.",
 };

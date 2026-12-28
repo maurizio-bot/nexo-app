@@ -10,7 +10,7 @@ const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wi
 const now = Date.now(), MIN = 60000, r = {}, fallos = [], ID = { mama: 'nxmama0001', luc: 'nxlucia001' }, GID = 'grsorpre01';
 const contacto = (id, name, m, txt, un) => ({ nexoId: id, deviceUUID: id, name, addedAt: now - 9e8, lastSeen: 0, online: false, unreadCount: un || 0, lastMessage: txt, lastMessageAt: now - m * MIN });
 const ZETA = [[0, 0], [70, 0], [0, 70], [70, 70]], CUADRO = [[0, 0], [70, 0], [70, 70], [0, 70], [0, 5]];
-const ok = (k, v, info) => { r[k] = v === true; if (v !== true) fallos.push(k + (info === undefined ? '' : ': ' + JSON.stringify(info).slice(0, 160))); };
+const ok = (k, v, info) => { r[k] = v === true; if (v !== true) fallos.push(k + (info === undefined ? '' : ': ' + JSON.stringify(info).slice(0, 500))); };
 (async () => {
   const browser = await PW.chromium.launch();
   try {
@@ -19,7 +19,7 @@ const ok = (k, v, info) => { r[k] = v === true; if (v !== true) fallos.push(k + 
     nA.files.set('nexo_vault_contacts.json', JSON.stringify({ contacts: [contacto(ID.mama, 'Mamá', 3, '¿Ya comiste?'), contacto(ID.luc, 'Lucía', 5, 'Nos vemos a las 8', 1), contacto('nxjorge001', 'Jorge', 90, 'Va, mañana te digo')], savedAt: now }));
     nA.files.set('nexo_groups.json', JSON.stringify({ groups: { [GID]: { id: GID, name: 'Sorpresa de Beto', members: [ID.mama], createdBy: ID.mama, createdAt: now - 9e7, lastMessageAt: now - 40 * MIN, lastMessage: 'Yo llevo el pastel', unreadCount: 0 } }, st: {} }));
     const ph = await bootPhone(browser, 'A', nA, path.join(buildDir, 'dist'), { phone: true, logs: [], seedName: 'Yo', lang: 'es' });
-    const P = ph.page, cdp = ph.cdp; P.setDefaultTimeout(5000);
+    const P = ph.page, cdp = ph.cdp; P.setDefaultTimeout(5000); if (process.env.LENTO) await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.LENTO });
     await P.waitForFunction(() => document.querySelectorAll('#main-contacts-list .ble-contact-row').length === 4, null, { timeout: 30000 });
     const espera = async (fn, ms) => { const t0 = Date.now(); for (;;) { const v = await P.evaluate(fn).catch(() => 0); if (v) return v; if (Date.now() - t0 > (ms || 5000)) return null; await sleep(40); } };
     const tq = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] });
@@ -65,13 +65,14 @@ const ok = (k, v, info) => { r[k] = v === true; if (v !== true) fallos.push(k + 
     const aMama = async () => { await P.evaluate((x) => window.bleInterface.openChat(x), ID.mama); await espera(() => document.body.classList.contains('chat-view-active')); await sleep(500); };
     const enviar = async () => { await P.evaluate(() => { const b = document.querySelector('#nexo-grev-send'); if (b) b.click(); }); };
     const aLista = async () => { await P.evaluate(() => { const r = document.querySelector('#nexo-gallery-review'); if (r) r.remove(); }); if (await P.evaluate(() => document.body.classList.contains('chat-view-active'))) await P.evaluate(() => document.querySelector('#chat-back-btn, #back-btn, .chat-back-btn').click()); await espera(() => !document.body.classList.contains('chat-view-active')); await sleep(600); };
-    const nMama = () => P.evaluate(async (x) => (await window.vaultLoadMessages(x)).length, ID.mama), nada = async (k, n) => { await sleep(2500); ok(k, (await nMama()) === n); };
+    // Mamá está en el grupo: la app le pide sola el estado del grupo y guarda en su chat esa copia oculta, que no es un mensaje. Se cuenta lo que se ve
+    const nMama = () => P.evaluate(async (x) => (await window.vaultLoadMessages(x)).filter((m) => !m.hidden).length, ID.mama), nada = async (k, n) => { await sleep(2500); const h = await nMama(); ok(k, h === n, h === n ? undefined : { antes: n, ahora: h, ultimos: await P.evaluate(async (x) => (await window.vaultLoadMessages(x)).slice(-3).map((m) => [m.msgId, m.type, String(m.content).slice(0, 60), m.status]), ID.mama) }); };
     await aLista(); await entra(); fc = await elige('gallery'); await tapa(); await sleep(700); await vuelve(10); await sleep(700); await fc.setFiles(FOTO); await sleep(1500);
     let n0 = await nMama(); await aMama(); await enviar(); await nada('galeria_tarde_no_va_a_otro', n0);
     // Archivo grande con el enlace rehaciéndose: se espera hasta 4 s, y en ese rato se abre otro chat
     await aLista(); await entra(); await P.evaluate(() => { const b = window.bleInterface.bigFiles; b._r0 = b.route; b.route = () => 'lan'; window.NEXO_FILE_REVIEW = true; }); fc = await elige('file');
     await P.evaluate(() => { window.bleInterface.bigFiles.route = () => null; }); await fc.setFiles({ name: 'grande.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(6 * 1048576, 7) }); await sleep(300);
-    n0 = await nMama(); await aLista(); await aMama(); await sleep(4500); ok('grande_no_se_revisa_en_otro', !(await P.evaluate(() => !!document.querySelector('#nexo-gallery-review')))); await enviar(); await nada('grande_no_va_a_otro', n0);
+    n0 = await nMama(); await aLista(); await aMama(); /* a propósito, el pedido oculto en ese rato */ await P.evaluate(([g, x]) => { const G = window.bleInterface.groups; G._syncAt = new Map(); G._askState(g, x); }, [GID, ID.mama]); await sleep(4500); ok('grande_no_se_revisa_en_otro', !(await P.evaluate(() => !!document.querySelector('#nexo-gallery-review')))); await enviar(); await nada('grande_no_va_a_otro', n0);
     await P.evaluate(() => { const b = window.bleInterface.bigFiles; b.route = b._r0; window.NEXO_FILE_REVIEW = false; });
     // La cámara de Nexbeat (de reserva): la foto por revisar es del chat donde se hizo
     await aLista(); await entra(); await P.evaluate((b) => window.NEXO_cameraReview({ type: 'photo', b64: b, w: 1, h: 1 }), FOTO.buffer.toString('base64')); await sleep(300);

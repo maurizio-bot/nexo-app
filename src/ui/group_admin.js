@@ -118,8 +118,9 @@ export var groupAdminMethods = {
       if (!g.sl) g.sl = [];
       self._logPut(g, sn);
       self._applied(g, [{ prev: prev, next: sn }], true);
+      if (opts.ci) { (g.wx = g.wx || {})[opts.ci] = 1; self._save(); } // F-228
       var to = prev.m.concat(sn.m).filter(function(x, i, a) { return x !== me && a.indexOf(x) === i; });
-      var txt = function(x) { return JSON.stringify(Object.assign({ type: 'nexo_txt', t: x || '👥', gs: 1 }, opts.gl ? { gl: 1 } : {}, opts.rj ? { rj: 1 } : {})); }; // rj: no aceptó la invitación (24-11)
+      var txt = function(x) { return JSON.stringify(Object.assign({ type: 'nexo_txt', t: x || '👥', gs: 1 }, opts.gl ? { gl: 1 } : {}, opts.rj ? { rj: opts.rj } : {}, opts.ci ? { ci: 1 } : {})); }; // rj: no aceptó la invitación (24-11)
       var wire = txt(opts.notice);
       var extra = { s: self._chain(g), nn: g.nn }; // nn: los nombres de los miembros (F-221)
       if (opts.pi) extra.pi = opts.pi;
@@ -176,6 +177,31 @@ export var groupAdminMethods = {
     if (block && s.bl.indexOf(nx) < 0) ch.bl = s.bl.concat([nx]);
     return this.change(gid, ch, this._avisa([[block ? t('grp_n_kicked_bl', 'Expulsado y bloqueado en este grupo: ') : t('grp_n_kicked', 'Expulsado del grupo: '), [nx]]]));
   },
+  // ---- F-228 (dueño 27-12): a quien se invitó y aún no acepta. g.wi: { NEXO ID: quién lo invitó }, hasta que acepta («✅ Se unió», o algo
+  // que escribe) o deja de ser miembro. g.wc: los que yo cancelé y aún no me consta que estén fuera. g.wx: los que
+  // quedaron fuera así (para _pushRemoval) ----
+  invitado(gid, nx) { var g = this.get(gid); return !!(g && g.wi && g.wi[nx] && this._isMember(g, nx)); },
+  dentroDe(g) { return (g.members || []).filter(function(x) { return !(g.wi && g.wi[x]); }); },
+  puedeCancelar(gid, nx) { return this.invitado(gid, nx) && (this.can(gid, 'kick', nx) || this.get(gid).wi[nx] === this._me()); },
+  _acepto(g, nx) { if (!g || !g.wi || !g.wi[nx]) return; delete g.wi[nx]; if (g.wc) delete g.wc[nx]; this._save(); _emit('nexo:groups', { id: g.id }); },
+  // Quien puede expulsar lo saca él. Quien solo invitó no tiene ese permiso (y su cambio no valdría): se lo pide al teléfono del invitado, que
+  // sale solo si sigue sin contestar y la invitación es de quien lo pide
+  cancelaInvitacion(gid, nx) {
+    var g = this.get(gid), s = this.state(gid); nx = _nid(nx);
+    if (g && this._isMember(g, nx) && !this.invitado(gid, nx)) { var quien = this.memberName(nx); return Promise.reject(new Error(t('grp_inv_ya', '{name} ya entró al grupo.').replace('{name}', function() { return quien; }))); } // su «sí» llegó antes de tocar «Cancelar»: no se le saca
+    if (!this.puedeCancelar(gid, nx)) return Promise.resolve(null);
+    if (this.can(gid, 'kick', nx)) return this.change(gid, { m: s.m.filter(function(x) { return x !== nx; }), ad: s.ad.filter(function(x) { return x !== nx; }) }, Object.assign(this._avisa([[t('grp_n_inv_cancel', 'Invitación cancelada: '), [nx]]]), { ci: nx })); // ci: aunque haya aceptado sin conexión, leerá que se canceló, no que lo expulsaron
+    (g.wc = g.wc || {})[nx] = 1; this._save(); _emit('nexo:groups', { id: gid });
+    this.sendText(gid, JSON.stringify({ type: 'nexo_act', act: 'gci' }), null, null, [nx], null, {});
+    return Promise.resolve(s);
+  },
+  _meCancelan(g, from) {
+    if (!g || !g.inv || g.left || g.invBy !== from) return;
+    console.log('[GROUP] ' + from + ' canceló su invitación a ' + g.id + ': salgo');
+    if (!ocultoMudo(g.id)) _toast(t('grp_n_inv_you', 'Se canceló la invitación al grupo') + ' «' + g.name + '»');
+    delete g.kb; g.inv = 0; delete g.invBy; delete g.invAt;
+    Promise.resolve(this.leave(g.id, t('grp_n_inv_cancel1', '🚫 Se canceló su invitación'), 2)).then(function() { _emit('nexo:groups', { id: g.id, gone: 1 }); _emit('nexo:mute:refresh', {}); });
+  },
   unblock(gid, nx) {
     var s = this.state(gid); nx = _nid(nx);
     return this.change(gid, { bl: s.bl.filter(function(x) { return x !== nx; }) }, this._avisa([[t('grp_n_unblocked', 'Desbloqueado en este grupo: '), [nx]]]));
@@ -218,7 +244,7 @@ export var groupAdminMethods = {
     var ad = s.ad.filter(function(x) { return x !== me; }), m = s.m.filter(function(x) { return x !== me; }), cr = s.cr;
     if (s.cr === me) { cr = ad[0] || m[0] || null; if (!ad.length && cr) ad = [cr]; }
     var ch = { m: m, ad: ad, cr: cr };
-    return this.change(gid, ch, { notice: notice || t('grp_left_msg', '👋 Salió del grupo'), gl: 1, rj: !!rj, force: true, quiet: !!quiet });
+    return this.change(gid, ch, { notice: notice || t('grp_left_msg', '👋 Salió del grupo'), gl: 1, rj: rj === 2 ? 2 : rj ? 1 : 0, force: true, quiet: !!quiet });
   },
 
   // ---- foto del grupo (G6): se guarda aparte, por su huella ----
@@ -262,9 +288,10 @@ export var groupAdminMethods = {
         console.warn('[GROUP] Estados de ' + gid + ' de ' + from + ' (no es miembro) descartados');
         if (inner && inner.gs) return { ret: null };
       } else if (Array.isArray(env.s) && env.s.length) {
-        this._rjFrom = inner && inner.gl && inner.rj ? from : null; // invitación rechazada (24-11): el aviso lo dice así
+        this._ci = !!(inner && inner.gs && inner.ci); // F-228
+        this._rjFrom = inner && inner.gl && inner.rj ? from : null; this._rjDe = inner && inner.rj; // invitación rechazada (24-11): el aviso lo dice así
         var res = this._applyChain(gid, env.s, from, env);
-        this._rjFrom = null;
+        this._rjFrom = null; this._ci = false;
         g = this.list[gid];
         if (env.nn && g && !g.left && typeof this._nombresToma === 'function') this._nombresToma(g);
         if (g && !g.left && res.applied.length) this._takeCards(g, env, from);
@@ -300,7 +327,10 @@ export var groupAdminMethods = {
       if (inner && inner.gs) return { ret: null };   // un aviso de cambio sin estado válido: no se muestra
       // Dueño 26-11: «✅ Se unió al grupo» no se muestra si aquí ya salió «Nuevo en el grupo: X» (un solo aviso por entrada)
       if (env.u && g && this._isMember(g, from) && typeof this._apuntaNombre === 'function') this._apuntaNombre(g, _nid(from), env); // F-221: entra con su nombre; su aviso, si esperaba, sale aquí
+      if (inner && inner.type === 'nexo_act' && inner.act === 'gci') { this._meCancelan(g, _nid(from)); return { ret: null }; } // F-228
+      if (g && this._isMember(g, from) && !(inner && inner.type === 'nexo_act')) this._acepto(g, _nid(from)); // F-228: se unió, o ya escribe
       if (inner && inner.gj && g && g.addN && g.addN[from]) { delete g.addN[from]; this._save(); return { ret: null }; }
+      if (inner && inner.gj && g && g.s && !gsCan(g.s, from, 'write')) return { ret: null }; // F-228: aceptó y no puede escribir: apuntado, sin burbuja
       // G7: fondo del grupo compartido: solo de quien puede cambiar el grupo; se aplica aquí (local) y no se muestra como mensaje
       // Dueño 26-11: cada quien pone el fondo SOLO para sí y compartirlo es a propósito (lo puede hacer quien escribe en el grupo). El que
       // lo recibe lo usa si no tiene uno propio (o el que tenía también le llegó compartido); si eligió el suyo, el suyo se queda y el
@@ -485,12 +515,13 @@ export var groupAdminMethods = {
     if (!mine && typeof this._nombresToma === 'function') { this._nombresToma(g, applied.some(function(a) { return a.join; })); if (inNow && this._sinNombre(s.m).length) this._nombresPide(g); } // antes de los letreros
     if (this.ble && this.ble._outboxSig && typeof this.ble._outboxSoon === 'function') this.ble._outboxSoon('cambió un grupo'); // F-84b: a quien salió, que el teléfono no le mande lo que esperaba
     var by = applied[applied.length - 1].next.by, wasOut = !!(g.kicked || g.left), gone = false;
+    if (!inNow && g.sk) g.sk.mh = ''; // F-228: los demás tiran mi llave al salir yo; si vuelvo con la misma gente, sale una nueva (creía que ya la tenían y mi «Se unió» no lo podía abrir nadie)
     if (!inNow && mine) { g.left = true; g.lv = gsId(s); g.lt = s.t; }   // mi propia salida: fuera, pero no «expulsado» (lv: cuál fue)
     else if (!inNow && !g.left && !g.kicked) {
       // Expulsado (dueño 22-11, opción B): el grupo DESAPARECE de su lista (como al salir); solo un aviso de por qué.
       // Lo guardado no se borra: si lo vuelven a agregar, el grupo vuelve como estaba.
-      g.kicked = true; g.left = true; gone = true; delete g.kb; g.inv = 0; delete g.invBy; delete g.invAt; // F-218: una invitación sin contestar se va con él
-      if (!ocultoMudo(g.id)) _toast('🚫 ' + t('grp_n_you_out', 'Te expulsaron del grupo') + ' «' + g.name + '»');
+      var sinContestar = !!g.inv || self._ci; g.kicked = true; g.left = true; gone = true; delete g.kb; g.inv = 0; delete g.invBy; delete g.invAt; // F-218: una invitación sin contestar se va con él
+      if (!ocultoMudo(g.id)) _toast('🚫 ' + (sinContestar ? t('grp_n_inv_you', 'Se canceló la invitación al grupo') : t('grp_n_you_out', 'Te expulsaron del grupo')) + ' «' + g.name + '»');
     } else if (inNow && g.kicked && !applied.some(function(a) { return a.join; })) {
       // La expulsión perdió un cruce (o se deshizo): vuelvo a estar dentro
       g.kicked = false; g.left = false; delete g.lv;
@@ -516,6 +547,7 @@ export var groupAdminMethods = {
       var ad = gsDiff(a.prev, a.next).added || [];
       ad.forEach(function(x) {
         if (x === me) return;
+        (g.wi = g.wi || {})[x] = a.next.by; if (g.wc) delete g.wc[x]; if (g.wx) delete g.wx[x]; // F-228
         if (self.nombreQueDice(x)) { g.addN = g.addN || {}; g.addN[x] = Date.now(); }
         else if (!g.left) (g.av = g.av || {})[x] = a.next.by; // F-221: su aviso espera a su nombre (_nombreLlego)
       });
@@ -524,25 +556,28 @@ export var groupAdminMethods = {
     if (!mine && !g.left && !(wasOut && !inNow)) applied.forEach(function(a) {
       if (a.join) { self._notice(g.id, a.next.by, '👥 ' + (a.next.v === 1 ? t('grp_n_created', 'Creó el grupo ') + '«' + a.next.n + '»' : t('grp_n_you_in', 'Te agregaron al grupo'))); return; }
       var addedMe = a.prev && a.prev.m.indexOf(me) < 0 && a.next.m.indexOf(me) >= 0;
-      var txt = self._diffText(a.prev, a.next, true);
+      var txt = self._diffText(a.prev, a.next, true, g.wi);
       if (addedMe && !youIn) { youIn = true; self._notice(g.id, a.next.by, '👥 ' + t('grp_n_you_in', 'Te agregaron al grupo')); }
       if (txt && a.next.by !== me) self._notice(g.id, a.next.by, txt);
     });
     if (g.nomA) Object.keys(g.nomA).forEach(function(x) { if (s.m.indexOf(x) < 0) { delete g.nomA[x]; if (g.nomD) delete g.nomD[x]; } }); // F-221: si vuelve, con el nombre que traiga (después de los avisos: el de que salió lo dice)
+    ['wi', 'wc'].forEach(function(k) { if (g[k]) Object.keys(g[k]).forEach(function(x) { if (s.m.indexOf(x) < 0) delete g[k][x]; }); }); // F-228 (después de los avisos)
     if (s.ph && !this.photoOf(g.id)) this._photosLoad();
     this._save();
     _emit('nexo:groups', gone ? { id: g.id, gone: 1 } : { id: g.id });
     if (typeof this._recienMira === 'function') this._recienMira(g.id); // F-220
   },
-  _diffText(prev, next, noMe) {
-    var d = gsDiff(prev, next), n = [], nm = this.memberName.bind(this), me = this._me();
+  _diffText(prev, next, noMe, wi) { // wi (F-228): quiénes no habían aceptado
+    var self = this, d = gsDiff(prev, next), n = [], nm = this.memberName.bind(this), me = this._me();
     d.added = this.conNombre(d.added); // F-221: el aviso de su entrada espera a su nombre
     if (noMe && d.added) d.added = d.added.filter(function(x) { return x !== me; }); // «Te agregaron al grupo» ya lo dice
     var who = function(l) { return l.map(function(x) { return x === me ? t('prof_group_you', 'tú') : nm(x); }).join(', '); };
-    if (d.left && this._rjFrom && next.by === this._rjFrom) return t('grp_reject_msg', '🚫 No aceptó la invitación') + (d.creator ? ' · ' + t('grp_n_boss', 'Ahora administra el grupo: ') + who([d.creator]) : '');
+    if (d.left && this._rjFrom && next.by === this._rjFrom) return (this._rjDe === 2 ? t('grp_n_inv_cancel', 'Invitación cancelada: ') + who([next.by]) : t('grp_reject_msg', '🚫 No aceptó la invitación')) + (d.creator ? ' · ' + t('grp_n_boss', 'Ahora administra el grupo: ') + who([d.creator]) : '');
     if (d.left) return t('grp_left_msg', '👋 Salió del grupo') + (d.creator ? ' · ' + t('grp_n_boss', 'Ahora administra el grupo: ') + who([d.creator]) : '');
     if (d.added.length) n.push(t('grp_n_added', 'Nuevo en el grupo: ') + who(d.added));
     var blk = d.removed.filter(function(x) { return d.blocked.indexOf(x) >= 0; }), out = d.removed.filter(function(x) { return d.blocked.indexOf(x) < 0; });
+    var sinEntrar = out.filter(function(x) { return self._ci || (wi && wi[x]); }); out = out.filter(function(x) { return sinEntrar.indexOf(x) < 0; });
+    if (sinEntrar.length) n.push(t('grp_n_inv_cancel', 'Invitación cancelada: ') + who(sinEntrar));
     if (out.length) n.push(t('grp_n_kicked', 'Expulsado del grupo: ') + who(out));
     if (blk.length) n.push(t('grp_n_kicked_bl', 'Expulsado y bloqueado en este grupo: ') + who(blk));
     if (d.unblocked.length) n.push(t('grp_n_unblocked', 'Desbloqueado en este grupo: ') + who(d.unblocked));
@@ -637,7 +672,7 @@ export var groupAdminMethods = {
     for (var i = 1; i < l.length; i++) if (l[i - 1].m.indexOf(nx) >= 0 && l[i].m.indexOf(nx) < 0) k = i;
     if (k < 0 || !this._keyOf(nx) || !this._throttle('x|' + g.id + '|' + nx)) return;
     console.log('[GROUP] ' + nx + ' escribe a ' + g.id + ' y ya no está: le mando el cambio que lo sacó (v' + l[k].v + ')');
-    this.sendText(g.id, JSON.stringify({ type: 'nexo_txt', t: '', gs: 1 }), null, null, [nx], null, { s: l.slice(Math.max(0, k - GS_CHAIN_SEND + 1), k + 1) });
+    this.sendText(g.id, JSON.stringify(Object.assign({ type: 'nexo_txt', t: '', gs: 1 }, g.wx && g.wx[nx] ? { ci: 1 } : {})), null, null, [nx], null, { s: l.slice(Math.max(0, k - GS_CHAIN_SEND + 1), k + 1) });
   },
   // REAFIRMAR (solo quien hace de creador): un estado nuevo SIN cambios, para que quien no puede engancharse con la cadena
   // (viene de una rama que perdió, o se perdió más cambios de los que se guardan) salte a él. `sv`: la versión que dice tener

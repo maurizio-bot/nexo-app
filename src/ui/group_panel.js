@@ -232,16 +232,26 @@ export function openGroupSettings(gid, opts) {
       var note = _el('div', 'gset-note nx-note', s.hx ? t('grp_add_note', 'Quien entra no ve los mensajes de antes.') : t('grp_add_note_hist', 'Le llega una invitación; al entrar puede pedir los mensajes de los últimos 30 días.')); pk.sheet.insertBefore(note, pk.sheet.lastChild);
     }));
     // Miembros, con expulsar (G4/G9)
-    var mt = _el('div', 'gset-sec nx-sec-label', s.m.length + t('prof_group_people', ' personas: ').replace(/:\s*$/, '')); b.appendChild(mt);
-    s.m.forEach(function(nx) {
+    var dentroN = s.m.filter(function(x) { return !gs.invitado(gid, x); }).length;
+    var mt = _el('div', 'gset-sec nx-sec-label', dentroN + t('prof_group_people', ' personas: ').replace(/:\s*$/, '')); if (dentroN > 1 || s.m.length < 2) b.appendChild(mt); // solo yo: sobra contar
+    var esperan = s.m.filter(function(x) { return gs.invitado(gid, x); }); // F-228: van al final
+    s.m.filter(function(x) { return esperan.indexOf(x) < 0; }).concat(esperan).forEach(function(nx) {
       var row = _el('div', 'gset-member nx-person-row'); row.dataset.nx = nx; // como una fila de Contactos (sin rayas)
       var name = nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx);
       row.appendChild(_pickAvatar(nx, name));
       var nmEl = _el('div', 'gset-member-name nx-pick-name', name); row.appendChild(nmEl);
       // Dueño 23-11: tocar a un miembro abre su chat si ya es contacto; si no, «Agregar» (solicitud de contacto)
-      if (nx !== me) { row.style.cursor = 'pointer'; row.setAttribute('role', 'button'); row.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('.gset-kick')) return; _memberTap(p.sheet, nx, name); }); }
+      if (nx !== me) { row.style.cursor = 'pointer'; row.setAttribute('role', 'button'); row.addEventListener('click', function(e) { if (e.target && e.target.closest && e.target.closest('.gset-kick, .gset-inv-no')) return; _memberTap(p.sheet, nx, name); }); }
       var tag = _roleTag(s, nx); if (tag) { var tg = _el('span', 'gset-role nx-role-tag', tag); row.appendChild(tg); }
-      if (nx !== me && can('kick', nx)) {
+      if (esperan.indexOf(nx) >= 0) { // F-228: invitado y aún no acepta: no está dentro; en vez de «Expulsar», cancelar la invitación
+        var yaC = !!(g.wc && g.wc[nx]), dos = _el('div', 'gset-inv-dos'); dos.style.cssText = 'flex:1;min-width:0;'; // debajo del nombre: al lado no cabían los dos
+        row.replaceChild(dos, nmEl); dos.appendChild(nmEl); dos.appendChild(_el('div', 'gset-inv nx-role-tag', yaC ? t('grp_inv_canceling', 'Cancelando…') : t('grp_inv_sent', 'Invitación enviada')));
+        if (!yaC && gs.puedeCancelar(gid, nx)) {
+          var no = _el('button', 'gset-inv-no nx-chip', t('cancel')); no.type = 'button';
+          no.addEventListener('click', function() { no.disabled = true; _run(gs.cancelaInvitacion(gid, nx).catch(function(e) { no.disabled = false; throw e; })); });
+          row.appendChild(no);
+        }
+      } else if (nx !== me && can('kick', nx)) {
         var k = _el('button', 'gset-kick nx-chip nx-chip-danger', t('grp_kick', 'Expulsar')); k.type = 'button';
         k.addEventListener('click', function() { _kickSheet(gid, nx, name); });
         row.appendChild(k);

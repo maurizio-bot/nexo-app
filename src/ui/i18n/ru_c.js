@@ -261,4 +261,5 @@ export default {
   ps_grupo: "Создать группу",
   ps_omitir: "Пропустить",
   invite_cerca: "Скачай Nexbeat и отправь мне сообщение без интернета, мы в двух шагах: {link}",
+  grp_inv_ya: "{name} уже в группе.",
 };

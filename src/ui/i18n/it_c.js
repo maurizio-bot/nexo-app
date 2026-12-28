@@ -261,4 +261,5 @@ export default {
   ps_grupo: "Crea gruppo",
   ps_omitir: "Salta",
   invite_cerca: "Scarica Nexbeat e mandami un messaggio senza internet, siamo a due passi: {link}",
+  grp_inv_ya: "{name} è già nel gruppo.",
 };

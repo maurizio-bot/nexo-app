@@ -143,6 +143,11 @@ export default {
   // Invitación a grupo (dueño 24-11)
   grp_joined_msg: "✅ Вступил(а) в группу",
   grp_reject_msg: "🚫 Отклонил(а) приглашение",
+  grp_inv_sent: "Приглашение отправлено",
+  grp_n_inv_cancel: "Приглашение отменено: ",
+  grp_n_inv_you: "Отменено приглашение в группу",
+  grp_n_inv_cancel1: "🚫 Приглашение отменено",
+  grp_inv_canceling: "Отмена…",
   grp_inv_sub: "{name} добавил(а) вас в группу (участников: {n})",
   grp_inv_reject: "Отклонить",
   grp_inv_toast: "👥 {name} добавил(а) вас в «{group}» — примите или отклоните в «Запросах для вас»",

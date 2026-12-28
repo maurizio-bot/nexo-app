@@ -251,4 +251,5 @@ export default {
   ps_grupo: "ډله جوړه کړئ",
   ps_omitir: "پرېږدئ",
   invite_cerca: "Nexbeat ښکته کړه او بې انټرنېټه راته پیغام ولېږه، دوه ګامه لرې یو: {link}",
+  grp_inv_ya: "{name} لا دمخه ډلې ته راغلی دی.",
 };

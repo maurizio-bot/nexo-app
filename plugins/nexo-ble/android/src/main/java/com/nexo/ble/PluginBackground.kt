@@ -171,10 +171,16 @@ internal fun NexoBlePlugin.rxGuardadoImpl(call: PluginCall) {
 }
 
 // 3334: un toque FCM con la app viva (oculta o a la vista): que la app compruebe sus relés y vuelva a pedir lo pendiente
-internal fun NexoBlePlugin.wakeTouchToApp() {
+internal fun NexoBlePlugin.wakeTouchToApp(n: Long = 0L) {
     if (closedMode) return
     remLog("INFO", "FCM", "Toque FCM con la app viva: se le avisa para que compruebe sus relés")
-    notifyListeners("onWakeTouch", JSObject().put("ts", System.currentTimeMillis()).put("deg", NexoFcmService.degradado(context)))
+    notifyListeners("onWakeTouch", JSObject().put("ts", System.currentTimeMillis()).put("deg", NexoFcmService.degradado(context)).put("n", n)) // n: el número del toque (toqueOido)
+}
+
+// F-161: la app viva atendió el toque n (oyó a un relé después): el guardado de ese toque no despierta otra vez
+internal fun NexoBlePlugin.toqueOidoImpl(call: PluginCall) {
+    try { NexoFcmService.oido(context, call.data.optLong("n", 0L)) } catch (e: Exception) { }
+    call.resolve()
 }
 
 // 2A (23-11): ¿pasa el sello de pareja? Sin clave de ese contacto no se puede comprobar (vale, como antes); con clave, tiene que cuadrar.

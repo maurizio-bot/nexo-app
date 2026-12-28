@@ -251,4 +251,5 @@ export default {
   ps_grupo: "Unda kikundi",
   ps_omitir: "Ruka",
   invite_cerca: "Pakua Nexbeat unitumie ujumbe bila intaneti, tuko hatua mbili tu: {link}",
+  grp_inv_ya: "{name} tayari ameingia kwenye kikundi.",
 };
