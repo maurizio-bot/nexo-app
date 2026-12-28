@@ -156,15 +156,18 @@ export class LanLink {
   // teléfono), pero no quiere decir que su app esté despierta. Se quita en cuanto su app contesta la comprobación o manda la suya.
   sinApp(nexoId) { var l = this.links.get(_nid(nexoId)); return !!(l && l.up && l.verified && l.sinApp); }
   _corre(nx, l) { // F-217: y lo que esperaba a que despertara sale ya
-    var dormia = l.sinApp, b = this.ble, bo = b && b._resendBackoff && b._resendBackoff.get(nx); l.sinApp = false;
+    var dormia = l.sinApp, b = this.ble, bo = b && b._resendBackoff && b._resendBackoff.get(nx); l.sinApp = false; l.correAt = Date.now();
     if (b && typeof b._appDespierta === 'function') b._appDespierta(nx); // F-210
     if ((dormia || (bo && bo.espera)) && b && typeof b._suAppVuelve === 'function') b._suAppVuelve(nx, 'su app contesta por Wi-Fi', true); // (bo.espera: el enlace se pudo rehacer entretanto)
   }
   appCalla(nexoId) {
     var nx = _nid(nexoId), l = this.links.get(nx);
     if (!l || !l.up || !l.verified || l.sinApp) return;
-    l.sinApp = true; l.sinAppMs = SIN_APP_MS; this._verify(nx); // si está despierta, contesta y se quita
+    l.sinApp = true; l.sinAppMs = SIN_APP_MS; l.telSi = false; this._verify(nx); // si está despierta, contesta y se quita
+    this._reto(nx, l); // F-252: ¿y su teléfono? Sin preguntarlo se daba por hecho que sí (28-12: tampoco le llegaba nada a él)
   }
+  /** Para el diagnóstico: si no contesta su app, ¿contesta al menos su teléfono? */
+  sinAppTexto(nexoId) { return !this.sinApp(nexoId) ? '' : this.links.get(_nid(nexoId)).telSi ? 'su app no contesta por Wi-Fi, su teléfono sí' : 'por Wi-Fi no contesta ni su app ni su teléfono: lo mío puede no estar llegándole'; } // i18n-ok: diagnóstico
   // Su estado para elegir(): recheck (3069) y gracia (3022) → h.prueba.lan; degradado (2760) → h.malo.lan (ble_startup._rutaHechos)
   estado(nexoId) {
     var l = this.links.get(_nid(nexoId)); if (!l) return null;
@@ -272,7 +275,7 @@ export class LanLink {
     if (!prev || prev.host !== ev.host || prev.port !== ev.port) console.log('[WIFI] ' + nx + ' está en la misma red (' + (ev.src === 'scan' ? 'escaneo de la red' : 'anuncio mDNS') + ')');
     this.addr.set(nx, { host: ev.host, port: ev.port });
     var l = this.links.get(nx);
-    if (l && l.up) { var ae = l.aw && this._enlace(); if (ae && !this._wdAddr(nx)) ae.hayWifi(nx); return; } // (la del propio grupo de Wi-Fi Direct no es el Wi-Fi local) // F-38: al cerrarse el enlace, _onDown conecta por el Wi-Fi
+    if (l && l.up && !l.callado) { var ae = l.aw && this._enlace(); if (ae && !this._wdAddr(nx)) ae.hayWifi(nx); return; } // (la del propio grupo de Wi-Fi Direct no es el Wi-Fi local) // F-38: al cerrarse el enlace, _onDown conecta por el Wi-Fi
     this._connect(nx);
   }
 
@@ -290,7 +293,8 @@ export class LanLink {
     if (!l) { l = { routable: false }; this.links.set(nx, l); }
     l.aw = ev.aw === true; // F-38: por la red de Wi-Fi Aware
     l.renace = !!l.renace || (l.up && l.idle >= MUDO_MS); l.idle = undefined; // conexión nueva en lugar de una que llevaba rato callada, sin que nadie avisara de que se cayó
-    l.up = true; l.callado = false; l.sinApp = false; l.verified = false; l.nonce = null; l.retoN = null; l.retoAt = 0; l.upAt = Date.now(); l.verifyAt = 0;
+    if (l.callado) l.routable = false; // F-252: ya se había dado por perdido (_lanDown): al comprobarse avisa como nuevo
+    l.up = true; l.callado = false; l.sinApp = false; l.correAt = 0; l.verified = false; l.nonce = null; l.retoN = null; l.retoAt = 0; l.upAt = Date.now(); l.verifyAt = 0;
     this._verify(nx);
   }
 
@@ -482,14 +486,14 @@ export class LanLink {
   }
   async _retoOk(nx, l, o) {
     var n = l.retoN, me = _nid(this.ble && this.ble.localNexoId), cs = (this.ble && typeof this.ble.getBLEContacts === 'function') ? this.ble.getBLEContacts() : [];
-    if (!n || o.n !== n || _nid(o.from) !== nx || typeof o.s !== 'string' || !o.s || l.verified) return;
+    if (!n || o.n !== n || _nid(o.from) !== nx || typeof o.s !== 'string' || !o.s || (l.verified && !l.sinApp)) return;
     var c = cs.find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
     if (!c || !c.publicKey) return;
     var a = await e2eAckTag(c.publicKey, 'ors|' + n + '|' + nx + '|' + me);
-    if (!a || a !== o.s || l.retoN !== n || !l.up || l.verified || this.links.get(nx) !== l) return;
-    l.retoN = null;
+    if (!a || a !== o.s || l.retoN !== n || !l.up || this.links.get(nx) !== l) return;
+    l.retoN = null; l.telSi = true; if (l.verified) return; // F-252: ya comprobado: solo dice que su teléfono contesta
     console.log('[WIFI] ' + nx + ': su app no contesta, pero su teléfono demostró quién es'); // i18n-ok: registro
-    this._comprobado(nx, l); l.sinApp = true; l.sinAppMs = SIN_APP_MS;
+    this._comprobado(nx, l); l.sinApp = !(Date.now() - (l.correAt || 0) < 15000); l.sinAppMs = SIN_APP_MS;
   }
 
   async _tick() {

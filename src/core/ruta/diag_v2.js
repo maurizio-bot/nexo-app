@@ -34,6 +34,17 @@ export function causaCambio(motivo, antes, listos) {
   return 'mejor';
 }
 
+// F-252: la banda de un Wi-Fi por su frecuencia: 2, 5 o 6 (GHz); 0 = sin conectar. PURO.
+export function bandaDe(mhz) { return !(mhz > 0) ? 0 : mhz < 3000 ? 2 : mhz < 5925 ? 5 : 6; }
+// F-252: por qué cayó un enlace Bluetooth, en palabras: el motivo de la app o el código de Android (BluetoothGatt/HCI). PURO.
+var BT_COD = { 0: 'cierre_normal', 8: 'dejó_de_oírse', 19: 'lo_cerró_el_otro', 22: 'lo_cerró_este', 34: 'sin_respuesta_de_la_radio', 62: 'no_se_estableció', 133: 'error_de_Android', 147: 'no_conectó_a_tiempo' };
+export function motivoBt(d) {
+  if (d && d.reason) return String(d.reason).replace(/\s+/g, '_').slice(0, 60);
+  var n = d && typeof d.status === 'number' ? d.status : null;
+  if (n === 0 && d.role === 'server') return 'sin_código_0'; // a quien recibió la conexión Android no le dice por qué (0 siempre)
+  return n === null ? 'sin_código' : (BT_COD[n] || 'código') + '_' + n;
+}
+
 // ENL+ / ENL- (DIAGNOSTICO.md §2.2, D1b resto 13-12): un camino directo con un contacto que SUBE o BAJA, visto desde los mismos hechos
 // que usa elegir() (ble/lan/net/gw de _rutaHechos). PURO. antes: { ble: desdeMs|0, … } de la vuelta anterior (undefined = primera vez:
 // se anota sin línea, como CAMB). La bajada lleva cuánto estuvo arriba (dur en s). Devuelve { estado, lineas }.

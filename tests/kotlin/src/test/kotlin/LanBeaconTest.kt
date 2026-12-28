@@ -126,10 +126,27 @@ class LanBeaconTest {
         ahora += 60_000; assertFalse(mira(vuelve), "al minuto, misma red: solo la difusión")
         assertFalse(logs.last().contains(": 0 preguntas"), "la difusión sí sale: " + logs.last())
         ip = "127.0.1.2"; assertTrue(mira(vuelve), "otra dirección: otra red")
-        ahora += 1000; assertTrue(mira { a.scan(true) }, "al entrar en una red, siempre")
+        ahora += 11_000; assertTrue(mira { a.scan(true) }, "al entrar en una red, siempre (salvo que se acabe de mirar: F-252)")
         ahora += 299_000; assertFalse(mira(vuelve), "aún no pasan 5 min")
         ahora += 2_000; assertTrue(mira(vuelve), "a los 5 min, otra vez")
         ahora -= 3_600_000; assertTrue(mira(vuelve), "con el reloj atrasado no se queda sin barrer")
+        a.stop()
+    }
+
+    // F-252 (diagnóstico 3996, 28-12 02:43:32-34): al volver a la app salieron tres barridos de 255 preguntas en 2 s a la misma red
+    @Test fun tresAvisosSeguidosDeLaMismaRedSonUnBarrido() {
+        val logs = CopyOnWriteArrayList<String>()
+        val l = object : LanBeacon.Listener { override fun onPeer(token: String, host: String, port: Int) {}; override fun onLog(level: String, message: String) { if (message.startsWith("escaneo")) logs.add(message) } }
+        var ahora = 1_800_000_000_000L
+        val a = LanBeacon(l, 47922, { ahora }, { listOf(Triple(InetAddress.getByName("127.0.2.1") as Inet4Address, 24, InetAddress.getByName("127.0.2.255"))) })
+        a.start(tA, 5001)
+        a.scan(true, false); a.scan(true); a.scan(true)
+        assertTrue(waitFor { logs.size == 3 }, "las tres preguntan por difusión: $logs")
+        assertEquals(1, logs.count { it.contains("una a una") }, "$logs")
+        ahora += 11_000; a.scan(true, false) // el barrido de entrada que se saltó (pudo ser otra red con las mismas direcciones) queda debido
+        assertTrue(waitFor { logs.size == 4 }); assertTrue(logs.last().contains("una a una"), "el que se saltó: $logs")
+        ahora += 11_000; a.scan(true)
+        assertTrue(waitFor { logs.size == 5 }); assertTrue(logs.last().contains("una a una"), "al entrar en la red más tarde, sí: $logs")
         a.stop()
     }
 }

@@ -263,6 +263,7 @@ export const bleStartup = {
     if (!h.internetCuenta) inet = false;
     var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) { _rutaErr(this, 'bleReadyFor', e); }
     h.ble = !!bt; h._bt = bt;
+    if (bt && this._bleCorte) this._bleCorte.delete(nx); // hay enlace: el motivo del corte anterior ya no cuenta (F-252)
     if (!bt) { var cb = corteDe(this, nx); if (cb) { h.motivo = Object.assign({}, h.motivo, { ble: cb.mot }); h.habla = { ble: cb.habla }; } } // F-259: para ENL-
     if (bt) { var st = this._deviceStates && this._deviceStates.get(_normMac(bt)); h.bleDesde = (st && st.since) || 0; }
     // Grande 14 E2 (cond. 5 del validador): con clave del contacto, un enlace Bluetooth que aún no PROBÓ ser suyo (sin `proven` de S4 en

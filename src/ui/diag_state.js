@@ -258,7 +258,7 @@ function _phoneLine(bi) {
     } catch (e) {}
   }
   // 3023: Wi-Fi ENCENDIDO o APAGADO (no es lo mismo que «sin red»: Wi-Fi Direct lo necesita encendido) y caminos rápidos propios
-  try { var wd = bi && bi.wifiDirect; if (wd && wd.status) parts.push('Wi-Fi ' + (wd.status.wifiOn === false ? 'APAGADO' : wd.status.wifiOn ? 'encendido' : '?') + ' · Wi-Fi Direct ' + (wd.supported && wd.supported() ? 'sí' : 'no')); } catch (e) {}
+  try { var wd = bi && bi.wifiDirect; if (wd && wd.status) parts.push('Wi-Fi ' + (wd.status.wifiOn === false ? 'APAGADO' : wd.status.wifiOn ? 'encendido' : '?') + ' · Wi-Fi Direct ' + (wd.supported && wd.supported() ? 'sí' : 'no') + (wd.status.apMhz > 0 ? ' · Wi-Fi a ' + wd.status.apMhz + ' MHz' : '')); } catch (e) {}
   if (bi && bi._btOffLogged) parts.push('Bluetooth APAGADO'); // F-34 // i18n-ok: texto del diagnóstico
   // 03-12: caminos nuevos (Wi-Fi Aware, UWB): si el teléfono los trae (lo dice el nativo; versiones sin el dato no ponen nada). F-92 (C6): lo trae y se usa, en un solo sitio
   try { var st = bi && bi.wifiDirect && bi.wifiDirect.status; if (st && typeof st.aware === 'boolean') { var cn0 = bi.caminos, usa = cn0 && cn0.status; parts.push('Wi-Fi Aware: ' + (!st.aware ? 'no lo trae' : usa && cn0.aw.ok && cn0.enlace ? cn0.enlace.resumen() : 'lo trae' + (usa ? ', no se usa' : '')) + ' · UWB ' + (st.uwb ? 'sí' : 'no')); } } catch (e) {}
@@ -278,13 +278,14 @@ function _contactRows(bi) {
     try { var r = bi._bleReadyFor(nx); if (r) p.push('BT listo MTU ' + ((bi._mtuByDevice && bi._mtuByDevice.get(r)) || '?')); } catch (e) {}
     try { var np = bi.net && bi.net.peers && bi.net.peers.get(nx); if (np) p.push('internet ' + (np.up ? 'en línea' + (np.wifi ? ' (Wi-Fi)' : ' (datos)') : 'fuera') + (np.lastRx ? ', oído hace ' + Math.round((now - np.lastRx) / 1000) + ' s' : '') + (np.torOk ? ', Tor directo' : np.torUp ? ', Tor abierto sin confirmar' : '')); } catch (e) {}
     try { if (bi.lan && bi.lan.canReach(nx)) p.push('Wi-Fi local'); } catch (e) {}
+    try { var sb = bi._suBanda && bi._suBanda.get(nx); if (sb) p.push('su Wi-Fi ' + (sb === 2 ? '2,4' : sb) + ' GHz'); } catch (e) {} // F-252
     if (!c.nt) p.push('sin internet anunciado');
     // 3023: qué caminos rápidos tiene ese contacto (los anuncia en su kx): Wi-Fi Direct, archivos grandes, L2CAP
     try { var fast = []; if (bi.wifiDirect && bi.wifiDirect.peers && bi.wifiDirect.peers.has(nx)) fast.push('WD'); if (bi.bigFiles && bi.bigFiles.peers && bi.bigFiles.peers.has(nx)) fast.push('grandes'); if (bi.bigFiles && bi.bigFiles.l2Peers && bi.bigFiles.l2Peers.has(nx)) fast.push('L2CAP'); if (bi.caminos) { if (bi.caminos.aw.peers.has(nx)) fast.push('Aware'); if (bi.caminos.hs.peers.has(nx)) fast.push('punto de acceso'); if (bi.caminos.rf.peers.has(nx)) fast.push('BT clásico'); } p.push('rápidos: ' + (fast.length ? fast.join('+') : 'ninguno')); } catch (e) {}
     try { if (bi._lostPeers && bi._lostPeers.has(nx)) p.push('se le busca'); } catch (e) {}
     try { var bf = btFallosTxt(bi, nx, now); if (bf) p.push('fallos BT 24 h: ' + bf); } catch (e) {} // M9b
     try { var bo = bi._resendBackoff && bi._resendBackoff.get(nx); if (bo && bo.n) p.push('reenvío en espera ×' + bo.n + (bo.espera ? ' (a que despierte su app)' : '')); } catch (e) {} // i18n-ok
-    try { if (bi.lan && bi.lan.sinApp(nx)) p.push('su app no contesta por Wi-Fi, su teléfono sí'); var dm = bi.lan && bi.lan.dormida && bi.lan.dormida[nx]; if (dm) p.push('lo suyo con mi app dormida: ' + dm); } catch (e) {} // F-217 (i18n-ok)
+    try { if (bi.lan && bi.lan.sinApp(nx)) p.push(bi.lan.sinAppTexto(nx)); var dm = bi.lan && bi.lan.dormida && bi.lan.dormida[nx]; if (dm) p.push('lo suyo con mi app dormida: ' + dm); } catch (e) {} // F-217 (i18n-ok)
     if (c.lastSeen) p.push('visto ' + _dayTag(c.lastSeen) + _hhmmss(c.lastSeen)); // 03-12: con fecha si no es de hoy (diag. Motorola 09:45: «visto 09:49:16» de otro día parecía del futuro)
     if (c.lastMessageAt) { var lm = Math.round((now - c.lastMessageAt) / 60000); p.push(lm < -1 ? 'últ. msj EN EL FUTURO (+' + (-lm) + ' min)' : 'últ. msj hace ' + Math.max(0, lm) + ' min'); } // i18n-ok: texto para el desarrollador
     try { var pq = pqrLinea(nx); if (pq) p.push(pq); } catch (e) {} // SEG-PQ1

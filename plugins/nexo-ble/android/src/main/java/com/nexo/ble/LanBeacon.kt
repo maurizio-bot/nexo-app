@@ -38,6 +38,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
 
         const val PORT = 47824
         const val MAX_SWEEP_PREFIX = 22
+        const val RECIEN_MS = 10_000L      // F-252: ni al entrar en la red, si se acaba de mirar (tres avisos seguidos eran 765 preguntas en 2 s)
         const val BARRE_MS = 300_000L      // F-191: la misma red, una a una, como mucho cada 5 min
         private val TOKEN_RE = Regex("^[0-9a-f]{16}$")
         private val KEY_RE = Regex("^[0-9a-f]{64}$")
@@ -121,7 +122,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
             targets.add(InetAddress.getByName("255.255.255.255"))
             val nets = redes?.invoke() ?: localNets()
             val red = nets.map { "${it.first.hostAddress}/${it.second}" }.sorted().joinToString(",")
-            val una = sweep && (siempre || toca(red))
+            val una = sweep && toma(red, siempre)
             nets.forEach { (addr, prefix, bcast) ->
                 bcast?.let { targets.add(it) }
                 if (una && prefix >= MAX_SWEEP_PREFIX && prefix <= 30) targets.addAll(hostsOf(addr, prefix))
@@ -131,12 +132,17 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
                 try { s.send(DatagramPacket(msg, msg.size, t, udpPort)); n++; CuentaRed.shared.nota("busca", true, msg.size) } catch (e: Exception) {}
                 if (n % 64 == 0) try { Thread.sleep(5) } catch (e: InterruptedException) {}
             }
-            if (una && nets.isNotEmpty() && n > nets.size + 1) synchronized(this) { barridaRed = red; barridaAt = clock() } // salió de verdad
+            if (una && (nets.isEmpty() || n <= nets.size + 1)) synchronized(this) { barridaRed = "" } // no salió: la próxima, sí
             listener.onLog("INFO", "escaneo de la red: $n preguntas (${nets.size} red(es)${if (una) ", una a una" else ""})")
         }, "nexo-lan-scan").apply { isDaemon = true }.start()
     }
 
-    @Synchronized private fun toca(red: String): Boolean = red != barridaRed || clock() - barridaAt !in 0..BARRE_MS
+    // ¿Toca mirarla una a una? Se apunta ya, antes de preguntar: los que lleguen mientras no la repiten
+    private var debe = false // F-252: el de entrada que se saltó por recién hecho pudo ser otra red con las mismas direcciones: sale en la siguiente
+    @Synchronized private fun toma(red: String, siempre: Boolean): Boolean {
+        if (red == barridaRed && clock() - barridaAt in 0..(if (siempre || debe) RECIEN_MS else BARRE_MS)) { if (siempre) debe = true; return false }
+        debe = false; barridaRed = red; barridaAt = clock(); return true
+    }
 
     /** Pregunta a direcciones concretas (pruebas; o una dirección conocida). */
     fun probe(targets: List<InetSocketAddress>) {
