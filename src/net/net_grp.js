@@ -1,4 +1,4 @@
-import { _nid, _utf8, _unb64, _day, _scalar, _event, _relayHost, KIND, TTL_MSG, UP_MS, MAX_CONTENT } from './net_link_shared.js';
+import { _diasEscucho, _nid, _utf8, _unb64, _day, _scalar, _event, _relayHost, KIND, TTL_MSG, UP_MS, MAX_CONTENT } from './net_link_shared.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -34,7 +34,7 @@ export const netGrp = {
     var map = new Map(), from = new Map(), keys = [], self = this, gs = this.ble && this.ble.groups;
     var ls = (gs && typeof gs.sobreListenKeys === 'function') ? gs.sobreListenKeys() : [];
     ls.forEach(function(x) {
-      (x.o || [0]).forEach(function(o) { var t = self._grpTag(x.gid, _day(o), x.k); if (!t || map.has(t.pub)) return; map.set(t.pub, x.gid); from.set(t.pub, x.from); keys.push(t.sk); });
+      ((x.o || [0]).indexOf(-1) >= 0 ? _diasEscucho() : [0]).forEach(function(o) { var t = self._grpTag(x.gid, _day(o), x.k); if (!t || map.has(t.pub)) return; map.set(t.pub, x.gid); from.set(t.pub, x.from); keys.push(t.sk); });
     });
     this.grpTags = map; this.grpTagFrom = from;
     return { map: map, keys: keys };
