@@ -29,6 +29,7 @@ var CONTROL = /^\{[^{]{0,80}"type":"(l[pvw]|o[cr]|r[tkqp]|cq|kx)"/; // comprobac
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
+function _fases(f) { return Object.keys(f).map(function(k) { return k + ' ' + f[k]; }).join(' · '); }
 function _fk(nx, m) { return m === 'wd' ? 'wd:' + nx : nx; } // un fallo de Aware no castiga a Wi-Fi Direct, ni al revés
 function _id() { var a = new Uint8Array(12); crypto.getRandomValues(a); return 'ae' + Array.from(a).map(function(b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
 
@@ -43,7 +44,7 @@ export class AwareEnlace {
     this.failUntil = {}; this._racha = {}; this._sinGrandes = {}; this._wifiHasta = {};
     this.sinUsoMs = AE_SIN_USO_MS;
     this._esperan = [];          // paraVideo: a quien avisar cuando el enlace queda listo o se suelta
-    this.cuenta = { n: 0, mal: 0, cod: '', montar: 0, textos: 0, wd: 0, vf: 0, vfA: 0, vfMs: 0, big: 0, bigMs: 0 }; // diagnóstico
+    this.cuenta = { n: 0, mal: 0, cod: '', montar: 0, textos: 0, wd: 0, fases: {}, malF: '', vf: 0, vfA: 0, vfMs: 0, big: 0, bigMs: 0 }; // diagnóstico
     var self = this;
     if (typeof window !== 'undefined' && window.addEventListener) ['nexo:call', 'nexo:call2'].forEach(function(n) { window.addEventListener(n, function(e) { self._alLlamar(e && e.detail); }); });
   }
@@ -151,7 +152,8 @@ export class AwareEnlace {
     self._ctl(dev, p.m === 'wd' ? { type: 'yq', id: a.id, m: 'wd' } : { type: 'yq', id: a.id }).catch(function(e) { self._falla(a, e && e.message, 'CN_NO_ANSWER'); });
     return true;
   }
-  _toma(a) { a.t0 = a.uso = Date.now(); this.act = a; this._vigila(a); return a; }
+  // a.f: cuánto tardó cada fase, en ms (diagnóstico; sin datos de nadie)
+  _toma(a) { a.t0 = a.uso = Date.now(); a.f = {}; this.act = a; this._vigila(a); return a; }
   _suelta(a, sigue) { clearTimeout(a.t); clearTimeout(a.acuse); if (this.act === a) this.act = null; if (!sigue) this._avisa(a.nx, false); }
   _nativo(a) { var pl = _plugin(); if (pl && typeof pl.caminoCancel === 'function') { try { pl.caminoCancel({ k: a.m, enlace: 1, transferId: a.id }).catch(function() {}); } catch (e) {} } }
 
@@ -171,10 +173,11 @@ export class AwareEnlace {
     }, Math.max(50, falta));
   }
   /** Algo de la app fue o vino por el enlace local con nx (lan.js). Solo apunta la hora. */
-  uso(nx, content) {
+  uso(nx, content, llega) {
     var a = this.act, k = this.cuenta, now = Date.now(), t = content || '';
     if (!a || a.nx !== nx || CONTROL.test(t)) return;
     if (a.visto && t.startsWith('{"type":"vf"')) {
+      if (llega && !a.f.imagen && /"k":"v"/.test(t.slice(0, 120) + t.slice(-20))) a.f.imagen = Math.max(1, now - a.listoAt); // la primera, desde que está listo
       if (now - k.vfA < 5000) k.vfMs += now - k.vfA; // rato con voz o imagen: para la velocidad
       k.vfA = now; k.vf += Math.round(t.length * 0.75); // lo cifrado viaja en binario (LanCorto)
     } else if (a.visto) k.textos++;
@@ -190,7 +193,8 @@ export class AwareEnlace {
     if (!this.on()) return 'enlace apagado'; // i18n-ok: texto del diagnóstico
     r.push(k.n ? 'enlaces ' + k.n + ' (el último, listo en ' + k.montar + ' s)' + (this.act && this.act.visto ? ', uno abierto' : '') : 'sin enlaces'); // i18n-ok: texto del diagnóstico
     if (k.wd) r.push('por Wi-Fi Direct ' + k.wd); // i18n-ok: texto del diagnóstico
-    if (k.mal) r.push('no se montó ' + k.mal + ' (' + k.cod + ')'); // i18n-ok: texto del diagnóstico
+    if (k.mal) r.push('no se montó ' + k.mal + ' (' + k.cod + '; ' + k.malF + ')'); // i18n-ok: texto del diagnóstico
+    ['aw', 'wd'].forEach(function(m) { if (k.fases[m]) r.push((m === 'wd' ? 'Direct' : 'Aware') + ' en ms: ' + _fases(k.fases[m])); }); // i18n-ok: texto del diagnóstico
     if (k.textos) r.push('mensajes y avisos ' + k.textos); // i18n-ok: texto del diagnóstico
     if (k.vf) r.push('llamadas ' + mb(k.vf) + ' a ' + vel(k.vf, k.vfMs)); // i18n-ok: texto del diagnóstico
     if (k.big) r.push('archivos ' + mb(k.big) + ' a ' + vel(k.big, k.bigMs)); // i18n-ok: texto del diagnóstico
@@ -202,7 +206,8 @@ export class AwareEnlace {
     if (!a || a.nx !== nx) return;
     if (!aw) { this.cierra('ya hay Wi-Fi local'); return; } // i18n-ok: registro
     if (a.visto) return;
-    a.visto = true; a.uso = a.listoAt = Date.now(); clearTimeout(a.acuse);
+    a.visto = true; a.uso = a.listoAt = Date.now(); clearTimeout(a.acuse); a.f.total = a.listoAt - a.t0;
+    if (a.dir === 'out') this.cuenta.fases[a.m] = a.f; // las del que lo abre: son las que lleva enteras
     this.cuenta.n++; this.cuenta.montar = Math.round((a.uso - a.t0) / 100) / 10;
     if (a.m === 'wd') this.cuenta.wd++;
     delete this.failUntil[_fk(nx, a.m)]; delete this._racha[_fk(nx, a.m)];
@@ -239,7 +244,7 @@ export class AwareEnlace {
     this._suelta(a, otro); this._nativo(a);
     this._ctl(a.dev, { type: a.dir === 'in' ? 'yn' : 'yx', id: a.id, code: code }).catch(function() {});
     if (a.dir === 'in') return;
-    this.cuenta.mal++; this.cuenta.cod = String(code || '').slice(0, 20);
+    this.cuenta.mal++; this.cuenta.cod = String(code || '').slice(0, 20); a.f.total = Date.now() - a.t0; this.cuenta.malF = (a.m === 'wd' ? 'Direct ' : 'Aware ') + _fases(a.f);
     if (code === 'CN_BUSY') { this._otraVez(a.nx, 10000); return; }
     var f = _fk(a.nx, a.m), n = this._racha[f] = (this._racha[f] || 0) + 1, ms = Math.max(60000, this.castigo(code, n));
     this.failUntil[f] = Date.now() + ms;
@@ -261,12 +266,13 @@ export class AwareEnlace {
     setTimeout(function() { self._miraWifi(nx, c.id); }, AVISO_MS);
   }
   _yaPuede(nx) { if (this.act) return; [nx, _fk(nx, 'wd')].forEach(function(f) { delete this.failUntil[f]; }, this); this.alMandar(nx); }
-  // Mi Wi-Fi o el suyo se encendió (wifi_tarjeta.js): en una llamada se sube solo. Android tarda un poco en tener listas sus radios
-  wifiListo() {
+  // Mi Wi-Fi o el suyo se encendió (wifi_tarjeta.js): en una llamada se sube solo; el mío se apagó a mitad: se dice. Android tarda un poco en tener listas sus radios
+  wifiListo(on) {
     var self = this, b = self.ble, k = b.caminos, wd = self._wd();
     if (self._avisoWifi && wd && wd.status && wd.status.wifiOn !== false) self._avisoWifi.yaHayWifi();
     [b.calls, b.calls2].forEach(function(x) {
       var c = x && x.call, nx = c && _nid(c.nx); if (!c) return;
+      if (!on) { setTimeout(function() { self._miraWifi(nx, c.id); }, AVISO_MS); return; }
       setTimeout(function() { Promise.resolve(k && k.alDia ? k.alDia() : null).then(function() { if (self._enLlamada(nx)) self._yaPuede(nx); }); }, 1500);
     });
   }
@@ -293,7 +299,7 @@ export class AwareEnlace {
     if (a.dir === 'in') return true;
     a.oido = true;
     if (p.type === 'yn') self._falla(a, 'el otro no puede ahora', p.code === 'CN_BUSY' ? 'CN_BUSY' : 'CNP_OTHER'); // i18n-ok: registro
-    else if (p.type === 'ya' && !a.creds) { a.creds = true; self._entra(a, p.c); }
+    else if (p.type === 'ya' && !a.creds) { a.creds = true; a.f.acuerdo = Date.now() - a.t0; self._entra(a, p.c); }
     return true;
   }
   _entra(a, c) {
@@ -301,9 +307,10 @@ export class AwareEnlace {
     if (!pk) { self._falla(a, 'sin su clave', 'CN_NO_KEY'); return; } // i18n-ok: registro
     e2eOpenControl('ya', a.nx, _nid(self.ble.localNexoId), c, { fromPub: pk, id: a.id, c1: e2ePeerC1(a.nx) }).then(function(r) {
       if (self.act !== a) return null;
+      if (r.obj.ms >= 0) a.f['montar el otro'] = Math.round(Number(r.obj.ms)); // i18n-ok: texto del diagnóstico
       return _plugin().caminoSend(a.m === 'wd' ? { k: 'wd', enlace: 1, transferId: a.id, nx: a.nx, ssid: r.obj.ssid, pass: r.obj.pass, port: r.obj.port }
         : { k: 'aw', enlace: 1, transferId: a.id, nx: a.nx, svc: r.obj.svc, pass: r.obj.pass });
-    }).catch(function(e) { self._falla(a, e && e.message, (e && e.code) || 'CN_OTHER'); });
+    }).then(function(x) { var n = (x && x.fases) || {}; Object.keys(n).forEach(function(k) { if (typeof n[k] === 'number') a.f[k] = n[k]; }); }).catch(function(e) { self._falla(a, e && e.message, (e && e.code) || 'CN_OTHER'); });
   }
   _ofrecen(id, nx, dev, m) {
     var self = this, aw = self.aw, me = _nid(self.ble.localNexoId), l = self._lan(nx), mio = self.act, pl = _plugin();
@@ -322,7 +329,7 @@ export class AwareEnlace {
     self._ctl(dev, { type: 'yk', id: id }).catch(function() {});
     pl.caminoHost({ k: m, enlace: 1, transferId: id, nx: nx }).then(function(cr) {
       if (self.act !== a) { self._nativo(a); return null; }
-      return e2eSealControl('ya', me, nx, key, m === 'wd' ? { ssid: cr.ssid, pass: cr.pass, port: cr.port } : { svc: cr.svc, pass: cr.pass }, { id: id }).then(function(c) { return self._ctl(dev, { type: 'ya', id: id, c: c }); });
+      return e2eSealControl('ya', me, nx, key, m === 'wd' ? { ssid: cr.ssid, pass: cr.pass, port: cr.port, ms: cr.ms } : { svc: cr.svc, pass: cr.pass, ms: cr.ms }, { id: id }).then(function(c) { return self._ctl(dev, { type: 'ya', id: id, c: c }); });
     }).catch(function(e) { self._falla(a, e && e.message, (e && e.code) || 'CN_OTHER'); });
   }
 }

@@ -70,7 +70,7 @@ async function caso(nombre, extra) {
     await llama('nexo-video-btn');
     chk('imagen', (await waitFor(() => (A.win.__img || 0) > 5 && (B.win.__img || 0) > 5, 20000)) !== null);
     chk('por_direct ' + cam(A) + cam(B), arriba()); chk('un_grupo ' + grupos(), grupos() === 1);
-    const d = bA.caminos.enlace.resumen(); chk('diagnostico ' + d, /Wi-Fi Direct 1/.test(d));
+    const d = bA.caminos.enlace.resumen(); chk('diagnostico ' + d, /Wi-Fi Direct 1/.test(d) && /Direct en ms: acuerdo \d+ · montar el otro 1500/.test(d) && /entrar 1900 · conectar 100/.test(d) && /total \d+/.test(d) && /imagen \d+/.test(d));
     await cuelga();
   }
   if (nombre === 'awfalla') { await llama('nexo-call-btn'); chk('pasa_a_direct', (await waitFor(arriba, 25000)) !== null); await cuelga(); }

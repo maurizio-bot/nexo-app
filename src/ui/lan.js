@@ -446,7 +446,7 @@ export class LanLink {
       return;
     }
     if (!l.verified) return; // nada más hasta comprobar quién es
-    var ae = this._enlace(); if (ae) ae.uso(nx, content);
+    var ae = this._enlace(); if (ae) ae.uso(nx, content, true);
     if (this.ble && typeof this.ble._onLanPayload === 'function') this.ble._onLanPayload(nx, content);
   }
 

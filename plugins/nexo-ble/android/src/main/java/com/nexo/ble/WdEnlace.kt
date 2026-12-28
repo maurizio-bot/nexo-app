@@ -93,7 +93,7 @@ internal fun NexoBlePlugin.wdEnlaceHostImpl(call: PluginCall) {
                     if (e.fin.get()) { if (wdTurno.quien() == null) wdTearDown(); return }
                     wdeMira(e)
                     remLog("INFO", "CAMINOS", "[wd] Enlace ${e.id}: grupo listo en ${SystemClock.elapsedRealtime() - t0} ms; espero su conexión")
-                    if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("ssid", nombre).put("pass", clave).put("port", lanHub?.port ?: 0))
+                    if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("ssid", nombre).put("pass", clave).put("port", lanHub?.port ?: 0).put("ms", SystemClock.elapsedRealtime() - t0))
                 }
                 override fun onFailure(reason: Int) = wdeNo(e, call, reason, intento, "WD_GROUP") { montar(it) }
             })
@@ -127,10 +127,12 @@ internal fun NexoBlePlugin.wdEnlaceSendImpl(call: PluginCall) {
         if (e.fin.get()) return@wdAlAviso
         if (addr == null || hub == null) { aeKo(e, call, "No entré al grupo del otro", "WD_TIMEOUT"); return@wdAlAviso }
         e.addr = addr
+        val tG = SystemClock.elapsedRealtime()
         wdeMira(e)
         hub.connectPor(addr, port, { }) { ok, msg ->
             if (!ok) aeKo(e, call, "No conecta por Wi-Fi Direct: $msg", "WD_SEND")
-            else if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("ok", true).put("setupMs", SystemClock.elapsedRealtime() - t0))
+            else if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("ok", true).put("setupMs", SystemClock.elapsedRealtime() - t0)
+                .put("fases", JSObject().put("entrar", tG - t0).put("conectar", SystemClock.elapsedRealtime() - tG)))
         }
     }
     fun entrar(intento: Int) {

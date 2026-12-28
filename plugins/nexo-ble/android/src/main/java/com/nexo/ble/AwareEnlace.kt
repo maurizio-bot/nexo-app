@@ -170,7 +170,7 @@ internal fun NexoBlePlugin.awareEnlaceHostImpl(call: PluginCall) {
                 override fun onPublishStarted(ps: PublishDiscoverySession) {
                     e.disc = ps
                     if (e.fin.get()) { ps.close(); return }
-                    if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("svc", svc).put("pass", pass))
+                    if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("svc", svc).put("pass", pass).put("ms", android.os.SystemClock.elapsedRealtime() - t0))
                 }
                 override fun onMessageReceived(peer: PeerHandle, message: ByteArray) {
                     if (!e.cita.esHola(message) || e.fin.get()) return
@@ -201,16 +201,17 @@ internal fun NexoBlePlugin.awareEnlaceSendImpl(call: PluginCall) {
     if (!CaminoNuevo.svcOk(svc) || !CaminoNuevo.passOk(pass)) { call.reject("credenciales no válidas", "AW_SEND"); return }
     val (e, m) = aeEmpieza(call, "out") ?: return
     val t0 = android.os.SystemClock.elapsedRealtime()
+    var tA = t0; var tD = t0; var tR = t0   // F-255: cuánto tarda cada fase (diagnóstico)
     m.attach(object : AttachCallback() {
         override fun onAttached(s: WifiAwareSession) {
-            e.session = s
+            e.session = s; tA = android.os.SystemClock.elapsedRealtime()
             if (e.fin.get()) { s.close(); return }
             s.subscribe(SubscribeConfig.Builder().setServiceName(svc!!).build(), object : DiscoverySessionCallback() {
                 override fun onSubscribeStarted(ss: SubscribeDiscoverySession) { e.disc = ss; if (e.fin.get()) ss.close() }
                 override fun onServiceDiscovered(peer: PeerHandle, serviceSpecificInfo: ByteArray?, matchFilter: List<ByteArray>?) {
                     val ss = e.disc as? SubscribeDiscoverySession ?: return
                     if (e.peer != null || e.fin.get()) return
-                    e.peer = peer
+                    e.peer = peer; tD = android.os.SystemClock.elapsedRealtime()
                     try { ss.sendMessage(peer, 1, e.cita.hola()) } catch (x: Exception) { aeKo(e, call, "No se pudo avisar al otro: ${x.message}", "AW_NDP"); return }
                     mainHandler.postDelayed({ if (!e.fin.get() && e.cita.pide()) pideRed(ss, peer) }, AwareCita.OK_MS)
                 }
@@ -225,12 +226,16 @@ internal fun NexoBlePlugin.awareEnlaceSendImpl(call: PluginCall) {
                                 mainHandler.postDelayed({ if (!e.fin.get()) { e.netCb = null; pideRed(ss, peer) } }, AwareCita.REPITE_MS)
                             else aeKo(e, call, "No se formó el enlace Wi-Fi Aware", "AW_NDP")
                         }) { net, addr, port ->
+                            tR = android.os.SystemClock.elapsedRealtime()
                             val hub = lanHub
                             if (hub == null || port <= 0) aeKo(e, call, "sin puerto del otro", "AW_NDP")
                             // La dirección es de enlace local: trae su interfaz (scope) y el socket se ata a esa red
                             else hub.connectPor(addr, port, { net.bindSocket(it) }) { ok, msg ->
                                 if (!ok) aeKo(e, call, "No conecta por Wi-Fi Aware: $msg", "AW_SEND")
-                                else if (e.resuelto.compareAndSet(false, true)) call.resolve(JSObject().put("ok", true).put("setupMs", android.os.SystemClock.elapsedRealtime() - t0))
+                                else if (e.resuelto.compareAndSet(false, true)) {
+                                    val ya = android.os.SystemClock.elapsedRealtime()
+                                    call.resolve(JSObject().put("ok", true).put("setupMs", ya - t0).put("fases", JSObject().put("adjuntar", tA - t0).put("descubrir", tD - tA).put("red", tR - tD).put("conectar", ya - tR)))
+                                }
                             }
                         }
                     } catch (x: Exception) { aeKo(e, call, "No se pudo pedir el enlace: ${x.message}", "AW_NDP") }
