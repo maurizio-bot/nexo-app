@@ -122,6 +122,7 @@ function _cambio(ms) {
   ms.forEach(function(m) { _cajas.forEach(function(r, c) {
     if (!r.tapa) return;
     var toca = m.type === 'attributes' ? m.target.contains(r.tapa) : !r.tapa.isConnected || Array.prototype.some.call(m.removedNodes, function(n) { return n.contains(r.tapa); });
+    if (toca && m.type === 'attributes' && r.tapa.isConnected) { var t = _tapada(c); if (t && _asentada(t)) { if (t !== r.tapa) { r.tapa = t; suelta = true; } return; } } // cambió algo suyo (la pantalla de llamada, cada poco) y sigue tapando, quieta
     if (toca) { r.tapa = null; suelta = true; _pon(c, r); } // empieza a quitarse: lo de debajo ya se mueve; si era otra cosa, se vuelve a parar al mirar
   }); });
   if (suelta || ms.some(function(m) { return m.type === 'attributes' || m.addedNodes.length || m.removedNodes.length; })) _pronto();
@@ -155,7 +156,12 @@ function _empieza(e) {
   var an = _anims(el); if (!an.length) return;
   _cajas.forEach(function(r) { r.els.delete(el); });
   var c = _caja(el, an), r = _rec(c); r.els.add(el);
-  if (r.ve === false || _escondida) _pon(c, r);
+  if (!r.tapa && r.ve !== false && !_escondida) { var t = _tapada(c); if (t && _asentada(t)) { r.tapa = t; _vigila(); } } // nace debajo de una pantalla ya puesta: no espera a la siguiente mirada
+  if (r.tapa || r.ve === false || _escondida) _pon(c, r);
+}
+function _asentada(t) { // ni entrando ni saliendo: mientras se mueve, lo de debajo aún se ve
+  for (var p = t; p && p !== document.documentElement; p = p.parentElement) if (p.getAnimations && p.getAnimations().some(function(a) { return a.playState === 'running' && !_sinFin(a); })) return false;
+  return true;
 }
 function _suena(e) {
   var v = e.target; if (!v || v.tagName !== 'VIDEO' || !v.loop || !v.muted) return; // con sonido no es solo un dibujo

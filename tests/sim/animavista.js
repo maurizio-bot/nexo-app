@@ -6,7 +6,7 @@
 //  V5  visor de fotos encima: ni círculos ni el GIF; al cerrarlo siguen, el GIF desde donde iba
 //  V6  app escondida: nada; en la miniatura de la llamada, la llamada sí; al volver, sigue
 //  V7  TODA animación que se repite escrita en el código (también las que se agreguen): puesta fuera de la vista, tapada o escondida, se para,
-//      y al verse corre; la que empieza su recorrido fuera del borde no se queda parada, y una de una sola vez no se toca
+//      y al verse corre; la que nace ya tapada, al momento; si la de encima cambia algo suyo, sigue parada, y si se va poco a poco, corre; la que empieza su recorrido fuera del borde no se queda parada, y una de una sola vez no se toca
 //  V8  el código no tiene formas de repetir que el freno no vea (WAAPI sin fin, SMIL, sombra) ni dibujos por cuadros sin él
 //  V9  el pulpito que toca mientras el otro escribe (dibujo con reloj) se para con el perfil del contacto encima, y sigue al quitarlo
 // Uso: node zona.js animavista.js · ANIMAVISTA_SOLO=lista ANIMAVISTA_MIDE=1: CPU (% de un núcleo) con Ajustes encima; con =antes, sin el freno
@@ -94,7 +94,11 @@ const logs = []; let paso = 'arranque';
     const an = (c) => c.getAnimations({ subtree: true }).filter((a) => a.effect.getTiming().iterations === Infinity), deben = decl.length * 2;
     const quietas = (c) => () => an(c).filter((a) => a.playState === 'running').map((a) => a.animationName), vivas = (c) => () => an(c).length < deben ? ['faltan ' + (deben - an(c).length)] : an(c).filter((a) => a.playState !== 'running').map((a) => a.animationName);
     mete(lejos); await new Promise((ok) => setTimeout(ok, 300)); pasos.lejos = await hasta(quietas(lejos)); lejos.innerHTML = ''; mete(cerca); pasos.cerca = await hasta(vivas(cerca));
-    const T = document.createElement('div'); T.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#111'; document.body.appendChild(T); pasos.tapada = await hasta(quietas(cerca)); T.remove(); pasos.vuelve = await hasta(vivas(cerca));
+    const T = document.createElement('div'); T.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#111'; document.body.appendChild(T); pasos.tapada = await hasta(quietas(cerca));
+    { const n = document.createElement('i'); n.style.cssText = 'display:block;width:9px;height:9px;animation:ptUna 1s infinite'; const sale = new Promise((ok) => { n.addEventListener('animationstart', ok); setTimeout(ok, 5000); }); cerca.appendChild(n); await sale; await new Promise((ok) => setTimeout(ok, 0)); const a = n.getAnimations()[0]; pasos.nueva = a && a.playState === 'paused' ? [] : ['nace debajo y corre']; n.remove(); }
+    { T.classList.add('otra'); let c = 0; for (let k = 0; k < 12; k++) { await new Promise((ok) => setTimeout(ok, 20)); if (quietas(cerca)().length) c++; } pasos.toca = c ? ['la de encima cambia algo suyo y lo de debajo corre'] : []; }
+    { T.style.transition = 'opacity .5s'; T.style.opacity = '.99'; await new Promise((ok) => setTimeout(ok, 600)); T.style.opacity = '0'; await new Promise((ok) => setTimeout(ok, 120)); pasos.sale = quietas(cerca)().length ? [] : ['se va poco a poco y lo de debajo sigue parado']; }
+    T.remove(); pasos.vuelve = await hasta(vivas(cerca));
     cerca.innerHTML = '<i id="cae" style="position:absolute;top:-24px;width:9px;height:9px;animation:ptCae .4s linear infinite"></i>'; const cae = document.getElementById('cae').getAnimations()[0]; cerca.style.top = '0'; await new Promise((ok) => setTimeout(ok, 1200)); pasos.cae = cae.playState === 'running' ? [] : ['parada'];
     lejos.innerHTML = '<i id="una" style="display:block;width:9px;height:9px;animation:ptUna .6s both, ptCae 1s infinite"></i>'; const fin = await new Promise((ok) => { document.getElementById('una').addEventListener('animationend', () => ok(true)); setTimeout(() => ok(false), 9000); }); pasos.una = fin ? [] : ['sin final'];
     W.remove(); s.remove(); const o = {}; Object.keys(pasos).forEach((k) => { if (pasos[k].length) o[k] = Array.from(new Set(pasos[k])).slice(0, 6); }); if (sinNombre.length) o.sinNombre = sinNombre; return o; }, [decl, kf]);
