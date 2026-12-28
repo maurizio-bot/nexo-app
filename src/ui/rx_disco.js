@@ -32,6 +32,8 @@ function _protGuarda() {
 function _protNota(id) { if (!id || _prot.has(id)) return; _prot.add(id); _protGuarda(); }
 /** F-180: el otro dice que esos ids suyos no los va a mandar otra vez (son avisos suyos, o ya no los tiene): si vuelven, se confirman y no se piden. */
 export function rxNoVuelve(nx, ids) { (ids || []).slice(0, 100).forEach(function(id) { if (typeof id === 'string' && id && id.length <= 80) _protNota(rxClave(nx, id)); }); }
+/** F-230: algo de nx que no se guarda en ningún chat ya se atendió: si vuelve, se confirma sin pedirlo. */
+export function rxHecho(nx, id) { if (id) _protNota(rxClave(nx, id)); }
 function _durable(cid, id) { return typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(cid, id) : true; }
 
 function _pide(nx, id) { return typeof window.NEXO_resyncNote === 'function' ? window.NEXO_resyncNote(nx, id, 'DUP') : null; }
